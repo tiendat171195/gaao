@@ -3,7 +3,8 @@ using System.Numerics;
 namespace PawFit.Garden
 {
     /// <summary>Ngón tay chạm xuống trúng cái gì.</summary>
-    public enum PointerTarget { Ground = 0, Pet = 1, FoodSource = 2, Egg = 3, Memorial = 4, Dummy = 5, Shop = 6, Mailbox = 7, Arena = 8, Adventure = 9, Treasure = 10, Toy = 11, Decor = 12, Farm = 13 }
+    /// <summary>Chạm trúng cái gì trong vườn. Handle (Phase 12) = đồ vật chạm được bất kỳ (sổ tay của bé, hộp quà...).</summary>
+    public enum PointerTarget { Ground = 0, Pet = 1, FoodSource = 2, Egg = 3, Memorial = 4, Dummy = 5, Shop = 6, Mailbox = 7, Arena = 8, Adventure = 9, Treasure = 10, Toy = 11, Decor = 12, Farm = 13, Handle = 14 }
 
     public enum GestureKind { Tap, DragStart, DragMove, DragEnd }
 

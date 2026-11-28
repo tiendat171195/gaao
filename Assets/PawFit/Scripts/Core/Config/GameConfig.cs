@@ -16,8 +16,73 @@ namespace PawFit.Core
         public RankConfig Rank = new RankConfig();
         public MatchmakingConfig Matchmaking = new MatchmakingConfig();
         public PerksConfig Perks = new PerksConfig();
+        public BondConfig Bond = new BondConfig();
 
         public static GameConfig CreateDefault() => new GameConfig();
+    }
+
+    /// <summary>
+    /// Tình thân giữa bạn và bé (Phase 12.1) — GDD G27. Chăm bé mỗi ngày thì thân dần; mỗi cấp mở 1 điều mới
+    /// (bé ra chào, bé tặng quà, bé an tâm nên hao chậm hơn, bé tự làm trò...). Không đổi chỉ số trận (PvP công bằng).
+    /// </summary>
+    public sealed class BondConfig
+    {
+        /// <summary>Điểm cần cho từng cấp: Mới quen / Quen thuộc / Thân thiết / Gắn bó / Thương lắm / Tri kỷ.</summary>
+        public float[] LevelAt = { 0f, 30f, 90f, 180f, 320f, 500f };
+
+        /// <summary>Lên cấp được bấy nhiêu Coin (mỗi cấp 1 lần).</summary>
+        public int[] LevelCoins = { 0, 20, 30, 40, 60, 100 };
+
+        /// <summary>Mỗi ngày nhận tối đa bấy nhiêu điểm: chăm đều mỗi ngày quý hơn cày 1 ngày.</summary>
+        public float DailyCap = 45f;
+
+        /// <summary>Mỗi loại việc cộng tối đa bấy nhiêu điểm 1 ngày: làm đủ thứ việc cho bé mới nhanh thân.</summary>
+        public float SourceDailyCap = 15f;
+
+        /// <summary>
+        /// Điểm mỗi lần, theo thứ tự BondSource: cho ăn, tắm, vuốt ve, cho ngủ, lau người (lúc ốm), chơi đồ chơi, ăn quả vườn,
+        /// món khoái, làm trò, thuộc trò mới, đi dạo, bé ra chào, ngồi ghế nghỉ, tập ở sân tập.
+        /// </summary>
+        public float[] Points = { 3f, 3f, 2f, 2f, 3f, 3f, 2f, 5f, 2f, 8f, 6f, 5f, 1f, 1f };
+
+        /// <summary>Vuốt ve / chơi liên tục: 2 lần được cộng cách nhau ít nhất bấy nhiêu giây.</summary>
+        public float PetGapSeconds = 15f;
+        public float PlayGapSeconds = 8f;
+
+        /// <summary>Cả ngày không chăm bé: mất bấy nhiêu điểm mỗi ngày (tính tối đa MaxMissedDays ngày). Không bao giờ tụt cấp.</summary>
+        public float MissedDayPenalty = 4f;
+        public int MaxMissedDays = 3;
+
+        // ---- mở theo cấp ----
+        /// <summary>Từ cấp này, mỗi ngày lần đầu vào vườn bé chạy ra chào bạn (vui + điểm).</summary>
+        public int GreetLevel = 1;
+        public float GreetMood = 8f;
+
+        /// <summary>Từ cấp này, mỗi ngày bé mang 1 món quà nhỏ tặng bạn: ít Coin, đôi khi kèm hạt giống. Tri kỷ: quà gấp đôi.</summary>
+        public int GiftLevel = 2;
+        public int GiftCoinsMin = 8;
+        public int GiftCoinsMax = 16;
+        public float GiftSeedChance = 0.35f;
+        public int DoubleGiftLevel = 5;
+
+        /// <summary>Từ cấp này bé an tâm: cả 4 nhu cầu hao chậm hơn PerkCut. Tri kỷ (SoulLevel): chậm hơn SoulCut.</summary>
+        public int PerkLevel = 3;
+        public float PerkCut = 0.05f;
+        public int SoulLevel = 5;
+        public float SoulCut = 0.1f;
+
+        /// <summary>Từ cấp này, lúc vui bé tự làm trò đã thuộc cho bạn xem.</summary>
+        public int SpontaneousTrickLevel = 4;
+
+        // ---- món khoái (theo tính cách) ----
+        /// <summary>Ăn đúng quả khoái / chơi đúng đồ chơi khoái: vui thêm bấy nhiêu.</summary>
+        public float FavoriteFruitMood = 10f;
+        public float FavoriteToyMood = 3f;
+
+        // ---- bé nuôi từ trước Phase 12 ----
+        /// <summary>Bé cũ chưa có tình thân: mỗi ngày tuổi được bấy nhiêu điểm × CareScore / 100, tối đa tới cấp BackfillMaxLevel.</summary>
+        public float BackfillPerDay = 15f;
+        public int BackfillMaxLevel = 3;
     }
 
     /// <summary>
@@ -147,6 +212,9 @@ namespace PawFit.Core
         // ---- Ultimate ----
         public float UltimateMinCareScore = 80f;
         public int UltimateSkillsNeeded = 4;
+
+        /// <summary>Đường cho người không thích đánh nhau (Phase 12.2): thuộc bấy nhiêu trò cũng thay được 4 chiêu.</summary>
+        public int UltimateTricksNeeded = 4;
 
         /// <summary>Mode Huấn luyện: vuốt đúng chiêu bấy nhiêu lần thì thuộc chiêu đó (GDD).</summary>
         public int PracticeToLearn = 10;

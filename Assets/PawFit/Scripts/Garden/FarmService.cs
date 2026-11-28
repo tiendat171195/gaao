@@ -76,6 +76,13 @@ namespace PawFit.Garden
         public FarmChanged(int plot) { Plot = plot; }
     }
 
+    /// <summary>Bé vừa ăn 1 quả trong giỏ (tình thân: món khoái, sổ kỷ niệm "quả đầu tiên" nghe sự kiện này).</summary>
+    public readonly struct FruitEaten
+    {
+        public readonly CropKind Kind;
+        public FruitEaten(CropKind kind) { Kind = kind; }
+    }
+
     /// <summary>Vừa hái 1 luống: được `Count` quả `Kind` vào giỏ.</summary>
     public readonly struct CropHarvested
     {
@@ -362,6 +369,7 @@ namespace PawFit.Garden
             if (r != CareResult.Ok) return r;
             f.Basket[(int)kind]--;
             Changed(-1, "bé ăn " + d.Name);
+            _bus.Publish(new FruitEaten(kind));
             return r;
         }
 

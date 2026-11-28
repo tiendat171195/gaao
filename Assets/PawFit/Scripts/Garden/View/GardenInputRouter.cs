@@ -73,6 +73,7 @@ namespace PawFit.Garden.View
         private ToyHandle _downToy;
         private DecorHandle _downDecor;
         private FarmHandle _downFarm;
+        private TapHandle _downHandle;
         private PointerGestureClassifier _gestures;
         private readonly StrokeTracker _stroke = new StrokeTracker();
         private bool _leading, _strokingPet;
@@ -210,6 +211,7 @@ namespace PawFit.Garden.View
             _downToy = null;
             _downDecor = null;
             _downFarm = null;
+            _downHandle = null;
             if (Physics.Raycast(_cam.ScreenPointToRay(screen), out RaycastHit hit, 200f))
             {
                 if (_pet != null && hit.collider.GetComponentInParent<PetController>() != null) return PointerTarget.Pet;
@@ -236,6 +238,8 @@ namespace PawFit.Garden.View
                 if (_downDecor != null && DecorTapped != null) return PointerTarget.Decor;
                 _downFarm = hit.collider.GetComponentInParent<FarmHandle>();
                 if (_downFarm != null && FarmTapped != null) return PointerTarget.Farm;
+                _downHandle = hit.collider.GetComponentInParent<TapHandle>();
+                if (_downHandle != null && _downHandle.Tapped != null) return PointerTarget.Handle;
             }
             return PointerTarget.Ground;
         }
@@ -314,6 +318,14 @@ namespace PawFit.Garden.View
                     {
                         TapBounce.Play(_downFarm);
                         FarmTapped?.Invoke(_downFarm.Plot);
+                    }
+                    else HandleGround(e, screen, onGround, g);
+                    break;
+                case PointerTarget.Handle:   // sổ tay của bé, hộp quà bé tặng... (Phase 12); kéo = kéo camera
+                    if (e.Kind == GestureKind.Tap && _downHandle != null)
+                    {
+                        TapBounce.Play(_downHandle);
+                        _downHandle.Tapped?.Invoke();
                     }
                     else HandleGround(e, screen, onGround, g);
                     break;

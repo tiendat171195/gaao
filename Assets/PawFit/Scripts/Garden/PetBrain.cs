@@ -271,6 +271,18 @@ namespace PawFit.Garden
             _timer = _cfg.ReactSeconds;
         }
 
+        /// <summary>
+        /// Đứng yên tại chỗ nhìn bạn `seconds` giây (làm trò, ra chào bạn — Phase 12). Đang ngủ / không có thú: false.
+        /// </summary>
+        public bool Perform(float seconds)
+        {
+            if (!_pets.HasPet || _pets.Current.IsSleeping) return false;
+            Activity = PetActivity.Reacting;
+            _timer = Math.Max(_cfg.ReactSeconds, seconds);
+            _playerHold = Math.Max(_playerHold, seconds + 1f);
+            return true;
+        }
+
         /// <summary>Đã cho ăn thành công: đứng ăn 1 lúc.</summary>
         public void OnFed()
         {

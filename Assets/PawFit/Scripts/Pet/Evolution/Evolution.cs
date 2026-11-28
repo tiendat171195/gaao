@@ -220,17 +220,24 @@ namespace PawFit.Pet
             }
         }
 
+        /// <summary>Thuộc đủ chiêu (đấu) hoặc đủ trò (chăm) để lên Ultimate.</summary>
+        public static bool KnowsEnough(PetData pet, EvolutionConfig c) =>
+            pet.Growth.LearnedSkills >= c.UltimateSkillsNeeded || BondRules.TrickCount(pet.Bond) >= c.UltimateTricksNeeded;
+
         /// <summary>Dạng đang nghiêng về (đã chốt thì là dạng đã chốt).</summary>
         public static AdultForm Leaning(PetData pet, EvolutionConfig c) =>
             pet.Growth.Form != AdultForm.None ? pet.Growth.Form
             : DecideForm(pet.Growth.Training, pet.Hidden, CareScore(pet.Growth), c);
 
-        /// <summary>Đủ điều kiện Ultimate (G7): ≥ 30 ngày, CareScore ≥ 80, thuộc đủ 4 chiêu, 7 ngày không bệnh.</summary>
+        /// <summary>
+        /// Đủ điều kiện Ultimate (G7): ≥ 30 ngày, CareScore ≥ 80, 7 ngày không bệnh, và thuộc đủ 4 chiêu đấu
+        /// HOẶC thuộc đủ 4 trò (Phase 12.2: đường cho người thích chăm bé, không thích đánh nhau).
+        /// </summary>
         public static bool CanUltimate(PetData pet, DateTime now, EvolutionConfig c)
         {
             PetGrowth g = pet.Growth;
             if (g.Stage != EvolutionStage.Adult || pet.AgeDays(now) < c.UltimateAtDays) return false;
-            if (CareScore(g) < c.UltimateMinCareScore || g.LearnedSkills < c.UltimateSkillsNeeded) return false;
+            if (CareScore(g) < c.UltimateMinCareScore || !KnowsEnough(pet, c)) return false;
             double healthyDays = g.LastIllUtc.HasValue ? (now - g.LastIllUtc.Value).TotalDays : pet.AgeDays(now);
             return healthyDays >= c.UltimateHealthyDays;
         }

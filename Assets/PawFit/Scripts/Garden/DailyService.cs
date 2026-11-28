@@ -98,6 +98,10 @@ namespace PawFit.Garden
         /// <summary>Có vườn rau thì thêm "thu hoạch 1 luống" vào nhóm việc chăm (Phase 10.3).</summary>
         private static readonly QuestDef HarvestQuest = new QuestDef(QuestKind.Harvest, 1, 15);
 
+        /// <summary>Dạy / bảo bé làm trò + dẫn bé đi dạo (Phase 12) vào nhóm việc chăm.</summary>
+        private static readonly QuestDef TrickQuest = new QuestDef(QuestKind.Trick, 3, 15);
+        private static readonly QuestDef WalkQuest = new QuestDef(QuestKind.Walk, 1, 20);
+
         private static readonly QuestDef[] BattleQuests =
         {
             new QuestDef(QuestKind.WinAdventure, 2, 25), new QuestDef(QuestKind.AdventureStar, 1, 25),
@@ -115,6 +119,8 @@ namespace PawFit.Garden
         private readonly Func<bool> _starsLeft;
         private readonly Func<bool> _hasToys;
         private readonly Func<bool> _hasFarm;
+        private readonly Func<bool> _hasTricks;
+        private readonly Func<bool> _hasWalks;
         private readonly ILog _log;
         private readonly List<IDisposable> _subs = new List<IDisposable>();
         private readonly List<Vector2> _spots = new List<Vector2>();
@@ -125,9 +131,11 @@ namespace PawFit.Garden
         /// <param name="starsLeft">Thám hiểm còn sao để kiếm không (hết sao thì không ra nhiệm vụ "kiếm sao mới"). null = còn.</param>
         /// <param name="hasToys">Người chơi có đồ chơi chưa (có thì có thể ra nhiệm vụ "chơi với bé"). null = chưa.</param>
         /// <param name="hasFarm">Có vườn rau không (có thì có thể ra nhiệm vụ "thu hoạch rau", Phase 10.3). null = không.</param>
+        /// <param name="hasTricks">Có dạy trò không (Phase 12.2: nhiệm vụ "làm trò"). null = không.</param>
+        /// <param name="hasWalks">Có đi dạo không (Phase 12.4: nhiệm vụ "đi dạo"). null = không.</param>
         public DailyService(PetService pets, ITimeProvider time, EventBus bus, ICoinWallet wallet, GardenLayout layout,
                             DailyConfig cfg = null, Func<DateTime, DateTime> toLocal = null, Func<bool> starsLeft = null, ILog log = null,
-                            Func<bool> hasToys = null, Func<bool> hasFarm = null)
+                            Func<bool> hasToys = null, Func<bool> hasFarm = null, Func<bool> hasTricks = null, Func<bool> hasWalks = null)
         {
             _pets = pets ?? throw new ArgumentNullException(nameof(pets));
             _time = time ?? throw new ArgumentNullException(nameof(time));
@@ -139,7 +147,11 @@ namespace PawFit.Garden
             _starsLeft = starsLeft;
             _hasToys = hasToys;
             _hasFarm = hasFarm;
+            _hasTricks = hasTricks;
+            _hasWalks = hasWalks;
             _log = log;
+            _subs.Add(bus.Subscribe<TrickDone>(e => Count(QuestKind.Trick, 1)));
+            _subs.Add(bus.Subscribe<WalkDone>(e => Count(QuestKind.Walk, 1)));
             _subs.Add(bus.Subscribe<MonstersHunted>(e => Count(QuestKind.Hunt, e.Count)));
             _subs.Add(bus.Subscribe<CropHarvested>(e => Count(QuestKind.Harvest, 1)));
             _subs.Add(bus.Subscribe<PlayDone>(e => Count(QuestKind.Play, 1)));
@@ -285,6 +297,63 @@ namespace PawFit.Garden
             return true;
         }
 
+        // ------------------------------------------------------------------ đổi nhiệm vụ (Phase 12)
+
+        /// <summary>Hôm nay đã dùng lượt đổi nhiệm vụ chưa.</summary>
+        public bool SwapUsedToday
+        {
+            get
+            {
+                EnsureToday();
+                return Data != null && Data.SwapDay == Today;
+            }
+        }
+
+        /// <summary>
+        /// Đổi được nhiệm vụ này không: mỗi ngày 1 lượt, nhiệm vụ chưa xong + chưa nhận, và còn việc chăm khác để đổi sang.
+        /// Cho người thích chăm bé hơn đánh nhau: đổi nhiệm vụ đấu sang 1 việc chăm.
+        /// </summary>
+        public bool CanSwap(int index)
+        {
+            IReadOnlyList<QuestState> q = Quests;
+            if (SwapUsedToday || index < 0 || index >= q.Count || q[index].Done || q[index].Claimed) return false;
+            return SwapChoices().Count > 0;
+        }
+
+        /// <summary>Đổi nhiệm vụ `index` sang 1 việc chăm khác (chưa có trong danh sách hôm nay). Trả true nếu đổi được.</summary>
+        public bool Swap(int index)
+        {
+            if (!CanSwap(index)) return false;
+            List<QuestDef> choices = SwapChoices();
+            var rng = new SeededRandom(Hash(Today) ^ Data.Salt ^ 0xA5A5A5U, 31UL);
+            QuestDef pick = choices[rng.Next(choices.Count)];
+            QuestKind old = Data.Quests[index].Kind;
+            Data.Quests[index] = New(pick);
+            Data.SwapDay = Today;
+            _log?.Info("[PawFit] Đổi nhiệm vụ " + old + " -> " + pick.Kind);
+            Changed();
+            return true;
+        }
+
+        private List<QuestDef> SwapChoices()
+        {
+            List<QuestDef> pool = CarePool();
+            DailyData d = Data;
+            if (d != null) pool.RemoveAll(c => d.Quests.Exists(q => q.Kind == c.Kind));
+            return pool;
+        }
+
+        /// <summary>Các việc chăm có thể ra hôm nay (có đồ chơi / vườn rau / trò / đi dạo thì thêm việc tương ứng).</summary>
+        private List<QuestDef> CarePool()
+        {
+            var cares = new List<QuestDef>(CareQuests);
+            if (_hasToys != null && _hasToys()) cares.Add(PlayQuest);
+            if (_hasFarm != null && _hasFarm()) cares.Add(HarvestQuest);
+            if (_hasTricks != null && _hasTricks()) cares.Add(TrickQuest);
+            if (_hasWalks != null && _hasWalks()) cares.Add(WalkQuest);
+            return cares;
+        }
+
         /// <summary>Có quà / thưởng nào chờ nhận ở hòm thư không (cờ hòm thư dựng lên).</summary>
         public bool HasSomethingToClaim
         {
@@ -313,6 +382,8 @@ namespace PawFit.Garden
                 case QuestKind.Play: return "Chơi với bé " + t + " lần (bóng, lông vũ, bong bóng)";
                 case QuestKind.Hunt: return "Hạ " + t + " quái rừng khi đi Thám hiểm";
                 case QuestKind.Harvest: return "Thu hoạch " + t + " luống ở vườn rau";
+                case QuestKind.Trick: return "Dạy hoặc bảo bé làm trò " + t + " lần";
+                case QuestKind.Walk: return "Dẫn bé đi dạo " + t + " lần";
                 default: return "Đào " + t + " kho báu trong vườn";
             }
         }
@@ -505,9 +576,7 @@ namespace PawFit.Garden
         {
             var rng = new SeededRandom(Hash(day) ^ salt, 11UL);
             var list = new List<QuestState>();
-            var cares = new List<QuestDef>(CareQuests);
-            if (_hasToys != null && _hasToys()) cares.Add(PlayQuest);
-            if (_hasFarm != null && _hasFarm()) cares.Add(HarvestQuest);
+            List<QuestDef> cares = CarePool();
             int care = rng.Next(cares.Count);
             list.Add(New(cares[care]));
             var battles = new List<QuestDef>(BattleQuests);

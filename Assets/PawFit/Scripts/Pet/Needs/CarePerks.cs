@@ -27,11 +27,28 @@ namespace PawFit.Pet
             }
         }
 
-        /// <summary>Tính từ đồ trang trí đang có trong vườn + phụ kiện đang đeo.</summary>
-        public static CarePerks From(CosmeticsData owned, PerksConfig cfg)
+        /// <summary>
+        /// Tính từ đồ trang trí đang có trong vườn + phụ kiện đang đeo + tình thân (Phase 12.1: Gắn bó / Tri kỷ thì
+        /// cả 4 nhu cầu hao chậm hơn chút). Mỗi nhu cầu cắt tối đa PerksConfig.MaxCut.
+        /// </summary>
+        public static CarePerks From(CosmeticsData owned, PerksConfig cfg, int bondLevel = 0, BondConfig bond = null)
         {
             var p = new CarePerks();
-            if (owned == null || cfg == null) return p;
+            if (cfg == null) return p;
+            float calm = BondRules.NeedsCut(bondLevel, bond);
+            p.SatietyCut = p.HygieneCut = p.EnergyCut = p.MoodCut = calm;
+            if (owned != null) AddOwned(ref p, owned, cfg);
+            float max = cfg.MaxCut < 0f ? 0f : (cfg.MaxCut > 1f ? 1f : cfg.MaxCut);
+            p.SatietyCut = Clamp(p.SatietyCut, max);
+            p.HygieneCut = Clamp(p.HygieneCut, max);
+            p.EnergyCut = Clamp(p.EnergyCut, max);
+            p.MoodCut = Clamp(p.MoodCut, max);
+            if (p.SleepBoost < 0f) p.SleepBoost = 0f;
+            return p;
+        }
+
+        private static void AddOwned(ref CarePerks p, CosmeticsData owned, PerksConfig cfg)
+        {
             if (Has(owned, DecorKind.Bench)) p.EnergyCut += cfg.BenchEnergyCut;
             if (Has(owned, DecorKind.FlowerArch)) p.MoodCut += cfg.FlowerArchMoodCut;
             if (Has(owned, DecorKind.Lanterns)) p.SleepBoost += cfg.LanternsSleepBoost;
@@ -47,13 +64,6 @@ namespace PawFit.Pet
                     p.MoodCut += cfg.CrownAllCut;
                     break;
             }
-            float max = cfg.MaxCut < 0f ? 0f : (cfg.MaxCut > 1f ? 1f : cfg.MaxCut);
-            p.SatietyCut = Clamp(p.SatietyCut, max);
-            p.HygieneCut = Clamp(p.HygieneCut, max);
-            p.EnergyCut = Clamp(p.EnergyCut, max);
-            p.MoodCut = Clamp(p.MoodCut, max);
-            if (p.SleepBoost < 0f) p.SleepBoost = 0f;
-            return p;
         }
 
         private static bool Has(CosmeticsData owned, DecorKind kind) => owned.Decor != null && owned.Decor.Contains(kind);

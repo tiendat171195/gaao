@@ -504,6 +504,59 @@ namespace PawFit.Garden.View
         /// <summary>Không chịu (mệt / ốm...): lắc đầu.</summary>
         public void Refuse() => _avatar.PlayRefuse();
 
+        // ---- tình thân + trò (Phase 12) ----
+
+        /// <summary>
+        /// Bé làm 1 trò: đứng lại quay mặt về phía bạn, làm trò (ngồi / xoay / nhảy / lăn / cúi chào / nhảy múa),
+        /// xong thì tim bay. `hearts` = số tim (0 = bé làm hỏng, ngơ ngác). false = bé đang ngủ / đã mất.
+        /// </summary>
+        public bool PerformTrick(TrickKind kind, int hearts = 2)
+        {
+            if (_dead || _avatar == null) return false;
+            float seconds = TrickMotion.Seconds(kind);
+            if (!_brain.Perform(seconds + 0.4f)) return false;
+            _avatar.PlayTrick(kind);
+            if (kind == TrickKind.Jump || kind == TrickKind.Spin) Sfx.PlayVaried(SoundId.Pounce, 0.4f);
+            StartCoroutine(AfterTrick(seconds, hearts));
+            return true;
+        }
+
+        private System.Collections.IEnumerator AfterTrick(float seconds, int hearts)
+        {
+            yield return new WaitForSeconds(seconds * 0.85f);
+            if (_dead) yield break;
+            if (hearts > 0)
+            {
+                _fx.Hearts(hearts);
+                Sfx.PlayVaried(SoundId.Happy, 0.5f, 0.1f);
+            }
+            else
+            {
+                _avatar.PlayRefuse();   // làm hỏng: lắc đầu ngơ ngác
+                Sfx.PlayVaried(SoundId.Wrong, 0.25f);
+            }
+        }
+
+        /// <summary>Bé thử làm nhưng chưa hiểu (lúc dạy): nghiêng đầu ngơ ngác, lắc đầu.</summary>
+        public bool Puzzled()
+        {
+            if (_dead || _avatar == null || !_brain.Perform(1.2f)) return false;
+            _avatar.PlayRefuse();
+            Sfx.PlayVaried(SoundId.Wrong, 0.25f);
+            return true;
+        }
+
+        /// <summary>Bé mừng rỡ (ra chào bạn, mở quà, lên cấp tình thân, sinh nhật): nhảy cẫng lên, tim bay, kêu vui.</summary>
+        public void Celebrate(int hearts = 3)
+        {
+            if (_dead || _avatar == null) return;
+            _brain.Perform(1.2f);
+            _avatar.PlayHop();
+            _avatar.PlayCry();
+            _fx.Hearts(hearts);
+            Sfx.PlayVaried(SoundId.Happy, 0.6f, 0.1f);
+        }
+
         // ---- đồ trang trí (Phase 8.4): DecorLife điều khiển ----
 
         public bool IsResting => _brain.Activity == PetActivity.Resting;

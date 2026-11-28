@@ -112,10 +112,15 @@ namespace PawFit.App
             var farm = new FarmService(_pets, care, time, bus, economy, null, log);   // vườn rau: gieo, tưới, hái, bé ăn quả (Phase 10.2)
             Services.Register(farm);
             adventure.Seeds = farm;   // săn quái rơi hạt giống vào vườn rau (Phase 10.3)
+            // Phase 12 — cho người thích chăm bé hơn đánh nhau: tình thân + món khoái, dạy trò, sổ kỷ niệm, đi dạo (đều C# thuần)
+            Services.Register(new BondService(_pets, health, time, bus, economy, farm, null, log));
+            Services.Register(new TrickService(_pets, health, time, bus, new SeededRandom(rng.NextUInt()), null, null, log));
+            Services.Register(new MemoryService(_pets, time, bus, economy, null, log));
+            Services.Register(new PawFit.Battle.WalkService(_pets, evo, health, time, bus, economy, farm, null, null, log));
             Services.Register(new DailyService(_pets, time, bus, economy, layout,   // quà ngày + nhiệm vụ + kho báu (Phase 7.3)
                                                starsLeft: () => adventure.TotalStars < adventure.MaxStars, log: log,
                                                hasToys: () => _pets.Cosmetics != null && _pets.Cosmetics.Toys.Count > 0,
-                                               hasFarm: () => true));
+                                               hasFarm: () => true, hasTricks: () => true, hasWalks: () => true));
             // Máy chủ riêng (Phase 4): có địa chỉ máy chủ thì tài khoản khách + giờ + sao lưu + PvP qua máy chủ
             // (máy chủ ghép người thật trước, vắng người thì thả người chơi ảo, tự tính Elo).
             // Không có địa chỉ: mạng giả lập trên máy như trước (người chơi ảo, Elo tính trên máy).

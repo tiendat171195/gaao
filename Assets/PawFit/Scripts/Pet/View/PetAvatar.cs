@@ -47,6 +47,9 @@ namespace PawFit.Pet.View
         /// <summary>Tập ở sân tập (đấm hình nộm) trong `seconds` giây.</summary>
         void PlayTrain(float seconds);
 
+        /// <summary>Làm 1 trò (Phase 12.2): ngồi, xoay vòng, nhảy cao, lăn tròn, cúi chào, nhảy múa (dài TrickMotion.Seconds).</summary>
+        void PlayTrick(TrickKind kind);
+
         /// <summary>
         /// Đang được vuốt ve (0 = không, 1 = đang vuốt; đổi mượt): nhắm mắt lim dim, nghiêng đầu dụi theo tay,
         /// vẫy đuôi nhanh, tai thả lỏng (Phase 8.2).
@@ -137,7 +140,8 @@ namespace PawFit.Pet.View
         private AvatarPose _pose;
         private float _speed;
         private float _phase;
-        private float _hopT = -1f, _eatT = -1f, _batheT = -1f, _refuseT = -1f, _cryT = -1f, _yawnT = -1f;
+        private float _hopT = -1f, _eatT = -1f, _batheT = -1f, _refuseT = -1f, _cryT = -1f, _yawnT = -1f, _trickT = -1f;
+        private TrickKind _trick;
         private AvatarLook _look = AvatarLook.Normal;
         private Vector3? _lookAt;
         private float _lookYaw;
@@ -288,6 +292,12 @@ namespace PawFit.Pet.View
             _trainT = 0f;
         }
 
+        public void PlayTrick(TrickKind kind)
+        {
+            _trick = kind;
+            _trickT = 0f;
+        }
+
         /// <summary>Thú tạm: lớn lên = to ra (Adult to hơn Baby ~40%), Ultimate to thêm chút.</summary>
         public void SetGrowth(GrowthLook look) => _growTarget = (1f + 0.4f * Mathf.Clamp01(look.Total)) * (look.Ultimate ? 1.08f : 1f);
         public void LookAt(Vector3? worldPoint) => _lookAt = worldPoint;
@@ -370,13 +380,23 @@ namespace PawFit.Pet.View
             _grow = Mathf.MoveTowards(_grow, _growTarget, dt * 0.15f);
             float breathe = sleep ? Mathf.Sin(Time.time * 2f) * 0.02f : 0f;
             _perch = Vector3.MoveTowards(_perch, _perchGoal, dt * 2.2f);   // lên / xuống ghế gỗ (Phase 8.4)
-            _visual.localPosition = new Vector3(0f, bob + hop + (sleep ? -0.1f : 0f), punch * 0.12f) + _perch;
-            _visual.localScale = Vector3.Scale(squash, sleep ? new Vector3(1.08f, 0.8f + breathe, 1.05f) : Vector3.one) * _grow;
+            var trick = new TrickPose();   // đang làm trò (Phase 12.2)
+            if (_trickT >= 0f)
+            {
+                _trickT += dt / TrickMotion.Seconds(_trick);
+                trick = TrickMotion.At(_trick, _trickT);
+                if (_trickT >= 1f) _trickT = -1f;
+            }
+            Vector3 pos = new Vector3(0f, bob + hop + (sleep ? -0.1f : 0f), punch * 0.12f) + _perch;
+            _visual.localScale = Vector3.Scale(squash, sleep ? new Vector3(1.08f, 0.8f + breathe, 1.05f) : new Vector3(1f, 1f + trick.Squash, 1f)) * _grow;
             float shiver = _look.Sick >= 0.5f ? Mathf.Sin(Time.time * 55f) * 2.2f * _look.Sick : 0f;   // ốm: run lẩy bẩy
             _petted = Mathf.MoveTowards(_petted, _pettedTarget, dt * 3f);   // được vuốt ve: dụi đầu, lim dim mắt
             float nuzzle = Mathf.Sin(Time.time * 1.6f) * 14f * _petted;
-            _visual.localRotation = Quaternion.Euler(0f, wiggle, shiver + nuzzle * 0.3f);
-            _head.localRotation = Quaternion.Euler(headPitch + (sleep ? 20f : 0f) - _petted * 6f, headYaw, nuzzle);
+            Quaternion rot = Quaternion.Euler(0f, wiggle, shiver + nuzzle * 0.3f);
+            TrickMotion.Apply(trick, ref pos, ref rot);
+            _visual.localPosition = pos;
+            _visual.localRotation = rot;
+            _head.localRotation = Quaternion.Euler(headPitch + trick.HeadPitch + (sleep ? 20f : 0f) - _petted * 6f, headYaw, nuzzle);
             float open = sleep ? 0f : Mathf.Clamp01(_look.EyeOpen) * (1f - 0.75f * _petted);
             Vector3 eye = new Vector3(_eyeScale.x, _eyeScale.y * Mathf.Lerp(0.15f, 1f, open), _eyeScale.z);   // ngủ: nhắm mắt
             foreach (Transform e in _eyes) e.localScale = eye;

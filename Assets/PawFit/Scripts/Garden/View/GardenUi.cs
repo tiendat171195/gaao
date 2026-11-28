@@ -13,7 +13,7 @@ namespace PawFit.Garden.View
     /// thẻ lựa chọn (hình nộm, quầy hàng), thẻ tự cập nhật (quảng cáo giả lập), dòng báo nhanh (toast).
     /// Vườn vẫn không có nút thường trực — bảng chỉ hiện đúng lúc cần rồi tắt. Đang mở thì vườn bỏ qua chạm.
     /// </summary>
-    public static class GardenUi
+    public static partial class GardenUi
     {
         private static readonly Color[] ChoiceColors =
         {

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using PawFit.Core;
 
@@ -45,6 +46,11 @@ namespace PawFit.Pet
         /// <summary>Giai đoạn + dạng lúc mất (Phase 2.2).</summary>
         public EvolutionStage Stage;
         public AdultForm Form;
+
+        /// <summary>Tình thân lúc bé mất + số trò đã thuộc + sổ kỷ niệm của bé (Phase 12). Bia mộ cũ: 0 / 0 / rỗng.</summary>
+        public int BondLevel;
+        public int Tricks;
+        public List<MemoryEntry> Memories = new List<MemoryEntry>();
 
         public double AgeDaysAtDeath() => Math.Max(0.0, (DiedAtUtc - BornAtUtc).TotalDays);
     }

@@ -35,6 +35,12 @@ namespace PawFit.Garden.View
     {
     }
 
+    /// <summary>Đồ vật chạm được bất kỳ (Phase 12: sổ tay của bé, hộp quà bé tặng): chạm = gọi Tapped (đồ vật nảy nhẹ).</summary>
+    public sealed class TapHandle : MonoBehaviour
+    {
+        public System.Action Tapped;
+    }
+
     /// <summary>Đồ vật nảy nhẹ khi được chạm (quầy hàng, hình nộm): co xuống rồi bật lên, về đúng cỡ sau 0,35 giây.</summary>
     public sealed class TapBounce : MonoBehaviour
     {

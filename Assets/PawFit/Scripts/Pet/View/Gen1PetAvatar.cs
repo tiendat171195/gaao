@@ -124,7 +124,8 @@ namespace PawFit.Pet.View
         private Vector3? _lookAt;
         private float _speed, _phase, _tailPhase, _sleepBlend;
         private float _lookYaw, _lookPitch, _appliedClosed = -1f, _appliedDirt = -1f, _appliedPale = -1f;
-        private float _hopT = -1f, _eatT = -1f, _batheT = -1f, _refuseT = -1f, _cryT = -1f, _yawnT = -1f;
+        private float _hopT = -1f, _eatT = -1f, _batheT = -1f, _refuseT = -1f, _cryT = -1f, _yawnT = -1f, _trickT = -1f;
+        private TrickKind _trick;
         private float _petted, _pettedTarget;
         private Vector3 _perch, _perchGoal;
         private float _blinkTimer = 2f, _blinkT = -1f, _earFlickTimer = 5f, _earFlickT = -1f;
@@ -532,6 +533,12 @@ namespace PawFit.Pet.View
             _trainSeconds = Mathf.Max(0.5f, seconds);
             _trainT = 0f;
         }
+
+        public void PlayTrick(TrickKind kind)
+        {
+            _trick = kind;
+            _trickT = 0f;
+        }
         public void SetLook(AvatarLook look) => _look = look;
         public void SetPetted(float amount) => _pettedTarget = Mathf.Clamp01(amount);
 
@@ -575,23 +582,28 @@ namespace PawFit.Pet.View
                 squash = new Vector3(1f - 0.06f * s, 1f + 0.1f * s, 1f - 0.06f * s);
             }
             float wiggle = Step(ref _batheT, 2.4f, out float tb) ? Mathf.Sin(tb * 45f) * 14f * (1f - tb) : 0f;
+            TrickPose trick = Step(ref _trickT, TrickMotion.Seconds(_trick), out float tk) ? TrickMotion.At(_trick, tk) : default;   // làm trò (Phase 12.2)
             float breathe = Mathf.Sin(time * Mathf.Lerp(2.2f, 1.3f, _sleepBlend)) * Mathf.Lerp(0.012f, 0.025f, _sleepBlend);
             _perch = Vector3.MoveTowards(_perch, _perchGoal, dt * 2.2f);   // lên / xuống ghế gỗ (Phase 8.4)
             float sit = Mathf.Clamp01(_perch.y / 0.35f);                  // đang ngồi trên ghế: co chân, hạ người
-            _visual.localPosition = new Vector3(0f, bob + hop + punch * 0.04f - _sleepBlend * 0.11f - sit * 0.05f, punch * 0.12f) + _perch;
-            _visual.localScale = Vector3.Scale(squash, new Vector3(1f + 0.04f * _sleepBlend, 1f + breathe - 0.06f * _sleepBlend, 1f));
+            Vector3 pos = new Vector3(0f, bob + hop + punch * 0.04f - _sleepBlend * 0.11f - sit * 0.05f, punch * 0.12f) + _perch;
+            _visual.localScale = Vector3.Scale(squash, new Vector3(1f + 0.04f * _sleepBlend, 1f + breathe - 0.06f * _sleepBlend + trick.Squash, 1f));
             float shiver = _look.Sick >= 0.5f ? Mathf.Sin(time * 55f) * 2.2f * _look.Sick * (1f - 0.5f * _sleepBlend) : 0f;
-            _visual.localRotation = Quaternion.Euler(0f, wiggle, shiver + nuzzle * 4f);   // ốm: run lẩy bẩy; được vuốt: đung đưa theo tay
+            Quaternion rot = Quaternion.Euler(0f, wiggle, shiver + nuzzle * 4f);   // ốm: run lẩy bẩy; được vuốt: đung đưa theo tay
+            TrickMotion.Apply(trick, ref pos, ref rot);   // trò: xoay / lăn quanh tâm thân
+            _visual.localPosition = pos;
+            _visual.localRotation = rot;
 
             // ---- chân: bước chéo (trước phải + sau trái cùng nhịp), gập lại khi ngủ ----
             float swing = Mathf.Sin(_phase) * moving * Mathf.Lerp(28f, 20f, grown) + punch * 22f;
             float fold = _sleepBlend * 55f + sit * (1f - _sleepBlend) * 28f;
+            float front = fold + trick.FrontFold, back = fold + trick.BackFold;   // ngồi: gập chân sau · cúi chào: gập chân trước
             if (_legs != null)
             {
-                _legs[0]?.Set(swing + fold, 0f);
-                _legs[1]?.Set(-swing + fold, 0f);
-                _legs[2]?.Set(-swing - fold, 0f);
-                _legs[3]?.Set(swing - fold, 0f);
+                _legs[0]?.Set(swing + front, 0f);
+                _legs[1]?.Set(-swing + front, 0f);
+                _legs[2]?.Set(-swing - back, 0f);
+                _legs[3]?.Set(swing - back, 0f);
             }
             _spine?.Set(0f, Mathf.Sin(_phase) * moving * 4f);
 
@@ -616,7 +628,8 @@ namespace PawFit.Pet.View
             float refuse = Step(ref _refuseT, 0.7f, out float tr) ? Mathf.Sin(tr * Mathf.PI * 6f) * 28f * (1f - tr) : 0f;
             float cry = Step(ref _cryT, 0.8f, out float tc) ? Mathf.Sin(tc * Mathf.PI) : 0f;
             float yawn = Step(ref _yawnT, 1.4f, out float ty) ? Mathf.Sin(ty * Mathf.PI) : 0f;
-            float pitch = _lookPitch + eat * 26f - cry * 22f - yawn * 16f + _sleepBlend * 16f + _look.Droop * 5f + punch * 14f - _petted * 6f;
+            float pitch = _lookPitch + eat * 26f - cry * 22f - yawn * 16f + _sleepBlend * 16f + _look.Droop * 5f + punch * 14f - _petted * 6f +
+                          trick.HeadPitch;
             float yaw = _lookYaw * (1f - _sleepBlend) + refuse;
             float roll = Mathf.Sin(time * 0.5f) * 3f * (1f - moving) * (1f - _sleepBlend) + nuzzle * 14f;   // dụi đầu vào tay
             _neck?.Set(pitch * 0.4f, yaw * 0.35f);
@@ -658,7 +671,7 @@ namespace PawFit.Pet.View
             // ---- miệng há ----
             if (_mouthOpen != null)
             {
-                float open = Mathf.Max(eat * 0.7f, Mathf.Max(cry, yawn * 1.25f));
+                float open = Mathf.Max(Mathf.Max(eat * 0.7f, trick.Mouth), Mathf.Max(cry, yawn * 1.25f));
                 _mouthOpen.localScale = _mouthOpenScale * Mathf.Clamp01(open);
             }
 

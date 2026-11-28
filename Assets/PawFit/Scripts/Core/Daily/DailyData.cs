@@ -3,13 +3,14 @@ using System.Collections.Generic;
 namespace PawFit.Core
 {
     /// <summary>
-    /// Loại nhiệm vụ ngày (Phase 7.3). Chăm: Feed / Bathe / Cuddle / Workout / Play / Harvest (vườn rau, Phase 10.3) ·
+    /// Loại nhiệm vụ ngày (Phase 7.3). Chăm: Feed / Bathe / Cuddle / Workout / Play / Harvest (vườn rau, Phase 10.3) /
+    /// Trick (dạy / bảo bé làm trò) / Walk (dẫn bé đi dạo) (Phase 12) ·
     /// Đấu: WinAdventure / AdventureStar / WinBattle / PlayPvp / Hunt (hạ N quái rừng, Phase 10.3) · Khám phá: Dig.
     /// </summary>
     public enum QuestKind
     {
         Feed = 0, Bathe = 1, Cuddle = 2, Workout = 3, WinAdventure = 4, AdventureStar = 5, WinBattle = 6, PlayPvp = 7, Dig = 8, Play = 9,
-        Hunt = 10, Harvest = 11,
+        Hunt = 10, Harvest = 11, Trick = 12, Walk = 13,
     }
 
     /// <summary>1 nhiệm vụ của hôm nay: cần làm `Target` lần, đã làm `Progress` lần, thưởng `Coins` khi nhận ở hòm thư.</summary>
@@ -51,6 +52,9 @@ namespace PawFit.Core
 
         /// <summary>Ngày bé đã ăn túi bánh của cối xay gió (Phase 8.4). Khác hôm nay = hôm nay cối xay gió còn bánh.</summary>
         public string WindmillDay;
+
+        /// <summary>Ngày đã dùng lượt đổi nhiệm vụ (Phase 12: mỗi ngày đổi được 1 nhiệm vụ sang 1 việc chăm bé).</summary>
+        public string SwapDay;
     }
 
     /// <summary>Vừa hết 1 trận. Mode = số của BattleMode (0 Huấn luyện, 1 Đấu Bot, 2 PvP, 3 Thám hiểm). Nhiệm vụ ngày nghe sự kiện này.</summary>

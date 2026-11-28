@@ -28,6 +28,12 @@ namespace PawFit.Pet
         /// <summary>Bậc rank cao nhất con thú này từng đạt khi đấu PvP (ghi lên bia mộ). None = chưa đấu.</summary>
         public RankTier BestTier;
 
+        /// <summary>
+        /// Tình thân + món khoái + trò + sổ kỷ niệm (Phase 12). Cố ý không khởi tạo sẵn: file cũ đọc ra null thì
+        /// PetService tặng sẵn điểm theo số ngày đã nuôi (xem <see cref="BondRules.Backfill"/>).
+        /// </summary>
+        public BondData Bond;
+
         public double AgeDays(DateTime nowUtc) => (nowUtc - BornAtUtc).TotalDays;
     }
 
@@ -37,9 +43,10 @@ namespace PawFit.Pet
         /// <summary>
         /// 2 = Phase 2.1 (thêm sức khỏe, trứng, bia mộ). 3 = Phase 5.1 (thêm ví Coin). 4 = Phase 5.2 (thêm phụ kiện + trang trí).
         /// 5 = Phase 4.3 (thêm rank Elo + mùa giải). 6 = Phase 7.2 (thêm Thám hiểm).
-        /// 7 = Phase 7.3 (nhiệm vụ ngày, quà đăng nhập, điểm đào). 8 = Phase 10.2 (vườn rau). File bản cũ vẫn đọc được.
+        /// 7 = Phase 7.3 (nhiệm vụ ngày, quà đăng nhập, điểm đào). 8 = Phase 10.2 (vườn rau).
+        /// 9 = Phase 12 (tình thân, trò, sổ kỷ niệm, đi dạo). File bản cũ vẫn đọc được.
         /// </summary>
-        public const int CurrentVersion = 8;
+        public const int CurrentVersion = 9;
         public int Version = CurrentVersion;
 
         /// <summary>Thú đang sống. null khi thú đã mất và trứng chưa nở.</summary>
@@ -70,6 +77,9 @@ namespace PawFit.Pet
 
         /// <summary>Vườn rau: luống đất, hạt giống, giỏ quả (Phase 10.2). File cũ chưa có thì tạo khi cần.</summary>
         public FarmData Farm;
+
+        /// <summary>Sổ hoa ép + số lần đi dạo của người chơi (Phase 12.4, thú mất vẫn giữ). File cũ chưa có thì tạo khi cần.</summary>
+        public WalkData Walk;
     }
 
     // ---- Sự kiện (View lắng nghe qua EventBus) ----
@@ -173,8 +183,36 @@ namespace PawFit.Pet
             }
         }
 
-        /// <summary>Tác dụng chăm sóc của đồ đã mua (Phase 8.4): đồ trang trí trong vườn + phụ kiện đang đeo.</summary>
-        public CarePerks Perks => CarePerks.From(_game?.Cosmetics, _cfg.Perks);
+        /// <summary>
+        /// Tác dụng chăm sóc: đồ trang trí trong vườn + phụ kiện đang đeo (Phase 8.4) + bé an tâm nhờ tình thân (Phase 12.1).
+        /// </summary>
+        public CarePerks Perks => CarePerks.From(_game?.Cosmetics, _cfg.Perks, BondRules.Level(Current?.Bond, _cfg.Bond), _cfg.Bond);
+
+        /// <summary>Tình thân của bé đang sống (BondService / TrickService / đi dạo đọc ghi qua đây). null nếu không có thú.</summary>
+        public BondData Bond
+        {
+            get
+            {
+                PetData p = Current;
+                if (p == null) return null;
+                BondData b = p.Bond ?? (p.Bond = BondRules.NewBond(p.BornAtUtc));
+                FixBond(b);
+                return b;
+            }
+        }
+
+        /// <summary>Sổ hoa ép + số lần đi dạo (Phase 12.4). null nếu chưa nạp file lưu.</summary>
+        public WalkData Walk
+        {
+            get
+            {
+                if (_game == null) return null;
+                WalkData w = _game.Walk ?? (_game.Walk = new WalkData());
+                if (w.Flowers == null) w.Flowers = new List<int>();   // file sửa tay / lỗi: không để null
+                if (w.Places == null) w.Places = new List<int>();
+                return w;
+            }
+        }
 
         /// <summary>Phụ kiện + đồ trang trí đã mua (CosmeticsService đọc / ghi qua đây). null nếu chưa nạp file lưu.</summary>
         public CosmeticsData Cosmetics
@@ -245,7 +283,7 @@ namespace PawFit.Pet
             if (_save.TryLoad(SaveKey, out GameSave loaded) && loaded != null)
             {
                 _game = loaded;
-                Upgrade(_game);
+                Upgrade(_game, _time.UtcNow, _cfg);
                 if (!HasPet && Egg == null)   // file không có thú lẫn trứng: nở thú mới, vẫn giữ bia mộ cũ
                 {
                     CreateNewPet(defaultName);
@@ -360,6 +398,9 @@ namespace PawFit.Pet
                 Stage = pet.Growth?.Stage ?? EvolutionStage.Baby,
                 Form = pet.Growth?.Form ?? AdultForm.None,
                 BestRank = pet.BestTier == RankTier.None ? null : pet.BestTier.ToString(),
+                BondLevel = BondRules.Level(pet.Bond, _cfg.Bond),
+                Tricks = BondRules.TrickCount(pet.Bond),
+                Memories = pet.Bond?.Memories ?? new List<MemoryEntry>(),   // sổ kỷ niệm theo bé lên bia mộ
             };
             _game.Memorials.Add(memorial);
             _game.Egg = EggFactory.Lay(pet, died, _cfg.Health.EggAfterDeathHours, _rng);
@@ -468,6 +509,8 @@ namespace PawFit.Pet
             Tick();
             if (!HasPet || days <= 0) return;
             Current.BornAtUtc = Current.BornAtUtc.AddDays(-days);
+            List<MemoryEntry> mem = Current.Bond?.Memories;   // dòng "chào đời" trong sổ kỷ niệm lùi theo ngày sinh
+            if (mem != null && mem.Count > 0 && mem[0].Kind == MemoryKind.Hatched) mem[0].AtUtc = Current.BornAtUtc;
         }
 
         /// <summary>Cho trứng tới lúc nở ngay.</summary>
@@ -497,11 +540,15 @@ namespace PawFit.Pet
                 Needs = PetNeeds.Filled(_cfg.Needs.StartValue),
                 Health = new PetHealth(),
                 Growth = new PetGrowth(),
+                Bond = BondRules.NewBond(now),
             };
         }
 
-        /// <summary>Đọc file lưu bản cũ: bổ sung phần còn thiếu (bản 1 chưa có sức khỏe / trứng / bia mộ; bản 2 chưa có ví, bản 3 chưa có đồ trang trí — tạo khi cần).</summary>
-        private static void Upgrade(GameSave g)
+        /// <summary>
+        /// Đọc file lưu bản cũ: bổ sung phần còn thiếu (bản 1 chưa có sức khỏe / trứng / bia mộ; bản 2 chưa có ví, bản 3 chưa có
+        /// đồ trang trí — tạo khi cần; bản 8 trở về trước chưa có tình thân: tặng sẵn điểm theo số ngày đã nuôi).
+        /// </summary>
+        private static void Upgrade(GameSave g, DateTime now, GameConfig cfg)
         {
             if (g.Memorials == null) g.Memorials = new List<MemorialEntry>();
             if (g.Pet != null)
@@ -519,8 +566,21 @@ namespace PawFit.Pet
                     for (int i = 0; i < Math.Min(4, gr.LearnedSkills); i++) sp[i] = 10;
                     gr.SkillProgress = sp;
                 }
+                if (g.Pet.Bond == null) g.Pet.Bond = BondRules.Backfill(g.Pet, now, cfg.Bond, EvolutionRules.CareScore(gr));
+                FixBond(g.Pet.Bond);
             }
+            foreach (MemorialEntry m in g.Memorials)
+                if (m != null && m.Memories == null) m.Memories = new List<MemoryEntry>();
             g.Version = GameSave.CurrentVersion;
+        }
+
+        /// <summary>File sửa tay / lỗi: không để danh sách nào null.</summary>
+        private static void FixBond(BondData b)
+        {
+            if (b.TodayBySource == null) b.TodayBySource = new List<float>();
+            if (b.TrickReps == null) b.TrickReps = new List<int>();
+            if (b.Friends == null) b.Friends = new List<int>();
+            if (b.Memories == null) b.Memories = new List<MemoryEntry>();
         }
 
         private void RequirePet()
