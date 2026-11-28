@@ -321,14 +321,24 @@ namespace PawFit.Garden.View
             }
         }
 
+        private float _sleepHintAt = -99f;
+
+        /// <summary>Chạm đất / khay đồ ăn lúc bé ngủ: bé không dậy (chạm nhầm không phá giấc ngủ), chỉ nhắc cách gọi bé dậy.</summary>
+        private void SleepHint()
+        {
+            if (Time.unscaledTime - _sleepHintAt < 6f) return;
+            _sleepHintAt = Time.unscaledTime;
+            GardenUi.Toast("Bé đang ngủ · chạm 2 lần vào bé (hoặc kéo bé đi) để gọi bé dậy", 2.5f);
+        }
+
         private void HandleGround(GestureEvent e, Vector2 screen, bool onGround, Vector3 g)
         {
             switch (e.Kind)
             {
                 case GestureKind.Tap:
                     if (!onGround || _pet == null) break;
-                    _pet.MoveTo(g);
-                    Tips?.Done(TipId.Move);
+                    if (_pet.MoveTo(g)) Tips?.Done(TipId.Move);
+                    else SleepHint();   // bé đang ngủ: chạm đất không gọi bé dậy
                     _camCtl.ResumeFollow();
                     break;
                 case GestureKind.DragStart:
@@ -456,7 +466,7 @@ namespace PawFit.Garden.View
             switch (e.Kind)
             {
                 case GestureKind.Tap:
-                    _pet.GoToZone(ZoneType.FoodHut);
+                    if (!_pet.GoToZone(ZoneType.FoodHut)) SleepHint();
                     _log.Info("[PawFit] Mẹo: kéo đồ ăn từ khay thả lên thú để cho ăn");
                     break;
                 case GestureKind.DragStart:

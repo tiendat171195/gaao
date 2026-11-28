@@ -397,13 +397,17 @@ namespace PawFit.Pet
             _bus.Publish(new PetNeedsChanged(Current));
         }
 
-        /// <summary>Cho thú ngủ / thức. Khi ngủ, năng lượng hồi thay vì giảm.</summary>
+        /// <summary>
+        /// Cho thú ngủ / thức. Khi ngủ, năng lượng hồi thay vì giảm. Lưu file ngay: app bị tắt đột ngột (không kịp báo ẩn app)
+        /// thì lần mở sau bé vẫn đang ngủ như lúc bạn rời đi.
+        /// </summary>
         public void SetSleeping(bool sleeping)
         {
             RequirePet();
             Tick();
             if (!HasPet || Current.IsSleeping == sleeping) return;
             Current.IsSleeping = sleeping;
+            Save();
             _bus.Publish(new PetNeedsChanged(Current));
         }
 

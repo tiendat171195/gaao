@@ -439,7 +439,12 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 
   - Nắng / trăng luôn chiếu từ sau lưng camera để mặt bé không bị tối. Đêm bớt rực màu (độ bão hòa 8 → −4).
   - Buổi: sáng sớm 4:30–7:30, ngày 7:30–17:00, chiều tối 17:00–20:00, đêm 20:00–4:30.
-  - **Giờ đi ngủ 21:30–6:00:** năng lượng dưới 55 là bé tự về ổ (ban ngày dưới 20). Đã ngủ thì ngủ một mạch tới 6:00, không tự dậy khi đủ năng lượng. Bạn đánh thức (chạm / dắt / gọi đi đâu) thì bé thức thêm 3 phút rồi mới buồn ngủ lại.
+  - **Giờ đi ngủ 21:30–6:00:** năng lượng dưới 55 là bé tự về ổ (ban ngày dưới 20). Đã ngủ thì ngủ một mạch tới 6:00, không tự dậy khi đủ năng lượng. Bạn đánh thức (chạm 2 lần / kéo bé) thì bé thức thêm 3 phút rồi mới buồn ngủ lại.
+  - **Giữ giấc ngủ của bé** (cả ngày lẫn đêm, sửa lỗi bạn báo "cho bé ngủ, tắt game, mở lại thấy bé không ngủ"):
+    - Chạm đất / khay đồ ăn / ghế / cối xay gió lúc bé ngủ không gọi bé dậy, chỉ hiện dòng nhắc.
+    - Chạm vào bé 1 lần: bé chỉ cựa mình. Chạm thêm trong 3 giây mới dậy. Kéo bé đi thì bé dậy luôn.
+    - Trạng thái ngủ được lưu ngay lúc bé ngủ / dậy (app bị tắt đột ngột vẫn giữ).
+    - Mở lại game mà bé đã ngủ đủ giấc: bé ngủ thêm 5 giây cho bạn thấy, rồi vươn vai, ngáp, báo "ngủ đủ giấc, dậy rồi". Dòng chào khi quay lại ghi "vẫn đang ngủ say trong ổ".
   - Đêm trong vườn:
     - 16 con đom đóm lập lòe quanh hồ / gốc cây / ổ ngủ. Cứ 20–40 giây 1 con bay tới lượn quanh đầu bé ~8 giây; bé rảnh thì nửa số lần ngước nhìn.
     - 14 ngôi sao + bóng trăng lấp lánh trên mặt hồ.

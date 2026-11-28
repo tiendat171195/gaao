@@ -189,13 +189,17 @@ namespace PawFit.Garden
         {
             if (!_pets.HasPet || hoursAway < _cfg.WelcomeBackHours) return null;
             PetNeeds n = _pets.Current.Needs;
+            bool asleep = _pets.Current.IsSleeping;
             var states = new List<string>();
             if (_health.IsIll) states.Add("đang ốm");
             if (n.Satiety < _expr.HungryBelowSatiety) states.Add("đói");
             if (n.Hygiene < _expr.DirtyBelowHygiene) states.Add("bẩn");
-            if (n.Energy < _expr.SleepyBelowEnergy) states.Add("buồn ngủ");
+            if (!asleep && n.Energy < _expr.SleepyBelowEnergy) states.Add("buồn ngủ");
             string away = hoursAway >= 48 ? ((int)(hoursAway / 24)) + " ngày" : ((int)Math.Round(hoursAway)) + " giờ";
             string pet = _pets.Current.Name;
+            if (asleep)   // bé ngủ từ lúc bạn rời đi: nói rõ để bạn không tưởng bé chưa ngủ
+                return "Bạn vắng " + away + ". " + pet + " vẫn đang ngủ say trong ổ" +
+                       (states.Count > 0 ? " (" + string.Join(", ", states) + ")" : "") + ". Chạm 2 lần vào bé để gọi bé dậy.";
             return states.Count == 0
                 ? "Bạn vắng " + away + ". " + pet + " vẫn ổn và rất nhớ bạn!"
                 : "Bạn vắng " + away + ". " + pet + " đang " + string.Join(", ", states) + ".";

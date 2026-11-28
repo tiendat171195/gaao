@@ -28,10 +28,10 @@ Game nuôi thú ảo 3D cho Android / iOS (Unity 6.3 LTS, URP, C#). Plan: `Docs/
 
 | Thao tác | Kết quả |
 |---|---|
-| Chạm xuống đất | Thú chạy tới đó |
+| Chạm xuống đất | Thú chạy tới đó (bé đang ngủ thì không dậy, chỉ hiện dòng nhắc cách gọi bé dậy) |
 | Kéo trên mặt đất | Kéo camera. Thả tay khoảng 2,5 giây thì camera quay lại theo thú |
 | 2 ngón chụm / mở · xoay 2 ngón · 2 ngón kéo lên xuống | Phóng to thu nhỏ · xoay vườn · đổi góc nhìn (máy tính: lăn chuột, giữ chuột phải kéo). Hòm thư có nút về góc mặc định |
-| Chạm vào thú | Thú quay lại nhìn, nhảy mừng, mắt híp, tim bay. Chạm 3 lần liền = cù (cười khúc khích). Đang ngủ thì thức dậy |
+| Chạm vào thú | Thú quay lại nhìn, nhảy mừng, mắt híp, tim bay. Chạm 3 lần liền = cù (cười khúc khích). Đang ngủ: chạm 1 lần bé chỉ cựa mình, chạm thêm lần nữa ngay sau đó bé mới dậy |
 | Xoa qua lại trên người thú | Vuốt ve: thú đứng yên lim dim, dụi đầu theo tay, vẫy đuôi, tim bay, gừ gừ (+ vui). Đang ngủ vẫn vuốt được |
 | Kéo thú ra xa | Thú chạy theo ngón tay (dắt). Thả vào **hồ** thì tắm, thả vào **ổ** thì ngủ (nếu đã buồn ngủ), thả lên **ghế gỗ** thì ngồi nghỉ |
 | Vuốt **quả bóng** (đồ chơi) | Ném bóng: thú chạy nhặt, ngậm mang về chỗ bạn ném. Chạm bóng = đá nhẹ |

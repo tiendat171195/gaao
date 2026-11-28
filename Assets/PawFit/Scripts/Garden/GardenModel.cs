@@ -206,7 +206,20 @@ namespace PawFit.Garden
         /// <summary>Giờ đi ngủ (DayCycle.IsBedtime): năng lượng dưới mức này là bé tự về ổ (ban ngày chỉ khi dưới SleepyBelowEnergy).</summary>
         public float NightSleepyBelowEnergy = 55f;
 
-        /// <summary>Bạn đánh thức bé lúc nửa đêm (chạm đất / dắt / gọi đi chơi): bé thức thêm bấy nhiêu giây rồi mới buồn ngủ lại.</summary>
+        /// <summary>Bạn đánh thức bé lúc nửa đêm (chạm bé / dắt bé): bé thức thêm bấy nhiêu giây rồi mới buồn ngủ lại.</summary>
         public float NightWakeSnoozeSeconds = 180f;
+
+        // ---- Giấc ngủ (sửa lỗi "mở lại game thấy bé không ngủ") ----
+        /// <summary>
+        /// Vừa vào vườn mà bé đang ngủ đã đủ giấc (ngủ lúc bạn tắt game): bé ngủ thêm bấy nhiêu giây cho bạn thấy bé đang ngủ,
+        /// rồi mới vươn vai dậy (có báo "ngủ đủ giấc, dậy rồi"). Trước đây bé dậy ngay khung hình đầu nên trông như không hề ngủ.
+        /// </summary>
+        public float WakeGraceSeconds = 5f;
+
+        /// <summary>
+        /// Bé đang ngủ: chạm vào bé 1 lần chỉ làm bé cựa mình; chạm thêm trong bấy nhiêu giây mới gọi bé dậy.
+        /// Chạm nhầm (vd chạm tắt dòng chữ lúc mới mở game, camera đang canh giữa bé) không làm bé thức.
+        /// </summary>
+        public float WakeTapWindowSeconds = 3f;
     }
 }

@@ -10,6 +10,12 @@ namespace PawFit.Garden
     /// <summary>Bé đang làm gì. Resting (Phase 8.4) = ngồi nghỉ trên ghế gỗ.</summary>
     public enum PetActivity { Idle, Wander, MoveTo, Led, GoingToZone, Eating, Bathing, Reacting, Sleeping, Training, Petted, Playing, Resting }
 
+    /// <summary>Bé vừa thức dậy vì sao: ngủ đủ giấc (View cho vươn vai + báo "dậy rồi") hay bạn gọi dậy.</summary>
+    public enum WakeReason { None = 0, Rested = 1, Player = 2 }
+
+    /// <summary>Chạm vào bé thì ra sao. Đang ngủ: lần đầu chỉ cựa mình (Nudged), chạm thêm trong vài giây mới dậy (Woke).</summary>
+    public enum PetTapResult { None = 0, Nudged = 1, Woke = 2, Reacted = 3, Wiped = 4 }
+
     /// <summary>
     /// "Bộ não" của thú trong vườn (C# thuần): nhận lệnh người chơi + tự quyết khi rảnh
     /// (đi lang thang, đói thì tới chòi ăn chờ, buồn ngủ thì về ổ; ốm thì đi chậm, không chạy, hay về ổ nằm nghỉ).
@@ -30,6 +36,8 @@ namespace PawFit.Garden
         private bool _hasLedPos;
         private float _ledMeters;
         private float _bedtimeSnooze;
+        private float _asleepFor;
+        private float _nudgeLeft;
 
         public PetBrain(GardenLayout layout, GardenConfig cfg, IRandom rng, PetService pets, CareActionService care)
         {
@@ -43,6 +51,11 @@ namespace PawFit.Garden
         }
 
         public PetActivity Activity { get; private set; }
+
+        /// <summary>Lần thức dậy gần nhất là vì sao (đọc khi Activity vừa đổi khỏi Sleeping).</summary>
+        public WakeReason LastWake { get; private set; }
+
+        private bool Asleep => _pets.HasPet && _pets.Current.IsSleeping;
 
         /// <summary>Đích đang đi tới (tọa độ mặt đất).</summary>
         public Vector2 Target { get; private set; }
@@ -78,6 +91,9 @@ namespace PawFit.Garden
             _moveTimeout = 0f;
             _zoneGoal = ZoneType.None;
             _bedtimeSnooze = 0f;
+            _asleepFor = 0f;
+            _nudgeLeft = 0f;
+            LastWake = WakeReason.None;
             Run = false;
         }
 
@@ -120,12 +136,16 @@ namespace PawFit.Garden
         // Lệnh từ người chơi
         // ------------------------------------------------------------------
 
-        /// <summary>Chạm xuống đất: thú chạy tới đó.</summary>
-        public void CommandMoveTo(Vector2 point, Vector2 petPos)
+        /// <summary>
+        /// Chạm xuống đất: thú chạy tới đó. Bé đang ngủ thì không nghe (chạm nhầm không làm bé thức — muốn gọi dậy thì chạm vào bé
+        /// hoặc kéo bé đi). Trả false nếu bé đang ngủ.
+        /// </summary>
+        public bool CommandMoveTo(Vector2 point, Vector2 petPos)
         {
-            WakeIfSleeping();
+            if (Asleep) return false;
             StartMove(PetActivity.MoveTo, _layout.Clamp(point, 0.6f), true, petPos);
             _playerHold = _cfg.PlayerHoldSeconds;
+            return true;
         }
 
         /// <summary>Bắt đầu kéo thú: thú chạy theo ngón tay.</summary>
@@ -157,37 +177,47 @@ namespace PawFit.Garden
             _playerHold = _cfg.PlayerHoldSeconds;
         }
 
-        /// <summary>Đi tới 1 khu và dùng nó (hồ: tắm, ổ: ngủ, chòi ăn: đứng chờ).</summary>
-        public void CommandUseZone(ZoneType zone, Vector2 petPos)
+        /// <summary>Đi tới 1 khu và dùng nó (hồ: tắm, ổ: ngủ, chòi ăn: đứng chờ). Bé đang ngủ thì không nghe (false), như chạm đất.</summary>
+        public bool CommandUseZone(ZoneType zone, Vector2 petPos)
         {
-            WakeIfSleeping();
+            if (Asleep) return false;
             GoUse(zone, petPos);
             _playerHold = _cfg.PlayerHoldSeconds;
+            return true;
         }
 
-        /// <summary>Chạm vào thú: đang ngủ thì dậy, đang thức thì phản ứng (vuốt ve). Thú ốm: lau người, không đánh thức.</summary>
-        public void OnTapped()
+        /// <summary>
+        /// Chạm vào thú: đang thức thì phản ứng (vuốt ve). Đang ngủ: lần đầu chỉ cựa mình, chạm thêm trong WakeTapWindowSeconds giây
+        /// mới dậy (chạm nhầm không làm bé thức). Thú ốm: lau người, không đánh thức.
+        /// </summary>
+        public PetTapResult OnTapped()
         {
-            if (!_pets.HasPet) return;
+            if (!_pets.HasPet) return PetTapResult.None;
             if (Ill)
             {
                 _care.Pet();   // = lau người
-                if (_pets.Current.IsSleeping) return;
+                if (_pets.Current.IsSleeping) return PetTapResult.Wiped;
                 Activity = PetActivity.Reacting;
                 _timer = _cfg.ReactSeconds;
                 _playerHold = Math.Max(_playerHold, 2f);
-                return;
+                return PetTapResult.Wiped;
             }
             if (_pets.Current.IsSleeping)
             {
+                if (_nudgeLeft <= 0f)
+                {
+                    _nudgeLeft = _cfg.WakeTapWindowSeconds;
+                    return PetTapResult.Nudged;
+                }
                 WakeIfSleeping();
                 SetIdle(1.5f);
-                return;
+                return PetTapResult.Woke;
             }
             _care.Pet();
             Activity = PetActivity.Reacting;
             _timer = _cfg.ReactSeconds;
             _playerHold = Math.Max(_playerHold, 2f);
+            return PetTapResult.Reacted;
         }
 
         /// <summary>Bắt đầu được vuốt ve: đứng yên tận hưởng. Đang ngủ thì vẫn ngủ (vuốt nhẹ không đánh thức).</summary>
@@ -258,16 +288,20 @@ namespace PawFit.Garden
             if (!_pets.HasPet) return;
             _playerHold = Math.Max(0f, _playerHold - dt);
             _bedtimeSnooze = Math.Max(0f, _bedtimeSnooze - dt);
+            _nudgeLeft = Math.Max(0f, _nudgeLeft - dt);
             PetData pet = _pets.Current;
-            if (pet.IsSleeping && Activity != PetActivity.Sleeping) Activity = PetActivity.Sleeping;
+            if (pet.IsSleeping && Activity != PetActivity.Sleeping) EnterSleep();   // vd vừa mở game: bé đang ngủ trong file lưu
 
             switch (Activity)
             {
                 case PetActivity.Sleeping:
+                    _asleepFor += dt;
                     if (!pet.IsSleeping) SetIdle(1f);
-                    else if (pet.Needs.Energy >= _cfg.WakeAboveEnergy && !IsBedtime)   // đêm: ngủ một mạch tới sáng
+                    else if (pet.Needs.Energy >= _cfg.WakeAboveEnergy && !IsBedtime   // đêm: ngủ một mạch tới sáng
+                             && _asleepFor >= _cfg.WakeGraceSeconds)                  // vừa mở game: ngủ thêm chút cho bạn thấy rồi mới dậy
                     {
                         _care.Wake();
+                        LastWake = WakeReason.Rested;
                         SetIdle(1f);
                     }
                     break;
@@ -371,7 +405,7 @@ namespace PawFit.Garden
                     else SetIdle(RandomIdle());   // ốm: lắc đầu không chịu xuống nước
                     break;
                 case ZoneType.Bed:
-                    if (_care.Sleep() == CareResult.Ok) Activity = PetActivity.Sleeping;
+                    if (_care.Sleep() == CareResult.Ok) EnterSleep();
                     else SetIdle(RandomIdle());
                     break;
                 case ZoneType.Bench:   // ghế gỗ: nhảy lên ngồi nghỉ (Phase 8.4)
@@ -435,7 +469,16 @@ namespace PawFit.Garden
         {
             if (!_pets.Current.IsSleeping) return;
             _care.Wake();
+            LastWake = WakeReason.Player;
             if (IsBedtime) _bedtimeSnooze = _cfg.NightWakeSnoozeSeconds;   // bạn gọi bé dậy giữa đêm: thức chơi thêm 1 lúc
+        }
+
+        private void EnterSleep()
+        {
+            Activity = PetActivity.Sleeping;
+            _asleepFor = 0f;
+            _nudgeLeft = 0f;
+            Run = false;
         }
 
         private bool Arrived(Vector2 petPos) => Vector2.Distance(petPos, Target) <= _cfg.ArriveDistance;

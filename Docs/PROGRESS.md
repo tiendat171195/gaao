@@ -427,6 +427,15 @@
   - Nhiệm vụ ngày mới: "Hạ 8 quái rừng" (`MonstersHunted`), "Thu hoạch 1 luống" (`CropHarvested`).
   - Test: 315 test logic (thêm 31 trong Phase 10) + 8 test máy chủ, đều qua. Compile check 3 chế độ + NetStandard (NUnit 3.5) qua, soát API 585 thành viên khớp Unity.
 
+- **Sửa lỗi "cho bé ngủ, tắt game, mở lại thấy bé không ngủ"** (bạn báo; GDD G23):
+  - Giả lập lại bằng chính code logic: file lưu vẫn giữ bé đang ngủ, mở lại sau 30 phút – 5 giờ bé vẫn ngủ. Nguyên nhân nằm ở lúc mở game:
+    - camera canh giữa bé nên chạm tắt dòng chữ / chạm đất là trúng bé, hoặc bé nhận lệnh "chạy tới đây" → bé dậy ngay mà còn buồn ngủ;
+    - bé đã ngủ đủ giấc thì dậy ngay khung hình đầu, nên trông như chưa từng ngủ.
+  - Sửa: chạm đất / khay đồ ăn / ghế / cối xay gió lúc bé ngủ không gọi bé dậy (`PetBrain.CommandMoveTo` / `CommandUseZone` trả false, hiện dòng nhắc). Chạm vào bé 1 lần chỉ cựa mình, chạm thêm trong 3 giây mới dậy (`PetTapResult`). Kéo bé thì dậy luôn.
+  - Bé đã ngủ đủ giấc lúc mở game: ngủ thêm 5 giây rồi vươn vai + ngáp + báo "ngủ đủ giấc, dậy rồi" (`WakeGraceSeconds`, `WakeReason`).
+  - `PetService.SetSleeping` lưu file ngay. Dòng chào khi quay lại ghi bé "vẫn đang ngủ say trong ổ".
+  - Test: 318 test logic (thêm 3, có test đúng tình huống: cho ngủ → tắt game → mở lại sau 30 phút / 8 giờ) + 8 test máy chủ, đều qua.
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).

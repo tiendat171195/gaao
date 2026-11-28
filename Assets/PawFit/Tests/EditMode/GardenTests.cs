@@ -84,7 +84,10 @@ namespace PawFit.Tests
     internal sealed class GardenFixture
     {
         public static readonly DateTime T0 = new DateTime(2026, 11, 26, 8, 0, 0, DateTimeKind.Utc);
-        public readonly ManualTimeProvider Time = new ManualTimeProvider(T0);
+        public readonly ManualTimeProvider Time;
+
+        /// <summary>File lưu (truyền cùng 1 file cho 2 fixture = tắt game rồi mở lại).</summary>
+        public readonly InMemorySaveService Save;
         public readonly GardenConfig Cfg = new GardenConfig();
         public readonly GardenLayout Layout = GardenLayout.CreateDefault();
         public readonly PetService Pets;
@@ -95,12 +98,13 @@ namespace PawFit.Tests
         public readonly PetBrain Brain;
         public Vector2 Pos;
 
-        public GardenFixture(ulong seed = 1)
+        public GardenFixture(ulong seed = 1, InMemorySaveService save = null, ManualTimeProvider time = null)
         {
             EventBus bus = Bus;
             var gameCfg = GameConfig.CreateDefault();
-            Pets = new PetService(Time, new SeededRandom(seed), new InMemorySaveService(new NewtonsoftSerializer()),
-                                  bus, gameCfg);
+            Time = time ?? new ManualTimeProvider(T0);
+            Save = save ?? new InMemorySaveService(new NewtonsoftSerializer());
+            Pets = new PetService(Time, new SeededRandom(seed), Save, bus, gameCfg);
             Pets.LoadOrCreate("Kem");
             Health = new HealthService(Pets, Time, gameCfg);
             Evo = new EvolutionService(Pets, Health, Time, bus, gameCfg);
@@ -258,30 +262,93 @@ namespace PawFit.Tests
         }
 
         [Test]
-        public void TapWhileSleeping_WakesUp_TapAwake_Reacts()
+        public void TapWhileSleeping_FirstNudges_SecondWakes_TapAwake_Reacts()
         {
             var f = new GardenFixture();
             f.Care.Sleep();
             f.Simulate(0.2f);
             Assert.AreEqual(PetActivity.Sleeping, f.Brain.Activity);
-            f.Brain.OnTapped();
+            Assert.AreEqual(PetTapResult.Nudged, f.Brain.OnTapped(), "chạm 1 lần: bé chỉ cựa mình");
+            Assert.IsTrue(f.Pets.Current.IsSleeping, "chạm nhầm không làm bé thức");
+            Assert.AreEqual(PetTapResult.Woke, f.Brain.OnTapped(), "chạm thêm ngay sau đó: bé dậy");
             Assert.IsFalse(f.Pets.Current.IsSleeping);
-            f.Brain.OnTapped();
+            Assert.AreEqual(WakeReason.Player, f.Brain.LastWake);
+            Assert.AreEqual(PetTapResult.Reacted, f.Brain.OnTapped());
             Assert.AreEqual(PetActivity.Reacting, f.Brain.Activity);
             f.Simulate(f.Cfg.ReactSeconds + 0.2f);
             Assert.AreEqual(PetActivity.Idle, f.Brain.Activity);
         }
 
         [Test]
-        public void SleepingPet_WakesByItself_WhenRested()
+        public void SleepingPet_NudgeWearsOff_TwoSlowTapsDoNotWake()
+        {
+            var f = new GardenFixture();
+            f.Care.Sleep();
+            f.Simulate(0.2f);
+            Assert.AreEqual(PetTapResult.Nudged, f.Brain.OnTapped());
+            f.Simulate(f.Cfg.WakeTapWindowSeconds + 0.5f);
+            Assert.AreEqual(PetTapResult.Nudged, f.Brain.OnTapped(), "2 lần chạm cách xa nhau: vẫn chỉ cựa mình");
+            Assert.IsTrue(f.Pets.Current.IsSleeping);
+        }
+
+        [Test]
+        public void SleepingPet_IgnoresGroundAndZoneCommands_DragStillWakes()
+        {
+            var f = new GardenFixture();
+            f.Care.Sleep();
+            f.Simulate(0.2f);
+            Assert.IsFalse(f.Brain.CommandMoveTo(new Vector2(3f, 4f), f.Pos), "chạm đất lúc bé ngủ: bé không dậy chạy tới");
+            Assert.IsFalse(f.Brain.CommandUseZone(ZoneType.FoodHut, f.Pos), "chạm khay đồ ăn lúc bé ngủ: bé không dậy");
+            f.Simulate(1f);
+            Assert.IsTrue(f.Pets.Current.IsSleeping);
+            Assert.AreEqual(PetActivity.Sleeping, f.Brain.Activity);
+            f.Brain.BeginLead(f.Pos);   // kéo bé đi = gọi bé dậy (chạm vào chính bé)
+            Assert.IsFalse(f.Pets.Current.IsSleeping);
+            Assert.AreEqual(PetActivity.Led, f.Brain.Activity);
+            Assert.AreEqual(WakeReason.Player, f.Brain.LastWake);
+            f.Brain.EndLead(f.Pos, f.Pos);
+            Assert.IsTrue(f.Brain.CommandMoveTo(new Vector2(3f, 4f), f.Pos), "thức rồi thì nghe lời như cũ");
+        }
+
+        [Test]
+        public void SleepingPet_WakesByItself_WhenRested_AfterAShortMomentOnScreen()
         {
             var f = new GardenFixture();
             f.Care.Sleep();
             f.Time.Advance(TimeSpan.FromHours(3));    // 80 + 3 x 15 > 95
             f.Pets.Tick();
             f.Simulate(0.3f);
-            Assert.IsFalse(f.Pets.Current.IsSleeping);
+            Assert.IsTrue(f.Pets.Current.IsSleeping, "đủ giấc rồi nhưng vẫn ngủ thêm chút cho bạn thấy");
+            f.Simulate(f.Cfg.WakeGraceSeconds);
+            Assert.IsFalse(f.Pets.Current.IsSleeping, "rồi vươn vai dậy");
             Assert.AreNotEqual(PetActivity.Sleeping, f.Brain.Activity);
+            Assert.AreEqual(WakeReason.Rested, f.Brain.LastWake);
+        }
+
+        [Test]
+        public void SleepThenCloseApp_ReopenLater_StillSleeping()
+        {
+            // đúng lỗi bạn báo: cho bé ngủ -> tắt game (không gọi Save: vd app bị tắt đột ngột) -> mở lại
+            var a = new GardenFixture();
+            a.Pets.SetNeedForDebug(NeedType.Energy, 15f);
+            a.Pets.SetNeedForDebug(NeedType.Satiety, 90f);
+            a.Simulate(30f);
+            Assert.IsTrue(a.Pets.Current.IsSleeping, "buồn ngủ thì tự về ổ ngủ");
+            a.Time.Advance(TimeSpan.FromMinutes(30));
+            var b = new GardenFixture(2, a.Save, a.Time);   // mở lại game: nạp từ file
+            Assert.IsTrue(b.Pets.Current.IsSleeping, "trạng thái ngủ đã được lưu ngay lúc bé ngủ");
+            b.Pos = b.Layout.Get(ZoneType.Bed).UsePoint;
+            b.Simulate(10f);
+            Assert.IsTrue(b.Pets.Current.IsSleeping, "mở lại sau 30 phút: bé vẫn đang ngủ");
+            Assert.Greater(b.Pets.Current.Needs.Energy, 15f, "lúc tắt game bé vẫn ngủ: năng lượng hồi lên");
+            b.Time.Advance(TimeSpan.FromHours(8));
+            var c = new GardenFixture(3, a.Save, a.Time);   // mở lại sau 1 giấc dài (8 giờ sau, ban ngày)
+            c.Pos = c.Layout.Get(ZoneType.Bed).UsePoint;
+            c.Simulate(1f);
+            Assert.IsTrue(c.Pets.Current.IsSleeping, "vừa mở: vẫn thấy bé ngủ");
+            c.Simulate(c.Cfg.WakeGraceSeconds + 0.5f);
+            Assert.IsFalse(c.Pets.Current.IsSleeping, "ngủ đủ giấc thì dậy trước mắt bạn");
+            Assert.AreEqual(WakeReason.Rested, c.Brain.LastWake);
         }
     }
 

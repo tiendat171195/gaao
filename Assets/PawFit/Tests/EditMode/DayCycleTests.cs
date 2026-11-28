@@ -188,7 +188,8 @@ namespace PawFit.Tests
             GardenFixture f = Rested(5, 40f, () => true);
             f.Simulate(30f);
             Assert.IsTrue(f.Pets.Current.IsSleeping);
-            f.Brain.OnTapped();   // bạn chạm đánh thức
+            f.Brain.OnTapped();   // bạn chạm 2 lần đánh thức (lần đầu bé chỉ cựa mình)
+            f.Brain.OnTapped();
             Assert.IsFalse(f.Pets.Current.IsSleeping);
             Assert.AreEqual(f.Cfg.SleepyBelowEnergy, f.Brain.SleepyThreshold, "vừa bị đánh thức: chưa buồn ngủ lại");
             f.Simulate(60f);

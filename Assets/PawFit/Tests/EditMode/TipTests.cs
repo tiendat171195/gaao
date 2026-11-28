@@ -127,6 +127,11 @@ namespace PawFit.Tests
             StringAssert.Contains("đói", text);
             StringAssert.Contains("bẩn", text);
             StringAssert.Contains("3 ngày", _tips.WelcomeBack(75));
+            _f.Pets.SetNeedForDebug(NeedType.Energy, 10f);
+            _f.Care.Sleep();
+            string asleep = _tips.WelcomeBack(3);
+            StringAssert.Contains("đang ngủ", asleep, "bé ngủ từ lúc bạn rời đi: nói rõ là bé đang ngủ");
+            StringAssert.DoesNotContain("buồn ngủ", asleep);
             foreach (TipId id in Enum.GetValues(typeof(TipId))) Assert.IsNotEmpty(TipService.Text(id));
         }
     }

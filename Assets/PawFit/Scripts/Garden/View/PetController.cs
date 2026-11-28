@@ -217,6 +217,12 @@ namespace PawFit.Garden.View
             if (_brain.Activity == PetActivity.Training) FaceTowards(_trainPoint);
             if (_brain.Activity != _lastActivity)
             {
+                if (_lastActivity == PetActivity.Sleeping)   // vừa ngủ dậy: vươn vai + ngáp
+                {
+                    _avatar.PlayHop();
+                    Sfx.PlayVaried(SoundId.Yawn, 0.4f, 0.06f);
+                    if (_brain.LastWake == WakeReason.Rested) GardenUi.Toast("Bé ngủ đủ giấc, dậy rồi! Năng lượng đầy ắp", 2.5f);
+                }
                 if (_brain.Activity == PetActivity.Eating)
                 {
                     _avatar.PlayEat();
@@ -383,7 +389,14 @@ namespace PawFit.Garden.View
         /// </summary>
         public void Tap()
         {
-            _brain.OnTapped();
+            PetTapResult tap = _brain.OnTapped();
+            if (tap == PetTapResult.Nudged)   // đang ngủ: chỉ cựa mình, ư ử (chạm nhầm không làm bé thức)
+            {
+                _tapGlow = 0.6f;
+                Sfx.Play(SoundId.Yawn, 0.2f, 1.3f);
+                GardenUi.Toast("Bé đang ngủ say · chạm thêm lần nữa để gọi bé dậy", 2.2f);
+                return;
+            }
             if (_brain.Activity != PetActivity.Reacting || IsIll) return;
             float now = Time.time;
             _tapCount = now - _lastTapTime < 1.2f ? _tapCount + 1 : 1;
@@ -431,11 +444,13 @@ namespace PawFit.Garden.View
             Sfx.PlayVaried(SoundId.Happy, 0.5f, 0.1f);
         }
 
-        public void MoveTo(Vector3 ground) => _brain.CommandMoveTo(ground.ToGround(), transform.position.ToGround());
+        /// <summary>Bảo bé chạy tới đó. false = bé đang ngủ (không nghe; chạm vào bé 2 lần hoặc kéo bé để gọi dậy).</summary>
+        public bool MoveTo(Vector3 ground) => _brain.CommandMoveTo(ground.ToGround(), transform.position.ToGround());
         public void BeginLead(Vector3 ground) => _brain.BeginLead(ground.ToGround());
         public void LeadTo(Vector3 ground) => _brain.Lead(ground.ToGround());
         public void EndLead(Vector3 ground) => _brain.EndLead(ground.ToGround(), transform.position.ToGround());
-        public void GoToZone(ZoneType zone) => _brain.CommandUseZone(zone, transform.position.ToGround());
+        /// <summary>Bảo bé ra 1 khu (chòi ăn, ghế...). false = bé đang ngủ.</summary>
+        public bool GoToZone(ZoneType zone) => _brain.CommandUseZone(zone, transform.position.ToGround());
 
         /// <summary>Thả đồ ăn trúng thú. Trả true nếu thú chịu ăn.</summary>
         public bool TryFeed()

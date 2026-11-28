@@ -152,8 +152,8 @@ namespace PawFit.Garden.View
             {
                 case DecorKind.Bench:
                     if (pet == null) return;
-                    pet.GoToZone(ZoneType.Bench);
                     Sfx.Play(SoundId.UiTap, 0.4f);
+                    if (!pet.GoToZone(ZoneType.Bench)) GardenUi.Toast("Bé đang ngủ, dậy rồi bé ra ghế ngồi nhé");
                     break;
                 case DecorKind.Lanterns:
                     _twinkleT = 0f;
@@ -272,7 +272,11 @@ namespace PawFit.Garden.View
                 GardenUi.Toast("Hôm nay bé ăn bánh của cối xay gió rồi, mai lại có túi mới nhé");
                 return;
             }
-            pet.MoveTo(_basketStand);
+            if (!pet.MoveTo(_basketStand))
+            {
+                GardenUi.Toast("Bé đang ngủ, dậy rồi bé ra ăn bánh nhé (túi bánh vẫn để dành đó)");
+                return;
+            }
             _treatTrip = true;
             _treatLeft = 15f;
         }
