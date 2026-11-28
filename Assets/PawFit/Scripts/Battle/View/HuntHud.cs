@@ -8,119 +8,168 @@ using UnityEngine.UI;
 namespace PawFit.Battle.View
 {
     /// <summary>
-    /// Giao diện màn Săn quái (màn NGANG, Phase 9.3): máu + Nộ của bé (trên trái), đợt quái + vạch máu trùm (giữa trên),
-    /// nút Bỏ cuộc (trên phải), nút TUYỆT CHIÊU khi đầy Nộ (dưới phải), dòng nhắc cách đánh (dưới trái), chữ lớn / gợi ý giữa màn,
-    /// thẻ kết quả có tới 3 nút (Về vườn / Đánh lại / Đánh tiếp). Chỉ hiển thị, không có luật.
+    /// Giao diện màn Săn quái kiểu mới (màn DỌC, Phase 11.4): máu bé + đợt quái + nút Bỏ cuộc (trên), vạch máu trùm,
+    /// cần điều khiển hiện ở chỗ ngón tay chạm (dưới trái), 3 nút chiêu theo hệ ở dưới phải (chiêu hệ / thủ hệ / Tuyệt chiêu):
+    /// lớp tối = đang hồi chiêu, chưa mở thì mờ + "mở khi lên …", nút Tuyệt chiêu có vạch Nộ + nhấp nháy khi đầy.
+    /// Chữ lớn / gợi ý giữa màn, thẻ kết quả có tới 3 nút (Về vườn / Đánh lại / Đánh tiếp). Chỉ hiển thị, không có luật.
     /// </summary>
     public sealed class HuntHud : MonoBehaviour
     {
         private static readonly Color Back = new Color(0f, 0f, 0f, 0.3f);
-        private static readonly Color RageColor = new Color(1f, 0.62f, 0.2f, 0.85f);
+        private static readonly Color RageColor = new Color(1f, 0.62f, 0.2f, 0.9f);
 
+        private sealed class SkillButton
+        {
+            public RectTransform Root, Shade;
+            public Image Bg;
+            public Text Name, Lock;
+            public RectTransform RageFill;
+            public bool Locked, Ready;
+            public float Flash;
+        }
+
+        private Canvas _canvas;
         private Font _font;
-        private RectTransform _hpFill, _rageFill, _bossFill, _bossRoot, _quit, _ult;
-        private Image _rageImg, _ultImg;
-        private Text _wave, _bossName, _hint, _big, _combo, _slamText, _dashText, _guardText;
+        private RectTransform _hpFill, _bossFill, _bossRoot, _quit, _stickBase, _stickKnob;
+        private Text _wave, _bossName, _hint, _big;
+        private readonly SkillButton[] _buttons = new SkillButton[3];
         private GameObject _result;
-        private float _hintT, _bigT, _comboT;
+        private float _hintT, _bigT;
         private bool _rageFull;
 
         public bool ResultShown => _result != null;
 
-        public static HuntHud Create(Transform parent, string petName, Action onQuit, Action onUltimate)
+        /// <summary>onSkill / onDefend / onUltimate: bấm 3 nút chiêu.</summary>
+        public static HuntHud Create(Transform parent, string petName, Action onQuit, Action onSkill, Action onDefend, Action onUltimate)
         {
             var go = new GameObject("HuntUI");
             go.transform.SetParent(parent, false);
             var hud = go.AddComponent<HuntHud>();
-            hud.Build(petName, onQuit, onUltimate);
+            hud.Build(petName, onQuit, onSkill, onDefend, onUltimate);
             return hud;
         }
 
-        private void Build(string petName, Action onQuit, Action onUltimate)
+        private void Build(string petName, Action onQuit, Action onSkill, Action onDefend, Action onUltimate)
         {
             _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            var canvas = gameObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 40;
+            _canvas = gameObject.AddComponent<Canvas>();
+            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            _canvas.sortingOrder = 40;
             var scaler = gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.referenceResolution = new Vector2(1080f, 1920f);
             scaler.matchWidthOrHeight = 0.5f;
             gameObject.AddComponent<GraphicRaycaster>();
             Transform root = transform;
 
-            Label(root, petName, 30, new Vector2(0f, 1f), new Vector2(40f, -34f), new Vector2(600f, 40f), TextAnchor.UpperLeft, new Color(1f, 1f, 1f, 0.85f));
-            _hpFill = Bar(root, new Vector2(0f, 1f), new Vector2(40f, -64f), new Vector2(560f, 22f), new Color(0.55f, 1f, 0.6f, 0.85f));
-            _rageFill = Bar(root, new Vector2(0f, 1f), new Vector2(40f, -94f), new Vector2(420f, 12f), RageColor);
-            _rageImg = _rageFill.GetComponent<Image>();
-            Label(root, "NỘ", 22, new Vector2(0f, 1f), new Vector2(472f, -100f), new Vector2(80f, 30f), TextAnchor.UpperLeft, RageColor);
+            // cần điều khiển (dưới mọi thứ khác)
+            _stickBase = (RectTransform)Label(root, "◯", 260, Vector2.zero, Vector2.zero, new Vector2(300f, 300f), TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.35f)).transform;
+            _stickKnob = (RectTransform)Label(root, "●", 130, Vector2.zero, Vector2.zero, new Vector2(160f, 160f), TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.6f)).transform;
+            _stickBase.gameObject.SetActive(false);
+            _stickKnob.gameObject.SetActive(false);
 
-            _wave = Label(root, "", 36, new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(700f, 50f), TextAnchor.MiddleCenter, Color.white);
-            _wave.fontStyle = FontStyle.Bold;
+            Label(root, petName, 32, new Vector2(0f, 1f), new Vector2(40f, -46f), new Vector2(520f, 44f), TextAnchor.UpperLeft, new Color(1f, 1f, 1f, 0.85f));
+            _hpFill = Bar(root, new Vector2(0f, 1f), new Vector2(40f, -78f), new Vector2(520f, 28f), new Color(0.5f, 1f, 0.6f, 0.85f));
+            _wave = Label(root, "", 34, new Vector2(0.5f, 1f), new Vector2(0f, -150f), new Vector2(700f, 50f), TextAnchor.MiddleCenter, Color.white);
             _bossRoot = Panel(root, "Boss", new Color(0f, 0f, 0f, 0f));
-            Place(_bossRoot, new Vector2(0.5f, 1f), new Vector2(0f, -110f), new Vector2(760f, 70f));
-            _bossName = Label(_bossRoot, "", 28, new Vector2(0.5f, 1f), new Vector2(0f, -12f), new Vector2(760f, 34f), TextAnchor.MiddleCenter, new Color(1f, 0.8f, 0.75f));
-            _bossFill = Bar(_bossRoot, new Vector2(0f, 1f), new Vector2(0f, -36f), new Vector2(760f, 20f), new Color(1f, 0.35f, 0.3f, 0.9f));
+            Place(_bossRoot, new Vector2(0.5f, 1f), new Vector2(0f, -220f), new Vector2(820f, 70f));
+            _bossName = Label(_bossRoot, "", 30, new Vector2(0.5f, 0.5f), new Vector2(0f, 22f), new Vector2(820f, 40f), TextAnchor.MiddleCenter, new Color(1f, 0.85f, 0.75f));
+            _bossFill = Bar(_bossRoot, new Vector2(0.5f, 0.5f), new Vector2(0f, -6f), new Vector2(800f, 24f), new Color(1f, 0.35f, 0.3f, 0.9f));
             _bossRoot.gameObject.SetActive(false);
+            _quit = Button(root, "Bỏ cuộc", new Vector2(1f, 1f), new Vector2(-130f, -64f), new Vector2(210f, 80f), onQuit);
 
-            _quit = Button(root, "Bỏ cuộc", new Vector2(1f, 1f), new Vector2(-130f, -60f), new Vector2(210f, 76f), onQuit);
-            _ult = Button(root, "TUYỆT CHIÊU", new Vector2(1f, 0f), new Vector2(-210f, 130f), new Vector2(340f, 150f), onUltimate);
-            _ultImg = _ult.GetComponent<Image>();
-            _ult.gameObject.SetActive(false);
-
-            Label(root, "Chạm: đánh", 28, new Vector2(0f, 0f), new Vector2(40f, 160f), new Vector2(600f, 36f), TextAnchor.UpperLeft, new Color(1f, 1f, 1f, 0.8f));
-            _slamText = Label(root, "Vuốt lên: đập đất", 28, new Vector2(0f, 0f), new Vector2(40f, 120f), new Vector2(600f, 36f), TextAnchor.UpperLeft, Color.white);
-            _guardText = Label(root, "Vuốt xuống: đỡ (sát lúc = phản đòn)", 28, new Vector2(0f, 0f), new Vector2(40f, 80f), new Vector2(700f, 36f), TextAnchor.UpperLeft, Color.white);
-            _dashText = Label(root, "Vuốt ngang: lướt né", 28, new Vector2(0f, 0f), new Vector2(40f, 40f), new Vector2(600f, 36f), TextAnchor.UpperLeft, Color.white);
-
-            _hint = Label(root, "", 38, new Vector2(0.5f, 0.5f), new Vector2(0f, 250f), new Vector2(1500f, 60f), TextAnchor.MiddleCenter, Color.white);
-            _big = Label(root, "", 76, new Vector2(0.5f, 0.5f), new Vector2(0f, 140f), new Vector2(1600f, 110f), TextAnchor.MiddleCenter, new Color(1f, 0.92f, 0.45f));
+            _hint = Label(root, "", 34, new Vector2(0.5f, 0f), new Vector2(0f, 700f), new Vector2(1000f, 100f), TextAnchor.MiddleCenter, Color.white);
+            _big = Label(root, "", 70, new Vector2(0.5f, 0.5f), new Vector2(0f, 380f), new Vector2(1040f, 120f), TextAnchor.MiddleCenter, new Color(1f, 0.92f, 0.45f));
             _big.fontStyle = FontStyle.Bold;
-            _combo = Label(root, "", 56, new Vector2(1f, 0.5f), new Vector2(-80f, 120f), new Vector2(520f, 80f), TextAnchor.UpperRight, new Color(1f, 0.85f, 0.3f));
-            _combo.fontStyle = FontStyle.Bold;
+
+            // 3 nút chiêu theo hệ, xếp vòng cung ở góc phải dưới (dễ với ngón cái)
+            _buttons[0] = SkillBtn(root, new Vector2(-430f, 210f), 210f, onSkill);
+            _buttons[1] = SkillBtn(root, new Vector2(-170f, 260f), 210f, onDefend);
+            _buttons[2] = SkillBtn(root, new Vector2(-280f, 520f), 230f, onUltimate);
+            RectTransform rage = Panel(_buttons[2].Root, "Rage", Back);
+            Place(rage, new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(180f, 12f));
+            RectTransform fill = Panel(rage, "Fill", RageColor);
+            fill.anchorMin = Vector2.zero;
+            fill.anchorMax = Vector2.one;
+            fill.offsetMin = fill.offsetMax = Vector2.zero;
+            fill.pivot = new Vector2(0f, 0.5f);
+            _buttons[2].RageFill = fill;
         }
 
-        /// <summary>Chạm này rơi vào nút / thẻ kết quả (để không tính là chạm đánh quái).</summary>
-        public bool IsOverButton(Vector2 screen) =>
-            _result != null || RectTransformUtility.RectangleContainsScreenPoint(_quit, screen, null) ||
-            (_ult.gameObject.activeSelf && RectTransformUtility.RectangleContainsScreenPoint(_ult, screen, null));
+        private SkillButton SkillBtn(Transform parent, Vector2 pos, float size, Action onClick)
+        {
+            var b = new SkillButton();
+            b.Root = Button(parent, "", new Vector2(1f, 0f), pos, new Vector2(size, size), () =>
+            {
+                b.Flash = 0.25f;
+                onClick?.Invoke();
+            });
+            b.Bg = b.Root.GetComponent<Image>();
+            b.Shade = Panel(b.Root, "Cooldown", new Color(0f, 0f, 0f, 0.45f));   // phần tối co dần = còn hồi chiêu
+            b.Shade.anchorMin = new Vector2(0f, 0f);
+            b.Shade.anchorMax = new Vector2(1f, 1f);
+            b.Shade.offsetMin = b.Shade.offsetMax = Vector2.zero;
+            b.Shade.pivot = new Vector2(0.5f, 1f);
+            b.Shade.GetComponent<Image>().raycastTarget = false;
+            b.Name = Label(b.Root, "", 30, new Vector2(0.5f, 0.5f), new Vector2(0f, 12f), new Vector2(size - 16f, size * 0.6f), TextAnchor.MiddleCenter, new Color(0.2f, 0.2f, 0.25f));
+            b.Name.fontStyle = FontStyle.Bold;
+            b.Lock = Label(b.Root, "", 22, new Vector2(0.5f, 0.5f), new Vector2(0f, -size * 0.32f), new Vector2(size - 10f, 40f), TextAnchor.MiddleCenter, new Color(0.75f, 0.35f, 0.15f));
+            return b;
+        }
+
+        /// <summary>Chạm này rơi vào nút (để không tính là kéo cần điều khiển).</summary>
+        public bool IsOverButton(Vector2 screen)
+        {
+            if (_result != null) return true;
+            if (_quit != null && RectTransformUtility.RectangleContainsScreenPoint(_quit, screen, null)) return true;
+            foreach (SkillButton b in _buttons)
+                if (b != null && RectTransformUtility.RectangleContainsScreenPoint(b.Root, screen, null)) return true;
+            return false;
+        }
 
         public void SetHp(float hp01) => SetFill(_hpFill, hp01);
 
-        public void SetRage(float rage01, bool full)
-        {
-            SetFill(_rageFill, rage01);
-            _rageFull = full;
-            if (_ult.gameObject.activeSelf != full) _ult.gameObject.SetActive(full);
-        }
-
         public void SetWave(int wave, int count, bool boss) =>
-            _wave.text = wave < 0 ? "" : boss && wave == count - 1 ? "Đợt " + (wave + 1) + "/" + count + " · TRÙM" : "Đợt " + (wave + 1) + "/" + count;
+            _wave.text = wave < 0 ? "Chuẩn bị..." : "Đợt " + (wave + 1) + "/" + count + (boss && wave == count - 1 ? " · TRÙM" : "");
 
-        /// <summary>Vạch máu trùm (name = null: ẩn).</summary>
         public void SetBoss(string name, float hp01)
         {
-            bool on = name != null;
-            if (_bossRoot.gameObject.activeSelf != on) _bossRoot.gameObject.SetActive(on);
+            bool on = !string.IsNullOrEmpty(name);
+            _bossRoot.gameObject.SetActive(on);
             if (!on) return;
             _bossName.text = name;
             SetFill(_bossFill, hp01);
         }
 
-        /// <summary>Chiêu đang hồi thì dòng nhắc mờ đi (0 = sẵn sàng).</summary>
-        public void SetCooldowns(bool slamReady, bool dashReady, bool guardReady)
+        /// <summary>Nút chiêu `slot` (0 chiêu hệ, 1 thủ hệ, 2 Tuyệt chiêu): tên, chưa mở (+ dòng mở khi nào), phần hồi chiêu còn lại, dùng được ngay.</summary>
+        public void SetSkill(int slot, string name, bool locked, string unlock, float cooldown01, bool ready)
         {
-            _slamText.color = slamReady ? Color.white : new Color(1f, 1f, 1f, 0.35f);
-            _dashText.color = dashReady ? Color.white : new Color(1f, 1f, 1f, 0.35f);
-            _guardText.color = guardReady ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+            SkillButton b = _buttons[slot];
+            b.Locked = locked;
+            b.Ready = ready;
+            b.Name.text = name;
+            b.Lock.text = locked ? unlock : "";
+            b.Name.color = locked ? new Color(0.2f, 0.2f, 0.25f, 0.4f) : new Color(0.2f, 0.2f, 0.25f, 1f);
+            Vector3 s = b.Shade.localScale;
+            s.y = locked ? 0f : Mathf.Clamp01(cooldown01);
+            b.Shade.localScale = s;
         }
 
-        public void Combo(int n)
+        public void SetRage(float rage01, bool full)
         {
-            if (n < 3) return;
-            _combo.text = n + " COMBO";
-            _combo.transform.localScale = Vector3.one * 1.3f;
-            _comboT = 1.2f;
+            _rageFull = full;
+            if (_buttons[2].RageFill != null) SetFill(_buttons[2].RageFill, rage01);
+        }
+
+        /// <summary>Cần điều khiển: hiện ở chỗ chạm (pixel màn hình), núm theo ngón tay.</summary>
+        public void SetStick(bool active, Vector2 basePos, Vector2 knobPos)
+        {
+            _stickBase.gameObject.SetActive(active);
+            _stickKnob.gameObject.SetActive(active);
+            if (!active) return;
+            float k = _canvas.scaleFactor > 0f ? 1f / _canvas.scaleFactor : 1f;
+            _stickBase.anchoredPosition = basePos * k;
+            _stickKnob.anchoredPosition = knobPos * k;
         }
 
         public void Hint(string text, float seconds = 1.8f)
@@ -136,7 +185,6 @@ namespace PawFit.Battle.View
             _big.transform.localScale = Vector3.one * 1.25f;
         }
 
-        /// <summary>Thẻ kết quả: tiêu đề, các dòng, 1–3 nút (nhãn + việc làm khi chạm).</summary>
         public void ShowResult(string title, string body, IList<KeyValuePair<string, Action>> buttons)
         {
             if (_result != null) return;
@@ -145,17 +193,15 @@ namespace PawFit.Battle.View
             dim.anchorMax = Vector2.one;
             dim.offsetMin = dim.offsetMax = Vector2.zero;
             RectTransform card = Panel(dim, "Card", new Color(0.98f, 0.97f, 0.94f, 1f));
-            Place(card, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1180f, 640f));
-            Text t = Label(card, title, 72, new Vector2(0.5f, 0.5f), new Vector2(0f, 220f), new Vector2(1100f, 110f), TextAnchor.MiddleCenter, new Color(0.25f, 0.2f, 0.2f));
+            Place(card, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(960f, 980f));
+            Text t = Label(card, title, 76, new Vector2(0.5f, 0.5f), new Vector2(0f, 380f), new Vector2(900f, 110f), TextAnchor.MiddleCenter, new Color(0.25f, 0.2f, 0.2f));
             t.fontStyle = FontStyle.Bold;
-            Label(card, body, 34, new Vector2(0.5f, 0.5f), new Vector2(0f, 30f), new Vector2(1080f, 260f), TextAnchor.MiddleCenter, new Color(0.3f, 0.28f, 0.3f));
+            Label(card, body, 34, new Vector2(0.5f, 0.5f), new Vector2(0f, 60f), new Vector2(880f, 520f), TextAnchor.MiddleCenter, new Color(0.3f, 0.28f, 0.3f));
             int n = Mathf.Clamp(buttons.Count, 1, 3);
-            float w = n == 3 ? 340f : 380f, gap = n == 3 ? 370f : 420f;
             for (int i = 0; i < n; i++)
             {
-                float x = (i - (n - 1) * 0.5f) * gap;
                 Action act = buttons[i].Value;
-                Button(card, buttons[i].Key, new Vector2(0.5f, 0.5f), new Vector2(x, -220f), new Vector2(w, 110f), act);
+                Button(card, buttons[i].Key, new Vector2(0.5f, 0.5f), new Vector2(0f, -250f - i * 120f), new Vector2(560f, 100f), act);
             }
             _result = dim.gameObject;
         }
@@ -165,15 +211,17 @@ namespace PawFit.Battle.View
             float dt = Time.unscaledDeltaTime;
             if (_hintT > 0f && (_hintT -= dt) <= 0f) _hint.text = "";
             if (_bigT > 0f && (_bigT -= dt) <= 0f) _big.text = "";
-            if (_comboT > 0f && (_comboT -= dt) <= 0f) _combo.text = "";
             _big.transform.localScale = Vector3.MoveTowards(_big.transform.localScale, Vector3.one, dt * 2f);
-            _combo.transform.localScale = Vector3.MoveTowards(_combo.transform.localScale, Vector3.one, dt * 3f);
-            float glow = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 9f);   // đầy Nộ: vạch + nút nhấp nháy
-            _rageImg.color = _rageFull ? new Color(1f, 0.75f + 0.2f * glow, 0.3f, glow) : RageColor;
-            if (_ult.gameObject.activeSelf)
+            float glow = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 9f);
+            for (int i = 0; i < _buttons.Length; i++)
             {
-                _ultImg.color = new Color(1f, 0.8f + 0.15f * glow, 0.35f, 0.95f);
-                _ult.localScale = Vector3.one * (1f + 0.05f * glow);
+                SkillButton b = _buttons[i];
+                if (b == null) continue;
+                b.Flash = Mathf.Max(0f, b.Flash - dt);
+                Color baseC = b.Locked ? new Color(1f, 1f, 1f, 0.35f) : b.Ready ? new Color(1f, 1f, 1f, 0.92f) : new Color(1f, 1f, 1f, 0.6f);
+                if (i == 2 && _rageFull && !b.Locked) baseC = new Color(1f, 0.8f + 0.15f * glow, 0.35f, 0.95f);   // đầy Nộ: nút Tuyệt chiêu nhấp nháy cam
+                b.Bg.color = Color.Lerp(baseC, new Color(1f, 0.9f, 0.5f, 1f), b.Flash * 3f);
+                b.Root.localScale = Vector3.one * (1f + 0.1f * b.Flash * 4f + (i == 2 && _rageFull && !b.Locked ? 0.04f * glow : 0f));
             }
         }
 
@@ -212,7 +260,8 @@ namespace PawFit.Battle.View
                 Sfx.Play(SoundId.UiTap, 0.3f);
                 onClick?.Invoke();
             });
-            Label(rt, label, 36, new Vector2(0.5f, 0.5f), Vector2.zero, size, TextAnchor.MiddleCenter, new Color(0.2f, 0.2f, 0.25f));
+            if (!string.IsNullOrEmpty(label))
+                Label(rt, label, 36, new Vector2(0.5f, 0.5f), Vector2.zero, size, TextAnchor.MiddleCenter, new Color(0.2f, 0.2f, 0.25f));
             return rt;
         }
 

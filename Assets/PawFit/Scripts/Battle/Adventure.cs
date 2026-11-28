@@ -380,9 +380,9 @@ namespace PawFit.Battle
         private void BuildMap()
         {
             AddRegion("Đồi Cỏ Gió", "Đồi cỏ sau vườn: chất nhờn lúc nhúc, dơi bay vù vù. Hợp với bé mới nở.", EvolutionStage.Baby);
-            AddRegion("Rừng Nấm", "Rừng rậm đầy nấm phát sáng. Nấm độc phun bào tử từ xa, phải lao tới đánh.", EvolutionStage.Child);
-            AddRegion("Hồ Sương", "Hồ nước phủ sương mờ. Đá rêu đập đất rất đau: thấy lấy đà thì lướt né.", EvolutionStage.Teen);
-            AddRegion("Núi Lửa", "Đá nóng bỏng chân. Heo rừng lao húc: đỡ sát lúc để phản đòn.", EvolutionStage.Adult);
+            AddRegion("Rừng Nấm", "Rừng rậm đầy nấm phát sáng. Nấm độc phun bào tử dọc vệt đỏ: bước ngang là né được.", EvolutionStage.Child);
+            AddRegion("Hồ Sương", "Hồ nước phủ sương mờ. Đá rêu đập đất cả vòng đỏ to: thấy là chạy xa ra.", EvolutionStage.Teen);
+            AddRegion("Núi Lửa", "Đá nóng bỏng chân. Heo rừng lao húc theo vệt đỏ rộng: né ngang rồi đánh lúc nó choáng.", EvolutionStage.Adult);
             AddRegion("Hang Pha Lê", "Hang sâu lấp lánh, nơi quái mạnh nhất sinh sống.", EvolutionStage.Ultimate);
         }
 

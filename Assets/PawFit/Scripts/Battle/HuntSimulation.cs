@@ -6,18 +6,50 @@ namespace PawFit.Battle
 {
     public enum HuntOutcome { None = 0, Won = 1, Lost = 2 }
 
-    /// <summary>Bé đang làm gì: đứng / lao tới quái / đánh / đập đất / đỡ / lướt / tuyệt chiêu / bị đánh khựng / gục.</summary>
-    public enum HunterAction { Idle = 0, Approach = 1, Strike = 2, Slam = 3, Guard = 4, Dash = 5, Ultimate = 6, Hurt = 7, Dead = 8 }
+    /// <summary>Bé đang làm gì: đứng (tự đánh) / chạy / lao tới cắn / cắn / tung chiêu / lướt chém / bị trúng đòn / gục.</summary>
+    public enum HunterAction { Idle = 0, Move = 1, Lunge = 2, Bite = 3, Cast = 4, Dash = 5, Hurt = 6, Dead = 7 }
 
-    /// <summary>Quái đang làm gì: đi tới / lấy đà (báo trước) / ra đòn / nghỉ sau đòn (lao húc xong thì choáng) / bị choáng / đang chết / đã biến mất.</summary>
+    /// <summary>Quái đang làm gì: đi tới / lấy đà (vùng đỏ dưới đất) / ra đòn / nghỉ sau đòn (lao húc xong thì choáng) / bị choáng / đang chết / đã biến mất.</summary>
     public enum MonsterPhase { Approach = 0, Windup = 1, Act = 2, Recover = 3, Stunned = 4, Dying = 5, Gone = 6 }
 
     public enum HuntEventKind
     {
-        WaveStart, Spawn, Windup, Interrupted, Hit, Kill, PetHurt, Guarded, PerfectGuard, Dodged, Whiff,
-        Strike, Slam, Dash, Ultimate, Shot, ShotGone, Smash, Charge, Summon, Enrage, Combo, RageFull, Won, Lost,
+        WaveStart, Spawn,
 
-        /// <summary>Quái vừa hạ rơi hạt giống (Phase 10.3, HuntSession thêm vào): Value = CropKind, Amount = số hạt, X = chỗ rơi.</summary>
+        /// <summary>Quái bắt đầu lấy đà: vùng đỏ ở <see cref="HuntMonster.Telegraph"/>. Value = MonsterMove.</summary>
+        Telegraph,
+
+        /// <summary>Quái ra đòn (cắn / đập đất / lao húc); Value = MonsterMove.</summary>
+        Attack,
+        Interrupted, Hit, Kill, PetHurt,
+
+        /// <summary>Đòn quái trượt mà bé đứng sát vùng đỏ (né đẹp); Value = MonsterMove (-1 = đạn).</summary>
+        Dodged,
+
+        /// <summary>Khiên / giáp đỡ bớt đòn (Amount = phần đỡ được), lá chắn sáng chặn đạn.</summary>
+        Shielded,
+
+        /// <summary>Bé tự cắn / tự lao tới / tự bắn đạn hệ.</summary>
+        Bite, Lunge, Bolt,
+
+        /// <summary>Bé tung chiêu hệ / bật thế thủ / tung Tuyệt chiêu; Value = HuntLook (thủ: BattleElement).</summary>
+        Skill, Defend, Ultimate,
+
+        /// <summary>Chiêu của bé nổ / rơi xuống đất ở (X, Y), bán kính Amount; Value = HuntLook.</summary>
+        Strike,
+
+        /// <summary>Đạn bay ra (Value = id đạn) / đạn hết (trúng / ra khỏi bãi).</summary>
+        Shot, ShotGone,
+        Charge, Summon, Enrage, RageFull,
+
+        /// <summary>Quái đang cháy mất máu (Amount) / bị choáng / bé được hồi máu (Amount).</summary>
+        Burn, Stunned, Healed,
+
+        /// <summary>Bấm nút chiêu chưa mở (bé chưa lớn tới); Value = 0 chiêu hệ, 1 thủ, 2 Tuyệt chiêu.</summary>
+        Locked,
+        Won, Lost,
+
+        /// <summary>Quái vừa hạ rơi hạt giống (Phase 10.3, HuntSession thêm vào): Value = CropKind, Amount = số hạt, (X, Y) = chỗ rơi.</summary>
         Drop,
     }
 
@@ -29,15 +61,15 @@ namespace PawFit.Battle
         /// <summary>Id quái liên quan (-1 = không có).</summary>
         public int Monster;
 
-        /// <summary>Sát thương (Hit / PetHurt / Guarded).</summary>
+        /// <summary>Sát thương (Hit / PetHurt / Burn), máu hồi (Healed), bán kính (Strike).</summary>
         public float Amount;
 
         public bool Crit;
 
-        /// <summary>Vị trí ngang (m) chỗ xảy ra.</summary>
-        public float X;
+        /// <summary>Chỗ xảy ra trên bãi (m).</summary>
+        public float X, Y;
 
-        /// <summary>Số kèm theo: đợt quái (WaveStart), bậc combo (Combo), id đạn (Shot / ShotGone).</summary>
+        /// <summary>Số kèm theo: đợt quái (WaveStart), kiểu đòn (Telegraph / Attack), id đạn (Shot / ShotGone), kiểu chiêu (Skill / Strike).</summary>
         public int Value;
     }
 
@@ -47,8 +79,8 @@ namespace PawFit.Battle
         public int Id;
         public MonsterKind Kind;
         public MonsterDef Def;
-        public float X;
-        public int Facing = -1;
+        public float X, Y;
+        public float FaceX = -1f, FaceY;
         public float Hp, MaxHp, Atk, DefStat;
         public MonsterPhase Phase;
         public float PhaseT;
@@ -58,6 +90,10 @@ namespace PawFit.Battle
         /// <summary>Đòn đang lấy đà / đang ra.</summary>
         public MonsterAttackDef Attack;
 
+        /// <summary>Vùng đỏ của đòn đang lấy đà (có khi HasTelegraph).</summary>
+        public HuntZone Telegraph;
+        public bool HasTelegraph;
+
         public bool Enraged;
 
         /// <summary>Quái do trùm gọi ra (Owner = id trùm).</summary>
@@ -66,65 +102,115 @@ namespace PawFit.Battle
         public float SummonLeft;
         public int ShotsLeft;
         public float ShotT;
-        public int ChargeDir;
         public float ChargeLeft;
         public bool HitThisAttack;
         public bool Entered;
+
+        /// <summary>Đang cháy (giây còn lại, máu mất mỗi giây), đang bị chậm, đang bị hố đen hút.</summary>
+        public float BurnLeft, BurnDps;
+        internal float BurnTick;
+        public float SlowLeft;
+        internal float PullX, PullY, PullLeft, PullSpeed;
+        internal float Strafe = 1f;
 
         public bool IsAlive => Phase != MonsterPhase.Dying && Phase != MonsterPhase.Gone;
         public float Hp01 => MaxHp > 0f ? Math.Max(0f, Hp) / MaxHp : 0f;
         public bool Flying => Def.Flying > 0f;
 
-        /// <summary>Đang lấy đà: còn bao nhiêu phần (1 → 0) nữa thì ra đòn (View vẽ vòng đỏ thu nhỏ). -1 nếu không lấy đà.</summary>
+        /// <summary>Đang lấy đà: còn bao nhiêu phần (1 → 0) nữa thì ra đòn (View vẽ vùng đỏ đậm dần). -1 nếu không lấy đà.</summary>
         public float WindupLeft01 { get; internal set; } = -1f;
 
         /// <summary>Lao húc xong đang choáng (dễ đánh).</summary>
         public bool Dizzy => Phase == MonsterPhase.Recover && Attack != null && Attack.Move == MonsterMove.Charge;
     }
 
-    /// <summary>Viên đạn (bào tử nấm, sóng đất, mảnh pha lê) bay ngang về phía bé.</summary>
+    /// <summary>Viên đạn: của quái (bào tử nấm, sóng đất, mảnh pha lê) bay về phía bé, hoặc của bé (đạn hệ, cầu lửa, bóng nước, đinh thép).</summary>
     public sealed class HuntProjectile
     {
         public int Id;
+
+        /// <summary>Id quái bắn; -1 = đạn của bé.</summary>
         public int Owner;
         public MonsterKind OwnerKind;
-        public float X;
-        public int Dir;
-        public float Speed;
+        public bool FromHunter;
+        public HuntLook Look;
+        public float X, Y, VX, VY, Radius;
         public float Power, Atk;
+        public float RangeLeft;
+        public int PierceLeft;
         public bool Low;
         public bool Alive = true;
+
+        /// <summary>Đạn của bé: chiêu sinh ra nó (tác dụng + bán kính nổ).</summary>
+        public HuntSkillDef Skill;
+
+        internal readonly HashSet<int> Hit = new HashSet<int>();
+        internal bool NearMiss;
+        internal float TargetX, TargetY;
+        internal bool Explodes;
+    }
+
+    /// <summary>Chiêu của bé sẽ rơi xuống sau 1 lúc (cột sáng, búa thép, thiên thạch, phân thân, phun lửa từng nhịp): View vẽ vùng vàng báo trước.</summary>
+    public sealed class HuntStrike
+    {
+        public HuntZone Zone;
+        public float Delay;
+        public HuntSkillDef Skill;
+        public HuntLook Look;
+        public int Index;
+        public bool Done;
     }
 
     /// <summary>Bé khi đi săn.</summary>
     public sealed class Hunter
     {
-        public float X;
-        public int Facing = 1;
+        public float X, Y;
+        public float FaceX, FaceY = 1f;
         public float Hp, MaxHp, Atk, Def, Spd, Crit;
         public HunterAction Action;
         public float ActionT;
         public int Target = -1;
-        public float StrikeCd, SlamCd, GuardCd, DashCd;
+
+        /// <summary>Cần điều khiển (-1..1): độ dài &lt; StillBelow = đứng yên (tự đánh).</summary>
+        public float MoveX, MoveY;
+
+        public float AttackCd, SkillCd, DefendCd;
         public float Rage;
-        public int Combo;
-        public float ComboT;
-        public int DashDir = 1;
-        internal bool Resolved;
+        public float HurtLeft, InvulnLeft;
+
+        /// <summary>Thế thủ hệ đang bật (null = không), còn bao lâu; khiên nước còn bao nhiêu máu.</summary>
+        public HuntDefenseDef Buff;
+        public float BuffLeft, Shield;
+        internal float AuraT;
+
+        /// <summary>Giáp (pháo đài thép): nhận đòn × ArmorFactor trong ArmorLeft giây.</summary>
+        public float ArmorLeft, ArmorFactor = 1f;
+
+        /// <summary>Ẩn mình xong: đòn kế chắc chắn chí mạng.</summary>
+        public bool NextCrit;
+
+        internal float DashLeft, DashDirX, DashDirY;
+        internal HuntSkillDef DashSkill;
         internal readonly HashSet<int> DashHits = new HashSet<int>();
+        internal float LungeLeft;
+        internal float BiteT = -1f;
 
         public float Hp01 => MaxHp > 0f ? Math.Max(0f, Hp) / MaxHp : 0f;
-        public bool Invulnerable => Action == HunterAction.Dash;
+        public bool Invisible => Buff != null && Buff.Invisible && BuffLeft > 0f;
+        public bool Dashing => Action == HunterAction.Dash;
+
+        /// <summary>Không bị đánh trúng: đang lướt chém, vừa bị trúng đòn, đang ẩn mình.</summary>
+        public bool Invulnerable => Action == HunterAction.Dash || InvulnLeft > 0f || Invisible;
     }
 
     /// <summary>
-    /// Mô phỏng 1 trận Săn quái (C# thuần, Phase 9.2), bước cố định + seed => cùng lệnh thì cùng kết quả.
-    /// Dải ngang: bé ở giữa, quái rừng đi vào từ 2 mép theo từng đợt. Khác hẳn trận 1-1 PvP:
-    ///  * chạm = bé lao tới quái gần nhất (hoặc con được chạm) đánh, trúng liên tục thành combo;
-    ///  * vuốt lên = đập đất trúng cả đám quanh bé; vuốt xuống = đỡ (đỡ sát lúc bị đánh = phản đòn);
-    ///  * vuốt ngang = lướt né (không bị đánh trúng lúc lướt, lướt xuyên quái thì gây sát thương);
-    ///  * đầy Nộ = tuyệt chiêu trúng mọi quái.
-    /// Quái lấy đà trước khi đánh (View hiện dấu !) để người chơi kịp đỡ / lướt. Hết các đợt quái = thắng; bé hết máu = thua.
+    /// Mô phỏng 1 trận Săn quái kiểu mới (C# thuần, Phase 11.3), bước cố định + seed => cùng lệnh thì cùng kết quả.
+    /// Bãi rừng tròn nhìn từ trên xuống, quái đi vào từ mép theo từng đợt. Khác hẳn trận 1-1 PvP:
+    ///  * kéo cần điều khiển = bé chạy (né vùng đỏ); thả tay = bé đứng yên TỰ ĐÁNH quái gần nhất
+    ///    (Baby: tự lao tới cắn; từ Child: tự bắn đạn hệ, quái sát bên thì cắn);
+    ///  * nút chiêu hệ (Child+, cấp 2 từ Adult), nút thủ hệ (Teen+), nút Tuyệt chiêu (Adult+, cần đầy Nộ) — theo hệ của bé;
+    ///  * quái lấy đà thì vẽ vùng đỏ dưới đất (vòng / vệt), hết lúc lấy đà mà bé còn trong vùng thì trúng đòn.
+    /// Hết các đợt quái = thắng; bé hết máu = thua.
     /// </summary>
     public sealed class HuntSimulation
     {
@@ -135,8 +221,11 @@ namespace PawFit.Battle
         private readonly IRandom _rng;
         private readonly List<HuntMonster> _monsters = new List<HuntMonster>();
         private readonly List<HuntProjectile> _shots = new List<HuntProjectile>();
+        private readonly List<HuntStrike> _strikes = new List<HuntStrike>();
         private readonly List<HuntEvent> _events = new List<HuntEvent>();
-        private readonly float _strikeCooldown;
+        private readonly List<HuntEvent> _carry = new List<HuntEvent>();   // việc do lệnh bấm nút giữa 2 bước: đưa vào bước kế
+        private bool _stepping;
+        private readonly float _cadence;
         private int _nextId = 1;
         private int _wave = -1;
         private WaveState _waveState = WaveState.Waiting;
@@ -144,26 +233,25 @@ namespace PawFit.Battle
         private int _spawnIdx;
         private float _spawnTimer;
 
-        // lệnh đang chờ (giữ InputBuffer giây, làm ngay khi bé rảnh)
-        private HuntCommand _pending;
-        private int _pendingTarget = -1;
-        private int _pendingDir;
-        private float _pendingLeft;
-
-        public HuntSimulation(HuntPlan plan, HunterStats stats, ulong seed, HuntConfig cfg = null)
+        public HuntSimulation(HuntPlan plan, HunterStats stats, ulong seed, HuntConfig cfg = null, BattleKit? kit = null)
         {
             _plan = plan ?? throw new ArgumentNullException(nameof(plan));
             _cfg = cfg ?? new HuntConfig();
             _rng = new SeededRandom(seed, 21UL);
+            Kit = kit ?? new BattleKit(BattleElement.None, 0);
+            BoltDef = HuntSkills.Bolt(Kit);
+            SkillDef = HuntSkills.Special(Kit);
+            DefenseDef = HuntSkills.Defense(Kit);
+            UltimateDef = HuntSkills.Ultimate(Kit);
             float hp = Math.Max(1f, stats.Hp * _cfg.HunterHpScale);
             Hunter = new Hunter
             {
-                X = 0f, Hp = hp, MaxHp = hp, Atk = Math.Max(1f, stats.Atk), Def = Math.Max(0f, stats.Def),
+                X = 0f, Y = -0.5f, Hp = hp, MaxHp = hp, Atk = Math.Max(1f, stats.Atk), Def = Math.Max(0f, stats.Def),
                 Spd = Math.Max(1f, stats.Spd), Crit = Math.Max(0f, stats.Crit),
             };
-            // SPD cao hơn quái chuẩn của vùng thì đánh nhanh hơn chút (và ngược lại), có giới hạn
+            // SPD cao hơn quái chuẩn của vùng thì tự đánh nhanh hơn chút (và ngược lại), có giới hạn
             float ratio = _plan.RefSpd > 0f ? (float)Math.Pow(_plan.RefSpd / Hunter.Spd, 0.3) : 1f;
-            _strikeCooldown = _cfg.StrikeCooldown * Clamp(ratio, 0.75f, 1.3f);
+            _cadence = Clamp(ratio, 0.75f, 1.3f);
             _waveTimer = _cfg.StartDelay;
         }
 
@@ -173,8 +261,20 @@ namespace PawFit.Battle
         public IReadOnlyList<HuntMonster> Monsters => _monsters;
         public IReadOnlyList<HuntProjectile> Projectiles => _shots;
 
+        /// <summary>Chiêu của bé đang chờ rơi xuống (View vẽ vùng vàng).</summary>
+        public IReadOnlyList<HuntStrike> Strikes => _strikes;
+
         /// <summary>Việc xảy ra ở bước vừa chạy (xóa đầu mỗi bước).</summary>
         public IReadOnlyList<HuntEvent> Events => _events;
+
+        /// <summary>Bộ chiêu của bé (hệ + giai đoạn): quyết định đạn tự bắn + 3 nút chiêu.</summary>
+        public BattleKit Kit { get; }
+
+        /// <summary>Đạn hệ tự bắn (null = Baby: tự lao tới cắn), chiêu hệ, thế thủ, Tuyệt chiêu (null = chưa mở).</summary>
+        public HuntSkillDef BoltDef { get; }
+        public HuntSkillDef SkillDef { get; }
+        public HuntDefenseDef DefenseDef { get; }
+        public HuntSkillDef UltimateDef { get; }
 
         public float Time { get; private set; }
         public HuntOutcome Outcome { get; private set; }
@@ -182,13 +282,29 @@ namespace PawFit.Battle
 
         /// <summary>Số con đã hạ theo loại quái (chỉ số = MonsterKind) — sổ tay quái rừng (Phase 10.3).</summary>
         public int[] KillsByKind { get; } = new int[Enum.GetValues(typeof(MonsterKind)).Length];
-        public int PerfectGuards { get; private set; }
+
+        /// <summary>Số lần né sát vùng đỏ / đạn (điểm Tốc độ).</summary>
         public int Dodges { get; private set; }
+
+        /// <summary>Số lần bị trúng đòn.</summary>
+        public int Hurts { get; private set; }
 
         /// <summary>Đợt quái hiện tại (0..), -1 = chưa bắt đầu.</summary>
         public int Wave => _wave;
         public int WaveCount => _plan.Waves.Count;
-        public float StrikeCooldown => _strikeCooldown;
+
+        public bool RageFull => Hunter.Rage >= _cfg.RageMax - 1e-3f;
+
+        /// <summary>Nút chiêu: đã mở + hết hồi chiêu (thủ: không đang bật; Tuyệt chiêu: đầy Nộ).</summary>
+        public bool SkillReady => SkillDef != null && Hunter.SkillCd <= 0f && Free;
+        public bool DefendReady => DefenseDef != null && Hunter.DefendCd <= 0f && Hunter.BuffLeft <= 0f && Hunter.Action != HunterAction.Dead;
+        public bool UltimateReady => UltimateDef != null && RageFull && Free;
+
+        /// <summary>Hồi chiêu còn bao nhiêu phần (1 = vừa dùng, 0 = dùng được).</summary>
+        public float SkillCooldown01 => SkillDef != null && SkillDef.Cooldown > 0f ? Math.Max(0f, Hunter.SkillCd) / SkillDef.Cooldown : 0f;
+        public float DefendCooldown01 => DefenseDef != null && DefenseDef.Cooldown > 0f ? Math.Max(0f, Hunter.DefendCd) / DefenseDef.Cooldown : 0f;
+
+        private bool Free => Hunter.Action != HunterAction.Dead && Hunter.Action != HunterAction.Dash && Outcome == HuntOutcome.None;
 
         public int AliveCount
         {
@@ -210,30 +326,75 @@ namespace PawFit.Battle
 
         // ------------------------------------------------------------------ lệnh của người chơi
 
-        /// <summary>Chạm: đánh quái `monsterId` (-1 = con gần nhất).</summary>
-        public void Tap(int monsterId = -1) => Queue(HuntCommand.Strike, monsterId, 0);
-
-        /// <summary>Vuốt lên: đập đất.</summary>
-        public void Slam() => Queue(HuntCommand.Slam, -1, 0);
-
-        /// <summary>Vuốt xuống: đỡ.</summary>
-        public void Guard() => Queue(HuntCommand.Guard, -1, 0);
-
-        /// <summary>Vuốt ngang: lướt sang trái (-1) / phải (+1).</summary>
-        public void Dash(int dir) => Queue(HuntCommand.Dash, -1, dir >= 0 ? 1 : -1);
-
-        /// <summary>Vuốt Z / nút Nộ (Nộ phải đầy).</summary>
-        public void Ultimate() => Queue(HuntCommand.Ultimate, -1, 0);
-
-        public bool RageFull => Hunter.Rage >= _cfg.RageMax - 1e-3f;
-
-        private void Queue(HuntCommand c, int target, int dir)
+        /// <summary>Cần điều khiển (View gọi mỗi frame): (0, 0) = đứng yên tự đánh. Dài hơn 1 thì tự thu về 1.</summary>
+        public void SetMove(float x, float y)
         {
-            if (Outcome != HuntOutcome.None) return;
-            _pending = c;
-            _pendingTarget = target;
-            _pendingDir = dir;
-            _pendingLeft = _cfg.InputBuffer;
+            float m = (float)Math.Sqrt(x * x + y * y);
+            if (m > 1f)
+            {
+                x /= m;
+                y /= m;
+            }
+            Hunter.MoveX = x;
+            Hunter.MoveY = y;
+        }
+
+        /// <summary>Nút chiêu hệ. false = chưa mở (báo Locked) / đang hồi chiêu / đang bận.</summary>
+        public bool Skill()
+        {
+            if (Outcome != HuntOutcome.None) return false;
+            if (SkillDef == null)
+            {
+                Emit(HuntEventKind.Locked, -1, 0f, false, Hunter.X, Hunter.Y, 0);
+                return false;
+            }
+            if (!SkillReady) return false;
+            Hunter.SkillCd = SkillDef.Cooldown;
+            Cast(SkillDef, HuntEventKind.Skill);
+            return true;
+        }
+
+        /// <summary>Nút thủ hệ. false = chưa mở / đang hồi.</summary>
+        public bool Defend()
+        {
+            if (Outcome != HuntOutcome.None) return false;
+            if (DefenseDef == null)
+            {
+                Emit(HuntEventKind.Locked, -1, 0f, false, Hunter.X, Hunter.Y, 1);
+                return false;
+            }
+            if (!DefendReady) return false;
+            Hunter h = Hunter;
+            HuntDefenseDef d = DefenseDef;
+            h.Buff = d;
+            h.BuffLeft = d.Seconds;
+            h.DefendCd = d.Cooldown;
+            h.Shield = d.ShieldFrac * h.MaxHp;
+            h.AuraT = 0f;
+            if (d.HealFrac > 0f) Heal(d.HealFrac * h.MaxHp);
+            if (d.Invisible)   // ẩn mình: quái mất dấu, thôi lấy đà
+            {
+                h.NextCrit = true;
+                foreach (HuntMonster m in _monsters)
+                    if (m.IsAlive && m.Phase == MonsterPhase.Windup) CancelWindup(m, 0.4f);
+            }
+            Emit(HuntEventKind.Defend, -1, 0f, false, h.X, h.Y, (int)Kit.Element);
+            return true;
+        }
+
+        /// <summary>Nút Tuyệt chiêu (Nộ phải đầy). false = chưa mở / chưa đầy Nộ.</summary>
+        public bool Ultimate()
+        {
+            if (Outcome != HuntOutcome.None) return false;
+            if (UltimateDef == null)
+            {
+                Emit(HuntEventKind.Locked, -1, 0f, false, Hunter.X, Hunter.Y, 2);
+                return false;
+            }
+            if (!UltimateReady) return false;
+            Hunter.Rage = 0f;
+            Cast(UltimateDef, HuntEventKind.Ultimate);
+            return true;
         }
 
         // ------------------------------------------------------------------ mỗi bước
@@ -242,16 +403,32 @@ namespace PawFit.Battle
         {
             if (Outcome != HuntOutcome.None) return;
             _events.Clear();
+            _events.AddRange(_carry);   // việc của lệnh vừa bấm (tung chiêu, chiêu chưa mở...) để View thấy cùng bước này
+            _carry.Clear();
+            _stepping = true;
+            try
+            {
+                Tick();
+            }
+            finally
+            {
+                _stepping = false;
+            }
+        }
+
+        private void Tick()
+        {
             float dt = _cfg.TickSeconds;
             Time += dt;
             UpdateWaves(dt);
-            TryPending(dt);
             UpdateHunter(dt);
-            for (int i = 0; i < _monsters.Count; i++) UpdateMonster(_monsters[i], dt);
+            UpdateStrikes(dt);
             UpdateShots(dt);
+            for (int i = 0; i < _monsters.Count; i++) UpdateMonster(_monsters[i], dt);   // trùm gọi quái thì danh sách dài thêm: chạy luôn
             Separate();
             _monsters.RemoveAll(m => m.Phase == MonsterPhase.Gone);
             _shots.RemoveAll(s => !s.Alive);
+            _strikes.RemoveAll(s => s.Done);
             if (Outcome == HuntOutcome.None && Time >= _cfg.MaxSeconds) Lose();
         }
 
@@ -268,7 +445,7 @@ namespace PawFit.Battle
                     _spawnIdx = 0;
                     _spawnTimer = 0f;
                     _waveState = WaveState.Spawning;
-                    Emit(HuntEventKind.WaveStart, -1, 0f, false, 0f, _wave);
+                    Emit(HuntEventKind.WaveStart, -1, 0f, false, 0f, 0f, _wave);
                     break;
                 case WaveState.Spawning:
                     List<HuntSpawn> spawns = _plan.Waves[_wave].Spawns;
@@ -276,7 +453,7 @@ namespace PawFit.Battle
                     while (_spawnIdx < spawns.Count && _spawnTimer <= 0f)
                     {
                         HuntSpawn s = spawns[_spawnIdx++];
-                        Spawn(s.Kind, s.Side, -1);
+                        Spawn(s.Kind, s.Side, -1, null);
                         if (_spawnIdx < spawns.Count) _spawnTimer += spawns[_spawnIdx].Delay;
                     }
                     if (_spawnIdx >= spawns.Count) _waveState = WaveState.Fighting;
@@ -287,7 +464,7 @@ namespace PawFit.Battle
                     {
                         _waveState = WaveState.Done;
                         Outcome = HuntOutcome.Won;
-                        Emit(HuntEventKind.Won, -1, 0f, false, Hunter.X, 0);
+                        Emit(HuntEventKind.Won, -1, 0f, false, Hunter.X, Hunter.Y, 0);
                         return;
                     }
                     _waveState = WaveState.Waiting;
@@ -296,301 +473,434 @@ namespace PawFit.Battle
             }
         }
 
-        private HuntMonster Spawn(MonsterKind kind, int side, int owner)
+        /// <summary>Quái đi vào từ mép bãi phía `side` (+1 phải, -1 trái), lệch lên / xuống ngẫu nhiên. near = trùm gọi ra cạnh mình.</summary>
+        private HuntMonster Spawn(MonsterKind kind, int side, int owner, HuntMonster near)
         {
             MonsterDef def = MonsterBook.Get(kind);
             float hp = Math.Max(1f, _plan.RefHp * def.Hp);
+            float x, y;
+            bool entered = false;
+            if (near != null)
+            {
+                float a = (float)(_rng.NextDouble() * Math.PI * 2.0);
+                x = near.X + (float)Math.Cos(a) * (near.Def.Size + def.Size + 0.4f);
+                y = near.Y + (float)Math.Sin(a) * (near.Def.Size + def.Size + 0.4f);
+                ClampToArena(ref x, ref y, def.Size);
+                entered = true;
+            }
+            else
+            {
+                float baseAngle = side >= 0 ? 0f : (float)Math.PI;
+                float a = baseAngle + (float)((_rng.NextDouble() * 2.0 - 1.0) * 1.2);
+                float r = _cfg.ArenaRadius + 0.6f + def.Size;
+                x = (float)Math.Cos(a) * r;
+                y = (float)Math.Sin(a) * r;
+            }
             var m = new HuntMonster
             {
-                Id = _nextId++, Kind = kind, Def = def, X = (side >= 0 ? 1f : -1f) * (_cfg.ArenaHalf + 0.5f), Facing = side >= 0 ? -1 : 1,
-                Hp = hp, MaxHp = hp, Atk = Math.Max(1f, _plan.RefAtk * def.Atk), DefStat = Math.Max(0f, _plan.RefDef * def.Def),
-                Phase = MonsterPhase.Approach, Cooldown = 0.5f + (float)_rng.NextDouble() * 0.6f, Owner = owner,
-                SummonLeft = def.SummonEvery * 0.6f,
+                Id = _nextId++, Kind = kind, Def = def, X = x, Y = y, Hp = hp, MaxHp = hp,
+                Atk = Math.Max(1f, _plan.RefAtk * def.Atk), DefStat = Math.Max(0f, _plan.RefDef * def.Def),
+                Phase = MonsterPhase.Approach, Cooldown = 0.6f + (float)_rng.NextDouble() * 0.7f, Owner = owner,
+                SummonLeft = def.SummonEvery * 0.6f, Entered = entered, Strafe = _rng.NextDouble() < 0.5 ? 1f : -1f,
             };
+            Face(m, Hunter.X - m.X, Hunter.Y - m.Y);
             _monsters.Add(m);
-            Emit(HuntEventKind.Spawn, m.Id, 0f, false, m.X, 0);
+            Emit(HuntEventKind.Spawn, m.Id, 0f, false, m.X, m.Y, 0);
             return m;
         }
 
         // ------------------------------------------------------------------ bé
 
-        private bool CanAct(HuntCommand c)
-        {
-            Hunter h = Hunter;
-            switch (h.Action)
-            {
-                case HunterAction.Idle:
-                case HunterAction.Approach:
-                    return true;
-                case HunterAction.Strike:   // đánh xong nhát rồi thì đỡ / lướt / đánh tiếp được ngay (bắt nhịp nhanh)
-                    return h.Resolved;
-                default:
-                    return false;
-            }
-        }
-
-        private void TryPending(float dt)
-        {
-            if (_pending == HuntCommand.None) return;
-            _pendingLeft -= dt;
-            if (_pendingLeft < 0f)
-            {
-                _pending = HuntCommand.None;
-                return;
-            }
-            if (!CanAct(_pending)) return;
-            Hunter h = Hunter;
-            switch (_pending)
-            {
-                case HuntCommand.Strike:
-                    if (h.StrikeCd > 0f) return;   // chờ hồi đòn (vẫn giữ lệnh)
-                    HuntMonster t = PickTarget(_pendingTarget);
-                    if (t == null)
-                    {
-                        _pending = HuntCommand.None;
-                        return;
-                    }
-                    h.Target = t.Id;
-                    h.Facing = Math.Sign(t.X - h.X) >= 0 ? 1 : -1;
-                    if (Gap(t) <= _cfg.StrikeReach) BeginStrike();
-                    else Begin(HunterAction.Approach);
-                    break;
-                case HuntCommand.Slam:
-                    if (h.SlamCd > 0f)
-                    {
-                        _pending = HuntCommand.None;
-                        return;
-                    }
-                    Begin(HunterAction.Slam);
-                    h.SlamCd = _cfg.SlamCooldown;
-                    break;
-                case HuntCommand.Guard:
-                    if (h.GuardCd > 0f) return;
-                    Begin(HunterAction.Guard);
-                    break;
-                case HuntCommand.Dash:
-                    if (h.DashCd > 0f) return;
-                    h.DashDir = _pendingDir == 0 ? -h.Facing : _pendingDir;
-                    h.Facing = h.DashDir;
-                    h.DashHits.Clear();
-                    Begin(HunterAction.Dash);
-                    h.DashCd = _cfg.DashCooldown;
-                    Emit(HuntEventKind.Dash, -1, 0f, false, h.X, h.DashDir);
-                    break;
-                case HuntCommand.Ultimate:
-                    if (!RageFull)
-                    {
-                        _pending = HuntCommand.None;
-                        return;
-                    }
-                    h.Rage = 0f;
-                    Begin(HunterAction.Ultimate);
-                    break;
-            }
-            _pending = HuntCommand.None;
-        }
-
-        private void Begin(HunterAction a)
-        {
-            Hunter.Action = a;
-            Hunter.ActionT = 0f;
-            Hunter.Resolved = false;
-        }
-
-        private void BeginStrike()
-        {
-            Begin(HunterAction.Strike);
-            Hunter.StrikeCd = _strikeCooldown;
-            Emit(HuntEventKind.Strike, Hunter.Target, 0f, false, Hunter.X, 0);
-        }
-
-        /// <summary>Con được chạm (còn sống) hoặc con gần nhất; ưu tiên con đang đứng trước mặt nếu gần ngang nhau.</summary>
-        private HuntMonster PickTarget(int id)
-        {
-            if (id >= 0)
-            {
-                HuntMonster m = Find(id);
-                if (m != null && m.IsAlive) return m;
-            }
-            HuntMonster best = null;
-            float bd = float.MaxValue;
-            foreach (HuntMonster m in _monsters)
-            {
-                if (!m.IsAlive) continue;
-                float d = Math.Abs(m.X - Hunter.X);
-                if (Math.Sign(m.X - Hunter.X) != Hunter.Facing) d += 0.8f;
-                if (d < bd)
-                {
-                    bd = d;
-                    best = m;
-                }
-            }
-            return best;
-        }
-
-        private float Gap(HuntMonster m) => Math.Abs(m.X - Hunter.X) - (_cfg.HunterSize + m.Def.Size);
-
         private void UpdateHunter(float dt)
         {
             Hunter h = Hunter;
-            h.StrikeCd = Math.Max(0f, h.StrikeCd - dt);
-            h.SlamCd = Math.Max(0f, h.SlamCd - dt);
-            h.GuardCd = Math.Max(0f, h.GuardCd - dt);
-            h.DashCd = Math.Max(0f, h.DashCd - dt);
-            if (h.Combo > 0)
-            {
-                h.ComboT -= dt;
-                if (h.ComboT <= 0f) h.Combo = 0;
-            }
+            if (h.Action == HunterAction.Dead) return;
             h.ActionT += dt;
-            switch (h.Action)
+            h.AttackCd -= dt;
+            h.SkillCd -= dt;
+            h.DefendCd -= dt;
+            h.HurtLeft -= dt;
+            h.InvulnLeft -= dt;
+            if (h.ArmorLeft > 0f && (h.ArmorLeft -= dt) <= 0f) h.ArmorFactor = 1f;
+            if (h.BuffLeft > 0f)
             {
-                case HunterAction.Idle:
-                    HuntMonster near = PickTarget(-1);
-                    if (near != null && Math.Abs(near.X - h.X) > 0.05f) h.Facing = near.X > h.X ? 1 : -1;
-                    break;
-
-                case HunterAction.Approach:
+                h.BuffLeft -= dt;
+                if (h.Buff != null && h.Buff.AuraRadius > 0f && (h.AuraT -= dt) <= 0f)   // vòng lửa: đốt quái quanh mình
                 {
-                    HuntMonster t = Find(h.Target);
-                    if (t == null || !t.IsAlive || h.ActionT > 1.5f)
-                    {
-                        Begin(HunterAction.Idle);
-                        break;
-                    }
-                    h.Facing = t.X >= h.X ? 1 : -1;
-                    float gap = Gap(t);
-                    if (gap <= _cfg.StrikeReach)
-                    {
-                        BeginStrike();
-                        break;
-                    }
-                    h.X = ClampHunter(h.X + h.Facing * Math.Min(_cfg.ApproachSpeed * dt, gap - _cfg.StrikeReach * 0.5f));
-                    break;
+                    h.AuraT = h.Buff.AuraEvery;
+                    var aura = new HuntSkillDef { Look = HuntLook.Fireball, Power = h.Buff.AuraPower, BurnSeconds = h.Buff.AuraBurn, BurnPower = 0.15f };
+                    foreach (HuntMonster m in _monsters)
+                        if (m.IsAlive && m.Entered && Dist(m.X, m.Y, h.X, h.Y) <= h.Buff.AuraRadius + m.Def.Size)
+                            DamageMonster(m, aura, aura.Power, 0f, false, 0.4f);
                 }
-
-                case HunterAction.Strike:
-                    if (!h.Resolved && h.ActionT >= _cfg.StrikeHitTime)
-                    {
-                        h.Resolved = true;
-                        HuntMonster t = Find(h.Target);
-                        if (t != null && t.IsAlive && Gap(t) <= _cfg.StrikeReach + 0.35f) DamageMonster(t, _cfg.StrikePower, true);
-                        else Emit(HuntEventKind.Whiff, -1, 0f, false, h.X, 0);
-                    }
-                    if (h.ActionT >= _cfg.StrikeTime) Begin(HunterAction.Idle);
-                    break;
-
-                case HunterAction.Slam:
-                    if (!h.Resolved && h.ActionT >= _cfg.SlamHitTime)
-                    {
-                        h.Resolved = true;
-                        Emit(HuntEventKind.Slam, -1, 0f, false, h.X, 0);
-                        for (int i = 0; i < _monsters.Count; i++)
-                        {
-                            HuntMonster m = _monsters[i];
-                            if (!m.IsAlive || Math.Abs(m.X - h.X) > _cfg.SlamRadius + m.Def.Size) continue;
-                            DamageMonster(m, _cfg.SlamPower, true, heavy: true);
-                            if (!m.IsAlive) continue;
-                            float knock = m.Def.Boss ? _cfg.SlamKnockback * 0.3f : _cfg.SlamKnockback;
-                            m.X += (m.X >= h.X ? 1f : -1f) * knock;
-                            Stun(m, m.Def.Boss ? _cfg.SlamStun * 0.4f : _cfg.SlamStun);
-                        }
-                    }
-                    if (h.ActionT >= _cfg.SlamTime) Begin(HunterAction.Idle);
-                    break;
-
-                case HunterAction.Guard:
-                    if (h.ActionT >= _cfg.GuardTime)
-                    {
-                        Begin(HunterAction.Idle);
-                        h.GuardCd = _cfg.GuardCooldown;
-                    }
-                    break;
-
-                case HunterAction.Dash:
+                if (h.BuffLeft <= 0f)
                 {
-                    float speed = _cfg.DashDistance / Math.Max(0.01f, _cfg.DashTime);
-                    h.X = ClampHunter(h.X + h.DashDir * speed * dt);
-                    for (int i = 0; i < _monsters.Count; i++)
+                    h.Buff = null;
+                    h.Shield = 0f;
+                }
+            }
+
+            if (h.Action == HunterAction.Dash)   // lướt chém (vuốt bóng): không bị đánh trúng, chém mọi quái trên đường
+            {
+                float step = Math.Min(h.DashLeft, h.DashSkill.Speed * dt);
+                h.X += h.DashDirX * step;
+                h.Y += h.DashDirY * step;
+                h.DashLeft -= step;
+                ClampToArena(ref h.X, ref h.Y, _cfg.HunterSize);
+                foreach (HuntMonster m in _monsters)
+                    if (m.IsAlive && m.Entered && !h.DashHits.Contains(m.Id) && Dist(m.X, m.Y, h.X, h.Y) <= m.Def.Size + h.DashSkill.Width * 0.5f + _cfg.HunterSize)
                     {
-                        HuntMonster m = _monsters[i];
-                        if (!m.IsAlive || h.DashHits.Contains(m.Id) || Math.Abs(m.X - h.X) > m.Def.Size + _cfg.HunterSize) continue;
                         h.DashHits.Add(m.Id);
-                        DamageMonster(m, _cfg.DashPower, false);
+                        DamageMonster(m, h.DashSkill, h.DashSkill.Power, h.DashSkill.CritBonus, true, 1f);
                     }
-                    if (h.ActionT >= _cfg.DashTime) Begin(HunterAction.Idle);
-                    break;
-                }
+                if (h.DashLeft <= 1e-3f) SetAction(HunterAction.Idle);
+                return;
+            }
 
-                case HunterAction.Ultimate:
-                    if (!h.Resolved && h.ActionT >= _cfg.UltimateHitTime)
+            float mx = h.MoveX, my = h.MoveY;
+            float stick = (float)Math.Sqrt(mx * mx + my * my);
+            bool moving = stick >= _cfg.StillBelow;
+            if (moving)   // chạy theo cần điều khiển (thôi lao tới / cắn dở)
+            {
+                float speed = _cfg.MoveSpeed * (h.Buff != null ? h.Buff.MoveBoost : 1f) * Math.Min(1f, stick);
+                h.X += mx / stick * speed * dt;
+                h.Y += my / stick * speed * dt;
+                ClampToArena(ref h.X, ref h.Y, _cfg.HunterSize);
+                h.FaceX = mx / stick;
+                h.FaceY = my / stick;
+                if (h.Action != HunterAction.Cast || h.ActionT > 0.2f) SetAction(HunterAction.Move);
+                h.BiteT = -1f;
+                h.LungeLeft = 0f;
+                return;
+            }
+            if (h.Action == HunterAction.Move || (h.Action == HunterAction.Cast && h.ActionT > 0.25f) || (h.Action == HunterAction.Hurt && h.HurtLeft <= 0f))
+                SetAction(HunterAction.Idle);
+            if (h.HurtLeft > 0f || h.Action == HunterAction.Cast) return;
+
+            // đứng yên: tự đánh quái gần nhất
+            HuntMonster t = Nearest(h.X, h.Y, float.MaxValue);
+            h.Target = t != null ? t.Id : -1;
+            if (h.BiteT >= 0f)   // đang cắn: trúng sau BiteHitTime
+            {
+                h.BiteT += dt;
+                if (h.BiteT >= _cfg.BiteHitTime)
+                {
+                    h.BiteT = -1f;
+                    if (t != null && Edge(t) <= _cfg.BiteReach + 0.3f)
                     {
-                        h.Resolved = true;
-                        Emit(HuntEventKind.Ultimate, -1, 0f, false, h.X, 0);
-                        for (int i = 0; i < _monsters.Count; i++)
-                        {
-                            HuntMonster m = _monsters[i];
-                            if (!m.IsAlive) continue;
-                            DamageMonster(m, _cfg.UltimatePower, true, rage: false, heavy: true);
-                            if (m.IsAlive) Stun(m, _cfg.UltimateStun);
-                        }
+                        var bite = new HuntSkillDef { Look = HuntLook.Bite, Power = _cfg.BitePower };
+                        DamageMonster(t, bite, bite.Power, 0f, true, 1f, interruptEarly: true);
                     }
-                    if (h.ActionT >= _cfg.UltimateTime) Begin(HunterAction.Idle);
-                    break;
-
-                case HunterAction.Hurt:
-                    if (h.ActionT >= _cfg.HurtTime) Begin(HunterAction.Idle);
-                    break;
+                    SetAction(HunterAction.Idle);
+                }
+                return;
+            }
+            if (t == null) return;
+            Face(h, t.X - h.X, t.Y - h.Y);
+            float edge = Edge(t);
+            if (h.LungeLeft > 0f)   // Baby: lao tới quái
+            {
+                h.LungeLeft -= dt;
+                float step = Math.Min(Math.Max(0f, edge - _cfg.BiteReach * 0.6f), _cfg.LungeSpeed * dt);
+                h.X += h.FaceX * step;
+                h.Y += h.FaceY * step;
+                ClampToArena(ref h.X, ref h.Y, _cfg.HunterSize);
+                edge = Edge(t);
+                if (edge > _cfg.BiteReach && h.LungeLeft > 0f) return;
+                h.LungeLeft = 0f;
+            }
+            if (h.AttackCd > 0f) return;
+            if (edge <= _cfg.BiteReach)   // sát bên: cắn (mạnh hơn đạn)
+            {
+                h.AttackCd = _cfg.BiteCooldown * _cadence;
+                h.BiteT = 0f;
+                SetAction(HunterAction.Bite);
+                Emit(HuntEventKind.Bite, t.Id, 0f, false, h.X, h.Y, 0);
+                return;
+            }
+            if (BoltDef != null && Dist(t.X, t.Y, h.X, h.Y) - t.Def.Size <= _cfg.BoltRange)   // từ Child: tự bắn đạn hệ
+            {
+                h.AttackCd = _cfg.BoltCooldown * _cadence;
+                FireProjectile(BoltDef, t.X - h.X, t.Y - h.Y, BoltDef.Power, false, t.X, t.Y);
+                Emit(HuntEventKind.Bolt, t.Id, 0f, false, h.X, h.Y, (int)Kit.Element);
+                return;
+            }
+            if (BoltDef == null && edge <= _cfg.LungeRange)   // Baby: quái ở gần thì tự lao tới cắn
+            {
+                h.LungeLeft = _cfg.LungeMaxTime;
+                SetAction(HunterAction.Lunge);
+                Emit(HuntEventKind.Lunge, t.Id, 0f, false, h.X, h.Y, 0);
             }
         }
 
-        private float ClampHunter(float x) => Clamp(x, -_cfg.HunterHalf, _cfg.HunterHalf);
+        private void SetAction(HunterAction a)
+        {
+            if (Hunter.Action == a) return;
+            Hunter.Action = a;
+            Hunter.ActionT = 0f;
+        }
 
-        // ------------------------------------------------------------------ sát thương
+        /// <summary>Tung chiêu (chiêu hệ / Tuyệt chiêu) vào quái gần nhất (không có quái thì theo hướng đang nhìn).</summary>
+        private void Cast(HuntSkillDef s, HuntEventKind kind)
+        {
+            Hunter h = Hunter;
+            HuntMonster t = Nearest(h.X, h.Y, float.MaxValue);
+            float dx = t != null ? t.X - h.X : h.FaceX, dy = t != null ? t.Y - h.Y : h.FaceY;
+            Face(h, dx, dy);
+            h.BiteT = -1f;
+            h.LungeLeft = 0f;
+            Emit(kind, t != null ? t.Id : -1, 0f, false, h.X, h.Y, (int)s.Look);
+            switch (s.Form)
+            {
+                case HuntSkillForm.Projectile:
+                    for (int i = 0; i < Math.Max(1, s.Count); i++)
+                    {
+                        float off = s.Count > 1 ? (i - (s.Count - 1) * 0.5f) * s.Spread * (float)Math.PI / 180f : 0f;
+                        float c = (float)Math.Cos(off), sn = (float)Math.Sin(off);
+                        FireProjectile(s, h.FaceX * c - h.FaceY * sn, h.FaceX * sn + h.FaceY * c, s.Power, s.Radius > 0.5f,
+                                       t != null ? t.X : h.X + h.FaceX * 6f, t != null ? t.Y : h.Y + h.FaceY * 6f);
+                    }
+                    break;
+                case HuntSkillForm.Line:
+                    AddStrike(s, HuntZone.Line(h.X, h.Y, h.FaceX, h.FaceY, s.Length, s.Width), s.Delay, 0);
+                    break;
+                case HuntSkillForm.Cone:
+                    for (int i = 0; i < Math.Max(1, s.Count); i++)
+                        AddStrike(s, HuntZone.Cone(h.X, h.Y, h.FaceX, h.FaceY, s.Radius, s.HalfAngle), s.Delay + i * s.Gap, i);
+                    break;
+                case HuntSkillForm.AtTargets:
+                {
+                    List<HuntMonster> targets = NearestList(h.X, h.Y, s.Count);
+                    for (int i = 0; i < targets.Count; i++)
+                        AddStrike(s, HuntZone.Circle(targets[i].X, targets[i].Y, s.Radius), s.Delay + i * s.Gap, i);
+                    for (int i = targets.Count; i < Math.Min(s.Count, 4); i++)   // ít quái hơn số chỗ rơi: rơi quanh bé
+                    {
+                        float a = (float)(_rng.NextDouble() * Math.PI * 2.0), r = 1.5f + (float)_rng.NextDouble() * 1.5f;
+                        float x = h.X + (float)Math.Cos(a) * r, y = h.Y + (float)Math.Sin(a) * r;
+                        ClampToArena(ref x, ref y, 0.3f);
+                        AddStrike(s, HuntZone.Circle(x, y, s.Radius), s.Delay + i * s.Gap, i);
+                    }
+                    break;
+                }
+                case HuntSkillForm.AroundSelf:
+                    AddStrike(s, HuntZone.Circle(h.X, h.Y, s.Radius), s.Delay, 0);
+                    if (s.ArmorSeconds > 0f)
+                    {
+                        h.ArmorLeft = Math.Max(h.ArmorLeft, s.ArmorSeconds);
+                        h.ArmorFactor = Math.Min(h.ArmorFactor, s.ArmorFactor);
+                    }
+                    break;
+                case HuntSkillForm.Dash:
+                    h.DashSkill = s;
+                    h.DashLeft = s.Length;
+                    h.DashDirX = h.FaceX;
+                    h.DashDirY = h.FaceY;
+                    h.DashHits.Clear();
+                    SetAction(HunterAction.Dash);
+                    return;
+                case HuntSkillForm.Vortex:   // hố đen ở chỗ quái đông nhất: hút vào rồi nổ
+                {
+                    HuntMonster c = Densest() ?? t;
+                    float cx = c != null ? c.X : h.X + h.FaceX * 2.5f, cy = c != null ? c.Y : h.Y + h.FaceY * 2.5f;
+                    foreach (HuntMonster m in _monsters)
+                    {
+                        if (!m.IsAlive || !m.Entered || Dist(m.X, m.Y, cx, cy) > s.Length) continue;
+                        m.PullX = cx;
+                        m.PullY = cy;
+                        m.PullLeft = s.PullSeconds;
+                        m.PullSpeed = m.Def.Boss ? 0.8f : 2.6f;
+                        if (m.Phase == MonsterPhase.Windup) CancelWindup(m, 0.5f);
+                    }
+                    AddStrike(s, HuntZone.Circle(cx, cy, s.Radius), s.PullSeconds, 0);
+                    break;
+                }
+            }
+            SetAction(HunterAction.Cast);
+        }
 
-        private static float Damage(float power, float atk, float def) => power * atk * atk / Math.Max(1f, atk + def);
+        private void AddStrike(HuntSkillDef s, HuntZone z, float delay, int index) =>
+            _strikes.Add(new HuntStrike { Zone = z, Delay = Math.Max(0f, delay), Skill = s, Look = s.Look, Index = index });
 
-        private float Vary() => 0.92f + (float)_rng.NextDouble() * 0.16f;
+        private void FireProjectile(HuntSkillDef s, float dx, float dy, float power, bool explodes, float tx, float ty)
+        {
+            Hunter h = Hunter;
+            float m = (float)Math.Sqrt(dx * dx + dy * dy);
+            if (m < 1e-4f)
+            {
+                dx = h.FaceX;
+                dy = h.FaceY;
+                m = 1f;
+            }
+            var p = new HuntProjectile
+            {
+                Id = _nextId++, Owner = -1, FromHunter = true, Look = s.Look, Skill = s,
+                X = h.X + dx / m * 0.35f, Y = h.Y + dy / m * 0.35f, VX = dx / m * s.Speed, VY = dy / m * s.Speed,
+                Radius = s.Look == HuntLook.Bolt ? s.Radius : Math.Min(s.Radius, 0.35f), Power = power, Atk = h.Atk,
+                RangeLeft = _cfg.ArenaRadius * 2.2f, PierceLeft = s.Pierce, Explodes = explodes, TargetX = tx, TargetY = ty,
+            };
+            _shots.Add(p);
+            Emit(HuntEventKind.Shot, -1, 0f, false, p.X, p.Y, p.Id);
+        }
+
+        private void UpdateStrikes(float dt)
+        {
+            foreach (HuntStrike s in _strikes)
+            {
+                if (s.Done) continue;
+                s.Delay -= dt;
+                if (s.Delay > 0f) continue;
+                s.Done = true;
+                ResolveZone(s.Skill, s.Zone, s.Index);
+            }
+        }
+
+        /// <summary>Chiêu nổ / rơi xuống: trúng mọi quái chạm vùng, kèm đốt / chậm / choáng / đẩy lùi / hồi máu / hút máu.</summary>
+        private void ResolveZone(HuntSkillDef s, HuntZone z, int index)
+        {
+            Hunter h = Hunter;
+            float cx = z.Shape == ZoneShape.Circle ? z.X : z.X + z.DirX * (z.Shape == ZoneShape.Line ? z.Length : z.Radius) * 0.5f;
+            float cy = z.Shape == ZoneShape.Circle ? z.Y : z.Y + z.DirY * (z.Shape == ZoneShape.Line ? z.Length : z.Radius) * 0.5f;
+            Emit(HuntEventKind.Strike, -1, z.Shape == ZoneShape.Circle ? z.Radius : z.Shape == ZoneShape.Line ? z.Length : z.Radius, false, cx, cy, (int)s.Look);
+            float dealt = 0f;
+            float share = s.Form == HuntSkillForm.Cone && s.Count > 1 ? 1f / s.Count : 1f;
+            foreach (HuntMonster m in _monsters)
+            {
+                if (!m.IsAlive || !m.Entered || !z.Touches(m.X, m.Y, m.Def.Size)) continue;
+                dealt += DamageMonster(m, s, s.Power, s.CritBonus, true, share);
+                if (s.Knockback > 0f && m.IsAlive)   // vòng: đẩy ra xa tâm; vệt (vòi rồng): đẩy dọc theo tia
+                {
+                    float kx = z.Shape == ZoneShape.Line ? z.DirX : m.X - z.X, ky = z.Shape == ZoneShape.Line ? z.DirY : m.Y - z.Y;
+                    Push(m, kx, ky, s.Knockback * (m.Def.Boss ? 0.35f : 1f));
+                }
+            }
+            if (s.Heal > 0f && index == 0) Heal(s.Heal * h.MaxHp);
+            if (s.LifeSteal > 0f && dealt > 0f) Heal(dealt * s.LifeSteal);
+        }
+
+        private void UpdateShots(float dt)
+        {
+            Hunter h = Hunter;
+            foreach (HuntProjectile p in _shots)
+            {
+                if (!p.Alive) continue;
+                float step = (float)Math.Sqrt(p.VX * p.VX + p.VY * p.VY) * dt;
+                p.X += p.VX * dt;
+                p.Y += p.VY * dt;
+                p.RangeLeft -= step;
+                if (p.FromHunter)
+                {
+                    // cầu lửa / bóng nước: nổ khi chạm quái đầu tiên hoặc tới chỗ quái lúc bắn
+                    bool reached = p.Explodes && (p.TargetX - p.X) * p.VX + (p.TargetY - p.Y) * p.VY <= 0f;
+                    foreach (HuntMonster m in _monsters)
+                    {
+                        if (!m.IsAlive || !m.Entered || p.Hit.Contains(m.Id)) continue;
+                        if (Dist(m.X, m.Y, p.X, p.Y) > m.Def.Size + p.Radius) continue;
+                        if (p.Explodes)
+                        {
+                            reached = true;
+                            break;
+                        }
+                        p.Hit.Add(m.Id);
+                        DamageMonster(m, p.Skill, p.Power, p.Skill.CritBonus, true, p.Look == HuntLook.Bolt ? 0.5f : 1f);
+                        if (p.PierceLeft-- <= 0)
+                        {
+                            Gone(p);
+                            break;
+                        }
+                    }
+                    if (p.Alive && reached)
+                    {
+                        ResolveZone(p.Skill, HuntZone.Circle(p.X, p.Y, p.Skill.Radius), 0);
+                        Gone(p);
+                    }
+                }
+                else if (h.Action != HunterAction.Dead)
+                {
+                    float d = Dist(h.X, h.Y, p.X, p.Y);
+                    if (d <= p.Radius + _cfg.HunterSize * 0.8f)
+                    {
+                        if (h.Buff != null && h.BuffLeft > 0f && h.Buff.BlockShots)   // lá chắn sáng chặn đạn
+                        {
+                            Emit(HuntEventKind.Shielded, p.Owner, 0f, false, p.X, p.Y, -1);
+                            Gone(p);
+                            continue;
+                        }
+                        if (!h.Invulnerable)
+                        {
+                            HurtHunter(p.Power, p.Atk, Find(p.Owner), true);
+                            Gone(p);
+                            continue;
+                        }
+                    }
+                    else if (!p.NearMiss && d <= _cfg.DodgeNear && (h.X - p.X) * p.VX + (h.Y - p.Y) * p.VY < 0f)   // đạn sượt qua: né
+                    {
+                        p.NearMiss = true;
+                        Dodged(p.Owner, -1);
+                    }
+                }
+                if (p.Alive && (p.RangeLeft <= 0f || p.X * p.X + p.Y * p.Y > (_cfg.ArenaRadius + 1.5f) * (_cfg.ArenaRadius + 1.5f))) Gone(p);
+            }
+        }
+
+        private void Gone(HuntProjectile p)
+        {
+            p.Alive = false;
+            Emit(HuntEventKind.ShotGone, p.Owner, 0f, false, p.X, p.Y, p.Id);
+        }
 
         private void AddRage(float amount)
         {
+            if (UltimateDef == null) return;   // chưa mở Tuyệt chiêu (chưa lên Adult): Nộ chưa dùng tới
             Hunter h = Hunter;
             bool was = RageFull;
             h.Rage = Math.Min(_cfg.RageMax, h.Rage + amount);
-            if (!was && RageFull) Emit(HuntEventKind.RageFull, -1, 0f, false, h.X, 0);
+            if (!was && RageFull) Emit(HuntEventKind.RageFull, -1, 0f, false, h.X, h.Y, 0);
         }
 
-        private void DamageMonster(HuntMonster m, float power, bool canCrit, bool rage = true, bool heavy = false)
+        private void Heal(float amount)
         {
             Hunter h = Hunter;
-            bool crit = canCrit && _rng.NextDouble() < h.Crit / 100.0;
-            float combo = 1f + Math.Min(h.Combo, _cfg.ComboMax) * _cfg.ComboStep;
-            float dmg = Damage(power, h.Atk, m.DefStat) * combo * (crit ? _cfg.CritMultiplier : 1f) * Vary();
+            if (amount <= 0f || h.Action == HunterAction.Dead) return;
+            float before = h.Hp;
+            h.Hp = Math.Min(h.MaxHp, h.Hp + amount);
+            if (h.Hp > before) Emit(HuntEventKind.Healed, -1, h.Hp - before, false, h.X, h.Y, 0);
+        }
+
+        /// <summary>Gây sát thương cho quái; `share` chia nhỏ cho đòn nhiều nhịp / đạn tự bắn (Nộ cũng chia). Trả máu đã mất.</summary>
+        private float DamageMonster(HuntMonster m, HuntSkillDef s, float power, float critBonus, bool canCrit, float share, bool interruptEarly = false)
+        {
+            Hunter h = Hunter;
+            bool crit = canCrit && (h.NextCrit || _rng.NextDouble() * 100.0 < h.Crit + critBonus);
+            if (crit) h.NextCrit = false;
+            float def = m.DefStat * (1f - Clamp(s.ArmorPierce, 0f, 1f));
+            float dmg = Damage(power, h.Atk, def) * (crit ? _cfg.CritMultiplier : 1f) * Vary();
             m.Hp -= dmg;
-            h.Combo++;
-            h.ComboT = _cfg.ComboWindow;
-            if (rage) AddRage(_cfg.RageOnHit);
-            Emit(HuntEventKind.Hit, m.Id, dmg, crit, m.X, 0);
-            if (h.Combo >= 2) Emit(HuntEventKind.Combo, m.Id, 0f, false, m.X, h.Combo);
+            AddRage(_cfg.RageOnHit * share);
+            Emit(HuntEventKind.Hit, m.Id, dmg, crit, m.X, m.Y, (int)s.Look);
             if (m.Hp <= 0f)
             {
                 Kill(m);
-                return;
+                return dmg;
             }
-            // quái nhỏ bị đánh lúc mới lấy đà (nửa đầu) thì khựng, mất đòn; sát lúc ra đòn thì phải đỡ / lướt (đòn nặng thì lúc nào cũng cắt được)
-            if (m.Phase == MonsterPhase.Windup && m.Def.Interruptible && (heavy || m.WindupLeft01 > _cfg.InterruptBefore))
+            if (s.BurnSeconds > 0f)
             {
-                m.Phase = MonsterPhase.Approach;
-                m.WindupLeft01 = -1f;
-                m.Cooldown = _cfg.InterruptCooldown;
-                Emit(HuntEventKind.Interrupted, m.Id, 0f, false, m.X, 0);
+                m.BurnLeft = Math.Max(m.BurnLeft, s.BurnSeconds);
+                m.BurnDps = Math.Max(m.BurnDps, Damage(s.BurnPower, h.Atk, m.DefStat));
             }
-            if (!m.Def.Boss && m.Phase != MonsterPhase.Act) m.X += (m.X >= h.X ? 1f : -1f) * 0.25f;   // giật lùi nhẹ
+            if (s.SlowSeconds > 0f) m.SlowLeft = Math.Max(m.SlowLeft, s.SlowSeconds);
+            if (s.StunSeconds > 0f) Stun(m, m.Def.Boss ? s.StunSeconds * 0.5f : s.StunSeconds);
+            // quái nhỏ bị cắn lúc mới lấy đà thì khựng, mất đòn; chiêu mạnh (≥ 1,8) thì lúc nào cũng cắt được
+            if (m.Phase == MonsterPhase.Windup && m.Def.Interruptible && ((interruptEarly && m.WindupLeft01 > _cfg.InterruptBefore) || power * share >= 1.8f))
+            {
+                CancelWindup(m, _cfg.InterruptCooldown);
+                Emit(HuntEventKind.Interrupted, m.Id, 0f, false, m.X, m.Y, 0);
+            }
             if (m.Def.Boss && !m.Enraged && m.Hp01 <= _cfg.EnrageBelow)
             {
                 m.Enraged = true;
-                Emit(HuntEventKind.Enrage, m.Id, 0f, false, m.X, 0);
+                Emit(HuntEventKind.Enrage, m.Id, 0f, false, m.X, m.Y, 0);
             }
+            return dmg;
         }
 
         private void Kill(HuntMonster m)
@@ -599,58 +909,76 @@ namespace PawFit.Battle
             m.Phase = MonsterPhase.Dying;
             m.PhaseT = 0f;
             m.WindupLeft01 = -1f;
+            m.HasTelegraph = false;
             Kills++;
             KillsByKind[(int)m.Kind]++;
             AddRage(_cfg.RageOnKill);
-            Emit(HuntEventKind.Kill, m.Id, 0f, false, m.X, 0);
+            Emit(HuntEventKind.Kill, m.Id, 0f, false, m.X, m.Y, 0);
         }
 
         private void Stun(HuntMonster m, float seconds)
         {
             if (!m.IsAlive) return;
+            bool fresh = m.Phase != MonsterPhase.Stunned;
+            if (m.Phase == MonsterPhase.Windup) m.HasTelegraph = false;
             m.Phase = MonsterPhase.Stunned;
             m.StunLeft = Math.Max(m.StunLeft, seconds);
             m.WindupLeft01 = -1f;
+            m.ChargeLeft = 0f;
+            if (fresh) Emit(HuntEventKind.Stunned, m.Id, 0f, false, m.X, m.Y, 0);
         }
 
-        /// <summary>Bé bị đánh: đang lướt = né; đang đỡ = giảm sát thương (đỡ sát lúc = phản đòn, không mất máu).</summary>
+        private void CancelWindup(HuntMonster m, float cooldown)
+        {
+            m.Phase = MonsterPhase.Approach;
+            m.WindupLeft01 = -1f;
+            m.HasTelegraph = false;
+            m.Cooldown = Math.Max(m.Cooldown, cooldown);
+        }
+
+        private void Dodged(int monsterId, int move)
+        {
+            Dodges++;
+            AddRage(_cfg.RageOnDodge);
+            Emit(HuntEventKind.Dodged, monsterId, 0f, false, Hunter.X, Hunter.Y, move);
+        }
+
+        /// <summary>Bé bị đánh: thế thủ / giáp giảm đòn, khiên nước đỡ trước, lá chắn sáng dội lại; sau đó miễn thương 1 lúc.</summary>
         private void HurtHunter(float power, float atk, HuntMonster attacker, bool ranged)
         {
             Hunter h = Hunter;
-            if (Outcome != HuntOutcome.None) return;
+            if (Outcome != HuntOutcome.None || h.Invulnerable) return;
             int id = attacker != null ? attacker.Id : -1;
-            if (h.Invulnerable)
-            {
-                Dodges++;
-                Emit(HuntEventKind.Dodged, id, 0f, false, h.X, 0);
-                return;
-            }
             float dmg = Damage(power, atk, h.Def) * Vary();
-            if (h.Action == HunterAction.Guard)
+            float taken = (h.Buff != null && h.BuffLeft > 0f ? h.Buff.DamageTaken : 1f) * h.ArmorFactor;
+            float blocked = dmg * (1f - taken);
+            dmg *= taken;
+            if (h.Shield > 0f)   // màn nước đỡ trước
             {
-                if (h.ActionT <= _cfg.PerfectWindow)
-                {
-                    PerfectGuards++;
-                    AddRage(_cfg.RagePerfectGuard);
-                    Emit(HuntEventKind.PerfectGuard, id, 0f, false, h.X, 0);
-                    if (attacker != null && attacker.IsAlive && (!ranged || Math.Abs(attacker.X - h.X) <= 2.5f))
-                    {
-                        DamageMonster(attacker, _cfg.CounterPower, true, rage: false, heavy: true);
-                        if (attacker.IsAlive) Stun(attacker, attacker.Def.Boss ? _cfg.CounterStun * 0.5f : _cfg.CounterStun);
-                    }
-                    return;
-                }
-                dmg *= _cfg.GuardTakes;
-                Emit(HuntEventKind.Guarded, id, dmg, false, h.X, 0);
+                float soak = Math.Min(h.Shield, dmg);
+                h.Shield -= soak;
+                dmg -= soak;
+                blocked += soak;
             }
-            else if (h.Action != HunterAction.Ultimate)
+            if (blocked > 0.01f) Emit(HuntEventKind.Shielded, id, blocked, false, h.X, h.Y, 0);
+            if (!ranged && attacker != null && attacker.IsAlive && h.Buff != null && h.BuffLeft > 0f && h.Buff.Reflect > 0f)   // lá chắn sáng dội lại
             {
-                Begin(HunterAction.Hurt);
-                h.Combo = 0;
+                var refl = new HuntSkillDef { Look = HuntLook.Ray, Power = 0f };
+                float back = (dmg + blocked) * h.Buff.Reflect;
+                attacker.Hp -= back;
+                Emit(HuntEventKind.Hit, attacker.Id, back, false, attacker.X, attacker.Y, (int)refl.Look);
+                if (attacker.Hp <= 0f) Kill(attacker);
             }
+            Hurts++;
+            h.InvulnLeft = _cfg.InvulnAfterHurt;
+            if (dmg <= 0.01f) return;
             h.Hp -= dmg;
+            h.HurtLeft = _cfg.HurtTime;
+            h.BiteT = -1f;
+            h.LungeLeft = 0f;
             AddRage(_cfg.RageOnHurt);
-            Emit(HuntEventKind.PetHurt, id, dmg, false, h.X, 0);
+            Emit(HuntEventKind.PetHurt, id, dmg, false, h.X, h.Y, 0);
+            if (h.Action != HunterAction.Cast) SetAction(HunterAction.Hurt);
             if (h.Hp <= 0f) Lose();
         }
 
@@ -659,29 +987,10 @@ namespace PawFit.Battle
             Hunter.Hp = Math.Max(0f, Hunter.Hp);
             Hunter.Action = HunterAction.Dead;
             Outcome = HuntOutcome.Lost;
-            Emit(HuntEventKind.Lost, -1, 0f, false, Hunter.X, 0);
+            Emit(HuntEventKind.Lost, -1, 0f, false, Hunter.X, Hunter.Y, 0);
         }
 
         // ------------------------------------------------------------------ quái
-
-        /// <summary>Chọn đòn hợp khoảng cách: bé đứng sát thì ưu tiên đòn gần (cắn / đập đất), xa thì đòn chính (bắn / lao húc).</summary>
-        private static MonsterAttackDef Choose(HuntMonster m, float gap)
-        {
-            MonsterAttackDef a = m.Def.Primary, b = m.Def.Secondary;
-            if (b != null && (b.Move == MonsterMove.Melee || b.Move == MonsterMove.Smash) && Usable(b, gap)) return b;
-            if (Usable(a, gap)) return a;
-            return b != null && Usable(b, gap) ? b : null;
-        }
-
-        private static bool Usable(MonsterAttackDef a, float gap)
-        {
-            switch (a.Move)
-            {
-                case MonsterMove.Ranged: return gap <= a.Range && gap >= 0.6f;
-                case MonsterMove.Charge: return gap <= a.Range && gap >= 1.2f;
-                default: return gap <= a.Range;
-            }
-        }
 
         private void UpdateMonster(HuntMonster m, float dt)
         {
@@ -692,15 +1001,48 @@ namespace PawFit.Battle
                 if (m.PhaseT >= 0.6f) m.Phase = MonsterPhase.Gone;
                 return;
             }
+            Hunter h = Hunter;
+            if (m.BurnLeft > 0f)   // đang cháy: mất máu mỗi 0,5 giây
+            {
+                m.BurnLeft -= dt;
+                m.BurnTick -= dt;
+                if (m.BurnTick <= 0f)
+                {
+                    m.BurnTick = 0.5f;
+                    float d = m.BurnDps * 0.5f;
+                    m.Hp -= d;
+                    Emit(HuntEventKind.Burn, m.Id, d, false, m.X, m.Y, 0);
+                    if (m.Hp <= 0f)
+                    {
+                        Kill(m);
+                        return;
+                    }
+                }
+                if (m.BurnLeft <= 0f) m.BurnDps = 0f;
+            }
+            float slow = m.SlowLeft > 0f ? _cfg.SlowFactor : 1f;
+            if (m.SlowLeft > 0f) m.SlowLeft -= dt;
+            float mdt = dt * slow;
+            if (m.PullLeft > 0f)   // hố đen hút vào giữa
+            {
+                m.PullLeft -= dt;
+                float px = m.PullX - m.X, py = m.PullY - m.Y, pd = (float)Math.Sqrt(px * px + py * py);
+                if (pd > 0.05f)
+                {
+                    float step = Math.Min(pd, m.PullSpeed * dt);
+                    m.X += px / pd * step;
+                    m.Y += py / pd * step;
+                }
+                return;
+            }
             if (m.Phase == MonsterPhase.Stunned)
             {
                 m.StunLeft -= dt;
                 if (m.StunLeft <= 0f) m.Phase = MonsterPhase.Approach;
                 return;
             }
-            Hunter h = Hunter;
-            m.Cooldown -= dt;
-            if (m.Def.Boss && m.Def.SummonEvery > 0f)
+            m.Cooldown -= mdt;
+            if (m.Def.Boss && m.Def.SummonEvery > 0f && m.Entered)
             {
                 m.SummonLeft -= dt;
                 if (m.SummonLeft <= 0f)
@@ -709,113 +1051,55 @@ namespace PawFit.Battle
                     SummonFor(m);
                 }
             }
-            float dx = h.X - m.X;
-            int dir = dx >= 0f ? 1 : -1;
-            float gap = Math.Abs(dx) - (_cfg.HunterSize + m.Def.Size);
+            float dx = h.X - m.X, dy = h.Y - m.Y;
+            float dist = (float)Math.Sqrt(dx * dx + dy * dy);
+            float edge = dist - (_cfg.HunterSize + m.Def.Size);
+            bool seen = !h.Invisible && h.Action != HunterAction.Dead;
+            float windupScale = m.Enraged ? _cfg.EnrageWindup : 1f;
             switch (m.Phase)
             {
                 case MonsterPhase.Approach:
                 {
-                    m.Facing = dir;
-                    MonsterAttackDef a = Choose(m, gap);
-                    if (a != null && m.Cooldown <= 0f && h.Action != HunterAction.Dead)
+                    if (seen) Face(m, dx, dy);
+                    if (!m.Entered)   // đi từ ngoài mép vào bãi
                     {
-                        m.Attack = a;
-                        m.Phase = MonsterPhase.Windup;
-                        m.PhaseT = 0f;
-                        m.WindupLeft01 = 1f;
-                        Emit(HuntEventKind.Windup, m.Id, 0f, false, m.X, (int)a.Move);
+                        Walk(m, -m.X, -m.Y, m.Def.Speed * 1.3f, mdt);
+                        if (m.X * m.X + m.Y * m.Y <= (_cfg.ArenaRadius - m.Def.Size) * (_cfg.ArenaRadius - m.Def.Size)) m.Entered = true;
                         break;
                     }
-                    float speed = m.Def.Speed * (m.Enraged ? _cfg.EnrageSpeed : 1f);
-                    float move = 0f;
-                    MonsterAttackDef p = m.Def.Primary;
-                    if (p.Move == MonsterMove.Ranged && m.Def.KeepDistance > 0f)
+                    MonsterAttackDef a = seen && m.Cooldown <= 0f ? Choose(m, edge) : null;
+                    if (a != null)
                     {
-                        if (gap > m.Def.KeepDistance + 0.3f) move = dir;
-                        else if (gap < m.Def.KeepDistance - 1.2f && Math.Abs(m.X) < _cfg.ArenaHalf - 0.5f) move = -dir * 0.7f;   // lùi giữ khoảng cách
+                        StartWindup(m, a, dx, dy, dist);
+                        break;
                     }
-                    else if (p.Move == MonsterMove.Charge)
-                    {
-                        MonsterAttackDef close = m.Def.Secondary;
-                        if (gap > p.Range * 0.85f) move = dir;   // vào tầm lao
-                        else if (gap < 1.2f) move = close != null && gap > close.Range * 0.7f ? dir : 0f;   // gần quá để lao: áp sát cắn / đập
-                        else if (m.Cooldown > 0f) move = dir * 0.35f;   // chờ hồi đòn: nhích dần
-                    }
-                    else if (gap > p.Range * 0.7f) move = dir;
-                    float step = move * speed * dt;
-                    if (move * dir > 0f) step = dir * Math.Min(Math.Abs(step), Math.Max(0f, gap - 0.05f));   // không đi xuyên qua bé
-                    m.X += step;
+                    Steer(m, dx, dy, dist, edge, seen, mdt);
                     break;
                 }
-
                 case MonsterPhase.Windup:
                 {
-                    m.PhaseT += dt;
-                    float wu = m.Attack.Windup * (m.Enraged ? _cfg.EnrageWindup : 1f);
-                    m.WindupLeft01 = Math.Max(0f, 1f - m.PhaseT / Math.Max(0.01f, wu));
+                    if (!seen)
+                    {
+                        CancelWindup(m, 0.4f);
+                        break;
+                    }
+                    float wu = m.Attack.Windup * windupScale;
+                    m.PhaseT += mdt;
+                    m.WindupLeft01 = Math.Max(0f, 1f - m.PhaseT / wu);
                     if (m.PhaseT < wu) break;
                     m.WindupLeft01 = -1f;
                     m.Phase = MonsterPhase.Act;
                     m.PhaseT = 0f;
                     m.HitThisAttack = false;
-                    switch (m.Attack.Move)
-                    {
-                        case MonsterMove.Melee:
-                            if (gap <= m.Attack.Range + 0.3f) HurtHunter(m.Attack.Power, m.Atk, m, false);
-                            ToRecover(m);
-                            break;
-                        case MonsterMove.Smash:
-                            Emit(HuntEventKind.Smash, m.Id, 0f, false, m.X, 0);
-                            if (Math.Abs(dx) <= m.Attack.Radius + _cfg.HunterSize) HurtHunter(m.Attack.Power, m.Atk, m, false);
-                            ToRecover(m);
-                            break;
-                        case MonsterMove.Ranged:
-                            m.ShotsLeft = Math.Max(1, m.Attack.Shots);
-                            m.ShotT = 0f;
-                            break;
-                        case MonsterMove.Charge:
-                            m.ChargeDir = dir;
-                            m.ChargeLeft = Math.Min(Math.Abs(dx) + 2f, 8f);
-                            Emit(HuntEventKind.Charge, m.Id, 0f, false, m.X, dir);
-                            break;
-                    }
+                    Emit(HuntEventKind.Attack, m.Id, 0f, false, m.X, m.Y, (int)m.Attack.Move);
+                    ActStart(m);
                     break;
                 }
-
                 case MonsterPhase.Act:
-                    if (m.Attack.Move == MonsterMove.Ranged)
-                    {
-                        m.ShotT -= dt;
-                        if (m.ShotT <= 0f && m.ShotsLeft > 0)
-                        {
-                            Fire(m, dir);
-                            m.ShotsLeft--;
-                            m.ShotT = m.Attack.ShotGap;
-                        }
-                        if (m.ShotsLeft <= 0) ToRecover(m);
-                    }
-                    else if (m.Attack.Move == MonsterMove.Charge)
-                    {
-                        float step = m.Attack.ChargeSpeed * dt;
-                        m.X += m.ChargeDir * step;
-                        m.ChargeLeft -= step;
-                        if (!m.HitThisAttack && Math.Abs(h.X - m.X) <= m.Def.Size + _cfg.HunterSize)
-                        {
-                            m.HitThisAttack = true;
-                            HurtHunter(m.Attack.Power, m.Atk, m, false);
-                        }
-                        if (m.Phase == MonsterPhase.Act && (m.ChargeLeft <= 0f || Math.Abs(m.X) >= _cfg.ArenaHalf))
-                        {
-                            m.X = Clamp(m.X, -_cfg.ArenaHalf, _cfg.ArenaHalf);
-                            ToRecover(m);
-                        }
-                    }
-                    else ToRecover(m);
+                    Act(m, mdt);
                     break;
-
                 case MonsterPhase.Recover:
-                    m.PhaseT += dt;
+                    m.PhaseT += mdt;
                     if (m.PhaseT >= m.Attack.Recover)
                     {
                         m.Phase = MonsterPhase.Approach;
@@ -823,16 +1107,184 @@ namespace PawFit.Battle
                     }
                     break;
             }
-            if (Math.Abs(m.X) <= _cfg.ArenaHalf) m.Entered = true;
-            float lim = m.Entered ? _cfg.ArenaHalf : _cfg.ArenaHalf + 1f;   // đã vào sân thì không ra ngoài tầm bé với tới
-            m.X = Clamp(m.X, -lim, lim);
         }
 
-        private static void ToRecover(HuntMonster m)
+        /// <summary>Đòn chính nếu dùng được ở khoảng này, không thì đòn phụ (bé đứng quá gần / quá xa).</summary>
+        private MonsterAttackDef Choose(HuntMonster m, float edge)
         {
-            if (!m.IsAlive || m.Phase == MonsterPhase.Stunned) return;
-            m.Phase = MonsterPhase.Recover;
+            if (Usable(m.Def.Primary, edge)) return m.Def.Primary;
+            if (m.Def.Secondary != null && Usable(m.Def.Secondary, edge)) return m.Def.Secondary;
+            return null;
+        }
+
+        private static bool Usable(MonsterAttackDef a, float edge)
+        {
+            switch (a.Move)
+            {
+                case MonsterMove.Melee: return edge <= a.Range + 0.05f;
+                case MonsterMove.Smash: return edge <= a.Range + 0.1f;
+                case MonsterMove.Ranged: return edge <= a.Range && edge >= 1f;
+                default: return edge <= a.Range && edge >= 1.4f;   // lao húc: cần có đà
+            }
+        }
+
+        /// <summary>Bắt đầu lấy đà: chốt vùng đỏ (không đổi theo bé nữa) để người chơi kịp chạy ra.</summary>
+        private void StartWindup(HuntMonster m, MonsterAttackDef a, float dx, float dy, float dist)
+        {
+            m.Attack = a;
+            m.Phase = MonsterPhase.Windup;
             m.PhaseT = 0f;
+            m.WindupLeft01 = 1f;
+            float ux = dist > 1e-4f ? dx / dist : m.FaceX, uy = dist > 1e-4f ? dy / dist : m.FaceY;
+            switch (a.Move)
+            {
+                case MonsterMove.Melee:
+                {
+                    float zone = _cfg.MeleeZone * (m.Def.Boss ? 1.4f : 1f);
+                    float reach = m.Def.Size + zone * 0.55f;
+                    m.Telegraph = HuntZone.Circle(m.X + ux * reach, m.Y + uy * reach, zone);
+                    break;
+                }
+                case MonsterMove.Smash:
+                    m.Telegraph = HuntZone.Circle(m.X, m.Y, a.Radius);
+                    break;
+                case MonsterMove.Ranged:
+                    m.Telegraph = HuntZone.Line(m.X, m.Y, ux, uy, a.Range + 1f, a.LowShot ? 1.2f : _cfg.ShotWidth);
+                    break;
+                default:
+                {
+                    float len = Math.Min(a.Range + 1.5f, ChordLength(m.X, m.Y, ux, uy));
+                    m.Telegraph = HuntZone.Line(m.X, m.Y, ux, uy, len, (m.Def.Size + _cfg.HunterSize) * 1.8f);
+                    break;
+                }
+            }
+            m.HasTelegraph = true;
+            Emit(HuntEventKind.Telegraph, m.Id, 0f, false, m.X, m.Y, (int)a.Move);
+        }
+
+        private void ActStart(HuntMonster m)
+        {
+            MonsterAttackDef a = m.Attack;
+            Hunter h = Hunter;
+            switch (a.Move)
+            {
+                case MonsterMove.Melee:
+                case MonsterMove.Smash:   // trúng nếu bé còn trong vùng đỏ lúc này
+                {
+                    m.HasTelegraph = false;
+                    if (m.Telegraph.Touches(h.X, h.Y, _cfg.HunterSize * 0.6f)) HurtHunter(a.Power, m.Atk, m, false);
+                    else if (m.Telegraph.Distance(h.X, h.Y) <= _cfg.DodgeNear) Dodged(m.Id, (int)a.Move);
+                    break;
+                }
+                case MonsterMove.Ranged:
+                    m.ShotsLeft = Math.Max(1, a.Shots);
+                    m.ShotT = 0f;
+                    break;
+                default:
+                    m.ChargeLeft = m.Telegraph.Length;
+                    Emit(HuntEventKind.Charge, m.Id, 0f, false, m.X, m.Y, 0);
+                    break;
+            }
+        }
+
+        private void Act(HuntMonster m, float dt)
+        {
+            MonsterAttackDef a = m.Attack;
+            Hunter h = Hunter;
+            switch (a.Move)
+            {
+                case MonsterMove.Ranged:   // bắn dọc vệt đỏ (trùm bắn tỏa vài viên)
+                    m.ShotT -= dt;
+                    if (m.ShotT <= 0f && m.ShotsLeft > 0)
+                    {
+                        int k = Math.Max(1, a.Shots) - m.ShotsLeft;
+                        m.ShotsLeft--;
+                        m.ShotT = a.ShotGap;
+                        float off = a.Shots > 1 ? (k - (a.Shots - 1) * 0.5f) * 0.22f : 0f;
+                        float c = (float)Math.Cos(off), s = (float)Math.Sin(off);
+                        float vx = m.Telegraph.DirX * c - m.Telegraph.DirY * s, vy = m.Telegraph.DirX * s + m.Telegraph.DirY * c;
+                        var p = new HuntProjectile
+                        {
+                            Id = _nextId++, Owner = m.Id, OwnerKind = m.Kind, X = m.X + vx * m.Def.Size, Y = m.Y + vy * m.Def.Size,
+                            VX = vx * a.ShotSpeed, VY = vy * a.ShotSpeed, Radius = a.LowShot ? 0.55f : _cfg.ShotRadius,
+                            Power = a.Power, Atk = m.Atk, RangeLeft = a.Range + 2f, Low = a.LowShot,
+                        };
+                        _shots.Add(p);
+                        Emit(HuntEventKind.Shot, m.Id, 0f, false, p.X, p.Y, p.Id);
+                    }
+                    if (m.ShotsLeft <= 0)
+                    {
+                        m.HasTelegraph = false;
+                        m.Phase = MonsterPhase.Recover;
+                        m.PhaseT = 0f;
+                    }
+                    break;
+                case MonsterMove.Charge:   // lao dọc vệt đỏ, trúng bé 1 lần
+                {
+                    float step = Math.Min(m.ChargeLeft, a.ChargeSpeed * (m.Enraged ? _cfg.EnrageSpeed : 1f) * dt);
+                    m.X += m.Telegraph.DirX * step;
+                    m.Y += m.Telegraph.DirY * step;
+                    m.ChargeLeft -= step;
+                    if (!m.HitThisAttack && Dist(m.X, m.Y, h.X, h.Y) <= m.Def.Size + _cfg.HunterSize * 0.8f && !h.Invulnerable)
+                    {
+                        m.HitThisAttack = true;
+                        HurtHunter(a.Power, m.Atk, m, false);
+                    }
+                    bool outside = m.X * m.X + m.Y * m.Y > (_cfg.ArenaRadius - m.Def.Size) * (_cfg.ArenaRadius - m.Def.Size);
+                    if (m.ChargeLeft <= 1e-3f || outside)
+                    {
+                        ClampToArena(ref m.X, ref m.Y, m.Def.Size);
+                        if (!m.HitThisAttack && m.Telegraph.Distance(h.X, h.Y) <= _cfg.DodgeNear) Dodged(m.Id, (int)a.Move);
+                        m.HasTelegraph = false;
+                        m.Phase = MonsterPhase.Recover;   // lao xong: choáng (dễ đánh)
+                        m.PhaseT = 0f;
+                    }
+                    break;
+                }
+                default:
+                    m.Phase = MonsterPhase.Recover;
+                    m.PhaseT = 0f;
+                    break;
+            }
+        }
+
+        /// <summary>Đi tới bé (cắn / đập đất / lao húc) hoặc giữ khoảng cách để bắn; dơi bay lượn zíc zắc; bé ẩn mình thì lang thang.</summary>
+        private void Steer(HuntMonster m, float dx, float dy, float dist, float edge, bool seen, float dt)
+        {
+            float speed = m.Def.Speed * (m.Enraged ? _cfg.EnrageSpeed : 1f);
+            if (!seen)   // mất dấu bé: đi vòng vòng chậm
+            {
+                Walk(m, -dy * m.Strafe, dx * m.Strafe, speed * 0.4f, dt);
+                return;
+            }
+            float ux = dist > 1e-4f ? dx / dist : 0f, uy = dist > 1e-4f ? dy / dist : 0f;
+            if (m.Def.KeepDistance > 0f)   // quái bắn: giữ khoảng cách, đi ngang chút cho khó đoán
+            {
+                float want = m.Def.KeepDistance;
+                if (dist > want + 0.4f) Walk(m, ux, uy, speed, dt);
+                else if (dist < want - 0.6f) Walk(m, -ux, -uy, speed, dt);
+                else Walk(m, -uy * m.Strafe, ux * m.Strafe, speed * 0.4f, dt);
+                return;
+            }
+            MonsterAttackDef p = m.Def.Primary;
+            float stop = p.Move == MonsterMove.Charge ? p.Range * 0.85f : p.Move == MonsterMove.Smash ? p.Range * 0.7f : p.Range * 0.6f;
+            if (edge <= stop && !(p.Move == MonsterMove.Charge && edge < 1.4f)) return;   // đủ gần: đứng chờ ra đòn
+            if (m.Flying)   // dơi: lượn zíc zắc
+            {
+                float w = (float)Math.Sin(Time * 5f + m.Id) * 0.7f;
+                Walk(m, ux - uy * w, uy + ux * w, speed, dt);
+                return;
+            }
+            Walk(m, ux, uy, speed, dt);
+        }
+
+        private void Walk(HuntMonster m, float dx, float dy, float speed, float dt)
+        {
+            float d = (float)Math.Sqrt(dx * dx + dy * dy);
+            if (d < 1e-5f) return;
+            m.X += dx / d * speed * dt;
+            m.Y += dy / d * speed * dt;
+            if (m.Entered) ClampToArena(ref m.X, ref m.Y, m.Def.Size);
         }
 
         private void SummonFor(HuntMonster boss)
@@ -842,86 +1294,170 @@ namespace PawFit.Battle
                 if (m.IsAlive && m.Owner == boss.Id) alive++;
             int n = Math.Min(boss.Def.SummonCount, boss.Def.SummonCap - alive);
             if (n <= 0) return;
-            Emit(HuntEventKind.Summon, boss.Id, 0f, false, boss.X, n);
-            int side = boss.X >= Hunter.X ? -1 : 1;   // gọi ra phía sau lưng bé: phải quay lại đánh
-            for (int i = 0; i < n; i++) Spawn(boss.Def.Summon, i % 2 == 0 ? side : -side, boss.Id);
+            for (int i = 0; i < n; i++) Spawn(boss.Def.Summon, 1, boss.Id, boss);
+            Emit(HuntEventKind.Summon, boss.Id, 0f, false, boss.X, boss.Y, n);
         }
 
-        // ------------------------------------------------------------------ đạn
-
-        private void Fire(HuntMonster m, int dir)
-        {
-            var s = new HuntProjectile
-            {
-                Id = _nextId++, Owner = m.Id, OwnerKind = m.Kind, X = m.X + dir * m.Def.Size, Dir = dir,
-                Speed = m.Attack.ShotSpeed, Power = m.Attack.Power, Atk = m.Atk, Low = m.Attack.LowShot,
-            };
-            _shots.Add(s);
-            Emit(HuntEventKind.Shot, m.Id, 0f, false, s.X, s.Id);
-        }
-
-        private void UpdateShots(float dt)
-        {
-            Hunter h = Hunter;
-            foreach (HuntProjectile s in _shots)
-            {
-                if (!s.Alive) continue;
-                float before = s.X - h.X;
-                s.X += s.Dir * s.Speed * dt;
-                float after = s.X - h.X;
-                bool crossed = Math.Sign(before) != Math.Sign(after);
-                if (Math.Abs(after) <= _cfg.HunterSize + 0.2f || crossed)
-                {
-                    s.Alive = false;
-                    HurtHunter(s.Power, s.Atk, Find(s.Owner), true);
-                    Emit(HuntEventKind.ShotGone, s.Owner, 0f, false, s.X, s.Id);
-                    continue;
-                }
-                if (Math.Abs(s.X) > _cfg.ArenaHalf + 1.5f)
-                {
-                    s.Alive = false;
-                    Emit(HuntEventKind.ShotGone, s.Owner, 0f, false, s.X, s.Id);
-                }
-            }
-        }
-
-        // ------------------------------------------------------------------
-
-        /// <summary>Quái đi đất không chồng lên nhau và không đứng lẫn vào người bé (đẩy nhẹ cho cách ra; đang lao húc thì xuyên qua).</summary>
+        /// <summary>Quái không đứng chồng lên nhau, không đè lên bé (bé không bị đẩy: người chơi giữ quyền chạy).</summary>
         private void Separate()
         {
             Hunter h = Hunter;
-            foreach (HuntMonster m in _monsters)
-            {
-                if (!m.IsAlive || m.Flying || m.Phase == MonsterPhase.Act) continue;
-                float min = (m.Def.Size + _cfg.HunterSize) * 0.85f, d = m.X - h.X;
-                if (Math.Abs(d) >= min) continue;
-                m.X = h.X + (d >= 0f ? 1f : -1f) * min;
-            }
             for (int i = 0; i < _monsters.Count; i++)
             {
                 HuntMonster a = _monsters[i];
-                if (!a.IsAlive || a.Flying || a.Phase == MonsterPhase.Act) continue;
+                if (!a.IsAlive || !a.Entered) continue;
                 for (int j = i + 1; j < _monsters.Count; j++)
                 {
                     HuntMonster b = _monsters[j];
-                    if (!b.IsAlive || b.Flying || b.Phase == MonsterPhase.Act) continue;
-                    float min = (a.Def.Size + b.Def.Size) * 0.9f, d = b.X - a.X;
-                    if (Math.Abs(d) >= min) continue;
-                    float push = (min - Math.Abs(d)) * 0.5f * (d >= 0f ? 1f : -1f);
-                    if (Math.Abs(d) < 1e-4f) push = (a.Id < b.Id ? 1f : -1f) * min * 0.5f;
-                    a.X -= push;
-                    b.X += push;
+                    if (!b.IsAlive || !b.Entered || a.Flying != b.Flying) continue;
+                    float dx = b.X - a.X, dy = b.Y - a.Y, d = (float)Math.Sqrt(dx * dx + dy * dy);
+                    float min = a.Def.Size + b.Def.Size;
+                    if (d >= min) continue;
+                    if (d < 1e-4f)
+                    {
+                        dx = 1f;
+                        dy = 0f;
+                        d = 1f;
+                    }
+                    float push = (min - d) * 0.5f;
+                    float wa = a.Def.Boss ? 0.2f : 1f, wb = b.Def.Boss ? 0.2f : 1f;
+                    if (a.Phase != MonsterPhase.Act)
+                    {
+                        a.X -= dx / d * push * wa;
+                        a.Y -= dy / d * push * wa;
+                    }
+                    if (b.Phase != MonsterPhase.Act)
+                    {
+                        b.X += dx / d * push * wb;
+                        b.Y += dy / d * push * wb;
+                    }
                 }
+                if (a.Flying || a.Phase == MonsterPhase.Act || h.Dashing) continue;   // bé lướt chém thì xuyên qua quái
+                float hx = a.X - h.X, hy = a.Y - h.Y, hd = (float)Math.Sqrt(hx * hx + hy * hy);
+                float hmin = a.Def.Size + _cfg.HunterSize;
+                if (hd < hmin && hd > 1e-4f)
+                {
+                    a.X = h.X + hx / hd * hmin;
+                    a.Y = h.Y + hy / hd * hmin;
+                }
+                ClampToArena(ref a.X, ref a.Y, a.Def.Size);
             }
         }
 
-        private void Emit(HuntEventKind kind, int monster, float amount, bool crit, float x, int value) =>
-            _events.Add(new HuntEvent { Kind = kind, Monster = monster, Amount = amount, Crit = crit, X = x, Value = value });
+        private void Push(HuntMonster m, float dx, float dy, float distance)
+        {
+            float d = (float)Math.Sqrt(dx * dx + dy * dy);
+            if (d < 1e-4f)
+            {
+                dx = 1f;
+                dy = 0f;
+                d = 1f;
+            }
+            m.X += dx / d * distance;
+            m.Y += dy / d * distance;
+            ClampToArena(ref m.X, ref m.Y, m.Def.Size);
+            if (m.Phase == MonsterPhase.Windup) CancelWindup(m, 0.5f);
+        }
 
-        private static float Clamp(float v, float lo, float hi) => v < lo ? lo : (v > hi ? hi : v);
+        // ------------------------------------------------------------------ dụng cụ
+
+        private float Edge(HuntMonster m) => Dist(m.X, m.Y, Hunter.X, Hunter.Y) - (m.Def.Size + _cfg.HunterSize);
+
+        private HuntMonster Nearest(float x, float y, float maxDist)
+        {
+            HuntMonster best = null;
+            float bd = maxDist;
+            foreach (HuntMonster m in _monsters)
+            {
+                if (!m.IsAlive || !m.Entered) continue;
+                float d = Dist(m.X, m.Y, x, y) - m.Def.Size;
+                if (d < bd)
+                {
+                    bd = d;
+                    best = m;
+                }
+            }
+            return best;
+        }
+
+        private List<HuntMonster> NearestList(float x, float y, int count)
+        {
+            var list = new List<HuntMonster>();
+            foreach (HuntMonster m in _monsters)
+                if (m.IsAlive && m.Entered) list.Add(m);
+            list.Sort((a, b) => Dist(a.X, a.Y, x, y).CompareTo(Dist(b.X, b.Y, x, y)));
+            if (list.Count > count) list.RemoveRange(count, list.Count - count);
+            return list;
+        }
+
+        /// <summary>Quái có nhiều quái khác quanh nó nhất (hố đen đặt ở đây).</summary>
+        private HuntMonster Densest()
+        {
+            HuntMonster best = null;
+            int bn = -1;
+            foreach (HuntMonster a in _monsters)
+            {
+                if (!a.IsAlive || !a.Entered) continue;
+                int n = 0;
+                foreach (HuntMonster b in _monsters)
+                    if (b.IsAlive && b.Entered && Dist(a.X, a.Y, b.X, b.Y) <= 2.2f) n++;
+                if (n > bn || (n == bn && a.Def.Boss))
+                {
+                    bn = n;
+                    best = a;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>Đi từ (x, y) theo hướng (ux, uy) thì còn bao xa tới mép bãi.</summary>
+        private float ChordLength(float x, float y, float ux, float uy)
+        {
+            float r = _cfg.ArenaRadius;
+            float b = x * ux + y * uy, c = x * x + y * y - r * r;
+            float disc = b * b - c;
+            return disc <= 0f ? 0f : Math.Max(0f, -b + (float)Math.Sqrt(disc));
+        }
+
+        private void ClampToArena(ref float x, ref float y, float size)
+        {
+            float r = _cfg.ArenaRadius - size;
+            float d2 = x * x + y * y;
+            if (d2 <= r * r) return;
+            float d = (float)Math.Sqrt(d2);
+            x = x / d * r;
+            y = y / d * r;
+        }
+
+        private static void Face(HuntMonster m, float dx, float dy)
+        {
+            float d = (float)Math.Sqrt(dx * dx + dy * dy);
+            if (d < 1e-4f) return;
+            m.FaceX = dx / d;
+            m.FaceY = dy / d;
+        }
+
+        private static void Face(Hunter h, float dx, float dy)
+        {
+            float d = (float)Math.Sqrt(dx * dx + dy * dy);
+            if (d < 1e-4f) return;
+            h.FaceX = dx / d;
+            h.FaceY = dy / d;
+        }
+
+        private static float Dist(float ax, float ay, float bx, float by)
+        {
+            float dx = ax - bx, dy = ay - by;
+            return (float)Math.Sqrt(dx * dx + dy * dy);
+        }
+
+        private static float Damage(float power, float atk, float def) => power * atk * atk / Math.Max(1f, atk + def);
+
+        private float Vary() => 0.92f + (float)_rng.NextDouble() * 0.16f;
+
+        private static float Clamp(float v, float lo, float hi) => v < lo ? lo : v > hi ? hi : v;
+
+        private void Emit(HuntEventKind kind, int monster, float amount, bool crit, float x, float y, int value) =>
+            (_stepping ? _events : _carry).Add(new HuntEvent { Kind = kind, Monster = monster, Amount = amount, Crit = crit, X = x, Y = y, Value = value });
     }
-
-    /// <summary>Lệnh của người chơi cho bé khi đi săn.</summary>
-    public enum HuntCommand { None = 0, Strike = 1, Slam = 2, Guard = 3, Dash = 4, Ultimate = 5 }
 }

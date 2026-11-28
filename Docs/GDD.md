@@ -416,6 +416,35 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     - trùm: thắng 60–90% (vụng) / 86–100% (khá), còn 25–60% máu.
     - Bé nhỏ hơn 1 giai đoạn: thắng trùm 0–15%. Bé lớn hơn 1 giai đoạn: gần như chắc thắng, còn ≥ 65% máu (để gom 3 sao).
   - Thẻ kết quả: sao + Coin + mở màn / vùng + điểm tập + số quái đã hạ. Các nút: **Về vườn** / **Đánh lại** / **Đánh tiếp** (khi thắng + màn sau đã mở + bé đủ sức; bé mệt thì thẻ ghi lý do).
+- **G21b · Săn quái làm lại (Phase 11.3–11.4, `HuntSimulation` + `HuntSkills` + `HuntBot` + `HuntStick`, hình ở `HuntScene` / `HuntFx`).** Bạn góp ý: "cách đấu quái không hay, làm lại đi". Mục G21 bên trên là kiểu cũ (Phase 9), giữ lại để so.
+  - Màn dọc như vườn. Bãi rừng tròn bán kính 6 m nhìn chéo từ trên xuống, quái đi vào từ mép bãi theo đợt (kịch bản đợt, quái, trùm giữ như cũ).
+  - Điều khiển:
+    - **kéo ngón tay bất kỳ đâu** = cần điều khiển nổi (gốc ở chỗ chạm, kéo xa thì gốc trượt theo), bé chạy 3,4 m/s;
+    - **thả tay** = bé đứng yên tự đánh quái gần nhất. Baby tự lao tới cắn (quái trong 2,6 m). Từ Child, bé tự bắn đạn hệ (tầm 5,6 m), quái sát bên thì cắn (cắn mạnh hơn đạn);
+    - đạn hệ có tác dụng nhỏ theo hệ: Lửa đốt, Nước làm chậm, Ánh Sáng xuyên 1 con, Thép xuyên giáp, Bóng Tối dễ chí mạng.
+  - 3 nút chiêu theo hệ, mở dần theo tiến hóa (cùng tên chiêu PvP ở G26):
+
+    | Hệ | Chiêu hệ (Child → Adult) | Thủ hệ (Teen) | Tuyệt chiêu (Adult → Ultimate, cần đầy Nộ) |
+    |---|---|---|---|
+    | Lửa | Cầu lửa nổ vùng → Phun lửa hình quạt 5 nhịp | Vòng lửa 3 giây: đốt quái quanh mình, nhận đòn 60% | 4 → 8 thiên thạch rơi vào quái |
+    | Nước | Bóng nước nổ vùng, làm chậm → Vòi rồng: vệt dài, đẩy lùi | Màn nước 4 giây: khiên = 25% máu + hồi 8% | Sóng thần quanh mình: đẩy lùi, hồi máu |
+    | Ánh Sáng | Tia sáng xuyên thẳng → Cột sáng vào 3 con, choáng | Lá chắn sáng 2,5 giây: chặn đạn, dội 60% đòn cận chiến | Phán quyết: cột sáng vào mọi quái, choáng |
+    | Thép | 3 đinh thép tỏa, xuyên → Búa thép bổ xuống, choáng | Giáp thép 3,5 giây: nhận 1/5 đòn | Pháo đài thép: cọc thép quanh mình + giáp 5–6 giây |
+    | Bóng Tối | Vuốt bóng: lướt chém xuyên đường (không bị trúng) → Phân thân chém 3 con | Ẩn mình 1,6 giây: quái mất dấu, chạy nhanh hơn, đòn kế chí mạng | Hố đen hút quái vào giữa rồi nổ, hút máu |
+
+    Bấm nút chưa mở: báo "mở khi bé lên …". Nộ chỉ tích khi đã có Tuyệt chiêu: đánh trúng, bị trúng, né sát, hạ quái.
+  - Quái báo đòn bằng vùng đỏ dưới đất. Vùng đỏ chốt tại chỗ lúc quái lấy đà, đậm dần tới lúc ra đòn; hết lúc lấy đà mà bé còn trong vùng thì trúng:
+    - cắn: vòng nhỏ trước mặt quái;
+    - đập đất: vòng to quanh thân;
+    - bắn: vệt về phía bé, đạn bay dọc vệt, bước ngang là né;
+    - lao húc: vệt rộng bằng thân, húc hụt thì heo choáng.
+  - Né sát (đòn trượt khi bé cách vùng đỏ ≤ 1,2 m) = điểm Tốc độ + Nộ. Bị trúng đòn thì không bị trúng thêm trong 0,55 giây.
+  - Trùm gọi thêm quái, còn nửa máu thì nổi giận như cũ. Máu trùm giảm còn khoảng 2/3, Vua Chất Nhờn (trùm đầu tiên) đập vòng nhỏ hơn + chậm hơn.
+  - Cân bằng đo bằng bot đi săn 2 chiều (`Tools/HuntBalance`, 20 lần mỗi màn, tay nghề vụng 0,3 / khá 0,5 / giỏi 0,8):
+    - đúng giai đoạn: 3 màn đầu mỗi vùng thắng 100%; màn 4 thắng 95–100% với người chơi khá; trùm thắng 55–95% với người chơi khá (trùm vùng 1 với bé Baby: 10 / 55 / 100%);
+    - nhỏ hơn 1 giai đoạn: trùm gần như không qua;
+    - lớn hơn 1 giai đoạn: mọi màn thắng gần 100%.
+    - Mỗi lần săn khoảng 25–100 giây.
 - **G22 · Camera vườn (Phase 9.1, `CameraOrbit` + `CameraOrbitConfig`; bạn góp ý "cho điều chỉnh camera, zoom, xoay đổi góc"):**
   - 2 ngón chụm / mở = zoom (gần 6,5 m → xa 20 m). Xoay 2 ngón = xoay vườn 360°. 2 ngón cùng kéo lên / xuống = đổi góc nghiêng (30° → 75°).
   - Có ngưỡng chống rung tay: khoảng cách 2 ngón đổi 6%, xoay 10°, kéo 3,5% chiều cao màn hình mới tính. Kéo dọc thì chỉ đổi góc, không zoom / xoay nhầm.

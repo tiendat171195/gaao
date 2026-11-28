@@ -30,10 +30,11 @@ namespace PawFit.Battle.View
     }
 
     /// <summary>
-    /// Màn Săn quái (màn NGANG, Phase 9.3) — Thám hiểm kiểu mới, khác trận 1-1 PvP: bé đứng giữa dải đường của vùng, quái rừng
-    /// kéo tới từ 2 bên theo đợt. Chạm = đánh (chạm trúng con nào đánh con đó, chạm chỗ trống = con gần nhất), vuốt lên = đập đất,
-    /// vuốt xuống = đỡ, vuốt ngang = lướt, đầy Nộ = nút TUYỆT CHIÊU. Luật ở HuntSession / HuntSimulation (C# thuần);
-    /// đây chỉ đọc chạm, chạy hoạt cảnh + tiếng theo sự kiện, camera đi theo bé.
+    /// Màn Săn quái kiểu mới (màn DỌC, Phase 11.4) — bãi rừng tròn nhìn từ trên xuống, quái kéo vào từ mép theo đợt.
+    /// Kéo ngón tay bất kỳ đâu = cần điều khiển cho bé chạy né vùng đỏ; thả tay = bé đứng yên TỰ ĐÁNH quái gần nhất
+    /// (Baby tự lao tới cắn, từ Child tự bắn đạn hệ). 3 nút chiêu theo hệ mở dần theo tiến hóa: chiêu hệ (Child), thủ hệ (Teen),
+    /// Tuyệt chiêu (Adult, cần đầy Nộ). Luật ở HuntSession / HuntSimulation (C# thuần); đây chỉ đọc chạm, chạy hoạt cảnh + tiếng
+    /// theo sự kiện, camera nhìn chéo từ trên đi theo bé.
     /// </summary>
     public sealed class HuntScene : MonoBehaviour
     {
@@ -45,17 +46,17 @@ namespace PawFit.Battle.View
         private ILog _log;
         private Action _onExit;
         private Camera _cam;
-        private Vector3 _camPos;
+        private Vector3 _camPos, _camFollow;
         private Quaternion _camRot;
-        private float _camFov, _camX, _shake, _slow, _endT = -1f;
+        private float _camFov, _shake, _slow, _endT = -1f, _introT = 5f;
         private HuntHud _hud;
         private HunterView _hunter;
+        private GlowFx _glow;
+        private HuntFx _fx;
         private IPointerInput _input;
-        private HuntGestures _gestures;
-        private float _dpi = 1f;
-        private bool _blocked, _resultShown;
+        private HuntStick _stick;
+        private bool _stickOn, _resultShown, _movedOnce;
         private readonly Dictionary<int, MonsterView> _monsters = new Dictionary<int, MonsterView>();
-        private readonly Dictionary<int, ShotView> _shots = new Dictionary<int, ShotView>();
         private readonly List<HuntEvent> _events = new List<HuntEvent>();
         private readonly List<int> _drop = new List<int>();
         private readonly HashSet<int> _alive = new HashSet<int>();
@@ -70,7 +71,7 @@ namespace PawFit.Battle.View
 
         private void Build(ServiceLocator s, HuntOptions o, Action onExit)
         {
-            if (Application.isMobilePlatform) Screen.orientation = ScreenOrientation.LandscapeLeft;   // đi săn: màn ngang
+            if (Application.isMobilePlatform) Screen.orientation = ScreenOrientation.Portrait;   // đi săn kiểu mới: màn dọc như vườn
             _opt = o;
             _pets = s.Get<PetService>();
             _log = s.Get<ILog>();
@@ -79,25 +80,31 @@ namespace PawFit.Battle.View
             _session = adv.StartHunt(o.Stage, (ulong)DateTime.UtcNow.Ticks);
             _session.Events = s.TryGet(out EventBus bus) ? bus : null;   // hết trận báo BattleEnded (nhiệm vụ ngày)
             transform.position = ArenaPos;
-            ArenaBuilder.Build(transform, _session.Plan.Region, lane: true);
+            ArenaBuilder.BuildClearing(transform, _session.Plan.Region, _session.Sim.Config.ArenaRadius);
             _hunter = HunterView.Create(transform, _pets, s.Get<EvolutionService>());
+            _hunter.Snap(_session.Sim.Hunter);
+            _glow = GlowFx.Create(transform);
+            _fx = HuntFx.Create(transform, _glow, _session, _hunter, id => _monsters.TryGetValue(id, out MonsterView v) ? v : null);
+            _fx.Shake = Shake;
             _cam = Camera.main;
             if (_cam != null)
             {
                 _camPos = _cam.transform.position;
                 _camRot = _cam.transform.rotation;
                 _camFov = _cam.fieldOfView;
-                _cam.fieldOfView = 40f;
+                _cam.fieldOfView = 50f;
             }
-            _hud = HuntHud.Create(transform, _pets.Current.Name, OnQuit, () => _session.Ultimate());
+            _hud = HuntHud.Create(transform, _pets.Current.Name, OnQuit, () => Press(0), () => Press(1), () => Press(2));
             _input = new LegacyPointerInput();
-            _dpi = Screen.dpi > 0 ? Mathf.Max(1f, Screen.dpi / 160f) : 1f;
-            _gestures = new HuntGestures(null, _dpi);
+            float dpi = Screen.dpi > 0 ? Mathf.Max(1f, Screen.dpi / 160f) : 1f;
+            _stick = new HuntStick(dpi);
             _hud.Big(o.Code + " · " + o.Title, 2f);
-            _hud.Hint("Chạm để đánh · quái hiện dấu ! thì vuốt xuống để đỡ, vuốt ngang để lướt né", 4f);
+            _hud.Hint("Kéo để chạy né vùng đỏ · thả tay là bé tự đánh", 5f);
+            UpdateHud();
             Sfx.Music(MusicId.Battle, 0.36f);
             Sfx.Play(SoundId.Fight, 0.5f);
-            _log.Info("[PawFit] Đi săn: " + o.Code + " " + o.Title + " · " + _session.Plan.TotalMonsters + " quái");
+            _log.Info("[PawFit] Đi săn: " + o.Code + " " + o.Title + " · " + _session.Plan.TotalMonsters + " quái · " +
+                      HuntSkills.Describe(_session.Sim.Kit));
         }
 
         private void OnQuit()
@@ -106,22 +113,36 @@ namespace PawFit.Battle.View
             _session.Quit();
         }
 
+        /// <summary>Bấm nút chiêu: chưa mở thì nhắc mở khi lớn tới đâu (Sim cũng báo Locked).</summary>
+        private void Press(int slot)
+        {
+            if (_session.Finished) return;
+            bool ok = slot == 0 ? _session.Skill() : slot == 1 ? _session.Defend() : _session.Ultimate();
+            if (!ok && slot == 2 && _session.Sim.UltimateDef != null && !_session.Sim.RageFull)
+                _hud.Hint("Nộ chưa đầy — đánh trúng, né sát vùng đỏ, hạ quái để tích Nộ", 1.8f);
+        }
+
         // ------------------------------------------------------------------ mỗi frame
 
         private void Update()
         {
             if (_session == null) return;
             float dt = Time.deltaTime;
-            if (_slow > 0f)   // phản đòn: chậm lại 1 nhịp cho đã mắt
+            if (_slow > 0f)   // Tuyệt chiêu: chậm lại 1 nhịp cho đã mắt
             {
                 _slow -= dt;
-                dt *= 0.35f;
+                dt *= 0.4f;
             }
             ReadInput();
+            _session.Move(_stick.X, _stick.Y);
             _session.Update(dt);
             _events.Clear();
             _session.TakeEvents(_events);
-            foreach (HuntEvent e in _events) OnEvent(e);
+            foreach (HuntEvent e in _events)
+            {
+                OnEvent(e);
+                _fx.OnEvent(e);
+            }
             SyncViews(dt);
             UpdateHud();
             if (_session.Finished && _endT < 0f) _endT = 1.2f;
@@ -132,66 +153,41 @@ namespace PawFit.Battle.View
             }
         }
 
+        /// <summary>Chạm ngoài các nút = cần điều khiển nổi (gốc ở chỗ chạm), nhấc tay = đứng yên.</summary>
         private void ReadInput()
         {
             PointerSample p = _input.Read();
-            if (_session.Finished || _hud.ResultShown) return;
-            switch (p.Phase)
+            if (_session.Finished || _hud.ResultShown)
             {
-                case PointerPhase.Began:
-                    _blocked = _hud.IsOverButton(p.Position);   // chạm nút (Bỏ cuộc / Tuyệt chiêu) không tính là đánh
-                    if (!_blocked) _gestures.Down(p.Position.ToNumerics(), p.Time);
-                    break;
-                case PointerPhase.Moved:
-                    if (!_blocked) Do(_gestures.Move(p.Position.ToNumerics(), p.Time));
-                    break;
-                case PointerPhase.Ended:
-                    if (!_blocked) Do(_gestures.Up(p.Position.ToNumerics(), p.Time));
-                    _blocked = false;
-                    break;
+                _stick.Up();
+                _stickOn = false;
             }
-        }
-
-        private void Do(HuntGestureKind k)
-        {
-            switch (k)
-            {
-                case HuntGestureKind.Tap: _session.Tap(PickMonster(_gestures.Start.ToUnity())); break;
-                case HuntGestureKind.Up: _session.Slam(); break;
-                case HuntGestureKind.Down: _session.Guard(); break;
-                case HuntGestureKind.Left: _session.Dash(-1); break;
-                case HuntGestureKind.Right: _session.Dash(1); break;
-            }
-        }
-
-        /// <summary>Chạm trúng (gần) con quái nào trên màn hình thì đánh con đó; chạm chỗ trống = -1 (con gần bé nhất).</summary>
-        private int PickMonster(Vector2 screen)
-        {
-            if (_cam == null) return -1;
-            int best = -1;
-            float bd = 130f * _dpi;
-            foreach (MonsterView v in _monsters.Values)
-            {
-                if (v == null || !v.Monster.IsAlive) continue;
-                Vector3 sp = _cam.WorldToScreenPoint(v.Center);
-                if (sp.z <= 0f) continue;
-                float d = Vector2.Distance(screen, new Vector2(sp.x, sp.y)) - v.Monster.Def.Size * 60f * _dpi;
-                if (d < bd)
+            else
+                switch (p.Phase)
                 {
-                    bd = d;
-                    best = v.Monster.Id;
+                    case PointerPhase.Began:
+                        _stickOn = !_hud.IsOverButton(p.Position) && p.Position.y < Screen.height * 0.86f;
+                        if (_stickOn) _stick.Down(p.Position.x, p.Position.y);
+                        break;
+                    case PointerPhase.Moved:
+                        if (_stickOn) _stick.Drag(p.Position.x, p.Position.y);
+                        break;
+                    case PointerPhase.Ended:
+                        _stick.Up();
+                        _stickOn = false;
+                        break;
                 }
-            }
-            return best;
+            _hud.SetStick(_stick.Active, new Vector2(_stick.BaseX, _stick.BaseY), new Vector2(_stick.KnobX, _stick.KnobY));
+            if (!_movedOnce && (_stick.X != 0f || _stick.Y != 0f)) _movedOnce = true;
         }
 
-        // ------------------------------------------------------------------ sự kiện -> hình + tiếng
+        // ------------------------------------------------------------------ sự kiện -> tiếng + HUD (hình ở HuntFx)
 
         private void OnEvent(HuntEvent e)
         {
             HuntSimulation sim = _session.Sim;
             MonsterView mv = e.Monster >= 0 && _monsters.TryGetValue(e.Monster, out MonsterView found) ? found : null;
-            Vector3 at = ArenaPos + new Vector3(e.X, 0.6f, 0f);
+            Vector3 at = mv != null ? mv.Center : ArenaPos + new Vector3(e.X, 0.6f, e.Y);
             switch (e.Kind)
             {
                 case HuntEventKind.WaveStart:
@@ -202,119 +198,89 @@ namespace PawFit.Battle.View
                 case HuntEventKind.Spawn:
                     EnsureView(sim.Find(e.Monster));
                     break;
-                case HuntEventKind.Windup:
-                    HuntMonster wm = sim.Find(e.Monster);
-                    Sfx.Play(SoundId.UltCharge, wm != null && wm.Def.Boss ? 0.32f : 0.16f, wm != null && wm.Def.Boss ? 0.7f : 1.25f);
+                case HuntEventKind.Telegraph:
+                    if (mv != null && mv.Monster.Def.Boss) Sfx.Play(SoundId.WhooshHeavy, 0.35f, 0.7f);   // trùm lấy đà: tiếng gầm trầm
                     break;
-                case HuntEventKind.Interrupted:
-                    if (mv != null) FxBurst.Popup(transform, mv.Center + Vector3.up * 0.4f, "Cắt đòn!", new Color(0.7f, 0.9f, 1f), 0.16f);
+                case HuntEventKind.Attack:
+                    if (e.Value == (int)MonsterMove.Smash) Sfx.PlayVaried(SoundId.HitHeavy, 0.45f, 0.08f);
+                    break;
+                case HuntEventKind.Charge:
+                    Sfx.PlayVaried(SoundId.WhooshHeavy, 0.4f, 0.06f);
                     break;
                 case HuntEventKind.Hit:
-                    if (mv != null)
-                    {
-                        mv.Hit();
-                        at = mv.Center;
-                    }
-                    FxBurst.Spark(transform, at, e.Crit ? new Color(1f, 0.85f, 0.3f) : Color.white, e.Crit ? 9 : 5, e.Crit ? 3f : 2f);
-                    FxBurst.Popup(transform, at + Vector3.up * 0.35f, Mathf.RoundToInt(e.Amount).ToString(),
-                                  e.Crit ? new Color(1f, 0.8f, 0.2f) : Color.white, e.Crit ? 0.26f : 0.19f);
-                    Sfx.PlayVaried(e.Crit ? SoundId.HitCrit : SoundId.HitLight, e.Crit ? 0.5f : 0.38f);
-                    if (e.Crit) Shake(0.12f);
+                {
+                    mv?.Hit();
+                    var look = (HuntLook)e.Value;
+                    Sfx.PlayVaried(e.Crit ? SoundId.HitCrit : look == HuntLook.Bite ? SoundId.HitLight : SoundId.HitHeavy, look == HuntLook.Bolt ? 0.3f : 0.55f, 0.08f);
+                    FxBurst.Popup(transform, at + Vector3.up * 0.4f, Mathf.Max(1, Mathf.RoundToInt(e.Amount)).ToString(),
+                                  e.Crit ? new Color(1f, 0.85f, 0.3f) : Color.white, e.Crit ? 0.24f : 0.17f);
+                    if (e.Crit) Shake(0.04f);
                     break;
+                }
                 case HuntEventKind.Kill:
-                    if (mv != null)
-                    {
-                        mv.Die();
-                        at = mv.Center;
-                    }
-                    FxBurst.Spark(transform, at, new Color(1f, 1f, 0.85f), 12, 3f);
-                    Sfx.PlayVaried(SoundId.Pop, 0.45f);
-                    Sfx.Play(SoundId.KO, 0.22f, 1.3f);
+                    Sfx.PlayVaried(SoundId.Pop, 0.5f, 0.1f);
+                    break;
+                case HuntEventKind.Interrupted:
+                    FxBurst.Popup(transform, at + Vector3.up * 0.4f, "Cắt đòn!", new Color(0.7f, 0.9f, 1f), 0.16f);
                     break;
                 case HuntEventKind.Drop:   // quái rơi hạt giống cho vườn rau (Phase 10.3): túi hạt bật lên rồi bay vào bé
-                    Vector3 seedAt = (mv != null ? mv.Center : at) + Vector3.up * 0.15f;
+                {
+                    Vector3 seedAt = ArenaPos + new Vector3(e.X, 0.3f, e.Y);
                     SeedPickup.Spawn(transform, seedAt, () => _hunter.Center);
                     FxBurst.Popup(transform, seedAt + Vector3.up * 0.55f, "+" + Mathf.RoundToInt(e.Amount) + " hạt " + CropNames.Of((CropKind)e.Value),
-                                  new Color(0.62f, 1f, 0.55f), 0.2f);
-                    Sfx.Play(SoundId.Chime, 0.22f, 1.45f);
+                                  new Color(0.75f, 1f, 0.55f), 0.18f);
+                    Sfx.Play(SoundId.CoinGain, 0.35f, 1.2f);
                     break;
+                }
                 case HuntEventKind.PetHurt:
                     _hunter.OnHurt();
-                    FxBurst.Spark(transform, _hunter.Center, new Color(1f, 0.35f, 0.3f), 7, 2.4f);
+                    Sfx.PlayVaried(SoundId.HitHeavy, 0.6f, 0.05f);
                     FxBurst.Popup(transform, _hunter.Center + Vector3.up * 0.5f, "-" + Mathf.RoundToInt(e.Amount), new Color(1f, 0.4f, 0.35f), 0.2f);
-                    Sfx.PlayVaried(SoundId.HitHeavy, 0.45f);
-                    Shake(0.16f);
-                    break;
-                case HuntEventKind.Guarded:
-                    Sfx.PlayVaried(SoundId.Block, 0.45f);
-                    break;
-                case HuntEventKind.PerfectGuard:
-                    _hunter.OnPerfectGuard();
-                    _hud.Big("PHẢN ĐÒN!", 0.9f);
-                    FxBurst.Spark(transform, _hunter.Front, new Color(1f, 0.9f, 0.4f), 10, 3f);
-                    Sfx.Play(SoundId.Counter, 0.55f);
-                    _slow = 0.2f;
-                    Shake(0.14f);
+                    Shake(0.06f);
+                    if (!_movedOnce) _hud.Hint("Thấy vùng đỏ dưới chân thì kéo để chạy ra!", 2.5f);
                     break;
                 case HuntEventKind.Dodged:
-                    FxBurst.Popup(transform, _hunter.Center + Vector3.up * 0.5f, "NÉ!", new Color(0.6f, 0.95f, 1f), 0.2f);
-                    Sfx.PlayVaried(SoundId.WhooshQuick, 0.4f);
+                    Sfx.PlayVaried(SoundId.Swish, 0.35f, 0.1f);
+                    FxBurst.Popup(transform, _hunter.Center + Vector3.up * 0.5f, "NÉ!", new Color(0.6f, 0.95f, 1f), 0.18f);
                     break;
-                case HuntEventKind.Whiff:
-                    Sfx.PlayVaried(SoundId.Swish, 0.2f);
+                case HuntEventKind.Shielded:
+                    Sfx.PlayVaried(SoundId.Block, 0.45f, 0.08f);
                     break;
-                case HuntEventKind.Strike:
-                    _hunter.OnStrike();
-                    FxBurst.Slash(transform, _hunter.Front, Color.white, sim.Hunter.Facing > 0 ? -25f : 25f, 0.8f, 0.06f);
-                    Sfx.PlayVaried(SoundId.WhooshQuick, 0.3f);
+                case HuntEventKind.Healed:
+                    FxBurst.Popup(transform, _hunter.Center + Vector3.up * 0.6f, "+" + Mathf.Max(1, Mathf.RoundToInt(e.Amount)), new Color(0.45f, 1f, 0.55f), 0.18f);
                     break;
-                case HuntEventKind.Slam:
-                    _hunter.OnSlam();
-                    FxBurst.Ring(transform, ArenaPos + new Vector3(e.X, 0.05f, 0f), new Color(1f, 0.85f, 0.5f));
-                    FxBurst.Spark(transform, ArenaPos + new Vector3(e.X, 0.1f, 0f), new Color(0.65f, 0.5f, 0.35f), 14, 3.2f);
-                    Sfx.Play(SoundId.WhooshHeavy, 0.5f);
-                    Sfx.Play(SoundId.HitHeavy, 0.4f, 0.8f);
-                    Shake(0.3f);
+                case HuntEventKind.Bite:
+                    _hunter.OnBite();
                     break;
-                case HuntEventKind.Dash:
-                    FxBurst.Spark(transform, _hunter.Center, new Color(0.75f, 0.9f, 1f), 6, 1.5f);
-                    Sfx.PlayVaried(SoundId.WhooshSpecial, 0.35f);
+                case HuntEventKind.Lunge:
+                    Sfx.PlayVaried(SoundId.Pounce, 0.3f, 0.1f);
+                    break;
+                case HuntEventKind.Bolt:
+                    _hunter.OnCast(false);
+                    Sfx.PlayVaried(SoundId.Swish, 0.18f, 0.12f);
+                    break;
+                case HuntEventKind.Skill:
+                    _hunter.OnCast(true);
+                    if (sim.SkillDef != null) FxBurst.Popup(transform, _hunter.Center + Vector3.up * 0.8f, sim.SkillDef.Name + "!", new Color(0.75f, 0.9f, 1f), 0.2f);
+                    PlayCast((HuntLook)e.Value);
+                    break;
+                case HuntEventKind.Defend:
+                    if (sim.DefenseDef != null) FxBurst.Popup(transform, _hunter.Center + Vector3.up * 0.8f, sim.DefenseDef.Name + "!", new Color(0.7f, 0.95f, 1f), 0.2f);
+                    Sfx.Play(SoundId.Guard, 0.5f);
                     break;
                 case HuntEventKind.Ultimate:
                     _hunter.OnUltimate();
-                    _hud.Big("TUYỆT CHIÊU!", 1.2f);
-                    FxBurst.Ring(transform, ArenaPos + new Vector3(e.X, 0.05f, 0f), new Color(1f, 0.75f, 0.3f));
-                    foreach (MonsterView v in _monsters.Values)
-                        if (v != null && v.Monster.IsAlive) FxBurst.Spark(transform, v.Center, new Color(1f, 0.8f, 0.3f), 10, 3f);
-                    Sfx.Play(SoundId.UltCharge, 0.5f, 0.8f);
-                    Sfx.Play(SoundId.WhooshSpecial, 0.55f, 0.8f);
-                    Shake(0.45f);
+                    _hud.Big(sim.UltimateDef != null ? sim.UltimateDef.Name.ToUpperInvariant() + "!" : "TUYỆT CHIÊU!", 1.2f);
+                    Sfx.Play(SoundId.UltCharge, 0.55f);
+                    PlayCast((HuntLook)e.Value);
+                    _slow = 0.35f;
+                    Shake(0.08f);
                     break;
-                case HuntEventKind.Shot:
-                    HuntProjectile shot = null;
-                    foreach (HuntProjectile p in sim.Projectiles)
-                        if (p.Id == e.Value) shot = p;
-                    if (shot != null && !_shots.ContainsKey(shot.Id)) _shots[shot.Id] = ShotView.Create(transform, shot);
-                    Sfx.PlayVaried(SoundId.Pop, 0.22f, 0.2f);
-                    break;
-                case HuntEventKind.ShotGone:
-                    if (_shots.TryGetValue(e.Value, out ShotView sv))
-                    {
-                        if (sv != null)
-                        {
-                            FxBurst.Spark(transform, sv.transform.position, new Color(0.8f, 1f, 0.6f), 4, 1.2f);
-                            Destroy(sv.gameObject);
-                        }
-                        _shots.Remove(e.Value);
-                    }
-                    break;
-                case HuntEventKind.Smash:
-                    FxBurst.Ring(transform, ArenaPos + new Vector3(e.X, 0.05f, 0f), new Color(0.9f, 0.4f, 0.3f));
-                    Sfx.Play(SoundId.HitHeavy, 0.35f, 0.7f);
-                    if (Mathf.Abs(e.X - sim.Hunter.X) < 4f) Shake(0.2f);
-                    break;
-                case HuntEventKind.Charge:
-                    Sfx.Play(SoundId.WhooshHeavy, 0.4f, 0.9f);
+                case HuntEventKind.Locked:
+                    _hud.Hint(e.Value == 0 ? "Chiêu hệ mở khi bé lên Child — chăm bé lớn nhé!"
+                            : e.Value == 1 ? "Thủ hệ mở khi bé lên Teen — chăm bé lớn nhé!"
+                            : "Tuyệt chiêu mở khi bé lên Adult — chăm bé lớn nhé!", 2f);
+                    Sfx.Play(SoundId.Wrong, 0.3f, 1.3f);
                     break;
                 case HuntEventKind.Summon:
                     HuntMonster boss = sim.Find(e.Monster);
@@ -326,13 +292,8 @@ namespace PawFit.Battle.View
                     if (angry != null) _hud.Big(angry.Def.Name + " nổi giận!", 1.4f);
                     Sfx.Play(SoundId.RageFull, 0.45f, 0.75f);
                     break;
-                case HuntEventKind.Combo:
-                    _hud.Combo(e.Value);
-                    if (e.Value == 3 || e.Value == 6 || e.Value == 10 || e.Value == 15)
-                        Sfx.Play(e.Value >= 15 ? SoundId.Combo5 : e.Value >= 10 ? SoundId.Combo4 : e.Value >= 6 ? SoundId.Combo3 : SoundId.Combo2, 0.4f);
-                    break;
                 case HuntEventKind.RageFull:
-                    _hud.Hint("Đầy Nộ! Chạm nút TUYỆT CHIÊU", 2f);
+                    if (sim.UltimateDef != null) _hud.Hint("Đầy Nộ! Bấm nút " + sim.UltimateDef.Name, 2f);
                     Sfx.Play(SoundId.RageFull, 0.4f);
                     break;
                 case HuntEventKind.Won:
@@ -350,6 +311,39 @@ namespace PawFit.Battle.View
             }
         }
 
+        /// <summary>Tiếng tung chiêu theo hệ: lửa phừng / nước bõm / tia sáng vút / thép vù / bóng tối lướt.</summary>
+        private static void PlayCast(HuntLook look)
+        {
+            SoundId id;
+            switch (look)
+            {
+                case HuntLook.Fireball:
+                case HuntLook.FireBreath:
+                case HuntLook.Meteor:
+                    id = SoundId.FireRoar;
+                    break;
+                case HuntLook.Bubble:
+                case HuntLook.WaterJet:
+                case HuntLook.Tsunami:
+                    id = SoundId.Splash;
+                    break;
+                case HuntLook.Ray:
+                case HuntLook.Pillar:
+                case HuntLook.Judgement:
+                    id = SoundId.Zap;
+                    break;
+                case HuntLook.Claw:
+                case HuntLook.Clones:
+                case HuntLook.BlackHole:
+                    id = SoundId.DarkWhoosh;
+                    break;
+                default:
+                    id = SoundId.WhooshHeavy;
+                    break;
+            }
+            Sfx.PlayVaried(id, 0.5f, 0.06f);
+        }
+
         private MonsterView EnsureView(HuntMonster m)
         {
             if (m == null) return null;
@@ -362,7 +356,7 @@ namespace PawFit.Battle.View
         private void SyncViews(float dt)
         {
             HuntSimulation sim = _session.Sim;
-            _hunter.Tick(sim.Hunter, dt, sim.RageFull);
+            _hunter.Tick(sim.Hunter, dt);
             _alive.Clear();
             foreach (HuntMonster m in sim.Monsters)
             {
@@ -387,19 +381,7 @@ namespace PawFit.Battle.View
                 }
             }
             foreach (int id in _drop) _monsters.Remove(id);
-
-            _drop.Clear();
-            foreach (KeyValuePair<int, ShotView> kv in _shots)
-            {
-                if (kv.Value == null || !kv.Value.Shot.Alive)
-                {
-                    if (kv.Value != null) Destroy(kv.Value.gameObject);
-                    _drop.Add(kv.Key);
-                    continue;
-                }
-                kv.Value.Tick(dt);
-            }
-            foreach (int id in _drop) _shots.Remove(id);
+            _glow.TimeScale = 1f;
         }
 
         private void UpdateHud()
@@ -407,31 +389,40 @@ namespace PawFit.Battle.View
             HuntSimulation sim = _session.Sim;
             Hunter h = sim.Hunter;
             _hud.SetHp(h.Hp01);
-            _hud.SetRage(h.Rage / Mathf.Max(1f, sim.Config.RageMax), sim.RageFull && !_session.Finished);
             _hud.SetWave(sim.Wave, sim.WaveCount, _session.Plan.Boss);
             HuntMonster boss = null;
             foreach (HuntMonster m in sim.Monsters)
                 if (m.Def.Boss && m.IsAlive) boss = m;
             _hud.SetBoss(boss != null ? boss.Def.Name : null, boss != null ? boss.Hp01 : 0f);
-            _hud.SetCooldowns(h.SlamCd <= 0f, h.DashCd <= 0f, h.GuardCd <= 0f);
+            _hud.SetSkill(0, sim.SkillDef != null ? sim.SkillDef.Name : "Chiêu hệ", sim.SkillDef == null, "mở khi lên Child", sim.SkillCooldown01, sim.SkillReady);
+            _hud.SetSkill(1, sim.DefenseDef != null ? sim.DefenseDef.Name : "Thủ hệ", sim.DefenseDef == null, "mở khi lên Teen",
+                          h.BuffLeft > 0f ? 1f : sim.DefendCooldown01, sim.DefendReady);
+            _hud.SetSkill(2, sim.UltimateDef != null ? sim.UltimateDef.Name : "Tuyệt chiêu", sim.UltimateDef == null, "mở khi lên Adult",
+                          sim.UltimateDef != null && !sim.RageFull ? 1f - h.Rage / Mathf.Max(1f, sim.Config.RageMax) : 0f, sim.UltimateReady);
+            _hud.SetRage(h.Rage / Mathf.Max(1f, sim.Config.RageMax), sim.RageFull && sim.UltimateDef != null && !_session.Finished);
+            if (_introT > 0f && (_introT -= Time.deltaTime) <= 0f && sim.SkillDef != null && !_session.Finished)
+                _hud.Hint("Nút " + sim.SkillDef.Name + ": chiêu hệ, có hồi chiêu — dùng khi quái đông", 3f);
         }
 
         private void Shake(float amount) => _shake = Mathf.Max(_shake, amount);
 
-        /// <summary>Camera ngang đi theo bé (giữ cả dải đường trong khung), lùi xa hơn khi màn hình hẹp; rung khi đòn mạnh.</summary>
+        /// <summary>Camera nhìn chéo từ trên xuống đi theo bé (giữ phần lớn bãi trong khung), rung khi đòn mạnh.</summary>
         private void LateUpdate()
         {
             if (_cam == null || _session == null) return;
             float dt = Time.deltaTime;
-            float target = Mathf.Clamp(_session.Sim.Hunter.X * 0.55f, -3.2f, 3.2f);
-            _camX = Mathf.Lerp(_camX, target, 1f - Mathf.Exp(-dt * 4f));
-            float aspect = Mathf.Max(0.5f, _cam.aspect);
-            float dist = 10.5f * Mathf.Clamp(1.9f / aspect, 1f, 2.2f);
+            Hunter h = _session.Sim.Hunter;
+            Vector3 want = new Vector3(h.X, 0f, h.Y);
+            float limit = _session.Sim.Config.ArenaRadius * 0.45f;   // không trôi quá xa tâm: vẫn thấy quái ở phía bên kia
+            if (want.magnitude > limit) want = want.normalized * limit;
+            _camFollow = Vector3.Lerp(_camFollow, want, 1f - Mathf.Exp(-dt * 3.5f));
+            float aspect = Mathf.Max(0.3f, _cam.aspect);
+            float dist = 1f + Mathf.Clamp(0.56f / aspect - 1f, 0f, 0.6f);   // màn càng hẹp thì lùi xa hơn chút
             _shake = Mathf.Max(0f, _shake - dt * 1.8f);
-            Vector3 jitter = _shake > 0f ? new Vector3(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.Range(-1f, 1f), 0f) * _shake * 0.25f : Vector3.zero;
-            Vector3 eye = ArenaPos + new Vector3(_camX, 2.7f + dist * 0.05f, -dist) + jitter;
-            Vector3 look = ArenaPos + new Vector3(_camX, 0.85f, 0f);
-            _cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(look - eye));
+            Vector3 jitter = _shake > 0f ? new Vector3(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.Range(-1f, 1f), 0f) * _shake * 0.3f : Vector3.zero;
+            Vector3 focus = ArenaPos + _camFollow + new Vector3(0f, 0f, 0.6f);
+            Vector3 eye = focus + new Vector3(0f, 14f, -8.8f) * dist + jitter;   // màn dọc: thấy ~8 m bề ngang quanh bé
+            _cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(focus - eye));
         }
 
         // ------------------------------------------------------------------ hết trận
@@ -443,7 +434,7 @@ namespace PawFit.Battle.View
             var lines = new List<string>();
             if (_opt.Lines != null) lines.AddRange(_opt.Lines(_session));
             if (_session.StrengthGained > 0.01f) lines.Add("+" + _session.StrengthGained.ToString("0.#") + " Sức mạnh");
-            if (_session.SpeedGained > 0.01f) lines.Add("+" + _session.SpeedGained.ToString("0.#") + " Tốc độ");
+            if (_session.SpeedGained > 0.01f) lines.Add("+" + _session.SpeedGained.ToString("0.#") + " Tốc độ (né sát " + _session.Sim.Dodges + " lần)");
             lines.Add("Hạ " + _session.Sim.Kills + "/" + _session.Plan.TotalMonsters + " quái");
             var buttons = new List<KeyValuePair<string, Action>> { new KeyValuePair<string, Action>("Về vườn", Exit) };
             Action again = _opt.Again;

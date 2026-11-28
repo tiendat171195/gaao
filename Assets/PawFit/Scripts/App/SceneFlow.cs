@@ -324,7 +324,8 @@ namespace PawFit.App
                            (s.Boss ? " · trùm rơi " + adv.Loot.BossSeeds + " hạt " + farm.Def(HuntLoot.BossSeed(s.Region)).Name : "");
             string body = (s.Boss ? "TRÙM vùng · " : "") + "Độ khó với bé: " + DifficultyNames[(int)adv.DifficultyOf(stage)] +
                           " · " + StarText(stars) + "\n" + reward + "\nGặp: " + string.Join(", ", names) + " · " + plan.Waves.Count + " đợt, " +
-                          plan.TotalMonsters + " con" + drops + "\nChạm = đánh · vuốt lên = đập đất · vuốt xuống = đỡ · vuốt ngang = lướt né";
+                          plan.TotalMonsters + " con" + drops + "\nKéo để chạy né vùng đỏ · thả tay bé tự đánh · " +
+                          HuntSkills.Describe(BattleSession.KitOf(_services.Get<EvolutionService>()));
             bool ok = adv.CanStart(stage, out string reason);
             if (!ok) body += "\nChưa đi được: " + reason + ".";
             GardenUi.ShowChoice(s.Code + " · " + s.Creature, body, new[] { "Đi săn!", "Quay lại" }, i =>
@@ -379,7 +380,7 @@ namespace PawFit.App
             if (!r.Won)
             {
                 lines.Insert(0, "Chưa qua được " + s.Creature);
-                lines.Add("Thấy dấu ! thì vuốt xuống đỡ sát lúc (phản đòn), lướt xuyên qua heo đang lao, bị vây thì vuốt lên đập đất");
+                lines.Add("Thấy vùng đỏ dưới chân thì kéo để chạy ra (vòng = chạy xa tâm, vệt = bước ngang), đứng yên ngoài vùng đỏ để bé tự đánh");
                 return lines;
             }
             lines.Add(StarText(r.Stars) + (r.NewStars > 0 ? "  (+" + r.NewStars + " sao mới)" : ""));

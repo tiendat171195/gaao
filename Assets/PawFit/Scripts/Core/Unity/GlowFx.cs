@@ -20,7 +20,7 @@ namespace PawFit.Core.Unity
         /// <summary>Lực cản (1/giây): hạt chậm dần. Gravity &gt; 0: rơi xuống, &lt; 0: bay lên (lửa, khói).</summary>
         public float Drag, Gravity;
 
-        /// <summary>Velocity: hạt dài gấp mấy lần bề rộng (tia lửa văng).</summary>
+        /// <summary>Velocity / Ground: hạt dài gấp mấy lần bề rộng (tia lửa văng, vệt đỏ báo đòn nằm trên đất theo hướng Angle).</summary>
         public float Stretch;
 
         /// <summary>Góc (độ) + tốc độ xoay (độ / giây) — hạt quay về camera hoặc nằm trên đất.</summary>
@@ -271,9 +271,9 @@ namespace PawFit.Core.Unity
             Vector3 ax, ay;   // nửa cạnh ngang / dọc của tấm
             switch (g.Facing)
             {
-                case GlowFacing.Ground:
+                case GlowFacing.Ground:   // nằm phẳng trên đất; Stretch > 1 = vệt dài theo hướng Angle (độ, 0 = +x, 90 = +z)
                     Rotate(Vector3.right, Vector3.forward, g.Angle, out ax, out ay);
-                    ax *= size * 0.5f;
+                    ax *= size * 0.5f * g.Stretch;
                     ay *= size * 0.5f;
                     break;
                 case GlowFacing.Velocity:

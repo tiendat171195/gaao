@@ -6,6 +6,69 @@ namespace PawFit.Battle.View
     /// <summary>Dựng sân bằng code: đấu trường (trận 1-1) hoặc cảnh 5 vùng Thám hiểm (dùng chung cho màn đấu + màn Săn quái).</summary>
     public static class ArenaBuilder
     {
+        /// <summary>
+        /// Bãi rừng tròn cho Săn quái kiểu mới (Phase 11.4, nhìn từ trên xuống): nền tròn bán kính `radius` m theo màu vùng,
+        /// viền đậm ở mép (quái đi vào từ đây), vòng cây / nấm / đá / tinh thể quanh bãi, đất ngoài bãi tối hơn.
+        /// </summary>
+        public static void BuildClearing(Transform transform, int theme, float radius)
+        {
+            int t = Mathf.Clamp(theme, 0, ThemeColors.Length - 1);
+            string[] c = ThemeColors[t];
+            Prim.Make(PrimitiveType.Cylinder, transform, new Vector3(0f, -0.08f, 0f), new Vector3(60f, 0.05f, 60f), Prim.Hex(c[2]) * 0.8f, smoothness: 0.02f);
+            Prim.Make(PrimitiveType.Cylinder, transform, new Vector3(0f, -0.04f, 0f), new Vector3(radius * 2f + 0.8f, 0.04f, radius * 2f + 0.8f), Prim.Hex(c[0]) * 0.85f, smoothness: 0.05f);
+            Prim.Make(PrimitiveType.Cylinder, transform, new Vector3(0f, -0.02f, 0f), new Vector3(radius * 2f, 0.03f, radius * 2f), Prim.Hex(c[1]), smoothness: 0.05f);
+            var rng = new System.Random(31 + t);
+            float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+            for (int i = 0; i < 18; i++)   // mảng cỏ / đá nhỏ trong bãi (để thấy bé chạy)
+            {
+                float a = R(0f, Mathf.PI * 2f), r = Mathf.Sqrt(R(0.05f, 0.9f)) * radius;
+                Prim.Make(PrimitiveType.Cylinder, transform, new Vector3(Mathf.Cos(a) * r, -0.005f, Mathf.Sin(a) * r), new Vector3(R(0.5f, 1.2f), 0.01f, R(0.4f, 0.9f)),
+                          Prim.Hex(c[0]), smoothness: 0.05f, rotation: Quaternion.Euler(0f, R(0f, 180f), 0f));
+            }
+            int ring = 26;
+            for (int i = 0; i < ring; i++)   // vòng cảnh quanh bãi
+            {
+                float a = (i + R(-0.3f, 0.3f)) / ring * Mathf.PI * 2f, r = radius + R(1f, 3.2f);
+                Vector3 p = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+                switch (t)
+                {
+                    case 0:   // đồi cỏ: bụi cây tròn + hoa
+                        Prim.Make(PrimitiveType.Sphere, transform, p + Vector3.up * 0.3f, Vector3.one * R(0.9f, 1.6f), Prim.Hex(i % 3 == 0 ? "#5FA84F" : "#6DB85A"), smoothness: 0.1f);
+                        if (i % 2 == 0) Prim.Make(PrimitiveType.Sphere, transform, p * 0.93f + Vector3.up * 0.06f, Vector3.one * 0.16f, Prim.Hex(i % 4 == 0 ? "#F7C6D9" : "#FFF1A8"));
+                        break;
+                    case 1:   // rừng nấm: thân cây + nấm
+                        if (i % 2 == 0)
+                        {
+                            Prim.Make(PrimitiveType.Cylinder, transform, p + Vector3.up * 1.2f, new Vector3(0.45f, 1.2f, 0.45f), Prim.Hex("#5B4636"));
+                            Prim.Make(PrimitiveType.Sphere, transform, p + Vector3.up * 2.5f, Vector3.one * R(1.6f, 2.2f), Prim.Hex("#3F5A33"), smoothness: 0.05f);
+                        }
+                        else
+                        {
+                            float h = R(0.5f, 1f);
+                            Prim.Make(PrimitiveType.Cylinder, transform, p + Vector3.up * h * 0.5f, new Vector3(0.18f, h * 0.5f, 0.18f), Prim.Hex("#F3E6C4"));
+                            Prim.Make(PrimitiveType.Sphere, transform, p + Vector3.up * h, new Vector3(0.9f, 0.45f, 0.9f), Prim.Hex(i % 4 == 1 ? "#D9443B" : "#B04BC0"), smoothness: 0.4f);
+                        }
+                        break;
+                    case 2:   // hồ sương: cỏ lau + đá ướt
+                        Prim.Make(PrimitiveType.Cylinder, transform, p + Vector3.up * 0.45f, new Vector3(0.05f, R(0.35f, 0.6f), 0.05f), Prim.Hex("#8FA86E"));
+                        Prim.Make(PrimitiveType.Sphere, transform, p + new Vector3(0.3f, 0.12f, 0.2f), new Vector3(R(0.5f, 0.9f), 0.35f, R(0.4f, 0.7f)), Prim.Hex("#9AA9AE"), smoothness: 0.6f);
+                        break;
+                    case 3:   // núi lửa: đá đen + vũng dung nham
+                        Prim.Make(PrimitiveType.Sphere, transform, p + Vector3.up * 0.25f, new Vector3(R(0.7f, 1.3f), R(0.5f, 0.9f), R(0.6f, 1.1f)), Prim.Hex("#3A2E2B"), smoothness: 0.1f);
+                        if (i % 3 == 0) Prim.Make(PrimitiveType.Cylinder, transform, p * 1.05f + Vector3.up * -0.01f, new Vector3(R(0.8f, 1.4f), 0.01f, R(0.6f, 1f)), Prim.Hex("#FF8C2E"), smoothness: 0.9f);
+                        break;
+                    default:   // hang pha lê: tinh thể
+                    {
+                        float h = R(0.8f, 2f);
+                        Prim.Make(PrimitiveType.Cube, transform, p + Vector3.up * h * 0.45f, new Vector3(0.4f, h, 0.4f),
+                                  Prim.Hex(i % 3 == 0 ? "#7FE3F0" : i % 3 == 1 ? "#B58CF2" : "#E3A6F5"), smoothness: 0.95f,
+                                  rotation: Quaternion.Euler(R(-12f, 12f), R(0f, 90f), R(-15f, 15f)));
+                        break;
+                    }
+                }
+            }
+        }
+
         // màu sân theo vùng: sân ngoài, sân trong, nền đất, trời / vách
         public static readonly string[][] ThemeColors =
         {

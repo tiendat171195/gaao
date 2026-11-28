@@ -196,21 +196,22 @@ Số ngưỡng nằm ở `ExpressionConfig` (C# thuần), chỉnh được khôn
   1. Đồi Cỏ Gió (hợp bé Baby) · 2. Rừng Nấm (Child) · 3. Hồ Sương (Teen) · 4. Núi Lửa (Adult) · 5. Hang Pha Lê (Ultimate).
   - Bé lớn lên mới đi xa được: quái mạnh ngang bé ở giai đoạn của vùng. Thẻ màn ghi độ khó so với bé (Dễ / Vừa / Khó / Rất khó), quái sẽ gặp, số đợt.
   - Màn sau mở khi thắng màn trước; hạ trùm thì mở vùng sau.
-- **Cách đánh** (khác trận 1-1 PvP): màn ngang, bé đứng giữa đường, quái rừng kéo tới từ 2 bên theo 3 đợt.
+- **Cách đánh** (làm lại ở Phase 11.3–11.4, khác trận 1-1 PvP): màn dọc, bãi rừng tròn nhìn từ trên xuống, quái rừng kéo vào từ mép bãi theo đợt.
 
   | Thao tác | Bé làm gì |
   |---|---|
-  | Chạm | Lao tới đánh con được chạm (chạm chỗ trống = con gần nhất), đánh liên tục thành combo |
-  | Vuốt lên | Đập đất: trúng cả đám quanh bé, đẩy lùi + choáng |
-  | Vuốt xuống | Đỡ. Đỡ sát lúc quái đánh trúng = **phản đòn** (không mất máu, quái choáng) |
-  | Vuốt ngang | Lướt né: lúc lướt không bị trúng đòn, lướt xuyên quái thì gây sát thương |
-  | Nút TUYỆT CHIÊU (đầy Nộ) | Trúng mọi quái + choáng |
+  | Kéo ngón tay (bất kỳ đâu) | Chạy theo hướng kéo, né vùng đỏ |
+  | Thả tay | Đứng yên **tự đánh** quái gần nhất: Baby tự lao tới cắn; từ Child tự bắn đạn hệ (quái sát bên thì cắn) |
+  | Nút chiêu hệ (từ Child) | Cầu lửa, bóng nước, tia sáng, đinh thép, vuốt bóng. Lên Adult đổi chiêu cấp 2 |
+  | Nút thủ hệ (từ Teen) | Vòng lửa, màn nước, lá chắn sáng, giáp thép trên thân, ẩn mình |
+  | Nút Tuyệt chiêu (từ Adult, đầy Nộ) | Thiên thạch, sóng thần, phán quyết, pháo đài thép, hố đen |
 
-  - Quái: Chất Nhờn (nhảy cắn), Dơi Rừng (bay nhanh), Nấm Độc (phun bào tử từ xa), Heo Rừng (lao húc), Đá Rêu (đập đất). Quái sắp đánh thì hiện dấu **!** đỏ; đập đất có vòng đỏ trên đất; heo có vạch đỏ chỉ hướng lao.
-  - Trùm: Vua Chất Nhờn, Chúa Nấm, Người Đá Sương, Heo Lửa Đầu Đàn, Người Đá Pha Lê. Trùm biết gọi thêm quái, còn nửa máu thì nổi giận.
-- **Sao:** thắng = ★, còn ≥ 40% máu = ★★, còn ≥ 70% máu = ★★★. Coin khi thắng lần đầu + mỗi sao mới, thắng lại được ít hơn. Hạ quái = điểm Sức mạnh, phản đòn / né = điểm Tốc độ.
+  - Quái sắp đánh thì hiện dấu **!** đỏ + **vùng đỏ dưới đất**: vòng nhỏ (cắn), vòng to (đập đất), vệt (bắn: bước ngang là né), vệt rộng (heo lao húc: né rồi đánh lúc nó choáng). Vùng đỏ đậm dần tới lúc quái ra đòn.
+  - Quái: Chất Nhờn, Dơi Rừng (bay zíc zắc), Nấm Độc (bắn từ xa), Heo Rừng, Đá Rêu. Trùm: Vua Chất Nhờn, Chúa Nấm, Người Đá Sương, Heo Lửa Đầu Đàn, Người Đá Pha Lê. Trùm gọi thêm quái, còn nửa máu thì nổi giận.
+  - Bảng chiêu đầy đủ: `Docs/GDD.md` mục G21b.
+- **Sao:** thắng = ★, còn ≥ 40% máu = ★★, còn ≥ 70% máu = ★★★. Coin khi thắng lần đầu + mỗi sao mới, thắng lại được ít hơn. Hạ quái = điểm Sức mạnh, né sát vùng đỏ = điểm Tốc độ.
 - Mỗi lần săn tốn năng lượng như đấu Bot. Bé mệt (năng lượng < 15), ốm hoặc đang ngủ thì không đi được.
-- Hết trận: **Đánh tiếp** (màn sau), **Đánh lại**, **Về vườn**. Số liệu: GDD G21.
+- Hết trận: **Đánh tiếp** (màn sau), **Đánh lại**, **Về vườn**. Số liệu: GDD G21b.
 - **Rơi hạt giống (Phase 10.3):** quái bị hạ đôi khi rơi hạt cho vườn rau (vùng xa hạt quý hơn), trùm luôn rơi 2 hạt quý. Thua vẫn giữ hạt đã nhặt.
 - **Sổ tay quái rừng:** bản đồ Thám hiểm ▸ Sổ tay. Đếm số con đã hạ từng loài; đủ mốc (1 / 10 / 30 / 100 con, trùm 1 / 3 / 10 / 25) thì được Coin. Loài chưa gặp hiện "???". Số liệu: GDD G25.
 

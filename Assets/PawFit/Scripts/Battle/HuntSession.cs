@@ -6,9 +6,9 @@ using PawFit.Pet;
 namespace PawFit.Battle
 {
     /// <summary>
-    /// 1 lần đi Săn quái (Thám hiểm, Phase 9.2, C# thuần): chạy HuntSimulation theo bước cố định, nhận lệnh từ View,
-    /// hết trận thì: cộng điểm tập (hạ quái = Sức mạnh, đỡ đẹp / né = Tốc độ), trừ năng lượng + no như 1 trận đấu,
-    /// tính sao + Coin qua AdventureService, báo BattleEnded (nhiệm vụ ngày).
+    /// 1 lần đi Săn quái (Thám hiểm, C# thuần; kiểu đánh mới từ Phase 11.3): chạy HuntSimulation theo bước cố định, nhận lệnh từ View
+    /// (cần điều khiển + 3 nút chiêu theo hệ của bé), hết trận thì: cộng điểm tập (hạ quái = Sức mạnh, né sát vùng đỏ = Tốc độ),
+    /// trừ năng lượng + no như 1 trận đấu, tính sao + Coin qua AdventureService, báo BattleEnded (nhiệm vụ ngày).
     /// Phase 10.3: quái bị hạ có thể rơi hạt giống (trùm luôn rơi hạt quý) — thua / bỏ cuộc vẫn giữ hạt đã nhặt;
     /// ghi sổ tay quái rừng (đủ mốc số con hạ thì thưởng Coin), báo MonstersHunted (nhiệm vụ "hạ N quái").
     /// </summary>
@@ -36,7 +36,7 @@ namespace PawFit.Battle
             _costs = costs ?? new BattleSessionConfig();
             Stage = stage;
             Plan = adv.PlanFor(stage);
-            Sim = new HuntSimulation(Plan, HunterStats.From(evo.Stats), seed, cfg);
+            Sim = new HuntSimulation(Plan, HunterStats.From(evo.Stats), seed, cfg, BattleSession.KitOf(evo));   // chiêu theo hệ + giai đoạn của bé
             _seeds = seeds;
             _loot = loot ?? new HuntLootConfig();
             _lootRng = new SeededRandom(seed ^ 0x5EED5EEDUL, 23UL);   // quay số rơi hạt riêng: không đổi diễn biến trận
@@ -97,7 +97,7 @@ namespace PawFit.Battle
             _drops.Add(drop.Value);
             _out.Add(new HuntEvent
             {
-                Kind = HuntEventKind.Drop, Monster = kill.Monster, Amount = drop.Value.Count, X = kill.X, Value = (int)drop.Value.Kind,
+                Kind = HuntEventKind.Drop, Monster = kill.Monster, Amount = drop.Value.Count, X = kill.X, Y = kill.Y, Value = (int)drop.Value.Kind,
             });
         }
 
@@ -108,30 +108,18 @@ namespace PawFit.Battle
             _out.Clear();
         }
 
-        public void Tap(int monsterId = -1)
+        /// <summary>Cần điều khiển (-1..1, mỗi frame): (0, 0) = đứng yên cho bé tự đánh.</summary>
+        public void Move(float x, float y)
         {
-            if (!Finished) Sim.Tap(monsterId);
+            if (!Finished) Sim.SetMove(x, y);
         }
 
-        public void Slam()
-        {
-            if (!Finished) Sim.Slam();
-        }
+        /// <summary>Nút chiêu hệ / thủ hệ / Tuyệt chiêu. false = chưa mở (Sim báo Locked) hoặc chưa dùng được.</summary>
+        public bool Skill() => !Finished && Sim.Skill();
 
-        public void Guard()
-        {
-            if (!Finished) Sim.Guard();
-        }
+        public bool Defend() => !Finished && Sim.Defend();
 
-        public void Dash(int dir)
-        {
-            if (!Finished) Sim.Dash(dir);
-        }
-
-        public void Ultimate()
-        {
-            if (!Finished) Sim.Ultimate();
-        }
+        public bool Ultimate() => !Finished && Sim.Ultimate();
 
         /// <summary>Bỏ cuộc = thua (vẫn tốn sức như đã đi săn).</summary>
         public void Quit()
@@ -148,7 +136,7 @@ namespace PawFit.Battle
             bool won = Won;
             HuntConfig c = Sim.Config;
             StrengthGained = _evo.AddTraining(TrainingAxis.Strength, Math.Min(c.MaxStrengthPoints, Sim.Kills * c.KillStrength));
-            SpeedGained = _evo.AddTraining(TrainingAxis.Speed, Math.Min(c.MaxSpeedPoints, (Sim.PerfectGuards + Sim.Dodges) * c.DodgeSpeed));
+            SpeedGained = _evo.AddTraining(TrainingAxis.Speed, Math.Min(c.MaxSpeedPoints, Sim.Dodges * c.DodgeSpeed));
             if (_pets.HasPet)
             {
                 _pets.Spend(NeedType.Energy, _costs.FightEnergyCost);
@@ -159,131 +147,6 @@ namespace PawFit.Battle
             BookRewards = _adv.RecordKills(Sim.KillsByKind);
             if (Sim.Kills > 0) Events?.Publish(new MonstersHunted(Sim.Kills));
             Events?.Publish(new BattleEnded((int)BattleMode.Adventure, won));
-        }
-    }
-
-    /// <summary>
-    /// Người chơi máy cho Săn quái (C# thuần): dùng trong test + đo cân bằng. Tay nghề 0..1: phản xạ đỡ / né khi quái lấy đà,
-    /// canh đỡ sát lúc (phản đòn), nhịp chạm nhanh hay chậm, biết đập đất khi bị vây, xả Nộ.
-    /// </summary>
-    public sealed class HuntBot
-    {
-        private readonly float _skill;
-        private readonly IRandom _rng;
-        private readonly Dictionary<int, float> _windupLead = new Dictionary<int, float>();
-        private readonly Dictionary<int, float> _chargeLead = new Dictionary<int, float>();
-        private readonly HashSet<int> _shotSeen = new HashSet<int>();
-        private float _tapT;
-
-        public HuntBot(float skill, ulong seed)
-        {
-            _skill = Math.Max(0f, Math.Min(1f, skill));
-            _rng = new SeededRandom(seed, 77UL);
-        }
-
-        public void Act(HuntSimulation sim, float dt)
-        {
-            Hunter h = sim.Hunter;
-            if (h.Action == HunterAction.Dead || sim.Outcome != HuntOutcome.None) return;
-            HuntConfig c = sim.Config;
-            _tapT -= dt;
-            // 1a) heo đang lao tới: đợi nó tới sát rồi lướt XUYÊN qua (không bị trúng lúc lướt) hoặc đỡ sát lúc để phản đòn
-            foreach (HuntMonster m in sim.Monsters)
-            {
-                bool charging = m.Phase == MonsterPhase.Act && m.Attack != null && m.Attack.Move == MonsterMove.Charge && !m.HitThisAttack &&
-                                Math.Sign(h.X - m.X) == m.ChargeDir;
-                if (!charging)
-                {
-                    _chargeLead.Remove(m.Id);
-                    continue;
-                }
-                if (!_chargeLead.TryGetValue(m.Id, out float cl))
-                {
-                    cl = _rng.NextDouble() < 0.35 + 0.6 * _skill ? 0.04f + (float)_rng.NextDouble() * 0.25f * (1f - _skill) : -1f;
-                    _chargeLead[m.Id] = cl;
-                }
-                if (cl < 0f) continue;
-                float arrive = (Math.Abs(h.X - m.X) - (c.HunterSize + m.Def.Size)) / Math.Max(0.1f, m.Attack.ChargeSpeed);
-                if (arrive > cl) continue;
-                _chargeLead[m.Id] = -1f;
-                if (_skill >= 0.5f && h.DashCd <= 0f && _rng.NextDouble() < 0.6) sim.Dash(m.X >= h.X ? 1 : -1);   // lướt xuyên qua heo
-                else sim.Guard();
-                return;
-            }
-            // 1b) quái sắp đánh (cắn / đập đất): đỡ (hoặc lướt né đập đất) — tay nghề quyết định có kịp không + canh có sát không
-            foreach (HuntMonster m in sim.Monsters)
-            {
-                if (m.Phase != MonsterPhase.Windup)
-                {
-                    _windupLead.Remove(m.Id);
-                    continue;
-                }
-                if (!_windupLead.TryGetValue(m.Id, out float lead))
-                {
-                    bool notice = _rng.NextDouble() < 0.35 + 0.6 * _skill;
-                    lead = notice ? 0.05f + (float)_rng.NextDouble() * 0.45f * (1f - _skill) : -1f;
-                    _windupLead[m.Id] = lead;
-                }
-                if (lead < 0f || m.Attack == null) continue;
-                float wu = m.Attack.Windup * (m.Enraged ? c.EnrageWindup : 1f);
-                float left = m.WindupLeft01 * wu;
-                bool reaches = m.Attack.Move == MonsterMove.Charge || m.Attack.Move == MonsterMove.Ranged ||
-                               Math.Abs(m.X - h.X) - (c.HunterSize + m.Def.Size) <= (m.Attack.Move == MonsterMove.Smash ? m.Attack.Radius : m.Attack.Range + 0.35f);
-                if (!reaches || m.Attack.Move == MonsterMove.Ranged || m.Attack.Move == MonsterMove.Charge || left > lead) continue;
-                _windupLead[m.Id] = -1f;   // đã phản ứng cho đòn này
-                bool dodge = m.Attack.Move == MonsterMove.Smash && _skill >= 0.5f && h.DashCd <= 0f && _rng.NextDouble() < 0.5;
-                if (dodge) sim.Dash(m.X >= h.X ? -1 : 1);
-                else sim.Guard();
-                return;
-            }
-            foreach (HuntProjectile s in sim.Projectiles)   // đạn bay tới: đỡ
-            {
-                if (_shotSeen.Contains(s.Id) || Math.Sign(h.X - s.X) != s.Dir) continue;
-                if (Math.Abs(h.X - s.X) > 0.6f + s.Speed * (0.05f + 0.2f * (1f - _skill))) continue;
-                _shotSeen.Add(s.Id);
-                if (_rng.NextDouble() < 0.3 + 0.65 * _skill)
-                {
-                    sim.Guard();
-                    return;
-                }
-            }
-            // 2) đầy Nộ + đông quái: tuyệt chiêu
-            if (sim.RageFull && sim.AliveCount >= 2)
-            {
-                sim.Ultimate();
-                return;
-            }
-            // 3) bị vây (≥ 2 quái sát bên): đập đất
-            if (h.SlamCd <= 0f)
-            {
-                int near = 0;
-                foreach (HuntMonster m in sim.Monsters)
-                    if (m.IsAlive && Math.Abs(m.X - h.X) <= c.SlamRadius) near++;
-                if (near >= 2 && _rng.NextDouble() < 0.4 + 0.5 * _skill)
-                {
-                    sim.Slam();
-                    return;
-                }
-            }
-            // 4) chạm đánh con gần nhất theo nhịp tay
-            if (_tapT <= 0f && sim.AliveCount > 0)
-            {
-                sim.Tap();
-                _tapT = (0.4f - 0.22f * _skill) * (0.8f + (float)_rng.NextDouble() * 0.4f);
-            }
-        }
-
-        /// <summary>Đánh trọn 1 màn bằng bot (test / đo cân bằng): trả kết quả + %HP còn lại.</summary>
-        public static HuntOutcome Play(HuntSimulation sim, HuntBot bot, out float hpLeft01)
-        {
-            float dt = sim.Config.TickSeconds;
-            while (sim.Outcome == HuntOutcome.None)
-            {
-                bot.Act(sim, dt);
-                sim.Step();
-            }
-            hpLeft01 = sim.Hunter.Hp01;
-            return sim.Outcome;
         }
     }
 }

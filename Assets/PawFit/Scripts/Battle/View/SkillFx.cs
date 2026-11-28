@@ -1757,9 +1757,12 @@ namespace PawFit.Battle.View
         /// <summary>0 = không có giáp, 1 = giáp đủ.</summary>
         public float Shown => _shown;
 
-        public static ArmorPlates Attach(FighterRig rig)
+        public static ArmorPlates Attach(FighterRig rig) => Attach(rig.Body, 0.55f);
+
+        /// <summary>Gắn vào 1 thân bất kỳ (bé đi săn): tâm giáp cao `height` m so với gốc thân.</summary>
+        public static ArmorPlates Attach(Transform body, float height)
         {
-            Transform root = Prim.Group(rig.Body, "ArmorPlates", new Vector3(0f, 0.55f, 0f));
+            Transform root = Prim.Group(body, "ArmorPlates", new Vector3(0f, height, 0f));
             var a = root.gameObject.AddComponent<ArmorPlates>();
             a.Build();
             return a;

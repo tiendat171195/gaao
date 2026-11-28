@@ -5,20 +5,20 @@ using UnityEngine;
 namespace PawFit.Battle.View
 {
     /// <summary>
-    /// Hình 1 con quái rừng (Phase 9.3), dựng bằng khối cơ bản + hoạt cảnh bằng code. Chỉ đọc trạng thái từ HuntMonster (C# thuần):
-    /// chất nhờn nảy tưng tưng, dơi vỗ cánh, nấm phồng mũ, heo cào đất rồi lao, người đá giơ tay đập. Lấy đà thì hiện dấu ! đỏ
-    /// (đập đất: vòng đỏ trên đất = vùng trúng; lao húc: vạch đỏ chỉ hướng lao) để người chơi kịp đỡ / lướt.
+    /// Hình 1 con quái rừng (Phase 9.3; đi lại 2 chiều trên bãi rừng từ Phase 11.4), dựng bằng khối cơ bản + hoạt cảnh bằng code.
+    /// Chỉ đọc trạng thái từ HuntMonster (C# thuần): chất nhờn nảy tưng tưng, dơi vỗ cánh, nấm phồng mũ, heo cào đất rồi lao,
+    /// người đá giơ tay đập. Lấy đà thì hiện dấu ! đỏ trên đầu; vùng đỏ dưới đất do HuntFx vẽ.
     /// </summary>
     public sealed class MonsterView : MonoBehaviour
     {
         private HuntMonster _m;
-        private Transform _body, _alert, _ring, _arrow, _hpRoot, _hpFill, _stars;
+        private Transform _body, _alert, _hpRoot, _hpFill, _stars;
         private Transform[] _wings, _legs, _arms;
         private Transform _cap;
         private readonly List<Material> _mats = new List<Material>();
         private readonly List<Color> _base = new List<Color>();
-        private float _x, _t, _flash, _deathT = -1f, _scale, _hpShow;
-        private int _lastFacing = 1;
+        private Vector2 _pos;
+        private float _t, _flash, _deathT = -1f, _scale, _hpShow, _yaw;
 
         public HuntMonster Monster => _m;
         public Vector3 Center => transform.position + Vector3.up * (Height * 0.55f);
@@ -30,7 +30,8 @@ namespace PawFit.Battle.View
             go.transform.SetParent(parent, false);
             var v = go.AddComponent<MonsterView>();
             v._m = m;
-            v._x = m.X;
+            v._pos = new Vector2(m.X, m.Y);
+            v._yaw = Mathf.Atan2(-m.FaceY, m.FaceX) * Mathf.Rad2Deg;
             v.Build(region);
             v.Tick(0f);
             return v;
@@ -232,10 +233,6 @@ namespace PawFit.Battle.View
             Prim.Make(PrimitiveType.Cube, _alert, new Vector3(0f, 0.14f, 0f), new Vector3(0.09f, 0.26f, 0.09f), red, smoothness: 0.6f);
             Prim.Make(PrimitiveType.Sphere, _alert, new Vector3(0f, -0.07f, 0f), Vector3.one * 0.11f, red, smoothness: 0.6f);
             _alert.gameObject.SetActive(false);
-            _ring = Prim.Make(PrimitiveType.Cylinder, transform, new Vector3(0f, 0.015f, 0f), new Vector3(1f, 0.004f, 1f), C("#E8463B"), smoothness: 0f).transform;
-            _ring.gameObject.SetActive(false);
-            _arrow = Prim.Make(PrimitiveType.Cube, transform, new Vector3(0f, 0.02f, 0f), new Vector3(1f, 0.006f, 0.22f), C("#E8463B"), smoothness: 0f).transform;
-            _arrow.gameObject.SetActive(false);
         }
 
         private void BuildHpBar()
@@ -262,8 +259,6 @@ namespace PawFit.Battle.View
             if (_deathT >= 0f) return;
             _deathT = 0f;
             _alert.gameObject.SetActive(false);
-            _ring.gameObject.SetActive(false);
-            _arrow.gameObject.SetActive(false);
             _hpRoot.gameObject.SetActive(false);
         }
 
@@ -282,13 +277,15 @@ namespace PawFit.Battle.View
             }
             HuntMonster m = _m;
             float kx = 1f - Mathf.Exp(-dt * 20f);
-            float prevX = _x;
-            _x = Mathf.Lerp(_x, m.X, dt <= 0f ? 1f : kx);
-            float speed = dt > 0f ? Mathf.Abs(_x - prevX) / dt : 0f;
-            transform.localPosition = new Vector3(_x, 0f, 0f);
-            if (m.Facing != 0) _lastFacing = m.Facing;
-            Quaternion face = Quaternion.Euler(0f, _lastFacing > 0 ? 20f : 160f, 0f);   // mặt hơi quay về camera
-            _body.localRotation = Quaternion.Slerp(_body.localRotation, face, dt <= 0f ? 1f : 1f - Mathf.Exp(-dt * 12f));
+            Vector2 prev = _pos;
+            _pos = Vector2.Lerp(_pos, new Vector2(m.X, m.Y), dt <= 0f ? 1f : kx);
+            float speed = dt > 0f ? (_pos - prev).magnitude / dt : 0f;
+            transform.localPosition = new Vector3(_pos.x, 0f, _pos.y);
+            // quay mặt theo hướng quái nhìn (hình dựng nhìn về +x); lao húc thì quay rất nhanh
+            float want = Mathf.Atan2(-m.FaceY, m.FaceX) * Mathf.Rad2Deg;
+            _yaw = Mathf.LerpAngle(_yaw, want, dt <= 0f ? 1f : 1f - Mathf.Exp(-dt * 10f));
+            transform.localRotation = Quaternion.Euler(0f, _yaw, 0f);
+            _body.localRotation = Quaternion.identity;
 
             bool windup = m.Phase == MonsterPhase.Windup;
             float w01 = windup ? 1f - Mathf.Clamp01(m.WindupLeft01) : 0f;   // 0 → 1 trong lúc lấy đà
@@ -303,7 +300,7 @@ namespace PawFit.Battle.View
                     float hop = speed > 0.1f ? Mathf.Abs(Mathf.Sin(_t * 7f)) * s * 0.5f : 0f;
                     float squash = windup ? 1f - 0.3f * w01 : 1f + 0.05f * Mathf.Sin(_t * 4f) - (hop < s * 0.05f && speed > 0.1f ? 0.12f : 0f);
                     pos.y = hop;
-                    if (m.Phase == MonsterPhase.Act || (m.Phase == MonsterPhase.Recover && m.PhaseT < 0.15f)) pos.x = 0.35f * _lastFacing;
+                    if (m.Phase == MonsterPhase.Act || (m.Phase == MonsterPhase.Recover && m.PhaseT < 0.15f)) pos.x = 0.35f;   // nhoài tới trước
                     scl = new Vector3(1f / Mathf.Sqrt(squash), squash, 1f / Mathf.Sqrt(squash));
                     break;
                 }
@@ -360,24 +357,9 @@ namespace PawFit.Battle.View
             _body.localPosition = pos;
             _body.localScale = scl;
 
-            // báo đòn: dấu ! nhấp nháy, vòng đỏ (đập đất), vạch đỏ (lao húc)
+            // báo đòn: dấu ! nhấp nháy trên đầu (vùng đỏ dưới đất do HuntFx vẽ)
             _alert.gameObject.SetActive(windup);
             if (windup) _alert.localScale = Vector3.one * (1f + 0.25f * Mathf.Abs(Mathf.Sin(_t * 14f)));
-            bool smash = windup && m.Attack != null && m.Attack.Move == MonsterMove.Smash;
-            _ring.gameObject.SetActive(smash);
-            if (smash)
-            {
-                float r = m.Attack.Radius * 2f * (0.35f + 0.65f * w01);
-                _ring.localScale = new Vector3(r, 0.004f, r * 0.55f);
-            }
-            bool charge = windup && m.Attack != null && m.Attack.Move == MonsterMove.Charge;
-            _arrow.gameObject.SetActive(charge);
-            if (charge)
-            {
-                float len = Mathf.Min(6f, m.Attack.Range) * (0.3f + 0.7f * w01);
-                _arrow.localPosition = new Vector3(_lastFacing * len * 0.5f, 0.02f, 0f);
-                _arrow.localScale = new Vector3(len, 0.006f, 0.22f);
-            }
 
             // vạch máu: trùm luôn hiện (HUD có vạch to riêng), quái thường hiện 1 lúc sau khi trúng đòn
             _hpShow = Mathf.Max(0f, _hpShow - dt);
@@ -409,36 +391,5 @@ namespace PawFit.Battle.View
         }
     }
 
-    /// <summary>Viên đạn của quái: bào tử nấm (tròn, phát sáng), sóng đất (người đá, sát đất), mảnh pha lê.</summary>
-    public sealed class ShotView : MonoBehaviour
-    {
-        private HuntProjectile _p;
-        private Transform _ball;
-        private float _t;
 
-        public HuntProjectile Shot => _p;
-
-        public static ShotView Create(Transform parent, HuntProjectile p)
-        {
-            var go = new GameObject("Shot_" + p.Id);
-            go.transform.SetParent(parent, false);
-            var v = go.AddComponent<ShotView>();
-            v._p = p;
-            Color c = p.OwnerKind == MonsterKind.CrystalGolem ? Prim.Hex("#7FE3F0")
-                    : p.Low ? Prim.Hex("#9A8A70") : Prim.Hex(p.OwnerKind == MonsterKind.MushroomKing ? "#D98CF2" : "#B8F27A");
-            v._ball = p.Low
-                ? Prim.Make(PrimitiveType.Cube, go.transform, Vector3.zero, new Vector3(0.45f, 0.35f, 0.8f), c, smoothness: 0.1f).transform
-                : Prim.Make(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * 0.26f, c, smoothness: 0.9f).transform;
-            v.Tick(0f);
-            return v;
-        }
-
-        public void Tick(float dt)
-        {
-            _t += dt;
-            float y = _p.Low ? 0.17f : 0.65f + Mathf.Sin(_t * 12f) * 0.05f;
-            transform.localPosition = new Vector3(_p.X, y, 0f);
-            _ball.localRotation = Quaternion.Euler(_t * 400f, _t * 260f, 0f);
-        }
-    }
 }

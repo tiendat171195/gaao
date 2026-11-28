@@ -455,6 +455,23 @@
   - Âm thanh mới: `FireRoar`, `Boom`, `Zap`, `Anvil`, `DarkWhoosh`.
   - Test: 334 test logic (thêm 16 trong Phase 11.1–11.2) + 8 test máy chủ, đều qua. Compile check 3 chế độ + NetStandard qua, soát API 614 thành viên khớp Unity.
 
+- **Phase 11.3–11.4 · Săn quái làm lại** (bạn góp ý "cách đấu quái không hay"; GDD G21b):
+  - Logic (C# thuần):
+    - `HuntSimulation` viết lại 2 chiều: bãi tròn, cần điều khiển, tự cắn / tự lao tới / tự bắn đạn hệ khi đứng yên;
+    - quái lấy đà thì chốt vùng đỏ (vòng / vệt): cắn, đập đất, bắn dọc vệt, lao húc theo vệt; né sát vùng đỏ được tính;
+    - đốt / chậm / choáng / đẩy lùi / hố đen hút trên quái;
+    - lệnh bấm nút giữa 2 bước được giữ lại để màn hình không lỡ sự kiện.
+  - `HuntSkills`: bộ chiêu săn theo hệ + giai đoạn. `HuntBot` mới (chạy ra khỏi vùng đỏ, né đạn, giữ khoảng cách, dùng chiêu) để test + đo cân bằng. `HuntStick`: cần điều khiển nổi. Bỏ `HuntGestures` (vuốt kiểu cũ).
+  - Cân bằng lại bằng bot: đòn tự động mạnh + nhanh hơn, máu trùm còn khoảng 2/3, trùm đầu tiên dễ hơn.
+  - Unity:
+    - `HuntScene` màn dọc, camera chéo từ trên đi theo bé;
+    - `ArenaBuilder.BuildClearing`: bãi rừng tròn 5 vùng;
+    - `HuntFx`: vùng đỏ trên đất, vùng báo chiêu theo hệ, thiên thạch rơi, cột sáng, búa thép, hố đen, cọc thép, đạn phát sáng, thế thủ quanh bé, trạng thái trên quái;
+    - `HuntHud`: cần điều khiển hiện chỗ chạm, 3 nút chiêu có hồi chiêu + khóa + vạch Nộ;
+    - `MonsterView` / `HunterView` đi lại 2 chiều.
+  - Đã xem thử bằng ảnh dựng từ 1 khoảnh khắc mô phỏng thật: vệt đỏ của nấm bắn từ ngoài khung vẫn thấy rõ.
+  - Test: 348 test logic (viết lại test săn quái: 30 test mới) + 8 test máy chủ, đều qua. Compile check 3 chế độ + NetStandard qua, soát API 614 thành viên khớp Unity.
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).
@@ -476,6 +493,10 @@
 
 ## Tiếp theo
 
+- **Thử săn quái kiểu mới (Phase 11.3–11.4) trên điện thoại** — biển Thám hiểm ▸ 1-1:
+  - kéo để chạy, thả tay xem bé tự đánh; thấy vùng đỏ thì chạy ra;
+  - bảng DEV ▸ Lên giai đoạn rồi đi săn lại để thấy nút chiêu mở dần; Đổi hệ chiêu để thử 5 hệ;
+  - gửi tôi: chạy có mượt không, vùng đỏ có dễ thấy không, nút có vướng ngón tay không, màn nào khó / dễ quá.
 - **Thử Phase 11.1–11.2 trên điện thoại** — pull code, build Dev (shader `GlowAdd` nằm trong Resources, không cần chạy lại Setup):
   - Bảng DEV ▸ Tiến hóa ▸ **Lên giai đoạn** để thấy chiêu mở dần (Baby → Child → Teen → Adult → Ultimate); vườn báo chiêu vừa mở.
   - Bảng DEV ▸ **Đổi hệ chiêu** rồi vào sân tập ▸ Đấu: thử V / Z / đỡ của cả 5 hệ.

@@ -12,10 +12,10 @@ namespace PawFit.Battle
         KingSlime = 5, MushroomKing = 6, StoneGolem = 7, BoarChief = 8, CrystalGolem = 9,
     }
 
-    /// <summary>Kiểu đòn của quái: cắn / đập đất (trúng cả vùng) / bắn từ xa / lao húc.</summary>
+    /// <summary>Kiểu đòn của quái: cắn (vòng đỏ nhỏ trước mặt) / đập đất (vòng đỏ to quanh thân) / bắn từ xa (vệt đỏ) / lao húc (vệt đỏ rộng).</summary>
     public enum MonsterMove { Melee = 0, Smash = 1, Ranged = 2, Charge = 3 }
 
-    /// <summary>1 kiểu đòn của quái. Trước khi đánh quái "lấy đà" Windup giây (View hiện dấu ! đỏ) để người chơi kịp đỡ / lướt né.</summary>
+    /// <summary>1 kiểu đòn của quái. Trước khi đánh quái "lấy đà" Windup giây, vẽ vùng đỏ dưới đất để người chơi kịp chạy ra.</summary>
     public sealed class MonsterAttackDef
     {
         public MonsterMove Move;
@@ -104,34 +104,34 @@ namespace PawFit.Battle
             },
             new MonsterDef
             {
-                Kind = MonsterKind.KingSlime, Name = "Vua Chất Nhờn", Boss = true, Hp = 5f, Atk = 1f, Def = 0.9f, Speed = 0.9f, Size = 0.85f,
-                Interruptible = false, Summon = MonsterKind.Slime, SummonEvery = 10f, SummonCount = 2, SummonCap = 3,
-                Primary = new MonsterAttackDef { Move = MonsterMove.Smash, Range = 0.8f, Radius = 2.2f, Windup = 0.95f, Recover = 0.7f, Cooldown = 2.4f, Power = 4.2f },
+                Kind = MonsterKind.KingSlime, Name = "Vua Chất Nhờn", Boss = true, Hp = 3.3f, Atk = 1f, Def = 0.9f, Speed = 0.9f, Size = 0.85f,
+                Interruptible = false, Summon = MonsterKind.Slime, SummonEvery = 11f, SummonCount = 2, SummonCap = 3,
+                Primary = new MonsterAttackDef { Move = MonsterMove.Smash, Range = 0.8f, Radius = 1.9f, Windup = 1.05f, Recover = 0.9f, Cooldown = 2.8f, Power = 3.8f },
             },
             new MonsterDef
             {
-                Kind = MonsterKind.MushroomKing, Name = "Chúa Nấm", Boss = true, Hp = 4.8f, Atk = 1f, Def = 1f, Speed = 0.7f, Size = 0.8f, KeepDistance = 4f,
+                Kind = MonsterKind.MushroomKing, Name = "Chúa Nấm", Boss = true, Hp = 3.2f, Atk = 1f, Def = 1f, Speed = 0.7f, Size = 0.8f, KeepDistance = 4f,
                 Interruptible = false, Summon = MonsterKind.Mushroom, SummonEvery = 12f, SummonCount = 1, SummonCap = 2,
                 Primary = new MonsterAttackDef { Move = MonsterMove.Ranged, Range = 6f, Windup = 0.8f, Recover = 0.5f, Cooldown = 3f, Power = 2.8f, ShotSpeed = 5.5f, Shots = 3, ShotGap = 0.3f },
                 Secondary = new MonsterAttackDef { Move = MonsterMove.Smash, Range = 0.7f, Radius = 2f, Windup = 0.85f, Recover = 0.6f, Cooldown = 2f, Power = 3.8f },
             },
             new MonsterDef
             {
-                Kind = MonsterKind.StoneGolem, Name = "Người Đá Sương", Boss = true, Hp = 5.6f, Atk = 1f, Def = 1.3f, Speed = 0.6f, Size = 0.9f,
+                Kind = MonsterKind.StoneGolem, Name = "Người Đá Sương", Boss = true, Hp = 3.7f, Atk = 1f, Def = 1.3f, Speed = 0.6f, Size = 0.9f,
                 Interruptible = false,
                 Primary = new MonsterAttackDef { Move = MonsterMove.Smash, Range = 0.9f, Radius = 2.6f, Windup = 1.1f, Recover = 0.8f, Cooldown = 2.6f, Power = 4.6f },
                 Secondary = new MonsterAttackDef { Move = MonsterMove.Ranged, Range = 7f, Windup = 0.9f, Recover = 0.6f, Cooldown = 3.2f, Power = 3.2f, ShotSpeed = 6f, LowShot = true },
             },
             new MonsterDef
             {
-                Kind = MonsterKind.BoarChief, Name = "Heo Lửa Đầu Đàn", Boss = true, Hp = 5f, Atk = 1f, Def = 1.1f, Speed = 1f, Size = 0.85f,
+                Kind = MonsterKind.BoarChief, Name = "Heo Lửa Đầu Đàn", Boss = true, Hp = 3.3f, Atk = 1f, Def = 1.1f, Speed = 1f, Size = 0.85f,
                 Interruptible = false, Summon = MonsterKind.Boar, SummonEvery = 14f, SummonCount = 1, SummonCap = 1,
                 Primary = new MonsterAttackDef { Move = MonsterMove.Charge, Range = 7f, Windup = 0.8f, Recover = 1.2f, Cooldown = 2.6f, Power = 4.6f, ChargeSpeed = 8.5f },
                 Secondary = new MonsterAttackDef { Move = MonsterMove.Smash, Range = 0.8f, Radius = 2.1f, Windup = 0.9f, Recover = 0.6f, Cooldown = 2.2f, Power = 4f },
             },
             new MonsterDef
             {
-                Kind = MonsterKind.CrystalGolem, Name = "Người Đá Pha Lê", Boss = true, Hp = 5.6f, Atk = 1f, Def = 1.3f, Speed = 0.7f, Size = 0.9f,
+                Kind = MonsterKind.CrystalGolem, Name = "Người Đá Pha Lê", Boss = true, Hp = 3.7f, Atk = 1f, Def = 1.3f, Speed = 0.7f, Size = 0.9f,
                 Interruptible = false, Summon = MonsterKind.Bat, SummonEvery = 11f, SummonCount = 2, SummonCap = 3,
                 Primary = new MonsterAttackDef { Move = MonsterMove.Smash, Range = 0.9f, Radius = 2.4f, Windup = 1f, Recover = 0.7f, Cooldown = 2.4f, Power = 4.6f },
                 Secondary = new MonsterAttackDef { Move = MonsterMove.Ranged, Range = 6.5f, Windup = 0.8f, Recover = 0.5f, Cooldown = 3f, Power = 3f, ShotSpeed = 6.5f, Shots = 2, ShotGap = 0.35f },
@@ -143,81 +143,65 @@ namespace PawFit.Battle
         public static IReadOnlyList<MonsterDef> All => Defs;
     }
 
-    /// <summary>Số liệu Săn quái — GDD G21 (chỉnh ở đây, không phải sửa code).</summary>
+    /// <summary>
+    /// Số liệu Săn quái kiểu mới (Phase 11.3, GDD G21b) — chỉnh ở đây, không phải sửa code.
+    /// Bãi rừng tròn nhìn từ trên xuống: kéo để chạy, đứng yên thì bé tự đánh; quái báo trước vùng đỏ rồi mới đánh.
+    /// </summary>
     public sealed class HuntConfig
     {
         public float TickSeconds = 1f / 30f;
 
-        /// <summary>Lối đánh là 1 dải ngang: quái đi vào từ ±(ArenaHalf + 0,5), bé chạy trong ±HunterHalf (m).</summary>
-        public float ArenaHalf = 8f;
-        public float HunterHalf = 7.8f;
+        /// <summary>Bán kính bãi rừng (m). Quái đi vào từ ngoài mép.</summary>
+        public float ArenaRadius = 6f;
         public float HunterSize = 0.4f;
 
         /// <summary>Máu bé khi săn = HP chỉ số × bấy nhiêu (đánh nhiều quái nên dày máu hơn trận 1-1).</summary>
         public float HunterHpScale = 1.4f;
 
-        /// <summary>Chạm = bé lao tới quái gần nhất (hoặc con được chạm) đánh 1 đòn: tầm với, tốc độ lao, lúc đòn trúng, đòn dài bao lâu.</summary>
-        public float StrikeReach = 0.55f;
-        public float ApproachSpeed = 8f;
-        public float StrikeHitTime = 0.1f;
-        public float StrikeTime = 0.22f;
-        public float StrikePower = 1f;
+        /// <summary>Tốc độ chạy (m/s) khi kéo hết cỡ. Kéo nhẹ dưới StillBelow = đứng yên (tự đánh).</summary>
+        public float MoveSpeed = 3.4f;
+        public float StillBelow = 0.15f;
 
-        /// <summary>2 đòn chạm cách nhau ít nhất bấy nhiêu giây (SPD cao thì nhanh hơn chút).</summary>
-        public float StrikeCooldown = 0.32f;
+        /// <summary>Tự cắn khi quái sát bên (mép tới mép ≤ BiteReach). Bé Baby (chưa có chiêu xa) tự lao tới cắn quái trong LungeRange.</summary>
+        public float BiteReach = 0.55f;
+        public float BitePower = 1.3f;
+        public float BiteCooldown = 0.38f;
+        public float BiteHitTime = 0.1f;
+        public float LungeRange = 2.6f;
+        public float LungeSpeed = 7.5f;
+        public float LungeMaxTime = 0.45f;
 
-        /// <summary>Đánh trúng liên tục (cách nhau ≤ ComboWindow giây) thì mạnh dần: mỗi bậc +ComboStep, tối đa ComboMax bậc.</summary>
-        public float ComboWindow = 1.6f;
-        public float ComboStep = 0.06f;
-        public int ComboMax = 8;
+        /// <summary>Từ Child: đứng yên thì tự bắn đạn hệ vào quái gần nhất trong tầm.</summary>
+        public float BoltRange = 5.6f;
+        public float BoltCooldown = 0.6f;
+
         public float CritMultiplier = 1.6f;
 
-        /// <summary>Vuốt lên = đập đất: trúng mọi quái trong bán kính, đẩy lùi + choáng.</summary>
-        public float SlamTime = 0.4f;
-        public float SlamHitTime = 0.32f;
-        public float SlamRadius = 2.4f;
-        public float SlamPower = 1.4f;
-        public float SlamKnockback = 1.6f;
-        public float SlamStun = 0.7f;
-        public float SlamCooldown = 5f;
+        /// <summary>Bị trúng đòn: khựng (không tự đánh) + không bị trúng thêm trong bấy nhiêu giây (tránh bị dồn chết 1 lúc).</summary>
+        public float HurtTime = 0.2f;
+        public float InvulnAfterHurt = 0.55f;
 
-        /// <summary>Vuốt xuống = đỡ: đỡ trúng bị trừ GuardTakes phần sát thương; đỡ sát lúc bị đánh (≤ PerfectWindow giây) = phản đòn.</summary>
-        public float GuardTime = 0.45f;
-        public float PerfectWindow = 0.22f;
-        public float GuardTakes = 0.25f;
-        public float CounterPower = 0.9f;
-        public float CounterStun = 1f;
-        public float GuardCooldown = 0.5f;
-
-        /// <summary>Vuốt ngang = lướt: lướt nhanh 1 đoạn, không bị đánh trúng lúc lướt, lướt xuyên quái thì gây sát thương.</summary>
-        public float DashDistance = 3.2f;
-        public float DashTime = 0.22f;
-        public float DashPower = 0.5f;
-        public float DashCooldown = 1.1f;
-
-        /// <summary>Nộ đầy (vuốt Z) = tuyệt chiêu trúng mọi quái + choáng.</summary>
+        /// <summary>Nộ (cho Tuyệt chiêu từ Adult).</summary>
         public float RageMax = 100f;
-        public float RageOnHit = 5f;
+        public float RageOnHit = 2.5f;
         public float RageOnKill = 6f;
-        public float RageOnHurt = 10f;
-        public float RagePerfectGuard = 20f;
-        public float UltimateTime = 0.8f;
-        public float UltimateHitTime = 0.5f;
-        public float UltimatePower = 3f;
-        public float UltimateStun = 1.5f;
+        public float RageOnHurt = 8f;
+        public float RageOnDodge = 4f;
 
-        /// <summary>Bị đánh trúng (không đỡ) thì khựng bấy nhiêu giây.</summary>
-        public float HurtTime = 0.25f;
+        /// <summary>Vùng đỏ báo đòn: cắn = vòng nhỏ trước mặt quái; bắn = vệt; lao húc = vệt rộng bằng thân.</summary>
+        public float MeleeZone = 0.7f;
+        public float ShotWidth = 0.6f;
+        public float ShotRadius = 0.28f;
 
-        /// <summary>Lệnh vuốt / chạm lúc bé đang bận được giữ lại bấy nhiêu giây rồi làm ngay khi rảnh.</summary>
-        public float InputBuffer = 0.3f;
+        /// <summary>Đòn trượt mà bé đứng sát vùng đỏ (cách mép ≤ DodgeNear) => tính 1 lần né (điểm Tốc độ + Nộ).</summary>
+        public float DodgeNear = 1.2f;
 
-        /// <summary>
-        /// Quái nhỏ bị đánh trúng lúc mới lấy đà (còn hơn InterruptBefore phần thời gian lấy đà) thì khựng, chờ InterruptCooldown giây
-        /// mới lấy đà lại. Sát lúc ra đòn thì đánh không cắt được nữa: phải đỡ / lướt (đập đất / tuyệt chiêu / phản đòn thì luôn cắt được).
-        /// </summary>
+        /// <summary>Bé đánh trúng quái nhỏ đang mới lấy đà (còn hơn bấy nhiêu phần) thì quái khựng, mất đòn.</summary>
         public float InterruptBefore = 0.5f;
         public float InterruptCooldown = 0.7f;
+
+        /// <summary>Quái bị làm chậm: đi + lấy đà chậm còn bấy nhiêu phần.</summary>
+        public float SlowFactor = 0.6f;
 
         /// <summary>Trùm còn dưới bấy nhiêu phần máu thì nổi giận: lấy đà nhanh hơn, ít nghỉ hơn, đi nhanh hơn.</summary>
         public float EnrageBelow = 0.5f;
@@ -232,14 +216,14 @@ namespace PawFit.Battle
         /// <summary>An toàn: quá bấy nhiêu giây mà chưa xong thì tính thua.</summary>
         public float MaxSeconds = 300f;
 
-        /// <summary>Điểm tập mỗi lần săn: mỗi quái hạ được + Sức mạnh, mỗi lần đỡ sát lúc / lướt né + Tốc độ (có trần mỗi lần săn).</summary>
+        /// <summary>Điểm tập mỗi lần săn: mỗi quái hạ được + Sức mạnh, mỗi lần né sát vùng đỏ + Tốc độ (có trần mỗi lần săn).</summary>
         public float KillStrength = 0.4f;
         public float MaxStrengthPoints = 6f;
         public float DodgeSpeed = 0.5f;
         public float MaxSpeedPoints = 4f;
     }
 
-    /// <summary>1 con quái xuất hiện: loại, bên nào (+1 phải, -1 trái), chờ bao giây sau con trước.</summary>
+    /// <summary>1 con quái xuất hiện: loại, phía nào của bãi (+1 bên phải, -1 bên trái), chờ bao giây sau con trước.</summary>
     public struct HuntSpawn
     {
         public MonsterKind Kind;

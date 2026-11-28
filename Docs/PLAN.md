@@ -58,7 +58,8 @@ Game nuôi thú ảo 3D (cảm hứng Tamagotchi): 1 người = 1 thú, chết v
 | 10.3 | Săn quái rơi hạt giống, sổ tay quái rừng (thưởng Coin theo mốc), nhiệm vụ ngày "hạ 8 quái" + "thu hoạch rau" (GDD G25) | ✅ Như trên |
 | 11.1 | Chiêu theo hệ (5 hệ × V cấp 1/2, thế thủ, Z cấp 1/2), mở dần theo tiến hóa; máy chủ dựng cùng bộ chiêu, trận khớp từng bit (GDD G26) | ✅ |
 | 11.2 | Hiệu ứng chiêu PvP: hạt sáng + Bloom (1 lần vẽ), mỗi chiêu 1 kiểu riêng, giáp thép trên thân, khiên theo hệ, trạng thái cháy / chậm / choáng, ô chiêu trên HUD, âm thanh theo hệ (GDD G26b) | ✅ Chờ bạn xem trên điện thoại |
-| 11.3–11.4 | Săn quái làm lại: bãi rừng nhìn từ trên, kéo để chạy né vùng đỏ, đứng yên bé tự đánh, nút chiêu hệ theo giai đoạn | 🔄 Đang làm |
+| 11.3–11.4 | Săn quái làm lại: màn dọc, bãi rừng nhìn từ trên, kéo để chạy né vùng đỏ, thả tay bé tự đánh, 3 nút chiêu theo hệ mở dần theo tiến hóa (GDD G21b) | ✅ Chờ bạn thử trên điện thoại |
+| 12 | Trải nghiệm nuôi thú cho người thích chăm sóc, không cần đánh nhau | 🔄 Đang làm |
 
 ## Kiến trúc thư mục
 
