@@ -322,6 +322,7 @@ namespace PawFit.Server
             var players = new NetPlayer[2];
             var stats = new FighterStats[2];
             var learned = new bool[2][];
+            var kits = new BattleKit[2];   // bộ chiêu theo hệ + giai đoạn (Phase 11): đúng Stage / Form gửi trong NetPlayer
             var bots = new BotConfig[2];
 
             void PlaceHuman(int side, Seat seat, MatchTicket t)
@@ -333,6 +334,7 @@ namespace PawFit.Server
                 };
                 stats[side] = t.Stats;
                 learned[side] = BotPlayers.Learned(t.LearnedMask);
+                kits[side] = BattleKit.For(players[side].Stage, players[side].Form);
                 room.Seats[side] = seat;
                 room.Ids[side] = t.PlayerId;
                 room.EloBefore[side] = t.Elo;
@@ -354,13 +356,14 @@ namespace PawFit.Server
                 };
                 stats[other] = ghost.Stats;
                 learned[other] = BotPlayers.Learned(ghost.LearnedMask);
+                kits[other] = BattleKit.For(players[other].Stage, players[other].Form);
                 bots[other] = BotPlayers.BotFor(ghost);
                 room.Ids[other] = ghost.PlayerId;
                 room.EloBefore[other] = ghost.Elo;
                 room.Ready[other] = true;   // người chơi ảo luôn sẵn sàng
             }
             room.Match = new ServerMatch(stats[0], stats[1], learned[0], learned[1], seed,
-                                         new BattleConfig { DurationSeconds = _opt.BattleSeconds }, bots[0], bots[1]);
+                                         new BattleConfig { DurationSeconds = _opt.BattleSeconds }, bots[0], bots[1], kits[0], kits[1]);
             _rooms.Add(room);
             var found = new FoundMsg
             {

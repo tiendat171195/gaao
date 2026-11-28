@@ -165,15 +165,19 @@ namespace PawFit.Battle
         private SwipeKind PickMove(BattleSimulation sim, Fighter me)
         {
             // đầy Nộ (trận thật) thì có xác suất xả Tuyệt chiêu; Huấn luyện không tích Nộ nên hình nộm không dùng
-            if (sim.Config.UltimateNeedsRage && me.Rage >= sim.Config.RageMax - 1e-3f && _cfg.UltimateChance != null &&
+            // chiêu chưa mở (bé còn nhỏ, Phase 11) thì không dùng
+            if (sim.Config.UltimateNeedsRage && me.Specs[3] != null && me.Rage >= sim.Config.RageMax - 1e-3f && _cfg.UltimateChance != null &&
                 _rng.NextDouble() < _cfg.UltimateChance[Math.Min(_lv, _cfg.UltimateChance.Length - 1)])
                 return SwipeKind.Z;
             float[] w = _cfg.MoveWeights[_lv];
+            bool special = me.Specs[2] != null;
             float total = 0f;
-            foreach (float x in w) total += x;
+            for (int i = 0; i < w.Length && i < 3; i++)
+                if (i < 2 || special) total += w[i];
             float r = (float)_rng.NextDouble() * total;
             for (int i = 0; i < w.Length && i < 3; i++)
             {
+                if (i == 2 && !special) continue;
                 if (r < w[i]) return i == 0 ? SwipeKind.Horizontal : i == 1 ? SwipeKind.Up : SwipeKind.V;
                 r -= w[i];
             }

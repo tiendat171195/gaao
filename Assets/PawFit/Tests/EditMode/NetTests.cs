@@ -44,8 +44,9 @@ namespace PawFit.Tests
                 DurationMs = durationMs,
                 Players = new[]
                 {
-                    new NetPlayer { PlayerId = "pA", Name = "A", PetName = "Mun", Stats = NetStats.From(a), LearnedMask = maskA },
-                    new NetPlayer { PlayerId = "pB", Name = "B", PetName = "Bơ", Stats = NetStats.From(b), LearnedMask = maskB },
+                    // Stage 4 + Form 0 = BattleKit.Classic (luật cũ) — đúng như ServerMatch không truyền bộ chiêu
+                    new NetPlayer { PlayerId = "pA", Name = "A", PetName = "Mun", Stats = NetStats.From(a), LearnedMask = maskA, Stage = 4 },
+                    new NetPlayer { PlayerId = "pB", Name = "B", PetName = "Bơ", Stats = NetStats.From(b), LearnedMask = maskB, Stage = 4 },
                 },
             };
 

@@ -24,11 +24,12 @@ namespace PawFit.Online
 
         /// <param name="botA">Người chơi ảo điều khiển bên 0 (null = người thật).</param>
         /// <param name="botB">Người chơi ảo điều khiển bên 1.</param>
+        /// <param name="kitA">Bộ chiêu bên 0 / 1 (Phase 11) = BattleKit.For(NetPlayer.Stage, NetPlayer.Form) đã gửi cho 2 máy. null = luật cũ.</param>
         public ServerMatch(FighterStats a, FighterStats b, bool[] learnedA, bool[] learnedB, ulong seed,
-                           BattleConfig cfg = null, BotConfig botA = null, BotConfig botB = null)
+                           BattleConfig cfg = null, BotConfig botA = null, BotConfig botB = null, BattleKit? kitA = null, BattleKit? kitB = null)
         {
             Seed = seed;
-            Sim = new BattleSimulation(a, b, cfg ?? new BattleConfig(), seed, learnedA, learnedB);
+            Sim = new BattleSimulation(a, b, cfg ?? new BattleConfig(), seed, learnedA, learnedB, 0, kitA, kitB);
             if (botA != null) _bots[0] = new BattleBot(0, BotLevel.Normal, seed * 7 + 3, botA);
             if (botB != null) _bots[1] = new BattleBot(1, BotLevel.Normal, seed * 7 + 3, botB);
         }

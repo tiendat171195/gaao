@@ -20,6 +20,7 @@ namespace PawFit.Online
         private readonly Queue<HpCheck> _hp = new Queue<HpCheck>();
         private readonly FighterStats[] _stats = new FighterStats[2];
         private readonly bool[][] _learned = new bool[2][];
+        private readonly BattleKit[] _kits = new BattleKit[2];
 
         /// <param name="ready">Báo máy chủ màn đấu đã sẵn sàng.</param>
         /// <param name="swipe">Gửi 1 nét vuốt lên máy chủ.</param>
@@ -39,6 +40,7 @@ namespace PawFit.Online
                 NetPlayer p = m.Players[i];
                 _stats[i] = p.Stats != null ? p.Stats.ToStats() : new FighterStats(1f, 0f, 0f, 0f, 0f);
                 _learned[i] = BotPlayers.Learned(p.LearnedMask);
+                _kits[i] = BattleKit.For(p.Stage, p.Form);   // máy chủ dựng bộ chiêu từ đúng 2 số này
             }
         }
 
@@ -49,6 +51,7 @@ namespace PawFit.Online
 
         public FighterStats StatsOf(int serverSide) => _stats[serverSide == 1 ? 1 : 0];
         public bool[] LearnedOf(int serverSide) => (bool[])_learned[serverSide == 1 ? 1 : 0].Clone();
+        public BattleKit KitOf(int serverSide) => _kits[serverSide == 1 ? 1 : 0];
 
         public bool Started { get; private set; }
         public int ConfirmedTicks { get; private set; }

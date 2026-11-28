@@ -105,8 +105,15 @@ namespace PawFit.Battle
     /// <summary>
     /// Queued = nét vuốt được giữ trong bộ đệm (sắp ra đòn); RageFull = thanh Nộ vừa đầy;
     /// RageLow = vuốt Z lúc chưa đầy Nộ (không ra đòn, không bị phạt).
+    /// Phase 11 (chiêu theo hệ): Locked = vuốt chiêu chưa mở (bé chưa lớn tới); Burn = bị đốt (Damage = máu mất trong ~0,5 giây);
+    /// Healed (Damage = máu hồi); Stunned / Slowed / Armored / Evaded / Reflected / RageDrained = tác dụng của chiêu / thế thủ hệ.
+    /// Side của các tác dụng = bên nhận tác dụng (bị đốt, được hồi, có giáp...), riêng Reflected = bên dội lại.
     /// </summary>
-    public enum BattleEventKind { AttackStarted, Hit, Blocked, Countered, Interrupted, WrongSwipe, Guard, KO, TimeUp, Queued, RageFull, RageLow }
+    public enum BattleEventKind
+    {
+        AttackStarted, Hit, Blocked, Countered, Interrupted, WrongSwipe, Guard, KO, TimeUp, Queued, RageFull, RageLow,
+        Locked, Burn, Healed, Stunned, Slowed, Armored, Evaded, Reflected, RageDrained,
+    }
 
     /// <summary>Chuyện vừa xảy ra trong trận (View chạy hoạt cảnh theo đây).</summary>
     public struct BattleEvent
@@ -123,6 +130,9 @@ namespace PawFit.Battle
 
         /// <summary>Hit / Countered: combo của bên gây ra sau đòn này (1 = đòn đầu, từ 2 là đang nối combo).</summary>
         public int Combo;
+
+        /// <summary>Chiêu nhiều đòn (phun lửa, phân thân...): đây là đòn thứ mấy (0 = đòn đầu).</summary>
+        public int Index;
     }
 
     public enum BattleOutcome { Ongoing, Win0, Win1, Draw }
@@ -132,6 +142,24 @@ namespace PawFit.Battle
     {
         public FighterStats Stats;
         public float Hp;
+
+        /// <summary>Bộ chiêu (hệ + giai đoạn, Phase 11) + số liệu 4 chiêu đã tính sẵn (0 Nhanh, 1 Mạnh, 2 V, 3 Z; null = chưa mở) + thế đỡ.</summary>
+        public BattleKit Kit;
+        public readonly SkillSpec[] Specs = new SkillSpec[4];
+        public GuardSpec Guard;
+
+        /// <summary>Chiêu đang ra (từ lúc lấy đà tới đòn cuối). Chiêu nhiều đòn: Channeling = đang ra các đòn sau, còn ChainLeft đòn.</summary>
+        public SkillSpec Active;
+        public bool Channeling;
+        public int ChainLeft, ChainIndex;
+        public float ChainTimer;
+
+        /// <summary>Đang bị đốt (còn bao lâu, mất bao nhiêu máu / giây, do bên nào đốt) — đốt không đỡ được.</summary>
+        public float BurnLeft, BurnDps, BurnShown, BurnTimer;
+        public int BurnBy;
+
+        /// <summary>Đang bị làm chậm (lấy đà + hồi chiêu ×1,25). Đang có giáp: mỗi đòn chỉ mất ArmorFactor sát thương.</summary>
+        public float SlowLeft, ArmorLeft, ArmorFactor = 1f;
         public readonly bool[] Learned = new bool[4];
         public float Cooldown;
 
@@ -160,17 +188,32 @@ namespace PawFit.Battle
         public float BufferLeft;
 
         public float HpPercent => Stats.Hp > 0 ? Math.Max(0f, Hp) / Stats.Hp : 0f;
-        public bool CanAct => Open <= 0f && !WindingUp && Hp > 0f;
+        public bool CanAct => Open <= 0f && !WindingUp && !Channeling && Hp > 0f;
+
+        /// <summary>Đang ra chiêu (lấy đà hoặc đang ra các đòn sau của chiêu nhiều đòn).</summary>
+        public bool Attacking => WindingUp || Channeling;
     }
 
     /// <summary>
     /// Mô phỏng trận đấu (C# thuần, có seed => chạy lại ra đúng kết quả; máy chủ PvP chạy đúng code này):
     /// vuốt -> vung đòn -> trúng / bị đỡ / bị phản đòn; hồi chiêu 0,6s; vuốt lúc còn bận thì giữ lại (bộ đệm 0,35s);
     /// vuốt sai hở 0,5s; trúng liên tiếp thành combo (+10% mỗi bậc); Tuyệt chiêu cần đầy Nộ; hết 90 giây so %HP.
-    /// Damage = ATK × hệ số chiêu × hệ số vuốt × hệ số combo × 100 / (100 + DEF); chí mạng ×1.5 (G9).
+    /// Damage = ATK × sức chiêu × hệ số vuốt × hệ số combo × 100 / (100 + DEF); chí mạng ×1.5 (G9).
+    /// Phase 11: mỗi bên mang 1 <see cref="BattleKit"/> (hệ + giai đoạn): chiêu V / Z mở theo tiến hóa, chiêu V / Z / thế đỡ
+    /// mang tác dụng của hệ (đốt, làm chậm, choáng, giáp, hồi máu, hút máu, xuyên giáp, nhiều đòn...). Không truyền bộ chiêu
+    /// thì dùng <see cref="BattleKit.Classic"/> = đúng luật cũ.
     /// </summary>
     public sealed class BattleSimulation
     {
+        /// <summary>Bị làm chậm: lấy đà + hồi chiêu dài hơn bấy nhiêu lần.</summary>
+        public const float SlowFactor = 1.25f;
+
+        /// <summary>Bị hất văng: phải chờ thêm ít nhất bấy nhiêu giây mới ra đòn được.</summary>
+        public const float KnockbackDelay = 0.35f;
+
+        /// <summary>Báo máu mất vì bị đốt mỗi bấy nhiêu giây (gộp lại cho đỡ rối chữ).</summary>
+        public const float BurnReportSeconds = 0.5f;
+
         private readonly BattleConfig _cfg;
         private readonly IRandom _rng;
         private readonly int _tieFirst;
@@ -180,13 +223,19 @@ namespace PawFit.Battle
         /// PvP qua máy chủ: máy nào cũng đứng bên 0 trên màn hình của mình, nên máy của bên 1 (theo máy chủ) đặt 1
         /// để thứ tự tính giống hệt máy chủ.
         /// </param>
+        /// <param name="kitA">Bộ chiêu bên 0 / bên 1 (Phase 11). null = <see cref="BattleKit.Classic"/> (luật cũ, không hệ, mở hết).</param>
         public BattleSimulation(FighterStats a, FighterStats b, BattleConfig cfg = null, ulong seed = 1,
-                                bool[] learnedA = null, bool[] learnedB = null, int tieFirst = 0)
+                                bool[] learnedA = null, bool[] learnedB = null, int tieFirst = 0,
+                                BattleKit? kitA = null, BattleKit? kitB = null)
         {
             _cfg = cfg ?? new BattleConfig();
             _rng = new SeededRandom(seed, 91UL);
             _tieFirst = tieFirst == 1 ? 1 : 0;
-            Fighters = new[] { NewFighter(a, learnedA, _cfg.HpScale), NewFighter(b, learnedB, _cfg.HpScale) };
+            Fighters = new[]
+            {
+                NewFighter(a, learnedA, kitA ?? BattleKit.Classic, _cfg),
+                NewFighter(b, learnedB, kitB ?? BattleKit.Classic, _cfg),
+            };
             // SPD quyết định ai đánh trước: bên chậm hơn chờ 1 chút mới được ra đòn đầu
             if (a.Spd > b.Spd) Fighters[1].Cooldown = _cfg.FirstMoveDelaySeconds;
             else if (b.Spd > a.Spd) Fighters[0].Cooldown = _cfg.FirstMoveDelaySeconds;
@@ -199,13 +248,40 @@ namespace PawFit.Battle
         public BattleOutcome Outcome { get; private set; } = BattleOutcome.Ongoing;
         public bool IsOver => Outcome != BattleOutcome.Ongoing;
 
-        private static Fighter NewFighter(FighterStats s, bool[] learned, float hpScale)
+        public BattleKit KitOf(int side) => Fighters[side].Kit;
+
+        /// <summary>Số liệu chiêu `move` của bên này (null = chưa mở).</summary>
+        public SkillSpec SpecOf(int side, MoveKind move) => Fighters[side].Specs[(int)move];
+
+        private static Fighter NewFighter(FighterStats s, bool[] learned, BattleKit kit, BattleConfig cfg)
         {
-            s.Hp *= hpScale > 0f ? hpScale : 1f;   // máu trong trận (Stats.Hp cũng đổi theo => %HP đúng)
-            var f = new Fighter { Stats = s, Hp = s.Hp };
+            s.Hp *= cfg.HpScale > 0f ? cfg.HpScale : 1f;   // máu trong trận (Stats.Hp cũng đổi theo => %HP đúng)
+            var f = new Fighter { Stats = s, Hp = s.Hp, Kit = kit };
             for (int i = 0; i < 4; i++) f.Learned[i] = learned == null || (i < learned.Length && learned[i]);
+            f.Specs[0] = Basic(cfg, MoveKind.Quick, "Cắn");
+            f.Specs[1] = Basic(cfg, MoveKind.Heavy, "Húc");
+            if (kit.Element == BattleElement.None)   // không hệ: chiêu V / Z theo số trong BattleConfig (luật cũ)
+            {
+                f.Specs[2] = kit.HasSpecial ? Basic(cfg, MoveKind.Special, "Chiêu riêng") : null;
+                f.Specs[3] = kit.HasUltimate ? Basic(cfg, MoveKind.Ultimate, "Tuyệt chiêu") : null;
+            }
+            else
+            {
+                f.Specs[2] = ElementSkills.Special(kit.Element, kit.SpecialLevel);
+                f.Specs[3] = ElementSkills.Ultimate(kit.Element, kit.UltimateLevel);
+            }
+            f.Guard = ElementSkills.Guard(kit.Element, kit.ElementGuard);
+            if (!kit.ElementGuard)   // thế đỡ thường theo BattleConfig
+            {
+                f.Guard.Seconds = cfg.GuardSeconds;
+                f.Guard.ParryWindow = cfg.ParryWindowSeconds;
+                f.Guard.BlockFactor = cfg.GuardDamageFactor;
+            }
             return f;
         }
+
+        private static SkillSpec Basic(BattleConfig cfg, MoveKind m, string name) =>
+            new SkillSpec { Name = name, Windup = cfg.WindupSeconds[(int)m], Power = cfg.MoveMultiplier[(int)m] };
 
         public static MoveKind? MoveOf(SwipeKind k)
         {
@@ -219,10 +295,13 @@ namespace PawFit.Battle
             }
         }
 
+        /// <summary>Chiêu này của bên này đã mở chưa (bé đủ lớn chưa).</summary>
+        public bool IsUnlocked(int side, MoveKind move) => Fighters[side].Specs[(int)move] != null;
+
         /// <summary>
         /// 1 bên vuốt. Trả true nếu được nhận: làm ngay, hoặc giữ trong bộ đệm nếu chỉ còn bận ≤ InputBufferSeconds.
-        /// Vuốt sai lúc rảnh => hở 0,5 giây. Vuốt xuống => đỡ. Vuốt Z lúc chưa đầy Nộ => không nhận (báo RageLow).
-        /// Còn lại => vung đòn.
+        /// Vuốt sai lúc rảnh => hở 0,5 giây. Vuốt xuống => đỡ. Vuốt chiêu chưa mở => không nhận (báo Locked, không phạt).
+        /// Vuốt Z lúc chưa đầy Nộ => không nhận (báo RageLow). Còn lại => vung đòn.
         /// </summary>
         public bool Submit(int side, SwipeResult swipe, List<BattleEvent> events = null)
         {
@@ -237,6 +316,12 @@ namespace PawFit.Battle
                 Emit(events, BattleEventKind.WrongSwipe, side, MoveKind.Quick, 0f, false);
                 return true;
             }
+            MoveKind? asked = MoveOf(swipe.Kind);
+            if (asked.HasValue && !IsUnlocked(side, asked.Value))
+            {
+                Emit(events, BattleEventKind.Locked, side, asked.Value, 0f, false);
+                return false;
+            }
             if (swipe.Kind == SwipeKind.Z && !UltimateReady(side))
             {
                 Emit(events, BattleEventKind.RageLow, side, MoveKind.Ultimate, 0f, false);
@@ -247,7 +332,7 @@ namespace PawFit.Battle
             f.HasBuffered = true;   // sắp rảnh: giữ lại, nét sau thay nét trước
             f.Buffered = swipe;
             f.BufferLeft = _cfg.InputBufferSeconds + _cfg.TickSeconds;
-            Emit(events, BattleEventKind.Queued, side, MoveOf(swipe.Kind) ?? MoveKind.Quick, 0f, false);
+            Emit(events, BattleEventKind.Queued, side, asked ?? MoveKind.Quick, 0f, false);
             return true;
         }
 
@@ -261,6 +346,7 @@ namespace PawFit.Battle
         private static float BusyLeft(Fighter f, bool guard)
         {
             float busy = Math.Max(f.Open, f.WindingUp ? Math.Max(0f, f.WindupLeft) : 0f);
+            if (f.Channeling && f.Active != null) busy = Math.Max(busy, Math.Max(0f, f.ChainTimer) + Math.Max(0, f.ChainLeft - 1) * f.Active.HitGap);
             return Math.Max(busy, guard ? f.GuardCooldown : f.Cooldown);
         }
 
@@ -272,25 +358,31 @@ namespace PawFit.Battle
             if (swipe.Kind == SwipeKind.Down)   // đỡ: được cả khi đang hồi chiêu đánh, chỉ không được lúc đang vung đòn
             {
                 if (f.GuardCooldown > 0f) return false;
-                f.GuardLeft = _cfg.GuardSeconds;
+                f.GuardLeft = f.Guard.Seconds;
                 f.GuardAge = 0f;
-                f.GuardCooldown = _cfg.GuardCooldownSeconds;
+                f.GuardCooldown = Math.Max(_cfg.GuardCooldownSeconds, f.Guard.Seconds + 0.1f);
                 f.HasBuffered = false;
                 Emit(events, BattleEventKind.Guard, side, MoveKind.Quick, 0f, false);
                 return true;
             }
             if (f.Cooldown > 0f) return false;   // vừa ra đòn: chưa đánh tiếp được
             MoveKind move = MoveOf(swipe.Kind).Value;
+            SkillSpec spec = f.Specs[(int)move];
+            if (spec == null) return false;
             if (move == MoveKind.Ultimate)
             {
                 if (!UltimateReady(side)) return false;
                 if (_cfg.UltimateNeedsRage) f.Rage = 0f;   // ra Tuyệt chiêu là dùng hết Nộ
             }
+            float slow = f.SlowLeft > 0f ? SlowFactor : 1f;
             f.WindingUp = true;
+            f.Channeling = false;
+            f.Active = spec;
             f.WindupMove = move;
             f.WindupQuality = Math.Max(0.7f, Math.Min(1.3f, swipe.Quality));
-            f.WindupLeft = _cfg.WindupSeconds[(int)move];
-            f.Cooldown = _cfg.CooldownSeconds;
+            f.WindupLeft = spec.Windup * slow;
+            // chiêu nhiều đòn (phun lửa...): hồi chiêu phủ hết các đòn sau
+            f.Cooldown = Math.Max(_cfg.CooldownSeconds, spec.Hits > 1 ? spec.Duration + 0.1f : 0f) * slow;
             f.GuardLeft = 0f;
             f.HasBuffered = false;
             Emit(events, BattleEventKind.AttackStarted, side, move, 0f, false);
@@ -315,23 +407,35 @@ namespace PawFit.Battle
                 f.Cooldown = Math.Max(0f, f.Cooldown - dt);
                 f.GuardCooldown = Math.Max(0f, f.GuardCooldown - dt);
                 f.Open = Math.Max(0f, f.Open - dt);
+                f.SlowLeft = Math.Max(0f, f.SlowLeft - dt);
+                if (f.ArmorLeft > 0f && (f.ArmorLeft -= dt) <= 0f) f.ArmorFactor = 1f;
                 if (f.GuardLeft > 0f)
                 {
                     f.GuardLeft = Math.Max(0f, f.GuardLeft - dt);
                     f.GuardAge += dt;
                 }
                 if (f.ComboLeft > 0f && (f.ComboLeft -= dt) <= 0f) BreakCombo(f);   // quá giờ nối đòn
+                if (f.Channeling && f.Open > 0f) f.Channeling = false;   // bị choáng: thôi các đòn sau
             }
             // đòn trúng cùng lúc: bên SPD cao hơn tính trước (có thể hạ gục trước khi đòn kia kịp trúng)
             float s0 = Fighters[0].Stats.Spd, s1 = Fighters[1].Stats.Spd;
             int first = s1 > s0 ? 1 : s0 > s1 ? 0 : _tieFirst;
+            Burns(dt, first, events);
+            if (IsOver) return;
             for (int k = 0; k < 2 && !IsOver; k++)
             {
                 int side = k == 0 ? first : 1 - first;
                 Fighter f = Fighters[side];
-                if (!f.WindingUp) continue;
-                f.WindupLeft -= dt;
-                if (f.WindupLeft <= 0f) Land(side, events);
+                if (f.WindingUp)
+                {
+                    f.WindupLeft -= dt;
+                    if (f.WindupLeft <= 0f) Land(side, events);
+                }
+                else if (f.Channeling)
+                {
+                    f.ChainTimer -= dt;
+                    if (f.ChainTimer <= 0f) Land(side, events);
+                }
             }
             if (!IsOver && Time >= _cfg.DurationSeconds - 1e-4f)
             {
@@ -341,67 +445,227 @@ namespace PawFit.Battle
             }
         }
 
-        /// <summary>Tính damage 1 đòn (không chí mạng) — public để test + hiện số ở Mode Huấn luyện.</summary>
+        /// <summary>
+        /// Đốt: mất máu đều theo thời gian (không đỡ được), báo gộp mỗi 0,5 giây; cháy hết máu = thua bên đốt.
+        /// Tính theo cùng thứ tự với đòn trúng (`first`) để máy chủ và máy đảo bên khớp nhau cả khi 2 bên cùng cháy hết máu 1 lúc.
+        /// </summary>
+        private void Burns(float dt, int first, List<BattleEvent> events)
+        {
+            for (int k = 0; k < 2 && !IsOver; k++)
+            {
+                int side = k == 0 ? first : 1 - first;
+                Fighter f = Fighters[side];
+                if (f.BurnLeft <= 0f) continue;
+                float d = f.BurnDps * Math.Min(dt, f.BurnLeft);
+                f.BurnLeft = Math.Max(0f, f.BurnLeft - dt);
+                f.Hp -= d;
+                f.BurnShown += d;
+                f.BurnTimer -= dt;
+                if (f.BurnTimer <= 0f || f.BurnLeft <= 0f || f.Hp <= 0f)
+                {
+                    Emit(events, BattleEventKind.Burn, side, MoveKind.Special, f.BurnShown, false);
+                    f.BurnShown = 0f;
+                    f.BurnTimer = BurnReportSeconds;
+                }
+                if (f.BurnLeft <= 0f) f.BurnDps = 0f;
+                CheckKo(f.BurnBy, events);
+            }
+        }
+
+        /// <summary>Tính damage 1 đòn (không chí mạng, chưa nhân giáp) — public để test + hiện số ở Mode Huấn luyện.</summary>
         public float BaseDamage(int attacker, MoveKind move, float quality)
+        {
+            SkillSpec spec = Fighters[attacker].Specs[(int)move] ?? Basic(_cfg, move, "");
+            return HitDamage(attacker, spec, move, quality);
+        }
+
+        private float HitDamage(int attacker, SkillSpec spec, MoveKind move, float quality)
         {
             Fighter a = Fighters[attacker], d = Fighters[1 - attacker];
             float learn = a.Learned[(int)move] ? 1f : _cfg.UnlearnedFactor;
-            return a.Stats.Atk * _cfg.MoveMultiplier[(int)move] * quality * learn * 100f / (100f + Math.Max(0f, d.Stats.Def));
+            float def = Math.Max(0f, d.Stats.Def) * (1f - Clamp01(spec.Pierce));
+            return a.Stats.Atk * spec.Power * quality * learn * 100f / (100f + def);
         }
 
         /// <summary>Hệ số damage theo combo: đòn thứ n của combo được +ComboStep × (n − 1), tối đa ComboMaxSteps bậc.</summary>
         public float ComboFactor(int combo) => 1f + _cfg.ComboStep * Math.Min(Math.Max(0, combo - 1), Math.Max(0, _cfg.ComboMaxSteps));
 
+        /// <summary>1 đòn của chiêu đang ra trúng tới nơi (đòn đầu khi hết lấy đà, các đòn sau khi đang ra chiêu nhiều đòn).</summary>
         private void Land(int side, List<BattleEvent> events)
         {
             Fighter a = Fighters[side], d = Fighters[1 - side];
-            a.WindingUp = false;
+            SkillSpec spec = a.Active ?? a.Specs[(int)a.WindupMove];
             MoveKind move = a.WindupMove;
+            bool firstHit = a.WindingUp;
+            int index = firstHit ? 0 : a.ChainIndex;
+            if (firstHit)
+            {
+                a.WindingUp = false;
+                if (spec.Hits > 1)   // chiêu nhiều đòn: còn các đòn sau, cách nhau HitGap
+                {
+                    a.Channeling = true;
+                    a.ChainLeft = spec.Hits - 1;
+                    a.ChainIndex = 1;
+                    a.ChainTimer = spec.HitGap;
+                }
+            }
+            else
+            {
+                a.ChainLeft--;
+                a.ChainIndex++;
+                if (a.ChainLeft <= 0) a.Channeling = false;
+                else a.ChainTimer += spec.HitGap;
+            }
+            float rageShare = 1f / Math.Max(1, spec.Hits);
+            GuardSpec g = d.Guard;
             if (d.GuardLeft > 0f && d.Open <= 0f)
             {
                 BreakCombo(a);   // bị đỡ / bị phản đòn: mất combo
-                if (d.GuardAge <= _cfg.ParryWindowSeconds + 1e-4f)   // đỡ đúng lúc => phản đòn
+                bool parry = d.GuardAge <= g.ParryWindow + 1e-4f && !spec.Unparryable;
+                if (parry)   // đỡ đúng lúc => phản đòn
                 {
-                    float counter = d.Stats.Atk * _cfg.CounterAtkFactor * 100f / (100f + Math.Max(0f, a.Stats.Def));
+                    bool evade = g.EvadeCounter;   // ẩn mình: né hẳn, đòn phản chắc chắn chí mạng
+                    float counter = d.Stats.Atk * _cfg.CounterAtkFactor * 100f / (100f + Math.Max(0f, a.Stats.Def)) * (evade ? _cfg.CritMultiplier : 1f);
                     a.Hp -= counter;
                     a.Open = _cfg.CounterStunSeconds;
+                    a.Channeling = false;   // bị phản đòn: thôi các đòn sau
                     a.HasBuffered = false;   // bị choáng: bỏ nét đang giữ
                     d.GuardLeft = 0f;
                     int chain = NextCombo(d);   // phản đòn = 1 đòn trúng => đánh tiếp ngay là nối combo
-                    Emit(events, BattleEventKind.Countered, 1 - side, move, counter, false, chain);
+                    if (evade)
+                    {
+                        d.BurnLeft = 0f;   // ẩn vào bóng tối: lửa đang cháy trên người tắt luôn
+                        d.BurnDps = 0f;
+                        Emit(events, BattleEventKind.Evaded, 1 - side, move, 0f, false);
+                    }
+                    Emit(events, BattleEventKind.Countered, 1 - side, move, counter, evade, chain);
+                    GuardEffects(1 - side, spec, move, a.WindupQuality, true, events);
                     AddRage(1 - side, _cfg.RageOnCounter, events);
                     AddRage(side, _cfg.RageOnHurt, events);
                     CheckKo(1 - side, events);
                     return;
                 }
-                float blocked = BaseDamage(side, move, a.WindupQuality) * _cfg.GuardDamageFactor;
+                float raw = HitDamage(side, spec, move, a.WindupQuality);
+                float blocked = raw * g.BlockFactor * d.ArmorFactor;
                 d.Hp -= blocked;
-                Emit(events, BattleEventKind.Blocked, side, move, blocked, false);
-                AddRage(1 - side, _cfg.RageOnBlock, events);
+                Emit(events, BattleEventKind.Blocked, side, move, blocked, false, 0, index);
+                GuardEffects(1 - side, spec, move, a.WindupQuality, false, events);
+                AddRage(1 - side, _cfg.RageOnBlock * rageShare, events);
                 CheckKo(side, events);
+                CheckKo(1 - side, events);
                 return;
             }
-            bool crit = _rng.NextDouble() * 100.0 < a.Stats.Crit;
-            int combo = NextCombo(a);
-            float dmg = BaseDamage(side, move, a.WindupQuality) * ComboFactor(combo) * (crit ? _cfg.CritMultiplier : 1f);
+            bool crit = _rng.NextDouble() * 100.0 < a.Stats.Crit + spec.CritBonus;
+            int combo = firstHit ? NextCombo(a) : KeepCombo(a);   // các đòn sau của chiêu nhiều đòn không đẩy combo lên thêm
+            float baseHit = HitDamage(side, spec, move, a.WindupQuality);
+            float dmg = baseHit * ComboFactor(combo) * (crit ? _cfg.CritMultiplier : 1f) * d.ArmorFactor;
             d.Hp -= dmg;
             BreakCombo(d);   // bị trúng đòn: mất combo
-            Emit(events, BattleEventKind.Hit, side, move, dmg, crit, combo);
-            AddRage(side, _cfg.RageOnHit, events);
-            AddRage(1 - side, _cfg.RageOnHurt, events);
-            bool armored = _cfg.UltimateArmor && d.WindupMove == MoveKind.Ultimate;
-            if (move != MoveKind.Quick && d.WindingUp && !armored)   // đòn mạnh hất tung => cắt đòn đang vung của đối thủ (trừ Tuyệt chiêu)
+            Emit(events, BattleEventKind.Hit, side, move, dmg, crit, combo, index);
+            AddRage(side, _cfg.RageOnHit * rageShare, events);
+            AddRage(1 - side, _cfg.RageOnHurt * rageShare, events);
+            HitEffects(side, spec, move, baseHit, dmg, events);
+            bool armored = (_cfg.UltimateArmor && d.Attacking && d.WindupMove == MoveKind.Ultimate) || (d.Attacking && d.Active != null && d.Active.SuperArmor);
+            if ((move != MoveKind.Quick || spec.Knockback) && d.Attacking && !armored)   // đòn mạnh hất tung => cắt đòn đang vung của đối thủ
             {
                 d.WindingUp = false;
+                d.Channeling = false;
                 Emit(events, BattleEventKind.Interrupted, 1 - side, d.WindupMove, 0f, false);
             }
+            if (spec.Knockback) d.Cooldown = Math.Max(d.Cooldown, KnockbackDelay);
             CheckKo(side, events);
+        }
+
+        /// <summary>Tác dụng kèm theo khi chiêu trúng: đốt, làm chậm, choáng, hồi máu, hút máu, giáp, hút Nộ.</summary>
+        private void HitEffects(int side, SkillSpec spec, MoveKind move, float baseHit, float dealt, List<BattleEvent> events)
+        {
+            Fighter a = Fighters[side], d = Fighters[1 - side];
+            if (spec.BurnSeconds > 0f) Ignite(1 - side, side, spec.BurnSeconds, baseHit * spec.BurnPerSecond, events);
+            if (spec.SlowSeconds > 0f)
+            {
+                bool fresh = d.SlowLeft <= 0f;
+                d.SlowLeft = Math.Max(d.SlowLeft, spec.SlowSeconds);
+                if (fresh) Emit(events, BattleEventKind.Slowed, 1 - side, move, 0f, false);
+            }
+            if (spec.StunSeconds > 0f && d.Hp > 0f)
+            {
+                d.Open = Math.Max(d.Open, spec.StunSeconds);
+                d.WindingUp = false;
+                d.Channeling = false;
+                d.HasBuffered = false;
+                d.GuardLeft = 0f;
+                Emit(events, BattleEventKind.Stunned, 1 - side, move, 0f, false);
+            }
+            if (spec.Heal > 0f) Heal(side, a.Stats.Hp * spec.Heal, events);
+            if (spec.LifeSteal > 0f) Heal(side, dealt * spec.LifeSteal, events);
+            if (spec.ArmorSeconds > 0f) Armor(side, spec.ArmorSeconds, spec.ArmorFactor, move, events);
+            if (spec.DrainRage && d.Rage > 0f)
+            {
+                d.Rage = 0f;
+                Emit(events, BattleEventKind.RageDrained, 1 - side, move, 0f, false);
+            }
+        }
+
+        /// <summary>Thế thủ hệ (Teen trở lên) khi đỡ / phản đòn được: đốt kẻ tấn công, hồi máu, dội sát thương, giáp.</summary>
+        private void GuardEffects(int defender, SkillSpec spec, MoveKind move, float quality, bool parry, List<BattleEvent> events)
+        {
+            Fighter d = Fighters[defender];
+            GuardSpec g = d.Guard;
+            int attacker = 1 - defender;
+            if (g.BurnAttackerSeconds > 0f)
+            {
+                float hit = d.Stats.Atk * 100f / (100f + Math.Max(0f, Fighters[attacker].Stats.Def));
+                Ignite(attacker, defender, g.BurnAttackerSeconds, hit * g.BurnPerSecond, events);
+            }
+            if (g.HealOnBlock > 0f) Heal(defender, d.Stats.Hp * g.HealOnBlock * (parry ? 2f : 1f), events);
+            if (g.Reflect > 0f && !parry)
+            {
+                float back = HitDamage(attacker, spec, move, quality) * g.Reflect;
+                Fighters[attacker].Hp -= back;
+                Emit(events, BattleEventKind.Reflected, defender, move, back, false);
+            }
+            if (g.ArmorAfterSeconds > 0f) Armor(defender, g.ArmorAfterSeconds, g.ArmorAfterFactor, move, events);
+        }
+
+        private void Ignite(int victim, int by, float seconds, float dps, List<BattleEvent> events)
+        {
+            Fighter f = Fighters[victim];
+            if (f.Hp <= 0f || dps <= 0f) return;
+            if (f.BurnLeft <= 0f) f.BurnTimer = BurnReportSeconds;
+            f.BurnLeft = Math.Max(f.BurnLeft, seconds);   // đốt lại: kéo dài, không cộng dồn
+            f.BurnDps = Math.Max(f.BurnDps, dps);
+            f.BurnBy = by;
+        }
+
+        private void Heal(int side, float amount, List<BattleEvent> events)
+        {
+            Fighter f = Fighters[side];
+            if (amount <= 0f || f.Hp <= 0f) return;
+            float before = f.Hp;
+            f.Hp = Math.Min(f.Stats.Hp, f.Hp + amount);
+            if (f.Hp > before) Emit(events, BattleEventKind.Healed, side, MoveKind.Quick, f.Hp - before, false);
+        }
+
+        private void Armor(int side, float seconds, float factor, MoveKind move, List<BattleEvent> events)
+        {
+            Fighter f = Fighters[side];
+            f.ArmorLeft = Math.Max(f.ArmorLeft, seconds);
+            f.ArmorFactor = Math.Min(f.ArmorFactor, Clamp01(factor));
+            Emit(events, BattleEventKind.Armored, side, move, 0f, false);
         }
 
         /// <summary>Thêm 1 đòn vào combo của `f` (hoặc bắt đầu combo mới nếu đã quá giờ). Trả số đòn của combo.</summary>
         private int NextCombo(Fighter f)
         {
             f.Combo = f.ComboLeft > 0f ? f.Combo + 1 : 1;
+            f.ComboLeft = _cfg.ComboWindowSeconds;
+            return f.Combo;
+        }
+
+        /// <summary>Đòn sau của chiêu nhiều đòn: giữ combo hiện tại (không tăng), chỉ gia hạn thời gian nối đòn.</summary>
+        private int KeepCombo(Fighter f)
+        {
+            if (f.Combo <= 0) f.Combo = 1;
             f.ComboLeft = _cfg.ComboWindowSeconds;
             return f.Combo;
         }
@@ -423,6 +687,7 @@ namespace PawFit.Battle
 
         private void CheckKo(int winner, List<BattleEvent> events)
         {
+            if (IsOver) return;
             Fighter loser = Fighters[1 - winner];
             if (loser.Hp > 0f) return;
             loser.Hp = 0f;
@@ -430,9 +695,11 @@ namespace PawFit.Battle
             Emit(events, BattleEventKind.KO, winner, MoveKind.Quick, 0f, false);
         }
 
-        private void Emit(List<BattleEvent> events, BattleEventKind kind, int side, MoveKind move, float dmg, bool crit, int combo = 0)
+        private static float Clamp01(float v) => v < 0f ? 0f : v > 1f ? 1f : v;
+
+        private void Emit(List<BattleEvent> events, BattleEventKind kind, int side, MoveKind move, float dmg, bool crit, int combo = 0, int index = 0)
         {
-            events?.Add(new BattleEvent { Kind = kind, Side = side, Move = move, Damage = dmg, Crit = crit, Time = Time, Combo = combo });
+            events?.Add(new BattleEvent { Kind = kind, Side = side, Move = move, Damage = dmg, Crit = crit, Time = Time, Combo = combo, Index = index });
         }
     }
 }

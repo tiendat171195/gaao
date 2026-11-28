@@ -38,6 +38,9 @@ namespace PawFit.Battle
         FighterStats StatsOf(int serverSide);
         bool[] LearnedOf(int serverSide);
 
+        /// <summary>Bộ chiêu (hệ + giai đoạn, Phase 11) của bên đó, dựng từ đúng dữ liệu máy chủ gửi (2 máy + máy chủ giống nhau).</summary>
+        BattleKit KitOf(int serverSide);
+
         /// <summary>Máy chủ đã bắt đầu chạy trận (cả 2 bên đã vào màn đấu, hoặc hết giờ chờ).</summary>
         bool Started { get; }
 

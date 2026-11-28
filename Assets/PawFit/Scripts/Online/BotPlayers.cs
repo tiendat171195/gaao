@@ -57,7 +57,7 @@ namespace PawFit.Online
                 Stats = ScaleToPower(st, power, cfg.Stats),
                 LearnedMask = (1 << learned) - 1,
                 Stage = stage,
-                Form = stage >= EvolutionStage.Teen ? lean : AdultForm.None,
+                Form = stage >= EvolutionStage.Child ? lean : AdultForm.None,   // từ Child đã có chiêu hệ (Phase 11)
                 Accessory = accessory,
                 Style = style,
                 Skill = Clamp01((elo - 850f) / 900f + skillJitter),
@@ -77,6 +77,7 @@ namespace PawFit.Online
             Name = o.PetName,
             Stats = o.Stats,
             Learned = Learned(o.LearnedMask),
+            Kit = BattleKit.For((int)o.Stage, (int)o.Form),
             Bot = o.IsGhost ? BotFor(o) : null,
         };
 

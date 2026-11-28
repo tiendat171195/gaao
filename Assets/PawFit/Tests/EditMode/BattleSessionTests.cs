@@ -34,6 +34,15 @@ namespace PawFit.Tests
 
         private BattleSession Training() => new BattleSession(BattleMode.Training, BotLevel.Easy, _pets, _evo, 5);
 
+        /// <summary>Cho bé lớn tới `days` ngày tuổi (mỗi bước mô phỏng lên tối đa 1 giai đoạn: chạy 2 giờ cho chắc).</summary>
+        private void GrowTo(double days)
+        {
+            _pets.AgeForDebug(days - _pets.Current.AgeDays(_time.UtcNow));
+            _time.Advance(TimeSpan.FromHours(2));
+            _pets.Tick();
+            foreach (NeedType t in new[] { NeedType.Satiety, NeedType.Hygiene, NeedType.Energy, NeedType.Mood }) _pets.SetNeedForDebug(t, 100f);
+        }
+
         [Test]
         public void CanStart_OnlyWhenHealthyAndAwake()
         {
@@ -114,11 +123,45 @@ namespace PawFit.Tests
         [Test]
         public void Ultimate_NeedsRage_InRealFight_ButNotInTraining()
         {
+            GrowTo(_cfg.Evolution.AdultAtDays + 0.5);   // Tuyệt chiêu mở từ Adult (Phase 11)
+            Assert.AreEqual(EvolutionStage.Adult, _evo.Stage);
             var fight = new BattleSession(BattleMode.BotFight, BotLevel.Easy, _pets, _evo, 4);
             var ev = new List<BattleEvent>();
             Assert.IsFalse(fight.PlayerSwipe(S(SwipeKind.Z), ev));
             Assert.IsTrue(ev.Exists(e => e.Kind == BattleEventKind.RageLow), "báo chưa đầy Nộ");
             Assert.IsTrue(Training().PlayerSwipe(S(SwipeKind.Z)), "huấn luyện: Z không cần Nộ");
+        }
+
+        [Test]
+        public void SkillsUnlockWithEvolution_BabyOnlyBasic_ChildElementSkill_AdultUltimate()
+        {
+            var baby = new BattleSession(BattleMode.BotFight, BotLevel.Easy, _pets, _evo, 4);
+            var ev = new List<BattleEvent>();
+            Assert.IsFalse(baby.PlayerSwipe(S(SwipeKind.V), ev), "Baby chưa có chiêu hệ");
+            Assert.IsTrue(ev.Exists(e => e.Kind == BattleEventKind.Locked && e.Move == MoveKind.Special));
+            Assert.IsFalse(baby.PlayerSwipe(S(SwipeKind.Z), ev), "Baby chưa có Tuyệt chiêu");
+            Assert.IsTrue(baby.PlayerSwipe(S(SwipeKind.Horizontal)), "cắn / húc / đỡ thì lúc nào cũng có");
+            Assert.AreEqual(0, Training().Lesson, "huấn luyện Baby chỉ dạy chiêu đã mở");
+
+            GrowTo(_cfg.Evolution.ChildAtDays + 0.5);
+            Assert.AreEqual(EvolutionStage.Child, _evo.Stage);
+            BattleKit child = BattleSession.KitOf(_evo);
+            Assert.AreEqual(1, child.SpecialLevel, "Child: chiêu hệ cấp 1");
+            Assert.AreNotEqual(BattleElement.None, child.Element, "hệ = dạng bé đang nghiêng tới");
+            Assert.AreEqual((int)_evo.LeaningForm, (int)child.Element);
+            Assert.IsFalse(child.ElementGuard, "thế thủ hệ chờ tới Teen");
+            Assert.IsFalse(child.HasUltimate);
+            var c = new BattleSession(BattleMode.BotFight, BotLevel.Easy, _pets, _evo, 4);
+            Assert.IsTrue(c.PlayerSwipe(S(SwipeKind.V)), "Child vuốt V ra chiêu hệ");
+            Assert.AreEqual(ElementSkills.Special(child.Element, 1).Name, c.Sim.SpecOf(0, MoveKind.Special).Name);
+
+            GrowTo(_cfg.Evolution.TeenAtDays + 0.5);
+            Assert.IsTrue(BattleSession.KitOf(_evo).ElementGuard, "Teen: thế thủ hệ");
+            GrowTo(_cfg.Evolution.AdultAtDays + 0.5);
+            BattleKit adult = BattleSession.KitOf(_evo);
+            Assert.AreEqual((int)_evo.Form, (int)adult.Element, "Adult: hệ đã chốt");
+            Assert.AreEqual(2, adult.SpecialLevel, "Adult: chiêu riêng cấp 2");
+            Assert.AreEqual(1, adult.UltimateLevel);
         }
 
         [Test]

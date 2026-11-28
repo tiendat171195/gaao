@@ -224,8 +224,8 @@ namespace PawFit.Battle.View
             if (cfg.UltimateNeedsRage)
             {
                 _hud.SetRage(me.Rage / cfg.RageMax, foe.Rage / cfg.RageMax);
-                _player.SetRageAura(sim.UltimateReady(BattleSession.PlayerSide));
-                _dummy.SetRageAura(sim.UltimateReady(BattleSession.BotSide));
+                _player.SetRageAura(sim.UltimateReady(BattleSession.PlayerSide) && sim.IsUnlocked(BattleSession.PlayerSide, MoveKind.Ultimate));
+                _dummy.SetRageAura(sim.UltimateReady(BattleSession.BotSide) && sim.IsUnlocked(BattleSession.BotSide, MoveKind.Ultimate));
             }
             _hud.SetReady(1f - Mathf.Clamp01(sim.AttackReadyIn(BattleSession.PlayerSide) / Mathf.Max(0.01f, cfg.CooldownSeconds)));
             _player.Speed = _dummy.Speed = _session.TimeScale;
@@ -334,6 +334,11 @@ namespace PawFit.Battle.View
         private static readonly Color Gold = new Color(1f, 0.85f, 0.3f);
         private static readonly Color GuardBlue = new Color(0.55f, 0.8f, 1f);
         private static readonly Color RageOrange = new Color(1f, 0.62f, 0.2f);
+        private static readonly Color FireOrange = new Color(1f, 0.45f, 0.12f);
+        private static readonly Color HealGreen = new Color(0.45f, 1f, 0.55f);
+        private static readonly Color WaterBlue = new Color(0.45f, 0.75f, 1f);
+        private static readonly Color SteelGrey = new Color(0.78f, 0.84f, 0.92f);
+        private static readonly Color ShadowPurple = new Color(0.72f, 0.5f, 1f);
 
         private static Color SlashColor(MoveKind m, bool crit) =>
             crit || m == MoveKind.Ultimate ? Gold : m == MoveKind.Heavy ? new Color(1f, 0.6f, 0.25f)
@@ -356,19 +361,31 @@ namespace PawFit.Battle.View
             switch (e.Kind)
             {
                 case BattleEventKind.AttackStarted:   // thấy chuyển động ngay lúc vuốt xong
-                    self.Attack(e.Move, _session.Sim.Config.WindupSeconds[(int)e.Move]);
+                {
+                    SkillSpec spec = _session.Sim.SpecOf(e.Side, e.Move);
+                    float windup = spec != null ? spec.Windup : _session.Sim.Config.WindupSeconds[(int)e.Move];
+                    if (_session.Sim.Fighters[e.Side].SlowLeft > 0f) windup *= BattleSimulation.SlowFactor;   // bị làm chậm: lấy đà lâu hơn
+                    self.Attack(e.Move, windup);
                     Sfx.PlayVaried(e.Move == MoveKind.Quick ? SoundId.WhooshQuick : e.Move == MoveKind.Heavy ? SoundId.WhooshHeavy
                                  : e.Move == MoveKind.Special ? SoundId.WhooshSpecial : SoundId.UltCharge, mine ? 0.55f : 0.4f, 0.06f);
-                    if (e.Move == MoveKind.Special)
-                        FxBurst.Popup(transform, self.Center + Vector3.up * 0.75f, "Chiêu riêng!", new Color(0.75f, 0.9f, 1f), 0.2f);
+                    if (e.Move == MoveKind.Special)   // tên chiêu theo hệ: "Cầu lửa!", "Phun lửa!"...
+                        FxBurst.Popup(transform, self.Center + Vector3.up * 0.75f, (spec != null ? spec.Name : "Chiêu riêng") + "!",
+                                      new Color(0.75f, 0.9f, 1f), 0.2f);
                     else if (e.Move == MoveKind.Ultimate)
                     {
-                        _hud.Big((mine ? "" : "Đối thủ: ") + "TUYỆT CHIÊU!", 1f);
+                        _hud.Big((mine ? "" : "Đối thủ: ") + (spec != null ? spec.Name.ToUpperInvariant() : "TUYỆT CHIÊU") + "!", 1f);
                         FxBurst.Ring(transform, self.Center, RageOrange);
                         FxBurst.Spark(transform, self.Center, RageOrange, 14, 1.6f);
                         SlowMo(0.3f);
                         Shake(0.04f);
                     }
+                    break;
+                }
+                case BattleEventKind.Hit when e.Index > 0:   // đòn sau của chiêu nhiều đòn (phun lửa, phân thân...): nhẹ tay, không khựng / rung lại
+                    other.Flinch(0.35f);
+                    Sfx.PlayVaried(SoundId.HitLight, 0.45f, 0.1f);
+                    FxBurst.Spark(transform, other.Center, e.Crit ? Gold : SlashColor(e.Move, false), 5);
+                    if (e.Crit) FxBurst.Popup(transform, other.Center + Vector3.up * 0.6f, "Chí mạng!", new Color(1f, 0.8f, 0.2f), 0.14f);
                     break;
                 case BattleEventKind.Hit:
                     self.Strike(e.Move != MoveKind.Quick);
@@ -435,9 +452,46 @@ namespace PawFit.Battle.View
                     Shake(0.15f);
                     break;
                 case BattleEventKind.RageFull:
+                    if (!_session.Sim.IsUnlocked(e.Side, MoveKind.Ultimate)) break;   // chưa lên Adult: Nộ chưa dùng được, không báo
                     FxBurst.Spark(transform, self.Center, RageOrange, 12, 1.4f);
                     if (mine) Sfx.Play(SoundId.RageFull, 0.5f);
-                    if (mine) _hud.Hint("Nộ đầy! Vuốt Z để ra Tuyệt chiêu", 2f);
+                    if (mine) _hud.Hint("Nộ đầy! Vuốt Z để ra " + _session.Sim.SpecOf(e.Side, MoveKind.Ultimate).Name, 2f);
+                    break;
+                case BattleEventKind.Locked:   // vuốt chiêu bé chưa lớn tới: không phạt, chỉ nhắc
+                    if (!mine) break;
+                    Sfx.Play(SoundId.Wrong, 0.3f, 1.3f);
+                    _hud.Hint(e.Move == MoveKind.Ultimate ? "Tuyệt chiêu (Z) mở khi bé lên Adult — chăm bé lớn nhé!"
+                                                          : "Chiêu hệ (V) mở khi bé lên Child — chăm bé lớn nhé!", 2f);
+                    break;
+                case BattleEventKind.Burn:   // đang cháy: tàn lửa bay lên mỗi 0,5 giây
+                    FxBurst.Spark(transform, self.Center + Vector3.up * 0.2f, FireOrange, 4, 0.8f);
+                    break;
+                case BattleEventKind.Healed:
+                    FxBurst.Spark(transform, self.Center, HealGreen, 8, 0.9f);
+                    FxBurst.Popup(transform, self.Center + Vector3.up * 0.85f, "+" + Mathf.Max(1, Mathf.RoundToInt(e.Damage)), HealGreen, 0.16f);
+                    break;
+                case BattleEventKind.Stunned:
+                    self.CancelAttack();
+                    self.Dizzy();
+                    FxBurst.Popup(transform, self.Center + Vector3.up * 0.9f, "Choáng!", Gold, 0.2f);
+                    break;
+                case BattleEventKind.Slowed:
+                    FxBurst.Popup(transform, self.Center + Vector3.up * 0.9f, "Bị chậm!", WaterBlue, 0.16f);
+                    break;
+                case BattleEventKind.Armored:
+                    FxBurst.Ring(transform, self.Center, SteelGrey);
+                    FxBurst.Popup(transform, self.Center + Vector3.up * 0.9f, "Giáp!", SteelGrey, 0.16f);
+                    break;
+                case BattleEventKind.Evaded:
+                    FxBurst.Popup(transform, self.Center + Vector3.up * 0.95f, "Né!", ShadowPurple, 0.2f);
+                    break;
+                case BattleEventKind.Reflected:
+                    FxBurst.Spark(transform, other.Center, Gold, 8, 1.2f);
+                    FxBurst.Popup(transform, other.Center + Vector3.up * 0.8f, "Dội lại!", Gold, 0.16f);
+                    break;
+                case BattleEventKind.RageDrained:
+                    FxBurst.Popup(transform, self.Center + Vector3.up * 0.9f, "Mất Nộ!", ShadowPurple, 0.18f);
+                    if (mine) _hud.FlashRage(BattleSession.PlayerSide);
                     break;
                 case BattleEventKind.RageLow:
                     if (!mine) break;

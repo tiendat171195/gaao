@@ -19,6 +19,9 @@ namespace PawFit.Battle
         public FighterStats Stats;
         public bool[] Learned;
 
+        /// <summary>Bộ chiêu theo hệ + giai đoạn của thú họ (Phase 11). Mặc định = luật cũ (mở hết, không hệ).</summary>
+        public BattleKit Kit = BattleKit.Classic;
+
         /// <summary>
         /// Cấu hình điều khiển của người chơi ảo chạy trên máy này (BotConfig.Persona, mạng giả lập).
         /// null = trận qua máy chủ: đối thủ (người thật, hoặc người chơi ảo chạy trên máy chủ) đến qua <see cref="IMatchFeed"/>.
@@ -153,7 +156,8 @@ namespace PawFit.Battle
                 me.Hp = bot.Hp = _sc.TrainingHp;
                 bot.Atk *= _sc.TrainingBotAtkFactor;
             }
-            Sim = new BattleSimulation(me, bot, bc, seed, evo.LearnedMask(), null);
+            // hình nộm: không có hệ (đòn thường), chiêu mở theo đúng giai đoạn của bé cho công bằng
+            Sim = new BattleSimulation(me, bot, bc, seed, evo.LearnedMask(), null, 0, KitOf(evo), new BattleKit(BattleElement.None, (int)evo.Stage));
             _bot = new BattleBot(BotSide, mode == BattleMode.Training ? BotLevel.Easy : level, seed * 7 + 3, botCfg);
             Result = new BattleResult();
         }
@@ -186,7 +190,8 @@ namespace PawFit.Battle
             Opponent = opponent;
             PetStats ps = evo.Stats;
             var me = new FighterStats(ps.Hp, ps.Atk, ps.Def, ps.Spd, ps.Crit);
-            Sim = new BattleSimulation(me, opponent.Stats, battleCfg ?? new BattleConfig(), seed, evo.LearnedMask(), opponent.Learned);
+            Sim = new BattleSimulation(me, opponent.Stats, battleCfg ?? new BattleConfig(), seed, evo.LearnedMask(), opponent.Learned, 0,
+                                       KitOf(evo), opponent.Kit);
             _bot = opponent.Bot != null ? new BattleBot(BotSide, BotLevel.Normal, seed * 7 + 3, opponent.Bot) : null;
             Result = new BattleResult();
         }
@@ -210,9 +215,18 @@ namespace PawFit.Battle
             int me = feed.ServerSide == 1 ? 1 : 0;
             BattleConfig bc = battleCfg ?? new BattleConfig();
             if (feed.DurationSeconds > 0f) bc.DurationSeconds = feed.DurationSeconds;
-            Sim = new BattleSimulation(feed.StatsOf(me), feed.StatsOf(1 - me), bc, feed.Seed, feed.LearnedOf(me), feed.LearnedOf(1 - me), me);
+            Sim = new BattleSimulation(feed.StatsOf(me), feed.StatsOf(1 - me), bc, feed.Seed, feed.LearnedOf(me), feed.LearnedOf(1 - me), me,
+                                       feed.KitOf(me), feed.KitOf(1 - me));
             Result = new BattleResult();
         }
+
+        /// <summary>
+        /// Bộ chiêu của bé (Phase 11): hệ = dạng Adult đã chốt, trước Adult = dạng đang nghiêng tới (đổi theo cách chăm / tập);
+        /// chiêu mở theo giai đoạn tiến hóa.
+        /// </summary>
+        public static BattleKit KitOf(EvolutionService evo) =>
+            evo == null ? BattleKit.Classic
+            : BattleKit.For((int)evo.Stage, (int)(evo.Stage >= EvolutionStage.Adult ? evo.Form : evo.LeaningForm));
 
         /// <summary>Đối thủ PvP (null nếu không phải trận Ranked).</summary>
         public RankedOpponent Opponent { get; }
@@ -238,14 +252,14 @@ namespace PawFit.Battle
         public BattleResult Result { get; }
         public bool IsOver => _finished;
 
-        /// <summary>Huấn luyện: chiêu đang học (chiêu chưa thuộc đầu tiên), -1 nếu đã thuộc cả 4.</summary>
+        /// <summary>Huấn luyện: chiêu đang học (chiêu đã mở mà chưa thuộc đầu tiên), -1 nếu đã thuộc hết chiêu đã mở.</summary>
         public int Lesson
         {
             get
             {
                 if (Mode != BattleMode.Training) return -1;
                 for (int i = 0; i < EvolutionService.SkillCount; i++)
-                    if (!_evo.IsLearned(i)) return i;
+                    if (!_evo.IsLearned(i) && Sim.IsUnlocked(PlayerSide, (MoveKind)i)) return i;
                 return -1;
             }
         }
@@ -270,6 +284,12 @@ namespace PawFit.Battle
         public bool PlayerSwipe(SwipeResult swipe, List<BattleEvent> events = null, List<SessionNote> notes = null)
         {
             if (_finished) return false;
+            MoveKind? asked = swipe.IsValid ? BattleSimulation.MoveOf(swipe.Kind) : null;
+            if (asked.HasValue && !Sim.IsUnlocked(PlayerSide, asked.Value))   // chiêu chưa mở: báo ngay trên máy này, không gửi đi
+            {
+                events?.Add(new BattleEvent { Kind = BattleEventKind.Locked, Side = PlayerSide, Move = asked.Value, Time = Sim.Time });
+                return false;
+            }
             if (swipe.IsValid && swipe.Kind == SwipeKind.Z && !Sim.UltimateReady(PlayerSide))
             {
                 events?.Add(new BattleEvent { Kind = BattleEventKind.RageLow, Side = PlayerSide, Move = MoveKind.Ultimate, Time = Sim.Time });
