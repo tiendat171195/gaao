@@ -165,6 +165,26 @@ namespace PawFit.Tests
         }
 
         [Test]
+        public void DebugElement_OverridesLocalKitOnly_KeepsStage()
+        {
+            GrowTo(_cfg.Evolution.ChildAtDays + 0.5);
+            try
+            {
+                BattleSession.DebugElement = BattleElement.Water;
+                BattleKit k = BattleSession.KitOf(_evo);
+                Assert.AreEqual(BattleElement.Water, k.Element, "bảng DEV: thử chiêu hệ Nước");
+                Assert.AreEqual(1, k.Stage, "giai đoạn vẫn theo bé thật (Child chưa có Tuyệt chiêu)");
+                var s = new BattleSession(BattleMode.BotFight, BotLevel.Easy, _pets, _evo, 4);
+                Assert.AreEqual("Bóng nước", s.Sim.SpecOf(BattleSession.PlayerSide, MoveKind.Special).Name);
+            }
+            finally
+            {
+                BattleSession.DebugElement = null;
+            }
+            Assert.AreEqual((int)_evo.LeaningForm, (int)BattleSession.KitOf(_evo).Element, "tắt ép hệ: về dáng thật");
+        }
+
+        [Test]
         public void Training_BufferedSwipe_CountsAsPractice()
         {
             BattleSession s = Training();

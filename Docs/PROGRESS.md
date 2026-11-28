@@ -436,6 +436,25 @@
   - `PetService.SetSleeping` lưu file ngay. Dòng chào khi quay lại ghi bé "vẫn đang ngủ say trong ổ".
   - Test: 318 test logic (thêm 3, có test đúng tình huống: cho ngủ → tắt game → mở lại sau 30 phút / 8 giờ) + 8 test máy chủ, đều qua.
 
+- **Phase 11.1 · Chiêu theo hệ, mở dần theo tiến hóa** (bạn góp ý; GDD G26):
+  - `Battle/ElementSkills.cs`: `BattleKit` (hệ + giai đoạn) quyết định chiêu nào mở. Mỗi hệ có V cấp 1 / 2, thế thủ hệ, Z cấp 1 / 2, kèm mô tả tác dụng + câu báo khi mở chiêu (`UnlockText`).
+  - `BattleSimulation` thêm các tác dụng: đốt theo thời gian (cháy hết máu thì bên đốt thắng), làm chậm, choáng, hồi máu, hút máu, giáp, không bị cắt ngang, hất văng, hút Nộ, chiêu nhiều đòn, không phản đòn được, dội sát thương, né hẳn khi phản đòn. Vuốt chiêu chưa mở: báo `Locked`, không phạt. Bộ chiêu mặc định (`Classic`) đánh y như trước.
+  - Máy chủ + người chơi ảo + bot dựng bộ chiêu từ giai đoạn + hệ (giao thức v3). Đã sửa 1 chỗ có thể lệch giữa 2 máy: lửa đốt tính cùng thứ tự với đòn trúng.
+  - Cân bằng bằng `Tools/BattleBalance <số trận> elements`.
+- **Phase 11.2 · Hiệu ứng chiêu PvP đẹp** (bạn góp ý; GDD G26b):
+  - Hạt sáng:
+    - `Core/Unity/GlowFx.cs` + `Resources/Shaders/GlowAdd.shader`: hạt sáng gom 1 mesh, 1 lần vẽ, texture chấm / vòng / vệt / sao tạo bằng code, có độ đục (premultiplied);
+    - đã xem thử bằng ảnh dựng giả lập: lần đầu cộng màu thuần bị cháy trắng trên nền trời → đổi sang có độ đục + hạ độ sáng.
+  - `Battle/View/SkillFx.cs`:
+    - 24 kiểu hiệu ứng chiêu (5 hệ × cấp + đòn thường);
+    - khiên theo hệ, giáp thép trên thân (`ArmorPlates`), trạng thái trên người, búa thép / cọc thép / hố đen dựng bằng khối;
+    - âm thanh theo hệ.
+  - `FighterRig`: thêm dáng ra đòn từ xa / bay lên tụ lực / lướt bóng, giữ dáng khi phun nhiều luồng. Bỏ khiên + vầng Nộ bằng khối cầu cũ.
+  - `BattleHud`: 5 ô chiêu (chiêu chưa mở thì mờ + "mở khi lên …"), tối màn khi tung Tuyệt chiêu. `BattleScene`: ống kính khép lại khi tụ Tuyệt chiêu.
+  - Vườn: lên giai đoạn thì báo chiêu vừa mở. Bảng DEV: dòng bộ chiêu hiện tại + nút **Đổi hệ chiêu** (thử nhanh hiệu ứng 5 hệ, chỉ trận chơi trên máy).
+  - Âm thanh mới: `FireRoar`, `Boom`, `Zap`, `Anvil`, `DarkWhoosh`.
+  - Test: 334 test logic (thêm 16 trong Phase 11.1–11.2) + 8 test máy chủ, đều qua. Compile check 3 chế độ + NetStandard qua, soát API 614 thành viên khớp Unity.
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).
@@ -457,6 +476,12 @@
 
 ## Tiếp theo
 
+- **Thử Phase 11.1–11.2 trên điện thoại** — pull code, build Dev (shader `GlowAdd` nằm trong Resources, không cần chạy lại Setup):
+  - Bảng DEV ▸ Tiến hóa ▸ **Lên giai đoạn** để thấy chiêu mở dần (Baby → Child → Teen → Adult → Ultimate); vườn báo chiêu vừa mở.
+  - Bảng DEV ▸ **Đổi hệ chiêu** rồi vào sân tập ▸ Đấu: thử V / Z / đỡ của cả 5 hệ.
+  - Gửi tôi (ảnh / quay màn hình càng tốt):
+    - hiệu ứng có đẹp không, có chỗ nào chói / tối quá, giật máy không;
+    - giáp thép trên thân có ôm đúng người bé không.
 - **Thử Phase 10 trên điện thoại** — pull code, build Dev (menu Build tự tạo vật liệu `GlowBase`; chạy trong Editor thì chạy lại PawFit ▸ Setup Project 1 lần):
   - Ngày / đêm: bảng DEV ▸ Giờ vườn ▸ 6h / 12h / 17,75h / 19h / 22h. Xem trời đổi màu, đom đóm, sao trên hồ, đèn nấm cạnh ổ, nghe tiếng dế. Gửi tôi: đêm có quá tối không, đom đóm / sao có đẹp không (ảnh màn hình càng tốt).
   - Vườn rau: luống đất trước chòi ăn. Gieo dâu tây, bảng DEV ▸ Chín hết (hoặc tua +1 giờ), hái, chạm giỏ cạnh khay táo cho bé ăn. Quầy ▸ Hạt giống.

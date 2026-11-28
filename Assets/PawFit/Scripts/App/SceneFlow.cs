@@ -83,6 +83,7 @@ namespace PawFit.App
                 services.Get<EventBus>().Subscribe<DailyChanged>(_ => OnDailyChanged(daily));
                 if (daily.GiftReady) GardenUi.Toast("Hòm thư có quà ngày " + daily.GiftDay + "/7 cho bạn!", 3f);
             }
+            services.Get<EventBus>().Subscribe<PetEvolved>(e => OnEvolved(services));   // lên giai đoạn: báo chiêu mới mở (Phase 11)
             if (services.TryGet(out TipService tips))   // vào game sau 1 thời gian vắng: "trong lúc bạn vắng..."
             {
                 string welcome = tips.WelcomeBack(services.Get<PetService>().LastAwayHours);
@@ -134,6 +135,7 @@ namespace PawFit.App
             Hunt = null;
             if (Garden != null) Garden.SetPaused(false);
             FlushQuestToast();
+            FlushUnlockToast();
         }
 
         // ------------------------------------------------------------------
@@ -161,6 +163,24 @@ namespace PawFit.App
                     if (q[i].Done && !_questDone[i]) _questToasts.Add(DailyService.QuestText(q[i]));
             SnapshotQuests(daily);
             if (!InFight) FlushQuestToast();
+        }
+
+        private static string _unlockToast;
+
+        /// <summary>Bé vừa tiến hóa: báo chiêu vừa mở (đang đấu thì để lúc về vườn mới báo).</summary>
+        private static void OnEvolved(ServiceLocator services)
+        {
+            string text = ElementSkills.UnlockText(BattleSession.KitOf(services.Get<EvolutionService>()));
+            if (string.IsNullOrEmpty(text)) return;
+            _unlockToast = text;
+            if (!InFight) FlushUnlockToast();
+        }
+
+        private static void FlushUnlockToast()
+        {
+            if (string.IsNullOrEmpty(_unlockToast) || Garden == null) return;
+            GardenUi.Toast(_unlockToast, 5f);
+            _unlockToast = null;
         }
 
         private static void FlushQuestToast()

@@ -1,5 +1,6 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
+using PawFit.Battle;
 using PawFit.Core;
 using PawFit.Economy;
 using PawFit.Garden;
@@ -188,6 +189,9 @@ namespace PawFit.App
                             (evo.CanUltimate ? " · đủ điều kiện Ultimate" : ""), _label);
             GUILayout.Label("Điểm tập: " + evo.Training, _small);
             GUILayout.Label(evo.Stats.ToString(), _small);
+            BattleKit kit = BattleSession.KitOf(evo);   // bộ chiêu PvP theo hệ (Phase 11): V / đỡ / Z mở dần theo giai đoạn
+            GUILayout.Label("Chiêu " + ElementSkills.ElementName(kit.Element) + (BattleSession.DebugElement.HasValue ? " (ép)" : "") +
+                            ": V " + ElementSkills.SpecialLabel(kit) + " · đỡ " + ElementSkills.GuardLabel(kit) + " · Z " + ElementSkills.UltimateLabel(kit), _small);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("+1 ngày tuổi", _button)) pets.AgeForDebug(1);
             if (GUILayout.Button("Lên giai đoạn", _button))
@@ -197,6 +201,11 @@ namespace PawFit.App
                 if (next > age) pets.AgeForDebug(next - age + 0.01);
             }
             if (GUILayout.Button("Thuộc 1 chiêu", _button)) evo.LearnSkill();
+            if (GUILayout.Button("Đổi hệ chiêu", _button))   // thử hiệu ứng từng hệ: theo dáng thật → Lửa → Nước → Ánh Sáng → Thép → Bóng Tối
+            {
+                BattleElement? d = BattleSession.DebugElement;
+                BattleSession.DebugElement = d == null ? BattleElement.Fire : d == BattleElement.Shadow ? (BattleElement?)null : d.Value + 1;
+            }
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();   // vào sân tập nhanh (giống chạm hình nộm)
             if (GUILayout.Button("Huấn luyện", _button)) SceneFlow.EnterBattle(PawFit.Battle.BattleMode.Training, PawFit.Battle.BotLevel.Easy);

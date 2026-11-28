@@ -5,10 +5,14 @@ using UnityEngine;
 
 namespace PawFit.Battle.View
 {
+    /// <summary>Cách thân thú ra đòn (Phase 11.2): lao tới / đứng tung chiêu từ xa / bay lên tụ lực / lướt như bóng.</summary>
+    public enum AttackStyle { Dash, Cast, Rise, Blink }
+
     /// <summary>
     /// Thân 1 bên trong trận (thú hoặc hình nộm). Vuốt xong là chuyển động NGAY: nhún lấy đà rồi lao / nhảy / xoay tới,
-    /// tới sát đối thủ đúng lúc đòn trúng (hết thời gian vung đòn), rồi lùi về. Giật lùi khi trúng đòn, khiên khi đỡ,
-    /// choáng khi bị phản đòn / cắt đòn, vầng Nộ dưới chân khi đầy Nộ, ngã khi bị hạ. Chỉ là hình — luật nằm ở BattleSimulation.
+    /// tới sát đối thủ đúng lúc đòn trúng (hết thời gian vung đòn), rồi lùi về. Chiêu từ xa (cầu lửa, tia sáng...) thì
+    /// ngả người lấy đà rồi hất tới đúng lúc phóng; Tuyệt chiêu từ xa thì bay lên tụ lực. Giật lùi khi trúng đòn, thủ thế khi đỡ,
+    /// choáng khi bị phản đòn / cắt đòn, ngã khi bị hạ. Khiên, vầng Nộ, lửa cháy... vẽ ở SkillFx. Chỉ là hình — luật nằm ở BattleSimulation.
     /// </summary>
     public sealed class FighterRig : MonoBehaviour
     {
@@ -16,8 +20,6 @@ namespace PawFit.Battle.View
 
         private Transform _body;
         private Vector3 _bodyScale = Vector3.one;
-        private Transform _shield;
-        private Transform _aura;
         private Transform[] _arms;
         private IPetAvatar _avatar;
         private Vector3 _home;
@@ -25,7 +27,8 @@ namespace PawFit.Battle.View
 
         // ra đòn: chạy theo thời gian vung đòn, tới sát đối thủ đúng lúc đòn trúng
         private MoveKind _atkMove;
-        private float _atkT = -1f, _atkDur = 0.3f, _holdT;
+        private AttackStyle _style;
+        private float _atkT = -1f, _atkDur = 0.3f, _holdT, _hold, _release = 0.5f;
         private Vector3 _atkOffset;
         private float _atkLean, _atkYaw;
 
@@ -38,13 +41,32 @@ namespace PawFit.Battle.View
         /// <summary>&gt; 0: bẹp xuống (lấy đà / trúng đòn), &lt; 0: vươn dài (lao tới); tự về 0.</summary>
         private float _squash;
 
-        private bool _down, _rage;
-        private float _downT, _auraK;
+        private bool _down;
+        private float _downT;
 
         public IPetAvatar Avatar => _avatar;
 
         /// <summary>Điểm giữa người (để đặt hiệu ứng).</summary>
-        public Vector3 Center => transform.position + Vector3.up * 0.6f;
+        public Vector3 Center => transform.position + Vector3.up * (0.6f * BodyScale);
+
+        /// <summary>+1 = nhìn sang phải (thú mình), -1 = nhìn sang trái (đối thủ).</summary>
+        public float Facing => _facing;
+
+        /// <summary>Phần thân (nhún / nghiêng / xoay theo đòn) — giáp thép gắn vào đây.</summary>
+        public Transform Body => _body;
+
+        /// <summary>Cỡ thân so với thường (trùm Thám hiểm to hơn).</summary>
+        public float BodyScale => _bodyScale.x;
+
+        /// <summary>Miệng (chiêu từ xa phóng ra từ đây); hình nộm không có miệng thì lấy trước ngực.</summary>
+        public Vector3 Mouth =>
+            _avatar != null ? _avatar.MouthPosition : Center + new Vector3(0.3f * _facing, 0.12f, 0f) * BodyScale;
+
+        /// <summary>Đang đầy Nộ + đã mở Tuyệt chiêu (SkillFx vẽ vầng sáng dưới chân).</summary>
+        public bool RageAura { get; private set; }
+
+        /// <summary>Đang thủ thế (vuốt xuống) — 0..1 theo nhịp khiên.</summary>
+        public float GuardAmount { get; private set; }
 
         /// <summary>
         /// Tốc độ trận so với giờ thật (Mode Huấn luyện chạy 0,75×, slow-mo 0,3×): động tác ra đòn chạy theo
@@ -60,22 +82,25 @@ namespace PawFit.Battle.View
             _avatar = avatar;
             _arms = arms;
             _home = transform.localPosition;
-            _shield = Prim.Make(PrimitiveType.Sphere, transform, new Vector3(0.45f * facing, 0.6f, 0f), Vector3.zero,
-                                new Color(0.55f, 0.8f, 1f), smoothness: 0.9f, name: "Shield").transform;
-            _aura = Prim.Make(PrimitiveType.Cylinder, transform, new Vector3(0f, 0.015f, 0f), Vector3.zero,
-                              new Color(1f, 0.62f, 0.2f), smoothness: 0.9f, name: "RageAura").transform;
         }
 
-        /// <summary>Bắt đầu ra đòn: thấy chuyển động ngay frame này, chạm đối thủ sau `windup` giây.</summary>
-        public void Attack(MoveKind move, float windup)
+        /// <summary>
+        /// Bắt đầu ra đòn: thấy chuyển động ngay frame này, chạm đối thủ sau `windup` giây.
+        /// style: lao tới / tung chiêu từ xa (hất tới ở mốc `release` 0..1) / bay lên tụ lực / lướt bóng.
+        /// hold: chiêu nhiều đòn (phun lửa, vòi rồng...) giữ dáng phóng thêm bấy nhiêu giây sau đòn đầu.
+        /// </summary>
+        public void Attack(MoveKind move, float windup, AttackStyle style = AttackStyle.Dash, float hold = 0f, float release = 0.5f)
         {
             _atkMove = move;
+            _style = style;
             _atkDur = Mathf.Max(0.08f, windup);
             _atkT = 0f;
             _holdT = 0f;
+            _hold = Mathf.Max(0f, hold);
+            _release = Mathf.Clamp(release, 0.1f, 0.95f);
             _recT = -1f;
             _squash = move == MoveKind.Quick ? 0.14f : 0.22f;   // nhún lấy đà
-            if (move == MoveKind.Ultimate) _avatar?.PlayCry();
+            if (move == MoveKind.Ultimate || style == AttackStyle.Cast) _avatar?.PlayCry();   // há miệng phun / gầm lên
         }
 
         /// <summary>PvP qua máy chủ: vừa vuốt xong là nhún ngay trên máy mình, trong lúc chờ máy chủ chốt nét (đỡ cảm giác trễ mạng).</summary>
@@ -89,6 +114,7 @@ namespace PawFit.Battle.View
         {
             if (_atkT >= 0f)
             {
+                if (_hold > 0f) return;   // chiêu nhiều đòn: còn phun / chém tiếp, tự lùi về khi hết
                 BeginRecover();
                 _squash = -0.1f;
                 return;
@@ -116,14 +142,14 @@ namespace PawFit.Battle.View
 
         public void Dizzy() => _dizzyT = 0f;
 
-        /// <summary>Đầy Nộ: vầng cam dưới chân phập phồng.</summary>
-        public void SetRageAura(bool on) => _rage = on;
+        /// <summary>Đầy Nộ (và đã mở Tuyệt chiêu): SkillFx vẽ vầng sáng dưới chân.</summary>
+        public void SetRageAura(bool on) => RageAura = on && !_down;
 
         public void Knockout()
         {
             _down = true;
             _downT = 0f;
-            _rage = false;
+            RageAura = false;
             CancelAttack();
             if (_avatar != null)
             {
@@ -152,6 +178,46 @@ namespace PawFit.Battle.View
         {
             float f = _facing;
             yaw = 0f;
+            if (_style == AttackStyle.Cast)   // đứng tại chỗ: ngả người lấy đà rồi hất tới đúng lúc phóng chiêu
+            {
+                if (p < _release)
+                {
+                    float c = EaseOut(p / _release);
+                    off = new Vector3(-0.12f * c * f, 0.03f * c, 0f);
+                    lean = -15f * c;
+                }
+                else
+                {
+                    float q = Mathf.Clamp01((p - _release) / 0.25f);
+                    off = new Vector3((-0.12f + 0.32f * EaseOut(q)) * f, 0.03f * (1f - q), 0f);
+                    lean = -15f + 27f * EaseOut(q);
+                }
+                return;
+            }
+            if (_style == AttackStyle.Rise)   // bay lên tụ lực (rung), phóng Tuyệt chiêu từ trên cao rồi đáp xuống
+            {
+                float c = EaseOut(Mathf.Clamp01(p / 0.7f));
+                float q = Mathf.Clamp01((p - 0.7f) / 0.3f);
+                off = new Vector3((Mathf.Sin(Time.time * 60f) * 0.02f * (1f - q) - 0.08f * c + 0.16f * q) * f, 0.55f * c - 0.08f * q, 0f);
+                lean = -10f * c + 22f * q;
+                return;
+            }
+            if (_style == AttackStyle.Blink)   // lướt như bóng: thu mình rồi vụt tới rất nhanh
+            {
+                if (p < 0.55f)
+                {
+                    float c = p / 0.55f;
+                    off = new Vector3(-0.06f * c * f, -0.05f * c, 0f);
+                    lean = -6f * c;
+                }
+                else
+                {
+                    float q = (p - 0.55f) / 0.45f;
+                    off = new Vector3((-0.06f + 1.05f * q * q) * f, -0.05f * (1f - q), 0f);
+                    lean = 18f * q;
+                }
+                return;
+            }
             switch (_atkMove)
             {
                 case MoveKind.Quick:   // phóng thẳng tới
@@ -204,7 +270,8 @@ namespace PawFit.Battle.View
             {
                 _atkT += dt * Mathf.Max(0.05f, Speed) / _atkDur;
                 AttackPose(Mathf.Clamp01(_atkT), out _atkOffset, out _atkLean, out _atkYaw);
-                if (_atkT >= 1f && (_holdT += dt) > 0.12f) BeginRecover();   // không có sự kiện trúng (hết trận...): tự lùi về
+                // không có sự kiện trúng (hết trận...) / chiêu nhiều đòn phun xong: tự lùi về
+                if (_atkT >= 1f && (_holdT += dt * Mathf.Max(0.05f, Speed)) > Mathf.Max(0.12f, _hold)) BeginRecover();
                 else
                 {
                     offset += _atkOffset;
@@ -246,16 +313,15 @@ namespace PawFit.Battle.View
                 if (_dizzyT >= 1f) _dizzyT = -1f;
             }
             float shield = 0f;
-            if (_guardT >= 0f)  // khiên xanh khi đỡ
+            if (_guardT >= 0f)  // thủ thế khi đỡ: thu mình, ngả nhẹ ra sau (khiên theo hệ vẽ ở SkillFx)
             {
                 _guardT += dt / 0.45f;
                 shield = Mathf.Sin(Mathf.Clamp01(_guardT) * Mathf.PI);
                 if (_guardT >= 1f) _guardT = -1f;
+                lean -= 7f * shield;
+                _squash = Mathf.Max(_squash, 0.07f * shield);
             }
-            _shield.localScale = new Vector3(0.18f, 0.9f, 0.9f) * shield;
-            _auraK = Mathf.MoveTowards(_auraK, _rage ? 1f : 0f, dt * 4f);   // vầng Nộ hiện / tắt dần
-            float pulse = 1f + Mathf.Sin(Time.time * 7f) * 0.06f;
-            _aura.localScale = new Vector3(1.15f * pulse, 0.008f, 0.85f * pulse) * _auraK;
+            GuardAmount = shield;
             if (_down)
             {
                 _downT = Mathf.Min(1f, _downT + dt / 0.6f);

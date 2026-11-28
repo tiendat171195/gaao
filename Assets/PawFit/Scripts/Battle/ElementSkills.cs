@@ -228,6 +228,32 @@ namespace PawFit.Battle
         public static string UltimateLabel(BattleKit k) =>
             k.HasUltimate ? Ultimate(k.Element, k.UltimateLevel).Name : "mở khi lên Adult";
 
+        /// <summary>
+        /// Bé vừa lên giai đoạn `kit.Stage` (Phase 11.2): câu báo chiêu mới mở để hiện ở vườn; null = giai đoạn này không mở gì.
+        /// Trước Adult, hệ là dáng bé đang nghiêng về (đổi theo cách tập) nên câu báo nhắc điều đó.
+        /// </summary>
+        public static string UnlockText(BattleKit kit)
+        {
+            BattleElement e = kit.Element;
+            string el = ElementName(e);
+            switch (kit.Stage)
+            {
+                case 1:
+                    return e == BattleElement.None ? null
+                        : "Bé học được chiêu hệ " + el + ": " + Special(e, 1).Name + " (vuốt V)! Hệ theo dáng bé đang nghiêng về khi tập.";
+                case 2:
+                    return e == BattleElement.None ? null
+                        : "Mở thế thủ hệ " + el + ": " + Guard(e, true).Name + " — vuốt xuống đỡ đòn, " + Describe(Guard(e, true)) + ".";
+                case 3:
+                    return "Trưởng thành! Chiêu riêng " + Special(e, 2).Name + " (vuốt V) + Tuyệt chiêu " + Ultimate(e, 1).Name +
+                           " (đầy Nộ thì vuốt Z).";
+                case 4:
+                    return "Tuyệt chiêu mạnh hơn: " + Ultimate(e, 2).Name + "!";
+                default:
+                    return null;
+            }
+        }
+
         /// <summary>Tác dụng chiêu (chữ ngắn tiếng Việt) để hiện ở thẻ.</summary>
         public static string Describe(SkillSpec s)
         {

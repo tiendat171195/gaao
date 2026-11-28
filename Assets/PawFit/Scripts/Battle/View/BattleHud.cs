@@ -10,6 +10,13 @@ namespace PawFit.Battle.View
     /// <summary>Màu vết ngón tay sau khi nhấc tay: nhận chiêu (vàng) / vuốt sai (đỏ) / không tính (xám).</summary>
     public enum StrokeTint { Ok, Wrong, Ignored }
 
+    /// <summary>1 ô chiêu ở góc dưới (Phase 11.2): ký hiệu nét vuốt + tên chiêu theo hệ; chưa mở thì mờ + "mở khi lên ...".</summary>
+    public struct SkillChip
+    {
+        public string Glyph, Name, Unlock;
+        public bool Locked;
+    }
+
     /// <summary>
     /// Giao diện màn đấu (màn ngang, uGUI dựng bằng code). Trận thật: 2 vạch HP mờ + vạch Nộ + vạch thời gian mảnh,
     /// vạch hồi chiêu dưới vạch của mình, chữ combo 2 bên;
@@ -54,6 +61,13 @@ namespace PawFit.Battle.View
         private readonly bool[] _rageFull = new bool[2];
         private Text _combo0, _combo1;
         private float _comboT0, _comboT1;
+        private Image _dim;
+        private float _dimT;
+        private readonly List<RectTransform> _chipRects = new List<RectTransform>();
+        private readonly List<Image> _chipBacks = new List<Image>();
+        private readonly List<bool> _chipLocked = new List<bool>();
+        private readonly float[] _chipFlash = new float[5];
+        private bool _ultReady;
 
         public bool ResultShown => _result != null;
 
@@ -78,6 +92,14 @@ namespace PawFit.Battle.View
             scaler.matchWidthOrHeight = 0.5f;
             gameObject.AddComponent<GraphicRaycaster>();
             Transform root = transform;
+
+            // màn tối mờ khi tung Tuyệt chiêu (dưới mọi chữ / vạch)
+            RectTransform dim = Panel(root, "Dim", new Color(0f, 0f, 0f, 0f));
+            dim.anchorMin = Vector2.zero;
+            dim.anchorMax = Vector2.one;
+            dim.offsetMin = dim.offsetMax = Vector2.zero;
+            _dim = dim.GetComponent<Image>();
+            _dim.raycastTarget = false;
 
             // 2 vạch HP mờ trên cùng (trái: thú, phải: đối thủ) + vạch Nộ + vạch thời gian mảnh ở giữa
             _hpFill0 = Bar(root, new Vector2(0f, 1f), new Vector2(40f, -40f), new Vector2(620f, 18f), new Color(0.6f, 1f, 0.7f, 0.55f), true);
@@ -210,6 +232,47 @@ namespace PawFit.Battle.View
             _bigT = seconds;
         }
 
+        /// <summary>Tối màn trong bấy nhiêu giây (Tuyệt chiêu: làm nổi hiệu ứng sáng).</summary>
+        public void Dim(float seconds) => _dimT = Mathf.Max(_dimT, seconds);
+
+        /// <summary>
+        /// Hàng ô chiêu ở góc dưới bên trái (trận thật, không có ở Mode Huấn luyện): 0 cắn, 1 húc, 2 chiêu hệ, 3 Tuyệt chiêu, 4 đỡ.
+        /// Chiêu chưa mở (bé chưa lớn tới) thì mờ đi + dòng "mở khi lên ...".
+        /// </summary>
+        public void SetSkills(IReadOnlyList<SkillChip> chips)
+        {
+            foreach (RectTransform rt in _chipRects) Destroy(rt.gameObject);
+            _chipRects.Clear();
+            _chipBacks.Clear();
+            _chipLocked.Clear();
+            const float w = 232f, h = 82f, gap = 10f;
+            for (int i = 0; i < chips.Count && i < _chipFlash.Length; i++)
+            {
+                SkillChip c = chips[i];
+                RectTransform rt = Panel(transform, "Chip", c.Locked ? new Color(0f, 0f, 0f, 0.22f) : new Color(0f, 0f, 0f, 0.38f));
+                Place(rt, Vector2.zero, new Vector2(30f + w * 0.5f + i * (w + gap), 30f + h * 0.5f), new Vector2(w, h));
+                rt.GetComponent<Image>().raycastTarget = false;
+                Color ink = c.Locked ? new Color(1f, 1f, 1f, 0.32f) : new Color(1f, 1f, 1f, 0.92f);
+                Text glyph = Label(rt, c.Glyph, 38, new Vector2(0f, 0.5f), new Vector2(42f, 0f), new Vector2(70f, 60f), TextAnchor.MiddleCenter, ink);
+                glyph.fontStyle = FontStyle.Bold;
+                Label(rt, c.Name, 24, new Vector2(0f, 0.5f), new Vector2(150f, c.Locked ? 10f : 0f), new Vector2(150f, 60f), TextAnchor.MiddleCenter, ink);
+                if (c.Locked && !string.IsNullOrEmpty(c.Unlock))
+                    Label(rt, c.Unlock, 19, new Vector2(0f, 0.5f), new Vector2(150f, -22f), new Vector2(160f, 30f), TextAnchor.MiddleCenter, new Color(1f, 0.78f, 0.45f, 0.85f));
+                _chipRects.Add(rt);
+                _chipBacks.Add(rt.GetComponent<Image>());
+                _chipLocked.Add(c.Locked);
+            }
+        }
+
+        /// <summary>Vừa dùng chiêu ở ô `index`: ô sáng lên + nảy.</summary>
+        public void FlashSkill(int index)
+        {
+            if (index >= 0 && index < _chipFlash.Length) _chipFlash[index] = 1f;
+        }
+
+        /// <summary>Tuyệt chiêu dùng được ngay (đầy Nộ + đã mở): ô Z nhấp nháy cam.</summary>
+        public void SetUltimateReady(bool ready) => _ultReady = ready;
+
         /// <summary>Vết ngón tay khi đang vuốt.</summary>
         public void TrailAt(Vector2 screen)
         {
@@ -247,6 +310,20 @@ namespace PawFit.Battle.View
         private void Update()
         {
             float dt = Time.unscaledDeltaTime;
+            _dimT = Mathf.Max(0f, _dimT - dt);
+            Color dc = _dim.color;
+            dc.a = Mathf.MoveTowards(dc.a, _dimT > 0f ? 0.42f : 0f, dt * (_dimT > 0f ? 2.5f : 1.5f));
+            _dim.color = dc;
+            for (int i = 0; i < _chipRects.Count; i++)
+            {
+                _chipFlash[i] = Mathf.Max(0f, _chipFlash[i] - dt * 2.5f);
+                bool ult = i == 3 && _ultReady && !_chipLocked[i];
+                float glow = ult ? 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8f) : 0f;
+                Color baseC = _chipLocked[i] ? new Color(0f, 0f, 0f, 0.22f) : new Color(0f, 0f, 0f, 0.38f);
+                Color hot = ult ? new Color(1f, 0.55f, 0.15f, 0.55f) : new Color(1f, 0.85f, 0.4f, 0.6f);
+                _chipBacks[i].color = Color.Lerp(baseC, hot, Mathf.Max(_chipFlash[i], glow * 0.8f));
+                _chipRects[i].localScale = Vector3.one * (1f + 0.12f * _chipFlash[i]);
+            }
             if (_hintT > 0f && (_hintT -= dt) <= 0f) _hint.text = "";
             if (_bigT > 0f && (_bigT -= dt) <= 0f) _big.text = "";
             if (_comboT0 > 0f && (_comboT0 -= dt) <= 0f) _combo0.text = "";

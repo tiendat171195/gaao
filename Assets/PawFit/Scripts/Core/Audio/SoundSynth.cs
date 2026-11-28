@@ -18,6 +18,9 @@ namespace PawFit.Core.Audio
 
         // ---- vườn ban đêm (Phase 10.1) ----
         Owl,
+
+        // ---- chiêu theo hệ (Phase 11.2) ----
+        FireRoar, Boom, Zap, Anvil, DarkWhoosh,
     }
 
     /// <summary>Tiếng lặp: gió + lá (nền vườn), nước hồ, tắm, thở khi ngủ, gừ gừ khi được vuốt ve, dế kêu ban đêm (Phase 10.1).</summary>
@@ -87,6 +90,11 @@ namespace PawFit.Core.Audio
                 case SoundId.Win: return Win();
                 case SoundId.Lose: return Lose();
                 case SoundId.Owl: return Owl();
+                case SoundId.FireRoar: return FireRoar();
+                case SoundId.Boom: return Boom();
+                case SoundId.Zap: return Zap();
+                case SoundId.Anvil: return Anvil();
+                case SoundId.DarkWhoosh: return DarkWhoosh();
                 default: return Gong();
             }
         }
@@ -439,6 +447,93 @@ namespace PawFit.Core.Audio
                 for (int i = 0; i < b.Length && i < ring.Length; i++) b[i] += ring[i] * 0.7f;
             }
             return Normalize(b, 0.9f * gain);
+        }
+
+        /// <summary>Lửa phụt / cháy phừng phừng: nhiễu lọc thấp to dần rồi tắt + tiếng lách tách (xung ngắn ngẫu nhiên).</summary>
+        private static float[] FireRoar()
+        {
+            const float len = 0.65f;
+            float[] b = Buf(len);
+            var n = new Noise(211u);
+            var lp = new OnePole(900f);
+            var lp2 = new OnePole(300f);
+            for (int i = 0; i < b.Length; i++)
+            {
+                float t = T(i), u = t / len;
+                float x = n.Next();
+                float body = lp.Run(x) * 1.6f + lp2.Run(x) * 1.2f;   // ù ù của lửa
+                float env = Attack(t, 0.06f) * (u < 0.55f ? 1f : (1f - u) / 0.45f);
+                float crackle = n.Unit() < 0.004f ? n.Next() * 1.4f : 0f;   // lách tách
+                b[i] = body * env + crackle * env;
+            }
+            return Normalize(b, 0.8f);
+        }
+
+        /// <summary>Nổ lớn (thiên thạch, sóng thần ập, hố đen sụp): "thịch" rất trầm trượt xuống + nhiễu nổ tắt dần dài.</summary>
+        private static float[] Boom()
+        {
+            const float len = 0.9f;
+            float[] b = Buf(len);
+            var n = new Noise(223u);
+            var lp = new OnePole(1400f);
+            Sweep(b, 0f, 0.5f, 85f, 32f, 1.2f, 0.15f, false);
+            for (int i = 0; i < b.Length; i++)
+            {
+                float t = T(i);
+                lp.SetCutoff(1400f * Exp(t, 4f) + 120f);   // tiếng nổ trầm dần như vọng lại
+                b[i] = b[i] * Exp(t, 3f) + lp.Run(n.Next()) * Attack(t, 0.002f) * Exp(t, 5f) * 1.3f;
+            }
+            return Normalize(b, 0.9f);
+        }
+
+        /// <summary>Tia sáng "vút" trong trẻo: nốt trượt lên cao + chuông lấp lánh.</summary>
+        private static float[] Zap()
+        {
+            const float len = 0.5f;
+            float[] b = Buf(len);
+            Sweep(b, 0f, 0.28f, 700f, 2400f, 0.6f, 0.25f, false, 18f);
+            float[] ring = Bells(new[] { 96f, 100f, 103f }, new[] { 0.04f, 0.09f, 0.14f }, len, 9f, 0.25f);
+            var n = new Noise(227u);
+            var hp = new OnePole(5000f);
+            for (int i = 0; i < b.Length; i++)
+            {
+                float t = T(i), x = n.Next();
+                b[i] += ring[i] + (x - hp.Run(x)) * Exp(t, 14f) * 0.25f;
+            }
+            return Normalize(b, 0.75f);
+        }
+
+        /// <summary>Búa thép / pháo đài thép giáng xuống: "coong" kim loại trầm, ngân dài + "thịch".</summary>
+        private static float[] Anvil()
+        {
+            const float len = 0.85f;
+            float[] b = Buf(len);
+            float[] parts = { 210f, 563f, 897f, 1290f, 1764f };
+            float[] decays = { 3.5f, 5f, 7f, 9f, 13f };
+            float[] amps = { 0.55f, 0.4f, 0.3f, 0.2f, 0.12f };
+            for (int p = 0; p < parts.Length; p++)
+            {
+                var s = new Sine(parts[p]);
+                for (int i = 0; i < b.Length; i++) b[i] += s.Next() * Exp(T(i), decays[p]) * amps[p] * Attack(T(i), 0.001f);
+            }
+            Sweep(b, 0f, 0.2f, 120f, 55f, 0.9f, 0.1f, false);
+            var n = new Noise(229u);
+            for (int i = 0; i < N(0.01f); i++) b[i] += n.Next() * 0.6f;
+            return Normalize(b, 0.85f);
+        }
+
+        /// <summary>Bóng tối lướt "vù" trầm: nhiễu lọc dải thấp phồng lên rồi hút lại + tiếng ù rất trầm.</summary>
+        private static float[] DarkWhoosh()
+        {
+            const float len = 0.55f;
+            float[] b = Whoosh(len, 220f, 700f, 233u);
+            var sub = new Sine(48f);
+            for (int i = 0; i < b.Length; i++)
+            {
+                float u = i / (float)b.Length;
+                b[i] = b[i] * (0.6f + 0.4f * u) + sub.Next() * (float)Math.Sin(Math.PI * u) * 0.45f;   // phồng dần về cuối như bị hút vào
+            }
+            return Normalize(b, 0.8f);
         }
 
         /// <summary>Đỡ đòn "keng" (các họa âm lệch nhau như kim loại); phản đòn thêm tiếng "xoẹt" vút lên.</summary>

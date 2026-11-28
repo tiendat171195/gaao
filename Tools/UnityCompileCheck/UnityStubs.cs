@@ -32,8 +32,22 @@ namespace UnityEngine
     }
 
     public class Behaviour : Component { public bool enabled { get; set; } }
-    public class Texture : Object { }
-    public class Texture2D : Texture { }
+    public class Texture : Object
+    {
+        public TextureWrapMode wrapMode { get; set; }
+        public FilterMode filterMode { get; set; }
+    }
+
+    public class Texture2D : Texture
+    {
+        public Texture2D(int width, int height, TextureFormat textureFormat, bool mipChain) { }
+        public void SetPixels32(Color32[] colors) { }
+        public void Apply() { }
+    }
+
+    public enum TextureFormat { Alpha8 = 1, ARGB4444 = 2, RGB24 = 3, RGBA32 = 4, ARGB32 = 5 }
+    public enum FilterMode { Point = 0, Bilinear = 1, Trilinear = 2 }
+    public enum TextureWrapMode { Repeat = 0, Clamp = 1, Mirror = 2, MirrorOnce = 3 }
     public sealed class CanvasGroup : Behaviour { public float alpha { get; set; } public bool blocksRaycasts { get; set; } public bool interactable { get; set; } }
 
     public class MonoBehaviour : Behaviour
@@ -124,6 +138,8 @@ namespace UnityEngine
         public static Vector3 right => new Vector3(1, 0, 0);
         public static Vector3 forward => new Vector3(0, 0, 1);
         public static Vector3 back => new Vector3(0, 0, -1);
+        public static Vector3 down => new Vector3(0, -1, 0);
+        public static Vector3 operator -(Vector3 a) => a;
         public Vector3 normalized => this;
         public float magnitude => 0f;
         public float sqrMagnitude => 0f;
@@ -163,7 +179,11 @@ namespace UnityEngine
         public static Color operator *(Color a, float b) => a;
     }
 
-    public struct Color32 { public byte r, g, b, a; }
+    public struct Color32
+    {
+        public byte r, g, b, a;
+        public Color32(byte r, byte g, byte b, byte a) { this.r = r; this.g = g; this.b = b; this.a = a; }
+    }
 
     public static class ColorUtility { public static bool TryParseHtmlString(string htmlString, out Color color) { color = default; return true; } }
 
@@ -203,6 +223,7 @@ namespace UnityEngine
         public bool HasProperty(string name) => true;
         public void SetFloat(string name, float value) { }
         public void SetColor(string name, Color value) { }
+        public void SetTexture(string name, Texture value) { }
     }
 
     public sealed class Shader : Object { public static Shader Find(string name) => null; public bool isSupported => true; }
@@ -211,10 +232,18 @@ namespace UnityEngine
     {
         public Material sharedMaterial { get; set; }
         public Rendering.ShadowCastingMode shadowCastingMode { get; set; }
+        public bool receiveShadows { get; set; }
     }
 
     public sealed class Mesh : Object
     {
+        public Bounds bounds { get; set; }
+        public void MarkDynamic() { }
+        public void Clear() { }
+        public void SetVertices(List<Vector3> inVertices) { }
+        public void SetColors(List<Color> inColors) { }
+        public void SetUVs(int channel, List<Vector2> uvs) { }
+        public void SetTriangles(List<int> triangles, int submesh) { }
         public int blendShapeCount => 0;
         public int vertexCount => 0;
         public string GetBlendShapeName(int shapeIndex) => "";
@@ -252,6 +281,7 @@ namespace UnityEngine
     }
 
     public class MeshRenderer : Renderer { }
+    public sealed class MeshFilter : Component { public Mesh sharedMesh { get; set; } }
 
     public enum RenderMode { ScreenSpaceOverlay, ScreenSpaceCamera, WorldSpace }
 

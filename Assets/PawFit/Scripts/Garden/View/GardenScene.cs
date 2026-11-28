@@ -39,6 +39,10 @@ namespace PawFit.Garden.View
         private PlayService _play;
         private DecorLife _decor;
         private DayNightView _dayNight;
+        private Bloom _bloom;
+
+        /// <summary>Độ Bloom thường ở vườn / lúc đang đấu (Phase 11.2: hiệu ứng chiêu tỏa sáng rõ hơn).</summary>
+        private const float GardenBloom = 0.35f, FightBloom = 0.6f;
         private FarmView _farm;
         private SettingsService _settings;
         private ServiceLocator _s;
@@ -79,6 +83,7 @@ namespace PawFit.Garden.View
             if (_toys != null) _toys.Paused = paused;
             if (_decor != null) _decor.Paused = paused;
             if (_dayNight != null) _dayNight.Paused = paused;   // màn đấu dùng chung đèn: luôn sáng như buổi trưa
+            if (_bloom != null) _bloom.intensity.value = paused ? FightBloom : GardenBloom;   // màn đấu / săn quái dùng chung hậu kỳ
             if (_farm != null) _farm.Paused = paused;
             Sfx.Ambience(!paused);
             if (!paused) Sfx.Music(MusicId.Garden);
@@ -491,7 +496,8 @@ namespace PawFit.Garden.View
             vol.isGlobal = true;
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
             Bloom bloom = profile.Add<Bloom>(true);
-            bloom.intensity.Override(0.35f);
+            bloom.intensity.Override(GardenBloom);
+            _bloom = bloom;
             bloom.threshold.Override(1.05f);
             ColorAdjustments color = profile.Add<ColorAdjustments>(true);
             color.saturation.Override(8f);

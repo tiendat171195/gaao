@@ -488,6 +488,66 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     - Loài chưa gặp hiện "???" + vùng có nó.
   - Nhiệm vụ ngày mới: "Hạ 8 quái rừng khi đi Thám hiểm" (nhóm đấu, 20 Coin; thua vẫn tính số con đã hạ), "Thu hoạch 1 luống ở vườn rau" (nhóm chăm, 15 Coin).
   - Thẻ màn ghi quái hay rơi hạt gì. Thẻ kết quả ghi hạt đã nhặt + thưởng sổ tay. Lúc quái ngã, túi hạt bật lên rồi bay vào bé.
+- **G26 · Chiêu theo hệ, mở dần theo tiến hóa (Phase 11.1, `ElementSkills` + `BattleKit`).** Bạn góp ý: "mỗi thú 1 skill riêng tùy hệ, ví dụ phun lửa, phòng thủ bằng giáp trên thân; tiến hóa mới mở skill, chứ không phải lúc nhỏ đã mở toàn bộ cách đánh".
+  - Hệ của bé:
+    - Adult trở lên: hệ = dạng Adult (Lửa / Nước / Ánh Sáng / Thép / Bóng Tối).
+    - Trước Adult: hệ = dạng bé **đang nghiêng về** theo cách tập (`EvolutionService.LeaningForm`), nên tập kiểu khác thì hệ có thể đổi.
+  - Mở theo giai đoạn:
+
+    | Giai đoạn | Mở thêm |
+    |---|---|
+    | Baby | Cắn (vuốt ngang), Húc (vuốt lên), Đỡ (vuốt xuống) |
+    | Child | Chiêu hệ cấp 1 (vuốt V) |
+    | Teen | Thế thủ hệ (đỡ có tác dụng riêng) |
+    | Adult | Chiêu riêng cấp 2 (vuốt V) + Tuyệt chiêu (vuốt Z khi đầy Nộ) |
+    | Ultimate | Tuyệt chiêu cấp 2 |
+
+    Vuốt chiêu chưa mở: không ra đòn, **không bị phạt**, có dòng nhắc "mở khi bé lên Child / Adult". Lên giai đoạn mới thì vườn báo chiêu vừa mở. "Thuộc chiêu" (tập 10 lần ở Mode Huấn luyện) giữ nguyên: chiêu chưa thuộc chỉ đánh 80%.
+  - Bảng chiêu (số trong ngoặc là sát thương so với đòn Cắn):
+
+    | Hệ | V cấp 1 (Child) | V cấp 2 (Adult) | Thế thủ (Teen) | Z cấp 1 (Adult) | Z cấp 2 (Ultimate) |
+    |---|---|---|---|---|---|
+    | Lửa | Cầu lửa (1,8) + đốt 2,5 giây | Phun lửa: 5 luồng liền + đốt | Vòng lửa: kẻ đánh vào bị đốt | Thiên thạch (3,0) + đốt | Mưa thiên thạch: 3 quả |
+    | Nước | Bóng nước (2,05) + làm chậm 3 giây | Vòi rồng nước (2,7): hất văng + chậm | Màn nước: đỡ đòn được hồi máu | Sóng thần (2,9) + hồi 12% máu | Đại hồng thủy (3,5) + hồi 18% |
+    | Ánh Sáng | Tia sáng (1,7): không phản đòn được | Cột sáng (2,4) + choáng 0,6 giây | Lá chắn sáng: dội lại 35% đòn | Phán quyết ánh sáng (2,9) + choáng 1 giây | Thiên quang (3,3) + choáng + hồi máu |
+    | Thép | Đinh thép (2,05): xuyên giáp | Búa thép (3,1): không bị cắt ngang | Giáp thép: đỡ gần hết đòn + giáp trên thân 2,5 giây | Pháo đài thép (2,8) + giáp 5 giây (giảm 50% đòn) | Thành trì thép (3,3) + giáp 6 giây (60%) |
+    | Bóng Tối | Vuốt bóng (1,95): dễ chí mạng | Phân thân: 3 bóng chém liền | Ẩn mình: phản đòn = né hẳn + đánh lại chí mạng + dập lửa | Hố đen (3,5): hút sạch Nộ + hút máu | Vực thẳm (4,1) |
+
+  - Cân bằng (`Tools/BattleBalance … elements`, 400 trận mỗi cặp hệ, đổi bên): mỗi hệ thắng trung bình 46–56% ở mọi giai đoạn; cặp chênh nhất 66/32 (Lửa với Bóng Tối ở Adult). Test giữ: không hệ nào thắng quá 62%.
+  - PvP qua máy chủ: máy chủ dựng bộ chiêu 2 bên từ giai đoạn + hệ gửi lên (`BattleKit.For`), máy người chơi dựng y hệt. Trận vẫn khớp từng bit ở cả 2 máy (đã test, cả lúc 2 bé cùng cháy hết máu trong cùng 1 nhịp). Giao thức lên phiên bản 3.
+- **G26b · Hiệu ứng chiêu (Phase 11.2, `GlowFx` + `SkillFx`).** Bạn góp ý: "kĩ năng đánh nhau PvP nhìn hiệu ứng không đẹp".
+  - Hạt sáng (`GlowFx`, shader `PawFit/GlowAdd`):
+    - mọi hạt gom vào 1 mesh, cả màn chỉ 1 lần vẽ;
+    - màu HDR + Bloom (lúc đấu Bloom 0,6, ở vườn 0,35);
+    - hạt có độ đục: thân lửa cam, nước xanh, khói tím vẫn rõ màu trên nền trời ban ngày; lõi + tia lửa cộng sáng.
+  - Mỗi chiêu một kiểu, thân bé ra đòn theo kiểu chiêu:
+    - **Lửa:** cầu lửa tụ ở miệng rồi bay vòng cung, đuôi lửa như sao chổi, nổ tung. Phun lửa là dòng lửa nở to dần. Thiên thạch rơi chéo từ trời xuống; mưa thiên thạch là 3 quả.
+    - **Nước:** bóng nước trong suốt bay lắc lư rồi vỡ thành giọt. Vòi rồng là cột nước có bọt chạy dọc và nước bắn tung tóe. Sóng thần là con sóng cuộn dọc mặt đất; đại hồng thủy thêm mưa xối xả.
+    - **Ánh Sáng:** tia sáng bắn thẳng. Cột sáng có vòng vàng báo trước dưới chân rồi giáng xuống. Phán quyết có hào quang trên đầu, mưa giáo ánh sáng rồi cột sáng khổng lồ.
+    - **Thép:** 3 mũi đinh thép lần lượt phóng tới, tóe lửa kim loại. Búa thép khổng lồ hiện trên đầu đối thủ, giơ cao rồi giáng xuống. Pháo đài thép bổ xuống làm cọc thép trồi lên khỏi đất.
+    - **Bóng Tối:** 3 vệt móng tím. Phân thân là 3 bóng tím có mắt sáng hiện quanh đối thủ chém xuyên qua. Hố đen là quả cầu đen trên đầu đối thủ, xoáy tím hút sáng rồi sụp nổ.
+  - Dáng thân bé theo kiểu chiêu:
+    - chiêu từ xa: bé ngả người lấy đà rồi hất tới đúng lúc phóng;
+    - Tuyệt chiêu từ xa: bé bay lên tụ lực;
+    - Phân thân: bé lướt như bóng;
+    - chiêu cận chiến: bé lao vào người như cũ.
+  - Thế thủ hệ khi đỡ:
+    - bong bóng xanh (thường);
+    - vòng lửa;
+    - màn nước;
+    - lá chắn sáng có sao quay;
+    - **giáp thép:** các tấm thép bóng mọc lần lượt trên thân, bám theo bé, còn nguyên khi có giáp sau đỡ, khi bổ búa, khi tụ Tuyệt chiêu;
+    - khói tím ẩn mình.
+    Khiên sáng hơn trong khung phản đòn.
+  - Trạng thái trên người:
+    - đang cháy: lửa liếm quanh thân;
+    - bị chậm: vòng nước dưới chân + giọt nước nhỏ xuống;
+    - choáng: 3 ngôi sao quay trên đầu;
+    - đầy Nộ (đã mở Tuyệt chiêu): vầng sáng dưới chân theo màu hệ;
+    - bé Adult trở lên: vài hạt của hệ lơ lửng quanh người.
+  - Tuyệt chiêu: tên chiêu chữ to, màn tối mờ, ống kính khép lại trong lúc tụ, rung khi nổ.
+  - Âm thanh tạo bằng code: lửa phừng phừng, nổ lớn, tia sáng vút, búa thép "coong", bóng tối lướt "vù" (chồng lên tiếng đòn trúng cũ).
+  - HUD: 5 ô chiêu ở góc dưới (ký hiệu nét vuốt + tên chiêu theo hệ). Chiêu chưa mở thì mờ + "mở khi lên …". Ô vừa dùng sáng lên, ô Z nhấp nháy khi dùng được.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

@@ -134,13 +134,16 @@ Số ngưỡng nằm ở `ExpressionConfig` (C# thuần), chỉnh được khôn
   - Thú ốm hoặc đang ngủ thì không vào được.
 - **Cách vuốt:**
 
-  | Vuốt | Chiêu |
-  |---|---|
-  | Ngang | Nhanh |
-  | Lên | Mạnh: hất tung, cắt đòn đang vung của đối thủ |
-  | V | Chiêu riêng |
-  | Z | Tuyệt chiêu (Ultimate): cần **đầy Nộ**, không bị cắt ngang |
-  | Xuống | Đỡ. Đỡ sát lúc đòn tới thì phản đòn |
+  | Vuốt | Chiêu | Mở khi |
+  |---|---|---|
+  | Ngang | Cắn (nhanh) | Baby |
+  | Lên | Húc (mạnh): hất tung, cắt đòn đang vung của đối thủ | Baby |
+  | V | Chiêu hệ: Child có cấp 1 (cầu lửa, bóng nước, tia sáng, đinh thép, vuốt bóng); Adult đổi sang chiêu riêng cấp 2 (phun lửa, vòi rồng, cột sáng, búa thép, phân thân) | Child |
+  | Z | Tuyệt chiêu theo hệ (thiên thạch, sóng thần, phán quyết ánh sáng, pháo đài thép, hố đen): cần **đầy Nộ**, không bị cắt ngang. Ultimate có cấp 2 | Adult |
+  | Xuống | Đỡ. Đỡ sát lúc đòn tới thì phản đòn. Từ Teen thành thế thủ hệ (vòng lửa, màn nước, lá chắn sáng, giáp thép trên thân, ẩn mình) | Baby (thủ hệ: Teen) |
+
+  - Hệ của bé = dạng Adult. Trước Adult là dạng bé đang nghiêng về theo cách tập. Bảng đầy đủ: `Docs/GDD.md` mục G26.
+  - Vuốt chiêu chưa mở thì không ra đòn, không bị phạt, có dòng nhắc. Góc dưới trái có 5 ô chiêu: chiêu chưa mở thì mờ + "mở khi lên …".
 
   - Vuốt xong là thú ra đòn ngay. Vuốt sớm lúc thú còn đang hồi chiêu (0,6 giây) cũng được: nét được giữ lại, rảnh ra là đánh.
   - Đánh trúng liên tục thì thành **combo** (mỗi bậc +10% damage, tối đa +40%). Bị trúng đòn / bị đỡ thì mất combo.
@@ -335,7 +338,7 @@ Tác dụng tính cả lúc tắt app. Quầy hàng ghi tác dụng ngay cạnh 
   - Đặt nhanh trạng thái: **Đói** / **Bẩn** / **Buồn ngủ** / **Khỏe hết** / **Cho ngủ**.
   - Sức khỏe: **Mệt** / **Ốm** / **Nguy kịch** / **Chết** / **Uống thuốc** (miễn phí, chỉ để test) / **Khỏi bệnh**. Xem số giờ bỏ bê, đã chăm kỹ mấy việc / 3, % hồi phục.
   - Khi thú đã mất: xem trứng còn bao lâu nở, thừa hưởng trait gì, nút **Trứng nở được ngay**.
-  - Tiến hóa: xem giai đoạn, dạng đang nghiêng, CareScore, điểm tập, chỉ số, lực chiến. Nút **+1 ngày tuổi**, **Lên giai đoạn**, **Thuộc 1 chiêu**, **+10** từng hướng tập.
+  - Tiến hóa: xem giai đoạn, dạng đang nghiêng, CareScore, điểm tập, chỉ số, lực chiến, bộ chiêu PvP hiện tại. Nút **+1 ngày tuổi**, **Lên giai đoạn**, **Thuộc 1 chiêu**, **Đổi hệ chiêu** (thử hiệu ứng 5 hệ trong trận chơi trên máy), **+10** từng hướng tập.
   - Nút **Huấn luyện** / **Đấu Bot Thường**: vào sân tập ngay, không cần đi tới hình nộm.
   - Thám hiểm: xem tổng sao + màn kế; nút **Bản đồ**, **Mở hết (1 sao)**, **Xóa tiến độ**.
   - Việc mỗi ngày: xem ngày, chuỗi, nhiệm vụ, kho báu còn lại; nút **Sang ngày mới**, **Xong hết nhiệm vụ**.

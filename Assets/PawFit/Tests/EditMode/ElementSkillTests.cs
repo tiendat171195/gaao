@@ -53,6 +53,23 @@ namespace PawFit.Tests
         }
 
         [Test]
+        public void UnlockText_AnnouncesWhatEachEvolutionOpens()
+        {
+            Assert.IsNull(ElementSkills.UnlockText(new BattleKit(BattleElement.Fire, 0)), "Baby: chưa mở gì");
+            StringAssert.Contains("Cầu lửa", ElementSkills.UnlockText(new BattleKit(BattleElement.Fire, 1)));
+            StringAssert.Contains("vuốt V", ElementSkills.UnlockText(new BattleKit(BattleElement.Fire, 1)));
+            StringAssert.Contains("Giáp thép", ElementSkills.UnlockText(new BattleKit(BattleElement.Steel, 2)));
+            string adult = ElementSkills.UnlockText(new BattleKit(BattleElement.Shadow, 3));
+            StringAssert.Contains("Phân thân", adult);
+            StringAssert.Contains("Hố đen", adult);
+            StringAssert.Contains("Mưa thiên thạch", ElementSkills.UnlockText(new BattleKit(BattleElement.Fire, 4)));
+            Assert.IsNull(ElementSkills.UnlockText(new BattleKit(BattleElement.None, 1)), "chưa có hệ: không báo chiêu hệ");
+            foreach (BattleElement e in ElementSkills.Elements)
+                for (int stage = 1; stage <= 4; stage++)
+                    Assert.IsNotEmpty(ElementSkills.UnlockText(new BattleKit(e, stage)), e + " giai đoạn " + stage);
+        }
+
+        [Test]
         public void LockedMove_IsRefused_WithoutPenalty()
         {
             BattleSimulation sim = Sim(BattleElement.Fire, 0);

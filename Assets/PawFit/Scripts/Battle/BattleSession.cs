@@ -224,9 +224,18 @@ namespace PawFit.Battle
         /// Bộ chiêu của bé (Phase 11): hệ = dạng Adult đã chốt, trước Adult = dạng đang nghiêng tới (đổi theo cách chăm / tập);
         /// chiêu mở theo giai đoạn tiến hóa.
         /// </summary>
-        public static BattleKit KitOf(EvolutionService evo) =>
-            evo == null ? BattleKit.Classic
-            : BattleKit.For((int)evo.Stage, (int)(evo.Stage >= EvolutionStage.Adult ? evo.Form : evo.LeaningForm));
+        public static BattleKit KitOf(EvolutionService evo)
+        {
+            if (evo == null) return BattleKit.Classic;
+            BattleKit kit = BattleKit.For((int)evo.Stage, (int)(evo.Stage >= EvolutionStage.Adult ? evo.Form : evo.LeaningForm));
+            return DebugElement.HasValue ? new BattleKit(DebugElement.Value, kit.Stage) : kit;
+        }
+
+        /// <summary>
+        /// CHỈ bảng DEV (thử hiệu ứng từng hệ): ép hệ chiêu của thú mình trong trận chơi trên máy (sân tập, đấu bot, người chơi ảo).
+        /// Trận qua máy chủ không theo cái này (bộ chiêu 2 bên lấy từ máy chủ). null = theo dáng thật.
+        /// </summary>
+        public static BattleElement? DebugElement { get; set; }
 
         /// <summary>Đối thủ PvP (null nếu không phải trận Ranked).</summary>
         public RankedOpponent Opponent { get; }
