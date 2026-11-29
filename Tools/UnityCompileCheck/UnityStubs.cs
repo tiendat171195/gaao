@@ -452,6 +452,7 @@ namespace UnityEngine
     {
         public static string persistentDataPath => "";
         public static bool isMobilePlatform => false;
+        public static NetworkReachability internetReachability => NetworkReachability.ReachableViaLocalAreaNetwork;
         public static int targetFrameRate { get; set; }
         public static string version => "";
         public static void Quit() { }
@@ -591,6 +592,13 @@ namespace UnityEngine
 
     public enum RuntimeInitializeLoadType { AfterSceneLoad, BeforeSceneLoad }
 
+    public enum NetworkReachability { NotReachable = 0, ReachableViaCarrierDataNetwork = 1, ReachableViaLocalAreaNetwork = 2 }
+
+    public sealed class SystemInfo
+    {
+        public static int systemMemorySize => 4096;
+    }
+
     [AttributeUsage(AttributeTargets.Method)]
     public sealed class RuntimeInitializeOnLoadMethodAttribute : Attribute { public RuntimeInitializeOnLoadMethodAttribute(RuntimeInitializeLoadType t) { } }
 }
@@ -604,6 +612,13 @@ namespace UnityEngine.Networking
     }
 
     public sealed class DownloadHandlerBuffer : DownloadHandler { }
+
+    public sealed class DownloadHandlerFile : DownloadHandler
+    {
+        public DownloadHandlerFile(string path) { }
+        public DownloadHandlerFile(string path, bool append) { }
+        public bool removeFileOnAbort { get; set; }
+    }
 
     public class UploadHandler : IDisposable
     {
@@ -622,15 +637,28 @@ namespace UnityEngine.Networking
         public enum Result { InProgress, Success, ConnectionError, ProtocolError, DataProcessingError }
 
         public UnityWebRequest(string url, string method) { }
+        public static UnityWebRequest Get(string uri) => new UnityWebRequest(uri, "GET");
         public DownloadHandler downloadHandler { get; set; }
         public UploadHandler uploadHandler { get; set; }
         public int timeout { get; set; }
         public Result result => Result.Success;
         public long responseCode => 200;
         public string error => null;
+        public bool isDone => true;
+        public ulong downloadedBytes => 0;
+        public string GetResponseHeader(string name) => null;
+        public void Abort() { }
         public void SetRequestHeader(string name, string value) { }
         public UnityWebRequestAsyncOperation SendWebRequest() => new UnityWebRequestAsyncOperation();
         public void Dispose() { }
+    }
+}
+
+namespace UnityEngine.iOS
+{
+    public sealed class Device
+    {
+        public static void SetNoBackupFlag(string path) { }
     }
 }
 

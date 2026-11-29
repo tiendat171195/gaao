@@ -25,6 +25,12 @@ namespace PawFit.Core
 
         /// <summary>Ngày / đêm theo giờ máy (Phase 10.1). Tắt = vườn luôn sáng như buổi trưa, bé không có giờ đi ngủ.</summary>
         public bool DayNightOn = true;
+
+        /// <summary>Bộ não AI trên máy (Phase 14.3): bật thì bé dùng LLM nhỏ đã tải về để nói / viết nhật ký / lập chiến thuật.</summary>
+        public bool MindOn = true;
+
+        /// <summary>Model LLM đã chọn (LocalModels.Catalog Id). null = mặc định.</summary>
+        public string MindModel;
     }
 
     /// <summary>Cài đặt vừa đổi (App bật / tắt âm thanh theo).</summary>
@@ -84,6 +90,27 @@ namespace PawFit.Core
         {
             if (_data.DayNightOn == on) return;
             _data.DayNightOn = on;
+            _save.Save(SaveKey, _data);
+            _bus.Publish(new SettingsChanged(_data));
+        }
+
+        public bool MindOn => _data.MindOn;
+
+        /// <summary>Model LLM đã chọn ở hòm thư (null = mặc định).</summary>
+        public string MindModel => _data.MindModel;
+
+        public void SetMind(bool on)
+        {
+            if (_data.MindOn == on) return;
+            _data.MindOn = on;
+            _save.Save(SaveKey, _data);
+            _bus.Publish(new SettingsChanged(_data));
+        }
+
+        public void SetMindModel(string id)
+        {
+            if (_data.MindModel == id) return;
+            _data.MindModel = id;
             _save.Save(SaveKey, _data);
             _bus.Publish(new SettingsChanged(_data));
         }

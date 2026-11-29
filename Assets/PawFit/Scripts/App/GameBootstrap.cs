@@ -26,6 +26,8 @@ namespace PawFit.App
         private TipService _tips;
         private MobileNotificationScheduler _notifyOs;
         private NotificationService _notifications;
+        private BrainService _brain;
+        private MindHost _mindHost;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         private MockAdService _mockAds;   // chỉ bản Dev / Editor có quảng cáo giả lập
 #endif
@@ -137,19 +139,19 @@ namespace PawFit.App
                 DishReady = () => kitchen.BoxTotal > 0 || kitchen.CanCookAny,
             };
             Services.Register(wishes);
-            Services.Register(new DiaryService(_pets, time, bus, null, log)
-            {
-                WeatherOf = day => DateTime.TryParseExact(day, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
-                                                          System.Globalization.DateTimeStyles.None, out DateTime d)
-                                       ? WeatherService.Name(weather.DayOf(d).Kind) : null,
-            });
-            Services.Register(new ChatterService(_pets, health, new SeededRandom(rng.NextUInt()))
+            Func<string, string> weatherOf = day => DateTime.TryParseExact(day, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                                                                           System.Globalization.DateTimeStyles.None, out DateTime d)
+                                                        ? WeatherService.Name(weather.DayOf(d).Kind) : null;
+            var diary = new DiaryService(_pets, time, bus, null, log) { WeatherOf = weatherOf };
+            Services.Register(diary);
+            var chatter = new ChatterService(_pets, health, new SeededRandom(rng.NextUInt()))
             {
                 Hour = () => time.UtcNow.ToLocalTime().Hour,
                 BondLevel = () => bond.Level,
                 Wish = () => wishes.Current,
                 Weather = () => weather.Now,
-            });
+            };
+            Services.Register(chatter);
             // Máy chủ riêng (Phase 4): có địa chỉ máy chủ thì tài khoản khách + giờ + sao lưu + PvP qua máy chủ
             // (máy chủ ghép người thật trước, vắng người thì thả người chơi ảo, tự tính Elo).
             // Không có địa chỉ: mạng giả lập trên máy như trước (người chơi ảo, Elo tính trên máy).
@@ -191,6 +193,38 @@ namespace PawFit.App
                 PawFit.Core.Unity.Sfx.MusicOn = e.Settings.MusicOn;
                 dayCycle.Enabled = e.Settings.DayNightOn;
             });
+
+            // Bộ não riêng của bé (Phase 14): tính nết đổi theo cách bạn nuôi, nhớ thói quen của bạn, kỷ niệm, học cách bạn đánh
+            // (C# thuần). Đã tải LLM nhỏ ở hòm thư thì bé nghĩ bằng AI chạy ngay trên máy (không gửi gì lên mạng): viết lại nhật ký
+            // bằng lời của mình, nghĩ sẵn câu nói, nghĩ chiến thuật lúc tự đánh. Chưa có model: bé dùng bộ não cục bộ như thường.
+            _mindHost = new MindHost(settings);
+            Services.Register(_mindHost);
+            _mindHost.DownloadFinished += (ok, error) =>
+            {
+                string pet = _pets.HasPet ? _pets.Current.Name : "Bé";
+                if (SceneFlow.Garden != null && !SceneFlow.InFight && !GardenUi.IsOpen)
+                    GardenUi.Toast(ok ? "Tải xong bộ não AI! " + pet + " bắt đầu tự nghĩ" : "Tải bộ não AI chưa xong: " + error, 3.5f);
+                Debug.Log("[PawFit] Tải model " + (ok ? "xong" : "lỗi: " + error));
+            };
+            _brain = new BrainService(_pets, time, bus, null, null, log)
+            {
+                Mind = _mindHost.Mind,
+                Diary = diary,
+                Stage = () => (int)evo.Stage,
+                Element = () => (int)PawFit.Battle.BattleSession.KitOf(evo).Element,
+                BondLevel = () => bond.Level,
+                Likes = () => Likes(bond),
+                WeatherOf = weatherOf,
+            };
+            Services.Register(_brain);
+            Services.Register<IPlanSource>(_brain);   // màn đấu xin chiến thuật bé tự đánh qua interface này
+            chatter.BrainLine = cue =>   // câu bé tự nghĩ (LLM nghĩ sẵn); hết câu thì ChatterService dùng câu mẫu
+            {
+                MindCue? m = BrainService.CueOf(cue, weather.Now.Raining, time.UtcNow.ToLocalTime().Hour);
+                return m.HasValue ? _brain.TakeThought(m.Value) : null;
+            };
+            _brain.BeginVisit();   // bé đếm giờ bạn hay ghé vườn
+            Debug.Log("[PawFit] Bộ não AI của bé: " + _mindHost.Status());
 
             // Mẹo hướng dẫn theo tình huống (vườn không có nút nên chỉ cho người mới đúng lúc), mỗi mẹo 1 lần
             _tips = new TipService(settings, _pets, health, evo, exprCfg, bus)
@@ -243,6 +277,7 @@ namespace PawFit.App
             _online?.Update(Time.unscaledDeltaTime);   // tài khoản, giờ máy chủ, sao lưu
             _net?.Update();   // tìm trận / nhịp trận PvP (mạng giả lập: người chơi ảo vào hàng chờ)
             _notifyOs?.Tick();   // chờ người chơi trả lời hộp thoại xin quyền thông báo
+            _mindHost?.Tick(Time.unscaledDeltaTime);   // tải model, nạp model khi bé cần nghĩ, giải phóng khi nghỉ lâu
             if (_notifications != null && SceneFlow.Garden != null && !SceneFlow.InFight && !GardenUi.IsOpen)
             {
                 _notifications.Update(Time.unscaledDeltaTime);
@@ -257,6 +292,7 @@ namespace PawFit.App
             if (_tickTimer < 1f) return;
             _tickTimer = 0f;
             _pets.Tick();
+            if (SceneFlow.Garden != null && !SceneFlow.InFight) _brain?.Update();   // ở vườn: đến lúc thì nhờ AI ngẫm lại / nghĩ câu nói
         }
 
         private void OnApplicationPause(bool paused)
@@ -267,10 +303,13 @@ namespace PawFit.App
                 _pets.Save();
                 _online?.OnPause();   // tải file game lên máy chủ (có thể bị tắt hẳn sau đó)
                 _notifications?.OnBackground();   // hẹn thông báo nhắc chăm thú
+                _brain?.Interrupt();   // AI đang nghĩ dở: thôi, quay lại thì nghĩ lại
+                _mindHost?.OnPause();   // giải phóng model cho nhẹ máy
             }
             else
             {
                 _pets.Tick();   // quay lại app: tính bù thời gian vắng mặt
+                _brain?.BeginVisit();
                 _online?.OnResume();   // đồng bộ giờ lại / nối lại máy chủ
                 _notifications?.OnForeground();   // đang ở trong game: xóa lịch + thông báo đang hiện
             }
@@ -280,6 +319,16 @@ namespace PawFit.App
         {
             _pets?.Save();
             _notifications?.OnBackground();
+        }
+
+        /// <summary>Món khoái / đồ chơi khoái bạn đã phát hiện ra (bé nhắc tới trong câu nói, nhật ký).</summary>
+        private static System.Collections.Generic.List<string> Likes(BondService bond)
+        {
+            var likes = new System.Collections.Generic.List<string>();
+            if (bond.FruitKnown) likes.Add("quả " + CropNames.Of(bond.FavoriteFruit));
+            if (bond.DishKnown) likes.Add("món " + DishBook.Name(bond.FavoriteDish));
+            if (bond.ToyKnown) likes.Add(PawFit.Pet.ToyNames.Of(bond.FavoriteToy));
+            return likes;
         }
 
         /// <summary>Giờ trên máy − UTC (làm tròn phút): tính giờ yên tĩnh 22:00–08:00 của thông báo.</summary>

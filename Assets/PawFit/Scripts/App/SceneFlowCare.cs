@@ -21,7 +21,7 @@ namespace PawFit.App
     /// </summary>
     public static partial class SceneFlow
     {
-        private static readonly string[] BookTabs = { "Tình thân", "Sở thích", "Trò", "Kỷ niệm", "Đi dạo", "Nhật ký" };
+        private static readonly string[] BookTabs = { "Tình thân", "Sở thích", "Trò", "Kỷ niệm", "Đi dạo", "Nhật ký", "Bộ não" };
         private static readonly List<KeyValuePair<string, string>> _careCards = new List<KeyValuePair<string, string>>();
         private static readonly List<string> _careToasts = new List<string>();
         private static int _bookTab, _seenMemories;
@@ -174,6 +174,7 @@ namespace PawFit.App
                 case 3: rows = BookMemories(); break;
                 case 4: rows = BookWalks(); break;
                 case 5: rows = BookDiary(); break;
+                case 6: rows = BookBrain(pets); break;
                 default: rows = BookBond(pets, bond); break;
             }
             string sub = "♥ " + bond.Title + (bond.IsMaxLevel ? "" : " · " + Num(bond.Points) + "/" + Num(bond.NextAt) + " điểm") +
@@ -272,6 +273,43 @@ namespace PawFit.App
                 }
             }
             rows.Add(BookRow.Line("Cho bé đúng món khoái: bé vui gấp bội và thân với bạn hơn."));
+            return rows;
+        }
+
+        /// <summary>
+        /// Bộ não của bé (Phase 14): tính nết (đổi dần theo cách bạn nuôi), bé tự giới thiệu, thói quen của bạn bé nhận ra,
+        /// điều bé nhớ, cách đánh bé học từ bạn + trận gần đây, bộ não AI có đang bật không.
+        /// </summary>
+        private static List<BookRow> BookBrain(PetService pets)
+        {
+            var rows = new List<BookRow>();
+            BrainData b = pets.Brain;
+            if (b == null) return rows;
+            string name = PetName;
+            rows.Add(BookRow.Head("Tính nết của " + name));
+            rows.Add(BookRow.Line(BrainRules.Describe(b, 4) + "."));
+            rows.Add(BookRow.Line("Tính nết đổi dần theo cách bạn nuôi: hay chơi thì ham chơi hơn, hay đi dạo thì tò mò hơn, thắng trận thì " +
+                                  "hiếu thắng hơn, vắng lâu thì bé bám bạn hơn...", true));
+            rows.Add(BookRow.Head(name + " tự giới thiệu"));
+            rows.Add(BookRow.Line(BrainRules.Summary(name, b)));
+            rows.Add(BookRow.Head(name + " để ý thói quen của bạn"));
+            List<string> habits = BrainRules.HabitLines(b);
+            if (habits.Count == 0) rows.Add(BookRow.Line("Bé chưa nhận ra thói quen nào. Ghé vườn đều đặn, bé sẽ nhớ giờ bạn hay tới.", true));
+            foreach (string h in habits) rows.Add(BookRow.Line(h));
+            rows.Add(BookRow.Head("Điều " + name + " nhớ"));
+            if (b.Memories.Count == 0) rows.Add(BookRow.Line("Chưa có gì. Những chuyện lớn (lần đầu đi dạo, thắng trận, bạn vắng lâu...) bé sẽ nhớ.", true));
+            for (int i = b.Memories.Count - 1; i >= 0; i--) rows.Add(BookRow.Line(b.Memories[i].Text));
+            CombatMemory m = b.Combat;
+            rows.Add(BookRow.Head("Cách đánh " + name + " học từ bạn"));
+            rows.Add(BookRow.Line(BrainRules.StyleLine(m)));
+            rows.Add(BookRow.Line("Đã xem bạn đánh " + m.Fights + " trận · tự đánh " + m.AutoFights + " trận (thắng " + m.AutoWins + "). " +
+                                  "Đấu hình nộm có nút \"Bé tự đánh\": bé đánh theo cách đã học, Coin thắng còn một nửa.", true));
+            for (int i = m.Recent.Count - 1; i >= 0; i--) rows.Add(BookRow.Line(BrainRules.FightLine(m.Recent[i])));
+            if (_services.TryGet(out MindHost mind))
+            {
+                rows.Add(BookRow.Head("Bộ não AI"));
+                rows.Add(BookRow.Line(mind.Status() + " · chỉnh ở hòm thư ▸ Bộ não AI của bé."));
+            }
             return rows;
         }
 

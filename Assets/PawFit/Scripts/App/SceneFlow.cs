@@ -904,6 +904,12 @@ namespace PawFit.App
                     else EnableNotifications(notify);
                 });
             }
+            if (_services.TryGet(out MindHost mind))   // bộ não AI chạy ngay trên máy (Phase 14.3)
+            {
+                labels.Add("Bộ não AI của bé: " + mind.Status());
+                enabled.Add(true);
+                actions.Add(OpenMind);
+            }
             labels.Add("Xem lại hướng dẫn");
             enabled.Add(true);
             actions.Add(() =>
@@ -922,6 +928,143 @@ namespace PawFit.App
             enabled.Add(true);
             actions.Add(null);
             GardenUi.ShowChoice("Hòm thư", body, labels.ToArray(), i => actions[i]?.Invoke(), enabled.ToArray());
+        }
+
+        /// <summary>
+        /// Hòm thư ▸ Bộ não AI (Phase 14.3): tải model LLM nhỏ về máy (nên dùng Wi-Fi), bật / tắt, xóa, đổi model.
+        /// Có model thì bé tự nghĩ bằng AI ngay trên máy: không cần mạng, không gửi gì đi.
+        /// </summary>
+        public static void OpenMind()
+        {
+            if (Garden == null || InFight || !_services.TryGet(out MindHost mind)) return;
+            if (mind.Download.Busy)
+            {
+                ShowModelDownload(mind);
+                return;
+            }
+            var settings = _services.Get<SettingsService>();
+            var pets = _services.Get<PetService>();
+            string pet = pets.HasPet ? pets.Current.Name : "bé";
+            LocalModelInfo model = mind.Model;
+            string body = "Có model, " + pet + " tự nghĩ bằng AI nhỏ chạy ngay trên máy (không cần mạng, không gửi gì đi): viết nhật ký bằng lời " +
+                          "của mình, nghĩ câu nói, nghĩ chiến thuật lúc tự đánh. Chưa có model bé vẫn học thói quen + cách đánh như thường.\n" +
+                          "Model: " + model.Name + " · khoảng " + LocalModels.Size(model.ApproxBytes) +
+                          (MindHost.RamMb > 0 ? " · máy bạn có " + MindHost.RamText(MindHost.RamMb) + " RAM" : "") +
+                          "\nTrạng thái: " + mind.Status();
+            if (_services.TryGet(out BrainService brain) && brain.Data != null && brain.Data.MindCallsTotal > 0)
+                body += "\nBé đã nghĩ bằng AI " + brain.Data.MindCallsTotal + " lần · hôm nay còn " + brain.CallsLeft + " lượt";
+            var labels = new List<string>();
+            var enabled = new List<bool>();
+            var actions = new List<Action>();
+            if (!mind.Installed)
+            {
+                GardenUi.ShowCard("Bộ não AI của " + pet, body + "\nCài plugin LLMUnity rồi build lại (Docs/BUILD.md ▸ Bộ não AI trên máy).");
+                return;
+            }
+            if (!mind.HasModel)
+            {
+                long part = ModelDownloader.PartBytes(mind.ModelPath);
+                labels.Add(part > 0 ? "Tải tiếp model (đã có " + LocalModels.Size(part) + ")" : "Tải model (khoảng " + LocalModels.Size(model.ApproxBytes) + ")");
+                enabled.Add(mind.RamOk);
+                actions.Add(() => AskModelDownload(mind));
+                if (part > 0)
+                {
+                    labels.Add("Xóa phần đã tải dở");
+                    enabled.Add(true);
+                    actions.Add(() =>
+                    {
+                        mind.DeleteModel();
+                        OpenMind();
+                    });
+                }
+            }
+            else
+            {
+                labels.Add(settings.MindOn ? "Tắt bộ não AI (bé dùng bộ não thường)" : "Bật bộ não AI");
+                enabled.Add(true);
+                actions.Add(() =>
+                {
+                    settings.SetMind(!settings.MindOn);
+                    GardenUi.Toast(settings.MindOn ? pet + " sẽ tự nghĩ bằng AI trên máy" : "Đã tắt · " + pet + " dùng bộ não thường");
+                    OpenMind();
+                });
+                if (mind.LlmState == LocalLlmState.Failed)
+                {
+                    labels.Add("Thử nạp lại model");
+                    enabled.Add(true);
+                    actions.Add(() =>
+                    {
+                        mind.Retry();
+                        OpenMind();
+                    });
+                }
+                labels.Add("Xóa model (trả lại khoảng " + LocalModels.Size(model.ApproxBytes) + " bộ nhớ máy)");
+                enabled.Add(true);
+                actions.Add(() => GardenUi.ShowChoice("Xóa model?", "Bé vẫn giữ tính nết, kỷ niệm và cách đánh đã học. Muốn dùng lại thì tải lại.",
+                                                      new[] { "Xóa", "Thôi" }, i =>
+                                                      {
+                                                          if (i == 0) mind.DeleteModel();
+                                                          OpenMind();
+                                                      }));
+            }
+            foreach (LocalModelInfo other in LocalModels.Catalog)
+            {
+                if (other.Id == model.Id) continue;
+                LocalModelInfo pick = other;
+                labels.Add("Đổi sang " + other.Name + " (khoảng " + LocalModels.Size(other.ApproxBytes) + ")");
+                enabled.Add(true);
+                actions.Add(() => GardenUi.ShowChoice("Đổi model?", "Model đang có trên máy sẽ bị xóa, rồi tải model " + pick.Name + ".",
+                                                      new[] { "Đổi", "Thôi" }, i =>
+                                                      {
+                                                          if (i == 0) mind.UseModel(pick.Id);
+                                                          OpenMind();
+                                                      }));
+            }
+            labels.Add("Quay lại hòm thư");
+            enabled.Add(true);
+            actions.Add(OpenSettings);
+            GardenUi.ShowChoice("Bộ não AI của " + pet, body, labels.ToArray(), i => actions[i]?.Invoke(), enabled.ToArray());
+        }
+
+        /// <summary>Tải model: chưa có mạng thì nhắc; đang dùng 4G / 5G thì hỏi lại (model nặng vài trăm MB).</summary>
+        private static void AskModelDownload(MindHost mind)
+        {
+            if (MindHost.Offline)
+            {
+                GardenUi.Toast("Chưa có mạng — bật Wi-Fi rồi tải nhé");
+                return;
+            }
+            if (!MindHost.OnCarrier)
+            {
+                mind.StartDownload();
+                ShowModelDownload(mind);
+                return;
+            }
+            GardenUi.ShowChoice("Đang dùng 4G / 5G", "Model nặng khoảng " + LocalModels.Size(mind.Model.ApproxBytes) +
+                                ". Nên tải bằng Wi-Fi cho đỡ tốn dung lượng mạng. Vẫn tải bây giờ?",
+                                new[] { "Vẫn tải", "Để lúc có Wi-Fi" }, i =>
+                                {
+                                    if (i != 0) return;
+                                    mind.StartDownload();
+                                    ShowModelDownload(mind);
+                                });
+        }
+
+        private static void ShowModelDownload(MindHost mind)
+        {
+            GardenUi.ShowLive("Đang tải bộ não AI", () =>
+            {
+                ModelDownloader d = mind.Download;
+                if (d.Busy)
+                    return "Đã tải " + Mathf.RoundToInt(d.Progress * 100f) + "% · " + LocalModels.Size(d.Bytes) + " / " + LocalModels.Size(d.Total) +
+                           "\nCứ chơi tiếp, tải xong game báo. Tắt app thì lần sau tải tiếp từ chỗ dừng.";
+                return d.State == ModelDownloadState.Done ? "Tải xong! Từ giờ bé tự nghĩ bằng AI trên máy." : "Tải chưa xong: " + (d.Error ?? "đã dừng");
+            }, new[] { "Chơi tiếp", "Dừng tải" }, i =>
+            {
+                if (i != 1 || !mind.Download.Busy) return;
+                mind.CancelDownload();
+                GardenUi.Toast("Đã dừng · lần sau tải tiếp từ chỗ dừng");
+            });
         }
 
         /// <summary>Hỏi bật thông báo (1 lần, sau khi chơi một lúc): thẻ giải thích trước, đồng ý mới xin quyền của máy.</summary>

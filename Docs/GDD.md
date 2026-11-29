@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G35)
+## 2. Số liệu & giả định (G1–G38)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -713,6 +713,32 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Trang nhật ký: giấy vở có gạch lề đỏ, chữ canh trái, trang dài thì chữ tự nhỏ lại cho vừa.
   - Sổ tay thêm thẻ Nhật ký (6 thẻ). Sở thích: món khoái + sổ công thức (món chưa nấu hiện "??? = công thức"). Tình thân: điều bé đang mong, số lần hiểu ý, thời tiết hôm nay.
   - Mẹo cho người mới: bong bóng mong muốn (lần đầu bé có mong muốn), nấu món (giỏ đủ quả, sau mẹo vườn rau). Tự làm trước thì mẹo bỏ qua.
+
+- **G36 · Bộ não riêng của bé (Phase 14.1, `BrainRules` + `BrainService`).** Bạn góp ý: "mỗi bé có 1 bộ não riêng, nhớ thói quen + tính cách như thú thật". Mọi thứ dưới đây chạy được không cần AI, không cần mạng.
+  - **7 tính nết** (0..1): ham chơi, dạn dĩ, bám bạn, ham ăn, hiếu thắng, tò mò, lười. Bé mới nở: lấy theo tính cách gene (bảng gốc) ± 0,1 ngẫu nhiên theo hạt giống của bé (Thất thường thì rút ngẫu nhiên hẳn) → 2 bé cùng tính cách vẫn mỗi bé một khác.
+  - **Đổi dần theo cách bạn nuôi:** chơi đồ chơi +0,006 ham chơi; đi dạo +0,01 tò mò, +0,004 dạn dĩ, −0,004 lười; vuốt ve +0,004 bám bạn (tối đa 1 lần / 20 giây); cho ăn +0,002 ham ăn; ăn quả +0,002, ăn món +0,003 ham ăn và +0,002 bám bạn; ngủ +0,002 lười; tập +0,002 hiếu thắng, −0,004 lười; làm trò thành công +0,002 hiếu thắng / ham chơi; săn quái +0,004 dạn dĩ; thắng trận +0,006 hiếu thắng, +0,005 dạn dĩ; thua −0,003 dạn dĩ, +0,002 hiếu thắng; hiểu ý bé +0,004 bám bạn; **vắng từ 30 giờ** +0,008 bám bạn, −0,004 dạn dĩ (+ bé nhớ "Bạn đi vắng N ngày"). Huấn luyện với hình nộm không tính là đấu trận.
+  - Mỗi tính nết đổi tối đa **0,04 / ngày**, càng gần 2 đầu càng đổi chậm, kẹp trong 0,03..0,97 → tính nết đổi trong nhiều tuần, không lật ngay trong 1 buổi.
+  - **Thói quen của bạn:** đếm giờ bạn ghé vườn (lần ghé cách nhau dưới 90 phút tính là 1), giờ cho ăn, việc hay làm cùng bé (10 loại). Bé "nhận ra" giờ quen khi đã ghé ít nhất 5 lần và từ 35% số lần ghé rơi vào ±1 giờ quanh giờ đó. Vào vườn đúng giờ quen (cách lần trước từ 1 giờ) → bé chào "Đúng giờ bạn hay ghé!"; vắng từ 30 giờ → "Bạn về rồi! ... nhớ bạn lắm luôn!" (bong bóng nói, chỉ trong 2 phút đầu).
+  - **Điều bé nhớ:** tối đa 16 điều (trùng thì gộp, đầy thì quên điều nhẹ nhất), mỗi điều tối đa 120 ký tự. Bé tự giới thiệu (tối đa 400 ký tự): luật viết từ tính nết + thói quen; có AI thì bé tự viết lại sau mỗi ngày.
+  - Sổ tay thêm thẻ **Bộ não** (7 thẻ): tính nết bằng lời (không có số), bé tự giới thiệu, thói quen của bạn bé nhận ra, điều bé nhớ, cách đánh học từ bạn + 6 trận gần đây, AI có đang bật không.
+  - Lưu trong file game (`PetData.Brain`, file lưu phiên bản 11). File cũ: bé có bộ não mới lúc mở game.
+- **G37 · Bé học cách bạn đánh + Bé tự đánh (Phase 14.2, `CombatLearning` + `BattleSession`).**
+  - Mọi trận (trừ Huấn luyện) bé xem bạn vuốt: chia 6 tình huống (bình thường, đối thủ đang lấy đà, mình ít máu, đối thủ ít máu, Nộ đầy, vừa đỡ xong) × 6 việc (chờ, cắn, húc, chiêu hệ, tuyệt chiêu, đỡ). Đếm theo kiểu trung bình trượt: mỗi trận mới, số cũ còn 90%. Bé học thêm phản xạ (chậm nhất 0,45 giây, nhanh nhất 0,2), độ vuốt chuẩn, bạn hay đỡ sát (phản đòn) không, rảnh tay thì chờ bao lâu mới ra đòn.
+  - **Nút "Bé tự đánh"** chỉ có ở trận đấu hình nộm (không có ở PvP: công bằng với người thật; không có ở Huấn luyện: bạn phải tự vuốt để học chiêu). Bật / tắt giữa trận được; bạn vuốt bất kỳ là giành lại quyền điều khiển.
+  - Bé tự đánh bằng đúng cổng vuốt như bạn (không ăn gian): chọn việc theo những gì đã học × chiến thuật × tính nết. Bé mới (chưa xem bạn đánh trận nào) phản xạ 0,3 giây; xem đủ 10 trận thì phản xạ gần bằng bạn nhưng không nhanh hơn (×1,05), độ vuốt ×0,97 (0,85..1,1), 3% vuốt hỏng → bạn tự đánh vẫn giỏi hơn.
+  - **Thắng trận bé tự đánh (quá nửa trận) chỉ được một nửa Coin** (làm tròn lên). Thẻ kết quả ghi rõ; trận bạn tự đánh ghi "bé học thêm N nước đi".
+  - Chiến thuật luật tính (không cần AI): đánh dồn / đỡ rồi phản công / canh đỡ sát rồi phản đòn / giữ tuyệt chiêu cho đòn kết liễu / đánh chắc, theo tính nết + điều đã học + đối thủ mạnh hay yếu (hình nộm Dễ / Thường / Khó = yếu hơn / ngang / mạnh hơn; trận có đối thủ thật thì so máu × lực đánh: dưới 0,85 lần là yếu hơn, trên 1,15 lần là mạnh hơn). Bé hô 1 câu theo tính nết nổi nhất.
+- **G38 · Bộ não AI chạy ngay trên máy (Phase 14.3, `LocalMindLink` + `MindHost` + `PawFit.Mind.Llama`).** Bạn chốt: "gắn on-device model, nhỏ gọn, không cần Claude API".
+  - **Không fine-tune từng bé** (điện thoại không đủ sức + mỗi bé 1 model thì nặng hàng GB). Thay vào đó mọi bé dùng chung 1 LLM nhỏ; "bộ não riêng" là hồ sơ của từng bé (tính nết, thói quen, kỷ niệm, cách đánh) gửi kèm mỗi lần nhờ → mỗi bé nói / viết theo kiểu của mình.
+  - Model mặc định **Qwen 3.5 0.8B (GGUF Q4_K_M, khoảng 550 MB, cần máy từ 3,5 GB RAM)**, lấy từ danh sách model nhỏ của LLMUnity v3.0.3. Model nhẹ hơn để chọn: Qwen 2.5 0.5B (khoảng 400 MB, từ 3 GB RAM; **đường link chưa kiểm**). Cỡ file chỉ là ước lượng (sandbox không vào được Hugging Face để đo). **Kiểm giấy phép từng model trước khi phát hành.**
+  - **Tải ở hòm thư ▸ Bộ não AI của bé:** ghi thẳng ra file `.part` (không giữ trong RAM), tải dở thì lần sau tải tiếp (Range), mạng đứng 60 giây thì dừng (giữ phần đã tải), xong kiểm 4 byte đầu "GGUF" rồi mới dùng. Đang dùng 4G / 5G thì hỏi lại. iOS: file model không sao lưu lên iCloud. Bật / tắt / xóa / đổi model ở cùng chỗ. Không gửi gì lên mạng ngoài lúc tải file model.
+  - **Bé nhờ AI 3 việc** (mỗi việc chia nhỏ, ép khuôn bằng ngữ pháp GBNF, lọc kỹ: bỏ câu tiếng Anh / chữ Hán / câu lộ "AI" / câu quá dài; câu hỏng thì dùng câu mẫu):
+    1. *Ngẫm lại* (sang ngày mới, sau khi luật viết trang nhật ký): viết lại trang nhật ký bằng lời của bé (tối đa 6 câu), tự giới thiệu lại + nhớ thêm 2 điều, rồi nghĩ câu nói.
+    2. *Nghĩ câu nói*: 15 lúc (rảnh rỗi, được chạm, vừa ăn, vừa tắm, đang chơi, chạy ra chào, trời mưa, tối, sáng sớm, vừa nấu món, tặng quà, làm trò, thắng, thua...), mỗi lượt 8 câu, mỗi lần nhờ tối đa 2 lượt; xếp xen kẽ để lúc nào cũng có câu. Còn dưới 6 câu hoặc quá 6 giờ thì nghĩ lại. Bé nói câu tự nghĩ 60% số lần (lúc rảnh rỗi / được chạm mà bé đang ốm, đói, buồn ngủ, bẩn hay buồn thì nói chuyện cần chăm trước; mong muốn / sinh nhật giữ câu mẫu).
+    3. *Nghĩ chiến thuật* lúc bé tự đánh: trận bắt đầu ngay với chiến thuật luật tính; AI nghĩ xong giữa trận thì bé hô câu mới + đổi cách đánh (chọn 1 trong 4 kiểu A–D, 60% theo kiểu đã chọn + 40% theo điều đã học). Hết trận mà chưa nghĩ xong thì dừng.
+  - Giới hạn: **14 lần nhờ / ngày, chiến thuật 8 lần / ngày**; lỗi thì 10 phút sau mới nhờ lại; chờ tối đa 5 phút (nạp model tối đa 90 giây). Chỉ nghĩ khi đang ở vườn (trận đấu thì chỉ nghĩ chiến thuật).
+  - Tiết kiệm máy: model chỉ nạp khi bé có việc; 3 phút không nhờ gì hoặc ẩn app thì giải phóng; ngữ cảnh 2048 token; điện thoại chỉ dùng 2 luồng CPU (chừa lõi cho game mượt), không dùng GPU.
+  - Bản build chưa cài plugin LLMUnity (hoặc chưa tải model / tắt / máy ít RAM / model lỗi): bé dùng bộ não cục bộ ở G36 + G37, game chơi như thường.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

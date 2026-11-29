@@ -83,6 +83,12 @@ namespace PawFit.Battle.View
         private RankedMatchView _match;
         private string _lastFail;
 
+        // ---- bộ não của bé (Phase 14): học cách bạn đánh + Bé tự đánh theo chiến thuật bé tự nghĩ ----
+        private IPlanSource _planner;
+        private bool _autoShown, _planEnded;
+        private BattlePlan _plan;
+        private static readonly Color ShoutColor = new Color(1f, 0.93f, 0.6f);
+
         // ---- cảm giác đánh (chỉ là hình): khựng hình, chậm lại, rung camera — tính theo giờ thật ----
         private float _stopLeft, _slowLeft, _shake;
         private Vector3 _camBase;
@@ -178,6 +184,7 @@ namespace PawFit.Battle.View
             _recognizer = new SwipeRecognizer(new SwipeConfig(), _dpi);
             if (training) _hud.Hint("Vuốt theo bóng mờ để học chiêu. Vuốt xuống để đỡ.", 3f);
             else if (match == null) _hud.Hint("Đánh trúng liên tục để nối combo · đầy Nộ thì vuốt Z", 3f);
+            AttachBrain(s, mode, level, match);
             if (match != null)
             {
                 _hud.Big(_pets.Current.Name + "   VS   " + match.PetName, 2.2f);
@@ -187,6 +194,82 @@ namespace PawFit.Battle.View
             Sfx.Music(MusicId.Battle, 0.36f);   // nhạc trận + cồng mở trận (Phase 8.1)
             Sfx.Play(SoundId.Fight, 0.55f);
             _log.Info("[PawFit] Vào trận: " + mode + (match != null ? " · gặp " + match.PlayerName : training ? "" : " · " + level));
+        }
+
+        /// <summary>
+        /// Gắn bộ não của bé vào trận: bé xem bạn đánh để học (mọi trận trừ Huấn luyện). Trận cho bé tự đánh (đấu hình nộm)
+        /// thì có nút "Bé tự đánh"; chiến thuật luật tính dùng ngay, AI trên máy nghĩ xong giữa trận thì bé hô + đổi cách đánh.
+        /// </summary>
+        private void AttachBrain(ServiceLocator s, BattleMode mode, BotLevel level, RankedMatchView match)
+        {
+            if (!_pets.HasPet || mode == BattleMode.Training) return;   // sân tập: bạn vuốt theo bóng mờ, không phải cách bạn đánh thật
+            BrainData brain = _pets.Brain;
+            if (brain == null) return;
+            var foe = new MindFoe
+            {
+                Name = match != null ? match.PetName : LevelNames[(int)level],
+                Element = match != null ? (int)match.Opponent.Kit.Element : 0,
+                Kind = match == null ? "bot" : match.Mode == BattleMode.Adventure ? "monster" : "player",
+                Level = match == null ? (int)level : FoeLevel(),
+            };
+            if (_session.AutoAllowed)
+            {
+                _planner = s.TryGet(out IPlanSource planner) ? planner : null;
+                _plan = _planner != null ? _planner.StartPlan(foe, OnBetterPlan) : BrainRules.LocalPlan(brain, foe);
+            }
+            DateTime local = (s.TryGet(out ITimeProvider time) ? time.UtcNow : DateTime.UtcNow).ToLocalTime();
+            _session.AttachBrain(brain.Combat, _plan, brain.Traits, foe.Name, foe.Element, BrainRules.DayKey(local));
+            if (_session.Auto == null) return;
+            _hud.ShowAuto(ToggleAuto);
+            _hud.SetAuto(false, _plan?.Tactic);
+        }
+
+        /// <summary>Đối thủ yếu hơn (0) / ngang (1) / mạnh hơn (2) so với bé (máu × lực đánh).</summary>
+        private int FoeLevel()
+        {
+            float Score(FighterStats f) => Mathf.Max(1f, f.Hp) * Mathf.Max(1f, f.Atk + 0.5f * f.Def);
+            float r = Score(_session.Sim.Fighters[BattleSession.BotSide].Stats) / Score(_session.Sim.Fighters[BattleSession.PlayerSide].Stats);
+            return r < 0.85f ? 0 : r > 1.15f ? 2 : 1;
+        }
+
+        private void ToggleAuto()
+        {
+            if (_session.IsOver) return;
+            _session.AutoOn = !_session.AutoOn;
+            _autoShown = _session.AutoOn;
+            _hud.SetAuto(_autoShown, null);
+            if (!_autoShown)
+            {
+                _hud.Hint("Bạn điều khiển lại rồi", 1.4f);
+                return;
+            }
+            _hud.Hint(_pets.Current.Name + " tự đánh theo cách đã học từ bạn · vuốt bất kỳ để giành lại", 2.6f);
+            Shout(_plan?.Shout);
+        }
+
+        /// <summary>AI trên máy nghĩ xong chiến thuật giữa trận: bé hô câu mới + đổi cách đánh.</summary>
+        private void OnBetterPlan(BattlePlan plan)
+        {
+            if (this == null || _session == null || _session.IsOver || plan == null) return;
+            _plan = plan;
+            _session.UsePlan(plan);
+            _hud.SetAuto(_session.AutoOn, plan.Tactic);
+            Shout(plan.Shout);
+            if (_session.AutoOn) _hud.Hint(_pets.Current.Name + " nghĩ ra cách đánh mới!", 1.8f);
+        }
+
+        private void Shout(string text)
+        {
+            if (string.IsNullOrEmpty(text) || _player == null) return;
+            FxBurst.Popup(transform, _player.Center + Vector3.up * 0.95f, "\u201C" + text + "\u201D", ShoutColor, 0.17f);
+        }
+
+        /// <summary>Hết trận / rời màn: thôi chờ chiến thuật (AI đang nghĩ thì dừng cho đỡ tốn pin).</summary>
+        private void EndPlan()
+        {
+            if (_planEnded) return;
+            _planEnded = true;
+            _planner?.EndPlan();
         }
 
         /// <summary>Thú của đối thủ (bên phải, nhìn sang trái): dựng từ DNA + dáng tiến hóa + phụ kiện của họ.</summary>
@@ -268,12 +351,22 @@ namespace PawFit.Battle.View
                 _hud.SetLesson(_session.Lesson, _session.LessonProgress, _pets.Config.Evolution.PracticeToLearn, _session.SlowMo);
             if (_session.SlowMo) _hud.Hint("Hình nộm sắp đánh — vuốt XUỐNG để đỡ!", 0.3f);
             if (_session.WaitingForServer) _hud.Hint("Chờ đối thủ vào trận...", 0.3f);   // PvP qua máy chủ: đối thủ chưa vào màn đấu
+            if (_autoShown && !_session.AutoOn)   // bạn vuốt giữa lúc bé tự đánh: bạn giành lại quyền điều khiển
+            {
+                _autoShown = false;
+                _hud.SetAuto(false, null);
+                if (!_session.IsOver) _hud.Hint("Bạn điều khiển lại rồi", 1.4f);
+            }
             _player.Avatar?.LookAt(_dummy.Center);
             _player.Avatar?.SetMoveSpeed(0f);
             _dummy.Avatar?.LookAt(_player.Center);   // PvP: thú đối thủ cũng nhìn sang mình
             _dummy.Avatar?.SetMoveSpeed(0f);
 
-            if (_session.IsOver && _endT < 0f) _endT = 0f;
+            if (_session.IsOver && _endT < 0f)
+            {
+                _endT = 0f;
+                EndPlan();
+            }
             if (_endT >= 0f && !_hud.ResultShown)
             {
                 _endT += Time.deltaTime;
@@ -580,7 +673,9 @@ namespace PawFit.Battle.View
             }
             if (r.Gained.Strength > 0.01f) lines.Add("+" + r.Gained.Strength.ToString("0.#") + " Sức mạnh");
             if (r.Gained.Speed > 0.01f) lines.Add("+" + r.Gained.Speed.ToString("0.#") + " Tốc độ");
-            if (r.Coins > 0) lines.Add("+" + r.Coins + " Coin");
+            if (r.Coins > 0) lines.Add("+" + r.Coins + " Coin" + (r.Auto ? " (bé tự đánh: một nửa)" : ""));
+            else if (r.Auto) lines.Add(_pets.Current.Name + " tự đánh trận này");
+            if (!r.Auto && _session.Learned > 0) lines.Add(_pets.Current.Name + " xem bạn đánh và học thêm " + _session.Learned + " nước đi");
             if (_match?.OnResult != null) lines.AddRange(_match.OnResult(r));   // PvP: Elo / bậc / Coin do App tính
             if (lines.Count == 0) lines.Add("Hôm nay tập đủ rồi, mai tập tiếp nhé");
             Action again = _match?.Again;
@@ -593,7 +688,11 @@ namespace PawFit.Battle.View
             else _hud.ShowResult(title, string.Join("\n", lines), Exit);
         }
 
-        private void OnDestroy() => Time.timeScale = 1f;   // rời màn đấu bằng đường nào cũng trả tốc độ game về bình thường
+        private void OnDestroy()
+        {
+            Time.timeScale = 1f;   // rời màn đấu bằng đường nào cũng trả tốc độ game về bình thường
+            EndPlan();
+        }
 
         private void Exit()
         {

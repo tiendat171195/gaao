@@ -504,6 +504,20 @@
     - Sổ tay: thẻ Nhật ký (6 thẻ); Sở thích thêm món khoái + sổ công thức; Tình thân thêm điều bé đang mong + thời tiết hôm nay. Trang nhật ký mới tự mở khi vào vườn (`GardenUi.ShowPage`).
     - Bảng DEV có mục Đời sống của bé (ép mong muốn, bé nói, viết nhật ký, ép trời, +món, +quả).
   - Test: 452 test logic (thêm 41: mong muốn, bếp, thời tiết + ánh sáng + độ ướt, nói chuyện, nhật ký, mẹo) + 8 test máy chủ, đều qua. Compile check 3 chế độ + NetStandard qua, soát API 619 thành viên khớp Unity (thêm `Mathf.Tan`; `Text.lineSpacing` / `resizeTextForBestFit` là gói uGUI).
+- **Phase 14 · Bộ não riêng của bé** (bạn muốn "mỗi bé có LLM như bộ não thật, nhớ thói quen + tính cách, nhớ cách đánh để tự đánh"; sau đó chốt "gắn on-device model, nhỏ gọn, không cần Claude API" + chọn LLM nhỏ có sẵn; GDD G36–G38):
+  - Logic (C# thuần, có test):
+    - `Pet/Brain/Brain.cs`: `BrainData` lưu trong `PetData.Brain` (file lưu bản 11) — 7 tính nết, giờ ghé / giờ cho ăn / việc hay làm, điều bé nhớ, câu nghĩ sẵn, `CombatMemory` (6 tình huống × 6 việc, phản xạ, độ vuốt, đỡ sát), `BattlePlan`. `BrainRules`: bộ não mới theo gene, đổi tính nết có trần ngày, giờ quen, nhớ / quên, bé tự giới thiệu, chiến thuật luật tính.
+    - `Garden/BrainService.cs`: học từ sự kiện chăm / chơi / đi dạo / trận..., đếm lần ghé + chào khi đúng giờ quen / vắng lâu, nhờ AI ngẫm lại (viết lại nhật ký qua `DiaryService.Rewrite`) + nghĩ câu nói (`ChatterService.BrainLine`), giới hạn lượt / ngày, lỗi thì chờ, `IPlanSource` (chiến thuật dùng ngay + bản AI giữa trận), `Interrupt` khi ẩn app.
+    - `Battle/CombatLearning.cs`: `CombatRecorder` (học từ nét vuốt của bạn), `FightTally`, `AutoPilot` (tự đánh qua đúng cổng vuốt, đổi chiến thuật giữa trận). `BattleSession.AttachBrain` / `AutoOn` / `UsePlan`, thắng trận tự đánh Coin ×0,5.
+    - `Pet/Brain/Mind.cs` + `LocalMind.cs`: `IMindLink`, `MindRules` (kiểm + làm sạch), `ILocalLlm` + `LocalLlmRegistry`, danh mục model, `MindPrompts` (lời nhắc tiếng Việt + ngữ pháp GBNF + bộ lọc câu), `LocalMindLink` (chuỗi việc nhỏ, nạp model khi cần, tối đa 2 lượt câu nói / lần, hủy được).
+  - Unity:
+    - `Mind/Llama/LlamaUnityLlm.cs` (asmdef `PawFit.Mind.Llama`, chỉ biên dịch khi cài plugin LLMUnity v3 → define `PAWFIT_LLM`): 1 GameObject giữ `LLM` + `LLMAgent`, ngữ cảnh 2048, điện thoại 2 luồng CPU, tự đăng ký lúc mở game. `link.xml` giữ assembly này khi build IL2CPP.
+    - `App/MindHost.cs`: `ModelDownloader` (UnityWebRequest → file `.part`, tải tiếp bằng Range, mạng đứng 60 giây thì dừng, kiểm "GGUF", iOS không sao lưu) + giữ model (kiểm RAM, nạp khi cần, 3 phút không dùng / ẩn app thì giải phóng).
+    - Hòm thư ▸ **Bộ não AI của bé**: tải (hỏi lại khi dùng 4G / 5G), tải tiếp, dừng, bật / tắt, thử nạp lại, xóa, đổi model; báo khi tải xong. Cài đặt `MindOn` / `MindModel`.
+    - Màn đấu hình nộm: nút **Bé tự đánh**, dòng "Bé tính: ...", bé hô câu (bong chữ trên đầu) khi bật / khi AI nghĩ xong chiến thuật, thẻ kết quả ghi Coin một nửa / số nước bé học. Mọi trận (trừ Huấn luyện) bé học cách bạn đánh.
+    - Sổ tay thêm thẻ **Bộ não** (7 thẻ, chữ thẻ nhỏ lại cho vừa). Vườn: bé chào khi bạn tới đúng giờ quen / sau khi vắng lâu. Bảng DEV có mục Bộ não.
+  - Test: 486 test logic (thêm 34: bộ não, học đánh + tự đánh, lời nhắc / bộ lọc / chuỗi việc của LLM trên máy, chiến thuật giữa trận, ẩn app) + 8 test máy chủ, đều qua. Compile check 5 chế độ (thêm Android + iOS có plugin LLM, stub LLMUnity ở `Tools/UnityCompileCheck/LlmUnityStubs.cs`) + NetStandard qua, soát API 633 thành viên khớp Unity.
+  - **Chưa kiểm được trong sandbox** (không vào được Hugging Face, không có Unity / điện thoại): cỡ thật của file model, đường link Qwen 2.5 0.5B, giấy phép model, LLMUnity chạy thật trên điện thoại (tốc độ, nóng máy, RAM).
 
 ## Quyết định đã chốt
 
@@ -523,9 +537,14 @@
 - Tiến hóa Gen 1 chỉ đổi dáng thân + màu lông / tỉ lệ (DNA trượt); không tự đổi kiểu tai / đuôi / sừng để tránh đổi model đột ngột.
 - Trước Phase 3.2, điểm Sức mạnh chỉ có từ sân tập trong vườn. Phase 3.2 thêm điểm từ Mode Huấn luyện.
 - Giả định GDD G1–G11: tạm dùng, bạn sửa khi cần.
+- Bộ não AI (Phase 14): **LLM nhỏ chạy ngay trên máy** (bạn chốt, không dùng Claude API / máy chủ). Không fine-tune từng bé: mọi bé dùng chung 1 model, "bộ não riêng" là hồ sơ của từng bé gửi kèm mỗi lần nhờ. LLM không điều khiển trận theo thời gian thực: `AutoPilot` (luật + điều đã học) đánh, LLM chỉ nghĩ chiến thuật. Bé tự đánh chỉ ở đấu hình nộm (không PvP, không Huấn luyện), thắng được một nửa Coin.
 
 ## Tiếp theo
 
+- **Thử Phase 14 (bộ não riêng của bé)** — pull code:
+  - Không cần plugin: build Dev như thường. Sổ tay ▸ **Bộ não**; sân tập ▸ Đấu hình nộm ▸ nút **Bé tự đánh** (đánh vài trận tự vuốt trước để bé học); bảng DEV ▸ mục Bộ não.
+  - Có AI trên máy: cài plugin LLMUnity theo `Docs/BUILD.md` mục 16, build Dev, hòm thư ▸ Bộ não AI của bé ▸ Tải model (Wi-Fi). Rồi DEV ▸ **Viết nhật ký** → **Ngẫm lại**, **Nghĩ câu nói**, đấu hình nộm có bật Bé tự đánh.
+  - Gửi tôi: máy gì / bao nhiêu RAM, tải mất bao lâu, nghĩ 1 lần mất bao lâu (log `[PawFit] Bé ngẫm lại...`), máy có nóng / giật không, câu bé nói / nhật ký AI viết có đúng tiếng Việt, có "lạc đề" không (chụp vài câu).
 - **Thử Phase 13 (đời sống của bé) trên điện thoại** — pull code, build Dev:
   - Mong muốn: bảng DEV ▸ **Bé muốn...** → bong bóng suy nghĩ bên trái đầu bé; làm đúng (vd cho ăn đúng quả, vuốt ve 6 lượt) xem bé mừng + Coin.
   - Bé nói: DEV ▸ **Bé nói**, hoặc chạm bé, cho ăn, tắm. Xem chữ có đọc rõ không.
@@ -596,6 +615,7 @@
 - Kiểm tra code logic theo bộ thư viện của Unity: `dotnet build Tools/NetStandardCheck` (.NET Standard 2.1). Code logic dùng API mới của .NET 8 thì bước này báo lỗi.
   - Bước này biên dịch luôn test EditMode với **NUnit 3.5.0** (bản Unity Test Framework 1.5 dùng). LogicTests chạy NUnit 3.14 nên không thấy lỗi kiểu `Is.AnyOf` (Unity báo lỗi + vào Safe Mode, đã gặp 1 lần).
 - Compile check nhánh chạy trên điện thoại (thông báo): `dotnet build Tools/UnityCompileCheck "-p:DefineConstants=UNITY_ANDROID%3BPAWFIT_NOTIFICATIONS" -o <thư mục tạm>`. Sau đó build lại thường bằng `--no-incremental`.
+  - Phase 14: chạy thêm `UNITY_ANDROID%3BPAWFIT_NOTIFICATIONS%3BPAWFIT_LLM` và `UNITY_IOS%3BPAWFIT_NOTIFICATIONS%3BPAWFIT_LLM` (nhánh có plugin LLMUnity). Chế độ thường đã có `PAWFIT_LLM`. Stub LLMUnity (`LlmUnityStubs.cs`) không phải API Unity nên công cụ soát API không soát; nâng cấp plugin thì soát tay theo mã nguồn LLMUnity.
 - Soát API package thông báo:
   - Tải tarball `com.unity.mobile.notifications-2.5.0.tgz` từ download.packages.unity.com (môi trường `gaao` đã mở packages.unity.com + cdn.packages.unity.com), giải nén vào thư mục tạm.
   - Chạy `python3 Tools/ApiAudit/api_audit.py Tools/UnityCompileCheck/UnityStubs.cs <thư mục>/package Unity.Notifications`.

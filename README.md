@@ -241,6 +241,22 @@ Thêm lý do để ngắm bé mỗi ngày. Số liệu đầy đủ: `Docs/GDD.m
   - Mỗi bé có 1 **món khoái** riêng theo tính cách (sổ tay ▸ Sở thích có gợi ý + **sổ công thức** x/10).
   - Ăn đúng món khoái: bé vui gấp bội + "Phát hiện: bé mê món …!".
 
+## Bộ não riêng của bé (Phase 14)
+
+Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ niệm, cách đánh học từ bạn. Số liệu đầy đủ: `Docs/GDD.md` mục G36–G38.
+
+- **Tính nết đổi theo cách bạn nuôi** (7 tính: ham chơi, dạn dĩ, bám bạn, ham ăn, hiếu thắng, tò mò, lười). Bé mới nở theo tính cách gene, rồi đổi chậm qua nhiều tuần: hay chơi thì ham chơi hơn, hay đi dạo thì tò mò hơn, thắng trận thì hiếu thắng hơn, bạn vắng lâu thì bé bám bạn hơn...
+- **Bé nhớ thói quen của bạn:** giờ bạn hay ghé, giờ hay cho ăn, việc hay làm cùng bé. Vào vườn đúng giờ quen: bé chào "Đúng giờ bạn hay ghé!"; vắng lâu: "Bạn về rồi! ... nhớ bạn lắm luôn!".
+- **Sổ tay ▸ Bộ não** (thẻ thứ 7): tính nết bằng lời, bé tự giới thiệu, thói quen của bạn bé nhận ra, điều bé nhớ, cách đánh bé học từ bạn + các trận gần đây.
+- **Bé tự đánh** (đấu hình nộm ở sân tập): nút **Bé tự đánh** trên nút Bỏ cuộc.
+  - Bé xem bạn đánh mọi trận (trừ Huấn luyện) để học: tình huống nào bạn hay làm gì, phản xạ, hay đỡ sát không... Bé tự đánh theo đúng cách đó, phản xạ tốt dần nhưng không nhanh hơn bạn.
+  - Dòng **"Bé tính: ..."** dưới tên bé là chiến thuật bé đang theo. Vuốt bất kỳ là bạn giành lại quyền điều khiển.
+  - Thắng trận bé tự đánh: chỉ được **một nửa Coin**. Không có ở PvP (công bằng với người thật) và Huấn luyện.
+- **Bộ não AI chạy ngay trên máy** (không bắt buộc): **hòm thư ▸ Bộ não AI của bé ▸ Tải model** (khoảng 550 MB, nên dùng Wi-Fi, máy từ 3,5 GB RAM).
+  - Có model thì bé tự nghĩ bằng 1 LLM nhỏ chạy trên điện thoại (không cần mạng, không gửi gì đi): viết lại nhật ký bằng lời của mình, nghĩ sẵn câu nói cho từng lúc, nghĩ chiến thuật giữa trận tự đánh (nghĩ xong thì bé hô 1 câu + đổi cách đánh).
+  - Tải dở thì lần sau tải tiếp. Bật / tắt / xóa / đổi model nhẹ hơn ở cùng chỗ. Chưa có model: bé vẫn có đủ tính nết, thói quen, kỷ niệm, tự đánh như trên.
+  - Bản build cần cài plugin LLMUnity: `Docs/BUILD.md` mục 16.
+
 ## Thám hiểm = Săn quái rừng (Phase 7.2, kiểu đánh mới từ Phase 9.2)
 
 - **Vào:** chạm **biển gỗ "THÁM HIỂM"** ở góc sau bên trái vườn (cạnh lối đá dẫn ra khe hở hàng rào) ▸ **Săn quái (Thám hiểm)**.
@@ -397,6 +413,7 @@ Tác dụng tính cả lúc tắt app. Quầy hàng ghi tác dụng ngay cạnh 
   - Việc mỗi ngày: xem ngày, chuỗi, nhiệm vụ, kho báu còn lại; nút **Sang ngày mới**, **Xong hết nhiệm vụ**.
   - Tình thân (Phase 12): xem cấp / điểm / hôm nay, món khoái (đã lộ chưa), số trò, kỷ niệm, lượt đi dạo, sổ hoa. Nút **+30 thân**, **Lên cấp thân**, **Ngày mới (thân)** (bé ra chào + có quà lại), **Thuộc hết trò** (trò đã mở), **Sổ tay bé**, **Đi dạo**.
   - Đời sống của bé (Phase 13): xem mong muốn đang có (còn mấy phút), trời hôm nay (đang mưa / cầu vồng, độ mây, độ ướt đất), sổ công thức, hộp món, số trang nhật ký. Nút **Bé muốn...** (bé nghĩ ra mong muốn ngay), **Bé nói**, **Viết nhật ký** (viết trang hôm nay ngay để thử thẻ nhật ký), ép trời **Trời thật** / **Nắng** / **Cầu vồng** / **Mây** / **Mưa phùn** / **Mưa rào**, **+1 mỗi món** (vào hộp món), **+3 mỗi quả** (vào giỏ quả).
+  - Bộ não của bé (Phase 14): xem 7 tính nết (số), trạng thái AI trên máy + lượt còn hôm nay + lỗi gần nhất, cách đánh đã học (số nước, phản xạ, độ vuốt, đỡ sát, số trận tự đánh), số câu nghĩ sẵn, giờ hay ghé, chiến thuật gần nhất. Nút **Ngẫm lại** (AI viết lại trang nhật ký mới nhất ngay), **Nghĩ câu nói**, **Bộ não AI** (mở thẻ tải / bật / tắt model), **Tính nết mới** (rút ngẫu nhiên), **Quên cách đánh**, **Đấu Bot (tự đánh)**.
   - Kinh tế: xem Coin, lượt quảng cáo còn lại, tổng đã nhận / đã tiêu. Nút **+100 Coin** / **-100 Coin** / **Trả lượt QC** / **Mở quầy hàng** / **QC: hết hàng** (giả lập không có quảng cáo).
   - Rank: xem bậc / Elo / mùa. Nút **Thắng PvP giả** / **Thua PvP giả** (đổi Elo như thắng / thua 1 người ngang cơ; thắng +30 Coin). Nút **Đấu trường** mở thẻ đấu trường ngay.
   - Phụ kiện / trang trí: xem đang đeo gì, có mấy món. Nút **Có hết đồ (test)** (có hết, không trừ Coin) và **Đổi phụ kiện** (lần lượt từng món).

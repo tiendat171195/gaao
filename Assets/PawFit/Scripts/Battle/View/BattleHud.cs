@@ -68,6 +68,10 @@ namespace PawFit.Battle.View
         private readonly List<bool> _chipLocked = new List<bool>();
         private readonly float[] _chipFlash = new float[5];
         private bool _ultReady;
+        private RectTransform _autoButton;
+        private Image _autoBack;
+        private Text _autoLabel, _tactic;
+        private float _nameY;
 
         public bool ResultShown => _result != null;
 
@@ -121,6 +125,7 @@ namespace PawFit.Battle.View
                 SetRage(0f, 0f);
                 nameY = -110f;
             }
+            _nameY = nameY;
             Label(root, leftName, 26, new Vector2(0f, 1f), new Vector2(40f, nameY), new Vector2(620f, 36f), TextAnchor.UpperLeft, new Color(1f, 1f, 1f, 0.7f));
             Label(root, rightName, 26, new Vector2(1f, 1f), new Vector2(-40f, nameY), new Vector2(620f, 36f), TextAnchor.UpperRight, new Color(1f, 1f, 1f, 0.7f));
             _combo0 = Label(root, "", 58, new Vector2(0f, 1f), new Vector2(60f, -190f), new Vector2(560f, 80f), TextAnchor.UpperLeft, new Color(1f, 0.85f, 0.3f));
@@ -146,7 +151,31 @@ namespace PawFit.Battle.View
 
         /// <summary>Chạm này rơi vào nút (để không tính là vuốt).</summary>
         public bool IsOverButton(Vector2 screen) =>
-            (_button != null && RectTransformUtility.RectangleContainsScreenPoint(_button, screen, null)) || _result != null;
+            (_button != null && RectTransformUtility.RectangleContainsScreenPoint(_button, screen, null)) ||
+            (_autoButton != null && RectTransformUtility.RectangleContainsScreenPoint(_autoButton, screen, null)) || _result != null;
+
+        /// <summary>Nút "Bé tự đánh" (Phase 14.2, trên nút Bỏ cuộc) + dòng chiến thuật của bé dưới tên bé.</summary>
+        public void ShowAuto(Action onToggle)
+        {
+            if (_autoButton != null) return;
+            _autoButton = Button(transform, "Bé tự đánh", new Vector2(1f, 0f), new Vector2(-170f, 165f), new Vector2(260f, 80f), onToggle);
+            _autoBack = _autoButton.GetComponent<Image>();
+            _autoLabel = _autoButton.GetComponentInChildren<Text>();
+            _autoLabel.fontSize = 32;
+            _tactic = Label(transform, "", 24, new Vector2(0f, 1f), new Vector2(40f, _nameY - 34f), new Vector2(760f, 32f), TextAnchor.UpperLeft,
+                            new Color(1f, 0.88f, 0.5f, 0.9f));
+            SetAuto(false, null);
+        }
+
+        /// <summary>Bé đang tự đánh không + đang theo chiến thuật nào (null = giữ dòng cũ).</summary>
+        public void SetAuto(bool on, string tactic)
+        {
+            if (_autoButton == null) return;
+            _autoLabel.text = on ? "Bé đang tự đánh" : "Bé tự đánh";
+            _autoBack.color = on ? new Color(1f, 0.86f, 0.45f, 0.95f) : new Color(1f, 1f, 1f, 0.85f);
+            if (tactic != null) _tactic.text = "Bé tính: " + tactic;
+            _tactic.enabled = on;
+        }
 
         public void SetHp(float left01, float right01)
         {

@@ -1,0 +1,570 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace PawFit.Pet
+{
+    /// <summary>
+    /// 7 tính nết của bé (Phase 14.1), mỗi tính 0..1. Khởi đầu theo tính cách bẩm sinh (gene), rồi đổi chậm theo cách bạn nuôi:
+    /// hay chơi thì ham chơi hơn, hay đi dạo thì tò mò + dạn dĩ hơn, hay vuốt ve thì bám bạn hơn, thắng trận thì hiếu thắng hơn...
+    /// </summary>
+    public enum TraitKind { Playful = 0, Brave = 1, Clingy = 2, Greedy = 3, Competitive = 4, Curious = 5, Lazy = 6 }
+
+    /// <summary>Việc bạn làm với bé (bé đếm để biết thói quen của bạn).</summary>
+    public enum ActivityKind { Feed = 0, Bath = 1, Cuddle = 2, Play = 3, Walk = 4, Train = 5, Fight = 6, Cook = 7, Trick = 8, Wish = 9 }
+
+    /// <summary>1 điều bé nhớ (luật ghi hoặc bộ não LLM rút ra khi ngẫm lại cuối ngày).</summary>
+    public sealed class BrainMemory
+    {
+        public string Day;
+        public string Text;
+
+        /// <summary>Quan trọng cỡ nào (đầy sổ thì quên điều nhẹ nhất trước).</summary>
+        public int Weight = 1;
+    }
+
+    /// <summary>1 câu bé nghĩ sẵn (bộ não LLM viết theo lúc: rảnh, được cho ăn, trời mưa...). Cue = <see cref="MindCue"/>.</summary>
+    public sealed class BrainThought
+    {
+        public int Cue;
+        public string Text;
+    }
+
+    /// <summary>1 trận bé nhớ (trận gần nhất cuối danh sách).</summary>
+    public sealed class FightLog
+    {
+        public string Day;
+        public int Mode;
+        public string Foe;
+        public int FoeElement;
+        public bool Won;
+
+        /// <summary>Bé tự đánh (chế độ Tự đánh) hay bạn điều khiển.</summary>
+        public bool Auto;
+
+        /// <summary>Máu còn lại khi hết trận (0..1).</summary>
+        public float HpLeft;
+
+        public int Hits, Taken, Guards, Parries, Ultimates;
+    }
+
+    /// <summary>Tình huống trong trận (để học bạn làm gì lúc nào).</summary>
+    public enum CombatSituation { Neutral = 0, FoeWindup = 1, LowHp = 2, FoeLowHp = 3, RageFull = 4, AfterGuard = 5 }
+
+    /// <summary>Việc bạn làm trong 1 tình huống: chờ, đòn nhanh / mạnh / chiêu riêng / tuyệt chiêu, đỡ.</summary>
+    public enum CombatAction { Wait = 0, Quick = 1, Heavy = 2, Special = 3, Ultimate = 4, Guard = 5 }
+
+    /// <summary>
+    /// Trí nhớ trận đấu của bé (Phase 14.2): bé quan sát bạn điều khiển rồi đếm "lúc nào bạn làm gì" (trận gần đây đếm nặng hơn),
+    /// nhịp ra đòn, phản xạ đỡ, độ vuốt đẹp. Chế độ Tự đánh dùng trí nhớ này để đánh giống bạn.
+    /// </summary>
+    public sealed class CombatMemory
+    {
+        public const int Situations = 6;
+        public const int Actions = 6;
+
+        /// <summary>Số lần [tình huống × Actions + việc]. Mỗi trận mới, số cũ nhân DecayPerFight (trận gần quan trọng hơn).</summary>
+        public List<float> Counts = new List<float>();
+
+        /// <summary>Nhịp chờ: rảnh tay bao lâu thì bạn ra đòn kế (giây, trung bình). 0 = vuốt dồn sẵn, rảnh là đánh.</summary>
+        public float Gap = 0.3f;
+
+        /// <summary>Phản xạ đỡ: giây từ lúc đối thủ bắt đầu vung đòn tới lúc bạn vuốt đỡ.</summary>
+        public float React = 0.35f;
+
+        /// <summary>Hệ số vuốt trung bình (0,7..1,3) — bé tự đánh vuốt kém bạn một chút.</summary>
+        public float Quality = 1f;
+
+        /// <summary>0..1: bạn hay canh đỡ sát đòn (để phản đòn) không.</summary>
+        public float ParryAim;
+
+        /// <summary>Số quyết định bé đã học được (ít quá thì bé đánh theo bản năng là chính).</summary>
+        public int Samples;
+
+        public int Fights, Wins, AutoFights, AutoWins;
+
+        /// <summary>Các trận gần nhất (tối đa BrainRules.MaxFights).</summary>
+        public List<FightLog> Recent = new List<FightLog>();
+    }
+
+    /// <summary>
+    /// Chiến thuật cho 1 trận (bộ não LLM lập trước trận, hoặc luật tự tính khi không có mạng). Chế độ Tự đánh làm theo.
+    /// </summary>
+    public sealed class BattlePlan
+    {
+        /// <summary>0..1: 0 = đánh thưa, chắc chắn; 1 = lao vào đánh dồn.</summary>
+        public float Aggression = 0.5f;
+
+        /// <summary>0..1: hay đỡ cỡ nào khi thấy đối thủ vung đòn.</summary>
+        public float Guard = 0.5f;
+
+        /// <summary>0..1: thích dùng chiêu riêng (vuốt V) cỡ nào.</summary>
+        public float Special = 0.3f;
+
+        /// <summary>Giữ Tuyệt chiêu tới lúc đối thủ yếu máu (thay vì đầy Nộ là xả).</summary>
+        public bool HoldUltimate;
+
+        /// <summary>Canh đỡ sát đòn để phản đòn (khó hơn nhưng lời hơn).</summary>
+        public bool Parry;
+
+        /// <summary>Chiến thuật bằng lời của bé (hiện ở màn đấu), vd "Đỡ đòn mạnh của nó rồi phản đòn!".</summary>
+        public string Tactic;
+
+        /// <summary>Câu hô trước trận.</summary>
+        public string Shout;
+
+        /// <summary>Do bộ não LLM lập (false = luật tự tính).</summary>
+        public bool FromMind;
+
+        public BattlePlan Clone() => (BattlePlan)MemberwiseClone();
+    }
+
+    /// <summary>
+    /// Hồ sơ bộ não riêng của 1 bé (Phase 14): tính nết, thói quen của bạn mà bé nhận ra, điều bé nhớ, bé tự giới thiệu,
+    /// câu nghĩ sẵn, trí nhớ trận đấu, chiến thuật gần nhất. Nằm trong PetData (file lưu bản 11) — mỗi bé 1 bộ não,
+    /// bé mất thì bộ não mất theo (bia mộ giữ lời tự giới thiệu cuối cùng).
+    /// </summary>
+    public sealed class BrainData
+    {
+        /// <summary>7 tính nết theo thứ tự TraitKind.</summary>
+        public List<float> Traits = new List<float>();
+
+        /// <summary>Tính nết đã đổi bao nhiêu hôm nay (mỗi tính có trần mỗi ngày: bé không đổi tính chóng mặt).</summary>
+        public string DriftDay;
+        public List<float> DriftToday = new List<float>();
+
+        /// <summary>Bạn hay ghé vườn giờ nào / hay cho ăn giờ nào (24 ô theo giờ trên máy).</summary>
+        public List<int> VisitHours = new List<int>();
+        public List<int> FeedHours = new List<int>();
+
+        /// <summary>Số lần mỗi việc bạn làm với bé (thứ tự ActivityKind).</summary>
+        public List<int> Activities = new List<int>();
+
+        public DateTime LastVisitUtc;
+        public string LastVisitDay;
+        public int VisitDays;
+
+        /// <summary>Bé tự giới thiệu mình (bộ não LLM viết lại mỗi lần ngẫm; chưa có thì luật viết).</summary>
+        public string SelfSummary;
+
+        public List<BrainMemory> Memories = new List<BrainMemory>();
+
+        /// <summary>Câu bé nghĩ sẵn + lúc nghĩ (cũ quá thì nghĩ lại).</summary>
+        public List<BrainThought> Thoughts = new List<BrainThought>();
+        public DateTime ThoughtsUtc;
+
+        /// <summary>Ngày (yyyy-MM-dd) bé đã ngẫm lại gần nhất (trang nhật ký đã viết lại bằng bộ não LLM).</summary>
+        public string ReflectDay;
+
+        public CombatMemory Combat = new CombatMemory();
+
+        /// <summary>Chiến thuật trận gần nhất (null = chưa có).</summary>
+        public BattlePlan Plan;
+
+        /// <summary>Đếm lượt hỏi bộ não LLM hôm nay (máy cũng tự giới hạn, ngoài giới hạn của máy chủ).</summary>
+        public string MindDay;
+        public int MindCallsToday;
+        public int MindCallsTotal;
+    }
+
+    /// <summary>Luật bộ não (C# thuần, không ngẫu nhiên ngoài seed của bé): khởi tạo, đổi tính nết, thói quen, lời tả.</summary>
+    public static class BrainRules
+    {
+        public const int TraitCount = 7;
+        public const int ActivityCount = 10;
+        public const int MaxMemories = 16;
+        public const int MaxThoughts = 40;
+        public const int MaxFights = 6;
+        public const int MaxSummaryChars = 400;
+        public const int MaxMemoryChars = 120;
+        public const int MaxThoughtChars = 60;
+
+        /// <summary>Mỗi tính nết đổi tối đa bấy nhiêu 1 ngày.</summary>
+        public const float MaxDriftPerDay = 0.04f;
+
+        public const float TraitMin = 0.03f;
+        public const float TraitMax = 0.97f;
+
+        private static readonly string[] High = { "ham chơi", "dạn dĩ", "bám bạn", "ham ăn", "hiếu thắng", "tò mò", "lười" };
+        private static readonly string[] Low = { "điềm đạm", "rụt rè", "thích tự do", "ăn ít", "hiền lành", "thích sự quen thuộc", "chăm chỉ" };
+        private static readonly string[] ActivityNames =
+            { "cho ăn", "tắm", "vuốt ve", "chơi đồ chơi", "đi dạo", "tập luyện", "đấu trận", "nấu món", "dạy trò", "đoán ý bé" };
+
+        /// <summary>Tính nết khởi đầu theo tính cách bẩm sinh (thứ tự Personality; Thất thường thì ngẫu nhiên theo seed).</summary>
+        private static readonly float[][] Base =
+        {
+            new[] { 0.4f, 0.5f, 0.5f, 0.4f, 0.3f, 0.5f, 0.5f },   // Điềm tĩnh
+            new[] { 0.6f, 0.8f, 0.3f, 0.55f, 0.8f, 0.5f, 0.3f },  // Nóng nảy
+            new[] { 0.9f, 0.6f, 0.6f, 0.5f, 0.5f, 0.7f, 0.2f },   // Hiếu động
+            new[] { 0.4f, 0.2f, 0.8f, 0.4f, 0.3f, 0.4f, 0.5f },   // Nhút nhát
+            new[] { 0.4f, 0.7f, 0.3f, 0.4f, 0.8f, 0.4f, 0.4f },   // Kiêu hãnh
+            new[] { 0.3f, 0.4f, 0.5f, 0.8f, 0.3f, 0.3f, 0.9f },   // Lười biếng
+            new[] { 0.6f, 0.6f, 0.4f, 0.5f, 0.4f, 0.9f, 0.3f },   // Tò mò
+        };
+
+        public static string TraitName(TraitKind k) => High[(int)k];
+
+        public static string ActivityName(ActivityKind k) => ActivityNames[(int)k];
+
+        /// <summary>Bộ não mới cho bé (tính nết theo gene + chút khác biệt riêng theo seed).</summary>
+        public static BrainData NewBrain(HiddenGenes h)
+        {
+            var b = new BrainData();
+            Fix(b);
+            uint seed = h?.Seed ?? 1U;
+            int p = (int)(h?.Personality ?? Personality.Calm);
+            for (int i = 0; i < TraitCount; i++)
+            {
+                uint r = Mix(seed, (uint)i);
+                float jitter = ((r % 2001U) / 1000f - 1f) * 0.1f;   // ±0,1
+                float v = p >= 0 && p < Base.Length ? Base[p][i] + jitter : 0.2f + (r % 601U) / 1000f;   // Thất thường: 0,2..0,8
+                b.Traits[i] = Clamp(v, TraitMin, TraitMax);
+            }
+            return b;
+        }
+
+        /// <summary>File sửa tay / file cũ: không để danh sách nào null hay thiếu ô.</summary>
+        public static void Fix(BrainData b)
+        {
+            if (b == null) return;
+            b.Traits = Size(b.Traits, TraitCount, 0.5f);
+            b.DriftToday = Size(b.DriftToday, TraitCount, 0f);
+            b.VisitHours = Size(b.VisitHours, 24, 0);
+            b.FeedHours = Size(b.FeedHours, 24, 0);
+            b.Activities = Size(b.Activities, ActivityCount, 0);
+            if (b.Memories == null) b.Memories = new List<BrainMemory>();
+            if (b.Thoughts == null) b.Thoughts = new List<BrainThought>();
+            if (b.Combat == null) b.Combat = new CombatMemory();
+            b.Combat.Counts = Size(b.Combat.Counts, CombatMemory.Situations * CombatMemory.Actions, 0f);
+            if (b.Combat.Recent == null) b.Combat.Recent = new List<FightLog>();
+        }
+
+        public static float Trait(BrainData b, TraitKind k) => b?.Traits != null && (int)k < b.Traits.Count ? b.Traits[(int)k] : 0.5f;
+
+        /// <summary>
+        /// Đổi 1 tính nết (dương = nhiều thêm). Càng gần 2 đầu càng khó đổi thêm; mỗi tính đổi tối đa MaxDriftPerDay 1 ngày.
+        /// Trả lượng đã đổi thật.
+        /// </summary>
+        public static float Nudge(BrainData b, TraitKind k, float delta, string day)
+        {
+            if (b == null || delta == 0f || float.IsNaN(delta)) return 0f;
+            Fix(b);
+            if (b.DriftDay != day)
+            {
+                b.DriftDay = day;
+                for (int i = 0; i < TraitCount; i++) b.DriftToday[i] = 0f;
+            }
+            int t = (int)k;
+            float v = b.Traits[t];
+            float room = MaxDriftPerDay - Math.Abs(b.DriftToday[t]);
+            if (room <= 0f) return 0f;
+            float d = delta > 0f ? delta * (1f - v) * 2f : delta * v * 2f;   // giữa thang (0,5) đổi đúng delta, sát 2 đầu đổi chậm hẳn
+            d = Clamp(d, -room, room);
+            float nv = Clamp(v + d, TraitMin, TraitMax);
+            b.DriftToday[t] += Math.Abs(nv - v);
+            b.Traits[t] = nv;
+            return nv - v;
+        }
+
+        /// <summary>Lời tả 1 tính nết: "rất ham chơi", "khá dạn dĩ", "hơi lười", "chăm chỉ"...</summary>
+        public static string Word(TraitKind k, float v)
+        {
+            int i = (int)k;
+            if (v >= 0.8f) return "rất " + High[i];
+            if (v >= 0.62f) return "khá " + High[i];
+            if (v >= 0.45f) return "hơi " + High[i];
+            if (v >= 0.25f) return Low[i];
+            return "rất " + Low[i];
+        }
+
+        /// <summary>3 tính nết nổi bật nhất (xa mức 0,5 nhất): "rất ham chơi, khá tò mò, rụt rè".</summary>
+        public static string Describe(BrainData b, int count = 3)
+        {
+            if (b?.Traits == null || b.Traits.Count < TraitCount) return "";
+            var order = new List<int>();
+            for (int i = 0; i < TraitCount; i++) order.Add(i);
+            order.Sort((x, y) =>
+            {
+                int c = Math.Abs(b.Traits[y] - 0.5f).CompareTo(Math.Abs(b.Traits[x] - 0.5f));
+                return c != 0 ? c : x.CompareTo(y);
+            });
+            var words = new List<string>();
+            for (int i = 0; i < Math.Min(count, order.Count); i++) words.Add(Word((TraitKind)order[i], b.Traits[order[i]]));
+            return string.Join(", ", words);
+        }
+
+        // ------------------------------------------------------------------ thói quen của bạn
+
+        /// <summary>Bạn vừa mở vườn: đếm giờ ghé (cách lần trước dưới 90 phút thì coi là cùng 1 lần ghé). Trả số giờ đã vắng.</summary>
+        public static double RecordVisit(BrainData b, DateTime nowUtc, DateTime localNow)
+        {
+            if (b == null) return 0;
+            Fix(b);
+            double away = b.LastVisitUtc == default ? 0 : (nowUtc - b.LastVisitUtc).TotalHours;
+            if (b.LastVisitUtc == default || away >= 1.5) b.VisitHours[localNow.Hour]++;
+            string day = DayKey(localNow);
+            if (b.LastVisitDay != day)
+            {
+                b.LastVisitDay = day;
+                b.VisitDays++;
+            }
+            b.LastVisitUtc = nowUtc;
+            return away;
+        }
+
+        /// <summary>Bé vừa làm 1 việc cùng bạn.</summary>
+        public static void Count(BrainData b, ActivityKind k)
+        {
+            if (b == null) return;
+            Fix(b);
+            b.Activities[(int)k]++;
+        }
+
+        /// <summary>
+        /// Giờ bạn hay làm 1 việc (theo bảng 24 giờ): -1 nếu chưa đủ 5 lần hoặc không có giờ nào hẳn (dưới 35% số lần rơi vào
+        /// khoảng ±1 giờ quanh giờ đó). `share` = tỉ lệ đó.
+        /// </summary>
+        public static int UsualHour(List<int> hours, out float share)
+        {
+            share = 0f;
+            if (hours == null || hours.Count < 24) return -1;
+            int total = 0;
+            foreach (int c in hours) total += c;
+            if (total < 5) return -1;
+            int best = -1, bestSum = -1;
+            for (int h = 0; h < 24; h++)
+            {
+                int s = hours[(h + 23) % 24] + hours[h] + hours[(h + 1) % 24];
+                if (s > bestSum || (s == bestSum && hours[h] > hours[best]))
+                {
+                    bestSum = s;
+                    best = h;
+                }
+            }
+            share = bestSum / (float)total;
+            return share >= 0.35f ? best : -1;
+        }
+
+        /// <summary>Việc bạn làm với bé nhiều nhất (null nếu chưa làm gì).</summary>
+        public static ActivityKind? TopActivity(BrainData b)
+        {
+            if (b?.Activities == null) return null;
+            int best = -1, bestN = 0;
+            for (int i = 0; i < b.Activities.Count && i < ActivityCount; i++)
+                if (b.Activities[i] > bestN)
+                {
+                    bestN = b.Activities[i];
+                    best = i;
+                }
+            return best >= 0 ? (ActivityKind?)best : null;
+        }
+
+        /// <summary>Những thói quen của bạn mà bé đã nhận ra (để bé nhắc tới, sổ tay hiện, bộ não LLM đọc).</summary>
+        public static List<string> HabitLines(BrainData b)
+        {
+            var lines = new List<string>();
+            if (b == null) return lines;
+            int visit = UsualHour(b.VisitHours, out _);
+            if (visit >= 0) lines.Add("Bạn hay ghé vườn khoảng " + visit + " giờ");
+            int feed = UsualHour(b.FeedHours, out _);
+            if (feed >= 0) lines.Add("Bạn hay cho bé ăn khoảng " + feed + " giờ");
+            ActivityKind? top = TopActivity(b);
+            if (top.HasValue && b.Activities[(int)top.Value] >= 5) lines.Add("Việc bạn hay làm với bé nhất: " + ActivityName(top.Value));
+            if (b.VisitDays >= 2) lines.Add("Bạn đã ghé bé " + b.VisitDays + " ngày");
+            return lines;
+        }
+
+        // ------------------------------------------------------------------ điều bé nhớ
+
+        /// <summary>Ghi 1 điều bé nhớ (trùng thì tăng độ quan trọng). Đầy sổ thì quên điều nhẹ nhất, cũ nhất.</summary>
+        public static void Remember(BrainData b, string text, string day, int weight = 1)
+        {
+            if (b == null) return;
+            text = Clean(text, MaxMemoryChars);
+            if (string.IsNullOrEmpty(text)) return;
+            Fix(b);
+            foreach (BrainMemory m in b.Memories)
+                if (string.Equals(m.Text, text, StringComparison.OrdinalIgnoreCase))
+                {
+                    m.Weight = Math.Min(9, m.Weight + weight);
+                    m.Day = day;
+                    return;
+                }
+            b.Memories.Add(new BrainMemory { Day = day, Text = text, Weight = Math.Max(1, Math.Min(9, weight)) });
+            while (b.Memories.Count > MaxMemories)
+            {
+                int drop = 0;
+                for (int i = 1; i < b.Memories.Count; i++)
+                    if (b.Memories[i].Weight < b.Memories[drop].Weight) drop = i;   // cùng nhẹ: điều cũ hơn (đứng trước) quên trước
+                b.Memories.RemoveAt(drop);
+            }
+        }
+
+        /// <summary>Lời bé tự giới thiệu khi chưa có bộ não LLM (luật viết từ tính nết + thói quen).</summary>
+        public static string LocalSummary(string name, BrainData b)
+        {
+            string n = string.IsNullOrEmpty(name) ? "Bé" : name;
+            string s = "Mình là " + n + ", " + Describe(b) + ".";
+            ActivityKind? top = TopActivity(b);
+            if (top.HasValue && b.Activities[(int)top.Value] >= 3) s += " Mình thích nhất lúc bạn " + ActivityName(top.Value) + " cho mình.";
+            int visit = UsualHour(b.VisitHours, out _);
+            if (visit >= 0) s += " Khoảng " + visit + " giờ là mình ngóng bạn.";
+            return s;
+        }
+
+        /// <summary>Lời tự giới thiệu đang dùng (của bộ não LLM nếu có, không thì luật viết).</summary>
+        public static string Summary(string name, BrainData b) =>
+            !string.IsNullOrEmpty(b?.SelfSummary) ? b.SelfSummary : LocalSummary(name, b);
+
+        // ------------------------------------------------------------------ trận đấu (dùng chung ở vườn + màn đấu)
+
+        private static readonly string[] Shouts =
+        {
+            "Chơi thôi nào!", "Không sợ đâu!", "Bạn ơi cổ vũ mình nha!", "Thắng xong ăn bánh!", "Phải thắng!", "Xem chiêu của mình nè!",
+            "Đánh nhanh rồi đi ngủ!",
+        };
+
+        private static readonly string[] ActionNames = { "chờ thời", "đòn nhanh", "đòn mạnh", "chiêu riêng", "tuyệt chiêu", "đỡ" };
+
+        public static string ActionName(CombatAction a) => ActionNames[(int)a];
+
+        /// <summary>Bạn đã ra bao nhiêu quyết định trong tình huống `s` (đã giảm dần theo trận).</summary>
+        public static float Total(CombatMemory m, CombatSituation s)
+        {
+            if (m?.Counts == null || m.Counts.Count < CombatMemory.Situations * CombatMemory.Actions) return 0f;
+            float t = 0f;
+            for (int a = 0; a < CombatMemory.Actions; a++) t += m.Counts[(int)s * CombatMemory.Actions + a];
+            return t;
+        }
+
+        /// <summary>
+        /// Phần (0..1) bạn chọn `a` trong tình huống `s`. Ít dữ liệu thì nghiêng về mức nền `prior` (như thêm `k` lần chọn theo mức nền):
+        /// bé mới quan sát vài lần thì chưa bắt chước ngay.
+        /// </summary>
+        public static float Share(CombatMemory m, CombatSituation s, CombatAction a, float prior, float k = 3f)
+        {
+            float total = Total(m, s);
+            if (total + k <= 1e-6f) return prior;
+            float n = total > 0f ? m.Counts[(int)s * CombatMemory.Actions + (int)a] : 0f;
+            return (n + prior * k) / (total + k);
+        }
+
+        /// <summary>Lối đánh bé đã học từ bạn (1 dòng, cho sổ tay + bộ não LLM).</summary>
+        public static string StyleLine(CombatMemory m)
+        {
+            if (m == null || m.Samples < 15) return "Bé mới quan sát bạn đánh " + (m?.Samples ?? 0) + " lần, còn đánh theo bản năng là chính.";
+            int guard = (int)Math.Round(Share(m, CombatSituation.FoeWindup, CombatAction.Guard, 0.4f) * 100f);
+            CombatAction top = CombatAction.Quick;
+            float best = -1f;
+            for (int a = (int)CombatAction.Quick; a <= (int)CombatAction.Special; a++)
+            {
+                float v = Share(m, CombatSituation.Neutral, (CombatAction)a, 0f, 0f);
+                if (v > best)
+                {
+                    best = v;
+                    top = (CombatAction)a;
+                }
+            }
+            float ult = Share(m, CombatSituation.RageFull, CombatAction.Ultimate, 0.5f);
+            return "Thấy đối thủ vung đòn thì đỡ " + guard + "% · lúc rảnh hay ra " + ActionName(top) + " · khoảng " +
+                   (m.Gap < 0.15f ? "rảnh tay là đánh ngay" : "rảnh tay khoảng " + m.Gap.ToString("0.0", CultureInfo.InvariantCulture) + " giây mới ra đòn") + (m.ParryAim >= 0.35f ? " · hay canh đỡ sát để phản đòn" : "") +
+                   (ult >= 0.6f ? " · đầy Nộ là xả tuyệt chiêu" : " · hay giữ tuyệt chiêu");
+        }
+
+        /// <summary>1 trận bé nhớ, 1 dòng: "2026-11-28 · Thắng Thỏ Lửa · bé tự đánh · còn 40% máu · trúng 12, dính 8, đỡ 5 (phản 2)".</summary>
+        public static string FightLine(FightLog f)
+        {
+            if (f == null) return "";
+            return f.Day + " · " + (f.Won ? "Thắng " : "Thua ") + (string.IsNullOrEmpty(f.Foe) ? "đối thủ" : f.Foe) + " · " +
+                   (f.Auto ? "bé tự đánh" : "bạn điều khiển") + " · còn " + (int)Math.Round(f.HpLeft * 100f) + "% máu · trúng " + f.Hits +
+                   ", dính " + f.Taken + ", đỡ " + f.Guards + (f.Parries > 0 ? " (phản " + f.Parries + ")" : "") +
+                   (f.Ultimates > 0 ? " · tuyệt chiêu " + f.Ultimates : "");
+        }
+
+        /// <summary>
+        /// Chiến thuật luật tính (không cần mạng): theo tính nết (hiếu thắng / dạn dĩ thì đánh dồn, lười thì đánh thưa),
+        /// lối đánh đã học (bạn hay đỡ thì bé hay đỡ) và đối thủ (mạnh hơn thì thận trọng hơn).
+        /// </summary>
+        public static BattlePlan LocalPlan(BrainData b, MindFoe foe)
+        {
+            CombatMemory m = b?.Combat;
+            float brave = Trait(b, TraitKind.Brave), comp = Trait(b, TraitKind.Competitive), lazy = Trait(b, TraitKind.Lazy);
+            float playful = Trait(b, TraitKind.Playful);
+            int level = foe?.Level ?? 1;
+            float learnedGuard = Share(m, CombatSituation.FoeWindup, CombatAction.Guard, 0.45f);
+            float learnedSpecial = Share(m, CombatSituation.Neutral, CombatAction.Special, 0.15f);
+            var p = new BattlePlan
+            {
+                Aggression = Clamp(0.3f + 0.35f * comp + 0.2f * brave - 0.2f * lazy + (level == 0 ? 0.1f : level >= 2 ? -0.1f : 0f), 0.05f, 0.95f),
+                Guard = Clamp(0.5f * learnedGuard + 0.5f * (0.7f - 0.4f * brave) + (level >= 2 ? 0.1f : 0f), 0.05f, 0.95f),
+                Special = Clamp(0.15f + 0.25f * playful + 0.6f * learnedSpecial, 0.05f, 0.9f),
+                HoldUltimate = comp >= 0.55f && level >= 1,
+                Parry = (m?.ParryAim ?? 0f) >= 0.35f,
+                FromMind = false,
+            };
+            p.Tactic = p.Guard >= 0.6f ? (p.Parry ? "Canh đỡ sát rồi phản đòn!" : "Đỡ đòn trước rồi phản công!")
+                     : p.Aggression >= 0.65f ? "Lao vào đánh dồn!"
+                     : p.HoldUltimate ? "Giữ tuyệt chiêu cho đòn kết liễu!"
+                     : "Đánh chắc từng đòn!";
+            int top = 0;
+            for (int i = 1; i < TraitCount; i++)
+                if (Trait(b, (TraitKind)i) > Trait(b, (TraitKind)top)) top = i;
+            p.Shout = Shouts[top];
+            return p;
+        }
+
+        // ------------------------------------------------------------------ tiện ích
+
+        /// <summary>
+        /// Làm sạch chữ (từ bộ não LLM / file lưu): bỏ ký tự điều khiển + dấu định dạng, gộp khoảng trắng, cắt tối đa `max` ký tự
+        /// (cắt ở khoảng trắng gần nhất). null nếu rỗng.
+        /// </summary>
+        public static string Clean(string text, int max)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return null;
+            var sb = new System.Text.StringBuilder(text.Length);
+            bool space = false;
+            foreach (char c in text)
+            {
+                if (char.IsControl(c) || char.IsWhiteSpace(c))
+                {
+                    if (!space && sb.Length > 0) sb.Append(' ');
+                    space = true;
+                    continue;
+                }
+                if (c == '*' || c == '#' || c == '`' || c == '<' || c == '>' || c == '[' || c == ']' || c == '{' || c == '}' || c == '|' || c == '\\') continue;
+                sb.Append(c);
+                space = false;
+            }
+            string s = sb.ToString().Trim();
+            if (s.Length == 0) return null;
+            if (s.Length <= max) return s;
+            int cut = s.LastIndexOf(' ', Math.Max(0, max - 1));
+            return (cut > max / 2 ? s.Substring(0, cut) : s.Substring(0, max)).TrimEnd(',', ';', ' ') + "…";
+        }
+
+        public static string DayKey(DateTime local) => local.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        private static List<T> Size<T>(List<T> list, int n, T fill)
+        {
+            if (list == null) list = new List<T>(n);
+            while (list.Count < n) list.Add(fill);
+            if (list.Count > n) list.RemoveRange(n, list.Count - n);
+            return list;
+        }
+
+        private static float Clamp(float v, float lo, float hi) => v < lo ? lo : v > hi ? hi : v;
+
+        /// <summary>Trộn bit (cố định trên mọi máy).</summary>
+        private static uint Mix(uint seed, uint salt)
+        {
+            uint x = seed * 2654435761U ^ (salt + 0x9E3779B9U) * 2246822519U;
+            x ^= x >> 15;
+            x *= 2246822519U;
+            x ^= x >> 13;
+            x *= 3266489917U;
+            x ^= x >> 16;
+            return x;
+        }
+    }
+}

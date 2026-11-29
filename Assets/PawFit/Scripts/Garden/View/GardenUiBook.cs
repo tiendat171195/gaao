@@ -126,7 +126,7 @@ namespace PawFit.Garden.View
                 int index = i;
                 bool on = i == tab;
                 Button b = Button(card, tabs[i], on ? new Color(0.86f, 0.5f, 0.42f) : new Color(0.93f, 0.85f, 0.76f),
-                                  new Vector2(-480f + w * (i + 0.5f), 592f), new Vector2(w - 12f, 90f), 30);
+                                  new Vector2(-480f + w * (i + 0.5f), 592f), new Vector2(w - 12f, 90f), n > 6 ? 26 : 30);   // 7 thẻ: chữ nhỏ lại cho vừa
                 if (!on) b.GetComponentInChildren<Text>().color = Ink;
                 else continue;
                 b.onClick.AddListener(() => tabChosen?.Invoke(index));

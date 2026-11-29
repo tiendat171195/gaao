@@ -317,3 +317,40 @@ Unity không lưu 2 mật khẩu này, tắt Unity là phải nhập lại.
 | *Version code has already been used* | Build lại (số build tự tăng theo phút) |
 | *Target API level too low* | Unity Hub ▸ Installs ▸ bản 6.3 ▸ Add modules: cập nhật Android SDK. Player ▸ Other Settings ▸ **Target API Level**: Automatic (highest installed) |
 | Mất mật khẩu khóa | Không lấy lại được. Play Console ▸ App integrity ▸ Upload key ▸ **Request upload key reset** |
+
+## 16. Bộ não AI trên máy (plugin LLMUnity, không bắt buộc)
+
+Không cài plugin thì game vẫn chạy như thường: bé có đủ tính nết, thói quen, kỷ niệm, tự đánh (Phase 14). Plugin chỉ để bé **tự nghĩ bằng 1 LLM nhỏ chạy ngay trên điện thoại** (viết nhật ký bằng lời của mình, nghĩ câu nói, nghĩ chiến thuật). Model chạy trên máy, không gửi gì lên mạng.
+
+**1. Cài plugin (1 lần):**
+
+1. Unity ▸ **Window ▸ Package Manager** ▸ nút **+** ▸ **Install package from git URL...**
+2. Dán `https://github.com/undreamai/LLMUnity.git` ▸ **Install**.
+   - Code viết theo bản **v3.0.3**. Muốn khóa đúng bản đó: thêm `#` + tên tag của bản v3.0.3 vào cuối link (xem tên tag ở trang Releases của LLMUnity trên GitHub).
+   - Plugin có thể tải thêm thư viện chạy model (llama.cpp) lúc cài lần đầu: cần mạng, chờ Unity báo xong.
+3. Unity tự bật define `PAWFIT_LLM` cho assembly `PawFit.Mind.Llama` (khi gói `ai.undream.llm` từ bản 3.0.0).
+   - Bấm Play, Console phải ghi `[PawFit] Bộ não AI của bé: chưa tải model`.
+   - Nếu ghi `bản game này chưa gắn bộ chạy AI` là plugin chưa vào: kiểm Package Manager có **LLM for Unity**, rồi **Assets ▸ Reimport All**.
+4. Android: menu PawFit ▸ Build đã đặt sẵn **IL2CPP + ARM64** (plugin cần). iOS: build như mục 12 (chưa thử trên iPhone).
+
+**2. Tải model trong game:**
+
+- Hòm thư ▸ **Bộ não AI của bé** ▸ **Tải model** (khoảng 550 MB, nên dùng Wi-Fi; máy cần từ 3,5 GB RAM).
+- Tải dở (tắt app, mất mạng) thì lần sau chạm **Tải tiếp**. Tải xong game báo "Tải xong bộ não AI!".
+- File nằm ở `<persistentDataPath>/models/` (Console in `persistentDataPath` lúc mở game, dòng "file lưu: .../save").
+- Thử nhanh trong Editor không cần tải lại: chép file `.gguf` (đúng tên trong danh mục `LocalModels.Catalog`, vd `Qwen3.5-0.8B-Q4_K_M.gguf`) vào thư mục `models` đó rồi bấm Play.
+
+**3. Thử:**
+
+- Bảng DEV ▸ Đời sống ▸ **Viết nhật ký**, rồi DEV ▸ Bộ não ▸ **Ngẫm lại**. Chờ (lần đầu nạp model mất vài giây, ngẫm lại 1–3 phút trên máy tầm trung) → sổ tay ▸ Nhật ký có trang viết lại.
+- DEV ▸ **Nghĩ câu nói** rồi chạm bé vài lần: câu bé nói là câu AI nghĩ sẵn.
+- Sân tập ▸ Đấu hình nộm ▸ **Bé tự đánh**: giữa trận bé hô 1 câu + dòng "Bé tính: ..." đổi khi AI nghĩ xong chiến thuật.
+- Log cần gửi tôi: các dòng `[PawFit] Bộ não`, `Bé ngẫm lại`, `Tải model`, `Bộ não AI trên máy lỗi`.
+
+**4. Trước khi phát hành (bắt buộc):**
+
+- **Giấy phép:** đọc giấy phép từng model ở trang model trên Hugging Face (đường link `License` trong `LocalModels.Catalog`). Ghi công LLMUnity (Apache-2.0) + llama.cpp (MIT) ở phần giấy phép của game.
+- **Đường link model:** link Qwen 2.5 0.5B chưa kiểm (sandbox không vào được Hugging Face). Bản phát hành nên đặt file model trên máy chủ / CDN của bạn (link Hugging Face có thể đổi), sửa `Url` trong `LocalModels.Catalog`.
+- **Google Play — nội dung do AI tạo:** game có câu / nhật ký do AI viết thì Google Play yêu cầu có cách để người chơi **báo nội dung không phù hợp**. Chưa có nút này: làm trước khi đưa bản có AI lên Play.
+- **An toàn dữ liệu:** AI chạy trên máy, không thu thập gì. Lúc tải model, máy chủ chứa file (Hugging Face hoặc CDN của bạn) thấy địa chỉ IP như mọi lần tải file.
+- Thử trên máy yếu nhất bạn định hỗ trợ: tốc độ, nóng máy, RAM (Android hay tắt app nền giữ nhiều RAM).

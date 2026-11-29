@@ -63,6 +63,12 @@ namespace PawFit.Battle
         public float FightSatietyCost = 6f;
 
         /// <summary>
+        /// Bé tự đánh quá nửa trận (Phase 14.2): Coin thắng hình nộm nhân hệ số này (làm tròn lên) — tự điều khiển vẫn lời hơn,
+        /// bé tự đánh không thành cách cày Coin không cần chơi.
+        /// </summary>
+        public float AutoCoinFactor = 0.5f;
+
+        /// <summary>
         /// PvP qua máy chủ: chạy chậm hơn máy chủ bấy nhiêu bước làm đệm (mạng chập chờn không bị giật);
         /// tụt lại quá bấy nhiêu bước thì chạy dồn cho kịp.
         /// </summary>
@@ -96,6 +102,9 @@ namespace PawFit.Battle
 
         /// <summary>%HP thú còn lại lúc hết trận (0..1) — Thám hiểm tính sao theo đây.</summary>
         public float HpLeft;
+
+        /// <summary>Bé tự đánh quá nửa trận (Phase 14.2).</summary>
+        public bool Auto;
     }
 
     /// <summary>
@@ -123,6 +132,16 @@ namespace PawFit.Battle
         private int _tick;
         private BattleOutcome? _forced;
 
+        // ---- bộ não của bé (Phase 14.2): học cách bạn đánh, bé tự đánh, nhớ trận ----
+        private CombatMemory _memory;
+        private CombatRecorder _recorder;
+        private AutoPilot _auto;
+        private FightTally _tally;
+        private string _foeName, _day;
+        private int _foeElement, _autoTicks, _allTicks;
+        private bool _autoOn;
+        private ulong _seed;
+
         /// <summary>Có vào sân tập được không (cần thú còn sống, không ốm — GDD G3).</summary>
         public static bool CanStart(PetService pets, HealthService health, out string reason)
         {
@@ -144,6 +163,7 @@ namespace PawFit.Battle
             _wallet = wallet;
             Mode = mode;
             Level = level;
+            _seed = seed;
             PetStats ps = evo.Stats;
             var me = new FighterStats(ps.Hp, ps.Atk, ps.Def, ps.Spd, ps.Crit);
             float k = _sc.BotStatFactor[Math.Max(0, Math.Min(_sc.BotStatFactor.Length - 1, (int)level))];
@@ -188,6 +208,7 @@ namespace PawFit.Battle
             Mode = mode;
             Level = BotLevel.Normal;
             Opponent = opponent;
+            _seed = seed;
             PetStats ps = evo.Stats;
             var me = new FighterStats(ps.Hp, ps.Atk, ps.Def, ps.Spd, ps.Crit);
             Sim = new BattleSimulation(me, opponent.Stats, battleCfg ?? new BattleConfig(), seed, evo.LearnedMask(), opponent.Learned, 0,
@@ -212,6 +233,7 @@ namespace PawFit.Battle
             _sc = sessionCfg ?? new BattleSessionConfig();
             Mode = BattleMode.Ranked;
             Level = BotLevel.Normal;
+            _seed = feed.Seed;
             int me = feed.ServerSide == 1 ? 1 : 0;
             BattleConfig bc = battleCfg ?? new BattleConfig();
             if (feed.DurationSeconds > 0f) bc.DurationSeconds = feed.DurationSeconds;
@@ -261,6 +283,56 @@ namespace PawFit.Battle
         public BattleResult Result { get; }
         public bool IsOver => _finished;
 
+        /// <summary>
+        /// Gắn bộ não của bé vào trận (Phase 14.2): bé quan sát bạn điều khiển để học (`memory`), có thể tự đánh theo `plan`
+        /// + những gì đã học + tính nết (`traits`), hết trận ghi trận vào trí nhớ. Gọi trước khi trận chạy.
+        /// </summary>
+        public void AttachBrain(CombatMemory memory, BattlePlan plan, IList<float> traits, string foeName, int foeElement, string day,
+                                CombatLearnConfig cfg = null)
+        {
+            if (memory == null) return;
+            _memory = memory;
+            _foeName = foeName;
+            _foeElement = foeElement;
+            _day = day;
+            _tally = new FightTally(PlayerSide);
+            _recorder = Mode == BattleMode.Training ? null : new CombatRecorder(memory, PlayerSide, cfg);   // hình nộm tập chiêu: không phải cách bạn đánh thật
+            if (AutoAllowed) _auto = new AutoPilot(PlayerSide, memory, plan, traits, _seed * 31UL + 17UL, cfg);
+        }
+
+        /// <summary>
+        /// Trận này bé tự đánh được không: đấu hình nộm (sân tập) + Thám hiểm. Không cho ở PvP (công bằng với người thật)
+        /// và Huấn luyện (bạn phải tự vuốt để học chiêu).
+        /// </summary>
+        public bool AutoAllowed => _feed == null && Mode != BattleMode.Ranked && Mode != BattleMode.Training;
+
+        /// <summary>Bé đang tự đánh (bật / tắt giữa trận được; bạn vuốt là bạn giành lại quyền điều khiển).</summary>
+        public bool AutoOn
+        {
+            get => _autoOn && _auto != null;
+            set
+            {
+                bool on = value && _auto != null && AutoAllowed && !_finished;
+                if (on == _autoOn) return;
+                _autoOn = on;
+                _recorder?.Skip();
+            }
+        }
+
+        public AutoPilot Auto => _auto;
+
+        /// <summary>Đổi chiến thuật bé tự đánh giữa trận (bộ não LLM vừa nghĩ xong). Hết trận thì thôi.</summary>
+        public void UsePlan(BattlePlan plan)
+        {
+            if (!_finished) _auto?.SetPlan(plan);
+        }
+
+        /// <summary>Trận bé nhớ (ghi lúc hết trận, null nếu chưa gắn bộ não / Huấn luyện).</summary>
+        public FightLog Log { get; private set; }
+
+        /// <summary>Trận này bé học được bao nhiêu quyết định của bạn.</summary>
+        public int Learned => _recorder?.Observed ?? 0;
+
         /// <summary>Huấn luyện: chiêu đang học (chiêu đã mở mà chưa thuộc đầu tiên), -1 nếu đã thuộc hết chiêu đã mở.</summary>
         public int Lesson
         {
@@ -304,6 +376,8 @@ namespace PawFit.Battle
                 events?.Add(new BattleEvent { Kind = BattleEventKind.RageLow, Side = PlayerSide, Move = MoveKind.Ultimate, Time = Sim.Time });
                 return false;
             }
+            if (AutoOn) AutoOn = false;   // bạn vuốt: giành lại quyền điều khiển từ bé
+            _recorder?.Swiped(Sim, swipe);   // bé quan sát bạn quyết định
             if (_feed != null)   // qua máy chủ: gửi lên, máy chủ chốt bước rồi cả 2 máy cùng áp
             {
                 if (!_feed.Started) return false;
@@ -320,6 +394,7 @@ namespace PawFit.Battle
             foreach (BattleEvent e in local)
             {
                 Practice(e, notes);
+                _tally?.Count(e);
                 events?.Add(e);
             }
             return ok;
@@ -355,6 +430,14 @@ namespace PawFit.Battle
             while (_accum >= tick && !Sim.IsOver)
             {
                 _accum -= tick;
+                _allTicks++;
+                if (AutoOn)   // bé tự đánh: bộ não chọn nét vuốt, cùng cổng Submit như bạn
+                {
+                    _autoTicks++;
+                    SwipeResult? mine = _auto.Think(Sim);
+                    if (mine.HasValue) Sim.Submit(PlayerSide, mine.Value, local);
+                }
+                else _recorder?.Step(Sim);
                 SwipeResult? s = _bot?.Think(Sim);   // người chơi ảo / hình nộm; người thật ở máy khác gửi nét qua mạng
                 if (s.HasValue) Sim.Submit(BotSide, s.Value, local);
                 Sim.Tick(local);
@@ -368,6 +451,7 @@ namespace PawFit.Battle
             {
                 Practice(e, notes);
                 Reward(e);
+                _tally?.Count(e);
                 events?.Add(e);
             }
             if (Sim.IsOver) Finish(notes);
@@ -410,6 +494,7 @@ namespace PawFit.Battle
             foreach (BattleEvent e in local)
             {
                 Reward(e);
+                _tally?.Count(e);
                 events?.Add(e);
             }
             if (_feed.Ended)
@@ -436,6 +521,7 @@ namespace PawFit.Battle
                 _feed.PopInput();
                 Sim.Submit(FeedSides.Local(input.Side, me), input.Swipe, local);
             }
+            _recorder?.Step(Sim);   // PvP qua máy chủ: bé vẫn quan sát bạn đánh để học
             Sim.Tick(local);
             _tick++;
             while (_feed.TryPeekHp(out HpCheck c) && c.Ticks <= _tick)
@@ -484,6 +570,8 @@ namespace PawFit.Battle
             Result.Outcome = _forced ?? (_quit && Mode != BattleMode.Training ? BattleOutcome.Win1 : Sim.Outcome);   // bỏ cuộc = thua
             Result.PlayerWon = Result.Outcome == BattleOutcome.Win0;
             Result.HpLeft = Sim.Fighters[PlayerSide].HpPercent;
+            bool autoFight = _autoTicks * 2 > Math.Max(1, _allTicks);
+            Result.Auto = autoFight;
             if (Mode == BattleMode.BotFight && Result.PlayerWon)
             {
                 int lv = Math.Max(0, Math.Min(_sc.WinStrength.Length - 1, (int)Level));
@@ -491,6 +579,7 @@ namespace PawFit.Battle
                 Gain(TrainingAxis.Speed, _sc.WinSpeed[lv]);
                 int[] coins = _pets.Config.Economy.BotWinCoins;   // thắng Bot có Coin (GDD G11b)
                 int c = coins != null && coins.Length > 0 ? coins[Math.Max(0, Math.Min(coins.Length - 1, (int)Level))] : 0;
+                if (autoFight) c = (int)Math.Ceiling(c * Math.Max(0f, _sc.AutoCoinFactor));
                 if (_wallet != null && c > 0)
                 {
                     _wallet.Add(c, "thắng hình nộm " + Level);
@@ -503,6 +592,9 @@ namespace PawFit.Battle
                 _pets.Spend(NeedType.Energy, training ? _sc.TrainingEnergyCost : _sc.FightEnergyCost);
                 _pets.Spend(NeedType.Satiety, training ? _sc.TrainingSatietyCost : _sc.FightSatietyCost);
             }
+            if (_memory != null && Mode != BattleMode.Training)   // bé nhớ trận (bé tự đánh quá nửa trận thì tính là trận tự đánh)
+                Log = _tally.Write(_memory, _day, (int)Mode, _foeName, _foeElement, Result.PlayerWon, autoFight, Result.HpLeft);
+            _autoOn = false;
             notes?.Add(new SessionNote { Kind = SessionNoteKind.Finished, Skill = -1 });
             Events?.Publish(new BattleEnded((int)Mode, Result.PlayerWon));
         }

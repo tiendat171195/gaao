@@ -4,4 +4,6 @@
   <assembly fullname="PawFit.Pet" preserve="all"/>
   <assembly fullname="PawFit.Battle" preserve="all"/>
   <assembly fullname="PawFit.Online" preserve="all"/>
+  <!-- Bộ chạy LLM trên máy (Phase 14.3): không ai gọi trực tiếp, tự đăng ký lúc mở game nên giữ nguyên cả assembly -->
+  <assembly fullname="PawFit.Mind.Llama" preserve="all"/>
 </linker>

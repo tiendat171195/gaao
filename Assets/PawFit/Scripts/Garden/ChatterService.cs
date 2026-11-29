@@ -75,11 +75,30 @@ namespace PawFit.Garden
 
         public Func<WeatherNow> Weather { get; set; }
 
+        /// <summary>
+        /// Câu nghĩ sẵn của bộ não LLM cho lúc này (Phase 14, App gắn BrainService.TakeThought). null = hết câu → dùng câu mẫu.
+        /// Bé đang ốm / đói / buồn ngủ / bẩn / buồn thì vẫn nói điều đang cần trước (câu mẫu).
+        /// </summary>
+        public Func<ChatterCue, string> BrainLine { get; set; }
+
+        /// <summary>Phần trăm lần nói dùng câu của bộ não LLM khi có (còn lại dùng câu mẫu cho đa dạng).</summary>
+        public double BrainChance { get; set; } = 0.6;
+
         /// <summary>1 câu cho lúc này (null nếu không có bé / bé đang ngủ).</summary>
         public string Say(ChatterCue cue)
         {
             PetData p = _pets.Current;
             if (p == null || p.IsSleeping) return null;
+            if (BrainLine != null && cue != ChatterCue.WishMade && cue != ChatterCue.WishExpired && cue != ChatterCue.Birthday && !Urgent(cue, p) &&
+                _rng.NextDouble() < BrainChance)
+            {
+                string mind = BrainLine(cue);
+                if (!string.IsNullOrEmpty(mind) && mind != _last)
+                {
+                    _last = mind;
+                    return mind;
+                }
+            }
             string[] pool = Pool(cue, p);
             if (pool == null || pool.Length == 0) return null;
             string line = pool[_rng.Next(pool.Length)];
@@ -131,6 +150,14 @@ namespace PawFit.Garden
             if (roll < 0.65) return PersonalityPool(per);
             int bond = BondLevel?.Invoke() ?? 0;
             return bond >= 4 ? BestFriends : bond >= 2 ? Friends : Strangers;
+        }
+
+        /// <summary>Lúc rảnh / được chạm mà bé đang có nhu cầu gấp (ốm, đói, buồn ngủ, bẩn, buồn): nói điều đó trước.</summary>
+        private bool Urgent(ChatterCue cue, PetData p)
+        {
+            if (cue != ChatterCue.Idle && cue != ChatterCue.Tapped) return false;
+            PetNeeds n = p.Needs;
+            return _health.IsIll || n.Satiety < 30f || n.Energy < 25f || n.Hygiene < 30f || n.Mood < 30f;
         }
 
         private string[] PersonalityPool(Personality p)

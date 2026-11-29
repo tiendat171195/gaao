@@ -228,6 +228,23 @@ namespace PawFit.Garden
             return (days >= 3 ? "Mấy hôm nay" : "Hôm qua") + " bạn không ghé. " + n + " ngồi chờ ở cổng vườn mãi... Bạn về nhanh nha.";
         }
 
+        /// <summary>
+        /// Bộ não LLM viết lại trang của ngày `day` bằng lời của bé (Phase 14: bé "ngẫm lại" cuối ngày). Trả false nếu không có trang đó.
+        /// </summary>
+        public bool Rewrite(string day, string text)
+        {
+            BondData b = Bond;
+            if (b?.Diary == null || string.IsNullOrWhiteSpace(text)) return false;
+            for (int i = b.Diary.Count - 1; i >= 0; i--)
+            {
+                if (b.Diary[i] == null || b.Diary[i].Day != day) continue;
+                b.Diary[i].Text = text;
+                _pets.Save();
+                return true;
+            }
+            return false;
+        }
+
         // ------------------------------------------------------------------ bảng DEV
 
         /// <summary>Bảng DEV: coi như hôm nay đã hết — bé viết trang cho hôm nay ngay (để xem thẻ nhật ký).</summary>

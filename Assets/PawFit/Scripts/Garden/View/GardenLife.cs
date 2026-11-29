@@ -31,6 +31,7 @@ namespace PawFit.Garden.View
         private WishService _wishes;
         private WeatherService _weather;
         private ChatterService _chatter;
+        private BrainService _brain;
         private WeatherView _weatherView;
         private PetTalkView _talk;
         private PetController _bound;
@@ -60,6 +61,7 @@ namespace PawFit.Garden.View
             _startedAt = Time.unscaledTime;
             _talk = PetTalkView.Create(transform);
             s.TryGet(out _chatter);
+            s.TryGet(out _brain);   // bộ não của bé (Phase 14): câu chào khi bạn tới đúng giờ quen / sau khi vắng lâu
             if (s.TryGet(out _weather))
             {
                 if (dayNight != null) dayNight.Weather = () => _weather.Now;   // mây / mưa: trời ngả xám, nắng yếu
@@ -129,6 +131,15 @@ namespace PawFit.Garden.View
                 _talk.SetSecondsLeft(_wishes.SecondsLeft);
             }
             PetController pet = _bound;
+            if (_brain != null && pet != null && Time.unscaledTime - _startedAt > 2.5f && !GardenUi.IsOpen && _pets.Current != null && !_pets.Current.IsSleeping)
+            {
+                string visit = _brain.TakeVisitLine();
+                if (visit != null)
+                {
+                    _talk.Say(visit, 3.8f);
+                    _lastLineAt = Time.unscaledTime;
+                }
+            }
             if (pet == null || _chatter == null || (_chatIn -= 1f) > 0f) return;
             _chatIn = UnityEngine.Random.Range(50f, 90f);
             if (pet.IsFree && !GardenUi.IsOpen) Say(ChatterCue.Idle, 1f);   // rảnh rỗi: bé nói vu vơ

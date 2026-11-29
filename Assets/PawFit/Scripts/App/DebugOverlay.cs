@@ -97,6 +97,7 @@ namespace PawFit.App
                 DrawEvolution();
                 DrawBond();
                 DrawLife();
+                DrawBrain();
             }
             else DrawEgg();
             DrawEconomy();
@@ -269,6 +270,42 @@ namespace PawFit.App
         }
 
         /// <summary>Đời sống của bé (Phase 13): mong muốn, bé nói, nhật ký, thời tiết, bếp.</summary>
+        /// <summary>Bộ não của bé (Phase 14): tính nết, bộ não AI trên máy, cách đánh đã học, nút thử.</summary>
+        private void DrawBrain()
+        {
+            if (!S.TryGet(out BrainService brain) || brain.Data == null) return;
+            BrainData b = brain.Data;
+            MindHost mind = S.TryGet(out MindHost mh) ? mh : null;
+            GUILayout.Space(4f);
+            var traits = new System.Text.StringBuilder("Tính nết:");
+            for (int i = 0; i < BrainRules.TraitCount && i < b.Traits.Count; i++)
+                traits.Append(' ').Append(BrainRules.TraitName((TraitKind)i)).Append(' ').Append(b.Traits[i].ToString("0.00"));
+            GUILayout.Label(traits.ToString(), _small);
+            GUILayout.Label("AI trên máy: " + (mind != null ? mind.Status() : "không có") + $" · còn {brain.CallsLeft}/{brain.Config.CallsPerDay} lượt · tổng {b.MindCallsTotal}" +
+                            (brain.Thinking ? " · đang nghĩ" : "") + (brain.LastError != null ? " · lỗi gần nhất: " + brain.LastError : ""), _small);
+            CombatMemory m = b.Combat;
+            GUILayout.Label($"Học đánh: {m.Samples} nước · phản xạ {m.React:0.00}s · vuốt {m.Quality:0.00} · đỡ sát {m.ParryAim:0.00} · chờ {m.Gap:0.00}s · " +
+                            $"{m.Fights} trận ({m.Wins} thắng) · tự đánh {m.AutoFights} ({m.AutoWins} thắng)", _small);
+            int hour = brain.UsualVisitHour;
+            GUILayout.Label($"Câu nghĩ sẵn {b.Thoughts.Count} · nhớ {b.Memories.Count} điều · giờ hay ghé {(hour >= 0 ? hour + "h" : "chưa rõ")}" +
+                            (b.Plan != null ? " · chiến thuật: " + b.Plan.Tactic + (b.Plan.FromMind ? " (AI)" : "") : ""), _small);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Ngẫm lại", _button) && !brain.ReflectNowForDebug()) GardenUi.Toast("Chưa có trang nhật ký nào (bấm Viết nhật ký trước)");
+            if (GUILayout.Button("Nghĩ câu nói", _button)) brain.ThinkNowForDebug();
+            if (mind != null && GUILayout.Button("Bộ não AI", _button)) SceneFlow.OpenMind();
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Tính nết mới", _button))   // thử bé tính khác: rút ngẫu nhiên lại 7 tính nết
+                for (int i = 0; i < b.Traits.Count; i++) b.Traits[i] = UnityEngine.Random.Range(0.1f, 0.9f);
+            if (GUILayout.Button("Quên cách đánh", _button))
+            {
+                b.Combat = new CombatMemory();
+                BrainRules.Fix(b);
+            }
+            if (GUILayout.Button("Đấu Bot (tự đánh)", _button)) SceneFlow.EnterBattle(PawFit.Battle.BattleMode.BotFight, PawFit.Battle.BotLevel.Normal);
+            GUILayout.EndHorizontal();
+        }
+
         private void DrawLife()
         {
             WishService wishes = S.TryGet(out WishService ws) ? ws : null;

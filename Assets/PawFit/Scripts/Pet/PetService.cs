@@ -34,6 +34,12 @@ namespace PawFit.Pet
         /// </summary>
         public BondData Bond;
 
+        /// <summary>
+        /// Bộ não riêng của bé (Phase 14): tính nết, thói quen của bạn, điều bé nhớ, trí nhớ trận đấu. File cũ đọc ra null thì
+        /// PetService tạo mới theo tính cách bẩm sinh (<see cref="BrainRules.NewBrain"/>).
+        /// </summary>
+        public BrainData Brain;
+
         public double AgeDays(DateTime nowUtc) => (nowUtc - BornAtUtc).TotalDays;
     }
 
@@ -45,9 +51,10 @@ namespace PawFit.Pet
         /// 5 = Phase 4.3 (thêm rank Elo + mùa giải). 6 = Phase 7.2 (thêm Thám hiểm).
         /// 7 = Phase 7.3 (nhiệm vụ ngày, quà đăng nhập, điểm đào). 8 = Phase 10.2 (vườn rau).
         /// 9 = Phase 12 (tình thân, trò, sổ kỷ niệm, đi dạo). 10 = Phase 13 (mong muốn, nhật ký, món nấu).
+        /// 11 = Phase 14 (bộ não riêng của bé: tính nết, thói quen, trí nhớ trận đấu).
         /// File bản cũ vẫn đọc được.
         /// </summary>
-        public const int CurrentVersion = 10;
+        public const int CurrentVersion = 11;
         public int Version = CurrentVersion;
 
         /// <summary>Thú đang sống. null khi thú đã mất và trứng chưa nở.</summary>
@@ -198,6 +205,19 @@ namespace PawFit.Pet
                 if (p == null) return null;
                 BondData b = p.Bond ?? (p.Bond = BondRules.NewBond(p.BornAtUtc));
                 FixBond(b);
+                return b;
+            }
+        }
+
+        /// <summary>Bộ não riêng của bé đang sống (Phase 14: BrainService / trận đấu đọc ghi qua đây). null nếu không có thú.</summary>
+        public BrainData Brain
+        {
+            get
+            {
+                PetData p = Current;
+                if (p == null) return null;
+                BrainData b = p.Brain ?? (p.Brain = BrainRules.NewBrain(p.Hidden));
+                BrainRules.Fix(b);
                 return b;
             }
         }
@@ -544,6 +564,7 @@ namespace PawFit.Pet
                 Health = new PetHealth(),
                 Growth = new PetGrowth(),
                 Bond = BondRules.NewBond(now),
+                Brain = BrainRules.NewBrain(hidden),   // bộ não riêng (Phase 14)
             };
         }
 
@@ -571,6 +592,8 @@ namespace PawFit.Pet
                 }
                 if (g.Pet.Bond == null) g.Pet.Bond = BondRules.Backfill(g.Pet, now, cfg.Bond, EvolutionRules.CareScore(gr));
                 FixBond(g.Pet.Bond);
+                if (g.Pet.Brain == null) g.Pet.Brain = BrainRules.NewBrain(g.Pet.Hidden);   // file trước Phase 14: não mới theo tính cách bẩm sinh
+                BrainRules.Fix(g.Pet.Brain);
             }
             foreach (MemorialEntry m in g.Memorials)
                 if (m != null && m.Memories == null) m.Memories = new List<MemoryEntry>();
