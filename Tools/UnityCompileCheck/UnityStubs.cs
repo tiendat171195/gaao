@@ -40,9 +40,24 @@ namespace UnityEngine
 
     public class Texture2D : Texture
     {
+        public Texture2D(int width, int height) { }
         public Texture2D(int width, int height, TextureFormat textureFormat, bool mipChain) { }
         public void SetPixels32(Color32[] colors) { }
+        public void ReadPixels(Rect source, int destX, int destY) { }
         public void Apply() { }
+    }
+
+    public class RenderTexture : Texture
+    {
+        public RenderTexture(int width, int height, int depth) { }
+        public static RenderTexture active { get; set; }
+        public void Release() { }
+    }
+
+    public static class ImageConversion
+    {
+        public static byte[] EncodeToPNG(this Texture2D tex) => new byte[0];
+        public static bool LoadImage(this Texture2D tex, byte[] data) => true;
     }
 
     public enum TextureFormat { Alpha8 = 1, ARGB4444 = 2, RGB24 = 3, RGBA32 = 4, ARGB32 = 5 }
@@ -60,6 +75,7 @@ namespace UnityEngine
     public class YieldInstruction { }
 
     public sealed class WaitForSeconds : YieldInstruction { public WaitForSeconds(float seconds) { } }
+    public sealed class WaitForEndOfFrame : YieldInstruction { }
 
     public class ScriptableObject : Object
     {
@@ -235,6 +251,7 @@ namespace UnityEngine
     public class Renderer : Component
     {
         public Material sharedMaterial { get; set; }
+        public Bounds bounds { get; set; }
         public Rendering.ShadowCastingMode shadowCastingMode { get; set; }
         public bool receiveShadows { get; set; }
     }
@@ -477,6 +494,7 @@ namespace UnityEngine
         public float farClipPlane { get; set; }
         public CameraClearFlags clearFlags { get; set; }
         public Color backgroundColor { get; set; }
+        public RenderTexture targetTexture { get; set; }
         public Ray ScreenPointToRay(Vector3 pos) => default;
         public Vector3 WorldToScreenPoint(Vector3 position) => default;
     }
@@ -499,8 +517,12 @@ namespace UnityEngine
 
     public struct Bounds
     {
-        public Bounds(Vector3 center, Vector3 size) { }
+        public Bounds(Vector3 center, Vector3 size) : this() { }
+        public Vector3 center { get; set; }
+        public Vector3 size { get; set; }
+        public Vector3 extents { get; set; }
         public void Expand(float amount) { }
+        public void Encapsulate(Bounds bounds) { }
     }
 
     public class Collider : Component { public bool enabled { get; set; } public bool isTrigger { get; set; } public PhysicsMaterial sharedMaterial { get; set; } }
@@ -690,6 +712,8 @@ namespace UnityEngine.UI
     public class MaskableGraphic : Graphic { }
 
     public sealed class Image : MaskableGraphic { }
+
+    public sealed class RawImage : MaskableGraphic { public UnityEngine.Texture texture { get; set; } }
 
     public enum HorizontalWrapMode { Wrap, Overflow }
 

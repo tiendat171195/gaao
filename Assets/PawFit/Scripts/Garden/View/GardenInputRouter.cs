@@ -1,6 +1,7 @@
 using System;
 using PawFit.Core;
 using PawFit.Core.Unity;
+using PawFit.Pet;
 using UnityEngine;
 
 namespace PawFit.Garden.View
@@ -60,6 +61,30 @@ namespace PawFit.Garden.View
         /// <summary>Mẹo hướng dẫn: báo người chơi đã chạm đất / dắt thú (mẹo đó không hiện nữa). Có thể null.</summary>
         public TipService Tips { get; set; }
 
+        /// <summary>Trò bé đã thuộc (Phase 15.2): chạm giữ bé = bé chờ lệnh, vuốt mũi tên = bảo bé làm trò. null = không có.</summary>
+        public TrickService Tricks { get; set; }
+
+        /// <summary>Lệnh trò khớp: App bảo bé làm trò (TrickService + hoạt cảnh).</summary>
+        public Action<TrickKind> TrickCommanded { get; set; }
+
+        /// <summary>Bong bóng trên đầu bé lúc chờ lệnh ("?", mũi tên bạn vừa vuốt, "bé chưa thuộc trò này").</summary>
+        public Action<string> CommandSay { get; set; }
+
+        /// <summary>Giữ ngón trên người bé bấy nhiêu giây (không kéo) thì bé chờ lệnh.</summary>
+        public const float CommandHoldSeconds = 0.45f;
+
+        /// <summary>Chờ lệnh: bấy nhiêu giây không vuốt thì bé thôi chờ.</summary>
+        public const float CommandIdleSeconds = 3.5f;
+
+        /// <summary>Đang chờ lệnh trò (camera không chạy, chạm 1 ngón ở đâu cũng là nét vuốt lệnh).</summary>
+        public bool Commanding => _command != null;
+
+        private TrickCommand _command;
+        private float _downAt, _commandIdle;
+        private bool _cmdStroking;
+        private Vector2 _cmdFrom;
+        private bool _commandTipShown;
+
         private Camera _cam;
         private IPointerInput _input;
         private EggView _downEgg;
@@ -115,15 +140,23 @@ namespace PawFit.Garden.View
             if (GardenUi.IsOpen)   // đang mở bảng đặt tên / thẻ bia mộ
             {
                 if (s.Phase == PointerPhase.Began) _gestures.Cancel();
+                if (_command != null) EndCommand(null);
+                return;
+            }
+            if (_command != null)   // bé đang chờ lệnh trò: mọi nét vuốt 1 ngón là lệnh, camera đứng yên
+            {
+                UpdateCommand(s);
                 return;
             }
             CameraMouse(s);
             if (TwoFinger(s)) return;
+            if (HoldForCommand(s)) return;
             switch (s.Phase)
             {
                 case PointerPhase.Began:
                     if (PointerBlocker != null && PointerBlocker(s.Position)) break;   // chạm lên Debug overlay
                     _gestures.Down(s.Position.ToNumerics(), s.Time, Pick(s.Position));
+                    _downAt = Time.unscaledTime;
                     break;
                 case PointerPhase.Moved:
                     Handle(_gestures.Move(s.Position.ToNumerics(), s.Time));
@@ -196,6 +229,87 @@ namespace PawFit.Garden.View
         {
             _camCtl.CommitView();
             Tips?.Done(TipId.Camera);
+        }
+
+        // ------------------------------------------------------------------ ra lệnh trò bằng vuốt (Phase 15.2)
+
+        /// <summary>Giữ ngón trên người bé đủ lâu mà không kéo (bé thức, đã thuộc ít nhất 1 trò): bé chờ lệnh. true = vừa vào chế độ chờ lệnh.</summary>
+        private bool HoldForCommand(PointerSample s)
+        {
+            if (Tricks == null || _pet == null || s.Phase == PointerPhase.Began || s.Phase == PointerPhase.Ended) return false;
+            if (!_gestures.IsDown || _gestures.IsDragging || _gestures.Target != PointerTarget.Pet || s.Count != 1) return false;
+            if (Time.unscaledTime - _downAt < CommandHoldSeconds || Tricks.LearnedCount == 0 || !_pet.Attend(CommandIdleSeconds + 1f)) return false;
+            _gestures.Cancel();   // ngón đang giữ không còn là chạm / vuốt ve / dắt bé
+            _command = new TrickCommand(Tricks.Known);
+            _commandIdle = 0f;
+            _cmdStroking = true;   // giữ rồi vuốt luôn không nhấc tay: nét đó là mũi tên đầu tiên
+            _cmdFrom = s.Position;
+            CommandSay?.Invoke("?");
+            if (!_commandTipShown)
+            {
+                _commandTipShown = true;
+                GardenUi.Toast("Bé đang chờ lệnh · vuốt mũi tên của trò (ở đâu cũng được)", 2.6f);
+            }
+            return true;
+        }
+
+        private void UpdateCommand(PointerSample s)
+        {
+            if (s.Count >= 2)   // 2 ngón: thôi chờ lệnh, để chỉnh camera
+            {
+                EndCommand(null);
+                return;
+            }
+            switch (s.Phase)
+            {
+                case PointerPhase.Began:
+                    _cmdStroking = true;
+                    _cmdFrom = s.Position;
+                    _commandIdle = 0f;
+                    return;
+                case PointerPhase.Moved:
+                    if (_cmdStroking) _commandIdle = 0f;
+                    return;
+                case PointerPhase.Ended:
+                    if (!_cmdStroking) break;
+                    _cmdStroking = false;
+                    float dpi = Screen.dpi > 0 ? Mathf.Max(1f, Screen.dpi / 160f) : 1f;
+                    Vector2 d = s.Position - _cmdFrom;
+                    TrickArrow? arrow = TrickGestures.Classify(d.x, d.y, 45f * dpi);
+                    if (!arrow.HasValue) break;   // chạm nhẹ / vuốt chéo: không tính
+                    _commandIdle = 0f;
+                    CommandStep step = _command.Feed(arrow.Value);
+                    switch (step)
+                    {
+                        case CommandStep.Match:
+                            EndCommand(_command.Matched);
+                            return;
+                        case CommandStep.NotLearned:
+                            CommandSay?.Invoke("Mình chưa thuộc trò " + TrickBook.Name(_command.Matched.Value) + "...");
+                            _pet.Refuse();
+                            EndCommand(null);
+                            return;
+                        case CommandStep.Unknown:
+                            CommandSay?.Invoke(_command.Text() + " ?");
+                            _pet.Refuse();   // ngơ ngác lắc đầu
+                            EndCommand(null);
+                            return;
+                        default:
+                            CommandSay?.Invoke(_command.Text());   // mũi tên bạn vừa vuốt hiện trên đầu bé
+                            _pet.Attend(CommandIdleSeconds + 1f);
+                            break;
+                    }
+                    break;
+            }
+            _commandIdle += Time.unscaledDeltaTime;
+            if (!_cmdStroking && _commandIdle >= CommandIdleSeconds) EndCommand(null);   // lâu không vuốt: bé thôi chờ
+        }
+
+        private void EndCommand(TrickKind? trick)
+        {
+            _command = null;
+            _cmdStroking = false;
+            if (trick.HasValue) TrickCommanded?.Invoke(trick.Value);
         }
 
         private PointerTarget Pick(Vector2 screen)

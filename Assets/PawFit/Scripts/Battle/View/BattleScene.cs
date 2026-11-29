@@ -178,7 +178,7 @@ namespace PawFit.Battle.View
             _glow = GlowFx.Create(transform);
             _skillFx = SkillFx.Create(transform, _glow, _session, _player, _dummy, ArenaPos.y);
             _skillFx.Shake = Shake;
-            if (!training) _hud.SetSkills(SkillChips(_session.Sim.KitOf(BattleSession.PlayerSide)));
+            // Phase 15.3: bỏ hàng ô chiêu ở góc dưới (bạn thấy không cần): chiêu vừa ra hiện tên trên đầu bé, Nộ đầy thì bé rực sáng + nhắc vuốt Z
             _input = new LegacyPointerInput();
             _dpi = Screen.dpi > 0 ? Mathf.Max(1f, Screen.dpi / 160f) : 1f;
             _recognizer = new SwipeRecognizer(new SwipeConfig(), _dpi);
@@ -288,8 +288,11 @@ namespace PawFit.Battle.View
             _dummy.Init(dBody, -1f, avatar);
         }
 
-        /// <summary>Ô chiêu ở góc dưới: cắn, húc, chiêu hệ (mở khi lên Child), Tuyệt chiêu (mở khi lên Adult), đỡ (thủ hệ mở khi lên Teen).</summary>
-        private static List<SkillChip> SkillChips(BattleKit kit)
+        /// <summary>
+        /// Ô chiêu (cắn, húc, chiêu hệ, Tuyệt chiêu, đỡ). Từ Phase 15.3 trận thật không hiện nữa; giữ để màn đấu mới (Phase 16) dùng lại
+        /// ở chỗ khác (vd sổ chiêu).
+        /// </summary>
+        internal static List<SkillChip> SkillChips(BattleKit kit)
         {
             bool elementless = kit.Element == BattleElement.None;
             return new List<SkillChip>

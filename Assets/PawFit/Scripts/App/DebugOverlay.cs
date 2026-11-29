@@ -308,6 +308,13 @@ namespace PawFit.App
             }
             if (GUILayout.Button("Đấu Bot (tự đánh)", _button)) SceneFlow.EnterBattle(PawFit.Battle.BattleMode.BotFight, PawFit.Battle.BotLevel.Normal);
             GUILayout.EndHorizontal();
+            if (S.TryGet(out PhotoMoments photos))   // ảnh của bé (Phase 15.4)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label($"Ảnh của bé: {PhotoStore.Count(S.Get<PetService>().Current?.Id)} · chờ chụp {photos.Count}", _small);
+                if (GUILayout.Button("Chụp ảnh bé", _button)) photos.AddForDebug();   // bé thức + rảnh thì chụp sau vài giây
+                GUILayout.EndHorizontal();
+            }
         }
 
         private void DrawLife()

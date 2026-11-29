@@ -37,6 +37,7 @@ namespace PawFit.App
             Garden.PetBookTapped = () => OpenPetBook(_bookTab);
             Garden.BookHasNews = BookHasNews;
             Garden.EverySecond = FlushCareNews;
+            Garden.TrickCommanded = DoTrick;   // chạm giữ bé + vuốt mũi tên của trò (Phase 15.2)
             _seenMemories = MemCount();
             _diaryAfter = Time.unscaledTime + 6f;   // vào vườn: bé ra chào trước, rồi mới mở nhật ký
             var bus = s.Get<EventBus>();
@@ -363,6 +364,9 @@ namespace PawFit.App
                                   Num(e.UltimateAtDays) + " ngày tuổi, chăm tốt, 7 ngày không ốm)." + (tricks.EnoughForUltimate ? " ✓ Bé đã đủ trò!" : "")));
             rows.Add(BookRow.Line("Hôm nay còn " + tricks.LessonsLeftToday + " lượt dạy · bé vui và no thì dễ làm theo (bây giờ: " +
                                   Mathf.RoundToInt(tricks.SuccessChance * 100f) + "%)."));
+            if (tricks.LearnedCount > 0)
+                rows.Add(BookRow.Line("Ra lệnh ngay trong vườn: chạm giữ bé nửa giây (bé đứng nhìn bạn, hiện dấu ?), rồi vuốt mũi tên của trò ở đâu " +
+                                      "cũng được — lúc đó camera đứng yên. Vuốt sai thì bé lắc đầu."));
             foreach (TrickDef d in TrickBook.All)
             {
                 TrickKind k = d.Kind;

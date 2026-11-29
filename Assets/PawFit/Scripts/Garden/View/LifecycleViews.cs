@@ -81,6 +81,7 @@ namespace PawFit.Garden.View
 
         private GardenZone _zone;
         private readonly List<Transform> _stones = new List<Transform>();
+        private readonly List<Texture2D> _photos = new List<Texture2D>();
         private Transform _rising;
         private float _riseT = -1f;
 
@@ -100,6 +101,29 @@ namespace PawFit.Garden.View
 
         /// <summary>Thêm bia cho thú vừa mất (bia nhô lên từ mặt đất).</summary>
         public void Add(MemorialEntry entry) => AddStone(entry, true);
+
+        /// <summary>Bé này vừa có ảnh chân dung (Phase 15.4): dựng lại bia của bé để gắn ảnh.</summary>
+        public void Refresh(string petId)
+        {
+            for (int i = 0; i < _stones.Count; i++)
+            {
+                MemorialStone ms = _stones[i] != null ? _stones[i].GetComponent<MemorialStone>() : null;
+                if (ms == null || ms.Entry == null || ms.Entry.PetId != petId) continue;
+                Vector3 pos = _stones[i].position;
+                Destroy(_stones[i].gameObject);
+                Transform s = BuildStone(ms.Entry);
+                s.position = pos;
+                _stones[i] = s;
+                return;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            foreach (Texture2D t in _photos)
+                if (t != null) Destroy(t);
+            _photos.Clear();
+        }
 
         /// <summary>Chữ trên thẻ khi chạm vào bia.</summary>
         public static string CardText(MemorialEntry e)
@@ -146,17 +170,36 @@ namespace PawFit.Garden.View
             Prim.Make(PrimitiveType.Cube, s, new Vector3(0f, 0.45f, 0f), new Vector3(0.72f, 0.7f, 0.14f), StoneColor,
                       keepCollider: true, smoothness: 0.15f);
             Prim.Make(PrimitiveType.Sphere, s, new Vector3(0f, 0.8f, 0f), new Vector3(0.72f, 0.26f, 0.14f), StoneColor, smoothness: 0.15f);
-            // chữ khắc trên mặt bia (mặt hướng về camera)
+            // ảnh của bé trên mặt bia (Phase 15.4: ảnh chụp lúc bé còn sống, bé mất từ trước thì ảnh chân dung dựng theo DNA)
+            bool photo = AttachPhoto(s, e);
+            // chữ khắc trên mặt bia (mặt hướng về camera); có ảnh thì chữ xuống dưới ảnh
             string rank = string.IsNullOrEmpty(e.BestRank) ? "—" : e.BestRank;
-            Text3D(s, new Vector3(0f, 0.66f, -0.075f), e.Name, 0.11f, new Color(0.2f, 0.18f, 0.2f), FontStyle.Bold);
-            Text3D(s, new Vector3(0f, 0.47f, -0.075f), e.AgeDaysAtDeath().ToString("0.#") + " ngày · Rank " + rank,
-                   0.055f, new Color(0.28f, 0.26f, 0.28f), FontStyle.Normal);
-            Text3D(s, new Vector3(0f, 0.26f, -0.075f), e.DnaCode ?? "", 0.04f, new Color(0.32f, 0.3f, 0.32f), FontStyle.Normal);
+            Text3D(s, new Vector3(0f, photo ? 0.42f : 0.66f, -0.075f), e.Name, photo ? 0.09f : 0.11f, new Color(0.2f, 0.18f, 0.2f), FontStyle.Bold);
+            Text3D(s, new Vector3(0f, photo ? 0.31f : 0.47f, -0.075f), e.AgeDaysAtDeath().ToString("0.#") + " ngày · Rank " + rank,
+                   0.05f, new Color(0.28f, 0.26f, 0.28f), FontStyle.Normal);
+            Text3D(s, new Vector3(0f, photo ? 0.21f : 0.26f, -0.075f), e.DnaCode ?? "", 0.04f, new Color(0.32f, 0.3f, 0.32f), FontStyle.Normal);
             // 3 bông hoa nhỏ trước bia
             string[] flowers = { "#F7C6D9", "#FFFFFF", "#F2C84B" };
             for (int i = 0; i < flowers.Length; i++)
                 Prim.Make(PrimitiveType.Sphere, s, new Vector3(-0.2f + 0.2f * i, 0.07f, -0.27f), Vector3.one * 0.1f, Prim.Hex(flowers[i]));
             return s;
+        }
+
+        /// <summary>Gắn ảnh mới nhất của bé lên phần trên mặt bia, có khung gỗ. false = bé chưa có ảnh.</summary>
+        private bool AttachPhoto(Transform stone, MemorialEntry e)
+        {
+            List<string> files = PhotoStore.Files(e.PetId);
+            if (files.Count == 0) return false;
+            Texture2D tex = PhotoStore.Load(files[files.Count - 1]);
+            if (tex == null) return false;
+            _photos.Add(tex);
+            Prim.Make(PrimitiveType.Cube, stone, new Vector3(0f, 0.62f, -0.07f), new Vector3(0.31f, 0.31f, 0.012f), new Color(0.55f, 0.38f, 0.24f));
+            GameObject quad = Prim.Make(PrimitiveType.Quad, stone, new Vector3(0f, 0.62f, -0.078f), new Vector3(0.27f, 0.27f, 1f), Color.white);
+            var mat = new Material(quad.GetComponent<Renderer>().sharedMaterial);
+            mat.SetTexture("_BaseMap", tex);   // URP Lit
+            mat.SetTexture("_MainTex", tex);
+            quad.GetComponent<Renderer>().sharedMaterial = mat;
+            return true;
         }
 
         /// <summary>Chữ 3D (TextMesh, font có sẵn của Unity — có dấu tiếng Việt). `height` = chiều cao chữ (mét).</summary>

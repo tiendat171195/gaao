@@ -243,6 +243,31 @@ namespace PawFit.Pet
         }
 
         /// <summary>
+        /// Dáng tiến hóa chỉ từ giai đoạn + dạng (không có điểm tập): dựng hình thú đối thủ PvP, chân dung bé đã mất trên bia mộ.
+        /// Child lớn đều, Teen nghiêng về dạng sắp thành, Adult / Ultimate đủ dạng.
+        /// </summary>
+        public static GrowthLook LookOf(EvolutionStage stage, AdultForm form, EvolutionConfig c)
+        {
+            var look = new GrowthLook();
+            switch (stage)
+            {
+                case EvolutionStage.Child:
+                    foreach (AdultForm f in Forms) look.Set(f, c.ChildGrowth * 0.5f / Forms.Length);
+                    break;
+                case EvolutionStage.Teen:
+                    float total = (c.ChildGrowth + c.TeenGrowth) * 0.5f;
+                    foreach (AdultForm f in Forms) look.Set(f, f == form ? total * 0.6f : total * 0.1f);
+                    break;
+                case EvolutionStage.Adult:
+                case EvolutionStage.Ultimate:
+                    if (form != AdultForm.None) look.Set(form, 1f);
+                    look.Ultimate = stage == EvolutionStage.Ultimate;
+                    break;
+            }
+            return look;
+        }
+
+        /// <summary>
         /// Hình dáng theo tuổi: Baby = gốc; Child lớn đều (trung bình 5 dạng); Teen nghiêng dần về dạng đang nghiêng;
         /// Adult / Ultimate = đúng dạng đã chốt.
         /// </summary>

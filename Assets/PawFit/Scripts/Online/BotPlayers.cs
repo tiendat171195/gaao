@@ -82,26 +82,7 @@ namespace PawFit.Online
         };
 
         /// <summary>Dáng tiến hóa để dựng hình thú đối thủ (giữa giai đoạn: Child lớn đều, Teen nghiêng về dạng sắp thành).</summary>
-        public static GrowthLook LookFor(EvolutionStage stage, AdultForm form, EvolutionConfig c)
-        {
-            var look = new GrowthLook();
-            switch (stage)
-            {
-                case EvolutionStage.Child:
-                    foreach (AdultForm f in EvolutionRules.Forms) look.Set(f, c.ChildGrowth * 0.5f / EvolutionRules.Forms.Length);
-                    break;
-                case EvolutionStage.Teen:
-                    float total = (c.ChildGrowth + c.TeenGrowth) * 0.5f;
-                    foreach (AdultForm f in EvolutionRules.Forms) look.Set(f, f == form ? total * 0.6f : total * 0.1f);
-                    break;
-                case EvolutionStage.Adult:
-                case EvolutionStage.Ultimate:
-                    if (form != AdultForm.None) look.Set(form, 1f);
-                    look.Ultimate = stage == EvolutionStage.Ultimate;
-                    break;
-            }
-            return look;
-        }
+        public static GrowthLook LookFor(EvolutionStage stage, AdultForm form, EvolutionConfig c) => EvolutionRules.LookOf(stage, form, c);
 
         /// <summary>Kéo chỉ số theo đúng lực chiến mong muốn (giữ nguyên tỉ lệ giữa các chỉ số và tỉ lệ chí mạng).</summary>
         public static FighterStats ScaleToPower(PetStats s, float targetPower, StatsConfig c)

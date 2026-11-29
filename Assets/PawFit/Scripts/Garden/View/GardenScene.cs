@@ -59,6 +59,7 @@ namespace PawFit.Garden.View
         private GardenCamera _camCtl;
         private GardenInputRouter _router;
         private MemorialView _memorial;
+        private PetPhotoBooth _photos;
         private EggView _egg;
         private Transform _focus;
         private readonly List<IDisposable> _subs = new List<IDisposable>();
@@ -76,6 +77,9 @@ namespace PawFit.Garden.View
 
         /// <summary>Chạm hòm thư cạnh cổng đấu trường (App mở cài đặt).</summary>
         public Action MailboxTapped { get; set; }
+
+        /// <summary>Bạn vuốt đúng lệnh 1 trò bé đã thuộc (chạm giữ bé rồi vuốt, Phase 15.2): App bảo bé làm trò.</summary>
+        public Action<TrickKind> TrickCommanded { get; set; }
 
         /// <summary>Chạm cổng đấu trường (App mở thẻ rank / PvP).</summary>
         public Action ArenaTapped { get; set; }
@@ -105,6 +109,7 @@ namespace PawFit.Garden.View
             if (_bloom != null) _bloom.intensity.value = paused ? FightBloom : GardenBloom;   // màn đấu / săn quái dùng chung hậu kỳ
             if (_farm != null) _farm.Paused = paused;
             if (_life != null) _life.Paused = paused;   // mưa / cầu vồng / bong bóng không theo vào màn đấu
+            if (_photos != null) _photos.Paused = paused;
             Sfx.Ambience(!paused);
             if (!paused) Sfx.Music(MusicId.Garden);
             else Sfx.Loop(LoopId.Pond, false);
@@ -167,6 +172,8 @@ namespace PawFit.Garden.View
             }
             BakeNavMesh(built, _layout);
             _memorial = MemorialView.Create(transform, _layout, _pets.Memorials);
+            if (s.TryGet(out PhotoMoments photoMoments))   // thợ chụp ảnh bé ở các mốc lớn (Phase 15.4)
+                _photos = PetPhotoBooth.Create(transform, _pets, photoMoments, () => Pet, _memorial, _pets.Config.Evolution);
             _focus = new GameObject("CameraFocus").transform;
             _focus.SetParent(transform, false);
 
@@ -188,7 +195,7 @@ namespace PawFit.Garden.View
             _router = gameObject.AddComponent<GardenInputRouter>();
             _router.Init(cam, new LegacyPointerInput(), _camCtl, Pet, cfg, _log);
             _router.EggTapped = OnEggTapped;
-            _router.StoneTapped = stone => GardenUi.ShowCard(stone.Entry.Name, MemorialView.CardText(stone.Entry));
+            _router.StoneTapped = stone => ShowMemorial(stone.Entry);   // bia mộ: thẻ + album ảnh của bé (Phase 15.4)
             _router.DummyTapped = level => DummyTapped?.Invoke(level);
             _router.ShopTapped = () => ShopTapped?.Invoke();
             _router.MailboxTapped = () => MailboxTapped?.Invoke();
@@ -221,6 +228,9 @@ namespace PawFit.Garden.View
             _router.DecorTapped = k => _decor.Tap(k);
             if (_farm != null) _router.FarmTapped = i => _farm.Tap(i);
             _router.Tips = s.TryGet(out TipService tips) ? tips : null;
+            _router.Tricks = s.TryGet(out TrickService trickSvc) ? trickSvc : null;   // chạm giữ bé + vuốt mũi tên = bảo bé làm trò (Phase 15.2)
+            _router.TrickCommanded = k => TrickCommanded?.Invoke(k);
+            _router.CommandSay = text => _life?.Talk?.Say(text, 2.6f);
 
             // đời sống của bé (Phase 13): thời tiết, mong muốn, bé nói chuyện, lội vũng nước
             _life = GardenLife.Create(transform, s, () => Pet, _dayNight);
@@ -511,6 +521,25 @@ namespace PawFit.Garden.View
         }
 
         /// <summary>Cảnh chia tay: thú nằm xuống, hồn bay lên -> camera sang khu tưởng niệm, bia mới nhô lên -> trứng trong ổ.</summary>
+        /// <summary>Thẻ bia mộ: chữ khắc + tối đa 4 ảnh của bé (ảnh đầu tiên + 3 ảnh gần nhất).</summary>
+        private static void ShowMemorial(MemorialEntry e)
+        {
+            List<string> files = PhotoStore.Files(e.PetId);
+            var pick = new List<string>();
+            if (files.Count > 0) pick.Add(files[0]);
+            for (int i = Mathf.Max(1, files.Count - 3); i < files.Count; i++) pick.Add(files[i]);
+            var photos = new List<Texture2D>();
+            var captions = new List<string>();
+            foreach (string f in pick)
+            {
+                Texture2D t = PhotoStore.Load(f);
+                if (t == null) continue;
+                photos.Add(t);
+                captions.Add(PhotoMoments.Caption(PhotoStore.TagOf(f)));
+            }
+            GardenUi.ShowAlbum(e.Name, MemorialView.CardText(e), photos, captions);
+        }
+
         private IEnumerator Farewell(PetDied e)
         {
             PetController dying = Pet;
@@ -527,6 +556,7 @@ namespace PawFit.Garden.View
             _camCtl.SetFollow(_focus);
             yield return new WaitForSeconds(1.2f);
             _memorial.Add(e.Memorial);
+            _photos?.AddMemorial(e.Memorial);   // bé chưa có ảnh nào: chụp chân dung theo DNA
             yield return new WaitForSeconds(3.2f);
             ShowEgg();
             if (_egg != null) _camCtl.SetFollow(_egg.transform);

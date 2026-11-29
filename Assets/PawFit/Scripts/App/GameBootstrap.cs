@@ -121,6 +121,7 @@ namespace PawFit.App
             var tricks = new TrickService(_pets, health, time, bus, new SeededRandom(rng.NextUInt()), null, null, log);
             Services.Register(tricks);
             Services.Register(new MemoryService(_pets, time, bus, economy, null, log));
+            Services.Register(new PhotoMoments(_pets, bus));   // lúc đáng chụp ảnh bé (Phase 15.4): bia mộ + album có ảnh của bé
             var walks = new PawFit.Battle.WalkService(_pets, evo, health, time, bus, economy, farm, null, null, log);
             Services.Register(walks);
             var daily = new DailyService(_pets, time, bus, economy, layout,   // quà ngày + nhiệm vụ + kho báu (Phase 7.3)

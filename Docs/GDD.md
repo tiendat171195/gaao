@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G39)
+## 2. Số liệu & giả định (G1–G41)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -746,6 +746,15 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Bé báo:** bong bóng "Hôm nay mình muốn đi dạo!" rồi câu vì sao (chờ bé thức + bạn đóng thẻ, tối đa 30 phút). Sổ tay ▸ Bộ não + Tình thân ghi điều bé mong nhất + cách làm.
   - **Luật thực hiện:** mong muốn đầu tiên trong ngày là điều đó (nếu làm được ngay), sau đó điều đó nặng gấp 4 lần khi bé nghĩ ra mong muốn mới. Mong chơi bóng cao su: lúc rảnh bé tự đẩy bóng chơi cả khi đang vui (dưới 95 vui thay vì dưới 75), hay chơi gấp đôi.
   - **Được chiều** (qua bong bóng mong muốn hoặc bạn tự làm luôn: dắt đi dạo, chơi đúng đồ chơi, cho ăn đúng quả / món, tắm, cho ngủ, vuốt ve 6 lượt, làm trò, đào kho báu): bé nói "Đúng điều mình mong cả ngày luôn!", +6 vui, +0,004 bám bạn, nhớ "Hôm mình mong ..., bạn chiều mình liền" (điều nhớ này vào hồ sơ bé, lần sau AI đọc). Tính 1 lần mỗi ngày; sau đó bé thôi nghiêng mong muốn.
+- **G40 · Ra lệnh trò ngay trong vườn (Phase 15.2, `TrickCommand` + `GardenInputRouter`).** Bạn góp ý: tắt màn dạy thì không vuốt bảo bé làm trò được vì vuốt là kéo camera.
+  - Chạm giữ bé 0,45 giây (không kéo, bé thức, không ốm, đã thuộc ít nhất 1 trò) → bé đứng lại nhìn bạn, hiện "?" trên đầu: bé chờ lệnh. Lúc này camera đứng yên, vuốt 1 ngón ở đâu cũng là 1 mũi tên (giữ rồi vuốt luôn không nhấc tay cũng được).
+  - Mũi tên giống lúc dạy (dài từ 45 điểm ảnh, không chéo quá). Bong bóng trên đầu bé hiện mũi tên bạn vừa vuốt. Đủ chuỗi 1 trò đã thuộc → bé làm trò (như bấm Làm trong sổ tay). Chuỗi không trò nào bắt đầu như vậy → bé lắc đầu. Đúng chuỗi của trò chưa thuộc → "Mình chưa thuộc trò ...". 3,5 giây không vuốt / chạm 2 ngón → thôi chờ.
+  - Không trò nào là đầu chuỗi của trò khác (có test) nên khớp đủ chuỗi là làm ngay.
+- **G41 · Ảnh của bé + bia mộ có ảnh (Phase 15.4, `PhotoMoments` + `PetPhotoBooth` + `PhotoStore`).** Bạn góp ý: mộ nên có avatar, vài hình ảnh của thú cũ.
+  - Game tự chụp ảnh bé (320 × 320, lưu file trên máy: persistentDataPath/photos/<mã bé>/) lúc: ngày chào đời, lên giai đoạn, sinh nhật, thân hơn 1 cấp; bé có từ trước bản này thì chụp 1 ảnh đầu tiên. Chụp khi bé thức + rảnh + bạn đang ở vườn: bé đứng lại nhìn bạn, 1 camera phụ chụp (không đụng màn hình). Hàng chờ tối đa 3 ảnh; mỗi bé giữ tối đa 12 ảnh (giữ ảnh đầu tiên + ảnh mới nhất).
+  - Bia mộ: ảnh mới nhất của bé trong khung gỗ ở phần trên mặt bia, chữ khắc xuống dưới. Bé mất từ trước (chưa có ảnh): game dựng hình bé theo DNA + dáng lúc mất ở chỗ khuất rồi chụp 1 ảnh chân dung.
+  - Chạm bia: thẻ album tối đa 4 ảnh (ảnh đầu tiên + 3 ảnh gần nhất) kèm chú thích ("Ngày chào đời", "Lên Adult", "Sinh nhật 30 ngày"...), rồi chữ khắc như cũ.
+- **Trận đấu (Phase 15.3):** bỏ hàng ô chiêu (Cắn / Húc / V / Z / Đỡ) ở góc dưới — bạn thấy không cần. Tên chiêu vẫn hiện trên đầu bé khi ra chiêu, Nộ đầy thì bé rực sáng + nhắc vuốt Z. Màn đấu PvP mới (màn dọc) làm ở Phase 16.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

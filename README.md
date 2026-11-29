@@ -241,6 +241,13 @@ Thêm lý do để ngắm bé mỗi ngày. Số liệu đầy đủ: `Docs/GDD.m
   - Mỗi bé có 1 **món khoái** riêng theo tính cách (sổ tay ▸ Sở thích có gợi ý + **sổ công thức** x/10).
   - Ăn đúng món khoái: bé vui gấp bội + "Phát hiện: bé mê món …!".
 
+## Ra lệnh trò + ảnh của bé (Phase 15)
+
+- **Ra lệnh trò ngay trong vườn:** chạm giữ bé nửa giây (bé đứng nhìn bạn, hiện dấu ?), rồi vuốt mũi tên của trò ở đâu cũng được (camera đứng yên). Đủ chuỗi thì bé làm trò; vuốt sai thì bé lắc đầu.
+- **Ảnh của bé:** game tự chụp ảnh bé lúc chào đời, lên giai đoạn, sinh nhật, thân với bạn hơn. Bé mất: bia mộ có ảnh của bé, chạm bia mở album ảnh. Bé mất từ trước bản này: game tự dựng ảnh chân dung theo DNA của bé.
+- **Trận đấu:** bỏ hàng ô hướng dẫn chiêu ở góc dưới.
+- Bảng DEV ▸ Bộ não ▸ **Chụp ảnh bé** (chụp ngay khi bé thức + rảnh).
+
 ## Bộ não riêng của bé (Phase 14)
 
 Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ niệm, cách đánh học từ bạn. Số liệu đầy đủ: `Docs/GDD.md` mục G36–G38.

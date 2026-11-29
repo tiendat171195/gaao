@@ -528,6 +528,13 @@
   - `Editor/LlmLibraryCheck.cs`: menu PawFit ▸ Bộ não AI ▸ Kiểm tra thư viện AI; build Android tự kiểm trước (thiếu thì hỏi) và sau (đọc APK / AAB tìm `arm64-v8a/libllamalib_android.so`). `PawFit.Editor.asmdef` thêm define `PAWFIT_LLM`.
   - `LlamaUnityLlm`: tự đợi `started` / `failed` (không kẹt "đang nạp" mãi), lỗi thì dọn component (plugin không ghi lỗi mãi) + báo lỗi rõ ở hòm thư.
 
+- **Phase 15.2–15.4 · Góp ý sau khi chơi thử** (GDD G40–G41):
+  - 15.2 Ra lệnh trò trong vườn: `Garden/TrickCommand.cs` (khớp chuỗi mũi tên với trò đã thuộc, có test), `GardenInputRouter` chế độ chờ lệnh (chạm giữ bé → camera đứng yên, vuốt ở đâu cũng là mũi tên), `PetController.Attend`, sổ tay ▸ Trò có dòng hướng dẫn.
+  - 15.3 Bỏ hàng ô chiêu trong trận thật (`BattleScene`).
+  - 15.4 Ảnh của bé: `Garden/PhotoMoments.cs` (lúc đáng chụp, có test), `Garden/View/PetPhotos.cs` (`PhotoStore` lưu / đọc ảnh, `PetPhotoBooth` chụp bằng camera phụ + chân dung theo DNA cho bia cũ), bia mộ có ảnh trong khung gỗ, chạm bia mở album (`GardenUi.ShowAlbum`). `EvolutionRules.LookOf` dùng chung cho đối thủ PvP + chân dung.
+  - Test: 498 test logic (thêm 5) + 8 test máy chủ, đều qua. Compile check 5 chế độ + NetStandard qua, soát API 648 thành viên khớp Unity (thêm RenderTexture, ReadPixels, EncodeToPNG / LoadImage, Camera.targetTexture, WaitForEndOfFrame, Bounds, Renderer.bounds).
+  - Chưa làm (lớn, theo thứ tự): **Phase 16** PvP mới (màn dọc, 3D, nhảy / né / đánh từ trên / lốc xoáy, combo, chiêu riêng theo dòng thú do bạn dạy), **Phase 17** đi dạo góc nhìn thứ nhất, **Phase 6** lông thú.
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).

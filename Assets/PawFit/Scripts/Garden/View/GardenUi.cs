@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using PawFit.Core.Audio;
 using PawFit.Core.Unity;
 using PawFit.Pet;
@@ -204,6 +205,61 @@ namespace PawFit.Garden.View
         {
             if (_open != null) UnityEngine.Object.Destroy(_open);
             _open = null;
+            foreach (Texture t in _albumTextures)   // ảnh của album (Phase 15.4) đọc từ file: thả ra cho đỡ tốn RAM
+                if (t != null) UnityEngine.Object.Destroy(t);
+            _albumTextures.Clear();
+        }
+
+        private static readonly List<Texture> _albumTextures = new List<Texture>();
+
+        /// <summary>
+        /// Thẻ có album ảnh (Phase 15.4, chạm bia mộ): tối đa 4 ảnh xếp 2 × 2 kèm chú thích, chữ bên dưới. Thẻ tự giữ ảnh, đóng thẻ là thả ra.
+        /// Không có ảnh thì như ShowCard.
+        /// </summary>
+        public static void ShowAlbum(string title, string body, List<Texture2D> photos, List<string> captions)
+        {
+            if (photos == null || photos.Count == 0)
+            {
+                ShowCard(title, body);
+                return;
+            }
+            Close();
+            RectTransform dim = Panel(Root, "Album", new Color(0f, 0f, 0f, 0.4f));
+            Sfx.Play(SoundId.UiOpen, 0.3f);
+            Stretch(dim);
+            Button closer = dim.gameObject.AddComponent<Button>();
+            closer.targetGraphic = dim.GetComponent<Image>();
+            closer.onClick.AddListener(Close);
+            int n = Mathf.Min(4, photos.Count);
+            float grid = n > 2 ? 760f : 380f;
+            RectTransform card = Panel(dim, "Box", new Color(0.97f, 0.97f, 0.95f, 1f));
+            Place(card, Vector2.zero, new Vector2(900f, 420f + grid));
+            float top = (420f + grid) * 0.5f;
+            Label(card, title, 60, FontStyle.Bold, new Color(0.22f, 0.2f, 0.22f), new Vector2(0f, top - 70f), new Vector2(840f, 100f));
+            for (int i = 0; i < n; i++)
+            {
+                int row = i / 2, col = i % 2;
+                float x = n == 1 ? 0f : col == 0 ? -190f : 190f;
+                float y = top - 150f - 170f - row * 380f;
+                RectTransform frame = Panel(card, "Frame", new Color(0.55f, 0.38f, 0.24f, 1f));
+                Place(frame, new Vector2(x, y + 20f), new Vector2(316f, 316f));
+                var go = new GameObject("Photo", typeof(RectTransform));
+                go.transform.SetParent(frame, false);
+                var rt = (RectTransform)go.transform;
+                Place(rt, Vector2.zero, new Vector2(300f, 300f));
+                var img = go.AddComponent<RawImage>();
+                img.texture = photos[i];
+                img.raycastTarget = false;
+                _albumTextures.Add(photos[i]);
+                string cap = captions != null && i < captions.Count ? captions[i] : null;
+                if (!string.IsNullOrEmpty(cap))
+                    Label(card, cap, 28, FontStyle.Italic, new Color(0.38f, 0.32f, 0.3f), new Vector2(x, y - 165f), new Vector2(360f, 40f));
+            }
+            for (int i = n; i < photos.Count; i++)   // ảnh thừa (không hiện): thả luôn
+                if (photos[i] != null) UnityEngine.Object.Destroy(photos[i]);
+            Label(card, body, 34, FontStyle.Normal, new Color(0.3f, 0.28f, 0.3f), new Vector2(0f, -top + 150f), new Vector2(840f, 200f));
+            Label(card, "(chạm để đóng)", 28, FontStyle.Italic, new Color(0.55f, 0.55f, 0.55f), new Vector2(0f, -top + 35f), new Vector2(840f, 50f));
+            _open = dim.gameObject;
         }
 
         // ------------------------------------------------------------------

@@ -509,6 +509,9 @@ namespace PawFit.Garden.View
         /// <summary>Không chịu (mệt / ốm...): lắc đầu.</summary>
         public void Refuse() => _avatar.PlayRefuse();
 
+        /// <summary>Bé đứng lại nhìn bạn chờ lệnh trò (Phase 15.2) trong `seconds` giây. false = bé đang ngủ / ốm / đã mất.</summary>
+        public bool Attend(float seconds) => !_dead && _avatar != null && !IsIll && _brain.Perform(seconds);
+
         // ---- tình thân + trò (Phase 12) ----
 
         /// <summary>
