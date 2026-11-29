@@ -212,10 +212,10 @@ namespace PawFit.Battle
             {
                 case BattleElement.Fire:
                     return big
-                        ? new SkillSpec { Name = "Mưa thiên thạch", Windup = 0.7f, Power = 1.3f, Hits = 3, HitGap = 0.2f, BurnSeconds = 4f, BurnPerSecond = 0.2f }
+                        ? new SkillSpec { Name = "Mưa thiên thạch", Windup = 0.7f, Power = 1.45f, Hits = 3, HitGap = 0.2f, BurnSeconds = 4f, BurnPerSecond = 0.25f }
                         : new SkillSpec { Name = "Thiên thạch", Windup = 0.7f, Power = 3f, BurnSeconds = 4f, BurnPerSecond = 0.12f };
                 case BattleElement.Water:
-                    return new SkillSpec { Name = big ? "Đại hồng thủy" : "Sóng thần", Windup = 0.7f, Power = big ? 3.5f : 2.9f, Heal = big ? 0.18f : 0.12f };
+                    return new SkillSpec { Name = big ? "Đại hồng thủy" : "Sóng thần", Windup = 0.7f, Power = big ? 3.4f : 2.9f, Heal = big ? 0.14f : 0.12f };
                 case BattleElement.Light:
                     return new SkillSpec
                     {

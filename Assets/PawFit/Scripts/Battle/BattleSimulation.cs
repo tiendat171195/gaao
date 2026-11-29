@@ -58,9 +58,10 @@ namespace PawFit.Battle
 
         /// <summary>
         /// Máu trong trận = HP của thú × hệ số này (chỉ trong trận; chỉ số ở vườn / lực chiến không đổi).
-        /// ×2,5 => 2 bên ngang sức đấu khoảng 25–30 giây: đủ dài để nối combo, tích Nộ, lật kèo, mà nhịp ra đòn vẫn nhanh.
+        /// ×2,65 => 2 bên ngang sức đấu khoảng 25–30 giây: đủ dài để nối combo, tích Nộ, lật kèo, mà nhịp ra đòn vẫn nhanh
+        /// (Phase 16 thêm đòn có tên nên trận nhanh hơn: nâng từ ×2,5).
         /// </summary>
-        public float HpScale = 2.5f;
+        public float HpScale = 2.65f;
 
         /// <summary>Hồi chiêu sau mỗi đòn (tính từ lúc bắt đầu vung đòn).</summary>
         public float CooldownSeconds = 0.6f;

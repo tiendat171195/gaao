@@ -553,6 +553,14 @@
   - Test: 520 test logic + 8 test máy chủ, đều qua. Compile check 6 chế độ + NetStandard qua, soát API 652 thành viên khớp Unity (thêm `Vector3.Cross`, `Sprite.Create`, `Mathf.FloorToInt`, `Mathf.Approximately`).
   - Chưa làm: 16.3 sân tập dạy chiêu kỹ hơn + sổ chiêu / combo; 16.4 bé tự đánh học né / nhảy, cân bằng, máy chủ.
 
+- **Phase 16.4 · Bé tự đánh học né / nhảy + cân bằng** (GDD G37, G42):
+  - `CombatAction` thêm Né / Nhảy (8 việc), `CombatMemory.DodgeAim / JumpDive`, `BrainRules.Relayout` chuyển file cũ 6 việc sang 8 việc đúng ô; `StyleLine` / `FightLine` / chiến thuật luật tính biết né.
+  - `CombatRecorder` ghi né / nhảy riêng, né sát đòn, nhảy xong có bổ không (bị kéo xuống không tính). `FightTally` đếm né, né đẹp, đòn có tên.
+  - `AutoPilot` viết lại phần thủ: đỡ / né / nhảy theo tỉ lệ của bạn, biết đòn nào không né / nhảy / đỡ được khi đã xem đủ nhiều trận, canh né đẹp, bổ xuống sau khi nhảy, nhảy vào tấn công, nối Phản công / Sao băng.
+  - Cân bằng: máu ×2,65, chỉnh Tuyệt chiêu cấp 2 của Nước / Lửa. `NetProto.Version` = 4. Người chơi ảo trên máy chủ dùng chung `BattleBot` mới (đã có từ 16.1), mặt nạ chiêu 7 bit.
+  - Test: 530 test logic (thêm 3: chuyển file cũ, ghi né sát + nhảy rồi bổ, bé tự đánh thủ theo thói quen + biết đòn húc bắt được trên không) + 8 test máy chủ, đều qua. Compile check + NetStandard qua.
+  - **Phase 16 xong** (16.1–16.4): luật đấu mới dùng chung máy chủ, màn dọc 3D, sổ chiêu + luyện vẽ, bé tự đánh học đòn mới.
+
 - **Phase 16.3 · Sổ chiêu + luyện vẽ + độ thuần thục** (GDD G42):
   - `Battle/SkillBook.cs` (mới): `SkillBook` (đòn theo thứ tự dạy + cách ra đòn + tác dụng + mở lúc nào + đã thuộc / sao, 4 đòn có tên, cách thủ, khắc chế — số lấy từ `BattleConfig` / `ElementSkills`), `GesturePractice` (chấm 1 lần vẽ bằng `TouchRecognizer` của trận: nhận ra chưa, sao, lời khuyên). `SkillGestures.Drawn` / `ShapeOf`, `TouchRecognizer.DpiScale`.
   - `Pet/Evolution/MasteryRules.cs` (mới) + `PetGrowth.SkillMastery` (file cũ tự nới) + `EvolutionService.Mastery / MasteryStars / TrainMastery`; `BattleSession` tích độ thuần thục khi bạn tự vẽ ra chiêu (cả trận qua máy chủ; bé tự đánh không tính).
@@ -671,7 +679,7 @@
 - Soát API package thông báo:
   - Tải tarball `com.unity.mobile.notifications-2.5.0.tgz` từ download.packages.unity.com (môi trường `gaao` đã mở packages.unity.com + cdn.packages.unity.com), giải nén vào thư mục tạm.
   - Chạy `python3 Tools/ApiAudit/api_audit.py Tools/UnityCompileCheck/UnityStubs.cs <thư mục>/package Unity.Notifications`.
-- Đổi luật trận / tin nhắn mạng thì tăng `NetProto.Version` (`Online/Protocol.cs`): bản game cũ sẽ được báo "hãy cập nhật". Đang là 2 (Phase 7.1).
+- Đổi luật trận / tin nhắn mạng thì tăng `NetProto.Version` (`Online/Protocol.cs`): bản game cũ sẽ được báo "hãy cập nhật". Đang là 4 (Phase 16: nhảy / né / bổ xuống / vẽ hình, 7 đòn, máu ×2,65).
 - Đo nhịp trận sau khi chỉnh số: `cd Tools/BattleBalance && dotnet run -c Release` (trận ngang sức nên ~25–30 giây).
 - Đo cân bằng Săn quái sau khi chỉnh `HuntConfig` / `MonsterBook`: `cd Tools/HuntBalance && dotnet run -c Release -- 30 0` (tham số 2: `-1` / `1` = bé nhỏ / lớn hơn giai đoạn vùng). Kết quả hiện tại ở GDD G21.
 - Máy chủ biên dịch chung `Core / Pet / Battle / Online`: thêm file logic mới vào 4 thư mục này là máy chủ có luôn; dùng `using` tới Garden / Economy trong Online sẽ làm hỏng build máy chủ.

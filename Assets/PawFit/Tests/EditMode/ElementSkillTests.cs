@@ -151,7 +151,8 @@ namespace PawFit.Tests
                 s.Submit(1, S(SwipeKind.Down));
             }
             List<BattleEvent> e1 = Run(steel, 0.5f), e2 = Run(plain, 0.5f);
-            float lostSteel = Mid.Hp * 2.5f - steel.Fighters[1].Hp, lostPlain = Mid.Hp * 2.5f - plain.Fighters[1].Hp;
+            float full = Mid.Hp * steel.Config.HpScale;
+            float lostSteel = full - steel.Fighters[1].Hp, lostPlain = full - plain.Fighters[1].Hp;
             Assert.IsTrue(e1.Exists(e => e.Kind == BattleEventKind.Blocked || e.Kind == BattleEventKind.Countered));
             Assert.LessOrEqual(lostSteel, lostPlain, "giáp thép: đỡ mất ít máu hơn đỡ thường");
             Assert.IsTrue(e1.Exists(e => e.Kind == BattleEventKind.Armored && e.Side == 1), "đỡ xong còn giáp trên thân");

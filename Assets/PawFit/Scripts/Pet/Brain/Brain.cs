@@ -46,13 +46,16 @@ namespace PawFit.Pet
         public float HpLeft;
 
         public int Hits, Taken, Guards, Parries, Ultimates;
+
+        /// <summary>Phase 16.4: số đòn né / nhảy qua được, số lần né đẹp, số đòn có tên ra được.</summary>
+        public int Dodges, PerfectDodges, Named;
     }
 
     /// <summary>Tình huống trong trận (để học bạn làm gì lúc nào).</summary>
     public enum CombatSituation { Neutral = 0, FoeWindup = 1, LowHp = 2, FoeLowHp = 3, RageFull = 4, AfterGuard = 5 }
 
-    /// <summary>Việc bạn làm trong 1 tình huống: chờ, đòn nhanh / mạnh / chiêu riêng / tuyệt chiêu, đỡ.</summary>
-    public enum CombatAction { Wait = 0, Quick = 1, Heavy = 2, Special = 3, Ultimate = 4, Guard = 5 }
+    /// <summary>Việc bạn làm trong 1 tình huống: chờ, cắn / húc / chiêu hệ / tuyệt chiêu, đỡ; Phase 16.4 thêm né sang bên, nhảy.</summary>
+    public enum CombatAction { Wait = 0, Quick = 1, Heavy = 2, Special = 3, Ultimate = 4, Guard = 5, Dodge = 6, Jump = 7 }
 
     /// <summary>
     /// Trí nhớ trận đấu của bé (Phase 14.2): bé quan sát bạn điều khiển rồi đếm "lúc nào bạn làm gì" (trận gần đây đếm nặng hơn),
@@ -61,7 +64,10 @@ namespace PawFit.Pet
     public sealed class CombatMemory
     {
         public const int Situations = 6;
-        public const int Actions = 6;
+
+        /// <summary>8 việc (Phase 16.4 thêm né, nhảy). File cũ có OldActions việc: BrainRules.Fix chuyển sang bố cục mới.</summary>
+        public const int Actions = 8;
+        public const int OldActions = 6;
 
         /// <summary>Số lần [tình huống × Actions + việc]. Mỗi trận mới, số cũ nhân DecayPerFight (trận gần quan trọng hơn).</summary>
         public List<float> Counts = new List<float>();
@@ -77,6 +83,12 @@ namespace PawFit.Pet
 
         /// <summary>0..1: bạn hay canh đỡ sát đòn (để phản đòn) không.</summary>
         public float ParryAim;
+
+        /// <summary>Phase 16.4 — 0..1: bạn hay né sát lúc đòn tới (né đẹp) không.</summary>
+        public float DodgeAim;
+
+        /// <summary>Phase 16.4 — 0..1: nhảy xong bạn hay bổ xuống không.</summary>
+        public float JumpDive = 0.6f;
 
         /// <summary>Số quyết định bé đã học được (ít quá thì bé đánh theo bản năng là chính).</summary>
         public int Samples;
@@ -274,8 +286,23 @@ namespace PawFit.Pet
             if (b.Memories == null) b.Memories = new List<BrainMemory>();
             if (b.Thoughts == null) b.Thoughts = new List<BrainThought>();
             if (b.Combat == null) b.Combat = new CombatMemory();
+            if (b.Combat.Counts != null && b.Combat.Counts.Count == CombatMemory.Situations * CombatMemory.OldActions)   // file trước Phase 16.4
+                b.Combat.Counts = Relayout(b.Combat.Counts, CombatMemory.OldActions, CombatMemory.Actions);
             b.Combat.Counts = Size(b.Combat.Counts, CombatMemory.Situations * CombatMemory.Actions, 0f);
             if (b.Combat.Recent == null) b.Combat.Recent = new List<FightLog>();
+        }
+
+        /// <summary>Đổi bố cục bảng đếm [tình huống × việc] khi thêm việc mới: số cũ giữ đúng ô, việc mới bắt đầu từ 0.</summary>
+        public static List<float> Relayout(List<float> old, int oldActions, int newActions)
+        {
+            var res = new List<float>(CombatMemory.Situations * newActions);
+            for (int s = 0; s < CombatMemory.Situations; s++)
+                for (int a = 0; a < newActions; a++)
+                {
+                    int i = s * oldActions + a;
+                    res.Add(a < oldActions && old != null && i < old.Count ? old[i] : 0f);
+                }
+            return res;
         }
 
         public static float Trait(BrainData b, TraitKind k) => b?.Traits != null && (int)k < b.Traits.Count ? b.Traits[(int)k] : 0.5f;
@@ -463,7 +490,7 @@ namespace PawFit.Pet
             "Đánh nhanh rồi đi ngủ!",
         };
 
-        private static readonly string[] ActionNames = { "chờ thời", "đòn nhanh", "đòn mạnh", "chiêu riêng", "tuyệt chiêu", "đỡ" };
+        private static readonly string[] ActionNames = { "chờ thời", "đòn nhanh", "đòn mạnh", "chiêu riêng", "tuyệt chiêu", "đỡ", "né", "nhảy" };
 
         public static string ActionName(CombatAction a) => ActionNames[(int)a];
 
@@ -493,6 +520,8 @@ namespace PawFit.Pet
         {
             if (m == null || m.Samples < 15) return "Bé mới quan sát bạn đánh " + (m?.Samples ?? 0) + " lần, còn đánh theo bản năng là chính.";
             int guard = (int)Math.Round(Share(m, CombatSituation.FoeWindup, CombatAction.Guard, 0.4f) * 100f);
+            int dodge = (int)Math.Round(Share(m, CombatSituation.FoeWindup, CombatAction.Dodge, 0f) * 100f);
+            int jump = (int)Math.Round(Share(m, CombatSituation.FoeWindup, CombatAction.Jump, 0f) * 100f);
             CombatAction top = CombatAction.Quick;
             float best = -1f;
             for (int a = (int)CombatAction.Quick; a <= (int)CombatAction.Special; a++)
@@ -505,7 +534,9 @@ namespace PawFit.Pet
                 }
             }
             float ult = Share(m, CombatSituation.RageFull, CombatAction.Ultimate, 0.5f);
-            return "Thấy đối thủ vung đòn thì đỡ " + guard + "% · lúc rảnh hay ra " + ActionName(top) + " · khoảng " +
+            return "Thấy đối thủ vung đòn thì đỡ " + guard + "%" + (dodge > 0 ? ", né " + dodge + "%" : "") + (jump > 0 ? ", nhảy " + jump + "%" : "") +
+                   (m.DodgeAim >= 0.35f ? " (hay né sát để né đẹp)" : "") + (jump > 0 && m.JumpDive >= 0.6f ? " · nhảy xong hay bổ xuống" : "") +
+                   " · lúc rảnh hay ra " + ActionName(top) + " · khoảng " +
                    (m.Gap < 0.15f ? "rảnh tay là đánh ngay" : "rảnh tay khoảng " + m.Gap.ToString("0.0", CultureInfo.InvariantCulture) + " giây mới ra đòn") + (m.ParryAim >= 0.35f ? " · hay canh đỡ sát để phản đòn" : "") +
                    (ult >= 0.6f ? " · đầy Nộ là xả tuyệt chiêu" : " · hay giữ tuyệt chiêu");
         }
@@ -517,7 +548,8 @@ namespace PawFit.Pet
             return f.Day + " · " + (f.Won ? "Thắng " : "Thua ") + (string.IsNullOrEmpty(f.Foe) ? "đối thủ" : f.Foe) + " · " +
                    (f.Auto ? "bé tự đánh" : "bạn điều khiển") + " · còn " + (int)Math.Round(f.HpLeft * 100f) + "% máu · trúng " + f.Hits +
                    ", dính " + f.Taken + ", đỡ " + f.Guards + (f.Parries > 0 ? " (phản " + f.Parries + ")" : "") +
-                   (f.Ultimates > 0 ? " · tuyệt chiêu " + f.Ultimates : "");
+                   (f.Dodges > 0 ? ", né " + f.Dodges + (f.PerfectDodges > 0 ? " (né đẹp " + f.PerfectDodges + ")" : "") : "") +
+                   (f.Ultimates > 0 ? " · tuyệt chiêu " + f.Ultimates : "") + (f.Named > 0 ? " · đòn có tên " + f.Named : "");
         }
 
         /// <summary>
@@ -530,7 +562,9 @@ namespace PawFit.Pet
             float brave = Trait(b, TraitKind.Brave), comp = Trait(b, TraitKind.Competitive), lazy = Trait(b, TraitKind.Lazy);
             float playful = Trait(b, TraitKind.Playful);
             int level = foe?.Level ?? 1;
-            float learnedGuard = Share(m, CombatSituation.FoeWindup, CombatAction.Guard, 0.45f);
+            float learnedDodge = Share(m, CombatSituation.FoeWindup, CombatAction.Dodge, 0.08f);
+            float learnedGuard = Math.Min(0.95f, Share(m, CombatSituation.FoeWindup, CombatAction.Guard, 0.37f) + learnedDodge +
+                                                 Share(m, CombatSituation.FoeWindup, CombatAction.Jump, 0.03f));   // mọi cách thủ
             float learnedSpecial = Share(m, CombatSituation.Neutral, CombatAction.Special, 0.15f);
             var p = new BattlePlan
             {
@@ -541,7 +575,8 @@ namespace PawFit.Pet
                 Parry = (m?.ParryAim ?? 0f) >= 0.35f,
                 FromMind = false,
             };
-            p.Tactic = p.Guard >= 0.6f ? (p.Parry ? "Canh đỡ sát rồi phản đòn!" : "Đỡ đòn trước rồi phản công!")
+            bool dodger = learnedDodge > Share(m, CombatSituation.FoeWindup, CombatAction.Guard, 0.37f);
+            p.Tactic = p.Guard >= 0.6f ? (dodger ? "Né sát đòn rồi đánh trả!" : p.Parry ? "Canh đỡ sát rồi phản đòn!" : "Đỡ đòn trước rồi phản công!")
                      : p.Aggression >= 0.65f ? "Lao vào đánh dồn!"
                      : p.HoldUltimate ? "Giữ tuyệt chiêu cho đòn kết liễu!"
                      : "Đánh chắc từng đòn!";
