@@ -216,6 +216,50 @@ namespace PawFit.Garden
             return w;
         }
 
+        /// <summary>
+        /// Ánh sáng vườn khi có mây / mưa (View gọi trên ánh sáng theo giờ của <see cref="DayCycle"/>): nắng yếu đi + bóng nhạt theo mây,
+        /// màu nắng / ánh sáng môi trường / sương ngả xám (giữ gần đủ độ sáng để mặt bé vẫn rõ), mưa thì sương hơi xanh và chim im.
+        /// Trả bản sao, không sửa `light`. Không mây không mưa: y nguyên.
+        /// </summary>
+        public static DayLight Shade(DayLight light, WeatherNow w)
+        {
+            if (light == null) return null;
+            DayLight s = light.Clone();
+            float c = Clamp01(w.Cloud01), r = Clamp01(w.Rain01);
+            if (c <= 0f && r <= 0f) return s;
+            s.SunIntensity = light.SunIntensity * (1f - 0.55f * c);
+            s.ShadowStrength = light.ShadowStrength * (1f - 0.75f * c);
+            s.SunColor = Grey(light.SunColor, 0.5f * c, 1f, 0f);
+            s.AmbientSky = Grey(light.AmbientSky, 0.45f * c, 1f - 0.08f * c, r);
+            s.AmbientEquator = Grey(light.AmbientEquator, 0.45f * c, 1f - 0.05f * c, r);
+            s.AmbientGround = Grey(light.AmbientGround, 0.4f * c, 1f, 0f);
+            s.Fog = Grey(light.Fog, 0.6f * c, 1f - 0.12f * c - 0.08f * r, r);
+            s.Birds = light.Birds * Math.Max(0f, 1f - 0.3f * c - 0.7f * r);
+            return s;
+        }
+
+        /// <summary>Kéo màu về xám cùng độ sáng (t), nhân độ sáng (k); `blue` 0..1 = ngả xanh lạnh như trời mưa.</summary>
+        private static Rgb Grey(Rgb c, float t, float k, float blue)
+        {
+            float y = c.Luma;
+            Rgb g = Rgb.Lerp(c, new Rgb(y * (1f - 0.04f * blue), y, y * (1f + 0.06f * blue)), t);
+            return new Rgb(g.R * k, g.G * k, g.B * k);
+        }
+
+        private static float Clamp01(float v) => v < 0f ? 0f : v > 1f ? 1f : v;
+
+        /// <summary>Độ ướt của đất / vũng nước (0..1) ở giờ `hour` ngày `d`: đang mưa = 1, tạnh rồi khô dần trong `RainWaterHours` giờ.</summary>
+        public float Wetness(float hour, WeatherDay d)
+        {
+            if (!d.Rainy || hour < d.RainFrom) return 0f;
+            if (hour < d.RainTo) return Clamp01((hour - d.RainFrom) / 0.25f);   // mưa 15 phút là đọng vũng
+            float dry = Math.Max(0.1f, _cfg.RainWaterHours);
+            return Clamp01(1f - (hour - d.RainTo) / dry);
+        }
+
+        /// <summary>Độ ướt bây giờ (theo giờ máy, bảng DEV ép thì theo bảng DEV).</summary>
+        public float WetnessNow => Wetness((float)LocalNow.TimeOfDay.TotalHours, Today);
+
         /// <summary>Dòng dự báo hôm nay (sổ tay / hòm thư): "Mưa phùn từ 14 giờ tới 17 giờ".</summary>
         public string Forecast
         {

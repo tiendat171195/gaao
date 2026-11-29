@@ -488,6 +488,23 @@
   - Cân bằng đi dạo (bot, 40 lượt): trung bình 22 món, 17 Coin, 4 hạt, 3/4 số lượt gặp bạn nhỏ.
   - Test: 411 test logic (thêm 63: tình thân, trò, kỷ niệm, đi dạo, nhiệm vụ) + 8 test máy chủ, đều qua. Compile check 3 chế độ + NetStandard qua, soát API 618 thành viên khớp Unity (thêm `Mathf.Ceil`, `Mathf.Abs(int)`, `Mathf.Max(int, int)`, `Random.insideUnitCircle`; `ScrollRect` / `RectMask2D` là gói uGUI).
 
+- **Phase 13 · Đời sống của bé** (bạn góp ý "làm thêm để nâng cao trải nghiệm nuôi pet"; GDD G32–G35):
+  - Logic (C# thuần, có test):
+    - `Garden/WishService.cs`: bé nghĩ ra mong muốn (9 loại, chỉ điều làm được ngay, hợp tính cách), hiểu ý bé = vui + 5 Coin + tình thân, quá hạn bé buồn xíu, mốc sổ kỷ niệm. Nhiệm vụ ngày "Hiểu ý bé 2 lần".
+    - `Garden/ChatterService.cs`: chọn câu nói theo nhu cầu / mong muốn / trời / giờ / tính cách / tình thân, không lặp, bé ngủ thì im.
+    - `Garden/DiaryService.cs`: bé đếm việc trong ngày (`DiaryDay` trong `BondData`, file lưu bản 10), sang ngày viết 1 trang giọng của bé, trang "bé chờ bạn" khi vắng, giữ 30 trang.
+    - `Garden/WeatherService.cs`: trời cố định theo (ngày, người chơi), giờ mưa, cầu vồng, mưa tưới vườn rau (`FarmService.WaterAllUntil`, cả lúc vắng), bé thích / ghét mưa, `Shade` đổi ánh sáng theo mây / mưa, `Wetness` cho vũng nước.
+    - `Garden/KitchenService.cs` + `DishBook`: 2 quả → 1 món (10 món), hộp món, sổ công thức, món khoái theo tính cách (`BondRules.FavoriteDish`).
+    - `TipService`: mẹo bong bóng mong muốn + mẹo nấu món (theo tình huống).
+  - Unity:
+    - `GardenLife`: nối mong muốn / bé nói / thời tiết vào vườn, bé phản ứng (mừng khi hiểu ý — chờ bé ăn / tắm xong, thích / ghét mưa, rũ lông khi tạnh, ngước nhìn cầu vồng), lội vũng nước. `PetController.Tapped` để bé nói khi được chạm.
+    - `PetTalkView`: bong bóng nói (viên thuốc trắng, chữ tiếng Việt, tự xuống dòng, to theo khoảng cách camera) + bong bóng mong muốn (đám mây, 9 kiểu hình dựng bằng khối, nhấp nháy khi sắp hết giờ, vỡ / xẹp).
+    - `WeatherView`: vệt mưa + nước bắn (GlowFx, 1 lần vẽ), 6 vũng nước loang / khô dần, cầu vồng 7 dải trước camera. `DayNightView.Weather` phủ mây / mưa lên ánh sáng theo giờ. `LoopId.Rain`: tiếng mưa tạo bằng code.
+    - Bếp ở giỏ quả (`FarmView`): Nấu món (quả 1 → quả 2, món mới giấu tên), Hộp món (♥ món khoái), bé chạy ra giỏ ăn, nồi gang + khói thơm.
+    - Sổ tay: thẻ Nhật ký (6 thẻ); Sở thích thêm món khoái + sổ công thức; Tình thân thêm điều bé đang mong + thời tiết hôm nay. Trang nhật ký mới tự mở khi vào vườn (`GardenUi.ShowPage`).
+    - Bảng DEV có mục Đời sống của bé (ép mong muốn, bé nói, viết nhật ký, ép trời, +món, +quả).
+  - Test: 452 test logic (thêm 41: mong muốn, bếp, thời tiết + ánh sáng + độ ướt, nói chuyện, nhật ký, mẹo) + 8 test máy chủ, đều qua. Compile check 3 chế độ + NetStandard qua, soát API 619 thành viên khớp Unity (thêm `Mathf.Tan`; `Text.lineSpacing` / `resizeTextForBestFit` là gói uGUI).
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).
@@ -509,6 +526,16 @@
 
 ## Tiếp theo
 
+- **Thử Phase 13 (đời sống của bé) trên điện thoại** — pull code, build Dev:
+  - Mong muốn: bảng DEV ▸ **Bé muốn...** → bong bóng suy nghĩ bên trái đầu bé; làm đúng (vd cho ăn đúng quả, vuốt ve 6 lượt) xem bé mừng + Coin.
+  - Bé nói: DEV ▸ **Bé nói**, hoặc chạm bé, cho ăn, tắm. Xem chữ có đọc rõ không.
+  - Thời tiết: DEV ▸ **Mưa rào** / **Mưa phùn** → mưa + tiếng mưa + vũng nước loang dần (chờ khoảng 20 giây); dắt bé lội vũng; **Cầu vồng** → bé ngước nhìn; **Trời thật** để về như cũ.
+  - Nấu ăn: DEV ▸ **+3 mỗi quả**, chạm giỏ quả ▸ Nấu món, rồi Hộp món ▸ cho bé ăn. Tìm món khoái (sổ tay ▸ Sở thích có gợi ý).
+  - Nhật ký: DEV ▸ **Viết nhật ký** → trang nhật ký mở sau vài giây; sổ tay ▸ Nhật ký.
+  - Gửi tôi (ảnh / video càng tốt — tôi chưa xem được các phần này trong Unity thật):
+    - bong bóng chữ có to / nhỏ quá, có che mặt bé không, chữ có vừa khung không;
+    - mưa có dày / chói quá không, giật máy không; cầu vồng nằm chỗ có đẹp không (treo trước camera vì camera vườn không thấy trời);
+    - vũng nước có lơ lửng / chìm đất không; thực đơn nấu món có dễ hiểu không.
 - **Thử Phase 12 (chăm bé không cần đánh nhau) trên điện thoại** — pull code, build Dev:
   - Sổ tay: chạm cuốn sổ trên gốc cây bên trái ổ ngủ, xem 5 thẻ. Bảng DEV ▸ Tình thân ▸ **Lên cấp thân** vài lần để thấy thẻ chúc mừng + điều mới mở.
   - Chào đón + quà: bảng DEV ▸ **Ngày mới (thân)** → bé chạy ra chào; từ Thân thiết có hộp quà trước ổ ngủ.

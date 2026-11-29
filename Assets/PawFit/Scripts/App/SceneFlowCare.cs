@@ -21,11 +21,11 @@ namespace PawFit.App
     /// </summary>
     public static partial class SceneFlow
     {
-        private static readonly string[] BookTabs = { "Tình thân", "Sở thích", "Trò", "Kỷ niệm", "Đi dạo" };
+        private static readonly string[] BookTabs = { "Tình thân", "Sở thích", "Trò", "Kỷ niệm", "Đi dạo", "Nhật ký" };
         private static readonly List<KeyValuePair<string, string>> _careCards = new List<KeyValuePair<string, string>>();
         private static readonly List<string> _careToasts = new List<string>();
         private static int _bookTab, _seenMemories;
-        private static float _careToastFree;
+        private static float _careToastFree, _diaryAfter;
 
         private static string PetName => _services?.Get<PetService>().Current?.Name ?? "Bé";
 
@@ -38,6 +38,7 @@ namespace PawFit.App
             Garden.BookHasNews = BookHasNews;
             Garden.EverySecond = FlushCareNews;
             _seenMemories = MemCount();
+            _diaryAfter = Time.unscaledTime + 6f;   // vào vườn: bé ra chào trước, rồi mới mở nhật ký
             var bus = s.Get<EventBus>();
             bus.Subscribe<BondLevelUp>(OnBondLevelUp);
             bus.Subscribe<FavoriteFound>(OnFavoriteFound);
@@ -52,7 +53,8 @@ namespace PawFit.App
         private static bool BookHasNews()
         {
             if (_services == null || !_services.TryGet(out BondService bond)) return false;
-            return bond.GiftReady || MemCount() > _seenMemories;
+            bool diary = _services.TryGet(out DiaryService d) && d.HasUnread;
+            return bond.GiftReady || MemCount() > _seenMemories || diary;
         }
 
         // ------------------------------------------------------------------ tin vui (hiện khi đang ở vườn)
@@ -118,10 +120,35 @@ namespace PawFit.App
                 GardenUi.ShowCard(title, string.Join("\n\n", bodies));
                 return;
             }
+            if (_careCards.Count == 0 && !GardenUi.IsOpen && Time.unscaledTime >= _diaryAfter && ShowDiaryPage()) return;
             if (_careToasts.Count == 0 || Time.unscaledTime < _careToastFree) return;
             GardenUi.Toast(_careToasts[0], 3.2f);
             _careToasts.RemoveAt(0);
             _careToastFree = Time.unscaledTime + 3.5f;
+        }
+
+        /// <summary>Trang nhật ký bé vừa viết (sang ngày mới): mở 1 lần cho bạn đọc; đọc lại trong sổ tay ▸ Nhật ký.</summary>
+        private static bool ShowDiaryPage()
+        {
+            if (!_services.TryGet(out DiaryService diary) || !diary.HasUnread) return false;
+            var pets = _services.Get<PetService>();
+            if (!pets.HasPet) return false;
+            string read = pets.Bond?.DiaryReadDay ?? "";
+            IReadOnlyList<DiaryEntry> pages = diary.Entries;
+            if (pages.Count == 0) return false;
+            var unread = new List<DiaryEntry>();   // vắng lâu: trang hôm đó + trang "bé chờ bạn"
+            for (int i = Math.Max(0, pages.Count - 2); i < pages.Count; i++)
+                if (string.CompareOrdinal(pages[i].Day ?? "", read) > 0) unread.Add(pages[i]);
+            if (unread.Count == 0) unread.Add(pages[pages.Count - 1]);
+            diary.MarkRead();
+            DiaryEntry last = unread[unread.Count - 1];
+            string body = unread.Count == 1 ? last.Text
+                        : DiaryService.DayTitle(unread[0].Day) + "\n" + unread[0].Text + "\n\n" + DiaryService.DayTitle(last.Day) + "\n" + last.Text;
+            string sub = unread.Count == 1 ? DiaryService.DayTitle(last.Day)
+                       : DiaryService.DayTitle(unread[0].Day) + " – " + DiaryService.DayTitle(last.Day);
+            Sfx.Play(SoundId.Chime, 0.3f, 1.2f);
+            GardenUi.ShowPage("Nhật ký của " + pets.Current.Name, sub, body);
+            return true;
         }
 
         // ------------------------------------------------------------------ sổ tay của bé
@@ -146,6 +173,7 @@ namespace PawFit.App
                 case 2: rows = BookTricks(pets); break;
                 case 3: rows = BookMemories(); break;
                 case 4: rows = BookWalks(); break;
+                case 5: rows = BookDiary(); break;
                 default: rows = BookBond(pets, bond); break;
             }
             string sub = "♥ " + bond.Title + (bond.IsMaxLevel ? "" : " · " + Num(bond.Points) + "/" + Num(bond.NextAt) + " điểm") +
@@ -168,6 +196,22 @@ namespace PawFit.App
                 BookRow.Line("Hôm nay đã thân thêm " + Num(bond.TodayPoints) + "/" + Num(bond.DailyCap) + " điểm. Làm đủ thứ việc cho bé (cho ăn, tắm, " +
                              "vuốt ve, ru ngủ, chơi, ăn quả vườn, dạy trò, đi dạo) — mỗi việc tối đa " + Num(c.SourceDailyCap) + " điểm 1 ngày."),
             };
+            if (_services.TryGet(out WishService wishes))   // mong muốn của bé (Phase 13.1)
+            {
+                WishState w = wishes.Current;
+                rows.Add(BookRow.Head("Điều bé đang mong"));
+                if (w != null)
+                {
+                    int mins = Mathf.Max(1, Mathf.CeilToInt((float)(wishes.SecondsLeft / 60.0)));
+                    rows.Add(BookRow.Line(WishService.Text(w) + " — cách làm: " + WishService.HowTo(w) + " (còn " + mins + " phút)"));
+                }
+                else
+                    rows.Add(BookRow.Line("Bây giờ " + PetName + " chưa mong gì. Thỉnh thoảng bé sẽ nghĩ ra 1 điều (bong bóng trên đầu bé): làm đúng " +
+                                          "thì bé vui hẳn + " + wishes.Config.Coins + " Coin."));
+                rows.Add(BookRow.Line("Đã hiểu ý bé " + wishes.DoneTotal + " lần · hôm nay bé đã mong " + wishes.MadeToday + "/" + wishes.Config.PerDay + " điều."));
+            }
+            if (_services.TryGet(out WeatherService weather))   // thời tiết (Phase 13.3)
+                rows.Add(BookRow.Line("Thời tiết hôm nay: " + weather.Forecast + " · mưa tự tưới vườn rau, tạnh mưa ban ngày có cầu vồng."));
             if (bond.GiftReady)
                 rows.Add(new BookRow
                 {
@@ -210,8 +254,43 @@ namespace PawFit.App
                     ? BookRow.Line(PawFit.Pet.ToyNames.Of(bond.FavoriteToy) + " — chơi món này bé vui gấp bội (đã chơi " + b.FavoriteToyTimes + " lần)")
                     : BookRow.Line("??? — gợi ý: " + bond.ToyHint + (hasToys ? ". Chơi lần lượt từng món đồ chơi với bé xem."
                                                                              : ". Mua đồ chơi ở quầy hàng rồi chơi cùng bé để thử.")),
-                BookRow.Line("Cho bé đúng món khoái: bé vui gấp bội và thân với bạn hơn."),
             };
+            if (_services.TryGet(out KitchenService kitchen))   // món khoái + sổ công thức (Phase 13.4)
+            {
+                rows.Add(BookRow.Head("Món khoái"));
+                rows.Add(bond.DishKnown
+                    ? BookRow.Line(DishBook.Name(bond.FavoriteDish) + " (" + DishBook.Recipe(bond.FavoriteDish) + ") — " + p.Name +
+                                   " mê nhất! (đã được ăn " + b.FavoriteDishTimes + " lần)")
+                    : BookRow.Line("??? — gợi ý: " + bond.DishHint + ". Nấu món ở giỏ quả cạnh chòi ăn rồi cho bé ăn để thử."));
+                rows.Add(BookRow.Head("Sổ công thức · " + kitchen.KnownCount + "/" + DishBook.Count + " món"));
+                foreach (DishKind d in KitchenService.Kinds)
+                {
+                    int n = kitchen.InBox(d);
+                    rows.Add(kitchen.Known(d)
+                        ? BookRow.Line(DishBook.Name(d) + " = " + DishBook.Recipe(d) + " · " + kitchen.Def(d).Effect + (n > 0 ? " · trong hộp: " + n : ""))
+                        : BookRow.Line("??? = " + DishBook.Recipe(d) + " (chưa nấu bao giờ)", true));
+                }
+            }
+            rows.Add(BookRow.Line("Cho bé đúng món khoái: bé vui gấp bội và thân với bạn hơn."));
+            return rows;
+        }
+
+        /// <summary>Nhật ký của bé (Phase 13.2): trang mới nhất trên cùng.</summary>
+        private static List<BookRow> BookDiary()
+        {
+            var rows = new List<BookRow>();
+            if (!_services.TryGet(out DiaryService diary)) return rows;
+            IReadOnlyList<DiaryEntry> pages = diary.Entries;
+            diary.MarkRead();
+            rows.Add(BookRow.Head("Nhật ký của " + PetName + " · " + pages.Count + " trang"));
+            rows.Add(BookRow.Line("Mỗi ngày " + PetName + " viết 1 trang kể lại hôm đó (sang ngày mới bạn đọc được). Sổ giữ " +
+                                  DiaryService.MaxPages + " trang gần nhất."));
+            if (pages.Count == 0) rows.Add(BookRow.Line("Chưa có trang nào. Ngày mai bé sẽ viết trang đầu tiên!", true));
+            for (int i = pages.Count - 1; i >= 0; i--)
+            {
+                rows.Add(BookRow.Head(DiaryService.DayTitle(pages[i].Day)));
+                rows.Add(BookRow.Line(pages[i].Text));
+            }
             return rows;
         }
 

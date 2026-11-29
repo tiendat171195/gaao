@@ -59,6 +59,9 @@ namespace PawFit.Garden.View
 
         public IPetAvatar Avatar => _avatar;
 
+        /// <summary>Vừa chạm vào bé và bé nhảy lên mừng (true = cù 3 lần liền). Phase 13: GardenLife gắn để bé nói 1 câu.</summary>
+        public Action<bool> Tapped { get; set; }
+
         /// <summary>Thú đang ốm / nguy kịch (khay đồ ăn đưa bát cháo thay quả táo).</summary>
         public bool IsIll => _expr != null && (_expr.Current.Has(PetCondition.Sick) || _expr.Current.Has(PetCondition.Critical));
 
@@ -408,11 +411,13 @@ namespace PawFit.Garden.View
                 _avatar.PlayBathe();   // lắc mình cười
                 _fx.Hearts(3);
                 Sfx.PlayVaried(SoundId.Giggle, 0.55f, 0.08f);
+                Tapped?.Invoke(true);
                 return;
             }
             _avatar.PlayHop();
             _fx.Hearts(1);
             Sfx.PlayVaried(SoundId.Happy, 0.55f, 0.1f);
+            Tapped?.Invoke(false);
         }
 
         /// <summary>Bắt đầu xoa trên người bé (vuốt ve): bé đứng yên tận hưởng.</summary>

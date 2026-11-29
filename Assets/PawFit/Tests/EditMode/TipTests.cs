@@ -61,6 +61,31 @@ namespace PawFit.Tests
         }
 
         [Test]
+        public void WishAndKitchenTips_WhenTheyHappen_DoneByEvents()
+        {
+            bool wish = false, cook = false;
+            _tips.HasWish = () => wish;
+            _tips.CanCook = () => cook;
+            _tips.Done(TipId.Move);
+            _tips.Done(TipId.Pet);
+            _tips.Done(TipId.Lead);
+            for (int i = 0; i < 40; i++) Assert.AreNotEqual(TipId.Wish, _tips.Update(1f), "chưa có mong muốn thì chưa chỉ");
+            wish = true;
+            Assert.AreEqual(TipId.Wish, Next(40f), "bong bóng đầu tiên hiện: chỉ cách hiểu ý bé");
+            cook = true;
+            for (int i = 0; i < 40; i++) Assert.AreNotEqual(TipId.Kitchen, _tips.Update(1f), "chưa biết vườn rau thì chưa chỉ nấu món");
+            _tips.Done(TipId.Farm);
+            Assert.AreEqual(TipId.Kitchen, Next(40f));
+            Assert.IsTrue(_tips.Seen(TipId.Kitchen));
+            _tips.Restart();
+            _f.Bus.Publish(new DishCooked(DishKind.Smoothie, true));   // tự nấu trước khi được chỉ
+            _f.Bus.Publish(new WishFulfilled(WishKind.Cuddle, -1, 5, 1));
+            Assert.IsTrue(_tips.Seen(TipId.Kitchen));
+            Assert.IsTrue(_tips.Seen(TipId.Wish));
+            foreach (TipId id in Enum.GetValues(typeof(TipId))) Assert.IsNotEmpty(TipService.Text(id), id.ToString());
+        }
+
+        [Test]
         public void DoneBeforeShown_IsSkipped_SeenPersists()
         {
             _tips.Done(TipId.Move);

@@ -193,7 +193,12 @@ namespace PawFit.App
             });
 
             // Mẹo hướng dẫn theo tình huống (vườn không có nút nên chỉ cho người mới đúng lúc), mỗi mẹo 1 lần
-            _tips = new TipService(settings, _pets, health, evo, exprCfg, bus) { IsNight = () => dayCycle.IsNight };
+            _tips = new TipService(settings, _pets, health, evo, exprCfg, bus)
+            {
+                IsNight = () => dayCycle.IsNight,
+                HasWish = () => wishes.Current != null,   // Phase 13: mẹo bong bóng mong muốn + mẹo nấu món
+                CanCook = () => kitchen.CanCookAny,
+            };
             Services.Register(_tips);
 
             // Thông báo nhắc chăm thú (Phase 4.5): ẩn app thì hẹn lịch (đói / buồn ngủ / bẩn / ốm / trứng nở),

@@ -24,7 +24,7 @@ namespace PawFit.Garden.View
     /// </summary>
     public sealed class FarmView : MonoBehaviour
     {
-        private enum Trip { None, Tend, Eat }
+        private enum Trip { None, Tend, Eat, Dish }
 
         private sealed class PlotView
         {
@@ -54,12 +54,29 @@ namespace PawFit.Garden.View
         private Trip _trip;
         private Vector3 _tripStand;
         private CropKind _tripCrop;
+        private DishKind _tripDish;
         private float _tripLeft;
+        private KitchenService _kitchen;
+        private Transform _pot;
 
         /// <summary>Mở quầy hạt giống (SceneFlow đặt qua GardenScene).</summary>
         public Action OpenSeedShop { get; set; }
 
         public bool Paused { get; set; }
+
+        /// <summary>Bếp nhỏ (Phase 13.4, GardenScene gắn): nấu 2 quả thành 1 món, cho bé ăn món trong hộp. null = chưa có bếp.</summary>
+        public KitchenService Kitchen
+        {
+            get => _kitchen;
+            set
+            {
+                _kitchen = value;
+                if (_pot != null) _pot.gameObject.SetActive(value != null);
+            }
+        }
+
+        /// <summary>Món khoái của bé nếu bạn đã biết (hộp món đánh dấu ♥). GardenScene gắn; null = chưa biết.</summary>
+        public Func<DishKind?> FavoriteDish { get; set; }
 
         /// <summary>Dựng luống + giỏ (gọi TRƯỚC khi nướng NavMesh: collider nằm trong nhóm vật cản `obstacles`).</summary>
         public static FarmView Build(Transform parent, Transform obstacles, GardenLayout layout, FarmService farm, Func<PetController> pet)
@@ -115,6 +132,15 @@ namespace PawFit.Garden.View
             foreach (float s in new[] { -1f, 1f })
                 Prim.Make(PrimitiveType.Cube, _basket, new Vector3(0.25f * s, 0.4f, 0f), new Vector3(0.03f, 0.22f, 0.03f), Prim.Hex("#8A5A2B"));
             _basketFruit = Prim.Group(_basket, "Fruit", new Vector3(0f, 0.3f, 0f));
+            // nồi nhỏ cạnh giỏ (Phase 13.4): chỗ nấu món, nấu xong khói thơm bốc lên
+            _pot = Prim.Group(_basket, "Pot", new Vector3(-0.48f, 0f, 0.32f));
+            Color iron = Prim.Hex("#4A4E57");
+            Prim.Make(PrimitiveType.Cylinder, _pot, new Vector3(0f, 0.11f, 0f), new Vector3(0.3f, 0.1f, 0.3f), iron, smoothness: 0.45f);
+            Prim.Make(PrimitiveType.Cylinder, _pot, new Vector3(0f, 0.215f, 0f), new Vector3(0.32f, 0.012f, 0.32f), Prim.Hex("#5A5F69"), smoothness: 0.5f);
+            Prim.Make(PrimitiveType.Sphere, _pot, new Vector3(0f, 0.245f, 0f), new Vector3(0.06f, 0.04f, 0.06f), Prim.Hex("#C9A35A"), smoothness: 0.6f);
+            foreach (float s in new[] { -1f, 1f })   // 2 quai nồi
+                Prim.Make(PrimitiveType.Cube, _pot, new Vector3(0.17f * s, 0.17f, 0f), new Vector3(0.05f, 0.025f, 0.06f), iron);
+            _pot.gameObject.SetActive(false);
         }
 
         /// <summary>Dựng lại cây của 1 luống theo loại + giai đoạn (3 cây / luống, bí ngô 2 quả to).</summary>
@@ -408,14 +434,15 @@ namespace PawFit.Garden.View
         private void TapBasket()
         {
             Sfx.Play(SoundId.UiTap, 0.35f);
-            if (_farm.BasketTotal <= 0)
+            int dishes = _kitchen != null ? _kitchen.BoxTotal : 0;
+            if (_farm.BasketTotal <= 0 && dishes <= 0)
             {
                 GardenUi.Toast("Giỏ quả trống · hái quả ở vườn rau trước chòi ăn (chạm luống có ngôi sao lấp lánh)", 3f);
                 return;
             }
             var labels = new List<string>();
             var enabled = new List<bool>();
-            var kinds = new List<CropKind>();
+            var actions = new List<Action>();
             foreach (CropKind k in FarmService.Kinds)
             {
                 int n = _farm.InBasket(k);
@@ -424,14 +451,146 @@ namespace PawFit.Garden.View
                 bool ok = _farm.CanEat(k, out string why);
                 labels.Add(d.Name + " ×" + n + " · " + d.Effect + (ok ? "" : " (" + why + ")"));
                 enabled.Add(ok);
+                CropKind kind = k;
+                actions.Add(() => StartEat(kind));
+            }
+            if (_kitchen != null)   // bếp nhỏ (Phase 13.4)
+            {
+                bool can = _kitchen.CanCookAny;
+                labels.Add("Nấu món (2 quả → 1 món) · sổ công thức " + _kitchen.KnownCount + "/" + DishBook.Count + (can ? "" : " (cần 2 quả)"));
+                enabled.Add(can);
+                actions.Add(AskCookFirst);
+                if (dishes > 0)
+                {
+                    labels.Add("Hộp món · " + dishes + " phần đã nấu");
+                    enabled.Add(true);
+                    actions.Add(ShowDishes);
+                }
+            }
+            labels.Add("Thôi");
+            enabled.Add(true);
+            actions.Add(null);
+            string body = _kitchen != null ? "Chọn quả cho bé ăn ngay, hoặc nấu 2 quả thành 1 món (no + vui hơn, mỗi bé có 1 món khoái)."
+                                           : "Chọn quả cho bé ăn: bé sẽ chạy ra giỏ ăn ngay.";
+            GardenUi.ShowChoice("Giỏ quả", body, labels.ToArray(), i => actions[i]?.Invoke(), enabled.ToArray());
+        }
+
+        // ------------------------------------------------------------------ bếp (Phase 13.4)
+
+        /// <summary>Nấu món, bước 1: chọn quả thứ nhất.</summary>
+        private void AskCookFirst()
+        {
+            var labels = new List<string>();
+            var enabled = new List<bool>();
+            var kinds = new List<CropKind>();
+            foreach (CropKind k in FarmService.Kinds)
+            {
+                int n = _farm.InBasket(k);
+                bool any = false;
+                foreach (CropKind b in FarmService.Kinds)
+                    if (_kitchen.CanCook(k, b, out _)) any = true;
+                labels.Add(_farm.Def(k).Name + (n > 0 ? " ×" + n : " · hết"));
+                enabled.Add(any);
                 kinds.Add(k);
             }
             labels.Add("Thôi");
             enabled.Add(true);
-            GardenUi.ShowChoice("Giỏ quả", "Chọn quả cho bé ăn: bé sẽ chạy ra giỏ ăn ngay.", labels.ToArray(), i =>
+            GardenUi.ShowChoice("Nấu món · quả thứ nhất", "Chọn 2 quả trong giỏ: cặp nào cũng ra 1 món. Thử đủ 10 món cho đầy sổ công thức nhé!",
+                                labels.ToArray(), i =>
+                                {
+                                    if (i < kinds.Count) AskCookSecond(kinds[i]);
+                                }, enabled.ToArray());
+        }
+
+        /// <summary>Nấu món, bước 2: chọn quả thứ hai (món chưa nấu bao giờ thì giấu tên: nấu mới biết).</summary>
+        private void AskCookSecond(CropKind first)
+        {
+            var labels = new List<string>();
+            var enabled = new List<bool>();
+            var kinds = new List<CropKind>();
+            foreach (CropKind k in FarmService.Kinds)
             {
-                if (i < kinds.Count) StartEat(kinds[i]);
+                DishKind dish = DishBook.Of(first, k);
+                bool ok = _kitchen.CanCook(first, k, out string why);
+                string result = _kitchen.Known(dish) ? DishBook.Name(dish) : "món mới ???";
+                labels.Add("+ " + _farm.Def(k).Name + " → " + result + (ok ? "" : " (" + why + ")"));
+                enabled.Add(ok);
+                kinds.Add(k);
+            }
+            labels.Add("Thôi");
+            enabled.Add(true);
+            GardenUi.ShowChoice("Nấu món · " + _farm.Def(first).Name + " với...", "Chọn quả thứ hai.", labels.ToArray(), i =>
+            {
+                if (i < kinds.Count) Cook(first, kinds[i]);
             }, enabled.ToArray());
+        }
+
+        private void Cook(CropKind a, CropKind b)
+        {
+            bool isNew = !_kitchen.Known(DishBook.Of(a, b));   // món lần đầu nấu: vào sổ công thức
+            CookResult r = _kitchen.Cook(a, b, out DishKind dish);
+            if (r != CookResult.Ok)
+            {
+                _kitchen.CanCook(a, b, out string why);
+                GardenUi.Toast("Chưa nấu được: " + (why ?? "thiếu quả"));
+                return;
+            }
+            Refresh(false);
+            Sfx.Play(SoundId.Pop, 0.4f);
+            Sfx.Play(SoundId.Chime, 0.45f, 1.1f);
+            Vector3 top = (_pot != null && _pot.gameObject.activeSelf ? _pot.position : _basket.position) + Vector3.up * 0.3f;
+            for (int i = 0; i < 4; i++) SteamPuff.Launch(transform, top, i * 0.18f);
+            DishDef def = _kitchen.Def(dish);
+            string head = isNew ? "Món mới: " + def.Name + "! Sổ công thức " + _kitchen.KnownCount + "/" + DishBook.Count
+                                : "Nấu xong " + def.Name + "!";
+            PetController pet = _pet();
+            bool canServe = pet != null && _kitchen.CanServe(dish, out _);
+            GardenUi.ShowChoice(head, def.Effect + " · món cất trong hộp (tối đa " + _kitchen.Config.MaxPerDish + " phần mỗi món).",
+                                canServe ? new[] { "Cho bé ăn ngay", "Cất vào hộp" } : new[] { "Cất vào hộp" }, i =>
+                                {
+                                    if (canServe && i == 0) StartDish(dish);
+                                });
+        }
+
+        /// <summary>Hộp món: các món đã nấu, chọn món cho bé ăn (♥ = món khoái của bé).</summary>
+        private void ShowDishes()
+        {
+            var labels = new List<string>();
+            var enabled = new List<bool>();
+            var kinds = new List<DishKind>();
+            DishKind? fav = FavoriteDish?.Invoke();
+            foreach (DishKind d in KitchenService.Kinds)
+            {
+                int n = _kitchen.InBox(d);
+                if (n <= 0) continue;
+                DishDef def = _kitchen.Def(d);
+                bool ok = _kitchen.CanServe(d, out string why);
+                labels.Add((fav.HasValue && fav.Value == d ? "♥ " : "") + def.Name + " ×" + n + " · " + def.Effect + (ok ? "" : " (" + why + ")"));
+                enabled.Add(ok);
+                kinds.Add(d);
+            }
+            labels.Add("Thôi");
+            enabled.Add(true);
+            GardenUi.ShowChoice("Hộp món", "Chọn món cho bé ăn: bé chạy ra giỏ ăn ngay.", labels.ToArray(), i =>
+            {
+                if (i < kinds.Count) StartDish(kinds[i]);
+            }, enabled.ToArray());
+        }
+
+        private void StartDish(DishKind dish)
+        {
+            PetController pet = _pet();
+            bool can = _kitchen.CanServe(dish, out string why);
+            if (pet == null || !can)
+            {
+                GardenUi.Toast("Bé chưa ăn được: " + (pet == null ? "chưa có bé" : why));
+                return;
+            }
+            _trip = Trip.Dish;
+            _tripDish = dish;
+            _tripStand = _layout.FarmBasketStand.ToWorld();
+            _tripLeft = 15f;
+            pet.MoveTo(_tripStand);
         }
 
         private void StartEat(CropKind kind)
@@ -471,6 +630,11 @@ namespace PawFit.Garden.View
                 pet.Avatar?.PlayEat();   // cúi xuống luống
                 return;
             }
+            if (trip == Trip.Dish)
+            {
+                ServeDish(pet);
+                return;
+            }
             CareResult r = _farm.Eat(_tripCrop);
             CropDef def = _farm.Def(_tripCrop);
             if (r == CareResult.Ok)
@@ -486,6 +650,21 @@ namespace PawFit.Garden.View
                 _farm.CanEat(_tripCrop, out string why);
                 GardenUi.Toast("Bé chưa ăn được: " + (why ?? "bé không muốn ăn"));
             }
+        }
+
+        private void ServeDish(PetController pet)
+        {
+            DishDef def = _kitchen.Def(_tripDish);
+            if (_kitchen.Serve(_tripDish) == CareResult.Ok)
+            {
+                pet.EatSnack(_basket.position + Vector3.up * 0.35f);
+                Sfx.PlayVaried(SoundId.Munch, 0.5f);
+                GardenUi.Toast("Bé ăn " + def.Name + ": " + def.Effect + "!", 2.6f);
+                return;
+            }
+            pet.Refuse();
+            _kitchen.CanServe(_tripDish, out string why);
+            GardenUi.Toast("Bé chưa ăn được: " + (why ?? "bé không muốn ăn"));
         }
 
         private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
@@ -506,6 +685,42 @@ namespace PawFit.Garden.View
             if (m < 60) return m + " phút";
             int h = m / 60, rest = m % 60;
             return h + " giờ" + (rest > 0 ? " " + rest + " phút" : "");
+        }
+    }
+
+    /// <summary>Khói thơm bốc lên từ nồi khi nấu xong món (Phase 13.4): cục khói trắng bay lên, lắc lư, to dần rồi tan.</summary>
+    public sealed class SteamPuff : MonoBehaviour
+    {
+        private const float Seconds = 1.4f;
+        private Vector3 _from;
+        private float _t, _delay, _seed;
+
+        public static void Launch(Transform parent, Vector3 from, float delay)
+        {
+            GameObject g = Prim.Make(PrimitiveType.Sphere, parent, Vector3.zero, Vector3.zero, Prim.Hex("#F4F6F8"), smoothness: 0.1f, name: "Steam");
+            g.transform.position = from;
+            var s = g.AddComponent<SteamPuff>();
+            s._from = from;
+            s._delay = delay;
+            s._seed = UnityEngine.Random.value * 6f;
+        }
+
+        private void Update()
+        {
+            if (_delay > 0f)
+            {
+                _delay -= Time.deltaTime;
+                return;
+            }
+            _t += Time.deltaTime / Seconds;
+            if (_t >= 1f)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            transform.position = _from + new Vector3(Mathf.Sin(_t * 7f + _seed) * 0.06f, 0.7f * _t, 0f);
+            float s = Mathf.Sin(_t * Mathf.PI) * (0.1f + 0.12f * _t);
+            transform.localScale = Vector3.one * s;
         }
     }
 

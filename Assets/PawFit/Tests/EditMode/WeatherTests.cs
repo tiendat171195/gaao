@@ -164,6 +164,45 @@ namespace PawFit.Tests
             Assert.IsTrue(farm.IsWet(0), "mưa lúc vắng: đất còn ướt sau giờ tạnh");
         }
 
+        private static float Saturation(Rgb c) => Math.Max(c.R, Math.Max(c.G, c.B)) - Math.Min(c.R, Math.Min(c.G, c.B));
+
+        [Test]
+        public void Shade_CloudsDimSun_FaceStillLit_BirdsQuiet()
+        {
+            DayLight noon = DayCycle.Sample(12f, new DayCycleConfig());
+            float sun = noon.SunIntensity;
+            DayLight clear = WeatherService.Shade(noon, new WeatherNow { Day = WeatherKind.Sunny });
+            Assert.AreEqual(sun, clear.SunIntensity, 1e-5f, "không mây: y nguyên");
+            DayLight cloudy = WeatherService.Shade(noon, new WeatherNow { Day = WeatherKind.Cloudy, Cloud01 = 0.55f });
+            DayLight rain = WeatherService.Shade(noon, new WeatherNow { Day = WeatherKind.Showers, Raining = true, Rain01 = 1f, Cloud01 = 1f });
+            Assert.Less(cloudy.SunIntensity, sun);
+            Assert.Less(rain.SunIntensity, cloudy.SunIntensity);
+            Assert.Less(rain.SunIntensity, sun * 0.5f);
+            Assert.Less(rain.ShadowStrength, noon.ShadowStrength * 0.3f, "trời mưa: bóng nhạt");
+            Assert.Greater(rain.AmbientSky.Luma, noon.AmbientSky.Luma * 0.85f, "ánh sáng môi trường gần như cũ: mặt bé vẫn rõ");
+            Assert.Less(Saturation(rain.Fog), Saturation(noon.Fog) + 1e-4f, "sương ngả xám");
+            Assert.Less(rain.Fog.Luma, noon.Fog.Luma);
+            Assert.LessOrEqual(rain.Birds, noon.Birds * 0.05f + 1e-4f, "mưa: chim im");
+            Assert.AreEqual(noon.Night, rain.Night, "mưa không làm thành đêm");
+            Assert.AreEqual(sun, noon.SunIntensity, "không sửa ánh sáng gốc");
+            Assert.IsNull(WeatherService.Shade(null, new WeatherNow()));
+        }
+
+        [Test]
+        public void Wetness_PuddlesFormInRain_DryAfter()
+        {
+            WeatherService w = Make(1);
+            var d = new WeatherDay { Kind = WeatherKind.Showers, RainFrom = 10f, RainTo = 12f };
+            Assert.AreEqual(0f, w.Wetness(9.9f, d));
+            Assert.That(w.Wetness(10.1f, d), Is.InRange(0.3f, 0.5f), "vừa mưa: vũng nhỏ");
+            Assert.AreEqual(1f, w.Wetness(11f, d));
+            Assert.AreEqual(0.5f, w.Wetness(12f + w.Config.RainWaterHours * 0.5f, d), 1e-4f, "tạnh rồi khô dần");
+            Assert.AreEqual(0f, w.Wetness(12f + w.Config.RainWaterHours + 0.1f, d));
+            Assert.AreEqual(0f, w.Wetness(15f, new WeatherDay { Kind = WeatherKind.Sunny, RainFrom = -1f, RainTo = -1f }));
+            w.ForcedForDebug = WeatherKind.Drizzle;
+            Assert.AreEqual(1f, w.WetnessNow, "bảng DEV ép mưa: đất ướt ngay");
+        }
+
         [Test]
         public void Forced_ForDebug()
         {

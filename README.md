@@ -40,23 +40,24 @@ Game nuôi thú ảo 3D cho Android / iOS (Unity 6.3 LTS, URP, C#). Plan: `Docs/
 | Chạm **ghế gỗ** · **đèn lồng** · **cối xay gió** · **vòm hoa** | Thú ra ghế ngồi · đèn lấp lánh, thú ngước nhìn · thú ra ăn túi bánh (mỗi ngày 1 túi) · bướm bay tới rủ thú đuổi |
 | Kéo quả táo từ **khay ở chòi ăn** (bên trái) thả lên thú | Cho ăn. No rồi thì thú lắc đầu |
 | Chạm **luống đất** ở vườn rau (trước chòi ăn) | Luống trống: chọn hạt để gieo · đang lớn + đất khô: tưới · có ngôi sao lấp lánh: hái quả vào giỏ |
-| Chạm **giỏ quả** (cạnh khay táo) | Chọn quả cho thú ăn: thú chạy ra giỏ ăn, mỗi loại quả 1 tác dụng |
+| Chạm **giỏ quả** (cạnh khay táo) | Chọn quả cho thú ăn: thú chạy ra giỏ ăn, mỗi loại quả 1 tác dụng · **Nấu món** (2 quả → 1 món) · **Hộp món** (cho bé ăn món đã nấu) (Phase 13) |
 | Chạm vào khay đồ ăn | Thú chạy tới chòi ăn |
 | Chạm vào **quầy hàng** (phía trước bên phải, có lối đá dẫn tới) | Mở quầy: mua thuốc / bánh / nước, xem quảng cáo lấy thưởng |
 | Chạm vào **hình nộm** ở sân tập | Vào sân tập: Huấn luyện hoặc Đấu Bot |
 | Chạm vào **hòm thư** (cạnh cổng đấu trường, sau sân tập) | Cài đặt: bật / tắt âm thanh, bật / tắt thông báo nhắc chăm bé (trên điện thoại), tài khoản (biệt danh, mã chuyển máy) khi có máy chủ, xem lại hướng dẫn, copy mã DNA, phiên bản game |
 | Chạm vào **cổng đấu trường** (sau sân tập) | Thẻ rank (bậc, Elo, thắng / thua, mùa còn mấy ngày) + nút **Tìm trận** PvP |
-| Chạm **cuốn sổ trên gốc cây** (bên trái ổ ngủ) | Sổ tay của bé: Tình thân / Sở thích / Trò / Kỷ niệm / Đi dạo. Trái tim trên sổ đập là có quà / kỷ niệm mới (Phase 12) |
+| Chạm **cuốn sổ trên gốc cây** (bên trái ổ ngủ) | Sổ tay của bé: Tình thân / Sở thích / Trò / Kỷ niệm / Đi dạo / Nhật ký. Trái tim trên sổ đập là có quà / kỷ niệm / trang nhật ký mới (Phase 12–13) |
 | Chạm **hộp quà** trước ổ ngủ | Mở quà bé tặng hôm nay (từ tình thân Thân thiết) |
 | Chạm **biển gỗ** góc sau bên trái vườn | Chọn **Đi dạo cùng bé** (không có quái) hoặc **Săn quái** (Thám hiểm) |
 
-Thú tự làm khi rảnh: đi lang thang; đói thì tới chòi ăn đứng chờ; buồn ngủ thì về ổ ngủ (ban đêm buồn ngủ sớm hơn, ngủ một mạch tới sáng); hơi mệt thì ra ghế gỗ ngồi (nếu có); chán thì tự đẩy bóng chơi (nếu có bóng); bướm ở vòm hoa bay tới thì đuổi theo. Thân với bạn rồi thì mỗi ngày chạy ra chào bạn, tặng quà, và lúc vui tự làm trò cho bạn xem (Phase 12).
+Thú tự làm khi rảnh: đi lang thang; đói thì tới chòi ăn đứng chờ; buồn ngủ thì về ổ ngủ (ban đêm buồn ngủ sớm hơn, ngủ một mạch tới sáng); hơi mệt thì ra ghế gỗ ngồi (nếu có); chán thì tự đẩy bóng chơi (nếu có bóng); bướm ở vòm hoa bay tới thì đuổi theo. Thân với bạn rồi thì mỗi ngày chạy ra chào bạn, tặng quà, và lúc vui tự làm trò cho bạn xem (Phase 12). Bé còn nói chuyện bằng bong bóng trên đầu, thỉnh thoảng nghĩ ra 1 điều muốn bạn làm, và phản ứng với mưa / cầu vồng (Phase 13).
 
 **Mẹo hướng dẫn:**
 - Khung "Mẹo" nền vàng hiện ở dưới màn hình đúng lúc cần. Mỗi mẹo hiện 1 lần, tự làm trước thì mẹo đó bỏ qua. Các mẹo cách nhau tối thiểu 25 giây.
   - Mở đầu: chạm đất → vuốt ve → dắt thú.
   - Khi đói / bẩn / buồn ngủ / ốm.
   - Sau một lúc chơi: camera → kho báu → vườn rau → sổ tay của bé → quầy hàng → đi dạo → hòm thư → sân tập → Thám hiểm → đấu trường. Trời tối lần đầu: mẹo ban đêm.
+  - Lần đầu bé có mong muốn: mẹo bong bóng mong muốn. Giỏ quả lần đầu đủ quả để nấu: mẹo nấu món (Phase 13).
 - Vào game sau ≥ 1 giờ vắng có dòng "Bạn vắng 6 giờ. Kem đang đói, bẩn."
 - Hòm thư ▸ **Xem lại hướng dẫn** để hiện lại từ đầu.
 
@@ -217,6 +218,29 @@ Cho người thích chăm sóc bé hơn đánh nhau. Số liệu đầy đủ: `
   - Về nhà: Coin vào ví, hạt vào vườn rau, hoa ép vào sổ hoa (10 loài, loài mới +5 Coin), bé vui + tập Tốc độ + thân bạn hơn. Mỗi ngày 3 lượt, tốn 6 năng lượng / lượt.
 - **Nhiệm vụ ngày:** có thêm "dạy / bảo bé làm trò", "dẫn bé đi dạo". Mỗi ngày đổi được 1 nhiệm vụ đấu sang 1 việc chăm (hòm thư ▸ Nhiệm vụ hôm nay ▸ Đổi nhiệm vụ).
 
+## Đời sống của bé (Phase 13)
+
+Thêm lý do để ngắm bé mỗi ngày. Số liệu đầy đủ: `Docs/GDD.md` mục G32–G35.
+
+- **Mong muốn của bé:** thỉnh thoảng (cách nhau 12–25 phút, mỗi ngày tối đa 8 lần) bé nghĩ ra 1 điều, hiện thành **bong bóng suy nghĩ** bên trái đầu bé: hình quả / đồ chơi / bọt xà phòng (muốn tắm) / trái tim (muốn được vuốt ve) / dấu chân (đi dạo) / ngôi sao (làm trò) / trăng khuyết (ngủ trưa) / rương (đào kho báu) / bát món nấu.
+  - Làm đúng trong 20 phút ("hiểu ý bé"): bé vui hẳn + 5 Coin + tình thân. Quá hạn: bong bóng xẹp, bé buồn xíu.
+  - Bong bóng nhấp nháy là sắp hết giờ. Không đoán ra thì xem **sổ tay ▸ Tình thân** (ghi điều bé mong + cách làm).
+  - Mỗi tính cách hay đòi khác nhau: bé hiếu động đòi chơi, bé lười đòi ngủ / ăn, bé nhút nhát đòi được vuốt ve...
+  - Nhiệm vụ ngày có thêm "Hiểu ý bé 2 lần".
+- **Bé nói chuyện:** bong bóng trắng có chữ trên đầu bé — lúc rảnh, khi được chạm, cho ăn, tắm, chơi, nấu món, tặng quà, làm trò, mong muốn... Bé nói theo điều đang cần (đói, buồn ngủ, bẩn...), theo trời (thích hay ghét mưa), theo tính cách và theo tình thân. Bé ngủ thì im.
+- **Nhật ký của bé:** bé tự ghi lại việc hai bạn làm trong ngày. Sang ngày mới, vào vườn (sau khi bé ra chào) sẽ mở **trang nhật ký** bé viết về hôm qua, giọng của bé. Vắng mấy ngày thì có trang "bé chờ bạn". Đọc lại ở **sổ tay ▸ Nhật ký** (giữ 30 trang).
+- **Thời tiết theo ngày:** nắng đẹp / nhiều mây / mưa phùn / mưa rào, cố định theo ngày.
+  - Mây kéo tới thì trời ngả xám, nắng yếu. Mưa có vệt mưa, nước bắn, tiếng mưa rào rào, vũng nước đọng (bé lội qua tóe nước).
+  - **Mưa tự tưới vườn rau** (cả lúc bạn vắng).
+  - Tạnh mưa ban ngày có **cầu vồng** 1 giờ: bé rũ lông rồi ngước nhìn, vui thêm.
+  - Bé thích mưa (hiếu động, tò mò, điềm tĩnh) vui khi trời đổ mưa; bé ghét ướt (kiêu hãnh, nóng nảy, lười biếng) buồn xíu.
+  - Dự báo hôm nay ở sổ tay ▸ Tình thân.
+- **Nấu ăn** (chạm giỏ quả ▸ **Nấu món**): chọn 2 quả trong giỏ → 1 món. 4 loại quả ra **10 món** (cặp nào cũng ra món; món chưa nấu hiện "món mới ???").
+  - Món cất trong **hộp món** (tối đa 5 phần mỗi món). Chạm giỏ ▸ **Hộp món** để cho bé ăn.
+  - Món no + vui hơn quả, vài món tập Sức mạnh / Tốc độ (vd Bánh bí ngô: no căng + Sức mạnh; Sinh tố dâu: vui hẳn).
+  - Mỗi bé có 1 **món khoái** riêng theo tính cách (sổ tay ▸ Sở thích có gợi ý + **sổ công thức** x/10).
+  - Ăn đúng món khoái: bé vui gấp bội + "Phát hiện: bé mê món …!".
+
 ## Thám hiểm = Săn quái rừng (Phase 7.2, kiểu đánh mới từ Phase 9.2)
 
 - **Vào:** chạm **biển gỗ "THÁM HIỂM"** ở góc sau bên trái vườn (cạnh lối đá dẫn ra khe hở hàng rào) ▸ **Săn quái (Thám hiểm)**.
@@ -372,6 +396,7 @@ Tác dụng tính cả lúc tắt app. Quầy hàng ghi tác dụng ngay cạnh 
   - Thám hiểm: xem tổng sao + màn kế; nút **Bản đồ**, **Mở hết (1 sao)**, **Xóa tiến độ**.
   - Việc mỗi ngày: xem ngày, chuỗi, nhiệm vụ, kho báu còn lại; nút **Sang ngày mới**, **Xong hết nhiệm vụ**.
   - Tình thân (Phase 12): xem cấp / điểm / hôm nay, món khoái (đã lộ chưa), số trò, kỷ niệm, lượt đi dạo, sổ hoa. Nút **+30 thân**, **Lên cấp thân**, **Ngày mới (thân)** (bé ra chào + có quà lại), **Thuộc hết trò** (trò đã mở), **Sổ tay bé**, **Đi dạo**.
+  - Đời sống của bé (Phase 13): xem mong muốn đang có (còn mấy phút), trời hôm nay (đang mưa / cầu vồng, độ mây, độ ướt đất), sổ công thức, hộp món, số trang nhật ký. Nút **Bé muốn...** (bé nghĩ ra mong muốn ngay), **Bé nói**, **Viết nhật ký** (viết trang hôm nay ngay để thử thẻ nhật ký), ép trời **Trời thật** / **Nắng** / **Cầu vồng** / **Mây** / **Mưa phùn** / **Mưa rào**, **+1 mỗi món** (vào hộp món), **+3 mỗi quả** (vào giỏ quả).
   - Kinh tế: xem Coin, lượt quảng cáo còn lại, tổng đã nhận / đã tiêu. Nút **+100 Coin** / **-100 Coin** / **Trả lượt QC** / **Mở quầy hàng** / **QC: hết hàng** (giả lập không có quảng cáo).
   - Rank: xem bậc / Elo / mùa. Nút **Thắng PvP giả** / **Thua PvP giả** (đổi Elo như thắng / thua 1 người ngang cơ; thắng +30 Coin). Nút **Đấu trường** mở thẻ đấu trường ngay.
   - Phụ kiện / trang trí: xem đang đeo gì, có mấy món. Nút **Có hết đồ (test)** (có hết, không trừ Coin) và **Đổi phụ kiện** (lần lượt từng món).

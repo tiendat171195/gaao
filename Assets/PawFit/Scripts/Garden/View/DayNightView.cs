@@ -51,6 +51,24 @@ namespace PawFit.Garden.View
         private readonly List<Transform> _stars = new List<Transform>();
         private readonly List<float> _starPhase = new List<float>();
         private readonly List<Lamp> _lamps = new List<Lamp>();
+        private Func<WeatherNow> _weather;
+
+        /// <summary>
+        /// Thời tiết bây giờ (Phase 13.3, App / vườn gắn): có mây / mưa thì nắng yếu, bóng nhạt, trời ngả xám, chim im
+        /// (<see cref="WeatherService.Shade"/>). Gắn xong là đổi ngay, không chuyển dần. null = trời luôn quang.
+        /// </summary>
+        public Func<WeatherNow> Weather
+        {
+            get => _weather;
+            set
+            {
+                _weather = value;
+                if (_cycle == null || _paused) return;
+                _goal = Goal();
+                _shown = _goal.Clone();
+                Apply(_shown);
+            }
+        }
 
         /// <summary>0 = ngày, 1 = đêm hẳn (giá trị đang hiển thị, đã chuyển mượt). Đèn lồng trang trí đọc giá trị này.</summary>
         public float Night => _paused || _shown == null ? 0f : _shown.Night;
@@ -63,7 +81,7 @@ namespace PawFit.Garden.View
             {
                 if (_paused == value || _cycle == null) return;
                 _paused = value;
-                _goal = value ? DayCycle.Sample(_cycle.Config.FixedHour, _cycle.Config) : _cycle.Light;
+                _goal = value ? DayCycle.Sample(_cycle.Config.FixedHour, _cycle.Config) : Goal();   // về vườn: đúng giờ + đúng trời ngay
                 _shown = _goal.Clone();
                 Apply(_shown);
                 UpdateNightBits(0f);
@@ -120,7 +138,7 @@ namespace PawFit.Garden.View
                 if (_sampleIn <= 0f)
                 {
                     _sampleIn = 0.5f;
-                    _goal = _cycle.Light;
+                    _goal = Goal();
                 }
                 _shown.MoveToward(_goal, 1f - Mathf.Exp(-dt / 0.7f));
                 if (_applied == null || Changed(_applied, _shown)) Apply(_shown);   // trời đứng yên thì không ghi lại mỗi frame
@@ -130,6 +148,9 @@ namespace PawFit.Garden.View
         }
 
         // ------------------------------------------------------------------ ánh sáng
+
+        /// <summary>Ánh sáng theo giờ, phủ mây / mưa lên nếu có thời tiết.</summary>
+        private DayLight Goal() => _weather != null ? WeatherService.Shade(_cycle.Light, _weather()) : _cycle.Light;
 
         private static bool Changed(DayLight a, DayLight b) =>
             Mathf.Abs(a.SunIntensity - b.SunIntensity) > 0.002f || Mathf.Abs(a.SunYaw - b.SunYaw) > 0.05f ||

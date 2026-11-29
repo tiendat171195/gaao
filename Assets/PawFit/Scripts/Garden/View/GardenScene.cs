@@ -46,6 +46,7 @@ namespace PawFit.Garden.View
         private GiftBoxView _gift;
         private float _bondCheck = 1.5f, _spontT = 30f, _spontToastAt = -999f;
         private bool _greeting;
+        private GardenLife _life;
 
         /// <summary>Độ Bloom thường ở vườn / lúc đang đấu (Phase 11.2: hiệu ứng chiêu tỏa sáng rõ hơn).</summary>
         private const float GardenBloom = 0.35f, FightBloom = 0.6f;
@@ -63,6 +64,9 @@ namespace PawFit.Garden.View
         private readonly List<IDisposable> _subs = new List<IDisposable>();
 
         public PetController Pet { get; private set; }
+
+        /// <summary>Đời sống của bé (Phase 13): thời tiết, mong muốn, bé nói chuyện. null nếu App không đăng ký các service đó.</summary>
+        public GardenLife Life => _life;
 
         /// <summary>Chạm hình nộm ở sân tập (App mở màn đấu). Tham số = mức 0..2.</summary>
         public Action<int> DummyTapped { get; set; }
@@ -100,6 +104,7 @@ namespace PawFit.Garden.View
             if (_dayNight != null) _dayNight.Paused = paused;   // màn đấu dùng chung đèn: luôn sáng như buổi trưa
             if (_bloom != null) _bloom.intensity.value = paused ? FightBloom : GardenBloom;   // màn đấu / săn quái dùng chung hậu kỳ
             if (_farm != null) _farm.Paused = paused;
+            if (_life != null) _life.Paused = paused;   // mưa / cầu vồng / bong bóng không theo vào màn đấu
             Sfx.Ambience(!paused);
             if (!paused) Sfx.Music(MusicId.Garden);
             else Sfx.Loop(LoopId.Pond, false);
@@ -150,6 +155,11 @@ namespace PawFit.Garden.View
             }
             _bond = s.TryGet(out BondService bond) ? bond : null;   // tình thân + trò (Phase 12)
             _tricks = s.TryGet(out TrickService tricks) ? tricks : null;
+            if (_farm != null)   // bếp nhỏ cạnh giỏ quả (Phase 13.4): nấu 2 quả thành 1 món
+            {
+                _farm.Kitchen = s.TryGet(out KitchenService kitchen) ? kitchen : null;
+                if (_bond != null) _farm.FavoriteDish = () => _bond.DishKnown ? _bond.FavoriteDish : (DishKind?)null;
+            }
             if (_bond != null)   // sổ tay của bé: gốc cây cạnh ổ ngủ, có collider nên dựng trước khi nướng NavMesh
             {
                 _book = PetBookStand.Build(built.Obstacles, () => PetBookTapped?.Invoke());
@@ -211,6 +221,9 @@ namespace PawFit.Garden.View
             _router.DecorTapped = k => _decor.Tap(k);
             if (_farm != null) _router.FarmTapped = i => _farm.Tap(i);
             _router.Tips = s.TryGet(out TipService tips) ? tips : null;
+
+            // đời sống của bé (Phase 13): thời tiết, mong muốn, bé nói chuyện, lội vũng nước
+            _life = GardenLife.Create(transform, s, () => Pet, _dayNight);
 
             _subs.Add(bus.Subscribe<PetDied>(e => StartCoroutine(Farewell(e))));
             _subs.Add(bus.Subscribe<PetCreated>(OnPetCreated));

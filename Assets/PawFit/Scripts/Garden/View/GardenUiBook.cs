@@ -73,6 +73,36 @@ namespace PawFit.Garden.View
         private static readonly Color HeartPink = new Color(0.93f, 0.42f, 0.55f);
 
         /// <summary>
+        /// 1 trang giấy viết tay (Phase 13.2: nhật ký của bé): tiêu đề + dòng phụ (ngày, trời) + đoạn văn dài canh trái.
+        /// Chạm bất kỳ đâu để đóng.
+        /// </summary>
+        public static void ShowPage(string title, string subtitle, string body)
+        {
+            Close();
+            RectTransform dim = Panel(Root, "Page", new Color(0f, 0f, 0f, 0.4f));
+            Sfx.Play(SoundId.UiOpen, 0.3f);
+            Stretch(dim);
+            Button closer = dim.gameObject.AddComponent<Button>();
+            closer.targetGraphic = dim.GetComponent<Image>();
+            closer.onClick.AddListener(Close);
+            RectTransform card = Panel(dim, "Paper", Paper);
+            Place(card, new Vector2(0f, -10f), new Vector2(920f, 1360f));
+            RectTransform margin = Panel(card, "Margin", new Color(0.93f, 0.55f, 0.55f, 0.55f));   // gạch lề đỏ như vở học trò
+            Place(margin, new Vector2(-370f, -60f), new Vector2(4f, 1120f));
+            Label(card, title, 54, FontStyle.Bold, Ink, new Vector2(0f, 600f), new Vector2(860f, 90f));
+            Label(card, subtitle, 34, FontStyle.Italic, new Color(0.5f, 0.4f, 0.36f), new Vector2(0f, 530f), new Vector2(860f, 60f));
+            Text t = Label(card, body, 40, FontStyle.Normal, Ink, new Vector2(30f, -60f), new Vector2(720f, 1040f));
+            t.alignment = TextAnchor.UpperLeft;
+            t.lineSpacing = 1.15f;
+            t.resizeTextForBestFit = true;   // trang dài: chữ nhỏ lại cho vừa trang
+            t.resizeTextMinSize = 28;
+            t.resizeTextMaxSize = 40;
+            Label(card, "(chạm để gấp sổ · đọc lại trong sổ tay ▸ Nhật ký)", 28, FontStyle.Italic, new Color(0.55f, 0.52f, 0.5f),
+                  new Vector2(0f, -630f), new Vector2(860f, 50f));
+            _open = dim.gameObject;
+        }
+
+        /// <summary>
         /// Sổ tay của bé (Phase 12): tiêu đề + dòng phụ + thanh tim, hàng thẻ (Tình thân / Sở thích / Trò / Kỷ niệm / Đi dạo),
         /// danh sách cuộn được của thẻ đang chọn (mỗi dòng có thể có 1 nút), nút Đóng. Chạm thẻ khác = `tabChosen` (bên gọi dựng lại sổ).
         /// </summary>

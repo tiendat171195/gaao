@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G31)
+## 2. Số liệu & giả định (G1–G35)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -661,6 +661,58 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - 6 hoạt cảnh trò cho cả model Gen 1 lẫn thú tạm: ngồi (hạ mông, ngẩng đầu), xoay vòng, nhảy cao (khom lấy đà, há miệng), lăn tròn quanh thân, cúi chào (khuỵu chân trước), nhảy múa (lắc lư, nhún nhảy).
   - Màn đi dạo: cảnh theo nơi (suối nước nóng có vũng nước ấm bốc hơi, hang pha lê có bụi sáng), 10 loài hoa khác màu (2 loài trong hang tự sáng), Coin xoay, chùm quả mọng, túi hạt nảy mầm, ụ đất lấp lánh, bướm vỗ cánh, 5 bạn nhỏ (thỏ tai dài, sóc đuôi xù, vịt con, khỉ tuyết mặt đỏ, đom đóm pha lê tự sáng). Nhặt được thì món đồ bay vào bé + chữ nổi.
   - Mẹo cho người mới: sổ tay (sau mẹo vườn rau), đi dạo (sau mẹo quầy hàng) — trước mọi mẹo đánh nhau.
+
+- **G32 · Bếp nhỏ + món khoái (Phase 13.4, `KitchenService` + `DishBook`).** Bạn góp ý: "làm thêm để nâng cao trải nghiệm nuôi pet".
+  - Nồi nhỏ cạnh giỏ quả (chòi ăn): chạm giỏ ▸ Nấu món ▸ chọn 2 quả trong giỏ. 4 loại quả = 10 cặp = 10 món (cặp nào cũng ra món, không có món hỏng). Món chưa nấu bao giờ thì giấu tên ("món mới ???"), nấu rồi mới vào sổ công thức.
+  - Món cất trong hộp món, tối đa 5 phần mỗi món. Chạm giỏ ▸ Hộp món ▸ chọn món: bé chạy ra giỏ ăn. Ăn món = 1 lần cho ăn (nhiệm vụ cho ăn, điểm chăm sóc), +4 điểm tình thân (nguồn "Món nấu", trần mỗi ngày như các việc khác).
+  - Món mạnh hơn cộng 2 quả ăn riêng khoảng 1,2–1,4 lần, nhiều vui hơn: nấu là đáng công.
+
+    | Món | Công thức | No | Vui | Năng lượng | Điểm tập |
+    |---|---|---|---|---|---|
+    | Sinh tố dâu | Dâu tây + Dâu tây | 22 | 30 | | |
+    | Cà rốt hầm | Cà rốt + Cà rốt | 45 | 6 | 22 | |
+    | Mứt việt quất | Việt quất + Việt quất | 18 | 22 | | Tốc độ 4 |
+    | Bánh bí ngô | Bí ngô + Bí ngô | 70 | 12 | | Sức mạnh 6 |
+    | Salad dâu cà rốt | Dâu tây + Cà rốt | 36 | 20 | 12 | |
+    | Bánh tart dâu việt quất | Dâu tây + Việt quất | 24 | 30 | | Tốc độ 2 |
+    | Chè bí dâu | Dâu tây + Bí ngô | 52 | 24 | | Sức mạnh 2 |
+    | Nước ép cà rốt việt quất | Cà rốt + Việt quất | 26 | 12 | 25 | Tốc độ 2 |
+    | Súp bí ngô cà rốt | Cà rốt + Bí ngô | 62 | 8 | 16 | Sức mạnh 3 |
+    | Bánh bí việt quất | Việt quất + Bí ngô | 52 | 22 | | Sức mạnh 2, Tốc độ 2 |
+
+  - **Món khoái** theo tính cách (seed của bé chọn 1 trong 2 món; Thất thường thì món nào cũng có thể): Điềm tĩnh mứt việt quất / nước ép; Nóng nảy súp bí / tart dâu; Hiếu động sinh tố / tart dâu; Nhút nhát salad / mứt; Kiêu hãnh bánh bí việt quất / bánh bí ngô; Lười biếng bánh bí ngô / cà rốt hầm; Tò mò chè bí dâu / nước ép.
+  - Ăn đúng món khoái: +10 vui + điểm "Món khoái" (5). Lần đầu: "Phát hiện: bé mê món …!" + sổ kỷ niệm. Sổ tay có gợi ý ("bé thèm món có … nấu cùng 1 thứ quả nữa").
+  - Hộp món + sổ công thức thuộc về người chơi (bé mất vẫn giữ, như vườn rau). Sổ kỷ niệm: lần đầu ăn món bạn nấu, phát hiện món khoái.
+- **G33 · Mong muốn của bé (Phase 13.1, `WishService`).** Lý do để ngắm bé và đoán ý.
+  - Vào vườn 3 phút thì bé nghĩ ra điều đầu tiên; sau mỗi điều (làm xong hay hết hạn) nghỉ 12–25 phút. Mỗi điều chờ 20 phút, mỗi ngày tối đa 8 điều. Chỉ nghĩ khi bạn đang mở game; bé ngủ / ốm thì không đòi.
+  - 9 loại, chỉ ra điều làm được ngay: ăn 1 loại quả (có trong giỏ; hay đòi quả khoái), chơi 1 đồ chơi (đã mua), được tắm (sạch dưới 85), được vuốt ve (6 lượt), đi dạo (còn lượt), làm 1 trò (đã thuộc), ngủ trưa (năng lượng dưới 60), đào kho báu (hôm nay còn), ăn món nấu (có món / nấu được). Cơ hội ra: 3 / 3 / 2 / 3 / 2 / 2 / 1,5 / 1,5 / 2.
+  - Hợp tính cách: Hiếu động đòi chơi ×2, đi dạo ×1,5; Lười biếng đòi ngủ ×2,5, ăn ×1,5, đi dạo ×0,6; Tò mò đi dạo / kho báu ×2; Nhút nhát vuốt ve ×2,2; Kiêu hãnh làm trò ×2,2, tắm ×1,4; Nóng nảy chơi / đi dạo ×1,5; Điềm tĩnh tắm / vuốt ve ×1,5.
+  - Làm đúng trong hạn ("hiểu ý bé"): +10 vui + 5 Coin + 4 điểm tình thân. Quá hạn: bé buồn xíu (−3 vui). Sổ kỷ niệm ghi lần đầu, lần thứ 10, 30, 100.
+  - Nhiệm vụ ngày (nhóm chăm bé): "Hiểu ý bé 2 lần" (+20 Coin).
+  - Bé ra mong muốn → bong bóng trên đầu + bé nói; sổ tay ▸ Tình thân ghi điều đang mong + cách làm + còn mấy phút.
+- **G34 · Bé nói chuyện + nhật ký (Phase 13.2, `ChatterService` + `DiaryService`).**
+  - Bé nói 1 câu ngắn (dưới 40 ký tự, gọi tên mình) trong bong bóng: rảnh rỗi mỗi 50–90 giây, chạm bé (35%, cù thì luôn nói), cho ăn, tắm, chơi, nấu món, tặng quà, làm trò, ra chào, sinh nhật, mong muốn mới / hiểu ý / hết hạn. 2 câu cách nhau ít nhất 7 giây (trừ câu quan trọng), không lặp câu vừa nói, bé ngủ thì im.
+  - Chọn câu: điều bé cần nhất trước (ốm, đói, buồn ngủ, bẩn, buồn), rồi điều đang mong (60%), trời mưa (thích / ghét theo tính cách), cầu vồng, buổi tối / sáng sớm, câu theo tính cách, câu theo tình thân (Mới quen / Thân thiết / Thương lắm trở lên).
+  - Nhật ký: bé tự đếm việc trong ngày (bữa ăn, tắm, vuốt ve, ngủ, chơi, quả vườn, món nấu, đi dạo + nơi + bạn mới, trò mới, hiểu ý, quà, kho báu, trận thắng, lên cấp tình thân, sinh nhật, mưa, cầu vồng). Sang ngày mới thì viết 1 trang giọng của bé, mở đầu bằng thời tiết hôm đó, kết theo tính cách. Không làm gì cùng nhau: trang "bé chờ bạn". Vắng từ 2 ngày: thêm 1 trang "bé đợi bạn mấy ngày".
+  - Vào vườn có trang mới: bé ra chào trước, rồi mở trang nhật ký cho bạn đọc. Sổ tay ▸ Nhật ký giữ 30 trang gần nhất. Nhật ký là của riêng từng bé.
+- **G35 · Thời tiết theo ngày (Phase 13.3, `WeatherService`).**
+  - Mỗi ngày 1 kiểu trời, cố định theo (ngày, người chơi): nắng đẹp 45%, nhiều mây 25%, mưa phùn 18%, mưa rào 12%. Mở lại game không đổi được.
+  - Mưa phùn kéo dài 2–5 giờ (nhẹ hạt), mưa rào 1–3 giờ (nặng hạt), bắt đầu trong 7–19 giờ. Mây kéo tới 1 giờ trước cơn mưa, tan dần 30 phút sau khi tạnh.
+  - Tạnh mưa ban ngày (6 giờ 30 – 18 giờ): cầu vồng 1 giờ, bé +5 vui.
+  - Trời đổ mưa: bé thích mưa (Hiếu động, Tò mò, Điềm tĩnh) +6 vui; bé ghét ướt (Kiêu hãnh, Nóng nảy, Lười biếng) −3 vui; Nhút nhát / Thất thường không sao.
+  - **Mưa tưới vườn rau:** đang mưa thì mọi luống ẩm tới 2 giờ sau; mưa lúc bạn vắng thì vào game đất vẫn ẩm tới 2 giờ sau giờ tạnh.
+  - Ánh sáng: mây che bớt nắng (nắng −55%, bóng nhạt −75% khi mây kín), màu trời / sương ngả xám (giữ gần đủ ánh sáng môi trường để mặt bé vẫn rõ), mưa thì hơi xanh lạnh và chim im.
+  - Sổ kỷ niệm: cơn mưa đầu tiên, cầu vồng đầu tiên. Sổ tay ghi dự báo hôm nay ("Mưa phùn từ 14 giờ tới 17 giờ").
+- **Hình (Phase 13.5).**
+  - Bong bóng nói: viên thuốc trắng không nhận ánh sáng (tối / mưa vẫn đọc rõ), chữ đậm tiếng Việt có dấu, tự xuống dòng mỗi 20 ký tự, nảy ra rồi tự tắt (câu dài đứng lâu hơn). Camera ra xa thì bong bóng to theo cho chữ vẫn đọc được.
+  - Bong bóng mong muốn: đám mây suy nghĩ bên trái đầu bé, trong có hình điều bé mong (dâu / cà rốt / việt quất / bí ngô, bóng / cần lông vũ / bong bóng, bọt xà phòng, trái tim, dấu chân, ngôi sao, trăng khuyết + chữ z, rương kho báu, bát món nấu có khói), hình lắc lư nhẹ. Còn dưới 2 phút thì nhấp nháy. Bé đang nói thì thu lại. Làm đúng: phồng lên rồi vỡ, bé mừng rỡ (chờ bé ăn / tắm xong). Quá hạn: xẹp xuống.
+  - Mưa: vệt mưa xiên khắp khung hình (mưa rào dày tới 420 vệt / giây, mưa phùn thưa và nhẹ hạt), vòng nước bắn trên đất / mặt hồ, tiếng mưa rào rào tạo bằng code (giọt lộp độp trên lá). Vũng nước loang dần trên bãi cỏ / lối đi (6 chỗ), tạnh thì khô dần trong 2 giờ. Bé lội qua vũng thì tóe nước + tiếng lép nhép.
+  - Cầu vồng 7 dải màu vắt ngang phía trên vườn, 2 chân tan vào sương, vài đốm lấp lánh. Camera vườn nhìn chếch xuống nên không thấy bầu trời; cầu vồng treo trước camera, đi theo người nhìn như cầu vồng thật. Hiện dần trong 4 giây.
+  - Bé phản ứng: trời đổ mưa thì bé thích mưa tim bay, bé ghét ướt lắc đầu; tạnh mưa bé rũ lông; có cầu vồng bé rũ lông rồi ngước nhìn.
+  - Nồi gang nhỏ cạnh giỏ quả; nấu xong khói thơm bốc lên.
+  - Trang nhật ký: giấy vở có gạch lề đỏ, chữ canh trái, trang dài thì chữ tự nhỏ lại cho vừa.
+  - Sổ tay thêm thẻ Nhật ký (6 thẻ). Sở thích: món khoái + sổ công thức (món chưa nấu hiện "??? = công thức"). Tình thân: điều bé đang mong, số lần hiểu ý, thời tiết hôm nay.
+  - Mẹo cho người mới: bong bóng mong muốn (lần đầu bé có mong muốn), nấu món (giỏ đủ quả, sau mẹo vườn rau). Tự làm trước thì mẹo bỏ qua.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

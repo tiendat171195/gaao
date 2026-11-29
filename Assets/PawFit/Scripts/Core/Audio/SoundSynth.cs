@@ -24,7 +24,7 @@ namespace PawFit.Core.Audio
     }
 
     /// <summary>Tiếng lặp: gió + lá (nền vườn), nước hồ, tắm, thở khi ngủ, gừ gừ khi được vuốt ve, dế kêu ban đêm (Phase 10.1).</summary>
-    public enum LoopId { Wind = 0, Pond = 1, Bath = 2, Sleep = 3, Purr = 4, Crickets = 5 }
+    public enum LoopId { Wind = 0, Pond = 1, Bath = 2, Sleep = 3, Purr = 4, Crickets = 5, Rain = 6 }
 
     public enum MusicId { None = 0, Garden = 1, Battle = 2 }
 
@@ -686,6 +686,7 @@ namespace PawFit.Core.Audio
                 case LoopId.Bath: return Bath();
                 case LoopId.Sleep: return SleepBreath();
                 case LoopId.Crickets: return Crickets();
+                case LoopId.Rain: return Rain();
                 default: return Purr();
             }
         }
@@ -726,6 +727,37 @@ namespace PawFit.Core.Audio
                 }
             }
             return Normalize(SeamFade(b, N(len), N(fade)), 0.55f);
+        }
+
+        /// <summary>Mưa (6 giây, Phase 13.3): tiếng rào rào đều + giọt mưa rơi lộp độp lách tách.</summary>
+        private static float[] Rain()
+        {
+            const float len = 6f, fade = 0.8f;
+            float[] b = Buf(len + fade);
+            var n = new Noise(251u);
+            var lp = new OnePole(5200f);
+            var low = new OnePole(900f);
+            for (int i = 0; i < b.Length; i++)
+            {
+                float t = T(i);
+                float x = n.Next();
+                float hiss = lp.Run(x - low.Run(x));   // bỏ phần trầm: rào rào trong trẻo
+                b[i] = hiss * (0.85f + 0.15f * (float)Math.Sin(TwoPi * t / 3.0)) * 0.9f;
+            }
+            var r = new Noise(257u);
+            for (int k = 0; k < 160; k++)   // giọt mưa rơi trên lá, trên mái chòi
+            {
+                float s = r.Unit() * len, dur = 0.01f + r.Unit() * 0.025f, amp = 0.15f + r.Unit() * 0.35f;
+                var hp = new OnePole(1500f + r.Unit() * 2500f);
+                int i0 = N(s);
+                for (int i = 0; i < N(dur); i++)
+                {
+                    float u = T(i) / dur;
+                    float y = r.Next();
+                    Put(b, i0 + i, (y - hp.Run(y)) * amp * (1f - u) * (1f - u), true);
+                }
+            }
+            return Normalize(SeamFade(b, N(len), N(fade)), 0.5f);
         }
 
         /// <summary>Nước hồ (6 giây): tiếng óc ách thấp + bọt nước lách tách.</summary>

@@ -202,6 +202,7 @@ namespace UnityEngine
         public static int Clamp(int v, int min, int max) => v;
         public static float Sin(float f) => 0f;
         public static float Cos(float f) => 0f;
+        public static float Tan(float f) => 0f;
         public static float Abs(float f) => 0f;
         public static int Abs(int value) => value;
         public static float Ceil(float f) => f;
@@ -675,6 +676,10 @@ namespace UnityEngine.UI
         public HorizontalWrapMode horizontalOverflow { get; set; }
         public VerticalWrapMode verticalOverflow { get; set; }
         public bool supportRichText { get; set; }
+        public float lineSpacing { get; set; }
+        public bool resizeTextForBestFit { get; set; }
+        public int resizeTextMinSize { get; set; }
+        public int resizeTextMaxSize { get; set; }
     }
 
     public class Selectable : Behaviour { public Graphic targetGraphic { get; set; } public bool interactable { get; set; } }

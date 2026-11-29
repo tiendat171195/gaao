@@ -6,7 +6,7 @@ using PawFit.Pet;
 namespace PawFit.Garden
 {
     /// <summary>Các mẹo hướng dẫn (vườn không có nút nên người mới cần được chỉ đúng lúc).</summary>
-    public enum TipId { Move = 0, Pet = 1, Lead = 2, Feed = 3, Bathe = 4, Sleep = 5, Sick = 6, Shop = 7, Training = 8, Arena = 9, Adventure = 10, Dig = 11, Daily = 12, Camera = 13, Night = 14, Farm = 15, Book = 16, Walk = 17 }
+    public enum TipId { Move = 0, Pet = 1, Lead = 2, Feed = 3, Bathe = 4, Sleep = 5, Sick = 6, Shop = 7, Training = 8, Arena = 9, Adventure = 10, Dig = 11, Daily = 12, Camera = 13, Night = 14, Farm = 15, Book = 16, Walk = 17, Wish = 18, Kitchen = 19 }
 
     public sealed class TipConfig
     {
@@ -61,7 +61,7 @@ namespace PawFit.Garden
         private readonly ExpressionConfig _expr;
         private readonly TipConfig _cfg;
         private readonly HashSet<TipId> _doneNow = new HashSet<TipId>();
-        private readonly IDisposable _careSub;
+        private readonly IDisposable _careSub, _cookSub, _wishSub;
         private float _played, _sinceTip;
         private bool _shownAny;
         private TipId? _lastIntro;
@@ -84,6 +84,8 @@ namespace PawFit.Garden
                 else if (e.Kind == CareKind.Pet || e.Kind == CareKind.Wipe) Done(TipId.Pet);
                 else if (e.Kind == CareKind.Sleep) Done(TipId.Sleep);
             });
+            _cookSub = bus.Subscribe<DishCooked>(e => Done(TipId.Kitchen));   // tự nấu được rồi: khỏi chỉ
+            _wishSub = bus.Subscribe<WishFulfilled>(e => Done(TipId.Wish));
         }
 
         public TipConfig Config => _cfg;
@@ -91,7 +93,18 @@ namespace PawFit.Garden
         /// <summary>Vườn đang là đêm không (Phase 10.1, App nối vào DayCycle.IsNight). null = không biết (không hiện mẹo đêm).</summary>
         public Func<bool> IsNight { get; set; }
 
-        public void Dispose() => _careSub?.Dispose();
+        /// <summary>Bé đang có mong muốn (bong bóng trên đầu, Phase 13.1). null = không có tính năng này.</summary>
+        public Func<bool> HasWish { get; set; }
+
+        /// <summary>Giỏ quả đủ quả để nấu 1 món (Phase 13.4). null = không có bếp.</summary>
+        public Func<bool> CanCook { get; set; }
+
+        public void Dispose()
+        {
+            _careSub?.Dispose();
+            _cookSub?.Dispose();
+            _wishSub?.Dispose();
+        }
 
         public bool Seen(TipId id) => _settings.HasSeenTip(Key(id));
 
@@ -144,6 +157,8 @@ namespace PawFit.Garden
             if (!Seen(TipId.Bathe) && n.Hygiene < _expr.DirtyBelowHygiene && !_health.IsIll && !pet.IsSleeping) return TipId.Bathe;
             if (!Seen(TipId.Sleep) && n.Energy < _expr.SleepyBelowEnergy && !pet.IsSleeping) return TipId.Sleep;
             if (!Seen(TipId.Night) && Seen(TipId.Lead) && _played >= _cfg.NightAfterSeconds && IsNight != null && IsNight()) return TipId.Night;
+            if (!Seen(TipId.Wish) && Seen(TipId.Lead) && !pet.IsSleeping && HasWish != null && HasWish()) return TipId.Wish;
+            if (!Seen(TipId.Kitchen) && Seen(TipId.Farm) && CanCook != null && CanCook()) return TipId.Kitchen;
             // khám phá
             if (!Seen(TipId.Camera) && Seen(TipId.Lead) && _played >= _cfg.CameraAfterSeconds) return TipId.Camera;
             if (!Seen(TipId.Dig) && !pet.IsSleeping && _played >= _cfg.DigAfterSeconds) return TipId.Dig;
@@ -188,6 +203,8 @@ namespace PawFit.Garden
                 case TipId.Adventure: return "Biển gỗ góc sau bên trái vườn dẫn ra ngoài: đi dạo thư giãn, hoặc Săn quái rừng (Thám hiểm) gom sao, nhận Coin. Bé lớn lên sẽ đi được xa hơn.";
                 case TipId.Book: return "Cuốn sổ trên gốc cây cạnh ổ ngủ là Sổ tay của bé: tình thân, món khoái, dạy bé làm trò, sổ kỷ niệm. Trái tim trên sổ đập rộn ràng là có điều mới.";
                 case TipId.Walk: return "Muốn chơi nhẹ nhàng? Chạm biển gỗ góc sau bên trái vườn ▸ Đi dạo cùng bé: nhặt hoa, hạt giống, Coin, gặp bạn nhỏ — không có quái.";
+                case TipId.Wish: return "Bong bóng trên đầu bé là điều bé đang mong: ăn quả, chơi đồ chơi, được tắm, được vuốt ve... Làm đúng trước khi bong bóng tan thì bé vui hẳn + Coin. Chưa đoán ra thì xem Sổ tay ▸ Tình thân.";
+                case TipId.Kitchen: return "Giỏ quả có nồi nhỏ: chạm giỏ ▸ Nấu món, chọn 2 quả là ra 1 món (có 10 món). Món no + vui hơn quả, mỗi bé có 1 món khoái riêng.";
                 default: return "";
             }
         }

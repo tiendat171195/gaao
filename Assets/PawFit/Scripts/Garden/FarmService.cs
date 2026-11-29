@@ -416,6 +416,15 @@ namespace PawFit.Garden
             Changed(-1, "DEV: +" + each + " hạt mỗi loại");
         }
 
+        /// <summary>Bảng DEV: mỗi loại quả thêm `each` quả vào giỏ (không quá BasketMaxPerKind) — thử nấu món nhanh.</summary>
+        public void AddFruitForDebug(int each)
+        {
+            FarmData f = Data;
+            if (f == null) return;
+            foreach (CropKind k in Kinds) f.Basket[(int)k] = Math.Min(_cfg.BasketMaxPerKind, f.Basket[(int)k] + each);
+            Changed(-1, "DEV: +" + each + " quả mỗi loại vào giỏ");
+        }
+
         // ------------------------------------------------------------------
 
         /// <summary>Tính lớn từ lần cuối tới `now`: phần thời gian đất còn ẩm lớn nhanh gấp WaterSpeed lần.</summary>

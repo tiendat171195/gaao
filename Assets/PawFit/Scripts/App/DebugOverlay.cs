@@ -96,6 +96,7 @@ namespace PawFit.App
                 DrawHealth();
                 DrawEvolution();
                 DrawBond();
+                DrawLife();
             }
             else DrawEgg();
             DrawEconomy();
@@ -265,6 +266,59 @@ namespace PawFit.App
             if (GUILayout.Button("Sổ tay bé", _button)) SceneFlow.OpenPetBook();
             if (walks != null && GUILayout.Button("Đi dạo", _button)) SceneFlow.EnterWalk(0);
             GUILayout.EndHorizontal();
+        }
+
+        /// <summary>Đời sống của bé (Phase 13): mong muốn, bé nói, nhật ký, thời tiết, bếp.</summary>
+        private void DrawLife()
+        {
+            WishService wishes = S.TryGet(out WishService ws) ? ws : null;
+            WeatherService weather = S.TryGet(out WeatherService we) ? we : null;
+            DiaryService diary = S.TryGet(out DiaryService di) ? di : null;
+            KitchenService kitchen = S.TryGet(out KitchenService ki) ? ki : null;
+            if (wishes == null && weather == null && diary == null && kitchen == null) return;
+            GUILayout.Space(4f);
+            WishState w = wishes?.Current;
+            GUILayout.Label("Mong muốn: " + (w != null ? WishService.Text(w) + $" (còn {wishes.SecondsLeft / 60.0:0.0} phút)" : "không") +
+                            (wishes != null ? $" · hôm nay {wishes.MadeToday} · đã hiểu ý {wishes.DoneTotal}" : ""), _label);
+            if (weather != null)
+            {
+                WeatherNow now = weather.Now;
+                GUILayout.Label($"Trời: {weather.Forecast}{(now.Raining ? " · đang mưa" : "")}{(now.Rainbow ? " · cầu vồng" : "")} · " +
+                                $"mây {now.Cloud01:0.00} · đất ướt {weather.WetnessNow:0.00}{(weather.ForcedForDebug.HasValue ? " (ép)" : "")}", _small);
+            }
+            GUILayout.Label((kitchen != null ? $"Bếp: sổ công thức {kitchen.KnownCount}/{DishBook.Count} · hộp món {kitchen.BoxTotal} phần" : "") +
+                            (diary != null ? $" · nhật ký {diary.Entries.Count} trang{(diary.HasUnread ? " (có trang mới)" : "")}" : ""), _small);
+            GUILayout.BeginHorizontal();
+            if (wishes != null && GUILayout.Button("Bé muốn...", _button) && wishes.WishNowForDebug() == null)
+                GardenUi.Toast("Chưa có điều gì bé làm được ngay");
+            if (GUILayout.Button("Bé nói", _button)) SceneFlow.Garden?.Life?.Say(ChatterCue.Idle, 1f, 0f, true);
+            if (diary != null && GUILayout.Button("Viết nhật ký", _button)) diary.WriteNowForDebug();
+            GUILayout.EndHorizontal();
+            if (weather != null)
+            {
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Trời thật", _button)) Force(weather, null, false);
+                if (GUILayout.Button("Nắng", _button)) Force(weather, WeatherKind.Sunny, false);
+                if (GUILayout.Button("Cầu vồng", _button)) Force(weather, WeatherKind.Sunny, true);
+                GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Mây", _button)) Force(weather, WeatherKind.Cloudy, false);
+                if (GUILayout.Button("Mưa phùn", _button)) Force(weather, WeatherKind.Drizzle, false);
+                if (GUILayout.Button("Mưa rào", _button)) Force(weather, WeatherKind.Showers, false);
+                GUILayout.EndHorizontal();
+            }
+            if (kitchen == null) return;
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("+1 mỗi món", _button)) kitchen.AddDishesForDebug(1);
+            if (S.TryGet(out FarmService farm) && GUILayout.Button("+3 mỗi quả", _button)) farm.AddFruitForDebug(3);
+            GUILayout.EndHorizontal();
+        }
+
+        private static void Force(WeatherService weather, WeatherKind? kind, bool rainbow)
+        {
+            weather.ForcedForDebug = kind;
+            weather.RainbowForDebug = rainbow;
+            weather.Update();   // vườn thấy trời đổi ngay (bé phản ứng, mưa tưới vườn rau)
         }
 
         private void DrawEconomy()
