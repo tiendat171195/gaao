@@ -553,6 +553,10 @@
   - Test: 520 test logic + 8 test máy chủ, đều qua. Compile check 6 chế độ + NetStandard qua, soát API 652 thành viên khớp Unity (thêm `Vector3.Cross`, `Sprite.Create`, `Mathf.FloorToInt`, `Mathf.Approximately`).
   - Chưa làm: 16.3 sân tập dạy chiêu kỹ hơn + sổ chiêu / combo; 16.4 bé tự đánh học né / nhảy, cân bằng, máy chủ.
 
+- **Sửa lỗi mở Unity** (bạn gửi ảnh Console: `PetPhotos.cs` báo `Texture2D` không có `LoadImage` / `EncodeToPNG`):
+  - Nguyên nhân: 2 hàm này là hàm mở rộng trong module có sẵn **Image Conversion**, mà `Packages/manifest.json` của dự án chưa bật module đó (từ Phase 15.4 mới dùng). Đã thêm `com.unity.modules.imageconversion`.
+  - Vì sao trước đó không bắt được: công cụ soát API chỉ kiểm hàm có trong mã nguồn Unity, không kiểm module chứa hàm có bật trong dự án không. `Tools/ApiAudit/api_audit.py` giờ kiểm thêm: API nằm trong `Modules/<Tên>` bật / tắt được thì gói `com.unity.modules.<tên>` phải có trong manifest (thử lại với manifest cũ: báo đúng lỗi này). Hiện code dùng 9 module (ai, animation, audio, imageconversion, imgui, jsonserialize, physics, ui, unitywebrequest), đều đã bật.
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).
@@ -656,6 +660,7 @@
   - Bước này biên dịch luôn test EditMode với **NUnit 3.5.0** (bản Unity Test Framework 1.5 dùng). LogicTests chạy NUnit 3.14 nên không thấy lỗi kiểu `Is.AnyOf` (Unity báo lỗi + vào Safe Mode, đã gặp 1 lần).
 - Compile check nhánh chạy trên điện thoại (thông báo): `dotnet build Tools/UnityCompileCheck "-p:DefineConstants=UNITY_ANDROID%3BPAWFIT_NOTIFICATIONS" -o <thư mục tạm>`. Sau đó build lại thường bằng `--no-incremental`.
   - Phase 14: chạy thêm `UNITY_ANDROID%3BPAWFIT_NOTIFICATIONS%3BPAWFIT_LLM` và `UNITY_IOS%3BPAWFIT_NOTIFICATIONS%3BPAWFIT_LLM` (nhánh có plugin LLMUnity). Chế độ thường đã có `PAWFIT_LLM`. Stub LLMUnity (`LlmUnityStubs.cs`) không phải API Unity nên công cụ soát API không soát; nâng cấp plugin thì soát tay theo mã nguồn LLMUnity.
+- Soát API (`python3 Tools/ApiAudit/api_audit.py Tools/UnityCompileCheck/UnityStubs.cs <UnityCsReference>`, chạy trong thư mục tạm vì script ghi `api_report.txt` ra thư mục đang đứng): mục "VẤN ĐỀ" có dòng `MODULE CHƯA BẬT` = phải thêm gói `com.unity.modules.<tên>` vào `Packages/manifest.json`.
 - Soát API package thông báo:
   - Tải tarball `com.unity.mobile.notifications-2.5.0.tgz` từ download.packages.unity.com (môi trường `gaao` đã mở packages.unity.com + cdn.packages.unity.com), giải nén vào thư mục tạm.
   - Chạy `python3 Tools/ApiAudit/api_audit.py Tools/UnityCompileCheck/UnityStubs.cs <thư mục>/package Unity.Notifications`.

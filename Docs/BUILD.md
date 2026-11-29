@@ -159,6 +159,7 @@ Nên commit + push các file Unity tự sinh sau lần mở đầu (các file `.
 | Game mở rồi tắt ngay | Cắm USB, chạy `"$ADB" logcat -s Unity` (xem bước 7, cách 3), mở game lại, copy các dòng in ra gửi tôi |
 | Console đỏ "You are trying to read Input using the UnityEngine.Input class..." hoặc Player Settings đỏ "Active Input Handling is invalid" | Chạy **PawFit ▸ Setup Project** rồi khởi động lại Unity (Setup đặt lại Input Manager (Old)) |
 | Thú là khối vuông tròn | Model Gen 1 chưa nạp được: trong Unity chuột phải `Assets/PawFit/Resources/Pets/Gen1` ▸ **Reimport**, build lại |
+| Console đỏ `'Texture2D' does not contain a definition for 'LoadImage'` / `'EncodeToPNG'` (`PetPhotos.cs`) | Thiếu module có sẵn **Image Conversion**. Bản code mới đã thêm `com.unity.modules.imageconversion` vào `Packages/manifest.json`: pull code, quay lại Unity chờ nạp gói xong là hết. Tự bật cũng được: **Window ▸ Package Manager ▸ Built-in ▸ Image Conversion ▸ Enable** |
 
 ## 11. Gửi lỗi cho tôi thế nào
 

@@ -9,10 +9,14 @@ Cách chạy (từ gốc repo, cần mạng đọc GitHub):
         https://github.com/Unity-Technologies/unitycsreference /tmp/unitycsreference
     python3 Tools/ApiAudit/api_audit.py Tools/UnityCompileCheck/UnityStubs.cs /tmp/unitycsreference
 "VẤN ĐỀ" rỗng (trừ các kiểu thuộc package) = mọi API engine / editor đều có trong bản Unity đó.
+Kiểm thêm: API nằm trong module có sẵn bật / tắt được (Modules/ImageConversion, Audio, Physics...) thì gói
+com.unity.modules.<tên> phải có trong Packages/manifest.json, không thì Unity báo CS1061 / CS0246 dù code đúng
+(vd Texture2D.LoadImage / EncodeToPNG cần com.unity.modules.imageconversion).
 
 Soát API của 1 package (vd Mobile Notifications 2.5.0, tải từ packages.unity.com) — chỉ namespace đó:
     python3 Tools/ApiAudit/api_audit.py Tools/UnityCompileCheck/UnityStubs.cs <thư mục package> Unity.Notifications
 """
+import json
 import os
 import re
 import sys
@@ -21,6 +25,28 @@ from collections import defaultdict
 STUBS, REF = sys.argv[1], sys.argv[2]
 ONLY_NS = sys.argv[3] if len(sys.argv) > 3 else None   # soát riêng 1 namespace của package
 SKIP_NS = ("UnityEngine.UI", "UnityEngine.EventSystems", "UnityEngine.Rendering.Universal", "UnityEngine.Events", "Unity.Notifications")
+
+# Module có sẵn bật / tắt được trong Package Manager (thư mục Modules/<Tên> của UnityCsReference -> gói com.unity.modules.<tên>)
+TOGGLEABLE = {
+    "accessibility", "ai", "androidjni", "animation", "assetbundle", "audio", "cloth", "director", "imageconversion", "imgui",
+    "jsonserialize", "particlesystem", "physics", "physics2d", "screencapture", "terrain", "terrainphysics", "tilemap", "ui",
+    "uielements", "umbra", "unityanalytics", "unitywebrequest", "unitywebrequestassetbundle", "unitywebrequestaudio",
+    "unitywebrequesttexture", "unitywebrequestwww", "vehicles", "video", "vr", "wind", "xr",
+}
+MANIFEST = os.path.join(os.path.dirname(os.path.abspath(STUBS)), "..", "..", "Packages", "manifest.json")
+ENABLED = set()
+if os.path.exists(MANIFEST):
+    ENABLED = set(json.load(open(MANIFEST, encoding="utf-8")).get("dependencies", {}).keys())
+
+
+def module_of(path):
+    """Gói module bật / tắt được chứa file này (None = lõi engine / editor, luôn có)."""
+    rel = os.path.relpath(path, REF).replace(os.sep, "/")
+    if not rel.startswith("Modules/"):
+        return None
+    name = rel.split("/")[1].lower()
+    return "com.unity.modules." + name if name in TOGGLEABLE else None
+
 
 files_by_type = defaultdict(list)
 texts = {}
@@ -88,6 +114,7 @@ for raw in lines:
 
 report = []
 problems = []
+need = defaultdict(set)   # gói module -> các API code dùng nằm trong module đó
 for (n, t), members in sorted(used.items(), key=lambda kv: ((kv[0][0] or ""), kv[0][1])):
     if n is None:
         continue
@@ -101,15 +128,29 @@ for (n, t), members in sorted(used.items(), key=lambda kv: ((kv[0][0] or ""), kv
         problems.append("KIỂU KHÔNG THẤY trong namespace %s: %s" % (n, t))
         continue
     blob = "\n".join(texts[p] for p in cands)
+    type_mods = {module_of(p) for p in cands}
+    if None not in type_mods and len(type_mods) == 1:   # cả kiểu nằm trong 1 module bật / tắt được
+        need[type_mods.pop()].add("%s.%s" % (n, t))
     for name, stub_line in members:
         pat = re.compile(r'^[^\n]*\bpublic\b[^\n;]*\b' + re.escape(name) + r'\b[^\n]*$', re.M)
         hits = [h.strip() for h in pat.findall(blob)][:2]
+        in_files = [p for p in cands if pat.search(texts[p])]
+        mods = {module_of(p) for p in in_files}
+        if in_files and None not in mods and len(mods) == 1:   # thành viên chỉ có trong 1 module (vd hàm mở rộng ImageConversion)
+            need[mods.pop()].add("%s.%s.%s" % (n, t, name))
         if not hits:   # enum value / thành viên không có chữ public trên cùng dòng (giá trị enum cuối cùng: không có dấu phẩy)
             hits = [h.strip() for h in re.findall(r'^[^\n]*\b' + re.escape(name) + r'\b\s*(?:=|,|\(|;|$)[^\n]*$', blob, re.M)][:1]
         if not hits:
             problems.append("THÀNH VIÊN KHÔNG THẤY: %s.%s.%s   (stub: %s)" % (n, t, name, stub_line[:110]))
         else:
             report.append("%s.%s.%s\n    stub: %s\n    real: %s" % (n, t, name, stub_line[:150], " || ".join(h[:170] for h in hits)))
+
+if ONLY_NS is None:
+    for pkg in sorted(need):
+        if pkg not in ENABLED:
+            problems.append("MODULE CHƯA BẬT trong Packages/manifest.json: %s (code dùng %s)" % (pkg, ", ".join(sorted(need[pkg])[:4])))
+    report.append("== Module có sẵn mà code dùng ==\n" + "\n".join(
+        "%s %s: %s" % ("OK " if pkg in ENABLED else "THIẾU", pkg, ", ".join(sorted(need[pkg])[:6])) for pkg in sorted(need)))
 
 open("api_report.txt", "w").write("\n".join(report))
 print("== VẤN ĐỀ ==")
