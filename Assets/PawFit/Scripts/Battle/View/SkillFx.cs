@@ -16,6 +16,9 @@ namespace PawFit.Battle.View
         Ray, Pillar, Judgement, Heaven,
         Spikes, Hammer, Fortress, Citadel,
         Claw, Clones, BlackHole, Abyss,
+
+        /// <summary>Phase 16: chiêu hệ thứ 2 (Teen) — lốc lửa, xoáy nước, lăng kính, khiên xoay, lốc bóng tối; bổ xuống từ trên cao.</summary>
+        FireTornado, WaterVortex, Prism, SpinShield, ShadowTornado, DiveStrike,
     }
 
     /// <summary>Đòn chạm vào đâu: trúng người / trúng khiên / bị phản đòn.</summary>
@@ -27,9 +30,20 @@ namespace PawFit.Battle.View
         public static SkillLook Of(BattleKit kit, MoveKind move)
         {
             if (move == MoveKind.Quick) return SkillLook.Bite;
-            if (move == MoveKind.Heavy || move == MoveKind.Dive) return SkillLook.Headbutt;
-            bool special = move != MoveKind.Ultimate;   // 3 chiêu hệ (Phase 16): chiêu 1 = dáng nhẹ, chiêu 2 / 3 = dáng mạnh (16.2 vẽ riêng lốc xoáy)
-            bool high = special ? move != MoveKind.Special : kit.UltimateLevel >= 2;
+            if (move == MoveKind.Heavy) return SkillLook.Headbutt;
+            if (move == MoveKind.Dive) return SkillLook.DiveStrike;
+            if (move == MoveKind.Special2)   // Phase 16: chiêu hệ thứ 2 (Teen) — mỗi hệ 1 kiểu xoáy riêng
+                switch (kit.Element)
+                {
+                    case BattleElement.Fire: return SkillLook.FireTornado;
+                    case BattleElement.Water: return SkillLook.WaterVortex;
+                    case BattleElement.Light: return SkillLook.Prism;
+                    case BattleElement.Steel: return SkillLook.SpinShield;
+                    case BattleElement.Shadow: return SkillLook.ShadowTornado;
+                    default: return SkillLook.Spin;
+                }
+            bool special = move != MoveKind.Ultimate;   // chiêu hệ 1 (Child) = dáng nhẹ, chiêu hệ 3 (Adult) = dáng mạnh
+            bool high = special ? move == MoveKind.Special3 : kit.UltimateLevel >= 2;
             switch (kit.Element)
             {
                 case BattleElement.Fire:
@@ -59,6 +73,10 @@ namespace PawFit.Battle.View
                 case SkillLook.Pillar:
                 case SkillLook.Spikes:
                 case SkillLook.Hammer:
+                case SkillLook.FireTornado:
+                case SkillLook.WaterVortex:
+                case SkillLook.Prism:
+                case SkillLook.ShadowTornado:
                     return AttackStyle.Cast;
                 case SkillLook.Meteor:
                 case SkillLook.MeteorRain:
@@ -85,21 +103,25 @@ namespace PawFit.Battle.View
                 case SkillLook.FireBreath:
                 case SkillLook.Meteor:
                 case SkillLook.MeteorRain:
+                case SkillLook.FireTornado:
                     return SoundId.FireRoar;
                 case SkillLook.Bubble:
                 case SkillLook.WaterJet:
                 case SkillLook.Tsunami:
                 case SkillLook.Deluge:
+                case SkillLook.WaterVortex:
                     return SoundId.Splash;
                 case SkillLook.Ray:
                 case SkillLook.Pillar:
                 case SkillLook.Judgement:
                 case SkillLook.Heaven:
+                case SkillLook.Prism:
                     return SoundId.Zap;
                 case SkillLook.Claw:
                 case SkillLook.Clones:
                 case SkillLook.BlackHole:
                 case SkillLook.Abyss:
+                case SkillLook.ShadowTornado:
                     return SoundId.DarkWhoosh;
                 default:
                     return null;
@@ -120,7 +142,15 @@ namespace PawFit.Battle.View
                 case SkillLook.Heaven:
                 case SkillLook.BlackHole:
                 case SkillLook.Abyss:
+                case SkillLook.FireTornado:
+                case SkillLook.DiveStrike:
                     return SoundId.Boom;
+                case SkillLook.WaterVortex:
+                    return SoundId.Splash;
+                case SkillLook.Prism:
+                    return SoundId.Chime;
+                case SkillLook.SpinShield:
+                    return SoundId.Anvil;
                 case SkillLook.Bubble:
                     return SoundId.Pop;
                 case SkillLook.WaterJet:
@@ -152,6 +182,10 @@ namespace PawFit.Battle.View
                 case SkillLook.Pillar: return 0.8f;
                 case SkillLook.Spikes: return 0.45f;
                 case SkillLook.Hammer: return 0.6f;
+                case SkillLook.FireTornado: return 0.45f;
+                case SkillLook.WaterVortex: return 0.4f;
+                case SkillLook.Prism: return 0.7f;
+                case SkillLook.ShadowTornado: return 0.45f;
                 default: return 0.5f;
             }
         }
@@ -220,6 +254,15 @@ namespace PawFit.Battle.View
         private readonly float[] _burnAcc = new float[2], _slowAcc = new float[2], _rageAcc = new float[2], _idleAcc = new float[2], _guardAcc = new float[2];
         private float _floorY;
         private float _clock;
+
+        // trục của camera (cập nhật mỗi frame): vòng tròn / vệt chém vẽ trên mặt màn hình nên nhìn từ góc nào cũng tròn (Phase 16: camera sau lưng bé)
+        private static Vector3 _right = Vector3.right, _up = Vector3.up, _fwd = Vector3.forward;
+
+        /// <summary>Điểm trên vòng (bầu dục rx × ry) nằm trên mặt màn hình, góc a (radian).</summary>
+        private static Vector3 Circle(float a, float rx, float ry) => _right * (Mathf.Cos(a) * rx) + _up * (Mathf.Sin(a) * ry);
+
+        /// <summary>Hướng tiếp tuyến (xoay 90° trên mặt màn hình) của 1 hướng trên mặt màn hình.</summary>
+        private static Vector3 Tangent(Vector3 v) => Vector3.Cross(_fwd, v);
 
         /// <summary>Đòn chạm mạnh (thiên thạch, búa thép...): màn đấu rung camera bấy nhiêu.</summary>
         public Action<float> Shake;
@@ -313,6 +356,78 @@ namespace PawFit.Battle.View
         }
 
         /// <summary>Bóng Tối ẩn mình né hẳn: để lại bóng mờ tím chỗ cũ.</summary>
+        // ---------------- Phase 16: nhảy, đáp, né, né đẹp, phá thế đỡ, đòn có tên
+
+        private Vector3 Feet(FighterRig r) => new Vector3(r.transform.position.x, FloorY + 0.03f, r.transform.position.z);
+
+        /// <summary>Bụi đất bốc lên dưới chân.</summary>
+        private void Dust(Vector3 feet, int count, float spread)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float a = Random.Range(0f, Mathf.PI * 2f);
+                var radial = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                _g.Emit(new Glow
+                {
+                    Pos = feet + radial * 0.15f, Vel = radial * Random.Range(0.8f, 1.6f) * spread + Vector3.up * Random.Range(0.3f, 0.8f),
+                    Color = new Color(0.9f, 0.82f, 0.68f), EndColor = new Color(0.75f, 0.68f, 0.56f), Size = Random.Range(0.14f, 0.24f), EndSize = 0.32f,
+                    Life = 0.45f, Drag = 3f, Opacity = 0.55f,
+                });
+            }
+        }
+
+        /// <summary>Nhảy lên: vòng gió dưới chân + bụi.</summary>
+        public void Jumped(int side)
+        {
+            Vector3 feet = Feet(Rig(side));
+            _g.Ring(feet, GlowFx.Hdr(ElementPalette.Plain.Main, 0.7f), 0.2f, 1.1f, 0.3f, true);
+            Dust(feet, 7, 1f);
+        }
+
+        /// <summary>Chạm đất: hard = bổ xuống tới đất / bị húc kéo xuống — bụi + vòng sóng to hơn.</summary>
+        public void Landed(int side, bool hard)
+        {
+            Vector3 feet = Feet(Rig(side));
+            Dust(feet, hard ? 14 : 6, hard ? 1.6f : 1f);
+            if (hard) _g.Ring(feet, GlowFx.Hdr(PalOf(side).Main, 0.8f), 0.3f, 1.8f, 0.38f, true);
+        }
+
+        /// <summary>Né sang bên: bóng mờ ở chỗ cũ + vệt gió theo hướng lướt.</summary>
+        public void Dodged(int side)
+        {
+            FighterRig r = Rig(side);
+            Afterimage(r.Center, r.Facing, ElementPalette.Plain, 0.8f * r.BodyScale);
+        }
+
+        /// <summary>Né đẹp: lóe vàng + bóng mờ + vòng sáng (đánh trả ngay được).</summary>
+        public void PerfectDodge(int side)
+        {
+            FighterRig r = Rig(side);
+            _g.Twinkle(r.Center + Vector3.up * 0.2f, Gold, 1.4f, 0.45f, 160f);
+            _g.Ring(r.Center, Gold, 0.3f, 1.5f, 0.32f);
+            Afterimage(r.Center, r.Facing, ElementPalette.Rage, 0.95f * r.BodyScale);
+        }
+
+        /// <summary>Thế đỡ bị phá (bổ xuống / Bổ núi): khiên vỡ tung thành mảnh.</summary>
+        public void GuardBroken(int attacker)
+        {
+            int defender = 1 - attacker;
+            ElementPalette pal = GuardPal(defender);
+            Vector3 at = ShieldCenter(defender);
+            _g.Flash(at, GlowFx.Hdr(pal.Core, 0.9f), 0.95f, 0.12f);
+            _g.Burst(at, pal.Core, 18, 5.5f, 0.08f, 0.5f, pal.Edge, 7f, 1.2f, true, GlowShape.Star);
+            _g.Ring(at, pal.Main, 0.6f, 1.6f, 0.25f);
+            Shake?.Invoke(0.08f);
+        }
+
+        /// <summary>Đòn có tên (Sao băng, Phản công...): vòng vàng + sao quanh bên ra đòn.</summary>
+        public void Named(int side)
+        {
+            FighterRig r = Rig(side);
+            _g.Ring(r.Center, Gold, 0.4f, 2f, 0.4f);
+            _g.Burst(r.Center, Gold, 14, 3.5f, 0.07f, 0.5f, GlowFx.Hdr(Gold, 0.4f), -0.5f, 2f, false, GlowShape.Star);
+        }
+
         public void Evaded(int defender)
         {
             FighterRig r = Rig(defender);
@@ -406,6 +521,13 @@ namespace PawFit.Battle.View
             if (_g == null || _session == null) return;
             float dt = Time.deltaTime * Mathf.Max(0f, TimeScale);
             _clock += dt;
+            Camera cam = Camera.main;
+            if (cam != null)
+            {
+                _right = cam.transform.right;
+                _up = cam.transform.up;
+                _fwd = cam.transform.forward;
+            }
             for (int i = _acts.Count - 1; i >= 0; i--)
             {
                 Act a = _acts[i];
@@ -533,7 +655,7 @@ namespace PawFit.Battle.View
                         float a = Random.Range(0f, Mathf.PI * 2f);
                         _g.Emit(new Glow
                         {
-                            Pos = c + new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * (0.6f * s), Vel = new Vector3(0f, Random.Range(0.6f, 1.3f), 0f),
+                            Pos = c + Circle(a, 0.6f * s, 0.6f * s), Vel = new Vector3(0f, Random.Range(0.6f, 1.3f), 0f),
                             Color = pal.Core, EndColor = GlowFx.Hdr(pal.Edge, 0.4f), Size = 0.2f * s, EndSize = 0f, Life = 0.3f, Gravity = -1f, Opacity = pal.Body,
                         });
                     }
@@ -541,14 +663,14 @@ namespace PawFit.Battle.View
                 case BattleElement.Water:   // màn nước: bong bóng trong + giọt nước trượt quanh + đốm sáng
                     _g.Draw(new Glow { Pos = c, Size = 1.32f * s, Color = GlowFx.Hdr(pal.Main, 0.85f * k), Shape = GlowShape.Ring, Opacity = 0.4f * k });
                     _g.Draw(new Glow { Pos = c, Size = 1.2f * s, Color = GlowFx.Hdr(pal.Edge, 0.25f * k), Opacity = 0.22f * k });
-                    _g.Draw(new Glow { Pos = c + new Vector3(-0.25f, 0.28f, -0.05f) * s, Size = 0.28f * s, Color = GlowFx.Hdr(pal.Core, 0.8f * k), Shape = GlowShape.Star });
+                    _g.Draw(new Glow { Pos = c + (_right * -0.25f + _up * 0.28f) * s, Size = 0.28f * s, Color = GlowFx.Hdr(pal.Core, 0.8f * k), Shape = GlowShape.Star });
                     for (int n = Rate(ref _guardAcc[side], 28f, dt); n > 0; n--)
                     {
                         float a = Random.Range(0f, Mathf.PI * 2f);
-                        Vector3 rim = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
+                        Vector3 rim = Circle(a, 1f, 1f);
                         _g.Emit(new Glow
                         {
-                            Pos = c + rim * (0.64f * s), Vel = new Vector3(-rim.y, rim.x, 0f) * 1.4f, Color = pal.Core, EndColor = pal.Main,
+                            Pos = c + rim * (0.64f * s), Vel = Tangent(rim) * 1.4f, Color = pal.Core, EndColor = pal.Main,
                             Size = 0.07f, EndSize = 0.02f, Life = 0.3f,
                         });
                     }
@@ -561,7 +683,7 @@ namespace PawFit.Battle.View
                         float a = _clock * 2.2f + j * 1.047f;
                         _g.Draw(new Glow
                         {
-                            Pos = c + new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * (0.66f * s), Size = 0.22f * s,
+                            Pos = c + Circle(a, 0.66f * s, 0.66f * s), Size = 0.22f * s,
                             Color = GlowFx.Hdr(pal.Core, k), Shape = GlowShape.Star, Angle = _clock * 120f,
                         });
                     }
@@ -685,12 +807,12 @@ namespace PawFit.Battle.View
             for (int i = 0; i < 16; i++)
             {
                 float a = i / 16f * Mathf.PI * 2f;
-                Vector3 p = at + new Vector3(Mathf.Cos(a) * 0.32f, Mathf.Sin(a) * 0.24f, 0f) * scale;
+                Vector3 p = at + Circle(a, 0.32f, 0.24f) * scale;
                 _g.Emit(new Glow { Pos = p, Vel = (p - at) * 0.8f, Color = GlowFx.Hdr(pal.Main, 0.8f), EndColor = GlowFx.Hdr(pal.Edge, 0.3f), Size = 0.26f * scale, EndSize = 0.08f, Life = 0.38f, Drag = 2f, Opacity = pal.Body * 0.8f });
             }
             _g.Emit(new Glow { Pos = at, Color = GlowFx.Hdr(pal.Main, 0.35f), Size = 0.75f * scale, EndSize = 0.9f * scale, Life = 0.35f, Opacity = pal.Body * 0.5f });
             for (int j = -1; j <= 1; j += 2)
-                _g.Emit(new Glow { Pos = at + new Vector3((0.16f + 0.05f * j) * facing, 0.1f, -0.1f) * scale, Color = pal.Core, Size = 0.09f * scale, EndSize = 0.05f, Life = 0.35f });
+                _g.Emit(new Glow { Pos = at + (new Vector3(0.16f * facing, 0.1f, 0f) + _right * (0.06f * j) - _fwd * 0.1f) * scale, Color = pal.Core, Size = 0.09f * scale, EndSize = 0.05f, Life = 0.35f });
         }
 
         /// <summary>Hiệu ứng chạm chung: cắn (2 vệt răng), húc (chớp + sóng đất), xoay (2 vệt chéo), bị đỡ (gợn khiên), bị phản (sao vàng).</summary>
@@ -725,13 +847,13 @@ namespace PawFit.Battle.View
                     break;
                 case SkillLook.Spin:
                     _g.Ring(at, pal.Main, 0.3f, 1.4f, 0.3f);
-                    _g.Beam(at + new Vector3(-0.42f, 0.3f, 0f), at + new Vector3(0.42f, -0.3f, 0f), tint, 0.1f, 0.2f);
-                    _g.Beam(at + new Vector3(-0.42f, -0.3f, 0f), at + new Vector3(0.42f, 0.3f, 0f), tint, 0.1f, 0.2f);
+                    _g.Beam(at - _right * 0.42f + _up * 0.3f, at + _right * 0.42f - _up * 0.3f, tint, 0.1f, 0.2f);
+                    _g.Beam(at - _right * 0.42f - _up * 0.3f, at + _right * 0.42f + _up * 0.3f, tint, 0.1f, 0.2f);
                     _g.Burst(at, tint, 12, 4.5f, 0.05f, 0.35f, pal.Main, 6f, 1.2f, true);
                     break;
                 default:   // cắn: 2 vệt răng trên / dưới khép vào
                 {
-                    Vector3 across = new Vector3(0.28f * f, 0f, 0f);
+                    Vector3 across = _right * (0.28f * f);   // 2 hàm răng khép theo chiều ngang màn hình
                     _g.Beam(at - across + new Vector3(0f, 0.2f, 0f), at + across + new Vector3(0f, 0.08f, 0f), GlowFx.Hdr(tint, 0.9f), 0.08f, 0.15f);
                     _g.Beam(at - across + new Vector3(0f, -0.17f, 0f), at + across + new Vector3(0f, -0.06f, 0f), GlowFx.Hdr(tint, 0.9f), 0.08f, 0.15f);
                     _g.Flash(at, GlowFx.Hdr(tint, 0.6f), crit ? 0.6f : 0.38f, 0.1f);
@@ -775,6 +897,16 @@ namespace PawFit.Battle.View
                 case SkillLook.BlackHole:
                 case SkillLook.Abyss:
                     return new VortexAct();
+                case SkillLook.FireTornado:
+                case SkillLook.WaterVortex:
+                case SkillLook.ShadowTornado:
+                    return new TornadoAct();
+                case SkillLook.Prism:
+                    return new PrismAct();
+                case SkillLook.SpinShield:
+                    return new SpinShieldAct();
+                case SkillLook.DiveStrike:
+                    return new DiveAct();
                 default:   // cắn, húc, xoay, bổ nhào, vuốt bóng, pháo đài thép
                     return new DashAct();
             }
@@ -876,7 +1008,7 @@ namespace PawFit.Battle.View
                                 float a = Fx._clock * 18f + n;
                                 G.Emit(new Glow
                                 {
-                                    Pos = Me.Center + new Vector3(Mathf.Cos(a) * 0.42f, Mathf.Sin(a) * 0.3f, 0f), Color = Pal.Main, EndColor = GlowFx.Hdr(Pal.Edge, 0.4f),
+                                    Pos = Me.Center + Circle(a, 0.42f, 0.3f), Color = Pal.Main, EndColor = GlowFx.Hdr(Pal.Edge, 0.4f),
                                     Size = 0.14f, EndSize = 0f, Life = 0.22f,
                                 });
                             }
@@ -904,7 +1036,7 @@ namespace PawFit.Battle.View
                 if (kind == FxContact.Hit && Look == SkillLook.Claw)   // 3 vệt móng tím song song
                 {
                     float w = crit ? 0.15f : 0.11f;
-                    Vector3 dir = new Vector3(0.6f * F, -0.8f, 0f), n = new Vector3(0.8f, 0.6f * F, 0f) * 0.14f;
+                    Vector3 dir = _right * (0.6f * F) - _up * 0.8f, n = (_right * 0.8f + _up * (0.6f * F)) * 0.14f;
                     for (int k = -1; k <= 1; k++)
                     {
                         Vector3 o = n * k;
@@ -1589,6 +1721,224 @@ namespace PawFit.Battle.View
         }
 
         /// <summary>Hố đen / vực thẳm: quả cầu đen hiện trên đầu đối thủ, xoáy tím hút ánh sáng + Nộ vào, rồi sụp nổ.</summary>
+        /// <summary>
+        /// Lốc lửa / xoáy nước / lốc bóng tối (Phase 16): xoáy nhỏ tụ trước mặt, cơn lốc chạy dọc sân tới cuốn lấy đối thủ,
+        /// xoay đủ các đòn rồi tan. Vòng xoáy nằm ngang quanh trục đứng nên nhìn từ sau lưng bé vẫn thấy rõ.
+        /// </summary>
+        private sealed class TornadoAct : Act
+        {
+            private float _release, _acc;
+            private Vector3 _base;
+
+            private float Height => Look == SkillLook.WaterVortex ? 1.2f : 1.55f;
+
+            private Vector3 Ground(Vector3 p) => new Vector3(p.x, Fx.FloorY, p.z);
+
+            public override void Begin()
+            {
+                _release = SkillLooks.ReleaseOf(Look);
+                _base = Ground(Me.transform.position + new Vector3(0.45f * F * Me.BodyScale, 0f, 0f));
+                MaxLife = Windup + Hits * Mathf.Max(0.05f, Gap) + 1.5f;
+            }
+
+            public override Vector3 Origin() => _base + Vector3.up * 0.5f;
+
+            public override void Tick(float dt)
+            {
+                float p = P, grow;
+                Vector3 start = Ground(Me.transform.position + new Vector3(0.45f * F * Me.BodyScale, 0f, 0f));
+                Vector3 end = Ground(Foe.transform.position);
+                if (p < _release)   // tụ xoáy nhỏ trước mặt
+                {
+                    _base = start;
+                    grow = 0.25f + 0.45f * (p / _release);
+                }
+                else if (!Landed)   // chạy tới đối thủ
+                {
+                    float q = Mathf.Clamp01((p - _release) / (1f - _release));
+                    _base = Vector3.Lerp(start, end, Smooth(q));
+                    grow = 0.7f + 0.3f * q;
+                }
+                else   // đang cuốn đối thủ (các đòn sau) rồi tan dần
+                {
+                    _base = Vector3.Lerp(_base, end, Mathf.Clamp01(dt * 10f));
+                    grow = EndIn >= 0f ? Mathf.Clamp01(EndIn / 0.35f) : 1f;
+                }
+                Funnel(grow, dt);
+            }
+
+            /// <summary>Phễu xoáy: các vòng hạt xoay quanh trục đứng, rộng dần lên trên + hạt bị cuốn bay lên.</summary>
+            private void Funnel(float grow, float dt)
+            {
+                float h = Height * grow;
+                if (h < 0.05f) return;
+                const int rings = 7;
+                float spin = Look == SkillLook.ShadowTornado ? -14f : 16f;
+                for (int i = 0; i < rings; i++)
+                {
+                    float k = i / (float)(rings - 1);
+                    float y = h * k, r = (0.1f + 0.34f * k) * grow;
+                    float a = T * spin + i * 0.9f;
+                    for (int j = 0; j < 3; j++)
+                    {
+                        float b = a + j * 2.094f;
+                        Vector3 at = _base + new Vector3(Mathf.Cos(b) * r, y, Mathf.Sin(b) * r);
+                        G.Draw(new Glow { Pos = at, Size = 0.15f + 0.07f * i, Color = j == 0 ? Pal.Core : Pal.Main, Opacity = Pal.Body * 0.75f });
+                    }
+                }
+                G.Draw(new Glow
+                {
+                    Pos = _base + Vector3.up * (h * 0.5f), Axis = Vector3.up * h, Size = 0.6f * grow, Color = GlowFx.Hdr(Pal.Main, 0.45f),
+                    Shape = GlowShape.Streak, Facing = GlowFacing.Axis, Opacity = Pal.Body * 0.35f,
+                });
+                for (int n = Rate(ref _acc, 70f * grow, dt); n > 0; n--)
+                {
+                    float b = Random.Range(0f, Mathf.PI * 2f), r = Random.Range(0.1f, 0.45f) * grow;
+                    var radial = new Vector3(Mathf.Cos(b), 0f, Mathf.Sin(b));
+                    G.Emit(new Glow
+                    {
+                        Pos = _base + radial * r + Vector3.up * Random.Range(0f, h * 0.4f),
+                        Vel = Vector3.Cross(Vector3.up, radial) * (spin > 0f ? 2.6f : -2.6f) + Vector3.up * Random.Range(1.2f, 2.4f),
+                        Color = Random.value < 0.3f ? Pal.Core : Pal.Main, EndColor = GlowFx.Hdr(Pal.Edge, 0.4f),
+                        Size = Random.Range(0.08f, 0.16f), EndSize = 0f, Life = 0.45f, Drag = 0.5f, Opacity = Pal.Body,
+                    });
+                }
+                G.Draw(new Glow
+                {
+                    Pos = _base + Vector3.up * 0.03f, Size = 0.95f * grow, Color = GlowFx.Hdr(Pal.Main, 0.6f), Shape = GlowShape.Ring,
+                    Facing = GlowFacing.Ground, Angle = T * 200f, Opacity = 0.35f,
+                });
+            }
+
+            public override void Impact(FxContact kind, int index, bool crit)
+            {
+                Landed = true;
+                Vector3 at = kind == FxContact.Hit ? Foe.Center : Fx.Front(1 - Side);
+                G.Flash(at, GlowFx.Hdr(Pal.Core, 0.8f), index == 0 ? 0.8f : 0.45f, 0.1f);
+                G.Burst(at, Pal.Main, index == 0 ? 14 : 7, 3.5f, 0.06f, 0.35f, Pal.Edge, -1.5f, 2f, true);
+                if (crit) G.Twinkle(at, Gold, 1f, 0.3f);
+                if (kind == FxContact.Parried) StopIn(0.2f);
+                Finish(index, 0.35f);
+            }
+        }
+
+        /// <summary>Lăng kính (Ánh Sáng, Phase 16): tam giác sáng xoay trước mặt, mỗi đòn 1 tia màu khác bắn tới.</summary>
+        private sealed class PrismAct : Act
+        {
+            private float _release, _acc;
+
+            private Vector3 Prism => Me.Center + new Vector3(0.35f * F * Me.BodyScale, 0.25f, 0f);
+
+            public override void Begin() => _release = SkillLooks.ReleaseOf(Look);
+
+            public override Vector3 Origin() => Prism;
+
+            public override void Tick(float dt)
+            {
+                float p = P, c = Mathf.Clamp01(p / _release);
+                if (EndIn >= 0f) c *= Mathf.Clamp01(EndIn / 0.25f);
+                Vector3 at = Prism;
+                for (int j = 0; j < 3; j++)
+                {
+                    float a = T * 6f + j * 2.094f;
+                    G.Draw(new Glow { Pos = at + Circle(a, 0.22f * c, 0.22f * c), Size = 0.16f * c + 0.04f, Color = Pal.Core, Shape = GlowShape.Star, Angle = T * 180f });
+                }
+                G.Draw(new Glow { Pos = at, Size = 0.5f * c, Color = GlowFx.Hdr(Pal.Main, 0.6f), Opacity = 0.4f });
+                if (p < _release) Gather(at, Pal, 40f, 0.5f, dt, ref _acc);
+                else if (!Landed)   // tia mảnh vươn dần tới đối thủ
+                {
+                    Vector3 to = Vector3.Lerp(at, Foe.Center, Mathf.Clamp01((p - _release) / (1f - _release)));
+                    G.Draw(new Glow { Pos = (at + to) * 0.5f, Axis = to - at, Size = 0.06f, Color = Pal.Core, Shape = GlowShape.Streak, Facing = GlowFacing.Axis });
+                }
+            }
+
+            public override void Impact(FxContact kind, int index, bool crit)
+            {
+                Landed = true;
+                Vector3 to = kind == FxContact.Hit ? Foe.Center + Jitter(0.1f) : Fx.Front(1 - Side);
+                Color col = index % 3 == 0 ? Pal.Core : index % 3 == 1 ? Pal.Main : GlowFx.Hdr(Pal.Edge, 1.3f);
+                G.Beam(Prism, to, col, 0.16f, 0.22f, 0.02f);
+                G.Beam(Prism, to, Pal.Core, 0.05f, 0.18f);
+                G.Flash(to, GlowFx.Hdr(col, 0.8f), 0.55f, 0.1f);
+                G.Burst(to, col, 8, 3.5f, 0.05f, 0.3f, Pal.Edge, 0f, 3f, true, GlowShape.Star);
+                if (crit) G.Twinkle(to, Gold, 1f, 0.3f);
+                if (kind == FxContact.Parried) StopIn(0.2f);
+                Finish(index, 0.25f);
+            }
+        }
+
+        /// <summary>Khiên xoay (Thép, Phase 16): 4 tấm khiên quay quanh người khi bé xoay tròn lao tới, chạm thì tóe lửa thép.</summary>
+        private sealed class SpinShieldAct : Act
+        {
+            private float _acc;
+
+            public override Vector3 Origin() => Me.Center;
+
+            public override void Tick(float dt)
+            {
+                if (Landed) return;
+                float r = (0.45f + 0.1f * P) * Me.BodyScale;
+                for (int j = 0; j < 4; j++)
+                {
+                    float a = T * 14f + j * 1.571f;
+                    Vector3 at = Me.Center + new Vector3(Mathf.Cos(a) * r, 0.05f * Mathf.Sin(a * 2f), Mathf.Sin(a) * r);
+                    G.Draw(new Glow { Pos = at, Size = 0.26f, Color = GlowFx.Hdr(Pal.Main, 0.9f), Shape = GlowShape.Star, Angle = T * 400f + j * 45f });
+                    G.Draw(new Glow { Pos = at, Size = 0.12f, Color = Pal.Core });
+                }
+                for (int n = Rate(ref _acc, 40f, dt); n > 0; n--)
+                    G.Emit(new Glow { Pos = Me.Center + Jitter(0.3f), Vel = Jitter(1f), Color = Pal.Core, EndColor = Pal.Edge, Size = 0.05f, EndSize = 0f, Life = 0.2f });
+            }
+
+            public override void Impact(FxContact kind, int index, bool crit)
+            {
+                Landed = true;
+                Vector3 at = Fx.ContactPoint(Side, kind);
+                if (kind == FxContact.Hit)
+                {
+                    G.Flash(at, GlowFx.Hdr(Pal.Core, 0.9f), 0.8f, 0.12f);
+                    G.Ring(at, Pal.Main, 0.3f, 1.5f, 0.3f);
+                    G.Burst(at, Pal.Core, 16, 5.5f, 0.05f, 0.4f, Pal.Edge, 6f, 1.2f, true);
+                    if (crit) G.Twinkle(at, Gold, 1f, 0.3f);
+                    Fx.Shake?.Invoke(0.07f);
+                }
+                else Fx.GenericImpact(Side, SkillLook.Headbutt, kind, crit, Pal);
+                Finish(index);
+            }
+        }
+
+        /// <summary>Bổ xuống (Phase 16): vệt sáng theo thân lao từ trên cao, chạm thì nổ + sóng đất.</summary>
+        private sealed class DiveAct : Act
+        {
+            private float _acc;
+
+            public override Vector3 Origin() => Me.Center;
+
+            public override void Tick(float dt)
+            {
+                if (Landed) return;
+                for (int n = Rate(ref _acc, 90f, dt); n > 0; n--)
+                    G.Emit(new Glow
+                    {
+                        Pos = Me.Center + Jitter(0.15f), Vel = Vector3.up * 1.5f, Color = GlowFx.Hdr(Pal.Main, 0.7f), EndColor = GlowFx.Hdr(Pal.Edge, 0.2f),
+                        Size = 0.3f, EndSize = 0f, Life = 0.22f, Opacity = Pal.Body * 0.7f,
+                    });
+            }
+
+            public override void Impact(FxContact kind, int index, bool crit)
+            {
+                Landed = true;
+                Vector3 at = Fx.ContactPoint(Side, kind);
+                if (kind == FxContact.Hit)
+                {
+                    Fx.Explode(at, Pal, 1.1f, true);
+                    Fx.Shake?.Invoke(0.09f);
+                    if (crit) G.Twinkle(at, Gold, 1f, 0.3f);
+                }
+                else Fx.GenericImpact(Side, SkillLook.Headbutt, kind, crit, Pal);
+                Finish(index);
+            }
+        }
+
         private sealed class VortexAct : Act
         {
             private Transform _core;
@@ -1635,10 +1985,10 @@ namespace PawFit.Battle.View
                 for (int n = Rate(ref _acc2, 90f, dt); n > 0; n--)   // xoáy hút vào
                 {
                     float a = Random.Range(0f, Mathf.PI * 2f), r = _radius * Random.Range(2.2f, 3.4f);
-                    Vector3 radial = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
+                    Vector3 radial = Circle(a, 1f, 1f);
                     G.Emit(new Glow
                     {
-                        Pos = hole + radial * r, Vel = new Vector3(-radial.y, radial.x, 0f) * 3.4f - radial * (r / 0.32f),
+                        Pos = hole + radial * r, Vel = Tangent(radial) * 3.4f - radial * (r / 0.32f),
                         Color = Random.value < 0.3f ? Pal.Edge : Pal.Main, EndColor = Pal.Core, Size = 0.1f, EndSize = 0.02f, Life = 0.32f, Opacity = 0.4f,
                     });
                 }

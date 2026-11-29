@@ -12,7 +12,9 @@ namespace PawFit.Battle.View
     /// Thân 1 bên trong trận (thú hoặc hình nộm). Vuốt xong là chuyển động NGAY: nhún lấy đà rồi lao / nhảy / xoay tới,
     /// tới sát đối thủ đúng lúc đòn trúng (hết thời gian vung đòn), rồi lùi về. Chiêu từ xa (cầu lửa, tia sáng...) thì
     /// ngả người lấy đà rồi hất tới đúng lúc phóng; Tuyệt chiêu từ xa thì bay lên tụ lực. Giật lùi khi trúng đòn, thủ thế khi đỡ,
-    /// choáng khi bị phản đòn / cắt đòn, ngã khi bị hạ. Khiên, vầng Nộ, lửa cháy... vẽ ở SkillFx. Chỉ là hình — luật nằm ở BattleSimulation.
+    /// choáng khi bị phản đòn / cắt đòn, ngã khi bị hạ. Phase 16: nhảy vòng cung, bổ xuống từ trên cao, né lướt sang bên
+    /// (nghiêng người theo), bị húc kéo rơi xuống, thu mình gồng lực khi bạn giữ ngón tay.
+    /// Khiên, vầng Nộ, lửa cháy... vẽ ở SkillFx. Chỉ là hình — luật nằm ở BattleSimulation.
     /// </summary>
     public sealed class FighterRig : MonoBehaviour
     {
@@ -44,6 +46,13 @@ namespace PawFit.Battle.View
         private bool _down;
         private float _downT;
 
+        // Phase 16: nhảy / rơi / né / gồng lực (chạy theo sự kiện của trận, nhanh chậm theo Speed)
+        private const float JumpHeight = 0.95f, DodgeReach = 0.75f;
+        private float _jumpT = -1f, _jumpDur = 0.6f, _fallT = -1f, _fallFrom, _diveFrom;
+        private float _dodgeT = -1f, _dodgeDur = 0.32f;
+        private int _dodgeDir = 1;
+        private float _charge;
+
         public IPetAvatar Avatar => _avatar;
 
         /// <summary>Điểm giữa người (để đặt hiệu ứng).</summary>
@@ -67,6 +76,12 @@ namespace PawFit.Battle.View
 
         /// <summary>Đang thủ thế (vuốt xuống) — 0..1 theo nhịp khiên.</summary>
         public float GuardAmount { get; private set; }
+
+        /// <summary>Đang ở trên cao bao nhiêu mét (nhảy / bổ xuống) — camera nâng theo.</summary>
+        public float AirHeight { get; private set; }
+
+        /// <summary>Đang lướt sang bên bao nhiêu mét vì né (+ = sang phải của thân này).</summary>
+        public float DodgeOffset { get; private set; }
 
         /// <summary>
         /// Tốc độ trận so với giờ thật (Mode Huấn luyện chạy 0,75×, slow-mo 0,3×): động tác ra đòn chạy theo
@@ -100,8 +115,50 @@ namespace PawFit.Battle.View
             _release = Mathf.Clamp(release, 0.1f, 0.95f);
             _recT = -1f;
             _squash = move == MoveKind.Quick ? 0.14f : 0.22f;   // nhún lấy đà
+            _charge = 0f;
+            if (move == MoveKind.Dive)   // bổ xuống: lao từ độ cao đang có, thôi vòng cung nhảy
+            {
+                _diveFrom = AirHeight;
+                _jumpT = _fallT = -1f;
+                _squash = -0.08f;
+            }
             if (move == MoveKind.Ultimate || style == AttackStyle.Cast) _avatar?.PlayCry();   // há miệng phun / gầm lên
         }
+
+        /// <summary>Nhảy lên (Jumped): bay vòng cung trong `seconds` giây của trận rồi tự đáp (Landed tới sớm thì đáp ngay).</summary>
+        public void Jump(float seconds)
+        {
+            _jumpT = 0f;
+            _jumpDur = Mathf.Max(0.1f, seconds);
+            _fallT = -1f;
+            _squash = 0.2f;   // nhún lấy đà
+            _charge = 0f;
+            _avatar?.PlayHop();
+        }
+
+        /// <summary>Chạm đất (Landed). hard = bổ xuống tới đất / bị húc kéo xuống: bẹp mạnh hơn. Còn trên cao thì rơi nhanh xuống.</summary>
+        public void Land(bool hard)
+        {
+            if (AirHeight > 0.02f && !(_atkT >= 0f && _atkMove == MoveKind.Dive))
+            {
+                _fallFrom = AirHeight;
+                _fallT = 0f;
+            }
+            _jumpT = -1f;
+            _squash = Mathf.Max(_squash, hard ? 0.3f : 0.16f);
+        }
+
+        /// <summary>Né sang bên (Dodged): dir +1 = sang phải của thân này. Lướt ra rồi về trong `seconds` giây của trận.</summary>
+        public void Dodge(int dir, float seconds)
+        {
+            _dodgeT = 0f;
+            _dodgeDur = Mathf.Max(0.1f, seconds);
+            _dodgeDir = dir < 0 ? -1 : 1;
+            _guardT = -1f;
+        }
+
+        /// <summary>Bạn đang giữ ngón tay gồng lực (0..1, chỉ thú mình): thu mình lại, gần đủ lực thì rung nhẹ.</summary>
+        public void SetCharge(float k) => _charge = Mathf.Clamp01(k);
 
         /// <summary>PvP qua máy chủ: vừa vuốt xong là nhún ngay trên máy mình, trong lúc chờ máy chủ chốt nét (đỡ cảm giác trễ mạng).</summary>
         public void Anticipate()
@@ -149,6 +206,8 @@ namespace PawFit.Battle.View
         {
             _down = true;
             _downT = 0f;
+            Land(true);
+            _charge = 0f;
             RageAura = false;
             CancelAttack();
             if (_avatar != null)
@@ -239,10 +298,19 @@ namespace PawFit.Battle.View
                     }
                     break;
                 case MoveKind.Special:   // vừa xoay 1 vòng vừa lao tới
+                case MoveKind.Special2:
+                case MoveKind.Special3:
                     off = new Vector3(0.8f * EaseOut(p) * f, Mathf.Sin(p * Mathf.PI) * 0.12f, 0f);
                     lean = 10f * p;
-                    yaw = 360f * EaseInOut(p);
+                    yaw = (_atkMove == MoveKind.Special2 ? 720f : 360f) * EaseInOut(p);   // chiêu lốc xoáy: xoay 2 vòng
                     break;
+                case MoveKind.Dive:   // bổ xuống: lao chéo từ trên cao xuống đầu đối thủ, nhanh dần
+                {
+                    float q = p * p;
+                    off = new Vector3(0.85f * q * f, _diveFrom * (1f - q) + 0.15f * Mathf.Sin(p * Mathf.PI), 0f);
+                    lean = 38f * p;
+                    break;
+                }
                 default:   // Tuyệt chiêu: bay lên tụ lực (rung) rồi lao bổ xuống đối thủ
                     if (p < 0.6f)
                     {
@@ -305,6 +373,53 @@ namespace PawFit.Battle.View
                 lean -= Mathf.Sin(t * Mathf.PI) * 12f * _flinchPower;
                 if (_flinchT >= 1f) _flinchT = -1f;
             }
+            // Phase 16: nhảy vòng cung / rơi xuống / né lướt sang bên
+            float air = 0f, roll = 0f;
+            float speed = Mathf.Max(0.05f, Speed);
+            if (_jumpT >= 0f)
+            {
+                _jumpT += dt * speed / _jumpDur;
+                float u = Mathf.Clamp01(_jumpT);
+                air = JumpHeight * BodyScale * 4f * u * (1f - u);
+                lean += Mathf.Lerp(-10f, 12f, u);   // ngả ra sau lúc bay lên, chúi tới lúc xuống
+                _squash = Mathf.Min(_squash, -0.05f * Mathf.Sin(u * Mathf.PI));   // duỗi người trên không
+                if (_jumpT >= 1f)
+                {
+                    _jumpT = -1f;
+                    air = 0f;
+                }
+            }
+            else if (_fallT >= 0f)
+            {
+                _fallT += dt * speed / 0.14f;
+                float u = Mathf.Clamp01(_fallT);
+                air = _fallFrom * (1f - u * u);
+                if (_fallT >= 1f) _fallT = -1f;
+            }
+            offset.y += air;
+            AirHeight = air + (_atkT >= 0f && _atkMove == MoveKind.Dive ? Mathf.Max(0f, _atkOffset.y) : 0f);
+            float side = 0f;
+            if (_dodgeT >= 0f)
+            {
+                _dodgeT += dt * speed / _dodgeDur;
+                float u = Mathf.Clamp01(_dodgeT);
+                side = Mathf.Sin(u * Mathf.PI) * DodgeReach * BodyScale;
+                if (_dodgeT >= 1f)
+                {
+                    _dodgeT = -1f;
+                    side = 0f;
+                }
+            }
+            DodgeOffset = side * _dodgeDir;
+            float zDir = -_dodgeDir * _facing;   // bên phải của thân này = Cross(lên, hướng nhìn) = trục z ngược hướng nhìn
+            offset.z += zDir * side;
+            roll = zDir * 20f * (side / (DodgeReach * BodyScale));   // nghiêng người theo hướng lướt
+            if (_charge > 0f && _atkT < 0f)   // gồng lực: thu mình, gần đủ thì rung
+            {
+                _squash = Mathf.Max(_squash, 0.16f * _charge);
+                lean -= 8f * _charge;
+                if (_charge > 0.85f) offset.x += Mathf.Sin(Time.unscaledTime * 70f) * 0.012f;
+            }
             float wobble = 0f;
             if (_dizzyT >= 0f)  // choáng: lắc lư
             {
@@ -332,7 +447,7 @@ namespace PawFit.Battle.View
             if (_atkT >= 0f && _atkT > 0.3f) _squash = Mathf.Min(_squash, -0.06f);   // đang lao: vươn dài ra
             _body.localScale = Vector3.Scale(_bodyScale, new Vector3(1f + _squash * 0.5f, 1f - _squash, 1f + _squash * 0.5f));
             transform.localPosition = _home + offset;
-            _body.localRotation = Quaternion.Euler(wobble, yaw, lean * _facing * -1f);
+            _body.localRotation = Quaternion.Euler(wobble + roll, yaw, lean * _facing * -1f);
             if (_arms != null)   // hình nộm vung tay khi đánh
                 for (int i = 0; i < _arms.Length; i++)
                     _arms[i].localRotation = Quaternion.Euler(0f, 0f, (i == 0 ? 1f : -1f) * (30f + Mathf.Max(0f, lean) * 3f));
@@ -383,6 +498,10 @@ namespace PawFit.Battle.View
         private TextMesh _text;
         private Vector3 _textStart;
 
+        /// <summary>Quay mặt về camera (chữ, vòng, vệt chém) — màn đấu dọc nhìn từ sau lưng bé, màn săn nhìn từ trên.</summary>
+        private bool _face;
+        private float _spin;
+
         public static void Spark(Transform parent, Vector3 at, Color color, int count, float speed = 2.2f)
         {
             var fx = new GameObject("Spark").AddComponent<FxBurst>();
@@ -404,6 +523,7 @@ namespace PawFit.Battle.View
             fx.transform.position = at;
             fx._ring = Prim.Make(PrimitiveType.Sphere, fx.transform, Vector3.zero, Vector3.zero, color, smoothness: 0.9f).transform;
             fx._life = 0.4f;
+            fx.FaceCamera(0f);
         }
 
         /// <summary>Vệt chém: vạch sáng vụt dài ra rồi mảnh dần (nghiêng `angleDeg` độ trên mặt màn hình).</summary>
@@ -416,6 +536,7 @@ namespace PawFit.Battle.View
             fx._slashLen = length;
             fx._slashWidth = width;
             fx._life = 0.24f;
+            fx.FaceCamera(angleDeg);
         }
 
         public static void Popup(Transform parent, Vector3 at, string text, Color color, float height = 0.22f)
@@ -426,6 +547,15 @@ namespace PawFit.Battle.View
             fx._text = Garden.View.MemorialView.Text3D(fx.transform, Vector3.zero, text, height, color, FontStyle.Bold);
             fx._textStart = fx._text.transform.localPosition;
             fx._life = 0.9f;
+            fx.FaceCamera(0f);
+        }
+
+        private void FaceCamera(float spin)
+        {
+            _face = true;
+            _spin = spin;
+            Camera cam = Camera.main;
+            if (cam != null) transform.rotation = cam.transform.rotation * Quaternion.Euler(0f, 0f, spin);
         }
 
         private void Update()
@@ -433,6 +563,11 @@ namespace PawFit.Battle.View
             float dt = Time.deltaTime;
             _t += dt;
             float k = Mathf.Clamp01(_t / _life);
+            if (_face)
+            {
+                Camera cam = Camera.main;
+                if (cam != null) transform.rotation = cam.transform.rotation * Quaternion.Euler(0f, 0f, _spin);
+            }
             for (int i = 0; i < _bits.Count; i++)
             {
                 _vel[i] += Vector3.up * (-5f * dt);

@@ -545,6 +545,14 @@
   - Màn đấu ngang cũ: hiện chữ "Nhảy! / Né! / Trượt! / Né đẹp! / Phá thế đỡ!" + tên đòn có tên khi đối thủ dùng đòn mới (màn dọc 3D thay ở 16.2).
   - Test: 520 test logic (thêm 22: nhảy, húc đón, bổ xuống, Sao băng, né đẹp + Phản công, né sớm / muộn, không né được Tuyệt chiêu / Xoáy nước, Bổ núi, Liên hoàn trảo, vẽ chiêu lúc nhảy, chiêu bắt trên không, mở chiêu theo giai đoạn, bot dùng đòn mới + đấu lại ra đúng, hình nộm không né, mặt nạ 7 bit, nhận chạm / giữ / vuốt / 20 hình × nhiều kiểu vẽ / nguệch ngoạc) + 8 test máy chủ, đều qua. Compile check 6 chế độ + NetStandard qua, soát API 648 thành viên khớp Unity (không thêm API mới).
 
+- **Phase 16.2 · Màn đấu dọc 3D** (GDD G42):
+  - `BattleScene` viết lại: màn dọc (không xoay ngang nữa), sân xoay 90° để phông nền sau lưng đối thủ, camera sau lưng bé (nâng theo khi nhảy, lướt theo khi né, góc nhìn theo tỉ lệ màn), nhập bằng `TouchRecognizer` (chạm / giữ gồng lực / vuốt / vẽ theo hệ của bé), nối đủ sự kiện mới (nhảy, đáp, né, trượt, né đẹp, phá thế đỡ, đòn có tên), bài tập đủ 7 chiêu (sửa lỗi bài "Bổ xuống" làm HUD cũ báo lỗi vì bảng tên chỉ có 4 ô).
+  - `BattleHud` viết lại cho màn dọc (1080 × 1920): máu / Nộ đối thủ trên, của bé dưới, đồng hồ số, băng chữ đòn có tên, vòng gồng lực quanh ngón tay, chấm tròn mềm (sprite dựng bằng code), bóng mờ hướng dẫn (chạm, giữ, nhảy rồi bổ xuống, vẽ hình, đỡ). Bỏ hàng ô chiêu cũ.
+  - `FighterRig`: nhảy vòng cung, rơi xuống, bổ xuống từ độ cao đang có, né lướt + nghiêng, gồng lực; `AirHeight` / `DodgeOffset` cho camera. `FxBurst`: chữ nổi / vòng / vệt chém quay về camera (màn săn quái cũng đẹp hơn).
+  - `SkillFx`: 6 kiểu hình mới (lốc lửa, xoáy nước, lăng kính, khiên xoay, lốc bóng tối, bổ xuống) + hiệu ứng nhảy / đáp / né / né đẹp / phá thế đỡ / đòn có tên; vòng tròn + vệt chém vẽ theo trục camera.
+  - Test: 520 test logic + 8 test máy chủ, đều qua. Compile check 6 chế độ + NetStandard qua, soát API 652 thành viên khớp Unity (thêm `Vector3.Cross`, `Sprite.Create`, `Mathf.FloorToInt`, `Mathf.Approximately`).
+  - Chưa làm: 16.3 sân tập dạy chiêu kỹ hơn + sổ chiêu / combo; 16.4 bé tự đánh học né / nhảy, cân bằng, máy chủ.
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).
@@ -566,6 +574,11 @@
 - Bộ não AI (Phase 14): **LLM nhỏ chạy ngay trên máy** (bạn chốt, không dùng Claude API / máy chủ). Không fine-tune từng bé: mọi bé dùng chung 1 model, "bộ não riêng" là hồ sơ của từng bé gửi kèm mỗi lần nhờ. LLM không điều khiển trận theo thời gian thực: `AutoPilot` (luật + điều đã học) đánh, LLM chỉ nghĩ chiến thuật. Bé tự đánh chỉ ở đấu hình nộm (không PvP, không Huấn luyện), thắng được một nửa Coin.
 
 ## Tiếp theo
+
+- **Thử Phase 16 (đấu màn dọc 3D)** — pull code, build Dev (không cần Setup lại):
+  - Sân tập ▸ Huấn luyện: làm theo bóng mờ từng bài (cắn → húc → bổ xuống → chiêu hệ...). Bảng DEV ▸ Tiến hóa ▸ Lên giai đoạn để mở chiêu hệ 2 / 3; Đổi hệ chiêu để thử 5 hệ.
+  - Đấu hình nộm Thường / Khó: thử nhảy qua đòn cắn, né sát đòn húc (Né đẹp → đánh trả = Phản công), nhảy rồi vuốt xuống phá thế đỡ (rồi cắn ngay = Sao băng), cắn 3 lần liền (Liên hoàn trảo), giữ đủ lâu rồi thả (Bổ núi).
+  - Gửi tôi (ảnh / video càng tốt — tôi chưa xem được màn này trong Unity thật): camera có thấy rõ cả 2 bé không (bé có che đối thủ không), chữ / vạch có bị tai thỏ / mép màn che không, vẽ hình nào hay bị nhận sai, giữ ngón tay có bị nhầm thành vuốt không, nhảy / né nhìn có tự nhiên không, có giật máy không.
 
 - **Thử Phase 14 (bộ não riêng của bé)** — pull code:
   - Không cần plugin: build Dev như thường. Sổ tay ▸ **Bộ não**; sân tập ▸ Đấu hình nộm ▸ nút **Bé tự đánh** (đánh vài trận tự vuốt trước để bé học); bảng DEV ▸ mục Bộ não.

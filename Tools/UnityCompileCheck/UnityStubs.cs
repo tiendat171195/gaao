@@ -54,6 +54,11 @@ namespace UnityEngine
         public void Release() { }
     }
 
+    public sealed class Sprite : Object
+    {
+        public static Sprite Create(Texture2D texture, Rect rect, Vector2 pivot) => null;
+    }
+
     public static class ImageConversion
     {
         public static byte[] EncodeToPNG(this Texture2D tex) => new byte[0];
@@ -163,6 +168,7 @@ namespace UnityEngine
         public static Vector3 MoveTowards(Vector3 current, Vector3 target, float maxDistanceDelta) => target;
         public static Vector3 Scale(Vector3 a, Vector3 b) => a;
         public static float Distance(Vector3 a, Vector3 b) => 0f;
+        public static Vector3 Cross(Vector3 lhs, Vector3 rhs) => lhs;
         public static Vector3 operator +(Vector3 a, Vector3 b) => a;
         public static Vector3 operator -(Vector3 a, Vector3 b) => a;
         public static Vector3 operator *(Vector3 a, float d) => a;
@@ -215,6 +221,8 @@ namespace UnityEngine
         public static int Min(int a, int b) => a;
         public static float MoveTowards(float current, float target, float maxDelta) => target;
         public static int CeilToInt(float f) => 0;
+        public static int FloorToInt(float f) => 0;
+        public static bool Approximately(float a, float b) => true;
         public static int Clamp(int v, int min, int max) => v;
         public static float Sin(float f) => 0f;
         public static float Cos(float f) => 0f;
@@ -707,11 +715,12 @@ namespace UnityEngine.UI
     {
         public Color color { get; set; }
         public bool raycastTarget { get; set; }
+        public RectTransform rectTransform => null;
     }
 
     public class MaskableGraphic : Graphic { }
 
-    public sealed class Image : MaskableGraphic { }
+    public sealed class Image : MaskableGraphic { public UnityEngine.Sprite sprite { get; set; } }
 
     public sealed class RawImage : MaskableGraphic { public UnityEngine.Texture texture { get; set; } }
 

@@ -50,15 +50,19 @@ namespace PawFit.Battle.View
     }
 
     /// <summary>
-    /// Màn đấu (màn NGANG): đấu trường dựng bằng code, thú của người chơi (bên trái) vs hình nộm (bên phải),
-    /// hoặc vs thú của người chơi khác / người chơi ảo khi đấu PvP (Ranked).
-    /// Đọc nét vuốt -> SwipeRecognizer -> BattleSession (C# thuần); sự kiện trận -> hoạt cảnh + hiệu ứng.
+    /// Màn đấu MÀN DỌC 3D (Phase 16.2): camera đứng sau lưng bé nhìn về đối thủ (bé ở gần, hơi lệch phải; đối thủ giữa màn),
+    /// camera nâng theo khi bé nhảy, lướt nhẹ theo khi bé né. Đấu hình nộm, PvP (Ranked) và Thám hiểm dùng chung màn này.
+    /// Đọc chạm / giữ / vuốt / vẽ -> TouchRecognizer -> BattleSession (C# thuần); sự kiện trận -> hoạt cảnh + hiệu ứng.
     /// Không chứa luật đấu.
     /// </summary>
     public sealed class BattleScene : MonoBehaviour
     {
         private static readonly Vector3 ArenaPos = new Vector3(300f, 0f, 0f);   // xa vườn, camera không thấy vườn
         private static readonly string[] LevelNames = { "Hình nộm Dễ", "Hình nộm Thường", "Hình nộm Khó" };
+
+        // camera sau lưng bé, tọa độ trong sân: bé ở x = -1,3 nhìn sang +x, đối thủ ở x = +1,3; z dương = bên trái màn hình
+        private static readonly Vector3 CamEye = new Vector3(-4.1f, 2f, 0.6f);
+        private static readonly Vector3 CamLook = new Vector3(1.1f, 0.75f, 0.1f);
 
         private BattleSession _session;
         private PetService _pets;
@@ -73,9 +77,10 @@ namespace PawFit.Battle.View
         private PetMoodFx _playerFx;
         private BattleHud _hud;
         private IPointerInput _input;
-        private SwipeRecognizer _recognizer;
+        private TouchRecognizer _touch;
+        private BattleKit _kit;
         private readonly List<SwipePoint> _stroke = new List<SwipePoint>();
-        private bool _stroking;
+        private bool _stroking, _moved, _chargeFull;
         private float _dpi = 1f;
         private float _endT = -1f;
         private readonly List<BattleEvent> _events = new List<BattleEvent>();
@@ -91,13 +96,12 @@ namespace PawFit.Battle.View
 
         // ---- cảm giác đánh (chỉ là hình): khựng hình, chậm lại, rung camera — tính theo giờ thật ----
         private float _stopLeft, _slowLeft, _shake;
-        private Vector3 _camBase;
 
-        // ---- hiệu ứng chiêu theo hệ (Phase 11.2): hạt sáng + Bloom, khép ống kính khi tung Tuyệt chiêu ----
-        private const float BaseFov = 38f;
+        // ---- camera theo bé + hiệu ứng chiêu theo hệ (Phase 11.2): hạt sáng + Bloom, khép ống kính khi tung Tuyệt chiêu ----
         private GlowFx _glow;
         private SkillFx _skillFx;
-        private float _fovHold, _fovK;
+        private float _fovHold, _fovK, _punch, _camAir, _camSide;
+        private int _lessonKey = int.MinValue;
 
         public static BattleScene Enter(ServiceLocator s, BattleMode mode, BotLevel level, Action onExit)
         {
@@ -106,7 +110,7 @@ namespace PawFit.Battle.View
             return scene;
         }
 
-        /// <summary>Vào trận PvP 90 giây với đối thủ đã ghép (người thật sau này / người chơi ảo bây giờ).</summary>
+        /// <summary>Vào trận PvP 90 giây với đối thủ đã ghép (người thật / người chơi ảo) hoặc trận Thám hiểm.</summary>
         public static BattleScene EnterRanked(ServiceLocator s, RankedMatchView match, Action onExit)
         {
             if (match == null) throw new ArgumentNullException(nameof(match));
@@ -117,7 +121,7 @@ namespace PawFit.Battle.View
 
         private void Build(ServiceLocator s, BattleMode mode, BotLevel level, Action onExit, RankedMatchView match)
         {
-            if (Application.isMobilePlatform) Screen.orientation = ScreenOrientation.LandscapeLeft;   // đấu: màn ngang
+            if (Application.isMobilePlatform) Screen.orientation = ScreenOrientation.Portrait;   // Phase 16: đấu cũng màn dọc như vườn
             _pets = s.Get<PetService>();
             _evo = s.Get<EvolutionService>();
             _log = s.Get<ILog>();
@@ -133,15 +137,16 @@ namespace PawFit.Battle.View
                 _session = new BattleSession(mode, level, _pets, _evo, (ulong)DateTime.UtcNow.Ticks, wallet: wallet);
             }
             _session.Events = s.TryGet(out EventBus bus) ? bus : null;   // hết trận báo BattleEnded (nhiệm vụ ngày)
+            _kit = _session.Sim.KitOf(BattleSession.PlayerSide);
             transform.position = ArenaPos;
             BuildArena(match != null ? match.Theme : -1);
 
-            // thú của người chơi (bên trái, nhìn sang phải + hơi về camera)
+            // thú của bạn (gần camera, nhìn về đối thủ — thấy lưng bé)
             Transform p = Prim.Group(transform, "Player", new Vector3(-1.3f, 0f, 0f));
             Transform pBody = Prim.Group(p, "Body");
             var host = new GameObject("Pet");
             host.transform.SetParent(pBody, false);
-            host.transform.localRotation = Quaternion.Euler(0f, 65f, 0f);
+            host.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
             IPetAvatar avatar = PetAvatarFactory.Create(host, _pets.Current.Dna, PetController.UsePlaceholder);
             avatar.SetGrowth(_evo.Look);
             AccessoryView.Attach(avatar, _pets.Cosmetics?.Equipped ?? AccessoryKind.None);   // ra trận vẫn đeo phụ kiện
@@ -153,10 +158,10 @@ namespace PawFit.Battle.View
             if (match != null) BuildOpponentPet(match);
             else
             {
-                // hình nộm (bên phải, nhìn sang trái)
+                // hình nộm (phía xa, mặt bia quay về bé)
                 Transform d = Prim.Group(transform, "Dummy", new Vector3(1.3f, 0f, 0f));
                 Transform dBody = DummyBuilder.Build(d, level, out Transform[] arms);
-                dBody.localRotation = Quaternion.Euler(0f, -25f, 0f);
+                dBody.localRotation = Quaternion.Euler(0f, 90f, 0f);
                 _dummy = d.gameObject.AddComponent<FighterRig>();
                 _dummy.Init(dBody, -1f, null, arms);
             }
@@ -167,29 +172,27 @@ namespace PawFit.Battle.View
                 _camPos = _cam.transform.position;
                 _camRot = _cam.transform.rotation;
                 _camFov = _cam.fieldOfView;
-                _cam.fieldOfView = BaseFov;
-                Vector3 eye = ArenaPos + new Vector3(0f, 1.25f, -5f);
-                _cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(ArenaPos + new Vector3(0f, 0.75f, 0f) - eye));
-                _camBase = eye;
+                PlaceCamera(Vector3.zero);
+                _cam.fieldOfView = BaseFov();
             }
             bool training = mode == BattleMode.Training;
-            string rightName = match != null ? match.PetName + " · " + match.Title : training ? "Hình nộm tập" : LevelNames[(int)level];
-            _hud = BattleHud.Create(transform, training, _pets.Current.Name, rightName, OnButton);
+            string foeName = match != null ? match.PetName + " · " + match.Title : training ? "Hình nộm tập" : LevelNames[(int)level];
+            _hud = BattleHud.Create(transform, training, _pets.Current.Name, foeName, OnButton);
+            _hud.UltimateHint = "vẽ " + ShapeBook.Name(ShapeFor(3));
             _glow = GlowFx.Create(transform);
             _skillFx = SkillFx.Create(transform, _glow, _session, _player, _dummy, ArenaPos.y);
             _skillFx.Shake = Shake;
-            // Phase 15.3: bỏ hàng ô chiêu ở góc dưới (bạn thấy không cần): chiêu vừa ra hiện tên trên đầu bé, Nộ đầy thì bé rực sáng + nhắc vuốt Z
             _input = new LegacyPointerInput();
             _dpi = Screen.dpi > 0 ? Mathf.Max(1f, Screen.dpi / 160f) : 1f;
-            _recognizer = new SwipeRecognizer(new SwipeConfig(), _dpi);
-            if (training) _hud.Hint("Vuốt theo bóng mờ để học chiêu. Vuốt xuống để đỡ.", 3f);
-            else if (match == null) _hud.Hint("Đánh trúng liên tục để nối combo · đầy Nộ thì vuốt Z", 3f);
+            _touch = new TouchRecognizer(new TouchConfig(), _dpi);
+            if (training) _hud.Hint("Làm theo bóng mờ để học chiêu · hình nộm vung đòn thì vuốt XUỐNG để đỡ", 3.5f);
+            else
+                _hud.Hint("Chạm = cắn · giữ rồi thả = húc · vuốt lên = nhảy · vuốt xuống = đỡ\nvuốt ngang = né · vẽ hình = chiêu hệ", 4.5f);
             AttachBrain(s, mode, level, match);
             if (match != null)
             {
                 _hud.Big(_pets.Current.Name + "   VS   " + match.PetName, 2.2f);
-                _hud.Hint(match.Mode == BattleMode.Adventure ? match.PlayerName + " · " + match.Title + " · thắng còn nhiều máu = nhiều sao"
-                                                             : "Đối thủ: " + match.PlayerName + " · " + match.Title, 3f);
+                if (match.Mode == BattleMode.Adventure) _hud.Hint(match.PlayerName + " · " + match.Title + " · thắng còn nhiều máu = nhiều sao", 3f);
             }
             Sfx.Music(MusicId.Battle, 0.36f);   // nhạc trận + cồng mở trận (Phase 8.1)
             Sfx.Play(SoundId.Fight, 0.55f);
@@ -202,7 +205,7 @@ namespace PawFit.Battle.View
         /// </summary>
         private void AttachBrain(ServiceLocator s, BattleMode mode, BotLevel level, RankedMatchView match)
         {
-            if (!_pets.HasPet || mode == BattleMode.Training) return;   // sân tập: bạn vuốt theo bóng mờ, không phải cách bạn đánh thật
+            if (!_pets.HasPet || mode == BattleMode.Training) return;   // sân tập: bạn làm theo bóng mờ, không phải cách bạn đánh thật
             BrainData brain = _pets.Brain;
             if (brain == null) return;
             var foe = new MindFoe
@@ -243,7 +246,7 @@ namespace PawFit.Battle.View
                 _hud.Hint("Bạn điều khiển lại rồi", 1.4f);
                 return;
             }
-            _hud.Hint(_pets.Current.Name + " tự đánh theo cách đã học từ bạn · vuốt bất kỳ để giành lại", 2.6f);
+            _hud.Hint(_pets.Current.Name + " tự đánh theo cách đã học từ bạn · chạm bất kỳ để giành lại", 2.6f);
             Shout(_plan?.Shout);
         }
 
@@ -261,7 +264,7 @@ namespace PawFit.Battle.View
         private void Shout(string text)
         {
             if (string.IsNullOrEmpty(text) || _player == null) return;
-            FxBurst.Popup(transform, _player.Center + Vector3.up * 0.95f, "\u201C" + text + "\u201D", ShoutColor, 0.17f);
+            FxBurst.Popup(transform, _player.Center + Vector3.up * 0.95f, "“" + text + "”", ShoutColor, 0.17f);
         }
 
         /// <summary>Hết trận / rời màn: thôi chờ chiến thuật (AI đang nghĩ thì dừng cho đỡ tốn pin).</summary>
@@ -272,7 +275,7 @@ namespace PawFit.Battle.View
             _planner?.EndPlan();
         }
 
-        /// <summary>Thú của đối thủ (bên phải, nhìn sang trái): dựng từ DNA + dáng tiến hóa + phụ kiện của họ.</summary>
+        /// <summary>Thú của đối thủ (phía xa, nhìn về bé + camera): dựng từ DNA + dáng tiến hóa + phụ kiện của họ.</summary>
         private void BuildOpponentPet(RankedMatchView match)
         {
             Transform d = Prim.Group(transform, "Opponent", new Vector3(1.3f, 0f, 0f));
@@ -280,7 +283,7 @@ namespace PawFit.Battle.View
             dBody.localScale = Vector3.one * Mathf.Clamp(match.OpponentScale, 0.5f, 2f);   // trùm Thám hiểm to hơn
             var host = new GameObject("Pet");
             host.transform.SetParent(dBody, false);
-            host.transform.localRotation = Quaternion.Euler(0f, -65f, 0f);   // đối xứng với thú mình (65°)
+            host.transform.localRotation = Quaternion.Euler(0f, -85f, 0f);   // nhìn về bé, hơi chếch về camera
             IPetAvatar avatar = PetAvatarFactory.Create(host, match.Dna, PetController.UsePlaceholder);
             avatar.SetGrowth(match.Look);
             AccessoryView.Attach(avatar, match.Accessory);
@@ -288,33 +291,13 @@ namespace PawFit.Battle.View
             _dummy.Init(dBody, -1f, avatar);
         }
 
-        /// <summary>
-        /// Ô chiêu (cắn, húc, chiêu hệ, Tuyệt chiêu, đỡ). Từ Phase 15.3 trận thật không hiện nữa; giữ để màn đấu mới (Phase 16) dùng lại
-        /// ở chỗ khác (vd sổ chiêu).
-        /// </summary>
-        internal static List<SkillChip> SkillChips(BattleKit kit)
+        /// <summary>Sân theo vùng (ArenaBuilder, dùng chung màn Săn quái), xoay 90° để phông nền nằm sau lưng đối thủ.</summary>
+        private void BuildArena(int theme)
         {
-            bool elementless = kit.Element == BattleElement.None;
-            return new List<SkillChip>
-            {
-                new SkillChip { Glyph = "←→", Name = "Cắn" },
-                new SkillChip { Glyph = "↑", Name = "Húc" },
-                new SkillChip
-                {
-                    Glyph = "V", Name = kit.HasSpecial ? ElementSkills.Special(kit.Element, kit.SpecialLevel).Name : "Chiêu hệ",
-                    Locked = !kit.HasSpecial, Unlock = "mở khi lên Child",
-                },
-                new SkillChip
-                {
-                    Glyph = "Z", Name = kit.HasUltimate ? ElementSkills.Ultimate(kit.Element, kit.UltimateLevel).Name : "Tuyệt chiêu",
-                    Locked = !kit.HasUltimate, Unlock = "mở khi lên Adult",
-                },
-                new SkillChip { Glyph = "↓", Name = elementless || kit.ElementGuard ? ElementSkills.Guard(kit.Element, kit.ElementGuard).Name : "Đỡ (thủ hệ: Teen)" },
-            };
+            Transform arena = Prim.Group(transform, "Arena");
+            arena.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            ArenaBuilder.Build(arena, theme);
         }
-
-        /// <summary>Sân đấu theo vùng (dựng ở ArenaBuilder, màn Săn quái dùng chung).</summary>
-        private void BuildArena(int theme) => ArenaBuilder.Build(transform, theme);
 
         private void OnButton()
         {
@@ -325,11 +308,11 @@ namespace PawFit.Battle.View
         private void Update()
         {
             if (_session == null) return;
-            // xóa TRƯỚC khi đọc nét vuốt: sự kiện của chính nét vừa vuốt (ra đòn / đỡ / vuốt sai) phải được vẽ ngay frame này
+            // xóa TRƯỚC khi đọc thao tác: sự kiện của chính thao tác vừa làm (ra đòn / đỡ / vuốt sai) phải được vẽ ngay frame này
             _events.Clear();
             _notes.Clear();
             UpdateJuice();
-            ReadSwipes();
+            ReadInput();
             _session.Advance(Time.deltaTime, _events, _notes);
             foreach (BattleEvent e in _events) Show(e);
             foreach (SessionNote n in _notes) Show(n);
@@ -338,23 +321,21 @@ namespace PawFit.Battle.View
             BattleConfig cfg = sim.Config;
             Fighter me = sim.Fighters[BattleSession.PlayerSide], foe = sim.Fighters[BattleSession.BotSide];
             _hud.SetHp(me.HpPercent, foe.HpPercent);
-            _hud.SetTime(sim.TimeLeft / cfg.DurationSeconds);
+            _hud.SetTime(sim.TimeLeft);
             if (cfg.UltimateNeedsRage)
             {
-                _hud.SetRage(me.Rage / cfg.RageMax, foe.Rage / cfg.RageMax);
                 bool myUlt = sim.UltimateReady(BattleSession.PlayerSide) && sim.IsUnlocked(BattleSession.PlayerSide, MoveKind.Ultimate);
+                _hud.SetUltimateReady(myUlt);
+                _hud.SetRage(me.Rage / cfg.RageMax, foe.Rage / cfg.RageMax);
                 _player.SetRageAura(myUlt);
                 _dummy.SetRageAura(sim.UltimateReady(BattleSession.BotSide) && sim.IsUnlocked(BattleSession.BotSide, MoveKind.Ultimate));
-                _hud.SetUltimateReady(myUlt);
             }
             _glow.TimeScale = _skillFx.TimeScale = _session.TimeScale;
             _hud.SetReady(1f - Mathf.Clamp01(sim.AttackReadyIn(BattleSession.PlayerSide) / Mathf.Max(0.01f, cfg.CooldownSeconds)));
             _player.Speed = _dummy.Speed = _session.TimeScale;
-            if (_session.Mode == BattleMode.Training)
-                _hud.SetLesson(_session.Lesson, _session.LessonProgress, _pets.Config.Evolution.PracticeToLearn, _session.SlowMo);
-            if (_session.SlowMo) _hud.Hint("Hình nộm sắp đánh — vuốt XUỐNG để đỡ!", 0.3f);
+            if (_session.Mode == BattleMode.Training) ShowLesson();
             if (_session.WaitingForServer) _hud.Hint("Chờ đối thủ vào trận...", 0.3f);   // PvP qua máy chủ: đối thủ chưa vào màn đấu
-            if (_autoShown && !_session.AutoOn)   // bạn vuốt giữa lúc bé tự đánh: bạn giành lại quyền điều khiển
+            if (_autoShown && !_session.AutoOn)   // bạn chạm giữa lúc bé tự đánh: bạn giành lại quyền điều khiển
             {
                 _autoShown = false;
                 _hud.SetAuto(false, null);
@@ -362,13 +343,14 @@ namespace PawFit.Battle.View
             }
             _player.Avatar?.LookAt(_dummy.Center);
             _player.Avatar?.SetMoveSpeed(0f);
-            _dummy.Avatar?.LookAt(_player.Center);   // PvP: thú đối thủ cũng nhìn sang mình
+            _dummy.Avatar?.LookAt(_player.Center);   // PvP: thú đối thủ cũng nhìn sang bé
             _dummy.Avatar?.SetMoveSpeed(0f);
 
             if (_session.IsOver && _endT < 0f)
             {
                 _endT = 0f;
                 EndPlan();
+                ChargeOff();
             }
             if (_endT >= 0f && !_hud.ResultShown)
             {
@@ -377,8 +359,13 @@ namespace PawFit.Battle.View
             }
         }
 
-        /// <summary>Gom điểm chạm thành nét vuốt; nhấc tay thì nhận dạng rồi gửi vào trận.</summary>
-        private void ReadSwipes()
+        // ------------------------------------------------------------------ nhập: chạm / giữ / vuốt / vẽ
+
+        /// <summary>
+        /// Gom điểm chạm thành 1 thao tác; nhấc tay thì nhận dạng rồi gửi vào trận. Ngón tay đứng yên quá 0,28 giây = đang gồng húc:
+        /// vòng sáng quanh ngón tay đầy dần, bé thu mình (đủ lực thì vòng đổi cam + nhịp). Đi quá 40 điểm ảnh = đang vuốt / vẽ: hiện vết.
+        /// </summary>
+        private void ReadInput()
         {
             if (_session.IsOver) return;
             PointerSample s = _input.Read();
@@ -387,33 +374,70 @@ namespace PawFit.Battle.View
                 case PointerPhase.Began:
                     _stroking = !_hud.IsOverButton(s.Position);
                     _stroke.Clear();
+                    _moved = false;
+                    _chargeFull = false;
                     if (_stroking) _stroke.Add(new SwipePoint(s.Position.x, s.Position.y, s.Time));
                     break;
                 case PointerPhase.Moved:
+                {
                     if (!_stroking) break;
-                    _stroke.Add(new SwipePoint(s.Position.x, s.Position.y, s.Time));
-                    _hud.TrailAt(s.Position);
+                    var p = new SwipePoint(s.Position.x, s.Position.y, s.Time);
+                    if (Dist(p, _stroke[_stroke.Count - 1]) > 1.5f) _stroke.Add(p);   // giữ yên: không thêm điểm trùng
+                    if (!_moved && Dist(p, _stroke[0]) >= _touch.Config.MoveMinPx * _dpi) _moved = true;
+                    if (_moved)
+                    {
+                        ChargeOff();
+                        _hud.TrailAt(s.Position);
+                    }
+                    else Charge(s.Position, s.Time - _stroke[0].T);
                     break;
+                }
                 case PointerPhase.Ended:
                     if (!_stroking) break;
                     _stroking = false;
                     _stroke.Add(new SwipePoint(s.Position.x, s.Position.y, s.Time));
-                    if (StrokeLength() < 25f * _dpi) break;   // chạm nhẹ: không tính là vuốt sai
-                    OnStroke(_recognizer.Recognize(_stroke));
+                    ChargeOff();
+                    OnInput(_touch.Recognize(_stroke, _kit.Element));
                     break;
             }
         }
 
+        private static float Dist(SwipePoint a, SwipePoint b) => Mathf.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
+
+        /// <summary>Đang giữ yên ngón tay `held` giây: vòng gồng lực + bé thu mình (giống cách TouchRecognizer tính hệ số húc).</summary>
+        private void Charge(Vector2 at, double held)
+        {
+            TouchConfig c = _touch.Config;
+            if (held < c.HoldMinSeconds)
+            {
+                ChargeOff();
+                return;
+            }
+            float k = Mathf.Clamp01((float)((held - c.HoldMinSeconds) / Math.Max(0.05, c.HoldFullSeconds - c.HoldMinSeconds)));
+            float q = c.HoldQualityMin + (c.HoldQualityMax - c.HoldQualityMin) * k;
+            bool full = q >= _session.Sim.Config.CrushQuality - 1e-3f;   // đủ lực Bổ núi (phá thế đỡ)
+            if (full && !_chargeFull) Sfx.Play(SoundId.Chime, 0.35f, 1.3f);
+            _chargeFull = full;
+            _hud.SetCharge(true, at, k, full);
+            _player.SetCharge(k);
+        }
+
+        private void ChargeOff()
+        {
+            _hud.SetCharge(false, Vector2.zero, 0f, false);
+            _player?.SetCharge(0f);
+        }
+
         /// <summary>
-        /// 1 nét vuốt xong: quá ngắn / quá chậm thì chỉ nhắc (không phạt); còn lại gửi vào trận.
-        /// Vết vuốt đổi màu ngay: vàng = nhận chiêu, đỏ = vuốt sai, xám = không tính / đang bận.
+        /// 1 thao tác xong: vẽ quá chậm thì chỉ nhắc (không phạt); còn lại gửi vào trận (vẽ nguệch ngoạc = vuốt sai, bị hở).
+        /// Vết vuốt đổi màu ngay: vàng = nhận, đỏ = sai, xám = không tính / đang bận.
         /// </summary>
-        private void OnStroke(SwipeResult r)
+        private void OnInput(SwipeResult r)
         {
             if (!r.IsValid && r.Fail != SwipeFail.Unclear && _session.Mode != BattleMode.Training)
             {
                 _hud.TintTrail(StrokeTint.Ignored);
-                _hud.Hint(r.Fail == SwipeFail.TooShort ? "Vuốt dài hơn chút nhé" : "Vuốt nhanh, dứt khoát hơn nhé", 1.2f);
+                _hud.Hint(r.Fail == SwipeFail.TooSlow ? "Vuốt / vẽ nhanh, dứt khoát hơn nhé" : "Chạm lại nhé", 1.2f);
                 return;
             }
             _lastFail = r.Reason;
@@ -422,13 +446,84 @@ namespace PawFit.Battle.View
             if (ok && r.IsValid && _session.Networked) _player.Anticipate();   // qua máy chủ: nhún ngay trong lúc chờ máy chủ chốt
         }
 
-        private float StrokeLength()
+        // ------------------------------------------------------------------ sân tập
+
+        /// <summary>Hình vẽ của ô chiêu (0..2 = chiêu hệ, 3 = Tuyệt chiêu). Bé chưa có hệ: V / Z như luật cũ.</summary>
+        private Shape ShapeFor(int slot) =>
+            _kit.Element == BattleElement.None ? (slot == 3 ? Shape.Z : Shape.V) : SkillGestures.Of(_kit.Element, slot);
+
+        /// <summary>Tên chiêu của bé theo hệ (Cầu lửa, Lốc lửa...), đòn chung thì tên chung.</summary>
+        private string MoveName(int move)
         {
-            float len = 0f;
-            for (int i = 1; i < _stroke.Count; i++)
-                len += Mathf.Sqrt((_stroke[i].X - _stroke[i - 1].X) * (_stroke[i].X - _stroke[i - 1].X) +
-                                  (_stroke[i].Y - _stroke[i - 1].Y) * (_stroke[i].Y - _stroke[i - 1].Y));
-            return len;
+            switch ((MoveKind)move)
+            {
+                case MoveKind.Quick: return "Cắn";
+                case MoveKind.Heavy: return "Húc";
+                case MoveKind.Dive: return "Bổ xuống";
+            }
+            SkillSpec spec = move >= 0 && move < BattleSimulation.MoveCount ? _session.Sim.SpecOf(BattleSession.PlayerSide, (MoveKind)move) : null;
+            return spec != null ? spec.Name : (MoveKind)move == MoveKind.Ultimate ? "Tuyệt chiêu" : "Chiêu hệ";
+        }
+
+        /// <summary>Bài đang học + bóng mờ cách làm; hình nộm đang vung đòn thì chỉ cách đỡ.</summary>
+        private void ShowLesson()
+        {
+            int lesson = _session.Lesson;
+            int needed = _pets.Config.Evolution.PracticeToLearn;
+            int key = (lesson + 1) * 1000 + _session.LessonProgress * 2 + (_session.SlowMo ? 1 : 0);
+            if (key == _lessonKey) return;   // chỉ dựng lại chữ khi bài / tiến độ / lúc đỡ đổi
+            _lessonKey = key;
+            if (_session.SlowMo)
+            {
+                _hud.SetLesson("Hình nộm sắp đánh — vuốt XUỐNG để đỡ!", _session.LessonProgress, needed, new LessonGhost(GhostKind.Guard));
+                return;
+            }
+            if (lesson < 0)
+            {
+                _hud.SetLesson(null, 0, needed, new LessonGhost(GhostKind.None));
+                return;
+            }
+            string head = "Đang học: " + MoveName(lesson) + " — ";
+            LessonGhost ghost;
+            string how;
+            switch ((MoveKind)lesson)
+            {
+                case MoveKind.Quick:
+                    how = "chạm nhanh 1 cái";
+                    ghost = new LessonGhost(GhostKind.Tap);
+                    break;
+                case MoveKind.Heavy:
+                    how = "giữ ngón tay rồi thả (giữ lâu = mạnh hơn)";
+                    ghost = new LessonGhost(GhostKind.Hold);
+                    break;
+                case MoveKind.Dive:
+                    how = "vuốt LÊN để nhảy, rồi vuốt XUỐNG";
+                    ghost = new LessonGhost(GhostKind.JumpDive);
+                    break;
+                default:
+                {
+                    Shape shape = ShapeFor(BattleSession.SlotOf((MoveKind)lesson));
+                    how = "vẽ " + ShapeBook.Name(shape);
+                    ghost = new LessonGhost(GhostKind.Shape, shape);
+                    break;
+                }
+            }
+            _hud.SetLesson(head + how, _session.LessonProgress, needed, ghost);
+        }
+
+        // ------------------------------------------------------------------ camera + cảm giác đánh
+
+        /// <summary>Góc nhìn theo tỉ lệ màn: màn dọc mở rộng hơn để thấy cả 2 bé.</summary>
+        private float BaseFov() => _cam == null ? 50f : Mathf.Lerp(56f, 40f, Mathf.InverseLerp(0.5f, 1.5f, _cam.aspect));
+
+        /// <summary>Camera sau lưng bé: nâng theo khi bé nhảy, lướt nhẹ theo khi bé né (+ rung khi trúng đòn mạnh).</summary>
+        private void PlaceCamera(Vector3 shake)
+        {
+            Vector3 follow = new Vector3(0f, 0.4f * _camAir, -0.45f * _camSide);   // bé né sang phải (z âm): camera lướt theo 1 nửa
+            Vector3 eye = ArenaPos + CamEye + follow;
+            Vector3 look = ArenaPos + CamLook + new Vector3(0f, 0.25f * _camAir, -0.25f * _camSide);
+            _cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(look - eye));
+            _cam.transform.position = eye + _cam.transform.rotation * shake;
         }
 
         private FighterRig Rig(int side) => side == BattleSession.PlayerSide ? _player : _dummy;
@@ -455,48 +550,56 @@ namespace PawFit.Battle.View
                 Time.timeScale = 0.3f;
             }
             else Time.timeScale = 1f;
-            if (_cam == null) return;
+            if (_cam == null || _player == null) return;
+            float follow = 1f - Mathf.Exp(-dt * 9f);
+            _camAir = Mathf.Lerp(_camAir, _player.AirHeight, follow);
+            _camSide = Mathf.Lerp(_camSide, _player.DodgeOffset, follow);
             _fovHold = Mathf.Max(0f, _fovHold - dt);   // Tuyệt chiêu: ống kính khép lại trong lúc tụ lực rồi mở ra khi nổ
             _fovK = Mathf.MoveTowards(_fovK, _fovHold > 0f ? 1f : 0f, dt * (_fovHold > 0f ? 2.2f : 3.5f));
-            _cam.fieldOfView = Mathf.Lerp(BaseFov, BaseFov - 4.5f, Smooth01(_fovK));
+            _punch = Mathf.MoveTowards(_punch, 0f, dt * 6f);   // đòn có tên: ống kính giật vào 1 nhịp
+            float fov = BaseFov();
+            _cam.fieldOfView = fov - 5f * Smooth01(_fovK) - 3f * _punch;
             _shake = Mathf.MoveTowards(_shake, 0f, dt * 0.5f);
-            Vector3 offset = _shake > 0f ? new Vector3(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.Range(-1f, 1f), 0f) * _shake
-                                         : Vector3.zero;
-            _cam.transform.position = _camBase + _cam.transform.rotation * offset;
+            Vector3 offset = _shake > 0f ? new Vector3(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.Range(-1f, 1f), 0f) * _shake : Vector3.zero;
+            PlaceCamera(offset);
         }
 
         private static readonly Color Gold = new Color(1f, 0.85f, 0.3f);
+        private static readonly Color FoeRed = new Color(1f, 0.55f, 0.45f);
         private static readonly Color GuardBlue = new Color(0.55f, 0.8f, 1f);
         private static readonly Color HealGreen = new Color(0.45f, 1f, 0.55f);
         private static readonly Color WaterBlue = new Color(0.45f, 0.75f, 1f);
         private static readonly Color SteelGrey = new Color(0.78f, 0.84f, 0.92f);
         private static readonly Color ShadowPurple = new Color(0.72f, 0.5f, 1f);
+        private static readonly Color AirWhite = new Color(0.85f, 0.95f, 1f);
 
         private static float Smooth01(float t) => t * t * (3f - 2f * t);
 
         private static Color ComboColor(int n) =>
             n >= 5 ? new Color(1f, 0.35f, 0.25f) : n == 4 ? new Color(1f, 0.55f, 0.2f) : n == 3 ? Gold : new Color(1f, 0.95f, 0.7f);
 
+        private static bool IsSpecial(MoveKind m) => m == MoveKind.Special || m == MoveKind.Special2 || m == MoveKind.Special3;
+
+        // ------------------------------------------------------------------ sự kiện trận -> hình
+
         private void Show(BattleEvent e)
         {
             FighterRig self = Rig(e.Side), other = Rig(1 - e.Side);
             bool mine = e.Side == BattleSession.PlayerSide;
+            BattleConfig cfg = _session.Sim.Config;
             switch (e.Kind)
             {
-                case BattleEventKind.AttackStarted:   // thấy chuyển động ngay lúc vuốt xong
+                case BattleEventKind.AttackStarted:   // thấy chuyển động ngay lúc thao tác xong
                 {
                     SkillSpec spec = _session.Sim.SpecOf(e.Side, e.Move);
-                    bool special = e.Move == MoveKind.Special || e.Move == MoveKind.Special2 || e.Move == MoveKind.Special3;
-                    float windup = spec != null ? spec.Windup : _session.Sim.Config.WindupSeconds[Mathf.Min((int)e.Move, 3)];
+                    float windup = spec != null ? spec.Windup : cfg.WindupSeconds[Mathf.Min((int)e.Move, 3)];
                     if (_session.Sim.Fighters[e.Side].SlowLeft > 0f) windup *= BattleSimulation.SlowFactor;   // bị làm chậm: lấy đà lâu hơn
                     _skillFx.Started(e.Side, e.Move, windup, out AttackStyle style, out float hold, out float release);
                     self.Attack(e.Move, windup, style, hold, release);
-                    if (mine) _hud.FlashSkill((int)e.Move);
                     Sfx.PlayVaried(e.Move == MoveKind.Quick ? SoundId.WhooshQuick : e.Move == MoveKind.Heavy || e.Move == MoveKind.Dive ? SoundId.WhooshHeavy
-                                 : special ? SoundId.WhooshSpecial : SoundId.UltCharge, mine ? 0.55f : 0.4f, 0.06f);
-                    if (special)   // tên chiêu theo hệ: "Cầu lửa!", "Lốc lửa!", "Phun lửa!"...
-                        FxBurst.Popup(transform, self.Center + Vector3.up * 0.75f, (spec != null ? spec.Name : "Chiêu riêng") + "!",
-                                      new Color(0.75f, 0.9f, 1f), 0.2f);
+                                 : IsSpecial(e.Move) ? SoundId.WhooshSpecial : SoundId.UltCharge, mine ? 0.55f : 0.4f, 0.06f);
+                    if (IsSpecial(e.Move))   // tên chiêu theo hệ: "Cầu lửa!", "Lốc lửa!", "Phun lửa!"...
+                        FxBurst.Popup(transform, self.Center + Vector3.up * 0.75f, (spec != null ? spec.Name : "Chiêu hệ") + "!", new Color(0.75f, 0.9f, 1f), 0.2f);
                     else if (e.Move == MoveKind.Ultimate)   // Tuyệt chiêu: chữ to, tối màn, khép ống kính, chậm lại 1 nhịp
                     {
                         _hud.Big((mine ? "" : "Đối thủ: ") + (spec != null ? spec.Name.ToUpperInvariant() : "TUYỆT CHIÊU") + "!", 1f);
@@ -507,7 +610,7 @@ namespace PawFit.Battle.View
                     }
                     break;
                 }
-                case BattleEventKind.Hit when e.Index > 0:   // đòn sau của chiêu nhiều đòn (phun lửa, phân thân...): nhẹ tay, không khựng / rung lại
+                case BattleEventKind.Hit when e.Index > 0:   // đòn sau của chiêu nhiều đòn (phun lửa, lốc xoáy...): nhẹ tay, không khựng / rung lại
                     other.Flinch(0.35f);
                     Sfx.PlayVaried(SoundId.HitLight, 0.45f, 0.1f);
                     _skillFx.Contact(e.Side, FxContact.Hit, e.Index, e.Crit);
@@ -521,15 +624,15 @@ namespace PawFit.Battle.View
                         Sfx.Play(e.Combo == 2 ? SoundId.Combo2 : e.Combo == 3 ? SoundId.Combo3 : e.Combo == 4 ? SoundId.Combo4 : SoundId.Combo5, 0.4f);
                     other.Flinch(e.Move == MoveKind.Quick ? 0.5f : e.Move == MoveKind.Ultimate ? 1.5f : 1f);
                     HitStop(e.Crit || e.Move == MoveKind.Ultimate ? 0.1f : e.Move == MoveKind.Quick ? 0.035f : 0.07f);
-                    if (e.Crit || e.Move == MoveKind.Ultimate) Shake(e.Move == MoveKind.Ultimate ? 0.14f : 0.07f);
+                    if (e.Crit || e.Move == MoveKind.Ultimate || e.Move == MoveKind.Dive) Shake(e.Move == MoveKind.Ultimate ? 0.14f : 0.07f);
+                    if (!mine) Shake(0.03f);   // bé của bạn bị trúng: màn rung nhẹ (đòn lao về phía camera)
                     _skillFx.Contact(e.Side, FxContact.Hit, e.Index, e.Crit);
                     _fovHold = 0f;
                     if (e.Crit) FxBurst.Popup(transform, other.Center + Vector3.up * 0.6f, "Chí mạng!", new Color(1f, 0.8f, 0.2f));
                     if (e.Combo >= 2)
                     {
                         _hud.Combo(e.Side, e.Combo);
-                        FxBurst.Popup(transform, other.Center + Vector3.up * 0.4f, "x" + e.Combo, ComboColor(e.Combo),
-                                      0.16f + 0.02f * Mathf.Min(e.Combo, 5));
+                        FxBurst.Popup(transform, other.Center + Vector3.up * 0.4f, "x" + e.Combo, ComboColor(e.Combo), 0.16f + 0.02f * Mathf.Min(e.Combo, 5));
                     }
                     break;
                 case BattleEventKind.Blocked:
@@ -562,15 +665,14 @@ namespace PawFit.Battle.View
                 case BattleEventKind.WrongSwipe:
                     self.Dizzy();
                     Sfx.Play(SoundId.Wrong, mine ? 0.5f : 0.3f);
-                    FxBurst.Popup(transform, self.Center + Vector3.up * 0.7f, "Vuốt sai!", new Color(1f, 0.45f, 0.4f));
+                    FxBurst.Popup(transform, self.Center + Vector3.up * 0.7f, "Sai rồi!", new Color(1f, 0.45f, 0.4f));
                     if (mine)
-                        _hud.Hint("Vuốt sai" + (string.IsNullOrEmpty(_lastFail) ? "" : " (" + _lastFail + ")") +
-                                  " — hở 0,5 giây. Vuốt thẳng, hoặc V / Z rõ góc", 1.8f);
+                        _hud.Hint("Chưa nhận ra" + (string.IsNullOrEmpty(_lastFail) ? "" : " (" + _lastFail + ")") +
+                                  " — hở 0,5 giây. Vẽ to, rõ nét như bóng mờ ở sân tập", 1.8f);
                     break;
                 case BattleEventKind.Guard:
                     self.Guard();
                     _skillFx.Guarded(e.Side);
-                    if (mine) _hud.FlashSkill(4);
                     Sfx.PlayVaried(SoundId.Guard, 0.45f);
                     break;
                 case BattleEventKind.KO:
@@ -586,14 +688,17 @@ namespace PawFit.Battle.View
                     if (!_session.Sim.IsUnlocked(e.Side, MoveKind.Ultimate)) break;   // chưa lên Adult: Nộ chưa dùng được, không báo
                     _glow.Burst(self.Center, new Color(3.2f, 1.5f, 0.35f), 14, 2f, 0.12f, 0.5f, new Color(1.8f, 0.5f, 0.1f), -1f, 2f);
                     _glow.Ring(self.Center, new Color(3.2f, 1.5f, 0.35f), 0.4f, 1.6f, 0.35f);
-                    if (mine) Sfx.Play(SoundId.RageFull, 0.5f);
-                    if (mine) _hud.Hint("Nộ đầy! Vuốt Z để ra " + _session.Sim.SpecOf(e.Side, MoveKind.Ultimate).Name, 2f);
+                    if (!mine) break;
+                    Sfx.Play(SoundId.RageFull, 0.5f);
+                    _hud.Hint("Nộ đầy! Vẽ " + ShapeBook.Name(ShapeFor(3)) + " để ra " + _session.Sim.SpecOf(e.Side, MoveKind.Ultimate).Name, 2f);
                     break;
-                case BattleEventKind.Locked:   // vuốt chiêu bé chưa lớn tới: không phạt, chỉ nhắc
+                case BattleEventKind.Locked:   // thao tác chiêu bé chưa lớn tới: không phạt, chỉ nhắc
                     if (!mine) break;
                     Sfx.Play(SoundId.Wrong, 0.3f, 1.3f);
-                    _hud.Hint(e.Move == MoveKind.Ultimate ? "Tuyệt chiêu (Z) mở khi bé lên Adult — chăm bé lớn nhé!"
-                                                          : "Chiêu hệ (V) mở khi bé lên Child — chăm bé lớn nhé!", 2f);
+                    _hud.Hint(e.Move == MoveKind.Ultimate ? "Tuyệt chiêu mở khi bé lên Adult — chăm bé lớn nhé!"
+                            : e.Move == MoveKind.Special2 ? "Chiêu hệ thứ 2 mở khi bé lên Teen — chăm bé lớn nhé!"
+                            : e.Move == MoveKind.Special3 ? "Chiêu hệ thứ 3 mở khi bé lên Adult — chăm bé lớn nhé!"
+                            : "Chiêu hệ mở khi bé lên Child — chăm bé lớn nhé!", 2f);
                     break;
                 case BattleEventKind.Burn:   // đang cháy: lửa bùng lên mỗi 0,5 giây (lửa liếm quanh người vẽ liên tục ở SkillFx)
                     _skillFx.BurnTick(e.Side);
@@ -617,7 +722,7 @@ namespace PawFit.Battle.View
                     break;
                 case BattleEventKind.Evaded:
                     _skillFx.Evaded(e.Side);
-                    FxBurst.Popup(transform, self.Center + Vector3.up * 0.95f, "Né!", ShadowPurple, 0.2f);
+                    FxBurst.Popup(transform, self.Center + Vector3.up * 0.95f, "Ẩn mình!", ShadowPurple, 0.2f);
                     break;
                 case BattleEventKind.Reflected:
                     _skillFx.Reflected(e.Side);
@@ -628,33 +733,57 @@ namespace PawFit.Battle.View
                     FxBurst.Popup(transform, self.Center + Vector3.up * 0.9f, "Mất Nộ!", ShadowPurple, 0.18f);
                     if (mine) _hud.FlashRage(BattleSession.PlayerSide);
                     break;
-                // Phase 16 (màn ngang cũ chỉ hiện chữ; màn dọc 3D ở 16.2 có hoạt cảnh nhảy / né thật)
-                case BattleEventKind.Jumped:
-                    FxBurst.Popup(transform, self.Center + Vector3.up * 0.8f, "Nhảy!", new Color(0.8f, 0.95f, 1f), 0.16f);
-                    break;
-                case BattleEventKind.Dodged:
-                    FxBurst.Popup(transform, self.Center + Vector3.up * 0.8f, "Né!", new Color(0.8f, 0.95f, 1f), 0.16f);
-                    break;
-                case BattleEventKind.Missed:
-                    _skillFx.Cancel(e.Side);
-                    FxBurst.Popup(transform, other.Center + Vector3.up * 0.7f, "Trượt!", new Color(0.85f, 0.85f, 0.85f), 0.18f);
-                    break;
-                case BattleEventKind.PerfectDodge:
-                    Sfx.Play(SoundId.Counter, 0.5f, 1.2f);
-                    FxBurst.Popup(transform, self.Center + Vector3.up * 0.95f, "Né đẹp!", Gold, 0.24f);
-                    break;
-                case BattleEventKind.GuardBroken:
-                    Shake(0.06f);
-                    FxBurst.Popup(transform, other.Center + Vector3.up * 0.8f, "Phá thế đỡ!", new Color(1f, 0.55f, 0.35f), 0.2f);
-                    break;
-                case BattleEventKind.Named:
-                    _hud.Big((mine ? "" : "Đối thủ: ") + ElementSkills.SignatureName(e.Signature).ToUpperInvariant() + "!", 0.8f);
-                    break;
                 case BattleEventKind.RageLow:
                     if (!mine) break;
                     Sfx.Play(SoundId.Wrong, 0.3f, 1.3f);
                     _hud.FlashRage(BattleSession.PlayerSide);
                     _hud.Hint("Nộ chưa đầy — đánh trúng, đỡ, phản đòn để tích Nộ", 1.6f);
+                    break;
+
+                // ---- Phase 16: nhảy, đáp, né, trượt, né đẹp, phá thế đỡ, đòn có tên
+                case BattleEventKind.Jumped:
+                    self.Jump(cfg.JumpSeconds);
+                    _skillFx.Jumped(e.Side);
+                    Sfx.PlayVaried(SoundId.Swish, mine ? 0.5f : 0.35f, 0.08f);
+                    break;
+                case BattleEventKind.Landed:   // Index 0 = đáp thường, 1 = bổ xuống tới đất, 2 = bị húc kéo xuống
+                    self.Land(e.Index != 0);
+                    _skillFx.Landed(e.Side, e.Index != 0);
+                    if (e.Index != 0) Shake(0.05f);
+                    if (e.Index == 2)
+                    {
+                        self.Flinch(1.2f);
+                        FxBurst.Popup(transform, self.Center + Vector3.up * 0.9f, "Bị kéo xuống!", new Color(1f, 0.6f, 0.5f), 0.18f);
+                    }
+                    break;
+                case BattleEventKind.Dodged:
+                    self.Dodge(e.Dir, cfg.DodgeSeconds);
+                    _skillFx.Dodged(e.Side);
+                    Sfx.PlayVaried(SoundId.WhooshQuick, mine ? 0.45f : 0.32f, 0.1f);
+                    break;
+                case BattleEventKind.Missed:   // đòn của bên Side trượt: Index 0 = bị né, 1 = bị nhảy qua
+                    _skillFx.Cancel(e.Side);
+                    FxBurst.Popup(transform, other.Center + Vector3.up * 0.8f, e.Index == 1 ? "Nhảy qua!" : "Trượt!", AirWhite, 0.18f);
+                    break;
+                case BattleEventKind.PerfectDodge:
+                    _skillFx.PerfectDodge(e.Side);
+                    Sfx.Play(SoundId.Counter, 0.55f, 1.25f);
+                    SlowMo(0.22f);
+                    FxBurst.Popup(transform, self.Center + Vector3.up * 0.95f, "Né đẹp!", Gold, 0.24f);
+                    if (mine) _hud.Hint("Né đẹp! Đánh trả ngay = Phản công (chắc chí mạng)", 1.4f);
+                    break;
+                case BattleEventKind.GuardBroken:
+                    _skillFx.GuardBroken(e.Side);
+                    other.Dizzy();
+                    HitStop(0.06f);
+                    FxBurst.Popup(transform, other.Center + Vector3.up * 0.85f, "Phá thế đỡ!", new Color(1f, 0.55f, 0.35f), 0.2f);
+                    break;
+                case BattleEventKind.Named:
+                    _skillFx.Named(e.Side);
+                    _hud.Banner((mine ? "" : "Đối thủ: ") + ElementSkills.SignatureName(e.Signature).ToUpperInvariant() + "!", mine ? Gold : FoeRed);
+                    Sfx.Play(SoundId.Combo5, 0.5f, 1.1f);
+                    _punch = 1f;
+                    HitStop(0.08f);
                     break;
             }
         }
@@ -667,15 +796,15 @@ namespace PawFit.Battle.View
                     FxBurst.Spark(transform, _player.Center + Vector3.up * 0.5f, new Color(1f, 0.9f, 0.5f), 5, 1.2f);
                     break;
                 case SessionNoteKind.Learned:
-                    _hud.Big("Thuộc chiêu " + BattleHud.SkillNames[n.Skill] + "!", 2.2f);
+                    _hud.Big("Thuộc chiêu " + MoveName(n.Skill) + "!", 2.2f);
                     _playerFx.Evolve(false);   // quầng sáng + tiếng chuông
-                    if (n.Skill == 3) _hud.Hint("Đấu thật: thanh Nộ đầy mới ra được Tuyệt chiêu", 3f);
+                    if (n.Skill == (int)MoveKind.Ultimate) _hud.Hint("Đấu thật: thanh Nộ đầy mới ra được Tuyệt chiêu", 3f);
                     break;
                 case SessionNoteKind.AllLearned:
-                    _hud.Hint("Đã thuộc cả 4 chiêu!", 3f);
+                    _hud.Hint("Đã thuộc hết chiêu đã mở! Bé lớn thêm sẽ mở chiêu mới", 3f);
                     break;
                 case SessionNoteKind.Retry:
-                    _hud.Hint("Vuốt lại nhé" + (string.IsNullOrEmpty(n.Text) ? "" : " (" + n.Text + ")"), 1.2f);
+                    _hud.Hint("Làm lại nhé" + (string.IsNullOrEmpty(n.Text) ? "" : " (" + n.Text + ")"), 1.2f);
                     break;
                 case SessionNoteKind.GuardHint:
                     _hud.Hint("Hình nộm sắp đánh — vuốt XUỐNG để đỡ!", 1.5f);
@@ -694,7 +823,7 @@ namespace PawFit.Battle.View
             if (r.Learned.Count > 0)
             {
                 var names = new List<string>();
-                foreach (int k in r.Learned) names.Add(BattleHud.SkillNames[k]);
+                foreach (int k in r.Learned) names.Add(MoveName(k));
                 lines.Add("Thuộc chiêu: " + string.Join(", ", names));
             }
             if (r.Gained.Strength > 0.01f) lines.Add("+" + r.Gained.Strength.ToString("0.#") + " Sức mạnh");
