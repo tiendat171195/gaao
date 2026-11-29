@@ -1,6 +1,7 @@
 #if PAWFIT_LLM
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using LLMUnity;
 using PawFit.Pet;
 using UnityEngine;
@@ -19,6 +20,9 @@ namespace PawFit.Mind.Llama
     {
         /// <summary>Ngữ cảnh 2048 token là đủ cho lời nhắc của bé (ít RAM hơn mặc định 8192 của LLMUnity).</summary>
         public const int ContextSize = 2048;
+
+        /// <summary>Đợi model chạy tối đa bấy nhiêu giây (model nạp kiểu ánh xạ file, thường vài giây).</summary>
+        public const float StartTimeoutSeconds = 120f;
 
         private GameObject _host;
         private LLM _llm;
@@ -67,14 +71,24 @@ namespace PawFit.Mind.Llama
             }
         }
 
+        /// <summary>
+        /// Tự đợi model chạy (không dùng WaitUntilReady: thiếu thư viện / model lỗi thì LLM có thể không bao giờ "started",
+        /// bé sẽ kẹt ở "đang nạp" mãi). Lỗi / quá lâu thì báo lỗi rõ ràng.
+        /// </summary>
         private async void WaitReady()
         {
             LLM llm = _llm;
+            float waited = 0f;
             try
             {
-                await llm.WaitUntilReady();
+                while (llm == _llm && llm != null && !llm.started && !llm.failed && waited < StartTimeoutSeconds)
+                {
+                    await Task.Delay(200);
+                    waited += 0.2f;
+                }
                 if (llm != _llm) return;   // đã giải phóng (hoặc nạp lại) trong lúc chờ
-                if (llm.failed) Fail("không nạp được model");
+                if (llm == null || llm.failed) Fail("không chạy được bộ AI" + LibraryHint);
+                else if (!llm.started) Fail("nạp model quá lâu");
                 else State = LocalLlmState.Ready;
             }
             catch (Exception e)
@@ -82,6 +96,10 @@ namespace PawFit.Mind.Llama
                 if (llm == _llm) Fail(e.Message);
             }
         }
+
+        /// <summary>Lỗi trên điện thoại hay gặp nhất: bản build thiếu thư viện chạy AI (LLMUnity chưa tải xong lúc build).</summary>
+        private static string LibraryHint => Application.isMobilePlatform
+            ? " (bản build có thể thiếu thư viện libllamalib — build lại theo Docs/BUILD.md mục 16)" : "";
 
         public async void Generate(LlmCall call, Action<string> done)
         {
@@ -129,6 +147,12 @@ namespace PawFit.Mind.Llama
         private void Fail(string error)
         {
             Error = error;
+            if (_agent != null) _agent.CancelRequests();
+            if (_host != null) UnityEngine.Object.Destroy(_host);   // bỏ hẳn: plugin không thử lại + không ghi lỗi mãi
+            _host = null;
+            _llm = null;
+            _agent = null;
+            _busy = false;
             State = LocalLlmState.Failed;
             Debug.LogWarning("[PawFit] Bộ não AI trên máy lỗi: " + error + " — bé dùng bộ não cục bộ");
         }

@@ -451,6 +451,7 @@ namespace UnityEngine
     public static class Application
     {
         public static string persistentDataPath => "";
+        public static string dataPath => "";
         public static bool isMobilePlatform => false;
         public static NetworkReachability internetReachability => NetworkReachability.ReachableViaLocalAreaNetwork;
         public static int targetFrameRate { get; set; }
@@ -900,6 +901,7 @@ namespace UnityEditor
     {
         public static void SetDirty(Object target) { }
         public static bool DisplayDialog(string title, string message, string ok) => true;
+        public static bool DisplayDialog(string title, string message, string ok, string cancel) => true;
         public static void RevealInFinder(string path) { }
     }
 

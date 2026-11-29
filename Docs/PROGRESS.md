@@ -523,6 +523,11 @@
   - Unity: `GameBootstrap` nối hook; `GardenLife` nói lần lượt các câu của bé (cách nhau ít nhất 4 giây); sổ tay ▸ Bộ não + Tình thân ghi điều bé mong nhất; bảng DEV ▸ Bộ não ▸ **Việc hôm nay**.
   - Test: 493 test logic (thêm 7) + 8 test máy chủ, đều qua. Compile check 5 chế độ + NetStandard qua, soát API 633 thành viên khớp Unity.
 
+- **Phase 15.1 · Sửa lỗi AI trên Android** (bạn gửi ảnh Console đỏ: "Unable to load DLL 'libllamalib_android'"):
+  - Nguyên nhân: bản build thiếu thư viện chạy AI. LLMUnity tải LlamaLib lúc mở Unity, lúc build chỉ chuyển file đã có, thiếu thì bỏ qua không báo. Phần tải model của game đã chạy đúng.
+  - `Editor/LlmLibraryCheck.cs`: menu PawFit ▸ Bộ não AI ▸ Kiểm tra thư viện AI; build Android tự kiểm trước (thiếu thì hỏi) và sau (đọc APK / AAB tìm `arm64-v8a/libllamalib_android.so`). `PawFit.Editor.asmdef` thêm define `PAWFIT_LLM`.
+  - `LlamaUnityLlm`: tự đợi `started` / `failed` (không kẹt "đang nạp" mãi), lỗi thì dọn component (plugin không ghi lỗi mãi) + báo lỗi rõ ở hòm thư.
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).

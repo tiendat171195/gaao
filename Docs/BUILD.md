@@ -333,6 +333,15 @@ Không cài plugin thì game vẫn chạy như thường: bé có đủ tính n�
    - Nếu ghi `bản game này chưa gắn bộ chạy AI` là plugin chưa vào: kiểm Package Manager có **LLM for Unity**, rồi **Assets ▸ Reimport All**.
 4. Android: menu PawFit ▸ Build đã đặt sẵn **IL2CPP + ARM64** (plugin cần). iOS: build như mục 12 (chưa thử trên iPhone).
 
+**Lỗi đỏ "Unable to load DLL 'libllamalib_android'" / "LLM failed to start" trên điện thoại:**
+
+- Nghĩa là bản build **thiếu thư viện chạy AI**. LLMUnity tải thư viện này (LlamaLib) **lúc mở Unity**, vào `Assets/StreamingAssets/LlamaLib-...`. Lúc build nó chỉ chuyển file đã có vào bản build; chưa tải xong thì bỏ qua, không báo gì.
+- Cách sửa:
+  1. Đóng Unity, mở lại project, chờ vài phút cho LLMUnity tải xong (cần mạng, vài trăm MB).
+  2. Menu **PawFit ▸ Bộ não AI ▸ Kiểm tra thư viện AI**: phải báo "Đã có thư viện chạy AI cho Android".
+  3. Build lại. Từ bản này, menu build tự kiểm: thiếu thư viện thì hỏi trước khi build; build xong mở APK / AAB xem có `libllamalib_android.so` không (Console ghi "Bản build có thư viện AI ✓").
+- Trên máy, model lỗi thì bé tự dùng bộ não thường, game vẫn chạy. Build lại xong: hòm thư ▸ Bộ não AI của bé ▸ **Thử nạp lại model** (không cần tải lại model).
+
 **2. Tải model trong game:**
 
 - Hòm thư ▸ **Bộ não AI của bé** ▸ **Tải model** (khoảng 550 MB, nên dùng Wi-Fi; máy cần từ 3,5 GB RAM).

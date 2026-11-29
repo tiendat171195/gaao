@@ -57,6 +57,7 @@ namespace PawFit.EditorTools
             if (appBundle && !CheckUploadKey()) return;
             if (!Prepare(BuildTargetGroup.Android, BuildTarget.Android, "Android Build Support (kèm OpenJDK + Android SDK & NDK Tools)"))
                 return;
+            if (!LlmLibraryCheck.BeforeBuild(BuildTarget.Android)) return;   // đã cài plugin AI mà thiếu thư viện Android: hỏi trước (Phase 15.1)
             NamedBuildTarget android = NamedBuildTarget.Android;
             PlayerSettings.SetApplicationIdentifier(android, PackageName);
             PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);   // máy Android đời mới chỉ chạy app 64-bit
@@ -173,6 +174,7 @@ namespace PawFit.EditorTools
             if (s.result == BuildResult.Succeeded)
             {
                 Debug.Log($"[PawFit] Build xong: {s.outputPath} · {s.totalSize / (1024.0 * 1024.0):0.0} MB · {s.totalTime.TotalMinutes:0.0} phút");
+                LlmLibraryCheck.AfterBuild(target, s.outputPath);   // bản build có thư viện chạy AI không
                 if (reveal) EditorUtility.RevealInFinder(s.outputPath);
             }
             else

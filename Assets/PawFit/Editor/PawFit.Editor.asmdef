@@ -20,6 +20,11 @@
             "name": "com.unity.mobile.notifications",
             "expression": "2.5.0",
             "define": "PAWFIT_NOTIFICATIONS"
+        },
+        {
+            "name": "ai.undream.llm",
+            "expression": "3.0.0",
+            "define": "PAWFIT_LLM"
         }
     ],
     "noEngineReferences": false
