@@ -167,13 +167,43 @@ namespace PawFit.Pet
             RecountSkills(g);
         }
 
-        /// <summary>File lưu cũ chỉ có 4 ô: nới ra đủ AllSkillCount, giữ số cũ.</summary>
+        /// <summary>Đòn vẽ hình (có độ thuần thục): chiêu hệ 1 / 2 / 3 + Tuyệt chiêu (số MoveKind 2, 5, 6, 3).</summary>
+        public static bool IsDrawn(int skill) => skill == 2 || skill == 3 || skill == 5 || skill == 6;
+
+        /// <summary>Độ thuần thục 0..1 của đòn vẽ hình `skill` (Phase 16.3).</summary>
+        public float Mastery(int skill)
+        {
+            PetGrowth g = Growth;
+            return g?.SkillMastery != null && skill >= 0 && skill < g.SkillMastery.Length ? MasteryRules.Clamp01(g.SkillMastery[skill]) : 0f;
+        }
+
+        /// <summary>Sao thuần thục 0..3 (đã thuộc mới có sao).</summary>
+        public int MasteryStars(int skill) => IsDrawn(skill) ? MasteryRules.Stars(Mastery(skill), IsLearned(skill)) : 0;
+
+        /// <summary>Bạn vừa vẽ ra đòn vẽ hình `skill` với hệ số vẽ `quality` (0,85..1,3): độ thuần thục nhích về phía đó. Đòn khác bỏ qua.</summary>
+        public void TrainMastery(int skill, float quality)
+        {
+            PetGrowth g = Growth;
+            if (g == null || !IsDrawn(skill)) return;
+            Grow(g);
+            g.SkillMastery[skill] = MasteryRules.Step(g.SkillMastery[skill], quality);
+        }
+
+        /// <summary>File lưu cũ chỉ có 4 ô (hoặc chưa có độ thuần thục): nới ra đủ AllSkillCount, giữ số cũ.</summary>
         private static void Grow(PetGrowth g)
         {
-            if (g.SkillProgress != null && g.SkillProgress.Length >= AllSkillCount) return;
-            var a = new int[AllSkillCount];
-            if (g.SkillProgress != null) Array.Copy(g.SkillProgress, a, Math.Min(g.SkillProgress.Length, AllSkillCount));
-            g.SkillProgress = a;
+            if (g.SkillProgress == null || g.SkillProgress.Length < AllSkillCount)
+            {
+                var a = new int[AllSkillCount];
+                if (g.SkillProgress != null) Array.Copy(g.SkillProgress, a, Math.Min(g.SkillProgress.Length, AllSkillCount));
+                g.SkillProgress = a;
+            }
+            if (g.SkillMastery == null || g.SkillMastery.Length < AllSkillCount)
+            {
+                var m = new float[AllSkillCount];
+                if (g.SkillMastery != null) Array.Copy(g.SkillMastery, m, Math.Min(g.SkillMastery.Length, AllSkillCount));
+                g.SkillMastery = m;
+            }
         }
 
         private void RecountSkills(PetGrowth g)

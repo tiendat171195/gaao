@@ -102,6 +102,7 @@ namespace PawFit.Battle.View
         private SkillFx _skillFx;
         private float _fovHold, _fovK, _punch, _camAir, _camSide;
         private int _lessonKey = int.MinValue;
+        private float _practiceHintUntil;
 
         public static BattleScene Enter(ServiceLocator s, BattleMode mode, BotLevel level, Action onExit)
         {
@@ -441,16 +442,31 @@ namespace PawFit.Battle.View
                 return;
             }
             _lastFail = r.Reason;
+            PracticeResult? practice = null;
+            if (_session.Mode == BattleMode.Training && _moved)   // sân tập đang dạy chiêu vẽ hình: chấm nét vừa vẽ (Phase 16.3)
+            {
+                int lesson = _session.Lesson;
+                int slot = lesson >= 0 ? BattleSession.SlotOf((MoveKind)lesson) : -1;
+                if (slot >= 0) practice = GesturePractice.Check(_stroke, _kit.Element, slot, _touch);
+            }
             bool ok = _session.PlayerSwipe(r, _events, _notes);
             _hud.TintTrail(!r.IsValid ? StrokeTint.Wrong : ok ? StrokeTint.Ok : StrokeTint.Ignored);
             if (ok && r.IsValid && _session.Networked) _player.Anticipate();   // qua máy chủ: nhún ngay trong lúc chờ máy chủ chốt
+            if (practice.HasValue)
+            {
+                PracticeResult p = practice.Value;
+                _hud.Hint((p.Recognized ? GesturePractice.StarText(p.Stars) + "  " : "") + p.Tip, 1.8f);
+                _practiceHintUntil = Time.unscaledTime + 0.25f;   // thay cho câu "làm lại nhé" chung chung
+            }
+            else if (ok && r.IsValid && _session.Mode != BattleMode.Training && SkillGestures.ShapeOf(r, _kit.Element) != Shape.None &&
+                     GesturePractice.Stars(r.Quality) == 3)
+                FxBurst.Popup(transform, _player.Center + Vector3.up * 1.05f, "Vẽ đẹp! ★★★", Gold, 0.15f);   // vẽ sát mẫu = đòn mạnh nhất
         }
 
         // ------------------------------------------------------------------ sân tập
 
         /// <summary>Hình vẽ của ô chiêu (0..2 = chiêu hệ, 3 = Tuyệt chiêu). Bé chưa có hệ: V / Z như luật cũ.</summary>
-        private Shape ShapeFor(int slot) =>
-            _kit.Element == BattleElement.None ? (slot == 3 ? Shape.Z : Shape.V) : SkillGestures.Of(_kit.Element, slot);
+        private Shape ShapeFor(int slot) => SkillGestures.Drawn(_kit.Element, slot);
 
         /// <summary>Tên chiêu của bé theo hệ (Cầu lửa, Lốc lửa...), đòn chung thì tên chung.</summary>
         private string MoveName(int move)
@@ -804,6 +820,7 @@ namespace PawFit.Battle.View
                     _hud.Hint("Đã thuộc hết chiêu đã mở! Bé lớn thêm sẽ mở chiêu mới", 3f);
                     break;
                 case SessionNoteKind.Retry:
+                    if (Time.unscaledTime < _practiceHintUntil) break;   // đã có lời khuyên riêng cho nét vẽ vừa rồi
                     _hud.Hint("Làm lại nhé" + (string.IsNullOrEmpty(n.Text) ? "" : " (" + n.Text + ")"), 1.2f);
                     break;
                 case SessionNoteKind.GuardHint:

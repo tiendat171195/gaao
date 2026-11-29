@@ -148,6 +148,25 @@ namespace PawFit.Battle
             return Table[i][slot];
         }
 
+        /// <summary>
+        /// Hình cần vẽ của ô chiêu theo hệ của bé: bé chưa có hệ thì chiêu riêng (ô 0) = V, Tuyệt chiêu (ô 3) = Z như luật cũ,
+        /// không có ô 1 / 2 (None).
+        /// </summary>
+        public static Shape Drawn(BattleElement e, int slot) =>
+            e == BattleElement.None ? (slot == 0 ? Shape.V : slot == 3 ? Shape.Z : Shape.None) : Of(e, slot);
+
+        /// <summary>Hình mà 1 thao tác đã nhận ra (vẽ hình theo hệ / V / Z đời cũ); None = không phải hình vẽ.</summary>
+        public static Shape ShapeOf(SwipeResult r, BattleElement e)
+        {
+            switch (r.Kind)
+            {
+                case SwipeKind.Skill: return Of(e, r.Direction);
+                case SwipeKind.V: return Shape.V;
+                case SwipeKind.Z: return Shape.Z;
+                default: return Shape.None;
+            }
+        }
+
         /// <summary>Ô chiêu của hình này trong hệ (-1 = hệ này không có hình đó).</summary>
         public static int SlotOf(BattleElement e, Shape s)
         {
@@ -363,6 +382,9 @@ namespace PawFit.Battle
         }
 
         public TouchConfig Config => _cfg;
+
+        /// <summary>Tỉ lệ điểm ảnh so với màn 160 dpi (khoảng cách trong TouchConfig nhân với số này).</summary>
+        public float DpiScale => _dpi;
 
         public SwipeResult Recognize(IList<SwipePoint> stroke, BattleElement element)
         {

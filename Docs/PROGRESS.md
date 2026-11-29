@@ -553,6 +553,12 @@
   - Test: 520 test logic + 8 test máy chủ, đều qua. Compile check 6 chế độ + NetStandard qua, soát API 652 thành viên khớp Unity (thêm `Vector3.Cross`, `Sprite.Create`, `Mathf.FloorToInt`, `Mathf.Approximately`).
   - Chưa làm: 16.3 sân tập dạy chiêu kỹ hơn + sổ chiêu / combo; 16.4 bé tự đánh học né / nhảy, cân bằng, máy chủ.
 
+- **Phase 16.3 · Sổ chiêu + luyện vẽ + độ thuần thục** (GDD G42):
+  - `Battle/SkillBook.cs` (mới): `SkillBook` (đòn theo thứ tự dạy + cách ra đòn + tác dụng + mở lúc nào + đã thuộc / sao, 4 đòn có tên, cách thủ, khắc chế — số lấy từ `BattleConfig` / `ElementSkills`), `GesturePractice` (chấm 1 lần vẽ bằng `TouchRecognizer` của trận: nhận ra chưa, sao, lời khuyên). `SkillGestures.Drawn` / `ShapeOf`, `TouchRecognizer.DpiScale`.
+  - `Pet/Evolution/MasteryRules.cs` (mới) + `PetGrowth.SkillMastery` (file cũ tự nới) + `EvolutionService.Mastery / MasteryStars / TrainMastery`; `BattleSession` tích độ thuần thục khi bạn tự vẽ ra chiêu (cả trận qua máy chủ; bé tự đánh không tính).
+  - Unity: `GardenUi.ShowDrawPad` (bảng luyện vẽ, ẩn / hiện mẫu, vết vẽ đổi màu, tiếng đúng / sai), `App/SceneFlowSkills.cs` (sổ chiêu 3 thẻ + nút Luyện vẽ, Chiêu khác), hình nộm ▸ **Sổ chiêu**, bảng DEV ▸ Sổ chiêu, sân tập chấm sao từng lần vẽ, trận thật hiện "Vẽ đẹp! ★★★". `Core/Unity/UiSprites.cs` (chấm tròn mềm dùng chung), bóng mờ ở sân tập có chấm xanh lá chỗ bắt đầu.
+  - Test: 527 test logic (thêm 7: sổ chiêu theo hệ / giai đoạn, số liệu theo luật, luyện vẽ đủ 20 hình × 5 hệ, lời khuyên khi vẽ sai, độ thuần thục + file cũ, trận tích độ thuần thục) + 8 test máy chủ, đều qua. Compile check 6 chế độ + NetStandard qua, soát API không có vấn đề mới.
+
 - **Sửa lỗi mở Unity** (bạn gửi ảnh Console: `PetPhotos.cs` báo `Texture2D` không có `LoadImage` / `EncodeToPNG`):
   - Nguyên nhân: 2 hàm này là hàm mở rộng trong module có sẵn **Image Conversion**, mà `Packages/manifest.json` của dự án chưa bật module đó (từ Phase 15.4 mới dùng). Đã thêm `com.unity.modules.imageconversion`.
   - Vì sao trước đó không bắt được: công cụ soát API chỉ kiểm hàm có trong mã nguồn Unity, không kiểm module chứa hàm có bật trong dự án không. `Tools/ApiAudit/api_audit.py` giờ kiểm thêm: API nằm trong `Modules/<Tên>` bật / tắt được thì gói `com.unity.modules.<tên>` phải có trong manifest (thử lại với manifest cũ: báo đúng lỗi này). Hiện code dùng 9 module (ai, animation, audio, imageconversion, imgui, jsonserialize, physics, ui, unitywebrequest), đều đã bật.
@@ -582,6 +588,7 @@
 - **Thử Phase 16 (đấu màn dọc 3D)** — pull code, build Dev (không cần Setup lại):
   - Sân tập ▸ Huấn luyện: làm theo bóng mờ từng bài (cắn → húc → bổ xuống → chiêu hệ...). Bảng DEV ▸ Tiến hóa ▸ Lên giai đoạn để mở chiêu hệ 2 / 3; Đổi hệ chiêu để thử 5 hệ.
   - Đấu hình nộm Thường / Khó: thử nhảy qua đòn cắn, né sát đòn húc (Né đẹp → đánh trả = Phản công), nhảy rồi vuốt xuống phá thế đỡ (rồi cắn ngay = Sao băng), cắn 3 lần liền (Liên hoàn trảo), giữ đủ lâu rồi thả (Bổ núi).
+  - Sổ chiêu: chạm hình nộm ▸ **Sổ chiêu** (hoặc bảng DEV ▸ Sổ chiêu). Bấm **Luyện vẽ** ở 1 chiêu hệ, vẽ vài lần, thử **Ẩn mẫu** để vẽ theo trí nhớ.
   - Gửi tôi (ảnh / video càng tốt — tôi chưa xem được màn này trong Unity thật): camera có thấy rõ cả 2 bé không (bé có che đối thủ không), chữ / vạch có bị tai thỏ / mép màn che không, vẽ hình nào hay bị nhận sai, giữ ngón tay có bị nhầm thành vuốt không, nhảy / né nhìn có tự nhiên không, có giật máy không.
 
 - **Thử Phase 14 (bộ não riêng của bé)** — pull code:

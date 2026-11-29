@@ -411,10 +411,21 @@ namespace PawFit.Battle
             foreach (BattleEvent e in local)
             {
                 Practice(e, notes);
+                Master(e);
                 _tally?.Count(e);
                 events?.Add(e);
             }
             return ok;
+        }
+
+        /// <summary>
+        /// Phase 16.3: bạn tự vẽ ra chiêu hệ / Tuyệt chiêu (mọi kiểu trận, bé tự đánh thì không tính): độ thuần thục của chiêu đó nhích
+        /// theo độ đẹp nét vẽ (hệ số đòn lúc bắt đầu ra chiêu).
+        /// </summary>
+        private void Master(BattleEvent e)
+        {
+            if (e.Kind != BattleEventKind.AttackStarted || e.Side != PlayerSide || AutoOn || SlotOf(e.Move) < 0) return;
+            _evo.TrainMastery((int)e.Move, Sim.Fighters[PlayerSide].WindupQuality);
         }
 
         /// <summary>Huấn luyện: mỗi lần thú thật sự ra chiêu đang học (kể cả nét lấy từ bộ đệm) tính 1 lần tập; đủ 10 lần thì thuộc.</summary>
@@ -467,6 +478,7 @@ namespace PawFit.Battle
             foreach (BattleEvent e in local)
             {
                 Practice(e, notes);
+                Master(e);
                 Reward(e);
                 _tally?.Count(e);
                 events?.Add(e);
@@ -510,6 +522,7 @@ namespace PawFit.Battle
             }
             foreach (BattleEvent e in local)
             {
+                Master(e);
                 Reward(e);
                 _tally?.Count(e);
                 events?.Add(e);

@@ -40,8 +40,6 @@ namespace PawFit.Battle.View
         private static readonly Color GoldText = new Color(1f, 0.88f, 0.4f);
         private const int ChargeDots = 24, GhostDots = 26;
 
-        private static Sprite _dot;
-
         private Canvas _canvas;
         private Font _font;
         private RectTransform _hpFill0, _hpFill1;
@@ -446,9 +444,10 @@ namespace PawFit.Battle.View
                 return;
             }
             foreach (Vector2[] stroke in _ghostStrokes)
-                for (int i = 0; i <= GhostDots; i++)
+                for (int i = 0; i <= GhostDots; i++)   // chấm đầu tiên to + xanh lá = chỗ bắt đầu vẽ
                     _ghostDots.Add((RectTransform)Box(_ghostRoot, new Vector2(0.5f, 0.5f), Local(PointOnPath(stroke, i / (float)GhostDots)),
-                                                      new Vector2(16f, 16f), c).transform);
+                                                      i == 0 ? new Vector2(34f, 34f) : new Vector2(16f, 16f),
+                                                      i == 0 ? new Color(0.45f, 1f, 0.55f, 0.95f) : c).transform);
             _ghostRunner = (RectTransform)Box(_ghostRoot, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(32f, 32f),
                                               g.Kind == GhostKind.Guard ? new Color(0.6f, 0.85f, 1f, 0.95f) : new Color(1f, 0.9f, 0.4f, 0.95f)).transform;
         }
@@ -533,26 +532,6 @@ namespace PawFit.Battle.View
 
         // ------------------------------------------------------------------ dựng UI
 
-        /// <summary>Chấm tròn mềm dựng 1 lần bằng code (vết ngón tay, vòng gồng lực, bóng mờ).</summary>
-        private static Sprite DotSprite()
-        {
-            if (_dot != null) return _dot;
-            const int n = 64;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
-            var px = new Color32[n * n];
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                {
-                    float dx = x + 0.5f - n * 0.5f, dy = y + 0.5f - n * 0.5f;
-                    float a = Mathf.Clamp01(n * 0.5f - Mathf.Sqrt(dx * dx + dy * dy));   // mép mịn 1 pixel
-                    px[y * n + x] = new Color32(255, 255, 255, (byte)(a * 255f));
-                }
-            tex.SetPixels32(px);
-            tex.Apply();
-            _dot = Sprite.Create(tex, new Rect(0f, 0f, n, n), new Vector2(0.5f, 0.5f));
-            return _dot;
-        }
-
         private static void SetFill(RectTransform fill, float v)
         {
             if (fill == null) return;
@@ -580,7 +559,7 @@ namespace PawFit.Battle.View
             RectTransform rt = Panel(parent, "Dot", c);
             Place(rt, anchor, pos, size);
             Image img = rt.GetComponent<Image>();
-            img.sprite = DotSprite();
+            img.sprite = UiSprites.Dot();
             img.raycastTarget = false;
             return img;
         }

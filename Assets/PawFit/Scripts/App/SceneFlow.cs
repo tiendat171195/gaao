@@ -108,11 +108,13 @@ namespace PawFit.App
             int[] wins = _services.Get<GameConfig>().Economy.BotWinCoins;
             int coins = wins.Length > 0 ? wins[Mathf.Clamp(level, 0, wins.Length - 1)] : 0;
             GardenUi.ShowChoice(DummyNames[level],
-                                "Học chiêu với hình nộm (vuốt đúng 10 lần = thuộc chiêu), hoặc đấu thử 90 giây (thắng +" + coins + " Coin).",
-                                new[] { "Huấn luyện", "Đấu", "Thôi" }, i =>
+                                "Học chiêu với hình nộm (làm đúng 10 lần = thuộc chiêu), đấu thử 90 giây (thắng +" + coins + " Coin), " +
+                                "hoặc xem sổ chiêu + luyện vẽ chiêu hệ.",
+                                new[] { "Huấn luyện", "Đấu", "Sổ chiêu", "Thôi" }, i =>
                                 {
                                     if (i == 0) EnterBattle(BattleMode.Training, (BotLevel)level);
                                     else if (i == 1) EnterBattle(BattleMode.BotFight, (BotLevel)level);
+                                    else if (i == 2) OpenSkillBook(0);
                                 });
         }
 

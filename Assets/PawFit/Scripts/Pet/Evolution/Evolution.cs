@@ -82,6 +82,12 @@ namespace PawFit.Pet
         /// </summary>
         public int[] SkillProgress = new int[7];
 
+        /// <summary>
+        /// Phase 16.3: độ thuần thục từng đòn vẽ hình (0..1, số = MoveKind: 2 / 5 / 6 chiêu hệ, 3 Tuyệt chiêu) — trung bình trượt của độ đẹp
+        /// mỗi lần bạn tự vẽ ra chiêu trong trận (bé tự đánh không tính). File cũ không có: EvolutionService tự tạo.
+        /// </summary>
+        public float[] SkillMastery = new float[7];
+
         /// <summary>Lần gần nhất đang ốm (Ultimate cần 7 ngày không bệnh).</summary>
         public DateTime? LastIllUtc;
 

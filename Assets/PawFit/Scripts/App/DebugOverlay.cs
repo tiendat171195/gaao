@@ -265,6 +265,7 @@ namespace PawFit.App
             GUILayout.BeginHorizontal();
             if (tricks != null && GUILayout.Button("Thuộc hết trò", _button)) tricks.LearnAllForDebug();
             if (GUILayout.Button("Sổ tay bé", _button)) SceneFlow.OpenPetBook();
+            if (GUILayout.Button("Sổ chiêu", _button)) SceneFlow.OpenSkillBook();
             if (walks != null && GUILayout.Button("Đi dạo", _button)) SceneFlow.EnterWalk(0);
             GUILayout.EndHorizontal();
         }
