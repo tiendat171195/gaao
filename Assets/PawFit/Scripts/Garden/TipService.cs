@@ -6,7 +6,7 @@ using PawFit.Pet;
 namespace PawFit.Garden
 {
     /// <summary>Các mẹo hướng dẫn (vườn không có nút nên người mới cần được chỉ đúng lúc).</summary>
-    public enum TipId { Move = 0, Pet = 1, Lead = 2, Feed = 3, Bathe = 4, Sleep = 5, Sick = 6, Shop = 7, Training = 8, Arena = 9, Adventure = 10, Dig = 11, Daily = 12, Camera = 13, Night = 14, Farm = 15 }
+    public enum TipId { Move = 0, Pet = 1, Lead = 2, Feed = 3, Bathe = 4, Sleep = 5, Sick = 6, Shop = 7, Training = 8, Arena = 9, Adventure = 10, Dig = 11, Daily = 12, Camera = 13, Night = 14, Farm = 15, Book = 16, Walk = 17 }
 
     public sealed class TipConfig
     {
@@ -30,6 +30,10 @@ namespace PawFit.Garden
 
         /// <summary>Chơi bấy nhiêu giây thì giới thiệu vườn rau (Phase 10.2).</summary>
         public float FarmAfterSeconds = 125f;
+
+        /// <summary>Chơi bấy nhiêu giây thì giới thiệu sổ tay của bé / đi dạo cùng bé (Phase 12).</summary>
+        public float BookAfterSeconds = 140f;
+        public float WalkAfterSeconds = 195f;
         public float ShopAfterSeconds = 150f;
         public float DailyAfterSeconds = 220f;
         public float TrainingAfterSeconds = 300f;
@@ -144,7 +148,9 @@ namespace PawFit.Garden
             if (!Seen(TipId.Camera) && Seen(TipId.Lead) && _played >= _cfg.CameraAfterSeconds) return TipId.Camera;
             if (!Seen(TipId.Dig) && !pet.IsSleeping && _played >= _cfg.DigAfterSeconds) return TipId.Dig;
             if (!Seen(TipId.Farm) && Seen(TipId.Dig) && _played >= _cfg.FarmAfterSeconds) return TipId.Farm;
+            if (!Seen(TipId.Book) && Seen(TipId.Farm) && _played >= _cfg.BookAfterSeconds) return TipId.Book;
             if (!Seen(TipId.Shop) && _played >= _cfg.ShopAfterSeconds) return TipId.Shop;
+            if (!Seen(TipId.Walk) && Seen(TipId.Book) && !_health.IsIll && !pet.IsSleeping && _played >= _cfg.WalkAfterSeconds) return TipId.Walk;
             if (!Seen(TipId.Daily) && _played >= _cfg.DailyAfterSeconds) return TipId.Daily;
             if (!Seen(TipId.Training) && _health.CanTrain && !pet.IsSleeping &&
                 (_played >= _cfg.TrainingAfterSeconds || _evo.Stage >= EvolutionStage.Child)) return TipId.Training;
@@ -179,7 +185,9 @@ namespace PawFit.Garden
                 case TipId.Arena: return "Cổng đấu trường sau sân tập: đấu PvP 90 giây, thắng được Elo và Coin.";
                 case TipId.Dig: return "Ụ đất có dấu X lấp lánh là kho báu! Chạm vào để bé chạy tới đào. Mỗi ngày có kho báu mới.";
                 case TipId.Daily: return "Hòm thư cạnh cổng đấu trường có quà mỗi ngày + 3 nhiệm vụ. Cờ đỏ dựng lên là có quà chờ nhận.";
-                case TipId.Adventure: return "Biển gỗ góc sau bên trái vườn dẫn đi Thám hiểm: đấu sinh vật hoang, gom sao, nhận Coin. Bé lớn lên sẽ đi được xa hơn.";
+                case TipId.Adventure: return "Biển gỗ góc sau bên trái vườn dẫn ra ngoài: đi dạo thư giãn, hoặc Săn quái rừng (Thám hiểm) gom sao, nhận Coin. Bé lớn lên sẽ đi được xa hơn.";
+                case TipId.Book: return "Cuốn sổ trên gốc cây cạnh ổ ngủ là Sổ tay của bé: tình thân, món khoái, dạy bé làm trò, sổ kỷ niệm. Trái tim trên sổ đập rộn ràng là có điều mới.";
+                case TipId.Walk: return "Muốn chơi nhẹ nhàng? Chạm biển gỗ góc sau bên trái vườn ▸ Đi dạo cùng bé: nhặt hoa, hạt giống, Coin, gặp bạn nhỏ — không có quái.";
                 default: return "";
             }
         }

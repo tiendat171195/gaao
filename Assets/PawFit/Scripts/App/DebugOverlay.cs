@@ -95,6 +95,7 @@ namespace PawFit.App
                 DrawQuickStates();
                 DrawHealth();
                 DrawEvolution();
+                DrawBond();
             }
             else DrawEgg();
             DrawEconomy();
@@ -236,6 +237,33 @@ namespace PawFit.App
             if (GUILayout.Button("+10 Tốc", _button)) evo.Training.Add(TrainingAxis.Speed, 10f);
             if (GUILayout.Button("+10 Chăm", _button)) evo.Training.Add(TrainingAxis.Care, 10f);
             if (GUILayout.Button("+10 Tối", _button)) evo.Training.Add(TrainingAxis.Shadow, 10f);
+            GUILayout.EndHorizontal();
+        }
+
+        /// <summary>Tình thân, trò, sổ kỷ niệm, đi dạo (Phase 12).</summary>
+        private void DrawBond()
+        {
+            if (!S.TryGet(out BondService bond)) return;
+            GUILayout.Space(4f);
+            GUILayout.Label($"Tình thân: {bond.Title} (cấp {bond.Level}) · {bond.Points:0}/{bond.NextAt:0} · hôm nay {bond.TodayPoints:0}/{bond.DailyCap:0}" +
+                            (bond.GreetingPending ? " · chờ chào" : "") + (bond.GiftReady ? " · có quà" : ""), _label);
+            GUILayout.Label($"Món khoái: {CropNames.Of(bond.FavoriteFruit)}{(bond.FruitKnown ? "" : " (chưa lộ)")} · " +
+                            $"{ToyNames.Of(bond.FavoriteToy)}{(bond.ToyKnown ? "" : " (chưa lộ)")}", _small);
+            TrickService tricks = S.TryGet(out TrickService t) ? t : null;
+            MemoryService mem = S.TryGet(out MemoryService m) ? m : null;
+            PawFit.Battle.WalkService walks = S.TryGet(out PawFit.Battle.WalkService w) ? w : null;
+            GUILayout.Label((tricks != null ? $"Trò {tricks.LearnedCount}/6 (dạy còn {tricks.LessonsLeftToday} lượt)" : "") +
+                            (mem != null ? $" · kỷ niệm {mem.Count}" : "") +
+                            (walks != null ? $" · đi dạo còn {walks.WalksLeftToday} lượt · hoa {walks.SpeciesFound}/{WalkPlaces.FlowerCount}" : ""), _small);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("+30 thân", _button)) bond.AddForDebug(30f);
+            if (GUILayout.Button("Lên cấp thân", _button) && !bond.IsMaxLevel) bond.AddForDebug(bond.NextAt - bond.Points);
+            if (GUILayout.Button("Ngày mới (thân)", _button)) bond.NewDayForDebug();
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (tricks != null && GUILayout.Button("Thuộc hết trò", _button)) tricks.LearnAllForDebug();
+            if (GUILayout.Button("Sổ tay bé", _button)) SceneFlow.OpenPetBook();
+            if (walks != null && GUILayout.Button("Đi dạo", _button)) SceneFlow.EnterWalk(0);
             GUILayout.EndHorizontal();
         }
 

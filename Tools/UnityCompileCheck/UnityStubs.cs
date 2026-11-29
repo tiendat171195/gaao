@@ -203,10 +203,13 @@ namespace UnityEngine
         public static float Sin(float f) => 0f;
         public static float Cos(float f) => 0f;
         public static float Abs(float f) => 0f;
+        public static int Abs(int value) => value;
+        public static float Ceil(float f) => f;
         public static float Exp(float f) => 0f;
         public static float Pow(float f, float p) => 0f;
         public static float Sqrt(float f) => 0f;
         public static float Max(float a, float b) => a;
+        public static int Max(int a, int b) => a;
         public static float Clamp(float v, float min, float max) => v;
         public static float Clamp01(float v) => v;
         public static float Lerp(float a, float b, float t) => a;
@@ -317,6 +320,7 @@ namespace UnityEngine
         public static float value => 0f;
         public static int Range(int minInclusive, int maxExclusive) => minInclusive;
         public static float Range(float minInclusive, float maxInclusive) => minInclusive;
+        public static Vector2 insideUnitCircle => default;
     }
 
     public sealed class AudioClip : Object
@@ -701,6 +705,20 @@ namespace UnityEngine.UI
     }
 
     public sealed class GraphicRaycaster : Behaviour { }
+
+    public sealed class RectMask2D : Behaviour { }
+
+    public sealed class ScrollRect : Behaviour
+    {
+        public enum MovementType { Unrestricted, Elastic, Clamped }
+        public RectTransform content { get; set; }
+        public RectTransform viewport { get; set; }
+        public bool horizontal { get; set; }
+        public bool vertical { get; set; }
+        public MovementType movementType { get; set; }
+        public float scrollSensitivity { get; set; }
+        public float verticalNormalizedPosition { get; set; }
+    }
 }
 
 namespace UnityEngine.AI

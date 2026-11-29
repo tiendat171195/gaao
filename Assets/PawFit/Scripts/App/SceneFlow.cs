@@ -18,7 +18,7 @@ namespace PawFit.App
     /// Phase 4.2 thêm PvP ở cổng đấu trường. Phase 7.2: Thám hiểm ở biển chỉ đường góc vườn.
     /// Chỉ nối UI với service — luật nằm ở BattleSession / ShopService / EconomyService / AdventureService.
     /// </summary>
-    public static class SceneFlow
+    public static partial class SceneFlow
     {
         private static readonly string[] DummyNames = { "Hình nộm Dễ", "Hình nộm Thường", "Hình nộm Khó" };
         private static readonly string[] AccessoryNames = { "", "Nơ hồng", "Mũ len", "Khăn quàng", "Vương miện" };
@@ -63,8 +63,11 @@ namespace PawFit.App
         /// <summary>Màn Săn quái đang mở (Thám hiểm, Phase 9.3).</summary>
         public static HuntScene Hunt { get; private set; }
 
-        /// <summary>Đang ở màn đấu hoặc màn Săn quái (vườn tạm dừng, các thẻ trong vườn không mở).</summary>
-        public static bool InFight => Battle != null || Hunt != null;
+        /// <summary>Màn Đi dạo đang mở (Phase 12.4).</summary>
+        public static WalkScene Walk { get; private set; }
+
+        /// <summary>Đang ở màn đấu / Săn quái / Đi dạo (vườn tạm dừng, các thẻ trong vườn không mở).</summary>
+        public static bool InFight => Battle != null || Hunt != null || Walk != null;
 
         public static void EnterGarden(ServiceLocator services)
         {
@@ -84,6 +87,7 @@ namespace PawFit.App
                 if (daily.GiftReady) GardenUi.Toast("Hòm thư có quà ngày " + daily.GiftDay + "/7 cho bạn!", 3f);
             }
             services.Get<EventBus>().Subscribe<PetEvolved>(e => OnEvolved(services));   // lên giai đoạn: báo chiêu mới mở (Phase 11)
+            HookCare(services);   // tình thân, sổ tay, dạy trò, đi dạo (Phase 12)
             if (services.TryGet(out TipService tips))   // vào game sau 1 thời gian vắng: "trong lúc bạn vắng..."
             {
                 string welcome = tips.WelcomeBack(services.Get<PetService>().LastAwayHours);
@@ -133,9 +137,11 @@ namespace PawFit.App
         {
             Battle = null;
             Hunt = null;
+            Walk = null;
             if (Garden != null) Garden.SetPaused(false);
             FlushQuestToast();
             FlushUnlockToast();
+            FlushCareNews();
         }
 
         // ------------------------------------------------------------------
@@ -223,12 +229,37 @@ namespace PawFit.App
                 if (coins > 0) GardenUi.Toast("+" + coins + " Coin · giỏi lắm!");
                 OpenQuests();
             });
+            int swap = SwapCandidate(daily);   // Phase 12: mỗi ngày đổi được 1 nhiệm vụ (ưu tiên nhiệm vụ đấu) sang 1 việc chăm bé
+            if (swap >= 0)
+            {
+                labels.Add("Đổi nhiệm vụ \"" + DailyService.QuestText(quests[swap]) + "\" sang việc chăm bé");
+                enabled.Add(true);
+                actions.Add(() =>
+                {
+                    if (daily.Swap(swap)) GardenUi.Toast("Nhiệm vụ mới: " + DailyService.QuestText(daily.Quests[swap]), 3f);
+                    OpenQuests();
+                });
+            }
             labels.Add("Quay lại");
             enabled.Add(true);
             actions.Add(OpenSettings);
             string body = "Đã xong " + daily.DoneCount + "/" + quests.Count + " · nhiệm vụ mới mỗi ngày\n" +
                           "Kho báu trong vườn hôm nay còn " + daily.DigsLeft;
             GardenUi.ShowChoice("Nhiệm vụ hôm nay", body, labels.ToArray(), i => actions[i]?.Invoke(), enabled.ToArray());
+        }
+
+        /// <summary>Nhiệm vụ nên gợi ý đổi: nhiệm vụ đấu chưa xong (người thích chăm bé không phải đánh nhau), không có thì -1.</summary>
+        private static int SwapCandidate(DailyService daily)
+        {
+            IReadOnlyList<QuestState> q = daily.Quests;
+            for (int i = 0; i < q.Count; i++)
+            {
+                QuestKind k = q[i].Kind;
+                bool battle = k == QuestKind.WinAdventure || k == QuestKind.AdventureStar || k == QuestKind.WinBattle || k == QuestKind.PlayPvp ||
+                              k == QuestKind.Hunt;
+                if (battle && daily.CanSwap(i)) return i;
+            }
+            return -1;
         }
 
         // ------------------------------------------------------------------
@@ -239,11 +270,30 @@ namespace PawFit.App
 
         private static string StarText(int n) => new string('★', Mathf.Clamp(n, 0, 3)) + new string('☆', 3 - Mathf.Clamp(n, 0, 3));
 
-        /// <summary>Chạm biển Thám hiểm: tổng sao, nút "Đánh tiếp" màn kế, 5 vùng (vùng chưa mở xám).</summary>
+        /// <summary>
+        /// Chạm biển chỉ đường góc vườn (Phase 12.4): chọn Đi dạo cùng bé (thư giãn, không quái) hay Săn quái rừng (Thám hiểm).
+        /// </summary>
         public static void OpenAdventure()
         {
-            if (Garden == null || InFight || !_services.TryGet(out AdventureService adv)) return;
+            if (Garden == null || InFight) return;
             TipDone(TipId.Adventure);
+            if (!_services.TryGet(out WalkService _))
+            {
+                OpenHuntMap();
+                return;
+            }
+            GardenUi.ShowChoice("Ra ngoài chơi", "Dắt bé đi dạo thư giãn (nhặt hoa, hạt giống, Coin, gặp bạn nhỏ — không có quái) hay đi săn quái rừng?",
+                                new[] { "Đi dạo cùng bé", "Săn quái (Thám hiểm)", "Thôi" }, i =>
+                                {
+                                    if (i == 0) OpenWalks();
+                                    else if (i == 1) OpenHuntMap();
+                                });
+        }
+
+        /// <summary>Bản đồ Săn quái: tổng sao, nút "Đánh tiếp" màn kế, 5 vùng (vùng chưa mở xám).</summary>
+        public static void OpenHuntMap()
+        {
+            if (Garden == null || InFight || !_services.TryGet(out AdventureService adv)) return;
             var pets = _services.Get<PetService>();
             var labels = new List<string>();
             var enabled = new List<bool>();
@@ -299,7 +349,7 @@ namespace PawFit.App
             GardenUi.ShowChoice(r.Name, body, labels.ToArray(), i =>
             {
                 if (i < r.StageCount) OpenStage(r.FirstStage + i);
-                else OpenAdventure();
+                else OpenHuntMap();
             }, enabled.ToArray());
         }
 
@@ -431,7 +481,7 @@ namespace PawFit.App
             }
             string body = "Hạ đủ số con mỗi loài thì được thưởng Coin (lần đầu gặp cũng có quà).\n" + string.Join("\n", lines);
             GardenUi.ShowChoice("Sổ tay quái rừng · " + adv.MetCount + "/" + AdventureService.BookKinds.Count, body,
-                                new[] { "Quay lại", "Thôi" }, i => { if (i == 0) OpenAdventure(); });
+                                new[] { "Quay lại", "Thôi" }, i => { if (i == 0) OpenHuntMap(); });
         }
 
         // ------------------------------------------------------------------

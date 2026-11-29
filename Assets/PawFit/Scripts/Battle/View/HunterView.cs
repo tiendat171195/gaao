@@ -52,12 +52,25 @@ namespace PawFit.Battle.View
         }
 
         /// <summary>Đặt ngay vào chỗ (lúc vào trận, không trượt từ gốc tọa độ tới).</summary>
-        public void Snap(Hunter h)
+        public void Snap(Hunter h) => Snap(h.X, h.Y, h.FaceX, h.FaceY);
+
+        /// <summary>Đặt ngay vào chỗ (x, y) quay mặt theo (faceX, faceY) — dùng chung cho đi dạo (Phase 12.4).</summary>
+        public void Snap(float x, float y, float faceX, float faceY)
         {
-            _pos = new Vector2(h.X, h.Y);
-            _yaw = Mathf.Atan2(h.FaceX, h.FaceY) * Mathf.Rad2Deg;
+            _pos = new Vector2(x, y);
+            _yaw = Mathf.Atan2(faceX, faceY) * Mathf.Rad2Deg;
             transform.localPosition = new Vector3(_pos.x, 0f, _pos.y);
         }
+
+        /// <summary>Bé vui (đi dạo: gặp bạn nhỏ, vờn bướm): nhảy lên + tim bay.</summary>
+        public void Cheer(int hearts)
+        {
+            _avatar.PlayHop();
+            _fx.Hearts(hearts);
+        }
+
+        /// <summary>Bé cúi đầu đánh hơi / bới đất (đi dạo).</summary>
+        public void Sniff() => _avatar.PlayEat();
 
         public void OnBite() => _lunge = 0.14f;
 
@@ -91,16 +104,34 @@ namespace PawFit.Battle.View
             _avatar.SetMoveSpeed(0f);
         }
 
-        public void Tick(Hunter h, float dt)
+        /// <summary>Đi dạo (Phase 12.4): bé đi theo vị trí trong WalkSimulation (không có cắn / trúng đòn / lướt chém).</summary>
+        public void TickWalk(float x, float y, float faceX, float faceY, float dt)
+        {
+            float v = Follow(x, y, faceX, faceY, false, dt);
+            _body.localPosition = Vector3.zero;
+            _body.localRotation = Quaternion.identity;
+            _body.localScale = Vector3.one;
+            _avatar.SetMoveSpeed(v);
+            _avatar.SetPose(v > 2.4f ? AvatarPose.Run : v > 0.15f ? AvatarPose.Walk : AvatarPose.Idle);
+        }
+
+        /// <summary>Trượt mượt tới (x, y) + quay mặt. Trả tốc độ (m/s) để chọn dáng đi / chạy.</summary>
+        private float Follow(float x, float y, float faceX, float faceY, bool dash, float dt)
         {
             _t += dt;
             Vector2 prev = _pos;
-            _pos = Vector2.Lerp(_pos, new Vector2(h.X, h.Y), 1f - Mathf.Exp(-dt * 24f));
+            _pos = Vector2.Lerp(_pos, new Vector2(x, y), 1f - Mathf.Exp(-dt * 24f));
             float v = dt > 0f ? (_pos - prev).magnitude / dt : 0f;
             transform.localPosition = new Vector3(_pos.x, 0f, _pos.y);
-            float want = Mathf.Atan2(h.FaceX, h.FaceY) * Mathf.Rad2Deg;   // hình thú nhìn về +z
-            _yaw = Mathf.LerpAngle(_yaw, want, 1f - Mathf.Exp(-dt * (h.Action == HunterAction.Dash ? 30f : 14f)));
+            float want = Mathf.Atan2(faceX, faceY) * Mathf.Rad2Deg;   // hình thú nhìn về +z
+            _yaw = Mathf.LerpAngle(_yaw, want, 1f - Mathf.Exp(-dt * (dash ? 30f : 14f)));
             _host.localRotation = Quaternion.Euler(0f, _yaw, 0f);
+            return v;
+        }
+
+        public void Tick(Hunter h, float dt)
+        {
+            float v = Follow(h.X, h.Y, h.FaceX, h.FaceY, h.Action == HunterAction.Dash, dt);
             if (_dead) return;
 
             // nhoài tới khi cắn, giật lùi khi bị đánh, nhún khi tung chiêu, ngả người khi lướt chém

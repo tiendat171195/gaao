@@ -40,6 +40,12 @@ namespace PawFit.Garden.View
         private DecorLife _decor;
         private DayNightView _dayNight;
         private Bloom _bloom;
+        private BondService _bond;
+        private TrickService _tricks;
+        private PetBookStand _book;
+        private GiftBoxView _gift;
+        private float _bondCheck = 1.5f, _spontT = 30f, _spontToastAt = -999f;
+        private bool _greeting;
 
         /// <summary>Độ Bloom thường ở vườn / lúc đang đấu (Phase 11.2: hiệu ứng chiêu tỏa sáng rõ hơn).</summary>
         private const float GardenBloom = 0.35f, FightBloom = 0.6f;
@@ -75,6 +81,15 @@ namespace PawFit.Garden.View
 
         /// <summary>Vườn rau cần mở quầy hạt giống (hết hạt / "Mua thêm hạt", Phase 10.2).</summary>
         public Action SeedShopTapped { get; set; }
+
+        /// <summary>Chạm sổ tay của bé cạnh ổ ngủ (App mở sổ tay, Phase 12).</summary>
+        public Action PetBookTapped { get; set; }
+
+        /// <summary>Sổ tay có điều mới để xem không (trái tim trên sổ đập rộn ràng). App gắn.</summary>
+        public Func<bool> BookHasNews { get; set; }
+
+        /// <summary>Gọi mỗi giây khi vườn đang chạy (App hiện dần các tin tình thân / kỷ niệm đang chờ).</summary>
+        public Action EverySecond { get; set; }
 
         /// <summary>Tạm dừng vườn khi đang ở màn đấu: không nhận chạm, camera đứng, thú đứng yên, tắt nền gió / nước.</summary>
         public void SetPaused(bool paused)
@@ -132,6 +147,13 @@ namespace PawFit.Garden.View
             {
                 _farm = FarmView.Build(transform, built.Obstacles, _layout, farm, () => Pet);
                 _farm.OpenSeedShop = () => SeedShopTapped?.Invoke();
+            }
+            _bond = s.TryGet(out BondService bond) ? bond : null;   // tình thân + trò (Phase 12)
+            _tricks = s.TryGet(out TrickService tricks) ? tricks : null;
+            if (_bond != null)   // sổ tay của bé: gốc cây cạnh ổ ngủ, có collider nên dựng trước khi nướng NavMesh
+            {
+                _book = PetBookStand.Build(built.Obstacles, () => PetBookTapped?.Invoke());
+                _book.HasNews = () => BookHasNews != null && BookHasNews();
             }
             BakeNavMesh(built, _layout);
             _memorial = MemorialView.Create(transform, _layout, _pets.Memorials);
@@ -201,6 +223,10 @@ namespace PawFit.Garden.View
                 if (Pet != null) Pet.SetAccessory(e.Equipped, true);
             }));
             _subs.Add(bus.Subscribe<DecorAdded>(e => StartCoroutine(ShowNewDecor(e.Kind))));
+            // tình thân (Phase 12): bé mừng rỡ khi lên cấp / được ăn món khoái / sinh nhật (chữ do App hiện)
+            _subs.Add(bus.Subscribe<BondLevelUp>(e => Pet?.Celebrate(4)));
+            _subs.Add(bus.Subscribe<FavoriteFound>(e => Pet?.Celebrate(3)));
+            _subs.Add(bus.Subscribe<PetBirthday>(e => Pet?.Celebrate(5)));
 
             _log.Info("[PawFit] Vườn sẵn sàng · chạm đất = thú chạy tới · kéo đất = kéo camera · chạm thú = vuốt ve · " +
                       "kéo thú = dắt (thả vào hồ = tắm, vào ổ = ngủ) · kéo táo từ khay ở chòi ăn thả lên thú = cho ăn · " +
@@ -281,6 +307,7 @@ namespace PawFit.Garden.View
         private void Update()
         {
             UpdatePondSound();
+            UpdateBond(Time.deltaTime);
             if (_daily == null) return;
             if ((_dayCheck -= Time.deltaTime) <= 0f)   // để qua đêm: sang ngày mới thì đổi chỗ kho báu
             {
@@ -296,6 +323,81 @@ namespace PawFit.Garden.View
             }
             NVec2 spot = _daily.DigSpots[_pendingDig];
             if (NVec2.Distance(Pet.transform.position.ToGround(), spot) <= _daily.Config.DigReach * 0.8f) DoDig(_pendingDig);
+        }
+
+        // ------------------------------------------------------------------ tình thân (Phase 12)
+
+        /// <summary>Mỗi giây: hộp quà của bé hiện / ẩn, bé ra chào bạn (lần đầu trong ngày), bé tự làm trò khi vui (Thương lắm).</summary>
+        private void UpdateBond(float dt)
+        {
+            if (_bond == null || _paused) return;
+            if ((_bondCheck -= dt) > 0f) return;
+            _bondCheck = 1f;
+            EverySecond?.Invoke();
+            bool want = Pet != null && _bond.GiftReady;
+            if (want && _gift == null) _gift = GiftBoxView.Create(transform, OpenGift);
+            else if (!want && _gift != null && !_gift.Opening)
+            {
+                Destroy(_gift.gameObject);
+                _gift = null;
+            }
+            if (!_greeting && Pet != null && Pet.IsFree && !GardenUi.IsOpen && _bond.GreetingPending) StartCoroutine(Greet());
+            if (_tricks == null || Pet == null || (_spontT -= 1f) > 0f) return;
+            _spontT = UnityEngine.Random.Range(25f, 45f);
+            if (!Pet.IsFree || GardenUi.IsOpen || _greeting) return;
+            TrickKind? trick = _tricks.Spontaneous(UnityEngine.Random.value);
+            if (!trick.HasValue || !Pet.PerformTrick(trick.Value, 1)) return;
+            if (Time.unscaledTime - _spontToastAt < 120f) return;
+            _spontToastAt = Time.unscaledTime;
+            GardenUi.Toast(_pets.Current.Name + " vui quá, tự làm trò " + TrickBook.Name(trick.Value) + " cho bạn xem!", 2.6f);
+        }
+
+        /// <summary>Bé chạy về phía bạn (phía camera) rồi nhảy cẫng lên mừng: mỗi ngày 1 lần, từ cấp Quen thuộc.</summary>
+        private IEnumerator Greet()
+        {
+            _greeting = true;
+            yield return new WaitForSeconds(0.8f);
+            Camera cam = Camera.main;
+            if (Pet == null || cam == null || !_bond.GreetingPending)
+            {
+                _greeting = false;
+                yield break;
+            }
+            NVec2 pet = Pet.transform.position.ToGround(), eye = cam.transform.position.ToGround();
+            NVec2 dir = eye - pet;
+            float len = dir.Length();
+            NVec2 goal = _layout.Clamp(len > 0.1f ? pet + dir / len * Mathf.Min(2.2f, len * 0.5f) : pet, 1f);
+            Pet.MoveTo(goal.ToWorld());
+            float t = 0f;
+            while (t < 3.5f && Pet != null && NVec2.Distance(Pet.transform.position.ToGround(), goal) > 0.45f)
+            {
+                t += Time.deltaTime;
+                yield return null;
+            }
+            int missed = _bond.MissedDays;
+            if (Pet != null && _bond.Greet())
+            {
+                Pet.Celebrate(3);
+                string name = _pets.Current != null ? _pets.Current.Name : "Bé";
+                GardenUi.Toast(missed > 0 ? name + " nhớ bạn lắm! Chạy ù ra chào bạn nè ♥" : name + " chạy ra chào bạn ♥", 3f);
+            }
+            _greeting = false;
+        }
+
+        /// <summary>Mở quà bé tặng hôm nay (chạm hộp quà, hoặc nút trong sổ tay).</summary>
+        public void OpenGift()
+        {
+            if (_bond == null || !_bond.GiftReady) return;
+            BondGift g = _bond.OpenGift();
+            if (_gift != null)
+            {
+                _gift.Open();
+                _gift = null;
+            }
+            Pet?.Celebrate(3);
+            Sfx.Play(SoundId.Treasure, 0.5f);
+            string name = _pets.Current != null ? _pets.Current.Name : "Bé";
+            GardenUi.Toast("Quà " + name + " tặng bạn: " + g.Text + "!", 3.5f);
         }
 
         // ------------------------------------------------------------------ góc camera (Phase 9.1)
