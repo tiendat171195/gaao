@@ -10,7 +10,7 @@ namespace PawFit.Core
     public enum QuestKind
     {
         Feed = 0, Bathe = 1, Cuddle = 2, Workout = 3, WinAdventure = 4, AdventureStar = 5, WinBattle = 6, PlayPvp = 7, Dig = 8, Play = 9,
-        Hunt = 10, Harvest = 11, Trick = 12, Walk = 13,
+        Hunt = 10, Harvest = 11, Trick = 12, Walk = 13, Wish = 14,
     }
 
     /// <summary>1 nhiệm vụ của hôm nay: cần làm `Target` lần, đã làm `Progress` lần, thưởng `Coins` khi nhận ở hòm thư.</summary>

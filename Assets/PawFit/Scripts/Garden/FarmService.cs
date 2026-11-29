@@ -303,6 +303,25 @@ namespace PawFit.Garden
             return FarmResult.Ok;
         }
 
+        /// <summary>
+        /// Mưa tưới cả vườn (Phase 13.3): luống đang lớn ẩm tới `until`. Luống còn ẩm gần tới đó (thiếu dưới 15 phút) thì để nguyên
+        /// (mưa liên tục không phải lưu file mỗi giây). Trả số luống vừa được tưới.
+        /// </summary>
+        public int WaterAllUntil(DateTime until, string reason)
+        {
+            if (Data == null) return 0;
+            int n = 0;
+            for (int i = 0; i < _cfg.PlotCount; i++)
+            {
+                PlotState p = Plot(i);   // tính lớn tới bây giờ trước khi đổi giờ ẩm
+                if (p == null || !p.Planted || IsRipe(i) || p.WetUntilUtc >= until.AddMinutes(-15)) continue;
+                p.WetUntilUtc = until;
+                n++;
+            }
+            if (n > 0) Changed(-1, reason);
+            return n;
+        }
+
         /// <summary>Hái luống đã chín: quả vào giỏ (giỏ có trần mỗi loại), luống trống lại để gieo tiếp.</summary>
         public FarmResult Harvest(int i, out int count)
         {

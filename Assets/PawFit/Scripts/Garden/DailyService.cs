@@ -44,6 +44,13 @@ namespace PawFit.Garden
 
     public enum DigPrize { Coins = 0, Treat = 1, Energy = 2 }
 
+    /// <summary>Bé vừa đào được 1 kho báu (mong muốn "đào kho báu", nhật ký nghe sự kiện này).</summary>
+    public readonly struct TreasureDug
+    {
+        public readonly DigPrize Prize;
+        public TreasureDug(DigPrize prize) { Prize = prize; }
+    }
+
     /// <summary>Kết quả đào 1 điểm kho báu.</summary>
     public struct DigResult
     {
@@ -102,6 +109,9 @@ namespace PawFit.Garden
         private static readonly QuestDef TrickQuest = new QuestDef(QuestKind.Trick, 3, 15);
         private static readonly QuestDef WalkQuest = new QuestDef(QuestKind.Walk, 1, 20);
 
+        /// <summary>Hiểu ý bé (Phase 13.1) vào nhóm việc chăm.</summary>
+        private static readonly QuestDef WishQuest = new QuestDef(QuestKind.Wish, 2, 20);
+
         private static readonly QuestDef[] BattleQuests =
         {
             new QuestDef(QuestKind.WinAdventure, 2, 25), new QuestDef(QuestKind.AdventureStar, 1, 25),
@@ -121,6 +131,7 @@ namespace PawFit.Garden
         private readonly Func<bool> _hasFarm;
         private readonly Func<bool> _hasTricks;
         private readonly Func<bool> _hasWalks;
+        private readonly Func<bool> _hasWishes;
         private readonly ILog _log;
         private readonly List<IDisposable> _subs = new List<IDisposable>();
         private readonly List<Vector2> _spots = new List<Vector2>();
@@ -133,9 +144,11 @@ namespace PawFit.Garden
         /// <param name="hasFarm">Có vườn rau không (có thì có thể ra nhiệm vụ "thu hoạch rau", Phase 10.3). null = không.</param>
         /// <param name="hasTricks">Có dạy trò không (Phase 12.2: nhiệm vụ "làm trò"). null = không.</param>
         /// <param name="hasWalks">Có đi dạo không (Phase 12.4: nhiệm vụ "đi dạo"). null = không.</param>
+        /// <param name="hasWishes">Bé có mong muốn không (Phase 13.1: nhiệm vụ "hiểu ý bé"). null = không.</param>
         public DailyService(PetService pets, ITimeProvider time, EventBus bus, ICoinWallet wallet, GardenLayout layout,
                             DailyConfig cfg = null, Func<DateTime, DateTime> toLocal = null, Func<bool> starsLeft = null, ILog log = null,
-                            Func<bool> hasToys = null, Func<bool> hasFarm = null, Func<bool> hasTricks = null, Func<bool> hasWalks = null)
+                            Func<bool> hasToys = null, Func<bool> hasFarm = null, Func<bool> hasTricks = null, Func<bool> hasWalks = null,
+                            Func<bool> hasWishes = null)
         {
             _pets = pets ?? throw new ArgumentNullException(nameof(pets));
             _time = time ?? throw new ArgumentNullException(nameof(time));
@@ -149,7 +162,9 @@ namespace PawFit.Garden
             _hasFarm = hasFarm;
             _hasTricks = hasTricks;
             _hasWalks = hasWalks;
+            _hasWishes = hasWishes;
             _log = log;
+            _subs.Add(bus.Subscribe<WishFulfilled>(e => Count(QuestKind.Wish, 1)));
             _subs.Add(bus.Subscribe<TrickDone>(e => Count(QuestKind.Trick, 1)));
             _subs.Add(bus.Subscribe<WalkDone>(e => Count(QuestKind.Walk, 1)));
             _subs.Add(bus.Subscribe<MonstersHunted>(e => Count(QuestKind.Hunt, e.Count)));
@@ -351,6 +366,7 @@ namespace PawFit.Garden
             if (_hasFarm != null && _hasFarm()) cares.Add(HarvestQuest);
             if (_hasTricks != null && _hasTricks()) cares.Add(TrickQuest);
             if (_hasWalks != null && _hasWalks()) cares.Add(WalkQuest);
+            if (_hasWishes != null && _hasWishes()) cares.Add(WishQuest);
             return cares;
         }
 
@@ -384,6 +400,7 @@ namespace PawFit.Garden
                 case QuestKind.Harvest: return "Thu hoạch " + t + " luống ở vườn rau";
                 case QuestKind.Trick: return "Dạy hoặc bảo bé làm trò " + t + " lần";
                 case QuestKind.Walk: return "Dẫn bé đi dạo " + t + " lần";
+                case QuestKind.Wish: return "Hiểu ý bé " + t + " lần (làm đúng điều bé mong)";
                 default: return "Đào " + t + " kho báu trong vườn";
             }
         }
@@ -451,6 +468,7 @@ namespace PawFit.Garden
             }
             Count(QuestKind.Dig, 1);   // lưu + báo đổi trong Count / Pay
             Pay(r.Coins, "đào kho báu");
+            _bus.Publish(new TreasureDug(r.Prize));
             return r;
         }
 

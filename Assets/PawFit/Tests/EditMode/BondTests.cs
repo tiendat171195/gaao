@@ -400,7 +400,7 @@ namespace PawFit.Tests
             Assert.AreEqual(Math.Min(C.LevelAt[3], 10f * C.BackfillPerDay * care / 100f), b.Points, 0.5f);
             Assert.AreEqual(BondRules.LevelOf(b.Points, C), b.Level, "cấp tặng sẵn: coi như đã đạt, không trả Coin");
             Assert.AreEqual(MemoryKind.Hatched, b.Memories[0].Kind);
-            Assert.AreEqual(GameSave.CurrentVersion, 9);
+            Assert.GreaterOrEqual(GameSave.CurrentVersion, 9, "file lưu từ bản 9 có tình thân");
         }
 
         [Test]

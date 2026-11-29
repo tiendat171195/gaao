@@ -44,9 +44,10 @@ namespace PawFit.Pet
         /// 2 = Phase 2.1 (thêm sức khỏe, trứng, bia mộ). 3 = Phase 5.1 (thêm ví Coin). 4 = Phase 5.2 (thêm phụ kiện + trang trí).
         /// 5 = Phase 4.3 (thêm rank Elo + mùa giải). 6 = Phase 7.2 (thêm Thám hiểm).
         /// 7 = Phase 7.3 (nhiệm vụ ngày, quà đăng nhập, điểm đào). 8 = Phase 10.2 (vườn rau).
-        /// 9 = Phase 12 (tình thân, trò, sổ kỷ niệm, đi dạo). File bản cũ vẫn đọc được.
+        /// 9 = Phase 12 (tình thân, trò, sổ kỷ niệm, đi dạo). 10 = Phase 13 (mong muốn, nhật ký, món nấu).
+        /// File bản cũ vẫn đọc được.
         /// </summary>
-        public const int CurrentVersion = 9;
+        public const int CurrentVersion = 10;
         public int Version = CurrentVersion;
 
         /// <summary>Thú đang sống. null khi thú đã mất và trứng chưa nở.</summary>
@@ -265,6 +266,8 @@ namespace PawFit.Pet
                 if (f.Plots == null) f.Plots = new List<PlotState>();   // file sửa tay / lỗi: không để null
                 if (f.Seeds == null) f.Seeds = new List<int>();
                 if (f.Basket == null) f.Basket = new List<int>();
+                if (f.Dishes == null) f.Dishes = new List<int>();   // file trước Phase 13.4
+                if (f.Cooked == null) f.Cooked = new List<int>();
                 for (int i = 0; i < f.Plots.Count; i++)
                     if (f.Plots[i] == null) f.Plots[i] = new PlotState();
                 return f;
@@ -581,6 +584,7 @@ namespace PawFit.Pet
             if (b.TrickReps == null) b.TrickReps = new List<int>();
             if (b.Friends == null) b.Friends = new List<int>();
             if (b.Memories == null) b.Memories = new List<MemoryEntry>();
+            if (b.Diary == null) b.Diary = new List<DiaryEntry>();   // file trước Phase 13
         }
 
         private void RequirePet()

@@ -41,9 +41,9 @@ namespace PawFit.Core
 
         /// <summary>
         /// Điểm mỗi lần, theo thứ tự BondSource: cho ăn, tắm, vuốt ve, cho ngủ, lau người (lúc ốm), chơi đồ chơi, ăn quả vườn,
-        /// món khoái, làm trò, thuộc trò mới, đi dạo, bé ra chào, ngồi ghế nghỉ, tập ở sân tập.
+        /// món khoái, làm trò, thuộc trò mới, đi dạo, bé ra chào, ngồi ghế nghỉ, tập ở sân tập, hiểu ý bé (Phase 13.1), ăn món bạn nấu (13.4).
         /// </summary>
-        public float[] Points = { 3f, 3f, 2f, 2f, 3f, 3f, 2f, 5f, 2f, 8f, 6f, 5f, 1f, 1f };
+        public float[] Points = { 3f, 3f, 2f, 2f, 3f, 3f, 2f, 5f, 2f, 8f, 6f, 5f, 1f, 1f, 4f, 4f };
 
         /// <summary>Vuốt ve / chơi liên tục: 2 lần được cộng cách nhau ít nhất bấy nhiêu giây.</summary>
         public float PetGapSeconds = 15f;

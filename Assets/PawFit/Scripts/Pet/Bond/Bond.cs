@@ -8,7 +8,40 @@ namespace PawFit.Pet
     public enum BondSource
     {
         Feed = 0, Bathe = 1, Pet = 2, Sleep = 3, Wipe = 4, Play = 5, Fruit = 6, Favorite = 7, Trick = 8, TrickLearned = 9,
-        Walk = 10, Greet = 11, Rest = 12, Workout = 13,
+        Walk = 10, Greet = 11, Rest = 12, Workout = 13, Wish = 14, Dish = 15,
+    }
+
+    /// <summary>Điều bé đang mong muốn (Phase 13.1). Value tùy loại: loại quả / đồ chơi / trò / món nấu (-1 = món nào cũng được).</summary>
+    public enum WishKind { Fruit = 0, Toy = 1, Bath = 2, Cuddle = 3, Walk = 4, Trick = 5, Nap = 6, Treasure = 7, Dish = 8 }
+
+    /// <summary>1 mong muốn đang chờ bạn đoán ý: nảy ra lúc nào, hết hạn lúc nào, làm được bao nhiêu (vd số lượt vuốt ve).</summary>
+    public sealed class WishState
+    {
+        public WishKind Kind;
+        public int Value = -1;
+        public DateTime StartUtc;
+        public DateTime ExpireUtc;
+        public int Progress;
+    }
+
+    /// <summary>Đếm việc trong 1 ngày để bé viết nhật ký (Phase 13.2).</summary>
+    public sealed class DiaryDay
+    {
+        public string Day;
+        public int Feeds, Baths, Cuddles, Sleeps, Plays, Fruits, Dishes, Walks, Tricks, Wishes, Gifts, Treasures, Wins;
+        public bool FavoriteFruit, FavoriteDish, Greeted, Rain, Rainbow;
+        public int LevelUp, Birthday;
+        public List<int> Learned = new List<int>();
+        public List<int> Places = new List<int>();
+        public List<string> Friends = new List<string>();
+        public string Dish;
+    }
+
+    /// <summary>1 trang nhật ký bé viết cho 1 ngày.</summary>
+    public sealed class DiaryEntry
+    {
+        public string Day;
+        public string Text;
     }
 
     /// <summary>Trò bé học được (Phase 12.2). Lưu file theo số.</summary>
@@ -23,6 +56,7 @@ namespace PawFit.Pet
         Hatched = 0, FirstFeed = 1, FirstBath = 2, FirstCuddle = 3, FirstPlay = 4, FirstFruit = 5, FirstSleep = 6,
         BondLevel = 7, Evolved = 8, FavoriteFruit = 9, FavoriteToy = 10, TrickLearned = 11, Recovered = 12, Birthday = 13,
         FirstWalk = 14, NewFriend = 15, NewFlower = 16, FirstWin = 17, NewPlace = 18,
+        FirstDish = 19, FavoriteDish = 20, Wishes = 21, FirstRain = 22, Rainbow = 23,
     }
 
     /// <summary>1 dòng trong sổ kỷ niệm. Value / Extra tùy loại (cấp tình thân, giai đoạn, loại quả, tên bạn mới...).</summary>
@@ -84,6 +118,22 @@ namespace PawFit.Pet
 
         /// <summary>Mốc sinh nhật (số ngày tuổi) lớn nhất đã mừng.</summary>
         public int BirthdayDays;
+
+        /// <summary>Mong muốn (Phase 13.1): điều bé đang muốn (null = không), lúc bé sẽ nghĩ ra điều mới, đếm hôm nay + tổng số lần hiểu ý bé.</summary>
+        public WishState Wish;
+        public DateTime NextWishUtc;
+        public string WishDay;
+        public int WishesToday;
+        public int WishesDone;
+
+        /// <summary>Món nấu khoái (Phase 13.4): đã phát hiện chưa + số lần bé được ăn món khoái.</summary>
+        public bool DishKnown;
+        public int FavoriteDishTimes;
+
+        /// <summary>Nhật ký (Phase 13.2): việc hôm nay, các trang đã viết (cũ trước mới sau), ngày bạn đã đọc trang mới nhất.</summary>
+        public DiaryDay DiaryToday;
+        public List<DiaryEntry> Diary = new List<DiaryEntry>();
+        public string DiaryReadDay;
     }
 
     /// <summary>1 trò: tên, chuỗi vuốt để dạy, cần thân tới cấp nào bé mới chịu học, bé làm trò trông ra sao (để mô tả).</summary>
@@ -279,6 +329,34 @@ namespace PawFit.Pet
             return FruitByPersonality[p][s & 1U];
         }
 
+        /// <summary>Món nấu khoái theo tính cách (2 lựa chọn, seed chọn 1). Thất thường: món nào cũng có thể.</summary>
+        public static DishKind FavoriteDish(HiddenGenes h)
+        {
+            if (h == null) return DishKind.Smoothie;
+            uint s = Mix(h.Seed, 0xD15AU);
+            int p = (int)h.Personality;
+            if (p < 0 || p >= DishByPersonality.Length) return (DishKind)(s % (uint)DishBook.Count);
+            return DishByPersonality[p][s & 1U];
+        }
+
+        public static string DishHint(HiddenGenes h)
+        {
+            if (h == null) return "";
+            DishKind d = FavoriteDish(h);
+            return "bé thèm món có " + CropNames.Of(DishBook.First(d)).ToLowerInvariant() + " nấu cùng 1 thứ quả nữa";
+        }
+
+        private static readonly DishKind[][] DishByPersonality =
+        {
+            new[] { DishKind.BlueberryJam, DishKind.CarrotJuice },     // Điềm tĩnh
+            new[] { DishKind.PumpkinSoup, DishKind.BerryTart },       // Nóng nảy
+            new[] { DishKind.Smoothie, DishKind.BerryTart },          // Hiếu động
+            new[] { DishKind.BerrySalad, DishKind.BlueberryJam },     // Nhút nhát
+            new[] { DishKind.PumpkinTart, DishKind.PumpkinPie },      // Kiêu hãnh
+            new[] { DishKind.PumpkinPie, DishKind.CarrotStew },       // Lười biếng
+            new[] { DishKind.PumpkinSweet, DishKind.CarrotJuice },    // Tò mò
+        };
+
         public static ToyKind FavoriteToy(HiddenGenes h)
         {
             if (h == null) return ToyKind.Ball;
@@ -437,6 +515,11 @@ namespace PawFit.Pet
                 case MemoryKind.NewFlower: return "Ép bông " + (e.Extra ?? "hoa") + " đầu tiên vào sổ";
                 case MemoryKind.FirstWin: return n + " thắng trận đầu tiên";
                 case MemoryKind.NewPlace: return "Lần đầu tới " + (e.Extra ?? "nơi mới");
+                case MemoryKind.FirstDish: return "Món đầu tiên bạn nấu cho " + n + ": " + DishBook.Name((DishKind)e.Value);
+                case MemoryKind.FavoriteDish: return "Phát hiện " + n + " mê món " + DishBook.Name((DishKind)e.Value);
+                case MemoryKind.Wishes: return e.Value <= 1 ? "Lần đầu bạn hiểu ý " + n : "Bạn đã hiểu ý " + n + " " + e.Value + " lần";
+                case MemoryKind.FirstRain: return n + " thấy cơn mưa đầu tiên";
+                case MemoryKind.Rainbow: return n + " cùng bạn ngắm cầu vồng";
                 default: return n;
             }
         }

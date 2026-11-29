@@ -64,12 +64,18 @@ namespace PawFit.Garden
             {
                 if (!MemoryLog.Has(_pets.Bond, MemoryKind.FirstFruit)) Record(MemoryKind.FirstFruit, (int)e.Kind);
             }));
+            _subs.Add(bus.Subscribe<DishEaten>(e =>   // Phase 13.4: món đầu tiên bạn nấu cho bé
+            {
+                if (!MemoryLog.Has(_pets.Bond, MemoryKind.FirstDish)) Record(MemoryKind.FirstDish, (int)e.Kind);
+            }));
             _subs.Add(bus.Subscribe<FavoriteFound>(e =>
             {
                 // món khoái lộ ra ngay lần đầu ăn quả / chơi đồ chơi: ghi "lần đầu" trước cho sổ đọc xuôi
                 if (e.Kind == FavoriteKind.Fruit && !MemoryLog.Has(_pets.Bond, MemoryKind.FirstFruit)) Record(MemoryKind.FirstFruit, e.Value);
                 if (e.Kind == FavoriteKind.Toy && !MemoryLog.Has(_pets.Bond, MemoryKind.FirstPlay)) Record(MemoryKind.FirstPlay, e.Value);
-                Record(e.Kind == FavoriteKind.Fruit ? MemoryKind.FavoriteFruit : MemoryKind.FavoriteToy, e.Value, null, true);
+                if (e.Kind == FavoriteKind.Dish && !MemoryLog.Has(_pets.Bond, MemoryKind.FirstDish)) Record(MemoryKind.FirstDish, e.Value);
+                Record(e.Kind == FavoriteKind.Fruit ? MemoryKind.FavoriteFruit : e.Kind == FavoriteKind.Toy ? MemoryKind.FavoriteToy : MemoryKind.FavoriteDish,
+                       e.Value, null, true);
             }));
             _subs.Add(bus.Subscribe<BondLevelUp>(e => Record(MemoryKind.BondLevel, e.Level, null, true)));
             _subs.Add(bus.Subscribe<TrickLearned>(e => Record(MemoryKind.TrickLearned, (int)e.Kind, null, true)));

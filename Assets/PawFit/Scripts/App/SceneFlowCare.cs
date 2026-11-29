@@ -69,7 +69,8 @@ namespace PawFit.App
 
         private static void OnFavoriteFound(FavoriteFound e)
         {
-            string what = e.Kind == FavoriteKind.Fruit ? CropNames.Of((CropKind)e.Value) : PawFit.Pet.ToyNames.Of((ToyKind)e.Value);
+            string what = e.Kind == FavoriteKind.Fruit ? CropNames.Of((CropKind)e.Value)
+                        : e.Kind == FavoriteKind.Toy ? PawFit.Pet.ToyNames.Of((ToyKind)e.Value) : "món " + DishBook.Name((DishKind)e.Value);
             _careToasts.Insert(0, "Phát hiện: " + PetName + " mê " + what + " nhất! (đã ghi vào sổ tay)");
             _careToastFree = 0f;
             FlushCareNews();

@@ -113,14 +113,43 @@ namespace PawFit.App
             Services.Register(farm);
             adventure.Seeds = farm;   // săn quái rơi hạt giống vào vườn rau (Phase 10.3)
             // Phase 12 — cho người thích chăm bé hơn đánh nhau: tình thân + món khoái, dạy trò, sổ kỷ niệm, đi dạo (đều C# thuần)
-            Services.Register(new BondService(_pets, health, time, bus, economy, farm, null, log));
-            Services.Register(new TrickService(_pets, health, time, bus, new SeededRandom(rng.NextUInt()), null, null, log));
+            var bond = new BondService(_pets, health, time, bus, economy, farm, null, log);
+            Services.Register(bond);
+            var tricks = new TrickService(_pets, health, time, bus, new SeededRandom(rng.NextUInt()), null, null, log);
+            Services.Register(tricks);
             Services.Register(new MemoryService(_pets, time, bus, economy, null, log));
-            Services.Register(new PawFit.Battle.WalkService(_pets, evo, health, time, bus, economy, farm, null, null, log));
-            Services.Register(new DailyService(_pets, time, bus, economy, layout,   // quà ngày + nhiệm vụ + kho báu (Phase 7.3)
-                                               starsLeft: () => adventure.TotalStars < adventure.MaxStars, log: log,
-                                               hasToys: () => _pets.Cosmetics != null && _pets.Cosmetics.Toys.Count > 0,
-                                               hasFarm: () => true, hasTricks: () => true, hasWalks: () => true));
+            var walks = new PawFit.Battle.WalkService(_pets, evo, health, time, bus, economy, farm, null, null, log);
+            Services.Register(walks);
+            var daily = new DailyService(_pets, time, bus, economy, layout,   // quà ngày + nhiệm vụ + kho báu (Phase 7.3)
+                                         starsLeft: () => adventure.TotalStars < adventure.MaxStars, log: log,
+                                         hasToys: () => _pets.Cosmetics != null && _pets.Cosmetics.Toys.Count > 0,
+                                         hasFarm: () => true, hasTricks: () => true, hasWalks: () => true, hasWishes: () => true);
+            Services.Register(daily);
+            // Phase 13 — đời sống của bé: bếp nhỏ, thời tiết theo ngày, mong muốn, nhật ký, bé nói chuyện (đều C# thuần)
+            var kitchen = new KitchenService(_pets, care, evo, bus, null, log);
+            Services.Register(kitchen);
+            var weather = new WeatherService(time, null, () => _pets.Daily?.Salt ?? 0U, bus, null, _pets, log) { Farm = farm };
+            Services.Register(weather);
+            var wishes = new WishService(_pets, health, time, bus, new SeededRandom(rng.NextUInt()), economy, null, null, log)
+            {
+                CanWalk = () => walks.CanStart(0, out _),
+                TreasureLeft = () => daily.DigsLeft > 0,
+                DishReady = () => kitchen.BoxTotal > 0 || kitchen.CanCookAny,
+            };
+            Services.Register(wishes);
+            Services.Register(new DiaryService(_pets, time, bus, null, log)
+            {
+                WeatherOf = day => DateTime.TryParseExact(day, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                                                          System.Globalization.DateTimeStyles.None, out DateTime d)
+                                       ? WeatherService.Name(weather.DayOf(d).Kind) : null,
+            });
+            Services.Register(new ChatterService(_pets, health, new SeededRandom(rng.NextUInt()))
+            {
+                Hour = () => time.UtcNow.ToLocalTime().Hour,
+                BondLevel = () => bond.Level,
+                Wish = () => wishes.Current,
+                Weather = () => weather.Now,
+            });
             // Máy chủ riêng (Phase 4): có địa chỉ máy chủ thì tài khoản khách + giờ + sao lưu + PvP qua máy chủ
             // (máy chủ ghép người thật trước, vắng người thì thả người chơi ảo, tự tính Elo).
             // Không có địa chỉ: mạng giả lập trên máy như trước (người chơi ảo, Elo tính trên máy).

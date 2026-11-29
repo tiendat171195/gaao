@@ -36,9 +36,9 @@ namespace PawFit.Garden
         }
     }
 
-    public enum FavoriteKind { Fruit = 0, Toy = 1 }
+    public enum FavoriteKind { Fruit = 0, Toy = 1, Dish = 2 }
 
-    /// <summary>Vừa phát hiện món khoái của bé. Value = CropKind (quả) hoặc ToyKind (đồ chơi).</summary>
+    /// <summary>Vừa phát hiện món khoái của bé. Value = CropKind (quả) / ToyKind (đồ chơi) / DishKind (món nấu, Phase 13.4).</summary>
     public readonly struct FavoriteFound
     {
         public readonly FavoriteKind Kind;
@@ -116,6 +116,7 @@ namespace PawFit.Garden
             _subs.Add(bus.Subscribe<CareDone>(OnCare));
             _subs.Add(bus.Subscribe<PlayDone>(OnPlay));
             _subs.Add(bus.Subscribe<FruitEaten>(OnFruit));
+            _subs.Add(bus.Subscribe<DishEaten>(OnDish));
             _subs.Add(bus.Subscribe<BondMoment>(e => Add(e.Source, e.Reason)));
             _subs.Add(bus.Subscribe<PetCreated>(e => MissedDays = 0));
         }
@@ -311,6 +312,9 @@ namespace PawFit.Garden
         public bool ToyKnown => Data?.ToyKnown ?? false;
         public string FruitHint => BondRules.FruitHint(_pets.Current?.Hidden);
         public string ToyHint => BondRules.ToyHint(_pets.Current?.Hidden);
+        public DishKind FavoriteDish => BondRules.FavoriteDish(_pets.Current?.Hidden);
+        public bool DishKnown => Data?.DishKnown ?? false;
+        public string DishHint => BondRules.DishHint(_pets.Current?.Hidden);
 
         // ------------------------------------------------------------------ bảng DEV
 
@@ -405,6 +409,27 @@ namespace PawFit.Garden
                 _bus.Publish(new FavoriteFound(FavoriteKind.Fruit, (int)e.Kind));
             }
             if (Add(BondSource.Favorite, "ăn món khoái") <= 0f) _pets.Save();
+        }
+
+        /// <summary>Bé ăn món bạn nấu (Phase 13.4): điểm "nấu cho bé"; đúng món khoái thì vui gấp bội + điểm món khoái.</summary>
+        private void OnDish(DishEaten e)
+        {
+            BondData b = Data;
+            if (b == null) return;
+            if (e.Kind != FavoriteDish || !_pets.HasPet)
+            {
+                Add(BondSource.Dish, "ăn " + DishBook.Name(e.Kind));
+                return;
+            }
+            b.FavoriteDishTimes++;
+            _pets.Care(NeedType.Mood, Config.FavoriteFruitMood);
+            if (!b.DishKnown)
+            {
+                b.DishKnown = true;
+                _log?.Info("[PawFit] Phát hiện món khoái: " + DishBook.Name(e.Kind));
+                _bus.Publish(new FavoriteFound(FavoriteKind.Dish, (int)e.Kind));
+            }
+            if (Add(BondSource.Favorite, "ăn món khoái") <= 0 && Add(BondSource.Dish, "ăn " + DishBook.Name(e.Kind)) <= 0) _pets.Save();
         }
 
         /// <summary>Trò chơi nào là bạn chơi cùng bé bằng đồ chơi nào (bé tự chơi / đuổi bướm: None).</summary>
