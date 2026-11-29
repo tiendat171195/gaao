@@ -289,7 +289,11 @@ namespace PawFit.App
             int hour = brain.UsualVisitHour;
             GUILayout.Label($"Câu nghĩ sẵn {b.Thoughts.Count} · nhớ {b.Memories.Count} điều · giờ hay ghé {(hour >= 0 ? hour + "h" : "chưa rõ")}" +
                             (b.Plan != null ? " · chiến thuật: " + b.Plan.Tactic + (b.Plan.FromMind ? " (AI)" : "") : ""), _small);
+            DayIntent today = b.Intent;
+            GUILayout.Label("Hôm nay mong nhất: " + (today == null || today.Kind < 0 ? "chưa có" : today.Label + (today.Pending ? " (đang chờ AI chọn)" : "") +
+                            (today.FromMind ? " · AI chọn" : " · luật chọn") + (today.Done ? " · đã được chiều" : "") + " · ngày " + today.Day), _small);
             GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Việc hôm nay", _button)) brain.PlanDayNowForDebug();   // chọn lại điều mong nhất hôm nay (nhờ AI nếu có)
             if (GUILayout.Button("Ngẫm lại", _button) && !brain.ReflectNowForDebug()) GardenUi.Toast("Chưa có trang nhật ký nào (bấm Viết nhật ký trước)");
             if (GUILayout.Button("Nghĩ câu nói", _button)) brain.ThinkNowForDebug();
             if (mind != null && GUILayout.Button("Bộ não AI", _button)) SceneFlow.OpenMind();

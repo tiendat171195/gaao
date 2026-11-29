@@ -79,12 +79,18 @@ namespace PawFit.Garden
 
         public bool CanPlay() => CanPlay(out _);
 
-        /// <summary>Bé có muốn tự đẩy bóng chơi lúc rảnh không (chán + còn khỏe).</summary>
+        /// <summary>Hôm nay bé mong chơi bóng nhất (Phase 14.5, App gắn): rảnh là bé hay tự đẩy bóng chơi, không đợi chán.</summary>
+        public Func<bool> Eager { get; set; }
+
+        /// <summary>Bé có muốn tự đẩy bóng chơi lúc rảnh không (chán + còn khỏe; hôm nay mong chơi bóng thì vui vẫn chơi, hay chơi gấp đôi).</summary>
         public bool WantsSelfPlay(double roll)
         {
             if (!CanPlay()) return false;
             PetNeeds n = _pets.Current.Needs;
-            return n.Mood < _cfg.SelfPlayBelowMood && n.Energy > _cfg.SelfPlayAboveEnergy && roll < _cfg.SelfPlayChance;
+            bool eager = Eager != null && Eager();
+            float below = eager ? Math.Max(_cfg.SelfPlayBelowMood, 95f) : _cfg.SelfPlayBelowMood;
+            double chance = eager ? Math.Min(1.0, _cfg.SelfPlayChance * 2.0) : _cfg.SelfPlayChance;
+            return n.Mood < below && n.Energy > _cfg.SelfPlayAboveEnergy && roll < chance;
         }
 
         /// <summary>1 lượt chơi thành công: cộng vui + điểm Tốc độ, trừ sức. Trả false nếu bé không chơi được / chưa hết thời gian chờ.</summary>

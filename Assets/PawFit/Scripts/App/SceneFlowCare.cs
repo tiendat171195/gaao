@@ -210,6 +210,8 @@ namespace PawFit.App
                     rows.Add(BookRow.Line("Bây giờ " + PetName + " chưa mong gì. Thỉnh thoảng bé sẽ nghĩ ra 1 điều (bong bóng trên đầu bé): làm đúng " +
                                           "thì bé vui hẳn + " + wishes.Config.Coins + " Coin."));
                 rows.Add(BookRow.Line("Đã hiểu ý bé " + wishes.DoneTotal + " lần · hôm nay bé đã mong " + wishes.MadeToday + "/" + wishes.Config.PerDay + " điều."));
+                string day = DayIntentLine();
+                if (day != null) rows.Add(BookRow.Line(day));
             }
             if (_services.TryGet(out WeatherService weather))   // thời tiết (Phase 13.3)
                 rows.Add(BookRow.Line("Thời tiết hôm nay: " + weather.Forecast + " · mưa tự tưới vườn rau, tạnh mưa ban ngày có cầu vồng."));
@@ -286,6 +288,15 @@ namespace PawFit.App
             BrainData b = pets.Brain;
             if (b == null) return rows;
             string name = PetName;
+            DayIntent it = _services.TryGet(out BrainService brainSvc) ? brainSvc.ChosenToday : null;
+            if (it != null)
+            {
+                rows.Add(BookRow.Head("Hôm nay " + name + " mong nhất"));
+                rows.Add(BookRow.Line(Cap(it.Label) + " — “" + it.Reason + "”" + (it.FromMind ? " (bé tự nghĩ bằng AI)" : "")));
+                rows.Add(BookRow.Line(it.Done ? "✓ Bạn đã chiều bé rồi, bé nhớ lắm!"
+                                              : "Cách làm: " + WishService.HowTo(new WishState { Kind = (WishKind)it.Kind, Value = it.Value }) +
+                                                ". Bé sẽ đòi điều này trước tiên, chiều bé thì bé vui thêm + nhớ mãi.", it.Done));
+            }
             rows.Add(BookRow.Head("Tính nết của " + name));
             rows.Add(BookRow.Line(BrainRules.Describe(b, 4) + "."));
             rows.Add(BookRow.Line("Tính nết đổi dần theo cách bạn nuôi: hay chơi thì ham chơi hơn, hay đi dạo thì tò mò hơn, thắng trận thì " +
@@ -312,6 +323,16 @@ namespace PawFit.App
             }
             return rows;
         }
+
+        /// <summary>1 dòng điều bé mong nhất hôm nay cho thẻ Tình thân (null = hôm nay chưa có).</summary>
+        private static string DayIntentLine()
+        {
+            DayIntent it = _services.TryGet(out BrainService brain) ? brain.ChosenToday : null;
+            if (it == null) return null;
+            return "Cả ngày hôm nay bé mong nhất: " + it.Label + (it.Done ? " ✓ (bạn đã chiều bé)" : " — xem sổ tay ▸ Bộ não");
+        }
+
+        private static string Cap(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
 
         /// <summary>Nhật ký của bé (Phase 13.2): trang mới nhất trên cùng.</summary>
         private static List<BookRow> BookDiary()

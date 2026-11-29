@@ -124,6 +124,42 @@ namespace PawFit.Pet
     /// câu nghĩ sẵn, trí nhớ trận đấu, chiến thuật gần nhất. Nằm trong PetData (file lưu bản 11) — mỗi bé 1 bộ não,
     /// bé mất thì bộ não mất theo (bia mộ giữ lời tự giới thiệu cuối cùng).
     /// </summary>
+    /// <summary>
+    /// Điều bé mong nhất trong ngày (Phase 14.5): mỗi sáng bé tự chọn 1 việc trong danh sách việc làm được hôm nay
+    /// (luật chọn theo tính nết + thói quen + trời; có bộ não AI thì AI chọn + nói vì sao). Luật thực hiện: điều bé đòi đầu tiên
+    /// trong ngày là nó, sau đó bé hay đòi nó hơn tới khi bạn chiều bé (qua bong bóng mong muốn hoặc làm luôn).
+    /// </summary>
+    public sealed class DayIntent
+    {
+        public string Day;
+
+        /// <summary>Loại mong muốn (WishKind 0..8). -1 = hôm nay không có gì để mong.</summary>
+        public int Kind = -1;
+
+        /// <summary>Quả / đồ chơi / món / trò cụ thể (-1 = loại nào cũng được).</summary>
+        public int Value = -1;
+
+        /// <summary>"đi dạo", "ăn dâu tây"... (câu "Hôm nay mình muốn ...!").</summary>
+        public string Label;
+
+        /// <summary>Bé nói vì sao (bộ não AI viết, hoặc câu mẫu).</summary>
+        public string Reason;
+
+        /// <summary>Bộ não AI chọn (false = luật chọn).</summary>
+        public bool FromMind;
+
+        /// <summary>Đang chờ bộ não AI chọn (chưa dùng).</summary>
+        public bool Pending;
+
+        /// <summary>Bạn đã chiều bé điều này hôm nay.</summary>
+        public bool Done;
+
+        /// <summary>Hôm qua bé mong gì, có được chiều không (để hôm nay đổi món / nhắc lại).</summary>
+        public int PrevKind = -1;
+        public string PrevLabel;
+        public bool PrevDone;
+    }
+
     public sealed class BrainData
     {
         /// <summary>7 tính nết theo thứ tự TraitKind.</summary>
@@ -161,7 +197,10 @@ namespace PawFit.Pet
         /// <summary>Chiến thuật trận gần nhất (null = chưa có).</summary>
         public BattlePlan Plan;
 
-        /// <summary>Đếm lượt hỏi bộ não LLM hôm nay (máy cũng tự giới hạn, ngoài giới hạn của máy chủ).</summary>
+        /// <summary>Điều bé mong nhất hôm nay (Phase 14.5, null = chưa chọn).</summary>
+        public DayIntent Intent;
+
+        /// <summary>Đếm lượt nhờ bộ não LLM hôm nay (giới hạn mỗi ngày cho đỡ tốn pin).</summary>
         public string MindDay;
         public int MindCallsToday;
         public int MindCallsTotal;

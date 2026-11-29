@@ -325,6 +325,47 @@ namespace PawFit.Pet
             };
         }
 
+        // ---- điều mong nhất hôm nay (Phase 14.5) ----
+
+        /// <summary>Chọn 1 trong các việc làm được hôm nay (luật đã xếp hợp bé nhất lên đầu) + 1 câu bé nói vì sao.</summary>
+        public static LlmCall Intent(MindRequest r)
+        {
+            var sb = new StringBuilder(PetCard(r.Pet));
+            if (!string.IsNullOrEmpty(r.Weather)) sb.Append("Trời hôm nay: ").Append(r.Weather.ToLowerInvariant()).Append('\n');
+            if (!string.IsNullOrEmpty(r.DayFacts)) sb.Append(r.DayFacts).Append('\n');
+            int n = Math.Max(1, Math.Min(MindRules.MaxOptions, r.Options?.Count ?? 0));
+            sb.Append("\nHôm nay ").Append(r.Pet.Name).Append(" muốn làm gì nhất cùng bạn? Chọn 1 việc hợp tính nết của bé:\n");
+            for (int i = 0; i < n && r.Options != null && i < r.Options.Count; i++) sb.Append(i + 1).Append(". ").Append(r.Options[i]).Append('\n');
+            sb.Append("Rồi viết 1 câu ngắn (dưới 15 chữ) ").Append(r.Pet.Name).Append(" nói với bạn vì sao, xưng \"mình\".");
+            return new LlmCall
+            {
+                User = sb.ToString(),
+                Grammar = "root ::= \"Chọn: \" [1-" + n + "] \"\\nVì: \" line\nline ::= [^\\n]+",
+                MaxTokens = 48,
+                Temperature = 0.7f,
+            };
+        }
+
+        /// <summary>Đọc "Chọn: 2\nVì: ..." → chọn việc thứ mấy (từ 0; -1 nếu không đọc được) + câu bé nói (null nếu hỏng).</summary>
+        public static int ParseIntent(string text, int count, string name, out string reason)
+        {
+            reason = null;
+            if (string.IsNullOrEmpty(text)) return -1;
+            int choice = -1;
+            foreach (string raw in text.Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.StartsWith("Chọn:", StringComparison.OrdinalIgnoreCase))
+                {
+                    string v = line.Substring("Chọn:".Length).Trim();
+                    if (v.Length > 0 && v[0] >= '1' && v[0] <= '9' && v[0] - '1' < count) choice = v[0] - '1';
+                }
+                else if (line.StartsWith("Vì:", StringComparison.OrdinalIgnoreCase)) reason = Line(line.Substring("Vì:".Length), name, MindRules.MaxReasonChars);
+            }
+            if (choice < 0) reason = null;
+            return choice;
+        }
+
         // ---- lọc câu ----
 
         /// <summary>Câu lộ chuyện "là máy" (bé là thú cưng, không phải trợ lý) — "ai" / "trò chơi" là tiếng Việt thường nên không chặn.</summary>
@@ -496,6 +537,7 @@ namespace PawFit.Pet
             {
                 case MindKind.Reflect: Reflect(request, reply, job, Finish); break;
                 case MindKind.Thoughts: ThoughtsChain(request, reply, 0, job, () => Finish(reply.Thoughts.Count > 0 ? reply : null, "empty")); break;
+                case MindKind.Intent: Intent(request, job, Finish); break;
                 default: Plan(request, job, Finish); break;
             }
         }
@@ -531,6 +573,22 @@ namespace PawFit.Pet
                 if (job != _job) return;
                 reply.Thoughts.AddRange(MindPrompts.ParseThoughts(text, batch, r.Pet.Name));
                 ThoughtsChain(r, reply, from + batch.Count, job, finish);
+            });
+        }
+
+        private void Intent(MindRequest r, int job, Action<MindReply, string> finish)
+        {
+            int count = r.Options?.Count ?? 0;
+            if (count < 2)
+            {
+                finish(null, "empty");
+                return;
+            }
+            _llm.Generate(MindPrompts.Intent(r), text =>
+            {
+                if (job != _job) return;
+                int choice = MindPrompts.ParseIntent(text, count, r.Pet.Name, out string reason);
+                finish(choice >= 0 ? new MindReply { Choice = choice, Reason = reason, Model = "on-device" } : null, "empty");
             });
         }
 

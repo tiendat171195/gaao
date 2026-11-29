@@ -518,6 +518,10 @@
     - Sổ tay thêm thẻ **Bộ não** (7 thẻ, chữ thẻ nhỏ lại cho vừa). Vườn: bé chào khi bạn tới đúng giờ quen / sau khi vắng lâu. Bảng DEV có mục Bộ não.
   - Test: 486 test logic (thêm 34: bộ não, học đánh + tự đánh, lời nhắc / bộ lọc / chuỗi việc của LLM trên máy, chiến thuật giữa trận, ẩn app) + 8 test máy chủ, đều qua. Compile check 5 chế độ (thêm Android + iOS có plugin LLM, stub LLMUnity ở `Tools/UnityCompileCheck/LlmUnityStubs.cs`) + NetStandard qua, soát API 633 thành viên khớp Unity.
   - **Chưa kiểm được trong sandbox** (không vào được Hugging Face, không có Unity / điện thoại): cỡ thật của file model, đường link Qwen 2.5 0.5B, giấy phép model, LLMUnity chạy thật trên điện thoại (tốc độ, nóng máy, RAM).
+- **Phase 14.5 · Điều bé mong nhất hôm nay** (bạn đồng ý cho AI quyết định thêm việc chậm, chỉ chọn trong danh sách có sẵn; GDD G39):
+  - Logic (C# thuần, có test): `Garden/DayIntents.cs` (chấm điểm + xếp hạng việc theo tính cách / tính nết / thói quen / trời / đồ khoái / hôm qua, câu mẫu), `DayIntent` trong `BrainData`, `BrainService` (mỗi sáng chọn bằng luật hoặc nhờ AI chọn, AI lỗi thì luật chọn, nhận biết bạn đã chiều bé qua mong muốn hoặc làm luôn → kỷ niệm + vui + tính nết, hàng câu nói `TakeLine`), `WishService.DayOptions` + `Leaning` (mong muốn đầu ngày = điều mong nhất, nặng ×4), `PlayService.Eager` (mong chơi bóng: hay tự đẩy bóng chơi), `MindKind.Intent` + `MindPrompts.Intent` (ngữ pháp chỉ cho số trong danh sách) + `LocalMindLink`.
+  - Unity: `GameBootstrap` nối hook; `GardenLife` nói lần lượt các câu của bé (cách nhau ít nhất 4 giây); sổ tay ▸ Bộ não + Tình thân ghi điều bé mong nhất; bảng DEV ▸ Bộ não ▸ **Việc hôm nay**.
+  - Test: 493 test logic (thêm 7) + 8 test máy chủ, đều qua. Compile check 5 chế độ + NetStandard qua, soát API 633 thành viên khớp Unity.
 
 ## Quyết định đã chốt
 
@@ -544,7 +548,8 @@
 - **Thử Phase 14 (bộ não riêng của bé)** — pull code:
   - Không cần plugin: build Dev như thường. Sổ tay ▸ **Bộ não**; sân tập ▸ Đấu hình nộm ▸ nút **Bé tự đánh** (đánh vài trận tự vuốt trước để bé học); bảng DEV ▸ mục Bộ não.
   - Có AI trên máy: cài plugin LLMUnity theo `Docs/BUILD.md` mục 16, build Dev, hòm thư ▸ Bộ não AI của bé ▸ Tải model (Wi-Fi). Rồi DEV ▸ **Viết nhật ký** → **Ngẫm lại**, **Nghĩ câu nói**, đấu hình nộm có bật Bé tự đánh.
-  - Gửi tôi: máy gì / bao nhiêu RAM, tải mất bao lâu, nghĩ 1 lần mất bao lâu (log `[PawFit] Bé ngẫm lại...`), máy có nóng / giật không, câu bé nói / nhật ký AI viết có đúng tiếng Việt, có "lạc đề" không (chụp vài câu).
+  - Điều bé mong nhất hôm nay: vào vườn xem bong bóng "Hôm nay mình muốn ...!"; bảng DEV ▸ Bộ não ▸ **Việc hôm nay** để bé chọn lại; chiều bé đúng điều đó xem bé mừng + sổ tay ▸ Bộ não.
+  - Gửi tôi: máy gì / bao nhiêu RAM, tải mất bao lâu, nghĩ 1 lần mất bao lâu (log `[PawFit] Bé ngẫm lại...`), máy có nóng / giật không, câu bé nói / nhật ký AI viết có đúng tiếng Việt, có "lạc đề" không (chụp vài câu), bé có hay chọn cùng 1 việc không.
 - **Thử Phase 13 (đời sống của bé) trên điện thoại** — pull code, build Dev:
   - Mong muốn: bảng DEV ▸ **Bé muốn...** → bong bóng suy nghĩ bên trái đầu bé; làm đúng (vd cho ăn đúng quả, vuốt ve 6 lượt) xem bé mừng + Coin.
   - Bé nói: DEV ▸ **Bé nói**, hoặc chạm bé, cho ăn, tắm. Xem chữ có đọc rõ không.

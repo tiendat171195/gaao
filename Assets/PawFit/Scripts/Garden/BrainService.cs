@@ -46,6 +46,17 @@ namespace PawFit.Garden
         public float HuntBrave = 0.004f;
         public float WishClingy = 0.004f;
         public float MissClingy = 0.008f, MissBrave = -0.004f;
+
+        /// <summary>Điều mong nhất hôm nay (Phase 14.5): được chiều thì bé bám bạn hơn chút + vui thêm.</summary>
+        public float IntentClingy = 0.004f;
+        public float IntentMood = 6f;
+
+        /// <summary>Mong được vuốt ve: vuốt bấy nhiêu lượt (như mong muốn vuốt ve) thì tính là đã chiều bé.</summary>
+        public int IntentCuddles = 6;
+
+        /// <summary>Câu báo điều mong nhất chờ được nói tối đa bấy nhiêu phút (bé đang ngủ / bạn đang mở thẻ khác); câu chào thì 2 phút.</summary>
+        public float IntentLineMinutes = 30f;
+        public float VisitLineMinutes = 2f;
     }
 
     /// <summary>Bộ não vừa được bộ não LLM cập nhật (View hiện "bé vừa ngẫm lại hôm qua"...). Kind = MindKind.</summary>
@@ -82,8 +93,9 @@ namespace PawFit.Garden
         private Action<BattlePlan> _planDone;
         private MindFoe _planFoe;
         private MindKind _sentKind;
-        private string _visitLine;
-        private DateTime _visitUtc;
+        private List<IntentOption> _intentOptions;
+        private readonly List<KeyValuePair<string, DateTime>> _lines = new List<KeyValuePair<string, DateTime>>();
+        private int _cuddles;
 
         public BrainService(PetService pets, ITimeProvider time, EventBus bus, Func<DateTime, DateTime> toLocal = null, BrainConfig cfg = null,
                             ILog log = null)
@@ -95,17 +107,40 @@ namespace PawFit.Garden
             _cfg = cfg ?? new BrainConfig();
             _log = log;
             _subs.Add(bus.Subscribe<CareDone>(OnCare));
-            _subs.Add(bus.Subscribe<PlayDone>(e => Learn(ActivityKind.Play, (TraitKind.Playful, _cfg.PlayPlayful))));
-            _subs.Add(bus.Subscribe<WalkDone>(e => Learn(ActivityKind.Walk, (TraitKind.Curious, _cfg.WalkCurious), (TraitKind.Brave, _cfg.WalkBrave),
-                                                         (TraitKind.Lazy, _cfg.WalkLazy))));
+            _subs.Add(bus.Subscribe<PlayDone>(e =>
+            {
+                Learn(ActivityKind.Play, (TraitKind.Playful, _cfg.PlayPlayful));
+                ToyKind toy = ToyOf(e.Kind);
+                if (toy != ToyKind.None) IntentHit(WishKind.Toy, (int)toy);   // bé tự chơi một mình thì không tính là bạn chiều bé
+            }));
+            _subs.Add(bus.Subscribe<WalkDone>(e =>
+            {
+                Learn(ActivityKind.Walk, (TraitKind.Curious, _cfg.WalkCurious), (TraitKind.Brave, _cfg.WalkBrave), (TraitKind.Lazy, _cfg.WalkLazy));
+                IntentHit(WishKind.Walk, -1);
+            }));
             _subs.Add(bus.Subscribe<TrickDone>(e =>
             {
-                if (e.Performed && e.Success) Learn(ActivityKind.Trick, (TraitKind.Competitive, _cfg.TrickCompetitive), (TraitKind.Playful, _cfg.TrickPlayful));
+                if (!e.Performed || !e.Success) return;
+                Learn(ActivityKind.Trick, (TraitKind.Competitive, _cfg.TrickCompetitive), (TraitKind.Playful, _cfg.TrickPlayful));
+                IntentHit(WishKind.Trick, (int)e.Kind);
             }));
-            _subs.Add(bus.Subscribe<FruitEaten>(e => Learn(null, (TraitKind.Greedy, _cfg.FruitGreedy))));
-            _subs.Add(bus.Subscribe<DishEaten>(e => Learn(null, (TraitKind.Greedy, _cfg.DishGreedy), (TraitKind.Clingy, _cfg.DishClingy))));
+            _subs.Add(bus.Subscribe<FruitEaten>(e =>
+            {
+                Learn(null, (TraitKind.Greedy, _cfg.FruitGreedy));
+                IntentHit(WishKind.Fruit, (int)e.Kind);
+            }));
+            _subs.Add(bus.Subscribe<DishEaten>(e =>
+            {
+                Learn(null, (TraitKind.Greedy, _cfg.DishGreedy), (TraitKind.Clingy, _cfg.DishClingy));
+                IntentHit(WishKind.Dish, (int)e.Kind);
+            }));
             _subs.Add(bus.Subscribe<DishCooked>(e => Learn(ActivityKind.Cook)));
-            _subs.Add(bus.Subscribe<WishFulfilled>(e => Learn(ActivityKind.Wish, (TraitKind.Clingy, _cfg.WishClingy))));
+            _subs.Add(bus.Subscribe<WishFulfilled>(e =>
+            {
+                Learn(ActivityKind.Wish, (TraitKind.Clingy, _cfg.WishClingy));
+                IntentHit(e.Kind, e.Value);
+            }));
+            _subs.Add(bus.Subscribe<TreasureDug>(e => IntentHit(WishKind.Treasure, -1)));
             _subs.Add(bus.Subscribe<MonstersHunted>(e =>
             {
                 if (e.Count > 0) Learn(ActivityKind.Fight, (TraitKind.Brave, _cfg.HuntBrave));
@@ -138,6 +173,34 @@ namespace PawFit.Garden
 
         /// <summary>Trời của 1 ngày ("yyyy-MM-dd" → "Mưa phùn").</summary>
         public Func<string, string> WeatherOf { get; set; }
+
+        /// <summary>Những việc bé có thể mong nhất hôm nay (Phase 14.5, App gắn WishService.DayOptions). null = không có tính năng này.</summary>
+        public Func<List<IntentOption>> IntentOptions { get; set; }
+
+        /// <summary>Hôm nay có mưa không (bé chọn việc hợp trời).</summary>
+        public Func<bool> RainyDay { get; set; }
+
+        /// <summary>
+        /// Điều bé mong nhất hôm nay, đã chọn xong và bạn chưa chiều bé (WishService + PlayService nghiêng theo). null = không có.
+        /// </summary>
+        public DayIntent TodayIntent
+        {
+            get
+            {
+                DayIntent it = ChosenToday;
+                return it != null && !it.Done ? it : null;
+            }
+        }
+
+        /// <summary>Điều bé mong nhất hôm nay đã chọn xong (kể cả đã được chiều) — sổ tay hiện. null = hôm nay chưa có.</summary>
+        public DayIntent ChosenToday
+        {
+            get
+            {
+                DayIntent it = Data?.Intent;
+                return it != null && it.Day == Today && !it.Pending && it.Kind >= 0 ? it : null;
+            }
+        }
 
         public BrainData Data => _pets.Brain;
 
@@ -183,10 +246,8 @@ namespace PawFit.Garden
             bool usual = AtUsualHour;   // tính trước khi đếm lần ghé này
             double away = BrainRules.RecordVisit(b, _time.UtcNow, local);
             string name = _pets.Current?.Name ?? "Bé";
-            _visitLine = away >= _cfg.MissYouHours ? "Bạn về rồi! " + name + " nhớ bạn lắm luôn!"
-                       : usual && away >= 1.0 ? "Đúng giờ bạn hay ghé! " + name + " ngóng bạn từ nãy đó"
-                       : null;
-            _visitUtc = _time.UtcNow;
+            if (away >= _cfg.MissYouHours) Say("Bạn về rồi! " + name + " nhớ bạn lắm luôn!", _cfg.VisitLineMinutes);
+            else if (usual && away >= 1.0) Say("Đúng giờ bạn hay ghé! " + name + " ngóng bạn từ nãy đó", _cfg.VisitLineMinutes);
             if (away >= _cfg.MissYouHours)
             {
                 string day = Today;
@@ -200,14 +261,27 @@ namespace PawFit.Garden
         }
 
         /// <summary>
-        /// Câu bé nói lúc bạn vừa vào vườn (đúng giờ bạn hay ghé / vắng lâu), lấy 1 lần. null = không có gì đặc biệt
-        /// (hoặc đã quá 2 phút: bé đang ngủ / bạn đang mở thẻ khác thì thôi, không chào muộn).
+        /// Câu bé muốn nói với bạn lúc rảnh (GardenLife hiện bong bóng, lần lượt từng câu): chào khi bạn tới đúng giờ quen / sau khi vắng lâu,
+        /// báo điều mong nhất hôm nay, mừng khi được chiều. Câu quá hạn (bé ngủ / bạn mở thẻ khác quá lâu) thì bỏ, không nói muộn.
+        /// null = không có câu nào.
         /// </summary>
-        public string TakeVisitLine()
+        public string TakeLine()
         {
-            string line = _visitLine;
-            _visitLine = null;
-            return line != null && (_time.UtcNow - _visitUtc).TotalMinutes <= 2.0 ? line : null;
+            DateTime now = _time.UtcNow;
+            while (_lines.Count > 0)
+            {
+                KeyValuePair<string, DateTime> e = _lines[0];
+                _lines.RemoveAt(0);
+                if (now <= e.Value) return e.Key;
+            }
+            return null;
+        }
+
+        private void Say(string text, float minutes)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            if (_lines.Count >= 4) _lines.RemoveAt(0);
+            _lines.Add(new KeyValuePair<string, DateTime>(text, _time.UtcNow.AddMinutes(minutes)));
         }
 
         /// <summary>Giờ bạn hay ghé vườn (-1 = bé chưa nhận ra).</summary>
@@ -238,10 +312,17 @@ namespace PawFit.Garden
                     Learn(ActivityKind.Feed, (TraitKind.Greedy, _cfg.FeedGreedy));
                     break;
                 }
-                case CareKind.Bathe: Learn(ActivityKind.Bath); break;
-                case CareKind.Sleep: Learn(null, (TraitKind.Lazy, _cfg.SleepLazy)); break;
+                case CareKind.Bathe:
+                    Learn(ActivityKind.Bath);
+                    IntentHit(WishKind.Bath, -1);
+                    break;
+                case CareKind.Sleep:
+                    Learn(null, (TraitKind.Lazy, _cfg.SleepLazy));
+                    IntentHit(WishKind.Nap, -1);
+                    break;
                 case CareKind.Workout: Learn(ActivityKind.Train, (TraitKind.Lazy, _cfg.WorkoutLazy), (TraitKind.Competitive, _cfg.WorkoutCompetitive)); break;
                 case CareKind.Pet:   // vuốt liên tục: 1 lần mỗi CuddleGapSeconds
+                    if (TodayIntent?.Kind == (int)WishKind.Cuddle && ++_cuddles >= _cfg.IntentCuddles) IntentHit(WishKind.Cuddle, -1);
                     DateTime now = _time.UtcNow;
                     if ((now - _lastCuddleUtc).TotalSeconds < _cfg.CuddleGapSeconds) return;
                     _lastCuddleUtc = now;
@@ -263,6 +344,9 @@ namespace PawFit.Garden
 
         private void Reset()
         {
+            _intentOptions = null;
+            _lines.Clear();
+            _cuddles = 0;
             _reflectEntry = null;
             if (_inFlight) Mind?.Cancel();
             _inFlight = false;
@@ -286,6 +370,7 @@ namespace PawFit.Garden
             BrainData b = Data;
             if (b == null) return;
             DateTime now = _time.UtcNow;
+            if (NeedsDay(b)) StartDay(b, now);   // sang ngày mới: bé chọn điều mong nhất hôm nay (luật ngay, hoặc nhờ AI chọn)
             if (_inFlight)
             {
                 if ((now - _sentUtc).TotalSeconds < Math.Max(_cfg.TimeoutSeconds, Mind?.TimeoutSeconds ?? 0f)) return;
@@ -446,6 +531,7 @@ namespace PawFit.Garden
             if (b == null || req == null)
             {
                 if (kind == MindKind.Plan) FinishPlan(null);
+                if (kind == MindKind.Intent) DecideLocally();
                 return;
             }
             string today = Today;
@@ -472,6 +558,7 @@ namespace PawFit.Garden
                     Fail(error ?? "empty");
                     if (kind == MindKind.Reflect) _reflectEntry = null;   // giữ trang luật viết
                     if (kind == MindKind.Plan) FinishPlan(null);
+                    if (kind == MindKind.Intent) DecideLocally();
                     return;
                 }
                 LastError = null;
@@ -512,9 +599,143 @@ namespace PawFit.Garden
                 case MindKind.Plan:
                     FinishPlan(r.Plan);
                     break;
+                case MindKind.Intent:   // bộ não AI chọn việc thứ mấy (luật đã kiểm danh sách: việc nào cũng làm được)
+                {
+                    List<IntentOption> opts = _intentOptions;
+                    DayIntent pending = b.Intent;
+                    if (opts == null || pending == null || !pending.Pending) return;
+                    if (r.Choice < 0 || r.Choice >= opts.Count) DecideLocally();
+                    else SetIntent(b, opts[r.Choice], r.Reason, true);
+                    return;   // SetIntent đã lưu + báo
+                }
             }
             _pets.Save();
             _bus.Publish(new BrainUpdated(kind));
+        }
+
+        // ---- điều mong nhất hôm nay (Phase 14.5) ----
+
+        private bool NeedsDay(BrainData b)
+        {
+            if (IntentOptions == null || _pets.Current == null) return false;
+            DayIntent it = b.Intent;
+            if (it == null || it.Day != Today) return true;
+            return it.Pending && !(_inFlight && _sentKind == MindKind.Intent);   // đang chờ AI mà không còn hỏi (quá giờ / ẩn app / mở lại game)
+        }
+
+        /// <summary>
+        /// Bé chọn điều mong nhất hôm nay: luật xếp hạng những việc làm được hôm nay; có bộ não AI rảnh thì AI chọn trong mấy việc
+        /// điểm cao nhất + nói vì sao (chờ trả lời: chưa nghiêng mong muốn), không thì lấy việc điểm cao nhất ngay.
+        /// </summary>
+        private void StartDay(BrainData b, DateTime now)
+        {
+            string today = Today;
+            DayIntent next = Carry(b.Intent, today);
+            PetData p = _pets.Current;
+            List<IntentOption> ranked = DayIntents.Rank(IntentOptions?.Invoke(), b, p.Hidden?.Personality ?? Personality.Calm,
+                                                        RainyDay?.Invoke() ?? false, next.PrevKind, DayIntents.Seed(p.Hidden?.Seed ?? 0U, today));
+            _intentOptions = ranked;
+            if (ranked.Count == 0)   // hôm nay chẳng có gì để mong (vd giỏ trống, chưa có đồ chơi...): thôi
+            {
+                b.Intent = next;
+                _pets.Save();
+                return;
+            }
+            if (ranked.Count >= 2 && !_inFlight && _planDone == null && now >= _retryUtc && MindReady)
+            {
+                IntentOption first = ranked[0];
+                next.Kind = first.Kind;
+                next.Value = first.Value;
+                next.Label = first.Label;
+                next.Pending = true;
+                b.Intent = next;
+                Send(IntentRequest(ranked, next), MindKind.Intent);
+                return;
+            }
+            b.Intent = next;
+            SetIntent(b, ranked[0], null, false);
+        }
+
+        /// <summary>Bộ não AI không chọn được (lỗi / quá giờ): lấy việc điểm cao nhất của luật.</summary>
+        private void DecideLocally()
+        {
+            BrainData b = Data;
+            if (b?.Intent == null || !b.Intent.Pending) return;
+            if (_intentOptions == null || _intentOptions.Count == 0)
+            {
+                b.Intent.Pending = false;
+                b.Intent.Kind = -1;
+                _pets.Save();
+                return;
+            }
+            SetIntent(b, _intentOptions[0], null, false);
+        }
+
+        private void SetIntent(BrainData b, IntentOption o, string reason, bool fromMind)
+        {
+            DayIntent it = Carry(b.Intent, Today);
+            it.Kind = o.Kind;
+            it.Value = o.Value;
+            it.Label = o.Label;
+            it.FromMind = fromMind;
+            it.Reason = reason ?? DayIntents.Reason((WishKind)o.Kind, RainyDay?.Invoke() ?? false);
+            b.Intent = it;
+            _intentOptions = null;
+            _cuddles = 0;
+            Say(DayIntents.Opening(o.Label), _cfg.IntentLineMinutes);
+            Say(it.Reason, _cfg.IntentLineMinutes);
+            _pets.Save();
+            _log?.Info("[PawFit] Hôm nay bé muốn " + o.Label + (fromMind ? " (bộ não AI chọn)" : ""));
+            _bus.Publish(new BrainUpdated(MindKind.Intent));
+        }
+
+        /// <summary>Ý định mới cho `today`, mang theo chuyện hôm qua (hôm qua mong gì, có được chiều không).</summary>
+        private static DayIntent Carry(DayIntent old, string today)
+        {
+            var d = new DayIntent { Day = today };
+            if (old == null) return d;
+            if (old.Day != today)
+            {
+                d.PrevKind = old.Kind;
+                d.PrevLabel = old.Label;
+                d.PrevDone = old.Done;
+            }
+            else
+            {
+                d.PrevKind = old.PrevKind;
+                d.PrevLabel = old.PrevLabel;
+                d.PrevDone = old.PrevDone;
+            }
+            return d;
+        }
+
+        /// <summary>Bạn vừa làm 1 việc cho bé: đúng điều bé mong nhất hôm nay thì bé nhớ, vui thêm, bám bạn hơn chút.</summary>
+        private void IntentHit(WishKind kind, int value)
+        {
+            BrainData b = Data;
+            DayIntent it = TodayIntent;
+            if (b == null || it == null || it.Kind != (int)kind) return;
+            if (it.Value >= 0 && value != it.Value) return;   // thèm đúng quả / món / đồ chơi / trò đó
+            it.Done = true;
+            string day = Today;
+            BrainRules.Remember(b, DayIntents.Memory(it.Label), day, 1);
+            BrainRules.Nudge(b, TraitKind.Clingy, _cfg.IntentClingy, day);
+            if (_pets.HasPet && _cfg.IntentMood > 0f) _pets.Care(NeedType.Mood, _cfg.IntentMood);
+            Say(DayIntents.DoneLine, _cfg.VisitLineMinutes);
+            _pets.Save();
+            _log?.Info("[PawFit] Bạn chiều bé đúng điều bé mong nhất hôm nay: " + it.Label);
+            _bus.Publish(new BrainUpdated(MindKind.Intent));
+        }
+
+        private static ToyKind ToyOf(PlayKind k)
+        {
+            switch (k)
+            {
+                case PlayKind.Fetch: return ToyKind.Ball;
+                case PlayKind.Pounce: return ToyKind.Feather;
+                case PlayKind.BubblePop: return ToyKind.Bubbles;
+                default: return ToyKind.None;
+            }
         }
 
         private void SetThoughts(BrainData b, List<BrainThought> thoughts)
@@ -609,7 +830,34 @@ namespace PawFit.Garden
             return req;
         }
 
+        private MindRequest IntentRequest(List<IntentOption> ranked, DayIntent today)
+        {
+            MindPet pet = Sketch();
+            if (pet == null) return null;
+            var req = new MindRequest
+            {
+                Kind = (int)MindKind.Intent,
+                Pet = pet,
+                Day = Today,
+                Weather = BrainRules.Clean(WeatherOf?.Invoke(Today), 40),
+            };
+            if (!string.IsNullOrEmpty(today.PrevLabel))
+                req.DayFacts = "Hôm qua bé mong " + today.PrevLabel + (today.PrevDone ? ", bạn đã chiều bé." : ", bạn chưa kịp chiều bé.");
+            foreach (IntentOption o in ranked) req.Options.Add(BrainRules.Clean(o.Label, MindRules.MaxOptionChars));
+            return req;
+        }
+
         // ------------------------------------------------------------------ bảng DEV
+
+        /// <summary>Bảng DEV: bé chọn lại điều mong nhất hôm nay ngay (nhờ AI nếu có).</summary>
+        public void PlanDayNowForDebug()
+        {
+            BrainData b = Data;
+            if (b == null) return;
+            if (b.Intent != null) b.Intent.Day = "dev";   // coi như hôm qua: chọn lại, nhớ điều vừa chọn là "hôm qua"
+            _retryUtc = DateTime.MinValue;
+            Update();
+        }
 
         /// <summary>Bảng DEV: ngẫm lại trang nhật ký mới nhất ngay (bỏ qua giờ chờ sau lỗi).</summary>
         public bool ReflectNowForDebug()

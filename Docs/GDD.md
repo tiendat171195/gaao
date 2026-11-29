@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G38)
+## 2. Số liệu & giả định (G1–G39)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -739,6 +739,13 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Giới hạn: **14 lần nhờ / ngày, chiến thuật 8 lần / ngày**; lỗi thì 10 phút sau mới nhờ lại; chờ tối đa 5 phút (nạp model tối đa 90 giây). Chỉ nghĩ khi đang ở vườn (trận đấu thì chỉ nghĩ chiến thuật).
   - Tiết kiệm máy: model chỉ nạp khi bé có việc; 3 phút không nhờ gì hoặc ẩn app thì giải phóng; ngữ cảnh 2048 token; điện thoại chỉ dùng 2 luồng CPU (chừa lõi cho game mượt), không dùng GPU.
   - Bản build chưa cài plugin LLMUnity (hoặc chưa tải model / tắt / máy ít RAM / model lỗi): bé dùng bộ não cục bộ ở G36 + G37, game chơi như thường.
+- **G39 · Điều bé mong nhất hôm nay (Phase 14.5, `DayIntents` + `BrainService` + `WishService.Leaning`).** Bạn đồng ý: cho AI quyết định thêm việc chậm, chỉ chọn trong danh sách có sẵn, luật thực hiện.
+  - **Mỗi sáng** (lần đầu vào vườn trong ngày) bé chọn 1 điều mong nhất trong những việc làm được hôm nay: ăn 1 loại quả đang có trong giỏ (tối đa 2 loại, quả khoái trước), chơi 1 đồ chơi đã có (tối đa 2 món), được vuốt ve, được tắm, ngủ trưa, đi dạo (còn lượt), làm trò (đã thuộc trò), đào kho báu (còn ụ đất), ăn món nấu (có món).
+  - **Luật chấm điểm:** khẩu vị theo tính cách gene × tính nết (ham ăn → quả / món; ham chơi → đồ chơi; tò mò + dạn dĩ → đi dạo; bám bạn → vuốt ve; lười → ngủ trưa; hiếu thắng → làm trò; tắm ×0,6) × 1,3 nếu là việc hai bạn hay làm nhất × 1,4 nếu là đồ / quả / món bé khoái (bé tự biết, dù bạn chưa phát hiện) × trời (mưa: đi dạo / kho báu ×0,5, vuốt ve / ngủ / món ×1,3; nắng: đi dạo ×1,15) × 0,6 nếu hôm qua đã mong điều đó, rồi × 0,85..1,15 theo bé + ngày (mở lại game không đổi).
+  - **Không có AI:** lấy việc điểm cao nhất, bé nói câu mẫu theo việc + trời. **Có AI:** đưa AI 5 việc điểm cao nhất (kèm chuyện hôm qua: bé mong gì, có được chiều không), AI chọn 1 số (ngữ pháp chỉ cho số trong danh sách) + viết 1 câu bé nói vì sao (dưới 15 chữ). AI chọn sai / lỗi / quá giờ thì luật chọn. Tính 1 trong 14 lần nhờ AI mỗi ngày.
+  - **Bé báo:** bong bóng "Hôm nay mình muốn đi dạo!" rồi câu vì sao (chờ bé thức + bạn đóng thẻ, tối đa 30 phút). Sổ tay ▸ Bộ não + Tình thân ghi điều bé mong nhất + cách làm.
+  - **Luật thực hiện:** mong muốn đầu tiên trong ngày là điều đó (nếu làm được ngay), sau đó điều đó nặng gấp 4 lần khi bé nghĩ ra mong muốn mới. Mong chơi bóng cao su: lúc rảnh bé tự đẩy bóng chơi cả khi đang vui (dưới 95 vui thay vì dưới 75), hay chơi gấp đôi.
+  - **Được chiều** (qua bong bóng mong muốn hoặc bạn tự làm luôn: dắt đi dạo, chơi đúng đồ chơi, cho ăn đúng quả / món, tắm, cho ngủ, vuốt ve 6 lượt, làm trò, đào kho báu): bé nói "Đúng điều mình mong cả ngày luôn!", +6 vui, +0,004 bám bạn, nhớ "Hôm mình mong ..., bạn chiều mình liền" (điều nhớ này vào hồ sơ bé, lần sau AI đọc). Tính 1 lần mỗi ngày; sau đó bé thôi nghiêng mong muốn.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

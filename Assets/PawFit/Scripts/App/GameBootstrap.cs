@@ -110,7 +110,8 @@ namespace PawFit.App
             Services.Register(rank);
             var adventure = new PawFit.Battle.AdventureService(_pets, evo, health, economy, bus);   // Thám hiểm (Phase 7.2)
             Services.Register(adventure);
-            Services.Register(new PlayService(_pets, health, evo, time, bus));   // đồ chơi + trò chơi trong vườn (Phase 8.3)
+            var play = new PlayService(_pets, health, evo, time, bus);   // đồ chơi + trò chơi trong vườn (Phase 8.3)
+            Services.Register(play);
             var farm = new FarmService(_pets, care, time, bus, economy, null, log);   // vườn rau: gieo, tưới, hái, bé ăn quả (Phase 10.2)
             Services.Register(farm);
             adventure.Seeds = farm;   // săn quái rơi hạt giống vào vườn rau (Phase 10.3)
@@ -218,6 +219,16 @@ namespace PawFit.App
             };
             Services.Register(_brain);
             Services.Register<IPlanSource>(_brain);   // màn đấu xin chiến thuật bé tự đánh qua interface này
+            // Điều bé mong nhất hôm nay (Phase 14.5): mỗi sáng bé tự chọn trong những việc làm được hôm nay (có AI thì AI chọn + nói
+            // vì sao), luật thực hiện: mong muốn đầu tiên trong ngày là nó, bé hay đòi nó hơn; mong chơi bóng thì bé hay tự đẩy bóng chơi.
+            _brain.IntentOptions = () => wishes.DayOptions();
+            _brain.RainyDay = () => weather.Today.Kind >= WeatherKind.Drizzle;
+            wishes.Leaning = () => _brain.TodayIntent;
+            play.Eager = () =>
+            {
+                DayIntent today = _brain.TodayIntent;
+                return today != null && today.Kind == (int)WishKind.Toy && today.Value == (int)ToyKind.Ball;
+            };
             chatter.BrainLine = cue =>   // câu bé tự nghĩ (LLM nghĩ sẵn); hết câu thì ChatterService dùng câu mẫu
             {
                 MindCue? m = BrainService.CueOf(cue, weather.Now.Raining, time.UtcNow.ToLocalTime().Hour);

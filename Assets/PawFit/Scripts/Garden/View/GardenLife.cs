@@ -131,12 +131,14 @@ namespace PawFit.Garden.View
                 _talk.SetSecondsLeft(_wishes.SecondsLeft);
             }
             PetController pet = _bound;
-            if (_brain != null && pet != null && Time.unscaledTime - _startedAt > 2.5f && !GardenUi.IsOpen && _pets.Current != null && !_pets.Current.IsSleeping)
+            // câu bé muốn nói với bạn (chào lúc bạn tới, báo điều mong nhất hôm nay, mừng khi được chiều): lần lượt, cách nhau ít nhất 4 giây
+            if (_brain != null && pet != null && Time.unscaledTime - _startedAt > 2.5f && Time.unscaledTime - _lastLineAt > 4f && !GardenUi.IsOpen &&
+                _pets.Current != null && !_pets.Current.IsSleeping)
             {
-                string visit = _brain.TakeVisitLine();
-                if (visit != null)
+                string line = _brain.TakeLine();
+                if (line != null)
                 {
-                    _talk.Say(visit, 3.8f);
+                    _talk.Say(line, 3.8f);
                     _lastLineAt = Time.unscaledTime;
                 }
             }

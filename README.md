@@ -247,7 +247,10 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
 
 - **Tính nết đổi theo cách bạn nuôi** (7 tính: ham chơi, dạn dĩ, bám bạn, ham ăn, hiếu thắng, tò mò, lười). Bé mới nở theo tính cách gene, rồi đổi chậm qua nhiều tuần: hay chơi thì ham chơi hơn, hay đi dạo thì tò mò hơn, thắng trận thì hiếu thắng hơn, bạn vắng lâu thì bé bám bạn hơn...
 - **Bé nhớ thói quen của bạn:** giờ bạn hay ghé, giờ hay cho ăn, việc hay làm cùng bé. Vào vườn đúng giờ quen: bé chào "Đúng giờ bạn hay ghé!"; vắng lâu: "Bạn về rồi! ... nhớ bạn lắm luôn!".
-- **Sổ tay ▸ Bộ não** (thẻ thứ 7): tính nết bằng lời, bé tự giới thiệu, thói quen của bạn bé nhận ra, điều bé nhớ, cách đánh bé học từ bạn + các trận gần đây.
+- **Điều bé mong nhất hôm nay:** mỗi sáng bé tự chọn 1 việc (đi dạo, chơi bóng, ăn quả nào, được vuốt ve, ngủ trưa...) hợp tính nết, thói quen và trời hôm đó, rồi nói bằng bong bóng: "Hôm nay mình muốn đi dạo!" + vì sao. Có AI thì AI chọn trong danh sách và tự viết câu vì sao.
+  - Bé đòi điều đó trước tiên và hay đòi hơn; mong chơi bóng thì bé hay tự đẩy bóng chơi.
+  - Chiều bé (qua bong bóng mong muốn hoặc làm luôn): bé mừng, vui thêm, bám bạn hơn chút và nhớ ngày đó.
+- **Sổ tay ▸ Bộ não** (thẻ thứ 7): điều bé mong nhất hôm nay, tính nết bằng lời, bé tự giới thiệu, thói quen của bạn bé nhận ra, điều bé nhớ, cách đánh bé học từ bạn + các trận gần đây.
 - **Bé tự đánh** (đấu hình nộm ở sân tập): nút **Bé tự đánh** trên nút Bỏ cuộc.
   - Bé xem bạn đánh mọi trận (trừ Huấn luyện) để học: tình huống nào bạn hay làm gì, phản xạ, hay đỡ sát không... Bé tự đánh theo đúng cách đó, phản xạ tốt dần nhưng không nhanh hơn bạn.
   - Dòng **"Bé tính: ..."** dưới tên bé là chiến thuật bé đang theo. Vuốt bất kỳ là bạn giành lại quyền điều khiển.
@@ -413,7 +416,7 @@ Tác dụng tính cả lúc tắt app. Quầy hàng ghi tác dụng ngay cạnh 
   - Việc mỗi ngày: xem ngày, chuỗi, nhiệm vụ, kho báu còn lại; nút **Sang ngày mới**, **Xong hết nhiệm vụ**.
   - Tình thân (Phase 12): xem cấp / điểm / hôm nay, món khoái (đã lộ chưa), số trò, kỷ niệm, lượt đi dạo, sổ hoa. Nút **+30 thân**, **Lên cấp thân**, **Ngày mới (thân)** (bé ra chào + có quà lại), **Thuộc hết trò** (trò đã mở), **Sổ tay bé**, **Đi dạo**.
   - Đời sống của bé (Phase 13): xem mong muốn đang có (còn mấy phút), trời hôm nay (đang mưa / cầu vồng, độ mây, độ ướt đất), sổ công thức, hộp món, số trang nhật ký. Nút **Bé muốn...** (bé nghĩ ra mong muốn ngay), **Bé nói**, **Viết nhật ký** (viết trang hôm nay ngay để thử thẻ nhật ký), ép trời **Trời thật** / **Nắng** / **Cầu vồng** / **Mây** / **Mưa phùn** / **Mưa rào**, **+1 mỗi món** (vào hộp món), **+3 mỗi quả** (vào giỏ quả).
-  - Bộ não của bé (Phase 14): xem 7 tính nết (số), trạng thái AI trên máy + lượt còn hôm nay + lỗi gần nhất, cách đánh đã học (số nước, phản xạ, độ vuốt, đỡ sát, số trận tự đánh), số câu nghĩ sẵn, giờ hay ghé, chiến thuật gần nhất. Nút **Ngẫm lại** (AI viết lại trang nhật ký mới nhất ngay), **Nghĩ câu nói**, **Bộ não AI** (mở thẻ tải / bật / tắt model), **Tính nết mới** (rút ngẫu nhiên), **Quên cách đánh**, **Đấu Bot (tự đánh)**.
+  - Bộ não của bé (Phase 14): xem 7 tính nết (số), trạng thái AI trên máy + lượt còn hôm nay + lỗi gần nhất, cách đánh đã học (số nước, phản xạ, độ vuốt, đỡ sát, số trận tự đánh), số câu nghĩ sẵn, giờ hay ghé, chiến thuật gần nhất. Nút **Việc hôm nay** (bé chọn lại điều mong nhất hôm nay, nhờ AI nếu có), **Ngẫm lại** (AI viết lại trang nhật ký mới nhất ngay), **Nghĩ câu nói**, **Bộ não AI** (mở thẻ tải / bật / tắt model), **Tính nết mới** (rút ngẫu nhiên), **Quên cách đánh**, **Đấu Bot (tự đánh)**.
   - Kinh tế: xem Coin, lượt quảng cáo còn lại, tổng đã nhận / đã tiêu. Nút **+100 Coin** / **-100 Coin** / **Trả lượt QC** / **Mở quầy hàng** / **QC: hết hàng** (giả lập không có quảng cáo).
   - Rank: xem bậc / Elo / mùa. Nút **Thắng PvP giả** / **Thua PvP giả** (đổi Elo như thắng / thua 1 người ngang cơ; thắng +30 Coin). Nút **Đấu trường** mở thẻ đấu trường ngay.
   - Phụ kiện / trang trí: xem đang đeo gì, có mấy món. Nút **Có hết đồ (test)** (có hết, không trừ Coin) và **Đổi phụ kiện** (lần lượt từng món).

@@ -3,8 +3,11 @@ using System.Collections.Generic;
 
 namespace PawFit.Pet
 {
-    /// <summary>Hỏi bộ não LLM việc gì: ngẫm lại cuối ngày (viết nhật ký + tự giới thiệu + điều nhớ), nghĩ sẵn câu nói, lập chiến thuật trận.</summary>
-    public enum MindKind { Reflect = 0, Thoughts = 1, Plan = 2 }
+    /// <summary>
+    /// Hỏi bộ não LLM việc gì: ngẫm lại cuối ngày (viết nhật ký + tự giới thiệu + điều nhớ), nghĩ sẵn câu nói, lập chiến thuật trận,
+    /// chọn điều mong nhất hôm nay (Phase 14.5).
+    /// </summary>
+    public enum MindKind { Reflect = 0, Thoughts = 1, Plan = 2, Intent = 3 }
 
     /// <summary>Lúc bé nói 1 câu nghĩ sẵn (bộ não LLM viết câu cho từng lúc).</summary>
     public enum MindCue
@@ -64,6 +67,9 @@ namespace PawFit.Pet
 
         /// <summary>Plan: chiến thuật luật tính từ những gì bé đã học (gợi ý cho bộ não; trả lời lỗi thì dùng luôn).</summary>
         public BattlePlan Hint;
+
+        /// <summary>Intent: các việc bé chọn được hôm nay ("đi dạo", "ăn dâu tây"...), luật xếp hợp bé nhất lên đầu. DayFacts = chuyện hôm qua.</summary>
+        public List<string> Options = new List<string>();
     }
 
     /// <summary>Bộ não LLM trả lời (đường nối đã đọc + lọc; BrainService làm sạch thêm 1 lần nữa bằng <see cref="MindRules.Sanitize"/>).</summary>
@@ -86,6 +92,10 @@ namespace PawFit.Pet
 
         /// <summary>Plan: chiến thuật.</summary>
         public BattlePlan Plan;
+
+        /// <summary>Intent: chọn việc thứ mấy trong Options (-1 = không chọn được) + bé nói vì sao.</summary>
+        public int Choice = -1;
+        public string Reason;
 
         /// <summary>Model đã trả lời (bảng DEV xem).</summary>
         public string Model;
@@ -155,6 +165,9 @@ namespace PawFit.Pet
         public const int MaxNameChars = 20;
         public const int MaxTacticChars = 80;
         public const int MaxShoutChars = 40;
+        public const int MaxOptions = 9;
+        public const int MaxOptionChars = 40;
+        public const int MaxReasonChars = 80;
 
         /// <summary>Mỗi lần ngẫm, mỗi tính nết đổi tối đa bấy nhiêu.</summary>
         public const float MaxNudge = 0.03f;
@@ -166,7 +179,7 @@ namespace PawFit.Pet
         {
             why = null;
             if (r == null || r.Pet == null) why = "thiếu dữ liệu bé";
-            else if (r.Kind < 0 || r.Kind > (int)MindKind.Plan) why = "sai loại yêu cầu";
+            else if (r.Kind < 0 || r.Kind > (int)MindKind.Intent) why = "sai loại yêu cầu";
             else if (string.IsNullOrWhiteSpace(r.Pet.Name) || r.Pet.Name.Length > MaxNameChars) why = "tên bé không hợp lệ";
             else if (r.Pet.Traits == null || r.Pet.Traits.Count != BrainRules.TraitCount) why = "thiếu tính nết";
             else if (Long(r.Pet.Summary, BrainRules.MaxSummaryChars + 20) || Many(r.Pet.Memories, BrainRules.MaxMemories, BrainRules.MaxMemoryChars + 4) ||
@@ -175,6 +188,8 @@ namespace PawFit.Pet
             else if (r.Cues != null && (r.Cues.Count > BrainRules.MaxThoughts || r.Cues.Exists(c => c < 0 || c >= CueCount))) why = "sai lúc nói";
             else if (Many(r.Fights, MaxFightLines, MaxFightChars) || Long(r.Style, MaxStyleChars)) why = "trận quá dài";
             else if (r.Kind == (int)MindKind.Plan && r.Foe == null) why = "thiếu đối thủ";
+            else if (r.Kind == (int)MindKind.Intent && (r.Options == null || r.Options.Count < 2)) why = "thiếu lựa chọn";
+            else if (Many(r.Options, MaxOptions, MaxOptionChars)) why = "lựa chọn quá dài";
             else if (r.Foe != null && Long(r.Foe.Name, 40)) why = "tên đối thủ quá dài";
             else
             {
@@ -205,7 +220,7 @@ namespace PawFit.Pet
                     o.Nudges.Add(float.IsNaN(v) ? 0f : Math.Max(-MaxNudge, Math.Min(MaxNudge, v)));
                 }
             }
-            if (kind != MindKind.Plan && r.Thoughts != null)
+            if ((kind == MindKind.Reflect || kind == MindKind.Thoughts) && r.Thoughts != null)
                 foreach (BrainThought t in r.Thoughts)
                 {
                     if (t == null || t.Cue < 0 || t.Cue >= CueCount) continue;
@@ -224,8 +239,14 @@ namespace PawFit.Pet
                     Shout = BrainRules.Clean(r.Plan.Shout, MaxShoutChars),
                     FromMind = true,
                 };
+            if (kind == MindKind.Intent)
+            {
+                o.Choice = r.Choice >= 0 && r.Choice < MaxOptions ? r.Choice : -1;
+                o.Reason = BrainRules.Clean(r.Reason, MaxReasonChars);
+            }
             bool any = kind == MindKind.Reflect ? o.Diary != null || o.Summary != null
                      : kind == MindKind.Thoughts ? o.Thoughts.Count > 0
+                     : kind == MindKind.Intent ? o.Choice >= 0
                      : o.Plan != null;
             return any ? o : null;
         }

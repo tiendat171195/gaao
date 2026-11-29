@@ -33,6 +33,9 @@ namespace PawFit.Garden
         /// <summary>Cơ hội ra từng loại (thứ tự WishKind): quả, đồ chơi, tắm, vuốt ve, đi dạo, làm trò, ngủ trưa, kho báu, món nấu.</summary>
         public float[] Weights = { 3f, 3f, 2f, 3f, 2f, 2f, 1.5f, 1.5f, 2f };
 
+        /// <summary>Điều bé mong nhất hôm nay (Phase 14.5): bé hay đòi nó gấp bấy nhiêu lần tới khi bạn chiều bé.</summary>
+        public float LeaningBoost = 4f;
+
         /// <summary>Mốc ghi sổ kỷ niệm "đã hiểu ý bé N lần".</summary>
         public int[] Milestones = { 1, 10, 30, 100 };
     }
@@ -130,6 +133,12 @@ namespace PawFit.Garden
         /// <summary>Có món trong hộp, hoặc nấu được món ngay không.</summary>
         public Func<bool> DishReady { get; set; }
 
+        /// <summary>
+        /// Điều bé mong nhất hôm nay (Phase 14.5, App gắn BrainService.TodayIntent; null = không có): điều bé đòi đầu tiên trong ngày
+        /// là nó (nếu làm được ngay), sau đó bé hay đòi nó hơn (×LeaningBoost) tới khi bạn chiều bé.
+        /// </summary>
+        public Func<DayIntent> Leaning { get; set; }
+
         private BondData Bond => _pets.Bond;
 
         /// <summary>Điều bé đang mong (null = không có).</summary>
@@ -218,6 +227,62 @@ namespace PawFit.Garden
                 default: return w.Value >= 0 ? "Muốn ăn " + DishBook.Name((DishKind)w.Value) : "Muốn ăn món bạn nấu";
             }
         }
+
+        /// <summary>Tên việc viết thường giữa câu ("đi dạo", "ăn dâu tây", "chơi bóng cao su") — điều mong nhất hôm nay.</summary>
+        public static string Label(WishKind k, int value)
+        {
+            switch (k)
+            {
+                case WishKind.Fruit: return "ăn " + Lower(CropNames.Of((CropKind)Math.Max(0, value)));
+                case WishKind.Toy: return "chơi " + Lower(ToyNames.Of((ToyKind)Math.Max(1, value)));
+                case WishKind.Bath: return "được tắm";
+                case WishKind.Cuddle: return "được vuốt ve";
+                case WishKind.Walk: return "đi dạo";
+                case WishKind.Trick: return value >= 0 ? "làm trò " + Lower(TrickBook.Name((TrickKind)value)) + " cho bạn xem" : "làm trò cho bạn xem";
+                case WishKind.Nap: return "ngủ trưa";
+                case WishKind.Treasure: return "đào kho báu";
+                default: return value >= 0 ? "ăn " + Lower(DishBook.Name((DishKind)value)) : "ăn món bạn nấu";
+            }
+        }
+
+        private static string Lower(string s) => string.IsNullOrEmpty(s) ? s : char.ToLowerInvariant(s[0]) + s.Substring(1);
+
+        /// <summary>
+        /// Những điều bé có thể mong nhất cả ngày hôm nay (Phase 14.5, bộ não của bé chọn 1 mỗi sáng). Chỉ điều làm được trong ngày:
+        /// quả đang có trong giỏ (tối đa 2 loại), đồ chơi đã có (tối đa 2 món), còn lượt đi dạo / kho báu, đã thuộc trò, có món...
+        /// Quả / đồ chơi / món khoái của bé thì đánh dấu (bé tự biết mình khoái gì, dù bạn chưa phát hiện ra).
+        /// </summary>
+        public List<IntentOption> DayOptions()
+        {
+            var list = new List<IntentOption>();
+            PetData p = _pets.Current;
+            if (p == null) return list;
+            List<CropKind> fruits = FruitChoices();
+            CropKind favFruit = BondRules.FavoriteFruit(p.Hidden);
+            FarmData farm = _pets.Farm;
+            int Order(CropKind c) => (c == favFruit ? 1000 : 0) + farm.Basket[(int)c];   // quả khoái trước, rồi quả nhiều nhất
+            fruits.Sort((a, b) => Order(b).CompareTo(Order(a)));
+            for (int i = 0; i < fruits.Count && i < 2; i++) Add(list, WishKind.Fruit, (int)fruits[i], fruits[i] == favFruit);
+            var toys = new List<ToyKind>(_pets.Cosmetics?.Toys ?? new List<ToyKind>());
+            ToyKind favToy = BondRules.FavoriteToy(p.Hidden);
+            toys.Sort((a, b) => (b == favToy).CompareTo(a == favToy));
+            for (int i = 0; i < toys.Count && i < 2; i++) Add(list, WishKind.Toy, (int)toys[i], toys[i] == favToy);
+            Add(list, WishKind.Cuddle, -1, false);
+            Add(list, WishKind.Bath, -1, false);
+            Add(list, WishKind.Nap, -1, false);
+            if (CanWalk != null && CanWalk()) Add(list, WishKind.Walk, -1, false);
+            if (BondRules.TrickCount(p.Bond) > 0) Add(list, WishKind.Trick, -1, false);
+            if (TreasureLeft != null && TreasureLeft()) Add(list, WishKind.Treasure, -1, false);
+            if (DishReady != null && DishReady())
+            {
+                bool known = p.Bond != null && p.Bond.DishKnown;
+                Add(list, WishKind.Dish, known ? (int)BondRules.FavoriteDish(p.Hidden) : -1, known);
+            }
+            return list;
+        }
+
+        private static void Add(List<IntentOption> list, WishKind k, int value, bool favorite) =>
+            list.Add(new IntentOption { Kind = (int)k, Value = value, Label = Label(k, value), Favorite = favorite });
 
         /// <summary>Cách làm (dòng gợi ý dưới bong bóng / trong sổ tay).</summary>
         public static string HowTo(WishState w)
@@ -312,9 +377,15 @@ namespace PawFit.Garden
 
         private double Gap() => _cfg.GapMinMinutes + _rng.NextDouble() * Math.Max(0f, _cfg.GapMaxMinutes - _cfg.GapMinMinutes);
 
-        /// <summary>Chọn 1 điều làm được ngay, theo trọng số × tính cách.</summary>
+        /// <summary>
+        /// Chọn 1 điều làm được ngay, theo trọng số × tính cách. Có điều bé mong nhất hôm nay (Phase 14.5): điều đầu tiên trong ngày
+        /// là nó (nếu làm được ngay), sau đó nó nặng gấp LeaningBoost lần.
+        /// </summary>
         private WishState Pick(PetData p, DateTime now)
         {
+            DayIntent lean = Leaning?.Invoke();
+            int lk = lean != null && lean.Kind >= 0 && lean.Kind <= (int)WishKind.Dish ? lean.Kind : -1;
+            if (lk >= 0 && MadeToday == 0 && Possible((WishKind)lk, p)) return Make((WishKind)lk, p, now, lean.Value);
             _kinds.Clear();
             _weights.Clear();
             float total = 0f;
@@ -323,6 +394,7 @@ namespace PawFit.Garden
                 var k = (WishKind)i;
                 if (!Possible(k, p)) continue;
                 float w = Math.Max(0f, _cfg.Weights[i]) * Taste(p.Hidden?.Personality ?? Personality.Calm, k);
+                if (i == lk) w *= Math.Max(1f, _cfg.LeaningBoost);
                 if (w <= 0f) continue;
                 _kinds.Add(k);
                 _weights.Add(w);
@@ -333,9 +405,10 @@ namespace PawFit.Garden
             for (int i = 0; i < _kinds.Count; i++)
             {
                 roll -= _weights[i];
-                if (roll < 0) return Make(_kinds[i], p, now);
+                if (roll < 0) return Make(_kinds[i], p, now, (int)_kinds[i] == lk ? lean.Value : -1);
             }
-            return Make(_kinds[_kinds.Count - 1], p, now);
+            WishKind last = _kinds[_kinds.Count - 1];
+            return Make(last, p, now, (int)last == lk ? lean.Value : -1);
         }
 
         /// <summary>Điều này làm được ngay bây giờ không (để bé không đòi thứ không có).</summary>
@@ -355,7 +428,8 @@ namespace PawFit.Garden
             }
         }
 
-        private WishState Make(WishKind k, PetData p, DateTime now)
+        /// <summary>Dựng 1 mong muốn; `preferred` = quả / đồ chơi / trò / món cụ thể bé mong nhất hôm nay (-1 = để luật chọn).</summary>
+        private WishState Make(WishKind k, PetData p, DateTime now, int preferred = -1)
         {
             var w = new WishState { Kind = k, StartUtc = now, ExpireUtc = now.AddMinutes(_cfg.LastsMinutes) };
             switch (k)
@@ -364,6 +438,11 @@ namespace PawFit.Garden
                 {
                     List<CropKind> fruits = FruitChoices();
                     CropKind fav = BondRules.FavoriteFruit(p.Hidden);
+                    if (preferred >= 0 && fruits.Contains((CropKind)preferred))
+                    {
+                        w.Value = preferred;
+                        break;
+                    }
                     if (fruits.Count == 0) fruits.Add(fav);
                     w.Value = (int)(fruits.Contains(fav) && _rng.NextDouble() < 0.5 ? fav : fruits[_rng.Next(fruits.Count)]);
                     break;
@@ -372,6 +451,11 @@ namespace PawFit.Garden
                 {
                     List<ToyKind> toys = _pets.Cosmetics?.Toys ?? new List<ToyKind>();
                     ToyKind fav = BondRules.FavoriteToy(p.Hidden);
+                    if (preferred >= 0 && toys.Contains((ToyKind)preferred))
+                    {
+                        w.Value = preferred;
+                        break;
+                    }
                     w.Value = (int)(toys.Contains(fav) && _rng.NextDouble() < 0.5 ? fav : toys.Count > 0 ? toys[_rng.Next(toys.Count)] : fav);
                     break;
                 }
@@ -380,11 +464,13 @@ namespace PawFit.Garden
                     var known = new List<TrickKind>();
                     foreach (TrickDef d in TrickBook.All)
                         if (BondRules.Knows(p.Bond, d.Kind)) known.Add(d.Kind);
-                    w.Value = known.Count > 0 ? (int)known[_rng.Next(known.Count)] : (int)TrickKind.Sit;
+                    w.Value = preferred >= 0 && known.Contains((TrickKind)preferred) ? preferred
+                            : known.Count > 0 ? (int)known[_rng.Next(known.Count)] : (int)TrickKind.Sit;
                     break;
                 }
                 case WishKind.Dish:   // đã biết món khoái thì hay đòi đúng món đó
-                    w.Value = p.Bond != null && p.Bond.DishKnown && _rng.NextDouble() < 0.5 ? (int)BondRules.FavoriteDish(p.Hidden) : -1;
+                    w.Value = preferred >= 0 ? preferred
+                            : p.Bond != null && p.Bond.DishKnown && _rng.NextDouble() < 0.5 ? (int)BondRules.FavoriteDish(p.Hidden) : -1;
                     break;
                 default:
                     w.Value = -1;

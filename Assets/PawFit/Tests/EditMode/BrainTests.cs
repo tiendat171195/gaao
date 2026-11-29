@@ -237,14 +237,14 @@ namespace PawFit.Tests
             Assert.Greater(BrainRules.Trait(B, TraitKind.Clingy), clingy, "vắng lâu: bé bám bạn hơn");
             Assert.IsTrue(B.Memories.Exists(m => m.Text.Contains("đi vắng 4 ngày")));
             StringAssert.Contains("20 giờ", BrainRules.Summary("Kem", B));
-            StringAssert.Contains("nhớ bạn", _brain.TakeVisitLine(), "vắng lâu: bé chào khác hẳn");
-            Assert.IsNull(_brain.TakeVisitLine(), "chỉ nói 1 lần");
+            StringAssert.Contains("nhớ bạn", _brain.TakeLine(), "vắng lâu: bé chào khác hẳn");
+            Assert.IsNull(_brain.TakeLine(), "chỉ nói 1 lần");
             _f.Time.UtcNow = GardenFixture.T0.Date.AddDays(9).AddHours(20.3);   // hôm sau lại đúng giờ quen
             _brain.BeginVisit();
-            StringAssert.Contains("Đúng giờ bạn hay ghé", _brain.TakeVisitLine());
+            StringAssert.Contains("Đúng giờ bạn hay ghé", _brain.TakeLine());
             _f.Time.UtcNow = GardenFixture.T0.Date.AddDays(9).AddHours(20.6);   // ra vào lại ngay: thôi
             _brain.BeginVisit();
-            Assert.IsNull(_brain.TakeVisitLine());
+            Assert.IsNull(_brain.TakeLine());
         }
 
         [Test]
