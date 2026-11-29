@@ -46,14 +46,17 @@ Game nuôi thú ảo 3D cho Android / iOS (Unity 6.3 LTS, URP, C#). Plan: `Docs/
 | Chạm vào **hình nộm** ở sân tập | Vào sân tập: Huấn luyện hoặc Đấu Bot |
 | Chạm vào **hòm thư** (cạnh cổng đấu trường, sau sân tập) | Cài đặt: bật / tắt âm thanh, bật / tắt thông báo nhắc chăm bé (trên điện thoại), tài khoản (biệt danh, mã chuyển máy) khi có máy chủ, xem lại hướng dẫn, copy mã DNA, phiên bản game |
 | Chạm vào **cổng đấu trường** (sau sân tập) | Thẻ rank (bậc, Elo, thắng / thua, mùa còn mấy ngày) + nút **Tìm trận** PvP |
+| Chạm **cuốn sổ trên gốc cây** (bên trái ổ ngủ) | Sổ tay của bé: Tình thân / Sở thích / Trò / Kỷ niệm / Đi dạo. Trái tim trên sổ đập là có quà / kỷ niệm mới (Phase 12) |
+| Chạm **hộp quà** trước ổ ngủ | Mở quà bé tặng hôm nay (từ tình thân Thân thiết) |
+| Chạm **biển gỗ** góc sau bên trái vườn | Chọn **Đi dạo cùng bé** (không có quái) hoặc **Săn quái** (Thám hiểm) |
 
-Thú tự làm khi rảnh: đi lang thang; đói thì tới chòi ăn đứng chờ; buồn ngủ thì về ổ ngủ (ban đêm buồn ngủ sớm hơn, ngủ một mạch tới sáng); hơi mệt thì ra ghế gỗ ngồi (nếu có); chán thì tự đẩy bóng chơi (nếu có bóng); bướm ở vòm hoa bay tới thì đuổi theo.
+Thú tự làm khi rảnh: đi lang thang; đói thì tới chòi ăn đứng chờ; buồn ngủ thì về ổ ngủ (ban đêm buồn ngủ sớm hơn, ngủ một mạch tới sáng); hơi mệt thì ra ghế gỗ ngồi (nếu có); chán thì tự đẩy bóng chơi (nếu có bóng); bướm ở vòm hoa bay tới thì đuổi theo. Thân với bạn rồi thì mỗi ngày chạy ra chào bạn, tặng quà, và lúc vui tự làm trò cho bạn xem (Phase 12).
 
 **Mẹo hướng dẫn:**
 - Khung "Mẹo" nền vàng hiện ở dưới màn hình đúng lúc cần. Mỗi mẹo hiện 1 lần, tự làm trước thì mẹo đó bỏ qua. Các mẹo cách nhau tối thiểu 25 giây.
   - Mở đầu: chạm đất → vuốt ve → dắt thú.
   - Khi đói / bẩn / buồn ngủ / ốm.
-  - Sau một lúc chơi: camera → kho báu → vườn rau → quầy hàng → sân tập → đấu trường. Trời tối lần đầu: mẹo ban đêm.
+  - Sau một lúc chơi: camera → kho báu → vườn rau → sổ tay của bé → quầy hàng → đi dạo → hòm thư → sân tập → Thám hiểm → đấu trường. Trời tối lần đầu: mẹo ban đêm.
 - Vào game sau ≥ 1 giờ vắng có dòng "Bạn vắng 6 giờ. Kem đang đói, bẩn."
 - Hòm thư ▸ **Xem lại hướng dẫn** để hiện lại từ đầu.
 
@@ -124,7 +127,7 @@ Số ngưỡng nằm ở `ExpressionConfig` (C# thuần), chỉnh được khôn
 | Bóng tối trội | Bóng Tối |
 
 - **CareScore** = trung bình mức chăm (trung bình 4 nhu cầu) của 7 ngày gần nhất; giờ đang ốm chỉ tính nửa.
-- **Ultimate** cần: CareScore ≥ 80, thuộc đủ 4 chiêu (Phase 3.2), 7 ngày không bệnh. Ultimate to hơn chút và có 3 đốm vàng bay quanh.
+- **Ultimate** cần: CareScore ≥ 80, thuộc đủ 4 chiêu (Phase 3.2) **hoặc 4 trò** (Phase 12, không cần đánh nhau), 7 ngày không bệnh. Ultimate to hơn chút và có 3 đốm vàng bay quanh.
 - **Chỉ số + lực chiến** theo GDD G8, giảm khi mệt / ốm. Vườn không hiện số; chỉ xem được trong bảng DEV. Khi đấu, thú dùng đúng chỉ số này.
 
 ## Sân tập: Huấn luyện + đấu Bot (Phase 3.1–3.2)
@@ -151,7 +154,7 @@ Số ngưỡng nằm ở `ExpressionConfig` (C# thuần), chỉnh được khôn
   - Vết ngón tay đổi màu lúc nhấc tay: vàng = nhận chiêu, đỏ = vuốt sai, xám = không tính.
   - Chỉ nét nguệch ngoạc mới là vuốt sai (bị hở 0,5 giây). Nét cong, nét hơi ngắn / hơi chậm không bị phạt. Vuốt càng nhanh, càng đúng hình thì đòn càng đau.
 - **Huấn luyện:**
-  - Có bóng mờ chỉ cách vuốt chiêu đang học. Vuốt đúng 10 lần thì thuộc chiêu (thuộc rồi đánh mạnh hơn). Cần thuộc đủ 4 chiêu mới lên được Ultimate.
+  - Có bóng mờ chỉ cách vuốt chiêu đang học. Vuốt đúng 10 lần thì thuộc chiêu (thuộc rồi đánh mạnh hơn). Cần thuộc đủ 4 chiêu (hoặc 4 trò dạy ở sổ tay) mới lên được Ultimate.
   - Huấn luyện không có Nộ: vuốt Z là ra Tuyệt chiêu luôn, để tập.
   - Vuốt sai không bị phạt, cứ vuốt lại.
   - Hình nộm sắp đánh thì trận chậm lại và hiện cách vuốt xuống để đỡ.
@@ -189,9 +192,34 @@ Số ngưỡng nằm ở `ExpressionConfig` (C# thuần), chỉnh được khôn
 - Hạt giống: quầy hàng ▸ **Hạt giống**, hoặc nhặt khi săn quái. Lần đầu được tặng 3 hạt dâu tây + 2 hạt cà rốt.
 - Bật thông báo thì có tin "Vườn rau có quả chín rồi!". Số liệu: GDD G24.
 
+## Chăm bé không cần đánh nhau (Phase 12)
+
+Cho người thích chăm sóc bé hơn đánh nhau. Số liệu đầy đủ: `Docs/GDD.md` mục G27–G31.
+
+- **Tình thân** (sổ tay ▸ Tình thân): mỗi việc chăm cho điểm (cho ăn, tắm, chơi: 3 · vuốt ve, ru ngủ, ăn quả vườn, làm trò: 2 · đúng món khoái: 5 · đi dạo: 6 · thuộc trò mới: 8). Mỗi ngày tối đa 45 điểm, mỗi việc tối đa 15 — chăm đều mỗi ngày + làm đủ thứ việc mới nhanh thân. Vắng cả ngày thì mất ít điểm nhưng **không bao giờ tụt cấp**.
+
+  | Cấp | Điểm | Mở thêm |
+  |---|---|---|
+  | Mới quen | 0 | Trò Ngồi, Xoay vòng · đi dạo Đồi Cỏ Gió |
+  | Quen thuộc | 30 | Mỗi ngày bé chạy ra chào bạn · trò Nhảy cao · Rừng Nấm · +20 Coin |
+  | Thân thiết | 90 | Mỗi ngày bé tặng quà (Coin, đôi khi hạt giống) · trò Lăn tròn · Hồ Sương · +30 Coin |
+  | Gắn bó | 180 | Bé an tâm: đói / bẩn / mệt / buồn chậm hơn 5% · trò Cúi chào · Suối Nước Nóng · +40 Coin |
+  | Thương lắm | 320 | Lúc vui bé tự làm trò · trò Nhảy múa · Hang Pha Lê · +60 Coin |
+  | Tri kỷ | 500 | Nhu cầu chậm hơn 10% · quà gấp đôi · +100 Coin |
+
+  Bé nuôi từ trước bản này được tặng sẵn tình thân theo số ngày đã nuôi (tối đa Gắn bó).
+- **Món khoái** (sổ tay ▸ Sở thích): mỗi bé mê 1 loại quả + 1 đồ chơi theo tính cách. Chưa biết thì sổ tay chỉ có gợi ý — cho bé ăn / chơi thử từng món để khám phá. Đúng món: bé vui gấp bội + thêm tình thân.
+- **Dạy trò** (sổ tay ▸ Trò ▸ **Dạy**): màn hiện chuỗi mũi tên (vd Ngồi ↓↓↓, Xoay vòng ←↑→). Vuốt đúng thứ tự ở đâu cũng được; đủ chuỗi thì bé thử làm theo — bé vui / no thì dễ làm được. Đúng 5 lần là thuộc. Mỗi ngày 12 lượt dạy. Trò đã thuộc: **Làm** để bảo bé làm bất cứ lúc nào. **Thuộc 4 trò = đủ điều kiện lên Ultimate thay cho 4 chiêu đấu.**
+- **Sổ kỷ niệm** (sổ tay ▸ Kỷ niệm): tự ghi ngày bé chào đời, những lần đầu tiên, lên cấp tình thân, lớn lên, món khoái, trò mới, khỏi ốm, bạn mới, hoa mới... Sinh nhật tròn 1 tuần / 2 tuần / 1 tháng / 50 / 100 / 200 ngày / 1 năm có quà Coin. Bé mất thì sổ kỷ niệm theo bé lên bia mộ.
+- **Đi dạo** (biển gỗ ▸ Đi dạo cùng bé, hoặc sổ tay ▸ Đi dạo): màn dọc, kéo để dắt bé đi quanh bãi cỏ 75 giây, **không có quái**.
+  - Đi qua hoa / Coin / quả mọng / hạt giống là nhặt. Đứng yên cạnh **ụ đất lấp lánh** thì bé tự đánh hơi rồi đào lên quà. Chạm bướm = bé vờn bướm.
+  - Đôi khi có bạn nhỏ ghé chơi (Thỏ Bông, Sóc Nâu, Vịt Con, Khỉ Tuyết, Đom Đóm Pha Lê): dắt bé lại gần để chào.
+  - Về nhà: Coin vào ví, hạt vào vườn rau, hoa ép vào sổ hoa (10 loài, loài mới +5 Coin), bé vui + tập Tốc độ + thân bạn hơn. Mỗi ngày 3 lượt, tốn 6 năng lượng / lượt.
+- **Nhiệm vụ ngày:** có thêm "dạy / bảo bé làm trò", "dẫn bé đi dạo". Mỗi ngày đổi được 1 nhiệm vụ đấu sang 1 việc chăm (hòm thư ▸ Nhiệm vụ hôm nay ▸ Đổi nhiệm vụ).
+
 ## Thám hiểm = Săn quái rừng (Phase 7.2, kiểu đánh mới từ Phase 9.2)
 
-- **Vào:** chạm **biển gỗ "THÁM HIỂM"** ở góc sau bên trái vườn (cạnh lối đá dẫn ra khe hở hàng rào).
+- **Vào:** chạm **biển gỗ "THÁM HIỂM"** ở góc sau bên trái vườn (cạnh lối đá dẫn ra khe hở hàng rào) ▸ **Săn quái (Thám hiểm)**.
 - **Bản đồ:** 5 vùng, mỗi vùng 5 màn, màn cuối là **trùm**:
   1. Đồi Cỏ Gió (hợp bé Baby) · 2. Rừng Nấm (Child) · 3. Hồ Sương (Teen) · 4. Núi Lửa (Adult) · 5. Hang Pha Lê (Ultimate).
   - Bé lớn lên mới đi xa được: quái mạnh ngang bé ở giai đoạn của vùng. Thẻ màn ghi độ khó so với bé (Dễ / Vừa / Khó / Rất khó), quái sẽ gặp, số đợt.
@@ -218,7 +246,7 @@ Số ngưỡng nằm ở `ExpressionConfig` (C# thuần), chỉnh được khôn
 ## Việc mỗi ngày (Phase 7.3)
 
 - **Quà mở game:** mở game mỗi ngày nhận quà ở **hòm thư**. Chuỗi 7 ngày liên tiếp: 20 → 25 → 30 → 35 → 40 → 50 → **80 Coin**. Bỏ 1 ngày thì chuỗi về ngày 1.
-- **3 nhiệm vụ mỗi ngày** (hòm thư ▸ Nhiệm vụ hôm nay): 1 việc chăm bé (có thể là "thu hoạch 1 luống rau"), 1 việc đấu (có thể là "hạ 8 quái rừng"), 1 việc khám phá / chăm. Xong việc nào thì bấm nhận Coin việc đó; xong cả 3 thêm 40 Coin.
+- **3 nhiệm vụ mỗi ngày** (hòm thư ▸ Nhiệm vụ hôm nay): 1 việc chăm bé (có thể là "thu hoạch 1 luống rau", "làm trò", "đi dạo"), 1 việc đấu (có thể là "hạ 8 quái rừng"), 1 việc khám phá / chăm. Xong việc nào thì bấm nhận Coin việc đó; xong cả 3 thêm 40 Coin. Không thích đánh nhau: mỗi ngày đổi được 1 nhiệm vụ đấu sang việc chăm (Phase 12).
 - **Kho báu:** mỗi ngày có 2 **ụ đất có dấu X lấp lánh** trong vườn. Chạm vào, bé chạy tới đào: được Coin, đôi khi bánh thưởng hoặc nước tăng lực.
 - **Cờ đỏ hòm thư** dựng lên (có dấu "!") là đang có quà chờ nhận.
 
@@ -343,6 +371,7 @@ Tác dụng tính cả lúc tắt app. Quầy hàng ghi tác dụng ngay cạnh 
   - Nút **Huấn luyện** / **Đấu Bot Thường**: vào sân tập ngay, không cần đi tới hình nộm.
   - Thám hiểm: xem tổng sao + màn kế; nút **Bản đồ**, **Mở hết (1 sao)**, **Xóa tiến độ**.
   - Việc mỗi ngày: xem ngày, chuỗi, nhiệm vụ, kho báu còn lại; nút **Sang ngày mới**, **Xong hết nhiệm vụ**.
+  - Tình thân (Phase 12): xem cấp / điểm / hôm nay, món khoái (đã lộ chưa), số trò, kỷ niệm, lượt đi dạo, sổ hoa. Nút **+30 thân**, **Lên cấp thân**, **Ngày mới (thân)** (bé ra chào + có quà lại), **Thuộc hết trò** (trò đã mở), **Sổ tay bé**, **Đi dạo**.
   - Kinh tế: xem Coin, lượt quảng cáo còn lại, tổng đã nhận / đã tiêu. Nút **+100 Coin** / **-100 Coin** / **Trả lượt QC** / **Mở quầy hàng** / **QC: hết hàng** (giả lập không có quảng cáo).
   - Rank: xem bậc / Elo / mùa. Nút **Thắng PvP giả** / **Thua PvP giả** (đổi Elo như thắng / thua 1 người ngang cơ; thắng +30 Coin). Nút **Đấu trường** mở thẻ đấu trường ngay.
   - Phụ kiện / trang trí: xem đang đeo gì, có mấy món. Nút **Có hết đồ (test)** (có hết, không trừ Coin) và **Đổi phụ kiện** (lần lượt từng món).

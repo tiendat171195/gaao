@@ -14,7 +14,8 @@ namespace PawFit.Garden.View
         public static readonly NVec2 Spot = new NVec2(-1.95f, -0.75f);
 
         private Transform _heart;
-        private float _t, _news;
+        private float _t, _news, _poll;
+        private bool _hasNews;
 
         /// <summary>Có điều mới để xem không (App gắn). null = không.</summary>
         public Func<bool> HasNews { get; set; }
@@ -52,7 +53,12 @@ namespace PawFit.Garden.View
             if (_heart == null) return;
             float dt = Time.deltaTime;
             _t += dt;
-            bool news = HasNews != null && HasNews();
+            if ((_poll -= dt) <= 0f)   // hỏi App nửa giây 1 lần là đủ (khỏi tạo rác mỗi frame)
+            {
+                _poll = 0.5f;
+                _hasNews = HasNews != null && HasNews();
+            }
+            bool news = _hasNews;
             _news = Mathf.MoveTowards(_news, news ? 1f : 0f, dt * 2f);
             float beat = news ? Mathf.Pow(Mathf.Abs(Mathf.Sin(_t * 3.2f)), 6f) * 0.25f : 0f;
             _heart.localPosition = new Vector3(0f, 0.95f + Mathf.Sin(_t * 1.8f) * 0.05f, 0f);

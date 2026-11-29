@@ -472,6 +472,22 @@
   - Đã xem thử bằng ảnh dựng từ 1 khoảnh khắc mô phỏng thật: vệt đỏ của nấm bắn từ ngoài khung vẫn thấy rõ.
   - Test: 348 test logic (viết lại test săn quái: 30 test mới) + 8 test máy chủ, đều qua. Compile check 3 chế độ + NetStandard qua, soát API 614 thành viên khớp Unity.
 
+- **Phase 12 · Chăm bé không cần đánh nhau** (bạn góp ý "tăng trải nghiệm nuôi thú, dành cho người chơi thích chăm sóc thú chứ không thích đánh nhau"; GDD G27–G31):
+  - Logic (C# thuần, có test):
+    - `Pet/Bond/Bond.cs`: dữ liệu tình thân trong `PetData.Bond` (file lưu bản 9), luật cấp, món khoái theo tính cách, danh sách trò (`TrickBook`), nơi đi dạo (`WalkPlaces`), sổ kỷ niệm (`MemoryLog`). Bé nuôi từ trước được tặng sẵn tình thân theo số ngày đã nuôi.
+    - `Garden/BondService.cs`: cộng điểm theo việc chăm (trần ngày + trần từng việc), bỏ bê mất điểm nhưng không tụt cấp, lên cấp được Coin, bé ra chào, quà mỗi ngày, phát hiện món khoái. `CarePerks` thêm "bé an tâm" (Gắn bó 5%, Tri kỷ 10%).
+    - `Garden/TrickService.cs`: dạy trò bằng chuỗi vuốt (`TrickLesson`, `TrickGestures`), tỉ lệ làm được theo vui / no, 12 lượt mỗi ngày, bảo bé làm trò, bé tự làm trò. `EvolutionRules.CanUltimate`: thuộc 4 trò = thay 4 chiêu.
+    - `Garden/MemoryService.cs`: tự ghi kỷ niệm + sinh nhật có quà; bia mộ giữ sổ kỷ niệm.
+    - `Battle/Walk.cs`: `WalkSimulation` (bãi cỏ, nhặt đồ, đánh hơi, bướm, bạn nhỏ), `WalkBot`, `WalkService` + `WalkSession` (cộng thưởng khi về nhà, sổ hoa ép trong `Core/Walk/WalkData.cs`).
+    - `DailyService`: nhiệm vụ "làm trò", "đi dạo" + đổi 1 nhiệm vụ mỗi ngày. `FarmService` báo `FruitEaten`.
+  - Unity:
+    - Vườn: sổ tay trên gốc cây cạnh ổ ngủ (`BondViews.cs`), sổ tay cuộn được 5 thẻ (`GardenUiBook.cs`), hộp quà mỗi ngày, bé chạy ra chào, bé tự làm trò, bé mừng rỡ khi lên cấp / món khoái / sinh nhật. Chạm đồ vật mới qua `TapHandle`.
+    - Dạy trò: lớp phủ mũi tên + vuốt ở đâu cũng được. 6 hoạt cảnh trò (`TrickMotion`) cho cả Gen 1 và thú tạm.
+    - Màn đi dạo `WalkScene` + `WalkHud` + `WalkViews` (cảnh 5 nơi, hoa 10 loài, bạn nhỏ 5 loài), dùng lại camera / cần điều khiển / bé của màn săn quái.
+    - Biển gỗ hỏi "Đi dạo cùng bé" hay "Săn quái". Hòm thư ▸ Nhiệm vụ có nút đổi nhiệm vụ đấu. Mẹo mới cho sổ tay + đi dạo. Bảng DEV có mục Tình thân.
+  - Cân bằng đi dạo (bot, 40 lượt): trung bình 22 món, 17 Coin, 4 hạt, 3/4 số lượt gặp bạn nhỏ.
+  - Test: 411 test logic (thêm 63: tình thân, trò, kỷ niệm, đi dạo, nhiệm vụ) + 8 test máy chủ, đều qua. Compile check 3 chế độ + NetStandard qua, soát API 618 thành viên khớp Unity (thêm `Mathf.Ceil`, `Mathf.Abs(int)`, `Mathf.Max(int, int)`, `Random.insideUnitCircle`; `ScrollRect` / `RectMask2D` là gói uGUI).
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).
@@ -493,6 +509,15 @@
 
 ## Tiếp theo
 
+- **Thử Phase 12 (chăm bé không cần đánh nhau) trên điện thoại** — pull code, build Dev:
+  - Sổ tay: chạm cuốn sổ trên gốc cây bên trái ổ ngủ, xem 5 thẻ. Bảng DEV ▸ Tình thân ▸ **Lên cấp thân** vài lần để thấy thẻ chúc mừng + điều mới mở.
+  - Chào đón + quà: bảng DEV ▸ **Ngày mới (thân)** → bé chạy ra chào; từ Thân thiết có hộp quà trước ổ ngủ.
+  - Dạy trò: sổ tay ▸ Trò ▸ Dạy, vuốt theo mũi tên; trò đã thuộc bấm Làm. Thử cả 6 trò (DEV ▸ Lên cấp thân, Thuộc hết trò).
+  - Đi dạo: biển gỗ ▸ Đi dạo cùng bé (hoặc DEV ▸ Đi dạo). Kéo để dắt bé, đứng yên cạnh ụ đất lấp lánh, tới gần bạn nhỏ.
+  - Gửi tôi (ảnh / video càng tốt — tôi chưa chạy được các màn này trong Unity thật):
+    - sổ tay có dễ đọc / dễ cuộn không, chữ có tràn ô không;
+    - hoạt cảnh trò (nhất là lăn tròn, ngồi) có lệch người / chìm đất không;
+    - đi dạo: đồ có dễ thấy không, nhặt có "đã" không, 75 giây dài hay ngắn.
 - **Thử săn quái kiểu mới (Phase 11.3–11.4) trên điện thoại** — biển Thám hiểm ▸ 1-1:
   - kéo để chạy, thả tay xem bé tự đánh; thấy vùng đỏ thì chạy ra;
   - bảng DEV ▸ Lên giai đoạn rồi đi săn lại để thấy nút chiêu mở dần; Đổi hệ chiêu để thử 5 hệ;

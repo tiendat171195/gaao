@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G25)
+## 2. Số liệu & giả định (G1–G31)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -63,7 +63,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Ánh Sáng: Chăm sóc trội và CareScore ≥ 70.
   - Bóng Tối: Bóng tối trội, hoặc CareScore < 40.
   - Thép: tập cân bằng.
-  - Cộng nhiễu 10–20%. Từ Teen, DNA trượt dần về dạng đang nghiêng. Ultimate cần CareScore ≥ 80 + thuộc đủ 4 chiêu + 7 ngày không bệnh.
+  - Cộng nhiễu 10–20%. Từ Teen, DNA trượt dần về dạng đang nghiêng. Ultimate cần CareScore ≥ 80 + thuộc đủ 4 chiêu (hoặc 4 trò, Phase 12 — G28) + 7 ngày không bệnh.
   - Đã cài ở Phase 2.2 (`EvolutionRules`, `EvolutionConfig`):
     - CareScore = trung bình (4 nhu cầu / 4) từng giờ của 168 giờ gần nhất; giờ đang ốm ×0.5.
     - Nguồn điểm: Chăm sóc (cho ăn 2, tắm 3, vuốt ve 0.5, lau 1, ngủ ổ 1); Sức mạnh (sân tập 6 / buổi); Tốc độ (0.08 / mét dắt chạy); Bóng tối (0.4 / giờ bị bỏ bê, +1 / giờ đang ốm). Mỗi hướng chủ động tối đa 30 / ngày tuổi.
@@ -577,6 +577,90 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Tuyệt chiêu: tên chiêu chữ to, màn tối mờ, ống kính khép lại trong lúc tụ, rung khi nổ.
   - Âm thanh tạo bằng code: lửa phừng phừng, nổ lớn, tia sáng vút, búa thép "coong", bóng tối lướt "vù" (chồng lên tiếng đòn trúng cũ).
   - HUD: 5 ô chiêu ở góc dưới (ký hiệu nét vuốt + tên chiêu theo hệ). Chiêu chưa mở thì mờ + "mở khi lên …". Ô vừa dùng sáng lên, ô Z nhấp nháy khi dùng được.
+
+- **G27 · Tình thân + món khoái (Phase 12.1, `BondService` + `BondRules`).** Bạn góp ý: "làm tăng trải nghiệm nuôi thú, dành cho người chơi thích chăm sóc thú chứ không thích đánh nhau".
+  - Mỗi việc chăm cho điểm tình thân:
+
+    | Việc | Điểm | Ghi chú |
+    |---|---|---|
+    | Cho ăn, tắm, chơi đồ chơi cùng bé | 3 | chơi liên tục: 8 giây mới tính 1 lần |
+    | Vuốt ve | 2 | xoa liên tục: 15 giây mới tính 1 lần |
+    | Ru ngủ, ăn quả vườn, làm trò | 2 | |
+    | Lau người lúc bé ốm | 3 | |
+    | Đúng món khoái (quả / đồ chơi) | 5 | thêm vui |
+    | Đi dạo | 6 | |
+    | Bé ra chào bạn | 5 | ngoài trần ngày |
+    | Thuộc trò mới | 8 | ngoài trần ngày |
+    | Ngồi ghế nghỉ, sân tập | 1 | |
+
+  - Trần mỗi ngày 45 điểm, mỗi loại việc tối đa 15 điểm: chăm đều mỗi ngày + làm đủ thứ việc mới nhanh thân.
+  - Bỏ cả ngày không chăm: mất 4 điểm / ngày (tính tối đa 3 ngày) — nhưng **không bao giờ tụt cấp**.
+  - 6 cấp, mỗi cấp được Coin + mở điều mới:
+
+    | Cấp | Điểm | Coin | Mở |
+    |---|---|---|---|
+    | Mới quen | 0 | | Trò Ngồi, Xoay vòng · đi dạo Đồi Cỏ Gió |
+    | Quen thuộc | 30 | 20 | Mỗi ngày bé chạy ra chào bạn · trò Nhảy cao · Rừng Nấm |
+    | Thân thiết | 90 | 30 | Mỗi ngày bé tặng quà (8–16 Coin, 35% kèm 1 hạt) · trò Lăn tròn · Hồ Sương |
+    | Gắn bó | 180 | 40 | Bé an tâm: cả 4 nhu cầu hao chậm 5% · trò Cúi chào · Suối Nước Nóng |
+    | Thương lắm | 320 | 60 | Lúc vui bé tự làm trò cho bạn xem · trò Nhảy múa · Hang Pha Lê |
+    | Tri kỷ | 500 | 100 | Nhu cầu hao chậm 10% · quà gấp đôi (luôn kèm 2 hạt) |
+
+  - Chăm đủ mỗi ngày: Quen thuộc ngay ngày đầu, Thân thiết ngày 2, Gắn bó ~ngày 4, Thương lắm ~ngày 8, Tri kỷ ~ngày 12.
+  - Bé nuôi từ trước Phase 12: được tặng sẵn điểm = số ngày đã nuôi × 15 × CareScore / 100, tối đa tới Gắn bó (không trả Coin cho cấp tặng sẵn).
+  - Quà mỗi ngày cố định theo (ngày, bé): mở lại game không đổi được. Không có vườn rau thì hạt đổi ra Coin.
+  - Tình thân không đổi chỉ số trận (PvP công bằng). "Bé an tâm" cộng chung với tác dụng đồ trang trí / phụ kiện, mỗi nhu cầu cắt tối đa 40%.
+  - **Món khoái** theo tính cách (1 loại quả + 1 đồ chơi, seed của bé chọn 1 trong 2 món hợp tính; tính Thất thường thì món nào cũng có thể). Phải tự khám phá: cho bé ăn / chơi đúng món thì bé vui gấp bội (+10 vui với quả, +3 với đồ chơi), lần đầu thì "Phát hiện: bé mê …!". Sổ tay có gợi ý trước khi phát hiện.
+- **G28 · Dạy bé làm trò (Phase 12.2, `TrickService`).**
+  - 6 trò, mỗi trò 1 chuỗi vuốt; trò khó hơn cần thân hơn mới chịu học:
+
+    | Trò | Chuỗi vuốt | Cần thân |
+    |---|---|---|
+    | Ngồi | ↓ ↓ ↓ | Mới quen |
+    | Xoay vòng | ← ↑ → | Mới quen |
+    | Nhảy cao | ↓ ↑ ↑ | Quen thuộc |
+    | Lăn tròn | → ↓ ← | Thân thiết |
+    | Cúi chào | ↑ ↓ ↓ | Gắn bó |
+    | Nhảy múa | ← → ← → | Thương lắm |
+
+  - Dạy: sổ tay ▸ Trò ▸ Dạy. Vuốt đúng chuỗi (ở đâu trên màn hình cũng được; vuốt sai = làm lại chuỗi). Đủ chuỗi thì bé thử làm theo: tỉ lệ làm được = 55% + 40% × vui / 100, đói (no < 20) thì −20% (luôn trong 25–95%). Làm được: +1 lần đúng, bé được bánh khen (+2 vui) + 2 điểm tình thân. Đúng 5 lần = thuộc (+8 điểm).
+  - Mỗi ngày 12 lượt dạy, mỗi lượt tốn 1 năng lượng. Bé ngủ / ốm / quá mệt thì không học.
+  - Trò đã thuộc: bảo bé làm lúc nào cũng được (+4 vui + 2 điểm, cộng nhiều nhất mỗi 20 giây). Từ Thương lắm, lúc vui (≥ 70) bé tự làm trò cho bạn xem.
+  - **Thuộc 4 trò = đủ điều kiện lên Ultimate thay cho 4 chiêu đấu** (vẫn cần tròn 30 ngày tuổi, CareScore ≥ 80, 7 ngày không ốm). Người chỉ thích chăm bé không cần vào sân tập.
+- **G29 · Sổ kỷ niệm + sinh nhật (Phase 12.3, `MemoryService`).**
+  - Tự ghi: ngày bé chào đời; lần đầu cho ăn / tắm / vuốt ve / ru ngủ / chơi đồ chơi / ăn quả vườn; mỗi lần lên cấp tình thân; mỗi lần lớn lên (kèm hệ khi lên Adult); phát hiện món khoái; thuộc trò mới; khỏi ốm; thắng trận đầu; đi dạo lần đầu, tới nơi mới, kết bạn mới, ép loài hoa mới.
+  - Sổ xếp theo thời gian, giữ 80 dòng (đầy thì bỏ dòng cũ nhất, giữ dòng "chào đời"). Bé mất thì sổ kỷ niệm + tình thân theo bé lên bia mộ.
+  - Sinh nhật: tròn 1 tuần / 2 tuần / 1 tháng / 50 / 100 / 200 ngày / 1 năm → quà 20 / 30 / 50 / 50 / 100 / 150 / 300 Coin + bé vui. Tắt app lâu qua nhiều mốc: chỉ mừng mốc gần nhất, các mốc cũ vẫn ghi đúng ngày vào sổ.
+- **G30 · Đi dạo cùng bé (Phase 12.4, `WalkSimulation` + `WalkService`).** Chơi thư giãn: không có quái, không có máu.
+  - Lối vào: biển gỗ góc sau bên trái vườn ▸ "Đi dạo cùng bé" (hoặc "Săn quái" như cũ).
+  - Bãi cỏ tròn nhìn chéo từ trên (cùng cỡ bãi săn quái), kéo bất kỳ đâu = cần điều khiển, 75 giây 1 lượt (về sớm được).
+  - Trên bãi: hoa (38%), Coin (20%, 1–3 + số thứ tự nơi), quả mọng (16%, bé ăn luôn), hạt giống (9%: gần nhà chỉ dâu tây / cà rốt, càng xa càng có hạt quý), ụ đất lấp lánh (17%: đứng yên cạnh đó 1,2 giây thì bé đánh hơi rồi đào lên hạt hoặc 3–6 Coin). 2 chú bướm bay lượn: chạm = bé vờn bướm (+vui). 65% lượt có bạn nhỏ ghé (12–35 giây sau khi vào): dắt bé lại gần để chào, bạn tặng 3 Coin.
+  - 5 nơi mở theo tình thân, mỗi nơi 1 bạn nhỏ + 2 loài hoa:
+
+    | Nơi | Cần thân | Bạn nhỏ | Hoa |
+    |---|---|---|---|
+    | Đồi Cỏ Gió | Mới quen | Thỏ Bông | Bồ công anh, Cỏ ba lá |
+    | Rừng Nấm | Quen thuộc | Sóc Nâu | Chuông xanh, Hoa dại tím |
+    | Hồ Sương | Thân thiết | Vịt Con | Sen hồng, Lục bình |
+    | Suối Nước Nóng | Gắn bó | Khỉ Tuyết | Đỗ quyên, Hoa trà |
+    | Hang Pha Lê | Thương lắm | Đom Đóm Pha Lê | Hoa pha lê, Lan ánh trăng |
+
+  - Về nhà: Coin vào ví, hạt vào vườn rau, hoa ép vào sổ hoa (loài mới +5 Coin), bạn nhỏ vào danh bạ của bé, bé +12 vui (về sớm hơn 30 giây thì ít hơn) + quả mọng / bướm, −6 năng lượng −4 no, +0,04 điểm Tốc độ mỗi mét (vẫn theo trần điểm tập mỗi ngày), +6 tình thân.
+  - Mỗi ngày 3 lượt; cần năng lượng ≥ 15, bé thức và khỏe.
+  - Cân bằng (bot, 40 lượt ở Đồi Cỏ Gió): trung bình 22 món, 17 Coin, 8 hoa, 4 hạt, gặp bạn nhỏ 3/4 số lượt. Ít hơn hẳn Coin thắng màn Thám hiểm lần đầu nhưng đều đặn, đủ cho người không đánh nhau vẫn mua được đồ.
+  - Sổ hoa ép + số lần đi ở từng nơi thuộc về người chơi (bé mất vẫn giữ); bạn nhỏ là của riêng từng bé.
+- **G31 · Nhiệm vụ ngày cho người thích chăm bé (Phase 12).**
+  - Nhóm việc chăm có thêm "Dạy hoặc bảo bé làm trò 3 lần" (+15 Coin) và "Dẫn bé đi dạo 1 lần" (+20 Coin).
+  - Mỗi ngày đổi được 1 nhiệm vụ chưa xong (hòm thư gợi ý đổi nhiệm vụ đấu) sang 1 việc chăm chưa có trong danh sách: người không thích đánh nhau vẫn xong đủ 3 nhiệm vụ.
+- **Hình (Phase 12.5).**
+  - Vườn: sổ tay của bé đặt trên gốc cây bên trái ổ ngủ, trái tim trên sổ đập rộn ràng khi có quà / kỷ niệm mới. Sổ tay cuộn được, 5 thẻ: Tình thân / Sở thích / Trò / Kỷ niệm / Đi dạo.
+  - Hộp quà nơ xanh trước ổ ngủ (lắc lư gọi bạn), chạm = mở quà.
+  - Lần đầu vào vườn mỗi ngày (từ Quen thuộc) bé chạy về phía bạn, nhảy cẫng lên + tim bay ("Bé nhớ bạn lắm" nếu bạn vắng mấy ngày).
+  - Lên cấp tình thân / sinh nhật: thẻ chúc mừng + bé mừng rỡ. Món khoái, kỷ niệm "lần đầu": dòng báo nhanh lần lượt.
+  - Dạy trò: dải trên ghi trò + cách dạy, dải dưới hiện chuỗi mũi tên to (vuốt đúng sáng xanh, sai lắc đỏ), giữa màn để thấy bé làm trò.
+  - 6 hoạt cảnh trò cho cả model Gen 1 lẫn thú tạm: ngồi (hạ mông, ngẩng đầu), xoay vòng, nhảy cao (khom lấy đà, há miệng), lăn tròn quanh thân, cúi chào (khuỵu chân trước), nhảy múa (lắc lư, nhún nhảy).
+  - Màn đi dạo: cảnh theo nơi (suối nước nóng có vũng nước ấm bốc hơi, hang pha lê có bụi sáng), 10 loài hoa khác màu (2 loài trong hang tự sáng), Coin xoay, chùm quả mọng, túi hạt nảy mầm, ụ đất lấp lánh, bướm vỗ cánh, 5 bạn nhỏ (thỏ tai dài, sóc đuôi xù, vịt con, khỉ tuyết mặt đỏ, đom đóm pha lê tự sáng). Nhặt được thì món đồ bay vào bé + chữ nổi.
+  - Mẹo cho người mới: sổ tay (sau mẹo vườn rau), đi dạo (sau mẹo quầy hàng) — trước mọi mẹo đánh nhau.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 
