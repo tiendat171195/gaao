@@ -12,6 +12,9 @@ namespace PawFit.Tests
 
         private static SwipeResult S(SwipeKind k) => new SwipeResult { Kind = k, Quality = 1f };
 
+        /// <summary>Vẽ hình của ô chiêu `slot` (0..2 = chiêu hệ mở lúc Child / Teen / Adult, 3 = Tuyệt chiêu) — Phase 16.</summary>
+        private static SwipeResult Draw(int slot) => new SwipeResult { Kind = SwipeKind.Skill, Quality = 1f, Direction = slot };
+
         /// <summary>Trận chiêu hệ `a` (bên 0, giai đoạn `stage`) đấu hình nộm không hệ (bên 1). Huấn luyện: Z không cần Nộ.</summary>
         private static BattleSimulation Sim(BattleElement a, int stage, BattleElement b = BattleElement.None, int stageB = 4, bool rage = false)
         {
@@ -40,7 +43,12 @@ namespace PawFit.Tests
             Assert.AreEqual(2, BattleKit.For(4, 1).UltimateLevel, "Ultimate: Tuyệt chiêu cấp 2");
             Assert.AreEqual(BattleElement.None, BattleKit.For(3, 0).Element);
             Assert.AreEqual("Cầu lửa", ElementSkills.SpecialLabel(BattleKit.For(1, 1)));
-            Assert.AreEqual("Phun lửa", ElementSkills.SpecialLabel(BattleKit.For(3, 1)));
+            Assert.AreEqual("Cầu lửa", ElementSkills.SpecialLabel(BattleKit.For(3, 1)), "chiêu hệ 1 giữ nguyên khi lớn (Phase 16)");
+            Assert.IsNull(ElementSkills.SlotSpec(BattleKit.For(1, 1), 1), "Child: chưa có chiêu hệ 2");
+            Assert.AreEqual("Lốc lửa", ElementSkills.SlotSpec(BattleKit.For(2, 1), 1).Name, "Teen: chiêu hệ 2 (lốc xoáy)");
+            Assert.IsNull(ElementSkills.SlotSpec(BattleKit.For(2, 1), 2));
+            Assert.AreEqual("Phun lửa", ElementSkills.SlotSpec(BattleKit.For(3, 1), 2).Name, "Adult: chiêu hệ 3");
+            Assert.IsNull(ElementSkills.SlotSpec(BattleKit.For(3, 0), 0), "không hệ: không có ô chiêu hệ");
             Assert.AreEqual("Giáp thép", ElementSkills.Guard(BattleElement.Steel, true).Name);
             StringAssert.Contains("Child", ElementSkills.SpecialLabel(BattleKit.For(0, 1)));
             foreach (BattleElement e in ElementSkills.Elements)
@@ -57,7 +65,9 @@ namespace PawFit.Tests
         {
             Assert.IsNull(ElementSkills.UnlockText(new BattleKit(BattleElement.Fire, 0)), "Baby: chưa mở gì");
             StringAssert.Contains("Cầu lửa", ElementSkills.UnlockText(new BattleKit(BattleElement.Fire, 1)));
-            StringAssert.Contains("vuốt V", ElementSkills.UnlockText(new BattleKit(BattleElement.Fire, 1)));
+            StringAssert.Contains("vẽ dấu mũ", ElementSkills.UnlockText(new BattleKit(BattleElement.Fire, 1)), "báo luôn hình cần vẽ");
+            StringAssert.Contains("Lốc lửa", ElementSkills.UnlockText(new BattleKit(BattleElement.Fire, 2)));
+            StringAssert.Contains("xoắn ốc", ElementSkills.UnlockText(new BattleKit(BattleElement.Fire, 2)));
             StringAssert.Contains("Giáp thép", ElementSkills.UnlockText(new BattleKit(BattleElement.Steel, 2)));
             string adult = ElementSkills.UnlockText(new BattleKit(BattleElement.Shadow, 3));
             StringAssert.Contains("Phân thân", adult);
@@ -123,7 +133,8 @@ namespace PawFit.Tests
             Assert.IsTrue(ev.Exists(e => e.Kind == BattleEventKind.Blocked));
 
             BattleSimulation adult = Sim(BattleElement.Light, 3);
-            adult.Submit(0, S(SwipeKind.V));
+            Assert.AreEqual("Cột sáng", adult.SpecOf(0, MoveKind.Special3).Name);
+            adult.Submit(0, Draw(2));
             ev = Run(adult, 0.7f);
             Assert.IsTrue(ev.Exists(e => e.Kind == BattleEventKind.Stunned && e.Side == 1), "cột sáng: choáng");
             Assert.Greater(adult.Fighters[1].Open, 0f);
@@ -167,13 +178,14 @@ namespace PawFit.Tests
         public void FireBreath_HitsFiveTimes_ComboDoesNotSnowball_BusyUntilDone()
         {
             BattleSimulation sim = Sim(BattleElement.Fire, 3);
-            Assert.AreEqual("Phun lửa", sim.SpecOf(0, MoveKind.Special).Name);
-            sim.Submit(0, S(SwipeKind.V));
+            Assert.AreEqual("Phun lửa", sim.SpecOf(0, MoveKind.Special3).Name);
+            Assert.AreEqual("Cầu lửa", sim.SpecOf(0, MoveKind.Special).Name, "vuốt V đời cũ = chiêu hệ 1");
+            sim.Submit(0, Draw(2));
             List<BattleEvent> ev = Run(sim, 0.45f);
             Assert.IsTrue(sim.Fighters[0].Channeling, "đang phun lửa");
             Assert.IsFalse(sim.Submit(0, S(SwipeKind.Horizontal)) && !sim.Fighters[0].HasBuffered, "đang phun: không ra đòn khác ngay");
             ev.AddRange(Run(sim, 1f));
-            List<BattleEvent> hits = ev.FindAll(e => e.Kind == BattleEventKind.Hit && e.Move == MoveKind.Special);
+            List<BattleEvent> hits = ev.FindAll(e => e.Kind == BattleEventKind.Hit && e.Move == MoveKind.Special3);
             Assert.AreEqual(5, hits.Count, "5 luồng lửa");
             for (int i = 0; i < hits.Count; i++) Assert.AreEqual(i, hits[i].Index);
             Assert.AreEqual(hits[0].Combo, hits[4].Combo, "các đòn sau không đẩy combo");
@@ -185,11 +197,12 @@ namespace PawFit.Tests
         {
             BattleSimulation sim = Sim(BattleElement.Steel, 3);
             sim.Fighters[1].Cooldown = 0f;
-            sim.Submit(0, S(SwipeKind.V));   // búa thép lấy đà 0,6 giây
+            Assert.AreEqual("Búa thép", sim.SpecOf(0, MoveKind.Special3).Name);
+            sim.Submit(0, Draw(2));   // búa thép lấy đà 0,6 giây
             sim.Submit(1, S(SwipeKind.Up));   // bị húc giữa lúc lấy đà
             List<BattleEvent> ev = Run(sim, 0.8f);
             Assert.IsFalse(ev.Exists(e => e.Kind == BattleEventKind.Interrupted && e.Side == 0), "không bị cắt ngang");
-            Assert.IsTrue(ev.Exists(e => e.Kind == BattleEventKind.Hit && e.Side == 0 && e.Move == MoveKind.Special));
+            Assert.IsTrue(ev.Exists(e => e.Kind == BattleEventKind.Hit && e.Side == 0 && e.Move == MoveKind.Special3));
         }
 
         [Test]

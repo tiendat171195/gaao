@@ -486,14 +486,15 @@ namespace PawFit.Battle.View
                 case BattleEventKind.AttackStarted:   // thấy chuyển động ngay lúc vuốt xong
                 {
                     SkillSpec spec = _session.Sim.SpecOf(e.Side, e.Move);
-                    float windup = spec != null ? spec.Windup : _session.Sim.Config.WindupSeconds[(int)e.Move];
+                    bool special = e.Move == MoveKind.Special || e.Move == MoveKind.Special2 || e.Move == MoveKind.Special3;
+                    float windup = spec != null ? spec.Windup : _session.Sim.Config.WindupSeconds[Mathf.Min((int)e.Move, 3)];
                     if (_session.Sim.Fighters[e.Side].SlowLeft > 0f) windup *= BattleSimulation.SlowFactor;   // bị làm chậm: lấy đà lâu hơn
                     _skillFx.Started(e.Side, e.Move, windup, out AttackStyle style, out float hold, out float release);
                     self.Attack(e.Move, windup, style, hold, release);
                     if (mine) _hud.FlashSkill((int)e.Move);
-                    Sfx.PlayVaried(e.Move == MoveKind.Quick ? SoundId.WhooshQuick : e.Move == MoveKind.Heavy ? SoundId.WhooshHeavy
-                                 : e.Move == MoveKind.Special ? SoundId.WhooshSpecial : SoundId.UltCharge, mine ? 0.55f : 0.4f, 0.06f);
-                    if (e.Move == MoveKind.Special)   // tên chiêu theo hệ: "Cầu lửa!", "Phun lửa!"...
+                    Sfx.PlayVaried(e.Move == MoveKind.Quick ? SoundId.WhooshQuick : e.Move == MoveKind.Heavy || e.Move == MoveKind.Dive ? SoundId.WhooshHeavy
+                                 : special ? SoundId.WhooshSpecial : SoundId.UltCharge, mine ? 0.55f : 0.4f, 0.06f);
+                    if (special)   // tên chiêu theo hệ: "Cầu lửa!", "Lốc lửa!", "Phun lửa!"...
                         FxBurst.Popup(transform, self.Center + Vector3.up * 0.75f, (spec != null ? spec.Name : "Chiêu riêng") + "!",
                                       new Color(0.75f, 0.9f, 1f), 0.2f);
                     else if (e.Move == MoveKind.Ultimate)   // Tuyệt chiêu: chữ to, tối màn, khép ống kính, chậm lại 1 nhịp
@@ -626,6 +627,28 @@ namespace PawFit.Battle.View
                     _skillFx.Drained(e.Side);
                     FxBurst.Popup(transform, self.Center + Vector3.up * 0.9f, "Mất Nộ!", ShadowPurple, 0.18f);
                     if (mine) _hud.FlashRage(BattleSession.PlayerSide);
+                    break;
+                // Phase 16 (màn ngang cũ chỉ hiện chữ; màn dọc 3D ở 16.2 có hoạt cảnh nhảy / né thật)
+                case BattleEventKind.Jumped:
+                    FxBurst.Popup(transform, self.Center + Vector3.up * 0.8f, "Nhảy!", new Color(0.8f, 0.95f, 1f), 0.16f);
+                    break;
+                case BattleEventKind.Dodged:
+                    FxBurst.Popup(transform, self.Center + Vector3.up * 0.8f, "Né!", new Color(0.8f, 0.95f, 1f), 0.16f);
+                    break;
+                case BattleEventKind.Missed:
+                    _skillFx.Cancel(e.Side);
+                    FxBurst.Popup(transform, other.Center + Vector3.up * 0.7f, "Trượt!", new Color(0.85f, 0.85f, 0.85f), 0.18f);
+                    break;
+                case BattleEventKind.PerfectDodge:
+                    Sfx.Play(SoundId.Counter, 0.5f, 1.2f);
+                    FxBurst.Popup(transform, self.Center + Vector3.up * 0.95f, "Né đẹp!", Gold, 0.24f);
+                    break;
+                case BattleEventKind.GuardBroken:
+                    Shake(0.06f);
+                    FxBurst.Popup(transform, other.Center + Vector3.up * 0.8f, "Phá thế đỡ!", new Color(1f, 0.55f, 0.35f), 0.2f);
+                    break;
+                case BattleEventKind.Named:
+                    _hud.Big((mine ? "" : "Đối thủ: ") + ElementSkills.SignatureName(e.Signature).ToUpperInvariant() + "!", 0.8f);
                     break;
                 case BattleEventKind.RageLow:
                     if (!mine) break;

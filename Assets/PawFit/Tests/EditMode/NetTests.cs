@@ -84,9 +84,15 @@ namespace PawFit.Tests
         public void Swipe_FromNetwork_IsSanitized()
         {
             SwipeResult s = SwipeMsg.ToSwipe(99, NetProto.Bits(float.NaN), 7);
-            Assert.AreEqual(SwipeKind.Z, s.Kind, "loại ngoài khoảng: kẹp lại");
+            Assert.AreEqual(SwipeKind.None, s.Kind, "loại lạ: tính là vuốt sai (không đoán thành chiêu)");
             Assert.AreEqual(1f, s.Quality, "NaN: về 1");
-            Assert.AreEqual(1, s.Direction);
+            s = SwipeMsg.ToSwipe((int)SwipeKind.Dodge, NetProto.Bits(1f), 7);
+            Assert.AreEqual(SwipeKind.Dodge, s.Kind);
+            Assert.AreEqual(1, s.Direction, "hướng né: kẹp về +1");
+            s = SwipeMsg.ToSwipe((int)SwipeKind.Skill, NetProto.Bits(1f), 7);
+            Assert.AreEqual(3, s.Direction, "vẽ hình: ô chiêu kẹp 0..3");
+            Assert.AreEqual(0, SwipeMsg.ToSwipe((int)SwipeKind.Skill, NetProto.Bits(1f), -5).Direction);
+            Assert.AreEqual(2, SwipeMsg.ToSwipe((int)SwipeKind.Skill, NetProto.Bits(1f), 2).Direction, "ô 2 giữ nguyên");
             s = SwipeMsg.ToSwipe(-3, NetProto.Bits(50f), -2);
             Assert.AreEqual(SwipeKind.None, s.Kind);
             Assert.AreEqual(2f, s.Quality, "hệ số quá lớn: kẹp 2");

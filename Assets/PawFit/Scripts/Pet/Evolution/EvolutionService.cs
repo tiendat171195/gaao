@@ -117,9 +117,13 @@ namespace PawFit.Pet
             return WorkoutResult.Ok;
         }
 
+        /// <summary>4 chiêu đầu (cắn, húc, chiêu hệ 1, Tuyệt chiêu): thuộc đủ 4 = 1 điều kiện lên Ultimate (như cũ).</summary>
         public const int SkillCount = 4;
 
-        /// <summary>Số lần đã vuốt đúng chiêu `skill` (0 = ngang, 1 = lên, 2 = V, 3 = Z).</summary>
+        /// <summary>Mọi đòn học được ở sân tập (Phase 16): + bổ xuống, chiêu hệ 2 (Teen), chiêu hệ 3 (Adult). Số = MoveKind.</summary>
+        public const int AllSkillCount = 7;
+
+        /// <summary>Số lần đã ra đúng đòn `skill` ở sân tập (số = MoveKind: 0 cắn, 1 húc, 2 chiêu hệ 1, 3 Tuyệt chiêu, 4 bổ xuống, 5 / 6 chiêu hệ 2 / 3).</summary>
         public int SkillProgress(int skill)
         {
             PetGrowth g = Growth;
@@ -128,11 +132,11 @@ namespace PawFit.Pet
 
         public bool IsLearned(int skill) => SkillProgress(skill) >= _cfg.Evolution.PracticeToLearn;
 
-        /// <summary>4 cờ thuộc chiêu (đưa vào BattleSimulation: chiêu chưa thuộc yếu hơn).</summary>
+        /// <summary>Cờ thuộc từng đòn (đưa vào BattleSimulation: đòn chưa thuộc yếu hơn).</summary>
         public bool[] LearnedMask()
         {
-            var m = new bool[SkillCount];
-            for (int i = 0; i < SkillCount; i++) m[i] = IsLearned(i);
+            var m = new bool[AllSkillCount];
+            for (int i = 0; i < AllSkillCount; i++) m[i] = IsLearned(i);
             return m;
         }
 
@@ -140,8 +144,8 @@ namespace PawFit.Pet
         public bool PracticeSkill(int skill)
         {
             PetGrowth g = Growth;
-            if (g == null || skill < 0 || skill >= SkillCount) return false;
-            if (g.SkillProgress == null || g.SkillProgress.Length < SkillCount) g.SkillProgress = new int[SkillCount];
+            if (g == null || skill < 0 || skill >= AllSkillCount) return false;
+            Grow(g);
             bool was = IsLearned(skill);
             if (!was) g.SkillProgress[skill]++;
             RecountSkills(g);
@@ -153,14 +157,23 @@ namespace PawFit.Pet
         {
             PetGrowth g = Growth;
             if (g == null) return;
-            if (g.SkillProgress == null || g.SkillProgress.Length < SkillCount) g.SkillProgress = new int[SkillCount];
-            for (int i = 0; i < SkillCount; i++)
+            Grow(g);
+            for (int i = 0; i < AllSkillCount; i++)
                 if (!IsLearned(i))
                 {
                     g.SkillProgress[i] = _cfg.Evolution.PracticeToLearn;
                     break;
                 }
             RecountSkills(g);
+        }
+
+        /// <summary>File lưu cũ chỉ có 4 ô: nới ra đủ AllSkillCount, giữ số cũ.</summary>
+        private static void Grow(PetGrowth g)
+        {
+            if (g.SkillProgress != null && g.SkillProgress.Length >= AllSkillCount) return;
+            var a = new int[AllSkillCount];
+            if (g.SkillProgress != null) Array.Copy(g.SkillProgress, a, Math.Min(g.SkillProgress.Length, AllSkillCount));
+            g.SkillProgress = a;
         }
 
         private void RecountSkills(PetGrowth g)

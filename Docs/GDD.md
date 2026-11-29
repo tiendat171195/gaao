@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G41)
+## 2. Số liệu & giả định (G1–G42)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -755,6 +755,28 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Bia mộ: ảnh mới nhất của bé trong khung gỗ ở phần trên mặt bia, chữ khắc xuống dưới. Bé mất từ trước (chưa có ảnh): game dựng hình bé theo DNA + dáng lúc mất ở chỗ khuất rồi chụp 1 ảnh chân dung.
   - Chạm bia: thẻ album tối đa 4 ảnh (ảnh đầu tiên + 3 ảnh gần nhất) kèm chú thích ("Ngày chào đời", "Lên Adult", "Sinh nhật 30 ngày"...), rồi chữ khắc như cũ.
 - **Trận đấu (Phase 15.3):** bỏ hàng ô chiêu (Cắn / Húc / V / Z / Đỡ) ở góc dưới — bạn thấy không cần. Tên chiêu vẫn hiện trên đầu bé khi ra chiêu, Nộ đầy thì bé rực sáng + nhắc vuốt Z. Màn đấu PvP mới (màn dọc) làm ở Phase 16.
+- **G42 · Luật đấu mới: nhảy, né, bổ xuống, đòn có tên, 3 chiêu hệ vẽ hình (Phase 16.1, `BattleSimulation` + `BattleGestures` + `BattleBot`).** Bạn góp ý: vuốt lên nhảy (vừa tránh đòn) rồi vuốt xuống đánh từ trên, vuốt ngang né, vẽ xoắn ốc ra lốc xoáy theo hệ, combo nhiều hơn, chiêu khác nhau theo dòng thú, khó hơn để phải nhớ. Bạn chốt: chạm = đòn nhanh, giữ rồi thả = đòn mạnh; "dòng thú" = 5 hệ.
+  - **Thao tác** (màn dọc ở 16.2): chạm = cắn (lấy đà 0,15 giây). Giữ rồi thả = húc: giữ từ 0,28 giây, gồng càng lâu càng mạnh (×0,85 → ×1,3 lúc giữ 0,9 giây). Vuốt lên = nhảy. Vuốt xuống = đỡ (đỡ sát đòn = phản đòn); đang nhảy thì là bổ xuống. Vuốt ngang = né sang bên. Vẽ hình = chiêu hệ.
+  - **Nhảy:** ở trên không 0,6 giây, chờ 1 giây mới nhảy lại, chạm đất khựng 0,08 giây. Cắn + chiêu dưới đất trượt qua chân. Vẫn trúng người đang nhảy: húc, Tuyệt chiêu, bổ xuống, chiêu "bắt được trên không" (Tia sáng, Cột sáng, Vòi rồng nước, 4 chiêu lốc xoáy). Húc trúng người đang nhảy: ×1,25 + kéo xuống đất (khựng 0,3 giây).
+  - **Bổ xuống** (đang nhảy thì chạm / giữ / vuốt xuống): lấy đà 0,12 giây, ×1,5, phá thế đỡ (không đỡ, không phản đòn được), nhưng né được. Vẽ hình lúc đang nhảy: chạm đất mới ra chiêu (sắp chạm đất thì giữ trong bộ đệm).
+  - **Né sang bên:** 0,32 giây né mọi đòn trừ Tuyệt chiêu + Xoáy nước; chờ 0,9 giây mới né lại; né / nhảy được cả lúc đang hồi chiêu đánh. **Né đẹp** (đòn tới trong 0,18 giây đầu của cú né): kẻ đánh hụt bị hở 0,35 giây, mình đánh trả ngay được.
+  - **Đòn có tên** (chữ to trên màn): *Phản công* = né đẹp rồi đánh trả trong 1 giây: ×1,5 + chắc chắn chí mạng. *Sao băng* = bổ xuống trúng rồi cắn / húc trong 0,8 giây: ×1,6 + hất văng. *Liên hoàn trảo* = cắn trúng 3 lần liền: lần thứ 3 ×1,3 + hất văng (chen 1 đòn khác / bị đỡ / bị trúng thì đếm lại). *Bổ núi* = húc gồng đủ lực (hệ số ≥ 1,25, giữ khoảng 0,85 giây): phá thế đỡ, trúng đủ. Đòn bắt đầu kịp lúc là được tính, kể cả đòn lấy đà lâu.
+  - **Khắc chế:** nhảy thắng cắn / chiêu dưới đất · húc thắng nhảy · né thắng húc, bổ xuống, hầu hết chiêu · đỡ thắng cắn, húc thường, chiêu · bổ xuống + Bổ núi thắng đỡ · Tuyệt chiêu + Xoáy nước không né được, chỉ đỡ.
+  - **3 chiêu hệ + Tuyệt chiêu theo hệ, mỗi chiêu 1 hình vẽ riêng** (chỉ so với 4 hình của hệ bé nên ít nhầm; bé chưa có hệ vẽ V / Z như cũ). Chiêu 1 giữ nguyên khi bé lớn; chiêu cấp 2 cũ thành chiêu 3:
+
+    | Hệ | Child | Teen (chiêu mới) | Adult | Tuyệt chiêu (Adult) |
+    |---|---|---|---|---|
+    | Lửa | Cầu lửa · dấu mũ ∧ | Lốc lửa · xoắn ốc (4 đòn, đốt) | Phun lửa · W | Thiên thạch · ngôi sao |
+    | Nước | Bóng nước · U | Xoáy nước · vòng tròn (làm chậm, không né được) | Vòi rồng nước · sóng ~ | Sóng thần · số 8 nằm ∞ |
+    | Ánh Sáng | Tia sáng · dấu tích ✓ | Lăng kính · tam giác (3 đòn, dễ chí mạng) | Cột sáng · Z | Phán quyết · ngôi sao |
+    | Thép | Đinh thép · V | Khiên xoay · hình vuông (hất văng + giáp 3 giây) | Búa thép · Z | Pháo đài · M |
+    | Bóng Tối | Vuốt bóng · V | Lốc bóng tối · xoắn ốc (4 đòn, hút máu) | Phân thân · W | Hố đen · vòng tròn |
+
+  - **Nhận hình vẽ** (kiểu "$1 recognizer"): chia nét thành 48 điểm, thu về khung vuông, so với mẫu (không xoay nên V khác ∧). Hình kín (tròn, tam giác, vuông, sao, ∞) bắt đầu ở đâu cũng được; xoắn ốc / ∞ xuôi hay ngược kim đồng hồ đều được; vẽ ngược chiều được; nghiêng ±10°, run tay vẫn nhận (có test từng hình của từng hệ). Giống mẫu từ 0,76 mới nhận; nguệch ngoạc = vuốt sai. Vẽ quá 2 giây = chậm quá.
+  - **Sân tập dạy theo thứ tự:** cắn → húc → bổ xuống → chiêu hệ 1 → 2 → 3 → Tuyệt chiêu (mỗi chiêu 10 lần, chiêu phải mở rồi mới dạy). Lên Ultimate vẫn cần thuộc cắn, húc, chiêu hệ 1, Tuyệt chiêu.
+  - **Bot / người chơi ảo:** thấy đòn tới thì đỡ / né / nhảy tùy đòn (không đỡ đòn phá thế đỡ, không né Tuyệt chiêu, không nhảy tránh đòn bắt được trên không); giỏi thì canh né đẹp; húc đón đối thủ đang nhảy; thỉnh thoảng nhảy vào bổ xuống; nối Phản công / Sao băng; dùng đủ chiêu hệ đã mở. Hình nộm Dễ ở sân tập không né / nhảy. Lối Hăng hay nhảy vào + Bổ núi, Thủ hay né + đánh trả, Kỹ thuật hay vẽ chiêu + né đẹp. Người chơi ảo thuộc chiêu theo thứ tự dạy (Baby 0–2 bài, Child 2–4, Teen 3–5, Adult 4–6, Ultimate thuộc hết).
+  - **Máy chủ** chạy đúng luật này. Thao tác gửi lên: loại + hệ số + hướng (vẽ hình: ô chiêu 0..3); loại lạ = vuốt sai. Mặt nạ chiêu đã thuộc 7 bit.
+  - Nhịp trận đo bằng bot (`Tools/BattleBalance`, 200 trận / cặp): Child Thường vs Thường 23,6 giây (trước 24,7), Adult Thường vs Khó 27,0 giây (trước 29,6). 5 hệ đấu vòng tròn: trung bình mỗi hệ 45,7–55,8% (trước 40,5–54,5%). Cân bằng kỹ ở 16.4.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

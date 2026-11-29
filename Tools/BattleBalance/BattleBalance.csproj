@@ -13,6 +13,7 @@
     <Compile Include="../../Assets/PawFit/Scripts/Battle/ElementSkills.cs" />
     <Compile Include="../../Assets/PawFit/Scripts/Battle/BattleBot.cs" />
     <Compile Include="../../Assets/PawFit/Scripts/Battle/SwipeRecognizer.cs" />
+    <Compile Include="../../Assets/PawFit/Scripts/Battle/BattleGestures.cs" />
     <Compile Include="../../Assets/PawFit/Scripts/Core/Random/*.cs" />
   </ItemGroup>
 </Project>

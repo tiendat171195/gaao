@@ -60,31 +60,48 @@ namespace PawFit.Battle
             return CombatSituation.Neutral;
         }
 
-        public static CombatAction ActionOf(SwipeKind k)
+        /// <summary>
+        /// Việc của 1 thao tác (Phase 16): chạm = cắn, giữ = húc, vẽ hình ô 0..2 = chiêu hệ, ô 3 = Tuyệt chiêu, vuốt xuống = đỡ
+        /// (đang nhảy thì vuốt xuống = bổ xuống, tính như đòn mạnh). Né / nhảy tạm tính là "thủ" như đỡ (16.4 học riêng).
+        /// Kiểu vuốt đời cũ (ngang / lên / V / Z) vẫn hiểu.
+        /// </summary>
+        public static CombatAction ActionOf(SwipeResult s, bool airborne = false)
         {
-            switch (k)
+            switch (s.Kind)
             {
-                case SwipeKind.Horizontal: return CombatAction.Quick;
-                case SwipeKind.Up: return CombatAction.Heavy;
+                case SwipeKind.Horizontal:
+                case SwipeKind.Tap: return airborne ? CombatAction.Heavy : CombatAction.Quick;
+                case SwipeKind.Up:
+                case SwipeKind.Hold: return CombatAction.Heavy;
                 case SwipeKind.V: return CombatAction.Special;
                 case SwipeKind.Z: return CombatAction.Ultimate;
-                case SwipeKind.Down: return CombatAction.Guard;
+                case SwipeKind.Skill: return s.Direction == 3 ? CombatAction.Ultimate : s.Direction >= 0 && s.Direction <= 2 ? CombatAction.Special : CombatAction.Wait;
+                case SwipeKind.Down: return airborne ? CombatAction.Heavy : CombatAction.Guard;
+                case SwipeKind.Dodge:
+                case SwipeKind.Jump: return CombatAction.Guard;
                 default: return CombatAction.Wait;
             }
         }
 
-        public static SwipeKind SwipeOf(CombatAction a)
+        /// <summary>Thao tác để làm 1 việc (bé tự đánh): chạm / giữ / vẽ hình ô `specialSlot` / vẽ hình Tuyệt chiêu / vuốt xuống đỡ.</summary>
+        public static SwipeResult InputOf(CombatAction a, int specialSlot, float quality)
         {
             switch (a)
             {
-                case CombatAction.Quick: return SwipeKind.Horizontal;
-                case CombatAction.Heavy: return SwipeKind.Up;
-                case CombatAction.Special: return SwipeKind.V;
-                case CombatAction.Ultimate: return SwipeKind.Z;
-                case CombatAction.Guard: return SwipeKind.Down;
-                default: return SwipeKind.None;
+                case CombatAction.Quick: return new SwipeResult { Kind = SwipeKind.Tap, Quality = quality };
+                case CombatAction.Heavy: return new SwipeResult { Kind = SwipeKind.Hold, Quality = quality };
+                case CombatAction.Special: return new SwipeResult { Kind = SwipeKind.Skill, Quality = quality, Direction = Clamp(specialSlot, 0, 2) };
+                case CombatAction.Ultimate: return new SwipeResult { Kind = SwipeKind.Skill, Quality = quality, Direction = 3 };
+                case CombatAction.Guard: return new SwipeResult { Kind = SwipeKind.Down, Quality = 1f };
+                default: return SwipeResult.Wrong("chờ");
             }
         }
+
+        /// <summary>Có chiêu hệ nào đã mở không (ô 0 / 1 / 2 = mở lúc Child / Teen / Adult).</summary>
+        public static bool HasSpecial(Fighter f) =>
+            f.Specs[(int)MoveKind.Special] != null || f.Specs[(int)MoveKind.Special2] != null || f.Specs[(int)MoveKind.Special3] != null;
+
+        internal static int Clamp(int v, int lo, int hi) => v < lo ? lo : v > hi ? hi : v;
 
         internal static void Add(CombatMemory m, CombatSituation s, CombatAction a, float amount = 1f)
         {
@@ -156,9 +173,9 @@ namespace PawFit.Battle
         public void Swiped(BattleSimulation sim, SwipeResult s)
         {
             if (!s.IsValid) return;
-            CombatAction a = CombatSituations.ActionOf(s.Kind);
-            if (a == CombatAction.Wait) return;
             Fighter me = sim.Fighters[_side], foe = sim.Fighters[1 - _side];
+            CombatAction a = CombatSituations.ActionOf(s, me.Airborne);
+            if (a == CombatAction.Wait) return;
             float now = sim.Time;
             _m.Quality = CombatSituations.Ema(_m.Quality, CombatSituations.Clamp(s.Quality, 0.7f, 1.3f), 0.1f);
             if (_watching && !_acted)
@@ -354,8 +371,27 @@ namespace PawFit.Battle
             if (a == CombatAction.Wait) return null;
             if (_rng.NextDouble() < _c.WrongChance) return SwipeResult.Wrong("bé vuốt hỏng");
             float q = _quality * (0.95f + 0.1f * (float)_rng.NextDouble());
-            return new SwipeResult { Kind = CombatSituations.SwipeOf(a), Quality = q, Direction = _side == 0 ? 1 : -1 };
+            return CombatSituations.InputOf(a, a == CombatAction.Special ? PickSpecial(me) : 0, q);
         }
+
+        /// <summary>Chiêu hệ nào (ô 0..2) trong những chiêu đã mở: chiêu mở sau (mạnh hơn) hay được chọn hơn 1 chút.</summary>
+        private int PickSpecial(Fighter me)
+        {
+            float total = 0f;
+            for (int slot = 0; slot < 3; slot++)
+                if (me.Specs[(int)SlotMove(slot)] != null) total += 1f + 0.25f * slot;
+            if (total <= 0f) return 0;
+            double r = _rng.NextDouble() * total;
+            for (int slot = 0; slot < 3; slot++)
+            {
+                if (me.Specs[(int)SlotMove(slot)] == null) continue;
+                r -= 1f + 0.25f * slot;
+                if (r < 0) return slot;
+            }
+            return 0;
+        }
+
+        private static MoveKind SlotMove(int slot) => slot == 0 ? MoveKind.Special : slot == 1 ? MoveKind.Special2 : MoveKind.Special3;
 
         private CombatAction Pick(BattleSimulation sim, Fighter me, Fighter foe)
         {
@@ -366,7 +402,7 @@ namespace PawFit.Battle
             _w[2] *= (0.7f + 0.6f * aggr) * (0.8f + 0.4f * _comp);       // hăng / hiếu thắng: hay đánh mạnh
             _w[3] *= 0.5f + _plan.Special;
             if (_plan.HoldUltimate && s == CombatSituation.RageFull && foe.HpPercent > 0.4f && me.HpPercent > _c.LowHp) _w[4] *= 0.15f;
-            if (me.Specs[2] == null) _w[3] = 0f;                          // chiêu chưa mở (bé còn nhỏ)
+            if (!CombatSituations.HasSpecial(me)) _w[3] = 0f;              // chiêu chưa mở (bé còn nhỏ)
             if (me.Specs[3] == null || !sim.UltimateReady(_side)) _w[4] = 0f;
             float total = 0f;
             for (int a = 0; a < 5; a++) total += Math.Max(0f, _w[a]);

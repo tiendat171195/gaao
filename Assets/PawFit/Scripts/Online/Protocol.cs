@@ -345,16 +345,18 @@ namespace PawFit.Online
         public static SwipeMsg From(SwipeResult s) =>
             new SwipeMsg { T = MsgType.Swipe, Kind = (int)s.Kind, Q = NetProto.Bits(s.Quality), Dir = s.Direction };
 
-        /// <summary>Đọc nét vuốt từ mạng: loại sai / số hỏng thì về giá trị an toàn.</summary>
+        /// <summary>
+        /// Đọc thao tác từ mạng: loại sai / số hỏng thì về giá trị an toàn. Direction: vẽ hình (Skill) = ô chiêu 0..3, còn lại = hướng -1 / 0 / +1.
+        /// </summary>
         public static SwipeResult ToSwipe(int kind, int qBits, int dir)
         {
-            var k = (SwipeKind)FeedSides.Clamp(kind, 0, 5);
+            var k = kind < 0 || kind > FeedSides.MaxSwipeKind ? SwipeKind.None : (SwipeKind)kind;
             float q = FeedSides.Finite(NetProto.Float(qBits), 1f);
             return new SwipeResult
             {
                 Kind = k,
                 Quality = Math.Max(0f, Math.Min(2f, q)),
-                Direction = dir < 0 ? -1 : dir > 0 ? 1 : 0,
+                Direction = k == SwipeKind.Skill ? FeedSides.Clamp(dir, 0, 3) : dir < 0 ? -1 : dir > 0 ? 1 : 0,
                 Reason = k == SwipeKind.None ? "vuốt sai" : null,
             };
         }

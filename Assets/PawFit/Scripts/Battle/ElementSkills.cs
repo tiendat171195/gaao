@@ -6,12 +6,13 @@ namespace PawFit.Battle
     public enum BattleElement { None = 0, Fire = 1, Water = 2, Light = 3, Steel = 4, Shadow = 5 }
 
     /// <summary>
-    /// Bộ chiêu 1 bên mang vào trận: hệ + giai đoạn tiến hóa (0 Baby … 4 Ultimate). Chiêu mở dần theo tiến hóa (Phase 11):
-    ///  * Baby: chỉ cắn (ngang), húc (lên), đỡ (xuống);
-    ///  * Child: mở vuốt V = chiêu hệ cấp 1 (vd Lửa: Cầu lửa);
-    ///  * Teen: thế đỡ thành thế thủ hệ (vd Thép: giáp thép mọc trên thân);
-    ///  * Adult: chiêu hệ lên cấp 2 = chiêu riêng (vd Lửa: Phun lửa) + mở vuốt Z = Tuyệt chiêu hệ (cần đầy Nộ);
+    /// Bộ chiêu 1 bên mang vào trận: hệ + giai đoạn tiến hóa (0 Baby … 4 Ultimate). Chiêu mở dần theo tiến hóa (Phase 11, Phase 16):
+    ///  * Baby: chỉ cắn (chạm), húc (giữ rồi thả), nhảy + bổ xuống, né, đỡ;
+    ///  * Child: mở chiêu hệ 1 (vd Lửa: Cầu lửa, vẽ dấu ∧);
+    ///  * Teen: chiêu hệ 2 (vd Lửa: Lốc lửa, vẽ xoắn ốc) + thế đỡ thành thế thủ hệ (vd Thép: giáp thép mọc trên thân);
+    ///  * Adult: chiêu hệ 3 (vd Lửa: Phun lửa, vẽ chữ W) + Tuyệt chiêu hệ (cần đầy Nộ, vd Lửa: Thiên thạch, vẽ ngôi sao);
     ///  * Ultimate: Tuyệt chiêu lên cấp 2.
+    /// Mỗi chiêu 1 hình vẽ riêng theo hệ (<see cref="SkillGestures"/>).
     /// Battle không phụ thuộc Pet: giai đoạn / hệ truyền bằng số (máy chủ dựng được từ NetPlayer.Stage / Form).
     /// </summary>
     public readonly struct BattleKit : IEquatable<BattleKit>
@@ -34,6 +35,10 @@ namespace PawFit.Battle
 
         public bool HasSpecial => Stage >= 1;
         public int SpecialLevel => Stage >= 3 ? 2 : Stage >= 1 ? 1 : 0;
+
+        /// <summary>Phase 16: chiêu hệ 2 (Teen) / chiêu hệ 3 (Adult) — chỉ thú có hệ.</summary>
+        public bool HasSpecial2 => Stage >= 2 && Element != BattleElement.None;
+        public bool HasSpecial3 => Stage >= 3 && Element != BattleElement.None;
         public bool ElementGuard => Stage >= 2 && Element != BattleElement.None;
         public bool HasUltimate => Stage >= 3;
         public int UltimateLevel => Stage >= 4 ? 2 : Stage >= 3 ? 1 : 0;
@@ -75,6 +80,12 @@ namespace PawFit.Battle
 
         /// <summary>Hất văng: cắt đòn đang vung của đối thủ (kể cả đòn nhanh) + đối thủ phải chờ thêm 1 chút. Hút sạch Nộ đối thủ.</summary>
         public bool Knockback, DrainRage;
+
+        /// <summary>
+        /// Phase 16: bắt được đối thủ đang nhảy (tia sáng, cột sáng, lốc xoáy, vòi rồng...) / không né sang bên được (xoáy nước cuốn vào) /
+        /// phá thế đỡ (bổ xuống: đỡ cũng trúng đủ, không phản đòn được).
+        /// </summary>
+        public bool HitsAir, Undodgeable, GuardBreak;
 
         /// <summary>Tổng sức nếu trúng hết (không tính đốt / tác dụng) — để so cân bằng.</summary>
         public float TotalPower => Power * Math.Max(1, Hits);
@@ -147,12 +158,12 @@ namespace PawFit.Battle
                         : new SkillSpec { Name = "Cầu lửa", Windup = 0.45f, Power = 1.8f, BurnSeconds = 2.5f, BurnPerSecond = 0.2f };
                 case BattleElement.Water:
                     return big
-                        ? new SkillSpec { Name = "Vòi rồng nước", Windup = 0.5f, Power = 2.7f, Knockback = true, SlowSeconds = 3f }
+                        ? new SkillSpec { Name = "Vòi rồng nước", Windup = 0.5f, Power = 2.7f, Knockback = true, SlowSeconds = 3f, HitsAir = true }
                         : new SkillSpec { Name = "Bóng nước", Windup = 0.4f, Power = 2.05f, SlowSeconds = 3f };
                 case BattleElement.Light:
                     return big
-                        ? new SkillSpec { Name = "Cột sáng", Windup = 0.55f, Power = 2.4f, StunSeconds = 0.6f }
-                        : new SkillSpec { Name = "Tia sáng", Windup = 0.36f, Power = 1.7f, Unparryable = true };
+                        ? new SkillSpec { Name = "Cột sáng", Windup = 0.55f, Power = 2.4f, StunSeconds = 0.6f, HitsAir = true }
+                        : new SkillSpec { Name = "Tia sáng", Windup = 0.36f, Power = 1.7f, Unparryable = true, HitsAir = true };
                 case BattleElement.Steel:
                     return big
                         ? new SkillSpec { Name = "Búa thép", Windup = 0.6f, Power = 3.1f, SuperArmor = true, Pierce = 0.3f }
@@ -165,6 +176,30 @@ namespace PawFit.Battle
                     return big
                         ? new SkillSpec { Name = "Chiêu riêng", Windup = 0.45f, Power = 2.4f }
                         : new SkillSpec { Name = "Chiêu riêng", Windup = 0.45f, Power = 2f };
+            }
+        }
+
+        /// <summary>
+        /// Chiêu hệ 2 (Phase 16, mở lúc Teen): Lửa = Lốc lửa (lốc xoáy lửa nhiều đòn, đốt, bắt được đối thủ đang nhảy), Nước = Xoáy nước
+        /// (cuốn vào: không né sang bên được, làm chậm), Ánh Sáng = Lăng kính (3 tia, dễ chí mạng), Thép = Khiên xoay (hất văng + giáp),
+        /// Bóng Tối = Lốc bóng tối (nhiều đòn, hút máu).
+        /// </summary>
+        public static SkillSpec Special2(BattleElement e)
+        {
+            switch (e)
+            {
+                case BattleElement.Fire:
+                    return new SkillSpec { Name = "Lốc lửa", Windup = 0.45f, Power = 0.62f, Hits = 4, HitGap = 0.14f, HitsAir = true, BurnSeconds = 2f, BurnPerSecond = 0.15f };
+                case BattleElement.Water:
+                    return new SkillSpec { Name = "Xoáy nước", Windup = 0.42f, Power = 2f, SlowSeconds = 2.5f, Undodgeable = true, HitsAir = true };
+                case BattleElement.Light:
+                    return new SkillSpec { Name = "Lăng kính", Windup = 0.38f, Power = 0.72f, Hits = 3, HitGap = 0.1f, HitsAir = true, CritBonus = 15f };
+                case BattleElement.Steel:
+                    return new SkillSpec { Name = "Khiên xoay", Windup = 0.35f, Power = 1.7f, Knockback = true, ArmorSeconds = 3f, ArmorFactor = 0.6f };
+                case BattleElement.Shadow:
+                    return new SkillSpec { Name = "Lốc bóng tối", Windup = 0.42f, Power = 0.55f, Hits = 4, HitGap = 0.12f, LifeSteal = 0.3f, HitsAir = true };
+                default:
+                    return null;
             }
         }
 
@@ -219,9 +254,40 @@ namespace PawFit.Battle
             }
         }
 
-        /// <summary>Chữ ngắn cho thẻ / HUD: chiêu V, thế đỡ, chiêu Z của bộ chiêu này (chưa mở thì ghi mở khi lên giai đoạn nào).</summary>
+        /// <summary>Chữ ngắn cho thẻ / HUD: chiêu hệ 1, thế đỡ, Tuyệt chiêu của bộ chiêu này (chưa mở thì ghi mở khi lên giai đoạn nào).</summary>
         public static string SpecialLabel(BattleKit k) =>
-            k.HasSpecial ? Special(k.Element, k.SpecialLevel).Name : "mở khi lên Child";
+            k.HasSpecial ? Special(k.Element, 1).Name : "mở khi lên Child";
+
+        /// <summary>Số liệu chiêu theo ô (0..2 = chiêu hệ 1..3, 3 = Tuyệt chiêu) của bộ chiêu này; null = chưa mở / không có.</summary>
+        public static SkillSpec SlotSpec(BattleKit k, int slot)
+        {
+            if (k.Element == BattleElement.None) return null;
+            switch (slot)
+            {
+                case 0: return k.HasSpecial ? Special(k.Element, 1) : null;
+                case 1: return k.HasSpecial2 ? Special2(k.Element) : null;
+                case 2: return k.HasSpecial3 ? Special(k.Element, 2) : null;
+                case 3: return k.HasUltimate ? Ultimate(k.Element, k.UltimateLevel) : null;
+                default: return null;
+            }
+        }
+
+        /// <summary>"Cầu lửa (vẽ dấu ∧)" — tên chiêu + hình vẽ.</summary>
+        public static string WithGesture(BattleElement e, int slot, SkillSpec s) =>
+            s == null ? "" : s.Name + " (vẽ " + ShapeBook.Name(SkillGestures.Of(e, slot)) + ")";
+
+        /// <summary>Tên đòn có tên (Phase 16) để hiện chữ to trên màn.</summary>
+        public static string SignatureName(Signature s)
+        {
+            switch (s)
+            {
+                case Signature.Meteor: return "Sao băng";
+                case Signature.Riposte: return "Phản công";
+                case Signature.Flurry: return "Liên hoàn trảo";
+                case Signature.Crush: return "Bổ núi";
+                default: return "";
+            }
+        }
 
         public static string GuardLabel(BattleKit k) => Guard(k.Element, k.ElementGuard).Name + (k.ElementGuard || k.Element == BattleElement.None ? "" : " (thủ hệ mở khi lên Teen)");
 
@@ -240,13 +306,16 @@ namespace PawFit.Battle
             {
                 case 1:
                     return e == BattleElement.None ? null
-                        : "Bé học được chiêu hệ " + el + ": " + Special(e, 1).Name + " (vuốt V)! Hệ theo dáng bé đang nghiêng về khi tập.";
+                        : "Bé học được chiêu hệ " + el + ": " + WithGesture(e, 0, Special(e, 1)) + "! Hệ theo dáng bé đang nghiêng về khi tập.";
                 case 2:
                     return e == BattleElement.None ? null
-                        : "Mở thế thủ hệ " + el + ": " + Guard(e, true).Name + " — vuốt xuống đỡ đòn, " + Describe(Guard(e, true)) + ".";
+                        : "Chiêu hệ mới: " + WithGesture(e, 1, Special2(e)) + " + thế thủ hệ " + Guard(e, true).Name + " (vuốt xuống đỡ đòn, " +
+                          Describe(Guard(e, true)) + ").";
                 case 3:
-                    return "Trưởng thành! Chiêu riêng " + Special(e, 2).Name + " (vuốt V) + Tuyệt chiêu " + Ultimate(e, 1).Name +
-                           " (đầy Nộ thì vuốt Z).";
+                    return e == BattleElement.None
+                        ? "Trưởng thành! Tuyệt chiêu (đầy Nộ thì vẽ chữ Z)."
+                        : "Trưởng thành! Chiêu hệ " + WithGesture(e, 2, Special(e, 2)) + " + Tuyệt chiêu " + WithGesture(e, 3, Ultimate(e, 1)) +
+                          " khi đầy Nộ.";
                 case 4:
                     return "Tuyệt chiêu mạnh hơn: " + Ultimate(e, 2).Name + "!";
                 default:
@@ -272,6 +341,9 @@ namespace PawFit.Battle
             if (s.SuperArmor) parts.Add("không bị cắt ngang");
             if (s.Knockback) parts.Add("hất văng");
             if (s.DrainRage) parts.Add("hút sạch Nộ đối thủ");
+            if (s.HitsAir) parts.Add("bắt được đối thủ đang nhảy");
+            if (s.Undodgeable) parts.Add("không né sang bên được");
+            if (s.GuardBreak) parts.Add("phá thế đỡ");
             return string.Join(", ", parts);
         }
 

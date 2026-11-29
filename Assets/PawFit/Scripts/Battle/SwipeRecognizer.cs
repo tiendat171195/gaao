@@ -4,10 +4,14 @@ using System.Collections.Generic;
 namespace PawFit.Battle
 {
     /// <summary>
-    /// Các kiểu vuốt khi đấu (GDD G9): ngang = chiêu hệ 1 (đánh nhanh), lên = chiêu hệ 2 (đánh mạnh / hất tung),
-    /// V = chiêu riêng, Z = Ultimate, xuống = đỡ (đỡ ngay trước đòn = phản đòn). None = vuốt sai.
+    /// Thao tác khi đấu. Phase 16 (trận màn dọc): Tap = chạm (cắn nhanh, chạm liên tiếp = combo), Hold = giữ rồi thả (húc mạnh,
+    /// gồng càng lâu càng mạnh: Quality), Jump = vuốt lên (nhảy, né đòn dưới đất), Dodge = vuốt ngang (né sang bên, Direction ±1),
+    /// Down = vuốt xuống (đứng dưới đất: đỡ, đỡ sát đòn = phản đòn; đang nhảy: bổ xuống), Skill = vẽ hình chiêu theo hệ
+    /// (Direction = ô chiêu: 0 / 1 / 2 = chiêu hệ Child / Teen / Adult, 3 = Tuyệt chiêu).
+    /// Horizontal / Up / V / Z: kiểu vuốt đời cũ (bot, test, máy cũ) = cắn / húc / chiêu hệ ô 0 / Tuyệt chiêu. None = vuốt sai.
+    /// Số của từng kiểu không đổi (máy chủ + máy cũ đọc được).
     /// </summary>
-    public enum SwipeKind { None = 0, Horizontal = 1, Up = 2, Down = 3, V = 4, Z = 5 }
+    public enum SwipeKind { None = 0, Horizontal = 1, Up = 2, Down = 3, V = 4, Z = 5, Tap = 6, Hold = 7, Jump = 8, Dodge = 9, Skill = 10 }
 
     /// <summary>1 điểm của nét vuốt: tọa độ màn hình (pixel, gốc dưới trái, y hướng lên) + thời điểm (giây).</summary>
     public struct SwipePoint

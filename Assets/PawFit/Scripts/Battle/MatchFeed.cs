@@ -89,5 +89,27 @@ namespace PawFit.Battle
         public static float Finite(float v, float fallback) => float.IsNaN(v) || float.IsInfinity(v) ? fallback : v;
 
         public static int Clamp(int v, int min, int max) => Math.Max(min, Math.Min(max, v));
+
+        /// <summary>Mặt nạ đòn đã thuộc gửi qua mạng: bit i = MoveKind i (7 đòn từ Phase 16; máy cũ gửi 4 bit đầu).</summary>
+        public const int LearnedBits = (1 << BattleSimulation.MoveCount) - 1;
+
+        public static bool[] Learned(int mask)
+        {
+            var a = new bool[BattleSimulation.MoveCount];
+            for (int i = 0; i < a.Length; i++) a[i] = (mask & (1 << i)) != 0;
+            return a;
+        }
+
+        public static int Mask(bool[] learned)
+        {
+            int m = 0;
+            if (learned != null)
+                for (int i = 0; i < learned.Length && i < BattleSimulation.MoveCount; i++)
+                    if (learned[i]) m |= 1 << i;
+            return m;
+        }
+
+        /// <summary>Kiểu thao tác đọc từ mạng (máy chủ + máy kia): ngoài khoảng thì coi là vuốt sai.</summary>
+        public const int MaxSwipeKind = (int)SwipeKind.Skill;
     }
 }

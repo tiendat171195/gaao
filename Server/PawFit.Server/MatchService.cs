@@ -233,7 +233,7 @@ namespace PawFit.Server
                 Form = (AdultForm)FeedSides.Clamp(t.Form, 0, (int)AdultForm.Shadow),
                 Accessory = (AccessoryKind)FeedSides.Clamp(t.Accessory, 0, (int)AccessoryKind.Crown),
                 Stats = stats,
-                LearnedMask = t.LearnedMask & 15,
+                LearnedMask = t.LearnedMask & FeedSides.LearnedBits,
                 QueuedUtc = utc,
             };
             _humans.Enqueue(s.Ticket);

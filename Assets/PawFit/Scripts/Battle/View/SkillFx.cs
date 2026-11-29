@@ -27,9 +27,9 @@ namespace PawFit.Battle.View
         public static SkillLook Of(BattleKit kit, MoveKind move)
         {
             if (move == MoveKind.Quick) return SkillLook.Bite;
-            if (move == MoveKind.Heavy) return SkillLook.Headbutt;
-            bool special = move == MoveKind.Special;
-            bool high = special ? kit.SpecialLevel >= 2 : kit.UltimateLevel >= 2;
+            if (move == MoveKind.Heavy || move == MoveKind.Dive) return SkillLook.Headbutt;
+            bool special = move != MoveKind.Ultimate;   // 3 chiêu hệ (Phase 16): chiêu 1 = dáng nhẹ, chiêu 2 / 3 = dáng mạnh (16.2 vẽ riêng lốc xoáy)
+            bool high = special ? move != MoveKind.Special : kit.UltimateLevel >= 2;
             switch (kit.Element)
             {
                 case BattleElement.Fire:

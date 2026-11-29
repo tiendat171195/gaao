@@ -333,14 +333,26 @@ namespace PawFit.Battle
         /// <summary>Trận này bé học được bao nhiêu quyết định của bạn.</summary>
         public int Learned => _recorder?.Observed ?? 0;
 
-        /// <summary>Huấn luyện: chiêu đang học (chiêu đã mở mà chưa thuộc đầu tiên), -1 nếu đã thuộc hết chiêu đã mở.</summary>
+        /// <summary>Thứ tự dạy ở sân tập (Phase 16): cắn, húc, bổ xuống, 3 chiêu hệ (Child → Teen → Adult), Tuyệt chiêu.</summary>
+        public static readonly MoveKind[] LessonOrder =
+            { MoveKind.Quick, MoveKind.Heavy, MoveKind.Dive, MoveKind.Special, MoveKind.Special2, MoveKind.Special3, MoveKind.Ultimate };
+
+        /// <summary>Mặt nạ chiêu đã thuộc (bit = MoveKind) khi đã học xong `count` bài đầu theo LessonOrder (người chơi ảo, test).</summary>
+        public static int LessonMask(int count)
+        {
+            int m = 0;
+            for (int i = 0; i < count && i < LessonOrder.Length; i++) m |= 1 << (int)LessonOrder[i];
+            return m;
+        }
+
+        /// <summary>Huấn luyện: chiêu đang học (chiêu đã mở mà chưa thuộc đầu tiên, theo LessonOrder), -1 nếu đã thuộc hết chiêu đã mở.</summary>
         public int Lesson
         {
             get
             {
                 if (Mode != BattleMode.Training) return -1;
-                for (int i = 0; i < EvolutionService.SkillCount; i++)
-                    if (!_evo.IsLearned(i) && Sim.IsUnlocked(PlayerSide, (MoveKind)i)) return i;
+                foreach (MoveKind m in LessonOrder)
+                    if (!_evo.IsLearned((int)m) && Sim.IsUnlocked(PlayerSide, m)) return (int)m;
                 return -1;
             }
         }
@@ -352,11 +364,16 @@ namespace PawFit.Battle
 
         public float TimeScale => Mode != BattleMode.Training ? 1f : (SlowMo ? _sc.SlowMoTimeScale : _sc.TrainingTimeScale);
 
+        /// <summary>Kiểu vuốt đời cũ của 4 chiêu đầu (bot, test): ngang / lên / V / Z.</summary>
         public static SwipeKind SwipeOf(int skill) =>
             skill == 0 ? SwipeKind.Horizontal : skill == 1 ? SwipeKind.Up : skill == 2 ? SwipeKind.V : SwipeKind.Z;
 
         public static int SkillOf(SwipeKind k) =>
-            k == SwipeKind.Horizontal ? 0 : k == SwipeKind.Up ? 1 : k == SwipeKind.V ? 2 : k == SwipeKind.Z ? 3 : -1;
+            k == SwipeKind.Horizontal || k == SwipeKind.Tap ? 0 : k == SwipeKind.Up || k == SwipeKind.Hold ? 1 : k == SwipeKind.V ? 2 : k == SwipeKind.Z ? 3 : -1;
+
+        /// <summary>Ô chiêu (hình vẽ) của 1 đòn: Special / Special2 / Special3 / Ultimate = 0 / 1 / 2 / 3, đòn khác = -1.</summary>
+        public static int SlotOf(MoveKind m) =>
+            m == MoveKind.Special ? 0 : m == MoveKind.Special2 ? 1 : m == MoveKind.Special3 ? 2 : m == MoveKind.Ultimate ? 3 : -1;
 
         /// <summary>
         /// Người chơi vuốt xong 1 nét. Trả true nếu trận nhận nét đó (ra đòn ngay, hoặc giữ trong bộ đệm rồi ra đòn khi rảnh).
@@ -365,13 +382,13 @@ namespace PawFit.Battle
         public bool PlayerSwipe(SwipeResult swipe, List<BattleEvent> events = null, List<SessionNote> notes = null)
         {
             if (_finished) return false;
-            MoveKind? asked = swipe.IsValid ? BattleSimulation.MoveOf(swipe.Kind) : null;
+            MoveKind? asked = swipe.IsValid ? Sim.MoveFor(PlayerSide, swipe) : null;
             if (asked.HasValue && !Sim.IsUnlocked(PlayerSide, asked.Value))   // chiêu chưa mở: báo ngay trên máy này, không gửi đi
             {
                 events?.Add(new BattleEvent { Kind = BattleEventKind.Locked, Side = PlayerSide, Move = asked.Value, Time = Sim.Time });
                 return false;
             }
-            if (swipe.IsValid && swipe.Kind == SwipeKind.Z && !Sim.UltimateReady(PlayerSide))
+            if (swipe.IsValid && asked == MoveKind.Ultimate && !Sim.UltimateReady(PlayerSide))
             {
                 events?.Add(new BattleEvent { Kind = BattleEventKind.RageLow, Side = PlayerSide, Move = MoveKind.Ultimate, Time = Sim.Time });
                 return false;

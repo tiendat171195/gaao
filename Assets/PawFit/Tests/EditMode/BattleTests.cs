@@ -339,8 +339,10 @@ namespace PawFit.Tests
             for (int i = 0; i < 6; i++)
             {
                 Assert.AreEqual(i + 1, hits[i].Combo);
-                Assert.AreEqual(10f * (1f + 0.1f * Math.Min(i, 4)), hits[i].Damage, 1e-3f, "đòn " + (i + 1));
+                float flurry = (i + 1) % 3 == 0 ? 1.3f : 1f;   // Liên hoàn trảo (Phase 16): cắn trúng lần thứ 3 liên tiếp ×1,3
+                Assert.AreEqual(10f * (1f + 0.1f * Math.Min(i, 4)) * flurry, hits[i].Damage, 1e-3f, "đòn " + (i + 1));
             }
+            Assert.AreEqual(2, ev.FindAll(e => e.Kind == BattleEventKind.Named && e.Signature == Signature.Flurry).Count);
         }
 
         [Test]
@@ -489,7 +491,9 @@ namespace PawFit.Tests
                 if (s.HasValue) sim.Submit(1, s.Value);
                 sim.Tick(ev);
             }
-            Assert.Greater(ev.FindAll(e => e.Kind == BattleEventKind.Countered && e.Side == 1).Count, 22, "Bot Khó canh phản đòn được quá nửa số đòn (đỡ 70%)");
+            int punished = ev.FindAll(e => (e.Kind == BattleEventKind.Countered || e.Kind == BattleEventKind.PerfectDodge) && e.Side == 1).Count;
+            Assert.Greater(punished, 22, "Bot Khó canh phản đòn / né đẹp được quá nửa số đòn (thủ 70%)");
+            Assert.IsTrue(ev.Exists(e => e.Kind == BattleEventKind.PerfectDodge && e.Side == 1), "Phase 16: Bot Khó biết né sát đòn");
         }
     }
 }

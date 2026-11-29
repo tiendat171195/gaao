@@ -401,7 +401,7 @@ namespace PawFit.Online
                 Form = (AdultForm)FeedSides.Clamp(p.Form, 0, (int)AdultForm.Shadow),
                 Accessory = (AccessoryKind)FeedSides.Clamp(p.Accessory, 0, (int)AccessoryKind.Crown),
                 Stats = p.Stats != null ? p.Stats.ToStats() : new FighterStats(1f, 0f, 0f, 0f, 0f),
-                LearnedMask = p.LearnedMask & 15,
+                LearnedMask = p.LearnedMask & FeedSides.LearnedBits,
                 IsGhost = false,
             };
         }

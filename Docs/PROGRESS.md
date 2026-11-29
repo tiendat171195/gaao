@@ -535,6 +535,16 @@
   - Test: 498 test logic (thêm 5) + 8 test máy chủ, đều qua. Compile check 5 chế độ + NetStandard qua, soát API 648 thành viên khớp Unity (thêm RenderTexture, ReadPixels, EncodeToPNG / LoadImage, Camera.targetTexture, WaitForEndOfFrame, Bounds, Renderer.bounds).
   - Chưa làm (lớn, theo thứ tự): **Phase 16** PvP mới (màn dọc, 3D, nhảy / né / đánh từ trên / lốc xoáy, combo, chiêu riêng theo dòng thú do bạn dạy), **Phase 17** đi dạo góc nhìn thứ nhất, **Phase 6** lông thú.
 
+- **Phase 16.1 · Luật đấu mới dùng chung máy chủ** (GDD G42; bạn chốt: chạm = đòn nhanh, giữ rồi thả = đòn mạnh, "dòng thú" = 5 hệ, làm PvP trước → đi dạo → lông):
+  - `BattleSimulation`: thêm nhảy (né đòn dưới đất), bổ xuống (phá thế đỡ), né sang bên + né đẹp, húc đón trên không, 4 đòn có tên (Sao băng, Phản công, Liên hoàn trảo, Bổ núi), 3 đòn mới trong `MoveKind` (Dive, Special2, Special3 — số cũ giữ nguyên), sự kiện mới (Jumped, Landed, Dodged, Missed, PerfectDodge, GuardBroken, Named).
+  - `SwipeKind` thêm Tap / Hold / Jump / Dodge / Skill (kiểu vuốt cũ vẫn chạy: bot, test, màn ngang cũ).
+  - `ElementSkills`: chiêu hệ thứ 2 cho 5 hệ (Lốc lửa, Xoáy nước, Lăng kính, Khiên xoay, Lốc bóng tối), cờ HitsAir / Undodgeable / GuardBreak, lời báo mở chiêu có tên hình cần vẽ.
+  - `BattleGestures.cs` (mới): 14 hình vẽ + bảng hình theo hệ + `GestureMatcher` (kiểu $1) + `TouchRecognizer` (chạm / giữ / vuốt / vẽ → thao tác).
+  - `BattleBot` viết lại: đỡ / né / nhảy tùy đòn, né đẹp, húc đón, nhảy vào bổ xuống, nối đòn có tên, dùng đủ chiêu hệ (`BotConfig` thêm 7 ô số + `Persona` theo lối đánh). `AutoPilot` (bé tự đánh) ra thao tác mới + chọn trong 3 chiêu hệ; né / nhảy của bạn tạm tính là "thủ" (16.4 học riêng).
+  - Học chiêu 7 ô (`EvolutionService.AllSkillCount`, file lưu cũ tự nới), thứ tự dạy mới (`BattleSession.LessonOrder`), mặt nạ 7 bit qua mạng (`FeedSides.LearnedBits`), người chơi ảo thuộc chiêu theo thứ tự dạy.
+  - Màn đấu ngang cũ: hiện chữ "Nhảy! / Né! / Trượt! / Né đẹp! / Phá thế đỡ!" + tên đòn có tên khi đối thủ dùng đòn mới (màn dọc 3D thay ở 16.2).
+  - Test: 520 test logic (thêm 22: nhảy, húc đón, bổ xuống, Sao băng, né đẹp + Phản công, né sớm / muộn, không né được Tuyệt chiêu / Xoáy nước, Bổ núi, Liên hoàn trảo, vẽ chiêu lúc nhảy, chiêu bắt trên không, mở chiêu theo giai đoạn, bot dùng đòn mới + đấu lại ra đúng, hình nộm không né, mặt nạ 7 bit, nhận chạm / giữ / vuốt / 20 hình × nhiều kiểu vẽ / nguệch ngoạc) + 8 test máy chủ, đều qua. Compile check 6 chế độ + NetStandard qua, soát API 648 thành viên khớp Unity (không thêm API mới).
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).

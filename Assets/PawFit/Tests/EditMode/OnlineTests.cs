@@ -345,7 +345,9 @@ namespace PawFit.Tests
             }
             Assert.Greater(high, low + 40 * 0.5f, "Elo cao đánh giỏi hơn hẳn");
             OpponentInfo ult = BotPlayers.Create(5, 1500, 2000f, EvolutionStage.Ultimate, _cfg);
-            Assert.AreEqual(15, ult.LearnedMask, "Ultimate đã thuộc đủ 4 chiêu");
+            Assert.AreEqual(FeedSides.LearnedBits, ult.LearnedMask, "Ultimate đã thuộc đủ 7 chiêu");
+            OpponentInfo baby = BotPlayers.Create(5, 1000, 300f, EvolutionStage.Baby, _cfg);
+            Assert.AreEqual(0, baby.LearnedMask & ~BattleSession.LessonMask(2), "Baby: chỉ thuộc cắn / húc");
             GrowthLook look = BotPlayers.LookFor(ult.Stage, ult.Form, _cfg.Evolution);
             Assert.IsTrue(look.Ultimate);
             Assert.AreEqual(1f, look.Get(ult.Form), 1e-4f);

@@ -55,7 +55,7 @@ namespace PawFit.Online
                 Elo = elo,
                 Power = power,
                 Stats = ScaleToPower(st, power, cfg.Stats),
-                LearnedMask = (1 << learned) - 1,
+                LearnedMask = BattleSession.LessonMask(learned),
                 Stage = stage,
                 Form = stage >= EvolutionStage.Child ? lean : AdultForm.None,   // từ Child đã có chiêu hệ (Phase 11)
                 Accessory = accessory,
@@ -69,7 +69,7 @@ namespace PawFit.Online
         public static BotConfig BotFor(OpponentInfo o) => BotConfig.Persona(o.Skill, o.Style);
 
         /// <summary>Chiêu đã thuộc từ mặt nạ bit (0..3 = ngang / lên / V / Z).</summary>
-        public static bool[] Learned(int mask) => new[] { (mask & 1) != 0, (mask & 2) != 0, (mask & 4) != 0, (mask & 8) != 0 };
+        public static bool[] Learned(int mask) => FeedSides.Learned(mask);
 
         /// <summary>Đối thủ cho BattleSession (Ranked).</summary>
         public static RankedOpponent ToRanked(OpponentInfo o) => new RankedOpponent
@@ -118,15 +118,19 @@ namespace PawFit.Online
         }
 
         /// <summary>Số chiêu đã thuộc theo giai đoạn (người chơi lớn hơn thường đã tập nhiều hơn). Ultimate cần đủ 4.</summary>
+        /// <summary>
+        /// Đã học xong mấy bài ở sân tập (theo BattleSession.LessonOrder: cắn, húc, bổ xuống, 3 chiêu hệ, Tuyệt chiêu — Phase 16):
+        /// Baby 0–2, Child 2–4, Teen 3–5, Adult 4–6, Ultimate thuộc hết.
+        /// </summary>
         private static int LearnedFor(EvolutionStage stage, IRandom rng)
         {
             switch (stage)
             {
-                case EvolutionStage.Baby: return rng.Next(2);
-                case EvolutionStage.Child: return 1 + rng.Next(2);
-                case EvolutionStage.Teen: return 2 + rng.Next(2);
-                case EvolutionStage.Adult: return 3 + rng.Next(2);
-                default: return 4;
+                case EvolutionStage.Baby: return rng.Next(3);
+                case EvolutionStage.Child: return 2 + rng.Next(3);
+                case EvolutionStage.Teen: return 3 + rng.Next(3);
+                case EvolutionStage.Adult: return 4 + rng.Next(3);
+                default: return BattleSession.LessonOrder.Length;
             }
         }
 

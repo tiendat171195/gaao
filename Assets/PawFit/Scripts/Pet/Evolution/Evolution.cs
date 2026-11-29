@@ -76,8 +76,11 @@ namespace PawFit.Pet
         /// <summary>Số chiêu đã thuộc (0..4) — tính lại từ SkillProgress mỗi khi tập.</summary>
         public int LearnedSkills;
 
-        /// <summary>Số lần vuốt đúng của 4 chiêu: 0 = ngang (Nhanh), 1 = lên (Mạnh), 2 = V (Riêng), 3 = Z (Ultimate).</summary>
-        public int[] SkillProgress = new int[4];
+        /// <summary>
+        /// Số lần ra đúng từng đòn ở sân tập (số = MoveKind): 0 cắn, 1 húc, 2 chiêu hệ 1, 3 Tuyệt chiêu; Phase 16 thêm 4 bổ xuống,
+        /// 5 chiêu hệ 2, 6 chiêu hệ 3 (file lưu cũ 4 ô: EvolutionService tự nới).
+        /// </summary>
+        public int[] SkillProgress = new int[7];
 
         /// <summary>Lần gần nhất đang ốm (Ultimate cần 7 ngày không bệnh).</summary>
         public DateTime? LastIllUtc;
