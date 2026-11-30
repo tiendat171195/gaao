@@ -88,6 +88,14 @@ namespace PawFit.Garden
                     {
                         if (!d.Friends.Contains(e.Entry.Extra)) d.Friends.Add(e.Entry.Extra);
                     });
+                if (e.Entry.Kind == MemoryKind.NewLandmark && !string.IsNullOrEmpty(e.Entry.Extra))
+                    Count(d =>
+                    {
+                        string extra = e.Entry.Extra;
+                        int at = extra.IndexOf(" ở ", StringComparison.Ordinal);   // "Cối xay gió ở Đồi Cỏ Gió" -> "Cối xay gió"
+                        string name = at > 0 ? extra.Substring(0, at) : extra;
+                        if (!d.Landmarks.Contains(name)) d.Landmarks.Add(name);
+                    });
             }));
             _subs.Add(bus.Subscribe<WeatherChanged>(e => Count(d =>
             {
@@ -200,6 +208,7 @@ namespace PawFit.Garden
                 foreach (int p in d.Places) places.Add(WalkPlaces.Def(p).Name);
                 s.Append("Hai bạn đi dạo ").Append(places.Count > 0 ? "ở " + Join(places) : "");
                 if (d.Friends.Count > 0) s.Append(", ").Append(n).Append(" kết bạn với ").Append(Join(d.Friends));
+                if (d.Landmarks.Count > 0) s.Append(", tìm thấy ").Append(Join(d.Landmarks));
                 s.Append(". ");
             }
             if (d.Learned.Count > 0)

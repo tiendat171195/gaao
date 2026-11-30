@@ -6,62 +6,7 @@ using UnityEngine;
 namespace PawFit.Battle.View
 {
     /// <summary>
-    /// Cảnh 5 nơi đi dạo (Phase 12.4, nhìn từ trên xuống như bãi săn quái): Đồi Cỏ Gió, Rừng Nấm, Hồ Sương dùng lại cảnh vùng
-    /// Thám hiểm; Suối Nước Nóng = vũng nước ấm bốc hơi + đá ấm (không có dung nham); Hang Pha Lê = tinh thể lấp lánh.
-    /// Thêm hoa trang trí rải quanh mép bãi cho đúng không khí đi dạo.
-    /// </summary>
-    public static class WalkScenery
-    {
-        public static void Build(Transform root, int place, float radius)
-        {
-            if (place == 3) HotSpring(root, radius);
-            else ArenaBuilder.BuildClearing(root, place == 4 ? 4 : place, radius);
-            var rng = new System.Random(97 + place);
-            float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
-            Color[] petals = WalkItemView.FlowerColors;
-            for (int i = 0; i < 22; i++)   // hoa nhỏ mọc lác đác quanh mép bãi (chỉ để đẹp, không nhặt được)
-            {
-                float a = R(0f, Mathf.PI * 2f), r = radius * R(0.82f, 1.05f);
-                Color c = petals[(place * 2 + i % 2) % petals.Length];
-                Prim.Make(PrimitiveType.Sphere, root, new Vector3(Mathf.Cos(a) * r, 0.05f, Mathf.Sin(a) * r), Vector3.one * R(0.1f, 0.16f), c, smoothness: 0.3f);
-            }
-        }
-
-        /// <summary>Suối nước nóng: nền đá ấm, 3 vũng nước xanh ngọc ở mép bãi (hơi nước do WalkScene thả lên), đá tròn quanh bãi.</summary>
-        private static void HotSpring(Transform root, float radius)
-        {
-            Prim.Make(PrimitiveType.Cylinder, root, new Vector3(0f, -0.08f, 0f), new Vector3(60f, 0.05f, 60f), Prim.Hex("#7E8C7A") * 0.8f, smoothness: 0.02f);
-            Prim.Make(PrimitiveType.Cylinder, root, new Vector3(0f, -0.04f, 0f), new Vector3(radius * 2f + 0.8f, 0.04f, radius * 2f + 0.8f), Prim.Hex("#A9B69A"), smoothness: 0.05f);
-            Prim.Make(PrimitiveType.Cylinder, root, new Vector3(0f, -0.02f, 0f), new Vector3(radius * 2f, 0.03f, radius * 2f), Prim.Hex("#B9C7A4"), smoothness: 0.05f);
-            for (int i = 0; i < 3; i++)
-            {
-                float a = 0.6f + i * 2.1f;
-                Vector3 p = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (radius + 1.6f);
-                Prim.Make(PrimitiveType.Cylinder, root, p + Vector3.up * 0.01f, new Vector3(2.6f, 0.02f, 1.9f), Prim.Hex("#7FD3CF"), smoothness: 0.95f,
-                          rotation: Quaternion.Euler(0f, a * 50f, 0f));
-                Prim.Make(PrimitiveType.Cylinder, root, p, new Vector3(3f, 0.015f, 2.3f), Prim.Hex("#8E8A80"), smoothness: 0.3f,
-                          rotation: Quaternion.Euler(0f, a * 50f, 0f));
-            }
-            var rng = new System.Random(53);
-            for (int i = 0; i < 24; i++)
-            {
-                float a = (i + (float)rng.NextDouble() * 0.5f) / 24f * Mathf.PI * 2f, r = radius + 1f + (float)rng.NextDouble() * 2.4f;
-                Vector3 p = new Vector3(Mathf.Cos(a) * r, 0.2f, Mathf.Sin(a) * r);
-                Prim.Make(PrimitiveType.Sphere, root, p, new Vector3(0.9f, 0.55f, 0.8f) * (0.7f + (float)rng.NextDouble() * 0.7f),
-                          Prim.Hex(i % 3 == 0 ? "#9B8F82" : "#B0A597"), smoothness: 0.25f);
-            }
-        }
-
-        /// <summary>Chỗ suối nước nóng bốc hơi (WalkScene thả hơi nước lên ở đây).</summary>
-        public static Vector3 SteamSpot(int i, float radius)
-        {
-            float a = 0.6f + (i % 3) * 2.1f;
-            return new Vector3(Mathf.Cos(a), 0.1f, Mathf.Sin(a)) * (radius + 1.6f);
-        }
-    }
-
-    /// <summary>
-    /// Hình 1 thứ trên bãi đi dạo (theo WalkItem của WalkSimulation): hoa (10 loài, màu theo loài), đồng Coin xoay, chùm quả mọng,
+    /// Hình 1 thứ trên bản đồ đi dạo (theo WalkItem của WalkSimulation): hoa (10 loài, màu theo loài), đồng Coin xoay, chùm quả mọng,
     /// túi hạt nảy mầm, ụ đất lấp lánh (chỗ đánh hơi), bướm vỗ cánh, bạn nhỏ (thỏ / sóc / vịt con / khỉ tuyết / đom đóm pha lê).
     /// Nhặt được: bay vào bé rồi nhỏ dần; bướm bay vút lên; bạn nhỏ chạy đi.
     /// </summary>

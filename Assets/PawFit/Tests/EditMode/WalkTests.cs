@@ -86,41 +86,41 @@ namespace PawFit.Tests
         [Test]
         public void Bot_TypicalWalk_FindsAHandfulOfThings()
         {
-            int found = 0, coins = 0, flowers = 0, seeds = 0, friends = 0, runs = 40;
+            int found = 0, coins = 0, flowers = 0, seeds = 0, runs = 40;
             for (int s = 0; s < runs; s++)
             {
                 var sim = new WalkSimulation(0, (ulong)(100 + s));
                 WalkBot.Play(sim, new WalkBot(0.6f, (ulong)s));
-                found += sim.Loot.Found;
-                coins += sim.Loot.Coins;
+                found += sim.Loot.Found - sim.Loot.Landmarks.Count;
+                coins += sim.Loot.Coins - sim.Loot.LandmarkCoins - sim.Loot.MilestoneCoins;
                 flowers += sim.Loot.FlowerTotal;
                 seeds += sim.Loot.SeedTotal;
-                if (sim.Loot.FriendMet) friends++;
             }
             float avgFound = found / (float)runs, avgCoins = coins / (float)runs;
-            TestContext.WriteLine($"trung bình: {avgFound:0.0} món · {avgCoins:0.0} Coin · {flowers / (float)runs:0.0} hoa · {seeds / (float)runs:0.0} hạt · gặp bạn {friends}/{runs}");
-            Assert.That(avgFound, Is.InRange(12f, 30f));
-            Assert.That(avgCoins, Is.InRange(10f, 25f), "đi dạo đủ ra Coin nhưng không hơn đánh nhau");
-            Assert.That(friends, Is.InRange(18, 34), "khoảng 2/3 lượt gặp bạn nhỏ");
+            TestContext.WriteLine($"Đồi Cỏ Gió, trung bình (không tính điểm mốc): {avgFound:0.0} món · {avgCoins:0.0} Coin · {flowers / (float)runs:0.0} hoa · {seeds / (float)runs:0.0} hạt");
+            Assert.That(avgFound, Is.InRange(14f, 34f));
+            Assert.That(avgCoins, Is.InRange(10f, 28f), "đi dạo đủ ra Coin nhưng không hơn đánh nhau");
+            Assert.Greater(flowers / (float)runs, 4f, "hoa nhiều nhất");
         }
 
         [Test]
         public void Sniff_StandStillNearSparkle_DigsUpGift()
         {
-            var cfg = new WalkConfig { ItemWeights = new[] { 0f, 0f, 0f, 0f, 1f }, StartItems = 1, Butterflies = 0, FriendChance = 0f };
+            var cfg = new WalkConfig { ItemWeights = new[] { 0f, 0f, 0f, 0f, 1f }, StartItems = 1, Butterflies = 0, FriendChance = 0f, SpawnEvery = 999f };
             var sim = new WalkSimulation(0, 7, cfg);
             WalkItem spot = sim.Items[0];
             Assert.AreEqual(WalkItemKind.Sniff, spot.Kind);
-            int guard = 2000;
-            while (Dist(sim.PetX, sim.PetY, spot.X, spot.Y) > cfg.SniffReach * 0.7f && guard-- > 0)
-            {
-                float dx = spot.X - sim.PetX, dy = spot.Y - sim.PetY;
-                sim.SetMove(dx, dy);
-                sim.Step();
-            }
-            Assert.AreEqual(0, sim.Loot.Sniffs, "đi ngang qua: chưa đào");
-            sim.SetMove(0f, 0f);
+            Assert.IsTrue(sim.GoToItem(spot.Id), "chạm chỗ đất lấp lánh: bé tự tìm đường tới");
             var kinds = new List<WalkEventKind>();
+            int guard = 2000;
+            while (sim.AutoWalking && guard-- > 0)
+            {
+                Assert.AreEqual(0, sim.Loot.Sniffs, "đang đi: chưa đào");
+                sim.Step();
+                foreach (WalkEvent e in sim.Events) kinds.Add(e.Kind);
+            }
+            CollectionAssert.Contains(kinds, WalkEventKind.Arrived);
+            Assert.LessOrEqual(Dist(sim.PetX, sim.PetY, spot.X, spot.Y), cfg.SniffReach, "tới sát chỗ đánh hơi thì dừng");
             for (int i = 0; i < 60 && sim.Loot.Sniffs == 0; i++)
             {
                 sim.Step();
@@ -132,45 +132,77 @@ namespace PawFit.Tests
             Assert.IsTrue(sim.Loot.Coins > 0 || sim.Loot.SeedTotal > 0);
         }
 
-        [Test]
-        public void Friend_ComesBy_MeetForGift()
+        /// <summary>Chạm bạn nhỏ cho bé tự đi tới chào (bạn ở quanh nhà mình, có thể xa).</summary>
+        private static List<WalkEventKind> MeetFriend(WalkSimulation sim)
         {
-            var cfg = new WalkConfig { FriendChance = 1f, FriendAtMin = 1f, FriendAtMax = 1f, StartItems = 0, Butterflies = 0, SpawnEvery = 999f };
-            var sim = new WalkSimulation(2, 9, cfg);
-            Assert.IsTrue(sim.FriendComing);
             var kinds = new List<WalkEventKind>();
-            var bot = new WalkBot(1f, 2);
-            for (int i = 0; i < 30 * 20 && !sim.Loot.FriendMet; i++)
+            for (int i = 0; i < 30 * 120 && !sim.Loot.FriendMet; i++)
             {
-                bot.Act(sim);
+                WalkItem f = sim.Friend;
+                Assert.IsNotNull(f, "bạn nhỏ ở nhà");
+                if (!sim.AutoWalking) Assert.IsTrue(sim.GoToItem(f.Id), "tìm được đường tới bạn nhỏ");
                 sim.Step();
                 foreach (WalkEvent e in sim.Events) kinds.Add(e.Kind);
             }
-            CollectionAssert.Contains(kinds, WalkEventKind.FriendArrived);
-            CollectionAssert.Contains(kinds, WalkEventKind.FriendMet);
-            Assert.IsTrue(sim.Loot.FriendMet);
-            Assert.AreEqual(cfg.FriendCoins, sim.Loot.Coins);
-            for (int i = 0; i < 30 * 20; i++)   // chào xong thì bạn về
-            {
-                sim.SetMove(0f, 0f);
-                sim.Step();
-                foreach (WalkEvent e in sim.Events) kinds.Add(e.Kind);
-            }
-            CollectionAssert.Contains(kinds, WalkEventKind.FriendLeft);
+            return kinds;
         }
 
         [Test]
-        public void Friend_Ignored_LeavesAfterAWhile()
+        public void Friend_AtHome_MeetForGift_WalksAlong_ThenGoesHome()
         {
-            var cfg = new WalkConfig { FriendChance = 1f, FriendAtMin = 0.5f, FriendAtMax = 0.5f, StartItems = 0, Butterflies = 0, SpawnEvery = 999f };
+            var cfg = new WalkConfig { FriendChance = 1f, StartItems = 0, Butterflies = 0, SpawnEvery = 999f, Duration = 999f };
+            var sim = new WalkSimulation(2, 9, cfg);
+            Assert.IsTrue(sim.FriendComing);
+            WalkItem friend = sim.Friend;
+            WalkLandmark home = sim.Map.Landmarks[WalkLandmarks.FriendHome(2)];
+            Assert.AreEqual("Tổ của Vịt Con", home.Name);
+            Assert.Less(Dist(friend.X, friend.Y, home.X, home.Y), home.Def.R + 3f, "bạn nhỏ ở ngay cạnh nhà mình");
+            List<WalkEventKind> kinds = MeetFriend(sim);
+            CollectionAssert.Contains(kinds, WalkEventKind.FriendArrived);
+            CollectionAssert.Contains(kinds, WalkEventKind.FriendMet);
+            Assert.IsTrue(sim.Loot.FriendMet);
+            Assert.AreEqual(cfg.FriendCoins + sim.Loot.LandmarkCoins + sim.Loot.MilestoneCoins, sim.Loot.Coins);
+
+            // chào xong: bạn đi cùng bé (bé đi đâu bạn theo đó)
+            for (int i = 0; i < 30 * 6; i++)
+            {
+                sim.SetDrive(1f, 0.3f);
+                sim.Step();
+                foreach (WalkEvent e in sim.Events) kinds.Add(e.Kind);
+            }
+            Assert.Less(Dist(friend.X, friend.Y, sim.PetX, sim.PetY), 3f, "bạn nhỏ đi theo bé");
+            CollectionAssert.DoesNotContain(kinds, WalkEventKind.FriendLeft);
+            for (int i = 0; i < 30 * 40; i++)
+            {
+                sim.SetDrive(0f, 0f);
+                sim.Step();
+                foreach (WalkEvent e in sim.Events) kinds.Add(e.Kind);
+            }
+            CollectionAssert.Contains(kinds, WalkEventKind.FriendLeft, "đi cùng 1 lúc rồi bạn về nhà");
+            Assert.IsNull(sim.Friend, "bạn về tới nhà");
+        }
+
+        [Test]
+        public void Friend_StaysAroundHome_WhenNotVisited()
+        {
+            var cfg = new WalkConfig { FriendChance = 1f, StartItems = 0, Butterflies = 0, SpawnEvery = 999f };
             var sim = new WalkSimulation(0, 4, cfg);
-            bool left = false;
-            for (int i = 0; i < 30 * 40 && !left; i++)
+            WalkItem f = sim.Friend;
+            float hx = f.HomeX, hy = f.HomeY, far = 0f;
+            var kinds = new List<WalkEventKind>();
+            for (int i = 0; i < 30 * 60; i++)
             {
                 sim.Step();
-                foreach (WalkEvent e in sim.Events) left |= e.Kind == WalkEventKind.FriendLeft;
+                foreach (WalkEvent e in sim.Events) kinds.Add(e.Kind);
+                far = Math.Max(far, Dist(f.X, f.Y, hx, hy));
             }
-            Assert.IsTrue(left, "bạn nhỏ không ở mãi: một lúc sau thì về");
+            Assert.IsNotNull(sim.Friend, "không ghé thì bạn vẫn ở nhà");
+            Assert.LessOrEqual(far, cfg.FriendHomeRadius + 0.6f, "bạn lang thang quanh nhà");
+            Assert.Greater(far, 0.3f, "bạn có đi lại chứ không đứng im");
+            CollectionAssert.DoesNotContain(kinds, WalkEventKind.FriendLeft);
+            var none = new WalkSimulation(0, 4, new WalkConfig { FriendChance = 0f });
+            Assert.IsFalse(none.FriendComing);
+            Assert.IsNull(none.Friend);
         }
 
         [Test]
@@ -237,10 +269,12 @@ namespace PawFit.Tests
         [Test]
         public void Memories_FirstWalk_NewFlower_NewFriend_NewPlace()
         {
-            var cfg = new WalkConfig { FriendChance = 1f, FriendAtMin = 1f, FriendAtMax = 1f };
+            var cfg = new WalkConfig { FriendChance = 1f };
             var walks = new WalkService(_f.Pets, _f.Evo, _f.Health, _f.Time, _f.Bus, _wallet, _seeds, cfg, utc => utc);
-            WalkResult r = Walk(walks.Start(0, 21), 1f);
-            Assert.IsTrue(r.FriendMet, "bạn nhỏ chắc chắn ghé, bot giỏi chạy tới chào");
+            WalkSession first = walks.Start(0, 21);
+            MeetFriend(first.Sim);
+            WalkResult r = Walk(first, 1f);
+            Assert.IsTrue(r.FriendMet, "bạn nhỏ ở nhà, chạm bạn để bé tới chào");
             Assert.IsTrue(r.NewFriend);
             Assert.AreEqual(1, walks.FriendMeets(0));
             Assert.AreEqual(1, walks.FriendsMade);
@@ -274,11 +308,11 @@ namespace PawFit.Tests
             var walks = new WalkService(_f.Pets, _f.Evo, _f.Health, _f.Time, _f.Bus, _wallet, _seeds, cfg, utc => utc);
             WalkResult r = Walk(walks.Start(0, 5), 1f);
             Assert.AreEqual(2, r.NewFlowers.Count, "chỉ có hoa: ép được cả 2 loài của Đồi Cỏ Gió");
-            Assert.AreEqual(2 * cfg.NewFlowerCoins, r.Coins);
+            Assert.AreEqual(2 * cfg.NewFlowerCoins + r.LandmarkCoins + r.MilestoneCoins, r.Coins, "Coin = loài hoa mới + điểm mốc + mốc khám phá");
             _f.Pets.SetNeedForDebug(NeedType.Energy, 100f);
             WalkResult again = Walk(walks.Start(0, 6), 1f);
             Assert.AreEqual(0, again.NewFlowers.Count);
-            Assert.AreEqual(0, again.Coins);
+            Assert.AreEqual(again.LandmarkCoins + again.MilestoneCoins, again.Coins);
         }
 
         [Test]
@@ -300,7 +334,7 @@ namespace PawFit.Tests
             WalkResult r = Walk(walks.Start(0, 8), 1f);
             int seeds = r.Seeds[0] + r.Seeds[1] + r.Seeds[2] + r.Seeds[3];
             Assert.Greater(seeds, 0);
-            Assert.AreEqual(5 * seeds, _wallet.Coins);
+            Assert.AreEqual(5 * seeds + r.LandmarkCoins + r.MilestoneCoins, _wallet.Coins);
         }
 
         private static float Dist(float ax, float ay, float bx, float by) =>

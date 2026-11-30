@@ -571,6 +571,13 @@
   - Nguyên nhân: 2 hàm này là hàm mở rộng trong module có sẵn **Image Conversion**, mà `Packages/manifest.json` của dự án chưa bật module đó (từ Phase 15.4 mới dùng). Đã thêm `com.unity.modules.imageconversion`.
   - Vì sao trước đó không bắt được: công cụ soát API chỉ kiểm hàm có trong mã nguồn Unity, không kiểm module chứa hàm có bật trong dự án không. `Tools/ApiAudit/api_audit.py` giờ kiểm thêm: API nằm trong `Modules/<Tên>` bật / tắt được thì gói `com.unity.modules.<tên>` phải có trong manifest (thử lại với manifest cũ: báo đúng lỗi này). Hiện code dùng 9 module (ai, animation, audio, imageconversion, imgui, jsonserialize, physics, ui, unitywebrequest), đều đã bật.
 
+- **Phase 17 · Đi dạo khám phá bằng mắt bé** (GDD G43; bạn góp ý: "màn hình đi dạo làm dạng bản đồ góc nhìn thứ nhất đi khám phá nhiều hơn"):
+  - `Battle/WalkMap.cs` (mới): bản đồ cố định theo nơi (64 × 64 m: nước / hồ lớn + cầu gỗ + bến thuyền / suối nóng / hồ ngầm, 6 điểm mốc, đường mòn nối điểm mốc, cây đá rải theo kiểu từng nơi), lưới 0,5 m + tìm đường A* (kéo thẳng đường, không lách góc), va chạm (không lội nước, đứng trên cầu bước ra mép thì bị giữ lại), `WalkFog` (sương mù ô 2 m, lưu base64), `WalkLandmarks` (30 điểm mốc có tên + mô tả).
+  - `WalkSimulation` viết lại trên bản đồ: kéo = đi / lùi / xoay, chạm = tự tìm đường tới chỗ / món đồ (đuổi theo bướm, bạn nhỏ), đụng cây có sự kiện Bump, tìm thấy điểm mốc (+Coin), mốc 25 / 50 / 75 / 100% (+Coin), đồ mọc quanh bé (phần lớn phía trước mặt), bạn nhỏ ở nhà mình + đi cùng bé 1 đoạn. `WalkBot` đi khám phá (đồ gần → điểm mốc chưa biết → chỗ sương chưa tan). `WalkService` lưu sương mù / điểm mốc / mốc đã thưởng (`WalkData.Explored / Landmarks / Milestones`, file cũ tự nới), kỷ niệm mới `NewLandmark` / `Explored`, `WalkDone` đếm điểm mốc, nhật ký kể điểm mốc tìm thấy.
+  - Unity: `WalkWorld` (dựng cảnh 5 nơi + 30 điểm mốc bằng hình khối, phần động: cánh cối xay, guồng nước, xích đu, mạch nước phun), `Core/Unity/MeshBatch.cs` (hình mẫu ít đỉnh + gộp mesh theo ô / màu), `WalkEyes` (2 chân trước của bé dưới màn), `WalkScene` viết lại (camera mắt bé nhún theo bước + nút Nhìn bé, chạm để đi + chấm chỉ đường, ánh sáng / sương theo nơi, hang tối có đèn theo bé, tiếng bước chân, gợi ý hướng), `WalkHud` viết lại (la bàn, bản đồ nhỏ phủ sương, bản đồ to chọn điểm mốc để đi tới, dòng % khám phá). Chọn nơi đi dạo + sổ tay ▸ Đi dạo hiện % khám phá + điểm mốc (đã tìm / ???). Bảng DEV ▸ Đi dạo mở màn chọn nơi.
+  - Test: 541 test logic (thêm 12: bản đồ cố định + điểm mốc nào cũng tới được + đường mòn không bị chắn, cầu qua hồ + không rơi khỏi cầu + chạm mặt hồ dừng trên bờ, kéo đi / xoay / lùi / đụng mép, chạm để đi vòng qua cây, sương mù lưu + không mất, điểm mốc thưởng 1 lần + kỷ niệm, mốc khám phá thưởng 1 lần, gợi ý hướng, file cũ, nhật ký, cân bằng bot; sửa 6 test đi dạo cũ theo luật mới) + 8 test máy chủ, đều qua. Compile check 6 chế độ + NetStandard qua; soát API không có vấn đề mới (thêm stub đã kiểm trong UnityCsReference: `Mesh.SetNormals / indexFormat / RecalculateBounds`, `IndexFormat`, `Renderer.enabled`, `GetComponentsInChildren(bool)`, `Mathf.DeltaAngle`, `Color.black`).
+  - Chưa xem được trong Unity thật: cảnh dựng bằng code nhiều khối — cần bạn thử trên điện thoại xem có giật không (xem mục Tiếp theo).
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).
@@ -592,6 +599,11 @@
 - Bộ não AI (Phase 14): **LLM nhỏ chạy ngay trên máy** (bạn chốt, không dùng Claude API / máy chủ). Không fine-tune từng bé: mọi bé dùng chung 1 model, "bộ não riêng" là hồ sơ của từng bé gửi kèm mỗi lần nhờ. LLM không điều khiển trận theo thời gian thực: `AutoPilot` (luật + điều đã học) đánh, LLM chỉ nghĩ chiến thuật. Bé tự đánh chỉ ở đấu hình nộm (không PvP, không Huấn luyện), thắng được một nửa Coin.
 
 ## Tiếp theo
+
+- **Thử Phase 17 (đi dạo khám phá bằng mắt bé)** — pull code, build Dev (không cần Setup lại):
+  - Biển gỗ góc sau bên trái vườn ▸ Đi dạo cùng bé (hoặc bảng DEV ▸ Đi dạo) ▸ chọn nơi. Kéo lên để đi, kéo ngang để xoay; chạm 1 bông hoa / đồng Coin / chỗ trên đất xem bé tự đi tới (có chấm chỉ đường). Theo dấu "?" trên la bàn để tìm điểm mốc. Chạm bản đồ nhỏ góc phải ▸ chọn điểm mốc đã biết để bé tự đi tới. Nút **Nhìn bé** để xem bé từ sau lưng.
+  - Muốn thử nơi khác: bảng DEV ▸ Tình thân ▸ **Lên cấp thân** vài lần để mở Rừng Nấm / Hồ Sương (đi qua cầu gỗ) / Suối Nước Nóng / Hang Pha Lê (tối, có đèn theo bé).
+  - Gửi tôi (ảnh / video càng tốt — tôi chưa xem được màn này trong Unity thật): máy có giật không (nhất là Rừng Nấm nhiều cây), camera tầm mắt bé có thấp / cao quá không, 2 chân bé ở dưới màn trông có ổn không, kéo xoay có nhanh / chậm quá không, chạm để đi có hay chạm nhầm không, bản đồ nhỏ / la bàn có bị tai thỏ che không, điểm mốc nào trông chưa ra hình.
 
 - **Thử Phase 16 (đấu màn dọc 3D)** — pull code, build Dev (không cần Setup lại):
   - Sân tập ▸ Huấn luyện: làm theo bóng mờ từng bài (cắn → húc → bổ xuống → chiêu hệ...). Bảng DEV ▸ Tiến hóa ▸ Lên giai đoạn để mở chiêu hệ 2 / 3; Đổi hệ chiêu để thử 5 hệ.

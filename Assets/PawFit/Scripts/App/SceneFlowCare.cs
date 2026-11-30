@@ -410,7 +410,8 @@ namespace PawFit.App
             var rows = new List<BookRow>();
             if (!_services.TryGet(out WalkService walks)) return rows;
             rows.Add(BookRow.Head("Đi dạo · hôm nay còn " + walks.WalksLeftToday + "/" + walks.Config.WalksPerDay + " lượt"));
-            rows.Add(BookRow.Line("Sổ hoa ép: " + walks.SpeciesFound + "/" + WalkPlaces.FlowerCount + " loài · bạn nhỏ đã quen: " + walks.FriendsMade + "/" + WalkPlaces.Count));
+            rows.Add(BookRow.Line("Sổ hoa ép: " + walks.SpeciesFound + "/" + WalkPlaces.FlowerCount + " loài · bạn nhỏ đã quen: " + walks.FriendsMade + "/" + WalkPlaces.Count +
+                                  " · điểm mốc: " + walks.LandmarksTotal + "/" + WalkPlaces.Count * WalkLandmarks.PerPlace));
             for (int i = 0; i < WalkPlaces.Count; i++)
             {
                 int place = i;
@@ -420,10 +421,23 @@ namespace PawFit.App
                 string friend = meets > 0 ? "Bạn " + p.Friend + ": đã gặp " + meets + " lần" : open ? "Bạn nhỏ ở đây: chưa gặp" : "Bạn nhỏ ở đây: ???";
                 string flowers = Flower(walks, i * 2) + " · " + Flower(walks, i * 2 + 1);
                 string text = p.Name + (open ? " — " + p.Blurb : " (cần " + BondRules.Title(p.BondLevel) + ")") + "\n" + friend + "\nHoa: " + flowers;
-                rows.Add(open ? new BookRow { Text = text, Button = "Đi dạo", Pressed = () => EnterWalk(place), Enabled = walks.CanStart(place, out _) }
-                              : BookRow.Line(text, true));
+                if (open) text += "\n" + Explore(walks, i);
+                var row = open ? new BookRow { Text = text, Button = "Đi dạo", Pressed = () => EnterWalk(place), Enabled = walks.CanStart(place, out _) }
+                               : BookRow.Line(text, true);
+                if (open) row.Fill = walks.Explored01(i);
+                rows.Add(row);
             }
             return rows;
+        }
+
+        /// <summary>"Khám phá 34% · điểm mốc 2/6: Cối xay gió, Cây sồi già, ???..." (Phase 17).</summary>
+        private static string Explore(WalkService walks, int place)
+        {
+            var names = new List<string>();
+            for (int k = 0; k < WalkLandmarks.PerPlace; k++)
+                names.Add(walks.LandmarkFound(place, k) ? WalkLandmarks.Def(place, k).Name : "???");
+            return "Khám phá " + Mathf.FloorToInt(walks.Explored01(place) * 100f + 1e-3f) + "% · điểm mốc " + walks.LandmarksFound(place) + "/" +
+                   WalkLandmarks.PerPlace + ": " + string.Join(", ", names);
         }
 
         private static string Flower(WalkService walks, int species)
@@ -532,7 +546,9 @@ namespace PawFit.App
                 int place = i;
                 WalkPlaceDef p = WalkPlaces.Def(i);
                 bool open = walks.IsUnlocked(i);
-                labels.Add(p.Name + (open ? (walks.FriendMeets(i) > 0 ? " · bạn " + p.Friend + " ♥" : "") : " (cần " + BondRules.Title(p.BondLevel) + ")"));
+                labels.Add(p.Name + (open ? " · " + Mathf.FloorToInt(walks.Explored01(i) * 100f + 1e-3f) + "% · " + walks.LandmarksFound(i) + "/" + WalkLandmarks.PerPlace + " mốc" +
+                                            (walks.FriendMeets(i) > 0 ? " ♥" : "")
+                                          : " (cần " + BondRules.Title(p.BondLevel) + ")"));
                 enabled.Add(open && walks.CanStart(i, out _));
                 actions.Add(() => EnterWalk(place));
             }
@@ -544,7 +560,8 @@ namespace PawFit.App
             actions.Add(OpenAdventure);
             WalkConfig c = walks.Config;
             float energy = pets.HasPet ? pets.Current.Needs.Energy : 0f;
-            string body = "Không có quái, không mất máu: dắt bé nhặt hoa, hạt giống, Coin, gặp bạn nhỏ.\nHôm nay còn " + walks.WalksLeftToday + "/" +
+            string body = "Nhìn bằng mắt bé đi khám phá: mỗi nơi 1 vùng đất riêng với 6 điểm mốc, đi tới đâu bản đồ mở tới đó (lần sau vẫn còn). " +
+                          "Nhặt hoa, hạt giống, Coin, ghé nhà bạn nhỏ — không quái, không mất máu.\nHôm nay còn " + walks.WalksLeftToday + "/" +
                           c.WalksPerDay + " lượt · năng lượng bé " + Num(energy) + " (mỗi lượt tốn " + Num(c.EnergyCost) + ")";
             if (!walks.CanStart(0, out string why)) body += "\nChưa đi được: " + why + ".";
             GardenUi.ShowChoice("Đi dạo cùng " + PetName, body, labels.ToArray(), i => actions[i]?.Invoke(), enabled.ToArray());

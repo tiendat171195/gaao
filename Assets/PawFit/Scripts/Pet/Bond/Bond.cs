@@ -34,6 +34,9 @@ namespace PawFit.Pet
         public List<int> Learned = new List<int>();
         public List<int> Places = new List<int>();
         public List<string> Friends = new List<string>();
+
+        /// <summary>Điểm mốc tìm thấy hôm nay khi đi dạo (Phase 17, tên).</summary>
+        public List<string> Landmarks = new List<string>();
         public string Dish;
     }
 
@@ -57,6 +60,7 @@ namespace PawFit.Pet
         BondLevel = 7, Evolved = 8, FavoriteFruit = 9, FavoriteToy = 10, TrickLearned = 11, Recovered = 12, Birthday = 13,
         FirstWalk = 14, NewFriend = 15, NewFlower = 16, FirstWin = 17, NewPlace = 18,
         FirstDish = 19, FavoriteDish = 20, Wishes = 21, FirstRain = 22, Rainbow = 23,
+        NewLandmark = 24, Explored = 25,
     }
 
     /// <summary>1 dòng trong sổ kỷ niệm. Value / Extra tùy loại (cấp tình thân, giai đoạn, loại quả, tên bạn mới...).</summary>
@@ -520,6 +524,8 @@ namespace PawFit.Pet
                 case MemoryKind.Wishes: return e.Value <= 1 ? "Lần đầu bạn hiểu ý " + n : "Bạn đã hiểu ý " + n + " " + e.Value + " lần";
                 case MemoryKind.FirstRain: return n + " thấy cơn mưa đầu tiên";
                 case MemoryKind.Rainbow: return n + " cùng bạn ngắm cầu vồng";
+                case MemoryKind.NewLandmark: return n + " tìm thấy " + (e.Extra ?? "1 nơi lạ");
+                case MemoryKind.Explored: return n + " khám phá hết " + (e.Extra ?? "1 vùng đất");
                 default: return n;
             }
         }

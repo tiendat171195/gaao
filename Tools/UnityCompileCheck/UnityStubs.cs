@@ -29,6 +29,7 @@ namespace UnityEngine
         public T GetComponentInParent<T>() => default;
         public T GetComponentInChildren<T>() => default;
         public T[] GetComponentsInChildren<T>() => new T[0];
+        public T[] GetComponentsInChildren<T>(bool includeInactive) => new T[0];
     }
 
     public class Behaviour : Component { public bool enabled { get; set; } }
@@ -194,6 +195,7 @@ namespace UnityEngine
         public float r, g, b, a;
         public Color(float r, float g, float b, float a = 1f) { this.r = r; this.g = g; this.b = b; this.a = a; }
         public static Color white => new Color(1, 1, 1);
+        public static Color black => new Color(0, 0, 0);
         public static Color magenta => new Color(1, 0, 1);
         public static Color Lerp(Color a, Color b, float t) => a;
         public static Color HSVToRGB(float h, float s, float v) => default;
@@ -240,6 +242,7 @@ namespace UnityEngine
         public static float Lerp(float a, float b, float t) => a;
         public static float InverseLerp(float a, float b, float value) => 0f;
         public static float LerpAngle(float a, float b, float t) => a;
+        public static float DeltaAngle(float current, float target) => 0f;
         public static int RoundToInt(float f) => 0;
     }
 
@@ -258,6 +261,7 @@ namespace UnityEngine
 
     public class Renderer : Component
     {
+        public bool enabled { get; set; }
         public Material sharedMaterial { get; set; }
         public Bounds bounds { get; set; }
         public Rendering.ShadowCastingMode shadowCastingMode { get; set; }
@@ -270,6 +274,9 @@ namespace UnityEngine
         public void MarkDynamic() { }
         public void Clear() { }
         public void SetVertices(List<Vector3> inVertices) { }
+        public void SetNormals(List<Vector3> inNormals) { }
+        public Rendering.IndexFormat indexFormat { get; set; }
+        public void RecalculateBounds() { }
         public void SetColors(List<Color> inColors) { }
         public void SetUVs(int channel, List<Vector2> uvs) { }
         public void SetTriangles(List<int> triangles, int submesh) { }
@@ -861,6 +868,8 @@ namespace UnityEngine.Rendering
     public enum AmbientMode { Skybox, Trilight, Flat, Custom }
 
     public enum ShadowCastingMode { Off, On, TwoSided, ShadowsOnly }
+
+    public enum IndexFormat { UInt16 = 0, UInt32 = 1 }
 
     public class RenderPipelineAsset : ScriptableObject { }
 

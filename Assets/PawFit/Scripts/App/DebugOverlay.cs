@@ -256,7 +256,8 @@ namespace PawFit.App
             PawFit.Battle.WalkService walks = S.TryGet(out PawFit.Battle.WalkService w) ? w : null;
             GUILayout.Label((tricks != null ? $"Trò {tricks.LearnedCount}/6 (dạy còn {tricks.LessonsLeftToday} lượt)" : "") +
                             (mem != null ? $" · kỷ niệm {mem.Count}" : "") +
-                            (walks != null ? $" · đi dạo còn {walks.WalksLeftToday} lượt · hoa {walks.SpeciesFound}/{WalkPlaces.FlowerCount}" : ""), _small);
+                            (walks != null ? $" · đi dạo còn {walks.WalksLeftToday} lượt · hoa {walks.SpeciesFound}/{WalkPlaces.FlowerCount}" +
+                                             $" · điểm mốc {walks.LandmarksTotal}/{WalkPlaces.Count * PawFit.Battle.WalkLandmarks.PerPlace}" : ""), _small);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("+30 thân", _button)) bond.AddForDebug(30f);
             if (GUILayout.Button("Lên cấp thân", _button) && !bond.IsMaxLevel) bond.AddForDebug(bond.NextAt - bond.Points);
@@ -266,7 +267,7 @@ namespace PawFit.App
             if (tricks != null && GUILayout.Button("Thuộc hết trò", _button)) tricks.LearnAllForDebug();
             if (GUILayout.Button("Sổ tay bé", _button)) SceneFlow.OpenPetBook();
             if (GUILayout.Button("Sổ chiêu", _button)) SceneFlow.OpenSkillBook();
-            if (walks != null && GUILayout.Button("Đi dạo", _button)) SceneFlow.EnterWalk(0);
+            if (walks != null && GUILayout.Button("Đi dạo", _button)) SceneFlow.OpenWalks();
             GUILayout.EndHorizontal();
         }
 
