@@ -511,5 +511,23 @@ namespace PawFit.Server.Tests
                 Assert.AreEqual(NetworkState.Online, again.Net.State, "mỗi tài khoản 1 kết nối: kết nối mới thắng");
             }
         }
+
+        [Test]
+        public void Ticket_DnaCode_MustDecode_SpeciesKitFromDna()
+        {
+            GameConfig cfg = GameConfig.CreateDefault();
+            PetStats st = StatsRules.Compute(EvolutionStage.Adult, AdultForm.Fire, 1f, cfg.Stats);
+            NetTicket Ticket(string code) => new NetTicket
+            {
+                PetName = "Kem", DnaCode = code, Stage = (int)EvolutionStage.Adult, Form = (int)AdultForm.Fire,
+                Stats = NetStats.From(new FighterStats(st.Hp, st.Atk, st.Def, st.Spd, st.Crit)),
+            };
+            PetDna dna = DnaGenerator.Random(new SeededRandom(3), 1, Species.Dragon, 0);
+            string code = DnaCodec.Encode(dna);
+            Assert.IsTrue(TicketRules.Validate(Ticket(code), cfg, out _, out _, out string err), err);
+            Assert.IsTrue(TicketRules.Validate(Ticket(null), cfg, out _, out _, out err), "không gửi DNA: vẫn đấu được (luật cũ)");
+            Assert.IsFalse(TicketRules.Validate(Ticket("PF-XXXX-YYYY"), cfg, out _, out _, out err), "mã DNA hỏng bị từ chối");
+            Assert.AreEqual((int)Species.Dragon, BattleKit.For(3, 1, code).Species, "máy chủ đọc loài từ đúng mã DNA trong vé");
+        }
     }
 }

@@ -32,6 +32,11 @@ namespace PawFit.Server
                 error = "Giai đoạn tiến hóa không hợp lệ";
                 return false;
             }
+            if (!string.IsNullOrEmpty(t.DnaCode) && !DnaCodec.TryDecode(t.DnaCode, out _))   // Phase 19: loài đọc từ DNA => mã phải đọc được
+            {
+                error = "Mã DNA không hợp lệ";
+                return false;
+            }
             StatsConfig c = cfg.Stats;
             FighterStats s = t.Stats.ToStats();
             // trần = giai đoạn đó + dạng mạnh nhất (+25%) + dư 5%; bệnh chỉ làm giảm nên không có sàn trên 0
@@ -334,7 +339,7 @@ namespace PawFit.Server
                 };
                 stats[side] = t.Stats;
                 learned[side] = BotPlayers.Learned(t.LearnedMask);
-                kits[side] = BattleKit.For(players[side].Stage, players[side].Form);
+                kits[side] = BattleKit.For(players[side].Stage, players[side].Form, players[side].DnaCode);
                 room.Seats[side] = seat;
                 room.Ids[side] = t.PlayerId;
                 room.EloBefore[side] = t.Elo;
@@ -356,7 +361,7 @@ namespace PawFit.Server
                 };
                 stats[other] = ghost.Stats;
                 learned[other] = BotPlayers.Learned(ghost.LearnedMask);
-                kits[other] = BattleKit.For(players[other].Stage, players[other].Form);
+                kits[other] = BattleKit.For(players[other].Stage, players[other].Form, players[other].DnaCode);
                 bots[other] = BotPlayers.BotFor(ghost);
                 room.Ids[other] = ghost.PlayerId;
                 room.EloBefore[other] = ghost.Elo;

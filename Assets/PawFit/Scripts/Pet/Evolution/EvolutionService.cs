@@ -57,6 +57,9 @@ namespace PawFit.Pet
         public EvolutionStage Stage => Growth?.Stage ?? EvolutionStage.Baby;
         public AdultForm Form => Growth?.Form ?? AdultForm.None;
         public AdultForm LeaningForm => _pets.HasPet ? EvolutionRules.Leaning(_pets.Current, _cfg.Evolution) : AdultForm.None;
+
+        /// <summary>Phase 19: DNA của bé (loài + biến thể quyết định cách đánh trong trận). null = chưa có bé.</summary>
+        public PetDna Dna => _pets.HasPet ? _pets.Current.Dna : null;
         public float CareScore => EvolutionRules.CareScore(Growth);
         public TrainingVector Training => Growth?.Training;
         public int LearnedSkills => Growth?.LearnedSkills ?? 0;

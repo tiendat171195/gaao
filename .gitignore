@@ -78,3 +78,6 @@ __pycache__/
 !/Tools/HuntBalance/HuntBalance.csproj
 /Tools/HuntBalance/bin/
 /Tools/HuntBalance/obj/
+!/Tools/SpeciesPreview/SpeciesPreview.csproj
+/Tools/SpeciesPreview/bin/
+/Tools/SpeciesPreview/obj/

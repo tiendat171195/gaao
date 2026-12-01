@@ -14,6 +14,11 @@
     <Compile Include="../../Assets/PawFit/Scripts/Battle/BattleBot.cs" />
     <Compile Include="../../Assets/PawFit/Scripts/Battle/SwipeRecognizer.cs" />
     <Compile Include="../../Assets/PawFit/Scripts/Battle/BattleGestures.cs" />
-    <Compile Include="../../Assets/PawFit/Scripts/Core/Random/*.cs" />
+    <!-- Phase 19: bộ chiêu theo loài đọc SpeciesCatalog / DNA (Pet) => biên dịch kèm Core + Pet (không phần Unity) -->
+    <Compile Include="../../Assets/PawFit/Scripts/Core/**/*.cs" Exclude="../../Assets/PawFit/Scripts/Core/Unity/**" />
+    <Compile Include="../../Assets/PawFit/Scripts/Pet/**/*.cs" Exclude="../../Assets/PawFit/Scripts/Pet/View/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
 </Project>

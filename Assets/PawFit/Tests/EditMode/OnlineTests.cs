@@ -417,7 +417,8 @@ namespace PawFit.Tests
             RankedOpponent opp = BotPlayers.ToRanked(o);
             var s = new BattleSession(_pets, evo, opp, 99);
             Assert.AreEqual(BattleMode.Ranked, s.Mode);
-            Assert.AreEqual(o.Stats.Atk, s.Sim.Fighters[1].Stats.Atk, 1e-4f, "đối thủ dùng chỉ số của thú họ");
+            Assert.AreEqual(o.Stats.Atk * SpeciesCatalog.Of(o.Dna).Stats.Atk, s.Sim.Fighters[1].Stats.Atk, 1e-4f, "đối thủ dùng chỉ số của thú họ (× hệ số loài, Phase 19)");
+            Assert.AreEqual(o.Dna.Species, s.Sim.KitOf(1).Species, "bộ chiêu đối thủ theo loài trong DNA");
             Assert.AreEqual(1f, s.TimeScale, "PvP chạy tốc độ thường");
             var events = new List<BattleEvent>();
             for (int i = 0; i < 300 && !s.IsOver; i++) s.Advance(0.1f, events);

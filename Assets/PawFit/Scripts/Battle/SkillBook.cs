@@ -63,6 +63,9 @@ namespace PawFit.Battle
         }
 
         /// <summary>Số kiểu Việt: 0,15 / 1,6 / 2.</summary>
+        /// <summary>Phase 19: nối phần riêng của loài vào câu tác dụng ("; loài: 3 nhát liền").</summary>
+        private static string Extra(string speciesPart) => string.IsNullOrEmpty(speciesPart) ? "" : "; " + speciesPart;
+
         public static string Num(float v) => v.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ',');
 
         /// <summary>Giai đoạn mở ô chiêu vẽ hình: chiêu hệ 1 = Child, 2 = Teen, 3 + Tuyệt chiêu = Adult.</summary>
@@ -87,21 +90,22 @@ namespace PawFit.Battle
                 };
                 switch (m)
                 {
-                    case MoveKind.Quick:
-                        e.Name = "Cắn";
+                    case MoveKind.Quick:   // Phase 19: tên + nét riêng theo loài (cào đôi, mổ liên hoàn, táp nanh độc...)
+                        e.Name = SpeciesSkills.QuickName(kit);
                         e.How = "chạm nhanh 1 cái";
-                        e.Effect = "nhanh nhất (lấy đà " + Num(cfg.WindupSeconds[0]) + " giây); cắn trúng " + cfg.FlurryHits + " lần liền = Liên hoàn trảo";
+                        e.Effect = "nhanh nhất (lấy đà " + Num(cfg.WindupSeconds[0]) + " giây); trúng " + cfg.FlurryHits + " lần liền = Liên hoàn trảo" +
+                                   Extra(SpeciesSkills.QuickExtra(kit));
                         break;
                     case MoveKind.Heavy:
-                        e.Name = "Húc";
+                        e.Name = SpeciesSkills.HeavyName(kit);
                         e.How = "giữ ngón tay rồi thả (giữ lâu = mạnh hơn)";
                         e.Effect = "sát thương ×" + Num(cfg.MoveMultiplier[1]) + ", cắt đòn đang vung, bắt được đối thủ đang nhảy (×" + Num(cfg.AntiAirFactor) +
-                                   " + kéo xuống); giữ đủ lực = Bổ núi phá thế đỡ";
+                                   " + kéo xuống); giữ đủ lực = Bổ núi phá thế đỡ" + Extra(SpeciesSkills.HeavyExtra(kit));
                         break;
                     case MoveKind.Dive:
-                        e.Name = "Bổ xuống";
+                        e.Name = SpeciesSkills.DiveName(kit);
                         e.How = "vuốt lên để nhảy, rồi vuốt xuống (hoặc chạm)";
-                        e.Effect = "×" + Num(cfg.DivePower) + ", phá thế đỡ, né được; trúng rồi cắn / húc ngay = Sao băng";
+                        e.Effect = "×" + Num(cfg.DivePower) + ", phá thế đỡ, né được; trúng rồi đánh tiếp ngay = Sao băng" + Extra(SpeciesSkills.DiveExtra(kit));
                         break;
                     default:
                     {

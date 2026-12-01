@@ -40,7 +40,7 @@ namespace PawFit.Online
                 NetPlayer p = m.Players[i];
                 _stats[i] = p.Stats != null ? p.Stats.ToStats() : new FighterStats(1f, 0f, 0f, 0f, 0f);
                 _learned[i] = BotPlayers.Learned(p.LearnedMask);
-                _kits[i] = BattleKit.For(p.Stage, p.Form);   // máy chủ dựng bộ chiêu từ đúng 2 số này
+                _kits[i] = BattleKit.For(p.Stage, p.Form, p.DnaCode);   // máy chủ dựng bộ chiêu từ đúng các số này (Phase 19: + loài trong DNA)
             }
         }
 

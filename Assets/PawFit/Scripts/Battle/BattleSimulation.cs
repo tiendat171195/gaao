@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using PawFit.Core;
+using PawFit.Pet;
 
 namespace PawFit.Battle
 {
@@ -159,6 +160,15 @@ namespace PawFit.Battle
 
         /// <summary>Bổ núi: húc gồng đủ (hệ số vuốt ≥ CrushQuality) phá thế đỡ.</summary>
         public float CrushQuality = 1.25f;
+
+        // ---- Phase 19: tốc độ có giá trị thật ----
+
+        /// <summary>
+        /// Nhanh hơn đối thủ thì hồi chiêu đánh / đỡ / nhảy / né nhanh hơn: hệ số = (SPD mình / SPD đối thủ) ^ SpeedPower, kẹp trong
+        /// [SpeedMin, SpeedMax]. 2 bên SPD bằng nhau = 1 (như cũ). 0 = tắt (SPD chỉ quyết định ai ra đòn trước, như trước Phase 19).
+        /// </summary>
+        public float SpeedPower = 0.4f;
+        public float SpeedMin = 0.85f, SpeedMax = 1.18f;
     }
 
     /// <summary>
@@ -179,6 +189,13 @@ namespace PawFit.Battle
         /// GuardBroken = đòn của bên Side phá thế đỡ. Named = bên Side vừa ra đòn có tên (Signature).
         /// </summary>
         Jumped, Landed, Dodged, Missed, PerfectDodge, GuardBroken, Named,
+
+        /// <summary>
+        /// Phase 19 (đòn theo loài): Afflicted = bên Side vừa dính độc / chảy máu / băng giá (Index = DotKind);
+        /// Dot = bên Side mất máu vì độc / chảy máu / băng giá (Damage = máu mất trong ~0,5 giây, Index = DotKind).
+        /// Missed Index 2 = đòn của bên Side trượt vì đối thủ (chim) bay vút lên né.
+        /// </summary>
+        Afflicted, Dot,
     }
 
     /// <summary>Chuyện vừa xảy ra trong trận (View chạy hoạt cảnh theo đây).</summary>
@@ -228,6 +245,14 @@ namespace PawFit.Battle
         public float BurnLeft, BurnDps, BurnShown, BurnTimer;
         public int BurnBy;
 
+        /// <summary>Phase 19: đặc trưng đánh của loài (null = không theo loài: luật cũ).</summary>
+        public CombatTraits Traits;
+
+        /// <summary>Phase 19: độc / chảy máu / băng giá do đòn của loài (tách khỏi đốt của hệ Lửa; cũng không đỡ được).</summary>
+        public float DotLeft, DotDps, DotShown, DotTimer;
+        public int DotBy;
+        public DotKind DotKind;
+
         /// <summary>Đang bị làm chậm (lấy đà + hồi chiêu ×1,25). Đang có giáp: mỗi đòn chỉ mất ArmorFactor sát thương.</summary>
         public float SlowLeft, ArmorLeft, ArmorFactor = 1f;
         public readonly bool[] Learned = new bool[BattleSimulation.MoveCount];
@@ -246,6 +271,9 @@ namespace PawFit.Battle
 
         public bool Airborne => AirLeft > 0f;
         public bool Dodging => DodgeLeft > 0f;
+
+        /// <summary>Phase 19: nhanh hơn đối thủ bao nhiêu lần (hồi chiêu / né / nhảy lại chia cho số này). 1 = ngang nhau.</summary>
+        public float Haste = 1f;
 
         /// <summary>Đang bị hở (vuốt sai / bị phản đòn): không ra đòn, không đỡ.</summary>
         public float Open;
@@ -301,6 +329,9 @@ namespace PawFit.Battle
         /// <summary>Báo máu mất vì bị đốt mỗi bấy nhiêu giây (gộp lại cho đỡ rối chữ).</summary>
         public const float BurnReportSeconds = 0.5f;
 
+        /// <summary>Phase 19: đòn nhanh nhiều nhát (mổ liên hoàn, cào 2 chân, 3 đầu cùng mổ): các nhát cách nhau bấy nhiêu giây.</summary>
+        public const float QuickHitGap = 0.07f;
+
         private readonly BattleConfig _cfg;
         private readonly IRandom _rng;
         private readonly int _tieFirst;
@@ -323,9 +354,20 @@ namespace PawFit.Battle
                 NewFighter(a, learnedA, kitA ?? BattleKit.Classic, _cfg),
                 NewFighter(b, learnedB, kitB ?? BattleKit.Classic, _cfg),
             };
-            // SPD quyết định ai đánh trước: bên chậm hơn chờ 1 chút mới được ra đòn đầu
-            if (a.Spd > b.Spd) Fighters[1].Cooldown = _cfg.FirstMoveDelaySeconds;
-            else if (b.Spd > a.Spd) Fighters[0].Cooldown = _cfg.FirstMoveDelaySeconds;
+            // SPD quyết định ai đánh trước (đã nhân hệ số loài): bên chậm hơn chờ 1 chút mới được ra đòn đầu
+            float spd0 = Fighters[0].Stats.Spd, spd1 = Fighters[1].Stats.Spd;
+            if (spd0 > spd1) Fighters[1].Cooldown = _cfg.FirstMoveDelaySeconds;
+            else if (spd1 > spd0) Fighters[0].Cooldown = _cfg.FirstMoveDelaySeconds;
+            Fighters[0].Haste = HasteOf(spd0, spd1);
+            Fighters[1].Haste = HasteOf(spd1, spd0);
+        }
+
+        /// <summary>Phase 19: hệ số nhanh của bên có SPD `mine` khi đấu bên SPD `theirs`.</summary>
+        private float HasteOf(float mine, float theirs)
+        {
+            if (_cfg.SpeedPower <= 0f || mine <= 0f || theirs <= 0f) return 1f;
+            float k = (float)Math.Pow(mine / theirs, _cfg.SpeedPower);
+            return Math.Max(_cfg.SpeedMin, Math.Min(_cfg.SpeedMax, k));
         }
 
         public BattleConfig Config => _cfg;
@@ -342,12 +384,24 @@ namespace PawFit.Battle
 
         private static Fighter NewFighter(FighterStats s, bool[] learned, BattleKit kit, BattleConfig cfg)
         {
+            SpeciesDef def = kit.SpeciesDef;
+            if (def != null)   // Phase 19: hệ số chỉ số của loài (máy gửi chỉ số gốc; máy chủ và 2 máy cùng nhân ở đây nên luôn khớp)
+            {
+                s.Hp *= def.Stats.Hp;
+                s.Atk *= def.Stats.Atk;
+                s.Def *= def.Stats.Def;
+                s.Spd *= def.Stats.Spd;
+            }
             s.Hp *= cfg.HpScale > 0f ? cfg.HpScale : 1f;   // máu trong trận (Stats.Hp cũng đổi theo => %HP đúng)
-            var f = new Fighter { Stats = s, Hp = s.Hp, Kit = kit };
+            var f = new Fighter { Stats = s, Hp = s.Hp, Kit = kit, Traits = def != null ? SpeciesCatalog.CombatOf(def.Id, kit.Variant) : null };
             for (int i = 0; i < MoveCount; i++) f.Learned[i] = learned == null || (i < learned.Length && learned[i]);
-            f.Specs[0] = Basic(cfg, MoveKind.Quick, "Cắn");
-            f.Specs[1] = Basic(cfg, MoveKind.Heavy, "Húc");
-            f.Specs[(int)MoveKind.Dive] = new SkillSpec { Name = "Bổ xuống", Windup = cfg.DiveWindupSeconds, Power = cfg.DivePower, GuardBreak = true, Unparryable = true };
+            f.Specs[0] = Basic(cfg, MoveKind.Quick, def?.QuickName ?? "Cắn");
+            f.Specs[1] = Basic(cfg, MoveKind.Heavy, def?.HeavyName ?? "Húc");
+            f.Specs[(int)MoveKind.Dive] = new SkillSpec
+            {
+                Name = def?.DiveName ?? "Bổ xuống", Windup = cfg.DiveWindupSeconds, Power = cfg.DivePower, GuardBreak = true, Unparryable = true,
+            };
+            if (f.Traits != null) SpeciesMoves(f, f.Traits);
             if (kit.Element == BattleElement.None)   // không hệ: chiêu V / Z theo số trong BattleConfig (luật cũ), không có chiêu hệ 2 / 3
             {
                 f.Specs[2] = kit.HasSpecial ? Basic(cfg, MoveKind.Special, "Chiêu riêng") : null;
@@ -368,6 +422,18 @@ namespace PawFit.Battle
                 f.Guard.BlockFactor = cfg.GuardDamageFactor;
             }
             return f;
+        }
+
+        /// <summary>Phase 19: đòn cơ bản theo loài — đòn nhanh nhiều nhát (tổng sức theo loài), đòn mạnh / bổ xuống mạnh hơn theo loài.</summary>
+        private static void SpeciesMoves(Fighter f, CombatTraits t)
+        {
+            SkillSpec quick = f.Specs[(int)MoveKind.Quick];
+            int hits = Math.Max(1, Math.Min(4, t.QuickHits));
+            quick.Power *= Math.Max(0.1f, t.QuickTotal) / hits;
+            quick.Hits = hits;
+            quick.HitGap = hits > 1 ? QuickHitGap : 0f;
+            f.Specs[(int)MoveKind.Heavy].Power *= Math.Max(0.1f, t.HeavyMul);
+            f.Specs[(int)MoveKind.Dive].Power *= Math.Max(0.1f, t.DiveMul);
         }
 
         /// <summary>Đòn theo số trong BattleConfig (4 ô cũ). Chiêu hệ 2 / 3 dùng số của chiêu riêng, bổ xuống dùng số của húc (chỉ khi tính thử).</summary>
@@ -500,8 +566,8 @@ namespace PawFit.Battle
             {
                 case SwipeKind.Jump:   // nhảy (Phase 16): được cả lúc đang hồi chiêu đánh; không được lúc vung đòn / đang ở trên không
                     if (f.Airborne || f.JumpCooldown > 0f || f.LandLag > 0f) return false;
-                    f.AirLeft = _cfg.JumpSeconds;
-                    f.JumpCooldown = _cfg.JumpCooldownSeconds;
+                    f.AirLeft = _cfg.JumpSeconds * Math.Max(0.3f, f.Traits?.AirTime ?? 1f);   // thỏ / chim ở trên không lâu hơn
+                    f.JumpCooldown = _cfg.JumpCooldownSeconds / f.Haste;
                     f.GuardLeft = 0f;
                     f.DodgeLeft = 0f;
                     f.HasBuffered = false;
@@ -512,7 +578,7 @@ namespace PawFit.Battle
                     f.DodgeLeft = _cfg.DodgeSeconds;
                     f.DodgeAge = 0f;
                     f.DodgeDir = swipe.Direction < 0 ? -1 : 1;
-                    f.DodgeCooldown = _cfg.DodgeCooldownSeconds;
+                    f.DodgeCooldown = _cfg.DodgeCooldownSeconds * Math.Max(0.3f, f.Traits?.DodgeCooldown ?? 1f) / f.Haste;   // mèo / cáo né lại nhanh, rùa chậm
                     f.GuardLeft = 0f;
                     f.HasBuffered = false;
                     Emit(events, BattleEventKind.Dodged, side, MoveKind.Quick, 0f, false, 0, 0, f.DodgeDir);
@@ -521,7 +587,7 @@ namespace PawFit.Battle
                     if (f.GuardCooldown > 0f || f.LandLag > 0f) return false;
                     f.GuardLeft = f.Guard.Seconds;
                     f.GuardAge = 0f;
-                    f.GuardCooldown = Math.Max(_cfg.GuardCooldownSeconds, f.Guard.Seconds + 0.1f);
+                    f.GuardCooldown = Math.Max(f.Guard.Seconds + 0.05f, Math.Max(_cfg.GuardCooldownSeconds, f.Guard.Seconds + 0.1f) / f.Haste);
                     f.HasBuffered = false;
                     Emit(events, BattleEventKind.Guard, side, MoveKind.Quick, 0f, false);
                     return true;
@@ -546,7 +612,7 @@ namespace PawFit.Battle
             f.WindupQuality = Math.Max(0.7f, Math.Min(1.3f, swipe.Quality));
             f.WindupLeft = spec.Windup * slow;
             // chiêu nhiều đòn (phun lửa...): hồi chiêu phủ hết các đòn sau
-            f.Cooldown = Math.Max(_cfg.CooldownSeconds, spec.Hits > 1 ? spec.Duration + 0.1f : 0f) * slow;
+            f.Cooldown = Math.Max(_cfg.CooldownSeconds, spec.Hits > 1 ? spec.Duration + 0.1f : 0f) * slow / f.Haste;   // nhanh hơn đối thủ: ra đòn dày hơn
             if (move == MoveKind.Dive) f.AirLeft = Math.Max(f.AirLeft, f.WindupLeft + _cfg.TickSeconds);   // ở trên không tới lúc bổ xuống
             // đánh trả / nối Sao băng bắt đầu kịp lúc thì giữ cơ hội tới lúc đòn trúng (đòn lấy đà lâu cũng không mất)
             float until = f.WindupLeft + 2f * _cfg.TickSeconds;
@@ -650,20 +716,37 @@ namespace PawFit.Battle
             {
                 int side = k == 0 ? first : 1 - first;
                 Fighter f = Fighters[side];
-                if (f.BurnLeft <= 0f) continue;
-                float d = f.BurnDps * Math.Min(dt, f.BurnLeft);
-                f.BurnLeft = Math.Max(0f, f.BurnLeft - dt);
-                f.Hp -= d;
-                f.BurnShown += d;
-                f.BurnTimer -= dt;
-                if (f.BurnTimer <= 0f || f.BurnLeft <= 0f || f.Hp <= 0f)
+                if (f.BurnLeft > 0f)
                 {
-                    Emit(events, BattleEventKind.Burn, side, MoveKind.Special, f.BurnShown, false);
-                    f.BurnShown = 0f;
-                    f.BurnTimer = BurnReportSeconds;
+                    float d = f.BurnDps * Math.Min(dt, f.BurnLeft);
+                    f.BurnLeft = Math.Max(0f, f.BurnLeft - dt);
+                    f.Hp -= d;
+                    f.BurnShown += d;
+                    f.BurnTimer -= dt;
+                    if (f.BurnTimer <= 0f || f.BurnLeft <= 0f || f.Hp <= 0f)
+                    {
+                        Emit(events, BattleEventKind.Burn, side, MoveKind.Special, f.BurnShown, false);
+                        f.BurnShown = 0f;
+                        f.BurnTimer = BurnReportSeconds;
+                    }
+                    if (f.BurnLeft <= 0f) f.BurnDps = 0f;
+                    CheckKo(f.BurnBy, events);
                 }
-                if (f.BurnLeft <= 0f) f.BurnDps = 0f;
-                CheckKo(f.BurnBy, events);
+                if (IsOver || f.DotLeft <= 0f) continue;
+                // Phase 19: độc / chảy máu / băng giá của loài — như đốt: mất máu đều, báo gộp mỗi 0,5 giây
+                float dd = f.DotDps * Math.Min(dt, f.DotLeft);
+                f.DotLeft = Math.Max(0f, f.DotLeft - dt);
+                f.Hp -= dd;
+                f.DotShown += dd;
+                f.DotTimer -= dt;
+                if (f.DotTimer <= 0f || f.DotLeft <= 0f || f.Hp <= 0f)
+                {
+                    Emit(events, BattleEventKind.Dot, side, MoveKind.Quick, f.DotShown, false, 0, (int)f.DotKind);
+                    f.DotShown = 0f;
+                    f.DotTimer = BurnReportSeconds;
+                }
+                if (f.DotLeft <= 0f) f.DotDps = 0f;
+                CheckKo(f.DotBy, events);
             }
         }
 
@@ -745,8 +828,10 @@ namespace PawFit.Battle
                     int chain = NextCombo(d);   // phản đòn = 1 đòn trúng => đánh tiếp ngay là nối combo
                     if (evade)
                     {
-                        d.BurnLeft = 0f;   // ẩn vào bóng tối: lửa đang cháy trên người tắt luôn
+                        d.BurnLeft = 0f;   // ẩn vào bóng tối: lửa đang cháy trên người tắt luôn (độc / chảy máu cũng hết)
                         d.BurnDps = 0f;
+                        d.DotLeft = 0f;
+                        d.DotDps = 0f;
                         Emit(events, BattleEventKind.Evaded, 1 - side, move, 0f, false);
                     }
                     Emit(events, BattleEventKind.Countered, 1 - side, move, counter, evade, chain);
@@ -757,10 +842,16 @@ namespace PawFit.Battle
                     return;
                 }
                 float raw = HitDamage(side, spec, move, a.WindupQuality);
-                float blocked = raw * g.BlockFactor * d.ArmorFactor;
+                float blocked = raw * g.BlockFactor * d.ArmorFactor * Math.Max(0f, d.Traits?.GuardTaken ?? 1f);   // Phase 19: mai / da dày chặn tốt hơn
                 d.Hp -= blocked;
                 Emit(events, BattleEventKind.Blocked, side, move, blocked, false, 0, index);
                 GuardEffects(1 - side, spec, move, a.WindupQuality, false, events);
+                if (d.Traits != null && d.Traits.GuardReflect > 0f)   // Phase 19: mai gai dội lại 1 phần đòn đã chặn
+                {
+                    float back = raw * (1f - g.BlockFactor) * d.Traits.GuardReflect;
+                    a.Hp -= back;
+                    Emit(events, BattleEventKind.Reflected, 1 - side, move, back, false);
+                }
                 AddRage(1 - side, _cfg.RageOnBlock * rageShare, events);
                 CheckKo(side, events);
                 CheckKo(1 - side, events);
@@ -809,6 +900,7 @@ namespace PawFit.Battle
             AddRage(side, _cfg.RageOnHit * rageShare, events);
             AddRage(1 - side, _cfg.RageOnHurt * rageShare, events);
             HitEffects(side, spec, move, baseHit, dmg, events);
+            SpeciesEffects(side, move, baseHit, spec.Hits, events);
             if (antiAir)   // kéo xuống đất
             {
                 d.AirLeft = 0f;
@@ -834,6 +926,7 @@ namespace PawFit.Battle
             int how;
             if (d.Dodging && move != MoveKind.Ultimate && !spec.Undodgeable) how = 0;
             else if (d.Airborne && !HitsAir(move, spec)) how = 1;
+            else if (FlyEvade(d, move, spec)) how = 2;   // Phase 19: chim đang bay vút lên tránh đòn nhanh dưới đất
             else return false;
             a.Channeling = false;   // trượt: thôi các đòn sau
             a.ChainLeft = 0;
@@ -850,6 +943,11 @@ namespace PawFit.Battle
             return true;
         }
 
+        /// <summary>Phase 19: chim (rảnh tay, không bị choáng) có FlyEvade phần trăm bay vút lên tránh đòn nhanh dưới đất.</summary>
+        private bool FlyEvade(Fighter d, MoveKind move, SkillSpec spec) =>
+            d.Traits != null && d.Traits.FlyEvade > 0f && move == MoveKind.Quick && !spec.HitsAir && !d.Attacking && d.Open <= 0f &&
+            _rng.NextDouble() < d.Traits.FlyEvade;
+
         /// <summary>Đòn bắt được đối thủ đang nhảy: húc (hất lên), Tuyệt chiêu, bổ xuống, chiêu có HitsAir (tia sáng, lốc xoáy...).</summary>
         public static bool HitsAir(MoveKind move, SkillSpec spec) =>
             move == MoveKind.Heavy || move == MoveKind.Ultimate || move == MoveKind.Dive || (spec != null && spec.HitsAir);
@@ -865,15 +963,7 @@ namespace PawFit.Battle
                 d.SlowLeft = Math.Max(d.SlowLeft, spec.SlowSeconds);
                 if (fresh) Emit(events, BattleEventKind.Slowed, 1 - side, move, 0f, false);
             }
-            if (spec.StunSeconds > 0f && d.Hp > 0f)
-            {
-                d.Open = Math.Max(d.Open, spec.StunSeconds);
-                d.WindingUp = false;
-                d.Channeling = false;
-                d.HasBuffered = false;
-                d.GuardLeft = 0f;
-                Emit(events, BattleEventKind.Stunned, 1 - side, move, 0f, false);
-            }
+            if (spec.StunSeconds > 0f) Stun(1 - side, spec.StunSeconds, move, events);
             if (spec.Heal > 0f) Heal(side, a.Stats.Hp * spec.Heal, events);
             if (spec.LifeSteal > 0f) Heal(side, dealt * spec.LifeSteal, events);
             if (spec.ArmorSeconds > 0f) Armor(side, spec.ArmorSeconds, spec.ArmorFactor, move, events);
@@ -882,6 +972,65 @@ namespace PawFit.Battle
                 d.Rage = 0f;
                 Emit(events, BattleEventKind.RageDrained, 1 - side, move, 0f, false);
             }
+        }
+
+        /// <summary>
+        /// Phase 19: tác dụng theo loài khi đòn nhanh / đòn mạnh trúng: độc (rắn), chảy máu (mèo / hổ cào, đại bàng móc), băng giá,
+        /// choáng (gấu đập, rắn siết, chó húc vai). Tỉ lệ lấy từ <see cref="CombatTraits"/>; tung xúc xắc bằng RNG của trận nên mọi máy khớp nhau.
+        /// </summary>
+        private void SpeciesEffects(int side, MoveKind move, float baseHit, int hits, List<BattleEvent> events)
+        {
+            CombatTraits t = Fighters[side].Traits;
+            if (t == null || Fighters[1 - side].Hp <= 0f || (move != MoveKind.Quick && move != MoveKind.Heavy)) return;
+            float chance = move == MoveKind.Quick ? t.QuickDotChance : t.HeavyDotChance;
+            if (chance > 0f && _rng.NextDouble() < chance)
+                Afflict(1 - side, side, t.Dot, t.DotSeconds, baseHit * Math.Max(1, hits) * t.DotPerSecond, move, events);
+            if (move == MoveKind.Heavy && t.HeavyStunChance > 0f && _rng.NextDouble() < t.HeavyStunChance) Stun(1 - side, t.StunSeconds, move, events);
+        }
+
+        /// <summary>Choáng: không làm gì được `seconds` giây, đòn đang vung / thế đỡ / nét đang giữ bị bỏ.</summary>
+        private void Stun(int victim, float seconds, MoveKind move, List<BattleEvent> events)
+        {
+            Fighter d = Fighters[victim];
+            if (d.Hp <= 0f || seconds <= 0f) return;
+            d.Open = Math.Max(d.Open, seconds);
+            d.WindingUp = false;
+            d.Channeling = false;
+            d.HasBuffered = false;
+            d.GuardLeft = 0f;
+            Emit(events, BattleEventKind.Stunned, victim, move, 0f, false);
+        }
+
+        /// <summary>Độc / chảy máu / băng giá (băng giá: kèm làm chậm); lửa của loài = đốt như hệ Lửa. Dính lại: kéo dài, không cộng dồn.</summary>
+        private void Afflict(int victim, int by, DotKind kind, float seconds, float dps, MoveKind move, List<BattleEvent> events)
+        {
+            if (kind == DotKind.Fire)
+            {
+                Ignite(victim, by, seconds, dps, events);
+                return;
+            }
+            Fighter f = Fighters[victim];
+            if (f.Hp <= 0f || dps <= 0f || seconds <= 0f) return;
+            bool fresh = f.DotLeft <= 0f || f.DotKind != kind;
+            if (fresh)
+            {
+                if (f.DotShown > 0f) Emit(events, BattleEventKind.Dot, victim, MoveKind.Quick, f.DotShown, false, 0, (int)f.DotKind);
+                f.DotShown = 0f;
+                f.DotDps = 0f;
+                f.DotLeft = 0f;
+                f.DotTimer = BurnReportSeconds;
+            }
+            f.DotKind = kind;
+            f.DotLeft = Math.Max(f.DotLeft, seconds);
+            f.DotDps = Math.Max(f.DotDps, dps);
+            f.DotBy = by;
+            if (kind == DotKind.Frost)
+            {
+                bool slowFresh = f.SlowLeft <= 0f;
+                f.SlowLeft = Math.Max(f.SlowLeft, seconds);
+                if (slowFresh) Emit(events, BattleEventKind.Slowed, victim, move, 0f, false);
+            }
+            if (fresh) Emit(events, BattleEventKind.Afflicted, victim, move, 0f, false, 0, (int)kind);
         }
 
         /// <summary>Thế thủ hệ (Teen trở lên) khi đỡ / phản đòn được: đốt kẻ tấn công, hồi máu, dội sát thương, giáp.</summary>

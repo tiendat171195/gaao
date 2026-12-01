@@ -226,7 +226,8 @@ namespace PawFit.Tests
             var hard = new BattleSession(BattleMode.BotFight, BotLevel.Hard, _pets, _evo, 1);
             Assert.AreEqual(me.Atk * 0.7f, easy.Sim.Fighters[1].Stats.Atk, 1e-3f);
             Assert.AreEqual(me.Atk * 1.25f, hard.Sim.Fighters[1].Stats.Atk, 1e-3f);
-            Assert.AreEqual(me.Hp * new BattleConfig().HpScale, easy.Sim.Fighters[0].Stats.Hp, 1e-3f, "thú đấu bằng chỉ số thật (máu trong trận × HpScale)");
+            float speciesHp = SpeciesCatalog.Of(_pets.Current.Dna).Stats.Hp;   // Phase 19: chỉ số trong trận nhân hệ số loài (hình nộm không theo loài)
+            Assert.AreEqual(me.Hp * new BattleConfig().HpScale * speciesHp, easy.Sim.Fighters[0].Stats.Hp, 1e-3f, "thú đấu bằng chỉ số thật (máu trong trận × HpScale × loài)");
         }
     }
 }

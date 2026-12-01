@@ -4,7 +4,9 @@ using System.Text;
 namespace PawFit.Pet
 {
     /// <summary>
-    /// Mã DNA chia sẻ dạng "PF-XXXX-XXXX-XXXX": 55 bit gene -> 11 ký tự Base32 (Crockford) + 1 ký tự kiểm tra.
+    /// Mã DNA chia sẻ dạng "PF-XXXX-XXXX-XXXX-XXXX" (Phase 19): 75 bit gene -> 15 ký tự Base32 (Crockford) + 1 ký tự kiểm tra.
+    /// 55 bit đầu là gene Gen 1 (như mã cũ), 20 bit sau là loài + biến thể + dung mạo theo loài.
+    /// Mã cũ "PF-XXXX-XXXX-XXXX" (11 + 1 ký tự) vẫn đọc được: ra Mèo, biến thể 0.
     /// Đọc mã dễ dãi: không phân biệt hoa thường, bỏ qua dấu gạch / khoảng trắng, I/L -> 1, O -> 0.
     /// Gõ sai 1 ký tự sẽ bị phát hiện nhờ ký tự kiểm tra.
     /// </summary>
@@ -12,7 +14,9 @@ namespace PawFit.Pet
     {
         public const string Prefix = "PF";
         private const string Alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-        private const int DataChars = 11;   // 55 bit / 5 bit mỗi ký tự
+        private const int BaseChars = 11;   // 55 bit / 5 bit mỗi ký tự (gene Gen 1)
+        private const int ExtChars = 4;     // 20 bit (gene loài, Phase 19)
+        private const int DataChars = BaseChars + ExtChars;
 
         public static string Encode(PetDna dna)
         {
@@ -37,11 +41,20 @@ namespace PawFit.Pet
             w.Put(dna.LegLength, 4);
             w.Put(dna.PawsDark, 2);
             w.Put(dna.EarTipDark, 2);
+            var x = new BitWriter();
+            x.Put(dna.Species, 5);
+            x.Put(dna.Variant, 3);
+            x.Put(dna.Mouth, 2);
+            x.Put(dna.Accent, 3);
+            x.Put(dna.Face, 2);
+            x.Put(dna.Wing, 2);
+            x.Put(dna.Size, 2);
             var chars = new char[DataChars + 1];
-            for (int i = 0; i < DataChars; i++) chars[i] = Alphabet[(int)((w.Value >> (5 * i)) & 31UL)];
+            for (int i = 0; i < BaseChars; i++) chars[i] = Alphabet[(int)((w.Value >> (5 * i)) & 31UL)];
+            for (int i = 0; i < ExtChars; i++) chars[BaseChars + i] = Alphabet[(int)((x.Value >> (5 * i)) & 31UL)];
             chars[DataChars] = Alphabet[Checksum(chars, DataChars)];
             var s = new string(chars);
-            return Prefix + "-" + s.Substring(0, 4) + "-" + s.Substring(4, 4) + "-" + s.Substring(8, 4);
+            return Prefix + "-" + s.Substring(0, 4) + "-" + s.Substring(4, 4) + "-" + s.Substring(8, 4) + "-" + s.Substring(12, 4);
         }
 
         public static bool TryDecode(string code, out PetDna dna)
@@ -49,13 +62,17 @@ namespace PawFit.Pet
             dna = null;
             string s = Normalize(code);
             if (s == null) return false;
-            if (s.Length == DataChars + 1 + Prefix.Length && s.StartsWith(Prefix, StringComparison.Ordinal))
-                s = s.Substring(Prefix.Length);
-            if (s.Length != DataChars + 1) return false;
+            int data;
+            if (s.Length == DataChars + 1 + Prefix.Length || s.Length == BaseChars + 1 + Prefix.Length)
+                if (s.StartsWith(Prefix, StringComparison.Ordinal)) s = s.Substring(Prefix.Length);
+            if (s.Length == DataChars + 1) data = DataChars;
+            else if (s.Length == BaseChars + 1) data = BaseChars;   // mã cũ (trước Phase 19)
+            else return false;
             var chars = s.ToCharArray();
-            if (Alphabet[Checksum(chars, DataChars)] != chars[DataChars]) return false;
-            ulong v = 0;
-            for (int i = 0; i < DataChars; i++) v |= (ulong)Alphabet.IndexOf(chars[i]) << (5 * i);
+            if (Alphabet[Checksum(chars, data)] != chars[data]) return false;
+            ulong v = 0, e = 0;
+            for (int i = 0; i < BaseChars; i++) v |= (ulong)Alphabet.IndexOf(chars[i]) << (5 * i);
+            for (int i = BaseChars; i < data; i++) e |= (ulong)Alphabet.IndexOf(chars[i]) << (5 * (i - BaseChars));
             var r = new BitReader(v);
             var d = new PetDna
             {
@@ -78,9 +95,18 @@ namespace PawFit.Pet
                 PawsDark = r.Take(2),
                 EarTipDark = r.Take(2),
             };
+            var x = new BitReader(e);
+            d.Species = x.Take(5);
+            d.Variant = x.Take(3);
+            d.Mouth = x.Take(2);
+            d.Accent = x.Take(3);
+            d.Face = x.Take(2);
+            d.Wing = x.Take(2);
+            d.Size = x.Take(2);
             try
             {
                 d.Validate();
+                if (!SpeciesCatalog.IsKnown(d.Species)) return false;   // loài chưa có trong bản game này
             }
             catch (ArgumentOutOfRangeException)
             {

@@ -26,7 +26,7 @@ namespace PawFit.Tests
         public void Code_HasExpectedFormat()
         {
             string code = DnaCodec.Encode(DnaGenerator.Random(new SeededRandom(3)));
-            Assert.IsTrue(Regex.IsMatch(code, "^PF-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$"), code);
+            Assert.IsTrue(Regex.IsMatch(code, "^PF-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$"), code);
         }
 
         [Test]

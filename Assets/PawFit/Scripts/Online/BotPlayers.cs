@@ -42,6 +42,8 @@ namespace PawFit.Online
             float skillJitter = (float)(rng.NextDouble() * 0.16 - 0.08);   // có người giỏi / kém hơn Elo của họ 1 chút
             AccessoryKind accessory = rng.NextDouble() < 0.35 ? (AccessoryKind)(1 + rng.Next(4)) : AccessoryKind.None;
             AdultForm lean = FormFor(style, rng);
+            AdultForm fixedElement = SpeciesCatalog.FormOf(dna);   // Phase 19: biến thể có hệ (mèo đuôi lửa...) luôn đánh theo hệ đó
+            if (fixedElement != AdultForm.None) lean = fixedElement;
             int learned = LearnedFor(stage, rng);
             AdultForm form = stage >= EvolutionStage.Adult ? lean : AdultForm.None;
             PetStats st = StatsRules.Compute(stage, form, 1f, cfg.Stats);
@@ -77,7 +79,7 @@ namespace PawFit.Online
             Name = o.PetName,
             Stats = o.Stats,
             Learned = Learned(o.LearnedMask),
-            Kit = BattleKit.For((int)o.Stage, (int)o.Form),
+            Kit = BattleKit.For((int)o.Stage, (int)o.Form, o.DnaCode),
             Bot = o.IsGhost ? BotFor(o) : null,
         };
 

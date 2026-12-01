@@ -235,8 +235,17 @@ namespace PawFit.Pet
 
         /// <summary>Dạng đang nghiêng về (đã chốt thì là dạng đã chốt).</summary>
         public static AdultForm Leaning(PetData pet, EvolutionConfig c) =>
-            pet.Growth.Form != AdultForm.None ? pet.Growth.Form
-            : DecideForm(pet.Growth.Training, pet.Hidden, CareScore(pet.Growth), c);
+            pet.Growth.Form != AdultForm.None ? pet.Growth.Form : FormFor(pet, c);
+
+        /// <summary>
+        /// Dạng Adult của bé: biến thể có hệ (Phase 19, vd Mèo Đuôi Lửa, Rồng Nước) lớn lên chắc chắn thành hệ đó;
+        /// biến thể thường thì theo hướng tập như cũ (DecideForm).
+        /// </summary>
+        public static AdultForm FormFor(PetData pet, EvolutionConfig c)
+        {
+            AdultForm fixedForm = SpeciesCatalog.FormOf(pet.Dna);
+            return fixedForm != AdultForm.None ? fixedForm : DecideForm(pet.Growth.Training, pet.Hidden, CareScore(pet.Growth), c);
+        }
 
         /// <summary>
         /// Đủ điều kiện Ultimate (G7): ≥ 30 ngày, CareScore ≥ 80, 7 ngày không bệnh, và thuộc đủ 4 chiêu đấu
@@ -347,7 +356,7 @@ namespace PawFit.Pet
             if (byAge > g.Stage && g.Stage < EvolutionStage.Adult)
             {
                 g.Stage = (EvolutionStage)((int)g.Stage + 1);   // lên từng bậc (tắt app lâu vẫn qua đủ các bậc)
-                if (g.Stage == EvolutionStage.Adult) g.Form = DecideForm(g.Training, pet.Hidden, CareScore(g), c);
+                if (g.Stage == EvolutionStage.Adult) g.Form = FormFor(pet, c);
                 change = EvolutionChange.Evolved;
             }
             else if (g.Stage == EvolutionStage.Adult && CanUltimate(pet, endUtc, c))

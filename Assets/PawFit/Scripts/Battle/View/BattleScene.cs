@@ -485,15 +485,9 @@ namespace PawFit.Battle.View
         /// <summary>Hình vẽ của ô chiêu (0..2 = chiêu hệ, 3 = Tuyệt chiêu). Bé chưa có hệ: V / Z như luật cũ.</summary>
         private Shape ShapeFor(int slot) => SkillGestures.Drawn(_kit.Element, slot);
 
-        /// <summary>Tên chiêu của bé theo hệ (Cầu lửa, Lốc lửa...), đòn chung thì tên chung.</summary>
+        /// <summary>Tên chiêu của bé: đòn cơ bản theo loài (Cào, Mổ, Táp nanh... — Phase 19), chiêu hệ theo hệ (Cầu lửa, Lốc lửa...).</summary>
         private string MoveName(int move)
         {
-            switch ((MoveKind)move)
-            {
-                case MoveKind.Quick: return "Cắn";
-                case MoveKind.Heavy: return "Húc";
-                case MoveKind.Dive: return "Bổ xuống";
-            }
             SkillSpec spec = move >= 0 && move < BattleSimulation.MoveCount ? _session.Sim.SpecOf(BattleSession.PlayerSide, (MoveKind)move) : null;
             return spec != null ? spec.Name : (MoveKind)move == MoveKind.Ultimate ? "Tuyệt chiêu" : "Chiêu hệ";
         }

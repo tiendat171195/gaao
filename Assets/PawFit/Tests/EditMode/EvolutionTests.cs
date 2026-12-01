@@ -27,6 +27,8 @@ namespace PawFit.Tests
             _cfg = GameConfig.CreateDefault();
             _pets = new PetService(_time, new SeededRandom(21), _save, _bus, _cfg);
             _pets.LoadOrCreate("Kem");
+            _pets.Current.Dna.Species = (int)Species.Cat;   // Phase 19: biến thể thường (không hệ cố định) — test luật "lớn theo hướng tập"
+            _pets.Current.Dna.Variant = 0;
             _health = new HealthService(_pets, _time, _cfg);
             _evo = new EvolutionService(_pets, _health, _time, _bus, _cfg);
         }

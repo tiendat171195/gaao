@@ -108,6 +108,13 @@ namespace PawFit.Pet
             PetDna dna = DnaGenerator.Random(rng, parent.Dna.Gen);
             var trait = (InheritedTrait)rng.Next(TraitCount);
             CopyTrait(parent.Dna, dna, trait);
+            var sub = new SeededRandom(DnaGenerator.Mix(dna) ^ DnaGenerator.StableHash(parent.Id), 91UL);   // không ăn thêm số của rng
+            if (sub.Next(2) == 0)   // Phase 19: nửa số trứng cùng loài với bé cũ (biến thể bốc lại trong loài)
+            {
+                var line = (Species)parent.Dna.Species;
+                dna.Species = (int)line;
+                dna.Variant = SpeciesCatalog.RollVariant(line, sub);
+            }
             return new EggData
             {
                 Dna = dna,

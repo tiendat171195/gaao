@@ -244,13 +244,15 @@ namespace PawFit.Battle
 
         /// <summary>
         /// Bộ chiêu của bé (Phase 11): hệ = dạng Adult đã chốt, trước Adult = dạng đang nghiêng tới (đổi theo cách chăm / tập);
-        /// chiêu mở theo giai đoạn tiến hóa.
+        /// chiêu mở theo giai đoạn tiến hóa. Phase 19: + loài / biến thể từ DNA của bé (cách đánh, hệ số chỉ số, thủ riêng).
         /// </summary>
         public static BattleKit KitOf(EvolutionService evo)
         {
             if (evo == null) return BattleKit.Classic;
             BattleKit kit = BattleKit.For((int)evo.Stage, (int)(evo.Stage >= EvolutionStage.Adult ? evo.Form : evo.LeaningForm));
-            return DebugElement.HasValue ? new BattleKit(DebugElement.Value, kit.Stage) : kit;
+            PetDna dna = evo.Dna;
+            if (dna != null) kit = kit.WithSpecies(dna.Species, dna.Variant);
+            return DebugElement.HasValue ? kit.WithElement(DebugElement.Value) : kit;
         }
 
         /// <summary>

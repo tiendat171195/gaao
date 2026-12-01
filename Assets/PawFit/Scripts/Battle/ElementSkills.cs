@@ -1,4 +1,5 @@
 using System;
+using PawFit.Pet;
 
 namespace PawFit.Battle
 {
@@ -6,32 +7,59 @@ namespace PawFit.Battle
     public enum BattleElement { None = 0, Fire = 1, Water = 2, Light = 3, Steel = 4, Shadow = 5 }
 
     /// <summary>
-    /// Bộ chiêu 1 bên mang vào trận: hệ + giai đoạn tiến hóa (0 Baby … 4 Ultimate). Chiêu mở dần theo tiến hóa (Phase 11, Phase 16):
+    /// Bộ chiêu 1 bên mang vào trận: hệ + giai đoạn tiến hóa (0 Baby … 4 Ultimate) + loài (Phase 19). Chiêu mở dần theo tiến hóa (Phase 11, Phase 16):
     ///  * Baby: chỉ cắn (chạm), húc (giữ rồi thả), nhảy + bổ xuống, né, đỡ;
     ///  * Child: mở chiêu hệ 1 (vd Lửa: Cầu lửa, vẽ dấu ∧);
     ///  * Teen: chiêu hệ 2 (vd Lửa: Lốc lửa, vẽ xoắn ốc) + thế đỡ thành thế thủ hệ (vd Thép: giáp thép mọc trên thân);
     ///  * Adult: chiêu hệ 3 (vd Lửa: Phun lửa, vẽ chữ W) + Tuyệt chiêu hệ (cần đầy Nộ, vd Lửa: Thiên thạch, vẽ ngôi sao);
     ///  * Ultimate: Tuyệt chiêu lên cấp 2.
     /// Mỗi chiêu 1 hình vẽ riêng theo hệ (<see cref="SkillGestures"/>).
-    /// Battle không phụ thuộc Pet: giai đoạn / hệ truyền bằng số (máy chủ dựng được từ NetPlayer.Stage / Form).
+    /// Phase 19: loài (số của PawFit.Pet.Species, −1 = không theo loài = luật cũ) + biến thể quyết định hệ số chỉ số,
+    /// tên + kiểu đòn cơ bản (cào / mổ / cắn / quất đuôi...), đòn nhiều nhát, độc / chảy máu, choáng, thủ riêng (xem <see cref="SpeciesCatalog"/>).
+    /// Máy chủ dựng được bộ chiêu từ đúng các số gửi trong NetPlayer (Stage / Form / DnaCode).
     /// </summary>
     public readonly struct BattleKit : IEquatable<BattleKit>
     {
         public readonly BattleElement Element;
         public readonly int Stage;
 
-        public BattleKit(BattleElement element, int stage)
+        /// <summary>Loài (−1 = không theo loài) + biến thể của loài.</summary>
+        public readonly int Species, Variant;
+
+        public BattleKit(BattleElement element, int stage) : this(element, stage, -1, 0)
+        {
+        }
+
+        public BattleKit(BattleElement element, int stage, int species, int variant)
         {
             Element = element;
             Stage = stage < 0 ? 0 : stage > 4 ? 4 : stage;
+            Species = SpeciesCatalog.IsKnown(species) ? species : -1;
+            Variant = Species >= 0 && variant > 0 ? variant : 0;
         }
 
         /// <summary>Từ số giai đoạn (EvolutionStage) + số dạng (AdultForm; trước Adult là dạng đang nghiêng).</summary>
         public static BattleKit For(int stage, int form) =>
             new BattleKit(form >= 1 && form <= 5 ? (BattleElement)form : BattleElement.None, stage);
 
+        /// <summary>Phase 19: thêm loài + biến thể đọc từ mã DNA (mã trống / hỏng = không theo loài).</summary>
+        public static BattleKit For(int stage, int form, string dnaCode)
+        {
+            BattleKit k = For(stage, form);
+            return !string.IsNullOrEmpty(dnaCode) && DnaCodec.TryDecode(dnaCode, out PetDna dna) ? k.WithSpecies(dna.Species, dna.Variant) : k;
+        }
+
+        public BattleKit WithSpecies(int species, int variant) => new BattleKit(Element, Stage, species, variant);
+
+        public BattleKit WithElement(BattleElement element) => new BattleKit(element, Stage, Species, Variant);
+
         /// <summary>Không hệ, mở hết (luật cũ trước Phase 11 — test, hình nộm đời cũ).</summary>
         public static readonly BattleKit Classic = new BattleKit(BattleElement.None, 4);
+
+        public bool HasSpecies => Species >= 0;
+
+        /// <summary>Loài của bộ chiêu (không theo loài thì null).</summary>
+        public SpeciesDef SpeciesDef => HasSpecies ? SpeciesCatalog.Get((PawFit.Pet.Species)Species) : null;
 
         public bool HasSpecial => Stage >= 1;
         public int SpecialLevel => Stage >= 3 ? 2 : Stage >= 1 ? 1 : 0;
@@ -43,10 +71,10 @@ namespace PawFit.Battle
         public bool HasUltimate => Stage >= 3;
         public int UltimateLevel => Stage >= 4 ? 2 : Stage >= 3 ? 1 : 0;
 
-        public bool Equals(BattleKit o) => o.Element == Element && o.Stage == Stage;
+        public bool Equals(BattleKit o) => o.Element == Element && o.Stage == Stage && o.Species == Species && o.Variant == Variant;
         public override bool Equals(object obj) => obj is BattleKit k && Equals(k);
-        public override int GetHashCode() => (int)Element * 8 + Stage;
-        public override string ToString() => Element + "/" + Stage;
+        public override int GetHashCode() => (((int)Element * 8 + Stage) * 64 + Species + 1) * 16 + Variant;
+        public override string ToString() => Element + "/" + Stage + (HasSpecies ? "/" + (PawFit.Pet.Species)Species + ":" + Variant : "");
     }
 
     /// <summary>1 chiêu đánh: thời gian lấy đà, sức mỗi đòn, số đòn, và tác dụng kèm theo. Chỉ là số, không có trạng thái.</summary>

@@ -1,0 +1,843 @@
+using System;
+using System.Collections.Generic;
+using PawFit.Core.Unity;
+using UnityEngine;
+
+namespace PawFit.Pet.View
+{
+    /// <summary>
+    /// Thú theo loài (Phase 19) qua IPetAvatar: dựng từ bản vẽ kỹ thuật (hoặc model ngoài đúng tên xương), chuyển động bằng code
+    /// THEO LOÀI:
+    ///  * di chuyển: đi 4 chân (mèo, chó, hổ, cáo), lắc lư nặng nề (gấu), nhảy cóc (thỏ), lạch bạch + gật cổ (gà), bay lượn vỗ cánh
+    ///    (chim, đại bàng, rồng — đứng yên lâu thì đáp xuống), trườn uốn sóng (rắn), bò chậm thò đầu (rùa);
+    ///  * ăn theo kiểu ăn (nhai, liếm, gặm, mổ, nuốt chửng, xé), ngủ theo dáng thân (nằm co, rúc đầu, cuộn tròn, rụt vào mai);
+    ///  * tập tính lúc rảnh theo loài (liếm lông, vươn vai, đào đất, hú, mổ đất, rỉa lông, gáy, xòe cánh, thè lưỡi, cuộn mình, rụt cổ...);
+    ///  * chớp mắt, tai cụp khi buồn, vẫy đuôi khi được vuốt ve, nhìn theo điểm, run khi ốm, bẩn / nhợt màu lông.
+    /// Đổi giai đoạn tiến hóa / dạng thì dựng lại bản vẽ (tỉ lệ bé - lớn khác nhau) và phóng to dần. Mặt thú nhìn về +Z.
+    /// </summary>
+    public sealed class SpeciesAvatar : MonoBehaviour, IPetAvatar
+    {
+        /// <summary>DEV: tắt để luôn dùng model dựng từ bản vẽ (so với model ngoài).</summary>
+        public static bool UseExternalModels = true;
+
+        private const float GrowthPerSecond = 0.35f;
+        private const float HoverHeight = 0.32f;
+
+        private PetDna _dna;
+        private SpeciesDef _def;
+        private SpeciesBlueprint _bp;
+        private SpeciesModel.Built _built;
+        private Transform _visual, _headAnchor;
+        private EvolutionStage _stage = EvolutionStage.Baby;
+        private AdultForm _form;
+        private bool _growthSet;
+        private float _scaleShown = -1f;
+        private System.Random _rnd = new System.Random(1);
+
+        // ---- xương (null = model không có xương đó: phần chuyển động đó bỏ qua) ----
+        private J _body, _chest, _shell;
+        private readonly List<J> _necks = new List<J>(), _heads = new List<J>(), _jaws = new List<J>(), _eyes = new List<J>();
+        private readonly List<J> _ears = new List<J>(), _tail = new List<J>(), _spine = new List<J>();
+        private readonly List<float> _earSide = new List<float>();
+        private readonly List<int> _tailIndex = new List<int>();
+        private J[] _legs = new J[0], _lowers = new J[0];
+        private J _wingL, _wingR, _tipL, _tipR;
+        private float _legTop = 0.3f;
+
+        // ---- trạng thái hoạt cảnh ----
+        private AvatarPose _pose;
+        private AvatarLook _look = AvatarLook.Normal;
+        private Vector3? _lookAt;
+        private float _speed, _phase, _moveBlend, _sleepBlend, _hover, _idleClock, _nextAct = 6f;
+        private float _lookYaw, _lookPitch, _appliedDirt = -1f, _appliedPale = -1f;
+        private float _hopT = -1f, _eatT = -1f, _batheT = -1f, _refuseT = -1f, _cryT = -1f, _yawnT = -1f, _trickT = -1f, _trainT = -1f, _trainSeconds = 4f;
+        private float _actT = -1f, _actSeconds = 2.5f;
+        private IdleAct _act;
+        private TrickKind _trick;
+        private float _petted, _pettedTarget;
+        private Vector3 _perch, _perchGoal;
+        private float _blinkTimer = 2f, _blinkT = -1f, _earFlickTimer = 4f, _earFlickT = -1f;
+        private int _earFlickIndex;
+
+        /// <summary>Dựng được chưa (false = PetAvatarFactory dùng thú tạm).</summary>
+        public bool IsBuilt => _built != null;
+
+        /// <summary>Bản vẽ đang dùng (bảng DEV, giáp bám người / hiệu ứng trong trận).</summary>
+        public SpeciesBlueprint Blueprint => _bp;
+
+        /// <summary>Xương theo tên chuẩn (giáp bám người, hiệu ứng trên thân, đòn đánh có tay chân — Phase 19.5).</summary>
+        public Transform Bone(string name) => _built?.Bone(name);
+
+        public SpeciesDef Species => _def;
+
+        public Vector3 MouthPosition
+        {
+            get
+            {
+                Transform m = Bone(SpeciesBones.SocketMouth);
+                if (m != null) return m.position;
+                Transform h = Bone(SpeciesBones.Head);
+                return h != null ? h.TransformPoint(new Vector3(0f, -0.05f, 0.25f)) : transform.position + Vector3.up * 0.5f;
+            }
+        }
+
+        public Vector3 HeadTop
+        {
+            get
+            {
+                Transform t = Bone(SpeciesBones.SocketHeadTop);
+                return t != null ? t.position + Vector3.up * 0.06f : transform.position + Vector3.up * 1f;
+            }
+        }
+
+        public Transform HeadAnchor => _headAnchor;
+        public float HeadRadius { get; private set; } = 0.2f;
+
+        // ------------------------------------------------------------------ dựng
+
+        public void Build(PetDna dna)
+        {
+            _dna = dna ?? new PetDna();
+            _def = SpeciesCatalog.Of(_dna);
+            _rnd = new System.Random((int)(DnaGenerator.Mix(_dna) & 0x7FFFFFFF));
+            Rebuild(_stage, _form);
+        }
+
+        private void Rebuild(EvolutionStage stage, AdultForm form)
+        {
+            _stage = stage;
+            _form = form;
+            _bp = BlueprintBuilder.For(_dna, stage, form);
+            ClearBuilt();
+            _visual = Prim.Group(transform, "Visual");
+            _built = UseExternalModels ? SpeciesModel.LoadExternal(_bp, _visual) : null;
+            if (_built == null) _built = SpeciesModel.Build(_bp, _visual);
+            CacheJoints();
+            if (_scaleShown < 0f) _scaleShown = _bp.Scale;
+            _visual.localScale = Vector3.one * _scaleShown;
+            _appliedDirt = _appliedPale = -1f;
+        }
+
+        private void CacheJoints()
+        {
+            J Get(string n)
+            {
+                Transform t = _built.Bone(n);
+                return t != null ? new J(t) : null;
+            }
+            _body = Get(SpeciesBones.Body);
+            _chest = Get(SpeciesBones.Chest);
+            _shell = Get(SpeciesBones.Shell);
+            _necks.Clear();
+            _heads.Clear();
+            _jaws.Clear();
+            _eyes.Clear();
+            _ears.Clear();
+            _earSide.Clear();
+            for (int n = 1; n <= 3; n++)
+            {
+                J head = Get(SpeciesBones.HeadN(n));
+                if (head == null) break;
+                _heads.Add(head);
+                _necks.Add(Get(SpeciesBones.NeckN(n)));
+                _jaws.Add(Get(SpeciesBones.JawN(n)));
+                string sfx = n == 1 ? "" : "_" + n;
+                foreach (string eye in new[] { SpeciesBones.EyeL + sfx, SpeciesBones.EyeR + sfx })
+                {
+                    J e = Get(eye);
+                    if (e != null) _eyes.Add(e);
+                }
+                J el = Get(SpeciesBones.EarL + sfx), er = Get(SpeciesBones.EarR + sfx);
+                if (el != null) { _ears.Add(el); _earSide.Add(-1f); }
+                if (er != null) { _ears.Add(er); _earSide.Add(1f); }
+            }
+            bool bird = _bp.Plan == BodyPlan.Flyer || _bp.Plan == BodyPlan.GroundBird;
+            string[] legNames = bird ? new[] { SpeciesBones.LegL, SpeciesBones.LegR }
+                                     : new[] { SpeciesBones.LegFL, SpeciesBones.LegFR, SpeciesBones.LegBL, SpeciesBones.LegBR };
+            var legs = new List<J>();
+            var lowers = new List<J>();
+            foreach (string l in legNames)
+            {
+                J leg = Get(l);
+                if (leg == null) continue;
+                legs.Add(leg);
+                lowers.Add(Get(SpeciesBones.Lower(l)));
+            }
+            _legs = legs.ToArray();
+            _lowers = lowers.ToArray();
+            _wingL = Get(SpeciesBones.WingL);
+            _wingR = Get(SpeciesBones.WingR);
+            _tipL = Get(SpeciesBones.Tip(SpeciesBones.WingL));
+            _tipR = Get(SpeciesBones.Tip(SpeciesBones.WingR));
+            _tail.Clear();
+            _tailIndex.Clear();
+            _spine.Clear();
+            foreach (KeyValuePair<string, Transform> kv in _built.Bones)
+            {
+                string n = kv.Key;
+                if (n.StartsWith(SpeciesBones.Tail + "_", StringComparison.Ordinal))
+                {
+                    string[] bits = n.Split('_');   // tail_2 hoặc tail_2_5 (nhiều đuôi)
+                    if (bits.Length >= 2 && int.TryParse(bits[1], out int idx))
+                    {
+                        _tail.Add(new J(kv.Value));
+                        _tailIndex.Add(idx);
+                    }
+                }
+                else if (n.StartsWith(SpeciesBones.Spine + "_", StringComparison.Ordinal)) _spine.Add(new J(kv.Value));
+            }
+            _spine.Sort((a, b) => string.CompareOrdinal(a.T.name, b.T.name));
+            _legTop = Mathf.Max(0.05f, legs.Count > 0 ? _bp.RestPosition(legNames[0]).Y : 0.12f);   // chiều cao hông (m, theo bản vẽ)
+            Transform headBone = _built.Bone(SpeciesBones.Head);
+            _headAnchor = headBone != null ? Prim.Group(headBone, "HeadAnchor", _built.HeadCenter) : null;
+            HeadRadius = _built.HeadRadius;
+        }
+
+        private void ClearBuilt()
+        {
+            if (_built != null)
+            {
+                foreach (Material m in _built.Owned)
+                    if (m != null) Destroy(m);
+                foreach (Mesh mesh in _built.Meshes)   // mesh tạo lúc chạy không tự mất theo GameObject
+                    if (mesh != null) Destroy(mesh);
+            }
+            _built = null;
+            if (_visual != null) Destroy(_visual.gameObject);
+            _visual = null;
+        }
+
+        private void OnDestroy() => ClearBuilt();
+
+        // ------------------------------------------------------------------ IPetAvatar
+
+        public void SetPose(AvatarPose pose) => _pose = pose;
+        public void SetMoveSpeed(float metersPerSecond) => _speed = metersPerSecond;
+        public void PlayHop() => _hopT = 0f;
+        public void PlayEat() => _eatT = 0f;
+        public void PlayBathe() => _batheT = 0f;
+        public void PlayRefuse() => _refuseT = 0f;
+        public void PlayCry() => _cryT = 0f;
+        public void PlayYawn() => _yawnT = 0f;
+        public void SetLook(AvatarLook look) => _look = look;
+        public void SetPetted(float amount) => _pettedTarget = Mathf.Clamp01(amount);
+        public void LookAt(Vector3? worldPoint) => _lookAt = worldPoint;
+
+        public void SetPerch(Vector3 localOffset)
+        {
+            if ((localOffset - _perchGoal).sqrMagnitude > 0.01f) _hopT = 0f;
+            _perchGoal = localOffset;
+        }
+
+        public void PlayTrain(float seconds)
+        {
+            _trainSeconds = Mathf.Max(0.5f, seconds);
+            _trainT = 0f;
+        }
+
+        public void PlayTrick(TrickKind kind)
+        {
+            _trick = kind;
+            _trickT = 0f;
+        }
+
+        /// <summary>Tập tính của loài (bảng DEV / bộ não của bé gọi được). Đang làm việc khác thì bỏ qua.</summary>
+        public void PlayIdle(IdleAct act, float seconds = 2.6f)
+        {
+            _act = act;
+            _actSeconds = Mathf.Max(0.8f, seconds);
+            _actT = 0f;
+        }
+
+        /// <summary>Giai đoạn đọc từ độ lớn tổng (Baby 0, Child ~0,18, Teen ~0,55, Adult 1); dạng = dạng nặng nhất. Đổi thì dựng lại bản vẽ.</summary>
+        public void SetGrowth(GrowthLook look)
+        {
+            float total = look.Total;
+            EvolutionStage st = look.Ultimate ? EvolutionStage.Ultimate : total >= 0.78f ? EvolutionStage.Adult : total >= 0.36f ? EvolutionStage.Teen
+                              : total >= 0.09f ? EvolutionStage.Child : EvolutionStage.Baby;
+            AdultForm f = AdultForm.None;
+            float best = 0.2f;
+            foreach (AdultForm k in new[] { AdultForm.Fire, AdultForm.Water, AdultForm.Light, AdultForm.Steel, AdultForm.Shadow })
+                if (look.Get(k) > best + 1e-4f)
+                {
+                    best = look.Get(k);
+                    f = k;
+                }
+            if (st < EvolutionStage.Adult) f = AdultForm.None;
+            if (_dna == null) return;
+            if (st != _stage || f != _form)
+            {
+                if (!_growthSet) _scaleShown = -1f;   // lần đầu: hiện đúng cỡ ngay (không "lớn dần" lúc mở game)
+                Rebuild(st, f);
+            }
+            _growthSet = true;
+        }
+
+        // ------------------------------------------------------------------ hoạt cảnh
+
+        /// <summary>Tư thế cộng dồn mỗi frame (độ / mét local của thú).</summary>
+        private struct Pose
+        {
+            public float HeadPitch, HeadYaw, HeadRoll, Jaw, BodyPitch, BodyRoll, Drop, FrontLeg, BackLeg, Scratch, Dig, TailWag, TailLift, Wing, Flap,
+                         Curl, Sway, Retract, EarBack, NeckForward;
+        }
+
+        private void Update()
+        {
+            if (_built == null || _visual == null) return;
+            float dt = Time.deltaTime, time = Time.time;
+            bool sleep = _pose == AvatarPose.Sleep;
+            Locomotion loco = _def.Move;
+            bool flyer = loco == Locomotion.Fly;
+            _sleepBlend = Mathf.MoveTowards(_sleepBlend, sleep ? 1f : 0f, dt * 1.4f);
+            _moveBlend = Mathf.MoveTowards(_moveBlend, Mathf.Clamp01(_speed / 1.3f), dt * 4f);
+            float rate = loco == Locomotion.Lumber ? 2f : loco == Locomotion.Crawl ? 1.4f : loco == Locomotion.Waddle ? 4.4f : loco == Locomotion.Hop ? 2.6f
+                       : loco == Locomotion.Slither ? 2.2f : flyer ? 3.2f : 3f;
+            _phase += dt * (rate + _speed * (loco == Locomotion.Crawl ? 1.5f : 4f)) * (0.3f + 0.7f * _moveBlend);
+            var p = new Pose();
+            float m = _moveBlend * (1f - _sleepBlend);
+
+            // ---- di chuyển theo loài ----
+            Vector3 pos = Vector3.zero;
+            float hopY = 0f;
+            switch (loco)
+            {
+                case Locomotion.Hop:   // thỏ: nhảy cóc 2 chân sau cùng lúc
+                {
+                    float c = Mathf.Sin(_phase * 2f);
+                    hopY = Mathf.Max(0f, c) * 0.12f * m;
+                    p.BodyPitch += -c * 8f * m;
+                    p.BackLeg += -Mathf.Max(0f, c) * 40f * m;
+                    p.FrontLeg += Mathf.Max(0f, c) * 25f * m;
+                    break;
+                }
+                case Locomotion.Waddle:   // gà: lạch bạch + gật cổ ra trước
+                    p.BodyRoll += Mathf.Sin(_phase) * 8f * m;
+                    p.NeckForward += Mathf.Sin(_phase * 2f) * 0.03f * m;
+                    hopY = Mathf.Abs(Mathf.Sin(_phase)) * 0.03f * m;
+                    break;
+                case Locomotion.Lumber:   // gấu: lắc lư nặng nề, đầu đung đưa thấp
+                    p.BodyRoll += Mathf.Sin(_phase) * 5f * m;
+                    p.HeadYaw += Mathf.Sin(_phase) * 6f * m;
+                    p.HeadPitch += 6f * m;
+                    hopY = Mathf.Abs(Mathf.Sin(_phase)) * 0.025f * m;
+                    break;
+                case Locomotion.Crawl:   // rùa: bò chậm, đầu thò ra thụt vào
+                    p.NeckForward += (0.02f + Mathf.Sin(_phase) * 0.02f) * m;
+                    break;
+                case Locomotion.Slither:   // rắn: cả thân uốn sóng (xem dưới)
+                    p.Sway += Mathf.Sin(_phase) * 6f * (0.3f + m);
+                    break;
+                case Locomotion.Fly:
+                    break;
+                default:   // đi 4 chân: nhún nhẹ theo bước
+                    hopY = Mathf.Abs(Mathf.Sin(_phase)) * 0.04f * m;
+                    break;
+            }
+
+            // bay: lượn lên khi đang đi / vừa đi, đứng yên lâu thì đáp xuống, ngủ thì đáp hẳn
+            if (m > 0.05f) _idleClock = 0f;
+            else _idleClock += dt;
+            float hoverGoal = flyer && !sleep && (m > 0.05f || _idleClock < 2.5f || _actT >= 0f && _act == IdleAct.SpreadWings) ? HoverHeight : 0f;
+            _hover = Mathf.MoveTowards(_hover, hoverGoal, dt * 0.7f);
+            float airborne = Mathf.Clamp01(_hover / HoverHeight);
+            if (flyer)
+            {
+                p.Wing = airborne;
+                p.Flap = airborne * Mathf.Sin(time * (_bp.Plan == BodyPlan.Dragon ? 6f : 13f)) * (_bp.Plan == BodyPlan.Dragon ? 28f : 55f);
+                hopY += airborne * Mathf.Sin(time * 3f) * 0.025f;
+                p.BodyPitch += airborne * 10f * m;   // chúi mũi về trước khi bay tới
+            }
+
+            // ---- việc đang làm ----
+            float hop = 0f, wiggle = 0f, punch = 0f;
+            Vector3 squash = Vector3.one;
+            if (_hopT >= 0f)
+            {
+                _hopT += dt / 0.45f;
+                float t = Mathf.Clamp01(_hopT);
+                hop = 4f * 0.28f * t * (1f - t);
+                float s = Mathf.Sin(t * Mathf.PI);
+                squash = new Vector3(1f - 0.06f * s, 1f + 0.1f * s, 1f - 0.06f * s);
+                p.Flap += s * 40f;
+                p.Wing = Mathf.Max(p.Wing, s);
+                if (_hopT >= 1f) _hopT = -1f;
+            }
+            if (_batheT >= 0f)   // tắm: lắc mình rũ nước
+            {
+                _batheT += dt / 2.4f;
+                wiggle = Mathf.Sin(_batheT * 45f) * 14f * (1f - _batheT);
+                p.Wing = Mathf.Max(p.Wing, 0.5f * (1f - _batheT));
+                if (_batheT >= 1f) _batheT = -1f;
+            }
+            if (_eatT >= 0f)
+            {
+                _eatT += dt / 1.6f;
+                Eat(Mathf.Clamp01(_eatT), ref p);
+                if (_eatT >= 1f) _eatT = -1f;
+            }
+            if (_refuseT >= 0f)   // lắc đầu từ chối
+            {
+                _refuseT += dt / 0.7f;
+                p.HeadYaw += Mathf.Sin(_refuseT * Mathf.PI * 6f) * 28f * (1f - _refuseT);
+                if (_refuseT >= 1f) _refuseT = -1f;
+            }
+            if (_cryT >= 0f)   // kêu: ngẩng đầu há miệng
+            {
+                _cryT += dt / 0.8f;
+                float s = Mathf.Sin(Mathf.Clamp01(_cryT) * Mathf.PI);
+                p.HeadPitch -= s * 25f;
+                p.Jaw += s * 25f;
+                if (_cryT >= 1f) _cryT = -1f;
+            }
+            if (_yawnT >= 0f)   // ngáp: ngửa đầu chậm, há to
+            {
+                _yawnT += dt / 1.3f;
+                float s = Mathf.Sin(Mathf.Clamp01(_yawnT) * Mathf.PI);
+                p.HeadPitch -= s * 18f;
+                p.Jaw += s * 32f;
+                if (_yawnT >= 1f) _yawnT = -1f;
+            }
+            if (_trainT >= 0f)   // tập: ra đòn nhanh vào hình nộm (cắn / cào / mổ theo loài)
+            {
+                _trainT += dt / _trainSeconds;
+                punch = Mathf.Max(0f, Mathf.Sin(_trainT * _trainSeconds * Mathf.PI * 2.2f));
+                p.HeadPitch += punch * 15f;
+                p.Jaw += punch * 20f;
+                p.FrontLeg -= punch * 45f;
+                p.Flap += punch * 30f;
+                if (_trainT >= 1f) _trainT = -1f;
+            }
+            // tập tính lúc rảnh theo loài
+            bool busy = _eatT >= 0f || _trickT >= 0f || _trainT >= 0f || _batheT >= 0f || _cryT >= 0f || _yawnT >= 0f;
+            if (_actT < 0f && !busy && !sleep && m < 0.05f && _def.Idles != null && _def.Idles.Length > 0 && (_nextAct -= dt) <= 0f)
+            {
+                PlayIdle(_def.Idles[_rnd.Next(_def.Idles.Length)], 2.2f + (float)_rnd.NextDouble() * 1.6f);
+                _nextAct = 6f + (float)_rnd.NextDouble() * 7f;
+            }
+            if (_actT >= 0f)
+            {
+                if (busy || sleep || m > 0.2f) _actT = -1f;
+                else
+                {
+                    _actT += dt / _actSeconds;
+                    Idle(_act, Mathf.Clamp01(_actT), ref p);
+                    if (_actT >= 1f) _actT = -1f;
+                }
+            }
+
+            // ngủ theo dáng thân
+            if (_sleepBlend > 0f) SleepPose(_sleepBlend, ref p);
+
+            // nhìn theo điểm
+            float targetYaw = 0f, targetPitch = 0f;
+            if (_lookAt.HasValue && _sleepBlend < 0.5f)
+            {
+                Vector3 local = transform.InverseTransformPoint(_lookAt.Value);
+                targetYaw = Mathf.Clamp(Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg, -60f, 60f);
+                targetPitch = Mathf.Clamp(-Mathf.Atan2(local.y - 0.6f, new Vector2(local.x, local.z).magnitude) * Mathf.Rad2Deg, -25f, 25f);
+            }
+            _lookYaw = Mathf.Lerp(_lookYaw, targetYaw, 1f - Mathf.Exp(-dt * 6f));
+            _lookPitch = Mathf.Lerp(_lookPitch, targetPitch, 1f - Mathf.Exp(-dt * 6f));
+            p.HeadYaw += _lookYaw;
+            p.HeadPitch += _lookPitch * 0.6f;
+
+            // trò (Phase 12.2) dùng chung TrickMotion
+            var trick = new TrickPose();
+            if (_trickT >= 0f)
+            {
+                _trickT += dt / TrickMotion.Seconds(_trick);
+                trick = TrickMotion.At(_trick, _trickT);
+                if (_trickT >= 1f) _trickT = -1f;
+                p.HeadPitch += trick.HeadPitch;
+                p.Jaw += trick.Mouth * 30f;
+                p.FrontLeg -= trick.FrontFold * 70f;
+                p.BackLeg += trick.BackFold * 70f;
+                p.Wing = Mathf.Max(p.Wing, Mathf.Abs(trick.Lift) > 0.05f ? 1f : 0f);
+            }
+
+            // vuốt ve: dụi đầu, lim dim, vẫy đuôi nhanh, tai thả lỏng
+            _petted = Mathf.MoveTowards(_petted, _pettedTarget, dt * 3f);
+            float nuzzle = Mathf.Sin(time * 1.6f) * 14f * _petted;
+            p.HeadRoll += nuzzle;
+            p.HeadPitch -= _petted * 6f;
+            p.EarBack += _petted * 0.5f;
+
+            // ---- áp vào thân ----
+            _perch = Vector3.MoveTowards(_perch, _perchGoal, dt * 2.2f);
+            float breathe = Mathf.Sin(time * (sleep ? 1.8f : 2.6f)) * (sleep ? 0.025f : 0.012f);
+            pos += new Vector3(0f, hopY + hop + _hover + p.Drop * _scaleShown, punch * 0.1f) + _perch;
+            float shiver = _look.Sick >= 0.5f ? Mathf.Sin(time * 55f) * 2.2f * _look.Sick : 0f;
+            Quaternion rot = Quaternion.Euler(0f, wiggle, shiver + nuzzle * 0.2f);
+            TrickMotion.Apply(trick, ref pos, ref rot);
+            _visual.localPosition = pos;
+            _visual.localRotation = rot;
+            float goal = _bp.Scale;
+            _scaleShown = Mathf.MoveTowards(_scaleShown, goal, dt * GrowthPerSecond);
+            _visual.localScale = Vector3.Scale(squash, new Vector3(1f, 1f + trick.Squash + breathe, 1f)) * _scaleShown;
+
+            _body?.Set(p.BodyPitch, 0f, p.BodyRoll);
+            _chest?.Set(p.BodyPitch * 0.5f, p.Sway * 0.5f, 0f);
+            ApplyLegs(m, loco, ref p);
+            ApplyHeads(time, ref p);
+            ApplyEyes(dt, sleep);
+            ApplyEars(dt, time, ref p);
+            ApplyTail(time, m, ref p);
+            ApplyWings(time, ref p);
+            ApplySpine(time, m, ref p);
+            ApplyFx(time);
+            ApplyTint();
+        }
+
+        private void ApplyLegs(float m, Locomotion loco, ref Pose p)
+        {
+            if (_legs.Length == 0) return;
+            float s = Mathf.Sin(_phase);
+            bool bird = _legs.Length == 2;
+            float amp = loco == Locomotion.Lumber ? 22f : loco == Locomotion.Crawl ? 18f : bird ? 30f : 28f;
+            float tuck = _hover > 0.02f ? Mathf.Clamp01(_hover / HoverHeight) : 0f;   // đang bay: co chân
+            for (int i = 0; i < _legs.Length; i++)
+            {
+                bool front = !bird && i < 2;
+                // đi chéo cặp (trước trái + sau phải); chim: 2 chân so le; thỏ: 2 chân sau cùng nhịp (đã cộng ở BackLeg)
+                float sign = bird ? (i == 0 ? 1f : -1f) : (i == 0 || i == 3 ? 1f : -1f);
+                float swing = loco == Locomotion.Hop || loco == Locomotion.Slither ? 0f : sign * s * amp * m;
+                float extra = front ? p.FrontLeg : p.BackLeg;
+                if (!front && i == 3) extra += p.Scratch;
+                if (front) extra += (i == 0 ? 1f : -1f) * p.Dig;
+                float pitch = swing + extra + (bird ? tuck * 55f : tuck * (front ? -35f : 35f));
+                _legs[i].Set(pitch, 0f, 0f);
+                J low = i < _lowers.Length ? _lowers[i] : null;
+                if (low != null)
+                {
+                    float bend = Mathf.Abs(Mathf.Min(0f, swing)) * 0.6f + (bird ? tuck * 40f : 0f) + Mathf.Abs(extra) * 0.4f;
+                    low.Set(front ? bend : -bend, 0f, 0f);
+                }
+            }
+        }
+
+        private void ApplyHeads(float time, ref Pose p)
+        {
+            for (int i = 0; i < _heads.Count; i++)
+            {
+                float own = _heads.Count > 1 ? Mathf.Sin(time * 1.3f + i * 2.1f) * 8f : 0f;   // nhiều đầu: mỗi đầu ngó 1 kiểu
+                _heads[i].Set(p.HeadPitch + own * 0.4f, p.HeadYaw + own, p.HeadRoll);
+                J neck = i < _necks.Count ? _necks[i] : null;
+                if (neck != null)
+                {
+                    neck.Set(p.HeadPitch * 0.25f, p.HeadYaw * 0.3f + p.Sway, 0f);
+                    neck.Move(new Vector3(0f, -p.Retract * 0.4f, p.NeckForward - p.Retract));
+                }
+                J jaw = i < _jaws.Count ? _jaws[i] : null;
+                jaw?.Set(Mathf.Clamp(p.Jaw, 0f, 40f), 0f, 0f);
+            }
+        }
+
+        private void ApplyEyes(float dt, bool sleep)
+        {
+            if (_eyes.Count == 0) return;
+            if (_blinkT < 0f && (_blinkTimer -= dt) <= 0f)
+            {
+                _blinkT = 0f;
+                _blinkTimer = 2f + (float)_rnd.NextDouble() * 3.5f;
+            }
+            float blink = 0f;
+            if (_blinkT >= 0f)
+            {
+                _blinkT += dt / 0.16f;
+                blink = Mathf.Sin(Mathf.Clamp01(_blinkT) * Mathf.PI);
+                if (_blinkT >= 1f) _blinkT = -1f;
+            }
+            float open = sleep ? 0f : Mathf.Clamp01(_look.EyeOpen) * (1f - 0.75f * _petted) * (1f - blink);
+            open = Mathf.Lerp(open, 0f, _sleepBlend);
+            var s = new Vector3(1f, Mathf.Lerp(0.12f, 1f, open), 1f);
+            foreach (J e in _eyes) e.T.localScale = s;
+        }
+
+        private void ApplyEars(float dt, float time, ref Pose p)
+        {
+            if (_ears.Count == 0) return;
+            if (_earFlickT < 0f && (_earFlickTimer -= dt) <= 0f)
+            {
+                _earFlickT = 0f;
+                _earFlickIndex = _rnd.Next(_ears.Count);
+                _earFlickTimer = 3f + (float)_rnd.NextDouble() * 5f;
+            }
+            float flick = 0f;
+            if (_earFlickT >= 0f)
+            {
+                _earFlickT += dt / 0.3f;
+                flick = Mathf.Sin(Mathf.Clamp01(_earFlickT) * Mathf.PI * 2f) * 18f;
+                if (_earFlickT >= 1f) _earFlickT = -1f;
+            }
+            float droop = Mathf.Clamp01(_look.Droop + p.EarBack * 0.6f + _sleepBlend * 0.5f);
+            for (int i = 0; i < _ears.Count; i++)
+            {
+                float side = _earSide[i];
+                float f = i == _earFlickIndex ? flick : 0f;
+                _ears[i].Set(-droop * 25f + Mathf.Sin(time * 2f + i) * 2f, 0f, -side * (droop * 28f + f));
+            }
+        }
+
+        private void ApplyTail(float time, float m, ref Pose p)
+        {
+            if (_tail.Count == 0) return;
+            float happy = 1f - _look.Droop;
+            float wagRate = 2.5f + 7f * _petted + p.TailWag * 6f;
+            float amp = (6f + 14f * _petted + 6f * m + p.TailWag * 20f) * (0.4f + 0.6f * happy) * (1f - 0.8f * _sleepBlend);
+            float lift = p.TailLift - _look.Droop * 18f - _sleepBlend * 10f;
+            for (int i = 0; i < _tail.Count; i++)
+            {
+                int idx = _tailIndex[i];
+                float wave = Mathf.Sin(time * wagRate - idx * 0.7f) * amp * (0.5f + idx * 0.25f);
+                _tail[i].Set(lift * (idx == 0 ? 1f : 0.4f), wave, 0f);
+            }
+        }
+
+        private void ApplyWings(float time, ref Pose p)
+        {
+            if (_wingL == null || _wingR == null) return;
+            bool dragon = _bp.Plan == BodyPlan.Dragon;
+            float spread = Mathf.Clamp01(p.Wing);
+            float flap = p.Flap;
+            if (dragon)   // cánh rồng lúc nghỉ đã giương: chỉ vỗ quanh tư thế nghỉ, ngủ thì khép xuống
+            {
+                float fold = _sleepBlend * 35f;
+                _wingL.Set(Quaternion.AngleAxis(-flap + fold, Vector3.forward));
+                _wingR.Set(Quaternion.AngleAxis(flap - fold, Vector3.forward));
+                return;
+            }
+            // chim: nghỉ = khép dọc thân; xòe = xoay ngang ra 2 bên rồi vỗ lên xuống
+            float yaw = 85f * spread;
+            _wingL.Set(Quaternion.AngleAxis(-flap * spread, Vector3.forward) * Quaternion.AngleAxis(yaw, Vector3.up));
+            _wingR.Set(Quaternion.AngleAxis(flap * spread, Vector3.forward) * Quaternion.AngleAxis(-yaw, Vector3.up));
+            float tip = Mathf.Sin(time * 13f + 0.6f) * 12f * spread;
+            _tipL?.Set(0f, 0f, -tip);
+            _tipR?.Set(0f, 0f, tip);
+        }
+
+        /// <summary>Rắn: sóng chạy dọc đốt sống (trườn), cuộn mình khi nghỉ / ngủ.</summary>
+        private void ApplySpine(float time, float m, ref Pose p)
+        {
+            if (_spine.Count == 0) return;
+            float amp = 6f + 16f * m;
+            for (int i = 0; i < _spine.Count; i++)
+            {
+                float wave = Mathf.Sin(_phase * 2f - i * 0.9f) * amp + Mathf.Sin(time * 0.8f + i) * 2f;
+                _spine[i].Set(0f, wave + p.Curl, 0f);
+            }
+        }
+
+        /// <summary>Lửa / sao / khói: phập phồng + xoay nhẹ (model ngoài có thể bỏ, game vẫn thêm hiệu ứng hạt ở Phase 19.5).</summary>
+        private void ApplyFx(float time)
+        {
+            for (int i = 0; i < _built.Fx.Count; i++)
+            {
+                Transform t = _built.Fx[i];
+                if (t == null) continue;
+                float k = 1f + Mathf.Sin(time * 9f + i * 1.7f) * 0.08f;
+                t.localScale = new Vector3(k, 1f + Mathf.Sin(time * 11f + i) * 0.12f, k);
+            }
+        }
+
+        /// <summary>Bẩn: lông xỉn màu; ốm: lông nhợt (pha xám). Chỉ đổi khi thay đổi đủ nhiều.</summary>
+        private void ApplyTint()
+        {
+            float dirt = Mathf.Clamp01(_look.Dirt), pale = Mathf.Clamp01(_look.Sick);
+            if (Mathf.Abs(dirt - _appliedDirt) < 0.02f && Mathf.Abs(pale - _appliedPale) < 0.02f) return;
+            _appliedDirt = dirt;
+            _appliedPale = pale;
+            var mud = new Color(0.45f, 0.36f, 0.27f);
+            for (int i = 0; i < _built.Tint.Count; i++)
+            {
+                Color c = Color.Lerp(_built.TintBase[i], mud, dirt * 0.45f);
+                float g = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
+                c = Color.Lerp(c, new Color(g, g, g), pale * 0.55f);
+                _built.Tint[i].color = c;
+            }
+        }
+
+        /// <summary>Ăn theo kiểu ăn của loài.</summary>
+        private void Eat(float t, ref Pose p)
+        {
+            float bell = Mathf.Sin(t * Mathf.PI);
+            switch (_def.Eat)
+            {
+                case EatStyle.Peck:   // mổ lia lịa
+                    p.HeadPitch += Mathf.Abs(Mathf.Sin(t * Mathf.PI * 7f)) * 45f * bell;
+                    p.NeckForward += bell * 0.04f;
+                    break;
+                case EatStyle.Lap:   // liếm: gật nhanh, há nhẹ
+                    p.HeadPitch += 30f * bell + Mathf.Sin(t * 60f) * 4f;
+                    p.Jaw += Mathf.Abs(Mathf.Sin(t * 30f)) * 10f * bell;
+                    break;
+                case EatStyle.Nibble:   // gặm: cúi, hàm rung nhanh
+                    p.HeadPitch += 25f * bell;
+                    p.Jaw += Mathf.Abs(Mathf.Sin(t * 45f)) * 8f * bell;
+                    break;
+                case EatStyle.Gulp:   // nuốt chửng: vươn cổ, há to rồi nuốt
+                    p.NeckForward += bell * 0.06f;
+                    p.Jaw += (t < 0.5f ? Mathf.Sin(t * 2f * Mathf.PI) : 0f) * 38f;
+                    p.HeadPitch += 15f * bell;
+                    break;
+                case EatStyle.Tear:   // xé: cúi rồi giật đầu lên
+                    p.HeadPitch += (Mathf.Sin(t * Mathf.PI * 4f) * 25f + 20f) * bell;
+                    p.Jaw += Mathf.Abs(Mathf.Sin(t * Mathf.PI * 4f)) * 22f * bell;
+                    break;
+                default:   // nhai
+                    p.HeadPitch += Mathf.Abs(Mathf.Sin(t * Mathf.PI * 4f)) * 28f;
+                    p.Jaw += Mathf.Abs(Mathf.Sin(t * Mathf.PI * 8f)) * 16f * bell;
+                    break;
+            }
+        }
+
+        /// <summary>Tập tính rảnh rỗi (t = 0..1 trong thời gian tập tính).</summary>
+        private void Idle(IdleAct act, float t, ref Pose p)
+        {
+            float bell = Mathf.Sin(t * Mathf.PI), osc = Mathf.Sin(t * Mathf.PI * 8f);
+            switch (act)
+            {
+                case IdleAct.Groom:   // liếm lông: quay đầu ra sau
+                    p.HeadYaw += 55f * bell;
+                    p.HeadPitch += 25f * bell + osc * 4f;
+                    p.Jaw += Mathf.Abs(osc) * 8f * bell;
+                    break;
+                case IdleAct.Stretch:   // vươn vai: duỗi chân trước, hạ ngực
+                    p.FrontLeg -= 45f * bell;
+                    p.BodyPitch += 12f * bell;
+                    p.Jaw += 12f * bell;
+                    break;
+                case IdleAct.TailFlick:
+                case IdleAct.TailSweep:
+                    p.TailWag += bell * (act == IdleAct.TailSweep ? 1.2f : 0.7f);
+                    p.TailLift += 10f * bell;
+                    break;
+                case IdleAct.Sniff:   // hít hít mặt đất
+                    p.HeadPitch += 30f * bell + osc * 3f;
+                    p.NeckForward += 0.03f * bell;
+                    break;
+                case IdleAct.Scratch:   // gãi bằng chân sau
+                    p.Scratch -= (40f + Mathf.Sin(t * 70f) * 18f) * bell;
+                    p.HeadRoll += 15f * bell;
+                    break;
+                case IdleAct.Dig:   // đào đất bằng 2 chân trước
+                    p.Dig += Mathf.Sin(t * 50f) * 30f * bell;
+                    p.HeadPitch += 22f * bell;
+                    break;
+                case IdleAct.Howl:   // hú / gầm
+                case IdleAct.Crow:   // gáy
+                case IdleAct.SmokePuff:   // rồng phả khói
+                    p.HeadPitch -= 38f * bell;
+                    p.Jaw += 30f * bell;
+                    if (act == IdleAct.Crow) p.Wing = Mathf.Max(p.Wing, 0.6f * bell);
+                    break;
+                case IdleAct.ThumpFoot:   // thỏ dậm chân
+                    p.BackLeg -= Mathf.Max(0f, osc) * 30f * bell;
+                    break;
+                case IdleAct.EarTwitch:
+                    p.EarBack += Mathf.Abs(osc) * bell;
+                    break;
+                case IdleAct.PeckGround:   // mổ đất
+                    p.HeadPitch += Mathf.Abs(Mathf.Sin(t * Mathf.PI * 6f)) * 45f * bell;
+                    break;
+                case IdleAct.Preen:   // rỉa lông cánh
+                    p.HeadYaw += 70f * bell;
+                    p.HeadPitch += 20f * bell + osc * 5f;
+                    p.Wing = Mathf.Max(p.Wing, 0.25f * bell);
+                    break;
+                case IdleAct.Sing:   // hót: nghiêng đầu, mỏ khép mở
+                    p.HeadRoll += Mathf.Sin(t * Mathf.PI * 2f) * 15f;
+                    p.Jaw += Mathf.Abs(Mathf.Sin(t * 26f)) * 14f * bell;
+                    p.HeadPitch -= 10f * bell;
+                    break;
+                case IdleAct.ScanAround:   // ngó quanh
+                case IdleAct.Pace:
+                    p.HeadYaw += Mathf.Sin(t * Mathf.PI * 2f) * 55f;
+                    break;
+                case IdleAct.SpreadWings:   // xòe cánh khoe
+                    p.Wing = Mathf.Max(p.Wing, bell);
+                    p.Flap += Mathf.Sin(t * 20f) * 20f * bell;
+                    break;
+                case IdleAct.TongueFlick:   // rắn thè lưỡi
+                    p.Jaw += Mathf.Max(0f, Mathf.Sin(t * Mathf.PI * 6f)) * 10f;
+                    p.HeadPitch -= 8f * bell;
+                    break;
+                case IdleAct.CoilRest:   // cuộn mình nghỉ
+                    p.Curl += 22f * bell;
+                    break;
+                case IdleAct.Sway:   // rắn đung đưa nửa thân trên
+                    p.Sway += Mathf.Sin(t * Mathf.PI * 3f) * 14f;
+                    break;
+                case IdleAct.Retract:   // rùa rụt cổ
+                    p.Retract += 0.12f * bell;
+                    break;
+                case IdleAct.Sunbathe:   // phơi nắng: nằm xuống, ngẩng mặt
+                    p.Drop -= _legTop * 0.5f * bell;
+                    p.HeadPitch -= 18f * bell;
+                    p.FrontLeg -= 50f * bell;
+                    p.BackLeg += 50f * bell;
+                    break;
+                case IdleAct.Sit:   // ngồi xuống
+                    p.BackLeg += 65f * bell;
+                    p.BodyPitch -= 22f * bell;
+                    p.Drop -= _legTop * 0.25f * bell;
+                    break;
+                case IdleAct.RollOver:   // lăn ra đất
+                    p.BodyRoll += 160f * bell;
+                    p.Drop -= _legTop * 0.6f * bell;
+                    break;
+            }
+        }
+
+        /// <summary>Ngủ theo dáng thân: nằm co (thú 4 chân), rúc đầu (chim), cuộn tròn (rắn), rụt vào mai (rùa).</summary>
+        private void SleepPose(float k, ref Pose p)
+        {
+            switch (_bp.Plan)
+            {
+                case BodyPlan.Serpent:
+                    p.Curl += 26f * k;
+                    p.HeadPitch += 30f * k;
+                    p.NeckForward -= 0.05f * k;
+                    break;
+                case BodyPlan.Shelled:
+                    p.Retract += 0.12f * k;
+                    p.Drop -= _legTop * 0.6f * k;
+                    p.FrontLeg -= 40f * k;
+                    p.BackLeg += 40f * k;
+                    break;
+                case BodyPlan.Flyer:
+                case BodyPlan.GroundBird:
+                    p.HeadPitch += 30f * k;
+                    p.HeadYaw += 35f * k;
+                    p.NeckForward -= 0.04f * k;
+                    p.Drop -= _legTop * 0.7f * k;
+                    break;
+                default:
+                    p.Drop -= _legTop * 0.8f * k;
+                    p.FrontLeg -= 70f * k;
+                    p.BackLeg += 70f * k;
+                    p.HeadPitch += 22f * k;
+                    break;
+            }
+        }
+
+        /// <summary>1 xương + tư thế nghỉ (vị trí / góc lúc dựng): hoạt cảnh = độ lệch so với tư thế nghỉ, xoay quanh trục của xương cha.</summary>
+        private sealed class J
+        {
+            public readonly Transform T;
+            private readonly Vector3 _pos;
+            private readonly Quaternion _rot;
+
+            public J(Transform t)
+            {
+                T = t;
+                _pos = t.localPosition;
+                _rot = t.localRotation;
+            }
+
+            public void Set(float pitch, float yaw, float roll) => T.localRotation = Quaternion.Euler(pitch, yaw, roll) * _rot;
+            public void Set(Quaternion delta) => T.localRotation = delta * _rot;
+            public void Move(Vector3 offset) => T.localPosition = _pos + offset;
+        }
+    }
+}
