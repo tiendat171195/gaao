@@ -36,15 +36,26 @@ namespace PawFit.Garden.View
         public static void ShowDrawPad(string title, string help, IList<Vector2> ghost01, Func<List<DrawSample>, DrawVerdict> judge,
                                        string[] buttons, Action<int> pressed)
         {
-            Close();
-            RectTransform root = Panel(Root, "DrawPad", new Color(0.05f, 0.05f, 0.08f, 0.93f));
-            Stretch(root);
-            Sfx.Play(SoundId.UiOpen, 0.3f);
-            Label(root, title, 56, FontStyle.Bold, Color.white, new Vector2(0f, 820f), new Vector2(1000f, 90f));
-            Label(root, help, 32, FontStyle.Normal, new Color(0.85f, 0.85f, 0.9f), new Vector2(0f, 715f), new Vector2(980f, 130f));
-            RectTransform pad = Panel(root, "Pad", new Color(1f, 1f, 1f, 0.04f));
-            Place(pad, new Vector2(0f, 170f), new Vector2(PadSize + 60f, PadSize + 60f));
-            pad.GetComponent<Image>().raycastTarget = false;
+            RectTransform area = Modal("DrawPad", false, 0.86f);
+            RectTransform root = Ui.Node(area, "Pad");
+            Ui.Stretch(root);
+            RectTransform head = Ui.Card(root, new Vector2(1000f, 250f), UiTheme.Paper, 44f, true, "Head");
+            head.anchorMin = head.anchorMax = head.pivot = new Vector2(0.5f, 1f);
+            head.anchoredPosition = new Vector2(0f, -30f);
+            Image badge = Ui.Rounded(head, UiTheme.Main(UiStyle.Grape), 40f, "Badge");
+            Ui.Place(badge.rectTransform, new Vector2(0f, 0.5f), new Vector2(84f, 0f), new Vector2(112f, 112f));
+            Image star = Ui.Icon(badge.rectTransform, UiIcon.Sparkle, Color.white, 70f);
+            Ui.Place(star.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(70f, 70f));
+            Text tt = Ui.Fit(Ui.Label(head, title, 48, UiTheme.Ink, TextAnchor.MiddleLeft, true), 26);
+            Ui.Stretch(tt.rectTransform, 168f, 132f, 30f, 22f);
+            Text th = Ui.Fit(Ui.Label(head, help, 29, UiTheme.InkSoft, TextAnchor.UpperLeft), 18);
+            Ui.Stretch(th.rectTransform, 168f, 18f, 30f, 118f);
+
+            Image padBack = Ui.Rounded(root, new Color(1f, 1f, 1f, 0.06f), 60f, "PadBack");
+            Ui.Place(padBack.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 150f), new Vector2(PadSize + 80f, PadSize + 80f));
+            Image padRing = Ui.Img(padBack.rectTransform, UiSprites.Ring(3), new Color(1f, 1f, 1f, 0.12f), "Ring");
+            Ui.Stretch(padRing.rectTransform, 30f, 30f, 30f, 30f);
+            RectTransform pad = padBack.rectTransform;
 
             // mẫu hình: chia đều nét thành PadDots chấm (chấm đầu to, xanh lá = chỗ bắt đầu)
             List<Vector2> path = Resample(ghost01, PadDots);
@@ -52,14 +63,17 @@ namespace PawFit.Garden.View
             for (int i = 0; i < path.Count; i++)
             {
                 bool first = i == 0;
-                Image d = Dot(pad, path[i], first ? 44f : 18f, first ? new Color(0.45f, 1f, 0.55f, 0.95f) : new Color(1f, 1f, 1f, 0.35f));
+                Image d = Dot(pad, path[i], first ? 46f : 18f, first ? new Color(0.45f, 1f, 0.55f, 0.95f) : new Color(1f, 1f, 1f, 0.35f));
                 ghost.Add(d.gameObject);
             }
             Image runner = Dot(pad, path.Count > 0 ? path[0] : Vector2.zero, 38f, new Color(1f, 0.88f, 0.35f, 0.95f));
             ghost.Add(runner.gameObject);
 
-            Text verdict = Label(root, "Vẽ thử đi!", 44, FontStyle.Bold, new Color(1f, 0.88f, 0.4f), new Vector2(0f, -330f), new Vector2(1000f, 110f));
-            Text count = Label(root, "", 32, FontStyle.Normal, new Color(0.78f, 0.78f, 0.84f), new Vector2(0f, -420f), new Vector2(1000f, 60f));
+            Text verdict = Ui.Fit(Ui.Label(root, "Vẽ thử đi!", 44, UiTheme.Gold, TextAnchor.MiddleCenter, true), 24);
+            Ui.Place(verdict.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -330f), new Vector2(1000f, 110f));
+            Ui.Outlined(verdict, new Color(0f, 0f, 0f, 0.35f), 2f);
+            Text count = Ui.Label(root, "", 32, new Color(0.85f, 0.85f, 0.92f));
+            Ui.Place(count.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -420f), new Vector2(1000f, 60f));
 
             // nút: Ẩn mẫu + nút của bên gọi, xếp 1 hàng dưới cùng
             int n = 1 + (buttons?.Length ?? 0);
@@ -69,19 +83,22 @@ namespace PawFit.Garden.View
             for (int i = 0; i < n; i++)
             {
                 int index = i - 1;
-                Color c = i == 0 ? new Color(0.62f, 0.45f, 0.8f) : i == n - 1 ? new Color(0.42f, 0.42f, 0.48f) : ChoiceColors[(i - 1) % ChoiceColors.Length];
-                Button b = Button(root, i == 0 ? "Ẩn mẫu" : buttons[index], c, new Vector2((i - (n - 1) * 0.5f) * (bw + 20f), -720f), new Vector2(bw, 110f), 34);
-                buttonRects.Add((RectTransform)b.transform);
+                UiStyle style = i == 0 ? UiStyle.Grape : i == n - 1 ? UiStyle.Light : UiTheme.Cycle[(i - 1) % UiTheme.Cycle.Length];
+                Button b = Ui.Button(root, i == 0 ? "Ẩn mẫu" : buttons[index], style, new Vector2(bw, 112f), i == 0 ? UiIcon.Eye : (UiIcon?)null, 34);
+                var br = (RectTransform)b.transform;
+                br.anchorMin = br.anchorMax = new Vector2(0.5f, 0f);
+                br.anchoredPosition = new Vector2((i - (n - 1) * 0.5f) * (bw + 20f), 120f);
+                buttonRects.Add(br);
                 if (i == 0)
                 {
-                    Text label = b.GetComponentInChildren<Text>();
+                    Button self0 = b;
                     b.onClick.AddListener(() =>
                     {
                         hidden = !hidden;   // đố: ẩn mẫu, tự vẽ theo trí nhớ
                         foreach (GameObject g in ghost) g.SetActive(!hidden);
-                        label.text = hidden ? "Hiện mẫu" : "Ẩn mẫu";
+                        Ui.SetLabel(self0, hidden ? "Hiện mẫu" : "Ẩn mẫu");
                         verdict.text = hidden ? "Nhớ hình chưa? Vẽ lại không nhìn mẫu nhé" : "Vẽ theo mẫu";
-                        verdict.color = new Color(1f, 0.88f, 0.4f);
+                        verdict.color = UiTheme.Gold;
                     });
                 }
                 else b.onClick.AddListener(() => pressed?.Invoke(index));
@@ -93,9 +110,9 @@ namespace PawFit.Garden.View
             var trail = new List<(Image img, float t)>();
             bool tracking = false;
             Vector2 lastDot = Vector2.zero;
-            GameObject self = root.gameObject;
+            GameObject self = _open;
             float clock = 0f;
-            self.AddComponent<UiTicker>().Tick = () =>
+            root.gameObject.AddComponent<UiTicker>().Tick = () =>
             {
                 if (_open != self) return;
                 float dt = Time.unscaledDeltaTime;
@@ -136,9 +153,10 @@ namespace PawFit.Garden.View
                         samples.Add(new DrawSample { Pos = s.Position, Time = s.Time });
                         if ((s.Position - lastDot).sqrMagnitude < 100f) break;   // mỗi ~10 điểm ảnh 1 chấm vết
                         lastDot = s.Position;
-                        Image dot = Dot(root, Vector2.zero, 24f, new Color(1f, 1f, 1f, 0.85f));
+                        Image dot = Dot(Root, Vector2.zero, 26f, new Color(1f, 1f, 1f, 0.9f));
                         dot.rectTransform.anchorMin = dot.rectTransform.anchorMax = Vector2.zero;
                         dot.rectTransform.anchoredPosition = s.Position * k;
+                        dot.transform.SetParent(root, true);
                         trail.Add((dot, 1.2f));
                         break;
                     case PointerPhase.Ended:
@@ -148,7 +166,7 @@ namespace PawFit.Garden.View
                         if (samples.Count < 2 || judge == null) break;
                         DrawVerdict v = judge(samples);
                         verdict.text = v.Text ?? "";
-                        verdict.color = v.Ok ? new Color(1f, 0.85f, 0.35f) : new Color(1f, 0.55f, 0.5f);
+                        verdict.color = v.Ok ? UiTheme.Gold : new Color(1f, 0.6f, 0.55f);
                         count.text = v.Count ?? "";
                         Color tint = v.Ok ? new Color(1f, 0.85f, 0.3f, 0.95f) : new Color(1f, 0.35f, 0.3f, 0.95f);
                         for (int i = 0; i < trail.Count; i++)
@@ -160,7 +178,6 @@ namespace PawFit.Garden.View
                         break;
                 }
             };
-            _open = self;
         }
 
         /// <summary>Chia đều đường gấp khúc (khung 0..1, y hướng lên) thành `count` điểm, đổi ra tọa độ trong khung mẫu.</summary>
@@ -191,11 +208,8 @@ namespace PawFit.Garden.View
 
         private static Image Dot(Transform parent, Vector2 pos, float size, Color color)
         {
-            RectTransform rt = Panel(parent, "Dot", color);
-            Place(rt, pos, new Vector2(size, size));
-            Image img = rt.GetComponent<Image>();
-            img.sprite = UiSprites.Dot();
-            img.raycastTarget = false;
+            Image img = Ui.Img(parent, UiSprites.Dot(), color, "Dot");
+            Ui.Place(img.rectTransform, new Vector2(0.5f, 0.5f), pos, new Vector2(size, size));
             return img;
         }
     }

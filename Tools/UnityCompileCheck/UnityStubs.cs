@@ -58,6 +58,7 @@ namespace UnityEngine
     public sealed class Sprite : Object
     {
         public static Sprite Create(Texture2D texture, Rect rect, Vector2 pivot) => null;
+        public static Sprite Create(Texture2D texture, Rect rect, Vector2 pivot, float pixelsPerUnit, uint extrude, SpriteMeshType meshType, Vector4 border) => null;
     }
 
     public static class ImageConversion
@@ -104,6 +105,15 @@ namespace UnityEngine
 
     public enum PrimitiveType { Sphere, Capsule, Cylinder, Cube, Plane, Quad }
 
+    public enum SpriteMeshType { FullRect = 0, Tight = 1 }
+
+    public struct Vector4
+    {
+        public float x, y, z, w;
+        public Vector4(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; }
+        public static Vector4 zero => default;
+    }
+
     public class Transform : Component, System.Collections.IEnumerable
     {
         public System.Collections.IEnumerator GetEnumerator() => null;
@@ -126,8 +136,10 @@ namespace UnityEngine
         public Quaternion rotation { get; set; }
         public Quaternion localRotation { get; set; }
         public Vector3 localScale { get; set; }
+        public Vector3 localEulerAngles { get; set; }
         public void SetParent(Transform parent, bool worldPositionStays) { }
         public void SetAsLastSibling() { }
+        public void SetAsFirstSibling() { }
         public Transform Find(string n) => null;
         public void SetPositionAndRotation(Vector3 position, Quaternion rotation) { }
         public Vector3 TransformPoint(Vector3 position) => position;
@@ -244,6 +256,7 @@ namespace UnityEngine
         public static float LerpAngle(float a, float b, float t) => a;
         public static float DeltaAngle(float current, float target) => 0f;
         public static int RoundToInt(float f) => 0;
+        public static float Round(float f) => 0f;
     }
 
     public class Material : Object
@@ -331,6 +344,7 @@ namespace UnityEngine
     public static class RectTransformUtility
     {
         public static bool RectangleContainsScreenPoint(RectTransform rect, Vector2 screenPoint, Camera cam) => false;
+        public static Vector2 WorldToScreenPoint(Camera cam, Vector3 worldPoint) => default;
     }
 
     public class RectTransform : Transform
@@ -342,6 +356,7 @@ namespace UnityEngine
         public Vector2 sizeDelta { get; set; }
         public Vector2 offsetMin { get; set; }
         public Vector2 offsetMax { get; set; }
+        public Rect rect => default;
     }
 
     public sealed class TextAsset : Object { public string text => ""; }
@@ -387,6 +402,7 @@ namespace UnityEngine
         public float x, y, width, height;
         public Rect(float x, float y, float width, float height) { this.x = x; this.y = y; this.width = width; this.height = height; }
         public bool Contains(Vector2 point) => false;
+        public Vector2 size => default;
     }
 
     public struct Matrix4x4 { public static Matrix4x4 Scale(Vector3 vector) => default; }
@@ -477,6 +493,7 @@ namespace UnityEngine
         public static float dpi => 0f;
         public static int width => 1080;
         public static int height => 1920;
+        public static Rect safeArea => new Rect(0f, 0f, 1080f, 1920f);
         public static ScreenOrientation orientation { get; set; }
     }
 
@@ -709,7 +726,25 @@ namespace UnityEngine.Events
 
 namespace UnityEngine.EventSystems
 {
-    public sealed class EventSystem : Behaviour { public static EventSystem current => null; }
+    public sealed class EventSystem : Behaviour
+    {
+        public static EventSystem current => null;
+        public void RaycastAll(PointerEventData eventData, System.Collections.Generic.List<RaycastResult> raycastResults) { }
+    }
+
+    public struct RaycastResult { public GameObject gameObject { get; set; } }
+
+    public interface IEventSystemHandler { }
+    public interface IPointerDownHandler : IEventSystemHandler { void OnPointerDown(PointerEventData eventData); }
+    public interface IPointerUpHandler : IEventSystemHandler { void OnPointerUp(PointerEventData eventData); }
+    public interface IPointerExitHandler : IEventSystemHandler { void OnPointerExit(PointerEventData eventData); }
+    public interface IPointerClickHandler : IEventSystemHandler { void OnPointerClick(PointerEventData eventData); }
+    public class BaseEventData { }
+    public class PointerEventData : BaseEventData
+    {
+        public PointerEventData(EventSystem eventSystem) { }
+        public Vector2 position { get; set; }
+    }
 
     public sealed class StandaloneInputModule : Behaviour { }
 }
@@ -727,9 +762,32 @@ namespace UnityEngine.UI
 
     public class MaskableGraphic : Graphic { }
 
-    public sealed class Image : MaskableGraphic { public UnityEngine.Sprite sprite { get; set; } }
+    public sealed class Image : MaskableGraphic
+    {
+        public enum Type { Simple = 0, Sliced = 1, Tiled = 2, Filled = 3 }
+        public enum FillMethod { Horizontal = 0, Vertical = 1, Radial90 = 2, Radial180 = 3, Radial360 = 4 }
+        public UnityEngine.Sprite sprite { get; set; }
+        public Type type { get; set; }
+        public float pixelsPerUnitMultiplier { get; set; }
+        public bool preserveAspect { get; set; }
+        public FillMethod fillMethod { get; set; }
+        public float fillAmount { get; set; }
+        public int fillOrigin { get; set; }
+        public bool fillClockwise { get; set; }
+    }
+
+    public abstract class BaseMeshEffect : Behaviour { }
+    public class Shadow : BaseMeshEffect
+    {
+        public Color effectColor { get; set; }
+        public Vector2 effectDistance { get; set; }
+        public bool useGraphicAlpha { get; set; }
+    }
+    public class Outline : Shadow { }
 
     public sealed class RawImage : MaskableGraphic { public UnityEngine.Texture texture { get; set; } }
+
+    public class Mask : Behaviour { public bool showMaskGraphic { get; set; } }
 
     public enum HorizontalWrapMode { Wrap, Overflow }
 
@@ -751,7 +809,13 @@ namespace UnityEngine.UI
         public int resizeTextMaxSize { get; set; }
     }
 
-    public class Selectable : Behaviour { public Graphic targetGraphic { get; set; } public bool interactable { get; set; } }
+    public class Selectable : Behaviour
+    {
+        public enum Transition { None = 0, ColorTint = 1, SpriteSwap = 2, Animation = 3 }
+        public Graphic targetGraphic { get; set; }
+        public bool interactable { get; set; }
+        public Transition transition { get; set; }
+    }
 
     public sealed class Button : Selectable
     {

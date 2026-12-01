@@ -202,14 +202,14 @@ namespace PawFit.Garden.View
             return true;
         }
 
-        /// <summary>Chữ 3D (TextMesh, font có sẵn của Unity — có dấu tiếng Việt). `height` = chiều cao chữ (mét).</summary>
+        /// <summary>Chữ 3D (TextMesh, font tròn của game — đủ dấu tiếng Việt; thiếu thì dùng font có sẵn của Unity). `height` = chiều cao chữ (mét).</summary>
         public static TextMesh Text3D(Transform parent, Vector3 localPos, string text, float height, Color color, FontStyle style)
         {
             var go = new GameObject("Text");
             go.transform.SetParent(parent, false);
             go.transform.localPosition = localPos;
             var tm = go.AddComponent<TextMesh>();
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Font font = UiTheme.Title;
             if (font != null)
             {
                 tm.font = font;

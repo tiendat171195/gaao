@@ -28,32 +28,30 @@ namespace PawFit.Battle.View
     }
 
     /// <summary>
-    /// Giao diện màn đấu MÀN DỌC (Phase 16.2, uGUI dựng bằng code). Trên cùng: tên + máu + Nộ của đối thủ, đồng hồ số, nút Bỏ cuộc.
-    /// Dưới cùng: tên + máu + Nộ + vạch hồi chiêu của bé, combo, nút Bé tự đánh. Giữa: chữ to (VS, Tuyệt chiêu), băng chữ đòn có tên,
-    /// gợi ý. Vết ngón tay (đổi màu báo nhận / sai), vòng gồng lực quanh ngón tay khi giữ. Sân tập: bài đang học + 10 chấm +
-    /// bóng mờ cách làm (chạm, giữ, vuốt, nhảy rồi bổ xuống, vẽ hình). Thẻ kết quả cuối trận.
+    /// Giao diện màn đấu MÀN DỌC (Phase 16.2; Phase 18 làm lại theo bộ giao diện chung). Trên cùng: thẻ kính mờ của đối thủ (icon hệ, tên,
+    /// máu có vệt hụt chạy chậm, Nộ), đồng hồ tròn, nút Bỏ cuộc. Dưới cùng: thẻ của bé (máu, Nộ + nhắc Tuyệt chiêu, vạch hồi chiêu), nút
+    /// Bé tự đánh. Giữa: màn VS lúc vào trận, chữ to, băng đòn có tên, combo, gợi ý. Vòng gồng lực chạy liền quanh ngón tay, vết ngón tay
+    /// đổi màu báo nhận / sai. Sân tập: bài đang học + 10 chấm + bóng mờ cách làm. Thẻ kết quả có dải màu thắng / thua.
     /// </summary>
     public sealed class BattleHud : MonoBehaviour
     {
-        private static readonly Color RageColor = new Color(1f, 0.62f, 0.2f, 0.85f);
-        private static readonly Color BarBack = new Color(0f, 0f, 0f, 0.35f);
-        private static readonly Color GoldText = new Color(1f, 0.88f, 0.4f);
-        private const int ChargeDots = 24, GhostDots = 26;
+        private static readonly Color RageColor = Prim.Hex("#FF9F43");
+        private static readonly Color MyHp = Prim.Hex("#5BE08F");
+        private static readonly Color FoeHp = Prim.Hex("#FF6B6B");
+        private const int GhostDots = 26;
 
         private Canvas _canvas;
-        private Font _font;
-        private RectTransform _hpFill0, _hpFill1;
+        private RectTransform _safe;
+        private UiBar _hp0, _hp1, _rage0, _rage1, _ready;
         private Text _timer, _lessonText, _hint, _big, _banner;
-        private float _timeLeft = -1f;
+        private RectTransform _hintBox, _bannerBox, _timerBox;
+        private Image _timerRing;
+        private float _timeLeft = -1f, _roundTime = 90f;
         private Image[] _dots;
         private float _hintT, _bigT, _bannerT;
         private readonly List<(RectTransform rt, float t)> _trail = new List<(RectTransform, float)>();
         private RectTransform _button;
         private GameObject _result;
-        private RectTransform _rageFill0, _rageFill1, _readyFill;
-        private readonly Image[] _rageBacks = new Image[2];
-        private readonly Image[] _rageImgs = new Image[2];
-        private Image _readyImg;
         private Text _rageText0, _rageText1;
         private readonly float[] _rageFlash = new float[2];
         private readonly bool[] _rageFull = new bool[2];
@@ -62,13 +60,15 @@ namespace PawFit.Battle.View
         private Image _dim;
         private float _dimT;
         private bool _ultReady;
-        private RectTransform _autoButton;
-        private Image _autoBack;
-        private Text _autoLabel, _tactic;
+        private Button _autoButton;
+        private Text _tactic;
+        private Image _el0, _el1, _elIcon0, _elIcon1;
+        private GameObject _vs;
+        private float _vsT;
 
         // vòng gồng lực quanh ngón tay (giữ rồi thả = húc)
         private RectTransform _chargeRoot;
-        private readonly Image[] _charge = new Image[ChargeDots];
+        private Image _chargeFill, _chargeGlow;
         private float _chargeK;
         private bool _chargeFull;
 
@@ -94,114 +94,198 @@ namespace PawFit.Battle.View
 
         private void Build(bool training, string myName, string foeName, Action onButton)
         {
-            _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            _canvas = gameObject.AddComponent<Canvas>();
-            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            _canvas.sortingOrder = 40;
-            var scaler = gameObject.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080f, 1920f);
-            scaler.matchWidthOrHeight = 0.5f;
-            gameObject.AddComponent<GraphicRaycaster>();
-            Transform root = transform;
+            _safe = Ui.Canvas("BattleCanvas", 40, out _canvas, transform);
+            Transform full = _canvas.transform;
 
             // màn tối mờ khi tung Tuyệt chiêu (dưới mọi chữ / vạch)
-            RectTransform dim = Stretch(Panel(root, "Dim", new Color(0f, 0f, 0f, 0f)));
-            _dim = dim.GetComponent<Image>();
-            _dim.raycastTarget = false;
+            _dim = Ui.Img(full, null, new Color(0.05f, 0.03f, 0.1f, 0f), "UltDim");
+            Ui.Stretch(_dim.rectTransform);
+            _dim.transform.SetAsFirstSibling();
 
             // ---- trên cùng: đối thủ + đồng hồ + nút Bỏ cuộc / Xong
-            RectTransform top = Panel(root, "Top", new Color(0f, 0f, 0f, 0.26f));
-            top.anchorMin = new Vector2(0f, 1f);
-            top.anchorMax = new Vector2(1f, 1f);
-            top.pivot = new Vector2(0.5f, 1f);
-            top.anchoredPosition = Vector2.zero;
-            top.sizeDelta = new Vector2(0f, training ? 150f : 235f);
-            top.GetComponent<Image>().raycastTarget = false;
-            Label(root, foeName, 30, new Vector2(0f, 1f), new Vector2(44f, -42f), new Vector2(780f, 40f), TextAnchor.UpperLeft, new Color(1f, 1f, 1f, 0.9f));
-            _hpFill1 = Bar(root, new Vector2(0f, 1f), new Vector2(44f, -70f), new Vector2(800f, 26f), new Color(1f, 0.6f, 0.52f, 0.9f));
-            _button = Button(root, training ? "Xong" : "Bỏ cuộc", new Vector2(1f, 1f), new Vector2(-112f, training ? -76f : -186f), new Vector2(184f, 66f),
-                             onButton, 28);
+            RectTransform top = BattleUi.Glass(_safe, "Top", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -16f), training ? 150f : 196f);
+            _el1 = BattleUi.Element(top, out _elIcon1, new Vector2(0f, 0.5f), new Vector2(88f, training ? 0f : 6f), BattleElement.None);
+            float hpW = training ? 620f : 700f;
+            Text fn = Ui.Outlined(Ui.Fit(Ui.Label(top, foeName, 34, Color.white, TextAnchor.MiddleLeft, true), 20), new Color(0f, 0f, 0f, 0.45f), 2f);
+            Ui.Place(fn.rectTransform, new Vector2(0f, 1f), new Vector2(160f + hpW * 0.5f, -38f), new Vector2(hpW, 46f));
+            _hp1 = Ui.Bar(top, new Vector2(hpW, 34f), FoeHp, new Color(0f, 0f, 0f, 0.4f), true, "FoeHp");
+            Ui.Place((RectTransform)_hp1.transform, new Vector2(0f, 1f), new Vector2(160f + hpW * 0.5f, -86f), new Vector2(hpW, 34f));
+            // sân tập: nút "Xong" trong thẻ bên phải; đấu thật: nút "Bỏ cuộc" nhỏ ngay dưới thẻ (bên phải là đồng hồ)
+            Button quit = Ui.Button(training ? (Transform)top : _safe, training ? "Xong" : "Bỏ cuộc", UiStyle.Light,
+                                    training ? new Vector2(196f, 84f) : new Vector2(200f, 70f), training ? UiIcon.Check : UiIcon.Close, training ? 32 : 27);
+            _button = (RectTransform)quit.transform;
+            if (training) Ui.Place(_button, new Vector2(1f, 0.5f), new Vector2(-118f, 0f), new Vector2(196f, 84f));
+            else Ui.Place(_button, new Vector2(1f, 1f), new Vector2(-120f, -16f - 196f - 52f), new Vector2(200f, 70f));
+            quit.onClick.AddListener(() => onButton?.Invoke());
             if (!training)
             {
-                _timer = Label(root, "", 66, new Vector2(1f, 1f), new Vector2(-112f, -80f), new Vector2(190f, 90f), TextAnchor.MiddleCenter, Color.white);
-                _timer.fontStyle = FontStyle.Bold;
-                _rageFill1 = Bar(root, new Vector2(0f, 1f), new Vector2(44f, -108f), new Vector2(560f, 13f), RageColor);
-                _rageText1 = Label(root, "", 24, new Vector2(0f, 1f), new Vector2(624f, -114f), new Vector2(300f, 30f), TextAnchor.UpperLeft, RageColor);
+                _rage1 = Ui.Bar(top, new Vector2(460f, 18f), RageColor, new Color(0f, 0f, 0f, 0.4f), false, "FoeRage");
+                Ui.Place((RectTransform)_rage1.transform, new Vector2(0f, 1f), new Vector2(160f + 230f, -128f), new Vector2(460f, 18f));
+                _rageText1 = Ui.Outlined(Ui.Label(top, "", 25, RageColor, TextAnchor.MiddleLeft, true), new Color(0f, 0f, 0f, 0.5f), 2f);
+                Ui.Place(_rageText1.rectTransform, new Vector2(0f, 1f), new Vector2(160f + 460f + 120f, -128f), new Vector2(220f, 32f));
+                _timerBox = Ui.Node(top, "Timer");
+                Ui.Place(_timerBox, new Vector2(1f, 0.5f), new Vector2(-92f, 0f), new Vector2(140f, 140f));
+                Image disc = Ui.Rounded(_timerBox, new Color(0.08f, 0.06f, 0.14f, 0.6f), 70f, "Disc");
+                Ui.Stretch(disc.rectTransform);
+                _timerRing = Ui.Img(_timerBox, UiSprites.Ring(12), UiTheme.Gold, "Ring");
+                Ui.Stretch(_timerRing.rectTransform, 4f, 4f, 4f, 4f);
+                _timerRing.type = Image.Type.Filled;
+                _timerRing.fillMethod = Image.FillMethod.Radial360;
+                _timerRing.fillOrigin = 2;   // bắt đầu ở đỉnh
+                _timerRing.fillClockwise = false;
+                _timer = Ui.Label(_timerBox, "", 54, Color.white, TextAnchor.MiddleCenter, true);
+                Ui.Stretch(_timer.rectTransform);
             }
-            _combo1 = Label(root, "", 54, new Vector2(0f, 1f), new Vector2(44f, training ? -190f : -270f), new Vector2(640f, 74f), TextAnchor.UpperLeft,
-                            new Color(1f, 0.62f, 0.52f));
-            _combo1.fontStyle = FontStyle.Bold;
+            _combo1 = Ui.Outlined(Ui.Label(_safe, "", 56, Prim.Hex("#FF8E7A"), TextAnchor.MiddleLeft, true), new Color(0.2f, 0f, 0f, 0.6f), 3f);
+            Ui.Place(_combo1.rectTransform, new Vector2(0f, 1f), new Vector2(360f, training ? -220f : -270f), new Vector2(640f, 80f));
 
             // ---- dưới cùng: bé của bạn
-            RectTransform bottom = Panel(root, "Bottom", new Color(0f, 0f, 0f, 0.26f));
-            bottom.anchorMin = Vector2.zero;
-            bottom.anchorMax = new Vector2(1f, 0f);
-            bottom.pivot = new Vector2(0.5f, 0f);
-            bottom.anchoredPosition = Vector2.zero;
-            bottom.sizeDelta = new Vector2(0f, training ? 150f : 205f);
-            bottom.GetComponent<Image>().raycastTarget = false;
-            Label(root, myName, 30, Vector2.zero, new Vector2(44f, training ? 118f : 178f), new Vector2(700f, 40f), TextAnchor.UpperLeft, new Color(1f, 1f, 1f, 0.9f));
-            _hpFill0 = Bar(root, Vector2.zero, new Vector2(44f, training ? 86f : 146f), new Vector2(992f, 28f), new Color(0.55f, 1f, 0.66f, 0.9f));
+            RectTransform bottom = BattleUi.Glass(_safe, "Bottom", Vector2.zero, new Vector2(1f, 0f), new Vector2(0f, 16f), training ? 150f : 206f);
+            _el0 = BattleUi.Element(bottom, out _elIcon0, new Vector2(0f, 0.5f), new Vector2(88f, 0f), BattleElement.None);
+            Text mn = Ui.Outlined(Ui.Fit(Ui.Label(bottom, myName, 34, Color.white, TextAnchor.MiddleLeft, true), 20), new Color(0f, 0f, 0f, 0.45f), 2f);
+            Ui.Place(mn.rectTransform, new Vector2(0f, 1f), new Vector2(160f + 300f, -36f), new Vector2(600f, 46f));
+            _hp0 = Ui.Bar(bottom, new Vector2(840f, 36f), MyHp, new Color(0f, 0f, 0f, 0.4f), true, "MyHp");
+            Ui.Place((RectTransform)_hp0.transform, new Vector2(0f, 1f), new Vector2(160f + 420f, -84f), new Vector2(840f, 36f));
             if (!training)
             {
-                _rageFill0 = Bar(root, Vector2.zero, new Vector2(44f, 104f), new Vector2(620f, 14f), RageColor);
-                _rageText0 = Label(root, "", 26, Vector2.zero, new Vector2(684f, 98f), new Vector2(360f, 32f), TextAnchor.UpperLeft, RageColor);
-                _readyFill = Bar(root, Vector2.zero, new Vector2(44f, 78f), new Vector2(620f, 7f), new Color(1f, 1f, 1f, 0.35f));
-                _readyImg = _readyFill.GetComponent<Image>();
-                _rageBacks[0] = _rageFill0.parent.GetComponent<Image>();
-                _rageBacks[1] = _rageFill1.parent.GetComponent<Image>();
-                _rageImgs[0] = _rageFill0.GetComponent<Image>();
-                _rageImgs[1] = _rageFill1.GetComponent<Image>();
+                _rage0 = Ui.Bar(bottom, new Vector2(560f, 18f), RageColor, new Color(0f, 0f, 0f, 0.4f), false, "MyRage");
+                Ui.Place((RectTransform)_rage0.transform, new Vector2(0f, 1f), new Vector2(160f + 280f, -126f), new Vector2(560f, 18f));
+                _rageText0 = Ui.Outlined(Ui.Fit(Ui.Label(bottom, "", 25, RageColor, TextAnchor.MiddleLeft, true), 16), new Color(0f, 0f, 0f, 0.55f), 2f);
+                Ui.Place(_rageText0.rectTransform, new Vector2(0f, 1f), new Vector2(160f + 560f + 150f, -126f), new Vector2(290f, 34f));
+                _ready = Ui.Bar(bottom, new Vector2(560f, 10f), new Color(1f, 1f, 1f, 0.85f), new Color(0f, 0f, 0f, 0.35f), false, "Ready");
+                Ui.Place((RectTransform)_ready.transform, new Vector2(0f, 1f), new Vector2(160f + 280f, -156f), new Vector2(560f, 10f));
                 SetRage(0f, 0f);
             }
-            _combo0 = Label(root, "", 60, new Vector2(1f, 0f), new Vector2(-44f, training ? 380f : 300f), new Vector2(640f, 80f), TextAnchor.UpperRight, GoldText);
-            _combo0.fontStyle = FontStyle.Bold;
+            _combo0 = Ui.Outlined(Ui.Label(_safe, "", 62, UiTheme.Gold, TextAnchor.MiddleRight, true), new Color(0.25f, 0.12f, 0f, 0.65f), 3f);
+            Ui.Place(_combo0.rectTransform, new Vector2(1f, 0f), new Vector2(-360f, 410f), new Vector2(640f, 90f));
 
             // ---- giữa màn
-            _big = Label(root, "", 76, new Vector2(0.5f, 0.5f), new Vector2(0f, 330f), new Vector2(1040f, 120f), TextAnchor.MiddleCenter, new Color(1f, 0.92f, 0.45f));
-            _big.fontStyle = FontStyle.Bold;
-            _banner = Label(root, "", 70, new Vector2(0.5f, 0.5f), new Vector2(0f, 470f), new Vector2(1040f, 110f), TextAnchor.MiddleCenter, GoldText);
-            _banner.fontStyle = FontStyle.Bold;
-            _hint = Label(root, "", 36, new Vector2(0.5f, 0.5f), new Vector2(0f, training ? -470f : -360f), new Vector2(1000f, 130f), TextAnchor.MiddleCenter,
-                          Color.white);
+            _big = Ui.Outlined(Ui.Fit(Ui.Label(_safe, "", 76, Prim.Hex("#FFE27A"), TextAnchor.MiddleCenter, true), 34), new Color(0.2f, 0.08f, 0f, 0.7f), 3.5f);
+            Ui.Place(_big.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 330f), new Vector2(1040f, 130f));
+            _bannerBox = Ui.Node(_safe, "Banner");
+            Ui.Place(_bannerBox, new Vector2(0.5f, 0.5f), new Vector2(0f, 480f), new Vector2(860f, 120f));
+            Image bb = Ui.Rounded(_bannerBox, new Color(0.1f, 0.06f, 0.16f, 0.78f), 60f, "Back");
+            Ui.Stretch(bb.rectTransform);
+            _banner = Ui.Outlined(Ui.Fit(Ui.Label(_bannerBox, "", 64, UiTheme.Gold, TextAnchor.MiddleCenter, true), 30), new Color(0f, 0f, 0f, 0.5f), 2.5f);
+            Ui.Stretch(_banner.rectTransform, 30f, 4f, 30f, 4f);
+            _bannerBox.gameObject.SetActive(false);
+            _hintBox = Ui.Node(_safe, "Hint");
+            Ui.Place(_hintBox, new Vector2(0.5f, 0.5f), new Vector2(0f, training ? -430f : -380f), new Vector2(1000f, 130f));
+            Image hb = Ui.Rounded(_hintBox, new Color(0.1f, 0.07f, 0.16f, 0.66f), 40f, "Back");
+            Ui.Stretch(hb.rectTransform);
+            _hint = Ui.Fit(Ui.Label(_hintBox, "", 34, Color.white, TextAnchor.MiddleCenter), 20);
+            Ui.Stretch(_hint.rectTransform, 30f, 8f, 30f, 8f);
+            _hintBox.gameObject.SetActive(false);
 
             if (training)
             {
-                _lessonText = Label(root, "", 34, new Vector2(0.5f, 0f), new Vector2(0f, 300f), new Vector2(1010f, 100f), TextAnchor.MiddleCenter, Color.white);
+                RectTransform lesson = Ui.Node(_safe, "Lesson");
+                Ui.Place(lesson, new Vector2(0.5f, 0f), new Vector2(0f, 280f), new Vector2(1010f, 160f));
+                Image lb = Ui.Rounded(lesson, new Color(0.1f, 0.07f, 0.16f, 0.62f), 40f, "Back");
+                Ui.Stretch(lb.rectTransform);
+                _lessonText = Ui.Fit(Ui.Label(lesson, "", 33, Color.white, TextAnchor.MiddleCenter, true), 20);
+                Ui.Stretch(_lessonText.rectTransform, 30f, 56f, 30f, 8f);
                 _dots = new Image[10];
                 for (int i = 0; i < _dots.Length; i++)
-                    _dots[i] = Box(root, new Vector2(0.5f, 0f), new Vector2(-252f + i * 56f, 225f), new Vector2(32f, 32f), new Color(1f, 1f, 1f, 0.25f));
-                _ghostRoot = new GameObject("Ghost", typeof(RectTransform)).GetComponent<RectTransform>();
-                _ghostRoot.SetParent(root, false);
-                Place(_ghostRoot, new Vector2(0.5f, 0.5f), new Vector2(0f, -120f), new Vector2(440f, 440f));
+                {
+                    _dots[i] = Ui.Img(lesson, UiSprites.Dot(), new Color(1f, 1f, 1f, 0.25f), "Dot");
+                    Ui.Place(_dots[i].rectTransform, new Vector2(0.5f, 0f), new Vector2(-252f + i * 56f, 34f), new Vector2(30f, 30f));
+                }
+                _ghostRoot = Ui.Node(_safe, "Ghost");
+                Ui.Place(_ghostRoot, new Vector2(0.5f, 0.5f), new Vector2(0f, -120f), new Vector2(440f, 440f));
             }
 
-            // vòng gồng lực quanh ngón tay
-            _chargeRoot = new GameObject("Charge", typeof(RectTransform)).GetComponent<RectTransform>();
-            _chargeRoot.SetParent(root, false);
-            Place(_chargeRoot, Vector2.zero, Vector2.zero, new Vector2(10f, 10f));
-            for (int i = 0; i < ChargeDots; i++)
-            {
-                float a = Mathf.PI * 0.5f - i / (float)ChargeDots * Mathf.PI * 2f;   // bắt đầu ở đỉnh, đi theo chiều kim đồng hồ
-                _charge[i] = Box(_chargeRoot, new Vector2(0.5f, 0.5f), new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 110f, new Vector2(22f, 22f), Color.white);
-            }
+            // vòng gồng lực quanh ngón tay (theo pixel màn hình nên nằm ở canvas, không trong vùng an toàn)
+            _chargeRoot = Ui.Node(full, "Charge");
+            _chargeRoot.anchorMin = _chargeRoot.anchorMax = Vector2.zero;
+            _chargeRoot.sizeDelta = new Vector2(250f, 250f);
+            Image track = Ui.Img(_chargeRoot, UiSprites.Ring(14), new Color(1f, 1f, 1f, 0.22f), "Track");
+            Ui.Stretch(track.rectTransform);
+            _chargeFill = Ui.Img(_chargeRoot, UiSprites.Ring(14), UiTheme.Gold, "Fill");
+            Ui.Stretch(_chargeFill.rectTransform);
+            _chargeFill.type = Image.Type.Filled;
+            _chargeFill.fillMethod = Image.FillMethod.Radial360;
+            _chargeFill.fillOrigin = 2;
+            _chargeFill.fillClockwise = true;
+            _chargeGlow = Ui.Img(_chargeRoot, UiSprites.SoftGlow(), new Color(1f, 0.6f, 0.2f, 0f), "Glow");
+            Ui.Stretch(_chargeGlow.rectTransform, -60f, -60f, -60f, -60f);
             _chargeRoot.gameObject.SetActive(false);
+        }
+
+        /// <summary>Hệ 2 bên (icon + màu huy hiệu). Hình nộm / sinh vật hoang không hệ = dấu chân.</summary>
+        public void SetElements(BattleElement mine, BattleElement foe)
+        {
+            BattleUi.Paint(_el0, _elIcon0, mine);
+            BattleUi.Paint(_el1, _elIcon1, foe);
+        }
+
+        /// <summary>Màn VS lúc vào trận: 2 thẻ trượt vào từ 2 bên (icon hệ, tên, dòng phụ), chữ VS vàng to ở giữa, tự ẩn sau ~2 giây.</summary>
+        public void ShowVs(string mine, BattleElement myEl, string foe, BattleElement foeEl, string mySub, string foeSub)
+        {
+            if (_vs != null) Destroy(_vs);
+            RectTransform root = Ui.Node(_safe, "Vs");
+            Ui.Stretch(root);
+            _vs = root.gameObject;
+            var group = root.gameObject.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            VsCard(root, foe, foeEl, foeSub, true);
+            VsCard(root, mine, myEl, mySub, false);
+            Text vs = Ui.Outlined(Ui.Label(root, "VS", 150, UiTheme.Gold, TextAnchor.MiddleCenter, true), new Color(0.3f, 0.12f, 0f, 0.8f), 5f);
+            Ui.Place(vs.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 120f), new Vector2(400f, 200f));
+            vs.gameObject.AddComponent<UiPop>().From = 2.2f;
+            _vsT = 2.3f;
+        }
+
+        private static void VsCard(RectTransform root, string name, BattleElement el, string sub, bool foe)
+        {
+            RectTransform card = Ui.Node(root, foe ? "FoeCard" : "MyCard");
+            Ui.Place(card, new Vector2(0.5f, 0.5f), new Vector2(foe ? 90f : -90f, foe ? 330f : -90f), new Vector2(860f, 200f));
+            Ui.ShadowFor(card, 50f, 0.3f, 10f);
+            Image back = Ui.Rounded(card, UiTheme.Main(BattleUi.StyleOf(el)), 50f, "Back");
+            Ui.Stretch(back.rectTransform);
+            Image side = Ui.Rounded(card, UiTheme.Side(BattleUi.StyleOf(el)), 50f, "Edge");
+            Ui.Stretch(side.rectTransform, 0f, -8f, 0f, 8f);
+            side.transform.SetAsFirstSibling();
+            Color tc = UiTheme.TextOn(BattleUi.StyleOf(el));   // thẻ vàng (Ánh Sáng): chữ tối cho dễ đọc
+            Image ic = Ui.Icon(card, BattleUi.IconOf(el), tc, 120f);
+            Ui.Place(ic.rectTransform, new Vector2(foe ? 1f : 0f, 0.5f), new Vector2(foe ? -100f : 100f, 0f), new Vector2(120f, 120f));
+            Text n = Ui.Shadowed(Ui.Fit(Ui.Label(card, name, 60, tc, foe ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft, true), 28),
+                                 new Color(0f, 0f, 0f, tc.r > 0.9f ? 0.25f : 0f), -3f);
+            Ui.Stretch(n.rectTransform, foe ? 40f : 200f, 64f, foe ? 200f : 40f, 18f);
+            Text s = Ui.Fit(Ui.Label(card, sub ?? "", 30, new Color(tc.r, tc.g, tc.b, 0.9f), foe ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft), 18);
+            Ui.Stretch(s.rectTransform, foe ? 40f : 200f, 22f, foe ? 200f : 40f, 126f);
+            var slide = card.gameObject.AddComponent<UiSlide>();
+            slide.From = new Vector2(foe ? 900f : -900f, 0f);
+        }
+
+        // ------------------------------------------------------------------ thẻ cách chơi (lần đầu)
+
+        private GameObject _howTo;
+
+        /// <summary>Đang mở thẻ "cách chơi" (màn tạm dừng).</summary>
+        public bool HowToOpen => _howTo != null;
+
+        public void ShowHowTo(string title, IList<BattleUi.HowToRow> rows)
+        {
+            if (_howTo != null) return;
+            _howTo = BattleUi.HowTo(_canvas.transform, title, rows, () => _howTo = null);
         }
 
         /// <summary>Chạm này rơi vào nút (để không tính là thao tác đánh).</summary>
         public bool IsOverButton(Vector2 screen) =>
             (_button != null && RectTransformUtility.RectangleContainsScreenPoint(_button, screen, null)) ||
-            (_autoButton != null && RectTransformUtility.RectangleContainsScreenPoint(_autoButton, screen, null)) || _result != null;
+            (_autoButton != null && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)_autoButton.transform, screen, null)) || _result != null ||
+            _howTo != null;
 
         /// <summary>Nút "Bé tự đánh" (Phase 14.2, góc dưới phải trên vạch máu) + dòng chiến thuật của bé trên tên bé.</summary>
         public void ShowAuto(Action onToggle)
         {
             if (_autoButton != null) return;
-            _autoButton = Button(transform, "Bé tự đánh", new Vector2(1f, 0f), new Vector2(-170f, 255f), new Vector2(270f, 78f), onToggle, 30);
-            _autoBack = _autoButton.GetComponent<Image>();
-            _autoLabel = _autoButton.GetComponentInChildren<Text>();
-            _tactic = Label(transform, "", 24, Vector2.zero, new Vector2(44f, 220f), new Vector2(700f, 32f), TextAnchor.UpperLeft, new Color(1f, 0.88f, 0.5f, 0.9f));
+            _autoButton = Ui.Button(_safe, "Bé tự đánh", UiStyle.Light, new Vector2(300f, 92f), UiIcon.Sparkle, 30);
+            Ui.Place((RectTransform)_autoButton.transform, new Vector2(1f, 0f), new Vector2(-182f, 282f), new Vector2(300f, 92f));
+            _autoButton.onClick.AddListener(() => onToggle?.Invoke());
+            _tactic = Ui.Outlined(Ui.Fit(Ui.Label(_safe, "", 26, UiTheme.Gold, TextAnchor.MiddleLeft, true), 16), new Color(0f, 0f, 0f, 0.5f), 2f);
+            Ui.Place(_tactic.rectTransform, new Vector2(0f, 0f), new Vector2(380f, 248f), new Vector2(680f, 40f));
             SetAuto(false, null);
         }
 
@@ -209,8 +293,8 @@ namespace PawFit.Battle.View
         public void SetAuto(bool on, string tactic)
         {
             if (_autoButton == null) return;
-            _autoLabel.text = on ? "Bé đang tự đánh" : "Bé tự đánh";
-            _autoBack.color = on ? new Color(1f, 0.86f, 0.45f, 0.95f) : new Color(1f, 1f, 1f, 0.85f);
+            Ui.SetLabel(_autoButton, on ? "Bé đang tự đánh" : "Bé tự đánh");
+            Ui.Restyle(_autoButton, on ? UiStyle.Sun : UiStyle.Light);
             if (tactic != null) _tactic.text = "Bé tính: " + tactic;
             _tactic.enabled = on;
         }
@@ -218,28 +302,32 @@ namespace PawFit.Battle.View
         /// <summary>Máu của bé (dưới) / đối thủ (trên), 0..1.</summary>
         public void SetHp(float mine01, float foe01)
         {
-            SetFill(_hpFill0, mine01);
-            SetFill(_hpFill1, foe01);
+            _hp0.Set(mine01);
+            _hp1.Set(foe01);
         }
 
-        /// <summary>Còn bao nhiêu giây (số to góc trên phải; dưới 10 giây thì đỏ + nhịp).</summary>
+        /// <summary>Còn bao nhiêu giây (đồng hồ tròn góc trên phải; dưới 10 giây thì đỏ + nảy).</summary>
         public void SetTime(float secondsLeft)
         {
             if (_timer == null) return;
+            if (_timeLeft < 0f) _roundTime = Mathf.Max(1f, secondsLeft);
+            _timerRing.fillAmount = Mathf.Clamp01(secondsLeft / _roundTime);
             int s = Mathf.Max(0, Mathf.CeilToInt(secondsLeft - 0.001f));
             if (Mathf.Approximately(_timeLeft, s)) return;
             _timeLeft = s;
             _timer.text = s.ToString();
-            _timer.color = s <= 10 ? new Color(1f, 0.45f, 0.38f) : Color.white;
-            if (s <= 10) _timer.transform.localScale = Vector3.one * 1.25f;
+            bool hurry = s <= 10;
+            _timer.color = hurry ? Prim.Hex("#FF7A6B") : Color.white;
+            _timerRing.color = hurry ? Prim.Hex("#FF6B6B") : UiTheme.Gold;
+            if (hurry) _timerBox.localScale = Vector3.one * 1.18f;
         }
 
         /// <summary>Vạch Nộ 2 bên (0..1). Đầy thì vạch sáng nhấp nháy + chữ "NỘ ĐẦY".</summary>
         public void SetRage(float mine01, float foe01)
         {
-            if (_rageFill0 == null) return;
-            SetFill(_rageFill0, mine01);
-            SetFill(_rageFill1, foe01);
+            if (_rage0 == null) return;
+            _rage0.Set(mine01);
+            _rage1.Set(foe01);
             _rageFull[0] = mine01 >= 0.999f;
             _rageFull[1] = foe01 >= 0.999f;
             _rageText0.text = _rageFull[0] && _ultReady ? "NỘ ĐẦY · " + UltimateHint + "!" : _rageFull[0] ? "NỘ ĐẦY" : "";
@@ -255,9 +343,9 @@ namespace PawFit.Battle.View
         /// <summary>Vạch hồi chiêu dưới vạch Nộ của bé: đầy + sáng = đánh được ngay.</summary>
         public void SetReady(float ready01)
         {
-            if (_readyFill == null) return;
-            SetFill(_readyFill, ready01);
-            _readyImg.color = ready01 >= 0.999f ? new Color(1f, 1f, 1f, 0.85f) : new Color(1f, 1f, 1f, 0.3f);
+            if (_ready == null) return;
+            _ready.Set(ready01, true);
+            _ready.SetColor(ready01 >= 0.999f ? new Color(1f, 1f, 1f, 0.9f) : new Color(1f, 1f, 1f, 0.35f));
         }
 
         /// <summary>Tuyệt chiêu dùng được ngay (đầy Nộ + đã mở): chữ nhắc cạnh vạch Nộ.</summary>
@@ -274,12 +362,13 @@ namespace PawFit.Battle.View
             else _comboT1 = 1.2f;
         }
 
-        /// <summary>Băng chữ to cho đòn có tên (SAO BĂNG!, PHẢN CÔNG!...): nảy to rồi thu lại.</summary>
+        /// <summary>Băng chữ to cho đòn có tên (SAO BĂNG!, PHẢN CÔNG!...): viên thuốc tối nảy to rồi thu lại.</summary>
         public void Banner(string text, Color color, float seconds = 1.1f)
         {
             _banner.text = text;
             _banner.color = color;
-            _banner.transform.localScale = Vector3.one * 1.6f;
+            _bannerBox.gameObject.SetActive(true);
+            _bannerBox.localScale = Vector3.one * 1.5f;
             _bannerT = seconds;
         }
 
@@ -287,17 +376,19 @@ namespace PawFit.Battle.View
         {
             _hint.text = text;
             _hintT = seconds;
+            _hintBox.gameObject.SetActive(!string.IsNullOrEmpty(text));
         }
 
         public void Big(string text, float seconds = 1.4f)
         {
             _big.text = text;
+            _big.transform.localScale = Vector3.one * 1.3f;
             _bigT = seconds;
         }
 
         public void Dim(float seconds) => _dimT = Mathf.Max(_dimT, seconds);
 
-        /// <summary>Vòng gồng lực quanh ngón tay (pixel màn hình): sáng dần theo k (0..1), full = gồng đủ lực (vàng, nhịp).</summary>
+        /// <summary>Vòng gồng lực quanh ngón tay (pixel màn hình): chạy dần theo k (0..1), full = gồng đủ lực (cam, nhịp, tỏa sáng).</summary>
         public void SetCharge(bool on, Vector2 screen, float k, bool full)
         {
             if (_chargeRoot == null) return;
@@ -315,7 +406,7 @@ namespace PawFit.Battle.View
             if (_lessonText == null) return;
             _lessonText.text = text ?? "Đã thuộc hết chiêu đã mở — tập tự do";
             for (int i = 0; i < _dots.Length; i++)
-                _dots[i].color = text != null && i < progress ? new Color(1f, 0.85f, 0.3f, 0.95f) : new Color(1f, 1f, 1f, 0.25f);
+                _dots[i].color = text != null && i < progress ? UiTheme.Gold : new Color(1f, 1f, 1f, 0.25f);
             ShowGhost(text != null ? ghost : new LessonGhost(GhostKind.None));
         }
 
@@ -336,33 +427,24 @@ namespace PawFit.Battle.View
         public void TrailAt(Vector2 screen)
         {
             if (_canvas == null) return;
-            Image dot = Box(transform, Vector2.zero, Vector2.zero, new Vector2(24f, 24f), new Color(1f, 1f, 1f, 0.85f));
-            var rt = (RectTransform)dot.transform;
+            Image dot = Ui.Img(_canvas.transform, UiSprites.Dot(), new Color(1f, 1f, 1f, 0.9f), "Trail");
+            var rt = dot.rectTransform;
+            rt.anchorMin = rt.anchorMax = Vector2.zero;
+            rt.sizeDelta = new Vector2(26f, 26f);
             float k = _canvas.scaleFactor > 0f ? 1f / _canvas.scaleFactor : 1f;
             rt.anchoredPosition = screen * k;
             _trail.Add((rt, 0.45f));
         }
 
-        /// <summary>Thẻ kết quả: nút "Về vườn"; có `secondLabel` thì thêm nút thứ 2 bên cạnh (vd "Đánh lại").</summary>
+        /// <summary>Thẻ kết quả (dải màu theo thắng / thua / hòa): nút "Về vườn"; có `secondLabel` thì thêm nút thứ 2 (vd "Đánh lại").</summary>
         public void ShowResult(string title, string body, Action onClose, string secondLabel = null, Action onSecond = null)
         {
             if (_result != null) return;
             SetCharge(false, Vector2.zero, 0f, false);
-            RectTransform dim = Stretch(Panel(transform, "Result", new Color(0f, 0f, 0f, 0.5f)));
-            RectTransform card = Panel(dim, "Card", new Color(0.98f, 0.97f, 0.94f, 1f));
-            Place(card, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(940f, 820f));
-            Text t = Label(card, title, 84, new Vector2(0.5f, 0.5f), new Vector2(0f, 290f), new Vector2(900f, 120f), TextAnchor.MiddleCenter,
-                           new Color(0.25f, 0.2f, 0.2f));
-            t.fontStyle = FontStyle.Bold;
-            Label(card, body, 36, new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(860f, 380f), TextAnchor.MiddleCenter, new Color(0.3f, 0.28f, 0.3f));
-            if (string.IsNullOrEmpty(secondLabel))
-                Button(card, "Về vườn", new Vector2(0.5f, 0.5f), new Vector2(0f, -300f), new Vector2(420f, 120f), onClose, 40);
-            else
-            {
-                Button(card, "Về vườn", new Vector2(0.5f, 0.5f), new Vector2(-215f, -300f), new Vector2(400f, 120f), onClose, 40);
-                Button(card, secondLabel, new Vector2(0.5f, 0.5f), new Vector2(215f, -300f), new Vector2(400f, 120f), onSecond, 40);
-            }
-            _result = dim.gameObject;
+            if (_vs != null) Destroy(_vs);
+            var buttons = new List<KeyValuePair<string, Action>> { new KeyValuePair<string, Action>("Về vườn", onClose) };
+            if (!string.IsNullOrEmpty(secondLabel)) buttons.Add(new KeyValuePair<string, Action>(secondLabel, onSecond));
+            _result = BattleUi.ResultCard(_canvas.transform, title, body, buttons);
         }
 
         private void Update()
@@ -370,25 +452,36 @@ namespace PawFit.Battle.View
             float dt = Time.unscaledDeltaTime;
             _dimT = Mathf.Max(0f, _dimT - dt);
             Color dc = _dim.color;
-            dc.a = Mathf.MoveTowards(dc.a, _dimT > 0f ? 0.42f : 0f, dt * (_dimT > 0f ? 2.5f : 1.5f));
+            dc.a = Mathf.MoveTowards(dc.a, _dimT > 0f ? 0.45f : 0f, dt * (_dimT > 0f ? 2.5f : 1.5f));
             _dim.color = dc;
-            if (_hintT > 0f && (_hintT -= dt) <= 0f) _hint.text = "";
+            if (_hintT > 0f && (_hintT -= dt) <= 0f) _hintBox.gameObject.SetActive(false);
             if (_bigT > 0f && (_bigT -= dt) <= 0f) _big.text = "";
-            if (_bannerT > 0f && (_bannerT -= dt) <= 0f) _banner.text = "";
+            if (_bannerT > 0f && (_bannerT -= dt) <= 0f) _bannerBox.gameObject.SetActive(false);
             if (_comboT0 > 0f && (_comboT0 -= dt) <= 0f) _combo0.text = "";
             if (_comboT1 > 0f && (_comboT1 -= dt) <= 0f) _combo1.text = "";
             _combo0.transform.localScale = Vector3.MoveTowards(_combo0.transform.localScale, Vector3.one, dt * 4f);
             _combo1.transform.localScale = Vector3.MoveTowards(_combo1.transform.localScale, Vector3.one, dt * 4f);
-            _banner.transform.localScale = Vector3.MoveTowards(_banner.transform.localScale, Vector3.one, dt * 3.5f);
-            if (_timer != null) _timer.transform.localScale = Vector3.MoveTowards(_timer.transform.localScale, Vector3.one, dt * 1.5f);
-            if (_rageFill0 != null)
+            _big.transform.localScale = Vector3.MoveTowards(_big.transform.localScale, Vector3.one, dt * 2.5f);
+            _bannerBox.localScale = Vector3.MoveTowards(_bannerBox.localScale, Vector3.one, dt * 3.5f);
+            if (_timerBox != null) _timerBox.localScale = Vector3.MoveTowards(_timerBox.localScale, Vector3.one, dt * 1.5f);
+            if (_vs != null && (_vsT -= dt) <= 0f)
+            {
+                var g = _vs.GetComponent<CanvasGroup>();
+                g.alpha = Mathf.MoveTowards(g.alpha, 0f, dt * 3f);
+                if (g.alpha <= 0f)
+                {
+                    Destroy(_vs);
+                    _vs = null;
+                }
+            }
+            if (_rage0 != null)
             {
                 float glow = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 9f);   // đầy Nộ: nhấp nháy
+                UiBar[] bars = { _rage0, _rage1 };
                 for (int i = 0; i < 2; i++)
                 {
                     _rageFlash[i] = Mathf.Max(0f, _rageFlash[i] - dt);
-                    _rageBacks[i].color = _rageFlash[i] > 0f ? new Color(0.9f, 0.15f, 0.1f, 0.75f) : BarBack;
-                    _rageImgs[i].color = _rageFull[i] ? new Color(1f, 0.75f + 0.2f * glow, 0.3f, glow) : RageColor;
+                    bars[i].SetColor(_rageFlash[i] > 0f ? Prim.Hex("#FF3B30") : _rageFull[i] ? new Color(1f, 0.75f + 0.2f * glow, 0.3f, 1f) : RageColor);
                 }
             }
             for (int i = _trail.Count - 1; i >= 0; i--)
@@ -407,12 +500,10 @@ namespace PawFit.Battle.View
             if (_chargeRoot != null && _chargeRoot.gameObject.activeSelf)
             {
                 float pulse = _chargeFull ? 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 16f) : 1f;
-                for (int i = 0; i < ChargeDots; i++)
-                {
-                    bool lit = i < _chargeK * ChargeDots;
-                    _charge[i].color = !lit ? new Color(1f, 1f, 1f, 0.2f) : _chargeFull ? new Color(1f, 0.62f, 0.2f, pulse) : new Color(1f, 0.88f, 0.4f, 0.95f);
-                    _charge[i].rectTransform.localScale = Vector3.one * (lit && _chargeFull ? 1.25f : 1f);
-                }
+                _chargeFill.fillAmount = _chargeK;
+                _chargeFill.color = _chargeFull ? new Color(1f, 0.6f, 0.2f, pulse) : UiTheme.Gold;
+                _chargeGlow.color = new Color(1f, 0.6f, 0.2f, _chargeFull ? 0.35f * pulse : 0f);
+                _chargeRoot.localScale = Vector3.one * (_chargeFull ? 1.06f : 1f);
             }
             UpdateGhost();
         }
@@ -432,7 +523,7 @@ namespace PawFit.Battle.View
             Color c = g.Kind == GhostKind.Guard ? new Color(0.6f, 0.85f, 1f, 0.45f) : new Color(1f, 1f, 1f, 0.35f);
             if (g.Kind == GhostKind.Tap || g.Kind == GhostKind.Hold)   // vòng tròn quanh chỗ chạm
             {
-                int n = g.Kind == GhostKind.Hold ? ChargeDots : 14;
+                int n = g.Kind == GhostKind.Hold ? 20 : 14;
                 float r = g.Kind == GhostKind.Hold ? 0.3f : 0.16f;
                 for (int i = 0; i < n; i++)
                 {
@@ -532,95 +623,34 @@ namespace PawFit.Battle.View
 
         // ------------------------------------------------------------------ dựng UI
 
-        private static void SetFill(RectTransform fill, float v)
+        private static Image Box(Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, Color c)
         {
-            if (fill == null) return;
-            Vector3 s = fill.localScale;
-            s.x = Mathf.Clamp01(v);
-            fill.localScale = s;
-        }
-
-        /// <summary>Vạch đầy dần từ trái sang; pos = góc trên trái của vạch.</summary>
-        private RectTransform Bar(Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, Color fill)
-        {
-            RectTransform bg = Panel(parent, "Bar", BarBack);
-            Place(bg, anchor, pos, size);
-            bg.pivot = new Vector2(0f, 1f);
-            bg.anchoredPosition = pos;
-            bg.GetComponent<Image>().raycastTarget = false;
-            RectTransform f = Stretch(Panel(bg, "Fill", fill));
-            f.pivot = new Vector2(0f, 0.5f);   // co về đầu vạch
-            f.GetComponent<Image>().raycastTarget = false;
-            return f;
-        }
-
-        private Image Box(Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, Color c)
-        {
-            RectTransform rt = Panel(parent, "Dot", c);
-            Place(rt, anchor, pos, size);
-            Image img = rt.GetComponent<Image>();
-            img.sprite = UiSprites.Dot();
-            img.raycastTarget = false;
+            Image img = Ui.Img(parent, UiSprites.Dot(), c, "Dot");
+            Ui.Place(img.rectTransform, anchor, pos, size);
             return img;
         }
+    }
 
-        private RectTransform Button(Transform parent, string label, Vector2 anchor, Vector2 pos, Vector2 size, Action onClick, int fontSize)
+    /// <summary>Trượt vào chỗ từ `From` (lệch so với chỗ đứng) với đà chậm dần (thẻ VS).</summary>
+    public sealed class UiSlide : MonoBehaviour
+    {
+        public Vector2 From;
+        public float Duration = 0.42f;
+        private Vector2 _home;
+        private float _t;
+
+        private void Start()
         {
-            RectTransform rt = Panel(parent, "Button", new Color(1f, 1f, 1f, 0.85f));
-            Place(rt, anchor, pos, size);
-            var b = rt.gameObject.AddComponent<Button>();
-            b.targetGraphic = rt.GetComponent<Image>();
-            b.onClick.AddListener(() =>
-            {
-                Sfx.Play(SoundId.UiTap, 0.3f);
-                onClick?.Invoke();
-            });
-            Label(rt, label, fontSize, new Vector2(0.5f, 0.5f), Vector2.zero, size, TextAnchor.MiddleCenter, new Color(0.2f, 0.2f, 0.25f));
-            return rt;
+            _home = ((RectTransform)transform).anchoredPosition;
+            ((RectTransform)transform).anchoredPosition = _home + From;
         }
 
-        private Text Label(Transform parent, string text, int size, Vector2 anchor, Vector2 pos, Vector2 box, TextAnchor align, Color color)
+        private void Update()
         {
-            var go = new GameObject("Label", typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            var rt = (RectTransform)go.transform;
-            Place(rt, anchor, pos, box);
-            rt.pivot = new Vector2(align == TextAnchor.UpperLeft ? 0f : align == TextAnchor.UpperRight ? 1f : 0.5f, 0.5f);
-            rt.anchoredPosition = pos;
-            var t = go.AddComponent<Text>();
-            t.font = _font;
-            t.text = text;
-            t.fontSize = size;
-            t.alignment = align;
-            t.color = color;
-            t.horizontalOverflow = HorizontalWrapMode.Wrap;
-            t.verticalOverflow = VerticalWrapMode.Overflow;
-            t.raycastTarget = false;
-            return t;
-        }
-
-        private static RectTransform Panel(Transform parent, string name, Color color)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            go.AddComponent<Image>().color = color;
-            return (RectTransform)go.transform;
-        }
-
-        private static RectTransform Stretch(RectTransform rt)
-        {
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = rt.offsetMax = Vector2.zero;
-            return rt;
-        }
-
-        private static void Place(RectTransform rt, Vector2 anchor, Vector2 pos, Vector2 size)
-        {
-            rt.anchorMin = rt.anchorMax = anchor;
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = pos;
-            rt.sizeDelta = size;
+            _t += Time.unscaledDeltaTime;
+            float k = Mathf.Clamp01(_t / Duration), e = 1f - (1f - k) * (1f - k) * (1f - k);
+            ((RectTransform)transform).anchoredPosition = _home + From * (1f - e);
+            if (k >= 1f) enabled = false;
         }
     }
 }

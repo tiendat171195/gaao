@@ -31,6 +31,19 @@ namespace PawFit.Core
 
         /// <summary>Model LLM đã chọn (LocalModels.Catalog Id). null = mặc định.</summary>
         public string MindModel;
+
+        /// <summary>Hướng dẫn người mới (Phase 18): bước đang làm dở (0 = chưa bắt đầu); xong / bỏ qua thì TutorialDone = true.</summary>
+        public int TutorialStep;
+        public bool TutorialDone;
+
+        /// <summary>Đã nhận quà hướng dẫn (học lại không được thêm quà).</summary>
+        public bool TutorialRewarded;
+
+        /// <summary>Đã xem thẻ "cách chơi" của từng màn (Phase 18): "battle", "training", "hunt", "walk"...</summary>
+        public List<string> SeenHowTo = new List<string>();
+
+        /// <summary>Cho tải bộ não AI bằng 4G / 5G (Phase 18; mặc định chỉ tự tải khi có Wi-Fi).</summary>
+        public bool MindOnCellular;
     }
 
     /// <summary>Cài đặt vừa đổi (App bật / tắt âm thanh theo).</summary>
@@ -165,7 +178,48 @@ namespace PawFit.Core
         public void ResetTips()
         {
             _data.SeenTips = new List<string>();
+            _data.SeenHowTo = new List<string>();
             _save.Save(SaveKey, _data);
+        }
+
+        public int TutorialStep => _data.TutorialStep;
+        public bool TutorialDone => _data.TutorialDone;
+
+        /// <summary>Lưu bước hướng dẫn người mới đang làm (done = đã xong / bỏ qua).</summary>
+        public void SetTutorial(int step, bool done)
+        {
+            if (_data.TutorialStep == step && _data.TutorialDone == done) return;
+            _data.TutorialStep = step;
+            _data.TutorialDone = done;
+            _save.Save(SaveKey, _data);
+        }
+
+        public void MarkTutorialRewarded()
+        {
+            if (_data.TutorialRewarded) return;
+            _data.TutorialRewarded = true;
+            _save.Save(SaveKey, _data);
+        }
+
+        public bool HasSeenHowTo(string id) => _data.SeenHowTo != null && _data.SeenHowTo.Contains(id);
+
+        public void MarkHowToSeen(string id)
+        {
+            if (_data.SeenHowTo == null) _data.SeenHowTo = new List<string>();
+            if (_data.SeenHowTo.Contains(id)) return;
+            _data.SeenHowTo.Add(id);
+            _save.Save(SaveKey, _data);
+        }
+
+        public bool MindOnCellular => _data.MindOnCellular;
+
+        /// <summary>Cho / không cho tự tải bộ não AI bằng 4G / 5G.</summary>
+        public void SetMindOnCellular(bool on)
+        {
+            if (_data.MindOnCellular == on) return;
+            _data.MindOnCellular = on;
+            _save.Save(SaveKey, _data);
+            _bus.Publish(new SettingsChanged(_data));
         }
     }
 }

@@ -208,10 +208,14 @@ namespace PawFit.App
         private readonly ILocalLlm _llm;
         private readonly ModelDownloader _download = new ModelDownloader();
         private readonly OfflineMind _offline = new OfflineMind();
-        private bool _hasModel;
+        private readonly ModelAutoFetch _auto = new ModelAutoFetch();
+        private bool _hasModel, _manual;
         private float _idle;
 
-        /// <summary>Tải model xong (true) / lỗi (false + lý do): App báo cho bạn dù đang ở đâu trong vườn.</summary>
+        /// <summary>
+        /// Tải model xong (true) / lỗi (false + lý do): App báo cho bạn dù đang ở đâu trong vườn. Tự tải (Phase 18) mà lỗi thì không báo
+        /// (tự thử lại sau), chỉ báo khi chính bạn bấm tải.
+        /// </summary>
         public event Action<bool, string> DownloadFinished;
 
         public MindHost(SettingsService settings)
@@ -257,6 +261,17 @@ namespace PawFit.App
 
         public ModelDownloader Download => _download;
 
+        /// <summary>Tự tải bộ não AI khi có Wi-Fi (Phase 18): chờ Wi-Fi, thử lại khi lỗi.</summary>
+        public ModelAutoFetch Auto => _auto;
+
+        /// <summary>Mạng của máy lúc này.</summary>
+        public static NetKind Net =>
+            Application.internetReachability == NetworkReachability.ReachableViaLocalAreaNetwork ? NetKind.Wifi
+          : Application.internetReachability == NetworkReachability.ReachableViaCarrierDataNetwork ? NetKind.Cellular : NetKind.None;
+
+        /// <summary>Đang chờ gì để tải model (chữ hiện ở hòm thư).</summary>
+        public FetchWait FetchState => _auto.State(Installed, RamOk, _hasModel, _download.Busy, _settings.MindOn, Net, _settings.MindOnCellular);
+
         /// <summary>Bé đang nghĩ bằng AI (đang nạp model hoặc đang viết).</summary>
         public bool Working => Link != null && (Link.Busy || Link.Waiting);
 
@@ -276,14 +291,30 @@ namespace PawFit.App
 
         public void Tick(float dt)
         {
+            // tự tải (Phase 18): có Wi-Fi thì tải, rời Wi-Fi / tắt bộ não AI thì tạm dừng (giữ phần đã tải), lỗi thì tự thử lại sau
+            FetchAction act = _auto.Tick(dt, Installed, RamOk, _hasModel, _download.Busy, _settings.MindOn, Net, _settings.MindOnCellular);
+            if (act == FetchAction.Start) BeginDownload(false);
+            else if (act == FetchAction.Pause && _download.Busy)
+            {
+                _download.Cancel();
+                Debug.Log("[PawFit] Tạm dừng tải bộ não AI (" + (_settings.MindOn ? "đang dùng 4G / 5G, chờ Wi-Fi" : "bộ não AI đang tắt") + ")");
+            }
             if (_download.Busy)
             {
                 _download.Tick(dt);
                 if (!_download.Busy)
                 {
                     bool ok = _download.State == ModelDownloadState.Done;
-                    if (ok) Refresh();
-                    if (ok || _download.State == ModelDownloadState.Failed) DownloadFinished?.Invoke(ok, _download.Error);
+                    bool failed = _download.State == ModelDownloadState.Failed;
+                    if (ok)
+                    {
+                        Refresh();
+                        _auto.Reset();
+                    }
+                    else if (failed) _auto.Failed();   // tự thử lại sau 20 giây, 1, 3, 10 phút...
+                    if (ok || (failed && _manual)) DownloadFinished?.Invoke(ok, _download.Error);
+                    if (failed && !_manual) Debug.Log("[PawFit] Tự tải bộ não AI lỗi (" + _download.Error + "), thử lại sau " + Mathf.RoundToInt(_auto.RetryIn) + " giây");
+                    _manual = false;
                 }
             }
             if (Link == null) return;
@@ -305,10 +336,19 @@ namespace PawFit.App
             _llm.Unload();
         }
 
+        /// <summary>Bạn bấm tải ngay (hòm thư): không chờ lượt thử lại, lỗi thì báo.</summary>
         public void StartDownload()
         {
-            if (_download.Busy) return;
+            _auto.Reset();
+            BeginDownload(true);
+        }
+
+        private void BeginDownload(bool manual)
+        {
+            if (_download.Busy || _hasModel) return;
+            _manual = manual;
             LocalModelInfo m = Model;
+            Debug.Log("[PawFit] " + (manual ? "Bắt đầu" : "Tự") + " tải bộ não AI: " + m.Name + " (" + LocalModels.Size(m.ApproxBytes) + ")");
             _download.Start(m.Url, ModelPath, m.ApproxBytes);
         }
 
@@ -351,9 +391,16 @@ namespace PawFit.App
             if (!_hasModel)
             {
                 long part = ModelDownloader.PartBytes(ModelPath);
-                return _download.State == ModelDownloadState.Failed ? "tải lỗi: " + _download.Error
-                     : part > 0 ? "đã tải dở " + LocalModels.Size(part) + " — chạm Tải tiếp"
-                     : "chưa tải model";
+                string done = part > 0 ? " (đã tải " + LocalModels.Size(part) + ")" : "";
+                switch (FetchState)
+                {
+                    case FetchWait.Off: return "đang tắt · bật lại thì bé tự tải model" + done;
+                    case FetchWait.WaitWifi: return "chờ Wi-Fi để tự tải" + done + " — hoặc cho phép tải bằng 4G / 5G";
+                    case FetchWait.WaitNet: return "chưa có mạng · có mạng là bé tự tải" + done;
+                    case FetchWait.Retrying:
+                        return "tải chưa được (" + (_download.Error ?? "mạng chập chờn") + ") · tự thử lại sau " + Mathf.CeilToInt(_auto.RetryIn) + " giây" + done;
+                    default: return "sắp tự tải" + done;
+                }
             }
             if (!_settings.MindOn) return "đang tắt";
             switch (_llm.State)

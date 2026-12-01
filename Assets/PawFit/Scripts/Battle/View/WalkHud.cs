@@ -8,22 +8,27 @@ using UnityEngine.UI;
 namespace PawFit.Battle.View
 {
     /// <summary>
-    /// Giao diện màn Đi dạo (màn DỌC; Phase 17: nhìn bằng mắt bé, bản đồ khám phá):
-    /// trên cùng là tên nơi + thanh sức bé, la bàn (B / Đ / N / T, "?" = điểm mốc lạ gần đây, ★ = điểm mốc đã biết, ♥ = bạn nhỏ),
-    /// góc phải: nút Về nhà, bản đồ nhỏ phủ sương mù (chạm = mở bản đồ to, chọn điểm mốc đã biết để bé tự đi tới), nút đổi góc nhìn.
-    /// Cần điều khiển hiện ở chỗ ngón tay chạm, chữ lớn / gợi ý giữa màn, thẻ kết quả khi về nhà. Chỉ hiển thị, luật ở WalkSimulation.
+    /// Giao diện màn Đi dạo (màn DỌC; Phase 17: nhìn bằng mắt bé, bản đồ khám phá; Phase 18 làm lại theo bộ giao diện chung):
+    /// thẻ kính trên cùng (tên nơi, thanh sức bé, nút Về nhà), la bàn kính mờ (B / Đ / N / T, "?" = điểm mốc lạ gần đây,
+    /// ★ = điểm mốc đã biết, ♥ = bạn nhỏ), 2 chip đồ nhặt / khám phá, bản đồ nhỏ bo góc phủ sương mù (chạm = mở bản đồ to, chọn
+    /// điểm mốc đã biết để bé tự đi tới), nút đổi góc nhìn. Cần điều khiển hiện ở chỗ ngón tay chạm, chữ lớn / gợi ý giữa màn,
+    /// thẻ kết quả khi về nhà. Chỉ hiển thị, luật ở WalkSimulation.
     /// </summary>
     public sealed class WalkHud : MonoBehaviour
     {
         private const float MapSize = 300f;
         private const int BaseRes = 128;
-        private static readonly Color Back = new Color(0f, 0f, 0f, 0.28f);
-        private static readonly Color Gold = new Color(1f, 0.85f, 0.35f);
+        private static readonly Color Gold = UiTheme.Gold;
+        private static readonly Color Pink = Prim.Hex("#FF9BB3");
+        private static readonly Color Energy = Prim.Hex("#FFD15C");
 
         private Canvas _canvas;
-        private Font _font;
-        private RectTransform _timeFill, _home, _viewBtn, _mapBtn, _stickBase, _stickKnob, _compass;
-        private Text _loot, _explore, _hint, _big, _viewLabel;
+        private RectTransform _safe, _home, _viewBtn, _mapBtn, _compass;
+        private Text _loot, _explore, _hint, _big;
+        private Image _hintBox;
+        private UiBar _time;
+        private Button _view;
+        private BattleUi.Stick _stick;
         private GameObject _result, _bigMap;
         private float _hintT, _bigT;
 
@@ -61,77 +66,110 @@ namespace PawFit.Battle.View
 
         private void Build(string title, Action onHome, Action onView, Action onMap)
         {
-            _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            _canvas = gameObject.AddComponent<Canvas>();
-            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            _canvas.sortingOrder = 40;
-            var scaler = gameObject.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080f, 1920f);
-            scaler.matchWidthOrHeight = 0.5f;
-            gameObject.AddComponent<GraphicRaycaster>();
-            Transform root = transform;
+            _safe = Ui.Canvas("WalkCanvas", 40, out _canvas, transform);
+            _stick = new BattleUi.Stick(_canvas);
 
-            _stickBase = (RectTransform)Label(root, "◯", 260, Vector2.zero, Vector2.zero, new Vector2(300f, 300f), TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.35f)).transform;
-            _stickKnob = (RectTransform)Label(root, "●", 130, Vector2.zero, Vector2.zero, new Vector2(160f, 160f), TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.6f)).transform;
-            _stickBase.gameObject.SetActive(false);
-            _stickKnob.gameObject.SetActive(false);
+            // ---- thẻ trên cùng: nơi đang dạo + sức bé + Về nhà
+            RectTransform top = BattleUi.Glass(_safe, "Top", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -16f), 150f);
+            BattleUi.Badge(top, out _, new Vector2(0f, 0.5f), new Vector2(88f, 0f), 116f, UiIcon.Leaf, UiStyle.Mint);
+            Text t = BattleUi.Outlined(top, title, 34, Color.white, TextAnchor.MiddleLeft, 2f);
+            Ui.Fit(t, 20);
+            Ui.Place(t.rectTransform, new Vector2(0f, 1f), new Vector2(160f + 300f, -40f), new Vector2(600f, 46f));
+            Image bolt = Ui.Icon(top, UiIcon.Bolt, Energy, 38f);
+            Ui.Place(bolt.rectTransform, new Vector2(0f, 1f), new Vector2(160f + 20f, -94f), new Vector2(38f, 38f));
+            _time = Ui.Bar(top, new Vector2(540f, 26f), Energy, new Color(0f, 0f, 0f, 0.4f), false, "Energy");
+            Ui.Place((RectTransform)_time.transform, new Vector2(0f, 1f), new Vector2(160f + 50f + 270f, -94f), new Vector2(540f, 26f));
+            Button home = Ui.Button(top, "Về nhà", UiStyle.Light, new Vector2(204f, 84f), UiIcon.Home, 30);
+            _home = (RectTransform)home.transform;
+            Ui.Place(_home, new Vector2(1f, 0.5f), new Vector2(-120f, 0f), new Vector2(204f, 84f));
+            home.onClick.AddListener(() => onHome?.Invoke());
 
-            Text t = Label(root, title, 36, new Vector2(0f, 1f), new Vector2(40f, -46f), new Vector2(640f, 50f), TextAnchor.UpperLeft, Color.white);
-            t.fontStyle = FontStyle.Bold;
-            _timeFill = Bar(root, new Vector2(0f, 1f), new Vector2(40f, -82f), new Vector2(560f, 20f), new Color(1f, 0.85f, 0.45f, 0.9f));
-            _loot = Label(root, "", 30, new Vector2(0f, 1f), new Vector2(40f, -205f), new Vector2(660f, 44f), TextAnchor.UpperLeft, Color.white);
-            _explore = Label(root, "", 30, new Vector2(0f, 1f), new Vector2(40f, -248f), new Vector2(660f, 44f), TextAnchor.UpperLeft, new Color(0.85f, 0.95f, 1f));
-            _home = Button(root, "Về nhà", new Vector2(1f, 1f), new Vector2(-130f, -64f), new Vector2(210f, 80f), onHome);
+            // ---- la bàn: viên thuốc kính, chữ trượt theo hướng bé nhìn, vạch vàng ở giữa = hướng đang nhìn
+            float y0 = -16f - 150f - 16f;
+            Image compass = BattleUi.Pill(_safe, new Vector2(0f, 1f), new Vector2(24f + 330f, y0 - 34f), new Vector2(660f, 68f), "Compass");
+            _compass = compass.rectTransform;
+            Image tick = Ui.Rounded(_compass, Gold, 3f, "Tick");
+            Ui.Place(tick.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(6f, 16f));
 
-            // la bàn: dải ngang trên cùng, chữ trượt theo hướng bé nhìn
-            _compass = Panel(root, "Compass", Back);
-            Place(_compass, new Vector2(0f, 1f), new Vector2(380f, -142f), new Vector2(680f, 52f));
-            _compass.pivot = new Vector2(0.5f, 0.5f);
-            _compass.anchoredPosition = new Vector2(380f, -142f);
-            Label(_compass, "|", 34, new Vector2(0.5f, 0.5f), new Vector2(0f, -2f), new Vector2(20f, 50f), TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.6f));
+            // ---- 2 chip: đồ nhặt được + khám phá
+            RectTransform loot = Ui.Chip(_safe, UiIcon.Bag, Color.white, "", new Vector2(660f, 64f), out _loot, UiStyle.Glass, "Loot");
+            Ui.Place(loot, new Vector2(0f, 1f), new Vector2(24f + 330f, y0 - 68f - 14f - 32f), new Vector2(660f, 64f));
+            _loot.fontSize = 27;
+            RectTransform explore = Ui.Chip(_safe, UiIcon.Compass, Color.white, "", new Vector2(660f, 64f), out _explore, UiStyle.Glass, "Explore");
+            Ui.Place(explore, new Vector2(0f, 1f), new Vector2(24f + 330f, y0 - 68f - 14f - 64f - 12f - 32f), new Vector2(660f, 64f));
+            _explore.fontSize = 27;
 
-            // bản đồ nhỏ (chạm = mở bản đồ to) + nút đổi góc nhìn
-            _mapBtn = Button(root, null, new Vector2(1f, 1f), new Vector2(-180f, -290f), new Vector2(MapSize + 16f, MapSize + 16f), onMap);
-            _mapBtn.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.35f);
-            _viewBtn = Button(root, "Nhìn bé", new Vector2(1f, 1f), new Vector2(-180f, -500f), new Vector2(MapSize + 16f, 76f), onView);
-            _viewLabel = _viewBtn.GetComponentInChildren<Text>();
+            // ---- bản đồ nhỏ (khung trắng bo góc, chạm = mở bản đồ to) + nút đổi góc nhìn
+            _mapBtn = Ui.Node(_safe, "MiniMap");
+            Ui.Place(_mapBtn, new Vector2(1f, 1f), new Vector2(-24f - 158f, y0 - 158f), new Vector2(MapSize + 16f, MapSize + 16f));
+            Ui.ShadowFor(_mapBtn, 40f, 0.3f, 8f);
+            Image frame = Ui.Rounded(_mapBtn, Color.white, 40f, "Frame");
+            Ui.Stretch(frame.rectTransform);
+            frame.raycastTarget = true;
+            var mb = _mapBtn.gameObject.AddComponent<Button>();
+            mb.targetGraphic = frame;
+            mb.transition = Selectable.Transition.None;
+            mb.onClick.AddListener(() =>
+            {
+                Sfx.Play(SoundId.UiTap, 0.3f);
+                onMap?.Invoke();
+            });
+            Image tag = Ui.Rounded(_mapBtn, UiTheme.Main(UiStyle.Teal), 30f, "Tag");   // dấu "chạm để mở"
+            Ui.Place(tag.rectTransform, new Vector2(1f, 0f), new Vector2(-22f, 22f), new Vector2(60f, 60f));
+            Image ti = Ui.Icon(tag.rectTransform, UiIcon.Map, Color.white, 36f);
+            Ui.Place(ti.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(36f, 36f));
 
-            _hint = Label(root, "", 34, new Vector2(0.5f, 0f), new Vector2(0f, 320f), new Vector2(1000f, 120f), TextAnchor.MiddleCenter, Color.white);
-            _big = Label(root, "", 60, new Vector2(0.5f, 0.5f), new Vector2(0f, 330f), new Vector2(1040f, 140f), TextAnchor.MiddleCenter, new Color(1f, 0.95f, 0.6f));
-            _big.fontStyle = FontStyle.Bold;
+            _view = Ui.Button(_safe, "Nhìn bé", UiStyle.Light, new Vector2(MapSize + 16f, 84f), UiIcon.Eye, 30);
+            _viewBtn = (RectTransform)_view.transform;
+            Ui.Place(_viewBtn, new Vector2(1f, 1f), new Vector2(-24f - 158f, y0 - MapSize - 16f - 18f - 42f), new Vector2(MapSize + 16f, 84f));
+            _view.onClick.AddListener(() => onView?.Invoke());
+
+            // ---- giữa màn
+            _hintBox = BattleUi.Pill(_safe, new Vector2(0.5f, 0f), new Vector2(0f, 330f), new Vector2(1000f, 124f), "Hint");
+            _hint = Ui.Fit(Ui.Label(_hintBox.rectTransform, "", 34, Color.white), 20);
+            Ui.Stretch(_hint.rectTransform, 30f, 8f, 30f, 8f);
+            _hintBox.gameObject.SetActive(false);
+            _big = BattleUi.Outlined(_safe, "", 64, Prim.Hex("#FFF0A0"), TextAnchor.MiddleCenter, 3f);
+            Ui.Fit(_big, 30);
+            Ui.Place(_big.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 240f), new Vector2(1040f, 150f));
+        }
+
+        // ------------------------------------------------------------------ thẻ cách chơi (lần đầu)
+
+        private GameObject _howTo;
+
+        /// <summary>Đang mở thẻ "cách chơi" (màn tạm dừng).</summary>
+        public bool HowToOpen => _howTo != null;
+
+        public void ShowHowTo(string title, IList<BattleUi.HowToRow> rows)
+        {
+            if (_howTo != null) return;
+            _howTo = BattleUi.HowTo(_canvas.transform, title, rows, () => _howTo = null);
         }
 
         /// <summary>Chạm này rơi vào nút / bản đồ (để không tính là kéo cần điều khiển hay chạm đất).</summary>
         public bool IsOverButton(Vector2 screen) =>
-            _result != null || _bigMap != null || Over(_home, screen) || Over(_viewBtn, screen) || Over(_mapBtn, screen);
+            _result != null || _bigMap != null || _howTo != null || Over(_home, screen) || Over(_viewBtn, screen) || Over(_mapBtn, screen);
 
         private static bool Over(RectTransform rt, Vector2 screen) => rt != null && RectTransformUtility.RectangleContainsScreenPoint(rt, screen, null);
 
         /// <summary>Phần sức bé còn lại (0..1).</summary>
-        public void SetTime(float left01) => SetFill(_timeFill, left01);
+        public void SetTime(float left01) => _time.Set(left01);
 
         public void SetLoot(string text) => _loot.text = text;
 
         public void SetExplore(string text) => _explore.text = text;
 
         /// <summary>Đang nhìn bằng mắt bé thì nút ghi "Nhìn bé" (bấm để lùi camera ra sau lưng), và ngược lại.</summary>
-        public void SetView(bool eyes) => _viewLabel.text = eyes ? "Nhìn bé" : "Mắt bé";
+        public void SetView(bool eyes) => Ui.SetLabel(_view, eyes ? "Nhìn bé" : "Mắt bé");
 
-        public void SetStick(bool active, Vector2 basePos, Vector2 knobPos)
-        {
-            _stickBase.gameObject.SetActive(active);
-            _stickKnob.gameObject.SetActive(active);
-            if (!active) return;
-            float k = _canvas.scaleFactor > 0f ? 1f / _canvas.scaleFactor : 1f;
-            _stickBase.anchoredPosition = basePos * k;
-            _stickKnob.anchoredPosition = knobPos * k;
-        }
+        public void SetStick(bool active, Vector2 basePos, Vector2 knobPos) => _stick.Set(active, basePos, knobPos);
 
         public void Hint(string text, float seconds = 2f)
         {
             _hint.text = text;
             _hintT = seconds;
+            _hintBox.gameObject.SetActive(!string.IsNullOrEmpty(text));
         }
 
         public bool HintShowing => _hintT > 0f;
@@ -154,13 +192,17 @@ namespace PawFit.Battle.View
                 float rel = Mathf.DeltaAngle(yawDeg, bearingDeg);
                 if (Mathf.Abs(rel) > 70f) return;
                 if (used >= _compassMarks.Count)
-                    _compassMarks.Add(Label(_compass, "", 34, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(80f, 50f), TextAnchor.MiddleCenter, Color.white));
+                {
+                    Text nt = BattleUi.Outlined(_compass, "", 34, Color.white, TextAnchor.MiddleCenter, 2f);
+                    Ui.Place(nt.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(80f, 60f));
+                    _compassMarks.Add(nt);
+                }
                 Text m = _compassMarks[used++];
                 m.gameObject.SetActive(true);
                 m.text = text;
                 m.color = c;
                 m.fontSize = size;
-                m.rectTransform.anchoredPosition = new Vector2(rel / 70f * 320f, 0f);
+                m.rectTransform.anchoredPosition = new Vector2(rel / 70f * 300f, 2f);
             }
             Mark(0f, "B", Color.white, 34);
             Mark(90f, "Đ", Color.white, 34);
@@ -173,12 +215,12 @@ namespace PawFit.Battle.View
                 float bearing = Mathf.Atan2(lms[i].X - sim.PetX, lms[i].Y - sim.PetY) * Mathf.Rad2Deg;
                 if (!sim.LandmarkFound(i))
                 {
-                    if (d <= sim.Config.HintRange) Mark(bearing, "?", Gold, 40);
+                    if (d <= sim.Config.HintRange) Mark(bearing, "?", Gold, 42);
                 }
-                else if (d < 35f) Mark(bearing, "★", new Color(1f, 0.92f, 0.6f, 0.9f), 30);
+                else if (d < 35f) Mark(bearing, "★", new Color(1f, 0.92f, 0.6f, 0.95f), 32);
             }
             WalkItem f = sim.Friend;
-            if (f != null && f.Seen) Mark(Mathf.Atan2(f.X - sim.PetX, f.Y - sim.PetY) * Mathf.Rad2Deg, "♥", new Color(1f, 0.6f, 0.72f), 36);
+            if (f != null && f.Seen) Mark(Mathf.Atan2(f.X - sim.PetX, f.Y - sim.PetY) * Mathf.Rad2Deg, "♥", Pink, 36);
             for (int i = used; i < _compassMarks.Count; i++) _compassMarks[i].gameObject.SetActive(false);
         }
 
@@ -226,7 +268,7 @@ namespace PawFit.Battle.View
             _fogTex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
             _fogPx = new Color32[n * n];
             _fogColor = look.Cave ? new Color32(6, 6, 12, 240) : new Color32(30, 34, 44, 225);
-            _mini = MakeMap(_mapBtn, MapSize, false);
+            _mini = MakeMap(_mapBtn, MapSize, false, 32f);
         }
 
         private void Splat(Color32[] px, float mx, float my, float r, Color c, float cell)
@@ -242,35 +284,37 @@ namespace PawFit.Battle.View
                 }
         }
 
-        private MapView MakeMap(RectTransform parent, float size, bool labels)
+        /// <summary>Bản đồ bo góc (khung cắt tròn góc bằng Mask): nền, sương, điểm mốc, bạn nhỏ, mũi tên của bé.</summary>
+        private MapView MakeMap(RectTransform parent, float size, bool labels, float radius)
         {
             var v = new MapView { Size = size };
+            Image clip = Ui.Rounded(parent, Color.white, radius, "Clip");
+            Ui.Place(clip.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(size, size));
+            clip.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            v.Root = clip.rectTransform;
             var bg = new GameObject("Map", typeof(RectTransform));
-            bg.transform.SetParent(parent, false);
-            v.Root = (RectTransform)bg.transform;
-            Place(v.Root, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(size, size));
+            bg.transform.SetParent(v.Root, false);
+            Ui.Stretch((RectTransform)bg.transform);
             RawImage baseImg = bg.AddComponent<RawImage>();
             baseImg.texture = _baseTex;
             baseImg.raycastTarget = false;
             var fog = new GameObject("Fog", typeof(RectTransform));
             fog.transform.SetParent(v.Root, false);
-            var fr = (RectTransform)fog.transform;
-            fr.anchorMin = Vector2.zero;
-            fr.anchorMax = Vector2.one;
-            fr.offsetMin = fr.offsetMax = Vector2.zero;
+            Ui.Stretch((RectTransform)fog.transform);
             RawImage fogImg = fog.AddComponent<RawImage>();
             fogImg.texture = _fogTex;
             fogImg.raycastTarget = false;
             foreach (WalkLandmark lm in _map.Landmarks)
             {
-                Text m = Label(v.Root, "", labels ? 30 : 30, new Vector2(0.5f, 0.5f), MapPos(lm.X, lm.Y, size), new Vector2(labels ? 260f : 60f, labels ? 80f : 44f),
-                               TextAnchor.MiddleCenter, Gold);
-                m.fontStyle = FontStyle.Bold;
+                Text m = BattleUi.Outlined(v.Root, "", labels ? 30 : 32, Gold, TextAnchor.MiddleCenter, 2f);
+                Ui.Place(m.rectTransform, new Vector2(0.5f, 0.5f), MapPos(lm.X, lm.Y, size), new Vector2(labels ? 260f : 60f, labels ? 84f : 48f));
                 v.Marks.Add(m);
             }
-            v.Friend = Label(v.Root, "♥", 30, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(50f, 44f), TextAnchor.MiddleCenter, new Color(1f, 0.6f, 0.72f));
-            v.Pet = (RectTransform)Label(v.Root, "▲", labels ? 48 : 36, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(60f, 60f), TextAnchor.MiddleCenter,
-                                         new Color(1f, 0.35f, 0.3f)).transform;
+            v.Friend = BattleUi.Outlined(v.Root, "♥", 32, Pink, TextAnchor.MiddleCenter, 2f);
+            Ui.Place(v.Friend.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(50f, 46f));
+            Text pet = Ui.Outlined(Ui.Label(v.Root, "▲", labels ? 50 : 38, Prim.Hex("#FF5A4E"), TextAnchor.MiddleCenter, true), Color.white, 2.5f);
+            Ui.Place(pet.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(64f, 64f));
+            v.Pet = pet.rectTransform;
             return v;
         }
 
@@ -302,7 +346,7 @@ namespace PawFit.Battle.View
                 bool found = sim.LandmarkFound(i);
                 bool near = !found && (WalkMap.Dist(lms[i].X, lms[i].Y, sim.PetX, sim.PetY) <= sim.Config.HintRange || sim.Fog.Has(sim.Map.FogIndex(lms[i].X, lms[i].Y)));
                 m.text = found ? (labels ? "★\n" + lms[i].Name : "★") : near ? "?" : "";
-                m.color = found ? Gold : new Color(1f, 1f, 1f, 0.9f);
+                m.color = found ? Gold : new Color(1f, 1f, 1f, 0.95f);
             }
             WalkItem f = sim.Friend;
             v.Friend.gameObject.SetActive(f != null && f.Seen);
@@ -314,33 +358,51 @@ namespace PawFit.Battle.View
         {
             if (_bigMap != null || _map == null) return;
             Sfx.Play(SoundId.UiOpen, 0.3f);
-            RectTransform dim = Panel(transform, "BigMap", new Color(0.03f, 0.04f, 0.07f, 0.92f));
-            dim.anchorMin = Vector2.zero;
-            dim.anchorMax = Vector2.one;
-            dim.offsetMin = dim.offsetMax = Vector2.zero;
-            _bigMap = dim.gameObject;
-            Text title = Label(dim, "Bản đồ " + sim.Def.Name, 56, new Vector2(0.5f, 1f), new Vector2(0f, -110f), new Vector2(1000f, 80f), TextAnchor.MiddleCenter, Color.white);
-            title.fontStyle = FontStyle.Bold;
-            Label(dim, summary, 32, new Vector2(0.5f, 1f), new Vector2(0f, -185f), new Vector2(1000f, 60f), TextAnchor.MiddleCenter, new Color(0.85f, 0.9f, 1f));
-            RectTransform frame = Panel(dim, "Frame", new Color(0f, 0f, 0f, 0.5f));
-            Place(frame, new Vector2(0.5f, 0.5f), new Vector2(0f, 160f), new Vector2(940f, 940f));
-            _large = MakeMap(frame, 920f, true);
+            RectTransform layer = Ui.Node(_canvas.transform, "BigMap");
+            Ui.Stretch(layer);
+            Ui.Dim(layer, new Color(0.04f, 0.04f, 0.08f, 0.9f));
+            _bigMap = layer.gameObject;
+            RectTransform safe = Ui.Node(layer, "Safe");
+            Ui.Stretch(safe);
+            safe.gameObject.AddComponent<UiSafeArea>();
+            var pop = safe.gameObject.AddComponent<UiPop>();
+            pop.From = 0.94f;
+
+            RectTransform head = Ui.Node(safe, "Head");
+            Ui.Place(head, new Vector2(0.5f, 1f), new Vector2(0f, -110f), new Vector2(1000f, 120f));
+            BattleUi.Badge(head, out _, new Vector2(0f, 0.5f), new Vector2(60f, 0f), 110f, UiIcon.Map, UiStyle.Teal);
+            Text title = BattleUi.Outlined(head, "Bản đồ " + sim.Def.Name, 54, Color.white, TextAnchor.MiddleLeft, 2.5f);
+            Ui.Fit(title, 30);
+            Ui.Stretch(title.rectTransform, 140f, 40f, 0f, 0f);
+            Text sub = Ui.Fit(Ui.Label(head, summary, 30, new Color(0.85f, 0.92f, 1f), TextAnchor.MiddleLeft), 18);
+            Ui.Stretch(sub.rectTransform, 140f, 0f, 0f, 76f);
+
+            RectTransform frame = Ui.Node(safe, "Frame");
+            Ui.Place(frame, new Vector2(0.5f, 0.5f), new Vector2(0f, 150f), new Vector2(948f, 948f));
+            Ui.ShadowFor(frame, 50f, 0.4f, 10f);
+            Image border = Ui.Rounded(frame, Color.white, 50f, "Border");
+            Ui.Stretch(border.rectTransform);
+            _large = MakeMap(frame, 920f, true, 40f);
             UpdateMap(sim, sim.Yaw * Mathf.Rad2Deg);
 
             // điểm mốc đã biết: bấm để bé tự đi tới
             var known = new List<int>();
             for (int i = 0; i < sim.Map.Landmarks.Count; i++)
                 if (sim.LandmarkFound(i)) known.Add(i);
-            Label(dim, known.Count > 0 ? "Chạm 1 điểm mốc để bé tự đi tới:" : "Chưa tìm thấy điểm mốc nào — đi theo dấu \"?\" trên la bàn nhé",
-                  30, new Vector2(0.5f, 0f), new Vector2(0f, 470f), new Vector2(1000f, 50f), TextAnchor.MiddleCenter, new Color(0.85f, 0.85f, 0.9f));
+            Text ask = Ui.Fit(Ui.Label(safe, known.Count > 0 ? "Chạm 1 điểm mốc để bé tự đi tới:" : "Chưa tìm thấy điểm mốc nào — đi theo dấu \"?\" trên la bàn nhé",
+                                       30, new Color(0.88f, 0.88f, 0.95f)), 18);
+            Ui.Place(ask.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 476f), new Vector2(1000f, 50f));
             for (int k = 0; k < known.Count; k++)
             {
                 int index = known[k];
-                float x = (k % 3 - 1) * 330f, y = 380f - (k / 3) * 100f;
-                RectTransform b = Button(dim, sim.Map.Landmarks[index].Name, new Vector2(0.5f, 0f), new Vector2(x, y), new Vector2(310f, 84f), () => goTo?.Invoke(index));
-                b.GetComponentInChildren<Text>().fontSize = 28;
+                float x = (k % 3 - 1) * 330f, y = 386f - (k / 3) * 104f;
+                Button b = Ui.Button(safe, sim.Map.Landmarks[index].Name, UiTheme.Cycle[k % UiTheme.Cycle.Length], new Vector2(316f, 88f), UiIcon.Pin, 28);
+                Ui.Place((RectTransform)b.transform, new Vector2(0.5f, 0f), new Vector2(x, y), new Vector2(316f, 88f));
+                b.onClick.AddListener(() => goTo?.Invoke(index));
             }
-            Button(dim, "Đóng", new Vector2(0.5f, 0f), new Vector2(0f, 120f), new Vector2(420f, 96f), close);
+            Button c = Ui.Button(safe, "Đóng", UiStyle.Light, new Vector2(420f, 100f), UiIcon.Close, 36);
+            Ui.Place((RectTransform)c.transform, new Vector2(0.5f, 0f), new Vector2(0f, 118f), new Vector2(420f, 100f));
+            c.onClick.AddListener(() => close?.Invoke());
         }
 
         public void CloseBigMap()
@@ -357,28 +419,14 @@ namespace PawFit.Battle.View
         {
             if (_result != null) return;
             CloseBigMap();
-            RectTransform dim = Panel(transform, "Result", new Color(0f, 0f, 0f, 0.45f));
-            dim.anchorMin = Vector2.zero;
-            dim.anchorMax = Vector2.one;
-            dim.offsetMin = dim.offsetMax = Vector2.zero;
-            RectTransform card = Panel(dim, "Card", new Color(0.99f, 0.97f, 0.92f, 1f));
-            Place(card, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(960f, 1200f));
-            Text t = Label(card, title, 66, new Vector2(0.5f, 0.5f), new Vector2(0f, 500f), new Vector2(900f, 110f), TextAnchor.MiddleCenter, new Color(0.25f, 0.2f, 0.2f));
-            t.fontStyle = FontStyle.Bold;
-            Label(card, body, 31, new Vector2(0.5f, 0.5f), new Vector2(0f, 110f), new Vector2(880f, 640f), TextAnchor.MiddleCenter, new Color(0.3f, 0.28f, 0.3f));
-            int n = Mathf.Clamp(buttons.Count, 1, 3);
-            for (int i = 0; i < n; i++)
-            {
-                Action act = buttons[i].Value;
-                Button(card, buttons[i].Key, new Vector2(0.5f, 0.5f), new Vector2(0f, -320f - i * 120f), new Vector2(560f, 100f), act);
-            }
-            _result = dim.gameObject;
+            _stick.Set(false, Vector2.zero, Vector2.zero);
+            _result = BattleUi.ResultCard(_canvas.transform, title, body, buttons);
         }
 
         private void Update()
         {
             float dt = Time.unscaledDeltaTime;
-            if (_hintT > 0f && (_hintT -= dt) <= 0f) _hint.text = "";
+            if (_hintT > 0f && (_hintT -= dt) <= 0f) _hintBox.gameObject.SetActive(false);
             if (_bigT > 0f && (_bigT -= dt) <= 0f) _big.text = "";
             _big.transform.localScale = Vector3.MoveTowards(_big.transform.localScale, Vector3.one, dt * 2f);
         }
@@ -387,82 +435,6 @@ namespace PawFit.Battle.View
         {
             if (_baseTex != null) Destroy(_baseTex);
             if (_fogTex != null) Destroy(_fogTex);
-        }
-
-        // ================================================================== dựng UI (giống HuntHud)
-
-        private static void SetFill(RectTransform fill, float v)
-        {
-            if (fill == null) return;
-            Vector3 s = fill.localScale;
-            s.x = Mathf.Clamp01(v);
-            fill.localScale = s;
-        }
-
-        private RectTransform Bar(Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, Color fill)
-        {
-            RectTransform bg = Panel(parent, "Bar", Back);
-            Place(bg, anchor, pos, size);
-            bg.pivot = new Vector2(anchor.x >= 0.5f && anchor.x < 1f ? 0.5f : anchor.x, 1f);
-            bg.anchoredPosition = pos;
-            RectTransform f = Panel(bg, "Fill", fill);
-            f.anchorMin = Vector2.zero;
-            f.anchorMax = Vector2.one;
-            f.offsetMin = f.offsetMax = Vector2.zero;
-            f.pivot = new Vector2(0f, 0.5f);
-            return f;
-        }
-
-        private RectTransform Button(Transform parent, string label, Vector2 anchor, Vector2 pos, Vector2 size, Action onClick)
-        {
-            RectTransform rt = Panel(parent, "Button", new Color(1f, 1f, 1f, 0.88f));
-            Place(rt, anchor, pos, size);
-            var b = rt.gameObject.AddComponent<Button>();
-            b.targetGraphic = rt.GetComponent<Image>();
-            b.onClick.AddListener(() =>
-            {
-                Sfx.Play(SoundId.UiTap, 0.3f);
-                onClick?.Invoke();
-            });
-            if (!string.IsNullOrEmpty(label))
-                Label(rt, label, 36, new Vector2(0.5f, 0.5f), Vector2.zero, size, TextAnchor.MiddleCenter, new Color(0.2f, 0.2f, 0.25f));
-            return rt;
-        }
-
-        private Text Label(Transform parent, string text, int size, Vector2 anchor, Vector2 pos, Vector2 box, TextAnchor align, Color color)
-        {
-            var go = new GameObject("Label", typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            var rt = (RectTransform)go.transform;
-            Place(rt, anchor, pos, box);
-            rt.pivot = new Vector2(align == TextAnchor.UpperLeft ? 0f : align == TextAnchor.UpperRight ? 1f : 0.5f, 0.5f);
-            rt.anchoredPosition = pos;
-            var t = go.AddComponent<Text>();
-            t.font = _font;
-            t.text = text;
-            t.fontSize = size;
-            t.alignment = align;
-            t.color = color;
-            t.horizontalOverflow = HorizontalWrapMode.Wrap;
-            t.verticalOverflow = VerticalWrapMode.Overflow;
-            t.raycastTarget = false;
-            return t;
-        }
-
-        private static RectTransform Panel(Transform parent, string name, Color color)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            go.AddComponent<Image>().color = color;
-            return (RectTransform)go.transform;
-        }
-
-        private static void Place(RectTransform rt, Vector2 anchor, Vector2 pos, Vector2 size)
-        {
-            rt.anchorMin = rt.anchorMax = anchor;
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = pos;
-            rt.sizeDelta = size;
         }
     }
 }

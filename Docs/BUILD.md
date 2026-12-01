@@ -145,6 +145,8 @@ Muốn làm bằng tay (không dùng menu): **File ▸ Build Profiles** ▸ ch�
 
 Rồi quay lại Unity, đợi nó tự compile và build lại (bước 6).
 
+**Font của game (Phase 18):** 2 file `Assets/PawFit/Resources/Fonts/PawFit-Body.ttf` + `PawFit-Title.ttf` đi kèm code (không cần cài gì). Muốn đổi / dựng lại font (thêm ký tự): xem `Tools/Fonts/build_fonts.py` (cần Python + `fonttools`), giấy phép ở `Docs/FONT_LICENSES.md`. Nếu Console báo "Chưa có font Fonts/PawFit-Body" thì kiểm 2 file đó có trong Unity chưa (Assets ▸ Reimport).
+
 Nên commit + push các file Unity tự sinh sau lần mở đầu (các file `.meta`, `ProjectSettings/`, `Assets/PawFit/Settings/`, scene `Main.unity`, `LitBase.mat`). Lần sau mở nhanh hơn, và tôi xem được cài đặt project của bạn. GitHub Desktop: gõ tóm tắt ▸ **Commit to claude/hopeful-shannon-3602l1** ▸ **Push origin**.
 
 ## 10. Lỗi hay gặp
@@ -343,10 +345,11 @@ Không cài plugin thì game vẫn chạy như thường: bé có đủ tính n�
   3. Build lại. Từ bản này, menu build tự kiểm: thiếu thư viện thì hỏi trước khi build; build xong mở APK / AAB xem có `libllamalib_android.so` không (Console ghi "Bản build có thư viện AI ✓").
 - Trên máy, model lỗi thì bé tự dùng bộ não thường, game vẫn chạy. Build lại xong: hòm thư ▸ Bộ não AI của bé ▸ **Thử nạp lại model** (không cần tải lại model).
 
-**2. Tải model trong game:**
+**2. Model tự tải trong game (Phase 18, không cần bấm):**
 
-- Hòm thư ▸ **Bộ não AI của bé** ▸ **Tải model** (khoảng 550 MB, nên dùng Wi-Fi; máy cần từ 3,5 GB RAM).
-- Tải dở (tắt app, mất mạng) thì lần sau chạm **Tải tiếp**. Tải xong game báo "Tải xong bộ não AI!".
+- Mở game có **Wi-Fi** là bé tự tải model (khoảng 550 MB; máy cần từ 3,5 GB RAM). Dưới tên bé hiện chip "Đang tải bộ não AI X%". Tải xong game báo "Tải xong bộ não AI!" và bé tự nghĩ bằng AI luôn.
+- Rời Wi-Fi giữa chừng: tạm dừng, có Wi-Fi lại tự tải tiếp từ chỗ dừng (tắt app cũng vậy). Lỗi mạng: tự thử lại sau 20 giây, 1, 3, 10 phút.
+- Muốn tải bằng 4G / 5G: hòm thư ▸ **Bộ não AI của bé** ▸ **Tải bằng 4G / 5G** (mặc định tắt). Không muốn tải: tắt bộ não AI ở đó.
 - File nằm ở `<persistentDataPath>/models/` (Console in `persistentDataPath` lúc mở game, dòng "file lưu: .../save").
 - Thử nhanh trong Editor không cần tải lại: chép file `.gguf` (đúng tên trong danh mục `LocalModels.Catalog`, vd `Qwen3.5-0.8B-Q4_K_M.gguf`) vào thư mục `models` đó rồi bấm Play.
 

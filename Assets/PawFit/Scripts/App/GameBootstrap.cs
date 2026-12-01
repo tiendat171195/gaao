@@ -24,6 +24,7 @@ namespace PawFit.App
         private INetworkManager _net;
         private OnlineService _online;
         private TipService _tips;
+        private TutorialService _tutorial;
         private MobileNotificationScheduler _notifyOs;
         private NotificationService _notifications;
         private BrainService _brain;
@@ -247,6 +248,10 @@ namespace PawFit.App
             };
             Services.Register(_tips);
 
+            // Hướng dẫn người mới từng bước (Phase 18): chạy lần đầu vào vườn; trong lúc hướng dẫn thì mẹo lẻ tạm nghỉ
+            _tutorial = new TutorialService(settings, _pets, bus, _tips);
+            Services.Register(_tutorial);
+
             // Thông báo nhắc chăm thú (Phase 4.5): ẩn app thì hẹn lịch (đói / buồn ngủ / bẩn / ốm / trứng nở),
             // vào lại app thì xóa. Chơi đủ lâu thì hỏi có bật không, rồi mới xin quyền của máy.
             _notifyOs = new MobileNotificationScheduler();
@@ -290,12 +295,13 @@ namespace PawFit.App
             _net?.Update();   // tìm trận / nhịp trận PvP (mạng giả lập: người chơi ảo vào hàng chờ)
             _notifyOs?.Tick();   // chờ người chơi trả lời hộp thoại xin quyền thông báo
             _mindHost?.Tick(Time.unscaledDeltaTime);   // tải model, nạp model khi bé cần nghĩ, giải phóng khi nghỉ lâu
+            SceneFlow.TickHud(Time.unscaledDeltaTime);   // thanh nhỏ trên cùng của vườn (Phase 18)
             if (_notifications != null && SceneFlow.Garden != null && !SceneFlow.InFight && !GardenUi.IsOpen)
             {
                 _notifications.Update(Time.unscaledDeltaTime);
                 if (_notifications.ShouldAsk) SceneFlow.AskNotifications();   // 1 lần, sau khi chơi một lúc
             }
-            if (_tips != null && SceneFlow.Garden != null && !SceneFlow.InFight && !GardenUi.IsOpen)
+            if (_tips != null && SceneFlow.Garden != null && !SceneFlow.InFight && !GardenUi.IsOpen && (_tutorial == null || !_tutorial.Active))
             {
                 TipId? tip = _tips.Update(Time.unscaledDeltaTime);
                 if (tip.HasValue) GardenUi.Tip(TipService.Text(tip.Value));

@@ -578,6 +578,15 @@
   - Test: 541 test logic (thêm 12: bản đồ cố định + điểm mốc nào cũng tới được + đường mòn không bị chắn, cầu qua hồ + không rơi khỏi cầu + chạm mặt hồ dừng trên bờ, kéo đi / xoay / lùi / đụng mép, chạm để đi vòng qua cây, sương mù lưu + không mất, điểm mốc thưởng 1 lần + kỷ niệm, mốc khám phá thưởng 1 lần, gợi ý hướng, file cũ, nhật ký, cân bằng bot; sửa 6 test đi dạo cũ theo luật mới) + 8 test máy chủ, đều qua. Compile check 6 chế độ + NetStandard qua; soát API không có vấn đề mới (thêm stub đã kiểm trong UnityCsReference: `Mesh.SetNormals / indexFormat / RecalculateBounds`, `IndexFormat`, `Renderer.enabled`, `GetComponentsInChildren(bool)`, `Mathf.DeltaAngle`, `Color.black`).
   - Chưa xem được trong Unity thật: cảnh dựng bằng code nhiều khối — cần bạn thử trên điện thoại xem có giật không (xem mục Tiếp theo).
 
+- **Phase 18 · Giao diện đẹp hẳn + hướng dẫn người mới + AI tự tải** (GDD G44; bạn góp ý: "làm lại UI, các HUD đẹp hơn... AI model tự động tải... kịch bản hướng dẫn người dùng mới... làm đẹp hơn giao diện đánh PvP / tập"):
+  - Bộ giao diện chung `Core/Unity/UiKit.cs` (màu, font, nút kẹo, thẻ, chip, thanh, nảy / mờ / lún, vùng an toàn), `UiSprites.cs` (khung bo góc 9 mảnh, bóng đổ mềm, vòng tròn, quầng sáng, lỗ sáng), `UiIcons.cs` (39 icon vẽ bằng hàm khoảng cách). Font `Assets/PawFit/Resources/Fonts/PawFit-Body.ttf` (Nunito) + `PawFit-Title.ttf` (Baloo 2) đã cắt gọn còn chữ Việt + ký hiệu (▸★☆♥▲◯●←→↑↓✓♪ lấy từ DejaVu), dựng lại bằng `Tools/Fonts/build_fonts.py`; giấy phép ở `Docs/FONT_LICENSES.md`. Chữ 3D (bia mộ, bong bóng nói, chữ nổi trận) cũng dùng font mới.
+  - Vườn: `GardenHud` (tên bé / Coin / hòm thư / tải AI), mọi thẻ trong `GardenUi`, `GardenUiBook`, `GardenUiDraw` làm lại. Màn đấu: `BattleHud` viết lại (thẻ kính, huy hiệu hệ, đồng hồ tròn, vòng gồng lực, màn VS, thẻ kết quả); `BattleUi` dùng chung cho đấu / săn quái / đi dạo (thẻ kính, huy hiệu, cần điều khiển, thẻ kết quả, thẻ cách chơi); `HuntHud`, `WalkHud` viết lại. Icon Lửa vẽ lại 3 lưỡi lửa (trước trông giống giọt nước), Nước thêm vệt sáng.
+  - Hướng dẫn người mới: `Garden/TutorialService.cs` (C# thuần, 15 bước) + `Garden/View/TutorialView.cs` (lỗ sáng, bàn tay động, thẻ Bước n/N) + `App/SceneFlowTutorial.cs`; `GardenScene.AnchorOf` / `FocusOn` cho chỗ cần chỉ; `PetService.Rename`; `TipService.Acted`; cài đặt mới `TutorialStep / TutorialDone / TutorialRewarded / SeenHowTo / MindOnCellular`. Thẻ cách chơi lần đầu ở sân tập, đấu tập / thám hiểm, săn quái, đi dạo.
+  - AI tự tải: `Pet/Brain/ModelAutoFetch.cs` (C# thuần) + `MindHost` tự tải / tạm dừng / thử lại; hòm thư ▸ Bộ não AI gọn lại.
+  - Sửa lỗi: chạm lên nút / chip trên HUD / thẻ hướng dẫn không còn lọt xuống vườn (trước đó bé chạy tới chỗ ngón tay bấm nút) — `Ui.OverUi` + `GardenInputRouter`.
+  - Test: 557 test logic (thêm 16: hướng dẫn đúng thứ tự, bước làm thử chờ việc thật, làm trước thì tự qua, lưu / làm tiếp, bỏ qua không quà, học lại không thêm quà, người chơi cũ không bị hướng dẫn, đổi tên bé; tự tải chỉ Wi-Fi, tạm dừng khi rời Wi-Fi, thử lại thưa dần, không tải khi không cần), 8 test máy chủ, biên dịch 6 cấu hình (Editor / Android / iOS, có / không plugin AI, Release), NetStandard, soát API (Sprite.Create có viền 9 mảnh, Screen.safeArea, RectTransform.rect, RectTransformUtility.WorldToScreenPoint, Mathf.Round... đều có trong Unity 6.3).
+  - Chưa xem được trong Unity thật: cách giao diện hiện trên điện thoại (tôi dựng ảnh mô phỏng cùng màu / cỡ để soát bố cục) — cần bạn chụp màn hình gửi tôi (xem mục Tiếp theo).
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).
@@ -599,6 +608,13 @@
 - Bộ não AI (Phase 14): **LLM nhỏ chạy ngay trên máy** (bạn chốt, không dùng Claude API / máy chủ). Không fine-tune từng bé: mọi bé dùng chung 1 model, "bộ não riêng" là hồ sơ của từng bé gửi kèm mỗi lần nhờ. LLM không điều khiển trận theo thời gian thực: `AutoPilot` (luật + điều đã học) đánh, LLM chỉ nghĩ chiến thuật. Bé tự đánh chỉ ở đấu hình nộm (không PvP, không Huấn luyện), thắng được một nửa Coin.
 
 ## Tiếp theo
+
+- **Thử Phase 18 (giao diện mới + hướng dẫn người mới + AI tự tải)** — pull code, mở Unity (font mới ở `Assets/PawFit/Resources/Fonts` tự nhập), build Dev:
+  - Hướng dẫn: cài mới (gỡ app rồi cài lại) hoặc hòm thư ▸ **Xem lại hướng dẫn**. Đi hết 15 bước: đặt tên, chạm đất, vuốt ve, kéo táo thả lên bé, kéo bé xuống hồ... xem bàn tay chỉ có đúng chỗ không, thẻ lời dẫn có che chỗ cần chạm không.
+  - Vườn: thanh trên cùng (tên bé, Coin, hòm thư) có bị tai thỏ che không; mở quầy hàng, sổ tay, hòm thư xem thẻ mới.
+  - Đấu: sân tập lần đầu có thẻ cách chơi; đấu hình nộm xem màn VS, đồng hồ tròn, vòng gồng lực, thẻ kết quả. Săn quái + đi dạo lần đầu cũng có thẻ cách chơi.
+  - AI (đã cài plugin LLMUnity): mở game có Wi-Fi → dưới tên bé hiện chip "Đang tải bộ não AI X%", không cần bấm gì; tải xong có dòng báo. Thử tắt Wi-Fi giữa chừng (tạm dừng) rồi bật lại (tải tiếp).
+  - Gửi tôi ảnh chụp màn hình: vườn, 1 thẻ lựa chọn, sổ tay, hướng dẫn (bước có bàn tay), màn VS, giữa trận, thẻ kết quả, săn quái, đi dạo — chữ có vỡ dấu / tràn khung không, màu có hợp không.
 
 - **Thử Phase 17 (đi dạo khám phá bằng mắt bé)** — pull code, build Dev (không cần Setup lại):
   - Biển gỗ góc sau bên trái vườn ▸ Đi dạo cùng bé (hoặc bảng DEV ▸ Đi dạo) ▸ chọn nơi. Kéo lên để đi, kéo ngang để xoay; chạm 1 bông hoa / đồng Coin / chỗ trên đất xem bé tự đi tới (có chấm chỉ đường). Theo dấu "?" trên la bàn để tìm điểm mốc. Chạm bản đồ nhỏ góc phải ▸ chọn điểm mốc đã biết để bé tự đi tới. Nút **Nhìn bé** để xem bé từ sau lưng.

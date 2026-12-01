@@ -66,6 +66,9 @@ namespace PawFit.Garden.View
 
         public PetController Pet { get; private set; }
 
+        /// <summary>Camera của vườn (lớp hướng dẫn đổi điểm trong vườn ra tọa độ màn hình).</summary>
+        public Camera Camera { get; private set; }
+
         /// <summary>Đời sống của bé (Phase 13): thời tiết, mong muốn, bé nói chuyện. null nếu App không đăng ký các service đó.</summary>
         public GardenLife Life => _life;
 
@@ -138,6 +141,7 @@ namespace PawFit.Garden.View
 
             Light sun = SetupLighting();
             Camera cam = SetupCamera();
+            Camera = cam;
             Sfx.Music(MusicId.Garden);   // nhạc nền vườn + gió, lá, chim (Phase 8.1)
             Sfx.Ambience(true);
             GardenZone pond = _layout.Get(ZoneType.Pond);
@@ -421,6 +425,70 @@ namespace PawFit.Garden.View
             Sfx.Play(SoundId.Treasure, 0.5f);
             string name = _pets.Current != null ? _pets.Current.Name : "Bé";
             GardenUi.Toast("Quà " + name + " tặng bạn: " + g.Text + "!", 3.5f);
+        }
+
+        // ------------------------------------------------------------------ hướng dẫn người mới (Phase 18)
+
+        /// <summary>Điểm trong vườn mà lớp hướng dẫn chỉ tay vào (null = không có trong vườn, vd nút trên HUD).</summary>
+        public Vector3? AnchorOf(TutorialTarget t)
+        {
+            switch (t)
+            {
+                case TutorialTarget.Pet: return Pet != null ? Pet.transform.position + Vector3.up * 0.3f : (Vector3?)null;
+                case TutorialTarget.Ground: return GroundSpot();
+                case TutorialTarget.FoodTray:
+                    if (_built != null && _built.FoodSource != null) return _built.FoodSource.transform.position + Vector3.up * 0.25f;
+                    return ZonePoint(ZoneType.FoodHut, 0.4f);
+                case TutorialTarget.Pond: return ZonePoint(ZoneType.Pond, 0.1f);
+                case TutorialTarget.Bed: return ZonePoint(ZoneType.Bed, 0.3f);
+                case TutorialTarget.Shop: return ZonePoint(ZoneType.Shop, 1.1f);
+                case TutorialTarget.Farm: return _layout.FarmPlots.Count > 0 ? _layout.FarmPlots[_layout.FarmPlots.Count / 2].ToWorld() + Vector3.up * 0.2f : ZonePoint(ZoneType.Farm, 0.2f);
+                case TutorialTarget.Dummy: return ZonePoint(ZoneType.TrainingGround, 0.9f);
+                case TutorialTarget.Signpost: return ZonePoint(ZoneType.Adventure, 1.1f);
+                case TutorialTarget.BookStand: return _book != null ? _book.transform.position + Vector3.up * 0.6f : ZonePoint(ZoneType.Bed, 0.5f);
+                case TutorialTarget.Mailbox:
+                {
+                    GardenZone z = _layout.Get(ZoneType.TrainingGround);
+                    return z != null ? (z.Center + new NVec2(-2.4f, 3f)).ToWorld() + Vector3.up * 1f : (Vector3?)null;
+                }
+                default: return null;
+            }
+        }
+
+        /// <summary>Chỗ cỏ trống cạnh bé (bên phải theo hướng camera, cách ~2,2 m, trong vườn) để chỉ "chạm xuống đất".</summary>
+        private Vector3? GroundSpot()
+        {
+            if (Pet == null || Camera == null) return null;
+            Vector3 right = Camera.transform.right;
+            right.y = 0f;
+            if (right.sqrMagnitude < 0.01f) right = Vector3.right;
+            Vector3 p = Pet.transform.position + right.normalized * 2.2f;
+            NVec2 c = _layout.Clamp(new NVec2(p.x, p.z), 1.2f);
+            if (_layout.ZoneAt(c) == ZoneType.Pond || _layout.ZoneAt(c) == ZoneType.Bed)   // không chỉ xuống hồ / ổ: sang bên kia
+            {
+                p = Pet.transform.position - right.normalized * 2.2f;
+                c = _layout.Clamp(new NVec2(p.x, p.z), 1.2f);
+            }
+            return c.ToWorld();
+        }
+
+        private Vector3? ZonePoint(ZoneType type, float up)
+        {
+            GardenZone z = _layout.Get(type);
+            return z != null ? z.Center.ToWorld() + Vector3.up * up : (Vector3?)null;
+        }
+
+        /// <summary>Camera lia tới 1 điểm (lớp hướng dẫn). null = về theo bé như thường.</summary>
+        public void FocusOn(Vector3? world)
+        {
+            if (_camCtl == null) return;
+            if (!world.HasValue)
+            {
+                _camCtl.SetFollow(Pet != null ? Pet.transform : (_egg != null ? _egg.transform : null));
+                return;
+            }
+            _focus.position = new Vector3(world.Value.x, 0f, world.Value.z);
+            _camCtl.SetFollow(_focus);
         }
 
         // ------------------------------------------------------------------ góc camera (Phase 9.1)

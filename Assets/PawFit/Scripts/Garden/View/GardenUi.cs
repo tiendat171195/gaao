@@ -4,28 +4,19 @@ using PawFit.Core.Audio;
 using PawFit.Core.Unity;
 using PawFit.Pet;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace PawFit.Garden.View
 {
     /// <summary>
-    /// Giao diện tối thiểu dựng bằng code (uGUI, không cần prefab): bảng đặt tên khi trứng nở, thẻ chữ khi chạm bia mộ,
-    /// thẻ lựa chọn (hình nộm, quầy hàng), thẻ tự cập nhật (quảng cáo giả lập), dòng báo nhanh (toast).
-    /// Vườn vẫn không có nút thường trực — bảng chỉ hiện đúng lúc cần rồi tắt. Đang mở thì vườn bỏ qua chạm.
+    /// Giao diện vườn dựng bằng code (uGUI, không cần prefab; Phase 18 làm lại theo bộ giao diện chung <see cref="Ui"/>):
+    /// thẻ đặt tên, thẻ chữ, thẻ lựa chọn (nút kẹo), thẻ tự cập nhật (tìm trận, tải AI, quảng cáo), album ảnh, dòng báo nhanh (toast) ở trên,
+    /// mẹo dạng bong bóng ở dưới. Thẻ hiện nảy trên lớp tối, có bóng đổ, icon tự chọn theo tiêu đề. Đang mở thẻ thì vườn bỏ qua chạm.
     /// </summary>
     public static partial class GardenUi
     {
-        private static readonly Color[] ChoiceColors =
-        {
-            new Color(0.36f, 0.6f, 0.85f), new Color(0.85f, 0.45f, 0.36f), new Color(0.38f, 0.7f, 0.45f),
-            new Color(0.62f, 0.45f, 0.8f), new Color(0.3f, 0.68f, 0.7f),
-        };
-        private static readonly Color CancelColor = new Color(0.6f, 0.6f, 0.62f);
-        private static readonly Color DisabledColor = new Color(0.8f, 0.8f, 0.8f);
-
         private static Canvas _canvas;
-        private static Font _font;
+        private static RectTransform _safe;
         private static GameObject _open;
         private static GameObject _toast;
         private static GameObject _tip;
@@ -39,166 +30,213 @@ namespace PawFit.Garden.View
         /// </summary>
         public static void AskName(string title, Action<string> done, string placeholder = "Tên bé...")
         {
-            Close();
-            RectTransform dim = Panel(Root, "NamePrompt", new Color(0f, 0f, 0f, 0.45f));
-            Sfx.Play(SoundId.UiOpen, 0.3f);
-            Stretch(dim);
-            RectTransform card = Panel(dim, "Card", new Color(1f, 0.98f, 0.95f, 1f));
-            Place(card, Vector2.zero, new Vector2(880f, 560f));
-            Label(card, title, 50, FontStyle.Bold, new Color(0.25f, 0.2f, 0.2f), new Vector2(0f, 170f), new Vector2(820f, 140f));
-            InputField input = Input(card, placeholder, new Vector2(0f, 10f), new Vector2(720f, 120f));
-            Button ok = Button(card, "Xong", new Color(0.36f, 0.73f, 0.45f), new Vector2(0f, -165f), new Vector2(380f, 120f));
+            RectTransform area = Modal("NamePrompt", false);
+            RectTransform card = Ui.Card(area, new Vector2(900f, 620f));
+            Center(card, new Vector2(0f, 180f));
+            Badge(card, UiIcon.Heart, UiStyle.Coral);
+            Text t = Ui.Fit(Ui.Label(card, title, 52, UiTheme.Ink, TextAnchor.MiddleCenter, true), 28);
+            Box(t, new Vector2(0f, 150f), new Vector2(800f, 150f));
+            InputField input = Input(card, placeholder, new Vector2(0f, -10f), new Vector2(740f, 124f));
+            Button ok = Btn(card, "Xong", UiStyle.Mint, new Vector2(0f, -190f), new Vector2(420f, 124f), 52, UiIcon.Check);
             ok.onClick.AddListener(() =>
             {
                 string name = input.text;
                 Close();
                 done?.Invoke(name);
             });
-            _open = dim.gameObject;
             input.ActivateInputField();   // điện thoại: bật bàn phím luôn
         }
 
         /// <summary>
         /// Thẻ có vài lựa chọn (vd chạm hình nộm: Huấn luyện / Đấu / Thôi; quầy hàng: các món + quảng cáo + Thôi).
-        /// Nút cuối luôn màu xám (Thôi). `enabled[i] == false` thì nút đó xám nhạt, không bấm được (vd thiếu Coin).
-        /// Bấm nút nào thì thẻ đóng rồi `chosen` nhận chỉ số nút đó.
+        /// Nút cuối luôn là nút sáng (Thôi). `enabled[i] == false` thì nút đó xám, không bấm được (vd thiếu Coin).
+        /// Bấm nút nào thì thẻ đóng rồi `chosen` nhận chỉ số nút đó. Nhiều nút quá thì danh sách nút cuộn được.
         /// </summary>
         public static void ShowChoice(string title, string body, string[] options, Action<int> chosen, bool[] enabled = null)
         {
-            Close();
             int n = options.Length;
-            bool many = n > 3;   // nhiều nút: nút rộng hơn, chữ nhỏ hơn cho vừa
-            float step = many ? 112f : 120f, head = 330f, h = head + n * step + 30f, top = h * 0.5f;
-            var buttonSize = new Vector2(many ? 780f : 560f, many ? 96f : 100f);
-            RectTransform dim = Panel(Root, "Choice", new Color(0f, 0f, 0f, 0.35f));
-            Sfx.Play(SoundId.UiOpen, 0.3f);
-            Stretch(dim);
-            RectTransform card = Panel(dim, "Box", new Color(0.97f, 0.97f, 0.95f, 1f));
-            Place(card, Vector2.zero, new Vector2(900f, h));
-            Label(card, title, 58, FontStyle.Bold, new Color(0.22f, 0.2f, 0.22f), new Vector2(0f, top - 85f), new Vector2(840f, 110f));
-            Label(card, body, 36, FontStyle.Normal, new Color(0.3f, 0.28f, 0.3f), new Vector2(0f, top - 220f), new Vector2(820f, 150f));
+            bool many = n > 4;
+            float bh = many ? 104f : 118f, gap = many ? 16f : 20f, step = bh + gap;
+            float bodyH = string.IsNullOrEmpty(body) ? 0f : Mathf.Clamp(Lines(body, 34, 800f) * 34f * 1.25f + 24f, 70f, 520f);
+            float head = 190f + bodyH;
+            float listH = n * step;
+            float maxList = 1240f - bodyH;
+            bool scroll = listH > maxList;
+            float shownList = scroll ? maxList : listH;
+            float h = head + shownList + 70f, top = h * 0.5f;
+
+            RectTransform area = Modal("Choice", false);
+            RectTransform card = Ui.Card(area, new Vector2(940f, h));
+            Center(card, Vector2.zero);
+            Badge(card, IconFor(title), UiStyle.Coral);
+            Text t = Ui.Fit(Ui.Label(card, title, 54, UiTheme.Ink, TextAnchor.MiddleCenter, true), 30);
+            Box(t, new Vector2(0f, top - 118f), new Vector2(840f, 90f));
+            if (bodyH > 0f)
+            {
+                Text b = Ui.Label(card, body, 34, UiTheme.InkSoft);
+                b.lineSpacing = 1.05f;
+                Box(b, new Vector2(0f, top - 172f - bodyH * 0.5f), new Vector2(820f, bodyH));
+            }
+
+            Transform list = card;
+            float y0 = top - head - bh * 0.5f + 6f;
+            if (scroll)   // nhiều nút: danh sách cuộn trong khung
+            {
+                RectTransform content = ScrollBox(card, new Vector2(0f, top - head - shownList * 0.5f), new Vector2(880f, shownList), listH);
+                list = content;
+                y0 = -bh * 0.5f - 6f;
+            }
+            var size = new Vector2(many ? 800f : 640f, bh);
             for (int i = 0; i < n; i++)
             {
                 int index = i;
                 bool on = enabled == null || i >= enabled.Length || enabled[i];
-                Color color = !on ? DisabledColor : (i == n - 1 && n > 1 ? CancelColor : ChoiceColors[i % ChoiceColors.Length]);
-                Button b = Button(card, options[i], color, new Vector2(0f, top - head - step * 0.5f - i * step), buttonSize, many ? 38 : 48);
-                b.interactable = on;
+                UiStyle style = i == n - 1 && n > 1 ? UiStyle.Light : UiTheme.Cycle[i % UiTheme.Cycle.Length];
+                Button btn = Btn(list, options[i], style, new Vector2(0f, y0 - i * step), size, many ? 36 : 42);
+                if (scroll) Anchor(btn.transform, new Vector2(0.5f, 1f));
                 if (!on)
                 {
-                    b.GetComponentInChildren<Text>().color = new Color(0.42f, 0.42f, 0.44f);   // chữ xám đậm cho dễ đọc trên nền xám
+                    Ui.Restyle(btn, style, false);
                     continue;
                 }
-                b.onClick.AddListener(() =>
+                btn.onClick.AddListener(() =>
                 {
                     Close();
                     chosen?.Invoke(index);
                 });
             }
-            _open = dim.gameObject;
         }
 
         /// <summary>
-        /// Thẻ phủ kín màn hình, chữ tự cập nhật mỗi frame (vd quảng cáo giả lập đếm ngược) + 1 nút (null = không có nút).
+        /// Thẻ chữ tự cập nhật mỗi frame (vd tìm trận, tải AI, quảng cáo giả lập đếm ngược) + 1 nút (null = không có nút).
         /// Không tự đóng khi bấm nút: bên gọi tự <see cref="Close"/> khi xong việc.
         /// </summary>
         public static void ShowLive(string title, Func<string> body, string button, Action pressed) =>
             ShowLive(title, body, button != null ? new[] { button } : null, i => pressed?.Invoke());
 
-        /// <summary>Như trên nhưng nhiều nút (xếp dọc, nút cuối màu xám). `pressed` nhận chỉ số nút; không tự đóng thẻ.</summary>
+        /// <summary>Như trên nhưng nhiều nút (xếp dọc, nút cuối là nút sáng). `pressed` nhận chỉ số nút; không tự đóng thẻ.</summary>
         public static void ShowLive(string title, Func<string> body, string[] buttons, Action<int> pressed)
         {
-            Close();
-            RectTransform dim = Panel(Root, "Live", new Color(0.06f, 0.06f, 0.09f, 0.94f));
-            Sfx.Play(SoundId.UiOpen, 0.3f);
-            Stretch(dim);
-            Label(dim, title, 64, FontStyle.Bold, Color.white, new Vector2(0f, 320f), new Vector2(940f, 140f));
-            Text text = Label(dim, body != null ? body() : "", 44, FontStyle.Normal, new Color(0.88f, 0.88f, 0.9f),
-                              new Vector2(0f, 60f), new Vector2(940f, 300f));
-            GameObject self = dim.gameObject;
+            int n = buttons?.Length ?? 0;
+            float h = 640f + n * 136f, top = h * 0.5f;
+            RectTransform area = Modal("Live", false, 0.72f);
+            RectTransform card = Ui.Card(area, new Vector2(940f, h));
+            Center(card, Vector2.zero);
+            Image spinBack = Ui.Rounded(card, UiTheme.Main(UiStyle.Sky), 60f, "SpinBack");
+            Ui.Place(spinBack.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, 0f), new Vector2(120f, 120f));
+            Image spin = Ui.Img(spinBack.rectTransform, UiSprites.Ring(16), Color.white, "Spin");
+            Ui.Stretch(spin.rectTransform, 22f, 22f, 22f, 22f);
+            spin.type = Image.Type.Filled;
+            spin.fillMethod = Image.FillMethod.Radial360;
+            spin.fillAmount = 0.72f;
+            spin.gameObject.AddComponent<UiSpin>();
+            Text t = Ui.Fit(Ui.Label(card, title, 54, UiTheme.Ink, TextAnchor.MiddleCenter, true), 30);
+            Box(t, new Vector2(0f, top - 120f), new Vector2(860f, 90f));
+            Text text = Ui.Label(card, body != null ? body() : "", 38, UiTheme.InkSoft);
+            text.lineSpacing = 1.1f;
+            Box(text, new Vector2(0f, top - 330f), new Vector2(860f, 300f));
+            GameObject self = _open;
             if (body != null)
-                self.AddComponent<UiTicker>().Tick = () =>
+                card.gameObject.AddComponent<UiTicker>().Tick = () =>
                 {
                     if (_open == self) text.text = body();   // body() có thể tự mở thẻ khác (vd vừa tìm được trận)
                 };
-            int n = buttons?.Length ?? 0;
             for (int i = 0; i < n; i++)
             {
                 int index = i;
-                Color color = i == n - 1 ? new Color(0.42f, 0.42f, 0.48f) : ChoiceColors[i % ChoiceColors.Length];
-                Button b = Button(dim, buttons[i], color, new Vector2(0f, -320f + (n - 1 - i) * 130f), new Vector2(760f, 110f), 40);
+                UiStyle style = i == n - 1 ? UiStyle.Light : UiTheme.Cycle[i % UiTheme.Cycle.Length];
+                Button b = Btn(card, buttons[i], style, new Vector2(0f, -top + 90f + (n - 1 - i) * 136f), new Vector2(720f, 116f), 40);
                 b.onClick.AddListener(() => pressed?.Invoke(index));
             }
-            _open = self;
         }
 
-        /// <summary>Mẹo hướng dẫn ở phía dưới màn hình (nền vàng nhạt), hiện dần rồi tự tắt sau `seconds`. Không chặn chạm.</summary>
+        /// <summary>Mẹo hướng dẫn: bong bóng ở dưới màn (có dấu chân), trượt lên rồi tự tắt sau `seconds`. Không chặn chạm.</summary>
         public static void Tip(string text, float seconds = 7f)
         {
             if (_tip != null) UnityEngine.Object.Destroy(_tip);
-            RectTransform box = Panel(Root, "Tip", new Color(1f, 0.96f, 0.82f, 0.96f));
-            box.GetComponent<Image>().raycastTarget = false;
-            box.anchorMin = box.anchorMax = box.pivot = new Vector2(0.5f, 0f);
-            box.anchoredPosition = new Vector2(0f, 140f);
-            box.sizeDelta = new Vector2(960f, 180f);
-            Label(box, "Mẹo", 30, FontStyle.Bold, new Color(0.6f, 0.42f, 0.1f), new Vector2(0f, 58f), new Vector2(900f, 40f));
-            Label(box, text, 36, FontStyle.Normal, new Color(0.25f, 0.2f, 0.15f), new Vector2(0f, -16f), new Vector2(900f, 120f));
-            var group = box.gameObject.AddComponent<CanvasGroup>();
+            RectTransform root = Ui.Node(Safe, "Tip");
+            root.anchorMin = root.anchorMax = new Vector2(0.5f, 0f);
+            root.pivot = new Vector2(0.5f, 0f);
+            root.sizeDelta = new Vector2(980f, 210f);
+            Ui.ShadowFor(root, 40f, 0.22f, 10f);
+            Image back = Ui.Rounded(root, UiTheme.Card, 40f, "Back");
+            Ui.Stretch(back.rectTransform);
+            Image accent = Ui.Rounded(root, UiTheme.Main(UiStyle.Sun), 40f, "Accent");
+            Ui.Place(accent.rectTransform, new Vector2(0f, 0.5f), new Vector2(64f, 0f), new Vector2(104f, 104f));
+            Image paw = Ui.Icon(accent.rectTransform, UiIcon.Paw, Color.white, 64f);
+            Ui.Place(paw.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(64f, 64f));
+            Text head = Ui.Label(root, "Mẹo nhỏ", 30, UiTheme.Main(UiStyle.Coral), TextAnchor.UpperLeft, true);
+            Ui.Stretch(head.rectTransform, 140f, 0f, 30f, 18f);
+            Text body = Ui.Fit(Ui.Label(root, text, 33, UiTheme.Ink, TextAnchor.MiddleLeft), 22);
+            Ui.Stretch(body.rectTransform, 140f, 14f, 30f, 56f);
+            var group = root.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             group.interactable = false;
             group.alpha = 0f;
             float start = Time.unscaledTime, life = Mathf.Max(1.5f, seconds);
-            GameObject go = box.gameObject;
+            GameObject go = root.gameObject;
             go.AddComponent<UiTicker>().Tick = () =>
             {
-                float t = Time.unscaledTime - start;
-                group.alpha = Mathf.Min(Mathf.Clamp01(t / 0.35f), Mathf.Clamp01((life - t) / 0.6f));
-                if (t >= life) UnityEngine.Object.Destroy(go);
+                float k = Time.unscaledTime - start;
+                float a = Mathf.Min(Mathf.Clamp01(k / 0.3f), Mathf.Clamp01((life - k) / 0.5f));
+                group.alpha = a;
+                root.anchoredPosition = new Vector2(0f, 150f - 60f * (1f - Mathf.Clamp01(k / 0.3f)) * (1f - Mathf.Clamp01(k / 0.3f)));
+                if (k >= life) UnityEngine.Object.Destroy(go);
             };
             _tip = go;
         }
 
-        /// <summary>Dòng báo nhanh ở phía trên màn hình (vd "-25 Coin"), tự mờ dần rồi tắt. Không chặn chạm.</summary>
+        /// <summary>Dòng báo nhanh (vd "-25 Coin"): viên thuốc tối có icon ở trên màn, trượt xuống rồi mờ dần. Không chặn chạm.</summary>
         public static void Toast(string text, float seconds = 2.4f)
         {
             if (_toast != null) UnityEngine.Object.Destroy(_toast);
-            RectTransform box = Panel(Root, "Toast", new Color(0.16f, 0.15f, 0.18f, 0.88f));
-            box.GetComponent<Image>().raycastTarget = false;
-            box.anchorMin = box.anchorMax = box.pivot = new Vector2(0.5f, 1f);
-            box.anchoredPosition = new Vector2(0f, -170f);
-            box.sizeDelta = new Vector2(920f, 120f);
-            Label(box, text, 40, FontStyle.Bold, Color.white, Vector2.zero, new Vector2(880f, 110f));
-            var group = box.gameObject.AddComponent<CanvasGroup>();
+            float width = Mathf.Clamp(text.Length * 19f + 170f, 420f, 980f), height = text.Length > 46 ? 150f : 104f;
+            RectTransform root = Ui.Node(Safe, "Toast");
+            root.anchorMin = root.anchorMax = new Vector2(0.5f, 1f);
+            root.pivot = new Vector2(0.5f, 1f);
+            root.sizeDelta = new Vector2(width, height);
+            Ui.ShadowFor(root, height * 0.5f, 0.28f, 8f);
+            Image back = Ui.Rounded(root, new Color(0.16f, 0.12f, 0.22f, 0.92f), height * 0.5f, "Back");
+            Ui.Stretch(back.rectTransform);
+            UiIcon icon = ToastIcon(text);
+            Image disc = Ui.Rounded(root, UiTheme.Main(icon == UiIcon.Coin ? UiStyle.Sun : icon == UiIcon.Heart ? UiStyle.Rose : UiStyle.Sky), 38f, "Disc");
+            Ui.Place(disc.rectTransform, new Vector2(0f, 0.5f), new Vector2(58f, 0f), new Vector2(76f, 76f));
+            Image ic = Ui.Icon(disc.rectTransform, icon, Color.white, 48f);
+            Ui.Place(ic.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(48f, 48f));
+            Text t = Ui.Fit(Ui.Label(root, text, 36, Color.white, TextAnchor.MiddleLeft, true), 22);
+            Ui.Stretch(t.rectTransform, 116f, 8f, 34f, 8f);
+            var group = root.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             group.interactable = false;
-            float start = Time.unscaledTime, life = Mathf.Max(0.5f, seconds);
-            GameObject go = box.gameObject;
+            float start = Time.unscaledTime, life = Mathf.Max(0.6f, seconds);
+            GameObject go = root.gameObject;
             go.AddComponent<UiTicker>().Tick = () =>
             {
                 float k = (Time.unscaledTime - start) / life;
-                group.alpha = k < 0.75f ? 1f : Mathf.Clamp01((1f - k) / 0.25f);
-                box.SetAsLastSibling();   // luôn nằm trên thẻ mở sau nó
+                float inK = Mathf.Clamp01((Time.unscaledTime - start) / 0.22f);
+                group.alpha = Mathf.Min(inK, k < 0.8f ? 1f : Mathf.Clamp01((1f - k) / 0.2f));
+                root.anchoredPosition = new Vector2(0f, -150f + 70f * (1f - inK) * (1f - inK));
+                root.SetAsLastSibling();   // luôn nằm trên thẻ mở sau nó
                 if (k >= 1f) UnityEngine.Object.Destroy(go);
             };
             _toast = go;
         }
 
-        /// <summary>Thẻ chữ to (vd thông tin bia mộ). Chạm bất kỳ đâu để đóng.</summary>
+        /// <summary>Thẻ chữ to (vd thông tin bia mộ). Chạm ra ngoài hoặc bấm Đóng để đóng.</summary>
         public static void ShowCard(string title, string body)
         {
-            Close();
-            RectTransform dim = Panel(Root, "Card", new Color(0f, 0f, 0f, 0.35f));
-            Sfx.Play(SoundId.UiOpen, 0.3f);
-            Stretch(dim);
-            Button closer = dim.gameObject.AddComponent<Button>();
-            closer.targetGraphic = dim.GetComponent<Image>();
-            closer.onClick.AddListener(Close);
-            RectTransform card = Panel(dim, "Box", new Color(0.97f, 0.97f, 0.95f, 1f));
-            Place(card, Vector2.zero, new Vector2(880f, 620f));
-            Label(card, title, 62, FontStyle.Bold, new Color(0.22f, 0.2f, 0.22f), new Vector2(0f, 205f), new Vector2(820f, 120f));
-            Label(card, body, 40, FontStyle.Normal, new Color(0.3f, 0.28f, 0.3f), new Vector2(0f, -10f), new Vector2(820f, 300f));
-            Label(card, "(chạm để đóng)", 30, FontStyle.Italic, new Color(0.55f, 0.55f, 0.55f), new Vector2(0f, -250f), new Vector2(820f, 60f));
-            _open = dim.gameObject;
+            float bodyH = Mathf.Clamp(Lines(body, 38, 800f) * 38f * 1.25f + 30f, 120f, 1100f);
+            float h = 360f + bodyH, top = h * 0.5f;
+            RectTransform area = Modal("Card", true);
+            RectTransform card = Ui.Card(area, new Vector2(920f, h));
+            Center(card, Vector2.zero);
+            Badge(card, IconFor(title), UiStyle.Sky);
+            Text t = Ui.Fit(Ui.Label(card, title, 56, UiTheme.Ink, TextAnchor.MiddleCenter, true), 30);
+            Box(t, new Vector2(0f, top - 116f), new Vector2(840f, 100f));
+            Text b = Ui.Label(card, body, 38, UiTheme.InkSoft);
+            b.lineSpacing = 1.08f;
+            Box(b, new Vector2(0f, top - 176f - bodyH * 0.5f), new Vector2(820f, bodyH));
+            Btn(card, "Đóng", UiStyle.Light, new Vector2(0f, -top + 86f), new Vector2(420f, 108f), 40).onClick.AddListener(Close);
         }
 
         public static void Close()
@@ -213,8 +251,8 @@ namespace PawFit.Garden.View
         private static readonly List<Texture> _albumTextures = new List<Texture>();
 
         /// <summary>
-        /// Thẻ có album ảnh (Phase 15.4, chạm bia mộ): tối đa 4 ảnh xếp 2 × 2 kèm chú thích, chữ bên dưới. Thẻ tự giữ ảnh, đóng thẻ là thả ra.
-        /// Không có ảnh thì như ShowCard.
+        /// Thẻ có album ảnh (Phase 15.4, chạm bia mộ): tối đa 4 ảnh xếp 2 × 2 trong khung trắng có bóng, kèm chú thích, chữ bên dưới.
+        /// Thẻ tự giữ ảnh, đóng thẻ là thả ra. Không có ảnh thì như ShowCard.
         /// </summary>
         public static void ShowAlbum(string title, string body, List<Texture2D> photos, List<string> captions)
         {
@@ -223,146 +261,229 @@ namespace PawFit.Garden.View
                 ShowCard(title, body);
                 return;
             }
-            Close();
-            RectTransform dim = Panel(Root, "Album", new Color(0f, 0f, 0f, 0.4f));
-            Sfx.Play(SoundId.UiOpen, 0.3f);
-            Stretch(dim);
-            Button closer = dim.gameObject.AddComponent<Button>();
-            closer.targetGraphic = dim.GetComponent<Image>();
-            closer.onClick.AddListener(Close);
             int n = Mathf.Min(4, photos.Count);
-            float grid = n > 2 ? 760f : 380f;
-            RectTransform card = Panel(dim, "Box", new Color(0.97f, 0.97f, 0.95f, 1f));
-            Place(card, Vector2.zero, new Vector2(900f, 420f + grid));
-            float top = (420f + grid) * 0.5f;
-            Label(card, title, 60, FontStyle.Bold, new Color(0.22f, 0.2f, 0.22f), new Vector2(0f, top - 70f), new Vector2(840f, 100f));
+            float grid = n > 2 ? 780f : 400f, h = 540f + grid, top = h * 0.5f;
+            RectTransform area = Modal("Album", true);
+            RectTransform card = Ui.Card(area, new Vector2(920f, h));
+            Center(card, Vector2.zero);
+            Badge(card, UiIcon.Heart, UiStyle.Rose);
+            Text t = Ui.Fit(Ui.Label(card, title, 54, UiTheme.Ink, TextAnchor.MiddleCenter, true), 30);
+            Box(t, new Vector2(0f, top - 114f), new Vector2(840f, 90f));
             for (int i = 0; i < n; i++)
             {
                 int row = i / 2, col = i % 2;
-                float x = n == 1 ? 0f : col == 0 ? -190f : 190f;
-                float y = top - 150f - 170f - row * 380f;
-                RectTransform frame = Panel(card, "Frame", new Color(0.55f, 0.38f, 0.24f, 1f));
-                Place(frame, new Vector2(x, y + 20f), new Vector2(316f, 316f));
+                float x = n == 1 ? 0f : col == 0 ? -200f : 200f;
+                float y = top - 180f - 180f - row * 390f;
+                RectTransform frame = Ui.Node(card, "Frame");
+                Ui.Place(frame, new Vector2(0.5f, 0.5f), new Vector2(x, y + 20f), new Vector2(330f, 330f));
+                frame.localRotation = Quaternion.Euler(0f, 0f, (i % 2 == 0 ? -2.5f : 2f));
+                Ui.ShadowFor(frame, 18f, 0.25f, 8f);
+                Image white = Ui.Rounded(frame, Color.white, 18f, "White");
+                Ui.Stretch(white.rectTransform);
                 var go = new GameObject("Photo", typeof(RectTransform));
                 go.transform.SetParent(frame, false);
-                var rt = (RectTransform)go.transform;
-                Place(rt, Vector2.zero, new Vector2(300f, 300f));
+                Ui.Stretch((RectTransform)go.transform, 14f, 14f, 14f, 14f);
                 var img = go.AddComponent<RawImage>();
                 img.texture = photos[i];
                 img.raycastTarget = false;
                 _albumTextures.Add(photos[i]);
                 string cap = captions != null && i < captions.Count ? captions[i] : null;
                 if (!string.IsNullOrEmpty(cap))
-                    Label(card, cap, 28, FontStyle.Italic, new Color(0.38f, 0.32f, 0.3f), new Vector2(x, y - 165f), new Vector2(360f, 40f));
+                    Box(Ui.Fit(Ui.Label(card, cap, 28, UiTheme.InkSoft), 18), new Vector2(x, y - 172f), new Vector2(370f, 44f));
             }
             for (int i = n; i < photos.Count; i++)   // ảnh thừa (không hiện): thả luôn
                 if (photos[i] != null) UnityEngine.Object.Destroy(photos[i]);
-            Label(card, body, 34, FontStyle.Normal, new Color(0.3f, 0.28f, 0.3f), new Vector2(0f, -top + 150f), new Vector2(840f, 200f));
-            Label(card, "(chạm để đóng)", 28, FontStyle.Italic, new Color(0.55f, 0.55f, 0.55f), new Vector2(0f, -top + 35f), new Vector2(840f, 50f));
-            _open = dim.gameObject;
+            Box(Ui.Fit(Ui.Label(card, body, 33, UiTheme.InkSoft), 22), new Vector2(0f, -top + 220f), new Vector2(840f, 170f));
+            Btn(card, "Đóng", UiStyle.Light, new Vector2(0f, -top + 80f), new Vector2(420f, 104f), 40).onClick.AddListener(Close);
         }
 
-        // ------------------------------------------------------------------
+        // ------------------------------------------------------------------ dựng chung
 
         private static Transform Root
         {
             get
             {
-                if (_canvas == null)
-                {
-                    var go = new GameObject("PawFit_UI");
-                    _canvas = go.AddComponent<Canvas>();
-                    _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-                    _canvas.sortingOrder = 50;
-                    var scaler = go.AddComponent<CanvasScaler>();
-                    scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-                    scaler.referenceResolution = new Vector2(1080f, 1920f);
-                    scaler.matchWidthOrHeight = 0.5f;
-                    go.AddComponent<GraphicRaycaster>();
-                }
-                if (EventSystem.current == null && UnityEngine.Object.FindAnyObjectByType<EventSystem>() == null)
-                {
-                    var es = new GameObject("EventSystem");
-                    es.AddComponent<EventSystem>();
-                    es.AddComponent<StandaloneInputModule>();
-                }
+                if (_canvas == null) _safe = Ui.Canvas("PawFit_UI", 50, out _canvas);
+                Ui.EnsureEventSystem();
                 return _canvas.transform;
             }
         }
 
-        private static Font Font => _font != null ? _font : (_font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"));
-
-        private static RectTransform Panel(Transform parent, string name, Color color)
+        /// <summary>Gốc trong vùng an toàn của canvas vườn (tránh tai thỏ).</summary>
+        private static RectTransform Safe
         {
-            var go = new GameObject(name, typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            go.AddComponent<Image>().color = color;
-            return (RectTransform)go.transform;
+            get
+            {
+                Transform _ = Root;
+                return _safe;
+            }
         }
 
-        private static void Stretch(RectTransform rt)
+        /// <summary>
+        /// Mở 1 lớp mới (đóng lớp cũ): lớp tối phủ kín + khung vùng an toàn để đặt thẻ. closeOnDim = chạm ra ngoài thẻ là đóng.
+        /// </summary>
+        private static RectTransform Modal(string name, bool closeOnDim, float dim = 0.5f)
         {
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = Vector2.zero;
-            rt.offsetMax = Vector2.zero;
+            Close();
+            Sfx.Play(SoundId.UiOpen, 0.3f);
+            RectTransform layer = Ui.Node(Root, name);
+            Ui.Stretch(layer);
+            Image back = Ui.Dim(layer, new Color(UiTheme.DimBack.r, UiTheme.DimBack.g, UiTheme.DimBack.b, dim));
+            if (closeOnDim)
+            {
+                var closer = back.gameObject.AddComponent<Button>();
+                closer.targetGraphic = back;
+                closer.transition = Selectable.Transition.None;
+                closer.onClick.AddListener(Close);
+            }
+            RectTransform area = Ui.Node(layer, "Area");
+            Ui.Stretch(area);
+            area.gameObject.AddComponent<UiSafeArea>();
+            _open = layer.gameObject;
+            return area;
         }
 
-        private static void Place(RectTransform rt, Vector2 pos, Vector2 size)
+        /// <summary>Đặt thẻ ở giữa vùng (dời `pos`).</summary>
+        private static void Center(RectTransform card, Vector2 pos)
         {
-            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+            card.anchorMin = card.anchorMax = card.pivot = new Vector2(0.5f, 0.5f);
+            card.anchoredPosition = pos;
+        }
+
+        /// <summary>Icon tròn to nhô lên giữa mép trên thẻ.</summary>
+        private static void Badge(RectTransform card, UiIcon icon, UiStyle style)
+        {
+            RectTransform b = Ui.Node(card, "TopBadge");
+            Ui.Place(b, new Vector2(0.5f, 1f), new Vector2(0f, 6f), new Vector2(132f, 132f));
+            Ui.ShadowFor(b, 66f, 0.22f, 8f);
+            Image ring = Ui.Rounded(b, Color.white, 66f, "Ring");
+            Ui.Stretch(ring.rectTransform);
+            Image disc = Ui.Rounded(b, UiTheme.Main(style), 56f, "Disc");
+            Ui.Stretch(disc.rectTransform, 10f, 10f, 10f, 10f);
+            Image ic = Ui.Icon(disc.rectTransform, icon, Color.white, 64f);
+            Ui.Place(ic.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(64f, 64f));
+        }
+
+        /// <summary>Icon hợp với tiêu đề thẻ (quầy hàng = túi, hòm thư = thư, đi dạo = la bàn...).</summary>
+        private static UiIcon IconFor(string title)
+        {
+            string s = (title ?? "").ToLowerInvariant();
+            if (Has(s, "quầy", "mua", "bán", "cửa hàng")) return UiIcon.Bag;
+            if (Has(s, "hòm thư", "thư", "nhiệm vụ")) return UiIcon.Mail;
+            if (Has(s, "đi dạo", "khám phá", "bản đồ")) return UiIcon.Compass;
+            if (Has(s, "săn", "quái", "thám hiểm")) return UiIcon.Sword;
+            if (Has(s, "đấu", "hình nộm", "trận", "xếp hạng", "pvp", "sân tập", "huấn luyện")) return UiIcon.Trophy;
+            if (Has(s, "bộ não", " ai", "model")) return UiIcon.Sparkle;
+            if (Has(s, "cài đặt", "âm thanh", "máy chủ", "chuyển máy")) return UiIcon.Gear;
+            if (Has(s, "bếp", "nấu", "món", "quả", "ăn")) return UiIcon.Apple;
+            if (Has(s, "vườn rau", "gieo", "hạt", "tưới", "thu hoạch")) return UiIcon.Leaf;
+            if (Has(s, "tắm")) return UiIcon.Drop;
+            if (Has(s, "ngủ", "đêm")) return UiIcon.Moon;
+            if (Has(s, "quà", "thưởng")) return UiIcon.Gift;
+            if (Has(s, "sổ", "nhật ký", "kỷ niệm", "chiêu")) return UiIcon.Book;
+            if (Has(s, "trò", "chơi", "bóng")) return UiIcon.Ball;
+            if (Has(s, "ốm", "khỏe", "thuốc")) return UiIcon.Plus;
+            if (Has(s, "bia", "mộ", "tưởng nhớ", "tên", "trứng", "thân")) return UiIcon.Heart;
+            if (Has(s, "lỗi", "chưa", "không")) return UiIcon.Info;
+            return UiIcon.Paw;
+        }
+
+        /// <summary>Icon của dòng báo nhanh theo nội dung (Coin, tim, kỷ niệm, AI...).</summary>
+        private static UiIcon ToastIcon(string text)
+        {
+            string s = (text ?? "").ToLowerInvariant();
+            if (Has(s, "coin")) return UiIcon.Coin;
+            if (Has(s, "kỷ niệm", "nhật ký", "sổ")) return UiIcon.Book;
+            if (Has(s, "♥", "thân", "vui", "thương")) return UiIcon.Heart;
+            if (Has(s, "bộ não", " ai ")) return UiIcon.Sparkle;
+            if (Has(s, "hạt", "gieo", "tưới", "cây", "quả")) return UiIcon.Leaf;
+            if (Has(s, "thắng", "trận", "hạng")) return UiIcon.Trophy;
+            if (Has(s, "lỗi", "chưa", "không", "hết", "mạng")) return UiIcon.Info;
+            return UiIcon.Paw;
+        }
+
+        private static bool Has(string s, params string[] words)
+        {
+            foreach (string w in words)
+                if (s.Contains(w)) return true;
+            return false;
+        }
+
+        /// <summary>Đặt 1 chữ vào khung (neo giữa cha).</summary>
+        private static void Box(Text t, Vector2 pos, Vector2 size) => Ui.Place(t.rectTransform, new Vector2(0.5f, 0.5f), pos, size);
+
+        private static void Anchor(Transform t, Vector2 anchor)
+        {
+            var rt = (RectTransform)t;
+            Vector2 pos = rt.anchoredPosition;
+            rt.anchorMin = rt.anchorMax = anchor;
             rt.anchoredPosition = pos;
-            rt.sizeDelta = size;
         }
 
-        private static Text Label(Transform parent, string text, int size, FontStyle style, Color color, Vector2 pos, Vector2 box)
+        /// <summary>Nút kẹo đặt ở `pos` (neo giữa cha).</summary>
+        private static Button Btn(Transform parent, string label, UiStyle style, Vector2 pos, Vector2 size, int fontSize = 0, UiIcon? icon = null)
         {
-            var go = new GameObject("Label", typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            Place((RectTransform)go.transform, pos, box);
-            var t = go.AddComponent<Text>();
-            t.font = Font;
-            t.text = text;
-            t.fontSize = size;
-            t.fontStyle = style;
-            t.color = color;
-            t.alignment = TextAnchor.MiddleCenter;
-            t.horizontalOverflow = HorizontalWrapMode.Wrap;
-            t.verticalOverflow = VerticalWrapMode.Overflow;
-            t.raycastTarget = false;
-            return t;
+            Button b = Ui.Button(parent, label, style, size, icon, fontSize);
+            Ui.Place((RectTransform)b.transform, new Vector2(0.5f, 0.5f), pos, size);
+            return b;
+        }
+
+        /// <summary>Khung cuộn dọc ở `pos` cỡ `size`; trả về phần nội dung (neo mép trên, cao `contentH`).</summary>
+        private static RectTransform ScrollBox(Transform parent, Vector2 pos, Vector2 size, float contentH)
+        {
+            Image view = Ui.Img(parent, null, new Color(1f, 1f, 1f, 0.01f), "View");   // gần trong suốt nhưng vẫn nhận kéo
+            view.raycastTarget = true;
+            Ui.Place(view.rectTransform, new Vector2(0.5f, 0.5f), pos, size);
+            view.gameObject.AddComponent<RectMask2D>();
+            RectTransform content = Ui.Node(view.rectTransform, "Content");
+            content.anchorMin = new Vector2(0f, 1f);
+            content.anchorMax = new Vector2(1f, 1f);
+            content.pivot = new Vector2(0.5f, 1f);
+            content.anchoredPosition = Vector2.zero;
+            content.sizeDelta = new Vector2(0f, Mathf.Max(contentH + 20f, size.y));
+            var scroll = view.gameObject.AddComponent<ScrollRect>();
+            scroll.content = content;
+            scroll.viewport = view.rectTransform;
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Elastic;
+            scroll.scrollSensitivity = 40f;
+            return content;
+        }
+
+        /// <summary>Ước số dòng chữ sẽ chiếm (chữ Việt trung bình ~0,5 cỡ chữ mỗi ký tự).</summary>
+        private static float Lines(string text, int size, float width)
+        {
+            if (string.IsNullOrEmpty(text)) return 1f;
+            float perLine = Mathf.Max(8f, width / (size * 0.52f));
+            float lines = 0f;
+            foreach (string part in text.Split('\n')) lines += Mathf.Max(1f, Mathf.Ceil(part.Length / perLine));
+            return lines;
         }
 
         private static InputField Input(Transform parent, string placeholder, Vector2 pos, Vector2 size)
         {
-            var go = new GameObject("NameInput", typeof(RectTransform));
-            go.SetActive(false);   // gắn đủ thành phần rồi mới bật (InputField cần textComponent lúc bật)
-            go.transform.SetParent(parent, false);
-            Place((RectTransform)go.transform, pos, size);
-            Image bg = go.AddComponent<Image>();
-            bg.color = Color.white;
-            Text text = Label(go.transform, "", 52, FontStyle.Normal, new Color(0.15f, 0.15f, 0.15f), Vector2.zero, size - new Vector2(40f, 10f));
+            var root = Ui.Node(parent, "NameInput");
+            root.gameObject.SetActive(false);   // gắn đủ thành phần rồi mới bật (InputField cần textComponent lúc bật)
+            Ui.Place(root, new Vector2(0.5f, 0.5f), pos, size);
+            Image border = Ui.Rounded(root, UiTheme.Line, 34f, "Border");
+            Ui.Stretch(border.rectTransform, -5f, -5f, -5f, -5f);
+            Image bg = Ui.Rounded(root, Color.white, 30f, "Field");
+            Ui.Stretch(bg.rectTransform);
+            bg.raycastTarget = true;
+            Text text = Ui.Label(root, "", 50, UiTheme.Ink, TextAnchor.MiddleCenter, true);
+            Ui.Stretch(text.rectTransform, 30f, 6f, 30f, 6f);
             text.supportRichText = false;
-            Text hint = Label(go.transform, placeholder, 48, FontStyle.Italic, new Color(0.6f, 0.6f, 0.6f), Vector2.zero, size - new Vector2(40f, 10f));
-            var input = go.AddComponent<InputField>();
+            Text hint = Ui.Label(root, placeholder, 44, new Color(UiTheme.InkSoft.r, UiTheme.InkSoft.g, UiTheme.InkSoft.b, 0.6f));
+            Ui.Stretch(hint.rectTransform, 30f, 6f, 30f, 6f);
+            var input = root.gameObject.AddComponent<InputField>();
             input.targetGraphic = bg;
             input.textComponent = text;
             input.placeholder = hint;
             input.characterLimit = PetNames.MaxLength;
             input.lineType = InputField.LineType.SingleLine;
-            go.SetActive(true);
+            root.gameObject.SetActive(true);
             return input;
-        }
-
-        private static Button Button(Transform parent, string label, Color color, Vector2 pos, Vector2 size, int fontSize = 48)
-        {
-            RectTransform rt = Panel(parent, "Button", color);
-            Place(rt, pos, size);
-            var b = rt.gameObject.AddComponent<Button>();
-            b.targetGraphic = rt.GetComponent<Image>();
-            b.onClick.AddListener(() => Sfx.Play(SoundId.UiTap, 0.3f));   // mọi nút có tiếng "tách"
-            Label(rt, label, fontSize, FontStyle.Bold, Color.white, Vector2.zero, size - new Vector2(30f, 0f));
-            return b;
         }
     }
 

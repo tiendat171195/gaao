@@ -80,6 +80,8 @@ namespace PawFit.App
             Garden.ArenaTapped = OpenArena;
             Garden.AdventureTapped = OpenAdventure;
             Garden.SeedShopTapped = OpenSeeds;   // vườn rau hết hạt / "Mua thêm hạt" (Phase 10.2)
+            BuildHud();   // thanh nhỏ trên cùng: tên bé, Coin, hòm thư, tải AI (Phase 18)
+            StartTutorial();   // lần đầu chơi: hướng dẫn từng bước (Phase 18)
             if (services.TryGet(out DailyService daily))   // việc mỗi ngày (Phase 7.3): báo xong nhiệm vụ / có quà
             {
                 SnapshotQuests(daily);
@@ -495,6 +497,7 @@ namespace PawFit.App
         {
             if (Garden == null || InFight) return;
             TipDone(TipId.Shop);
+            TutorialDid(TutorialSignal.ShopOpened);
             var shop = _services.Get<ShopService>();
             var eco = _services.Get<EconomyService>();
             EconomyConfig e = eco.Config;
@@ -706,7 +709,7 @@ namespace PawFit.App
             net.CancelFindMatch();
         }
 
-        /// <summary>Ghép được: thẻ "Tìm thấy đối thủ" 2,4 giây rồi vào trận.</summary>
+        /// <summary>Ghép được: thẻ "Tìm thấy đối thủ" 1,4 giây rồi vào trận (màn VS ở đầu trận).</summary>
         private static void OnMatchFound(MatchInfo match)
         {
             var net = _services.Get<INetworkManager>();
@@ -723,11 +726,10 @@ namespace PawFit.App
                 return;
             }
             OpponentInfo o = match.Opponent;
-            var rank = _services.Get<RankService>();
-            string me = _services.Get<PetService>().Current.Name + " · " + rank.Tier + " " + rank.Elo;
-            string them = o.PetName + " (của " + o.Name + ") · " + TierName(o.Elo) + " " + o.Elo;
-            GardenUi.ShowLive("Tìm thấy đối thủ!", () => me + "\nVS\n" + them + "\nLực chiến " + Mathf.RoundToInt(o.Power), (string[])null, null);
-            Garden.StartCoroutine(StartRankedAfter(match, 2.4f));
+            // thẻ ngắn: ai + bậc + lực chiến; vào trận là màn VS (2 thẻ trượt vào) nên không cần chờ lâu
+            string them = o.PetName + " (của " + o.Name + ")\n" + TierName(o.Elo) + " · " + o.Elo + " Elo · lực chiến " + Mathf.RoundToInt(o.Power);
+            GardenUi.ShowLive("Tìm thấy đối thủ!", () => them, (string[])null, null);
+            Garden.StartCoroutine(StartRankedAfter(match, 1.4f));
         }
 
         private static System.Collections.IEnumerator StartRankedAfter(MatchInfo match, float seconds)
@@ -815,6 +817,7 @@ namespace PawFit.App
         public static void OpenSettings()
         {
             if (Garden == null || InFight) return;
+            TutorialDid(TutorialSignal.MailOpened);
             var settings = _services.Get<SettingsService>();
             var pets = _services.Get<PetService>();
             string dna = pets.DnaCode;
@@ -914,11 +917,7 @@ namespace PawFit.App
             }
             labels.Add("Xem lại hướng dẫn");
             enabled.Add(true);
-            actions.Add(() =>
-            {
-                if (_services.TryGet(out TipService tips)) tips.Restart();
-                GardenUi.Toast("Mẹo hướng dẫn sẽ hiện lại từ đầu");
-            });
+            actions.Add(RestartTutorial);
             labels.Add("Copy mã DNA");
             enabled.Add(dna != null);
             actions.Add(() =>
@@ -933,45 +932,81 @@ namespace PawFit.App
         }
 
         /// <summary>
-        /// Hòm thư ▸ Bộ não AI (Phase 14.3): tải model LLM nhỏ về máy (nên dùng Wi-Fi), bật / tắt, xóa, đổi model.
-        /// Có model thì bé tự nghĩ bằng AI ngay trên máy: không cần mạng, không gửi gì đi.
+        /// Hòm thư ▸ Bộ não AI (Phase 14.3; Phase 18: tự tải khi có Wi-Fi, tải xong tự bật — không cần bấm): trạng thái, bật / tắt,
+        /// cho tải bằng 4G / 5G, thử tải lại ngay, xóa, đổi model. Có model thì bé tự nghĩ bằng AI ngay trên máy: không cần mạng, không gửi gì đi.
         /// </summary>
         public static void OpenMind()
         {
             if (Garden == null || InFight || !_services.TryGet(out MindHost mind)) return;
-            if (mind.Download.Busy)
-            {
-                ShowModelDownload(mind);
-                return;
-            }
             var settings = _services.Get<SettingsService>();
             var pets = _services.Get<PetService>();
             string pet = pets.HasPet ? pets.Current.Name : "bé";
             LocalModelInfo model = mind.Model;
-            string body = "Có model, " + pet + " tự nghĩ bằng AI nhỏ chạy ngay trên máy (không cần mạng, không gửi gì đi): viết nhật ký bằng lời " +
-                          "của mình, nghĩ câu nói, nghĩ chiến thuật lúc tự đánh. Chưa có model bé vẫn học thói quen + cách đánh như thường.\n" +
-                          "Model: " + model.Name + " · khoảng " + LocalModels.Size(model.ApproxBytes) +
-                          (MindHost.RamMb > 0 ? " · máy bạn có " + MindHost.RamText(MindHost.RamMb) + " RAM" : "") +
+            string body = pet + " tự nghĩ bằng 1 AI nhỏ chạy ngay trên máy (không gửi gì lên mạng): viết nhật ký bằng lời của mình, nghĩ câu nói, " +
+                          "nghĩ chiến thuật lúc tự đánh. Model tự tải khi có Wi-Fi (khoảng " + LocalModels.Size(model.ApproxBytes) +
+                          "), tải xong tự bật — bạn không cần bấm gì. Chưa có model bé vẫn học thói quen + cách đánh như thường." +
                           "\nTrạng thái: " + mind.Status();
-            if (_services.TryGet(out BrainService brain) && brain.Data != null && brain.Data.MindCallsTotal > 0)
-                body += "\nBé đã nghĩ bằng AI " + brain.Data.MindCallsTotal + " lần · hôm nay còn " + brain.CallsLeft + " lượt";
-            var labels = new List<string>();
-            var enabled = new List<bool>();
-            var actions = new List<Action>();
             if (!mind.Installed)
             {
                 GardenUi.ShowCard("Bộ não AI của " + pet, body + "\nCài plugin LLMUnity rồi build lại (Docs/BUILD.md ▸ Bộ não AI trên máy).");
                 return;
             }
+            if (_services.TryGet(out BrainService brain) && brain.Data != null && brain.Data.MindCallsTotal > 0)
+                body += "\nBé đã nghĩ bằng AI " + brain.Data.MindCallsTotal + " lần · hôm nay còn " + brain.CallsLeft + " lượt";
+            var labels = new List<string>();
+            var enabled = new List<bool>();
+            var actions = new List<Action>();
+            NetKind net = MindHost.Net;
+            bool netOk = net == NetKind.Wifi || (net == NetKind.Cellular && settings.MindOnCellular);
+            if (mind.Download.Busy)
+            {
+                labels.Add("Xem tiến độ tải (" + Mathf.RoundToInt(mind.Download.Progress * 100f) + "%)");
+                enabled.Add(true);
+                actions.Add(() => ShowModelDownload(mind));
+            }
+            else if (!mind.HasModel && mind.RamOk && settings.MindOn && netOk && mind.Auto.RetryIn > 0f)
+            {
+                labels.Add("Thử tải lại ngay");   // đang chờ lượt tự thử lại
+                enabled.Add(true);
+                actions.Add(() =>
+                {
+                    mind.StartDownload();
+                    ShowModelDownload(mind);
+                });
+            }
+            labels.Add(settings.MindOn ? "Tắt bộ não AI (bé dùng bộ não thường)" : "Bật bộ não AI");
+            enabled.Add(true);
+            actions.Add(() =>
+            {
+                settings.SetMind(!settings.MindOn);
+                GardenUi.Toast(settings.MindOn ? (mind.HasModel ? pet + " sẽ tự nghĩ bằng AI trên máy" : "Bật rồi · có Wi-Fi là bé tự tải bộ não AI")
+                                               : "Đã tắt · " + pet + " dùng bộ não thường");
+                OpenMind();
+            });
             if (!mind.HasModel)
             {
-                long part = ModelDownloader.PartBytes(mind.ModelPath);
-                labels.Add(part > 0 ? "Tải tiếp model (đã có " + LocalModels.Size(part) + ")" : "Tải model (khoảng " + LocalModels.Size(model.ApproxBytes) + ")");
+                labels.Add(settings.MindOnCellular ? "Tải bằng 4G / 5G: đang cho phép" : "Tải bằng 4G / 5G: đang tắt (chỉ Wi-Fi)");
                 enabled.Add(mind.RamOk);
-                actions.Add(() => AskModelDownload(mind));
-                if (part > 0)
+                actions.Add(() =>
                 {
-                    labels.Add("Xóa phần đã tải dở");
+                    if (settings.MindOnCellular)
+                    {
+                        settings.SetMindOnCellular(false);
+                        OpenMind();
+                        return;
+                    }
+                    GardenUi.ShowChoice("Tải bằng 4G / 5G?", "Model nặng khoảng " + LocalModels.Size(model.ApproxBytes) +
+                                        ", tải bằng 4G / 5G sẽ tốn dung lượng mạng. Cho phép tải cả khi không có Wi-Fi?",
+                                        new[] { "Cho phép", "Thôi, chờ Wi-Fi" }, i =>
+                                        {
+                                            if (i == 0) settings.SetMindOnCellular(true);
+                                            OpenMind();
+                                        });
+                });
+                long part = ModelDownloader.PartBytes(mind.ModelPath);
+                if (part > 0 && !mind.Download.Busy)
+                {
+                    labels.Add("Xóa phần đã tải dở (" + LocalModels.Size(part) + ")");
                     enabled.Add(true);
                     actions.Add(() =>
                     {
@@ -982,14 +1017,6 @@ namespace PawFit.App
             }
             else
             {
-                labels.Add(settings.MindOn ? "Tắt bộ não AI (bé dùng bộ não thường)" : "Bật bộ não AI");
-                enabled.Add(true);
-                actions.Add(() =>
-                {
-                    settings.SetMind(!settings.MindOn);
-                    GardenUi.Toast(settings.MindOn ? pet + " sẽ tự nghĩ bằng AI trên máy" : "Đã tắt · " + pet + " dùng bộ não thường");
-                    OpenMind();
-                });
                 if (mind.LlmState == LocalLlmState.Failed)
                 {
                     labels.Add("Thử nạp lại model");
@@ -1002,7 +1029,8 @@ namespace PawFit.App
                 }
                 labels.Add("Xóa model (trả lại khoảng " + LocalModels.Size(model.ApproxBytes) + " bộ nhớ máy)");
                 enabled.Add(true);
-                actions.Add(() => GardenUi.ShowChoice("Xóa model?", "Bé vẫn giữ tính nết, kỷ niệm và cách đánh đã học. Muốn dùng lại thì tải lại.",
+                actions.Add(() => GardenUi.ShowChoice("Xóa model?", "Bé vẫn giữ tính nết, kỷ niệm và cách đánh đã học. Muốn xóa hẳn thì tắt bộ não AI " +
+                                                      "trước, không thì có Wi-Fi bé lại tự tải.",
                                                       new[] { "Xóa", "Thôi" }, i =>
                                                       {
                                                           if (i == 0) mind.DeleteModel();
@@ -1015,7 +1043,7 @@ namespace PawFit.App
                 LocalModelInfo pick = other;
                 labels.Add("Đổi sang " + other.Name + " (khoảng " + LocalModels.Size(other.ApproxBytes) + ")");
                 enabled.Add(true);
-                actions.Add(() => GardenUi.ShowChoice("Đổi model?", "Model đang có trên máy sẽ bị xóa, rồi tải model " + pick.Name + ".",
+                actions.Add(() => GardenUi.ShowChoice("Đổi model?", "Model đang có trên máy sẽ bị xóa, rồi bé tự tải model " + pick.Name + " khi có Wi-Fi.",
                                                       new[] { "Đổi", "Thôi" }, i =>
                                                       {
                                                           if (i == 0) mind.UseModel(pick.Id);
@@ -1028,30 +1056,6 @@ namespace PawFit.App
             GardenUi.ShowChoice("Bộ não AI của " + pet, body, labels.ToArray(), i => actions[i]?.Invoke(), enabled.ToArray());
         }
 
-        /// <summary>Tải model: chưa có mạng thì nhắc; đang dùng 4G / 5G thì hỏi lại (model nặng vài trăm MB).</summary>
-        private static void AskModelDownload(MindHost mind)
-        {
-            if (MindHost.Offline)
-            {
-                GardenUi.Toast("Chưa có mạng — bật Wi-Fi rồi tải nhé");
-                return;
-            }
-            if (!MindHost.OnCarrier)
-            {
-                mind.StartDownload();
-                ShowModelDownload(mind);
-                return;
-            }
-            GardenUi.ShowChoice("Đang dùng 4G / 5G", "Model nặng khoảng " + LocalModels.Size(mind.Model.ApproxBytes) +
-                                ". Nên tải bằng Wi-Fi cho đỡ tốn dung lượng mạng. Vẫn tải bây giờ?",
-                                new[] { "Vẫn tải", "Để lúc có Wi-Fi" }, i =>
-                                {
-                                    if (i != 0) return;
-                                    mind.StartDownload();
-                                    ShowModelDownload(mind);
-                                });
-        }
-
         private static void ShowModelDownload(MindHost mind)
         {
             GardenUi.ShowLive("Đang tải bộ não AI", () =>
@@ -1059,14 +1063,10 @@ namespace PawFit.App
                 ModelDownloader d = mind.Download;
                 if (d.Busy)
                     return "Đã tải " + Mathf.RoundToInt(d.Progress * 100f) + "% · " + LocalModels.Size(d.Bytes) + " / " + LocalModels.Size(d.Total) +
-                           "\nCứ chơi tiếp, tải xong game báo. Tắt app thì lần sau tải tiếp từ chỗ dừng.";
-                return d.State == ModelDownloadState.Done ? "Tải xong! Từ giờ bé tự nghĩ bằng AI trên máy." : "Tải chưa xong: " + (d.Error ?? "đã dừng");
-            }, new[] { "Chơi tiếp", "Dừng tải" }, i =>
-            {
-                if (i != 1 || !mind.Download.Busy) return;
-                mind.CancelDownload();
-                GardenUi.Toast("Đã dừng · lần sau tải tiếp từ chỗ dừng");
-            });
+                           "\nCứ chơi tiếp, tải xong bé tự bật. Tắt app thì lần sau tải tiếp từ chỗ dừng. Muốn dừng hẳn thì tắt bộ não AI ở hòm thư.";
+                return d.State == ModelDownloadState.Done ? "Tải xong! Từ giờ bé tự nghĩ bằng AI trên máy."
+                                                          : "Tải chưa xong: " + (d.Error ?? "đã dừng") + " · bé tự thử lại sau";
+            }, new[] { "Chơi tiếp" }, null);
         }
 
         /// <summary>Hỏi bật thông báo (1 lần, sau khi chơi một lúc): thẻ giải thích trước, đồng ý mới xin quyền của máy.</summary>

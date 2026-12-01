@@ -180,6 +180,8 @@ namespace PawFit.Battle.View
             string foeName = match != null ? match.PetName + " · " + match.Title : training ? "Hình nộm tập" : LevelNames[(int)level];
             _hud = BattleHud.Create(transform, training, _pets.Current.Name, foeName, OnButton);
             _hud.UltimateHint = "vẽ " + ShapeBook.Name(ShapeFor(3));
+            BattleElement myEl = _session.Sim.KitOf(BattleSession.PlayerSide).Element, foeEl = _session.Sim.KitOf(BattleSession.BotSide).Element;
+            _hud.SetElements(myEl, foeEl);
             _glow = GlowFx.Create(transform);
             _skillFx = SkillFx.Create(transform, _glow, _session, _player, _dummy, ArenaPos.y);
             _skillFx.Shake = Shake;
@@ -190,11 +192,15 @@ namespace PawFit.Battle.View
             else
                 _hud.Hint("Chạm = cắn · giữ rồi thả = húc · vuốt lên = nhảy · vuốt xuống = đỡ\nvuốt ngang = né · vẽ hình = chiêu hệ", 4.5f);
             AttachBrain(s, mode, level, match);
+            string mySub = ElementSkills.ElementName(myEl) + " · " + ElementSkills.StageName(_session.Sim.KitOf(BattleSession.PlayerSide).Stage);
             if (match != null)
             {
-                _hud.Big(_pets.Current.Name + "   VS   " + match.PetName, 2.2f);
+                // màn VS: 2 thẻ trượt vào + chữ VS vàng (thay dòng chữ "A VS B" cũ)
+                _hud.ShowVs(_pets.Current.Name, myEl, match.PetName, foeEl, mySub, match.PlayerName + " · " + match.Title);
                 if (match.Mode == BattleMode.Adventure) _hud.Hint(match.PlayerName + " · " + match.Title + " · thắng còn nhiều máu = nhiều sao", 3f);
             }
+            else if (!training) _hud.ShowVs(_pets.Current.Name, myEl, LevelNames[(int)level], BattleElement.None, mySub, "Đấu tập với hình nộm");
+            ShowHowToOnce(s, mode);
             Sfx.Music(MusicId.Battle, 0.36f);   // nhạc trận + cồng mở trận (Phase 8.1)
             Sfx.Play(SoundId.Fight, 0.55f);
             _log.Info("[PawFit] Vào trận: " + mode + (match != null ? " · gặp " + match.PlayerName : training ? "" : " · " + level));
@@ -306,9 +312,20 @@ namespace PawFit.Battle.View
             _session.Quit(_notes);   // huấn luyện: xong buổi; đấu: bỏ cuộc (thua)
         }
 
+        /// <summary>Lần đầu vào sân tập / đấu tập / thám hiểm: thẻ "cách chơi" (trận chờ tới khi bấm "Vào thôi!"). PvP thì không (chạy theo máy chủ).</summary>
+        private void ShowHowToOnce(ServiceLocator s, BattleMode mode)
+        {
+            if (mode == BattleMode.Ranked || !s.TryGet(out SettingsService settings)) return;
+            string id = mode == BattleMode.Training ? "training" : "fight";
+            if (settings.HasSeenHowTo(id)) return;
+            settings.MarkHowToSeen(id);
+            if (mode == BattleMode.Training) _hud.ShowHowTo("Sân tập", BattleUi.TrainingRows());
+            else _hud.ShowHowTo("Cách đánh", BattleUi.FightRows());
+        }
+
         private void Update()
         {
-            if (_session == null) return;
+            if (_session == null || _hud.HowToOpen) return;   // đang đọc thẻ cách chơi: trận chờ
             // xóa TRƯỚC khi đọc thao tác: sự kiện của chính thao tác vừa làm (ra đòn / đỡ / vuốt sai) phải được vẽ ngay frame này
             _events.Clear();
             _notes.Clear();

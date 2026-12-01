@@ -155,6 +155,7 @@ namespace PawFit.Garden.View
             {
                 case PointerPhase.Began:
                     if (PointerBlocker != null && PointerBlocker(s.Position)) break;   // chạm lên Debug overlay
+                    if (Ui.OverUi(s.Position)) break;   // chạm lên nút / chip / thẻ hướng dẫn (Phase 18): không phải chạm vườn
                     _gestures.Down(s.Position.ToNumerics(), s.Time, Pick(s.Position));
                     _downAt = Time.unscaledTime;
                     break;
@@ -170,7 +171,7 @@ namespace PawFit.Garden.View
         /// <summary>Máy tính: lăn chuột = zoom, giữ chuột phải kéo = xoay + đổi góc. Thôi chỉnh thì lưu góc.</summary>
         private void CameraMouse(PointerSample s)
         {
-            bool blocked = PointerBlocker != null && PointerBlocker(s.Position);   // đang lăn / kéo trên bảng DEV
+            bool blocked = (PointerBlocker != null && PointerBlocker(s.Position)) || Ui.OverUi(s.Position);   // đang lăn / kéo trên bảng DEV / giao diện
             if (Mathf.Abs(s.Scroll) > 0.01f && !blocked)
             {
                 _camCtl.Wheel(s.Scroll);
@@ -205,6 +206,7 @@ namespace PawFit.Garden.View
                 PointerTarget t = _gestures.Target;
                 if (_gestures.IsDragging && (t == PointerTarget.Pet || t == PointerTarget.FoodSource || t == PointerTarget.Toy)) return false;
                 if (PointerBlocker != null && (PointerBlocker(s.Position) || PointerBlocker(s.Second))) return false;
+                if (Ui.OverUi(s.Position) || Ui.OverUi(s.Second)) return false;
                 if (_gestures.IsDragging) _camCtl.EndPan();
                 _gestures.Cancel();
                 _twoFinger = true;

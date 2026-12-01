@@ -158,6 +158,7 @@ namespace PawFit.App
         public static void OpenPetBook(int tab = 0)
         {
             if (Garden == null || InFight || _services == null) return;
+            TutorialDid(TutorialSignal.BookOpened);
             var pets = _services.Get<PetService>();
             if (!pets.HasPet || !_services.TryGet(out BondService bond))
             {

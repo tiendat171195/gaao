@@ -461,6 +461,19 @@ namespace PawFit.Pet
             _bus.Publish(new PetNeedsChanged(Current));
         }
 
+        /// <summary>Đặt lại tên cho bé (hướng dẫn người mới, Phase 18). Tên rỗng / trùng tên cũ thì thôi. Trả true nếu đã đổi.</summary>
+        public bool Rename(string name)
+        {
+            if (!HasPet || string.IsNullOrWhiteSpace(name)) return false;
+            string clean = PetNames.Normalize(name);
+            if (string.IsNullOrEmpty(clean) || clean == Current.Name) return false;
+            Current.Name = clean;
+            Save();
+            _log.Info("[PawFit] Đổi tên bé: " + clean);
+            _bus.Publish(new PetNeedsChanged(Current));   // các nơi hiện tên bé vẽ lại
+            return true;
+        }
+
         /// <summary>
         /// Cho thú ngủ / thức. Khi ngủ, năng lượng hồi thay vì giảm. Lưu file ngay: app bị tắt đột ngột (không kịp báo ẩn app)
         /// thì lần mở sau bé vẫn đang ngủ như lúc bạn rời đi.

@@ -90,6 +90,9 @@ namespace PawFit.Garden
 
         public TipConfig Config => _cfg;
 
+        /// <summary>Người chơi vừa làm việc mà 1 mẹo chỉ (chạm đất, vuốt ve, dắt bé...): hướng dẫn người mới (Phase 18) nghe ở đây.</summary>
+        public event Action<TipId> Acted;
+
         /// <summary>Vườn đang là đêm không (Phase 10.1, App nối vào DayCycle.IsNight). null = không biết (không hiện mẹo đêm).</summary>
         public Func<bool> IsNight { get; set; }
 
@@ -112,6 +115,7 @@ namespace PawFit.Garden
         public void Done(TipId id)
         {
             _doneNow.Add(id);
+            Acted?.Invoke(id);
             _settings.MarkTipSeen(Key(id));
         }
 

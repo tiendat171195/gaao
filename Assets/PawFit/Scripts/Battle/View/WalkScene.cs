@@ -119,6 +119,11 @@ namespace PawFit.Battle.View
             _hud = WalkHud.Create(transform, _pets.Current.Name + " · " + def.Name, OnHome, ToggleView, OpenMap);
             _hud.InitMap(sim.Map, _world.Look);
             _hud.SetView(true);
+            if (s.TryGet(out SettingsService howSettings) && !howSettings.HasSeenHowTo("walk"))   // lần đầu đi dạo: thẻ cách chơi
+            {
+                howSettings.MarkHowToSeen("walk");
+                _hud.ShowHowTo("Đi dạo cùng bé", BattleUi.WalkRows());
+            }
             _input = new LegacyPointerInput();
             _dpi = Screen.dpi > 0 ? Mathf.Max(1f, Screen.dpi / 160f) : 1f;
             _stick = new HuntStick(_dpi, 80f, 0.12f);
@@ -245,7 +250,7 @@ namespace PawFit.Battle.View
 
         private void Update()
         {
-            if (_session == null) return;
+            if (_session == null || _hud.HowToOpen) return;   // đang đọc thẻ cách chơi: chờ
             float dt = Time.deltaTime;
             ReadInput();
             if (!_hud.MapOpen) _session.Update(dt);   // xem bản đồ to: tạm dừng, không mất giờ

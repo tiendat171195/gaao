@@ -95,6 +95,12 @@ namespace PawFit.Battle.View
                 _cam.fieldOfView = 50f;
             }
             _hud = HuntHud.Create(transform, _pets.Current.Name, OnQuit, () => Press(0), () => Press(1), () => Press(2));
+            _hud.SetElement(_session.Sim.Kit.Element);
+            if (s.TryGet(out SettingsService howSettings) && !howSettings.HasSeenHowTo("hunt"))   // lần đầu đi săn: thẻ cách chơi
+            {
+                howSettings.MarkHowToSeen("hunt");
+                _hud.ShowHowTo("Săn quái", BattleUi.HuntRows());
+            }
             _input = new LegacyPointerInput();
             float dpi = Screen.dpi > 0 ? Mathf.Max(1f, Screen.dpi / 160f) : 1f;
             _stick = new HuntStick(dpi);
@@ -126,7 +132,7 @@ namespace PawFit.Battle.View
 
         private void Update()
         {
-            if (_session == null) return;
+            if (_session == null || _hud.HowToOpen) return;   // đang đọc thẻ cách chơi: chờ
             float dt = Time.deltaTime;
             if (_slow > 0f)   // Tuyệt chiêu: chậm lại 1 nhịp cho đã mắt
             {

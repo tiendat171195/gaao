@@ -1,7 +1,7 @@
 {
     "name": "PawFit.Core.Unity",
     "rootNamespace": "PawFit.Core.Unity",
-    "references": ["PawFit.Core"],
+    "references": ["PawFit.Core", "UnityEngine.UI"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

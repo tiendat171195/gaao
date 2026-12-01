@@ -36,6 +36,7 @@ namespace PawFit.Garden.View
     public sealed class LessonView
     {
         internal RectTransform ArrowRow;
+        internal readonly List<Image> Tiles = new List<Image>();
         internal readonly List<Text> Arrows = new List<Text>();
         internal Text Status, Count;
         internal float Shake;
@@ -45,14 +46,14 @@ namespace PawFit.Garden.View
 
         public bool IsOpen => ArrowRow != null;
 
-        /// <summary>Đã vuốt đúng `done` mũi tên đầu (sáng xanh); `wrong` = vừa vuốt sai (lắc + đỏ).</summary>
+        /// <summary>Đã vuốt đúng `done` mũi tên đầu (ô xanh lá); `wrong` = vừa vuốt sai (lắc + ô đỏ).</summary>
         public void Progress(int done, bool wrong)
         {
-            for (int i = 0; i < Arrows.Count; i++)
-                Arrows[i].color = i < done ? new Color(0.45f, 0.95f, 0.55f) : new Color(1f, 1f, 1f, 0.85f);
+            for (int i = 0; i < Tiles.Count; i++)
+                Tiles[i].color = UiTheme.Main(i < done ? UiStyle.Mint : UiStyle.Glass);
             if (!wrong) return;
             Shake = 0.35f;
-            foreach (Text t in Arrows) t.color = new Color(1f, 0.45f, 0.4f);
+            foreach (Image t in Tiles) t.color = UiTheme.Main(UiStyle.Rose);
         }
 
         public void SetStatus(string text)
@@ -68,161 +69,156 @@ namespace PawFit.Garden.View
 
     public static partial class GardenUi
     {
-        private static readonly Color Paper = new Color(1f, 0.97f, 0.9f, 1f);
-        private static readonly Color Ink = new Color(0.27f, 0.22f, 0.2f);
-        private static readonly Color HeartPink = new Color(0.93f, 0.42f, 0.55f);
-
         /// <summary>
-        /// 1 trang giấy viết tay (Phase 13.2: nhật ký của bé): tiêu đề + dòng phụ (ngày, trời) + đoạn văn dài canh trái.
-        /// Chạm bất kỳ đâu để đóng.
+        /// 1 trang giấy viết tay (Phase 13.2: nhật ký của bé): tiêu đề + dòng phụ (ngày, trời) + đoạn văn dài canh trái trên giấy kẻ dòng,
+        /// gạch lề đỏ như vở học trò. Chạm ra ngoài hoặc bấm Gấp sổ để đóng.
         /// </summary>
         public static void ShowPage(string title, string subtitle, string body)
         {
-            Close();
-            RectTransform dim = Panel(Root, "Page", new Color(0f, 0f, 0f, 0.4f));
-            Sfx.Play(SoundId.UiOpen, 0.3f);
-            Stretch(dim);
-            Button closer = dim.gameObject.AddComponent<Button>();
-            closer.targetGraphic = dim.GetComponent<Image>();
-            closer.onClick.AddListener(Close);
-            RectTransform card = Panel(dim, "Paper", Paper);
-            Place(card, new Vector2(0f, -10f), new Vector2(920f, 1360f));
-            RectTransform margin = Panel(card, "Margin", new Color(0.93f, 0.55f, 0.55f, 0.55f));   // gạch lề đỏ như vở học trò
-            Place(margin, new Vector2(-370f, -60f), new Vector2(4f, 1120f));
-            Label(card, title, 54, FontStyle.Bold, Ink, new Vector2(0f, 600f), new Vector2(860f, 90f));
-            Label(card, subtitle, 34, FontStyle.Italic, new Color(0.5f, 0.4f, 0.36f), new Vector2(0f, 530f), new Vector2(860f, 60f));
-            Text t = Label(card, body, 40, FontStyle.Normal, Ink, new Vector2(30f, -60f), new Vector2(720f, 1040f));
-            t.alignment = TextAnchor.UpperLeft;
-            t.lineSpacing = 1.15f;
+            RectTransform area = Modal("Page", true);
+            RectTransform card = Ui.Card(area, new Vector2(940f, 1420f), UiTheme.Paper);
+            Center(card, new Vector2(0f, -10f));
+            for (int i = 0; i < 18; i++)   // giấy kẻ dòng
+            {
+                Image line = Ui.Img(card, null, new Color(0.55f, 0.68f, 0.86f, 0.28f), "Rule");
+                Ui.Place(line.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 430f - i * 56f), new Vector2(860f, 3f));
+            }
+            Image margin = Ui.Img(card, null, new Color(0.93f, 0.45f, 0.48f, 0.55f), "Margin");
+            Ui.Place(margin.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-372f, -40f), new Vector2(4f, 1180f));
+            Badge(card, UiIcon.Book, UiStyle.Grape);
+            Box(Ui.Fit(Ui.Label(card, title, 52, UiTheme.Ink, TextAnchor.MiddleCenter, true), 28), new Vector2(0f, 590f), new Vector2(860f, 84f));
+            Box(Ui.Fit(Ui.Label(card, subtitle, 32, UiTheme.InkSoft), 20), new Vector2(0f, 522f), new Vector2(860f, 50f));
+            Text t = Ui.Label(card, body, 38, UiTheme.Ink, TextAnchor.UpperLeft);
+            Box(t, new Vector2(30f, -50f), new Vector2(740f, 1060f));
+            t.lineSpacing = 1.1f;
             t.resizeTextForBestFit = true;   // trang dài: chữ nhỏ lại cho vừa trang
-            t.resizeTextMinSize = 28;
-            t.resizeTextMaxSize = 40;
-            Label(card, "(chạm để gấp sổ · đọc lại trong sổ tay ▸ Nhật ký)", 28, FontStyle.Italic, new Color(0.55f, 0.52f, 0.5f),
-                  new Vector2(0f, -630f), new Vector2(860f, 50f));
-            _open = dim.gameObject;
+            t.resizeTextMinSize = 26;
+            t.resizeTextMaxSize = 38;
+            Btn(card, "Gấp sổ", UiStyle.Grape, new Vector2(0f, -640f), new Vector2(380f, 100f), 38, UiIcon.Book).onClick.AddListener(Close);
         }
 
         /// <summary>
-        /// Sổ tay của bé (Phase 12): tiêu đề + dòng phụ + thanh tim, hàng thẻ (Tình thân / Sở thích / Trò / Kỷ niệm / Đi dạo),
-        /// danh sách cuộn được của thẻ đang chọn (mỗi dòng có thể có 1 nút), nút Đóng. Chạm thẻ khác = `tabChosen` (bên gọi dựng lại sổ).
+        /// Sổ tay của bé (Phase 12): tiêu đề + dòng phụ + thanh tim, hàng thẻ (viên thuốc, thẻ đang chọn màu cam),
+        /// danh sách cuộn được của thẻ đang chọn (mỗi dòng bo góc, có thể có 1 nút), nút Đóng. Chạm thẻ khác = `tabChosen` (bên gọi dựng lại sổ).
         /// </summary>
         public static void ShowBook(string title, string subtitle, float hearts01, string[] tabs, int tab, List<BookRow> rows,
                                     Action<int> tabChosen, Action closed = null)
         {
-            Close();
-            RectTransform dim = Panel(Root, "Book", new Color(0f, 0f, 0f, 0.4f));
-            Sfx.Play(SoundId.UiOpen, 0.3f);
-            Stretch(dim);
-            RectTransform card = Panel(dim, "Paper", Paper);
-            Place(card, new Vector2(0f, -10f), new Vector2(1000f, 1720f));
-            Label(card, title, 52, FontStyle.Bold, Ink, new Vector2(0f, 790f), new Vector2(940f, 90f));
-            Label(card, subtitle, 34, FontStyle.Normal, new Color(0.45f, 0.35f, 0.32f), new Vector2(0f, 715f), new Vector2(940f, 60f));
-            if (hearts01 >= 0f) Fill(card, new Vector2(0f, 668f), new Vector2(820f, 26f), hearts01, HeartPink);
+            RectTransform area = Modal("Book", false);
+            RectTransform card = Ui.Card(area, new Vector2(1010f, 1760f), UiTheme.Paper);
+            Center(card, new Vector2(0f, -20f));
+            Badge(card, UiIcon.Book, UiStyle.Coral);
+            Box(Ui.Fit(Ui.Label(card, title, 52, UiTheme.Ink, TextAnchor.MiddleCenter, true), 28), new Vector2(0f, 770f), new Vector2(920f, 84f));
+            Box(Ui.Fit(Ui.Label(card, subtitle, 32, UiTheme.InkSoft), 20), new Vector2(0f, 706f), new Vector2(920f, 52f));
+            if (hearts01 >= 0f)
+            {
+                Image heart = Ui.Icon(card, UiIcon.Heart, UiTheme.HeartPink, 46f);
+                Ui.Place(heart.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-418f, 656f), new Vector2(46f, 46f));
+                UiBar bar = Ui.Bar(card, new Vector2(800f, 30f), UiTheme.HeartPink);
+                Ui.Place((RectTransform)bar.transform, new Vector2(0.5f, 0.5f), new Vector2(26f, 656f), new Vector2(800f, 30f));
+                bar.Set(hearts01, true);
+            }
 
+            // hàng thẻ: viên thuốc nằm trong rãnh chung
             int n = Mathf.Max(1, tabs.Length);
-            float w = 960f / n;
+            Image track = Ui.Rounded(card, UiTheme.PaperDeep, 46f, "Tabs");
+            Ui.Place(track.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 576f), new Vector2(960f, 104f));
+            float w = 948f / n;
             for (int i = 0; i < tabs.Length; i++)
             {
                 int index = i;
                 bool on = i == tab;
-                Button b = Button(card, tabs[i], on ? new Color(0.86f, 0.5f, 0.42f) : new Color(0.93f, 0.85f, 0.76f),
-                                  new Vector2(-480f + w * (i + 0.5f), 592f), new Vector2(w - 12f, 90f), n > 6 ? 26 : 30);   // 7 thẻ: chữ nhỏ lại cho vừa
-                if (!on) b.GetComponentInChildren<Text>().color = Ink;
-                else continue;
+                Button b = Btn(card, tabs[i], on ? UiStyle.Coral : UiStyle.Light, new Vector2(-474f + w * (i + 0.5f), 580f), new Vector2(w - 10f, 88f),
+                               n > 6 ? 24 : n > 4 ? 28 : 32);
+                if (on) continue;
                 b.onClick.AddListener(() => tabChosen?.Invoke(index));
             }
 
             // danh sách cuộn được (kéo lên / xuống)
-            RectTransform view = Panel(card, "View", new Color(1f, 1f, 1f, 0.01f));   // gần trong suốt nhưng vẫn nhận kéo
-            Place(view, new Vector2(0f, -105f), new Vector2(940f, 1250f));
-            view.gameObject.AddComponent<RectMask2D>();
-            var content = new GameObject("Content", typeof(RectTransform)).GetComponent<RectTransform>();
-            content.SetParent(view, false);
-            content.anchorMin = new Vector2(0f, 1f);
-            content.anchorMax = new Vector2(1f, 1f);
-            content.pivot = new Vector2(0.5f, 1f);
-            content.anchoredPosition = Vector2.zero;
-            float y = 0f;
+            float viewH = 1240f;
+            RectTransform content = ScrollBox(card, new Vector2(0f, -110f), new Vector2(960f, viewH), 0f);
+            float y = 8f;
             for (int i = 0; i < rows.Count; i++) y += Row(content, rows[i], y, i);
-            content.sizeDelta = new Vector2(0f, Mathf.Max(y + 20f, 1250f));
-            var scroll = view.gameObject.AddComponent<ScrollRect>();
-            scroll.content = content;
-            scroll.viewport = view;
-            scroll.horizontal = false;
-            scroll.vertical = true;
-            scroll.movementType = ScrollRect.MovementType.Clamped;
-            scroll.scrollSensitivity = 40f;
+            content.sizeDelta = new Vector2(0f, Mathf.Max(y + 24f, viewH));
 
-            Button close = Button(card, "Đóng", CancelColor, new Vector2(0f, -795f), new Vector2(480f, 100f), 44);
+            Button close = Btn(card, "Đóng", UiStyle.Light, new Vector2(0f, -810f), new Vector2(460f, 104f), 40);
             close.onClick.AddListener(() =>
             {
                 Close();
                 closed?.Invoke();
             });
-            _open = dim.gameObject;
         }
 
-        /// <summary>Dựng 1 dòng ở độ sâu `top` (tính từ mép trên danh sách). Trả chiều cao dòng.</summary>
+        /// <summary>Dựng 1 dòng ở độ sâu `top` (tính từ mép trên danh sách). Trả chiều cao dòng (kể cả khoảng cách).</summary>
         private static float Row(RectTransform content, BookRow r, float top, int index)
         {
             bool button = !string.IsNullOrEmpty(r.Button);
             int size = r.Header ? 36 : 32;
-            float textW = button ? 640f : 880f;
+            float textW = button ? 640f : 870f;
             float lines = Lines(r.Text, size, textW);
-            float h = Mathf.Max(button ? 112f : 64f, lines * size * 1.22f + 30f) + (r.Fill >= 0f ? 26f : 0f);
-            Color bg = r.Header ? new Color(0.95f, 0.86f, 0.76f, 1f) : index % 2 == 0 ? new Color(1f, 1f, 1f, 0.55f) : new Color(1f, 1f, 1f, 0.2f);
-            RectTransform row = Panel(content, "Row", bg);
+            float h = Mathf.Max(button ? 124f : 76f, lines * size * 1.25f + 36f) + (r.Fill >= 0f ? 30f : 0f);
+            RectTransform row = Ui.Node(content, "Row");
             row.anchorMin = new Vector2(0f, 1f);
             row.anchorMax = new Vector2(1f, 1f);
             row.pivot = new Vector2(0.5f, 1f);
             row.anchoredPosition = new Vector2(0f, -top);
-            row.sizeDelta = new Vector2(0f, h - 6f);
-            float textY = r.Fill >= 0f ? 12f : 0f;
-            Text t = Label(row, r.Text, size, r.Header ? FontStyle.Bold : FontStyle.Normal,
-                           r.Dim ? new Color(0.55f, 0.5f, 0.48f) : Ink, new Vector2(-470f + 20f + textW * 0.5f, textY), new Vector2(textW, h - 10f));
-            t.alignment = TextAnchor.MiddleLeft;
-            RectTransform rt = (RectTransform)t.transform;
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-            if (r.Fill >= 0f) Fill(row, new Vector2(-470f + 20f + textW * 0.5f, -h * 0.5f + 22f), new Vector2(textW, 14f), r.Fill, HeartPink);
-            if (!button) return h;
-            Button b = Button(row, r.Button, r.Enabled ? new Color(0.36f, 0.62f, 0.85f) : DisabledColor, new Vector2(345f, 0f), new Vector2(230f, 88f), 32);
-            b.interactable = r.Enabled;
-            if (!r.Enabled)
+            row.sizeDelta = new Vector2(-20f, h);
+            if (r.Header)
             {
-                b.GetComponentInChildren<Text>().color = new Color(0.42f, 0.42f, 0.44f);
-                return h;
+                Image accent = Ui.Rounded(row, UiTheme.Main(UiStyle.Coral), 6f, "Accent");
+                accent.rectTransform.anchorMin = new Vector2(0f, 0.2f);
+                accent.rectTransform.anchorMax = new Vector2(0f, 0.8f);
+                accent.rectTransform.pivot = new Vector2(0f, 0.5f);
+                accent.rectTransform.sizeDelta = new Vector2(10f, 0f);
+                accent.rectTransform.anchoredPosition = new Vector2(6f, 0f);
             }
-            Action act = r.Pressed;
-            b.onClick.AddListener(() => act?.Invoke());
-            return h;
-        }
-
-        /// <summary>Ước số dòng chữ sẽ chiếm (chữ Việt trung bình ~0,5 cỡ chữ mỗi ký tự).</summary>
-        private static float Lines(string text, int size, float width)
-        {
-            if (string.IsNullOrEmpty(text)) return 1f;
-            float perLine = Mathf.Max(8f, width / (size * 0.52f));
-            float lines = 0f;
-            foreach (string part in text.Split('\n')) lines += Mathf.Max(1f, Mathf.Ceil(part.Length / perLine));
-            return lines;
-        }
-
-        private static void Fill(Transform parent, Vector2 pos, Vector2 size, float v, Color color)
-        {
-            RectTransform bg = Panel(parent, "Bar", new Color(0f, 0f, 0f, 0.12f));
-            Place(bg, pos, size);
-            bg.GetComponent<Image>().raycastTarget = false;
-            RectTransform f = Panel(bg, "Fill", color);
-            f.anchorMin = Vector2.zero;
-            f.anchorMax = Vector2.one;
-            f.offsetMin = f.offsetMax = Vector2.zero;
-            f.pivot = new Vector2(0f, 0.5f);
-            f.localScale = new Vector3(Mathf.Clamp01(v), 1f, 1f);
-            f.GetComponent<Image>().raycastTarget = false;
+            else
+            {
+                Image back = Ui.Rounded(row, r.Dim ? new Color(1f, 1f, 1f, 0.45f) : Color.white, 26f, "Back");
+                Ui.Stretch(back.rectTransform);
+                if (!r.Dim)
+                {
+                    Image edge = Ui.Rounded(row, UiTheme.Line, 26f, "Edge");   // mép dưới đậm nhẹ = thẻ nổi
+                    Ui.Stretch(edge.rectTransform, 0f, -4f, 0f, 4f);
+                    edge.transform.SetAsFirstSibling();
+                }
+            }
+            float textY = r.Fill >= 0f ? 14f : 0f;
+            Text t = Ui.Label(row, r.Text, size, r.Dim ? new Color(UiTheme.InkSoft.r, UiTheme.InkSoft.g, UiTheme.InkSoft.b, 0.8f) : UiTheme.Ink,
+                              TextAnchor.MiddleLeft, r.Header);
+            t.lineSpacing = 1.05f;
+            RectTransform rt = t.rectTransform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
+            rt.pivot = new Vector2(0f, 0.5f);
+            rt.anchoredPosition = new Vector2(r.Header ? 30f : 28f, textY);
+            rt.sizeDelta = new Vector2(textW, h - 14f);
+            if (r.Fill >= 0f)
+            {
+                UiBar bar = Ui.Bar(row, new Vector2(textW, 18f), UiTheme.HeartPink, new Color(0f, 0f, 0f, 0.1f));
+                var br = (RectTransform)bar.transform;
+                br.anchorMin = br.anchorMax = new Vector2(0f, 0f);
+                br.pivot = new Vector2(0f, 0f);
+                br.anchoredPosition = new Vector2(28f, 16f);
+                bar.Set(r.Fill, true);
+            }
+            if (button)
+            {
+                Button b = Ui.Button(row, r.Button, UiStyle.Sky, new Vector2(230f, 92f), null, 30);
+                var b2 = (RectTransform)b.transform;
+                b2.anchorMin = b2.anchorMax = new Vector2(1f, 0.5f);
+                b2.anchoredPosition = new Vector2(-136f, 0f);
+                if (!r.Enabled) Ui.Restyle(b, UiStyle.Sky, false);
+                else
+                {
+                    Action act = r.Pressed;
+                    b.onClick.AddListener(() => act?.Invoke());
+                }
+            }
+            return h + 14f;
         }
 
         /// <summary>
-        /// Lớp phủ dạy trò (Phase 12.2): dải trên (tên trò + cách dạy), dải dưới (chuỗi mũi tên to, dòng trạng thái, số lần đúng,
+        /// Lớp phủ dạy trò (Phase 12.2): dải trên (tên trò + cách dạy), dải dưới (chuỗi ô mũi tên to, dòng trạng thái, số lần đúng,
         /// các nút). Giữa màn để trống cho thấy bé. Vuốt bất kỳ đâu (ngoài nút) = 1 mũi tên → <see cref="LessonView.Swiped"/>.
         /// Không tự đóng khi bấm nút: bên gọi tự <see cref="Close"/>.
         /// </summary>
@@ -230,53 +226,57 @@ namespace PawFit.Garden.View
         {
             Close();
             var view = new LessonView();
-            RectTransform root = Panel(Root, "Lesson", new Color(0f, 0f, 0f, 0f));   // trong suốt: thấy bé ở giữa
-            Stretch(root);
             Sfx.Play(SoundId.UiOpen, 0.3f);
-            RectTransform top = Panel(root, "Top", new Color(0.1f, 0.08f, 0.12f, 0.72f));
-            top.anchorMin = new Vector2(0f, 1f);
-            top.anchorMax = new Vector2(1f, 1f);
-            top.pivot = new Vector2(0.5f, 1f);
-            top.anchoredPosition = Vector2.zero;
-            top.sizeDelta = new Vector2(0f, 300f);
-            Anchor(Label(top, title, 56, FontStyle.Bold, Color.white, Vector2.zero, new Vector2(1000f, 90f)), new Vector2(0.5f, 1f), new Vector2(0f, -70f));
-            Anchor(Label(top, help, 34, FontStyle.Normal, new Color(0.9f, 0.88f, 0.92f), Vector2.zero, new Vector2(1000f, 130f)),
-                   new Vector2(0.5f, 1f), new Vector2(0f, -195f));
+            RectTransform layer = Ui.Node(Root, "Lesson");   // trong suốt: thấy bé ở giữa
+            Ui.Stretch(layer);
+            RectTransform safe = Ui.Node(layer, "Area");
+            Ui.Stretch(safe);
+            safe.gameObject.AddComponent<UiSafeArea>();
+            _open = layer.gameObject;
 
-            RectTransform bottom = Panel(root, "Bottom", new Color(0.1f, 0.08f, 0.12f, 0.72f));
-            bottom.anchorMin = new Vector2(0f, 0f);
-            bottom.anchorMax = new Vector2(1f, 0f);
-            bottom.pivot = new Vector2(0.5f, 0f);
-            bottom.anchoredPosition = Vector2.zero;
-            bottom.sizeDelta = new Vector2(0f, 640f);
-            view.ArrowRow = Panel(bottom, "Arrows", new Color(0f, 0f, 0f, 0f));
-            view.ArrowRow.anchorMin = view.ArrowRow.anchorMax = new Vector2(0.5f, 1f);
-            view.ArrowRow.anchoredPosition = new Vector2(0f, -110f);
-            view.ArrowRow.sizeDelta = new Vector2(1000f, 170f);
-            view.ArrowRow.GetComponent<Image>().raycastTarget = false;
-            float step = Mathf.Min(200f, 900f / Mathf.Max(1, arrows.Length));
+            RectTransform top = Ui.Card(safe, new Vector2(1020f, 270f), new Color(0.13f, 0.1f, 0.2f, 0.82f), 44f, true, "Top");
+            top.anchorMin = top.anchorMax = top.pivot = new Vector2(0.5f, 1f);
+            top.anchoredPosition = new Vector2(0f, -24f);
+            Image badge = Ui.Rounded(top, UiTheme.Main(UiStyle.Sun), 40f, "Badge");
+            Ui.Place(badge.rectTransform, new Vector2(0f, 0.5f), new Vector2(84f, 0f), new Vector2(112f, 112f));
+            Image star = Ui.Icon(badge.rectTransform, UiIcon.Star, Color.white, 70f);
+            Ui.Place(star.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(70f, 70f));
+            Text tt = Ui.Fit(Ui.Label(top, title, 50, Color.white, TextAnchor.MiddleLeft, true), 28);
+            Ui.Stretch(tt.rectTransform, 168f, 140f, 30f, 24f);
+            Text th = Ui.Fit(Ui.Label(top, help, 31, new Color(0.9f, 0.88f, 0.96f), TextAnchor.UpperLeft), 20);
+            Ui.Stretch(th.rectTransform, 168f, 20f, 30f, 128f);
+
+            RectTransform bottom = Ui.Card(safe, new Vector2(1020f, 600f), new Color(0.13f, 0.1f, 0.2f, 0.82f), 44f, true, "Bottom");
+            bottom.anchorMin = bottom.anchorMax = bottom.pivot = new Vector2(0.5f, 0f);
+            bottom.anchoredPosition = new Vector2(0f, 24f);
+            view.ArrowRow = Ui.Node(bottom, "Arrows");
+            Ui.Place(view.ArrowRow, new Vector2(0.5f, 1f), new Vector2(0f, -120f), new Vector2(960f, 180f));
+            float step = Mathf.Min(190f, 920f / Mathf.Max(1, arrows.Length));
             for (int i = 0; i < arrows.Length; i++)
             {
-                Text a = Label(view.ArrowRow, arrows[i], 150, FontStyle.Bold, new Color(1f, 1f, 1f, 0.85f),
-                               new Vector2((i - (arrows.Length - 1) * 0.5f) * step, 0f), new Vector2(step, 170f));
+                Image tile = Ui.Rounded(view.ArrowRow, UiTheme.Main(UiStyle.Glass), 34f, "Tile");
+                Ui.Place(tile.rectTransform, new Vector2(0.5f, 0.5f), new Vector2((i - (arrows.Length - 1) * 0.5f) * step, 0f), new Vector2(step - 18f, step - 18f));
+                Text a = Ui.Label(tile.rectTransform, arrows[i], Mathf.RoundToInt(step * 0.62f), Color.white, TextAnchor.MiddleCenter, true);
+                Ui.Stretch(a.rectTransform);
+                view.Tiles.Add(tile);
                 view.Arrows.Add(a);
             }
-            view.Status = Label(bottom, "", 36, FontStyle.Bold, new Color(1f, 0.92f, 0.55f), Vector2.zero, new Vector2(1000f, 100f));
-            Anchor(view.Status, new Vector2(0.5f, 1f), new Vector2(0f, -250f));
-            view.Count = Label(bottom, "", 32, FontStyle.Normal, new Color(0.88f, 0.88f, 0.92f), Vector2.zero, new Vector2(1000f, 60f));
-            Anchor(view.Count, new Vector2(0.5f, 1f), new Vector2(0f, -330f));
+            view.Status = Ui.Fit(Ui.Label(bottom, "", 36, UiTheme.Gold, TextAnchor.MiddleCenter, true), 22);
+            Ui.Place(view.Status.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -262f), new Vector2(960f, 70f));
+            view.Count = Ui.Label(bottom, "", 31, new Color(0.88f, 0.88f, 0.94f));
+            Ui.Place(view.Count.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -330f), new Vector2(960f, 50f));
             var buttonRects = new List<RectTransform>();
             int n = buttons?.Length ?? 0;
             float bw = n <= 1 ? 480f : 440f;
             for (int i = 0; i < n; i++)
             {
                 int index = i;
-                Color c = i == n - 1 ? new Color(0.42f, 0.42f, 0.48f) : ChoiceColors[i % ChoiceColors.Length];
+                UiStyle style = i == n - 1 ? UiStyle.Light : UiTheme.Cycle[i % UiTheme.Cycle.Length];
                 float x = n <= 1 ? 0f : (i - (n - 1) * 0.5f) * (bw + 30f);
-                Button b = Button(bottom, buttons[i], c, Vector2.zero, new Vector2(bw, 110f), 40);
+                Button b = Ui.Button(bottom, buttons[i], style, new Vector2(bw, 112f), null, 38);
                 RectTransform br = (RectTransform)b.transform;
                 br.anchorMin = br.anchorMax = new Vector2(0.5f, 0f);
-                br.anchoredPosition = new Vector2(x, 110f);
+                br.anchoredPosition = new Vector2(x, 100f);
                 buttonRects.Add(br);
                 b.onClick.AddListener(() => pressed?.Invoke(index));
             }
@@ -287,7 +287,7 @@ namespace PawFit.Garden.View
             float minSwipe = 55f * dpi;
             bool tracking = false;
             Vector2 start = Vector2.zero;
-            GameObject self = root.gameObject;
+            GameObject self = layer.gameObject;
             Vector2 rowRest = view.ArrowRow.anchoredPosition;
             self.AddComponent<UiTicker>().Tick = () =>
             {
@@ -310,15 +310,7 @@ namespace PawFit.Garden.View
                 view.Shake = Mathf.Max(0f, view.Shake - Time.unscaledDeltaTime);
                 view.ArrowRow.anchoredPosition = rowRest + new Vector2(Mathf.Sin(view.Shake * 60f) * 24f * view.Shake / 0.35f, 0f);
             };
-            _open = self;
             return view;
-        }
-
-        private static void Anchor(Text t, Vector2 anchor, Vector2 pos)
-        {
-            var rt = (RectTransform)t.transform;
-            rt.anchorMin = rt.anchorMax = anchor;
-            rt.anchoredPosition = pos;
         }
     }
 }
