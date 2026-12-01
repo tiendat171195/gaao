@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G44)
+## 2. Số liệu & giả định (G1–G45)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -810,6 +810,13 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Thẻ cách chơi** (lần đầu vào mỗi màn, 1 lần): sân tập (bóng mờ, 10 chấm, đỡ đòn hình nộm, nút Xong), đấu tập / thám hiểm (chạm, giữ rồi thả, vuốt lên, vuốt xuống, vuốt ngang, vẽ hình), săn quái (kéo, thả tay, 3 nút chiêu, hạ hết đợt), đi dạo (kéo lên / xuống, kéo ngang, chạm, la bàn, bản đồ). Màn chờ tới khi bấm "Vào thôi!". PvP không có thẻ này (trận chạy theo máy chủ, không dừng được).
   - **AI tự tải** (`ModelAutoFetch`, không cần bấm): vào game 6 giây + có Wi-Fi + bản build có bộ chạy AI + máy đủ RAM + chưa tắt bộ não AI → tự tải model (tải tiếp từ chỗ dừng). Rời Wi-Fi giữa chừng: tạm dừng, có Wi-Fi lại tải tiếp. 4G / 5G: mặc định không tải, cho phép ở hòm thư. Lỗi: tự thử lại sau 20 giây, 1 phút, 3 phút, 10 phút, rồi 10 phút 1 lần (tự tải lỗi thì không báo; chính bạn bấm tải mà lỗi thì báo). Tải xong: tự bật + báo 1 dòng. Hòm thư ▸ Bộ não AI chỉ còn: trạng thái, bật / tắt, tải bằng 4G / 5G, thử tải lại ngay, xóa phần tải dở / xóa model, đổi model.
 
+- **G45 · Hệ loài thú Gen 1 (Phase 19, `Pet/Species/*`, `Battle/SpeciesSkills`, `Pet/View/SpeciesModel` + `SpeciesAvatar`, `Battle/View/SpeciesArmor`; tài liệu model: `Docs/SPECIES_SPEC.md`).** Bạn góp ý: "chuẩn bị 1 loạt model thú cho gen 1... mỗi loài nhiều DNA, biến thể... mỗi thú có cách đánh, hành vi đánh, skill khác nhau... chỉ số thể hiện lên giao diện thú... phòng thủ hiện giáp bám người... di chuyển, cách ăn, tập tính riêng... gen sẵn 5 bộ model để test".
+  - **12 loài × 6 biến thể:** Mèo, Chó, Hổ, Cáo, Thỏ, Gấu, Gà, Chim sẻ, Đại bàng, Rắn, Rùa, Rồng (huyền thoại, ~1% trứng nở). Biến thể: thường (lớn lên theo cách tập) + 4–5 biến thể có hệ cố định (Mèo Đuôi Lửa, Husky Tuyết, Hổ Trắng, Thỏ Kỳ Lân, Gà Phượng, Tam Đầu Ưng, Rắn Độc Tím, Mãng Xà Hai Đầu, Rùa Pha Lê, Rồng Nước, Song Long...). Đủ bảng ở `Docs/SPECIES_SPEC.md` mục 8.
+  - **DNA v2** `PF-XXXX-XXXX-XXXX-XXXX` (mã cũ đọc thành Mèo): thêm gene Loài, Biến thể, Miệng, Màu nhấn, Mặt, Cánh, Cỡ người; gene cũ được mỗi loài hiểu theo kiểu riêng (tai → mào chim / mang rắn / gai mai). Trứng: 50% giữ dòng bố mẹ.
+  - **Bản vẽ kỹ thuật** (`SpeciesBlueprint`): xương chuẩn + bộ phận khối + bảng màu + dáng theo chỉ số (Muscle / Bulk / Slim) + giai đoạn (bé đầu to, nét dữ mờ). Cùng 1 bản vẽ: dựng thú trong game, ảnh xem trước, FBX khuôn cho model đẹp sau này (đúng tên xương là chạy).
+  - **Hành vi theo loài:** đi 4 chân / lắc lư (gấu) / nhảy cóc (thỏ) / lạch bạch gật cổ (gà) / bay lượn, đứng lâu thì đáp (chim, đại bàng, rồng) / trườn uốn sóng (rắn) / bò thò đầu (rùa); ăn theo kiểu (nhai, liếm, gặm, mổ, nuốt chửng, xé); ngủ theo dáng (nằm co, rúc đầu, cuộn tròn, rụt mai); 25 tập tính rảnh (liếm lông, vươn vai, đào đất, hú, mổ đất, rỉa lông, gáy, hót, xòe cánh, thè lưỡi, cuộn mình, rụt cổ, phơi nắng, phả khói...).
+  - **Trận theo loài:** hệ số chỉ số loài nhân trong trận; tốc độ có giá trị (hồi chiêu theo SPD); đòn cơ bản đổi tên + kiểu (Cào đôi, Mổ liên hoàn, Đá hậu, Siết, Xoay mai...), nhiều nhát, độc / chảy máu / băng giá, choáng, mai rùa chặn + dội đòn, chim bay né. Hình: động tác tay chân theo kiểu đòn, giáp bám người theo kiểu thủ + giai đoạn + hệ (thay vòng khiên tròn), hiệu ứng trạng thái trên đối thủ. Cân bằng: 11 loài thường 49–50,5%, Rồng ~53% (`Tools/BattleBalance` species / tune).
+
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 
 | Gene | Khoảng | Bit | Ghi chú |
@@ -825,6 +832,9 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 | Tail | 0..4 | 3 | Fox, Tuft, Puff, Fin, Curl |
 | HeadSize / Chubby / LegLength | 0..15 | 4+4+4 | → blendshape head_big / body_chubby / legs_long |
 | PawsDark / EarTipDark | 0..3 | 2+2 | chân / chóp tai sẫm |
+| Species / Variant | 0..31 / 0..7 | 5+3 | Phase 19: loài (12 loài) + biến thể (6 / loài) |
+| Mouth / Accent / Face | 0..3 / 0..7 / 0..3 | 2+3+2 | Phase 19: nanh / lưỡi / kiểu mỏ · màu nhấn · hoa văn mặt |
+| Wing / Size | 0..3 / 0..3 | 2+2 | Phase 19: sải cánh · cỡ người (mã DNA 4 nhóm, xem `Docs/SPECIES_SPEC.md`) |
 
 ## 4. Bộ thú Gen 1 — 5 dạng Adult
 

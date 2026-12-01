@@ -105,6 +105,7 @@ namespace PawFit.App
             DrawNotifications();
             DrawTime();
             DrawAvatar();
+            DrawSpecies();
             GUILayout.EndScrollView();
             GUILayout.EndArea();
         }
@@ -522,7 +523,9 @@ namespace PawFit.App
             string kind = pc == null ? "—" : pc.Avatar is Gen1PetAvatar g
                 ? $"Gen 1 · {(Gen1PetAvatar.LowDetail ? "LOD1" : "LOD0")} · {g.BodyVertexCount} đỉnh · " +
                   (Gen1PetAvatar.SimpleShaders ? "URP Lit" : "shader riêng")
-                : "thú tạm (khối)";
+                : pc.Avatar is SpeciesAvatar sp && sp.Blueprint != null
+                    ? $"loài · {sp.Blueprint.Name} · {sp.Blueprint.Bones.Count} xương · {sp.Blueprint.Parts.Count} bộ phận"
+                    : "thú tạm (khối)";
             GUILayout.Label($"Hình: {kind} · {_fps:0} fps", _small);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Thú mới", _button)) pets.CreateNewPet("Bé " + UnityEngine.Random.Range(1, 99));
@@ -544,6 +547,88 @@ namespace PawFit.App
                 Rebuild(pc, pets);
             }
             GUILayout.EndHorizontal();
+        }
+
+        // ------------------------------------------------------------------ Phase 19: loài thú
+
+        private int _idleTry, _attackTry;
+        private bool _guardTry;
+
+        /// <summary>Đổi loài / biến thể của bé (chỉ bản dev), chọn nhanh 5 bộ test, thử tập tính / đòn tay chân / thế thủ theo loài.</summary>
+        private void DrawSpecies()
+        {
+            var pets = S.Get<PetService>();
+            if (!pets.HasPet) return;
+            PetData p = pets.Current;
+            SpeciesDef def = SpeciesCatalog.Of(p.Dna);
+            SpeciesVariant v = SpeciesCatalog.VariantOf(p.Dna);
+            GUILayout.Space(4f);
+            GUILayout.Label($"Loài: {def.Name} · {v?.Name} ({SpeciesCatalog.RarityName(SpeciesCatalog.RarityOf(p.Dna))}) · {def.Move}", _label);
+            GUILayout.Label(PawFit.Battle.SpeciesSkills.StyleLine(BattleSession.KitOf(S.Get<EvolutionService>())), _small);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("◀ Loài", _button)) SetSpecies(p, ((int)def.Id + SpeciesCatalog.All.Length - 1) % SpeciesCatalog.All.Length, 0);
+            if (GUILayout.Button("Loài ▶", _button)) SetSpecies(p, ((int)def.Id + 1) % SpeciesCatalog.All.Length, 0);
+            if (GUILayout.Button("◀ Biến thể", _button)) SetSpecies(p, (int)def.Id, (p.Dna.Variant + def.Variants.Length - 1) % def.Variants.Length);
+            if (GUILayout.Button("Biến thể ▶", _button)) SetSpecies(p, (int)def.Id, (p.Dna.Variant + 1) % def.Variants.Length);
+            GUILayout.EndHorizontal();
+            GUILayout.Label("5 bộ thú test:", _small);
+            GUILayout.BeginHorizontal();
+            for (int i = 0; i < SpeciesTestSets.All.Length; i++)
+            {
+                if (i == 3)
+                {
+                    GUILayout.EndHorizontal();
+                    GUILayout.BeginHorizontal();
+                }
+                SpeciesTestSets.Set set = SpeciesTestSets.All[i];
+                if (GUILayout.Button(set.Name, _button))
+                {
+                    p.Dna = SpeciesTestSets.Dna(set);
+                    ApplyDna(p);
+                }
+            }
+            GUILayout.EndHorizontal();
+            PetController pc = SceneFlow.Garden != null ? SceneFlow.Garden.Pet : null;
+            var sa = pc != null ? pc.Avatar as SpeciesAvatar : null;
+            GUILayout.BeginHorizontal();
+            if (sa != null && GUILayout.Button("Tập tính", _button) && def.Idles.Length > 0) sa.PlayIdle(def.Idles[_idleTry++ % def.Idles.Length]);
+            if (sa != null && GUILayout.Button("Đòn tay chân", _button))
+            {
+                int[] moves = { 0, 1, 4, 2, 3 };   // nhanh, mạnh, bổ xuống, chiêu hệ, Tuyệt chiêu
+                sa.PlayAttack(SpeciesAvatar.MotionOf(def, moves[_attackTry++ % moves.Length]), 0.45f, 0.25f);
+            }
+            if (sa != null && GUILayout.Button(_guardTry ? "Thôi thủ" : "Thế thủ", _button))
+            {
+                _guardTry = !_guardTry;
+                sa.SetGuard(_guardTry ? 1f : 0f);
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(PetAvatarFactory.CatFromBlueprint ? "Mèo: model Gen 1" : "Mèo: dựng bản vẽ", _button))
+            {
+                PetAvatarFactory.CatFromBlueprint = !PetAvatarFactory.CatFromBlueprint;
+                Rebuild(pc, pets);
+            }
+            if (GUILayout.Button(SpeciesAvatar.UseExternalModels ? "Tắt model ngoài" : "Bật model ngoài", _button))
+            {
+                SpeciesAvatar.UseExternalModels = !SpeciesAvatar.UseExternalModels;
+                Rebuild(pc, pets);
+            }
+            GUILayout.EndHorizontal();
+        }
+
+        private static void SetSpecies(PetData p, int species, int variant)
+        {
+            p.Dna.Species = species;
+            p.Dna.Variant = variant;
+            ApplyDna(p);
+        }
+
+        /// <summary>DNA vừa đổi (bảng DEV): dựng lại hình + lưu.</summary>
+        private static void ApplyDna(PetData p)
+        {
+            S.Get<EventBus>().Publish(new PetDnaChanged(p));
+            S.Get<PetService>().Save();
         }
 
         private static void Rebuild(PetController pc, PetService pets)

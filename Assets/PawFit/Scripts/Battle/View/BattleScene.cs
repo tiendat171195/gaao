@@ -189,14 +189,21 @@ namespace PawFit.Battle.View
             _dpi = Screen.dpi > 0 ? Mathf.Max(1f, Screen.dpi / 160f) : 1f;
             _touch = new TouchRecognizer(new TouchConfig(), _dpi);
             if (training) _hud.Hint("Làm theo bóng mờ để học chiêu · hình nộm vung đòn thì vuốt XUỐNG để đỡ", 3.5f);
-            else
-                _hud.Hint("Chạm = cắn · giữ rồi thả = húc · vuốt lên = nhảy · vuốt xuống = đỡ\nvuốt ngang = né · vẽ hình = chiêu hệ", 4.5f);
+            else   // Phase 19.5: tên đòn theo loài (Cào / Mổ / Đá hậu...)
+            {
+                BattleKit mk = _session.Sim.KitOf(BattleSession.PlayerSide);
+                _hud.Hint("Chạm = " + SpeciesSkills.QuickName(mk).ToLowerInvariant() + " · giữ rồi thả = " + SpeciesSkills.HeavyName(mk).ToLowerInvariant() +
+                          " · vuốt lên = nhảy · vuốt xuống = đỡ\nvuốt ngang = né · vẽ hình = chiêu hệ", 4.5f);
+            }
             AttachBrain(s, mode, level, match);
-            string mySub = ElementSkills.ElementName(myEl) + " · " + ElementSkills.StageName(_session.Sim.KitOf(BattleSession.PlayerSide).Stage);
+            BattleKit myKit = _session.Sim.KitOf(BattleSession.PlayerSide);
+            string mySub = (myKit.HasSpecies ? myKit.SpeciesDef.Name + " · " : "") + ElementSkills.ElementName(myEl) + " · " + ElementSkills.StageName(myKit.Stage);
             if (match != null)
             {
-                // màn VS: 2 thẻ trượt vào + chữ VS vàng (thay dòng chữ "A VS B" cũ)
-                _hud.ShowVs(_pets.Current.Name, myEl, match.PetName, foeEl, mySub, match.PlayerName + " · " + match.Title);
+                // màn VS: 2 thẻ trượt vào + chữ VS vàng (thay dòng chữ "A VS B" cũ); Phase 19.5: kèm loài của đối thủ
+                BattleKit foeKit = _session.Sim.KitOf(1 - BattleSession.PlayerSide);
+                _hud.ShowVs(_pets.Current.Name, myEl, match.PetName, foeEl, mySub,
+                            match.PlayerName + " · " + (foeKit.HasSpecies ? foeKit.SpeciesDef.Name + " · " : "") + match.Title);
                 if (match.Mode == BattleMode.Adventure) _hud.Hint(match.PlayerName + " · " + match.Title + " · thắng còn nhiều máu = nhiều sao", 3f);
             }
             else if (!training) _hud.ShowVs(_pets.Current.Name, myEl, LevelNames[(int)level], BattleElement.None, mySub, "Đấu tập với hình nộm");
@@ -625,7 +632,9 @@ namespace PawFit.Battle.View
                     self.Attack(e.Move, windup, style, hold, release);
                     Sfx.PlayVaried(e.Move == MoveKind.Quick ? SoundId.WhooshQuick : e.Move == MoveKind.Heavy || e.Move == MoveKind.Dive ? SoundId.WhooshHeavy
                                  : IsSpecial(e.Move) ? SoundId.WhooshSpecial : SoundId.UltCharge, mine ? 0.55f : 0.4f, 0.06f);
-                    if (IsSpecial(e.Move))   // tên chiêu theo hệ: "Cầu lửa!", "Lốc lửa!", "Phun lửa!"...
+                    if ((e.Move == MoveKind.Heavy || e.Move == MoveKind.Dive) && _session.Sim.KitOf(e.Side).HasSpecies && spec != null)   // Phase 19.5: tên đòn theo loài
+                        FxBurst.Popup(transform, self.Center + Vector3.up * 0.75f, spec.Name + "!", new Color(1f, 0.92f, 0.75f), 0.16f);
+                    else if (IsSpecial(e.Move))   // tên chiêu theo hệ: "Cầu lửa!", "Lốc lửa!", "Phun lửa!"...
                         FxBurst.Popup(transform, self.Center + Vector3.up * 0.75f, (spec != null ? spec.Name : "Chiêu hệ") + "!", new Color(0.75f, 0.9f, 1f), 0.2f);
                     else if (e.Move == MoveKind.Ultimate)   // Tuyệt chiêu: chữ to, tối màn, khép ống kính, chậm lại 1 nhịp
                     {
@@ -790,7 +799,7 @@ namespace PawFit.Battle.View
                     break;
                 case BattleEventKind.Missed:   // đòn của bên Side trượt: Index 0 = bị né, 1 = bị nhảy qua
                     _skillFx.Cancel(e.Side);
-                    FxBurst.Popup(transform, other.Center + Vector3.up * 0.8f, e.Index == 1 ? "Nhảy qua!" : "Trượt!", AirWhite, 0.18f);
+                    FxBurst.Popup(transform, other.Center + Vector3.up * 0.8f, e.Index == 1 ? "Nhảy qua!" : e.Index == 2 ? "Bay vút!" : "Trượt!", AirWhite, 0.18f);
                     break;
                 case BattleEventKind.PerfectDodge:
                     _skillFx.PerfectDodge(e.Side);
@@ -804,6 +813,18 @@ namespace PawFit.Battle.View
                     other.Dizzy();
                     HitStop(0.06f);
                     FxBurst.Popup(transform, other.Center + Vector3.up * 0.85f, "Phá thế đỡ!", new Color(1f, 0.55f, 0.35f), 0.2f);
+                    break;
+                // ---- Phase 19.5: độc / chảy máu / băng giá theo loài
+                case BattleEventKind.Afflicted:
+                {
+                    var kind = (PawFit.Pet.DotKind)e.Index;
+                    _skillFx.Afflicted(e.Side, kind);
+                    Color c = kind == PawFit.Pet.DotKind.Poison ? new Color(0.55f, 1f, 0.4f) : kind == PawFit.Pet.DotKind.Frost ? WaterBlue : new Color(1f, 0.4f, 0.4f);
+                    FxBurst.Popup(transform, self.Center + Vector3.up * 0.95f, SpeciesSkills.DotName(kind).ToUpperInvariant().Substring(0, 1) + SpeciesSkills.DotName(kind).Substring(1) + "!", c, 0.18f);
+                    break;
+                }
+                case BattleEventKind.Dot:
+                    _skillFx.DotTick(e.Side, (PawFit.Pet.DotKind)e.Index);
                     break;
                 case BattleEventKind.Named:
                     _skillFx.Named(e.Side);

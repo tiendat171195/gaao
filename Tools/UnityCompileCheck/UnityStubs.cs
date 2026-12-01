@@ -196,6 +196,7 @@ namespace UnityEngine
         public static Quaternion identity => default;
         public static Quaternion Euler(float x, float y, float z) => default;
         public static Quaternion LookRotation(Vector3 forward) => default;
+        public static Quaternion LookRotation(Vector3 forward, Vector3 upwards) => default;
         public static Quaternion Slerp(Quaternion a, Quaternion b, float t) => a;
         public static Quaternion AngleAxis(float angle, Vector3 axis) => default;
         public static Quaternion operator *(Quaternion a, Quaternion b) => a;

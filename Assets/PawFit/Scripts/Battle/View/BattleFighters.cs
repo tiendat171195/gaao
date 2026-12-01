@@ -122,7 +122,9 @@ namespace PawFit.Battle.View
                 _jumpT = _fallT = -1f;
                 _squash = -0.08f;
             }
-            if (move == MoveKind.Ultimate || style == AttackStyle.Cast) _avatar?.PlayCry();   // há miệng phun / gầm lên
+            if (_avatar is SpeciesAvatar sa)   // Phase 19.5: ra đòn bằng tay chân theo loài (cào, mổ, vỗ cánh, quất đuôi, đá hậu, siết...)
+                sa.PlayAttack(SpeciesAvatar.MotionOf(sa.Species, (int)move), _atkDur, _hold);
+            else if (move == MoveKind.Ultimate || style == AttackStyle.Cast) _avatar?.PlayCry();   // há miệng phun / gầm lên
         }
 
         /// <summary>Nhảy lên (Jumped): bay vòng cung trong `seconds` giây của trận rồi tự đáp (Landed tới sớm thì đáp ngay).</summary>
@@ -184,6 +186,7 @@ namespace PawFit.Battle.View
         public void CancelAttack()
         {
             if (_atkT >= 0f) BeginRecover();
+            (_avatar as SpeciesAvatar)?.CancelAttack();
         }
 
         /// <summary>Giật lùi khi trúng đòn. Không hủy đòn đang ra (đòn Nhanh không cắt được đòn của mình — luật quyết định qua Interrupted).</summary>

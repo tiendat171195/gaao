@@ -22,6 +22,13 @@ namespace PawFit.Battle.View
             var p = go.AddComponent<WalkPaws>();
             Color fur = dna != null ? DnaVisuals.Fur(dna) : new Color(0.9f, 0.8f, 0.7f);
             Color paw = dna != null ? DnaVisuals.Points(dna) : new Color(0.7f, 0.6f, 0.5f);
+            if (dna != null && dna.Species != (int)Species.Cat)   // Phase 19: loài khác mèo lấy đúng màu của model theo loài (bản vẽ)
+            {
+                SpeciesBlueprint bp = BlueprintBuilder.For(dna, EvolutionStage.Adult, AdultForm.None);
+                bool bird = bp.Plan == BodyPlan.Flyer || bp.Plan == BodyPlan.GroundBird;
+                fur = Prim.Hex(bp.Color(bird ? ColorSlot.Beak : ColorSlot.Main));   // chim: chân vàng như chân thật
+                paw = Prim.Hex(bp.Color(bird ? ColorSlot.Claw : dna.PawsDark >= 2 ? ColorSlot.Dark : dna.PawsDark == 1 ? ColorSlot.Second : ColorSlot.Main));
+            }
             p._left = p.BuildPaw("PawL", fur, paw, -1f);
             p._right = p.BuildPaw("PawR", fur, paw, 1f);
             return p;

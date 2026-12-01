@@ -21,6 +21,7 @@ namespace PawFit.Pet.View
         public static bool UseExternalModels = true;
 
         private const float GrowthPerSecond = 0.35f;
+        private static readonly AdultForm[] Forms = { AdultForm.Fire, AdultForm.Water, AdultForm.Light, AdultForm.Steel, AdultForm.Shadow };
         private const float HoverHeight = 0.32f;
 
         private PetDna _dna;
@@ -257,7 +258,7 @@ namespace PawFit.Pet.View
                               : total >= 0.09f ? EvolutionStage.Child : EvolutionStage.Baby;
             AdultForm f = AdultForm.None;
             float best = 0.2f;
-            foreach (AdultForm k in new[] { AdultForm.Fire, AdultForm.Water, AdultForm.Light, AdultForm.Steel, AdultForm.Shadow })
+            foreach (AdultForm k in Forms)
                 if (look.Get(k) > best + 1e-4f)
                 {
                     best = look.Get(k);
@@ -280,6 +281,224 @@ namespace PawFit.Pet.View
         {
             public float HeadPitch, HeadYaw, HeadRoll, Jaw, BodyPitch, BodyRoll, Drop, FrontLeg, BackLeg, Scratch, Dig, TailWag, TailLift, Wing, Flap,
                          Curl, Sway, Retract, EarBack, NeckForward;
+
+            /// <summary>Đòn (Phase 19.5): chân trước trái / phải giơ cào, nhảy bổng, xoay thân, chân chim đưa móng ra trước, cánh khép ra trước ngực.</summary>
+            public float ClawL, ClawR, Leap, Spin, Talon, WingFwd, TailSwing;
+        }
+
+        // ------------------------------------------------------------------ đòn có tay chân + thế thủ (Phase 19.5)
+
+        private AttackMotion _atkMotion;
+        private float _atkT = -1f, _atkWindup = 0.3f, _atkHold;
+        private float _guard, _guardGoal;
+
+        /// <summary>
+        /// Ra đòn bằng tay chân theo kiểu đòn của loài: lấy đà trong `windup` giây (chạm đối thủ đúng lúc hết), giữ dáng `hold` giây
+        /// (đòn nhiều nhát / phun) rồi thu về. FighterRig vẫn lo lao tới / lùi về cả thân.
+        /// </summary>
+        public void PlayAttack(AttackMotion motion, float windup, float hold = 0f)
+        {
+            _atkMotion = motion;
+            _atkWindup = Mathf.Max(0.06f, windup);
+            _atkHold = Mathf.Max(0f, hold);
+            _atkT = 0f;
+        }
+
+        /// <summary>Thôi đòn đang ra (bị cắt / bị phản đòn): thu tay chân về ngay.</summary>
+        public void CancelAttack()
+        {
+            if (_atkT >= 0f && _atkT < _atkWindup) _atkT = _atkWindup + _atkHold;
+        }
+
+        /// <summary>Thế thủ theo kiểu thủ của loài (0..1, đổi mượt): co mình, khép cánh trước ngực, rụt vào mai, cuộn mình...</summary>
+        public void SetGuard(float amount) => _guardGoal = Mathf.Clamp01(amount);
+
+        /// <summary>Kiểu đòn của loài theo loại đòn trong trận (đòn nhanh / mạnh / bổ xuống / chiêu hệ / Tuyệt chiêu).</summary>
+        public static AttackMotion MotionOf(SpeciesDef d, int moveKind)
+        {
+            if (d == null) return AttackMotion.Bite;
+            switch (moveKind)   // số của PawFit.Battle.MoveKind: 0 nhanh, 1 mạnh, 2/5/6 chiêu hệ, 3 Tuyệt chiêu, 4 bổ xuống
+            {
+                case 0: return d.Quick;
+                case 1: return d.Heavy;
+                case 3: return d.Ultimate;
+                case 4: return d.Dive;
+                default: return d.Cast;
+            }
+        }
+
+        private void AttackPose(float dt, ref Pose p)
+        {
+            if (_atkT < 0f) return;
+            _atkT += dt;
+            float u = Mathf.Clamp01(_atkT / _atkWindup), after = _atkT - _atkWindup;
+            float rec = after <= _atkHold ? 0f : Mathf.Clamp01((after - _atkHold) / 0.28f);
+            if (rec >= 1f)
+            {
+                _atkT = -1f;
+                return;
+            }
+            // lấy đà: lên dần tới 70% thời gian, giữ, rồi bung ra; chạm: bật ra cuối lúc lấy đà, giữ khi phun / đòn nhiều nhát, thu về
+            float ant = after < 0f ? Mathf.Clamp01(u / 0.7f) * (u < 0.85f ? 1f : Mathf.Clamp01((1f - u) / 0.15f)) : 0f;
+            float hit = after < 0f ? Mathf.Clamp01((u - 0.8f) / 0.2f) : 1f - rec;
+            bool bird = _bp.Plan == BodyPlan.Flyer || _bp.Plan == BodyPlan.GroundBird;
+            switch (_atkMotion)
+            {
+                case AttackMotion.Bite:   // ngửa đầu há miệng rồi vươn cổ táp
+                    p.HeadPitch += -20f * ant + 14f * hit;
+                    p.NeckForward += -0.03f * ant + 0.08f * hit;
+                    p.Jaw += 38f * ant + 6f * hit;
+                    break;
+                case AttackMotion.ClawSwipe:   // nhổm người, giơ chân trước phải rồi cào chéo xuống
+                    p.BodyPitch += -18f * ant - 6f * hit;
+                    p.ClawR += -100f * ant + 35f * hit;
+                    p.BodyRoll += -10f * hit;
+                    p.HeadPitch += 8f * hit;
+                    break;
+                case AttackMotion.DoubleClaw:   // cào trái rồi cào phải
+                {
+                    float left = Mathf.Sin(Mathf.Clamp01(u / 0.55f) * Mathf.PI) * (after < 0f ? 1f : 0f);
+                    p.BodyPitch += -16f * Mathf.Max(ant, left) - 6f * hit;
+                    p.ClawL += -95f * left;
+                    p.ClawR += -100f * ant * Mathf.Clamp01((u - 0.4f) / 0.3f) + 35f * hit;
+                    p.BodyRoll += 10f * left - 10f * hit;
+                    break;
+                }
+                case AttackMotion.Pounce:   // hạ thấp người rồi vồ 2 chân trước
+                    p.Drop -= _legTop * 0.35f * ant;
+                    p.BodyPitch += 10f * ant - 18f * hit;
+                    p.FrontLeg += 20f * ant - 75f * hit;
+                    p.BackLeg += 25f * ant - 20f * hit;
+                    p.Leap += 0.12f * hit * (1f - rec);
+                    p.Jaw += 25f * hit;
+                    break;
+                case AttackMotion.Tackle:   // cúi đầu húc vai
+                    p.HeadPitch += 25f * ant + 35f * hit;
+                    p.BodyPitch += 8f * ant + 10f * hit;
+                    p.Drop -= _legTop * 0.12f * ant;
+                    p.NeckForward += 0.05f * hit;
+                    break;
+                case AttackMotion.Peck:   // rụt cổ rồi mổ phập xuống
+                    p.NeckForward += -0.05f * ant + 0.1f * hit;
+                    p.HeadPitch += -25f * ant + 42f * hit;
+                    p.Jaw += 18f * ant;
+                    break;
+                case AttackMotion.WingBuffet:   // xòe cánh vỗ mạnh về trước
+                    p.Wing = Mathf.Max(p.Wing, Mathf.Max(ant, hit));
+                    p.Flap += 60f * ant - 45f * hit;
+                    p.WingFwd += 55f * hit;
+                    p.BodyPitch += -10f * ant + 8f * hit;
+                    break;
+                case AttackMotion.TalonDive:   // vút lên, đưa móng chân ra trước bổ xuống
+                    p.Wing = Mathf.Max(p.Wing, Mathf.Max(ant, hit));
+                    p.Flap += 50f * ant;
+                    p.Leap += 0.15f * ant;
+                    p.Talon += -75f * hit;
+                    p.FrontLeg += -60f * hit;
+                    p.BodyPitch += -25f * hit;
+                    break;
+                case AttackMotion.TailWhip:   // xoay người quất đuôi
+                    p.Spin += -35f * ant + 360f * hit * (after < 0f ? 1f : 1f - rec);
+                    p.TailSwing += 70f * Mathf.Max(ant, hit);
+                    p.TailLift += 15f * hit;
+                    break;
+                case AttackMotion.Kick:
+                    if (bird)   // gà đá cựa: bật lên đá móng ra trước
+                    {
+                        p.Leap += 0.12f * hit;
+                        p.Talon += -80f * hit;
+                        p.Wing = Mathf.Max(p.Wing, hit);
+                        p.Flap += 40f * hit;
+                    }
+                    else   // thỏ đá hậu: quay lưng lại, 2 chân sau đá thốc ra sau
+                    {
+                        p.Spin += 180f * Mathf.Clamp01(u / 0.6f) * (after < 0f ? 1f : 1f - rec);
+                        p.BackLeg += 85f * hit;
+                        p.BodyPitch += 20f * hit;
+                        p.FrontLeg += -15f * hit;
+                    }
+                    break;
+                case AttackMotion.CoilStrike:   // cuộn mình, rụt cổ, rồi phóng mổ
+                    p.Curl += 30f * ant;
+                    p.NeckForward += -0.08f * ant + 0.18f * hit;
+                    p.HeadPitch += -20f * ant + 15f * hit;
+                    p.Jaw += 30f * ant + 10f * hit;
+                    break;
+                case AttackMotion.Constrict:   // quấn siết
+                    p.Curl += 30f * ant + 45f * hit;
+                    p.Sway += Mathf.Sin(_atkT * 14f) * 12f * Mathf.Max(ant, hit);
+                    p.Jaw += 15f * hit;
+                    break;
+                case AttackMotion.ShellSpin:   // rụt vào mai rồi xoay tít lao tới
+                    p.Retract += 0.12f * Mathf.Max(ant, hit);
+                    p.Drop -= _legTop * 0.4f * Mathf.Max(ant, hit);
+                    p.Spin += 720f * hit * (after < 0f ? 1f : 1f - rec);
+                    break;
+                case AttackMotion.BodySlam:   // chồm đứng lên 2 chân sau rồi đổ ập xuống
+                    p.BodyPitch += -35f * ant + 22f * hit;
+                    p.FrontLeg += -60f * ant + 12f * hit;
+                    p.HeadPitch += -10f * ant + 15f * hit;
+                    p.Leap += 0.05f * ant;
+                    p.Jaw += 20f * ant;
+                    break;
+                case AttackMotion.Breath:   // hít vào, vươn cổ há miệng phun
+                    p.HeadPitch += -15f * ant + 5f * hit;
+                    p.BodyPitch += -6f * ant;
+                    p.NeckForward += -0.02f * ant + 0.06f * hit;
+                    p.Jaw += 10f * ant + 40f * hit;
+                    p.Wing = Mathf.Max(p.Wing, 0.4f * hit);
+                    break;
+                case AttackMotion.Roar:   // cúi rồi ngẩng gầm
+                    p.HeadPitch += 10f * ant - 30f * hit;
+                    p.Jaw += 38f * hit;
+                    p.FrontLeg += -15f * hit;
+                    p.EarBack += hit;
+                    break;
+                case AttackMotion.HopStomp:   // nhún, bật cao rồi dậm xuống
+                    p.Drop -= _legTop * 0.22f * ant;
+                    p.Leap += 0.2f * Mathf.Sin(Mathf.Clamp01(u) * Mathf.PI) * (after < 0f ? 1f : 0f);
+                    p.FrontLeg += 20f * hit;
+                    p.BackLeg += -30f * ant;
+                    break;
+            }
+        }
+
+        /// <summary>Dáng thủ theo kiểu thủ của loài.</summary>
+        private void GuardPose(float dt, ref Pose p)
+        {
+            _guard = Mathf.MoveTowards(_guard, _guardGoal, dt * (_guardGoal > _guard ? 9f : 4f));
+            float g = _guard;
+            if (g <= 0f) return;
+            switch (_def.Defense)
+            {
+                case DefenseStyle.FeatherShield:   // xù lông, 2 cánh khép trước ngực
+                    p.Wing = Mathf.Max(p.Wing, 0.6f * g);
+                    p.WingFwd += 50f * g;
+                    p.HeadPitch += 10f * g;
+                    break;
+                case DefenseStyle.WingWrap:   // cánh lớn khép kín trước người
+                    p.Wing = Mathf.Max(p.Wing, 0.8f * g);
+                    p.WingFwd += 80f * g;
+                    p.HeadPitch += 15f * g;
+                    break;
+                case DefenseStyle.ShellGuard:   // rụt đầu chân vào mai
+                    p.Retract += 0.12f * g;
+                    p.Drop -= _legTop * 0.35f * g;
+                    p.FrontLeg -= 30f * g;
+                    p.BackLeg += 30f * g;
+                    break;
+                case DefenseStyle.ScaleHarden:   // cuộn mình, vảy dựng
+                    p.Curl += 28f * g;
+                    p.HeadPitch -= 10f * g;
+                    p.NeckForward -= 0.05f * g;
+                    break;
+                default:   // thú có lông / da dày: hạ thấp người, cúi đầu, tai cụp
+                    p.Drop -= _legTop * 0.14f * g;
+                    p.HeadPitch += 12f * g;
+                    p.EarBack += 0.8f * g;
+                    p.BodyPitch += 4f * g;
+                    break;
+            }
         }
 
         private void Update()
@@ -408,8 +627,10 @@ namespace PawFit.Pet.View
                 p.Flap += punch * 30f;
                 if (_trainT >= 1f) _trainT = -1f;
             }
+            AttackPose(dt, ref p);
+            GuardPose(dt, ref p);
             // tập tính lúc rảnh theo loài
-            bool busy = _eatT >= 0f || _trickT >= 0f || _trainT >= 0f || _batheT >= 0f || _cryT >= 0f || _yawnT >= 0f;
+            bool busy = _eatT >= 0f || _trickT >= 0f || _trainT >= 0f || _batheT >= 0f || _cryT >= 0f || _yawnT >= 0f || _atkT >= 0f || _guard > 0.01f;
             if (_actT < 0f && !busy && !sleep && m < 0.05f && _def.Idles != null && _def.Idles.Length > 0 && (_nextAct -= dt) <= 0f)
             {
                 PlayIdle(_def.Idles[_rnd.Next(_def.Idles.Length)], 2.2f + (float)_rnd.NextDouble() * 1.6f);
@@ -468,7 +689,8 @@ namespace PawFit.Pet.View
             float breathe = Mathf.Sin(time * (sleep ? 1.8f : 2.6f)) * (sleep ? 0.025f : 0.012f);
             pos += new Vector3(0f, hopY + hop + _hover + p.Drop * _scaleShown, punch * 0.1f) + _perch;
             float shiver = _look.Sick >= 0.5f ? Mathf.Sin(time * 55f) * 2.2f * _look.Sick : 0f;
-            Quaternion rot = Quaternion.Euler(0f, wiggle, shiver + nuzzle * 0.2f);
+            pos.y += p.Leap * _scaleShown;
+            Quaternion rot = Quaternion.Euler(0f, wiggle + p.Spin, shiver + nuzzle * 0.2f);
             TrickMotion.Apply(trick, ref pos, ref rot);
             _visual.localPosition = pos;
             _visual.localRotation = rot;
@@ -504,7 +726,8 @@ namespace PawFit.Pet.View
                 float swing = loco == Locomotion.Hop || loco == Locomotion.Slither ? 0f : sign * s * amp * m;
                 float extra = front ? p.FrontLeg : p.BackLeg;
                 if (!front && i == 3) extra += p.Scratch;
-                if (front) extra += (i == 0 ? 1f : -1f) * p.Dig;
+                if (front) extra += (i == 0 ? 1f : -1f) * p.Dig + (i == 0 ? p.ClawL : p.ClawR);
+                if (bird) extra += p.Talon;
                 float pitch = swing + extra + (bird ? tuck * 55f : tuck * (front ? -35f : 35f));
                 _legs[i].Set(pitch, 0f, 0f);
                 J low = i < _lowers.Length ? _lowers[i] : null;
@@ -586,11 +809,12 @@ namespace PawFit.Pet.View
             float wagRate = 2.5f + 7f * _petted + p.TailWag * 6f;
             float amp = (6f + 14f * _petted + 6f * m + p.TailWag * 20f) * (0.4f + 0.6f * happy) * (1f - 0.8f * _sleepBlend);
             float lift = p.TailLift - _look.Droop * 18f - _sleepBlend * 10f;
+            float swing = p.TailSwing;   // quất đuôi (đòn): cả đuôi vung ngang
             for (int i = 0; i < _tail.Count; i++)
             {
                 int idx = _tailIndex[i];
                 float wave = Mathf.Sin(time * wagRate - idx * 0.7f) * amp * (0.5f + idx * 0.25f);
-                _tail[i].Set(lift * (idx == 0 ? 1f : 0.4f), wave, 0f);
+                _tail[i].Set(lift * (idx == 0 ? 1f : 0.4f), wave + swing * (idx == 0 ? 0.6f : 0.25f), 0f);
             }
         }
 
@@ -600,15 +824,15 @@ namespace PawFit.Pet.View
             bool dragon = _bp.Plan == BodyPlan.Dragon;
             float spread = Mathf.Clamp01(p.Wing);
             float flap = p.Flap;
-            if (dragon)   // cánh rồng lúc nghỉ đã giương: chỉ vỗ quanh tư thế nghỉ, ngủ thì khép xuống
+            if (dragon)   // cánh rồng lúc nghỉ đã giương: chỉ vỗ quanh tư thế nghỉ, ngủ thì khép xuống, thủ thì ôm ra trước
             {
                 float fold = _sleepBlend * 35f;
-                _wingL.Set(Quaternion.AngleAxis(-flap + fold, Vector3.forward));
-                _wingR.Set(Quaternion.AngleAxis(flap - fold, Vector3.forward));
+                _wingL.Set(Quaternion.AngleAxis(p.WingFwd, Vector3.up) * Quaternion.AngleAxis(-flap + fold, Vector3.forward));
+                _wingR.Set(Quaternion.AngleAxis(-p.WingFwd, Vector3.up) * Quaternion.AngleAxis(flap - fold, Vector3.forward));
                 return;
             }
             // chim: nghỉ = khép dọc thân; xòe = xoay ngang ra 2 bên rồi vỗ lên xuống
-            float yaw = 85f * spread;
+            float yaw = 85f * spread + p.WingFwd;   // khép ra trước ngực (thủ / vỗ cánh tới trước)
             _wingL.Set(Quaternion.AngleAxis(-flap * spread, Vector3.forward) * Quaternion.AngleAxis(yaw, Vector3.up));
             _wingR.Set(Quaternion.AngleAxis(flap * spread, Vector3.forward) * Quaternion.AngleAxis(-yaw, Vector3.up));
             float tip = Mathf.Sin(time * 13f + 0.6f) * 12f * spread;

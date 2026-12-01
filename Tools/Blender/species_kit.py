@@ -11,7 +11,10 @@ Chạy (đứng ở gốc repo):
   blender -b --factory-startup --python Tools/Blender/species_kit.py -- fbx out/species_json/tiger_fire.json ... out/species_fbx
 
 Quy ước toạ độ: JSON theo Unity (mét, +Y lên, +Z hướng mặt, Euler độ thứ tự Z -> X -> Y).
-Trong Blender: (x, y, z)_Unity -> (x, z, y)_Blender (thú nhìn về +Y của Blender). Góc xoay: R_b = S · R_u · S (S đổi trục y <-> z).
+  preview: (x, y, z)_Unity -> (x, z, y)_Blender (thú nhìn về +Y của Blender, camera đặt phía trước). R_b = S · R_u · S.
+  fbx    : (x, y, z)_Unity -> (-x, -z, y)_Blender = thú nhìn về -Y (mặt trước của Blender, bên phải thú = -X), rồi xuất FBX
+           Forward -Z / Up Y + nướng phép đổi trục (bake_space_transform) => vào Unity: +Z hướng mặt, xương KHÔNG xoay.
+           Model đẹp làm sau trong Blender cũng đặt như vậy và xuất cùng thiết lập (xem Docs/SPECIES_SPEC.md).
 """
 import json
 import math
@@ -23,6 +26,10 @@ import bpy
 from mathutils import Matrix, Vector
 
 S = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+# FBX: (x, y, z) -> (-x, -z, y) (= xoay 180° quanh Z sau S); M trực giao nên M^-1 = M^T
+M_FBX = Matrix(((-1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+_mode = {"fbx": False}
+BAKE = os.environ.get("PAWFIT_FBX_BAKE", "0") == "1"   # thử nghiệm: nướng phép đổi trục vào dữ liệu
 
 
 def srgb_to_linear(c):
@@ -43,7 +50,16 @@ def unity_rot(e):
 
 
 def u2b(v):
+    if _mode["fbx"]:
+        return Vector((-v[0], -v[2], v[1]))
     return Vector((v[0], v[2], v[1]))
+
+
+def conv(mu):
+    """Đổi ma trận 4x4 từ hệ Unity sang hệ Blender đang dùng."""
+    if _mode["fbx"]:
+        return M_FBX @ mu @ M_FBX.transposed()
+    return S @ mu @ S
 
 
 _unit = {}
@@ -124,7 +140,7 @@ def build(bp, root_scale=None):
             sy = max(sy, 0.004) * 0.5
         mu = Matrix.Translation(Vector(p["pos"])) @ unity_rot(p["euler"]) @ Matrix.Diagonal((sx, sy, sz, 1.0))
         o.parent = bones[p["bone"]]
-        o.matrix_basis = S @ mu @ S
+        o.matrix_basis = conv(mu)
     root = bones["root"]
     k = bp["scale"] if root_scale is None else root_scale
     root.scale = (k, k, k)
@@ -192,6 +208,7 @@ def main():
         with open(f, encoding="utf-8") as fh:
             bp = json.load(fh)
         clear()
+        _mode["fbx"] = mode == "fbx"
         if mode == "preview":
             build(bp)
             setup_preview(bp["scale"], cycles)
@@ -206,7 +223,7 @@ def main():
             path = os.path.join(out, "PawFit_" + bp["file"] + ".fbx")
             bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={'EMPTY', 'MESH'}, use_mesh_modifiers=False,
                                      add_leaf_bones=False, bake_anim=False, mesh_smooth_type='FACE', apply_scale_options='FBX_SCALE_ALL',
-                                     axis_forward='Y', axis_up='Z', apply_unit_scale=True, bake_space_transform=False)
+                                     axis_forward='-Z', axis_up='Y', apply_unit_scale=True, bake_space_transform=BAKE)
             print("FBX_OK", path, len(bp["bones"]), "xương", len(bp["parts"]), "bộ phận")
             _ = root
 

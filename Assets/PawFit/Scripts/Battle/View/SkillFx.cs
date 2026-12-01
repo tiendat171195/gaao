@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using PawFit.Core.Audio;
 using PawFit.Core.Unity;
+using PawFit.Pet;
+using PawFit.Pet.View;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
@@ -248,6 +250,11 @@ namespace PawFit.Battle.View
         private BattleSession _session;
         private readonly FighterRig[] _rigs = new FighterRig[2];
         private readonly ArmorPlates[] _plates = new ArmorPlates[2];
+
+        /// <summary>Phase 19.5: giáp bám người theo loài (thay vòng khiên tròn); thú không dựng theo loài: tấm giáp quanh thân tô màu theo hệ.</summary>
+        private readonly SpeciesArmor[] _armor = new SpeciesArmor[2];
+        private readonly ArmorPlates[] _guardPlates = new ArmorPlates[2];
+        private readonly float[] _dotAcc = new float[2];
         private readonly Act[] _current = new Act[2];
         private readonly List<Act> _acts = new List<Act>();
         private readonly List<Prop> _props = new List<Prop>();
@@ -281,8 +288,46 @@ namespace PawFit.Battle.View
             fx._rigs[1] = right;
             fx._floorY = floorY;
             for (int side = 0; side < 2; side++)
-                if (session.Sim.KitOf(side).Element == BattleElement.Steel) fx._plates[side] = ArmorPlates.Attach(fx._rigs[side]);
+            {
+                BattleKit kit = session.Sim.KitOf(side);
+                FighterRig rig = fx._rigs[side];
+                if (rig == null) continue;
+                fx._armor[side] = SpeciesArmor.Attach(rig.Avatar as SpeciesAvatar, kit);
+                if (fx._armor[side] != null) continue;
+                if (kit.Element == BattleElement.Steel) fx._plates[side] = ArmorPlates.Attach(rig);   // thép: tấm thép dùng cho cả thế đỡ + giáp
+                else fx._guardPlates[side] = ArmorPlates.Attach(rig, GuardTint(kit), 0.25f);
+            }
             return fx;
+        }
+
+        /// <summary>Màu tấm giáp khi đỡ (thú không dựng theo loài) theo hệ thủ.</summary>
+        private static Color GuardTint(BattleKit kit)
+        {
+            switch (kit.ElementGuard ? kit.Element : BattleElement.None)
+            {
+                case BattleElement.Fire: return new Color(0.82f, 0.3f, 0.14f);
+                case BattleElement.Water: return new Color(0.4f, 0.78f, 0.98f);
+                case BattleElement.Light: return new Color(1f, 0.86f, 0.45f);
+                case BattleElement.Shadow: return new Color(0.28f, 0.2f, 0.4f);
+                default: return new Color(0.93f, 0.86f, 0.72f);
+            }
+        }
+
+        // các mảnh giáp đang có của 1 bên (để hạt hiệu ứng toả ra từ giáp, không phải từ vòng khiên)
+        private int ArmorCount(int side) => _armor[side] != null ? _armor[side].Count : 9;
+
+        private Vector3 ArmorPoint(int side, int i)
+        {
+            if (_armor[side] != null && _armor[side].Count > 0) return _armor[side].PieceAt(i);
+            ArmorPlates plates = _guardPlates[side] ?? _plates[side];
+            return plates != null ? plates.PlateAt(i) : ShieldCenter(side);
+        }
+
+        private Vector3 ArmorRandom(int side)
+        {
+            if (_armor[side] != null && _armor[side].Count > 0) return _armor[side].RandomPiece();
+            ArmorPlates plates = _guardPlates[side] ?? _plates[side];
+            return plates != null ? plates.RandomPlate() : ShieldCenter(side) + Jitter(0.3f);
         }
 
         private BattleSimulation Sim => _session.Sim;
@@ -349,10 +394,10 @@ namespace PawFit.Battle.View
         /// <summary>Vừa vuốt xuống đỡ: khiên bật lên (vòng sáng + vài tia theo hệ thủ).</summary>
         public void Guarded(int side)
         {
-            FighterRig r = Rig(side);
             ElementPalette pal = GuardPal(side);
-            _g.Ring(ShieldCenter(side), pal.Main, 0.5f * r.BodyScale, 1.35f * r.BodyScale, 0.22f, follow: null);
-            _g.Burst(ShieldCenter(side), pal.Core, 6, 1.8f, 0.06f, 0.3f, pal.Edge, drag: 3f, streaks: true);
+            _armor[side]?.Pop();   // Phase 19.5: giáp bám người bật lên (không còn vòng khiên tròn)
+            (_guardPlates[side] ?? _plates[side])?.Pop();
+            for (int i = 0; i < 4; i++) _g.Burst(ArmorPoint(side, i * 2), pal.Core, 3, 1.4f, 0.05f, 0.26f, pal.Edge, drag: 3f, streaks: true);
         }
 
         /// <summary>Bóng Tối ẩn mình né hẳn: để lại bóng mờ tím chỗ cũ.</summary>
@@ -415,8 +460,8 @@ namespace PawFit.Battle.View
             ElementPalette pal = GuardPal(defender);
             Vector3 at = ShieldCenter(defender);
             _g.Flash(at, GlowFx.Hdr(pal.Core, 0.9f), 0.95f, 0.12f);
-            _g.Burst(at, pal.Core, 18, 5.5f, 0.08f, 0.5f, pal.Edge, 7f, 1.2f, true, GlowShape.Star);
-            _g.Ring(at, pal.Main, 0.6f, 1.6f, 0.25f);
+            for (int i = 0; i < 5; i++) _g.Burst(ArmorPoint(defender, i), pal.Core, 4, 4.5f, 0.08f, 0.45f, pal.Edge, 7f, 1.2f, true, GlowShape.Star);   // giáp vỡ tung
+            _armor[defender]?.SetTarget(0f);
             Shake?.Invoke(0.08f);
         }
 
@@ -567,7 +612,19 @@ namespace PawFit.Battle.View
             bool alive = f.Hp > 0f;
             Vector3 feet = new Vector3(r.transform.position.x, _floorY + 0.02f, r.transform.position.z);
 
-            if (alive && f.GuardLeft > 0f) DrawGuard(side, f, kit, dt);
+            bool guarding = alive && f.GuardLeft > 0f;
+            (r.Avatar as SpeciesAvatar)?.SetGuard(guarding ? 1f : 0f);   // Phase 19.5: dáng thủ theo loài (co mình, khép cánh, rụt mai, cuộn mình)
+            if (_armor[side] != null)
+            {
+                bool steelUp = kit.Element == BattleElement.Steel && f.Attacking && f.Active != null && (f.Active.SuperArmor || f.WindupMove == MoveKind.Ultimate);
+                _armor[side].SetTarget(alive && (guarding || f.ArmorLeft > 0f || steelUp) ? 1f : 0f);
+                if (_armor[side].Shown > 0.5f && kit.Element == BattleElement.Steel && Random.value < dt * 3f)
+                    _g.Twinkle(_armor[side].RandomPiece(), ElementPalette.Steel.Core, 0.3f, 0.3f);
+            }
+            if (_guardPlates[side] != null) _guardPlates[side].SetTarget(guarding ? 1f : 0f);
+            if (guarding) DrawGuard(side, f, kit, dt);
+
+            if (alive && f.DotLeft > 0f) Afflictions(side, f, r, dt);
 
             if (alive && f.BurnLeft > 0f)   // đang cháy: lửa liếm quanh người + tàn lửa bay
             {
@@ -636,76 +693,152 @@ namespace PawFit.Battle.View
             if (alive && kit.Stage >= 3 && kit.Element != BattleElement.None) IdleMotes(side, r, kit.Element, dt);
         }
 
-        /// <summary>Khiên khi đỡ, theo thế thủ hệ (Teen trở lên): vòng lửa / màn nước / lá chắn sáng / giáp thép / ẩn mình. Sáng nhất trong khung phản đòn.</summary>
+        /// <summary>
+        /// Khi đỡ (Phase 19.5): KHÔNG còn vòng khiên tròn bọc người — giáp bám người hiện ra (SpeciesArmor / tấm giáp quanh thân), hạt theo
+        /// thế thủ hệ toả ra từ chính các mảnh giáp: lửa bốc lên (vòng lửa), giọt nước chảy (màn nước), sao lấp lánh (lá chắn sáng),
+        /// lóe thép (giáp thép), khói tím quấn người (ẩn mình). Khung phản đòn: các mảnh giáp lóe sáng (canh đúng lúc này).
+        /// </summary>
         private void DrawGuard(int side, Fighter f, BattleKit kit, float dt)
         {
             FighterRig r = Rig(side);
             float s = r.BodyScale;
             float k = Mathf.Clamp01(f.GuardLeft / 0.1f) * Mathf.Clamp01(f.GuardAge / 0.05f);
-            if (f.GuardAge <= f.Guard.ParryWindow) k *= 1.35f;   // khung phản đòn: sáng hơn (canh đúng lúc này)
             BattleElement e = kit.ElementGuard ? kit.Element : BattleElement.None;
             ElementPalette pal = GuardPal(side);
-            Vector3 c = ShieldCenter(side);
+            if (f.GuardAge <= f.Guard.ParryWindow)   // khung phản đòn
+            {
+                int n = Mathf.Min(7, ArmorCount(side));
+                for (int i = 0; i < n; i++)
+                    _g.Draw(new Glow
+                    {
+                        Pos = ArmorPoint(side, i), Size = 0.3f * s, Color = GlowFx.Hdr(pal.Core, 0.95f * k), Shape = GlowShape.Star, Angle = _clock * 160f + i * 37f,
+                    });
+            }
             switch (e)
             {
-                case BattleElement.Fire:   // vòng lửa: vòng cam + lửa bốc lên quanh vòng
-                    _g.Draw(new Glow { Pos = c, Size = 1.3f * s, Color = GlowFx.Hdr(pal.Main, 0.8f * k), Shape = GlowShape.Ring, Angle = _clock * 90f });
-                    for (int n = Rate(ref _guardAcc[side], 70f, dt); n > 0; n--)
-                    {
-                        float a = Random.Range(0f, Mathf.PI * 2f);
+                case BattleElement.Fire:   // vòng lửa: lửa bốc lên từ từng mảnh giáp
+                    for (int n = Rate(ref _guardAcc[side], 55f, dt); n > 0; n--)
                         _g.Emit(new Glow
                         {
-                            Pos = c + Circle(a, 0.6f * s, 0.6f * s), Vel = new Vector3(0f, Random.Range(0.6f, 1.3f), 0f),
-                            Color = pal.Core, EndColor = GlowFx.Hdr(pal.Edge, 0.4f), Size = 0.2f * s, EndSize = 0f, Life = 0.3f, Gravity = -1f, Opacity = pal.Body,
+                            Pos = ArmorRandom(side), Vel = new Vector3(Random.Range(-0.15f, 0.15f), Random.Range(0.6f, 1.3f), 0f),
+                            Color = pal.Core, EndColor = GlowFx.Hdr(pal.Edge, 0.4f), Size = 0.16f * s, EndSize = 0f, Life = 0.3f, Gravity = -1f, Opacity = pal.Body,
                         });
-                    }
                     break;
-                case BattleElement.Water:   // màn nước: bong bóng trong + giọt nước trượt quanh + đốm sáng
-                    _g.Draw(new Glow { Pos = c, Size = 1.32f * s, Color = GlowFx.Hdr(pal.Main, 0.85f * k), Shape = GlowShape.Ring, Opacity = 0.4f * k });
-                    _g.Draw(new Glow { Pos = c, Size = 1.2f * s, Color = GlowFx.Hdr(pal.Edge, 0.25f * k), Opacity = 0.22f * k });
-                    _g.Draw(new Glow { Pos = c + (_right * -0.25f + _up * 0.28f) * s, Size = 0.28f * s, Color = GlowFx.Hdr(pal.Core, 0.8f * k), Shape = GlowShape.Star });
-                    for (int n = Rate(ref _guardAcc[side], 28f, dt); n > 0; n--)
-                    {
-                        float a = Random.Range(0f, Mathf.PI * 2f);
-                        Vector3 rim = Circle(a, 1f, 1f);
+                case BattleElement.Water:   // màn nước: giọt nước chảy xuống từ giáp + lớp sáng mỏng
+                    for (int n = Rate(ref _guardAcc[side], 30f, dt); n > 0; n--)
                         _g.Emit(new Glow
                         {
-                            Pos = c + rim * (0.64f * s), Vel = Tangent(rim) * 1.4f, Color = pal.Core, EndColor = pal.Main,
-                            Size = 0.07f, EndSize = 0.02f, Life = 0.3f,
+                            Pos = ArmorRandom(side), Vel = new Vector3(Random.Range(-0.2f, 0.2f), -0.2f, 0f), Color = pal.Core, EndColor = pal.Main,
+                            Size = 0.07f * s, EndSize = 0.03f, Life = 0.4f, Gravity = 4f,
                         });
-                    }
+                    _g.Draw(new Glow { Pos = r.Center, Size = 1.05f * s, Color = GlowFx.Hdr(pal.Edge, 0.18f * k), Opacity = 0.14f * k });
                     break;
-                case BattleElement.Light:   // lá chắn sáng: 2 vòng vàng + 6 ngôi sao quay quanh
-                    _g.Draw(new Glow { Pos = c, Size = 1.3f * s, Color = GlowFx.Hdr(pal.Main, 0.85f * k), Shape = GlowShape.Ring });
-                    _g.Draw(new Glow { Pos = c, Size = 1.48f * s, Color = GlowFx.Hdr(pal.Edge, 0.5f * k), Shape = GlowShape.Ring, Angle = -_clock * 60f });
-                    for (int j = 0; j < 6; j++)
-                    {
-                        float a = _clock * 2.2f + j * 1.047f;
+                case BattleElement.Light:   // lá chắn sáng: sao lấp lánh trên giáp
+                    for (int j = 0; j < 4; j++)
                         _g.Draw(new Glow
                         {
-                            Pos = c + Circle(a, 0.66f * s, 0.66f * s), Size = 0.22f * s,
+                            Pos = ArmorPoint(side, j * 2 + 1), Size = 0.2f * s * (1f + Mathf.Sin(_clock * 9f + j) * 0.25f),
                             Color = GlowFx.Hdr(pal.Core, k), Shape = GlowShape.Star, Angle = _clock * 120f,
                         });
-                    }
                     break;
-                case BattleElement.Steel:   // giáp thép: các tấm thép trên thân (ArmorPlates) + vòng mờ
-                    _g.Draw(new Glow { Pos = c, Size = 1.25f * s, Color = GlowFx.Hdr(pal.Main, 0.35f * k), Shape = GlowShape.Ring });
+                case BattleElement.Steel:   // giáp thép: lóe sáng chạy trên các tấm
+                    if (Random.value < dt * 8f) _g.Twinkle(ArmorRandom(side), ElementPalette.Steel.Core, 0.35f, 0.25f);
                     break;
                 case BattleElement.Shadow:   // ẩn mình: khói tím quấn quanh người
-                    _g.Draw(new Glow { Pos = r.Center, Size = 1.25f * s, Color = GlowFx.Hdr(pal.Main, 0.3f * k), Opacity = 0.35f * k });
-                    for (int n = Rate(ref _guardAcc[side], 60f, dt); n > 0; n--)
+                    _g.Draw(new Glow { Pos = r.Center, Size = 1.15f * s, Color = GlowFx.Hdr(pal.Main, 0.25f * k), Opacity = 0.3f * k });
+                    for (int n = Rate(ref _guardAcc[side], 50f, dt); n > 0; n--)
                         _g.Emit(new Glow
                         {
-                            Pos = r.Center + Jitter(0.42f * s), Vel = new Vector3(Random.Range(-0.4f, 0.4f), Random.Range(0.3f, 0.9f), 0f),
-                            Color = GlowFx.Hdr(pal.Main, 0.55f), EndColor = GlowFx.Hdr(pal.Edge, 0.2f), Size = 0.3f * s, EndSize = 0.1f, Life = 0.4f, Drag = 1.5f,
+                            Pos = ArmorRandom(side), Vel = new Vector3(Random.Range(-0.4f, 0.4f), Random.Range(0.3f, 0.9f), 0f),
+                            Color = GlowFx.Hdr(pal.Main, 0.55f), EndColor = GlowFx.Hdr(pal.Edge, 0.2f), Size = 0.26f * s, EndSize = 0.1f, Life = 0.4f, Drag = 1.5f,
                             Opacity = pal.Body,
                         });
                     break;
-                default:   // thế đỡ thường: bong bóng xanh nhạt
-                    _g.Draw(new Glow { Pos = c, Size = 1.25f * s, Color = GlowFx.Hdr(pal.Main, 0.85f * k), Shape = GlowShape.Ring, Opacity = 0.3f * k });
-                    _g.Draw(new Glow { Pos = c, Size = 1.1f * s, Color = GlowFx.Hdr(pal.Main, 0.18f * k), Opacity = 0.15f * k });
+                default:   // thế đỡ thường: vài đốm sáng nhẹ trên giáp
+                    if (Random.value < dt * 6f) _g.Twinkle(ArmorRandom(side), pal.Core, 0.25f, 0.25f);
                     break;
             }
+        }
+
+        /// <summary>
+        /// Phase 19.5: độc / chảy máu / băng giá trên người bên bị dính (cháy vẽ ở trên): độc = bong bóng xanh sủi lên + quầng xanh;
+        /// chảy máu = giọt đỏ rơi + vết cào đỏ; băng giá = tinh thể băng lấp lánh quanh người + vòng băng dưới chân.
+        /// </summary>
+        private void Afflictions(int side, Fighter f, FighterRig r, float dt)
+        {
+            float s = r.BodyScale;
+            Vector3 feet = new Vector3(r.transform.position.x, _floorY + 0.02f, r.transform.position.z);
+            switch (f.DotKind)
+            {
+                case DotKind.Poison:
+                {
+                    var green = new Color(0.55f, 2.4f, 0.35f);
+                    _g.Draw(new Glow { Pos = r.Center, Size = 0.9f * s, Color = GlowFx.Hdr(green, 0.22f), Opacity = 0.25f });
+                    for (int n = Rate(ref _dotAcc[side], 16f, dt); n > 0; n--)
+                        _g.Emit(new Glow
+                        {
+                            Pos = r.Center + new Vector3(Random.Range(-0.3f, 0.3f), Random.Range(-0.2f, 0.2f), Random.Range(-0.2f, 0.1f)) * s,
+                            Vel = new Vector3(Random.Range(-0.1f, 0.1f), Random.Range(0.4f, 0.8f), 0f), Color = green, EndColor = GlowFx.Hdr(green, 0.4f),
+                            Size = Random.Range(0.06f, 0.12f) * s, EndSize = 0.14f * s, Shape = GlowShape.Ring, Life = 0.6f, Drag = 1f, Opacity = 0.8f,
+                        });
+                    break;
+                }
+                case DotKind.Frost:
+                {
+                    var ice = new Color(1.6f, 2.4f, 3f);
+                    _g.Draw(new Glow { Pos = feet, Size = 1f * s, Color = GlowFx.Hdr(ice, 0.55f), Shape = GlowShape.Ring, Facing = GlowFacing.Ground, Angle = _clock * 20f, Opacity = 0.4f });
+                    for (int j = 0; j < 4; j++)
+                    {
+                        float a = _clock * 1.5f + j * 1.57f;
+                        _g.Draw(new Glow
+                        {
+                            Pos = r.Center + new Vector3(Mathf.Cos(a) * 0.38f, Mathf.Sin(a * 1.7f) * 0.18f, Mathf.Sin(a) * 0.3f) * s,
+                            Size = 0.16f * s, Color = GlowFx.Hdr(ice, 0.9f), Shape = GlowShape.Star, Angle = _clock * 60f + j * 45f,
+                        });
+                    }
+                    for (int n = Rate(ref _dotAcc[side], 10f, dt); n > 0; n--)
+                        _g.Emit(new Glow
+                        {
+                            Pos = r.Center + Jitter(0.35f * s), Vel = new Vector3(0f, -0.15f, 0f), Color = ice, EndColor = GlowFx.Hdr(ice, 0.3f),
+                            Size = 0.05f * s, EndSize = 0.02f, Life = 0.7f, Shape = GlowShape.Star,
+                        });
+                    break;
+                }
+                default:   // chảy máu
+                {
+                    var red = new Color(2.2f, 0.15f, 0.15f);
+                    for (int n = Rate(ref _dotAcc[side], 12f, dt); n > 0; n--)
+                        _g.Emit(new Glow
+                        {
+                            Pos = r.Center + new Vector3(Random.Range(-0.28f, 0.28f), Random.Range(-0.05f, 0.25f), Random.Range(-0.2f, 0.05f)) * s,
+                            Vel = new Vector3(Random.Range(-0.2f, 0.2f), Random.Range(0.1f, 0.4f), 0f), Color = red, EndColor = new Color(0.6f, 0.02f, 0.02f),
+                            Size = 0.06f * s, EndSize = 0.04f, Life = 0.5f, Gravity = 6f,
+                        });
+                    if (Random.value < dt * 2f)   // vết cào đỏ chéo
+                        _g.Emit(new Glow
+                        {
+                            Pos = r.Center + Jitter(0.2f * s), Color = red, EndColor = GlowFx.Hdr(red, 0.2f), Size = 0.32f * s, EndSize = 0.3f * s,
+                            Shape = GlowShape.Streak, Angle = Random.Range(30f, 60f), Life = 0.35f,
+                        });
+                    break;
+                }
+            }
+        }
+
+        /// <summary>Vừa dính độc / chảy máu / băng giá (Afflicted): bùng hạt theo loại.</summary>
+        public void Afflicted(int victim, DotKind kind)
+        {
+            FighterRig r = Rig(victim);
+            Color c = kind == DotKind.Poison ? new Color(0.55f, 2.4f, 0.35f) : kind == DotKind.Frost ? new Color(1.6f, 2.4f, 3f) : new Color(2.2f, 0.15f, 0.15f);
+            _g.Burst(r.Center, c, 12, 2.2f, 0.07f, 0.4f, GlowFx.Hdr(c, 0.4f), drag: 3f, shape: kind == DotKind.Frost ? GlowShape.Star : GlowShape.Dot);
+        }
+
+        /// <summary>Mất máu vì độc / chảy máu / băng giá (mỗi 0,5 giây): nháy nhẹ.</summary>
+        public void DotTick(int victim, DotKind kind)
+        {
+            FighterRig r = Rig(victim);
+            Color c = kind == DotKind.Poison ? new Color(0.55f, 2.4f, 0.35f) : kind == DotKind.Frost ? new Color(1.6f, 2.4f, 3f) : new Color(2.2f, 0.15f, 0.15f);
+            _g.Flash(r.Center, GlowFx.Hdr(c, 0.35f), 0.7f * r.BodyScale, 0.1f);
         }
 
         /// <summary>Thú đã trưởng thành (Adult+): vài hạt của hệ lơ lửng quanh người (lửa, bong bóng, sao, lóe thép, khói tím).</summary>
@@ -2103,11 +2236,26 @@ namespace PawFit.Battle.View
 
         private readonly List<Transform> _plates = new List<Transform>();
         private float _target, _shown, _pop;
+        private Color _plateColor = new Color(0.72f, 0.78f, 0.86f), _rimColor = new Color(0.45f, 0.5f, 0.6f);
+        private float _metal = 0.9f, _smooth = 0.85f;
 
         /// <summary>0 = không có giáp, 1 = giáp đủ.</summary>
         public float Shown => _shown;
 
         public static ArmorPlates Attach(FighterRig rig) => Attach(rig.Body, 0.55f);
+
+        /// <summary>Phase 19.5: tấm giáp tô màu theo hệ (thế đỡ của thú không dựng theo loài, thay vòng khiên tròn).</summary>
+        public static ArmorPlates Attach(FighterRig rig, Color plate, float metallic)
+        {
+            Transform root = Prim.Group(rig.Body, "GuardPlates", new Vector3(0f, 0.55f, 0f));
+            var a = root.gameObject.AddComponent<ArmorPlates>();
+            a._plateColor = plate;
+            a._rimColor = Color.Lerp(plate, Color.black, 0.35f);
+            a._metal = metallic;
+            a._smooth = 0.7f;
+            a.Build();
+            return a;
+        }
 
         /// <summary>Gắn vào 1 thân bất kỳ (bé đi săn): tâm giáp cao `height` m so với gốc thân.</summary>
         public static ArmorPlates Attach(Transform body, float height)
@@ -2120,8 +2268,8 @@ namespace PawFit.Battle.View
 
         private void Build()
         {
-            Material steel = MaterialFactory.Lit(new Color(0.72f, 0.78f, 0.86f), 0.85f, 0.9f);
-            Material rim = MaterialFactory.Lit(new Color(0.45f, 0.5f, 0.6f), 0.7f, 0.9f);
+            Material steel = MaterialFactory.Lit(_plateColor, _smooth, _metal);
+            Material rim = MaterialFactory.Lit(_rimColor, 0.7f, _metal);
             foreach (Vector3 d in Dirs)
             {
                 Vector3 n = d.normalized;
@@ -2150,6 +2298,8 @@ namespace PawFit.Battle.View
         public void Pop() => _pop = 1f;
 
         public Vector3 RandomPlate() => _plates.Count > 0 ? _plates[Random.Range(0, _plates.Count)].position : transform.position;
+
+        public Vector3 PlateAt(int i) => _plates.Count > 0 ? _plates[((i % _plates.Count) + _plates.Count) % _plates.Count].position : transform.position;
 
         private void Update()
         {

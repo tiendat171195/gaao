@@ -785,7 +785,7 @@ namespace PawFit.Pet
                 }
                 if (Has(VariantFeature.MetalPlates) || _s.Bulk > 0.45f)   // giáp vai (thép / dáng lì đòn); thép có thêm giáp lưng
                 {
-                    ColorSlot plate = Has(VariantFeature.MetalPlates) ? ColorSlot.Horn : ColorSlot.Accent;
+                    ColorSlot plate = Has(VariantFeature.MetalPlates) ? ColorSlot.Horn : ColorSlot.Dark;   // lì đòn tự nhiên: mảng da / lông dày sẫm màu
                     for (int side = -1; side <= 1; side += 2)
                         Decal(_chest, new Vector3(side * 0.8f, 0.5f, 0.2f), bw * 0.46f, q.BodyH * 0.5f, 0.028f, plate, "shoulder_plate" + (side < 0 ? "_l" : "_r"), Vector3.UnitY);
                     if (Has(VariantFeature.MetalPlates))

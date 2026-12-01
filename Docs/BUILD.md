@@ -367,3 +367,9 @@ Không cài plugin thì game vẫn chạy như thường: bé có đủ tính n�
 - **Google Play — nội dung do AI tạo:** game có câu / nhật ký do AI viết thì Google Play yêu cầu có cách để người chơi **báo nội dung không phù hợp**. Chưa có nút này: làm trước khi đưa bản có AI lên Play.
 - **An toàn dữ liệu:** AI chạy trên máy, không thu thập gì. Lúc tải model, máy chủ chứa file (Hugging Face hoặc CDN của bạn) thấy địa chỉ IP như mọi lần tải file.
 - Thử trên máy yếu nhất bạn định hỗ trợ: tốc độ, nóng máy, RAM (Android hay tắt app nền giữ nhiều RAM).
+
+## 17. Thú theo loài + model đẹp (Phase 19)
+
+- Không cần cài gì thêm: thú các loài dựng bằng code từ bản vẽ kỹ thuật. Thử bằng bảng DEV ▸ Loài thú (xem `Docs/PROGRESS.md` mục "Thử Phase 19").
+- Đem model gen 3D vào: làm theo `Docs/SPECIES_SPEC.md` mục 3 — FBX đặt ở `Assets/PawFit/Resources/Pets/Species/<Loài>_<biến thể>.fbx`, thiết lập nhập **Scale Factor 1 + Bake Axis Conversion**.
+- Tự xuất lại FBX khuôn / ảnh xem trước cần Blender 4.x + .NET 8 (lệnh ở `Docs/SPECIES_SPEC.md` mục 9). Trên Linux không màn hình: `sudo apt-get install -y libegl1 libgl1`.
