@@ -94,7 +94,7 @@ namespace PawFit.Battle
         /// <summary>Làm chậm: đối thủ lấy đà + hồi chiêu chậm hơn trong SlowSeconds giây. Choáng: không làm gì được StunSeconds giây.</summary>
         public float SlowSeconds, StunSeconds;
 
-        /// <summary>Hồi máu (phần máu tối đa) khi trúng; hút máu (phần sát thương gây ra).</summary>
+        /// <summary>Hồi máu (phần máu tối đa, tổng cả chiêu — chiêu nhiều đòn chia đều mỗi đòn trúng); hút máu (phần sát thương gây ra).</summary>
         public float Heal, LifeSteal;
 
         /// <summary>Giáp sau khi ra chiêu: ArmorSeconds giây chỉ mất ArmorFactor sát thương mỗi đòn.</summary>
@@ -115,11 +115,30 @@ namespace PawFit.Battle
         /// </summary>
         public bool HitsAir, Undodgeable, GuardBreak;
 
+        // ---- Phase 20: chiêu riêng theo Loài × Hệ (FormSkills) ----
+
+        /// <summary>Kiểu hình hiệu ứng (null = theo hệ + ô chiêu như cũ) và dáng thân khi ra chiêu (null = kiểu tung chiêu của loài).</summary>
+        public SkillLook? Look;
+        public AttackMotion? Motion;
+
+        /// <summary>Trúng thì dính độc / chảy máu / băng giá (băng giá kèm làm chậm): AfflictSeconds giây, mỗi giây mất AfflictPerSecond × sát thương 1 đòn.</summary>
+        public DotKind AfflictKind = DotKind.Poison;
+        public float AfflictSeconds, AfflictPerSecond;
+
+        /// <summary>Choáng (StunSeconds) trông ra sao: choáng sao bay / hóa đá / đóng băng / bị siết / chói mắt — chỉ khác hình, luật như nhau.</summary>
+        public StunLook StunAs = StunLook.Daze;
+
+        /// <summary>1 câu kể chiêu làm gì (sổ chiêu, sân tập, thẻ tiến hóa).</summary>
+        public string Story;
+
         /// <summary>Tổng sức nếu trúng hết (không tính đốt / tác dụng) — để so cân bằng.</summary>
         public float TotalPower => Power * Math.Max(1, Hits);
 
         /// <summary>Từ lúc bắt đầu lấy đà tới đòn cuối.</summary>
         public float Duration => Windup + Math.Max(0, Hits - 1) * HitGap;
+
+        /// <summary>Bản sao riêng (trận đấu có thể chỉnh số trên bản của mình, không đụng danh mục).</summary>
+        public SkillSpec Clone() => (SkillSpec)MemberwiseClone();
     }
 
     /// <summary>Thế đỡ (vuốt xuống). Từ Teen thế đỡ mang tác dụng của hệ (Phase 11).</summary>
@@ -146,10 +165,16 @@ namespace PawFit.Battle
 
         /// <summary>Phản đòn = né hẳn (không mất máu, dập lửa đang cháy trên người) + đòn phản chắc chắn chí mạng — ẩn mình.</summary>
         public bool EvadeCounter;
+
+        /// <summary>Phase 20: 1 câu kể thế thủ (vd "Rắn hóa đá cả thân, đòn nào cũng như đập vào đá").</summary>
+        public string Story;
+
+        public GuardSpec Clone() => (GuardSpec)MemberwiseClone();
     }
 
     /// <summary>
-    /// Sách chiêu theo hệ (Phase 11, C# thuần): tên + số liệu từng chiêu của 5 hệ. PvP (BattleSimulation) dùng trực tiếp;
+    /// Sách chiêu chung theo hệ (Phase 11, C# thuần): tên + số liệu từng chiêu của 5 hệ. Phase 20: mỗi dạng Loài × Hệ có bộ chiêu riêng
+    /// (<see cref="FormSkills"/>, số liệu xoay quanh bộ chung này); bộ chung còn dùng tạm cho 7 loài chưa làm đẹp + kit không theo loài.
     /// Săn quái dùng tên + ý tưởng chiêu (số liệu riêng). Đo cân bằng bằng Tools/BattleBalance (các hệ đấu nhau ~50%).
     /// </summary>
     public static class ElementSkills
@@ -282,27 +307,8 @@ namespace PawFit.Battle
             }
         }
 
-        /// <summary>Chữ ngắn cho thẻ / HUD: chiêu hệ 1, thế đỡ, Tuyệt chiêu của bộ chiêu này (chưa mở thì ghi mở khi lên giai đoạn nào).</summary>
-        public static string SpecialLabel(BattleKit k) =>
-            k.HasSpecial ? Special(k.Element, 1).Name : "mở khi lên Child";
-
-        /// <summary>Số liệu chiêu theo ô (0..2 = chiêu hệ 1..3, 3 = Tuyệt chiêu) của bộ chiêu này; null = chưa mở / không có.</summary>
-        public static SkillSpec SlotSpec(BattleKit k, int slot)
-        {
-            if (k.Element == BattleElement.None) return null;
-            switch (slot)
-            {
-                case 0: return k.HasSpecial ? Special(k.Element, 1) : null;
-                case 1: return k.HasSpecial2 ? Special2(k.Element) : null;
-                case 2: return k.HasSpecial3 ? Special(k.Element, 2) : null;
-                case 3: return k.HasUltimate ? Ultimate(k.Element, k.UltimateLevel) : null;
-                default: return null;
-            }
-        }
-
-        /// <summary>"Cầu lửa (vẽ dấu ∧)" — tên chiêu + hình vẽ.</summary>
-        public static string WithGesture(BattleElement e, int slot, SkillSpec s) =>
-            s == null ? "" : s.Name + " (vẽ " + ShapeBook.Name(SkillGestures.Of(e, slot)) + ")";
+        // Phase 20: nhãn / ô chiêu / câu báo mở chiêu theo bộ chiêu Loài × Hệ nằm ở FormSkills (bộ chiêu chung của hệ dưới đây là bộ tạm
+        // cho 7 loài chưa làm đẹp + kit không theo loài).
 
         /// <summary>Tên đòn có tên (Phase 16) để hiện chữ to trên màn.</summary>
         public static string SignatureName(Signature s)
@@ -317,40 +323,6 @@ namespace PawFit.Battle
             }
         }
 
-        public static string GuardLabel(BattleKit k) => Guard(k.Element, k.ElementGuard).Name + (k.ElementGuard || k.Element == BattleElement.None ? "" : " (thủ hệ mở khi lên Teen)");
-
-        public static string UltimateLabel(BattleKit k) =>
-            k.HasUltimate ? Ultimate(k.Element, k.UltimateLevel).Name : "mở khi lên Adult";
-
-        /// <summary>
-        /// Bé vừa lên giai đoạn `kit.Stage` (Phase 11.2): câu báo chiêu mới mở để hiện ở vườn; null = giai đoạn này không mở gì.
-        /// Trước Adult, hệ là dáng bé đang nghiêng về (đổi theo cách tập) nên câu báo nhắc điều đó.
-        /// </summary>
-        public static string UnlockText(BattleKit kit)
-        {
-            BattleElement e = kit.Element;
-            string el = ElementName(e);
-            switch (kit.Stage)
-            {
-                case 1:
-                    return e == BattleElement.None ? null
-                        : "Bé học được chiêu hệ " + el + ": " + WithGesture(e, 0, Special(e, 1)) + "! Hệ theo dáng bé đang nghiêng về khi tập.";
-                case 2:
-                    return e == BattleElement.None ? null
-                        : "Chiêu hệ mới: " + WithGesture(e, 1, Special2(e)) + " + thế thủ hệ " + Guard(e, true).Name + " (vuốt xuống đỡ đòn, " +
-                          Describe(Guard(e, true)) + ").";
-                case 3:
-                    return e == BattleElement.None
-                        ? "Trưởng thành! Tuyệt chiêu (đầy Nộ thì vẽ chữ Z)."
-                        : "Trưởng thành! Chiêu hệ " + WithGesture(e, 2, Special(e, 2)) + " + Tuyệt chiêu " + WithGesture(e, 3, Ultimate(e, 1)) +
-                          " khi đầy Nộ.";
-                case 4:
-                    return "Tuyệt chiêu mạnh hơn: " + Ultimate(e, 2).Name + "!";
-                default:
-                    return null;
-            }
-        }
-
         /// <summary>Tác dụng chiêu (chữ ngắn tiếng Việt) để hiện ở thẻ.</summary>
         public static string Describe(SkillSpec s)
         {
@@ -358,8 +330,12 @@ namespace PawFit.Battle
             var parts = new System.Collections.Generic.List<string>();
             parts.Add(s.Hits > 1 ? s.Hits + " đòn liên tiếp" : "sát thương ×" + s.Power.ToString("0.#"));
             if (s.BurnSeconds > 0f) parts.Add("đốt cháy " + s.BurnSeconds.ToString("0.#") + " giây");
+            if (s.AfflictSeconds > 0f && s.AfflictPerSecond > 0f)   // Phase 20: độc / chảy máu / băng giá
+                parts.Add(s.AfflictKind == DotKind.Poison ? "ngấm độc" : s.AfflictKind == DotKind.Frost ? "đóng băng chậm lại" : s.AfflictKind == DotKind.Bleed ? "chảy máu" : "đốt cháy");
             if (s.SlowSeconds > 0f) parts.Add("làm chậm");
-            if (s.StunSeconds > 0f) parts.Add("làm choáng");
+            if (s.StunSeconds > 0f)
+                parts.Add(s.StunAs == StunLook.Petrify ? "hóa đá đối thủ" : s.StunAs == StunLook.Freeze ? "đông cứng đối thủ" : s.StunAs == StunLook.Bind ? "siết chặt không cựa được"
+                        : s.StunAs == StunLook.Blind ? "chói mắt đứng sững" : "làm choáng");
             if (s.Heal > 0f) parts.Add("hồi " + Math.Round(s.Heal * 100f) + "% máu");
             if (s.LifeSteal > 0f) parts.Add("hút máu");
             if (s.ArmorSeconds > 0f) parts.Add("giáp " + s.ArmorSeconds.ToString("0") + " giây");

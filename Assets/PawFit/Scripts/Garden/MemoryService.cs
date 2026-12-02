@@ -80,7 +80,7 @@ namespace PawFit.Garden
             _subs.Add(bus.Subscribe<BondLevelUp>(e => Record(MemoryKind.BondLevel, e.Level, null, true)));
             _subs.Add(bus.Subscribe<TrickLearned>(e => Record(MemoryKind.TrickLearned, (int)e.Kind, null, true)));
             _subs.Add(bus.Subscribe<PetEvolved>(e =>
-                Record(MemoryKind.Evolved, (int)e.To, e.To >= EvolutionStage.Adult ? FormName(e.Form) : null, true)));
+                Record(MemoryKind.Evolved, (int)e.To, e.To >= EvolutionStage.Adult ? FormName(e.Form) : null, true)));   // Phase 20: tên dạng (vd "Mèo Hỏa Ngục")
             _subs.Add(bus.Subscribe<PetHealthChanged>(e =>
             {
                 if (e.Change == HealthChange.Cured) Record(MemoryKind.Recovered);
@@ -193,17 +193,7 @@ namespace PawFit.Garden
             }
         }
 
-        private static string FormName(AdultForm f)
-        {
-            switch (f)
-            {
-                case AdultForm.Fire: return "Lửa";
-                case AdultForm.Water: return "Nước";
-                case AdultForm.Light: return "Ánh Sáng";
-                case AdultForm.Steel: return "Thép";
-                case AdultForm.Shadow: return "Bóng Tối";
-                default: return null;
-            }
-        }
+        /// <summary>Tên dạng Loài × Hệ của bé (Phase 20, vd "Mèo Hỏa Ngục"); null = chưa có hệ.</summary>
+        private string FormName(AdultForm f) => SpeciesForms.Of(_pets.Current?.Dna, f)?.Name;
     }
 }

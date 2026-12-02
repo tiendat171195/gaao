@@ -407,14 +407,14 @@ namespace PawFit.Battle
                 f.Specs[2] = kit.HasSpecial ? Basic(cfg, MoveKind.Special, "Chiêu riêng") : null;
                 f.Specs[3] = kit.HasUltimate ? Basic(cfg, MoveKind.Ultimate, "Tuyệt chiêu") : null;
             }
-            else   // Phase 16: 3 chiêu hệ mở lúc Child / Teen / Adult, mỗi chiêu 1 hình vẽ riêng (SkillGestures)
+            else   // Phase 16: 3 chiêu hệ mở lúc Child / Teen / Adult, mỗi chiêu 1 hình vẽ riêng (SkillGestures). Phase 20: bộ chiêu riêng của dạng Loài × Hệ
             {
-                f.Specs[2] = kit.HasSpecial ? ElementSkills.Special(kit.Element, 1) : null;
-                f.Specs[(int)MoveKind.Special2] = kit.HasSpecial2 ? ElementSkills.Special2(kit.Element) : null;
-                f.Specs[(int)MoveKind.Special3] = kit.HasSpecial3 ? ElementSkills.Special(kit.Element, 2) : null;
-                f.Specs[3] = ElementSkills.Ultimate(kit.Element, kit.UltimateLevel);
+                f.Specs[2] = kit.HasSpecial ? FormSkills.Special(kit, 0) : null;
+                f.Specs[(int)MoveKind.Special2] = kit.HasSpecial2 ? FormSkills.Special(kit, 1) : null;
+                f.Specs[(int)MoveKind.Special3] = kit.HasSpecial3 ? FormSkills.Special(kit, 2) : null;
+                f.Specs[3] = FormSkills.Ultimate(kit, kit.UltimateLevel);
             }
-            f.Guard = ElementSkills.Guard(kit.Element, kit.ElementGuard);
+            f.Guard = FormSkills.Guard(kit, kit.ElementGuard);
             if (!kit.ElementGuard)   // thế đỡ thường theo BattleConfig
             {
                 f.Guard.Seconds = cfg.GuardSeconds;
@@ -963,8 +963,10 @@ namespace PawFit.Battle
                 d.SlowLeft = Math.Max(d.SlowLeft, spec.SlowSeconds);
                 if (fresh) Emit(events, BattleEventKind.Slowed, 1 - side, move, 0f, false);
             }
-            if (spec.StunSeconds > 0f) Stun(1 - side, spec.StunSeconds, move, events);
-            if (spec.Heal > 0f) Heal(side, a.Stats.Hp * spec.Heal, events);
+            if (spec.StunSeconds > 0f) Stun(1 - side, spec.StunSeconds, move, events, spec.StunAs);
+            if (spec.AfflictSeconds > 0f && spec.AfflictPerSecond > 0f)   // Phase 20: nanh độc, vuốt băng, vuốt xé chảy máu
+                Afflict(1 - side, side, spec.AfflictKind, spec.AfflictSeconds, baseHit * spec.AfflictPerSecond, move, events);
+            if (spec.Heal > 0f) Heal(side, a.Stats.Hp * spec.Heal / Math.Max(1, spec.Hits), events);   // Heal = tổng cả chiêu (chiêu nhiều đòn chia đều)
             if (spec.LifeSteal > 0f) Heal(side, dealt * spec.LifeSteal, events);
             if (spec.ArmorSeconds > 0f) Armor(side, spec.ArmorSeconds, spec.ArmorFactor, move, events);
             if (spec.DrainRage && d.Rage > 0f)
@@ -988,8 +990,11 @@ namespace PawFit.Battle
             if (move == MoveKind.Heavy && t.HeavyStunChance > 0f && _rng.NextDouble() < t.HeavyStunChance) Stun(1 - side, t.StunSeconds, move, events);
         }
 
-        /// <summary>Choáng: không làm gì được `seconds` giây, đòn đang vung / thế đỡ / nét đang giữ bị bỏ.</summary>
-        private void Stun(int victim, float seconds, MoveKind move, List<BattleEvent> events)
+        /// <summary>
+        /// Choáng: không làm gì được `seconds` giây, đòn đang vung / thế đỡ / nét đang giữ bị bỏ.
+        /// Phase 20: `look` = choáng trông ra sao (hóa đá, đóng băng, bị siết, chói mắt), gửi trong BattleEvent.Index.
+        /// </summary>
+        private void Stun(int victim, float seconds, MoveKind move, List<BattleEvent> events, StunLook look = StunLook.Daze)
         {
             Fighter d = Fighters[victim];
             if (d.Hp <= 0f || seconds <= 0f) return;
@@ -998,7 +1003,7 @@ namespace PawFit.Battle
             d.Channeling = false;
             d.HasBuffered = false;
             d.GuardLeft = 0f;
-            Emit(events, BattleEventKind.Stunned, victim, move, 0f, false);
+            Emit(events, BattleEventKind.Stunned, victim, move, 0f, false, 0, (int)look);
         }
 
         /// <summary>Độc / chảy máu / băng giá (băng giá: kèm làm chậm); lửa của loài = đốt như hệ Lửa. Dính lại: kéo dài, không cộng dồn.</summary>

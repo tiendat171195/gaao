@@ -22,8 +22,7 @@ namespace PawFit.Tests
         private SpeciesBlueprint Build(Species s, int variant, EvolutionStage stage, ulong seed = 7, AdultForm trained = AdultForm.None)
         {
             PetDna dna = DnaGenerator.Random(new SeededRandom(seed), 1, s, variant);
-            AdultForm form = SpeciesCatalog.FormOf(dna);
-            if (form == AdultForm.None && stage >= EvolutionStage.Adult) form = trained;
+            AdultForm form = stage >= EvolutionStage.Adult ? trained : AdultForm.None;   // Phase 20: hệ do tiến hóa quyết định
             return BlueprintBuilder.Build(dna, stage, form, SpeciesTestSets.ShapeFor(dna, stage, form, _cfg));
         }
 
@@ -137,7 +136,7 @@ namespace PawFit.Tests
         public void SpeciesLooks_ShowTheirStats()
         {
             SpeciesBlueprint bear = Build(Species.Bear, 0, EvolutionStage.Adult), sparrow = Build(Species.Sparrow, 0, EvolutionStage.Adult);
-            SpeciesBlueprint turtle = Build(Species.Turtle, 0, EvolutionStage.Adult), tiger = Build(Species.Tiger, 1, EvolutionStage.Adult);
+            SpeciesBlueprint turtle = Build(Species.Turtle, 0, EvolutionStage.Adult), tiger = Build(Species.Tiger, 0, EvolutionStage.Adult, trained: AdultForm.Fire);
             Assert.Greater(bear.Shape.Bulk, 0.3f, "gấu trông mập mạp");
             Assert.Greater(turtle.Shape.Bulk, 0.5f, "rùa trông cứng cáp");
             Assert.Greater(sparrow.Shape.Slim, 0.5f, "chim sẻ thon gọn");
@@ -163,35 +162,39 @@ namespace PawFit.Tests
         [Test]
         public void VariantFeatures_BecomeParts()
         {
-            SpeciesBlueprint fireCat = Build(Species.Cat, 1, EvolutionStage.Adult);
-            Assert.IsTrue(fireCat.Parts.Exists(p => p.Name.EndsWith("_flame", StringComparison.Ordinal) && p.Glow && p.Fx), "mèo đuôi lửa có ngọn lửa ở chóp đuôi");
-            SpeciesBlueprint phoenix = Build(Species.Chicken, 2, EvolutionStage.Adult);
+            SpeciesBlueprint fireCat = Build(Species.Cat, 0, EvolutionStage.Adult, trained: AdultForm.Fire);
+            Assert.IsTrue(fireCat.Parts.Exists(p => p.Name.EndsWith("_flame", StringComparison.Ordinal) && p.Glow && p.Fx), "Mèo Hỏa Ngục có ngọn lửa ở chóp đuôi");
+            Assert.AreEqual("Mèo Hỏa Ngục", fireCat.Name, "Adult: tên dạng loài × hệ");
+            Assert.AreEqual("Mèo Mướp", Build(Species.Cat, 0, EvolutionStage.Teen, trained: AdultForm.Fire).Name, "trước Adult: tên kiểu lông");
+            SpeciesBlueprint phoenix = Build(Species.Chicken, 2, EvolutionStage.Adult, trained: AdultForm.Light);
             Assert.IsTrue(phoenix.Parts.Exists(p => p.Name.StartsWith("tail_feather", StringComparison.Ordinal) && p.Glow), "gà phượng có đuôi phát sáng");
             SpeciesBlueprint nine = Build(Species.Fox, 5, EvolutionStage.Adult);
             Assert.IsNotNull(nine.Bone(SpeciesBones.TailN(1) + "_8"), "cửu vĩ hồ có 9 đuôi");
             Assert.AreEqual(9, nine.Parts.FindAll(p => p.Name.StartsWith(SpeciesBones.TailN(1) + "_", StringComparison.Ordinal) && p.Name.EndsWith("_seg", StringComparison.Ordinal)).Count);
-            SpeciesBlueprint unicorn = Build(Species.Rabbit, 3, EvolutionStage.Adult);
+            SpeciesBlueprint unicorn = Build(Species.Rabbit, 5, EvolutionStage.Adult);
             Assert.IsTrue(unicorn.Parts.Exists(p => p.Name.EndsWith("_unicorn", StringComparison.Ordinal)), "thỏ kỳ lân có sừng");
             SpeciesBlueprint dragon = Build(Species.Dragon, 0, EvolutionStage.Adult);
             Assert.AreEqual(6, dragon.Parts.FindAll(p => p.Name.Contains("_membrane")).Count, "rồng: 3 mảnh màng mỗi cánh");
         }
 
         [Test]
-        public void TestSets_AreFixed_AndCoverAllPlans()
+        public void TestSets_AreFixed_AndCoverShowcaseSpecies_AndAllElements()
         {
-            var plans = new HashSet<BodyPlan>();
+            var species = new HashSet<Species>();
             var elements = new HashSet<AdultForm>();
             foreach (SpeciesTestSets.Set s in SpeciesTestSets.All)
             {
                 PetDna a = SpeciesTestSets.Dna(s), b = SpeciesTestSets.Dna(s);
                 Assert.AreEqual(DnaCodec.Encode(a), DnaCodec.Encode(b), s.Name + ": DNA bộ test cố định");
                 Assert.AreEqual(s.Species, (Species)a.Species);
-                Assert.AreEqual(s.Name, SpeciesCatalog.NameOf(a));
+                Assert.AreEqual(s.Name, SpeciesForms.DisplayName(a, EvolutionStage.Adult, s.Element));
                 SpeciesBlueprint bp = SpeciesTestSets.Blueprint(s, EvolutionStage.Adult, _cfg);
-                plans.Add(bp.Plan);
+                Assert.AreEqual(s.Name, bp.Name);
+                Assert.IsTrue(SpeciesForms.IsShowcase(s.Species), s.Name + ": bộ test là loài đã làm đẹp");
+                species.Add(s.Species);
                 elements.Add(bp.Element);
             }
-            Assert.AreEqual(5, plans.Count, "5 bộ test = 5 dáng thân khác nhau");
+            Assert.AreEqual(5, species.Count, "5 bộ test = 5 loài đã làm đẹp");
             Assert.AreEqual(5, elements.Count, "5 bộ test = đủ 5 hệ");
         }
     }

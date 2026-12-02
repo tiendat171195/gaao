@@ -153,7 +153,7 @@ namespace PawFit.Tests
             Assert.IsFalse(child.HasUltimate);
             var c = new BattleSession(BattleMode.BotFight, BotLevel.Easy, _pets, _evo, 4);
             Assert.IsTrue(c.PlayerSwipe(S(SwipeKind.V)), "Child vuốt V ra chiêu hệ");
-            Assert.AreEqual(ElementSkills.Special(child.Element, 1).Name, c.Sim.SpecOf(0, MoveKind.Special).Name);
+            Assert.AreEqual(FormSkills.Special(child, 0).Name, c.Sim.SpecOf(0, MoveKind.Special).Name, "Phase 20: chiêu riêng của dạng Loài × Hệ");
 
             GrowTo(_cfg.Evolution.TeenAtDays + 0.5);
             Assert.IsTrue(BattleSession.KitOf(_evo).ElementGuard, "Teen: thế thủ hệ");
@@ -175,7 +175,7 @@ namespace PawFit.Tests
                 Assert.AreEqual(BattleElement.Water, k.Element, "bảng DEV: thử chiêu hệ Nước");
                 Assert.AreEqual(1, k.Stage, "giai đoạn vẫn theo bé thật (Child chưa có Tuyệt chiêu)");
                 var s = new BattleSession(BattleMode.BotFight, BotLevel.Easy, _pets, _evo, 4);
-                Assert.AreEqual("Bóng nước", s.Sim.SpecOf(BattleSession.PlayerSide, MoveKind.Special).Name);
+                Assert.AreEqual("Vuốt Bọt Nước", s.Sim.SpecOf(BattleSession.PlayerSide, MoveKind.Special).Name, "mèo hệ Nước: chiêu Mèo Thủy Nguyệt");
             }
             finally
             {

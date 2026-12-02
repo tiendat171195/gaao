@@ -3,8 +3,8 @@ using PawFit.Core;
 namespace PawFit.Pet
 {
     /// <summary>
-    /// 5 bộ thú test (Phase 19): đủ 5 dáng thân + đủ 5 hệ để thử nhanh (bảng DEV ▸ Loài thú, ảnh xem trước, FBX mẫu Tools/Blender).
-    /// DNA dựng cố định từ seed: lần nào cũng ra đúng con đó.
+    /// 5 bộ thú test (Phase 20): 5 loài đã làm đẹp trọn × đủ 5 hệ để thử nhanh (bảng DEV ▸ Loài thú, ảnh xem trước, FBX mẫu Tools/Blender).
+    /// DNA dựng cố định từ seed: lần nào cũng ra đúng con đó. Hệ do tiến hóa quyết định nên bộ test ghi luôn hệ của dạng Adult.
     /// </summary>
     public static class SpeciesTestSets
     {
@@ -13,6 +13,7 @@ namespace PawFit.Pet
             public string Name;
             public Species Species;
             public int Variant;
+            public AdultForm Element;
             public ulong Seed;
 
             /// <summary>Tên file (FBX mẫu / ảnh): không dấu, không khoảng trắng.</summary>
@@ -21,11 +22,11 @@ namespace PawFit.Pet
 
         public static readonly Set[] All =
         {
-            new Set { Name = "Hổ Lửa", Species = Species.Tiger, Variant = 1, Seed = 1901, File = "tiger_fire" },
-            new Set { Name = "Tam Đầu Ưng", Species = Species.Eagle, Variant = 5, Seed = 1902, File = "eagle_three_heads" },
-            new Set { Name = "Mãng Xà Hai Đầu", Species = Species.Snake, Variant = 5, Seed = 1903, File = "snake_twin_heads" },
-            new Set { Name = "Gà Phượng", Species = Species.Chicken, Variant = 2, Seed = 1904, File = "chicken_phoenix" },
-            new Set { Name = "Rồng Nước", Species = Species.Dragon, Variant = 1, Seed = 1905, File = "dragon_water" },
+            new Set { Name = "Mèo Hỏa Ngục", Species = Species.Cat, Variant = 0, Element = AdultForm.Fire, Seed = 2001, File = "cat_fire" },
+            new Set { Name = "Chim Băng Lam", Species = Species.Sparrow, Variant = 0, Element = AdultForm.Water, Seed = 2002, File = "bird_water" },
+            new Set { Name = "Rắn Thạch Nhãn", Species = Species.Snake, Variant = 0, Element = AdultForm.Steel, Seed = 2003, File = "snake_steel" },
+            new Set { Name = "Hổ Kim Quang", Species = Species.Tiger, Variant = 0, Element = AdultForm.Light, Seed = 2004, File = "tiger_light" },
+            new Set { Name = "Rồng Hư Không", Species = Species.Dragon, Variant = 0, Element = AdultForm.Shadow, Seed = 2005, File = "dragon_shadow" },
         };
 
         public static PetDna Dna(Set s)
@@ -42,8 +43,7 @@ namespace PawFit.Pet
         public static SpeciesBlueprint Blueprint(Set s, EvolutionStage stage, StatsConfig c)
         {
             PetDna d = Dna(s);
-            AdultForm form = SpeciesCatalog.FormOf(d);
-            return BlueprintBuilder.Build(d, stage, form, ShapeFor(d, stage, form, c));
+            return BlueprintBuilder.Build(d, stage, s.Element, ShapeFor(d, stage, s.Element, c));
         }
     }
 }

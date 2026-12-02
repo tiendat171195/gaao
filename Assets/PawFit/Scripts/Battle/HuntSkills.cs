@@ -157,7 +157,7 @@ namespace PawFit.Battle
     }
 
     /// <summary>
-    /// Bộ chiêu khi săn theo hệ + giai đoạn (Phase 11.3) — cùng tên với chiêu PvP (ElementSkills) cho dễ nhớ:
+    /// Bộ chiêu khi săn theo hệ + giai đoạn (Phase 11.3) — cùng tên với chiêu PvP (Phase 20: tên chiêu riêng của dạng Loài × Hệ, FormSkills) cho dễ nhớ:
     ///  Baby: chạy + tự lao tới cắn. Child: + tự bắn đạn hệ + nút chiêu hệ cấp 1. Teen: + nút thủ hệ.
     ///  Adult: chiêu hệ cấp 2 + nút Tuyệt chiêu (cần đầy Nộ). Ultimate: Tuyệt chiêu cấp 2.
     /// </summary>
@@ -184,7 +184,7 @@ namespace PawFit.Battle
         {
             if (!kit.HasSpecial) return null;
             bool big = kit.SpecialLevel >= 2;
-            string name = ElementSkills.Special(kit.Element, kit.SpecialLevel).Name;
+            string name = FormSkills.Special(kit, kit.SpecialLevel >= 2 ? 2 : 0)?.Name ?? "Chiêu riêng";   // Phase 20: tên chiêu của dạng Loài × Hệ
             switch (kit.Element)
             {
                 case BattleElement.Fire:
@@ -216,7 +216,7 @@ namespace PawFit.Battle
         public static HuntDefenseDef Defense(BattleKit kit)
         {
             if (!kit.ElementGuard) return null;
-            string name = ElementSkills.Guard(kit.Element, true).Name;
+            string name = FormSkills.Guard(kit, true).Name;
             switch (kit.Element)
             {
                 case BattleElement.Fire: return new HuntDefenseDef { Name = name, Seconds = 3f, Cooldown = 9f, DamageTaken = 0.6f, AuraRadius = 1.6f, AuraPower = 0.55f, AuraEvery = 0.4f, AuraBurn = 1.5f };
@@ -233,7 +233,7 @@ namespace PawFit.Battle
         {
             if (!kit.HasUltimate) return null;
             bool big = kit.UltimateLevel >= 2;
-            string name = ElementSkills.Ultimate(kit.Element, kit.UltimateLevel).Name;
+            string name = FormSkills.Ultimate(kit, kit.UltimateLevel).Name;
             switch (kit.Element)
             {
                 case BattleElement.Fire:

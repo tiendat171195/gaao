@@ -8,7 +8,7 @@ using PawFit.Pet;
 namespace PawFit.Tools
 {
     /// <summary>
-    /// Xuất bản vẽ kỹ thuật (Phase 19) ra JSON cho Blender: 5 bộ test (Adult + Baby) + mỗi loài 1 con (biến thể 0, Adult).
+    /// Xuất bản vẽ kỹ thuật (Phase 19) ra JSON cho Blender: 5 bộ test (Adult + Baby) + mỗi loài 1 con (biến thể 0, Adult, mỗi loài 1 hệ).
     /// Toạ độ giữ nguyên quy ước Unity (mét, +Y lên, +Z hướng mặt; góc Euler độ, thứ tự Z → X → Y).
     /// </summary>
     public static class Program
@@ -32,7 +32,7 @@ namespace PawFit.Tools
             foreach (SpeciesDef d in SpeciesCatalog.All)
             {
                 PetDna dna = DnaGenerator.Random(new SeededRandom(500 + (ulong)d.Id), 1, d.Id, 0);
-                AdultForm form = SpeciesCatalog.FormOf(dna);
+                AdultForm form = SpeciesForms.Elements[(int)d.Id % 5];   // Phase 20: hệ do tiến hóa quyết định — xem trước mỗi loài 1 hệ khác nhau
                 SpeciesBlueprint bp = BlueprintBuilder.Build(dna, EvolutionStage.Adult, form, SpeciesTestSets.ShapeFor(dna, EvolutionStage.Adult, form, cfg));
                 Write(outDir, "all_" + ((int)d.Id).ToString("00") + "_" + d.Id.ToString().ToLowerInvariant(), bp, index);
             }
@@ -99,17 +99,24 @@ namespace PawFit.Tools
             sb.AppendLine();
             sb.AppendLine("### Biến thể (gene Variant 3 bit)");
             sb.AppendLine();
-            sb.AppendLine("| Loài | # | Biến thể | Hệ cố định | Độ hiếm (trong loài) | Nét đặc biệt | Màu chính / phụ / nhấn | Giới thiệu |");
+            sb.AppendLine("| Loài | # | Kiểu lông / dòng | Dòng máu | Độ hiếm (trong loài) | Nét đặc biệt | Màu lúc bé chính / phụ / nhấn | Giới thiệu |");
             sb.AppendLine("|---|---|---|---|---|---|---|---|");
             foreach (SpeciesDef d in SpeciesCatalog.All)
             {
                 int w = 0;
                 foreach (SpeciesVariant v in d.Variants) w += v.Weight;
                 foreach (SpeciesVariant v in d.Variants)
-                    sb.AppendLine($"| {d.Name} | {v.Index} | {v.Name} | {(v.Element == AdultForm.None ? "theo cách tập" : v.Element.ToString())} | " +
+                    sb.AppendLine($"| {d.Name} | {v.Index} | {v.Name} | {v.Bloodline ?? "—"} | " +
                                   $"{SpeciesCatalog.RarityName(v.Rarity)} ({F(100f * v.Weight / w)}%) | {v.Features} | " +
                                   $"{v.Main ?? "bảng màu loài"} / {v.Second ?? "—"} / {v.Accent ?? "—"} | {v.Blurb}{(v.Combat != null ? " **Đánh riêng:** " + TraitText(v.Combat) : "")} |");
             }
+            sb.AppendLine();
+            sb.AppendLine("### Dạng Loài × Hệ (Phase 20: hệ do tiến hóa quyết định; ★ = loài đã làm đẹp trọn: model da bọc xương + bộ chiêu riêng)");
+            sb.AppendLine();
+            sb.AppendLine("| Loài | Lửa | Nước | Ánh Sáng | Thép | Bóng Tối |");
+            sb.AppendLine("|---|---|---|---|---|---|");
+            foreach (SpeciesDef d in SpeciesCatalog.All)
+                sb.AppendLine($"| {d.Name}{(SpeciesForms.IsShowcase(d.Id) ? " ★" : "")} | {string.Join(" | ", SpeciesForms.NamesOf(d.Id))} |");
             if (path != null) File.WriteAllText(path, sb.ToString());
             else Console.Write(sb.ToString());
         }

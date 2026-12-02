@@ -42,15 +42,15 @@ namespace PawFit.Tests
             Assert.AreEqual(1, BattleKit.For(3, 1).UltimateLevel);
             Assert.AreEqual(2, BattleKit.For(4, 1).UltimateLevel, "Ultimate: Tuyệt chiêu cấp 2");
             Assert.AreEqual(BattleElement.None, BattleKit.For(3, 0).Element);
-            Assert.AreEqual("Cầu lửa", ElementSkills.SpecialLabel(BattleKit.For(1, 1)));
-            Assert.AreEqual("Cầu lửa", ElementSkills.SpecialLabel(BattleKit.For(3, 1)), "chiêu hệ 1 giữ nguyên khi lớn (Phase 16)");
-            Assert.IsNull(ElementSkills.SlotSpec(BattleKit.For(1, 1), 1), "Child: chưa có chiêu hệ 2");
-            Assert.AreEqual("Lốc lửa", ElementSkills.SlotSpec(BattleKit.For(2, 1), 1).Name, "Teen: chiêu hệ 2 (lốc xoáy)");
-            Assert.IsNull(ElementSkills.SlotSpec(BattleKit.For(2, 1), 2));
-            Assert.AreEqual("Phun lửa", ElementSkills.SlotSpec(BattleKit.For(3, 1), 2).Name, "Adult: chiêu hệ 3");
-            Assert.IsNull(ElementSkills.SlotSpec(BattleKit.For(3, 0), 0), "không hệ: không có ô chiêu hệ");
+            Assert.AreEqual("Cầu lửa", FormSkills.SpecialLabel(BattleKit.For(1, 1)));
+            Assert.AreEqual("Cầu lửa", FormSkills.SpecialLabel(BattleKit.For(3, 1)), "chiêu hệ 1 giữ nguyên khi lớn (Phase 16)");
+            Assert.IsNull(FormSkills.SlotSpec(BattleKit.For(1, 1), 1), "Child: chưa có chiêu hệ 2");
+            Assert.AreEqual("Lốc lửa", FormSkills.SlotSpec(BattleKit.For(2, 1), 1).Name, "Teen: chiêu hệ 2 (lốc xoáy)");
+            Assert.IsNull(FormSkills.SlotSpec(BattleKit.For(2, 1), 2));
+            Assert.AreEqual("Phun lửa", FormSkills.SlotSpec(BattleKit.For(3, 1), 2).Name, "Adult: chiêu hệ 3");
+            Assert.IsNull(FormSkills.SlotSpec(BattleKit.For(3, 0), 0), "không hệ: không có ô chiêu hệ");
             Assert.AreEqual("Giáp thép", ElementSkills.Guard(BattleElement.Steel, true).Name);
-            StringAssert.Contains("Child", ElementSkills.SpecialLabel(BattleKit.For(0, 1)));
+            StringAssert.Contains("Child", FormSkills.SpecialLabel(BattleKit.For(0, 1)));
             foreach (BattleElement e in ElementSkills.Elements)
                 for (int lv = 1; lv <= 2; lv++)
                 {
@@ -63,20 +63,20 @@ namespace PawFit.Tests
         [Test]
         public void UnlockText_AnnouncesWhatEachEvolutionOpens()
         {
-            Assert.IsNull(ElementSkills.UnlockText(new BattleKit(BattleElement.Fire, 0)), "Baby: chưa mở gì");
-            StringAssert.Contains("Cầu lửa", ElementSkills.UnlockText(new BattleKit(BattleElement.Fire, 1)));
-            StringAssert.Contains("vẽ dấu mũ", ElementSkills.UnlockText(new BattleKit(BattleElement.Fire, 1)), "báo luôn hình cần vẽ");
-            StringAssert.Contains("Lốc lửa", ElementSkills.UnlockText(new BattleKit(BattleElement.Fire, 2)));
-            StringAssert.Contains("xoắn ốc", ElementSkills.UnlockText(new BattleKit(BattleElement.Fire, 2)));
-            StringAssert.Contains("Giáp thép", ElementSkills.UnlockText(new BattleKit(BattleElement.Steel, 2)));
-            string adult = ElementSkills.UnlockText(new BattleKit(BattleElement.Shadow, 3));
+            Assert.IsNull(FormSkills.UnlockText(new BattleKit(BattleElement.Fire, 0)), "Baby: chưa mở gì");
+            StringAssert.Contains("Cầu lửa", FormSkills.UnlockText(new BattleKit(BattleElement.Fire, 1)));
+            StringAssert.Contains("vẽ dấu mũ", FormSkills.UnlockText(new BattleKit(BattleElement.Fire, 1)), "báo luôn hình cần vẽ");
+            StringAssert.Contains("Lốc lửa", FormSkills.UnlockText(new BattleKit(BattleElement.Fire, 2)));
+            StringAssert.Contains("xoắn ốc", FormSkills.UnlockText(new BattleKit(BattleElement.Fire, 2)));
+            StringAssert.Contains("Giáp thép", FormSkills.UnlockText(new BattleKit(BattleElement.Steel, 2)));
+            string adult = FormSkills.UnlockText(new BattleKit(BattleElement.Shadow, 3));
             StringAssert.Contains("Phân thân", adult);
             StringAssert.Contains("Hố đen", adult);
-            StringAssert.Contains("Mưa thiên thạch", ElementSkills.UnlockText(new BattleKit(BattleElement.Fire, 4)));
-            Assert.IsNull(ElementSkills.UnlockText(new BattleKit(BattleElement.None, 1)), "chưa có hệ: không báo chiêu hệ");
+            StringAssert.Contains("Mưa thiên thạch", FormSkills.UnlockText(new BattleKit(BattleElement.Fire, 4)));
+            Assert.IsNull(FormSkills.UnlockText(new BattleKit(BattleElement.None, 1)), "chưa có hệ: không báo chiêu hệ");
             foreach (BattleElement e in ElementSkills.Elements)
                 for (int stage = 1; stage <= 4; stage++)
-                    Assert.IsNotEmpty(ElementSkills.UnlockText(new BattleKit(e, stage)), e + " giai đoạn " + stage);
+                    Assert.IsNotEmpty(FormSkills.UnlockText(new BattleKit(e, stage)), e + " giai đoạn " + stage);
         }
 
         [Test]

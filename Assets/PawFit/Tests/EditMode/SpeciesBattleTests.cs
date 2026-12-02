@@ -246,8 +246,7 @@ namespace PawFit.Tests
                 OpponentInfo o = BotPlayers.Create(id, 1000, 300f, EvolutionStage.Adult, cfg);
                 RankedOpponent r = BotPlayers.ToRanked(o);
                 Assert.AreEqual(o.Dna.Species, r.Kit.Species, "người chơi ảo đánh theo loài trong DNA");
-                AdultForm fixedForm = SpeciesCatalog.FormOf(o.Dna);
-                if (fixedForm != AdultForm.None) Assert.AreEqual((int)fixedForm, (int)r.Kit.Element, "biến thể có hệ: đánh đúng hệ đó");
+                Assert.AreEqual((int)o.Form, (int)r.Kit.Element, "người chơi ảo đánh theo hệ của dạng (theo lối chơi, không theo DNA)");
             }
         }
     }

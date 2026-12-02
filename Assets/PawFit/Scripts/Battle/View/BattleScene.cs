@@ -629,7 +629,7 @@ namespace PawFit.Battle.View
                     float windup = spec != null ? spec.Windup : cfg.WindupSeconds[Mathf.Min((int)e.Move, 3)];
                     if (_session.Sim.Fighters[e.Side].SlowLeft > 0f) windup *= BattleSimulation.SlowFactor;   // bị làm chậm: lấy đà lâu hơn
                     _skillFx.Started(e.Side, e.Move, windup, out AttackStyle style, out float hold, out float release);
-                    self.Attack(e.Move, windup, style, hold, release);
+                    self.Attack(e.Move, windup, style, hold, release, _session.Sim.SpecOf(e.Side, e.Move)?.Motion);   // Phase 20: dáng ra chiêu riêng của dạng
                     Sfx.PlayVaried(e.Move == MoveKind.Quick ? SoundId.WhooshQuick : e.Move == MoveKind.Heavy || e.Move == MoveKind.Dive ? SoundId.WhooshHeavy
                                  : IsSpecial(e.Move) ? SoundId.WhooshSpecial : SoundId.UltCharge, mine ? 0.55f : 0.4f, 0.06f);
                     if ((e.Move == MoveKind.Heavy || e.Move == MoveKind.Dive) && _session.Sim.KitOf(e.Side).HasSpecies && spec != null)   // Phase 19.5: tên đòn theo loài

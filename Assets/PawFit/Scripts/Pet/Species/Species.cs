@@ -52,6 +52,14 @@ namespace PawFit.Pet
         Breath = 14,     // ngẩng đầu, há miệng phun (lửa / nước / ánh sáng...)
         Roar = 15,       // gầm (sóng âm)
         HopStomp = 16,   // nhảy cao rồi đạp xuống
+
+        // Phase 20: dáng tung chiêu riêng theo loài
+        Gaze = 17,          // nhìn chằm chằm, mắt lóe sáng (rắn hóa đá, mèo mắt thần)
+        FeatherVolley = 18, // 2 cánh quét ra trước phóng lông vũ
+        Spit = 19,          // ngửa cổ ra sau rồi phun (rắn phun nọc / nham thạch)
+        WingStorm = 20,     // bay vút lên, đập cánh thật mạnh tạo lốc
+        Spin = 21,          // cuộn người xoay tròn (mèo xoay đuôi)
+        Stalk = 22,         // hạ thấp người rình rồi bật lao tới (hổ)
     }
 
     /// <summary>Kiểu thủ: giáp / thế thủ bám theo thân thú (thay vòng khiên tròn bọc quanh người).</summary>
@@ -113,6 +121,11 @@ namespace PawFit.Pet
         Phoenix = 1 << 23,       // lông đuôi phượng dài
         Whiskers = 1 << 24,      // râu rồng (rồng phương Đông)
         Mane = 1 << 25,          // bờm lông thường
+
+        // Phase 20: kiểu lông / dòng máu (biến thể DNA giờ là kiểu lông, hệ do tiến hóa quyết định)
+        Calico = 1 << 26,        // tam thể: mảng trắng / cam / đen
+        Points = 1 << 27,        // kiểu Xiêm: mặt, tai, chân, đuôi sẫm màu
+        SaberTeeth = 1 << 28,    // răng nanh kiếm (hổ răng kiếm)
     }
 
     /// <summary>Hệ số chỉ số theo loài (nhân vào HP / ATK / DEF / SPD trong trận + hiện ở sổ tay).</summary>
@@ -168,14 +181,17 @@ namespace PawFit.Pet
         public float FlyEvade;
     }
 
-    /// <summary>1 biến thể của loài (DNA "Variant"): tên, hệ, nét đặc biệt, bảng màu, độ hiếm.</summary>
+    /// <summary>
+    /// 1 biến thể của loài (DNA "Variant") = kiểu lông / dòng máu (Phase 20): tên, nét đặc biệt (tam thể, 3 đầu, 9 đuôi...), bảng màu lúc bé,
+    /// độ hiếm. KHÔNG quyết định hệ nữa: hệ (dạng Adult) do tiến hóa quyết định, xem <see cref="SpeciesForms"/>.
+    /// </summary>
     public sealed class SpeciesVariant
     {
         public int Index;
         public string Name;
 
-        /// <summary>Hệ của biến thể (dạng Adult): None = theo cách bạn tập như cũ; có hệ = lớn lên chắc chắn thành hệ đó.</summary>
-        public AdultForm Element;
+        /// <summary>Tên dòng máu đặc biệt (vd "Cửu Vĩ", "Tam Đầu") hiện kèm tên dạng khi lớn; null = kiểu lông thường.</summary>
+        public string Bloodline;
 
         public VariantFeature Features;
         public Rarity Rarity;
@@ -183,7 +199,7 @@ namespace PawFit.Pet
         /// <summary>Trọng số khi nở trong cùng loài (số càng lớn càng hay gặp).</summary>
         public int Weight;
 
-        /// <summary>Màu chính / màu phụ (bụng, mõm) / màu nhấn (móng, sừng, mỏ, hoa văn) dạng #RRGGBB. Trống = theo bảng màu của loài.</summary>
+        /// <summary>Màu lúc bé (trước khi hệ đổi màu): chính / phụ (bụng, mõm) / nhấn (móng, sừng, mỏ, hoa văn) dạng #RRGGBB. Trống = theo bảng màu của loài.</summary>
         public string Main, Second, Accent;
 
         /// <summary>1 câu giới thiệu (sổ tay / thẻ nở trứng).</summary>

@@ -6,7 +6,8 @@ namespace PawFit.Pet
     /// <summary>
     /// Danh mục 12 loài thú Gen 1 (Phase 19, C# thuần, dùng chung máy chủ): dáng thân, cách di chuyển, chỉ số theo loài (tích ≈ 1:
     /// mạnh chỗ này thì yếu chỗ kia; Rồng hiếm nhỉnh hơn ~6%), bộ đòn (kiểu hoạt cảnh + tên đòn), đặc trưng chiến đấu, kiểu thủ, cách ăn,
-    /// tiếng kêu, tập tính, bảng màu và 6 biến thể mỗi loài (hệ + nét đặc biệt + màu + độ hiếm). Sửa số ở đây, không phải sửa code.
+    /// tiếng kêu, tập tính, bảng màu và 6 biến thể mỗi loài (Phase 20: kiểu lông / dòng máu + màu lúc bé + độ hiếm; hệ do tiến hóa quyết định,
+    /// mỗi loài × hệ là 1 dạng riêng ở <see cref="SpeciesForms"/>). Sửa số ở đây, không phải sửa code.
     /// Loài / biến thể lưu bằng số trong DNA: thêm mới thì thêm ở cuối, không đổi thứ tự.
     /// </summary>
     public static class SpeciesCatalog
@@ -24,11 +25,8 @@ namespace PawFit.Pet
 
         public static SpeciesVariant VariantOf(PetDna dna) => Of(dna).Variant(dna?.Variant ?? 0);
 
-        /// <summary>Tên hiện cho bạn: tên biến thể (vd "Mèo Đuôi Lửa", "Tam Đầu Ưng").</summary>
+        /// <summary>Tên kiểu lông / dòng của bé (vd "Mèo Mướp", "Tam Đầu Ưng"). Từ Adult tên hiện là tên dạng: xem <see cref="SpeciesForms.DisplayName"/>.</summary>
         public static string NameOf(PetDna dna) => VariantOf(dna)?.Name ?? Of(dna).Name;
-
-        /// <summary>Hệ cố định của biến thể (None = lớn lên theo cách bạn tập như cũ).</summary>
-        public static AdultForm FormOf(PetDna dna) => VariantOf(dna)?.Element ?? AdultForm.None;
 
         /// <summary>Độ hiếm hiện cho bạn = loài hoặc biến thể, cái nào hiếm hơn.</summary>
         public static Rarity RarityOf(PetDna dna)
@@ -96,12 +94,12 @@ namespace PawFit.Pet
                 Blurb = "Lanh lẹ, né giỏi; cào trúng hay để lại vết xước rỉ máu.",
                 Variants = new[]
                 {
-                    V(0, "Mèo Nhà", AdultForm.None, VariantFeature.None, Rarity.Common, 40, null, null, null, "Mèo nhà quen thuộc, lớn lên theo cách bạn tập."),
-                    V(1, "Mèo Đuôi Lửa", AdultForm.Fire, VariantFeature.FireTail | VariantFeature.EmberMarks, Rarity.Uncommon, 14, "#F47B3B", "#FFD8A8", "#FFCF4A", "Chóp đuôi luôn bập bùng 1 đốm lửa."),
-                    V(2, "Mèo Băng", AdultForm.Water, VariantFeature.FrostCoat, Rarity.Uncommon, 14, "#A9D8F0", "#F1FAFF", "#6FC3E8", "Lông lấp lánh sương giá, đi tới đâu mát tới đó."),
-                    V(3, "Mèo Sao", AdultForm.Light, VariantFeature.StarGlow, Rarity.Rare, 8, "#FFF1C9", "#FFFFFF", "#FFD15C", "Đốm lông sáng như sao, ban đêm phát sáng nhè nhẹ."),
-                    V(4, "Mèo Thép", AdultForm.Steel, VariantFeature.MetalClaws | VariantFeature.MetalPlates, Rarity.Rare, 8, "#9DA9B5", "#D8DEE4", "#5F6B78", "Móng thép, vai có tấm giáp nhỏ."),
-                    V(5, "Mèo Mun", AdultForm.Shadow, VariantFeature.GlowEyes | VariantFeature.ShadowWisps, Rarity.Rare, 8, "#2E2A38", "#4A4458", "#B486FF", "Đen tuyền, mắt tím sáng, khói bóng tối bay quanh."),
+                    V(0, "Mèo Mướp", VariantFeature.None, Rarity.Common, 40, null, null, null, "Mèo mướp vằn quen thuộc; lớn lên thành dạng nào là do bạn chăm và tập."),
+                    V(1, "Mèo Tam Thể", VariantFeature.Calico, Rarity.Uncommon, 14, "#F6F1EA", "#FFFFFF", "#E8944A", "Lông 3 màu trắng, cam, đen: mỗi bé 1 kiểu mảng không đụng hàng."),
+                    V(2, "Mèo Xiêm", VariantFeature.Points, Rarity.Uncommon, 14, "#F2E4CF", "#FFF8EE", "#5B4636", "Thân kem, mặt tai chân đuôi sẫm màu, mắt xanh biếc."),
+                    V(3, "Mèo Mun", VariantFeature.None, Rarity.Rare, 8, "#34303A", "#4A4552", "#FFD15C", "Đen tuyền bóng mượt, mắt vàng như 2 đồng xu."),
+                    V(4, "Mèo Tuyết", VariantFeature.WhiteCoat, Rarity.Rare, 8, "#F7F5F2", "#FFFFFF", "#9ACBEB", "Trắng như bông, có bé 2 mắt 2 màu."),
+                    V(5, "Linh Miêu", VariantFeature.Mane, Rarity.Epic, 4, "#C9A06E", "#F2E2C8", "#3A2E26", "Mèo rừng quý hiếm: bờm má xù, chóp tai có túm lông.", bloodline: "Linh Miêu"),
                 },
             };
 
@@ -118,12 +116,12 @@ namespace PawFit.Pet
                 Blurb = "Bền bỉ, húc vai đủ lực có thể làm đối thủ choáng.",
                 Variants = new[]
                 {
-                    V(0, "Cún Nhà", AdultForm.None, VariantFeature.None, Rarity.Common, 40, null, null, null, "Cún nhà trung thành, lớn lên theo cách bạn tập."),
-                    V(1, "Sói Lửa", AdultForm.Fire, VariantFeature.FlameMane | VariantFeature.FireTail, Rarity.Uncommon, 14, "#C4532F", "#F3C08A", "#FFB23E", "Bờm và đuôi rực lửa."),
-                    V(2, "Husky Tuyết", AdultForm.Water, VariantFeature.FrostCoat, Rarity.Uncommon, 14, "#8FA7BF", "#F4F7FA", "#7FD0F5", "Mắt xanh băng, lông phủ tuyết."),
-                    V(3, "Chó Thần Sấm", AdultForm.Light, VariantFeature.LightningMarks, Rarity.Rare, 8, "#F3D36B", "#FFF6D6", "#FFFFFF", "Vằn tia sét chạy dọc lưng."),
-                    V(4, "Chó Giáp Thép", AdultForm.Steel, VariantFeature.MetalPlates, Rarity.Rare, 8, "#7F8B96", "#C7CED4", "#4C5662", "Lưng có giáp thép, rất lì đòn."),
-                    V(5, "Sói Bóng Đêm", AdultForm.Shadow, VariantFeature.ShadowWisps | VariantFeature.GlowEyes, Rarity.Rare, 8, "#2B2733", "#5A5368", "#7D5CFF", "Sói đen, mắt tím, hú gọi bóng tối."),
+                    V(0, "Cún Vàng", VariantFeature.None, Rarity.Common, 40, null, null, null, "Cún nhà trung thành; lớn lên thành dạng nào là do bạn chăm và tập."),
+                    V(1, "Chó Đốm", VariantFeature.None, Rarity.Uncommon, 14, "#F4F1EC", "#FFFFFF", "#2E2A30", "Lông trắng lốm đốm đen, chạy nhanh như gió."),
+                    V(2, "Husky", VariantFeature.None, Rarity.Uncommon, 14, "#8FA7BF", "#F4F7FA", "#7FD0F5", "Mắt xanh, mặt nạ trắng, thích hú."),
+                    V(3, "Chó Mực", VariantFeature.None, Rarity.Rare, 8, "#2E2A30", "#4A4550", "#E8B07A", "Đen bóng, khôn lanh, giữ nhà giỏi."),
+                    V(4, "Chó Lông Xù", VariantFeature.None, Rarity.Rare, 8, "#EAD3A8", "#FFF6E6", "#B07A47", "Lông xù như cục bông biết chạy."),
+                    V(5, "Sói Xám", VariantFeature.Mane, Rarity.Epic, 4, "#8C8A86", "#E4E1DC", "#4A4744", "Dòng sói hoang: bờm cổ dày, mắt vàng sắc.", bloodline: "Sói"),
                 },
             };
 
@@ -140,12 +138,17 @@ namespace PawFit.Pet
                 Blurb = "Đánh mạnh: cào 2 chân liên tiếp, vồ mồi rất đau, quất đuôi khi tung Tuyệt chiêu.",
                 Variants = new[]
                 {
-                    V(0, "Hổ Vằn", AdultForm.None, VariantFeature.None, Rarity.Uncommon, 30, null, null, null, "Chúa sơn lâm tí hon, lớn lên theo cách bạn tập."),
-                    V(1, "Hổ Lửa", AdultForm.Fire, VariantFeature.EmberMarks | VariantFeature.FireTail, Rarity.Rare, 12, "#F06A28", "#FFE1B8", "#2B1B12", "Vằn như than hồng, đuôi bốc lửa."),
-                    V(2, "Hổ Trắng", AdultForm.Water, VariantFeature.WhiteCoat | VariantFeature.FrostCoat, Rarity.Rare, 12, "#F2F4F7", "#FFFFFF", "#2F3440", "Lông trắng tuyết, vằn đen, hơi thở lạnh."),
-                    V(3, "Hổ Vàng Kim", AdultForm.Light, VariantFeature.StarGlow | VariantFeature.Halo, Rarity.Epic, 6, "#F6C85A", "#FFF3CF", "#9C6A1A", "Lông vàng óng, có vòng sáng sau đầu."),
-                    V(4, "Hổ Thép", AdultForm.Steel, VariantFeature.MetalPlates | VariantFeature.MetalClaws, Rarity.Rare, 10, "#A57C52", "#E6D6C2", "#59626E", "Vằn là những tấm thép mảnh."),
-                    V(5, "Hổ Đen", AdultForm.Shadow, VariantFeature.ShadowWisps | VariantFeature.GlowEyes, Rarity.Epic, 6, "#2A2630", "#565063", "#FF5A5A", "Hổ đen mắt đỏ, đi không một tiếng động."),
+                    V(0, "Hổ Vằn", VariantFeature.None, Rarity.Uncommon, 30, null, null, null, "Chúa sơn lâm tí hon; lớn lên thành dạng nào là do bạn chăm và tập."),
+                    V(1, "Hổ Trắng", VariantFeature.WhiteCoat, Rarity.Rare, 12, "#F2F4F7", "#FFFFFF", "#2F3440", "Lông trắng vằn đen, cực hiếm trong rừng."),
+                    V(2, "Hổ Vàng", VariantFeature.None, Rarity.Rare, 12, "#F2C25A", "#FFF1CF", "#A0702A", "Lông vàng nhạt vằn nâu, hiền mà oai."),
+                    V(3, "Hổ Đen", VariantFeature.None, Rarity.Epic, 6, "#2E2A2E", "#4A444A", "#151215", "Vằn đen trên nền đen, chỉ thấy rõ khi có nắng."),
+                    V(4, "Hổ Tuyết", VariantFeature.None, Rarity.Rare, 10, "#D9D4CC", "#F7F4EF", "#5C5650", "Lông xám bạc đốm hoa, đuôi dài xù như báo tuyết."),
+                    new SpeciesVariant
+                    {
+                        Index = 5, Name = "Hổ Răng Kiếm", Features = VariantFeature.SaberTeeth, Rarity = Rarity.Legendary, Weight = 3,
+                        Main = "#D59A55", Second = "#F6E3C4", Accent = "#5A3A22", Blurb = "Dòng hổ cổ đại: 2 răng nanh dài như kiếm, cắn là rách da.", Bloodline = "Răng Kiếm",
+                        Combat = new CombatTraits { QuickHits = 2, QuickTotal = 1.05f, QuickDotChance = 0.28f, Dot = DotKind.Bleed, DotPerSecond = 0.25f, DotSeconds = 2.2f, HeavyMul = 1.1f },
+                    },
                 },
             };
 
@@ -162,12 +165,12 @@ namespace PawFit.Pet
                 Blurb = "Nhanh nhẹn, né lại rất nhanh; vẫy đuôi tung chiêu.",
                 Variants = new[]
                 {
-                    V(0, "Cáo Đỏ", AdultForm.None, VariantFeature.None, Rarity.Common, 40, null, null, null, "Cáo lửa đỏ tinh ranh, lớn lên theo cách bạn tập."),
-                    V(1, "Cáo Lửa", AdultForm.Fire, VariantFeature.FireTail, Rarity.Uncommon, 14, "#F2582C", "#FFE0C2", "#FFC247", "Đuôi xù cháy rực như ngọn đuốc."),
-                    V(2, "Cáo Tuyết", AdultForm.Water, VariantFeature.WhiteCoat | VariantFeature.FrostCoat, Rarity.Uncommon, 14, "#EEF3F8", "#FFFFFF", "#8DC9EB", "Trắng muốt như tuyết đầu mùa."),
-                    V(3, "Cáo Ánh Trăng", AdultForm.Light, VariantFeature.StarGlow, Rarity.Rare, 8, "#F1E6C8", "#FFFDF3", "#BBA4FF", "Lông ánh bạc như trăng rằm."),
-                    V(4, "Cáo Bóng", AdultForm.Shadow, VariantFeature.ShadowWisps | VariantFeature.GlowEyes, Rarity.Rare, 8, "#35304A", "#5E5675", "#A88BFF", "Lẩn vào bóng tối như làn khói."),
-                    V(5, "Cửu Vĩ Hồ", AdultForm.Fire, VariantFeature.NineTails | VariantFeature.FireTail | VariantFeature.Halo, Rarity.Legendary, 1, "#FFF4E8", "#FFFFFF", "#FF6B4A", "Hồ ly 9 đuôi trong truyền thuyết."),
+                    V(0, "Cáo Đỏ", VariantFeature.None, Rarity.Common, 40, null, null, null, "Cáo lửa đỏ tinh ranh; lớn lên thành dạng nào là do bạn chăm và tập."),
+                    V(1, "Cáo Tuyết", VariantFeature.WhiteCoat, Rarity.Uncommon, 14, "#EEF3F8", "#FFFFFF", "#8DC9EB", "Trắng muốt, đuôi to như chiếc khăn quàng."),
+                    V(2, "Cáo Sa Mạc", VariantFeature.None, Rarity.Uncommon, 14, "#E8C79A", "#FFF3DE", "#B07A47", "Tai to như 2 chiếc lá, nghe được cả tiếng sâu bò."),
+                    V(3, "Cáo Bạc", VariantFeature.None, Rarity.Rare, 8, "#7C7F88", "#D9DCE2", "#2F3238", "Lông xám bạc ánh kim, chóp đuôi trắng."),
+                    V(4, "Cáo Đen", VariantFeature.None, Rarity.Rare, 8, "#2F2B30", "#4D4850", "#E8E2D8", "Đen tuyền, chóp đuôi trắng như ngọn nến."),
+                    V(5, "Cửu Vĩ Hồ", VariantFeature.NineTails | VariantFeature.Halo, Rarity.Legendary, 1, "#FFF4E8", "#FFFFFF", "#FF6B4A", "Hồ ly 9 đuôi trong truyền thuyết.", bloodline: "Cửu Vĩ"),
                 },
             };
 
@@ -184,12 +187,12 @@ namespace PawFit.Pet
                 Blurb = "Nhảy cao, ở trên không lâu; đạp từ trên xuống cực mạnh.",
                 Variants = new[]
                 {
-                    V(0, "Thỏ Bông", AdultForm.None, VariantFeature.None, Rarity.Common, 40, null, null, null, "Cục bông biết nhảy, lớn lên theo cách bạn tập."),
-                    V(1, "Thỏ Lửa", AdultForm.Fire, VariantFeature.EmberMarks, Rarity.Uncommon, 14, "#F49A6A", "#FFE6D3", "#FF7043", "Chóp tai như than hồng."),
-                    V(2, "Thỏ Tuyết", AdultForm.Water, VariantFeature.FrostCoat, Rarity.Uncommon, 14, "#E6F2FA", "#FFFFFF", "#7EC8E3", "Lông mịn như tuyết, mắt xanh nước."),
-                    V(3, "Thỏ Kỳ Lân", AdultForm.Light, VariantFeature.UnicornHorn | VariantFeature.StarGlow, Rarity.Epic, 4, "#FFF7FB", "#FFFFFF", "#F7B6E0", "1 sừng kỳ lân lấp lánh giữa trán."),
-                    V(4, "Thỏ Trăng", AdultForm.Shadow, VariantFeature.GlowEyes | VariantFeature.StarGlow, Rarity.Rare, 8, "#3B3A56", "#6C6A8E", "#FFE38A", "Thỏ ngọc cung trăng, lông màu đêm."),
-                    V(5, "Thỏ Thép", AdultForm.Steel, VariantFeature.MetalPlates, Rarity.Rare, 8, "#A7AFB8", "#DDE2E7", "#5C6672", "Tai thép, đá hậu như búa."),
+                    V(0, "Thỏ Bông", VariantFeature.None, Rarity.Common, 40, null, null, null, "Cục bông biết nhảy; lớn lên thành dạng nào là do bạn chăm và tập."),
+                    V(1, "Thỏ Nâu", VariantFeature.None, Rarity.Uncommon, 14, "#B98A63", "#F2E2CF", "#6E4A33", "Lông nâu như đất rừng, nhảy cực xa."),
+                    V(2, "Thỏ Tai Cụp", VariantFeature.None, Rarity.Uncommon, 14, "#EEDCC0", "#FFFFFF", "#B98A63", "2 tai cụp xuống như chiếc mũ len."),
+                    V(3, "Thỏ Đốm", VariantFeature.None, Rarity.Rare, 8, "#F6F2EE", "#FFFFFF", "#3A3438", "Trắng đốm đen như bò sữa tí hon."),
+                    V(4, "Thỏ Xám", VariantFeature.None, Rarity.Rare, 8, "#A9A6AE", "#E9E7EC", "#5C5962", "Xám tro mềm mượt, mắt đen láy."),
+                    V(5, "Thỏ Kỳ Lân", VariantFeature.UnicornHorn, Rarity.Epic, 4, "#FFF7FB", "#FFFFFF", "#F7B6E0", "1 sừng kỳ lân lấp lánh giữa trán.", bloodline: "Kỳ Lân"),
                 },
             };
 
@@ -206,12 +209,12 @@ namespace PawFit.Pet
                 Blurb = "Trâu bò: máu dày, đứng dậy đập cả người xuống làm choáng.",
                 Variants = new[]
                 {
-                    V(0, "Gấu Nâu", AdultForm.None, VariantFeature.None, Rarity.Uncommon, 30, null, null, null, "Gấu con mũm mĩm, lớn lên theo cách bạn tập."),
-                    V(1, "Gấu Trúc", AdultForm.Light, VariantFeature.Panda, Rarity.Rare, 10, "#F5F3EF", "#FFFFFF", "#262326", "Hiền khô, ăn tre cả ngày."),
-                    V(2, "Gấu Lửa", AdultForm.Fire, VariantFeature.FlameMane | VariantFeature.EmberMarks, Rarity.Rare, 10, "#9B3E22", "#F2B47A", "#FF8A3D", "Bờm lửa trên vai."),
-                    V(3, "Gấu Bắc Cực", AdultForm.Water, VariantFeature.WhiteCoat | VariantFeature.FrostCoat, Rarity.Rare, 10, "#F3F6F8", "#FFFFFF", "#7CC6E8", "Trắng tinh, bơi giỏi."),
-                    V(4, "Gấu Giáp Thép", AdultForm.Steel, VariantFeature.MetalPlates | VariantFeature.MetalClaws, Rarity.Rare, 10, "#6E6258", "#B8ADA2", "#56606B", "Giáp thép dày cộp trên lưng."),
-                    V(5, "Gấu Bóng Đêm", AdultForm.Shadow, VariantFeature.ShadowWisps | VariantFeature.GlowEyes, Rarity.Epic, 5, "#232026", "#4B4552", "#C77DFF", "Gấu đen khổng lồ trong đêm."),
+                    V(0, "Gấu Nâu", VariantFeature.None, Rarity.Uncommon, 30, null, null, null, "Gấu con mũm mĩm; lớn lên thành dạng nào là do bạn chăm và tập."),
+                    V(1, "Gấu Trúc", VariantFeature.Panda, Rarity.Rare, 10, "#F5F3EF", "#FFFFFF", "#262326", "Hiền khô, ăn tre cả ngày.", bloodline: "Gấu Trúc"),
+                    V(2, "Gấu Ngựa", VariantFeature.None, Rarity.Rare, 10, "#2B2628", "#F2E6C8", "#C9B48A", "Lông đen, ngực có vầng trăng khuyết màu kem."),
+                    V(3, "Gấu Trắng", VariantFeature.WhiteCoat, Rarity.Rare, 10, "#F3F6F8", "#FFFFFF", "#7CC6E8", "Trắng tinh như tuyết."),
+                    V(4, "Gấu Mật", VariantFeature.None, Rarity.Rare, 10, "#C98A3E", "#F6DDB0", "#6E4A23", "Lông màu mật ong, mũi thính tìm tổ ong giỏi."),
+                    V(5, "Gấu Xám Khổng Lồ", VariantFeature.None, Rarity.Epic, 5, "#7A6A5E", "#CDBFB2", "#3E342E", "Gấu xám to gấp rưỡi bạn bè cùng tuổi."),
                 },
             };
 
@@ -228,12 +231,12 @@ namespace PawFit.Pet
                 Blurb = "Mổ 2 phát liền, đá cựa đau điếng; vỗ cánh nhảy lâu.",
                 Variants = new[]
                 {
-                    V(0, "Gà Ta", AdultForm.None, VariantFeature.None, Rarity.Common, 40, null, null, null, "Gà vườn chăm chỉ, lớn lên theo cách bạn tập."),
-                    V(1, "Gà Chọi Lửa", AdultForm.Fire, VariantFeature.FlameMane | VariantFeature.FireTail, Rarity.Uncommon, 14, "#D2452B", "#F3A65A", "#FFD24A", "Mào và đuôi bốc lửa, máu chiến."),
-                    V(2, "Gà Phượng", AdultForm.Light, VariantFeature.Phoenix | VariantFeature.Halo, Rarity.Epic, 4, "#FFC94A", "#FFF0C2", "#FF5A36", "Lông đuôi dài như phượng hoàng."),
-                    V(3, "Gà Ác", AdultForm.Shadow, VariantFeature.Silkie | VariantFeature.GlowEyes, Rarity.Rare, 8, "#2C2A30", "#4A4652", "#6FE3FF", "Lông xù bông đen tuyền."),
-                    V(4, "Gà Cựa Thép", AdultForm.Steel, VariantFeature.MetalClaws, Rarity.Rare, 8, "#C7CCD1", "#EEF1F4", "#59626E", "Cựa thép sáng loáng."),
-                    V(5, "Gà Nước", AdultForm.Water, VariantFeature.WaterFins, Rarity.Uncommon, 14, "#6BB8E8", "#E6F6FF", "#2F7FB8", "Mào như vây cá, thích tắm."),
+                    V(0, "Gà Ta", VariantFeature.None, Rarity.Common, 40, null, null, null, "Gà vườn chăm chỉ; lớn lên thành dạng nào là do bạn chăm và tập."),
+                    V(1, "Gà Chọi", VariantFeature.None, Rarity.Uncommon, 14, "#B5453A", "#E9A65A", "#2B2420", "Gà chọi dáng đứng thẳng, máu chiến."),
+                    V(2, "Gà Phượng Hoàng", VariantFeature.Phoenix, Rarity.Epic, 4, "#FFC94A", "#FFF0C2", "#FF5A36", "Lông đuôi dài thướt tha như phượng hoàng.", bloodline: "Phượng"),
+                    V(3, "Gà Ác", VariantFeature.Silkie, Rarity.Rare, 8, "#2C2A30", "#4A4652", "#6FE3FF", "Lông xù bông đen tuyền.", bloodline: "Gà Ác"),
+                    V(4, "Gà Tre", VariantFeature.None, Rarity.Uncommon, 14, "#D98A3A", "#F6D59A", "#2E5A3A", "Nhỏ xíu mà gáy to nhất xóm."),
+                    V(5, "Gà Đông Tảo", VariantFeature.None, Rarity.Rare, 8, "#E9C88E", "#FFF3D6", "#B5653A", "Chân to như cột nhà, đá 1 phát rất đau."),
                 },
             };
 
@@ -250,12 +253,12 @@ namespace PawFit.Pet
                 Blurb = "Bay lượn khó trúng, rất nhanh nhưng máu mỏng.",
                 Variants = new[]
                 {
-                    V(0, "Chim Sẻ", AdultForm.None, VariantFeature.None, Rarity.Common, 40, null, null, null, "Chim nhỏ líu lo, lớn lên theo cách bạn tập."),
-                    V(1, "Chim Lửa", AdultForm.Fire, VariantFeature.FlameWings, Rarity.Uncommon, 14, "#F2643A", "#FFD2A8", "#FFC247", "Đầu cánh như tàn lửa."),
-                    V(2, "Bói Cá", AdultForm.Water, VariantFeature.WaterFins, Rarity.Uncommon, 14, "#2E9BD6", "#F59B4C", "#FFFFFF", "Xanh biếc, lao xuống nước như tên bắn."),
-                    V(3, "Vàng Anh", AdultForm.Light, VariantFeature.StarGlow, Rarity.Uncommon, 14, "#F7C843", "#FFF1B8", "#2B2B2B", "Vàng rực, hót hay nhất vườn."),
-                    V(4, "Chim Thép", AdultForm.Steel, VariantFeature.MetalPlates, Rarity.Rare, 8, "#93A0AD", "#D5DCE2", "#4B5562", "Lông cánh như lá thép mỏng."),
-                    V(5, "Chim Đêm", AdultForm.Shadow, VariantFeature.ShadowWisps | VariantFeature.GlowEyes, Rarity.Rare, 8, "#2E2C44", "#55507A", "#9AE6FF", "Bay trong đêm không tiếng động."),
+                    V(0, "Chim Sẻ", VariantFeature.None, Rarity.Common, 40, null, null, null, "Chim nhỏ líu lo; lớn lên thành dạng nào là do bạn chăm và tập."),
+                    V(1, "Chim Sâu", VariantFeature.None, Rarity.Uncommon, 14, "#9CC452", "#F4F0C8", "#3B3B3B", "Xanh lá non, nhỏ nhất vườn mà bắt sâu giỏi nhất vườn."),
+                    V(2, "Bói Cá", VariantFeature.None, Rarity.Uncommon, 14, "#2E9BD6", "#F59B4C", "#FFFFFF", "Xanh biếc ngực cam, lao xuống nước như tên bắn."),
+                    V(3, "Vàng Anh", VariantFeature.None, Rarity.Uncommon, 14, "#F7C843", "#FFF1B8", "#2B2B2B", "Vàng rực, hót hay nhất vườn."),
+                    V(4, "Chim Ruồi", VariantFeature.None, Rarity.Rare, 8, "#3FBF9B", "#E9F7F0", "#E0457B", "Lông xanh ánh cầu vồng, vỗ cánh nhanh tới mức đứng yên giữa trời."),
+                    V(5, "Chim Thiên Đường", VariantFeature.Phoenix, Rarity.Epic, 4, "#E8553F", "#FFE3A8", "#3B5BDB", "Lông đuôi dài rực rỡ, múa đẹp nhất rừng.", bloodline: "Thiên Đường"),
                 },
             };
 
@@ -272,16 +275,15 @@ namespace PawFit.Pet
                 Blurb = "Chúa bầu trời: bổ móng từ trên cao cực mạnh, cánh lớn khép lại làm khiên.",
                 Variants = new[]
                 {
-                    V(0, "Đại Bàng Nâu", AdultForm.None, VariantFeature.None, Rarity.Rare, 30, null, "#F4F1EC", "#F2C94C", "Đầu trắng mỏ vàng, lớn lên theo cách bạn tập."),
-                    V(1, "Đại Bàng Lửa", AdultForm.Fire, VariantFeature.FlameWings, Rarity.Rare, 12, "#B8442A", "#FFD9B0", "#FFB238", "Cánh rực lửa như phượng."),
-                    V(2, "Đại Bàng Tuyết", AdultForm.Water, VariantFeature.FrostCoat | VariantFeature.WhiteCoat, Rarity.Rare, 12, "#E9EEF3", "#FFFFFF", "#78B9E3", "Trắng như núi tuyết."),
-                    V(3, "Đại Bàng Sấm", AdultForm.Light, VariantFeature.LightningMarks | VariantFeature.GlowEyes, Rarity.Epic, 6, "#3B4A6B", "#E9F0FF", "#FFE45C", "Vỗ cánh là sấm chớp."),
-                    V(4, "Đại Bàng Thép", AdultForm.Steel, VariantFeature.MetalPlates | VariantFeature.MetalClaws, Rarity.Rare, 10, "#6F7882", "#D3D9DF", "#F2C94C", "Lông cánh như lưỡi dao thép."),
+                    V(0, "Đại Bàng Nâu", VariantFeature.None, Rarity.Rare, 30, null, "#F4F1EC", "#F2C94C", "Đầu trắng mỏ vàng; lớn lên thành dạng nào là do bạn chăm và tập."),
+                    V(1, "Đại Bàng Đầu Trắng", VariantFeature.None, Rarity.Rare, 12, "#4A3424", "#FFFFFF", "#F2C94C", "Thân nâu sẫm, đầu trắng tinh."),
+                    V(2, "Đại Bàng Vàng", VariantFeature.None, Rarity.Rare, 12, "#A8763E", "#F2DDB0", "#F2C94C", "Lông vàng nâu óng ả dưới nắng."),
+                    V(3, "Đại Bàng Đen", VariantFeature.None, Rarity.Epic, 6, "#2F2A2C", "#5A5254", "#F2C94C", "Đen tuyền, sải cánh rộng nhất."),
+                    V(4, "Diều Hâu", VariantFeature.None, Rarity.Rare, 10, "#9C7A5A", "#F2E6D6", "#E8B04A", "Nhỏ hơn mà nhanh hơn, mắt tinh nhất trời."),
                     new SpeciesVariant
                     {
-                        Index = 5, Name = "Tam Đầu Ưng", Element = AdultForm.Shadow,
-                        Features = VariantFeature.ThreeHeads | VariantFeature.ShadowWisps | VariantFeature.GlowEyes, Rarity = Rarity.Legendary, Weight = 2,
-                        Main = "#2F2838", Second = "#E8E2F0", Accent = "#FF4D6D", Blurb = "Đại bàng 3 đầu huyền thoại: mỗi lần mổ là 3 nhát.",
+                        Index = 5, Name = "Tam Đầu Ưng", Features = VariantFeature.ThreeHeads, Rarity = Rarity.Legendary, Weight = 2,
+                        Main = "#5A4636", Second = "#F2EEE8", Accent = "#F2C94C", Blurb = "Đại bàng 3 đầu huyền thoại: mỗi lần mổ là 3 nhát.", Bloodline = "Tam Đầu",
                         Combat = new CombatTraits { QuickHits = 3, QuickTotal = 1.08f, DiveMul = 1.2f, FlyEvade = 0.06f, QuickDotChance = 0.1f, Dot = DotKind.Bleed, DotPerSecond = 0.25f, DotSeconds = 2f },
                     },
                 },
@@ -300,17 +302,17 @@ namespace PawFit.Pet
                 Blurb = "Nanh có nọc độc (mất máu dần), siết chặt làm đối thủ choáng.",
                 Variants = new[]
                 {
-                    V(0, "Rắn Lục", AdultForm.None, VariantFeature.None, Rarity.Uncommon, 30, null, null, null, "Rắn nhỏ hiền lành, lớn lên theo cách bạn tập."),
-                    V(1, "Hổ Mang Lửa", AdultForm.Fire, VariantFeature.CobraHood | VariantFeature.EmberMarks, Rarity.Rare, 10, "#C9472B", "#F6C38A", "#FFD24A", "Bành mang rực lửa."),
-                    V(2, "Rắn Nước", AdultForm.Water, VariantFeature.WaterFins, Rarity.Uncommon, 14, "#2F8FB8", "#BDE7F5", "#E8FBFF", "Bơi lặn như cá."),
-                    V(3, "Rắn Vàng", AdultForm.Light, VariantFeature.StarGlow, Rarity.Rare, 10, "#E8B93E", "#FFF0B8", "#FFFFFF", "Vảy vàng như kim loại quý."),
+                    V(0, "Rắn Lục", VariantFeature.None, Rarity.Uncommon, 30, null, null, null, "Rắn nhỏ hiền lành; lớn lên thành dạng nào là do bạn chăm và tập."),
                     new SpeciesVariant
                     {
-                        Index = 4, Name = "Rắn Độc Tím", Element = AdultForm.Shadow, Features = VariantFeature.GlowEyes | VariantFeature.ShadowWisps,
-                        Rarity = Rarity.Rare, Weight = 10, Main = "#5B3A7A", Second = "#C49BE8", Accent = "#7CFF6B", Blurb = "Nọc độc cực mạnh: cắn là ngấm độc.",
+                        Index = 1, Name = "Rắn Cạp Nia", Features = VariantFeature.None, Rarity = Rarity.Rare, Weight = 10,
+                        Main = "#2B2B30", Second = "#F2F2F2", Accent = "#F2F2F2", Blurb = "Khoang đen trắng xen kẽ, nọc cực mạnh: cắn là ngấm độc.",
                         Combat = new CombatTraits { QuickDotChance = 0.55f, Dot = DotKind.Poison, DotPerSecond = 0.24f, DotSeconds = 3f, HeavyStunChance = 0.2f, StunSeconds = 0.7f, GuardTaken = 0.95f },
                     },
-                    V(5, "Mãng Xà Hai Đầu", AdultForm.Steel, VariantFeature.TwinHeads | VariantFeature.MetalPlates, Rarity.Epic, 3, "#3F5A3A", "#C8D6A8", "#E8E8E8", "2 đầu cùng táp, vảy cứng như thép."),
+                    V(2, "Rắn Hổ Mang", VariantFeature.CobraHood, Rarity.Rare, 10, "#8A6A3E", "#E8D7A8", "#2E2420", "Bành mang dựng đứng, phì 1 tiếng ai cũng sợ.", bloodline: "Hổ Mang"),
+                    V(3, "Rắn Sọc Dưa", VariantFeature.None, Rarity.Uncommon, 14, "#7FAF4A", "#E6E8A8", "#3E5A2A", "Sọc dọc như vỏ dưa, trườn nhanh nhất họ."),
+                    V(4, "Rắn San Hô", VariantFeature.None, Rarity.Rare, 8, "#D9442B", "#F2D04A", "#1F1B1E", "Khoang đỏ vàng đen rực rỡ như san hô."),
+                    V(5, "Mãng Xà Hai Đầu", VariantFeature.TwinHeads, Rarity.Epic, 3, "#3F5A3A", "#C8D6A8", "#E8E8E8", "2 đầu cùng táp, không bao giờ ngủ cả 2 đầu 1 lúc.", bloodline: "Song Đầu"),
                 },
             };
 
@@ -327,12 +329,12 @@ namespace PawFit.Pet
                 Blurb = "Thủ cực chắc: rụt vào mai chặn gần hết đòn và dội lại 1 phần.",
                 Variants = new[]
                 {
-                    V(0, "Rùa Xanh", AdultForm.None, VariantFeature.None, Rarity.Uncommon, 30, null, null, null, "Chậm mà chắc, lớn lên theo cách bạn tập."),
-                    V(1, "Rùa Núi Lửa", AdultForm.Fire, VariantFeature.LavaShell, Rarity.Rare, 10, "#5A4A42", "#F2A65A", "#FF5A1F", "Mai nham thạch nứt đỏ."),
-                    V(2, "Rùa Biển", AdultForm.Water, VariantFeature.WaterFins, Rarity.Uncommon, 14, "#3F8C8C", "#CFEDE6", "#7FD6E6", "Chân như mái chèo."),
-                    V(3, "Rùa Pha Lê", AdultForm.Light, VariantFeature.CrystalShell | VariantFeature.StarGlow, Rarity.Epic, 5, "#BFE6E2", "#F4FFFD", "#9BE7FF", "Mai pha lê trong veo phát sáng."),
-                    V(4, "Rùa Thép", AdultForm.Steel, VariantFeature.MetalPlates, Rarity.Rare, 10, "#6B747D", "#C6CCD2", "#3F4852", "Mai thép đinh tán."),
-                    V(5, "Rùa Bóng", AdultForm.Shadow, VariantFeature.ShadowWisps, Rarity.Rare, 8, "#2F3A36", "#5E6E66", "#8AFFC1", "Mai đen có rêu phát sáng."),
+                    V(0, "Rùa Xanh", VariantFeature.None, Rarity.Uncommon, 30, null, null, null, "Chậm mà chắc; lớn lên thành dạng nào là do bạn chăm và tập."),
+                    V(1, "Rùa Vàng", VariantFeature.None, Rarity.Rare, 10, "#C9A43E", "#F6E7B0", "#6E5A23", "Mai vàng óng, nhìn là thấy may mắn."),
+                    V(2, "Rùa Biển", VariantFeature.WaterFins, Rarity.Uncommon, 14, "#3F8C8C", "#CFEDE6", "#7FD6E6", "Chân như mái chèo, bơi giỏi hơn bò."),
+                    V(3, "Rùa Thần", VariantFeature.Halo, Rarity.Epic, 5, "#5E7A4A", "#E8E2B8", "#E8C24A", "Rùa già nghìn tuổi trong truyện cổ, mai có vân như chữ cổ.", bloodline: "Rùa Thần"),
+                    V(4, "Rùa Gai", VariantFeature.None, Rarity.Rare, 10, "#6B5A42", "#D8C8A8", "#3E3426", "Mai đầy gai nhọn, ai cắn là đau răng."),
+                    V(5, "Rùa Đá", VariantFeature.None, Rarity.Rare, 8, "#7A7E80", "#C8CCCE", "#4A4E50", "Mai xám như đá cuội, nằm im ai cũng tưởng hòn đá."),
                 },
             };
 
@@ -345,27 +347,27 @@ namespace PawFit.Pet
                 QuickName = "Cắn", HeavyName = "Quất đuôi", DiveName = "Bổ vuốt",
                 Defense = DefenseStyle.HideArmor, Eat = EatStyle.Gulp, Voice = PetVoice.DragonRoar,
                 Idles = new[] { IdleAct.SmokePuff, IdleAct.SpreadWings, IdleAct.TailSweep, IdleAct.Stretch },
-                Palette = new[] { "#D2402C", "#2F86C8", "#F3C13A" },
+                Palette = new[] { "#4E9A6A", "#3F8C8C", "#7A9A4E", "#5C8A9E" },
                 Blurb = "Huyền thoại cực hiếm: phun chiêu hệ bằng miệng, quất đuôi, bay bổ vuốt.",
                 Variants = new[]
                 {
-                    V(0, "Rồng Lửa", AdultForm.Fire, VariantFeature.FlameWings | VariantFeature.FireTail, Rarity.Legendary, 20, "#D2402C", "#FFC98A", "#FFD24A", "Phun lửa thiêu rụi mọi thứ."),
-                    V(1, "Rồng Nước", AdultForm.Water, VariantFeature.WaterFins | VariantFeature.Whiskers, Rarity.Legendary, 20, "#2F86C8", "#BFE9FF", "#E8FBFF", "Rồng phương Đông, gọi mưa."),
-                    V(2, "Rồng Vàng", AdultForm.Light, VariantFeature.Halo | VariantFeature.StarGlow | VariantFeature.Whiskers, Rarity.Legendary, 12, "#F3C13A", "#FFF3C2", "#C0392B", "Rồng vàng hoàng gia, vảy sáng như nắng."),
-                    V(3, "Rồng Thép", AdultForm.Steel, VariantFeature.MetalPlates | VariantFeature.MetalClaws, Rarity.Legendary, 16, "#7B8794", "#D7DDE3", "#3E4955", "Vảy thép đen bóng, vuốt sắc lẹm."),
-                    V(4, "Rồng Bóng Đêm", AdultForm.Shadow, VariantFeature.ShadowWisps | VariantFeature.GlowEyes, Rarity.Legendary, 16, "#2A2336", "#57476E", "#B266FF", "Cánh như màn đêm, mắt tím rực."),
-                    V(5, "Song Long", AdultForm.Light, VariantFeature.TwinHeads | VariantFeature.Halo, Rarity.Legendary, 4, "#3A6B4A", "#E7D9A8", "#FF6B3D", "Rồng 2 đầu: 1 đầu phun, 1 đầu cắn."),
+                    V(0, "Rồng Con", VariantFeature.None, Rarity.Legendary, 30, null, null, null, "Rồng con mới nở; lớn lên thành dạng nào là do bạn chăm và tập."),
+                    V(1, "Long Phương Đông", VariantFeature.Whiskers, Rarity.Legendary, 16, "#3F9E7A", "#E8F2C8", "#E8C24A", "Thân dài, râu mềm như dải lụa, bay như lướt trên mây.", bloodline: "Phương Đông"),
+                    V(2, "Rồng Ngọc", VariantFeature.None, Rarity.Legendary, 12, "#3FAE8E", "#D6F2E6", "#F2E6A8", "Vảy xanh ngọc trong veo."),
+                    V(3, "Rồng Hồng Ngọc", VariantFeature.None, Rarity.Legendary, 12, "#D9467A", "#FFD6E6", "#FFE6A8", "Vảy đỏ hồng như ngọc ruby."),
+                    V(4, "Rồng Mây", VariantFeature.None, Rarity.Legendary, 10, "#EEF1F6", "#FFFFFF", "#A8C8E8", "Trắng như mây trời, bay lên là lẫn vào mây."),
+                    V(5, "Song Long", VariantFeature.TwinHeads, Rarity.Legendary, 4, "#3A6B4A", "#E7D9A8", "#FF6B3D", "Rồng 2 đầu: 1 đầu phun, 1 đầu cắn.", bloodline: "Song Long"),
                 },
             };
             return list;
         }
 
-        private static SpeciesVariant V(int index, string name, AdultForm element, VariantFeature features, Rarity rarity, int weight,
-                                        string main, string second, string accent, string blurb) =>
+        private static SpeciesVariant V(int index, string name, VariantFeature features, Rarity rarity, int weight,
+                                        string main, string second, string accent, string blurb, string bloodline = null) =>
             new SpeciesVariant
             {
-                Index = index, Name = name, Element = element, Features = features, Rarity = rarity, Weight = weight,
-                Main = main, Second = second, Accent = accent, Blurb = blurb,
+                Index = index, Name = name, Features = features, Rarity = rarity, Weight = weight,
+                Main = main, Second = second, Accent = accent, Blurb = blurb, Bloodline = bloodline,
             };
     }
 }

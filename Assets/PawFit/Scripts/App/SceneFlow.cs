@@ -180,7 +180,7 @@ namespace PawFit.App
         /// <summary>Bé vừa tiến hóa: báo chiêu vừa mở (đang đấu thì để lúc về vườn mới báo).</summary>
         private static void OnEvolved(ServiceLocator services)
         {
-            string text = ElementSkills.UnlockText(BattleSession.KitOf(services.Get<EvolutionService>()));
+            string text = FormSkills.UnlockText(BattleSession.KitOf(services.Get<EvolutionService>()));   // Phase 20: tên dạng + chiêu riêng
             if (string.IsNullOrEmpty(text)) return;
             _unlockToast = text;
             if (!InFight) FlushUnlockToast();

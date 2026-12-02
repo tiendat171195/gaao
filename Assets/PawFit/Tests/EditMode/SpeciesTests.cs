@@ -41,7 +41,16 @@ namespace PawFit.Tests
             }
             Assert.AreEqual(Rarity.Legendary, SpeciesCatalog.Get(Species.Dragon).Rarity, "rồng là loài hiếm");
             Assert.AreEqual(3, SpeciesCatalog.Get(Species.Eagle).Variant(5).Heads, "đại bàng 3 đầu");
-            Assert.IsTrue(SpeciesCatalog.Get(Species.Cat).Variant(1).Has(VariantFeature.FireTail), "mèo đuôi lửa");
+            Assert.IsTrue(SpeciesCatalog.Get(Species.Cat).Variant(1).Has(VariantFeature.Calico), "mèo tam thể");
+            foreach (SpeciesDef d in SpeciesCatalog.All)
+                foreach (SpeciesVariant x in d.Variants)
+                {
+                    const VariantFeature elemental = VariantFeature.FireTail | VariantFeature.FlameMane | VariantFeature.FlameWings | VariantFeature.EmberMarks |
+                                                     VariantFeature.FrostCoat | VariantFeature.StarGlow | VariantFeature.LightningMarks | VariantFeature.ShadowWisps |
+                                                     VariantFeature.GlowEyes | VariantFeature.MetalPlates | VariantFeature.MetalClaws | VariantFeature.LavaShell |
+                                                     VariantFeature.CrystalShell;
+                    Assert.AreEqual(VariantFeature.None, x.Features & elemental, x.Name + ": kiểu lông không mang nét của hệ (hệ do tiến hóa)");
+                }
         }
 
         [Test]
@@ -132,15 +141,55 @@ namespace PawFit.Tests
         }
 
         [Test]
-        public void ElementVariant_GrowsIntoItsElement_PlainFollowsTraining()
+        public void Element_AlwaysFromTraining_NotFromDna()
         {
             var cfg = GameConfig.CreateDefault();
-            var pet = new PetData { Id = "x", Name = "X", Dna = DnaGenerator.Random(new SeededRandom(3), 1, Species.Dragon, 1), Growth = new PetGrowth(),
-                                    Hidden = new HiddenGenes() };
-            pet.Growth.Training.Strength = 90f;   // tập sức mạnh (thường ra Lửa)
-            Assert.AreEqual(AdultForm.Water, EvolutionRules.FormFor(pet, cfg.Evolution), "Rồng Nước lớn lên luôn là hệ Nước");
-            pet.Dna = DnaGenerator.Random(new SeededRandom(3), 1, Species.Cat, 0);
-            Assert.AreEqual(AdultForm.Fire, EvolutionRules.FormFor(pet, cfg.Evolution), "Mèo Nhà: theo hướng tập");
+            foreach (SpeciesDef d in SpeciesCatalog.All)
+                for (int v = 0; v < d.Variants.Length; v++)
+                {
+                    var pet = new PetData { Id = "x", Name = "X", Dna = DnaGenerator.Random(new SeededRandom(3), 1, d.Id, v), Growth = new PetGrowth(),
+                                            Hidden = new HiddenGenes() };
+                    pet.Growth.Training.Strength = 90f;   // tập sức mạnh => Lửa
+                    Assert.AreEqual(AdultForm.Fire, EvolutionRules.FormFor(pet, cfg.Evolution), d.Variants[v].Name + ": tập sức mạnh thành hệ Lửa");
+                    pet.Growth.Training.Strength = 0f;
+                    pet.Growth.Training.Speed = 90f;     // tập tốc độ => Nước
+                    Assert.AreEqual(AdultForm.Water, EvolutionRules.FormFor(pet, cfg.Evolution), d.Variants[v].Name + ": tập tốc độ thành hệ Nước");
+                }
+        }
+
+        [Test]
+        public void Forms_60_UniqueNames_PaletteAndBlurb()
+        {
+            Assert.AreEqual(60, SpeciesForms.All.Count, "12 loài × 5 hệ");
+            var names = new HashSet<string>();
+            foreach (SpeciesForm f in SpeciesForms.All)
+            {
+                Assert.IsTrue(names.Add(f.Name), "trùng tên dạng: " + f.Name);
+                Assert.AreSame(f, SpeciesForms.Get(f.Species, f.Element));
+                StringAssert.StartsWith(SpeciesCatalog.Get(f.Species).Name.Split(' ')[0], f.Name, f.Name + ": tên dạng bắt đầu bằng tên loài");
+                StringAssert.EndsWith(f.Epithet, f.Name);
+                foreach (string hex in new[] { f.Main, f.Second, f.Accent, f.Glow })
+                    StringAssert.IsMatch("^#[0-9A-F]{6}$", hex, f.Name + ": màu #RRGGBB");
+                Assert.IsFalse(string.IsNullOrEmpty(f.Blurb), f.Name + " thiếu giới thiệu");
+                Assert.AreEqual(SpeciesForms.IsShowcase(f.Species), f.Showcase);
+            }
+            Assert.AreEqual("Mèo Hỏa Ngục", SpeciesForms.Get(Species.Cat, AdultForm.Fire).Name);
+            Assert.IsNull(SpeciesForms.Get(Species.Cat, AdultForm.None), "chưa có hệ = chưa có dạng");
+            Assert.AreEqual(5, SpeciesForms.ShowcaseSpecies.Length);
+            CollectionAssert.AreEquivalent(new[] { Species.Cat, Species.Sparrow, Species.Snake, Species.Tiger, Species.Dragon }, SpeciesForms.ShowcaseSpecies);
+        }
+
+        [Test]
+        public void DisplayName_CoatBeforeAdult_FormFromAdult_PlusBloodline()
+        {
+            PetDna cat = DnaGenerator.Random(new SeededRandom(1), 1, Species.Cat, 2);
+            Assert.AreEqual("Mèo Xiêm", SpeciesForms.DisplayName(cat, EvolutionStage.Teen, AdultForm.Water));
+            Assert.AreEqual("Mèo Thủy Nguyệt", SpeciesForms.DisplayName(cat, EvolutionStage.Adult, AdultForm.Water));
+            Assert.AreEqual("Mèo Thủy Nguyệt", SpeciesForms.DisplayName(cat, EvolutionStage.Ultimate, AdultForm.Water));
+            Assert.AreEqual("", SpeciesForms.BloodlineTag(cat));
+            PetDna nine = DnaGenerator.Random(new SeededRandom(1), 1, Species.Fox, 5);
+            Assert.AreEqual("dòng Cửu Vĩ", SpeciesForms.BloodlineTag(nine));
+            Assert.AreEqual(5, SpeciesForms.NamesOf(Species.Dragon).Length);
         }
 
         [Test]
@@ -161,8 +210,7 @@ namespace PawFit.Tests
             var ser = new NewtonsoftSerializer();
             PetDna dna = ser.Deserialize<PetDna>("{\"Gen\":1,\"EyeShape\":2,\"FurHue\":10,\"FurSat\":4,\"FurVal\":5}");
             Assert.AreEqual(Species.Cat, (Species)dna.Species);
-            Assert.AreEqual("Mèo Nhà", SpeciesCatalog.NameOf(dna));
-            Assert.AreEqual(AdultForm.None, SpeciesCatalog.FormOf(dna));
+            Assert.AreEqual("Mèo Mướp", SpeciesCatalog.NameOf(dna));
         }
     }
 }

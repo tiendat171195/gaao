@@ -539,8 +539,11 @@ namespace PawFit.Pet
             return days + " ngày tuổi";
         }
 
+        /// <summary>Kỷ niệm cũ lưu tên hệ ("Lửa"), từ Phase 20 lưu tên dạng ("Mèo Hỏa Ngục").</summary>
         private static string StageText(EvolutionStage s, string form) =>
-            string.IsNullOrEmpty(form) ? s.ToString() : s + " hệ " + form;
+            string.IsNullOrEmpty(form) ? s.ToString() : Array.IndexOf(OldElementNames, form) >= 0 ? s + " hệ " + form : form + " (" + s + ")";
+
+        private static readonly string[] OldElementNames = { "Lửa", "Nước", "Ánh Sáng", "Thép", "Bóng Tối" };
     }
 
     // ---- Sự kiện ----

@@ -195,7 +195,7 @@ namespace PawFit.App
             GUILayout.Label(evo.Stats.ToString(), _small);
             BattleKit kit = BattleSession.KitOf(evo);   // bộ chiêu PvP theo hệ (Phase 11): V / đỡ / Z mở dần theo giai đoạn
             GUILayout.Label("Chiêu " + ElementSkills.ElementName(kit.Element) + (BattleSession.DebugElement.HasValue ? " (ép)" : "") +
-                            ": V " + ElementSkills.SpecialLabel(kit) + " · đỡ " + ElementSkills.GuardLabel(kit) + " · Z " + ElementSkills.UltimateLabel(kit), _small);
+                            ": V " + FormSkills.SpecialLabel(kit) + " · đỡ " + FormSkills.GuardLabel(kit) + " · Z " + FormSkills.UltimateLabel(kit), _small);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("+1 ngày tuổi", _button)) pets.AgeForDebug(1);
             if (GUILayout.Button("Lên giai đoạn", _button))

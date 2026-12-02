@@ -19,7 +19,7 @@ namespace PawFit.Pet
             "#2FB3C2", "#E9B23B", "#58A6E6", "#4B3621", "#4CC38A", "#A66BFF", "#F28C28", "#F06AA8", "#2E6BD8", "#F4C430", "#8FD3C0", "#8A5A3B",
         };
 
-        /// <summary>Dựng bản vẽ. form = dạng Adult hiện tại (biến thể có hệ thì dùng hệ của biến thể).</summary>
+        /// <summary>Dựng bản vẽ. form = dạng Adult (hệ) do tiến hóa quyết định — chỉ có tác dụng từ Adult.</summary>
         public static SpeciesBlueprint Build(PetDna dna, EvolutionStage stage, AdultForm form, BodyShape shape)
         {
             if (dna == null) throw new ArgumentNullException(nameof(dna));
@@ -214,6 +214,9 @@ namespace PawFit.Pet
             // tỉ lệ chung (đã gồm gene + dáng theo chỉ số + giai đoạn)
             private readonly float _headK, _bodyW, _legL, _legT, _tailL, _young, _fierce;
 
+            // Phase 20: dạng Loài × Hệ (từ Adult) — màu + nét riêng của dạng
+            private readonly SpeciesForm _form;
+
             // đầu thứ nhất (vòng hào quang, đỉnh đầu) + 2 khối thân thú 4 chân (hoa văn / giáp bám mặt da)
             private float _hs;
             private Ell _skull, _rear, _chest;
@@ -231,9 +234,11 @@ namespace PawFit.Pet
                 B.Name = v?.Name ?? def.Name;
                 B.Stage = stage;
                 B.Shape = shape;
-                AdultForm element = v != null && v.Element != AdultForm.None ? v.Element : stage >= EvolutionStage.Adult ? form : AdultForm.None;
+                AdultForm element = stage >= EvolutionStage.Adult ? form : AdultForm.None;   // Phase 20: hệ do tiến hóa quyết định
+                _form = SpeciesForms.Get(def.Id, element);
                 B.Element = element;
-                B.Features = (v?.Features ?? VariantFeature.None) | (v != null && v.Element == AdultForm.None && stage >= EvolutionStage.Adult ? FormFeatures(form) : VariantFeature.None);
+                if (_form != null) B.Name = _form.Name;
+                B.Features = (v?.Features ?? VariantFeature.None) | (_form != null ? _form.Features | FormFeatures(element) : VariantFeature.None);
                 B.Heads = v?.Heads ?? 1;
                 B.Scale = def.Size * SizeScale(d.Size) * StageScale(stage);
                 _young = stage == EvolutionStage.Baby ? 1f : stage == EvolutionStage.Child ? 0.6f : stage == EvolutionStage.Teen ? 0.25f : 0f;
@@ -261,12 +266,19 @@ namespace PawFit.Pet
                 if (Has(VariantFeature.Panda)) m = PetColor.Hex("#F5F3EF");
                 string second = _v?.Second ?? PetColor.Lerp(m, PetColor.White, 0.55f + _d.BellyTone * 0.1f).ToHex();
                 string accent = _v?.Accent ?? SpeciesCatalog.AccentColors[_d.Accent % SpeciesCatalog.AccentColors.Length];
+                if (_form != null)   // Phase 20: lớn lên thành dạng nào thì mang màu của dạng đó (giữ 1 chút màu lông lúc bé cho mỗi bé 1 khác)
+                {
+                    m = PetColor.Lerp(PetColor.Hex(_form.Main), m, 0.12f);
+                    second = PetColor.Lerp(PetColor.Hex(_form.Second), PetColor.Hex(second), 0.1f).ToHex();
+                    accent = _form.Accent;
+                }
                 PetColor dark = Has(VariantFeature.Panda) ? PetColor.Hex("#262326") : PetColor.Lerp(m, PetColor.Black, 0.6f);
                 Set(ColorSlot.Main, m.ToHex());
                 Set(ColorSlot.Second, second);
                 Set(ColorSlot.Accent, accent);
                 Set(ColorSlot.Dark, dark.ToHex());
-                Set(ColorSlot.Pattern, _def.Id == Species.Tiger || Has(VariantFeature.WhiteCoat) ? "#2B2420" : PetColor.Lerp(m, PetColor.Black, 0.42f + _d.PatternHue * 0.03f).ToHex());
+                Set(ColorSlot.Pattern, _form != null && _def.Id == Species.Tiger ? _form.Accent
+                                       : _def.Id == Species.Tiger || Has(VariantFeature.WhiteCoat) ? "#2B2420" : PetColor.Lerp(m, PetColor.Black, 0.42f + _d.PatternHue * 0.03f).ToHex());
                 Set(ColorSlot.Eye, EyeHex[_d.EyeColor % EyeHex.Length]);
                 Set(ColorSlot.Pupil, "#1E1A22");
                 Set(ColorSlot.White, "#FFFFFF");
@@ -278,7 +290,7 @@ namespace PawFit.Pet
                 Set(ColorSlot.Comb, element == AdultForm.Fire ? "#FF5A2A" : element == AdultForm.Water ? "#4FB3E8" : "#E23B3B");
                 Set(ColorSlot.Shell, Has(VariantFeature.CrystalShell) ? "#BFF3EE" : Has(VariantFeature.LavaShell) ? "#3E322E" : PetColor.Lerp(m, dark, 0.35f).ToHex());
                 Set(ColorSlot.Membrane, PetColor.Lerp(m, PetColor.Hex(second), 0.55f).ToHex());
-                Set(ColorSlot.Glow, GlowOf(element, accent));
+                Set(ColorSlot.Glow, _form != null ? _form.Glow : GlowOf(element, accent));
                 Set(ColorSlot.Inner, "#F2B3AC");
             }
 

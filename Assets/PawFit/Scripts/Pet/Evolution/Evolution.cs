@@ -238,14 +238,11 @@ namespace PawFit.Pet
             pet.Growth.Form != AdultForm.None ? pet.Growth.Form : FormFor(pet, c);
 
         /// <summary>
-        /// Dạng Adult của bé: biến thể có hệ (Phase 19, vd Mèo Đuôi Lửa, Rồng Nước) lớn lên chắc chắn thành hệ đó;
-        /// biến thể thường thì theo hướng tập như cũ (DecideForm).
+        /// Dạng Adult (hệ) của bé — Phase 20: LUÔN do tiến hóa quyết định (hướng tập trội + mức chăm + tính cách, xem DecideForm), không do DNA.
+        /// Loài + hệ = 1 dạng riêng có tên, dáng, bộ chiêu riêng (<see cref="SpeciesForms"/>), vd mèo tập sức mạnh thành Mèo Hỏa Ngục.
         /// </summary>
-        public static AdultForm FormFor(PetData pet, EvolutionConfig c)
-        {
-            AdultForm fixedForm = SpeciesCatalog.FormOf(pet.Dna);
-            return fixedForm != AdultForm.None ? fixedForm : DecideForm(pet.Growth.Training, pet.Hidden, CareScore(pet.Growth), c);
-        }
+        public static AdultForm FormFor(PetData pet, EvolutionConfig c) =>
+            DecideForm(pet.Growth.Training, pet.Hidden, CareScore(pet.Growth), c);
 
         /// <summary>
         /// Đủ điều kiện Ultimate (G7): ≥ 30 ngày, CareScore ≥ 80, 7 ngày không bệnh, và thuộc đủ 4 chiêu đấu

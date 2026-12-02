@@ -9,19 +9,7 @@ using Random = UnityEngine.Random;
 
 namespace PawFit.Battle.View
 {
-    /// <summary>Kiểu hình của 1 chiêu (chỉ để vẽ) — theo hệ + cấp chiêu của bên ra đòn (Phase 11.2).</summary>
-    public enum SkillLook
-    {
-        Bite, Headbutt, Spin, Dive,
-        Fireball, FireBreath, Meteor, MeteorRain,
-        Bubble, WaterJet, Tsunami, Deluge,
-        Ray, Pillar, Judgement, Heaven,
-        Spikes, Hammer, Fortress, Citadel,
-        Claw, Clones, BlackHole, Abyss,
-
-        /// <summary>Phase 16: chiêu hệ thứ 2 (Teen) — lốc lửa, xoáy nước, lăng kính, khiên xoay, lốc bóng tối; bổ xuống từ trên cao.</summary>
-        FireTornado, WaterVortex, Prism, SpinShield, ShadowTornado, DiveStrike,
-    }
+    // SkillLook (kiểu hình chiêu) nằm ở PawFit.Battle (logic thuần) từ Phase 20: mỗi chiêu Loài × Hệ tự mang kiểu hình riêng.
 
     /// <summary>Đòn chạm vào đâu: trúng người / trúng khiên / bị phản đòn.</summary>
     public enum FxContact { Hit, Blocked, Parried }
@@ -79,7 +67,14 @@ namespace PawFit.Battle.View
                 case SkillLook.WaterVortex:
                 case SkillLook.Prism:
                 case SkillLook.ShadowTornado:
+                case SkillLook.BreathStream:   // Phase 20: chiêu theo loài
+                case SkillLook.Roar:
+                case SkillLook.Gaze:
+                case SkillLook.FeatherVolley:
+                case SkillLook.WingGust:
                     return AttackStyle.Cast;
+                case SkillLook.Aura:
+                    return AttackStyle.Rise;
                 case SkillLook.Meteor:
                 case SkillLook.MeteorRain:
                 case SkillLook.Tsunami:
@@ -188,6 +183,11 @@ namespace PawFit.Battle.View
                 case SkillLook.WaterVortex: return 0.4f;
                 case SkillLook.Prism: return 0.7f;
                 case SkillLook.ShadowTornado: return 0.45f;
+                case SkillLook.BreathStream: return 0.65f;
+                case SkillLook.Roar: return 0.55f;
+                case SkillLook.Gaze: return 0.75f;
+                case SkillLook.FeatherVolley: return 0.45f;
+                case SkillLook.WingGust: return 0.5f;
                 default: return 0.5f;
             }
         }
@@ -344,7 +344,7 @@ namespace PawFit.Battle.View
         public SkillLook Started(int side, MoveKind move, float windup, out AttackStyle style, out float hold, out float release)
         {
             SkillSpec spec = Sim.SpecOf(side, move);
-            SkillLook look = SkillLooks.Of(KitOf(side), move);
+            SkillLook look = spec?.Look ?? SkillLooks.Of(KitOf(side), move);   // Phase 20: chiêu riêng của dạng Loài × Hệ tự mang kiểu hình
             style = SkillLooks.StyleOf(look);
             release = SkillLooks.ReleaseOf(look);
             int hits = spec != null ? Math.Max(1, spec.Hits) : 1;
@@ -1010,9 +1010,15 @@ namespace PawFit.Battle.View
                     return new SpikesAct();
                 case SkillLook.FireBreath:
                 case SkillLook.WaterJet:
+                case SkillLook.BreathStream:
                     return new StreamAct();
                 case SkillLook.Ray:
+                case SkillLook.Gaze:
                     return new RayAct();
+                case SkillLook.FeatherVolley:
+                    return new SpikesAct();
+                case SkillLook.WingGust:
+                    return new TornadoAct();
                 case SkillLook.Pillar:
                 case SkillLook.Judgement:
                 case SkillLook.Heaven:

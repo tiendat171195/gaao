@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using PawFit.Core.Unity;
+using PawFit.Pet;
 using PawFit.Pet.View;
 using UnityEngine;
 
@@ -104,7 +105,7 @@ namespace PawFit.Battle.View
         /// style: lao tới / tung chiêu từ xa (hất tới ở mốc `release` 0..1) / bay lên tụ lực / lướt bóng.
         /// hold: chiêu nhiều đòn (phun lửa, vòi rồng...) giữ dáng phóng thêm bấy nhiêu giây sau đòn đầu.
         /// </summary>
-        public void Attack(MoveKind move, float windup, AttackStyle style = AttackStyle.Dash, float hold = 0f, float release = 0.5f)
+        public void Attack(MoveKind move, float windup, AttackStyle style = AttackStyle.Dash, float hold = 0f, float release = 0.5f, AttackMotion? motion = null)
         {
             _atkMove = move;
             _style = style;
@@ -123,7 +124,7 @@ namespace PawFit.Battle.View
                 _squash = -0.08f;
             }
             if (_avatar is SpeciesAvatar sa)   // Phase 19.5: ra đòn bằng tay chân theo loài (cào, mổ, vỗ cánh, quất đuôi, đá hậu, siết...)
-                sa.PlayAttack(SpeciesAvatar.MotionOf(sa.Species, (int)move), _atkDur, _hold);
+                sa.PlayAttack(motion ?? SpeciesAvatar.MotionOf(sa.Species, (int)move), _atkDur, _hold);   // Phase 20: chiêu riêng của dạng có dáng ra chiêu riêng
             else if (move == MoveKind.Ultimate || style == AttackStyle.Cast) _avatar?.PlayCry();   // há miệng phun / gầm lên
         }
 

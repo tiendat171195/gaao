@@ -109,13 +109,14 @@ namespace PawFit.Battle
                         break;
                     default:
                     {
-                        SkillSpec spec = ElementSkills.SlotSpec(kit, slot);
+                        SkillSpec spec = FormSkills.SlotSpec(kit, slot);   // Phase 20: chiêu riêng của dạng Loài × Hệ
                         e.Unlocked = spec != null;
-                        if (spec == null) spec = Preview(kit.Element, slot, cfg);
+                        if (spec == null) spec = Preview(kit, slot, cfg);
                         e.Shape = SkillGestures.Drawn(kit.Element, slot);
                         e.Name = spec.Name;
                         e.How = "vẽ " + ShapeBook.Name(e.Shape);
-                        e.Effect = ElementSkills.Describe(spec) + (m == MoveKind.Ultimate ? "; cần đầy Nộ" : "");
+                        e.Effect = (string.IsNullOrEmpty(spec.Story) ? "" : spec.Story + " — ") + ElementSkills.Describe(spec) +
+                                   (m == MoveKind.Ultimate ? "; cần đầy Nộ" : "");
                         if (!e.Unlocked) e.UnlockAt = StageName(UnlockStage(slot));
                         if (e.Learned) e.Stars = Math.Max(1, Math.Min(3, stars?.Invoke((int)m) ?? 1));
                         break;
@@ -126,21 +127,15 @@ namespace PawFit.Battle
             return list;
         }
 
-        /// <summary>Chiêu của ô `slot` khi bé chưa lớn tới (để sổ ghi trước tên + tác dụng).</summary>
-        private static SkillSpec Preview(BattleElement e, int slot, BattleConfig cfg)
+        /// <summary>Chiêu của ô `slot` khi bé chưa lớn tới (để sổ ghi trước tên + tác dụng) — theo đúng dạng Loài × Hệ (Phase 20).</summary>
+        private static SkillSpec Preview(BattleKit kit, int slot, BattleConfig cfg)
         {
-            if (e == BattleElement.None)
+            if (kit.Element == BattleElement.None)
                 return new SkillSpec
                 {
                     Name = slot == 3 ? "Tuyệt chiêu" : "Chiêu riêng", Windup = cfg.WindupSeconds[slot == 3 ? 3 : 2], Power = cfg.MoveMultiplier[slot == 3 ? 3 : 2],
                 };
-            switch (slot)
-            {
-                case 0: return ElementSkills.Special(e, 1);
-                case 1: return ElementSkills.Special2(e);
-                case 2: return ElementSkills.Special(e, 2);
-                default: return ElementSkills.Ultimate(e, 1);
-            }
+            return FormSkills.PreviewSpec(kit, slot);
         }
 
         /// <summary>4 đòn có tên (combo): nối đúng thứ tự thì đòn cuối mạnh hơn hẳn + chữ to trên màn.</summary>
