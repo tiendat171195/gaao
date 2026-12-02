@@ -272,6 +272,21 @@ namespace PawFit.Pet
                     p.HeadPitch += 32f * bell + MathF.Sin(t * 50f) * 3f * bell;
                     p.NeckReach += 0.3f * bell;
                     break;
+                case IdleAct.ClawTree:   // chồm lên thân cây, 2 chân trước cào so le từ trên xuống
+                {
+                    float rear = Hold(t, 0.15f, 0.85f);
+                    float a = MathF.Sin(t * 22f), b2 = MathF.Sin(t * 22f + Pi);
+                    p.Rear += 0.85f * rear;
+                    p.LiftFL = Math.Max(p.LiftFL, rear);
+                    p.LiftFR = Math.Max(p.LiftFR, rear);
+                    p.PawFL += new Vector3(0.04f, 0.55f + 0.25f * a, 0.5f) * L * rear;
+                    p.PawFR += new Vector3(-0.04f, 0.55f + 0.25f * b2, 0.5f) * L * rear;
+                    p.HeadPitch -= 12f * rear;
+                    p.EarBack += 0.3f * rear;
+                    p.TailLift += 16f * rear;
+                    p.TailWag += 0.6f * rear;
+                    break;
+                }
                 case IdleAct.Howl:
                 case IdleAct.Crow:
                     CryPose(bell, ref p);

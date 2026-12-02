@@ -233,6 +233,14 @@ namespace PawFit.Pet
                     p.HeadPitch -= 16f * hold;
                     p.Jaw += 16f * Bell(Clamp01((t - 0.3f) / 0.4f));
                     break;
+                case IdleAct.Sunbathe:   // phơi nắng: nằm xuống, dang cánh đón nắng, ngẩng mặt lên trời
+                    p.Lie += hold;
+                    p.Wing = Math.Max(p.Wing, 0.85f * hold);
+                    p.Flap -= 12f * hold;
+                    p.HeadPitch -= 18f * hold;
+                    p.NeckRaise += 0.2f * hold;
+                    p.TailCurl += 0.4f * hold;
+                    break;
                 case IdleAct.TailSweep:   // quét đuôi rộng sát đất
                     p.TailSwing += MathF.Sin(t * Tau * 1.5f) * 50f * hold;
                     p.TailLift -= 10f * hold;

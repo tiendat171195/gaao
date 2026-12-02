@@ -38,6 +38,7 @@ namespace PawFit.Garden.View
         private ToyPlayground _toys;
         private PlayService _play;
         private DecorLife _decor;
+        private GardenHabits _habits;
         private DayNightView _dayNight;
         private Bloom _bloom;
         private BondService _bond;
@@ -71,6 +72,9 @@ namespace PawFit.Garden.View
 
         /// <summary>Đời sống của bé (Phase 13): thời tiết, mong muốn, bé nói chuyện. null nếu App không đăng ký các service đó.</summary>
         public GardenLife Life => _life;
+
+        /// <summary>Tập tính vườn theo loài + bé tự khoe kỹ năng (Phase 20.5) — bảng DEV gọi thử được.</summary>
+        public GardenHabits Habits => _habits;
 
         /// <summary>Chạm hình nộm ở sân tập (App mở màn đấu). Tham số = mức 0..2.</summary>
         public Action<int> DummyTapped { get; set; }
@@ -112,6 +116,7 @@ namespace PawFit.Garden.View
             if (_bloom != null) _bloom.intensity.value = paused ? FightBloom : GardenBloom;   // màn đấu / săn quái dùng chung hậu kỳ
             if (_farm != null) _farm.Paused = paused;
             if (_life != null) _life.Paused = paused;   // mưa / cầu vồng / bong bóng không theo vào màn đấu
+            if (_habits != null) _habits.Paused = paused;   // vào màn đấu: thôi tập tính đang dở
             if (_photos != null) _photos.Paused = paused;
             Sfx.Ambience(!paused);
             if (!paused) Sfx.Music(MusicId.Garden);
@@ -238,6 +243,8 @@ namespace PawFit.Garden.View
 
             // đời sống của bé (Phase 13): thời tiết, mong muốn, bé nói chuyện, lội vũng nước
             _life = GardenLife.Create(transform, s, () => Pet, _dayNight);
+            // tập tính vườn theo loài + bé tự khoe kỹ năng (Phase 20.5): mèo đuổi bướm, chim bay quanh cây, rắn phơi nắng, rồng bay lượn...
+            _habits = GardenHabits.Create(transform, s, () => Pet, () => _life != null ? _life.Talk : null, _layout);
 
             _subs.Add(bus.Subscribe<PetDied>(e => StartCoroutine(Farewell(e))));
             _subs.Add(bus.Subscribe<PetCreated>(OnPetCreated));

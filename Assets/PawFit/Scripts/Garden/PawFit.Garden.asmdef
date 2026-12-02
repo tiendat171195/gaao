@@ -1,7 +1,11 @@
 {
     "name": "PawFit.Garden",
     "rootNamespace": "PawFit.Garden",
-    "references": ["PawFit.Core", "PawFit.Pet"],
+    "references": [
+        "PawFit.Core",
+        "PawFit.Pet",
+        "PawFit.Battle"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

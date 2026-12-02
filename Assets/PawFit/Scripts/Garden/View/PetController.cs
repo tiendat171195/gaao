@@ -199,6 +199,7 @@ namespace PawFit.Garden.View
             {
                 _agent.isStopped = false;
                 float baseSpeed = _brain.Activity == PetActivity.Led ? _cfg.LeadSpeed : (_brain.Run ? _cfg.RunSpeed : _cfg.WalkSpeed);
+                if (_brain.Activity == PetActivity.Habit) baseSpeed *= _habitSpeed;   // Phase 20.5: rình mồi đi chậm
                 _agent.speed = baseSpeed * _brain.SpeedFactor;   // mệt / ốm đi chậm
                 NVec2 t = _brain.Target;
                 if (float.IsNaN(_sentTarget.X) || NVec2.Distance(t, _sentTarget) > 0.05f)
@@ -218,6 +219,13 @@ namespace PawFit.Garden.View
                 FaceTowards(_cam != null ? _cam.transform.position : transform.position);
             UpdatePetting(dt);
             if (_brain.Activity == PetActivity.Training) FaceTowards(_trainPoint);
+            if (_brain.Activity == PetActivity.Habit && _faceGoal.HasValue && !_brain.IsMoving) FaceTowards(_faceGoal.Value);
+            if (_brain.Activity != PetActivity.Habit && (HabitPerch.HasValue || _faceGoal.HasValue))   // bị gọi giữa chừng: thôi đậu / thôi quay
+            {
+                HabitPerch = null;
+                _faceGoal = null;
+                _habitSpeed = 1f;
+            }
             if (_brain.Activity != _lastActivity)
             {
                 if (_lastActivity == PetActivity.Sleeping)   // vừa ngủ dậy: vươn vai + ngáp
@@ -272,7 +280,13 @@ namespace PawFit.Garden.View
             else if (a != PetActivity.Petted && a != PetActivity.Reacting) _perched = false;   // được vuốt / chạm trên ghế: vẫn ngồi đó
             Vector3 local = Vector3.zero;
             _perchWorld = Vector3.zero;
-            if (_perched && _benchSeat.HasValue)
+            if (HabitPerch.HasValue && a == PetActivity.Habit && !_dead)   // Phase 20.5: chim đậu cành cây
+            {
+                local = transform.InverseTransformPoint(HabitPerch.Value);
+                if (local.magnitude > 4f) local = local.normalized * 4f;
+                else _perchWorld = HabitPerch.Value - transform.position;
+            }
+            else if (_perched && _benchSeat.HasValue)
             {
                 if (a == PetActivity.Resting) FaceTowards(transform.position + _benchFront);
                 local = transform.InverseTransformPoint(_benchSeat.Value);
@@ -612,6 +626,54 @@ namespace PawFit.Garden.View
         {
             _brain.BallPosition = ballRest;
             _brain.WantsSelfPlay = wantsSelfPlay;
+        }
+
+        // ------------------------------------------------------------------ Phase 20.5: tập tính vườn theo loài
+
+        private float _habitSpeed = 1f;
+        private Vector3? _faceGoal;
+
+        /// <summary>Luật tập tính (HabitService) — bé rảnh tự quyết việc thì hỏi.</summary>
+        public void SetWantsHabit(Func<double, HabitPlan> wants) => _brain.WantsHabit = wants;
+
+        /// <summary>Tập tính đang làm (null = không).</summary>
+        public HabitPlan Habit => _brain.Activity == PetActivity.Habit ? _brain.Habit : null;
+
+        /// <summary>Bảng DEV: làm tập tính / khoe kỹ năng ngay.</summary>
+        public bool BeginHabit(HabitPlan plan) => !_dead && plan != null && _brain.BeginHabit(plan, transform.position.ToGround());
+
+        /// <summary>Trong lúc làm tập tính: đi / chạy tới điểm này, tốc độ nhân `speed` (rình mồi đi chậm).</summary>
+        public void HabitMove(Vector3 ground, bool run, float speed = 1f)
+        {
+            _habitSpeed = Mathf.Clamp(speed, 0.2f, 2f);
+            _faceGoal = null;
+            _brain.HabitMove(ground.ToGround(), run);
+        }
+
+        /// <summary>Trong lúc làm tập tính: đứng lại (quay mặt về `face` nếu có).</summary>
+        public void HabitHold(Vector3? face = null)
+        {
+            _brain.HabitHold();
+            _faceGoal = face;
+        }
+
+        public void EndHabit()
+        {
+            _faceGoal = null;
+            HabitPerch = null;
+            _habitSpeed = 1f;
+            _brain.EndHabit();
+        }
+
+        /// <summary>Tập tính đậu lên cao (chim đậu cành): điểm thế giới hình bé ngồi lên (bé vẫn đứng dưới gốc trên NavMesh). null = thôi.</summary>
+        public Vector3? HabitPerch { get; set; }
+
+        /// <summary>Khoảng cách mặt đất tới điểm (bỏ độ cao).</summary>
+        public float GroundDistance(Vector3 point)
+        {
+            Vector3 d = point - transform.position;
+            d.y = 0f;
+            return d.magnitude;
         }
     }
 }

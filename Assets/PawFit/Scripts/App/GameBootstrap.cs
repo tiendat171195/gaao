@@ -221,6 +221,17 @@ namespace PawFit.App
             };
             Services.Register(_brain);
             Services.Register<IPlanSource>(_brain);   // màn đấu xin chiến thuật bé tự đánh qua interface này
+            // Phase 20.5: tập tính vườn theo loài + bé tự khoe kỹ năng của dạng Loài × Hệ (theo tính nết bộ não, giờ, trời)
+            Services.Register(new HabitService(_pets)
+            {
+                Kit = () => PawFit.Battle.BattleSession.KitOf(evo),
+                Hour = () =>
+                {
+                    DateTime local = time.UtcNow.ToLocalTime();
+                    return local.Hour + local.Minute / 60f;
+                },
+                Rainy = () => weather.Now.Raining,
+            });
             // Điều bé mong nhất hôm nay (Phase 14.5): mỗi sáng bé tự chọn trong những việc làm được hôm nay (có AI thì AI chọn + nói
             // vì sao), luật thực hiện: mong muốn đầu tiên trong ngày là nó, bé hay đòi nó hơn; mong chơi bóng thì bé hay tự đẩy bóng chơi.
             _brain.IntentOptions = () => wishes.DayOptions();

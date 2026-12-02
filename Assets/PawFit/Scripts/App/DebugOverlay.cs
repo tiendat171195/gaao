@@ -614,8 +614,31 @@ namespace PawFit.App
                 SpeciesAvatar.UseExternalModels = !SpeciesAvatar.UseExternalModels;
                 Rebuild(pc, pets);
             }
+            if (GUILayout.Button(SpeciesAvatar.UseSculpt ? "Thân da liền: BẬT" : "Thân da liền: TẮT", _button))   // Phase 20: so với model ghép khối
+            {
+                SpeciesAvatar.UseSculpt = !SpeciesAvatar.UseSculpt;
+                Rebuild(pc, pets);
+            }
+            GUILayout.EndHorizontal();
+
+            // Phase 20.5: tập tính vườn theo loài + khoe kỹ năng (bé đang rảnh trong vườn)
+            GardenHabits habits = SceneFlow.Garden != null ? SceneFlow.Garden.Habits : null;
+            if (habits == null || pc == null) return;
+            HabitKind[] kinds = HabitService.HabitsOf(def.Id);
+            GUILayout.Label($"Tập tính vườn: {string.Join(", ", kinds)} · vừa làm: {S.Get<HabitService>()?.Last}" +
+                            (sa?.Motion != null ? " · chuyển động riêng: " + sa.Motion.GetType().Name : ""), _small);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Làm tập tính", _button))
+            {
+                HabitKind k = kinds[_habitTry++ % kinds.Length];
+                if (!habits.Force(k)) GardenUi.Toast("Bé chưa làm được (đang ngủ / bận)");
+            }
+            if (GUILayout.Button("Khoe kỹ năng", _button) && !habits.Force(HabitKind.SkillShow)) GardenUi.Toast("Bé chưa có kỹ năng để khoe (cần hệ + lên Child)");
+            if (GUILayout.Button("Tập tính ngay", _button)) S.Get<HabitService>()?.ClearCooldowns();
             GUILayout.EndHorizontal();
         }
+
+        private static int _habitTry;
 
         private static void SetSpecies(PetData p, int species, int variant)
         {

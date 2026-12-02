@@ -8,7 +8,7 @@ namespace PawFit.Garden
     /// <summary>Thú đang làm gì trong vườn.</summary>
     /// <summary>Petted = đang được vuốt ve (Phase 8.2). Playing = đang chơi đồ chơi: chạy theo bóng / lông vũ / bong bóng (Phase 8.3).</summary>
     /// <summary>Bé đang làm gì. Resting (Phase 8.4) = ngồi nghỉ trên ghế gỗ.</summary>
-    public enum PetActivity { Idle, Wander, MoveTo, Led, GoingToZone, Eating, Bathing, Reacting, Sleeping, Training, Petted, Playing, Resting }
+    public enum PetActivity { Idle, Wander, MoveTo, Led, GoingToZone, Eating, Bathing, Reacting, Sleeping, Training, Petted, Playing, Resting, Habit }
 
     /// <summary>Bé vừa thức dậy vì sao: ngủ đủ giấc (View cho vươn vai + báo "dậy rồi") hay bạn gọi dậy.</summary>
     public enum WakeReason { None = 0, Rested = 1, Player = 2 }
@@ -100,7 +100,51 @@ namespace PawFit.Garden
         /// <summary>Thú có đang cần di chuyển tới Target không.</summary>
         public bool IsMoving =>
             Activity == PetActivity.Wander || Activity == PetActivity.MoveTo ||
-            Activity == PetActivity.Led || Activity == PetActivity.GoingToZone || Activity == PetActivity.Playing;
+            Activity == PetActivity.Led || Activity == PetActivity.GoingToZone || Activity == PetActivity.Playing ||
+            Activity == PetActivity.Habit && _habitMoving;
+
+        // ---- Phase 20.5: tập tính vườn theo loài + khoe kỹ năng ----
+        private bool _habitMoving;
+
+        /// <summary>Luật tập tính (HabitService.Pick): bé rảnh tự quyết việc thì hỏi có làm tập tính của loài / khoe kỹ năng không (null = không).</summary>
+        public Func<double, HabitPlan> WantsHabit { get; set; }
+
+        /// <summary>Tập tính đang làm (Activity == Habit), View điều khiển mục tiêu + dáng + hiệu ứng.</summary>
+        public HabitPlan Habit { get; private set; }
+
+        /// <summary>Bắt đầu 1 tập tính (luật chọn hoặc bảng DEV). Đang ngủ / không có thú: false.</summary>
+        public bool BeginHabit(HabitPlan plan, Vector2 petPos)
+        {
+            if (plan == null || !_pets.HasPet || _pets.Current.IsSleeping) return false;
+            Activity = PetActivity.Habit;
+            Habit = plan;
+            _timer = plan.Seconds;
+            _habitMoving = false;
+            Target = petPos;
+            Run = false;
+            return true;
+        }
+
+        /// <summary>Trong lúc làm tập tính: đi / chạy tới điểm này (bướm, gốc cây, chỗ nắng, điểm trên vòng bay...).</summary>
+        public void HabitMove(Vector2 target, bool run)
+        {
+            if (Activity != PetActivity.Habit) return;
+            Target = _layout.Clamp(target, 0.6f);
+            Run = run && !Ill;
+            _habitMoving = true;
+        }
+
+        /// <summary>Trong lúc làm tập tính: đứng lại tại chỗ (vồ, cào cây, phơi nắng, khoe kỹ năng).</summary>
+        public void HabitHold() => _habitMoving = false;
+
+        /// <summary>Xong tập tính (View báo xong sớm / hết giờ).</summary>
+        public void EndHabit()
+        {
+            if (Activity != PetActivity.Habit) return;
+            Habit = null;
+            _habitMoving = false;
+            SetIdle(RandomIdle());
+        }
 
         /// <summary>Đang tự chơi bóng (bé tự quyết lúc rảnh), khác với người chơi ném bóng cho bé.</summary>
         public bool SelfPlaying { get; private set; }
@@ -298,6 +342,11 @@ namespace PawFit.Garden
         public void Update(float dt, Vector2 petPos)
         {
             if (!_pets.HasPet) return;
+            if (Activity != PetActivity.Habit && Habit != null)   // bị bạn gọi / cho ăn / dắt đi giữa chừng: thôi tập tính
+            {
+                Habit = null;
+                _habitMoving = false;
+            }
             _playerHold = Math.Max(0f, _playerHold - dt);
             _bedtimeSnooze = Math.Max(0f, _bedtimeSnooze - dt);
             _nudgeLeft = Math.Max(0f, _nudgeLeft - dt);
@@ -348,6 +397,11 @@ namespace PawFit.Garden
                     }
                     break;
 
+                case PetActivity.Habit:   // tập tính vườn: View điều khiển; hết giờ thì thôi
+                    _timer -= dt;
+                    if (_timer <= 0f) EndHabit();
+                    break;
+
                 case PetActivity.Led:   // View cập nhật Target theo ngón tay; chạy theo tay = tập Tốc độ
                     if (_hasLedPos) _ledMeters += Vector2.Distance(petPos, _lastLedPos);
                     _lastLedPos = petPos;
@@ -394,6 +448,8 @@ namespace PawFit.Garden
                 SetIdle(RandomIdle() * 1.5f);
                 return;
             }
+            HabitPlan habit = WantsHabit?.Invoke(_rng.NextDouble());   // Phase 20.5: tập tính của loài (đuổi bướm, bay quanh cây...) / khoe kỹ năng
+            if (habit != null && BeginHabit(habit, petPos)) return;
             Vector2? ball = BallPosition?.Invoke();   // rảnh + chán: tự chạy tới đẩy bóng chơi (Phase 8.3)
             if (ball.HasValue && WantsSelfPlay != null && WantsSelfPlay(_rng.NextDouble()))
             {

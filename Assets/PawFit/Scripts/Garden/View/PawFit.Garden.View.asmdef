@@ -1,9 +1,17 @@
 {
     "name": "PawFit.Garden.View",
     "rootNamespace": "PawFit.Garden.View",
-    "references": ["PawFit.Core", "PawFit.Core.Unity", "PawFit.Pet", "PawFit.Pet.View", "PawFit.Garden",
-                   "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime",
-                   "UnityEngine.UI"],
+    "references": [
+        "PawFit.Core",
+        "PawFit.Core.Unity",
+        "PawFit.Battle",
+        "PawFit.Pet",
+        "PawFit.Pet.View",
+        "PawFit.Garden",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
+        "UnityEngine.UI"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

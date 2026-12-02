@@ -61,6 +61,9 @@ namespace PawFit.Pet
         FirstWalk = 14, NewFriend = 15, NewFlower = 16, FirstWin = 17, NewPlace = 18,
         FirstDish = 19, FavoriteDish = 20, Wishes = 21, FirstRain = 22, Rainbow = 23,
         NewLandmark = 24, Explored = 25,
+
+        /// <summary>Phase 20.5: lần đầu bé tự khoe kỹ năng giữa vườn (Extra = tên chiêu).</summary>
+        FirstSkillShow = 26,
     }
 
     /// <summary>1 dòng trong sổ kỷ niệm. Value / Extra tùy loại (cấp tình thân, giai đoạn, loại quả, tên bạn mới...).</summary>
@@ -526,6 +529,7 @@ namespace PawFit.Pet
                 case MemoryKind.Rainbow: return n + " cùng bạn ngắm cầu vồng";
                 case MemoryKind.NewLandmark: return n + " tìm thấy " + (e.Extra ?? "1 nơi lạ");
                 case MemoryKind.Explored: return n + " khám phá hết " + (e.Extra ?? "1 vùng đất");
+                case MemoryKind.FirstSkillShow: return n + " lần đầu khoe " + (e.Extra ?? "kỹ năng") + " giữa vườn";
                 default: return n;
             }
         }

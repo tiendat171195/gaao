@@ -161,7 +161,7 @@ namespace PawFit.Pet
             _v = Speed / Math.Max(0.3f, Scale);
             float runGoal = m > 0.05f ? Smooth(RunFrom, RunTo, _v) : 0f;
             Run = Damp(Run, runGoal, 3f, dt);
-            _hz = Lerp(WalkHz, RunHz, Run) * (0.6f + 0.4f * m);
+            _hz = Lerp(WalkHz, RunHz, Run) * (0.6f + 0.4f * m) * (1f - 0.3f * Clamp01(Prowl));
             if (m > 0.01f) Gait += dt * _hz;
             float ph = Gait * Tau;
             float walk = m * (1f - Run), run = m * Run;
@@ -173,6 +173,15 @@ namespace PawFit.Pet
             GYaw = 4f * walk * MathF.Sin(ph);
             p.Leap += GLeap;
             p.TailWag += 0.25f * m;
+            float prowl = Clamp01(Prowl);
+            if (prowl > 0f)   // đi rình: hạ thấp người, đầu vươn thấp, tai dựng, đuôi buông duỗi
+            {
+                p.Crouch += 0.75f * prowl;
+                p.NeckReach += 0.4f * prowl;
+                p.HeadPitch -= 5f * prowl;
+                p.EarBack -= 0.3f * prowl;
+                p.TailLift -= 20f * prowl;
+            }
         }
 
         /// <summary>Vị trí bàn chân theo nhịp: đứng (bám đất, lùi dần so với thân) / nhấc (vòng cung ra trước).</summary>

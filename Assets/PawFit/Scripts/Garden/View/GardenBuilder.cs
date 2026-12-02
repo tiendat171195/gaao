@@ -429,15 +429,18 @@ namespace PawFit.Garden.View
             Prim.Make(PrimitiveType.Cylinder, s, new Vector3(0.6f, 1.12f, -0.1f), new Vector3(0.125f, 0.03f, 0.125f), Prim.Hex("#2E86C1"), smoothness: 0.75f);
         }
 
+        /// <summary>Cây trong vườn: (x, cỡ, z) — Phase 20.5: tập tính vườn (chim bay quanh cây, đậu cành, mèo cào cây, rắn nằm bóng mát) dùng chung.</summary>
+        public static readonly Vector3[] Trees =
+        {
+            new Vector3(-8.5f, 1.0f, -11f), new Vector3(8.4f, 1.1f, -10.5f), new Vector3(-8.7f, 0.9f, -5.5f),
+            new Vector3(9f, 0.9f, 5f), new Vector3(-8.7f, 1.1f, 6.5f), new Vector3(-5f, 1f, 12.7f),
+            new Vector3(4.7f, 1.2f, 13f), new Vector3(9f, 1f, 8.6f), new Vector3(-8.8f, 1f, 12.4f),
+            new Vector3(4.6f, 0.9f, -11.6f), new Vector3(-4.4f, 1f, -11.8f),
+        };
+
         private static void BuildTrees(Transform obstacles, Transform decor)
         {
-            Vector3[] trees =
-            {
-                new Vector3(-8.5f, 1.0f, -11f), new Vector3(8.4f, 1.1f, -10.5f), new Vector3(-8.7f, 0.9f, -5.5f),
-                new Vector3(9f, 0.9f, 5f), new Vector3(-8.7f, 1.1f, 6.5f), new Vector3(-5f, 1f, 12.7f),
-                new Vector3(4.7f, 1.2f, 13f), new Vector3(9f, 1f, 8.6f), new Vector3(-8.8f, 1f, 12.4f),
-                new Vector3(4.6f, 0.9f, -11.6f), new Vector3(-4.4f, 1f, -11.8f),
-            };
+            Vector3[] trees = Trees;
             string[] greens = { "#5FA84F", "#6FBF5C", "#4E9444" };
             for (int i = 0; i < trees.Length; i++)
             {

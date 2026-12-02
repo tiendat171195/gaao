@@ -85,6 +85,9 @@ namespace PawFit.Pet
         Groom = 0, Stretch = 1, TailFlick = 2, Sniff = 3, Scratch = 4, Dig = 5, Howl = 6, Pace = 7, ThumpFoot = 8, EarTwitch = 9,
         PeckGround = 10, Preen = 11, Crow = 12, Sing = 13, ScanAround = 14, SpreadWings = 15, TongueFlick = 16, CoilRest = 17,
         Sway = 18, Retract = 19, Sunbathe = 20, SmokePuff = 21, TailSweep = 22, Sit = 23, RollOver = 24,
+
+        /// <summary>Phase 20.5: chồm lên thân cây mài vuốt (mèo, hổ, gấu) — tập tính vườn, không nằm trong danh sách tập tính rảnh.</summary>
+        ClawTree = 25,
     }
 
     /// <summary>Loại sát thương theo thời gian của đòn (lửa đốt, nọc độc, chảy máu, giá rét).</summary>

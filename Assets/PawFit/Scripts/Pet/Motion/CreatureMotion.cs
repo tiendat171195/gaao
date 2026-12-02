@@ -64,6 +64,12 @@ namespace PawFit.Pet
         /// <summary>Vườn (Phase 20.5): bé muốn bay lên (chim lượn quanh cây, rồng bay một vòng).</summary>
         public bool FlyWish;
 
+        /// <summary>Vườn: bay ở độ cao này (m local của avatar) khi FlyWish — &lt;= 0 = độ cao lượn thường của loài.</summary>
+        public float FlyHeight = -1f;
+
+        /// <summary>Vườn: đi rình 0..1 (hạ thấp người, đầu vươn, đuôi buông, bước chậm) — hổ rình mồi, mèo rình bướm.</summary>
+        public float Prowl;
+
         // ================================================================ đầu ra
 
         /// <summary>Vị trí / xoay / co giãn của cả thân (toạ độ local của avatar; vị trí đã nhân cỡ).</summary>
@@ -198,7 +204,8 @@ namespace PawFit.Pet
             if (m > 0.05f) IdleClock = 0f;
             else IdleClock += dt;
             bool fly = HoverHeight > 0f && !Sleep && (FlyWish || (Speed >= FlyFrom && m > 0.05f) || (Hover > 0.02f && IdleClock < 2.5f) || WantsAir());
-            Hover = Toward(Hover, fly ? HoverHeight : 0f, dt * (fly ? 1.1f : 0.8f));
+            float height = FlyWish && FlyHeight > 0f ? FlyHeight : HoverHeight;
+            Hover = Toward(Hover, fly ? height : 0f, dt * (fly ? 1.1f : 0.8f) * Math.Max(1f, Math.Max(height, Hover) / Math.Max(0.05f, HoverHeight) * 0.6f));   // bay cao thì lên / xuống nhanh hơn
 
             var p = new MotionPose();
             Locomotion(dt, m, ref p);

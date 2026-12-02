@@ -329,11 +329,23 @@ namespace PawFit.Pet.View
             _cm?.PlayIdle(act, seconds);
         }
 
-        /// <summary>Vườn (Phase 20.5): bé muốn bay lên (chim lượn quanh cây, rồng bay một vòng). Loài không bay thì bỏ qua.</summary>
-        public void SetFlyWish(bool fly)
+        /// <summary>Vườn (Phase 20.5): bé muốn bay lên (chim lượn quanh cây, rồng bay một vòng) ở độ cao `height` (m, ≤ 0 = độ cao lượn thường).
+        /// Loài không bay / model chưa có bộ chuyển động riêng thì bỏ qua.</summary>
+        public void SetFlyWish(bool fly, float height = -1f)
         {
-            if (_cm != null) _cm.FlyWish = fly;
+            if (_cm == null) return;
+            _cm.FlyWish = fly;
+            _cm.FlyHeight = height;
         }
+
+        /// <summary>Vườn: đi rình 0..1 (hạ thấp người, đầu vươn, đuôi buông).</summary>
+        public void SetProwl(float amount)
+        {
+            if (_cm != null) _cm.Prowl = Mathf.Clamp01(amount);
+        }
+
+        /// <summary>Đang bay (0..1) — vườn đợi bé cất cánh / đáp xuống.</summary>
+        public float Airborne => _cm != null ? _cm.Air : 0f;
 
         /// <summary>Giai đoạn đọc từ độ lớn tổng (Baby 0, Child ~0,18, Teen ~0,55, Adult 1); dạng = dạng nặng nhất. Đổi thì dựng lại bản vẽ.</summary>
         public void SetGrowth(GrowthLook look)
