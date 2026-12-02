@@ -20,7 +20,7 @@ namespace PawFit.Online
         /// Đổi luật trận / tin nhắn thì tăng số này: máy chủ từ chối bản game cũ (báo cập nhật).
         /// 2 = Phase 7.1: bộ đệm vuốt, nhịp nhanh hơn, combo, thanh Nộ cho Tuyệt chiêu.
         /// </summary>
-        public const int Version = 4;   // 3 = Phase 11: chiêu theo hệ; 4 = Phase 16: nhảy / né / bổ xuống / vẽ hình, 7 đòn, máu ×2,65
+        public const int Version = 5;   // 3 = Phase 11: chiêu theo hệ; 4 = Phase 16: nhảy / né / bổ xuống / vẽ hình, 7 đòn, máu ×2,65; 5 = Phase 19–20: đánh theo loài + bộ chiêu riêng từng dạng Loài × Hệ
 
         /// <summary>Tin nhắn WebSocket dài nhất (byte). Dài hơn = hỏng / phá, cắt kết nối.</summary>
         public const int MaxMessageBytes = 16 * 1024;

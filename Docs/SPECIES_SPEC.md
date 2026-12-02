@@ -1,4 +1,4 @@
-# PawFit — Tài liệu kỹ thuật model thú theo loài (Gen 1, Phase 19)
+# PawFit — Tài liệu kỹ thuật model thú theo loài (Gen 1, Phase 19–20)
 
 Tài liệu này dành cho bạn (hoặc người làm model) khi đem model đẹp làm bằng tool gen 3D vào game. Ý chính: **game đã có sẵn toàn bộ
 "phần hồn" của từng loài** (cách đi, cách ăn, tập tính, đòn đánh có tay chân, giáp bám người, hiệu ứng). Model mới chỉ cần
@@ -6,6 +6,9 @@ Tài liệu này dành cho bạn (hoặc người làm model) khi đem model đ�
 
 - 12 loài × 6 biến thể = 72 con, mỗi con còn khác nhau theo gene (mắt, tai, miệng, màu, hoa văn, cỡ người...).
 - Hiện game dựng thú bằng khối từ **bản vẽ kỹ thuật** (`SpeciesBlueprint`, C# thuần) — đủ để chơi / test. Ảnh: `Docs/art/10_species_12_loai.jpg`, `Docs/art/11_species_5_bo_test.jpg`.
+- **Phase 20:** 5 loài đã làm đẹp trọn (Mèo, Hổ, Chim, Rắn, Rồng) dùng **thân da liền bọc xương** (1 SkinnedMeshRenderer, mục 9) + **bộ chuyển động riêng
+  từng loài** (mục 10) + **tập tính vườn** (mục 11). Hệ do tiến hóa quyết định: mỗi loài có 5 dạng Loài × Hệ (bảng cuối mục 8), mỗi dạng 1 tên, 1 dáng, 1 bộ chiêu riêng.
+  Ảnh: `Docs/art/12_phase20_25_dang_loai_he.jpg`, `13_phase20_kieu_long_dong_mau.jpg`, `14_phase20_kiem_tra_da_boc_xuong.jpg`, `15_phase20_chuyen_dong_rieng_tung_loai.jpg`.
 - 5 bộ thú test có FBX mẫu (đúng tên xương + bộ phận khối): `Tools/Blender/species_templates/` — Hổ Lửa (thú 4 chân), Tam Đầu Ưng (chim bay, 3 đầu),
   Mãng Xà Hai Đầu (rắn, 2 đầu), Gà Phượng (chim chạy), Rồng Nước (rồng, cánh màng).
 - Mèo vẫn dùng model Gen 1 cũ (đẹp hơn, có shader lông); bảng DEV ▸ Loài thú ▸ "Mèo: dựng bản vẽ" để xem mèo theo bản vẽ.
@@ -57,14 +60,14 @@ Cửu Vĩ Hồ: `tail_0` là gốc chung, mỗi đuôi `t` (0..8) là chuỗi `t
 
 ## 3. Đem model gen 3D vào game (từng bước)
 
-1. **Lấy khuôn:** mở FBX mẫu trong `Tools/Blender/species_templates/` (hoặc tự xuất cho loài / biến thể khác — mục 9). Khuôn có đúng xương + bộ phận khối đúng tỉ lệ chibi của loài.
+1. **Lấy khuôn:** mở FBX mẫu trong `Tools/Blender/species_templates/` (hoặc tự xuất cho loài / biến thể khác — mục 12). Khuôn có đúng xương + bộ phận khối đúng tỉ lệ chibi của loài.
 2. **Gen model** (Meshy, Tripo, Rodin...): phong cách chibi — đầu to, mắt to tròn, thân tròn, chân ngắn, dễ thương nhưng có nét ngầu theo biến thể
    (đuôi lửa, 3 đầu, vảy thép...). Tư thế đúng mục 1 (tư thế nghỉ). Nên tách hoặc ít nhất để rời được: **2 mắt, hàm dưới / mỏ dưới, tai, đuôi, cánh**.
    Số đỉnh gợi ý ≤ 15.000 / con (điện thoại), 1 vật liệu + 1 ảnh màu 1024–2048.
 3. **Ráp vào khuôn** (Blender): phóng model cho khớp khuôn — đỉnh đầu ngang `socket_head_top`, hông ngang gốc chân; mặt nhìn đúng hướng mặt của khuôn.
 4. **Gắn xương:** dùng luôn các Empty của khuôn (đúng tên + vị trí) hoặc tạo Armature cùng tên / vị trí, **góc xoay 0**. Bộ phận cứng (mắt, hàm, tai, sừng, móng, cánh, khúc đuôi):
    cho làm con của xương tương ứng. Thân mềm: skin vào xương (weight). Mỗi mắt nằm dưới `eye_l` / `eye_r`, tâm mắt trùng tâm xương (để co mắt khi chớp).
-5. **Xuất FBX từ Blender:** Forward **−Z**, Up **Y**, Apply Scalings **FBX All**, **không** bật "Apply Transform" (tùy chọn thử nghiệm này làm lệch xương lồng nhau — đã kiểm, xem mục 9).
+5. **Xuất FBX từ Blender:** Forward **−Z**, Up **Y**, Apply Scalings **FBX All**, **không** bật "Apply Transform" (tùy chọn thử nghiệm này làm lệch xương lồng nhau — đã kiểm, xem mục 12).
    Trong Blender thú nhìn về **−Y** (mặt trước), bên phải thú là −X — đúng như khuôn.
 6. **Đặt vào Unity:** `Assets/PawFit/Resources/Pets/Species/<Loài>_<biến thể>.fbx` (vd `Tiger_1.fbx` = Hổ Lửa) hoặc `<Loài>.fbx` (dùng cho mọi biến thể của loài).
    Tên loài: Cat, Dog, Tiger, Fox, Rabbit, Bear, Chicken, Sparrow, Eagle, Snake, Turtle, Dragon. Thiết lập nhập: Scale Factor 1, **Bake Axis Conversion ✓**,
@@ -162,83 +165,156 @@ Bé (Baby / Child) luôn dễ thương: đầu to hơn 30%, chân ngắn hơn, m
 
 ### Biến thể (gene Variant 3 bit)
 
-| Loài | # | Biến thể | Hệ cố định | Độ hiếm (trong loài) | Nét đặc biệt | Màu chính / phụ / nhấn | Giới thiệu |
+| Loài | # | Kiểu lông / dòng | Dòng máu | Độ hiếm (trong loài) | Nét đặc biệt | Màu lúc bé chính / phụ / nhấn | Giới thiệu |
 |---|---|---|---|---|---|---|---|
-| Mèo | 0 | Mèo Nhà | theo cách tập | Thường (43,48%) | None | bảng màu loài / — / — | Mèo nhà quen thuộc, lớn lên theo cách bạn tập. |
-| Mèo | 1 | Mèo Đuôi Lửa | Fire | Khá hiếm (15,22%) | FireTail, EmberMarks | #F47B3B / #FFD8A8 / #FFCF4A | Chóp đuôi luôn bập bùng 1 đốm lửa. |
-| Mèo | 2 | Mèo Băng | Water | Khá hiếm (15,22%) | FrostCoat | #A9D8F0 / #F1FAFF / #6FC3E8 | Lông lấp lánh sương giá, đi tới đâu mát tới đó. |
-| Mèo | 3 | Mèo Sao | Light | Hiếm (8,7%) | StarGlow | #FFF1C9 / #FFFFFF / #FFD15C | Đốm lông sáng như sao, ban đêm phát sáng nhè nhẹ. |
-| Mèo | 4 | Mèo Thép | Steel | Hiếm (8,7%) | MetalPlates, MetalClaws | #9DA9B5 / #D8DEE4 / #5F6B78 | Móng thép, vai có tấm giáp nhỏ. |
-| Mèo | 5 | Mèo Mun | Shadow | Hiếm (8,7%) | ShadowWisps, GlowEyes | #2E2A38 / #4A4458 / #B486FF | Đen tuyền, mắt tím sáng, khói bóng tối bay quanh. |
-| Chó | 0 | Cún Nhà | theo cách tập | Thường (43,48%) | None | bảng màu loài / — / — | Cún nhà trung thành, lớn lên theo cách bạn tập. |
-| Chó | 1 | Sói Lửa | Fire | Khá hiếm (15,22%) | FireTail, FlameMane | #C4532F / #F3C08A / #FFB23E | Bờm và đuôi rực lửa. |
-| Chó | 2 | Husky Tuyết | Water | Khá hiếm (15,22%) | FrostCoat | #8FA7BF / #F4F7FA / #7FD0F5 | Mắt xanh băng, lông phủ tuyết. |
-| Chó | 3 | Chó Thần Sấm | Light | Hiếm (8,7%) | LightningMarks | #F3D36B / #FFF6D6 / #FFFFFF | Vằn tia sét chạy dọc lưng. |
-| Chó | 4 | Chó Giáp Thép | Steel | Hiếm (8,7%) | MetalPlates | #7F8B96 / #C7CED4 / #4C5662 | Lưng có giáp thép, rất lì đòn. |
-| Chó | 5 | Sói Bóng Đêm | Shadow | Hiếm (8,7%) | ShadowWisps, GlowEyes | #2B2733 / #5A5368 / #7D5CFF | Sói đen, mắt tím, hú gọi bóng tối. |
-| Hổ | 0 | Hổ Vằn | theo cách tập | Khá hiếm (39,47%) | None | bảng màu loài / — / — | Chúa sơn lâm tí hon, lớn lên theo cách bạn tập. |
-| Hổ | 1 | Hổ Lửa | Fire | Hiếm (15,79%) | FireTail, EmberMarks | #F06A28 / #FFE1B8 / #2B1B12 | Vằn như than hồng, đuôi bốc lửa. |
-| Hổ | 2 | Hổ Trắng | Water | Hiếm (15,79%) | FrostCoat, WhiteCoat | #F2F4F7 / #FFFFFF / #2F3440 | Lông trắng tuyết, vằn đen, hơi thở lạnh. |
-| Hổ | 3 | Hổ Vàng Kim | Light | Sử thi (7,89%) | StarGlow, Halo | #F6C85A / #FFF3CF / #9C6A1A | Lông vàng óng, có vòng sáng sau đầu. |
-| Hổ | 4 | Hổ Thép | Steel | Hiếm (13,16%) | MetalPlates, MetalClaws | #A57C52 / #E6D6C2 / #59626E | Vằn là những tấm thép mảnh. |
-| Hổ | 5 | Hổ Đen | Shadow | Sử thi (7,89%) | ShadowWisps, GlowEyes | #2A2630 / #565063 / #FF5A5A | Hổ đen mắt đỏ, đi không một tiếng động. |
-| Cáo | 0 | Cáo Đỏ | theo cách tập | Thường (47,06%) | None | bảng màu loài / — / — | Cáo lửa đỏ tinh ranh, lớn lên theo cách bạn tập. |
-| Cáo | 1 | Cáo Lửa | Fire | Khá hiếm (16,47%) | FireTail | #F2582C / #FFE0C2 / #FFC247 | Đuôi xù cháy rực như ngọn đuốc. |
-| Cáo | 2 | Cáo Tuyết | Water | Khá hiếm (16,47%) | FrostCoat, WhiteCoat | #EEF3F8 / #FFFFFF / #8DC9EB | Trắng muốt như tuyết đầu mùa. |
-| Cáo | 3 | Cáo Ánh Trăng | Light | Hiếm (9,41%) | StarGlow | #F1E6C8 / #FFFDF3 / #BBA4FF | Lông ánh bạc như trăng rằm. |
-| Cáo | 4 | Cáo Bóng | Shadow | Hiếm (9,41%) | ShadowWisps, GlowEyes | #35304A / #5E5675 / #A88BFF | Lẩn vào bóng tối như làn khói. |
-| Cáo | 5 | Cửu Vĩ Hồ | Fire | Huyền thoại (1,18%) | FireTail, Halo, NineTails | #FFF4E8 / #FFFFFF / #FF6B4A | Hồ ly 9 đuôi trong truyền thuyết. |
-| Thỏ | 0 | Thỏ Bông | theo cách tập | Thường (45,45%) | None | bảng màu loài / — / — | Cục bông biết nhảy, lớn lên theo cách bạn tập. |
-| Thỏ | 1 | Thỏ Lửa | Fire | Khá hiếm (15,91%) | EmberMarks | #F49A6A / #FFE6D3 / #FF7043 | Chóp tai như than hồng. |
-| Thỏ | 2 | Thỏ Tuyết | Water | Khá hiếm (15,91%) | FrostCoat | #E6F2FA / #FFFFFF / #7EC8E3 | Lông mịn như tuyết, mắt xanh nước. |
-| Thỏ | 3 | Thỏ Kỳ Lân | Light | Sử thi (4,55%) | StarGlow, UnicornHorn | #FFF7FB / #FFFFFF / #F7B6E0 | 1 sừng kỳ lân lấp lánh giữa trán. |
-| Thỏ | 4 | Thỏ Trăng | Shadow | Hiếm (9,09%) | StarGlow, GlowEyes | #3B3A56 / #6C6A8E / #FFE38A | Thỏ ngọc cung trăng, lông màu đêm. |
-| Thỏ | 5 | Thỏ Thép | Steel | Hiếm (9,09%) | MetalPlates | #A7AFB8 / #DDE2E7 / #5C6672 | Tai thép, đá hậu như búa. |
-| Gấu | 0 | Gấu Nâu | theo cách tập | Khá hiếm (40%) | None | bảng màu loài / — / — | Gấu con mũm mĩm, lớn lên theo cách bạn tập. |
-| Gấu | 1 | Gấu Trúc | Light | Hiếm (13,33%) | Panda | #F5F3EF / #FFFFFF / #262326 | Hiền khô, ăn tre cả ngày. |
-| Gấu | 2 | Gấu Lửa | Fire | Hiếm (13,33%) | FlameMane, EmberMarks | #9B3E22 / #F2B47A / #FF8A3D | Bờm lửa trên vai. |
-| Gấu | 3 | Gấu Bắc Cực | Water | Hiếm (13,33%) | FrostCoat, WhiteCoat | #F3F6F8 / #FFFFFF / #7CC6E8 | Trắng tinh, bơi giỏi. |
-| Gấu | 4 | Gấu Giáp Thép | Steel | Hiếm (13,33%) | MetalPlates, MetalClaws | #6E6258 / #B8ADA2 / #56606B | Giáp thép dày cộp trên lưng. |
-| Gấu | 5 | Gấu Bóng Đêm | Shadow | Sử thi (6,67%) | ShadowWisps, GlowEyes | #232026 / #4B4552 / #C77DFF | Gấu đen khổng lồ trong đêm. |
-| Gà | 0 | Gà Ta | theo cách tập | Thường (45,45%) | None | bảng màu loài / — / — | Gà vườn chăm chỉ, lớn lên theo cách bạn tập. |
-| Gà | 1 | Gà Chọi Lửa | Fire | Khá hiếm (15,91%) | FireTail, FlameMane | #D2452B / #F3A65A / #FFD24A | Mào và đuôi bốc lửa, máu chiến. |
-| Gà | 2 | Gà Phượng | Light | Sử thi (4,55%) | Halo, Phoenix | #FFC94A / #FFF0C2 / #FF5A36 | Lông đuôi dài như phượng hoàng. |
-| Gà | 3 | Gà Ác | Shadow | Hiếm (9,09%) | GlowEyes, Silkie | #2C2A30 / #4A4652 / #6FE3FF | Lông xù bông đen tuyền. |
-| Gà | 4 | Gà Cựa Thép | Steel | Hiếm (9,09%) | MetalClaws | #C7CCD1 / #EEF1F4 / #59626E | Cựa thép sáng loáng. |
-| Gà | 5 | Gà Nước | Water | Khá hiếm (15,91%) | WaterFins | #6BB8E8 / #E6F6FF / #2F7FB8 | Mào như vây cá, thích tắm. |
-| Chim | 0 | Chim Sẻ | theo cách tập | Thường (40,82%) | None | bảng màu loài / — / — | Chim nhỏ líu lo, lớn lên theo cách bạn tập. |
-| Chim | 1 | Chim Lửa | Fire | Khá hiếm (14,29%) | FlameWings | #F2643A / #FFD2A8 / #FFC247 | Đầu cánh như tàn lửa. |
-| Chim | 2 | Bói Cá | Water | Khá hiếm (14,29%) | WaterFins | #2E9BD6 / #F59B4C / #FFFFFF | Xanh biếc, lao xuống nước như tên bắn. |
-| Chim | 3 | Vàng Anh | Light | Khá hiếm (14,29%) | StarGlow | #F7C843 / #FFF1B8 / #2B2B2B | Vàng rực, hót hay nhất vườn. |
-| Chim | 4 | Chim Thép | Steel | Hiếm (8,16%) | MetalPlates | #93A0AD / #D5DCE2 / #4B5562 | Lông cánh như lá thép mỏng. |
-| Chim | 5 | Chim Đêm | Shadow | Hiếm (8,16%) | ShadowWisps, GlowEyes | #2E2C44 / #55507A / #9AE6FF | Bay trong đêm không tiếng động. |
-| Đại bàng | 0 | Đại Bàng Nâu | theo cách tập | Hiếm (41,67%) | None | bảng màu loài / #F4F1EC / #F2C94C | Đầu trắng mỏ vàng, lớn lên theo cách bạn tập. |
-| Đại bàng | 1 | Đại Bàng Lửa | Fire | Hiếm (16,67%) | FlameWings | #B8442A / #FFD9B0 / #FFB238 | Cánh rực lửa như phượng. |
-| Đại bàng | 2 | Đại Bàng Tuyết | Water | Hiếm (16,67%) | FrostCoat, WhiteCoat | #E9EEF3 / #FFFFFF / #78B9E3 | Trắng như núi tuyết. |
-| Đại bàng | 3 | Đại Bàng Sấm | Light | Sử thi (8,33%) | LightningMarks, GlowEyes | #3B4A6B / #E9F0FF / #FFE45C | Vỗ cánh là sấm chớp. |
-| Đại bàng | 4 | Đại Bàng Thép | Steel | Hiếm (13,89%) | MetalPlates, MetalClaws | #6F7882 / #D3D9DF / #F2C94C | Lông cánh như lưỡi dao thép. |
-| Đại bàng | 5 | Tam Đầu Ưng | Shadow | Huyền thoại (2,78%) | ShadowWisps, GlowEyes, ThreeHeads | #2F2838 / #E8E2F0 / #FF4D6D | Đại bàng 3 đầu huyền thoại: mỗi lần mổ là 3 nhát. **Đánh riêng:** 3 nhát (×1,08), bổ ×1,2, 10% Bleed |
-| Rắn | 0 | Rắn Lục | theo cách tập | Khá hiếm (38,96%) | None | bảng màu loài / — / — | Rắn nhỏ hiền lành, lớn lên theo cách bạn tập. |
-| Rắn | 1 | Hổ Mang Lửa | Fire | Hiếm (12,99%) | EmberMarks, CobraHood | #C9472B / #F6C38A / #FFD24A | Bành mang rực lửa. |
-| Rắn | 2 | Rắn Nước | Water | Khá hiếm (18,18%) | WaterFins | #2F8FB8 / #BDE7F5 / #E8FBFF | Bơi lặn như cá. |
-| Rắn | 3 | Rắn Vàng | Light | Hiếm (12,99%) | StarGlow | #E8B93E / #FFF0B8 / #FFFFFF | Vảy vàng như kim loại quý. |
-| Rắn | 4 | Rắn Độc Tím | Shadow | Hiếm (12,99%) | ShadowWisps, GlowEyes | #5B3A7A / #C49BE8 / #7CFF6B | Nọc độc cực mạnh: cắn là ngấm độc. **Đánh riêng:** 1 nhát (×1), bổ ×1, 55% Poison, 20% choáng |
-| Rắn | 5 | Mãng Xà Hai Đầu | Steel | Sử thi (3,9%) | MetalPlates, TwinHeads | #3F5A3A / #C8D6A8 / #E8E8E8 | 2 đầu cùng táp, vảy cứng như thép. |
-| Rùa | 0 | Rùa Xanh | theo cách tập | Khá hiếm (38,96%) | None | bảng màu loài / — / — | Chậm mà chắc, lớn lên theo cách bạn tập. |
-| Rùa | 1 | Rùa Núi Lửa | Fire | Hiếm (12,99%) | LavaShell | #5A4A42 / #F2A65A / #FF5A1F | Mai nham thạch nứt đỏ. |
-| Rùa | 2 | Rùa Biển | Water | Khá hiếm (18,18%) | WaterFins | #3F8C8C / #CFEDE6 / #7FD6E6 | Chân như mái chèo. |
-| Rùa | 3 | Rùa Pha Lê | Light | Sử thi (6,49%) | StarGlow, CrystalShell | #BFE6E2 / #F4FFFD / #9BE7FF | Mai pha lê trong veo phát sáng. |
-| Rùa | 4 | Rùa Thép | Steel | Hiếm (12,99%) | MetalPlates | #6B747D / #C6CCD2 / #3F4852 | Mai thép đinh tán. |
-| Rùa | 5 | Rùa Bóng | Shadow | Hiếm (10,39%) | ShadowWisps | #2F3A36 / #5E6E66 / #8AFFC1 | Mai đen có rêu phát sáng. |
-| Rồng | 0 | Rồng Lửa | Fire | Huyền thoại (22,73%) | FireTail, FlameWings | #D2402C / #FFC98A / #FFD24A | Phun lửa thiêu rụi mọi thứ. |
-| Rồng | 1 | Rồng Nước | Water | Huyền thoại (22,73%) | WaterFins, Whiskers | #2F86C8 / #BFE9FF / #E8FBFF | Rồng phương Đông, gọi mưa. |
-| Rồng | 2 | Rồng Vàng | Light | Huyền thoại (13,64%) | StarGlow, Halo, Whiskers | #F3C13A / #FFF3C2 / #C0392B | Rồng vàng hoàng gia, vảy sáng như nắng. |
-| Rồng | 3 | Rồng Thép | Steel | Huyền thoại (18,18%) | MetalPlates, MetalClaws | #7B8794 / #D7DDE3 / #3E4955 | Vảy thép đen bóng, vuốt sắc lẹm. |
-| Rồng | 4 | Rồng Bóng Đêm | Shadow | Huyền thoại (18,18%) | ShadowWisps, GlowEyes | #2A2336 / #57476E / #B266FF | Cánh như màn đêm, mắt tím rực. |
-| Rồng | 5 | Song Long | Light | Huyền thoại (4,55%) | Halo, TwinHeads | #3A6B4A / #E7D9A8 / #FF6B3D | Rồng 2 đầu: 1 đầu phun, 1 đầu cắn. |
+| Mèo | 0 | Mèo Mướp | — | Thường (45,45%) | None | bảng màu loài / — / — | Mèo mướp vằn quen thuộc; lớn lên thành dạng nào là do bạn chăm và tập. |
+| Mèo | 1 | Mèo Tam Thể | — | Khá hiếm (15,91%) | Calico | #F6F1EA / #FFFFFF / #E8944A | Lông 3 màu trắng, cam, đen: mỗi bé 1 kiểu mảng không đụng hàng. |
+| Mèo | 2 | Mèo Xiêm | — | Khá hiếm (15,91%) | Points | #F2E4CF / #FFF8EE / #5B4636 | Thân kem, mặt tai chân đuôi sẫm màu, mắt xanh biếc. |
+| Mèo | 3 | Mèo Mun | — | Hiếm (9,09%) | None | #34303A / #4A4552 / #FFD15C | Đen tuyền bóng mượt, mắt vàng như 2 đồng xu. |
+| Mèo | 4 | Mèo Tuyết | — | Hiếm (9,09%) | WhiteCoat | #F7F5F2 / #FFFFFF / #9ACBEB | Trắng như bông, có bé 2 mắt 2 màu. |
+| Mèo | 5 | Linh Miêu | Linh Miêu | Sử thi (4,55%) | Mane | #C9A06E / #F2E2C8 / #3A2E26 | Mèo rừng quý hiếm: bờm má xù, chóp tai có túm lông. |
+| Chó | 0 | Cún Vàng | — | Thường (45,45%) | None | bảng màu loài / — / — | Cún nhà trung thành; lớn lên thành dạng nào là do bạn chăm và tập. |
+| Chó | 1 | Chó Đốm | — | Khá hiếm (15,91%) | None | #F4F1EC / #FFFFFF / #2E2A30 | Lông trắng lốm đốm đen, chạy nhanh như gió. |
+| Chó | 2 | Husky | — | Khá hiếm (15,91%) | None | #8FA7BF / #F4F7FA / #7FD0F5 | Mắt xanh, mặt nạ trắng, thích hú. |
+| Chó | 3 | Chó Mực | — | Hiếm (9,09%) | None | #2E2A30 / #4A4550 / #E8B07A | Đen bóng, khôn lanh, giữ nhà giỏi. |
+| Chó | 4 | Chó Lông Xù | — | Hiếm (9,09%) | None | #EAD3A8 / #FFF6E6 / #B07A47 | Lông xù như cục bông biết chạy. |
+| Chó | 5 | Sói Xám | Sói | Sử thi (4,55%) | Mane | #8C8A86 / #E4E1DC / #4A4744 | Dòng sói hoang: bờm cổ dày, mắt vàng sắc. |
+| Hổ | 0 | Hổ Vằn | — | Khá hiếm (41,1%) | None | bảng màu loài / — / — | Chúa sơn lâm tí hon; lớn lên thành dạng nào là do bạn chăm và tập. |
+| Hổ | 1 | Hổ Trắng | — | Hiếm (16,44%) | WhiteCoat | #F2F4F7 / #FFFFFF / #2F3440 | Lông trắng vằn đen, cực hiếm trong rừng. |
+| Hổ | 2 | Hổ Vàng | — | Hiếm (16,44%) | None | #F2C25A / #FFF1CF / #A0702A | Lông vàng nhạt vằn nâu, hiền mà oai. |
+| Hổ | 3 | Hổ Đen | — | Sử thi (8,22%) | None | #2E2A2E / #4A444A / #151215 | Vằn đen trên nền đen, chỉ thấy rõ khi có nắng. |
+| Hổ | 4 | Hổ Tuyết | — | Hiếm (13,7%) | None | #D9D4CC / #F7F4EF / #5C5650 | Lông xám bạc đốm hoa, đuôi dài xù như báo tuyết. |
+| Hổ | 5 | Hổ Răng Kiếm | Răng Kiếm | Huyền thoại (4,11%) | SaberTeeth | #D59A55 / #F6E3C4 / #5A3A22 | Dòng hổ cổ đại: 2 răng nanh dài như kiếm, cắn là rách da. **Đánh riêng:** 2 nhát (×1,05), bổ ×1, 28% Bleed |
+| Cáo | 0 | Cáo Đỏ | — | Thường (47,06%) | None | bảng màu loài / — / — | Cáo lửa đỏ tinh ranh; lớn lên thành dạng nào là do bạn chăm và tập. |
+| Cáo | 1 | Cáo Tuyết | — | Khá hiếm (16,47%) | WhiteCoat | #EEF3F8 / #FFFFFF / #8DC9EB | Trắng muốt, đuôi to như chiếc khăn quàng. |
+| Cáo | 2 | Cáo Sa Mạc | — | Khá hiếm (16,47%) | None | #E8C79A / #FFF3DE / #B07A47 | Tai to như 2 chiếc lá, nghe được cả tiếng sâu bò. |
+| Cáo | 3 | Cáo Bạc | — | Hiếm (9,41%) | None | #7C7F88 / #D9DCE2 / #2F3238 | Lông xám bạc ánh kim, chóp đuôi trắng. |
+| Cáo | 4 | Cáo Đen | — | Hiếm (9,41%) | None | #2F2B30 / #4D4850 / #E8E2D8 | Đen tuyền, chóp đuôi trắng như ngọn nến. |
+| Cáo | 5 | Cửu Vĩ Hồ | Cửu Vĩ | Huyền thoại (1,18%) | Halo, NineTails | #FFF4E8 / #FFFFFF / #FF6B4A | Hồ ly 9 đuôi trong truyền thuyết. |
+| Thỏ | 0 | Thỏ Bông | — | Thường (45,45%) | None | bảng màu loài / — / — | Cục bông biết nhảy; lớn lên thành dạng nào là do bạn chăm và tập. |
+| Thỏ | 1 | Thỏ Nâu | — | Khá hiếm (15,91%) | None | #B98A63 / #F2E2CF / #6E4A33 | Lông nâu như đất rừng, nhảy cực xa. |
+| Thỏ | 2 | Thỏ Tai Cụp | — | Khá hiếm (15,91%) | None | #EEDCC0 / #FFFFFF / #B98A63 | 2 tai cụp xuống như chiếc mũ len. |
+| Thỏ | 3 | Thỏ Đốm | — | Hiếm (9,09%) | None | #F6F2EE / #FFFFFF / #3A3438 | Trắng đốm đen như bò sữa tí hon. |
+| Thỏ | 4 | Thỏ Xám | — | Hiếm (9,09%) | None | #A9A6AE / #E9E7EC / #5C5962 | Xám tro mềm mượt, mắt đen láy. |
+| Thỏ | 5 | Thỏ Kỳ Lân | Kỳ Lân | Sử thi (4,55%) | UnicornHorn | #FFF7FB / #FFFFFF / #F7B6E0 | 1 sừng kỳ lân lấp lánh giữa trán. |
+| Gấu | 0 | Gấu Nâu | — | Khá hiếm (40%) | None | bảng màu loài / — / — | Gấu con mũm mĩm; lớn lên thành dạng nào là do bạn chăm và tập. |
+| Gấu | 1 | Gấu Trúc | Gấu Trúc | Hiếm (13,33%) | Panda | #F5F3EF / #FFFFFF / #262326 | Hiền khô, ăn tre cả ngày. |
+| Gấu | 2 | Gấu Ngựa | — | Hiếm (13,33%) | None | #2B2628 / #F2E6C8 / #C9B48A | Lông đen, ngực có vầng trăng khuyết màu kem. |
+| Gấu | 3 | Gấu Trắng | — | Hiếm (13,33%) | WhiteCoat | #F3F6F8 / #FFFFFF / #7CC6E8 | Trắng tinh như tuyết. |
+| Gấu | 4 | Gấu Mật | — | Hiếm (13,33%) | None | #C98A3E / #F6DDB0 / #6E4A23 | Lông màu mật ong, mũi thính tìm tổ ong giỏi. |
+| Gấu | 5 | Gấu Xám Khổng Lồ | — | Sử thi (6,67%) | None | #7A6A5E / #CDBFB2 / #3E342E | Gấu xám to gấp rưỡi bạn bè cùng tuổi. |
+| Gà | 0 | Gà Ta | — | Thường (45,45%) | None | bảng màu loài / — / — | Gà vườn chăm chỉ; lớn lên thành dạng nào là do bạn chăm và tập. |
+| Gà | 1 | Gà Chọi | — | Khá hiếm (15,91%) | None | #B5453A / #E9A65A / #2B2420 | Gà chọi dáng đứng thẳng, máu chiến. |
+| Gà | 2 | Gà Phượng Hoàng | Phượng | Sử thi (4,55%) | Phoenix | #FFC94A / #FFF0C2 / #FF5A36 | Lông đuôi dài thướt tha như phượng hoàng. |
+| Gà | 3 | Gà Ác | Gà Ác | Hiếm (9,09%) | Silkie | #2C2A30 / #4A4652 / #6FE3FF | Lông xù bông đen tuyền. |
+| Gà | 4 | Gà Tre | — | Khá hiếm (15,91%) | None | #D98A3A / #F6D59A / #2E5A3A | Nhỏ xíu mà gáy to nhất xóm. |
+| Gà | 5 | Gà Đông Tảo | — | Hiếm (9,09%) | None | #E9C88E / #FFF3D6 / #B5653A | Chân to như cột nhà, đá 1 phát rất đau. |
+| Chim | 0 | Chim Sẻ | — | Thường (42,55%) | None | bảng màu loài / — / — | Chim nhỏ líu lo; lớn lên thành dạng nào là do bạn chăm và tập. |
+| Chim | 1 | Chim Sâu | — | Khá hiếm (14,89%) | None | #9CC452 / #F4F0C8 / #3B3B3B | Xanh lá non, nhỏ nhất vườn mà bắt sâu giỏi nhất vườn. |
+| Chim | 2 | Bói Cá | — | Khá hiếm (14,89%) | None | #2E9BD6 / #F59B4C / #FFFFFF | Xanh biếc ngực cam, lao xuống nước như tên bắn. |
+| Chim | 3 | Vàng Anh | — | Khá hiếm (14,89%) | None | #F7C843 / #FFF1B8 / #2B2B2B | Vàng rực, hót hay nhất vườn. |
+| Chim | 4 | Chim Ruồi | — | Hiếm (8,51%) | None | #3FBF9B / #E9F7F0 / #E0457B | Lông xanh ánh cầu vồng, vỗ cánh nhanh tới mức đứng yên giữa trời. |
+| Chim | 5 | Chim Thiên Đường | Thiên Đường | Sử thi (4,26%) | Phoenix | #E8553F / #FFE3A8 / #3B5BDB | Lông đuôi dài rực rỡ, múa đẹp nhất rừng. |
+| Đại bàng | 0 | Đại Bàng Nâu | — | Hiếm (41,67%) | None | bảng màu loài / #F4F1EC / #F2C94C | Đầu trắng mỏ vàng; lớn lên thành dạng nào là do bạn chăm và tập. |
+| Đại bàng | 1 | Đại Bàng Đầu Trắng | — | Hiếm (16,67%) | None | #4A3424 / #FFFFFF / #F2C94C | Thân nâu sẫm, đầu trắng tinh. |
+| Đại bàng | 2 | Đại Bàng Vàng | — | Hiếm (16,67%) | None | #A8763E / #F2DDB0 / #F2C94C | Lông vàng nâu óng ả dưới nắng. |
+| Đại bàng | 3 | Đại Bàng Đen | — | Sử thi (8,33%) | None | #2F2A2C / #5A5254 / #F2C94C | Đen tuyền, sải cánh rộng nhất. |
+| Đại bàng | 4 | Diều Hâu | — | Hiếm (13,89%) | None | #9C7A5A / #F2E6D6 / #E8B04A | Nhỏ hơn mà nhanh hơn, mắt tinh nhất trời. |
+| Đại bàng | 5 | Tam Đầu Ưng | Tam Đầu | Huyền thoại (2,78%) | ThreeHeads | #5A4636 / #F2EEE8 / #F2C94C | Đại bàng 3 đầu huyền thoại: mỗi lần mổ là 3 nhát. **Đánh riêng:** 3 nhát (×1,08), bổ ×1,2, 10% Bleed |
+| Rắn | 0 | Rắn Lục | — | Khá hiếm (40%) | None | bảng màu loài / — / — | Rắn nhỏ hiền lành; lớn lên thành dạng nào là do bạn chăm và tập. |
+| Rắn | 1 | Rắn Cạp Nia | — | Hiếm (13,33%) | None | #2B2B30 / #F2F2F2 / #F2F2F2 | Khoang đen trắng xen kẽ, nọc cực mạnh: cắn là ngấm độc. **Đánh riêng:** 1 nhát (×1), bổ ×1, 55% Poison, 20% choáng |
+| Rắn | 2 | Rắn Hổ Mang | Hổ Mang | Hiếm (13,33%) | CobraHood | #8A6A3E / #E8D7A8 / #2E2420 | Bành mang dựng đứng, phì 1 tiếng ai cũng sợ. |
+| Rắn | 3 | Rắn Sọc Dưa | — | Khá hiếm (18,67%) | None | #7FAF4A / #E6E8A8 / #3E5A2A | Sọc dọc như vỏ dưa, trườn nhanh nhất họ. |
+| Rắn | 4 | Rắn San Hô | — | Hiếm (10,67%) | None | #D9442B / #F2D04A / #1F1B1E | Khoang đỏ vàng đen rực rỡ như san hô. |
+| Rắn | 5 | Mãng Xà Hai Đầu | Song Đầu | Sử thi (4%) | TwinHeads | #3F5A3A / #C8D6A8 / #E8E8E8 | 2 đầu cùng táp, không bao giờ ngủ cả 2 đầu 1 lúc. |
+| Rùa | 0 | Rùa Xanh | — | Khá hiếm (38,96%) | None | bảng màu loài / — / — | Chậm mà chắc; lớn lên thành dạng nào là do bạn chăm và tập. |
+| Rùa | 1 | Rùa Vàng | — | Hiếm (12,99%) | None | #C9A43E / #F6E7B0 / #6E5A23 | Mai vàng óng, nhìn là thấy may mắn. |
+| Rùa | 2 | Rùa Biển | — | Khá hiếm (18,18%) | WaterFins | #3F8C8C / #CFEDE6 / #7FD6E6 | Chân như mái chèo, bơi giỏi hơn bò. |
+| Rùa | 3 | Rùa Thần | Rùa Thần | Sử thi (6,49%) | Halo | #5E7A4A / #E8E2B8 / #E8C24A | Rùa già nghìn tuổi trong truyện cổ, mai có vân như chữ cổ. |
+| Rùa | 4 | Rùa Gai | — | Hiếm (12,99%) | None | #6B5A42 / #D8C8A8 / #3E3426 | Mai đầy gai nhọn, ai cắn là đau răng. |
+| Rùa | 5 | Rùa Đá | — | Hiếm (10,39%) | None | #7A7E80 / #C8CCCE / #4A4E50 | Mai xám như đá cuội, nằm im ai cũng tưởng hòn đá. |
+| Rồng | 0 | Rồng Con | — | Huyền thoại (35,71%) | None | bảng màu loài / — / — | Rồng con mới nở; lớn lên thành dạng nào là do bạn chăm và tập. |
+| Rồng | 1 | Long Phương Đông | Phương Đông | Huyền thoại (19,05%) | Whiskers | #3F9E7A / #E8F2C8 / #E8C24A | Thân dài, râu mềm như dải lụa, bay như lướt trên mây. |
+| Rồng | 2 | Rồng Ngọc | — | Huyền thoại (14,29%) | None | #3FAE8E / #D6F2E6 / #F2E6A8 | Vảy xanh ngọc trong veo. |
+| Rồng | 3 | Rồng Hồng Ngọc | — | Huyền thoại (14,29%) | None | #D9467A / #FFD6E6 / #FFE6A8 | Vảy đỏ hồng như ngọc ruby. |
+| Rồng | 4 | Rồng Mây | — | Huyền thoại (11,9%) | None | #EEF1F6 / #FFFFFF / #A8C8E8 | Trắng như mây trời, bay lên là lẫn vào mây. |
+| Rồng | 5 | Song Long | Song Long | Huyền thoại (4,76%) | TwinHeads | #3A6B4A / #E7D9A8 / #FF6B3D | Rồng 2 đầu: 1 đầu phun, 1 đầu cắn. |
+
+### Dạng Loài × Hệ (Phase 20: hệ do tiến hóa quyết định; ★ = loài đã làm đẹp trọn: model da bọc xương + bộ chiêu riêng)
+
+| Loài | Lửa | Nước | Ánh Sáng | Thép | Bóng Tối |
+|---|---|---|---|---|---|
+| Mèo ★ | Mèo Hỏa Ngục | Mèo Thủy Nguyệt | Mèo Thánh Quang | Mèo Thiết Trảo | Mèo Dạ Ảnh |
+| Chó | Chó Hỏa Lang | Chó Băng Tuyết | Chó Thần Sấm | Chó Giáp Thép | Chó Sói Đêm |
+| Hổ ★ | Hổ Viêm Vương | Hổ Băng Sơn | Hổ Kim Quang | Hổ Thiết Giáp | Hổ U Minh |
+| Cáo | Cáo Hỏa Hồ | Cáo Băng Tuyết | Cáo Ánh Trăng | Cáo Thiết Vĩ | Cáo Ảo Ảnh |
+| Thỏ | Thỏ Lửa Hồng | Thỏ Tuyết | Thỏ Ngọc | Thỏ Thép | Thỏ Bóng Trăng |
+| Gấu | Gấu Núi Lửa | Gấu Bắc Cực | Gấu Mặt Trời | Gấu Giáp Thép | Gấu Hắc Ám |
+| Gà | Gà Chọi Lửa | Gà Nước | Gà Phượng | Gà Cựa Thép | Gà Ác Hắc Vũ |
+| Chim ★ | Chim Hỏa Vũ | Chim Băng Lam | Chim Thiên Quang | Chim Thiết Vũ | Chim Dạ Vũ |
+| Đại bàng | Đại Bàng Lửa | Đại Bàng Tuyết | Đại Bàng Sấm | Đại Bàng Thép | Đại Bàng Đêm |
+| Rắn ★ | Rắn Dung Nham | Rắn Băng Ngọc | Rắn Hoàng Kim | Rắn Thạch Nhãn | Rắn Độc Ảnh |
+| Rùa | Rùa Núi Lửa | Rùa Biển | Rùa Pha Lê | Rùa Thép | Rùa Bóng |
+| Rồng ★ | Rồng Hỏa Diệm | Rồng Thủy Thần | Rồng Thái Dương | Rồng Thiết Lân | Rồng Hư Không |
 <!-- HẾT BẢNG LOÀI -->
 
-## 9. Công cụ
+## 9. Thân da liền bọc xương (Phase 20, `Pet/Sculpt/*` + `Pet/View/SculptModel.cs`)
+
+- **Cách dựng** (C# thuần, chạy lúc mở game, ~50–150 ms / con trên PC, có bộ nhớ đệm 6 con): mỗi loài là 1 tập **khối SDF** (elip, nón tròn, nón dẹt cho tai / cánh /
+  vây, khối trừ cho hốc tai / lỗ mũi) hòa trộn mượt (smooth-min) → lưới **Surface Nets** (bỏ qua ô rỗng) → chiếu đỉnh lên đúng mặt da, pháp tuyến từ gradient →
+  **trọng số da** = 4 xương gần nhất theo khoảng cách mềm tới các khối của xương (tổng = 1) → **tô màu từng vùng** bằng hàm (vằn, đốm, tam thể, khoang, vảy, nứt
+  nham thạch, đốm sao...) ra màu đỉnh + độ phát sáng + độ bóng / ánh kim / lông tơ.
+- **Unity:** `SculptModel.Build` tạo Transform xương đúng tên chuẩn (không xoay lúc nghỉ, bindpose = dời ngược vị trí nghỉ), 1 SkinnedMeshRenderer shader
+  `PawFit/CreatureSkin` (Resources/Shaders: màu đỉnh RGB = màu, A = phát sáng; uv0 = (bóng, ánh kim); uv1 = (lông tơ, nhiễu)), mắt là khối cầu cứng gắn xương mắt
+  dưới xương đầu (shader `PawFit/Gen1Eye`, chớp mắt = co trục Y của xương mắt). `SculptProxy` dựng lại bản vẽ từ thân da liền để giáp / phụ kiện / hiệu ứng vẫn tìm
+  đúng bộ phận theo tên.
+- **Bộ xương riêng từng loài** (ngoài `root` và các `socket_*`):
+
+| Loài | Xương |
+|---|---|
+| Mèo / Hổ | `body` (hông) → `waist` → `chest` → `neck` → `head` → `jaw`, `ear_l/ear_r` (+ `_tip`); chân trước `leg_f*` → `_lower` → `_foot`; chân sau `leg_b*` → `_lower` → `leg_b*_hock` → `_foot`; `tail_0..5` |
+| Chim | `body` → `chest` → `neck` → `head` → `jaw` (mỏ dưới); `wing_l/wing_r` (+ `_tip`, 3 lông chính); `tail_0`; `leg_l/leg_r` → `_lower` → `_foot` (3 ngón trước + 1 sau) |
+| Rắn | `body` (khúc thân trước) → `spine_1..9` (ra chóp đuôi); `neck` → `neck_up` → `head` → `jaw`; dòng Hai Đầu thêm `neck_2` / `neck_2_up` / `head_2` / `jaw_2` |
+| Rồng | `body` → `waist` → `chest` → `neck` → `neck_mid` → `head` → `jaw`, `horn_l/horn_r`; 4 chân (`_lower`, `_foot`); `wing_l/wing_r` → `wing_*_fore` → `_tip`; `tail_0..5`; Song Long thêm bộ đầu `_2` |
+
+- Model ngoài (đặt ở `Resources/Pets/Species/`) vẫn được ưu tiên hơn thân da liền; bảng DEV ▸ Loài thú ▸ **Thân da liền: BẬT / TẮT** để so với model ghép khối Phase 19.
+
+## 10. Chuyển động riêng từng loài (Phase 20.4, `Pet/Motion/*`, C# thuần)
+
+- `CreatureMotion` nhận lệnh giống `IPetAvatar` (đi / chạy theo tốc độ, ngủ, ăn, tắm, kêu, ngáp, tập, làm trò, tập tính, ra đòn, thủ, được vuốt ve, nhìn theo),
+  tự đếm giờ từng việc, cộng thành `MotionPose` (kênh theo nghĩa: ngồi, nằm, rình, chồm, cong lưng, nhấc chân, xòe cánh, vỗ cánh, cuộn, vươn cổ, mắt lóe sáng...)
+  rồi bộ dựng của họ loài đổi ra xoay xương. Tất định theo seed (test được). `SpeciesAvatar` chép kết quả ra Transform mỗi frame.
+- `CreatureRig`: FK + **IK 2 đốt** — bàn chân đứng thì bám đất (không trôi), bước thì vẽ vòng cung, khuỷu chân trước gập ra sau, gối chân sau gập ra trước; nằm thì
+  chân co dưới bụng, chồm thì 2 chân trước co trước ngực. Đầu giữ thăng bằng (thân nhún mà mắt vẫn nhìn thẳng).
+- **Mèo / Hổ** (`FelineMotion`): đi chéo 4 nhịp → chạy nảy cong lưng; rình bò sát đất; lắc mông rồi vồ bổ nhào 4 chân duỗi; cào 1 / 2 tay; gầm; mắt thần; xoay đuôi;
+  ngồi liếm chân rửa mặt; vươn vai cúi chào; lăn ra; ngủ kiểu ổ bánh mì đuôi quấn; cào cây. Hổ nặng hơn, đầu thấp, đuôi buông.
+- **Chim** (`BirdMotion`): nhảy cóc 2 chân; đầu giật từng nhịp; vỗ cánh bay (đập xuống nhanh, nâng lên chậm, đầu cánh trễ nhịp); mổ; đập cánh; phóng lông; bão cánh;
+  lao móng; hót; xòe cánh chắn; rỉa lông; ngủ xù lông.
+- **Rắn** (`SnakeMotion`): trườn = sóng chạy dọc đốt sống (duỗi bớt chữ S lúc nghỉ); ngẩng hổ mang; rụt chữ S rồi phóng; siết; phun; nhìn hóa đá; cuộn tròn thủ / ngủ.
+- **Rồng** (`DragonMotion`): đi nặng nề, chạy kiệu, cánh màng xếp / xòe / vỗ chậm mạnh; bay lượn; hít vào rồi phun; chồm gầm xòe cánh; đập cánh; quất đuôi;
+  đứng dậy 2 chân rồi đập xuống; cánh ôm thủ; phơi nắng dang cánh.
+- 7 loài chưa làm đẹp vẫn dùng hoạt cảnh Phase 19 (đã thêm dáng cho 6 kiểu tung chiêu mới: Gaze, FeatherVolley, Spit, WingStorm, Spin, Stalk).
+- Hiệu ứng chiêu theo loài (`Battle/View/SkillFxSpecies.cs`): vết vuốt, vồ nổ + dấu chân, sóng gầm, phi lông vũ, nanh độc, vòng siết, ánh mắt, quét đuôi, hào quang;
+  choáng theo kiểu: sao bay / hóa đá (thân xám, đứng im) / đóng băng (thân xanh băng, đứng im) / bị siết / chói mắt.
+
+## 11. Tập tính vườn + bé tự khoe kỹ năng (Phase 20.5, `Garden/HabitService.cs` + `Garden/View/GardenHabits.cs`)
+
+| Loài | Tập tính vườn |
+|---|---|
+| Mèo | đuổi bướm (khom người, lắc mông, vồ; đôi khi bướm đậu lên đầu), cào cây, đi khám phá |
+| Hổ | rình mồi (bò sát đất tới chiếc lá rồi bật vồ), cào cây, đi khám phá |
+| Chim | bay vòng quanh tán cây 2 vòng, bay lên đậu cành hót |
+| Rắn | phơi nắng (duỗi mình chỗ xa gốc cây), cuộn tròn nghỉ dưới bóng cây |
+| Rồng | bay một vòng thật cao trên vườn (phả khói), dang cánh phơi nắng, đi khám phá |
+| 7 loài tạm | gần nhất: đại bàng bay vòng / đậu cành, gấu cào cây, rùa phơi nắng, chó / cáo đuổi bướm, còn lại đi khám phá |
+
+- Chọn theo tính nết bộ não (ham chơi → đuổi bướm / bay vòng; lười → phơi nắng / cuộn nghỉ; gan dạ → rình mồi / bay cao; tò mò → khám phá), giờ (phơi nắng 8–16h30,
+  bướm ban ngày), trời mưa (ít bay, không phơi nắng), sức khỏe (ngủ / ốm / mệt / đói thì thôi). Giãn cách 30 giây giữa 2 tập tính, 2 phút giữa 2 lần khoe kỹ năng.
+- **Khoe kỹ năng:** bé (từ Child, đã có hệ) nói tên 1 chiêu đã mở của đúng bộ chiêu Loài × Hệ rồi tung đúng dáng chiêu: chiêu đánh gần nhắm vào chiếc lá trước mặt
+  (cào lửa làm lá cháy sém...), chiêu tung xa phun / bắn lên trời; chiêu có choáng hóa đá / đóng băng chiếc lá. Lần đầu khoe ghi vào sổ kỷ niệm.
+- Bạn chạm / gọi / cho ăn / dắt bé lúc đang làm thì bé thôi ngay. Bảng DEV ▸ Loài thú ▸ **Làm tập tính**, **Khoe kỹ năng**, **Tập tính ngay** (bỏ giãn cách).
+
+## 12. Công cụ
 
 ```bash
 dotnet run --project Tools/SpeciesPreview -- out/species_json
@@ -256,4 +332,25 @@ blender -b --factory-startup --python Tools/Blender/species_kit.py -- fbx out/sp
 FBX khuôn (xương = Empty đúng tên, bộ phận = mesh khối). Đã kiểm: nhập ngược FBX vào Blender, mọi xương đúng vị trí (sai số 0); bật "Apply Transform" thì lệch tới 1 m nên không dùng.
 Máy Linux không có màn hình cần `libegl1 libgl1` cho Blender.
 
-Bảng DEV ▸ **Loài thú**: đổi loài / biến thể của bé, 5 nút bộ test, thử tập tính / đòn tay chân / thế thủ, mèo dựng từ bản vẽ, bật / tắt model ngoài.
+Bảng DEV ▸ **Loài thú**: đổi loài / biến thể của bé, 5 nút bộ test, thử tập tính / đòn tay chân / thế thủ, mèo dựng từ bản vẽ, bật / tắt model ngoài,
+bật / tắt thân da liền, làm thử tập tính vườn / khoe kỹ năng.
+
+**Phase 20 — thân da liền + chuyển động** (cùng code game, chỉ khác shader):
+
+```bash
+dotnet run --project Tools/SpeciesPreview -c Release -- --sculpt out/sculpt all
+blender -b -P Tools/Blender/sculpt_render.py -- out/sculpt all out/sculpt_png 420 40
+python3 Tools/Blender/sculpt_sheet.py out/sculpt out/sculpt_png out/bang.jpg "Tiêu đề" 5
+```
+`--sculpt` xuất PLY (màu đỉnh) + JSON (mắt, xương) cho 5 bộ test (Adult + Baby), 25 dạng Loài × Hệ và các kiểu lông / dòng máu lúc bé (`all`, `test`, hoặc tên 1 loài:
+`cat`, `tiger`, `sparrow`, `snake`, `dragon`). Đặt `PAWFIT_POSE=1` để xuất tư thế thử bọc da (soát trọng số da).
+
+```bash
+dotnet run --project Tools/SpeciesPreview -c Release -- --motion out/motion all
+PAWFIT_VIEW=side blender -b -P Tools/Blender/sculpt_render.py -- out/motion all out/motion_png 300 16
+```
+`--motion` chạy `CreatureMotion` theo kịch bản (~20 tư thế / loài: đi, chạy, rình, vồ, cào, gầm, bay, trườn, cuộn, ngủ, thủ...), bọc da bằng C# thuần như
+SkinnedMeshRenderer. `PAWFIT_VIEW` = `side` (nhìn ngang), `top` (từ trên — xem sóng trườn của rắn), `front` (chính diện — xem cánh chim), bỏ trống = 3/4.
+
+Cân bằng 60 dạng: `cd Tools/BattleBalance && dotnet run -c Release -- 40 forms` (25 dạng đã làm đẹp), `forms-all` (cả 60), `forms-tune` (dò hệ số), `probe`.
+Kết quả hiện tại: dạng thường thắng 48–52%, Rồng 53–57%.

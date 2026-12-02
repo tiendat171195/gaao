@@ -372,4 +372,12 @@ Không cài plugin thì game vẫn chạy như thường: bé có đủ tính n�
 
 - Không cần cài gì thêm: thú các loài dựng bằng code từ bản vẽ kỹ thuật. Thử bằng bảng DEV ▸ Loài thú (xem `Docs/PROGRESS.md` mục "Thử Phase 19").
 - Đem model gen 3D vào: làm theo `Docs/SPECIES_SPEC.md` mục 3 — FBX đặt ở `Assets/PawFit/Resources/Pets/Species/<Loài>_<biến thể>.fbx`, thiết lập nhập **Scale Factor 1 + Bake Axis Conversion**.
-- Tự xuất lại FBX khuôn / ảnh xem trước cần Blender 4.x + .NET 8 (lệnh ở `Docs/SPECIES_SPEC.md` mục 9). Trên Linux không màn hình: `sudo apt-get install -y libegl1 libgl1`.
+- Tự xuất lại FBX khuôn / ảnh xem trước cần Blender 4.x + .NET 8 (lệnh ở `Docs/SPECIES_SPEC.md` mục 12). Trên Linux không màn hình: `sudo apt-get install -y libegl1 libgl1`.
+
+## 18. Thân da liền + chuyển động riêng + tập tính vườn (Phase 20)
+
+- Không cần cài gì thêm: 5 loài Mèo, Hổ, Chim, Rắn, Rồng tự dựng thân da liền bằng code lúc mở game (shader `PawFit/CreatureSkin` nằm trong `Resources/Shaders`
+  nên tự vào bản build). Assembly `PawFit.Garden` / `PawFit.Garden.View` nay tham chiếu `PawFit.Battle` (đọc bộ chiêu để bé khoe kỹ năng trong vườn) — Unity tự nhận.
+- Thú hồng tím / không thấy thân: bảng DEV ▸ Loài thú ▸ **Thân da liền: TẮT** để về model ghép khối Phase 19, rồi gửi tôi Console (dòng lỗi shader `CreatureSkin`).
+- Thử trên máy yếu: thân da liền mỗi con ~5.000–13.000 đỉnh, dựng 1 lần rồi giữ trong bộ nhớ đệm; nếu mở vườn / vào trận bị khựng lâu, gửi tôi số fps + máy.
+- Xem trước bằng ảnh (không cần Unity): lệnh ở `Docs/SPECIES_SPEC.md` mục 12 (`--sculpt`, `--motion`, Blender).

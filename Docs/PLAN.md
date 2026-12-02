@@ -62,6 +62,12 @@ Game nuôi thú ảo 3D (cảm hứng Tamagotchi): 1 người = 1 thú, chết v
 | 12 | Chăm bé không cần đánh nhau: tình thân 6 cấp (chào đón, quà, bé an tâm, bé tự làm trò), món khoái, dạy 6 trò bằng vuốt (4 trò = lên Ultimate), sổ kỷ niệm + sinh nhật, đi dạo 5 nơi (hoa, hạt, bạn nhỏ), nhiệm vụ chăm + đổi nhiệm vụ (GDD G27–G31) | ✅ Chờ bạn thử trên điện thoại |
 | 13 | Đời sống của bé: mong muốn (bong bóng suy nghĩ, hiểu ý bé được Coin), bé nói chuyện, nhật ký của bé mỗi ngày, thời tiết theo ngày (mưa tưới vườn rau, vũng nước, cầu vồng, trời xám theo mây, tiếng mưa), bếp nhỏ 10 món + món khoái (GDD G32–G35) | ✅ Chờ bạn thử trên điện thoại |
 | 14 | Bộ não riêng của bé: 7 tính nết đổi dần theo cách nuôi, nhớ thói quen của bạn + kỷ niệm, học cách bạn đánh + nút "Bé tự đánh" (đấu hình nộm, Coin một nửa), LLM nhỏ chạy ngay trên máy (tải ở hòm thư, plugin LLMUnity): viết lại nhật ký, nghĩ câu nói, nghĩ chiến thuật giữa trận; mỗi sáng bé tự chọn điều mong nhất hôm nay (AI chọn trong danh sách, luật thực hiện) (GDD G36–G39) | ✅ Logic + test; cần cài plugin + thử trên điện thoại |
+| 15 | Sửa lỗi AI trên Android, ra lệnh trò bằng vuốt trong vườn, bỏ hàng nút hướng dẫn chiêu, mộ có ảnh của bé cũ (GDD G40–G41) | ✅ |
+| 16 | PvP màn dọc 3D: nhảy / né / bổ xuống / vẽ hình ra chiêu hệ, 7 đòn có tên, combo, sổ chiêu + luyện vẽ, bé tự đánh học đòn mới (GDD G42) | ✅ Chờ bạn thử trên điện thoại |
+| 17 | Đi dạo bằng mắt bé: bản đồ khám phá 5 nơi, sương mù, 30 điểm mốc (GDD G43) | ✅ Như trên |
+| 18 | Giao diện đẹp hẳn (UiKit, font Việt), hướng dẫn người mới 15 bước, AI tự tải (GDD G44) | ✅ Như trên |
+| 19 | 12 loài × 6 biến thể, DNA v2, bản vẽ kỹ thuật model, đánh / thủ / di chuyển / ăn / tập tính theo loài, giáp bám người, 5 bộ test (GDD G45, `Docs/SPECIES_SPEC.md`) | ✅ Như trên |
+| 20 | Loài × Hệ: 60 dạng (hệ do tiến hóa), 25 bộ chiêu riêng, model da bọc xương + chuyển động riêng cho Mèo / Hổ / Chim / Rắn / Rồng, tập tính vườn + bé tự khoe kỹ năng (GDD G46) | ✅ Chờ bạn thử trên điện thoại; 7 loài còn lại làm đẹp sau |
 
 ## Kiến trúc thư mục
 
