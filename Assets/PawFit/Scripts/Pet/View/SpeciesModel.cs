@@ -33,6 +33,9 @@ namespace PawFit.Pet.View
             public float HeadRadius = 0.2f;
             public Vector3 HeadCenter;
 
+            /// <summary>Phase 20 (thân da liền): độ cao khớp vai / hông lúc đứng (m, cỡ gốc); &lt; 0 = lấy theo bản vẽ.</summary>
+            public float LegTop = -1f;
+
             public Transform Bone(string name) => name != null && Bones.TryGetValue(name, out Transform t) ? t : null;
         }
 

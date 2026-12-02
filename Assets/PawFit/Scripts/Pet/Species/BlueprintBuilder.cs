@@ -122,7 +122,7 @@ namespace PawFit.Pet
         }
 
         /// <summary>Góc Euler quay trục +Y local về hướng v (không quan tâm trục Z).</summary>
-        private static Vector3 AlignY(Vector3 v)
+        internal static Vector3 AlignY(Vector3 v)
         {
             float len = v.Length();
             if (len < 1e-5f) return Vector3.Zero;

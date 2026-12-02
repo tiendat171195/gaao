@@ -181,6 +181,7 @@ namespace UnityEngine
         public static Vector3 MoveTowards(Vector3 current, Vector3 target, float maxDistanceDelta) => target;
         public static Vector3 Scale(Vector3 a, Vector3 b) => a;
         public static float Distance(Vector3 a, Vector3 b) => 0f;
+        public static float Dot(Vector3 lhs, Vector3 rhs) => 0f;
         public static Vector3 Cross(Vector3 lhs, Vector3 rhs) => lhs;
         public static Vector3 operator +(Vector3 a, Vector3 b) => a;
         public static Vector3 operator -(Vector3 a, Vector3 b) => a;
@@ -268,6 +269,7 @@ namespace UnityEngine
         public bool HasProperty(string name) => true;
         public void SetFloat(string name, float value) { }
         public void SetColor(string name, Color value) { }
+        public void SetVector(string name, Vector4 value) { }
         public void SetTexture(string name, Texture value) { }
     }
 
@@ -294,15 +296,32 @@ namespace UnityEngine
         public void SetColors(List<Color> inColors) { }
         public void SetUVs(int channel, List<Vector2> uvs) { }
         public void SetTriangles(List<int> triangles, int submesh) { }
+        public BoneWeight[] boneWeights { get; set; }
+        public Matrix4x4[] bindposes { get; set; }
         public int blendShapeCount => 0;
         public int vertexCount => 0;
         public string GetBlendShapeName(int shapeIndex) => "";
+    }
+
+    public struct BoneWeight
+    {
+        public float weight0 { get; set; }
+        public float weight1 { get; set; }
+        public float weight2 { get; set; }
+        public float weight3 { get; set; }
+        public int boneIndex0 { get; set; }
+        public int boneIndex1 { get; set; }
+        public int boneIndex2 { get; set; }
+        public int boneIndex3 { get; set; }
     }
 
     public sealed class SkinnedMeshRenderer : Renderer
     {
         public Mesh sharedMesh { get; set; }
         public Bounds localBounds { get; set; }
+        public Transform[] bones { get; set; }
+        public Transform rootBone { get; set; }
+        public bool updateWhenOffscreen { get; set; }
         public void SetBlendShapeWeight(int index, float value) { }
     }
 
@@ -406,7 +425,7 @@ namespace UnityEngine
         public Vector2 size => default;
     }
 
-    public struct Matrix4x4 { public static Matrix4x4 Scale(Vector3 vector) => default; }
+    public struct Matrix4x4 { public static Matrix4x4 Scale(Vector3 vector) => default; public static Matrix4x4 Translate(Vector3 vector) => default; }
 
     public enum FontStyle { Normal, Bold, Italic, BoldAndItalic }
 

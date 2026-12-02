@@ -20,6 +20,9 @@ namespace PawFit.Pet.View
         /// <summary>DEV: tắt để luôn dùng model dựng từ bản vẽ (so với model ngoài).</summary>
         public static bool UseExternalModels = true;
 
+        /// <summary>Phase 20: 5 loài đã làm đẹp dùng thân da liền bọc xương (tắt = về model ghép khối Phase 19, để so sánh ở bảng DEV).</summary>
+        public static bool UseSculpt = true;
+
         private const float GrowthPerSecond = 0.35f;
         private static readonly AdultForm[] Forms = { AdultForm.Fire, AdultForm.Water, AdultForm.Light, AdultForm.Steel, AdultForm.Shadow };
         private const float HoverHeight = 0.32f;
@@ -108,10 +111,16 @@ namespace PawFit.Pet.View
         {
             _stage = stage;
             _form = form;
-            _bp = BlueprintBuilder.For(_dna, stage, form);
+            _bp = BlueprintBuilder.For(_dna, stage, form);   // vẫn dựng bản vẽ: số liệu dáng thân, chỗ gắn giáp, tên
             ClearBuilt();
             _visual = Prim.Group(transform, "Visual");
             _built = UseExternalModels ? SpeciesModel.LoadExternal(_bp, _visual) : null;
+            SculptMesh sculpt = _built == null && UseSculpt ? SculptModel.MeshFor(_dna, stage, form) : null;   // Phase 20: thân da liền (5 loài đã làm đẹp)
+            if (sculpt != null)
+            {
+                _built = SculptModel.Build(sculpt, _visual);
+                _bp = SculptProxy.Blueprint(sculpt.Spec, _bp);   // bản vẽ theo xương mới: giáp / hiệu ứng / phụ kiện đặt đúng mặt da
+            }
             if (_built == null) _built = SpeciesModel.Build(_bp, _visual);
             CacheJoints();
             if (_scaleShown < 0f) _scaleShown = _bp.Scale;
@@ -188,7 +197,7 @@ namespace PawFit.Pet.View
                 else if (n.StartsWith(SpeciesBones.Spine + "_", StringComparison.Ordinal)) _spine.Add(new J(kv.Value));
             }
             _spine.Sort((a, b) => string.CompareOrdinal(a.T.name, b.T.name));
-            _legTop = Mathf.Max(0.05f, legs.Count > 0 ? _bp.RestPosition(legNames[0]).Y : 0.12f);   // chiều cao hông (m, theo bản vẽ)
+            _legTop = Mathf.Max(0.05f, _built.LegTop > 0f ? _built.LegTop : legs.Count > 0 ? _bp.RestPosition(legNames[0]).Y : 0.12f);   // chiều cao hông (m)
             Transform headBone = _built.Bone(SpeciesBones.Head);
             _headAnchor = headBone != null ? Prim.Group(headBone, "HeadAnchor", _built.HeadCenter) : null;
             HeadRadius = _built.HeadRadius;
