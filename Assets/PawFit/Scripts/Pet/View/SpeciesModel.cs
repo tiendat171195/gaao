@@ -36,6 +36,10 @@ namespace PawFit.Pet.View
             /// <summary>Phase 20 (thân da liền): độ cao khớp vai / hông lúc đứng (m, cỡ gốc); &lt; 0 = lấy theo bản vẽ.</summary>
             public float LegTop = -1f;
 
+            /// <summary>Phase 20.4: vật liệu mắt + màu mống mắt gốc (mắt lóe sáng khi nhìn hóa đá / mắt thần).</summary>
+            public readonly List<Material> Eyes = new List<Material>();
+            public readonly List<Color> EyeBase = new List<Color>();
+
             public Transform Bone(string name) => name != null && Bones.TryGetValue(name, out Transform t) ? t : null;
         }
 

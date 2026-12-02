@@ -118,7 +118,8 @@ def add_eye(e, parent_name):
     bpy.ops.object.shade_smooth()
     # xoay: z cục bộ -> f, y cục bộ -> up
     m = Matrix((rgt, up, f)).transposed()
-    o.matrix_world = Matrix.Translation(c) @ m.to_4x4()
+    k_open = max(0.14, min(1.0, e.get("open", 1.0)))   # Phase 20.4: mắt nhắm / chớp = dẹt theo trục lên của mắt
+    o.matrix_world = Matrix.Translation(c) @ m.to_4x4() @ Matrix.Diagonal((1.0, k_open, 1.0, 1.0))
     mat = bpy.data.materials.new("eye")
     mat.use_nodes = True
     nt = mat.node_tree
@@ -203,7 +204,9 @@ def setup(res, samples, cam_target, cam_dist, ortho_width=None):
         cam.data.ortho_scale = ortho_width
     else:
         cam.data.lens = 60
-    d = Vector((0.55, -1.0, 0.42)).normalized() * cam_dist
+    view = os.environ.get("PAWFIT_VIEW", "34")   # 34 = 3/4 trước-trái (mặc định), side = nhìn ngang từ bên trái thú (xem dáng đi / vồ)
+    dirs = {"side": (1.0, -0.12, 0.22), "top": (0.06, -0.3, 1.0), "front": (0.2, -1.0, 0.22)}
+    d = Vector(dirs.get(view, (0.55, -1.0, 0.42))).normalized() * cam_dist
     cam.location = cam_target + d
     cam.rotation_euler = (cam_target - cam.location).to_track_quat('-Z', 'Y').to_euler()
     scn.camera = cam
@@ -236,7 +239,8 @@ def main():
         mat = skin_material()
         root, info = import_creature(folder, n, Vector((0, 0, 0)), mat)
         center, diag = frame(root, info)
-        setup((size, size), samples, center, 30, ortho_width=diag * 0.82)
+        wide = 1.0 if os.environ.get("PAWFIT_VIEW", "34") in ("side", "top") else 0.82   # nhìn ngang / từ trên: thú dài, để khung rộng hơn
+        setup((size, size), samples, center, 30, ortho_width=diag * wide)
         bpy.context.scene.render.filepath = os.path.join(out, n + ".png")
         bpy.ops.render.render(write_still=True)
 

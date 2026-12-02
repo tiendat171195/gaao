@@ -120,6 +120,21 @@ namespace PawFit.Battle.View
                 case SkillLook.Abyss:
                 case SkillLook.ShadowTornado:
                     return SoundId.DarkWhoosh;
+                case SkillLook.ClawSlash:   // Phase 20: chiêu theo loài
+                case SkillLook.FeatherVolley:
+                    return SoundId.Swish;
+                case SkillLook.PounceImpact:
+                    return SoundId.Pounce;
+                case SkillLook.Roar:
+                case SkillLook.WingGust:
+                case SkillLook.BreathStream:
+                    return SoundId.WhooshSpecial;
+                case SkillLook.TailSweep:
+                    return SoundId.WhooshHeavy;
+                case SkillLook.Gaze:
+                    return SoundId.Zap;
+                case SkillLook.Aura:
+                    return SoundId.UltCharge;
                 default:
                     return null;
             }
@@ -161,6 +176,19 @@ namespace PawFit.Battle.View
                 case SkillLook.Fortress:
                 case SkillLook.Citadel:
                     return SoundId.Anvil;
+                case SkillLook.PounceImpact:   // Phase 20: chiêu theo loài
+                case SkillLook.Roar:
+                case SkillLook.Aura:
+                    return SoundId.Boom;
+                case SkillLook.TailSweep:
+                    return SoundId.HitHeavy;
+                case SkillLook.Constrict:
+                    return SoundId.Block;
+                case SkillLook.VenomFang:
+                case SkillLook.FeatherVolley:
+                    return SoundId.Pop;
+                case SkillLook.Gaze:
+                    return SoundId.Chime;
                 default:
                     return null;
             }
@@ -241,7 +269,7 @@ namespace PawFit.Battle.View
     /// vầng Nộ dưới chân và hạt sáng quanh thú đã trưởng thành. Vẽ bằng GlowFx (hạt sáng + Bloom) + vài khối kim loại (búa, giáp, cọc thép).
     /// Chỉ là hình: đọc sự kiện + trạng thái của BattleSimulation, không đổi luật.
     /// </summary>
-    public sealed class SkillFx : MonoBehaviour
+    public sealed partial class SkillFx : MonoBehaviour
     {
         private static readonly Color Gold = new Color(3f, 2.3f, 0.7f);
         private static readonly Color SteelPlate = new Color(0.72f, 0.78f, 0.86f);
@@ -537,13 +565,8 @@ namespace PawFit.Battle.View
             _plates[side]?.Pop();
         }
 
-        /// <summary>Bị choáng (cột sáng / phán quyết): lóe sao trên đầu.</summary>
-        public void Stunned(int victim)
-        {
-            FighterRig r = Rig(victim);
-            _g.Twinkle(r.Center + Vector3.up * (0.5f * r.BodyScale), Gold, 0.9f, 0.4f);
-            Cancel(victim);
-        }
+        /// <summary>Bị choáng (cột sáng / phán quyết): lóe sao trên đầu. Phase 20: kiểu choáng riêng (hóa đá, đóng băng...) ở SkillFxSpecies.</summary>
+        public void Stunned(int victim) => Stunned(victim, StunLook.Daze);
 
         /// <summary>Mỗi nhịp cháy: bùng lửa nhỏ trên người.</summary>
         public void BurnTick(int victim)
@@ -651,19 +674,7 @@ namespace PawFit.Battle.View
                     });
             }
 
-            if (alive && f.Open > 0.25f)   // choáng: 3 ngôi sao quay trên đầu
-            {
-                Vector3 head = r.Center + Vector3.up * (0.52f * s);
-                for (int k = 0; k < 3; k++)
-                {
-                    float a = _clock * 6f + k * 2.094f;
-                    _g.Draw(new Glow
-                    {
-                        Pos = head + new Vector3(Mathf.Cos(a) * 0.28f, Mathf.Sin(a * 2f) * 0.03f, Mathf.Sin(a) * 0.28f) * s,
-                        Size = 0.2f * s, Color = Gold, Shape = GlowShape.Star, Angle = _clock * 200f,
-                    });
-                }
-            }
+            StunVisual(side, r, dt, alive && f.Open > 0.25f);   // choáng: sao quay / hóa đá / đóng băng / bị siết / chói mắt (Phase 20)
 
             if (_plates[side] != null)   // giáp thép trên thân: đỡ (Teen+), sau khi đỡ, búa thép lấy đà, pháo đài thép
             {
@@ -1001,6 +1012,8 @@ namespace PawFit.Battle.View
 
         private Act MakeAct(SkillLook look)
         {
+            Act species = MakeSpeciesAct(look);   // Phase 20.4: chiêu riêng theo loài (vuốt, vồ, gầm, lông vũ, nanh, siết, ánh mắt, quét đuôi, hào quang)
+            if (species != null) return species;
             switch (look)
             {
                 case SkillLook.Fireball:
@@ -1013,10 +1026,7 @@ namespace PawFit.Battle.View
                 case SkillLook.BreathStream:
                     return new StreamAct();
                 case SkillLook.Ray:
-                case SkillLook.Gaze:
                     return new RayAct();
-                case SkillLook.FeatherVolley:
-                    return new SpikesAct();
                 case SkillLook.WingGust:
                     return new TornadoAct();
                 case SkillLook.Pillar:

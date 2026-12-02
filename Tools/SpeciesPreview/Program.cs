@@ -20,6 +20,11 @@ namespace PawFit.Tools
                 Sculpts(args.Length > 1 ? args[1] : "sculpt_out", args.Length > 2 ? args[2] : "all");
                 return 0;
             }
+            if (args.Length > 0 && args[0] == "--motion")   // Phase 20.4: tư thế chuyển động theo kịch bản (đi, vồ, cào, bay, trườn, ngủ...)
+            {
+                MotionPreview.Run(args.Length > 1 ? args[1] : "motion_out", args.Length > 2 ? args[2] : "all");
+                return 0;
+            }
             if (args.Length > 0 && args[0] == "--doc")   // bảng Markdown cho Docs/SPECIES_SPEC.md (lấy thẳng từ danh mục => luôn khớp code)
             {
                 Doc(args.Length > 1 ? args[1] : null);

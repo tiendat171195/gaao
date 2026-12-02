@@ -142,6 +142,11 @@ namespace PawFit.Pet.View
                 mr.sharedMaterial = em;
                 mr.shadowCastingMode = ShadowCastingMode.Off;
                 b.Owned.Add(em);
+                if (em.HasProperty("_IrisColor"))   // mắt lóe sáng (Phase 20.4): nhớ màu mống mắt gốc để nhân sáng lúc nhìn hóa đá
+                {
+                    b.Eyes.Add(em);
+                    b.EyeBase.Add(new Color(e.Iris.R, e.Iris.G, e.Iris.B) * (1f + e.Glow * 1.6f));
+                }
                 b.Bones[eyeBone.name] = eyeBone;
             }
             return b;

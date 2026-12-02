@@ -63,6 +63,28 @@ namespace PawFit.Pet.View
         private float _blinkTimer = 2f, _blinkT = -1f, _earFlickTimer = 4f, _earFlickT = -1f;
         private int _earFlickIndex;
 
+        // ---- Phase 20.4: thân da liền dùng bộ chuyển động riêng của loài (C# thuần, IK chân, dáng đòn riêng) ----
+        private CreatureMotion _cm;
+        private Transform[] _rigT;
+        private Vector3[] _rigRest;
+        private float _glowShown = -1f;
+
+        /// <summary>Bộ chuyển động riêng của loài đang chạy (null = model ghép khối / model ngoài dùng hoạt cảnh Phase 19). Bảng DEV đọc được.</summary>
+        public CreatureMotion Motion => _cm;
+
+        // ---- Phase 20.4: bị hóa đá / đóng băng trong trận: thân xám đá / xanh băng và đứng im ----
+        private float _stone, _frost, _stoneGoal, _frostGoal;
+
+        /// <summary>Tô thân theo trạng thái choáng: hóa đá (0..1) / đóng băng (0..1), đổi mượt; đang bị thì đứng im.</summary>
+        public void SetStatusTint(float stone, float frost)
+        {
+            _stoneGoal = Mathf.Clamp01(stone);
+            _frostGoal = Mathf.Clamp01(frost);
+        }
+
+        /// <summary>Đang bị giữ đứng im bao nhiêu (0..1).</summary>
+        private float Held => Mathf.Max(_stone, _frost);
+
         /// <summary>Dựng được chưa (false = PetAvatarFactory dùng thú tạm).</summary>
         public bool IsBuilt => _built != null;
 
@@ -116,10 +138,23 @@ namespace PawFit.Pet.View
             _visual = Prim.Group(transform, "Visual");
             _built = UseExternalModels ? SpeciesModel.LoadExternal(_bp, _visual) : null;
             SculptMesh sculpt = _built == null && UseSculpt ? SculptModel.MeshFor(_dna, stage, form) : null;   // Phase 20: thân da liền (5 loài đã làm đẹp)
+            _cm = null;
             if (sculpt != null)
             {
                 _built = SculptModel.Build(sculpt, _visual);
                 _bp = SculptProxy.Blueprint(sculpt.Spec, _bp);   // bản vẽ theo xương mới: giáp / hiệu ứng / phụ kiện đặt đúng mặt da
+                _cm = CreatureMotion.Create(sculpt.Spec, _def, (int)(DnaGenerator.Mix(_dna) & 0x7FFFFFFF));
+                if (_cm != null)
+                {
+                    _rigT = new Transform[_cm.Rig.Count];
+                    _rigRest = new Vector3[_cm.Rig.Count];
+                    for (int i = 0; i < _rigT.Length; i++)
+                    {
+                        _rigT[i] = _built.Bone(_cm.Rig.Names[i]);
+                        if (_rigT[i] != null) _rigRest[i] = _rigT[i].localPosition;
+                    }
+                    _glowShown = -1f;
+                }
             }
             if (_built == null) _built = SpeciesModel.Build(_bp, _visual);
             CacheJoints();
@@ -223,12 +258,43 @@ namespace PawFit.Pet.View
 
         public void SetPose(AvatarPose pose) => _pose = pose;
         public void SetMoveSpeed(float metersPerSecond) => _speed = metersPerSecond;
-        public void PlayHop() => _hopT = 0f;
-        public void PlayEat() => _eatT = 0f;
-        public void PlayBathe() => _batheT = 0f;
-        public void PlayRefuse() => _refuseT = 0f;
-        public void PlayCry() => _cryT = 0f;
-        public void PlayYawn() => _yawnT = 0f;
+
+        public void PlayHop()
+        {
+            _hopT = 0f;
+            _cm?.PlayHop();
+        }
+
+        public void PlayEat()
+        {
+            _eatT = 0f;
+            _cm?.PlayEat();
+        }
+
+        public void PlayBathe()
+        {
+            _batheT = 0f;
+            _cm?.PlayBathe();
+        }
+
+        public void PlayRefuse()
+        {
+            _refuseT = 0f;
+            _cm?.PlayRefuse();
+        }
+
+        public void PlayCry()
+        {
+            _cryT = 0f;
+            _cm?.PlayCry();
+        }
+
+        public void PlayYawn()
+        {
+            _yawnT = 0f;
+            _cm?.PlayYawn();
+        }
+
         public void SetLook(AvatarLook look) => _look = look;
         public void SetPetted(float amount) => _pettedTarget = Mathf.Clamp01(amount);
         public void LookAt(Vector3? worldPoint) => _lookAt = worldPoint;
@@ -237,18 +303,21 @@ namespace PawFit.Pet.View
         {
             if ((localOffset - _perchGoal).sqrMagnitude > 0.01f) _hopT = 0f;
             _perchGoal = localOffset;
+            _cm?.SetPerch(new System.Numerics.Vector3(localOffset.x, localOffset.y, localOffset.z));
         }
 
         public void PlayTrain(float seconds)
         {
             _trainSeconds = Mathf.Max(0.5f, seconds);
             _trainT = 0f;
+            _cm?.PlayTrain(seconds);
         }
 
         public void PlayTrick(TrickKind kind)
         {
             _trick = kind;
             _trickT = 0f;
+            _cm?.PlayTrick(kind);
         }
 
         /// <summary>Tập tính của loài (bảng DEV / bộ não của bé gọi được). Đang làm việc khác thì bỏ qua.</summary>
@@ -257,6 +326,13 @@ namespace PawFit.Pet.View
             _act = act;
             _actSeconds = Mathf.Max(0.8f, seconds);
             _actT = 0f;
+            _cm?.PlayIdle(act, seconds);
+        }
+
+        /// <summary>Vườn (Phase 20.5): bé muốn bay lên (chim lượn quanh cây, rồng bay một vòng). Loài không bay thì bỏ qua.</summary>
+        public void SetFlyWish(bool fly)
+        {
+            if (_cm != null) _cm.FlyWish = fly;
         }
 
         /// <summary>Giai đoạn đọc từ độ lớn tổng (Baby 0, Child ~0,18, Teen ~0,55, Adult 1); dạng = dạng nặng nhất. Đổi thì dựng lại bản vẽ.</summary>
@@ -311,16 +387,22 @@ namespace PawFit.Pet.View
             _atkWindup = Mathf.Max(0.06f, windup);
             _atkHold = Mathf.Max(0f, hold);
             _atkT = 0f;
+            _cm?.PlayAttack(motion, windup, hold);
         }
 
         /// <summary>Thôi đòn đang ra (bị cắt / bị phản đòn): thu tay chân về ngay.</summary>
         public void CancelAttack()
         {
             if (_atkT >= 0f && _atkT < _atkWindup) _atkT = _atkWindup + _atkHold;
+            _cm?.CancelAttack();
         }
 
         /// <summary>Thế thủ theo kiểu thủ của loài (0..1, đổi mượt): co mình, khép cánh trước ngực, rụt vào mai, cuộn mình...</summary>
-        public void SetGuard(float amount) => _guardGoal = Mathf.Clamp01(amount);
+        public void SetGuard(float amount)
+        {
+            _guardGoal = Mathf.Clamp01(amount);
+            _cm?.SetGuard(amount);
+        }
 
         /// <summary>Kiểu đòn của loài theo loại đòn trong trận (đòn nhanh / mạnh / bổ xuống / chiêu hệ / Tuyệt chiêu).</summary>
         public static AttackMotion MotionOf(SpeciesDef d, int moveKind)
@@ -351,7 +433,14 @@ namespace PawFit.Pet.View
             float ant = after < 0f ? Mathf.Clamp01(u / 0.7f) * (u < 0.85f ? 1f : Mathf.Clamp01((1f - u) / 0.15f)) : 0f;
             float hit = after < 0f ? Mathf.Clamp01((u - 0.8f) / 0.2f) : 1f - rec;
             bool bird = _bp.Plan == BodyPlan.Flyer || _bp.Plan == BodyPlan.GroundBird;
-            switch (_atkMotion)
+            if (_atkMotion == AttackMotion.Gaze)   // Phase 20 (model ghép khối): nhìn chằm chằm — cúi thấp, vươn đầu, tai dựng
+            {
+                p.HeadPitch += 10f * ant + 4f * hit;
+                p.NeckForward += 0.04f * Mathf.Max(ant, hit);
+                p.Drop -= _legTop * 0.1f * Mathf.Max(ant, hit);
+                return;
+            }
+            switch (Legacy(_atkMotion))
             {
                 case AttackMotion.Bite:   // ngửa đầu há miệng rồi vươn cổ táp
                     p.HeadPitch += -20f * ant + 14f * hit;
@@ -472,6 +561,25 @@ namespace PawFit.Pet.View
             }
         }
 
+        /// <summary>6 dáng tung chiêu Phase 20 trên model ghép khối (loài chưa có thân da liền / bảng DEV tắt thân da liền) mượn dáng gần nhất.</summary>
+        private static AttackMotion Legacy(AttackMotion m)
+        {
+            switch (m)
+            {
+                case AttackMotion.FeatherVolley:
+                case AttackMotion.WingStorm:
+                    return AttackMotion.WingBuffet;
+                case AttackMotion.Spit:
+                    return AttackMotion.Breath;
+                case AttackMotion.Spin:
+                    return AttackMotion.TailWhip;
+                case AttackMotion.Stalk:
+                    return AttackMotion.Pounce;
+                default:
+                    return m;
+            }
+        }
+
         /// <summary>Dáng thủ theo kiểu thủ của loài.</summary>
         private void GuardPose(float dt, ref Pose p)
         {
@@ -513,7 +621,14 @@ namespace PawFit.Pet.View
         private void Update()
         {
             if (_built == null || _visual == null) return;
-            float dt = Time.deltaTime, time = Time.time;
+            _stone = Mathf.MoveTowards(_stone, _stoneGoal, Time.deltaTime * 5f);
+            _frost = Mathf.MoveTowards(_frost, _frostGoal, Time.deltaTime * 5f);
+            if (_cm != null)
+            {
+                UpdateCreature(Time.deltaTime * (1f - 0.97f * Held));   // hóa đá / đóng băng: đứng im đúng tư thế đang có
+                return;
+            }
+            float dt = Time.deltaTime * (1f - 0.97f * Held), time = Time.time;
             bool sleep = _pose == AvatarPose.Sleep;
             Locomotion loco = _def.Move;
             bool flyer = loco == Locomotion.Fly;
@@ -720,6 +835,55 @@ namespace PawFit.Pet.View
             ApplyTint();
         }
 
+        /// <summary>
+        /// Thân da liền (Phase 20.4): đưa trạng thái của avatar vào bộ chuyển động riêng của loài (C# thuần), rồi chép xoay / dời của từng xương,
+        /// vị trí / xoay / co giãn cả thân, độ mở mắt và mắt lóe sáng ra Transform. Bẩn / ốm vẫn tô màu như cũ.
+        /// </summary>
+        private void UpdateCreature(float dt)
+        {
+            _cm.Speed = _speed;
+            _cm.Sleep = _pose == AvatarPose.Sleep;
+            _cm.PettedGoal = _pettedTarget;
+            _cm.LookEyeOpen = _look.EyeOpen;
+            _cm.Droop = _look.Droop;
+            _cm.Sick = _look.Sick;
+            _scaleShown = Mathf.MoveTowards(_scaleShown, _bp.Scale, dt * GrowthPerSecond);
+            _cm.Scale = _scaleShown;
+            if (_lookAt.HasValue)
+            {
+                Vector3 l = transform.InverseTransformPoint(_lookAt.Value);
+                _cm.LookAt = new System.Numerics.Vector3(l.x, l.y, l.z);
+            }
+            else _cm.LookAt = null;
+            _cm.Update(dt);
+
+            CreatureRig rig = _cm.Rig;
+            for (int i = 0; i < _rigT.Length; i++)
+            {
+                Transform t = _rigT[i];
+                if (t == null) continue;
+                System.Numerics.Quaternion q = rig.Local[i];
+                System.Numerics.Vector3 o = rig.Offset[i];
+                t.localRotation = new Quaternion(q.X, q.Y, q.Z, q.W);
+                t.localPosition = _rigRest[i] + new Vector3(o.X, o.Y, o.Z);
+            }
+            System.Numerics.Quaternion rr = _cm.RootRot;
+            _visual.localPosition = new Vector3(_cm.RootPos.X, _cm.RootPos.Y, _cm.RootPos.Z);
+            _visual.localRotation = new Quaternion(rr.X, rr.Y, rr.Z, rr.W);
+            _visual.localScale = new Vector3(_cm.RootScale.X, _cm.RootScale.Y, _cm.RootScale.Z) * _scaleShown;
+
+            var eye = new Vector3(1f, Mathf.Lerp(0.12f, 1f, _cm.EyeOpen), 1f);
+            foreach (J e in _eyes) e.T.localScale = eye;
+            float glow = _cm.EyeGlow;
+            if (Mathf.Abs(glow - _glowShown) > 0.02f)
+            {
+                _glowShown = glow;
+                for (int i = 0; i < _built.Eyes.Count; i++)
+                    if (_built.Eyes[i] != null) _built.Eyes[i].SetColor("_IrisColor", _built.EyeBase[i] * (1f + 2.6f * glow));
+            }
+            ApplyTint();
+        }
+
         private void ApplyLegs(float m, Locomotion loco, ref Pose p)
         {
             if (_legs.Length == 0) return;
@@ -877,18 +1041,25 @@ namespace PawFit.Pet.View
         private void ApplyTint()
         {
             float dirt = Mathf.Clamp01(_look.Dirt), pale = Mathf.Clamp01(_look.Sick);
-            if (Mathf.Abs(dirt - _appliedDirt) < 0.02f && Mathf.Abs(pale - _appliedPale) < 0.02f) return;
+            if (Mathf.Abs(dirt - _appliedDirt) < 0.02f && Mathf.Abs(pale - _appliedPale) < 0.02f && Mathf.Abs(_stone - _appliedStone) < 0.02f
+                && Mathf.Abs(_frost - _appliedFrost) < 0.02f) return;
             _appliedDirt = dirt;
             _appliedPale = pale;
+            _appliedStone = _stone;
+            _appliedFrost = _frost;
             var mud = new Color(0.45f, 0.36f, 0.27f);
             for (int i = 0; i < _built.Tint.Count; i++)
             {
                 Color c = Color.Lerp(_built.TintBase[i], mud, dirt * 0.45f);
                 float g = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
                 c = Color.Lerp(c, new Color(g, g, g), pale * 0.55f);
+                c = Color.Lerp(c, new Color(0.6f, 0.58f, 0.56f), _stone * 0.85f);   // hóa đá: xám đá
+                c = Color.Lerp(c, new Color(0.72f, 0.9f, 1f), _frost * 0.6f);       // đóng băng: xanh băng
                 _built.Tint[i].color = c;
             }
         }
+
+        private float _appliedStone = -1f, _appliedFrost = -1f;
 
         /// <summary>Ăn theo kiểu ăn của loài.</summary>
         private void Eat(float t, ref Pose p)

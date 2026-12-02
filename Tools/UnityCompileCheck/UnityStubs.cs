@@ -194,6 +194,8 @@ namespace UnityEngine
 
     public struct Quaternion
     {
+        public float x, y, z, w;
+        public Quaternion(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; }   // UnityCsReference: Runtime/Export/Math/Quaternion.cs
         public static Quaternion identity => default;
         public static Quaternion Euler(float x, float y, float z) => default;
         public static Quaternion LookRotation(Vector3 forward) => default;

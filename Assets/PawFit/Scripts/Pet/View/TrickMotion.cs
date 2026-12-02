@@ -36,18 +36,7 @@ namespace PawFit.Pet.View
         /// <summary>Tâm thân cao bấy nhiêu mét (xoay / lăn quanh đây cho khỏi chìm xuống đất).</summary>
         public const float BodyCenter = 0.26f;
 
-        public static float Seconds(TrickKind kind)
-        {
-            switch (kind)
-            {
-                case TrickKind.Sit: return 1.7f;
-                case TrickKind.Spin: return 1.1f;
-                case TrickKind.Jump: return 1.05f;
-                case TrickKind.Roll: return 1.5f;
-                case TrickKind.Bow: return 1.5f;
-                default: return 2.4f;
-            }
-        }
+        public static float Seconds(TrickKind kind) => TrickCurves.Seconds(kind);   // Phase 20.4: số dùng chung với thân da liền (C# thuần)
 
         /// <summary>Tư thế ở thời điểm t (0..1) của trò.</summary>
         public static TrickPose At(TrickKind kind, float t)

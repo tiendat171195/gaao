@@ -1,0 +1,479 @@
+using System;
+using System.Numerics;
+using static PawFit.Pet.MotionMath;
+
+namespace PawFit.Pet
+{
+    /// <summary>
+    /// Bộ chuyển động riêng từng loài cho thân da liền (Phase 20.4), C# thuần: nhận lệnh giống IPetAvatar (đi / chạy / ngủ / ăn / tắm / kêu / ngáp /
+    /// tập / làm trò / tập tính / ra đòn / thủ / được vuốt ve / nhìn theo), tự đếm giờ từng việc, cộng các việc thành <see cref="MotionPose"/> rồi để
+    /// bộ dựng của họ loài đổi ra xoay xương + IK chân trên <see cref="CreatureRig"/>.
+    ///  * Mèo / Hổ (<see cref="FelineMotion"/>): đi chéo 4 nhịp → chạy nảy cong lưng, rình bò sát đất, lắc mông rồi vồ, cào, gầm, ngồi liếm chân,
+    ///    vươn vai cúi chào, nằm cuộn đuôi; hổ nặng hơn, đầu thấp, đuôi buông.
+    ///  * Chim (<see cref="BirdMotion"/>): nhảy cóc 2 chân, đầu giật từng nhịp, vỗ cánh bay lượn, rỉa lông, hót, mổ, xòe cánh chắn.
+    ///  * Rắn (<see cref="SnakeMotion"/>): trườn sóng dọc thân, đầu giữ thẳng hướng, ngẩng cao như hổ mang, cuộn tròn, rụt cổ chữ S rồi phóng mổ, phun.
+    ///  * Rồng (<see cref="DragonMotion"/>): đi nặng nề 4 chân, cánh màng gập / xòe / vỗ chậm mạnh, bay lượn, hít vào rồi phun, chồm gầm, quất đuôi.
+    /// Đầu ra: xoay / dời cục bộ của từng xương (Rig.Local / Rig.Offset), vị trí / xoay / co giãn của cả thân, độ mở mắt, độ sáng mắt.
+    /// Tất định theo seed (cùng lệnh, cùng dt → cùng dáng) để test được.
+    /// </summary>
+    public abstract class CreatureMotion
+    {
+        /// <summary>Dựng bộ chuyển động cho loài có thân da liền (null = loài chưa có).</summary>
+        public static CreatureMotion Create(SculptSpec spec, SpeciesDef def, int seed)
+        {
+            if (spec == null || def == null) return null;
+            switch (def.Id)
+            {
+                case Species.Cat:
+                case Species.Tiger:
+                    return new FelineMotion(spec, def, seed);
+                case Species.Sparrow:
+                    return new BirdMotion(spec, def, seed);
+                case Species.Snake:
+                    return new SnakeMotion(spec, def, seed);
+                case Species.Dragon:
+                    return new DragonMotion(spec, def, seed);
+                default:
+                    return null;
+            }
+        }
+
+        public readonly CreatureRig Rig;
+        public readonly SpeciesDef Def;
+        protected readonly Random Rnd;
+
+        // ================================================================ đầu vào (avatar gán mỗi frame)
+
+        /// <summary>Tốc độ đi (m/giây của thế giới).</summary>
+        public float Speed;
+
+        public bool Sleep;
+
+        /// <summary>Đang được vuốt ve bao nhiêu (0..1, đổi mượt).</summary>
+        public float PettedGoal;
+
+        /// <summary>Điểm cần nhìn (toạ độ local của avatar), null = nhìn thẳng.</summary>
+        public Vector3? LookAt;
+
+        /// <summary>Biểu cảm: mở mắt 0..1, ủ rũ 0..1 (tai cụp, đuôi buông), ốm 0..1 (run rẩy).</summary>
+        public float LookEyeOpen = 1f, Droop, Sick;
+
+        /// <summary>Cỡ đang hiện (model nhân bấy nhiêu) — đổi m/giây thế giới ra m/giây của model, nhảy cao theo cỡ.</summary>
+        public float Scale = 1f;
+
+        /// <summary>Vườn (Phase 20.5): bé muốn bay lên (chim lượn quanh cây, rồng bay một vòng).</summary>
+        public bool FlyWish;
+
+        // ================================================================ đầu ra
+
+        /// <summary>Vị trí / xoay / co giãn của cả thân (toạ độ local của avatar; vị trí đã nhân cỡ).</summary>
+        public Vector3 RootPos;
+        public Quaternion RootRot = Quaternion.Identity;
+        public Vector3 RootScale = Vector3.One;
+
+        /// <summary>Mắt mở 0..1 (chớp, ngủ, lim dim khi được vuốt ve) và mắt lóe sáng 0..1.</summary>
+        public float EyeOpen = 1f, EyeGlow;
+
+        /// <summary>Đang bay 0..1.</summary>
+        public float Air => HoverHeight > 0f ? Clamp01(Hover / HoverHeight) : 0f;
+
+        /// <summary>Tư thế frame vừa rồi (bảng DEV / test đọc được).</summary>
+        public MotionPose Last;
+
+        // ================================================================ trạng thái
+
+        protected float Clock, Phase, MoveBlend, SleepBlend, Petted, Hover, IdleClock;
+        protected float HopT = -1f, EatT = -1f, BatheT = -1f, RefuseT = -1f, CryT = -1f, YawnT = -1f, TrainT = -1f, TrainSeconds = 4f;
+        protected float TrickT = -1f, ActT = -1f, ActSeconds = 2.5f, NextAct = 6f;
+        protected float AtkT = -1f, AtkWindup = 0.3f, AtkHold;
+        protected float GuardK, GuardGoal;
+        protected IdleAct Act;
+        protected TrickKind Trick;
+        protected AttackMotion AtkMotion;
+        protected float LookYaw, LookPitch;
+        private float _blinkTimer = 2f, _blinkT = -1f;
+        protected float EarFlickTimer = 4f, EarFlickT = -1f;
+        protected int EarFlickSide;
+        private Vector3 _perch, _perchGoal;
+
+        protected CreatureMotion(SculptSpec spec, SpeciesDef def, int seed)
+        {
+            Rig = new CreatureRig(spec);
+            Def = def;
+            Rnd = new Random(seed);
+            Spec = spec;
+        }
+
+        protected readonly SculptSpec Spec;
+
+        // ================================================================ thông số theo loài
+
+        /// <summary>Tốc độ (m/giây thế giới) để đi hết cỡ.</summary>
+        protected virtual float MoveRef => 1.3f;
+
+        /// <summary>Bay được (chim, rồng) + độ cao lượn (m local của avatar).</summary>
+        protected virtual float HoverHeight => 0f;
+
+        /// <summary>Tốc độ thế giới từ đó chuyển sang bay (đi bộ trong vườn 1,6 m/giây, chạy 3,4).</summary>
+        protected virtual float FlyFrom => 2.4f;
+
+        /// <summary>Tâm thân cao bấy nhiêu (m, cỡ gốc): xoay / lăn cả thân quanh đây cho khỏi chìm xuống đất.</summary>
+        protected virtual float BodyCenter => 0.25f;
+
+        /// <summary>Tâm xoay cả thân theo tư thế hiện tại (đang nằm thì tâm thấp xuống: lăn ra đất không bị lơ lửng).</summary>
+        protected virtual float PivotHeight(ref MotionPose p) => BodyCenter;
+
+        // ================================================================ lệnh
+
+        public void PlayHop() => HopT = 0f;
+        public void PlayEat() => EatT = 0f;
+        public void PlayBathe() => BatheT = 0f;
+        public void PlayRefuse() => RefuseT = 0f;
+        public void PlayCry() => CryT = 0f;
+        public void PlayYawn() => YawnT = 0f;
+
+        public void PlayTrain(float seconds)
+        {
+            TrainSeconds = Math.Max(0.5f, seconds);
+            TrainT = 0f;
+        }
+
+        public void PlayTrick(TrickKind kind)
+        {
+            Trick = kind;
+            TrickT = 0f;
+        }
+
+        /// <summary>Tập tính của loài (đang làm việc khác thì tự thôi).</summary>
+        public void PlayIdle(IdleAct act, float seconds = 2.6f)
+        {
+            Act = act;
+            ActSeconds = Math.Max(0.8f, seconds);
+            ActT = 0f;
+        }
+
+        /// <summary>Ra đòn theo kiểu đòn: lấy đà `windup` giây (chạm đối thủ đúng lúc hết), giữ dáng `hold` giây, rồi thu về.</summary>
+        public void PlayAttack(AttackMotion motion, float windup, float hold = 0f)
+        {
+            AtkMotion = motion;
+            AtkWindup = Math.Max(0.06f, windup);
+            AtkHold = Math.Max(0f, hold);
+            AtkT = 0f;
+        }
+
+        public void CancelAttack()
+        {
+            if (AtkT >= 0f && AtkT < AtkWindup) AtkT = AtkWindup + AtkHold;
+        }
+
+        public void SetGuard(float amount) => GuardGoal = Clamp01(amount);
+
+        /// <summary>Đậu lên vật (local của avatar): đổi chỗ đậu thì nhảy 1 cái.</summary>
+        public void SetPerch(Vector3 localOffset)
+        {
+            if ((localOffset - _perchGoal).LengthSquared() > 0.01f) HopT = 0f;
+            _perchGoal = localOffset;
+        }
+
+        /// <summary>Đang bận việc gì (không tự làm tập tính).</summary>
+        public bool Busy => EatT >= 0f || TrickT >= 0f || TrainT >= 0f || BatheT >= 0f || CryT >= 0f || YawnT >= 0f || AtkT >= 0f || GuardK > 0.01f;
+
+        public bool Attacking => AtkT >= 0f;
+
+        // ================================================================ mỗi frame
+
+        public void Update(float dt)
+        {
+            if (dt <= 0f) dt = 1e-4f;
+            if (dt > 0.1f) dt = 0.1f;
+            Clock += dt;
+            SleepBlend = Toward(SleepBlend, Sleep ? 1f : 0f, dt * 1.4f);
+            MoveBlend = Toward(MoveBlend, Clamp01(Speed / MoveRef), dt * 4f);
+            Petted = Toward(Petted, Clamp01(PettedGoal), dt * 3f);
+            GuardK = Toward(GuardK, GuardGoal, dt * (GuardGoal > GuardK ? 9f : 4f));
+            _perch = Vector3.Lerp(_perch, _perchGoal, 1f - MathF.Exp(-dt * 6f));
+            float m = MoveBlend * (1f - SleepBlend);
+
+            // bay: lượn lên khi muốn bay / chạy nhanh, đứng yên lâu thì đáp xuống, ngủ thì đáp hẳn
+            if (m > 0.05f) IdleClock = 0f;
+            else IdleClock += dt;
+            bool fly = HoverHeight > 0f && !Sleep && (FlyWish || (Speed >= FlyFrom && m > 0.05f) || (Hover > 0.02f && IdleClock < 2.5f) || WantsAir());
+            Hover = Toward(Hover, fly ? HoverHeight : 0f, dt * (fly ? 1.1f : 0.8f));
+
+            var p = new MotionPose();
+            Locomotion(dt, m, ref p);
+            Actions(dt, m, ref p);
+            if (SleepBlend > 0f) SleepPose(SleepBlend, ref p);
+            LookPose(dt, ref p);
+            if (Petted > 0f) PettedPose(Petted, ref p);
+            Blink(dt);
+            EyeGlow = Clamp01(p.Glare);
+
+            // cả thân: nhảy, lượn, đậu, xoay, lăn, run khi ốm
+            float hop = 0f;
+            Vector3 squash = Vector3.One;
+            if (HopT >= 0f)
+            {
+                HopT += dt / 0.45f;
+                float t = Clamp01(HopT);
+                hop = 4f * 0.28f * t * (1f - t);
+                float s = Bell(t);
+                squash = new Vector3(1f - 0.05f * s, 1f + 0.08f * s, 1f - 0.05f * s);
+                p.Tuck = Math.Max(p.Tuck, s * 0.8f);
+                if (HopT >= 1f) HopT = -1f;
+            }
+            float shiver = Sick >= 0.5f ? MathF.Sin(Clock * 55f) * 2.2f * Sick : 0f;
+            Quaternion rot = Euler(0f, p.Spin, shiver + p.RollSide);
+            Vector3 pivot = new Vector3(0f, PivotHeight(ref p) * Scale, 0f);
+            RootPos = new Vector3(0f, hop + Hover + p.Leap * Scale, 0f) + _perch + (pivot - Rotate(rot, pivot));
+            RootRot = rot;
+            float breathe = MathF.Sin(Clock * (Sleep ? 1.8f : 2.6f)) * (Sleep ? 0.016f : 0.007f);
+            RootScale = squash * new Vector3(1f, 1f + p.Squash + breathe, 1f);
+
+            Rig.Reset();
+            Solve(dt, m, ref p);
+            Rig.Fk();
+            Last = p;
+        }
+
+        /// <summary>Có việc cần bay lên (vd tập tính xòe cánh của chim, chiêu bay vút lên).</summary>
+        protected virtual bool WantsAir() => false;
+
+        /// <summary>Các việc đang làm cộng vào tư thế (dùng chung khung giờ, dáng theo loài).</summary>
+        private void Actions(float dt, float m, ref MotionPose p)
+        {
+            if (BatheT >= 0f)   // tắm: lắc mình rũ nước
+            {
+                BatheT += dt / 2.4f;
+                float k = 1f - Clamp01(BatheT);
+                BathePose(BatheT, k, ref p);
+                if (BatheT >= 1f) BatheT = -1f;
+            }
+            if (EatT >= 0f)
+            {
+                EatT += dt / 1.6f;
+                EatPose(Clamp01(EatT), ref p);
+                if (EatT >= 1f) EatT = -1f;
+            }
+            if (RefuseT >= 0f)   // lắc đầu từ chối
+            {
+                RefuseT += dt / 0.7f;
+                p.HeadYaw += MathF.Sin(RefuseT * Pi * 6f) * 28f * (1f - Clamp01(RefuseT));
+                p.EarBack += 0.4f * Bell(Clamp01(RefuseT));
+                if (RefuseT >= 1f) RefuseT = -1f;
+            }
+            if (CryT >= 0f)
+            {
+                CryT += dt / 0.8f;
+                CryPose(Bell(Clamp01(CryT)), ref p);
+                if (CryT >= 1f) CryT = -1f;
+            }
+            if (YawnT >= 0f)
+            {
+                YawnT += dt / 1.3f;
+                YawnPose(Bell(Clamp01(YawnT)), ref p);
+                if (YawnT >= 1f) YawnT = -1f;
+            }
+            if (TrainT >= 0f)   // tập: ra đòn nhanh liên tục vào hình nộm theo kiểu đòn nhanh của loài
+            {
+                TrainT += dt / TrainSeconds;
+                float beat = Frac(TrainT * TrainSeconds * 1.1f);
+                float env = Hold(Clamp01(TrainT), 0.08f, 0.92f);
+                AttackPhase(Def.Quick, beat, env, ref p);
+                if (TrainT >= 1f) TrainT = -1f;
+            }
+            if (AtkT >= 0f)
+            {
+                AtkT += dt;
+                float u = Clamp01(AtkT / AtkWindup), after = AtkT - AtkWindup;
+                float rec = after <= AtkHold ? 0f : Clamp01((after - AtkHold) / 0.3f);
+                if (rec >= 1f) AtkT = -1f;
+                else
+                {
+                    float ant = after < 0f ? Clamp01(u / 0.7f) * (u < 0.85f ? 1f : Clamp01((1f - u) / 0.15f)) : 0f;
+                    float hit = after < 0f ? Clamp01((u - 0.8f) / 0.2f) : 1f - rec;
+                    AttackPose(AtkMotion, new AttackClock(u, after, AtkHold, rec, ant, hit, AtkWindup), ref p);
+                }
+            }
+            if (GuardK > 0f) GuardPose(GuardK, ref p);
+            if (TrickT >= 0f)
+            {
+                TrickT += dt / TrickCurves.Seconds(Trick);
+                TrickPose(Trick, Clamp01(TrickT), ref p);
+                if (TrickT >= 1f) TrickT = -1f;
+            }
+
+            // tập tính lúc rảnh
+            if (ActT < 0f && !Busy && !Sleep && m < 0.05f && Hover < 0.02f && Def.Idles != null && Def.Idles.Length > 0 && (NextAct -= dt) <= 0f)
+            {
+                PlayIdle(Def.Idles[Rnd.Next(Def.Idles.Length)], 2.4f + (float)Rnd.NextDouble() * 1.8f);
+                NextAct = 6f + (float)Rnd.NextDouble() * 7f;
+            }
+            if (ActT >= 0f)
+            {
+                if (Busy || Sleep || m > 0.2f) ActT = -1f;
+                else
+                {
+                    ActT += dt / ActSeconds;
+                    IdlePose(Act, Clamp01(ActT), ref p);
+                    if (ActT >= 1f) ActT = -1f;
+                }
+            }
+        }
+
+        /// <summary>Nhìn theo điểm: đầu quay (giới hạn theo loài), mắt nhìn trước.</summary>
+        private void LookPose(float dt, ref MotionPose p)
+        {
+            float targetYaw = 0f, targetPitch = 0f;
+            if (LookAt.HasValue && SleepBlend < 0.5f)
+            {
+                Vector3 local = LookAt.Value;
+                float headY = (Spec.HeadCenter.Y + 0.02f) * Scale;
+                targetYaw = Clamp(MathF.Atan2(local.X, local.Z) / Deg, -70f, 70f);
+                targetPitch = Clamp(-MathF.Atan2(local.Y - headY, new Vector2(local.X, local.Z).Length()) / Deg, -30f, 30f);
+            }
+            float rate = HeadSnap ? 14f : 6f;
+            LookYaw = Damp(LookYaw, targetYaw, rate, dt);
+            LookPitch = Damp(LookPitch, targetPitch, rate, dt);
+            p.HeadYaw += LookYaw;
+            p.HeadPitch += LookPitch * 0.7f;
+        }
+
+        /// <summary>Chim: đầu quay giật nhanh từng nhịp.</summary>
+        protected virtual bool HeadSnap => false;
+
+        private void Blink(float dt)
+        {
+            if (_blinkT < 0f && (_blinkTimer -= dt) <= 0f)
+            {
+                _blinkT = 0f;
+                _blinkTimer = 2f + (float)Rnd.NextDouble() * 3.5f;
+            }
+            float blink = 0f;
+            if (_blinkT >= 0f)
+            {
+                _blinkT += dt / 0.16f;
+                blink = Bell(Clamp01(_blinkT));
+                if (_blinkT >= 1f) _blinkT = -1f;
+            }
+            float open = Sleep ? 0f : Clamp01(LookEyeOpen) * (1f - 0.75f * Petted) * (1f - blink);
+            EyeOpen = Lerp(open, 0f, SleepBlend);
+        }
+
+        /// <summary>Tai giật nhẹ ngẫu nhiên: trả góc giật (độ) cho tai bên `side` (−1 trái / +1 phải).</summary>
+        protected float EarFlick(float dt, float side)
+        {
+            if (side < 0f)
+            {
+                if (EarFlickT < 0f && (EarFlickTimer -= dt) <= 0f)
+                {
+                    EarFlickT = 0f;
+                    EarFlickSide = Rnd.Next(2) == 0 ? -1 : 1;
+                    EarFlickTimer = 3f + (float)Rnd.NextDouble() * 5f;
+                }
+                if (EarFlickT >= 0f)
+                {
+                    EarFlickT += dt / 0.3f;
+                    if (EarFlickT >= 1f) EarFlickT = -1f;
+                }
+            }
+            return EarFlickT >= 0f && EarFlickSide == (int)side ? MathF.Sin(Clamp01(EarFlickT) * Pi * 2f) * 18f : 0f;
+        }
+
+        // ================================================================ dáng theo loài (mặc định dùng chung, họ loài ghi đè)
+
+        /// <summary>Đi / chạy / bay / trườn: tư thế theo nhịp bước (m = mức đang đi 0..1).</summary>
+        protected abstract void Locomotion(float dt, float m, ref MotionPose p);
+
+        /// <summary>Đổi tư thế ra xương: đặt Rig.Local / Rig.Offset (đã Reset), cha trước con.</summary>
+        protected abstract void Solve(float dt, float m, ref MotionPose p);
+
+        /// <summary>Dáng ra đòn theo kiểu đòn ở mốc thời gian `c`.</summary>
+        protected abstract void AttackPose(AttackMotion motion, AttackClock c, ref MotionPose p);
+
+        /// <summary>Đòn tập (lặp): `beat` = 0..1 trong 1 nhát, env = mức đang tập.</summary>
+        protected virtual void AttackPhase(AttackMotion motion, float beat, float env, ref MotionPose p)
+        {
+            float ant = Clamp01(beat / 0.6f) * env, hit = Bell(Clamp01((beat - 0.55f) / 0.45f)) * env;
+            AttackPose(motion, new AttackClock(beat, -1f, 0f, 0f, ant * (1f - hit), hit, 0.4f), ref p);
+        }
+
+        protected abstract void GuardPose(float g, ref MotionPose p);
+
+        protected abstract void IdlePose(IdleAct act, float t, ref MotionPose p);
+
+        protected abstract void SleepPose(float k, ref MotionPose p);
+
+        protected abstract void TrickPose(TrickKind kind, float t, ref MotionPose p);
+
+        protected virtual void EatPose(float t, ref MotionPose p)
+        {
+            float bell = Bell(t);
+            p.HeadPitch += 30f * bell;
+            p.NeckReach += 0.25f * bell;
+            p.Jaw += MathF.Abs(MathF.Sin(t * Pi * 8f)) * 16f * bell;
+        }
+
+        protected virtual void BathePose(float t, float k, ref MotionPose p)
+        {
+            p.BodyRoll += MathF.Sin(t * 45f) * 14f * k;
+            p.HeadRoll += MathF.Sin(t * 45f + 0.6f) * 18f * k;
+            p.Wing = Math.Max(p.Wing, 0.5f * k);
+            p.Puff = Math.Max(p.Puff, 0.6f * k);
+        }
+
+        protected virtual void CryPose(float s, ref MotionPose p)
+        {
+            p.HeadPitch -= s * 25f;
+            p.Jaw += s * 28f;
+        }
+
+        protected virtual void YawnPose(float s, ref MotionPose p)
+        {
+            p.HeadPitch -= s * 20f;
+            p.Jaw += s * 36f;
+            p.EarBack += s * 0.4f;
+        }
+
+        protected virtual void PettedPose(float k, ref MotionPose p)
+        {
+            float nuzzle = MathF.Sin(Clock * 1.6f) * 14f * k;
+            p.HeadRoll += nuzzle;
+            p.HeadPitch -= k * 6f;
+            p.EarBack += k * 0.5f;
+            p.TailWag += k * 0.8f;
+            p.BodyRoll += nuzzle * 0.15f;
+        }
+
+        // ================================================================ tiện ích
+
+        /// <summary>Mốc thời gian của 1 đòn: u = 0..1 thời gian lấy đà, after = giây sau lúc chạm (âm = chưa chạm), rec = 0..1 thu về,
+        /// ant = mức lấy đà (lên tới 70% thời gian, giữ, bung ra), hit = mức bung đòn (bật ra cuối lúc lấy đà, giữ khi phun / nhiều nhát, thu về).</summary>
+        protected readonly struct AttackClock
+        {
+            public readonly float U, After, Hold, Rec, Ant, Hit, Windup;
+
+            public AttackClock(float u, float after, float hold, float rec, float ant, float hit, float windup)
+            {
+                U = u;
+                After = after;
+                Hold = hold;
+                Rec = rec;
+                Ant = ant;
+                Hit = hit;
+                Windup = windup;
+            }
+
+            /// <summary>Giây kể từ lúc bắt đầu ra đòn.</summary>
+            public float T => U * Windup + Math.Max(0f, After);
+
+            /// <summary>Còn đang trước lúc chạm.</summary>
+            public bool Before => After < 0f;
+
+            /// <summary>Đường cong 0 → 1 → 0 chạy từ mốc a tới mốc b (tính theo phần của thời gian lấy đà, có thể &gt; 1 = sau lúc chạm).</summary>
+            public float Arc(float a, float b) => Bell(Clamp01((T / Math.Max(0.05f, Windup) - a) / (b - a)));
+        }
+
+        protected float Rand(float a, float b) => a + (float)Rnd.NextDouble() * (b - a);
+    }
+}

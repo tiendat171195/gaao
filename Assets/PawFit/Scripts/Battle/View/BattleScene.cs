@@ -744,11 +744,15 @@ namespace PawFit.Battle.View
                     FxBurst.Popup(transform, self.Center + Vector3.up * 0.85f, "+" + Mathf.Max(1, Mathf.RoundToInt(e.Damage)), HealGreen, 0.16f);
                     break;
                 case BattleEventKind.Stunned:
+                {
+                    var look = (StunLook)e.Index;   // Phase 20: choáng trông theo kiểu của chiêu (hóa đá, đóng băng, bị siết, chói mắt)
                     self.CancelAttack();
-                    self.Dizzy();
-                    _skillFx.Stunned(e.Side);
-                    FxBurst.Popup(transform, self.Center + Vector3.up * 0.9f, "Choáng!", Gold, 0.2f);
+                    if (look == StunLook.Daze || look == StunLook.Blind || look == StunLook.Bind) self.Dizzy();   // hóa đá / đóng băng: đứng im, không lảo đảo
+                    _skillFx.Stunned(e.Side, look);
+                    string text = look == StunLook.Petrify ? "Hóa đá!" : look == StunLook.Freeze ? "Đóng băng!" : look == StunLook.Bind ? "Bị siết!" : look == StunLook.Blind ? "Chói mắt!" : "Choáng!";
+                    FxBurst.Popup(transform, self.Center + Vector3.up * 0.9f, text, Gold, 0.2f);
                     break;
+                }
                 case BattleEventKind.Slowed:
                     FxBurst.Popup(transform, self.Center + Vector3.up * 0.9f, "Bị chậm!", WaterBlue, 0.16f);
                     break;
