@@ -83,6 +83,9 @@ namespace PawFit.Garden.View
         public Transform Obstacles;   // vật cản (NavMesh đánh dấu không đi được)
         public FoodSourceView FoodSource;
 
+        /// <summary>Cảnh vật 3D Phase 21 (địa hình, nước, cây, nhà...). null = vườn khối cũ (thiếu shader / bảng DEV chọn).</summary>
+        public GardenScenery Scenery;
+
         /// <summary>Đèn ngủ hình nấm cạnh ổ (con "Cap", "Dot0..4") + đèn lồng nhỏ ở cửa chòi ăn (con "Core"): tối tự sáng (Phase 10.1).</summary>
         public Transform NightLamp;
         public Transform HutLamp;
@@ -90,10 +93,18 @@ namespace PawFit.Garden.View
 
     /// <summary>
     /// Dựng toàn bộ vườn bằng code từ GardenLayout (không cần scene / prefab vẽ tay).
+    /// Phase 21: nền, cỏ, cây, nhà, hàng rào, hồ, suối, đá, hoa do <see cref="GardenScenery"/> dựng (địa hình có độ cao / độ sâu thật);
+    /// ở đây chỉ còn các đồ chạm được (ổ ngủ, khay táo, sân tập, hình nộm, cổng đấu trường, hòm thư, quầy hàng, biển Thám hiểm, bia mộ, đèn)
+    /// — đặt theo độ cao địa hình. Thiếu shader cảnh vật / bảng DEV chọn "vườn kiểu cũ" thì dựng lại vườn khối phẳng như trước.
     /// Đồ trang trí không có collider; chỉ mặt đất + vật cản có collider để NavMesh và chạm trúng.
     /// </summary>
     public static class GardenBuilder
     {
+        /// <summary>Bảng DEV: dùng lại vườn khối phẳng cũ (so sánh / phòng khi máy yếu). Đổi xong phải vào lại vườn.</summary>
+        public static bool Legacy { get; set; }
+
+        private static bool _flat = true;
+
         private static readonly Color Grass = Prim.Hex("#8CC36A");
         private static readonly Color GrassFar = Prim.Hex("#7AAE58");
         private static readonly Color Wood = Prim.Hex("#B9865A");
@@ -106,17 +117,24 @@ namespace PawFit.Garden.View
             r.Walkable = Prim.Group(r.Root, "Walkable");
             r.Obstacles = Prim.Group(r.Root, "Obstacles");
             Transform decor = Prim.Group(r.Root, "Decor");
-            BuildGround(layout, r.Walkable, decor);
-            BuildFence(layout, r.Obstacles);
+            GardenGround.Terrain = null;
+            r.Scenery = Legacy ? null : GardenScenery.Build(layout, r.Root, r.Walkable, r.Obstacles);
+            bool flat = r.Scenery == null;
+            _flat = flat;
+            if (flat)   // vườn khối phẳng cũ
+            {
+                BuildGround(layout, r.Walkable, decor);
+                BuildFence(layout, r.Obstacles);
+                BuildPond(layout.Get(ZoneType.Pond), decor);
+                BuildTrees(r.Obstacles, decor);
+                BuildFlowers(layout, decor);
+            }
             BuildBed(layout.Get(ZoneType.Bed), decor);
-            r.FoodSource = BuildFoodHut(layout.Get(ZoneType.FoodHut), r.Obstacles, decor);
-            BuildPond(layout.Get(ZoneType.Pond), decor);
+            r.FoodSource = BuildFoodHut(layout.Get(ZoneType.FoodHut), r.Obstacles, decor, flat);
             BuildTraining(layout.Get(ZoneType.TrainingGround), r.Obstacles, decor);
             BuildMemorial(layout.Get(ZoneType.Memorial), r.Obstacles, decor);
             BuildShop(layout.Get(ZoneType.Shop), r.Obstacles);
-            BuildAdventure(layout, r.Obstacles, decor);
-            BuildTrees(r.Obstacles, decor);
-            BuildFlowers(layout, decor);
+            BuildAdventure(layout, r.Obstacles, decor, flat);
             BuildNightLights(layout, r);
             return r;
         }
@@ -131,7 +149,7 @@ namespace PawFit.Garden.View
             GardenZone bed = l.Get(ZoneType.Bed);
             if (bed != null)
             {
-                Transform lamp = Prim.Group(r.Obstacles, "NightLamp", W(bed.Center + new NVec2(-1.6f, 0.65f)));
+                Transform lamp = Prim.Group(r.Obstacles, "NightLamp", W(bed.Center + GardenSpots.NightLampOffset));
                 Prim.Make(PrimitiveType.Cylinder, lamp, new Vector3(0f, 0.16f, 0f), new Vector3(0.12f, 0.16f, 0.12f), Prim.Hex("#F3E9D2"),
                           keepCollider: true, name: "Stem");
                 Prim.Make(PrimitiveType.Sphere, lamp, new Vector3(0f, 0.36f, 0f), new Vector3(0.42f, 0.22f, 0.42f), Prim.Hex("#E86A5C"),
@@ -147,8 +165,10 @@ namespace PawFit.Garden.View
             Transform hut = r.Obstacles.Find("FoodHut");
             if (hut != null)
             {
-                Transform lantern = Prim.Group(hut, "HutLamp", new Vector3(1.3f, 1.5f, -0.78f));
-                Prim.Make(PrimitiveType.Cube, hut, new Vector3(1.22f, 1.78f, -0.78f), new Vector3(0.24f, 0.03f, 0.03f), WoodDark);   // cần treo
+                // nhà gỗ mới (Phase 21): treo ở điểm gắn Anchor_Lamp của nhà (model ngoài có điểm gắn riêng); chòi khối cũ: chỗ cũ
+                Vector3 at = r.Scenery != null && r.Scenery.HouseAnchor("Anchor_Lamp").HasValue ? r.Scenery.HouseAnchor("Anchor_Lamp").Value : new Vector3(1.3f, 1.5f, -0.78f);
+                Transform lantern = Prim.Group(hut, "HutLamp", at);
+                Prim.Make(PrimitiveType.Cube, hut, at + new Vector3(-0.08f, 0.28f, 0f), new Vector3(0.24f, 0.03f, 0.03f), WoodDark);   // cần treo
                 Prim.Make(PrimitiveType.Cylinder, lantern, new Vector3(0f, 0.2f, 0f), new Vector3(0.01f, 0.08f, 0.01f), WoodDark);   // dây
                 Prim.Make(PrimitiveType.Cube, lantern, new Vector3(0f, 0.11f, 0f), new Vector3(0.2f, 0.03f, 0.2f), WoodDark);
                 Prim.Make(PrimitiveType.Cube, lantern, new Vector3(0f, -0.11f, 0f), new Vector3(0.2f, 0.03f, 0.2f), WoodDark);
@@ -157,7 +177,8 @@ namespace PawFit.Garden.View
             }
         }
 
-        private static Vector3 W(NVec2 p, float y = 0f) => p.ToWorld(y);
+        /// <summary>Điểm (x, z) đặt lên mặt đất vườn (Phase 21: theo độ cao địa hình; vườn cũ: y = 0), cao thêm `y`.</summary>
+        private static Vector3 W(NVec2 p, float y = 0f) => p.ToGarden(y);
 
         private static void BuildGround(GardenLayout l, Transform walk, Transform decor)
         {
@@ -183,7 +204,7 @@ namespace PawFit.Garden.View
         }
 
         /// <summary>Khe hở ở hàng rào trái (giữa 2 cột) cho lối mòn Thám hiểm đi ra ngoài vườn.</summary>
-        private const float GateZ0 = 9f, GateZ1 = 11f;
+        private const float GateZ0 = GardenSpots.GateZ0, GateZ1 = GardenSpots.GateZ1;
 
         private static void BuildFence(GardenLayout l, Transform obstacles)
         {
@@ -219,7 +240,7 @@ namespace PawFit.Garden.View
         /// Lối Thám hiểm: biển chỉ đường gỗ (chạm = bản đồ), ba lô + cuộn bản đồ dưới chân biển, đường đá dẫn ra khe hở
         /// hàng rào trái, rồi đường đất đi xa ra ngoài vườn (gợi cảm giác "còn cả thế giới bên ngoài").
         /// </summary>
-        private static void BuildAdventure(GardenLayout l, Transform obstacles, Transform decor)
+        private static void BuildAdventure(GardenLayout l, Transform obstacles, Transform decor, bool flat)
         {
             GardenZone z = l.Get(ZoneType.Adventure);
             if (z == null) return;
@@ -243,6 +264,7 @@ namespace PawFit.Garden.View
             Prim.Make(PrimitiveType.Cube, s, new Vector3(0.42f, 0.27f, -0.21f), new Vector3(0.22f, 0.14f, 0.04f), Prim.Hex("#9E4430"));
             Prim.Make(PrimitiveType.Cylinder, s, new Vector3(-0.4f, 0.07f, -0.15f), new Vector3(0.12f, 0.22f, 0.12f), Prim.Hex("#F3E6C4"),
                       rotation: Quaternion.Euler(0f, 30f, 90f));
+            if (!flat) return;   // vườn 3D: lối mòn, đá lát, lối đất ra đồi do GardenScenery dựng
             // đường đá từ biển ra khe hở hàng rào
             var gate = new NVec2(l.Min.X, (GateZ0 + GateZ1) * 0.5f);
             for (int i = 1; i <= 6; i++)
@@ -274,17 +296,20 @@ namespace PawFit.Garden.View
             Prim.Make(PrimitiveType.Sphere, b, new Vector3(0f, 0.22f, 0.75f), new Vector3(0.9f, 0.26f, 0.5f), Prim.Hex("#FFF4E6"));
         }
 
-        private static FoodSourceView BuildFoodHut(GardenZone z, Transform obstacles, Transform decor)
+        private static FoodSourceView BuildFoodHut(GardenZone z, Transform obstacles, Transform decor, bool flat)
         {
-            Transform hut = Prim.Group(obstacles, "FoodHut", W(z.Center + new NVec2(-0.6f, 0.2f)));
-            Prim.Make(PrimitiveType.Cube, hut, new Vector3(0f, 0.85f, 0f), new Vector3(2.2f, 1.7f, 2f), Wood, keepCollider: true);
-            Prim.Make(PrimitiveType.Cube, hut, new Vector3(1.11f, 0.6f, 0f), new Vector3(0.04f, 1.1f, 0.7f), WoodDark);   // cửa nhìn ra vườn
-            foreach (float s in new[] { 1f, -1f })   // mái chữ A
-                Prim.Make(PrimitiveType.Cube, hut, new Vector3(0.62f * s, 2.0f, 0f), new Vector3(1.55f, 0.12f, 2.4f), Prim.Hex("#D9534F"),
-                          rotation: Quaternion.Euler(0f, 0f, -32f * s));
+            if (flat)   // chòi khối cũ (vườn phẳng); vườn 3D: nhà gỗ do GardenScenery dựng (cùng tên "FoodHut")
+            {
+                Transform hut = Prim.Group(obstacles, "FoodHut", W(z.Center + new NVec2(-0.6f, 0.2f)));
+                Prim.Make(PrimitiveType.Cube, hut, new Vector3(0f, 0.85f, 0f), new Vector3(2.2f, 1.7f, 2f), Wood, keepCollider: true);
+                Prim.Make(PrimitiveType.Cube, hut, new Vector3(1.11f, 0.6f, 0f), new Vector3(0.04f, 1.1f, 0.7f), WoodDark);   // cửa nhìn ra vườn
+                foreach (float s in new[] { 1f, -1f })   // mái chữ A
+                    Prim.Make(PrimitiveType.Cube, hut, new Vector3(0.62f * s, 2.0f, 0f), new Vector3(1.55f, 0.12f, 2.4f), Prim.Hex("#D9534F"),
+                              rotation: Quaternion.Euler(0f, 0f, -32f * s));
+            }
             // khay đồ ăn: kéo từ đây ra để cho ăn (collider to hơn hình để dễ chạm,
             // nhưng vẫn cách chỗ thú đứng > nửa collider + bán kính thú để NavMesh không chặn chỗ đứng)
-            NVec2 trayPos = NVec2.Lerp(z.UsePoint, z.Center, 0.55f);
+            NVec2 trayPos = GardenSpots.FoodTray(z);
             var tray = new GameObject("FoodTray");
             tray.transform.SetParent(obstacles, false);
             tray.transform.position = W(trayPos);
@@ -323,10 +348,11 @@ namespace PawFit.Garden.View
         private static void BuildTraining(GardenZone z, Transform obstacles, Transform decor)
         {
             Transform t = Prim.Group(decor, "Training", W(z.Center));
-            Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, 0.01f, 0f), new Vector3(z.Radius * 2f, 0.01f, z.Radius * 2f), Prim.Hex("#E3C88F"), smoothness: 0.05f);
+            if (_flat)   // vườn 3D: nền đất nện đã tô trên mặt đất (sân sau)
+                Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, 0.01f, 0f), new Vector3(z.Radius * 2f, 0.01f, z.Radius * 2f), Prim.Hex("#E3C88F"), smoothness: 0.05f);
             // 3 hình nộm: Easy / Normal / Hard (Phase 3 dùng để chọn cấp Bot)
             string[] colors = { "#7BC67B", "#F2C84B", "#E06A5A" };
-            NVec2[] spots = { new NVec2(-2f, 1.3f), new NVec2(0f, 2f), new NVec2(2f, 1.3f) };
+            NVec2[] spots = GardenSpots.DummyOffsets;
             for (int i = 0; i < 3; i++)
             {
                 Transform dummy = Prim.Group(obstacles, "Dummy" + i, W(z.Center + spots[i]));
@@ -337,13 +363,13 @@ namespace PawFit.Garden.View
                 Prim.Make(PrimitiveType.Sphere, dummy, new Vector3(0f, 1.85f, 0f), Vector3.one * 0.38f, Prim.Hex("#E8D9C4"));
             }
             // cổng đấu trường (PvP, Phase 4)
-            Transform gate = Prim.Group(obstacles, "ArenaGate", W(z.Center + new NVec2(0f, 3.4f)));
+            Transform gate = Prim.Group(obstacles, "ArenaGate", W(z.Center + GardenSpots.ArenaGateOffset));
             gate.gameObject.AddComponent<ArenaGateView>();   // 2 cột có collider => chạm trúng cổng
             foreach (float s in new[] { -1.3f, 1.3f })
                 Prim.Make(PrimitiveType.Cylinder, gate, new Vector3(s, 1.2f, 0f), new Vector3(0.3f, 1.2f, 0.3f), Prim.Hex("#9AA0A6"), keepCollider: true);
             Prim.Make(PrimitiveType.Cube, gate, new Vector3(0f, 2.45f, 0f), new Vector3(3.2f, 0.3f, 0.4f), Prim.Hex("#7E8389"));
             Prim.Make(PrimitiveType.Cube, gate, new Vector3(0f, 1.95f, 0f), new Vector3(1.6f, 0.5f, 0.05f), Prim.Hex("#C0392B"));
-            BuildMailbox(obstacles, z.Center + new NVec2(-2.4f, 3.0f));
+            BuildMailbox(obstacles, z.Center + GardenSpots.MailboxOffset);
         }
 
         /// <summary>Hòm thư: cột gỗ, thân xanh mái tròn, cờ đỏ, phong thư trắng thò ra ở cửa (mặt cửa nhìn về camera).</summary>
@@ -429,7 +455,7 @@ namespace PawFit.Garden.View
             Prim.Make(PrimitiveType.Cylinder, s, new Vector3(0.6f, 1.12f, -0.1f), new Vector3(0.125f, 0.03f, 0.125f), Prim.Hex("#2E86C1"), smoothness: 0.75f);
         }
 
-        /// <summary>Cây trong vườn: (x, cỡ, z) — Phase 20.5: tập tính vườn (chim bay quanh cây, đậu cành, mèo cào cây, rắn nằm bóng mát) dùng chung.</summary>
+        /// <summary>Cây của vườn khối cũ: (x, cỡ, z). Vườn 3D (Phase 21) dùng GardenScenery.Trees (có chỗ chim đậu thật trên cành).</summary>
         public static readonly Vector3[] Trees =
         {
             new Vector3(-8.5f, 1.0f, -11f), new Vector3(8.4f, 1.1f, -10.5f), new Vector3(-8.7f, 0.9f, -5.5f),

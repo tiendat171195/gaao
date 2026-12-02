@@ -175,6 +175,16 @@ namespace PawFit.Garden.View
             RenderSettings.fogColor = C(l.Fog);
             if (_cam != null) _cam.backgroundColor = C(l.Fog);
             if (_color != null) _color.saturation.value = Mathf.Lerp(8f, -4f, l.Night);   // đêm: màu dịu như dưới trăng
+            // Phase 21: vòm trời (đỉnh xanh đậm hơn chân trời), mặt nước phản chiếu trời, mây nhuộm nắng, kính / đèn sáng khi tối
+            Color fog = C(l.Fog);
+            var top = new Color(l.AmbientSky.R * 0.62f, l.AmbientSky.G * 0.78f, Mathf.Min(1f, l.AmbientSky.B * 0.98f + 0.04f));
+            Shader.SetGlobalColor("_PawFitSkyHorizon", fog);
+            Shader.SetGlobalColor("_PawFitSkyTop", top);
+            Shader.SetGlobalColor("_PawFitSkyColor", Color.Lerp(fog, top, 0.55f));
+            Color cloud = Color.Lerp(Color.white, C(l.SunColor), 0.3f) * Mathf.Lerp(1f, 0.28f, l.Night);
+            cloud.a = 1f;
+            Shader.SetGlobalColor("_PawFitCloudTint", cloud);
+            Shader.SetGlobalFloat("_PawFitNight", l.Night);
         }
 
         private static Color C(Rgb c) => new Color(c.R, c.G, c.B);
@@ -227,7 +237,7 @@ namespace PawFit.Garden.View
                 GameObject go = Prim.Make(PrimitiveType.Sphere, _fliesRoot, Vector3.zero, Vector3.one * FireflySize, Color.white, name: "Firefly" + i);
                 go.GetComponent<Renderer>().sharedMaterial = mat;
                 Vector3 home = homes[i];
-                home.y = Rand(rng, 0.35f, 1.5f);
+                home.y = Mathf.Max(GardenGround.Height(home), GardenGround.WaterLevel) + Rand(rng, 0.35f, 1.5f);   // Phase 21: bay trên mặt đất / mặt hồ thật
                 var f = new Firefly
                 {
                     T = go.transform, Home = home, Pos = home, Phase = Rand(rng, 0f, 10f), Speed = Rand(rng, 0.7f, 1.3f),
@@ -307,7 +317,7 @@ namespace PawFit.Garden.View
         {
             GardenZone pond = layout.Get(ZoneType.Pond);
             if (pond == null) return;
-            _pondRoot = Prim.Group(transform, "PondSky", pond.Center.ToWorld(0.045f));
+            _pondRoot = Prim.Group(transform, "PondSky", pond.Center.ToWorld(GardenGround.Terrain != null ? GardenGround.WaterLevel + 0.012f : 0.045f));
             Material starMat = MaterialFactory.Glow(new Color(1.5f, 1.6f, 1.9f));
             var lily = new[] { new Vector2(0.9f, 0.6f), new Vector2(-0.7f, -0.9f), new Vector2(-1.1f, 0.8f), new Vector2(0.35f, -0.25f) };
             var rng = new System.Random(53);

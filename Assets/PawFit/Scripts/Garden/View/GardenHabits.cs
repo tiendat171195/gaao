@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using PawFit.Battle;
 using PawFit.Core;
 using PawFit.Core.Audio;
@@ -129,7 +130,11 @@ namespace PawFit.Garden.View
         private float _t, _phaseT, _angle, _swept, _acc, _fxClock;
         private int _phase, _count;
         private Vector3 _goal, _anchor, _tree;
-        private float _treeScale = 1f;
+        private float _treeScale = 1f, _treeHeight = 4f;
+        private Vector3? _perch;
+
+        /// <summary>Phase 21: cây thật của cảnh vườn 3D (gốc theo độ cao địa hình, chỗ chim đậu trên cành). null = cây vườn khối cũ.</summary>
+        public Func<IReadOnlyList<PawFit.Garden.Scenery.TreeSpot>> TreeSpots { get; set; }
         private bool _paused, _impactDone;
 
         public bool Paused
@@ -462,7 +467,7 @@ namespace PawFit.Garden.View
             switch (_phase)
             {
                 case 0:   // cất cánh
-                    sa?.SetFlyWish(true, 1.5f * _treeScale);
+                    sa?.SetFlyWish(true, Mathf.Clamp(_treeHeight * 0.7f, 1.3f, 4f));   // bay quanh ngang tán cây
                     pc.HabitMove(_tree + new Vector3(Mathf.Cos(_angle), 0f, Mathf.Sin(_angle)) * r, true);
                     if ((sa == null || sa.Airborne > 0.6f) && _phaseT > 0.6f || _phaseT > 2.5f) Phase(1);
                     break;
@@ -500,7 +505,8 @@ namespace PawFit.Garden.View
                 case 1:   // đậu cành
                 {
                     Vector3 side = Flat(_goal - _tree).normalized;
-                    pc.HabitPerch = _tree + side * (0.85f * _treeScale) + Vector3.up * (1.95f * _treeScale);
+                    // vườn 3D: đậu đúng trên cành (điểm đậu của bộ dựng cây); vườn cũ: ước chừng
+                    pc.HabitPerch = _perch ?? _tree + side * (0.85f * _treeScale) + Vector3.up * (1.95f * _treeScale);
                     sa?.SetFlyWish(false);
                     pc.HabitHold(pos + side * 3f);
                     if (_phaseT > 0.8f && Rate(ref _acc, 0.38f, dt) > 0)
@@ -861,7 +867,11 @@ namespace PawFit.Garden.View
             {
                 Vector3 p = PointNear(from, 1.5f, 5f);
                 float near = float.MaxValue;
-                foreach (Vector3 t in GardenBuilder.Trees) near = Mathf.Min(near, Vector3.Distance(Flat(p), new Vector3(t.x, 0f, t.z)));
+                IReadOnlyList<PawFit.Garden.Scenery.TreeSpot> spots = TreeSpots?.Invoke();
+                if (spots != null && spots.Count > 0)
+                    foreach (PawFit.Garden.Scenery.TreeSpot t in spots) near = Mathf.Min(near, Vector3.Distance(Flat(p), new Vector3(t.Base.X, 0f, t.Base.Z)) - t.CanopyRadius * 0.5f);
+                else
+                    foreach (Vector3 t in GardenBuilder.Trees) near = Mathf.Min(near, Vector3.Distance(Flat(p), new Vector3(t.x, 0f, t.z)));
                 float score = Mathf.Min(near, 6f) - Vector3.Distance(p, from) * 0.15f;
                 if (score > bestScore)
                 {
@@ -875,6 +885,29 @@ namespace PawFit.Garden.View
         private void PickTree(Vector3 from)
         {
             float best = float.MaxValue;
+            _perch = null;
+            IReadOnlyList<PawFit.Garden.Scenery.TreeSpot> spots = TreeSpots?.Invoke();
+            if (spots != null && spots.Count > 0)   // vườn 3D: cây thật, chọn cây gần nhất + cành đậu quay về phía bé
+            {
+                PawFit.Garden.Scenery.TreeSpot pick = null;
+                foreach (PawFit.Garden.Scenery.TreeSpot t in spots)
+                {
+                    float d = Vector3.Distance(Flat(from), new Vector3(t.Base.X, 0f, t.Base.Z));
+                    if (d < best) { best = d; pick = t; }
+                }
+                _tree = new Vector3(pick.Base.X, pick.Base.Y, pick.Base.Z);
+                _treeHeight = pick.Height;
+                _treeScale = Mathf.Clamp(pick.CanopyRadius / 2f, 0.7f, 1.5f);
+                float bestP = float.MaxValue;
+                foreach (System.Numerics.Vector3 q in pick.Perches)
+                {
+                    var w = new Vector3(q.X, q.Y, q.Z);
+                    if (w.y - _tree.y < 1.0f || w.y - _tree.y > 3.6f) continue;   // cành quá thấp / quá cao
+                    float d = Vector3.Distance(Flat(w), Flat(from));
+                    if (d < bestP) { bestP = d; _perch = w; }
+                }
+                return;
+            }
             foreach (Vector3 t in GardenBuilder.Trees)
             {
                 float d = Vector3.Distance(Flat(from), new Vector3(t.x, 0f, t.z));
@@ -883,6 +916,7 @@ namespace PawFit.Garden.View
                     best = d;
                     _tree = new Vector3(t.x, 0f, t.z);
                     _treeScale = t.y;
+                    _treeHeight = 3f * t.y;
                 }
             }
         }

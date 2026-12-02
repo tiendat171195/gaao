@@ -11,7 +11,7 @@ namespace PawFit.Garden.View
     /// </summary>
     public sealed class PetBookStand : MonoBehaviour
     {
-        public static readonly NVec2 Spot = new NVec2(-1.95f, -0.75f);
+        public static readonly NVec2 Spot = GardenSpots.BookStand;
 
         private Transform _heart;
         private float _t, _news, _poll;
@@ -22,7 +22,7 @@ namespace PawFit.Garden.View
 
         public static PetBookStand Build(Transform obstacles, Action tapped)
         {
-            Transform t = Prim.Group(obstacles, "PetBook", Spot.ToWorld());
+            Transform t = Prim.Group(obstacles, "PetBook", Spot.ToGarden());
             Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, 0.22f, 0f), new Vector3(0.62f, 0.22f, 0.62f), Prim.Hex("#8A6243"), keepCollider: true);
             Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, 0.445f, 0f), new Vector3(0.56f, 0.01f, 0.56f), Prim.Hex("#D8B98E"));
             Prim.Make(PrimitiveType.Cube, t, new Vector3(0f, 0.47f, 0f), new Vector3(0.5f, 0.03f, 0.36f), Prim.Hex("#D9536F"));   // bìa sổ
@@ -73,7 +73,7 @@ namespace PawFit.Garden.View
     /// </summary>
     public sealed class GiftBoxView : MonoBehaviour
     {
-        public static readonly NVec2 Spot = new NVec2(1.15f, -1.3f);
+        public static readonly NVec2 Spot = GardenSpots.GiftBox;
 
         private Transform _box, _lid;
         private float _t, _openT = -1f;
@@ -84,7 +84,7 @@ namespace PawFit.Garden.View
         {
             var go = new GameObject("GiftBox");
             go.transform.SetParent(parent, false);
-            go.transform.position = Spot.ToWorld();
+            go.transform.position = Spot.ToGarden();
             var v = go.AddComponent<GiftBoxView>();
             v._box = Prim.Group(go.transform, "Box");
             Color paper = Prim.Hex("#8FC9F2"), ribbon = Prim.Hex("#F2C84B");

@@ -27,6 +27,10 @@ namespace PawFit.Garden.View
         private NavMeshBuildSettings _navSettings;
         private Bounds _navBounds;
         private GardenBuildResult _built;
+        private GardenScenery _scenery;
+
+        /// <summary>Cảnh vật 3D (Phase 21) — null nếu đang dùng vườn khối cũ.</summary>
+        public GardenScenery Scenery => _scenery;
         private DailyService _daily;
         private readonly List<TreasureSpotView> _treasures = new List<TreasureSpotView>();
         private string _treasureDay;
@@ -150,10 +154,19 @@ namespace PawFit.Garden.View
             Sfx.Music(MusicId.Garden);   // nhạc nền vườn + gió, lá, chim (Phase 8.1)
             Sfx.Ambience(true);
             GardenZone pond = _layout.Get(ZoneType.Pond);
-            _pondPos = pond != null ? pond.Center.ToWorld() : new Vector3(999f, 0f, 999f);
+            _pondPos = pond != null ? pond.Center.ToGarden() : new Vector3(999f, 0f, 999f);
             ColorAdjustments color = SetupPostFx(cam);
             GardenBuildResult built = GardenBuilder.Build(_layout, transform);
             _built = built;
+            _scenery = built.Scenery;
+            if (_scenery != null)   // Phase 21: vườn 3D — nhìn xa tới núi, sương mỏng dần ra chân trời, cỏ rạp theo bé
+            {
+                _scenery.PetFeet = () => Pet != null ? Pet.transform.position : (Vector3?)null;
+                RenderSettings.fogStartDistance = 32f;
+                RenderSettings.fogEndDistance = 210f;
+                cam.farClipPlane = 420f;
+                _pondPos = pond != null ? pond.Center.ToWorld(GardenGround.WaterLevel) : _pondPos;
+            }
             // ngày / đêm theo giờ máy (Phase 10.1): App đăng ký DayCycle (theo giờ của game, bảng DEV tua / ép giờ được)
             DayCycle cycle = s.TryGet(out DayCycle registered) ? registered : new DayCycle(() => DateTime.Now);
             _dayNight = gameObject.AddComponent<DayNightView>();
@@ -189,7 +202,7 @@ namespace PawFit.Garden.View
             if (_pets.HasPet)
             {
                 NVec2 spawn = _pets.Current.IsSleeping ? _layout.Get(ZoneType.Bed).UsePoint : _layout.PetSpawn;
-                SpawnPet(spawn.ToWorld());
+                SpawnPet(spawn.ToGarden());
             }
             else if (_pets.Egg != null) ShowEgg();
 
@@ -245,6 +258,7 @@ namespace PawFit.Garden.View
             _life = GardenLife.Create(transform, s, () => Pet, _dayNight);
             // tập tính vườn theo loài + bé tự khoe kỹ năng (Phase 20.5): mèo đuổi bướm, chim bay quanh cây, rắn phơi nắng, rồng bay lượn...
             _habits = GardenHabits.Create(transform, s, () => Pet, () => _life != null ? _life.Talk : null, _layout);
+            if (_scenery != null) _habits.TreeSpots = () => _scenery.Trees;   // Phase 21: cây thật (chim đậu đúng cành)
 
             _subs.Add(bus.Subscribe<PetDied>(e => StartCoroutine(Farewell(e))));
             _subs.Add(bus.Subscribe<PetCreated>(OnPetCreated));
@@ -288,7 +302,7 @@ namespace PawFit.Garden.View
             _treasureDay = day;
             _pendingDig = -1;
             for (int i = 0; i < _daily.DigSpots.Count; i++)
-                if (!_daily.IsDug(i)) _treasures.Add(TreasureSpotView.Create(transform, _daily.DigSpots[i].ToWorld(), i));
+                if (!_daily.IsDug(i)) _treasures.Add(TreasureSpotView.Create(transform, _daily.DigSpots[i].ToGarden(), i));
         }
 
         /// <summary>Chạm ụ đất: bé đứng gần thì đào luôn, xa thì chạy tới rồi tự đào.</summary>
@@ -306,7 +320,7 @@ namespace PawFit.Garden.View
                 DoDig(index);
                 return;
             }
-            Pet.MoveTo(spot.ToWorld());
+            Pet.MoveTo(spot.ToGarden());
             _pendingDig = index;
             _pendingDigLeft = 12f;   // chạy tới không được (bị chắn / bị dắt đi chỗ khác) thì thôi
         }
@@ -401,7 +415,7 @@ namespace PawFit.Garden.View
             NVec2 dir = eye - pet;
             float len = dir.Length();
             NVec2 goal = _layout.Clamp(len > 0.1f ? pet + dir / len * Mathf.Min(2.2f, len * 0.5f) : pet, 1f);
-            Pet.MoveTo(goal.ToWorld());
+            Pet.MoveTo(goal.ToGarden());
             float t = 0f;
             while (t < 3.5f && Pet != null && NVec2.Distance(Pet.transform.position.ToGround(), goal) > 0.45f)
             {
@@ -449,14 +463,14 @@ namespace PawFit.Garden.View
                 case TutorialTarget.Pond: return ZonePoint(ZoneType.Pond, 0.1f);
                 case TutorialTarget.Bed: return ZonePoint(ZoneType.Bed, 0.3f);
                 case TutorialTarget.Shop: return ZonePoint(ZoneType.Shop, 1.1f);
-                case TutorialTarget.Farm: return _layout.FarmPlots.Count > 0 ? _layout.FarmPlots[_layout.FarmPlots.Count / 2].ToWorld() + Vector3.up * 0.2f : ZonePoint(ZoneType.Farm, 0.2f);
+                case TutorialTarget.Farm: return _layout.FarmPlots.Count > 0 ? _layout.FarmPlots[_layout.FarmPlots.Count / 2].ToGarden() + Vector3.up * 0.2f : ZonePoint(ZoneType.Farm, 0.2f);
                 case TutorialTarget.Dummy: return ZonePoint(ZoneType.TrainingGround, 0.9f);
                 case TutorialTarget.Signpost: return ZonePoint(ZoneType.Adventure, 1.1f);
                 case TutorialTarget.BookStand: return _book != null ? _book.transform.position + Vector3.up * 0.6f : ZonePoint(ZoneType.Bed, 0.5f);
                 case TutorialTarget.Mailbox:
                 {
                     GardenZone z = _layout.Get(ZoneType.TrainingGround);
-                    return z != null ? (z.Center + new NVec2(-2.4f, 3f)).ToWorld() + Vector3.up * 1f : (Vector3?)null;
+                    return z != null ? (z.Center + new NVec2(-2.4f, 3f)).ToGarden() + Vector3.up * 1f : (Vector3?)null;
                 }
                 default: return null;
             }
@@ -476,13 +490,13 @@ namespace PawFit.Garden.View
                 p = Pet.transform.position - right.normalized * 2.2f;
                 c = _layout.Clamp(new NVec2(p.x, p.z), 1.2f);
             }
-            return c.ToWorld();
+            return c.ToGarden();
         }
 
         private Vector3? ZonePoint(ZoneType type, float up)
         {
             GardenZone z = _layout.Get(type);
-            return z != null ? z.Center.ToWorld() + Vector3.up * up : (Vector3?)null;
+            return z != null ? z.Center.ToGarden() + Vector3.up * up : (Vector3?)null;
         }
 
         /// <summary>Camera lia tới 1 điểm (lớp hướng dẫn). null = về theo bé như thường.</summary>
@@ -494,7 +508,7 @@ namespace PawFit.Garden.View
                 _camCtl.SetFollow(Pet != null ? Pet.transform : (_egg != null ? _egg.transform : null));
                 return;
             }
-            _focus.position = new Vector3(world.Value.x, 0f, world.Value.z);
+            _focus.position = GardenGround.Snap(world.Value);   // Phase 21: camera nhìn đúng độ cao địa hình (sân sau, đồi)
             _camCtl.SetFollow(_focus);
         }
 
@@ -592,7 +606,7 @@ namespace PawFit.Garden.View
         private void ShowEgg()
         {
             if (_egg != null || _pets.Egg == null) return;
-            _egg = EggView.Create(transform, _layout.Get(ZoneType.Bed).Center.ToWorld(0.13f), _pets.Egg, _pets.IsEggReady);
+            _egg = EggView.Create(transform, _layout.Get(ZoneType.Bed).Center.ToGarden(0.13f), _pets.Egg, _pets.IsEggReady);
         }
 
         /// <summary>Cảnh chia tay: thú nằm xuống, hồn bay lên -> camera sang khu tưởng niệm, bia mới nhô lên -> trứng trong ổ.</summary>
@@ -651,7 +665,7 @@ namespace PawFit.Garden.View
         private void OnPetCreated(PetCreated e)
         {
             if (Pet != null) return;   // đã có thú: PetController tự dựng lại hình (công cụ test "Thú mới")
-            Vector3 at = _egg != null ? _egg.transform.position : _layout.Get(ZoneType.Bed).Center.ToWorld();
+            Vector3 at = _egg != null ? _egg.transform.position : _layout.Get(ZoneType.Bed).Center.ToGarden();
             if (_egg != null && !_egg.IsHatching) Destroy(_egg.gameObject);
             _egg = null;
             _s.Get<PetBrain>().Reset();
@@ -739,7 +753,7 @@ namespace PawFit.Garden.View
             _navSettings.agentClimb = 0.25f;
             _navSettings.agentSlope = 35f;
             NVec2 size = layout.Max - layout.Min, c = (layout.Min + layout.Max) * 0.5f;
-            _navBounds = new Bounds(new Vector3(c.X, 0.5f, c.Y), new Vector3(size.X + 2f, 4f, size.Y + 2f));
+            _navBounds = new Bounds(new Vector3(c.X, 0.6f, c.Y), new Vector3(size.X + 2f, 4.4f, size.Y + 2f));   // đáy hồ −1,5 m … đồi tưởng niệm +1,1 m
             _navData = NavMeshBuilder.BuildNavMeshData(_navSettings, NavSources(built), _navBounds, Vector3.zero, Quaternion.identity);
             _navMesh = NavMesh.AddNavMeshData(_navData);
         }
@@ -760,6 +774,11 @@ namespace PawFit.Garden.View
                 new NavMeshBuildMarkup { root = built.Obstacles, overrideArea = true, area = 1 },   // 1 = Not Walkable
             };
             NavMeshBuilder.CollectSources(built.Root, ~0, NavMeshCollectGeometry.PhysicsColliders, 0, markups, sources);
+            if (built.Scenery != null && built.Scenery.PondPlug != null)   // Phase 21: lòng hồ không đi được — bé chỉ xuống nước khi tắm (kịch bản tắm dẫn đi)
+                sources.Add(new NavMeshBuildSource
+                {
+                    shape = NavMeshBuildSourceShape.Mesh, sourceObject = built.Scenery.PondPlug, transform = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, Vector3.one), area = 1,
+                });
             return sources;
         }
 

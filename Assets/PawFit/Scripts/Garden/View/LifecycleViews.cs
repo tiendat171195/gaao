@@ -97,7 +97,7 @@ namespace PawFit.Garden.View
         }
 
         /// <summary>Điểm để camera nhìn vào khu tưởng niệm.</summary>
-        public Vector3 Focus => _zone != null ? _zone.Center.ToWorld() + new Vector3(0f, 0f, -1.2f) : transform.position;
+        public Vector3 Focus => _zone != null ? _zone.Center.ToGarden() + new Vector3(0f, 0f, -1.2f) : transform.position;
 
         /// <summary>Thêm bia cho thú vừa mất (bia nhô lên từ mặt đất).</summary>
         public void Add(MemorialEntry entry) => AddStone(entry, true);
@@ -159,7 +159,7 @@ namespace PawFit.Garden.View
             // 2 hàng × 3 bia trước tượng đá (phía camera = -Z)
             int row = i / 3, col = i % 3;
             NVec2 c = _zone.Center;
-            return new Vector3(c.X - 1.0f + col * 1.0f, 0f, c.Y - 1.0f - row * 0.95f);
+            return new NVec2(c.X - 1.0f + col * 1.0f, c.Y - 1.0f - row * 0.95f).ToGarden();   // Phase 21: trên đỉnh đồi tưởng niệm
         }
 
         private Transform BuildStone(MemorialEntry e)

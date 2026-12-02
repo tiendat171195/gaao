@@ -81,3 +81,6 @@ __pycache__/
 !/Tools/SpeciesPreview/SpeciesPreview.csproj
 /Tools/SpeciesPreview/bin/
 /Tools/SpeciesPreview/obj/
+!/Tools/GardenPreview/GardenPreview.csproj
+/Tools/GardenPreview/bin/
+/Tools/GardenPreview/obj/

@@ -87,8 +87,8 @@ namespace PawFit.Garden.View
             v._farm = farm;
             v._layout = layout;
             v._pet = pet;
-            for (int i = 0; i < layout.FarmPlots.Count && i < farm.PlotCount; i++) v._plots.Add(v.BuildPlot(obstacles, i, layout.FarmPlots[i].ToWorld()));
-            v.BuildBasket(obstacles, layout.FarmBasket.ToWorld());
+            for (int i = 0; i < layout.FarmPlots.Count && i < farm.PlotCount; i++) v._plots.Add(v.BuildPlot(obstacles, i, layout.FarmPlots[i].ToGarden()));
+            v.BuildBasket(obstacles, layout.FarmBasket.ToGarden());
             v.Refresh(true);
             return v;
         }
@@ -426,7 +426,7 @@ namespace PawFit.Garden.View
             PetController pet = _pet();
             if (pet == null || pet.IsSleeping || plot >= _layout.FarmStands.Count) return;
             _trip = Trip.Tend;
-            _tripStand = _layout.FarmStands[plot].ToWorld();
+            _tripStand = _layout.FarmStands[plot].ToGarden();
             _tripLeft = 12f;
             pet.MoveTo(_tripStand);
         }
@@ -588,7 +588,7 @@ namespace PawFit.Garden.View
             }
             _trip = Trip.Dish;
             _tripDish = dish;
-            _tripStand = _layout.FarmBasketStand.ToWorld();
+            _tripStand = _layout.FarmBasketStand.ToGarden();
             _tripLeft = 15f;
             pet.MoveTo(_tripStand);
         }
@@ -604,7 +604,7 @@ namespace PawFit.Garden.View
             }
             _trip = Trip.Eat;
             _tripCrop = kind;
-            _tripStand = _layout.FarmBasketStand.ToWorld();
+            _tripStand = _layout.FarmBasketStand.ToGarden();
             _tripLeft = 15f;
             pet.MoveTo(_tripStand);
         }

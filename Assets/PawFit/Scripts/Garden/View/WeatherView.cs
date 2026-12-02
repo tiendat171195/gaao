@@ -22,8 +22,8 @@ namespace PawFit.Garden.View
         /// <summary>Chỗ đọng vũng nước (bãi cỏ trống, lối đi; tránh ụ kho báu, khu chức năng).</summary>
         private static readonly Vector2[] PuddleSpots =
         {
-            new Vector2(-1.5f, -4.5f), new Vector2(3.6f, -8.8f), new Vector2(8.6f, -3.8f),
-            new Vector2(-1.9f, 4.7f), new Vector2(4.3f, 4.2f), new Vector2(-5.4f, -8.8f),
+            new Vector2(-1.5f, -4.5f), new Vector2(3.6f, -8.8f), new Vector2(7.8f, -6.0f),   // Phase 21: tránh dốc sân sau + gốc bạch dương
+            new Vector2(-2.4f, 3.2f), new Vector2(4.3f, 4.2f), new Vector2(-5.4f, -8.8f),
         };
 
         /// <summary>7 màu cầu vồng từ ngoài vào trong.</summary>
@@ -156,8 +156,9 @@ namespace PawFit.Garden.View
                 float reach = ray.y < -0.01f ? -eye.y / ray.y * 0.97f : 18f;   // không sinh dưới mặt đất
                 float d = UnityEngine.Random.Range(2.5f, Mathf.Clamp(reach, 2.6f, 18f));
                 Vector3 p = eye + ray * d;
-                if (p.y < 0.25f) continue;
-                float life = Mathf.Clamp(p.y / speed, 0.08f, 0.65f);   // chạm đất thì tắt
+                float floor = Mathf.Max(GardenGround.Height(p), GardenGround.InPond(p) ? GardenGround.WaterLevel : -100f);
+                if (p.y < floor + 0.25f) continue;
+                float life = Mathf.Clamp((p.y - floor) / speed, 0.08f, 0.65f);   // chạm đất / mặt nước thì tắt
                 _fx.Emit(new Glow
                 {
                     Pos = p,
@@ -183,8 +184,9 @@ namespace PawFit.Garden.View
                 _splash -= 1f;
                 Vector3 ray = ViewRay(UnityEngine.Random.value, UnityEngine.Random.Range(0f, 0.95f));
                 if (ray.y > -0.05f) continue;
-                Vector3 g = eye + ray * (-eye.y / ray.y);
-                g.y = 0.045f;   // trên mặt hồ (0,035) và sân tập (0,02)
+                Vector3 g = eye + ray * (-(eye.y - GardenGround.Height(eye)) / ray.y);
+                // Phase 21: vòng nước bắn nằm trên mặt đất thật / mặt hồ
+                g.y = (GardenGround.InPond(g) ? GardenGround.WaterLevel : GardenGround.Height(g)) + 0.03f;
                 _fx.Emit(new Glow
                 {
                     Pos = g,
@@ -279,7 +281,7 @@ namespace PawFit.Garden.View
             Color water = Prim.Hex("#5B7A8C"), deep = Prim.Hex("#4C6B7E");
             foreach (Vector2 s in PuddleSpots)
             {
-                Transform t = Prim.Group(root, "Puddle", new Vector3(s.x, 0.006f, s.y));
+                Transform t = Prim.Group(root, "Puddle", GardenGround.Snap(new Vector3(s.x, 0f, s.y), 0.012f));
                 // 2-3 hình bầu dục chồng lên nhau: mép vũng nước không tròn vo
                 Prim.Make(PrimitiveType.Cylinder, t, Vector3.zero, new Vector3(1f, 0.004f, 0.78f), water, smoothness: 0.94f);
                 Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0.36f, 0.0005f, 0.2f), new Vector3(0.62f, 0.004f, 0.5f), water, smoothness: 0.94f);
@@ -327,7 +329,7 @@ namespace PawFit.Garden.View
         {
             if (_fx == null || _paused) return;
             var c = new Color(0.75f, 0.84f, 0.95f, 0.7f);
-            _fx.Ring(new Vector3(at.x, 0.045f, at.z), c, 0.05f, 0.45f, 0.45f, ground: true);
+            _fx.Ring(GardenGround.Snap(at, 0.04f), c, 0.05f, 0.45f, 0.45f, ground: true);
             _fx.Burst(at + Vector3.up * 0.06f, c, 6, 1.6f, 0.05f, 0.35f, gravity: 6f, drag: 1f, opacity: 0.3f);
         }
     }

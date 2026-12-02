@@ -140,13 +140,39 @@ namespace PawFit.Garden.View
             CommitView();
         }
 
-        /// <summary>Điểm trên mặt đất (y = 0) nằm dưới vị trí màn hình.</summary>
+        /// <summary>
+        /// Điểm trên mặt đất nằm dưới vị trí màn hình. Phase 21: dò theo địa hình thật (đồi, sân sau, đáy hồ) — bước 0,4 m dọc tia rồi chia đôi
+        /// cho chính xác; vườn phẳng cũ: mặt phẳng y = 0.
+        /// </summary>
         public bool GroundPoint(Vector2 screen, out Vector3 point)
         {
             Ray ray = _cam.ScreenPointToRay(screen);
+            if (GardenGround.Terrain != null && TerrainHit(ray, out point)) return true;
             if (new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float d))
             {
                 point = ray.GetPoint(d);
+                return true;
+            }
+            point = default;
+            return false;
+        }
+
+        private static bool TerrainHit(Ray ray, out Vector3 point)
+        {
+            float prev = 0f;
+            for (float t = 0.4f; t < 140f; t += 0.4f)
+            {
+                Vector3 p = ray.GetPoint(t);
+                if (p.y > GardenGround.Height(p.x, p.z)) { prev = t; continue; }
+                float lo = prev, hi = t;
+                for (int i = 0; i < 12; i++)
+                {
+                    float mid = (lo + hi) * 0.5f;
+                    Vector3 m = ray.GetPoint(mid);
+                    if (m.y > GardenGround.Height(m.x, m.z)) lo = mid;
+                    else hi = mid;
+                }
+                point = ray.GetPoint(hi);
                 return true;
             }
             point = default;
@@ -158,7 +184,7 @@ namespace PawFit.Garden.View
             if (_layout == null) return f;
             f.x = Mathf.Clamp(f.x, _layout.Min.X + 2f, _layout.Max.X - 2f);
             f.z = Mathf.Clamp(f.z, _layout.Min.Y + 1f, _layout.Max.Y - 3f);
-            f.y = 0f;
+            f.y = GardenGround.Height(f.x, f.z);   // Phase 21: kéo camera đi theo độ cao địa hình
             return f;
         }
 

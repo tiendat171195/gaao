@@ -95,9 +95,9 @@ namespace PawFit.Garden.View
             pc._cam = Camera.main;
             GardenZone hut = layout.Get(ZoneType.FoodHut);
             // điểm nhìn khi đòi ăn = khay đồ ăn (cùng chỗ GardenBuilder đặt khay)
-            pc._foodPoint = hut != null ? NVec2.Lerp(hut.UsePoint, hut.Center, 0.55f).ToWorld(0.5f) : position;
+            pc._foodPoint = hut != null ? NVec2.Lerp(hut.UsePoint, hut.Center, 0.55f).ToGarden(0.5f) : position;
             GardenZone train = layout.Get(ZoneType.TrainingGround);
-            pc._trainPoint = train != null ? train.Center.ToWorld(0.6f) : position;   // nhìn về phía hình nộm khi tập
+            pc._trainPoint = train != null ? train.Center.ToGarden(0.6f) : position;   // nhìn về phía hình nộm khi tập
             pc._fx = go.AddComponent<PetMoodFx>();
             pc.RebuildAvatar(dna);
             // bị từ chối (no rồi, chưa buồn ngủ, ốm không chịu tắm...) thì lắc đầu; lau người thì có khăn
@@ -204,7 +204,7 @@ namespace PawFit.Garden.View
                 NVec2 t = _brain.Target;
                 if (float.IsNaN(_sentTarget.X) || NVec2.Distance(t, _sentTarget) > 0.05f)
                 {
-                    _agent.SetDestination(t.ToWorld());
+                    _agent.SetDestination(t.ToGarden());
                     _sentTarget = t;
                 }
             }

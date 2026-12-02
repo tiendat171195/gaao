@@ -16,27 +16,16 @@ namespace PawFit.Garden.View
         private static readonly Color WoodDark = Prim.Hex("#7A5236");
         private static readonly Color Cream = Prim.Hex("#FFF4E6");
 
-        /// <summary>Chỗ đặt (tọa độ mặt đất) + góc xoay của từng món. Mặt trước của món nhìn về phía camera.</summary>
-        public static NVec2 SpotOf(DecorKind kind)
-        {
-            switch (kind)
-            {
-                case DecorKind.Lanterns: return new NVec2(4.9f, 5.6f);     // sau hồ, cạnh sân tập
-                case DecorKind.Bench: return new NVec2(5.2f, -2.7f);       // trước hồ
-                case DecorKind.Windmill: return new NVec2(-5.6f, 5.6f);    // sau chòi ăn
-                case DecorKind.FlowerArch: return new NVec2(-4.6f, -7.4f); // phía trước bên trái
-                default: return NVec2.Zero;
-            }
-        }
+        /// <summary>Chỗ đặt (tọa độ mặt đất) + góc xoay của từng món — số nằm ở GardenSpots (C# thuần, địa hình san phẳng đúng chỗ này).</summary>
+        public static NVec2 SpotOf(DecorKind kind) => GardenSpots.Decor(kind);
 
-        private static float YawOf(DecorKind kind) =>
-            kind == DecorKind.Bench ? 25f : kind == DecorKind.Windmill ? -15f : kind == DecorKind.FlowerArch ? -20f : 0f;
+        private static float YawOf(DecorKind kind) => GardenSpots.DecorYaw(kind);
 
         /// <summary>Dựng 1 món. `pop` = vừa mua: món bật lên từ mặt đất.</summary>
         public static Transform Build(DecorKind kind, Transform obstacles, bool pop = false)
         {
             if (kind == DecorKind.None || obstacles == null) return null;
-            Transform t = Prim.Group(obstacles, "Decor_" + kind, SpotOf(kind).ToWorld());
+            Transform t = Prim.Group(obstacles, "Decor_" + kind, SpotOf(kind).ToGarden());
             t.localRotation = Quaternion.Euler(0f, YawOf(kind), 0f);
             switch (kind)
             {

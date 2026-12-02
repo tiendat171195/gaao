@@ -175,6 +175,35 @@ namespace PawFit.Garden.View
             if (p.y < -3f || Mathf.Abs(p.x) > 14f || p.z < -17f || p.z > 18f) Respawn();   // bay ra ngoài vườn: về chỗ cũ
         }
 
+        private bool _wet;
+
+        /// <summary>
+        /// Phase 21: rơi xuống hồ thì bóng nổi (lực đẩy nước), chậm lại, tõm nước 1 tiếng, rồi trôi dần vào bãi tắm cho bé ra nhặt.
+        /// </summary>
+        private void FixedUpdate()
+        {
+            if (_rb == null || _rb.isKinematic || GardenGround.Terrain == null) return;
+            Vector3 p = transform.position;
+            float level = GardenGround.WaterLevel;
+            bool inPond = GardenGround.InPond(p);
+            float sub = inPond ? Mathf.Clamp01((level + Radius * 0.3f - p.y) / Radius) : 0f;
+            if (sub <= 0f)
+            {
+                _wet = false;
+                return;
+            }
+            if (!_wet)
+            {
+                _wet = true;
+                Sfx.PlayVaried(SoundId.Splash, 0.45f, 0.1f);
+            }
+            _rb.AddForce(Vector3.up * (9.81f * 2.3f * sub), ForceMode.Acceleration);
+            _rb.linearVelocity *= 1f - 0.05f * sub;
+            NVec2 beach = GardenGround.Terrain.Pond.BeachPoint(-0.25f);
+            var to = new Vector3(beach.X - p.x, 0f, beach.Y - p.z);
+            if (to.sqrMagnitude > 0.04f) _rb.AddForce(to.normalized * (0.9f * sub), ForceMode.Acceleration);
+        }
+
         private void Respawn()
         {
             _held = false;
@@ -373,7 +402,7 @@ namespace PawFit.Garden.View
             _vel.z *= 1f - dt * 0.3f;
             Vector3 drift = new Vector3(Mathf.Sin(_age * 1.3f + _seed) * 0.25f, 0f, Mathf.Cos(_age * 1.1f + _seed) * 0.15f);
             Vector3 p = transform.position + (_vel + drift) * dt;
-            p.y = Mathf.Max(0.3f, p.y);
+            p.y = Mathf.Max(Mathf.Max(GardenGround.Height(p), GardenGround.WaterLevel) + 0.3f, p.y);   // Phase 21: không chìm xuống đất / nước
             transform.position = p;
             float wob = 1f + Mathf.Sin(_age * 5f + _seed) * 0.06f;
             transform.localScale = new Vector3(wob, 2f - wob, wob);
@@ -388,9 +417,9 @@ namespace PawFit.Garden.View
     /// </summary>
     public sealed class ToyPlayground : MonoBehaviour
     {
-        public static readonly NVec2 BallHome = new NVec2(2.6f, -0.4f);
-        public static readonly NVec2 FeatherHome = new NVec2(-2.4f, 1.8f);
-        public static readonly NVec2 BubbleHome = new NVec2(1f, 3.6f);
+        public static readonly NVec2 BallHome = GardenSpots.Toy(ToyKind.Ball);
+        public static readonly NVec2 FeatherHome = GardenSpots.Toy(ToyKind.Feather);
+        public static readonly NVec2 BubbleHome = GardenSpots.Toy(ToyKind.Bubbles);
 
         private enum Fetch { None, Chasing, Carrying }
 
@@ -429,13 +458,13 @@ namespace PawFit.Garden.View
             switch (kind)
             {
                 case ToyKind.Ball:
-                    if (_ball == null) _ball = BallView.Create(transform, BallHome.ToWorld());
+                    if (_ball == null) _ball = BallView.Create(transform, BallHome.ToGarden());
                     return _ball.transform;
                 case ToyKind.Feather:
-                    if (_feather == null) _feather = FeatherWandView.Create(transform, FeatherHome.ToWorld());
+                    if (_feather == null) _feather = FeatherWandView.Create(transform, FeatherHome.ToGarden());
                     return _feather.transform;
                 case ToyKind.Bubbles:
-                    if (_machine == null) _machine = BubbleMachineView.Create(transform, BubbleHome.ToWorld());
+                    if (_machine == null) _machine = BubbleMachineView.Create(transform, BubbleHome.ToGarden());
                     return _machine.transform;
                 default:
                     return null;
@@ -575,7 +604,8 @@ namespace PawFit.Garden.View
                 }
                 Vector3 b = _ball.Ground;
                 pet.PlayTo(b);
-                if (Vector3.Distance(pp, b) < 0.65f && _ball.Speed < 3f && _ball.transform.position.y < 0.6f)
+                Vector3 bp = _ball.transform.position;
+                if (Vector3.Distance(pp, b) < 0.65f && _ball.Speed < 3f && bp.y - Mathf.Max(GardenGround.Height(bp), GardenGround.WaterLevel) < 0.6f)
                 {
                     _ball.CarryWith(() => pet != null ? pet.MouthPosition + pet.transform.forward * 0.08f : _ball.transform.position);
                     _fetch = Fetch.Carrying;

@@ -37,6 +37,7 @@ namespace UnityEngine
     {
         public TextureWrapMode wrapMode { get; set; }
         public FilterMode filterMode { get; set; }
+        public int anisoLevel { get; set; }
     }
 
     public class Texture2D : Texture
@@ -46,6 +47,7 @@ namespace UnityEngine
         public void SetPixels32(Color32[] colors) { }
         public void ReadPixels(Rect source, int destX, int destY) { }
         public void Apply() { }
+        public void Apply(bool updateMipmaps, bool makeNoLongerReadable) { }
     }
 
     public class RenderTexture : Texture
@@ -273,9 +275,17 @@ namespace UnityEngine
         public void SetColor(string name, Color value) { }
         public void SetVector(string name, Vector4 value) { }
         public void SetTexture(string name, Texture value) { }
+        public int renderQueue { get; set; }
     }
 
-    public sealed class Shader : Object { public static Shader Find(string name) => null; public bool isSupported => true; }
+    public sealed class Shader : Object
+    {
+        public static Shader Find(string name) => null;
+        public bool isSupported => true;
+        public static void SetGlobalFloat(string name, float value) { }
+        public static void SetGlobalVector(string name, Vector4 value) { }
+        public static void SetGlobalColor(string name, Color value) { }
+    }
 
     public class Renderer : Component
     {
@@ -284,6 +294,7 @@ namespace UnityEngine
         public Bounds bounds { get; set; }
         public Rendering.ShadowCastingMode shadowCastingMode { get; set; }
         public bool receiveShadows { get; set; }
+        public Material[] sharedMaterials { get; set; }
     }
 
     public sealed class Mesh : Object
@@ -297,6 +308,8 @@ namespace UnityEngine
         public void RecalculateBounds() { }
         public void SetColors(List<Color> inColors) { }
         public void SetUVs(int channel, List<Vector2> uvs) { }
+        public void SetUVs(int channel, List<Vector4> uvs) { }
+        public int subMeshCount { get; set; }
         public void SetTriangles(List<int> triangles, int submesh) { }
         public BoneWeight[] boneWeights { get; set; }
         public Matrix4x4[] bindposes { get; set; }
@@ -427,7 +440,7 @@ namespace UnityEngine
         public Vector2 size => default;
     }
 
-    public struct Matrix4x4 { public static Matrix4x4 Scale(Vector3 vector) => default; public static Matrix4x4 Translate(Vector3 vector) => default; }
+    public struct Matrix4x4 { public static Matrix4x4 Scale(Vector3 vector) => default; public static Matrix4x4 Translate(Vector3 vector) => default; public static Matrix4x4 TRS(Vector3 pos, Quaternion q, Vector3 s) => default; }
 
     public enum FontStyle { Normal, Bold, Italic, BoldAndItalic }
 
@@ -580,6 +593,7 @@ namespace UnityEngine
     }
 
     public class Collider : Component { public bool enabled { get; set; } public bool isTrigger { get; set; } public PhysicsMaterial sharedMaterial { get; set; } }
+    public sealed class MeshCollider : Collider { public Mesh sharedMesh { get; set; } public bool convex { get; set; } }
 
     public enum ForceMode { Force = 0, Acceleration = 5, Impulse = 1, VelocityChange = 2 }
     public enum RigidbodyInterpolation { None = 0, Interpolate = 1, Extrapolate = 2 }
@@ -917,7 +931,17 @@ namespace UnityEngine.AI
         public float agentSlope { get; set; }
     }
 
-    public struct NavMeshBuildSource { }
+    public struct NavMeshBuildSource
+    {
+        public Matrix4x4 transform { get; set; }
+        public Vector3 size { get; set; }
+        public NavMeshBuildSourceShape shape { get; set; }
+        public int area { get; set; }
+        public Object sourceObject { get; set; }
+        public Component component { get; set; }
+    }
+
+    public enum NavMeshBuildSourceShape { Mesh = 0, Terrain = 1, Box = 2, Sphere = 3, Capsule = 4, ModifierBox = 5 }
 
     public struct NavMeshBuildMarkup
     {
