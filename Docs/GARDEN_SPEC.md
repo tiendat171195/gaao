@@ -6,6 +6,7 @@ Game tự dùng model đó **ở mọi chỗ ô đó xuất hiện** (ví dụ 2
 không phải đặt tay trong cảnh. Ô nào chưa có file thì game dùng bản dựng bằng code như hiện giờ.
 
 Ảnh tham chiếu 26 khuôn (cỡ chuẩn, gốc, trục, mốc): [`Docs/art/16_phase21_khuon_canh_vat.jpg`](art/16_phase21_khuon_canh_vat.jpg).
+Vườn hiện giờ dựng bằng code (ảnh Blender từ đúng lưới game, gần giống trong game): [`Docs/art/17_phase21_vuon_3d.jpg`](art/17_phase21_vuon_3d.jpg).
 File khuôn FBX (đúng lưới bản code, mở bằng Blender hoặc kéo vào tool để so cỡ): `Tools/Blender/garden_templates/<Tên ô>.fbx`.
 
 ---
