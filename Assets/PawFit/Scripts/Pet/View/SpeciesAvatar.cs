@@ -54,6 +54,8 @@ namespace PawFit.Pet.View
         private Vector3? _lookAt;
         private float _speed, _phase, _moveBlend, _sleepBlend, _hover, _idleClock, _nextAct = 6f;
         private float _lookYaw, _lookPitch, _appliedDirt = -1f, _appliedPale = -1f;
+        private float _swim, _swimGoal, _appliedWet = -1f;   // tắm hồ (Phase 21.5)
+        private bool _bathing;
         private float _hopT = -1f, _eatT = -1f, _batheT = -1f, _refuseT = -1f, _cryT = -1f, _yawnT = -1f, _trickT = -1f, _trainT = -1f, _trainSeconds = 4f;
         private float _actT = -1f, _actSeconds = 2.5f;
         private IdleAct _act;
@@ -296,6 +298,18 @@ namespace PawFit.Pet.View
         }
 
         public void SetLook(AvatarLook look) => _look = look;
+
+        /// <summary>Tắm hồ (Phase 21.5): không bay, không tự làm tập tính; bơi = ngẩng đầu, chân quạt nước, đuôi duỗi (thân da liền: CreatureMotion lo).</summary>
+        public void SetWater(bool bathing, float submerged, float swim)
+        {
+            _bathing = bathing;
+            _swimGoal = bathing ? Mathf.Clamp01(swim) : 0f;
+            if (_cm != null)
+            {
+                _cm.Bathing = bathing;
+                _cm.Swim = _swimGoal;
+            }
+        }
         public void SetPetted(float amount) => _pettedTarget = Mathf.Clamp01(amount);
         public void LookAt(Vector3? worldPoint) => _lookAt = worldPoint;
 
@@ -646,9 +660,10 @@ namespace PawFit.Pet.View
             bool flyer = loco == Locomotion.Fly;
             _sleepBlend = Mathf.MoveTowards(_sleepBlend, sleep ? 1f : 0f, dt * 1.4f);
             _moveBlend = Mathf.MoveTowards(_moveBlend, Mathf.Clamp01(_speed / 1.3f), dt * 4f);
+            _swim = Mathf.MoveTowards(_swim, _swimGoal, dt * 2.5f);
             float rate = loco == Locomotion.Lumber ? 2f : loco == Locomotion.Crawl ? 1.4f : loco == Locomotion.Waddle ? 4.4f : loco == Locomotion.Hop ? 2.6f
                        : loco == Locomotion.Slither ? 2.2f : flyer ? 3.2f : 3f;
-            _phase += dt * (rate + _speed * (loco == Locomotion.Crawl ? 1.5f : 4f)) * (0.3f + 0.7f * _moveBlend);
+            _phase += dt * (rate + _speed * (loco == Locomotion.Crawl ? 1.5f : 4f)) * (0.3f + 0.7f * Mathf.Max(_moveBlend, _swim));   // bơi: chân quạt đều
             var p = new Pose();
             float m = _moveBlend * (1f - _sleepBlend);
 
@@ -693,7 +708,7 @@ namespace PawFit.Pet.View
             // bay: lượn lên khi đang đi / vừa đi, đứng yên lâu thì đáp xuống, ngủ thì đáp hẳn
             if (m > 0.05f) _idleClock = 0f;
             else _idleClock += dt;
-            float hoverGoal = flyer && !sleep && (m > 0.05f || _idleClock < 2.5f || _actT >= 0f && _act == IdleAct.SpreadWings) ? HoverHeight : 0f;
+            float hoverGoal = flyer && !sleep && !_bathing && (m > 0.05f || _idleClock < 2.5f || _actT >= 0f && _act == IdleAct.SpreadWings) ? HoverHeight : 0f;
             _hover = Mathf.MoveTowards(_hover, hoverGoal, dt * 0.7f);
             float airborne = Mathf.Clamp01(_hover / HoverHeight);
             if (flyer)
@@ -767,7 +782,7 @@ namespace PawFit.Pet.View
             GuardPose(dt, ref p);
             // tập tính lúc rảnh theo loài
             bool busy = _eatT >= 0f || _trickT >= 0f || _trainT >= 0f || _batheT >= 0f || _cryT >= 0f || _yawnT >= 0f || _atkT >= 0f || _guard > 0.01f;
-            if (_actT < 0f && !busy && !sleep && m < 0.05f && _def.Idles != null && _def.Idles.Length > 0 && (_nextAct -= dt) <= 0f)
+            if (_actT < 0f && !busy && !sleep && !_bathing && m < 0.05f && _def.Idles != null && _def.Idles.Length > 0 && (_nextAct -= dt) <= 0f)
             {
                 PlayIdle(_def.Idles[_rnd.Next(_def.Idles.Length)], 2.2f + (float)_rnd.NextDouble() * 1.6f);
                 _nextAct = 6f + (float)_rnd.NextDouble() * 7f;
@@ -820,6 +835,18 @@ namespace PawFit.Pet.View
             p.HeadPitch -= _petted * 6f;
             p.EarBack += _petted * 0.5f;
 
+            // bơi (Phase 21.5): ngẩng đầu khỏi mặt nước, ngực ngửa nhẹ, tai cụp, đuôi duỗi, cánh khép, dập dềnh
+            if (_swim > 0f)
+            {
+                p.HeadPitch -= 16f * _swim;
+                p.BodyPitch -= 6f * _swim;
+                p.EarBack += 0.3f * _swim;
+                p.NeckForward += 0.02f * _swim;
+                p.TailWag *= 1f - 0.6f * _swim;
+                p.Wing *= 1f - _swim;
+                hopY = hopY * (1f - 0.8f * _swim) + Mathf.Sin(time * 3.4f) * 0.012f * _swim;
+            }
+
             // ---- áp vào thân ----
             _perch = Vector3.MoveTowards(_perch, _perchGoal, dt * 2.2f);
             float breathe = Mathf.Sin(time * (sleep ? 1.8f : 2.6f)) * (sleep ? 0.025f : 0.012f);
@@ -836,7 +863,7 @@ namespace PawFit.Pet.View
 
             _body?.Set(p.BodyPitch, 0f, p.BodyRoll);
             _chest?.Set(p.BodyPitch * 0.5f, p.Sway * 0.5f, 0f);
-            ApplyLegs(m, loco, ref p);
+            ApplyLegs(Mathf.Max(m, 0.85f * _swim), loco, ref p);
             ApplyHeads(time, ref p);
             ApplyEyes(dt, sleep);
             ApplyEars(dt, time, ref p);
@@ -845,6 +872,7 @@ namespace PawFit.Pet.View
             ApplySpine(time, m, ref p);
             ApplyFx(time);
             ApplyTint();
+            ApplyWet();
         }
 
         /// <summary>
@@ -859,6 +887,8 @@ namespace PawFit.Pet.View
             _cm.LookEyeOpen = _look.EyeOpen;
             _cm.Droop = _look.Droop;
             _cm.Sick = _look.Sick;
+            _cm.Bathing = _bathing;
+            _cm.Swim = _swimGoal;
             _scaleShown = Mathf.MoveTowards(_scaleShown, _bp.Scale, dt * GrowthPerSecond);
             _cm.Scale = _scaleShown;
             if (_lookAt.HasValue)
@@ -894,6 +924,30 @@ namespace PawFit.Pet.View
                     if (_built.Eyes[i] != null) _built.Eyes[i].SetColor("_IrisColor", _built.EyeBase[i] * (1f + 2.6f * glow));
             }
             ApplyTint();
+            ApplyWet();
+        }
+
+        /// <summary>
+        /// Lông ướt (Phase 21.5): da liền (shader CreatureSkin có _Wet + _WetLine) ướt tới đúng mực nước theo độ cao thế giới;
+        /// vật liệu khác (model dựng từ bản vẽ, URP Lit) thì ApplyTint sẫm màu đều theo phần thân bị ướt.
+        /// </summary>
+        private void ApplyWet()
+        {
+            float wet = Mathf.Clamp01(_look.Wet);
+            if (wet < 0.002f && _appliedWet < 0.002f) return;
+            float worldLine = transform.position.y + Mathf.Max(0f, _look.WetLine);
+            for (int i = 0; i < _built.Tint.Count; i++)
+            {
+                Material m = _built.Tint[i];
+                if (m == null || !m.HasProperty("_Wet")) continue;
+                m.SetFloat("_Wet", wet);
+                m.SetFloat("_WetLine", worldLine);
+            }
+            if (Mathf.Abs(wet - _appliedWet) > 0.02f || wet < 0.002f)
+            {
+                _appliedWet = wet;
+                _appliedDirt = -1f;   // ApplyTint pha lại màu
+            }
         }
 
         private void ApplyLegs(float m, Locomotion loco, ref Pose p)
@@ -1060,6 +1114,9 @@ namespace PawFit.Pet.View
             _appliedStone = _stone;
             _appliedFrost = _frost;
             var mud = new Color(0.45f, 0.36f, 0.27f);
+            // ướt (Phase 21.5) cho vật liệu không có _Wet: sẫm đều theo phần thân dưới mực ướt
+            float body = Mathf.Max(0.2f, HeadTop.y - transform.position.y);
+            float wetDark = Mathf.Max(0f, _appliedWet) * Mathf.Clamp01(_look.WetLine / body) * 0.32f;
             for (int i = 0; i < _built.Tint.Count; i++)
             {
                 Color c = Color.Lerp(_built.TintBase[i], mud, dirt * 0.45f);
@@ -1067,6 +1124,7 @@ namespace PawFit.Pet.View
                 c = Color.Lerp(c, new Color(g, g, g), pale * 0.55f);
                 c = Color.Lerp(c, new Color(0.6f, 0.58f, 0.56f), _stone * 0.85f);   // hóa đá: xám đá
                 c = Color.Lerp(c, new Color(0.72f, 0.9f, 1f), _frost * 0.6f);       // đóng băng: xanh băng
+                if (!_built.Tint[i].HasProperty("_Wet")) c = new Color(c.r * (1f - wetDark), c.g * (1f - wetDark), c.b * (1f - wetDark), c.a);
                 _built.Tint[i].color = c;
             }
         }

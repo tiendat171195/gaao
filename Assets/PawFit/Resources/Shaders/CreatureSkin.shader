@@ -9,6 +9,8 @@ Shader "PawFit/CreatureSkin"
         [MainColor] _BaseColor ("Tint", Color) = (1, 1, 1, 1)
         _Dirt ("Dirt", Range(0, 1)) = 0
         _DirtColor ("Dirt color", Color) = (0.36, 0.28, 0.2, 1)
+        _Wet ("Wet", Range(0, 1)) = 0
+        _WetLine ("Wet line (world Y)", Float) = -1000
         _Wrap ("Wrap lighting", Range(0, 1)) = 0.45
         _FuzzScale ("Fuzz rim", Range(0, 2)) = 1
         [HDR] _GlowScale ("Glow strength", Float) = 2.2
@@ -27,6 +29,8 @@ Shader "PawFit/CreatureSkin"
             half4 _BaseColor;
             half4 _DirtColor;
             half _Dirt;
+            half _Wet;
+            float _WetLine;
             half _Wrap;
             half _FuzzScale;
             half _GlowScale;
@@ -90,6 +94,11 @@ Shader "PawFit/CreatureSkin"
                 half blotch = smoothstep(dirtEdge, dirtEdge + 0.1, noise) * step(0.001, _Dirt);
                 albedo = lerp(albedo, _DirtColor.rgb, blotch * 0.8);
 
+                // ướt (Phase 21.5): phần thân dưới mực ướt (_WetLine, độ cao thế giới) sẫm màu + đậm màu, lông xẹp (bớt viền lông tơ),
+                // bóng nước; mép mực ướt mềm ~5 cm. Lông khô dần thì _Wet giảm về 0.
+                half wet = _Wet * saturate((_WetLine - (float)i.positionWS.y) * 20.0 + 0.5);
+                albedo = lerp(albedo, pow(max(albedo, half3(0.0, 0.0, 0.0)), half3(1.5, 1.5, 1.5)) * 0.8, wet);
+
                 float3 N = normalize(i.normalWS);
                 float3 V = GetWorldSpaceNormalizeViewDir(i.positionWS);
                 Light light = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
@@ -103,13 +112,14 @@ Shader "PawFit/CreatureSkin"
 
                 // viền sáng lông tơ (càng nhìn xiên càng sáng)
                 half fres = pow(1.0 - saturate(dot(N, V)), 3.0);
-                half3 fuzz = fres * fuzzK * _FuzzScale * lerp(albedo, half3(1.0, 1.0, 1.0), 0.45)
+                half3 fuzz = fres * fuzzK * _FuzzScale * (1.0 - 0.8 * wet) * lerp(albedo, half3(1.0, 1.0, 1.0), 0.45)
                              * (SampleSH(N) * 0.8 + light.color * (0.35 * atten));
 
                 // bóng: vảy / mỏ / sừng / giáp (giáp thép: bóng nhuộm màu kim loại)
                 half3 H = SafeNormalize(light.direction + V);
                 half power = lerp(12.0, 64.0, gloss);
                 half spec = pow(saturate(dot(N, H)), power) * gloss * atten * 1.4;
+                spec += pow(saturate(dot(N, H)), 60.0) * wet * 0.8 * atten;   // lông / da ướt bóng nước
                 half3 specCol = lerp(half3(1.0, 1.0, 1.0), albedo, metal) * light.color;
                 half3 env = metal * albedo * SampleSH(reflect(-V, N)) * 0.6;
 

@@ -381,3 +381,16 @@ Không cài plugin thì game vẫn chạy như thường: bé có đủ tính n�
 - Thú hồng tím / không thấy thân: bảng DEV ▸ Loài thú ▸ **Thân da liền: TẮT** để về model ghép khối Phase 19, rồi gửi tôi Console (dòng lỗi shader `CreatureSkin`).
 - Thử trên máy yếu: thân da liền mỗi con ~5.000–13.000 đỉnh, dựng 1 lần rồi giữ trong bộ nhớ đệm; nếu mở vườn / vào trận bị khựng lâu, gửi tôi số fps + máy.
 - Xem trước bằng ảnh (không cần Unity): lệnh ở `Docs/SPECIES_SPEC.md` mục 12 (`--sculpt`, `--motion`, Blender).
+
+## 19. Vườn 3D + hồ sâu + tắm thật (Phase 21)
+
+- Không cần cài gì thêm: vườn (địa hình, hồ, suối, cây, cỏ, nhà...) dựng bằng code lúc vào game. 6 shader `PawFit/Terrain`, `Scenery`, `Foliage`, `Grass`, `Water`, `Sky`
+  nằm trong `Resources/Shaders` nên tự vào bản build. Lần đầu mở project, Unity biên dịch shader mới hơi lâu.
+- Vườn dựng 1 lần lúc vào game. Phần dựng lưới bằng C# mất ~1,8 giây trong container của tôi (trong game chia ra nhiều luồng). Cả vườn ~230.000 tam giác
+  (mặt đất 31.000, gỗ / đá / mái 113.000, cỏ + hoa 74.000, lá 10.000). Console ghi `[PawFit] Cảnh vườn 3D dựng xong trong … ms`: máy giật hoặc mở vườn lâu thì gửi tôi
+  dòng này + số fps + tên máy.
+- Vườn hồng tím / đen / không thấy cảnh: bảng DEV ▸ **Vườn 3D + tắm hồ** ▸ **Vườn khối cũ: BẬT**, đóng hẳn app rồi mở lại (vườn phẳng như cũ), gửi tôi Console
+  (dòng lỗi shader). Thiếu shader hoặc dựng lỗi thì game cũng tự về vườn khối cũ.
+- Model cảnh vật đẹp (tool AI): làm theo `Docs/GARDEN_SPEC.md`. FBX đúng tên ô đặt vào `Assets/PawFit/Resources/Garden/Models/` (tự tạo thư mục), Inspector ▸ tab Model:
+  Scale Factor `1`, Convert Units ✓, **Bake Axis Conversion ✓**, **Read/Write ✓** ▸ Apply. Lệnh đưa model về chuẩn cần Blender 4.x; trên Mac gọi
+  `/Applications/Blender.app/Contents/MacOS/Blender` thay cho `blender`. FBX khuôn ở `Tools/Blender/garden_templates/` không vào bản build.

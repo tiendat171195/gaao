@@ -20,14 +20,8 @@ namespace PawFit.Garden.View
     /// </summary>
     public sealed class GardenScenery : MonoBehaviour
     {
-        /// <summary>Tất cả ô model ngoài game tìm (Docs/GARDEN_SPEC.md mục 3).</summary>
-        public static readonly string[] SlotNames =
-        {
-            "Tree_Oak", "Tree_Apple", "Tree_Birch", "Tree_Pine", "Tree_Cherry", "Tree_Willow", "FarTree_Broadleaf", "FarTree_Pine",
-            "Bush_Round", "Bush_Flower", "Rock_Small", "Rock_Medium", "Rock_Large", "Stone_Step",
-            "Flower_Daisy", "Flower_Poppy", "Flower_Bluebell", "Flower_Lavender", "Flower_Buttercup",
-            "Plant_Reeds", "Plant_LilyPad", "Plant_Mushroom", "Fence_Post", "Fence_GatePost", "Fence_Rails", "House_FoodHut",
-        };
+        /// <summary>Tất cả ô model ngoài game tìm (Docs/GARDEN_SPEC.md mục 3; danh mục C# thuần: SceneryCatalog).</summary>
+        public static readonly string[] SlotNames = Array.ConvertAll(SceneryCatalog.Slots, sl => sl.Name);
 
         private sealed class GrassLod
         {
@@ -72,6 +66,7 @@ namespace PawFit.Garden.View
         {
             if (!SceneryUnity.ShadersReady) return null;
             var sw = Stopwatch.StartNew();
+            SceneryModels.BeginBuild();
             var available = new HashSet<string>();
             foreach (string slot in SlotNames)
                 if (SceneryModels.Prefab(slot) != null) available.Add(slot);
@@ -84,8 +79,7 @@ namespace PawFit.Garden.View
             TexData leaf = null, ground = null, surface = null, cloud = null;
             MeshData mountains = null, dome = null, clouds = null;
             bool Generated(SceneryItem it) => !available.Contains(it.Slot) && it.Kind != PropKind.House;
-            bool Small(SceneryItem it) => it.Kind == PropKind.Flower || it.Kind == PropKind.Mushroom || it.Kind == PropKind.Reeds ||
-                                          it.Kind == PropKind.LilyPad || it.Kind == PropKind.SteppingStone;
+            bool Small(SceneryItem it) => SceneryCatalog.IsSmall(it.Kind);
             try
             {
                 // phần C# thuần chạy song song (điện thoại nhiều nhân: vào vườn nhanh gấp đôi)
@@ -161,12 +155,10 @@ namespace PawFit.Garden.View
             foreach (SceneryItem it in plan.Items)
             {
                 if (it.Kind == PropKind.House || !available.Contains(it.Slot)) continue;
-                GameObject prefab = SceneryModels.Prefab(it.Slot);
-                GameObject go = Instantiate(prefab, mRoot);
-                go.name = it.Slot;
-                go.transform.SetPositionAndRotation(V(it.Pos), Quaternion.Euler(0f, it.Yaw, 0f));
-                go.transform.localScale = Vector3.one * SceneryModels.ScaleFor(it);
+                Transform holder = SceneryModels.Place(it, SceneryModels.Pick(it), mRoot);   // khung giữ: chỗ, hướng, tỉ lệ của món; rào nối 2 cột theo dốc
+                if (it.Kind == PropKind.Tree && it.Inside) s.UseModelTree(it, holder);
             }
+            int batched = SceneryModels.Batch(mRoot);   // đặt xong mới gộp lô (UseModelTree đọc chỗ cành đậu trước đó)
 
             // cỏ: khúc gần / xa đổi theo camera, không đổ bóng (nhẹ máy)
             Transform gRoot = Prim.Group(root.transform, "Grass");
@@ -189,7 +181,8 @@ namespace PawFit.Garden.View
             s.PushGlobals();
             s.UpdateGrass(true);
             Debug.Log("[PawFit] Cảnh vườn 3D dựng xong trong " + sw.ElapsedMilliseconds + " ms (phần C# thuần " + tPure + " ms, " +
-                      plan.Items.Count + " món, " + s._grass.Count + " khúc cỏ, " + available.Count + " model ngoài)");
+                      plan.Items.Count + " món, " + s._grass.Count + " khúc cỏ, " + available.Count + " ô model ngoài" +
+                      (available.Count > 0 ? ", gộp lô " + batched + " lưới" : "") + ")");
             return s;
         }
 
@@ -212,10 +205,7 @@ namespace PawFit.Garden.View
             foreach (KeyValuePair<string, NVec3> a in sm.Anchors) _houseAnchors[a.Key] = V(a.Value);
             if (external)
             {
-                GameObject go = Instantiate(SceneryModels.Prefab("House_FoodHut"), House);
-                go.name = "House_FoodHut";
-                go.transform.localPosition = Vector3.zero;
-                go.transform.localRotation = Quaternion.identity;
+                GameObject go = SceneryModels.Mount(item.Slot, SceneryModels.Pick(item), House, false);   // gốc file = chân nhà, cửa nhìn +X
                 foreach (Transform t in go.transform.GetComponentsInChildren<Transform>())   // điểm gắn của model ngoài (Anchor_Lamp...) đè điểm gắn mặc định
                     if (t.name.StartsWith("Anchor_")) _houseAnchors[t.name] = House.InverseTransformPoint(t.position);
             }
@@ -224,6 +214,37 @@ namespace PawFit.Garden.View
 
         /// <summary>Điểm gắn của nhà (trong khung nhà, gốc = chân nhà): Anchor_Lamp, Anchor_Door, Anchor_Chimney.</summary>
         public Vector3? HouseAnchor(string name) => _houseAnchors.TryGetValue(name, out Vector3 v) ? v : (Vector3?)null;
+
+        /// <summary>
+        /// Cây trong vườn dùng model ngoài: chỗ chim đậu lấy từ Empty "Perch_*" trong model (nếu có), cao / tán đo từ model —
+        /// tập tính (chim đậu cành, mèo cào gốc, rắn nằm bóng mát) bám đúng cây mới. Không có Perch_* thì giữ chỗ đậu của cây chuẩn.
+        /// </summary>
+        private void UseModelTree(SceneryItem it, Transform holder)
+        {
+            TreeSpot spot = null;
+            foreach (TreeSpot t in Plan.Trees)
+                if (t.Base == it.Pos) { spot = t; break; }
+            if (spot == null) return;
+            var perches = new List<NVec3>();
+            foreach (Transform t in holder.GetComponentsInChildren<Transform>(true))
+                if (t.name.StartsWith("Perch")) perches.Add(new NVec3(t.position.x, t.position.y, t.position.z));
+            if (perches.Count > 0)
+            {
+                spot.Perches.Clear();
+                spot.Perches.AddRange(perches);
+            }
+            Transform fit = holder.childCount > 0 ? holder.GetChild(0) : null;
+            string file = fit != null && fit.childCount > 0 ? fit.GetChild(0).name : it.Slot;   // kiểu model món này dùng
+            foreach (SceneryModelReport r in SceneryModels.Reports)
+            {
+                Vector3 size = r.Size;
+                if (r.File != file || size.y <= 0.1f) continue;
+                float k = SceneryCatalog.ModelScale(it);
+                spot.Height = size.y * k;
+                spot.CanopyRadius = Mathf.Max(size.x, size.z) * 0.5f * k;
+                break;
+            }
+        }
 
         private void BuildColliders(SceneryPlan plan, Transform obstacles)
         {

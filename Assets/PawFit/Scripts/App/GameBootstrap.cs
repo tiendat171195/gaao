@@ -276,6 +276,7 @@ namespace PawFit.App
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             gameObject.AddComponent<DebugOverlay>();   // công cụ test, không có trong bản phát hành
+            GardenDevPrefs.Load();   // công tắc vườn 3D đã đổi trong bảng DEV ở lần chơi trước (Phase 21.6)
 #endif
             SceneFlow.EnterGarden(Services);
         }

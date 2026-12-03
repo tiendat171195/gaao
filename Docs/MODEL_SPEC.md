@@ -203,9 +203,16 @@ Mục tiêu 60 khung hình / giây trên máy Android tầm trung (URP).
 
 ## 3. Vườn
 
+> **Phase 21:** cảnh vật thiên nhiên + nhà gỗ (cây, rừng xa, bụi, đá, đá lát, hoa, lau, lá súng, nấm, rào, cổng, nhà) giờ là **26 ô model**:
+> thả FBX đúng tên ô vào `Assets/PawFit/Resources/Garden/Models/` là game dùng ở mọi chỗ — chuẩn từng ô, khuôn FBX, lệnh Blender đưa model AI
+> về chuẩn: **[`Docs/GARDEN_SPEC.md`](GARDEN_SPEC.md)**. Mục 3 dưới đây còn dùng cho các khu chơi (ổ ngủ, khay ăn, hình nộm, quầy, hòm thư…) và đồ nhỏ.
+
 ### 3.1. Khung vườn
 
-- Mặt đất phẳng (cho phép gò rất nhẹ ≤ 0,2 m). Thú đi trên **NavMesh nướng lúc chạy** từ mặt đất + collider của vật cản.
+- **Mặt đất có cao thấp, do code dựng** (`GardenTerrain`, không cần model): cỏ giữa vườn ~0 m, sân sau cao **0,7 m** (sân tập + cổng đấu trường ở trên),
+  đồi nhỏ góc tưởng niệm +0,4 m, **hồ tắm sâu 1,3 m** (mặt nước thấp hơn cỏ 22 cm, bãi cát thoai thoải để thú lội xuống), suối đổ thác xuống hồ,
+  đồi núi ngoài rào tới ~18 m. Game tự đặt mọi món lên đúng độ cao mặt đất: gốc model = chân món, không cần biết độ cao từng chỗ.
+  Thú đi trên **NavMesh nướng lúc chạy** từ địa hình + collider của vật cản.
 - **Vùng đi được: X từ −10 đến +10, Z từ −13 đến +14** (20 × 27 m). Gốc (0, 0) là ổ ngủ.
 - Ngoài vùng này là **cảnh nền** (đồi, cây, bầu trời): không collider, càng ít tam giác càng tốt.
 - **Camera:** màn dọc, nhìn xuống **50°**, cách thú **12,5 m**, đi theo thú, người chơi kéo được.
@@ -215,14 +222,14 @@ Mục tiêu 60 khung hình / giây trên máy Android tầm trung (URP).
 
 ### 3.2. Các khu (Bắt buộc, đúng vị trí)
 
-Tọa độ (X, Z) tính bằng mét, Y = 0 là mặt đất. "Bán kính" = vùng người chơi thả thú vào / chạm vào.
+Tọa độ (X, Z) tính bằng mét; Y theo địa hình (mục 3.1, game tự đặt lên mặt đất). "Bán kính" = vùng người chơi thả thú vào / chạm vào.
 
 | Khu | Tên object | Tâm (X, Z) | Bán kính | Ghi chú |
 |---|---|---|---|---|
 | Ổ ngủ | `Zone_Bed` | (0, 0,5) | 1,3 | ổ tròn mềm. Thú nằm ngủ giữa ổ |
-| Chòi ăn | `Zone_FoodHut` | (−7, 1) | 1,8 | chòi nhỏ có mái; thú đứng ăn ở (−5,2; 0,4) |
+| Chòi ăn | `Zone_FoodHut` | (−7, 1) | 1,8 | nhà gỗ = ô `House_FoodHut` (GARDEN_SPEC, cửa nhìn +X); thú đứng ăn ở (−5,2; 0,4) |
 | Khay đồ ăn | `FoodTray` | cạnh chòi | — | khay tròn ~1 m có táo; người chơi kéo táo từ đây (cần collider) |
-| Hồ tắm | `Zone_Pond` | (6,8; 0,5) | 2,6 | mặt nước `Pond_Water` (thú thả vào = tắm), đá + lá súng quanh bờ |
+| Hồ tắm | `Zone_Pond` | (6,55; 0,6) | 2,6 | hồ sâu + mặt nước do code dựng (thú lội xuống tắm từ bãi cát (3,87; −1,01)); đá, lau, lá súng quanh bờ = ô model (GARDEN_SPEC) |
 | Sân tập | `Zone_Training` | (0, 9,5) | 3,4 | nền đất nện; thú đứng tập ở (0; 6,8) |
 | Hình nộm Dễ / Thường / Khó | `Dummy_0`, `Dummy_1`, `Dummy_2` | sân tập + (−2; 1,3), (0; 2), (2; 1,3) | — | cao ~2 m, có collider, 3 màu / kiểu dễ phân biệt (đang dùng xanh lá / vàng / đỏ) |
 | Cổng đấu trường | `ArenaGate` | (0; 12,9) | — | cổng 2 cột cao ~2,4 m, có collider |
@@ -294,4 +301,5 @@ PawFit_Gen2/
 - [ ] Có đủ xương đúng tên (mục 2.4) và điểm gắn `Anchor_*` (mục 2.8).
 - [ ] Phần lông là màu xám / trắng + mask 4 kênh (hoặc màu đỉnh), không vẽ chết màu.
 - [ ] Số tam giác LOD0 ≤ 15.000, LOD1 ≤ 6.000.
-- [ ] Vườn: tên object + tọa độ các khu đúng mục 3.2, vùng đi được phẳng, lối đi ≥ 1 m.
+- [ ] Vườn: tên object + tọa độ các khu đúng mục 3.2, gốc mỗi món ở chân (game đặt theo địa hình), lối đi ≥ 1 m.
+- [ ] Cảnh vật (cây, đá, hoa, rào, nhà…): đúng tên ô + cỡ + gốc theo `Docs/GARDEN_SPEC.md`, bảng DEV ▸ "Vườn 3D + tắm hồ" báo ✓.

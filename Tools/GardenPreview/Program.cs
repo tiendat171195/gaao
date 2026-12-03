@@ -23,6 +23,7 @@ namespace PawFit.Tools.GardenPreview
     {
         public static int Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "--slots") return Slots(args.Length > 1 ? args[1] : "garden_slots");
             string outDir = args.Length > 0 ? args[0] : "garden_preview";
             Directory.CreateDirectory(outDir);
             var sw = Stopwatch.StartNew();
@@ -126,6 +127,140 @@ namespace PawFit.Tools.GardenPreview
             Console.WriteLine(JsonConvert.SerializeObject(new { scene.stats, grassTris, scene.items, scene.trees, scene.ms }, Formatting.Indented));
             return 0;
         }
+
+        /// <summary>
+        /// Phase 21.6 — khuôn ô model cảnh vật: mỗi ô của SceneryCatalog 1 món chuẩn (gốc ở (0,0,0), không xoay, tỉ lệ 1) →
+        ///   &lt;ô&gt;.ply (lưới game dựng, tọa độ Unity) + slots.json (cỡ đo, tam giác, số món trong vườn, tỉ lệ, điểm gắn nhà, chỗ chim đậu)
+        ///   + slots.md (bảng cho Docs/GARDEN_SPEC.md). Tools/Blender/garden_slots.py đọc để xuất FBX khuôn + ảnh bảng ô.
+        /// </summary>
+        private static int Slots(string outDir)
+        {
+            Directory.CreateDirectory(outDir);
+            GardenLayout layout = GardenLayout.CreateDefault();
+            var terrain = new GardenTerrain(layout);
+            SceneryPlan plan = SceneryPlan.Build(terrain);
+            var slots = new List<object>();
+            var md = new System.Text.StringBuilder();
+            md.AppendLine("| Ô (tên file) | Món | Trong vườn | Cỡ chuẩn R × C × S (m) | Game co giãn theo | Tam giác bản code | Ngân sách |");
+            md.AppendLine("|---|---|---|---|---|---|---|");
+            int bad = 0;
+            foreach (SlotInfo info in SceneryCatalog.Slots)
+            {
+                SceneryItem std = SceneryCatalog.Standard(plan, info.Name);
+                if (std == null)
+                {
+                    Console.WriteLine("THIẾU món chuẩn cho ô " + info.Name);
+                    bad++;
+                    continue;
+                }
+                MeshData mesh;
+                var anchors = new Dictionary<string, float[]>();
+                var perches = new List<float[]>();
+                object block = null;
+                if (std.Kind == PropKind.Tree)
+                {
+                    TreeModel tm = TreeGen.Build(std.Tree, std.Seed, 1f);
+                    mesh = tm.Mesh;
+                    for (int i = 0; i < tm.Perches.Count; i++)
+                        if (tm.Perches[i].Y >= 1f && tm.Perches[i].Y <= 3.6f) perches.Add(V(tm.Perches[i]));   // cùng khoảng cao game chọn cành đậu
+                }
+                else if (std.Kind == PropKind.House)
+                {
+                    StructureModel sm = StructureGen.Cottage(std.Seed);
+                    mesh = sm.Mesh;
+                    foreach (KeyValuePair<string, Vector3> a in sm.Anchors) anchors[a.Key] = V(a.Value);
+                    block = new { center = V(sm.BlockCenter), size = V(sm.BlockSize) };
+                }
+                else mesh = SceneryMeshes.For(std);   // hoa / nấm: tỉ lệ 1 = món chuẩn (bản code co giãn lúc đặt, như model ngoài)
+                Vector3 mn = new Vector3(float.MaxValue), mx = new Vector3(float.MinValue);
+                foreach (Vector3 q in mesh.Pos)
+                {
+                    mn = Vector3.Min(mn, q);
+                    mx = Vector3.Max(mx, q);
+                }
+                Vector3 size = mx - mn;
+                int n = 0, nIn = 0;
+                float sMin = float.MaxValue, sMax = 0f;
+                foreach (SceneryItem it in plan.Items)
+                {
+                    if (it.Slot != info.Name) continue;
+                    n++;
+                    if (it.Inside) nIn++;
+                    float k = SceneryCatalog.ModelScale(it);
+                    sMin = Math.Min(sMin, k);
+                    sMax = Math.Max(sMax, k);
+                }
+                // cỡ ghi trong danh mục phải khớp bản code (± 6 cm hoặc 8%)
+                Vector3 d = Vector3.Abs(size - info.Size);
+                bool ok = d.X <= Math.Max(0.06f, 0.08f * info.Size.X) && d.Y <= Math.Max(0.06f, 0.08f * info.Size.Y) && d.Z <= Math.Max(0.06f, 0.08f * info.Size.Z);
+                if (!ok) bad++;
+                Console.WriteLine($"{info.Name,-18} n={n,4} (trong {nIn,3})  tỉ lệ {sMin:0.00}–{sMax:0.00}  đo {size.X:0.00} × {size.Y:0.00} × {size.Z:0.00}" +
+                                  $"  (danh mục {info.Size.X:0.00} × {info.Size.Y:0.00} × {info.Size.Z:0.00}{(ok ? "" : "  ← LỆCH")})  đáy {mn.Y:0.00}  {mesh.TriangleCount} tam giác");
+                WritePly(Path.Combine(outDir, info.Name + ".ply"), mesh);
+                WriteSlotMesh(Path.Combine(outDir, info.Name + ".json"), info, mesh, anchors, perches);   // khuôn FBX (Tools/Blender/garden_slots.py)
+                slots.Add(new
+                {
+                    name = info.Name, title = info.Title, kind = info.Kind.ToString(), size = V(size), min = V(mn), max = V(mx), catalog = V(info.Size),
+                    tris = mesh.TriangleCount, budget = info.TriBudget, count = n, inside = nIn, scaleMin = sMin, scaleMax = sMax, rule = info.ScaleRule,
+                    anchors, perches, block,
+                });
+                string range = sMax - sMin > 0.005f ? " (" + Vn(sMin) + "–" + Vn(sMax) + " lần)" : "";
+                md.AppendLine($"| `{info.Name}` | {info.Title} | {n} | {Vn(size.X)} × {Vn(size.Y)} × {Vn(size.Z)} | {info.ScaleRule}{range} | {VnInt(mesh.TriangleCount)} | ≤ {VnInt(info.TriBudget)} |");
+            }
+            WritePng(Path.Combine(outDir, "LeafAtlas.png"), TextureGen.LeafAtlas());   // ảnh lá cho vật liệu PawFit_Foliage của khuôn (xem trong Blender)
+            File.WriteAllText(Path.Combine(outDir, "slots.json"), JsonConvert.SerializeObject(new { slots }, Formatting.Indented));
+            File.WriteAllText(Path.Combine(outDir, "slots.md"), md.ToString());
+            Console.WriteLine(bad == 0 ? "SLOTS_OK " + slots.Count + " ô" : "SLOTS_FAIL " + bad + " ô lệch / thiếu");
+            return bad == 0 ? 0 : 1;
+        }
+
+        /// <summary>
+        /// Lưới đầy đủ của món chuẩn cho khuôn FBX (tọa độ Unity, tỉ lệ 1): mỗi vật liệu 1 phần (chỉ các đỉnh phần đó dùng) với vị trí, pháp tuyến,
+        /// màu đỉnh RGBA (A = độ lay theo gió), UV0 (ô trong ảnh lá), Extra (UV1 4 số: bóng, phát sáng, thớ dọc, lốm đốm) + mốc / chỗ đậu.
+        /// </summary>
+        private static void WriteSlotMesh(string path, SlotInfo info, MeshData m, Dictionary<string, float[]> anchors, List<float[]> perches)
+        {
+            var parts = new List<object>();
+            for (int k = 0; k < m.Tris.Length; k++)
+            {
+                List<int> t = m.Tris[k];
+                if (t.Count == 0) continue;
+                var map = new Dictionary<int, int>();
+                var pos = new List<double>();
+                var nrm = new List<double>();
+                var col = new List<double>();
+                var uv = new List<double>();
+                var extra = new List<double>();
+                var tris = new List<int>(t.Count);
+                foreach (int vi in t)
+                {
+                    if (!map.TryGetValue(vi, out int ni))
+                    {
+                        ni = map.Count;
+                        map[vi] = ni;
+                        Vector3 p = m.Pos[vi], q = m.Nrm[vi];
+                        Vector4 c = m.Col[vi], e = m.Extra[vi];
+                        Vector2 u = m.Uv[vi];
+                        pos.AddRange(new[] { R(p.X, 5), R(p.Y, 5), R(p.Z, 5) });
+                        nrm.AddRange(new[] { R(q.X, 4), R(q.Y, 4), R(q.Z, 4) });
+                        col.AddRange(new[] { R(c.X, 4), R(c.Y, 4), R(c.Z, 4), R(c.W, 4) });
+                        uv.AddRange(new[] { R(u.X, 5), R(u.Y, 5) });
+                        extra.AddRange(new[] { R(e.X, 4), R(e.Y, 4), R(e.Z, 4), R(e.W, 4) });
+                    }
+                    tris.Add(ni);
+                }
+                parts.Add(new { mat = ((SceneryMat)k).ToString(), pos, nrm, col, uv, extra, tris });
+            }
+            var data = new { slot = info.Name, kind = info.Kind.ToString(), title = info.Title, min = V(info.Min), max = V(info.Max), budget = info.TriBudget, parts, anchors, perches };
+            File.WriteAllText(path, JsonConvert.SerializeObject(data));
+        }
+
+        private static double R(float v, int digits) => Math.Round(v, digits);
+
+        /// <summary>Số kiểu Việt: 4,24 (dấu phẩy thập phân), 6.229 (dấu chấm hàng nghìn).</summary>
+        private static string Vn(float v) => v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
+
+        private static string VnInt(int v) => v.ToString("N0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', '.');
 
         private static object GameCam(string name, GardenTerrain t, Vector2 focus, float yaw, float pitch, float dist)
         {

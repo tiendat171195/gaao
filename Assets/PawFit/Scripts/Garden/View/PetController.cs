@@ -57,7 +57,23 @@ namespace PawFit.Garden.View
         private static readonly Vector3 ColCenter = new Vector3(0f, 0.5f, 0.1f);
         private int _tapCount;
 
+        // ---- tắm hồ thật (Phase 21.5): PondBathView cầm thân bé lúc ở dưới nước ----
+        private PondBathView _bath;
+        private bool _bathHeld;
+        private PetDna _dna;
+
         public IPetAvatar Avatar => _avatar;
+
+        /// <summary>Tắm hồ thật (Phase 21.5) — bảng DEV xem kiểu tắm, độ ướt.</summary>
+        public PondBathView Bath => _bath;
+
+        /// <summary>Nối hiệu ứng tắm hồ: gợn sóng trên mặt nước (cảnh vật 3D) + câu bé nói lúc tắm.</summary>
+        public void SetBathFx(GardenScenery scenery, Action<string> say)
+        {
+            if (_bath == null) return;
+            _bath.Scenery = scenery;
+            _bath.Say = say;
+        }
 
         /// <summary>Vừa chạm vào bé và bé nhảy lên mừng (true = cù 3 lần liền). Phase 13: GardenLife gắn để bé nói 1 câu.</summary>
         public Action<bool> Tapped { get; set; }
@@ -99,13 +115,18 @@ namespace PawFit.Garden.View
             GardenZone train = layout.Get(ZoneType.TrainingGround);
             pc._trainPoint = train != null ? train.Center.ToGarden(0.6f) : position;   // nhìn về phía hình nộm khi tập
             pc._fx = go.AddComponent<PetMoodFx>();
+            pc._bath = PondBathView.Attach(go, agent, cfg.BatheSeconds);
             pc.RebuildAvatar(dna);
             // bị từ chối (no rồi, chưa buồn ngủ, ốm không chịu tắm...) thì lắc đầu; lau người thì có khăn
             pc._careSub = bus.Subscribe<CareDone>(e =>
             {
                 if (pc._dead || pc._avatar == null) return;
                 if (e.Result == CareResult.Refused) pc._avatar.PlayRefuse();
-                else if (e.Kind == CareKind.Wipe) pc._fx.Wipe();
+                else if (e.Kind == CareKind.Wipe)
+                {
+                    pc._fx.Wipe();
+                    pc._bath?.TowelDry();   // lau khăn: lông khô luôn
+                }
             });
             // có thú mới khi con này còn sống (công cụ test "Thú mới") thì dựng lại hình
             pc._createdSub = bus.Subscribe<PetCreated>(e =>
@@ -127,6 +148,8 @@ namespace PawFit.Garden.View
         /// <summary>Dựng lại hình thú theo DNA: ưu tiên model Gen 1, không có thì dùng thú tạm.</summary>
         public void RebuildAvatar(PetDna dna)
         {
+            _bath?.Abort(_avatar);   // đang tắm dở: đưa bé lên bờ trước khi thay hình
+            _dna = dna;
             if (_avatar is MonoBehaviour old) Destroy(old);   // OnDestroy của avatar tự xóa phần hình
             _avatar = PetAvatarFactory.Create(gameObject, dna, UsePlaceholder);
             _fx.Init(_avatar);
@@ -155,6 +178,7 @@ namespace PawFit.Garden.View
         public void SetPaused(bool paused)
         {
             if (_dead) return;
+            if (paused) _bath?.Abort(_avatar);   // đang tắm dở: lên bờ
             enabled = !paused;
             if (_agent != null && _agent.isOnNavMesh)
             {
@@ -173,6 +197,7 @@ namespace PawFit.Garden.View
         /// <summary>Thú đã mất: đứng lại, chạy cảnh chia tay rồi tự biến mất (gọi `done` khi xong).</summary>
         public void PlayDeath(Action done)
         {
+            _bath?.Abort(_avatar);
             _dead = true;
             StopLoops();
             if (_agent != null && _agent.isOnNavMesh)
@@ -190,12 +215,18 @@ namespace PawFit.Garden.View
         {
             if (_dead || _brain == null || _avatar == null || !_agent.isOnNavMesh) return;
             float dt = Time.deltaTime;
-            _brain.Update(dt, transform.position.ToGround());
+            // đang ở dưới hồ: bộ não tính đường từ chỗ xuống nước trên bờ (lòng hồ không nằm trên NavMesh)
+            _brain.Update(dt, (_bathHeld ? _bath.Anchor : transform.position).ToGround());
             if (!IsPlaying) _playOwner = null;
             _admireT -= dt;
+            // Phase 21.5: tắm hồ thật — PondBathView cầm thân bé (lội xuống / bơi / lội lên), NavMeshAgent đứng chờ trên bờ
+            bool held = _bath != null && _bath.Step(dt, _brain.Activity, _avatar, _dna);
+            if (_bathHeld && !held) _sentTarget = NoTarget;   // vừa lên bờ: gửi lại đích cho NavMeshAgent
+            _bathHeld = held;
             UpdatePerch();
 
-            if (_brain.IsMoving)
+            if (held) { }   // view đang đặt thân bé
+            else if (_brain.IsMoving)
             {
                 _agent.isStopped = false;
                 float baseSpeed = _brain.Activity == PetActivity.Led ? _cfg.LeadSpeed : (_brain.Run ? _cfg.RunSpeed : _cfg.WalkSpeed);
@@ -239,7 +270,7 @@ namespace PawFit.Garden.View
                     _avatar.PlayEat();
                     Sfx.PlayVaried(SoundId.Munch, 0.55f);
                 }
-                else if (_brain.Activity == PetActivity.Bathing)
+                else if (_brain.Activity == PetActivity.Bathing && !held)   // vườn phẳng cũ / chưa tới bãi tắm: rũ nước tại chỗ
                 {
                     _avatar.PlayBathe();
                     Sfx.Play(SoundId.Splash, 0.6f);
@@ -260,8 +291,8 @@ namespace PawFit.Garden.View
                 _avatar.SetGrowth(look);
                 _fx.SetAura(look.Ultimate);
             }
-            float v = _agent.velocity.magnitude;
-            Footsteps(dt, v);
+            float v = held ? _bath.Speed : _agent.velocity.magnitude;
+            Footsteps(dt, held ? 0f : v);   // dưới nước: tiếng bì bõm do PondBathView phát
             _avatar.SetMoveSpeed(v);
             _avatar.SetPose(_brain.Activity == PetActivity.Sleeping ? AvatarPose.Sleep
                             : v > 2.4f ? AvatarPose.Run : v > 0.15f ? AvatarPose.Walk : AvatarPose.Idle);
@@ -306,7 +337,11 @@ namespace PawFit.Garden.View
             if (_expr == null) return;
             ExpressionCue cue = _expr.Update(dt);
             PetExpression e = _expr.Current;
-            _avatar.SetLook(new AvatarLook { EyeOpen = e.EyeOpen, Dirt = e.Dirt, Droop = e.Droop, Sick = e.Sickness });
+            _avatar.SetLook(new AvatarLook
+            {
+                EyeOpen = e.EyeOpen, Dirt = e.Dirt, Droop = e.Droop, Sick = e.Sickness,
+                Wet = _bath != null ? _bath.Wet : 0f, WetLine = _bath != null ? _bath.WetLine : 0f,   // lông ướt sau khi tắm hồ
+            });
             if (e.LookAtFood)
             {
                 _avatar.LookAt(_foodPoint);
@@ -365,7 +400,8 @@ namespace PawFit.Garden.View
                 _activityT = 0f;
                 Sfx.PlayVaried(SoundId.HitLight, 0.3f);
             }
-            Sfx.Loop(LoopId.Bath, a == PetActivity.Bathing, 0.45f);
+            // tắm hồ thật: sủi nước chỉ lúc ở dưới nước (lên bờ chải lông thì tắt); kiểu cũ: suốt lúc tắm
+            Sfx.Loop(LoopId.Bath, _bath != null && _bath.Handling ? _bath.InWater : a == PetActivity.Bathing, 0.45f);
             Sfx.Loop(LoopId.Sleep, a == PetActivity.Sleeping, 0.32f);
         }
 
@@ -392,6 +428,7 @@ namespace PawFit.Garden.View
 
         private void FaceTowards(Vector3 point)
         {
+            if (_bathHeld) return;   // dưới hồ: PondBathView tự quay bé
             Vector3 d = point - transform.position;
             d.y = 0f;
             if (d.sqrMagnitude < 0.01f) return;

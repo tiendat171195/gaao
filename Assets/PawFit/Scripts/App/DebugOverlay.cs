@@ -106,6 +106,7 @@ namespace PawFit.App
             DrawTime();
             DrawAvatar();
             DrawSpecies();
+            DrawGarden3D();
             GUILayout.EndScrollView();
             GUILayout.EndArea();
         }
@@ -639,6 +640,91 @@ namespace PawFit.App
         }
 
         private static int _habitTry;
+
+        /// <summary>
+        /// Phase 21: vườn 3D (địa hình, hồ sâu, model ngoài cho cảnh vật) + tắm hồ thật theo loài.
+        /// Công tắc vườn lưu lại, mở app lần sau mới dựng lại vườn (vườn chỉ dựng 1 lần lúc vào game).
+        /// </summary>
+        private void DrawGarden3D()
+        {
+            GUILayout.Label("Vườn 3D + tắm hồ", _title);
+            GardenScene g = SceneFlow.Garden;
+            GardenTerrain t = GardenGround.Terrain;
+            GUILayout.Label(t != null
+                ? $"Địa hình 3D: hồ sâu {t.Pond.MaxDepth:0.0} m, mặt nước {t.WaterLevel:0.00} m, sân sau cao {GardenTerrain.TerraceHeight:0.0} m"
+                : "Đang dùng vườn khối cũ (mặt đất phẳng, tắm tại chỗ)", _small);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(SceneryModels.Enabled ? "Model ngoài cảnh: BẬT" : "Model ngoài cảnh: TẮT", _button))
+            {
+                SceneryModels.Enabled = !SceneryModels.Enabled;
+                SceneryModels.ClearCache();
+                GardenDevPrefs.Save();
+                GardenUi.Toast("Đã lưu · đóng hẳn app (hoặc dừng Play) rồi mở lại để dựng lại vườn", 3f);
+            }
+            if (GUILayout.Button(GardenBuilder.Legacy ? "Vườn khối cũ: BẬT" : "Vườn khối cũ: TẮT", _button))
+            {
+                GardenBuilder.Legacy = !GardenBuilder.Legacy;
+                GardenDevPrefs.Save();
+                GardenUi.Toast("Đã lưu · đóng hẳn app (hoặc dừng Play) rồi mở lại để dựng lại vườn", 3f);
+            }
+            GUILayout.EndHorizontal();
+            if (t != null) DrawSceneryModels();
+
+            PetController pc = g != null ? g.Pet : null;
+            var pets = S.Get<PetService>();
+            if (pc == null || pc.Bath == null || !pets.HasPet) return;
+            PondBathView bath = pc.Bath;
+            PetData p = pets.Current;
+            var species = (Species)p.Dna.Species;
+            GUILayout.Label($"Kiểu tắm của {SpeciesCatalog.Get(species).Name}: {BathName(BathRules.StyleOf(species))}" +
+                            $" · lông ướt {bath.Wet * 100f:0}% (tới {bath.WetLine:0.00} m)" + (bath.Controls ? " · đang ở dưới hồ" : ""), _small);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Ra hồ tắm", _button) && !pc.GoToZone(ZoneType.Pond)) GardenUi.Toast("Bé đang ngủ · gọi bé dậy trước");
+            if (GUILayout.Button("Loài tiếp + tắm", _button))   // thử lần lượt 12 kiểu tắm theo loài
+            {
+                SetSpecies(p, ((int)species + 1) % SpeciesCatalog.All.Length, 0);
+                if (SceneFlow.Garden?.Pet != null && !SceneFlow.Garden.Pet.GoToZone(ZoneType.Pond)) GardenUi.Toast("Bé đang ngủ · gọi bé dậy trước");
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Ướt sũng", _button)) bath.WetForDebug(0.45f);
+            if (GUILayout.Button("Lau khô", _button)) bath.TowelDry();
+            GUILayout.EndHorizontal();
+        }
+
+        /// <summary>Soát model cảnh vật ngoài của lần dựng vườn này: cỡ đo được, số tam giác, lệch gì (Phase 21.6, Docs/GARDEN_SPEC.md).</summary>
+        private void DrawSceneryModels()
+        {
+            var reps = SceneryModels.Reports;
+            if (reps.Count == 0)
+            {
+                GUILayout.Label("Model ngoài: chưa có (đặt FBX vào Resources/Garden/Models/<Tên ô>, xem Docs/GARDEN_SPEC.md)", _small);
+                return;
+            }
+            int bad = 0;
+            foreach (SceneryModelReport r in reps)
+                if (!r.Ok) bad++;
+            GUILayout.Label($"Model ngoài: {reps.Count} file · " + (bad == 0 ? "đều đạt" : bad + " file cần sửa (chi tiết trong Console)"), _small);
+            for (int i = 0; i < reps.Count && i < 10; i++)
+            {
+                SceneryModelReport r = reps[i];
+                Vector3 sz = r.Size;
+                GUILayout.Label((r.Ok ? "✓ " : "! ") + r.File + $": {sz.x:0.00} × {sz.y:0.00} × {sz.z:0.00} m, {r.Tris:N0} tam giác — " + r.Verdict, _small);
+            }
+            if (reps.Count > 10) GUILayout.Label($"… và {reps.Count - 10} file nữa (xem Console)", _small);
+        }
+
+        private static string BathName(BathStyle s)
+        {
+            switch (s)
+            {
+                case BathStyle.Dip: return "nhúng chân rồi lên (sợ ướt)";
+                case BathStyle.Splash: return "đứng chỗ nông xòe cánh té nước";
+                case BathStyle.Swim: return "bơi 1 vòng chỗ sâu, ló đầu";
+                case BathStyle.Soak: return "ngâm mình sâu, phun nước lên trời";
+                default: return "lội ngập bụng, nhảy té nước";
+            }
+        }
 
         private static void SetSpecies(PetData p, int species, int variant)
         {

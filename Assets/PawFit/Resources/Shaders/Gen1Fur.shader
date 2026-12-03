@@ -16,6 +16,8 @@ Shader "PawFit/Gen1Fur"
         _Dirt ("Dirt", Range(0, 1)) = 0
         _Pale ("Sick pale", Range(0, 1)) = 0
         _DirtColor ("Dirt color", Color) = (0.36, 0.28, 0.2, 1)
+        _Wet ("Wet", Range(0, 1)) = 0
+        _WetLine ("Wet line (world Y)", Float) = -1000
         _Fuzz ("Fuzz rim", Range(0, 1)) = 1
         _Wrap ("Wrap lighting", Range(0, 1)) = 0.5
         _Gloss ("Gloss", Range(0, 1)) = 0.06
@@ -42,6 +44,8 @@ Shader "PawFit/Gen1Fur"
             half _DorsalAmount;
             half _Dirt;
             half _Pale;
+            half _Wet;
+            float _WetLine;
             half _Fuzz;
             half _Wrap;
             half _Gloss;
@@ -113,6 +117,11 @@ Shader "PawFit/Gen1Fur"
                 half lum = dot(albedo, half3(0.3, 0.59, 0.11));
                 albedo = lerp(albedo, lum * half3(0.9, 1.0, 0.92) + 0.06, _Pale * 0.6);
 
+                // ướt (Phase 21.5): phần thân dưới mực ướt (_WetLine, độ cao thế giới) sẫm màu + đậm màu, lông xẹp (bớt viền lông tơ),
+                // bóng nước; mép mực ướt mềm ~5 cm. Lông khô dần thì _Wet giảm về 0.
+                half wet = _Wet * saturate((_WetLine - (float)i.positionWS.y) * 20.0 + 0.5);
+                albedo = lerp(albedo, pow(max(albedo, half3(0.0, 0.0, 0.0)), half3(1.5, 1.5, 1.5)) * 0.8, wet);
+
                 float3 N = normalize(i.normalWS);
                 float3 V = GetWorldSpaceNormalizeViewDir(i.positionWS);
                 Light light = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
@@ -125,11 +134,12 @@ Shader "PawFit/Gen1Fur"
 
                 // viền sáng giả lông tơ (càng nhìn xiên càng sáng)
                 half fres = pow(1.0 - saturate(dot(N, V)), 3.0);
-                half3 fuzz = fres * _Fuzz * lerp(albedo, half3(1.0, 1.0, 1.0), 0.45)
+                half3 fuzz = fres * _Fuzz * (1.0 - 0.8 * wet) * lerp(albedo, half3(1.0, 1.0, 1.0), 0.45)
                              * (SampleSH(N) * 0.8 + light.color * (0.35 * atten));
 
                 half3 H = SafeNormalize(light.direction + V);
                 half spec = pow(saturate(dot(N, H)), 24.0) * _Gloss * atten;
+                spec += pow(saturate(dot(N, H)), 60.0) * wet * 0.8 * atten;   // lông ướt bóng nước
 
                 half3 color = diffuse + ambient + fuzz + spec * light.color + _Emission.rgb;
                 color = MixFog(color, i.fogFactor);

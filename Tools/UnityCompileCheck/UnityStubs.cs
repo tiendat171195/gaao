@@ -182,6 +182,8 @@ namespace UnityEngine
         public static Vector3 Lerp(Vector3 a, Vector3 b, float t) => a;
         public static Vector3 MoveTowards(Vector3 current, Vector3 target, float maxDistanceDelta) => target;
         public static Vector3 Scale(Vector3 a, Vector3 b) => a;
+        public static Vector3 Min(Vector3 lhs, Vector3 rhs) => lhs;
+        public static Vector3 Max(Vector3 lhs, Vector3 rhs) => lhs;
         public static float Distance(Vector3 a, Vector3 b) => 0f;
         public static float Dot(Vector3 lhs, Vector3 rhs) => 0f;
         public static Vector3 Cross(Vector3 lhs, Vector3 rhs) => lhs;
@@ -299,6 +301,7 @@ namespace UnityEngine
 
     public sealed class Mesh : Object
     {
+        public bool isReadable => true;
         public Bounds bounds { get; set; }
         public void MarkDynamic() { }
         public void Clear() { }
@@ -309,7 +312,9 @@ namespace UnityEngine
         public void SetColors(List<Color> inColors) { }
         public void SetUVs(int channel, List<Vector2> uvs) { }
         public void SetUVs(int channel, List<Vector4> uvs) { }
+        public void GetUVs(int channel, List<Vector2> uvs) { }
         public int subMeshCount { get; set; }
+        public uint GetIndexCount(int submesh) => 0;
         public void SetTriangles(List<int> triangles, int submesh) { }
         public BoneWeight[] boneWeights { get; set; }
         public Matrix4x4[] bindposes { get; set; }
@@ -367,6 +372,15 @@ namespace UnityEngine
     public class MeshRenderer : Renderer { }
     public sealed class MeshFilter : Component { public Mesh sharedMesh { get; set; } }
 
+    public struct LOD { public float screenRelativeTransitionHeight; public float fadeTransitionWidth; public Renderer[] renderers; }
+    public class LODGroup : Component { public LOD[] GetLODs() => new LOD[0]; }
+
+    public sealed class StaticBatchingUtility
+    {
+        public static void Combine(GameObject staticBatchRoot) { }
+        public static void Combine(GameObject[] gos, GameObject staticBatchRoot) { }
+    }
+
     public enum RenderMode { ScreenSpaceOverlay, ScreenSpaceCamera, WorldSpace }
 
     public sealed class Canvas : Behaviour
@@ -397,6 +411,13 @@ namespace UnityEngine
     public sealed class TextAsset : Object { public string text => ""; }
 
     public static class JsonUtility { public static T FromJson<T>(string json) => default; }
+
+    public static class PlayerPrefs
+    {
+        public static int GetInt(string key, int defaultValue) => defaultValue;
+        public static void SetInt(string key, int value) { }
+        public static void Save() { }
+    }
 
     public static class Random
     {
@@ -919,7 +940,11 @@ namespace UnityEngine.AI
         public bool isStopped { get; set; }
         public bool isOnNavMesh => true;
         public Vector3 velocity => default;
+        public Vector3 nextPosition { get; set; }
+        public bool updatePosition { get; set; }
+        public bool updateRotation { get; set; }
         public bool SetDestination(Vector3 target) => true;
+        public bool Warp(Vector3 newPosition) => true;
         public void ResetPath() { }
     }
 

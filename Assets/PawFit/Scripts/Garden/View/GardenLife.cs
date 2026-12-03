@@ -78,7 +78,8 @@ namespace PawFit.Garden.View
             {
                 if (e.Result != CareResult.Ok) return;
                 if (e.Kind == CareKind.Feed) Say(ChatterCue.Fed, 0.55f, 1.2f);
-                else if (e.Kind == CareKind.Bathe) Say(ChatterCue.Bathed, 0.8f, 1.5f);
+                // tắm hồ thật (Phase 21.5): lúc ngâm bé đã nói câu theo kiểu tắm → câu "thơm tho" để sau khi lên bờ lắc mình
+                else if (e.Kind == CareKind.Bathe) Say(ChatterCue.Bathed, 0.8f, GardenGround.Terrain != null ? 7.4f : 1.5f);
             }));
             _subs.Add(bus.Subscribe<FruitEaten>(e => Say(ChatterCue.Fed, 0.5f, 1.2f)));
             _subs.Add(bus.Subscribe<DishEaten>(e => Say(ChatterCue.Fed, 0.9f, 1.2f)));

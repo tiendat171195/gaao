@@ -1,0 +1,288 @@
+# PawFit — Chuẩn model cảnh vật vườn (Phase 21)
+
+Vườn Phase 21 do code dựng hết: địa hình cao thấp, hồ sâu, suối, cây, bụi, đá, hoa, rào, nhà. Mỗi món cảnh vật thuộc **1 trong 26 ô** (bảng §2).
+Bạn làm model đẹp hơn cho ô nào (tool AI gen 3D hoặc tự dựng) thì **thả 1 file FBX đúng tên ô** vào `Assets/PawFit/Resources/Garden/Models/`.
+Game tự dùng model đó **ở mọi chỗ ô đó xuất hiện** (ví dụ 213 cây thông xa), tự đặt lên mặt đất, xoay, co giãn, gộp lô vẽ. Không phải sửa code,
+không phải đặt tay trong cảnh. Ô nào chưa có file thì game dùng bản dựng bằng code như hiện giờ.
+
+Ảnh tham chiếu 26 khuôn (cỡ chuẩn, gốc, trục, mốc): [`Docs/art/16_phase21_khuon_canh_vat.jpg`](art/16_phase21_khuon_canh_vat.jpg).
+File khuôn FBX (đúng lưới bản code, mở bằng Blender hoặc kéo vào tool để so cỡ): `Tools/Blender/garden_templates/<Tên ô>.fbx`.
+
+---
+
+## 0. Làm nhanh 5 bước
+
+1. **Chọn ô** trong bảng §2, ví dụ `Tree_Oak`. Xem khuôn trong ảnh tham chiếu và file `Tools/Blender/garden_templates/Tree_Oak.fbx`.
+2. **Gen model** bằng tool AI (câu lệnh mẫu §6) hoặc tự dựng. Xuất **GLB** (kèm texture) hoặc FBX / OBJ.
+3. **Đưa về chuẩn** bằng 1 lệnh Blender (tự dựng đứng, co về cỡ chuẩn, đặt gốc, giảm tam giác, đặt mốc, nhúng texture):
+
+   ```bash
+   blender -b --factory-startup -P Tools/Blender/garden_slots.py -- fit cay_soi.glb Tree_Oak out/Tree_Oak.fbx Tools/Blender/garden_templates/slots.json
+   ```
+
+4. **Chép** `out/Tree_Oak.fbx` vào `Assets/PawFit/Resources/Garden/Models/`. Trong Unity chọn file ▸ Inspector ▸ tab **Model**:
+   Scale Factor `1`, Convert Units ✓, **Bake Axis Conversion ✓**, **Read/Write ✓** ▸ Apply (§4). Muốn nhiều kiểu: thêm `Tree_Oak_2.fbx` … `Tree_Oak_4.fbx`.
+5. **Chạy game** ▸ DEV ▸ mục **"Vườn 3D + tắm hồ"**: dòng `Model ngoài: 1 file · đều đạt`, mỗi file 1 dòng ✓ / ! kèm lời khuyên.
+   Console có `[PawFit] Cảnh vật dùng model ngoài Garden/Models/Tree_Oak`.
+
+---
+
+## 1. Quy ước chung (bắt buộc)
+
+| Mục | Quy ước |
+|---|---|
+| Đơn vị | **mét** (1 unit = 1 m). Lệnh `fit` tự co về cỡ chuẩn nên file gốc sai đơn vị (cm, inch) cũng được |
+| Trục | Unity: **+Y lên**. Gốc (0, 0, 0) của file = **điểm chạm đất** của món: chân thân cây / chân cột / gốc khóm hoa / tâm đáy hòn đá |
+| 1 file = 1 món | Không kèm mặt đất, đế, bóng đổ vẽ sẵn, đèn, camera, xương. Nhiều lưới trong 1 file thì được (game gộp) |
+| Collider | **Không cần.** Game xóa collider có sẵn và tự đặt vật cản theo cỡ chuẩn (để NavMesh, đường đi của bé không đổi) |
+| Xoay | Game **xoay ngẫu nhiên quanh trục đứng** mọi món (trừ nhà, cột rào, thanh rào) → mọi phía phải đẹp, không có "mặt sau" bị lẹm |
+| Co giãn | Làm **đúng cỡ chuẩn** ở cột "Cỡ chuẩn" (lúc Scale = 1). Game co giãn đều 3 trục theo cột "Game co giãn theo" (§2) |
+| Tam giác | ≤ cột "Ngân sách". Game vẫn nhận tới **1,5 lần** nhưng báo `!`. Có LOD (lưới tên `_LOD0`, `_LOD1`…) thì chỉ LOD0 bị tính |
+| Vật liệu | Model AI / tự làm: vật liệu thường (Unity URP tự đổi sang URP Lit khi nhập). Màu albedo **không vẽ sẵn bóng / ánh nắng** (game chiếu sáng theo giờ ngày / đêm) |
+| Texture | ≤ 1024² cho cây, nhà; ≤ 512² cho bụi, đá, cột; ≤ 256² cho hoa, nấm, lá súng. Gộp chung 1 ảnh (atlas) cho cả món càng tốt |
+| Kiểu phụ | `<Tên ô>_2`, `_3`, `_4` (tối đa 4 kiểu / ô). Phải có file chính `<Tên ô>` thì kiểu phụ mới được đọc. Game chọn kiểu theo hạt giống từng món (cố định, không đổi mỗi lần mở) |
+| Bóng | Món nhỏ sát đất (hoa, nấm, lau, lá súng, đá lát) game tự **tắt đổ bóng** cho nhẹ máy |
+
+**Game tự sửa giúp** (nhưng vẫn ghi trong bảng DEV để bạn biết):
+
+- **Gốc lệch**: đáy không chạm đất (tool hay xuất gốc ở giữa khối), file xuất lệch hẳn sang 1 bên → game dời cho khớp món chuẩn.
+  Cây / bụi / hoa / cột: gốc phải nằm trong khối model (chân thân). Tán vươn lệch hẳn sang 1 bên là bình thường, game **không** kéo thân đi.
+- **Cỡ lệch** trong khoảng 0,5–2 lần (bề cao 0,4–2,5 lần): dùng luôn, ghi "to / nhỏ hơn chuẩn". Lệch hơn (thường do sai đơn vị ×100, ×0,01)
+  → vẫn đặt nhưng báo `!` đỏ + lời khuyên "kiểm tra đơn vị mét / Scale Factor".
+- **Thanh rào** dài / ngắn: game giãn trục X cho vừa đúng khoảng 2 cột. Thanh rào chạy dọc Z (xoay sai 90°) → báo `!` (lệnh `fit` tự xoay).
+- Đá đặt đáy ở y = 0 (chưa chìm): game tự dìm xuống như đá chuẩn (~40% bề cao dưới đất).
+
+### 1.1. Bảng trục
+
+| | Lên | Mặt trước nhà / hướng thanh rào chạy | Sang ngang còn lại |
+|---|---|---|---|
+| Unity (game) | +Y | **+X** | +Z |
+| Blender | +Z | **−X** | −Y |
+| glTF / tool AI (Front view) | +Y | (mặt trước file = +Z) → lệnh `fit` tự xoay cho nhà | +X |
+
+Unity → Blender: (x, y, z) → (−x, −z, y), giống các script Phase 19–21. Trong ảnh tham chiếu: mũi tên **đỏ = +X Unity**, xanh lá = lên, xanh dương = +Z Unity,
+chấm trắng = gốc file, chấm vàng = chỗ chim đậu, chấm hồng = mốc nhà.
+
+---
+
+## 2. 26 ô cảnh vật
+
+Cỡ chuẩn = khung bao của khuôn lúc Scale = 1 (rộng X × cao Y × sâu Z). "Trong vườn" = số món của ô trong bố trí mặc định.
+
+| Ô (tên file) | Món | Trong vườn | Cỡ chuẩn R × C × S (m) | Đáy (y) | Game co giãn theo | Tam giác bản code | Ngân sách |
+|---|---|---|---|---|---|---|---|
+| `Tree_Oak` | Cây sồi | 8 | 3,49 × 4,63 × 3,88 | −0,02 | hệ số cỡ cây theo chỗ đặt (0,72–1,10 lần) | 2.785 | ≤ 5.000 |
+| `Tree_Apple` | Cây táo (có quả) | 2 | 2,94 × 3,26 × 2,46 | −0,01 | hệ số cỡ cây (0,90–0,95 lần) | 6.229 | ≤ 6.500 |
+| `Tree_Birch` | Cây bạch dương | 4 | 2,25 × 4,45 × 1,91 | 0 | hệ số cỡ cây (0,85–1,00 lần) | 2.139 | ≤ 4.000 |
+| `Tree_Pine` | Cây thông | 9 | 3,58 × 4,22 × 3,48 | 0 | hệ số cỡ cây (0,75–1,22 lần) | 1.516 | ≤ 4.000 |
+| `Tree_Cherry` | Cây anh đào | 1 | 3,61 × 3,69 × 4,00 | −0,04 | hệ số cỡ cây (1,10 lần) | 2.785 | ≤ 5.000 |
+| `Tree_Willow` | Cây liễu rủ | 1 | 2,63 × 3,72 × 2,72 | −0,02 | hệ số cỡ cây (1,00 lần) | 1.888 | ≤ 5.000 |
+| `FarTree_Broadleaf` | Cây xa lá rộng (rừng ngoài rào) | 47 | 2,86 × 4,93 × 2,90 | 0 | hệ số cỡ cây (1,10–1,89 lần) | 330 | ≤ 400 |
+| `FarTree_Pine` | Thông xa (rừng ngoài rào) | 213 | 2,38 × 6,05 × 2,44 | 0 | hệ số cỡ cây (1,10–1,90 lần) | 94 | ≤ 150 |
+| `Bush_Round` | Bụi lá tròn | 43 | 1,03 × 0,95 × 0,99 | −0,08 | bán kính bụi (0,76–1,87 lần) | 106 | ≤ 400 |
+| `Bush_Flower` | Bụi hoa cẩm tú cầu | 14 | 1,02 × 0,96 × 0,94 | −0,10 | bán kính bụi (0,76–1,86 lần) | 122 | ≤ 500 |
+| `Rock_Small` | Đá nhỏ (cuội) | 16 | 0,24 × 0,12 × 0,20 | −0,05 | cỡ hòn đá (0,75–1,14 lần) | 80 | ≤ 150 |
+| `Rock_Medium` | Đá vừa | 35 | 0,53 × 0,21 × 0,40 | −0,09 | cỡ hòn đá (0,59–1,24 lần) | 320 | ≤ 400 |
+| `Rock_Large` | Đá lớn (chìm 1 phần dưới đất) | 35 | 0,83 × 0,77 × 0,81 | −0,33 | cỡ hòn đá (0,75–1,59 lần) | 320 | ≤ 600 |
+| `Stone_Step` | Phiến đá lát lối mòn | 78 | 0,37 × 0,05 × 0,30 | −0,01 | cỡ phiến đá (0,84–1,11 lần) | 80 | ≤ 100 |
+| `Flower_Daisy` | Hoa cúc trắng | 37 | 0,09 × 0,19 × 0,09 | 0 | hệ số cỡ khóm (0,81–1,25 lần) | 51 | ≤ 120 |
+| `Flower_Poppy` | Hoa anh túc đỏ | 28 | 0,11 × 0,37 × 0,08 | 0 | hệ số cỡ khóm (1,00–1,28 lần) | 37 | ≤ 120 |
+| `Flower_Bluebell` | Hoa chuông xanh | 75 | 0,08 × 0,25 × 0,08 | 0 | hệ số cỡ khóm (0,86–1,29 lần) | 99 | ≤ 150 |
+| `Flower_Lavender` | Oải hương | 54 | 0,06 × 0,31 × 0,07 | 0 | hệ số cỡ khóm (0,86–1,30 lần) | 15 | ≤ 120 |
+| `Flower_Buttercup` | Hoa mao lương vàng | 54 | 0,07 × 0,20 × 0,05 | 0 | hệ số cỡ khóm (0,80–1,27 lần) | 39 | ≤ 120 |
+| `Plant_Reeds` | Khóm lau sậy bờ hồ | 7 | 0,38 × 0,98 × 0,34 | 0 | hệ số cỡ khóm (0,81–1,07 lần) | 138 | ≤ 300 |
+| `Plant_LilyPad` | Lá súng (nổi trên mặt nước) | 13 | 0,40 × 0,00 × 0,40 | 0 | cỡ lá (0,81–1,30 lần) | 14 | ≤ 80 |
+| `Plant_Mushroom` | Cụm nấm nhỏ | 19 | 0,10 × 0,09 × 0,09 | 0 | hệ số cỡ cụm (0,84–1,18 lần) | 108 | ≤ 150 |
+| `Fence_Post` | Cột rào gỗ | 47 | 0,12 × 1,04 × 0,12 | −0,12 | không co giãn | 28 | ≤ 60 |
+| `Fence_GatePost` | Cột cổng có đèn lồng (lối Thám hiểm) | 2 | 0,28 × 1,93 × 0,28 | −0,08 | không co giãn | 240 | ≤ 600 |
+| `Fence_Rails` | Đoạn thanh rào giữa 2 cột | 48 | 2,06 × 0,42 × 0,03 | +0,27 | giãn dọc X cho vừa 2 cột, nghiêng theo dốc | 24 | ≤ 60 |
+| `House_FoodHut` | Nhà gỗ (khu chòi ăn) | 1 | 3,11 × 3,33 × 2,73 | −0,12 | không co giãn | 2.512 | ≤ 6.000 |
+
+Bảng này in lại được (khi đổi bố trí vườn): `dotnet run --project Tools/GardenPreview -c Release -- --slots out/garden_slots` → `out/garden_slots/slots.md`.
+
+### 2.1. Luật riêng từng nhóm
+
+**Cây trong vườn (`Tree_*`)**
+- Gốc = **chân thân** ở (0, 0, 0). Tán có thể lệch như cây thật (khuôn sồi, anh đào đều lệch).
+- **Chỗ chim đậu**: Empty tên `Perch_1`, `Perch_2`… (con của lưới) trên mặt ngoài tán, cao khoảng **1–3,6 m**. Có thì game dùng cho bé loài chim
+  đậu cành; không có thì lệnh `fit` tự đặt 3 chỗ, file không qua `fit` thì game giữ chỗ đậu của cây bản code.
+- Mèo / hổ cào gốc, rắn nằm bóng mát ăn theo **gốc + cao + tán** đo từ model → thân cây nên rõ ràng ở 0,5 m dưới cùng.
+- Cây táo nên có quả (đỏ) nhìn rõ từ camera vườn (nhìn chéo xuống ~50°, cách 12,5 m).
+
+**Rừng xa (`FarTree_*`)**: chỉ thấy từ xa sau sương → **càng ít tam giác càng tốt** (≤ 400 / ≤ 150), không cần lá thủng (alpha), 1 vật liệu, texture ≤ 256².
+
+**Bụi (`Bush_*`)**: khối tròn đầy, đáy hơi chìm (−0,08 / −0,10 m) cho khỏi hở chân. Bụi hoa: hoa to rõ, game tô thêm màu cẩm tú cầu theo từng bụi chỉ với bản code.
+
+**Đá (`Rock_*`, `Stone_Step`)**: gốc = tâm đáy. Đá chìm khoảng 40% bề cao dưới đất (để đáy ở 0 cũng được — game / `fit` tự dìm).
+Phiến đá lát: dẹt, mặt trên phẳng (bé đi qua), cao ≤ 5 cm trên đất.
+
+**Hoa (`Flower_*`)**: 1 khóm nhỏ (1–3 bông + lá), gốc ở chân. Rất nhiều bông trên màn hình → giữ đúng ngân sách.
+
+**Bờ hồ, mặt hồ**: lau sậy (`Plant_Reeds`) đứng mép nước, gốc ở chân khóm. Lá súng (`Plant_LilyPad`) **phẳng** (cao ~0), gốc ở tâm lá,
+game đặt đúng mặt nước (−0,22 m so với cỏ) — đừng làm thân chìm dưới nước.
+
+**Nấm (`Plant_Mushroom`)**: cụm 1–3 cây nấm ~10 cm, mọc dưới gốc cây.
+
+**Rào + cổng**
+- `Fence_Post`: cột đứng, **chôn 12 cm** (đáy −0,12), đỉnh 0,92 m. Đặt mỗi 2 m quanh vườn, không xoay.
+- `Fence_GatePost`: cột cổng cao ~1,85 m, đèn lồng trên đỉnh. Phần đèn dùng vật liệu **phát sáng** (emission) — bản code sáng lên ban đêm.
+- `Fence_Rails`: **2 thanh ngang** chạy dọc **+X Unity (−X Blender)** từ x = −0,03 tới x = 2,03 (lấn vào 2 cột), thanh dưới cách đất 0,27 m,
+  thanh trên tới 0,69 m, dày ~3 cm theo Z. Game giãn X cho vừa khoảng 2 cột thật và nghiêng theo dốc đất.
+
+**Nhà (`House_FoodHut`)**
+- **Cửa nhìn +X Unity (−X Blender)** (phía khay đồ ăn / giữa vườn). Không xoay, không co giãn → làm đúng cỡ.
+- Vật cản của nhà (bé không đi xuyên) là khối **2,5 × 2 × 2,3 m** quanh gốc → thân nhà nên nằm gọn trong khối đó (mái, hiên được chìa ra).
+- Mốc (Empty con của lưới): `Anchor_Lamp` = chỗ treo **đèn lồng ban đêm** (khuôn: (1,31; 1,52; −1,0) — sát tường trước, cao 1,5 m),
+  `Anchor_Door` = bậc cửa, `Anchor_Chimney` = đỉnh ống khói (khói bếp, chưa dùng). Thiếu mốc → `fit` tự đặt; file không qua `fit` thì game dùng mốc khuôn.
+
+---
+
+## 3. Không thay bằng model (code dựng, vì gắn với lối chơi)
+
+Địa hình (cỏ giữa vườn ~0 m, sân sau cao **0,7 m** hình chữ U, đồi nhỏ góc tưởng niệm +0,4 m, đồi núi ngoài rào tới ~18 m), **hồ tắm sâu 1,3 m**
+(tâm (6,55; 0,6), bán kính ~2,55 m, mặt nước thấp hơn cỏ 22 cm, bãi cát thoai thoải phía giữa vườn để bé lội xuống, bờ đá dốc phía sau),
+suối nhỏ đổ thác ~0,7 m xuống hồ, lối mòn, thảm cỏ, mặt nước, bầu trời / mây. NavMesh, chỗ tắm, chỗ đặt đồ đều tính từ các thứ này.
+
+Muốn đổi **vẻ ngoài** của chúng: thay ảnh (§5).
+
+---
+
+## 4. Nhập vào Unity
+
+1. Chép FBX (và texture nếu không nhúng) vào `Assets/PawFit/Resources/Garden/Models/`.
+2. Inspector ▸ **Model**: Scale Factor `1` · Convert Units ✓ · **Bake Axis Conversion ✓** · **Read/Write ✓** (để game gộp lô vẽ + đọc kênh phụ của khuôn) ·
+   Import Cameras / Lights ✗ · Mesh Compression Off · Normals: Import.
+3. **Rig**: Animation Type `None`. **Animation**: Import Animation ✗.
+4. **Materials**: giữ mặc định (URP đổi sang URP Lit). Lá có lỗ (alpha): Extract Materials ▸ vật liệu lá: Alpha Clipping ✓ (0,5), Render Face `Both`.
+5. GLB thì đưa qua lệnh `fit` (§7) để ra FBX — Unity không đọc GLB nếu chưa cài package glTFast.
+
+**Vật liệu đặc biệt của khuôn**: vật liệu tên `PawFit_Solid`, `PawFit_Foliage`, `PawFit_Grass`, `PawFit_Glow` được game **đổi sang vật liệu của vườn**
+(màu đỉnh, lá cắt alpha, lay theo gió, vân chi tiết, đèn sáng ban đêm). Dùng khi bạn sửa thẳng từ file khuôn (giữ màu đỉnh + UV): ví dụ đổi dáng cây
+khuôn nhưng vẫn lay gió. Model AI có texture riêng thì đặt tên vật liệu khác (không bắt đầu bằng `PawFit_`) — model đứng yên, không lay gió.
+
+Thả nguyên file khuôn `Tools/Blender/garden_templates/Tree_Oak.fbx` vào thư mục Models là cách thử nhanh đường ống: cây trông y như bản code.
+
+---
+
+## 5. Ảnh thay được (không cần model)
+
+Đặt PNG vào `Assets/PawFit/Resources/Garden/Textures/` (Texture Type `Default`, sRGB ✓, Generate Mip Maps ✓):
+
+| Tên file | Cỡ | Dùng cho | Kênh |
+|---|---|---|---|
+| `LeafAtlas.png` | 1024 × 512, 4 × 2 ô 256² | lá cây, cánh hoa, cụm cỏ (Wrap `Clamp`, Alpha Is Transparency ✓) | RGB = màu sáng (game nhân màu đỉnh), A = hình lá (cắt ở 0,45). Hàng dưới: lá rộng, lá kim, hoa anh đào, sợi liễu; hàng trên: cỏ, cỏ dại, cỏ ba lá, dương xỉ |
+| `GroundDetail.png` | 256² lặp liền (~1,6 m / lần lặp) | mặt đất, lối mòn, bờ hồ (Wrap `Repeat`) | R = vệt cỏ, G = hạt đất / cát, B = vết nứt + rêu, A = vân lớn |
+| `SurfaceDetail.png` | 256² lặp liền | gỗ, vỏ cây, đá, vải (Wrap `Repeat`) | R = vân mịn, G = thớ dọc, B = lốm đốm, A = vân gỗ |
+| `Cloud.png` | 128² | mây | A = hình mây |
+
+Mẫu hiện tại: `Tools/Blender/garden_templates/LeafAtlas.png` (ảnh lá đang dùng, mở ra vẽ đè cho đúng ô). Tắt "Model ngoài cảnh" ở DEV thì game bỏ qua cả ảnh ngoài.
+
+---
+
+## 6. Gen bằng tool AI
+
+Tool gen 3D (Meshy, Tripo, Rodin, Hunyuan3D…): chọn **Text / Image to 3D**, xuất **GLB kèm texture** (1024² là đủ), bật chế độ giảm lưới / low poly nếu có.
+Cùng 1 câu phong cách cho mọi món để cả vườn đồng bộ:
+
+```text
+game-ready 3D asset, stylized realistic, natural soft colors, clean readable silhouette, PBR textures,
+no baked lighting, no shadows painted on, single object, no ground plane, centered, white background
+```
+
+Thêm phần mô tả món (tiếng Anh cho tool hiểu tốt nhất):
+
+| Ô | Gợi ý mô tả |
+|---|---|
+| `Tree_Oak` | `a single broad oak tree, thick gnarled trunk, wide rounded canopy of leaf clusters, full on all sides` |
+| `Tree_Apple` | `a small apple tree with red apples visible in the canopy, short trunk` |
+| `Tree_Birch` | `a slender white birch tree with black bark marks, light airy canopy` |
+| `Tree_Pine` | `a lush pine tree, layered conical branches, straight brown trunk` |
+| `Tree_Cherry` | `a cherry blossom tree, pink blossoms, curved dark trunk, wide canopy` |
+| `Tree_Willow` | `a weeping willow tree, long hanging leafy strands down to the ground` |
+| `FarTree_*` | `very low poly distant tree, simple shape, single material` (+ `broadleaf` / `pine`) |
+| `Bush_Round` / `Bush_Flower` | `a round leafy garden shrub` / `a hydrangea bush with big blue-pink flower clusters` |
+| `Rock_*`, `Stone_Step` | `a natural mossy grey boulder` / `a smooth flat stepping stone slab` |
+| `Flower_*` | `a small clump of white daisies` (đổi: red poppies, bluebells, lavender, yellow buttercups) |
+| `Plant_Reeds` / `Plant_LilyPad` / `Plant_Mushroom` | `a clump of cattail reeds` / `a single flat lily pad leaf with a notch` / `a cluster of three small red-cap mushrooms` |
+| `Fence_*` | `a rustic wooden fence post` / `a wooden gate post with a hanging lantern on top` / `two horizontal wooden fence rails, 2 meters long` |
+| `House_FoodHut` | `a cozy small wooden cottage with a tiled roof, front door, small window, chimney` |
+
+Mẹo: món nhiều mặt (cây, bụi, đá) xoay đủ 4 phía trong tool trước khi tải, chỗ lẹm / thủng thì gen lại; nhà nên gen từ ảnh chính diện thấy rõ cửa.
+
+---
+
+## 7. Lệnh Blender (Tools/Blender/garden_slots.py)
+
+Cần Blender 4.x (đã chạy 4.0.2). Đứng ở gốc repo.
+
+**Đưa model về chuẩn ô** (GLB / glTF / FBX / OBJ):
+
+```bash
+blender -b --factory-startup -P Tools/Blender/garden_slots.py -- fit nha_ai.glb House_FoodHut out/House_FoodHut.fbx Tools/Blender/garden_templates/slots.json
+```
+
+Lệnh làm: bỏ xương / đèn / camera, gộp lưới, (tùy chọn) dựng đứng, xoay, co theo bề cao chuẩn (lá súng: theo bề ngang), đặt gốc
+(cây / bụi / hoa / cột: chân thân; thanh rào: đầu trái ở x = −0,03; còn lại: giữa khối), đặt đáy đúng đáy chuẩn (đá chìm, cột chôn), giảm tam giác
+xuống 95% ngân sách, tự đặt mốc thiếu (nhà: `Anchor_Lamp` / `Anchor_Door` / `Anchor_Chimney`; cây: `Perch_1..3`), xuất FBX **nhúng texture**.
+Mốc `Anchor_*` / `Perch*` có sẵn trong file được giữ nguyên.
+
+| Tùy chọn | Khi nào |
+|---|---|
+| `--front front\|back\|left\|right` | Mặt trước (cửa) của nhà khi xem file ở góc **Front** của tool. Nhà mặc định `front` (đa số tool AI) → tự xoay cho cửa nhìn +X |
+| `--turn <độ>` | Xoay thêm quanh trục đứng |
+| `--up z` | File dựng trục Z lên, nạp vào bị nằm (lệnh báo `CẢNH BÁO: … đang nằm`) |
+| `--no-decimate` | Không giảm tam giác |
+| `--keep-size` | Giữ nguyên cỡ file (đã làm đúng mét) |
+
+**Xuất model tự dựng trong Blender** (đặt theo bảng trục §1.1, chọn object cần xuất hoặc để trống = cả cảnh):
+
+```bash
+blender -b nha_go.blend -P Tools/Blender/garden_slots.py -- export House_FoodHut out/House_FoodHut.fbx Tools/Blender/garden_templates/slots.json
+```
+
+Thiết lập FBX script dùng (nếu bạn xuất tay từ menu File ▸ Export ▸ FBX): Forward **−Z**, Up **Y**, Apply Scalings **FBX All**, Apply Unit ✓,
+Apply Transform ✗, Object Types: Mesh + Empty, Vertex Colors **Linear**, Add Leaf Bones ✗, Bake Animation ✗, Path Mode **Copy** + Embed Textures ✓.
+
+**Dựng lại khuôn + ảnh tham chiếu** (sau khi đổi code cảnh vật):
+
+```bash
+dotnet run --project Tools/GardenPreview -c Release -- --slots out/garden_slots
+```
+
+```bash
+blender -b --factory-startup -P Tools/Blender/garden_slots.py -- templates out/garden_slots Tools/Blender/garden_templates out/garden_slots_png
+```
+
+```bash
+python3 Tools/Blender/garden_sheet.py out/garden_slots out/garden_slots_png Docs/art/16_phase21_khuon_canh_vat.jpg
+```
+
+Lệnh `templates` nạp lại từng FBX vừa xuất (như Unity đọc) và soát khung bao / tam giác / mốc / ảnh lá: dòng `TEMPLATES_OK 26 ô` là đạt.
+Tự kiểm lệnh `fit` bằng 3 model giả kiểu tool AI (cây ×37 tán lệch, nhà cửa nhìn ra trước, thanh rào theo cm sai trục) — `FIT_TEST_OK` là đạt:
+
+```bash
+blender -b --factory-startup -P Tools/Blender/garden_fit_test.py -- Tools/Blender/garden_templates/slots.json out/garden_fit_test
+```
+
+---
+
+## 8. Kiểm tra trong game
+
+- **DEV ▸ "Vườn 3D + tắm hồ"**: `Model ngoài cảnh: BẬT/TẮT` (so với bản code), `Vườn khối cũ: BẬT/TẮT`. Đổi xong game lưu lại — **đóng hẳn app
+  (hoặc dừng Play) rồi mở lại** để dựng lại vườn.
+- Dòng báo từng file: `✓ Tree_Oak: 3.49 × 4.63 × 3.88 m, 2,785 tam giác — đạt` hoặc `! …` kèm lý do + cách sửa
+  (lệch cỡ / sai đơn vị, nằm ngang, quá ngân sách, thanh rào sai trục, game đã tự chỉnh gốc, nên bật Read/Write).
+- Console: `[PawFit] Cảnh vật dùng model ngoài …`, `[PawFit] Dùng ảnh ngoài Garden/Textures/…`, và dòng tổng số ô model ngoài + số lưới gộp lô.
+- Logic không cần Unity: `dotnet test Tools/LogicTests --filter "FullyQualifiedName~SceneryTests"` (bố trí tất định, món nằm trên mặt đất,
+  vật cản không chắn lối / khu, cỡ khuôn khớp bảng ô, soát cỡ / gốc / thanh rào).
+
+---
+
+## 9. Tự kiểm trước khi thả file
+
+- [ ] Tên file đúng tên ô (phân biệt hoa thường), kiểu phụ `_2.._4` có file chính đi kèm.
+- [ ] Gốc ở chân món, +Y lên, đúng mét; nhà cửa nhìn +X; thanh rào chạy dọc X.
+- [ ] Không có mặt đất / đế / collider / đèn / camera trong file.
+- [ ] Tam giác ≤ ngân sách, texture đúng cỡ §1, albedo không vẽ sẵn bóng.
+- [ ] Cây có `Perch_*` (hoặc qua `fit`), nhà có `Anchor_Lamp` (hoặc qua `fit`).
+- [ ] Unity: Bake Axis Conversion ✓, Read/Write ✓, bảng DEV báo ✓.

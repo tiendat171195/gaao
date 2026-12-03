@@ -50,6 +50,38 @@ Render dãy tiến hóa (Baby → Child → Teen → 5 dạng Adult) ra `out/che
 blender -b --factory-startup --python Tools/Blender/check_kit.py -- --forms
 ```
 
+## Vườn 3D (Phase 21)
+
+Chuẩn đầy đủ: `Docs/GARDEN_SPEC.md`. Đứng ở gốc repo.
+
+Ảnh xem trước vườn từ đúng lưới game dựng (PLY + PNG do `Tools/GardenPreview` xuất):
+
+```bash
+dotnet run --project Tools/GardenPreview -c Release -- out/garden_preview
+blender -b -P Tools/Blender/garden_render.py -- out/garden_preview all out/garden_png
+```
+
+26 khuôn FBX ô cảnh vật (`garden_templates/`, đã có sẵn trong repo) + ảnh tham chiếu `Docs/art/16_phase21_khuon_canh_vat.jpg`.
+Dòng `TEMPLATES_OK 26 ô` là đạt (mỗi FBX được nạp lại và soát khung bao / tam giác / mốc / ảnh lá):
+
+```bash
+dotnet run --project Tools/GardenPreview -c Release -- --slots out/garden_slots
+blender -b --factory-startup -P Tools/Blender/garden_slots.py -- templates out/garden_slots Tools/Blender/garden_templates out/garden_slots_png
+python3 Tools/Blender/garden_sheet.py out/garden_slots out/garden_slots_png Docs/art/16_phase21_khuon_canh_vat.jpg
+```
+
+Đưa model của tool AI (GLB / FBX / OBJ) về đúng chuẩn 1 ô — co về cỡ, đặt gốc, xoay cửa nhà, giảm tam giác, đặt mốc, nhúng texture:
+
+```bash
+blender -b --factory-startup -P Tools/Blender/garden_slots.py -- fit cay_soi.glb Tree_Oak out/Tree_Oak.fbx Tools/Blender/garden_templates/slots.json
+```
+
+Tự kiểm lệnh `fit` bằng 3 model giả kiểu tool AI (`FIT_TEST_OK` là đạt):
+
+```bash
+blender -b --factory-startup -P Tools/Blender/garden_fit_test.py -- Tools/Blender/garden_templates/slots.json out/garden_fit_test
+```
+
 ## Các file
 
 | File | Việc |
@@ -59,6 +91,12 @@ blender -b --factory-startup --python Tools/Blender/check_kit.py -- --forms
 | `export_kit.py` | Xuất FBX cho Unity: xương + thân LOD0 / LOD1 + mọi kiểu bộ phận + file mốc neo JSON |
 | `check_kit.py` | Kiểm tra FBX đã xuất (khung bao, đuôi, ảnh xem trước) |
 | `make_sheet.py` | Gắn chữ lên ảnh demo |
+| `species_kit.py` | Phase 19–20: dựng thú từ bản vẽ kỹ thuật (JSON của `Tools/SpeciesPreview`), ảnh xem trước + FBX khuôn (`species_templates/`) |
+| `garden_render.py` | Phase 21: ảnh xem trước vườn từ lưới game (địa hình, hồ, cảnh vật) |
+| `garden_slots.py` | Phase 21: khuôn FBX 26 ô cảnh vật (`templates`), đưa model ngoài về chuẩn ô (`fit`), xuất model tự dựng (`export`) |
+| `garden_sheet.py` | Phase 21: ghép ảnh 26 khuôn thành tấm tham chiếu có chú thích |
+| `garden_fit_test.py` | Phase 21: tự kiểm lệnh `fit` (cây tán lệch ×37, nhà cửa nhìn ra trước, thanh rào theo cm sai trục) |
+| `garden_templates/` | 26 FBX khuôn + `LeafAtlas.png` (ảnh lá khuôn trỏ tới) + `slots.json` (bảng ô cho `fit` / `export`) |
 
 Muốn thêm 1 con mới: copy 1 dict DNA trong `render_demo.py` rồi đổi gene (màu `fur`, `eye_shape`, `ear`, `tail`, `horns`…).
 

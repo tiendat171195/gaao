@@ -123,6 +123,7 @@ namespace PawFit.Pet.View
         private AvatarLook _look = AvatarLook.Normal;
         private Vector3? _lookAt;
         private float _speed, _phase, _tailPhase, _sleepBlend;
+        private float _swim, _swimGoal, _appliedWet = -1f;   // tắm hồ (Phase 21.5)
         private float _lookYaw, _lookPitch, _appliedClosed = -1f, _appliedDirt = -1f, _appliedPale = -1f;
         private float _hopT = -1f, _eatT = -1f, _batheT = -1f, _refuseT = -1f, _cryT = -1f, _yawnT = -1f, _trickT = -1f;
         private TrickKind _trick;
@@ -540,6 +541,9 @@ namespace PawFit.Pet.View
             _trickT = 0f;
         }
         public void SetLook(AvatarLook look) => _look = look;
+
+        /// <summary>Tắm hồ (Phase 21.5): bơi = ngẩng đầu khỏi nước, ngực ngửa nhẹ, chân quạt nước, đuôi duỗi, tai cụp.</summary>
+        public void SetWater(bool bathing, float submerged, float swim) => _swimGoal = bathing ? Mathf.Clamp01(swim) : 0f;
         public void SetPetted(float amount) => _pettedTarget = Mathf.Clamp01(amount);
 
         public void SetPerch(Vector3 localOffset)
@@ -568,11 +572,12 @@ namespace PawFit.Pet.View
             // thú đã lớn: xoay khớp nhỏ lại 1 chút cho tự nhiên
             float grown = Mathf.Clamp01(_form[0] + _form[1] + _form[2] + _form[3] + _form[4]);
             _sleepBlend = Mathf.MoveTowards(_sleepBlend, sleep ? 1f : 0f, dt * 1.6f);
-            float moving = sleep ? 0f : Mathf.Clamp01(_speed / 1.4f);
-            _phase += dt * (3f + _speed * 4.2f);
+            _swim = Mathf.MoveTowards(_swim, _swimGoal, dt * 2.5f);
+            float moving = sleep ? 0f : Mathf.Max(Mathf.Clamp01(_speed / 1.4f), _swim * 0.85f);   // bơi: chân quạt nước cả khi đứng yên
+            _phase += dt * (3f + _speed * 4.2f + _swim * 2.5f);
 
-            // ---- thân: nhún bước, nhảy, lắc khi tắm, thở, nằm xuống khi ngủ ----
-            float bob = Mathf.Abs(Mathf.Sin(_phase)) * moving * 0.045f;
+            // ---- thân: nhún bước, nhảy, lắc khi tắm, thở, nằm xuống khi ngủ; bơi: dập dềnh trên mặt nước ----
+            float bob = Mathf.Abs(Mathf.Sin(_phase)) * moving * 0.045f * (1f - 0.75f * _swim) + Mathf.Sin(time * 3.4f) * 0.012f * _swim;
             float hop = 0f;
             Vector3 squash = Vector3.one;
             if (Step(ref _hopT, 0.45f, out float th))
@@ -589,7 +594,7 @@ namespace PawFit.Pet.View
             Vector3 pos = new Vector3(0f, bob + hop + punch * 0.04f - _sleepBlend * 0.11f - sit * 0.05f, punch * 0.12f) + _perch;
             _visual.localScale = Vector3.Scale(squash, new Vector3(1f + 0.04f * _sleepBlend, 1f + breathe - 0.06f * _sleepBlend + trick.Squash, 1f));
             float shiver = _look.Sick >= 0.5f ? Mathf.Sin(time * 55f) * 2.2f * _look.Sick * (1f - 0.5f * _sleepBlend) : 0f;
-            Quaternion rot = Quaternion.Euler(0f, wiggle, shiver + nuzzle * 4f);   // ốm: run lẩy bẩy; được vuốt: đung đưa theo tay
+            Quaternion rot = Quaternion.Euler(-7f * _swim, wiggle, shiver + nuzzle * 4f);   // ốm: run lẩy bẩy; được vuốt: đung đưa theo tay; bơi: ngực ngửa
             TrickMotion.Apply(trick, ref pos, ref rot);   // trò: xoay / lăn quanh tâm thân
             _visual.localPosition = pos;
             _visual.localRotation = rot;
@@ -629,7 +634,7 @@ namespace PawFit.Pet.View
             float cry = Step(ref _cryT, 0.8f, out float tc) ? Mathf.Sin(tc * Mathf.PI) : 0f;
             float yawn = Step(ref _yawnT, 1.4f, out float ty) ? Mathf.Sin(ty * Mathf.PI) : 0f;
             float pitch = _lookPitch + eat * 26f - cry * 22f - yawn * 16f + _sleepBlend * 16f + _look.Droop * 5f + punch * 14f - _petted * 6f +
-                          trick.HeadPitch;
+                          trick.HeadPitch - _swim * 15f;
             float yaw = _lookYaw * (1f - _sleepBlend) + refuse;
             float roll = Mathf.Sin(time * 0.5f) * 3f * (1f - moving) * (1f - _sleepBlend) + nuzzle * 14f;   // dụi đầu vào tay
             _neck?.Set(pitch * 0.4f, yaw * 0.35f);
@@ -639,7 +644,7 @@ namespace PawFit.Pet.View
             float droop = Mathf.Max(_look.Droop, _sleepBlend);
             _tailPhase += dt * Mathf.Lerp(7f, 2.5f, droop) * (1f + moving * 0.6f + _petted * 0.9f);   // được vuốt: vẫy đuôi rối rít
             float wag = Mathf.Sin(_tailPhase) * Mathf.Lerp(16f, 4f, droop) * (1f - _sleepBlend) * (1f + 0.7f * _petted);
-            _tail?.Set(-(droop * 24f) + moving * 8f, wag);
+            _tail?.Set(Mathf.Lerp(-(droop * 24f) + moving * 8f, 2f, _swim), wag * (1f - 0.6f * _swim));   // bơi: đuôi duỗi làm bánh lái
 
             // ---- tai: cụp ra ngoài khi buồn ngủ / ngủ, thỉnh thoảng giật nhẹ ----
             _earFlickTimer -= dt;
@@ -653,7 +658,7 @@ namespace PawFit.Pet.View
             for (int i = 0; i < _ears.Count; i++)
             {
                 float side = _earSide[i];
-                float r = -side * (droop * 32f + _petted * 10f + (i == _earFlickIndex ? flick : 0f));   // được vuốt: tai thả lỏng
+                float r = -side * (droop * 32f + _petted * 10f + _swim * 14f + (i == _earFlickIndex ? flick : 0f));   // được vuốt: tai thả lỏng; bơi: tai cụp
                 _ears[i].Set(0f, 0f, r);
             }
 
@@ -677,6 +682,34 @@ namespace PawFit.Pet.View
 
             ApplyDirt(_look.Dirt);
             ApplyPale(_look.Sick);
+            ApplyWet(_look.Wet, _look.WetLine);
+        }
+
+        /// <summary>
+        /// Lông ướt (Phase 21.5): shader riêng có _Wet + _WetLine (mực ướt theo độ cao thế giới: lội tới bụng thì chỉ ướt chân + bụng);
+        /// URP Lit dự phòng thì sẫm màu đều theo độ ướt.
+        /// </summary>
+        private void ApplyWet(float wet, float line)
+        {
+            wet = Mathf.Clamp01(wet);
+            if (wet < 0.002f && _appliedWet < 0.002f) return;
+            float worldLine = transform.position.y + Mathf.Max(0f, line);
+            bool fallback = false;
+            for (int i = 0; i < _furMaterials.Count; i++)
+            {
+                Material m = _furMaterials[i];
+                if (m.HasProperty("_Wet"))
+                {
+                    m.SetFloat("_Wet", wet);
+                    m.SetFloat("_WetLine", worldLine);
+                }
+                else fallback = true;
+            }
+            if (Mathf.Abs(wet - _appliedWet) > 0.02f || wet < 0.002f)
+            {
+                _appliedWet = wet;
+                if (fallback) _appliedDirt = -1f;   // để ApplyDirt pha lại màu
+            }
         }
 
         /// <summary>Ốm: lông nhợt đi (shader riêng có _Pale; URP Lit dự phòng thì pha xám).</summary>
@@ -721,7 +754,9 @@ namespace PawFit.Pet.View
                     Color c = Color.Lerp(_furBaseColors[i], mud, dirt * 0.35f);
                     float pale = Mathf.Max(0f, _appliedPale);
                     float g = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
-                    m.color = Color.Lerp(c, new Color(g * 0.9f + 0.06f, g + 0.06f, g * 0.92f + 0.06f), pale * 0.6f);
+                    c = Color.Lerp(c, new Color(g * 0.9f + 0.06f, g + 0.06f, g * 0.92f + 0.06f), pale * 0.6f);
+                    float wk = 1f - 0.3f * Mathf.Max(0f, _appliedWet);   // ướt: sẫm màu (giữ alpha)
+                    m.color = new Color(c.r * wk, c.g * wk, c.b * wk, c.a);
                 }
             }
         }

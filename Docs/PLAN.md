@@ -68,6 +68,7 @@ Game nuôi thú ảo 3D (cảm hứng Tamagotchi): 1 người = 1 thú, chết v
 | 18 | Giao diện đẹp hẳn (UiKit, font Việt), hướng dẫn người mới 15 bước, AI tự tải (GDD G44) | ✅ Như trên |
 | 19 | 12 loài × 6 biến thể, DNA v2, bản vẽ kỹ thuật model, đánh / thủ / di chuyển / ăn / tập tính theo loài, giáp bám người, 5 bộ test (GDD G45, `Docs/SPECIES_SPEC.md`) | ✅ Như trên |
 | 20 | Loài × Hệ: 60 dạng (hệ do tiến hóa), 25 bộ chiêu riêng, model da bọc xương + chuyển động riêng cho Mèo / Hổ / Chim / Rắn / Rồng, tập tính vườn + bé tự khoe kỹ năng (GDD G46) | ✅ Chờ bạn thử trên điện thoại; 7 loài còn lại làm đẹp sau |
+| 21 | Vườn 3D thật: địa hình cao thấp (sân sau cao 0,7 m, đồi, núi xa), hồ sâu 1,3 m + suối + thác, cảnh vật dựng bằng code + 6 shader cảnh / nước / trời, 26 ô model ngoài cho tool AI (FBX khuôn, lệnh Blender đưa model về chuẩn, game tự soát cỡ / tam giác), tắm thật ở hồ theo loài + lông ướt (GDD G47, `Docs/GARDEN_SPEC.md`) | ✅ Chờ bạn thử trong Unity / điện thoại; model đẹp do bạn gen theo `Docs/GARDEN_SPEC.md` |
 
 ## Kiến trúc thư mục
 
@@ -84,11 +85,16 @@ gaao/                            ← gốc repo = gốc project Unity
 │   │   ├── Garden/ [PawFit.Garden, C# thuần] GardenLayout, PetBrain, PetExpressionService, CareActionService, PointerGestures,
 │   │   │                                     StrokeTracker (vuốt ve hay dắt), PlayService (trò chơi), DailyService (việc mỗi ngày),
 │   │   │                                     CameraOrbit (zoom / xoay / đổi góc camera),
-│   │   │                                     TipService (mẹo), NotificationPlanner + NotificationService (thông báo nhắc chăm thú)
+│   │   │                                     TipService (mẹo), NotificationPlanner + NotificationService (thông báo nhắc chăm thú),
+│   │   │                                     BathRules (tắm hồ theo loài + lông ướt)
+│   │   │   ├── Terrain/ [C# thuần]           GardenTerrain (địa hình, hồ sâu, suối), GardenSpots (chỗ đặt đồ), TerrainMath
+│   │   │   ├── Scenery/ [C# thuần]           SceneryKit: cây / bụi / đá / hoa / rào / nhà / núi / mây dựng bằng code,
+│   │   │   │                                 SceneryPlan (bố trí tất định), SceneryCatalog (26 ô model ngoài + tự soát cỡ)
 │   │   │   └── View/ [Unity]                 GardenScene, GardenBuilder, GardenCamera, GardenInputRouter, PetController,
 │   │   │                                     MemorialView, EggView, PetDeathFx, GardenUi (bảng đặt tên / thẻ / toast),
 │   │   │                                     ShopStallView (quầy hàng), DecorBuilder (đồ trang trí), DecorLife (bé dùng đồ trang trí),
-│   │   │                                     ToyViews (bóng, cần lông vũ, máy bong bóng + ToyPlayground)
+│   │   │                                     ToyViews (bóng, cần lông vũ, máy bong bóng + ToyPlayground),
+│   │   │                                     GardenScenery + SceneryUnity (dựng cảnh vật, nạp model ngoài), GardenGround, PondBathView
 │   │   ├── Battle/ [PawFit.Battle, C# thuần] SwipeRecognizer, BattleSimulation, BattleBot, BattleSession, AdventureService,
 │   │   │                                     Săn quái: Hunt (quái + kịch bản), HuntSimulation, HuntSession + HuntBot, HuntGestures
 │   │   │   └── View/ [Unity]                 BattleScene (màn ngang), BattleHud, FighterRig, DummyBuilder, ArenaBuilder (sân theo vùng),
@@ -101,7 +107,9 @@ gaao/                            ← gốc repo = gốc project Unity
 │   │   │                                     ServerMatch (trận chạy ở máy chủ) — máy chủ biên dịch chung các file này
 │   │   └── App/    [PawFit.App, Unity]       GameBootstrap (composition root)
 │   ├── Resources/Pets/Gen1/                   PawFit_Gen1_PetKit.fbx + PawFit_Gen1_Anchors.json
-│   ├── Resources/Shaders/                     PawFit/Gen1Fur, PawFit/Gen1Eye (URP)
+│   ├── Resources/Shaders/                     PawFit/Gen1Fur, PawFit/Gen1Eye, PawFit/CreatureSkin, PawFit/Terrain, Scenery, Foliage,
+│   │                                         Grass, Water, Sky (URP)
+│   ├── Resources/Garden/Models/               (bạn tạo khi có model) ô model cảnh vật ngoài — FBX đúng tên ô, xem Docs/GARDEN_SPEC.md
 │   ├── Editor/     [PawFit.Editor]           menu PawFit ▸ Setup Project, tự đặt thông số import FBX Gen 1
 │   └── Tests/EditMode/ [NUnit]               chạy được cả Unity Test Runner lẫn dotnet
 ├── Server/                                    máy chủ riêng: PawFit.Server (ASP.NET Core + SQLite), PawFit.Server.Tests,
@@ -110,7 +118,8 @@ gaao/                            ← gốc repo = gốc project Unity
 ├── Tools/BattleBalance/ · Tools/HuntBalance/   bot đo nhịp trận 1-1 / đo cân bằng Săn quái
 ├── Tools/NetStandardCheck/                    biên dịch code logic theo .NET Standard 2.1 (bộ thư viện Unity dùng)
 ├── Tools/UnityCompileCheck/                   compile thử code Unity bằng stub (ngoài Unity)
-├── Tools/Blender/                             bộ dựng thú Gen 1
+├── Tools/GardenPreview/                       xuất lưới vườn / 26 ô cảnh vật ra JSON cho Blender (ảnh xem trước, FBX khuôn)
+├── Tools/Blender/                             bộ dựng thú Gen 1, ảnh xem trước + FBX khuôn (loài thú, cảnh vật vườn)
 ├── Docs/                                      PLAN, GDD, PROGRESS, art/
 ├── Packages/manifest.json
 └── ProjectSettings/ProjectVersion.txt

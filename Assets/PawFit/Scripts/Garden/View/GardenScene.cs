@@ -570,6 +570,7 @@ namespace PawFit.Garden.View
                                       _s.Get<PetExpressionService>(), _s.Get<EvolutionService>(), _layout, _s.Get<GardenConfig>(),
                                       _s.Get<EventBus>(), transform);
             Pet.SetAccessory(_pets.Cosmetics?.Equipped ?? AccessoryKind.None);   // phụ kiện là của người chơi: thú mới vẫn đeo
+            Pet.SetBathFx(_scenery, text => _life?.Talk?.Say(text, 2.6f));   // tắm hồ (Phase 21.5): gợn sóng + câu nói lúc tắm
         }
 
         /// <summary>Vừa mua đồ trang trí: camera lia tới, món đó bật lên, nướng lại NavMesh, rồi camera về lại thú.</summary>

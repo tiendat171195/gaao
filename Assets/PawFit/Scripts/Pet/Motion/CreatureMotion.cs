@@ -70,6 +70,12 @@ namespace PawFit.Pet
         /// <summary>Vườn: đi rình 0..1 (hạ thấp người, đầu vươn, đuôi buông, bước chậm) — hổ rình mồi, mèo rình bướm.</summary>
         public float Prowl;
 
+        /// <summary>Vườn (Phase 21.5): đang tắm hồ — không bay, không tự làm tập tính (tắm xong mới chải lông / rỉa lông).</summary>
+        public bool Bathing;
+
+        /// <summary>Vườn (Phase 21.5): đang bơi 0..1 — nổi trên mặt nước: ngẩng đầu, ngực ngửa nhẹ, 4 chân quạt nước, đuôi duỗi làm bánh lái.</summary>
+        public float Swim;
+
         // ================================================================ đầu ra
 
         /// <summary>Vị trí / xoay / co giãn của cả thân (toạ độ local của avatar; vị trí đã nhân cỡ).</summary>
@@ -88,7 +94,7 @@ namespace PawFit.Pet
 
         // ================================================================ trạng thái
 
-        protected float Clock, Phase, MoveBlend, SleepBlend, Petted, Hover, IdleClock;
+        protected float Clock, Phase, MoveBlend, SleepBlend, Petted, Hover, IdleClock, SwimBlend;
         protected float HopT = -1f, EatT = -1f, BatheT = -1f, RefuseT = -1f, CryT = -1f, YawnT = -1f, TrainT = -1f, TrainSeconds = 4f;
         protected float TrickT = -1f, ActT = -1f, ActSeconds = 2.5f, NextAct = 6f;
         protected float AtkT = -1f, AtkWindup = 0.3f, AtkHold;
@@ -196,6 +202,7 @@ namespace PawFit.Pet
             SleepBlend = Toward(SleepBlend, Sleep ? 1f : 0f, dt * 1.4f);
             MoveBlend = Toward(MoveBlend, Clamp01(Speed / MoveRef), dt * 4f);
             Petted = Toward(Petted, Clamp01(PettedGoal), dt * 3f);
+            SwimBlend = Toward(SwimBlend, Bathing ? Clamp01(Swim) : 0f, dt * 2.5f);
             GuardK = Toward(GuardK, GuardGoal, dt * (GuardGoal > GuardK ? 9f : 4f));
             _perch = Vector3.Lerp(_perch, _perchGoal, 1f - MathF.Exp(-dt * 6f));
             float m = MoveBlend * (1f - SleepBlend);
@@ -203,13 +210,14 @@ namespace PawFit.Pet
             // bay: lượn lên khi muốn bay / chạy nhanh, đứng yên lâu thì đáp xuống, ngủ thì đáp hẳn
             if (m > 0.05f) IdleClock = 0f;
             else IdleClock += dt;
-            bool fly = HoverHeight > 0f && !Sleep && (FlyWish || (Speed >= FlyFrom && m > 0.05f) || (Hover > 0.02f && IdleClock < 2.5f) || WantsAir());
+            bool fly = HoverHeight > 0f && !Sleep && !Bathing && (FlyWish || (Speed >= FlyFrom && m > 0.05f) || (Hover > 0.02f && IdleClock < 2.5f) || WantsAir());
             float height = FlyWish && FlyHeight > 0f ? FlyHeight : HoverHeight;
             Hover = Toward(Hover, fly ? height : 0f, dt * (fly ? 1.1f : 0.8f) * Math.Max(1f, Math.Max(height, Hover) / Math.Max(0.05f, HoverHeight) * 0.6f));   // bay cao thì lên / xuống nhanh hơn
 
             var p = new MotionPose();
             Locomotion(dt, m, ref p);
             Actions(dt, m, ref p);
+            if (SwimBlend > 0f) SwimPose(SwimBlend, m, ref p);
             if (SleepBlend > 0f) SleepPose(SleepBlend, ref p);
             LookPose(dt, ref p);
             if (Petted > 0f) PettedPose(Petted, ref p);
@@ -311,14 +319,14 @@ namespace PawFit.Pet
             }
 
             // tập tính lúc rảnh
-            if (ActT < 0f && !Busy && !Sleep && m < 0.05f && Hover < 0.02f && Def.Idles != null && Def.Idles.Length > 0 && (NextAct -= dt) <= 0f)
+            if (ActT < 0f && !Busy && !Sleep && !Bathing && m < 0.05f && Hover < 0.02f && Def.Idles != null && Def.Idles.Length > 0 && (NextAct -= dt) <= 0f)
             {
                 PlayIdle(Def.Idles[Rnd.Next(Def.Idles.Length)], 2.4f + (float)Rnd.NextDouble() * 1.8f);
                 NextAct = 6f + (float)Rnd.NextDouble() * 7f;
             }
             if (ActT >= 0f)
             {
-                if (Busy || Sleep || m > 0.2f) ActT = -1f;
+                if (Busy || Sleep || m > 0.2f || SwimBlend > 0.3f) ActT = -1f;
                 else
                 {
                     ActT += dt / ActSeconds;
@@ -427,6 +435,33 @@ namespace PawFit.Pet
             p.HeadRoll += MathF.Sin(t * 45f + 0.6f) * 18f * k;
             p.Wing = Math.Max(p.Wing, 0.5f * k);
             p.Puff = Math.Max(p.Puff, 0.6f * k);
+        }
+
+        /// <summary>
+        /// Bơi (Phase 21.5, s = 0..1): ngẩng mặt khỏi mặt nước, ngực ngửa nhẹ, tai cụp ra sau cho khỏi vào nước, 4 chân nhấc khỏi đáy
+        /// quạt nước luân phiên (trước chéo sau), đuôi duỗi thẳng ra sau làm bánh lái, cánh khép sát thân.
+        /// </summary>
+        protected virtual void SwimPose(float s, float m, ref MotionPose p)
+        {
+            float stroke = Clock * 6.5f;
+            float a = MathF.Sin(stroke), b = MathF.Sin(stroke + Pi);
+            p.HeadPitch -= 18f * s;
+            p.NeckRaise += 0.3f * s;
+            p.BodyPitch -= 8f * s;
+            p.EarBack += 0.35f * s;
+            p.Crouch *= 1f - s;
+            p.LiftFL = Math.Max(p.LiftFL, s);
+            p.LiftFR = Math.Max(p.LiftFR, s);
+            p.LiftBL = Math.Max(p.LiftBL, 0.8f * s);
+            p.LiftBR = Math.Max(p.LiftBR, 0.8f * s);
+            p.PawFL += new Vector3(0f, 0.03f * a, 0.07f * a) * s;
+            p.PawFR += new Vector3(0f, 0.03f * b, 0.07f * b) * s;
+            p.PawBL += new Vector3(0f, 0.02f * b, -0.05f * b) * s;
+            p.PawBR += new Vector3(0f, 0.02f * a, -0.05f * a) * s;
+            p.TailWag *= 1f - 0.7f * s;
+            p.TailLift -= 6f * s;
+            p.WingFold = Math.Max(p.WingFold, s);
+            p.Wing *= 1f - s;
         }
 
         protected virtual void CryPose(float s, ref MotionPose p)

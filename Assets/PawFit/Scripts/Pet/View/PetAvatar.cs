@@ -21,6 +21,12 @@ namespace PawFit.Pet.View
         /// <summary>Mức ốm: 0 = khỏe, 0.3 = mệt, 0.65 = ốm, 1 = nguy kịch (lông nhợt, run).</summary>
         public float Sick;
 
+        /// <summary>Lông ướt (Phase 21.5): 0 = khô, 1 = ướt sũng (sẫm màu, bóng nước, lông xẹp).</summary>
+        public float Wet;
+
+        /// <summary>Mực ướt (m tính từ chân): phần thân thấp hơn mực này ướt, cao hơn vẫn khô (lội tới bụng thì chỉ ướt chân + bụng).</summary>
+        public float WetLine;
+
         public static AvatarLook Normal => new AvatarLook { EyeOpen = 1f };
     }
 
@@ -61,6 +67,12 @@ namespace PawFit.Pet.View
         /// mượt + co chân ngồi. Vector3.zero = đứng trên đất.
         /// </summary>
         void SetPerch(Vector3 localOffset);
+
+        /// <summary>
+        /// Đang tắm hồ (Phase 21.5; gọi mỗi frame lúc tắm, (false, 0, 0) khi lên bờ xong): không bay, không tự làm tập tính;
+        /// `submerged` = phần thân chìm 0..1, `swim` = đang bơi 0..1 (nổi: ngẩng đầu khỏi mặt nước, chân quạt nước, đuôi duỗi ra sau).
+        /// </summary>
+        void SetWater(bool bathing, float submerged, float swim);
 
         /// <summary>Hình dáng theo giai đoạn tiến hóa (gọi mỗi frame; đổi mượt).</summary>
         void SetGrowth(GrowthLook look);
@@ -146,6 +158,7 @@ namespace PawFit.Pet.View
         private Vector3? _lookAt;
         private float _lookYaw;
         private float _grow = 1f, _growTarget = 1f, _trainT = -1f, _trainSeconds = 4f;
+        private float _swim, _swimGoal;
 
         public Vector3 MouthPosition => _head != null ? _head.TransformPoint(new Vector3(0f, -0.15f, 0.45f)) : transform.position;
         public Vector3 HeadTop => _head != null ? _head.position + Vector3.up * 0.45f : transform.position + Vector3.up * 1.2f;
@@ -280,6 +293,9 @@ namespace PawFit.Pet.View
         public void SetLook(AvatarLook look) => _look = look;
         public void SetPetted(float amount) => _pettedTarget = Mathf.Clamp01(amount);
 
+        /// <summary>Thú tạm: bơi = ngẩng đầu + chân quạt nước (không có lông ướt).</summary>
+        public void SetWater(bool bathing, float submerged, float swim) => _swimGoal = bathing ? Mathf.Clamp01(swim) : 0f;
+
         public void SetPerch(Vector3 localOffset)
         {
             if ((localOffset - _perchGoal).sqrMagnitude > 0.01f) _hopT = 0f;   // nhảy lên / xuống ghế
@@ -308,10 +324,11 @@ namespace PawFit.Pet.View
             float dt = Time.deltaTime;
             bool sleep = _pose == AvatarPose.Sleep;
 
-            // bước chân: nhún thân + vung chân theo tốc độ
-            _phase += dt * (3f + _speed * 5f);
-            float moving = Mathf.Clamp01(_speed / 1.5f);
-            float bob = sleep ? 0f : Mathf.Abs(Mathf.Sin(_phase)) * moving * 0.06f;
+            // bước chân: nhún thân + vung chân theo tốc độ; bơi (Phase 21.5): chân quạt nước đều kể cả khi đứng yên
+            _swim = Mathf.MoveTowards(_swim, _swimGoal, dt * 2.5f);
+            _phase += dt * (3f + _speed * 5f + _swim * 3f);
+            float moving = Mathf.Max(Mathf.Clamp01(_speed / 1.5f), _swim * 0.8f);
+            float bob = sleep ? 0f : Mathf.Abs(Mathf.Sin(_phase)) * moving * 0.06f * (1f - 0.7f * _swim);
             float swing = Mathf.Sin(_phase) * moving * 35f;
             for (int i = 0; i < _legs.Length; i++)
                 _legs[i].localRotation = Quaternion.Euler(i == 0 || i == 3 ? swing : -swing, 0f, 0f);
@@ -396,7 +413,7 @@ namespace PawFit.Pet.View
             TrickMotion.Apply(trick, ref pos, ref rot);
             _visual.localPosition = pos;
             _visual.localRotation = rot;
-            _head.localRotation = Quaternion.Euler(headPitch + trick.HeadPitch + (sleep ? 20f : 0f) - _petted * 6f, headYaw, nuzzle);
+            _head.localRotation = Quaternion.Euler(headPitch + trick.HeadPitch + (sleep ? 20f : 0f) - _petted * 6f - _swim * 16f, headYaw, nuzzle);
             float open = sleep ? 0f : Mathf.Clamp01(_look.EyeOpen) * (1f - 0.75f * _petted);
             Vector3 eye = new Vector3(_eyeScale.x, _eyeScale.y * Mathf.Lerp(0.15f, 1f, open), _eyeScale.z);   // ngủ: nhắm mắt
             foreach (Transform e in _eyes) e.localScale = eye;

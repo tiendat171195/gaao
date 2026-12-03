@@ -88,6 +88,10 @@ Thay phần dạng theo bảng (GDD mục 4):
 
 ## 3. Vườn
 
+> **Cảnh vật thiên nhiên + nhà gỗ (Phase 21):** cây, rừng xa, bụi, đá, hoa, lau, lá súng, nấm, rào, cổng, nhà là **26 ô model** — làm theo
+> **[`Docs/GARDEN_SPEC.md`](GARDEN_SPEC.md)**: câu lệnh gen cho từng ô (§6), 1 lệnh Blender `fit` đưa file GLB của tool AI về đúng cỡ / gốc / trục /
+> ngân sách (§7), thả FBX vào `Assets/PawFit/Resources/Garden/Models/` là game dùng ngay, không cần gửi tôi ghép. Phần dưới đây cho các khu chơi + đồ nhỏ.
+
 Có 2 cách, kết hợp được:
 
 1. **Tạo từng món bằng AI** (Tripo / Meshy, Text hoặc Image to 3D). Mỗi món 1 file, đặt tên đúng bảng dưới; tôi ghép vào đúng tọa độ bằng script. Câu lệnh chung để cả vườn đồng bộ:

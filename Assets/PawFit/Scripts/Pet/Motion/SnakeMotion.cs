@@ -259,6 +259,16 @@ namespace PawFit.Pet
             p.HeadPitch -= 14f * s;
         }
 
+        /// <summary>Rắn bơi (Phase 21.5): trườn sóng trên mặt nước như trên cạn, đầu ngẩng khỏi nước, thân duỗi dài hơn.</summary>
+        protected override void SwimPose(float s, float m, ref MotionPose p)
+        {
+            p.NeckRaise += 0.2f * s;
+            p.HeadPitch -= 6f * s;
+            p.Coil *= 1f - s;
+            p.Straight = Math.Max(p.Straight, 0.3f * s);
+            p.Sway += MathF.Sin(Clock * 3.2f) * 8f * s * (1f - m);   // đứng yên trên nước: vẫn uốn nhẹ cho khỏi chìm
+        }
+
         protected override void BathePose(float t, float k, ref MotionPose p)   // lắc rũ nước: sóng nhanh khắp thân
         {
             p.Sway += MathF.Sin(t * 50f) * 20f * k;

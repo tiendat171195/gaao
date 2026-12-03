@@ -263,6 +263,43 @@ namespace PawFit.Tests
         }
 
         [Test]
+        public void Swimming_PaddlesWithTheHeadUp_AndNeverFliesFromTheWater()
+        {
+            foreach (Species s in new[] { Species.Cat, Species.Tiger, Species.Dragon, Species.Snake, Species.Sparrow })
+            {
+                var (_, cm) = Make(s);
+                cm.Bathing = true;
+                cm.Swim = 1f;
+                cm.FlyWish = true;   // muốn bay cũng không bay khỏi mặt nước
+                Run(cm, 1.5f);
+                Assert.IsTrue(Finite(cm), s + " bơi không ra NaN");
+                Assert.AreEqual(0f, cm.Air, 1e-6f, s + " đang tắm không bay");
+                Assert.Less(cm.Last.HeadPitch, -4f, s + " ngẩng đầu khỏi mặt nước");
+                if (s == Species.Snake || s == Species.Sparrow) continue;
+                float lifted = 0f;
+                for (int f = 0; f < 60; f++)
+                {
+                    cm.Update(Dt);
+                    foreach (string paw in Paws(s))
+                    {
+                        int i = cm.Rig[paw];
+                        lifted = Math.Max(lifted, cm.Rig.WorldPos[i].Y - cm.Rig.Rest[i].Y);
+                    }
+                }
+                Assert.Greater(lifted, 0.01f, s + " chân quạt nước (nhấc khỏi đáy)");
+                cm.Bathing = false;
+                cm.Swim = 0f;
+                cm.FlyWish = false;
+                Run(cm, 2f);
+                foreach (string paw in Paws(s))
+                {
+                    int i = cm.Rig[paw];
+                    Assert.AreEqual(cm.Rig.Rest[i].Y, cm.Rig.WorldPos[i].Y, 0.012f, s + " lên bờ: " + paw + " chạm đất lại");
+                }
+            }
+        }
+
+        [Test]
         public void SparrowHops_DragonWalks_WhenStrolling()
         {
             var (_, bird) = Make(Species.Sparrow);

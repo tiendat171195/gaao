@@ -168,7 +168,8 @@ namespace PawFit.Garden
 
         /// <summary>1 buổi tập ở sân tập kéo dài bấy nhiêu giây.</summary>
         public float WorkoutSeconds = 4f;
-        public float BatheSeconds = 2.6f;
+        /// <summary>1 lần tắm ở hồ (Phase 21.5: lội xuống, ngâm / bơi / té nước theo loài, lội lên, lắc mình) kéo dài bấy nhiêu giây.</summary>
+        public float BatheSeconds = 9f;
         public float ReactSeconds = 0.8f;
 
         /// <summary>Đi quá lâu chưa tới đích (bị kẹt) thì coi như đã tới.</summary>
