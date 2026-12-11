@@ -144,6 +144,21 @@ namespace PawAI.Economy
         /// <summary>Chạm 1 phụ kiện đã có trong quầy: đang đeo thì tháo, chưa đeo thì đeo (thay món cũ).</summary>
         public CosmeticRefusal Toggle(AccessoryKind kind) => Equip(Equipped == kind ? AccessoryKind.None : kind);
 
+        /// <summary>
+        /// Phase 1 gác quầy hàng (Features.Shop tắt) nên không mua được đồ chơi: tặng sẵn trái bóng (không trừ Coin) để bé có cái chơi.
+        /// Đã có đồ chơi, hoặc quầy hàng đang mở, thì thôi. Trả true nếu vừa tặng.
+        /// </summary>
+        public bool GrantStarterToy()
+        {
+            CosmeticsData d = Data;
+            if (d == null || Features.Shop || d.Toys.Count > 0) return false;
+            d.Toys.Add(ToyKind.Ball);
+            _pets.Save();
+            _log.Info("[PawAI] Tặng sẵn trái bóng (Phase 1 chưa có quầy hàng)");
+            _bus.Publish(new ToyAdded(ToyKind.Ball));
+            return true;
+        }
+
         /// <summary>CHỈ dùng cho công cụ test: có hết phụ kiện + đồ trang trí, không trừ Coin.</summary>
         public void GrantAllForDebug()
         {

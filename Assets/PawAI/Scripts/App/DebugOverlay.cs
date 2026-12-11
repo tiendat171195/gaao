@@ -670,12 +670,12 @@ namespace PawAI.App
             }
             GUILayout.EndHorizontal();
             // Phase 1 gác 5 tính năng (Features): bật lại để test đi dạo / PvP / dạy trò / bếp / quầy hàng, lần mở app sau
-            if (GUILayout.Button(GardenDevPrefs.DeferredFeatures ? "Tính năng gác lại: BẬT (" + PawAI.Core.Features.DeferredOn + "/5 đang chạy)"
-                                                                 : "Tính năng gác lại: TẮT (" + PawAI.Core.Features.DeferredOn + "/5 đang chạy)", _button))
+            if (GUILayout.Button(GardenDevPrefs.DeferredFeatures ? "Tính năng gác lại: BẬT (" + PawAI.Core.Features.DeferredOn + "/8 đang chạy)"
+                                                                 : "Tính năng gác lại: TẮT (" + PawAI.Core.Features.DeferredOn + "/8 đang chạy)", _button))
             {
                 GardenDevPrefs.DeferredFeatures = !GardenDevPrefs.DeferredFeatures;
                 GardenDevPrefs.Save();
-                GardenUi.Toast("Đã lưu · đóng hẳn app (hoặc dừng Play) rồi mở lại để bật/tắt đi dạo, PvP, dạy trò, bếp, quầy hàng", 3.5f);
+                GardenUi.Toast("Đã lưu · đóng hẳn app (hoặc dừng Play) rồi mở lại để bật/tắt đi dạo, PvP, dạy trò, bếp, quầy hàng, mua hạt, sổ tay, mẹo", 3.5f);
             }
             if (t != null) DrawSceneryModels();
             DrawPropModels();

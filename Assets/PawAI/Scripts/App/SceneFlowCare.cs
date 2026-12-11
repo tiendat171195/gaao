@@ -75,7 +75,7 @@ namespace PawAI.App
         {
             string what = e.Kind == FavoriteKind.Fruit ? CropNames.Of((CropKind)e.Value)
                         : e.Kind == FavoriteKind.Toy ? PawAI.Pet.ToyNames.Of((ToyKind)e.Value) : "món " + DishBook.Name((DishKind)e.Value);
-            _careToasts.Insert(0, "Phát hiện: " + PetName + " mê " + what + " nhất! (đã ghi vào sổ tay)");
+            _careToasts.Insert(0, "Phát hiện: " + PetName + " mê " + what + " nhất!" + (Features.Book ? " (đã ghi vào sổ tay)" : ""));
             _careToastFree = 0f;
             FlushCareNews();
         }
@@ -84,7 +84,7 @@ namespace PawAI.App
         {
             _careCards.Add(new KeyValuePair<string, string>("Chúc mừng sinh nhật " + PetName + "!",
                 PetName + " tròn " + MemoryLog.AgeText(e.Days) + (e.Coins > 0 ? "\nQuà mừng: +" + e.Coins + " Coin" : "") +
-                "\nXem lại chặng đường của bé trong sổ tay (gốc cây cạnh ổ ngủ)."));
+                (Features.Book ? "\nXem lại chặng đường của bé trong sổ tay (gốc cây cạnh ổ ngủ)." : "")));
             FlushCareNews();
         }
 
@@ -94,7 +94,7 @@ namespace PawAI.App
             var evo = _services.Get<EvolutionService>();
             string next = evo.NextStage == null ? "Bé đã lớn hết cỡ. Chăm tiếp để bé có thêm sao Ultimate!"
                         : evo.IsEvolutionPending ? "Bé đủ lớn cho giai đoạn sau rồi, chạm bé lần nữa nhé!"
-                        : evo.HoursToNext <= 0.0 ? "Giai đoạn sau: " + evo.NextStage.Value + " (xem điều kiện trong sổ tay)."
+                        : evo.HoursToNext <= 0.0 ? "Giai đoạn sau: " + evo.NextStage.Value + (Features.Book ? " (xem điều kiện trong sổ tay)." : ".")
                         : "Giai đoạn sau: " + evo.NextStage.Value + " (" + GrowthText.Left(evo.HoursToNext) + " nếu bé khỏe, chăm tốt thì nhanh hơn).";
             _careCards.Add(new KeyValuePair<string, string>(PetName + " đã thành " + e.Stage + "!",
                 (e.Text != null ? e.Text + "\n" : "") + next));
@@ -176,7 +176,7 @@ namespace PawAI.App
             var pets = _services.Get<PetService>();
             if (!pets.HasPet || !_services.TryGet(out BondService bond))
             {
-                GardenUi.Toast("Chưa có bé để ghi sổ tay");
+                GardenUi.Toast(Features.Book ? "Chưa có bé để ghi sổ tay" : "Chưa có bé để viết nhật ký");
                 return;
             }
             TipDone(TipId.Book);
@@ -198,13 +198,14 @@ namespace PawAI.App
                          " · hôm nay +" + Num(bond.TodayPoints) + "/" + Num(bond.DailyCap);
             var names = new string[shown.Length];
             for (int i = 0; i < shown.Length; i++) names[i] = BookTabs[shown[i]];
-            GardenUi.ShowBook("Sổ tay của " + pets.Current.Name, sub, bond.Progress01, names, Array.IndexOf(shown, _bookTab),
+            GardenUi.ShowBook((Features.Book ? "Sổ tay của " : "Nhật ký của ") + pets.Current.Name, sub, bond.Progress01, names, Array.IndexOf(shown, _bookTab),
                               rows, i => OpenPetBook(shown[Mathf.Clamp(i, 0, shown.Length - 1)]));
         }
 
         /// <summary>Chỉ số các thẻ sổ tay đang hiện (theo thứ tự BookTabs): bỏ Trò / Đi dạo khi tính năng đó gác lại.</summary>
         internal static int[] VisibleBookTabs()
         {
+            if (!Features.Book) return new[] { 0, 5 };   // Phase 1: chỉ Tình thân (mong muốn của bé) + Nhật ký
             var list = new List<int>();
             for (int i = 0; i < BookTabs.Length; i++)
             {
@@ -298,7 +299,7 @@ namespace PawAI.App
                     ? BookRow.Line(CropNames.Of(bond.FavoriteFruit) + " — " + p.Name + " mê lắm! (đã được ăn " + b.FavoriteFruitTimes + " lần)")
                     : BookRow.Line("??? — gợi ý: " + bond.FruitHint + ". Hái quả ở vườn rau rồi cho bé ăn ở giỏ quả cạnh chòi ăn để thử."),
             };
-            if (hasToys || bond.ToyKnown || Features.Shop)   // Phase 1: đồ chơi chỉ bán ở quầy (đang gác) → chưa có đồ chơi thì ẩn mục này
+            if (bond.ToyKnown || Features.Shop)   // Phase 1: chỉ có trái bóng (quầy hàng gác) → món khoái có thể là món chưa có, chỉ hiện khi đã biết
             {
                 rows.Add(BookRow.Head("Đồ chơi khoái"));
                 rows.Add(bond.ToyKnown
@@ -378,7 +379,7 @@ namespace PawAI.App
         {
             DayIntent it = _services.TryGet(out BrainService brain) ? brain.ChosenToday : null;
             if (it == null) return null;
-            return "Cả ngày hôm nay bé mong nhất: " + it.Label + (it.Done ? " ✓ (bạn đã chiều bé)" : " — xem sổ tay ▸ Bộ não");
+            return "Cả ngày hôm nay bé mong nhất: " + it.Label + (it.Done ? " ✓ (bạn đã chiều bé)" : Features.Book ? " — xem sổ tay ▸ Bộ não" : "");
         }
 
         private static string Cap(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);

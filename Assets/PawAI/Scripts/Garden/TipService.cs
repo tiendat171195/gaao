@@ -136,6 +136,7 @@ namespace PawAI.Garden
             _played += Math.Max(0f, seconds);
             _sinceTip += Math.Max(0f, seconds);
             if (!_pets.HasPet) return null;   // đang chờ trứng nở: cảnh trứng đã tự giải thích
+            if (!Features.Tips) return null;   // Phase 1 gác mẹo lẻ (hướng dẫn 8 bước lúc đầu vẫn chạy)
             if (_shownAny && _sinceTip < _cfg.MinGapSeconds) return null;
             TipId? tip = Pick();
             if (tip == null) return null;
@@ -211,7 +212,7 @@ namespace PawAI.Garden
                 case TipId.Book: return "Cuốn sổ trên gốc cây cạnh ổ ngủ là Sổ tay của bé: tình thân, " + (Features.Kitchen ? "món khoái" : "quả khoái") +
                                          (Features.Tricks ? ", dạy bé làm trò" : "") + ", sổ kỷ niệm. Trái tim trên sổ đập rộn ràng là có điều mới.";
                 case TipId.Walk: return "Muốn chơi nhẹ nhàng? Chạm biển gỗ góc sau bên trái vườn ▸ Đi dạo cùng bé: nhìn bằng mắt bé đi khám phá, tìm điểm mốc, nhặt hoa, hạt giống, Coin, gặp bạn nhỏ — không có quái.";
-                case TipId.Wish: return "Bong bóng trên đầu bé là điều bé đang mong: ăn quả, " + (Features.Shop ? "chơi đồ chơi, " : "") + "được tắm, được vuốt ve... Làm đúng trước khi bong bóng tan thì bé vui hẳn + Coin. Chưa đoán ra thì xem Sổ tay ▸ Tình thân.";
+                case TipId.Wish: return "Bong bóng trên đầu bé là điều bé đang mong: ăn quả, chơi đồ chơi, được tắm, được vuốt ve... Làm đúng trước khi bong bóng tan thì bé vui hẳn + Coin. Chưa đoán ra thì xem Sổ tay ▸ Tình thân.";
                 case TipId.Kitchen: return "Giỏ quả có nồi nhỏ: chạm giỏ ▸ Nấu món, chọn 2 quả là ra 1 món (có 10 món). Món no + vui hơn quả, mỗi bé có 1 món khoái riêng.";
                 default: return "";
             }

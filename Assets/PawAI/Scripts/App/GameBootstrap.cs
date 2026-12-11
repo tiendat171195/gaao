@@ -108,6 +108,7 @@ namespace PawAI.App
             Services.Register(new ShopService(_pets, health, economy, bus, cfg, log));
             var cosmetics = new CosmeticsService(_pets, economy, bus, cfg, log);   // phụ kiện + trang trí (Phase 5.2)
             Services.Register(cosmetics);
+            cosmetics.GrantStarterToy();   // Phase 1: chưa có quầy hàng → tặng sẵn trái bóng
             var rank = new RankService(_pets, time, bus, cfg, economy, log);   // rank Elo + mùa giải (Phase 4.3)
             Services.Register(rank);
             var adventure = new PawAI.Battle.AdventureService(_pets, evo, health, economy, bus);   // Thám hiểm (Phase 7.2)

@@ -33,7 +33,7 @@ namespace PawAI.Garden.View
     /// </summary>
     public sealed class BallView : MonoBehaviour
     {
-        private const float Radius = 0.16f;
+        private const float Radius = 0.08f;   // cỡ bóng đồ chơi của mèo (Dat 11/12: bóng cũ 0,16 m to quá so với bé)
         private Rigidbody _rb;
         private SphereCollider _body;
         private bool _held;

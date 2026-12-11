@@ -25,6 +25,15 @@ namespace PawAI.Tests
             _save = new InMemorySaveService(new NewtonsoftSerializer());
             _settings = new SettingsService(_save, _f.Bus);
             _tips = new TipService(_settings, _f.Pets, _f.Health, _f.Evo, new ExpressionConfig(), _f.Bus);
+            Features.Tips = true;   // mẹo lẻ (Phase 1 gác: xem Phase1_NoTipsAtAll)
+        }
+
+        [Test]
+        public void Phase1_NoTipsAtAll()
+        {
+            Features.Reset();
+            _f.Pets.SetNeedForDebug(NeedType.Satiety, 5f);
+            for (int i = 0; i < 2400; i++) Assert.IsNull(_tips.Update(0.5f), "Phase 1: ẩn hết mẹo lẻ");
         }
 
         /// <summary>Cho thời gian trôi tới khi có mẹo (tối đa `maxSeconds`).</summary>
@@ -139,7 +148,8 @@ namespace PawAI.Tests
         [Test]
         public void Discovery_Phase1_NoShopWalkArena()
         {
-            Features.Reset();   // bản Phase 1
+            Features.Reset();   // bản Phase 1, riêng mẹo lẻ bật để soát mẹo nào bị bỏ
+            Features.Tips = true;
             foreach (TipId id in new[] { TipId.Move, TipId.Pet, TipId.Lead, TipId.Feed, TipId.Bathe, TipId.Sleep }) _tips.Done(id);
             var shown = new List<TipId>();
             for (int i = 0; i < 1200; i++)
@@ -155,7 +165,6 @@ namespace PawAI.Tests
                 StringAssert.DoesNotContain("đấu trường", text, id.ToString());
                 StringAssert.DoesNotContain("đi dạo", text, id.ToString());
                 StringAssert.DoesNotContain("dạy bé", text, id.ToString());
-                StringAssert.DoesNotContain("đồ chơi", text, id.ToString());
             }
         }
 

@@ -10,7 +10,7 @@ namespace PawAI.Tests
         public void ResetFeatures() => Features.Reset();
 
         [Test]
-        public void Phase1_Defaults_FiveDeferredOff_SeedShopOn()
+        public void Phase1_Defaults_AllDeferredOff()
         {
             Features.EnableAll();
             Features.Reset();
@@ -19,7 +19,9 @@ namespace PawAI.Tests
             Assert.IsFalse(Features.Tricks, "dạy trò");
             Assert.IsFalse(Features.Kitchen, "bếp");
             Assert.IsFalse(Features.Shop, "quầy hàng + phụ kiện");
-            Assert.IsTrue(Features.SeedShop, "vẫn mua hạt ở vườn rau");
+            Assert.IsFalse(Features.SeedShop, "mua hạt ở vườn rau (Dat 11/12: ẩn luôn)");
+            Assert.IsFalse(Features.Book, "sổ tay đầy đủ (giữ Tình thân + Nhật ký)");
+            Assert.IsFalse(Features.Tips, "mẹo lẻ");
             Assert.IsTrue(Features.IsPhase1);
             Assert.AreEqual(0, Features.DeferredOn);
         }
@@ -29,10 +31,10 @@ namespace PawAI.Tests
         {
             Features.EnableAll();
             Assert.IsFalse(Features.IsPhase1);
-            Assert.AreEqual(5, Features.DeferredOn);
+            Assert.AreEqual(8, Features.DeferredOn);
             Features.Kitchen = false;
-            Assert.AreEqual(4, Features.DeferredOn);
-            Assert.IsFalse(Features.IsPhase1, "còn 4 tính năng bật");
+            Assert.AreEqual(7, Features.DeferredOn);
+            Assert.IsFalse(Features.IsPhase1, "còn 7 tính năng bật");
         }
     }
 }

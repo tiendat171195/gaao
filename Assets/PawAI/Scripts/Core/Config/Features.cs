@@ -28,14 +28,23 @@ namespace PawAI.Core
         public static bool Shop;
 
         /// <summary>
-        /// Mua hạt giống ngay ở vườn rau (luống hết hạt ▸ "Mua hạt giống"). Tách khỏi quầy để vườn rau của Phase 1 vẫn đủ hạt và Coin
-        /// còn chỗ tiêu. Tắt thì hạt chỉ có từ gói khởi đầu, săn quái, quà tình thân, quà lên Teen.
+        /// Mua hạt giống ngay ở vườn rau (luống hết hạt ▸ "Mua hạt giống"), tách khỏi quầy hàng. Phase 1 cũng gác (Dat 11/12: "Ẩn hạt
+        /// giống vườn trồng rau luôn"): hạt chỉ có từ gói khởi đầu, săn quái, quà tình thân, quà lên Teen; vườn rau vẫn gieo / tưới / hái.
         /// </summary>
         public static bool SeedShop;
 
+        /// <summary>
+        /// Sổ tay đầy đủ (Sở thích, Trò, Kỷ niệm, Đi dạo, Bộ não). Phase 1 gác (Dat 11/12: "Ẩn sổ tay luôn... Mong muốn tình thân thì giữ
+        /// lại... giữ phần nhật ký suy nghĩ hàng ngày của bé"): gốc cây + nút tên bé mở "Nhật ký của bé" chỉ có thẻ Tình thân + Nhật ký.
+        /// </summary>
+        public static bool Book;
+
+        /// <summary>Mẹo hướng dẫn lẻ hiện theo tình huống (TipService). Phase 1 gác ("mẹo ẩn luôn"); hướng dẫn 8 bước lúc đầu vẫn chạy.</summary>
+        public static bool Tips;
+
         static Features() => Reset();
 
-        /// <summary>Về đúng bản Phase 1: 5 tính năng gác lại tắt, mua hạt ở vườn rau bật.</summary>
+        /// <summary>Về đúng bản Phase 1: mọi tính năng gác lại đều tắt.</summary>
         public static void Reset()
         {
             Walks = false;
@@ -43,7 +52,9 @@ namespace PawAI.Core
             Tricks = false;
             Kitchen = false;
             Shop = false;
-            SeedShop = true;
+            SeedShop = false;
+            Book = false;
+            Tips = false;
         }
 
         /// <summary>Bật hết (bảng DEV / test của các tính năng đã gác).</summary>
@@ -55,12 +66,15 @@ namespace PawAI.Core
             Kitchen = true;
             Shop = true;
             SeedShop = true;
+            Book = true;
+            Tips = true;
         }
 
-        /// <summary>Cả 5 tính năng gác lại đều đang tắt (đúng bản Phase 1).</summary>
-        public static bool IsPhase1 => !Walks && !Pvp && !Tricks && !Kitchen && !Shop;
+        /// <summary>Mọi tính năng gác lại đều đang tắt (đúng bản Phase 1).</summary>
+        public static bool IsPhase1 => !Walks && !Pvp && !Tricks && !Kitchen && !Shop && !SeedShop && !Book && !Tips;
 
         /// <summary>Số tính năng gác lại đang bật (bảng DEV hiện).</summary>
-        public static int DeferredOn => (Walks ? 1 : 0) + (Pvp ? 1 : 0) + (Tricks ? 1 : 0) + (Kitchen ? 1 : 0) + (Shop ? 1 : 0);
+        public static int DeferredOn => (Walks ? 1 : 0) + (Pvp ? 1 : 0) + (Tricks ? 1 : 0) + (Kitchen ? 1 : 0) + (Shop ? 1 : 0) + (SeedShop ? 1 : 0) + (Book ? 1 : 0) +
+                                       (Tips ? 1 : 0);
     }
 }
