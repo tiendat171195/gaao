@@ -1,6 +1,6 @@
 # Làm model PawAI bằng tool AI (Gen 2 + vườn)
 
-> **Roll out model theo đợt** (Launch: Mèo Baby → Adult + 8 món vườn lõi; sau đó Ultimate, đồ vườn, model skill, thêm kiểu / loài): danh sách model, prompt Gemini, mức Meshy + credit theo tháng: [`Docs/MODEL_GEN_PLAN.md`](MODEL_GEN_PLAN.md).
+> **Plan model 3D Phase 1 (release đầu):** Mèo, vườn cơ bản, săn quái 3 chapter; chia Meshy (mèo, trùm, nhà ngủ) và Hunyuan3D 2.1 miễn phí (đồ đơn giản, quái nhỏ), prompt, credit, hướng dẫn Hunyuan: [`Docs/MODEL_GEN_PLAN.md`](MODEL_GEN_PLAN.md).
 
 Cách chia việc:
 - **Bạn:** dùng AI tạo hình (ảnh mẫu → model 3D có màu → gắn xương tự động), rồi gửi file cho tôi.
