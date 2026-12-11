@@ -43,8 +43,9 @@ Nguồn: `Docs/GDD.md`, `Docs/SPECIES_SPEC.md` mục 13, `Docs/GARDEN_SPEC.md`, 
   Launch + Đợt 1 + Đợt 2 xong trong 2 tháng.
 - Ultimate để Đợt 1 vì lý do hình và credit: thiếu file thì game tự dùng model Adult cùng hệ, tô đậm màu hệ hơn (`ModelCatalog.Candidates`),
   không lỗi, chỉ chưa có dáng mới; để vào Launch thì Launch lên 620 credit gốc, ~1.100 có dự phòng, vượt 1 tháng Pro.
-- **Nhịp game đang được làm lại** (lên Ultimate sớm hơn ngày 30). Nếu người chơi tới Ultimate ngay trong tuần đầu thì đưa 5 Ultimate lên đầu Đợt 1
-  hoặc vào Launch (chấp nhận tràn sang tháng 2). Các mốc ngày trong tài liệu này là nhịp hiện tại.
+- **Nhịp game mới (Dat chốt 11/12):** Child trong 3 ngày đầu, Teen từ D3, Adult từ D7, Ultimate từ D15; chăm sóc, cho ăn, đánh quái tốt thì nhanh hơn.
+  Vì vậy **Đợt 1 phải ra trong ~2 tuần sau Launch, 5 Ultimate làm đầu tiên** (dùng phần credit dư tháng 1). Nếu người chơi hay lên Ultimate trước D10
+  thì đưa 5 Ultimate vào Launch (chấp nhận tràn sang tháng 2).
 - Mua Pro giữa tháng thì credit tháng đó hết hạn ngày 1 tháng sau: dùng hết trước khi reset.
 - Dự phòng: thú ×2 (thường phải gen 2–3 lần mới đẹp), đồ vật ×1,3.
 
@@ -148,7 +149,7 @@ Món to, ở gần mèo, hay lặp nhiều thì làm model; món nhỏ, ở xa, 
 
 ### 4.1. Mèo (7 model, 245 credit)
 
-Bé mới nở là Baby, Child dùng chung model Baby, rồi Teen, Adult (nhịp hiện tại: Baby ngày 0–3, Child 3–7, Teen 7–14, Adult từ ngày 14; đang được làm lại).
+Bé mới nở là Baby, Child dùng chung model Baby, rồi Teen, Adult (nhịp mới: Child trong 3 ngày đầu, Teen từ D3, Adult từ D7, Ultimate từ D15, nhanh hơn khi chăm tốt).
 Hệ do cách nuôi + tập quyết định lúc lên Adult nên cần đủ 5 Adult ngay từ Launch. Concept 12 giai đoạn Mèo Dat đã làm xong trên Gemini.
 Làm theo thứ tự bảng: `Cat_Teen` trước để thử cả đường ống (rig, shader lông kem, glow).
 
@@ -192,7 +193,7 @@ Cỡ chuẩn, gốc, trục của ô cảnh vật: `GARDEN_SPEC.md` mục 2. Đ�
 
 ## 5. Đợt 1 — Ultimate + đủ mỗi nhóm vườn 1 kiểu (15 model, 395 credit)
 
-Ultimate = Adult + nét "xịn" hơn, to hơn 8%. Khi nào cần ra Đợt 1 tùy nhịp game mới: người chơi tới Ultimate sớm thì làm 5 Ultimate trước.
+Ultimate = Adult + nét "xịn" hơn, to hơn 8%. Ultimate từ D15 (sớm hơn nếu chăm tốt), nên Đợt 1 ra trong ~2 tuần sau Launch và làm 5 Ultimate trước.
 
 | # | Model | Tên file / ô | Meshy | Credit | Tam giác | Phần riêng prompt |
 |---|---|---|---|---|---|---|
@@ -329,7 +330,7 @@ Thêm kiểu `_2`.. `_4` cho cây, bụi, đá (cùng giá mỗi kiểu) khi mu�
 
 | Tháng | Làm | Credit |
 |---|---|---|
-| Tháng 1 | **Launch** 15 model (gốc 445, ~750 nếu phải gen lại) + phần dư bắt đầu Đợt 1 (Ultimate Lửa, Nước…) | ~1.000 |
+| Tháng 1 | **Launch** 15 model (gốc 445, ~750 nếu phải gen lại) + phần dư làm Ultimate (cần ~2 tuần sau Launch) | ~1.000 |
 | Tháng 2 | Phần còn lại Đợt 1 + Đợt 2 (~800) + đầu Đợt 3 | ~1.000 |
 | Tháng 3 | Phần còn lại Đợt 3 + bắt đầu loài mới hoặc quái săn | ~1.000 |
 
