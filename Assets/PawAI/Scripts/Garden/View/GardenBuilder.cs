@@ -250,6 +250,15 @@ namespace PawAI.Garden.View
             var col = s.gameObject.AddComponent<BoxCollider>();   // chạm trúng + vật cản NavMesh
             col.center = new Vector3(0f, 0.9f, 0f);
             col.size = new Vector3(1.5f, 1.8f, 0.7f);
+            if (PropModels.Mount("AdventureSign", s) is PropMount sm)   // model ngoài (Resources/Garden/Props/AdventureSign): chữ trên biển do model vẽ
+                FitBox(col, sm, 1.5f, 0.7f);
+            else BuildAdventureSign(s);
+            if (!flat) return;   // vườn 3D: lối mòn, đá lát, lối đất ra đồi do GardenScenery dựng
+            BuildAdventurePath(l, z, decor);
+        }
+
+        private static void BuildAdventureSign(Transform s)
+        {
             Prim.Make(PrimitiveType.Cylinder, s, new Vector3(0f, 0.85f, 0f), new Vector3(0.12f, 0.85f, 0.12f), WoodDark);
             Prim.Make(PrimitiveType.Sphere, s, new Vector3(0f, 1.78f, 0f), Vector3.one * 0.2f, Prim.Hex("#FFD27A"), smoothness: 0.8f);   // đèn đầu cột
             // tấm trên: mũi tên chỉ ra ngoài vườn (sang trái)
@@ -264,7 +273,10 @@ namespace PawAI.Garden.View
             Prim.Make(PrimitiveType.Cube, s, new Vector3(0.42f, 0.27f, -0.21f), new Vector3(0.22f, 0.14f, 0.04f), Prim.Hex("#9E4430"));
             Prim.Make(PrimitiveType.Cylinder, s, new Vector3(-0.4f, 0.07f, -0.15f), new Vector3(0.12f, 0.22f, 0.12f), Prim.Hex("#F3E6C4"),
                       rotation: Quaternion.Euler(0f, 30f, 90f));
-            if (!flat) return;   // vườn 3D: lối mòn, đá lát, lối đất ra đồi do GardenScenery dựng
+        }
+
+        private static void BuildAdventurePath(GardenLayout l, GardenZone z, Transform decor)
+        {
             // đường đá từ biển ra khe hở hàng rào
             var gate = new NVec2(l.Min.X, (GateZ0 + GateZ1) * 0.5f);
             for (int i = 1; i <= 6; i++)
@@ -291,6 +303,7 @@ namespace PawAI.Garden.View
         private static void BuildBed(GardenZone z, Transform decor)
         {
             Transform b = Prim.Group(decor, "Bed", W(z.Center));
+            if (PropModels.Mount("Zone_Bed", b) != null) return;   // model ngoài Resources/Garden/Props/Zone_Bed
             Prim.Make(PrimitiveType.Cylinder, b, new Vector3(0f, 0.06f, 0f), new Vector3(2.5f, 0.06f, 2.5f), Prim.Hex("#E8D9C4"));
             Prim.Make(PrimitiveType.Cylinder, b, new Vector3(0f, 0.13f, 0f), new Vector3(1.9f, 0.05f, 1.9f), Prim.Hex("#F2B8B0"), smoothness: 0.1f);
             Prim.Make(PrimitiveType.Sphere, b, new Vector3(0f, 0.22f, 0.75f), new Vector3(0.9f, 0.26f, 0.5f), Prim.Hex("#FFF4E6"));
@@ -316,6 +329,7 @@ namespace PawAI.Garden.View
             var col = tray.AddComponent<BoxCollider>();
             col.size = new Vector3(1.05f, 0.8f, 1.05f);
             col.center = new Vector3(0f, 0.35f, 0f);
+            if (PropModels.Mount("FoodTray", tray.transform) != null) return tray.AddComponent<FoodSourceView>();   // khay + táo trong 1 model
             Prim.Make(PrimitiveType.Cylinder, tray.transform, new Vector3(0f, 0.12f, 0f), new Vector3(1.0f, 0.06f, 1.0f), WoodDark);
             string[] fruit = { "#E8453C", "#F29A2E", "#7BC043", "#E8453C", "#F2C84B" };
             for (int i = 0; i < fruit.Length; i++)
@@ -357,6 +371,7 @@ namespace PawAI.Garden.View
             {
                 Transform dummy = Prim.Group(obstacles, "Dummy" + i, W(z.Center + spots[i]));
                 dummy.gameObject.AddComponent<TrainingDummyView>().Level = i;
+                if (MountDummy(dummy, i, Prim.Hex(colors[i]))) continue;
                 Prim.Make(PrimitiveType.Cylinder, dummy, new Vector3(0f, 0.6f, 0f), new Vector3(0.14f, 0.6f, 0.14f), Wood, keepCollider: true);
                 Prim.Make(PrimitiveType.Capsule, dummy, new Vector3(0f, 1.25f, 0f), new Vector3(0.55f, 0.42f, 0.55f), Prim.Hex(colors[i]),
                           keepCollider: true);   // giữ collider để chạm trúng hình nộm
@@ -365,11 +380,48 @@ namespace PawAI.Garden.View
             // cổng đấu trường (PvP, Phase 4)
             Transform gate = Prim.Group(obstacles, "ArenaGate", W(z.Center + GardenSpots.ArenaGateOffset));
             gate.gameObject.AddComponent<ArenaGateView>();   // 2 cột có collider => chạm trúng cổng
+            if (PropModels.Mount("ArenaGate", gate) is PropMount gm)   // model ngoài: 2 cột vật cản ở 2 mép cổng, giữa vẫn đi qua được
+            {
+                foreach (float x in new[] { gm.Min.x + 0.2f, gm.Max.x - 0.2f })
+                {
+                    var pc = gate.gameObject.AddComponent<BoxCollider>();
+                    pc.center = new Vector3(x, gm.Height * 0.5f, 0f);
+                    pc.size = new Vector3(0.4f, gm.Height, Mathf.Max(0.4f, gm.Size.z));
+                }
+            }
+            else BuildGateCode(gate);
+            BuildMailbox(obstacles, z.Center + GardenSpots.MailboxOffset);
+        }
+
+        private static void BuildGateCode(Transform gate)
+        {
             foreach (float s in new[] { -1.3f, 1.3f })
                 Prim.Make(PrimitiveType.Cylinder, gate, new Vector3(s, 1.2f, 0f), new Vector3(0.3f, 1.2f, 0.3f), Prim.Hex("#9AA0A6"), keepCollider: true);
             Prim.Make(PrimitiveType.Cube, gate, new Vector3(0f, 2.45f, 0f), new Vector3(3.2f, 0.3f, 0.4f), Prim.Hex("#7E8389"));
             Prim.Make(PrimitiveType.Cube, gate, new Vector3(0f, 1.95f, 0f), new Vector3(1.6f, 0.5f, 0.05f), Prim.Hex("#C0392B"));
-            BuildMailbox(obstacles, z.Center + GardenSpots.MailboxOffset);
+        }
+
+        /// <summary>
+        /// Hình nộm model ngoài: Dummy_1 / Dummy_2 riêng nếu có (và đủ cả 2), không thì cả 3 dùng chung Dummy_0, game tô 3 màu Dễ / Thường / Khó
+        /// (phần tên "Tint" nhận đúng màu, model không tách phần đó thì cả hình nộm ngả màu nhẹ). false = không có model, dựng bằng code.
+        /// </summary>
+        private static bool MountDummy(Transform dummy, int level, Color tint)
+        {
+            bool own = PropModels.Has("Dummy_1") && PropModels.Has("Dummy_2");
+            PropMount m = PropModels.Mount(own ? "Dummy_" + level : "Dummy_0", dummy);
+            if (m == null) return false;
+            if (!own) PropModels.Tint(m.Model, tint);
+            var col = dummy.gameObject.AddComponent<BoxCollider>();   // chạm trúng + vật cản NavMesh
+            FitBox(col, m, 0.6f, 0.6f);
+            return true;
+        }
+
+        /// <summary>Collider hộp ôm model đã khớp (đáy ở 0), bề ngang / sâu không nhỏ hơn mức tối thiểu cho dễ chạm.</summary>
+        private static void FitBox(BoxCollider col, PropMount m, float minX, float minZ)
+        {
+            Vector3 c = (m.Min + m.Max) * 0.5f;
+            col.center = new Vector3(c.x, m.Height * 0.5f, c.z);
+            col.size = new Vector3(Mathf.Max(minX, m.Size.x), m.Height, Mathf.Max(minZ, m.Size.z));
         }
 
         /// <summary>Hòm thư: cột gỗ, thân xanh mái tròn, cờ đỏ, phong thư trắng thò ra ở cửa (mặt cửa nhìn về camera).</summary>
@@ -381,6 +433,12 @@ namespace PawAI.Garden.View
             var col = m.gameObject.AddComponent<BoxCollider>();   // vừa để chạm trúng, vừa là vật cản NavMesh
             col.center = new Vector3(0f, 0.75f, 0f);
             col.size = new Vector3(0.8f, 1.5f, 1.0f);
+            if (PropModels.Mount("Mailbox", m) is PropMount mm)   // model ngoài: cờ là phần "Flag" của model (gốc ở chân cán), thiếu thì gắn cờ code
+            {
+                FitBox(col, mm, 0.8f, 1.0f);
+                if (mm.Part("Flag") == null) BuildMailboxFlag(m, new Vector3(mm.Max.x + 0.02f, mm.Height * 0.8f, 0.1f));
+                return;
+            }
             Color blue = Prim.Hex("#4A90D9");
             Prim.Make(PrimitiveType.Cube, m, new Vector3(0f, 0.5f, 0f), new Vector3(0.12f, 1.0f, 0.12f), WoodDark);
             Prim.Make(PrimitiveType.Cube, m, new Vector3(0f, 1.12f, 0f), new Vector3(0.46f, 0.3f, 0.7f), blue, smoothness: 0.45f);
@@ -388,7 +446,12 @@ namespace PawAI.Garden.View
                       rotation: Quaternion.Euler(90f, 0f, 0f));   // mái tròn (nửa trên của trụ nằm ngang)
             Prim.Make(PrimitiveType.Cube, m, new Vector3(0f, 1.16f, -0.36f), new Vector3(0.42f, 0.36f, 0.02f), Prim.Hex("#3A78BE"));   // cửa
             Prim.Make(PrimitiveType.Cube, m, new Vector3(0f, 1.38f, -0.37f), new Vector3(0.28f, 0.16f, 0.02f), Color.white);   // phong thư
-            Transform flag = Prim.Group(m, "Flag", new Vector3(0.26f, 1.2f, 0.12f));   // xoay quanh chân cán: dựng = có quà (MailboxFlag)
+            BuildMailboxFlag(m, new Vector3(0.26f, 1.2f, 0.12f));
+        }
+
+        private static void BuildMailboxFlag(Transform m, Vector3 at)
+        {
+            Transform flag = Prim.Group(m, "Flag", at);   // xoay quanh chân cán: dựng = có quà (MailboxFlag)
             Prim.Make(PrimitiveType.Cube, flag, new Vector3(0f, 0.15f, 0f), new Vector3(0.03f, 0.34f, 0.03f), WoodDark);   // cán cờ
             Prim.Make(PrimitiveType.Cube, flag, new Vector3(0.01f, 0.26f, -0.1f), new Vector3(0.02f, 0.12f, 0.18f), Prim.Hex("#E2463F"));   // cờ
         }
@@ -414,6 +477,11 @@ namespace PawAI.Garden.View
             var col = s.gameObject.AddComponent<BoxCollider>();   // 1 hộp: vừa để chạm trúng, vừa là vật cản cho NavMesh
             col.center = new Vector3(0f, 1.3f, 0f);
             col.size = new Vector3(2.4f, 2.6f, 1.3f);
+            if (PropModels.Mount("Zone_Shop", s) is PropMount shop)   // model ngoài: quầy + mái + hàng bày + biển trong 1 model
+            {
+                FitBox(col, shop, 2.4f, 1.3f);
+                return;
+            }
             Color red = Prim.Hex("#E2463F"), cream = Prim.Hex("#FFF4E6");
 
             // quầy gỗ + mặt quầy + dải màu mặt trước

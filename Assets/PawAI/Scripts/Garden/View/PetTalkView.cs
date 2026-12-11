@@ -304,7 +304,7 @@ namespace PawAI.Garden.View
             }
         }
 
-        private static string DishColor(int dish)
+        internal static string DishColor(int dish)
         {
             if (dish < 0 || dish >= DishBook.Count) return "#E9A04A";
             switch (DishBook.First((DishKind)dish))

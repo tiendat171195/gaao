@@ -30,6 +30,7 @@ namespace PawAI.Garden.View
         {
             public Transform Root, Crop, Sparkle;
             public Renderer Soil;
+            public GameObject Model;   // luống rau model ngoài (FarmBed): đất ướt = tô sẫm (phần "Tint" hoặc cả luống)
             public PlotStage Stage = (PlotStage)(-1);
             public CropKind Kind;
             public bool Wet;
@@ -103,6 +104,25 @@ namespace PawAI.Garden.View
             col.center = new Vector3(0f, 0.2f, 0f);
             root.gameObject.AddComponent<FarmHandle>().Plot = index;
             var pv = new PlotView { Root = root };
+            float cropY = 0.12f;
+            if (PropModels.Mount("FarmBed", root, index) is PropMount bed)   // model ngoài Resources/Garden/Props/FarmBed (3 luống dùng chung, có thể _2.._4)
+            {
+                pv.Model = bed.Model;
+                cropY = Mathf.Clamp(bed.Height * 0.6f, 0.05f, 0.4f);   // cây mọc trên mặt đất của luống
+            }
+            else BuildBedShape(root, pv);
+            pv.Crop = Prim.Group(root, "Crop", new Vector3(0f, cropY, 0f));
+            pv.Sparkle = Prim.Group(root, "Sparkle", new Vector3(0f, 0.95f, 0f));
+            Prim.Make(PrimitiveType.Cube, pv.Sparkle, Vector3.zero, new Vector3(0.12f, 0.12f, 0.025f), Prim.Hex("#FFE066"), smoothness: 0.8f,
+                      rotation: Quaternion.Euler(0f, 0f, 45f));
+            Prim.Make(PrimitiveType.Cube, pv.Sparkle, Vector3.zero, new Vector3(0.07f, 0.07f, 0.03f), Color.white, smoothness: 0.9f);
+            pv.Sparkle.gameObject.SetActive(false);
+            return pv;
+        }
+
+        /// <summary>Luống đất + viền gỗ bằng khối (khi không có model ngoài).</summary>
+        private static void BuildBedShape(Transform root, PlotView pv)
+        {
             pv.Soil = Prim.Make(PrimitiveType.Cube, root, new Vector3(0f, 0.07f, 0f), new Vector3(0.9f, 0.1f, 1.2f), DrySoil, smoothness: 0.05f,
                                 name: "Soil").GetComponent<Renderer>();
             foreach (float s in new[] { -1f, 1f })   // viền gỗ
@@ -110,13 +130,6 @@ namespace PawAI.Garden.View
                 Prim.Make(PrimitiveType.Cube, root, new Vector3(0.5f * s, 0.08f, 0f), new Vector3(0.08f, 0.16f, 1.32f), Wood);
                 Prim.Make(PrimitiveType.Cube, root, new Vector3(0f, 0.08f, 0.64f * s), new Vector3(1.08f, 0.16f, 0.08f), Wood);
             }
-            pv.Crop = Prim.Group(root, "Crop", new Vector3(0f, 0.12f, 0f));
-            pv.Sparkle = Prim.Group(root, "Sparkle", new Vector3(0f, 0.95f, 0f));
-            Prim.Make(PrimitiveType.Cube, pv.Sparkle, Vector3.zero, new Vector3(0.12f, 0.12f, 0.025f), Prim.Hex("#FFE066"), smoothness: 0.8f,
-                      rotation: Quaternion.Euler(0f, 0f, 45f));
-            Prim.Make(PrimitiveType.Cube, pv.Sparkle, Vector3.zero, new Vector3(0.07f, 0.07f, 0.03f), Color.white, smoothness: 0.9f);
-            pv.Sparkle.gameObject.SetActive(false);
-            return pv;
         }
 
         private void BuildBasket(Transform obstacles, Vector3 at)
@@ -126,21 +139,33 @@ namespace PawAI.Garden.View
             col.size = new Vector3(0.7f, 0.6f, 0.7f);
             col.center = new Vector3(0f, 0.3f, 0f);
             _basket.gameObject.AddComponent<FarmHandle>().Plot = -1;
-            Prim.Make(PrimitiveType.Cylinder, _basket, new Vector3(0f, 0.14f, 0f), new Vector3(0.56f, 0.14f, 0.56f), Prim.Hex("#C08A4A"), smoothness: 0.1f);
-            Prim.Make(PrimitiveType.Cylinder, _basket, new Vector3(0f, 0.285f, 0f), new Vector3(0.6f, 0.02f, 0.6f), Prim.Hex("#8A5A2B"));
-            Prim.Make(PrimitiveType.Cube, _basket, new Vector3(0f, 0.5f, 0f), new Vector3(0.5f, 0.03f, 0.03f), Prim.Hex("#8A5A2B"));   // quai
-            foreach (float s in new[] { -1f, 1f })
-                Prim.Make(PrimitiveType.Cube, _basket, new Vector3(0.25f * s, 0.4f, 0f), new Vector3(0.03f, 0.22f, 0.03f), Prim.Hex("#8A5A2B"));
-            _basketFruit = Prim.Group(_basket, "Fruit", new Vector3(0f, 0.3f, 0f));
+            float fruitY = 0.3f;
+            if (PropModels.Mount("Prop_FruitBasket", _basket) is PropMount bm) fruitY = bm.Height * 0.6f;   // model ngoài: quả bày trên miệng giỏ
+            else BuildBasketShape(_basket);
+            _basketFruit = Prim.Group(_basket, "Fruit", new Vector3(0f, fruitY, 0f));
             // nồi nhỏ cạnh giỏ (Phase 13.4): chỗ nấu món, nấu xong khói thơm bốc lên
             _pot = Prim.Group(_basket, "Pot", new Vector3(-0.48f, 0f, 0.32f));
-            Color iron = Prim.Hex("#4A4E57");
-            Prim.Make(PrimitiveType.Cylinder, _pot, new Vector3(0f, 0.11f, 0f), new Vector3(0.3f, 0.1f, 0.3f), iron, smoothness: 0.45f);
-            Prim.Make(PrimitiveType.Cylinder, _pot, new Vector3(0f, 0.215f, 0f), new Vector3(0.32f, 0.012f, 0.32f), Prim.Hex("#5A5F69"), smoothness: 0.5f);
-            Prim.Make(PrimitiveType.Sphere, _pot, new Vector3(0f, 0.245f, 0f), new Vector3(0.06f, 0.04f, 0.06f), Prim.Hex("#C9A35A"), smoothness: 0.6f);
-            foreach (float s in new[] { -1f, 1f })   // 2 quai nồi
-                Prim.Make(PrimitiveType.Cube, _pot, new Vector3(0.17f * s, 0.17f, 0f), new Vector3(0.05f, 0.025f, 0.06f), iron);
+            if (PropModels.Mount("Prop_CookPot", _pot) == null) BuildPotShape(_pot);
             _pot.gameObject.SetActive(false);
+        }
+
+        private static void BuildBasketShape(Transform b)
+        {
+            Prim.Make(PrimitiveType.Cylinder, b, new Vector3(0f, 0.14f, 0f), new Vector3(0.56f, 0.14f, 0.56f), Prim.Hex("#C08A4A"), smoothness: 0.1f);
+            Prim.Make(PrimitiveType.Cylinder, b, new Vector3(0f, 0.285f, 0f), new Vector3(0.6f, 0.02f, 0.6f), Prim.Hex("#8A5A2B"));
+            Prim.Make(PrimitiveType.Cube, b, new Vector3(0f, 0.5f, 0f), new Vector3(0.5f, 0.03f, 0.03f), Prim.Hex("#8A5A2B"));   // quai
+            foreach (float s in new[] { -1f, 1f })
+                Prim.Make(PrimitiveType.Cube, b, new Vector3(0.25f * s, 0.4f, 0f), new Vector3(0.03f, 0.22f, 0.03f), Prim.Hex("#8A5A2B"));
+        }
+
+        private static void BuildPotShape(Transform pot)
+        {
+            Color iron = Prim.Hex("#4A4E57");
+            Prim.Make(PrimitiveType.Cylinder, pot, new Vector3(0f, 0.11f, 0f), new Vector3(0.3f, 0.1f, 0.3f), iron, smoothness: 0.45f);
+            Prim.Make(PrimitiveType.Cylinder, pot, new Vector3(0f, 0.215f, 0f), new Vector3(0.32f, 0.012f, 0.32f), Prim.Hex("#5A5F69"), smoothness: 0.5f);
+            Prim.Make(PrimitiveType.Sphere, pot, new Vector3(0f, 0.245f, 0f), new Vector3(0.06f, 0.04f, 0.06f), Prim.Hex("#C9A35A"), smoothness: 0.6f);
+            foreach (float s in new[] { -1f, 1f })   // 2 quai nồi
+                Prim.Make(PrimitiveType.Cube, pot, new Vector3(0.17f * s, 0.17f, 0f), new Vector3(0.05f, 0.025f, 0.06f), iron);
         }
 
         /// <summary>Dựng lại cây của 1 luống theo loại + giai đoạn (3 cây / luống, bí ngô 2 quả to).</summary>
@@ -248,8 +273,11 @@ namespace PawAI.Garden.View
                 {
                     float a = shown * 2.4f, r = 0.07f + (shown % 3) * 0.06f;
                     float size = k == CropKind.Pumpkin ? 0.16f : k == CropKind.Blueberry ? 0.07f : 0.1f;
-                    Prim.Make(PrimitiveType.Sphere, _basketFruit, new Vector3(Mathf.Cos(a) * r, 0.02f + (shown / 5) * 0.04f, Mathf.Sin(a) * r),
-                              Vector3.one * size, FruitColors[(int)k], smoothness: 0.5f);
+                    var at = new Vector3(Mathf.Cos(a) * r, 0.02f + (shown / 5) * 0.04f, Mathf.Sin(a) * r);
+                    Transform holder = Prim.Group(_basketFruit, "Fruit" + shown, at);
+                    holder.localRotation = Quaternion.Euler(0f, shown * 47f, 0f);
+                    if (PropModels.Mount(PropCatalog.CropSlot(k), holder, shown) == null)   // model quả ngoài (Prop_Strawberry...) nếu có
+                        Prim.Make(PrimitiveType.Sphere, holder, Vector3.zero, Vector3.one * size, FruitColors[(int)k], smoothness: 0.5f);
                 }
             }
         }
@@ -303,7 +331,8 @@ namespace PawAI.Garden.View
                 if (wet != pv.Wet || first)
                 {
                     pv.Wet = wet;
-                    pv.Soil.sharedMaterial = MaterialFactory.Lit(wet ? WetSoil : DrySoil, wet ? 0.35f : 0.05f);
+                    if (pv.Soil != null) pv.Soil.sharedMaterial = MaterialFactory.Lit(wet ? WetSoil : DrySoil, wet ? 0.35f : 0.05f);
+                    else if (pv.Model != null) PropModels.Tint(pv.Model, WetSoil, wet ? 0.6f : 0f, wet ? 0.3f : 0f);
                 }
             }
             int total = 0;
@@ -411,7 +440,10 @@ namespace PawAI.Garden.View
             }
             if (r != FarmResult.Ok) return;
             Vector3 from = _plots[plot].Root.position + Vector3.up * 0.3f;
-            for (int i = 0; i < count; i++) FlyingFruit.Launch(transform, from, _basket.position + Vector3.up * 0.4f, FruitColors[(int)def.Kind], i * 0.12f);
+            Vector3 into = _basket.position + Vector3.up * 0.4f;
+            for (int i = 0; i < count; i++)
+                if (PropFly.Launch(PropCatalog.CropSlot(def.Kind), transform, from, () => into, 0.8f, i * 0.12f, 1.6f) == null)   // model quả ngoài bay vào giỏ
+                    FlyingFruit.Launch(transform, from, into, FruitColors[(int)def.Kind], i * 0.12f);
             Sfx.Play(SoundId.Pop, 0.45f);
             Sfx.Play(SoundId.Treasure, 0.35f, 1.1f);
             Refresh(false);
@@ -640,6 +672,8 @@ namespace PawAI.Garden.View
             if (r == CareResult.Ok)
             {
                 pet.EatSnack(_basket.position + Vector3.up * 0.35f);
+                PropFly.Launch(PropCatalog.CropSlot(_tripCrop), transform, _basket.position + Vector3.up * 0.35f, () => pet != null ? pet.MouthPosition : _basket.position,
+                               0.45f, 0f, 0.3f);   // có model quả ngoài: quả bay từ giỏ vào miệng bé
                 Sfx.PlayVaried(SoundId.Munch, 0.5f);
                 Refresh(false);
                 GardenUi.Toast("Bé ăn " + def.Name + ": " + def.Effect + "!", 2.5f);
@@ -658,6 +692,9 @@ namespace PawAI.Garden.View
             if (_kitchen.Serve(_tripDish) == CareResult.Ok)
             {
                 pet.EatSnack(_basket.position + Vector3.up * 0.35f);
+                Color dish = Prim.Hex(PetTalkView.DishColor((int)_tripDish));
+                PropFly.Launch("Prop_DishBowl", transform, _basket.position + Vector3.up * 0.35f, () => pet != null ? pet.MouthPosition : _basket.position,
+                               0.5f, 0f, 0.3f, go => PropModels.Tint(go, dish, 1f, 0f));   // bát dùng chung, phần "Tint" (món trong bát) theo màu món
                 Sfx.PlayVaried(SoundId.Munch, 0.5f);
                 GardenUi.Toast("Bé ăn " + def.Name + ": " + def.Effect + "!", 2.6f);
                 return;

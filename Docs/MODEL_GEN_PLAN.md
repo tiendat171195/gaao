@@ -48,11 +48,30 @@ Nguồn: `Docs/GDD.md`, `Docs/SPECIES_SPEC.md` mục 13, `Docs/GARDEN_SPEC.md`, 
 |---|---|---|
 | Thú (12 file / loài) | **Có** (`SpeciesModel.ExternalFolder`, `ModelCatalog`) | `Assets/PawAI/Resources/Pets/Species/Cat_<Giai đoạn>[_<Hệ>].fbx` |
 | 26 ô cảnh vật vườn | **Có** (`SceneryUnity`, `SceneryCatalog`) | `Assets/PawAI/Resources/Garden/Models/<Tên ô>.fbx` |
-| Khu chơi, đồ ăn, đồ chơi, phụ kiện, trang trí, trứng, bia mộ | **Chưa**: dựng bằng khối trong code | đề xuất `Resources/Garden/Props/<Tên>.fbx` |
+| 34 ô đồ vật: khu chơi, đồ ăn, đồ chơi, phụ kiện, trang trí | **Có** (`PropCatalog`, `PropModels`) | `Assets/PawAI/Resources/Garden/Props/<Tên ô>.fbx` |
+| Trứng, bia mộ | **Chưa**: dựng bằng khối trong code (Phase 5) | — |
 | Model skill, mảnh giáp | **Chưa**: khối hộp + hạt sáng trong `SkillFx`, `HuntFx`, `SpeciesArmor` | đề xuất `Resources/Battle/Fx/<Tên>.fbx` |
 | Quái săn, điểm mốc đi dạo, bạn nhỏ | **Chưa** | — |
 
 Món thuộc nhóm "Chưa" cần bộ nạp (không tốn credit): có file thì thay khối code, không có thì giữ bản code, như cách làm cảnh vật.
+
+### 1.1. Bộ nạp đồ vật (`Garden/Props`)
+
+- **Tên file** = tên ô trong bảng các phase (`Zone_Bed.fbx`, `Prop_Apple.fbx`…). Thêm kiểu khác cho cùng ô: `<Tên>_2` … `<Tên>_4`
+  (luống, khay quả, đồ ăn bay ra chọn kiểu theo vị trí). Không có file → giữ bản code, nhìn như cũ.
+- **Trục:** Y lên, mặt trước của món hướng +Z trong Unity (đúng như GLB của Meshy; trong Blender là −Y). Không cần chỉnh cỡ, gốc hay hướng:
+  game co đều theo số đo của ô, đặt đáy chạm đất (quả, đồ ăn, nơ, khăn, bóng đặt gốc ở tâm), quay đồ trong vườn 180° cho mặt trước nhìn camera,
+  xoay thêm 90° nếu món dài nằm sai trục (quầy, cổng, ghế, đèn lồng, cổng hoa dài theo X; luống dài theo Z). Phụ kiện giữ +Z = hướng mặt bé.
+- **Collider bỏ hết khỏi file**, game tự đặt hộp va chạm theo khung model (để NavMesh vẫn đúng).
+- **Phần chuyển động** (tên object trong file, đuôi `.001` của Blender vẫn nhận): `Flag` ở `Mailbox` (gốc ở bản lề; thiếu thì game gắn cờ code),
+  `Blades` ở `Decor_Windmill` (gốc ở trục), `Lantern0..2` ở `Decor_Lanterns` (con `Bulb` để sáng ban đêm), `Lure` ở `Toy_FeatherWand`,
+  `Crank` ở `Toy_BubbleMachine` (gốc ở trục quay).
+- **Phần tô màu:** object hoặc material có chữ `Tint` được game tô (áo `Dummy_0` theo màu từng bù nhìn, phần trên `Prop_DishBowl` theo món,
+  đất `FarmBed` khi tưới). Không có `Tint` thì game tô nhẹ cả model.
+- `Dummy_1`, `Dummy_2` có file riêng thì dùng; thiếu một trong hai thì cả 3 bù nhìn dùng `Dummy_0` tô 3 màu. `Prop_Porridge` thiếu → dùng
+  `Prop_DishBowl` tô trắng. Quầy hàng, biển phiêu lưu có model thì chữ trên biển lấy từ model.
+- **Bảng DEV ▸ Vườn 3D** liệt kê từng file đã nạp: số tam giác, cỡ đo, lời nhận xét (lệch đơn vị, nằm sai trục, quá ngân sách 1,5 lần,
+  thiếu phần chuyển động). Nút "Model ngoài cảnh" tắt / bật cả cảnh vật lẫn đồ vật để so bản code.
 
 **Giữ bằng code, không gen:** địa hình, mặt nước, hồ, suối, bầu trời, mây, nền sân tập, ụ kho báu, cây rau đang lớn trên luống, hiệu ứng lửa / nước /
 ánh sáng / bóng tối. Thêm 8 ô cảnh vật có ngân sách quá nhỏ cho model AI (giảm xuống ≤ 150 tam giác thì thành cục, bản code đẹp hơn):
@@ -78,7 +97,7 @@ bộ nạp có thể cho ô cây chưa có file mượn tạm model `Tree_Oak` (
    **Không dùng** Remesh, Rig, Animation của Meshy (trang trợ giúp ghi 5 / 5 / 3 credit, auto-rig chỉ cho người). Giảm tam giác + gắn xương làm bằng Blender, 0 credit.
 3. **Tải GLB** (kèm texture) ▸ gửi qua chat, đặt tên đúng cột "Tên file".
 4. **Mình xử lý:** thú qua `Tools/Blender/meshy_rig.py --stage <Giai đoạn>` (14.000 tam giác, xương chuẩn, socket); cảnh vật qua
-   `garden_slots.py fit`; đồ khác qua bộ nạp mới. Gửi ảnh trong game để duyệt.
+   `garden_slots.py fit`; đồ vật chỉ cần đổi GLB sang FBX, bộ nạp `Garden/Props` tự khớp (mục 1.1). Gửi ảnh trong game để duyệt.
 
 Giá theo trang credit của Meshy (cập nhật 9/12/2026); Meshy ghi "chỉ để tham khảo", xem số credit hiện trên web trước khi bấm.
 
@@ -133,7 +152,7 @@ Bé mới nở là Baby (ngày 0–3), Child dùng chung model Baby (ngày 3–7
 
 ### Bước 1.2 — Vườn lõi (8 model, 200 credit)
 
-Thứ camera vườn thấy mỗi lần mở game: chòi ăn, ổ ngủ, khay táo, cây và đá lặp nhiều nhất. ★ = cần bộ nạp `Garden/Props`.
+Thứ camera vườn thấy mỗi lần mở game: chòi ăn, ổ ngủ, khay táo, cây và đá lặp nhiều nhất. ★ = nạp qua bộ nạp `Garden/Props` (mục 1.1).
 
 | # | Model | Tên file / ô | Meshy | Credit | Tam giác | Phần riêng prompt |
 |---|---|---|---|---|---|---|

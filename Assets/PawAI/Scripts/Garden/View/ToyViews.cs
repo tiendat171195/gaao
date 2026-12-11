@@ -56,10 +56,13 @@ namespace PawAI.Garden.View
             go.transform.position = home + Vector3.up * Radius;
             var v = go.AddComponent<BallView>();
             v._home = home;
-            Prim.Make(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * Radius * 2f, Prim.Hex("#E8483B"), smoothness: 0.55f);
-            Prim.Make(PrimitiveType.Cylinder, go.transform, Vector3.zero, new Vector3(Radius * 2.04f, 0.018f, Radius * 2.04f), Color.white, smoothness: 0.5f);
-            Prim.Make(PrimitiveType.Cylinder, go.transform, Vector3.zero, new Vector3(Radius * 2.04f, 0.018f, Radius * 2.04f), Prim.Hex("#FFD23F"),
-                      smoothness: 0.5f, rotation: Quaternion.Euler(90f, 0f, 0f));
+            if (PropModels.Mount("Toy_Ball", go.transform) == null)   // model ngoài Resources/Garden/Props/Toy_Ball (lăn theo vật lý của bóng)
+            {
+                Prim.Make(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * Radius * 2f, Prim.Hex("#E8483B"), smoothness: 0.55f);
+                Prim.Make(PrimitiveType.Cylinder, go.transform, Vector3.zero, new Vector3(Radius * 2.04f, 0.018f, Radius * 2.04f), Color.white, smoothness: 0.5f);
+                Prim.Make(PrimitiveType.Cylinder, go.transform, Vector3.zero, new Vector3(Radius * 2.04f, 0.018f, Radius * 2.04f), Prim.Hex("#FFD23F"),
+                          smoothness: 0.5f, rotation: Quaternion.Euler(90f, 0f, 0f));
+            }
             v._body = go.AddComponent<SphereCollider>();
             v._body.radius = Radius;
             v._body.sharedMaterial = new PhysicsMaterial("PawAIBall")
@@ -238,6 +241,8 @@ namespace PawAI.Garden.View
     public sealed class FeatherWandView : MonoBehaviour
     {
         private Transform _lure;
+        private Vector3 _lureRest = new Vector3(0.09f, 0.93f, 0f);   // chỗ chùm lông nằm yên (so với gốc cần)
+        private Quaternion _lureRot = Quaternion.identity;
         private bool _held;
         private Vector3 _target;
         private float _wiggle;
@@ -251,15 +256,18 @@ namespace PawAI.Garden.View
             go.transform.SetParent(parent, false);
             go.transform.position = home;
             var v = go.AddComponent<FeatherWandView>();
-            Prim.Make(PrimitiveType.Cylinder, go.transform, new Vector3(0f, 0.12f, 0f), new Vector3(0.32f, 0.12f, 0.32f), Prim.Hex("#C77D4A"), smoothness: 0.2f);
-            Prim.Make(PrimitiveType.Cylinder, go.transform, new Vector3(0f, 0.245f, 0f), new Vector3(0.28f, 0.01f, 0.28f), Prim.Hex("#7A5236"));
-            Prim.Make(PrimitiveType.Cylinder, go.transform, new Vector3(0.04f, 0.55f, 0f), new Vector3(0.03f, 0.36f, 0.03f), Prim.Hex("#B9865A"),
-                      rotation: Quaternion.Euler(0f, 0f, -8f));
-            v._lure = Prim.Group(go.transform, "Lure", new Vector3(0.09f, 0.93f, 0f));
-            string[] colors = { "#F25C9B", "#6EC6FF", "#FFD23F" };
-            for (int i = 0; i < 3; i++)
-                Prim.Make(PrimitiveType.Sphere, v._lure, new Vector3((i - 1) * 0.05f, 0.04f * (i % 2), 0f), new Vector3(0.07f, 0.2f, 0.03f), Prim.Hex(colors[i]),
-                          smoothness: 0.3f, rotation: Quaternion.Euler(0f, 0f, (i - 1) * 25f));
+            PropMount m = PropModels.Mount("Toy_FeatherWand", go.transform);
+            if (m != null)   // model ngoài: phần "Lure" (chùm lông) bay theo ngón tay
+            {
+                v._lure = m.Part("Lure");
+                if (v._lure != null)
+                {
+                    v._lureRest = v._lure.position - go.transform.position;
+                    v._lureRot = v._lure.localRotation;
+                }
+                else v._lureRest = new Vector3(m.Max.x * 0.5f, m.Height, 0f);
+            }
+            if (v._lure == null) v.BuildCode(go.transform, m != null);
             var col = go.AddComponent<BoxCollider>();   // chạm trúng cả chậu + cần (to hơn hình cho dễ chạm)
             col.center = new Vector3(0f, 0.5f, 0f);
             col.size = new Vector3(0.7f, 1.1f, 0.7f);
@@ -267,6 +275,33 @@ namespace PawAI.Garden.View
             ToyHandle.Block(go, new Vector3(0f, 0.15f, 0f), new Vector3(0.36f, 0.3f, 0.36f));
             v._target = v._lure.position;
             return v;
+        }
+
+        /// <summary>Chậu + cần + chùm lông bằng khối (không có model, hoặc model chưa tách phần "Lure": chỉ dựng chùm lông).</summary>
+        private void BuildCode(Transform root, bool lureOnly)
+        {
+            if (lureOnly)
+            {
+                _lure = Prim.Group(root, "Lure", _lureRest);
+                BuildLure();
+                return;
+            }
+            var go = root.gameObject;
+            var v = this;
+            Prim.Make(PrimitiveType.Cylinder, go.transform, new Vector3(0f, 0.12f, 0f), new Vector3(0.32f, 0.12f, 0.32f), Prim.Hex("#C77D4A"), smoothness: 0.2f);
+            Prim.Make(PrimitiveType.Cylinder, go.transform, new Vector3(0f, 0.245f, 0f), new Vector3(0.28f, 0.01f, 0.28f), Prim.Hex("#7A5236"));
+            Prim.Make(PrimitiveType.Cylinder, go.transform, new Vector3(0.04f, 0.55f, 0f), new Vector3(0.03f, 0.36f, 0.03f), Prim.Hex("#B9865A"),
+                      rotation: Quaternion.Euler(0f, 0f, -8f));
+            v._lure = Prim.Group(go.transform, "Lure", new Vector3(0.09f, 0.93f, 0f));
+            BuildLure();
+        }
+
+        private void BuildLure()
+        {
+            string[] colors = { "#F25C9B", "#6EC6FF", "#FFD23F" };
+            for (int i = 0; i < 3; i++)
+                Prim.Make(PrimitiveType.Sphere, _lure, new Vector3((i - 1) * 0.05f, 0.04f * (i % 2), 0f), new Vector3(0.07f, 0.2f, 0.03f), Prim.Hex(colors[i]),
+                          smoothness: 0.3f, rotation: Quaternion.Euler(0f, 0f, (i - 1) * 25f));
         }
 
         public void Grab() => _held = true;
@@ -289,10 +324,10 @@ namespace PawAI.Garden.View
         {
             float dt = Time.deltaTime;
             _wiggle += dt;
-            Vector3 goal = _held ? _target + Vector3.up * Mathf.Sin(_wiggle * 6f) * 0.08f : transform.position + new Vector3(0.09f, 0.93f, 0f);
+            Vector3 goal = _held ? _target + Vector3.up * Mathf.Sin(_wiggle * 6f) * 0.08f : transform.position + _lureRest;
             _lure.position = Vector3.Lerp(_lure.position, goal, 1f - Mathf.Exp(-dt * (_held ? 10f : 6f)));
             float k = _held ? 1f : 0.25f;
-            _lure.localRotation = Quaternion.Euler(Mathf.Sin(_wiggle * 9f) * 25f * k, _wiggle * 140f * k, Mathf.Sin(_wiggle * 7f) * 18f * k);
+            _lure.localRotation = _lureRot * Quaternion.Euler(Mathf.Sin(_wiggle * 9f) * 25f * k, _wiggle * 140f * k, Mathf.Sin(_wiggle * 7f) * 18f * k);
         }
     }
 
@@ -300,6 +335,7 @@ namespace PawAI.Garden.View
     public sealed class BubbleMachineView : MonoBehaviour
     {
         private Transform _crank;
+        private Vector3 _crankAxis = Vector3.right;   // trục quay tay quay, trong khung của phần
         private float _spin, _cooldown;
 
         public bool Ready => _cooldown <= 0f;
@@ -311,6 +347,24 @@ namespace PawAI.Garden.View
             go.transform.SetParent(parent, false);
             go.transform.position = home;
             var v = go.AddComponent<BubbleMachineView>();
+            if (PropModels.Mount("Toy_BubbleMachine", go.transform) is PropMount m)   // model ngoài: phần "Crank" (gốc ở trục) quay khi thổi
+            {
+                v._crank = m.Part("Crank") ?? Prim.Group(go.transform, "Crank");
+                v._crankAxis = v._crank.InverseTransformDirection(go.transform.right).normalized;
+            }
+            else v.BuildCode(go.transform);
+            var col = go.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 0.45f, 0f);
+            col.size = new Vector3(0.8f, 0.95f, 0.7f);
+            go.AddComponent<ToyHandle>().Kind = ToyKind.Bubbles;
+            ToyHandle.Block(go, new Vector3(0f, 0.4f, 0f), new Vector3(0.6f, 0.8f, 0.5f));
+            return v;
+        }
+
+        private void BuildCode(Transform root)
+        {
+            var go = root.gameObject;
+            var v = this;
             Color mint = Prim.Hex("#7FD6C2"), pink = Prim.Hex("#FF9EC4");
             foreach (float x in new[] { -0.2f, 0.2f })
                 foreach (float z in new[] { -0.15f, 0.15f })
@@ -322,12 +376,6 @@ namespace PawAI.Garden.View
             v._crank = Prim.Group(go.transform, "Crank", new Vector3(0.3f, 0.4f, 0f));
             Prim.Make(PrimitiveType.Cube, v._crank, new Vector3(0.03f, 0.08f, 0f), new Vector3(0.04f, 0.18f, 0.04f), Prim.Hex("#F2C84B"));
             Prim.Make(PrimitiveType.Sphere, v._crank, new Vector3(0.05f, 0.17f, 0f), Vector3.one * 0.07f, Prim.Hex("#E2463F"));
-            var col = go.AddComponent<BoxCollider>();
-            col.center = new Vector3(0f, 0.45f, 0f);
-            col.size = new Vector3(0.8f, 0.95f, 0.7f);
-            go.AddComponent<ToyHandle>().Kind = ToyKind.Bubbles;
-            ToyHandle.Block(go, new Vector3(0f, 0.4f, 0f), new Vector3(0.6f, 0.8f, 0.5f));
-            return v;
         }
 
         public void Puff()
@@ -342,7 +390,7 @@ namespace PawAI.Garden.View
             _cooldown -= dt;
             if (_spin <= 0f) return;
             _spin -= dt;
-            _crank.Rotate(new Vector3(720f * dt, 0f, 0f), Space.Self);
+            _crank.localRotation *= Quaternion.AngleAxis(720f * dt, _crankAxis);
         }
     }
 

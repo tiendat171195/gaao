@@ -247,7 +247,17 @@ namespace PawAI.Garden.View
     public static class SceneryModels
     {
         /// <summary>Dùng model / ảnh ngoài nếu có (DEV tắt được). Đổi xong phải vào lại vườn.</summary>
-        public static bool Enabled { get; set; } = true;
+        public static bool Enabled
+        {
+            get => _enabled;
+            set
+            {
+                _enabled = value;
+                PawAI.Core.Unity.PropModels.Enabled = value;   // 1 nút DEV cho cả cảnh vật lẫn đồ vật (Resources/Garden/Props)
+            }
+        }
+
+        private static bool _enabled = true;
 
         private static readonly Dictionary<string, GameObject[]> Cache = new Dictionary<string, GameObject[]>();
         private static readonly List<SceneryModelReport> ReportList = new List<SceneryModelReport>();
@@ -291,6 +301,7 @@ namespace PawAI.Garden.View
         {
             Cache.Clear();
             ReportList.Clear();
+            PawAI.Core.Unity.PropModels.ClearCache();
         }
 
         /// <summary>Bắt đầu 1 lần dựng vườn: xóa bảng soát cũ.</summary>

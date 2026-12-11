@@ -1,0 +1,298 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+
+namespace PawAI.Core
+{
+    /// <summary>Game khớp cạnh nào của model ngoài với cỡ chuẩn của ô (co đều 3 trục theo cạnh đó).</summary>
+    public enum PropFit
+    {
+        /// <summary>Theo bề cao (món đứng: hình nộm, cổng, hòm thư, quầy...).</summary>
+        Height = 0,
+
+        /// <summary>Theo bề ngang lớn nhất trên mặt đất, max(X, Z) (món dẹt: ổ ngủ, khay, luống rau, giỏ).</summary>
+        Width = 1,
+
+        /// <summary>Theo cạnh dài nhất (món nhỏ cầm tay: quả, bóng, bánh, phụ kiện).</summary>
+        Longest = 2,
+    }
+
+    /// <summary>Gốc của món: đáy chạm đất (món đặt trong vườn) hay tâm khối (món cầm tay / bay / đội trên đầu).</summary>
+    public enum PropPivot { Bottom = 0, Center = 1 }
+
+    /// <summary>Nhóm đồ (bảng DEV, tài liệu, bóng đổ).</summary>
+    public enum PropGroup { Zone = 0, Care = 1, Food = 2, Toy = 3, Accessory = 4, Decor = 5 }
+
+    /// <summary>
+    /// 1 ô model ngoài cho đồ vật (không phải thú, không phải 26 ô cảnh vật): có file Resources/Garden/Props/&lt;Name&gt; (FBX / GLB / prefab)
+    /// thì game đặt model đó thay cho bản dựng bằng code. Game tự co cỡ, đặt gốc, (nếu cần) xoay 90° cho đúng chiều dài, nên model từ tool AI
+    /// thả vào là dùng được. Quy ước file: trục Y lên, mặt trước nhìn +Z của Unity (như Meshy / glTF xuất ra; Blender: −Y) —
+    /// game tự quay đồ trong vườn 180° cho mặt trước nhìn về camera (−Z), phụ kiện giữ nguyên (+Z = hướng mặt bé).
+    /// </summary>
+    public sealed class PropSlot
+    {
+        public readonly string Name;
+        public readonly string Title;
+        public readonly PropGroup Group;
+        public readonly PropFit Fit;
+        public readonly PropPivot Pivot;
+
+        /// <summary>Cỡ gần đúng của bản code (m: X rộng, Y cao, Z sâu). Cạnh theo <see cref="Fit"/> là cỡ game co model về.</summary>
+        public readonly Vector3 Size;
+
+        public readonly int TriBudget;
+
+        /// <summary>Trục dài của món trong game (luống rau dọc Z, ghế dọc X): model nằm sai trục thì game xoay 90°. null = không quan tâm.</summary>
+        public readonly char? LongAxis;
+
+        /// <summary>Phần chuyển động / tô màu model nên tách thành object con có đúng tên này (không có thì game bỏ qua, dùng bản code nếu có).</summary>
+        public readonly string[] Parts;
+
+        public PropSlot(string name, string title, PropGroup group, PropFit fit, PropPivot pivot, Vector3 size, int triBudget,
+                        char? longAxis = null, params string[] parts)
+        {
+            Name = name;
+            Title = title;
+            Group = group;
+            Fit = fit;
+            Pivot = pivot;
+            Size = size;
+            TriBudget = triBudget;
+            LongAxis = longAxis;
+            Parts = parts ?? Array.Empty<string>();
+        }
+
+        /// <summary>Cỡ đích (m) của cạnh game khớp.</summary>
+        public float Target => Measure(Size, Fit);
+
+        /// <summary>Mặt trước của món trong game nhìn về camera (−Z) → game quay file 180°. Phụ kiện: false (đầu bé nhìn +Z).</summary>
+        public bool FaceCamera => Group != PropGroup.Accessory;
+
+        /// <summary>Cạnh đo theo kiểu khớp.</summary>
+        public static float Measure(Vector3 size, PropFit fit) =>
+            fit == PropFit.Height ? size.Y : fit == PropFit.Width ? Math.Max(size.X, size.Z) : Math.Max(size.X, Math.Max(size.Y, size.Z));
+
+        /// <summary>Khung bao chuẩn quanh gốc (đáy ở y = 0 hoặc tâm ở gốc) — khuôn cho lệnh Blender garden_slots.py fit.</summary>
+        public Vector3 Min => Pivot == PropPivot.Bottom ? new Vector3(-Size.X * 0.5f, 0f, -Size.Z * 0.5f) : -Size * 0.5f;
+
+        public Vector3 Max => Pivot == PropPivot.Bottom ? new Vector3(Size.X * 0.5f, Size.Y, Size.Z * 0.5f) : Size * 0.5f;
+    }
+
+    /// <summary>Kết quả tự khớp 1 model ngoài: xoay, co, dời để vừa ô. Áp theo thứ tự: xoay quanh Y → co đều → dời.</summary>
+    public struct PropFitResult
+    {
+        public int Yaw;          // góc quay quanh Y game đặt cho file (0 / 90 / 180 / 270, độ, theo Quaternion.Euler của Unity)
+        public bool Turn90;      // có thêm 90° vì trục dài sai
+        public float Scale;      // co đều
+        public Vector3 Offset;   // dời sau khi co (khung món)
+        public Vector3 Min, Max; // khung bao sau khi khớp (khung món)
+        public bool TrisOk;
+        public bool UnitSuspect; // phải co quá 30 lần / còn 1/30: có thể sai đơn vị (cm / mm)
+        public bool LyingSuspect;   // món đứng mà model đang nằm (bề ngang sau khi co quá 3 lần chuẩn)
+
+        public Vector3 Size => Max - Min;
+        public bool Ok => TrisOk && !LyingSuspect;
+    }
+
+    /// <summary>
+    /// Danh mục ô model đồ vật (C# thuần, test được): ổ ngủ, khay, quầy, hòm thư, hình nộm, cổng, biển, gốc cây sổ tay, luống rau, giỏ, nồi,
+    /// quả, món ăn, đồ chơi, phụ kiện, đồ trang trí. Tên ô = tên file trong Docs/MODEL_GEN_PLAN.md. Mỗi ô có thể có thêm kiểu &lt;Tên&gt;_2.._4.
+    /// </summary>
+    public static class PropCatalog
+    {
+        /// <summary>Thư mục trong Resources (file: Assets/PawAI/Resources/Garden/Props/&lt;Tên&gt;.fbx).</summary>
+        public const string Folder = "Garden/Props/";
+
+        public const int MaxVariants = 4;
+
+        private static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
+
+        public static readonly PropSlot[] Slots =
+        {
+            // ---- khu chơi trong vườn
+            new PropSlot("Zone_Bed", "Ổ ngủ", PropGroup.Zone, PropFit.Width, PropPivot.Bottom, V(2.5f, 0.35f, 2.5f), 3000),
+            new PropSlot("FoodTray", "Khay đồ ăn (có táo)", PropGroup.Zone, PropFit.Width, PropPivot.Bottom, V(1f, 0.36f, 1f), 1500),
+            new PropSlot("Zone_Shop", "Quầy hàng", PropGroup.Zone, PropFit.Height, PropPivot.Bottom, V(2.2f, 2.6f, 1.25f), 6000, 'X'),
+            new PropSlot("Mailbox", "Hòm thư", PropGroup.Zone, PropFit.Height, PropPivot.Bottom, V(0.5f, 1.3f, 0.75f), 1500, null, "Flag"),
+            new PropSlot("Dummy_0", "Hình nộm (Dễ; Thường / Khó dùng chung nếu thiếu Dummy_1 / Dummy_2)", PropGroup.Zone, PropFit.Height,
+                         PropPivot.Bottom, V(0.6f, 2.05f, 0.6f), 3000, null, "Tint"),
+            new PropSlot("Dummy_1", "Hình nộm Thường (riêng, không bắt buộc)", PropGroup.Zone, PropFit.Height, PropPivot.Bottom, V(0.6f, 2.05f, 0.6f), 3000),
+            new PropSlot("Dummy_2", "Hình nộm Khó (riêng, không bắt buộc)", PropGroup.Zone, PropFit.Height, PropPivot.Bottom, V(0.6f, 2.05f, 0.6f), 3000),
+            new PropSlot("ArenaGate", "Cổng đấu trường", PropGroup.Zone, PropFit.Height, PropPivot.Bottom, V(3.2f, 2.6f, 0.4f), 3000, 'X'),
+            new PropSlot("AdventureSign", "Biển Thám hiểm", PropGroup.Zone, PropFit.Height, PropPivot.Bottom, V(1.6f, 1.9f, 0.5f), 2000),
+            new PropSlot("NotebookStump", "Gốc cây đặt sổ tay", PropGroup.Zone, PropFit.Width, PropPivot.Bottom, V(0.65f, 0.52f, 0.65f), 1500),
+            new PropSlot("FarmBed", "Luống rau (3 luống dùng chung)", PropGroup.Zone, PropFit.Width, PropPivot.Bottom, V(1.08f, 0.2f, 1.32f), 1500, 'Z'),
+
+            // ---- đồ chăm bé đặt trong vườn
+            new PropSlot("Prop_FruitBasket", "Giỏ quả", PropGroup.Care, PropFit.Width, PropPivot.Bottom, V(0.6f, 0.52f, 0.6f), 1500),
+            new PropSlot("Prop_CookPot", "Nồi nấu nhỏ", PropGroup.Care, PropFit.Width, PropPivot.Bottom, V(0.34f, 0.27f, 0.32f), 1500),
+
+            // ---- đồ ăn (cầm tay / bày trong giỏ / bay vào miệng)
+            new PropSlot("Prop_Apple", "Quả táo", PropGroup.Food, PropFit.Longest, PropPivot.Center, V(0.3f, 0.3f, 0.3f), 800),
+            new PropSlot("Prop_Strawberry", "Dâu tây", PropGroup.Food, PropFit.Longest, PropPivot.Center, V(0.11f, 0.13f, 0.11f), 800),
+            new PropSlot("Prop_Carrot", "Cà rốt", PropGroup.Food, PropFit.Longest, PropPivot.Center, V(0.06f, 0.18f, 0.06f), 800),
+            new PropSlot("Prop_Blueberry", "Việt quất", PropGroup.Food, PropFit.Longest, PropPivot.Center, V(0.1f, 0.1f, 0.1f), 800),
+            new PropSlot("Prop_Pumpkin", "Bí ngô", PropGroup.Food, PropFit.Longest, PropPivot.Center, V(0.2f, 0.16f, 0.2f), 1000),
+            new PropSlot("Prop_DishBowl", "Bát món nấu (10 món dùng chung)", PropGroup.Food, PropFit.Width, PropPivot.Center, V(0.32f, 0.16f, 0.32f), 1000,
+                         null, "Tint"),
+            new PropSlot("Prop_Porridge", "Bát cháo (chữa ốm)", PropGroup.Food, PropFit.Width, PropPivot.Center, V(0.34f, 0.16f, 0.34f), 1000),
+            new PropSlot("Prop_Treat", "Bánh thưởng", PropGroup.Food, PropFit.Longest, PropPivot.Center, V(0.24f, 0.08f, 0.14f), 800),
+            new PropSlot("Prop_Drink", "Nước tăng lực", PropGroup.Food, PropFit.Height, PropPivot.Center, V(0.1f, 0.24f, 0.1f), 800),
+            new PropSlot("Prop_Medicine", "Thuốc", PropGroup.Food, PropFit.Height, PropPivot.Center, V(0.12f, 0.2f, 0.12f), 800),
+
+            // ---- đồ chơi
+            new PropSlot("Toy_Ball", "Bóng cao su", PropGroup.Toy, PropFit.Longest, PropPivot.Center, V(0.32f, 0.32f, 0.32f), 600),
+            new PropSlot("Toy_FeatherWand", "Cần lông vũ", PropGroup.Toy, PropFit.Longest, PropPivot.Bottom, V(0.4f, 1f, 0.4f), 1000, null, "Lure"),
+            new PropSlot("Toy_BubbleMachine", "Máy thổi bong bóng", PropGroup.Toy, PropFit.Height, PropPivot.Bottom, V(0.6f, 0.9f, 0.5f), 1500, null, "Crank"),
+
+            // ---- phụ kiện (khung đầu bán kính 1 m, game co theo đầu thật)
+            new PropSlot("Acc_Bow", "Nơ", PropGroup.Accessory, PropFit.Longest, PropPivot.Center, V(1.1f, 0.6f, 0.3f), 1500),
+            new PropSlot("Acc_Beanie", "Mũ len", PropGroup.Accessory, PropFit.Width, PropPivot.Bottom, V(2.1f, 1.5f, 2.1f), 1500),
+            new PropSlot("Acc_Scarf", "Khăn quàng", PropGroup.Accessory, PropFit.Width, PropPivot.Center, V(1.7f, 1f, 1.7f), 2000),
+            new PropSlot("Acc_Crown", "Vương miện", PropGroup.Accessory, PropFit.Width, PropPivot.Bottom, V(1.05f, 0.6f, 1.05f), 1500),
+
+            // ---- đồ trang trí mua ở quầy
+            new PropSlot("Decor_Lanterns", "Dây đèn lồng", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(2.8f, 2.4f, 0.4f), 3000, 'X',
+                         "Lantern0", "Lantern1", "Lantern2"),
+            new PropSlot("Decor_Bench", "Ghế gỗ", PropGroup.Decor, PropFit.Width, PropPivot.Bottom, V(1.6f, 1f, 0.5f), 3000, 'X'),
+            new PropSlot("Decor_Windmill", "Cối xay gió", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(1.6f, 3.6f, 1.2f), 3000, null, "Blades"),
+            new PropSlot("Decor_FlowerArch", "Vòm hoa", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(2.2f, 2.9f, 0.5f), 3000, 'X'),
+        };
+
+        private static readonly Dictionary<string, PropSlot> ByName = BuildIndex();
+
+        private static Dictionary<string, PropSlot> BuildIndex()
+        {
+            var d = new Dictionary<string, PropSlot>(StringComparer.Ordinal);
+            foreach (PropSlot s in Slots) d[s.Name] = s;
+            return d;
+        }
+
+        public static PropSlot Get(string name) => name != null && ByName.TryGetValue(name, out PropSlot s) ? s : null;
+
+        /// <summary>Tên file kiểu thứ `variant` (0 = &lt;Tên&gt;, 1 = &lt;Tên&gt;_2 ...).</summary>
+        public static string VariantName(string slot, int variant) => variant <= 0 ? slot : slot + "_" + (variant + 1);
+
+        /// <summary>Kiểu nào cho món có hạt giống `seed` khi ô có `count` kiểu (tất định, trộn bit để món liền số không lặp đều).</summary>
+        public static int PickVariant(int seed, int count)
+        {
+            if (count <= 1) return 0;
+            uint h = (uint)seed;
+            h ^= h >> 16;
+            h *= 0x7feb352du;
+            h ^= h >> 15;
+            h *= 0x846ca68bu;
+            h ^= h >> 16;
+            return (int)(h % (uint)count);
+        }
+
+        /// <summary>Ô của quả theo loại rau trong vườn.</summary>
+        public static string CropSlot(CropKind kind)
+        {
+            switch (kind)
+            {
+                case CropKind.Carrot: return "Prop_Carrot";
+                case CropKind.Blueberry: return "Prop_Blueberry";
+                case CropKind.Pumpkin: return "Prop_Pumpkin";
+                default: return "Prop_Strawberry";
+            }
+        }
+
+        public static string AccessorySlot(AccessoryKind kind)
+        {
+            switch (kind)
+            {
+                case AccessoryKind.Bow: return "Acc_Bow";
+                case AccessoryKind.Beanie: return "Acc_Beanie";
+                case AccessoryKind.Scarf: return "Acc_Scarf";
+                case AccessoryKind.Crown: return "Acc_Crown";
+                default: return null;
+            }
+        }
+
+        public static string DecorSlot(DecorKind kind)
+        {
+            switch (kind)
+            {
+                case DecorKind.Lanterns: return "Decor_Lanterns";
+                case DecorKind.Bench: return "Decor_Bench";
+                case DecorKind.Windmill: return "Decor_Windmill";
+                case DecorKind.FlowerArch: return "Decor_FlowerArch";
+                default: return null;
+            }
+        }
+
+        public static string ToySlot(ToyKind kind)
+        {
+            switch (kind)
+            {
+                case ToyKind.Ball: return "Toy_Ball";
+                case ToyKind.Feather: return "Toy_FeatherWand";
+                case ToyKind.Bubbles: return "Toy_BubbleMachine";
+                default: return null;
+            }
+        }
+
+        /// <summary>
+        /// Tự khớp model: `min` / `max` = khung bao đo được (khung model, chưa đổi gì), `tris` = số tam giác.
+        /// Trục dài sai (luống rau, ghế, cổng...) → xoay 90°. Co đều cho cạnh theo <see cref="PropSlot.Fit"/> bằng cỡ chuẩn,
+        /// rồi dời: giữa khối về X = Z = 0, đáy về y = 0 (hoặc tâm khối về gốc).
+        /// </summary>
+        public static PropFitResult Fit(PropSlot slot, Vector3 min, Vector3 max, int tris)
+        {
+            var r = new PropFitResult { Scale = 1f, TrisOk = tris <= slot.TriBudget * 3 / 2 };
+            Vector3 size = max - min;
+            if (slot.LongAxis.HasValue)
+            {
+                bool wantX = slot.LongAxis.Value == 'X';
+                r.Turn90 = wantX ? size.Z > size.X * 1.15f : size.X > size.Z * 1.15f;
+            }
+            r.Yaw = ((slot.FaceCamera ? 180 : 0) + (r.Turn90 ? 90 : 0)) % 360;
+            RotateBox(r.Yaw, ref min, ref max);
+            size = max - min;
+            float measured = PropSlot.Measure(size, slot.Fit);
+            if (measured > 1e-5f) r.Scale = slot.Target / measured;
+            r.UnitSuspect = r.Scale > 30f || r.Scale < 1f / 30f;
+            Vector3 c = (min + max) * 0.5f * r.Scale;
+            float y = slot.Pivot == PropPivot.Bottom ? min.Y * r.Scale : c.Y;
+            r.Offset = new Vector3(-c.X, -y, -c.Z);
+            r.Min = min * r.Scale + r.Offset;
+            r.Max = max * r.Scale + r.Offset;
+            Vector3 s = r.Size, std = slot.Size;
+            r.LyingSuspect = slot.Fit == PropFit.Height && std.Y > 0.6f * Math.Max(std.X, std.Z) && Math.Max(s.X, s.Z) > 3f * Math.Max(std.X, std.Z);
+            return r;
+        }
+
+        /// <summary>Khung bao sau khi quay `yaw` độ quanh Y (Unity: +90° đưa x → −z, z → x).</summary>
+        public static void RotateBox(int yaw, ref Vector3 min, ref Vector3 max)
+        {
+            Vector3 a = min, b = max;
+            switch (((yaw % 360) + 360) % 360)
+            {
+                case 90:   // (x, z) → (z, −x)
+                    min = new Vector3(a.Z, a.Y, -b.X);
+                    max = new Vector3(b.Z, b.Y, -a.X);
+                    break;
+                case 180:  // (x, z) → (−x, −z)
+                    min = new Vector3(-b.X, a.Y, -b.Z);
+                    max = new Vector3(-a.X, b.Y, -a.Z);
+                    break;
+                case 270:  // (x, z) → (−z, x)
+                    min = new Vector3(-b.Z, a.Y, a.X);
+                    max = new Vector3(-a.Z, b.Y, b.X);
+                    break;
+            }
+        }
+
+        /// <summary>Câu ngắn cho người làm model: đạt, hoặc lệch gì + cách sửa.</summary>
+        public static string Verdict(PropSlot slot, PropFitResult r, int tris)
+        {
+            var why = new List<string>();
+            if (r.LyingSuspect) why.Add("model có vẻ đang nằm (file trục Z lên?) — dựng đứng trong Blender (garden_slots.py fit --up z)");
+            if (!r.TrisOk) why.Add(tris.ToString("N0") + " tam giác, quá ngân sách " + slot.TriBudget.ToString("N0"));
+            string fix = "game co ×" + r.Scale.ToString(r.Scale < 0.1f || r.Scale > 10f ? "0.###" : "0.00") + (r.Turn90 ? ", xoay 90°" : "");
+            if (r.UnitSuspect) fix += " (lệch đơn vị? vẫn dùng được)";
+            return why.Count == 0 ? "đạt, " + fix : string.Join("; ", why) + "; " + fix;
+        }
+    }
+}

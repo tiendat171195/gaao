@@ -109,8 +109,9 @@ namespace PawAI.Garden.View
                     AddTouch(kind, root, new Vector3(0f, 1.5f, 0f), new Vector3(3f, 2.4f, 0.9f));
                     for (int i = 0; i < 3; i++)
                     {
-                        Transform bulb = root.Find("Lantern" + i + "/Bulb");
-                        Renderer r = bulb != null ? bulb.GetComponent<Renderer>() : null;
+                        Transform hang = PropModels.FindPart(root, "Lantern" + i);   // bản code hoặc phần của model ngoài
+                        Transform bulb = PropModels.FindPart(hang, "Bulb") ?? hang;
+                        Renderer r = bulb != null ? bulb.GetComponentInChildren<Renderer>() : null;
                         if (r == null || r.sharedMaterial == null) continue;
                         var m = new Material(r.sharedMaterial);   // bản riêng: sáng lên không làm đổi màu đồ khác cùng màu
                         r.sharedMaterial = m;

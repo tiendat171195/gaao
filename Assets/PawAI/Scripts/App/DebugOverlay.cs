@@ -669,6 +669,7 @@ namespace PawAI.App
             }
             GUILayout.EndHorizontal();
             if (t != null) DrawSceneryModels();
+            DrawPropModels();
 
             PetController pc = g != null ? g.Pet : null;
             var pets = S.Get<PetService>();
@@ -710,6 +711,27 @@ namespace PawAI.App
                 SceneryModelReport r = reps[i];
                 Vector3 sz = r.Size;
                 GUILayout.Label((r.Ok ? "✓ " : "! ") + r.File + $": {sz.x:0.00} × {sz.y:0.00} × {sz.z:0.00} m, {r.Tris:N0} tam giác — " + r.Verdict, _small);
+            }
+            if (reps.Count > 10) GUILayout.Label($"… và {reps.Count - 10} file nữa (xem Console)", _small);
+        }
+
+        /// <summary>Soát model đồ vật ngoài (Resources/Garden/Props): cỡ file → cỡ game đã co về, tam giác, lệch gì, phần chưa tách.</summary>
+        private void DrawPropModels()
+        {
+            var reps = PawAI.Core.Unity.PropModels.Reports;
+            if (reps.Count == 0)
+            {
+                GUILayout.Label("Model đồ vật: chưa có (đặt FBX vào Resources/Garden/Props/<Tên>, xem Docs/MODEL_GEN_PLAN.md)", _small);
+                return;
+            }
+            int bad = 0;
+            foreach (PawAI.Core.Unity.PropModelReport r in reps)
+                if (!r.Ok) bad++;
+            GUILayout.Label($"Model đồ vật: {reps.Count} file · " + (bad == 0 ? "đều đạt" : bad + " file cần sửa (chi tiết trong Console)"), _small);
+            for (int i = 0; i < reps.Count && i < 10; i++)
+            {
+                PawAI.Core.Unity.PropModelReport r = reps[i];
+                GUILayout.Label((r.Ok ? "✓ " : "! ") + r.File + $": {r.Tris:N0} tam giác — " + r.Verdict, _small);
             }
             if (reps.Count > 10) GUILayout.Label($"… và {reps.Count - 10} file nữa (xem Console)", _small);
         }

@@ -236,7 +236,7 @@ namespace PawAI.Garden.View
             {
                 _router.TreasureTapped = OnTreasureTapped;
                 MailboxView box = built.Obstacles.GetComponentInChildren<MailboxView>();
-                Transform flag = box != null ? box.transform.Find("Flag") : null;
+                Transform flag = box != null ? PropModels.FindPart(box.transform, "Flag") : null;   // cờ code hoặc phần "Flag" của model ngoài
                 if (flag != null) box.gameObject.AddComponent<MailboxFlag>().Init(flag, () => _daily.HasSomethingToClaim);
                 RebuildTreasures();
                 _subs.Add(bus.Subscribe<DailyChanged>(_ => RebuildTreasures()));

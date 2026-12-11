@@ -23,16 +23,7 @@ namespace PawAI.Garden.View
         public static PetBookStand Build(Transform obstacles, Action tapped)
         {
             Transform t = Prim.Group(obstacles, "PetBook", Spot.ToGarden());
-            Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, 0.22f, 0f), new Vector3(0.62f, 0.22f, 0.62f), Prim.Hex("#8A6243"), keepCollider: true);
-            Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, 0.445f, 0f), new Vector3(0.56f, 0.01f, 0.56f), Prim.Hex("#D8B98E"));
-            Prim.Make(PrimitiveType.Cube, t, new Vector3(0f, 0.47f, 0f), new Vector3(0.5f, 0.03f, 0.36f), Prim.Hex("#D9536F"));   // bìa sổ
-            Prim.Make(PrimitiveType.Cube, t, new Vector3(-0.115f, 0.5f, 0f), new Vector3(0.22f, 0.02f, 0.32f), Prim.Hex("#FFF8EC"),
-                      rotation: Quaternion.Euler(0f, 0f, 8f));
-            Prim.Make(PrimitiveType.Cube, t, new Vector3(0.115f, 0.5f, 0f), new Vector3(0.22f, 0.02f, 0.32f), Prim.Hex("#FFF8EC"),
-                      rotation: Quaternion.Euler(0f, 0f, -8f));
-            for (int i = 0; i < 3; i++)   // vài dòng chữ nguệch ngoạc
-                Prim.Make(PrimitiveType.Cube, t, new Vector3(-0.115f, 0.513f, -0.08f + i * 0.08f), new Vector3(0.15f, 0.004f, 0.015f), Prim.Hex("#9C8E86"),
-                          rotation: Quaternion.Euler(0f, 0f, 8f));
+            if (PropModels.Mount("NotebookStump", t) == null) BuildStump(t);   // model ngoài Resources/Garden/Props/NotebookStump (gốc cây + sổ)
             var stand = t.gameObject.AddComponent<PetBookStand>();
             stand._heart = Prim.Group(t, "Heart", new Vector3(0f, 0.95f, 0f));
             Color pink = Prim.Hex("#F06A8A");
@@ -46,6 +37,21 @@ namespace PawAI.Garden.View
             col.center = new Vector3(0f, 0.6f, 0f);
             t.gameObject.AddComponent<TapHandle>().Tapped = tapped;
             return stand;
+        }
+
+        /// <summary>Gốc cây + sổ tay mở bằng khối (khi không có model ngoài).</summary>
+        private static void BuildStump(Transform t)
+        {
+            Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, 0.22f, 0f), new Vector3(0.62f, 0.22f, 0.62f), Prim.Hex("#8A6243"), keepCollider: true);
+            Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, 0.445f, 0f), new Vector3(0.56f, 0.01f, 0.56f), Prim.Hex("#D8B98E"));
+            Prim.Make(PrimitiveType.Cube, t, new Vector3(0f, 0.47f, 0f), new Vector3(0.5f, 0.03f, 0.36f), Prim.Hex("#D9536F"));   // bìa sổ
+            Prim.Make(PrimitiveType.Cube, t, new Vector3(-0.115f, 0.5f, 0f), new Vector3(0.22f, 0.02f, 0.32f), Prim.Hex("#FFF8EC"),
+                      rotation: Quaternion.Euler(0f, 0f, 8f));
+            Prim.Make(PrimitiveType.Cube, t, new Vector3(0.115f, 0.5f, 0f), new Vector3(0.22f, 0.02f, 0.32f), Prim.Hex("#FFF8EC"),
+                      rotation: Quaternion.Euler(0f, 0f, -8f));
+            for (int i = 0; i < 3; i++)   // vài dòng chữ nguệch ngoạc
+                Prim.Make(PrimitiveType.Cube, t, new Vector3(-0.115f, 0.513f, -0.08f + i * 0.08f), new Vector3(0.15f, 0.004f, 0.015f), Prim.Hex("#9C8E86"),
+                          rotation: Quaternion.Euler(0f, 0f, 8f));
         }
 
         private void Update()

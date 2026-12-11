@@ -28,6 +28,7 @@ namespace PawAI.Pet.View
             Transform root = Prim.Group(head, NodeName);
             root.localRotation = Quaternion.identity;
             root.localScale = Vector3.one * Mathf.Max(0.01f, avatar.HeadRadius);
+            if (MountModel(root, kind)) return root;   // model ngoài Resources/Garden/Props/Acc_*
             switch (kind)
             {
                 case AccessoryKind.Bow: BuildBow(root); break;
@@ -36,6 +37,36 @@ namespace PawAI.Pet.View
                 case AccessoryKind.Crown: BuildCrown(root); break;
             }
             return root;
+        }
+
+        /// <summary>
+        /// Phụ kiện model ngoài (Acc_Bow / Acc_Beanie / Acc_Scarf / Acc_Crown): khung đầu bán kính 1, mặt trước +Z (hướng mặt bé), game co theo
+        /// đầu thật rồi đặt đúng chỗ bản code đang đeo — nơ cài lệch phải đỉnh đầu, mũ / vương miện đặt đáy lên đầu, khăn quanh cổ dưới cằm.
+        /// </summary>
+        private static bool MountModel(Transform root, AccessoryKind kind)
+        {
+            string slot = PropCatalog.AccessorySlot(kind);
+            if (!PropModels.Has(slot)) return false;
+            Transform at;
+            switch (kind)
+            {
+                case AccessoryKind.Bow:
+                    at = Prim.Group(root, "Bow", new Vector3(0.52f, 0.86f, 0.1f));
+                    at.localRotation = Quaternion.Euler(0f, 0f, -30f);
+                    break;
+                case AccessoryKind.Beanie:
+                    at = Prim.Group(root, "Beanie", new Vector3(0f, 0.35f, -0.05f));
+                    break;
+                case AccessoryKind.Scarf:
+                    at = Prim.Group(root, "Scarf", new Vector3(0f, -0.95f, -0.25f));
+                    at.localRotation = Quaternion.Euler(18f, 0f, 0f);
+                    break;
+                default:
+                    at = Prim.Group(root, "Crown", new Vector3(0f, 0.8f, 0f));
+                    at.localRotation = Quaternion.Euler(-6f, 0f, 10f);
+                    break;
+            }
+            return PropModels.Mount(slot, at) != null;
         }
 
         /// <summary>Nơ hồng đỏ cài lệch 1 bên đỉnh đầu.</summary>

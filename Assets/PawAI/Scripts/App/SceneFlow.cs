@@ -554,6 +554,10 @@ namespace PawAI.App
             }
             PetController pet = Garden != null ? Garden.Pet : null;
             if (pet != null && pet.Avatar != null) pet.Avatar.PlayEat();   // bé ăn bánh / uống nước / uống thuốc ngay
+            ShopStallView stall = pet != null ? UnityEngine.Object.FindAnyObjectByType<ShopStallView>() : null;
+            if (stall != null)   // có model ngoài Prop_Treat / Prop_Drink / Prop_Medicine: món bay từ quầy vào miệng bé
+                PawAI.Core.Unity.PropFly.Launch(item == ShopItem.Treat ? "Prop_Treat" : item == ShopItem.Medicine ? "Prop_Medicine" : "Prop_Drink",
+                                                Garden.transform, stall.transform.position + Vector3.up * 1.1f, () => pet != null ? pet.MouthPosition : Vector3.zero, 0.6f, 0f, 0.8f);
             PawAI.Core.Unity.Sfx.PlayVaried(item == ShopItem.Treat ? PawAI.Core.Audio.SoundId.Munch : PawAI.Core.Audio.SoundId.Gulp, 0.5f);
             GardenUi.Toast(ItemName(item) + ": -" + price + " Coin · còn " + _services.Get<EconomyService>().Coins + " Coin");
         }

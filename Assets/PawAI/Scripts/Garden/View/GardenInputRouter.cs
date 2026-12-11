@@ -637,7 +637,8 @@ namespace PawAI.Garden.View
             var go = new GameObject(porridge ? "Porridge" : "Food");
             go.transform.SetParent(parent, false);
             go.transform.position = ground + Vector3.up * HoldHeight;
-            if (porridge)
+            if (MountModel(go.transform, porridge)) { }   // model ngoài Resources/Garden/Props
+            else if (porridge)
             {
                 Prim.Make(PrimitiveType.Cylinder, go.transform, new Vector3(0f, -0.04f, 0f), new Vector3(0.34f, 0.07f, 0.34f), Prim.Hex("#8D5A3B"), smoothness: 0.4f);
                 Prim.Make(PrimitiveType.Sphere, go.transform, new Vector3(0f, 0.02f, 0f), new Vector3(0.3f, 0.08f, 0.3f), Prim.Hex("#FFF3D6"), smoothness: 0.3f);
@@ -650,6 +651,17 @@ namespace PawAI.Garden.View
                           Prim.Hex("#5DBB4A"), rotation: Quaternion.Euler(0f, 0f, 25f));
             }
             return go.AddComponent<FoodItemView>();
+        }
+
+        /// <summary>Táo: Prop_Apple. Cháo: Prop_Porridge, chưa có thì mượn bát Prop_DishBowl tô phần "Tint" (món trong bát) màu cháo trắng.</summary>
+        private static bool MountModel(Transform t, bool porridge)
+        {
+            if (!porridge) return PropModels.Mount("Prop_Apple", t) != null;
+            if (PropModels.Mount("Prop_Porridge", t) != null) return true;
+            PropMount bowl = PropModels.Mount("Prop_DishBowl", t);
+            if (bowl == null) return false;
+            PropModels.Tint(bowl.Model, Prim.Hex("#FFF3D6"), 1f, 0f);
+            return true;
         }
 
         public void Hold(Vector3 ground)

@@ -27,7 +27,8 @@ namespace PawAI.Garden.View
             if (kind == DecorKind.None || obstacles == null) return null;
             Transform t = Prim.Group(obstacles, "Decor_" + kind, SpotOf(kind).ToGarden());
             t.localRotation = Quaternion.Euler(0f, YawOf(kind), 0f);
-            switch (kind)
+            if (PropModels.Mount(PropCatalog.DecorSlot(kind), t) is PropMount m) ModelParts(kind, t, m);   // model ngoài Resources/Garden/Props/Decor_*
+            else switch (kind)
             {
                 case DecorKind.Lanterns: BuildLanterns(t); break;
                 case DecorKind.Bench: BuildBench(t); break;
@@ -40,6 +41,54 @@ namespace PawAI.Garden.View
                 t.gameObject.AddComponent<PopIn>();
             }
             return t;
+        }
+
+        /// <summary>
+        /// Món có model ngoài: collider vật cản theo khung model đã khớp (giống bản code: cột đèn, mặt ghế, thân cối xay, 2 cột vòm),
+        /// phần chuyển động là object con trong model — "Lantern0".."Lantern2" đung đưa (đèn sáng ban đêm: con "Bulb" hoặc cả lồng),
+        /// "Blades" quay (gốc của phần = trục quay). Thiếu phần nào thì món đứng yên.
+        /// </summary>
+        private static void ModelParts(DecorKind kind, Transform t, PropMount m)
+        {
+            Vector3 c = (m.Min + m.Max) * 0.5f;
+            switch (kind)
+            {
+                case DecorKind.Lanterns:
+                case DecorKind.FlowerArch:
+                    foreach (float x in new[] { m.Min.x + 0.15f, m.Max.x - 0.15f })
+                        Box(t, new Vector3(x, m.Height * 0.5f, c.z), new Vector3(0.25f, m.Height, 0.25f));
+                    break;
+                case DecorKind.Bench:
+                    Box(t, new Vector3(c.x, 0.45f, c.z), new Vector3(m.Size.x, 0.08f, Mathf.Min(0.45f, m.Size.z)));
+                    break;
+                case DecorKind.Windmill:
+                    Box(t, new Vector3(c.x, 0.9f, c.z), new Vector3(Mathf.Min(1.1f, m.Size.x), 1.8f, Mathf.Min(1.1f, m.Size.z)));
+                    break;
+            }
+            for (int i = 0; i < 3 && kind == DecorKind.Lanterns; i++)
+            {
+                Transform hang = m.Part("Lantern" + i);
+                if (hang == null) continue;
+                DecorMotion mo = hang.gameObject.AddComponent<DecorMotion>();
+                mo.Axis = hang.InverseTransformDirection(t.forward).normalized;   // trục của phần trong FBX có thể khác (xuất từ Blender)
+                mo.SwayDegrees = 6f;
+                mo.SwaySpeed = 1.6f + i * 0.25f;
+                mo.Phase = i * 1.3f;
+            }
+            Transform blades = kind == DecorKind.Windmill ? m.Part("Blades") : null;
+            if (blades != null)
+            {
+                DecorMotion spin = blades.gameObject.AddComponent<DecorMotion>();
+                spin.Axis = blades.InverseTransformDirection(t.forward).normalized;
+                spin.SpinDegreesPerSecond = 35f;
+            }
+        }
+
+        private static void Box(Transform t, Vector3 center, Vector3 size)
+        {
+            var col = t.gameObject.AddComponent<BoxCollider>();
+            col.center = center;
+            col.size = size;
         }
 
         /// <summary>Dây đèn lồng giữa 2 cột: 3 lồng đỏ / cam / vàng đung đưa nhẹ.</summary>
