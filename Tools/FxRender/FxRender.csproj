@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Phase 25 · Dựng ảnh xem trước hiệu ứng chiêu NGOÀI Unity: biên dịch đúng GlowFx.cs + MoveFx*.cs trong Assets trên 1 bản
+       UnityEngine thu gọn có tính toán thật (UnityLite.cs), chạy từng frame, tô lưới tam giác theo đúng công thức shader GlowAdd,
+       cộng Bloom giả + tone map, ghi PNG. KHÔNG phải ảnh chụp Unity (không có model thú, ánh sáng, Bloom URP thật).
+       dotnet run -c Release (project Tools/FxRender), tham số: thư mục ra [claw|guard|skills] -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>CS0436;CS0649;CS0414</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="../FxPreview/Png.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Core/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Core/Unity/**" />
+    <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/GlowFx.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Pet/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Pet/View/**" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Battle/View/**" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/MoveFx*.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/ElementPalette.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Economy/**/*.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Online/**/*.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Garden/View/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>

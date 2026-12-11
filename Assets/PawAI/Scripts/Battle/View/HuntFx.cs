@@ -34,10 +34,11 @@ namespace PawAI.Battle.View
         private BattleElement _el;
         private ElementPalette _pal;
         private ArmorPlates _plates;
+        private MoveFx _moves;
         private readonly Dictionary<HuntStrike, Tracked> _strikes = new Dictionary<HuntStrike, Tracked>();
         private readonly List<HuntStrike> _gone = new List<HuntStrike>();
         private readonly List<Prop> _props = new List<Prop>();
-        private float _clock, _acc1, _acc2, _acc3, _acc4, _acc5;
+        private float _clock, _acc1, _acc2, _acc3, _acc4, _acc5, _acc6;
 
         /// <summary>Chiêu / đòn mạnh: màn săn rung camera bấy nhiêu.</summary>
         public Action<float> Shake;
@@ -61,6 +62,9 @@ namespace PawAI.Battle.View
             fx._el = session.Sim.Kit.Element;
             fx._pal = ElementPalette.Of(fx._el);
             if (fx._el == BattleElement.Steel && session.Sim.Kit.ElementGuard) fx._plates = ArmorPlates.Attach(hunter.Body, 0.5f);
+            BattleKit kit = session.Sim.Kit;
+            fx._moves = new MoveFx(glow, kit.HasSpecies ? kit.Species : -1, fx._el) { FloorY = root.position.y };
+            fx._moves.Shake = s => fx.Shake?.Invoke(s);
             return fx;
         }
 
@@ -78,6 +82,8 @@ namespace PawAI.Battle.View
             if (_g == null || _session == null) return;
             float dt = Time.deltaTime;
             _clock += dt;
+            _moves.FloorY = _root.position.y;
+            _moves.Tick(dt);
             DrawTelegraphs();
             DrawStrikes(dt);
             DrawShots(dt);
@@ -166,8 +172,27 @@ namespace PawAI.Battle.View
             }
         }
 
+        private static MoveStyle StyleOf(HuntStrike s) => s.Skill != null ? s.Skill.Style : MoveStyle.None;
+
+        /// <summary>Phase 25: vùng của 1 nhịp chiêu → toạ độ thế giới cho bộ hiệu ứng chung.</summary>
+        private MoveZone ZoneOf(HuntStrike s)
+        {
+            HuntZone z = s.Zone;
+            return new MoveZone
+            {
+                Ground = Ground(z.X, z.Y), Dir = new Vector3(z.DirX, 0f, z.DirY), Radius = z.Radius, Length = z.Length, Width = z.Width, HalfAngle = z.HalfAngle,
+                Index = s.Index, Count = s.Skill != null ? s.Skill.Count : 1, Caster = _hunter.Center, CasterFeet = _hunter.transform.position, Mouth = _hunter.Mouth,
+                Big = Sim.Kit.UltimateLevel >= 2,
+            };
+        }
+
+        /// <summary>Kiểu vẽ của đạn bé đang bay (đạn của chiêu hệ nút V) — đạn tự bắn thường không có kiểu.</summary>
+        private MoveStyle ShotStyle(HuntLook look) => Sim.SkillDef != null && Sim.SkillDef.Look == look ? Sim.SkillDef.Style : MoveStyle.None;
+
         private Prop MakeProp(HuntStrike s)
         {
+            MoveStyle st = StyleOf(s);
+            if (st == MoveStyle.CatSteelPounce || st == MoveStyle.CatShadowMoonless) return null;   // móng thép / nhật thực vẽ bằng hiệu ứng, không dùng búa / hố đen
             switch (s.Look)
             {
                 case HuntLook.Hammer: return new HammerProp(this, Ground(s.Zone.X, s.Zone.Y));
@@ -178,6 +203,8 @@ namespace PawAI.Battle.View
 
         private void Pending(HuntStrike s, float q, Tracked t, float dt)
         {
+            MoveStyle st = StyleOf(s);
+            if (st != MoveStyle.None && _moves.Pending(st, ZoneOf(s), q, dt)) return;
             HuntZone z = s.Zone;
             Vector3 c = Ground(z.X, z.Y);
             ElementPalette pal = _pal;
@@ -288,6 +315,14 @@ namespace PawAI.Battle.View
             HuntZone z = s.Zone;
             Vector3 c = Ground(z.X, z.Y);
             ElementPalette pal = _pal;
+            MoveStyle st = StyleOf(s);
+            if (st != MoveStyle.None && _moves.Resolve(st, ZoneOf(s)))
+            {
+                if (s.Look == HuntLook.Fortress) SteelSpikes(c, z.Radius, Sim.Kit.UltimateLevel >= 2 ? 16 : 10);
+                SoundId? ss = StrikeSound(s.Look);
+                if (ss.HasValue && (s.Index == 0 || st == MoveStyle.CatFirePounce)) Sfx.PlayVaried(ss.Value, 0.5f, 0.08f);
+                return;
+            }
             switch (s.Look)
             {
                 case HuntLook.Meteor:
@@ -310,6 +345,14 @@ namespace PawAI.Battle.View
                     Vector3 dir = new Vector3(z.DirX, 0f, z.DirY), from = _hunter.Mouth, to = W(z.X, z.Y, 0.5f) + dir * z.Length;
                     _g.Beam(from, to, pal.Main, z.Width * 0.9f, 0.3f);
                     _g.Beam(from, to, pal.Core, z.Width * 0.35f, 0.24f);
+                    if (s.Look == HuntLook.Ray)   // tia sáng: sét nhỏ lóe dọc tia
+                        for (int i = 0; i < 4; i++)
+                        {
+                            Vector3 p0 = Vector3.Lerp(from, to, (i + Random.value) / 4f);
+                            _g.Emit(new Glow { Pos = p0, Axis = dir + Vector3.up * Random.Range(-0.4f, 0.4f), Size = z.Width * 0.9f, Stretch = 3f, Life = 0.16f, Color = pal.Core, Shape = GlowShape.Bolt, Facing = GlowFacing.Axis });
+                        }
+                    else
+                        _g.Emit(new Glow { Pos = to, Size = z.Width * 1.5f, EndSize = z.Width * 3.5f, Life = 0.4f, Color = pal.Core, EndColor = GlowFx.Hdr(pal.Main, 0.4f), Shape = GlowShape.Splash, Opacity = 0.3f });
                     for (int i = 0; i < 16; i++)
                     {
                         Vector3 p = Vector3.Lerp(from, to, Random.value);
@@ -402,6 +445,8 @@ namespace PawAI.Battle.View
                 Vector3 v = new Vector3(p.VX, 0f, p.VY);
                 if (p.FromHunter)
                 {
+                    MoveStyle st = ShotStyle(p.Look);
+                    if (st != MoveStyle.None && _moves.Shot(st, at, v, dt)) continue;
                     switch (p.Look)
                     {
                         case HuntLook.Bubble:
@@ -413,11 +458,13 @@ namespace PawAI.Battle.View
                             break;
                         case HuntLook.Fireball:
                             Orb(at, 0.16f, _pal, 0.15f);
+                            _g.Draw(new Glow { Pos = at - v.normalized * 0.12f, Size = 0.55f, Color = GlowFx.Hdr(_pal.Main, 0.95f), Shape = GlowShape.Flame, Angle = Mathf.Sin(_clock * 31f) * 8f, Opacity = _pal.Body * 0.8f });
                             for (int n = Rate(ref _acc4, 90f, dt); n > 0; n--)
-                                _g.Emit(new Glow { Pos = at + Jitter(0.06f), Vel = Vector3.up * Random.Range(0.2f, 0.8f), Color = _pal.Main, EndColor = GlowFx.Hdr(_pal.Edge, 0.5f), Size = 0.22f, Life = 0.3f, Gravity = -1f, Opacity = _pal.Body });
+                                _g.Emit(new Glow { Pos = at + Jitter(0.06f), Vel = Vector3.up * Random.Range(0.2f, 0.8f) - v * 0.12f, Color = _pal.Main, EndColor = GlowFx.Hdr(_pal.Edge, 0.5f), Size = 0.34f, EndSize = 0.1f, Life = 0.32f, Gravity = -1f, Shape = GlowShape.Flame, Angle = Random.Range(-15f, 15f), Opacity = _pal.Body });
                             break;
                         default:   // đạn hệ tự bắn
                             Orb(at, 0.08f, _pal, 0.2f);
+                            ElementTrail(at, v, dt);
                             _g.Draw(new Glow { Pos = at - v.normalized * 0.25f, Vel = v, Size = 0.1f, Stretch = 4f, Color = GlowFx.Hdr(_pal.Main, 0.8f), Shape = GlowShape.Streak, Facing = GlowFacing.Velocity, Opacity = _pal.Body * 0.5f });
                             break;
                     }
@@ -480,46 +527,7 @@ namespace PawAI.Battle.View
             HuntDefenseDef d = h.Buff;
             bool buff = d != null && h.BuffLeft > 0f;
             float k = buff ? Mathf.Clamp01(h.BuffLeft / 0.3f) : 0f;
-            if (buff)
-                switch (_el)
-                {
-                    case BattleElement.Fire:   // vòng lửa dưới chân + lửa bốc lên
-                        _g.Draw(new Glow { Pos = feet, Size = d.AuraRadius * 2f / 0.74f, Color = GlowFx.Hdr(_pal.Main, 0.9f * k), Shape = GlowShape.Ring, Facing = GlowFacing.Ground, Angle = _clock * 90f, Opacity = 0.35f * k });
-                        for (int n = Rate(ref _acc5, 80f, dt); n > 0; n--)
-                        {
-                            float a = Random.Range(0f, Mathf.PI * 2f);
-                            _g.Emit(new Glow
-                            {
-                                Pos = feet + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * d.AuraRadius, Vel = Vector3.up * Random.Range(1f, 2f),
-                                Color = _pal.Core, EndColor = GlowFx.Hdr(_pal.Edge, 0.4f), Size = 0.28f, EndSize = 0f, Life = 0.4f, Gravity = -1f, Opacity = _pal.Body,
-                            });
-                        }
-                        break;
-                    case BattleElement.Water:   // bong bóng nước bọc người
-                        _g.Draw(new Glow { Pos = c, Size = 1.5f, Color = GlowFx.Hdr(_pal.Main, 0.9f * k), Shape = GlowShape.Ring, Opacity = 0.4f * k });
-                        _g.Draw(new Glow { Pos = c, Size = 1.35f, Color = GlowFx.Hdr(_pal.Edge, 0.25f * k), Opacity = 0.22f * k });
-                        _g.Draw(new Glow { Pos = c + new Vector3(-0.3f, 0.32f, -0.1f), Size = 0.3f, Color = GlowFx.Hdr(_pal.Core, k), Shape = GlowShape.Star });
-                        break;
-                    case BattleElement.Light:   // lá chắn sáng + sao quay quanh
-                        _g.Draw(new Glow { Pos = c, Size = 1.5f, Color = GlowFx.Hdr(_pal.Main, 0.9f * k), Shape = GlowShape.Ring, Opacity = 0.15f });
-                        for (int j = 0; j < 6; j++)
-                        {
-                            float a = _clock * 2.4f + j * 1.047f;
-                            _g.Draw(new Glow { Pos = c + new Vector3(Mathf.Cos(a) * 0.75f, Mathf.Sin(a * 2f) * 0.1f, Mathf.Sin(a) * 0.75f), Size = 0.24f, Color = GlowFx.Hdr(_pal.Core, k), Shape = GlowShape.Star, Angle = _clock * 120f });
-                        }
-                        break;
-                    case BattleElement.Steel:   // giáp thép (ArmorPlates) + vòng mờ
-                        _g.Draw(new Glow { Pos = feet, Size = 2f, Color = GlowFx.Hdr(_pal.Main, 0.5f * k), Shape = GlowShape.Ring, Facing = GlowFacing.Ground, Opacity = 0.2f });
-                        break;
-                    case BattleElement.Shadow:   // khói tím quấn người khi ẩn mình
-                        for (int n = Rate(ref _acc5, 60f, dt); n > 0; n--)
-                            _g.Emit(new Glow
-                            {
-                                Pos = c + Jitter(0.45f), Vel = new Vector3(Random.Range(-0.4f, 0.4f), Random.Range(0.3f, 0.9f), Random.Range(-0.4f, 0.4f)),
-                                Color = GlowFx.Hdr(_pal.Main, 0.6f), EndColor = GlowFx.Hdr(_pal.Edge, 0.2f), Size = 0.4f, EndSize = 0.15f, Life = 0.45f, Drag = 1.5f, Opacity = _pal.Body,
-                            });
-                        break;
-                }
+            if (buff) _moves.DrawGuard(c, feet, k, d.AuraRadius, dt);   // Phase 25: khiên riêng theo loài × hệ
             if (h.Shield > 0f && !buff)
                 _g.Draw(new Glow { Pos = c, Size = 1.4f, Color = GlowFx.Hdr(ElementPalette.Water.Main, 0.7f), Shape = GlowShape.Ring, Opacity = 0.3f });
             if (_plates != null) _plates.SetTarget(h.ArmorLeft > 0f || (buff && _el == BattleElement.Steel) ? 1f : 0f);
@@ -549,15 +557,19 @@ namespace PawAI.Battle.View
                     HitFx(at, (HuntLook)e.Value, e.Crit);
                     break;
                 case HuntEventKind.Kill:
-                    _g.Burst(at, new Color(1.6f, 1.6f, 1.5f), 14, 2.5f, 0.25f, 0.5f, new Color(0.6f, 0.6f, 0.6f), -0.5f, 3f, opacity: 0.4f);
+                    _g.Burst(at, new Color(1.6f, 1.6f, 1.5f), 10, 2.5f, 0.25f, 0.5f, new Color(0.6f, 0.6f, 0.6f), -0.5f, 3f, opacity: 0.4f);
+                    Smoke(at, new ElementPalette(new Color(1.5f, 1.5f, 1.4f), new Color(1.1f, 1.1f, 1f), new Color(1.3f, 1.25f, 1.15f), 0.4f), 6, 0.9f);
                     _g.Twinkle(at + Vector3.up * 0.3f, Gold, 0.7f, 0.4f);
                     break;
                 case HuntEventKind.Strike when (HuntLook)e.Value == HuntLook.Fireball || (HuntLook)e.Value == HuntLook.Bubble:   // đạn nổ (không có vùng chờ)
                 {
                     Vector3 c = W(e.X, e.Y, 0.5f);
-                    if ((HuntLook)e.Value == HuntLook.Bubble)
+                    if (_moves.ShotBurst(ShotStyle((HuntLook)e.Value), c, e.Amount))
+                        Sfx.PlayVaried((HuntLook)e.Value == HuntLook.Bubble ? SoundId.Splash : SoundId.Boom, 0.45f, 0.1f);
+                    else if ((HuntLook)e.Value == HuntLook.Bubble)
                     {
                         _g.Ring(c, _pal.Core, 0.5f, e.Amount * 2f, 0.2f);
+                        _g.Emit(new Glow { Pos = c, Size = 0.8f, EndSize = e.Amount * 2.4f, Life = 0.4f, Color = _pal.Core, EndColor = GlowFx.Hdr(_pal.Main, 0.4f), Shape = GlowShape.Splash, Angle = Random.Range(0f, 360f), Opacity = 0.3f });
                         _g.Burst(c, _pal.Core, 20, 3f, 0.09f, 0.6f, _pal.Main, 9f, 0.6f, opacity: 0.35f);
                         Sfx.PlayVaried(SoundId.Pop, 0.5f, 0.1f);
                     }
@@ -575,11 +587,16 @@ namespace PawAI.Battle.View
                 case HuntEventKind.Ultimate:
                     _g.Flash(_hunter.Center, GlowFx.Hdr(_pal.Core, 0.7f), e.Kind == HuntEventKind.Ultimate ? 1.6f : 0.8f, 0.15f);
                     _g.Ring(_hunter.Center, _pal.Main, 0.3f, e.Kind == HuntEventKind.Ultimate ? 2.4f : 1.4f, 0.3f);
+                    CastCircle(e.Kind == HuntEventKind.Ultimate);
+                    {
+                        HuntSkillDef def = e.Kind == HuntEventKind.Ultimate ? Sim.UltimateDef : Sim.SkillDef;
+                        MoveStyle st = def != null ? def.Style : MoveStyle.None;
+                        if (st != MoveStyle.None && _moves.Cast(st, _hunter.Center, _hunter.transform.position, _hunter.Forward, Sim.Kit.UltimateLevel >= 2)) break;
+                    }
                     if ((HuntLook)e.Value == HuntLook.Claw) _g.Burst(_hunter.Center, GlowFx.Hdr(_pal.Main, 0.6f), 12, 1.2f, 0.35f, 0.4f, null, -0.4f, 2.5f, opacity: _pal.Body);
                     break;
-                case HuntEventKind.Defend:
-                    _g.Ring(_hunter.Center, _pal.Main, 0.5f, 1.8f, 0.25f);
-                    _g.Burst(_hunter.Center, _pal.Core, 10, 2.2f, 0.07f, 0.35f, _pal.Edge, 0f, 3f, true);
+                case HuntEventKind.Defend:   // Phase 25: khiên bung ra theo loài × hệ
+                    _moves.GuardBurst(_hunter.Center);
                     _plates?.Pop();
                     break;
                 case HuntEventKind.PetHurt:
@@ -588,7 +605,8 @@ namespace PawAI.Battle.View
                     break;
                 case HuntEventKind.Shielded:
                     if (e.Value == -1) _g.Twinkle(W(e.X, e.Y, 0.55f), ElementPalette.Light.Core, 0.8f, 0.3f);   // chặn đạn
-                    else _g.Ring(_hunter.Center, _pal.Main, 0.8f, 1.6f, 0.22f);
+                    if (h.Buff != null && h.BuffLeft > 0f) _moves.GuardImpact(_hunter.Center);
+                    else if (e.Value != -1) _g.Ring(_hunter.Center, _pal.Main, 0.8f, 1.6f, 0.22f);
                     break;
                 case HuntEventKind.Dodged:   // né sát: vòng trắng "vụt"
                     _g.Ring(_hunter.Center, new Color(2.2f, 2.4f, 2.6f), 0.6f, 1.5f, 0.25f);
@@ -636,6 +654,9 @@ namespace PawAI.Battle.View
         private void HitFx(Vector3 at, HuntLook look, bool crit)
         {
             Color tint = crit ? Gold : _pal.Core;
+            MoveStyle st = ShotStyle(look);
+            if (st != MoveStyle.None && look == HuntLook.Claw && _moves.Hit(st, at, crit)) return;
+            if (st != MoveStyle.None && look == HuntLook.Spikes && _moves.ShotBurst(st, at, 0.5f)) return;
             if (SpeciesHit(at, look, crit)) return;
             switch (look)
             {
@@ -651,17 +672,10 @@ namespace PawAI.Battle.View
                     _g.Flash(at, GlowFx.Hdr(_pal.Main, 0.8f), 0.45f, 0.1f);
                     _g.Burst(at, _pal.Core, 5, 2.5f, 0.05f, 0.25f, _pal.Edge, 2f, 2f, true);
                     break;
-                case HuntLook.Claw:
-                {
-                    Vector3 right = Camera.main != null ? Camera.main.transform.right : Vector3.right;
-                    for (int k = -1; k <= 1; k++)
-                    {
-                        Vector3 o = right * (0.13f * k);
-                        _g.Beam(at + Vector3.up * 0.4f + o - right * 0.2f, at - Vector3.up * 0.35f + o + right * 0.2f, ElementPalette.Shadow.Main, 0.12f, 0.22f);
-                        _g.Beam(at + Vector3.up * 0.36f + o - right * 0.18f, at - Vector3.up * 0.3f + o + right * 0.18f, crit ? Gold : ElementPalette.Shadow.Core, 0.04f, 0.18f);
-                    }
+                case HuntLook.Claw:   // vuốt bóng: 3 vệt cào tím lớn + khói tím xì ra
+                    _moves.ClawSlash(at, ElementPalette.Shadow, crit ? Gold : ElementPalette.Shadow.Core, Random.value < 0.5f, 1.3f);
+                    Smoke(at, ElementPalette.Shadow, 5, 0.9f);
                     break;
-                }
                 default:
                     _g.Burst(at, tint, crit ? 12 : 7, 3.5f, 0.05f, 0.3f, _pal.Main, 4f, 1.5f, true);
                     break;
@@ -671,23 +685,9 @@ namespace PawAI.Battle.View
 
         // ================================================================== dụng cụ vẽ
 
-        private void Orb(Vector3 at, float radius, ElementPalette pal, float flicker = 0f)
-        {
-            float k = 1f + flicker * Mathf.Sin(_clock * 43f);
-            _g.Draw(new Glow { Pos = at, Size = radius * 3f * k, Color = GlowFx.Hdr(pal.Edge, 0.5f), Opacity = pal.Body * 0.7f });
-            _g.Draw(new Glow { Pos = at, Size = radius * 1.9f * k, Color = pal.Main, Opacity = pal.Body * 0.6f });
-            _g.Draw(new Glow { Pos = at, Size = radius, Color = pal.Core });
-        }
+        private void Orb(Vector3 at, float radius, ElementPalette pal, float flicker = 0f) => _moves.Orb(at, radius, pal, flicker);
 
-        private void Explode(Vector3 at, ElementPalette pal, float scale, bool ground, float gravity = -1.2f)
-        {
-            _g.Flash(at, pal.Core, 0.9f * scale, 0.12f);
-            _g.Flash(at, GlowFx.Hdr(pal.Main, 0.7f), 1.7f * scale, 0.2f);
-            _g.Ring(at, pal.Main, 0.2f * scale, 1.5f * scale, 0.3f);
-            _g.Burst(at, pal.Main, Mathf.RoundToInt(14 * scale), 3.2f * scale, 0.26f * scale, 0.5f, GlowFx.Hdr(pal.Edge, 0.5f), gravity, 3f, opacity: pal.Body);
-            _g.Burst(at, pal.Core, Mathf.RoundToInt(10 * scale), 5.5f * scale, 0.05f, 0.35f, pal.Edge, 6f, 1.2f, true);
-            if (ground) _g.Ring(new Vector3(at.x, _root.position.y + 0.03f, at.z), pal.Main, 0.3f, 2.2f * scale, 0.45f, true);
-        }
+        private void Explode(Vector3 at, ElementPalette pal, float scale, bool ground, float gravity = -1.2f) => _moves.Explode(at, pal, scale, ground, gravity);
 
         private void Afterimage(Vector3 at, ElementPalette pal)
         {
@@ -700,6 +700,77 @@ namespace PawAI.Battle.View
             _g.Emit(new Glow { Pos = at + new Vector3(0.12f, 0.1f, -0.1f), Color = pal.Core, Size = 0.09f, EndSize = 0.05f, Life = 0.35f });
             _g.Emit(new Glow { Pos = at + new Vector3(0.22f, 0.1f, -0.1f), Color = pal.Core, Size = 0.09f, EndSize = 0.05f, Life = 0.35f });
         }
+
+        /// <summary>Khói cuộn (ô Smoke): bông khói xoay chậm, phồng to, mờ dần — màu tối theo viền hệ.</summary>
+        private void Smoke(Vector3 at, ElementPalette pal, int count, float scale) => _moves.Smoke(at, pal, count, scale);
+
+        /// <summary>
+        /// Vòng phép dưới chân lúc tung Kỹ năng / Tuyệt kỹ (Phase 25): vòng hoa văn màu hệ xoay + vòng nhỏ xoay ngược,
+        /// kèm hạt riêng của hệ bốc lên (lưỡi lửa / bọt nước / sao + tia sét / mảnh thép / khói tím).
+        /// </summary>
+        private void CastCircle(bool ultimate)
+        {
+            ElementPalette pal = _el == BattleElement.None ? ElementPalette.Plain : _pal;
+            Vector3 feet = _hunter.transform.position + Vector3.up * 0.03f;
+            float r = ultimate ? 3.2f : 2.1f, life = ultimate ? 0.9f : 0.6f;
+            _g.Emit(new Glow { Pos = feet, Size = r * 0.7f, EndSize = r, Life = life, FadeIn = 0.15f, Color = GlowFx.Hdr(pal.Main, 1f), EndColor = GlowFx.Hdr(pal.Core, 0.6f), Shape = GlowShape.Rune, Facing = GlowFacing.Ground, Spin = 140f, Opacity = 0.25f, Follow = null });
+            _g.Emit(new Glow { Pos = feet + Vector3.up * 0.01f, Size = r * 0.45f, EndSize = r * 0.55f, Life = life * 0.9f, FadeIn = 0.2f, Color = pal.Core, Shape = GlowShape.Rune, Facing = GlowFacing.Ground, Angle = 30f, Spin = -220f });
+            int n = ultimate ? 16 : 9;
+            for (int i = 0; i < n; i++)
+            {
+                float a = i / (float)n * Mathf.PI * 2f;
+                Vector3 p = feet + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (r * 0.42f);
+                switch (_el)
+                {
+                    case BattleElement.Fire:
+                        _g.Emit(new Glow { Pos = p, Vel = Vector3.up * Random.Range(1.5f, 2.6f), Size = 0.5f, EndSize = 0.12f, Life = 0.5f, Color = pal.Core, EndColor = GlowFx.Hdr(pal.Edge, 0.4f), Shape = GlowShape.Flame, Opacity = pal.Body });
+                        break;
+                    case BattleElement.Water:
+                        _g.Emit(new Glow { Pos = p, Vel = Vector3.up * Random.Range(2f, 3.5f), Size = 0.16f, EndSize = 0.06f, Life = 0.55f, Gravity = 6f, Color = pal.Core, EndColor = pal.Main, Shape = GlowShape.Dot, Opacity = 0.4f });
+                        break;
+                    case BattleElement.Light:
+                        _g.Emit(new Glow { Pos = p + Vector3.up * Random.Range(0f, 0.8f), Size = 0.4f, EndSize = 0f, Life = 0.45f, Color = pal.Core, Shape = GlowShape.Star, Spin = 120f });
+                        if (i % 3 == 0) _g.Emit(new Glow { Pos = p + Vector3.up * 0.8f, Axis = Vector3.up, Size = 0.35f, Life = 0.18f, Color = pal.Core, Shape = GlowShape.Bolt, Facing = GlowFacing.Axis, Stretch = 4f });
+                        break;
+                    case BattleElement.Steel:
+                        _g.Emit(new Glow { Pos = p, Vel = Vector3.up * Random.Range(1.5f, 2.5f), Size = 0.22f, EndSize = 0.1f, Life = 0.5f, Color = pal.Core, EndColor = pal.Edge, Shape = GlowShape.Shard, Spin = Random.Range(-300f, 300f) });
+                        break;
+                    case BattleElement.Shadow:
+                        _g.Emit(new Glow { Pos = p, Vel = Vector3.up * Random.Range(0.6f, 1.2f), Size = 0.45f, EndSize = 0.9f, Life = 0.7f, Color = GlowFx.Hdr(pal.Main, 0.7f), EndColor = GlowFx.Hdr(pal.Edge, 0.2f), Shape = GlowShape.Smoke, Spin = 40f, Opacity = pal.Body });
+                        break;
+                    default:
+                        _g.Emit(new Glow { Pos = p, Vel = Vector3.up * 1.6f, Size = 0.12f, EndSize = 0f, Life = 0.45f, Color = pal.Core, Shape = GlowShape.Star });
+                        break;
+                }
+            }
+        }
+
+        /// <summary>Đạn hệ của bé (Phase 25): quả cầu + vệt đuôi theo hệ (lưỡi lửa, bọt nước, sao, mảnh thép, khói tím).</summary>
+        private void ElementTrail(Vector3 at, Vector3 vel, float dt)
+        {
+            int n = Rate(ref _acc6, 45f, dt);
+            for (; n > 0; n--)
+                switch (_el)
+                {
+                    case BattleElement.Fire:
+                        _g.Emit(new Glow { Pos = at + Jitter(0.05f), Vel = Vector3.up * 0.8f - vel * 0.1f, Size = 0.32f, EndSize = 0.08f, Life = 0.28f, Color = _pal.Core, EndColor = GlowFx.Hdr(_pal.Edge, 0.4f), Shape = GlowShape.Flame, Opacity = _pal.Body });
+                        break;
+                    case BattleElement.Water:
+                        _g.Emit(new Glow { Pos = at + Jitter(0.06f), Vel = Jitter(0.6f), Size = 0.09f, EndSize = 0.03f, Life = 0.35f, Gravity = 5f, Color = _pal.Core, EndColor = _pal.Main, Opacity = 0.35f });
+                        break;
+                    case BattleElement.Light:
+                        _g.Emit(new Glow { Pos = at + Jitter(0.08f), Size = 0.22f, EndSize = 0f, Life = 0.3f, Color = _pal.Core, Shape = GlowShape.Star, Spin = 200f });
+                        break;
+                    case BattleElement.Steel:
+                        _g.Emit(new Glow { Pos = at + Jitter(0.05f), Vel = Jitter(0.8f), Size = 0.12f, EndSize = 0.04f, Life = 0.3f, Color = _pal.Core, EndColor = _pal.Edge, Shape = GlowShape.Shard, Spin = Random.Range(-400f, 400f) });
+                        break;
+                    case BattleElement.Shadow:
+                        _g.Emit(new Glow { Pos = at + Jitter(0.06f), Vel = -vel * 0.08f, Size = 0.22f, EndSize = 0.5f, Life = 0.45f, Color = GlowFx.Hdr(_pal.Main, 0.7f), EndColor = GlowFx.Hdr(_pal.Edge, 0.2f), Shape = GlowShape.Smoke, Spin = 60f, Opacity = _pal.Body });
+                        break;
+                }
+        }
+
+        private static BattleElement ElementOf(ElementPalette pal) => MoveFx.ElementOf(pal);
 
         private void SteelSpikes(Vector3 center, float radius, int count)
         {

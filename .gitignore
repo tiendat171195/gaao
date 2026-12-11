@@ -84,3 +84,9 @@ __pycache__/
 !/Tools/GardenPreview/GardenPreview.csproj
 /Tools/GardenPreview/bin/
 /Tools/GardenPreview/obj/
+!/Tools/FxPreview/FxPreview.csproj
+/Tools/FxPreview/bin/
+/Tools/FxPreview/obj/
+!/Tools/FxRender/FxRender.csproj
+/Tools/FxRender/bin/
+/Tools/FxRender/obj/

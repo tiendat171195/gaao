@@ -625,8 +625,10 @@ namespace PawAI.Pet.View
             float front = fold + trick.FrontFold, back = fold + trick.BackFold;   // ngồi: gập chân sau · cúi chào: gập chân trước
             if (_legs != null)
             {
-                _legs[0]?.Set(swing + front + em.PawLeg, 0f);   // chân trước phải: vờn bóng
-                _legs[1]?.Set(-swing + front, 0f);
+                float inR = em.PawLeft ? 0f : em.PawIn, outR = em.PawLeft ? 0f : em.PawOut;   // cào (Phase 25): quét vào trong + xòe ra ngoài
+                float inL = em.PawLeft ? em.PawIn : 0f, outL = em.PawLeft ? em.PawOut : 0f;
+                _legs[0]?.Set(swing + front + em.PawLeg, -inR, outR);   // chân trước phải: vờn bóng / cào
+                _legs[1]?.Set(-swing + front + em.PawLegL, inL, -outL);
                 _legs[2]?.Set(-swing - back + em.ScratchLeg + em.ButtStep, 0f);   // chân sau phải: gãi
                 _legs[3]?.Set(swing - back - em.ButtStep, 0f);
             }

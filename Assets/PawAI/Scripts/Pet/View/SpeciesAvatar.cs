@@ -351,6 +351,7 @@ namespace PawAI.Pet.View
                 case PetEmote.Flop: PlayIdle(IdleAct.RollOver, PetEmotes.Seconds(emote)); break;
                 case PetEmote.NodOff: case PetEmote.Sigh: PlayYawn(); break;
                 case PetEmote.Rumble: case PetEmote.LickLips: PlayCry(); break;
+                case PetEmote.SwipeRight: case PetEmote.SwipeLeft: PlayAttack(AttackMotion.ClawSwipe, 0.08f); break;
                 default: PlayHop(); break;
             }
         }

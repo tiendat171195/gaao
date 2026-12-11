@@ -18,7 +18,7 @@ namespace PawAI.Battle.View
     /// </summary>
     public sealed partial class HuntFx
     {
-        private static readonly ElementPalette Fur = new ElementPalette(new Color(2.6f, 2.5f, 2.3f), new Color(1.5f, 1.35f, 1.1f), new Color(0.9f, 0.7f, 0.5f), 0.3f);
+        private static readonly ElementPalette Fur = MoveFx.Fur;
         private static readonly ElementPalette Poison = new ElementPalette(new Color(1.6f, 2.8f, 0.8f), new Color(0.55f, 1.6f, 0.2f), new Color(0.3f, 0.7f, 0.1f), 0.5f);
         private static readonly ElementPalette Blood = new ElementPalette(new Color(2.6f, 0.9f, 0.8f), new Color(1.4f, 0.12f, 0.1f), new Color(0.6f, 0.03f, 0.03f), 0.6f);
         private static readonly ElementPalette Frost = new ElementPalette(new Color(2.4f, 2.8f, 3f), new Color(0.9f, 1.8f, 2.6f), new Color(0.4f, 0.9f, 1.6f), 0.35f);
@@ -224,8 +224,8 @@ namespace PawAI.Battle.View
                 default:
                     _g.Emit(new Glow
                     {
-                        Pos = pos, Vel = Vector3.up * Random.Range(0.8f, 1.5f), Color = pal.Core, EndColor = GlowFx.Hdr(pal.Edge, 0.5f), Size = 0.2f + s * 0.2f, EndSize = 0f,
-                        Life = 0.4f, Gravity = -1f, Opacity = pal.Body,
+                        Pos = pos, Vel = Vector3.up * Random.Range(0.8f, 1.5f), Color = pal.Core, EndColor = GlowFx.Hdr(pal.Edge, 0.5f), Size = 0.3f + s * 0.3f, EndSize = 0.05f,
+                        Life = 0.4f, Gravity = -1f, Shape = GlowShape.Flame, Angle = Random.Range(-12f, 12f), Opacity = pal.Body,
                     });
                     break;
             }
@@ -238,19 +238,19 @@ namespace PawAI.Battle.View
         {
             ElementPalette pal = MovePal;
             Color hot = crit ? Gold : pal.Core;
-            Vector3 right = CamRight, fwd = _hunter.Forward;
+            Vector3 fwd = _hunter.Forward;
             switch (look)
             {
-                case HuntLook.Swipe:   // 3 vệt móng chéo
-                    ClawMarks(at, right, pal, hot, 3, 0.13f);
+                case HuntLook.Swipe:   // cào thật (Phase 25): 3 vệt móng cong quét theo chân vừa vung + vết rách trên quái + tia lửa văng
+                    ClawSlash(at, pal, hot, SwipeLeftToRight(), crit ? 1.18f : 1f);
                     break;
                 case HuntLook.Peck:   // mổ: chớp nhọn + 2 tia ngắn theo hướng mổ
                     _g.Twinkle(at, hot, 0.55f, 0.2f, 180f);
                     _g.Beam(at - fwd * 0.35f + Vector3.up * 0.1f, at + fwd * 0.1f, GlowFx.Hdr(pal.Main, 0.9f), 0.07f, 0.12f);
                     break;
-                case HuntLook.PounceSlam:   // vồ đè: chữ X móng + vòng bụi
-                    ClawMarks(at, right, pal, hot, 2, 0.16f);
-                    ClawMarks(at, -right, pal, hot, 2, 0.16f);
+                case HuntLook.PounceSlam:   // vồ đè: 2 nhát cào chéo thành chữ X
+                    ClawSlash(at, pal, hot, true, 1.1f, 2);
+                    ClawSlash(at, pal, hot, false, 1.1f, 2, 0.05f);
                     break;
                 case HuntLook.Tackle:   // húc: sóng xung kích trước đầu
                     _g.Flash(at, GlowFx.Hdr(pal.Main, 0.8f), 0.7f, 0.1f);
@@ -265,7 +265,7 @@ namespace PawAI.Battle.View
                 case HuntLook.TalonDive:   // lao móng từ trên xuống
                     _g.Beam(at + Vector3.up * 2.4f, at, GlowFx.Hdr(pal.Main, 0.8f), 0.24f, 0.18f);
                     _g.Beam(at + Vector3.up * 2.2f, at, hot, 0.08f, 0.15f);
-                    ClawMarks(at, right, pal, hot, 3, 0.1f);
+                    ClawSlash(at, pal, hot, SwipeLeftToRight(), 0.9f);
                     break;
                 case HuntLook.WingGust:   // quạt cánh: lông vũ + gió bay ra
                     for (int i = 0; i < 8; i++)
@@ -292,15 +292,18 @@ namespace PawAI.Battle.View
             return true;
         }
 
-        private void ClawMarks(Vector3 at, Vector3 right, ElementPalette pal, Color hot, int count, float gap)
+        /// <summary>Nhát cào vừa rồi quét từ trái sang phải trên màn hình? (chân phải quét vào trong = sang trái của bé.)</summary>
+        private bool SwipeLeftToRight()
         {
-            for (int k = 0; k < count; k++)
-            {
-                Vector3 o = right * (gap * (k - (count - 1) * 0.5f));
-                _g.Beam(at + Vector3.up * 0.4f + o - right * 0.22f, at - Vector3.up * 0.35f + o + right * 0.22f, GlowFx.Hdr(pal.Main, 0.9f), 0.11f, 0.2f);
-                _g.Beam(at + Vector3.up * 0.36f + o - right * 0.2f, at - Vector3.up * 0.3f + o + right * 0.2f, hot, 0.04f, 0.17f);
-            }
+            Vector3 f = _hunter.Forward;
+            Vector3 petRight = new Vector3(f.z, 0f, -f.x);   // = Cross(up, forward)
+            Vector3 sweep = _hunter.PawLeft ? petRight : -petRight;   // chân trái quét sang phải của bé, chân phải sang trái
+            float sx = Vector3.Dot(sweep, CamRight);
+            return Mathf.Abs(sx) < 0.15f ? !_hunter.PawLeft : sx > 0f;
         }
+
+        private void ClawSlash(Vector3 at, ElementPalette pal, Color hot, bool leftToRight, float scale, int claws = 3, float lag = 0f) =>
+            _moves.ClawSlash(at, pal, hot, leftToRight, scale, claws, lag);
 
         private void TailArc(ElementPalette pal, Color hot)
         {
@@ -347,7 +350,19 @@ namespace PawAI.Battle.View
             ElementPalette pal = MovePal;
             float r = Mathf.Max(0.8f, radius);
             _g.Ring(c, GlowFx.Hdr(pal.Main, 0.9f), 0.3f, r * 2.4f, 0.32f, true);
-            _g.Burst(c + Vector3.up * 0.1f, Dust, 10, 2.5f, 0.3f, 0.5f, Dust * 0.5f, -0.2f, 3f, opacity: 0.45f);
+            _g.Emit(new Glow { Pos = c + Vector3.up * 0.02f, Size = r * 0.6f, EndSize = r * 2.6f, Life = 0.38f, Color = GlowFx.Hdr(pal.Core, 0.8f), EndColor = GlowFx.Hdr(pal.Main, 0.3f), Shape = GlowShape.Shock, Facing = GlowFacing.Ground, Angle = Random.Range(0f, 360f) });
+            if (look == HuntLook.Stomp || look == HuntLook.PounceSlam || look == HuntLook.TalonDive)   // đất nứt toác dưới chỗ đáp, mờ dần
+                _g.Emit(new Glow { Pos = c + Vector3.up * 0.015f, Size = r * 1.9f, EndSize = r * 2.05f, Life = 1.1f, Color = GlowFx.Hdr(pal.Main, 0.75f), EndColor = GlowFx.Hdr(pal.Edge, 0.2f), Shape = GlowShape.Crack, Facing = GlowFacing.Ground, Angle = Random.Range(0f, 360f), Opacity = 0.55f });
+            for (int i = 0; i < 9; i++)   // bụi khói cuộn ra quanh chỗ đáp
+            {
+                float a = i / 9f * Mathf.PI * 2f + Random.Range(-0.2f, 0.2f);
+                Vector3 d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                _g.Emit(new Glow
+                {
+                    Pos = c + d * (r * 0.3f) + Vector3.up * 0.12f, Vel = d * Random.Range(1.6f, 2.6f) + Vector3.up * 0.35f, Size = 0.35f, EndSize = 0.85f, Life = 0.7f, Drag = 2.2f,
+                    Color = Dust, EndColor = Dust * 0.55f, Shape = GlowShape.Smoke, Angle = Random.Range(0f, 360f), Spin = Random.Range(-60f, 60f), Opacity = 0.5f,
+                });
+            }
             switch (look)
             {
                 case HuntLook.Stomp:   // giậm: vòng nứt đất thứ 2 + đá văng cao

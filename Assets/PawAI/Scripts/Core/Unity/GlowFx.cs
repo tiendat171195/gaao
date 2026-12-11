@@ -1,11 +1,19 @@
 using System.Collections.Generic;
+using PawAI.Core.Fx;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace PawAI.Core.Unity
 {
-    /// <summary>Hình của 1 hạt sáng = 1 ô trong tấm texture tạo bằng code.</summary>
-    public enum GlowShape { Dot = 0, Ring = 1, Streak = 2, Star = 3 }
+    /// <summary>
+    /// Hình của 1 hạt sáng = 1 ô trong tấm texture tạo bằng code (<see cref="FxTextureMath"/>). Phase 25 thêm các ô có nhiễu:
+    /// lưỡi lửa, bông khói, sóng xung kích, tia kim, vệt chém (dải cung), vết móng, nứt đất, nước bắn, sét, lông vũ, vòng phép, mảnh pha lê.
+    /// </summary>
+    public enum GlowShape
+    {
+        Dot = 0, Ring = 1, Streak = 2, Star = 3,
+        Flame = 4, Smoke = 5, Shock = 6, Spark = 7, Slash = 8, Claw = 9, Crack = 10, Splash = 11, Bolt = 12, Feather = 13, Rune = 14, Shard = 15,
+    }
 
     /// <summary>Mặt hạt quay về đâu: về camera / nằm phẳng trên đất / kéo dài theo hướng bay / kéo dài theo 1 đoạn cố định (tia).</summary>
     public enum GlowFacing { Camera = 0, Ground = 1, Velocity = 2, Axis = 3 }
@@ -43,6 +51,25 @@ namespace PawAI.Core.Unity
     }
 
     /// <summary>
+    /// Vệt chém hình cung (Phase 25): dải cong trên mặt phẳng (U, V) quanh Center, quét từ góc From tới To (độ).
+    /// Đầu vệt chạy hết trong Sweep giây, đuôi đuổi theo, gặp đầu lúc hết Life. Mép ngoài sắc + lõi trắng nóng, mép trong mờ dần (ô Slash).
+    /// </summary>
+    public struct ArcGlow
+    {
+        public Vector3 Center, U, V;
+        public float Radius, From, To, Width, Sweep, Life, Opacity;
+        public Color Color, EndColor;
+
+        /// <summary>Ô texture (mặc định Slash).</summary>
+        public GlowShape Shape;
+
+        /// <summary>Bán kính nở thêm (m) suốt đời vệt (sóng chém bay ra).</summary>
+        public float Grow;
+
+        public Transform Follow;
+    }
+
+    /// <summary>
     /// Hạt sáng cộng màu cho hiệu ứng chiêu (Phase 11.2). Mọi hạt gom vào 1 mesh động, vẽ 1 lần bằng shader "PawAI/GlowAdd"
     /// (Resources/Shaders): nhẹ cho điện thoại. Mỗi hạt là 1 tấm vuông quay về camera (hoặc nằm trên đất / kéo dài thành vệt),
     /// màu HDR + Bloom => phát sáng. Không có shader (lỗi biên dịch) thì không vẽ gì, chỉ báo 1 lần.
@@ -50,9 +77,16 @@ namespace PawAI.Core.Unity
     /// </summary>
     public sealed class GlowFx : MonoBehaviour
     {
-        private const int Cells = 4;
-        private const int CellPixels = 64;
-        private const float Inset = 0.5f / (CellPixels * Cells);
+        private const int Cols = FxTextureMath.Columns, Rows = FxTextureMath.Rows;
+        private const int CellPixels = 128;
+        private const float InsetU = 0.5f / (CellPixels * Cols), InsetV = 0.5f / (CellPixels * Rows);
+        private const int ArcSegments = 14;
+
+        private struct Ribbon
+        {
+            public ArcGlow A;
+            public float Age;
+        }
 
         private struct Particle
         {
@@ -65,6 +99,9 @@ namespace PawAI.Core.Unity
 
         private Particle[] _p;
         private int _count;
+        private readonly Ribbon[] _arcs = new Ribbon[64];
+        private int _arcCount;
+        private readonly List<ArcGlow> _nowArcs = new List<ArcGlow>();
         private Mesh _mesh;
         private readonly List<Vector3> _verts = new List<Vector3>();
         private readonly List<Color> _cols = new List<Color>();
@@ -78,6 +115,20 @@ namespace PawAI.Core.Unity
 
         /// <summary>Hạt chạy nhanh / chậm theo trận (Mode Huấn luyện 0,75×). Khựng hình / slow-mo đã theo Time.timeScale.</summary>
         public float TimeScale { get; set; } = 1f;
+
+        private float _veil;
+        private Color _veilTint;
+
+        /// <summary>
+        /// Phase 25: tối cả sân trong frame này (tuyệt kỹ): 1 tấm tối phủ trước camera, vẽ TRƯỚC mọi hạt sáng nên hiệu ứng
+        /// vẫn rực trên nền tối. amount 0..1; gọi mỗi frame muốn giữ tối, lấy mức lớn nhất trong frame.
+        /// </summary>
+        public void Veil(float amount, Color tint)
+        {
+            if (amount <= _veil) return;
+            _veil = Mathf.Clamp01(amount);
+            _veilTint = tint;
+        }
 
         public int Count => _count;
 
@@ -134,10 +185,29 @@ namespace PawAI.Core.Unity
             _now.Add(g);
         }
 
+        /// <summary>Phát 1 vệt chém hình cung (tối đa 64 vệt cùng lúc, đầy thì bỏ).</summary>
+        public void Arc(ArcGlow a)
+        {
+            if (!Ready || a.Life <= 0f || _arcCount >= _arcs.Length || a.Radius <= 0f) return;
+            if (a.Sweep <= 0f) a.Sweep = a.Life * 0.3f;
+            if (a.Shape == GlowShape.Dot) a.Shape = GlowShape.Slash;
+            _arcs[_arcCount++] = new Ribbon { A = a };
+        }
+
+        /// <summary>Vẽ trọn 1 dải cung CHỈ frame này (khiên, cánh khép...): cả cung hiện đủ, không quét, không mờ.</summary>
+        public void DrawArc(ArcGlow a)
+        {
+            if (!Ready || a.Radius <= 0f || _nowArcs.Count >= 64) return;
+            if (a.Shape == GlowShape.Dot) a.Shape = GlowShape.Slash;
+            _nowArcs.Add(a);
+        }
+
         /// <summary>Xóa hết hạt (vd lúc rời màn đấu).</summary>
         public void Clear()
         {
             _count = 0;
+            _arcCount = 0;
+            _nowArcs.Clear();
             _now.Clear();
         }
 
@@ -231,6 +301,13 @@ namespace PawAI.Core.Unity
             _uvs.Clear();
             _opacity.Clear();
             _tris.Clear();
+            if (_veil > 0.005f && cam != null)
+            {
+                Color vt = _veilTint;
+                vt.a = 1f;
+                AddQuad(new Particle { G = new Glow { Pos = cam.transform.position + camFwd * 1f, Size = 60f, Color = vt, Opacity = _veil, Life = 1f, Shape = GlowShape.Dot } }, camRight, camUp, camFwd);
+            }
+            _veil = 0f;
             int alive = 0;
             for (int i = 0; i < _count; i++)
             {
@@ -245,6 +322,26 @@ namespace PawAI.Core.Unity
                 AddQuad(p, camRight, camUp, camFwd);
             }
             _count = alive;
+            int arcs = 0;
+            for (int i = 0; i < _arcCount; i++)
+            {
+                Ribbon r = _arcs[i];
+                r.Age += dt;
+                if (r.Age >= r.A.Life) continue;
+                _arcs[arcs++] = r;
+                AddRibbon(r);
+            }
+            _arcCount = arcs;
+            foreach (ArcGlow a in _nowArcs)
+            {
+                ArcGlow full = a;
+                full.Sweep = 1e-3f;
+                full.Life = 1e3f;
+                full.Grow = 0f;
+                if (full.EndColor.a <= 0f && full.EndColor.r <= 0f && full.EndColor.g <= 0f && full.EndColor.b <= 0f) full.EndColor = full.Color;
+                AddRibbon(new Ribbon { A = full, Age = 2e-3f });
+            }
+            _nowArcs.Clear();
             foreach (Glow g in _now) AddQuad(new Particle { G = g }, camRight, camUp, camFwd);
             _now.Clear();
             _mesh.Clear();
@@ -303,11 +400,11 @@ namespace PawAI.Core.Unity
             _verts.Add(center - ax + ay);
             _verts.Add(center + ax + ay);
             _verts.Add(center + ax - ay);
-            float u0 = (int)g.Shape / (float)Cells + Inset, u1 = ((int)g.Shape + 1) / (float)Cells - Inset;
-            _uvs.Add(new Vector2(u0, 0f));
-            _uvs.Add(new Vector2(u0, 1f));
-            _uvs.Add(new Vector2(u1, 1f));
-            _uvs.Add(new Vector2(u1, 0f));
+            CellUv(g.Shape, out float u0, out float u1, out float v0, out float v1);
+            _uvs.Add(new Vector2(u0, v0));
+            _uvs.Add(new Vector2(u0, v1));
+            _uvs.Add(new Vector2(u1, v1));
+            _uvs.Add(new Vector2(u1, v0));
             var op = new Vector2(Mathf.Clamp01(g.Opacity), 0f);
             for (int k = 0; k < 4; k++)
             {
@@ -320,6 +417,57 @@ namespace PawAI.Core.Unity
             _tris.Add(b);
             _tris.Add(b + 2);
             _tris.Add(b + 3);
+        }
+
+        private static void CellUv(GlowShape shape, out float u0, out float u1, out float v0, out float v1)
+        {
+            int c = (int)shape, col = c % Cols, row = c / Cols;
+            u0 = col / (float)Cols + InsetU;
+            u1 = (col + 1) / (float)Cols - InsetU;
+            v0 = row / (float)Rows + InsetV;
+            v1 = (row + 1) / (float)Rows - InsetV;
+        }
+
+        /// <summary>Dải cung: ArcSegments đoạn từ đuôi tới đầu vệt, mép ngoài = mép sắc của ô (v0), mép trong = v1.</summary>
+        private void AddRibbon(in Ribbon r)
+        {
+            ArcGlow a = r.A;
+            FxTextureMath.RibbonSpan(r.Age, a.Sweep, a.Life, out float tail, out float head);
+            if (head - tail < 0.01f) return;
+            float t = Mathf.Clamp01(r.Age / a.Life);
+            Color c = Color.Lerp(a.Color, a.EndColor.a <= 0f && a.EndColor.r <= 0f && a.EndColor.g <= 0f && a.EndColor.b <= 0f ? a.Color : a.EndColor, t);
+            c.a *= 1f - Smooth(Mathf.Clamp01((t - 0.55f) / 0.45f));
+            if (c.a <= 0.002f) return;
+            Vector3 center = a.Follow != null ? a.Follow.position + a.Center : a.Center;
+            float radius = a.Radius + a.Grow * t;
+            CellUv(a.Shape, out float u0, out float u1, out float v0, out float v1);
+            var op = new Vector2(Mathf.Clamp01(a.Opacity), 0f);
+            int b = _verts.Count;
+            for (int i = 0; i <= ArcSegments; i++)
+            {
+                float s = i / (float)ArcSegments;
+                float k = Mathf.Lerp(tail, head, s);
+                float ang = Mathf.Lerp(a.From, a.To, k) * Mathf.Deg2Rad;
+                Vector3 dir = a.U * Mathf.Cos(ang) + a.V * Mathf.Sin(ang);
+                float w = a.Width * FxTextureMath.RibbonWidth(s) * (1f - 0.35f * t);
+                _verts.Add(center + dir * (radius + w * 0.8f));   // mép ngoài phồng, mép trong gần như cung tròn → hình lưỡi liềm
+                _verts.Add(center + dir * (radius - w * 0.2f));
+                float u = Mathf.Lerp(u0, u1, s);
+                _uvs.Add(new Vector2(u, v0));
+                _uvs.Add(new Vector2(u, v1));
+                _cols.Add(c);
+                _cols.Add(c);
+                _opacity.Add(op);
+                _opacity.Add(op);
+                if (i == 0) continue;
+                int q = b + (i - 1) * 2;
+                _tris.Add(q);
+                _tris.Add(q + 1);
+                _tris.Add(q + 3);
+                _tris.Add(q);
+                _tris.Add(q + 3);
+                _tris.Add(q + 2);
+            }
         }
 
         private static float Smooth(float t) => t * t * (3f - 2f * t);
@@ -367,57 +515,34 @@ namespace PawAI.Core.Unity
             return _material;
         }
 
-        /// <summary>Tấm 256×64: chấm mềm | vòng | vệt | sao 4 cánh (chỉ kênh alpha có nghĩa).</summary>
+        /// <summary>
+        /// Tấm 1024×256 = 8 × 2 ô 128 px (<see cref="FxTextureMath"/>). Alpha = độ đậm; R = vùng nóng (shader đẩy màu về trắng).
+        /// 4 ô đầu giữ đúng hình cũ (R = 0, không đổi màu hiệu ứng cũ).
+        /// </summary>
         private static Texture2D BuildAtlas()
         {
-            const int s = CellPixels, w = CellPixels * Cells;
-            var tex = new Texture2D(w, s, TextureFormat.RGBA32, false)
+            const int s = CellPixels, w = CellPixels * Cols, h = CellPixels * Rows;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, true)
             {
                 name = "GlowAtlas",
                 wrapMode = TextureWrapMode.Clamp,
                 filterMode = FilterMode.Bilinear,
             };
-            var px = new Color32[w * s];
-            for (int cell = 0; cell < Cells; cell++)
+            var px = new Color32[w * h];
+            for (int cell = 0; cell < FxTextureMath.Count; cell++)
+            {
+                int ox = (cell % Cols) * s, oy = (cell / Cols) * s;
                 for (int y = 0; y < s; y++)
                     for (int x = 0; x < s; x++)
                     {
                         float u = (x + 0.5f) / s * 2f - 1f, v = (y + 0.5f) / s * 2f - 1f;
-                        float a = Mathf.Clamp01(Mask(cell, u, v));
-                        px[y * w + cell * s + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+                        float a = Mathf.Clamp01(FxTextureMath.Mask(cell, u, v, out float hot));
+                        px[(oy + y) * w + ox + x] = new Color32((byte)Mathf.RoundToInt(Mathf.Clamp01(hot) * 255f), 255, 255, (byte)Mathf.RoundToInt(a * 255f));
                     }
-            tex.SetPixels32(px);
-            tex.Apply();
-            return tex;
-        }
-
-        /// <summary>Độ đậm tại (u, v) ∈ [-1, 1]² của từng ô. Mép ô luôn về 0 (không lem sang ô bên cạnh).</summary>
-        private static float Mask(int cell, float u, float v)
-        {
-            float r = Mathf.Sqrt(u * u + v * v);
-            float edge = Mathf.Clamp01((1f - r) * 6f);
-            switch (cell)
-            {
-                case 0:   // chấm mềm: lõi sáng + quầng mờ (không cắt phẳng ở giữa => không thành đĩa cứng)
-                    return (Mathf.Exp(-r * r * 9f) * 0.7f + Mathf.Exp(-r * r * 2.6f) * 0.35f) * edge;
-                case 1:   // vòng mảnh + chút sáng bên trong
-                {
-                    float d = (r - 0.74f) / 0.12f;
-                    return (Mathf.Exp(-d * d) + Mathf.Exp(-r * r * 2.5f) * 0.07f) * edge;
-                }
-                case 2:   // vệt: mềm theo bề ngang, thon dần 2 đầu
-                {
-                    float across = Mathf.Exp(-v * v * 7f);
-                    float along = Mathf.Clamp01((1f - Mathf.Abs(u)) * 4f);
-                    return across * along * Mathf.Clamp01((1f - Mathf.Abs(v)) * 6f);
-                }
-                default:   // sao 4 cánh
-                {
-                    float ax = Mathf.Abs(u), ay = Mathf.Abs(v);
-                    float arms = Mathf.Exp(-ax * 16f) * Mathf.Exp(-ay * 2.4f) + Mathf.Exp(-ay * 16f) * Mathf.Exp(-ax * 2.4f);
-                    return Mathf.Min(1f, arms + Mathf.Exp(-r * r * 18f)) * edge;
-                }
             }
+            tex.SetPixels32(px);
+            tex.Apply(true, true);   // có mipmap (hạt nhỏ xa camera không lấp lánh), xong thì bỏ bản trên RAM
+            return tex;
         }
     }
 }

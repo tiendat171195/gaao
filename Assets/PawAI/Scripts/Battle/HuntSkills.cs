@@ -105,6 +105,9 @@ namespace PawAI.Battle
         public HuntLook Look;
         public HuntSkillForm Form;
 
+        /// <summary>Phase 25: kiểu vẽ riêng theo Loài × Hệ (None = kiểu chung của hệ). Chỉ là hình, không đổi luật.</summary>
+        public MoveStyle Style;
+
         /// <summary>Hệ của đòn (khắc hệ, Phase 24). None = không theo hệ (cắn, vồ). HuntSimulation gán theo hệ của bé.</summary>
         public BattleElement Element;
 
@@ -188,6 +191,13 @@ namespace PawAI.Battle
         /// <summary>Chiêu hệ (nút V): cấp 1 từ Child, cấp 2 từ Adult. null = chưa mở.</summary>
         public static HuntSkillDef Special(BattleKit kit)
         {
+            HuntSkillDef d = SpecialRule(kit);
+            if (d != null) d.Style = MoveStyles.For(kit, kit.SpecialLevel >= 2 ? 1 : 0);
+            return d;
+        }
+
+        private static HuntSkillDef SpecialRule(BattleKit kit)
+        {
             if (!kit.HasSpecial) return null;
             bool big = kit.SpecialLevel >= 2;
             string name = FormSkills.Special(kit, kit.SpecialLevel >= 2 ? 2 : 0)?.Name ?? "Chiêu riêng";   // Phase 20: tên chiêu của dạng Loài × Hệ
@@ -236,6 +246,13 @@ namespace PawAI.Battle
 
         /// <summary>Tuyệt chiêu (nút Z, cần đầy Nộ): cấp 1 từ Adult, cấp 2 ở Ultimate. null = chưa mở.</summary>
         public static HuntSkillDef Ultimate(BattleKit kit)
+        {
+            HuntSkillDef d = UltimateRule(kit);
+            if (d != null) d.Style = MoveStyles.For(kit, 2);
+            return d;
+        }
+
+        private static HuntSkillDef UltimateRule(BattleKit kit)
         {
             if (!kit.HasUltimate) return null;
             bool big = kit.UltimateLevel >= 2;

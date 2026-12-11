@@ -345,7 +345,7 @@ namespace PawAI.Battle.View
                     FxBurst.Popup(transform, _hunter.Center + Vector3.up * 0.6f, "+" + Mathf.Max(1, Mathf.RoundToInt(e.Amount)), new Color(0.45f, 1f, 0.55f), 0.18f);
                     break;
                 case HuntEventKind.Bite:
-                    _hunter.OnBite();
+                    _hunter.OnBite((HuntLook)e.Value);
                     break;
                 case HuntEventKind.Lunge:
                     Sfx.PlayVaried(SoundId.Pounce, 0.3f, 0.1f);

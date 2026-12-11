@@ -72,7 +72,20 @@ namespace PawAI.Battle.View
         /// <summary>Bé cúi đầu đánh hơi / bới đất (đi dạo).</summary>
         public void Sniff() => _avatar.PlayEat();
 
-        public void OnBite() => _lunge = 0.14f;
+        /// <summary>Nhát cào này dùng chân trước trái? (đổi mỗi nhát; HuntFx vẽ vệt cào theo đúng chiều chân.)</summary>
+        public bool PawLeft { get; private set; } = true;
+
+        /// <summary>
+        /// Đòn đánh thường bắt đầu (trúng sau 0,1 s). Phase 25: loài cào (mèo...) vung chân trước lên rồi cào chéo xuống thật,
+        /// đổi chân mỗi nhát; loài khác vẫn lao người tới.
+        /// </summary>
+        public void OnBite(HuntLook look = HuntLook.Bite)
+        {
+            _lunge = 0.14f;
+            if (look != HuntLook.Swipe || _avatar == null) return;
+            PawLeft = !PawLeft;
+            _avatar.PlayEmote(PawLeft ? PetEmote.SwipeLeft : PetEmote.SwipeRight);
+        }
 
         /// <summary>Bấm Vồ (Phase 24): kêu 1 tiếng, thân vồng lên theo đường bay (Tick đọc Hunter.Pounce*).</summary>
         public void OnPounce() => _avatar.PlayCry();

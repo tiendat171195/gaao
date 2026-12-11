@@ -199,6 +199,25 @@ namespace PawAI.Pet
                     p.BodyRoll += side * 4f * raise;
                     break;
                 }
+                case PetEmote.SwipeRight:
+                case PetEmote.SwipeLeft:   // cào: chân trước giơ cao ra trước + xòe ra ngoài, rồi chém chéo xuống vào trong
+                {
+                    SwipeMotion.At(t, out float raise, out float strike, out float settle);
+                    float k = 1f - settle, side = PawLeft ? -1f : 1f;
+                    Vector3 paw = new Vector3(side * (0.25f * raise - 0.55f * strike), 1.25f * raise - 1.05f * strike, 0.45f * raise + 0.35f * strike) * (L * k);
+                    if (PawLeft)
+                    {
+                        p.PawFL += paw;
+                        p.LiftFL = Math.Max(p.LiftFL, raise * k);
+                    }
+                    else
+                    {
+                        p.PawFR += paw;
+                        p.LiftFR = Math.Max(p.LiftFR, raise * k);
+                    }
+                    p.Rear += 0.3f * raise * k;
+                    break;
+                }
                 case PetEmote.Flop:   // nằm duỗi: 2 chân trước thò ra trước
                 {
                     float lie = Hold(t, 0.1f, 0.88f);
