@@ -79,7 +79,7 @@ namespace PawAI.Pet.View
                     if (tex != null) m.SetTexture("_BaseMap", tex);
                     m.SetColor("_FurColor", fur);
                     m.SetFloat("_TintAmount", 1f);   // model gốc lông nhạt: tô hết phần lông, phần có màu hệ (bão hoà) tự giữ
-                    m.SetFloat("_GlowFromTex", formModel && (form == AdultForm.Fire || form == AdultForm.Light) ? 1.6f : 0f);
+                    m.SetFloat("_GlowFromTex", formModel && form != AdultForm.Steel ? 1.6f : 0f);   // vệt lửa, trăng nước, vân vàng, trăng tím phát sáng; thép thì không
                     mats[i] = m;
                     b.Owned.Add(m);
                     b.Tint.Add(m);

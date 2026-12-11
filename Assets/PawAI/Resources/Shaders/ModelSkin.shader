@@ -1,7 +1,7 @@
 // Shader da cho model 3D làm bằng tool gen (Meshy...) — Phase 22 (URP, SkinnedMeshRenderer).
 // Texture gốc của model (_BaseMap) + màu DNA của từng con:
 //   * lông = vùng texture ít bão hòa, không quá tối (lông kem / xám của model chưa có hệ): đổi sang màu lông DNA (_FurColor),
-//     giữ sáng tối / sợi lông của texture (nhân theo độ sáng so với _FurRef); _TintAmount = mức đổi (model hệ để thấp hơn: giữ màu hệ);
+//     chỉ tô phần lông kem (giáp thép xám, tai hồng, phần màu hệ giữ nguyên); giữ sáng tối / sợi lông của texture (nhân theo độ sáng so với _FurRef); _TintAmount = mức đổi (model hệ để thấp hơn: giữ màu hệ);
 //   * vùng rực + sáng (vằn than hồng, chóp sừng lửa...) phát sáng theo _GlowFromTex;
 // _BaseColor nhân màu (bẩn / nhợt khi ốm / hóa đá do SpeciesAvatar chỉnh), _Wet + _WetLine: lông ướt tới mực nước.
 Shader "PawAI/ModelSkin"
@@ -94,8 +94,11 @@ Shader "PawAI/ModelSkin"
                 half sat = (mx - mn) / max(mx, 1e-3h);
                 half lum = dot(tex, half3(0.299h, 0.587h, 0.114h));
 
-                // lông: ít bão hòa + không quá tối (bỏ qua mắt, mũi hồng, sừng đen, vằn rực)
-                half furMask = saturate(1.0h - sat * 2.5h) * smoothstep(0.12h, 0.3h, lum);
+                // lông gốc = kem nhạt: ít bão hòa + không quá tối + hơi ấm + ngả vàng chứ không ngả hồng.
+                // Bỏ qua: mắt, mũi / tai hồng, sừng đen, vằn rực, vây, cánh vàng, và giáp thép xám (trung tính, không ấm).
+                half warm = smoothstep(0.05h, 0.09h, (tex.r - tex.b) / max(mx, 1e-3h));
+                half yel = smoothstep(-0.03h, 0.03h, (tex.g - tex.b) - (tex.r - tex.g) * 0.5h);
+                half furMask = saturate(1.0h - max(sat - 0.2h, 0.0h) * 5.0h) * smoothstep(0.12h, 0.3h, lum) * warm * yel;
                 half3 fur = _FurColor.rgb * saturate(lum / max(_FurRef, 0.05h)) * 1.0h;
                 half3 albedo = lerp(tex, fur, furMask * _TintAmount) * _BaseColor.rgb;
 
