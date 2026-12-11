@@ -7,7 +7,7 @@ namespace PawAI.Pet
     /// Hỏi bộ não LLM việc gì: ngẫm lại cuối ngày (viết nhật ký + tự giới thiệu + điều nhớ), nghĩ sẵn câu nói, lập chiến thuật trận,
     /// chọn điều mong nhất hôm nay (Phase 14.5).
     /// </summary>
-    public enum MindKind { Reflect = 0, Thoughts = 1, Plan = 2, Intent = 3 }
+    public enum MindKind { Reflect = 0, Thoughts = 1, Plan = 2, Intent = 3, Ponder = 4 }
 
     /// <summary>Lúc bé nói 1 câu nghĩ sẵn (bộ não LLM viết câu cho từng lúc).</summary>
     public enum MindCue
@@ -179,7 +179,7 @@ namespace PawAI.Pet
         {
             why = null;
             if (r == null || r.Pet == null) why = "thiếu dữ liệu bé";
-            else if (r.Kind < 0 || r.Kind > (int)MindKind.Intent) why = "sai loại yêu cầu";
+            else if (r.Kind < 0 || r.Kind > (int)MindKind.Ponder) why = "sai loại yêu cầu";
             else if (string.IsNullOrWhiteSpace(r.Pet.Name) || r.Pet.Name.Length > MaxNameChars) why = "tên bé không hợp lệ";
             else if (r.Pet.Traits == null || r.Pet.Traits.Count != BrainRules.TraitCount) why = "thiếu tính nết";
             else if (Long(r.Pet.Summary, BrainRules.MaxSummaryChars + 20) || Many(r.Pet.Memories, BrainRules.MaxMemories, BrainRules.MaxMemoryChars + 4) ||
@@ -188,7 +188,7 @@ namespace PawAI.Pet
             else if (r.Cues != null && (r.Cues.Count > BrainRules.MaxThoughts || r.Cues.Exists(c => c < 0 || c >= CueCount))) why = "sai lúc nói";
             else if (Many(r.Fights, MaxFightLines, MaxFightChars) || Long(r.Style, MaxStyleChars)) why = "trận quá dài";
             else if (r.Kind == (int)MindKind.Plan && r.Foe == null) why = "thiếu đối thủ";
-            else if (r.Kind == (int)MindKind.Intent && (r.Options == null || r.Options.Count < 2)) why = "thiếu lựa chọn";
+            else if ((r.Kind == (int)MindKind.Intent || r.Kind == (int)MindKind.Ponder) && (r.Options == null || r.Options.Count < 2)) why = "thiếu lựa chọn";
             else if (Many(r.Options, MaxOptions, MaxOptionChars)) why = "lựa chọn quá dài";
             else if (r.Foe != null && Long(r.Foe.Name, 40)) why = "tên đối thủ quá dài";
             else
@@ -239,14 +239,14 @@ namespace PawAI.Pet
                     Shout = BrainRules.Clean(r.Plan.Shout, MaxShoutChars),
                     FromMind = true,
                 };
-            if (kind == MindKind.Intent)
+            if (kind == MindKind.Intent || kind == MindKind.Ponder)
             {
                 o.Choice = r.Choice >= 0 && r.Choice < MaxOptions ? r.Choice : -1;
                 o.Reason = BrainRules.Clean(r.Reason, MaxReasonChars);
             }
             bool any = kind == MindKind.Reflect ? o.Diary != null || o.Summary != null
                      : kind == MindKind.Thoughts ? o.Thoughts.Count > 0
-                     : kind == MindKind.Intent ? o.Choice >= 0
+                     : kind == MindKind.Intent || kind == MindKind.Ponder ? o.Choice >= 0
                      : o.Plan != null;
             return any ? o : null;
         }

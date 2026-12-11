@@ -28,6 +28,7 @@ namespace PawAI.App
         private MobileNotificationScheduler _notifyOs;
         private NotificationService _notifications;
         private BrainService _brain;
+        private InstinctService _instinct;
         private MindHost _mindHost;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         private MockAdService _mockAds;   // chỉ bản Dev / Editor có quảng cáo giả lập
@@ -251,6 +252,23 @@ namespace PawAI.App
                 return m.HasValue ? _brain.TakeThought(m.Value) : null;
             };
             _brain.BeginVisit();   // bé đếm giờ bạn hay ghé vườn
+            // Phase 22 (G40): lớp phản ứng của bộ não — trí nhớ tạm thời, thích / ghét, thói quen riêng, ra đón bạn, ngóng bữa ăn...
+            // Không bao giờ chờ LLM; có LLM thì vài lần / ngày LLM chọn tâm trạng lúc này (nghiêng việc bé làm + bé nói vì sao).
+            _instinct = new InstinctService(_pets, time, bus, layout, new SeededRandom(rng.NextUInt()))
+            {
+                Speak = _brain.Voice,
+                Raining = () => weather.Now.Raining,
+                HasBench = () => brain.BenchStand.HasValue,
+                InGarden = () => SceneFlow.Garden != null && !SceneFlow.InFight,
+                MindAvailable = () => _brain.MindReady,
+            };
+            Services.Register(_instinct);
+            brain.Instinct = _instinct.Choose;
+            brain.Sense = _instinct.Sense;
+            _brain.PonderSource = _instinct.PonderRequest;
+            _brain.PonderDone = _instinct.PonderDone;
+            diary.FeelingsOf = _instinct.FeelingsOf;   // nhật ký kể bé thấy thế nào (LLM viết lại cho dễ thương theo tính cách)
+            _instinct.BeginVisit();
             Debug.Log("[PawAI] Bộ não AI của bé: " + _mindHost.Status());
 
             // Mẹo hướng dẫn theo tình huống (vườn không có nút nên chỉ cho người mới đúng lúc), mỗi mẹo 1 lần
@@ -344,6 +362,7 @@ namespace PawAI.App
             {
                 _pets.Tick();   // quay lại app: tính bù thời gian vắng mặt
                 _brain?.BeginVisit();
+                _instinct?.BeginVisit();   // bạn quay lại: bé ra đón
                 _online?.OnResume();   // đồng bộ giờ lại / nối lại máy chủ
                 _notifications?.OnForeground();   // đang ở trong game: xóa lịch + thông báo đang hiện
             }

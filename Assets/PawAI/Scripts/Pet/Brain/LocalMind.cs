@@ -166,11 +166,28 @@ namespace PawAI.Pet
         {
             User = PetCard(r.Pet) + "\nHÔM NAY (" + (r.DayTitle ?? r.Day) + (string.IsNullOrEmpty(r.Weather) ? "" : ", trời " + r.Weather.ToLowerInvariant()) +
                    "):\n" + r.DayFacts + "\n\nViết lại trang nhật ký hôm nay của " + r.Pet.Name + " thành 3 đến 5 câu ngắn, bằng giọng của " + r.Pet.Name +
-                   ", đúng tính nết trong hồ sơ, chỉ kể những việc trên.",
+                   ", xưng \"mình\", gọi \"bạn\". Giọng " + Voice(r.Pet.Personality) + ". Kể bé thấy thế nào với từng việc (vui, thích, dỗi, sợ...), " +
+                   "dễ thương như thú cưng viết nhật ký, chỉ kể những việc trên.",
             Grammar = "root ::= [^\\n]+",
             MaxTokens = 180,
-            Temperature = 0.7f,
+            Temperature = 0.75f,
         };
+
+        /// <summary>Phase 22: giọng viết nhật ký theo tính cách bẩm sinh (để mỗi bé viết một kiểu, dễ thương).</summary>
+        public static string Voice(int personality)
+        {
+            switch ((Personality)Math.Max(0, Math.Min(7, personality)))
+            {
+                case Personality.Fiery: return "hăng hái, nói to, hay dùng dấu chấm than";
+                case Personality.Playful: return "nghịch ngợm, hay cười hihi";
+                case Personality.Shy: return "rụt rè, nói nhỏ nhẹ, hay ngập ngừng";
+                case Personality.Proud: return "kiêu kiêu, làm như không quan tâm nhưng thật ra rất thương bạn";
+                case Personality.Lazy: return "lười biếng, chậm rãi, hay ngáp oáp";
+                case Personality.Curious: return "tò mò, hay tự hỏi tại sao ta";
+                case Personality.Moody: return "lúc vui lúc dỗi, đổi ý liên tục";
+                default: return "hiền lành, nhẹ nhàng, ấm áp";
+            }
+        }
 
         // ---- tự giới thiệu + điều muốn nhớ ----
 
@@ -343,6 +360,28 @@ namespace PawAI.Pet
                 Grammar = "root ::= \"Chọn: \" [1-" + n + "] \"\\nVì: \" line\nline ::= [^\\n]+",
                 MaxTokens = 48,
                 Temperature = 0.7f,
+            };
+        }
+
+        /// <summary>
+        /// Phase 22 (G40): lúc này bé đang thấy sao + muốn gì nhất (luật đưa vài tâm trạng hợp lúc này, kèm chuyện vừa xảy ra).
+        /// Trả lời ngắn để đỡ tốn pin: 1 số + 1 câu bé nói.
+        /// </summary>
+        public static LlmCall Ponder(MindRequest r)
+        {
+            var sb = new StringBuilder(PetCard(r.Pet));
+            if (!string.IsNullOrEmpty(r.Weather)) sb.Append("Trời lúc này: ").Append(r.Weather.ToLowerInvariant()).Append('\n');
+            if (!string.IsNullOrEmpty(r.DayFacts)) sb.Append(r.DayFacts).Append('\n');
+            int n = Math.Max(1, Math.Min(MindRules.MaxOptions, r.Options?.Count ?? 0));
+            sb.Append("\nLúc này ").Append(r.Pet.Name).Append(" thấy thế nào? Chọn 1 điều đúng nhất với bé:\n");
+            for (int i = 0; i < n && r.Options != null && i < r.Options.Count; i++) sb.Append(i + 1).Append(". ").Append(r.Options[i]).Append('\n');
+            sb.Append("Rồi viết 1 câu ngắn (dưới 15 chữ) ").Append(r.Pet.Name).Append(" nói với bạn lúc này, xưng \"mình\".");
+            return new LlmCall
+            {
+                User = sb.ToString(),
+                Grammar = "root ::= \"Chọn: \" [1-" + n + "] \"\\nVì: \" line\nline ::= [^\\n]+",
+                MaxTokens = 40,
+                Temperature = 0.8f,
             };
         }
 
@@ -538,6 +577,7 @@ namespace PawAI.Pet
                 case MindKind.Reflect: Reflect(request, reply, job, Finish); break;
                 case MindKind.Thoughts: ThoughtsChain(request, reply, 0, job, () => Finish(reply.Thoughts.Count > 0 ? reply : null, "empty")); break;
                 case MindKind.Intent: Intent(request, job, Finish); break;
+                case MindKind.Ponder: Intent(request, job, Finish); break;   // Phase 22: chọn tâm trạng lúc này (cùng kiểu "Chọn: n / Vì: ...")
                 default: Plan(request, job, Finish); break;
             }
         }
@@ -584,7 +624,7 @@ namespace PawAI.Pet
                 finish(null, "empty");
                 return;
             }
-            _llm.Generate(MindPrompts.Intent(r), text =>
+            _llm.Generate(r.Kind == (int)MindKind.Ponder ? MindPrompts.Ponder(r) : MindPrompts.Intent(r), text =>
             {
                 if (job != _job) return;
                 int choice = MindPrompts.ParseIntent(text, count, r.Pet.Name, out string reason);

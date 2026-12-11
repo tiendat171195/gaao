@@ -95,6 +95,8 @@ namespace PawAI.Garden
             _nudgeLeft = 0f;
             LastWake = WakeReason.None;
             Run = false;
+            _followed = null;
+            _lingering = false;
         }
 
         /// <summary>Thú có đang cần di chuyển tới Target không.</summary>
@@ -136,6 +138,66 @@ namespace PawAI.Garden
 
         /// <summary>Trong lúc làm tập tính: đứng lại tại chỗ (vồ, cào cây, phơi nắng, khoe kỹ năng).</summary>
         public void HabitHold() => _habitMoving = false;
+
+        // ---- Phase 22 (G40): lớp phản ứng của bộ não (trí nhớ tạm thời, thói quen riêng) ----
+        private InstinctChoice _followed;
+        private PetActivity _followedAct;
+
+        /// <summary>
+        /// Lớp phản ứng (InstinctService.Choose): bé rảnh tự quyết thì hỏi trước (sau đói / buồn ngủ / ốm / mệt, trước tập tính loài).
+        /// null = làm như thường. Không bao giờ chờ LLM.
+        /// </summary>
+        public Func<Vector2, InstinctChoice> Instinct { get; set; }
+
+        /// <summary>Báo cho lớp phản ứng điều bạn vừa làm với bé (gọi, bế, chạm lúc ngủ, đánh thức).</summary>
+        public Action<Stimulus> Sense { get; set; }
+
+        /// <summary>Việc bé đang tự làm theo lớp phản ứng (null = không có): View đọc Pose để cho bé ngồi / liếm lông khi tới nơi.</summary>
+        public InstinctChoice Choice => _followed;
+
+        /// <summary>Đã tới nơi và đang đứng lại theo lớp phản ứng (View cho làm dáng Choice.Pose).</summary>
+        public bool Lingering => _followed != null && _lingering &&
+                                 (Activity == PetActivity.Idle || Activity == PetActivity.Reacting);
+
+        private bool _lingering;
+
+        private bool Follow(InstinctChoice c, Vector2 petPos)
+        {
+            if (c == null) return false;
+            if (c.Zone != ZoneType.None)
+            {
+                GoUse(c.Zone, petPos);
+                if (Activity != PetActivity.GoingToZone) return false;
+            }
+            else if (c.Target.HasValue && Vector2.Distance(petPos, c.Target.Value) > _cfg.ArriveDistance)
+                StartMove(PetActivity.MoveTo, _layout.Clamp(c.Target.Value, 0.6f), c.Run, petPos);
+            else
+            {
+                Linger(c);
+                _followed = c;
+                _followedAct = Activity;
+                return true;
+            }
+            _followed = c;
+            _lingering = false;
+            _followedAct = Activity;
+            return true;
+        }
+
+        /// <summary>Tới nơi (hoặc đứng tại chỗ): đứng lại Linger giây, nhìn bạn nếu cần.</summary>
+        private void Linger(InstinctChoice c)
+        {
+            float t = Math.Max(1f, c.Linger);
+            if (c.LookAtPlayer)
+            {
+                Activity = PetActivity.Reacting;   // View cho bé quay ra nhìn bạn
+                _timer = t;
+                Run = false;
+            }
+            else SetIdle(t);
+            _lingering = true;
+            _followedAct = Activity;
+        }
 
         /// <summary>Xong tập tính (View báo xong sớm / hết giờ).</summary>
         public void EndHabit()
@@ -189,6 +251,7 @@ namespace PawAI.Garden
             if (Asleep) return false;
             StartMove(PetActivity.MoveTo, _layout.Clamp(point, 0.6f), true, petPos);
             _playerHold = _cfg.PlayerHoldSeconds;
+            Sense?.Invoke(Stimulus.Called);
             return true;
         }
 
@@ -196,6 +259,7 @@ namespace PawAI.Garden
         public void BeginLead(Vector2 point)
         {
             WakeIfSleeping();
+            Sense?.Invoke(Stimulus.Carried);
             _hasLedPos = false;
             Activity = PetActivity.Led;
             Target = _layout.Clamp(point, 0.6f);
@@ -251,6 +315,7 @@ namespace PawAI.Garden
                 if (_nudgeLeft <= 0f)
                 {
                     _nudgeLeft = _cfg.WakeTapWindowSeconds;
+                    Sense?.Invoke(Stimulus.Nudged);
                     return PetTapResult.Nudged;
                 }
                 WakeIfSleeping();
@@ -350,6 +415,11 @@ namespace PawAI.Garden
             _playerHold = Math.Max(0f, _playerHold - dt);
             _bedtimeSnooze = Math.Max(0f, _bedtimeSnooze - dt);
             _nudgeLeft = Math.Max(0f, _nudgeLeft - dt);
+            if (_followed != null && Activity != _followedAct)   // bạn gọi / cho ăn / bế giữa chừng: thôi việc tự chọn
+            {
+                _followed = null;
+                _lingering = false;
+            }
             PetData pet = _pets.Current;
             if (pet.IsSleeping && Activity != PetActivity.Sleeping) EnterSleep();   // vd vừa mở game: bé đang ngủ trong file lưu
 
@@ -380,7 +450,11 @@ namespace PawAI.Garden
                 case PetActivity.MoveTo:
                 case PetActivity.Wander:
                     _moveTimeout -= dt;
-                    if (Arrived(petPos) || _moveTimeout <= 0f) SetIdle(RandomIdle());
+                    if (Arrived(petPos) || _moveTimeout <= 0f)
+                    {
+                        if (_followed != null && !_lingering && Activity == PetActivity.MoveTo) Linger(_followed);   // tới nơi bé tự chọn: đứng lại
+                        else SetIdle(RandomIdle());
+                    }
                     break;
 
                 case PetActivity.GoingToZone:
@@ -418,6 +492,8 @@ namespace PawAI.Garden
 
         private void Decide(Vector2 petPos)
         {
+            _followed = null;
+            _lingering = false;
             PetNeeds n = _pets.Current.Needs;
             if (n.Energy < SleepyThreshold)   // đêm buồn ngủ sớm hơn (Phase 10.1)
             {
@@ -448,6 +524,7 @@ namespace PawAI.Garden
                 SetIdle(RandomIdle() * 1.5f);
                 return;
             }
+            if (Instinct != null && Follow(Instinct(petPos), petPos)) return;   // Phase 22: phản xạ, thói quen riêng, tâm trạng
             HabitPlan habit = WantsHabit?.Invoke(_rng.NextDouble());   // Phase 20.5: tập tính của loài (đuổi bướm, bay quanh cây...) / khoe kỹ năng
             if (habit != null && BeginHabit(habit, petPos)) return;
             Vector2? ball = BallPosition?.Invoke();   // rảnh + chán: tự chạy tới đẩy bóng chơi (Phase 8.3)
@@ -513,6 +590,8 @@ namespace PawAI.Garden
 
         private void StartMove(PetActivity activity, Vector2 target, bool run, Vector2 petPos)
         {
+            _followed = null;   // Follow đặt lại sau khi gọi
+            _lingering = false;
             Activity = activity;
             Target = target;
             Run = run && !Ill;   // ốm thì không chạy
@@ -538,6 +617,7 @@ namespace PawAI.Garden
             if (!_pets.Current.IsSleeping) return;
             _care.Wake();
             LastWake = WakeReason.Player;
+            Sense?.Invoke(Stimulus.WokenByPlayer);
             if (IsBedtime) _bedtimeSnooze = _cfg.NightWakeSnoozeSeconds;   // bạn gọi bé dậy giữa đêm: thức chơi thêm 1 lúc
         }
 

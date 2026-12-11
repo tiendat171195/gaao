@@ -1,0 +1,813 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using PawAI.Core;
+using PawAI.Pet;
+
+namespace PawAI.Garden
+{
+    /// <summary>Số liệu lớp phản ứng (GDD G40) — chỉnh ở đây, không phải sửa code.</summary>
+    public sealed class InstinctConfig
+    {
+        /// <summary>Bạn vừa vào vườn: bé ra đón trong bấy nhiêu giây (quá thì thôi).</summary>
+        public float GreetWindowSeconds = 90f;
+
+        /// <summary>Vuốt liên tục quá bấy nhiêu lượt (bé bám bạn thì chịu được nhiều hơn) thì bé thấy đủ rồi, bỏ đi chỗ khác.</summary>
+        public float StrokeTolerance = 4f, StrokeToleranceClingy = 8f;
+
+        /// <summary>Bạn ở vườn mà không đoái hoài bấy nhiêu phút thì bé thấy bị bỏ rơi (bé thích ở gần bạn thì tới ngồi trước mặt).</summary>
+        public float IgnoredMinutes = 5f;
+
+        /// <summary>Mỗi việc tự chọn cách nhau tối thiểu bấy nhiêu phút (không ngóng bữa ăn liên tục, không ra hồ liên tục...).</summary>
+        public float GreetCooldown = 20f, WatchCooldown = 4f, WaitFoodCooldown = 12f, PondCooldown = 8f, FarmCooldown = 8f,
+                     GroomCooldown = 4f, SulkCooldown = 3f, ShelterCooldown = 6f, NapCooldown = 10f;
+
+        /// <summary>Đứng lại ở chỗ vừa tới bấy nhiêu giây (ngồi nhìn bạn, ngồi chờ ở chòi ăn...).</summary>
+        public float GreetLinger = 4f, WatchLinger = 7f, WaitFoodLinger = 14f, PondLinger = 8f, FarmLinger = 6f, GroomLinger = 6f,
+                     SulkLinger = 10f, ShelterLinger = 20f;
+
+        /// <summary>Tâm trạng kéo dài (phút) khi luật tự chọn / khi LLM chọn.</summary>
+        public float MindsetMinutes = 25f, MindMindsetMinutes = 40f;
+
+        /// <summary>Hỏi LLM "lúc này thấy sao": tối đa bấy nhiêu lần / ngày, cách nhau tối thiểu bấy nhiêu phút.</summary>
+        public int PondersPerDay = 4;
+        public float PonderGapMinutes = 45f;
+
+        /// <summary>Bé tự nói 1 câu (bong bóng) cách nhau tối thiểu bấy nhiêu giây.</summary>
+        public float LineGapSeconds = 75f;
+    }
+
+    /// <summary>Lớp phản ứng chọn việc gì (PetBrain làm theo). Target null + Zone None = đứng tại chỗ.</summary>
+    public sealed class InstinctChoice
+    {
+        public PetDrive Drive;
+        public Vector2? Target;
+        public ZoneType Zone;
+        public bool Run;
+        public float Linger;
+        public bool LookAtPlayer;
+        public IdleAct? Pose;
+        public string Line;
+    }
+
+    /// <summary>Bé hỏi LLM tâm trạng lúc này (BrainService gửi đi): các lựa chọn + chuyện vừa xảy ra.</summary>
+    public sealed class PonderAsk
+    {
+        public List<string> Options = new List<string>();
+        public string Facts;
+    }
+
+    /// <summary>
+    /// Lớp phản ứng của bộ não (Phase 22, GDD G40, C# thuần): như thú thật, bé phản ứng ngay theo bản năng + những gì vừa xảy ra
+    /// (trí nhớ tạm thời), và lâu dần có thích / ghét riêng + thói quen riêng (trí nhớ dài hạn). Không bao giờ chờ LLM:
+    /// LLM (nếu có) chỉ chọn tâm trạng lúc này vài lần / ngày, tâm trạng đó nghiêng việc bé muốn làm.
+    /// PetBrain hỏi <see cref="Choose"/> mỗi lần bé rảnh tự quyết; null = làm như thường (đi dạo, tập tính loài, tự chơi bóng).
+    /// </summary>
+    public sealed class InstinctService : IDisposable
+    {
+        private readonly PetService _pets;
+        private readonly ITimeProvider _time;
+        private readonly GardenLayout _layout;
+        private readonly IRandom _rng;
+        private readonly Func<DateTime, DateTime> _toLocal;
+        private readonly InstinctConfig _cfg;
+        private readonly List<IDisposable> _subs = new List<IDisposable>();
+        private readonly Dictionary<PetDrive, DateTime> _lastDrive = new Dictionary<PetDrive, DateTime>();
+        private DateTime _arrivedUtc = DateTime.MinValue;
+        private bool _greeted = true;
+        private DateTime _lastLineUtc = DateTime.MinValue;
+        private int _strokes;
+        private DateTime _strokeStartUtc;
+        private DateTime _ignoredSaidUtc = DateTime.MinValue;
+
+        public InstinctService(PetService pets, ITimeProvider time, EventBus bus, GardenLayout layout, IRandom rng,
+                               Func<DateTime, DateTime> toLocal = null, InstinctConfig cfg = null)
+        {
+            _pets = pets ?? throw new ArgumentNullException(nameof(pets));
+            _time = time ?? throw new ArgumentNullException(nameof(time));
+            _layout = layout ?? throw new ArgumentNullException(nameof(layout));
+            _rng = rng ?? throw new ArgumentNullException(nameof(rng));
+            _toLocal = toLocal ?? (utc => utc.ToLocalTime());
+            _cfg = cfg ?? new InstinctConfig();
+            if (bus == null) throw new ArgumentNullException(nameof(bus));
+            _subs.Add(bus.Subscribe<CareDone>(OnCare));
+            _subs.Add(bus.Subscribe<PlayDone>(e => OnPlay(e.Kind)));
+            _subs.Add(bus.Subscribe<FruitEaten>(e => OnFood("food:" + (int)e.Kind, CropNames.Of(e.Kind), (int)e.Kind)));
+            _subs.Add(bus.Subscribe<DishEaten>(e => OnFood("dish:" + (int)e.Kind, null, 100 + (int)e.Kind)));
+            _subs.Add(bus.Subscribe<WishFulfilled>(e => Feel(Stimulus.WishMet, 0.6f, "player")));
+            _subs.Add(bus.Subscribe<TrickDone>(e =>
+            {
+                if (e.Performed) Feel(Stimulus.Trick, e.Success ? 0.4f : 0f, "player");
+            }));
+            _subs.Add(bus.Subscribe<BattleEnded>(e => Feel(e.Won ? Stimulus.Won : Stimulus.Lost, e.Won ? 0.5f : -0.4f, null)));
+            _subs.Add(bus.Subscribe<WeatherChanged>(e =>
+            {
+                RecallData r = Recall;
+                if (r == null) return;
+                if (e.RainStarted) Feel(Stimulus.RainStarted, 0.6f * r.Quirks.WaterLove - 0.35f, "rain");
+                else if (e.RainStopped) Feel(Stimulus.RainStopped, 0.1f, null);
+            }));
+            _subs.Add(bus.Subscribe<PetCreated>(e => Reset()));
+        }
+
+        public InstinctConfig Config => _cfg;
+
+        /// <summary>Bé nói 1 câu (bong bóng): App nối vào BrainService.Voice. null = không nói.</summary>
+        public Action<string> Speak { get; set; }
+
+        /// <summary>Đang mưa không (App nối WeatherService.Now.Raining).</summary>
+        public Func<bool> Raining { get; set; }
+
+        /// <summary>Vườn có ghế gỗ không (bé thích ngủ trưa trên ghế thì ra ghế).</summary>
+        public Func<bool> HasBench { get; set; }
+
+        /// <summary>Bé đang ở vườn (đang hiện trên màn hình): mới tính "bạn bỏ rơi bé".</summary>
+        public Func<bool> InGarden { get; set; }
+
+        /// <summary>Có bộ não LLM để hỏi tâm trạng không (App nối BrainService.MindReady). null / false = luật tự chọn.</summary>
+        public Func<bool> MindAvailable { get; set; }
+
+        /// <summary>Trí nhớ của bé hiện tại (null = chưa có thú).</summary>
+        public RecallData Recall
+        {
+            get
+            {
+                PetData p = _pets.Current;
+                if (p == null) return null;
+                if (p.Brain == null) p.Brain = BrainRules.NewBrain(p.Hidden);
+                RecallData r = p.Brain.Recall ?? (p.Brain.Recall = new RecallData());
+                if (!r.Quirks.Set) r.Quirks = RecallRules.Seed(p.Hidden?.Seed ?? 1U, p.Hidden?.Personality ?? Personality.Calm);
+                return r;
+            }
+        }
+
+        /// <summary>Tâm trạng đang có hiệu lực (null = chưa có / hết hạn).</summary>
+        public Mindset CurrentMindset
+        {
+            get
+            {
+                Mindset m = Recall?.Mindset;
+                return m != null && _time.UtcNow < m.UntilUtc ? m : null;
+            }
+        }
+
+        /// <summary>Việc gần nhất lớp phản ứng chọn (bảng DEV / test).</summary>
+        public PetDrive LastDrive { get; private set; }
+
+        private DateTime LocalNow => _toLocal(_time.UtcNow);
+        private string Today => BrainRules.DayKey(LocalNow);
+
+        public void Reset()
+        {
+            _lastDrive.Clear();
+            _arrivedUtc = DateTime.MinValue;
+            _greeted = true;
+            _strokes = 0;
+            LastDrive = PetDrive.None;
+        }
+
+        // ------------------------------------------------------------------ cảm nhận
+
+        /// <summary>Bạn vừa vào vườn (mở game / quay lại app): bé muốn ra đón (nếu tin bạn).</summary>
+        public void BeginVisit()
+        {
+            RecallData r = Recall;
+            if (r == null) return;
+            DateTime now = _time.UtcNow;
+            Daily(r, now);
+            _arrivedUtc = now;
+            _greeted = false;
+            float trust = RecallRules.Affinity(r, "player");
+            RecallRules.Perceive(r, Stimulus.PlayerArrived, 0.3f + 0.5f * trust, now);
+            Practice(r, RecallRules.CueOfHour(LocalNow.Hour), PetDrive.GreetPlayer, now, 0.6f);   // giờ bạn hay ghé: bé ngóng sẵn
+            Attention(now);
+        }
+
+        /// <summary>PetBrain báo điều bạn vừa làm với bé (chạm lúc ngủ, gọi, bế, đánh thức).</summary>
+        public void Sense(Stimulus s)
+        {
+            RecallData r = Recall;
+            if (r == null) return;
+            DateTime now = _time.UtcNow;
+            Quirks q = r.Quirks;
+            switch (s)
+            {
+                case Stimulus.WokenByPlayer:
+                    Feel(Stimulus.WokenByPlayer, -0.45f - 0.3f * q.Napper, "act:wake");
+                    Jot("Đang ngủ ngon thì bị đánh thức, mình hơi dỗi");
+                    RecallRules.Learn(r, "player", -0.15f, Today);
+                    break;
+                case Stimulus.Nudged: Feel(Stimulus.Nudged, -0.1f, null); break;
+                case Stimulus.Carried: Feel(Stimulus.Carried, 0.5f * q.Social - 0.35f * q.Wary, "act:carry"); break;
+                case Stimulus.Called:
+                    RecallRules.Perceive(r, Stimulus.Called, 0.2f, now);
+                    break;
+                default: Feel(s, 0f, null); break;
+            }
+            Attention(now);
+        }
+
+        private void OnCare(CareDone e)
+        {
+            RecallData r = Recall;
+            PetData p = _pets.Current;
+            if (r == null || p == null || e.Result != CareResult.Ok) return;
+            DateTime now = _time.UtcNow;
+            HabitCue hour = RecallRules.CueOfHour(LocalNow.Hour);
+            Quirks q = r.Quirks;
+            switch (e.Kind)
+            {
+                case CareKind.Feed:
+                    bool onTime = RecallRules.HabitStrength(r, hour, PetDrive.WaitFood) >= RecallRules.HabitNoteAt;
+                    r.LastMealUtc = now;
+                    Feel(Stimulus.Fed, 0.6f, "player");
+                    if (onTime) Jot("Đúng giờ là có cơm, bạn nhớ giờ ăn của mình ghê");
+                    RecallRules.Learn(r, "spot:" + (int)PetSpot.FoodHut, 0.5f, Today);
+                    Practice(r, hour, PetDrive.WaitFood, now);   // bạn hay cho ăn giờ này: tới giờ là bé ngóng
+                    Attention(now);
+                    break;
+                case CareKind.Bathe:
+                {
+                    r.LastBathUtc = now;
+                    float v = 1.2f * q.WaterLove - 0.45f + (p.Needs.Hygiene < 40f ? 0.15f : 0f);
+                    Feel(Stimulus.Bathed, v, "act:bath");
+                    if (v > 0.2f) Jot("Được tắm mát, mình nghịch nước vui lắm");
+                    else if (v < -0.2f) Jot("Bị tắm... mình sợ nước muốn khóc luôn");
+                    RecallRules.Learn(r, "spot:" + (int)PetSpot.Pond, v, Today);
+                    if (v > 0.1f) Practice(r, hour, PetDrive.VisitPond, now, v);
+                    Attention(now);
+                    break;
+                }
+                case CareKind.Pet:
+                case CareKind.Wipe:
+                    OnStroke(r, now);
+                    break;
+                case CareKind.Sleep:
+                    Feel(Stimulus.Napped, 0.2f, null);
+                    if (r.LastMealUtc != default && (now - r.LastMealUtc).TotalMinutes < 30)
+                        Practice(r, HabitCue.AfterMeal, PetDrive.Nap, now, 0.8f);   // ăn no là ngủ (nếp riêng của từng bé)
+                    Practice(r, hour, PetDrive.Nap, now, 0.5f);
+                    break;
+                case CareKind.Wake:
+                    break;
+                default:
+                    Attention(now);
+                    break;
+            }
+        }
+
+        private void OnStroke(RecallData r, DateTime now)
+        {
+            if ((now - _strokeStartUtc).TotalSeconds > 25) { _strokes = 0; _strokeStartUtc = now; }
+            _strokes++;
+            float clingy = Trait(TraitKind.Clingy);
+            float tolerance = _cfg.StrokeTolerance + _cfg.StrokeToleranceClingy * clingy * (0.5f + r.Quirks.Social);
+            float v = _strokes > tolerance ? -0.5f : 0.35f + 0.4f * clingy;
+            Feel(Stimulus.Petted, v, "act:pet");
+            if (v > 0f && _strokes == 3) Jot("Được bạn vuốt ve, mình sướng tít mắt");
+            if (v > 0f) RecallRules.Learn(r, "player", 0.5f, Today);
+            Attention(now);
+        }
+
+        private void OnPlay(PlayKind k)
+        {
+            RecallData r = Recall;
+            if (r == null) return;
+            DateTime now = _time.UtcNow;
+            bool self = k == PlayKind.SelfPlay || k == PlayKind.Butterfly;
+            r.LastPlayUtc = now;
+            Feel(self ? Stimulus.SelfPlayed : Stimulus.Played, 0.35f + 0.4f * Trait(TraitKind.Playful), self ? null : "player");
+            RecallRules.Learn(r, "toy:" + (int)k, 0.3f + 0.5f * Trait(TraitKind.Playful), Today);
+            if (!self)
+            {
+                Jot("Chơi với bạn vui quá trời");
+                Practice(r, RecallRules.CueOfHour(LocalNow.Hour), PetDrive.WatchPlayer, now, 0.6f);   // hay được chơi giờ này: ra ngóng bạn
+                Attention(now);
+            }
+        }
+
+        private void OnFood(string key, string name, int value)
+        {
+            RecallData r = Recall;
+            PetData p = _pets.Current;
+            if (r == null || p == null) return;
+            DateTime now = _time.UtcNow;
+            r.LastMealUtc = now;
+            float taste = RecallRules.Taste(p.Hidden?.Seed ?? 1U, key);
+            Association before = RecallRules.Bond(r, key);
+            float was = before?.Affinity ?? 0f;
+            int seen = before?.Count ?? 0;
+            Feel(taste > 0.45f ? Stimulus.FedFavorite : Stimulus.Ate, taste, key, value);
+            RecallRules.Learn(r, "player", 0.25f + 0.25f * Math.Max(0f, taste), Today);
+            Attention(now);
+            if (name != null && taste > 0.45f) Jot("Được ăn " + name.ToLowerInvariant() + ", ngon ơi là ngon");
+            else if (name != null && taste < -0.15f) Jot("Phải ăn " + name.ToLowerInvariant() + ", không hợp khẩu vị mình lắm");
+            if (name == null || seen < 2) return;   // ăn vài lần mới biết mình mê hay chê
+            if (was > 0.4f) Say(name + " ngon nhất luôn! Bạn nhớ món mình thích hả?");
+            else if (was < -0.15f) Say("Lại " + name.ToLowerInvariant() + " à... mình không mê món này lắm");
+        }
+
+        /// <summary>Ghi 1 điều vừa xảy ra + bé học cảm giác với `key` (null = chỉ nhớ tạm).</summary>
+        private void Feel(Stimulus s, float valence, string key, int value = -1)
+        {
+            RecallData r = Recall;
+            if (r == null) return;
+            DateTime now = _time.UtcNow;
+            RecallRules.Perceive(r, s, valence, now, value);
+            if (key != null)
+            {
+                Association a = RecallRules.Learn(r, key, valence, Today);
+                NoteBond(a);
+            }
+        }
+
+        /// <summary>Lặp lại 1 nếp (xem RecallRules.Practice); đủ mạnh thì bé ghi thành ký ức + nói ra 1 lần.</summary>
+        private bool Practice(RecallData r, HabitCue cue, PetDrive d, DateTime now, float weight = 1f)
+        {
+            if (!RecallRules.Practice(r, cue, d, now, Today, weight)) return false;
+            NoteHabit(RecallRules.HabitOf(r, cue, d));
+            return true;
+        }
+
+        private void Attention(DateTime now)
+        {
+            RecallData r = Recall;
+            if (r != null) r.LastAttentionUtc = now;
+        }
+
+        // ------------------------------------------------------------------ chọn việc
+
+        /// <summary>
+        /// Bé rảnh tự quyết: lớp phản ứng có muốn làm gì không. Phản xạ trước (đón bạn, cáu khi bị đánh thức, vuốt quá tay thì bỏ đi,
+        /// mưa thì trú), rồi chấm điểm theo thói quen + tâm trạng + nét riêng. null = để PetBrain làm như thường.
+        /// </summary>
+        public InstinctChoice Choose(Vector2 petPos)
+        {
+            RecallData r = Recall;
+            PetData p = _pets.Current;
+            if (r == null || p == null || p.IsSleeping) return null;
+            DateTime now = _time.UtcNow;
+            Daily(r, now);
+            RenewMindset(r, now);
+            InstinctChoice c = Reflex(r, p, petPos, now) ?? Habitual(r, p, petPos, now);
+            if (c == null) return null;
+            _lastDrive[c.Drive] = now;
+            LastDrive = c.Drive;
+            // bé tự làm lúc này: nếp mạnh thêm chút (thói quen tự nuôi lớn, nên mỗi bé dần khác nhau)
+            foreach (HabitCue cue in RecallRules.CuesNow(Context(p, now), r, now))
+            {
+                if (cue == HabitCue.PlayerHere && c.Drive != PetDrive.GreetPlayer) continue;
+                Practice(r, cue, c.Drive, now, 0.4f);
+            }
+            if (c.Line != null) Say(c.Line);
+            return c;
+        }
+
+        private InstinctChoice Reflex(RecallData r, PetData p, Vector2 petPos, DateTime now)
+        {
+            Quirks q = r.Quirks;
+            string name = p.Name ?? "Bé";
+            // 1) vuốt quá tay / vừa bị đánh thức mà khó chịu: bỏ ra chỗ khác ngồi liếm lông
+            DateTime? woke = RecallRules.Last(r, Stimulus.WokenByPlayer);
+            bool grumpyWake = woke.HasValue && (now - woke.Value).TotalSeconds < 90 && Ready(PetDrive.Sulk, _cfg.SulkCooldown, now);
+            bool overPetted = _strokes > 0 && (now - _strokeStartUtc).TotalSeconds < 40 && RecentValence(r, Stimulus.Petted, now) < -0.2f &&
+                              Ready(PetDrive.Sulk, _cfg.SulkCooldown, now);
+            if (grumpyWake || overPetted)
+            {
+                _strokes = 0;
+                if (overPetted) Jot("Bạn vuốt hơi nhiều, mình phải lánh đi một chút");
+                return Away(petPos, PetDrive.Sulk, _cfg.SulkLinger, IdleAct.Groom,
+                            grumpyWake ? "Đang ngủ ngon mà..." : "Thôi đủ rồi mà, để mình yên chút");
+            }
+            // 2) mưa mà bé không ưa nước: chạy về trú gần ổ
+            bool raining = Raining?.Invoke() ?? false;
+            if (raining && q.WaterLove < 0.5f && RecallRules.Activation(r, Stimulus.RainStarted, now) > 0.2f && Ready(PetDrive.Shelter, _cfg.ShelterCooldown, now))
+            {
+                GardenZone bed = _layout.Get(ZoneType.Bed);
+                if (bed != null && Jot("Trời mưa, mình phải chạy vào trú"))
+                    return new InstinctChoice
+                    {
+                        Drive = PetDrive.Shelter, Target = Near(bed.UsePoint, 0.9f), Run = true, Linger = _cfg.ShelterLinger, Pose = IdleAct.Sit,
+                        Line = Chance(0.5) ? "Mưa rồi! Mình trốn vào đây" : null,
+                    };
+            }
+            // 3) bạn vừa tới: ra đón (tin bạn thì chạy ra, chưa tin thì đứng xa nhìn)
+            if (!_greeted && (now - _arrivedUtc).TotalSeconds < _cfg.GreetWindowSeconds)
+            {
+                _greeted = true;
+                float trust = RecallRules.Affinity(r, "player");
+                if (trust < -0.2f || q.Wary > 0.75f && trust < 0.2f)
+                {
+                    Jot("Bạn tới, mình đứng xa nhìn một chút đã");
+                    return Front(petPos, PetDrive.WatchPlayer, 4.5f, _cfg.WatchLinger, IdleAct.Sit, false, null);
+                }
+                bool eager = trust > 0.35f || q.Social > 0.6f;
+                Jot(eager ? "Bạn vừa tới là mình chạy ra đón liền" : "Bạn tới rồi, mình ra chào một cái");
+                return Front(petPos, PetDrive.GreetPlayer, 1.8f, _cfg.GreetLinger, IdleAct.TailFlick, eager, null);
+            }
+            // 4) bạn ở đây mà lâu rồi không đoái hoài: bé thích gần bạn thì tới ngồi trước mặt ngóng
+            bool here = InGarden?.Invoke() ?? true;
+            if (here && r.LastAttentionUtc != default && (now - r.LastAttentionUtc).TotalMinutes > _cfg.IgnoredMinutes &&
+                (now - _ignoredSaidUtc).TotalMinutes > _cfg.IgnoredMinutes)
+            {
+                _ignoredSaidUtc = now;
+                RecallRules.Perceive(r, Stimulus.Ignored, -0.15f - 0.2f * q.Social, now);
+                if (q.Social > 0.5f) Jot("Bạn bận quá, mình ngồi chờ hoài");
+                if (q.Social + Trait(TraitKind.Clingy) * 0.5f > 0.55f && Ready(PetDrive.WatchPlayer, _cfg.WatchCooldown, now))
+                    return Front(petPos, PetDrive.WatchPlayer, 2.2f, _cfg.WatchLinger, IdleAct.Sit, false, name + " ở đây nè, bạn ơi...");
+            }
+            return null;
+        }
+
+        private InstinctChoice Habitual(RecallData r, PetData p, Vector2 petPos, DateTime now)
+        {
+            DriveContext ctx = Context(p, now);
+            List<DriveScore> scores = RecallRules.Score(r, ctx, Traits(), now);
+            for (int i = scores.Count - 1; i >= 0; i--)
+                if (scores[i].Drive != PetDrive.None && !Ready(scores[i].Drive, Cooldown(scores[i].Drive), now)) scores.RemoveAt(i);
+            PetDrive d = RecallRules.Pick(scores, _rng.NextDouble());
+            if (d == PetDrive.None) return null;
+            Quirks q = r.Quirks;
+            float habitNow = 0f;
+            foreach (HabitCue cue in RecallRules.CuesNow(ctx, r, now)) habitNow = Math.Max(habitNow, RecallRules.HabitStrength(r, cue, d));
+            bool usual = habitNow >= RecallRules.HabitNoteAt;   // việc quen: bé hay nói ra
+            switch (d)
+            {
+                case PetDrive.Nap:
+                    bool bench = q.NapSpot == 1 && (HasBench?.Invoke() ?? false);
+                    return new InstinctChoice
+                    {
+                        Drive = d, Zone = bench ? ZoneType.Bench : ZoneType.Bed,
+                        Line = usual && Chance(0.4) ? (ctx.SinceMealMin >= 0 && ctx.SinceMealMin < 30 ? "No rồi, đi ngủ một giấc thôi" : "Tới giờ ngủ trưa của mình rồi") : null,
+                    };
+                case PetDrive.WaitFood:
+                {
+                    GardenZone hut = _layout.Get(ZoneType.FoodHut);
+                    if (hut == null) return null;
+                    return new InstinctChoice
+                    {
+                        Drive = d, Target = Near(hut.UsePoint, 0.4f), Run = usual, Linger = _cfg.WaitFoodLinger, LookAtPlayer = true, Pose = IdleAct.Sit,
+                        Line = usual ? "Tới giờ ăn rồi nè, bạn ơi!" : Chance(0.4) ? "Bụng mình hơi đói..." : null,
+                    };
+                }
+                case PetDrive.VisitPond:
+                {
+                    GardenZone pond = _layout.Get(ZoneType.Pond);
+                    if (pond == null) return null;
+                    return new InstinctChoice
+                    {
+                        Drive = d, Target = Near(pond.UsePoint, 0.6f), Linger = _cfg.PondLinger, Pose = IdleAct.Sniff,
+                        Line = usual && Chance(0.4) ? "Ra hồ ngắm nước chút" : null,
+                    };
+                }
+                case PetDrive.VisitFarm:
+                {
+                    GardenZone farm = _layout.Get(ZoneType.Farm);
+                    if (farm == null) return null;
+                    return new InstinctChoice { Drive = d, Target = Near(farm.UsePoint, 1f), Linger = _cfg.FarmLinger, Pose = IdleAct.Sniff };
+                }
+                case PetDrive.Groom:
+                    return new InstinctChoice { Drive = d, Linger = _cfg.GroomLinger, Pose = IdleAct.Groom };
+                case PetDrive.WatchPlayer:
+                    return Front(petPos, d, 2.4f, _cfg.WatchLinger, IdleAct.Sit, false, usual && Chance(0.3) ? "Mình ngồi đây với bạn nha" : null);
+                case PetDrive.Sulk:
+                    return Away(petPos, d, _cfg.SulkLinger, IdleAct.Groom, null);
+            }
+            return null;
+        }
+
+        private float Cooldown(PetDrive d)
+        {
+            switch (d)
+            {
+                case PetDrive.GreetPlayer: return _cfg.GreetCooldown;
+                case PetDrive.WatchPlayer: return _cfg.WatchCooldown;
+                case PetDrive.WaitFood: return _cfg.WaitFoodCooldown;
+                case PetDrive.VisitPond: return _cfg.PondCooldown;
+                case PetDrive.VisitFarm: return _cfg.FarmCooldown;
+                case PetDrive.Groom: return _cfg.GroomCooldown;
+                case PetDrive.Sulk: return _cfg.SulkCooldown;
+                case PetDrive.Shelter: return _cfg.ShelterCooldown;
+                case PetDrive.Nap: return _cfg.NapCooldown;
+                default: return 0f;
+            }
+        }
+
+        private bool Ready(PetDrive d, float minutes, DateTime now) =>
+            !_lastDrive.TryGetValue(d, out DateTime t) || (now - t).TotalMinutes >= minutes;
+
+        /// <summary>Ra phía trước (phía camera = phía bạn) cách chỗ đứng `meters`, đứng nhìn bạn.</summary>
+        private InstinctChoice Front(Vector2 petPos, PetDrive d, float meters, float linger, IdleAct pose, bool run, string line)
+        {
+            Vector2 to = _layout.Clamp(petPos + new Vector2((float)(_rng.NextDouble() - 0.5) * 1.2f, -meters), 1f);
+            return new InstinctChoice { Drive = d, Target = to, Run = run, Linger = linger, LookAtPlayer = true, Pose = pose, Line = line };
+        }
+
+        /// <summary>Bỏ ra xa bạn (vào sâu trong vườn) rồi ngồi quay lưng làm việc riêng.</summary>
+        private InstinctChoice Away(Vector2 petPos, PetDrive d, float linger, IdleAct pose, string line)
+        {
+            float side = _rng.NextDouble() < 0.5 ? -1f : 1f;
+            Vector2 to = _layout.Clamp(petPos + new Vector2(side * (1.5f + (float)_rng.NextDouble() * 2f), 3.5f + (float)_rng.NextDouble() * 2f), 1f);
+            return new InstinctChoice { Drive = d, Target = to, Linger = linger, Pose = pose, Line = line };
+        }
+
+        private Vector2 Near(Vector2 p, float jitter) =>
+            _layout.Clamp(p + new Vector2((float)(_rng.NextDouble() - 0.5) * 2f * jitter, (float)(_rng.NextDouble() - 0.5) * 2f * jitter), 0.6f);
+
+        private bool Chance(double p) => _rng.NextDouble() < p;
+
+        private static float RecentValence(RecallData r, Stimulus k, DateTime now)
+        {
+            for (int i = r.Recent.Count - 1; i >= 0; i--)
+                if (r.Recent[i].Kind == k) return (now - r.Recent[i].Utc).TotalMinutes < 2 ? r.Recent[i].Valence : 0f;
+            return 0f;
+        }
+
+        private DriveContext Context(PetData p, DateTime now)
+        {
+            RecallData r = p.Brain?.Recall;
+            float Since(DateTime t) => t == default ? -1f : (float)(now - t).TotalMinutes;
+            return new DriveContext
+            {
+                Satiety = p.Needs.Satiety, Energy = p.Needs.Energy, Hygiene = p.Needs.Hygiene, Mood = p.Needs.Mood,
+                Hour = LocalNow.Hour,
+                Raining = Raining?.Invoke() ?? false,
+                HasBench = HasBench?.Invoke() ?? false,
+                SinceMealMin = r != null ? Since(r.LastMealUtc) : -1f,
+                SinceBathMin = r != null ? Since(r.LastBathUtc) : -1f,
+                SincePlayMin = r != null ? Since(r.LastPlayUtc) : -1f,
+            };
+        }
+
+        private float[] Traits()
+        {
+            BrainData b = _pets.Current?.Brain;
+            return b?.Traits != null ? b.Traits.ToArray() : null;
+        }
+
+        private float Trait(TraitKind k)
+        {
+            BrainData b = _pets.Current?.Brain;
+            return b != null ? BrainRules.Trait(b, k) : 0.5f;
+        }
+
+        // ------------------------------------------------------------------ tâm trạng (LLM chọn hoặc luật chọn)
+
+        /// <summary>Hết hạn tâm trạng mà không có LLM (hoặc chưa tới lượt hỏi): luật chọn tâm trạng hợp nhất lúc này.</summary>
+        private void RenewMindset(RecallData r, DateTime now)
+        {
+            if (now < r.Mindset.UntilUtc) return;
+            if ((MindAvailable?.Invoke() ?? false) && PonderDue(r, now) && (now - r.Mindset.UntilUtc).TotalMinutes < 10) return;   // chờ LLM tối đa 10 phút
+            PetData p = _pets.Current;
+            List<MindsetKind> ranked = RecallRules.RankMindsets(r, Context(p, now), Traits(), now, _rng.NextDouble());
+            SetMindset(r, ranked[0], null, false, now);
+        }
+
+        private void SetMindset(RecallData r, MindsetKind k, string line, bool fromMind, DateTime now)
+        {
+            bool changed = r.Mindset.Kind != k;
+            r.Mindset.Kind = k;
+            r.Mindset.FromMind = fromMind;
+            r.Mindset.Line = line;
+            r.Mindset.UntilUtc = now.AddMinutes(fromMind ? _cfg.MindMindsetMinutes : _cfg.MindsetMinutes);
+            if (line != null)
+            {
+                Say(line);
+                Jot(line);
+            }
+            else if (changed && Chance(0.35)) Say(MindsetLine(k));
+        }
+
+        private static string MindsetLine(MindsetKind k)
+        {
+            switch (k)
+            {
+                case MindsetKind.Cuddly: return "Cho mình nằm cạnh bạn chút nha";
+                case MindsetKind.Curious: return "Vườn hôm nay có gì lạ không ta...";
+                case MindsetKind.Sleepy: return "Oáp... mình buồn ngủ quá";
+                case MindsetKind.Playful: return "Chơi với mình đi!";
+                case MindsetKind.Watchful: return "Có gì đó... mình ngồi canh chút";
+                case MindsetKind.Grumpy: return "Mình đang hơi khó ở...";
+                case MindsetKind.Hungry: return "Bụng mình kêu rồi nè";
+                default: return null;
+            }
+        }
+
+        private bool PonderDue(RecallData r, DateTime now)
+        {
+            string today = Today;
+            if (r.PonderDay != today)
+            {
+                r.PonderDay = today;
+                r.PondersToday = 0;
+            }
+            return r.PondersToday < _cfg.PondersPerDay && (now - r.LastPonderUtc).TotalMinutes >= _cfg.PonderGapMinutes;
+        }
+
+        /// <summary>
+        /// BrainService hỏi: tới lúc nhờ LLM chọn tâm trạng chưa? Có thì trả các lựa chọn (luật xếp, hợp nhất trước) + chuyện vừa xảy ra.
+        /// null = chưa tới lúc (đã hỏi đủ hôm nay / vừa hỏi / tâm trạng còn hạn / bé đang ngủ).
+        /// </summary>
+        public PonderAsk PonderRequest()
+        {
+            RecallData r = Recall;
+            PetData p = _pets.Current;
+            if (r == null || p == null || p.IsSleeping) return null;
+            DateTime now = _time.UtcNow;
+            if ((r.Mindset.UntilUtc - now).TotalMinutes > 3 || !PonderDue(r, now)) return null;
+            _ponderOptions = RecallRules.RankMindsets(r, Context(p, now), Traits(), now, _rng.NextDouble());
+            if (_ponderOptions.Count > 4) _ponderOptions.RemoveRange(4, _ponderOptions.Count - 4);
+            if (_ponderOptions.Count < 2) _ponderOptions.Add(_ponderOptions[0] == MindsetKind.Cozy ? MindsetKind.Curious : MindsetKind.Cozy);
+            r.PondersToday++;
+            r.LastPonderUtc = now;
+            var ask = new PonderAsk { Facts = RecentFacts(r, p, now) };
+            foreach (MindsetKind k in _ponderOptions) ask.Options.Add(RecallRules.MindsetOption(k));
+            return ask;
+        }
+
+        private List<MindsetKind> _ponderOptions;
+
+        /// <summary>LLM trả lời (choice từ 0; -1 = lỗi / không chọn được → luật chọn ngay, bé không phải chờ).</summary>
+        public void PonderDone(int choice, string reason)
+        {
+            RecallData r = Recall;
+            List<MindsetKind> opts = _ponderOptions;
+            _ponderOptions = null;
+            if (r == null) return;
+            DateTime now = _time.UtcNow;
+            if (opts == null || choice < 0 || choice >= opts.Count)
+            {
+                r.Mindset.UntilUtc = DateTime.MinValue;
+                RenewMindsetLocal(r, now);
+                return;
+            }
+            SetMindset(r, opts[choice], reason, true, now);
+        }
+
+        private void RenewMindsetLocal(RecallData r, DateTime now)
+        {
+            PetData p = _pets.Current;
+            if (p == null) return;
+            List<MindsetKind> ranked = RecallRules.RankMindsets(r, Context(p, now), Traits(), now, _rng.NextDouble());
+            SetMindset(r, ranked[0], null, false, now);
+        }
+
+        /// <summary>Kể chuyện vừa xảy ra cho LLM (ngắn, chỉ vài sự kiện còn nóng nhất).</summary>
+        private string RecentFacts(RecallData r, PetData p, DateTime now)
+        {
+            var parts = new List<string>();
+            for (int i = r.Recent.Count - 1; i >= 0 && parts.Count < 4; i--)
+            {
+                RecallEvent e = r.Recent[i];
+                if (RecallRules.Fresh(e, now) < 0.15f) continue;
+                string s = FactOf(e);
+                if (s != null && !parts.Contains(s)) parts.Add(s);
+            }
+            string needs = p.Needs.Satiety < 40f ? "bụng đói" : p.Needs.Energy < 35f ? "người mệt" : p.Needs.Hygiene < 30f ? "lông bẩn" : null;
+            string text = parts.Count > 0 ? "Vừa nãy: " + string.Join("; ", parts) + "." : null;
+            if (needs != null) text = (text != null ? text + " " : "") + "Bé đang " + needs + ".";
+            return BrainRules.Clean(text, 200);
+        }
+
+        private static string FactOf(RecallEvent e)
+        {
+            switch (e.Kind)
+            {
+                case Stimulus.PlayerArrived: return "bạn vừa tới vườn";
+                case Stimulus.Fed: case Stimulus.Ate: return e.Valence < 0f ? "được ăn món không thích" : "được bạn cho ăn";
+                case Stimulus.FedFavorite: return "được ăn món khoái";
+                case Stimulus.Bathed: return e.Valence < 0f ? "bị tắm (bé ghét nước)" : "được tắm mát";
+                case Stimulus.Petted: return e.Valence < 0f ? "bị vuốt quá tay" : "được bạn vuốt ve";
+                case Stimulus.Played: return "chơi với bạn";
+                case Stimulus.SelfPlayed: return "tự chơi một mình";
+                case Stimulus.WokenByPlayer: return "bị đánh thức giữa giấc";
+                case Stimulus.Carried: return e.Valence < 0f ? "bị bế đi (bé không thích)" : "được bạn bế";
+                case Stimulus.Ignored: return "bạn lâu không để ý tới bé";
+                case Stimulus.RainStarted: return "trời đổ mưa";
+                case Stimulus.Won: return "vừa thắng trận";
+                case Stimulus.Lost: return "vừa thua trận";
+                case Stimulus.WishMet: return "được bạn chiều";
+                case Stimulus.Napped: return "vừa ngủ dậy";
+                default: return null;
+            }
+        }
+
+        // ------------------------------------------------------------------ mỗi ngày
+
+        private void Daily(RecallData r, DateTime now)
+        {
+            if (RecallRules.Consolidate(r, Today, now) > 0) _pets.Save();
+        }
+
+        // ------------------------------------------------------------------ ký ức + lời nói
+
+        /// <summary>Cảm giác đã chắc (gặp nhiều lần + rõ thích / ghét): thành 1 dòng ký ức cho bộ não LLM đọc + bé nói ra 1 lần.</summary>
+        private void NoteBond(Association a)
+        {
+            if (a == null || a.Noted || a.Count < 4 || Math.Abs(a.Affinity) < RecallRules.BondNoteAt) return;
+            string line = BondLine(a);
+            if (line == null) return;
+            a.Noted = true;
+            BrainData b = _pets.Current?.Brain;
+            if (b != null) BrainRules.Remember(b, line, Today, 1);
+            Jot(line);
+        }
+
+        private static string BondLine(Association a)
+        {
+            bool like = a.Affinity > 0f;
+            string k = a.Key;
+            if (k == "player") return like ? "Mình tin bạn, ở cạnh bạn thấy yên tâm" : "Mình còn hơi sợ bạn";
+            if (k == "act:bath") return like ? "Mình mê tắm, thích nghịch nước lắm" : "Mình sợ tắm lắm";
+            if (k == "act:pet") return like ? "Mình thích được bạn vuốt ve" : "Mình không thích bị vuốt nhiều";
+            if (k == "act:carry") return like ? "Mình thích được bạn bế" : "Mình không thích bị bế đi";
+            if (k == "act:wake") return like ? null : "Mình ghét bị đánh thức giữa giấc";
+            if (k == "rain") return like ? "Mình thích trời mưa" : "Mình sợ mưa";
+            if (k.StartsWith("food:", StringComparison.Ordinal) && int.TryParse(k.Substring(5), out int f))
+                return (like ? "Mình mê " : "Mình không thích ") + CropNames.Of((CropKind)f).ToLowerInvariant();
+            if (k == "spot:" + (int)PetSpot.Pond) return like ? "Mình thích ra hồ nước" : null;
+            return null;
+        }
+
+        /// <summary>Thói quen đã thành nếp: ghi thành ký ức (LLM biết) + bé nói ra 1 lần.</summary>
+        private void NoteHabit(OwnHabit h)
+        {
+            if (h == null || h.Noted || h.Strength < RecallRules.HabitNoteAt) return;
+            string line = HabitLine(h);
+            if (line == null) return;
+            h.Noted = true;
+            BrainData b = _pets.Current?.Brain;
+            if (b != null) BrainRules.Remember(b, line, Today, 1);
+            Jot(line);
+        }
+
+        public static string HabitLine(OwnHabit h)
+        {
+            string when;
+            switch (h.Cue)
+            {
+                case HabitCue.Dawn: when = "sáng sớm"; break;
+                case HabitCue.Midday: when = "buổi trưa"; break;
+                case HabitCue.Afternoon: when = "buổi chiều"; break;
+                case HabitCue.Evening: when = "buổi tối"; break;
+                case HabitCue.Night: when = "đêm khuya"; break;
+                case HabitCue.AfterMeal: when = "ăn xong"; break;
+                case HabitCue.AfterBath: when = "tắm xong"; break;
+                case HabitCue.AfterPlay: when = "chơi xong"; break;
+                case HabitCue.PlayerHere: when = "bạn tới"; break;
+                default: when = "trời mưa"; break;
+            }
+            switch (h.Drive)
+            {
+                case PetDrive.Nap: return "Mình quen ngủ một giấc lúc " + when;
+                case PetDrive.WaitFood: return "Cứ " + when + " là mình ra chòi ăn ngóng bạn";
+                case PetDrive.GreetPlayer: return "Mình hay ngóng bạn lúc " + when;
+                case PetDrive.WatchPlayer: return "Mình hay ra ngồi cạnh bạn lúc " + when;
+                case PetDrive.VisitPond: return "Mình hay ra hồ lúc " + when;
+                case PetDrive.VisitFarm: return "Mình hay ra vườn rau lúc " + when;
+                case PetDrive.Groom: return "Mình hay liếm lông lúc " + when;
+                default: return null;
+            }
+        }
+
+        /// <summary>Ghi 1 cảm xúc đáng nhớ hôm nay (nhật ký kể lại). Trả true để dùng được trong biểu thức.</summary>
+        private bool Jot(string text)
+        {
+            RecallRules.Jot(Recall, Today, text);
+            return true;
+        }
+
+        /// <summary>Cảm xúc bé đã ghi trong ngày `day` (nhật ký dùng: luật viết thêm vào trang, LLM viết lại cho dễ thương).</summary>
+        public List<string> FeelingsOf(string day) => RecallRules.FeelingsOf(Recall, day);
+
+        private void Say(string text)
+        {
+            if (string.IsNullOrEmpty(text) || Speak == null) return;
+            DateTime now = _time.UtcNow;
+            if ((now - _lastLineUtc).TotalSeconds < _cfg.LineGapSeconds) return;
+            _lastLineUtc = now;
+            Speak(text);
+        }
+
+        /// <summary>Bảng DEV: tâm trạng + thói quen + cảm giác hiện tại (1 dòng mỗi thứ).</summary>
+        public List<string> Describe()
+        {
+            var lines = new List<string>();
+            RecallData r = Recall;
+            if (r == null) return lines;
+            Mindset m = CurrentMindset;
+            lines.Add("Tâm trạng: " + (m != null ? m.Kind + (m.FromMind ? " (AI)" : "") : "—"));
+            foreach (OwnHabit h in r.Habits)
+                if (h.Strength >= 0.15f) lines.Add("Nếp: " + h.Cue + " → " + h.Drive + " " + h.Strength.ToString("0.00"));
+            foreach (Association a in r.Bonds)
+                if (Math.Abs(a.Affinity) >= 0.2f) lines.Add("Cảm giác: " + a.Key + " " + a.Affinity.ToString("+0.00;-0.00"));
+            return lines;
+        }
+
+        public void Dispose()
+        {
+            foreach (IDisposable s in _subs) s.Dispose();
+            _subs.Clear();
+        }
+    }
+}

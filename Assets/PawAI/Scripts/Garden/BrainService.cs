@@ -57,6 +57,12 @@ namespace PawAI.Garden
         /// <summary>Câu báo điều mong nhất chờ được nói tối đa bấy nhiêu phút (bé đang ngủ / bạn đang mở thẻ khác); câu chào thì 2 phút.</summary>
         public float IntentLineMinutes = 30f;
         public float VisitLineMinutes = 2f;
+
+        /// <summary>Phase 22: hỏi LLM tâm trạng lúc này chỉ khi hôm nay còn hơn bấy nhiêu lượt (giữ lượt cho ngẫm lại / nghĩ câu nói / chiến thuật).</summary>
+        public int PonderReserve = 5;
+
+        /// <summary>Câu lớp phản ứng nói (đón bạn, ngóng bữa ăn...) chờ được nói tối đa bấy nhiêu phút.</summary>
+        public float VoiceLineMinutes = 1.5f;
     }
 
     /// <summary>Bộ não vừa được bộ não LLM cập nhật (View hiện "bé vừa ngẫm lại hôm qua"...). Kind = MindKind.</summary>
@@ -277,6 +283,16 @@ namespace PawAI.Garden
             return null;
         }
 
+        /// <summary>Lớp phản ứng (InstinctService) cho bé nói 1 câu ngắn (bong bóng, chờ tối đa VoiceLineMinutes).</summary>
+        public void Voice(string text) => Say(BrainRules.Clean(text, BrainRules.MaxThoughtChars), _cfg.VoiceLineMinutes);
+
+        /// <summary>
+        /// Phase 22 (G40): lớp phản ứng hỏi "tới lúc nhờ LLM chọn tâm trạng chưa" (null = chưa) + nhận kết quả
+        /// (choice từ 0, -1 = lỗi / không hỏi được → lớp phản ứng tự chọn ngay). Không nối thì bé chỉ dùng luật.
+        /// </summary>
+        public Func<PonderAsk> PonderSource { get; set; }
+        public Action<int, string> PonderDone { get; set; }
+
         private void Say(string text, float minutes)
         {
             if (string.IsNullOrEmpty(text)) return;
@@ -378,6 +394,7 @@ namespace PawAI.Garden
                 _ticket++;
                 Mind?.Cancel();
                 Fail("timeout");
+                if (_sentKind == MindKind.Ponder) PonderDone?.Invoke(-1, null);
             }
             if (_planDone != null || now < _retryUtc) return;
             if (!MindReady)
@@ -391,7 +408,36 @@ namespace PawAI.Garden
                 return;
             }
             bool stale = b.Thoughts.Count < _cfg.MinThoughts || (now - b.ThoughtsUtc).TotalHours >= _cfg.ThoughtsHours;
-            if (stale) Send(ThoughtsRequest(), MindKind.Thoughts);
+            if (stale)
+            {
+                Send(ThoughtsRequest(), MindKind.Thoughts);
+                return;
+            }
+            if (PonderSource != null && CallsLeft > _cfg.PonderReserve)   // Phase 22: lúc này bé thấy sao (lớp phản ứng quyết khi nào hỏi)
+            {
+                PonderAsk ask = PonderSource();
+                if (ask != null) Send(PonderRequest(ask), MindKind.Ponder);
+            }
+        }
+
+        private MindRequest PonderRequest(PonderAsk ask)
+        {
+            MindPet pet = Sketch();
+            if (pet == null || ask.Options == null || ask.Options.Count < 2) return null;
+            var req = new MindRequest
+            {
+                Kind = (int)MindKind.Ponder,
+                Pet = pet,
+                Day = Today,
+                Weather = BrainRules.Clean(WeatherOf?.Invoke(Today), 40),
+                DayFacts = BrainRules.Clean(ask.Facts, MindRules.MaxFactsChars),
+            };
+            foreach (string o in ask.Options)
+            {
+                string c = BrainRules.Clean(o, MindRules.MaxOptionChars);
+                if (c != null && req.Options.Count < MindRules.MaxOptions) req.Options.Add(c);
+            }
+            return req.Options.Count >= 2 ? req : null;
         }
 
         /// <summary>
@@ -492,6 +538,7 @@ namespace PawAI.Garden
             _ticket++;
             Mind?.Cancel();
             if (_sentKind == MindKind.Plan) FinishPlan(null);
+            if (_sentKind == MindKind.Ponder) PonderDone?.Invoke(-1, null);
         }
 
         /// <summary>Hết trận: thôi chờ chiến thuật; LLM đang nghĩ chiến thuật thì dừng (việc khác như ngẫm lại thì để chạy tiếp).</summary>
@@ -532,6 +579,7 @@ namespace PawAI.Garden
             {
                 if (kind == MindKind.Plan) FinishPlan(null);
                 if (kind == MindKind.Intent) DecideLocally();
+                if (kind == MindKind.Ponder) PonderDone?.Invoke(-1, null);
                 return;
             }
             string today = Today;
@@ -559,6 +607,7 @@ namespace PawAI.Garden
                     if (kind == MindKind.Reflect) _reflectEntry = null;   // giữ trang luật viết
                     if (kind == MindKind.Plan) FinishPlan(null);
                     if (kind == MindKind.Intent) DecideLocally();
+                    if (kind == MindKind.Ponder) PonderDone?.Invoke(-1, null);
                     return;
                 }
                 LastError = null;
@@ -608,6 +657,9 @@ namespace PawAI.Garden
                     else SetIntent(b, opts[r.Choice], r.Reason, true);
                     return;   // SetIntent đã lưu + báo
                 }
+                case MindKind.Ponder:   // Phase 22: LLM chọn tâm trạng lúc này (lớp phản ứng lưu + nghiêng việc bé làm)
+                    PonderDone?.Invoke(r.Choice, r.Reason);
+                    break;
             }
             _pets.Save();
             _bus.Publish(new BrainUpdated(kind));
@@ -771,6 +823,20 @@ namespace PawAI.Garden
             if (likes != null)
                 foreach (string l in likes)
                     if (s.Likes.Count < MindRules.MaxLikes && !string.IsNullOrEmpty(l)) s.Likes.Add(BrainRules.Clean(l, 60));
+            // Phase 22: thói quen riêng của bé (đã thành nếp) cũng cho LLM biết, tối đa 3 cái mạnh nhất
+            if (b.Recall?.Habits != null)
+            {
+                var own = new List<OwnHabit>(b.Recall.Habits);
+                own.Sort((x, y) => y.Strength.CompareTo(x.Strength));
+                int keep = Math.Max(0, MindRules.MaxHabits - 3);
+                if (s.Habits.Count > keep) s.Habits.RemoveRange(keep, s.Habits.Count - keep);
+                foreach (OwnHabit h in own)
+                {
+                    if (h.Strength < RecallRules.HabitNoteAt || s.Habits.Count >= MindRules.MaxHabits) break;
+                    string line = BrainRules.Clean(InstinctService.HabitLine(h), 120);
+                    if (line != null && !s.Habits.Contains(line)) s.Habits.Add(line);
+                }
+            }
             if (s.Habits.Count > MindRules.MaxHabits) s.Habits.RemoveRange(MindRules.MaxHabits, s.Habits.Count - MindRules.MaxHabits);
             return s;
         }
