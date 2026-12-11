@@ -145,3 +145,16 @@ Bộ phận là khối cứng, pivot ở chân bộ phận. Lúc chạy, Unity (
 
 - Lông thật chỉ có trong ảnh render (lông sợi của Blender). Trong game Phase 1.3 thân mượt kiểu thú bông, có viền sáng giả lông tơ. Lông shell làm ở Phase 6.
 - (Đã xử lý ở Phase 2.2) File mốc neo có thêm độ dời đầu mỗi xương theo từng blendshape, nên Unity xoay đầu / chân quanh đúng khớp kể cả khi thú đã lớn.
+
+## Model Meshy theo tiến hóa (Phase 22)
+
+Chuẩn đặt tên và cách game nạp: `Docs/SPECIES_SPEC.md` mục 13. Nhận file GLB tải từ Meshy (bản có texture), giảm tam giác, tự dò khớp và gắn xương 4 chân đúng tên chuẩn, trọng số da theo vùng, rồi xuất FBX nhúng texture (khoảng 30 giây):
+
+```bash
+blender -b --factory-startup --python Tools/Blender/meshy_rig.py -- Cat_Teen.glb Assets/PawAI/Resources/Pets/Species/Cat_Teen.fbx --stage Teen --preview out/rig/cat_teen.png --json out/rig/cat_teen.json
+```
+
+- `--stage` đặt chiều cao chuẩn (0,90 m × 0,72 / 0,84 / 0,94 / 1 / 1,08), `--tris` số tam giác (mặc định 14000), `--facing` khi tự dò sai hướng đầu.
+- `--preview` ra 4 ảnh: cạnh, trước, trên (khớp là chấm đỏ, nhìn xuyên) và 1 tư thế thử (bước chân, ngoái đầu, vẫy đuôi) để soát da có bị rách, kéo sai không.
+- `RIG_WARN` báo chỗ dò không chắc (chân dính nhau, không thấy tai, đuôi dính thân): xem ảnh rồi chỉnh model hoặc tham số.
+- Cần: 4 chân tách rõ dưới bụng, đuôi không dính thân, đầu phía trước cao hơn lưng. Đã thử trên thân mèo tự dựng ở 3 hướng xoay.

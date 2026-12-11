@@ -1,0 +1,644 @@
+"""Phase 22 — gắn xương 4 chân cho model Meshy (GLB / FBX / OBJ) rồi xuất FBX cho Unity.
+
+Chạy (đứng ở gốc repo):
+    blender -b --factory-startup --python Tools/Blender/meshy_rig.py -- <vào.glb> <ra.fbx> [tuỳ chọn]
+
+Tuỳ chọn:
+    --stage Baby|Child|Teen|Adult|Ultimate   cỡ chuẩn theo giai đoạn (cao nhất kể cả tai = 0.90 m × hệ số giai đoạn)
+    --height <m>        đặt thẳng chiều cao (bỏ qua --stage)
+    --tris <n>          giảm còn khoảng n tam giác (mặc định 14000, 0 = giữ nguyên)
+    --facing auto|+z|-z|+x|-x   hướng đầu trong toạ độ Unity của file vào (mặc định auto: đầu là phía nhiều lưới hơn ở trên cao)
+    --preview <ảnh.png> ảnh kiểm tra: 3 góc nhìn, khớp xương là chấm màu, kèm 1 tư thế thử (chân bước, đầu ngoái, đuôi vẫy)
+    --json <file.json>  ghi toạ độ khớp đã dò
+
+Model ra: 1 mesh da liền + Armature, xương đúng TÊN CHUẨN như thân tự dựng (Docs/SPECIES_SPEC.md mục 9):
+root, body, waist, chest, neck, head, jaw, ear_l/r(+_tip), leg_fl/fr(_lower, _foot), leg_bl/br(_lower, _hock, _foot),
+tail_0..tail_5 và các socket_*. Trọng số da tự tính theo vùng (chân chỉ ăn xương chân bên đó, đầu chỉ ăn đầu / hàm / tai…).
+Dò khớp bằng hình học: chân = các cụm đỉnh dưới bụng, đầu = khối lớn phía trước trên lưng, đuôi = đường đi trên lưới sau mông.
+Dòng `RIG_OK` là xong; `RIG_WARN` là chỗ nên xem lại bằng ảnh --preview.
+"""
+import bpy
+import bmesh
+import heapq
+import json
+import math
+import os
+import sys
+from mathutils import Vector, Matrix
+
+import numpy as np
+
+STAGE = {"Baby": 0.72, "Child": 0.84, "Teen": 0.94, "Adult": 1.0, "Ultimate": 1.08}
+ADULT_HEIGHT = 0.90
+
+# Unity (x, y, z) <-> Blender khi xuất FBX với axis_forward='-Z', axis_up='Y' (giống species_kit.py)
+M_U2B = Matrix(((-1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+
+
+def u2b(v):
+    return Vector((-v[0], -v[2], v[1]))
+
+
+def b2u_np(a):
+    return np.stack([-a[:, 0], a[:, 2], -a[:, 1]], axis=1)
+
+
+def warn(msg):
+    print("RIG_WARN", msg)
+
+
+def parse():
+    a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if len(a) < 2:
+        raise SystemExit("cần: <vào> <ra.fbx> [tuỳ chọn]")
+    o = {"in": a[0], "out": a[1], "stage": "Adult", "height": None, "tris": 14000, "facing": "auto", "preview": None, "json": None,
+         "unity_ply": False}
+    i = 2
+    while i < len(a):
+        k = a[i]
+        if k == "--unity-ply":
+            o["unity_ply"] = True
+            i += 1
+            continue
+        v = a[i + 1]
+        i += 2
+        if k == "--stage":
+            o["stage"] = v
+        elif k == "--height":
+            o["height"] = float(v)
+        elif k == "--tris":
+            o["tris"] = int(v)
+        elif k == "--facing":
+            o["facing"] = v
+        elif k == "--preview":
+            o["preview"] = v
+        elif k == "--json":
+            o["json"] = v
+    if o["height"] is None:
+        o["height"] = ADULT_HEIGHT * STAGE.get(o["stage"], 1.0)
+    return o
+
+
+# ---------------------------------------------------------------- nạp + chuẩn hoá
+
+def load(o):
+    for ob in list(bpy.data.objects):
+        bpy.data.objects.remove(ob, do_unlink=True)
+    p = o["in"].lower()
+    if p.endswith(".glb") or p.endswith(".gltf"):
+        bpy.ops.import_scene.gltf(filepath=o["in"])
+    elif p.endswith(".fbx"):
+        bpy.ops.import_scene.fbx(filepath=o["in"])
+    elif p.endswith(".obj"):
+        bpy.ops.wm.obj_import(filepath=o["in"])
+    elif p.endswith(".ply"):
+        bpy.ops.wm.ply_import(filepath=o["in"])
+    else:
+        raise SystemExit("định dạng không hỗ trợ: " + o["in"])
+    meshes = [ob for ob in bpy.data.objects if ob.type == 'MESH']
+    if not meshes:
+        raise SystemExit("file không có mesh")
+    for ob in list(bpy.data.objects):
+        if ob.type != 'MESH':
+            for c in ob.children:
+                m = c.matrix_world.copy()
+                c.parent = None
+                c.matrix_world = m
+    for ob in list(bpy.data.objects):
+        if ob.type != 'MESH':
+            bpy.data.objects.remove(ob, do_unlink=True)
+    bpy.ops.object.select_all(action='DESELECT')
+    for ob in meshes:
+        ob.select_set(True)
+        for mod in list(ob.modifiers):
+            ob.modifiers.remove(mod)
+        if ob.data.shape_keys:
+            ob.shape_key_clear()
+    bpy.context.view_layer.objects.active = meshes[0]
+    if len(meshes) > 1:
+        bpy.ops.object.join()
+    ob = bpy.context.view_layer.objects.active
+    ob.name = "Body"
+    if ob.data.users > 1:
+        ob.data = ob.data.copy()
+    ob.data.name = "Body"
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    if o["unity_ply"]:
+        ob.data.transform(M_U2B)
+        ob.data.flip_normals()
+    # gộp đỉnh trùng (glTF tách đỉnh theo đường cắt UV / pháp tuyến): lưới liền để đi trên cạnh và để da không nứt khi uốn
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    size = max(ob.dimensions) or 1.0
+    before = len(bm.verts)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5 * size)
+    bm.to_mesh(ob.data)
+    bm.free()
+    for p in ob.data.polygons:
+        p.use_smooth = True
+    print("WELD", before, "->", len(ob.data.vertices))
+    return ob
+
+
+def verts_u(ob):
+    n = len(ob.data.vertices)
+    a = np.empty(n * 3)
+    ob.data.vertices.foreach_get("co", a)
+    return b2u_np(a.reshape(n, 3))
+
+
+def face_head(o, ob):
+    """Xoay để đầu hướng +Z Unity. auto: đầu là phía có nhiều lưới ở trên cao (đầu to, đuôi mảnh)."""
+    U = verts_u(ob)
+    if o["facing"] != "auto":
+        f = o["facing"]
+    else:
+        ex, ez = np.ptp(U[:, 0]), np.ptp(U[:, 2])
+        ax = 2 if ez >= ex else 0
+        c = U[:, ax]
+        lo, hi = c.min(), c.max()
+        top = U[:, 1] > U[:, 1].min() + 0.55 * np.ptp(U[:, 1])
+        span = hi - lo
+        front = np.count_nonzero(top & (c > hi - 0.35 * span))
+        back = np.count_nonzero(top & (c < lo + 0.35 * span))
+        sign = "+" if front >= back else "-"
+        f = sign + ("z" if ax == 2 else "x")
+        print("FACING", f, "trên-trước", front, "trên-sau", back)
+    yaw = {"+z": 0.0, "-z": 180.0, "+x": -90.0, "-x": 90.0}[f]   # quay quanh trục đứng (Unity Y) để đầu về +Z
+    if yaw:
+        ob.data.transform(Matrix.Rotation(math.radians(-yaw), 4, 'Z'))
+    return f
+
+
+def normalize(o, ob):
+    U = verts_u(ob)
+    lo, hi = U.min(axis=0), U.max(axis=0)
+    k = o["height"] / max(1e-6, hi[1] - lo[1])
+    shift_u = np.array([-(lo[0] + hi[0]) / 2, -lo[1], -(lo[2] + hi[2]) / 2])
+    ob.data.transform(Matrix.Translation(u2b(shift_u)))
+    ob.data.transform(Matrix.Scale(k, 4))
+    return k
+
+
+def decimate(o, ob):
+    tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+    if o["tris"] > 0 and tris > o["tris"] * 1.05:
+        m = ob.modifiers.new("dec", 'DECIMATE')
+        m.ratio = o["tris"] / tris
+        m.use_collapse_triangulate = True
+        bpy.context.view_layer.objects.active = ob
+        bpy.ops.object.modifier_apply(modifier=m.name)
+    after = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+    print("TRIS", tris, "->", after)
+    return after
+
+
+# ---------------------------------------------------------------- dò khớp (toạ độ Unity: x phải, y lên, z trước)
+
+def kmeans2(v, iters=20):
+    c = np.array([v.min(), v.max()], dtype=float)
+    lab = np.zeros(len(v), dtype=int)
+    for _ in range(iters):
+        lab = (np.abs(v - c[1]) < np.abs(v - c[0])).astype(int)
+        for j in (0, 1):
+            if np.any(lab == j):
+                c[j] = v[lab == j].mean()
+    return lab, c
+
+
+def band(U, sel, axis, val, half):
+    return sel & (np.abs(U[:, axis] - val) <= half)
+
+
+def centroid(U, m, fallback):
+    return U[m].mean(axis=0) if np.count_nonzero(m) >= 3 else np.array(fallback, dtype=float)
+
+
+def geodesic(ob, mask, seeds):
+    """Khoảng cách đi trên cạnh lưới, chỉ trong các đỉnh `mask`, từ tập đỉnh `seeds`."""
+    me = ob.data
+    n = len(me.vertices)
+    co = np.empty(n * 3)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(n, 3)
+    ed = np.empty(len(me.edges) * 2, dtype=np.int64)
+    me.edges.foreach_get("vertices", ed)
+    ed = ed.reshape(-1, 2)
+    adj = [[] for _ in range(n)]
+    for a, b in ed:
+        if mask[a] and mask[b]:
+            w = float(np.linalg.norm(co[a] - co[b]))
+            adj[a].append((b, w))
+            adj[b].append((a, w))
+    d = np.full(n, np.inf)
+    h = []
+    for s in seeds:
+        d[s] = 0.0
+        h.append((0.0, int(s)))
+    heapq.heapify(h)
+    while h:
+        dist, v = heapq.heappop(h)
+        if dist > d[v]:
+            continue
+        for w2, wt in adj[v]:
+            nd = dist + wt
+            if nd < d[w2]:
+                d[w2] = nd
+                heapq.heappush(h, (nd, w2))
+    return d
+
+
+def detect(ob):
+    U = verts_u(ob)
+    n = len(U)
+    H = U[:, 1].max()
+    zmin, zmax = U[:, 2].min(), U[:, 2].max()
+    L = zmax - zmin
+    W = np.ptp(U[:, 0])
+    allm = np.ones(n, dtype=bool)
+    J = {}
+
+    # bàn chân: đỉnh sát đất, chia trước / sau rồi trái / phải
+    feet = U[:, 1] < U[:, 1].min() + 0.06 * H
+    lab_f, cz = kmeans2(U[feet, 2])
+    fz, bz = max(cz), min(cz)
+    if fz - bz < 0.1 * L:
+        warn("chân trước và chân sau quá gần nhau")
+    # bụng: đáy thân giữa hai cặp chân, gần đường giữa
+    mid = (np.abs(U[:, 0]) < 0.2 * W) & (U[:, 2] > bz + 0.3 * (fz - bz)) & (U[:, 2] < fz - 0.3 * (fz - bz))
+    yb = U[mid, 1].min() if np.any(mid) else 0.35 * H
+    if yb < 0.12 * H:
+        warn("bụng quá thấp (%.3f), chân có thể dính nhau" % yb)
+    legm = U[:, 1] < 0.8 * yb
+    front_side = np.abs(U[:, 2] - fz) < np.abs(U[:, 2] - bz)
+    legs = {}
+    for side, sx in (("l", -1), ("r", 1)):
+        for fb, is_front in (("f", True), ("b", False)):
+            m = legm & (front_side == is_front) & (np.sign(U[:, 0]) == sx)
+            if np.count_nonzero(m) < 10:
+                warn("không thấy chân %s%s" % (fb, side))
+            legs[fb + side] = m
+    # thân: độ dày ở giữa
+    top_mid = U[mid, 1].max() if np.any(mid) else 0.7 * H
+    thick = max(0.05 * H, top_mid - yb)
+
+    def leg_slice(m, y, half):
+        return centroid(U, band(U, m, 1, y, half), U[m].mean(axis=0) if np.any(m) else [0, y, 0])
+
+    def body_center_at(z):
+        s = band(U, (np.abs(U[:, 0]) < 0.25 * W) & (U[:, 1] > 0.9 * yb) & (U[:, 1] < yb + 1.3 * thick), 2, z, 0.04 * L)
+        if np.count_nonzero(s) < 5:
+            return yb + 0.5 * thick
+        return 0.5 * (U[s, 1].min() + U[s, 1].max())
+
+    for key, m in legs.items():
+        front = key[0] == "f"
+        nm = "leg_" + key
+        upper = leg_slice(m, 0.7 * yb, 0.08 * yb)
+        z_top = upper[2]
+        y_top = body_center_at(z_top) - 0.15 * thick
+        x_top = upper[0] * 0.95
+        J[nm] = np.array([x_top, y_top, z_top])
+        foot = leg_slice(m, 0.12 * yb, 0.08 * yb)
+        J[nm + "_foot"] = np.array([foot[0], max(0.03 * H, 0.12 * yb), foot[2] + (0.02 * L if front else 0.0)])
+        if front:
+            mid_l = leg_slice(m, 0.4 * yb, 0.07 * yb)
+            J[nm + "_lower"] = np.array([mid_l[0], 0.4 * yb, mid_l[2]])
+        else:
+            knee = leg_slice(m, 0.55 * yb, 0.07 * yb)
+            hock = leg_slice(m, 0.25 * yb, 0.06 * yb)
+            J[nm + "_lower"] = np.array([knee[0], 0.55 * yb, knee[2] + 0.03 * L])
+            J[nm + "_hock"] = np.array([hock[0], 0.25 * yb, hock[2] - 0.02 * L])
+
+    hip_z = 0.5 * (J["leg_bl"][2] + J["leg_br"][2])
+    sh_z = 0.5 * (J["leg_fl"][2] + J["leg_fr"][2])
+    if sh_z <= hip_z:
+        warn("chân trước nằm sau chân sau: hướng đầu có thể sai (thử --facing)")
+    J["body"] = np.array([0, body_center_at(hip_z), hip_z])
+    wz = 0.5 * (hip_z + sh_z)
+    J["waist"] = np.array([0, body_center_at(wz), wz])
+    J["chest"] = np.array([0, body_center_at(sh_z), sh_z])
+
+    # đầu: khối phía trước, cao hơn lưng
+    back_top = top_mid
+    front_half = U[:, 2] > wz
+    head_top = U[front_half, 1].max()
+    hm = front_half & (U[:, 1] > back_top + 0.15 * (head_top - back_top)) & (U[:, 2] > sh_z - 0.1 * L)
+    if np.count_nonzero(hm) < 30:
+        warn("không tách được đầu, dùng phía trước ngực")
+        hm = front_half & (U[:, 2] > sh_z)
+    hy = np.percentile(U[hm, 1], [5, 80])   # bỏ tai khi tính tâm
+    core = hm & (U[:, 1] <= hy[1])
+    hx = np.percentile(np.abs(U[core, 0]), 95)
+    hz = np.percentile(U[core, 2], [5, 98])
+    r = max(0.5 * hx + 0.5 * 0.5 * (hz[1] - hz[0]), 0.05 * H)
+    hc = np.array([0.0, 0.5 * (hy[0] + hy[1]), 0.5 * (hz[0] + hz[1])])
+    J["head"] = hc - np.array([0, 0.15 * r, 0.2 * r])
+    J["neck"] = J["chest"] + 0.45 * (J["head"] - J["chest"])
+    J["jaw"] = hc + np.array([0, -0.35 * r, 0.25 * r])
+    mouth_band = hm & (np.abs(U[:, 1] - (hc[1] - 0.3 * r)) < 0.15 * r) & (np.abs(U[:, 0]) < 0.3 * r)
+    mz = U[mouth_band, 2].max() if np.any(mouth_band) else hc[2] + r
+    J["socket_mouth"] = np.array([0, hc[1] - 0.3 * r, mz - 0.05 * r])
+    top_core = core & (np.abs(U[:, 0]) < 0.3 * r)
+    J["socket_head_top"] = np.array([0, U[top_core, 1].max() if np.any(top_core) else hc[1] + r, hc[2]])
+
+    # tai: phần đầu cao hơn đỉnh sọ, chia trái / phải
+    em = hm & (U[:, 1] > J["socket_head_top"][1] - 0.15 * r)
+    for side, sx in (("l", -1), ("r", 1)):
+        m = em & (np.sign(U[:, 0]) == sx) & (np.abs(U[:, 0]) > 0.2 * r)
+        if np.count_nonzero(m) < 5:
+            warn("không thấy tai %s" % side)
+            base = hc + np.array([sx * 0.55 * r, 0.75 * r, 0])
+            tip = base + np.array([sx * 0.2 * r, 0.5 * r, 0])
+        else:
+            tip = U[m][np.argmax(U[m, 1])]
+            base_m = m & (U[:, 1] < np.percentile(U[m, 1], 35))
+            base = centroid(U, base_m, tip)
+        J["ear_" + side] = base
+        J["ear_" + side + "_tip"] = tip
+
+    # đuôi: tìm chóp đuôi (điểm xa nhất trên lưới tính từ thân, phía sau), rồi đi ngược từ chóp tới khi lưới phình ra (mông)
+    rump = 0.6 * thick
+    leg_any = np.zeros(n, dtype=bool)
+    for m in legs.values():
+        leg_any |= m
+    bodym = ~leg_any & ~hm
+    tail = None
+    near_body = np.argsort(np.linalg.norm(U - J["body"], axis=1) + np.where(bodym, 0, 1e9))[:20]
+    d0 = geodesic(ob, bodym, near_body)
+    back = bodym & np.isfinite(d0) & (U[:, 2] < hip_z)
+    if np.any(back):
+        tip = int(np.nonzero(back)[0][np.argmax(d0[back])])
+        d1 = geodesic(ob, bodym, [tip])
+        step = 0.02 * H
+        cents, rads = [], []
+        k = 0
+        while k < 200:
+            s_ = bodym & (d1 >= k * step) & (d1 < (k + 1) * step)
+            if np.count_nonzero(s_) < 3:
+                break
+            c = U[s_].mean(axis=0)
+            rr = float(np.linalg.norm(U[s_] - c, axis=1).mean())
+            if k >= 4:
+                ref = float(np.median(rads[:5]))
+                if rr > 2.2 * ref or c[2] > hip_z - 0.3 * rump:
+                    break
+            cents.append(c)
+            rads.append(rr)
+            k += 1
+        if len(cents) >= 6:
+            cents = cents[::-1]   # từ gốc tới chóp
+            tail = [cents[int(round(i * (len(cents) - 1) / 6.0))] for i in range(7)]
+        else:
+            warn("đuôi quá ngắn hoặc dính thân (%d đoạn)" % len(cents))
+    if tail is None:
+        warn("không dò được đuôi, dùng đuôi thẳng sau mông")
+        b0 = np.array([0, J["body"][1] + 0.3 * thick, hip_z - rump])
+        tail = [b0 + np.array([0, 0.05 * H * i, -0.05 * L * i]) for i in range(7)]
+    tail[0] = np.array([0, tail[0][1], tail[0][2]])
+    for i in range(6):
+        J["tail_%d" % i] = tail[i]
+    J["socket_tail_tip"] = tail[6]
+    J["socket_back"] = np.array([0, back_top, wz])
+    J["socket_chest"] = np.array([0, J["chest"][1] - 0.2 * thick, sh_z + 0.5 * thick])
+    J["socket_belly"] = np.array([0, yb, wz])
+    J["root"] = np.zeros(3)
+    info = {"H": float(H), "L": float(L), "belly": float(yb), "thick": float(thick), "head_r": float(r), "legs": legs, "head": hm}
+    return J, info
+
+
+# ---------------------------------------------------------------- dựng armature
+
+TREE = [
+    ("root", None), ("body", "root"), ("waist", "body"), ("chest", "waist"), ("neck", "chest"), ("head", "neck"),
+    ("jaw", "head"), ("socket_mouth", "jaw"), ("socket_head_top", "head"), ("socket_back", "chest"), ("socket_chest", "chest"),
+    ("socket_belly", "waist"), ("ear_l", "head"), ("ear_l_tip", "ear_l"), ("ear_r", "head"), ("ear_r_tip", "ear_r"),
+    ("leg_fl", "chest"), ("leg_fl_lower", "leg_fl"), ("leg_fl_foot", "leg_fl_lower"),
+    ("leg_bl", "body"), ("leg_bl_lower", "leg_bl"), ("leg_bl_hock", "leg_bl_lower"), ("leg_bl_foot", "leg_bl_hock"),
+    ("leg_fr", "chest"), ("leg_fr_lower", "leg_fr"), ("leg_fr_foot", "leg_fr_lower"),
+    ("leg_br", "body"), ("leg_br_lower", "leg_br"), ("leg_br_hock", "leg_br_lower"), ("leg_br_foot", "leg_br_hock"),
+    ("tail_0", "body"), ("tail_1", "tail_0"), ("tail_2", "tail_1"), ("tail_3", "tail_2"), ("tail_4", "tail_3"), ("tail_5", "tail_4"),
+    ("socket_tail_tip", "tail_5"),
+]
+CHAIN = {"body": "waist", "waist": "chest", "chest": "neck", "neck": "head", "head": "socket_head_top", "jaw": "socket_mouth",
+         "ear_l": "ear_l_tip", "ear_r": "ear_r_tip", "tail_5": "socket_tail_tip"}
+for _p in ("fl", "fr"):
+    CHAIN["leg_" + _p] = "leg_" + _p + "_lower"
+    CHAIN["leg_" + _p + "_lower"] = "leg_" + _p + "_foot"
+for _p in ("bl", "br"):
+    CHAIN["leg_" + _p] = "leg_" + _p + "_lower"
+    CHAIN["leg_" + _p + "_lower"] = "leg_" + _p + "_hock"
+    CHAIN["leg_" + _p + "_hock"] = "leg_" + _p + "_foot"
+for _i in range(5):
+    CHAIN["tail_%d" % _i] = "tail_%d" % (_i + 1)
+DEFORM = {n for n, _ in TREE if not n.startswith("socket_") and n not in ("root", "ear_l_tip", "ear_r_tip")}
+
+
+def build_armature(J, H):
+    arm = bpy.data.armatures.new("Armature")
+    rig = bpy.data.objects.new("Armature", arm)
+    bpy.context.scene.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = {}
+    for name, parent in TREE:
+        b = arm.edit_bones.new(name)
+        head = u2b(J[name])
+        if name in CHAIN:
+            tail = u2b(J[CHAIN[name]])
+        elif parent is not None and parent in J:
+            d = u2b(J[name]) - u2b(J[parent])
+            tail = head + (d.normalized() * 0.03 * H if d.length > 1e-5 else Vector((0, 0, 0.03 * H)))
+        else:
+            tail = head + Vector((0, 0, 0.05 * H))
+        if (tail - head).length < 1e-4:
+            tail = head + Vector((0, 0, 0.02 * H))
+        b.head, b.tail = head, tail
+        b.use_deform = name in DEFORM
+        if parent:
+            b.parent = eb[parent]
+            b.use_connect = False
+        eb[name] = b
+    bpy.ops.object.mode_set(mode='OBJECT')
+    return rig
+
+
+# ---------------------------------------------------------------- trọng số da
+
+def seg_dist(P, a, b):
+    ab = b - a
+    t = np.clip(((P - a) @ ab) / max(1e-9, ab @ ab), 0, 1)
+    return np.linalg.norm(P - (a + t[:, None] * ab), axis=1)
+
+
+def skin(ob, rig, J, info):
+    U = verts_u(ob)
+    n = len(U)
+    H = info["H"]
+    names = [nm for nm, _ in TREE if nm in DEFORM]
+    seg = {}
+    for nm in names:
+        a = J[nm]
+        b = J[CHAIN[nm]] if nm in CHAIN else a + (a - J[dict(TREE)[nm]]) * 0.3
+        seg[nm] = (a, b)
+    D = np.stack([seg_dist(U, *seg[nm]) for nm in names], axis=1)
+    allow = np.ones((n, len(names)), dtype=bool)
+    idx = {nm: i for i, nm in enumerate(names)}
+    leg_any = np.zeros(n, dtype=bool)
+    for k, m in info["legs"].items():
+        leg_any |= m
+    for k, m in info["legs"].items():
+        own = {nm for nm in names if nm.startswith("leg_" + k)}
+        for nm in names:
+            if nm.startswith("leg_") and nm not in own:
+                allow[m, idx[nm]] = False
+        for nm in names:
+            if nm.startswith("tail_") or nm in ("head", "jaw", "ear_l", "ear_r", "neck"):
+                allow[m, idx[nm]] = False
+    # chân không ăn đỉnh ngoài chân bên kia / đầu
+    for nm in names:
+        if nm.startswith("leg_"):
+            k = nm[4:6]
+            sx = -1 if k[1] == "l" else 1
+            allow[np.sign(U[:, 0]) == -sx, idx[nm]] = False
+            allow[info["head"], idx[nm]] = False
+    hm = info["head"]
+    for nm in names:
+        if nm.startswith("tail_") or nm.startswith("leg_") or nm in ("body", "waist"):
+            allow[hm, idx[nm]] = False
+    for nm in ("head", "jaw", "ear_l", "ear_r"):
+        allow[~hm & (U[:, 2] < J["chest"][2]), idx[nm]] = False
+    for side, sx in (("l", -1), ("r", 1)):
+        allow[np.sign(U[:, 0]) == -sx, idx["ear_" + side]] = False
+    jaw_ok = hm & (U[:, 1] < J["head"][1]) & (U[:, 2] > J["head"][2])
+    allow[~jaw_ok, idx["jaw"]] = False
+    D = np.where(allow, D, np.inf)
+    sig = 0.06 * H
+    Wt = np.exp(-(D / sig) ** 2)
+    # giữ 3 xương gần nhất
+    if Wt.shape[1] > 3:
+        cut = np.sort(Wt, axis=1)[:, -3][:, None]
+        Wt = np.where(Wt >= cut, Wt, 0)
+    s = Wt.sum(axis=1)
+    bad = s < 1e-8
+    if np.any(bad):
+        nearest = np.argmin(np.where(np.isfinite(D[bad]), D[bad], 1e9), axis=1)
+        Wt[bad] = 0
+        Wt[np.nonzero(bad)[0], nearest] = 1
+        s = Wt.sum(axis=1)
+    Wt /= s[:, None]
+    groups = {nm: ob.vertex_groups.new(name=nm) for nm in names}
+    for j, nm in enumerate(names):
+        col = Wt[:, j]
+        nz = np.nonzero(col > 1e-3)[0]
+        g = groups[nm]
+        for v in nz:
+            g.add([int(v)], float(col[v]), 'REPLACE')
+    bpy.context.view_layer.objects.active = ob
+    ob.select_set(True)
+    bpy.ops.object.mode_set(mode='WEIGHT_PAINT')
+    for nm in names:
+        ob.vertex_groups.active_index = groups[nm].index
+        bpy.ops.object.vertex_group_smooth(group_select_mode='ACTIVE', factor=0.5, repeat=2)
+    bpy.ops.object.vertex_group_normalize_all(lock_active=False)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    ob.parent = rig
+    m = ob.modifiers.new("Armature", 'ARMATURE')
+    m.object = rig
+
+
+# ---------------------------------------------------------------- xuất + ảnh kiểm tra
+
+def export(o, ob, rig):
+    os.makedirs(os.path.dirname(os.path.abspath(o["out"])), exist_ok=True)
+    bpy.ops.object.select_all(action='DESELECT')
+    ob.select_set(True)
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.export_scene.fbx(filepath=o["out"], use_selection=True, object_types={'ARMATURE', 'MESH'}, use_mesh_modifiers=False,
+                             add_leaf_bones=False, bake_anim=False, mesh_smooth_type='FACE', apply_scale_options='FBX_SCALE_ALL',
+                             axis_forward='-Z', axis_up='Y', apply_unit_scale=True, use_armature_deform_only=False,
+                             path_mode='COPY', embed_textures=True, primary_bone_axis='Y', secondary_bone_axis='X')
+
+
+def test_pose(rig):
+    pb = rig.pose.bones
+    for nm, ang, ax in (("leg_fl", 30, 'X'), ("leg_fr", -25, 'X'), ("leg_bl", -25, 'X'), ("leg_br", 30, 'X'),
+                        ("leg_fl_lower", -30, 'X'), ("head", 25, 'Z'), ("neck", 10, 'Z'), ("jaw", 15, 'X'),
+                        ("tail_1", 25, 'Z'), ("tail_2", 25, 'Z'), ("tail_3", 25, 'Z'), ("ear_l", 25, 'Z')):
+        if nm in pb:
+            pb[nm].rotation_mode = 'XYZ'
+            setattr(pb[nm].rotation_euler, ax.lower(), math.radians(ang))
+
+
+def preview(o, ob, rig, J, H):
+    sc = bpy.context.scene
+    sc.render.engine = 'BLENDER_WORKBENCH'
+    sc.display.shading.light = 'STUDIO'
+    sc.display.shading.color_type = 'TEXTURE' if any(m and m.node_tree for m in ob.data.materials) else 'MATERIAL'
+    sc.display.shading.show_xray = True
+    sc.display.shading.xray_alpha = 0.6
+    sc.render.resolution_x, sc.render.resolution_y = 640, 640
+    sc.render.film_transparent = False
+    world = bpy.data.worlds.new("w")
+    sc.world = world
+    dots = []
+    mat = bpy.data.materials.new("dot")
+    mat.diffuse_color = (1, 0.1, 0.1, 1)
+    for name, p in J.items():
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.012 * H, location=u2b(p), segments=8, ring_count=6)
+        d = bpy.context.active_object
+        d.data.materials.append(mat)
+        if name.startswith("socket"):
+            d.scale = (0.6, 0.6, 0.6)
+        dots.append(d)
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    cam.data.type = 'ORTHO'
+    cam.data.ortho_scale = 1.35 * max(H, info_len(ob))
+    tgt = Vector((0, 0, 0.45 * H))
+    shots = []
+    base = os.path.splitext(o["preview"])[0]
+    views = [("side", Vector((1, 0, 0))), ("front", Vector((0, -1, 0.15))), ("top", Vector((0.0001, 0, 1))), ("pose", Vector((0.8, -0.8, 0.4)))]
+    for tag, dvec in views:
+        if tag == "pose":
+            for d in dots:
+                d.hide_render = True
+            sc.display.shading.show_xray = False
+            test_pose(rig)
+            bpy.context.view_layer.update()
+        cam.location = tgt + dvec.normalized() * 3.0
+        cam.rotation_euler = (tgt - cam.location).to_track_quat('-Z', 'Y').to_euler()
+        f = "%s_%s.png" % (base, tag)
+        sc.render.filepath = f
+        bpy.ops.render.render(write_still=True)
+        shots.append(f)
+    print("PREVIEW", " ".join(shots))
+
+
+def info_len(ob):
+    U = verts_u(ob)
+    return float(np.ptp(U[:, 2]))
+
+
+def main():
+    o = parse()
+    ob = load(o)
+    f = face_head(o, ob)
+    normalize(o, ob)
+    tris = decimate(o, ob)
+    J, info = detect(ob)
+    rig = build_armature(J, info["H"])
+    skin(ob, rig, J, info)
+    export(o, ob, rig)
+    if o["json"]:
+        with open(o["json"], "w", encoding="utf-8") as fh:
+            json.dump({"facing": f, "tris": tris, "height": info["H"], "length": info["L"], "belly": info["belly"],
+                       "joints": {k: [round(float(x), 4) for x in v] for k, v in J.items()}}, fh, ensure_ascii=False, indent=1)
+    if o["preview"]:
+        preview(o, ob, rig, J, info["H"])
+    print("RIG_OK", o["out"], "tam giác", tris, "cao %.3f dài %.3f bụng %.3f" % (info["H"], info["L"], info["belly"]))
+
+
+main()
