@@ -1,0 +1,114 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using static PawAI.Garden.TerrainMath;
+
+namespace PawAI.Garden.Scenery
+{
+    /// <summary>
+    /// Cách 1 ô cảnh vật lay theo gió (vườn sống động, C# thuần). Dùng cho model ngoài (tool AI: Hunyuan3D, Meshy...) — model có ảnh riêng
+    /// không có màu đỉnh "độ lay" như bản dựng bằng code, nên game tự tính độ lay từng đỉnh theo dáng model (<see cref="WindBake"/>).
+    /// </summary>
+    public readonly struct WindProfile
+    {
+        /// <summary>Sức lay (0 = đứng yên: đá, rào, nhà; 1 = hoa / cỏ mềm).</summary>
+        public readonly float Sway;
+
+        /// <summary>Phần dưới cùng không lay (tỉ lệ bề cao): thân cây cứng, chỉ tán lay.</summary>
+        public readonly float Trunk;
+
+        /// <summary>Lá rung lăn tăn ở mép tán (0..1).</summary>
+        public readonly float Flutter;
+
+        /// <summary>Cỏ / hoa thấp rạp ra quanh bé (0..1).</summary>
+        public readonly float PetPush;
+
+        /// <summary>Mép ngoài tán lay mạnh hơn lõi (0 = đều, 1 = chỉ mép ngoài).</summary>
+        public readonly float Edge;
+
+        /// <summary>Xuyên sáng khi nhìn ngược nắng (lá mỏng 0,5; đá 0).</summary>
+        public readonly float Translucency;
+
+        /// <summary>Độ bóng khi khô (đá ướt, lá bóng...). Trời mưa thì shader tự bóng thêm.</summary>
+        public readonly float Gloss;
+
+        public WindProfile(float sway, float trunk, float flutter, float petPush, float edge, float translucency, float gloss)
+        {
+            Sway = sway;
+            Trunk = trunk;
+            Flutter = flutter;
+            PetPush = petPush;
+            Edge = edge;
+            Translucency = translucency;
+            Gloss = gloss;
+        }
+
+        public bool Moves => Sway > 0.001f;
+
+        public static readonly WindProfile Still = new WindProfile(0f, 0f, 0f, 0f, 0f, 0f, 0.06f);
+    }
+
+    /// <summary>Độ lay theo loại món / ô (bản dựng bằng code đã có màu đỉnh riêng; bảng này cho model ngoài).</summary>
+    public static class WindProfiles
+    {
+        public static WindProfile For(PropKind kind, string slot = null)
+        {
+            switch (kind)
+            {
+                case PropKind.Tree:
+                    // liễu rủ: sợi lá dài lay nhiều; thông: cành cứng
+                    if (slot != null && slot.StartsWith("Tree_Willow", StringComparison.Ordinal)) return new WindProfile(0.85f, 0.3f, 0.6f, 0f, 0.4f, 0.55f, 0.05f);
+                    if (slot != null && slot.StartsWith("Tree_Pine", StringComparison.Ordinal)) return new WindProfile(0.35f, 0.25f, 0.25f, 0f, 0.6f, 0.3f, 0.04f);
+                    return new WindProfile(0.5f, 0.32f, 0.8f, 0f, 0.6f, 0.5f, 0.06f);
+                case PropKind.FarTree: return new WindProfile(0.25f, 0.3f, 0f, 0f, 0.4f, 0.3f, 0.02f);
+                case PropKind.Bush: return new WindProfile(0.45f, 0.08f, 0.7f, 0.35f, 0.7f, 0.45f, 0.06f);
+                case PropKind.Flower: return new WindProfile(1f, 0.04f, 0.5f, 1f, 0f, 0.45f, 0.04f);
+                case PropKind.Reeds: return new WindProfile(1f, 0.06f, 0.3f, 0.6f, 0f, 0.35f, 0.05f);
+                case PropKind.LilyPad: return new WindProfile(0.15f, 0f, 0.2f, 0f, 1f, 0.2f, 0.35f);
+                case PropKind.Mushroom: return new WindProfile(0f, 0f, 0f, 0f, 0f, 0.15f, 0.12f);
+                case PropKind.Rock: return new WindProfile(0f, 0f, 0f, 0f, 0f, 0f, 0.1f);
+                case PropKind.SteppingStone: return new WindProfile(0f, 0f, 0f, 0f, 0f, 0f, 0.12f);
+                default: return WindProfile.Still;   // rào, cổng, nhà
+            }
+        }
+    }
+
+    /// <summary>
+    /// Tính độ lay từng đỉnh của 1 model (C# thuần, tất định): gốc 0 → ngọn 1, thân cây cứng (dưới <see cref="WindProfile.Trunk"/>),
+    /// mép ngoài tán lay hơn lõi, + pha riêng mỗi cụm lá (cụm lá không lay cùng nhịp). Unity ghi vào UV3 (x = độ lay, y = pha),
+    /// shader PawAI/Model đọc ra; gộp lô vẽ vẫn giữ.
+    /// </summary>
+    public static class WindBake
+    {
+        /// <summary>Độ lay 0..1 của 1 điểm (khung model: gốc ở chân, +Y lên) trong khung bao [min, max].</summary>
+        public static float Weight(Vector3 p, Vector3 min, Vector3 max, WindProfile prof)
+        {
+            if (!prof.Moves) return 0f;
+            float h = Math.Max(1e-4f, max.Y - Math.Min(0f, min.Y));
+            float y = Clamp01((p.Y - Math.Max(0f, min.Y)) / h);
+            float trunk = Clamp(prof.Trunk, 0f, 0.95f);
+            float up = Clamp01((y - trunk) / (1f - trunk));
+            up = (float)Math.Pow(up, 1.4);
+            // khoảng cách ngang tới trục đứng qua gốc, so với nửa bề ngang khung bao
+            float halfW = Math.Max(1e-4f, Math.Max(Math.Max(Math.Abs(min.X), Math.Abs(max.X)), Math.Max(Math.Abs(min.Z), Math.Abs(max.Z))));
+            float r = Clamp01((float)Math.Sqrt(p.X * p.X + p.Z * p.Z) / halfW);
+            float edge = Lerp(1f, 0.45f + 0.75f * r, Clamp01(prof.Edge));
+            return Clamp01(up * edge);
+        }
+
+        /// <summary>Pha lay 0..1 theo cụm (ô 0,35 m): các cụm lá lệch nhịp nhau.</summary>
+        public static float Phase(Vector3 p)
+        {
+            int x = (int)Math.Floor(p.X / 0.35f), y = (int)Math.Floor(p.Y / 0.35f), z = (int)Math.Floor(p.Z / 0.35f);
+            return Rand(x * 7 + z * 131, y, 917);
+        }
+
+        /// <summary>Độ lay + pha cho mọi đỉnh (UV3 của lưới). `min`/`max` = khung bao cả model (mọi lưới con, khung model).</summary>
+        public static Vector2[] Bake(IReadOnlyList<Vector3> positions, Vector3 min, Vector3 max, WindProfile prof)
+        {
+            var w = new Vector2[positions.Count];
+            for (int i = 0; i < w.Length; i++) w[i] = new Vector2(Weight(positions[i], min, max, prof), Phase(positions[i]));
+            return w;
+        }
+    }
+}

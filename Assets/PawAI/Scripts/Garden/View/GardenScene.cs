@@ -260,6 +260,7 @@ namespace PawAI.Garden.View
 
             // đời sống của bé (Phase 13): thời tiết, mong muốn, bé nói chuyện, lội vũng nước
             _life = GardenLife.Create(transform, s, () => Pet, _dayNight);
+            GardenAtmosphere.Create(transform, _scenery, _life != null ? _life.Weather : null, _dayNight, () => Pet);   // vườn sống động: gió, mây, nắng, mưa, bướm, lá rơi, bé bơi
             // tập tính vườn theo loài + bé tự khoe kỹ năng (Phase 20.5): mèo đuổi bướm, chim bay quanh cây, rắn phơi nắng, rồng bay lượn...
             _habits = GardenHabits.Create(transform, s, () => Pet, () => _life != null ? _life.Talk : null, _layout);
             if (_scenery != null) _habits.TreeSpots = () => _scenery.Trees;   // Phase 21: cây thật (chim đậu đúng cành)

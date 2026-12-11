@@ -51,6 +51,14 @@ namespace PawAI.Garden.View
         /// <summary>Gợn sóng quanh bé (PondBathView đặt khi bé ở dưới nước): xyz = chỗ, w = độ mạnh.</summary>
         public Vector4 Ripple { get; set; }
 
+        /// <summary>Hướng gió lúc này (mặt phẳng ngang, đơn vị) — lá rơi, bướm, mây trôi theo hướng này.</summary>
+        public Vector3 WindDirection { get; private set; } = new Vector3(0.8f, 0f, 0.6f);
+
+        /// <summary>Mây trên trời (GardenAtmosphere xoay chậm cho mây trôi).</summary>
+        public Transform Clouds { get; private set; }
+
+        private readonly WakeTrail _wake = new WakeTrail();
+
         public Func<Vector3?> PetFeet { get; set; }
 
         private readonly Dictionary<string, Vector3> _houseAnchors = new Dictionary<string, Vector3>();
@@ -141,6 +149,7 @@ namespace PawAI.Garden.View
             GameObject cloudGo = SceneryUnity.Spawn(clouds, sky, "Clouds", ShadowCastingMode.Off);
             if (cloudGo != null)
             {
+                s.Clouds = cloudGo.transform;
                 var r = cloudGo.GetComponent<MeshRenderer>();
                 r.sharedMaterials = new[] { SceneryUnity.CloudMat };
                 r.receiveShadows = false;
@@ -318,13 +327,23 @@ namespace PawAI.Garden.View
             float t = Time.time;
             var dir = new Vector3(Mathf.Cos(0.6f + Mathf.Sin(t * 0.03f) * 0.4f), 0f, Mathf.Sin(0.6f + Mathf.Sin(t * 0.03f) * 0.4f));
             Shader.SetGlobalVector("_PawAIWind", new Vector4(dir.x, 0f, dir.z, Wind));
+            WindDirection = dir;
             if (Terrain != null)
             {
                 NVec2 c = Terrain.Pond.Center;
                 Shader.SetGlobalVector("_PawAIWater", new Vector4(Terrain.WaterLevel, c.X, c.Y, Terrain.Pond.Radius0));
             }
             Shader.SetGlobalVector("_PawAIRipple", Ripple);
+            // vệt sóng loang sau lưng bé đang bơi (shader nước vẽ vòng sóng nhạt dần ở từng điểm)
+            _wake.Step(Time.deltaTime, new System.Numerics.Vector3(Ripple.x, Ripple.y, Ripple.z), Ripple.w);
+            for (int i = 0; i < WakeTrail.Count; i++)
+            {
+                System.Numerics.Vector4 w = _wake.Get(i);
+                Shader.SetGlobalVector(WakeIds[i], new Vector4(w.X, w.Y, w.Z, w.W));
+            }
         }
+
+        private static readonly string[] WakeIds = { "_PawAIWake0", "_PawAIWake1", "_PawAIWake2" };
 
         /// <summary>Khúc cỏ gần camera dùng bản dày, xa dùng bản thưa, rất xa thì tắt hẳn.</summary>
         private void UpdateGrass(bool force)

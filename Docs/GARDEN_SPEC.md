@@ -159,7 +159,10 @@ Muốn đổi **vẻ ngoài** của chúng: thay ảnh (§5).
 
 **Vật liệu đặc biệt của khuôn**: vật liệu tên `PawAI_Solid`, `PawAI_Foliage`, `PawAI_Grass`, `PawAI_Glow` được game **đổi sang vật liệu của vườn**
 (màu đỉnh, lá cắt alpha, lay theo gió, vân chi tiết, đèn sáng ban đêm). Dùng khi bạn sửa thẳng từ file khuôn (giữ màu đỉnh + UV): ví dụ đổi dáng cây
-khuôn nhưng vẫn lay gió. Model AI có texture riêng thì đặt tên vật liệu khác (không bắt đầu bằng `PawAI_`) — model đứng yên, không lay gió.
+khuôn nhưng vẫn lay gió. Model AI có texture riêng (tên vật liệu không bắt đầu bằng `PawAI_`) được đổi sang shader `PawAI/Model`: giữ texture,
+lay gió theo loại ô (cây lay thân + lá rung, bụi / hoa / lau sậy nghiêng, đá / nấm / rào / nhà đứng yên), bóng mây + ướt mưa như phần còn lại của vườn.
+Read/Write bật (tự bật bởi `GardenModelPostprocessor`) thì game nướng trọng số gió vào UV3 (gốc đứng yên, ngọn lay mượt hơn). Danh sách model còn cần gen:
+`Docs/GARDEN_MODELS_TODO.md`.
 
 Thả nguyên file khuôn `Tools/Blender/garden_templates/Tree_Oak.fbx` vào thư mục Models là cách thử nhanh đường ống: cây trông y như bản code.
 

@@ -104,7 +104,7 @@ namespace PawAI.Tools.GardenPreview
             pets.Add(new { pos = V(new Vector3(beach.X, terrain.HeightAt(beach), beach.Y)), yaw = 210f });
             pets.Add(new { pos = V(new Vector3(layout.PetSpawn.X, terrain.HeightAt(layout.PetSpawn), layout.PetSpawn.Y)), yaw = 180f });
 
-            foreach (TexData t in new[] { TextureGen.LeafAtlas(), TextureGen.GroundDetail(), TextureGen.SurfaceDetail(), TextureGen.Cloud() })
+            foreach (TexData t in new[] { TextureGen.LeafAtlas(), TextureGen.GroundDetail(), TextureGen.SurfaceDetail(), TextureGen.Cloud(), AtmosphereTextures.CloudShadow(), AtmosphereTextures.ButterflyAtlas(), AtmosphereTextures.DriftLeaf() })
                 WritePng(Path.Combine(outDir, t.Name + ".png"), t);
 
             // góc camera: giống GardenCamera (focus + 0,5 m, Euler(pitch, yaw, 0) × (0, 0, −dist)), góc nhìn dọc 40°, màn dọc 9:19,5

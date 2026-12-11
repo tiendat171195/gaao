@@ -51,6 +51,9 @@ namespace PawAI.Garden.View
         /// <summary>Độ mưa đang hiện 0..1 (đã chuyển mượt).</summary>
         public float Rain => _rain;
 
+        /// <summary>Độ ướt đang hiện 0..1 (vũng nước, đất ướt; khô dần sau mưa).</summary>
+        public float Wet => _wet;
+
         /// <summary>Vào màn đấu / săn quái: tắt mưa, cầu vồng, tiếng mưa. Ra lại thì trời đúng như hiện tại ngay.</summary>
         public bool Paused
         {
