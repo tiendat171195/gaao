@@ -1,6 +1,6 @@
 # Làm model PawAI bằng tool AI (Gen 2 + vườn)
 
-> **Roll out model theo phase** (Phase 1 Mèo + vườn, Phase 2 model skill, sau đó thêm kiểu / loài): danh sách model, prompt Gemini, mức Meshy + credit theo tháng: [`Docs/MODEL_GEN_PLAN.md`](MODEL_GEN_PLAN.md).
+> **Roll out model theo đợt** (Launch: Mèo Baby → Adult + 8 món vườn lõi; sau đó Ultimate, đồ vườn, model skill, thêm kiểu / loài): danh sách model, prompt Gemini, mức Meshy + credit theo tháng: [`Docs/MODEL_GEN_PLAN.md`](MODEL_GEN_PLAN.md).
 
 Cách chia việc:
 - **Bạn:** dùng AI tạo hình (ảnh mẫu → model 3D có màu → gắn xương tự động), rồi gửi file cho tôi.
