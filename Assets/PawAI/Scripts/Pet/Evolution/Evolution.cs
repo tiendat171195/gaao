@@ -382,7 +382,7 @@ namespace PawAI.Pet
 
             // DNA trượt dần về dạng đang nghiêng: từ ngày tuổi Teen, mỗi ngày 1 bước
             int day = (int)Math.Floor(age);
-            if (change == EvolutionChange.None && g.Stage >= EvolutionStage.Teen && day > g.DriftedDay && day >= (int)c.TeenAtDays)
+            if (c.DnaDriftOn && change == EvolutionChange.None && g.Stage >= EvolutionStage.Teen && day > g.DriftedDay && day >= (int)c.TeenAtDays)
             {
                 g.DriftedDay = day;
                 if (DriftDna(pet.Dna, Leaning(pet, c), day, c)) change = EvolutionChange.DnaDrifted;

@@ -323,6 +323,8 @@ Bé (Baby / Child) luôn dễ thương: đầu to hơn 30%, chân ngắn hơn, m
 - Dáng theo cách nuôi (`LifestyleRules`): ăn = 1 điểm/bữa, vận động = 1/lượt chơi hoặc 100 m đi dạo, tập = 1/buổi tập hoặc săn. Mức gần đây giảm một nửa sau 3 ngày. Mập = ăn nhiều hơn vận động + tập; săn chắc = tập nhiều (ngực nở hơn); cỡ thân 0,9 → 1,15 theo tổng cả đời, không bao giờ nhỏ lại.
 - Model ngoài cần xương tên chuẩn như mục 9 (body, waist, chest, neck, head, jaw, ear_l/r, leg_*, tail_n) + socket; gắn xương trong Blender vì auto-rig của Meshy chỉ cho người.
 
+- **Màu theo hệ (Dec 11):** model gốc để lông nhạt (kem), chỉ sừng / vệt / chóp đuôi có màu hệ. Khi vẽ, lông = màu DNA ngả về màu hệ 30% (Adult) hoặc 40% (Ultimate); phần có màu sẵn không bị tô. DNA trượt theo hệ (`DnaDriftOn`) tắt mặc định: màu lông, màu mắt, xương trong DNA không đổi.
+
 ## 12. Công cụ
 
 ```bash

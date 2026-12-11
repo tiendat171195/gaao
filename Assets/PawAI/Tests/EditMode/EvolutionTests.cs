@@ -214,6 +214,7 @@ namespace PawAI.Tests
         [Test]
         public void DnaDrifts_DailyTowardLeaningForm_FromTeen()
         {
+            _cfg.Evolution.DnaDriftOn = true;   // Phase 22 mặc định tắt; vẫn giữ logic khi bật
             PetData pet = _pets.Current;
             pet.Dna.FurHue = 40;
             pet.Growth.Training = V(200, 0, 0, 0);   // nghiêng Lửa (màu đích 3)
@@ -226,6 +227,16 @@ namespace PawAI.Tests
             int hue = pet.Dna.FurHue;
             Assert.IsTrue(hue > 40 && hue <= 52, "đi theo hướng gần hơn trên vòng màu (40 -> 64/0 -> 3): " + hue);
             Assert.DoesNotThrow(() => DnaCodec.Encode(pet.Dna), "DNA sau khi trượt vẫn hợp lệ");
+        }
+
+        [Test]
+        public void DnaStaysFixed_ByDefault()
+        {
+            PetData pet = _pets.Current;
+            pet.Dna.FurHue = 40;
+            pet.Growth.Training = V(200, 0, 0, 0);
+            LiveCaredFor(12);
+            Assert.AreEqual(40, pet.Dna.FurHue, "Phase 22: màu lông DNA không đổi theo hệ");
         }
 
         [Test]

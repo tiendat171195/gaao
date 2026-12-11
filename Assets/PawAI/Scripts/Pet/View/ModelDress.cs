@@ -51,7 +51,7 @@ namespace PawAI.Pet.View
                 return null;
             }
             bool formModel = file.EndsWith("_" + form, System.StringComparison.Ordinal) && form != AdultForm.None;
-            Paint(go, bp, formModel, form, b);
+            Paint(go, bp, formModel, stage, form, b);
             Shape(b, dna, body, parent, ModelCatalog.ExtraGirth(stage, fileStage));
             Head(b, parent);
             return b;
@@ -59,11 +59,15 @@ namespace PawAI.Pet.View
 
         // ------------------------------------------------------------------ màu
 
-        private static void Paint(GameObject go, SpeciesBlueprint bp, bool formModel, AdultForm form, SpeciesModel.Built b)
+        private static void Paint(GameObject go, SpeciesBlueprint bp, bool formModel, EvolutionStage stage, AdultForm form, SpeciesModel.Built b)
         {
             if (_skin == null) _skin = Shader.Find("PawAI/ModelSkin");
             if (_skin == null) return;
             Color fur = bp != null && PetColorUtil.TryHex(bp.Color(ColorSlot.Main), out Color c) ? c : Color.white;
+            // lông DNA ngả một phần về màu hệ (Adult 30%, Ultimate 40%) để mèo xanh lên Lửa vẫn hài hoà mà vẫn nhận ra màu gốc
+            float mix = ModelCatalog.ElementFurMix(stage, form);
+            if (mix > 0f && PetColorUtil.TryHex(BlueprintBuilder.GlowOf(form, "#FFFFFF"), out Color elem))
+                fur = Color.Lerp(fur, elem, mix);
             foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
             {
                 Material[] mats = r.sharedMaterials;
@@ -74,7 +78,7 @@ namespace PawAI.Pet.View
                     Texture tex = src == null ? null : src.HasProperty("_BaseMap") ? src.GetTexture("_BaseMap") : src.HasProperty("_MainTex") ? src.GetTexture("_MainTex") : null;
                     if (tex != null) m.SetTexture("_BaseMap", tex);
                     m.SetColor("_FurColor", fur);
-                    m.SetFloat("_TintAmount", formModel ? 0.35f : 1f);   // model đã có hệ: giữ màu hệ, chỉ ngả về màu lông DNA
+                    m.SetFloat("_TintAmount", 1f);   // model gốc lông nhạt: tô hết phần lông, phần có màu hệ (bão hoà) tự giữ
                     m.SetFloat("_GlowFromTex", formModel && (form == AdultForm.Fire || form == AdultForm.Light) ? 1.6f : 0f);
                     mats[i] = m;
                     b.Owned.Add(m);

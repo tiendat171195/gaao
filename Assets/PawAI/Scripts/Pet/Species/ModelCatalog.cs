@@ -98,5 +98,15 @@ namespace PawAI.Pet
                 }
             return list;
         }
-    }
+    
+        /// <summary>Model gốc để lông nhạt; khi vẽ, màu lông DNA ngả về màu hệ bao nhiêu (0 = giữ nguyên DNA).
+        /// Sừng, vệt than, chóp lửa... có màu sẵn trong texture nên không bị tô.</summary>
+        public static float ElementFurMix(EvolutionStage stage, AdultForm form)
+        {
+            if (form == AdultForm.None) return 0f;
+            if (stage == EvolutionStage.Ultimate) return 0.4f;
+            if (stage == EvolutionStage.Adult) return 0.3f;
+            return 0f;
+        }
+}
 }

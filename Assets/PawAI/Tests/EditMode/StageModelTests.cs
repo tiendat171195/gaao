@@ -122,5 +122,14 @@ namespace PawAI.Tests
             Assert.AreEqual(1.1f, g.Body.Size, 1e-6f);
             Assert.AreEqual(0.4f, g.Fat, 1e-6f);
         }
-    }
+    
+        [Test]
+        public void ElementFurMix_OnlyAdultAndUltimateWithForm()
+        {
+            Assert.AreEqual(0f, ModelCatalog.ElementFurMix(EvolutionStage.Teen, AdultForm.Fire));
+            Assert.AreEqual(0f, ModelCatalog.ElementFurMix(EvolutionStage.Adult, AdultForm.None));
+            Assert.AreEqual(0.3f, ModelCatalog.ElementFurMix(EvolutionStage.Adult, AdultForm.Fire), 1e-6f);
+            Assert.Greater(ModelCatalog.ElementFurMix(EvolutionStage.Ultimate, AdultForm.Fire), ModelCatalog.ElementFurMix(EvolutionStage.Adult, AdultForm.Fire));
+        }
+}
 }

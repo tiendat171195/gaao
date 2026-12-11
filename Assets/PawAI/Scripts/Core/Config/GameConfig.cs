@@ -242,6 +242,8 @@ namespace PawAI.Core
         public float UltimateScale = 1.08f;
 
         // ---- DNA trượt dần về dạng đang nghiêng (từ Teen, mỗi ngày 1 bước) ----
+        // Phase 22: tắt — DNA gốc (màu lông, màu mắt, xương) cố định; màu hệ chỉ được tô thêm khi vẽ model Adult/Ultimate.
+        public bool DnaDriftOn = false;
         public int DriftHueStep = 3;
     }
 
