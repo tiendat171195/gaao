@@ -632,7 +632,7 @@
 - Dáng đi theo tâm trạng (ủ rũ / tung tăng / lảo đảo, nghiêng khi rẽ), bụi chân khi phi và phanh gấp. Màn ăn dài hơn (`EatSeconds` 2,6 giây): bé nhìn theo đồ ăn đang kéo, nhai 2 miếng, vụn bay, ăn xong còn đói thì liếm mép, no thì ngồi híp mắt + tim.
 - Bóng: bé không ngậm bóng nữa mà lấy chân trước khều cho bóng lăn về chỗ bạn ném; tự chơi thì rình lắc mông rồi vồ, khều 3 nhịp. Trò tự chơi lúc vui (mèo, chó, cáo): phi vòng vòng, lăn cỏ, đuổi đuôi rồi chóng mặt, vồ lá (mèo). Buồn / mệt thì không nghịch (`HabitConfig.PlayMinMood / PlayMinEnergy`).
 - Code: `Pet/Motion/PetEmote.cs` (cử chỉ + `BodyMood`), `CreatureMotion` / `QuadMotion` (diễn cử chỉ), `Pet/View/EmoteMotion.cs` + `Gen1PetAvatar` (model Gen 1), `Garden/PetNeedSignals.cs` (luật báo nhu cầu, C# thuần), `Pet/View/PetNeedFx.cs` (bong bóng, nước mắt, mùi, dấu chân, vụn), `Garden/View/PetController.Needs.cs`, `ToyViews.cs` (vờn bóng), `HabitService` + `GardenHabits` (4 trò mới), `SoundSynth` (Rumble, Sigh, Scratch). Ảnh xem trước: `--motion <thư mục> needs`.
-- Test: 721 test logic qua; compile check Editor / Android + thông báo / Android + AI / iOS + AI / bản phát hành + NetStandard qua.
+- Test: 722 test logic qua; compile check Editor / Android + thông báo / Android + AI / iOS + AI / bản phát hành + NetStandard qua.
 - Chưa chạy thử trong Unity thật: nhịp khều bóng (khoảng cách 0,42 m sau bóng, lực 1,2–2,3 m/s) và độ to bong bóng cần chỉnh khi thấy trên điện thoại.
 
 ## Quyết định đã chốt

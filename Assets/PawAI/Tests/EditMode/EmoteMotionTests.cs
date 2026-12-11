@@ -92,7 +92,7 @@ namespace PawAI.Tests
         {
             CreatureMotion cm = Make();
             Run(cm, 1f);
-            int paw = cm.Rig[SpeciesBones.Foot(SpeciesBones.LegBR)];
+            int paw = cm.Rig[SpeciesBones.Foot(SpeciesBones.LegBL)];
             float rest = cm.Rig.WorldPos[paw].Y;
             cm.PlayEmote(PetEmote.Scratch);
             float top = rest;
@@ -102,6 +102,29 @@ namespace PawAI.Tests
                 top = Math.Max(top, cm.Rig.WorldPos[paw].Y);
             }
             Assert.Greater(top - rest, 0.03f, "gãi thì chân sau nhấc lên");
+        }
+
+        [Test]
+        public void PawBat_LiftsAFrontPaw_AlternatingSides()
+        {
+            CreatureMotion cm = Make();
+            Run(cm, 1f);
+            int fl = cm.Rig[SpeciesBones.Foot(SpeciesBones.LegFL)], fr = cm.Rig[SpeciesBones.Foot(SpeciesBones.LegFR)];
+            float restL = cm.Rig.WorldPos[fl].Y, restR = cm.Rig.WorldPos[fr].Y;
+            float upL = 0f, upR = 0f;
+            for (int k = 0; k < 2; k++)
+            {
+                cm.PlayEmote(PetEmote.PawBat);
+                for (float t = 0f; t < PetEmotes.Seconds(PetEmote.PawBat) + 0.1f; t += Dt)
+                {
+                    cm.Update(Dt);
+                    upL = Math.Max(upL, cm.Rig.WorldPos[fl].Y - restL);
+                    upR = Math.Max(upR, cm.Rig.WorldPos[fr].Y - restR);
+                }
+            }
+            Assert.Greater(upL, 0.03f, "khều bằng chân trái");
+            Assert.Greater(upR, 0.03f, "lần sau đổi chân phải");
+            Assert.IsFalse(PetEmotes.HoldsStill(PetEmote.PawBat), "khều bóng không bắt bé ngồi");
         }
 
         [Test]
