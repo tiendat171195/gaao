@@ -9,8 +9,12 @@ Phase 1 = bản release đầu, làm nét những phần chính (Dat chốt 11/1
 
 - **Cảnh đầu tiên:** người chơi mới vào game thấy quả trứng trong ổ rơm, chạm cho trứng nở ra Mèo Baby (Dat chốt 11/12/2026).
 
-Chia công cụ: **Meshy** cho thứ cần đẹp, chi tiết, ở gần camera (mèo, trứng, trùm, nhà ngủ); **Hunyuan3D 2.1** (miễn phí trên Hugging Face) cho món đơn giản
-(cây, bụi, đá, quả, quái nhỏ); còn lại giữ **bản dựng bằng code**. Món Hunyuan làm 2–3 lần vẫn xấu thì chuyển sang Meshy (credit ghi sẵn trong bảng).
+**Đổi công cụ (Dat chốt 11/12/2026, tối):** làm **cả 17 model "cần đẹp" (12 dạng Mèo, trứng, nhà ngủ, 3 trùm) bằng Hunyuan 3D Global**
+(https://hy3d.tencent.ai) thay vì mua Meshy Pro. Dat thử `Cat_Teen` thấy ổn. Meshy chỉ còn là dự phòng (cột credit giữ nguyên để tham khảo).
+Cách làm trên trang Global ở mục 9.1.
+
+Chia công cụ: **Hunyuan 3D Global** cho thứ cần đẹp, chi tiết, ở gần camera (mèo, trứng, trùm, nhà ngủ); **Hunyuan3D 2.1** (Global hoặc Hugging Face) cho món đơn giản
+(cây, bụi, đá, quả, quái nhỏ); còn lại giữ **bản dựng bằng code**. Món làm 2–3 lần vẫn xấu thì chuyển sang Meshy (credit ghi sẵn trong bảng).
 
 Nguồn: `Docs/GDD.md` (G15, G21b), `Docs/SPECIES_SPEC.md` mục 13, `Docs/GARDEN_SPEC.md`, `Docs/MODEL_SPEC.md`, code `ModelCatalog`, `SceneryCatalog`,
 `PropCatalog`, `GardenBuilder`, `ArenaBuilder`, `MonsterView`, `Hunt`, `FormSkills`, `SkillFx`, `SpeciesArmor`.
@@ -35,12 +39,12 @@ Nguồn: `Docs/GDD.md` (G15, G21b), `Docs/SPECIES_SPEC.md` mục 13, `Docs/GARDE
 
 | Nhóm | Công cụ | Số model | Credit gốc | Có dự phòng gen lại |
 |---|---|---|---|---|
-| Mèo Baby, Teen, 5 Adult | Meshy | 7 | 245 | ~490 |
-| Trứng (cảnh mở đầu game) | Meshy | 1 | 30 | ~60 |
-| Nhà ngủ | Meshy | 1 | 30 | ~40 |
-| 3 trùm (1 / chapter) | Meshy | 3 | 105 | ~210 |
-| 5 Ultimate (cần trước D15 của người chơi đầu) | Meshy | 5 | 175 | ~350 |
-| **Cộng Meshy** | | **17** | **585** | **~1.150** |
+| Mèo Baby, Teen, 5 Adult | Hunyuan Global (Meshy dự phòng) | 7 | 245 | ~490 |
+| Trứng (cảnh mở đầu game) | Hunyuan Global (Meshy dự phòng) | 1 | 30 | ~60 |
+| Nhà ngủ | Hunyuan Global (Meshy dự phòng) | 1 | 30 | ~40 |
+| 3 trùm (1 / chapter) | Hunyuan Global (Meshy dự phòng) | 3 | 105 | ~210 |
+| 5 Ultimate (cần trước D15 của người chơi đầu) | Hunyuan Global (Meshy dự phòng) | 5 | 175 | ~350 |
+| **Cộng nhóm cần đẹp** (credit = nếu làm bằng Meshy) | | **17** | **585** | **~1.150** |
 | Vườn: nơi ăn, cây, bụi, đá, ao, vườn rau, ổ rơm đặt trứng | Hunyuan3D 2.1 | 14 | 0 | 0 |
 | Săn quái: 4 quái nhỏ + 2 món cảnh bãi săn | Hunyuan3D 2.1 | 6 | 0 | 0 |
 | **Cộng Hunyuan** | | **20** | **0** | 0 (chỉ tốn lượt GPU miễn phí) |
@@ -158,30 +162,30 @@ front three-quarter view, plain white background, soft even lighting, no baked l
 
 ---
 
-## 4. Phase 1 — danh sách Meshy (17 model, 585 credit)
+## 4. Phase 1 — danh sách cần đẹp (17 model): Hunyuan 3D Global, Meshy dự phòng (585 credit)
 
 Làm theo thứ tự bảng: `Cat_Teen` trước để thử cả đường ống (rig, shader lông kem, glow), rồi trứng và Baby (đủ cảnh mở đầu game), 5 Adult, nhà ngủ,
 3 trùm, cuối cùng 5 Ultimate. Thú: prompt khung "Thú (Mèo)"; trùm: prompt khung "Quái săn + trùm"; trứng, nhà ngủ: prompt khung "Đồ vật".
 
 | # | Model | Tên file | Công cụ | Credit | Tam giác | Phần riêng prompt |
 |---|---|---|---|---|---|---|
-| 1 | Mèo Teen | `Cat_Teen` | Meshy 7.x + tex | 35 | ≤ 15.000 | `teen stage, growing body, medium legs, small horn buds starting to show, slightly lankier than a kitten` |
-| 2 | Trứng mèo (cảnh mở đầu game) | `Prop_Egg` | Meshy 6 + tex | 30 | ≤ 3.000 | `a large cute pet egg, smooth glossy pale cream shell, soft round light-grey speckles, slightly pointed top, standing upright, no cracks, no stand` |
-| 3 | Mèo Baby (+ Child) | `Cat_Baby` | Meshy 7.x + tex | 35 | ≤ 15.000 | `baby stage, very big round head, tiny round body, short stubby legs, no horns, extra fluffy, kitten` |
-| 4 | Mèo Hỏa Ngục (Adult Lửa) | `Cat_Adult_Fire` | Meshy 7.x + tex | 35 | ≤ 15.000 | `FIRE element adult, balanced body, long legs, two curved black horns with glowing orange tips, glowing ember stripes along the back, ember-orange tail tip` |
-| 5 | Mèo Thủy Nguyệt | `Cat_Adult_Water` | Meshy 7.x + tex | 35 | ≤ 15.000 | `WATER element adult, low long otter-like body, fin-shaped ears, fin tail, short sleek glossy fur, glowing blue spots on the back` |
-| 6 | Mèo Thánh Quang | `Cat_Adult_Light` | Meshy 7.x + tex | 35 | ≤ 15.000 | `LIGHT element adult, tall elegant slim legs, very fluffy fur, one golden glowing horn on the forehead, golden glowing fur tips on ears and tail` |
-| 7 | Mèo Thiết Trảo | `Cat_Adult_Steel` | Meshy 7.x + tex | 35 | ≤ 15.000 | `STEEL element adult, stocky sturdy body, thick legs, silver armor plates fitted on the back and shoulders, two short metal horns, round ears` |
-| 8 | Mèo Dạ Ảnh | `Cat_Adult_Shadow` | Meshy 7.x + tex | 35 | ≤ 15.000 | `SHADOW element adult, slender long body, glowing purple stripes on the back, three long dark horns, glowing red eyes` |
-| 9 | Nhà ngủ của bé (ô ổ ngủ) | `Zone_Bed` | Meshy 6 + tex | 30 | ≤ 4.000 | `a cozy wooden pet house for a cat, open front with a wide round doorway, a big soft round cushion inside clearly visible and low to the ground, small tiled roof, about 2.5 meters wide, seen from the front` |
-| 10 | Trùm chapter 1: Vua Chất Nhờn | `Mon_KingSlime` | Meshy 7.x + tex | 35 | ≤ 8.000 | `a big king slime boss wearing a small golden crown, glossy round jelly body, big eyes, wide grin` |
-| 11 | Trùm chapter 2: Chúa Nấm | `Mon_MushroomKing` | Meshy 7.x + tex | 35 | ≤ 8.000 | `a giant mushroom king boss, huge purple cap with glowing spots, thick stem body with two short arms, a ring of tiny mushrooms like a crown, angry eyes` |
-| 12 | Trùm chapter 3: Người Đá Sương | `Mon_StoneGolem` | Meshy 7.x + tex | 35 | ≤ 8.000 | `a giant misty pale stone golem boss, massive arms held apart from the body, moss and small crystals on the shoulders, glowing teal eyes and runes` |
-| 13 | Mèo Hỏa Ngục tối thượng | `Cat_Ultimate_Fire` | Meshy 7.x + tex | 35 | ≤ 15.000 | `ultimate FIRE form, majestic and larger, long legs, a short flame-shaped mane attached around the neck, two large curved black horns with glowing tips, glowing ember stripes, flame-shaped tail tip attached to the tail` |
-| 14 | Mèo Thủy Nguyệt tối thượng | `Cat_Ultimate_Water` | Meshy 7.x + tex | 35 | ≤ 15.000 | `ultimate WATER form, majestic, long otter-like body, large fin ears, flowing fin tail, a crescent-moon crest attached on the forehead, glowing blue spots` |
-| 15 | Mèo Thánh Quang tối thượng | `Cat_Ultimate_Light` | Meshy 7.x + tex | 35 | ≤ 15.000 | `ultimate LIGHT form, tall and regal, very fluffy fur, one long golden glowing horn, small feathered golden wings folded against the back, golden fur tips` |
-| 16 | Mèo Thiết Trảo tối thượng | `Cat_Ultimate_Steel` | Meshy 7.x + tex | 35 | ≤ 15.000 | `ultimate STEEL form, heavy and sturdy, full silver armor plates fitted on back, shoulders and legs, metal helmet plate on the forehead, two thick metal horns, round ears` |
-| 17 | Mèo Dạ Ảnh tối thượng | `Cat_Ultimate_Shadow` | Meshy 7.x + tex | 35 | ≤ 15.000 | `ultimate SHADOW form, slender and elegant, three long dark horns with glowing purple tips, glowing purple stripes, wispy dark fur tufts on the shoulders attached to the body, glowing red eyes` |
+| 1 | Mèo Teen | `Cat_Teen` | Hunyuan Global | 35 | ≤ 15.000 | `teen stage, growing body, medium legs, small horn buds starting to show, slightly lankier than a kitten` |
+| 2 | Trứng mèo (cảnh mở đầu game) | `Prop_Egg` | Hunyuan Global | 30 | ≤ 3.000 | `a large cute pet egg, smooth glossy pale cream shell, soft round light-grey speckles, slightly pointed top, standing upright, no cracks, no stand` |
+| 3 | Mèo Baby (+ Child) | `Cat_Baby` | Hunyuan Global | 35 | ≤ 15.000 | `baby stage, very big round head, tiny round body, short stubby legs, no horns, extra fluffy, kitten` |
+| 4 | Mèo Hỏa Ngục (Adult Lửa) | `Cat_Adult_Fire` | Hunyuan Global | 35 | ≤ 15.000 | `FIRE element adult, balanced body, long legs, two curved black horns with glowing orange tips, glowing ember stripes along the back, ember-orange tail tip` |
+| 5 | Mèo Thủy Nguyệt | `Cat_Adult_Water` | Hunyuan Global | 35 | ≤ 15.000 | `WATER element adult, low long otter-like body, fin-shaped ears, fin tail, short sleek glossy fur, glowing blue spots on the back` |
+| 6 | Mèo Thánh Quang | `Cat_Adult_Light` | Hunyuan Global | 35 | ≤ 15.000 | `LIGHT element adult, tall elegant slim legs, very fluffy fur, one golden glowing horn on the forehead, golden glowing fur tips on ears and tail` |
+| 7 | Mèo Thiết Trảo | `Cat_Adult_Steel` | Hunyuan Global | 35 | ≤ 15.000 | `STEEL element adult, stocky sturdy body, thick legs, silver armor plates fitted on the back and shoulders, two short metal horns, round ears` |
+| 8 | Mèo Dạ Ảnh | `Cat_Adult_Shadow` | Hunyuan Global | 35 | ≤ 15.000 | `SHADOW element adult, slender long body, glowing purple stripes on the back, three long dark horns, glowing red eyes` |
+| 9 | Nhà ngủ của bé (ô ổ ngủ) | `Zone_Bed` | Hunyuan Global | 30 | ≤ 4.000 | `a cozy wooden pet house for a cat, open front with a wide round doorway, a big soft round cushion inside clearly visible and low to the ground, small tiled roof, about 2.5 meters wide, seen from the front` |
+| 10 | Trùm chapter 1: Vua Chất Nhờn | `Mon_KingSlime` | Hunyuan Global | 35 | ≤ 8.000 | `a big king slime boss wearing a small golden crown, glossy round jelly body, big eyes, wide grin` |
+| 11 | Trùm chapter 2: Chúa Nấm | `Mon_MushroomKing` | Hunyuan Global | 35 | ≤ 8.000 | `a giant mushroom king boss, huge purple cap with glowing spots, thick stem body with two short arms, a ring of tiny mushrooms like a crown, angry eyes` |
+| 12 | Trùm chapter 3: Người Đá Sương | `Mon_StoneGolem` | Hunyuan Global | 35 | ≤ 8.000 | `a giant misty pale stone golem boss, massive arms held apart from the body, moss and small crystals on the shoulders, glowing teal eyes and runes` |
+| 13 | Mèo Hỏa Ngục tối thượng | `Cat_Ultimate_Fire` | Hunyuan Global | 35 | ≤ 15.000 | `ultimate FIRE form, majestic and larger, long legs, a short flame-shaped mane attached around the neck, two large curved black horns with glowing tips, glowing ember stripes, flame-shaped tail tip attached to the tail` |
+| 14 | Mèo Thủy Nguyệt tối thượng | `Cat_Ultimate_Water` | Hunyuan Global | 35 | ≤ 15.000 | `ultimate WATER form, majestic, long otter-like body, large fin ears, flowing fin tail, a crescent-moon crest attached on the forehead, glowing blue spots` |
+| 15 | Mèo Thánh Quang tối thượng | `Cat_Ultimate_Light` | Hunyuan Global | 35 | ≤ 15.000 | `ultimate LIGHT form, tall and regal, very fluffy fur, one long golden glowing horn, small feathered golden wings folded against the back, golden fur tips` |
+| 16 | Mèo Thiết Trảo tối thượng | `Cat_Ultimate_Steel` | Hunyuan Global | 35 | ≤ 15.000 | `ultimate STEEL form, heavy and sturdy, full silver armor plates fitted on back, shoulders and legs, metal helmet plate on the forehead, two thick metal horns, round ears` |
+| 17 | Mèo Dạ Ảnh tối thượng | `Cat_Ultimate_Shadow` | Hunyuan Global | 35 | ≤ 15.000 | `ultimate SHADOW form, slender and elegant, three long dark horns with glowing purple tips, glowing purple stripes, wispy dark fur tufts on the shoulders attached to the body, glowing red eyes` |
 
 - `Cat_Teen` đã dựng trên web ở gói Free nên là CC BY 4.0 (dùng thương mại được, phải ghi công Meshy): dùng để thử, bản phát hành dựng lại trên Pro (35).
 - Trùm giữ màu riêng, không bị tô theo chapter. Tay, mũ nấm mình tách phần trong Blender để code cho đập đất, phồng mũ (mục 6).
@@ -298,6 +302,20 @@ Trang chính thức của Tencent: https://huggingface.co/spaces/tencent/Hunyuan
    `Assets/PawAI/Resources/Garden/Models/` (ô cảnh vật), `.../Garden/Props/` (đồ vật, trứng), `.../Battle/Monsters/` (quái), rồi gửi ảnh trong game.
 7. **Hàng chờ đầy hoặc hết lượt:** thử lại giờ khác hoặc hôm sau; dùng **Gen Shape** cho món không cần texture; hoặc web chính thức
    https://3d.hunyuan.tencent.com (mình chưa kiểm điều khoản và lượt miễn phí của trang này); hoặc gói PRO của Hugging Face (40 phút GPU / ngày).
+
+### 9.1. Hunyuan 3D Global (hy3d.tencent.ai) — đường chính từ 11/12/2026
+
+Cài đặt Dat dùng khi thử `Cat_Teen` (11/12/2026):
+
+1. Image to 3D với ảnh Gemini (prompt khung mục 3), hình học **1M**.
+2. **Retopology: Medium, Quads** (lưới sạch; công cụ Blender tự chia tam giác).
+3. **Texture Painting** (texture vẽ lên lưới đã retopo), tải **GLB**, đặt tên đúng cột "Tên file", gửi qua chat hoặc đẩy vào `Art/Raw/`.
+4. Mèo: mình chạy `Tools/Blender/meshy_rig.py --stage <Giai đoạn>` (giảm còn ~14.000 tam giác, gắn xương 4 chân, socket) — công cụ đọc GLB bất kỳ,
+   không riêng Meshy. Trứng, nhà ngủ: bộ nạp `Garden/Props`. Trùm: chờ bộ nạp quái `Battle/Monsters` (mục 6, việc code số 1; chưa có trong code ngày 11/12).
+5. Trang không có ô nào ở mục 9 (Octree, Target Face Number…) thì để mặc định: công cụ Blender tự giảm.
+
+**Watermark:** điều khoản trang Global ghi Tencent có thể gắn dấu AI vào nội dung tạo ra, có thể nhìn thấy được. Mỗi GLB đầu tiên của một loại
+(cảnh vật, mèo) được soi texture + lưới trước khi nhập tiếp; thấy dấu thì ghi ở đây và tính cách xoá / làm lại.
 
 **Giấy phép (Tencent Hunyuan 3D 2.1 Community License):** không áp dụng ở **EU, Anh, Hàn Quốc**; sản phẩm có **trên 1 triệu người dùng / tháng**
 phải xin giấy phép riêng của Tencent; Tencent không đòi quyền với model bạn tạo ra. **Dat chốt (11/12/2026): không phát hành ở EU, Anh,
