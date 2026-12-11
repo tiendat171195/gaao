@@ -1,0 +1,612 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+
+namespace PawAI.Pet
+{
+    /// <summary>Trạng thái LLM trên máy: chưa có model / đang nạp / sẵn sàng / lỗi / tắt.</summary>
+    public enum LocalLlmState { Missing = 0, Loading = 1, Ready = 2, Failed = 3, Off = 4 }
+
+    /// <summary>1 lần nhờ LLM trên máy viết chữ (lời nhắc hệ thống cố định nằm ở bộ chạy, để model giữ sẵn trong bộ nhớ đệm).</summary>
+    public sealed class LlmCall
+    {
+        public string User;
+
+        /// <summary>Ngữ pháp GBNF của llama.cpp ép model nhỏ trả đúng khuôn (null = viết tự do).</summary>
+        public string Grammar;
+
+        public int MaxTokens = 160;
+        public float Temperature = 0.7f;
+    }
+
+    /// <summary>
+    /// LLM nhỏ chạy ngay trên điện thoại (Phase 14.3). Bộ chạy thật dùng plugin LLMUnity (llama.cpp), nằm ở assembly
+    /// PawAI.Mind.Llama, chỉ biên dịch khi có define PAWAI_LLM (cài plugin rồi mới bật), tự đăng ký qua <see cref="LocalLlmRegistry"/>.
+    /// Mọi callback chạy trên luồng chính.
+    /// </summary>
+    public interface ILocalLlm
+    {
+        LocalLlmState State { get; }
+        string Error { get; }
+
+        /// <summary>Nạp model (file .gguf đã có trên máy). Đang nạp / đã nạp thì thôi.</summary>
+        void Load(string modelPath, string systemPrompt);
+
+        /// <summary>Viết chữ. `done(null)` nếu lỗi / bị hủy / chưa sẵn sàng.</summary>
+        void Generate(LlmCall call, Action<string> done);
+
+        /// <summary>Hủy lần viết đang chạy.</summary>
+        void Cancel();
+
+        /// <summary>Giải phóng model khỏi bộ nhớ.</summary>
+        void Unload();
+    }
+
+    /// <summary>Bộ chạy LLM trên máy tự đăng ký vào đây (null = chưa cài plugin → bé dùng bộ não cục bộ).</summary>
+    public static class LocalLlmRegistry
+    {
+        public static Func<ILocalLlm> Factory { get; set; }
+
+        public static ILocalLlm Create() => Factory?.Invoke();
+    }
+
+    /// <summary>1 model tải về được (file GGUF).</summary>
+    public sealed class LocalModelInfo
+    {
+        public string Id;
+        public string Name;
+        public string File;
+        public string Url;
+
+        /// <summary>Cỡ ước lượng (chỉ để hiện trước khi tải; cỡ thật lấy từ máy chủ lúc tải).</summary>
+        public long ApproxBytes;
+
+        /// <summary>Máy có ít RAM hơn bấy nhiêu MB thì không nên bật (chậm, dễ bị tắt app).</summary>
+        public int MinRamMb;
+
+        /// <summary>Đường link xem giấy phép (kiểm tra trước khi phát hành).</summary>
+        public string License;
+
+        /// <summary>Đường link đã kiểm tra (lấy từ danh sách model có sẵn của LLMUnity) hay chưa.</summary>
+        public bool Verified;
+    }
+
+    /// <summary>Danh mục model nhỏ cho điện thoại. Model mặc định = model nhỏ nhất trong danh sách "Tiny" của LLMUnity v3.0.3.</summary>
+    public static class LocalModels
+    {
+        public static readonly LocalModelInfo[] Catalog =
+        {
+            new LocalModelInfo
+            {
+                Id = "qwen3.5-0.8b", Name = "Qwen 3.5 0.8B", File = "Qwen3.5-0.8B-Q4_K_M.gguf",
+                Url = "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf",
+                ApproxBytes = 550L * 1024 * 1024, MinRamMb = 3500, License = "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF", Verified = true,
+            },
+            new LocalModelInfo
+            {
+                Id = "qwen2.5-0.5b", Name = "Qwen 2.5 0.5B (nhẹ hơn)", File = "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+                Url = "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf",
+                ApproxBytes = 400L * 1024 * 1024, MinRamMb = 3000, License = "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF", Verified = false,
+            },
+        };
+
+        public static LocalModelInfo Default => Catalog[0];
+
+        public static LocalModelInfo Find(string id)
+        {
+            foreach (LocalModelInfo m in Catalog)
+                if (m.Id == id) return m;
+            return Default;
+        }
+
+        /// <summary>4 byte đầu của file GGUF là "GGUF" (kiểm tra file tải về không phải trang lỗi / file hỏng).</summary>
+        public static bool LooksLikeGguf(byte[] head) => head != null && head.Length >= 4 && head[0] == 'G' && head[1] == 'G' && head[2] == 'U' && head[3] == 'F';
+
+        /// <summary>"550 MB", "1,2 GB".</summary>
+        public static string Size(long bytes)
+        {
+            double mb = bytes / (1024.0 * 1024.0);
+            return mb >= 1000 ? (mb / 1024.0).ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',') + " GB"
+                              : Math.Round(mb).ToString(CultureInfo.InvariantCulture) + " MB";
+        }
+    }
+
+    /// <summary>
+    /// Lời nhắc tiếng Việt + ngữ pháp GBNF cho LLM nhỏ trên máy, và cách đọc câu trả lời (C# thuần, test được).
+    /// Model nhỏ (dưới 1 tỉ tham số) làm tốt việc ngắn, rõ khuôn: mỗi lần chỉ nhờ 1 việc nhỏ, ép khuôn bằng ngữ pháp,
+    /// rồi lọc kỹ (bỏ câu tiếng Anh, câu lộ "AI", câu quá dài) — câu nào hỏng thì bé dùng câu mẫu.
+    /// </summary>
+    public static class MindPrompts
+    {
+        /// <summary>Lời nhắc hệ thống (cố định: model giữ sẵn trong bộ nhớ đệm, mỗi lần nhờ chỉ tính thêm phần mới).</summary>
+        public const string System =
+            "Bạn là bộ não của một chú thú cưng ảo dễ thương trong trò chơi PawAI. Luôn viết tiếng Việt có dấu, câu ngắn, " +
+            "vui vẻ, ấm áp, hợp với trẻ em. Bé xưng bằng tên của mình hoặc \"mình\", gọi người chơi là \"bạn\". " +
+            "Không nói về đời thực, không nhắc tới AI, máy tính hay trò chơi, không dùng tiếng Anh, không dùng biểu tượng cảm xúc. " +
+            "Chỉ kể những việc có trong hồ sơ, không bịa thêm.";
+
+        private static readonly string[] CueNames =
+        {
+            "lúc rảnh rỗi trong vườn", "khi được bạn chạm vào", "khi vừa được ăn", "khi vừa được tắm", "khi đang chơi đồ chơi",
+            "khi chạy ra chào bạn", "khi bạn làm đúng điều bé mong", "khi trời mưa", "lúc buổi tối", "lúc sáng sớm",
+            "khi bạn vừa nấu món ăn", "khi tặng quà cho bạn", "khi vừa làm trò", "khi vừa thắng trận", "khi vừa thua trận",
+        };
+
+        private static readonly string[] BondNames = { "Mới quen", "Quen thuộc", "Thân thiết", "Gắn bó", "Thương lắm", "Tri kỷ" };
+
+        /// <summary>Số câu tối đa mỗi lần nhờ nghĩ câu nói (model nhỏ viết danh sách dài dễ lạc đề).</summary>
+        public const int ThoughtsPerCall = 8;
+
+        /// <summary>Hồ sơ bé (đầu mọi lời nhắc).</summary>
+        public static string PetCard(MindPet p)
+        {
+            var sb = new StringBuilder();
+            sb.Append("HỒ SƠ BÉ\nTên: ").Append(p.Name).Append('\n');
+            sb.Append("Tính cách: ").Append(PersonalityNames.Of((Personality)Math.Max(0, Math.Min(7, p.Personality)))).Append('\n');
+            var brain = new BrainData { Traits = p.Traits != null ? new List<float>(p.Traits) : new List<float>() };
+            BrainRules.Fix(brain);
+            sb.Append("Tính nết: ").Append(BrainRules.Describe(brain, 4)).Append('\n');
+            sb.Append("Tuổi: ").Append(p.AgeDays.ToString("0", CultureInfo.InvariantCulture)).Append(" ngày · Thân với bạn: ")
+              .Append(BondNames[Math.Max(0, Math.Min(BondNames.Length - 1, p.BondLevel))]).Append('\n');
+            if (!string.IsNullOrEmpty(p.Summary)) sb.Append("Bé tự giới thiệu: ").Append(p.Summary).Append('\n');
+            if (p.Likes != null && p.Likes.Count > 0) sb.Append("Bé thích: ").Append(string.Join(", ", p.Likes)).Append('\n');
+            if (p.Habits != null && p.Habits.Count > 0) sb.Append("Bé để ý thấy: ").Append(string.Join("; ", p.Habits)).Append('\n');
+            if (p.Memories != null && p.Memories.Count > 0)
+            {
+                int from = Math.Max(0, p.Memories.Count - 6);   // lời nhắc ngắn: model nhỏ đọc nhanh hơn
+                sb.Append("Bé nhớ: ").Append(string.Join("; ", p.Memories.GetRange(from, p.Memories.Count - from))).Append('\n');
+            }
+            return sb.ToString();
+        }
+
+        // ---- nhật ký ----
+
+        public static LlmCall Diary(MindRequest r) => new LlmCall
+        {
+            User = PetCard(r.Pet) + "\nHÔM NAY (" + (r.DayTitle ?? r.Day) + (string.IsNullOrEmpty(r.Weather) ? "" : ", trời " + r.Weather.ToLowerInvariant()) +
+                   "):\n" + r.DayFacts + "\n\nViết lại trang nhật ký hôm nay của " + r.Pet.Name + " thành 3 đến 5 câu ngắn, bằng giọng của " + r.Pet.Name +
+                   ", đúng tính nết trong hồ sơ, chỉ kể những việc trên.",
+            Grammar = "root ::= [^\\n]+",
+            MaxTokens = 180,
+            Temperature = 0.7f,
+        };
+
+        // ---- tự giới thiệu + điều muốn nhớ ----
+
+        public static LlmCall Self(MindRequest r, string diary) => new LlmCall
+        {
+            User = PetCard(r.Pet) + "\nNHẬT KÝ HÔM NAY: " + (diary ?? r.DayFacts) + "\n\nViết 1 câu " + r.Pet.Name +
+                   " tự giới thiệu mình (dưới 30 chữ, có tính nết và điều bé thích), rồi 2 điều " + r.Pet.Name +
+                   " muốn nhớ về hôm nay hoặc về bạn (mỗi điều dưới 15 chữ).",
+            Grammar = "root ::= \"Tự giới thiệu: \" line \"\\nNhớ: \" line \"\\nNhớ: \" line\nline ::= [^\\n]+",
+            MaxTokens = 120,
+            Temperature = 0.6f,
+        };
+
+        /// <summary>Đọc "Tự giới thiệu: ...\nNhớ: ...\nNhớ: ...".</summary>
+        public static void ParseSelf(string text, string name, out string summary, List<string> memories)
+        {
+            summary = null;
+            if (string.IsNullOrEmpty(text)) return;
+            foreach (string raw in text.Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.StartsWith("Tự giới thiệu:", StringComparison.OrdinalIgnoreCase))
+                {
+                    string s = Line(line.Substring("Tự giới thiệu:".Length), name, BrainRules.MaxSummaryChars);
+                    if (s != null) summary = s;
+                }
+                else if (line.StartsWith("Nhớ:", StringComparison.OrdinalIgnoreCase))
+                {
+                    string m = Line(line.Substring("Nhớ:".Length), name, BrainRules.MaxMemoryChars);
+                    if (m != null && memories.Count < MindRules.MaxNewMemories) memories.Add(m);
+                }
+            }
+        }
+
+        // ---- câu nói nghĩ sẵn ----
+
+        public static LlmCall Thoughts(MindPet pet, IList<int> cues, string weather)
+        {
+            var sb = new StringBuilder(PetCard(pet));
+            if (!string.IsNullOrEmpty(weather)) sb.Append("Trời hôm nay: ").Append(weather.ToLowerInvariant()).Append('\n');
+            sb.Append("\nViết câu ").Append(pet.Name).Append(" nói (mỗi câu dưới 10 chữ, khác nhau, đúng tính nết) cho từng lúc:\n");
+            for (int i = 0; i < cues.Count; i++) sb.Append(i + 1).Append(". ").Append(CueName(cues[i])).Append('\n');
+            var g = new StringBuilder("root ::= ");
+            for (int i = 0; i < cues.Count; i++) g.Append(i == 0 ? "" : " \"\\n\" ").Append('"').Append(i + 1).Append(". \" line");
+            g.Append("\nline ::= [^\\n]+");
+            return new LlmCall { User = sb.ToString(), Grammar = g.ToString(), MaxTokens = 24 * cues.Count + 16, Temperature = 0.9f };
+        }
+
+        /// <summary>Đọc "1. ...\n2. ..." thành câu nói theo lúc (câu hỏng thì bỏ).</summary>
+        public static List<BrainThought> ParseThoughts(string text, IList<int> cues, string name)
+        {
+            var list = new List<BrainThought>();
+            if (string.IsNullOrEmpty(text)) return list;
+            foreach (string raw in text.Split('\n'))
+            {
+                string line = raw.Trim();
+                int dot = line.IndexOf(". ", StringComparison.Ordinal);
+                if (dot <= 0 || !int.TryParse(line.Substring(0, dot), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n)) continue;
+                if (n < 1 || n > cues.Count) continue;
+                string t = Line(line.Substring(dot + 2), name, BrainRules.MaxThoughtChars);
+                if (t != null) list.Add(new BrainThought { Cue = cues[n - 1], Text = t });
+            }
+            return list;
+        }
+
+        public static string CueName(int cue) => cue >= 0 && cue < CueNames.Length ? CueNames[cue] : CueNames[0];
+
+        // ---- chiến thuật ----
+
+        /// <summary>4 chiến thuật cho model nhỏ chọn (chọn 1 chữ cái thì chắc chắn hơn tự nghĩ ra số).</summary>
+        public static readonly string[] Tactics =
+        {
+            "đỡ đòn của nó rồi phản công", "lao vào đánh dồn", "giữ tuyệt chiêu để kết liễu", "đánh chắc từng đòn",
+        };
+
+        private static readonly string[] TacticLines =
+        {
+            "Đỡ đòn của nó rồi phản công!", "Lao vào đánh dồn!", "Giữ tuyệt chiêu cho đòn kết liễu!", "Đánh chắc từng đòn!",
+        };
+
+        public static LlmCall Plan(MindRequest r, BattlePlan hint)
+        {
+            var sb = new StringBuilder(PetCard(r.Pet));
+            MindFoe f = r.Foe ?? new MindFoe();
+            sb.Append("\nSẮP ĐẤU với ").Append(string.IsNullOrEmpty(f.Name) ? "đối thủ" : f.Name)
+              .Append(f.Level <= 0 ? " (yếu hơn bé)" : f.Level >= 2 ? " (mạnh hơn bé)" : " (ngang sức bé)").Append('\n');
+            if (!string.IsNullOrEmpty(r.Style)) sb.Append("Bé đã học từ bạn: ").Append(r.Style).Append('\n');
+            if (r.Fights != null && r.Fights.Count > 0)
+                sb.Append("Các trận gần đây: ").Append(string.Join("; ", r.Fights.GetRange(Math.Max(0, r.Fights.Count - 3), Math.Min(3, r.Fights.Count)))).Append('\n');
+            sb.Append("Chọn 1 chiến thuật:");
+            for (int i = 0; i < Tactics.Length; i++) sb.Append(' ').Append((char)('A' + i)).Append(" = ").Append(Tactics[i]).Append(i < Tactics.Length - 1 ? ";" : ".");
+            sb.Append(" Gợi ý: ").Append((char)('A' + TacticOf(hint))).Append(".\nRồi viết 1 câu hô ngắn của ").Append(r.Pet.Name).Append(" trước trận.");
+            return new LlmCall
+            {
+                User = sb.ToString(),
+                Grammar = "root ::= \"Chiến thuật: \" [ABCD] \"\\nCâu hô: \" line\nline ::= [^\\n]+",
+                MaxTokens = 40,
+                Temperature = 0.6f,
+            };
+        }
+
+        /// <summary>Chiến thuật luật tính gần với chữ cái nào (để gợi ý cho model).</summary>
+        public static int TacticOf(BattlePlan p)
+        {
+            if (p == null) return 3;
+            if (p.Guard >= 0.6f) return 0;
+            if (p.Aggression >= 0.65f) return 1;
+            if (p.HoldUltimate) return 2;
+            return 3;
+        }
+
+        /// <summary>
+        /// Đọc "Chiến thuật: X\nCâu hô: ..." → chiến thuật (nghiêng 60% về mẫu X, giữ 40% luật tính từ những gì bé đã học).
+        /// null nếu không đọc được.
+        /// </summary>
+        public static BattlePlan ParsePlan(string text, BattlePlan local, string name)
+        {
+            if (string.IsNullOrEmpty(text)) return null;
+            int letter = -1;
+            string shout = null;
+            foreach (string raw in text.Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.StartsWith("Chiến thuật:", StringComparison.OrdinalIgnoreCase))
+                {
+                    string v = line.Substring("Chiến thuật:".Length).Trim();
+                    if (v.Length > 0 && v[0] >= 'A' && v[0] <= 'D') letter = v[0] - 'A';
+                }
+                else if (line.StartsWith("Câu hô:", StringComparison.OrdinalIgnoreCase)) shout = Line(line.Substring("Câu hô:".Length), name, MindRules.MaxShoutChars);
+            }
+            if (letter < 0) return null;
+            BattlePlan b = local ?? new BattlePlan();
+            float aggr, guard, special;
+            bool hold;
+            switch (letter)
+            {
+                case 0: aggr = 0.35f; guard = 0.85f; special = 0.3f; hold = false; break;
+                case 1: aggr = 0.85f; guard = 0.3f; special = 0.35f; hold = false; break;
+                case 2: aggr = 0.55f; guard = 0.55f; special = 0.25f; hold = true; break;
+                default: aggr = 0.45f; guard = 0.6f; special = 0.3f; hold = false; break;
+            }
+            return new BattlePlan
+            {
+                Aggression = 0.4f * b.Aggression + 0.6f * aggr,
+                Guard = 0.4f * b.Guard + 0.6f * guard,
+                Special = 0.4f * b.Special + 0.6f * special,
+                HoldUltimate = hold || (letter == 3 && b.HoldUltimate),
+                Parry = b.Parry || letter == 0,
+                Tactic = TacticLines[letter],
+                Shout = shout ?? b.Shout,
+                FromMind = true,
+            };
+        }
+
+        // ---- điều mong nhất hôm nay (Phase 14.5) ----
+
+        /// <summary>Chọn 1 trong các việc làm được hôm nay (luật đã xếp hợp bé nhất lên đầu) + 1 câu bé nói vì sao.</summary>
+        public static LlmCall Intent(MindRequest r)
+        {
+            var sb = new StringBuilder(PetCard(r.Pet));
+            if (!string.IsNullOrEmpty(r.Weather)) sb.Append("Trời hôm nay: ").Append(r.Weather.ToLowerInvariant()).Append('\n');
+            if (!string.IsNullOrEmpty(r.DayFacts)) sb.Append(r.DayFacts).Append('\n');
+            int n = Math.Max(1, Math.Min(MindRules.MaxOptions, r.Options?.Count ?? 0));
+            sb.Append("\nHôm nay ").Append(r.Pet.Name).Append(" muốn làm gì nhất cùng bạn? Chọn 1 việc hợp tính nết của bé:\n");
+            for (int i = 0; i < n && r.Options != null && i < r.Options.Count; i++) sb.Append(i + 1).Append(". ").Append(r.Options[i]).Append('\n');
+            sb.Append("Rồi viết 1 câu ngắn (dưới 15 chữ) ").Append(r.Pet.Name).Append(" nói với bạn vì sao, xưng \"mình\".");
+            return new LlmCall
+            {
+                User = sb.ToString(),
+                Grammar = "root ::= \"Chọn: \" [1-" + n + "] \"\\nVì: \" line\nline ::= [^\\n]+",
+                MaxTokens = 48,
+                Temperature = 0.7f,
+            };
+        }
+
+        /// <summary>Đọc "Chọn: 2\nVì: ..." → chọn việc thứ mấy (từ 0; -1 nếu không đọc được) + câu bé nói (null nếu hỏng).</summary>
+        public static int ParseIntent(string text, int count, string name, out string reason)
+        {
+            reason = null;
+            if (string.IsNullOrEmpty(text)) return -1;
+            int choice = -1;
+            foreach (string raw in text.Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.StartsWith("Chọn:", StringComparison.OrdinalIgnoreCase))
+                {
+                    string v = line.Substring("Chọn:".Length).Trim();
+                    if (v.Length > 0 && v[0] >= '1' && v[0] <= '9' && v[0] - '1' < count) choice = v[0] - '1';
+                }
+                else if (line.StartsWith("Vì:", StringComparison.OrdinalIgnoreCase)) reason = Line(line.Substring("Vì:".Length), name, MindRules.MaxReasonChars);
+            }
+            if (choice < 0) reason = null;
+            return choice;
+        }
+
+        // ---- lọc câu ----
+
+        /// <summary>Câu lộ chuyện "là máy" (bé là thú cưng, không phải trợ lý) — "ai" / "trò chơi" là tiếng Việt thường nên không chặn.</summary>
+        private static readonly string[] Leaks = { "trợ lý", "mô hình", "ngôn ngữ", "chatbot", "máy tính", "game", "pawai", "http", "openai", "qwen" };
+
+        private static readonly string[] English = { " the ", " you ", " and ", " is ", " are ", " my ", " what " };
+
+        /// <summary>Có dấu tiếng Việt (model nhỏ đôi khi lạc sang tiếng Anh / tiếng Trung).</summary>
+        public static bool LooksVietnamese(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            const string marks = "àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ";
+            int vn = 0, han = 0;
+            foreach (char c in s.ToLowerInvariant())
+            {
+                if (marks.IndexOf(c) >= 0) vn++;
+                if (c >= '\u2E80' && c <= '\u9FFF') han++;   // chữ Hán / Nhật / Hàn
+            }
+            if (han > 0) return false;
+            string padded = " " + s.ToLowerInvariant() + " ";
+            int en = 0;
+            foreach (string w in English)
+                if (padded.Contains(w)) en++;
+            return vn > 0 && en < 2;
+        }
+
+        /// <summary>Làm sạch 1 câu của model: bỏ ngoặc kép, bỏ "Tên:" ở đầu, bỏ câu tiếng nước ngoài / lộ "AI", cắt độ dài.</summary>
+        public static string Line(string text, string name, int max)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return null;
+            string s = text.Trim();
+            if (!string.IsNullOrEmpty(name) && s.StartsWith(name + ":", StringComparison.OrdinalIgnoreCase)) s = s.Substring(name.Length + 1);
+            s = s.Trim().Trim('"', '“', '”', '\'', '-', '*', ' ');
+            if (!LooksVietnamese(s)) return null;
+            string low = " " + s.ToLowerInvariant() + " ";
+            foreach (string w in Leaks)
+                if (low.Contains(w)) return null;
+            return BrainRules.Clean(s, max);
+        }
+
+        /// <summary>Làm sạch trang nhật ký: tối đa 6 câu, đúng tiếng Việt.</summary>
+        public static string CleanDiary(string text, string name)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return null;
+            string s = text.Replace('\n', ' ').Trim().Trim('"', '“', '”');
+            if (!string.IsNullOrEmpty(name) && s.StartsWith(name + ":", StringComparison.OrdinalIgnoreCase)) s = s.Substring(name.Length + 1).Trim();
+            if (!LooksVietnamese(s)) return null;
+            string low = " " + s.ToLowerInvariant() + " ";
+            foreach (string w in Leaks)
+                if (low.Contains(w)) return null;
+            int count = 0;
+            for (int i = 0; i < s.Length; i++)   // giữ tối đa 6 câu
+            {
+                if (s[i] != '.' && s[i] != '!' && s[i] != '?') continue;
+                if (++count >= 6)
+                {
+                    s = s.Substring(0, i + 1);
+                    break;
+                }
+            }
+            return s.Length < 20 ? null : BrainRules.Clean(s, MindRules.MaxDiaryChars);
+        }
+    }
+
+    /// <summary>
+    /// Bộ não LLM chạy trên máy (Phase 14.3): biến 1 yêu cầu của BrainService thành vài lần nhờ LLM nhỏ viết ngắn, nối tiếp nhau
+    /// (ngẫm lại = nhật ký → tự giới thiệu + điều nhớ → câu nói; nghĩ câu nói = vài lượt 8 câu; chiến thuật = chọn A–D + câu hô).
+    /// Mỗi bước lỗi thì bước đó dùng phần của bộ não cục bộ, không làm hỏng cả yêu cầu.
+    /// </summary>
+    public sealed class LocalMindLink : IMindLink
+    {
+        private readonly ILocalLlm _llm;
+        private int _job;
+        private MindRequest _waitReq;
+        private Action<MindReply, string> _waitDone;
+        private double _waited;
+
+        public LocalMindLink(ILocalLlm llm) { _llm = llm ?? throw new ArgumentNullException(nameof(llm)); }
+
+        /// <summary>Bạn tắt bộ não AI ở hòm thư thì false.</summary>
+        public bool Enabled { get; set; } = true;
+
+        /// <summary>Có model trên máy + máy đủ RAM (App gắn). null = coi như có.</summary>
+        public Func<bool> CanLoad { get; set; }
+
+        /// <summary>Nhờ nạp model (App gắn): model chỉ nạp khi có việc, lâu không dùng thì App giải phóng cho nhẹ máy.</summary>
+        public Action Wake { get; set; }
+
+        /// <summary>Đợi nạp model tối đa bấy nhiêu giây.</summary>
+        public double LoadWaitSeconds { get; set; } = 90.0;
+
+        /// <summary>Mỗi lần nhờ chỉ viết tối đa bấy nhiêu lượt câu nói (mỗi lượt ThoughtsPerCall câu): điện thoại đỡ nóng, đỡ tốn pin.</summary>
+        public int MaxThoughtBatches { get; set; } = 2;
+
+        /// <summary>Hỏi được không: bật + có model (chưa nạp cũng được, có việc thì tự nạp) + model không lỗi.</summary>
+        public bool Available => Enabled && (CanLoad?.Invoke() ?? true) && _llm.State != LocalLlmState.Failed && _llm.State != LocalLlmState.Off;
+
+        /// <summary>Đang chờ model nạp xong để làm việc.</summary>
+        public bool Waiting => _waitDone != null;
+
+        /// <summary>Model nhỏ trên điện thoại viết chậm (nạp model + ngẫm lại cả ngày mất 1–3 phút trên máy tầm trung).</summary>
+        public float TimeoutSeconds => 300f;
+
+        /// <summary>Đang có yêu cầu chạy dở.</summary>
+        public bool Busy { get; private set; }
+
+        public ILocalLlm Llm => _llm;
+
+        public void Cancel()
+        {
+            _job++;
+            if (Busy) _llm.Cancel();
+            Busy = false;
+            _waitReq = null;
+            _waitDone = null;
+        }
+
+        public void Think(MindRequest request, Action<MindReply, string> done)
+        {
+            if (!Available || request?.Pet == null)
+            {
+                done?.Invoke(null, "offline");
+                return;
+            }
+            if (Busy || Waiting) Cancel();
+            if (_llm.State != LocalLlmState.Ready)   // model chưa nạp: nhờ nạp, nạp xong (Tick) mới làm
+            {
+                _waitReq = request;
+                _waitDone = done;
+                _waited = 0;
+                Wake?.Invoke();
+                return;
+            }
+            Start(request, done);
+        }
+
+        /// <summary>Gọi đều đặn (App gọi mỗi frame): model nạp xong thì làm việc đang chờ; nạp lỗi / quá lâu thì báo lỗi.</summary>
+        public void Tick(double seconds)
+        {
+            if (_waitDone == null) return;
+            _waited += seconds;
+            Action<MindReply, string> done = _waitDone;
+            if (_llm.State == LocalLlmState.Ready)
+            {
+                MindRequest req = _waitReq;
+                _waitReq = null;
+                _waitDone = null;
+                Start(req, done);
+                return;
+            }
+            if (_llm.State != LocalLlmState.Failed && _llm.State != LocalLlmState.Off && _waited < LoadWaitSeconds) return;
+            _waitReq = null;
+            _waitDone = null;
+            done(null, "error");
+        }
+
+        private void Start(MindRequest request, Action<MindReply, string> done)
+        {
+            int job = ++_job;
+            Busy = true;
+            var reply = new MindReply { Model = "on-device" };
+            void Finish(MindReply r, string error)
+            {
+                if (job != _job) return;   // đã hủy
+                Busy = false;
+                done?.Invoke(r, error);
+            }
+            switch ((MindKind)request.Kind)
+            {
+                case MindKind.Reflect: Reflect(request, reply, job, Finish); break;
+                case MindKind.Thoughts: ThoughtsChain(request, reply, 0, job, () => Finish(reply.Thoughts.Count > 0 ? reply : null, "empty")); break;
+                case MindKind.Intent: Intent(request, job, Finish); break;
+                default: Plan(request, job, Finish); break;
+            }
+        }
+
+        private void Reflect(MindRequest r, MindReply reply, int job, Action<MindReply, string> finish)
+        {
+            _llm.Generate(MindPrompts.Diary(r), diaryText =>
+            {
+                if (job != _job) return;
+                reply.Diary = MindPrompts.CleanDiary(diaryText, r.Pet.Name);
+                _llm.Generate(MindPrompts.Self(r, reply.Diary), selfText =>
+                {
+                    if (job != _job) return;
+                    MindPrompts.ParseSelf(selfText, r.Pet.Name, out string summary, reply.Memories);
+                    reply.Summary = summary;
+                    ThoughtsChain(r, reply, 0, job, () => finish(reply.Diary != null || reply.Summary != null ? reply : null, "empty"));
+                });
+            });
+        }
+
+        /// <summary>Nghĩ câu nói theo từng lượt ThoughtsPerCall câu (lượt lỗi thì bỏ qua, sang lượt sau).</summary>
+        private void ThoughtsChain(MindRequest r, MindReply reply, int from, int job, Action finish)
+        {
+            List<int> cues = r.Cues ?? new List<int>();
+            if (from >= cues.Count || from >= MaxThoughtBatches * MindPrompts.ThoughtsPerCall || reply.Thoughts.Count >= BrainRules.MaxThoughts)
+            {
+                finish();
+                return;
+            }
+            List<int> batch = cues.GetRange(from, Math.Min(MindPrompts.ThoughtsPerCall, cues.Count - from));
+            _llm.Generate(MindPrompts.Thoughts(r.Pet, batch, r.Weather), text =>
+            {
+                if (job != _job) return;
+                reply.Thoughts.AddRange(MindPrompts.ParseThoughts(text, batch, r.Pet.Name));
+                ThoughtsChain(r, reply, from + batch.Count, job, finish);
+            });
+        }
+
+        private void Intent(MindRequest r, int job, Action<MindReply, string> finish)
+        {
+            int count = r.Options?.Count ?? 0;
+            if (count < 2)
+            {
+                finish(null, "empty");
+                return;
+            }
+            _llm.Generate(MindPrompts.Intent(r), text =>
+            {
+                if (job != _job) return;
+                int choice = MindPrompts.ParseIntent(text, count, r.Pet.Name, out string reason);
+                finish(choice >= 0 ? new MindReply { Choice = choice, Reason = reason, Model = "on-device" } : null, "empty");
+            });
+        }
+
+        private void Plan(MindRequest r, int job, Action<MindReply, string> finish)
+        {
+            BattlePlan local = r.Hint;
+            if (local == null)
+            {
+                var brain = new BrainData { Traits = r.Pet.Traits != null ? new List<float>(r.Pet.Traits) : new List<float>() };
+                BrainRules.Fix(brain);
+                local = BrainRules.LocalPlan(brain, r.Foe);
+            }
+            _llm.Generate(MindPrompts.Plan(r, local), text =>
+            {
+                if (job != _job) return;
+                BattlePlan plan = MindPrompts.ParsePlan(text, local, r.Pet.Name);
+                finish(plan != null ? new MindReply { Plan = plan, Model = "on-device" } : null, "empty");
+            });
+        }
+    }
+}

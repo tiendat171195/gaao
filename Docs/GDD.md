@@ -1,4 +1,4 @@
-# PawFit — GDD ngắn
+# PawAI — GDD ngắn
 
 Thiết kế gốc do bạn chốt + các con số / giả định tôi điền thêm (G1–G25). Mọi số nằm trong config, chỉnh được.
 
@@ -215,7 +215,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Chống gian lận (giai đoạn thử nghiệm):
     - Máy chủ tính Elo + Coin thắng PvP, chặn chỉ số thú vượt trần của giai đoạn, tự tính lực chiến.
     - Coin / đồ / thú vẫn do máy tính, máy chủ chỉ sao lưu.
-  - Không cấu hình máy chủ (file `Resources/PawFitServer.txt` trống): chơi offline như trước (mạng giả lập, Elo tính trên máy).
+  - Không cấu hình máy chủ (file `Resources/PawAIServer.txt` trống): chơi offline như trước (mạng giả lập, Elo tính trên máy).
 - **G11 · Kinh tế:**
   - Thức ăn cơ bản miễn phí, khởi đầu 200 Coin, thắng PvP +30, quảng cáo +20 Coin / +20 năng lượng.
   - Không có HUD: shop = quầy hàng trên map; đấu Bot = 3 hình nộm; PvP = cổng đấu trường; cài đặt = hòm thư ở cổng.
@@ -545,7 +545,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Cân bằng (`Tools/BattleBalance … elements`, 400 trận mỗi cặp hệ, đổi bên): mỗi hệ thắng trung bình 46–56% ở mọi giai đoạn; cặp chênh nhất 66/32 (Lửa với Bóng Tối ở Adult). Test giữ: không hệ nào thắng quá 62%.
   - PvP qua máy chủ: máy chủ dựng bộ chiêu 2 bên từ giai đoạn + hệ gửi lên (`BattleKit.For`), máy người chơi dựng y hệt. Trận vẫn khớp từng bit ở cả 2 máy (đã test, cả lúc 2 bé cùng cháy hết máu trong cùng 1 nhịp). Giao thức lên phiên bản 3.
 - **G26b · Hiệu ứng chiêu (Phase 11.2, `GlowFx` + `SkillFx`).** Bạn góp ý: "kĩ năng đánh nhau PvP nhìn hiệu ứng không đẹp".
-  - Hạt sáng (`GlowFx`, shader `PawFit/GlowAdd`):
+  - Hạt sáng (`GlowFx`, shader `PawAI/GlowAdd`):
     - mọi hạt gom vào 1 mesh, cả màn chỉ 1 lần vẽ;
     - màu HDR + Bloom (lúc đấu Bloom 0,6, ở vườn 0,35);
     - hạt có độ đục: thân lửa cam, nước xanh, khói tím vẫn rõ màu trên nền trời ban ngày; lõi + tia lửa cộng sáng.
@@ -728,7 +728,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Bé tự đánh bằng đúng cổng vuốt như bạn (không ăn gian): chọn việc theo những gì đã học × chiến thuật × tính nết. Bé mới (chưa xem bạn đánh trận nào) phản xạ 0,3 giây; xem đủ 10 trận thì phản xạ gần bằng bạn nhưng không nhanh hơn (×1,05), độ vuốt ×0,97 (0,85..1,1), 3% vuốt hỏng → bạn tự đánh vẫn giỏi hơn.
   - **Thắng trận bé tự đánh (quá nửa trận) chỉ được một nửa Coin** (làm tròn lên). Thẻ kết quả ghi rõ; trận bạn tự đánh ghi "bé học thêm N nước đi".
   - Chiến thuật luật tính (không cần AI): đánh dồn / đỡ rồi phản công / canh đỡ sát rồi phản đòn / giữ tuyệt chiêu cho đòn kết liễu / đánh chắc, theo tính nết + điều đã học + đối thủ mạnh hay yếu (hình nộm Dễ / Thường / Khó = yếu hơn / ngang / mạnh hơn; trận có đối thủ thật thì so máu × lực đánh: dưới 0,85 lần là yếu hơn, trên 1,15 lần là mạnh hơn). Bé hô 1 câu theo tính nết nổi nhất.
-- **G38 · Bộ não AI chạy ngay trên máy (Phase 14.3, `LocalMindLink` + `MindHost` + `PawFit.Mind.Llama`).** Bạn chốt: "gắn on-device model, nhỏ gọn, không cần Claude API".
+- **G38 · Bộ não AI chạy ngay trên máy (Phase 14.3, `LocalMindLink` + `MindHost` + `PawAI.Mind.Llama`).** Bạn chốt: "gắn on-device model, nhỏ gọn, không cần Claude API".
   - **Không fine-tune từng bé** (điện thoại không đủ sức + mỗi bé 1 model thì nặng hàng GB). Thay vào đó mọi bé dùng chung 1 LLM nhỏ; "bộ não riêng" là hồ sơ của từng bé (tính nết, thói quen, kỷ niệm, cách đánh) gửi kèm mỗi lần nhờ → mỗi bé nói / viết theo kiểu của mình.
   - Model mặc định **Qwen 3.5 0.8B (GGUF Q4_K_M, khoảng 550 MB, cần máy từ 3,5 GB RAM)**, lấy từ danh sách model nhỏ của LLMUnity v3.0.3. Model nhẹ hơn để chọn: Qwen 2.5 0.5B (khoảng 400 MB, từ 3 GB RAM; **đường link chưa kiểm**). Cỡ file chỉ là ước lượng (sandbox không vào được Hugging Face để đo). **Kiểm giấy phép từng model trước khi phát hành.**
   - **Tải ở hòm thư ▸ Bộ não AI của bé:** ghi thẳng ra file `.part` (không giữ trong RAM), tải dở thì lần sau tải tiếp (Range), mạng đứng 60 giây thì dừng (giữ phần đã tải), xong kiểm 4 byte đầu "GGUF" rồi mới dùng. Đang dùng 4G / 5G thì hỏi lại. iOS: file model không sao lưu lên iCloud. Bật / tắt / xóa / đổi model ở cùng chỗ. Không gửi gì lên mạng ngoài lúc tải file model.
@@ -826,7 +826,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Địa hình** (C# thuần, tất định; NavMesh, chạm đất, camera, mọi đồ trong vườn đều đọc cùng 1 địa hình): sân sau cao **0,7 m** hình chữ U có dốc thoải lên, đồi tưởng niệm cao thêm 0,4 m, lối mòn, chỗ san phẳng dưới từng món đồ, đồi núi ngoài rào (cao ~18 m, xa tới 115 m). Mặt đất trộn cỏ / lối mòn / đất / cát / đá / bùn, cỏ xanh mướt gần nước, khô nhạt chỗ cao.
   - **Hồ sâu:** bờ uốn lượn, giữa hồ sâu **1,3 m** (mặt nước thấp hơn mặt vườn 0,22 m); bãi cát thoai thoải ở phía giữa vườn (chỗ bé lội xuống), bờ đá dốc phía sau; suối nhỏ chảy ra từ sườn đồi tưởng niệm, đổ thác qua mép sân sau (vách đá ~0,7 m) xuống hồ. Nước trong: nông xanh ngọc, sâu xanh thẫm, thấy đáy (vân nắng gợn dưới nước) + thân bé chìm dưới nước, phản chiếu màu trời, lấp lánh nắng, bọt sát bờ / chân thác, gợn sóng tròn quanh bé. Lòng hồ nằm ngoài NavMesh: bé chỉ xuống hồ lúc tắm.
   - **Cảnh vật dựng bằng code** (SceneryKit, bố trí tất định, máy nào cũng như nhau): 6 loại cây trong vườn (sồi, táo, bạch dương, thông, anh đào, liễu) + rừng xa 2 loại, bụi tròn / bụi hoa, đá 3 cỡ + đá lát, 5 loại hoa, lau sậy, lá súng, nấm, rào gỗ + cổng, nhà gỗ quầy bánh, núi + mây, thảm cỏ. 6 shader URP: mặt đất, gỗ / đá / mái, lá (nắng xuyên lá), cỏ + hoa (lay theo gió, dạt ra quanh bé), nước, trời + mây theo giờ. Cửa sổ + đèn lồng sáng dần khi tối, chim đậu đúng cành; quả bóng rơi xuống hồ thì nổi, tõm nước rồi trôi dần vào bãi tắm cho bé ra nhặt.
-  - **Ô model ngoài cho tool AI:** cảnh vật chia **26 ô** (891 món trong vườn). Thả 1 FBX đúng tên ô vào `Resources/Garden/Models/` là game dùng ở mọi chỗ ô đó xuất hiện (thêm tới 4 kiểu `_2.._4`), tự đặt lên mặt đất, xoay, co giãn, gộp lô vẽ; tự soát cỡ / gốc / số tam giác (nhận tới 1,5 lần ngân sách, báo ở bảng DEV + Console), tự sửa gốc lệch (cây nghiêng không bị kéo lệch thân), đổi vật liệu `PawFit_Solid / Foliage / Grass / Glow` sang vật liệu game. Có FBX khuôn đúng lưới bản code + ảnh tham chiếu + lệnh Blender `fit` đưa model tool AI về chuẩn (dựng đứng, co cỡ, đặt gốc, xoay cửa nhà, giảm tam giác, đặt mốc chim đậu / đèn lồng, nhúng texture). Địa hình + mặt nước vẫn do code dựng (không thay bằng file).
+  - **Ô model ngoài cho tool AI:** cảnh vật chia **26 ô** (891 món trong vườn). Thả 1 FBX đúng tên ô vào `Resources/Garden/Models/` là game dùng ở mọi chỗ ô đó xuất hiện (thêm tới 4 kiểu `_2.._4`), tự đặt lên mặt đất, xoay, co giãn, gộp lô vẽ; tự soát cỡ / gốc / số tam giác (nhận tới 1,5 lần ngân sách, báo ở bảng DEV + Console), tự sửa gốc lệch (cây nghiêng không bị kéo lệch thân), đổi vật liệu `PawAI_Solid / Foliage / Grass / Glow` sang vật liệu game. Có FBX khuôn đúng lưới bản code + ảnh tham chiếu + lệnh Blender `fit` đưa model tool AI về chuẩn (dựng đứng, co cỡ, đặt gốc, xoay cửa nhà, giảm tam giác, đặt mốc chim đậu / đèn lồng, nhúng texture). Địa hình + mặt nước vẫn do code dựng (không thay bằng file).
   - **Tắm thật theo loài** (`BathRules`, C# thuần): bé lội xuống theo bãi cát, thân chìm theo độ sâu thật của hồ, rồi tắm theo kiểu loài — mèo / cáo / thỏ nhúng chân rụt rè rồi lên ("Ư... nước lạnh quá, chỉ nhúng chân thôi!"); gà / chim sẻ / đại bàng đứng chỗ nông xòe cánh té nước; chó / gấu lội ngập bụng nhảy té nước; hổ / rắn / rùa bơi 1 vòng chỗ sâu, chỉ ló đầu, chân quạt nước, đuôi duỗi làm bánh lái; rồng lội sâu ngâm mình rồi phun nước lên trời. Sau đó lội lên, lắc mình văng nước, đứng chải lông trên bờ. 1 lần tắm **9 giây** (trước 2,6 giây).
   - **Lông ướt:** ướt tới đúng mực nước (lội tới bụng thì chỉ ướt chân + bụng), sẫm màu, bóng nước, lông xẹp, nhỏ giọt; lắc mình bớt 40%, tự khô trong ~70 giây. Bị gọi giữa chừng (chạm bé, bảo bé đi chỗ khác) thì lội nhanh lên bờ. Luật tắm (bé sạch + vui lên bao nhiêu) không đổi; câu "thơm tho" để tới lúc bé lên bờ lắc mình xong.
   - **Đường lui:** thiếu shader vườn hoặc bảng DEV bật "Vườn khối cũ" → vườn phẳng kiểu cũ + tắm tại chỗ như trước.

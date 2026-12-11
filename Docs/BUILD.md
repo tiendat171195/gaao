@@ -63,20 +63,20 @@ Lỡ cài Unity rồi mà chưa có Android: **Installs** ▸ bấm ⚙ ở bả
    - Chọn **Enter Safe Mode**.
    - Mở **Window ▸ General ▸ Console**, chụp hoặc copy các dòng đỏ gửi tôi. Tôi chưa chạy được Unity thật nên có thể lỗi ở chỗ này.
 5. Nếu Package Manager báo lỗi phiên bản: **Window ▸ Package Manager**, chọn package đó ▸ cài bản được gợi ý.
-6. Menu trên cùng ▸ **PawFit ▸ Setup Project**. Nếu hiện hộp thoại bảo khởi động lại Unity thì tắt Unity rồi mở lại project.
+6. Menu trên cùng ▸ **PawAI ▸ Setup Project**. Nếu hiện hộp thoại bảo khởi động lại Unity thì tắt Unity rồi mở lại project.
    - Setup đặt **Active Input Handling = Input Manager (Old)**: game dùng Input cũ, không cài package Input System.
    - Trong Player Settings sẽ có cảnh báo vàng "The Input Manager is a legacy feature..." — bình thường, bỏ qua.
 
 ## 5. Chạy thử trong Unity (nên làm trước khi build)
 
-1. Mở scene `Assets/PawFit/Scenes/Main.unity` (cửa sổ Project, nháy đúp).
+1. Mở scene `Assets/PawAI/Scenes/Main.unity` (cửa sổ Project, nháy đúp).
 2. Cửa sổ **Game** ▸ ô độ phân giải ▸ chọn hoặc thêm **1080x1920 (Portrait)**.
 3. Bấm **Play** ▶. Thấy vườn + thú là được. Nút **DEV** ở góc trên trái mở bảng test.
 4. Console có lỗi đỏ thì gửi tôi trước rồi mới build.
 
 ## 6. Build file APK
 
-Menu **PawFit ▸ Build Android ▸ ...**:
+Menu **PawAI ▸ Build Android ▸ ...**:
 
 | Lệnh | Dùng khi |
 |---|---|
@@ -86,11 +86,11 @@ Menu **PawFit ▸ Build Android ▸ ...**:
 
 - Lệnh tự chuyển project sang Android. Lần đầu Unity import lại toàn bộ cho Android mất khoảng 5–10 phút.
 - Lệnh tự đặt:
-  - Tên gói `com.tiedee.pawfit`, phiên bản `0.6.0`.
+  - Tên gói `com.tiedee.pawai`, phiên bản `0.6.0`.
   - IL2CPP + ARM64, vì máy Android mới chỉ chạy app 64-bit.
-  - Icon app `Assets/PawFit/Art/Icon/PawFit_Icon.png` (thú Gen 1 đeo nơ, render bằng Blender). Muốn đổi icon thì thay file này, giữ nguyên tên, cỡ 1024x1024.
+  - Icon app `Assets/PawAI/Art/Icon/PawAI_Icon.png` (thú Gen 1 đeo nơ, render bằng Blender). Muốn đổi icon thì thay file này, giữ nguyên tên, cỡ 1024x1024.
 - Lần build đầu mất khoảng **10–20 phút**: IL2CPP dịch code và Gradle tải thư viện. Các lần sau nhanh hơn nhiều.
-- Xong thì Finder tự mở `~/UnityProjects/gaao/Builds/Android/PawFit-dev.apk`. Thư mục `Builds/` không bị đưa lên git.
+- Xong thì Finder tự mở `~/UnityProjects/gaao/Builds/Android/PawAI-dev.apk`. Thư mục `Builds/` không bị đưa lên git.
 - APK ký bằng khóa debug của Unity: cài thẳng vào máy được, nhưng chưa đưa lên Google Play được.
 
 Muốn làm bằng tay (không dùng menu): **File ▸ Build Profiles** ▸ chọn **Android** ▸ **Switch Platform** ▸ tick **Development Build** ▸ **Build**. Với cách này phải tự đặt **Player Settings ▸ Other Settings**: Scripting Backend = **IL2CPP**, Target Architectures = chỉ **ARM64**.
@@ -107,8 +107,8 @@ Muốn làm bằng tay (không dùng menu): **File ▸ Build Profiles** ▸ ch�
 
 **Rồi chọn 1 trong 3 cách:**
 
-- **Cách 1 (dễ nhất):** menu **PawFit ▸ Build Android ▸ Dev + chạy trên điện thoại (USB)**. Unity tự cài và mở game.
-- **Cách 2:** gửi file `PawFit-dev.apk` sang điện thoại (Google Drive, Telegram, Zalo...), mở file trên điện thoại ▸ cho phép **cài ứng dụng không rõ nguồn gốc** ▸ **Cài đặt**.
+- **Cách 1 (dễ nhất):** menu **PawAI ▸ Build Android ▸ Dev + chạy trên điện thoại (USB)**. Unity tự cài và mở game.
+- **Cách 2:** gửi file `PawAI-dev.apk` sang điện thoại (Google Drive, Telegram, Zalo...), mở file trên điện thoại ▸ cho phép **cài ứng dụng không rõ nguồn gốc** ▸ **Cài đặt**.
 - **Cách 3 (Terminal):** dùng `adb` có sẵn trong Unity.
 
   ```bash
@@ -120,7 +120,7 @@ Muốn làm bằng tay (không dùng menu): **File ▸ Build Profiles** ▸ ch�
   ```
 
   ```bash
-  "$ADB" install -r ~/UnityProjects/gaao/Builds/Android/PawFit-dev.apk
+  "$ADB" install -r ~/UnityProjects/gaao/Builds/Android/PawAI-dev.apk
   ```
 
   Lệnh `devices` phải ra 1 dòng có chữ `device`. Nếu ra `unauthorized` thì xem lại điện thoại và bấm **Cho phép**.
@@ -145,22 +145,22 @@ Muốn làm bằng tay (không dùng menu): **File ▸ Build Profiles** ▸ ch�
 
 Rồi quay lại Unity, đợi nó tự compile và build lại (bước 6).
 
-**Font của game (Phase 18):** 2 file `Assets/PawFit/Resources/Fonts/PawFit-Body.ttf` + `PawFit-Title.ttf` đi kèm code (không cần cài gì). Muốn đổi / dựng lại font (thêm ký tự): xem `Tools/Fonts/build_fonts.py` (cần Python + `fonttools`), giấy phép ở `Docs/FONT_LICENSES.md`. Nếu Console báo "Chưa có font Fonts/PawFit-Body" thì kiểm 2 file đó có trong Unity chưa (Assets ▸ Reimport).
+**Font của game (Phase 18):** 2 file `Assets/PawAI/Resources/Fonts/PawAI-Body.ttf` + `PawAI-Title.ttf` đi kèm code (không cần cài gì). Muốn đổi / dựng lại font (thêm ký tự): xem `Tools/Fonts/build_fonts.py` (cần Python + `fonttools`), giấy phép ở `Docs/FONT_LICENSES.md`. Nếu Console báo "Chưa có font Fonts/PawAI-Body" thì kiểm 2 file đó có trong Unity chưa (Assets ▸ Reimport).
 
-Nên commit + push các file Unity tự sinh sau lần mở đầu (các file `.meta`, `ProjectSettings/`, `Assets/PawFit/Settings/`, scene `Main.unity`, `LitBase.mat`). Lần sau mở nhanh hơn, và tôi xem được cài đặt project của bạn. GitHub Desktop: gõ tóm tắt ▸ **Commit to claude/hopeful-shannon-3602l1** ▸ **Push origin**.
+Nên commit + push các file Unity tự sinh sau lần mở đầu (các file `.meta`, `ProjectSettings/`, `Assets/PawAI/Settings/`, scene `Main.unity`, `LitBase.mat`). Lần sau mở nhanh hơn, và tôi xem được cài đặt project của bạn. GitHub Desktop: gõ tóm tắt ▸ **Commit to claude/hopeful-shannon-3602l1** ▸ **Push origin**.
 
 ## 10. Lỗi hay gặp
 
 | Hiện tượng | Cách xử lý |
 |---|---|
 | Hộp thoại "Unity này chưa cài Android Build Support" | Làm bước 3 phần "Add modules" |
-| Hộp thoại "Chưa chạy menu PawFit ▸ Setup Project" | Chạy **PawFit ▸ Setup Project** (bước 4.6) rồi build lại |
+| Hộp thoại "Chưa chạy menu PawAI ▸ Setup Project" | Chạy **PawAI ▸ Setup Project** (bước 4.6) rồi build lại |
 | Lỗi đỏ có chữ JDK / SDK / NDK / Gradle not found | **Unity ▸ Settings ▸ External Tools**: tick hết các ô "... installed with Unity (recommended)" |
 | Build lỗi Gradle (Could not resolve / timeout) | Kiểm tra mạng (lần đầu Gradle phải tải thư viện) rồi build lại. Vẫn lỗi thì gửi tôi |
-| Điện thoại báo "Không cài được ứng dụng" | Gỡ bản PawFit cũ trên máy rồi cài lại. Máy quá cũ (32-bit) thì không chạy được bản ARM64 |
+| Điện thoại báo "Không cài được ứng dụng" | Gỡ bản PawAI cũ trên máy rồi cài lại. Máy quá cũ (32-bit) thì không chạy được bản ARM64 |
 | Game mở rồi tắt ngay | Cắm USB, chạy `"$ADB" logcat -s Unity` (xem bước 7, cách 3), mở game lại, copy các dòng in ra gửi tôi |
-| Console đỏ "You are trying to read Input using the UnityEngine.Input class..." hoặc Player Settings đỏ "Active Input Handling is invalid" | Chạy **PawFit ▸ Setup Project** rồi khởi động lại Unity (Setup đặt lại Input Manager (Old)) |
-| Thú là khối vuông tròn | Model Gen 1 chưa nạp được: trong Unity chuột phải `Assets/PawFit/Resources/Pets/Gen1` ▸ **Reimport**, build lại |
+| Console đỏ "You are trying to read Input using the UnityEngine.Input class..." hoặc Player Settings đỏ "Active Input Handling is invalid" | Chạy **PawAI ▸ Setup Project** rồi khởi động lại Unity (Setup đặt lại Input Manager (Old)) |
+| Thú là khối vuông tròn | Model Gen 1 chưa nạp được: trong Unity chuột phải `Assets/PawAI/Resources/Pets/Gen1` ▸ **Reimport**, build lại |
 | Console đỏ `'Texture2D' does not contain a definition for 'LoadImage'` / `'EncodeToPNG'` (`PetPhotos.cs`) | Thiếu module có sẵn **Image Conversion**. Bản code mới đã thêm `com.unity.modules.imageconversion` vào `Packages/manifest.json`: pull code, quay lại Unity chờ nạp gói xong là hết. Tự bật cũng được: **Window ▸ Package Manager ▸ Built-in ▸ Image Conversion ▸ Enable** |
 
 ## 11. Gửi lỗi cho tôi thế nào
@@ -183,7 +183,7 @@ Nên commit + push các file Unity tự sinh sau lần mở đầu (các file `.
 
 **Các bước:**
 
-1. Unity: menu **PawFit ▸ Build iOS ▸ Dev (project Xcode)**. Lần đầu chuyển nền tảng + build mất khoảng 5–20 phút. Xong thì Finder mở thư mục `Builds/iOS/PawFit-dev`.
+1. Unity: menu **PawAI ▸ Build iOS ▸ Dev (project Xcode)**. Lần đầu chuyển nền tảng + build mất khoảng 5–20 phút. Xong thì Finder mở thư mục `Builds/iOS/PawAI-dev`.
 2. Nháy đúp file `Unity-iPhone.xcodeproj` trong thư mục đó để mở bằng Xcode.
 3. Cột trái chọn **Unity-iPhone** (trên cùng) ▸ target **Unity-iPhone** ▸ tab **Signing & Capabilities**:
    - Tick **Automatically manage signing**.
@@ -202,13 +202,13 @@ Nên commit + push các file Unity tự sinh sau lần mở đầu (các file `.
 | Lỗi trong Xcode | Cách xử lý |
 |---|---|
 | *Signing for "Unity-iPhone" requires a development team* | Làm bước 3 (chọn Team) |
-| *Failed to register bundle identifier* / *com.tiedee.pawfit is not available* | Bundle ID đã có người dùng. Tạm đổi **Bundle Identifier** ở tab Signing (đổi trong Xcode sẽ mất ở lần build sau). Muốn đổi hẳn thì báo tôi sửa `PackageName` trong `PawFitBuild.cs` |
+| *Failed to register bundle identifier* / *com.tiedee.pawai is not available* | Bundle ID đã có người dùng. Tạm đổi **Bundle Identifier** ở tab Signing (đổi trong Xcode sẽ mất ở lần build sau). Muốn đổi hẳn thì báo tôi sửa `PackageName` trong `PawAIBuild.cs` |
 | *Developer Mode disabled* | Bật Chế độ nhà phát triển trên iPhone (phần "Cần thêm" ở trên) |
 | *Could not launch* / *device is locked* | Mở khóa iPhone rồi bấm Run lại |
 
 ## 13. Thông báo nhắc chăm bé (thử trên điện thoại)
 
-Lần đầu pull bản có thông báo, Unity tự tải package **Mobile Notifications 2.5.0** (khai báo trong `Packages/manifest.json`). Sau đó chạy lại **PawFit ▸ Setup Project** một lần để đăng ký icon dấu chân cho thông báo Android. Menu build cũng tự làm bước này.
+Lần đầu pull bản có thông báo, Unity tự tải package **Mobile Notifications 2.5.0** (khai báo trong `Packages/manifest.json`). Sau đó chạy lại **PawAI ▸ Setup Project** một lần để đăng ký icon dấu chân cho thông báo Android. Menu build cũng tự làm bước này.
 
 **Cách thử:**
 
@@ -220,8 +220,8 @@ Lần đầu pull bản có thông báo, Unity tự tải package **Mobile Notif
 | Thấy gì | Cách xử lý |
 |---|---|
 | Không thấy thẻ "Bật thông báo?" | Thẻ chỉ hiện 1 lần và chỉ trên điện thoại. Bảng DEV ▸ **Hỏi lại từ đầu**, hoặc hòm thư ▸ **Thông báo nhắc chăm bé** |
-| Bấm bật mà máy báo đang chặn | Hòm thư ▸ bật lại ▸ **Mở Cài đặt** ▸ cho PawFit gửi thông báo |
-| Android hiện ô vuông trắng thay vì dấu chân | Chưa chạy **PawFit ▸ Setup Project** sau khi pull: chạy lại rồi build lại |
+| Bấm bật mà máy báo đang chặn | Hòm thư ▸ bật lại ▸ **Mở Cài đặt** ▸ cho PawAI gửi thông báo |
+| Android hiện ô vuông trắng thay vì dấu chân | Chưa chạy **PawAI ▸ Setup Project** sau khi pull: chạy lại rồi build lại |
 | Thông báo đến trễ vài phút | Bình thường: Android gộp báo thức để tiết kiệm pin |
 
 ## 14. Máy chủ riêng (không bắt buộc)
@@ -239,7 +239,7 @@ Game chưa có địa chỉ máy chủ thì chơi **offline như trước**: PvP
 2. Chạy máy chủ:
 
    ```bash
-   cd gaao/Server/PawFit.Server
+   cd gaao/Server/PawAI.Server
    ```
 
    ```bash
@@ -255,7 +255,7 @@ Game chưa có địa chỉ máy chủ thì chơi **offline như trước**: PvP
 4. Trên điện thoại (bản Dev): nút **DEV** ▸ mục **Máy chủ** ▸ gõ `192.168.1.10:5080` ▸ **Lưu**. Tắt hẳn game rồi mở lại.
 5. Chạm **hòm thư**: thấy dòng "Tài khoản: ... · đã nối máy chủ" là được. **Đấu trường ▸ Tìm trận**: 2 máy sẽ tìm thấy nhau; chỉ có 1 máy thì sau vài giây gặp người chơi ảo (chạy trên máy chủ).
 
-**Máy chủ thật** (VPS + tên miền + HTTPS): làm theo `Server/README.md` mục 3. Xong thì ghi `https://tên-miền` vào `Assets/PawFit/Resources/PawFitServer.txt` rồi build lại. Bản Release chỉ nối được `https://`.
+**Máy chủ thật** (VPS + tên miền + HTTPS): làm theo `Server/README.md` mục 3. Xong thì ghi `https://tên-miền` vào `Assets/PawAI/Resources/PawAIServer.txt` rồi build lại. Bản Release chỉ nối được `https://`.
 
 | Thấy gì | Cách xử lý |
 |---|---|
@@ -269,7 +269,7 @@ Làm khi bản APK đã chạy ổn trên điện thoại. Google Play không nh
 
 **Trước lần tải lên đầu tiên:**
 
-- **Tên gói** đã chốt là `com.tiedee.pawfit` (hằng `PackageName` trong `Assets/PawFit/Editor/PawFitBuild.cs`).
+- **Tên gói** đã chốt là `com.tiedee.pawai` (hằng `PackageName` trong `Assets/PawAI/Editor/PawAIBuild.cs`).
   - Tên gói cố định vĩnh viễn sau lần tải lên đầu.
   - Google Play báo tên đã có người dùng thì báo tôi đổi.
 - **Tài khoản nhà phát triển Google Play:** phí 25 USD một lần, phải xác minh danh tính.
@@ -279,9 +279,9 @@ Làm khi bản APK đã chạy ổn trên điện thoại. Google Play không nh
 **1. Tạo khóa tải lên (1 lần duy nhất):**
 
 1. Unity: **Edit ▸ Project Settings ▸ Player** ▸ tab Android (hình robot) ▸ **Publishing Settings** ▸ **Keystore Manager...**
-2. **Keystore... ▸ Create New ▸ Anywhere...** ▸ lưu **ngoài** thư mục repo, ví dụ `~/PawFitKeys/pawfit-upload.keystore`. Đặt mật khẩu.
+2. **Keystore... ▸ Create New ▸ Anywhere...** ▸ lưu **ngoài** thư mục repo, ví dụ `~/PawAIKeys/pawai-upload.keystore`. Đặt mật khẩu.
 3. Mục **New Key Values:**
-   - Alias `pawfit`, đặt mật khẩu (có thể trùng mật khẩu ở bước 2).
+   - Alias `pawai`, đặt mật khẩu (có thể trùng mật khẩu ở bước 2).
    - Validity 50 năm. First and Last Name: tên bạn. Country Code: `VN`.
    - Bấm **Add Key**. Unity hỏi có dùng làm khóa của project không: **Yes**.
 4. **Sao lưu file `.keystore` + 2 mật khẩu** vào chỗ an toàn (trình quản lý mật khẩu, ổ đĩa riêng). Repo đã chặn file `.keystore` / `.jks` khỏi git.
@@ -290,19 +290,19 @@ Làm khi bản APK đã chạy ổn trên điện thoại. Google Play không nh
 **2. Mỗi lần mở Unity để build bản lên Play:** Publishing Settings ▸ **Custom Keystore**:
 
 - **Password**: mật khẩu khóa.
-- **Project Key ▸ Alias**: chọn `pawfit`, rồi nhập **Password** của alias.
+- **Project Key ▸ Alias**: chọn `pawai`, rồi nhập **Password** của alias.
 
 Unity không lưu 2 mật khẩu này, tắt Unity là phải nhập lại.
 
-**3. Build:** menu **PawFit ▸ Build Android ▸ Release (AAB, Google Play)**.
+**3. Build:** menu **PawAI ▸ Build Android ▸ Release (AAB, Google Play)**.
 
-- Ra file `Builds/Android/PawFit-0.6.0-<số build>.aab`.
+- Ra file `Builds/Android/PawAI-0.6.0-<số build>.aab`.
 - Số build tự tăng theo thời gian, nên mỗi lần tải lên luôn lớn hơn lần trước.
 - Thiếu khóa hoặc mật khẩu thì menu báo lỗi và mở sẵn Publishing Settings.
 
 **4. Tải lên Play Console:**
 
-1. [play.google.com/console](https://play.google.com/console) ▸ **Create app**: tên PawFit, ngôn ngữ Tiếng Việt, Game, Free.
+1. [play.google.com/console](https://play.google.com/console) ▸ **Create app**: tên PawAI, ngôn ngữ Tiếng Việt, Game, Free.
 2. **Test and release ▸ Testing ▸ Internal testing** ▸ tab **Testers**: tạo danh sách email người thử.
 3. **Create new release:**
    - Play App Signing: để Google tạo và giữ khóa ký app, đây là mặc định. Bạn chỉ giữ khóa tải lên.
@@ -331,17 +331,17 @@ Không cài plugin thì game vẫn chạy như thường: bé có đủ tính n�
 2. Dán `https://github.com/undreamai/LLMUnity.git` ▸ **Install**.
    - Code viết theo bản **v3.0.3**. Muốn khóa đúng bản đó: thêm `#` + tên tag của bản v3.0.3 vào cuối link (xem tên tag ở trang Releases của LLMUnity trên GitHub).
    - Plugin có thể tải thêm thư viện chạy model (llama.cpp) lúc cài lần đầu: cần mạng, chờ Unity báo xong.
-3. Unity tự bật define `PAWFIT_LLM` cho assembly `PawFit.Mind.Llama` (khi gói `ai.undream.llm` từ bản 3.0.0).
-   - Bấm Play, Console phải ghi `[PawFit] Bộ não AI của bé: chưa tải model`.
+3. Unity tự bật define `PAWAI_LLM` cho assembly `PawAI.Mind.Llama` (khi gói `ai.undream.llm` từ bản 3.0.0).
+   - Bấm Play, Console phải ghi `[PawAI] Bộ não AI của bé: chưa tải model`.
    - Nếu ghi `bản game này chưa gắn bộ chạy AI` là plugin chưa vào: kiểm Package Manager có **LLM for Unity**, rồi **Assets ▸ Reimport All**.
-4. Android: menu PawFit ▸ Build đã đặt sẵn **IL2CPP + ARM64** (plugin cần). iOS: build như mục 12 (chưa thử trên iPhone).
+4. Android: menu PawAI ▸ Build đã đặt sẵn **IL2CPP + ARM64** (plugin cần). iOS: build như mục 12 (chưa thử trên iPhone).
 
 **Lỗi đỏ "Unable to load DLL 'libllamalib_android'" / "LLM failed to start" trên điện thoại:**
 
 - Nghĩa là bản build **thiếu thư viện chạy AI**. LLMUnity tải thư viện này (LlamaLib) **lúc mở Unity**, vào `Assets/StreamingAssets/LlamaLib-...`. Lúc build nó chỉ chuyển file đã có vào bản build; chưa tải xong thì bỏ qua, không báo gì.
 - Cách sửa:
   1. Đóng Unity, mở lại project, chờ vài phút cho LLMUnity tải xong (cần mạng, vài trăm MB).
-  2. Menu **PawFit ▸ Bộ não AI ▸ Kiểm tra thư viện AI**: phải báo "Đã có thư viện chạy AI cho Android".
+  2. Menu **PawAI ▸ Bộ não AI ▸ Kiểm tra thư viện AI**: phải báo "Đã có thư viện chạy AI cho Android".
   3. Build lại. Từ bản này, menu build tự kiểm: thiếu thư viện thì hỏi trước khi build; build xong mở APK / AAB xem có `libllamalib_android.so` không (Console ghi "Bản build có thư viện AI ✓").
 - Trên máy, model lỗi thì bé tự dùng bộ não thường, game vẫn chạy. Build lại xong: hòm thư ▸ Bộ não AI của bé ▸ **Thử nạp lại model** (không cần tải lại model).
 
@@ -358,7 +358,7 @@ Không cài plugin thì game vẫn chạy như thường: bé có đủ tính n�
 - Bảng DEV ▸ Đời sống ▸ **Viết nhật ký**, rồi DEV ▸ Bộ não ▸ **Ngẫm lại**. Chờ (lần đầu nạp model mất vài giây, ngẫm lại 1–3 phút trên máy tầm trung) → sổ tay ▸ Nhật ký có trang viết lại.
 - DEV ▸ **Nghĩ câu nói** rồi chạm bé vài lần: câu bé nói là câu AI nghĩ sẵn.
 - Sân tập ▸ Đấu hình nộm ▸ **Bé tự đánh**: giữa trận bé hô 1 câu + dòng "Bé tính: ..." đổi khi AI nghĩ xong chiến thuật.
-- Log cần gửi tôi: các dòng `[PawFit] Bộ não`, `Bé ngẫm lại`, `Tải model`, `Bộ não AI trên máy lỗi`.
+- Log cần gửi tôi: các dòng `[PawAI] Bộ não`, `Bé ngẫm lại`, `Tải model`, `Bộ não AI trên máy lỗi`.
 
 **4. Trước khi phát hành (bắt buộc):**
 
@@ -371,26 +371,26 @@ Không cài plugin thì game vẫn chạy như thường: bé có đủ tính n�
 ## 17. Thú theo loài + model đẹp (Phase 19)
 
 - Không cần cài gì thêm: thú các loài dựng bằng code từ bản vẽ kỹ thuật. Thử bằng bảng DEV ▸ Loài thú (xem `Docs/PROGRESS.md` mục "Thử Phase 19").
-- Đem model gen 3D vào: làm theo `Docs/SPECIES_SPEC.md` mục 3 — FBX đặt ở `Assets/PawFit/Resources/Pets/Species/<Loài>_<biến thể>.fbx`, thiết lập nhập **Scale Factor 1 + Bake Axis Conversion**.
+- Đem model gen 3D vào: làm theo `Docs/SPECIES_SPEC.md` mục 3 — FBX đặt ở `Assets/PawAI/Resources/Pets/Species/<Loài>_<biến thể>.fbx`, thiết lập nhập **Scale Factor 1 + Bake Axis Conversion**.
 - Tự xuất lại FBX khuôn / ảnh xem trước cần Blender 4.x + .NET 8 (lệnh ở `Docs/SPECIES_SPEC.md` mục 12). Trên Linux không màn hình: `sudo apt-get install -y libegl1 libgl1`.
 
 ## 18. Thân da liền + chuyển động riêng + tập tính vườn (Phase 20)
 
-- Không cần cài gì thêm: 5 loài Mèo, Hổ, Chim, Rắn, Rồng tự dựng thân da liền bằng code lúc mở game (shader `PawFit/CreatureSkin` nằm trong `Resources/Shaders`
-  nên tự vào bản build). Assembly `PawFit.Garden` / `PawFit.Garden.View` nay tham chiếu `PawFit.Battle` (đọc bộ chiêu để bé khoe kỹ năng trong vườn) — Unity tự nhận.
+- Không cần cài gì thêm: 5 loài Mèo, Hổ, Chim, Rắn, Rồng tự dựng thân da liền bằng code lúc mở game (shader `PawAI/CreatureSkin` nằm trong `Resources/Shaders`
+  nên tự vào bản build). Assembly `PawAI.Garden` / `PawAI.Garden.View` nay tham chiếu `PawAI.Battle` (đọc bộ chiêu để bé khoe kỹ năng trong vườn) — Unity tự nhận.
 - Thú hồng tím / không thấy thân: bảng DEV ▸ Loài thú ▸ **Thân da liền: TẮT** để về model ghép khối Phase 19, rồi gửi tôi Console (dòng lỗi shader `CreatureSkin`).
 - Thử trên máy yếu: thân da liền mỗi con ~5.000–13.000 đỉnh, dựng 1 lần rồi giữ trong bộ nhớ đệm; nếu mở vườn / vào trận bị khựng lâu, gửi tôi số fps + máy.
 - Xem trước bằng ảnh (không cần Unity): lệnh ở `Docs/SPECIES_SPEC.md` mục 12 (`--sculpt`, `--motion`, Blender).
 
 ## 19. Vườn 3D + hồ sâu + tắm thật (Phase 21)
 
-- Không cần cài gì thêm: vườn (địa hình, hồ, suối, cây, cỏ, nhà...) dựng bằng code lúc vào game. 6 shader `PawFit/Terrain`, `Scenery`, `Foliage`, `Grass`, `Water`, `Sky`
+- Không cần cài gì thêm: vườn (địa hình, hồ, suối, cây, cỏ, nhà...) dựng bằng code lúc vào game. 6 shader `PawAI/Terrain`, `Scenery`, `Foliage`, `Grass`, `Water`, `Sky`
   nằm trong `Resources/Shaders` nên tự vào bản build. Lần đầu mở project, Unity biên dịch shader mới hơi lâu.
 - Vườn dựng 1 lần lúc vào game. Phần dựng lưới bằng C# mất ~1,8 giây trong container của tôi (trong game chia ra nhiều luồng). Cả vườn ~230.000 tam giác
-  (mặt đất 31.000, gỗ / đá / mái 113.000, cỏ + hoa 74.000, lá 10.000). Console ghi `[PawFit] Cảnh vườn 3D dựng xong trong … ms`: máy giật hoặc mở vườn lâu thì gửi tôi
+  (mặt đất 31.000, gỗ / đá / mái 113.000, cỏ + hoa 74.000, lá 10.000). Console ghi `[PawAI] Cảnh vườn 3D dựng xong trong … ms`: máy giật hoặc mở vườn lâu thì gửi tôi
   dòng này + số fps + tên máy.
 - Vườn hồng tím / đen / không thấy cảnh: bảng DEV ▸ **Vườn 3D + tắm hồ** ▸ **Vườn khối cũ: BẬT**, đóng hẳn app rồi mở lại (vườn phẳng như cũ), gửi tôi Console
   (dòng lỗi shader). Thiếu shader hoặc dựng lỗi thì game cũng tự về vườn khối cũ.
-- Model cảnh vật đẹp (tool AI): làm theo `Docs/GARDEN_SPEC.md`. FBX đúng tên ô đặt vào `Assets/PawFit/Resources/Garden/Models/` (tự tạo thư mục), Inspector ▸ tab Model:
+- Model cảnh vật đẹp (tool AI): làm theo `Docs/GARDEN_SPEC.md`. FBX đúng tên ô đặt vào `Assets/PawAI/Resources/Garden/Models/` (tự tạo thư mục), Inspector ▸ tab Model:
   Scale Factor `1`, Convert Units ✓, **Bake Axis Conversion ✓**, **Read/Write ✓** ▸ Apply. Lệnh đưa model về chuẩn cần Blender 4.x; trên Mac gọi
   `/Applications/Blender.app/Contents/MacOS/Blender` thay cho `blender`. FBX khuôn ở `Tools/Blender/garden_templates/` không vào bản build.

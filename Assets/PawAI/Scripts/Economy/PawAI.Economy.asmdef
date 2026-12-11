@@ -1,0 +1,14 @@
+{
+    "name": "PawAI.Economy",
+    "rootNamespace": "PawAI.Economy",
+    "references": ["PawAI.Core", "PawAI.Pet"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

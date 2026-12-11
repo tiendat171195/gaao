@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using PawFit.Battle;
-using PawFit.Pet;
+using PawAI.Battle;
+using PawAI.Pet;
 
-namespace PawFit.Tools
+namespace PawAI.Tools
 {
     /// <summary>
     /// Đo nhịp trận bằng bot đấu bot (cùng luật BattleSimulation trong game + máy chủ).

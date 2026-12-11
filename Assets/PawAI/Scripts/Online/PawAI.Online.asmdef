@@ -1,0 +1,14 @@
+{
+    "name": "PawAI.Online",
+    "rootNamespace": "PawAI.Online",
+    "references": ["PawAI.Core", "PawAI.Pet", "PawAI.Battle"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": ["Newtonsoft.Json.dll"],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

@@ -1,0 +1,24 @@
+{
+    "name": "PawAI.Garden.View",
+    "rootNamespace": "PawAI.Garden.View",
+    "references": [
+        "PawAI.Core",
+        "PawAI.Core.Unity",
+        "PawAI.Battle",
+        "PawAI.Pet",
+        "PawAI.Pet.View",
+        "PawAI.Garden",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

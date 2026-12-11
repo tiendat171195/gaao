@@ -29,7 +29,7 @@ S = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 # FBX: (x, y, z) -> (-x, -z, y) (= xoay 180° quanh Z sau S); M trực giao nên M^-1 = M^T
 M_FBX = Matrix(((-1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 _mode = {"fbx": False}
-BAKE = os.environ.get("PAWFIT_FBX_BAKE", "0") == "1"   # thử nghiệm: nướng phép đổi trục vào dữ liệu
+BAKE = os.environ.get("PAWAI_FBX_BAKE", "0") == "1"   # thử nghiệm: nướng phép đổi trục vào dữ liệu
 
 
 def srgb_to_linear(c):
@@ -220,7 +220,7 @@ def main():
             bpy.ops.object.select_all(action='DESELECT')
             for o in bpy.context.scene.objects:
                 o.select_set(True)
-            path = os.path.join(out, "PawFit_" + bp["file"] + ".fbx")
+            path = os.path.join(out, "PawAI_" + bp["file"] + ".fbx")
             bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={'EMPTY', 'MESH'}, use_mesh_modifiers=False,
                                      add_leaf_bones=False, bake_anim=False, mesh_smooth_type='FACE', apply_scale_options='FBX_SCALE_ALL',
                                      axis_forward='-Z', axis_up='Y', apply_unit_scale=True, bake_space_transform=BAKE)

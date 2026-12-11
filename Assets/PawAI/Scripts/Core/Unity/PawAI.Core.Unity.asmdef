@@ -1,0 +1,14 @@
+{
+    "name": "PawAI.Core.Unity",
+    "rootNamespace": "PawAI.Core.Unity",
+    "references": ["PawAI.Core", "UnityEngine.UI"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

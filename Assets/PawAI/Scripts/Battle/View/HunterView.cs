@@ -1,0 +1,198 @@
+using PawAI.Core;
+using PawAI.Core.Unity;
+using PawAI.Garden.View;
+using PawAI.Pet;
+using PawAI.Pet.View;
+using UnityEngine;
+
+namespace PawAI.Battle.View
+{
+    /// <summary>
+    /// Bé khi đi săn (Phase 9.3; bãi rừng 2 chiều từ Phase 11.4): hình thú của người chơi (DNA + dáng tiến hóa + phụ kiện)
+    /// chạy theo Hunter (C# thuần), quay mặt theo hướng chạy / hướng quái đang đánh. Nhoài tới khi cắn, há miệng khi tung chiêu,
+    /// giật lùi khi trúng đòn, ngả người khi lướt chém. Khiên / vầng sáng / giáp theo hệ do HuntFx vẽ.
+    /// </summary>
+    public sealed class HunterView : MonoBehaviour
+    {
+        private IPetAvatar _avatar;
+        private PetMoodFx _fx;
+        private Transform _host, _body;
+        private Vector2 _pos;
+        private float _yaw, _t, _lunge, _hurt, _cast;
+        private bool _dead;
+
+        public IPetAvatar Avatar => _avatar;
+
+        /// <summary>Phần thân (giáp thép gắn vào đây).</summary>
+        public Transform Body => _body;
+
+        public Vector3 Center => transform.position + Vector3.up * 0.55f;
+
+        /// <summary>Hướng bé đang nhìn (mặt đất).</summary>
+        public Vector3 Forward => new Vector3(Mathf.Sin(_yaw * Mathf.Deg2Rad), 0f, Mathf.Cos(_yaw * Mathf.Deg2Rad));
+
+        /// <summary>Miệng (đạn hệ bay ra từ đây).</summary>
+        public Vector3 Mouth => _avatar != null ? _avatar.MouthPosition : Center + Forward * 0.3f;
+
+        public static HunterView Create(Transform parent, PetService pets, EvolutionService evo)
+        {
+            var go = new GameObject("Hunter");
+            go.transform.SetParent(parent, false);
+            var v = go.AddComponent<HunterView>();
+            v._body = Prim.Group(go.transform, "Body");
+            var host = new GameObject("Pet");
+            host.transform.SetParent(v._body, false);
+            v._host = host.transform;
+            v._avatar = PetAvatarFactory.Create(host, pets.Current.Dna, PetController.UsePlaceholder);
+            v._avatar.SetGrowth(evo.Look);
+            AccessoryView.Attach(v._avatar, pets.Cosmetics?.Equipped ?? AccessoryKind.None);   // đi săn vẫn đeo phụ kiện
+            v._fx = host.AddComponent<PetMoodFx>();
+            v._fx.Init(v._avatar);
+            return v;
+        }
+
+        /// <summary>Đặt ngay vào chỗ (lúc vào trận, không trượt từ gốc tọa độ tới).</summary>
+        public void Snap(Hunter h) => Snap(h.X, h.Y, h.FaceX, h.FaceY);
+
+        /// <summary>Đặt ngay vào chỗ (x, y) quay mặt theo (faceX, faceY) — dùng chung cho đi dạo (Phase 12.4).</summary>
+        public void Snap(float x, float y, float faceX, float faceY)
+        {
+            _pos = new Vector2(x, y);
+            _yaw = Mathf.Atan2(faceX, faceY) * Mathf.Rad2Deg;
+            transform.localPosition = new Vector3(_pos.x, 0f, _pos.y);
+        }
+
+        /// <summary>Bé vui (đi dạo: gặp bạn nhỏ, vờn bướm): nhảy lên + tim bay.</summary>
+        public void Cheer(int hearts)
+        {
+            _avatar.PlayHop();
+            _fx.Hearts(hearts);
+        }
+
+        /// <summary>Bé cúi đầu đánh hơi / bới đất (đi dạo).</summary>
+        public void Sniff() => _avatar.PlayEat();
+
+        public void OnBite() => _lunge = 0.14f;
+
+        public void OnHurt() => _hurt = 0.25f;
+
+        /// <summary>Tung chiêu / bắn đạn: há miệng, nhún.</summary>
+        public void OnCast(bool big)
+        {
+            _cast = big ? 0.35f : 0.12f;
+            if (big) _avatar.PlayCry();
+        }
+
+        public void OnUltimate()
+        {
+            _avatar.PlayHop();
+            _avatar.PlayCry();
+            _fx.Hearts(2);
+        }
+
+        public void OnWin()
+        {
+            _avatar.PlayHop();
+            _avatar.PlayCry();
+            _fx.Hearts(3);
+        }
+
+        public void OnDead()
+        {
+            _dead = true;
+            _avatar.SetPose(AvatarPose.Sleep);
+            _avatar.SetMoveSpeed(0f);
+        }
+
+        /// <summary>Đi dạo (Phase 12.4): bé đi theo vị trí trong WalkSimulation (không có cắn / trúng đòn / lướt chém).</summary>
+        public void TickWalk(float x, float y, float faceX, float faceY, float dt)
+        {
+            float v = Follow(x, y, faceX, faceY, false, dt);
+            _body.localPosition = Vector3.zero;
+            _body.localRotation = Quaternion.identity;
+            _body.localScale = Vector3.one;
+            _avatar.SetMoveSpeed(v);
+            _avatar.SetPose(v > 2.4f ? AvatarPose.Run : v > 0.15f ? AvatarPose.Walk : AvatarPose.Idle);
+        }
+
+        /// <summary>Trượt mượt tới (x, y) + quay mặt. Trả tốc độ (m/s) để chọn dáng đi / chạy.</summary>
+        private float Follow(float x, float y, float faceX, float faceY, bool dash, float dt)
+        {
+            _t += dt;
+            Vector2 prev = _pos;
+            _pos = Vector2.Lerp(_pos, new Vector2(x, y), 1f - Mathf.Exp(-dt * 24f));
+            float v = dt > 0f ? (_pos - prev).magnitude / dt : 0f;
+            transform.localPosition = new Vector3(_pos.x, 0f, _pos.y);
+            float want = Mathf.Atan2(faceX, faceY) * Mathf.Rad2Deg;   // hình thú nhìn về +z
+            _yaw = Mathf.LerpAngle(_yaw, want, 1f - Mathf.Exp(-dt * (dash ? 30f : 14f)));
+            _host.localRotation = Quaternion.Euler(0f, _yaw, 0f);
+            return v;
+        }
+
+        public void Tick(Hunter h, float dt)
+        {
+            float v = Follow(h.X, h.Y, h.FaceX, h.FaceY, h.Action == HunterAction.Dash, dt);
+            if (_dead) return;
+
+            // nhoài tới khi cắn, giật lùi khi bị đánh, nhún khi tung chiêu, ngả người khi lướt chém
+            _lunge = Mathf.Max(0f, _lunge - dt);
+            _hurt = Mathf.Max(0f, _hurt - dt);
+            _cast = Mathf.Max(0f, _cast - dt);
+            float lunge = _lunge > 0f ? Mathf.Sin(_lunge / 0.14f * Mathf.PI) * 0.25f : 0f;
+            float knock = _hurt > 0f ? -Mathf.Sin(_hurt / 0.25f * Mathf.PI) * 0.22f : 0f;
+            Vector3 fwd = Forward;
+            float hop = _cast > 0f ? Mathf.Sin(Mathf.Clamp01(_cast / 0.35f) * Mathf.PI) * 0.12f : 0f;
+            _body.localPosition = fwd * (lunge + knock) + Vector3.up * hop;
+            bool dash = h.Action == HunterAction.Dash;
+            _body.localRotation = dash ? Quaternion.AngleAxis(20f, new Vector3(fwd.z, 0f, -fwd.x)) : Quaternion.identity;
+            _body.localScale = dash ? new Vector3(0.92f, 0.92f, 1.12f) : Vector3.one;
+
+            float speed = dash ? 7f : v;
+            _avatar.SetMoveSpeed(speed);
+            _avatar.SetPose(speed > 2.4f ? AvatarPose.Run : speed > 0.15f ? AvatarPose.Walk : AvatarPose.Idle);
+        }
+    }
+}
+
+namespace PawAI.Battle.View
+{
+    /// <summary>Túi hạt giống quái rơi ra (Phase 10.3): bật lên khỏi chỗ quái ngã, lơ lửng 1 chút rồi bay vào bé và nhỏ dần.</summary>
+    public sealed class SeedPickup : MonoBehaviour
+    {
+        private System.Func<Vector3> _target;
+        private Vector3 _from;
+        private float _t;
+
+        public static void Spawn(Transform parent, Vector3 at, System.Func<Vector3> target)
+        {
+            var go = new GameObject("SeedPickup");
+            go.transform.SetParent(parent, false);
+            go.transform.position = at;
+            Prim.Make(PrimitiveType.Sphere, go.transform, Vector3.zero, new Vector3(0.2f, 0.24f, 0.2f), Prim.Hex("#C08A4A"), smoothness: 0.2f);
+            Prim.Make(PrimitiveType.Cylinder, go.transform, new Vector3(0f, 0.13f, 0f), new Vector3(0.1f, 0.02f, 0.1f), Prim.Hex("#8A5A2B"));
+            Prim.Make(PrimitiveType.Sphere, go.transform, new Vector3(0.04f, 0.19f, 0f), new Vector3(0.1f, 0.03f, 0.06f), Prim.Hex("#7CC36B"),
+                      rotation: Quaternion.Euler(0f, 0f, 30f));
+            SeedPickup p = go.AddComponent<SeedPickup>();
+            p._from = at;
+            p._target = target;
+        }
+
+        private void Update()
+        {
+            _t += Time.deltaTime;
+            if (_t < 0.45f)   // bật lên + xoay
+            {
+                float k = _t / 0.45f;
+                transform.position = _from + Vector3.up * (Mathf.Sin(k * Mathf.PI * 0.5f) * 0.6f);
+                transform.rotation = Quaternion.Euler(0f, _t * 360f, 0f);
+                return;
+            }
+            float f = Mathf.Clamp01((_t - 0.45f) / 0.4f);   // bay vào bé
+            Vector3 top = _from + Vector3.up * 0.6f;
+            Vector3 to = _target != null ? _target() : top;
+            transform.position = Vector3.Lerp(top, to, f * f);
+            transform.localScale = Vector3.one * (1f - 0.8f * f);
+            if (f >= 1f) Destroy(gameObject);
+        }
+    }
+}

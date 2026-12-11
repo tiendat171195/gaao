@@ -5,12 +5,12 @@ using System.IO;
 using System.IO.Compression;
 using System.Numerics;
 using Newtonsoft.Json;
-using PawFit.Core;
-using PawFit.Garden;
-using PawFit.Garden.Scenery;
-using PawFit.Pet;
+using PawAI.Core;
+using PawAI.Garden;
+using PawAI.Garden.Scenery;
+using PawAI.Pet;
 
-namespace PawFit.Tools.GardenPreview
+namespace PawAI.Tools.GardenPreview
 {
     /// <summary>
     /// Xuất cảnh vật vườn Phase 21 cho Blender (ảnh xem trước = đúng lưới game dựng lúc chạy, chỉ khác shader):
@@ -207,7 +207,7 @@ namespace PawFit.Tools.GardenPreview
                 string range = sMax - sMin > 0.005f ? " (" + Vn(sMin) + "–" + Vn(sMax) + " lần)" : "";
                 md.AppendLine($"| `{info.Name}` | {info.Title} | {n} | {Vn(size.X)} × {Vn(size.Y)} × {Vn(size.Z)} | {info.ScaleRule}{range} | {VnInt(mesh.TriangleCount)} | ≤ {VnInt(info.TriBudget)} |");
             }
-            WritePng(Path.Combine(outDir, "LeafAtlas.png"), TextureGen.LeafAtlas());   // ảnh lá cho vật liệu PawFit_Foliage của khuôn (xem trong Blender)
+            WritePng(Path.Combine(outDir, "LeafAtlas.png"), TextureGen.LeafAtlas());   // ảnh lá cho vật liệu PawAI_Foliage của khuôn (xem trong Blender)
             File.WriteAllText(Path.Combine(outDir, "slots.json"), JsonConvert.SerializeObject(new { slots }, Formatting.Indented));
             File.WriteAllText(Path.Combine(outDir, "slots.md"), md.ToString());
             Console.WriteLine(bad == 0 ? "SLOTS_OK " + slots.Count + " ô" : "SLOTS_FAIL " + bad + " ô lệch / thiếu");

@@ -1,0 +1,375 @@
+using System;
+using System.IO;
+using PawAI.Core;
+using PawAI.Economy;
+using PawAI.Garden;
+using PawAI.Garden.View;
+using PawAI.Online;
+using PawAI.Pet;
+using UnityEngine;
+
+namespace PawAI.App
+{
+    /// <summary>
+    /// Composition root: nơi DUY NHẤT tạo và nối các Service.
+    /// Tự chạy khi bấm Play ở bất kỳ scene nào (không cần kéo thả gì vào scene).
+    /// MonoBehaviour này chỉ nối dây + chuyển vòng đời Unity thành lệnh gọi Service, không chứa luật game.
+    /// </summary>
+    public sealed class GameBootstrap : MonoBehaviour
+    {
+        /// <summary>Kho service cho View (Phase 1.2+) lấy ra dùng.</summary>
+        public static ServiceLocator Services { get; private set; }
+
+        private PetService _pets;
+        private INetworkManager _net;
+        private OnlineService _online;
+        private TipService _tips;
+        private TutorialService _tutorial;
+        private MobileNotificationScheduler _notifyOs;
+        private NotificationService _notifications;
+        private BrainService _brain;
+        private MindHost _mindHost;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        private MockAdService _mockAds;   // chỉ bản Dev / Editor có quảng cáo giả lập
+#endif
+        private float _tickTimer;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void AutoCreate()
+        {
+            if (FindAnyObjectByType<GameBootstrap>() != null) return;
+            new GameObject("PawAI_Game").AddComponent<GameBootstrap>();
+        }
+
+        private void Awake()
+        {
+            DontDestroyOnLoad(gameObject);
+            Application.targetFrameRate = 60;   // điện thoại mặc định chỉ 30 khung hình / giây: vuốt + hoạt cảnh sẽ giật
+            var log = new UnityLog();
+            var cfg = GameConfig.CreateDefault();
+            var serializer = new NewtonsoftSerializer();
+            var save = new JsonFileSaveService(Path.Combine(Application.persistentDataPath, "save"), serializer);
+            // vừa nhập mã chuyển máy ở lần mở trước: thay file game bằng bản tải về TRƯỚC khi đọc thú
+            if (OnlineService.ApplyPendingRestore(save)) Debug.Log("[PawAI] Đã nhận dữ liệu từ mã chuyển máy");
+            AccountData account = OnlineService.LoadAccount(save);
+            // giờ theo máy chủ (Phase 4.1): chưa nối được thì giờ máy + độ lệch đo lần trước
+            var clock = new ServerClock(new SystemTimeProvider(), account.ClockOffsetSeconds);
+            var time = new DebugTimeProvider(clock);
+            var rng = new SeededRandom((ulong)DateTime.UtcNow.Ticks);
+            var bus = new EventBus();
+            _pets = new PetService(time, rng, save, bus, cfg, log);
+
+            Services = new ServiceLocator();
+            Services.Register<ILog>(log);
+            Services.Register<ITimeProvider>(time);
+            Services.Register(time);            // DebugTimeProvider: để Debug overlay tua giờ (Phase 1.3)
+            Services.Register(clock);
+            Services.Register(cfg);
+            Services.Register<ISaveService>(save);
+            Services.Register<IRandom>(rng);
+            Services.Register(bus);
+            Services.Register(_pets);
+
+            _pets.LoadOrCreate("Kem");
+            LogPet(time);
+
+            // Vườn (Phase 1.2): luật chăm sóc + "bộ não" thú đều là C# thuần
+            var gardenCfg = new GardenConfig();
+            var layout = GardenLayout.CreateDefault();
+            var health = new HealthService(_pets, time, cfg);
+            Services.Register(health);
+            var evo = new EvolutionService(_pets, health, time, bus, cfg);   // tự gắn vào PetService (chạy mỗi bước thời gian)
+            Services.Register(evo);
+            var care = new CareActionService(_pets, health, evo, gardenCfg, time, bus, log);
+            var brain = new PetBrain(layout, gardenCfg, new SeededRandom(rng.NextUInt()), _pets, care);
+            Services.Register(gardenCfg);
+            Services.Register(layout);
+            Services.Register(care);
+            Services.Register(brain);
+
+            // Biểu cảm (Phase 1.3): đói / bẩn / buồn ngủ / ngủ thể hiện bằng hình, vẫn là C# thuần
+            var exprCfg = new ExpressionConfig();
+            Services.Register(exprCfg);
+            Services.Register(new PetExpressionService(_pets, brain, exprCfg, new SeededRandom(rng.NextUInt())));
+
+            // Kinh tế (Phase 5.1): ví Coin + quảng cáo tự nguyện (5 lần / ngày) + quầy hàng, vẫn là C# thuần.
+            // Editor / bản Dev: quảng cáo giả lập. Bản phát hành: chưa có SDK quảng cáo thật thì không có quảng cáo
+            // (gắn SDK thật = thay NoAdService bằng 1 lớp IAdService mới, không đổi luật kinh tế).
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            _mockAds = new MockAdService(cfg.Economy.MockAdSeconds);
+            IAdService ads = _mockAds;
+#else
+            IAdService ads = new NoAdService();
+#endif
+            var economy = new EconomyService(_pets, ads, time, bus, cfg, log);
+            Services.Register(ads);
+            Services.Register(economy);
+            Services.Register<ICoinWallet>(economy);   // màn đấu cộng Coin khi thắng Bot qua interface này
+            Services.Register(new ShopService(_pets, health, economy, bus, cfg, log));
+            Services.Register(new CosmeticsService(_pets, economy, bus, cfg, log));   // phụ kiện + trang trí (Phase 5.2)
+            var rank = new RankService(_pets, time, bus, cfg, economy, log);   // rank Elo + mùa giải (Phase 4.3)
+            Services.Register(rank);
+            var adventure = new PawAI.Battle.AdventureService(_pets, evo, health, economy, bus);   // Thám hiểm (Phase 7.2)
+            Services.Register(adventure);
+            var play = new PlayService(_pets, health, evo, time, bus);   // đồ chơi + trò chơi trong vườn (Phase 8.3)
+            Services.Register(play);
+            var farm = new FarmService(_pets, care, time, bus, economy, null, log);   // vườn rau: gieo, tưới, hái, bé ăn quả (Phase 10.2)
+            Services.Register(farm);
+            adventure.Seeds = farm;   // săn quái rơi hạt giống vào vườn rau (Phase 10.3)
+            // Phase 12 — cho người thích chăm bé hơn đánh nhau: tình thân + món khoái, dạy trò, sổ kỷ niệm, đi dạo (đều C# thuần)
+            var bond = new BondService(_pets, health, time, bus, economy, farm, null, log);
+            Services.Register(bond);
+            var tricks = new TrickService(_pets, health, time, bus, new SeededRandom(rng.NextUInt()), null, null, log);
+            Services.Register(tricks);
+            Services.Register(new MemoryService(_pets, time, bus, economy, null, log));
+            Services.Register(new PhotoMoments(_pets, bus));   // lúc đáng chụp ảnh bé (Phase 15.4): bia mộ + album có ảnh của bé
+            var walks = new PawAI.Battle.WalkService(_pets, evo, health, time, bus, economy, farm, null, null, log);
+            Services.Register(walks);
+            var daily = new DailyService(_pets, time, bus, economy, layout,   // quà ngày + nhiệm vụ + kho báu (Phase 7.3)
+                                         starsLeft: () => adventure.TotalStars < adventure.MaxStars, log: log,
+                                         hasToys: () => _pets.Cosmetics != null && _pets.Cosmetics.Toys.Count > 0,
+                                         hasFarm: () => true, hasTricks: () => true, hasWalks: () => true, hasWishes: () => true);
+            Services.Register(daily);
+            // Phase 13 — đời sống của bé: bếp nhỏ, thời tiết theo ngày, mong muốn, nhật ký, bé nói chuyện (đều C# thuần)
+            var kitchen = new KitchenService(_pets, care, evo, bus, null, log);
+            Services.Register(kitchen);
+            var weather = new WeatherService(time, null, () => _pets.Daily?.Salt ?? 0U, bus, null, _pets, log) { Farm = farm };
+            Services.Register(weather);
+            var wishes = new WishService(_pets, health, time, bus, new SeededRandom(rng.NextUInt()), economy, null, null, log)
+            {
+                CanWalk = () => walks.CanStart(0, out _),
+                TreasureLeft = () => daily.DigsLeft > 0,
+                DishReady = () => kitchen.BoxTotal > 0 || kitchen.CanCookAny,
+            };
+            Services.Register(wishes);
+            Func<string, string> weatherOf = day => DateTime.TryParseExact(day, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                                                                           System.Globalization.DateTimeStyles.None, out DateTime d)
+                                                        ? WeatherService.Name(weather.DayOf(d).Kind) : null;
+            var diary = new DiaryService(_pets, time, bus, null, log) { WeatherOf = weatherOf };
+            Services.Register(diary);
+            var chatter = new ChatterService(_pets, health, new SeededRandom(rng.NextUInt()))
+            {
+                Hour = () => time.UtcNow.ToLocalTime().Hour,
+                BondLevel = () => bond.Level,
+                Wish = () => wishes.Current,
+                Weather = () => weather.Now,
+            };
+            Services.Register(chatter);
+            // Máy chủ riêng (Phase 4): có địa chỉ máy chủ thì tài khoản khách + giờ + sao lưu + PvP qua máy chủ
+            // (máy chủ ghép người thật trước, vắng người thì thả người chơi ảo, tự tính Elo).
+            // Không có địa chỉ: mạng giả lập trên máy như trước (người chơi ảo, Elo tính trên máy).
+            string url = ServerUrl.Resolve(account);
+            if (url != null)
+            {
+                var api = new ServerApi(url, new UnityHttpTransport());
+                _online = new OnlineService(api, save, serializer, _pets, rank, clock, bus, log);
+                Services.Register(_online);
+                var serverNet = new ServerNetworkManager(api.PvpUrl, () => _online.Account.Token, time, cfg, null, log, Application.version);
+                Services.Register(serverNet);
+                _net = serverNet;
+                _online.Start();
+                Debug.Log("[PawAI] Máy chủ: " + url);
+            }
+            else
+            {
+                _net = new LocalNetworkManager(time, new SeededRandom(rng.NextUInt()), cfg);
+                Debug.Log("[PawAI] Chưa cấu hình máy chủ: chơi offline, PvP với người chơi ảo trên máy");
+            }
+            Services.Register(_net);
+            gameObject.AddComponent<UiSounds>().Init(bus);   // tiếng "ting" khi nhận / tiêu Coin
+
+            // Cài đặt ở hòm thư: lưu file riêng của máy này. Tiếng và nhạc nền bật / tắt riêng (Phase 8.1).
+            var settings = new SettingsService(save, bus);
+            Services.Register(settings);
+            PawAI.Core.Unity.Sfx.SoundOn = settings.SoundOn;
+            PawAI.Core.Unity.Sfx.MusicOn = settings.MusicOn;
+            PawAI.Core.Unity.Sfx.Prewarm();   // tạo sẵn nhạc + tiếng ở luồng nền
+
+            // Ngày / đêm theo giờ máy (Phase 10.1): giờ của game (bảng DEV tua giờ thì trời đổi theo) đổi ra giờ trên máy.
+            // Đêm bé buồn ngủ sớm hơn + ngủ một mạch tới sáng; tắt ở hòm thư thì vườn luôn sáng như buổi trưa.
+            var dayCycle = new DayCycle(() => time.UtcNow.ToLocalTime()) { Enabled = settings.DayNightOn };
+            Services.Register(dayCycle);
+            brain.Bedtime = () => dayCycle.IsBedtime;
+            bus.Subscribe<SettingsChanged>(e =>
+            {
+                PawAI.Core.Unity.Sfx.SoundOn = e.Settings.SoundOn;
+                PawAI.Core.Unity.Sfx.MusicOn = e.Settings.MusicOn;
+                dayCycle.Enabled = e.Settings.DayNightOn;
+            });
+
+            // Bộ não riêng của bé (Phase 14): tính nết đổi theo cách bạn nuôi, nhớ thói quen của bạn, kỷ niệm, học cách bạn đánh
+            // (C# thuần). Đã tải LLM nhỏ ở hòm thư thì bé nghĩ bằng AI chạy ngay trên máy (không gửi gì lên mạng): viết lại nhật ký
+            // bằng lời của mình, nghĩ sẵn câu nói, nghĩ chiến thuật lúc tự đánh. Chưa có model: bé dùng bộ não cục bộ như thường.
+            _mindHost = new MindHost(settings);
+            Services.Register(_mindHost);
+            _mindHost.DownloadFinished += (ok, error) =>
+            {
+                string pet = _pets.HasPet ? _pets.Current.Name : "Bé";
+                if (SceneFlow.Garden != null && !SceneFlow.InFight && !GardenUi.IsOpen)
+                    GardenUi.Toast(ok ? "Tải xong bộ não AI! " + pet + " bắt đầu tự nghĩ" : "Tải bộ não AI chưa xong: " + error, 3.5f);
+                Debug.Log("[PawAI] Tải model " + (ok ? "xong" : "lỗi: " + error));
+            };
+            _brain = new BrainService(_pets, time, bus, null, null, log)
+            {
+                Mind = _mindHost.Mind,
+                Diary = diary,
+                Stage = () => (int)evo.Stage,
+                Element = () => (int)PawAI.Battle.BattleSession.KitOf(evo).Element,
+                BondLevel = () => bond.Level,
+                Likes = () => Likes(bond),
+                WeatherOf = weatherOf,
+            };
+            Services.Register(_brain);
+            Services.Register<IPlanSource>(_brain);   // màn đấu xin chiến thuật bé tự đánh qua interface này
+            // Phase 20.5: tập tính vườn theo loài + bé tự khoe kỹ năng của dạng Loài × Hệ (theo tính nết bộ não, giờ, trời)
+            Services.Register(new HabitService(_pets)
+            {
+                Kit = () => PawAI.Battle.BattleSession.KitOf(evo),
+                Hour = () =>
+                {
+                    DateTime local = time.UtcNow.ToLocalTime();
+                    return local.Hour + local.Minute / 60f;
+                },
+                Rainy = () => weather.Now.Raining,
+            });
+            // Điều bé mong nhất hôm nay (Phase 14.5): mỗi sáng bé tự chọn trong những việc làm được hôm nay (có AI thì AI chọn + nói
+            // vì sao), luật thực hiện: mong muốn đầu tiên trong ngày là nó, bé hay đòi nó hơn; mong chơi bóng thì bé hay tự đẩy bóng chơi.
+            _brain.IntentOptions = () => wishes.DayOptions();
+            _brain.RainyDay = () => weather.Today.Kind >= WeatherKind.Drizzle;
+            wishes.Leaning = () => _brain.TodayIntent;
+            play.Eager = () =>
+            {
+                DayIntent today = _brain.TodayIntent;
+                return today != null && today.Kind == (int)WishKind.Toy && today.Value == (int)ToyKind.Ball;
+            };
+            chatter.BrainLine = cue =>   // câu bé tự nghĩ (LLM nghĩ sẵn); hết câu thì ChatterService dùng câu mẫu
+            {
+                MindCue? m = BrainService.CueOf(cue, weather.Now.Raining, time.UtcNow.ToLocalTime().Hour);
+                return m.HasValue ? _brain.TakeThought(m.Value) : null;
+            };
+            _brain.BeginVisit();   // bé đếm giờ bạn hay ghé vườn
+            Debug.Log("[PawAI] Bộ não AI của bé: " + _mindHost.Status());
+
+            // Mẹo hướng dẫn theo tình huống (vườn không có nút nên chỉ cho người mới đúng lúc), mỗi mẹo 1 lần
+            _tips = new TipService(settings, _pets, health, evo, exprCfg, bus)
+            {
+                IsNight = () => dayCycle.IsNight,
+                HasWish = () => wishes.Current != null,   // Phase 13: mẹo bong bóng mong muốn + mẹo nấu món
+                CanCook = () => kitchen.CanCookAny,
+            };
+            Services.Register(_tips);
+
+            // Hướng dẫn người mới từng bước (Phase 18): chạy lần đầu vào vườn; trong lúc hướng dẫn thì mẹo lẻ tạm nghỉ
+            _tutorial = new TutorialService(settings, _pets, bus, _tips);
+            Services.Register(_tutorial);
+
+            // Thông báo nhắc chăm thú (Phase 4.5): ẩn app thì hẹn lịch (đói / buồn ngủ / bẩn / ốm / trứng nở),
+            // vào lại app thì xóa. Chơi đủ lâu thì hỏi có bật không, rồi mới xin quyền của máy.
+            _notifyOs = new MobileNotificationScheduler();
+            _notifications = new NotificationService(settings, _pets, time, cfg, exprCfg, _notifyOs, LocalOffset, null, log)
+            {
+                CropRipeAt = () => farm.NextRipeUtc,   // "vườn rau có quả chín rồi" (Phase 10.2)
+            };
+            Services.Register(_notifications);
+            _notifications.OnForeground();
+            Debug.Log("[PawAI] Ví: " + economy.Coins + " Coin · quảng cáo còn " + economy.AdsLeftToday + "/" + economy.MaxAdsPerDay + " lượt hôm nay");
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            gameObject.AddComponent<DebugOverlay>();   // công cụ test, không có trong bản phát hành
+            GardenDevPrefs.Load();   // công tắc vườn 3D đã đổi trong bảng DEV ở lần chơi trước (Phase 21.6)
+#endif
+            SceneFlow.EnterGarden(Services);
+        }
+
+        private void LogPet(ITimeProvider time)
+        {
+            PetData p = _pets.Current;
+            if (p == null)   // thú đã mất (kể cả lúc tắt app), đang chờ trứng nở
+            {
+                EggData egg = _pets.Egg;
+                Debug.Log("[PawAI] Thú đã mất · " + _pets.Memorials.Count + " bia mộ · " +
+                          (egg == null ? "không có trứng" : _pets.IsEggReady ? "trứng đã sẵn sàng nở"
+                              : "trứng nở sau " + (egg.ReadyAtUtc - time.UtcNow).TotalHours.ToString("0.0") + " giờ"));
+                return;
+            }
+            PetNeeds n = p.Needs;
+            Debug.Log($"[PawAI] Thú '{p.Name}' · DNA {_pets.DnaCode} · {p.Dna} · tuổi {p.AgeDays(time.UtcNow):0.00} ngày · " +
+                      $"no {n.Satiety:0} / sạch {n.Hygiene:0} / năng lượng {n.Energy:0} / vui {n.Mood:0} · " +
+                      $"file lưu: {Application.persistentDataPath}/save");
+        }
+
+        private void Update()
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            _mockAds?.Update(Time.unscaledDeltaTime);   // quảng cáo giả lập chạy theo giờ thật
+#endif
+            _online?.Update(Time.unscaledDeltaTime);   // tài khoản, giờ máy chủ, sao lưu
+            _net?.Update();   // tìm trận / nhịp trận PvP (mạng giả lập: người chơi ảo vào hàng chờ)
+            _notifyOs?.Tick();   // chờ người chơi trả lời hộp thoại xin quyền thông báo
+            _mindHost?.Tick(Time.unscaledDeltaTime);   // tải model, nạp model khi bé cần nghĩ, giải phóng khi nghỉ lâu
+            SceneFlow.TickHud(Time.unscaledDeltaTime);   // thanh nhỏ trên cùng của vườn (Phase 18)
+            if (_notifications != null && SceneFlow.Garden != null && !SceneFlow.InFight && !GardenUi.IsOpen)
+            {
+                _notifications.Update(Time.unscaledDeltaTime);
+                if (_notifications.ShouldAsk) SceneFlow.AskNotifications();   // 1 lần, sau khi chơi một lúc
+            }
+            if (_tips != null && SceneFlow.Garden != null && !SceneFlow.InFight && !GardenUi.IsOpen && (_tutorial == null || !_tutorial.Active))
+            {
+                TipId? tip = _tips.Update(Time.unscaledDeltaTime);
+                if (tip.HasValue) GardenUi.Tip(TipService.Text(tip.Value));
+            }
+            _tickTimer += Time.unscaledDeltaTime;
+            if (_tickTimer < 1f) return;
+            _tickTimer = 0f;
+            _pets.Tick();
+            if (SceneFlow.Garden != null && !SceneFlow.InFight) _brain?.Update();   // ở vườn: đến lúc thì nhờ AI ngẫm lại / nghĩ câu nói
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (_pets == null) return;
+            if (paused)
+            {
+                _pets.Save();
+                _online?.OnPause();   // tải file game lên máy chủ (có thể bị tắt hẳn sau đó)
+                _notifications?.OnBackground();   // hẹn thông báo nhắc chăm thú
+                _brain?.Interrupt();   // AI đang nghĩ dở: thôi, quay lại thì nghĩ lại
+                _mindHost?.OnPause();   // giải phóng model cho nhẹ máy
+            }
+            else
+            {
+                _pets.Tick();   // quay lại app: tính bù thời gian vắng mặt
+                _brain?.BeginVisit();
+                _online?.OnResume();   // đồng bộ giờ lại / nối lại máy chủ
+                _notifications?.OnForeground();   // đang ở trong game: xóa lịch + thông báo đang hiện
+            }
+        }
+
+        private void OnApplicationQuit()
+        {
+            _pets?.Save();
+            _notifications?.OnBackground();
+        }
+
+        /// <summary>Món khoái / đồ chơi khoái bạn đã phát hiện ra (bé nhắc tới trong câu nói, nhật ký).</summary>
+        private static System.Collections.Generic.List<string> Likes(BondService bond)
+        {
+            var likes = new System.Collections.Generic.List<string>();
+            if (bond.FruitKnown) likes.Add("quả " + CropNames.Of(bond.FavoriteFruit));
+            if (bond.DishKnown) likes.Add("món " + DishBook.Name(bond.FavoriteDish));
+            if (bond.ToyKnown) likes.Add(PawAI.Pet.ToyNames.Of(bond.FavoriteToy));
+            return likes;
+        }
+
+        /// <summary>Giờ trên máy − UTC (làm tròn phút): tính giờ yên tĩnh 22:00–08:00 của thông báo.</summary>
+        private static TimeSpan LocalOffset() => TimeSpan.FromMinutes(Math.Round((DateTime.Now - DateTime.UtcNow).TotalMinutes));
+    }
+
+    /// <summary>Ghi log ra Console của Unity.</summary>
+    public sealed class UnityLog : ILog
+    {
+        public void Info(string message) => Debug.Log(message);
+        public void Warn(string message) => Debug.LogWarning(message);
+        public void Error(string message) => Debug.LogError(message);
+    }
+}

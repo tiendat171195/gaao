@@ -1,6 +1,6 @@
-# Máy chủ riêng của PawFit
+# Máy chủ riêng của PawAI
 
-Máy chủ viết bằng **.NET 8 (ASP.NET Core) + SQLite**. Nó dùng lại đúng code luật game trong `Assets/PawFit/Scripts` (Core / Pet / Battle / Online), nên máy chủ chạy trận bằng cùng `BattleSimulation` với điện thoại. Firebase chỉ để dành cho thông báo đẩy (FCM) sau này.
+Máy chủ viết bằng **.NET 8 (ASP.NET Core) + SQLite**. Nó dùng lại đúng code luật game trong `Assets/PawAI/Scripts` (Core / Pet / Battle / Online), nên máy chủ chạy trận bằng cùng `BattleSimulation` với điện thoại. Firebase chỉ để dành cho thông báo đẩy (FCM) sau này.
 
 ## Máy chủ làm gì
 
@@ -20,14 +20,14 @@ brew install --cask dotnet-sdk
 ```
 
 ```bash
-cd gaao/Server/PawFit.Server
+cd gaao/Server/PawAI.Server
 ```
 
 ```bash
 dotnet run
 ```
 
-Thấy dòng `Now listening on: http://0.0.0.0:5080` là chạy rồi. Dữ liệu nằm ở `Server/PawFit.Server/data/pawfit.db`. Lần đầu chạy, macOS có thể hỏi có cho `dotnet` nhận kết nối không: bấm **Cho phép**.
+Thấy dòng `Now listening on: http://0.0.0.0:5080` là chạy rồi. Dữ liệu nằm ở `Server/PawAI.Server/data/pawai.db`. Lần đầu chạy, macOS có thể hỏi có cho `dotnet` nhận kết nối không: bấm **Cho phép**.
 
 Kiểm tra máy chủ:
 
@@ -35,7 +35,7 @@ Kiểm tra máy chủ:
 curl http://localhost:5080/
 ```
 
-Phải ra `PawFit server OK · proto 2`.
+Phải ra `PawAI server OK · proto 2`.
 
 **Nối điện thoại vào máy Mac** (cùng Wi-Fi, chỉ áp dụng cho bản **Dev**):
 
@@ -47,7 +47,7 @@ Phải ra `PawFit server OK · proto 2`.
 
 2. Chọn 1 trong 2 cách:
    - **Trên điện thoại:** mở game ▸ nút **DEV** ▸ mục **Máy chủ** ▸ gõ `192.168.1.10:5080` ▸ **Lưu**. Tắt hẳn game rồi mở lại.
-   - **Trước khi build:** ghi `http://192.168.1.10:5080` vào `Assets/PawFit/Resources/PawFitServer.txt` (dòng không bắt đầu bằng `#`).
+   - **Trước khi build:** ghi `http://192.168.1.10:5080` vào `Assets/PawAI/Resources/PawAIServer.txt` (dòng không bắt đầu bằng `#`).
 3. Mở **Đấu trường ▸ Tìm trận**. Mở game trên 2 máy thì 2 người tìm thấy nhau. Chỉ có 1 máy thì khoảng 6–15 giây sau sẽ gặp người chơi ảo.
 
 Bản Dev được nối `http://`. Bản Release bắt buộc `https://`, vì Android / iOS chặn `http`. Menu build đã tự đặt việc này.
@@ -55,7 +55,7 @@ Bản Dev được nối `http://`. Bản Release bắt buộc `https://`, vì A
 ## 2. Test máy chủ (không cần Unity)
 
 ```bash
-dotnet test Server/PawFit.Server.Tests
+dotnet test Server/PawAI.Server.Tests
 ```
 
 8 test, khoảng 10 giây. Test chạy máy chủ thật ở một cổng ngẫu nhiên, rồi dùng đúng code mạng của game để nối vào. Các tình huống được thử:
@@ -71,7 +71,7 @@ dotnet test Server/PawFit.Server.Tests
 **Cần chuẩn bị:**
 
 - **VPS Ubuntu 22.04 / 24.04**, gói nhỏ nhất (1 vCPU, 1–2 GB RAM) là đủ cho giai đoạn thử nghiệm. Nên chọn khu vực **Singapore** để độ trễ từ Việt Nam thấp.
-- **1 tên miền**, ví dụ `pawfit.ten-ban.com`, có bản ghi **A** trỏ về IP của VPS.
+- **1 tên miền**, ví dụ `pawai.ten-ban.com`, có bản ghi **A** trỏ về IP của VPS.
 
 **Trên VPS:**
 
@@ -89,7 +89,7 @@ Repo đang để riêng tư thì VPS cần đăng nhập GitHub trước khi `gi
 cd Server && cp .env.example .env && nano .env
 ```
 
-Trong `.env`, sửa `PAWFIT_DOMAIN=` thành tên miền của bạn rồi lưu lại.
+Trong `.env`, sửa `PAWAI_DOMAIN=` thành tên miền của bạn rồi lưu lại.
 
 ```bash
 sudo ufw allow 80 && sudo ufw allow 443
@@ -99,11 +99,11 @@ sudo ufw allow 80 && sudo ufw allow 443
 docker compose up -d --build
 ```
 
-Đợi khoảng 1 phút để Caddy tự xin chứng chỉ HTTPS (Let's Encrypt), rồi mở `https://tên-miền/` trên trình duyệt. Thấy `PawFit server OK` là xong.
+Đợi khoảng 1 phút để Caddy tự xin chứng chỉ HTTPS (Let's Encrypt), rồi mở `https://tên-miền/` trên trình duyệt. Thấy `PawAI server OK` là xong.
 
-Cuối cùng ghi `https://tên-miền` vào `Assets/PawFit/Resources/PawFitServer.txt` rồi build lại game (Release dùng được luôn).
+Cuối cùng ghi `https://tên-miền` vào `Assets/PawAI/Resources/PawAIServer.txt` rồi build lại game (Release dùng được luôn).
 
-**Cập nhật máy chủ** (dữ liệu nằm trong volume `pawfit-data` nên không mất):
+**Cập nhật máy chủ** (dữ liệu nằm trong volume `pawai-data` nên không mất):
 
 ```bash
 cd gaao && git pull && cd Server && docker compose up -d --build
@@ -112,22 +112,22 @@ cd gaao && git pull && cd Server && docker compose up -d --build
 **Xem log:**
 
 ```bash
-docker compose logs -f pawfit
+docker compose logs -f pawai
 ```
 
 **Sao lưu dữ liệu** (máy chủ dừng vài giây):
 
 ```bash
-docker compose stop pawfit && docker run --rm -v server_pawfit-data:/data -v "$PWD":/backup alpine cp /data/pawfit.db /backup/pawfit-$(date +%F).db && docker compose start pawfit
+docker compose stop pawai && docker run --rm -v server_pawai-data:/data -v "$PWD":/backup alpine cp /data/pawai.db /backup/pawai-$(date +%F).db && docker compose start pawai
 ```
 
 ## 4. Cấu hình
 
-Cấu hình đặt ở `appsettings.json`, mục `PawFit`, hoặc bằng biến môi trường `PawFit__Tên` (ví dụ `PawFit__BotDelaySeconds=10`).
+Cấu hình đặt ở `appsettings.json`, mục `PawAI`, hoặc bằng biến môi trường `PawAI__Tên` (ví dụ `PawAI__BotDelaySeconds=10`).
 
 | Tên | Mặc định | Ý nghĩa |
 |---|---|---|
-| `DbPath` | `data/pawfit.db` | File SQLite. Docker: `/data/pawfit.db`. |
+| `DbPath` | `data/pawai.db` | File SQLite. Docker: `/data/pawai.db`. |
 | `BehindProxy` | `false` | `true` khi chạy sau Caddy, để biết IP thật của người chơi. |
 | `BotDelaySeconds` | `6` | Chờ người thật bấy nhiêu giây rồi mới thả người chơi ảo. |
 | `GuestPerHourPerIp` | `30` | Mỗi IP tạo tối đa bấy nhiêu tài khoản khách mỗi giờ. |
@@ -152,7 +152,7 @@ Cổng mặc định là `5080`. Đổi bằng `--urls http://0.0.0.0:6000` ho�
 | `POST /v1/transfer-code` | Xin mã chuyển máy. |
 | `GET /v1/pvp` | WebSocket tìm trận + PvP. |
 
-Đường dẫn nào cần đăng nhập thì gửi header `Authorization: Bearer <mã đăng nhập>`. Tin nhắn có dạng như trong `Assets/PawFit/Scripts/Online/Protocol.cs`. Khi đổi luật trận hoặc tin nhắn thì tăng `NetProto.Version`: bản game cũ sẽ được báo "hãy cập nhật".
+Đường dẫn nào cần đăng nhập thì gửi header `Authorization: Bearer <mã đăng nhập>`. Tin nhắn có dạng như trong `Assets/PawAI/Scripts/Online/Protocol.cs`. Khi đổi luật trận hoặc tin nhắn thì tăng `NetProto.Version`: bản game cũ sẽ được báo "hãy cập nhật".
 
 ## 6. Giới hạn của giai đoạn thử nghiệm
 

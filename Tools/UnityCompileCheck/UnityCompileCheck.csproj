@@ -2,7 +2,7 @@
   <!--
     KIỂM TRA COMPILE code Unity (View, App, Editor) ngoài Unity, dựa trên stub API ở UnityStubs.cs:
         dotnet build Tools/UnityCompileCheck
-    Bắt được lỗi gõ sai, sai kiểu, thiếu using, gọi sai hàm của chính code PawFit.
+    Bắt được lỗi gõ sai, sai kiểu, thiếu using, gọi sai hàm của chính code PawAI.
     KHÔNG thay được bước mở project trong Unity thật (stub có thể khác API thật).
   -->
   <PropertyGroup>
@@ -13,18 +13,18 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <NoWarn>CS0436</NoWarn>
-    <!-- PAWFIT_NOTIFICATIONS = đã cài package Mobile Notifications (asmdef versionDefines). Kiểm nhánh chạy trên điện thoại:
-         dotnet build Tools/UnityCompileCheck "-p:DefineConstants=UNITY_ANDROID%3BPAWFIT_NOTIFICATIONS%3BPAWFIT_LLM" -o <thư mục tạm>
+    <!-- PAWAI_NOTIFICATIONS = đã cài package Mobile Notifications (asmdef versionDefines). Kiểm nhánh chạy trên điện thoại:
+         dotnet build Tools/UnityCompileCheck "-p:DefineConstants=UNITY_ANDROID%3BPAWAI_NOTIFICATIONS%3BPAWAI_LLM" -o <thư mục tạm>
          (iOS: UNITY_IOS thay cho UNITY_ANDROID) -->
-    <!-- PAWFIT_LLM = đã cài plugin LLMUnity (asmdef PawFit.Mind.Llama, versionDefines); stub ở LlmUnityStubs.cs. -->
-    <DefineConstants>$(DefineConstants);UNITY_EDITOR;PAWFIT_NOTIFICATIONS;PAWFIT_LLM</DefineConstants>
-    <RootNamespace>PawFit.CompileCheck</RootNamespace>
+    <!-- PAWAI_LLM = đã cài plugin LLMUnity (asmdef PawAI.Mind.Llama, versionDefines); stub ở LlmUnityStubs.cs. -->
+    <DefineConstants>$(DefineConstants);UNITY_EDITOR;PAWAI_NOTIFICATIONS;PAWAI_LLM</DefineConstants>
+    <RootNamespace>PawAI.CompileCheck</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="UnityStubs.cs" />
     <Compile Include="LlmUnityStubs.cs" />
-    <Compile Include="../../Assets/PawFit/Scripts/**/*.cs" />
-    <Compile Include="../../Assets/PawFit/Editor/**/*.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/**/*.cs" />
+    <Compile Include="../../Assets/PawAI/Editor/**/*.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />

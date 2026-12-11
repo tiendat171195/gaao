@@ -1,0 +1,14 @@
+{
+    "name": "PawAI.Pet.View",
+    "rootNamespace": "PawAI.Pet.View",
+    "references": ["PawAI.Core", "PawAI.Core.Unity", "PawAI.Pet"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

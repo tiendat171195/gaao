@@ -64,8 +64,8 @@ def make(slots_dir, png_dir, out):
     H = head + rows * ch + PAD + 40
     sheet = Image.new('RGB', (W, H), BG)
     d = ImageDraw.Draw(sheet)
-    d.text((PAD + 4, 22), "PawFit · Phase 21 — 26 ô model cảnh vật vườn (khuôn FBX)", font=f_title, fill=INK)
-    d.text((PAD + 6, 80), "Mỗi ô = 1 file trong Assets/PawFit/Resources/Garden/Models/ (thêm biến thể _2.._4). Cỡ ở đây là cỡ chuẩn lúc "
+    d.text((PAD + 4, 22), "PawAI · Phase 21 — 26 ô model cảnh vật vườn (khuôn FBX)", font=f_title, fill=INK)
+    d.text((PAD + 6, 80), "Mỗi ô = 1 file trong Assets/PawAI/Resources/Garden/Models/ (thêm biến thể _2.._4). Cỡ ở đây là cỡ chuẩn lúc "
                           "Scale = 1; game tự co giãn theo chỗ đặt.", font=f_sub, fill=SUB)
     d.text((PAD + 6, 110), "Mũi tên: đỏ = +X Unity (cửa nhà, thanh rào chạy theo) · xanh lá = lên · xanh dương = +Z Unity · "
                            "chấm trắng = gốc (chân món) · vàng = chỗ chim đậu · hồng = mốc nhà.", font=f_sub, fill=SUB)

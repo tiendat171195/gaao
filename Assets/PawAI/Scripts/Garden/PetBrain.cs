@@ -1,0 +1,569 @@
+using System;
+using System.Numerics;
+using PawAI.Core;
+using PawAI.Pet;
+
+namespace PawAI.Garden
+{
+    /// <summary>Thú đang làm gì trong vườn.</summary>
+    /// <summary>Petted = đang được vuốt ve (Phase 8.2). Playing = đang chơi đồ chơi: chạy theo bóng / lông vũ / bong bóng (Phase 8.3).</summary>
+    /// <summary>Bé đang làm gì. Resting (Phase 8.4) = ngồi nghỉ trên ghế gỗ.</summary>
+    public enum PetActivity { Idle, Wander, MoveTo, Led, GoingToZone, Eating, Bathing, Reacting, Sleeping, Training, Petted, Playing, Resting, Habit }
+
+    /// <summary>Bé vừa thức dậy vì sao: ngủ đủ giấc (View cho vươn vai + báo "dậy rồi") hay bạn gọi dậy.</summary>
+    public enum WakeReason { None = 0, Rested = 1, Player = 2 }
+
+    /// <summary>Chạm vào bé thì ra sao. Đang ngủ: lần đầu chỉ cựa mình (Nudged), chạm thêm trong vài giây mới dậy (Woke).</summary>
+    public enum PetTapResult { None = 0, Nudged = 1, Woke = 2, Reacted = 3, Wiped = 4 }
+
+    /// <summary>
+    /// "Bộ não" của thú trong vườn (C# thuần): nhận lệnh người chơi + tự quyết khi rảnh
+    /// (đi lang thang, đói thì tới chòi ăn chờ, buồn ngủ thì về ổ; ốm thì đi chậm, không chạy, hay về ổ nằm nghỉ).
+    /// View chỉ đọc Activity / Target / Run / SpeedFactor để điều khiển NavMeshAgent và chạy hiệu ứng.
+    /// </summary>
+    public sealed class PetBrain
+    {
+        private readonly GardenLayout _layout;
+        private readonly GardenConfig _cfg;
+        private readonly IRandom _rng;
+        private readonly PetService _pets;
+        private readonly CareActionService _care;
+        private float _timer;
+        private float _playerHold;
+        private float _moveTimeout;
+        private ZoneType _zoneGoal;
+        private Vector2 _lastLedPos;
+        private bool _hasLedPos;
+        private float _ledMeters;
+        private float _bedtimeSnooze;
+        private float _asleepFor;
+        private float _nudgeLeft;
+
+        public PetBrain(GardenLayout layout, GardenConfig cfg, IRandom rng, PetService pets, CareActionService care)
+        {
+            _layout = layout ?? throw new ArgumentNullException(nameof(layout));
+            _cfg = cfg ?? throw new ArgumentNullException(nameof(cfg));
+            _rng = rng ?? throw new ArgumentNullException(nameof(rng));
+            _pets = pets ?? throw new ArgumentNullException(nameof(pets));
+            _care = care ?? throw new ArgumentNullException(nameof(care));
+            Activity = PetActivity.Idle;
+            _timer = 1f;
+        }
+
+        public PetActivity Activity { get; private set; }
+
+        /// <summary>Lần thức dậy gần nhất là vì sao (đọc khi Activity vừa đổi khỏi Sleeping).</summary>
+        public WakeReason LastWake { get; private set; }
+
+        private bool Asleep => _pets.HasPet && _pets.Current.IsSleeping;
+
+        /// <summary>Đích đang đi tới (tọa độ mặt đất).</summary>
+        public Vector2 Target { get; private set; }
+
+        public bool Run { get; private set; }
+
+        public ZoneType ZoneGoal => _zoneGoal;
+
+        /// <summary>Hệ số tốc độ theo sức khỏe (mệt / ốm / nguy kịch đi chậm hơn).</summary>
+        public float SpeedFactor
+        {
+            get
+            {
+                switch (Stage)
+                {
+                    case HealthStage.Tired: return _cfg.TiredSpeedFactor;
+                    case HealthStage.Sick: return _cfg.SickSpeedFactor;
+                    case HealthStage.Critical: return _cfg.CriticalSpeedFactor;
+                    default: return 1f;
+                }
+            }
+        }
+
+        private HealthStage Stage => _pets.HasPet ? _pets.Current.Health.Stage : HealthStage.Dead;
+        private bool Ill => HealthRules.IsIll(Stage);
+
+        /// <summary>Có thú mới (nở từ trứng / thú mới): quên hết việc đang làm của con cũ.</summary>
+        public void Reset()
+        {
+            Activity = PetActivity.Idle;
+            _timer = 1f;
+            _playerHold = 0f;
+            _moveTimeout = 0f;
+            _zoneGoal = ZoneType.None;
+            _bedtimeSnooze = 0f;
+            _asleepFor = 0f;
+            _nudgeLeft = 0f;
+            LastWake = WakeReason.None;
+            Run = false;
+        }
+
+        /// <summary>Thú có đang cần di chuyển tới Target không.</summary>
+        public bool IsMoving =>
+            Activity == PetActivity.Wander || Activity == PetActivity.MoveTo ||
+            Activity == PetActivity.Led || Activity == PetActivity.GoingToZone || Activity == PetActivity.Playing ||
+            Activity == PetActivity.Habit && _habitMoving;
+
+        // ---- Phase 20.5: tập tính vườn theo loài + khoe kỹ năng ----
+        private bool _habitMoving;
+
+        /// <summary>Luật tập tính (HabitService.Pick): bé rảnh tự quyết việc thì hỏi có làm tập tính của loài / khoe kỹ năng không (null = không).</summary>
+        public Func<double, HabitPlan> WantsHabit { get; set; }
+
+        /// <summary>Tập tính đang làm (Activity == Habit), View điều khiển mục tiêu + dáng + hiệu ứng.</summary>
+        public HabitPlan Habit { get; private set; }
+
+        /// <summary>Bắt đầu 1 tập tính (luật chọn hoặc bảng DEV). Đang ngủ / không có thú: false.</summary>
+        public bool BeginHabit(HabitPlan plan, Vector2 petPos)
+        {
+            if (plan == null || !_pets.HasPet || _pets.Current.IsSleeping) return false;
+            Activity = PetActivity.Habit;
+            Habit = plan;
+            _timer = plan.Seconds;
+            _habitMoving = false;
+            Target = petPos;
+            Run = false;
+            return true;
+        }
+
+        /// <summary>Trong lúc làm tập tính: đi / chạy tới điểm này (bướm, gốc cây, chỗ nắng, điểm trên vòng bay...).</summary>
+        public void HabitMove(Vector2 target, bool run)
+        {
+            if (Activity != PetActivity.Habit) return;
+            Target = _layout.Clamp(target, 0.6f);
+            Run = run && !Ill;
+            _habitMoving = true;
+        }
+
+        /// <summary>Trong lúc làm tập tính: đứng lại tại chỗ (vồ, cào cây, phơi nắng, khoe kỹ năng).</summary>
+        public void HabitHold() => _habitMoving = false;
+
+        /// <summary>Xong tập tính (View báo xong sớm / hết giờ).</summary>
+        public void EndHabit()
+        {
+            if (Activity != PetActivity.Habit) return;
+            Habit = null;
+            _habitMoving = false;
+            SetIdle(RandomIdle());
+        }
+
+        /// <summary>Đang tự chơi bóng (bé tự quyết lúc rảnh), khác với người chơi ném bóng cho bé.</summary>
+        public bool SelfPlaying { get; private set; }
+
+        /// <summary>
+        /// Có bóng trong vườn thì View đặt hàm này (trả vị trí bóng). Bé rảnh + chán + còn khỏe thì thỉnh thoảng tự chạy tới đẩy bóng chơi.
+        /// `WantsSelfPlay(roll)` = luật của PlayService.
+        /// </summary>
+        public Func<Vector2?> BallPosition { get; set; }
+        public Func<double, bool> WantsSelfPlay { get; set; }
+
+        /// <summary>
+        /// Ghế gỗ trong vườn (Phase 8.4, View đặt khi dựng ghế): chỗ đứng trước ghế (tới đây rồi nhảy lên ngồi) + tâm ghế.
+        /// null = chưa có ghế. Có ghế thì bé hơi mệt hay tự ra ghế ngồi nghỉ; chạm ghế / thả bé lên ghế = bé ra ngồi.
+        /// </summary>
+        public Vector2? BenchStand { get; set; }
+        public Vector2? BenchCenter { get; set; }
+
+        /// <summary>
+        /// Đang là giờ đi ngủ không (Phase 10.1, View nối vào DayCycle.IsBedtime). Giờ đi ngủ: bé buồn ngủ sớm hơn
+        /// (NightSleepyBelowEnergy) và đã ngủ thì ngủ một mạch tới sáng, không tự dậy khi đủ năng lượng.
+        /// Bạn đánh thức bé thì bé thức thêm NightWakeSnoozeSeconds giây rồi mới buồn ngủ lại.
+        /// </summary>
+        public Func<bool> Bedtime { get; set; }
+
+        private bool IsBedtime => Bedtime != null && Bedtime();
+
+        /// <summary>Năng lượng dưới mức này thì bé tự về ổ ngủ (đêm cao hơn ngày).</summary>
+        public float SleepyThreshold =>
+            IsBedtime && _bedtimeSnooze <= 0f ? Math.Max(_cfg.SleepyBelowEnergy, _cfg.NightSleepyBelowEnergy) : _cfg.SleepyBelowEnergy;
+
+        // ------------------------------------------------------------------
+        // Lệnh từ người chơi
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Chạm xuống đất: thú chạy tới đó. Bé đang ngủ thì không nghe (chạm nhầm không làm bé thức — muốn gọi dậy thì chạm vào bé
+        /// hoặc kéo bé đi). Trả false nếu bé đang ngủ.
+        /// </summary>
+        public bool CommandMoveTo(Vector2 point, Vector2 petPos)
+        {
+            if (Asleep) return false;
+            StartMove(PetActivity.MoveTo, _layout.Clamp(point, 0.6f), true, petPos);
+            _playerHold = _cfg.PlayerHoldSeconds;
+            return true;
+        }
+
+        /// <summary>Bắt đầu kéo thú: thú chạy theo ngón tay.</summary>
+        public void BeginLead(Vector2 point)
+        {
+            WakeIfSleeping();
+            _hasLedPos = false;
+            Activity = PetActivity.Led;
+            Target = _layout.Clamp(point, 0.6f);
+            Run = true;
+            _playerHold = _cfg.PlayerHoldSeconds;
+        }
+
+        public void Lead(Vector2 point)
+        {
+            if (Activity == PetActivity.Led) Target = _layout.Clamp(point, 0.6f);
+        }
+
+        /// <summary>Thả tay khi đang kéo: thả vào hồ = đi tắm, vào ổ = đi ngủ, vào sân tập = tập, chỗ khác = đứng đó.</summary>
+        public void EndLead(Vector2 dropPoint, Vector2 petPos)
+        {
+            if (Activity != PetActivity.Led) return;
+            FlushRun();
+            ZoneType zone = _layout.ZoneAt(dropPoint);
+            if (zone == ZoneType.None && BenchCenter.HasValue && Vector2.Distance(dropPoint, BenchCenter.Value) < _cfg.BenchDropRadius)
+                zone = ZoneType.Bench;   // thả lên ghế gỗ: bé ngồi nghỉ (Phase 8.4)
+            if (zone == ZoneType.Pond || zone == ZoneType.Bed || zone == ZoneType.TrainingGround || zone == ZoneType.Bench) GoUse(zone, petPos);
+            else StartMove(PetActivity.MoveTo, _layout.Clamp(dropPoint, 0.6f), false, petPos);
+            _playerHold = _cfg.PlayerHoldSeconds;
+        }
+
+        /// <summary>Đi tới 1 khu và dùng nó (hồ: tắm, ổ: ngủ, chòi ăn: đứng chờ). Bé đang ngủ thì không nghe (false), như chạm đất.</summary>
+        public bool CommandUseZone(ZoneType zone, Vector2 petPos)
+        {
+            if (Asleep) return false;
+            GoUse(zone, petPos);
+            _playerHold = _cfg.PlayerHoldSeconds;
+            return true;
+        }
+
+        /// <summary>
+        /// Chạm vào thú: đang thức thì phản ứng (vuốt ve). Đang ngủ: lần đầu chỉ cựa mình, chạm thêm trong WakeTapWindowSeconds giây
+        /// mới dậy (chạm nhầm không làm bé thức). Thú ốm: lau người, không đánh thức.
+        /// </summary>
+        public PetTapResult OnTapped()
+        {
+            if (!_pets.HasPet) return PetTapResult.None;
+            if (Ill)
+            {
+                _care.Pet();   // = lau người
+                if (_pets.Current.IsSleeping) return PetTapResult.Wiped;
+                Activity = PetActivity.Reacting;
+                _timer = _cfg.ReactSeconds;
+                _playerHold = Math.Max(_playerHold, 2f);
+                return PetTapResult.Wiped;
+            }
+            if (_pets.Current.IsSleeping)
+            {
+                if (_nudgeLeft <= 0f)
+                {
+                    _nudgeLeft = _cfg.WakeTapWindowSeconds;
+                    return PetTapResult.Nudged;
+                }
+                WakeIfSleeping();
+                SetIdle(1.5f);
+                return PetTapResult.Woke;
+            }
+            _care.Pet();
+            Activity = PetActivity.Reacting;
+            _timer = _cfg.ReactSeconds;
+            _playerHold = Math.Max(_playerHold, 2f);
+            return PetTapResult.Reacted;
+        }
+
+        /// <summary>Bắt đầu được vuốt ve: đứng yên tận hưởng. Đang ngủ thì vẫn ngủ (vuốt nhẹ không đánh thức).</summary>
+        public void BeginPetting()
+        {
+            if (!_pets.HasPet || _pets.Current.IsSleeping) return;
+            Activity = PetActivity.Petted;
+            _timer = 30f;   // an toàn: View quên báo thả tay thì tự thôi
+            Run = false;
+            _playerHold = Math.Max(_playerHold, 3f);
+        }
+
+        /// <summary>1 lượt xoa trên người thú (mỗi lượt cộng vui, có thời gian chờ ở CareActionService).</summary>
+        public void Stroke()
+        {
+            if (!_pets.HasPet) return;
+            _care.Stroke();
+            if (Activity == PetActivity.Petted) _timer = Math.Max(_timer, 5f);
+        }
+
+        /// <summary>Thả tay sau khi vuốt: vui vẻ phản ứng 1 chút rồi làm việc khác.</summary>
+        public void EndPetting()
+        {
+            if (Activity != PetActivity.Petted) return;
+            Activity = PetActivity.Reacting;
+            _timer = _cfg.ReactSeconds;
+            _playerHold = Math.Max(_playerHold, 2f);
+        }
+
+        /// <summary>
+        /// Chơi đồ chơi: chạy theo `target` (View gọi liên tục khi bóng / lông vũ / bong bóng di chuyển).
+        /// View thôi gọi quá 4 giây thì bé tự thôi chơi.
+        /// </summary>
+        public void Play(Vector2 target, bool selfPlay = false)
+        {
+            if (!_pets.HasPet || _pets.Current.IsSleeping) return;
+            Activity = PetActivity.Playing;
+            SelfPlaying = selfPlay;
+            Target = _layout.Clamp(target, 0.6f);
+            Run = !Ill;
+            _timer = Math.Max(_timer, 4f);
+            if (!selfPlay) _playerHold = Math.Max(_playerHold, 4f);
+        }
+
+        /// <summary>Thôi chơi (bé nhặt bóng về rồi / người chơi thả lông vũ): vui vẻ phản ứng 1 chút.</summary>
+        public void EndPlay()
+        {
+            if (Activity != PetActivity.Playing) return;
+            SelfPlaying = false;
+            Activity = PetActivity.Reacting;
+            _timer = _cfg.ReactSeconds;
+        }
+
+        /// <summary>
+        /// Đứng yên tại chỗ nhìn bạn `seconds` giây (làm trò, ra chào bạn — Phase 12). Đang ngủ / không có thú: false.
+        /// </summary>
+        public bool Perform(float seconds)
+        {
+            if (!_pets.HasPet || _pets.Current.IsSleeping) return false;
+            Activity = PetActivity.Reacting;
+            _timer = Math.Max(_cfg.ReactSeconds, seconds);
+            _playerHold = Math.Max(_playerHold, seconds + 1f);
+            return true;
+        }
+
+        /// <summary>Đã cho ăn thành công: đứng ăn 1 lúc.</summary>
+        public void OnFed()
+        {
+            Activity = PetActivity.Eating;
+            _timer = _cfg.EatSeconds;
+            _playerHold = Math.Max(_playerHold, 3f);
+        }
+
+        // ------------------------------------------------------------------
+        // Mỗi frame
+        // ------------------------------------------------------------------
+
+        public void Update(float dt, Vector2 petPos)
+        {
+            if (!_pets.HasPet) return;
+            if (Activity != PetActivity.Habit && Habit != null)   // bị bạn gọi / cho ăn / dắt đi giữa chừng: thôi tập tính
+            {
+                Habit = null;
+                _habitMoving = false;
+            }
+            _playerHold = Math.Max(0f, _playerHold - dt);
+            _bedtimeSnooze = Math.Max(0f, _bedtimeSnooze - dt);
+            _nudgeLeft = Math.Max(0f, _nudgeLeft - dt);
+            PetData pet = _pets.Current;
+            if (pet.IsSleeping && Activity != PetActivity.Sleeping) EnterSleep();   // vd vừa mở game: bé đang ngủ trong file lưu
+
+            switch (Activity)
+            {
+                case PetActivity.Sleeping:
+                    _asleepFor += dt;
+                    if (!pet.IsSleeping) SetIdle(1f);
+                    else if (pet.Needs.Energy >= _cfg.WakeAboveEnergy && !IsBedtime   // đêm: ngủ một mạch tới sáng
+                             && _asleepFor >= _cfg.WakeGraceSeconds)                  // vừa mở game: ngủ thêm chút cho bạn thấy rồi mới dậy
+                    {
+                        _care.Wake();
+                        LastWake = WakeReason.Rested;
+                        SetIdle(1f);
+                    }
+                    break;
+
+                case PetActivity.Eating:
+                case PetActivity.Bathing:
+                case PetActivity.Reacting:
+                case PetActivity.Training:
+                case PetActivity.Petted:
+                case PetActivity.Resting:
+                    _timer -= dt;
+                    if (_timer <= 0f) SetIdle(RandomIdle());
+                    break;
+
+                case PetActivity.MoveTo:
+                case PetActivity.Wander:
+                    _moveTimeout -= dt;
+                    if (Arrived(petPos) || _moveTimeout <= 0f) SetIdle(RandomIdle());
+                    break;
+
+                case PetActivity.GoingToZone:
+                    _moveTimeout -= dt;
+                    if (Arrived(petPos) || _moveTimeout <= 0f) UseZone(_zoneGoal);
+                    break;
+
+                case PetActivity.Playing:   // View cập nhật Target theo đồ chơi; thôi cập nhật thì tự thôi chơi
+                    _timer -= dt;
+                    if (_timer <= 0f)
+                    {
+                        SelfPlaying = false;
+                        SetIdle(RandomIdle());
+                    }
+                    break;
+
+                case PetActivity.Habit:   // tập tính vườn: View điều khiển; hết giờ thì thôi
+                    _timer -= dt;
+                    if (_timer <= 0f) EndHabit();
+                    break;
+
+                case PetActivity.Led:   // View cập nhật Target theo ngón tay; chạy theo tay = tập Tốc độ
+                    if (_hasLedPos) _ledMeters += Vector2.Distance(petPos, _lastLedPos);
+                    _lastLedPos = petPos;
+                    _hasLedPos = true;
+                    if (_ledMeters >= 1f) FlushRun();
+                    break;
+
+                default:     // Idle
+                    _timer -= dt;
+                    if (_timer <= 0f && _playerHold <= 0f) Decide(petPos);
+                    break;
+            }
+        }
+
+        private void Decide(Vector2 petPos)
+        {
+            PetNeeds n = _pets.Current.Needs;
+            if (n.Energy < SleepyThreshold)   // đêm buồn ngủ sớm hơn (Phase 10.1)
+            {
+                GoUse(ZoneType.Bed, petPos);
+                return;
+            }
+            if (n.Satiety < _cfg.HungryBelowSatiety)
+            {
+                GardenZone hut = _layout.Get(ZoneType.FoodHut);
+                if (hut != null && Vector2.Distance(petPos, hut.UsePoint) > 1.2f) GoUse(ZoneType.FoodHut, petPos);
+                else SetIdle(RandomIdle() * 1.5f);   // đói: đứng chờ ở chòi ăn (nhìn chòi + kêu)
+                return;
+            }
+            if (Ill)   // ốm: không lang thang, mệt chút là về ổ nằm nghỉ
+            {
+                float rest = Stage == HealthStage.Critical ? _cfg.CriticalRestBelowEnergy : _cfg.SickRestBelowEnergy;
+                if (n.Energy < rest) GoUse(ZoneType.Bed, petPos);
+                else SetIdle(RandomIdle() * 2f);
+                return;
+            }
+            if (BenchStand.HasValue && n.Energy < _cfg.BenchRestBelowEnergy && _rng.NextDouble() < _cfg.BenchRestChance)
+            {
+                GoUse(ZoneType.Bench, petPos);   // hơi mệt: ra ghế gỗ ngồi nghỉ (Phase 8.4)
+                return;
+            }
+            if (Stage == HealthStage.Tired && _rng.NextDouble() < 0.5)   // mệt: lười đi hơn
+            {
+                SetIdle(RandomIdle() * 1.5f);
+                return;
+            }
+            HabitPlan habit = WantsHabit?.Invoke(_rng.NextDouble());   // Phase 20.5: tập tính của loài (đuổi bướm, bay quanh cây...) / khoe kỹ năng
+            if (habit != null && BeginHabit(habit, petPos)) return;
+            Vector2? ball = BallPosition?.Invoke();   // rảnh + chán: tự chạy tới đẩy bóng chơi (Phase 8.3)
+            if (ball.HasValue && WantsSelfPlay != null && WantsSelfPlay(_rng.NextDouble()))
+            {
+                Play(ball.Value, true);
+                _timer = 10f;
+                return;
+            }
+            StartMove(PetActivity.Wander, RandomWanderPoint(petPos), _rng.NextDouble() < 0.15, petPos);
+        }
+
+        private void UseZone(ZoneType zone)
+        {
+            switch (zone)
+            {
+                case ZoneType.Pond:
+                    if (_care.Bathe() == CareResult.Ok)
+                    {
+                        Activity = PetActivity.Bathing;
+                        _timer = _cfg.BatheSeconds;
+                    }
+                    else SetIdle(RandomIdle());   // ốm: lắc đầu không chịu xuống nước
+                    break;
+                case ZoneType.Bed:
+                    if (_care.Sleep() == CareResult.Ok) EnterSleep();
+                    else SetIdle(RandomIdle());
+                    break;
+                case ZoneType.Bench:   // ghế gỗ: nhảy lên ngồi nghỉ (Phase 8.4)
+                    if (_care.RestOnBench() == CareResult.Ok)
+                    {
+                        Activity = PetActivity.Resting;
+                        _timer = _cfg.BenchRestSeconds;
+                    }
+                    else SetIdle(RandomIdle());
+                    break;
+                case ZoneType.TrainingGround:   // đấm hình nộm: Sức mạnh
+                    if (_care.Workout() == CareResult.Ok)
+                    {
+                        Activity = PetActivity.Training;
+                        _timer = _cfg.WorkoutSeconds;
+                    }
+                    else SetIdle(RandomIdle());
+                    break;
+                default:
+                    SetIdle(RandomIdle());
+                    break;
+            }
+            _zoneGoal = ZoneType.None;
+        }
+
+        private void GoUse(ZoneType zone, Vector2 petPos)
+        {
+            Vector2? use = zone == ZoneType.Bench ? BenchStand : _layout.Get(zone)?.UsePoint;
+            if (!use.HasValue)
+            {
+                SetIdle(RandomIdle());
+                return;
+            }
+            _zoneGoal = zone;
+            StartMove(PetActivity.GoingToZone, use.Value, zone != ZoneType.Bed && zone != ZoneType.Bench, petPos);   // về ổ / ra ghế: đi thong thả
+        }
+
+        private void StartMove(PetActivity activity, Vector2 target, bool run, Vector2 petPos)
+        {
+            Activity = activity;
+            Target = target;
+            Run = run && !Ill;   // ốm thì không chạy
+            float speed = run ? _cfg.RunSpeed : _cfg.WalkSpeed;
+            _moveTimeout = Vector2.Distance(petPos, target) / speed * 2f + _cfg.MoveTimeoutExtraSeconds;
+        }
+
+        private void SetIdle(float seconds)
+        {
+            Activity = PetActivity.Idle;
+            _timer = seconds;
+            Run = false;
+        }
+
+        private void FlushRun()
+        {
+            if (_ledMeters > 0f) _care.Run(_ledMeters);
+            _ledMeters = 0f;
+        }
+
+        private void WakeIfSleeping()
+        {
+            if (!_pets.Current.IsSleeping) return;
+            _care.Wake();
+            LastWake = WakeReason.Player;
+            if (IsBedtime) _bedtimeSnooze = _cfg.NightWakeSnoozeSeconds;   // bạn gọi bé dậy giữa đêm: thức chơi thêm 1 lúc
+        }
+
+        private void EnterSleep()
+        {
+            Activity = PetActivity.Sleeping;
+            _asleepFor = 0f;
+            _nudgeLeft = 0f;
+            Run = false;
+        }
+
+        private bool Arrived(Vector2 petPos) => Vector2.Distance(petPos, Target) <= _cfg.ArriveDistance;
+
+        private float RandomIdle() => _cfg.IdleMinSeconds + (float)_rng.NextDouble() * (_cfg.IdleMaxSeconds - _cfg.IdleMinSeconds);
+
+        /// <summary>Điểm lang thang ngẫu nhiên: trong vườn, không rơi vào giữa các khu.</summary>
+        private Vector2 RandomWanderPoint(Vector2 from)
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                double a = _rng.NextDouble() * Math.PI * 2.0;
+                float d = 1.5f + (float)_rng.NextDouble() * (_cfg.WanderRadius - 1.5f);
+                var p = _layout.Clamp(from + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * d, 1f);
+                if (_layout.ZoneAt(p) == ZoneType.None) return p;
+            }
+            return _layout.PetSpawn;
+        }
+    }
+}

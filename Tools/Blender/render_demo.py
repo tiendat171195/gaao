@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-render_demo.py — Render ảnh demo Phase 0.5 (POC hình ảnh thú PawFit).
+render_demo.py — Render ảnh demo Phase 0.5 (POC hình ảnh thú PawAI).
 
 Cách chạy (Blender 4.x, không cần GPU):
     blender -b --factory-startup --python Tools/Blender/render_demo.py -- <cảnh> <file.png> [draft|final]
@@ -21,7 +21,7 @@ from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import pawfit_kit as K  # noqa: E402
+import pawai_kit as K  # noqa: E402
 
 # ----------------------------------------------------------------------------
 # DNA mẫu (mỗi con là 1 bộ gene hình dạng)

@@ -1,0 +1,15 @@
+{
+    "name": "PawAI.Battle.View",
+    "rootNamespace": "PawAI.Battle.View",
+    "references": ["PawAI.Core", "PawAI.Core.Unity", "PawAI.Pet", "PawAI.Pet.View", "PawAI.Battle", "PawAI.Garden.View",
+                   "UnityEngine.UI"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

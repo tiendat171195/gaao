@@ -204,7 +204,7 @@ def setup(res, samples, cam_target, cam_dist, ortho_width=None):
         cam.data.ortho_scale = ortho_width
     else:
         cam.data.lens = 60
-    view = os.environ.get("PAWFIT_VIEW", "34")   # 34 = 3/4 trước-trái (mặc định), side = nhìn ngang từ bên trái thú (xem dáng đi / vồ)
+    view = os.environ.get("PAWAI_VIEW", "34")   # 34 = 3/4 trước-trái (mặc định), side = nhìn ngang từ bên trái thú (xem dáng đi / vồ)
     dirs = {"side": (1.0, -0.12, 0.22), "top": (0.06, -0.3, 1.0), "front": (0.2, -1.0, 0.22)}
     d = Vector(dirs.get(view, (0.55, -1.0, 0.42))).normalized() * cam_dist
     cam.location = cam_target + d
@@ -239,7 +239,7 @@ def main():
         mat = skin_material()
         root, info = import_creature(folder, n, Vector((0, 0, 0)), mat)
         center, diag = frame(root, info)
-        wide = 1.0 if os.environ.get("PAWFIT_VIEW", "34") in ("side", "top") else 0.82   # nhìn ngang / từ trên: thú dài, để khung rộng hơn
+        wide = 1.0 if os.environ.get("PAWAI_VIEW", "34") in ("side", "top") else 0.82   # nhìn ngang / từ trên: thú dài, để khung rộng hơn
         setup((size, size), samples, center, 30, ortho_width=diag * wide)
         bpy.context.scene.render.filepath = os.path.join(out, n + ".png")
         bpy.ops.render.render(write_still=True)

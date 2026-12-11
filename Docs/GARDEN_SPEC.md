@@ -1,7 +1,7 @@
-# PawFit — Chuẩn model cảnh vật vườn (Phase 21)
+# PawAI — Chuẩn model cảnh vật vườn (Phase 21)
 
 Vườn Phase 21 do code dựng hết: địa hình cao thấp, hồ sâu, suối, cây, bụi, đá, hoa, rào, nhà. Mỗi món cảnh vật thuộc **1 trong 26 ô** (bảng §2).
-Bạn làm model đẹp hơn cho ô nào (tool AI gen 3D hoặc tự dựng) thì **thả 1 file FBX đúng tên ô** vào `Assets/PawFit/Resources/Garden/Models/`.
+Bạn làm model đẹp hơn cho ô nào (tool AI gen 3D hoặc tự dựng) thì **thả 1 file FBX đúng tên ô** vào `Assets/PawAI/Resources/Garden/Models/`.
 Game tự dùng model đó **ở mọi chỗ ô đó xuất hiện** (ví dụ 213 cây thông xa), tự đặt lên mặt đất, xoay, co giãn, gộp lô vẽ. Không phải sửa code,
 không phải đặt tay trong cảnh. Ô nào chưa có file thì game dùng bản dựng bằng code như hiện giờ.
 
@@ -21,10 +21,10 @@ File khuôn FBX (đúng lưới bản code, mở bằng Blender hoặc kéo vào
    blender -b --factory-startup -P Tools/Blender/garden_slots.py -- fit cay_soi.glb Tree_Oak out/Tree_Oak.fbx Tools/Blender/garden_templates/slots.json
    ```
 
-4. **Chép** `out/Tree_Oak.fbx` vào `Assets/PawFit/Resources/Garden/Models/`. Trong Unity chọn file ▸ Inspector ▸ tab **Model**:
+4. **Chép** `out/Tree_Oak.fbx` vào `Assets/PawAI/Resources/Garden/Models/`. Trong Unity chọn file ▸ Inspector ▸ tab **Model**:
    Scale Factor `1`, Convert Units ✓, **Bake Axis Conversion ✓**, **Read/Write ✓** ▸ Apply (§4). Muốn nhiều kiểu: thêm `Tree_Oak_2.fbx` … `Tree_Oak_4.fbx`.
 5. **Chạy game** ▸ DEV ▸ mục **"Vườn 3D + tắm hồ"**: dòng `Model ngoài: 1 file · đều đạt`, mỗi file 1 dòng ✓ / ! kèm lời khuyên.
-   Console có `[PawFit] Cảnh vật dùng model ngoài Garden/Models/Tree_Oak`.
+   Console có `[PawAI] Cảnh vật dùng model ngoài Garden/Models/Tree_Oak`.
 
 ---
 
@@ -150,16 +150,16 @@ Muốn đổi **vẻ ngoài** của chúng: thay ảnh (§5).
 
 ## 4. Nhập vào Unity
 
-1. Chép FBX (và texture nếu không nhúng) vào `Assets/PawFit/Resources/Garden/Models/`.
+1. Chép FBX (và texture nếu không nhúng) vào `Assets/PawAI/Resources/Garden/Models/`.
 2. Inspector ▸ **Model**: Scale Factor `1` · Convert Units ✓ · **Bake Axis Conversion ✓** · **Read/Write ✓** (để game gộp lô vẽ + đọc kênh phụ của khuôn) ·
    Import Cameras / Lights ✗ · Mesh Compression Off · Normals: Import.
 3. **Rig**: Animation Type `None`. **Animation**: Import Animation ✗.
 4. **Materials**: giữ mặc định (URP đổi sang URP Lit). Lá có lỗ (alpha): Extract Materials ▸ vật liệu lá: Alpha Clipping ✓ (0,5), Render Face `Both`.
 5. GLB thì đưa qua lệnh `fit` (§7) để ra FBX — Unity không đọc GLB nếu chưa cài package glTFast.
 
-**Vật liệu đặc biệt của khuôn**: vật liệu tên `PawFit_Solid`, `PawFit_Foliage`, `PawFit_Grass`, `PawFit_Glow` được game **đổi sang vật liệu của vườn**
+**Vật liệu đặc biệt của khuôn**: vật liệu tên `PawAI_Solid`, `PawAI_Foliage`, `PawAI_Grass`, `PawAI_Glow` được game **đổi sang vật liệu của vườn**
 (màu đỉnh, lá cắt alpha, lay theo gió, vân chi tiết, đèn sáng ban đêm). Dùng khi bạn sửa thẳng từ file khuôn (giữ màu đỉnh + UV): ví dụ đổi dáng cây
-khuôn nhưng vẫn lay gió. Model AI có texture riêng thì đặt tên vật liệu khác (không bắt đầu bằng `PawFit_`) — model đứng yên, không lay gió.
+khuôn nhưng vẫn lay gió. Model AI có texture riêng thì đặt tên vật liệu khác (không bắt đầu bằng `PawAI_`) — model đứng yên, không lay gió.
 
 Thả nguyên file khuôn `Tools/Blender/garden_templates/Tree_Oak.fbx` vào thư mục Models là cách thử nhanh đường ống: cây trông y như bản code.
 
@@ -167,7 +167,7 @@ Thả nguyên file khuôn `Tools/Blender/garden_templates/Tree_Oak.fbx` vào th�
 
 ## 5. Ảnh thay được (không cần model)
 
-Đặt PNG vào `Assets/PawFit/Resources/Garden/Textures/` (Texture Type `Default`, sRGB ✓, Generate Mip Maps ✓):
+Đặt PNG vào `Assets/PawAI/Resources/Garden/Textures/` (Texture Type `Default`, sRGB ✓, Generate Mip Maps ✓):
 
 | Tên file | Cỡ | Dùng cho | Kênh |
 |---|---|---|---|
@@ -273,7 +273,7 @@ blender -b --factory-startup -P Tools/Blender/garden_fit_test.py -- Tools/Blende
   (hoặc dừng Play) rồi mở lại** để dựng lại vườn.
 - Dòng báo từng file: `✓ Tree_Oak: 3.49 × 4.63 × 3.88 m, 2,785 tam giác — đạt` hoặc `! …` kèm lý do + cách sửa
   (lệch cỡ / sai đơn vị, nằm ngang, quá ngân sách, thanh rào sai trục, game đã tự chỉnh gốc, nên bật Read/Write).
-- Console: `[PawFit] Cảnh vật dùng model ngoài …`, `[PawFit] Dùng ảnh ngoài Garden/Textures/…`, và dòng tổng số ô model ngoài + số lưới gộp lô.
+- Console: `[PawAI] Cảnh vật dùng model ngoài …`, `[PawAI] Dùng ảnh ngoài Garden/Textures/…`, và dòng tổng số ô model ngoài + số lưới gộp lô.
 - Logic không cần Unity: `dotnet test Tools/LogicTests --filter "FullyQualifiedName~SceneryTests"` (bố trí tất định, món nằm trên mặt đất,
   vật cản không chắn lối / khu, cỡ khuôn khớp bảng ô, soát cỡ / gốc / thanh rào).
 

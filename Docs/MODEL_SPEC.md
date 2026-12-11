@@ -1,4 +1,4 @@
-# PawFit — Yêu cầu kỹ thuật model (Gen 2 + vườn)
+# PawAI — Yêu cầu kỹ thuật model (Gen 2 + vườn)
 
 Tài liệu cho người làm model: làm bằng tool nào cũng được (Blender, Maya, tool tạo 3D bằng AI, mua asset có sẵn). Model làm đúng các mục **Bắt buộc** thì ghép vào game không phải sửa gameplay. Mục **Nên có** giúp thú sống động hơn; thiếu thì game dùng cách thay thế (ghi ở từng mục).
 
@@ -65,7 +65,7 @@ Gameplay chỉ cần thú có đủ "điểm cắm" ở mục 2.4–2.8. Có 2 c
 **Cách 2 — 1 thân + blendshape (giống Gen 1, nâng cao):**
 - 1 thân gốc (dáng Baby / Child) kèm blendshape biến dần thành từng dạng Adult: `to_adult_fire`, `to_adult_water`, `to_adult_light`, `to_adult_steel`, `to_adult_shadow` (100% = Adult hoàn chỉnh).
 - Thú lớn mượt từng ngày, Teen "nghiêng" dần về dạng sắp thành.
-- Khó hơn: blendshape làm dời đầu / đuôi, nên phải giao kèm bảng dời của tâm đầu, gốc đuôi và đầu mỗi xương cho từng blendshape. Gen 1 có file mẫu `Assets/PawFit/Resources/Pets/Gen1/PawFit_Gen1_Anchors.json`.
+- Khó hơn: blendshape làm dời đầu / đuôi, nên phải giao kèm bảng dời của tâm đầu, gốc đuôi và đầu mỗi xương cho từng blendshape. Gen 1 có file mẫu `Assets/PawAI/Resources/Pets/Gen1/PawAI_Gen1_Anchors.json`.
 
 ### 2.3. Năm dạng Adult (GDD mục 4)
 
@@ -204,7 +204,7 @@ Mục tiêu 60 khung hình / giây trên máy Android tầm trung (URP).
 ## 3. Vườn
 
 > **Phase 21:** cảnh vật thiên nhiên + nhà gỗ (cây, rừng xa, bụi, đá, đá lát, hoa, lau, lá súng, nấm, rào, cổng, nhà) giờ là **26 ô model**:
-> thả FBX đúng tên ô vào `Assets/PawFit/Resources/Garden/Models/` là game dùng ở mọi chỗ — chuẩn từng ô, khuôn FBX, lệnh Blender đưa model AI
+> thả FBX đúng tên ô vào `Assets/PawAI/Resources/Garden/Models/` là game dùng ở mọi chỗ — chuẩn từng ô, khuôn FBX, lệnh Blender đưa model AI
 > về chuẩn: **[`Docs/GARDEN_SPEC.md`](GARDEN_SPEC.md)**. Mục 3 dưới đây còn dùng cho các khu chơi (ổ ngủ, khay ăn, hình nộm, quầy, hòm thư…) và đồ nhỏ.
 
 ### 3.1. Khung vườn
@@ -279,7 +279,7 @@ Tọa độ (X, Z) tính bằng mét; Y theo địa hình (mục 3.1, game tự 
 ## 4. Giao file
 
 ```
-PawFit_Gen2/
+PawAI_Gen2/
 ├── Pets/
 │   ├── Pet_Baby.fbx, Pet_Child.fbx, Pet_Teen.fbx              (Cách 1)
 │   ├── Pet_Adult_Fire.fbx … Pet_Adult_Shadow.fbx

@@ -1,0 +1,35 @@
+{
+    "name": "PawAI.App",
+    "rootNamespace": "PawAI.App",
+    "references": [
+        "PawAI.Core",
+        "PawAI.Core.Unity",
+        "PawAI.Pet",
+        "PawAI.Pet.View",
+        "PawAI.Garden",
+        "PawAI.Garden.View",
+        "PawAI.Battle",
+        "PawAI.Battle.View",
+        "PawAI.Economy",
+        "PawAI.Online",
+        "Unity.Notifications.Unified",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "Newtonsoft.Json.dll"
+    ],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.mobile.notifications",
+            "expression": "2.5.0",
+            "define": "PAWAI_NOTIFICATIONS"
+        }
+    ],
+    "noEngineReferences": false
+}

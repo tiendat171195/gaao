@@ -1,5 +1,5 @@
 // Stub API của plugin LLMUnity v3.0.3 (gói "ai.undream.llm", github.com/undreamai/LLMUnity, Apache-2.0) — chỉ những gì
-// PawFit.Mind.Llama dùng, để kiểm tra biên dịch nhánh PAWFIT_LLM ngoài Unity. Không phải API Unity nên công cụ soát API bỏ qua file này.
+// PawAI.Mind.Llama dùng, để kiểm tra biên dịch nhánh PAWAI_LLM ngoài Unity. Không phải API Unity nên công cụ soát API bỏ qua file này.
 // Tên + kiểu lấy theo mã nguồn LLMUnity v3.0.3 (Runtime/LLM.cs, LLMClient.cs, LLMAgent.cs); khi nâng cấp plugin thì soát lại.
 using System;
 using System.Threading.Tasks;

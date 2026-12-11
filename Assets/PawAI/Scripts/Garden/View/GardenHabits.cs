@@ -1,0 +1,946 @@
+using System;
+using System.Collections.Generic;
+using PawAI.Battle;
+using PawAI.Core;
+using PawAI.Core.Audio;
+using PawAI.Core.Unity;
+using PawAI.Pet;
+using PawAI.Pet.View;
+using UnityEngine;
+using Random = UnityEngine.Random;
+
+namespace PawAI.Garden.View
+{
+    /// <summary>
+    /// Tập tính vườn theo loài + bé tự khoe kỹ năng (Phase 20.5) — chỉ là hình, luật chọn ở HabitService (C# thuần):
+    ///  * Mèo đuổi bướm: bướm bay lượn gần bé, bé chạy theo, khom người lắc mông rồi vồ, bướm vụt đi; đôi khi bướm đậu lên mũi bé.
+    ///  * Hổ rình mồi: chiếc lá rơi, hổ hạ thấp người bò rình chậm rãi, nằm im rồi bật vồ trúng lá.
+    ///  * Mèo / hổ cào cây: tới gốc cây, chồm lên mài vuốt, vụn gỗ bay.
+    ///  * Chim bay quanh cây 2 vòng / bay lên đậu cành hót líu lo.
+    ///  * Rắn ra chỗ nắng duỗi mình phơi nắng / cuộn tròn nghỉ dưới bóng cây. Rồng phơi nắng dang cánh.
+    ///  * Rồng bay một vòng thật cao trên vườn, phả khói.
+    ///  * Khoe kỹ năng: bé nói tên chiêu, tung đúng dáng chiêu của dạng Loài × Hệ (cào lửa vào chiếc lá, phun lửa lên trời, nhìn hóa đá viên sỏi...),
+    ///    hiệu ứng theo kiểu chiêu + màu theo hệ; lần đầu khoe ghi vào sổ kỷ niệm.
+    /// Bạn chạm / gọi / cho ăn / dắt bé lúc đang làm thì bé thôi ngay (bộ não đổi việc), bướm / lá tự bay đi.
+    /// </summary>
+    public sealed class GardenHabits : MonoBehaviour
+    {
+        // ------------------------------------------------------------------ màu theo hệ (giống bảng màu chiêu trong trận)
+
+        private readonly struct Pal
+        {
+            public readonly Color Core, Main, Edge;
+            public readonly float Body;
+
+            public Pal(Color core, Color main, Color edge, float body)
+            {
+                Core = core;
+                Main = main;
+                Edge = edge;
+                Body = body;
+            }
+        }
+
+        private static Pal PalOf(BattleElement e)
+        {
+            switch (e)
+            {
+                case BattleElement.Fire: return new Pal(new Color(3f, 2.05f, 0.8f), new Color(2.4f, 0.72f, 0.1f), new Color(1.1f, 0.16f, 0.03f), 0.45f);
+                case BattleElement.Water: return new Pal(new Color(1.3f, 2.3f, 2.8f), new Color(0.18f, 0.8f, 2.1f), new Color(0.05f, 0.28f, 1.05f), 0.5f);
+                case BattleElement.Light: return new Pal(new Color(3.2f, 3f, 2f), new Color(2.6f, 1.8f, 0.45f), new Color(1.2f, 0.7f, 0.12f), 0.18f);
+                case BattleElement.Steel: return new Pal(new Color(2.4f, 2.6f, 3f), new Color(1.05f, 1.25f, 1.7f), new Color(2.8f, 1.25f, 0.35f), 0.25f);
+                case BattleElement.Shadow: return new Pal(new Color(1.5f, 0.7f, 2.8f), new Color(0.5f, 0.09f, 1.15f), new Color(1.5f, 0.18f, 1.05f), 0.65f);
+                default: return new Pal(new Color(2.2f, 2.2f, 2.2f), new Color(0.5f, 1.1f, 2f), new Color(2.2f, 1.5f, 0.4f), 0.25f);
+            }
+        }
+
+        private enum FxKind { Slash, Bite, Impact, Projectile, Stream, Beam, Wave, Area }
+
+        private static FxKind KindOf(SkillLook look)
+        {
+            switch (look)
+            {
+                case SkillLook.ClawSlash:
+                case SkillLook.Claw:
+                case SkillLook.Spin:
+                case SkillLook.TailSweep:
+                case SkillLook.Clones:
+                    return FxKind.Slash;
+                case SkillLook.Bite:
+                case SkillLook.VenomFang:
+                case SkillLook.Constrict:
+                    return FxKind.Bite;
+                case SkillLook.PounceImpact:
+                case SkillLook.Headbutt:
+                case SkillLook.Dive:
+                case SkillLook.DiveStrike:
+                case SkillLook.Hammer:
+                case SkillLook.Spikes:
+                    return FxKind.Impact;
+                case SkillLook.Fireball:
+                case SkillLook.Bubble:
+                case SkillLook.Meteor:
+                    return FxKind.Projectile;
+                case SkillLook.FireBreath:
+                case SkillLook.WaterJet:
+                case SkillLook.BreathStream:
+                    return FxKind.Stream;
+                case SkillLook.Ray:
+                case SkillLook.Gaze:
+                case SkillLook.Pillar:
+                case SkillLook.Prism:
+                case SkillLook.Judgement:
+                    return FxKind.Beam;
+                case SkillLook.Roar:
+                case SkillLook.FeatherVolley:
+                case SkillLook.WingGust:
+                case SkillLook.FireTornado:
+                case SkillLook.WaterVortex:
+                case SkillLook.ShadowTornado:
+                case SkillLook.SpinShield:
+                    return FxKind.Wave;
+                default:
+                    return FxKind.Area;
+            }
+        }
+
+        // ------------------------------------------------------------------ vật mục tiêu: bướm / chiếc lá / viên sỏi
+
+        private sealed class Prop
+        {
+            public Transform Root, WingL, WingR;
+            public Renderer Body;
+            public Color BaseColor;
+            public Vector3 Pos, Vel;
+            public bool Flying;
+            public float Life = -1f, Flap;
+        }
+
+        private Func<PetController> _pet;
+        private Func<PetTalkView> _talk;
+        private HabitService _habits;
+        private PetService _pets;
+        private EventBus _bus;
+        private ITimeProvider _time;
+        private GardenLayout _layout;
+        private GlowFx _g;
+        private PetController _bound;
+        private HabitPlan _plan;
+        private Prop _fly, _leaf;
+        private float _t, _phaseT, _angle, _swept, _acc, _fxClock;
+        private int _phase, _count;
+        private Vector3 _goal, _anchor, _tree;
+        private float _treeScale = 1f, _treeHeight = 4f;
+        private Vector3? _perch;
+
+        /// <summary>Phase 21: cây thật của cảnh vườn 3D (gốc theo độ cao địa hình, chỗ chim đậu trên cành). null = cây vườn khối cũ.</summary>
+        public Func<IReadOnlyList<PawAI.Garden.Scenery.TreeSpot>> TreeSpots { get; set; }
+        private bool _paused, _impactDone;
+
+        public bool Paused
+        {
+            get => _paused;
+            set
+            {
+                _paused = value;
+                if (value) Abort();
+            }
+        }
+
+        public static GardenHabits Create(Transform parent, ServiceLocator s, Func<PetController> pet, Func<PetTalkView> talk, GardenLayout layout)
+        {
+            var go = new GameObject("GardenHabits");
+            go.transform.SetParent(parent, false);
+            var h = go.AddComponent<GardenHabits>();
+            h._pet = pet;
+            h._talk = talk;
+            h._habits = s.TryGet(out HabitService habits) ? habits : null;
+            h._pets = s.Get<PetService>();
+            h._bus = s.Get<EventBus>();
+            h._time = s.Get<ITimeProvider>();
+            h._layout = layout;
+            h._g = GlowFx.Create(go.transform, 700);
+            return h;
+        }
+
+        /// <summary>Bảng DEV: bắt bé làm tập tính / khoe kỹ năng ngay.</summary>
+        public bool Force(HabitKind kind)
+        {
+            PetController pc = _pet?.Invoke();
+            if (pc == null || _pets == null || !_pets.HasPet) return false;
+            HabitPlan plan;
+            if (kind == HabitKind.SkillShow)
+            {
+                BattleKit kit = _habits?.Kit?.Invoke() ?? BattleKit.For(0, 0);
+                plan = HabitService.SkillShow(kit, Random.value);
+                if (plan == null) return false;
+            }
+            else
+            {
+                Species sp = SpeciesCatalog.Of(_pets.Current.Dna).Id;
+                plan = new HabitPlan { Kind = kind, Seconds = HabitService.SecondsOf(kind), Line = HabitService.LineOf(kind, sp) };
+            }
+            return pc.BeginHabit(plan);
+        }
+
+        // ================================================================== mỗi frame
+
+        private void Update()
+        {
+            if (_paused) return;
+            float dt = Time.deltaTime;
+            _fxClock += dt;
+            _habits?.Tick(dt);
+            PetController pc = _pet?.Invoke();
+            if (pc != _bound)
+            {
+                Abort();
+                _bound = pc;
+                if (pc != null && _habits != null) pc.SetWantsHabit(roll => _habits.Pick(roll, Random.value, Random.value));
+            }
+            TickProp(_fly, dt, true);
+            TickProp(_leaf, dt, false);
+            if (pc == null) return;
+            HabitPlan plan = pc.Habit;
+            if (plan != _plan)
+            {
+                if (_plan != null) Finish(pc, false);
+                if (plan != null) Begin(pc, plan);
+            }
+            if (_plan == null) return;
+            _t += dt;
+            _phaseT += dt;
+            Step(pc, dt);
+        }
+
+        private SpeciesAvatar Sa(PetController pc) => pc != null ? pc.Avatar as SpeciesAvatar : null;
+
+        /// <summary>Tập tính của loài trên thân theo loài; thú tạm / model cũ không có thì nhún 1 cái.</summary>
+        private static void Idle(PetController pc, IdleAct act, float seconds)
+        {
+            if (pc.Avatar is SpeciesAvatar sa) sa.PlayIdle(act, seconds);
+            else pc.Avatar.PlayHop();
+        }
+
+        private void Say(string text, float seconds = 2.8f)
+        {
+            if (!string.IsNullOrEmpty(text)) _talk?.Invoke()?.Say(text, seconds);
+        }
+
+        private void Phase(int p)
+        {
+            _phase = p;
+            _phaseT = 0f;
+        }
+
+        private void Begin(PetController pc, HabitPlan plan)
+        {
+            _plan = plan;
+            _t = 0f;
+            _count = 0;
+            _impactDone = false;
+            _swept = 0f;
+            Phase(0);
+            Vector3 pos = pc.transform.position;
+            Say(plan.Line);
+            switch (plan.Kind)
+            {
+                case HabitKind.ChaseButterfly:
+                    _anchor = PointNear(pos, 2.5f, 3.6f) + Vector3.up * 0.6f;
+                    _fly = Butterfly(_anchor);
+                    Sfx.PlayVaried(SoundId.Swish, 0.25f);
+                    break;
+                case HabitKind.Prowl:
+                    _goal = PointNear(pos, 3.5f, 4.8f);
+                    _leaf = Leaf(_goal + Vector3.up * 1.6f, new Color(0.85f, 0.62f, 0.25f));   // lá khô rơi từ trên xuống
+                    _leaf.Flying = true;
+                    _leaf.Vel = new Vector3(0f, -0.35f, 0f);
+                    break;
+                case HabitKind.ClawTree:
+                case HabitKind.CircleTree:
+                case HabitKind.PerchTree:
+                case HabitKind.CoilShade:
+                    PickTree(pos);
+                    _goal = TreeStand(pos, plan.Kind == HabitKind.CoilShade ? 1.7f : plan.Kind == HabitKind.ClawTree ? 0.95f : 1.1f);
+                    _angle = Mathf.Atan2(pos.z - _tree.z, pos.x - _tree.x);
+                    break;
+                case HabitKind.Sunbathe:
+                    _goal = SunnySpot(pos);
+                    break;
+                case HabitKind.SkyLoop:
+                    _anchor = Center();
+                    _angle = Mathf.Atan2(pos.z - _anchor.z, pos.x - _anchor.x);
+                    break;
+                case HabitKind.SkillShow:
+                    _goal = pos + Flat(pc.transform.forward) * 1.1f;
+                    if (!plan.Upward) _leaf = Leaf(_goal + Vector3.up * 0.06f, new Color(0.45f, 0.72f, 0.3f));
+                    break;
+                default:
+                    _goal = PointNear(pos, 2f, 4f);
+                    break;
+            }
+        }
+
+        /// <summary>Hết tập tính (xong / bị gọi giữa chừng): dọn vật, thôi bay / rình / đậu.</summary>
+        private void Finish(PetController pc, bool done)
+        {
+            SpeciesAvatar sa = Sa(pc);
+            if (sa != null)
+            {
+                sa.SetFlyWish(false);
+                sa.SetProwl(0f);
+            }
+            if (pc != null) pc.HabitPerch = null;
+            if (_fly != null) _fly.Flying = false;   // bay đi
+            if (_fly != null) _fly.Life = 2.5f;
+            if (_leaf != null) _leaf.Life = Mathf.Min(_leaf.Life < 0f ? 2f : _leaf.Life, 2f);
+            _plan = null;
+        }
+
+        private void Abort()
+        {
+            PetController pc = _bound;
+            if (_plan != null) Finish(pc, false);
+            if (pc != null && pc.Habit != null) pc.EndHabit();
+        }
+
+        private void Done(PetController pc)
+        {
+            Finish(pc, true);
+            pc.EndHabit();
+        }
+
+        // ================================================================== từng tập tính
+
+        private void Step(PetController pc, float dt)
+        {
+            SpeciesAvatar sa = Sa(pc);
+            Vector3 pos = pc.transform.position;
+            bool late = _t > _plan.Seconds - 0.4f;
+            switch (_plan.Kind)
+            {
+                case HabitKind.ChaseButterfly: ChaseButterfly(pc, sa, pos, dt); break;
+                case HabitKind.Prowl: Prowl(pc, sa, pos, dt); break;
+                case HabitKind.ClawTree: ClawTree(pc, sa, pos, dt); break;
+                case HabitKind.CircleTree: CircleTree(pc, sa, pos, dt); break;
+                case HabitKind.PerchTree: PerchTree(pc, sa, pos, dt); break;
+                case HabitKind.Sunbathe:
+                case HabitKind.CoilShade: Rest(pc, sa, pos, dt); break;
+                case HabitKind.SkyLoop: SkyLoop(pc, sa, pos, dt); break;
+                case HabitKind.SkillShow: SkillShow(pc, sa, pos, dt); break;
+                default: Explore(pc, sa, pos, dt); break;
+            }
+            if (late && _plan != null) Done(pc);
+        }
+
+        /// <summary>Mèo đuổi bướm: chạy theo → khom lắc mông → vồ → bướm vụt đi; 3 lần; đôi khi bướm đậu lên đầu bé.</summary>
+        private void ChaseButterfly(PetController pc, SpeciesAvatar sa, Vector3 pos, float dt)
+        {
+            if (_fly == null) return;
+            if (_phase != 3) _fly.Pos = _anchor + new Vector3(Mathf.Sin(_t * 1.7f) * 0.45f, Mathf.Sin(_t * 3.1f) * 0.18f, Mathf.Cos(_t * 1.3f) * 0.4f);
+            Vector3 flyGround = new Vector3(_fly.Pos.x, 0f, _fly.Pos.z);
+            switch (_phase)
+            {
+                case 0:   // chạy theo bướm
+                    pc.HabitMove(flyGround - Flat(flyGround - pos).normalized * 0.7f, true);
+                    if (pc.GroundDistance(flyGround) < 1.25f || _phaseT > 5f) Phase(1);
+                    break;
+                case 1:   // khom người rình, lắc mông
+                    pc.HabitHold(flyGround);
+                    sa?.SetProwl(0.9f);
+                    if (_phaseT > 0.45f)
+                    {
+                        sa?.SetProwl(0f);
+                        if (sa != null) sa.PlayAttack(AttackMotion.Pounce, 0.42f);
+                        else pc.Pounce();
+                        Sfx.PlayVaried(SoundId.Pounce, 0.4f);
+                        Phase(2);
+                    }
+                    break;
+                case 2:   // vồ: bướm vụt bay chỗ khác
+                    if (_phaseT > 0.38f && _count == _swept)
+                    {
+                        _swept++;
+                        _count++;
+                        _g.Burst(_fly.Pos, new Color(2f, 1.8f, 1.2f), 6, 1.6f, 0.05f, 0.35f, null, 0f, 3f);
+                        _anchor = PointNear(_anchor, 1.6f, 2.6f) + Vector3.up * 0.6f;
+                    }
+                    if (_phaseT > 0.95f) Phase(_count >= 3 || _t > _plan.Seconds - 3f ? 3 : 0);
+                    break;
+                case 3:   // kết: bướm đậu lên đầu bé 1 lúc (35%) hoặc bay mất
+                    pc.HabitHold();
+                    if (_phaseT < dt * 1.5f)
+                    {
+                        bool caught = Random.value < 0.35f;
+                        _count = caught ? 100 : -100;
+                        Say(caught ? "Bắt được rồi nè! Bướm đậu lên đầu mình" : "Hụt mất tiêu... mai bắt tiếp!");
+                        if (caught) pc.Cheer(2);
+                    }
+                    if (_count == 100) _fly.Pos = Vector3.Lerp(_fly.Pos, pc.Avatar.HeadTop + Vector3.up * 0.05f, 1f - Mathf.Exp(-dt * 6f));
+                    else _fly.Pos += new Vector3(0.6f, 0.9f, 0.3f) * dt;
+                    if (_phaseT > 2f) Done(pc);
+                    break;
+            }
+        }
+
+        /// <summary>Hổ rình mồi: lá khô rơi, hổ hạ thấp người bò rình chậm rãi, nằm im rồi bật vồ.</summary>
+        private void Prowl(PetController pc, SpeciesAvatar sa, Vector3 pos, float dt)
+        {
+            if (_leaf == null) return;
+            switch (_phase)
+            {
+                case 0:   // bò rình
+                    sa?.SetProwl(1f);
+                    pc.HabitMove(_goal - Flat(_goal - pos).normalized * 1.5f, false, 0.45f);
+                    if (pc.GroundDistance(_goal) < 1.8f || _phaseT > 7f) Phase(1);
+                    break;
+                case 1:   // nằm im nhìn mồi
+                    pc.HabitHold(_goal);
+                    sa?.SetProwl(1f);
+                    if (_phaseT > 0.7f)
+                    {
+                        sa?.SetProwl(0f);
+                        if (sa != null) sa.PlayAttack(AttackMotion.Stalk, 0.55f);
+                        else pc.Pounce();
+                        Phase(2);
+                    }
+                    break;
+                case 2:   // vồ trúng: lá bật lên
+                    if (_phaseT > 0.5f && !_impactDone)
+                    {
+                        _impactDone = true;
+                        _leaf.Flying = true;
+                        _leaf.Vel = new Vector3(Random.Range(-0.5f, 0.5f), 2.2f, Random.Range(-0.5f, 0.5f));
+                        _leaf.Life = 1.6f;
+                        _g.Burst(_leaf.Pos + Vector3.up * 0.1f, new Color(1.6f, 1.3f, 0.6f), 10, 2.2f, 0.06f, 0.4f, null, 2f, 3f);
+                        Sfx.PlayVaried(SoundId.Pounce, 0.45f);
+                        Say("Bắt được rồi! Mình là chúa sơn lâm mà");
+                    }
+                    if (_phaseT > 1.4f)
+                    {
+                        sa?.PlayIdle(IdleAct.Sit, 2.5f);
+                        Phase(3);
+                    }
+                    break;
+                default:
+                    if (_phaseT > 2.4f) Done(pc);
+                    break;
+            }
+        }
+
+        /// <summary>Cào cây: tới gốc, chồm lên mài vuốt, vụn gỗ bay.</summary>
+        private void ClawTree(PetController pc, SpeciesAvatar sa, Vector3 pos, float dt)
+        {
+            if (_phase == 0)
+            {
+                pc.HabitMove(_goal, false);
+                if (pc.GroundDistance(_goal) < 0.35f || _phaseT > 6f)
+                {
+                    Phase(1);
+                    if (sa != null) sa.PlayIdle(IdleAct.ClawTree, 3.6f);
+                    else pc.Avatar.PlayTrain(3f);
+                }
+                return;
+            }
+            pc.HabitHold(_tree);
+            if (Rate(ref _acc, 7f, dt) > 0 && _phaseT < 3.4f)   // vụn gỗ bay
+            {
+                Vector3 bark = _tree + Flat(pos - _tree).normalized * 0.3f * _treeScale + Vector3.up * Random.Range(0.4f, 0.8f);
+                _g.Emit(new Glow
+                {
+                    Pos = bark, Vel = Flat(pos - _tree).normalized * Random.Range(0.4f, 0.9f) + Vector3.up * Random.Range(0.3f, 0.9f), Color = new Color(0.55f, 0.36f, 0.2f),
+                    EndColor = new Color(0.45f, 0.3f, 0.18f), Size = 0.05f, EndSize = 0.03f, Life = 0.6f, Gravity = 4f, Opacity = 0.9f,
+                });
+                if (Random.value < 0.3f) Sfx.PlayVaried(SoundId.Dig, 0.18f, 0.15f);
+            }
+            if (_phaseT > 3.8f)
+            {
+                Say("Vuốt sắc lẹm rồi!");
+                Done(pc);
+            }
+        }
+
+        /// <summary>Chim bay quanh tán cây 2 vòng rồi đáp.</summary>
+        private void CircleTree(PetController pc, SpeciesAvatar sa, Vector3 pos, float dt)
+        {
+            float r = 2f * _treeScale;
+            switch (_phase)
+            {
+                case 0:   // cất cánh
+                    sa?.SetFlyWish(true, Mathf.Clamp(_treeHeight * 0.7f, 1.3f, 4f));   // bay quanh ngang tán cây
+                    pc.HabitMove(_tree + new Vector3(Mathf.Cos(_angle), 0f, Mathf.Sin(_angle)) * r, true);
+                    if ((sa == null || sa.Airborne > 0.6f) && _phaseT > 0.6f || _phaseT > 2.5f) Phase(1);
+                    break;
+                case 1:   // bay vòng
+                {
+                    float w = 1.15f;
+                    _angle += dt * w;
+                    _swept += dt * w;
+                    pc.HabitMove(_tree + new Vector3(Mathf.Cos(_angle + 0.5f), 0f, Mathf.Sin(_angle + 0.5f)) * r, true);
+                    if (_swept >= Mathf.PI * 4f) Phase(2);
+                    break;
+                }
+                default:   // đáp
+                    sa?.SetFlyWish(false);
+                    pc.HabitHold();
+                    if (_phaseT > 1.6f)
+                    {
+                        Say("Vui quá! Gió mát ghê");
+                        Done(pc);
+                    }
+                    break;
+            }
+        }
+
+        /// <summary>Chim bay lên đậu cành, hót líu lo, rồi bay xuống.</summary>
+        private void PerchTree(PetController pc, SpeciesAvatar sa, Vector3 pos, float dt)
+        {
+            switch (_phase)
+            {
+                case 0:   // bay tới gốc cây
+                    sa?.SetFlyWish(true, 1.2f);
+                    pc.HabitMove(_goal, true);
+                    if (pc.GroundDistance(_goal) < 0.4f || _phaseT > 6f) Phase(1);
+                    break;
+                case 1:   // đậu cành
+                {
+                    Vector3 side = Flat(_goal - _tree).normalized;
+                    // vườn 3D: đậu đúng trên cành (điểm đậu của bộ dựng cây); vườn cũ: ước chừng
+                    pc.HabitPerch = _perch ?? _tree + side * (0.85f * _treeScale) + Vector3.up * (1.95f * _treeScale);
+                    sa?.SetFlyWish(false);
+                    pc.HabitHold(pos + side * 3f);
+                    if (_phaseT > 0.8f && Rate(ref _acc, 0.38f, dt) > 0)
+                    {
+                        Idle(pc, IdleAct.Sing, 2.4f);
+                        Sfx.PlayVaried(Random.value < 0.5f ? SoundId.BirdA : SoundId.BirdB, 0.35f, 0.12f);
+                    }
+                    if (_phaseT > 1.2f && _count == 0)
+                    {
+                        _count = 1;
+                        Say("Líu lo~ líu lo~");
+                    }
+                    if (_phaseT > _plan.Seconds - 3f) Phase(2);
+                    break;
+                }
+                default:   // bay xuống
+                    pc.HabitPerch = null;
+                    sa?.SetFlyWish(_phaseT < 0.9f, 0.8f);
+                    pc.HabitHold();
+                    if (_phaseT > 1.8f) Done(pc);
+                    break;
+            }
+        }
+
+        /// <summary>Phơi nắng (rắn duỗi mình, rồng dang cánh, rùa) / cuộn nghỉ dưới bóng cây (rắn).</summary>
+        private void Rest(PetController pc, SpeciesAvatar sa, Vector3 pos, float dt)
+        {
+            bool sun = _plan.Kind == HabitKind.Sunbathe;
+            if (_phase == 0)
+            {
+                pc.HabitMove(_goal, false);
+                if (pc.GroundDistance(_goal) < 0.4f || _phaseT > 7f) Phase(1);
+                return;
+            }
+            pc.HabitHold(sun ? (Vector3?)null : _tree);
+            float left = _plan.Seconds - _t - 0.6f;
+            if (_count == 0 && left > 1f)
+            {
+                _count = 1;
+                Idle(pc, sun ? IdleAct.Sunbathe : IdleAct.CoilRest, left);
+            }
+            if (sun && Rate(ref _acc, 5f, dt) > 0)   // nắng ấm: hạt vàng lấp lánh bay quanh
+                _g.Emit(new Glow
+                {
+                    Pos = pos + new Vector3(Random.Range(-0.5f, 0.5f), Random.Range(0.2f, 0.7f), Random.Range(-0.5f, 0.5f)), Vel = new Vector3(0f, 0.2f, 0f),
+                    Color = new Color(2.2f, 1.8f, 0.8f), EndColor = new Color(1.2f, 0.8f, 0.3f), Size = 0.07f, EndSize = 0f, Life = 1.1f, FadeIn = 0.3f,
+                });
+        }
+
+        /// <summary>Rồng / đại bàng bay một vòng thật cao trên vườn, phả khói, rồi đáp.</summary>
+        private void SkyLoop(PetController pc, SpeciesAvatar sa, Vector3 pos, float dt)
+        {
+            const float r = 4.6f;
+            switch (_phase)
+            {
+                case 0:
+                    sa?.SetFlyWish(true, 2.6f);
+                    pc.HabitMove(_anchor + new Vector3(Mathf.Cos(_angle), 0f, Mathf.Sin(_angle)) * r, true);
+                    if ((sa == null || sa.Airborne > 0.5f) && _phaseT > 0.8f || _phaseT > 3f) Phase(1);
+                    break;
+                case 1:
+                {
+                    const float w = 0.6f;
+                    _angle += dt * w;
+                    _swept += dt * w;
+                    pc.HabitMove(_anchor + new Vector3(Mathf.Cos(_angle + 0.6f), 0f, Mathf.Sin(_angle + 0.6f)) * r, true);
+                    if (Rate(ref _acc, 1.2f, dt) > 0) Smoke(pc.MouthPosition);
+                    if (_swept >= Mathf.PI * 2f) Phase(2);
+                    break;
+                }
+                default:
+                    sa?.SetFlyWish(false);
+                    pc.HabitHold();
+                    if (_phaseT > 2.6f || sa != null && sa.Airborne < 0.05f && _phaseT > 0.8f)
+                    {
+                        Say("Trên cao nhìn vườn mình đẹp ghê!");
+                        Done(pc);
+                    }
+                    break;
+            }
+        }
+
+        /// <summary>Đi đánh hơi khám phá 3 chỗ.</summary>
+        private void Explore(PetController pc, SpeciesAvatar sa, Vector3 pos, float dt)
+        {
+            if (_phase == 0)
+            {
+                pc.HabitMove(_goal, false);
+                if (pc.GroundDistance(_goal) < 0.4f || _phaseT > 6f)
+                {
+                    Phase(1);
+                    Idle(pc, IdleAct.Sniff, 1.6f);
+                }
+                return;
+            }
+            pc.HabitHold();
+            if (_phaseT > 1.8f)
+            {
+                _count++;
+                if (_count >= 3) Done(pc);
+                else
+                {
+                    _goal = PointNear(pos, 1.5f, 3f);
+                    Phase(0);
+                }
+            }
+        }
+
+        // ================================================================== khoe kỹ năng
+
+        private void SkillShow(PetController pc, SpeciesAvatar sa, Vector3 pos, float dt)
+        {
+            HabitPlan p = _plan;
+            Pal pal = PalOf(p.Element);
+            Vector3 face = p.Upward ? pos + Flat(pc.transform.forward) * 3f : _goal;
+            pc.HabitHold(face);
+            switch (_phase)
+            {
+                case 0:   // nói tên chiêu, quay về mục tiêu
+                    if (_phaseT > 0.8f)
+                    {
+                        float hold = Mathf.Max(0f, (p.Hits - 1) * 0.12f);
+                        if (sa != null) sa.PlayAttack(p.Motion, p.Windup, hold);
+                        else pc.Avatar.PlayCry();
+                        Sfx.PlayVaried(SoundId.UltCharge, 0.3f, 0.08f);
+                        Phase(1);
+                    }
+                    break;
+                case 1:   // lấy đà: tụ sáng ở miệng / móng
+                {
+                    Vector3 at = KindOf(p.Look) == FxKind.Slash || KindOf(p.Look) == FxKind.Impact ? pos + Flat(pc.transform.forward) * 0.35f + Vector3.up * 0.25f : pc.MouthPosition;
+                    if (Rate(ref _acc, 40f, dt) > 0)
+                    {
+                        Vector3 dir = GlowFx.RandomDirection();
+                        _g.Emit(new Glow { Pos = at + dir * 0.4f, Vel = dir * -1.8f, Color = GlowFx.Hdr(pal.Main, 0.8f), EndColor = pal.Core, Size = 0.05f, EndSize = 0.1f, Life = 0.22f, FadeIn = 0.3f });
+                    }
+                    if (_phaseT >= p.Windup)
+                    {
+                        Impact(pc, p, pal, pos);
+                        Phase(2);
+                    }
+                    break;
+                }
+                case 2:   // giữ dáng (luồng phun / đòn nhiều nhát) rồi mừng
+                    Sustain(pc, p, pal, pos, dt);
+                    if (_phaseT > 1.1f && _count == 0)
+                    {
+                        _count = 1;
+                        pc.Cheer(2);
+                        Say(p.Stuns && p.StunAs == StunLook.Petrify ? "Hóa đá luôn! Thấy mình giỏi không?" : "Thấy mình giỏi không?");
+                        if (_pets != null && _time != null) MemoryLog.Record(_pets, _bus, _time.UtcNow, MemoryKind.FirstSkillShow, 0, p.SkillName, true);
+                    }
+                    if (_phaseT > 2.6f) Done(pc);
+                    break;
+            }
+        }
+
+        /// <summary>Lúc chiêu bung ra: hiệu ứng theo kiểu chiêu (màu theo hệ), mục tiêu (chiếc lá) phản ứng theo hệ / kiểu choáng.</summary>
+        private void Impact(PetController pc, HabitPlan p, Pal pal, Vector3 pos)
+        {
+            Vector3 fwd = Flat(pc.transform.forward);
+            Vector3 target = p.Upward ? pc.MouthPosition + (fwd * 1.2f + Vector3.up * 1.6f) : _goal + Vector3.up * 0.15f;
+            Vector3 right = Vector3.Cross(Vector3.up, fwd);
+            switch (KindOf(p.Look))
+            {
+                case FxKind.Slash:   // 3 vệt móng chéo
+                    for (int k = -1; k <= 1; k++)
+                    {
+                        Vector3 o = right * (0.1f * k);
+                        _g.Beam(target + Vector3.up * 0.35f - right * 0.3f + o, target - Vector3.up * 0.2f + right * 0.3f + o, pal.Main, 0.09f, 0.3f);
+                        _g.Beam(target + Vector3.up * 0.35f - right * 0.3f + o, target - Vector3.up * 0.2f + right * 0.3f + o, pal.Core, 0.03f, 0.25f);
+                    }
+                    _g.Burst(target, pal.Core, 10, 3f, 0.05f, 0.35f, pal.Edge, 3f, 1.5f, true);
+                    break;
+                case FxKind.Bite:   // 2 hàm răng khép / vòng siết
+                    _g.Beam(target + Vector3.up * 0.2f - right * 0.2f, target + Vector3.up * 0.08f + right * 0.2f, pal.Core, 0.07f, 0.2f);
+                    _g.Beam(target - Vector3.up * 0.16f - right * 0.2f, target - Vector3.up * 0.05f + right * 0.2f, pal.Core, 0.07f, 0.2f);
+                    _g.Ring(target, pal.Main, 0.6f, 0.2f, 0.4f, true);
+                    _g.Burst(target, pal.Main, 9, 2.2f, 0.07f, 0.45f, pal.Edge, 4f, 2f, false, GlowShape.Dot, pal.Body * 0.6f);
+                    break;
+                case FxKind.Impact:   // nổ + sóng đất + bụi
+                    _g.Flash(target, pal.Core, 0.7f, 0.12f);
+                    _g.Ring(new Vector3(target.x, 0.04f, target.z), GlowFx.Hdr(pal.Main, 0.8f), 0.2f, 1.8f, 0.45f, true);
+                    _g.Burst(target, pal.Main, 14, 2.8f, 0.18f, 0.5f, GlowFx.Hdr(pal.Edge, 0.5f), -1f, 3f, false, GlowShape.Dot, pal.Body);
+                    break;
+                case FxKind.Projectile:   // cầu năng lượng bay lên trời nổ bung
+                case FxKind.Area:
+                {
+                    Vector3 sky = p.Upward ? pc.MouthPosition + fwd * 1f + Vector3.up * 2.4f : target;
+                    for (int i = 0; i < 14; i++)
+                    {
+                        float a = i / 14f;
+                        _g.Emit(new Glow
+                        {
+                            Pos = Vector3.Lerp(pc.MouthPosition, sky, a * 0.15f), Vel = (sky - pc.MouthPosition) * Random.Range(1.4f, 1.9f), Color = pal.Main, EndColor = pal.Core,
+                            Size = 0.16f, EndSize = 0.06f, Life = 0.5f, Opacity = pal.Body * 0.6f,
+                        });
+                    }
+                    _g.Flash(sky, pal.Core, KindOf(p.Look) == FxKind.Area ? 1.6f : 0.9f, 0.25f);
+                    _g.Ring(sky, pal.Main, 0.3f, KindOf(p.Look) == FxKind.Area ? 2.6f : 1.4f, 0.45f);
+                    _g.Burst(sky, pal.Core, 18, 3.5f, 0.06f, 0.6f, pal.Edge, 2f, 1.5f, true);
+                    if (KindOf(p.Look) == FxKind.Area) _g.Ring(new Vector3(pos.x, 0.04f, pos.z), GlowFx.Hdr(pal.Main, 0.7f), 0.4f, 2.4f, 0.6f, true);
+                    break;
+                }
+                case FxKind.Beam:   // luồng sáng từ mắt / miệng tới mục tiêu
+                    _g.Beam(pc.MouthPosition + Vector3.up * 0.08f, target, pal.Main, 0.18f, 0.35f, 0.04f);
+                    _g.Beam(pc.MouthPosition + Vector3.up * 0.08f, target, pal.Core, 0.06f, 0.3f);
+                    _g.Twinkle(target, pal.Core, 0.9f, 0.4f);
+                    break;
+                case FxKind.Wave:   // sóng âm / gió cánh / lông vũ
+                    for (int i = 0; i < 3; i++) _g.Ring(pc.MouthPosition + fwd * (0.2f + 0.3f * i), GlowFx.Hdr(pal.Main, 0.9f - 0.2f * i), 0.2f, 1.2f + 0.4f * i, 0.4f + 0.1f * i);
+                    for (int k = 0; k < 6; k++)
+                        _g.Emit(new Glow
+                        {
+                            Pos = pc.MouthPosition, Vel = (fwd * 2.4f + right * Random.Range(-1.2f, 1.2f) + Vector3.up * Random.Range(0.2f, 1.2f)), Color = pal.Main, EndColor = pal.Core,
+                            Size = 0.1f, EndSize = 0.06f, Life = 0.6f, Stretch = 3f, Shape = GlowShape.Streak, Facing = GlowFacing.Velocity, Drag = 1f,
+                        });
+                    break;
+                default:   // luồng phun: Sustain vẽ suốt lúc giữ
+                    break;
+            }
+            if (_leaf != null) HitLeaf(p, pal);
+            Sfx.PlayVaried(p.Element == BattleElement.Fire ? SoundId.FireRoar : p.Element == BattleElement.Water ? SoundId.Splash : p.Element == BattleElement.Light ? SoundId.Zap
+                           : p.Element == BattleElement.Steel ? SoundId.Anvil : SoundId.DarkWhoosh, 0.35f, 0.08f);
+        }
+
+        /// <summary>Đang giữ dáng: luồng phun liên tục (hơi thở), hạt bay quanh.</summary>
+        private void Sustain(PetController pc, HabitPlan p, Pal pal, Vector3 pos, float dt)
+        {
+            if (KindOf(p.Look) != FxKind.Stream || _phaseT > 0.9f) return;
+            Vector3 fwd = Flat(pc.transform.forward);
+            Vector3 dir = (p.Upward ? fwd * 0.7f + Vector3.up * 0.7f : fwd).normalized;
+            for (int n = Rate(ref _acc, 90f, dt); n > 0; n--)
+                _g.Emit(new Glow
+                {
+                    Pos = pc.MouthPosition, Vel = dir * Random.Range(3f, 4.2f) + GlowFx.RandomDirection() * 0.4f, Color = pal.Main, EndColor = GlowFx.Hdr(pal.Edge, 0.5f),
+                    Size = Random.Range(0.1f, 0.18f), EndSize = 0.35f, Life = 0.55f, Drag = 1.2f, Opacity = pal.Body,
+                });
+        }
+
+        /// <summary>Chiếc lá / viên sỏi dính chiêu: cháy sém, ướt, lóe sáng, ánh kim, khói tím; hóa đá / đóng băng thì đổi màu hẳn.</summary>
+        private void HitLeaf(HabitPlan p, Pal pal)
+        {
+            Prop l = _leaf;
+            Color c = l.BaseColor;
+            if (p.Stuns && p.StunAs == StunLook.Petrify) c = new Color(0.6f, 0.58f, 0.56f);
+            else if (p.Stuns && p.StunAs == StunLook.Freeze) c = new Color(0.72f, 0.9f, 1f);
+            else if (p.Element == BattleElement.Fire) c = new Color(0.25f, 0.16f, 0.1f);
+            else if (p.Element == BattleElement.Steel) c = new Color(0.75f, 0.78f, 0.82f);
+            else if (p.Element == BattleElement.Shadow) c = new Color(0.35f, 0.25f, 0.45f);
+            if (l.Body != null && l.Body.sharedMaterial != null) l.Body.sharedMaterial.color = c;   // mỗi vật có vật liệu riêng (Prim.Make)
+            if (p.Stuns && p.StunAs == StunLook.Petrify) _g.Burst(l.Pos, new Color(0.66f, 0.63f, 0.6f), 10, 1.2f, 0.06f, 0.6f, null, 3f, 3f, false, GlowShape.Dot, 0.7f);
+            if (!(p.Stuns && (p.StunAs == StunLook.Petrify || p.StunAs == StunLook.Freeze)) && KindOf(p.Look) != FxKind.Beam)   // bị đánh bay lên
+            {
+                l.Flying = true;
+                l.Vel = new Vector3(Random.Range(-0.6f, 0.6f), 2.4f, Random.Range(-0.6f, 0.6f));
+            }
+            l.Life = 2.2f;
+        }
+
+        // ================================================================== vật mục tiêu
+
+        private Prop Butterfly(Vector3 at)
+        {
+            Transform root = Prim.Group(transform, "HabitButterfly", at);
+            Color wing = Color.HSVToRGB(Random.value, 0.45f, 1f);
+            Prim.Make(PrimitiveType.Sphere, root, Vector3.zero, new Vector3(0.025f, 0.025f, 0.09f), Prim.Hex("#3A3A3A"));
+            var p = new Prop { Root = root, WingL = Prim.Group(root, "WingL"), WingR = Prim.Group(root, "WingR"), Pos = at, Flying = true };
+            Prim.Make(PrimitiveType.Cube, p.WingL, new Vector3(-0.055f, 0f, 0f), new Vector3(0.1f, 0.004f, 0.085f), wing, smoothness: 0.4f);
+            Prim.Make(PrimitiveType.Cube, p.WingR, new Vector3(0.055f, 0f, 0f), new Vector3(0.1f, 0.004f, 0.085f), wing, smoothness: 0.4f);
+            if (_fly != null) Destroy(_fly.Root.gameObject);
+            return p;
+        }
+
+        private Prop Leaf(Vector3 at, Color color)
+        {
+            Transform root = Prim.Group(transform, "HabitLeaf", at);
+            GameObject leaf = Prim.Make(PrimitiveType.Sphere, root, Vector3.zero, new Vector3(0.16f, 0.025f, 0.1f), color, smoothness: 0.3f);
+            if (_leaf != null) Destroy(_leaf.Root.gameObject);
+            return new Prop { Root = root, Body = leaf.GetComponent<Renderer>(), BaseColor = color, Pos = at };
+        }
+
+        private void TickProp(Prop p, float dt, bool butterfly)
+        {
+            if (p == null || p.Root == null) return;
+            if (p.Life >= 0f)
+            {
+                p.Life -= dt;
+                if (butterfly && !p.Flying) p.Pos += new Vector3(0.5f, 1.1f, 0.2f) * dt;   // bay đi mất
+                if (p.Life <= 0f)
+                {
+                    Destroy(p.Root.gameObject);
+                    if (p == _fly) _fly = null;
+                    if (p == _leaf) _leaf = null;
+                    return;
+                }
+            }
+            if (!butterfly && p.Flying)   // lá bay / rơi
+            {
+                p.Vel += Vector3.down * (p.Vel.y > -0.4f ? 4f : 0f) * dt;
+                p.Pos += p.Vel * dt + new Vector3(Mathf.Sin(_fxClock * 5f), 0f, Mathf.Cos(_fxClock * 4f)) * 0.3f * dt;
+                if (p.Pos.y <= 0.05f && p.Vel.y < 0f)
+                {
+                    p.Pos.y = 0.05f;
+                    p.Flying = false;
+                }
+                p.Root.rotation = Quaternion.Euler(Mathf.Sin(_fxClock * 6f) * 25f, _fxClock * 90f, Mathf.Cos(_fxClock * 5f) * 25f);
+            }
+            if (butterfly)
+            {
+                p.Flap += dt * 22f;
+                float a = Mathf.Sin(p.Flap) * 55f;
+                p.WingL.localRotation = Quaternion.Euler(0f, 0f, -a);
+                p.WingR.localRotation = Quaternion.Euler(0f, 0f, a);
+            }
+            p.Root.position = p.Pos;
+        }
+
+        private void Smoke(Vector3 at)
+        {
+            for (int i = 0; i < 5; i++)
+                _g.Emit(new Glow
+                {
+                    Pos = at + GlowFx.RandomDirection() * 0.05f, Vel = new Vector3(Random.Range(-0.2f, 0.2f), Random.Range(0.4f, 0.8f), Random.Range(-0.2f, 0.2f)),
+                    Color = new Color(0.75f, 0.72f, 0.7f), EndColor = new Color(0.6f, 0.6f, 0.6f), Size = 0.12f, EndSize = 0.4f, Life = 1.2f, Opacity = 0.35f, Drag = 0.6f,
+                });
+        }
+
+        // ================================================================== điểm trong vườn
+
+        private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
+        private Vector3 Center() => _layout != null ? new Vector3((_layout.Min.X + _layout.Max.X) * 0.5f, 0f, (_layout.Min.Y + _layout.Max.Y) * 0.5f) : Vector3.zero;
+
+        /// <summary>Điểm ngẫu nhiên cách `from` trong khoảng [a, b] m, nằm trong vườn và không rơi vào khu nào.</summary>
+        private Vector3 PointNear(Vector3 from, float a, float b)
+        {
+            for (int i = 0; i < 12; i++)
+            {
+                float ang = Random.Range(0f, Mathf.PI * 2f), d = Random.Range(a, b);
+                var p = new System.Numerics.Vector2(from.x + Mathf.Cos(ang) * d, from.z + Mathf.Sin(ang) * d);
+                if (_layout != null)
+                {
+                    p = _layout.Clamp(p, 1f);
+                    if (_layout.ZoneAt(p) != ZoneType.None) continue;
+                }
+                return new Vector3(p.X, 0f, p.Y);
+            }
+            return from;
+        }
+
+        /// <summary>Chỗ nắng: xa mọi gốc cây ít nhất 3 m.</summary>
+        private Vector3 SunnySpot(Vector3 from)
+        {
+            Vector3 best = from;
+            float bestScore = -1f;
+            for (int i = 0; i < 16; i++)
+            {
+                Vector3 p = PointNear(from, 1.5f, 5f);
+                float near = float.MaxValue;
+                IReadOnlyList<PawAI.Garden.Scenery.TreeSpot> spots = TreeSpots?.Invoke();
+                if (spots != null && spots.Count > 0)
+                    foreach (PawAI.Garden.Scenery.TreeSpot t in spots) near = Mathf.Min(near, Vector3.Distance(Flat(p), new Vector3(t.Base.X, 0f, t.Base.Z)) - t.CanopyRadius * 0.5f);
+                else
+                    foreach (Vector3 t in GardenBuilder.Trees) near = Mathf.Min(near, Vector3.Distance(Flat(p), new Vector3(t.x, 0f, t.z)));
+                float score = Mathf.Min(near, 6f) - Vector3.Distance(p, from) * 0.15f;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = p;
+                }
+            }
+            return best;
+        }
+
+        private void PickTree(Vector3 from)
+        {
+            float best = float.MaxValue;
+            _perch = null;
+            IReadOnlyList<PawAI.Garden.Scenery.TreeSpot> spots = TreeSpots?.Invoke();
+            if (spots != null && spots.Count > 0)   // vườn 3D: cây thật, chọn cây gần nhất + cành đậu quay về phía bé
+            {
+                PawAI.Garden.Scenery.TreeSpot pick = null;
+                foreach (PawAI.Garden.Scenery.TreeSpot t in spots)
+                {
+                    float d = Vector3.Distance(Flat(from), new Vector3(t.Base.X, 0f, t.Base.Z));
+                    if (d < best) { best = d; pick = t; }
+                }
+                _tree = new Vector3(pick.Base.X, pick.Base.Y, pick.Base.Z);
+                _treeHeight = pick.Height;
+                _treeScale = Mathf.Clamp(pick.CanopyRadius / 2f, 0.7f, 1.5f);
+                float bestP = float.MaxValue;
+                foreach (System.Numerics.Vector3 q in pick.Perches)
+                {
+                    var w = new Vector3(q.X, q.Y, q.Z);
+                    if (w.y - _tree.y < 1.0f || w.y - _tree.y > 3.6f) continue;   // cành quá thấp / quá cao
+                    float d = Vector3.Distance(Flat(w), Flat(from));
+                    if (d < bestP) { bestP = d; _perch = w; }
+                }
+                return;
+            }
+            foreach (Vector3 t in GardenBuilder.Trees)
+            {
+                float d = Vector3.Distance(Flat(from), new Vector3(t.x, 0f, t.z));
+                if (d < best)
+                {
+                    best = d;
+                    _tree = new Vector3(t.x, 0f, t.z);
+                    _treeScale = t.y;
+                    _treeHeight = 3f * t.y;
+                }
+            }
+        }
+
+        /// <summary>Chỗ đứng cạnh gốc cây (phía bé đang tới), cách tâm thân cây `dist` m.</summary>
+        private Vector3 TreeStand(Vector3 from, float dist)
+        {
+            Vector3 d = Flat(from - _tree);
+            if (d.sqrMagnitude < 0.01f) d = Vector3.forward;
+            Vector3 p = _tree + d.normalized * dist * _treeScale;
+            if (_layout != null)
+            {
+                System.Numerics.Vector2 c = _layout.Clamp(new System.Numerics.Vector2(p.x, p.z), 0.6f);
+                p = new Vector3(c.X, 0f, c.Y);
+            }
+            return p;
+        }
+
+        private static int Rate(ref float acc, float perSecond, float dt)
+        {
+            acc += perSecond * dt;
+            int n = (int)acc;
+            acc -= n;
+            return n > 12 ? 12 : n;
+        }
+    }
+}

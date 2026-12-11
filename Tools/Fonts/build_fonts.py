@@ -1,13 +1,13 @@
 """
-Dựng 2 font của PawFit (Phase 18) từ font tự do, chạy lại được:
-  - PawFit-Body.ttf  = Nunito (OFL) đậm 700  — chữ thường, nút nhỏ, danh sách.
-  - PawFit-Title.ttf = Baloo 2 (OFL) đậm 800 — tiêu đề, nút to, con số.
+Dựng 2 font của PawAI (Phase 18) từ font tự do, chạy lại được:
+  - PawAI-Body.ttf  = Nunito (OFL) đậm 700  — chữ thường, nút nhỏ, danh sách.
+  - PawAI-Title.ttf = Baloo 2 (OFL) đậm 800 — tiêu đề, nút to, con số.
 Cả 2 chỉ giữ chữ Latin + đủ dấu tiếng Việt + dấu câu, rồi gộp thêm ký hiệu game hay dùng mà 2 font gốc không có
 (▸ ★ ☆ ♥ ▲ ◯ ● ← → ↑ ↓ ✓ ♪) lấy từ DejaVu Sans Bold (giấy phép Bitstream Vera, cho phép sửa + phân phối khi đổi tên).
 
 Cách chạy (cần mạng 1 lần để tải font gốc từ github.com/google/fonts):
     python3 -m venv /tmp/fv && /tmp/fv/bin/pip install fonttools
-    /tmp/fv/bin/python Tools/Fonts/build_fonts.py <thư mục chứa Nunito[wght].ttf + Baloo2[wght].ttf> <DejaVuSans-Bold.ttf> Assets/PawFit/Resources/Fonts
+    /tmp/fv/bin/python Tools/Fonts/build_fonts.py <thư mục chứa Nunito[wght].ttf + Baloo2[wght].ttf> <DejaVuSans-Bold.ttf> Assets/PawAI/Resources/Fonts
 """
 import os
 import sys
@@ -64,7 +64,7 @@ def add_symbols(font, donor):
         if name is None:
             print("  bỏ qua (font nguồn cũng không có):", ch)
             continue
-        new = "pawfit_%04X" % cp
+        new = "pawai_%04X" % cp
         pen = TTGlyphPen(None)
         dset[name].draw(TransformPen(pen, (scale, 0, 0, scale, 0, 0)))
         g = pen.glyph()
@@ -103,11 +103,11 @@ def rename(font, family):
         elif rec.nameID == 6:
             rec.string = ps + "-Regular"
         elif rec.nameID == 3:
-            rec.string = ps + ";PawFit"
+            rec.string = ps + ";PawAI"
 
 
 if __name__ == "__main__":
     src, dejavu, out = sys.argv[1], sys.argv[2], sys.argv[3]
     os.makedirs(out, exist_ok=True)
-    build(os.path.join(src, "Nunito[wght].ttf"), 700, dejavu, os.path.join(out, "PawFit-Body.ttf"), "PawFit Body")
-    build(os.path.join(src, "Baloo2[wght].ttf"), 800, dejavu, os.path.join(out, "PawFit-Title.ttf"), "PawFit Title")
+    build(os.path.join(src, "Nunito[wght].ttf"), 700, dejavu, os.path.join(out, "PawAI-Body.ttf"), "PawAI Body")
+    build(os.path.join(src, "Baloo2[wght].ttf"), 800, dejavu, os.path.join(out, "PawAI-Title.ttf"), "PawAI Title")

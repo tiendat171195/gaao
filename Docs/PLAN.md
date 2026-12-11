@@ -1,4 +1,4 @@
-# PawFit — Plan tổng thể
+# PawAI — Plan tổng thể
 
 Game nuôi thú ảo 3D (cảm hứng Tamagotchi): 1 người = 1 thú, chết vĩnh viễn, tiến hóa theo chăm sóc + huấn luyện, đánh nhau bằng vuốt tay, PvP real-time có Ranking.
 
@@ -74,15 +74,15 @@ Game nuôi thú ảo 3D (cảm hứng Tamagotchi): 1 người = 1 thú, chết v
 
 ```
 gaao/                            ← gốc repo = gốc project Unity
-├── Assets/PawFit/
+├── Assets/PawAI/
 │   ├── Scripts/
-│   │   ├── Core/   [PawFit.Core, C# thuần]   ServiceLocator, EventBus, Time, Random, Save, Config
-│   │   ├── Pet/    [PawFit.Pet,  C# thuần]   Dna/, Needs/, Health/, Lifecycle/, Evolution/, PetService
+│   │   ├── Core/   [PawAI.Core, C# thuần]   ServiceLocator, EventBus, Time, Random, Save, Config
+│   │   ├── Pet/    [PawAI.Pet,  C# thuần]   Dna/, Needs/, Health/, Lifecycle/, Evolution/, PetService
 │   │   │   └── View/ [Unity]                 IPetAvatar, Gen1PetAvatar, PlaceholderPetAvatar (thú tạm), PetMoodFx, DnaVisuals,
 │   │   │                                     AccessoryView (phụ kiện)
 │   │   ├── Core/Audio/ [C# thuần]            SoundSynth (tạo nhạc + tiếng bằng code)
 │   │   ├── Core/Unity/ [Unity]               MaterialFactory, Prim, VecExt, Sfx (phát âm thanh) — dùng chung cho View
-│   │   ├── Garden/ [PawFit.Garden, C# thuần] GardenLayout, PetBrain, PetExpressionService, CareActionService, PointerGestures,
+│   │   ├── Garden/ [PawAI.Garden, C# thuần] GardenLayout, PetBrain, PetExpressionService, CareActionService, PointerGestures,
 │   │   │                                     StrokeTracker (vuốt ve hay dắt), PlayService (trò chơi), DailyService (việc mỗi ngày),
 │   │   │                                     CameraOrbit (zoom / xoay / đổi góc camera),
 │   │   │                                     TipService (mẹo), NotificationPlanner + NotificationService (thông báo nhắc chăm thú),
@@ -95,24 +95,24 @@ gaao/                            ← gốc repo = gốc project Unity
 │   │   │                                     ShopStallView (quầy hàng), DecorBuilder (đồ trang trí), DecorLife (bé dùng đồ trang trí),
 │   │   │                                     ToyViews (bóng, cần lông vũ, máy bong bóng + ToyPlayground),
 │   │   │                                     GardenScenery + SceneryUnity (dựng cảnh vật, nạp model ngoài), GardenGround, PondBathView
-│   │   ├── Battle/ [PawFit.Battle, C# thuần] SwipeRecognizer, BattleSimulation, BattleBot, BattleSession, AdventureService,
+│   │   ├── Battle/ [PawAI.Battle, C# thuần] SwipeRecognizer, BattleSimulation, BattleBot, BattleSession, AdventureService,
 │   │   │                                     Săn quái: Hunt (quái + kịch bản), HuntSimulation, HuntSession + HuntBot, HuntGestures
 │   │   │   └── View/ [Unity]                 BattleScene (màn ngang), BattleHud, FighterRig, DummyBuilder, ArenaBuilder (sân theo vùng),
 │   │   │                                     HuntScene, HuntHud, HunterView, MonsterView (màn Săn quái)
-│   │   ├── Economy/ [PawFit.Economy, C# thuần] EconomyService (ví Coin + quảng cáo 5 lần/ngày), ShopService,
+│   │   ├── Economy/ [PawAI.Economy, C# thuần] EconomyService (ví Coin + quảng cáo 5 lần/ngày), ShopService,
 │   │   │                                     CosmeticsService (phụ kiện + trang trí), IAdService + MockAdService
-│   │   ├── Online/ [PawFit.Online, C# thuần] RankService (Elo + bậc + mùa), Matchmaker, GhostSearch (người chơi ảo),
+│   │   ├── Online/ [PawAI.Online, C# thuần] RankService (Elo + bậc + mùa), Matchmaker, GhostSearch (người chơi ảo),
 │   │   │                                     INetworkManager: LocalNetworkManager (giả lập) / ServerNetworkManager (máy chủ),
 │   │   │                                     Protocol (tin nhắn), ServerApi + OnlineService (tài khoản, sao lưu, chuyển máy),
 │   │   │                                     ServerMatch (trận chạy ở máy chủ) — máy chủ biên dịch chung các file này
-│   │   └── App/    [PawFit.App, Unity]       GameBootstrap (composition root)
-│   ├── Resources/Pets/Gen1/                   PawFit_Gen1_PetKit.fbx + PawFit_Gen1_Anchors.json
-│   ├── Resources/Shaders/                     PawFit/Gen1Fur, PawFit/Gen1Eye, PawFit/CreatureSkin, PawFit/Terrain, Scenery, Foliage,
+│   │   └── App/    [PawAI.App, Unity]       GameBootstrap (composition root)
+│   ├── Resources/Pets/Gen1/                   PawAI_Gen1_PetKit.fbx + PawAI_Gen1_Anchors.json
+│   ├── Resources/Shaders/                     PawAI/Gen1Fur, PawAI/Gen1Eye, PawAI/CreatureSkin, PawAI/Terrain, Scenery, Foliage,
 │   │                                         Grass, Water, Sky (URP)
 │   ├── Resources/Garden/Models/               (bạn tạo khi có model) ô model cảnh vật ngoài — FBX đúng tên ô, xem Docs/GARDEN_SPEC.md
-│   ├── Editor/     [PawFit.Editor]           menu PawFit ▸ Setup Project, tự đặt thông số import FBX Gen 1
+│   ├── Editor/     [PawAI.Editor]           menu PawAI ▸ Setup Project, tự đặt thông số import FBX Gen 1
 │   └── Tests/EditMode/ [NUnit]               chạy được cả Unity Test Runner lẫn dotnet
-├── Server/                                    máy chủ riêng: PawFit.Server (ASP.NET Core + SQLite), PawFit.Server.Tests,
+├── Server/                                    máy chủ riêng: PawAI.Server (ASP.NET Core + SQLite), PawAI.Server.Tests,
 │                                              Dockerfile + docker-compose + Caddyfile, README (chạy trên Mac / VPS)
 ├── Tools/LogicTests/                          dotnet test (ngoài Unity)
 ├── Tools/BattleBalance/ · Tools/HuntBalance/   bot đo nhịp trận 1-1 / đo cân bằng Săn quái
@@ -130,6 +130,6 @@ gaao/                            ← gốc repo = gốc project Unity
 ## Quy trình mỗi Phase
 
 1. Bạn gõ `Làm Phase X`, tôi chỉ làm đúng Phase đó.
-2. Logic C# có unit test, tôi chạy `dotnet test` trong container trước khi giao (máy chủ: `dotnet test Server/PawFit.Server.Tests`).
+2. Logic C# có unit test, tôi chạy `dotnet test` trong container trước khi giao (máy chủ: `dotnet test Server/PawAI.Server.Tests`).
 3. Commit + push lên nhánh `claude/hopeful-shannon-3602l1`, cập nhật `Docs/PROGRESS.md`.
 4. Bạn pull, mở Unity, test theo checklist, gửi lại lỗi Console / ảnh chụp.

@@ -3,9 +3,9 @@
 // Mỗi ô: % thắng / % máu còn lại khi thắng / số giây trung bình 1 lần săn.
 //   cd Tools/HuntBalance && dotnet run -c Release -- [số lần mỗi màn, mặc định 40] [bé lớn hơn / nhỏ hơn giai đoạn vùng: 1 / -1] [hệ: Fire/Water/Light/Steel/Shadow]
 using System;
-using PawFit.Battle;
-using PawFit.Core;
-using PawFit.Pet;
+using PawAI.Battle;
+using PawAI.Core;
+using PawAI.Pet;
 
 static class Program
 {

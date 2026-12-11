@@ -1,18 +1,18 @@
-# Chạy máy chủ PawFit trên VPS (Ubuntu + Docker), có HTTPS tự động (Caddy + Let's Encrypt):
+# Chạy máy chủ PawAI trên VPS (Ubuntu + Docker), có HTTPS tự động (Caddy + Let's Encrypt):
 #     cd Server
-#     cp .env.example .env        # rồi sửa PAWFIT_DOMAIN = tên miền của bạn
+#     cp .env.example .env        # rồi sửa PAWAI_DOMAIN = tên miền của bạn
 #     docker compose up -d --build
 # Cổng 80 + 443 phải mở. Máy chủ game (cổng 5080) chỉ Caddy gọi được, không lộ ra ngoài.
 services:
-  pawfit:
+  pawai:
     build:
       context: ..
       dockerfile: Server/Dockerfile
     restart: unless-stopped
     environment:
-      - PawFit__BehindProxy=true
+      - PawAI__BehindProxy=true
     volumes:
-      - pawfit-data:/data
+      - pawai-data:/data
     expose:
       - "5080"
 
@@ -23,15 +23,15 @@ services:
       - "80:80"
       - "443:443"
     environment:
-      - PAWFIT_DOMAIN=${PAWFIT_DOMAIN:?Chưa đặt PAWFIT_DOMAIN trong file .env}
+      - PAWAI_DOMAIN=${PAWAI_DOMAIN:?Chưa đặt PAWAI_DOMAIN trong file .env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
     depends_on:
-      - pawfit
+      - pawai
 
 volumes:
-  pawfit-data:
+  pawai-data:
   caddy-data:
   caddy-config:

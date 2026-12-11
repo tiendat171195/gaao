@@ -1,9 +1,9 @@
-# Giấy phép font của PawFit (Phase 18)
+# Giấy phép font của PawAI (Phase 18)
 
 Game dùng 2 font dựng bằng `Tools/Fonts/build_fonts.py` (đã đổi tên họ font, chỉ giữ chữ Latin + tiếng Việt):
 
-- `Assets/PawFit/Resources/Fonts/PawFit-Body.ttf` — từ **Nunito** (đậm 700), giấy phép SIL Open Font License 1.1.
-- `Assets/PawFit/Resources/Fonts/PawFit-Title.ttf` — từ **Baloo 2** (đậm 800), giấy phép SIL Open Font License 1.1.
+- `Assets/PawAI/Resources/Fonts/PawAI-Body.ttf` — từ **Nunito** (đậm 700), giấy phép SIL Open Font License 1.1.
+- `Assets/PawAI/Resources/Fonts/PawAI-Title.ttf` — từ **Baloo 2** (đậm 800), giấy phép SIL Open Font License 1.1.
 - Cả 2 có thêm 13 ký hiệu (▸ ★ ☆ ♥ ▲ ◯ ● ← → ↑ ↓ ✓ ♪) chép từ **DejaVu Sans Bold** (giấy phép Bitstream Vera + public domain).
 
 Dùng trong game bán được, sửa được, chỉ cần kèm giấy phép dưới đây (vd ở trang giấy phép / giới thiệu của game) và không bán riêng file font.

@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
 using Newtonsoft.Json;
-using PawFit.Core;
-using PawFit.Pet;
+using PawAI.Core;
+using PawAI.Pet;
 
-namespace PawFit.Tools
+namespace PawAI.Tools
 {
     /// <summary>
     /// Xem trước chuyển động thân da liền (Phase 20.4): chạy <see cref="CreatureMotion"/> theo kịch bản (đi, chạy, rình, vồ, cào, gầm, bay, trườn,

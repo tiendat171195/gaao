@@ -1,5 +1,5 @@
 """
-Soát API Unity: đọc Tools/UnityCompileCheck/UnityStubs.cs (= danh sách mọi API Unity mà code PawFit dùng),
+Soát API Unity: đọc Tools/UnityCompileCheck/UnityStubs.cs (= danh sách mọi API Unity mà code PawAI dùng),
 tìm từng kiểu / thành viên trong mã nguồn tham chiếu chính thức của Unity (UnityCsReference) đúng namespace,
 in khai báo THẬT cạnh khai báo trong stub ra file api_report.txt để soát chữ ký.
 Chỉ soát được engine + editor; package URP / SRP Core / uGUI không nằm trong UnityCsReference.

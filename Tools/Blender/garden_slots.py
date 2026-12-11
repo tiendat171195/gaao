@@ -9,7 +9,7 @@ Chuẩn từng ô: Docs/GARDEN_SPEC.md. Đứng ở gốc repo:
     python3 Tools/Blender/garden_sheet.py out/garden_slots out/garden_slots_png Docs/art/16_phase21_khuon_canh_vat.jpg
 
 2) Đưa 1 model về chuẩn của ô (GLB / glTF / FBX / OBJ từ tool AI): xoay đứng, co về cỡ chuẩn, đặt gốc đúng chỗ, giảm tam giác
-   cho vừa ngân sách, xuất FBX đúng thiết lập — thả thẳng vào Assets/PawFit/Resources/Garden/Models/:
+   cho vừa ngân sách, xuất FBX đúng thiết lập — thả thẳng vào Assets/PawAI/Resources/Garden/Models/:
     blender -b --factory-startup -P Tools/Blender/garden_slots.py -- fit cay_soi.glb Tree_Oak out/Tree_Oak.fbx Tools/Blender/garden_templates/slots.json
         [--front front|back|left|right] [--turn 90] [--up z] [--no-decimate] [--keep-size]
    --front: mặt trước (cửa nhà) của model khi xem ở góc chính diện (Front) của tool; nhà mặc định "front" (đa số tool AI) → cửa nhìn +X.
@@ -55,9 +55,9 @@ def attr_node(nt, name="Col"):
 
 
 def material(kind, leaf_img, preview=False):
-    """Vật liệu khuôn: tên PawFit_<loại> (game đổi sang vật liệu của vườn khi nạp), trong Blender xem gần giống game.
+    """Vật liệu khuôn: tên PawAI_<loại> (game đổi sang vật liệu của vườn khi nạp), trong Blender xem gần giống game.
     preview=True (chỉ để render ảnh): lá cho ánh sáng xuyên qua như shader lá 2 mặt của game, khỏi đen mặt sau."""
-    name = "PawFit_" + kind
+    name = "PawAI_" + kind
     m = bpy.data.materials.get(name)
     if m is not None:
         return m
@@ -224,14 +224,14 @@ def names_only():
     except ImportError:
         return
     orig = getattr(fbx_bin, "_gen_vid_path", None)
-    if orig is None or getattr(orig, "_pawfit", False):
+    if orig is None or getattr(orig, "_pawai", False):
         return
 
     def rel(img, scene_data):
         _abs, r = orig(img, scene_data)
         return r, r
 
-    rel._pawfit = True
+    rel._pawai = True
     fbx_bin._gen_vid_path = rel
 
 
@@ -273,7 +273,7 @@ def reimport_check(path, data, skipped=0):
     want_names = set(data.get("anchors", {}).keys()) | {"Perch_%d" % (i + 1) for i in range(len(data.get("perches", [])))}
     missing = sorted(want_names - names)
     mats = sorted({s.material.name.split(".")[0] for o in objs if o.type == 'MESH' for s in o.material_slots if s.material})
-    if "PawFit_Foliage" in mats and not any(im.name.startswith("LeafAtlas") and im.has_data for im in bpy.data.images):
+    if "PawAI_Foliage" in mats and not any(im.name.startswith("LeafAtlas") and im.has_data for im in bpy.data.images):
         missing.append("ảnh LeafAtlas.png cạnh FBX")
     ok = err < 0.004 and tris == want_tris and not missing
     print("%s %-18s khung %.2f × %.2f × %.2f m (lệch %.4f m), %d tam giác%s, %d mốc, vật liệu %s%s" % (

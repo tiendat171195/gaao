@@ -17,7 +17,7 @@ SUB = (110, 104, 112)
 
 SHEETS = [
     ('final_hero.png', '01_hero_baby.jpg',
-     'PawFit · Baby (Ngày 0) — DNA "Kem Cam"',
+     'PawAI · Baby (Ngày 0) — DNA "Kem Cam"',
      [(0.5, 'Tai nhọn · Đuôi cáo · Mắt hạnh nhân · 0 sừng',
        'Render Blender từ base mesh + blendshape — chưa phải ảnh trong game')]),
     ('final_angles.png', '02_baby_3_goc.jpg',

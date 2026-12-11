@@ -6,7 +6,7 @@ kiểm tra đuôi gắn sau mông (không rơi xuống đất), rồi render ả
 
 Cách chạy (từ gốc repo):
     blender -b --factory-startup --python Tools/Blender/check_kit.py -- \
-        Assets/PawFit/Resources/Pets/Gen1/PawFit_Gen1_PetKit.fbx out/check_kit.jpg
+        Assets/PawAI/Resources/Pets/Gen1/PawAI_Gen1_PetKit.fbx out/check_kit.jpg
 (không truyền tham số thì dùng đúng 2 đường dẫn trên). Dòng "CHECK_RESULT PASS" = đạt.
 Thêm `--forms`: render dãy tiến hóa Baby -> Child -> Teen -> 5 dạng Adult (kiểm tra bộ phận bám theo dáng thân).
 """
@@ -20,7 +20,7 @@ from mathutils import Vector, Matrix
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import pawfit_kit as K  # noqa: E402
+import pawai_kit as K  # noqa: E402
 
 EYE_KINDS = ('tron', 'hanh_nhan', 'meo', 'lim_dim', 'cun', 'sac_hep')
 
@@ -62,7 +62,7 @@ def bbox(ob):
 
 
 def mask_material(name, fur, light, points, pattern, pat):
-    """Giống shader Unity PawFit/Gen1Fur: lông -> hoa văn (B sọc / A đốm) -> chân (G) -> vùng sáng (R)."""
+    """Giống shader Unity PawAI/Gen1Fur: lông -> hoa văn (B sọc / A đốm) -> chân (G) -> vùng sáng (R)."""
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -267,7 +267,7 @@ def main(fbx, out, forms=False):
         o.hide_render = True
     setup_render((1600, 620))
     roots = []
-    ap = os.path.join(os.path.dirname(fbx), 'PawFit_Gen1_Anchors.json')
+    ap = os.path.join(os.path.dirname(fbx), 'PawAI_Gen1_Anchors.json')
     anchors = json.load(open(ap, encoding='utf-8')) if os.path.exists(ap) else None
     print("ANCHORS", ap if anchors else "KHÔNG CÓ (bộ phận sẽ không dời theo blendshape)")
     for i, v in enumerate(FORM_ROW if forms else VARIANTS):
@@ -323,5 +323,5 @@ if __name__ == '__main__':
     root = os.path.join(HERE, '..', '..')
     forms = '--forms' in args               # dãy tiến hóa thay cho 5 con mẫu
     args = [a for a in args if a != '--forms']
-    main(args[0] if args else os.path.join(root, 'Assets', 'PawFit', 'Resources', 'Pets', 'Gen1', 'PawFit_Gen1_PetKit.fbx'),
+    main(args[0] if args else os.path.join(root, 'Assets', 'PawAI', 'Resources', 'Pets', 'Gen1', 'PawAI_Gen1_PetKit.fbx'),
          args[1] if len(args) > 1 else os.path.join(root, 'out', 'check_kit_forms.jpg' if forms else 'check_kit.jpg'), forms)

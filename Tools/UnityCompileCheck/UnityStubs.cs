@@ -1,4 +1,4 @@
-// Stub TỐI THIỂU của các API Unity mà code PawFit đang dùng — CHỈ để compile thử bằng dotnet trong
+// Stub TỐI THIỂU của các API Unity mà code PawAI đang dùng — CHỈ để compile thử bằng dotnet trong
 // container (không có Unity Editor). Chữ ký hàm chép theo Unity 6; không có logic thật.
 // Khi code Unity dùng thêm API mới mà stub chưa có => compile check báo lỗi => bổ sung stub ở đây.
 #pragma warning disable CS0067, CS0649, CS1591, CS8618

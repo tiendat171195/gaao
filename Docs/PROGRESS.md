@@ -1,4 +1,4 @@
-# PawFit — Tiến độ
+# PawAI — Tiến độ
 
 > File này cập nhật cuối mỗi Phase để session sau đọc là làm tiếp được ngay.
 
@@ -8,29 +8,29 @@
 - **Phase 0.5** — POC hình ảnh thú: ảnh `Docs/art/01..04`, bộ dựng `Tools/Blender/`.
 - **Gen 1** — 5 dạng Adult (Lửa, Nước, Ánh Sáng, Thép, Bóng Tối):
   - Ảnh: `Docs/art/05_gen1_5_dang_adult.jpg`
-  - Model: `Assets/PawFit/Art/Pets/Gen1/PawFit_Gen1_PetKit.fbx`
+  - Model: `Assets/PawAI/Art/Pets/Gen1/PawAI_Gen1_PetKit.fbx`
   - Blendshape thân: `to_adult_fire / water / light / steel / shadow`, `head_big`, `body_chubby`, `legs_long`
 - **Phase 1.1** — Nền móng project Unity 6.3 + Core + Pet DNA:
-  - Project: `Packages/manifest.json`, `ProjectSettings/ProjectVersion.txt`, `.gitignore`, `Assets/PawFit/link.xml`
+  - Project: `Packages/manifest.json`, `ProjectSettings/ProjectVersion.txt`, `.gitignore`, `Assets/PawAI/link.xml`
   - Core (C# thuần): `ServiceLocator`, `EventBus`, `ILog`, `ITimeProvider` (+ `DebugTimeProvider` tua giờ), `SeededRandom` (PCG32), `ISaveService` (+ `JsonFileSaveService` ghi an toàn có .bak), `GameConfig`
   - Pet (C# thuần): `PetDna` (18 gene, có trường `Gen`), `DnaCodec` (mã `PF-XXXX-XXXX-XXXX` có ký tự kiểm tra), `DnaGenerator`, `PetNeeds` + `NeedsSimulator`, `PetService` (tạo / nạp / lưu, tính bù offline, chăm sóc, ngủ)
   - App: `GameBootstrap` (tự chạy khi Play, in DNA + nhu cầu ra Console)
-  - Editor: menu **PawFit ▸ Setup Project** (URP + scene Main)
+  - Editor: menu **PawAI ▸ Setup Project** (URP + scene Main)
   - Test: 33 unit test, chạy cả Unity Test Runner và `dotnet test Tools/LogicTests`
 
 - **Phase 1.2** — Vườn + camera + điều khiển thú:
   - Logic (C# thuần, có test): `GardenLayout` (5 khu: chòi ăn trái, hồ phải, sân tập sau, ổ giữa, tưởng niệm góc), `PointerGestureClassifier` (chạm / kéo / giữ lâu), `CareActionService` (cho ăn, tắm, vuốt ve, ngủ / dậy, từ chối khi no / chưa buồn ngủ), `PetBrain` (lệnh người chơi + tự lang thang, đói tới chòi ăn, buồn ngủ về ổ)
   - View (Unity): `GardenScene` (màn dọc, ánh sáng mềm, hậu kỳ URP, NavMesh nướng lúc chạy), `GardenBuilder` (dựng vườn bằng code), `GardenCamera` (theo thú + kéo), `GardenInputRouter` (chạm / kéo), `PetController` (NavMeshAgent), `PlaceholderPetAvatar` (thú tạm bằng khối, màu + tai / sừng / đuôi theo DNA) qua `IPetAvatar`
   - App: `SceneFlow` (vào vườn), `DevHotkeys` (phím 1/2/3 tua giờ, N in nhu cầu — chỉ Editor)
-  - Editor Setup thêm: material gốc `Resources/PawFit/LitBase`, bật Input cũ, cho xoay dọc / ngang, gán dữ liệu hậu kỳ
+  - Editor Setup thêm: material gốc `Resources/PawAI/LitBase`, bật Input cũ, cho xoay dọc / ngang, gán dữ liệu hậu kỳ
   - Test: 50/50 pass. Thêm `Tools/UnityCompileCheck` compile thử code Unity bằng stub: pass
 
 - **Phase 1.3** — Thú Gen 1 trong Unity + biểu cảm bằng hình + animation code + Debug overlay:
-  - Model: FBX bản 2 `Assets/PawFit/Resources/Pets/Gen1/PawFit_Gen1_PetKit.fbx` + `PawFit_Gen1_Anchors.json`. Ảnh kiểm tra: `Docs/art/06_gen1_fbx_v2_kiem_tra.jpg`
+  - Model: FBX bản 2 `Assets/PawAI/Resources/Pets/Gen1/PawAI_Gen1_PetKit.fbx` + `PawAI_Gen1_Anchors.json`. Ảnh kiểm tra: `Docs/art/06_gen1_fbx_v2_kiem_tra.jpg`
     - **Sửa lỗi đuôi rơi xuống đất** (tâm hông tính sai), bỏ các mẫu `Kit_*` nằm dưới đất
     - Thân LOD0 38k đỉnh (PC) + **LOD1 13,6k đỉnh (điện thoại)**
     - Đủ 6 dạng mắt + mắt nhắm, 4 kiểu tai, 5 khe sừng × 3 dạng, 5 kiểu đuôi
-  - Blender: `export_kit.py` viết lại, thêm `check_kit.py` (tự kiểm tra + ảnh xem trước), `pawfit_kit.py` tách hàm đặt mắt / tai / sừng / đuôi
+  - Blender: `export_kit.py` viết lại, thêm `check_kit.py` (tự kiểm tra + ảnh xem trước), `pawai_kit.py` tách hàm đặt mắt / tai / sừng / đuôi
   - Logic (C# thuần, có test): `PetExpressionService`
     - Đói: nhìn chòi ăn + kêu theo nhịp
     - Bẩn: lông lấm lem + 2 / 4 ruồi
@@ -42,7 +42,7 @@
     - `PetMoodFx`: ruồi, bong bóng quả táo, chữ Z, tiếng kêu / ngáp tạo bằng code
     - `IPetAvatar` thêm `SetLook / LookAt / PlayCry / PlayYawn / HeadTop`
     - `PetController` tự chọn Gen 1 hoặc thú tạm, dựng lại khi có thú mới
-  - Shader URP: `PawFit/Gen1Fur` (màu theo vertex color, viền giả lông tơ, độ bẩn), `PawFit/Gen1Eye` (mống mắt + đồng tử + đốm sáng)
+  - Shader URP: `PawAI/Gen1Fur` (màu theo vertex color, viền giả lông tơ, độ bẩn), `PawAI/Gen1Eye` (mống mắt + đồng tử + đốm sáng)
   - Editor: `Gen1ModelPostprocessor` tự đặt thông số import FBX
   - App: `DebugOverlay` (nút DEV, chỉ Editor / bản dev) thay `DevHotkeys`
   - Test: 58/58 pass · compile check: pass
@@ -89,7 +89,7 @@
   - Bảng DEV: xem giai đoạn / dạng / CareScore / điểm tập / chỉ số / lực chiến; nút +1 ngày tuổi, Lên giai đoạn, Thuộc 1 chiêu, +10 từng hướng.
   - Test: 100/100 pass · compile check: pass
 
-- **Phase 3.1** — Logic đấu (C# thuần, assembly `PawFit.Battle`, chưa có màn hình):
+- **Phase 3.1** — Logic đấu (C# thuần, assembly `PawAI.Battle`, chưa có màn hình):
   - `SwipeRecognizer`: ngang / lên / xuống / V / Z, vuốt sai (ngắn, chậm, không rõ hình), hệ số vuốt 0,7–1,3, ngưỡng theo DPI.
   - `BattleSimulation`:
     - Damage theo G9; chí mạng ×1,5; hồi chiêu 0,8 s; vuốt sai hở 1 s.
@@ -103,7 +103,7 @@
     - `BattleSession`: Huấn luyện học chiêu (vuốt đúng 10 lần = thuộc chiêu, vuốt sai không phạt, slow-mo khi hình nộm vung đòn, gợi ý đỡ).
     - `BattleSession`: Đấu Bot 90 giây. Chỉ số từ `EvolutionService.Stats`, chiêu chưa thuộc yếu hơn, điểm tập theo đòn trúng + thưởng thắng, tốn năng lượng, ốm / ngủ không vào được.
     - `EvolutionService` lưu tiến độ từng chiêu (`SkillProgress`).
-  - View (assembly `PawFit.Battle.View`):
+  - View (assembly `PawAI.Battle.View`):
     - `BattleScene`: màn ngang, đấu trường, thú Gen 1 vs hình nộm 3 màu, camera riêng, đọc nét vuốt.
     - `FighterRig`: vung đòn, lao tới, giật lùi, khiên, choáng, ngã.
     - `FxBurst`: tia văng, vòng sáng, chữ nổi.
@@ -115,7 +115,7 @@
 - **Phase 5.1** — Kinh tế + quầy hàng trong vườn + quảng cáo giả lập (làm trước Phase 4 theo lựa chọn của bạn):
   - Core: `WalletData`, `ICoinWallet`, sự kiện `CoinsChanged`, `EconomyConfig` (G11 / G11b).
   - File lưu bản 3: `GameSave.Wallet`. Ví là của người chơi, thú mất vẫn còn. File bản 1 / 2 được cấp 200 Coin.
-  - Logic (C# thuần, assembly mới `PawFit.Economy`, có test):
+  - Logic (C# thuần, assembly mới `PawAI.Economy`, có test):
     - `EconomyService`: ví Coin (cộng / trừ, có trần, lưu ngay khi đổi) + quảng cáo tự nguyện.
       - Tối đa 5 lượt / ngày theo giờ trên máy; chỉnh đồng hồ lùi không được thêm lượt.
       - Xem hết mới có thưởng (+20 Coin hoặc +20 năng lượng); bỏ qua thì không mất lượt.
@@ -154,13 +154,13 @@
   - Test: 157/157 pass · compile check: pass
 
 - **Phase 5.3 (đang làm)** — Build Android:
-  - `Editor/PawFitBuild.cs`: menu **PawFit ▸ Build Android ▸ Dev (APK)** / **Dev + chạy trên điện thoại (USB)** / **Release (APK)**.
+  - `Editor/PawAIBuild.cs`: menu **PawAI ▸ Build Android ▸ Dev (APK)** / **Dev + chạy trên điện thoại (USB)** / **Release (APK)**.
     - Tự đặt tên gói `com.pawfit.game`, bản `0.5.3` (mã 53), IL2CPP + ARM64, APK (không AAB), scene Main.
     - Báo rõ nếu chưa cài module Android hoặc chưa chạy Setup Project.
   - Bản Release dùng `NoAdService`: không có bảng DEV, không có quảng cáo giả. `Application.targetFrameRate = 60` (điện thoại mặc định chỉ 30 fps).
   - Sửa input: không tắt "chuột giả từ chạm" nữa (để bảng DEV IMGUI bấm được trên điện thoại); trên điện thoại chỉ đọc cảm ứng.
   - Hướng dẫn cài môi trường Mac + build + cài APK: `Docs/BUILD.md`.
-  - Icon app `Assets/PawFit/Art/Icon/PawFit_Icon.png`:
+  - Icon app `Assets/PawAI/Art/Icon/PawAI_Icon.png`:
     - Thú Gen 1 thật đeo nơ, render bằng Blender, đã kiểm tra khung vuông bo góc + khung tròn của Android.
     - Menu build tự đặt làm icon mặc định (`PlayerSettings.SetIcons`).
     - Script render: Blender + `check_kit.spawn`, camera 85 mm nhìn đầu + ngực, nền gradient xanh vườn.
@@ -170,7 +170,7 @@
     - `NavMeshBuildMarkup.applyToChildren` mặc định = true, nên đánh dấu vật cản áp dụng cho cả object con.
     - **Sửa lỗi:** Setup đặt Active Input Handling = Both, nhưng Unity 6.3 coi giá trị này là "invalid" khi không cài package Input System (và build coi như bật Input System mới). Giờ Setup đặt Input Manager (Old) = 0, giá trị hợp lệ duy nhất cho project này.
     - Stub `Scene` chuyển về đúng `UnityEngine.SceneManagement` (code không gõ tên kiểu này nên trước đó cũng không lỗi).
-  - **Build iOS:** menu **PawFit ▸ Build iOS ▸ Dev / Release (project Xcode)**.
+  - **Build iOS:** menu **PawAI ▸ Build iOS ▸ Dev / Release (project Xcode)**.
     - Tên gói `com.pawfit.game`, build number 53, ký tự động.
     - Ra `Builds/iOS/`. Hướng dẫn Xcode + Apple ID miễn phí: `Docs/BUILD.md` mục 12.
     - API `PlayerSettings.iOS.buildNumber / appleEnableAutomaticSigning` đã soát với mã nguồn Unity.
@@ -185,7 +185,7 @@
   - Core:
     - `RankTier`, `RankData`, sự kiện `RankChanged`, `RankConfig` + `MatchmakingConfig` (G10 / G10b).
     - File lưu bản 5: `GameSave.Rank` (của người chơi), `PetData.BestTier` → bia mộ `BestRank`.
-  - Logic (C# thuần, assembly mới `PawFit.Online`, có test):
+  - Logic (C# thuần, assembly mới `PawAI.Online`, có test):
     - `RankRules` + `RankService`: Elo K = 32, 5 bậc, mùa 30 ngày + reset mềm, thắng PvP +30 Coin, ốm cấm Rank.
     - `MatchmakingRules` + `Matchmaker`: ±100 / ±10%, nới ±200 / ±20% sau 30 giây, gợi ý Bot sau 60 giây.
     - `INetworkManager` + `LocalNetworkManager`: mạng giả lập ghép với người chơi giả theo đúng luật.
@@ -235,7 +235,7 @@
     - `ServerApi` + `IHttpTransport` (`DotNetHttpTransport` để test), `ClientWebSocketTransport`, `ServerClock` (Core).
     - `OnlineService`: tài khoản khách, giờ + rank, sao lưu 2 phút / khi ẩn app, biệt danh, mã chuyển máy (đặt chờ ở khóa `restore`, mở lại game mới thay).
     - `ServerNetworkManager` + `NetMatchFeed`. `INetworkManager` gọn lại: bỏ `SendSwipe / OpponentSwipe / OpponentLeft`, thêm `Update()` + trạng thái `Connecting`.
-  - Máy chủ `Server/PawFit.Server` (ASP.NET Core .NET 8 + SQLite):
+  - Máy chủ `Server/PawAI.Server` (ASP.NET Core .NET 8 + SQLite):
     - REST: giờ, tài khoản khách (giới hạn theo IP), `/v1/me`, biệt danh, lưu game (409 khi lệch bản), mã chuyển máy (thu hồi máy cũ).
     - WebSocket `/v1/pvp`: chào bằng mã đăng nhập, mỗi tài khoản 1 kết nối, giới hạn 40 tin / giây.
     - `MatchService` (1 luồng):
@@ -244,7 +244,7 @@
     - Kiểm vé tìm trận: chặn chỉ số vượt trần của giai đoạn, máy chủ tự tính lực chiến.
     - `Dockerfile` + `docker-compose.yml` + `Caddyfile` (HTTPS tự động), `Server/README.md` (chạy trên Mac / VPS, sao lưu, cấu hình, API, giới hạn).
   - Unity:
-    - `UnityHttpTransport` (UnityWebRequest). `ServerUrl` đọc `Resources/PawFitServer.txt`; bản Dev ghi đè được ở bảng DEV.
+    - `UnityHttpTransport` (UnityWebRequest). `ServerUrl` đọc `Resources/PawAIServer.txt`; bản Dev ghi đè được ở bảng DEV.
     - `GameBootstrap`: `ServerClock` + có địa chỉ thì `OnlineService` + `ServerNetworkManager`, không có thì mạng giả lập như cũ. Ẩn app = tải lên, quay lại = đồng bộ giờ.
     - `SceneFlow`:
       - Tìm trận chờ nối máy chủ (12 giây; lỗi thì gợi ý đấu hình nộm), rớt mạng lúc tìm thì báo.
@@ -252,10 +252,10 @@
       - Hòm thư: biệt danh / mã chuyển máy / nhập mã (xong thì đóng game).
     - `BattleScene`: trận qua máy chủ dùng `IMatchFeed`, hiện "Chờ đối thủ vào trận...".
     - Bảng DEV: mục Máy chủ (trạng thái, ping, lệch giờ, ô địa chỉ, Nối lại).
-    - Build: `PlayerSettings.insecureHttpOption = DevelopmentOnly` (bản Dev nối được http:// máy Mac, Release bắt buộc https). `link.xml` giữ thêm `PawFit.Battle` + `PawFit.Online` (Newtonsoft đọc tin nhắn khi build IL2CPP).
+    - Build: `PlayerSettings.insecureHttpOption = DevelopmentOnly` (bản Dev nối được http:// máy Mac, Release bắt buộc https). `link.xml` giữ thêm `PawAI.Battle` + `PawAI.Online` (Newtonsoft đọc tin nhắn khi build IL2CPP).
   - Test:
     - 197/197 logic, gồm 2 máy chạy lại khớp máy chủ từng bit, có cả lúc SPD bằng nhau, người chơi ảo trên máy chủ, bỏ cuộc, đệm / chạy dồn.
-    - 8/8 end-to-end máy chủ thật (`dotnet test Server/PawFit.Server.Tests`, khoảng 10 giây).
+    - 8/8 end-to-end máy chủ thật (`dotnet test Server/PawAI.Server.Tests`, khoảng 10 giây).
   - Kiểm tra: compile check pass (Editor + Release) · `Tools/NetStandardCheck` (biên dịch theo .NET Standard 2.1 như Unity) pass · soát API: 498 thành viên khớp Unity 6000.3.29f1 (UnityWebRequest, InsecureHttpOption, EditorApplication.isPlaying...) · `dotnet publish` + bố cục Docker publish được.
   - Chưa chạy được ở container:
     - Docker image (container không có Docker daemon; `docker compose config` hợp lệ).
@@ -274,12 +274,12 @@
     - Package **com.unity.mobile.notifications 2.5.0**. Chọn 2.5.0 vì có `AndroidSmallIcon` trong API chung. Mã nguồn tải từ packages.unity.com, đã soát API.
     - `MobileNotificationScheduler` (API chung `Unity.Notifications.NotificationCenter`):
       - Kênh "Nhắc chăm thú", hẹn theo khoảng chờ (không lệch múi giờ / giờ máy), xin quyền.
-      - Chỉ chạy trên điện thoại (asmdef `versionDefines` → `PAWFIT_NOTIFICATIONS`). Thiếu package thì game vẫn chạy, chỉ không có thông báo.
+      - Chỉ chạy trên điện thoại (asmdef `versionDefines` → `PAWAI_NOTIFICATIONS`). Thiếu package thì game vẫn chạy, chỉ không có thông báo.
     - `GameBootstrap`: ẩn / tắt app → `OnBackground`, quay lại → `OnForeground`, hỏi bật khi chơi đủ lâu.
     - `SceneFlow`: thẻ "Bật thông báo?", mục bật / tắt ở hòm thư, máy chặn thì mở Cài đặt của máy.
     - Bảng DEV: mục Thông báo.
     - Editor `NotificationSetup` (Setup Project + mỗi lần build):
-      - Icon nhỏ Android `pawfit_small`: dấu chân trắng 96×96, tạo bằng `Tools/Icons/make_notify_icon.py`.
+      - Icon nhỏ Android `pawai_small`: dấu chân trắng 96×96, tạo bằng `Tools/Icons/make_notify_icon.py`.
       - Khởi động lại máy vẫn giữ lịch. iOS không tự xin quyền lúc mở app.
   - Test: 205/205 logic (thêm 8 test thông báo) · 8/8 máy chủ.
   - Kiểm tra:
@@ -289,7 +289,7 @@
   - Chưa chạy được ở container: thông báo thật trên Android / iOS (cần build + điện thoại).
 
 - **Phase 5.3d · Bản phát hành Google Play** (trong lúc chờ bạn build):
-  - `PawFitBuild`:
+  - `PawAIBuild`:
     - Menu **Build Android ▸ Release (AAB, Google Play)**: kiểm khóa ký riêng (file, alias, 2 mật khẩu nhập ở Publishing Settings). Thiếu thì báo + mở Project Settings ▸ Player.
     - Số build = số phút từ 01/01/2026 (luôn tăng: Google Play / TestFlight bắt buộc).
     - Phiên bản `0.6.0`.
@@ -414,7 +414,7 @@
   - `PetBrain.Bedtime`: đêm bé tự về ổ khi năng lượng < 55, ngủ một mạch tới sáng; bị đánh thức thì thức thêm 3 phút.
   - `Garden/View/DayNightView.cs`: nắng / ánh sáng môi trường / sương / nền đổi mượt; đêm có 16 đom đóm (có con bay tới chỗ bé), sao + trăng trên mặt hồ, đèn nấm cạnh ổ + đèn lồng chòi ăn tự sáng; màn đấu luôn sáng như trưa. Đèn lồng trang trí + bướm theo ngày / đêm của vườn.
   - Âm thanh: tiếng dế (lặp liền mạch 6 giây), cú mèo, gió nhỏ lại, chim thưa dần.
-  - Vật liệu tự sáng `MaterialFactory.Glow` dùng `Resources/PawFit/GlowBase` (URP Unlit). Menu Setup + menu Build tự tạo file này.
+  - Vật liệu tự sáng `MaterialFactory.Glow` dùng `Resources/PawAI/GlowBase` (URP Unlit). Menu Setup + menu Build tự tạo file này.
   - Mẹo "Trời tối rồi!", hòm thư bật / tắt ngày đêm, bảng DEV ép giờ.
 - **Phase 10.2 · Vườn rau** (GDD G24):
   - `Core/Farm/FarmData.cs` + `Garden/FarmService.cs` (C# thuần): 3 luống, cây lớn theo giờ thật (tắt app vẫn lớn), đất ẩm lớn nhanh gấp đôi 2 giờ, hái vào giỏ (tối đa 20 / loại), gói hạt mua bằng Coin, gói hạt tặng lần đầu. File game lên phiên bản 8.
@@ -511,7 +511,7 @@
     - `Battle/CombatLearning.cs`: `CombatRecorder` (học từ nét vuốt của bạn), `FightTally`, `AutoPilot` (tự đánh qua đúng cổng vuốt, đổi chiến thuật giữa trận). `BattleSession.AttachBrain` / `AutoOn` / `UsePlan`, thắng trận tự đánh Coin ×0,5.
     - `Pet/Brain/Mind.cs` + `LocalMind.cs`: `IMindLink`, `MindRules` (kiểm + làm sạch), `ILocalLlm` + `LocalLlmRegistry`, danh mục model, `MindPrompts` (lời nhắc tiếng Việt + ngữ pháp GBNF + bộ lọc câu), `LocalMindLink` (chuỗi việc nhỏ, nạp model khi cần, tối đa 2 lượt câu nói / lần, hủy được).
   - Unity:
-    - `Mind/Llama/LlamaUnityLlm.cs` (asmdef `PawFit.Mind.Llama`, chỉ biên dịch khi cài plugin LLMUnity v3 → define `PAWFIT_LLM`): 1 GameObject giữ `LLM` + `LLMAgent`, ngữ cảnh 2048, điện thoại 2 luồng CPU, tự đăng ký lúc mở game. `link.xml` giữ assembly này khi build IL2CPP.
+    - `Mind/Llama/LlamaUnityLlm.cs` (asmdef `PawAI.Mind.Llama`, chỉ biên dịch khi cài plugin LLMUnity v3 → define `PAWAI_LLM`): 1 GameObject giữ `LLM` + `LLMAgent`, ngữ cảnh 2048, điện thoại 2 luồng CPU, tự đăng ký lúc mở game. `link.xml` giữ assembly này khi build IL2CPP.
     - `App/MindHost.cs`: `ModelDownloader` (UnityWebRequest → file `.part`, tải tiếp bằng Range, mạng đứng 60 giây thì dừng, kiểm "GGUF", iOS không sao lưu) + giữ model (kiểm RAM, nạp khi cần, 3 phút không dùng / ẩn app thì giải phóng).
     - Hòm thư ▸ **Bộ não AI của bé**: tải (hỏi lại khi dùng 4G / 5G), tải tiếp, dừng, bật / tắt, thử nạp lại, xóa, đổi model; báo khi tải xong. Cài đặt `MindOn` / `MindModel`.
     - Màn đấu hình nộm: nút **Bé tự đánh**, dòng "Bé tính: ...", bé hô câu (bong chữ trên đầu) khi bật / khi AI nghĩ xong chiến thuật, thẻ kết quả ghi Coin một nửa / số nước bé học. Mọi trận (trừ Huấn luyện) bé học cách bạn đánh.
@@ -525,7 +525,7 @@
 
 - **Phase 15.1 · Sửa lỗi AI trên Android** (bạn gửi ảnh Console đỏ: "Unable to load DLL 'libllamalib_android'"):
   - Nguyên nhân: bản build thiếu thư viện chạy AI. LLMUnity tải LlamaLib lúc mở Unity, lúc build chỉ chuyển file đã có, thiếu thì bỏ qua không báo. Phần tải model của game đã chạy đúng.
-  - `Editor/LlmLibraryCheck.cs`: menu PawFit ▸ Bộ não AI ▸ Kiểm tra thư viện AI; build Android tự kiểm trước (thiếu thì hỏi) và sau (đọc APK / AAB tìm `arm64-v8a/libllamalib_android.so`). `PawFit.Editor.asmdef` thêm define `PAWFIT_LLM`.
+  - `Editor/LlmLibraryCheck.cs`: menu PawAI ▸ Bộ não AI ▸ Kiểm tra thư viện AI; build Android tự kiểm trước (thiếu thì hỏi) và sau (đọc APK / AAB tìm `arm64-v8a/libllamalib_android.so`). `PawAI.Editor.asmdef` thêm define `PAWAI_LLM`.
   - `LlamaUnityLlm`: tự đợi `started` / `failed` (không kẹt "đang nạp" mãi), lỗi thì dọn component (plugin không ghi lỗi mãi) + báo lỗi rõ ở hòm thư.
 
 - **Phase 15.2–15.4 · Góp ý sau khi chơi thử** (GDD G40–G41):
@@ -579,7 +579,7 @@
   - Chưa xem được trong Unity thật: cảnh dựng bằng code nhiều khối — cần bạn thử trên điện thoại xem có giật không (xem mục Tiếp theo).
 
 - **Phase 18 · Giao diện đẹp hẳn + hướng dẫn người mới + AI tự tải** (GDD G44; bạn góp ý: "làm lại UI, các HUD đẹp hơn... AI model tự động tải... kịch bản hướng dẫn người dùng mới... làm đẹp hơn giao diện đánh PvP / tập"):
-  - Bộ giao diện chung `Core/Unity/UiKit.cs` (màu, font, nút kẹo, thẻ, chip, thanh, nảy / mờ / lún, vùng an toàn), `UiSprites.cs` (khung bo góc 9 mảnh, bóng đổ mềm, vòng tròn, quầng sáng, lỗ sáng), `UiIcons.cs` (39 icon vẽ bằng hàm khoảng cách). Font `Assets/PawFit/Resources/Fonts/PawFit-Body.ttf` (Nunito) + `PawFit-Title.ttf` (Baloo 2) đã cắt gọn còn chữ Việt + ký hiệu (▸★☆♥▲◯●←→↑↓✓♪ lấy từ DejaVu), dựng lại bằng `Tools/Fonts/build_fonts.py`; giấy phép ở `Docs/FONT_LICENSES.md`. Chữ 3D (bia mộ, bong bóng nói, chữ nổi trận) cũng dùng font mới.
+  - Bộ giao diện chung `Core/Unity/UiKit.cs` (màu, font, nút kẹo, thẻ, chip, thanh, nảy / mờ / lún, vùng an toàn), `UiSprites.cs` (khung bo góc 9 mảnh, bóng đổ mềm, vòng tròn, quầng sáng, lỗ sáng), `UiIcons.cs` (39 icon vẽ bằng hàm khoảng cách). Font `Assets/PawAI/Resources/Fonts/PawAI-Body.ttf` (Nunito) + `PawAI-Title.ttf` (Baloo 2) đã cắt gọn còn chữ Việt + ký hiệu (▸★☆♥▲◯●←→↑↓✓♪ lấy từ DejaVu), dựng lại bằng `Tools/Fonts/build_fonts.py`; giấy phép ở `Docs/FONT_LICENSES.md`. Chữ 3D (bia mộ, bong bóng nói, chữ nổi trận) cũng dùng font mới.
   - Vườn: `GardenHud` (tên bé / Coin / hòm thư / tải AI), mọi thẻ trong `GardenUi`, `GardenUiBook`, `GardenUiDraw` làm lại. Màn đấu: `BattleHud` viết lại (thẻ kính, huy hiệu hệ, đồng hồ tròn, vòng gồng lực, màn VS, thẻ kết quả); `BattleUi` dùng chung cho đấu / săn quái / đi dạo (thẻ kính, huy hiệu, cần điều khiển, thẻ kết quả, thẻ cách chơi); `HuntHud`, `WalkHud` viết lại. Icon Lửa vẽ lại 3 lưỡi lửa (trước trông giống giọt nước), Nước thêm vệt sáng.
   - Hướng dẫn người mới: `Garden/TutorialService.cs` (C# thuần, 15 bước) + `Garden/View/TutorialView.cs` (lỗ sáng, bàn tay động, thẻ Bước n/N) + `App/SceneFlowTutorial.cs`; `GardenScene.AnchorOf` / `FocusOn` cho chỗ cần chỉ; `PetService.Rename`; `TipService.Acted`; cài đặt mới `TutorialStep / TutorialDone / TutorialRewarded / SeenHowTo / MindOnCellular`. Thẻ cách chơi lần đầu ở sân tập, đấu tập / thám hiểm, săn quái, đi dạo.
   - AI tự tải: `Pet/Brain/ModelAutoFetch.cs` (C# thuần) + `MindHost` tự tải / tạm dừng / thử lại; hòm thư ▸ Bộ não AI gọn lại.
@@ -599,8 +599,8 @@
   - **20.1 Dạng Loài × Hệ:** `Pet/Species/SpeciesForms.cs` (60 dạng: tên, bảng màu, nét riêng, giới thiệu); hệ do tiến hóa quyết định (`EvolutionRules.DecideForm`), biến thể thành kiểu lông / dòng máu lúc bé; tên hiện theo dạng từ Adult (`SpeciesForms.DisplayName`), kỷ niệm ghi tên dạng.
   - **20.2 Bộ chiêu riêng:** `Battle/FormSkills.cs` (25 bộ cho Mèo / Hổ / Chim / Rắn / Rồng × 5 hệ + bộ chung tạm cho 7 loài còn lại), `Battle/SkillLook.cs` (kiểu hình chiêu + kiểu choáng), `SkillSpec` thêm kiểu hình / dáng tung chiêu / hiệu ứng / kiểu choáng; trận + máy chủ + người chơi ảo dùng chung; cân bằng bằng `Tools/BattleBalance` (forms / forms-all / forms-tune / probe): dạng thường 48–52%, Rồng 53–57%. Sửa lỗi hồi máu bị tính mỗi nhát của chiêu nhiều nhát.
   - **20.3 Model da bọc xương:** `Pet/Sculpt/*` (Sculptor SDF + Surface Nets + trọng số da + tô màu vùng; bộ dựng Mèo / Hổ, Chim, Rắn, Rồng; SculptProxy), `Pet/View/SculptModel.cs` (SkinnedMeshRenderer + mắt Gen1Eye + bộ nhớ đệm), shader `Resources/Shaders/CreatureSkin.shader`, `SpeciesAvatar.UseSculpt`. Ảnh: `Docs/art/12_phase20_25_dang_loai_he.jpg`, `13_phase20_kieu_long_dong_mau.jpg`, `14_phase20_kiem_tra_da_boc_xuong.jpg`.
-  - **20.4 Chuyển động riêng:** `Pet/Motion/*` (CreatureMotion + CreatureRig FK / IK 2 đốt + MotionPose; FelineMotion, BirdMotion, SnakeMotion, DragonMotion; MotionSkin bọc da C# thuần), `SpeciesAvatar` dùng bộ chuyển động mới cho thân da liền (model ghép khối có thêm dáng cho 6 kiểu tung chiêu mới), `Battle/View/SkillFxSpecies.cs` (9 hiệu ứng chiêu theo loài + choáng theo kiểu: hóa đá / đóng băng thân đổi màu + đứng im, bị siết, chói mắt; chữ nổi theo kiểu). Công cụ `SpeciesPreview --motion` + `PAWFIT_VIEW` cho Blender. Ảnh: `Docs/art/15_phase20_chuyen_dong_rieng_tung_loai.jpg`.
-  - **20.5 Tập tính vườn + khoe kỹ năng:** `Garden/HabitService.cs` (C# thuần), `PetBrain` hoạt động `Habit`, `Garden/View/GardenHabits.cs` (bướm, lá, cây, chỗ nắng, vòng bay; điều khiển thân; hiệu ứng khoe kỹ năng theo kiểu chiêu + màu hệ; câu nói; kỷ niệm `FirstSkillShow`), `PetController` (đi theo mục tiêu, đứng lại, quay mặt, đậu cành), `CreatureMotion` (đi rình, độ cao bay, cào cây). `PawFit.Garden(.View)` tham chiếu `PawFit.Battle`.
+  - **20.4 Chuyển động riêng:** `Pet/Motion/*` (CreatureMotion + CreatureRig FK / IK 2 đốt + MotionPose; FelineMotion, BirdMotion, SnakeMotion, DragonMotion; MotionSkin bọc da C# thuần), `SpeciesAvatar` dùng bộ chuyển động mới cho thân da liền (model ghép khối có thêm dáng cho 6 kiểu tung chiêu mới), `Battle/View/SkillFxSpecies.cs` (9 hiệu ứng chiêu theo loài + choáng theo kiểu: hóa đá / đóng băng thân đổi màu + đứng im, bị siết, chói mắt; chữ nổi theo kiểu). Công cụ `SpeciesPreview --motion` + `PAWAI_VIEW` cho Blender. Ảnh: `Docs/art/15_phase20_chuyen_dong_rieng_tung_loai.jpg`.
+  - **20.5 Tập tính vườn + khoe kỹ năng:** `Garden/HabitService.cs` (C# thuần), `PetBrain` hoạt động `Habit`, `Garden/View/GardenHabits.cs` (bướm, lá, cây, chỗ nắng, vòng bay; điều khiển thân; hiệu ứng khoe kỹ năng theo kiểu chiêu + màu hệ; câu nói; kỷ niệm `FirstSkillShow`), `PetController` (đi theo mục tiêu, đứng lại, quay mặt, đậu cành), `CreatureMotion` (đi rình, độ cao bay, cào cây). `PawAI.Garden(.View)` tham chiếu `PawAI.Battle`.
   - **20.6:** bảng DEV ▸ Loài thú (thân da liền bật / tắt, làm thử tập tính, khoe kỹ năng, bỏ giãn cách); `NetProto.Version` = 5 (luật trận đổi từ Phase 19–20: bản game cũ được báo cập nhật); tài liệu.
   - Test: 623 test logic (thêm: dạng Loài × Hệ, 10 bài bộ chiêu riêng, 7 bài thân da liền, 11 bài chuyển động — không NaN ở mọi đòn / tập tính / trò, bàn chân bám đất khi đứng, đi thì nhấc chân, tất định, mỗi kiểu đòn đổi dáng, ngồi / nằm / chồm, chim / rồng cất cánh, rắn cuộn; 7 bài tập tính vườn) + 9 test máy chủ, đều qua. Compile check Unity + NetStandard + máy chủ qua; soát API không có vấn đề mới (thêm stub đã kiểm trong UnityCsReference: `Mesh.boneWeights / bindposes`, `BoneWeight`, `SkinnedMeshRenderer.bones / rootBone / updateWhenOffscreen`, `Matrix4x4.Translate`, `Material.SetVector`, `Vector3.Dot`, `Quaternion(x, y, z, w)`).
   - Chưa xem được trong Unity thật: thân da liền + chuyển động + tập tính vườn trong game (tôi soát bằng ảnh Blender dựng từ đúng lưới + đúng chuyển động của code, code biên dịch qua stub).
@@ -608,12 +608,14 @@
 - **Phase 21 · Vườn 3D thật — địa hình cao thấp, hồ sâu, cảnh vật dựng bằng code, ô model ngoài cho tool AI, tắm thật** (GDD G47, `Docs/GARDEN_SPEC.md`; bạn góp ý: "làm lại cảnh vật khu vườn đẹp hơn. Mọi model về nền, cỏ, cây, nhà, cảnh này nọ trong 3D hơn. Đẹp hơn, thật hơn, sau này tôi cũng dùng tool gen ra model cho các cảnh vật này. Vườn cũng phải có độ cao độ sâu rõ ràng, ví dụ hồ nước phải sâu. Thú xuống tắm thật hơn"):
   - **21.1 Địa hình + mặt nước** (C# thuần, `Garden/Terrain/*`): `GardenTerrain` (sân sau cao 0,7 m hình chữ U có dốc thoải, đồi tưởng niệm +0,4 m, hồ sâu 1,3 m có bãi cát thoai thoải + bờ đá, suối từ sườn đồi đổ thác qua mép sân sau xuống hồ, đồi núi ngoài rào, lối mòn, chỗ san phẳng dưới từng món đồ, trộn cỏ / lối mòn / đất / cát / đá / bùn), `GardenSpots` (chỗ đặt đồ), `TerrainMath`.
   - **21.2 Bộ dựng cảnh vật** (C# thuần, `Garden/Scenery/*`): `MeshData`, `Shapes` (khối bo cạnh, ống, khối xoay, cầu nhiễu), `TextureGen` (ảnh lá, vân đất, vân bề mặt, mây), `TreeGen` (6 loại cây + rừng xa), `Flora` (bụi, hoa, lau sậy, lá súng, nấm, cỏ), `StructureGen` (rào, cổng, nhà gỗ, núi, mây), `TerrainMesher` (lưới mặt đất, hồ, suối, thác), `SceneryPlan` (bố trí tất định), `SceneryMeshes`. Xem trước không cần Unity: `Tools/GardenPreview` + `Tools/Blender/garden_render.py`.
-  - **21.3 Unity:** 6 shader URP trong `Resources/Shaders` (`PawFit/Terrain`, `Scenery`, `Foliage`, `Grass`, `Water`, `Sky`); `GardenScenery` (dựng song song nhiều luồng rồi gộp lô vẽ), `SceneryUnity`, `GardenGround` (độ cao + mặt nước cho mọi View); NavMesh theo địa hình có khối chặn lòng hồ; chạm đất / camera theo địa hình. Thiếu shader hoặc dựng lỗi → tự về vườn khối cũ.
+  - **21.3 Unity:** 6 shader URP trong `Resources/Shaders` (`PawAI/Terrain`, `Scenery`, `Foliage`, `Grass`, `Water`, `Sky`); `GardenScenery` (dựng song song nhiều luồng rồi gộp lô vẽ), `SceneryUnity`, `GardenGround` (độ cao + mặt nước cho mọi View); NavMesh theo địa hình có khối chặn lòng hồ; chạm đất / camera theo địa hình. Thiếu shader hoặc dựng lỗi → tự về vườn khối cũ.
   - **21.4 Mọi thứ đặt theo độ cao:** đồ trang trí, đồ chơi (bóng rơi xuống hồ thì nổi, trôi vào bãi tắm), vườn rau, hộp quà, bia mộ, trứng, vũng nước mưa, tập tính vườn, chim đậu đúng cành.
   - **21.5 Tắm thật:** `Garden/BathRules.cs` (C# thuần: 5 kiểu tắm theo loài — nhúng chân / té nước / lội / bơi / ngâm; kịch bản lội xuống → ngâm / bơi → lội lên → lắc mình theo độ sâu thật của hồ; `PetWetness` ướt / khô), `Garden/View/PondBathView.cs` (cầm thân bé thay NavMeshAgent, chìm theo độ sâu, gợn sóng tròn, nước té, giọt nước từ lông, rồng phun nước, bị gọi giữa chừng thì lội nhanh lên). Dáng bơi trên cả 3 loại thân bé (Gen 1, model ghép khối theo loài, thân da liền: ngẩng đầu, chân quạt nước, đuôi duỗi, tai cụp, không cất cánh khỏi mặt nước). Lông ướt tới mực nước (shader `Gen1Fur` + `CreatureSkin` thêm `_Wet` / `_WetLine`; vật liệu khác sẫm màu đều). 1 lần tắm 9 giây (trước 2,6).
-  - **21.6 Ô model ngoài + DEV + tài liệu:** `Garden/Scenery/SceneryCatalog.cs` (26 ô: tên file, cỡ chuẩn, gốc, ngân sách tam giác, cách co giãn; soát + tự sửa gốc lệch, món mọc từ đất chỉ dời khi gốc nằm ngoài chân), `SceneryUnity` nạp model ngoài chắc hơn (biến thể `_2.._4`, chỉ tính LOD0, đổi vật liệu `PawFit_Solid / Foliage / Grass / Glow`, xóa collider có sẵn, gộp lô tĩnh, báo cáo từng file). `GardenDevPrefs` + bảng DEV ▸ **Vườn 3D + tắm hồ** (Model ngoài cảnh bật / tắt, Vườn khối cũ, soát model ngoài, Ra hồ tắm, Loài tiếp + tắm, Ướt sũng, Lau khô). Tài liệu `Docs/GARDEN_SPEC.md` (làm nhanh 5 bước, quy ước, bảng 26 ô, nhập vào Unity, texture, câu lệnh cho tool AI, lệnh Blender, checklist); cập nhật `MODEL_SPEC.md`, `AI_ART_GUIDE.md`, `Tools/Blender/README.md`. Công cụ `Tools/Blender/garden_slots.py` (templates / fit / export), `garden_sheet.py`, `garden_fit_test.py`; FBX khuôn `Tools/Blender/garden_templates/` (26 FBX + `LeafAtlas.png` + `slots.json`, ~1,9 MB); ảnh `Docs/art/16_phase21_khuon_canh_vat.jpg` (26 khuôn) + `Docs/art/17_phase21_vuon_3d.jpg` (vườn dựng từ đúng lưới game: toàn cảnh, thác, bãi tắm, hồ sâu, đồi tưởng niệm, lối mòn, nhà gỗ).
+  - **21.6 Ô model ngoài + DEV + tài liệu:** `Garden/Scenery/SceneryCatalog.cs` (26 ô: tên file, cỡ chuẩn, gốc, ngân sách tam giác, cách co giãn; soát + tự sửa gốc lệch, món mọc từ đất chỉ dời khi gốc nằm ngoài chân), `SceneryUnity` nạp model ngoài chắc hơn (biến thể `_2.._4`, chỉ tính LOD0, đổi vật liệu `PawAI_Solid / Foliage / Grass / Glow`, xóa collider có sẵn, gộp lô tĩnh, báo cáo từng file). `GardenDevPrefs` + bảng DEV ▸ **Vườn 3D + tắm hồ** (Model ngoài cảnh bật / tắt, Vườn khối cũ, soát model ngoài, Ra hồ tắm, Loài tiếp + tắm, Ướt sũng, Lau khô). Tài liệu `Docs/GARDEN_SPEC.md` (làm nhanh 5 bước, quy ước, bảng 26 ô, nhập vào Unity, texture, câu lệnh cho tool AI, lệnh Blender, checklist); cập nhật `MODEL_SPEC.md`, `AI_ART_GUIDE.md`, `Tools/Blender/README.md`. Công cụ `Tools/Blender/garden_slots.py` (templates / fit / export), `garden_sheet.py`, `garden_fit_test.py`; FBX khuôn `Tools/Blender/garden_templates/` (26 FBX + `LeafAtlas.png` + `slots.json`, ~1,9 MB); ảnh `Docs/art/16_phase21_khuon_canh_vat.jpg` (26 khuôn) + `Docs/art/17_phase21_vuon_3d.jpg` (vườn dựng từ đúng lưới game: toàn cảnh, thác, bãi tắm, hồ sâu, đồi tưởng niệm, lối mòn, nhà gỗ).
   - Test: 659 test logic (thêm 36: 12 bài địa hình, 9 bài tắm, 14 bài ô cảnh vật, 1 bài bơi không cất cánh) + 9 test máy chủ, đều qua. Biên dịch Unity 4 cấu hình (Editor; Android + thông báo + AI; iOS + thông báo + AI; bản phát hành) + NetStandard 2.1 (NUnit 3.5) qua, 0 cảnh báo. Soát API 734 mục, không có vấn đề mới (thêm stub đã kiểm trong UnityCsReference: `LODGroup.GetLODs` + `LOD`, `StaticBatchingUtility.Combine`, `PlayerPrefs.GetInt / SetInt / Save`, `NavMeshAgent.nextPosition / updatePosition / updateRotation / Warp`, `Mesh.isReadable / GetUVs / GetIndexCount`, `Vector3.Min / Max`; phần URP Volume vẫn chưa soát được như trước). Lệnh `fit` tự kiểm bằng `garden_fit_test.py` (cây GLB ×37 tán lệch, nhà cửa nhìn sai hướng, thanh rào theo cm sai trục) → `FIT_TEST_OK`; 26 FBX khuôn nạp lại đạt (`TEMPLATES_OK 26 ô`).
   - Chưa xem được trong Unity thật: 6 shader vườn, vườn mới, tắm hồ trong game (tôi soát bằng ảnh Blender dựng từ đúng lưới của code, code biên dịch qua stub).
+
+- **Đổi tên PawFit → PawAI** (Dec 11, 2026; bạn chốt "đổi toàn bộ"): tên hiển thị, namespace / asmdef `PawAI.*`, thư mục `Assets/PawAI` + `Resources/PawAI`, shader `PawAI/*`, menu **PawAI ▸ …**, `PawAIBuild` / `PawAISetup`, `Server/PawAI.Server(.Tests)`, define `PAWAI_*`, biến môi trường Blender `PAWAI_*`, kênh / icon thông báo `pawai_pet` / `pawai_small`, file dữ liệu máy chủ `data/pawai.db`, volume Docker `pawai-data`, tên gói **`com.tiedee.pawai`** (máy test phải cài lại, mất save cũ). Vật liệu khuôn cảnh vật đổi thành `PawAI_Solid / Foliage / Grass / Glow` (dựng lại 26 FBX khuôn, `TEMPLATES_OK 26 ô`, `FIT_TEST_OK`). Giữ nguyên: tên repo `gaao`, tiền tố mã DNA `PF-`, các dòng lịch sử tên gói cũ ở trên. Test: 659 test logic + 9 test máy chủ qua; compile check thường / RELEASE_CHECK / Android / iOS + NetStandard qua.
 
 ## Quyết định đã chốt
 
@@ -643,7 +645,7 @@
   - Tắm: kéo bé thả xuống hồ (hoặc bảng DEV ▸ **Vườn 3D + tắm hồ** ▸ **Ra hồ tắm**). Bé lội xuống theo bãi cát, thân chìm dần. **Loài tiếp + tắm** để xem lần lượt 12 loài (mèo nhúng chân, chim té nước, chó lội, hổ / rắn / rùa bơi, rồng ngâm + phun nước); lên bờ lắc mình, lông sẫm tới mực nước rồi khô dần. **Ướt sũng** / **Lau khô** để soát lông ướt.
   - Đêm: bảng DEV ▸ dòng **Giờ vườn** ▸ nút **19h** / **22h**: cửa sổ nhà + đèn lồng sáng, trời + mây đổi màu.
   - Model ngoài: làm thử 1 ô theo `Docs/GARDEN_SPEC.md` mục 0 (ví dụ `Tree_Oak`), xem dòng soát ở bảng DEV.
-  - Vườn hồng tím / đen / không thấy cảnh: bảng DEV ▸ **Vườn khối cũ: BẬT**, đóng hẳn app rồi mở lại để chơi tiếp, gửi tôi Console (dòng lỗi shader `PawFit/Terrain`, `PawFit/Water`...).
+  - Vườn hồng tím / đen / không thấy cảnh: bảng DEV ▸ **Vườn khối cũ: BẬT**, đóng hẳn app rồi mở lại để chơi tiếp, gửi tôi Console (dòng lỗi shader `PawAI/Terrain`, `PawAI/Water`...).
   - Gửi tôi ảnh / video: toàn vườn ban ngày + ban đêm, cận hồ (có thấy đáy + thân bé dưới nước không), 1 lần tắm của 2–3 loài, số fps trong vườn + tên máy, dòng Console `Cảnh vườn 3D dựng xong trong … ms`.
 
 - **Thử Phase 20 (dạng Loài × Hệ + model da bọc xương + chuyển động / tập tính riêng)** — pull code, mở Unity, build Dev:
@@ -655,10 +657,10 @@
 - **Thử Phase 19 (12 loài thú + 5 bộ test)** — pull code, mở Unity, build Dev:
   - Bảng DEV ▸ **Loài thú** ▸ bấm 1 trong 5 bộ test (Hổ Lửa, Tam Đầu Ưng, Mãng Xà Hai Đầu, Gà Phượng, Rồng Nước) hoặc ◀ Loài ▶ / ◀ Biến thể ▶. Xem bé đi (thỏ nhảy, gà lạch bạch, chim bay lượn, rắn trườn, rùa bò), đứng yên 6–13 giây xem tập tính, cho ăn xem kiểu ăn, cho ngủ xem dáng ngủ. Nút "Tập tính", "Đòn tay chân", "Thế thủ" để thử nhanh.
   - Đấu tập / PvP: xem đòn có tay chân (cào, mổ, đá hậu...), tên đòn mạnh hiện trên đầu, vuốt xuống đỡ → giáp hiện bám quanh người (không còn vòng tròn), rắn cắn → bong bóng độc xanh, mèo / hổ cào → giọt máu, gấu đập → sao choáng. Màn VS ghi loài 2 bên.
-  - Model đẹp: làm theo `Docs/SPECIES_SPEC.md` mục 3 (FBX khuôn ở `Tools/Blender/species_templates/`), đặt vào `Assets/PawFit/Resources/Pets/Species/`, DEV ▸ "Bật model ngoài".
+  - Model đẹp: làm theo `Docs/SPECIES_SPEC.md` mục 3 (FBX khuôn ở `Tools/Blender/species_templates/`), đặt vào `Assets/PawAI/Resources/Pets/Species/`, DEV ▸ "Bật model ngoài".
   - Gửi tôi ảnh chụp: 5 bộ test trong vườn, 1 lúc đang ra đòn, 1 lúc đang đỡ (giáp), 1 lúc trúng độc / chảy máu.
 
-- **Thử Phase 18 (giao diện mới + hướng dẫn người mới + AI tự tải)** — pull code, mở Unity (font mới ở `Assets/PawFit/Resources/Fonts` tự nhập), build Dev:
+- **Thử Phase 18 (giao diện mới + hướng dẫn người mới + AI tự tải)** — pull code, mở Unity (font mới ở `Assets/PawAI/Resources/Fonts` tự nhập), build Dev:
   - Hướng dẫn: cài mới (gỡ app rồi cài lại) hoặc hòm thư ▸ **Xem lại hướng dẫn**. Đi hết 15 bước: đặt tên, chạm đất, vuốt ve, kéo táo thả lên bé, kéo bé xuống hồ... xem bàn tay chỉ có đúng chỗ không, thẻ lời dẫn có che chỗ cần chạm không.
   - Vườn: thanh trên cùng (tên bé, Coin, hòm thư) có bị tai thỏ che không; mở quầy hàng, sổ tay, hòm thư xem thẻ mới.
   - Đấu: sân tập lần đầu có thẻ cách chơi; đấu hình nộm xem màn VS, đồng hồ tròn, vòng gồng lực, thẻ kết quả. Săn quái + đi dạo lần đầu cũng có thẻ cách chơi.
@@ -680,7 +682,7 @@
   - Không cần plugin: build Dev như thường. Sổ tay ▸ **Bộ não**; sân tập ▸ Đấu hình nộm ▸ nút **Bé tự đánh** (đánh vài trận tự vuốt trước để bé học); bảng DEV ▸ mục Bộ não.
   - Có AI trên máy: cài plugin LLMUnity theo `Docs/BUILD.md` mục 16, build Dev, hòm thư ▸ Bộ não AI của bé ▸ Tải model (Wi-Fi). Rồi DEV ▸ **Viết nhật ký** → **Ngẫm lại**, **Nghĩ câu nói**, đấu hình nộm có bật Bé tự đánh.
   - Điều bé mong nhất hôm nay: vào vườn xem bong bóng "Hôm nay mình muốn ...!"; bảng DEV ▸ Bộ não ▸ **Việc hôm nay** để bé chọn lại; chiều bé đúng điều đó xem bé mừng + sổ tay ▸ Bộ não.
-  - Gửi tôi: máy gì / bao nhiêu RAM, tải mất bao lâu, nghĩ 1 lần mất bao lâu (log `[PawFit] Bé ngẫm lại...`), máy có nóng / giật không, câu bé nói / nhật ký AI viết có đúng tiếng Việt, có "lạc đề" không (chụp vài câu), bé có hay chọn cùng 1 việc không.
+  - Gửi tôi: máy gì / bao nhiêu RAM, tải mất bao lâu, nghĩ 1 lần mất bao lâu (log `[PawAI] Bé ngẫm lại...`), máy có nóng / giật không, câu bé nói / nhật ký AI viết có đúng tiếng Việt, có "lạc đề" không (chụp vài câu), bé có hay chọn cùng 1 việc không.
 - **Thử Phase 13 (đời sống của bé) trên điện thoại** — pull code, build Dev:
   - Mong muốn: bảng DEV ▸ **Bé muốn...** → bong bóng suy nghĩ bên trái đầu bé; làm đúng (vd cho ăn đúng quả, vuốt ve 6 lượt) xem bé mừng + Coin.
   - Bé nói: DEV ▸ **Bé nói**, hoặc chạm bé, cho ăn, tắm. Xem chữ có đọc rõ không.
@@ -710,7 +712,7 @@
   - Gửi tôi (ảnh / quay màn hình càng tốt):
     - hiệu ứng có đẹp không, có chỗ nào chói / tối quá, giật máy không;
     - giáp thép trên thân có ôm đúng người bé không.
-- **Thử Phase 10 trên điện thoại** — pull code, build Dev (menu Build tự tạo vật liệu `GlowBase`; chạy trong Editor thì chạy lại PawFit ▸ Setup Project 1 lần):
+- **Thử Phase 10 trên điện thoại** — pull code, build Dev (menu Build tự tạo vật liệu `GlowBase`; chạy trong Editor thì chạy lại PawAI ▸ Setup Project 1 lần):
   - Ngày / đêm: bảng DEV ▸ Giờ vườn ▸ 6h / 12h / 17,75h / 19h / 22h. Xem trời đổi màu, đom đóm, sao trên hồ, đèn nấm cạnh ổ, nghe tiếng dế. Gửi tôi: đêm có quá tối không, đom đóm / sao có đẹp không (ảnh màn hình càng tốt).
   - Vườn rau: luống đất trước chòi ăn. Gieo dâu tây, bảng DEV ▸ Chín hết (hoặc tua +1 giờ), hái, chạm giỏ cạnh khay táo cho bé ăn. Quầy ▸ Hạt giống.
   - Săn quái: đánh 1-1, 1-2 xem túi hạt rơi ra, thẻ kết quả, bản đồ ▸ Sổ tay quái rừng.
@@ -747,11 +749,11 @@
 - Container cloud mới phải cài lại công cụ:
   `apt-get install -y --no-install-recommends blender python3-numpy dotnet-sdk-8.0`
 - Chạy test logic: `dotnet test Tools/LogicTests` (khoảng 30 giây, gồm cả restore NuGet lần đầu).
-- Test máy chủ: `dotnet test Server/PawFit.Server.Tests` (khoảng 10 giây, chạy máy chủ thật ở cổng ngẫu nhiên). Chạy thử máy chủ: `cd Server/PawFit.Server && dotnet run` (cổng 5080).
+- Test máy chủ: `dotnet test Server/PawAI.Server.Tests` (khoảng 10 giây, chạy máy chủ thật ở cổng ngẫu nhiên). Chạy thử máy chủ: `cd Server/PawAI.Server && dotnet run` (cổng 5080).
 - Kiểm tra code logic theo bộ thư viện của Unity: `dotnet build Tools/NetStandardCheck` (.NET Standard 2.1). Code logic dùng API mới của .NET 8 thì bước này báo lỗi.
   - Bước này biên dịch luôn test EditMode với **NUnit 3.5.0** (bản Unity Test Framework 1.5 dùng). LogicTests chạy NUnit 3.14 nên không thấy lỗi kiểu `Is.AnyOf` (Unity báo lỗi + vào Safe Mode, đã gặp 1 lần).
-- Compile check nhánh chạy trên điện thoại (thông báo): `dotnet build Tools/UnityCompileCheck "-p:DefineConstants=UNITY_ANDROID%3BPAWFIT_NOTIFICATIONS" -o <thư mục tạm>`. Sau đó build lại thường bằng `--no-incremental`.
-  - Phase 14: chạy thêm `UNITY_ANDROID%3BPAWFIT_NOTIFICATIONS%3BPAWFIT_LLM` và `UNITY_IOS%3BPAWFIT_NOTIFICATIONS%3BPAWFIT_LLM` (nhánh có plugin LLMUnity). Chế độ thường đã có `PAWFIT_LLM`. Stub LLMUnity (`LlmUnityStubs.cs`) không phải API Unity nên công cụ soát API không soát; nâng cấp plugin thì soát tay theo mã nguồn LLMUnity.
+- Compile check nhánh chạy trên điện thoại (thông báo): `dotnet build Tools/UnityCompileCheck "-p:DefineConstants=UNITY_ANDROID%3BPAWAI_NOTIFICATIONS" -o <thư mục tạm>`. Sau đó build lại thường bằng `--no-incremental`.
+  - Phase 14: chạy thêm `UNITY_ANDROID%3BPAWAI_NOTIFICATIONS%3BPAWAI_LLM` và `UNITY_IOS%3BPAWAI_NOTIFICATIONS%3BPAWAI_LLM` (nhánh có plugin LLMUnity). Chế độ thường đã có `PAWAI_LLM`. Stub LLMUnity (`LlmUnityStubs.cs`) không phải API Unity nên công cụ soát API không soát; nâng cấp plugin thì soát tay theo mã nguồn LLMUnity.
 - Soát API (`python3 Tools/ApiAudit/api_audit.py Tools/UnityCompileCheck/UnityStubs.cs <UnityCsReference>`, chạy trong thư mục tạm vì script ghi `api_report.txt` ra thư mục đang đứng): mục "VẤN ĐỀ" có dòng `MODULE CHƯA BẬT` = phải thêm gói `com.unity.modules.<tên>` vào `Packages/manifest.json`.
 - Soát API package thông báo:
   - Tải tarball `com.unity.mobile.notifications-2.5.0.tgz` từ download.packages.unity.com (môi trường `gaao` đã mở packages.unity.com + cdn.packages.unity.com), giải nén vào thư mục tạm.
@@ -761,19 +763,19 @@
 - Đo cân bằng Săn quái sau khi chỉnh `HuntConfig` / `MonsterBook`: `cd Tools/HuntBalance && dotnet run -c Release -- 30 0` (tham số 2: `-1` / `1` = bé nhỏ / lớn hơn giai đoạn vùng). Kết quả hiện tại ở GDD G21.
 - Máy chủ biên dịch chung `Core / Pet / Battle / Online`: thêm file logic mới vào 4 thư mục này là máy chủ có luôn; dùng `using` tới Garden / Economy trong Online sẽ làm hỏng build máy chủ.
 - Compile thử code Unity: `dotnet build Tools/UnityCompileCheck` (stub ở `UnityStubs.cs`; dùng API Unity mới thì thêm stub).
-- Vật liệu tự sáng (đom đóm, đèn đêm) cần `Assets/PawFit/Resources/PawFit/GlowBase.mat` (URP Unlit). Menu Build tự tạo nếu thiếu; trong Editor thiếu file thì dùng tạm shader tìm trực tiếp.
+- Vật liệu tự sáng (đom đóm, đèn đêm) cần `Assets/PawAI/Resources/PawAI/GlowBase.mat` (URP Unlit). Menu Build tự tạo nếu thiếu; trong Editor thiếu file thì dùng tạm shader tìm trực tiếp.
 - File game đang là phiên bản 8 (Phase 10.2 thêm vườn rau). Thêm dữ liệu mới vào `GameSave` thì tăng `GameSave.CurrentVersion` + để getter ở `PetService` tự tạo khi file cũ chưa có.
 - Môi trường cloud riêng `gaao` có setup script cài sẵn Blender + .NET + restore NuGet (chưa kiểm chứng ở session mới).
 - `ProjectVersion.txt` đặt `6000.3.0f1`. Mở bằng bản 6.3 khác thì Unity tự cập nhật file này.
 - Bản Blender của Ubuntu không có OpenImageDenoise, nên script đã tắt denoise.
-- Xuất lại FBX: `blender -b --factory-startup --python Tools/Blender/export_kit.py -- Assets/PawFit/Resources/Pets/Gen1`, rồi kiểm tra bằng `blender -b --factory-startup --python Tools/Blender/check_kit.py` (phải ra `CHECK_RESULT PASS`). Mỗi lần xuất, repo nặng thêm khoảng 9 MB, nên chỉ xuất khi đổi model.
+- Xuất lại FBX: `blender -b --factory-startup --python Tools/Blender/export_kit.py -- Assets/PawAI/Resources/Pets/Gen1`, rồi kiểm tra bằng `blender -b --factory-startup --python Tools/Blender/check_kit.py` (phải ra `CHECK_RESULT PASS`). Mỗi lần xuất, repo nặng thêm khoảng 9 MB, nên chỉ xuất khi đổi model.
 - Shader `Gen1Fur` / `Gen1Eye` viết tay cho URP 17 (Unity 6.3) và chưa chạy thử trong Unity thật (container không có Unity). Lỗi thì bảng DEV có nút chuyển sang URP Lit.
 - Đổi số tiến hóa / chỉ số: `EvolutionConfig`, `StatsConfig` trong `GameConfig.cs`. Kinh tế: `EconomyConfig` (giá thuốc ở `HealthConfig`).
-- Thêm assembly logic mới thì nhớ thêm vào `Tools/LogicTests/LogicTests.csproj` và asmdef của Tests / App (như `PawFit.Economy`).
+- Thêm assembly logic mới thì nhớ thêm vào `Tools/LogicTests/LogicTests.csproj` và asmdef của Tests / App (như `PawAI.Economy`).
 - Quảng cáo: Editor / bản Dev dùng `MockAdService`, bản Release dùng `NoAdService` (không có quảng cáo). Gắn SDK thật = viết 1 lớp `IAdService` mới thay `NoAdService` trong `GameBootstrap`.
 - Compile thử chế độ bản phát hành (không có `UNITY_EDITOR`): `dotnet build Tools/UnityCompileCheck -p:DefineConstants=RELEASE_CHECK -o <thư mục tạm>`.
 - Lỗi nhỏ đã biết (ảnh render): da dưới lông đậm hơn lông nên quanh mắt hơi cam. Trong Unity đã dùng shader riêng nên không bị.
-- Phase 20 — xem trước thân da liền / chuyển động bằng ảnh (lệnh đủ ở `Docs/SPECIES_SPEC.md` mục 12): `dotnet run --project Tools/SpeciesPreview -c Release -- --sculpt <thư mục> all` hoặc `--motion <thư mục> all`, rồi `blender -b -P Tools/Blender/sculpt_render.py -- <thư mục> all <ảnh> 300 16` (`PAWFIT_VIEW=side|top|front`), ghép bảng `python3 Tools/Blender/sculpt_sheet.py`. Xuất `--sculpt <tên loài>` ghi đè `index.json` chỉ còn loài đó (bảng ảnh hiện tên file) — xuất lại `all` trước khi ghép bảng.
+- Phase 20 — xem trước thân da liền / chuyển động bằng ảnh (lệnh đủ ở `Docs/SPECIES_SPEC.md` mục 12): `dotnet run --project Tools/SpeciesPreview -c Release -- --sculpt <thư mục> all` hoặc `--motion <thư mục> all`, rồi `blender -b -P Tools/Blender/sculpt_render.py -- <thư mục> all <ảnh> 300 16` (`PAWAI_VIEW=side|top|front`), ghép bảng `python3 Tools/Blender/sculpt_sheet.py`. Xuất `--sculpt <tên loài>` ghi đè `index.json` chỉ còn loài đó (bảng ảnh hiện tên file) — xuất lại `all` trước khi ghép bảng.
 - Thêm loài vào thân da liền: bộ dựng mới trong `Pet/Sculpt/` (theo `FelineSculpt` / `BirdSculpt`...), khai báo ở `SpeciesSculpt.Has / For`, bộ chuyển động ở `CreatureMotion.Create` (lớp con của `QuadMotion` cho thú 4 chân), tập tính vườn ở `HabitService.HabitsOf`, bộ chiêu ở `FormSkills` (bỏ `Temporary`), rồi chạy `Tools/BattleBalance -- 40 forms-tune`.
 - Phase 21 — xem trước vườn bằng ảnh (không cần Unity): `dotnet run --project Tools/GardenPreview -c Release -- <thư mục>` rồi `blender -b -P Tools/Blender/garden_render.py -- <thư mục> all <thư mục ảnh> 48` (9 góc: 7 góc camera game + toàn cảnh + thác, ~1 phút / ảnh). Khuôn 26 ô + ảnh tham chiếu + tự kiểm lệnh `fit`: lệnh ở `Docs/GARDEN_SPEC.md` mục 7 (`TEMPLATES_OK 26 ô`, `FIT_TEST_OK`, `SHEET_OK`). Đổi bố trí vườn / bộ dựng cây, đá… thì dựng lại khuôn + bảng §2 (`--slots` in sẵn `slots.md`).
 - Thêm ô cảnh vật: khai báo `SlotInfo` trong `Garden/Scenery/SceneryCatalog.cs` (tên file, loại, cỡ chuẩn = khung bao lưới code, ngân sách tam giác, cách co giãn), cho `SceneryPlan` gắn ô đó vào món tương ứng, rồi dựng lại khuôn. Loại món mọc từ đất (cây, bụi, hoa, cột rào…) khai ở `SceneryCatalog.IsRooted` (chỉ dời gốc khi gốc nằm ngoài chân món).

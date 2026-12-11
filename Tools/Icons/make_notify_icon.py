@@ -2,7 +2,7 @@
 Icon nhỏ cho thông báo Android (thanh trạng thái): dấu chân trắng trên nền trong suốt, 96x96.
 Android chỉ dùng kênh alpha của icon nhỏ (icon màu sẽ thành ô vuông trắng), nên vẽ hình bằng alpha.
 Chạy (từ gốc repo, không cần thư viện ngoài):
-    python3 Tools/Icons/make_notify_icon.py Assets/PawFit/Art/Icon/PawFit_NotifySmall.png
+    python3 Tools/Icons/make_notify_icon.py Assets/PawAI/Art/Icon/PawAI_NotifySmall.png
 """
 import struct
 import sys

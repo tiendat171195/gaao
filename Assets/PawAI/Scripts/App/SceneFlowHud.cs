@@ -1,0 +1,56 @@
+using PawAI.Battle;
+using PawAI.Economy;
+using PawAI.Garden;
+using PawAI.Garden.View;
+using PawAI.Pet;
+using UnityEngine;
+
+namespace PawAI.App
+{
+    /// <summary>
+    /// Thanh nhỏ trên cùng của vườn (Phase 18): tên bé + giai đoạn + tình thân (chạm = sổ tay), Coin đếm chạy (chạm = quầy hàng),
+    /// hòm thư có chấm đỏ khi có quà / nhiệm vụ xong, chip tiến độ khi bộ não AI đang tự tải. Chỉ đọc service, không có luật game.
+    /// </summary>
+    public static partial class SceneFlow
+    {
+        private static GardenHud _hud;
+        private static float _hudT;
+
+        /// <summary>HUD vườn (lớp hướng dẫn chỉ vào các nút trên đó).</summary>
+        public static GardenHud Hud => _hud;
+
+        private static void BuildHud()
+        {
+            if (_hud != null) return;
+            _hud = GardenHud.Create();
+            _hud.PetPressed += () => OpenPetBook();
+            _hud.CoinsPressed += OpenShop;
+            _hud.MailPressed += OpenSettings;
+            _hud.AiPressed += OpenMind;
+            _hudT = 0f;
+        }
+
+        /// <summary>GameBootstrap gọi mỗi frame: ẩn khi ở màn khác, cập nhật số liệu 4 lần / giây.</summary>
+        public static void TickHud(float dt)
+        {
+            if (_hud == null || _services == null) return;
+            bool show = Garden != null && !InFight;
+            _hud.SetVisible(show);
+            if (!show || (_hudT -= dt) > 0f) return;
+            _hudT = 0.25f;
+            var pets = _services.Get<PetService>();
+            if (pets.HasPet)
+            {
+                string sub = SkillBook.StageName((int)_services.Get<EvolutionService>().Stage);
+                if (_services.TryGet(out BondService bond)) sub += " · " + bond.Title;
+                _hud.SetPet(pets.Current.Name, sub);
+            }
+            else _hud.SetPet("Trứng mới", pets.IsEggReady ? "sắp nở rồi!" : "đang ấp...");
+            if (_services.TryGet(out EconomyService economy)) _hud.SetCoins(economy.Coins);
+            _hud.SetMailBadge(_services.TryGet(out DailyService daily) && (daily.HasSomethingToClaim || daily.GiftReady));
+            if (_services.TryGet(out MindHost mind) && mind.Download.Busy)
+                _hud.SetAi("Đang tải bộ não AI " + Mathf.RoundToInt(mind.Download.Progress * 100f) + "%", mind.Download.Progress);
+            else _hud.SetAi(null, -1f);
+        }
+    }
+}

@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json;
-using PawFit.Core;
-using PawFit.Pet;
+using PawAI.Core;
+using PawAI.Pet;
 
-namespace PawFit.Tools
+namespace PawAI.Tools
 {
     /// <summary>
     /// Xuất bản vẽ kỹ thuật (Phase 19) ra JSON cho Blender: 5 bộ test (Adult + Baby) + mỗi loài 1 con (biến thể 0, Adult, mỗi loài 1 hệ).
@@ -116,7 +116,7 @@ namespace PawFit.Tools
                 SculptSpec spec = SpeciesSculpt.For(j.dna, j.stage, j.form);
                 SculptMesh m = Sculptor.Build(spec);
                 sw.Stop();
-                if (Environment.GetEnvironmentVariable("PAWFIT_POSE") == "1") m = TestPose(m);   // kiểm tra da bọc xương: tư thế thử
+                if (Environment.GetEnvironmentVariable("PAWAI_POSE") == "1") m = TestPose(m);   // kiểm tra da bọc xương: tư thế thử
                 var sb = new System.Text.StringBuilder();
                 sb.Append("ply\nformat ascii 1.0\nelement vertex ").Append(m.VertexCount)
                   .Append("\nproperty float x\nproperty float y\nproperty float z\nproperty float nx\nproperty float ny\nproperty float nz\n")

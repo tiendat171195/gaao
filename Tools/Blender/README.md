@@ -1,8 +1,8 @@
-# Tools/Blender — Bộ dựng thú PawFit · Gen 1
+# Tools/Blender — Bộ dựng thú PawAI · Gen 1
 
 > **Gen 1** = bộ thú dựng hoàn toàn bằng script này (dùng để build gameplay). **Gen 2** = bộ model đẹp hơn làm sau bằng tool khác, thay vào mà không sửa gameplay.
 
-Bộ script Python chạy trong **Blender** để dựng thú PawFit hoàn toàn bằng code, không cần artist:
+Bộ script Python chạy trong **Blender** để dựng thú PawAI hoàn toàn bằng code, không cần artist:
 thân từ metaball → base mesh + blendshape, tai / đuôi / sừng / mắt sinh theo tham số DNA, lông thật
 (particle hair) để render ảnh demo, và xuất **FBX cho Unity**.
 
@@ -26,16 +26,16 @@ Gắn tiêu đề + chú thích tiếng Việt (đọc `final_*.png`, xuất `.j
 python3 Tools/Blender/make_sheet.py out Docs/art
 ```
 
-Xuất bộ model cho Unity (tạo `PawFit_Gen1_PetKit.fbx` + `PawFit_Gen1_Anchors.json`, khoảng 10 giây):
+Xuất bộ model cho Unity (tạo `PawAI_Gen1_PetKit.fbx` + `PawAI_Gen1_Anchors.json`, khoảng 10 giây):
 
 ```bash
-blender -b --factory-startup --python Tools/Blender/export_kit.py -- Assets/PawFit/Resources/Pets/Gen1
+blender -b --factory-startup --python Tools/Blender/export_kit.py -- Assets/PawAI/Resources/Pets/Gen1
 ```
 
 Chỉ xuất lại file mốc neo, giữ nguyên FBX (repo không nặng thêm):
 
 ```bash
-blender -b --factory-startup --python Tools/Blender/export_kit.py -- Assets/PawFit/Resources/Pets/Gen1 --anchors-only
+blender -b --factory-startup --python Tools/Blender/export_kit.py -- Assets/PawAI/Resources/Pets/Gen1 --anchors-only
 ```
 
 Kiểm tra file FBX vừa xuất: nạp lại, in khung bao từng bộ phận, kiểm tra đuôi gắn sau mông, render ảnh xem trước 5 con kiểu "trong game" (không lông) ra `out/check_kit.jpg`. Dòng `CHECK_RESULT PASS` là đạt:
@@ -86,7 +86,7 @@ blender -b --factory-startup -P Tools/Blender/garden_fit_test.py -- Tools/Blende
 
 | File | Việc |
 |---|---|
-| `pawfit_kit.py` | Bộ dựng: thân (metaball → mesh → blendshape), vùng màu, tai, đuôi, sừng, mắt, mũi, miệng, lông, vật liệu |
+| `pawai_kit.py` | Bộ dựng: thân (metaball → mesh → blendshape), vùng màu, tai, đuôi, sừng, mắt, mũi, miệng, lông, vật liệu |
 | `render_demo.py` | DNA mẫu (Kem Cam, Xám Sọc, Trắng Đốm, Đêm Tím, đích Adult Lửa) + dựng cảnh, đèn, camera |
 | `export_kit.py` | Xuất FBX cho Unity: xương + thân LOD0 / LOD1 + mọi kiểu bộ phận + file mốc neo JSON |
 | `check_kit.py` | Kiểm tra FBX đã xuất (khung bao, đuôi, ảnh xem trước) |
@@ -113,7 +113,7 @@ Muốn thêm 1 con mới: copy 1 dict DNA trong `render_demo.py` rồi đổi ge
 | Dạng đuôi (5) | `cao`, `tua`, `bong`, `vay`, `xoan` |
 | Tỉ lệ | `head_big`, `body_chubby`, `legs_long` (0..1 = giá trị blendshape) |
 
-## Bên trong file FBX (`Assets/PawFit/Resources/Pets/Gen1/PawFit_Gen1_PetKit.fbx`, bản 2)
+## Bên trong file FBX (`Assets/PawAI/Resources/Pets/Gen1/PawAI_Gen1_PetKit.fbx`, bản 2)
 
 Trong Unity, mặt thú nhìn +Z, chân chạm y = 0, đơn vị mét. Hậu tố `_R` = phía +X của Blender = phía −X trong Unity.
 
@@ -131,7 +131,7 @@ Trong Unity, mặt thú nhìn +Z, chân chạm y = 0, đơn vị mét. Hậu t�
 
 Bộ phận là khối cứng, pivot ở chân bộ phận. Lúc chạy, Unity (`Gen1PetAvatar`) gắn chúng vào xương `head` / `hips`.
 
-`PawFit_Gen1_Anchors.json` lưu tâm đầu, gốc đuôi, vị trí miệng, và độ dời của chúng khi mỗi blendshape thân = 100%. Unity dùng file này để dời mắt / tai / sừng / đuôi theo khi đầu to ra hoặc chân dài ra.
+`PawAI_Gen1_Anchors.json` lưu tâm đầu, gốc đuôi, vị trí miệng, và độ dời của chúng khi mỗi blendshape thân = 100%. Unity dùng file này để dời mắt / tai / sừng / đuôi theo khi đầu to ra hoặc chân dài ra.
 
 ## Lịch sử
 

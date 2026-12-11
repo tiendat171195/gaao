@@ -3,11 +3,11 @@
 export_kit.py — Xuất bộ model thú Gen 1 (FBX bản 2) + file mốc neo (JSON) cho Unity.
 
 Cách chạy (từ gốc repo):
-    blender -b --factory-startup --python Tools/Blender/export_kit.py -- Assets/PawFit/Resources/Pets/Gen1
+    blender -b --factory-startup --python Tools/Blender/export_kit.py -- Assets/PawAI/Resources/Pets/Gen1
 
 Tạo 2 file trong thư mục đích:
 
-`PawFit_Gen1_PetKit.fbx` (mét, Unity: mặt thú nhìn +Z, chân chạm y = 0)
+`PawAI_Gen1_PetKit.fbx` (mét, Unity: mặt thú nhìn +Z, chân chạm y = 0)
   * PF_Rig        : xương hips, spine, chest, neck, head, legFR/FL/BR/BL, tail
   * PF_Body       : thân Baby chi tiết (LOD0, ~38k đỉnh) — PC / Editor
   * PF_Body_LOD1  : thân Baby nhẹ (LOD1, ~13k đỉnh) — điện thoại
@@ -23,15 +23,15 @@ Tạo 2 file trong thư mục đích:
   Bộ phận là khối cứng, pivot ở chân bộ phận. Unity gắn vào xương head / hips lúc chạy.
   _R = phía +X của Blender = phía -X trong Unity.
 
-`PawFit_Gen1_Anchors.json`: tâm đầu, gốc đuôi + độ dời của chúng theo từng blendshape thân, và độ dời đầu mỗi
+`PawAI_Gen1_Anchors.json`: tâm đầu, gốc đuôi + độ dời của chúng theo từng blendshape thân, và độ dời đầu mỗi
   xương (tọa độ Unity). Unity dùng để dời bộ phận theo khi đầu to ra / chân dài ra / tiến hóa, và để xoay
   đầu / chân đúng tâm khớp khi thân đã đổi dáng (Phase 2.2).
 
 Chỉ xuất lại file mốc neo (giữ nguyên FBX, tránh repo nặng thêm 9 MB):
-    blender -b --factory-startup --python Tools/Blender/export_kit.py -- Assets/PawFit/Resources/Pets/Gen1 --anchors-only
+    blender -b --factory-startup --python Tools/Blender/export_kit.py -- Assets/PawAI/Resources/Pets/Gen1 --anchors-only
 
 Bản 1 có 2 lỗi đã sửa ở bản này:
-  * đuôi gắn sát đất (tâm hông tính sai, xem pawfit_kit.tail_origin)
+  * đuôi gắn sát đất (tâm hông tính sai, xem pawai_kit.tail_origin)
   * các mẫu Kit_* nằm dưới đất phía sau thú
 """
 
@@ -46,10 +46,10 @@ from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import pawfit_kit as K  # noqa: E402
+import pawai_kit as K  # noqa: E402
 
-FBX_NAME = 'PawFit_Gen1_PetKit.fbx'
-ANCHORS_NAME = 'PawFit_Gen1_Anchors.json'
+FBX_NAME = 'PawAI_Gen1_PetKit.fbx'
+ANCHORS_NAME = 'PawAI_Gen1_Anchors.json'
 
 # Xương ở tư thế Baby: (tên, đầu xương, đuôi xương, xương cha)
 BONES = [
@@ -411,4 +411,4 @@ if __name__ == '__main__':
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     only = '--anchors-only' in args
     args = [a for a in args if a != '--anchors-only']
-    main(args[0] if args else os.path.join(HERE, '..', '..', 'Assets', 'PawFit', 'Resources', 'Pets', 'Gen1'), only)
+    main(args[0] if args else os.path.join(HERE, '..', '..', 'Assets', 'PawAI', 'Resources', 'Pets', 'Gen1'), only)

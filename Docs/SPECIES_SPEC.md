@@ -1,4 +1,4 @@
-# PawFit — Tài liệu kỹ thuật model thú theo loài (Gen 1, Phase 19–20)
+# PawAI — Tài liệu kỹ thuật model thú theo loài (Gen 1, Phase 19–20)
 
 Tài liệu này dành cho bạn (hoặc người làm model) khi đem model đẹp làm bằng tool gen 3D vào game. Ý chính: **game đã có sẵn toàn bộ
 "phần hồn" của từng loài** (cách đi, cách ăn, tập tính, đòn đánh có tay chân, giáp bám người, hiệu ứng). Model mới chỉ cần
@@ -69,7 +69,7 @@ Cửu Vĩ Hồ: `tail_0` là gốc chung, mỗi đuôi `t` (0..8) là chuỗi `t
    cho làm con của xương tương ứng. Thân mềm: skin vào xương (weight). Mỗi mắt nằm dưới `eye_l` / `eye_r`, tâm mắt trùng tâm xương (để co mắt khi chớp).
 5. **Xuất FBX từ Blender:** Forward **−Z**, Up **Y**, Apply Scalings **FBX All**, **không** bật "Apply Transform" (tùy chọn thử nghiệm này làm lệch xương lồng nhau — đã kiểm, xem mục 12).
    Trong Blender thú nhìn về **−Y** (mặt trước), bên phải thú là −X — đúng như khuôn.
-6. **Đặt vào Unity:** `Assets/PawFit/Resources/Pets/Species/<Loài>_<biến thể>.fbx` (vd `Tiger_1.fbx` = Hổ Lửa) hoặc `<Loài>.fbx` (dùng cho mọi biến thể của loài).
+6. **Đặt vào Unity:** `Assets/PawAI/Resources/Pets/Species/<Loài>_<biến thể>.fbx` (vd `Tiger_1.fbx` = Hổ Lửa) hoặc `<Loài>.fbx` (dùng cho mọi biến thể của loài).
    Tên loài: Cat, Dog, Tiger, Fox, Rabbit, Bear, Chicken, Sparrow, Eagle, Snake, Turtle, Dragon. Thiết lập nhập: Scale Factor 1, **Bake Axis Conversion ✓**,
    Animation Type None (skinned thì Generic, không cần clip). Không cần file .meta trong git (Unity tự tạo).
 7. **Thử:** bảng DEV ▸ Loài thú ▸ chọn loài / biến thể (hoặc 1 trong 5 bộ test) ▸ "Bật model ngoài" ▸ thử "Tập tính", "Đòn tay chân", "Thế thủ"; ra sân đấu xem đòn + giáp.
@@ -265,8 +265,8 @@ Bé (Baby / Child) luôn dễ thương: đầu to hơn 30%, chân ngắn hơn, m
   **trọng số da** = 4 xương gần nhất theo khoảng cách mềm tới các khối của xương (tổng = 1) → **tô màu từng vùng** bằng hàm (vằn, đốm, tam thể, khoang, vảy, nứt
   nham thạch, đốm sao...) ra màu đỉnh + độ phát sáng + độ bóng / ánh kim / lông tơ.
 - **Unity:** `SculptModel.Build` tạo Transform xương đúng tên chuẩn (không xoay lúc nghỉ, bindpose = dời ngược vị trí nghỉ), 1 SkinnedMeshRenderer shader
-  `PawFit/CreatureSkin` (Resources/Shaders: màu đỉnh RGB = màu, A = phát sáng; uv0 = (bóng, ánh kim); uv1 = (lông tơ, nhiễu)), mắt là khối cầu cứng gắn xương mắt
-  dưới xương đầu (shader `PawFit/Gen1Eye`, chớp mắt = co trục Y của xương mắt). `SculptProxy` dựng lại bản vẽ từ thân da liền để giáp / phụ kiện / hiệu ứng vẫn tìm
+  `PawAI/CreatureSkin` (Resources/Shaders: màu đỉnh RGB = màu, A = phát sáng; uv0 = (bóng, ánh kim); uv1 = (lông tơ, nhiễu)), mắt là khối cầu cứng gắn xương mắt
+  dưới xương đầu (shader `PawAI/Gen1Eye`, chớp mắt = co trục Y của xương mắt). `SculptProxy` dựng lại bản vẽ từ thân da liền để giáp / phụ kiện / hiệu ứng vẫn tìm
   đúng bộ phận theo tên.
 - **Bộ xương riêng từng loài** (ngoài `root` và các `socket_*`):
 
@@ -343,14 +343,14 @@ blender -b -P Tools/Blender/sculpt_render.py -- out/sculpt all out/sculpt_png 42
 python3 Tools/Blender/sculpt_sheet.py out/sculpt out/sculpt_png out/bang.jpg "Tiêu đề" 5
 ```
 `--sculpt` xuất PLY (màu đỉnh) + JSON (mắt, xương) cho 5 bộ test (Adult + Baby), 25 dạng Loài × Hệ và các kiểu lông / dòng máu lúc bé (`all`, `test`, hoặc tên 1 loài:
-`cat`, `tiger`, `sparrow`, `snake`, `dragon`). Đặt `PAWFIT_POSE=1` để xuất tư thế thử bọc da (soát trọng số da).
+`cat`, `tiger`, `sparrow`, `snake`, `dragon`). Đặt `PAWAI_POSE=1` để xuất tư thế thử bọc da (soát trọng số da).
 
 ```bash
 dotnet run --project Tools/SpeciesPreview -c Release -- --motion out/motion all
-PAWFIT_VIEW=side blender -b -P Tools/Blender/sculpt_render.py -- out/motion all out/motion_png 300 16
+PAWAI_VIEW=side blender -b -P Tools/Blender/sculpt_render.py -- out/motion all out/motion_png 300 16
 ```
 `--motion` chạy `CreatureMotion` theo kịch bản (~20 tư thế / loài: đi, chạy, rình, vồ, cào, gầm, bay, trườn, cuộn, ngủ, thủ...), bọc da bằng C# thuần như
-SkinnedMeshRenderer. `PAWFIT_VIEW` = `side` (nhìn ngang), `top` (từ trên — xem sóng trườn của rắn), `front` (chính diện — xem cánh chim), bỏ trống = 3/4.
+SkinnedMeshRenderer. `PAWAI_VIEW` = `side` (nhìn ngang), `top` (từ trên — xem sóng trườn của rắn), `front` (chính diện — xem cánh chim), bỏ trống = 3/4.
 
 Cân bằng 60 dạng: `cd Tools/BattleBalance && dotnet run -c Release -- 40 forms` (25 dạng đã làm đẹp), `forms-all` (cả 60), `forms-tune` (dò hệ số), `probe`.
 Kết quả hiện tại: dạng thường thắng 48–52%, Rồng 53–57%.
