@@ -74,6 +74,9 @@ namespace PawAI.Battle.View
 
         public void OnBite() => _lunge = 0.14f;
 
+        /// <summary>Bấm Vồ (Phase 24): kêu 1 tiếng, thân vồng lên theo đường bay (Tick đọc Hunter.Pounce*).</summary>
+        public void OnPounce() => _avatar.PlayCry();
+
         public void OnHurt() => _hurt = 0.25f;
 
         /// <summary>Tung chiêu / bắn đạn: há miệng, nhún.</summary>
@@ -142,12 +145,22 @@ namespace PawAI.Battle.View
             float knock = _hurt > 0f ? -Mathf.Sin(_hurt / 0.25f * Mathf.PI) * 0.22f : 0f;
             Vector3 fwd = Forward;
             float hop = _cast > 0f ? Mathf.Sin(Mathf.Clamp01(_cast / 0.35f) * Mathf.PI) * 0.12f : 0f;
-            _body.localPosition = fwd * (lunge + knock) + Vector3.up * hop;
+            bool pounce = h.Action == HunterAction.Pounce;
+            float arc = 0f, tilt = 0f;
+            if (pounce && !h.PounceLanded)   // vồ: bay vồng lên, chúi đầu xuống khi gần đáp
+            {
+                float k = Mathf.Clamp01(h.PounceT / Mathf.Max(0.01f, h.PounceDur));
+                arc = Mathf.Sin(k * Mathf.PI) * 0.55f;
+                tilt = Mathf.Lerp(-22f, 30f, k);
+            }
+            else if (pounce) tilt = 30f * Mathf.Max(0f, 1f - h.PounceT / 0.18f);   // vừa đáp: đè xuống con mồi
+            _body.localPosition = fwd * (lunge + knock) + Vector3.up * (hop + arc);
             bool dash = h.Action == HunterAction.Dash;
-            _body.localRotation = dash ? Quaternion.AngleAxis(20f, new Vector3(fwd.z, 0f, -fwd.x)) : Quaternion.identity;
-            _body.localScale = dash ? new Vector3(0.92f, 0.92f, 1.12f) : Vector3.one;
+            Vector3 side = new Vector3(fwd.z, 0f, -fwd.x);
+            _body.localRotation = dash ? Quaternion.AngleAxis(20f, side) : pounce ? Quaternion.AngleAxis(tilt, side) : Quaternion.identity;
+            _body.localScale = dash ? new Vector3(0.92f, 0.92f, 1.12f) : pounce && !h.PounceLanded ? new Vector3(0.9f, 0.95f, 1.18f) : Vector3.one;
 
-            float speed = dash ? 7f : v;
+            float speed = dash || (pounce && !h.PounceLanded) ? 7f : v;
             _avatar.SetMoveSpeed(speed);
             _avatar.SetPose(speed > 2.4f ? AvatarPose.Run : speed > 0.15f ? AvatarPose.Walk : AvatarPose.Idle);
         }

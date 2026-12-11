@@ -211,8 +211,10 @@ namespace PawAI.Battle.View
         {
             new HowToRow(UiIcon.Paw, "Kéo ngón tay", "bé chạy theo hướng kéo — né vùng đỏ dưới chân"),
             new HowToRow(UiIcon.Sword, "Thả tay ra", "bé tự đánh con quái gần nhất"),
-            new HowToRow(UiIcon.Flame, "3 nút chiêu", "chiêu hệ, thủ hệ và Tuyệt chiêu (khi đầy Nộ)"),
-            new HowToRow(UiIcon.Trophy, "Hạ hết các đợt", "còn nhiều máu khi thắng thì được nhiều sao"),
+            new HowToRow(UiIcon.Paw, "Nút Vồ", "đòn nặng riêng của loài — nút sáng vàng là có quái đang hở, vồ đau gấp đôi"),
+            new HowToRow(UiIcon.Bolt, "Né sát vùng đỏ", "đòn kế tiếp là PHẢN ĐÒN chí mạng · đánh liên tục để lên chuỗi"),
+            new HowToRow(UiIcon.Flame, "3 nút chiêu", "chiêu hệ (khắc hệ quái thì đau hơn), thủ hệ, Tuyệt chiêu khi đầy Nộ"),
+            new HowToRow(UiIcon.Trophy, "Xem mục tiêu màn", "hạ quái, hái quả, giữ tổ chim... còn nhiều máu thì nhiều sao"),
         };
 
         /// <summary>Đi dạo: nhìn bằng mắt bé.</summary>

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using PawAI.Core.Audio;
 using PawAI.Core.Unity;
+using PawAI.Pet;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
@@ -14,9 +15,11 @@ namespace PawAI.Battle.View
     ///  * đạn hệ của bé + đạn của quái, nổ / tóe nước / tóe lửa kim loại khi chạm;
     ///  * thế thủ hệ quanh bé (vòng lửa, màn nước, lá chắn sáng, giáp thép trên thân, khói ẩn mình), vầng Nộ;
     ///  * trạng thái trên quái: đang cháy, bị chậm, bị choáng, bị hố đen hút.
+    /// Phase 24 (HuntFxMoves.cs): đòn cận chiến + Vồ theo LOÀI (cào, mổ, húc, quét đuôi, giậm, lao móng, quạt cánh, siết) nhuộm màu HỆ,
+    /// độc / chảy máu theo loài, nhiều vòng đỏ cùng lúc (mưa đòn), trùm nhảy đè, quả sáng, tổ chim, dấu quái hở / quái phá tổ.
     /// Chỉ là hình: không đổi luật.
     /// </summary>
-    public sealed class HuntFx : MonoBehaviour
+    public sealed partial class HuntFx : MonoBehaviour
     {
         private static readonly Color Danger = new Color(2.2f, 0.22f, 0.12f);
         private static readonly Color DangerEdge = new Color(2.8f, 0.6f, 0.3f);
@@ -80,6 +83,7 @@ namespace PawAI.Battle.View
             DrawShots(dt);
             DrawMonsterStatus(dt);
             DrawHunter(dt);
+            DrawPhase24(dt);
             for (int i = _props.Count - 1; i >= 0; i--)
                 if (!_props[i].Tick(dt))
                 {
@@ -92,6 +96,7 @@ namespace PawAI.Battle.View
         {
             foreach (Prop p in _props) p.Dispose();
             _props.Clear();
+            if (_nest != null) Destroy(_nest);
         }
 
         /// <summary>Vùng đỏ dưới đất: nền mờ + phần đậm lớn dần theo lúc lấy đà (đầy = quái ra đòn) + viền.</summary>
@@ -103,13 +108,8 @@ namespace PawAI.Battle.View
                 float p = m.Phase == MonsterPhase.Windup ? 1f - Mathf.Clamp01(m.WindupLeft01) : 1f;
                 HuntZone z = m.Telegraph;
                 float pulse = 0.85f + 0.15f * Mathf.Sin(_clock * 18f);
-                if (z.Shape == ZoneShape.Circle)
-                {
-                    Vector3 c = Ground(z.X, z.Y);
-                    _g.Draw(new Glow { Pos = c, Size = z.Radius * 2f, Color = GlowFx.Hdr(Danger, 0.35f), Shape = GlowShape.Dot, Facing = GlowFacing.Ground, Opacity = 0.35f });
-                    _g.Draw(new Glow { Pos = c, Size = z.Radius * 2f * Mathf.Max(0.05f, p), Color = GlowFx.Hdr(Danger, 0.55f * pulse), Shape = GlowShape.Dot, Facing = GlowFacing.Ground, Opacity = 0.4f });
-                    _g.Draw(new Glow { Pos = c, Size = z.Radius * 2f / 0.74f, Color = GlowFx.Hdr(DangerEdge, 0.6f * pulse), Shape = GlowShape.Ring, Facing = GlowFacing.Ground, Opacity = 0.25f });
-                }
+                foreach (HuntZone extra in m.ExtraZones) DangerCircle(extra, p, pulse);   // mưa đòn: nhiều vòng cùng lúc
+                if (z.Shape == ZoneShape.Circle) DangerCircle(z, p, pulse);
                 else
                 {
                     Vector3 dir = new Vector3(z.DirX, 0f, z.DirY);
@@ -456,13 +456,7 @@ namespace PawAI.Battle.View
                 if (v == null) continue;
                 Vector3 c = v.Center;
                 float s = m.Size;
-                if (m.BurnLeft > 0f && Random.value < dt * 30f)
-                    _g.Emit(new Glow
-                    {
-                        Pos = c + new Vector3(Random.Range(-s, s), Random.Range(-s * 0.6f, s * 0.4f), Random.Range(-s, s)) * 0.8f, Vel = Vector3.up * Random.Range(0.8f, 1.5f),
-                        Color = ElementPalette.Fire.Core, EndColor = GlowFx.Hdr(ElementPalette.Fire.Edge, 0.5f), Size = 0.2f + s * 0.2f, EndSize = 0f, Life = 0.4f, Gravity = -1f,
-                        Opacity = ElementPalette.Fire.Body,
-                    });
+                if (m.BurnLeft > 0f && Random.value < dt * 30f) DotParticle(m, c, s);
                 if (m.SlowLeft > 0f)
                     _g.Draw(new Glow { Pos = Ground(m.X, m.Y), Size = (s + 0.3f) * 2.4f, Color = GlowFx.Hdr(ElementPalette.Water.Main, 0.7f), Shape = GlowShape.Ring, Facing = GlowFacing.Ground, Angle = _clock * 50f, Opacity = 0.3f });
                 if (m.Phase == MonsterPhase.Stunned || m.Dizzy)
@@ -609,7 +603,7 @@ namespace PawAI.Battle.View
                         });
                     break;
                 case HuntEventKind.Burn:
-                    _g.Flash(at, GlowFx.Hdr(ElementPalette.Fire.Main, 0.7f), 0.5f, 0.1f);
+                    _g.Flash(at, GlowFx.Hdr(DotPalette((DotKind)e.Value).Main, 0.7f), 0.5f, 0.1f);
                     break;
                 case HuntEventKind.Stunned:
                     _g.Twinkle(at + Vector3.up * 0.4f, Gold, 0.9f, 0.35f);
@@ -632,6 +626,9 @@ namespace PawAI.Battle.View
                 case HuntEventKind.RageFull:
                     _g.Burst(_hunter.Center, ElementPalette.Rage.Main, 14, 2f, 0.12f, 0.5f, ElementPalette.Rage.Edge, -1f, 2f);
                     break;
+                default:
+                    OnPhase24Event(e, at);
+                    break;
             }
         }
 
@@ -639,6 +636,7 @@ namespace PawAI.Battle.View
         private void HitFx(Vector3 at, HuntLook look, bool crit)
         {
             Color tint = crit ? Gold : _pal.Core;
+            if (SpeciesHit(at, look, crit)) return;
             switch (look)
             {
                 case HuntLook.Bite:

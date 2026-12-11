@@ -63,7 +63,7 @@ namespace PawAI.Battle.View
         {
             region = Mathf.Clamp(region, 0, 4);
             MonsterDef d = _m.Def;
-            float s = d.Size;
+            float s = _m.Size;   // quái đầu đàn to hơn (Phase 24)
             _scale = s;
             _body = Prim.Group(transform, "Body");
             Color body = BodyColor(_m.Kind, region);
@@ -354,6 +354,19 @@ namespace PawAI.Battle.View
             }
             if (m.Phase == MonsterPhase.Stunned && m.Kind != MonsterKind.Boar && m.Kind != MonsterKind.BoarChief)
                 _body.localRotation *= Quaternion.Euler(Mathf.Sin(_t * 18f) * 8f, 0f, 0f);   // choáng: lắc lư
+            if (m.Phase == MonsterPhase.Act && m.Attack != null && m.Attack.Move == MonsterMove.Leap)   // nhảy đè: bay vồng lên rồi rơi xuống
+            {
+                float k = Mathf.Clamp01(m.LeapT / 0.42f);
+                pos.y += Mathf.Sin(k * Mathf.PI) * (1.4f + s);
+                scl = new Vector3(0.9f, 1.15f, 0.9f);
+            }
+            if (m.StaggerLeft > 0f)   // bị phá thế: sụp người xuống, lắc mạnh
+            {
+                scl = new Vector3(scl.x * 1.12f, scl.y * 0.82f, scl.z * 1.12f);
+                _body.localRotation *= Quaternion.Euler(0f, 0f, Mathf.Sin(_t * 9f) * 10f);
+            }
+            if (m.RoarLeft > 0f)   // trùm gầm sang giai đoạn 2: phình to rung
+                scl *= 1f + 0.08f * Mathf.Abs(Mathf.Sin(_t * 22f));
             _body.localPosition = pos;
             _body.localScale = scl;
 

@@ -151,7 +151,7 @@ namespace PawAI.Battle
         /// <summary>Mưa đá / bào tử: các vòng đỏ thêm (ngoài Telegraph).</summary>
         public readonly List<HuntZone> ExtraZones = new List<HuntZone>();
 
-        internal float LeapFromX, LeapFromY, LeapT;
+        public float LeapFromX, LeapFromY, LeapT;
 
         public bool HasPoise => Def.Boss || Elite;
 
@@ -269,9 +269,9 @@ namespace PawAI.Battle
 
         /// <summary>Nút Vồ: hồi chiêu; đang bay tới quái nào, từ đâu tới đâu.</summary>
         public float PounceCd;
-        internal int PounceTarget = -1;
-        internal float PounceFromX, PounceFromY, PounceToX, PounceToY, PounceT, PounceDur;
-        internal bool PounceLanded;
+        public int PounceTarget = -1;
+        public float PounceFromX, PounceFromY, PounceToX, PounceToY, PounceT, PounceDur;
+        public bool PounceLanded;
 
         public bool CounterReady => CounterLeft > 0f;
 
