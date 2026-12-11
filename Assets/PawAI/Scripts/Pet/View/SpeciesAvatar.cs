@@ -390,6 +390,9 @@ namespace PawAI.Pet.View
             _cm?.PlayTrick(kind);
         }
 
+        /// <summary>Đang diễn 1 cử chỉ nhu cầu / cảm xúc (Phase 24): lớp phản ứng chờ xong mới làm dáng của nó.</summary>
+        public bool EmotePlaying => _cm != null && _cm.CurrentEmote != PetEmote.None;
+
         /// <summary>Tập tính của loài (bảng DEV / bộ não của bé gọi được). Đang làm việc khác thì bỏ qua.</summary>
         public void PlayIdle(IdleAct act, float seconds = 2.6f)
         {

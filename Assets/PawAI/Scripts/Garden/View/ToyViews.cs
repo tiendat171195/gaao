@@ -706,7 +706,7 @@ namespace PawAI.Garden.View
             float lined = d > 0.05f ? Vector3.Dot(toBall / d, dir) : 0f;
             if (d > 0.8f || lined < 0.45f || _ball.Speed > 1.2f || _nudgeCd > 0f)
             {
-                Vector3 target = b - dir * 0.42f;   // ngay sau quả bóng
+                Vector3 target = b - dir * 0.34f;   // ngay sau quả bóng (giữ khoảng hở 0,26 m tới mặt bóng như trước, bóng nay bán kính 0,08 m)
                 if (lined < 0.2f && d < 1.4f)   // bé đang đứng phía trước bóng: vòng qua 1 bên, không giẫm xuyên bóng
                 {
                     Vector3 side = Vector3.Cross(Vector3.up, dir);

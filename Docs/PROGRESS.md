@@ -634,14 +634,16 @@
 - Ảnh hưởng lên vòng chơi Phase 1: đồ chơi chỉ bán ở quầy nên chưa có đồ chơi (việc chơi, mong muốn đồ chơi không xuất hiện); thuốc chỉ bán ở quầy, bé ốm vẫn khỏi nhờ chăm kỹ (cháo, đắp chăn, lau người); quà Vương miện lúc lên Ultimate đổi thành Coin bằng giá. Đồ chơi chỉ bán ở quầy nên `CosmeticsService.GrantStarterToy()` tặng sẵn trái bóng (Dat chọn), bóng thu nhỏ còn bán kính 0,08 m cho vừa mèo (ô model `Toy_Ball` 0,16 m). Không mua được hạt: vườn rau vẫn gieo / tưới / hái, hạt từ gói khởi đầu, săn quái, quà tình thân, quà lên Teen; chạm Coin trên HUD chỉ báo số Coin, Coin chưa có chỗ tiêu. Dat chốt giữ Coin trên màn hình, là phần thưởng điểm danh hằng ngày (hòm thư, chuỗi 7 ngày 20 → 150 Coin) và vượt màn PvE (thắng màn lần đầu + sao mới + sổ quái rừng); các nguồn này có sẵn, không đổi code. Đấu hình nộm, Thám hiểm, vườn rau, chăm hằng ngày không đổi.
 - Test: 708 test logic (thêm 10: bóng tặng sẵn ×2, không mẹo lẻ, `FeaturesTests` ×2, nhiệm vụ ngày, mong muốn làm trò, quà tình thân, quà Ultimate, mẹo Phase 1; 3 test cũ bật lại đủ tính năng) + 9 test máy chủ qua; compile check thường / RELEASE_CHECK / Android / iOS + NetStandard qua.
 - Chưa chạy thử trong Unity thật.
-### Phase 24 — Bé tự "nói" nhu cầu, dáng đi, màn ăn, vờn bóng (nhánh claude/pet-feel-needs)
+
+### Phase 24.1 — Bé tự "nói" nhu cầu, dáng đi, màn ăn, vờn bóng (nhánh claude/pet-feel-needs)
 - Vườn không có thanh số, nên bé báo nhu cầu bằng dáng người: đói (bụng sôi, liếm mép, nhìn chòi ăn, bong bóng táo), buồn (thở dài, ngồi bệt cúi gằm, bong bóng tim vỡ, nặng thì rơi nước mắt), mệt (gà gật, nằm phịch, bong bóng trăng, đi chậm lảo đảo), dơ (gãi ngứa, lắc rũ bụi, bong bóng giọt nước, mùi hôi xanh, nặng thì in dấu chân bùn). Càng thiếu càng hay báo; thiếu nặng: bong bóng to nhấp nháy + dấu "!" đỏ. Đủ hết + vui: đi tung tăng, nốt nhạc.
 - Dáng đi theo tâm trạng (ủ rũ / tung tăng / lảo đảo, nghiêng khi rẽ), bụi chân khi phi và phanh gấp. Màn ăn dài hơn (`EatSeconds` 2,6 giây): bé nhìn theo đồ ăn đang kéo, nhai 2 miếng, vụn bay, ăn xong còn đói thì liếm mép, no thì ngồi híp mắt + tim.
 - Bóng: bé không ngậm bóng nữa mà lấy chân trước khều cho bóng lăn về chỗ bạn ném; tự chơi thì rình lắc mông rồi vồ, khều 3 nhịp. Trò tự chơi lúc vui (mèo, chó, cáo): phi vòng vòng, lăn cỏ, đuổi đuôi rồi chóng mặt, vồ lá (mèo). Buồn / mệt thì không nghịch (`HabitConfig.PlayMinMood / PlayMinEnergy`).
 - Code: `Pet/Motion/PetEmote.cs` (cử chỉ + `BodyMood`), `CreatureMotion` / `QuadMotion` (diễn cử chỉ), `Pet/View/EmoteMotion.cs` + `Gen1PetAvatar` (model Gen 1), `Garden/PetNeedSignals.cs` (luật báo nhu cầu, C# thuần), `Pet/View/PetNeedFx.cs` (bong bóng, nước mắt, mùi, dấu chân, vụn), `Garden/View/PetController.Needs.cs`, `ToyViews.cs` (vờn bóng), `HabitService` + `GardenHabits` (4 trò mới), `SoundSynth` (Rumble, Sigh, Scratch). Ảnh xem trước: `--motion <thư mục> needs`.
 - Test: 722 test logic qua; compile check Editor / Android + thông báo / Android + AI / iOS + AI / bản phát hành + NetStandard qua.
 - Chưa chạy thử trong Unity thật: nhịp khều bóng (khoảng cách 0,42 m sau bóng, lực 1,2–2,3 m/s) và độ to bong bóng cần chỉnh khi thấy trên điện thoại.
-### Phase 24 — Vườn sống động (nhánh claude/garden-living)
+
+### Phase 24.2 — Vườn sống động (nhánh claude/garden-living)
 - Gió theo thời tiết (nắng nhẹ, mưa mạnh, đêm lặng) + cơn gió chạy qua vườn; lá rung lăn tăn; **model AI có texture cũng lay gió** (shader `PawAI/Model`, trọng số gió nướng vào UV3, `GardenModelPostprocessor` bật Read/Write).
 - Mây trôi + bóng mây chạy trên mặt đất; tia nắng xuyên tán cây lúc sáng sớm / chiều + hạt bụi trong nắng; mưa làm đất / đá / gỗ ướt bóng, sương dày hơn, mặt hồ gợn giọt mưa, mặt hồ phản chiếu mây.
 - 4 loài bướm (cánh vẽ bằng code) bay vỗ cánh, đậu hoa, bé tới gần thì bay đi, mưa / đêm thì bay mất; lá rơi từ tán, nổi trên hồ, trôi theo suối.
@@ -650,16 +652,28 @@
 - Danh sách 11 model vườn còn cần gen + prompt + thông số Hunyuan: `Docs/GARDEN_MODELS_TODO.md`. Ảnh: `preview_butterflies_clouds.png` (gửi qua chat).
 - Test: 717 test logic qua; compile check Editor / Android + thông báo / Android + AI / iOS + AI / bản phát hành + NetStandard qua, 0 cảnh báo. Soát API 770 mục, không có vấn đề mới (chỉ phần URP Volume như trước).
 - Chưa chạy thử trong Unity thật: mọi shader + hiệu ứng ở trên.
-### Phase 24 — Bộ não 2 lớp giống thú thật (nhánh claude/pet-brain)
+
+### Phase 24.3 — Bộ não 2 lớp giống thú thật (nhánh claude/pet-brain)
 - Lớp phản xạ + trí nhớ tạm thời không chờ LLM, cảm giác thích / ghét phai dần, thói quen riêng từ lặp lại, nét riêng theo DNA, LLM chọn tâm trạng 20–40 phút (tối đa 4 lần / ngày), nhật ký kể cảm xúc + giọng theo tính cách. Chi tiết: GDD G49.
 - Code: `Pet/Brain/Recall.cs` (dữ liệu + luật thuần), `Garden/InstinctService.cs` (nghe sự kiện, phản xạ, chọn việc, hỏi LLM tâm trạng), `Garden/PetBrain.cs` (móc `Instinct` / `Sense`, đứng lại nhìn bạn), `Garden/BrainService.cs` (`MindKind.Ponder`, `Voice`, hồ sơ có nếp của bé), `Pet/Brain/LocalMind.cs` (lời nhắc Ponder, giọng nhật ký `MindPrompts.Voice`), `Garden/DiaryService.cs` (câu cảm xúc), `Garden/View/GardenInstinct.cs` (dáng lúc đứng lại), `App/GameBootstrap.cs` (nối).
 - Test: `InstinctTests` (16 test: nét riêng, khẩu vị, trí nhớ tạm thời phai, ra đón, bị đánh thức thì dỗi, vuốt quá tay, thói quen giờ ăn, thói quen nhạt dần, cảm giác học / phai, ký ức + nhật ký, không có LLM / LLM lỗi / LLM chọn, lưu + file cũ, lời nhắc). 714 test logic qua; compile check Editor / bản phát hành / Android + AI / iOS + AI + NetStandard qua.
 - Chưa chạy thử trong Unity. Nhánh song song (ẩn tính năng, cảm giác thú, vườn, PvE) có thể cũng thêm Phase 24 / G49: lúc gộp thì đánh số lại.
-### Phase 24 — Săn quái vui hơn + hiệu ứng đòn theo loài và hệ (nhánh claude/pve-fun)
+
+### Phase 24.4 — Săn quái vui hơn + hiệu ứng đòn theo loài và hệ (nhánh claude/pve-fun)
 - 3 chương × 6 màn, mỗi màn 1 mục tiêu (hạ hết, hái quả, quái đầu đàn, giữ tổ, trùm); đòn cận chiến + nút Vồ theo loài; khắc hệ; chuỗi đòn; né đẹp → phản đòn; trùm 2 giai đoạn + thế đứng / phá thế; hiệu ứng đòn theo dáng đòn loài × màu hệ. Chi tiết + số cân bằng: GDD G21c.
 - Code: `Battle/HuntSpecies.cs` (mới), `Hunt.cs`, `HuntSkills.cs`, `HuntSimulation.cs`, `Adventure.cs` + `AdventureData.cs` (bản đồ mới, chuyển sao save cũ), `HuntSession.cs`, `HuntBot.cs`, `Tools/HuntBalance`; hình: `HuntScene.cs`, `HuntFx.cs` + `HuntFxMoves.cs` (mới), `HuntHud.cs`, `HunterView.cs`, `MonsterView.cs`, `BattleUi.cs`.
 - Test: 713 test logic (thêm 15: `HuntFunTests` + chuyển save) + 9 test máy chủ qua; compile check Editor / RELEASE_CHECK / Android + thông báo + AI / iOS + thông báo + AI + NetStandard qua, 0 lỗi.
 - Chưa chạy thử trong Unity thật: hiệu ứng đòn, tổ chim, cảm giác Vồ / khựng hình. Chưa có model quái (đang dùng khối tạm), hiệu ứng không phụ thuộc model.
+
+### Phase 1 gộp — 5 nhánh vào 1 (nhánh claude/phase1-merged, Dec 11, 2026)
+- Dat: "Gộp hết vào 1 branch đi". `claude/phase1-merged` tách từ `claude/pacing-proposal`, gộp lần lượt `claude/phase1-hide-features` (gồm commit giữ Coin), `claude/pet-feel-needs`, `claude/garden-living`, `claude/pet-brain`, `claude/pve-fun`. 5 nhánh gốc không đổi. Các nhánh cũ (`cat-fire-meshy`, `model-gen-plan`, `prop-loaders`, `rename-pawai`, `hopeful-shannon-3602l1`) đã nằm sẵn trong lịch sử. 4 mục "Phase 24" song song ở trên đánh số lại 24.1–24.4.
+- Xung đột chữ chỉ ở file này (giữ cả 5 mục). Code tự gộp, sửa thêm 3 chỗ sau khi gộp:
+  - `UnityStubs.cs`: `Mathf.Repeat` bị 2 nhánh cùng thêm → bỏ 1 bản (lỗi CS0111).
+  - Não quyết, cảm giác diễn: `GardenInstinct` chờ bé diễn xong cử chỉ nhu cầu (bụng sôi, thở dài, gãi...) rồi mới làm dáng lớp phản ứng chọn (`SpeciesAvatar.EmotePlaying`), hai lớp không giành nhau 1 dáng.
+  - Vờn bóng: bé đứng sau bóng 0,34 m (trước 0,42 m), giữ khoảng hở 0,26 m tới mặt bóng như lúc bóng còn bán kính 0,16 m (bóng nay 0,08 m).
+- Tính năng gác lại vẫn tắt (`Features.Reset()`): code mới của 4 nhánh kia không mở lối vào đi dạo / PvP / dạy trò / bếp / quầy hàng / mua hạt / sổ tay / mẹo lẻ. Lớp phản ứng chỉ đưa bé tới chòi ăn, ổ ngủ, ghế, hồ, vườn rau; câu nhật ký về món nấu / đi dạo / làm trò chỉ ra khi có việc đó (Phase 1 không có). Coin giữ trên HUD: thưởng điểm danh + vượt màn PvE (`Adventure` 18 màn mới vẫn trả Coin lần đầu + sao mới + sổ quái).
+- Test: 782 test logic + 9 test máy chủ qua; compile check Editor / RELEASE_CHECK / Android + thông báo / Android + thông báo + AI / iOS + thông báo + AI + NetStandard (NUnit 3.5) qua, 0 lỗi, 0 cảnh báo.
+- Chưa chạy thử trong Unity thật. Chưa có model Meshy / Hunyuan nào trong repo (mèo, trứng, nhà ngủ, trùm, cây, quái nhỏ vẫn là bản dựng bằng code / khối tạm); danh sách ở `Docs/MODEL_GEN_PLAN.md`, `Docs/GARDEN_MODELS_TODO.md`.
 
 ## Quyết định đã chốt
 
@@ -683,6 +697,8 @@
 - Vườn 3D (Phase 21): địa hình + mặt nước (hồ, suối, thác) luôn do code dựng (NavMesh, chỗ bé tắm, chỗ đặt đồ đều tính từ đó). Bạn thay đẹp bằng model ngoài cho **26 ô cảnh vật** (cây, bụi, đá, hoa, rào, nhà) + 4 ảnh texture; không đặt tay món nào trong cảnh. Game xoay ngẫu nhiên mọi món (trừ nhà, rào) nên model phải đẹp mọi phía.
 
 ## Tiếp theo
+
+- **Thử Phase 1 gộp (nhánh claude/phase1-merged):** pull nhánh, mở Unity, **PawAI ▸ Setup Project**, build Dev, cài lại app (gói `com.tiedee.pawai`). Chơi bằng file lưu mới: trứng nở → hướng dẫn 8 bước; bỏ đói / không chơi / không tắm để xem bé tự báo nhu cầu; ném bóng tặng sẵn xem bé khều; ngồi xem vườn (gió, mây, bướm, mưa ở DEV ▸ thời tiết), thả bé xuống hồ xem sóng bơi; mấy ngày liền giờ ăn xem bé tự ra chòi đợi; biển gỗ ▸ Săn quái chương 1 (mục tiêu, nút Vồ, trùm 2 giai đoạn). Gửi tôi lỗi Console + ảnh / video.
 
 - **Thử Phase 23 (nhịp lớn, nhánh claude/pacing-proposal):** chơi bằng file lưu mới (hoặc "Thú mới" trong DEV): chạm trứng 3 lần cho nở, làm hết 8 bước hướng dẫn. Chăm bé thì thấy chữ "+N phút lớn" bay lên; chip tên ghi lúc lớn tiếp. DEV ▸ Tiến hóa ▸ **+24 giờ lớn** cho tới khi bé vào kén sáng, chạm bé để xem lễ tiến hóa và thẻ quà. Đấu trường báo "thú phải lên Teen" khi bé còn Baby / Child.
 

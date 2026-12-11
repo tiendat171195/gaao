@@ -41,7 +41,11 @@ namespace PawAI.Garden.View
             PetController pc = _pet?.Invoke();
             if (pc == null) return;
             float seconds = Mathf.Clamp(c.Linger, 1.5f, 4f);
-            if (pc.Avatar is SpeciesAvatar sa) sa.PlayIdle(c.Pose.Value, seconds);
+            if (pc.Avatar is SpeciesAvatar sa)
+            {
+                if (sa.EmotePlaying) return;   // bé đang "nói" nhu cầu (bụng sôi, thở dài...): diễn xong cử chỉ đó rồi mới làm dáng
+                sa.PlayIdle(c.Pose.Value, seconds);
+            }
             _posed = c;
             _again = seconds + 0.3f;   // đứng lâu thì làm lại dáng (ngồi tiếp, liếm lông tiếp)
         }

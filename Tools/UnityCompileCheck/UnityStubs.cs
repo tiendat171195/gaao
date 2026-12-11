@@ -277,7 +277,6 @@ namespace UnityEngine
         public static float InverseLerp(float a, float b, float value) => 0f;
         public static float LerpAngle(float a, float b, float t) => a;
         public static float DeltaAngle(float current, float target) => 0f;
-        public static float Repeat(float t, float length) => 0f;
         public static int RoundToInt(float f) => 0;
         public static float Round(float f) => 0f;
     }
