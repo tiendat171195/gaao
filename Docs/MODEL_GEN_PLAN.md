@@ -4,7 +4,7 @@ Dat chốt (11/12/2026): **giảm số model để ra app hoàn chỉnh, đẹp 
 
 - **Launch (15 model):** Mèo từ lúc nở tới Adult (7 model) + 8 món vườn mà người chơi thấy ngay buổi đầu và bản code trông lệch nhất khi đứng cạnh mèo Meshy.
   Mọi thứ khác vẫn dùng bản code; code nhân 1 model thành nhiều biến thể (cỡ, xoay, màu) nên rừng cây, bụi, đá không cần thêm model.
-- **Đợt 1:** 5 Ultimate (người chơi đầu tiên cần từ ngày 30) + 10 món vườn còn lại để đủ mỗi nhóm 1 kiểu.
+- **Đợt 1:** 5 Ultimate (thiếu thì game dùng tạm model Adult cùng hệ) + 10 món vườn còn lại để đủ mỗi nhóm 1 kiểu.
 - **Đợt 2:** model cho skill (chỉ phần cứng: gai thép, lưỡi xoay, lăng kính, giáp).
 - **Đợt 3 trở đi:** thêm kiểu cho vườn, loài khác, quái săn, bản đồ đi dạo.
 
@@ -41,8 +41,10 @@ Nguồn: `Docs/GDD.md`, `Docs/SPECIES_SPEC.md` mục 13, `Docs/GARDEN_SPEC.md`, 
 
 - Gói Meshy Pro ~1.000 credit / tháng, reset 00:00 UTC ngày 1, không cộng dồn. **Launch gọn trong 1 tháng kể cả khi phải gen lại**;
   Launch + Đợt 1 + Đợt 2 xong trong 2 tháng.
-- Đợt 1 nên ra trong khoảng 4 tuần sau Launch: người chơi đầu tiên lên Ultimate từ ngày 30. Nếu trễ, game tự dùng model Adult cùng hệ cho Ultimate
-  (`ModelCatalog.Candidates`), không bị lỗi, chỉ chưa có hình mới.
+- Ultimate để Đợt 1 vì lý do hình và credit: thiếu file thì game tự dùng model Adult cùng hệ, tô đậm màu hệ hơn (`ModelCatalog.Candidates`),
+  không lỗi, chỉ chưa có dáng mới; để vào Launch thì Launch lên 620 credit gốc, ~1.100 có dự phòng, vượt 1 tháng Pro.
+- **Nhịp game đang được làm lại** (lên Ultimate sớm hơn ngày 30). Nếu người chơi tới Ultimate ngay trong tuần đầu thì đưa 5 Ultimate lên đầu Đợt 1
+  hoặc vào Launch (chấp nhận tràn sang tháng 2). Các mốc ngày trong tài liệu này là nhịp hiện tại.
 - Mua Pro giữa tháng thì credit tháng đó hết hạn ngày 1 tháng sau: dùng hết trước khi reset.
 - Dự phòng: thú ×2 (thường phải gen 2–3 lần mới đẹp), đồ vật ×1,3.
 
@@ -146,7 +148,7 @@ Món to, ở gần mèo, hay lặp nhiều thì làm model; món nhỏ, ở xa, 
 
 ### 4.1. Mèo (7 model, 245 credit)
 
-Bé mới nở là Baby (ngày 0–3), Child dùng chung model Baby (ngày 3–7), Teen (ngày 7–14), Adult từ ngày 14.
+Bé mới nở là Baby, Child dùng chung model Baby, rồi Teen, Adult (nhịp hiện tại: Baby ngày 0–3, Child 3–7, Teen 7–14, Adult từ ngày 14; đang được làm lại).
 Hệ do cách nuôi + tập quyết định lúc lên Adult nên cần đủ 5 Adult ngay từ Launch. Concept 12 giai đoạn Mèo Dat đã làm xong trên Gemini.
 Làm theo thứ tự bảng: `Cat_Teen` trước để thử cả đường ống (rig, shader lông kem, glow).
 
@@ -190,7 +192,7 @@ Cỡ chuẩn, gốc, trục của ô cảnh vật: `GARDEN_SPEC.md` mục 2. Đ�
 
 ## 5. Đợt 1 — Ultimate + đủ mỗi nhóm vườn 1 kiểu (15 model, 395 credit)
 
-Ra trong ~4 tuần sau Launch. Ultimate = Adult + nét "xịn" hơn, to hơn 8%, có điều kiện, từ ngày 30.
+Ultimate = Adult + nét "xịn" hơn, to hơn 8%. Khi nào cần ra Đợt 1 tùy nhịp game mới: người chơi tới Ultimate sớm thì làm 5 Ultimate trước.
 
 | # | Model | Tên file / ô | Meshy | Credit | Tam giác | Phần riêng prompt |
 |---|---|---|---|---|---|---|
