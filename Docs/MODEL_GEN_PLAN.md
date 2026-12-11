@@ -7,7 +7,9 @@ Phase 1 = bản release đầu, làm nét những phần chính (Dat chốt 11/1
 - **Săn quái:** 3 chapter × 6 màn, có quái nhỏ và trùm.
 - **Nhịp game:** Child trong 3 ngày đầu, Teen từ D3, Adult từ D7, Ultimate từ D15; chăm tốt thì nhanh hơn.
 
-Chia công cụ: **Meshy** cho thứ cần đẹp, chi tiết, ở gần camera (mèo, trùm, nhà ngủ); **Hunyuan3D 2.1** (miễn phí trên Hugging Face) cho món đơn giản
+- **Cảnh đầu tiên:** người chơi mới vào game thấy quả trứng trong ổ rơm, chạm cho trứng nở ra Mèo Baby (Dat chốt 11/12/2026).
+
+Chia công cụ: **Meshy** cho thứ cần đẹp, chi tiết, ở gần camera (mèo, trứng, trùm, nhà ngủ); **Hunyuan3D 2.1** (miễn phí trên Hugging Face) cho món đơn giản
 (cây, bụi, đá, quả, quái nhỏ); còn lại giữ **bản dựng bằng code**. Món Hunyuan làm 2–3 lần vẫn xấu thì chuyển sang Meshy (credit ghi sẵn trong bảng).
 
 Nguồn: `Docs/GDD.md` (G15, G21b), `Docs/SPECIES_SPEC.md` mục 13, `Docs/GARDEN_SPEC.md`, `Docs/MODEL_SPEC.md`, code `ModelCatalog`, `SceneryCatalog`,
@@ -19,10 +21,11 @@ Nguồn: `Docs/GDD.md` (G15, G21b), `Docs/SPECIES_SPEC.md` mục 13, `Docs/GARDE
 
 - **Không đổi tên file cũ nào.** "Launch / Đợt 1–3" thay bằng Phase 1 (release đầu) / Phase 2 (skill) / Phase 3 (thêm kiểu).
 - **Tên mới:** quái `Mon_Slime`, `Mon_Bat`, `Mon_Mushroom`, `Mon_Golem`, trùm `Mon_KingSlime`, `Mon_MushroomKing`, `Mon_StoneGolem`
-  (đuôi = tên trong `MonsterKind`, thư mục đề xuất `Resources/Battle/Monsters/`); cảnh bãi săn `Arena_DarkTree`; trứng `Prop_Egg` (`Garden/Props`).
+  (đuôi = tên trong `MonsterKind`, thư mục đề xuất `Resources/Battle/Monsters/`); cảnh bãi săn `Arena_DarkTree`; trứng `Prop_Egg` và ổ rơm `Prop_EggNest` (`Garden/Props`).
 - **`Zone_Bed` đổi hình:** từ đệm tròn thành **nhà ngủ hở mặt trước, có đệm bên trong** (Dat muốn "nhà dùng để ngủ"). Cùng tên, cùng chỗ;
   cần soát chỗ bé nằm (đệm thấp, mái không che bé).
-- **Vào Phase 1:** `Tree_Apple`, `Rock_Medium`, `Plant_Reeds`, `FarmBed`, `Plant_Mushroom`, `Prop_Strawberry`, `Prop_Carrot`, `Prop_Egg`, 5 Ultimate.
+- **Vào Phase 1:** `Tree_Apple`, `Rock_Medium`, `Plant_Reeds`, `FarmBed`, `Plant_Mushroom`, `Prop_Strawberry`, `Prop_Carrot`, `Prop_Egg`, `Prop_EggNest`, 5 Ultimate.
+- **`Prop_Egg` chuyển từ Hunyuan sang Meshy:** trứng nở là cảnh mở đầu game, nhìn gần, nên cần đẹp như mèo. Chỗ của nó bên Hunyuan thay bằng ổ rơm `Prop_EggNest`.
 - **Ra khỏi Phase 1 (giữ bản code):** `Zone_Shop`, `Mailbox`, `Dummy_0`, `ArenaGate`, `Prop_DishBowl`, `Prop_Treat`, `Acc_Bow`, `Acc_Beanie`, `Toy_Ball`.
 - Việc code cần làm (0 credit) ở mục 6.
 
@@ -33,18 +36,19 @@ Nguồn: `Docs/GDD.md` (G15, G21b), `Docs/SPECIES_SPEC.md` mục 13, `Docs/GARDE
 | Nhóm | Công cụ | Số model | Credit gốc | Có dự phòng gen lại |
 |---|---|---|---|---|
 | Mèo Baby, Teen, 5 Adult | Meshy | 7 | 245 | ~490 |
+| Trứng (cảnh mở đầu game) | Meshy | 1 | 30 | ~60 |
 | Nhà ngủ | Meshy | 1 | 30 | ~40 |
 | 3 trùm (1 / chapter) | Meshy | 3 | 105 | ~210 |
 | 5 Ultimate (cần trước D15 của người chơi đầu) | Meshy | 5 | 175 | ~350 |
-| **Cộng Meshy** | | **16** | **555** | **~1.090** |
-| Vườn: nơi ăn, cây, bụi, đá, ao, vườn rau, trứng | Hunyuan3D 2.1 | 14 | 0 | 0 |
+| **Cộng Meshy** | | **17** | **585** | **~1.150** |
+| Vườn: nơi ăn, cây, bụi, đá, ao, vườn rau, ổ rơm đặt trứng | Hunyuan3D 2.1 | 14 | 0 | 0 |
 | Săn quái: 4 quái nhỏ + 2 món cảnh bãi săn | Hunyuan3D 2.1 | 6 | 0 | 0 |
 | **Cộng Hunyuan** | | **20** | **0** | 0 (chỉ tốn lượt GPU miễn phí) |
 
-- Meshy Pro ~1.000 credit / tháng (reset 00:00 UTC ngày 1, không cộng dồn): **tháng 1** làm mèo tới Adult + nhà ngủ + 3 trùm (380 gốc, ~740 có dự phòng),
-  **đầu tháng 2** làm 5 Ultimate. Ít phải gen lại thì 1 tháng là đủ cả 16.
+- Meshy Pro ~1.000 credit / tháng (reset 00:00 UTC ngày 1, không cộng dồn): **tháng 1** làm mèo tới Adult + trứng + nhà ngủ + 3 trùm (410 gốc, ~800 có dự phòng),
+  **đầu tháng 2** làm 5 Ultimate. Ít phải gen lại thì 1 tháng là đủ cả 17.
 - Hunyuan miễn phí nhưng tài khoản Hugging Face free chỉ có 5 phút GPU / ngày: khoảng 1–2 món có texture mỗi ngày, 20 món mất ~2 tuần (mục 9).
-- Dự phòng: thú, trùm ×2; đồ vật ×1,3.
+- Dự phòng: thú, trùm, trứng ×2; đồ vật ×1,3.
 
 ---
 
@@ -55,7 +59,7 @@ Nguồn: `Docs/GDD.md` (G15, G21b), `Docs/SPECIES_SPEC.md` mục 13, `Docs/GARDE
 | Thú (12 file / loài) | **Có** (`SpeciesModel.ExternalFolder`, `ModelCatalog`) | `Assets/PawAI/Resources/Pets/Species/Cat_<Giai đoạn>[_<Hệ>].fbx` |
 | 26 ô cảnh vật vườn | **Có** (`SceneryUnity`, `SceneryCatalog`) | `Assets/PawAI/Resources/Garden/Models/<Tên ô>.fbx` |
 | 34 ô đồ vật: khu chơi, đồ ăn, đồ chơi, phụ kiện, trang trí | **Có** (`PropCatalog`, `PropModels`) | `Assets/PawAI/Resources/Garden/Props/<Tên ô>.fbx` |
-| Trứng (Phase 1), bia mộ (sau) | **Chưa**: dựng bằng khối trong code (`LifecycleViews`) | đề xuất `Resources/Garden/Props/Prop_Egg.fbx` |
+| Trứng + ổ rơm (Phase 1), bia mộ (sau) | **Chưa**: dựng bằng khối trong code (`LifecycleViews.EggView`) | đề xuất `Resources/Garden/Props/Prop_Egg.fbx`, `Prop_EggNest.fbx` |
 | Model skill, mảnh giáp | **Chưa**: khối hộp + hạt sáng trong `SkillFx`, `HuntFx`, `SpeciesArmor` | đề xuất `Resources/Battle/Fx/<Tên>.fbx` |
 | Quái săn + trùm (Phase 1) | **Chưa**: khối cơ bản + hoạt cảnh code trong `MonsterView` | đề xuất `Resources/Battle/Monsters/Mon_<Loại>.fbx` |
 | Cảnh quanh bãi săn (Phase 1) | **Chưa**: khối cơ bản trong `ArenaBuilder.BuildClearing` | dùng lại ô cảnh vật `Garden/Models/` + `Arena_DarkTree` |
@@ -154,33 +158,37 @@ front three-quarter view, plain white background, soft even lighting, no baked l
 
 ---
 
-## 4. Phase 1 — danh sách Meshy (16 model, 555 credit)
+## 4. Phase 1 — danh sách Meshy (17 model, 585 credit)
 
-Làm theo thứ tự bảng: `Cat_Teen` trước để thử cả đường ống (rig, shader lông kem, glow), rồi Baby, 5 Adult, nhà ngủ, 3 trùm, cuối cùng 5 Ultimate.
-Thú: prompt khung "Thú (Mèo)"; trùm: prompt khung "Quái săn + trùm"; nhà ngủ: prompt khung "Đồ vật".
+Làm theo thứ tự bảng: `Cat_Teen` trước để thử cả đường ống (rig, shader lông kem, glow), rồi trứng và Baby (đủ cảnh mở đầu game), 5 Adult, nhà ngủ,
+3 trùm, cuối cùng 5 Ultimate. Thú: prompt khung "Thú (Mèo)"; trùm: prompt khung "Quái săn + trùm"; trứng, nhà ngủ: prompt khung "Đồ vật".
 
 | # | Model | Tên file | Công cụ | Credit | Tam giác | Phần riêng prompt |
 |---|---|---|---|---|---|---|
 | 1 | Mèo Teen | `Cat_Teen` | Meshy 7.x + tex | 35 | ≤ 15.000 | `teen stage, growing body, medium legs, small horn buds starting to show, slightly lankier than a kitten` |
-| 2 | Mèo Baby (+ Child) | `Cat_Baby` | Meshy 7.x + tex | 35 | ≤ 15.000 | `baby stage, very big round head, tiny round body, short stubby legs, no horns, extra fluffy, kitten` |
-| 3 | Mèo Hỏa Ngục (Adult Lửa) | `Cat_Adult_Fire` | Meshy 7.x + tex | 35 | ≤ 15.000 | `FIRE element adult, balanced body, long legs, two curved black horns with glowing orange tips, glowing ember stripes along the back, ember-orange tail tip` |
-| 4 | Mèo Thủy Nguyệt | `Cat_Adult_Water` | Meshy 7.x + tex | 35 | ≤ 15.000 | `WATER element adult, low long otter-like body, fin-shaped ears, fin tail, short sleek glossy fur, glowing blue spots on the back` |
-| 5 | Mèo Thánh Quang | `Cat_Adult_Light` | Meshy 7.x + tex | 35 | ≤ 15.000 | `LIGHT element adult, tall elegant slim legs, very fluffy fur, one golden glowing horn on the forehead, golden glowing fur tips on ears and tail` |
-| 6 | Mèo Thiết Trảo | `Cat_Adult_Steel` | Meshy 7.x + tex | 35 | ≤ 15.000 | `STEEL element adult, stocky sturdy body, thick legs, silver armor plates fitted on the back and shoulders, two short metal horns, round ears` |
-| 7 | Mèo Dạ Ảnh | `Cat_Adult_Shadow` | Meshy 7.x + tex | 35 | ≤ 15.000 | `SHADOW element adult, slender long body, glowing purple stripes on the back, three long dark horns, glowing red eyes` |
-| 8 | Nhà ngủ của bé (ô ổ ngủ) | `Zone_Bed` | Meshy 6 + tex | 30 | ≤ 4.000 | `a cozy wooden pet house for a cat, open front with a wide round doorway, a big soft round cushion inside clearly visible and low to the ground, small tiled roof, about 2.5 meters wide, seen from the front` |
-| 9 | Trùm chapter 1: Vua Chất Nhờn | `Mon_KingSlime` | Meshy 7.x + tex | 35 | ≤ 8.000 | `a big king slime boss wearing a small golden crown, glossy round jelly body, big eyes, wide grin` |
-| 10 | Trùm chapter 2: Chúa Nấm | `Mon_MushroomKing` | Meshy 7.x + tex | 35 | ≤ 8.000 | `a giant mushroom king boss, huge purple cap with glowing spots, thick stem body with two short arms, a ring of tiny mushrooms like a crown, angry eyes` |
-| 11 | Trùm chapter 3: Người Đá Sương | `Mon_StoneGolem` | Meshy 7.x + tex | 35 | ≤ 8.000 | `a giant misty pale stone golem boss, massive arms held apart from the body, moss and small crystals on the shoulders, glowing teal eyes and runes` |
-| 12 | Mèo Hỏa Ngục tối thượng | `Cat_Ultimate_Fire` | Meshy 7.x + tex | 35 | ≤ 15.000 | `ultimate FIRE form, majestic and larger, long legs, a short flame-shaped mane attached around the neck, two large curved black horns with glowing tips, glowing ember stripes, flame-shaped tail tip attached to the tail` |
-| 13 | Mèo Thủy Nguyệt tối thượng | `Cat_Ultimate_Water` | Meshy 7.x + tex | 35 | ≤ 15.000 | `ultimate WATER form, majestic, long otter-like body, large fin ears, flowing fin tail, a crescent-moon crest attached on the forehead, glowing blue spots` |
-| 14 | Mèo Thánh Quang tối thượng | `Cat_Ultimate_Light` | Meshy 7.x + tex | 35 | ≤ 15.000 | `ultimate LIGHT form, tall and regal, very fluffy fur, one long golden glowing horn, small feathered golden wings folded against the back, golden fur tips` |
-| 15 | Mèo Thiết Trảo tối thượng | `Cat_Ultimate_Steel` | Meshy 7.x + tex | 35 | ≤ 15.000 | `ultimate STEEL form, heavy and sturdy, full silver armor plates fitted on back, shoulders and legs, metal helmet plate on the forehead, two thick metal horns, round ears` |
-| 16 | Mèo Dạ Ảnh tối thượng | `Cat_Ultimate_Shadow` | Meshy 7.x + tex | 35 | ≤ 15.000 | `ultimate SHADOW form, slender and elegant, three long dark horns with glowing purple tips, glowing purple stripes, wispy dark fur tufts on the shoulders attached to the body, glowing red eyes` |
+| 2 | Trứng mèo (cảnh mở đầu game) | `Prop_Egg` | Meshy 6 + tex | 30 | ≤ 3.000 | `a large cute pet egg, smooth glossy pale cream shell, soft round light-grey speckles, slightly pointed top, standing upright, no cracks, no stand` |
+| 3 | Mèo Baby (+ Child) | `Cat_Baby` | Meshy 7.x + tex | 35 | ≤ 15.000 | `baby stage, very big round head, tiny round body, short stubby legs, no horns, extra fluffy, kitten` |
+| 4 | Mèo Hỏa Ngục (Adult Lửa) | `Cat_Adult_Fire` | Meshy 7.x + tex | 35 | ≤ 15.000 | `FIRE element adult, balanced body, long legs, two curved black horns with glowing orange tips, glowing ember stripes along the back, ember-orange tail tip` |
+| 5 | Mèo Thủy Nguyệt | `Cat_Adult_Water` | Meshy 7.x + tex | 35 | ≤ 15.000 | `WATER element adult, low long otter-like body, fin-shaped ears, fin tail, short sleek glossy fur, glowing blue spots on the back` |
+| 6 | Mèo Thánh Quang | `Cat_Adult_Light` | Meshy 7.x + tex | 35 | ≤ 15.000 | `LIGHT element adult, tall elegant slim legs, very fluffy fur, one golden glowing horn on the forehead, golden glowing fur tips on ears and tail` |
+| 7 | Mèo Thiết Trảo | `Cat_Adult_Steel` | Meshy 7.x + tex | 35 | ≤ 15.000 | `STEEL element adult, stocky sturdy body, thick legs, silver armor plates fitted on the back and shoulders, two short metal horns, round ears` |
+| 8 | Mèo Dạ Ảnh | `Cat_Adult_Shadow` | Meshy 7.x + tex | 35 | ≤ 15.000 | `SHADOW element adult, slender long body, glowing purple stripes on the back, three long dark horns, glowing red eyes` |
+| 9 | Nhà ngủ của bé (ô ổ ngủ) | `Zone_Bed` | Meshy 6 + tex | 30 | ≤ 4.000 | `a cozy wooden pet house for a cat, open front with a wide round doorway, a big soft round cushion inside clearly visible and low to the ground, small tiled roof, about 2.5 meters wide, seen from the front` |
+| 10 | Trùm chapter 1: Vua Chất Nhờn | `Mon_KingSlime` | Meshy 7.x + tex | 35 | ≤ 8.000 | `a big king slime boss wearing a small golden crown, glossy round jelly body, big eyes, wide grin` |
+| 11 | Trùm chapter 2: Chúa Nấm | `Mon_MushroomKing` | Meshy 7.x + tex | 35 | ≤ 8.000 | `a giant mushroom king boss, huge purple cap with glowing spots, thick stem body with two short arms, a ring of tiny mushrooms like a crown, angry eyes` |
+| 12 | Trùm chapter 3: Người Đá Sương | `Mon_StoneGolem` | Meshy 7.x + tex | 35 | ≤ 8.000 | `a giant misty pale stone golem boss, massive arms held apart from the body, moss and small crystals on the shoulders, glowing teal eyes and runes` |
+| 13 | Mèo Hỏa Ngục tối thượng | `Cat_Ultimate_Fire` | Meshy 7.x + tex | 35 | ≤ 15.000 | `ultimate FIRE form, majestic and larger, long legs, a short flame-shaped mane attached around the neck, two large curved black horns with glowing tips, glowing ember stripes, flame-shaped tail tip attached to the tail` |
+| 14 | Mèo Thủy Nguyệt tối thượng | `Cat_Ultimate_Water` | Meshy 7.x + tex | 35 | ≤ 15.000 | `ultimate WATER form, majestic, long otter-like body, large fin ears, flowing fin tail, a crescent-moon crest attached on the forehead, glowing blue spots` |
+| 15 | Mèo Thánh Quang tối thượng | `Cat_Ultimate_Light` | Meshy 7.x + tex | 35 | ≤ 15.000 | `ultimate LIGHT form, tall and regal, very fluffy fur, one long golden glowing horn, small feathered golden wings folded against the back, golden fur tips` |
+| 16 | Mèo Thiết Trảo tối thượng | `Cat_Ultimate_Steel` | Meshy 7.x + tex | 35 | ≤ 15.000 | `ultimate STEEL form, heavy and sturdy, full silver armor plates fitted on back, shoulders and legs, metal helmet plate on the forehead, two thick metal horns, round ears` |
+| 17 | Mèo Dạ Ảnh tối thượng | `Cat_Ultimate_Shadow` | Meshy 7.x + tex | 35 | ≤ 15.000 | `ultimate SHADOW form, slender and elegant, three long dark horns with glowing purple tips, glowing purple stripes, wispy dark fur tufts on the shoulders attached to the body, glowing red eyes` |
 
 - `Cat_Teen` đã dựng trên web ở gói Free nên là CC BY 4.0 (dùng thương mại được, phải ghi công Meshy): dùng để thử, bản phát hành dựng lại trên Pro (35).
 - Trùm giữ màu riêng, không bị tô theo chapter. Tay, mũ nấm mình tách phần trong Blender để code cho đập đất, phồng mũ (mục 6).
 - Thiếu file Ultimate thì game dùng tạm model Adult cùng hệ (`ModelCatalog.Candidates`), không lỗi.
+- **Trứng:** đốm để xám nhạt để game tô theo màu lông trong DNA của bé sắp nở (code hiện tại cũng tô đốm theo màu lông), vỏ ngả 25% về màu đó.
+  Không cần gen trứng nứt: mình cắt trứng trong Blender theo đường răng cưa ở ~60% chiều cao thành 2 phần tên `ShellTop`, `ShellBottom`;
+  vết nứt lan dần trước khi vỡ vẽ bằng code (đường sáng trên vỏ). 1 model trứng dùng cho mọi lần nở, cả trứng sau khi thú mất.
 
 ---
 
@@ -203,7 +211,7 @@ Thú: prompt khung "Thú (Mèo)"; trùm: prompt khung "Quái săn + trùm"; nhà
 | 11 | Vườn rau: luống | `FarmBed` | 20 | ≤ 1.500 | `an empty rectangular raised garden bed with wooden edges and dark soil` |
 | 12 | Vườn rau: dâu tây | `Prop_Strawberry` | 20 | ≤ 800 | `a single plump red strawberry with green leaves` |
 | 13 | Vườn rau: cà rốt | `Prop_Carrot` | 20 | ≤ 800 | `a single orange carrot with leafy green top` |
-| 14 | Trứng (lúc nở, cảnh đầu tiên của game) | `Prop_Egg` | 20 | ≤ 1.500 | `a large pet egg with soft pastel speckles and a smooth glossy shell, standing upright` |
+| 14 | Ổ rơm đặt trứng (cảnh mở đầu) | `Prop_EggNest` | 20 | ≤ 1.500 | `a round cozy straw nest with soft fluffy cream lining inside, low and wide, empty` |
 | 15 | Quái nhỏ: Chất Nhờn | `Mon_Slime` | 20 | ≤ 1.500 | `a cute round jelly slime monster, big eyes and a small mouth, glossy body, body in plain light grey so it can be recolored` |
 | 16 | Quái nhỏ: Dơi Rừng | `Mon_Bat` | 20 | ≤ 1.500 | `a cute chubby forest bat monster, big ears, small fangs, two wide wings spread out to the sides, body in plain light grey so it can be recolored` |
 | 17 | Quái nhỏ: Nấm Độc | `Mon_Mushroom` | 20 | ≤ 1.500 | `a cute walking mushroom monster, big round cap with white spots, angry eyes on the stem, short stubby legs, body in plain light grey so it can be recolored` |
@@ -232,7 +240,9 @@ quầy hàng, hòm thư, bù nhìn, cổng đấu trường, đồ chơi, phụ 
    + hoa code; chapter 2: `Arena_DarkTree`, `Plant_Mushroom`; chapter 3: `Plant_Reeds`, `Rock_Medium` tô ướt + sương code. Nền bãi, trời giữ code.
 3. **Mượn model cùng nhóm**: ô cảnh vật chưa có file thì mượn model cùng nhóm (cây lá rộng → `Tree_Oak`, bụi hoa → `Bush_Round`), đổi cỡ, xoay, màu
    theo hạt giống. `SceneryModels` hiện chỉ đọc đúng tên ô và `_2`..`_4`.
-4. **Trứng** `Prop_Egg` cho cảnh nở (`LifecycleViews`): thêm ô vào `PropCatalog`.
+4. **Trứng** `Prop_Egg` + ổ `Prop_EggNest` cho cảnh nở (`LifecycleViews.EggView`): thêm 2 ô vào `PropCatalog`; nạp model thay khối cầu, tô đốm theo
+   màu lông DNA; khi nở cho `ShellTop` bật lên, `ShellBottom` ở lại, bé Baby trèo ra; thiếu file thì giữ trứng khối như cũ. Đặt ổ trứng trước cửa
+   nhà ngủ `Zone_Bed` (hiện trứng nằm giữa ô ổ ngủ, nhà có mái sẽ che). Dòng cảnh mở đầu game (chạm, nứt, nở, đặt tên) đang làm ở việc nhịp game.
 5. **Nhà ngủ** `Zone_Bed`: soát chỗ bé nằm khi model là nhà có mái.
 6. **Săn quái 3 chapter × 6 màn** (hiện 5 vùng × 5 màn): xem mục 7.
 
@@ -258,7 +268,8 @@ Bãi săn là bãi rừng tròn bán kính 6 m nhìn chéo từ trên xuống (G
 
 ## 8. Phase 1 còn thiếu gì (ngoài model)
 
-- **Cảnh trứng nở:** là giây đầu tiên người chơi thấy, nên có `Prop_Egg` + hiệu ứng nở bằng code.
+- **Cảnh trứng nở mở đầu game:** model `Prop_Egg` (Meshy) + `Prop_EggNest` (Hunyuan) ở mục 4, 5; vết nứt, mảnh vỏ, hạt sáng bằng code.
+  Dòng cảnh (người chơi mới vào thấy trứng, chạm cho nở, đặt tên) làm cùng việc nhịp game và hướng dẫn người mới.
 - **Icon giao diện** (đồ ăn, nút chiêu, màn chọn chapter, tiền): ảnh 2D vẽ bằng Gemini, 0 credit, cần đồng bộ phong cách với model.
 - **Âm thanh:** tiếng mèo, tiếng đánh, nhạc vườn / nhạc săn; chưa có trong plan model.
 - **Hoạt cảnh mèo:** rig bằng `meshy_rig.py`, chuyển động do code; soát lại với model thật ở bước `Cat_Teen`.
@@ -404,7 +415,7 @@ Thêm kiểu `_2`.. `_4` cho cây, bụi, đá (cùng giá mỗi kiểu) khi mu�
 
 | Tháng | Làm | Credit |
 |---|---|---|
-| Tháng 1 | Mèo Baby, Teen, 5 Adult + nhà ngủ + 3 trùm (380 gốc, ~740 có dự phòng) + bắt đầu Ultimate | ~1.000 |
+| Tháng 1 | Mèo Baby, Teen, trứng, 5 Adult + nhà ngủ + 3 trùm (410 gốc, ~800 có dự phòng) + bắt đầu Ultimate | ~1.000 |
 | Tháng 2 | Phần còn lại 5 Ultimate; dư thì model skill (nếu Hunyuan không đạt) hoặc chuyển món Hunyuan xấu sang Meshy | ~350+ |
 
 Song song (0 credit): 20 món Hunyuan, ~1–2 món / ngày với tài khoản free. Ảnh Gemini chuẩn bị trước trong lúc chờ.
