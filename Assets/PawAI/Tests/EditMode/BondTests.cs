@@ -26,6 +26,9 @@ namespace PawAI.Tests
         private BondService _bond;
         private readonly List<object> _events = new List<object>();
 
+        [TearDown]
+        public void ResetFeatures() => Features.Reset();
+
         [SetUp]
         public void SetUp()
         {
@@ -363,8 +366,20 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void UnlockText_Phase1_NoTricksOrWalks()
+        {
+            Features.Reset();
+            StringAssert.Contains("chào", BondService.UnlockText(1, C));
+            StringAssert.DoesNotContain("Nhảy cao", BondService.UnlockText(1, C), "Phase 1 gác dạy trò");
+            StringAssert.DoesNotContain("Rừng Nấm", BondService.UnlockText(1, C), "Phase 1 gác đi dạo");
+            string lv4 = BondService.UnlockText(4, C);
+            Assert.IsTrue(lv4 == null || !lv4.Contains("tự làm trò"));
+        }
+
+        [Test]
         public void UnlockText_TellsWhatEachLevelOpens()
         {
+            Features.EnableAll();   // tính năng đã gác ở Phase 1 (bản Phase 1: FeaturesTests)
             Assert.IsNull(BondService.UnlockText(0, C));
             StringAssert.Contains("chào", BondService.UnlockText(1, C));
             StringAssert.Contains("Nhảy cao", BondService.UnlockText(1, C));

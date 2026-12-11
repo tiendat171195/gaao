@@ -10,6 +10,13 @@ namespace PawAI.Garden.View
     {
         private const string LegacyKey = "PawAI.Dev.LegacyGarden";
         private const string ModelsKey = "PawAI.Dev.SceneryModels";
+        private const string DeferredKey = "PawAI.Dev.DeferredFeatures";
+
+        /// <summary>
+        /// Bảng DEV ▸ bật 5 tính năng gác lại của Phase 1 (đi dạo, PvP, dạy trò, bếp, quầy hàng) để test. Lưu lại, áp dụng ở lần mở app
+        /// sau (vườn chỉ dựng 1 lần). Bản phát hành không đọc nên luôn đúng bản Phase 1.
+        /// </summary>
+        public static bool DeferredFeatures;
 
         /// <summary>Gọi trước khi vào vườn (GameBootstrap, chỉ bản dev).</summary>
         public static void Load()
@@ -17,6 +24,9 @@ namespace PawAI.Garden.View
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             GardenBuilder.Legacy = PlayerPrefs.GetInt(LegacyKey, 0) == 1;
             SceneryModels.Enabled = PlayerPrefs.GetInt(ModelsKey, 1) == 1;
+            DeferredFeatures = PlayerPrefs.GetInt(DeferredKey, 0) == 1;
+            if (DeferredFeatures) PawAI.Core.Features.EnableAll();
+            else PawAI.Core.Features.Reset();
 #endif
         }
 
@@ -26,6 +36,7 @@ namespace PawAI.Garden.View
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             PlayerPrefs.SetInt(LegacyKey, GardenBuilder.Legacy ? 1 : 0);
             PlayerPrefs.SetInt(ModelsKey, SceneryModels.Enabled ? 1 : 0);
+            PlayerPrefs.SetInt(DeferredKey, DeferredFeatures ? 1 : 0);
             PlayerPrefs.Save();
 #endif
         }

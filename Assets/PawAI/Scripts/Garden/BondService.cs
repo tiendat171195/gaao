@@ -163,13 +163,13 @@ namespace PawAI.Garden
             if (level == c.GreetLevel) parts.Add("mỗi ngày bé chạy ra chào bạn");
             if (level == c.GiftLevel) parts.Add("mỗi ngày bé tặng bạn 1 món quà nhỏ");
             if (level == c.PerkLevel) parts.Add("bé an tâm: đói, bẩn, mệt, buồn đều chậm hơn " + Percent(c.PerkCut));
-            if (level == c.SpontaneousTrickLevel) parts.Add("lúc vui bé tự làm trò cho bạn xem");
+            if (Features.Tricks && level == c.SpontaneousTrickLevel) parts.Add("lúc vui bé tự làm trò cho bạn xem");   // Phase 1 gác dạy trò + đi dạo
             if (level == c.SoulLevel) parts.Add("tri kỷ: nhu cầu chậm hơn " + Percent(c.SoulCut));
             if (level == c.DoubleGiftLevel) parts.Add("quà của bé gấp đôi");
             foreach (TrickDef t in TrickBook.All)
-                if (t.BondLevel == level) parts.Add("dạy được trò " + t.Name);
+                if (Features.Tricks && t.BondLevel == level) parts.Add("dạy được trò " + t.Name);
             foreach (WalkPlaceDef p in WalkPlaces.All)
-                if (p.BondLevel == level) parts.Add("đi dạo tới " + p.Name);
+                if (Features.Walks && p.BondLevel == level) parts.Add("đi dạo tới " + p.Name);
             return parts.Count == 0 ? null : string.Join(" · ", parts);
         }
 

@@ -75,9 +75,10 @@ namespace PawAI.App
             _services = services;
             Garden = GardenScene.Enter(services);
             Garden.DummyTapped = OnDummyTapped;
-            Garden.ShopTapped = OpenShop;
+            // Phase 1 (Features): quầy hàng + cổng đấu trường không dựng trong vườn; gác lại thì cũng không nối lối vào
+            Garden.ShopTapped = Features.Shop ? OpenShop : (Action)null;
             Garden.MailboxTapped = OpenSettings;
-            Garden.ArenaTapped = OpenArena;
+            Garden.ArenaTapped = Features.Pvp ? OpenArena : (Action)null;
             Garden.AdventureTapped = OpenAdventure;
             Garden.SeedShopTapped = OpenSeeds;   // vườn rau hết hạt / "Mua thêm hạt" (Phase 10.2)
             BuildHud();   // thanh nhỏ trên cùng: tên bé, Coin, hòm thư, tải AI (Phase 18)
@@ -281,7 +282,7 @@ namespace PawAI.App
         {
             if (Garden == null || InFight) return;
             TipDone(TipId.Adventure);
-            if (!_services.TryGet(out WalkService _))
+            if (!Features.Walks || !_services.TryGet(out WalkService _))   // Phase 1: chưa có đi dạo → vào thẳng bản đồ Săn quái
             {
                 OpenHuntMap();
                 return;
@@ -1270,9 +1271,9 @@ namespace PawAI.App
                 enabled.Add(afford);
                 actions.Add(() => BuySeeds(k));
             }
-            labels.Add("Quay lại");
+            labels.Add(Features.Shop ? "Quay lại" : "Thôi");   // Phase 1: thẻ hạt giống mở thẳng từ vườn rau / Coin, không qua quầy
             enabled.Add(true);
-            actions.Add(OpenShop);
+            actions.Add(Features.Shop ? OpenShop : (Action)null);
             string body = "Bạn có " + eco.Coins + " Coin · gieo ở vườn rau trước chòi ăn, tưới đều thì cây lớn nhanh gấp đôi\n" +
                           "Quả hái được để trong giỏ cạnh chòi ăn · săn quái rừng cũng nhặt được hạt";
             GardenUi.ShowChoice("Hạt giống", body, labels.ToArray(), i => actions[i]?.Invoke(), enabled.ToArray());

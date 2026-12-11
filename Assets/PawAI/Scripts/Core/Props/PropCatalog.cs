@@ -143,7 +143,7 @@ namespace PawAI.Core
             new PropSlot("Prop_Medicine", "Thuốc", PropGroup.Food, PropFit.Height, PropPivot.Center, V(0.12f, 0.2f, 0.12f), 800),
 
             // ---- đồ chơi
-            new PropSlot("Toy_Ball", "Bóng cao su", PropGroup.Toy, PropFit.Longest, PropPivot.Center, V(0.32f, 0.32f, 0.32f), 600),
+            new PropSlot("Toy_Ball", "Bóng cao su", PropGroup.Toy, PropFit.Longest, PropPivot.Center, V(0.16f, 0.16f, 0.16f), 600),
             new PropSlot("Toy_FeatherWand", "Cần lông vũ", PropGroup.Toy, PropFit.Longest, PropPivot.Bottom, V(0.4f, 1f, 0.4f), 1000, null, "Lure"),
             new PropSlot("Toy_BubbleMachine", "Máy thổi bong bóng", PropGroup.Toy, PropFit.Height, PropPivot.Bottom, V(0.6f, 0.9f, 0.5f), 1500, null, "Crank"),
 

@@ -40,6 +40,9 @@ namespace PawAI.Tests
             public int PriceOf(DecorKind d) => 80;
         }
 
+        [TearDown]
+        public void ResetFeatures() => Features.Reset();
+
         [SetUp]
         public void SetUp()
         {
@@ -100,6 +103,7 @@ namespace PawAI.Tests
         [Test]
         public void Rewards_EachStage_CoinsSeedsDecorCrown()
         {
+            Features.EnableAll();   // tính năng đã gác ở Phase 1 (bản Phase 1: FeaturesTests)
             var wallet = new TestWallet();
             var seeds = new TestSeeds();
             var cos = new TestCosmetics();
@@ -121,6 +125,20 @@ namespace PawAI.Tests
                 Assert.AreEqual(1, cos.Acc.Count, "Vương miện");
                 Assert.AreEqual(4, rewards.Count);
                 StringAssert.Contains("Coin", rewards[0].Text);
+            }
+        }
+
+        [Test]
+        public void Rewards_Phase1_CrownBecomesCoins()
+        {
+            Features.Reset();   // Phase 1 gác quầy hàng + phụ kiện
+            var wallet = new TestWallet();
+            var cos = new TestCosmetics();
+            using (new GrowthService(_evo, _bus, _cfg, wallet, null, cos))
+            {
+                _bus.Publish(new PetEvolved(_pets.Current, EvolutionStage.Adult, EvolutionStage.Ultimate, AdultForm.Water));
+                Assert.AreEqual(0, cos.Acc.Count, "không tặng phụ kiện");
+                Assert.AreEqual(200 + 120, wallet.Coins, "Coin lên Ultimate + giá vương miện");
             }
         }
 

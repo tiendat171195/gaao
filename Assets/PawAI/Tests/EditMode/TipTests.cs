@@ -15,6 +15,9 @@ namespace PawAI.Tests
         private SettingsService _settings;
         private TipService _tips;
 
+        [TearDown]
+        public void ResetFeatures() => Features.Reset();
+
         [SetUp]
         public void SetUp()
         {
@@ -22,6 +25,15 @@ namespace PawAI.Tests
             _save = new InMemorySaveService(new NewtonsoftSerializer());
             _settings = new SettingsService(_save, _f.Bus);
             _tips = new TipService(_settings, _f.Pets, _f.Health, _f.Evo, new ExpressionConfig(), _f.Bus);
+            Features.Tips = true;   // mẹo lẻ (Phase 1 gác: xem Phase1_NoTipsAtAll)
+        }
+
+        [Test]
+        public void Phase1_NoTipsAtAll()
+        {
+            Features.Reset();
+            _f.Pets.SetNeedForDebug(NeedType.Satiety, 5f);
+            for (int i = 0; i < 2400; i++) Assert.IsNull(_tips.Update(0.5f), "Phase 1: ẩn hết mẹo lẻ");
         }
 
         /// <summary>Cho thời gian trôi tới khi có mẹo (tối đa `maxSeconds`).</summary>
@@ -119,6 +131,7 @@ namespace PawAI.Tests
         [Test]
         public void Discovery_ShopTrainingAdventureArena_ByPlayTime()
         {
+            Features.EnableAll();   // tính năng đã gác ở Phase 1 (bản Phase 1: FeaturesTests)
             foreach (TipId id in new[] { TipId.Move, TipId.Pet, TipId.Lead, TipId.Feed, TipId.Bathe, TipId.Sleep }) _tips.Done(id);
             var shown = new List<TipId>();
             for (int i = 0; i < 1200; i++)
@@ -130,6 +143,29 @@ namespace PawAI.Tests
             // Phase 12: sổ tay của bé sau vườn rau, đi dạo sau quầy hàng (trước mọi mẹo đánh nhau)
             CollectionAssert.AreEqual(new[] { TipId.Camera, TipId.Dig, TipId.Farm, TipId.Book, TipId.Shop, TipId.Walk, TipId.Daily, TipId.Training,
                                               TipId.Adventure, TipId.Arena }, shown);
+        }
+
+        [Test]
+        public void Discovery_Phase1_NoShopWalkArena()
+        {
+            Features.Reset();   // bản Phase 1, riêng mẹo lẻ bật để soát mẹo nào bị bỏ
+            Features.Tips = true;
+            foreach (TipId id in new[] { TipId.Move, TipId.Pet, TipId.Lead, TipId.Feed, TipId.Bathe, TipId.Sleep }) _tips.Done(id);
+            var shown = new List<TipId>();
+            for (int i = 0; i < 1200; i++)
+            {
+                TipId? t = _tips.Update(0.5f);
+                if (t.HasValue) shown.Add(t.Value);
+            }
+            CollectionAssert.AreEqual(new[] { TipId.Camera, TipId.Dig, TipId.Farm, TipId.Book, TipId.Daily, TipId.Training, TipId.Adventure }, shown);
+            foreach (TipId id in new[] { TipId.Sick, TipId.Daily, TipId.Adventure, TipId.Book, TipId.Wish })
+            {
+                string text = TipService.Text(id);
+                StringAssert.DoesNotContain("quầy hàng", text, id.ToString());
+                StringAssert.DoesNotContain("đấu trường", text, id.ToString());
+                StringAssert.DoesNotContain("đi dạo", text, id.ToString());
+                StringAssert.DoesNotContain("dạy bé", text, id.ToString());
+            }
         }
 
         [Test]

@@ -37,7 +37,7 @@ namespace PawAI.App
             Garden.PetBookTapped = () => OpenPetBook(_bookTab);
             Garden.BookHasNews = BookHasNews;
             Garden.EverySecond = FlushCareNews;
-            Garden.TrickCommanded = DoTrick;   // chạm giữ bé + vuốt mũi tên của trò (Phase 15.2)
+            Garden.TrickCommanded = DoTrick;   // chạm giữ bé + vuốt mũi tên của trò (Phase 15.2; Phase 1 gác dạy trò: vườn không nhận lệnh)
             _seenMemories = MemCount();
             _diaryAfter = Time.unscaledTime + 6f;   // vào vườn: bé ra chào trước, rồi mới mở nhật ký
             var bus = s.Get<EventBus>();
@@ -75,7 +75,7 @@ namespace PawAI.App
         {
             string what = e.Kind == FavoriteKind.Fruit ? CropNames.Of((CropKind)e.Value)
                         : e.Kind == FavoriteKind.Toy ? PawAI.Pet.ToyNames.Of((ToyKind)e.Value) : "món " + DishBook.Name((DishKind)e.Value);
-            _careToasts.Insert(0, "Phát hiện: " + PetName + " mê " + what + " nhất! (đã ghi vào sổ tay)");
+            _careToasts.Insert(0, "Phát hiện: " + PetName + " mê " + what + " nhất!" + (Features.Book ? " (đã ghi vào sổ tay)" : ""));
             _careToastFree = 0f;
             FlushCareNews();
         }
@@ -84,7 +84,7 @@ namespace PawAI.App
         {
             _careCards.Add(new KeyValuePair<string, string>("Chúc mừng sinh nhật " + PetName + "!",
                 PetName + " tròn " + MemoryLog.AgeText(e.Days) + (e.Coins > 0 ? "\nQuà mừng: +" + e.Coins + " Coin" : "") +
-                "\nXem lại chặng đường của bé trong sổ tay (gốc cây cạnh ổ ngủ)."));
+                (Features.Book ? "\nXem lại chặng đường của bé trong sổ tay (gốc cây cạnh ổ ngủ)." : "")));
             FlushCareNews();
         }
 
@@ -94,7 +94,7 @@ namespace PawAI.App
             var evo = _services.Get<EvolutionService>();
             string next = evo.NextStage == null ? "Bé đã lớn hết cỡ. Chăm tiếp để bé có thêm sao Ultimate!"
                         : evo.IsEvolutionPending ? "Bé đủ lớn cho giai đoạn sau rồi, chạm bé lần nữa nhé!"
-                        : evo.HoursToNext <= 0.0 ? "Giai đoạn sau: " + evo.NextStage.Value + " (xem điều kiện trong sổ tay)."
+                        : evo.HoursToNext <= 0.0 ? "Giai đoạn sau: " + evo.NextStage.Value + (Features.Book ? " (xem điều kiện trong sổ tay)." : ".")
                         : "Giai đoạn sau: " + evo.NextStage.Value + " (" + GrowthText.Left(evo.HoursToNext) + " nếu bé khỏe, chăm tốt thì nhanh hơn).";
             _careCards.Add(new KeyValuePair<string, string>(PetName + " đã thành " + e.Stage + "!",
                 (e.Text != null ? e.Text + "\n" : "") + next));
@@ -176,11 +176,12 @@ namespace PawAI.App
             var pets = _services.Get<PetService>();
             if (!pets.HasPet || !_services.TryGet(out BondService bond))
             {
-                GardenUi.Toast("Chưa có bé để ghi sổ tay");
+                GardenUi.Toast(Features.Book ? "Chưa có bé để ghi sổ tay" : "Chưa có bé để viết nhật ký");
                 return;
             }
             TipDone(TipId.Book);
-            _bookTab = Mathf.Clamp(tab, 0, BookTabs.Length - 1);
+            int[] shown = VisibleBookTabs();   // Phase 1: thẻ Trò + Đi dạo ẩn khi gác lại (Features)
+            _bookTab = Array.IndexOf(shown, tab) >= 0 ? tab : 0;
             _seenMemories = MemCount();
             List<BookRow> rows;
             switch (_bookTab)
@@ -195,7 +196,36 @@ namespace PawAI.App
             }
             string sub = "♥ " + bond.Title + (bond.IsMaxLevel ? "" : " · " + Num(bond.Points) + "/" + Num(bond.NextAt) + " điểm") +
                          " · hôm nay +" + Num(bond.TodayPoints) + "/" + Num(bond.DailyCap);
-            GardenUi.ShowBook("Sổ tay của " + pets.Current.Name, sub, bond.Progress01, BookTabs, _bookTab, rows, OpenPetBook);
+            var names = new string[shown.Length];
+            for (int i = 0; i < shown.Length; i++) names[i] = BookTabs[shown[i]];
+            GardenUi.ShowBook((Features.Book ? "Sổ tay của " : "Nhật ký của ") + pets.Current.Name, sub, bond.Progress01, names, Array.IndexOf(shown, _bookTab),
+                              rows, i => OpenPetBook(shown[Mathf.Clamp(i, 0, shown.Length - 1)]));
+        }
+
+        /// <summary>Chỉ số các thẻ sổ tay đang hiện (theo thứ tự BookTabs): bỏ Trò / Đi dạo khi tính năng đó gác lại.</summary>
+        internal static int[] VisibleBookTabs()
+        {
+            if (!Features.Book) return new[] { 0, 5 };   // Phase 1: chỉ Tình thân (mong muốn của bé) + Nhật ký
+            var list = new List<int>();
+            for (int i = 0; i < BookTabs.Length; i++)
+            {
+                if (i == 2 && !Features.Tricks) continue;
+                if (i == 4 && !Features.Walks) continue;
+                list.Add(i);
+            }
+            return list.ToArray();
+        }
+
+        /// <summary>Các việc cộng điểm tình thân (dòng thẻ Tình thân), bỏ việc của tính năng đang gác lại.</summary>
+        private static string BondSourcesText()
+        {
+            var parts = new List<string> { "cho ăn", "tắm", "vuốt ve", "ru ngủ" };
+            if (Features.Shop || (_services.TryGet(out PetService p) && p.Cosmetics != null && p.Cosmetics.Toys.Count > 0)) parts.Add("chơi");
+            parts.Add("ăn quả vườn");
+            if (Features.Kitchen) parts.Add("nấu món");
+            if (Features.Tricks) parts.Add("dạy trò");
+            if (Features.Walks) parts.Add("đi dạo");
+            return string.Join(", ", parts);
         }
 
         private static List<BookRow> BookBond(PetService pets, BondService bond)
@@ -210,8 +240,8 @@ namespace PawAI.App
                          : "Còn " + Num(bond.NextAt - bond.Points) + " điểm nữa là thành " + BondRules.Title(bond.Level + 1),
                     Fill = bond.Progress01,
                 },
-                BookRow.Line("Hôm nay đã thân thêm " + Num(bond.TodayPoints) + "/" + Num(bond.DailyCap) + " điểm. Làm đủ thứ việc cho bé (cho ăn, tắm, " +
-                             "vuốt ve, ru ngủ, chơi, ăn quả vườn, dạy trò, đi dạo) — mỗi việc tối đa " + Num(c.SourceDailyCap) + " điểm 1 ngày."),
+                BookRow.Line("Hôm nay đã thân thêm " + Num(bond.TodayPoints) + "/" + Num(bond.DailyCap) + " điểm. Làm đủ thứ việc cho bé (" + BondSourcesText() +
+                             ") — mỗi việc tối đa " + Num(c.SourceDailyCap) + " điểm 1 ngày."),
             };
             if (_services.TryGet(out WishService wishes))   // mong muốn của bé (Phase 13.1)
             {
@@ -268,13 +298,16 @@ namespace PawAI.App
                 bond.FruitKnown
                     ? BookRow.Line(CropNames.Of(bond.FavoriteFruit) + " — " + p.Name + " mê lắm! (đã được ăn " + b.FavoriteFruitTimes + " lần)")
                     : BookRow.Line("??? — gợi ý: " + bond.FruitHint + ". Hái quả ở vườn rau rồi cho bé ăn ở giỏ quả cạnh chòi ăn để thử."),
-                BookRow.Head("Đồ chơi khoái"),
-                bond.ToyKnown
+            };
+            if (bond.ToyKnown || Features.Shop)   // Phase 1: chỉ có trái bóng (quầy hàng gác) → món khoái có thể là món chưa có, chỉ hiện khi đã biết
+            {
+                rows.Add(BookRow.Head("Đồ chơi khoái"));
+                rows.Add(bond.ToyKnown
                     ? BookRow.Line(PawAI.Pet.ToyNames.Of(bond.FavoriteToy) + " — chơi món này bé vui gấp bội (đã chơi " + b.FavoriteToyTimes + " lần)")
                     : BookRow.Line("??? — gợi ý: " + bond.ToyHint + (hasToys ? ". Chơi lần lượt từng món đồ chơi với bé xem."
-                                                                             : ". Mua đồ chơi ở quầy hàng rồi chơi cùng bé để thử.")),
-            };
-            if (_services.TryGet(out KitchenService kitchen))   // món khoái + sổ công thức (Phase 13.4)
+                                                                             : ". Mua đồ chơi ở quầy hàng rồi chơi cùng bé để thử.")));
+            }
+            if (Features.Kitchen && _services.TryGet(out KitchenService kitchen))   // món khoái + sổ công thức (Phase 13.4; Phase 1 gác bếp)
             {
                 rows.Add(BookRow.Head("Món khoái"));
                 rows.Add(bond.DishKnown
@@ -290,7 +323,8 @@ namespace PawAI.App
                         : BookRow.Line("??? = " + DishBook.Recipe(d) + " (chưa nấu bao giờ)", true));
                 }
             }
-            rows.Add(BookRow.Line("Cho bé đúng món khoái: bé vui gấp bội và thân với bạn hơn."));
+            rows.Add(BookRow.Line(Features.Kitchen ? "Cho bé đúng món khoái: bé vui gấp bội và thân với bạn hơn."
+                                                   : "Cho bé đúng quả khoái: bé vui gấp bội và thân với bạn hơn."));
             return rows;
         }
 
@@ -315,7 +349,7 @@ namespace PawAI.App
             }
             rows.Add(BookRow.Head("Tính nết của " + name));
             rows.Add(BookRow.Line(BrainRules.Describe(b, 4) + "."));
-            rows.Add(BookRow.Line("Tính nết đổi dần theo cách bạn nuôi: hay chơi thì ham chơi hơn, hay đi dạo thì tò mò hơn, thắng trận thì " +
+            rows.Add(BookRow.Line("Tính nết đổi dần theo cách bạn nuôi: hay chơi thì ham chơi hơn, " + (Features.Walks ? "hay đi dạo thì tò mò hơn, " : "") + "thắng trận thì " +
                                   "hiếu thắng hơn, vắng lâu thì bé bám bạn hơn...", true));
             rows.Add(BookRow.Head(name + " tự giới thiệu"));
             rows.Add(BookRow.Line(BrainRules.Summary(name, b)));
@@ -324,7 +358,7 @@ namespace PawAI.App
             if (habits.Count == 0) rows.Add(BookRow.Line("Bé chưa nhận ra thói quen nào. Ghé vườn đều đặn, bé sẽ nhớ giờ bạn hay tới.", true));
             foreach (string h in habits) rows.Add(BookRow.Line(h));
             rows.Add(BookRow.Head("Điều " + name + " nhớ"));
-            if (b.Memories.Count == 0) rows.Add(BookRow.Line("Chưa có gì. Những chuyện lớn (lần đầu đi dạo, thắng trận, bạn vắng lâu...) bé sẽ nhớ.", true));
+            if (b.Memories.Count == 0) rows.Add(BookRow.Line("Chưa có gì. Những chuyện lớn (" + (Features.Walks ? "lần đầu đi dạo, " : "lần đầu ăn quả vườn, ") + "thắng trận, bạn vắng lâu...) bé sẽ nhớ.", true));
             for (int i = b.Memories.Count - 1; i >= 0; i--) rows.Add(BookRow.Line(b.Memories[i].Text));
             CombatMemory m = b.Combat;
             rows.Add(BookRow.Head("Cách đánh " + name + " học từ bạn"));
@@ -345,7 +379,7 @@ namespace PawAI.App
         {
             DayIntent it = _services.TryGet(out BrainService brain) ? brain.ChosenToday : null;
             if (it == null) return null;
-            return "Cả ngày hôm nay bé mong nhất: " + it.Label + (it.Done ? " ✓ (bạn đã chiều bé)" : " — xem sổ tay ▸ Bộ não");
+            return "Cả ngày hôm nay bé mong nhất: " + it.Label + (it.Done ? " ✓ (bạn đã chiều bé)" : Features.Book ? " — xem sổ tay ▸ Bộ não" : "");
         }
 
         private static string Cap(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);

@@ -21,6 +21,30 @@ namespace PawAI.Tests
         private EconomyService _eco;
         private CosmeticsService _cos;
 
+        [Test]
+        public void StarterBall_Phase1Only_Once_Free()
+        {
+            int coins = _eco.Coins;
+            var added = new System.Collections.Generic.List<ToyAdded>();
+            _bus.Subscribe<ToyAdded>(added.Add);
+            Features.Reset();   // Phase 1: chưa có quầy hàng
+            Assert.IsTrue(_cos.GrantStarterToy());
+            Assert.IsTrue(_cos.Owns(ToyKind.Ball));
+            Assert.AreEqual(coins, _eco.Coins, "tặng, không trừ Coin");
+            Assert.AreEqual(1, added.Count);
+            Assert.IsFalse(_cos.GrantStarterToy(), "đã có đồ chơi thì thôi");
+            Assert.AreEqual(1, _pets.Cosmetics.Toys.Count);
+        }
+
+        [Test]
+        public void StarterBall_NotWhenShopOpen()
+        {
+            Features.EnableAll();
+            try { Assert.IsFalse(_cos.GrantStarterToy(), "có quầy hàng thì tự mua"); }
+            finally { Features.Reset(); }
+            Assert.AreEqual(0, _pets.Cosmetics.Toys.Count);
+        }
+
         [SetUp]
         public void SetUp()
         {

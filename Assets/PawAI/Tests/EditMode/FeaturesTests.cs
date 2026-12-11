@@ -1,0 +1,40 @@
+using NUnit.Framework;
+using PawAI.Core;
+
+namespace PawAI.Tests
+{
+    /// <summary>Công tắc tính năng của bản phát hành (Phase 1, Dat 11/12/2026): 5 tính năng gác lại mặc định tắt.</summary>
+    public class FeaturesTests
+    {
+        [TearDown]
+        public void ResetFeatures() => Features.Reset();
+
+        [Test]
+        public void Phase1_Defaults_AllDeferredOff()
+        {
+            Features.EnableAll();
+            Features.Reset();
+            Assert.IsFalse(Features.Walks, "đi dạo");
+            Assert.IsFalse(Features.Pvp, "PvP");
+            Assert.IsFalse(Features.Tricks, "dạy trò");
+            Assert.IsFalse(Features.Kitchen, "bếp");
+            Assert.IsFalse(Features.Shop, "quầy hàng + phụ kiện");
+            Assert.IsFalse(Features.SeedShop, "mua hạt ở vườn rau (Dat 11/12: ẩn luôn)");
+            Assert.IsFalse(Features.Book, "sổ tay đầy đủ (giữ Tình thân + Nhật ký)");
+            Assert.IsFalse(Features.Tips, "mẹo lẻ");
+            Assert.IsTrue(Features.IsPhase1);
+            Assert.AreEqual(0, Features.DeferredOn);
+        }
+
+        [Test]
+        public void EnableAll_TurnsDeferredBackOn()
+        {
+            Features.EnableAll();
+            Assert.IsFalse(Features.IsPhase1);
+            Assert.AreEqual(8, Features.DeferredOn);
+            Features.Kitchen = false;
+            Assert.AreEqual(7, Features.DeferredOn);
+            Assert.IsFalse(Features.IsPhase1, "còn 7 tính năng bật");
+        }
+    }
+}

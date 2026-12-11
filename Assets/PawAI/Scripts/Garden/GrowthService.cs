@@ -138,7 +138,8 @@ namespace PawAI.Garden
                 case EvolutionStage.Ultimate:
                     if (_cosmetics != null)
                     {
-                        if (_cosmetics.Grant(AccessoryKind.Crown)) parts.Add("Vương miện");
+                        // Phase 1 gác quầy hàng + phụ kiện (Features.Shop): không có chỗ đeo / xem phụ kiện → tặng Coin bằng giá vương miện
+                        if (Features.Shop && _cosmetics.Grant(AccessoryKind.Crown)) parts.Add("Vương miện");
                         else coins += Math.Max(0, _cosmetics.PriceOf(AccessoryKind.Crown));
                     }
                     break;

@@ -133,7 +133,7 @@ namespace PawAI.Garden.View
             r.FoodSource = BuildFoodHut(layout.Get(ZoneType.FoodHut), r.Obstacles, decor, flat);
             BuildTraining(layout.Get(ZoneType.TrainingGround), r.Obstacles, decor);
             BuildMemorial(layout.Get(ZoneType.Memorial), r.Obstacles, decor);
-            BuildShop(layout.Get(ZoneType.Shop), r.Obstacles);
+            if (PawAI.Core.Features.Shop) BuildShop(layout.Get(ZoneType.Shop), r.Obstacles);   // Phase 1 gác quầy hàng
             BuildAdventure(layout, r.Obstacles, decor, flat);
             BuildNightLights(layout, r);
             return r;
@@ -377,19 +377,22 @@ namespace PawAI.Garden.View
                           keepCollider: true);   // giữ collider để chạm trúng hình nộm
                 Prim.Make(PrimitiveType.Sphere, dummy, new Vector3(0f, 1.85f, 0f), Vector3.one * 0.38f, Prim.Hex("#E8D9C4"));
             }
-            // cổng đấu trường (PvP, Phase 4)
-            Transform gate = Prim.Group(obstacles, "ArenaGate", W(z.Center + GardenSpots.ArenaGateOffset));
-            gate.gameObject.AddComponent<ArenaGateView>();   // 2 cột có collider => chạm trúng cổng
-            if (PropModels.Mount("ArenaGate", gate) is PropMount gm)   // model ngoài: 2 cột vật cản ở 2 mép cổng, giữa vẫn đi qua được
+            // cổng đấu trường (PvP, Phase 4) — Phase 1 gác PvP (Features.Pvp): không dựng cổng
+            if (PawAI.Core.Features.Pvp)
             {
-                foreach (float x in new[] { gm.Min.x + 0.2f, gm.Max.x - 0.2f })
+                Transform gate = Prim.Group(obstacles, "ArenaGate", W(z.Center + GardenSpots.ArenaGateOffset));
+                gate.gameObject.AddComponent<ArenaGateView>();   // 2 cột có collider => chạm trúng cổng
+                if (PropModels.Mount("ArenaGate", gate) is PropMount gm)   // model ngoài: 2 cột vật cản ở 2 mép cổng, giữa vẫn đi qua được
                 {
-                    var pc = gate.gameObject.AddComponent<BoxCollider>();
-                    pc.center = new Vector3(x, gm.Height * 0.5f, 0f);
-                    pc.size = new Vector3(0.4f, gm.Height, Mathf.Max(0.4f, gm.Size.z));
+                    foreach (float x in new[] { gm.Min.x + 0.2f, gm.Max.x - 0.2f })
+                    {
+                        var pc = gate.gameObject.AddComponent<BoxCollider>();
+                        pc.center = new Vector3(x, gm.Height * 0.5f, 0f);
+                        pc.size = new Vector3(0.4f, gm.Height, Mathf.Max(0.4f, gm.Size.z));
+                    }
                 }
+                else BuildGateCode(gate);
             }
-            else BuildGateCode(gate);
             BuildMailbox(obstacles, z.Center + GardenSpots.MailboxOffset);
         }
 

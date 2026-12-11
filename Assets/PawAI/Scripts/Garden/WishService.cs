@@ -133,6 +133,9 @@ namespace PawAI.Garden
         /// <summary>Có món trong hộp, hoặc nấu được món ngay không.</summary>
         public Func<bool> DishReady { get; set; }
 
+        /// <summary>Có dạy trò không (mong muốn "làm trò" cần bé thuộc trò). null = có (như trước). Phase 1: <c>() => Features.Tricks</c>.</summary>
+        public Func<bool> CanTrick { get; set; }
+
         /// <summary>
         /// Điều bé mong nhất hôm nay (Phase 14.5, App gắn BrainService.TodayIntent; null = không có): điều bé đòi đầu tiên trong ngày
         /// là nó (nếu làm được ngay), sau đó bé hay đòi nó hơn (×LeaningBoost) tới khi bạn chiều bé.
@@ -271,7 +274,7 @@ namespace PawAI.Garden
             Add(list, WishKind.Bath, -1, false);
             Add(list, WishKind.Nap, -1, false);
             if (CanWalk != null && CanWalk()) Add(list, WishKind.Walk, -1, false);
-            if (BondRules.TrickCount(p.Bond) > 0) Add(list, WishKind.Trick, -1, false);
+            if ((CanTrick == null || CanTrick()) && BondRules.TrickCount(p.Bond) > 0) Add(list, WishKind.Trick, -1, false);
             if (TreasureLeft != null && TreasureLeft()) Add(list, WishKind.Treasure, -1, false);
             if (DishReady != null && DishReady())
             {
@@ -421,7 +424,7 @@ namespace PawAI.Garden
                 case WishKind.Bath: return p.Needs.Hygiene < _cfg.BathBelowHygiene;
                 case WishKind.Cuddle: return true;
                 case WishKind.Walk: return CanWalk != null && CanWalk();
-                case WishKind.Trick: return BondRules.TrickCount(p.Bond) > 0;
+                case WishKind.Trick: return (CanTrick == null || CanTrick()) && BondRules.TrickCount(p.Bond) > 0;
                 case WishKind.Nap: return p.Needs.Energy < _cfg.NapBelowEnergy;
                 case WishKind.Treasure: return TreasureLeft != null && TreasureLeft();
                 default: return DishReady != null && DishReady();

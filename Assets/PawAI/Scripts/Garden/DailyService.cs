@@ -149,6 +149,9 @@ namespace PawAI.Garden
         private string _spotsDay;
         private DateTime _lastCuddleUtc = DateTime.MinValue;
 
+        /// <summary>Có đấu PvP không (nhiệm vụ "đấu PvP ở đấu trường"). null = có (như trước). Phase 1: <c>() => Features.Pvp</c>.</summary>
+        public Func<bool> HasPvp { get; set; }
+
         /// <param name="toLocal">Đổi giờ UTC ra giờ trên máy để tính "ngày" (mặc định ToLocalTime).</param>
         /// <param name="starsLeft">Thám hiểm còn sao để kiếm không (hết sao thì không ra nhiệm vụ "kiếm sao mới"). null = còn.</param>
         /// <param name="hasToys">Người chơi có đồ chơi chưa (có thì có thể ra nhiệm vụ "chơi với bé"). null = chưa.</param>
@@ -404,7 +407,7 @@ namespace PawAI.Garden
                 case QuestKind.Workout: return "Cho bé tập ở sân tập " + t + " lần";
                 case QuestKind.WinAdventure: return "Thắng " + t + " trận Thám hiểm";
                 case QuestKind.AdventureStar: return "Kiếm " + t + " sao mới ở Thám hiểm";
-                case QuestKind.WinBattle: return "Thắng " + t + " trận bất kỳ (hình nộm, PvP, Thám hiểm)";
+                case QuestKind.WinBattle: return "Thắng " + t + " trận bất kỳ (" + (Features.Pvp ? "hình nộm, PvP, Thám hiểm)" : "hình nộm, Thám hiểm)");
                 case QuestKind.PlayPvp: return "Đấu " + t + " trận PvP ở đấu trường";
                 case QuestKind.Play: return "Chơi với bé " + t + " lần (bóng, lông vũ, bong bóng)";
                 case QuestKind.Hunt: return "Hạ " + t + " quái rừng khi đi Thám hiểm";
@@ -613,6 +616,7 @@ namespace PawAI.Garden
             list.Add(New(cares[care]));
             var battles = new List<QuestDef>(BattleQuests);
             if (_starsLeft != null && !_starsLeft()) battles.RemoveAll(q => q.Kind == QuestKind.AdventureStar);
+            if (HasPvp != null && !HasPvp()) battles.RemoveAll(q => q.Kind == QuestKind.PlayPvp);
             list.Add(New(battles[rng.Next(battles.Count)]));
             if (rng.NextDouble() < 0.6) list.Add(New(new QuestDef(QuestKind.Dig, Math.Max(1, _cfg.DigSpotsPerDay), 15)));
             else list.Add(New(cares[(care + 1 + rng.Next(cares.Count - 1)) % cares.Count]));

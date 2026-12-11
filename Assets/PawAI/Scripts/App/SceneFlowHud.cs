@@ -24,10 +24,21 @@ namespace PawAI.App
             if (_hud != null) return;
             _hud = GardenHud.Create();
             _hud.PetPressed += () => OpenPetBook();
-            _hud.CoinsPressed += OpenShop;
+            _hud.CoinsPressed += CoinsPressed;
             _hud.MailPressed += OpenSettings;
             _hud.AiPressed += OpenMind;
             _hudT = 0f;
+        }
+
+        /// <summary>
+        /// Chạm Coin trên HUD: mở quầy hàng. Phase 1 ẩn quầy (<see cref="PawAI.Core.Features.Shop"/>): mở thẻ hạt giống (chỗ tiêu Coin còn lại),
+        /// tắt cả mua hạt thì chỉ báo số Coin.
+        /// </summary>
+        private static void CoinsPressed()
+        {
+            if (PawAI.Core.Features.Shop) OpenShop();
+            else if (PawAI.Core.Features.SeedShop && _services.TryGet(out FarmService _)) OpenSeeds();
+            else if (_services.TryGet(out EconomyService eco)) GardenUi.Toast("Bạn có " + eco.Coins + " Coin");
         }
 
         /// <summary>GameBootstrap gọi mỗi frame: ẩn khi ở màn khác, cập nhật số liệu 4 lần / giây.</summary>
