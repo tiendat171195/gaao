@@ -48,6 +48,33 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void PlayHabits_OnlyWhenHappyAndRested()
+        {
+            CollectionAssert.Contains(HabitService.HabitsOf(Species.Cat), HabitKind.Zoomies);
+            CollectionAssert.Contains(HabitService.HabitsOf(Species.Cat), HabitKind.PounceLeaf);
+            CollectionAssert.DoesNotContain(HabitService.HabitsOf(Species.Snake), HabitKind.ChaseTail, "rắn không đuổi đuôi");
+            CollectionAssert.DoesNotContain(HabitService.WithoutPlay(HabitService.HabitsOf(Species.Cat)), HabitKind.RollGrass);
+            Assert.Greater(HabitService.Weight(HabitKind.Zoomies, Traits(playful: 0.95f), 12f, false), HabitService.Weight(HabitKind.Zoomies, Traits(playful: 0.1f), 12f, false));
+
+            foreach (bool happy in new[] { true, false })
+            {
+                GardenFixture f = Fixture(Species.Cat);
+                f.Pets.Current.Needs.Mood = happy ? 90f : 20f;
+                var h = new HabitService(f.Pets) { Hour = () => 10f, Rainy = () => false };
+                var seen = new HashSet<HabitKind>();
+                for (int i = 0; i < 40; i++)
+                {
+                    h.Tick(h.Config.HabitGapSeconds + h.Config.FirstDelaySeconds + 1f);
+                    HabitPlan p = h.Pick(0.0, 0.99, i / 40.0);
+                    if (p != null) seen.Add(p.Kind);
+                }
+                bool played = false;
+                foreach (HabitKind k in seen) played |= HabitService.IsPlay(k);
+                Assert.AreEqual(happy, played, happy ? "bé vui: có lúc tự chơi" : "bé buồn: không nghịch");
+            }
+        }
+
+        [Test]
         public void Weights_FollowTimeWeatherAndTraits()
         {
             BrainData b = Traits();

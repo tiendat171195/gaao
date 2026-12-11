@@ -271,6 +271,21 @@ namespace PawAI.Garden.View
                     _anchor = Center();
                     _angle = Mathf.Atan2(pos.z - _anchor.z, pos.x - _anchor.x);
                     break;
+                case HabitKind.Zoomies:
+                    _goal = PointNear(pos, 2.5f, 4f);
+                    break;
+                case HabitKind.RollGrass:
+                    _goal = PointNear(pos, 1f, 2.2f);
+                    break;
+                case HabitKind.ChaseTail:
+                    _angle = Mathf.Atan2(pc.transform.forward.z, pc.transform.forward.x);
+                    break;
+                case HabitKind.PounceLeaf:
+                    _goal = PointNear(pos, 2.2f, 3.2f);
+                    _leaf = Leaf(_goal + Vector3.up * 1.5f, new Color(0.9f, 0.55f, 0.2f));   // lá vàng rơi chao liệng
+                    _leaf.Flying = true;
+                    _leaf.Vel = new Vector3(0f, -0.3f, 0f);
+                    break;
                 case HabitKind.SkillShow:
                     _goal = pos + Flat(pc.transform.forward) * 1.1f;
                     if (!plan.Upward) _leaf = Leaf(_goal + Vector3.up * 0.06f, new Color(0.45f, 0.72f, 0.3f));
@@ -328,6 +343,10 @@ namespace PawAI.Garden.View
                 case HabitKind.CoilShade: Rest(pc, sa, pos, dt); break;
                 case HabitKind.SkyLoop: SkyLoop(pc, sa, pos, dt); break;
                 case HabitKind.SkillShow: SkillShow(pc, sa, pos, dt); break;
+                case HabitKind.Zoomies: Zoomies(pc, pos); break;
+                case HabitKind.RollGrass: RollGrass(pc, pos, dt); break;
+                case HabitKind.ChaseTail: ChaseTail(pc, pos, dt); break;
+                case HabitKind.PounceLeaf: PounceLeaf(pc, pos); break;
                 default: Explore(pc, sa, pos, dt); break;
             }
             if (late && _plan != null) Done(pc);
@@ -612,6 +631,160 @@ namespace PawAI.Garden.View
                     _goal = PointNear(pos, 1.5f, 3f);
                     Phase(0);
                 }
+            }
+        }
+
+        // ================================================================== trò tự chơi lúc vui (Phase 24)
+
+        /// <summary>Vui quá phi vòng vòng: chạy hết tốc qua 5 điểm quanh vườn (bụi tung theo chân), phanh gấp rồi ngồi thở.</summary>
+        private void Zoomies(PetController pc, Vector3 pos)
+        {
+            if (_phase == 0)
+            {
+                pc.HabitMove(_goal, true, 1.45f);
+                if (pc.GroundDistance(_goal) > 0.6f && _phaseT < 3.5f) return;
+                _count++;
+                if (_count < 5)
+                {
+                    Vector3 ahead = pos + Flat(pc.transform.forward) * 2.5f;   // chạy tiếp hướng gần phía trước: thành vòng lượn, không quay ngoắt
+                    _goal = PointNear(ahead, 0.5f, 2f);
+                    Phase(0);
+                    if (Random.value < 0.4f) pc.Avatar.PlayHop();
+                    return;
+                }
+                Phase(1);
+                Idle(pc, IdleAct.Sit, 2f);
+                Sfx.PlayVaried(SoundId.Happy, 0.4f, 0.1f);
+                return;
+            }
+            pc.HabitHold();
+            if (_phaseT > 2.3f) Done(pc);
+        }
+
+        /// <summary>Lăn lộn trên cỏ: tới bãi cỏ gần, nằm ngửa lăn qua lại, cỏ vụn bay.</summary>
+        private void RollGrass(PetController pc, Vector3 pos, float dt)
+        {
+            if (_phase == 0)
+            {
+                pc.HabitMove(_goal, false);
+                if (pc.GroundDistance(_goal) > 0.4f && _phaseT < 5f) return;
+                Phase(1);
+                Idle(pc, IdleAct.RollOver, 3.4f);
+                return;
+            }
+            pc.HabitHold();
+            if (Rate(ref _acc, 9f, dt) > 0 && _phaseT < 3.2f)   // cỏ vụn
+                _g.Emit(new Glow
+                {
+                    Pos = pos + new Vector3(Random.Range(-0.25f, 0.25f), 0.08f, Random.Range(-0.25f, 0.25f)),
+                    Vel = new Vector3(Random.Range(-0.5f, 0.5f), Random.Range(0.6f, 1.2f), Random.Range(-0.5f, 0.5f)),
+                    Color = new Color(0.45f, 0.75f, 0.3f), EndColor = new Color(0.4f, 0.65f, 0.25f), Size = 0.05f, EndSize = 0.035f, Life = 0.7f, Gravity = 4f, Opacity = 0.9f,
+                });
+            if (_phaseT > 3.8f)
+            {
+                Say("Sướng ghê!");
+                Done(pc);
+            }
+        }
+
+        /// <summary>Đuổi đuôi: khom lắc mông nhìn đuôi, xoay vòng tít đuổi theo, xong chóng mặt lảo đảo (sao vàng quanh đầu).</summary>
+        private void ChaseTail(PetController pc, Vector3 pos, float dt)
+        {
+            switch (_phase)
+            {
+                case 0:   // ngoái nhìn đuôi, lắc mông
+                    pc.HabitHold(pos - Flat(pc.transform.forward) * 2f + Flat(pc.transform.right) * 0.6f);
+                    if (_phaseT < dt * 1.5f) pc.Avatar.PlayEmote(PetEmote.ButtWiggle);
+                    if (_phaseT > 1.1f) Phase(1);
+                    break;
+                case 1:   // xoay tít
+                    _angle += dt * 5f;
+                    pc.HabitHold(pos + new Vector3(Mathf.Cos(_angle), 0f, Mathf.Sin(_angle)) * 2f);
+                    if (Rate(ref _acc, 3f, dt) > 0) Sfx.PlayVaried(SoundId.Swish, 0.2f, 0.15f);
+                    if (_phaseT > 3f)
+                    {
+                        Phase(2);
+                        pc.Avatar.PlayEmote(PetEmote.Dizzy);
+                    }
+                    break;
+                default:   // chóng mặt
+                    pc.HabitHold();
+                    if (Rate(ref _acc, 6f, dt) > 0 && _phaseT < 1.5f)
+                    {
+                        float a = _fxClock * 6f + Random.Range(0f, 6.3f);
+                        _g.Emit(new Glow
+                        {
+                            Pos = pos + Vector3.up * 0.75f + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.22f,
+                            Vel = new Vector3(-Mathf.Sin(a), 0.1f, Mathf.Cos(a)) * 0.6f, Color = new Color(2.2f, 1.9f, 0.5f),
+                            EndColor = new Color(1.6f, 1.2f, 0.3f), Size = 0.06f, EndSize = 0.02f, Life = 0.6f, Opacity = 1f,
+                        });
+                    }
+                    if (_phaseT > 1.9f)
+                    {
+                        Say("Chóng mặt quá... hì hì");
+                        Done(pc);
+                    }
+                    break;
+            }
+        }
+
+        /// <summary>Vồ lá: lá vàng rơi, bé lại gần, khom lắc mông rình, vồ + khều chân, lá bay đi chỗ khác; 3 lần.</summary>
+        private void PounceLeaf(PetController pc, Vector3 pos)
+        {
+            if (_leaf == null) return;
+            Vector3 leaf = Flat(_leaf.Pos);
+            switch (_phase)
+            {
+                case 0:   // lại gần chỗ lá rơi
+                {
+                    Vector3 to = leaf - Flat(pos);
+                    pc.HabitMove(to.sqrMagnitude > 0.01f ? leaf - to.normalized * 0.75f : leaf, false, 0.85f);
+                    if ((pc.GroundDistance(leaf) < 1.05f && !_leaf.Flying) || _phaseT > 6f)
+                    {
+                        Phase(1);
+                        pc.HabitHold(leaf);
+                        pc.Stalk(leaf);
+                    }
+                    break;
+                }
+                case 1:   // rình
+                    pc.HabitHold(leaf);
+                    if (_phaseT > PetEmotes.Seconds(PetEmote.ButtWiggle))
+                    {
+                        Phase(2);
+                        pc.Pounce();
+                        pc.PawBat(leaf);
+                    }
+                    break;
+                case 2:   // vồ trúng: lá bật đi
+                    pc.HabitHold(leaf);
+                    if (_phaseT > 0.22f && !_impactDone)
+                    {
+                        _impactDone = true;
+                        _count++;
+                        Vector3 away = Flat(leaf - pos);
+                        away = away.sqrMagnitude > 0.01f ? away.normalized : Flat(pc.transform.forward);
+                        away = Quaternion.Euler(0f, Random.Range(-60f, 60f), 0f) * away;
+                        _leaf.Flying = true;
+                        _leaf.Vel = away * Random.Range(1.1f, 1.6f) + Vector3.up * 1.7f;
+                        _g.Burst(_leaf.Pos + Vector3.up * 0.05f, new Color(1.6f, 1.2f, 0.5f), 6, 1.6f, 0.04f, 0.35f, null, 2f, 3f);
+                    }
+                    if (_phaseT > 0.6f)
+                    {
+                        _impactDone = false;
+                        if (_count >= 3 || _t > _plan.Seconds - 3f)
+                        {
+                            Phase(3);
+                            Idle(pc, IdleAct.Sit, 2f);
+                            Say("Hì, lá chạy đâu cho thoát!");
+                        }
+                        else Phase(0);
+                    }
+                    break;
+                default:
+                    pc.HabitHold();
+                    if (_phaseT > 2.1f) Done(pc);
+                    break;
             }
         }
 

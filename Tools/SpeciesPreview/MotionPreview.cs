@@ -37,7 +37,9 @@ namespace PawAI.Tools
             foreach (var (sp, form) in Cast)
             {
                 string key = sp.ToString().ToLowerInvariant();
-                if (which != "all" && which != key) continue;
+                bool needs = which == "needs";   // Phase 24: cử chỉ báo nhu cầu + vờn bóng của mèo
+                if (needs && sp != Species.Cat) continue;
+                if (!needs && which != "all" && which != key) continue;
                 PetDna d = DnaGenerator.Random(new SeededRandom(700 + (ulong)sp), 1, sp, 0);
                 SculptSpec spec = SpeciesSculpt.For(d, EvolutionStage.Adult, form);
                 SculptMesh mesh = Sculptor.Build(spec);
@@ -45,7 +47,7 @@ namespace PawAI.Tools
                 var pos = new Vector3[mesh.VertexCount];
                 var nrm = new Vector3[mesh.VertexCount];
                 int n = 0;
-                foreach (Shot s in ShotsFor(sp))
+                foreach (Shot s in needs ? NeedShots() : ShotsFor(sp))
                 {
                     CreatureMotion cm = CreatureMotion.Create(spec, def, 7);
                     cm.Scale = spec.Scale;
@@ -138,6 +140,21 @@ namespace PawAI.Tools
                         Atk("Cào", AttackMotion.ClawSwipe, 0.45f, 0.45f), Atk("Cắn", AttackMotion.Bite, 0.35f, 0.35f));
             }
         }
+
+        private static Shot Emote(string name, PetEmote e, float at) => S(name, PetEmotes.Seconds(e) * at, c => c.PlayEmote(e));
+
+        private static IEnumerable<Shot> NeedShots() => new List<Shot>
+        {
+            S("Vui: đi tung tăng", 1.25f, c => { c.Speed = 1.6f; c.Mood = new BodyMood { Bounce = 1f }; }),
+            S("Buồn/mệt: đi lê", 1.25f, c => { c.Speed = 1.1f; c.Mood = new BodyMood { Slump = 1f }; }),
+            Emote("Đói: bụng sôi", PetEmote.Rumble, 0.5f), Emote("Đói: liếm mép", PetEmote.LickLips, 0.5f),
+            Emote("Buồn: thở dài", PetEmote.Sigh, 0.6f), Emote("Buồn: ngồi bệt", PetEmote.SadSit, 0.5f),
+            Emote("Mệt: gà gật", PetEmote.NodOff, 0.65f), Emote("Mệt: nằm phịch", PetEmote.Flop, 0.5f),
+            Emote("Dơ: gãi ngứa", PetEmote.Scratch, 0.5f), Emote("Dơ: lắc rũ bụi", PetEmote.ShakeOff, 0.5f),
+            Emote("No nê", PetEmote.Content, 0.5f), Emote("Rình lắc mông", PetEmote.ButtWiggle, 0.5f),
+            Emote("Vờn bóng: giơ chân", PetEmote.PawBat, 0.3f), Emote("Vờn bóng: khều", PetEmote.PawBat, 0.48f),
+            Emote("Chóng mặt", PetEmote.Dizzy, 0.3f),
+        };
 
         private static IEnumerable<Shot> Concat(List<Shot> a, params Shot[] b)
         {

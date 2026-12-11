@@ -166,8 +166,9 @@ namespace PawAI.Pet
                 {
                     float up = Hold(t, 0.18f, 0.82f);
                     float kick = MathF.Sin(t * 60f);
-                    p.LiftBR = Math.Max(p.LiftBR, up);
-                    p.PawBR += new Vector3(0.12f, 0.45f + 0.12f * kick, 0.55f + 0.1f * kick) * L * up;
+                    p.LiftBL = Math.Max(p.LiftBL, up);   // chân sau trái (phía camera vườn hay nhìn: 3/4 trước-trái)
+                    p.PawBL += new Vector3(-0.1f, 0.85f + 0.18f * kick, 0.95f + 0.12f * kick) * L * up;
+                    p.HeadRoll += 14f * up;
                     break;
                 }
                 case PetEmote.ButtWiggle:   // 2 chân sau nhịp nhịp tại chỗ
@@ -182,8 +183,20 @@ namespace PawAI.Pet
                 {
                     float raise = Smooth(0f, 0.3f, t) * (1f - Smooth(0.55f, 0.95f, t));
                     float strike = Bell(Clamp01((t - 0.3f) / 0.3f));
-                    p.LiftFR = Math.Max(p.LiftFR, raise);
-                    p.PawFR += new Vector3(-0.06f * strike, 0.32f * raise - 0.22f * strike, 0.22f * raise + 0.32f * strike) * L;
+                    float side = PawLeft ? -1f : 1f;
+                    Vector3 paw = new Vector3(-0.15f * side * strike, 1.0f * raise - 0.6f * strike, 0.35f * raise + 0.6f * strike) * L;
+                    if (PawLeft)
+                    {
+                        p.PawFL += paw;
+                        p.LiftFL = Math.Max(p.LiftFL, raise);
+                    }
+                    else
+                    {
+                        p.PawFR += paw;
+                        p.LiftFR = Math.Max(p.LiftFR, raise);
+                    }
+                    p.Rear += 0.2f * raise;
+                    p.BodyRoll += side * 4f * raise;
                     break;
                 }
                 case PetEmote.Flop:   // nằm duỗi: 2 chân trước thò ra trước

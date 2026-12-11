@@ -192,9 +192,13 @@ namespace PawAI.Pet
         public void PlayEmote(PetEmote emote)
         {
             if (emote == PetEmote.None) return;
+            if (emote == PetEmote.PawBat) PawLeft = !PawLeft;   // vờn bóng: đổi chân mỗi lần khều
             Emote = emote;
             EmoteT = 0f;
         }
+
+        /// <summary>Lần vờn bóng này dùng chân trước trái (false = phải).</summary>
+        protected bool PawLeft { get; private set; }
 
         /// <summary>Cử chỉ đang diễn (None = không).</summary>
         public PetEmote CurrentEmote => EmoteT >= 0f ? Emote : PetEmote.None;
@@ -547,15 +551,16 @@ namespace PawAI.Pet
             switch (e)
             {
                 case PetEmote.Rumble:   // bụng sôi: bụng rung rung, cúi ngoái nhìn bụng, tai cụp nhẹ
-                    p.HeadPitch += 30f * bell;
-                    p.HeadYaw += 22f * bell;
-                    p.Squash += MathF.Sin(t * 70f) * 0.03f * bell;
+                    p.HeadPitch += 38f * bell;
+                    p.HeadYaw += 45f * bell;
+                    p.Crouch += 0.12f * bell;
+                    p.Squash += MathF.Sin(t * 70f) * 0.04f * bell;
                     p.BodyRoll += MathF.Sin(t * 52f) * 3f * bell;
                     p.EarBack += 0.35f * bell;
                     break;
                 case PetEmote.LickLips:   // liếm mép 2 lần, nghiêng đầu
-                    p.Jaw += MathF.Abs(MathF.Sin(t * Pi * 4f)) * 14f * bell;
-                    p.HeadRoll += 10f * bell;
+                    p.Jaw += MathF.Abs(MathF.Sin(t * Pi * 4f)) * 22f * bell;
+                    p.HeadRoll += 16f * bell;
                     p.HeadPitch -= 6f * bell;
                     break;
                 case PetEmote.Sigh:   // hít vào (ngực phồng, đầu ngẩng) rồi thở dài (người xẹp, đầu gục, tai cụp)

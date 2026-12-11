@@ -627,6 +627,14 @@
 - Test: 698 test logic + 9 test máy chủ qua; compile check Editor / Android + thông báo / Android + AI / iOS + AI / bản phát hành + NetStandard qua, 0 cảnh báo.
 - Chưa chạy thử trong Unity: cảnh trứng nở, kén, thanh vòng lớn, chữ bay. Chưa có model `Prop_Egg` (`Resources/Garden/Props/Prop_Egg`). Chưa làm phụ kiện ngày 7.
 
+### Phase 24 — Bé tự "nói" nhu cầu, dáng đi, màn ăn, vờn bóng (nhánh claude/pet-feel-needs)
+- Vườn không có thanh số, nên bé báo nhu cầu bằng dáng người: đói (bụng sôi, liếm mép, nhìn chòi ăn, bong bóng táo), buồn (thở dài, ngồi bệt cúi gằm, bong bóng tim vỡ, nặng thì rơi nước mắt), mệt (gà gật, nằm phịch, bong bóng trăng, đi chậm lảo đảo), dơ (gãi ngứa, lắc rũ bụi, bong bóng giọt nước, mùi hôi xanh, nặng thì in dấu chân bùn). Càng thiếu càng hay báo; thiếu nặng: bong bóng to nhấp nháy + dấu "!" đỏ. Đủ hết + vui: đi tung tăng, nốt nhạc.
+- Dáng đi theo tâm trạng (ủ rũ / tung tăng / lảo đảo, nghiêng khi rẽ), bụi chân khi phi và phanh gấp. Màn ăn dài hơn (`EatSeconds` 2,6 giây): bé nhìn theo đồ ăn đang kéo, nhai 2 miếng, vụn bay, ăn xong còn đói thì liếm mép, no thì ngồi híp mắt + tim.
+- Bóng: bé không ngậm bóng nữa mà lấy chân trước khều cho bóng lăn về chỗ bạn ném; tự chơi thì rình lắc mông rồi vồ, khều 3 nhịp. Trò tự chơi lúc vui (mèo, chó, cáo): phi vòng vòng, lăn cỏ, đuổi đuôi rồi chóng mặt, vồ lá (mèo). Buồn / mệt thì không nghịch (`HabitConfig.PlayMinMood / PlayMinEnergy`).
+- Code: `Pet/Motion/PetEmote.cs` (cử chỉ + `BodyMood`), `CreatureMotion` / `QuadMotion` (diễn cử chỉ), `Pet/View/EmoteMotion.cs` + `Gen1PetAvatar` (model Gen 1), `Garden/PetNeedSignals.cs` (luật báo nhu cầu, C# thuần), `Pet/View/PetNeedFx.cs` (bong bóng, nước mắt, mùi, dấu chân, vụn), `Garden/View/PetController.Needs.cs`, `ToyViews.cs` (vờn bóng), `HabitService` + `GardenHabits` (4 trò mới), `SoundSynth` (Rumble, Sigh, Scratch). Ảnh xem trước: `--motion <thư mục> needs`.
+- Test: 721 test logic qua; compile check Editor / Android + thông báo / Android + AI / iOS + AI / bản phát hành + NetStandard qua.
+- Chưa chạy thử trong Unity thật: nhịp khều bóng (khoảng cách 0,42 m sau bóng, lực 1,2–2,3 m/s) và độ to bong bóng cần chỉnh khi thấy trên điện thoại.
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).
