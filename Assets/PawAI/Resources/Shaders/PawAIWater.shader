@@ -2,6 +2,8 @@
 // Màu đỉnh: R = độ sâu 0..1 (nông trong xanh ngọc → sâu xanh thẫm, đục dần), G = bọt (sát bờ, thác), B = tốc độ chảy (0 = hồ, > 0 = suối), A = độ đục.
 // UV0.x = quãng đường dọc suối (vân nước chảy xuôi dòng). Sóng nhỏ + pháp tuyến từ nhiễu cuộn (_NoiseTex.A), phản chiếu màu trời (_PawAISkyColor),
 // lấp lánh nắng, bọt bờ chập chờn, gợn sóng tròn quanh bé khi bé ở dưới nước (_PawAIRipple). Vẽ trong suốt sau vật đặc nên thấy thân bé chìm dưới nước.
+// Vườn sống động: vệt sóng loang sau lưng bé đang bơi (_PawAIWake0..2), giọt mưa lốm đốm vòng gợn khắp mặt hồ / suối (_PawAIWeather.x),
+// mây trôi phản chiếu trên mặt hồ + bóng mây lướt qua (_PawAICloudTex), mưa thì mặt nước sẫm lại, bớt lấp lánh.
 Shader "PawAI/Water"
 {
     Properties
@@ -32,6 +34,48 @@ Shader "PawAI/Water"
 
         TEXTURE2D(_NoiseTex);
         SAMPLER(sampler_NoiseTex);
+
+        // vệt sóng sau lưng bé (xyz = chỗ, w = độ gợn 0..1), GardenScenery đặt
+        float4 _PawAIWake0;
+        float4 _PawAIWake1;
+        float4 _PawAIWake2;
+
+        float WaterHash(float2 p)
+        {
+            p = frac(p * float2(0.1031, 0.1030));
+            p += dot(p, p.yx + 33.33);
+            return frac((p.x + p.y) * p.x);
+        }
+
+        // gợn sóng giọt mưa: mỗi ô `cell` m 1 giọt rơi ở chỗ ngẫu nhiên, vòng sóng loang ra rồi tắt; `rain` = tỉ lệ ô có giọt
+        float2 RainRipples(float2 p, float t, float cell, float rain, float seed)
+        {
+            float2 g = 0;
+            float2 c = floor(p / cell);
+            for (int j = 0; j <= 1; j++)
+            for (int k = 0; k <= 1; k++)
+            {
+                float2 id = c + float2(j, k) - 1.0 + step(0.5, frac(p / cell));   // 2×2 ô gần điểm nhất
+                float h = WaterHash(id + seed);
+                if (h > rain) continue;
+                float2 center = (id + 0.2 + 0.6 * float2(WaterHash(id * 1.7 + seed + 3.1), WaterHash(id * 2.3 + seed + 7.7))) * cell;
+                float life = frac(t * 0.9 + h * 7.0);
+                float2 d = p - center;
+                float r = length(d);
+                float radius = life * cell * 0.55;
+                float band = r - radius;
+                float w = sin(band * 60.0) * exp(-band * band * 900.0) * (1.0 - life);
+                g += (r > 1e-3 ? d / r : 0) * w;
+            }
+            return g;
+        }
+
+        float WakeRing(float2 p, float4 wake, float t)
+        {
+            float2 d = p - wake.xz;
+            float r = length(d);
+            return sin(r * 18.0 - t * 5.0) * exp(-r * 1.6) * saturate(wake.w);
+        }
         ENDHLSL
 
         Pass
@@ -113,23 +157,54 @@ Shader "PawAI/Water"
                 float rdist = length(rd);
                 half ring = sin(rdist * 26.0 - t * 7.0) * exp(-rdist * 2.2) * saturate(_PawAIRipple.w);
                 grad += (rdist > 1e-3 ? rd / rdist : float2(0, 0)) * ring * 6.0;
+                // vệt sóng loang sau lưng bé bơi
+                float2 wp = i.positionWS.xz;
+                half wake = 0;
+                [unroll] for (int wi = 0; wi < 3; wi++)
+                {
+                    float4 wk = wi == 0 ? _PawAIWake0 : (wi == 1 ? _PawAIWake1 : _PawAIWake2);
+                    if (wk.w <= 0.01) continue;
+                    float2 wd = wp - wk.xz;
+                    float wr = length(wd);
+                    half wring = WakeRing(wp, wk, t);
+                    wake += abs(wring);
+                    grad += (wr > 1e-3 ? wd / wr : float2(0, 0)) * wring * 4.0;
+                }
+                // giọt mưa lốm đốm khắp mặt nước (2 lớp ô lệch nhau)
+                half rain = saturate(_PawAIWeather.x);
+                if (rain > 0.01)
+                {
+                    grad += RainRipples(wp, t, 0.55, rain * 0.85, 1.0) * 5.0;
+                    grad += RainRipples(wp + 0.27, t * 1.13 + 0.4, 0.38, rain * 0.6, 17.0) * 4.0;
+                }
                 float3 N = normalize(float3(-grad.x * 0.012 * _WaveStrength, 1.0, -grad.y * 0.012 * _WaveStrength));
 
                 float3 V = GetWorldSpaceNormalizeViewDir(i.positionWS);
                 Light light = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
-                half shadow = lerp(0.55, 1.0, light.shadowAttenuation);
+                half shadow = lerp(0.55, 1.0, light.shadowAttenuation * PawAICloudShade(i.positionWS));
                 half3 baseCol = lerp(_ShallowColor.rgb, _DeepColor.rgb, pow(depth, 0.75));
                 baseCol *= (SampleSH(float3(0, 1, 0)) * 0.6 + light.color * shadow * 0.55);
                 half fres = pow(1.0 - saturate(dot(N, V)), 4.0);
                 half3 sky = _PawAISkyColor.rgb;
+                // mây trôi soi bóng trên mặt hồ (ảnh bóng mây lật như gương, trôi theo mây)
+                if (_PawAICloudShadow.z > 0.0)
+                {
+                    float2 cuv = (i.positionWS.xz * 0.6 + N.xz * 6.0 - _PawAICloudShadow.xy * 0.8) * _PawAICloudShadow.z;
+                    half cd = SAMPLE_TEXTURE2D(_PawAICloudTex, sampler_PawAICloudTex, cuv).r;
+                    half cover = saturate(_PawAIWeather.z);
+                    half cloud = smoothstep(0.62 - cover * 0.4, 0.88 - cover * 0.35, cd);
+                    sky = lerp(sky, max(sky, half3(0.9, 0.92, 0.95) * (light.color * 0.6 + SampleSH(float3(0, 1, 0)) * 0.6)), cloud * 0.7);
+                }
+                sky *= 1.0 - rain * 0.25;
                 half3 color = lerp(baseCol, sky, saturate(fres * 0.75 + 0.06));
                 half3 H = SafeNormalize(light.direction + V);
-                color += light.color * pow(saturate(dot(N, H)), 220.0) * _Sparkle * shadow;
+                color += light.color * pow(saturate(dot(N, H)), 220.0) * _Sparkle * shadow * (1.0 - rain * 0.7);
                 // bọt: sát bờ chập chờn theo nhiễu, thác / chỗ chảy xiết trắng xóa, vòng sóng quanh bé
                 half n = Height(i.positionWS.xz * 1.7 + float2(t * 0.05, -t * 0.04));
                 half foam = saturate((foamV + (n - 0.5) * 0.5 - 0.35) * 2.5);
                 if (stream) foam = max(foam, saturate(foamV * (0.6 + Height(uvB * 2.0) * 0.8)));
                 foam = max(foam, saturate(ring * 1.5) * 0.6);
+                foam = max(foam, saturate(wake * 1.2 - 0.2) * 0.45);
                 color = lerp(color, _FoamColor.rgb * (light.color * shadow * 0.8 + SampleSH(float3(0, 1, 0))), foam);
                 half alpha = lerp(0.34, 0.93, pow(depth, 0.7));
                 alpha = max(alpha, foam * 0.95) * i.color.a;

@@ -16,6 +16,8 @@ namespace UnityEngine
         public static T FindAnyObjectByType<T>() where T : Object => null;
         public static T[] FindObjectsByType<T>(FindObjectsSortMode sortMode) where T : Object => new T[0];
         public static T Instantiate<T>(T original, Transform parent) where T : Object => original;
+        public static T Instantiate<T>(T original) where T : Object => original;
+        public int GetInstanceID() => 0;
         public static implicit operator bool(Object o) => !ReferenceEquals(o, null);
     }
 
@@ -134,6 +136,9 @@ namespace UnityEngine
         public Vector3 TransformVector(Vector3 vector) => vector;
         public void Rotate(float xAngle, float yAngle, float zAngle) { }
         public void Rotate(Vector3 eulers, Space relativeTo) { }
+        public void Rotate(float xAngle, float yAngle, float zAngle, Space relativeTo) { }
+        public Matrix4x4 worldToLocalMatrix => default;
+        public Matrix4x4 localToWorldMatrix => default;
         public Vector3 position { get; set; }
         public Vector3 localPosition { get; set; }
         public Quaternion rotation { get; set; }
@@ -162,6 +167,7 @@ namespace UnityEngine
         public static Vector2 operator *(Vector2 a, float d) => a;
         public static float Distance(Vector2 a, Vector2 b) => 0f;
         public static Vector2 Lerp(Vector2 a, Vector2 b, float t) => a;
+        public Vector2 normalized => this;
         public static implicit operator Vector2(Vector3 v) => new Vector2(v.x, v.y);
         public static implicit operator Vector3(Vector2 v) => new Vector3(v.x, v.y, 0f);
     }
@@ -181,6 +187,7 @@ namespace UnityEngine
         public static Vector3 down => new Vector3(0, -1, 0);
         public static Vector3 operator -(Vector3 a) => a;
         public Vector3 normalized => this;
+        public void Normalize() { }
         public float magnitude => 0f;
         public float sqrMagnitude => 0f;
         public static Vector3 Lerp(Vector3 a, Vector3 b, float t) => a;
@@ -259,6 +266,8 @@ namespace UnityEngine
         public static float Ceil(float f) => f;
         public static float Exp(float f) => 0f;
         public static float Pow(float f, float p) => 0f;
+        public static float Asin(float f) => 0f;
+        public static float Repeat(float t, float length) => t;
         public static float Sqrt(float f) => 0f;
         public static float Max(float a, float b) => a;
         public static int Max(int a, int b) => a;
@@ -284,7 +293,24 @@ namespace UnityEngine
         public void SetVector(string name, Vector4 value) { }
         public void SetTexture(string name, Texture value) { }
         public Texture GetTexture(string name) => null;
+        public Shader shader { get; set; }
+        public Color GetColor(string name) => default;
+        public float GetFloat(string name) => 0f;
+        public bool IsKeywordEnabled(string keyword) => false;
+        public Vector2 GetTextureScale(string name) => default;
+        public Vector2 GetTextureOffset(string name) => default;
+        public void SetTextureScale(string name, Vector2 value) { }
+        public void SetTextureOffset(string name, Vector2 value) { }
         public int renderQueue { get; set; }
+    }
+
+    public sealed class MaterialPropertyBlock
+    {
+        public void Clear() { }
+        public void SetFloat(string name, float value) { }
+        public void SetVector(string name, Vector4 value) { }
+        public void SetColor(string name, Color value) { }
+        public bool isEmpty => true;
     }
 
     public sealed class Shader : Object
@@ -294,6 +320,7 @@ namespace UnityEngine
         public static void SetGlobalFloat(string name, float value) { }
         public static void SetGlobalVector(string name, Vector4 value) { }
         public static void SetGlobalColor(string name, Color value) { }
+        public static void SetGlobalTexture(string name, Texture value) { }
     }
 
     public class Renderer : Component
@@ -304,7 +331,11 @@ namespace UnityEngine
         public Rendering.ShadowCastingMode shadowCastingMode { get; set; }
         public bool receiveShadows { get; set; }
         public Material[] sharedMaterials { get; set; }
+        public void GetPropertyBlock(MaterialPropertyBlock properties) { }
+        public void SetPropertyBlock(MaterialPropertyBlock properties) { }
     }
+
+    public sealed class ParticleSystemRenderer : Renderer { }
 
     public sealed class Mesh : Object
     {
@@ -313,6 +344,7 @@ namespace UnityEngine
         public void MarkDynamic() { }
         public void Clear() { }
         public void SetVertices(List<Vector3> inVertices) { }
+        public void GetVertices(List<Vector3> vertices) { }
         public void SetNormals(List<Vector3> inNormals) { }
         public Rendering.IndexFormat indexFormat { get; set; }
         public void RecalculateBounds() { }
@@ -464,12 +496,16 @@ namespace UnityEngine
     public struct Rect
     {
         public float x, y, width, height;
+        public float xMin => x;
+        public float yMin => y;
+        public float xMax => x + width;
+        public float yMax => y + height;
         public Rect(float x, float y, float width, float height) { this.x = x; this.y = y; this.width = width; this.height = height; }
         public bool Contains(Vector2 point) => false;
         public Vector2 size => default;
     }
 
-    public struct Matrix4x4 { public static Matrix4x4 Scale(Vector3 vector) => default; public static Matrix4x4 Translate(Vector3 vector) => default; public static Matrix4x4 TRS(Vector3 pos, Quaternion q, Vector3 s) => default; }
+    public struct Matrix4x4 { public static Matrix4x4 Scale(Vector3 vector) => default; public static Matrix4x4 Translate(Vector3 vector) => default; public static Matrix4x4 TRS(Vector3 pos, Quaternion q, Vector3 s) => default; public Vector3 MultiplyPoint3x4(Vector3 point) => point; public static Matrix4x4 operator *(Matrix4x4 a, Matrix4x4 b) => a; }
 
     public enum FontStyle { Normal, Bold, Italic, BoldAndItalic }
 
@@ -619,6 +655,8 @@ namespace UnityEngine
         public Vector3 extents { get; set; }
         public void Expand(float amount) { }
         public void Encapsulate(Bounds bounds) { }
+        public Vector3 min => default;
+        public Vector3 max => default;
     }
 
     public class Collider : Component { public bool enabled { get; set; } public bool isTrigger { get; set; } public PhysicsMaterial sharedMaterial { get; set; } }

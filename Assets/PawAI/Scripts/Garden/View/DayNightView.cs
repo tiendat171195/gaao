@@ -70,6 +70,9 @@ namespace PawAI.Garden.View
             }
         }
 
+        /// <summary>Đèn mặt trời của vườn (vệt nắng, bóng mây đọc hướng nắng).</summary>
+        public Light Sun => _sun;
+
         /// <summary>0 = ngày, 1 = đêm hẳn (giá trị đang hiển thị, đã chuyển mượt). Đèn lồng trang trí đọc giá trị này.</summary>
         public float Night => _paused || _shown == null ? 0f : _shown.Night;
 

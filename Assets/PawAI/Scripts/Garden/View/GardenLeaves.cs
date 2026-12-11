@@ -1,0 +1,170 @@
+using System.Collections.Generic;
+using PawAI.Garden.Scenery;
+using UnityEngine;
+using NVec2 = System.Numerics.Vector2;
+using NVec3 = System.Numerics.Vector3;
+
+namespace PawAI.Garden.View
+{
+    /// <summary>
+    /// Lá rơi theo gió (thấy rõ gió thổi): lá xanh / vàng từ tán cây gần bé, cánh anh đào hồng; rơi chậm, lắc lư, lộn vòng, bị gió thổi dạt,
+    /// chạm cỏ nằm lại rồi mờ đi, rơi xuống hồ / suối thì nổi trôi theo gió + dòng chảy, dập dềnh theo sóng. Gió giật thì lá rơi nhiều hơn.
+    /// Vật lý = <see cref="LeafPhysics"/> (C# thuần, có test); cả vườn 1 lô vẽ.
+    /// </summary>
+    public sealed class GardenLeaves : MonoBehaviour
+    {
+        private const float Size = 0.075f;
+
+        private DriftLeaf[] _leaves;
+        private Color[] _color;
+        private GardenScenery _scenery;
+        private QuadBatch _mesh;
+        private float _spawn;
+        private int _seed;
+
+        public static GardenLeaves Create(Transform parent, GardenScenery scenery, int max)
+        {
+            var go = new GameObject("Leaves");
+            go.transform.SetParent(parent, false);
+            var l = go.AddComponent<GardenLeaves>();
+            l.Init(scenery, max);
+            return l;
+        }
+
+        private void Init(GardenScenery scenery, int max)
+        {
+            _scenery = scenery;
+            _leaves = new DriftLeaf[Mathf.Max(1, max)];
+            _color = new Color[_leaves.Length];
+            for (int i = 0; i < _leaves.Length; i++) _leaves[i].State = DriftLeaf.Mode.Dead;
+            Material mat = AtmosphereTex.Card("Garden_Leaves", AtmosphereTex.Leaf, 0.4f);
+            if (mat != null) _mesh = QuadBatch.Create(transform, "LeafMesh", mat, _leaves.Length);
+        }
+
+        /// <param name="perSecond">Số lá rơi mỗi giây (cả vùng quanh camera).</param>
+        public void Step(float dt, float perSecond, float wind, float gust)
+        {
+            if (_mesh == null || dt <= 0f) return;
+            GardenTerrain terrain = _scenery.Terrain;
+            Vector3 wd = _scenery.WindDirection;
+            // gió thổi lá (m/giây): gió giật thổi mạnh hơn theo từng đợt
+            float gustNow = 1f + gust * Mathf.Max(0f, Mathf.Sin(Time.time * 0.9f)) * 1.5f;
+            var w = new NVec3(wd.x, 0f, wd.z) * (0.25f + wind * 1.6f) * gustNow;
+            _spawn += dt * perSecond * gustNow;
+            while (_spawn >= 1f)
+            {
+                _spawn -= 1f;
+                Spawn();
+            }
+            float t = Time.time;
+            _mesh.Begin();
+            Camera cam = Camera.main;
+            for (int i = 0; i < _leaves.Length; i++)
+            {
+                ref DriftLeaf l = ref _leaves[i];
+                if (l.State == DriftLeaf.Mode.Dead) continue;
+                var p = new NVec2(l.Pos.X, l.Pos.Z);
+                float ground = terrain != null ? terrain.HeightAt(p) : 0f;
+                float? water = null;
+                NVec3 flow = NVec3.Zero;
+                if (terrain != null && terrain.WaterSurface(p, out float surface))
+                {
+                    water = surface;
+                    if (terrain.InStream(p, out _)) flow = StreamFlow(terrain, p) * 0.45f;
+                }
+                LeafPhysics.Step(ref l, dt, w, ground, water, flow, t);
+                if (l.State == DriftLeaf.Mode.Dead) continue;
+                Draw(ref l, _color[i], cam);
+            }
+            _mesh.End();
+            _mesh.Visible = _mesh.Count > 0;
+        }
+
+        /// <summary>Hướng nước chảy ở chỗ p (theo đoạn suối gần nhất; suối chảy theo thứ tự điểm).</summary>
+        private static NVec3 StreamFlow(GardenTerrain terrain, NVec2 p)
+        {
+            List<NVec2> s = terrain.Stream;
+            if (s == null || s.Count < 2) return NVec3.Zero;
+            float best = float.MaxValue;
+            NVec2 dir = NVec2.Zero;
+            for (int i = 0; i + 1 < s.Count; i++)
+            {
+                NVec2 a = s[i], b = s[i + 1], ab = b - a;
+                float len2 = ab.LengthSquared();
+                if (len2 < 1e-6f) continue;
+                float k = Mathf.Clamp01(NVec2.Dot(p - a, ab) / len2);
+                float d = NVec2.DistanceSquared(p, a + ab * k);
+                if (d >= best) continue;
+                best = d;
+                dir = NVec2.Normalize(ab);
+            }
+            return new NVec3(dir.X, 0f, dir.Y);
+        }
+
+        private void Spawn()
+        {
+            IReadOnlyList<TreeSpot> trees = _scenery.Trees;
+            if (trees.Count == 0) return;
+            int slot = -1;
+            for (int i = 0; i < _leaves.Length; i++)
+                if (_leaves[i].State == DriftLeaf.Mode.Dead) { slot = i; break; }
+            if (slot < 0) return;
+            // cây gần camera trước (lá rơi chỗ người chơi đang nhìn)
+            Camera cam = Camera.main;
+            Vector3 focus = cam != null ? cam.transform.position + cam.transform.forward * 12f : Vector3.zero;
+            TreeSpot tree = null;
+            float bestD = float.MaxValue;
+            for (int tries = 0; tries < 6; tries++)
+            {
+                TreeSpot c = trees[Random.Range(0, trees.Count)];
+                if (c.Kind == TreeKind.Pine) continue;
+                float d = (c.Base.X - focus.x) * (c.Base.X - focus.x) + (c.Base.Z - focus.z) * (c.Base.Z - focus.z);
+                if (d < bestD) { bestD = d; tree = c; }
+            }
+            if (tree == null || bestD > 22f * 22f) return;
+            Vector2 r = Random.insideUnitCircle * tree.CanopyRadius * 0.85f;
+            _seed++;
+            _leaves[slot] = new DriftLeaf
+            {
+                Pos = tree.CanopyCenter + new NVec3(r.x, Random.Range(-0.3f, 0.2f) * tree.CanopyRadius, r.y),
+                Vel = NVec3.Zero,
+                Tumble = Random.Range(0f, 360f),
+                TumbleSpeed = Random.Range(120f, 320f) * (Random.value < 0.5f ? -1f : 1f),
+                Yaw = Random.Range(0f, 360f),
+                Life = Random.Range(18f, 26f),
+                State = DriftLeaf.Mode.Falling,
+                Seed = _seed,
+            };
+            _color[slot] = LeafColor(tree.Kind);
+        }
+
+        private static Color LeafColor(TreeKind kind)
+        {
+            float v = Random.value;
+            switch (kind)
+            {
+                case TreeKind.Cherry: return Color.Lerp(new Color(1f, 0.78f, 0.86f), new Color(0.98f, 0.9f, 0.93f), v);   // cánh hoa anh đào
+                case TreeKind.Birch: return v < 0.5f ? new Color(0.95f, 0.82f, 0.3f) : new Color(0.62f, 0.78f, 0.32f);
+                case TreeKind.Willow: return Color.Lerp(new Color(0.6f, 0.78f, 0.38f), new Color(0.82f, 0.84f, 0.42f), v);
+                default:
+                    if (v < 0.22f) return new Color(0.92f, 0.66f, 0.24f);   // lá vàng úa
+                    if (v < 0.3f) return new Color(0.82f, 0.42f, 0.2f);     // lá đỏ cam
+                    return Color.Lerp(new Color(0.36f, 0.6f, 0.22f), new Color(0.55f, 0.72f, 0.3f), Random.value);
+            }
+        }
+
+        private void Draw(ref DriftLeaf l, Color color, Camera cam)
+        {
+            float fade = LeafPhysics.Fade(l);
+            if (fade <= 0.02f) return;
+            float s = Size * (0.7f + 0.3f * fade) * (0.8f + 0.4f * Mathf.Repeat(l.Seed * 0.618f, 1f));
+            Quaternion rot = Quaternion.Euler(0f, l.Yaw, 0f) * Quaternion.Euler(l.Tumble * 0.35f, 0f, l.Tumble);
+            var c = new Vector3(l.Pos.X, l.Pos.Y, l.Pos.Z);
+            Vector3 ax = rot * new Vector3(s * 0.5f, 0f, 0f), az = rot * new Vector3(0f, 0f, s);
+            Vector3 n = rot * Vector3.up;
+            var col = new Color(color.r, color.g, color.b, 0f);
+            // mép dưới ảnh = cuống lá
+            _mesh.Add(c - ax - az * 0.5f, c + ax - az * 0.5f, c + ax + az * 0.5f, c - ax + az * 0.5f, new Rect(0f, 0f, 1f, 1f), col, n);
+        }
+    }
+}

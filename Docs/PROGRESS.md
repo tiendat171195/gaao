@@ -641,6 +641,15 @@
 - Code: `Pet/Motion/PetEmote.cs` (cử chỉ + `BodyMood`), `CreatureMotion` / `QuadMotion` (diễn cử chỉ), `Pet/View/EmoteMotion.cs` + `Gen1PetAvatar` (model Gen 1), `Garden/PetNeedSignals.cs` (luật báo nhu cầu, C# thuần), `Pet/View/PetNeedFx.cs` (bong bóng, nước mắt, mùi, dấu chân, vụn), `Garden/View/PetController.Needs.cs`, `ToyViews.cs` (vờn bóng), `HabitService` + `GardenHabits` (4 trò mới), `SoundSynth` (Rumble, Sigh, Scratch). Ảnh xem trước: `--motion <thư mục> needs`.
 - Test: 722 test logic qua; compile check Editor / Android + thông báo / Android + AI / iOS + AI / bản phát hành + NetStandard qua.
 - Chưa chạy thử trong Unity thật: nhịp khều bóng (khoảng cách 0,42 m sau bóng, lực 1,2–2,3 m/s) và độ to bong bóng cần chỉnh khi thấy trên điện thoại.
+### Phase 24 — Vườn sống động (nhánh claude/garden-living)
+- Gió theo thời tiết (nắng nhẹ, mưa mạnh, đêm lặng) + cơn gió chạy qua vườn; lá rung lăn tăn; **model AI có texture cũng lay gió** (shader `PawAI/Model`, trọng số gió nướng vào UV3, `GardenModelPostprocessor` bật Read/Write).
+- Mây trôi + bóng mây chạy trên mặt đất; tia nắng xuyên tán cây lúc sáng sớm / chiều + hạt bụi trong nắng; mưa làm đất / đá / gỗ ướt bóng, sương dày hơn, mặt hồ gợn giọt mưa, mặt hồ phản chiếu mây.
+- 4 loài bướm (cánh vẽ bằng code) bay vỗ cánh, đậu hoa, bé tới gần thì bay đi, mưa / đêm thì bay mất; lá rơi từ tán, nổi trên hồ, trôi theo suối.
+- Bé bơi: sóng mũi chữ V, vệt sóng sau lưng trên mặt nước (3 vòng), vòng sóng quanh thân, giọt nước khi quạt chân, bọt khi nhảy xuống.
+- Code: `Garden/Scenery/Wind.cs`, `Atmosphere.cs`, `AtmosphereTextures.cs` (C# thuần, 19 test); `Garden/View/GardenAtmosphere.cs`, `GardenButterflies.cs`, `GardenLeaves.cs`, `GardenSwimFx.cs`, `SceneryModelWind.cs`; shader `PawAIModel`, `PawAISunShaft`, sửa `PawAIScenery.hlsl` / `PawAIFoliage` / `PawAIWater`. Máy yếu (quality 0 hoặc RAM < 2,5 GB): bớt bướm, lá, tia nắng.
+- Danh sách 11 model vườn còn cần gen + prompt + thông số Hunyuan: `Docs/GARDEN_MODELS_TODO.md`. Ảnh: `preview_butterflies_clouds.png` (gửi qua chat).
+- Test: 717 test logic qua; compile check Editor / Android + thông báo / Android + AI / iOS + AI / bản phát hành + NetStandard qua, 0 cảnh báo. Soát API 770 mục, không có vấn đề mới (chỉ phần URP Volume như trước).
+- Chưa chạy thử trong Unity thật: mọi shader + hiệu ứng ở trên.
 
 ## Quyết định đã chốt
 

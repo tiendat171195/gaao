@@ -302,6 +302,7 @@ namespace PawAI.Garden.View
             Cache.Clear();
             ReportList.Clear();
             PawAI.Core.Unity.PropModels.ClearCache();
+            SceneryModelWind.ClearCache();
         }
 
         /// <summary>Bắt đầu 1 lần dựng vườn: xóa bảng soát cũ.</summary>
@@ -342,6 +343,7 @@ namespace PawAI.Garden.View
                 fit.localPosition = new Vector3(o.X, o.Y, o.Z);
                 fit.localScale = new Vector3(rep.Check.ScaleX, 1f, 1f);
             }
+            SceneryModelWind.Apply(slot, prefab.name, go, holder);   // model AI có ảnh riêng: lay theo gió, bóng mây, ướt mưa
             return go;
         }
 
@@ -361,7 +363,7 @@ namespace PawAI.Garden.View
         /// <summary>
         /// Vật liệu tên PawAI_Solid / PawAI_Foliage / PawAI_Grass / PawAI_Glow (khuôn FBX ở Tools/Blender/garden_templates, hoặc model
         /// bạn sửa từ khuôn) → vật liệu dùng chung của vườn: màu đỉnh, ảnh lá, lay theo gió, vân chi tiết, đèn sáng ban đêm giống hệt bản code.
-        /// Vật liệu tên khác (model AI có ảnh riêng) giữ nguyên.
+        /// Vật liệu tên khác (model AI có ảnh riêng) đổi sang PawAI/Model ở <see cref="SceneryModelWind"/> (lay theo gió, bóng mây, ướt mưa).
         /// </summary>
         private static void UseGameMaterials(GameObject go)
         {
