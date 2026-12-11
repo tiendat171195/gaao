@@ -18,6 +18,9 @@ namespace PawAI.Core
 
         /// <summary>Sổ tay: mỗi loại quái đã nhận thưởng tới mốc thứ mấy (0 = chưa mốc nào).</summary>
         public List<int> BookLevel = new List<int>();
+
+        /// <summary>Kiểu bản đồ lúc ghi sao (Phase 24): 0 = 5 vùng × 5 màn cũ, 1 = 3 chương × 6 màn. AdventureService tự đổi chỗ sao khi cũ hơn.</summary>
+        public int Layout;
     }
 
     /// <summary>Vừa đi săn xong: hạ được `Count` quái (nhiệm vụ ngày "hạ N quái rừng" nghe sự kiện này).</summary>

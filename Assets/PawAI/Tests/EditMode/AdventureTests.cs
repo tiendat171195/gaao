@@ -50,15 +50,37 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void Map_FiveRegions_FiveStagesEach_BossLast_StageFollowsEvolution()
+        public void OldSave_FiveByFive_StarsMoveToNewChapters()
         {
-            Assert.AreEqual(5, _adv.Regions.Count);
-            Assert.AreEqual(25, _adv.Stages.Count);
-            Assert.AreEqual(75, _adv.MaxStars);
-            for (int r = 0; r < 5; r++)
+            AdventureData d = _pets.Adventure;
+            d.Layout = 0;
+            d.Stars.Clear();
+            for (int i = 0; i < 25; i++) d.Stars.Add(i < 10 ? 3 : i < 15 ? 1 : 0);   // vùng 1–2 đủ 3 sao, vùng 3 1 sao
+            Assert.AreEqual(3, _adv.StarsOf(0), "màn 1-1 giữ nguyên");
+            Assert.AreEqual(3, _adv.StarsOf(3), "màn 1-4 giữ nguyên");
+            Assert.AreEqual(0, _adv.StarsOf(4), "màn 1-5 mới (giữ tổ) chơi bù");
+            Assert.AreEqual(3, _adv.StarsOf(5), "trùm cũ 1-5 → trùm mới 1-6");
+            Assert.AreEqual(3, _adv.StarsOf(11), "trùm cũ 2-5 → trùm mới 2-6");
+            Assert.AreEqual(1, _adv.StarsOf(12));
+            Assert.AreEqual(1, _adv.StarsOf(17), "trùm cũ 3-5 → 3-6");
+            Assert.AreEqual(AdventureService.MapLayout, d.Layout);
+            Assert.IsTrue(_adv.IsRegionUnlocked(2), "đã thắng trùm 2 thì chương 3 vẫn mở");
+            int again = _adv.TotalStars;
+            Assert.AreEqual(again, _adv.TotalStars, "đổi chỗ sao chỉ chạy 1 lần");
+        }
+
+        [Test]
+        public void Map_ThreeChapters_SixStagesEach_BossLast_StageFollowsEvolution()
+        {
+            Assert.AreEqual(3, _adv.Regions.Count, "Phase 1: 3 chương");
+            Assert.AreEqual(18, _adv.Stages.Count);
+            Assert.AreEqual(54, _adv.MaxStars);
+            EvolutionStage[] first = { EvolutionStage.Baby, EvolutionStage.Teen, EvolutionStage.Adult };
+            for (int r = 0; r < 3; r++)
             {
                 AdventureRegion region = _adv.Regions[r];
-                Assert.AreEqual((EvolutionStage)r, region.Stage, "vùng " + (r + 1) + " theo giai đoạn tiến hóa");
+                Assert.AreEqual(6, region.StageCount);
+                Assert.AreEqual(first[r], region.Stage, "chương " + (r + 1) + " theo giai đoạn tiến hóa");
                 for (int n = 0; n < region.StageCount; n++)
                 {
                     AdventureStage s = _adv.Stages[region.FirstStage + n];
@@ -68,11 +90,16 @@ namespace PawAI.Tests
                 }
             }
             Assert.AreEqual("1-1", _adv.Stages[0].Code);
-            Assert.AreEqual("5-5", _adv.Stages[24].Code);
-            Assert.Greater(_adv.CreatureStats(4).Power, _adv.CreatureStats(0).Power, "trùm mạnh hơn màn đầu");
-            Assert.Greater(_adv.CreatureStats(5).Power, _adv.CreatureStats(0).Power, "vùng sau mạnh hơn vùng trước");
-            CollectionAssert.Contains(_adv.PlanFor(4).Kinds, MonsterKind.KingSlime, "màn cuối vùng 1 có trùm Vua Chất Nhờn");
-            Assert.AreEqual(MonsterBook.Get(MonsterKind.KingSlime).Name, _adv.Stages[4].Creature, "màn trùm mang tên trùm");
+            Assert.AreEqual("3-6", _adv.Stages[17].Code);
+            Assert.AreEqual(EvolutionStage.Baby, _adv.Stages[2].Stage, "chương 1: màn 1–3 cho Baby");
+            Assert.AreEqual(EvolutionStage.Child, _adv.Stages[3].Stage, "chương 1: màn 4–6 cho Child");
+            Assert.Greater(_adv.CreatureStats(5).Power, _adv.CreatureStats(0).Power, "trùm mạnh hơn màn đầu");
+            Assert.Greater(_adv.CreatureStats(11).Power, _adv.CreatureStats(5).Power, "trùm chương sau mạnh hơn trùm chương trước");
+            Assert.Greater(_adv.CreatureStats(6).Power, _adv.CreatureStats(0).Power, "màn đầu chương sau mạnh hơn màn đầu chương trước");
+            CollectionAssert.Contains(_adv.PlanFor(5).Kinds, MonsterKind.KingSlime, "màn cuối chương 1 có trùm Vua Chất Nhờn");
+            Assert.AreEqual(MonsterBook.Get(MonsterKind.KingSlime).Name, _adv.Stages[5].Creature, "màn trùm mang tên trùm");
+            HuntGoal[] goals = { HuntGoal.Clear, HuntGoal.Clear, HuntGoal.Collect, HuntGoal.Elite, HuntGoal.Protect, HuntGoal.Boss };
+            for (int n = 0; n < 6; n++) Assert.AreEqual(goals[n], _adv.PlanFor(6 + n).Goal, "mục tiêu màn " + (n + 1));
         }
 
         [Test]
@@ -85,12 +112,12 @@ namespace PawAI.Tests
             StringAssert.Contains("chưa mở", why);
             _adv.Complete(0, false, 0f);
             Assert.IsFalse(_adv.IsUnlocked(1), "thua thì chưa mở màn sau");
-            for (int i = 0; i < 4; i++) Assert.AreEqual(-1, _adv.Complete(i, true, 0.2f).UnlockedRegion);
-            AdventureResult boss = _adv.Complete(4, true, 0.2f);
-            Assert.AreEqual(1, boss.UnlockedRegion, "thắng trùm lần đầu: mở vùng 2");
+            for (int i = 0; i < 5; i++) Assert.AreEqual(-1, _adv.Complete(i, true, 0.2f).UnlockedRegion);
+            AdventureResult boss = _adv.Complete(5, true, 0.2f);
+            Assert.AreEqual(1, boss.UnlockedRegion, "thắng trùm lần đầu: mở chương 2");
             Assert.IsTrue(_adv.IsRegionUnlocked(1));
-            Assert.AreEqual(5, _adv.NextStage, "màn nên đánh tiếp = màn đầu vùng 2");
-            Assert.AreEqual(-1, _adv.Complete(4, true, 0.9f).UnlockedRegion, "thắng lại trùm không báo mở vùng nữa");
+            Assert.AreEqual(6, _adv.NextStage, "màn nên đánh tiếp = màn đầu chương 2");
+            Assert.AreEqual(-1, _adv.Complete(5, true, 0.9f).UnlockedRegion, "thắng lại trùm không báo mở vùng nữa");
         }
 
         [Test]
@@ -124,7 +151,7 @@ namespace PawAI.Tests
             Assert.AreEqual(Math.Max(1, (int)Math.Round(s.Coins * 0.2f)), again.Coins, "thắng lại: ít Coin hơn");
             Assert.AreEqual(first.Coins + better.Coins + again.Coins, _wallet.Coins, "Coin vào ví");
             Assert.AreEqual(0, _adv.Complete(1, false, 0f).Coins, "thua: không có Coin");
-            AdventureStage boss = _adv.Stages[4], before = _adv.Stages[3];
+            AdventureStage boss = _adv.Stages[5], before = _adv.Stages[4];
             Assert.Greater(boss.Coins, before.Coins * 1.8f, "trùm thưởng gấp đôi");
         }
 
@@ -133,8 +160,8 @@ namespace PawAI.Tests
         {
             Assert.AreEqual(EvolutionStage.Baby, _evo.Stage);
             Assert.AreEqual(AdventureDifficulty.Easy, _adv.DifficultyOf(0), "bé mới nở vs màn 1-1");
-            Assert.GreaterOrEqual((int)_adv.DifficultyOf(4), (int)AdventureDifficulty.Fair, "trùm vùng 1 khó hơn");
-            Assert.AreEqual(AdventureDifficulty.VeryHard, _adv.DifficultyOf(24), "Baby vs trùm cuối");
+            Assert.GreaterOrEqual((int)_adv.DifficultyOf(5), (int)AdventureDifficulty.Fair, "trùm chương 1 khó hơn");
+            Assert.AreEqual(AdventureDifficulty.VeryHard, _adv.DifficultyOf(17), "Baby vs trùm cuối");
         }
 
         [Test]
@@ -166,11 +193,11 @@ namespace PawAI.Tests
                     Assert.AreEqual(p.Waves[w].Spawns[i].Kind, again.Waves[w].Spawns[i].Kind, "cùng màn = cùng đợt quái");
                     Assert.AreEqual(p.Waves[w].Spawns[i].Side, again.Waves[w].Spawns[i].Side);
                 }
-            HuntPlan boss = _adv.PlanFor(9);   // trùm vùng 2
+            HuntPlan boss = _adv.PlanFor(11);   // trùm chương 2
             Assert.IsTrue(boss.Boss);
             Assert.AreEqual(2, boss.Waves.Count, "màn trùm: 1 đợt quái + đợt trùm");
             Assert.AreEqual(MonsterKind.MushroomKing, boss.Waves[1].Spawns[0].Kind);
-            Assert.Greater(_adv.PlanFor(24).RefHp, _adv.PlanFor(0).RefHp, "vùng cuối quái trâu hơn hẳn");
+            Assert.Greater(_adv.PlanFor(17).RefHp, _adv.PlanFor(0).RefHp, "chương cuối quái trâu hơn hẳn");
         }
 
         [Test]

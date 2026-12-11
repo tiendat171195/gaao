@@ -446,6 +446,35 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     - nhỏ hơn 1 giai đoạn: trùm gần như không qua;
     - lớn hơn 1 giai đoạn: mọi màn thắng gần 100%.
     - Mỗi lần săn khoảng 25–100 giây.
+- **G21c · Săn quái vui hơn (Phase 24, `HuntSpecies` + `HuntSimulation` + `HuntBot`, hình ở `HuntScene` / `HuntFx` + `HuntFxMoves` / `HuntHud`).** Bạn góp ý: "Phần pve làm gameplay thú vị lên, hiệu ứng skill theo từng loại và hệ luôn". Bản phát hành đầu chỉ có Mèo nhưng mọi đòn đọc từ dữ liệu loài, loài khác tự có đòn riêng.
+  - Bản đồ 3 chương × 6 màn (chương 1 bé Baby → Child, chương 2 Teen, chương 3 Adult). Mỗi màn 1 mục tiêu để không lặp lại:
+
+    | Màn | Mục tiêu | Thua khi |
+    |---|---|---|
+    | 1, 2 | Hạ hết quái | bé hết máu |
+    | 3 | Hái quả sáng (quả mọc dần trên bãi, quái vẫn đánh) | bé hết máu |
+    | 4 | Hạ quái đầu đàn (to hơn, máu dày, có thế đứng) | bé hết máu |
+    | 5 | Giữ tổ chim giữa bãi (quái đỏ đi phá tổ) | tổ vỡ hoặc bé hết máu |
+    | 6 | Hạ trùm chương | bé hết máu |
+
+    Save cũ 5 vùng × 5 màn: sao chuyển sang bản đồ mới theo chương, không tăng phiên bản save (`AdventureData.Layout`).
+  - **Đòn theo loài:** đòn cận chiến lấy tên + dáng đòn nhanh của loài (Mèo: Cào, 3 vệt móng), nút **Vồ** lấy đòn mạnh của loài (Mèo: Vồ, nhảy đè ghim quái 0,7 giây). Vồ mở từ Baby, tầm 3,6 m, bay qua không bị trúng đòn, quái đang hở ăn ×1,8. Dáng Vồ các loài: cào mạnh (chảy máu), vồ đè (choáng), húc văng cả đám, quét đuôi tròn, giậm đất (choáng nửa giây), bổ móng từ trên (tầm +1 m, dễ chí mạng), đập cánh (đẩy lùi), quấn siết (choáng + độc).
+  - **Khắc hệ:** đòn hệ trúng quái sợ hệ ×1,35, quái kháng hệ ×0,7 (cắn / vồ không theo hệ). Chữ bay "Khắc hệ!" / "Kháng".
+
+    | Quái | Sợ | Kháng |
+    |---|---|---|
+    | Chất Nhờn, Vua Chất Nhờn | Lửa | Nước |
+    | Dơi Rừng | Ánh Sáng | Bóng Tối |
+    | Nấm Độc, Chúa Nấm, Người Đá Pha Lê | Bóng Tối | Ánh Sáng |
+    | Heo Rừng, Đá Rêu, Heo Lửa Đầu Đàn | Nước | Lửa |
+    | Người Đá Sương | Thép | Nước |
+
+  - **Chuỗi đòn:** trúng liên tục thì +1% sát thương mỗi nhát (tối đa +25%), bị trúng là mất chuỗi. HUD hiện "xN" từ 3 nhát, 10 nhát có vòng lửa màu hệ dưới chân, 20 nhát màu nộ. Chuỗi dài nhất ≥ 20 thì thêm điểm Sức mạnh khi lớn.
+  - **Né đẹp → Phản đòn:** né sát vùng đỏ thì chậm cảnh một nhịp, trong 1,6 giây đòn kế chắc chí mạng ×1,3 ("PHẢN ĐÒN!"), có vầng xanh quanh bé.
+  - **Trùm 2 giai đoạn:** còn 66% máu thì gầm (không bị đánh một lúc), gọi quái và mở đòn riêng: Vua Chất Nhờn nhảy đè (bóng đổ to dần), Chúa Nấm / Người Đá Sương mưa đòn (4–6 vòng đỏ rơi). Còn 33% thì nổi giận như cũ. Trùm và quái đầu đàn có **thế đứng** (thanh vàng dưới máu): đầy thì bị phá thế 3 giây, ăn ×1,5. Khắc hệ, phản đòn, vồ làm đầy nhanh hơn.
+  - **Hiệu ứng theo loài và hệ** (`HuntFxMoves`, tất cả vẽ bằng 1 lưới GlowFx, không tạo vật thể mỗi đòn): mỗi dáng đòn 1 kiểu vệt (3 vệt móng, chữ X, sóng húc, vệt cung đuôi, đá văng, tia bổ từ trên, lông vũ, vòng xoắn), nhuộm màu hệ của bé (Baby chưa có hệ: trắng kem) + hạt riêng của hệ: Lửa tàn bay lên, Nước giọt rơi, Ánh Sáng sao, Thép tia lửa kim loại, Bóng Tối khói tím. Độc bọt xanh, chảy máu nhỏ giọt đỏ, băng bông tuyết. Vồ có vệt bay + vòng đáp xuống + rung màn hình nhẹ + khựng hình. Dấu vàng xoay dưới quái đang hở khi nút Vồ sẵn sàng, mũi đỏ trên quái đi phá tổ.
+  - HUD: 4 nút (Chiêu, Thủ, Tuyệt chiêu, Vồ to nhất cạnh ngón cái, sáng lên khi có quái hở trong tầm), viên mục tiêu góc trên ("Hái quả 3/8", thanh máu tổ), thanh máu + thế đứng trùm. Hướng dẫn săn thêm 4 dòng (Vồ, né sát, 3 nút chiêu, mục tiêu màn).
+  - Cân bằng đo bằng bot (`Tools/HuntBalance -- 30 0`, Mèo hệ Lửa, tay nghề vụng / khá / giỏi): màn 1–5 chương 1 thắng gần 100%; trùm chương 1 thắng 46 / 93 / 96%, chương 2 60 / 96 / 96%, chương 3 73 / 90 / 100%. Bé nhỏ hơn 1 giai đoạn: trùm không qua. Hệ Nước gặp Vua Chất Nhờn (kháng Nước) khó hơn: 30 / 60 / 85%.
 - **G22 · Camera vườn (Phase 9.1, `CameraOrbit` + `CameraOrbitConfig`; bạn góp ý "cho điều chỉnh camera, zoom, xoay đổi góc"):**
   - 2 ngón chụm / mở = zoom (gần 6,5 m → xa 20 m). Xoay 2 ngón = xoay vườn 360°. 2 ngón cùng kéo lên / xuống = đổi góc nghiêng (30° → 75°).
   - Có ngưỡng chống rung tay: khoảng cách 2 ngón đổi 6%, xoay 10°, kéo 3,5% chiều cao màn hình mới tính. Kéo dọc thì chỉ đổi góc, không zoom / xoay nhầm.

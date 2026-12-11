@@ -11,6 +11,8 @@ namespace PawAI.Battle.View
     /// (huy hiệu hệ của bé, tên, máu có vệt hụt, đợt quái), nút Bỏ cuộc, thanh máu trùm. Cần điều khiển hiện ở chỗ ngón tay chạm.
     /// 3 nút chiêu tròn ở góc phải dưới (chiêu hệ / thủ hệ / Tuyệt chiêu): vòng tối quét dần = đang hồi chiêu, chưa mở thì xám + ổ khóa
     /// + "mở khi lên …", nút Tuyệt chiêu có vòng Nộ quanh nút + nhấp nháy khi đầy. Chữ lớn / gợi ý giữa màn, thẻ kết quả tới 3 nút.
+    /// Phase 24: nút Vồ to nhất ở góc dưới (đòn nặng riêng của loài, tỏa vàng khi có quái đang hở), số chuỗi đòn bên phải,
+    /// dòng mục tiêu màn dưới thẻ trên cùng (hái quả x/N, máu tổ chim...), thanh thế đứng dưới máu trùm / quái đầu đàn.
     /// Chỉ hiển thị, không có luật.
     /// </summary>
     public sealed class HuntHud : MonoBehaviour
@@ -18,6 +20,8 @@ namespace PawAI.Battle.View
         private static readonly Color RageColor = Prim.Hex("#FF9F43");
         private static readonly Color MyHp = Prim.Hex("#5BE08F");
         private static readonly Color BossHp = Prim.Hex("#FF6B6B");
+        private static readonly Color PoiseColor = Prim.Hex("#FFD36B");
+        private static readonly Color WardColor = Prim.Hex("#8FD3FF");
 
         private sealed class SkillButton
         {
@@ -25,7 +29,7 @@ namespace PawAI.Battle.View
             public RectTransform Root;
             public Image Icon, Cooldown;
             public Text Name, Lock;
-            public Image RageFill, RageGlow;
+            public Image RageFill, RageGlow, OpenGlow;
             public UiStyle Style;
             public UiIcon Glyph, Shown;
             public bool Locked = true, Ready, Styled;
@@ -34,28 +38,32 @@ namespace PawAI.Battle.View
 
         private Canvas _canvas;
         private RectTransform _safe, _quit, _bossRoot;
-        private UiBar _hp, _boss;
-        private Text _wave, _bossName, _hint, _big;
+        private UiBar _hp, _boss, _poise, _goalBar;
+        private Text _wave, _bossName, _hint, _big, _combo, _goal;
+        private Image _goalBox;
+        private RectTransform _comboRoot;
+        private float _comboPop, _comboFade, _poiseFlash;
+        private bool _open;
         private Image _hintBox, _el, _elIcon;
         private BattleUi.Stick _stick;
-        private readonly SkillButton[] _buttons = new SkillButton[3];
+        private readonly SkillButton[] _buttons = new SkillButton[4];
         private GameObject _result;
         private float _hintT, _bigT;
         private bool _rageFull;
 
         public bool ResultShown => _result != null;
 
-        /// <summary>onSkill / onDefend / onUltimate: bấm 3 nút chiêu.</summary>
-        public static HuntHud Create(Transform parent, string petName, Action onQuit, Action onSkill, Action onDefend, Action onUltimate)
+        /// <summary>onSkill / onDefend / onUltimate / onPounce: bấm 4 nút chiêu.</summary>
+        public static HuntHud Create(Transform parent, string petName, Action onQuit, Action onSkill, Action onDefend, Action onUltimate, Action onPounce)
         {
             var go = new GameObject("HuntUI");
             go.transform.SetParent(parent, false);
             var hud = go.AddComponent<HuntHud>();
-            hud.Build(petName, onQuit, onSkill, onDefend, onUltimate);
+            hud.Build(petName, onQuit, onSkill, onDefend, onUltimate, onPounce);
             return hud;
         }
 
-        private void Build(string petName, Action onQuit, Action onSkill, Action onDefend, Action onUltimate)
+        private void Build(string petName, Action onQuit, Action onSkill, Action onDefend, Action onUltimate, Action onPounce)
         {
             _safe = Ui.Canvas("HuntCanvas", 40, out _canvas, transform);
             _stick = new BattleUi.Stick(_canvas);   // dưới mọi thứ khác
@@ -82,6 +90,21 @@ namespace PawAI.Battle.View
             Ui.Place(_quit, new Vector2(1f, 1f), new Vector2(-120f, -16f - 150f - 52f), new Vector2(200f, 70f));
             quit.onClick.AddListener(() => onQuit?.Invoke());
 
+            // ---- mục tiêu màn (dưới thẻ trên cùng, bên trái nút Bỏ cuộc)
+            _goalBox = BattleUi.Pill(_safe, new Vector2(0f, 1f), new Vector2(330f, -16f - 150f - 52f), new Vector2(620f, 70f), "Goal");
+            _goal = Ui.Fit(BattleUi.Outlined(_goalBox.rectTransform, "", 28, Color.white, TextAnchor.MiddleLeft, 2f), 18);
+            Ui.Stretch(_goal.rectTransform, 26f, 4f, 26f, 4f);
+            _goalBar = Ui.Bar(_goalBox.rectTransform, new Vector2(220f, 22f), WardColor, new Color(0f, 0f, 0f, 0.4f), true, "GoalBar");
+            Ui.Place((RectTransform)_goalBar.transform, new Vector2(1f, 0.5f), new Vector2(-136f, 0f), new Vector2(220f, 22f));
+            _goalBar.gameObject.SetActive(false);
+            _goalBox.gameObject.SetActive(false);
+
+            // ---- chuỗi đòn (giữa phải, ngang tầm mắt)
+            _comboRoot = Ui.Node(_safe, "Combo");
+            Ui.Place(_comboRoot, new Vector2(1f, 0.5f), new Vector2(-150f, 220f), new Vector2(260f, 140f));
+            _combo = Ui.Fit(BattleUi.Outlined(_comboRoot, "", 64, Prim.Hex("#FFE27A"), TextAnchor.MiddleCenter, 3f), 28);
+            Ui.Stretch(_combo.rectTransform);
+
             // ---- thanh máu trùm (dưới thẻ trên cùng)
             _bossRoot = Ui.Node(_safe, "Boss");
             Ui.Place(_bossRoot, new Vector2(0.5f, 1f), new Vector2(-60f, -320f), new Vector2(820f, 110f));
@@ -91,7 +114,9 @@ namespace PawAI.Battle.View
             Ui.Fit(_bossName, 20);
             Ui.Stretch(_bossName.rectTransform, 30f, 52f, 30f, 6f);
             _boss = Ui.Bar(_bossRoot, new Vector2(760f, 30f), BossHp, new Color(0f, 0f, 0f, 0.45f), true, "BossHp");
-            Ui.Place((RectTransform)_boss.transform, new Vector2(0.5f, 0f), new Vector2(0f, 32f), new Vector2(760f, 30f));
+            Ui.Place((RectTransform)_boss.transform, new Vector2(0.5f, 0f), new Vector2(0f, 38f), new Vector2(760f, 30f));
+            _poise = Ui.Bar(_bossRoot, new Vector2(760f, 12f), PoiseColor, new Color(0f, 0f, 0f, 0.4f), false, "Poise");   // thế đứng: đầy = phá thế
+            Ui.Place((RectTransform)_poise.transform, new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(760f, 12f));
             _bossRoot.gameObject.SetActive(false);
 
             // ---- giữa màn
@@ -103,10 +128,15 @@ namespace PawAI.Battle.View
             Ui.Stretch(_hint.rectTransform, 30f, 8f, 30f, 8f);
             _hintBox.gameObject.SetActive(false);
 
-            // ---- 3 nút chiêu xếp vòng cung ở góc phải dưới (dễ với ngón cái)
-            _buttons[0] = SkillBtn(new Vector2(-430f, 200f), 204f, UiIcon.Paw, UiStyle.Mint, onSkill);
-            _buttons[1] = SkillBtn(new Vector2(-172f, 262f), 204f, UiIcon.Shield, UiStyle.Teal, onDefend);
-            _buttons[2] = SkillBtn(new Vector2(-292f, 500f), 232f, UiIcon.Star, UiStyle.Gold, onUltimate);
+            // ---- 4 nút xếp quanh góc phải dưới (dễ với ngón cái): Vồ to nhất sát góc, chiêu hệ / thủ hệ / Tuyệt chiêu bao quanh
+            _buttons[0] = SkillBtn(new Vector2(-420f, 150f), 196f, UiIcon.Paw, UiStyle.Mint, onSkill);
+            _buttons[1] = SkillBtn(new Vector2(-150f, 430f), 196f, UiIcon.Shield, UiStyle.Teal, onDefend);
+            _buttons[2] = SkillBtn(new Vector2(-385f, 405f), 220f, UiIcon.Star, UiStyle.Gold, onUltimate);
+            _buttons[3] = SkillBtn(new Vector2(-160f, 180f), 236f, UiIcon.Paw, UiStyle.Coral, onPounce);
+            SkillButton po = _buttons[3];
+            po.OpenGlow = Ui.Img(po.Root, UiSprites.SoftGlow(), new Color(1f, 0.85f, 0.3f, 0f), "Open");
+            Ui.Stretch(po.OpenGlow.rectTransform, -60f, -60f, -60f, -60f);
+            po.OpenGlow.transform.SetAsFirstSibling();
             SkillButton ult = _buttons[2];
             Image track = Ui.Img(ult.Root, UiSprites.Ring(12), new Color(0f, 0f, 0f, 0.35f), "RageTrack");
             Ui.Stretch(track.rectTransform, -22f, -22f, -22f, -22f);
@@ -154,6 +184,40 @@ namespace PawAI.Battle.View
             return b;
         }
 
+        /// <summary>Có quái đang hở trong tầm vồ: nút Vồ tỏa vàng nhấp nháy.</summary>
+        public void SetOpen(bool open) => _open = open;
+
+        /// <summary>Chuỗi đòn hiện tại (dưới 3 thì ẩn); pop = vừa tăng.</summary>
+        public void SetCombo(int combo)
+        {
+            string want = combo >= 3 ? "x" + combo : "";
+            if (want == _combo.text) return;
+            if (combo >= 3)
+            {
+                _comboPop = combo % 10 == 0 ? 0.5f : 0.18f;
+                _comboFade = 1f;
+                _combo.color = combo >= 20 ? Prim.Hex("#FF8A5B") : combo >= 10 ? Prim.Hex("#FFC14D") : Prim.Hex("#FFE27A");
+                _combo.text = want;
+            }
+            else if (!string.IsNullOrEmpty(_combo.text)) _comboFade = Mathf.Min(_comboFade, 0.99f);   // hết chuỗi: mờ dần
+        }
+
+        /// <summary>Dòng mục tiêu màn; bar01 &lt; 0 = không có thanh (thanh = máu tổ chim ở màn giữ tổ).</summary>
+        public void SetGoal(string text, float bar01 = -1f)
+        {
+            bool on = !string.IsNullOrEmpty(text);
+            if (_goalBox.gameObject.activeSelf != on) _goalBox.gameObject.SetActive(on);
+            if (!on) return;
+            _goal.text = text;
+            bool bar = bar01 >= 0f;
+            if (_goalBar.gameObject.activeSelf != bar) _goalBar.gameObject.SetActive(bar);
+            if (bar)
+            {
+                _goalBar.Set(bar01);
+                _goal.rectTransform.offsetMax = new Vector2(-260f, _goal.rectTransform.offsetMax.y);
+            }
+        }
+
         /// <summary>Hệ của bé: huy hiệu trên cùng + màu / icon nút chiêu hệ (nút thủ hệ đổi màu nếu trùng).</summary>
         public void SetElement(BattleElement e)
         {
@@ -193,8 +257,13 @@ namespace PawAI.Battle.View
         public void SetWave(int wave, int count, bool boss) =>
             _wave.text = wave < 0 ? "Chuẩn bị..." : "Đợt " + (wave + 1) + "/" + count + (boss && wave == count - 1 ? " · TRÙM" : "");
 
-        public void SetBoss(string name, float hp01)
+        public void SetBoss(string name, float hp01, float poise01, bool staggered)
         {
+            if (_poise != null)
+            {
+                _poise.Set(staggered ? 1f : Mathf.Clamp01(poise01));
+                if (staggered) _poiseFlash = 0.3f;
+            }
             bool on = !string.IsNullOrEmpty(name);
             if (_bossRoot.gameObject.activeSelf != on)
             {
@@ -265,6 +334,20 @@ namespace PawAI.Battle.View
         {
             float dt = Time.unscaledDeltaTime;
             if (_hintT > 0f && (_hintT -= dt) <= 0f) _hintBox.gameObject.SetActive(false);
+            if (_comboPop > 0f) _comboPop = Mathf.Max(0f, _comboPop - dt);
+            _comboRoot.localScale = Vector3.one * (1f + _comboPop * 1.6f);
+            if (_comboFade < 1f)
+            {
+                _comboFade -= dt * 2.5f;
+                if (_comboFade <= 0f)
+                {
+                    _comboFade = 1f;
+                    _combo.text = "";
+                }
+            }
+            Color cc = _combo.color;
+            _combo.color = new Color(cc.r, cc.g, cc.b, _comboFade < 1f ? Mathf.Max(0f, _comboFade) : 1f);
+            if (_poiseFlash > 0f) _poiseFlash -= dt;
             if (_bigT > 0f && (_bigT -= dt) <= 0f) _big.text = "";
             _big.transform.localScale = Vector3.MoveTowards(_big.transform.localScale, Vector3.one, dt * 2f);
             float glow = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 9f);
@@ -275,6 +358,12 @@ namespace PawAI.Battle.View
                 b.Flash = Mathf.Max(0f, b.Flash - dt);
                 bool ultFull = i == 2 && _rageFull && !b.Locked;
                 b.Root.localScale = Vector3.one * (1f + 0.4f * b.Flash + (ultFull ? 0.04f * glow : 0f));
+                if (b.OpenGlow != null)   // nút Vồ: có quái hở trong tầm thì tỏa vàng
+                {
+                    bool on = _open && b.Ready && !b.Locked;
+                    b.OpenGlow.color = new Color(1f, 0.85f, 0.3f, on ? 0.55f * glow : 0f);
+                    if (on) b.Root.localScale = Vector3.one * (1f + 0.4f * b.Flash + 0.06f * glow);
+                }
                 if (i == 2 && b.RageGlow != null)
                 {
                     b.RageGlow.color = new Color(1f, 0.6f, 0.2f, ultFull ? 0.45f * glow : 0f);   // đầy Nộ: nút Tuyệt chiêu tỏa sáng nhấp nháy

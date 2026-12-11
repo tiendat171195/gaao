@@ -655,6 +655,11 @@
 - Code: `Pet/Brain/Recall.cs` (dữ liệu + luật thuần), `Garden/InstinctService.cs` (nghe sự kiện, phản xạ, chọn việc, hỏi LLM tâm trạng), `Garden/PetBrain.cs` (móc `Instinct` / `Sense`, đứng lại nhìn bạn), `Garden/BrainService.cs` (`MindKind.Ponder`, `Voice`, hồ sơ có nếp của bé), `Pet/Brain/LocalMind.cs` (lời nhắc Ponder, giọng nhật ký `MindPrompts.Voice`), `Garden/DiaryService.cs` (câu cảm xúc), `Garden/View/GardenInstinct.cs` (dáng lúc đứng lại), `App/GameBootstrap.cs` (nối).
 - Test: `InstinctTests` (16 test: nét riêng, khẩu vị, trí nhớ tạm thời phai, ra đón, bị đánh thức thì dỗi, vuốt quá tay, thói quen giờ ăn, thói quen nhạt dần, cảm giác học / phai, ký ức + nhật ký, không có LLM / LLM lỗi / LLM chọn, lưu + file cũ, lời nhắc). 714 test logic qua; compile check Editor / bản phát hành / Android + AI / iOS + AI + NetStandard qua.
 - Chưa chạy thử trong Unity. Nhánh song song (ẩn tính năng, cảm giác thú, vườn, PvE) có thể cũng thêm Phase 24 / G49: lúc gộp thì đánh số lại.
+### Phase 24 — Săn quái vui hơn + hiệu ứng đòn theo loài và hệ (nhánh claude/pve-fun)
+- 3 chương × 6 màn, mỗi màn 1 mục tiêu (hạ hết, hái quả, quái đầu đàn, giữ tổ, trùm); đòn cận chiến + nút Vồ theo loài; khắc hệ; chuỗi đòn; né đẹp → phản đòn; trùm 2 giai đoạn + thế đứng / phá thế; hiệu ứng đòn theo dáng đòn loài × màu hệ. Chi tiết + số cân bằng: GDD G21c.
+- Code: `Battle/HuntSpecies.cs` (mới), `Hunt.cs`, `HuntSkills.cs`, `HuntSimulation.cs`, `Adventure.cs` + `AdventureData.cs` (bản đồ mới, chuyển sao save cũ), `HuntSession.cs`, `HuntBot.cs`, `Tools/HuntBalance`; hình: `HuntScene.cs`, `HuntFx.cs` + `HuntFxMoves.cs` (mới), `HuntHud.cs`, `HunterView.cs`, `MonsterView.cs`, `BattleUi.cs`.
+- Test: 713 test logic (thêm 15: `HuntFunTests` + chuyển save) + 9 test máy chủ qua; compile check Editor / RELEASE_CHECK / Android + thông báo + AI / iOS + thông báo + AI + NetStandard qua, 0 lỗi.
+- Chưa chạy thử trong Unity thật: hiệu ứng đòn, tổ chim, cảm giác Vồ / khựng hình. Chưa có model quái (đang dùng khối tạm), hiệu ứng không phụ thuộc model.
 
 ## Quyết định đã chốt
 

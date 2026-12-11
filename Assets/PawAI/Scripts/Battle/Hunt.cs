@@ -12,8 +12,12 @@ namespace PawAI.Battle
         KingSlime = 5, MushroomKing = 6, StoneGolem = 7, BoarChief = 8, CrystalGolem = 9,
     }
 
-    /// <summary>Kiểu đòn của quái: cắn (vòng đỏ nhỏ trước mặt) / đập đất (vòng đỏ to quanh thân) / bắn từ xa (vệt đỏ) / lao húc (vệt đỏ rộng).</summary>
-    public enum MonsterMove { Melee = 0, Smash = 1, Ranged = 2, Charge = 3 }
+    /// <summary>
+    /// Kiểu đòn của quái: cắn (vòng đỏ nhỏ trước mặt) / đập đất (vòng đỏ to quanh thân) / bắn từ xa (vệt đỏ) / lao húc (vệt đỏ rộng).
+    /// Chiêu riêng của trùm (từ nửa máu thứ 2, Phase 24): nhảy đè (vòng đỏ ngay chỗ bé đứng, trùm nhảy tới đè) /
+    /// mưa đá - bào tử (nhiều vòng đỏ rải quanh bé, rơi cùng lúc).
+    /// </summary>
+    public enum MonsterMove { Melee = 0, Smash = 1, Ranged = 2, Charge = 3, Leap = 4, Rain = 5 }
 
     /// <summary>1 kiểu đòn của quái. Trước khi đánh quái "lấy đà" Windup giây, vẽ vùng đỏ dưới đất để người chơi kịp chạy ra.</summary>
     public sealed class MonsterAttackDef
@@ -39,6 +43,10 @@ namespace PawAI.Battle
 
         /// <summary>Lao húc: tốc độ lao (m/s). Lao xong quái bị choáng Recover giây (lúc đó đánh dễ).</summary>
         public float ChargeSpeed;
+
+        /// <summary>Mưa đá / bào tử: số vòng đỏ (1 vòng luôn ngay chỗ bé), rải trong bán kính Spread quanh bé.</summary>
+        public int Zones = 1;
+        public float Spread;
     }
 
     /// <summary>Thông số 1 loại quái. Máu / công / thủ = chỉ số thú chuẩn của giai đoạn vùng × hệ số ở đây.</summary>
@@ -68,6 +76,12 @@ namespace PawAI.Battle
         public float SummonEvery;
         public int SummonCount;
         public int SummonCap;
+
+        /// <summary>Trùm: chiêu riêng mở ở giai đoạn 2 (còn ≤ PhaseTwoBelow máu), dùng mỗi SpecialCooldown giây (null = không có).</summary>
+        public MonsterAttackDef Special;
+
+        /// <summary>Khắc hệ (Phase 24): đòn hệ này đánh đau hơn (×WeakMultiplier) / hệ này đánh nhẹ đi (×ResistMultiplier). None = không.</summary>
+        public BattleElement Weak, Resist;
     }
 
     /// <summary>Sách quái: thông số cố định của từng loại (chỉnh ở đây). Tên tiếng Việt hiện trên HUD.</summary>
@@ -77,64 +91,69 @@ namespace PawAI.Battle
         {
             new MonsterDef
             {
-                Kind = MonsterKind.Slime, Name = "Chất Nhờn", Hp = 0.4f, Atk = 0.8f, Def = 0.6f, Speed = 1.3f, Size = 0.32f,
+                Kind = MonsterKind.Slime, Name = "Chất Nhờn", Weak = BattleElement.Fire, Resist = BattleElement.Water, Hp = 0.4f, Atk = 0.8f, Def = 0.6f, Speed = 1.3f, Size = 0.32f,
                 Primary = new MonsterAttackDef { Move = MonsterMove.Melee, Range = 0.35f, Windup = 0.6f, Recover = 0.35f, Cooldown = 1.3f, Power = 3f },
             },
             new MonsterDef
             {
-                Kind = MonsterKind.Bat, Name = "Dơi Rừng", Hp = 0.22f, Atk = 0.7f, Def = 0.4f, Speed = 2.6f, Size = 0.25f, Flying = 1.2f,
+                Kind = MonsterKind.Bat, Name = "Dơi Rừng", Weak = BattleElement.Light, Resist = BattleElement.Shadow, Hp = 0.22f, Atk = 0.7f, Def = 0.4f, Speed = 2.6f, Size = 0.25f, Flying = 1.2f,
                 Primary = new MonsterAttackDef { Move = MonsterMove.Melee, Range = 0.3f, Windup = 0.45f, Recover = 0.3f, Cooldown = 1.1f, Power = 2.4f },
             },
             new MonsterDef
             {
-                Kind = MonsterKind.Mushroom, Name = "Nấm Độc", Hp = 0.34f, Atk = 0.8f, Def = 0.7f, Speed = 0.8f, Size = 0.33f, KeepDistance = 3.4f,
+                Kind = MonsterKind.Mushroom, Name = "Nấm Độc", Weak = BattleElement.Shadow, Resist = BattleElement.Light, Hp = 0.34f, Atk = 0.8f, Def = 0.7f, Speed = 0.8f, Size = 0.33f, KeepDistance = 3.4f,
                 Primary = new MonsterAttackDef { Move = MonsterMove.Ranged, Range = 4.6f, Windup = 0.7f, Recover = 0.4f, Cooldown = 2.6f, Power = 2.8f, ShotSpeed = 5f },
                 Secondary = new MonsterAttackDef { Move = MonsterMove.Melee, Range = 0.35f, Windup = 0.55f, Recover = 0.4f, Cooldown = 1.6f, Power = 2.2f },
             },
             new MonsterDef
             {
-                Kind = MonsterKind.Boar, Name = "Heo Rừng", Hp = 0.7f, Atk = 1f, Def = 0.9f, Speed = 1.1f, Size = 0.45f,
+                Kind = MonsterKind.Boar, Name = "Heo Rừng", Weak = BattleElement.Water, Resist = BattleElement.Fire, Hp = 0.7f, Atk = 1f, Def = 0.9f, Speed = 1.1f, Size = 0.45f,
                 Primary = new MonsterAttackDef { Move = MonsterMove.Charge, Range = 5.5f, Windup = 0.85f, Recover = 1.1f, Cooldown = 2.4f, Power = 4f, ChargeSpeed = 7.5f },
                 Secondary = new MonsterAttackDef { Move = MonsterMove.Melee, Range = 0.4f, Windup = 0.6f, Recover = 0.4f, Cooldown = 1.5f, Power = 2.8f },
             },
             new MonsterDef
             {
-                Kind = MonsterKind.Golem, Name = "Đá Rêu", Hp = 1f, Atk = 1f, Def = 1.3f, Speed = 0.65f, Size = 0.5f,
+                Kind = MonsterKind.Golem, Name = "Đá Rêu", Weak = BattleElement.Water, Resist = BattleElement.Fire, Hp = 1f, Atk = 1f, Def = 1.3f, Speed = 0.65f, Size = 0.5f,
                 Primary = new MonsterAttackDef { Move = MonsterMove.Smash, Range = 0.7f, Radius = 1.7f, Windup = 0.95f, Recover = 0.5f, Cooldown = 2.4f, Power = 3.8f },
             },
             new MonsterDef
             {
-                Kind = MonsterKind.KingSlime, Name = "Vua Chất Nhờn", Boss = true, Hp = 3.3f, Atk = 1f, Def = 0.9f, Speed = 0.9f, Size = 0.85f,
+                Kind = MonsterKind.KingSlime, Name = "Vua Chất Nhờn", Boss = true, Weak = BattleElement.Fire, Resist = BattleElement.Water, Hp = 3.3f, Atk = 1f, Def = 0.9f, Speed = 0.9f, Size = 0.85f,
                 Interruptible = false, Summon = MonsterKind.Slime, SummonEvery = 11f, SummonCount = 2, SummonCap = 3,
                 Primary = new MonsterAttackDef { Move = MonsterMove.Smash, Range = 0.8f, Radius = 1.9f, Windup = 1.05f, Recover = 0.9f, Cooldown = 2.8f, Power = 3.8f },
+                Special = new MonsterAttackDef { Move = MonsterMove.Leap, Range = 7f, Radius = 1.6f, Windup = 1.15f, Recover = 1.2f, Cooldown = 7f, Power = 4.4f },
             },
             new MonsterDef
             {
-                Kind = MonsterKind.MushroomKing, Name = "Chúa Nấm", Boss = true, Hp = 3.2f, Atk = 1f, Def = 1f, Speed = 0.7f, Size = 0.8f, KeepDistance = 4f,
+                Kind = MonsterKind.MushroomKing, Name = "Chúa Nấm", Boss = true, Weak = BattleElement.Shadow, Resist = BattleElement.Light, Hp = 3.2f, Atk = 1f, Def = 1f, Speed = 0.7f, Size = 0.8f, KeepDistance = 4f,
                 Interruptible = false, Summon = MonsterKind.Mushroom, SummonEvery = 12f, SummonCount = 1, SummonCap = 2,
                 Primary = new MonsterAttackDef { Move = MonsterMove.Ranged, Range = 6f, Windup = 0.8f, Recover = 0.5f, Cooldown = 3f, Power = 2.8f, ShotSpeed = 5.5f, Shots = 3, ShotGap = 0.3f },
                 Secondary = new MonsterAttackDef { Move = MonsterMove.Smash, Range = 0.7f, Radius = 2f, Windup = 0.85f, Recover = 0.6f, Cooldown = 2f, Power = 3.8f },
+                Special = new MonsterAttackDef { Move = MonsterMove.Rain, Range = 9f, Radius = 1.05f, Windup = 1.2f, Recover = 0.7f, Cooldown = 7.5f, Power = 3.2f, Zones = 5, Spread = 2.6f },
             },
             new MonsterDef
             {
-                Kind = MonsterKind.StoneGolem, Name = "Người Đá Sương", Boss = true, Hp = 3.7f, Atk = 1f, Def = 1.3f, Speed = 0.6f, Size = 0.9f,
+                Kind = MonsterKind.StoneGolem, Name = "Người Đá Sương", Boss = true, Weak = BattleElement.Steel, Resist = BattleElement.Water, Hp = 3.7f, Atk = 1f, Def = 1.3f, Speed = 0.6f, Size = 0.9f,
                 Interruptible = false,
                 Primary = new MonsterAttackDef { Move = MonsterMove.Smash, Range = 0.9f, Radius = 2.6f, Windup = 1.1f, Recover = 0.8f, Cooldown = 2.6f, Power = 4.6f },
                 Secondary = new MonsterAttackDef { Move = MonsterMove.Ranged, Range = 7f, Windup = 0.9f, Recover = 0.6f, Cooldown = 3.2f, Power = 3.2f, ShotSpeed = 6f, LowShot = true },
+                Special = new MonsterAttackDef { Move = MonsterMove.Rain, Range = 9f, Radius = 1.25f, Windup = 1.25f, Recover = 0.8f, Cooldown = 7.5f, Power = 3.8f, Zones = 4, Spread = 2.8f },
             },
             new MonsterDef
             {
-                Kind = MonsterKind.BoarChief, Name = "Heo Lửa Đầu Đàn", Boss = true, Hp = 3.3f, Atk = 1f, Def = 1.1f, Speed = 1f, Size = 0.85f,
+                Kind = MonsterKind.BoarChief, Name = "Heo Lửa Đầu Đàn", Boss = true, Weak = BattleElement.Water, Resist = BattleElement.Fire, Hp = 3.3f, Atk = 1f, Def = 1.1f, Speed = 1f, Size = 0.85f,
                 Interruptible = false, Summon = MonsterKind.Boar, SummonEvery = 14f, SummonCount = 1, SummonCap = 1,
                 Primary = new MonsterAttackDef { Move = MonsterMove.Charge, Range = 7f, Windup = 0.8f, Recover = 1.2f, Cooldown = 2.6f, Power = 4.6f, ChargeSpeed = 8.5f },
                 Secondary = new MonsterAttackDef { Move = MonsterMove.Smash, Range = 0.8f, Radius = 2.1f, Windup = 0.9f, Recover = 0.6f, Cooldown = 2.2f, Power = 4f },
+                Special = new MonsterAttackDef { Move = MonsterMove.Leap, Range = 7f, Radius = 1.8f, Windup = 1f, Recover = 1.2f, Cooldown = 7f, Power = 4.8f },
             },
             new MonsterDef
             {
-                Kind = MonsterKind.CrystalGolem, Name = "Người Đá Pha Lê", Boss = true, Hp = 3.7f, Atk = 1f, Def = 1.3f, Speed = 0.7f, Size = 0.9f,
+                Kind = MonsterKind.CrystalGolem, Name = "Người Đá Pha Lê", Boss = true, Weak = BattleElement.Shadow, Resist = BattleElement.Light, Hp = 3.7f, Atk = 1f, Def = 1.3f, Speed = 0.7f, Size = 0.9f,
                 Interruptible = false, Summon = MonsterKind.Bat, SummonEvery = 11f, SummonCount = 2, SummonCap = 3,
                 Primary = new MonsterAttackDef { Move = MonsterMove.Smash, Range = 0.9f, Radius = 2.4f, Windup = 1f, Recover = 0.7f, Cooldown = 2.4f, Power = 4.6f },
                 Secondary = new MonsterAttackDef { Move = MonsterMove.Ranged, Range = 6.5f, Windup = 0.8f, Recover = 0.5f, Cooldown = 3f, Power = 3f, ShotSpeed = 6.5f, Shots = 2, ShotGap = 0.35f },
+                Special = new MonsterAttackDef { Move = MonsterMove.Rain, Range = 9f, Radius = 1.2f, Windup = 1.1f, Recover = 0.7f, Cooldown = 7f, Power = 4f, Zones = 6, Spread = 3f },
             },
         };
 
@@ -203,8 +222,8 @@ namespace PawAI.Battle
         /// <summary>Quái bị làm chậm: đi + lấy đà chậm còn bấy nhiêu phần.</summary>
         public float SlowFactor = 0.6f;
 
-        /// <summary>Trùm còn dưới bấy nhiêu phần máu thì nổi giận: lấy đà nhanh hơn, ít nghỉ hơn, đi nhanh hơn.</summary>
-        public float EnrageBelow = 0.5f;
+        /// <summary>Trùm còn dưới bấy nhiêu phần máu thì nổi giận (giai đoạn cuối, Phase 24: 1/3 máu): lấy đà nhanh hơn, ít nghỉ hơn, đi nhanh hơn.</summary>
+        public float EnrageBelow = 0.33f;
         public float EnrageWindup = 0.8f;
         public float EnrageCooldown = 0.75f;
         public float EnrageSpeed = 1.2f;
@@ -221,6 +240,67 @@ namespace PawAI.Battle
         public float MaxStrengthPoints = 6f;
         public float DodgeSpeed = 0.5f;
         public float MaxSpeedPoints = 4f;
+
+        // ---------------------------------------------------------------- Phase 24: săn vui hơn
+
+        /// <summary>Chuỗi đòn: trúng liên tục (mỗi nhát cách nhau ≤ ComboWindow giây) thì +ComboStep sát thương mỗi nhát, tối đa ComboMax.
+        /// Bị trúng đòn = mất chuỗi. Mỗi ComboMilestone nhát được thêm Nộ. Chuỗi dài nhất ≥ ComboStrengthAt thì thêm điểm Sức mạnh.</summary>
+        public float ComboWindow = 2.4f;
+        public float ComboStep = 0.01f;
+        public float ComboMax = 0.25f;
+        public int ComboMilestone = 10;
+        public float RageOnComboMilestone = 8f;
+        public int ComboStrengthAt = 20;
+        public float ComboStrength = 0.8f;
+
+        /// <summary>Né đẹp (đòn trượt sát vùng đỏ): trong CounterWindow giây, đòn kế của bé là Phản đòn — chắc chí mạng, ×CounterBonus.
+        /// Mỗi lần phản đòn thêm CounterSpeed điểm Tốc độ (trong trần Tốc độ).</summary>
+        public float CounterWindow = 1.6f;
+        public float CounterBonus = 1.3f;
+        public float CounterSpeed = 0.25f;
+
+        /// <summary>Vồ (nút đòn riêng của loài, mở từ Baby): nhảy tới quái trong PounceRange, không bị trúng đòn lúc bay.
+        /// Quái đang "hở" (choáng, vừa lao húc xong, trùm bị phá thế, quái nhỏ còn ≤ OpenBelow máu) ăn ×OpenBonus.</summary>
+        public float PounceRange = 3.6f;
+        public float PounceSpeed = 13f;
+        public float PounceRecover = 0.18f;
+        public float OpenBonus = 1.8f;
+        public float OpenBelow = 0.35f;
+
+        /// <summary>Khắc hệ: đòn hệ trúng quái sợ hệ đó ×WeakMultiplier, quái kháng hệ đó ×ResistMultiplier (cắn / vồ không theo hệ).</summary>
+        public float WeakMultiplier = 1.35f;
+        public float ResistMultiplier = 0.7f;
+
+        /// <summary>Thế đứng của trùm / quái đầu đàn: đánh trúng thì đầy dần (đòn × PoisePerPower; khắc hệ, phản đòn, vồ đầy nhanh hơn),
+        /// đầy PoiseMax thì bị phá thế: khựng StaggerSeconds giây, ăn ×StaggerBonus. Không bị đánh PoiseDecayAfter giây thì tụt PoiseDecay mỗi giây.</summary>
+        public float PoiseMax = 100f;
+        public float PoisePerPower = 4f;
+        public float PoiseDecay = 6f;
+        public float PoiseDecayAfter = 2f;
+        public float StaggerSeconds = 3f;
+        public float StaggerBonus = 1.5f;
+
+        /// <summary>Trùm còn ≤ PhaseTwoBelow máu: gầm lên (không bị đánh BossRoarSeconds giây), mở chiêu riêng, gọi quái ngay.</summary>
+        public float PhaseTwoBelow = 0.66f;
+        public float BossRoarSeconds = 1.1f;
+
+        /// <summary>Quái đầu đàn (màn 4): máu / công / thân to hơn quái thường bấy nhiêu lần.</summary>
+        public float EliteHp = 2.6f;
+        public float EliteAtk = 1.25f;
+        public float EliteSize = 1.3f;
+
+        /// <summary>Màn hái quả sáng: cùng lúc có tối đa PickupsAtOnce quả, quả mới hiện sau PickupEvery giây; chạm cách ≤ PickupReach thì hái,
+        /// mỗi quả hồi PickupHeal máu. Quái còn ≤ CollectRefill con thì đợt mới kéo tới (quái kéo tới mãi cho tới khi hái đủ).</summary>
+        public int PickupsAtOnce = 1;
+        public float PickupEvery = 1.2f;
+        public float PickupReach = 0.75f;
+        public float PickupHeal = 0.05f;
+        public int CollectRefill = 1;
+
+        /// <summary>Màn giữ tổ: tổ chim ở giữa bãi, máu = máu quái chuẩn × WardHp, thủ = thủ quái chuẩn × WardDef. Quái "cướp tổ" nhắm vào tổ.</summary>
+        public float WardHp = 3.2f;
+        public float WardDef = 0.6f;
+        public float WardSize = 0.5f;
     }
 
     /// <summary>1 con quái xuất hiện: loại, phía nào của bãi (+1 bên phải, -1 bên trái), chờ bao giây sau con trước.</summary>
@@ -229,7 +309,16 @@ namespace PawAI.Battle
         public MonsterKind Kind;
         public int Side;
         public float Delay;
+
+        /// <summary>Quái đầu đàn (to, trâu, có thế đứng như trùm) / quái cướp tổ (nhắm vào tổ chim thay vì bé).</summary>
+        public bool Elite, Raider;
     }
+
+    /// <summary>
+    /// Mục tiêu của màn (Phase 24) — mỗi chương 6 màn, mỗi màn chơi 1 kiểu cho đỡ nhàm:
+    /// hạ hết quái / hái đủ quả sáng giữa lúc quái kéo tới / hạ con đầu đàn / giữ tổ chim không bị phá / đánh trùm.
+    /// </summary>
+    public enum HuntGoal { Clear = 0, Collect = 1, Elite = 2, Protect = 3, Boss = 4 }
 
     public sealed class HuntWave
     {
@@ -237,8 +326,8 @@ namespace PawAI.Battle
     }
 
     /// <summary>
-    /// Kịch bản 1 màn Săn quái: các đợt quái + chỉ số chuẩn của vùng. Cố định theo màn (cùng màn = cùng đợt quái),
-    /// chỉ thứ tự ra hơi khác theo màn. Màn 1–4: 3 đợt, đông dần; màn 5: 1 đợt quái + đợt trùm.
+    /// Kịch bản 1 màn Săn quái: các đợt quái + chỉ số chuẩn của vùng + mục tiêu màn. Cố định theo màn (cùng màn = cùng đợt quái).
+    /// Phase 24 (chương 6 màn): màn 1–2 hạ hết quái, màn 3 hái quả sáng, màn 4 có quái đầu đàn, màn 5 giữ tổ chim, màn 6 đánh trùm.
     /// </summary>
     public sealed class HuntPlan
     {
@@ -247,8 +336,8 @@ namespace PawAI.Battle
             new[] { MonsterKind.Slime, MonsterKind.Bat },                                                // Đồi Cỏ Gió
             new[] { MonsterKind.Mushroom, MonsterKind.Slime, MonsterKind.Bat },                          // Rừng Nấm
             new[] { MonsterKind.Golem, MonsterKind.Slime, MonsterKind.Bat, MonsterKind.Mushroom },       // Hồ Sương
-            new[] { MonsterKind.Boar, MonsterKind.Bat, MonsterKind.Golem, MonsterKind.Slime },           // Núi Lửa
-            new[] { MonsterKind.Golem, MonsterKind.Bat, MonsterKind.Boar, MonsterKind.Mushroom },        // Hang Pha Lê
+            new[] { MonsterKind.Boar, MonsterKind.Bat, MonsterKind.Golem, MonsterKind.Slime },           // Núi Lửa (chương sau)
+            new[] { MonsterKind.Golem, MonsterKind.Bat, MonsterKind.Boar, MonsterKind.Mushroom },        // Hang Pha Lê (chương sau)
         };
 
         private static readonly MonsterKind[] Bosses =
@@ -266,13 +355,14 @@ namespace PawAI.Battle
             return -1;
         }
 
+        /// <summary>Tên 5 màn thường của mỗi vùng (màn 6 = tên trùm).</summary>
         private static readonly string[][] Titles =
         {
-            new[] { "Chất nhờn đầu đồi", "Dơi gió", "Bầy chất nhờn", "Đồi rộn ràng" },
-            new[] { "Nấm độc ven rừng", "Chất nhờn rêu", "Dơi hang nấm", "Rừng nấm phát sáng" },
-            new[] { "Đá rêu bờ hồ", "Chất nhờn sương", "Dơi mặt hồ", "Sương mù dày đặc" },
-            new[] { "Heo rừng nham thạch", "Dơi lửa", "Đá nóng", "Miệng núi lửa" },
-            new[] { "Đá pha lê", "Dơi pha lê", "Heo hang sâu", "Lòng hang sâu" },
+            new[] { "Chất nhờn đầu đồi", "Dơi gió", "Quả sáng trên đồi", "Đầu đàn chất nhờn", "Giữ tổ chim sẻ" },
+            new[] { "Nấm độc ven rừng", "Dơi hang nấm", "Quả sáng giữa rừng", "Đầu đàn rừng nấm", "Giữ tổ chim gõ kiến" },
+            new[] { "Đá rêu bờ hồ", "Dơi mặt hồ", "Quả sáng trong sương", "Đầu đàn hồ sương", "Giữ tổ vịt trời" },
+            new[] { "Heo rừng nham thạch", "Dơi lửa", "Quả sáng núi lửa", "Đầu đàn núi lửa", "Giữ tổ chim lửa" },
+            new[] { "Đá pha lê", "Dơi pha lê", "Quả sáng trong hang", "Đầu đàn hang sâu", "Giữ tổ chim hang" },
         };
 
         public int Region;
@@ -281,6 +371,10 @@ namespace PawAI.Battle
         public string Title;
         public MonsterKind BossKind;
         public readonly List<HuntWave> Waves = new List<HuntWave>();
+
+        /// <summary>Mục tiêu màn; Collect: số quả sáng phải hái.</summary>
+        public HuntGoal Goal;
+        public int GoalCount;
 
         /// <summary>Chỉ số chuẩn của quái (thú chuẩn của giai đoạn vùng × hệ số màn).</summary>
         public float RefHp, RefAtk, RefDef, RefSpd;
@@ -308,11 +402,31 @@ namespace PawAI.Battle
             }
         }
 
+        /// <summary>Mục tiêu theo số màn trong chương (1..6): màn trùm luôn là Boss.</summary>
+        public static HuntGoal GoalFor(int number, bool boss) =>
+            boss ? HuntGoal.Boss : number == 3 ? HuntGoal.Collect : number == 4 ? HuntGoal.Elite : number == 5 ? HuntGoal.Protect : HuntGoal.Clear;
+
+        /// <summary>Câu mục tiêu ngắn cho thẻ màn / HUD.</summary>
+        public string GoalText
+        {
+            get
+            {
+                switch (Goal)
+                {
+                    case HuntGoal.Collect: return "Hái đủ " + GoalCount + " quả sáng";
+                    case HuntGoal.Elite: return "Hạ con đầu đàn";
+                    case HuntGoal.Protect: return "Giữ tổ chim, đừng để quái phá";
+                    case HuntGoal.Boss: return "Hạ trùm " + MonsterBook.Get(BossKind).Name;
+                    default: return "Hạ hết quái";
+                }
+            }
+        }
+
         public static string TitleFor(int region, int number, bool boss) =>
             boss ? MonsterBook.Get(Bosses[Math.Max(0, Math.Min(Bosses.Length - 1, region))]).Name
-                 : Titles[Math.Max(0, Math.Min(Titles.Length - 1, region))][Math.Max(0, Math.Min(3, number - 1))];
+                 : Titles[Math.Max(0, Math.Min(Titles.Length - 1, region))][Math.Max(0, Math.Min(4, number - 1))];
 
-        /// <summary>Dựng kịch bản cho 1 màn (region 0..4, number 1..5) với chỉ số chuẩn cho trước.</summary>
+        /// <summary>Dựng kịch bản cho 1 màn (region 0..4, number 1..6, boss = màn trùm) với chỉ số chuẩn cho trước.</summary>
         public static HuntPlan Create(int region, int number, bool boss, PetStats reference)
         {
             int r = Math.Max(0, Math.Min(Pools.Length - 1, region));
@@ -320,37 +434,54 @@ namespace PawAI.Battle
             var rng = new SeededRandom(0x4A57_0000UL + (ulong)(r * 16 + number), 3UL);
             var plan = new HuntPlan
             {
-                Region = r, Number = number, Boss = boss, Title = TitleFor(r, number, boss), BossKind = Bosses[r],
+                Region = r, Number = number, Boss = boss, Title = TitleFor(r, number, boss), BossKind = Bosses[r], Goal = GoalFor(number, boss),
                 RefHp = reference.Hp, RefAtk = reference.Atk, RefDef = reference.Def, RefSpd = reference.Spd,
             };
-            if (!boss)
+            switch (plan.Goal)
             {
-                for (int w = 0; w < 3; w++)
+                case HuntGoal.Boss:
                 {
-                    var wave = new HuntWave();
-                    int count = 3 + number / 2 + w;
-                    for (int i = 0; i < count; i++)
-                    {
-                        // đợt đầu: quái đặc trưng của vùng (dạy cách đánh), đợt sau trộn dần cả bầy
-                        MonsterKind kind = w == 0 ? pool[i % Math.Min(pool.Length, number >= 2 ? 2 : 1)]
-                                                  : pool[(i + w + number) % pool.Length];
-                        int side = w == 0 ? 1 : w == 1 ? (i % 2 == 0 ? 1 : -1) : (rng.NextDouble() < 0.5 ? 1 : -1);
-                        wave.Spawns.Add(new HuntSpawn { Kind = kind, Side = side, Delay = i == 0 ? 0f : 0.7f + (float)rng.NextDouble() * 0.7f });
-                    }
-                    plan.Waves.Add(wave);
+                    var adds = new HuntWave();
+                    for (int i = 0; i < 4; i++)
+                        adds.Spawns.Add(new HuntSpawn { Kind = pool[i % pool.Length], Side = i % 2 == 0 ? 1 : -1, Delay = i == 0 ? 0f : 0.9f });
+                    plan.Waves.Add(adds);
+                    var bossWave = new HuntWave();
+                    bossWave.Spawns.Add(new HuntSpawn { Kind = Bosses[r], Side = 1, Delay = 0f });
+                    bossWave.Spawns.Add(new HuntSpawn { Kind = pool[0], Side = -1, Delay = 1.5f });
+                    bossWave.Spawns.Add(new HuntSpawn { Kind = pool[1 % pool.Length], Side = -1, Delay = 1.2f });
+                    plan.Waves.Add(bossWave);
+                    break;
                 }
-            }
-            else
-            {
-                var adds = new HuntWave();
-                for (int i = 0; i < 4; i++)
-                    adds.Spawns.Add(new HuntSpawn { Kind = pool[i % pool.Length], Side = i % 2 == 0 ? 1 : -1, Delay = i == 0 ? 0f : 0.9f });
-                plan.Waves.Add(adds);
-                var bossWave = new HuntWave();
-                bossWave.Spawns.Add(new HuntSpawn { Kind = Bosses[r], Side = 1, Delay = 0f });
-                bossWave.Spawns.Add(new HuntSpawn { Kind = pool[0], Side = -1, Delay = 1.5f });
-                bossWave.Spawns.Add(new HuntSpawn { Kind = pool[1 % pool.Length], Side = -1, Delay = 1.2f });
-                plan.Waves.Add(bossWave);
+                case HuntGoal.Collect:   // quái kéo tới từng tốp nhỏ, lặp lại tới khi hái đủ quả
+                    plan.GoalCount = 5 + r;
+                    for (int w = 0; w < 3; w++)
+                    {
+                        var wave = new HuntWave();
+                        for (int i = 0; i < 3; i++)
+                            wave.Spawns.Add(new HuntSpawn { Kind = pool[(i + w) % pool.Length], Side = (i + w) % 2 == 0 ? 1 : -1, Delay = i == 0 ? 0f : 1f + (float)rng.NextDouble() * 0.6f });
+                        plan.Waves.Add(wave);
+                    }
+                    break;
+                default:
+                    for (int w = 0; w < 3; w++)
+                    {
+                        var wave = new HuntWave();
+                        int count = 3 + Math.Min(4, number) / 2 + w;
+                        bool elite = plan.Goal == HuntGoal.Elite && w == 2;
+                        if (elite) wave.Spawns.Add(new HuntSpawn { Kind = pool[0], Side = 1, Delay = 0f, Elite = true });   // đầu đàn ra trước, bầy theo sau
+                        for (int i = 0; i < (elite ? count - 2 : count); i++)
+                        {
+                            // đợt đầu: quái đặc trưng của vùng (dạy cách đánh), đợt sau trộn dần cả bầy
+                            MonsterKind kind = w == 0 ? pool[i % Math.Min(pool.Length, number >= 2 ? 2 : 1)]
+                                                      : pool[(i + w + number) % pool.Length];
+                            int side = w == 0 ? 1 : w == 1 ? (i % 2 == 0 ? 1 : -1) : (rng.NextDouble() < 0.5 ? 1 : -1);
+                            bool raider = plan.Goal == HuntGoal.Protect && i % 2 == 1;
+                            float delay = i == 0 && !elite ? 0f : 0.7f + (float)rng.NextDouble() * 0.7f;
+                            wave.Spawns.Add(new HuntSpawn { Kind = kind, Side = side, Delay = delay, Raider = raider });
+                        }
+                        plan.Waves.Add(wave);
+                    }
+                    break;
             }
             return plan;
         }

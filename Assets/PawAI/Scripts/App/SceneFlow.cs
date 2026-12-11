@@ -319,7 +319,7 @@ namespace PawAI.App
                 enabled.Add(open);
                 actions.Add(() => OpenRegion(ri));
             }
-            labels.Add("Sổ tay quái rừng · đã gặp " + adv.MetCount + "/" + AdventureService.BookKinds.Count + " loài");   // Phase 10.3
+            labels.Add("Sổ tay quái rừng · đã gặp " + adv.MetCount + " loài");   // Phase 10.3
             enabled.Add(true);
             actions.Add(OpenBestiary);
             labels.Add("Thôi");
@@ -350,7 +350,8 @@ namespace PawAI.App
             }
             labels.Add("Quay lại");
             enabled.Add(true);
-            string body = r.Blurb + "\nSinh vật mạnh ngang bé giai đoạn " + r.Stage + ".";
+            EvolutionStage last = adv.Stages[r.FirstStage + r.StageCount - 1].Stage;
+            string body = r.Blurb + "\nSinh vật mạnh ngang bé giai đoạn " + r.Stage + (last != r.Stage ? " → " + last : "") + ".";
             GardenUi.ShowChoice(r.Name, body, labels.ToArray(), i =>
             {
                 if (i < r.StageCount) OpenStage(r.FirstStage + i);
@@ -377,7 +378,7 @@ namespace PawAI.App
                 foreach (CropKind k in HuntLoot.SeedsOf(s.Region)) seeds.Add(farm.Def(k).Name);
             string drops = farm == null ? "" : "\nQuái hay rơi hạt " + string.Join(", ", seeds) +
                            (s.Boss ? " · trùm rơi " + adv.Loot.BossSeeds + " hạt " + farm.Def(HuntLoot.BossSeed(s.Region)).Name : "");
-            string body = (s.Boss ? "TRÙM vùng · " : "") + "Độ khó với bé: " + DifficultyNames[(int)adv.DifficultyOf(stage)] +
+            string body = "Mục tiêu: " + plan.GoalText + "\n" + (s.Boss ? "TRÙM vùng · " : "") + "Độ khó với bé: " + DifficultyNames[(int)adv.DifficultyOf(stage)] +
                           " · " + StarText(stars) + "\n" + reward + "\nGặp: " + string.Join(", ", names) + " · " + plan.Waves.Count + " đợt, " +
                           plan.TotalMonsters + " con" + drops + "\nKéo để chạy né vùng đỏ · thả tay bé tự đánh · " +
                           HuntSkills.Describe(BattleSession.KitOf(_services.Get<EvolutionService>()));
@@ -470,10 +471,13 @@ namespace PawAI.App
         {
             var adv = _services.Get<AdventureService>();
             var lines = new List<string>();
+            int shown = 0;
             foreach (MonsterKind k in AdventureService.BookKinds)
             {
                 MonsterDef d = MonsterBook.Get(k);
                 int region = HuntPlan.FirstRegionOf(k);
+                if ((region < 0 || region >= adv.Regions.Count) && !adv.HasMet(k)) continue;   // loài của chương chưa có (Phase 24: 3 chương)
+                shown++;
                 string where = region >= 0 && region < adv.Regions.Count ? adv.Regions[region].Name : "?";
                 if (!adv.HasMet(k))
                 {
@@ -485,7 +489,7 @@ namespace PawAI.App
                           (need > 0 ? " · mốc " + need + " con: +" + coins + " Coin" : " · đủ mọi mốc") + " · " + where);
             }
             string body = "Hạ đủ số con mỗi loài thì được thưởng Coin (lần đầu gặp cũng có quà).\n" + string.Join("\n", lines);
-            GardenUi.ShowChoice("Sổ tay quái rừng · " + adv.MetCount + "/" + AdventureService.BookKinds.Count, body,
+            GardenUi.ShowChoice("Sổ tay quái rừng · " + adv.MetCount + "/" + shown, body,
                                 new[] { "Quay lại", "Thôi" }, i => { if (i == 0) OpenHuntMap(); });
         }
 

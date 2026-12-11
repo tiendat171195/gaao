@@ -121,6 +121,9 @@ namespace PawAI.Battle
 
         public bool Ultimate() => !Finished && Sim.Ultimate();
 
+        /// <summary>Nút Vồ (đòn mạnh của loài, Phase 24). false = đang hồi / không có quái trong tầm.</summary>
+        public bool Pounce() => !Finished && Sim.Pounce();
+
         /// <summary>Bỏ cuộc = thua (vẫn tốn sức như đã đi săn).</summary>
         public void Quit()
         {
@@ -135,15 +138,18 @@ namespace PawAI.Battle
             Finished = true;
             bool won = Won;
             HuntConfig c = Sim.Config;
-            StrengthGained = _evo.AddTraining(TrainingAxis.Strength, Math.Min(c.MaxStrengthPoints, Sim.Kills * c.KillStrength));
-            SpeedGained = _evo.AddTraining(TrainingAxis.Speed, Math.Min(c.MaxSpeedPoints, Sim.Dodges * c.DodgeSpeed));
+            // Phase 24: chuỗi đòn dài thêm Sức mạnh, phản đòn sau né đẹp thêm Tốc độ (vẫn trong trần mỗi lần săn)
+            float strength = Sim.Kills * c.KillStrength + (Sim.Hunter.MaxCombo >= c.ComboStrengthAt ? c.ComboStrength : 0f);
+            float speed = Sim.Dodges * c.DodgeSpeed + Sim.Counters * c.CounterSpeed;
+            StrengthGained = _evo.AddTraining(TrainingAxis.Strength, Math.Min(c.MaxStrengthPoints, strength));
+            SpeedGained = _evo.AddTraining(TrainingAxis.Speed, Math.Min(c.MaxSpeedPoints, speed));
             _evo.Live(LifeActivity.Train, 1f);
             if (_pets.HasPet)
             {
                 _pets.Spend(NeedType.Energy, _costs.FightEnergyCost);
                 _pets.Spend(NeedType.Satiety, _costs.FightSatietyCost);
             }
-            Result = _adv.Complete(Stage, won, won ? Sim.Hunter.Hp01 : 0f);
+            Result = _adv.Complete(Stage, won, won ? Sim.ScoreHp01 : 0f);
             foreach (SeedDrop d in _drops) _seeds?.AddSeeds(d.Kind, d.Count);   // thua / bỏ cuộc vẫn giữ hạt đã nhặt
             BookRewards = _adv.RecordKills(Sim.KillsByKind);
             if (Sim.Kills > 0) Events?.Publish(new MonstersHunted(Sim.Kills));

@@ -91,6 +91,8 @@ namespace PawAI.Battle
             }
 
             HuntMonster near = Nearest(sim, out float edge);
+            HuntMonster raider = sim.HasWard ? NearestRaider(sim) : null;
+            HuntPickup berry = NearestPickup(sim);
             if (threat != null)
             {
                 Escape(threat.Telegraph, h, sim, out mx, out my);
@@ -105,6 +107,13 @@ namespace PawAI.Battle
                 mx = px * side;
                 my = py * side;
             }
+            else if (raider != null && _rng.NextDouble() < 0.3 + 0.7 * _skill)   // 3a) màn giữ tổ: chặn quái đang phá tổ
+            {
+                float re = Dist(h.X, h.Y, raider.X, raider.Y) - raider.Size - c.HunterSize;
+                if (re > c.LungeRange * 0.8f) Toward(h, raider.X, raider.Y, out mx, out my);
+            }
+            else if (berry != null && (near == null || edge > 1.2f || _skill > 0.6f))   // 3b) màn hái quả: chạy tới hái khi không bị kẹp
+                Toward(h, berry.X, berry.Y, out mx, out my);
             else if (near != null)   // 3) chỗ đứng để bé tự đánh
             {
                 bool melee = near.Def.KeepDistance <= 0f && near.Def.Primary.Move != MonsterMove.Ranged;
@@ -127,6 +136,14 @@ namespace PawAI.Battle
             bool boss = false;
             foreach (HuntMonster m in sim.Monsters)
                 if (m.IsAlive && m.Def.Boss) boss = true;
+            if (sim.PounceReady && threat == null)   // Vồ: tay giỏi chờ quái hở (choáng / sau đòn / gục), tay yếu bấm bừa
+            {
+                HuntMonster open = null;
+                foreach (HuntMonster m in sim.Monsters)
+                    if (m.IsAlive && m.Entered && sim.IsOpen(m) && Dist(h.X, h.Y, m.X, m.Y) - m.Size < c.PounceRange) open = m;
+                if (open != null ? _rng.NextDouble() < 0.05 + 0.4 * _skill : near != null && edge < c.PounceRange && _rng.NextDouble() < 0.02 * (1f - _skill))
+                    sim.Pounce();
+            }
             if (sim.UltimateReady && (sim.AliveCount >= 2 || boss) && _rng.NextDouble() < 0.1 + 0.4 * _skill) sim.Ultimate();
             else if (sim.SkillReady && near != null && edge < 5f && _rng.NextDouble() < 0.04 + 0.2 * _skill) sim.Skill();
             if (sim.DefendReady && near != null && edge < 2f && h.Hp01 < 0.5f && _rng.NextDouble() < 0.02 + 0.1 * _skill) sim.Defend();
@@ -208,6 +225,42 @@ namespace PawAI.Battle
             my -= oy * outward * 1.2f;
         }
 
+        private static float Dist(float ax, float ay, float bx, float by) => (float)Math.Sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by));
+
+        private static HuntMonster NearestRaider(HuntSimulation sim)
+        {
+            HuntMonster best = null;
+            float bd = float.MaxValue;
+            foreach (HuntMonster m in sim.Monsters)
+            {
+                if (!m.IsAlive || !m.Entered || !m.Raider) continue;
+                float d = Dist(m.X, m.Y, sim.WardX, sim.WardY);
+                if (d < bd)
+                {
+                    bd = d;
+                    best = m;
+                }
+            }
+            return best;
+        }
+
+        private static HuntPickup NearestPickup(HuntSimulation sim)
+        {
+            HuntPickup best = null;
+            float bd = float.MaxValue;
+            foreach (HuntPickup p in sim.Pickups)
+            {
+                if (!p.Alive) continue;
+                float d = Dist(p.X, p.Y, sim.Hunter.X, sim.Hunter.Y);
+                if (d < bd)
+                {
+                    bd = d;
+                    best = p;
+                }
+            }
+            return best;
+        }
+
         private static HuntMonster Nearest(HuntSimulation sim, out float edge)
         {
             Hunter h = sim.Hunter;
@@ -217,7 +270,7 @@ namespace PawAI.Battle
             {
                 if (!m.IsAlive || !m.Entered) continue;
                 float dx = m.X - h.X, dy = m.Y - h.Y;
-                float e = (float)Math.Sqrt(dx * dx + dy * dy) - m.Def.Size - sim.Config.HunterSize;
+                float e = (float)Math.Sqrt(dx * dx + dy * dy) - m.Size - sim.Config.HunterSize;
                 if (e < edge)
                 {
                     edge = e;

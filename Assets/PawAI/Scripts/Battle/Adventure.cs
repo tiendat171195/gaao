@@ -48,11 +48,22 @@ namespace PawAI.Battle
     public sealed class AdventureConfig
     {
         /// <summary>
-        /// Hệ số chỉ số quái của 5 màn trong 1 vùng (màn 5 = trùm), so với thú chuẩn của giai đoạn đó.
-        /// Đo bằng bot Săn quái (GDD G21, test HuntBalance): ở đúng giai đoạn, người chơi khá thắng chắc 3 màn đầu, trùm khó hơn;
-        /// lớn thêm 1 giai đoạn thì vùng cũ dễ hẳn.
+        /// Hệ số chỉ số quái của 6 màn trong 1 chương (màn 6 = trùm), so với thú chuẩn của giai đoạn màn đó (Phase 24: 3 chương × 6 màn).
+        /// Màn 3 hái quả (quái kéo tới mãi) / màn 5 giữ tổ (phải chia sức giữ tổ) đã khó vì luật màn, nên hệ số không tăng đều.
+        /// Đo bằng bot Săn quái (GDD G21, Tools/HuntBalance): ở đúng giai đoạn, người chơi khá thắng chắc màn đầu, trùm khó hơn.
         /// </summary>
-        public float[] StageFactors = { 0.7f, 0.8f, 0.9f, 0.98f, 1.05f };
+        public float[] StageFactors = { 0.8f, 0.9f, 0.95f, 1.1f, 1.08f, 1.38f };
+
+        /// <summary>
+        /// Giai đoạn tiến hóa chuẩn của từng màn trong từng chương (chỉ số quái theo giai đoạn này). Phase 1 phát hành: 3 chương —
+        /// Đồi Cỏ Gió (màn 1–3 cho Baby, 4–6 cho Child), Rừng Nấm (Teen), Hồ Sương (Adult). Thêm chương = thêm 1 dòng.
+        /// </summary>
+        public EvolutionStage[][] ChapterStages =
+        {
+            new[] { EvolutionStage.Baby, EvolutionStage.Baby, EvolutionStage.Baby, EvolutionStage.Child, EvolutionStage.Child, EvolutionStage.Child },
+            new[] { EvolutionStage.Teen, EvolutionStage.Teen, EvolutionStage.Teen, EvolutionStage.Teen, EvolutionStage.Teen, EvolutionStage.Teen },
+            new[] { EvolutionStage.Adult, EvolutionStage.Adult, EvolutionStage.Adult, EvolutionStage.Adult, EvolutionStage.Adult, EvolutionStage.Adult },
+        };
 
         /// <summary>Thắng còn ≥ bấy nhiêu %HP thì được 2 / 3 sao (thắng = 1 sao).</summary>
         public float TwoStarHp = 0.4f;
@@ -119,7 +130,7 @@ namespace PawAI.Battle
     }
 
     /// <summary>
-    /// Thám hiểm (Phase 7.2, C# thuần): bản đồ 5 vùng × 5 màn. Từ Phase 9.2 mỗi màn là 1 lần Săn quái rừng (đánh theo đợt,
+    /// Thám hiểm (Phase 7.2, C# thuần): bản đồ 3 chương × 6 màn (Phase 24; trước đó 5 vùng × 5 màn — file lưu cũ tự đổi chỗ sao). Từ Phase 9.2 mỗi màn là 1 lần Săn quái rừng (đánh theo đợt,
     /// khác trận 1-1 PvP — HuntSession / HuntSimulation), màn cuối vùng có trùm.
     /// Độ khó bám theo giai đoạn tiến hóa (vùng 1 cho Baby ... vùng 5 cho Ultimate): bé lớn lên mới đi xa được.
     /// Thắng = 1 sao, còn ≥ 40% / 70% HP = 2 / 3 sao. Coin khi thắng lần đầu, mỗi sao mới, ít hơn khi thắng lại.
@@ -160,7 +171,40 @@ namespace PawAI.Battle
         public IReadOnlyList<AdventureStage> Stages => _stages;
         public int MaxStars => _stages.Count * 3;
 
-        private AdventureData Data => _pets.Adventure;
+        /// <summary>Kiểu bản đồ đang dùng (ghi vào file lưu để đổi chỗ sao khi bản đồ đổi): 0 = 5 vùng × 5 màn cũ, 1 = 3 chương × 6 màn.</summary>
+        public const int MapLayout = 1;
+
+        private AdventureData Data
+        {
+            get
+            {
+                AdventureData d = _pets.Adventure;
+                if (d != null && d.Layout < MapLayout) MigrateLayout(d);
+                return d;
+            }
+        }
+
+        /// <summary>
+        /// File lưu từ bản đồ cũ 5 vùng × 5 màn: giữ sao màn 1–4 của 3 vùng đầu đúng chỗ, sao trùm cũ (màn 5) sang màn trùm mới (màn 6).
+        /// Màn 5 mới (giữ tổ) chưa có sao — chơi bù. Vùng 4–5 cũ chưa có trong bản Phase 1 nên bỏ.
+        /// </summary>
+        private void MigrateLayout(AdventureData d)
+        {
+            if (d.Layout == 0 && d.Stars.Count > 0)
+            {
+                var old = new List<int>(d.Stars);
+                d.Stars.Clear();
+                int At(int i) => i < old.Count ? old[i] : 0;
+                foreach (AdventureRegion r in _regions)
+                {
+                    while (d.Stars.Count < r.FirstStage + r.StageCount) d.Stars.Add(0);
+                    for (int n = 1; n <= 4 && n <= r.StageCount; n++) d.Stars[r.FirstStage + n - 1] = At(r.Index * 5 + n - 1);
+                    d.Stars[r.FirstStage + r.StageCount - 1] = At(r.Index * 5 + 4);
+                }
+                while (d.Stars.Count > 0 && d.Stars[d.Stars.Count - 1] == 0) d.Stars.RemoveAt(d.Stars.Count - 1);
+            }
+            d.Layout = MapLayout;
+        }
 
         public int StarsOf(int stage)
         {
@@ -246,7 +290,8 @@ namespace PawAI.Battle
         public HuntPlan PlanFor(int stage)
         {
             AdventureStage s = _stages[stage];
-            return HuntPlan.Create(s.Region, s.Number, s.Boss, CreatureStats(stage));
+            HuntPlan p = HuntPlan.Create(s.Region, s.Number, s.Boss, CreatureStats(stage));
+            return p;
         }
 
         /// <summary>Đi săn màn này. Gọi <see cref="CanStart"/> trước.</summary>
@@ -379,19 +424,21 @@ namespace PawAI.Battle
 
         private void BuildMap()
         {
-            AddRegion("Đồi Cỏ Gió", "Đồi cỏ sau vườn: chất nhờn lúc nhúc, dơi bay vù vù. Hợp với bé mới nở.", EvolutionStage.Baby);
-            AddRegion("Rừng Nấm", "Rừng rậm đầy nấm phát sáng. Nấm độc phun bào tử dọc vệt đỏ: bước ngang là né được.", EvolutionStage.Child);
-            AddRegion("Hồ Sương", "Hồ nước phủ sương mờ. Đá rêu đập đất cả vòng đỏ to: thấy là chạy xa ra.", EvolutionStage.Teen);
-            AddRegion("Núi Lửa", "Đá nóng bỏng chân. Heo rừng lao húc theo vệt đỏ rộng: né ngang rồi đánh lúc nó choáng.", EvolutionStage.Adult);
-            AddRegion("Hang Pha Lê", "Hang sâu lấp lánh, nơi quái mạnh nhất sinh sống.", EvolutionStage.Ultimate);
+            AddRegion("Đồi Cỏ Gió", "Đồi cỏ sau vườn: chất nhờn lúc nhúc, dơi bay vù vù. Hợp với bé mới nở; nửa sau chương cho bé Child.");
+            AddRegion("Rừng Nấm", "Rừng rậm đầy nấm phát sáng. Nấm độc phun bào tử dọc vệt đỏ: bước ngang là né được.");
+            AddRegion("Hồ Sương", "Hồ nước phủ sương mờ. Đá rêu đập đất cả vòng đỏ to: thấy là chạy xa ra.");
         }
 
-        private void AddRegion(string name, string blurb, EvolutionStage stage)
+        /// <summary>1 chương: 6 màn, màn 6 trùm; giai đoạn chuẩn từng màn theo <see cref="AdventureConfig.ChapterStages"/>.</summary>
+        private void AddRegion(string name, string blurb)
         {
             int ri = _regions.Count;
+            if (ri >= _cfg.ChapterStages.Length) return;
+            EvolutionStage[] stages = _cfg.ChapterStages[ri];
             var region = new AdventureRegion
             {
-                Index = ri, Name = name, Blurb = blurb, Stage = stage, FirstStage = _stages.Count, StageCount = _cfg.StageFactors.Length,
+                Index = ri, Name = name, Blurb = blurb, Stage = stages[0], FirstStage = _stages.Count,
+                StageCount = Math.Min(stages.Length, _cfg.StageFactors.Length),
             };
             _regions.Add(region);
             for (int n = 1; n <= region.StageCount; n++)
@@ -406,7 +453,7 @@ namespace PawAI.Battle
                     Number = n,
                     Boss = boss,
                     Creature = HuntPlan.TitleFor(ri, n, boss),
-                    Stage = stage,
+                    Stage = stages[n - 1],
                     StatFactor = _cfg.StageFactors[n - 1],
                     Coins = boss ? (int)Math.Round(coins * _cfg.BossCoinFactor) : coins,
                 });
