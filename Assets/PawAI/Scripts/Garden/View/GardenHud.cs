@@ -16,7 +16,7 @@ namespace PawAI.Garden.View
         private Text _name, _sub, _coins, _ai;
         private UiCount _count;
         private RectTransform _badge, _aiChip;
-        private UiBar _aiBar;
+        private UiBar _aiBar, _growBar;
         private bool _visible = true;
 
         public event Action PetPressed, CoinsPressed, MailPressed, AiPressed;
@@ -47,7 +47,14 @@ namespace PawAI.Garden.View
             _name.fontSize = 40;
             _name.alignment = TextAnchor.LowerLeft;
             _sub = Ui.Fit(Ui.Label(PetChip, "", 26, UiTheme.InkSoft, TextAnchor.UpperLeft), 18);
-            Ui.Stretch(_sub.rectTransform, 122f, 10f, 24f, 72f);
+            Ui.Stretch(_sub.rectTransform, 122f, 22f, 24f, 60f);
+            // Phase 23: vòng lớn (giờ lớn tới giai đoạn sau), mảnh dưới dòng phụ
+            _growBar = Ui.Bar(PetChip, new Vector2(290f, 10f), UiTheme.Main(UiStyle.Sun), new Color(0f, 0f, 0f, 0.08f), name: "GrowBar");
+            var gr = (RectTransform)_growBar.transform;
+            gr.anchorMin = gr.anchorMax = new Vector2(0f, 0f);
+            gr.pivot = new Vector2(0f, 0f);
+            gr.anchoredPosition = new Vector2(122f, 12f);
+            _growBar.gameObject.SetActive(false);
             Press(PetChip, () => PetPressed?.Invoke());
 
             // chip Coin + nút hòm thư (phải)
@@ -100,6 +107,14 @@ namespace PawAI.Garden.View
         {
             _name.text = name ?? "";
             _sub.text = sub ?? "";
+        }
+
+        /// <summary>Vòng lớn trên chip tên: 0..1, âm = ẩn (trứng, Ultimate).</summary>
+        public void SetGrowth(float progress)
+        {
+            bool on = progress >= 0f;
+            if (_growBar.gameObject.activeSelf != on) _growBar.gameObject.SetActive(on);
+            if (on) _growBar.Set(progress);
         }
 
         public void SetCoins(int coins) => _count.Set(coins);

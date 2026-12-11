@@ -161,9 +161,21 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void Pvp_OpensFromTeen()
+        {
+            var health = new HealthService(_pets, _time, _cfg);
+            _pets.Current.Growth.Stage = EvolutionStage.Child;
+            Assert.IsFalse(RankService.CanPlayRanked(_pets, health, out string reason));
+            StringAssert.Contains("Teen", reason);
+            _pets.Current.Growth.Stage = EvolutionStage.Teen;
+            Assert.IsTrue(RankService.CanPlayRanked(_pets, health, out _));
+        }
+
+        [Test]
         public void SickPet_CannotPlayRanked()
         {
             var health = new HealthService(_pets, _time, _cfg);
+            _cfg.Rank.PvpMinStage = 0;
             Assert.IsTrue(RankService.CanPlayRanked(_pets, health, out _));
             _pets.SetNeglectForDebug(_cfg.Health.SickAfterHours + 1);
             Assert.IsFalse(RankService.CanPlayRanked(_pets, health, out string reason), "GDD G3: ốm cấm Rank");

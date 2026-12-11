@@ -41,11 +41,16 @@ namespace PawAI.App
             var pets = _services.Get<PetService>();
             if (pets.HasPet)
             {
-                string sub = SkillBook.StageName((int)_services.Get<EvolutionService>().Stage);
-                if (_services.TryGet(out BondService bond)) sub += " · " + bond.Title;
-                _hud.SetPet(pets.Current.Name, sub);
+                var evo = _services.Get<EvolutionService>();
+                // Phase 23: dòng phụ cho biết bé lớn tiếp khi nào (hoặc "chạm bé để lớn!"), thanh mảnh là vòng lớn
+                _hud.SetPet(pets.Current.Name, GrowthText.Chip(evo, SkillBook.StageName((int)evo.Stage)));
+                _hud.SetGrowth(evo.NextStage == null ? -1f : (evo.IsEvolutionPending ? 1f : evo.ProgressToNext));
             }
-            else _hud.SetPet("Trứng mới", pets.IsEggReady ? "sắp nở rồi!" : "đang ấp...");
+            else
+            {
+                _hud.SetPet("Trứng mới", pets.IsEggReady ? "sắp nở rồi!" : "đang ấp...");
+                _hud.SetGrowth(-1f);
+            }
             if (_services.TryGet(out EconomyService economy)) _hud.SetCoins(economy.Coins);
             _hud.SetMailBadge(_services.TryGet(out DailyService daily) && (daily.HasSomethingToClaim || daily.GiftReady));
             if (_services.TryGet(out MindHost mind) && mind.Download.Busy)

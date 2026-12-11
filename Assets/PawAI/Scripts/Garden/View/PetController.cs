@@ -33,7 +33,9 @@ namespace PawAI.Garden.View
         private PetMoodFx _fx;
         private Camera _cam;
         private Vector3 _foodPoint, _trainPoint;
-        private IDisposable _careSub, _createdSub, _evolvedSub, _dnaSub;
+        private IDisposable _careSub, _createdSub, _evolvedSub, _dnaSub, _readySub, _growSub;
+        private float _growTextFree;
+        private int _capToastDay = -1;
         private NVec2 _sentTarget = NoTarget;
         private PetActivity _lastActivity = (PetActivity)(-1);
         private AccessoryKind _accessory;
@@ -136,13 +138,40 @@ namespace PawAI.Garden.View
             // tiến hóa: quầng sáng + tiếng chuông (dáng tự đổi mượt theo SetGrowth); DNA trượt: dựng lại hình
             pc._evolvedSub = bus.Subscribe<PetEvolved>(e =>
             {
-                if (!pc._dead) pc._fx.Evolve(e.To == EvolutionStage.Ultimate);
+                if (pc._dead) return;
+                pc._fx.SetCocoon(evo != null && evo.IsEvolutionPending);   // đủ giờ cho giai đoạn sau nữa thì kén hiện lại ngay
+                pc._fx.Evolve(e.To == EvolutionStage.Ultimate);
             });
+            // đủ giờ lớn (Phase 23): bé vào kén, chờ bạn chạm vào bé để lớn (lễ tiến hóa)
+            pc._readySub = bus.Subscribe<PetEvolutionReady>(e =>
+            {
+                if (pc._dead) return;
+                pc._fx.SetCocoon(true);
+                GardenUi.Toast(e.Pet.Name + " đủ lớn rồi! Chạm vào bé để xem bé thành " + StageName(e.Next), 4f);
+            });
+            if (evo != null && evo.IsEvolutionPending) pc._fx.SetCocoon(true);
+            // giờ lớn thưởng (Phase 23): chữ "+5 phút lớn" bay lên trên đầu bé; chạm trần trong ngày thì báo 1 lần
+            pc._growSub = bus.Subscribe<GrowthGained>(e => pc.OnGrowthGained(e));
             pc._dnaSub = bus.Subscribe<PetDnaChanged>(e =>
             {
                 if (!pc._dead) pc.RebuildAvatar(e.Pet.Dna);
             });
             return pc;
+        }
+
+        private void OnGrowthGained(GrowthGained e)
+        {
+            if (_dead || !gameObject.activeSelf) return;
+            if (e.Minutes > 0.0 && Time.unscaledTime >= _growTextFree)
+            {
+                FloatingText.Show(transform.position + Vector3.up * 1.1f, GrowthText.Gained(e.Minutes), new Color(1f, 0.84f, 0.3f));
+                _growTextFree = Time.unscaledTime + 0.6f;   // nhiều việc cùng lúc: không chồng chữ
+            }
+            if (e.CapReached && _capToastDay != DateTime.Now.DayOfYear)
+            {
+                _capToastDay = DateTime.Now.DayOfYear;
+                GardenUi.Toast("Hôm nay bé lớn thêm đủ rồi, mai chăm tiếp để bé lớn nhanh nhé!", 3.5f);
+            }
         }
 
         /// <summary>Dựng lại hình thú theo DNA: ưu tiên model Gen 1, không có thì dùng thú tạm.</summary>
@@ -171,6 +200,8 @@ namespace PawAI.Garden.View
             _careSub?.Dispose();
             _createdSub?.Dispose();
             _evolvedSub?.Dispose();
+            _readySub?.Dispose();
+            _growSub?.Dispose();
             _dnaSub?.Dispose();
         }
 
@@ -441,8 +472,16 @@ namespace PawAI.Garden.View
         /// Chạm vào bé: bé quay lại nhìn, nhảy lên mừng, mắt híp, tim bay + tiếng kêu vui.
         /// Chạm 3 lần liền = cù: cười khúc khích, lắc mình. Ốm: chỉ được lau, không nhảy.
         /// </summary>
+        /// <summary>Tên giai đoạn để hiện cho người chơi.</summary>
+        public static string StageName(EvolutionStage s) => s.ToString();
+
         public void Tap()
         {
+            if (_evo != null && _evo.IsEvolutionPending && !IsIll && _evo.Evolve())   // lễ tiến hóa: chạm bé trong kén thì lớn
+            {
+                _tapGlow = 1f;
+                return;
+            }
             PetTapResult tap = _brain.OnTapped();
             if (tap == PetTapResult.Nudged)   // đang ngủ: chỉ cựa mình, ư ử (chạm nhầm không làm bé thức)
             {

@@ -153,8 +153,17 @@ namespace PawAI.Online
         public DateTime SeasonEndsUtc => RankRules.SeasonEndUtc(Season, C);
 
         /// <summary>Đấu PvP được không: cần thú sống, không ốm (GDD G3: ốm cấm Rank), không ngủ.</summary>
-        public static bool CanPlayRanked(PetService pets, HealthService health, out string reason) =>
-            BattleSession.CanStart(pets, health, out reason);
+        public static bool CanPlayRanked(PetService pets, HealthService health, out string reason)
+        {
+            if (!BattleSession.CanStart(pets, health, out reason)) return false;
+            int min = pets.Config.Rank.PvpMinStage;
+            if (pets.HasPet && (int)pets.Current.Growth.Stage < min)
+            {
+                reason = "phải lên " + (EvolutionStage)min;   // Phase 23: PvP từ Teen ("Tìm trận (thú phải lên Teen)")
+                return false;
+            }
+            return true;
+        }
 
         /// <summary>
         /// Ghi kết quả 1 trận PvP tính trên máy (mạng giả lập, chưa có máy chủ; mình là bên `localSide`). Trả kết quả để View hiện.

@@ -392,6 +392,9 @@ namespace PawAI.Core
 
         public int SeasonDays = 30;
 
+        /// <summary>Phase 23 (Docs/PACING_PROPOSAL.md): đấu trường PvP mở khi bé lên giai đoạn này (0 Baby … 2 Teen). Trước đó chỉ đấu hình nộm.</summary>
+        public int PvpMinStage = 2;
+
         /// <summary>Mùa 1 bắt đầu lúc này (UTC); mùa n bắt đầu sau đó (n - 1) × 30 ngày.</summary>
         public DateTime SeasonEpochUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 

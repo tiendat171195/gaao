@@ -44,6 +44,7 @@ namespace PawAI.App
             bus.Subscribe<BondLevelUp>(OnBondLevelUp);
             bus.Subscribe<FavoriteFound>(OnFavoriteFound);
             bus.Subscribe<PetBirthday>(OnBirthday);
+            bus.Subscribe<GrowthRewarded>(OnGrowthRewarded);
             bus.Subscribe<MemoryAdded>(OnMemory);
             bus.Subscribe<PetCreated>(e => _seenMemories = MemCount());
         }
@@ -84,6 +85,19 @@ namespace PawAI.App
             _careCards.Add(new KeyValuePair<string, string>("Chúc mừng sinh nhật " + PetName + "!",
                 PetName + " tròn " + MemoryLog.AgeText(e.Days) + (e.Coins > 0 ? "\nQuà mừng: +" + e.Coins + " Coin" : "") +
                 "\nXem lại chặng đường của bé trong sổ tay (gốc cây cạnh ổ ngủ)."));
+            FlushCareNews();
+        }
+
+        /// <summary>Phase 23: bé lớn lên (sau lễ chạm kén) → thẻ mừng kèm quà của giai đoạn mới.</summary>
+        private static void OnGrowthRewarded(GrowthRewarded e)
+        {
+            var evo = _services.Get<EvolutionService>();
+            string next = evo.NextStage == null ? "Bé đã lớn hết cỡ. Chăm tiếp để bé có thêm sao Ultimate!"
+                        : evo.IsEvolutionPending ? "Bé đủ lớn cho giai đoạn sau rồi, chạm bé lần nữa nhé!"
+                        : evo.HoursToNext <= 0.0 ? "Giai đoạn sau: " + evo.NextStage.Value + " (xem điều kiện trong sổ tay)."
+                        : "Giai đoạn sau: " + evo.NextStage.Value + " (" + GrowthText.Left(evo.HoursToNext) + " nếu bé khỏe, chăm tốt thì nhanh hơn).";
+            _careCards.Add(new KeyValuePair<string, string>(PetName + " đã thành " + e.Stage + "!",
+                (e.Text != null ? e.Text + "\n" : "") + next));
             FlushCareNews();
         }
 
@@ -362,7 +376,7 @@ namespace PawAI.App
             EvolutionConfig e = pets.Config.Evolution;
             rows.Add(BookRow.Head("Đã thuộc " + tricks.LearnedCount + "/" + TrickBook.Count + " trò"));
             rows.Add(BookRow.Line("Thuộc " + e.UltimateTricksNeeded + " trò cũng đủ điều kiện lên Ultimate như thuộc 4 chiêu đấu (vẫn cần tròn " +
-                                  Num(e.UltimateAtDays) + " ngày tuổi, chăm tốt, 7 ngày không ốm)." + (tricks.EnoughForUltimate ? " ✓ Bé đã đủ trò!" : "")));
+                                  Num(e.UltimateAtDays) + " ngày lớn, chăm tốt, 7 ngày không ốm)." + (tricks.EnoughForUltimate ? " ✓ Bé đã đủ trò!" : "")));
             rows.Add(BookRow.Line("Hôm nay còn " + tricks.LessonsLeftToday + " lượt dạy · bé vui và no thì dễ làm theo (bây giờ: " +
                                   Mathf.RoundToInt(tricks.SuccessChance * 100f) + "%)."));
             if (tricks.LearnedCount > 0)

@@ -190,7 +190,8 @@ namespace PawAI.App
             double age = pets.Current.AgeDays(time.UtcNow);
             GUILayout.Space(4f);
             string form = evo.Form != AdultForm.None ? "dạng " + evo.Form : "đang nghiêng " + evo.LeaningForm;
-            GUILayout.Label($"Tiến hóa: {evo.Stage} · {age:0.0} ngày · {form} · CareScore {evo.CareScore:0} · chiêu {evo.LearnedSkills}/4" +
+            GUILayout.Label($"Tiến hóa: {evo.Stage} · {age:0.0} ngày · {evo.GrowthHours:0.0} giờ lớn (còn {evo.HoursToNext:0.0}, thưởng hôm nay còn {evo.BonusHoursLeftToday:0.0})" +
+                            (evo.IsEvolutionPending ? " · ĐANG CHỜ CHẠM KÉN" : "") + $" · {form} · CareScore {evo.CareScore:0} · chiêu {evo.LearnedSkills}/4" +
                             (evo.CanUltimate ? " · đủ điều kiện Ultimate" : ""), _label);
             GUILayout.Label("Điểm tập: " + evo.Training, _small);
             GUILayout.Label(evo.Stats.ToString(), _small);
@@ -199,11 +200,11 @@ namespace PawAI.App
                             ": V " + FormSkills.SpecialLabel(kit) + " · đỡ " + FormSkills.GuardLabel(kit) + " · Z " + FormSkills.UltimateLabel(kit), _small);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("+1 ngày tuổi", _button)) pets.AgeForDebug(1);
-            if (GUILayout.Button("Lên giai đoạn", _button))
+            if (GUILayout.Button("+24 giờ lớn", _button)) evo.AddGrowthHoursForDebug(24);
+            if (GUILayout.Button("Lên giai đoạn", _button))   // Phase 23: đủ giờ lớn rồi chạm kén luôn
             {
-                double next = evo.Stage == EvolutionStage.Baby ? c.ChildAtDays : evo.Stage == EvolutionStage.Child ? c.TeenAtDays
-                            : evo.Stage == EvolutionStage.Teen ? c.AdultAtDays : c.UltimateAtDays;
-                if (next > age) pets.AgeForDebug(next - age + 0.01);
+                if (!evo.IsEvolutionPending && evo.HoursToNext > 0) evo.AddGrowthHoursForDebug(evo.HoursToNext + 0.01);
+                evo.Evolve();
             }
             if (GUILayout.Button("Thuộc 1 chiêu", _button)) evo.LearnSkill();
             if (GUILayout.Button("Đổi hệ chiêu", _button))   // thử hiệu ứng từng hệ: theo dáng thật → Lửa → Nước → Ánh Sáng → Thép → Bóng Tối

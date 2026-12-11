@@ -52,6 +52,9 @@ namespace PawAI.Pet.View
         private Transform _glow;
         private float _evolveT = -1f;
         private bool _aura;
+        private Transform _cocoon;
+        private Transform[] _cocoonMotes;
+        private bool _cocoonOn;
         private Transform[] _auraDots;
 
         public void Init(IPetAvatar avatar)
@@ -137,6 +140,53 @@ namespace PawAI.Pet.View
             Sfx.Play(SoundId.Chime, 0.6f);
         }
 
+        /// <summary>
+        /// Kén lớn (Phase 23): bé đủ giờ lớn, chờ người chơi chạm để tiến hóa. Vòng sáng phập phồng dưới chân bé +
+        /// đốm sáng bay lên quanh bé (vật liệu tự sáng, không cần shader trong suốt). Tắt khi bé đã lớn.
+        /// </summary>
+        public void SetCocoon(bool on)
+        {
+            _cocoonOn = on;
+            if (!on || _root == null || _cocoon != null) return;
+            _cocoon = Prim.Make(PrimitiveType.Cylinder, _root, Vector3.zero, Vector3.zero, Prim.Hex("#FFF2B0"), smoothness: 0.9f).transform;
+            Glow(_cocoon, new Color(1.6f, 1.4f, 0.8f));
+            _cocoonMotes = new Transform[8];
+            for (int i = 0; i < _cocoonMotes.Length; i++)
+            {
+                _cocoonMotes[i] = Prim.Make(PrimitiveType.Sphere, _root, Vector3.zero, Vector3.zero, Prim.Hex("#FFE27A"), smoothness: 0.9f).transform;
+                Glow(_cocoonMotes[i], new Color(2f, 1.7f, 0.7f));
+            }
+        }
+
+        public bool CocoonOn => _cocoonOn;
+
+        private static void Glow(Transform t, Color c)
+        {
+            if (t.GetComponent<Collider>() is Collider col) Destroy(col);
+            if (t.GetComponent<Renderer>() is Renderer r)
+            {
+                r.sharedMaterial = MaterialFactory.Glow(c);
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+        }
+
+        private void UpdateCocoon(float time)
+        {
+            if (_cocoon == null && _cocoonOn) SetCocoon(true);   // bật trước lúc có hình: dựng khi đã có
+            if (_cocoon == null) return;
+            float s = _cocoonOn ? 1.25f + Mathf.Sin(time * 2.6f) * 0.08f : 0f;
+            _cocoon.position = transform.position + Vector3.up * 0.02f;
+            _cocoon.localScale = new Vector3(s, _cocoonOn ? 0.01f : 0f, s);
+            for (int i = 0; i < _cocoonMotes.Length; i++)
+            {
+                float k = time * 0.45f + i / (float)_cocoonMotes.Length;
+                k -= Mathf.Floor(k);
+                float a = i * 2.1f + time * 0.8f;
+                _cocoonMotes[i].position = transform.position + new Vector3(Mathf.Cos(a) * 0.55f, 0.1f + k * 1.3f, Mathf.Sin(a) * 0.55f);
+                _cocoonMotes[i].localScale = Vector3.one * (_cocoonOn ? 0.06f * Mathf.Sin(k * Mathf.PI) : 0f);
+            }
+        }
+
         /// <summary>Ultimate: 3 đốm vàng bay chậm quanh thú.</summary>
         public void SetAura(bool on) => _aura = on;
 
@@ -183,6 +233,7 @@ namespace PawAI.Pet.View
 
             UpdateHealth(dt, time, head);
             UpdateEvolve(dt, time);
+            UpdateCocoon(time);
 
             // Zzz khi ngủ
             if (_sleeping)
