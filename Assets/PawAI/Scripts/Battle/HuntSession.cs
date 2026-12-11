@@ -137,6 +137,7 @@ namespace PawAI.Battle
             HuntConfig c = Sim.Config;
             StrengthGained = _evo.AddTraining(TrainingAxis.Strength, Math.Min(c.MaxStrengthPoints, Sim.Kills * c.KillStrength));
             SpeedGained = _evo.AddTraining(TrainingAxis.Speed, Math.Min(c.MaxSpeedPoints, Sim.Dodges * c.DodgeSpeed));
+            _evo.Live(LifeActivity.Train, 1f);
             if (_pets.HasPet)
             {
                 _pets.Spend(NeedType.Energy, _costs.FightEnergyCost);

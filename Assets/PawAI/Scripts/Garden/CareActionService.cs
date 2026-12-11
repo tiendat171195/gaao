@@ -83,6 +83,7 @@ namespace PawAI.Garden
             if (energy > 0f) _pets.Care(NeedType.Energy, energy);
             if (ill) _health.MarkCarefulCare(CarefulCareKind.Porridge);
             _evo.AddTraining(TrainingAxis.Care, _pets.Config.Evolution.CareFeed);
+            _evo.Live(LifeActivity.Food, 1f);
             if (train.HasValue && trainPoints > 0f && !ill) _evo.AddTraining(train.Value, trainPoints);
             return Done(CareKind.Feed, CareResult.Ok, name);
         }
@@ -98,6 +99,7 @@ namespace PawAI.Garden
             _pets.Care(NeedType.Mood, _cfg.FeedMood);
             if (ill) _health.MarkCarefulCare(CarefulCareKind.Porridge);
             _evo.AddTraining(TrainingAxis.Care, _pets.Config.Evolution.CareFeed);
+            _evo.Live(LifeActivity.Food, 1f);
             return Done(CareKind.Feed, CareResult.Ok, ill ? "cháo" : null);
         }
 
@@ -209,6 +211,7 @@ namespace PawAI.Garden
         {
             if (!_pets.HasPet || meters <= 0f || _health.IsIll) return;
             _evo.AddTraining(TrainingAxis.Speed, meters * _pets.Config.Evolution.SpeedPerMeterLed);
+            _evo.Live(LifeActivity.Move, meters / 100f);
         }
 
         public void Wake()

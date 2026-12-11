@@ -102,6 +102,7 @@ namespace UnityEngine
         public string tag { get; set; }
         public T AddComponent<T>() where T : Component => default;
         public T GetComponent<T>() => default;
+        public T[] GetComponentsInChildren<T>(bool includeInactive) => new T[0];
         public static GameObject CreatePrimitive(PrimitiveType type) => new GameObject();
     }
 
@@ -168,6 +169,7 @@ namespace UnityEngine
     {
         public float x, y, z;
         public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; }
+        public float this[int index] { get => index == 0 ? x : index == 1 ? y : z; set { if (index == 0) x = value; else if (index == 1) y = value; else z = value; } }
         public static Vector3 zero => default;
         public static Vector3 one => new Vector3(1, 1, 1);
         public static Vector3 up => new Vector3(0, 1, 0);
@@ -206,6 +208,7 @@ namespace UnityEngine
         public static Quaternion LookRotation(Vector3 forward, Vector3 upwards) => default;
         public static Quaternion Slerp(Quaternion a, Quaternion b, float t) => a;
         public static Quaternion AngleAxis(float angle, Vector3 axis) => default;
+        public static Quaternion Inverse(Quaternion rotation) => rotation;
         public static Quaternion operator *(Quaternion a, Quaternion b) => a;
         public static Vector3 operator *(Quaternion rotation, Vector3 point) => point;
     }
@@ -277,6 +280,7 @@ namespace UnityEngine
         public void SetColor(string name, Color value) { }
         public void SetVector(string name, Vector4 value) { }
         public void SetTexture(string name, Texture value) { }
+        public Texture GetTexture(string name) => null;
         public int renderQueue { get; set; }
     }
 

@@ -314,6 +314,15 @@ Bé (Baby / Child) luôn dễ thương: đầu to hơn 30%, chân ngắn hơn, m
   (cào lửa làm lá cháy sém...), chiêu tung xa phun / bắn lên trời; chiêu có choáng hóa đá / đóng băng chiếc lá. Lần đầu khoe ghi vào sổ kỷ niệm.
 - Bạn chạm / gọi / cho ăn / dắt bé lúc đang làm thì bé thôi ngay. Bảng DEV ▸ Loài thú ▸ **Làm tập tính**, **Khoe kỹ năng**, **Tập tính ngay** (bỏ giãn cách).
 
+## 13. Model 3D theo tiến hóa + dáng theo cách nuôi (Phase 22, `Species/ModelCatalog.cs`, `Evolution/Lifestyle.cs`, `View/ModelDress.cs`)
+
+- Thân tự dựng (sculpt) đã tắt mặc định (`SpeciesAvatar.UseSculpt = false`). Thú dùng model 3D làm bằng Meshy, đặt ở `Resources/Pets/Species/`.
+- Mỗi loài 13 model: `<Loài>_Baby`, `_Child`, `_Teen` (chưa có hệ, dùng chung cả loài), `<Loài>_Adult_<Hệ>` × 5, `<Loài>_Ultimate_<Hệ>` × 5 (Fire, Water, Light, Steel, Shadow). Ví dụ `Cat_Adult_Fire`.
+- Thiếu file thì lấy model gần nhất (`ModelCatalog.Candidates`): đúng tên → cùng hệ ở giai đoạn có hệ kia → giai đoạn chưa có hệ gần nhất (bằng nhau thì lấy giai đoạn lớn hơn) → hệ khác. Loài chưa có model nào thì mượn model Mèo (`ModelDress.BorrowCatWhenMissing`), cuối cùng mới dùng khối blueprint.
+- DNA cố định áp lên mọi model: màu lông (shader `PawAI/ModelSkin` tô lại vùng lông ít bão hòa của texture, model có hệ chỉ pha 35%), cỡ đầu, độ dài chân (giữ chân chạm đất), độ tròn thân. Vùng sáng rực của texture (vệt lửa) tự phát sáng ở hệ Lửa, Ánh sáng. Màu mắt chưa đổi được: cần mắt là mesh riêng.
+- Dáng theo cách nuôi (`LifestyleRules`): ăn = 1 điểm/bữa, vận động = 1/lượt chơi hoặc 100 m đi dạo, tập = 1/buổi tập hoặc săn. Mức gần đây giảm một nửa sau 3 ngày. Mập = ăn nhiều hơn vận động + tập; săn chắc = tập nhiều (ngực nở hơn); cỡ thân 0,9 → 1,15 theo tổng cả đời, không bao giờ nhỏ lại.
+- Model ngoài cần xương tên chuẩn như mục 9 (body, waist, chest, neck, head, jaw, ear_l/r, leg_*, tail_n) + socket; gắn xương trong Blender vì auto-rig của Meshy chỉ cho người.
+
 ## 12. Công cụ
 
 ```bash

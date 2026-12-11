@@ -105,6 +105,7 @@ namespace PawAI.Garden
             _pets.Spend(NeedType.Energy, _cfg.Energy[k]);
             _pets.Spend(NeedType.Satiety, _cfg.Satiety[k]);
             _evo.AddTraining(TrainingAxis.Speed, _cfg.SpeedPoints[k]);
+            _evo.Live(LifeActivity.Move, 1f);
             _bus.Publish(new PlayDone(kind));
             return true;
         }

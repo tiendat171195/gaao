@@ -1499,6 +1499,7 @@ namespace PawAI.Battle
                 if (_pets.HasPet && mood > 0f) _pets.Care(NeedType.Mood, mood);
                 if (_pets.HasPet) r.MoodGained = Math.Max(0f, _pets.Current.Needs.Mood - before);
                 r.SpeedGained = _evo.AddTraining(TrainingAxis.Speed, sim.Meters * _cfg.SpeedPerMeter);
+                _evo.Live(LifeActivity.Move, sim.Meters / 100f);
             }
             _pets.Save();
             _log?.Info("[PawAI] Đi dạo " + sim.Def.Name + ": " + r.Found + " món, " + r.Coins + " Coin, " + r.Meters.ToString("0") + " m, khám phá " +

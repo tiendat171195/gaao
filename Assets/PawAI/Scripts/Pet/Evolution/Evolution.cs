@@ -93,6 +93,9 @@ namespace PawAI.Pet
 
         /// <summary>DNA đã trượt về dạng đang nghiêng tới hết ngày tuổi này.</summary>
         public int DriftedDay;
+
+        /// <summary>Phase 22: cách nuôi (ăn, vận động, tập) quyết định độ mập / săn chắc / cỡ thân. File lưu cũ không có: tạo mới.</summary>
+        public Lifestyle Life = new Lifestyle();
     }
 
     /// <summary>Hình dáng theo giai đoạn: trọng số blendshape 5 dạng Adult (tổng = mức lớn) + Ultimate.</summary>
@@ -100,6 +103,18 @@ namespace PawAI.Pet
     {
         public float Fire, Water, Light, Steel, Shadow;
         public bool Ultimate;
+
+        /// <summary>Phase 22: dáng do cách nuôi (0 = gầy / chưa săn chắc). Size = hệ số cỡ thân, 0 = chưa biết (coi như 1).</summary>
+        public float Fat, Fit, Size;
+
+        public BodyLook Body => new BodyLook { Fat = Fat, Fit = Fit, Size = Size > 0f ? Size : 1f };
+
+        public void SetBody(BodyLook b)
+        {
+            Fat = b.Fat;
+            Fit = b.Fit;
+            Size = b.Size;
+        }
 
         public float Get(AdultForm f)
         {
@@ -290,6 +305,7 @@ namespace PawAI.Pet
         {
             var look = new GrowthLook();
             PetGrowth g = pet.Growth;
+            look.SetBody(LifestyleRules.Body(g.Life));
             double age = pet.AgeDays(now);
             if (g.Stage >= EvolutionStage.Adult && g.Form != AdultForm.None)
             {
@@ -326,6 +342,8 @@ namespace PawAI.Pet
             PetGrowth g = pet.Growth;
             bool ill = pet.Health != null && HealthRules.IsIll(pet.Health.Stage);
             if (ill) g.LastIllUtc = endUtc;
+            if (g.Life == null) g.Life = new Lifestyle();
+            LifestyleRules.Decay(g.Life, hours);
 
             // mức chăm sóc của bước này: trung bình 4 nhu cầu (ốm thì chỉ tính nửa)
             PetNeeds n = pet.Needs;

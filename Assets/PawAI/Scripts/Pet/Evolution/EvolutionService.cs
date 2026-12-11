@@ -92,6 +92,21 @@ namespace PawAI.Pet
             return add;
         }
 
+        /// <summary>
+        /// Phase 22: ghi 1 việc nuôi (1 bữa ăn = 1, 1 lượt chơi = 1, 100 m đi dạo = 1, 1 buổi tập = 1) — ăn nhiều thì mập,
+        /// tập nhiều thì săn chắc, nuôi càng nhiều thì càng lớn. Không giới hạn theo ngày (khác điểm tập).
+        /// </summary>
+        public void Live(LifeActivity activity, float units)
+        {
+            PetGrowth g = Growth;
+            if (g == null) return;
+            if (g.Life == null) g.Life = new Lifestyle();
+            LifestyleRules.Add(g.Life, activity, units);
+        }
+
+        /// <summary>Dáng thân hiện tại do cách nuôi.</summary>
+        public BodyLook Body => LifestyleRules.Body(Growth?.Life);
+
         /// <summary>Còn tập được hướng này hôm nay không.</summary>
         public bool HasRoomToday(TrainingAxis axis)
         {
@@ -115,6 +130,7 @@ namespace PawAI.Pet
             if (_pets.Current.Needs.Energy < c.WorkoutMinEnergy) return WorkoutResult.TooTired;
             if (!HasRoomToday(TrainingAxis.Strength)) return WorkoutResult.DailyLimit;
             AddTraining(TrainingAxis.Strength, c.WorkoutStrength);
+            Live(LifeActivity.Train, 1f);
             _pets.Spend(NeedType.Energy, c.WorkoutEnergyCost);
             _pets.Spend(NeedType.Satiety, c.WorkoutSatietyCost);
             return WorkoutResult.Ok;

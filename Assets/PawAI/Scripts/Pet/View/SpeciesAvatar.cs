@@ -20,8 +20,14 @@ namespace PawAI.Pet.View
         /// <summary>DEV: tắt để luôn dùng model dựng từ bản vẽ (so với model ngoài).</summary>
         public static bool UseExternalModels = true;
 
-        /// <summary>Phase 20: 5 loài đã làm đẹp dùng thân da liền bọc xương (tắt = về model ghép khối Phase 19, để so sánh ở bảng DEV).</summary>
-        public static bool UseSculpt = true;
+        /// <summary>
+        /// Phase 20: thân da liền bọc xương dựng bằng code. Phase 22: TẮT mặc định — chỉ dùng model 3D theo tiến hóa (ModelDress);
+        /// bật lại ở bảng DEV để so sánh. Chưa có model 3D nào (cả loài lẫn Mèo) thì vẫn dựng model ghép khối để bé không biến mất.
+        /// </summary>
+        public static bool UseSculpt = false;
+
+        /// <summary>Phase 22: model 3D theo tiến hóa (Resources/Pets/Species/&lt;Loài&gt;_&lt;Giai đoạn&gt;[_&lt;Hệ&gt;], xem ModelCatalog).</summary>
+        public static bool UseStageModels = true;
 
         private const float GrowthPerSecond = 0.35f;
         private static readonly AdultForm[] Forms = { AdultForm.Fire, AdultForm.Water, AdultForm.Light, AdultForm.Steel, AdultForm.Shadow };
@@ -36,6 +42,7 @@ namespace PawAI.Pet.View
         private AdultForm _form;
         private bool _growthSet;
         private float _scaleShown = -1f;
+        private BodyLook _bodyLook = BodyLook.Default;
         private System.Random _rnd = new System.Random(1);
 
         // ---- xương (null = model không có xương đó: phần chuyển động đó bỏ qua) ----
@@ -69,6 +76,8 @@ namespace PawAI.Pet.View
         private CreatureMotion _cm;
         private Transform[] _rigT;
         private Vector3[] _rigRest;
+        private Quaternion[] _rigA;   // Phase 22: hướng nghỉ của xương model 3D (toạ độ model), null = xương không xoay lúc nghỉ
+        private int[] _rigParent;
         private float _glowShown = -1f;
 
         /// <summary>Bộ chuyển động riêng của loài đang chạy (null = model ghép khối / model ngoài dùng hoạt cảnh Phase 19). Bảng DEV đọc được.</summary>
@@ -138,9 +147,32 @@ namespace PawAI.Pet.View
             _bp = BlueprintBuilder.For(_dna, stage, form);   // vẫn dựng bản vẽ: số liệu dáng thân, chỗ gắn giáp, tên
             ClearBuilt();
             _visual = Prim.Group(transform, "Visual");
-            _built = UseExternalModels ? SpeciesModel.LoadExternal(_bp, _visual) : null;
-            SculptMesh sculpt = _built == null && UseSculpt ? SculptModel.MeshFor(_dna, stage, form) : null;   // Phase 20: thân da liền (5 loài đã làm đẹp)
             _cm = null;
+            _rigA = null;
+            _built = UseStageModels ? ModelDress.Load(_dna, _bp, stage, form, _bodyLook, _visual) : null;   // Phase 22: model 3D theo tiến hóa
+            if (_built != null)
+            {
+                SculptSpec rig = ModelDress.Rig(_built, _visual, out Transform[] bones, out Quaternion[] rest);
+                rig.HeadTopY = HeadTopOf(rig);
+                _bp.Scale = _def.Size * _bodyLook.Size;   // cỡ: model đã đúng cỡ giai đoạn; lớn thêm theo cách nuôi (không theo gene Size)
+                _bp = SculptProxy.Blueprint(rig, _bp);
+                _cm = CreatureMotion.Create(rig, _def, (int)(DnaGenerator.Mix(_dna) & 0x7FFFFFFF));
+                if (_cm != null)
+                {
+                    _rigT = bones;
+                    _rigRest = new Vector3[bones.Length];
+                    _rigA = rest;
+                    _rigParent = new int[bones.Length];
+                    for (int i = 0; i < bones.Length; i++)
+                    {
+                        _rigRest[i] = bones[i].localPosition;
+                        _rigParent[i] = _cm.Rig.Parent[i];
+                    }
+                    _glowShown = -1f;
+                }
+            }
+            if (_built == null && UseExternalModels) _built = SpeciesModel.LoadExternal(_bp, _visual);
+            SculptMesh sculpt = _built == null && UseSculpt ? SculptModel.MeshFor(_dna, stage, form) : null;   // Phase 20: thân da liền (5 loài đã làm đẹp)
             if (sculpt != null)
             {
                 _built = SculptModel.Build(sculpt, _visual);
@@ -163,6 +195,15 @@ namespace PawAI.Pet.View
             if (_scaleShown < 0f) _scaleShown = _bp.Scale;
             _visual.localScale = Vector3.one * _scaleShown;
             _appliedDirt = _appliedPale = -1f;
+        }
+
+        /// <summary>Đỉnh đầu (m, toạ độ model): điểm gắn chóp đầu, không có thì đầu + 0,1 m.</summary>
+        private static float HeadTopOf(SculptSpec spec)
+        {
+            int top = spec.BoneIndex(SpeciesBones.SocketHeadTop);
+            if (top >= 0) return spec.Bones[top].Pos.Y;
+            int head = spec.BoneIndex(SpeciesBones.Head);
+            return head >= 0 ? spec.Bones[head].Pos.Y + spec.HeadRadius : 0.3f;
         }
 
         private void CacheJoints()
@@ -376,8 +417,12 @@ namespace PawAI.Pet.View
                     f = k;
                 }
             if (st < EvolutionStage.Adult) f = AdultForm.None;
+            BodyLook body = look.Body;
+            bool bodyChanged = Mathf.Abs(body.Fat - _bodyLook.Fat) > 0.08f || Mathf.Abs(body.Fit - _bodyLook.Fit) > 0.08f;
+            _bodyLook = body;
             if (_dna == null) return;
-            if (st != _stage || f != _form)
+            if (_built != null && _built.External && _rigA != null) _bp.Scale = _def.Size * body.Size;   // lớn dần theo cách nuôi (phóng to mượt)
+            if (st != _stage || f != _form || (bodyChanged && _rigA != null))
             {
                 if (!_growthSet) _scaleShown = -1f;   // lần đầu: hiện đúng cỡ ngay (không "lớn dần" lúc mở game)
                 Rebuild(st, f);
@@ -906,8 +951,26 @@ namespace PawAI.Pet.View
                 if (t == null) continue;
                 System.Numerics.Quaternion q = rig.Local[i];
                 System.Numerics.Vector3 o = rig.Offset[i];
-                t.localRotation = new Quaternion(q.X, q.Y, q.Z, q.W);
-                t.localPosition = _rigRest[i] + new Vector3(o.X, o.Y, o.Z);
+                var lq = new Quaternion(q.X, q.Y, q.Z, q.W);
+                var lo = new Vector3(o.X, o.Y, o.Z);
+                if (_rigA != null)
+                {
+                    // model 3D (Phase 22): xương có hướng nghỉ A riêng. Xoay của bộ xương động (cha nghỉ = trục model) đổi sang hướng của xương thật:
+                    // local = A_cha⁻¹ · xoay · A_con, dời tính theo trục model rồi đổi sang trục cha thật (chia cỡ cha).
+                    int p = _rigParent[i];
+                    Quaternion ap = p >= 0 ? _rigA[p] : Quaternion.identity;
+                    Quaternion inv = Quaternion.Inverse(ap);
+                    t.localRotation = inv * lq * _rigA[i];
+                    Vector3 off = inv * lo;
+                    Transform pt = t.parent;
+                    if (pt != null) off = new Vector3(off.x / Mathf.Max(1e-4f, pt.lossyScale.x / _visual.lossyScale.x),
+                                                      off.y / Mathf.Max(1e-4f, pt.lossyScale.y / _visual.lossyScale.y),
+                                                      off.z / Mathf.Max(1e-4f, pt.lossyScale.z / _visual.lossyScale.z));
+                    t.localPosition = _rigRest[i] + off;
+                    continue;
+                }
+                t.localRotation = lq;
+                t.localPosition = _rigRest[i] + lo;
             }
             System.Numerics.Quaternion rr = _cm.RootRot;
             _visual.localPosition = new Vector3(_cm.RootPos.X, _cm.RootPos.Y, _cm.RootPos.Z);

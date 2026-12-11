@@ -1,0 +1,232 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace PawAI.Pet.View
+{
+    /// <summary>
+    /// Model 3D theo tiến hóa (Phase 22): nạp đúng file của (loài, giai đoạn, hệ) theo <see cref="ModelCatalog"/>, rồi "mặc" DNA + cách nuôi lên:
+    ///  * màu lông DNA qua shader PawAI/ModelSkin (đổi vùng lông của texture, giữ sợi lông / sáng tối; model đã có hệ thì đổi nhẹ để giữ màu hệ);
+    ///  * cỡ đầu, độ dài chân theo DNA (cố định cả đời); độ mập / săn chắc theo cách nuôi — bằng xương, lưới co giãn theo;
+    ///  * bộ xương đọc ra <see cref="SculptSpec"/> để CreatureMotion (đi, chạy, nhảy, cào...) chạy như thân da liền.
+    /// Model cần xương đúng tên chuẩn (SpeciesBones, như bộ xương thân da liền của loài); xương có xoay lúc nghỉ cũng được.
+    /// </summary>
+    public static class ModelDress
+    {
+        /// <summary>Loài chưa có model nào thì mượn model Mèo cùng giai đoạn (chỉ để test lúc chưa làm đủ model).</summary>
+        public static bool BorrowCatWhenMissing = true;
+
+        private static Shader _skin;
+
+        /// <summary>Tìm prefab model cho (loài, giai đoạn, hệ); null = cả loài lẫn Mèo đều chưa có model nào.</summary>
+        public static GameObject Find(Species species, EvolutionStage stage, AdultForm form, out string file)
+        {
+            foreach (string n in ModelCatalog.Candidates(species, stage, form))
+            {
+                GameObject go = Resources.Load<GameObject>(SpeciesModel.ExternalFolder + n);
+                if (go == null) continue;
+                file = n;
+                return go;
+            }
+            if (BorrowCatWhenMissing && species != Species.Cat) return Find(Species.Cat, stage, form, out file);
+            file = null;
+            return null;
+        }
+
+        /// <summary>Nạp + mặc DNA. null = chưa có model (hoặc model thiếu xương đầu).</summary>
+        public static SpeciesModel.Built Load(PetDna dna, SpeciesBlueprint bp, EvolutionStage stage, AdultForm form, BodyLook body, Transform parent)
+        {
+            if (dna == null) return null;
+            GameObject prefab = Find((Species)dna.Species, stage, form, out string file);
+            if (prefab == null) return null;
+            GameObject go = Object.Instantiate(prefab, parent);
+            go.name = "Model_" + file;
+            var b = new SpeciesModel.Built { External = true };
+            Collect(go.transform, b.Bones);
+            b.Root = b.Bone(SpeciesBones.Root) ?? go.transform;
+            if (b.Bone(SpeciesBones.Head) == null)
+            {
+                Object.Destroy(go);
+                return null;
+            }
+            bool formModel = file.EndsWith("_" + form, System.StringComparison.Ordinal) && form != AdultForm.None;
+            Paint(go, bp, formModel, form, b);
+            Shape(b, dna, body, parent);
+            Head(b, parent);
+            return b;
+        }
+
+        // ------------------------------------------------------------------ màu
+
+        private static void Paint(GameObject go, SpeciesBlueprint bp, bool formModel, AdultForm form, SpeciesModel.Built b)
+        {
+            if (_skin == null) _skin = Shader.Find("PawAI/ModelSkin");
+            if (_skin == null) return;
+            Color fur = bp != null && PetColorUtil.TryHex(bp.Color(ColorSlot.Main), out Color c) ? c : Color.white;
+            foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                Material[] mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    Material src = mats[i];
+                    var m = new Material(_skin) { name = "ModelSkin" };
+                    Texture tex = src == null ? null : src.HasProperty("_BaseMap") ? src.GetTexture("_BaseMap") : src.HasProperty("_MainTex") ? src.GetTexture("_MainTex") : null;
+                    if (tex != null) m.SetTexture("_BaseMap", tex);
+                    m.SetColor("_FurColor", fur);
+                    m.SetFloat("_TintAmount", formModel ? 0.35f : 1f);   // model đã có hệ: giữ màu hệ, chỉ ngả về màu lông DNA
+                    m.SetFloat("_GlowFromTex", formModel && (form == AdultForm.Fire || form == AdultForm.Light) ? 1.6f : 0f);
+                    mats[i] = m;
+                    b.Owned.Add(m);
+                    b.Tint.Add(m);
+                    b.TintBase.Add(Color.white);
+                }
+                r.sharedMaterials = mats;
+                if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = false;
+            }
+        }
+
+        // ------------------------------------------------------------------ dáng: DNA (cố định) + cách nuôi
+
+        private static readonly string[] Girth = { SpeciesBones.Body, "waist", SpeciesBones.Chest };
+        private static readonly string[] Legs = { SpeciesBones.LegFL, SpeciesBones.LegFR, SpeciesBones.LegBL, SpeciesBones.LegBR };
+
+        private static void Shape(SpeciesModel.Built b, PetDna dna, BodyLook body, Transform space)
+        {
+            // đầu to / nhỏ (DNA)
+            Transform head = b.Bone(SpeciesBones.Head);
+            if (head != null) head.localScale *= 0.92f + dna.HeadSize / 15f * 0.16f;
+
+            // chân dài / ngắn (DNA): kéo dài các đốt chân, rồi nâng thân để bàn chân vẫn chạm đất
+            float legK = 0.9f + dna.LegLength / 15f * 0.2f;
+            float footBefore = LowestFoot(b, space);
+            foreach (string leg in Legs)
+            {
+                Transform t = b.Bone(leg);
+                if (t == null) continue;
+                foreach (Transform c in t.GetComponentsInChildren<Transform>(true))
+                    if (c != t && c.name.StartsWith(leg, System.StringComparison.Ordinal)) c.localPosition *= legK;
+            }
+            float footAfter = LowestFoot(b, space);
+            Transform lift = b.Bone(SpeciesBones.Body);
+            if (lift != null && !float.IsNaN(footBefore) && !float.IsNaN(footAfter))
+                lift.position += space.TransformVector(new Vector3(0f, footBefore - footAfter, 0f));
+
+            // mập (DNA + ăn nhiều, ít vận động) / săn chắc (tập nhiều): nở ngang thân, ngực nở hơn khi săn chắc; cổ, đầu, đuôi giữ nguyên
+            float girth = (0.95f + dna.Chubby / 15f * 0.1f) * (1f + 0.22f * body.Fat - 0.05f * body.Fit);
+            float chest = girth * (1f + 0.08f * body.Fit);
+            Vector3 parentAbs = Vector3.one;
+            foreach (string g in Girth)
+            {
+                Transform t = b.Bone(g);
+                if (t == null) continue;
+                float k = g == SpeciesBones.Chest ? chest : girth;
+                var abs = new Vector3(k, 1f + 0.03f * body.Fat, k);   // cỡ theo trục model (X ngang, Y lên, Z dọc thân)
+                t.localScale = Vector3.Scale(t.localScale, ToLocal(RestRot(t, space), Div(abs, parentAbs)));
+                parentAbs = abs;
+                foreach (Transform c in t)
+                {
+                    if (System.Array.IndexOf(Girth, c.name) >= 0) continue;
+                    if (System.Array.IndexOf(Legs, c.name) >= 0) continue;   // chân mập theo thân; cổ / đuôi / điểm gắn thì giữ nguyên
+                    c.localScale = Vector3.Scale(c.localScale, ToLocal(RestRot(c, space), Div(Vector3.one, abs)));
+                }
+            }
+        }
+
+        private static Quaternion RestRot(Transform t, Transform space) => Quaternion.Inverse(space.rotation) * t.rotation;
+
+        /// <summary>Cỡ theo trục model → cỡ theo trục riêng của xương (xương Blender thường xoay sẵn, gần vuông góc với trục model).</summary>
+        private static Vector3 ToLocal(Quaternion rest, Vector3 model)
+        {
+            var r = new Vector3();
+            for (int j = 0; j < 3; j++)
+            {
+                Vector3 v = rest * (j == 0 ? Vector3.right : j == 1 ? Vector3.up : Vector3.forward);
+                float ax = Mathf.Abs(v.x), ay = Mathf.Abs(v.y), az = Mathf.Abs(v.z);
+                r[j] = ax >= ay && ax >= az ? model.x : ay >= az ? model.y : model.z;
+            }
+            return r;
+        }
+
+        private static float LowestFoot(SpeciesModel.Built b, Transform space)
+        {
+            float y = float.NaN;
+            foreach (string leg in Legs)
+            {
+                Transform f = b.Bone(SpeciesBones.Foot(leg));
+                if (f == null) continue;
+                float v = space.InverseTransformPoint(f.position).y;
+                y = float.IsNaN(y) ? v : Mathf.Min(y, v);
+            }
+            return y;
+        }
+
+        private static Vector3 Div(Vector3 a, Vector3 b) => new Vector3(a.x / b.x, a.y / b.y, a.z / b.z);
+
+        /// <summary>Tâm + bán kính sọ (gắn phụ kiện vừa đầu): ước theo khoảng đầu → chóp đầu, hoặc đầu → mõm.</summary>
+        private static void Head(SpeciesModel.Built b, Transform space)
+        {
+            Transform head = b.Bone(SpeciesBones.Head);
+            Transform top = b.Bone(SpeciesBones.SocketHeadTop);
+            Transform mouth = b.Bone(SpeciesBones.SocketMouth);
+            float r = 0.08f;
+            Vector3 center = Vector3.zero;
+            if (top != null)
+            {
+                Vector3 d = head.InverseTransformPoint(top.position);
+                r = Mathf.Max(0.03f, d.magnitude * 0.75f);
+                center = d * 0.35f;
+            }
+            else if (mouth != null) r = Mathf.Max(0.03f, head.InverseTransformPoint(mouth.position).magnitude * 0.8f);
+            b.HeadRadius = r;
+            b.HeadCenter = center;
+            Transform leg = b.Bone(SpeciesBones.LegFL);
+            if (leg != null) b.LegTop = space.InverseTransformPoint(leg.position).y;
+        }
+
+        // ------------------------------------------------------------------ bộ xương cho CreatureMotion
+
+        /// <summary>
+        /// Đọc cây xương (từ "root", cha trước con) thành SculptSpec: vị trí khớp trong toạ độ model (`space`).
+        /// `restRot` = hướng lúc nghỉ của từng xương so với `space` (model xuất từ Blender thường có xương xoay sẵn).
+        /// </summary>
+        public static SculptSpec Rig(SpeciesModel.Built b, Transform space, out Transform[] bones, out Quaternion[] restRot)
+        {
+            var spec = new SculptSpec { Name = "Model" };
+            var list = new List<Transform>();
+            var rots = new List<Quaternion>();
+            void Walk(Transform t, string parent)
+            {
+                spec.AddBone(t.name, parent, N(space.InverseTransformPoint(t.position)));
+                list.Add(t);
+                rots.Add(Quaternion.Inverse(space.rotation) * t.rotation);
+                foreach (Transform c in t)
+                    if (b.Bones.TryGetValue(c.name, out Transform same) && same == c) Walk(c, t.name);
+            }
+            if (b.Root != null) Walk(b.Root, null);
+            Transform head = b.Bone(SpeciesBones.Head);
+            if (head != null)
+            {
+                spec.HeadCenter = N(space.InverseTransformPoint(head.TransformPoint(b.HeadCenter)));
+                spec.HeadRadius = b.HeadRadius;
+            }
+            bones = list.ToArray();
+            restRot = rots.ToArray();
+            return spec;
+        }
+
+        private static System.Numerics.Vector3 N(Vector3 v) => new System.Numerics.Vector3(v.x, v.y, v.z);
+
+        /// <summary>Gom Transform theo tên (gặp trước giữ trước) — chỉ những tên có ý nghĩa với game (xương chuẩn, mắt, điểm gắn).</summary>
+        private static void Collect(Transform t, Dictionary<string, Transform> bones)
+        {
+            if (!bones.ContainsKey(t.name) && IsBone(t)) bones[t.name] = t;
+            foreach (Transform c in t) Collect(c, bones);
+        }
+
+        private static bool IsBone(Transform t) => t.GetComponent<Renderer>() == null;
+    }
+
+    internal static class PetColorUtil
+    {
+        public static bool TryHex(string hex, out Color c) => ColorUtility.TryParseHtmlString(hex, out c);
+    }
+}
