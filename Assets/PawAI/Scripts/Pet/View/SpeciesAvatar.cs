@@ -340,6 +340,21 @@ namespace PawAI.Pet.View
 
         public void SetLook(AvatarLook look) => _look = look;
 
+        public void PlayEmote(PetEmote emote)
+        {
+            if (emote == PetEmote.None) return;
+            if (_cm != null) { _cm.PlayEmote(emote); return; }
+            switch (emote)   // model cũ (chưa có bộ chuyển động riêng): mượn tập tính gần giống
+            {
+                case PetEmote.Scratch: PlayIdle(IdleAct.Scratch, PetEmotes.Seconds(emote)); break;
+                case PetEmote.SadSit: case PetEmote.Content: PlayIdle(IdleAct.Sit, PetEmotes.Seconds(emote)); break;
+                case PetEmote.Flop: PlayIdle(IdleAct.RollOver, PetEmotes.Seconds(emote)); break;
+                case PetEmote.NodOff: case PetEmote.Sigh: PlayYawn(); break;
+                case PetEmote.Rumble: case PetEmote.LickLips: PlayCry(); break;
+                default: PlayHop(); break;
+            }
+        }
+
         /// <summary>Tắm hồ (Phase 21.5): không bay, không tự làm tập tính; bơi = ngẩng đầu, chân quạt nước, đuôi duỗi (thân da liền: CreatureMotion lo).</summary>
         public void SetWater(bool bathing, float submerged, float swim)
         {
@@ -932,6 +947,7 @@ namespace PawAI.Pet.View
             _cm.LookEyeOpen = _look.EyeOpen;
             _cm.Droop = _look.Droop;
             _cm.Sick = _look.Sick;
+            _cm.Mood = new BodyMood { Slump = _look.Slump, Bounce = _look.Bounce, Sway = _look.Sway, Lean = _look.Lean };
             _cm.Bathing = _bathing;
             _cm.Swim = _swimGoal;
             _scaleShown = Mathf.MoveTowards(_scaleShown, _bp.Scale, dt * GrowthPerSecond);

@@ -164,7 +164,7 @@ namespace PawAI.Garden
         public float NotSleepyAboveEnergy = 95f;
         public float WakeAboveEnergy = 95f;
         public float HungryBelowSatiety = 35f;
-        public float EatSeconds = 1.6f;
+        public float EatSeconds = 2.6f;   // Phase 24: nhai 2 miếng (vụn văng) rồi mới liếm mép / ngồi no nê
 
         /// <summary>1 buổi tập ở sân tập kéo dài bấy nhiêu giây.</summary>
         public float WorkoutSeconds = 4f;

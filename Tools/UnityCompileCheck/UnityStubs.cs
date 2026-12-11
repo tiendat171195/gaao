@@ -140,6 +140,7 @@ namespace UnityEngine
         public Quaternion localRotation { get; set; }
         public Vector3 localScale { get; set; }
         public Vector3 localEulerAngles { get; set; }
+        public Vector3 eulerAngles { get; set; }
         public void SetParent(Transform parent, bool worldPositionStays) { }
         public void SetAsLastSibling() { }
         public void SetAsFirstSibling() { }
@@ -174,6 +175,7 @@ namespace UnityEngine
         public static Vector3 one => new Vector3(1, 1, 1);
         public static Vector3 up => new Vector3(0, 1, 0);
         public static Vector3 right => new Vector3(1, 0, 0);
+        public static Vector3 left => new Vector3(-1, 0, 0);
         public static Vector3 forward => new Vector3(0, 0, 1);
         public static Vector3 back => new Vector3(0, 0, -1);
         public static Vector3 down => new Vector3(0, -1, 0);
@@ -266,6 +268,7 @@ namespace UnityEngine
         public static float InverseLerp(float a, float b, float value) => 0f;
         public static float LerpAngle(float a, float b, float t) => a;
         public static float DeltaAngle(float current, float target) => 0f;
+        public static float Repeat(float t, float length) => 0f;
         public static int RoundToInt(float f) => 0;
         public static float Round(float f) => 0f;
     }
@@ -425,6 +428,7 @@ namespace UnityEngine
 
     public static class Random
     {
+        public static Vector3 insideUnitSphere => default;
         public static float value => 0f;
         public static int Range(int minInclusive, int maxExclusive) => minInclusive;
         public static float Range(float minInclusive, float maxInclusive) => minInclusive;

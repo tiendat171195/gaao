@@ -120,6 +120,9 @@ namespace PawAI.Garden
 
         public PetExpression Current { get; private set; }
 
+        /// <summary>Thú đang nuôi (null = đã mất) — để View đọc nhu cầu cho dấu hiệu nhu cầu (Phase 24).</summary>
+        public PetData Pet => _pets.Current;
+
         public ExpressionCue Update(float dt)
         {
             if (dt < 0f) dt = 0f;

@@ -27,6 +27,18 @@ namespace PawAI.Pet.View
         /// <summary>Mực ướt (m tính từ chân): phần thân thấp hơn mực này ướt, cao hơn vẫn khô (lội tới bụng thì chỉ ướt chân + bụng).</summary>
         public float WetLine;
 
+        /// <summary>Phase 24 — ủ rũ 0..1 (buồn / kiệt sức): đầu cúi, cổ hạ, đuôi buông, bước nặng nề.</summary>
+        public float Slump;
+
+        /// <summary>Phase 24 — tung tăng 0..1 (vui, đủ đầy): đầu ngẩng, đuôi dựng, bước nảy.</summary>
+        public float Bounce;
+
+        /// <summary>Phase 24 — lảo đảo 0..1 (buồn ngủ díp mắt): thân + đầu nghiêng qua lại chậm.</summary>
+        public float Sway;
+
+        /// <summary>Phase 24 — nghiêng người vào khúc cua -1..1 (+ = đang rẽ phải).</summary>
+        public float Lean;
+
         public static AvatarLook Normal => new AvatarLook { EyeOpen = 1f };
     }
 
@@ -49,6 +61,9 @@ namespace PawAI.Pet.View
 
         /// <summary>Ngáp (buồn ngủ).</summary>
         void PlayYawn();
+
+        /// <summary>Phase 24: 1 cử chỉ nói nhu cầu / cảm xúc (bụng sôi, thở dài, gãi, gà gật, nằm phịch, lắc mông, no nê...).</summary>
+        void PlayEmote(PetEmote emote);
 
         /// <summary>Tập ở sân tập (đấm hình nộm) trong `seconds` giây.</summary>
         void PlayTrain(float seconds);
@@ -290,6 +305,20 @@ namespace PawAI.Pet.View
         public void PlayRefuse() => _refuseT = 0f;
         public void PlayCry() => _cryT = 0f;
         public void PlayYawn() => _yawnT = 0f;
+
+        /// <summary>Thú tạm: mượn ngáp / kêu / nhảy cho cử chỉ (đủ để nhận ra, model thật mới diễn kỹ).</summary>
+        public void PlayEmote(PetEmote emote)
+        {
+            switch (emote)
+            {
+                case PetEmote.None: break;
+                case PetEmote.Sigh: case PetEmote.NodOff: case PetEmote.Flop: case PetEmote.SadSit: _yawnT = 0f; break;
+                case PetEmote.Rumble: case PetEmote.LickLips: _cryT = 0f; break;
+                case PetEmote.Scratch: case PetEmote.ShakeOff: _refuseT = 0f; break;
+                default: _hopT = 0f; break;
+            }
+        }
+
         public void SetLook(AvatarLook look) => _look = look;
         public void SetPetted(float amount) => _pettedTarget = Mathf.Clamp01(amount);
 

@@ -156,6 +156,46 @@ namespace PawAI.Pet
 
         // ================================================================ nhịp bước
 
+        /// <summary>Phase 24: thú 4 chân thêm chân vào cử chỉ — gãi bằng chân sau, ngồi no vỗ chân trước, nằm phịch duỗi chân.</summary>
+        protected override void EmotePose(PetEmote e, float t, float m, ref MotionPose p)
+        {
+            base.EmotePose(e, t, m, ref p);
+            switch (e)
+            {
+                case PetEmote.Scratch:   // chân sau phải gãi nhanh lên mạn sườn / sau tai
+                {
+                    float up = Hold(t, 0.18f, 0.82f);
+                    float kick = MathF.Sin(t * 60f);
+                    p.LiftBR = Math.Max(p.LiftBR, up);
+                    p.PawBR += new Vector3(0.12f, 0.45f + 0.12f * kick, 0.55f + 0.1f * kick) * L * up;
+                    break;
+                }
+                case PetEmote.ButtWiggle:   // 2 chân sau nhịp nhịp tại chỗ
+                {
+                    float c = Hold(t, 0.15f, 0.9f);
+                    float step = MathF.Sin(t * 36f);
+                    p.LiftBL = Math.Max(p.LiftBL, Math.Max(0f, step) * 0.25f * c);
+                    p.LiftBR = Math.Max(p.LiftBR, Math.Max(0f, -step) * 0.25f * c);
+                    break;
+                }
+                case PetEmote.PawBat:   // chân trước phải giơ lên rồi khều xuống phía trước, chạm bóng giữa nhịp
+                {
+                    float raise = Smooth(0f, 0.3f, t) * (1f - Smooth(0.55f, 0.95f, t));
+                    float strike = Bell(Clamp01((t - 0.3f) / 0.3f));
+                    p.LiftFR = Math.Max(p.LiftFR, raise);
+                    p.PawFR += new Vector3(-0.06f * strike, 0.32f * raise - 0.22f * strike, 0.22f * raise + 0.32f * strike) * L;
+                    break;
+                }
+                case PetEmote.Flop:   // nằm duỗi: 2 chân trước thò ra trước
+                {
+                    float lie = Hold(t, 0.1f, 0.88f);
+                    p.PawFL += new Vector3(0f, 0f, 0.35f) * L * lie;
+                    p.PawFR += new Vector3(0f, 0f, 0.35f) * L * lie;
+                    break;
+                }
+            }
+        }
+
         protected override void Locomotion(float dt, float m, ref MotionPose p)
         {
             _v = Speed / Math.Max(0.3f, Scale);

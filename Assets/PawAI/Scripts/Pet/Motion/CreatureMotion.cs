@@ -76,6 +76,9 @@ namespace PawAI.Pet
         /// <summary>Vườn (Phase 21.5): đang bơi 0..1 — nổi trên mặt nước: ngẩng đầu, ngực ngửa nhẹ, 4 chân quạt nước, đuôi duỗi làm bánh lái.</summary>
         public float Swim;
 
+        /// <summary>Phase 24: dáng theo cảm xúc (ủ rũ, tung tăng, lảo đảo, nghiêng vào khúc cua) — avatar gán mỗi frame.</summary>
+        public BodyMood Mood;
+
         // ================================================================ đầu ra
 
         /// <summary>Vị trí / xoay / co giãn của cả thân (toạ độ local của avatar; vị trí đã nhân cỡ).</summary>
@@ -107,6 +110,11 @@ namespace PawAI.Pet
         protected float EarFlickTimer = 4f, EarFlickT = -1f;
         protected int EarFlickSide;
         private Vector3 _perch, _perchGoal;
+
+        // ---- Phase 24: cử chỉ nói nhu cầu (gãi, thở dài, gà gật, nằm phịch...) ----
+        protected float EmoteT = -1f;
+        protected PetEmote Emote;
+        private float _emoteShut;
 
         protected CreatureMotion(SculptSpec spec, SpeciesDef def, int seed)
         {
@@ -180,6 +188,17 @@ namespace PawAI.Pet
 
         public void SetGuard(float amount) => GuardGoal = Clamp01(amount);
 
+        /// <summary>Phase 24: diễn 1 cử chỉ nói nhu cầu / cảm xúc (dài <see cref="PetEmotes.Seconds"/>).</summary>
+        public void PlayEmote(PetEmote emote)
+        {
+            if (emote == PetEmote.None) return;
+            Emote = emote;
+            EmoteT = 0f;
+        }
+
+        /// <summary>Cử chỉ đang diễn (None = không).</summary>
+        public PetEmote CurrentEmote => EmoteT >= 0f ? Emote : PetEmote.None;
+
         /// <summary>Đậu lên vật (local của avatar): đổi chỗ đậu thì nhảy 1 cái.</summary>
         public void SetPerch(Vector3 localOffset)
         {
@@ -188,7 +207,7 @@ namespace PawAI.Pet
         }
 
         /// <summary>Đang bận việc gì (không tự làm tập tính).</summary>
-        public bool Busy => EatT >= 0f || TrickT >= 0f || TrainT >= 0f || BatheT >= 0f || CryT >= 0f || YawnT >= 0f || AtkT >= 0f || GuardK > 0.01f;
+        public bool Busy => EatT >= 0f || TrickT >= 0f || TrainT >= 0f || BatheT >= 0f || CryT >= 0f || YawnT >= 0f || AtkT >= 0f || GuardK > 0.01f || EmoteT >= 0f;
 
         public bool Attacking => AtkT >= 0f;
 
@@ -215,7 +234,9 @@ namespace PawAI.Pet
             Hover = Toward(Hover, fly ? height : 0f, dt * (fly ? 1.1f : 0.8f) * Math.Max(1f, Math.Max(height, Hover) / Math.Max(0.05f, HoverHeight) * 0.6f));   // bay cao thì lên / xuống nhanh hơn
 
             var p = new MotionPose();
+            _emoteShut = 0f;
             Locomotion(dt, m, ref p);
+            MoodPose(m, ref p);
             Actions(dt, m, ref p);
             if (SwimBlend > 0f) SwimPose(SwimBlend, m, ref p);
             if (SleepBlend > 0f) SleepPose(SleepBlend, ref p);
@@ -317,6 +338,16 @@ namespace PawAI.Pet
                 TrickPose(Trick, Clamp01(TrickT), ref p);
                 if (TrickT >= 1f) TrickT = -1f;
             }
+            if (EmoteT >= 0f)
+            {
+                if (Sleep) EmoteT = -1f;
+                else
+                {
+                    EmoteT += dt / Math.Max(0.1f, PetEmotes.Seconds(Emote));
+                    EmotePose(Emote, Clamp01(EmoteT), m, ref p);
+                    if (EmoteT >= 1f) EmoteT = -1f;
+                }
+            }
 
             // tập tính lúc rảnh
             if (ActT < 0f && !Busy && !Sleep && !Bathing && m < 0.05f && Hover < 0.02f && Def.Idles != null && Def.Idles.Length > 0 && (NextAct -= dt) <= 0f)
@@ -371,7 +402,7 @@ namespace PawAI.Pet
                 blink = Bell(Clamp01(_blinkT));
                 if (_blinkT >= 1f) _blinkT = -1f;
             }
-            float open = Sleep ? 0f : Clamp01(LookEyeOpen) * (1f - 0.75f * Petted) * (1f - blink);
+            float open = Sleep ? 0f : Clamp01(LookEyeOpen) * (1f - 0.75f * Petted) * (1f - blink) * (1f - _emoteShut);
             EyeOpen = Lerp(open, 0f, SleepBlend);
         }
 
@@ -485,6 +516,149 @@ namespace PawAI.Pet
             p.EarBack += k * 0.5f;
             p.TailWag += k * 0.8f;
             p.BodyRoll += nuzzle * 0.15f;
+        }
+
+        /// <summary>
+        /// Phase 24: dáng theo cảm xúc cộng lên dáng đi / đứng. Ủ rũ: đầu cúi, cổ hạ, tai cụp, đuôi buông, người hơi khom.
+        /// Tung tăng: đầu ngẩng, tai vểnh, đuôi dựng, bước nảy. Lảo đảo: thân + đầu nghiêng qua lại chậm. Nghiêng người vào khúc cua.
+        /// </summary>
+        protected virtual void MoodPose(float m, ref MotionPose p)
+        {
+            float s = Clamp01(Mood.Slump), b = Clamp01(Mood.Bounce) * (1f - s), w = Clamp01(Mood.Sway);
+            if (s <= 0f && b <= 0f && w <= 0f && Math.Abs(Mood.Lean) < 1e-3f) return;
+            float awake = 1f - SleepBlend;
+            p.HeadPitch += (17f * s - 6f * b) * awake;
+            p.NeckRaise += (-0.28f * s + 0.12f * b) * awake;
+            p.EarBack += (0.55f * s - 0.3f * b) * awake;
+            p.TailLift += (-16f * s + 18f * b) * awake;
+            p.TailWag += 0.5f * b * awake;
+            p.Crouch += 0.12f * s * awake;
+            p.Leap += MathF.Abs(MathF.Sin(Clock * Pi * 2.6f)) * 0.035f * b * m;   // bước nảy tưng tưng
+            p.BodyRoll += (MathF.Sin(Clock * 2.3f) * 7f * w + Clamp(Mood.Lean, -1f, 1f) * 8f * m) * awake;
+            p.HeadRoll += MathF.Sin(Clock * 2.3f + 0.8f) * 9f * w * awake;
+        }
+
+        /// <summary>
+        /// Phase 24: cử chỉ nói nhu cầu (t = 0..1). Bản chung chỉ dùng đầu / tai / đuôi / ngồi / nằm; thú 4 chân thêm chân (gãi bằng chân sau).
+        /// </summary>
+        protected virtual void EmotePose(PetEmote e, float t, float m, ref MotionPose p)
+        {
+            float bell = Bell(t), hold = Hold(t, 0.15f, 0.85f);
+            switch (e)
+            {
+                case PetEmote.Rumble:   // bụng sôi: bụng rung rung, cúi ngoái nhìn bụng, tai cụp nhẹ
+                    p.HeadPitch += 30f * bell;
+                    p.HeadYaw += 22f * bell;
+                    p.Squash += MathF.Sin(t * 70f) * 0.03f * bell;
+                    p.BodyRoll += MathF.Sin(t * 52f) * 3f * bell;
+                    p.EarBack += 0.35f * bell;
+                    break;
+                case PetEmote.LickLips:   // liếm mép 2 lần, nghiêng đầu
+                    p.Jaw += MathF.Abs(MathF.Sin(t * Pi * 4f)) * 14f * bell;
+                    p.HeadRoll += 10f * bell;
+                    p.HeadPitch -= 6f * bell;
+                    break;
+                case PetEmote.Sigh:   // hít vào (ngực phồng, đầu ngẩng) rồi thở dài (người xẹp, đầu gục, tai cụp)
+                {
+                    float inhale = Bell(Clamp01(t / 0.45f));
+                    float exhale = Smooth(0.4f, 0.65f, t) * (1f - Smooth(0.85f, 1f, t));
+                    p.Squash += 0.05f * inhale - 0.04f * exhale;
+                    p.HeadPitch += -10f * inhale + 28f * exhale;
+                    p.EarBack += 0.9f * exhale;
+                    p.TailLift -= 14f * exhale;
+                    p.Jaw += 7f * exhale;
+                    _emoteShut = Math.Max(_emoteShut, 0.5f * exhale);
+                    break;
+                }
+                case PetEmote.SadSit:   // ngồi bệt, đầu cúi gằm, tai cụp hẳn, đuôi buông
+                    p.Sit += hold;
+                    p.HeadPitch += 26f * hold;
+                    p.EarBack += 0.9f * hold;
+                    p.TailLift -= 18f * hold;
+                    p.TailCurl += 0.3f * hold;
+                    _emoteShut = Math.Max(_emoteShut, 0.35f * hold);
+                    break;
+                case PetEmote.Scratch:   // ngồi, ngoái đầu, gãi (chân sau: thú 4 chân tự cộng)
+                    p.Sit += 0.8f * hold;
+                    p.HeadYaw += 32f * hold;
+                    p.HeadPitch += 12f * hold + MathF.Sin(t * 55f) * 2f * hold;
+                    p.HeadRoll += 16f * hold;
+                    p.BodyRoll += 5f * hold;
+                    _emoteShut = Math.Max(_emoteShut, 0.6f * hold);   // gãi đã ngứa: nheo mắt
+                    break;
+                case PetEmote.ShakeOff:   // lắc mình rũ bụi (nhanh hơn rũ nước)
+                {
+                    float k = 1f - t;
+                    p.BodyRoll += MathF.Sin(t * 52f) * 16f * k;
+                    p.HeadRoll += MathF.Sin(t * 52f + 0.6f) * 20f * k;
+                    p.Puff = Math.Max(p.Puff, 0.6f * k);
+                    p.EarBack += 0.3f * bell;
+                    break;
+                }
+                case PetEmote.NodOff:   // gà gật: đầu gục dần, mắt díp, rồi giật mình ngẩng lên
+                {
+                    float drop = Smooth(0f, 0.7f, t) * (1f - Smooth(0.72f, 0.8f, t));
+                    float jerk = Bell(Clamp01((t - 0.72f) / 0.22f));
+                    p.HeadPitch += 40f * drop - 14f * jerk;
+                    p.NeckRaise -= 0.32f * drop;
+                    p.EarBack += 0.6f * drop - 0.3f * jerk;
+                    p.Crouch += 0.15f * drop;
+                    _emoteShut = Math.Max(_emoteShut, drop);
+                    break;
+                }
+                case PetEmote.Flop:   // nằm phịch xuống nghiêng 1 bên, đầu gục, mắt lim dim
+                {
+                    float lie = Hold(t, 0.1f, 0.88f);
+                    p.Lie += lie;
+                    p.RollSide += 28f * lie;
+                    p.HeadPitch += 14f * lie;
+                    p.EarBack += 0.5f * lie;
+                    p.TailCurl += 0.4f * lie;
+                    _emoteShut = Math.Max(_emoteShut, 0.7f * lie);
+                    break;
+                }
+                case PetEmote.ButtWiggle:   // khom thấp, ngực sát đất, lắc mông, mắt dán vào mục tiêu
+                {
+                    float c = Hold(t, 0.15f, 0.9f);
+                    p.Crouch += 0.45f * c;
+                    p.BodyPitch += 6f * c;
+                    p.Wiggle += MathF.Sin(t * 36f) * 14f * c;
+                    p.HeadPitch -= 4f * c;
+                    p.NeckReach += 0.3f * c;
+                    p.TailWag += 0.8f * c;
+                    p.TailLift -= 6f * c;
+                    p.EarBack -= 0.3f * c;
+                    break;
+                }
+                case PetEmote.Content:   // no nê: ngồi ưỡn bụng, mắt híp, đuôi quấn vẫy nhẹ
+                    p.Sit += hold;
+                    p.HeadPitch -= 10f * hold;
+                    p.Squash += 0.03f * hold;
+                    p.TailCurl += 0.6f * hold;
+                    p.TailWag += 0.5f * hold;
+                    _emoteShut = Math.Max(_emoteShut, 0.75f * hold);
+                    break;
+                case PetEmote.PawBat:   // vờn bóng: hạ ngực, cúi nhìn chân, tai vểnh về trước (chân do thân 4 chân lo)
+                {
+                    float c = Bell(t);
+                    p.Crouch += 0.18f * c;
+                    p.BodyPitch += 4f * c;
+                    p.HeadPitch += 12f * c;
+                    p.NeckReach += 0.15f * c;
+                    p.EarBack -= 0.3f * c;
+                    p.TailWag += 0.5f * c;
+                    break;
+                }
+                case PetEmote.Dizzy:   // chóng mặt: đầu + thân lảo đảo
+                {
+                    float k = 1f - t;
+                    p.HeadRoll += MathF.Sin(t * 14f) * 22f * k;
+                    p.BodyRoll += MathF.Sin(t * 14f + 1f) * 8f * k;
+                    p.HeadYaw += MathF.Sin(t * 9f) * 18f * k;
+                    _emoteShut = Math.Max(_emoteShut, 0.4f * k);
+                    break;
+                }
+            }
         }
 
         // ================================================================ tiện ích
