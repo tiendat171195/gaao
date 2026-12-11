@@ -90,6 +90,9 @@ namespace PawAI.Battle
         Spikes = 11, Hammer = 12, Fortress = 13,
         Claw = 14, Clones = 15, BlackHole = 16,
         Shockwave = 17,
+
+        // Phase 24: đòn theo loài (tự đánh sát bên + nút Vồ) — xem HuntSpecies
+        Swipe = 18, Peck = 19, PounceSlam = 20, Tackle = 21, TailSweep = 22, Stomp = 23, TalonDive = 24, WingGust = 25, Coil = 26,
     }
 
     /// <summary>Chiêu tác động thế nào: đạn bay / vệt thẳng / hình quạt / rơi xuống chỗ quái / quanh mình / lướt chém / hố hút.</summary>
@@ -101,6 +104,9 @@ namespace PawAI.Battle
         public string Name;
         public HuntLook Look;
         public HuntSkillForm Form;
+
+        /// <summary>Hệ của đòn (khắc hệ, Phase 24). None = không theo hệ (cắn, vồ). HuntSimulation gán theo hệ của bé.</summary>
+        public BattleElement Element;
 
         /// <summary>Sức mỗi lần trúng (nhân vào công thức sát thương như đòn cắn = 1,15).</summary>
         public float Power;

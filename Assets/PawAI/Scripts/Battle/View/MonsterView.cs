@@ -238,7 +238,7 @@ namespace PawAI.Battle.View
         private void BuildHpBar()
         {
             _hpRoot = Prim.Group(transform, "Hp", Vector3.up * (Height + 0.2f + _m.Def.Flying));
-            float w = Mathf.Max(0.5f, _m.Def.Size * 1.6f);
+            float w = Mathf.Max(0.5f, _m.Size * 1.6f);
             Prim.Make(PrimitiveType.Cube, _hpRoot, Vector3.zero, new Vector3(w + 0.04f, 0.075f, 0.01f), C("#2B2B2B"), smoothness: 0f);
             _hpFill = Prim.Group(_hpRoot, "Fill", new Vector3(-w * 0.5f, 0f, -0.006f));
             Prim.Make(PrimitiveType.Cube, _hpFill, new Vector3(w * 0.5f, 0f, 0f), new Vector3(w, 0.05f, 0.01f), C("#7CFC6B"), smoothness: 0f);

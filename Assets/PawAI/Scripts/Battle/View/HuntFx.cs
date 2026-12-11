@@ -455,7 +455,7 @@ namespace PawAI.Battle.View
                 MonsterView v = _view(m.Id);
                 if (v == null) continue;
                 Vector3 c = v.Center;
-                float s = m.Def.Size;
+                float s = m.Size;
                 if (m.BurnLeft > 0f && Random.value < dt * 30f)
                     _g.Emit(new Glow
                     {
