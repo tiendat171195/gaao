@@ -216,6 +216,9 @@ namespace PawAI.Pet
         public string MindDay;
         public int MindCallsToday;
         public int MindCallsTotal;
+
+        /// <summary>Phase 22 (G40): trí nhớ tạm thời + cảm giác thích / ghét + thói quen riêng + nét bẩm sinh (lớp phản ứng).</summary>
+        public RecallData Recall = new RecallData();
     }
 
     /// <summary>Luật bộ não (C# thuần, không ngẫu nhiên ngoài seed của bé): khởi tạo, đổi tính nết, thói quen, lời tả.</summary>
@@ -271,6 +274,7 @@ namespace PawAI.Pet
                 float v = p >= 0 && p < Base.Length ? Base[p][i] + jitter : 0.2f + (r % 601U) / 1000f;   // Thất thường: 0,2..0,8
                 b.Traits[i] = Clamp(v, TraitMin, TraitMax);
             }
+            b.Recall.Quirks = RecallRules.Seed(seed, h?.Personality ?? Personality.Calm);   // nét riêng bẩm sinh (Phase 22)
             return b;
         }
 
@@ -278,6 +282,8 @@ namespace PawAI.Pet
         public static void Fix(BrainData b)
         {
             if (b == null) return;
+            if (b.Recall == null) b.Recall = new RecallData();   // file cũ (trước Phase 22)
+            RecallRules.Fix(b.Recall);
             b.Traits = Size(b.Traits, TraitCount, 0.5f);
             b.DriftToday = Size(b.DriftToday, TraitCount, 0f);
             b.VisitHours = Size(b.VisitHours, 24, 0);

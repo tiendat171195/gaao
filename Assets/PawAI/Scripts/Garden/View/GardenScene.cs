@@ -264,6 +264,7 @@ namespace PawAI.Garden.View
             // tập tính vườn theo loài + bé tự khoe kỹ năng (Phase 20.5): mèo đuổi bướm, chim bay quanh cây, rắn phơi nắng, rồng bay lượn...
             _habits = GardenHabits.Create(transform, s, () => Pet, () => _life != null ? _life.Talk : null, _layout);
             if (_scenery != null) _habits.TreeSpots = () => _scenery.Trees;   // Phase 21: cây thật (chim đậu đúng cành)
+            GardenInstinct.Create(transform, s, () => Pet);   // Phase 22: dáng khi bé tự tới chỗ quen (ngồi chờ ăn, liếm lông...)
 
             _subs.Add(bus.Subscribe<PetDied>(e => StartCoroutine(Farewell(e))));
             _subs.Add(bus.Subscribe<PetCreated>(OnPetCreated));

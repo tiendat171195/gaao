@@ -650,6 +650,11 @@
 - Danh sách 11 model vườn còn cần gen + prompt + thông số Hunyuan: `Docs/GARDEN_MODELS_TODO.md`. Ảnh: `preview_butterflies_clouds.png` (gửi qua chat).
 - Test: 717 test logic qua; compile check Editor / Android + thông báo / Android + AI / iOS + AI / bản phát hành + NetStandard qua, 0 cảnh báo. Soát API 770 mục, không có vấn đề mới (chỉ phần URP Volume như trước).
 - Chưa chạy thử trong Unity thật: mọi shader + hiệu ứng ở trên.
+### Phase 24 — Bộ não 2 lớp giống thú thật (nhánh claude/pet-brain)
+- Lớp phản xạ + trí nhớ tạm thời không chờ LLM, cảm giác thích / ghét phai dần, thói quen riêng từ lặp lại, nét riêng theo DNA, LLM chọn tâm trạng 20–40 phút (tối đa 4 lần / ngày), nhật ký kể cảm xúc + giọng theo tính cách. Chi tiết: GDD G49.
+- Code: `Pet/Brain/Recall.cs` (dữ liệu + luật thuần), `Garden/InstinctService.cs` (nghe sự kiện, phản xạ, chọn việc, hỏi LLM tâm trạng), `Garden/PetBrain.cs` (móc `Instinct` / `Sense`, đứng lại nhìn bạn), `Garden/BrainService.cs` (`MindKind.Ponder`, `Voice`, hồ sơ có nếp của bé), `Pet/Brain/LocalMind.cs` (lời nhắc Ponder, giọng nhật ký `MindPrompts.Voice`), `Garden/DiaryService.cs` (câu cảm xúc), `Garden/View/GardenInstinct.cs` (dáng lúc đứng lại), `App/GameBootstrap.cs` (nối).
+- Test: `InstinctTests` (16 test: nét riêng, khẩu vị, trí nhớ tạm thời phai, ra đón, bị đánh thức thì dỗi, vuốt quá tay, thói quen giờ ăn, thói quen nhạt dần, cảm giác học / phai, ký ức + nhật ký, không có LLM / LLM lỗi / LLM chọn, lưu + file cũ, lời nhắc). 714 test logic qua; compile check Editor / bản phát hành / Android + AI / iOS + AI + NetStandard qua.
+- Chưa chạy thử trong Unity. Nhánh song song (ẩn tính năng, cảm giác thú, vườn, PvE) có thể cũng thêm Phase 24 / G49: lúc gộp thì đánh số lại.
 
 ## Quyết định đã chốt
 

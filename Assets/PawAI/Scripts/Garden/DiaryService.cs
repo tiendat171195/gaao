@@ -111,6 +111,9 @@ namespace PawAI.Garden
         /// <summary>Thời tiết của 1 ngày ("yyyy-MM-dd" → "Mưa phùn"...), App gắn WeatherService. null = không ghi trời.</summary>
         public Func<string, string> WeatherOf { get; set; }
 
+        /// <summary>Phase 22: cảm xúc bé tự ghi trong 1 ngày (App nối InstinctService.FeelingsOf). null = trang chỉ kể việc.</summary>
+        public Func<string, List<string>> FeelingsOf { get; set; }
+
         private BondData Bond => _pets.Bond;
 
         private string DayKey(DateTime utc) => _toLocal(utc).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -166,7 +169,7 @@ namespace PawAI.Garden
         /// <summary>
         /// Bé viết 1 trang cho ngày `d` (giọng của bé, gọi tên mình). Không làm gì cùng nhau thì là trang "bé chờ bạn".
         /// </summary>
-        public static string Compose(DiaryDay d, string name, Personality personality, string weather)
+        public static string Compose(DiaryDay d, string name, Personality personality, string weather, List<string> feelings = null)
         {
             string n = string.IsNullOrEmpty(name) ? "Bé" : name;
             var s = new StringBuilder();
@@ -182,6 +185,7 @@ namespace PawAI.Garden
                        d.Treasures + d.Wins + d.Learned.Count > 0 || d.Greeted || d.LevelUp > 0;
             if (!any)
             {
+                AppendFeelings(s, feelings);
                 s.Append("Hôm nay bạn bận nên chỉ ghé một chút. ").Append(n).Append(" vẫn chờ bạn chơi cùng...");
                 return s.ToString().Trim();
             }
@@ -225,9 +229,27 @@ namespace PawAI.Garden
             if (d.Treasures > 0) s.Append(n).Append(" đào được kho báu. ");
             if (d.LevelUp > 0) s.Append("Hai bạn đã thành ").Append(BondRules.Title(d.LevelUp)).Append("! ");
             if (d.Wins > 0) s.Append(n).Append(" còn thắng ").Append(d.Wins == 1 ? "một trận" : d.Wins + " trận").Append(" nữa! ");
+            AppendFeelings(s, feelings);   // Phase 22: bé kể mình thấy thế nào (lớp phản ứng ghi trong ngày)
             int i = (int)personality;
             s.Append(Endings[i >= 0 && i < Endings.Length ? i : 0].Replace("{n}", n));
             return s.ToString().Trim();
+        }
+
+        /// <summary>Cảm xúc bé tự ghi trong ngày ("Bị tắm... mình sợ nước muốn khóc luôn"): mỗi điều 1 câu, tối đa 4 điều.</summary>
+        private static void AppendFeelings(StringBuilder s, List<string> feelings)
+        {
+            if (feelings == null) return;
+            int n = 0;
+            foreach (string f in feelings)
+            {
+                if (string.IsNullOrWhiteSpace(f) || n >= 4) continue;
+                string t = f.Trim();
+                t = char.ToUpperInvariant(t[0]) + t.Substring(1);
+                char last = t[t.Length - 1];
+                if (last != '.' && last != '!' && last != '?' && last != '…') t += ".";
+                s.Append(t).Append(' ');
+                n++;
+            }
         }
 
         /// <summary>Trang cho những ngày bạn vắng mặt.</summary>
@@ -334,7 +356,7 @@ namespace PawAI.Garden
             var e = new DiaryEntry
             {
                 Day = d.Day,
-                Text = Compose(d, p?.Name, p?.Hidden?.Personality ?? Personality.Calm, WeatherOf?.Invoke(d.Day)),
+                Text = Compose(d, p?.Name, p?.Hidden?.Personality ?? Personality.Calm, WeatherOf?.Invoke(d.Day), FeelingsOf?.Invoke(d.Day)),
             };
             Add(b, e);
             return e;
