@@ -201,7 +201,7 @@ Làm theo thứ tự bảng: `Cat_Teen` trước để thử cả đường ốn
 | 1 | Nơi ăn: nhà gỗ chòi ăn | `House_FoodHut` | 30 | ≤ 6.000 | `a cozy small wooden cottage with a tiled roof, front door, small window, chimney, seen from the front, door clearly visible` |
 | 2 | Nơi ăn: khay đồ ăn | `FoodTray` | 20 | ≤ 1.500 | `a round wooden food tray about 1 meter wide with a few red apples on it` |
 | 3 | Nơi ăn: quả táo | `Prop_Apple` | 20 | ≤ 800 | `a single shiny red apple with a small leaf on the stem` |
-| 4 | Cây sồi (mọi cây lá rộng mượn) | `Tree_Oak` | 30 | ≤ 5.000 | `a single broad oak tree, thick gnarled trunk, wide rounded canopy of leaf clusters, full and finished on all sides` |
+| 4 | Cây sồi (mọi cây lá rộng mượn) ✅ **xong 11/12** (`Art/Raw/Tree_Oak.glb` → FBX 4.750 tam giác, cao 3,8 m) | `Tree_Oak` | 30 | ≤ 5.000 | `a single broad oak tree, thick gnarled trunk, wide rounded canopy of leaf clusters, full and finished on all sides` |
 | 5 | Cây thông | `Tree_Pine` | 30 | ≤ 4.000 | `a lush pine tree, layered conical branches, straight brown trunk, full and finished on all sides` |
 | 6 | Cây táo (có quả) | `Tree_Apple` | 30 | ≤ 6.500 | `a small apple tree with red apples clearly visible in the canopy, short trunk, full and finished on all sides` |
 | 7 | Bụi lá tròn | `Bush_Round` | 20 | ≤ 400 | `a round leafy garden shrub, full and finished on all sides` |
@@ -292,7 +292,9 @@ Trang chính thức của Tencent: https://huggingface.co/spaces/tencent/Hunyuan
    Xoay model trong ô xem: không thủng, không dính cục thừa, mặt trước đúng.
 5. **Export:** **File Type** = glb; bật **Simplify Mesh**; **Target Face Number** = cột "Tam giác" ở mục 5; bật **Include Texture**
    (chỉ hiện sau khi gen có texture); bấm **Transform** rồi **Download**.
-6. **Đặt tên** đúng cột "Tên file" (vd `Tree_Oak.glb`) và gửi qua chat. Mình đổi sang FBX, chỉnh trục, đặt vào:
+   **Không tick được Simplify Mesh** (bản có texture hay bị khóa ô này) cũng không sao: tải bản đầy đủ (~40.000 tam giác, ~5 MB), công cụ
+   `garden_slots.py fit` tự giảm tam giác và chuyển texture sang lưới mới (làm vậy với `Tree_Oak`, 11/12/2026).
+6. **Đặt tên** đúng cột "Tên file" (vd `Tree_Oak.glb`) và gửi qua chat (hoặc đẩy vào `Art/Raw/`). Mình đổi sang FBX, chỉnh trục, đặt vào:
    `Assets/PawAI/Resources/Garden/Models/` (ô cảnh vật), `.../Garden/Props/` (đồ vật, trứng), `.../Battle/Monsters/` (quái), rồi gửi ảnh trong game.
 7. **Hàng chờ đầy hoặc hết lượt:** thử lại giờ khác hoặc hôm sau; dùng **Gen Shape** cho món không cần texture; hoặc web chính thức
    https://3d.hunyuan.tencent.com (mình chưa kiểm điều khoản và lượt miễn phí của trang này); hoặc gói PRO của Hugging Face (40 phút GPU / ngày).

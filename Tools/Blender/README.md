@@ -76,7 +76,19 @@ python3 Tools/Blender/garden_sheet.py out/garden_slots out/garden_slots_png Docs
 blender -b --factory-startup -P Tools/Blender/garden_slots.py -- fit cay_soi.glb Tree_Oak out/Tree_Oak.fbx Tools/Blender/garden_templates/slots.json
 ```
 
-Tự kiểm lệnh `fit` bằng 3 model giả kiểu tool AI (`FIT_TEST_OK` là đạt):
+Model AI nhiều tam giác (Hunyuan3D / Meshy chưa Simplify, ~40.000) có ảnh màu: `fit` tự gộp đỉnh, giảm tam giác (lưới nhiều lỗ thì dựng lại
+bề mặt bằng voxel trước), mở UV mới và chuyển màu ảnh gốc sang ảnh JPEG 1024 px (`--tex 2048` nếu cần nét hơn, `--no-bake` để giảm thẳng).
+Cây có tán xòe rộng hơn 1,2 × tán cây code của ô thì co thêm cho khỏi chạm cây bên cạnh (in dòng "Cây: tán rộng ...").
+File gốc của tool AI giữ ở `Art/Raw/` (ngoài Assets, Unity không nạp).
+
+Xem model ngoài trong vườn như game (món có `<thư mục>/<Ô>.fbx` không dựng bằng code mà nạp FBX đặt đúng chỗ / xoay / tỉ lệ của món):
+
+```bash
+dotnet run --project Tools/GardenPreview -c Release -- out/garden_preview --models Assets/PawAI/Resources/Garden/Models
+blender -b -P Tools/Blender/garden_render.py -- out/garden_preview game_terrace,overview out/garden_png
+```
+
+Tự kiểm lệnh `fit` bằng 4 model giả kiểu tool AI, gồm 1 cây dày kiểu Hunyuan (`FIT_TEST_OK` là đạt):
 
 ```bash
 blender -b --factory-startup -P Tools/Blender/garden_fit_test.py -- Tools/Blender/garden_templates/slots.json out/garden_fit_test
@@ -95,7 +107,7 @@ blender -b --factory-startup -P Tools/Blender/garden_fit_test.py -- Tools/Blende
 | `garden_render.py` | Phase 21: ảnh xem trước vườn từ lưới game (địa hình, hồ, cảnh vật) |
 | `garden_slots.py` | Phase 21: khuôn FBX 26 ô cảnh vật (`templates`), đưa model ngoài về chuẩn ô (`fit`), xuất model tự dựng (`export`) |
 | `garden_sheet.py` | Phase 21: ghép ảnh 26 khuôn thành tấm tham chiếu có chú thích |
-| `garden_fit_test.py` | Phase 21: tự kiểm lệnh `fit` (cây tán lệch ×37, nhà cửa nhìn ra trước, thanh rào theo cm sai trục) |
+| `garden_fit_test.py` | Phase 21: tự kiểm lệnh `fit` (cây tán lệch ×37, nhà cửa nhìn ra trước, thanh rào theo cm sai trục, cây dày kiểu Hunyuan có ảnh) |
 | `garden_templates/` | 26 FBX khuôn + `LeafAtlas.png` (ảnh lá khuôn trỏ tới) + `slots.json` (bảng ô cho `fit` / `export`) |
 
 Muốn thêm 1 con mới: copy 1 dict DNA trong `render_demo.py` rồi đổi gene (màu `fur`, `eye_shape`, `ear`, `tail`, `horns`…).

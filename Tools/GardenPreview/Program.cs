@@ -25,6 +25,11 @@ namespace PawAI.Tools.GardenPreview
         {
             if (args.Length > 0 && args[0] == "--slots") return Slots(args.Length > 1 ? args[1] : "garden_slots");
             string outDir = args.Length > 0 ? args[0] : "garden_preview";
+            // --models <thư mục>: món có FBX ngoài (<thư mục>/<Ô>.fbx, như Resources/Garden/Models) không dựng bằng code mà ghi vào scene.json
+            // (models: ô, file, chỗ, xoay, tỉ lệ) để garden_render.py nạp FBX đặt vào — xem model AI trong vườn như game
+            string modelDir = null;
+            for (int a = 1; a < args.Length - 1; a++)
+                if (args[a] == "--models") modelDir = args[a + 1];
             Directory.CreateDirectory(outDir);
             var sw = Stopwatch.StartNew();
             GardenLayout layout = GardenLayout.CreateDefault();
@@ -35,7 +40,12 @@ namespace PawAI.Tools.GardenPreview
             long tPlan = sw.ElapsedMilliseconds;
             List<GrassField.Chunk> grass = GrassField.Build(plan);
             long tGrass = sw.ElapsedMilliseconds;
-            List<MeshData> props = SceneryMeshes.Batch(plan.Items, 8f, null, "Props");
+            var external = new List<object>();
+            bool HasModel(SceneryItem it) => modelDir != null && !string.IsNullOrEmpty(it.Slot) && File.Exists(Path.Combine(modelDir, it.Slot + ".fbx"));
+            foreach (SceneryItem it in plan.Items)
+                if (HasModel(it))
+                    external.Add(new { slot = it.Slot, file = Path.GetFullPath(Path.Combine(modelDir, it.Slot + ".fbx")), pos = V(it.Pos), yaw = it.Yaw, scale = SceneryCatalog.ModelScale(it) });
+            List<MeshData> props = SceneryMeshes.Batch(plan.Items, 8f, it => !HasModel(it), "Props");
             long tProps = sw.ElapsedMilliseconds;
 
             // gộp theo vật liệu
@@ -114,6 +124,7 @@ namespace PawAI.Tools.GardenPreview
             {
                 cameras = cams,
                 pets,
+                models = external,
                 sun = new { pitch = 50f, yaw = -35f },
                 fog = new { start = 32f, end = 210f, color = new[] { 0.78f, 0.88f, 0.94f } },
                 waterLevel = terrain.WaterLevel,

@@ -11,10 +11,13 @@ Chuẩn từng ô: Docs/GARDEN_SPEC.md. Đứng ở gốc repo:
 2) Đưa 1 model về chuẩn của ô (GLB / glTF / FBX / OBJ từ tool AI): xoay đứng, co về cỡ chuẩn, đặt gốc đúng chỗ, giảm tam giác
    cho vừa ngân sách, xuất FBX đúng thiết lập — thả thẳng vào Assets/PawAI/Resources/Garden/Models/:
     blender -b --factory-startup -P Tools/Blender/garden_slots.py -- fit cay_soi.glb Tree_Oak out/Tree_Oak.fbx Tools/Blender/garden_templates/slots.json
-        [--front front|back|left|right] [--turn 90] [--up z] [--no-decimate] [--keep-size]
+        [--front front|back|left|right] [--turn 90] [--up z] [--no-decimate] [--keep-size] [--bake | --no-bake] [--tex 1024]
    --front: mặt trước (cửa nhà) của model khi xem ở góc chính diện (Front) của tool; nhà mặc định "front" (đa số tool AI) → cửa nhìn +X.
    --up z : file dựng trục Z lên (model nạp vào bị nằm). Mốc Anchor_* / Perch_* có sẵn trong file được giữ; nhà / cây thiếu mốc
             thì script tự đặt (đèn lồng, bậc cửa, ống khói / 3 chỗ chim đậu). Texture được nhúng trong FBX.
+   --bake : gộp đỉnh rồi mới giảm, mở UV mới, chuyển màu ảnh gốc sang ảnh mới --tex px (JPEG). Tự bật khi model có ảnh texture và phải
+            giảm > 2 lần (Hunyuan3D / Meshy chưa Simplify: 40.000 → 5.000 tam giác; giảm thẳng thì lưới rách dọc mép UV thành mảnh nhọn).
+            --no-bake để tắt.
 
 3) Xuất model bạn đang làm trong Blender (file .blend) đúng thiết lập + soát cỡ so với ô:
     blender -b nha_go.blend -P Tools/Blender/garden_slots.py -- export House_FoodHut out/House_FoodHut.fbx Tools/Blender/garden_templates/slots.json
@@ -29,6 +32,7 @@ import math
 import os
 import shutil
 import sys
+import tempfile
 from mathutils import Vector, Matrix
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -457,6 +461,8 @@ def import_any(path):
     return [o for o in bpy.data.objects if o not in before]
 
 
+TREE_WIDE_MAX = 1.2   # cây: tán rộng nhất 1,2 × tán cây code của ô (giữ khoảng cách giữa các cây như bản code)
+
 ROOTED = ("Tree", "FarTree", "Bush", "Flower", "Reeds", "Mushroom", "FencePost", "GatePost")
 
 # mặt trước (cửa nhà) của file khi xem ở góc chính diện (Front) của tool → góc xoay quanh trục đứng để cửa nhìn +X Unity (= -X Blender)
@@ -529,7 +535,237 @@ def auto_house_anchors(ob, pts):
     }
 
 
-def mode_fit(src, slot, out, catalog, turn, front, up_z, decimate, keep_size):
+def first_image(ob):
+    """Ảnh màu chính của lưới (ảnh nối vào Base Color của vật liệu đầu tiên có ảnh), None nếu không có."""
+    for m in ob.data.materials:
+        if m is None or not m.use_nodes:
+            continue
+        for n in m.node_tree.nodes:
+            if n.type == 'BSDF_PRINCIPLED':
+                for l in n.inputs["Base Color"].links:
+                    if l.from_node.type == 'TEX_IMAGE' and l.from_node.image is not None:
+                        return l.from_node.image
+    return None
+
+
+def _image_array(img):
+    """Ảnh Blender → mảng numpy (cao, rộng, 3) float 0..1, hàng 0 ở dưới (như UV)."""
+    import numpy as np
+    if not img.has_data:
+        _ = img.pixels[0]   # ảnh nhét trong GLB chưa giải nén: đọc 1 điểm để Blender nạp (không thì foreach_get ra toàn 0)
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    return px.reshape(h, w, 4)[:, :, :3]
+
+
+def _sample(tex, uv):
+    """Lấy màu song tuyến tại các UV (N, 2), lặp (repeat) như GPU."""
+    import numpy as np
+    h, w, _ = tex.shape
+    x = (uv[:, 0] % 1.0) * w - 0.5
+    y = (uv[:, 1] % 1.0) * h - 0.5
+    x0 = np.floor(x).astype(np.int64)
+    y0 = np.floor(y).astype(np.int64)
+    fx = (x - x0)[:, None]
+    fy = (y - y0)[:, None]
+    x0m, x1m = x0 % w, (x0 + 1) % w
+    y0m, y1m = y0 % h, (y0 + 1) % h
+    return (tex[y0m, x0m] * (1 - fx) * (1 - fy) + tex[y0m, x1m] * fx * (1 - fy) +
+            tex[y1m, x0m] * (1 - fx) * fy + tex[y1m, x1m] * fx * fy)
+
+
+def _dilate(col, mask, steps):
+    """Loang màu ra ô trống quanh đảo UV (khỏi viền đen khi mipmap / lọc ảnh)."""
+    import numpy as np
+    col = col.copy()
+    mask = mask.copy()
+    for _ in range(steps):
+        acc = np.zeros_like(col)
+        cnt = np.zeros(mask.shape, dtype=np.float32)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+            m = np.roll(np.roll(mask, dy, 0), dx, 1)
+            c = np.roll(np.roll(col, dy, 0), dx, 1)
+            acc += c * m[:, :, None]
+            cnt += m
+        grow = (~mask) & (cnt > 0)
+        if not grow.any():
+            break
+        col[grow] = acc[grow] / cnt[grow][:, None]
+        mask = mask | grow
+    if (~mask).any():
+        col[~mask] = col[mask].mean(axis=0)
+    return col
+
+
+def bake_decimate(ob, slot, target_tris, tex_px, work_dir):
+    """Giảm tam giác + chuyển texture sang lưới mới, cho model AI chưa Simplify (Hunyuan3D / Meshy ~40.000 tam giác):
+    1) gộp đỉnh trùng (tool AI tách đỉnh dọc mép UV; giảm thẳng thì lưới rách thành mảnh nhọn), 2) giảm tam giác, 3) mở UV mới
+    (Smart UV), 4) mỗi ô ảnh mới tìm điểm gần nhất trên bản gốc, lấy màu ảnh gốc tại UV gốc ở đó (chỉ màu: bỏ kim loại / độ nhám).
+    Bước 4 làm bằng numpy + BVH thay cho "Bake" của Cycles (Blender 4.0 Ubuntu chạy không GPU nướng ra ảnh đen).
+    Trả về lưới mới (bản gốc bị xóa). Ảnh lưu JPEG <work_dir>/<slot>_Albedo.jpg (thư mục tạm) để FBX nhúng; vật liệu tên <slot>_Mat
+    (không phải PawAI_*: game giữ ảnh riêng)."""
+    import numpy as np
+    import bmesh
+    from mathutils.bvhtree import BVHTree
+    scn = bpy.context.scene
+    hi = ob
+    src_img = first_image(hi)
+    if src_img is None:
+        raise SystemExit("Không thấy ảnh màu (Base Color) để chuyển")
+    tex = _image_array(src_img)
+    # bản gốc: tam giác + UV gốc cho tra cứu
+    bm_hi = bmesh.new()
+    bm_hi.from_mesh(hi.data)
+    bmesh.ops.triangulate(bm_hi, faces=bm_hi.faces[:])
+    bm_hi.faces.ensure_lookup_table()
+    uvl = bm_hi.loops.layers.uv.active
+    tri_pos = np.array([[l.vert.co[:] for l in f.loops] for f in bm_hi.faces], dtype=np.float64)
+    tri_uv = np.array([[l[uvl].uv[:] for l in f.loops] for f in bm_hi.faces], dtype=np.float64)
+    bvh = BVHTree.FromBMesh(bm_hi)
+    tris = len(bm_hi.faces)
+    # bản giảm
+    lo = hi.copy()
+    lo.data = hi.data.copy()
+    scn.collection.objects.link(lo)
+    hi.name = slot + "_src"
+    lo.name = slot
+    bpy.ops.object.select_all(action='DESELECT')
+    lo.select_set(True)
+    bpy.context.view_layer.objects.active = lo
+    mn, mx = bounds_unity([hi])
+    size = max((mx - mn).x, (mx - mn).y, (mx - mn).z)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.mesh.remove_doubles(threshold=size * 1e-5)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    me = lo.data
+    while me.uv_layers:   # bỏ UV cũ trước khi giảm: bộ giảm giữ nguyên mép UV (lưới kẹt ở ~8.000 tam giác, méo hình)
+        me.uv_layers.remove(me.uv_layers[0])
+    for a in [a.name for a in me.color_attributes]:
+        me.color_attributes.remove(me.color_attributes[a])
+    mod = lo.modifiers.new("Decimate", 'DECIMATE')
+    mod.ratio = max(0.01, target_tris / max(tri_count([lo]), 1))
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    how = "gộp đỉnh"
+    if tri_count([lo]) > target_tris * 1.1:
+        # lưới nhiều lỗ / ống mảnh (cây Hunyuan): bộ giảm kẹt ~8.000 tam giác và co méo → dựng lại bề mặt bằng voxel (giữ hình,
+        # lưới sạch) rồi mới giảm. Voxel = 1/160 cạnh dài nhất (cây 5 m: ~3 cm)
+        stuck = tri_count([lo])
+        lo.data = hi.data.copy()
+        me = lo.data
+        while me.uv_layers:
+            me.uv_layers.remove(me.uv_layers[0])
+        rm = lo.modifiers.new("Remesh", 'REMESH')
+        rm.mode = 'VOXEL'
+        rm.voxel_size = size / 160.0
+        rm.adaptivity = 0.0
+        bpy.ops.object.modifier_apply(modifier=rm.name)
+        mod = lo.modifiers.new("Decimate", 'DECIMATE')
+        mod.ratio = max(0.001, target_tris / max(tri_count([lo]), 1))
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+        how = "voxel (giảm thẳng kẹt ở %d)" % stuck
+    me.uv_layers.new(name="UVMap")
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(85.0), island_margin=0.0015, area_weight=0.0, scale_to_bounds=False)
+    bpy.ops.uv.select_all(action='SELECT')
+    try:   # xếp lại đảo UV khít hơn (Smart UV để trống nhiều): ảnh 1024 dùng được nhiều ô hơn
+        bpy.ops.uv.pack_islands(margin=0.0015, rotate=True, shape_method='CONCAVE')
+    except TypeError:
+        bpy.ops.uv.pack_islands(margin=0.0015, rotate=True)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    # quét ảnh mới: ô ảnh thuộc tam giác nào (trọng tâm UV), điểm 3D tương ứng
+    R = tex_px
+    bm_lo = bmesh.new()
+    bm_lo.from_mesh(me)
+    bmesh.ops.triangulate(bm_lo, faces=bm_lo.faces[:])
+    luv = bm_lo.loops.layers.uv.active
+    pts, idx = [], []
+    for f in bm_lo.faces:
+        uv = np.array([l[luv].uv[:] for l in f.loops]) * R - 0.5
+        p = np.array([l.vert.co[:] for l in f.loops])
+        x0, y0 = np.floor(uv.min(axis=0) - 1).astype(int)
+        x1, y1 = np.ceil(uv.max(axis=0) + 1).astype(int)
+        xs, ys = np.meshgrid(np.arange(max(x0, 0), min(x1, R - 1) + 1), np.arange(max(y0, 0), min(y1, R - 1) + 1))
+        q = np.stack([xs.ravel(), ys.ravel()], axis=1).astype(np.float64)
+        a, b, c = uv
+        v0, v1 = b - a, c - a
+        d = v0[0] * v1[1] - v1[0] * v0[1]
+        if abs(d) < 1e-12:
+            continue
+        w1 = ((q[:, 0] - a[0]) * v1[1] - v1[0] * (q[:, 1] - a[1])) / d
+        w2 = (v0[0] * (q[:, 1] - a[1]) - (q[:, 0] - a[0]) * v0[1]) / d
+        w0 = 1 - w1 - w2
+        e = -0.6 / max(1.0, math.sqrt(abs(d)))   # nới 0,6 ô: phủ kín mép tam giác
+        ok = (w0 >= e) & (w1 >= e) & (w2 >= e)
+        if not ok.any():
+            continue
+        W = np.clip(np.stack([w0[ok], w1[ok], w2[ok]], axis=1), 0, None)
+        W /= W.sum(axis=1, keepdims=True)
+        pts.append(W @ p)
+        idx.append(q[ok].astype(np.int64))
+    pts = np.concatenate(pts)
+    idx = np.concatenate(idx)
+    col = np.zeros((R, R, 3), dtype=np.float32)
+    mask = np.zeros((R, R), dtype=bool)
+    from mathutils import Vector as V
+    out_uv = np.zeros((len(pts), 2))
+    good = np.zeros(len(pts), dtype=bool)
+    for i, pt in enumerate(pts):
+        loc, _n, fi, _d = bvh.find_nearest(V(pt))
+        if fi is None:
+            continue
+        t = tri_pos[fi]
+        v0, v1, v2 = t[1] - t[0], t[2] - t[0], np.array(loc) - t[0]
+        d00, d01, d11 = v0 @ v0, v0 @ v1, v1 @ v1
+        d20, d21 = v2 @ v0, v2 @ v1
+        den = d00 * d11 - d01 * d01
+        if den <= 1e-20:
+            out_uv[i] = tri_uv[fi][0]
+        else:
+            bv = (d11 * d20 - d01 * d21) / den
+            bw = (d00 * d21 - d01 * d20) / den
+            out_uv[i] = tri_uv[fi][0] * (1 - bv - bw) + tri_uv[fi][1] * bv + tri_uv[fi][2] * bw
+        good[i] = True
+    c = _sample(tex, out_uv[good])
+    ii = idx[good]
+    col[ii[:, 1], ii[:, 0]] = c
+    mask[ii[:, 1], ii[:, 0]] = True
+    cover = mask.mean()
+    col = _dilate(col, mask, 8)
+    bm_hi.free()
+    bm_lo.free()
+    img = bpy.data.images.new(slot + "_Albedo", R, R, alpha=False)
+    rgba = np.concatenate([col, np.ones((R, R, 1), dtype=np.float32)], axis=2)
+    img.pixels.foreach_set(rgba.ravel())
+    os.makedirs(work_dir, exist_ok=True)
+    path = os.path.join(work_dir, slot + "_Albedo.jpg")
+    img.filepath_raw = path
+    img.file_format = 'JPEG'
+    scn.render.image_settings.quality = 90
+    img.save()
+    img.filepath = path
+    img.reload()
+    mat = bpy.data.materials.new(slot + "_Mat")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    bsdf.inputs["Roughness"].default_value = 0.85
+    tn = nt.nodes.new("ShaderNodeTexImage")
+    tn.image = img
+    nt.links.new(tn.outputs["Color"], bsdf.inputs["Base Color"])
+    me.materials.clear()
+    me.materials.append(mat)
+    for p in me.polygons:
+        p.use_smooth = False
+    bpy.data.objects.remove(hi, do_unlink=True)
+    print("Chuyển texture: %d tam giác → %d (%s), ảnh %d px phủ %.0f%%, %d điểm → %s"
+          % (tris, tri_count([lo]), how, R, cover * 100, int(good.sum()), path))
+    return lo
+
+
+def mode_fit(src, slot, out, catalog, turn, front, up_z, decimate, keep_size, bake=None, tex_px=1024):
     """Model ngoài → đúng chuẩn ô: gộp lưới, dựng đứng (--up z), xoay (--turn / --front), co về cỡ chuẩn, đặt gốc, giảm tam giác,
     giữ / tự đặt mốc (Anchor_* nhà, Perch_* cây), xuất FBX nhúng texture."""
     cat = load_catalog(catalog)
@@ -607,6 +843,13 @@ def mode_fit(src, slot, out, catalog, turn, front, up_z, decimate, keep_size):
             k = std.y / max(size.y, 1e-4)   # theo bề cao chuẩn
         else:
             k = max(std.x, std.z) / max(size.x, size.z, 1e-4)   # món dẹt (lá súng): theo bề ngang
+        wide = max(size.x, size.z) * k
+        if kind == "Tree" and wide > TREE_WIDE_MAX * max(std.x, std.z):
+            # tán AI xòe rộng hơn cây code nhiều (sồi Hunyuan: 5,5 m so với 3,9 m): theo bề cao thì tán chạm cây bên cạnh → co theo bề ngang
+            k2 = TREE_WIDE_MAX * max(std.x, std.z) / max(size.x, size.z)
+            print("Cây: tán rộng %.2f m > %.1f × chuẩn %.2f m → co thêm (cao %.2f → %.2f m)"
+                  % (wide, TREE_WIDE_MAX, max(std.x, std.z), size.y * k, size.y * k2))
+            k = k2
     # gốc: giữa khung chuẩn theo ngang, đáy = đáy chuẩn (đá chìm, cột chôn...) — tính sau khi co
     cx, cz = (mn.x + mx.x) * 0.5 * k, (mn.z + mx.z) * 0.5 * k
     tx, tz = (smin.x + smax.x) * 0.5, (smin.z + smax.z) * 0.5
@@ -620,7 +863,11 @@ def mode_fit(src, slot, out, catalog, turn, front, up_z, decimate, keep_size):
     apply(Matrix.Translation(u2b(move_u)) @ Matrix.Scale(k, 4))
     tris = tri_count([ob])
     budget = info["budget"]
-    if decimate and tris > budget:
+    if bake is None:
+        bake = first_image(ob) is not None and tris > budget * 2
+    if decimate and tris > budget and bake:
+        ob = bake_decimate(ob, slot, int(budget * 0.95), tex_px, tempfile.mkdtemp(prefix="pawai_bake_"))
+    elif decimate and tris > budget:
         mod = ob.modifiers.new("Decimate", 'DECIMATE')
         mod.ratio = max(0.01, budget * 0.95 / tris)
         bpy.ops.object.modifier_apply(modifier=mod.name)
@@ -676,9 +923,11 @@ def main():
     if front is not None and front not in FRONT_TURN:
         raise SystemExit("--front phải là một trong: " + ", ".join(FRONT_TURN))
     up = (opt("--up") or "y").lower()
+    tex = opt("--tex")
     if cmd == "fit":
         mode_fit(pos[1], pos[2], pos[3], pos[4] if len(pos) > 4 else None, turn, front, up == "z",
-                 "--no-decimate" not in flags, "--keep-size" in flags)
+                 "--no-decimate" not in flags, "--keep-size" in flags,
+                 True if "--bake" in flags else False if "--no-bake" in flags else None, int(tex or 1024))
     elif cmd == "export":
         mode_export(pos[1], pos[2], pos[3] if len(pos) > 3 else None)
     else:

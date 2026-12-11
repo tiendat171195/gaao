@@ -328,6 +328,43 @@ def add_pets(folder, pets, mat):
         o.rotation_euler = (0, 0, math.radians(-p["yaw"]))
 
 
+def add_models(models):
+    """Model ngoài (GardenPreview --models): nạp FBX 1 lần mỗi ô, đặt từng món ở chỗ / xoay / tỉ lệ của món như SceneryModels.Place."""
+    src = {}
+    for m in models:
+        if m["slot"] in src:
+            continue
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.fbx(filepath=m["file"])
+        new = [o for o in bpy.data.objects if o not in before]
+        root = bpy.data.objects.new(m["slot"] + "_src", None)
+        bpy.context.scene.collection.objects.link(root)
+        for o in new:
+            if o.parent is None:
+                o.parent = root
+        src[m["slot"]] = root
+    for i, m in enumerate(models):
+        root = src[m["slot"]]
+        holder = bpy.data.objects.new("%s_%d" % (m["slot"], i), None)
+        bpy.context.scene.collection.objects.link(holder)
+        holder.location = u2b(m["pos"])
+        holder.rotation_euler = (0, 0, math.radians(-m["yaw"]))
+        holder.scale = (m["scale"],) * 3
+        for o in root.children:
+            if o.type != 'MESH':
+                continue
+            c = o.copy()
+            bpy.context.scene.collection.objects.link(c)
+            c.parent = holder
+            c.matrix_parent_inverse = o.matrix_parent_inverse.copy()
+    for root in src.values():
+        for o in list(root.children_recursive):
+            bpy.data.objects.remove(o, do_unlink=True)
+        bpy.data.objects.remove(root, do_unlink=True)
+    if models:
+        print("[garden] model ngoài:", ", ".join(sorted(src)), "×", len(models))
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:]
     folder, which, out = argv[0], argv[1], argv[2]
@@ -360,6 +397,7 @@ def main():
     if lawn is not None:
         lawn.visible_shadow = False   # game tắt đổ bóng cho thảm cỏ
     add_pets(folder, info.get("pets", []), mat_pet())
+    add_models(info.get("models", []))
     setup_compositor(scn, info["fog"])
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     scn.collection.objects.link(cam)

@@ -69,6 +69,27 @@ def make_tree(path):
     finish([trunk, crown], path, 37.0, (5.0, -3.0, 2.0), 0.0)   # tool AI hay xuất to / lệch gốc
 
 
+def make_dense_tree(path):
+    """Kiểu Hunyuan3D chưa Simplify: ~20.000 tam giác (gấp 4 ngân sách), 1 ảnh màu, đỉnh tách dọc mép UV, có ảnh kim loại → fit phải chuyển texture."""
+    clear()
+    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=0.25, depth=1.4, location=(0, 0, 0.7))
+    trunk = bpy.context.active_object
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=6, radius=1.4, location=(0, 0, 2.2))
+    crown = bpy.context.active_object
+    for o in (trunk, crown):
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.uv.smart_project()
+        bpy.ops.object.mode_set(mode='OBJECT')
+    m = textured("Dense", (0.25, 0.55, 0.2))
+    bsdf = m.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Metallic"].default_value = 1.0   # như ảnh metallic của Hunyuan: chuyển màu không được ra đen
+    trunk.data.materials.append(m)
+    crown.data.materials.append(m)
+    finish([trunk, crown], path, 1.0, (0.0, 0.0, 0.0), 0.0)
+
+
 def make_house(path):
     clear()
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0, 0, 0.8))
@@ -108,7 +129,7 @@ def fit(src, slot, out, slots_json, extra=()):
     cmd = [bpy.app.binary_path, "-b", "--factory-startup", "-P", os.path.join(HERE, "garden_slots.py"), "--",
            "fit", src, slot, out, slots_json] + list(extra)
     r = subprocess.run(cmd, capture_output=True, text=True)
-    lines = [l for l in r.stdout.splitlines() if l.startswith(("Nhà", "Giảm", "  mốc", "CẢNH BÁO", "FIT_OK")) or slot + ":" in l]
+    lines = [l for l in r.stdout.splitlines() if l.startswith(("Nhà", "Giảm", "Chuyển", "Cây:", "  mốc", "CẢNH BÁO", "FIT_OK")) or slot + ":" in l]
     for l in lines:
         print("   ", l)
     return "FIT_OK" in r.stdout
@@ -194,6 +215,23 @@ def main():
     std = cat["Fence_Rails"]
     check("rails", (mx.x - mn.x) > 4.0 * (mx.z - mn.z), "chạy dọc X: %.2f × %.2f m" % (mx.x - mn.x, mx.z - mn.z))
     check("rails", abs(mn.x - std["min"][0]) < 0.02, "đầu trái x = %.3f (chuẩn %.3f)" % (mn.x, std["min"][0]))
+
+    # 4) cây dày kiểu Hunyuan (~20.000 tam giác, có ảnh): tự chuyển texture sang lưới đã giảm, ảnh mới có màu (không đen), ≤ ngân sách
+    make_dense_tree(os.path.join(work, "ai_dense.glb"))
+    print("Cây dày (kiểu Hunyuan chưa Simplify):")
+    ok = fit(os.path.join(work, "ai_dense.glb"), "Tree_Oak", os.path.join(work, "Tree_Dense.fbx"), slots_json)
+    check("dense", ok, "fit chạy xong")
+    meshes, marks, mn, mx, tris, packed = load(os.path.join(work, "Tree_Dense.fbx"))
+    std = cat["Tree_Oak"]
+    check("dense", tris <= std["budget"], "%d tam giác (ngân sách %d)" % (tris, std["budget"]))
+    imgs = [i for i in bpy.data.images if i.size[0] > 0]
+    mean = [0.0, 0.0, 0.0]
+    if imgs:
+        px = imgs[0].pixels[:]
+        n = len(px) // 4
+        mean = [sum(px[c::4]) / n for c in range(3)]
+    check("dense", packed and imgs and mean[1] > 0.15 and mean[1] > mean[0],
+          "ảnh chuyển sang có màu lá (RGB trung bình %.2f %.2f %.2f)" % tuple(mean))
 
     print("FIT_TEST_OK" if not bad else "FIT_TEST_FAIL " + " | ".join(bad))
     sys.exit(0 if not bad else 1)
