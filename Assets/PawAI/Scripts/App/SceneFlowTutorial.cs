@@ -49,7 +49,8 @@ namespace PawAI.App
             if (reward > 0 && _services.TryGet(out EconomyService economy))
             {
                 economy.Add(reward, "quà hướng dẫn");
-                GardenUi.Toast("+" + reward + " Coin · quà chào mừng bạn tới PawAI!", 3.5f);
+                if (_services.TryGet(out GrowthService growth)) growth.TutorialDone();   // +1 giờ lớn (Phase 23)
+                GardenUi.Toast("+" + reward + " Coin · +1 giờ lớn · quà chào mừng bạn tới PawAI!", 3.5f);
             }
             else GardenUi.Toast("Xem lại hướng dẫn ở Hòm thư bất cứ lúc nào nhé", 2.5f);
         }

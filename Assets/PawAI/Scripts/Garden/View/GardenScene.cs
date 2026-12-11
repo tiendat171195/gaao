@@ -66,6 +66,10 @@ namespace PawAI.Garden.View
         private MemorialView _memorial;
         private PetPhotoBooth _photos;
         private EggView _egg;
+        private EggView _opening;   // cảnh mở đầu (Phase 23): trứng của bé đầu tiên
+        private Func<bool> _openingTap;
+        private Action _openingHatched;
+        private int _openingTaps;
         private Transform _focus;
         private readonly List<IDisposable> _subs = new List<IDisposable>();
 
@@ -455,7 +459,8 @@ namespace PawAI.Garden.View
         {
             switch (t)
             {
-                case TutorialTarget.Pet: return Pet != null ? Pet.transform.position + Vector3.up * 0.3f : (Vector3?)null;
+                case TutorialTarget.Pet: return Pet != null && Pet.gameObject.activeSelf ? Pet.transform.position + Vector3.up * 0.3f : (Vector3?)null;
+                case TutorialTarget.Egg: return _opening != null ? _opening.transform.position + Vector3.up * 0.4f : ZonePoint(ZoneType.Bed, 0.4f);
                 case TutorialTarget.Ground: return GroundSpot();
                 case TutorialTarget.FoodTray:
                     if (_built != null && _built.FoodSource != null) return _built.FoodSource.transform.position + Vector3.up * 0.25f;
@@ -652,9 +657,72 @@ namespace PawAI.Garden.View
             if (_egg != null) _camCtl.SetFollow(_egg.transform);
         }
 
+        /// <summary>
+        /// Cảnh mở đầu cho người chơi mới (Phase 23): bé đầu tiên nằm trong quả trứng giữa ổ. Mỗi lần chạm trứng gọi `tap`
+        /// (true = lần này đủ để nở); đủ thì trứng nứt, bé nhảy ra, rồi gọi `hatched`. Bé đã có trong file lưu: chỉ ẩn đi tới lúc nở.
+        /// Trả false nếu không dựng được (chưa có bé / đang có cảnh này).
+        /// </summary>
+        public bool BeginOpeningHatch(Func<bool> tap, Action hatched)
+        {
+            if (Pet == null || _opening != null || !_pets.HasPet) return false;
+            _openingTap = tap;
+            _openingHatched = hatched;
+            _openingTaps = 0;
+            Vector3 at = _layout.Get(ZoneType.Bed).Center.ToGarden(0.13f);
+            _opening = EggView.CreateOpening(transform, at, _pets.Current.Dna);
+            Pet.gameObject.SetActive(false);
+            _router.SetPet(null);
+            _camCtl.SetFollow(_opening.transform);
+            return true;
+        }
+
+        /// <summary>Đang ở cảnh trứng mở đầu (bé chưa ra).</summary>
+        public bool InOpeningHatch => _opening != null;
+
+        /// <summary>Bỏ cảnh trứng (bỏ qua hướng dẫn / chờ lâu bấm Tiếp): bé ra luôn, không có cảnh nở.</summary>
+        public void EndOpeningHatch()
+        {
+            if (_opening == null) return;
+            if (!_opening.IsHatching) Destroy(_opening.gameObject);
+            Vector3 at = _opening.transform.position;
+            _opening = null;
+            _openingTap = null;
+            _openingHatched = null;
+            if (Pet == null) return;
+            Pet.transform.position = at;
+            Pet.gameObject.SetActive(true);
+            _router.SetPet(Pet);
+            _camCtl.SetFollow(Pet.transform);
+        }
+
+        private void OnOpeningTapped()
+        {
+            if (_opening == null || _opening.IsHatching) return;
+            _openingTaps++;
+            if (_openingTap != null && !_openingTap())
+            {
+                _opening.Nudge(_openingTaps);
+                Sfx.Play(SoundId.Pop, 0.6f);
+                return;
+            }
+            Action done = _openingHatched;
+            _opening.Hatch(() =>
+            {
+                EndOpeningHatch();
+                Pet?.Avatar.PlayHop();
+                Sfx.Play(SoundId.Chime, 0.7f);
+                done?.Invoke();
+            });
+        }
+
         /// <summary>Chạm trứng: chưa tới lúc thì trứng chỉ nhúc nhích; tới lúc thì nở + hỏi tên.</summary>
         private void OnEggTapped(EggView egg)
         {
+            if (egg != null && egg == _opening)
+            {
+                OnOpeningTapped();
+                return;
+            }
             if (egg != _egg || egg.IsHatching) return;
             egg.Tap(() => GardenUi.AskName("Trứng nở rồi! Đặt tên cho bé nhé", name =>
             {

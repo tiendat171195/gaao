@@ -146,6 +146,7 @@ namespace PawAI.Garden.View
 
         private void OnChanged()
         {
+            if (!_tut.Active || _tut.Step != TutorialStep.Hatch) _garden?.EndOpeningHatch();   // bỏ qua / bấm Tiếp: bé ra luôn
             if (!_tut.Active)
             {
                 _garden?.FocusOn(null);
@@ -160,6 +161,8 @@ namespace PawAI.Garden.View
         {
             _shown = _tut.Step;
             _data = _tut.Card;
+            if (_data.Step == TutorialStep.Hatch && _garden != null && !_garden.InOpeningHatch)   // cảnh mở đầu: bé còn trong trứng
+                _garden.BeginOpeningHatch(() => _tut.TapEgg(), () => _tut.Signal(TutorialSignal.Hatched));
             _t = 0f;
             _askedName = false;
             _hasSpot = false;

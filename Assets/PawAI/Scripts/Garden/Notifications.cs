@@ -7,9 +7,10 @@ namespace PawAI.Garden
 {
     /// <summary>
     /// Thú cần mình vì chuyện gì. Số càng lớn càng gấp (gộp nhiều chuyện thì lấy chuyện gấp nhất làm tiêu đề).
-    /// CropRipe (Phase 10.2) = vườn rau có quả chín: ít gấp nhất.
+    /// CropRipe (Phase 10.2) = vườn rau có quả chín: ít gấp nhất. GrowUp (Phase 23) = bé đủ giờ lớn, đang trong kén chờ bạn chạm:
+    /// tin vui nên đứng đầu tiêu đề khi gộp (bé ốm thì không lớn, nên không gộp với chuyện ốm).
     /// </summary>
-    public enum PetAlertKind { CropRipe = -1, EggReady = 0, Dirty = 1, Sleepy = 2, Hungry = 3, Tired = 4, Relapsed = 5, Sick = 6, Critical = 7, LastChance = 8 }
+    public enum PetAlertKind { CropRipe = -1, EggReady = 0, Dirty = 1, Sleepy = 2, Hungry = 3, Tired = 4, Relapsed = 5, Sick = 6, Critical = 7, LastChance = 8, GrowUp = 9 }
 
     /// <summary>1 thông báo sẽ hẹn với hệ điều hành.</summary>
     public sealed class PlannedNotification
@@ -45,7 +46,11 @@ namespace PawAI.Garden
         public double LastChanceHours = 24;
 
         /// <summary>Chơi bấy nhiêu giây trong vườn thì hỏi có bật thông báo không (lần đầu).</summary>
-        public float AskAfterSeconds = 90f;
+        public float AskAfterSeconds = 20f;
+
+        /// <summary>Bé chưa đủ bấy nhiêu ngày tuổi (tuần đầu của người chơi mới): mỗi ngày (giờ trên máy) tối đa NewbieMaxPerDay thông báo.</summary>
+        public double NewbieDays = 7;
+        public int NewbieMaxPerDay = 2;
     }
 
     /// <summary>
@@ -99,7 +104,46 @@ namespace PawAI.Garden
                 plan.Add(current);
             }
             foreach (PlannedNotification n in plan) Write(n, name, nc);
+            if (pet != null) CapNewbieDays(plan, pet.BornAtUtc, localOffset, nc);
             return plan;
+        }
+
+        /// <summary>
+        /// Tuần đầu (Phase 23): mỗi ngày tối đa NewbieMaxPerDay thông báo, giữ chuyện ưu tiên: bé sắp lớn > vườn có quả chín >
+        /// đói / buồn ngủ / lấm lem / trứng > mệt / ốm (Docs/PACING_PROPOSAL.md mục 8). Cùng hạng thì giữ cái sớm hơn.
+        /// </summary>
+        public static void CapNewbieDays(List<PlannedNotification> plan, DateTime bornUtc, TimeSpan localOffset, NotificationConfig nc)
+        {
+            if (plan == null || nc.NewbieMaxPerDay <= 0) return;
+            DateTime newbieUntil = bornUtc.AddDays(Math.Max(0.0, nc.NewbieDays));
+            var byDay = new Dictionary<DateTime, List<PlannedNotification>>();
+            foreach (PlannedNotification n in plan)
+            {
+                if (n.FireUtc >= newbieUntil) continue;
+                DateTime day = (n.FireUtc + localOffset).Date;
+                if (!byDay.TryGetValue(day, out List<PlannedNotification> list)) byDay[day] = list = new List<PlannedNotification>();
+                list.Add(n);
+            }
+            foreach (List<PlannedNotification> list in byDay.Values)
+            {
+                if (list.Count <= nc.NewbieMaxPerDay) continue;
+                list.Sort((a, b) => Rank(a.Kind) != Rank(b.Kind) ? Rank(a.Kind).CompareTo(Rank(b.Kind)) : a.FireUtc.CompareTo(b.FireUtc));
+                for (int i = nc.NewbieMaxPerDay; i < list.Count; i++) plan.Remove(list[i]);
+            }
+        }
+
+        private static int Rank(PetAlertKind k)
+        {
+            switch (k)
+            {
+                case PetAlertKind.GrowUp: return 0;
+                case PetAlertKind.CropRipe: return 1;
+                case PetAlertKind.Hungry:
+                case PetAlertKind.Sleepy:
+                case PetAlertKind.Dirty:
+                case PetAlertKind.EggReady: return 2;
+                default: return 3;
+            }
         }
 
         /// <summary>Chạy tới trước từng bước nhỏ (bước của luật sức khỏe) trên bản sao, ghi lần đầu mỗi chuyện xảy ra.</summary>
@@ -113,6 +157,11 @@ namespace PawAI.Garden
             bool dirty = needs.Hygiene < expr.DirtyBelowHygiene;
             bool sleepy = !sleeping && needs.Energy < expr.SleepyBelowEnergy;
             var seen = new HashSet<PetAlertKind>();
+            // giờ lớn (Phase 23): khỏe thì đủ, mệt thì nửa, ốm thì đứng; đủ mốc giai đoạn sau là vào kén chờ bạn chạm
+            PetGrowth g = pet.Growth;
+            double grown = g != null ? g.GrowthHours : 0;
+            double need = g != null && !g.EvolutionPending && g.Stage < EvolutionStage.Adult
+                ? EvolutionRules.HoursFor(EvolutionRules.NextStage(g.Stage).Value, cfg.Evolution) : double.MaxValue;
             double step = Math.Max(0.01, cfg.Health.SimulationStepHours);
             double horizon = Math.Max(step, nc.HorizonHours);
 
@@ -126,6 +175,8 @@ namespace PawAI.Garden
                 DateTime at = nowUtc.AddHours(h);
                 NeedsSimulator.Advance(needs, step, sleeping, cfg.Needs, perks);
                 HealthChange change = HealthRules.Step(health, needs, step, at, cfg);
+                grown += step * EvolutionRules.GrowthFactor(health.Stage, cfg.Evolution);
+                if (grown >= need - 1e-9) Add(PetAlertKind.GrowUp, at);
                 if (!hungry && needs.Satiety < expr.HungryBelowSatiety)
                 {
                     hungry = true;
@@ -208,6 +259,7 @@ namespace PawAI.Garden
                 case PetAlertKind.Critical: return pet + " ốm nặng!";
                 case PetAlertKind.LastChance: return "Còn " + Span((nc ?? new NotificationConfig()).LastChanceHours) + " để cứu " + pet;
                 case PetAlertKind.CropRipe: return "Vườn rau có quả chín rồi!";
+                case PetAlertKind.GrowUp: return pet + " sắp lớn rồi!";
                 default: return "Trứng đã sẵn sàng nở!";
             }
         }
@@ -225,6 +277,7 @@ namespace PawAI.Garden
                 case PetAlertKind.Critical: return "Không chữa kịp bé sẽ mất. Vào chữa cho bé ngay nhé!";
                 case PetAlertKind.LastChance: return "Bé ốm rất nặng. Vào chữa ngay kẻo mất bé mãi mãi.";
                 case PetAlertKind.CropRipe: return "Vào hái quả cho bé ăn, gieo hạt mới nhé.";
+                case PetAlertKind.GrowUp: return "Bé đang nằm trong kén chờ bạn. Vào chạm kén để xem bé lớn nhé!";
                 default: return "Vào vườn đón bé mới nhé.";
             }
         }
@@ -313,8 +366,12 @@ namespace PawAI.Garden
         /// <summary>Chơi trong vườn (gọi khi đang ở vườn, không có thẻ mở) — để biết lúc nào hỏi bật thông báo.</summary>
         public void Update(float seconds) => _played += Math.Max(0f, seconds);
 
-        /// <summary>Tới lúc hỏi "bật thông báo không?" (1 lần): máy hẹn được, chưa hỏi, đang có thú, đã chơi đủ lâu.</summary>
-        public bool ShouldAsk => _os.Supported && Setting == null && _pets.HasPet && _played >= _nc.AskAfterSeconds;
+        /// <summary>Hỏi bật thông báo chỉ khi điều này đúng (Phase 23: App nối "đã xong hướng dẫn", để hỏi lúc người chơi đã có lý do).</summary>
+        public Func<bool> ReadyToAsk { get; set; }
+
+        /// <summary>Tới lúc hỏi "bật thông báo không?" (1 lần): máy hẹn được, chưa hỏi, đang có thú, đã chơi đủ lâu, xong hướng dẫn.</summary>
+        public bool ShouldAsk => _os.Supported && Setting == null && _pets.HasPet && _played >= _nc.AskAfterSeconds &&
+                                 (ReadyToAsk == null || ReadyToAsk());
 
         /// <summary>Người chơi đồng ý ở thẻ hỏi / bật ở hòm thư: xin quyền của máy. done(true) = đã bật.</summary>
         public void Enable(Action<bool> done)

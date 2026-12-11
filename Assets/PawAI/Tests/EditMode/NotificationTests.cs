@@ -30,6 +30,7 @@ namespace PawAI.Tests
             Needs = PetNeeds.Filled(needs),
             IsSleeping = sleeping,
             Health = new PetHealth(),
+            Growth = new PetGrowth { Stage = EvolutionStage.Ultimate },   // không có báo "sắp lớn" (thử riêng ở GrowUp_...)
         };
 
         /// <summary>Không giờ yên tĩnh, không gộp, không giới hạn: xem đúng giờ từng chuyện.</summary>
@@ -63,6 +64,48 @@ namespace PawAI.Tests
             Assert.AreEqual(7, plan.Count, "đói, buồn ngủ, bẩn, mệt, ốm, ốm nặng, còn 1 ngày — không chuyện nào lặp");
             for (int i = 1; i < plan.Count; i++) Assert.LessOrEqual(plan[i - 1].FireUtc, plan[i].FireUtc, "theo thứ tự thời gian");
             StringAssert.Contains("Kem", plan[0].Title);
+        }
+
+        [Test]
+        public void GrowUp_AlertWhenGrowthHoursReachNextStage()
+        {
+            PetData pet = Pet(100f);
+            pet.Growth = new PetGrowth { Stage = EvolutionStage.Baby, GrowthHours = 20 };
+            List<PlannedNotification> plan = NotificationPlanner.Plan(pet, null, T0, Vn, _cfg, _expr, Raw());
+            Assert.AreEqual(4.0, HoursOf(plan, PetAlertKind.GrowUp), 0.26, "còn 4 giờ lớn tới Child (khỏe suốt)");
+            foreach (PlannedNotification n in plan)
+                if (n.Kind == PetAlertKind.GrowUp) StringAssert.Contains("Kem sắp lớn", n.Title);
+            pet.Growth.EvolutionPending = true;
+            Assert.AreEqual(-1, HoursOf(NotificationPlanner.Plan(pet, null, T0, Vn, _cfg, _expr, Raw()), PetAlertKind.GrowUp), "đang chờ trong kén rồi: không báo lại");
+            pet.Growth = new PetGrowth { Stage = EvolutionStage.Adult, GrowthHours = 200 };
+            Assert.AreEqual(-1, HoursOf(NotificationPlanner.Plan(pet, null, T0, Vn, _cfg, _expr, Raw()), PetAlertKind.GrowUp), "Ultimate cần thêm điều kiện: không hẹn theo giờ");
+        }
+
+        [Test]
+        public void FirstWeek_AtMostTwoPerDay_GrowUpFirst()
+        {
+            var nc = Raw();
+            var plan = new List<PlannedNotification>();
+            PetAlertKind[] kinds = { PetAlertKind.Hungry, PetAlertKind.Sick, PetAlertKind.GrowUp, PetAlertKind.Dirty };
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                var n = new PlannedNotification { FireUtc = T0.AddHours(i + 1), Kind = kinds[i] };
+                n.Kinds.Add(kinds[i]);
+                plan.Add(n);
+            }
+            NotificationPlanner.CapNewbieDays(plan, T0.AddDays(-1), Vn, nc);
+            Assert.AreEqual(2, plan.Count, "tuần đầu: tối đa 2 / ngày");
+            Assert.AreEqual(PetAlertKind.Hungry, plan[0].Kind, "giữ thứ tự giờ");
+            Assert.AreEqual(PetAlertKind.GrowUp, plan[1].Kind);
+            var later = new List<PlannedNotification>();
+            for (int i = 0; i < 4; i++)
+            {
+                var n = new PlannedNotification { FireUtc = T0.AddHours(i + 1), Kind = PetAlertKind.Hungry };
+                n.Kinds.Add(PetAlertKind.Hungry);
+                later.Add(n);
+            }
+            NotificationPlanner.CapNewbieDays(later, T0.AddDays(-8), Vn, nc);
+            Assert.AreEqual(4, later.Count, "sau tuần đầu: luật cũ");
         }
 
         [Test]

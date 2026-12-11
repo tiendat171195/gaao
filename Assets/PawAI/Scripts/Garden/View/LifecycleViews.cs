@@ -246,6 +246,7 @@ namespace PawAI.Garden.View
         private Transform _body;
         private Transform[] _sparkles;
         private bool _ready;
+        private float _nudge;
         private float _wobbleT = -1f, _wobbleTimer = 3f, _hatchT = -1f;
         private Action _hatched;
         private readonly List<Transform> _shells = new List<Transform>();
@@ -272,15 +273,46 @@ namespace PawAI.Garden.View
             _body = Prim.Group(transform, "Shell");
             Color fur = egg != null ? DnaVisuals.Fur(egg.Dna) : Prim.Hex("#F2D1A8");
             Color shell = Color.Lerp(Color.white, fur, 0.25f);
+            _sparkles = new Transform[4];
+            for (int i = 0; i < _sparkles.Length; i++)
+                _sparkles[i] = Prim.Make(PrimitiveType.Sphere, transform, Vector3.zero, Vector3.zero, Prim.Hex("#FFE27A"), smoothness: 0.9f).transform;
+            // model ngoài (Resources/Garden/Props/Prop_Egg): đốm / phần tên "Marks" mang màu lông của bé, vỏ ngả nhẹ theo màu lông
+            if (PropModels.Mount("Prop_Egg", _body) is PropMount m)
+            {
+                PropModels.Tint(m.Model, fur, 1f, 0.15f);
+                return;
+            }
             Prim.Make(PrimitiveType.Sphere, _body, new Vector3(0f, 0.3f, 0f), new Vector3(0.44f, 0.56f, 0.44f), shell, smoothness: 0.45f);
             // đốm trên vỏ mang màu lông của thú sắp nở
             var spots = new[] { new Vector3(0.16f, 0.38f, -0.12f), new Vector3(-0.15f, 0.24f, -0.13f), new Vector3(0.02f, 0.46f, -0.18f),
                                 new Vector3(-0.1f, 0.42f, 0.16f), new Vector3(0.17f, 0.18f, 0.08f) };
             foreach (Vector3 p in spots)
                 Prim.Make(PrimitiveType.Sphere, _body, p, Vector3.one * 0.11f, fur, smoothness: 0.4f);
-            _sparkles = new Transform[4];
-            for (int i = 0; i < _sparkles.Length; i++)
-                _sparkles[i] = Prim.Make(PrimitiveType.Sphere, transform, Vector3.zero, Vector3.zero, Prim.Hex("#FFE27A"), smoothness: 0.9f).transform;
+        }
+
+        /// <summary>Cảnh mở đầu (Phase 23): trứng của bé đầu tiên, trứng đã sẵn sàng (lắc + lấp lánh). Không có trong file lưu.</summary>
+        public static EggView CreateOpening(Transform parent, Vector3 position, PetDna dna)
+        {
+            EggView v = Create(parent, position, new EggData { Dna = dna }, true);
+            v.name = "OpeningEgg";
+            return v;
+        }
+
+        /// <summary>Chạm chưa đủ lần để nở: trứng lắc mạnh, lấp lánh bùng lên (lần sau mạnh hơn lần trước).</summary>
+        public void Nudge(int step)
+        {
+            if (IsHatching) return;
+            _wobbleT = 0f;
+            _wobbleTimer = 1.4f;
+            _nudge = Mathf.Clamp01(0.4f + step * 0.3f);
+        }
+
+        /// <summary>Nở ngay (bất kể đã tới lúc chưa): cảnh mở đầu gọi khi chạm đủ lần.</summary>
+        public void Hatch(Action hatched)
+        {
+            if (IsHatching) return;
+            _hatched = hatched;
+            _hatchT = 0f;
         }
 
         public void SetReady(bool ready) => _ready = ready;
@@ -317,8 +349,12 @@ namespace PawAI.Garden.View
             if (_wobbleT >= 0f)
             {
                 _wobbleT += dt / (_ready ? 0.7f : 0.5f);
-                roll = Mathf.Sin(_wobbleT * Mathf.PI * 4f) * (_ready ? 12f : 5f) * (1f - _wobbleT);
-                if (_wobbleT >= 1f) _wobbleT = -1f;
+                roll = Mathf.Sin(_wobbleT * Mathf.PI * 4f) * (_ready ? 12f : 5f) * (1f + _nudge) * (1f - _wobbleT);
+                if (_wobbleT >= 1f)
+                {
+                    _wobbleT = -1f;
+                    _nudge = 0f;
+                }
             }
             _body.localRotation = Quaternion.Euler(0f, 0f, roll);
             _body.localScale = Vector3.one * (1f + (_ready ? Mathf.Sin(time * 3f) * 0.02f : 0f));
@@ -326,7 +362,7 @@ namespace PawAI.Garden.View
             {
                 float a = time * 1.6f + i * Mathf.PI * 0.5f;
                 _sparkles[i].localPosition = new Vector3(Mathf.Cos(a) * 0.4f, 0.35f + Mathf.Sin(a * 1.7f) * 0.18f, Mathf.Sin(a) * 0.4f);
-                _sparkles[i].localScale = Vector3.one * (_ready ? 0.05f + Mathf.Abs(Mathf.Sin(time * 4f + i)) * 0.03f : 0f);
+                _sparkles[i].localScale = Vector3.one * ((_ready ? 0.05f + Mathf.Abs(Mathf.Sin(time * 4f + i)) * 0.03f : 0f) * (1f + _nudge));
             }
         }
 

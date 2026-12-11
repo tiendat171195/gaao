@@ -126,6 +126,8 @@ namespace PawAI.Core
             // ---- đồ chăm bé đặt trong vườn
             new PropSlot("Prop_FruitBasket", "Giỏ quả", PropGroup.Care, PropFit.Width, PropPivot.Bottom, V(0.6f, 0.52f, 0.6f), 1500),
             new PropSlot("Prop_CookPot", "Nồi nấu nhỏ", PropGroup.Care, PropFit.Width, PropPivot.Bottom, V(0.34f, 0.27f, 0.32f), 1500),
+            new PropSlot("Prop_Egg", "Quả trứng (cảnh nở bé lần đầu + trứng sau khi bé mất; vỏ trắng kem, đốm tô màu lông bằng code)",
+                         PropGroup.Care, PropFit.Height, PropPivot.Bottom, V(0.44f, 0.56f, 0.44f), 2000),
 
             // ---- đồ ăn (cầm tay / bày trong giỏ / bay vào miệng)
             new PropSlot("Prop_Apple", "Quả táo", PropGroup.Food, PropFit.Longest, PropPivot.Center, V(0.3f, 0.3f, 0.3f), 800),

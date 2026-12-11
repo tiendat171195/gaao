@@ -106,7 +106,8 @@ namespace PawAI.App
             Services.Register(economy);
             Services.Register<ICoinWallet>(economy);   // màn đấu cộng Coin khi thắng Bot qua interface này
             Services.Register(new ShopService(_pets, health, economy, bus, cfg, log));
-            Services.Register(new CosmeticsService(_pets, economy, bus, cfg, log));   // phụ kiện + trang trí (Phase 5.2)
+            var cosmetics = new CosmeticsService(_pets, economy, bus, cfg, log);   // phụ kiện + trang trí (Phase 5.2)
+            Services.Register(cosmetics);
             var rank = new RankService(_pets, time, bus, cfg, economy, log);   // rank Elo + mùa giải (Phase 4.3)
             Services.Register(rank);
             var adventure = new PawAI.Battle.AdventureService(_pets, evo, health, economy, bus);   // Thám hiểm (Phase 7.2)
@@ -130,6 +131,8 @@ namespace PawAI.App
                                          hasToys: () => _pets.Cosmetics != null && _pets.Cosmetics.Toys.Count > 0,
                                          hasFarm: () => true, hasTricks: () => true, hasWalks: () => true, hasWishes: () => true);
             Services.Register(daily);
+            // Phase 23 — nhịp lớn mấy ngày đầu: việc tốt cộng phút lớn (trần 8 giờ / ngày) + quà mỗi lần lớn
+            Services.Register(new GrowthService(evo, bus, cfg, economy, farm, cosmetics, log));
             // Phase 13 — đời sống của bé: bếp nhỏ, thời tiết theo ngày, mong muốn, nhật ký, bé nói chuyện (đều C# thuần)
             var kitchen = new KitchenService(_pets, care, evo, bus, null, log);
             Services.Register(kitchen);
@@ -269,6 +272,7 @@ namespace PawAI.App
             _notifications = new NotificationService(settings, _pets, time, cfg, exprCfg, _notifyOs, LocalOffset, null, log)
             {
                 CropRipeAt = () => farm.NextRipeUtc,   // "vườn rau có quả chín rồi" (Phase 10.2)
+                ReadyToAsk = () => _tutorial == null || !_tutorial.Active,   // hỏi sau hướng dẫn, lúc đã thấy bé lớn dần (Phase 23)
             };
             Services.Register(_notifications);
             _notifications.OnForeground();

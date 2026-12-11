@@ -76,6 +76,19 @@ namespace PawAI.Garden
         public FarmChanged(int plot) { Plot = plot; }
     }
 
+    /// <summary>Vừa gieo 1 hạt (hướng dẫn người mới chờ việc này, Phase 23).</summary>
+    public readonly struct CropPlanted
+    {
+        public readonly int Plot;
+        public readonly CropKind Kind;
+
+        public CropPlanted(int plot, CropKind kind)
+        {
+            Plot = plot;
+            Kind = kind;
+        }
+    }
+
     /// <summary>Bé vừa ăn 1 quả trong giỏ (tình thân: món khoái, sổ kỷ niệm "quả đầu tiên" nghe sự kiện này).</summary>
     public readonly struct FruitEaten
     {
@@ -286,6 +299,7 @@ namespace PawAI.Garden
             p.UpdatedUtc = now;
             p.WetUntilUtc = now.AddHours(_cfg.WaterHours);
             Changed(i, "gieo " + Def(kind).Name + " ở luống " + (i + 1));
+            _bus.Publish(new CropPlanted(i, kind));
             return FarmResult.Ok;
         }
 

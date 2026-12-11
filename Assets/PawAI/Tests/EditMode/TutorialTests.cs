@@ -48,8 +48,8 @@ namespace PawAI.Tests
             Assert.IsTrue(_tut.CanStart);
             _tut.Start();
             Assert.IsTrue(_tut.Active);
-            Assert.AreEqual(TutorialStep.Welcome, _tut.Step);
-            Assert.AreEqual(15, _tut.Count, "bé còn tên mặc định: có bước đặt tên");
+            Assert.AreEqual(TutorialStep.Hatch, _tut.Step, "người chơi mới: mở đầu bằng cảnh nở trứng");
+            Assert.AreEqual(8, _tut.Count, "bé còn tên mặc định: có bước đặt tên");
             var seen = new List<TutorialStep>();
             for (int guard = 0; guard < 40 && _tut.Active; guard++)
             {
@@ -59,9 +59,8 @@ namespace PawAI.Tests
             }
             CollectionAssert.AreEqual(new[]
             {
-                TutorialStep.Welcome, TutorialStep.Name, TutorialStep.Move, TutorialStep.Pet, TutorialStep.Feed, TutorialStep.Bathe,
-                TutorialStep.Sleep, TutorialStep.Coins, TutorialStep.Shop, TutorialStep.Mail, TutorialStep.Book, TutorialStep.Farm,
-                TutorialStep.Training, TutorialStep.Outside, TutorialStep.Finish,
+                TutorialStep.Hatch, TutorialStep.Name, TutorialStep.Move, TutorialStep.Pet, TutorialStep.Feed, TutorialStep.Bathe,
+                TutorialStep.Plant, TutorialStep.Finish,
             }, seen);
             Assert.IsTrue(_tut.Done);
             Assert.IsFalse(_tut.Active);
@@ -72,7 +71,7 @@ namespace PawAI.Tests
         public void TryStep_WaitsForRealAction_ButtonOnlyAfterLongWait()
         {
             _tut.Start();
-            _tut.Next();   // chào
+            _tut.Signal(TutorialSignal.Hatched);
             _tut.Signal(TutorialSignal.Named);
             Assert.AreEqual(TutorialStep.Move, _tut.Step);
             Assert.IsFalse(_tut.CanContinue, "bước làm thử: chưa có nút Tiếp");
@@ -89,8 +88,9 @@ namespace PawAI.Tests
         [Test]
         public void GardenActions_DriveTrySteps()
         {
+            var farm = new FarmService(_f.Pets, _f.Care, _f.Time, _f.Bus, new TestWallet());
             _tut.Start();
-            _tut.Next();
+            _tut.Signal(TutorialSignal.Hatched);
             _tut.Signal(TutorialSignal.Named);
             _tips.Done(TipId.Move);   // bộ định tuyến chạm: bé chạy tới chỗ chạm
             Assert.AreEqual(TutorialStep.Pet, _tut.Step);
@@ -99,19 +99,56 @@ namespace PawAI.Tests
             _f.Bus.Publish(new CareDone(CareKind.Feed, CareResult.Refused, "no rồi"));   // bé lắc đầu cũng tính: bạn đã biết cách
             Assert.AreEqual(TutorialStep.Bathe, _tut.Step);
             _f.Care.Bathe();
-            Assert.AreEqual(TutorialStep.Sleep, _tut.Step);
+            Assert.AreEqual(TutorialStep.Plant, _tut.Step);
+            Assert.AreEqual(FarmResult.Ok, farm.Plant(0, CropKind.Strawberry));
+            Assert.AreEqual(TutorialStep.Finish, _tut.Step);
+        }
+
+        [Test]
+        public void Hatch_EggNeedsThreeTaps()
+        {
+            _tut.Start();
+            Assert.AreEqual(3, _tut.EggTapsLeft);
+            Assert.IsFalse(_tut.TapEgg());
+            Assert.IsFalse(_tut.TapEgg());
+            Assert.AreEqual(1, _tut.EggTapsLeft);
+            Assert.IsTrue(_tut.TapEgg(), "chạm lần 3: trứng nứt");
+            Assert.AreEqual(0, _tut.EggTapsLeft);
+            Assert.IsFalse(_tut.TapEgg());
+            Assert.AreEqual(TutorialStep.Hatch, _tut.Step, "chờ cảnh nở xong View mới báo Hatched");
+            _tut.Signal(TutorialSignal.Hatched);
+            Assert.AreEqual(TutorialStep.Name, _tut.Step);
+            Assert.AreEqual(0, _tut.EggTapsLeft);
+        }
+
+        [Test]
+        public void NoHatch_ForRestart_OrPlayerWithMemorial_OldSavedStepResumes()
+        {
+            var settings = new SettingsService(new InMemorySaveService(new NewtonsoftSerializer()), _f.Bus);
+            settings.SetTutorial((int)TutorialStep.Shop, false);   // đang dở ở bản hướng dẫn 15 bước
+            var tut = new TutorialService(settings, _f.Pets, _f.Bus);
+            tut.Start();
+            Assert.AreEqual(TutorialStep.Plant, tut.Step, "bước cũ đã bỏ: làm tiếp ở bước gieo hạt");
+            var s2 = new SettingsService(new InMemorySaveService(new NewtonsoftSerializer()), _f.Bus);
+            s2.SetTutorial((int)TutorialStep.Pet, false);
+            var t2 = new TutorialService(s2, _f.Pets, _f.Bus);
+            t2.Start();
+            Assert.AreEqual(TutorialStep.Pet, t2.Step);
+            Assert.IsFalse(TutorialService.CoveredTips.Length > 6, "mẹo quầy hàng / sổ tay / đi dạo... hiện đúng lúc, không bị coi là đã xem");
         }
 
         [Test]
         public void ActionDoneEarly_StepSkipsItselfLater()
         {
             _tut.Start();
-            _tut.Signal(TutorialSignal.ShopOpened);   // chạm chip Coin lúc còn ở bước đầu: quầy hàng mở
-            _tut.Signal(TutorialSignal.MailOpened);
-            for (int guard = 0; guard < 20 && _tut.Step != TutorialStep.Coins; guard++) DoStep(_tut);
-            Assert.AreEqual(TutorialStep.Coins, _tut.Step);
-            _tut.Next();
-            Assert.AreEqual(TutorialStep.Book, _tut.Step, "quầy hàng + hòm thư đã mở rồi: qua luôn 2 bước đó");
+            _tut.Signal(TutorialSignal.Fed);   // kéo táo cho bé ăn lúc còn ở bước đầu
+            _tut.Signal(TutorialSignal.Planted);
+            for (int guard = 0; guard < 20 && _tut.Step != TutorialStep.Pet; guard++) DoStep(_tut);
+            Assert.AreEqual(TutorialStep.Pet, _tut.Step);
+            DoStep(_tut);
+            Assert.AreEqual(TutorialStep.Bathe, _tut.Step, "cho ăn rồi: qua luôn bước đó");
+            DoStep(_tut);
+            Assert.AreEqual(TutorialStep.Finish, _tut.Step, "gieo hạt rồi: qua luôn bước đó");
         }
 
         [Test]
@@ -173,8 +210,8 @@ namespace PawAI.Tests
         {
             Assert.IsTrue(_f.Pets.Rename("Mochi"));
             _tut.Start();
-            Assert.AreEqual(14, _tut.Count);
-            _tut.Next();
+            Assert.AreEqual(7, _tut.Count);
+            _tut.Signal(TutorialSignal.Hatched);
             Assert.AreEqual(TutorialStep.Move, _tut.Step, "bé có tên rồi: bỏ bước đặt tên");
             StringAssert.Contains("Mochi", _tut.Card.Title + _tut.Card.Body);
         }

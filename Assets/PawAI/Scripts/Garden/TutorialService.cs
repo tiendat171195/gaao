@@ -5,21 +5,25 @@ using PawAI.Pet;
 
 namespace PawAI.Garden
 {
-    /// <summary>Các bước hướng dẫn người mới (Phase 18), theo thứ tự chơi lần đầu.</summary>
+    /// <summary>
+    /// Các bước hướng dẫn người mới. Phase 23 rút còn: nở trứng (hoặc lời chào khi học lại) → đặt tên → chạm đất → vuốt ve → cho ăn →
+    /// tắm → gieo hạt → quà. Các bước cũ (ổ ngủ, Coin, quầy hàng, hòm thư, sổ tay, sân tập, ra ngoài) thành mẹo theo ngữ cảnh;
+    /// giữ số cũ vì bước đang dở được lưu bằng số.
+    /// </summary>
     public enum TutorialStep
     {
         Welcome = 0, Name = 1, Move = 2, Pet = 3, Feed = 4, Bathe = 5, Sleep = 6, Coins = 7, Shop = 8, Mail = 9, Book = 10,
-        Farm = 11, Training = 12, Outside = 13, Finish = 14,
+        Farm = 11, Training = 12, Outside = 13, Finish = 14, Hatch = 15, Plant = 16,
     }
 
     /// <summary>Chỗ lớp hướng dẫn chỉ tay vào (View đổi ra tọa độ màn hình).</summary>
-    public enum TutorialTarget { None, Pet, Ground, FoodTray, Pond, Bed, Shop, Mailbox, BookStand, Farm, Dummy, Signpost, HudPet, HudCoins, HudMail }
+    public enum TutorialTarget { None, Pet, Ground, FoodTray, Pond, Bed, Shop, Mailbox, BookStand, Farm, Dummy, Signpost, HudPet, HudCoins, HudMail, Egg }
 
     /// <summary>Cử chỉ bàn tay minh họa: chạm, xoa qua lại, kéo từ chỗ này thả sang chỗ kia.</summary>
     public enum TutorialGesture { None, Tap, Rub, Drag }
 
     /// <summary>Việc người chơi vừa làm (App / View / sự kiện chăm sóc báo vào).</summary>
-    public enum TutorialSignal { Named, Moved, Petted, Fed, Bathed, ShopOpened, MailOpened, BookOpened }
+    public enum TutorialSignal { Named, Moved, Petted, Fed, Bathed, ShopOpened, MailOpened, BookOpened, Hatched, Planted }
 
     /// <summary>1 thẻ hướng dẫn: chữ, chỗ chỉ tay, cử chỉ minh họa, chờ việc gì (null = bấm nút).</summary>
     public sealed class TutorialCard
@@ -44,11 +48,14 @@ namespace PawAI.Garden
 
         /// <summary>Bước làm thử: chờ bấy nhiêu giây mà chưa làm được (vd bé đang ốm không chịu tắm) thì hiện nút "Tiếp" để khỏi kẹt.</summary>
         public float ContinueAfterSeconds = 25f;
+
+        /// <summary>Cảnh mở đầu: chạm / xoa quả trứng bấy nhiêu lần thì trứng nứt, bé nở.</summary>
+        public int HatchTaps = 3;
     }
 
     /// <summary>
-    /// Kịch bản hướng dẫn người mới từng bước (C# thuần, Phase 18): chào → đặt tên → chạm đất → vuốt ve → cho ăn → tắm → ổ ngủ →
-    /// Coin → quầy hàng → hòm thư → sổ tay → vườn rau → sân tập → ra ngoài (đi dạo / săn quái / đấu trường) → quà.
+    /// Kịch bản hướng dẫn người mới từng bước (C# thuần, Phase 18, rút gọn ở Phase 23 — Docs/PACING_PROPOSAL.md mục 4):
+    /// nở trứng (người chơi mới; học lại thì là lời chào) → đặt tên → chạm đất → vuốt ve → cho ăn → tắm → gieo hạt → quà (Coin + 1 giờ lớn).
     /// Bước giới thiệu chờ bấm "Tiếp"; bước làm thử chờ đúng việc đó (người chơi làm thật trong vườn). Làm trước rồi thì tới bước đó tự qua.
     /// Lưu bước đang làm ở cài đặt của máy (tắt game giữa chừng, mở lại làm tiếp). Bỏ qua được (Hòm thư ▸ Xem lại hướng dẫn để học lại).
     /// Người chơi cũ (đã có mẹo từng hiện) không bị hướng dẫn lại. Xong thì các mẹo cùng nội dung coi như đã xem.
@@ -57,23 +64,25 @@ namespace PawAI.Garden
     {
         private static readonly TutorialStep[] All =
         {
-            TutorialStep.Welcome, TutorialStep.Name, TutorialStep.Move, TutorialStep.Pet, TutorialStep.Feed, TutorialStep.Bathe,
-            TutorialStep.Sleep, TutorialStep.Coins, TutorialStep.Shop, TutorialStep.Mail, TutorialStep.Book, TutorialStep.Farm,
-            TutorialStep.Training, TutorialStep.Outside, TutorialStep.Finish,
+            TutorialStep.Hatch, TutorialStep.Welcome, TutorialStep.Name, TutorialStep.Move, TutorialStep.Pet, TutorialStep.Feed,
+            TutorialStep.Bathe, TutorialStep.Plant, TutorialStep.Finish,
         };
 
-        /// <summary>Mẹo có cùng nội dung với hướng dẫn: xong hướng dẫn thì coi như đã xem (không nhắc lại).</summary>
+        /// <summary>
+        /// Mẹo có cùng nội dung với hướng dẫn: xong hướng dẫn thì coi như đã xem (không nhắc lại). Ổ ngủ, quầy hàng, quà ngày, sổ tay,
+        /// sân tập, thám hiểm, đi dạo, đấu trường không còn trong hướng dẫn: mẹo của chúng hiện đúng lúc (Phase 23).
+        /// </summary>
         public static readonly TipId[] CoveredTips =
         {
-            TipId.Move, TipId.Pet, TipId.Lead, TipId.Feed, TipId.Bathe, TipId.Sleep, TipId.Shop, TipId.Daily, TipId.Book, TipId.Farm,
-            TipId.Training, TipId.Adventure, TipId.Walk, TipId.Arena,
+            TipId.Move, TipId.Pet, TipId.Lead, TipId.Feed, TipId.Bathe, TipId.Farm,
         };
 
         private readonly SettingsService _settings;
         private readonly PetService _pets;
         private readonly TipService _tips;
         private readonly TutorialConfig _cfg;
-        private readonly IDisposable _careSub;
+        private readonly IDisposable _careSub, _plantSub;
+        private int _eggTaps;
         private readonly HashSet<TutorialSignal> _early = new HashSet<TutorialSignal>();
         private readonly List<TutorialStep> _seq = new List<TutorialStep>();
         private bool _started;
@@ -89,6 +98,7 @@ namespace PawAI.Garden
             // người chơi cũ (đã từng thấy mẹo trước khi có hướng dẫn này): coi như đã học
             List<string> seen = _settings.Current.SeenTips;
             if (!_settings.TutorialDone && _settings.TutorialStep == 0 && seen != null && seen.Count > 0) _settings.SetTutorial(0, true);
+            _plantSub = bus.Subscribe<CropPlanted>(e => Signal(TutorialSignal.Planted));
             _careSub = bus.Subscribe<CareDone>(e =>
             {
                 if (e.Kind == CareKind.Feed) Signal(TutorialSignal.Fed);   // bé no / đang ngủ mà lắc đầu cũng tính: bạn đã biết cách
@@ -139,15 +149,35 @@ namespace PawAI.Garden
         {
             if (_started || !CanStart) return;
             _seq.Clear();
+            var saved = (TutorialStep)Math.Max(0, Math.Min((int)TutorialStep.Plant, _settings.TutorialStep));
             bool named = _pets.Current.Name != _cfg.DefaultPetName;
+            // nở trứng: chỉ người chơi mới (chưa nhận quà hướng dẫn, chưa có bia mộ, chưa qua bước nào); học lại thì là lời chào
+            bool hatch = saved == TutorialStep.Hatch ||
+                         (saved == TutorialStep.Welcome && !_settings.Current.TutorialRewarded && _pets.Memorials.Count == 0);
             foreach (TutorialStep s in All)
-                if (s != TutorialStep.Name || !named || (TutorialStep)_settings.TutorialStep == TutorialStep.Name) _seq.Add(s);
-            var saved = (TutorialStep)Math.Max(0, Math.Min((int)TutorialStep.Finish, _settings.TutorialStep));
-            Step = _seq.Contains(saved) ? saved : TutorialStep.Welcome;
+            {
+                if (s == TutorialStep.Hatch && !hatch) continue;
+                if (s == TutorialStep.Welcome && hatch) continue;
+                if (s == TutorialStep.Name && named && saved != TutorialStep.Name) continue;
+                _seq.Add(s);
+            }
+            Step = _seq.Contains(saved) ? saved : Resume(saved);
+            _eggTaps = 0;
             _started = true;
             _waited = 0f;
             _early.Clear();
             Changed?.Invoke();
+        }
+
+        /// <summary>Bước nở trứng: còn bấy nhiêu lần chạm nữa thì trứng nở (0 = đã nở / không ở bước này).</summary>
+        public int EggTapsLeft => Active && Step == TutorialStep.Hatch ? Math.Max(0, _cfg.HatchTaps - _eggTaps) : 0;
+
+        /// <summary>Người chơi chạm / xoa quả trứng ở cảnh mở đầu. Trả true khi lần chạm này làm trứng nứt (View chạy cảnh nở rồi báo Hatched).</summary>
+        public bool TapEgg()
+        {
+            if (EggTapsLeft <= 0) return false;
+            _eggTaps++;
+            return EggTapsLeft == 0;
         }
 
         /// <summary>Cho thời gian trôi (đếm giờ chờ ở bước làm thử).</summary>
@@ -194,6 +224,7 @@ namespace PawAI.Garden
         public void Dispose()
         {
             _careSub?.Dispose();
+            _plantSub?.Dispose();
             if (_tips != null) _tips.Acted -= OnTipActed;
         }
 
@@ -201,6 +232,15 @@ namespace PawAI.Garden
         {
             if (id == TipId.Move) Signal(TutorialSignal.Moved);
             else if (id == TipId.Pet) Signal(TutorialSignal.Petted);
+        }
+
+        /// <summary>Bước đã lưu không còn trong kịch bản (bản cũ 15 bước): làm tiếp ở bước còn lại gần nhất.</summary>
+        private TutorialStep Resume(TutorialStep saved)
+        {
+            if (saved == TutorialStep.Hatch || saved == TutorialStep.Welcome) return _seq[0];
+            int old = (int)saved;
+            if (old >= (int)TutorialStep.Sleep && old <= (int)TutorialStep.Finish) return TutorialStep.Plant;   // đã qua 6 bước đầu của bản cũ
+            return _seq[0];
         }
 
         private void Advance()
@@ -240,6 +280,12 @@ namespace PawAI.Garden
             string pet = string.IsNullOrEmpty(petName) ? "bé" : petName;
             switch (step)
             {
+                case TutorialStep.Hatch:
+                    return new TutorialCard
+                    {
+                        Step = step, Title = "Chào mừng tới PawAI!", Body = "Có một quả trứng nhỏ đang chờ bạn trong ổ. Chạm vào trứng vài lần để giúp bé chui ra nhé!",
+                        Target = TutorialTarget.Egg, Gesture = TutorialGesture.Tap, WaitFor = TutorialSignal.Hatched, Button = "Tiếp",
+                    };
                 case TutorialStep.Welcome:
                     return Info(step, "Chào mừng tới PawAI!",
                                 "Đây là bé thú cưng của bạn. Bé không biết nói, nhưng sẽ cho bạn biết bé đói, bẩn, buồn ngủ hay đang vui " +
@@ -277,6 +323,9 @@ namespace PawAI.Garden
                 case TutorialStep.Book:
                     return Try(step, "Sổ tay của " + pet, "Chạm tên bé để mở sổ tay: tình thân, món khoái, dạy bé làm trò, nhật ký và kỷ niệm.",
                                TutorialTarget.HudPet, TutorialGesture.Tap, TutorialSignal.BookOpened);
+                case TutorialStep.Plant:
+                    return Try(step, "Gieo hạt dâu", "Chạm luống đất trống rồi chọn hạt dâu. Khoảng 45 phút là dâu chín, hái cho " + pet + " ăn: bé thích lắm, lại lớn nhanh hơn.",
+                               TutorialTarget.Farm, TutorialGesture.Tap, TutorialSignal.Planted);
                 case TutorialStep.Farm:
                     return Info(step, "Vườn rau", "Chạm luống đất để gieo hạt, tưới cho cây lớn, chín thì hái. Quả hái được để trong giỏ cạnh chòi ăn — " +
                                 "bé thích lắm, còn nấu thành món ngon được.", TutorialTarget.Farm, "Tiếp");
@@ -288,7 +337,8 @@ namespace PawAI.Garden
                                 "Cổng đấu trường sau sân tập là nơi đấu với người chơi khác.", TutorialTarget.Signpost, "Tiếp");
                 default:
                     return Info(TutorialStep.Finish, "Bạn giỏi quá!", "Bạn đã biết cách chăm " + pet + " rồi. " +
-                                (reward > 0 ? "Đây là quà chào mừng: +" + reward + " Coin. " : "") + "Chăm bé thật tốt nhé!",
+                                (reward > 0 ? "Đây là quà chào mừng: +" + reward + " Coin và 1 giờ lớn cho bé. " : "") +
+                                "Mỗi lần chăm, chơi, đi dạo, bé lại lớn nhanh hơn một chút. Chăm bé thật tốt nhé!",
                                 TutorialTarget.None, reward > 0 ? "Nhận quà" : "Xong");
             }
         }
