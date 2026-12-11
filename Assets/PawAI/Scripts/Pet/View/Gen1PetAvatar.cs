@@ -127,6 +127,8 @@ namespace PawAI.Pet.View
         private float _lookYaw, _lookPitch, _appliedClosed = -1f, _appliedDirt = -1f, _appliedPale = -1f;
         private float _hopT = -1f, _eatT = -1f, _batheT = -1f, _refuseT = -1f, _cryT = -1f, _yawnT = -1f, _trickT = -1f;
         private TrickKind _trick;
+        private float _emoteT = -1f;   // cử chỉ nói nhu cầu (Phase 24)
+        private PetEmote _emote;
         private float _petted, _pettedTarget;
         private Vector3 _perch, _perchGoal;
         private float _blinkTimer = 2f, _blinkT = -1f, _earFlickTimer = 5f, _earFlickT = -1f;
@@ -529,6 +531,13 @@ namespace PawAI.Pet.View
         public void PlayCry() => _cryT = 0f;
         public void PlayYawn() => _yawnT = 0f;
 
+        public void PlayEmote(PetEmote emote)
+        {
+            if (emote == PetEmote.None) return;
+            _emote = emote;
+            _emoteT = 0f;
+        }
+
         public void PlayTrain(float seconds)
         {
             _trainSeconds = Mathf.Max(0.5f, seconds);
@@ -588,27 +597,38 @@ namespace PawAI.Pet.View
             }
             float wiggle = Step(ref _batheT, 2.4f, out float tb) ? Mathf.Sin(tb * 45f) * 14f * (1f - tb) : 0f;
             TrickPose trick = Step(ref _trickT, TrickMotion.Seconds(_trick), out float tk) ? TrickMotion.At(_trick, tk) : default;   // làm trò (Phase 12.2)
+            if (sleep) _emoteT = -1f;
+            EmoteShape em = Step(ref _emoteT, PetEmotes.Seconds(_emote), out float tem) ? EmoteMotion.At(_emote, tem) : EmoteMotion.At(PetEmote.None, 0f);
+            trick = EmoteMotion.Add(trick, em.Body);   // cử chỉ nhu cầu (Phase 24): ngồi bệt, nằm phịch, khom lắc mông...
+            // dáng theo cảm xúc (Phase 24): ủ rũ (buồn / kiệt sức) · tung tăng (vui) · lảo đảo (díp mắt) · nghiêng vào khúc cua
+            float awake = 1f - _sleepBlend;
+            float slump = Mathf.Clamp01(_look.Slump) * awake;
+            float bounce = Mathf.Clamp01(_look.Bounce) * (1f - slump) * awake;
+            float sway = Mathf.Clamp01(_look.Sway) * awake;
+            float lean = Mathf.Clamp(_look.Lean, -1f, 1f) * moving;
+            float swayWave = Mathf.Sin(time * 2.3f);
+            bob *= 1f + 1.3f * bounce - 0.5f * slump;
             float breathe = Mathf.Sin(time * Mathf.Lerp(2.2f, 1.3f, _sleepBlend)) * Mathf.Lerp(0.012f, 0.025f, _sleepBlend);
             _perch = Vector3.MoveTowards(_perch, _perchGoal, dt * 2.2f);   // lên / xuống ghế gỗ (Phase 8.4)
             float sit = Mathf.Clamp01(_perch.y / 0.35f);                  // đang ngồi trên ghế: co chân, hạ người
-            Vector3 pos = new Vector3(0f, bob + hop + punch * 0.04f - _sleepBlend * 0.11f - sit * 0.05f, punch * 0.12f) + _perch;
+            Vector3 pos = new Vector3(0f, bob + hop + punch * 0.04f - _sleepBlend * 0.11f - sit * 0.05f - slump * 0.03f, punch * 0.12f) + _perch;
             _visual.localScale = Vector3.Scale(squash, new Vector3(1f + 0.04f * _sleepBlend, 1f + breathe - 0.06f * _sleepBlend + trick.Squash, 1f));
             float shiver = _look.Sick >= 0.5f ? Mathf.Sin(time * 55f) * 2.2f * _look.Sick * (1f - 0.5f * _sleepBlend) : 0f;
-            Quaternion rot = Quaternion.Euler(-7f * _swim, wiggle, shiver + nuzzle * 4f);   // ốm: run lẩy bẩy; được vuốt: đung đưa theo tay; bơi: ngực ngửa
+            Quaternion rot = Quaternion.Euler(-7f * _swim + 3f * slump, wiggle + em.Wiggle, shiver + nuzzle * 4f + swayWave * 6f * sway - lean * 7f);   // ốm: run lẩy bẩy; được vuốt: đung đưa theo tay; bơi: ngực ngửa
             TrickMotion.Apply(trick, ref pos, ref rot);   // trò: xoay / lăn quanh tâm thân
             _visual.localPosition = pos;
             _visual.localRotation = rot;
 
             // ---- chân: bước chéo (trước phải + sau trái cùng nhịp), gập lại khi ngủ ----
-            float swing = Mathf.Sin(_phase) * moving * Mathf.Lerp(28f, 20f, grown) + punch * 22f;
+            float swing = Mathf.Sin(_phase) * moving * Mathf.Lerp(28f, 20f, grown) * (1f - 0.3f * slump + 0.2f * bounce) + punch * 22f;
             float fold = _sleepBlend * 55f + sit * (1f - _sleepBlend) * 28f;
             float front = fold + trick.FrontFold, back = fold + trick.BackFold;   // ngồi: gập chân sau · cúi chào: gập chân trước
             if (_legs != null)
             {
-                _legs[0]?.Set(swing + front, 0f);
+                _legs[0]?.Set(swing + front + em.PawLeg, 0f);   // chân trước phải: vờn bóng
                 _legs[1]?.Set(-swing + front, 0f);
-                _legs[2]?.Set(-swing - back, 0f);
-                _legs[3]?.Set(swing - back, 0f);
+                _legs[2]?.Set(-swing - back + em.ScratchLeg + em.ButtStep, 0f);   // chân sau phải: gãi
+                _legs[3]?.Set(swing - back - em.ButtStep, 0f);
             }
             _spine?.Set(0f, Mathf.Sin(_phase) * moving * 4f);
 
@@ -634,17 +654,18 @@ namespace PawAI.Pet.View
             float cry = Step(ref _cryT, 0.8f, out float tc) ? Mathf.Sin(tc * Mathf.PI) : 0f;
             float yawn = Step(ref _yawnT, 1.4f, out float ty) ? Mathf.Sin(ty * Mathf.PI) : 0f;
             float pitch = _lookPitch + eat * 26f - cry * 22f - yawn * 16f + _sleepBlend * 16f + _look.Droop * 5f + punch * 14f - _petted * 6f +
-                          trick.HeadPitch - _swim * 15f;
-            float yaw = _lookYaw * (1f - _sleepBlend) + refuse;
-            float roll = Mathf.Sin(time * 0.5f) * 3f * (1f - moving) * (1f - _sleepBlend) + nuzzle * 14f;   // dụi đầu vào tay
+                          trick.HeadPitch - _swim * 15f + em.HeadPitch + slump * 18f - bounce * 6f;
+            float yaw = _lookYaw * (1f - _sleepBlend) + refuse + em.HeadYaw;
+            float roll = Mathf.Sin(time * 0.5f) * 3f * (1f - moving) * (1f - _sleepBlend) + nuzzle * 14f +   // dụi đầu vào tay
+                         em.HeadRoll + Mathf.Sin(time * 2.3f + 0.8f) * 9f * sway;
             _neck?.Set(pitch * 0.4f, yaw * 0.35f);
             _head?.Set(pitch * 0.6f, yaw * 0.65f, roll);
 
             // ---- đuôi: vẫy (buồn ngủ thì chậm + cụp), chạy thì vểnh lên ----
-            float droop = Mathf.Max(_look.Droop, _sleepBlend);
+            float droop = Mathf.Max(Mathf.Max(_look.Droop, _sleepBlend), slump * 0.9f);
             _tailPhase += dt * Mathf.Lerp(7f, 2.5f, droop) * (1f + moving * 0.6f + _petted * 0.9f);   // được vuốt: vẫy đuôi rối rít
-            float wag = Mathf.Sin(_tailPhase) * Mathf.Lerp(16f, 4f, droop) * (1f - _sleepBlend) * (1f + 0.7f * _petted);
-            _tail?.Set(Mathf.Lerp(-(droop * 24f) + moving * 8f, 2f, _swim), wag * (1f - 0.6f * _swim));   // bơi: đuôi duỗi làm bánh lái
+            float wag = Mathf.Sin(_tailPhase) * Mathf.Lerp(16f, 4f, droop) * (1f - _sleepBlend) * (1f + 0.7f * _petted) * (1f + 0.5f * bounce) * em.TailWag;
+            _tail?.Set(Mathf.Lerp(-(droop * 24f) + moving * 8f + bounce * 14f - em.TailDrop, 2f, _swim), wag * (1f - 0.6f * _swim));   // bơi: đuôi duỗi làm bánh lái
 
             // ---- tai: cụp ra ngoài khi buồn ngủ / ngủ, thỉnh thoảng giật nhẹ ----
             _earFlickTimer -= dt;
@@ -658,7 +679,7 @@ namespace PawAI.Pet.View
             for (int i = 0; i < _ears.Count; i++)
             {
                 float side = _earSide[i];
-                float r = -side * (droop * 32f + _petted * 10f + _swim * 14f + (i == _earFlickIndex ? flick : 0f));   // được vuốt: tai thả lỏng; bơi: tai cụp
+                float r = -side * (droop * 32f + _petted * 10f + _swim * 14f + em.Ears * 32f - bounce * 8f + (i == _earFlickIndex ? flick : 0f));   // được vuốt: tai thả lỏng; bơi: tai cụp
                 _ears[i].Set(0f, 0f, r);
             }
 
@@ -670,13 +691,13 @@ namespace PawAI.Pet.View
                 _blinkTimer = 2.5f + (float)_rnd.NextDouble() * 3.5f;
             }
             float blink = Step(ref _blinkT, 0.16f, out float tbl) ? Mathf.Sin(tbl * Mathf.PI) : 0f;
-            float closed = Mathf.Max(Mathf.Max(1f - Mathf.Clamp01(_look.EyeOpen), _petted * 0.8f), Mathf.Max(blink, yawn * 0.85f));   // lim dim khi được vuốt
+            float closed = Mathf.Max(Mathf.Max(Mathf.Max(1f - Mathf.Clamp01(_look.EyeOpen), _petted * 0.8f), Mathf.Max(blink, yawn * 0.85f)), em.Closed);   // lim dim khi được vuốt
             ApplyEyes(Mathf.Lerp(closed, 1f, _sleepBlend));
 
             // ---- miệng há ----
             if (_mouthOpen != null)
             {
-                float open = Mathf.Max(Mathf.Max(eat * 0.7f, trick.Mouth), Mathf.Max(cry, yawn * 1.25f));
+                float open = Mathf.Max(Mathf.Max(Mathf.Max(eat * 0.7f, trick.Mouth), Mathf.Max(cry, yawn * 1.25f)), em.Mouth);
                 _mouthOpen.localScale = _mouthOpenScale * Mathf.Clamp01(open);
             }
 

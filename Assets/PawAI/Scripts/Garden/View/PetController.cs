@@ -16,7 +16,7 @@ namespace PawAI.Garden.View
     /// Không chứa luật game — luật nằm ở PetBrain / CareActionService / PetExpressionService.
     /// </summary>
     [RequireComponent(typeof(NavMeshAgent))]
-    public sealed class PetController : MonoBehaviour
+    public sealed partial class PetController : MonoBehaviour
     {
         private static readonly NVec2 NoTarget = new NVec2(float.NaN, float.NaN);
 
@@ -117,6 +117,7 @@ namespace PawAI.Garden.View
             GardenZone train = layout.Get(ZoneType.TrainingGround);
             pc._trainPoint = train != null ? train.Center.ToGarden(0.6f) : position;   // nhìn về phía hình nộm khi tập
             pc._fx = go.AddComponent<PetMoodFx>();
+            pc.InitNeeds(go);   // Phase 24: dấu hiệu nhu cầu (PetController.Needs.cs)
             pc._bath = PondBathView.Attach(go, agent, cfg.BatheSeconds);
             pc.RebuildAvatar(dna);
             // bị từ chối (no rồi, chưa buồn ngủ, ốm không chịu tắm...) thì lắc đầu; lau người thì có khăn
@@ -182,6 +183,7 @@ namespace PawAI.Garden.View
             if (_avatar is MonoBehaviour old) Destroy(old);   // OnDestroy của avatar tự xóa phần hình
             _avatar = PetAvatarFactory.Create(gameObject, dna, UsePlaceholder);
             _fx.Init(_avatar);
+            _needFx?.Init(_avatar);
             AccessoryView.Attach(_avatar, _accessory);
             _lastActivity = (PetActivity)(-1);
         }
@@ -239,6 +241,7 @@ namespace PawAI.Garden.View
             _fx.SetFlies(0);
             _fx.SetSleeping(false);
             _fx.SetHealth(0f, false, false);
+            _needFx?.SetLasting(false, false, false);
             PetDeathFx.Play(gameObject, _avatar, done);
         }
 
@@ -262,7 +265,7 @@ namespace PawAI.Garden.View
                 _agent.isStopped = false;
                 float baseSpeed = _brain.Activity == PetActivity.Led ? _cfg.LeadSpeed : (_brain.Run ? _cfg.RunSpeed : _cfg.WalkSpeed);
                 if (_brain.Activity == PetActivity.Habit) baseSpeed *= _habitSpeed;   // Phase 20.5: rình mồi đi chậm
-                _agent.speed = baseSpeed * _brain.SpeedFactor;   // mệt / ốm đi chậm
+                _agent.speed = baseSpeed * _brain.SpeedFactor * NeedGait();   // mệt / ốm đi chậm; buồn / kiệt sức lê bước, vui nhanh nhẹn
                 NVec2 t = _brain.Target;
                 if (float.IsNaN(_sentTarget.X) || NVec2.Distance(t, _sentTarget) > 0.05f)
                 {
@@ -312,10 +315,13 @@ namespace PawAI.Garden.View
                     Sfx.PlayVaried(SoundId.Happy, 0.3f, 0.1f);
                     _fx.Hearts(1);
                 }
+                OnNeedActivityChanged(_lastActivity, _brain.Activity);
                 _lastActivity = _brain.Activity;
                 _activityT = 0f;
             }
             ActivitySounds(dt);
+            UpdateEating(dt);
+            UpdatePaws(dt);
             if (_evo != null)   // lớn lên: dáng theo giai đoạn tiến hóa
             {
                 GrowthLook look = _evo.Look;
@@ -324,6 +330,7 @@ namespace PawAI.Garden.View
             }
             float v = held ? _bath.Speed : _agent.velocity.magnitude;
             Footsteps(dt, held ? 0f : v);   // dưới nước: tiếng bì bõm do PondBathView phát
+            NeedDust(held ? 0f : v);
             _avatar.SetMoveSpeed(v);
             _avatar.SetPose(_brain.Activity == PetActivity.Sleeping ? AvatarPose.Sleep
                             : v > 2.4f ? AvatarPose.Run : v > 0.15f ? AvatarPose.Walk : AvatarPose.Idle);
@@ -368,11 +375,13 @@ namespace PawAI.Garden.View
             if (_expr == null) return;
             ExpressionCue cue = _expr.Update(dt);
             PetExpression e = _expr.Current;
-            _avatar.SetLook(new AvatarLook
+            var look = new AvatarLook
             {
                 EyeOpen = e.EyeOpen, Dirt = e.Dirt, Droop = e.Droop, Sick = e.Sickness,
                 Wet = _bath != null ? _bath.Wet : 0f, WetLine = _bath != null ? _bath.WetLine : 0f,   // lông ướt sau khi tắm hồ
-            });
+            };
+            ApplyNeedLook(ref look, dt);   // Phase 24: ủ rũ / lảo đảo / tung tăng / nghiêng vào khúc cua
+            _avatar.SetLook(look);
             if (e.LookAtFood)
             {
                 _avatar.LookAt(_foodPoint);
@@ -396,6 +405,7 @@ namespace PawAI.Garden.View
                     _fx.Yawn();
                     break;
             }
+            UpdateNeeds(dt, cue != ExpressionCue.None);
         }
 
         /// <summary>Bước chân trên cỏ: đi nhanh thì bước dồn hơn + to hơn; 3 tiếng bước xoay vòng cho khỏi nhàm.</summary>
@@ -425,6 +435,7 @@ namespace PawAI.Garden.View
             {
                 _activityT = 0f;
                 Sfx.PlayVaried(SoundId.Munch, 0.45f);
+                _needFx?.Crumbs(IsIll);
             }
             if (a == PetActivity.Training && _activityT >= 0.45f)
             {
@@ -550,6 +561,7 @@ namespace PawAI.Garden.View
         /// <summary>Thả đồ ăn trúng thú. Trả true nếu thú chịu ăn.</summary>
         public bool TryFeed()
         {
+            NoteMeal();
             if (_care.Feed() != CareResult.Ok)
             {
                 Sfx.PlayVaried(SoundId.Wrong, 0.25f);   // lắc đầu "hông ăn đâu"
@@ -682,6 +694,7 @@ namespace PawAI.Garden.View
             if (_dead) return;
             _admirePoint = food;
             _admireT = 0.8f;
+            NoteMeal();
             _brain.OnFed();   // PetController thấy đổi sang Eating: cúi ăn + tiếng nhai
             _fx.Hearts(2);
         }

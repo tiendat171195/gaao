@@ -21,6 +21,9 @@ namespace PawAI.Core.Audio
 
         // ---- chiêu theo hệ (Phase 11.2) ----
         FireRoar, Boom, Zap, Anvil, DarkWhoosh,
+
+        // ---- bé nói nhu cầu (Phase 24) ----
+        Rumble, Sigh, Scratch,
     }
 
     /// <summary>Tiếng lặp: gió + lá (nền vườn), nước hồ, tắm, thở khi ngủ, gừ gừ khi được vuốt ve, dế kêu ban đêm (Phase 10.1).</summary>
@@ -95,6 +98,9 @@ namespace PawAI.Core.Audio
                 case SoundId.Zap: return Zap();
                 case SoundId.Anvil: return Anvil();
                 case SoundId.DarkWhoosh: return DarkWhoosh();
+                case SoundId.Rumble: return Rumble();
+                case SoundId.Sigh: return Sigh();
+                case SoundId.Scratch: return ScratchFur();
                 default: return Gong();
             }
         }
@@ -257,6 +263,66 @@ namespace PawAI.Core.Audio
 
         private static float[] Chime() =>
             Bells(new[] { 72f, 76f, 79f, 84f }, new[] { 0f, 0.12f, 0.24f, 0.36f }, 1.3f, 3.2f, 0.25f);
+
+        /// <summary>Bụng sôi "ọt ọt": tiếng trầm rung rinh lên xuống, 2 đợt.</summary>
+        private static float[] Rumble()
+        {
+            float[] b = Buf(0.9f);
+            var n = new Noise(211u);
+            var lp = new OnePole(220f);
+            double ph = 0;
+            for (int i = 0; i < b.Length; i++)
+            {
+                float t = T(i);
+                float burst = t < 0.38f ? (float)Math.Sin(Math.PI * t / 0.38f) : t > 0.45f ? (float)Math.Sin(Math.PI * Clamp01((t - 0.45f) / 0.45f)) : 0f;
+                double f = 95.0 + 40.0 * Math.Sin(TwoPi * 7.0 * t) + 25.0 * Math.Sin(TwoPi * 2.3 * t);
+                ph += TwoPi * f / Rate;
+                float gurgle = 0.6f + 0.4f * (float)Math.Sin(TwoPi * 23.0 * t);
+                b[i] = burst * gurgle * ((float)(Math.Sin(ph) + 0.4 * Math.Sin(2 * ph)) * 0.6f + lp.Run(n.Next()) * 1.4f);
+            }
+            return Normalize(b, 0.8f);
+        }
+
+        /// <summary>Thở dài "haaa...": hơi thở (nhiễu lọc) hạ dần + chút giọng trầm.</summary>
+        private static float[] Sigh()
+        {
+            float[] b = Buf(1.1f);
+            var n = new Noise(223u);
+            var hp = new OnePole(500f);
+            var lp = new OnePole(1800f);
+            double ph = 0;
+            for (int i = 0; i < b.Length; i++)
+            {
+                float t = T(i), u = t / 1.1f;
+                lp.SetCutoff(1800f - 1100f * u);
+                float x = n.Next();
+                float breath = lp.Run(x - hp.Run(x));
+                ph += TwoPi * (300.0 - 120.0 * u) / Rate;
+                float env = Attack(t, 0.12f) * (float)Math.Pow(1f - u, 1.3);
+                b[i] = env * (breath * 0.9f + (float)Math.Sin(ph) * 0.12f);
+            }
+            return Normalize(b, 0.55f);
+        }
+
+        /// <summary>Gãi lông sồn sột: 6 tiếng cào ngắn liên tục.</summary>
+        private static float[] ScratchFur()
+        {
+            float[] b = Buf(0.6f);
+            var n = new Noise(227u);
+            for (int k = 0; k < 6; k++)
+            {
+                var hp = new OnePole(1800f);
+                var lp = new OnePole(6000f);
+                int i0 = N(k * 0.09f);
+                for (int i = 0; i < N(0.07f); i++)
+                {
+                    float t = T(i);
+                    float x = n.Next();
+                    Put(b, i0 + i, lp.Run(x - hp.Run(x)) * Attack(t, 0.006f) * Exp(t, 32f), false);
+                }
+            }
+            return Normalize(b, 0.55f);
+        }
 
         /// <summary>Bới đất: 4 tiếng cào sột soạt + "bịch" đất nhỏ.</summary>
         private static float[] Dig()

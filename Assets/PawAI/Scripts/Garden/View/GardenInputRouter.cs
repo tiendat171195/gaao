@@ -603,6 +603,7 @@ namespace PawAI.Garden.View
                     break;
                 case GestureKind.DragMove:
                     if (_food != null && onGround) _food.Hold(g);
+                    if (_food != null) _pet.SeeFood(_food.transform.position);   // Phase 24: bé ngước nhìn theo, đói thì nhảy cẫng
                     break;
                 case GestureKind.DragEnd:
                     if (_food == null) break;
@@ -614,6 +615,7 @@ namespace PawAI.Garden.View
                         _food.FlyInto(() => eater != null ? eater.MouthPosition : drop);
                     else _food.Drop();
                     _food = null;
+                    _pet.SeeFood(null);
                     break;
             }
         }
