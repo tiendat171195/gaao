@@ -618,8 +618,8 @@
 - **Đổi tên PawFit → PawAI** (Dec 11, 2026; bạn chốt "đổi toàn bộ"): tên hiển thị, namespace / asmdef `PawAI.*`, thư mục `Assets/PawAI` + `Resources/PawAI`, shader `PawAI/*`, menu **PawAI ▸ …**, `PawAIBuild` / `PawAISetup`, `Server/PawAI.Server(.Tests)`, define `PAWAI_*`, biến môi trường Blender `PAWAI_*`, kênh / icon thông báo `pawai_pet` / `pawai_small`, file dữ liệu máy chủ `data/pawai.db`, volume Docker `pawai-data`, tên gói **`com.tiedee.pawai`** (máy test phải cài lại, mất save cũ). Vật liệu khuôn cảnh vật đổi thành `PawAI_Solid / Foliage / Grass / Glow` (dựng lại 26 FBX khuôn, `TEMPLATES_OK 26 ô`, `FIT_TEST_OK`). Giữ nguyên: tên repo `gaao`, tiền tố mã DNA `PF-`, các dòng lịch sử tên gói cũ ở trên. Test: 659 test logic + 9 test máy chủ qua; compile check thường / RELEASE_CHECK / Android / iOS + NetStandard qua.
 
 ### Phase 22 — Model 3D theo tiến hóa (đang làm, nhánh claude/cat-fire-meshy)
-- Tắt thân tự dựng; nạp model Meshy theo giai đoạn + hệ (13 model mỗi loài), DNA tô màu lông, cỡ đầu, dài chân, độ tròn; dáng mập / săn chắc / cỡ theo cách nuôi. Chi tiết: `Docs/SPECIES_SPEC.md` mục 13.
-- Chờ Dat làm model Mèo trên meshy.ai (Teen, Baby, Adult Fire trước), rồi gắn xương trong Blender. Chưa chạy thử trong Unity.
+- Tắt thân tự dựng; nạp model Meshy theo giai đoạn + hệ (12 model mỗi loài, Child dùng model Baby), DNA tô màu lông, cỡ đầu, dài chân, độ tròn; dáng mập / săn chắc / cỡ theo cách nuôi. Chi tiết: `Docs/SPECIES_SPEC.md` mục 13.
+- Chờ Dat làm model Mèo trên meshy.ai (Teen, Baby, Adult Fire trước; bỏ model Child), rồi gắn xương trong Blender. Chưa chạy thử trong Unity.
 
 ## Quyết định đã chốt
 

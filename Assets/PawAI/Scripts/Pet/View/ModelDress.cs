@@ -40,6 +40,8 @@ namespace PawAI.Pet.View
             if (prefab == null) return null;
             GameObject go = Object.Instantiate(prefab, parent);
             go.name = "Model_" + file;
+            EvolutionStage fileStage = ModelCatalog.StageOf(file, stage);
+            go.transform.localScale *= ModelCatalog.Rescale(stage, fileStage);   // vd Child dùng model Baby: to lên theo giai đoạn
             var b = new SpeciesModel.Built { External = true };
             Collect(go.transform, b.Bones);
             b.Root = b.Bone(SpeciesBones.Root) ?? go.transform;
@@ -50,7 +52,7 @@ namespace PawAI.Pet.View
             }
             bool formModel = file.EndsWith("_" + form, System.StringComparison.Ordinal) && form != AdultForm.None;
             Paint(go, bp, formModel, form, b);
-            Shape(b, dna, body, parent);
+            Shape(b, dna, body, parent, ModelCatalog.ExtraGirth(stage, fileStage));
             Head(b, parent);
             return b;
         }
@@ -89,7 +91,7 @@ namespace PawAI.Pet.View
         private static readonly string[] Girth = { SpeciesBones.Body, "waist", SpeciesBones.Chest };
         private static readonly string[] Legs = { SpeciesBones.LegFL, SpeciesBones.LegFR, SpeciesBones.LegBL, SpeciesBones.LegBR };
 
-        private static void Shape(SpeciesModel.Built b, PetDna dna, BodyLook body, Transform space)
+        private static void Shape(SpeciesModel.Built b, PetDna dna, BodyLook body, Transform space, float extraGirth)
         {
             // đầu to / nhỏ (DNA)
             Transform head = b.Bone(SpeciesBones.Head);
@@ -111,7 +113,7 @@ namespace PawAI.Pet.View
                 lift.position += space.TransformVector(new Vector3(0f, footBefore - footAfter, 0f));
 
             // mập (DNA + ăn nhiều, ít vận động) / săn chắc (tập nhiều): nở ngang thân, ngực nở hơn khi săn chắc; cổ, đầu, đuôi giữ nguyên
-            float girth = (0.95f + dna.Chubby / 15f * 0.1f) * (1f + 0.22f * body.Fat - 0.05f * body.Fit);
+            float girth = (0.95f + dna.Chubby / 15f * 0.1f) * (1f + 0.22f * body.Fat - 0.05f * body.Fit + extraGirth);
             float chest = girth * (1f + 0.08f * body.Fit);
             Vector3 parentAbs = Vector3.one;
             foreach (string g in Girth)

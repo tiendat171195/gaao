@@ -19,12 +19,13 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void FullSet_Has13UniqueModels()
+        public void FullSet_Has12UniqueModels_ChildUsesBaby()
         {
             var set = ModelCatalog.FullSet(Species.Cat);
-            Assert.AreEqual(13, set.Count);
+            Assert.AreEqual(12, set.Count);
             CollectionAssert.AllItemsAreUnique(set);
-            CollectionAssert.Contains(set, "Cat_Child");
+            CollectionAssert.DoesNotContain(set, "Cat_Child");
+            CollectionAssert.Contains(set, "Cat_Baby");
             CollectionAssert.Contains(set, "Cat_Adult_Water");
         }
 
@@ -37,14 +38,26 @@ namespace PawAI.Tests
             Assert.Less(u.IndexOf("Cat_Teen"), u.IndexOf("Cat_Adult_Water"));   // cùng hệ / chưa chia hệ trước, hệ khác sau cùng
 
             var c = ModelCatalog.Candidates(Species.Cat, EvolutionStage.Child, AdultForm.None);
-            Assert.AreEqual("Cat_Child", c[0]);
-            Assert.AreEqual("Cat_Teen", c[1]);   // bằng khoảng cách: giai đoạn lớn hơn trước
-            Assert.AreEqual("Cat_Baby", c[2]);
+            Assert.AreEqual("Cat_Baby", c[0]);   // Child dùng model Baby
+            Assert.AreEqual("Cat_Teen", c[1]);
+            CollectionAssert.DoesNotContain(c, "Cat_Child");
             CollectionAssert.AllItemsAreUnique(c);
-            Assert.AreEqual(15, c.Count);   // 13 model + "Cat_Adult", "Cat_Ultimate" không hệ (dự phòng)
+            Assert.AreEqual(14, c.Count);   // 12 model + "Cat_Adult", "Cat_Ultimate" không hệ (dự phòng)
 
             var a = ModelCatalog.Candidates(Species.Cat, EvolutionStage.Adult, AdultForm.Fire);
             Assert.AreEqual(new[] { "Cat_Adult_Fire", "Cat_Ultimate_Fire", "Cat_Teen" }, a.GetRange(0, 3).ToArray());
+        }
+
+        [Test]
+        public void ChildOnBabyModel_BiggerAndChubbier()
+        {
+            Assert.AreEqual(EvolutionStage.Baby, ModelCatalog.StageOf("Cat_Baby", EvolutionStage.Teen));
+            Assert.AreEqual(EvolutionStage.Adult, ModelCatalog.StageOf("Tiger_Adult_Fire", EvolutionStage.Baby));
+            Assert.AreEqual(EvolutionStage.Teen, ModelCatalog.StageOf("weird", EvolutionStage.Teen));
+            Assert.AreEqual(0.84f / 0.72f, ModelCatalog.Rescale(EvolutionStage.Child, EvolutionStage.Baby), 1e-5f);
+            Assert.AreEqual(1f, ModelCatalog.Rescale(EvolutionStage.Teen, EvolutionStage.Teen), 1e-6f);
+            Assert.Greater(ModelCatalog.ExtraGirth(EvolutionStage.Child, EvolutionStage.Baby), 0f);
+            Assert.AreEqual(0f, ModelCatalog.ExtraGirth(EvolutionStage.Baby, EvolutionStage.Baby));
         }
 
         [Test]
