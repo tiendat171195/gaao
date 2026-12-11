@@ -90,9 +90,11 @@ namespace PawAI.Tests
             var tricks = new TrickService(_f.Pets, _f.Health, _f.Time, _f.Bus, new SeededRandom(3), null, utc => utc);
             tricks.LearnAllForDebug();
             Assert.AreEqual(4, CountOf(MemoryKind.TrickLearned), "Ngồi, Xoay vòng, Nhảy cao, Lăn tròn");
-            _f.Pets.AgeForDebug(3.05);
+            _f.Pets.AgeForDebug(1.05);
             _f.Time.Advance(TimeSpan.FromMinutes(1));
             _f.Pets.Tick();
+            Assert.AreEqual(0, CountOf(MemoryKind.Evolved), "đủ giờ lớn: chờ trong kén");
+            Assert.IsTrue(_f.Evo.Evolve());
             Assert.AreEqual(1, CountOf(MemoryKind.Evolved));
             MemoryEntry ev = _mem.Entries[_mem.Count - 1];
             StringAssert.Contains("Child", _mem.Text(ev));

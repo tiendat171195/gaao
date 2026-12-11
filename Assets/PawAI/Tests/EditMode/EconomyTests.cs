@@ -270,6 +270,7 @@ namespace PawAI.Tests
         public void Shop_Medicine_OnlyWhenIll_PriceByStage()
         {
             Assert.AreEqual(ShopRefusal.NotIll, _shop.Buy(ShopItem.Medicine), "khỏe thì không bán thuốc");
+            _pets.UseFreeMedicine();   // thuốc tặng lần đầu thử riêng
             _pets.SetNeglectForDebug(_cfg.Health.TiredAfterHours + 1);
             Assert.AreEqual(ShopRefusal.NotIll, _shop.Check(ShopItem.Medicine), "Mệt chỉ cần chăm đủ, không cần thuốc");
 
@@ -291,6 +292,21 @@ namespace PawAI.Tests
             _eco.Add(10, "thử");
             Assert.AreEqual(ShopRefusal.None, _shop.Buy(ShopItem.Medicine));
             Assert.AreEqual(0, _eco.Coins);
+        }
+
+        [Test]
+        public void Shop_FirstMedicine_IsFree_Once()
+        {
+            Assert.IsTrue(_pets.FreeMedicineAvailable);
+            _pets.SetNeglectForDebug(_cfg.Health.SickAfterHours + 1);
+            Assert.AreEqual(0, _shop.PriceOf(ShopItem.Medicine), "lần ốm đầu: thuốc tặng");
+            int coins = _eco.Coins;
+            Assert.AreEqual(ShopRefusal.None, _shop.Buy(ShopItem.Medicine));
+            Assert.AreEqual(coins, _eco.Coins);
+            Assert.IsFalse(_pets.FreeMedicineAvailable);
+            Assert.IsTrue(_health.IsRecovering);
+            _pets.SetNeglectForDebug(_cfg.Health.SickAfterHours + 1);
+            Assert.AreEqual(60, _shop.PriceOf(ShopItem.Medicine), "lần sau trả tiền như thường");
         }
 
         [Test]

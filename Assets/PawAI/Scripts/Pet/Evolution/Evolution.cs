@@ -4,7 +4,10 @@ using PawAI.Core;
 
 namespace PawAI.Pet
 {
-    /// <summary>Giai đoạn tiến hóa (GDD: Baby ngày 0 → Child 3 → Teen 7 → Adult 14 → Ultimate 30 nếu đủ điều kiện).</summary>
+    /// <summary>
+    /// Giai đoạn tiến hóa (Phase 23: theo giờ lớn — mốc gốc Baby → Child D1 → Teen D3 → Adult D7 → Ultimate D15 nếu đủ điều kiện;
+    /// chăm tốt thì nhanh hơn, tối đa ~1/3).
+    /// </summary>
     public enum EvolutionStage { Baby = 0, Child = 1, Teen = 2, Adult = 3, Ultimate = 4 }
 
     /// <summary>5 dạng Adult của bộ Gen 1. None = chưa tới Adult.</summary>
@@ -13,7 +16,8 @@ namespace PawAI.Pet
     /// <summary>4 hướng tập (TrainingVector).</summary>
     public enum TrainingAxis { Strength = 0, Speed = 1, Care = 2, Shadow = 3 }
 
-    public enum EvolutionChange { None, Evolved, DnaDrifted }
+    /// <summary>Ready = đủ giờ lớn, bé vào kén chờ bạn chạm (lễ tiến hóa). UltimateStar = vừa thêm 1 sao Ultimate.</summary>
+    public enum EvolutionChange { None, Evolved, DnaDrifted, Ready, UltimateStar }
 
     /// <summary>Điểm tập 4 hướng.</summary>
     public sealed class TrainingVector
@@ -96,6 +100,29 @@ namespace PawAI.Pet
 
         /// <summary>Phase 22: cách nuôi (ăn, vận động, tập) quyết định độ mập / săn chắc / cỡ thân. File lưu cũ không có: tạo mới.</summary>
         public Lifestyle Life = new Lifestyle();
+
+        /// <summary>
+        /// Phase 23: giờ lớn = giờ thật theo sức khỏe (Khỏe ×1, Mệt ×0,5, Ốm 0) + giờ thưởng. Quyết định lúc lên giai đoạn.
+        /// File lưu bản cũ (trước bản 12): PetService đặt = số giờ tuổi.
+        /// </summary>
+        public double GrowthHours;
+
+        /// <summary>Giờ thưởng đã cộng trong ngày `BonusDay` (yyyy-MM-dd theo giờ trên máy), có trần mỗi ngày.</summary>
+        public double BonusHoursToday;
+        public string BonusDay;
+
+        /// <summary>Phút thưởng từ vuốt ve / đồ chơi hôm nay (mỗi loại có trần riêng).</summary>
+        public double StrokeMinutesToday;
+        public double ToyMinutesToday;
+
+        /// <summary>Đủ giờ lớn lên giai đoạn sau, bé đang chờ trong kén sáng tới khi bạn chạm (lễ tiến hóa).</summary>
+        public bool EvolutionPending;
+
+        /// <summary>Giờ lớn lúc lên Ultimate (âm = chưa lên). Sao Ultimate tính từ đây.</summary>
+        public double UltimateAtGrowthHours = -1;
+
+        /// <summary>Số sao Ultimate đã có (0..5, chỉ là hình).</summary>
+        public int UltimateStars;
     }
 
     /// <summary>Hình dáng theo giai đoạn: trọng số blendshape 5 dạng Adult (tổng = mức lớn) + Ultimate.</summary>
@@ -159,11 +186,97 @@ namespace PawAI.Pet
     {
         public static readonly AdultForm[] Forms = { AdultForm.Fire, AdultForm.Water, AdultForm.Light, AdultForm.Steel, AdultForm.Shadow };
 
-        public static EvolutionStage StageByAge(double ageDays, EvolutionConfig c) =>
-            ageDays >= c.AdultAtDays ? EvolutionStage.Adult
-            : ageDays >= c.TeenAtDays ? EvolutionStage.Teen
-            : ageDays >= c.ChildAtDays ? EvolutionStage.Child
+        /// <summary>Giai đoạn theo số ngày lớn (= giờ lớn / 24), chưa xét điều kiện Ultimate.</summary>
+        public static EvolutionStage StageByGrowth(double growthDays, EvolutionConfig c) =>
+            growthDays >= c.AdultAtDays ? EvolutionStage.Adult
+            : growthDays >= c.TeenAtDays ? EvolutionStage.Teen
+            : growthDays >= c.ChildAtDays ? EvolutionStage.Child
             : EvolutionStage.Baby;
+
+        /// <summary>Số ngày lớn (giờ lớn / 24).</summary>
+        public static double GrowthDays(PetGrowth g) => g == null ? 0.0 : g.GrowthHours / 24.0;
+
+        /// <summary>Giờ lớn cần để tới giai đoạn `stage` (Baby = 0).</summary>
+        public static double HoursFor(EvolutionStage stage, EvolutionConfig c)
+        {
+            switch (stage)
+            {
+                case EvolutionStage.Child: return c.ChildAtDays * 24.0;
+                case EvolutionStage.Teen: return c.TeenAtDays * 24.0;
+                case EvolutionStage.Adult: return c.AdultAtDays * 24.0;
+                case EvolutionStage.Ultimate: return c.UltimateAtDays * 24.0;
+                default: return 0.0;
+            }
+        }
+
+        /// <summary>1 giờ thật được tính bấy nhiêu giờ lớn theo sức khỏe: Khỏe 1, Mệt 0,5, Ốm / Nguy kịch / Mất 0.</summary>
+        public static double GrowthFactor(HealthStage h, EvolutionConfig c)
+        {
+            switch (h)
+            {
+                case HealthStage.Healthy: return 1.0;
+                case HealthStage.Tired: return c.TiredGrowthFactor;
+                default: return 0.0;
+            }
+        }
+
+        /// <summary>Giai đoạn kế tiếp (Ultimate thì không còn).</summary>
+        public static EvolutionStage? NextStage(EvolutionStage s) =>
+            s >= EvolutionStage.Ultimate ? (EvolutionStage?)null : (EvolutionStage)((int)s + 1);
+
+        /// <summary>Còn bao nhiêu giờ lớn nữa tới giai đoạn kế (0 = đủ giờ; Ultimate còn cần điều kiện khác). Ultimate rồi: 0.</summary>
+        public static double HoursToNext(PetGrowth g, EvolutionConfig c)
+        {
+            EvolutionStage? next = g == null ? EvolutionStage.Child : NextStage(g.Stage);
+            if (next == null) return 0.0;
+            return Math.Max(0.0, HoursFor(next.Value, c) - (g?.GrowthHours ?? 0.0));
+        }
+
+        /// <summary>Vòng lớn trên chip tên: đã đi được bao nhiêu phần đường từ giai đoạn này tới giai đoạn sau (0..1). Ultimate: 1.</summary>
+        public static float ProgressToNext(PetGrowth g, EvolutionConfig c)
+        {
+            if (g == null) return 0f;
+            EvolutionStage? next = NextStage(g.Stage);
+            if (next == null) return 1f;
+            double from = HoursFor(g.Stage, c), to = HoursFor(next.Value, c);
+            return Clamp01((float)((g.GrowthHours - from) / Math.Max(0.01, to - from)));
+        }
+
+        /// <summary>Số sao Ultimate nên có theo giờ lớn tích được sau khi lên Ultimate (0..UltimateMaxStars).</summary>
+        public static int StarsByGrowth(PetGrowth g, EvolutionConfig c)
+        {
+            if (g == null || g.Stage != EvolutionStage.Ultimate || g.UltimateAtGrowthHours < 0 || c.UltimateStarHours <= 0f) return 0;
+            int n = (int)Math.Floor((g.GrowthHours - g.UltimateAtGrowthHours) / c.UltimateStarHours + 1e-9);
+            return Math.Max(0, Math.Min(c.UltimateMaxStars, n));
+        }
+
+        /// <summary>Đủ giờ lớn (và điều kiện, với Ultimate) để lên giai đoạn kế chưa.</summary>
+        public static bool ReadyForNext(PetData pet, DateTime now, EvolutionConfig c)
+        {
+            PetGrowth g = pet?.Growth;
+            if (g == null) return false;
+            if (g.Stage < EvolutionStage.Adult) return StageByGrowth(GrowthDays(g), c) > g.Stage;
+            return g.Stage == EvolutionStage.Adult && CanUltimate(pet, now, c);
+        }
+
+        /// <summary>
+        /// Lên 1 giai đoạn (lễ tiến hóa xong, hoặc lớn ngay khi EvolveOnTap = false): Adult thì chốt dạng theo hướng tập,
+        /// Ultimate thì ghi giờ lớn để tính sao. Bỏ cờ chờ. Trả false nếu đã Ultimate.
+        /// </summary>
+        public static bool Advance(PetData pet, EvolutionConfig c)
+        {
+            PetGrowth g = pet?.Growth;
+            if (g == null || g.Stage >= EvolutionStage.Ultimate) return false;
+            g.Stage = (EvolutionStage)((int)g.Stage + 1);
+            if (g.Stage == EvolutionStage.Adult) g.Form = FormFor(pet, c);
+            if (g.Stage == EvolutionStage.Ultimate)
+            {
+                g.UltimateAtGrowthHours = g.GrowthHours;
+                g.UltimateStars = 0;
+            }
+            g.EvolutionPending = false;
+            return true;
+        }
 
         /// <summary>CareScore 0..100 = trung bình mức chăm sóc các giờ gần nhất (chưa đủ 1 giờ thì lấy giờ đang tính dở).</summary>
         public static float CareScore(PetGrowth g)
@@ -260,13 +373,13 @@ namespace PawAI.Pet
             DecideForm(pet.Growth.Training, pet.Hidden, CareScore(pet.Growth), c);
 
         /// <summary>
-        /// Đủ điều kiện Ultimate (G7): ≥ 30 ngày, CareScore ≥ 80, 7 ngày không bệnh, và thuộc đủ 4 chiêu đấu
+        /// Đủ điều kiện Ultimate (G7): đủ giờ lớn (mốc gốc 15 ngày), CareScore ≥ 80, 7 ngày không bệnh, và thuộc đủ 4 chiêu đấu
         /// HOẶC thuộc đủ 4 trò (Phase 12.2: đường cho người thích chăm bé, không thích đánh nhau).
         /// </summary>
         public static bool CanUltimate(PetData pet, DateTime now, EvolutionConfig c)
         {
             PetGrowth g = pet.Growth;
-            if (g.Stage != EvolutionStage.Adult || pet.AgeDays(now) < c.UltimateAtDays) return false;
+            if (g.Stage != EvolutionStage.Adult || GrowthDays(g) < c.UltimateAtDays - 1e-9) return false;
             if (CareScore(g) < c.UltimateMinCareScore || !KnowsEnough(pet, c)) return false;
             double healthyDays = g.LastIllUtc.HasValue ? (now - g.LastIllUtc.Value).TotalDays : pet.AgeDays(now);
             return healthyDays >= c.UltimateHealthyDays;
@@ -298,7 +411,7 @@ namespace PawAI.Pet
         }
 
         /// <summary>
-        /// Hình dáng theo tuổi: Baby = gốc; Child lớn đều (trung bình 5 dạng); Teen nghiêng dần về dạng đang nghiêng;
+        /// Hình dáng theo giờ lớn: Baby = gốc; Child lớn đều (trung bình 5 dạng); Teen nghiêng dần về dạng đang nghiêng;
         /// Adult / Ultimate = đúng dạng đã chốt.
         /// </summary>
         public static GrowthLook Look(PetData pet, DateTime now, EvolutionConfig c)
@@ -306,7 +419,7 @@ namespace PawAI.Pet
             var look = new GrowthLook();
             PetGrowth g = pet.Growth;
             look.SetBody(LifestyleRules.Body(g.Life));
-            double age = pet.AgeDays(now);
+            double age = GrowthDays(g);
             if (g.Stage >= EvolutionStage.Adult && g.Form != AdultForm.None)
             {
                 look.Set(g.Form, 1f);
@@ -332,8 +445,9 @@ namespace PawAI.Pet
         }
 
         /// <summary>
-        /// 1 bước thời gian: ghi mức chăm sóc, cộng Bóng tối khi bị bỏ bê / ốm, lên giai đoạn khi đủ tuổi,
-        /// trượt DNA mỗi ngày từ Teen. Trả về thay đổi lớn nhất (Evolved / DnaDrifted / None).
+        /// 1 bước thời gian: ghi mức chăm sóc, cộng Bóng tối khi bị bỏ bê / ốm, cộng giờ lớn theo sức khỏe, lên giai đoạn khi đủ
+        /// giờ lớn (EvolveOnTap: vào kén chờ bạn chạm — Ready), thêm sao Ultimate, trượt DNA mỗi ngày từ Teen.
+        /// Trả về thay đổi lớn nhất.
         /// </summary>
         public static EvolutionChange Step(PetData pet, double hours, DateTime endUtc, GameConfig cfg)
         {
@@ -365,20 +479,11 @@ namespace PawAI.Pet
             if (!n.AllAtLeast(cfg.Needs.FullCareThreshold)) g.Training.Shadow += (float)(hours * c.ShadowPerNeglectHour);
             if (ill) g.Training.Shadow += (float)(hours * c.ShadowPerSickHour);
 
-            EvolutionChange change = EvolutionChange.None;
+            // giờ lớn: giờ thật theo sức khỏe (đang chờ lễ tiến hóa vẫn tích tiếp)
+            if (pet.Health != null) g.GrowthHours += hours * GrowthFactor(pet.Health.Stage, c);
+
+            EvolutionChange change = CheckGrowth(pet, endUtc, c);
             double age = pet.AgeDays(endUtc);
-            EvolutionStage byAge = StageByAge(age, c);
-            if (byAge > g.Stage && g.Stage < EvolutionStage.Adult)
-            {
-                g.Stage = (EvolutionStage)((int)g.Stage + 1);   // lên từng bậc (tắt app lâu vẫn qua đủ các bậc)
-                if (g.Stage == EvolutionStage.Adult) g.Form = FormFor(pet, c);
-                change = EvolutionChange.Evolved;
-            }
-            else if (g.Stage == EvolutionStage.Adult && CanUltimate(pet, endUtc, c))
-            {
-                g.Stage = EvolutionStage.Ultimate;
-                change = EvolutionChange.Evolved;
-            }
 
             // DNA trượt dần về dạng đang nghiêng: từ ngày tuổi Teen, mỗi ngày 1 bước
             int day = (int)Math.Floor(age);
@@ -388,6 +493,31 @@ namespace PawAI.Pet
                 if (DriftDna(pet.Dna, Leaning(pet, c), day, c)) change = EvolutionChange.DnaDrifted;
             }
             return change;
+        }
+
+        /// <summary>
+        /// Xét lên giai đoạn sau khi giờ lớn tăng (bước thời gian hoặc giờ thưởng): đủ giờ thì vào kén chờ (Ready) hoặc lớn ngay
+        /// (Evolved, khi EvolveOnTap = false; lên từng bậc, tắt app lâu vẫn qua đủ các bậc ở các bước sau); Ultimate thì xét sao mới.
+        /// </summary>
+        public static EvolutionChange CheckGrowth(PetData pet, DateTime now, EvolutionConfig c)
+        {
+            PetGrowth g = pet?.Growth;
+            if (g == null) return EvolutionChange.None;
+            if (g.Stage == EvolutionStage.Ultimate)
+            {
+                int stars = StarsByGrowth(g, c);
+                if (stars <= g.UltimateStars) return EvolutionChange.None;
+                g.UltimateStars = stars;
+                return EvolutionChange.UltimateStar;
+            }
+            if (g.EvolutionPending || !ReadyForNext(pet, now, c)) return EvolutionChange.None;
+            if (c.EvolveOnTap)
+            {
+                g.EvolutionPending = true;
+                return EvolutionChange.Ready;
+            }
+            Advance(pet, c);
+            return EvolutionChange.Evolved;
         }
 
         // gene đích của 5 dạng (Gen 1): màu lông + tỉ lệ thân

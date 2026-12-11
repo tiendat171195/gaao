@@ -27,6 +27,8 @@ namespace PawAI.Tests
             _save = new InMemorySaveService(new NewtonsoftSerializer());
             _bus = new EventBus();
             _cfg = GameConfig.CreateDefault();
+            _cfg.Needs.NewbieHours = 0f;   // lịch bỏ bê tính theo tốc độ hao chuẩn (lưới đỡ người mới thử riêng ở NewbieSafetyTests)
+            _cfg.Health.EggReadyOnReturn = false;
             _pets = new PetService(_time, new SeededRandom(11), _save, _bus, _cfg);
             _pets.LoadOrCreate("Kem");
             _health = new HealthService(_pets, _time, _cfg);

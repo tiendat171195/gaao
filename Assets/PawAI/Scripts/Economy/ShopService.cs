@@ -84,7 +84,7 @@ namespace PawAI.Economy
         {
             switch (item)
             {
-                case ShopItem.Medicine: return _health.MedicineCost;
+                case ShopItem.Medicine: return _pets.FreeMedicineAvailable ? 0 : _health.MedicineCost;   // lần ốm đầu: tặng (Phase 23)
                 case ShopItem.Treat: return _cfg.Economy.TreatPrice;
                 default: return _cfg.Economy.EnergyDrinkPrice;
             }
@@ -127,6 +127,7 @@ namespace PawAI.Economy
             switch (item)
             {
                 case ShopItem.Medicine:
+                    if (price == 0) _pets.UseFreeMedicine();
                     _health.GiveMedicine();
                     break;
                 case ShopItem.Treat:

@@ -13,8 +13,12 @@ namespace PawAI.Garden
         /// <summary>Xong cả 3 nhiệm vụ hôm nay thì được thêm bấy nhiêu Coin.</summary>
         public int AllDoneBonusCoins = 40;
 
-        /// <summary>Quà mở game ngày 1..7 của chuỗi (sang ngày 8 quay lại ngày 1). Bỏ 1 ngày thì chuỗi về ngày 1.</summary>
-        public int[] StreakCoins = { 20, 25, 30, 35, 40, 50, 80 };
+        /// <summary>
+        /// Quà mở game ngày 1..7 của chuỗi (sang ngày 8 quay lại ngày 1). Phase 23: lỡ ngày thì không về ngày 1, mỗi ngày lỡ lùi
+        /// StreakStepBackPerMissedDay bậc (0 = về ngày 1 như cũ). Ngày 7 = 150 Coin.
+        /// </summary>
+        public int[] StreakCoins = { 20, 25, 30, 35, 40, 50, 150 };
+        public int StreakStepBackPerMissedDay = 1;
 
         /// <summary>Mỗi ngày có bấy nhiêu điểm đào kho báu trong vườn; thú phải đứng cách điểm đào ≤ DigReach mét mới đào được.</summary>
         public int DigSpotsPerDay = 2;
@@ -61,6 +65,13 @@ namespace PawAI.Garden
 
         public DigPrize Prize;
         public int Coins;
+    }
+
+    /// <summary>Vừa xong 1 nhiệm vụ ngày (Phase 23: +15 phút lớn).</summary>
+    public readonly struct QuestCompleted
+    {
+        public readonly QuestKind Kind;
+        public QuestCompleted(QuestKind kind) { Kind = kind; }
     }
 
     /// <summary>Nhiệm vụ / quà / điểm đào vừa đổi (View cập nhật cờ hòm thư + ụ đất kho báu).</summary>
@@ -526,14 +537,18 @@ namespace PawAI.Garden
             DailyData d = Data;
             if (d == null || amount <= 0) return;
             bool changed = false;
+            var done = new List<QuestKind>();
             foreach (QuestState q in d.Quests)
             {
                 if (q.Kind != kind || q.Done) continue;
                 q.Progress = Math.Min(q.Target, q.Progress + amount);
                 changed = true;
-                if (q.Done) _log?.Info("[PawAI] Xong nhiệm vụ ngày: " + QuestText(q));
+                if (!q.Done) continue;
+                _log?.Info("[PawAI] Xong nhiệm vụ ngày: " + QuestText(q));
+                done.Add(q.Kind);
             }
             if (changed) Changed();
+            foreach (QuestKind k in done) _bus.Publish(new QuestCompleted(k));
         }
 
         private void Pay(int coins, string reason)
@@ -564,8 +579,7 @@ namespace PawAI.Garden
             }
             if (d.LastLoginDay != today)
             {
-                string yesterday = DayKey(_time.UtcNow.AddDays(-1));
-                d.Streak = d.LastLoginDay == yesterday ? d.Streak + 1 : 1;
+                d.Streak = NextStreak(d.Streak, d.LastLoginDay, today, _cfg.StreakStepBackPerMissedDay);
                 d.LastLoginDay = today;
                 d.GiftClaimed = false;
                 changed = true;
@@ -618,6 +632,22 @@ namespace PawAI.Garden
                 _spots.Add(pool[k]);
                 pool.RemoveAt(k);
             }
+        }
+
+        /// <summary>
+        /// Chuỗi ngày hôm nay: mở liên tiếp thì +1; lỡ N ngày thì lùi N × stepBack bậc so với chuỗi cũ (ít nhất 1); stepBack = 0
+        /// hoặc chưa mở bao giờ thì về 1.
+        /// </summary>
+        public static int NextStreak(int streak, string lastDay, string today, int stepBack)
+        {
+            if (string.IsNullOrEmpty(lastDay) || streak <= 0) return 1;
+            if (!DateTime.TryParseExact(lastDay, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime last) ||
+                !DateTime.TryParseExact(today, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime now)) return 1;
+            int gap = (int)Math.Round((now - last).TotalDays);
+            if (gap <= 0) return streak;
+            if (gap == 1) return streak + 1;
+            if (stepBack <= 0) return 1;
+            return Math.Max(1, streak - (gap - 1) * stepBack);
         }
 
         private string DayKey(DateTime utc) => _toLocal(utc).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

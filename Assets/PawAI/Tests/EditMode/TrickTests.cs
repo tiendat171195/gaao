@@ -271,6 +271,7 @@ namespace PawAI.Tests
             Happy();
             _f.Time.Advance(TimeSpan.FromMinutes(10));
             _f.Pets.Tick();
+            Assert.IsTrue(_f.Evo.Evolve(), "đủ điều kiện: vào kén, chạm thì lên");
             Assert.AreEqual(EvolutionStage.Ultimate, pet.Growth.Stage);
             Assert.AreEqual(1, evolved.Count);
         }

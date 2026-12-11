@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using PawAI.Core;
 
 namespace PawAI.Pet
@@ -27,6 +28,54 @@ namespace PawAI.Pet
         public PetDnaChanged(PetData pet) { Pet = pet; }
     }
 
+    /// <summary>Phase 23: đủ giờ lớn, bé vào kén sáng chờ bạn chạm để bắt đầu lễ lên giai đoạn `Next`.</summary>
+    public readonly struct PetEvolutionReady
+    {
+        public readonly PetData Pet;
+        public readonly EvolutionStage Next;
+
+        public PetEvolutionReady(PetData pet, EvolutionStage next)
+        {
+            Pet = pet;
+            Next = next;
+        }
+    }
+
+    /// <summary>Phase 23: bé Ultimate vừa thêm 1 sao (★1..★5, chỉ là hình).</summary>
+    public readonly struct PetUltimateStar
+    {
+        public readonly PetData Pet;
+        public readonly int Stars;
+
+        public PetUltimateStar(PetData pet, int stars)
+        {
+            Pet = pet;
+            Stars = stars;
+        }
+    }
+
+    /// <summary>Việc được thưởng giờ lớn (PACING_PROPOSAL mục 3).</summary>
+    public enum GrowthSource
+    {
+        Feed = 0, Fruit = 1, Dish = 2, Bath = 3, Sleep = 4, Stroke = 5, Toy = 6, Wish = 7, Walk = 8, HuntWin = 9, FirstClear = 10,
+        Training = 11, Learn = 12, Quest = 13, Tutorial = 14,
+    }
+
+    /// <summary>Vừa được cộng giờ thưởng: View hiện chữ nổi "+15 phút lớn"; CapReached = hôm nay đã đủ trần.</summary>
+    public readonly struct GrowthGained
+    {
+        public readonly GrowthSource Source;
+        public readonly double Minutes;
+        public readonly bool CapReached;
+
+        public GrowthGained(GrowthSource source, double minutes, bool capReached)
+        {
+            Source = source;
+            Minutes = minutes;
+            CapReached = capReached;
+        }
+    }
+
     public enum WorkoutResult { Ok, NoPet, Sick, TooTired, DailyLimit }
 
     /// <summary>
@@ -41,9 +90,14 @@ namespace PawAI.Pet
         private readonly ITimeProvider _time;
         private readonly EventBus _bus;
         private readonly GameConfig _cfg;
+        private readonly Func<DateTime, DateTime> _toLocal;
+        private DateTime _lastStrokeGrowthUtc = DateTime.MinValue;
 
-        public EvolutionService(PetService pets, HealthService health, ITimeProvider time, EventBus bus, GameConfig cfg)
+        /// <param name="toLocal">Đổi giờ UTC ra giờ trên máy để tính "ngày" của trần giờ thưởng (mặc định ToLocalTime).</param>
+        public EvolutionService(PetService pets, HealthService health, ITimeProvider time, EventBus bus, GameConfig cfg,
+                                Func<DateTime, DateTime> toLocal = null)
         {
+            _toLocal = toLocal ?? (utc => utc.ToLocalTime());
             _pets = pets ?? throw new ArgumentNullException(nameof(pets));
             _health = health ?? throw new ArgumentNullException(nameof(health));
             _time = time ?? throw new ArgumentNullException(nameof(time));
@@ -64,6 +118,166 @@ namespace PawAI.Pet
         public TrainingVector Training => Growth?.Training;
         public int LearnedSkills => Growth?.LearnedSkills ?? 0;
         public bool CanUltimate => _pets.HasPet && EvolutionRules.CanUltimate(_pets.Current, _time.UtcNow, _cfg.Evolution);
+
+        // ------------------------------------------------------------------ giờ lớn (Phase 23)
+
+        /// <summary>Tổng giờ lớn của bé.</summary>
+        public double GrowthHours => Growth?.GrowthHours ?? 0.0;
+
+        /// <summary>Bé đang chờ trong kén sáng (đủ giờ lớn): chạm để bắt đầu lễ tiến hóa (<see cref="Evolve"/>).</summary>
+        public bool IsEvolutionPending => Growth?.EvolutionPending ?? false;
+
+        /// <summary>Giai đoạn kế tiếp (null nếu đã Ultimate).</summary>
+        public EvolutionStage? NextStage => _pets.HasPet ? EvolutionRules.NextStage(Stage) : null;
+
+        /// <summary>Còn bao nhiêu giờ lớn nữa tới giai đoạn kế (0 = đủ giờ).</summary>
+        public double HoursToNext => EvolutionRules.HoursToNext(Growth, _cfg.Evolution);
+
+        /// <summary>Vòng lớn: phần đường từ giai đoạn này tới giai đoạn sau (0..1).</summary>
+        public float ProgressToNext => EvolutionRules.ProgressToNext(Growth, _cfg.Evolution);
+
+        /// <summary>Sao Ultimate (0..5, chỉ là hình).</summary>
+        public int UltimateStars => Growth?.UltimateStars ?? 0;
+
+        /// <summary>Giờ thưởng còn nhận được hôm nay.</summary>
+        public double BonusHoursLeftToday
+        {
+            get
+            {
+                PetGrowth g = Growth;
+                if (g == null) return 0.0;
+                RollBonusDay(g);
+                return Math.Max(0.0, _cfg.Evolution.BonusGrowthCapHours - g.BonusHoursToday);
+            }
+        }
+
+        /// <summary>Số phút thưởng mặc định của 1 việc (theo EvolutionConfig).</summary>
+        public double MinutesFor(GrowthSource source)
+        {
+            EvolutionConfig c = _cfg.Evolution;
+            switch (source)
+            {
+                case GrowthSource.Feed: return c.GrowFeedMinutes;
+                case GrowthSource.Fruit: return c.GrowFruitExtraMinutes;
+                case GrowthSource.Dish: return c.GrowDishExtraMinutes;
+                case GrowthSource.Bath: return c.GrowBathMinutes;
+                case GrowthSource.Sleep: return c.GrowSleepMinutes;
+                case GrowthSource.Stroke: return c.GrowStrokeMinutes;
+                case GrowthSource.Toy: return c.GrowToyMinutes;
+                case GrowthSource.Wish: return c.GrowWishMinutes;
+                case GrowthSource.Walk: return c.GrowWalkMinutes;
+                case GrowthSource.HuntWin: return c.GrowHuntWinMinutes;
+                case GrowthSource.FirstClear: return c.GrowFirstClearExtraMinutes;
+                case GrowthSource.Training: return c.GrowTrainingMinutes;
+                case GrowthSource.Learn: return c.GrowLearnMinutes;
+                case GrowthSource.Quest: return c.GrowQuestMinutes;
+                case GrowthSource.Tutorial: return c.GrowTutorialMinutes;
+                default: return 0.0;
+            }
+        }
+
+        /// <summary>
+        /// Cộng giờ thưởng cho 1 việc (số phút theo bảng EvolutionConfig). Bé ốm / không có bé: 0. Có trần mỗi ngày (8 giờ),
+        /// vuốt ve / đồ chơi có trần riêng (20 phút / ngày), vuốt ve cách nhau ≥ 15 giây mới tính. Đủ giờ thì bé vào kén chờ lớn.
+        /// Trả số phút thật sự cộng.
+        /// </summary>
+        public double AddGrowth(GrowthSource source) => AddGrowth(source, MinutesFor(source));
+
+        /// <summary>Như <see cref="AddGrowth(GrowthSource)"/> nhưng tự cho số phút (vd thử / sự kiện đặc biệt).</summary>
+        public double AddGrowth(GrowthSource source, double minutes)
+        {
+            PetGrowth g = Growth;
+            if (g == null || minutes <= 0) return 0.0;
+            _pets.Tick();
+            if (!_pets.HasPet) return 0.0;
+            PetData pet = _pets.Current;
+            if (HealthRules.IsIll(pet.Health.Stage)) return 0.0;   // bé ốm không được giờ thưởng
+            EvolutionConfig c = _cfg.Evolution;
+            RollBonusDay(g);
+            DateTime now = _time.UtcNow;
+            if (source == GrowthSource.Stroke)
+            {
+                if ((now - _lastStrokeGrowthUtc).TotalSeconds < c.GrowStrokeGapSeconds) return 0.0;
+                minutes = Math.Min(minutes, Math.Max(0.0, c.GrowStrokeDailyCapMinutes - g.StrokeMinutesToday));
+            }
+            else if (source == GrowthSource.Toy)
+                minutes = Math.Min(minutes, Math.Max(0.0, c.GrowToyDailyCapMinutes - g.ToyMinutesToday));
+            double room = Math.Max(0.0, c.BonusGrowthCapHours * 60.0 - g.BonusHoursToday * 60.0);
+            double add = Math.Min(minutes, room);
+            bool capped = room - add <= 1e-6;
+            if (add <= 1e-6)
+            {
+                if (capped && room <= 1e-6) _bus.Publish(new GrowthGained(source, 0.0, true));   // "Hôm nay bé lớn đủ rồi, mai lớn tiếp!"
+                return 0.0;
+            }
+            if (source == GrowthSource.Stroke)
+            {
+                _lastStrokeGrowthUtc = now;
+                g.StrokeMinutesToday += add;
+            }
+            else if (source == GrowthSource.Toy) g.ToyMinutesToday += add;
+            g.BonusHoursToday += add / 60.0;
+            g.GrowthHours += add / 60.0;
+            _bus.Publish(new GrowthGained(source, add, capped));
+            Publish(pet, Stage, EvolutionRules.CheckGrowth(pet, now, c));
+            _pets.Save();
+            return add;
+        }
+
+        /// <summary>
+        /// Lễ tiến hóa xong (bạn chạm vào kén): bé lên giai đoạn kế. Không có bé / không đang chờ thì false.
+        /// </summary>
+        public bool Evolve()
+        {
+            if (!_pets.HasPet || !IsEvolutionPending) return false;
+            PetData pet = _pets.Current;
+            EvolutionStage before = pet.Growth.Stage;
+            if (!EvolutionRules.Advance(pet, _cfg.Evolution)) return false;
+            _pets.Save();
+            _bus.Publish(new PetEvolved(pet, before, pet.Growth.Stage, pet.Growth.Form));
+            Publish(pet, pet.Growth.Stage, EvolutionRules.CheckGrowth(pet, _time.UtcNow, _cfg.Evolution));   // tắt app lâu: có thể đủ giờ cho bậc sau
+            return true;
+        }
+
+        /// <summary>CHỈ cho công cụ test: cộng thẳng giờ lớn (không tính trần), rồi xét lên giai đoạn.</summary>
+        public void AddGrowthHoursForDebug(double hours)
+        {
+            PetGrowth g = Growth;
+            if (g == null || hours <= 0) return;
+            g.GrowthHours += hours;
+            Publish(_pets.Current, g.Stage, EvolutionRules.CheckGrowth(_pets.Current, _time.UtcNow, _cfg.Evolution));
+            _pets.Save();
+        }
+
+        private void RollBonusDay(PetGrowth g)
+        {
+            string today = _toLocal(_time.UtcNow).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            if (g.BonusDay == today) return;
+            g.BonusDay = today;
+            g.BonusHoursToday = 0.0;
+            g.StrokeMinutesToday = 0.0;
+            g.ToyMinutesToday = 0.0;
+        }
+
+        private void Publish(PetData pet, EvolutionStage before, EvolutionChange change)
+        {
+            switch (change)
+            {
+                case EvolutionChange.Evolved:
+                    _bus.Publish(new PetEvolved(pet, before, pet.Growth.Stage, pet.Growth.Form));
+                    break;
+                case EvolutionChange.Ready:
+                    EvolutionStage? next = EvolutionRules.NextStage(pet.Growth.Stage);
+                    if (next != null) _bus.Publish(new PetEvolutionReady(pet, next.Value));
+                    break;
+                case EvolutionChange.UltimateStar:
+                    _bus.Publish(new PetUltimateStar(pet, pet.Growth.UltimateStars));
+                    break;
+                case EvolutionChange.DnaDrifted:
+                    _bus.Publish(new PetDnaChanged(pet));
+                    break;
+            }
+        }
 
         /// <summary>Hình dáng hiện tại (trọng số blendshape tiến hóa).</summary>
         public GrowthLook Look => _pets.HasPet ? EvolutionRules.Look(_pets.Current, _time.UtcNow, _cfg.Evolution) : new GrowthLook();
@@ -168,7 +382,9 @@ namespace PawAI.Pet
             bool was = IsLearned(skill);
             if (!was) g.SkillProgress[skill]++;
             RecountSkills(g);
-            return !was && IsLearned(skill);
+            bool learned = !was && IsLearned(skill);
+            if (learned) AddGrowth(GrowthSource.Learn);   // thuộc chiêu mới: +45 phút lớn
+            return learned;
         }
 
         /// <summary>CHỈ cho công cụ test: thuộc ngay chiêu chưa thuộc đầu tiên.</summary>
@@ -236,11 +452,7 @@ namespace PawAI.Pet
         void IPetStepper.Step(PetData pet, double hours, DateTime endUtc)
         {
             EvolutionStage before = pet.Growth.Stage;
-            EvolutionChange change = EvolutionRules.Step(pet, hours, endUtc, _cfg);
-            if (change == EvolutionChange.Evolved)
-                _bus.Publish(new PetEvolved(pet, before, pet.Growth.Stage, pet.Growth.Form));
-            else if (change == EvolutionChange.DnaDrifted)
-                _bus.Publish(new PetDnaChanged(pet));
+            Publish(pet, before, EvolutionRules.Step(pet, hours, endUtc, _cfg));
         }
     }
 }

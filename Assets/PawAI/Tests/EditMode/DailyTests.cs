@@ -86,7 +86,24 @@ namespace PawAI.Tests
             NextDay();
             Assert.AreEqual(8, _daily.Streak);
             Assert.AreEqual(1, _daily.GiftDay, "hết 7 ngày quay lại quà ngày 1");
-            Assert.AreEqual(20 + 25 + 25 + 30 + 35 + 40 + 50 + 80, _wallet.Coins, "ngày chuỗi về 1 (sau khi bỏ ngày) chưa bấm nhận");
+            Assert.AreEqual(20 + 25 + 25 + 30 + 35 + 40 + 50 + 150, _wallet.Coins, "ngày chuỗi về 1 (sau khi bỏ ngày) chưa bấm nhận");
+        }
+
+        [Test]
+        public void Streak_MissedDays_StepBackOneTierEach_NotReset()
+        {
+            Assert.AreEqual(1, DailyService.NextStreak(0, null, "2026-12-10", 1));
+            Assert.AreEqual(5, DailyService.NextStreak(5, "2026-12-10", "2026-12-10", 1), "cùng ngày");
+            Assert.AreEqual(6, DailyService.NextStreak(5, "2026-12-10", "2026-12-11", 1), "ngày liền");
+            Assert.AreEqual(4, DailyService.NextStreak(5, "2026-12-10", "2026-12-12", 1), "bỏ 1 ngày: lùi 1 bậc");
+            Assert.AreEqual(2, DailyService.NextStreak(5, "2026-12-10", "2026-12-14", 1), "bỏ 3 ngày: lùi 3 bậc");
+            Assert.AreEqual(1, DailyService.NextStreak(5, "2026-12-10", "2026-12-30", 1), "không xuống dưới 1");
+            Assert.AreEqual(1, DailyService.NextStreak(5, "2026-12-10", "2026-12-12", 0), "tắt lùi bậc: về 1 như cũ");
+            Assert.AreEqual(1, _daily.Streak);
+            for (int i = 0; i < 4; i++) { NextDay(); Assert.AreEqual(i + 2, _daily.Streak); }
+            Assert.AreEqual(5, _daily.Streak);
+            NextDay(2);
+            Assert.AreEqual(4, _daily.Streak, "bỏ 1 ngày khi đang ngày 5: còn ngày 4");
         }
 
         [Test]

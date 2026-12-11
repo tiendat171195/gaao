@@ -27,6 +27,15 @@ namespace PawAI.Core
         public List<ToyKind> Toys = new List<ToyKind>();
     }
 
+    /// <summary>Tặng đồ (Phase 23: quà mỗi lần bé lớn). Trả false nếu đã có món đó (người tặng đổi sang Coin).</summary>
+    public interface ICosmeticsGrant
+    {
+        bool Grant(AccessoryKind kind);
+        bool Grant(DecorKind kind);
+        int PriceOf(AccessoryKind kind);
+        int PriceOf(DecorKind kind);
+    }
+
     /// <summary>Đổi phụ kiện đang đeo (View gắn / gỡ hình trên đầu thú).</summary>
     public readonly struct AccessoryChanged
     {

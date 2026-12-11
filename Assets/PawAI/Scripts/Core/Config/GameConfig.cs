@@ -141,6 +141,10 @@ namespace PawAI.Core
 
         /// <summary>Giá trị 4 nhu cầu lúc thú mới nở.</summary>
         public float StartValue = 80f;
+
+        /// <summary>Lưới đỡ người mới (Phase 23): bé dưới bấy nhiêu giờ tuổi thì nhu cầu hao chậm còn NewbieDecayFactor (hồi khi ngủ không đổi).</summary>
+        public float NewbieHours = 72f;
+        public float NewbieDecayFactor = 0.75f;
     }
 
     /// <summary>Bệnh / chết / trứng — GDD mục G2 (bỏ bê), G3 (bệnh), G4 (chữa), G5 (chết + trứng).</summary>
@@ -179,6 +183,9 @@ namespace PawAI.Core
         /// <summary>Thú mất bấy nhiêu giờ sau thì trứng mới nở được.</summary>
         public float EggAfterDeathHours = 24f;
 
+        /// <summary>Lưới đỡ (Phase 23): bé mất lúc bạn vắng (tính bù lúc mở lại) thì trứng nở được ngay, không chờ EggAfterDeathHours.</summary>
+        public bool EggReadyOnReturn = true;
+
         /// <summary>Tính bù thời gian vắng mặt theo từng bước bấy nhiêu giờ (đủ mịn để biết đúng lúc nhu cầu tụt).</summary>
         public float SimulationStepHours = 0.25f;
     }
@@ -186,11 +193,53 @@ namespace PawAI.Core
     /// <summary>Tiến hóa — GDD mục G7. Điểm tập (TrainingVector) có 4 hướng: Sức mạnh / Tốc độ / Chăm sóc / Bóng tối.</summary>
     public sealed class EvolutionConfig
     {
-        // ---- giai đoạn theo tuổi (ngày) ----
-        public float ChildAtDays = 3f;
-        public float TeenAtDays = 7f;
-        public float AdultAtDays = 14f;
-        public float UltimateAtDays = 30f;
+        // ---- giai đoạn theo GIỜ LỚN (Phase 23, tính bằng ngày lớn = giờ lớn / 24) ----
+        // Giờ lớn = giờ thật (Khỏe ×1, Mệt ×TiredGrowthFactor, Ốm / Nguy kịch ×0) + giờ thưởng khi chăm / chơi (bảng dưới).
+        // Không chăm thêm gì, bé khỏe suốt: Child D1, Teen D3, Adult D7, Ultimate D15. Chăm hết sức nhanh nhất ~1/3.
+        public float ChildAtDays = 1f;
+        public float TeenAtDays = 3f;
+        public float AdultAtDays = 7f;
+        public float UltimateAtDays = 15f;
+
+        /// <summary>Bé Mệt thì giờ thật chỉ tính bấy nhiêu phần giờ lớn (Ốm / Nguy kịch: 0).</summary>
+        public float TiredGrowthFactor = 0.5f;
+
+        /// <summary>Mỗi ngày (theo giờ trên máy) được cộng tối đa bấy nhiêu giờ thưởng.</summary>
+        public float BonusGrowthCapHours = 8f;
+
+        // ---- giờ thưởng (phút lớn) cho từng việc — PACING_PROPOSAL mục 3 ----
+        public float GrowFeedMinutes = 5f;
+        /// <summary>Ăn quả vườn / món nấu được thêm (cộng với lần cho ăn): quả 5 + 5 = 10 phút, món 5 + 10 = 15 phút.</summary>
+        public float GrowFruitExtraMinutes = 5f;
+        public float GrowDishExtraMinutes = 10f;
+        public float GrowBathMinutes = 15f;
+        public float GrowSleepMinutes = 15f;
+        /// <summary>Vuốt ve: mỗi lần xoa cách lần được thưởng trước ≥ GrowStrokeGapSeconds giây thì +3 phút, tối đa 20 phút / ngày.</summary>
+        public float GrowStrokeMinutes = 3f;
+        public float GrowStrokeGapSeconds = 15f;
+        public float GrowStrokeDailyCapMinutes = 20f;
+        /// <summary>Chơi đồ chơi: mỗi lượt +3 phút, tối đa 20 phút / ngày.</summary>
+        public float GrowToyMinutes = 3f;
+        public float GrowToyDailyCapMinutes = 20f;
+        public float GrowWishMinutes = 20f;
+        public float GrowWalkMinutes = 25f;
+        /// <summary>Thắng 1 trận săn (Thám hiểm); lần đầu qua màn thêm GrowFirstClearExtraMinutes.</summary>
+        public float GrowHuntWinMinutes = 25f;
+        public float GrowFirstClearExtraMinutes = 10f;
+        /// <summary>1 trận ở sân tập / đấu tập với Bot.</summary>
+        public float GrowTrainingMinutes = 20f;
+        /// <summary>Thuộc 1 chiêu / 1 trò mới.</summary>
+        public float GrowLearnMinutes = 45f;
+        public float GrowQuestMinutes = 15f;
+        /// <summary>Xong hướng dẫn người mới (1 lần).</summary>
+        public float GrowTutorialMinutes = 60f;
+
+        /// <summary>Đủ giờ lớn thì bé chờ trong kén sáng tới khi bạn chạm (lễ tiến hóa). false = lớn ngay (như trước Phase 23).</summary>
+        public bool EvolveOnTap = true;
+
+        /// <summary>Sao Ultimate (chỉ là hình, không tăng chỉ số): sau khi lên Ultimate, mỗi bấy nhiêu giờ lớn thêm 1 sao, tối đa UltimateMaxStars.</summary>
+        public float UltimateStarHours = 96f;
+        public int UltimateMaxStars = 5;
 
         // ---- CareScore: trung bình mức chăm sóc của 7 ngày gần nhất (0..100) ----
         public int CareWindowHours = 168;
@@ -277,6 +326,15 @@ namespace PawAI.Core
     public sealed class EconomyConfig
     {
         public int StartCoins = 200;
+
+        /// <summary>Thưởng mỗi lần lớn (Phase 23): Coin khi lên Child / Teen / Adult / Ultimate (quà kèm: xem GrowthService).</summary>
+        public int[] EvolveCoins = { 30, 60, 100, 200 };
+
+        /// <summary>Lên Teen được bấy nhiêu hạt việt quất.</summary>
+        public int TeenBlueberrySeeds = 3;
+
+        /// <summary>Mỗi sao Ultimate mới được bấy nhiêu Coin.</summary>
+        public int UltimateStarCoins = 50;
 
         /// <summary>Ví giữ tối đa bấy nhiêu Coin (chặn tràn số).</summary>
         public int MaxCoins = 999999;

@@ -13,7 +13,7 @@ namespace PawAI.Economy
     /// Đồ chơi (Phase 8.3): mua xong bày trong vườn, chơi cùng bé (luật chơi ở PlayService).
     /// Không đổi chỉ số đấu (PvP công bằng); tác dụng chăm sóc của đồ ở CarePerks (Phase 8.4).
     /// </summary>
-    public sealed class CosmeticsService
+    public sealed class CosmeticsService : ICosmeticsGrant
     {
         /// <summary>Thứ tự bày trong quầy.</summary>
         public static readonly AccessoryKind[] Accessories = { AccessoryKind.Bow, AccessoryKind.Beanie, AccessoryKind.Scarf, AccessoryKind.Crown };
@@ -105,6 +105,27 @@ namespace PawAI.Economy
             _log.Info("[PawAI] Mua trang trí " + kind);
             _bus.Publish(new DecorAdded(kind));
             return CosmeticRefusal.None;
+        }
+
+        /// <summary>Tặng 1 phụ kiện (không trừ Coin, Phase 23). Đã có thì false.</summary>
+        public bool Grant(AccessoryKind kind)
+        {
+            if (kind == AccessoryKind.None || Data == null || Owns(kind)) return false;
+            Data.Accessories.Add(kind);
+            _pets.Save();
+            _log.Info("[PawAI] Được tặng phụ kiện " + kind);
+            return true;
+        }
+
+        /// <summary>Tặng 1 đồ trang trí (không trừ Coin, Phase 23): vườn dựng thêm món đó. Đã có thì false.</summary>
+        public bool Grant(DecorKind kind)
+        {
+            if (kind == DecorKind.None || Data == null || Owns(kind)) return false;
+            Data.Decor.Add(kind);
+            _pets.Save();
+            _log.Info("[PawAI] Được tặng trang trí " + kind);
+            _bus.Publish(new DecorAdded(kind));
+            return true;
         }
 
         /// <summary>Đeo 1 phụ kiện đã có (None = tháo ra). Chưa có thì không đeo được.</summary>

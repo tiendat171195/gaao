@@ -52,9 +52,10 @@ namespace PawAI.Pet
         /// 7 = Phase 7.3 (nhiệm vụ ngày, quà đăng nhập, điểm đào). 8 = Phase 10.2 (vườn rau).
         /// 9 = Phase 12 (tình thân, trò, sổ kỷ niệm, đi dạo). 10 = Phase 13 (mong muốn, nhật ký, món nấu).
         /// 11 = Phase 14 (bộ não riêng của bé: tính nết, thói quen, trí nhớ trận đấu).
+        /// 12 = Phase 23 (giờ lớn: file cũ lấy giờ lớn = số giờ tuổi, giữ giai đoạn đang có; thuốc tặng lần ốm đầu).
         /// File bản cũ vẫn đọc được.
         /// </summary>
-        public const int CurrentVersion = 11;
+        public const int CurrentVersion = 12;
         public int Version = CurrentVersion;
 
         /// <summary>Thú đang sống. null khi thú đã mất và trứng chưa nở.</summary>
@@ -88,6 +89,9 @@ namespace PawAI.Pet
 
         /// <summary>Sổ hoa ép + số lần đi dạo của người chơi (Phase 12.4, thú mất vẫn giữ). File cũ chưa có thì tạo khi cần.</summary>
         public WalkData Walk;
+
+        /// <summary>Phase 23: đã nhận thuốc tặng lần bé ốm đầu tiên chưa (1 lần / người chơi, bé mới vẫn không nhận lại).</summary>
+        public bool FreeMedicineGiven;
     }
 
     // ---- Sự kiện (View lắng nghe qua EventBus) ----
@@ -294,6 +298,17 @@ namespace PawAI.Pet
             }
         }
 
+        /// <summary>Lưới đỡ người mới (Phase 23): thuốc đầu tiên miễn phí (1 lần / người chơi) — còn không.</summary>
+        public bool FreeMedicineAvailable => _game != null && !_game.FreeMedicineGiven;
+
+        /// <summary>Đã dùng thuốc tặng (ShopService gọi khi phát thuốc miễn phí).</summary>
+        public void UseFreeMedicine()
+        {
+            if (_game == null || _game.FreeMedicineGiven) return;
+            _game.FreeMedicineGiven = true;
+            Save();
+        }
+
         /// <summary>Mã DNA để khoe (PF-XXXX-XXXX-XXXX).</summary>
         public string DnaCode => HasPet ? DnaCodec.Encode(Current.Dna) : null;
 
@@ -388,7 +403,8 @@ namespace PawAI.Pet
                 double dt = Math.Min(step, left);
                 left -= dt;
                 DateTime end = left > 1e-9 ? now.AddHours(-left) : now;
-                NeedsSimulator.Advance(pet.Needs, dt, pet.IsSleeping, _cfg.Needs, perks);
+                float decay = NeedsSimulator.DecayFactor((end - pet.BornAtUtc).TotalHours - dt * 0.5, _cfg.Needs);   // bé mới nở hao chậm
+                NeedsSimulator.Advance(pet.Needs, dt, pet.IsSleeping, _cfg.Needs, perks, decay);
                 HealthStage before = pet.Health.Stage;
                 HealthChange change = HealthRules.Step(pet.Health, pet.Needs, dt, end, _cfg);
                 if (change == HealthChange.Died)
@@ -427,6 +443,9 @@ namespace PawAI.Pet
             };
             _game.Memorials.Add(memorial);
             _game.Egg = EggFactory.Lay(pet, died, _cfg.Health.EggAfterDeathHours, _rng);
+            // lưới đỡ (Phase 23): bé mất lúc bạn vắng (đang tính bù thời gian) thì trứng nở được ngay khi bạn quay lại
+            if (_cfg.Health.EggReadyOnReturn && (_time.UtcNow - died).TotalMinutes > 1.0 && _game.Egg.ReadyAtUtc > _time.UtcNow)
+                _game.Egg.ReadyAtUtc = _time.UtcNow;
             _game.Pet = null;
             _eggAnnounced = false;
             Save();
@@ -538,13 +557,17 @@ namespace PawAI.Pet
             if (pet.Health.Stage != before) PublishHealth(pet, before, HealthChange.None);
         }
 
-        /// <summary>Cho thú già thêm `days` ngày (thử tiến hóa nhanh). Giai đoạn mới được xét ở lần tính tiếp theo.</summary>
+        /// <summary>
+        /// Cho thú già thêm `days` ngày (thử tiến hóa nhanh): lùi ngày sinh + cộng `days` × 24 giờ lớn. Giai đoạn mới được xét ở
+        /// lần tính tiếp theo (hoặc dùng EvolutionService.AddGrowthHoursForDebug để xét ngay).
+        /// </summary>
         public void AgeForDebug(double days)
         {
             RequirePet();
             Tick();
             if (!HasPet || days <= 0) return;
             Current.BornAtUtc = Current.BornAtUtc.AddDays(-days);
+            if (Current.Growth != null) Current.Growth.GrowthHours += days * 24.0;
             List<MemoryEntry> mem = Current.Bond?.Memories;   // dòng "chào đời" trong sổ kỷ niệm lùi theo ngày sinh
             if (mem != null && mem.Count > 0 && mem[0].Kind == MemoryKind.Hatched) mem[0].AtUtc = Current.BornAtUtc;
         }
@@ -607,9 +630,15 @@ namespace PawAI.Pet
                 FixBond(g.Pet.Bond);
                 if (g.Pet.Brain == null) g.Pet.Brain = BrainRules.NewBrain(g.Pet.Hidden);   // file trước Phase 14: não mới theo tính cách bẩm sinh
                 BrainRules.Fix(g.Pet.Brain);
+                if (g.Version < 12)   // trước Phase 23 chưa có giờ lớn: lấy = số giờ tuổi (mốc mới thấp hơn nên không bé nào bị lùi giai đoạn)
+                {
+                    gr.GrowthHours = Math.Max(gr.GrowthHours, Math.Max(0.0, (now - g.Pet.BornAtUtc).TotalHours));
+                    if (gr.Stage == EvolutionStage.Ultimate && gr.UltimateAtGrowthHours < 0) gr.UltimateAtGrowthHours = gr.GrowthHours;
+                }
             }
             foreach (MemorialEntry m in g.Memorials)
                 if (m != null && m.Memories == null) m.Memories = new List<MemoryEntry>();
+            if (g.Version < 12) g.FreeMedicineGiven = true;   // thuốc tặng lần ốm đầu chỉ dành cho người chơi mới
             g.Version = GameSave.CurrentVersion;
         }
 

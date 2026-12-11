@@ -25,6 +25,7 @@ namespace PawAI.Tests
             _save = new InMemorySaveService(new NewtonsoftSerializer());
             _bus = new EventBus();
             _cfg = GameConfig.CreateDefault();
+            _cfg.Needs.NewbieHours = 0f;   // tốc độ hao chuẩn (lưới đỡ người mới thử riêng)
             _pets = new PetService(_time, new SeededRandom(21), _save, _bus, _cfg);
             _pets.LoadOrCreate("Kem");
             _pets.Current.Dna.Species = (int)Species.Cat;   // Phase 19: biến thể thường (không hệ cố định) — test luật "lớn theo hướng tập"
@@ -39,8 +40,8 @@ namespace PawAI.Tests
                 _pets.Care(t, 100f);
         }
 
-        /// <summary>Sống `days` ngày, được chăm đủ mỗi `everyHours` giờ.</summary>
-        private void LiveCaredFor(double days, double everyHours = 6)
+        /// <summary>Sống `days` ngày, được chăm đủ mỗi `everyHours` giờ. `tap`: bé vào kén thì chạm ngay cho lớn (lễ tiến hóa).</summary>
+        private void LiveCaredFor(double days, double everyHours = 6, bool tap = true)
         {
             double left = days * 24;
             while (left > 1e-9)
@@ -50,6 +51,7 @@ namespace PawAI.Tests
                 FullCare();
                 _time.Advance(TimeSpan.FromHours(step));
                 _pets.Tick();
+                while (tap && _evo.Evolve()) { }
             }
         }
 
@@ -59,22 +61,159 @@ namespace PawAI.Tests
             new TrainingVector { Strength = str, Speed = spd, Care = care, Shadow = shadow };
 
         [Test]
-        public void Stages_FollowAge_Baby3Child7Teen14Adult()
+        public void Stages_FollowGrowthHours_Child1Teen3Adult7()
         {
             var evolved = new List<EvolutionStage>();
             _bus.Subscribe<PetEvolved>(e => evolved.Add(e.To));
             Assert.AreEqual(EvolutionStage.Baby, _evo.Stage);
-            LiveCaredFor(2.9);
+            LiveCaredFor(0.9);
             Assert.AreEqual(EvolutionStage.Baby, _evo.Stage);
+            Assert.AreEqual(0.9 * 24, _evo.GrowthHours, 0.01, "khỏe suốt, không thưởng: giờ lớn = giờ thật");
             LiveCaredFor(0.25);
             Assert.AreEqual(EvolutionStage.Child, _evo.Stage);
-            LiveCaredFor(4);
+            LiveCaredFor(2);
             Assert.AreEqual(EvolutionStage.Teen, _evo.Stage);
             Assert.AreEqual(AdultForm.None, _evo.Form, "chưa tới Adult thì chưa chốt dạng");
-            LiveCaredFor(7);
+            LiveCaredFor(4);
             Assert.AreEqual(EvolutionStage.Adult, _evo.Stage);
             Assert.AreNotEqual(AdultForm.None, _evo.Form);
             CollectionAssert.AreEqual(new[] { EvolutionStage.Child, EvolutionStage.Teen, EvolutionStage.Adult }, evolved);
+        }
+
+        [Test]
+        public void EnoughGrowth_WaitsInCocoon_UntilTapped()
+        {
+            var ready = new List<EvolutionStage>();
+            int evolved = 0;
+            _bus.Subscribe<PetEvolutionReady>(e => ready.Add(e.Next));
+            _bus.Subscribe<PetEvolved>(e => evolved++);
+            LiveCaredFor(1.2, tap: false);
+            Assert.AreEqual(EvolutionStage.Baby, _evo.Stage, "đủ giờ nhưng chưa chạm: bé chờ trong kén");
+            Assert.IsTrue(_evo.IsEvolutionPending);
+            CollectionAssert.AreEqual(new[] { EvolutionStage.Child }, ready, "báo đúng 1 lần");
+            LiveCaredFor(3, tap: false);
+            Assert.AreEqual(EvolutionStage.Baby, _evo.Stage, "vắng lâu vẫn chờ, không tự lớn");
+            Assert.AreEqual(1, ready.Count);
+            Assert.AreEqual(0, evolved);
+            Assert.IsTrue(_evo.Evolve());
+            Assert.AreEqual(EvolutionStage.Child, _evo.Stage);
+            Assert.IsTrue(_evo.IsEvolutionPending, "giờ lớn đã đủ cho Teen: kén lại hiện ngay");
+            Assert.IsTrue(_evo.Evolve());
+            Assert.AreEqual(EvolutionStage.Teen, _evo.Stage);
+            Assert.IsFalse(_evo.IsEvolutionPending);
+            Assert.IsFalse(_evo.Evolve(), "không chờ thì chạm không làm gì");
+            Assert.AreEqual(2, evolved);
+        }
+
+        [Test]
+        public void GrowthHours_FollowHealth_TiredHalf_SickNone()
+        {
+            PetGrowth g = _pets.Current.Growth;
+            EvolutionConfig c = _cfg.Evolution;
+            Assert.AreEqual(1.0, EvolutionRules.GrowthFactor(HealthStage.Healthy, c));
+            Assert.AreEqual(0.5, EvolutionRules.GrowthFactor(HealthStage.Tired, c));
+            Assert.AreEqual(0.0, EvolutionRules.GrowthFactor(HealthStage.Sick, c));
+            Assert.AreEqual(0.0, EvolutionRules.GrowthFactor(HealthStage.Critical, c));
+            PetData pet = _pets.Current;
+            pet.Health.Stage = HealthStage.Tired;
+            double before = g.GrowthHours;
+            EvolutionRules.Step(pet, 2, T0.AddHours(2), _cfg);
+            Assert.AreEqual(before + 1.0, g.GrowthHours, 0.01, "Mệt: 2 giờ thật = 1 giờ lớn");
+            pet.Health.Stage = HealthStage.Sick;
+            before = g.GrowthHours;
+            EvolutionRules.Step(pet, 3, T0.AddHours(5), _cfg);
+            Assert.AreEqual(before, g.GrowthHours, 1e-6, "Ốm: không lớn");
+        }
+
+        [Test]
+        public void Bonus_AddsMinutes_DailyCap8Hours_NewDayResets()
+        {
+            var gained = new List<GrowthGained>();
+            _bus.Subscribe<GrowthGained>(e => gained.Add(e));
+            Assert.AreEqual(5.0, _evo.AddGrowth(GrowthSource.Feed), 1e-9);
+            Assert.AreEqual(25.0, _evo.AddGrowth(GrowthSource.Walk), 1e-9);
+            Assert.AreEqual(30.0 / 60.0, _evo.GrowthHours, 1e-6);
+            Assert.AreEqual(5.0, gained[0].Minutes, 1e-9);
+            double total = 0;
+            for (int i = 0; i < 40; i++) total += _evo.AddGrowth(GrowthSource.Learn);   // 40 × 45 phút > trần
+            Assert.AreEqual(8 * 60 - 30, total, 1e-6, "trần 8 giờ / ngày");
+            Assert.AreEqual(0.0, _evo.BonusHoursLeftToday, 1e-9);
+            Assert.IsTrue(gained[gained.Count - 1].CapReached, "báo đủ trần: hôm nay bé lớn đủ rồi");
+            Assert.AreEqual(0.0, _evo.AddGrowth(GrowthSource.Feed));
+            _time.Advance(TimeSpan.FromDays(1));
+            FullCare();
+            Assert.AreEqual(5.0, _evo.AddGrowth(GrowthSource.Feed), 1e-9, "sang ngày mới: trần mới");
+        }
+
+        [Test]
+        public void Bonus_StrokeNeedsGap_AndStrokeToyHaveOwnCaps()
+        {
+            Assert.AreEqual(3.0, _evo.AddGrowth(GrowthSource.Stroke), 1e-9);
+            Assert.AreEqual(0.0, _evo.AddGrowth(GrowthSource.Stroke), "xoa liền tay: chưa đủ 15 giây");
+            double stroke = 3.0;
+            for (int i = 0; i < 20; i++)
+            {
+                _time.Advance(TimeSpan.FromSeconds(16));
+                stroke += _evo.AddGrowth(GrowthSource.Stroke);
+            }
+            Assert.AreEqual(_cfg.Evolution.GrowStrokeDailyCapMinutes, stroke, 1e-6, "vuốt ve tối đa 20 phút / ngày");
+            double toy = 0;
+            for (int i = 0; i < 20; i++) toy += _evo.AddGrowth(GrowthSource.Toy);
+            Assert.AreEqual(_cfg.Evolution.GrowToyDailyCapMinutes, toy, 1e-6, "đồ chơi tối đa 20 phút / ngày");
+            Assert.AreEqual(20.0, _evo.AddGrowth(GrowthSource.Wish), 1e-9, "việc khác vẫn được");
+        }
+
+        [Test]
+        public void Bonus_NoneWhileSick()
+        {
+            _pets.SetNeglectForDebug(80);
+            Assert.AreEqual(0.0, _evo.AddGrowth(GrowthSource.Walk));
+            Assert.AreEqual(0.0, _evo.GrowthHours, 1e-6);
+        }
+
+        [Test]
+        public void Bonus_CanTriggerCocoon_AndBestCaseIsAboutThreeQuartersOfBaseDays()
+        {
+            int ready = 0;
+            _bus.Subscribe<PetEvolutionReady>(e => ready++);
+            _pets.Current.Growth.GrowthHours = 23.9;
+            _evo.AddGrowth(GrowthSource.Bath);
+            Assert.AreEqual(1, ready, "giờ thưởng đủ mốc: vào kén ngay");
+            // chạm trần mỗi ngày: 24 + 8 = 32 giờ lớn / ngày => Ultimate (360) sau ~11,25 ngày thay vì 15
+            Assert.AreEqual(11.25, _cfg.Evolution.UltimateAtDays * 24 / (24 + _cfg.Evolution.BonusGrowthCapHours), 1e-9);
+        }
+
+        [Test]
+        public void ProgressAndHoursToNext()
+        {
+            PetGrowth g = _pets.Current.Growth;
+            g.GrowthHours = 12;
+            Assert.AreEqual(12.0, _evo.HoursToNext, 1e-9);
+            Assert.AreEqual(0.5f, _evo.ProgressToNext, 1e-5f);
+            g.Stage = EvolutionStage.Child;
+            g.GrowthHours = 48;
+            Assert.AreEqual(24.0, _evo.HoursToNext, 1e-9, "Teen ở 72 giờ lớn");
+            Assert.AreEqual(0.5f, _evo.ProgressToNext, 1e-5f);
+            Assert.AreEqual(EvolutionStage.Teen, _evo.NextStage);
+        }
+
+        [Test]
+        public void UltimateStars_Every96GrowthHours_Max5()
+        {
+            int stars = 0;
+            _bus.Subscribe<PetUltimateStar>(e => stars = e.Stars);
+            PetGrowth g = _pets.Current.Growth;
+            g.Stage = EvolutionStage.Ultimate;
+            g.Form = AdultForm.Fire;
+            g.GrowthHours = 400;
+            g.UltimateAtGrowthHours = 400;
+            _evo.AddGrowthHoursForDebug(95);
+            Assert.AreEqual(0, _evo.UltimateStars);
+            _evo.AddGrowthHoursForDebug(2);
+            Assert.AreEqual(1, _evo.UltimateStars);
+            Assert.AreEqual(1, stars);
+            _evo.AddGrowthHoursForDebug(96 * 10);
+            Assert.AreEqual(5, _evo.UltimateStars, "tối đa 5 sao");
         }
 
         [Test]
@@ -138,12 +277,12 @@ namespace PawAI.Tests
             GrowthLook baby = _evo.Look;
             Assert.AreEqual(0f, baby.Total);
             pet.Growth.Stage = EvolutionStage.Child;
-            pet.BornAtUtc = T0.AddDays(-5);   // giữa Child (3..7)
+            pet.Growth.GrowthHours = 48;   // giữa Child (1..3 ngày lớn)
             GrowthLook child = _evo.Look;
             Assert.AreEqual(_cfg.Evolution.ChildGrowth * 0.5f, child.Total, 0.01f);
             Assert.AreEqual(child.Fire, child.Water, 1e-4f, "Child lớn đều, chưa nghiêng");
             pet.Growth.Stage = EvolutionStage.Teen;
-            pet.BornAtUtc = T0.AddDays(-13.9);
+            pet.Growth.GrowthHours = 6.95 * 24;
             GrowthLook teen = _evo.Look;
             Assert.Greater(teen.Fire, 0.6f, "cuối Teen gần như đã thành dạng đang nghiêng");
             Assert.Less(teen.Water, 0.02f);
@@ -191,7 +330,7 @@ namespace PawAI.Tests
         [Test]
         public void Ultimate_NeedsCareSkillsAndHealth()
         {
-            LiveCaredFor(30.2, 3);
+            LiveCaredFor(15.2, 3);
             Assert.AreEqual(EvolutionStage.Adult, _evo.Stage, "chưa thuộc chiêu nào => chưa Ultimate");
             Assert.Greater(_evo.CareScore, _cfg.Evolution.UltimateMinCareScore);
             for (int i = 0; i < 4; i++) _evo.LearnSkill();
@@ -204,7 +343,7 @@ namespace PawAI.Tests
         [Test]
         public void Ultimate_BlockedByRecentSickness()
         {
-            LiveCaredFor(29, 3);
+            LiveCaredFor(14, 3);
             for (int i = 0; i < 4; i++) _evo.LearnSkill();
             _pets.Current.Growth.LastIllUtc = _time.UtcNow;   // vừa khỏi bệnh
             LiveCaredFor(1.5, 3);
@@ -220,7 +359,7 @@ namespace PawAI.Tests
             pet.Growth.Training = V(200, 0, 0, 0);   // nghiêng Lửa (màu đích 3)
             int drifted = 0;
             _bus.Subscribe<PetDnaChanged>(e => drifted++);
-            LiveCaredFor(6.5);
+            LiveCaredFor(2.5);
             Assert.AreEqual(40, pet.Dna.FurHue, "Baby / Child chưa trượt DNA");
             LiveCaredFor(4);
             Assert.Greater(drifted, 0);

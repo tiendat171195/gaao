@@ -34,12 +34,13 @@ namespace PawAI.Tests
 
         private BattleSession Training() => new BattleSession(BattleMode.Training, BotLevel.Easy, _pets, _evo, 5);
 
-        /// <summary>Cho bé lớn tới `days` ngày tuổi (mỗi bước mô phỏng lên tối đa 1 giai đoạn: chạy 2 giờ cho chắc).</summary>
+        /// <summary>Cho bé lớn tới `days` ngày lớn (giờ lớn), chạm kén cho lên hết các giai đoạn đã đủ.</summary>
         private void GrowTo(double days)
         {
-            _pets.AgeForDebug(days - _pets.Current.AgeDays(_time.UtcNow));
+            _evo.AddGrowthHoursForDebug(days * 24 - _evo.GrowthHours);
             _time.Advance(TimeSpan.FromHours(2));
             _pets.Tick();
+            while (_evo.Evolve()) { }
             foreach (NeedType t in new[] { NeedType.Satiety, NeedType.Hygiene, NeedType.Energy, NeedType.Mood }) _pets.SetNeedForDebug(t, 100f);
         }
 

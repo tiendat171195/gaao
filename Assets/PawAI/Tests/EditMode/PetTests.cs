@@ -170,6 +170,7 @@ namespace PawAI.Tests
             _save = new InMemorySaveService(new NewtonsoftSerializer());
             _bus = new EventBus();
             _cfg = GameConfig.CreateDefault();
+            _cfg.Needs.NewbieHours = 0f;   // tốc độ hao chuẩn (lưới đỡ người mới thử riêng ở NewbieSafetyTests)
         }
 
         private PetService NewService(ulong seed = 1) => new PetService(_time, new SeededRandom(seed), _save, _bus, _cfg);
