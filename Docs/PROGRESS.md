@@ -621,6 +621,12 @@
 - Tắt thân tự dựng; nạp model Meshy theo giai đoạn + hệ (12 model mỗi loài, Child dùng model Baby), DNA tô màu lông, cỡ đầu, dài chân, độ tròn; dáng mập / săn chắc / cỡ theo cách nuôi. Chi tiết: `Docs/SPECIES_SPEC.md` mục 13.
 - Chờ Dat làm model Mèo trên meshy.ai (Teen, Baby, Adult Fire trước; bỏ model Child), rồi gắn xương trong Blender. Chưa chạy thử trong Unity.
 
+### Phase 23 — Nhịp lớn mấy ngày đầu (nhánh claude/pacing-proposal)
+- Giờ lớn thay ngày tuổi (Child D1 · Teen D3 · Adult D7 · Ultimate D15 khi bé khỏe), chăm tốt nhanh tối đa 1/3 (trần 8 giờ lớn thưởng / ngày), lễ chạm kén, quà mỗi giai đoạn, lưới an toàn người mới, mở đầu bằng trứng nở + hướng dẫn 8 bước, thông báo tuần đầu tối đa 2 / ngày, PvP từ Teen, HUD vòng lớn + chữ "+N phút lớn". Chi tiết: GDD G48, `Docs/PACING_PROPOSAL.md` mục 10.
+- Code: `Pet/Evolution/Evolution.cs` + `EvolutionService.cs` (giờ lớn, thưởng, kén), `Garden/GrowthService.cs` (nối sự kiện → phút lớn + quà), `Garden/TutorialService.cs` (bước Nở trứng, Trồng cây), `Garden/Notifications.cs` (GrowUp, giới hạn tuần đầu), `Garden/View/GrowthViews.cs`, `Pet/View/PetMoodFx.cs` (kén), `Garden/View/LifecycleViews.cs` + `GardenScene.cs` (trứng mở đầu, ô `Prop_Egg`), `Online/Ranking.cs` (PvP từ Teen). Save v12.
+- Test: 698 test logic + 9 test máy chủ qua; compile check Editor / Android + thông báo / Android + AI / iOS + AI / bản phát hành + NetStandard qua, 0 cảnh báo.
+- Chưa chạy thử trong Unity: cảnh trứng nở, kén, thanh vòng lớn, chữ bay. Chưa có model `Prop_Egg` (`Resources/Garden/Props/Prop_Egg`). Chưa làm phụ kiện ngày 7.
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).
@@ -643,6 +649,8 @@
 - Vườn 3D (Phase 21): địa hình + mặt nước (hồ, suối, thác) luôn do code dựng (NavMesh, chỗ bé tắm, chỗ đặt đồ đều tính từ đó). Bạn thay đẹp bằng model ngoài cho **26 ô cảnh vật** (cây, bụi, đá, hoa, rào, nhà) + 4 ảnh texture; không đặt tay món nào trong cảnh. Game xoay ngẫu nhiên mọi món (trừ nhà, rào) nên model phải đẹp mọi phía.
 
 ## Tiếp theo
+
+- **Thử Phase 23 (nhịp lớn, nhánh claude/pacing-proposal):** chơi bằng file lưu mới (hoặc "Thú mới" trong DEV): chạm trứng 3 lần cho nở, làm hết 8 bước hướng dẫn. Chăm bé thì thấy chữ "+N phút lớn" bay lên; chip tên ghi lúc lớn tiếp. DEV ▸ Tiến hóa ▸ **+24 giờ lớn** cho tới khi bé vào kén sáng, chạm bé để xem lễ tiến hóa và thẻ quà. Đấu trường báo "thú phải lên Teen" khi bé còn Baby / Child.
 
 - **Thử Phase 21 (vườn 3D + hồ sâu + tắm thật)** — pull code, mở Unity (lần đầu Unity biên dịch 6 shader vườn mới, hơi lâu), build Dev:
   - Vào vườn: sân sau cao hẳn lên (có dốc), hồ sâu nước trong thấy đáy, suối đổ thác xuống hồ, cây / bụi / hoa / cỏ lay theo gió, đồi núi xa + mây. Xoay / zoom camera xem độ cao. Chạm đất cho bé chạy lên / xuống dốc: chân bé phải bám mặt đất, không lơ lửng, không chìm.

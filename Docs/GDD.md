@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G47)
+## 2. Số liệu & giả định (G1–G48)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -70,6 +70,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     - Nhiễu: seed ×(1 ± 0.1) mỗi hướng; tính cách hợp hướng +15% (Fiery → Sức mạnh, Playful → Tốc độ, Calm → Chăm sóc, Moody → Bóng tối, các tính cách khác chia đôi).
     - Cân bằng = hướng cao nhất ≤ 32% tổng. Chăm sóc trội mà CareScore < 70 thì theo hướng mạnh thứ 2.
     - DNA trượt (từ Teen, mỗi ngày): màu lông +3 nấc về màu của dạng, độ đậm / sáng / bụng / chân ±1, luân phiên 1 trong 3 gene tỉ lệ ±1. Không đổi kiểu tai / đuôi / sừng.
+  - **Phase 23 (G48):** giai đoạn không còn tính theo ngày tuổi mà theo **giờ lớn** (Child 24 · Teen 72 · Adult 168 · Ultimate 360 giờ lớn). Điều kiện Ultimate ở trên giữ nguyên.
 - **G8 · Chỉ số:**
   - Baby: HP 100 / ATK 10 / DEF 10 / SPD 10 / Crit 5%.
   - Hệ số theo giai đoạn: ×1 / 1.5 / 2.2 / 3.2 / 4.2.
@@ -830,6 +831,19 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Tắm thật theo loài** (`BathRules`, C# thuần): bé lội xuống theo bãi cát, thân chìm theo độ sâu thật của hồ, rồi tắm theo kiểu loài — mèo / cáo / thỏ nhúng chân rụt rè rồi lên ("Ư... nước lạnh quá, chỉ nhúng chân thôi!"); gà / chim sẻ / đại bàng đứng chỗ nông xòe cánh té nước; chó / gấu lội ngập bụng nhảy té nước; hổ / rắn / rùa bơi 1 vòng chỗ sâu, chỉ ló đầu, chân quạt nước, đuôi duỗi làm bánh lái; rồng lội sâu ngâm mình rồi phun nước lên trời. Sau đó lội lên, lắc mình văng nước, đứng chải lông trên bờ. 1 lần tắm **9 giây** (trước 2,6 giây).
   - **Lông ướt:** ướt tới đúng mực nước (lội tới bụng thì chỉ ướt chân + bụng), sẫm màu, bóng nước, lông xẹp, nhỏ giọt; lắc mình bớt 40%, tự khô trong ~70 giây. Bị gọi giữa chừng (chạm bé, bảo bé đi chỗ khác) thì lội nhanh lên bờ. Luật tắm (bé sạch + vui lên bao nhiêu) không đổi; câu "thơm tho" để tới lúc bé lên bờ lắc mình xong.
   - **Đường lui:** thiếu shader vườn hoặc bảng DEV bật "Vườn khối cũ" → vườn phẳng kiểu cũ + tắm tại chỗ như trước.
+
+- **G48 · Nhịp lớn mấy ngày đầu (Phase 23, `Docs/PACING_PROPOSAL.md` mục 10, `EvolutionService` + `Garden/GrowthService` + `EvolutionConfig`).** Bạn chốt: "Child: trong 3 ngày / Teen: từ D3 / Adult: từ D7 / Ultimate: từ D15 ... có thể tăng tốc dựa vào việc chăm sóc, cho ăn, đi đánh quái", rồi "Giữ 1/3, sửa code".
+  - **Giờ lớn:** mỗi giờ thật cộng giờ lớn theo sức khỏe (khỏe ×1, mệt ×0,5, ốm / nguy kịch ×0). Ngưỡng: Child 24 · Teen 72 · Adult 168 · Ultimate 360 giờ lớn (D1 / D3 / D7 / D15 nếu bé khỏe).
+  - **Tăng tốc:** cho ăn, trái cây, món nấu, tắm, ngủ ổ, vuốt ve (cách nhau), đồ chơi, điều ước, đi dạo, thắng săn quái (lần đầu thêm), tập, học chiêu, nhiệm vụ ngày, xong hướng dẫn: mỗi việc cộng vài phút. Tối đa **8 giờ lớn thưởng / ngày** (= nhanh nhất 1/3): Child sớm nhất ~18 giờ, Teen ~2,3 ngày, Adult ~5,3 ngày, Ultimate ~11,3 ngày. Ốm không được thưởng. PvP không cộng.
+  - **Lễ tiến hóa:** đủ giờ lớn thì bé vào **kén sáng** (vòng sáng + đốm bay dưới chân), báo "Kem đủ lớn rồi! Chạm vào bé…"; chạm bé mới lớn (`EvolveOnTap`). Ultimate: 1 sao mỗi 96 giờ lớn, tối đa 5 (chỉ là hình).
+  - **Quà mỗi giai đoạn:** Child 30 Coin · Teen 60 Coin + 3 hạt việt quất · Adult 100 Coin + 1 đồ trang trí theo hệ · Ultimate 200 Coin + vương miện (đã có thì đổi ra Coin). Thẻ mừng báo giai đoạn sau còn bao lâu.
+  - **Lưới an toàn người mới:** 72 giờ đầu nhu cầu hao ×0,75; thuốc đầu tiên miễn phí; bé mất khi vắng nhà thì trứng nở ngay khi quay lại; chuỗi điểm danh lỡ ngày chỉ lùi 1 bậc mỗi ngày (không về 0); ngày 7 chuỗi = 150 Coin.
+  - **Mở đầu bằng trứng nở:** người chơi mới vào game thấy quả trứng trên ổ, chạm 3 lần cho trứng nở (ô model `Prop_Egg`, chưa có thì trứng dựng bằng code). Hướng dẫn còn 8 bước: Nở trứng → Chào → Đặt tên → Đi lại → Vuốt ve → Cho ăn → Tắm → Trồng cây → Xong (+Coin và 1 giờ lớn).
+  - **HUD:** chip tên bé ghi "Teen · lớn sau ~2 ngày" (hoặc "chạm bé để lớn!") và thanh vòng lớn mảnh; chữ "+5 phút lớn" bay lên trên đầu bé; chạm trần thưởng thì báo 1 lần / ngày.
+  - **Thông báo tuần đầu:** tối đa 2 / ngày trong 7 ngày đầu, ưu tiên "Kem sắp lớn rồi!" (khi đủ giờ lớn mà chưa chạm kén). Hỏi quyền thông báo 20 giây sau khi xong hướng dẫn (trước 90 giây).
+  - **PvP mở từ Teen** (`RankConfig.PvpMinStage`); trước đó chỉ đấu hình nộm.
+  - **Chưa làm:** phụ kiện riêng ngày 7 điểm danh (cần model).
+  - File lưu phiên bản 12: save cũ đổi tuổi ra giờ lớn, không tặng thuốc miễn phí.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 
