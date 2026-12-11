@@ -287,8 +287,8 @@ Trang chính thức của Tencent: https://huggingface.co/spaces/tencent/Hunyuan
    https://3d.hunyuan.tencent.com (mình chưa kiểm điều khoản và lượt miễn phí của trang này); hoặc gói PRO của Hugging Face (40 phút GPU / ngày).
 
 **Giấy phép (Tencent Hunyuan 3D 2.1 Community License):** không áp dụng ở **EU, Anh, Hàn Quốc**; sản phẩm có **trên 1 triệu người dùng / tháng**
-phải xin giấy phép riêng của Tencent; Tencent không đòi quyền với model bạn tạo ra. **Cần biết app sẽ phát hành ở nước nào:** nếu có EU / Anh / Hàn Quốc
-thì các món đó nên làm bằng Meshy (bảng mục 5 có sẵn credit nếu chuyển).
+phải xin giấy phép riêng của Tencent; Tencent không đòi quyền với model bạn tạo ra. **Dat chốt (11/12/2026): không phát hành ở EU, Anh,
+Hàn Quốc**, nên dùng Hunyuan được. Nếu sau này mở thêm các nước đó thì làm lại các món Hunyuan bằng Meshy (bảng mục 5 có sẵn credit).
 
 Nguồn: mã nguồn trang `gradio_app.py` (https://huggingface.co/spaces/tencent/Hunyuan3D-2.1/blob/main/gradio_app.py), giấy phép
 (https://huggingface.co/tencent/Hunyuan3D-2.1/blob/main/LICENSE), hạn mức GPU (https://huggingface.co/docs/hub/spaces-zerogpu).
