@@ -1,5 +1,7 @@
 # Làm model PawAI bằng tool AI (Gen 2 + vườn)
 
+> **Phase 1 (chỉ Mèo):** danh sách model cần gen theo thứ tự ưu tiên, prompt Gemini, mức Meshy + credit theo tháng: [`Docs/MODEL_GEN_PLAN.md`](MODEL_GEN_PLAN.md).
+
 Cách chia việc:
 - **Bạn:** dùng AI tạo hình (ảnh mẫu → model 3D có màu → gắn xương tự động), rồi gửi file cho tôi.
 - **Tôi:** xử lý kỹ thuật bằng script Blender trong container, để model đúng `Docs/MODEL_SPEC.md`:
