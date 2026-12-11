@@ -1,0 +1,66 @@
+namespace PawAI.Core
+{
+    /// <summary>
+    /// Công tắc tính năng của bản phát hành (C# thuần, test được). Phase 1 (Dat, 11/12/2026): gác lại 5 tính năng vì cần thêm model /
+    /// map — Đi dạo, PvP, Dạy trò, Bếp nhỏ, Quầy hàng + phụ kiện. Code + dữ liệu lưu của chúng vẫn giữ nguyên (service vẫn chạy,
+    /// file save không đổi), chỉ ẩn mọi lối vào: vật trong vườn, nút, thẻ sổ tay, mẹo, nhiệm vụ ngày, mong muốn của bé, chữ hướng dẫn.
+    /// Bật lại 1 tính năng = đổi giá trị mặc định ở <see cref="Reset"/> (hoặc bảng DEV ▸ "Tính năng gác lại", có tác dụng lần mở app sau).
+    /// Các nút DEV mở thẳng các màn này (quầy hàng, đấu trường...) vẫn chạy được để test.
+    /// </summary>
+    public static class Features
+    {
+        /// <summary>Đi dạo (biển gỗ ▸ Đi dạo cùng bé, thẻ Đi dạo trong sổ tay, mong muốn / nhiệm vụ đi dạo).</summary>
+        public static bool Walks;
+
+        /// <summary>PvP (cổng đấu trường sau sân tập, nhiệm vụ đấu PvP). Đấu hình nộm ở sân tập + Thám hiểm không thuộc PvP.</summary>
+        public static bool Pvp;
+
+        /// <summary>Dạy trò (thẻ Trò trong sổ tay, giữ bé + vuốt mũi tên, bé tự làm trò, mong muốn / nhiệm vụ làm trò).</summary>
+        public static bool Tricks;
+
+        /// <summary>Bếp nhỏ (giỏ quả ▸ Nấu món / Hộp món, nồi trên giỏ, món khoái + sổ công thức, mong muốn ăn món nấu).</summary>
+        public static bool Kitchen;
+
+        /// <summary>
+        /// Quầy hàng + phụ kiện (quầy trong vườn, chạm Coin trên HUD = mở quầy, thuốc / bánh / nước / đồ chơi / phụ kiện / trang trí /
+        /// quảng cáo; quà Vương miện lúc lên Ultimate đổi thành Coin). Đồ chơi chỉ bán ở quầy nên ẩn quầy thì chưa có đồ chơi.
+        /// </summary>
+        public static bool Shop;
+
+        /// <summary>
+        /// Mua hạt giống ngay ở vườn rau (luống hết hạt ▸ "Mua hạt giống"). Tách khỏi quầy để vườn rau của Phase 1 vẫn đủ hạt và Coin
+        /// còn chỗ tiêu. Tắt thì hạt chỉ có từ gói khởi đầu, săn quái, quà tình thân, quà lên Teen.
+        /// </summary>
+        public static bool SeedShop;
+
+        static Features() => Reset();
+
+        /// <summary>Về đúng bản Phase 1: 5 tính năng gác lại tắt, mua hạt ở vườn rau bật.</summary>
+        public static void Reset()
+        {
+            Walks = false;
+            Pvp = false;
+            Tricks = false;
+            Kitchen = false;
+            Shop = false;
+            SeedShop = true;
+        }
+
+        /// <summary>Bật hết (bảng DEV / test của các tính năng đã gác).</summary>
+        public static void EnableAll()
+        {
+            Walks = true;
+            Pvp = true;
+            Tricks = true;
+            Kitchen = true;
+            Shop = true;
+            SeedShop = true;
+        }
+
+        /// <summary>Cả 5 tính năng gác lại đều đang tắt (đúng bản Phase 1).</summary>
+        public static bool IsPhase1 => !Walks && !Pvp && !Tricks && !Kitchen && !Shop;
+
+        /// <summary>Số tính năng gác lại đang bật (bảng DEV hiện).</summary>
+        public static int DeferredOn => (Walks ? 1 : 0) + (Pvp ? 1 : 0) + (Tricks ? 1 : 0) + (Kitchen ? 1 : 0) + (Shop ? 1 : 0);
+    }
+}

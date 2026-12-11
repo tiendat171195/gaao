@@ -129,7 +129,11 @@ namespace PawAI.App
             var daily = new DailyService(_pets, time, bus, economy, layout,   // quà ngày + nhiệm vụ + kho báu (Phase 7.3)
                                          starsLeft: () => adventure.TotalStars < adventure.MaxStars, log: log,
                                          hasToys: () => _pets.Cosmetics != null && _pets.Cosmetics.Toys.Count > 0,
-                                         hasFarm: () => true, hasTricks: () => true, hasWalks: () => true, hasWishes: () => true);
+                                         hasFarm: () => true, hasTricks: () => Features.Tricks, hasWalks: () => Features.Walks,
+                                         hasWishes: () => true)
+            {
+                HasPvp = () => Features.Pvp,   // Phase 1: PvP gác lại → không ra nhiệm vụ đấu PvP
+            };
             Services.Register(daily);
             // Phase 23 — nhịp lớn mấy ngày đầu: việc tốt cộng phút lớn (trần 8 giờ / ngày) + quà mỗi lần lớn
             Services.Register(new GrowthService(evo, bus, cfg, economy, farm, cosmetics, log));
@@ -140,9 +144,10 @@ namespace PawAI.App
             Services.Register(weather);
             var wishes = new WishService(_pets, health, time, bus, new SeededRandom(rng.NextUInt()), economy, null, null, log)
             {
-                CanWalk = () => walks.CanStart(0, out _),
+                CanWalk = () => Features.Walks && walks.CanStart(0, out _),   // Phase 1: 3 tính năng dưới đang gác (Features)
+                CanTrick = () => Features.Tricks,
                 TreasureLeft = () => daily.DigsLeft > 0,
-                DishReady = () => kitchen.BoxTotal > 0 || kitchen.CanCookAny,
+                DishReady = () => Features.Kitchen && (kitchen.BoxTotal > 0 || kitchen.CanCookAny),
             };
             Services.Register(wishes);
             Func<string, string> weatherOf = day => DateTime.TryParseExact(day, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
@@ -258,7 +263,7 @@ namespace PawAI.App
             {
                 IsNight = () => dayCycle.IsNight,
                 HasWish = () => wishes.Current != null,   // Phase 13: mẹo bong bóng mong muốn + mẹo nấu món
-                CanCook = () => kitchen.CanCookAny,
+                CanCook = () => Features.Kitchen && kitchen.CanCookAny,
             };
             Services.Register(_tips);
 

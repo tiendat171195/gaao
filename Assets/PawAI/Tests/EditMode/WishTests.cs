@@ -331,6 +331,20 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void Trick_HiddenWhenTricksDeferred()
+        {
+            var tricks = new TrickService(_f.Pets, _f.Health, _f.Time, _f.Bus, new SeededRandom(2), null, utc => utc);
+            tricks.LearnAllForDebug();
+            _wishes.CanTrick = () => Features.Tricks;   // như GameBootstrap; Phase 1 gác dạy trò
+            Features.Reset();
+            for (int i = 0; i < 200; i++) Assert.AreNotEqual(WishKind.Trick, _wishes.WishNowForDebug()?.Kind, "Phase 1: bé không đòi làm trò");
+            _wishes.CanTrick = () => true;
+            var seen = new HashSet<WishKind>();
+            for (int i = 0; i < 200; i++) seen.Add(_wishes.WishNowForDebug().Kind);
+            CollectionAssert.Contains(seen, WishKind.Trick, "bật lại dạy trò thì có");
+        }
+
+        [Test]
         public void WalkAndTreasureAndDish_NeedHooks()
         {
             _wishes.CanWalk = () => true;

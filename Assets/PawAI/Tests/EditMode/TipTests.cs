@@ -15,6 +15,9 @@ namespace PawAI.Tests
         private SettingsService _settings;
         private TipService _tips;
 
+        [TearDown]
+        public void ResetFeatures() => Features.Reset();
+
         [SetUp]
         public void SetUp()
         {
@@ -119,6 +122,7 @@ namespace PawAI.Tests
         [Test]
         public void Discovery_ShopTrainingAdventureArena_ByPlayTime()
         {
+            Features.EnableAll();   // tính năng đã gác ở Phase 1 (bản Phase 1: FeaturesTests)
             foreach (TipId id in new[] { TipId.Move, TipId.Pet, TipId.Lead, TipId.Feed, TipId.Bathe, TipId.Sleep }) _tips.Done(id);
             var shown = new List<TipId>();
             for (int i = 0; i < 1200; i++)
@@ -130,6 +134,29 @@ namespace PawAI.Tests
             // Phase 12: sổ tay của bé sau vườn rau, đi dạo sau quầy hàng (trước mọi mẹo đánh nhau)
             CollectionAssert.AreEqual(new[] { TipId.Camera, TipId.Dig, TipId.Farm, TipId.Book, TipId.Shop, TipId.Walk, TipId.Daily, TipId.Training,
                                               TipId.Adventure, TipId.Arena }, shown);
+        }
+
+        [Test]
+        public void Discovery_Phase1_NoShopWalkArena()
+        {
+            Features.Reset();   // bản Phase 1
+            foreach (TipId id in new[] { TipId.Move, TipId.Pet, TipId.Lead, TipId.Feed, TipId.Bathe, TipId.Sleep }) _tips.Done(id);
+            var shown = new List<TipId>();
+            for (int i = 0; i < 1200; i++)
+            {
+                TipId? t = _tips.Update(0.5f);
+                if (t.HasValue) shown.Add(t.Value);
+            }
+            CollectionAssert.AreEqual(new[] { TipId.Camera, TipId.Dig, TipId.Farm, TipId.Book, TipId.Daily, TipId.Training, TipId.Adventure }, shown);
+            foreach (TipId id in new[] { TipId.Sick, TipId.Daily, TipId.Adventure, TipId.Book, TipId.Wish })
+            {
+                string text = TipService.Text(id);
+                StringAssert.DoesNotContain("quầy hàng", text, id.ToString());
+                StringAssert.DoesNotContain("đấu trường", text, id.ToString());
+                StringAssert.DoesNotContain("đi dạo", text, id.ToString());
+                StringAssert.DoesNotContain("dạy bé", text, id.ToString());
+                StringAssert.DoesNotContain("đồ chơi", text, id.ToString());
+            }
         }
 
         [Test]

@@ -185,10 +185,10 @@ namespace PawAI.Garden.View
                 _farm.OpenSeedShop = () => SeedShopTapped?.Invoke();
             }
             _bond = s.TryGet(out BondService bond) ? bond : null;   // tình thân + trò (Phase 12)
-            _tricks = s.TryGet(out TrickService tricks) ? tricks : null;
+            _tricks = Features.Tricks && s.TryGet(out TrickService tricks) ? tricks : null;   // Phase 1 gác dạy trò: bé không tự làm trò
             if (_farm != null)   // bếp nhỏ cạnh giỏ quả (Phase 13.4): nấu 2 quả thành 1 món
             {
-                _farm.Kitchen = s.TryGet(out KitchenService kitchen) ? kitchen : null;
+                _farm.Kitchen = Features.Kitchen && s.TryGet(out KitchenService kitchen) ? kitchen : null;   // Phase 1 gác bếp: không nồi, không nấu
                 if (_bond != null) _farm.FavoriteDish = () => _bond.DishKnown ? _bond.FavoriteDish : (DishKind?)null;
             }
             if (_bond != null)   // sổ tay của bé: gốc cây cạnh ổ ngủ, có collider nên dựng trước khi nướng NavMesh
@@ -254,7 +254,7 @@ namespace PawAI.Garden.View
             _router.DecorTapped = k => _decor.Tap(k);
             if (_farm != null) _router.FarmTapped = i => _farm.Tap(i);
             _router.Tips = s.TryGet(out TipService tips) ? tips : null;
-            _router.Tricks = s.TryGet(out TrickService trickSvc) ? trickSvc : null;   // chạm giữ bé + vuốt mũi tên = bảo bé làm trò (Phase 15.2)
+            _router.Tricks = Features.Tricks && s.TryGet(out TrickService trickSvc) ? trickSvc : null;   // chạm giữ bé + vuốt mũi tên = bảo bé làm trò (Phase 15.2)
             _router.TrickCommanded = k => TrickCommanded?.Invoke(k);
             _router.CommandSay = text => _life?.Talk?.Say(text, 2.6f);
 

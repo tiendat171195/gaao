@@ -387,7 +387,14 @@ namespace PawAI.Garden.View
         {
             if (_farm.SeedTotal <= 0)
             {
-                GardenUi.ShowChoice("Hết hạt giống", "Mua hạt ở quầy hàng (trước bên phải), hoặc đi săn quái rừng để nhặt hạt.",
+                // Phase 1 gác quầy hàng: hạt mua ngay ở vườn rau (Features.SeedShop); tắt cả 2 thì chỉ còn nhặt hạt khi săn quái
+                if (!Features.Shop && !Features.SeedShop)
+                {
+                    GardenUi.ShowChoice("Hết hạt giống", "Đi săn quái rừng để nhặt hạt, hoặc chờ quà của bé.", new[] { "Được rồi" }, null);
+                    return;
+                }
+                GardenUi.ShowChoice("Hết hạt giống", (Features.Shop ? "Mua hạt ở quầy hàng (trước bên phải)" : "Mua hạt ngay ở đây") +
+                                                     ", hoặc đi săn quái rừng để nhặt hạt.",
                                     new[] { "Mua hạt giống", "Thôi" }, i => { if (i == 0) OpenSeedShop?.Invoke(); });
                 return;
             }
@@ -403,8 +410,12 @@ namespace PawAI.Garden.View
                 enabled.Add(n > 0);
                 kinds.Add(k);
             }
-            labels.Add("Mua thêm hạt giống...");
-            enabled.Add(true);
+            bool canBuy = Features.Shop || Features.SeedShop;
+            if (canBuy)
+            {
+                labels.Add("Mua thêm hạt giống...");
+                enabled.Add(true);
+            }
             labels.Add("Thôi");
             enabled.Add(true);
             GardenUi.ShowChoice("Luống " + (plot + 1) + " đang trống",
@@ -412,7 +423,7 @@ namespace PawAI.Garden.View
                                 labels.ToArray(), i =>
                                 {
                                     if (i < kinds.Count) Plant(plot, kinds[i]);
-                                    else if (i == kinds.Count) OpenSeedShop?.Invoke();
+                                    else if (canBuy && i == kinds.Count) OpenSeedShop?.Invoke();
                                 }, enabled.ToArray());
         }
 

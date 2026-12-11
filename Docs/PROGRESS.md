@@ -627,6 +627,14 @@
 - Test: 698 test logic + 9 test máy chủ qua; compile check Editor / Android + thông báo / Android + AI / iOS + AI / bản phát hành + NetStandard qua, 0 cảnh báo.
 - Chưa chạy thử trong Unity: cảnh trứng nở, kén, thanh vòng lớn, chữ bay. Chưa có model `Prop_Egg` (`Resources/Garden/Props/Prop_Egg`). Chưa làm phụ kiện ngày 7.
 
+### Phase 1 phát hành — gác 5 tính năng (nhánh claude/phase1-hide-features, off claude/pacing-proposal)
+- Dat (11/12/2026): "Đi dạo và pvp để sau vì phải làm model và map đi dạo, dạy trò, bếp cũng để sau. Shop đồ và phụ kiện để sau luôn" · "Ẩn 5 phần trong code".
+- Công tắc chung `Core/Config/Features.cs` (C# thuần): `Walks`, `Pvp`, `Tricks`, `Kitchen`, `Shop` mặc định **tắt**; `SeedShop` (mua hạt ngay ở vườn rau) **bật**. Code + service + file save giữ nguyên, chỉ ẩn lối vào. Bật lại: sửa `Features.Reset()`, hoặc bảng DEV ▸ Vườn 3D ▸ **Tính năng gác lại** (lưu PlayerPrefs, áp dụng lần mở app sau; bản phát hành không đọc). Các nút DEV mở thẳng quầy hàng / đấu trường / đi dạo vẫn chạy để test.
+- Đã ẩn: quầy hàng trong vườn + chạm Coin trên HUD (giờ mở mua hạt, hoặc báo số Coin), cổng đấu trường (hòm thư vẫn ở sân tập), biển gỗ đi thẳng vào Săn quái, thẻ **Trò** + **Đi dạo** trong sổ tay, mục đồ chơi khoái (khi chưa có đồ chơi), món khoái + sổ công thức, nồi nấu cạnh giỏ quả, bé tự làm trò + lệnh vuốt làm trò, mẹo Quầy hàng / Đi dạo / Đấu trường, nhiệm vụ ngày PvP / làm trò / đi dạo, mong muốn đi dạo / làm trò / ăn món nấu, chữ nhắc tới các tính năng này (mẹo, sổ tay, hướng dẫn, quà tình thân).
+- Ảnh hưởng lên vòng chơi Phase 1: đồ chơi chỉ bán ở quầy nên chưa có đồ chơi (việc chơi, mong muốn đồ chơi không xuất hiện); thuốc chỉ bán ở quầy, bé ốm vẫn khỏi nhờ chăm kỹ (cháo, đắp chăn, lau người); quà Vương miện lúc lên Ultimate đổi thành Coin bằng giá; Coin vẫn tiêu được vào hạt giống ở vườn rau. Đấu hình nộm, Thám hiểm, vườn rau, chăm hằng ngày không đổi.
+- Test: 705 test logic (thêm 7: `FeaturesTests` ×2, nhiệm vụ ngày, mong muốn làm trò, quà tình thân, quà Ultimate, mẹo Phase 1; 3 test cũ bật lại đủ tính năng) + 9 test máy chủ qua; compile check thường / RELEASE_CHECK / Android / iOS + NetStandard qua.
+- Chưa chạy thử trong Unity thật.
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).

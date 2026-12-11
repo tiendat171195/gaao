@@ -107,6 +107,25 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void Phase1_NoPvpTrickOrWalkQuests()
+        {
+            Features.Reset();   // bản Phase 1: PvP, dạy trò, đi dạo đang gác
+            var phase1 = new DailyService(_pets, _time, _bus, _wallet, _layout, toLocal: utc => utc,
+                                          hasTricks: () => Features.Tricks, hasWalks: () => Features.Walks) { HasPvp = () => Features.Pvp };
+            var hidden = new[] { QuestKind.PlayPvp, QuestKind.Trick, QuestKind.Walk };
+            for (int d = 0; d < 60; d++)
+            {
+                NextDay();
+                foreach (QuestState q in phase1.Quests)
+                {
+                    CollectionAssert.DoesNotContain(hidden, q.Kind, "ngày " + d + ": không ra nhiệm vụ của tính năng đã gác");
+                    StringAssert.DoesNotContain("PvP", DailyService.QuestText(q));
+                }
+            }
+            phase1.Dispose();
+        }
+
+        [Test]
         public void Quests_ThreePerDay_CareBattleAndMore_StableWithinDay()
         {
             IReadOnlyList<QuestState> q = _daily.Quests;

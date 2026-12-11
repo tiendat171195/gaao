@@ -338,7 +338,7 @@ namespace PawAI.Garden
                 default:
                     return Info(TutorialStep.Finish, "Bạn giỏi quá!", "Bạn đã biết cách chăm " + pet + " rồi. " +
                                 (reward > 0 ? "Đây là quà chào mừng: +" + reward + " Coin và 1 giờ lớn cho bé. " : "") +
-                                "Mỗi lần chăm, chơi, đi dạo, bé lại lớn nhanh hơn một chút. Chăm bé thật tốt nhé!",
+                                (Features.Walks ? "Mỗi lần chăm, chơi, đi dạo, " : "Mỗi lần chăm, chơi, ") + "bé lại lớn nhanh hơn một chút. Chăm bé thật tốt nhé!",
                                 TutorialTarget.None, reward > 0 ? "Nhận quà" : "Xong");
             }
         }
