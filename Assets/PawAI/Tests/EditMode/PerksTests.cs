@@ -82,7 +82,7 @@ namespace PawAI.Tests
         [Test]
         public void Notifications_PredictWithSamePerks()
         {
-            var cfg = GameConfig.CreateDefault();
+            var cfg = AwayRules.Classic(GameConfig.CreateDefault());
             var raw = new NotificationConfig { QuietStartHour = 0, QuietEndHour = 0, MergeWithinMinutes = 0, MaxNotifications = 50, MinDelayMinutes = 0 };
             DateTime t0 = GardenFixture.T0;
             PetData Pet() => new PetData { Name = "Kem", Needs = PetNeeds.Filled(81f), Health = new PetHealth() };

@@ -318,7 +318,8 @@ namespace PawAI.Garden
                     return Try(step, "Quầy hàng", "Chạm vào quầy hàng để xem: bánh, thuốc, đồ chơi, phụ kiện cho bé và đồ trang trí vườn.",
                                TutorialTarget.Shop, TutorialGesture.Tap, TutorialSignal.ShopOpened);
                 case TutorialStep.Mail:
-                    return Try(step, "Hòm thư", "Quà mỗi ngày, 3 nhiệm vụ và cài đặt nằm trong hòm thư. Chấm đỏ là có quà chờ bạn.",
+                    return Try(step, "Hòm thư", (Features.Quests ? "Quà mỗi ngày, 3 nhiệm vụ và cài đặt nằm trong hòm thư." : "Quà mỗi ngày và cài đặt nằm trong hòm thư.") +
+                               " Chấm đỏ là có quà chờ bạn.",
                                TutorialTarget.HudMail, TutorialGesture.Tap, TutorialSignal.MailOpened);
                 case TutorialStep.Book:
                     return Try(step, "Sổ tay của " + pet, "Chạm tên bé để mở sổ tay: tình thân, món khoái, dạy bé làm trò, nhật ký và kỷ niệm.",

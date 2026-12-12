@@ -336,7 +336,7 @@ namespace PawAI.Pet
                 PetData pet = Current;
                 double hoursAway = Math.Max(0.0, (_time.UtcNow - pet.LastSimulatedUtc).TotalHours);
                 LastAwayHours = hoursAway;
-                Tick();
+                TickAway();
                 _log.Info("[PawAI] Nạp thú '" + pet.Name + "', vắng " + hoursAway.ToString("0.0") + " giờ");
                 if (HasPet) _bus.Publish(new PetLoaded(Current, hoursAway));
                 return;
@@ -393,8 +393,25 @@ namespace PawAI.Pet
             }
         }
 
+        /// <summary>
+        /// Quay lại app (mở lại / hết ẩn): tính bù khoảng vắng theo nếp riêng của bé lúc không có bạn, phần lớn là ngủ: năng lượng hồi,
+        /// các nhu cầu khác hao chậm (<see cref="NeedsConfig.AwayDecayFactor"/>), đồng hồ bỏ bê chậm (<see cref="HealthConfig.AwayNeglectFactor"/>).
+        /// Trạng thái ngủ / thức thật của bé không đổi: mở app thấy bé khỏe khoắn.
+        /// </summary>
+        public void TickAway()
+        {
+            _away = true;
+            try { Tick(); }
+            finally { _away = false; }
+        }
+
+        private bool _away;
+
         private void Simulate(PetData pet, double hours, DateTime now)
         {
+            bool away = _away;
+            float awayDecay = away ? Math.Max(0f, _cfg.Needs.AwayDecayFactor) : 1f;
+            double neglect = away ? Math.Max(0.0, _cfg.Health.AwayNeglectFactor) : 1.0;
             double step = Math.Max(0.001, _cfg.Health.SimulationStepHours);
             double left = hours;
             CarePerks perks = Perks;   // đồ trang trí + phụ kiện: hao chậm hơn (Phase 8.4)
@@ -403,10 +420,10 @@ namespace PawAI.Pet
                 double dt = Math.Min(step, left);
                 left -= dt;
                 DateTime end = left > 1e-9 ? now.AddHours(-left) : now;
-                float decay = NeedsSimulator.DecayFactor((end - pet.BornAtUtc).TotalHours - dt * 0.5, _cfg.Needs);   // bé mới nở hao chậm
-                NeedsSimulator.Advance(pet.Needs, dt, pet.IsSleeping, _cfg.Needs, perks, decay);
+                float decay = NeedsSimulator.DecayFactor((end - pet.BornAtUtc).TotalHours - dt * 0.5, _cfg.Needs) * awayDecay;   // bé mới nở / bạn vắng: hao chậm
+                NeedsSimulator.Advance(pet.Needs, dt, pet.IsSleeping || (away && _cfg.Needs.AwaySleeps), _cfg.Needs, perks, decay);
                 HealthStage before = pet.Health.Stage;
-                HealthChange change = HealthRules.Step(pet.Health, pet.Needs, dt, end, _cfg);
+                HealthChange change = HealthRules.Step(pet.Health, pet.Needs, dt, end, _cfg, neglect);
                 if (change == HealthChange.Died)
                 {
                     pet.LastSimulatedUtc = end;

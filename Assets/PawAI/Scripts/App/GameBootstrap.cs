@@ -352,7 +352,7 @@ namespace PawAI.App
             if (_tips != null && SceneFlow.Garden != null && !SceneFlow.InFight && !GardenUi.IsOpen && (_tutorial == null || !_tutorial.Active))
             {
                 TipId? tip = _tips.Update(Time.unscaledDeltaTime);
-                if (tip.HasValue) GardenUi.Tip(TipService.Text(tip.Value));
+                if (tip.HasValue) GardenUi.Tip(_tips.TextNow(tip.Value), _tips.Seconds(tip.Value));
             }
             _tickTimer += Time.unscaledDeltaTime;
             if (_tickTimer < 1f) return;
@@ -374,7 +374,7 @@ namespace PawAI.App
             }
             else
             {
-                _pets.Tick();   // quay lại app: tính bù thời gian vắng mặt
+                _pets.TickAway();   // quay lại app: tính bù thời gian vắng mặt (lúc vắng bé ngủ phần lớn)
                 _brain?.BeginVisit();
                 _instinct?.BeginVisit();   // bạn quay lại: bé ra đón
                 _online?.OnResume();   // đồng bộ giờ lại / nối lại máy chủ

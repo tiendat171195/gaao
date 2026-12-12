@@ -218,8 +218,10 @@ namespace PawAI.Tests
             PetService again = NewService();
             again.LoadOrCreate("Kem");
             Assert.AreEqual(10.0, away, 0.001);
-            float expected = _cfg.Needs.StartValue - 10 * _cfg.Needs.SatietyDecayPerHour;
+            // vắng: bé ngủ phần lớn (Dat 12/12/2026): no bụng hao chậm, năng lượng hồi
+            float expected = _cfg.Needs.StartValue - 10 * _cfg.Needs.SatietyDecayPerHour * _cfg.Needs.AwayDecayFactor;
             Assert.AreEqual(expected, again.Current.Needs.Satiety, 0.01f);
+            Assert.Greater(again.Current.Needs.Energy, _cfg.Needs.StartValue, "vắng về: bé ngủ, năng lượng hồi");
         }
 
         [Test]

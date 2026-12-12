@@ -104,7 +104,8 @@ namespace PawAI.Pet
         /// <summary>
         /// Áp 1 bước thời gian `hours` kết thúc lúc `endUtc` (nhu cầu đã được tính xong cho bước này).
         /// </summary>
-        public static HealthChange Step(PetHealth h, PetNeeds needs, double hours, DateTime endUtc, GameConfig cfg)
+        /// <param name="neglectFactor">Nhân giờ bỏ bê (bạn vắng, bé ngủ phần lớn: <see cref="HealthConfig.AwayNeglectFactor"/>).</param>
+        public static HealthChange Step(PetHealth h, PetNeeds needs, double hours, DateTime endUtc, GameConfig cfg, double neglectFactor = 1.0)
         {
             if (h == null) throw new ArgumentNullException(nameof(h));
             HealthConfig c = cfg.Health;
@@ -115,7 +116,7 @@ namespace PawAI.Pet
             if (!IsIll(h.Stage))
             {
                 HealthStage before = h.Stage;
-                h.NeglectHours = fullyCared ? 0 : h.NeglectHours + hours;
+                h.NeglectHours = fullyCared ? 0 : h.NeglectHours + hours * neglectFactor;
                 h.Stage = h.NeglectHours >= c.SickAfterHours ? HealthStage.Sick
                         : h.NeglectHours >= c.TiredAfterHours ? HealthStage.Tired
                         : HealthStage.Healthy;
@@ -151,7 +152,7 @@ namespace PawAI.Pet
             }
 
             // ốm mà chưa chữa: chỉ nặng thêm khi tiếp tục bị bỏ bê (chăm đủ thì dừng lại, nhưng không tự khỏi)
-            if (!fullyCared) h.NeglectHours += hours;
+            if (!fullyCared) h.NeglectHours += hours * neglectFactor;
             if (h.NeglectHours >= c.DeathAfterHours)
             {
                 h.Stage = HealthStage.Dead;

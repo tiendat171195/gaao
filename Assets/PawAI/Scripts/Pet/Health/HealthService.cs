@@ -33,6 +33,15 @@ namespace PawAI.Pet
         /// <summary>Số việc chăm kỹ đã làm trong lượt hiện tại (0..3).</summary>
         public int CarefulMarksDone => HealthRules.CarefulMarksDone(Health, _time.UtcNow, _cfg.Health);
 
+        /// <summary>Việc chăm kỹ này đã làm trong lượt hiện tại chưa (còn trong 12 giờ). Bong bóng chữa bệnh hỏi ở đây.</summary>
+        public bool CarefulDone(CarefulCareKind kind)
+        {
+            CarefulCareMarks m = Health?.Marks;
+            if (m == null) return false;
+            DateTime? at = kind == CarefulCareKind.Porridge ? m.PorridgeUtc : kind == CarefulCareKind.Blanket ? m.BlanketUtc : m.WipeUtc;
+            return at.HasValue && (_time.UtcNow - at.Value).TotalHours <= _cfg.Health.CarefulRoundWindowHours;
+        }
+
         /// <summary>Hệ số chỉ số (Phase 2.2 nhân vào HP / ATK / ...).</summary>
         public float StatFactor => HealthRules.StatFactor(Stage, _cfg.Health);
 

@@ -39,8 +39,12 @@ namespace PawAI.Core
         /// </summary>
         public static bool Book;
 
-        /// <summary>Mẹo hướng dẫn lẻ hiện theo tình huống (TipService). Phase 1 gác ("mẹo ẩn luôn"); hướng dẫn 8 bước lúc đầu vẫn chạy.</summary>
-        public static bool Tips;
+        /// <summary>
+        /// 3 nhiệm vụ mỗi ngày ở hòm thư (Phase 7.3). Phase 1 gác (Dat 12/12: "Nhiệm vụ ngày tạm ẩn đi. Sẽ làm lại ở phase khác"):
+        /// hòm thư chỉ còn quà mở game theo chuỗi ngày. Mẹo bong bóng (TipService) thì Phase 1 bật lại (Dat 12/12: "Làm mẹo dạng bubble
+        /// hiện lên HUD"), chỉ bỏ mẹo của tính năng đang gác.
+        /// </summary>
+        public static bool Quests;
 
         /// <summary>
         /// Trứng nở ra đủ 12 loài (bốc theo độ hiếm). Phase 1 chỉ có Mèo (Dat: "Cat only"; model 3D mới có đủ 12 dạng Mèo) nên mặc
@@ -61,7 +65,7 @@ namespace PawAI.Core
             Shop = false;
             SeedShop = false;
             Book = false;
-            Tips = false;
+            Quests = false;
             AllSpecies = false;
         }
 
@@ -75,14 +79,14 @@ namespace PawAI.Core
             Shop = true;
             SeedShop = true;
             Book = true;
-            Tips = true;
+            Quests = true;
         }
 
         /// <summary>Mọi tính năng gác lại đều đang tắt (đúng bản Phase 1).</summary>
-        public static bool IsPhase1 => !Walks && !Pvp && !Tricks && !Kitchen && !Shop && !SeedShop && !Book && !Tips;
+        public static bool IsPhase1 => !Walks && !Pvp && !Tricks && !Kitchen && !Shop && !SeedShop && !Book && !Quests;
 
         /// <summary>Số tính năng gác lại đang bật (bảng DEV hiện).</summary>
         public static int DeferredOn => (Walks ? 1 : 0) + (Pvp ? 1 : 0) + (Tricks ? 1 : 0) + (Kitchen ? 1 : 0) + (Shop ? 1 : 0) + (SeedShop ? 1 : 0) + (Book ? 1 : 0) +
-                                       (Tips ? 1 : 0);
+                                       (Quests ? 1 : 0);
     }
 }
