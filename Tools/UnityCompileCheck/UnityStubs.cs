@@ -11,6 +11,7 @@ namespace UnityEngine
     {
         public string name { get; set; }
         public static void Destroy(Object obj) { }
+        public static void Destroy(Object obj, float t) { }
         public static void DestroyImmediate(Object obj) { }
         public static void DontDestroyOnLoad(Object target) { }
         public static T FindAnyObjectByType<T>() where T : Object => null;
@@ -287,7 +288,9 @@ namespace UnityEngine
         public Material(Material source) { }
         public Color color { get; set; }
         public bool HasProperty(string name) => true;
+        public bool HasProperty(int id) => true;
         public void SetFloat(string name, float value) { }
+        public void SetFloat(int id, float value) { }
         public void SetColor(string name, Color value) { }
         public void SetVector(string name, Vector4 value) { }
         public void SetTexture(string name, Texture value) { }
@@ -315,6 +318,7 @@ namespace UnityEngine
     public sealed class Shader : Object
     {
         public static Shader Find(string name) => null;
+        public static int PropertyToID(string name) => 0;
         public bool isSupported => true;
         public static void SetGlobalFloat(string name, float value) { }
         public static void SetGlobalVector(string name, Vector4 value) { }
@@ -1030,6 +1034,13 @@ namespace UnityEngine.AI
     {
         public static NavMeshBuildSettings GetSettingsByID(int agentTypeID) => default;
         public static NavMeshDataInstance AddNavMeshData(NavMeshData data) => default;
+        public const int AllAreas = -1;
+        public static bool SamplePosition(Vector3 sourcePosition, out NavMeshHit hit, float maxDistance, int areaMask) { hit = default; return false; }
+    }
+
+    public struct NavMeshHit
+    {
+        public Vector3 position;
     }
 
     public static class NavMeshBuilder

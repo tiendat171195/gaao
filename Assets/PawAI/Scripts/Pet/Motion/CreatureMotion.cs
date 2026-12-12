@@ -658,15 +658,20 @@ namespace PawAI.Pet
                     p.TailWag += 0.5f * hold;
                     _emoteShut = Math.Max(_emoteShut, 0.75f * hold);
                     break;
-                case PetEmote.PawBat:   // vờn bóng: hạ ngực, cúi nhìn chân, tai vểnh về trước (chân do thân 4 chân lo)
+                case PetEmote.PawBat:   // vờn bóng: hạ ngực êm, đầu cúi theo chân, nghiêng về phía chân khều, đuôi phe phẩy (chân do thân 4 chân lo)
                 {
-                    float c = Bell(t);
-                    p.Crouch += 0.18f * c;
-                    p.BodyPitch += 4f * c;
-                    p.HeadPitch += 12f * c;
-                    p.NeckReach += 0.15f * c;
+                    float c = Hold(t, 0.25f, 0.75f);
+                    float side = PawLeft ? -1f : 1f;
+                    float contact = PetEmotes.PawBatContact;
+                    float strike = Smooth(contact - 0.24f, contact, t) * (1f - Smooth(contact, contact + 0.36f, t));
+                    p.Crouch += 0.16f * c + 0.06f * strike;
+                    p.BodyPitch += 3f * c + 2f * strike;
+                    p.HeadPitch += 9f * c + 6f * strike;
+                    p.HeadYaw += side * 7f * c;
+                    p.HeadRoll += side * 5f * c;
+                    p.NeckReach += 0.12f * c;
                     p.EarBack -= 0.3f * c;
-                    p.TailWag += 0.5f * c;
+                    p.TailWag += 0.35f * c;
                     break;
                 }
                 case PetEmote.SwipeRight:

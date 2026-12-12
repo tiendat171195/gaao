@@ -596,16 +596,26 @@ namespace PawAI.Garden.View
         /// Chạy theo đồ chơi ở `ground` (gọi liên tục khi đồ chơi di chuyển). `owner` = ai đang cho bé chơi
         /// (null = đồ chơi / bộ não; DecorLife = đuổi bướm) để 2 bên không giành nhau điều khiển bé.
         /// </summary>
-        public void PlayTo(Vector3 ground, bool selfPlay = false, object owner = null)
+        public void PlayTo(Vector3 ground, bool selfPlay = false, object owner = null, bool run = true)
         {
             _playOwner = owner;
-            _brain.Play(ground.ToGround(), selfPlay);
+            _brain.Play(ground.ToGround(), selfPlay, run);
         }
 
         /// <summary>Ai đang cho bé chơi (xem PlayTo). null khi bé không chơi hoặc đồ chơi / bộ não cho chơi.</summary>
         public object PlayOwner => IsPlaying ? _playOwner : null;
 
         public void StopPlay() => _brain.EndPlay();
+
+        /// <summary>
+        /// Bơi ra vớt quả bóng đang nổi trên hồ (bé phải đứng gần bãi tắm). `done(true)` = đã ngậm về nhả trên cỏ.
+        /// false = không bơi được (vườn phẳng cũ, xa bãi tắm, đang ốm / lễ tiến hóa...).
+        /// </summary>
+        public bool SwimFetch(BallView ball, Action<bool> done) =>
+            !_dead && _avatar != null && _bath != null && !InCeremony && !IsIll && _bath.BeginFetch(ball, _avatar, _dna, done);
+
+        /// <summary>Đang bơi ra vớt bóng.</summary>
+        public bool SwimFetching => _bath != null && _bath.Fetching;
 
         /// <summary>Vồ / nhảy đớp: nhảy lên + tiếng "vụt".</summary>
         public void Pounce()

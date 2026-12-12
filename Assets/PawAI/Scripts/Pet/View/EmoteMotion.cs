@@ -142,8 +142,9 @@ namespace PawAI.Pet.View
                     break;
                 case PetEmote.PawBat:   // vờn bóng: hạ ngực, chân trước phải giơ lên khều xuống, mắt nhìn chân
                 {
-                    float raise = SmoothRange(0f, 0.3f, t) * (1f - SmoothRange(0.55f, 0.95f, t));
-                    float strike = Mathf.Sin(Mathf.Clamp01((t - 0.3f) / 0.3f) * Mathf.PI);
+                    float contact = PetEmotes.PawBatContact;   // mềm như mèo vờn: giơ êm, vỗ cong xuống chạm bóng, thu về êm
+                    float raise = SmoothRange(0f, 0.3f, t) * (1f - SmoothRange(contact + 0.1f, 1f, t));
+                    float strike = SmoothRange(contact - 0.24f, contact, t) * (1f - SmoothRange(contact, contact + 0.36f, t));
                     s.Body.Pitch = 5f * bell;
                     s.Body.Lift = -0.02f * bell;
                     s.PawLeg = -60f * raise - 25f * strike;

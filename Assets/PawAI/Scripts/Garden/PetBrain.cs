@@ -385,13 +385,13 @@ namespace PawAI.Garden
         /// Chơi đồ chơi: chạy theo `target` (View gọi liên tục khi bóng / lông vũ / bong bóng di chuyển).
         /// View thôi gọi quá 4 giây thì bé tự thôi chơi.
         /// </summary>
-        public void Play(Vector2 target, bool selfPlay = false)
+        public void Play(Vector2 target, bool selfPlay = false, bool run = true)
         {
             if (!_pets.HasPet || _pets.Current.IsSleeping) return;
             Activity = PetActivity.Playing;
             SelfPlaying = selfPlay;
             Target = _layout.Clamp(target, 0.6f);
-            Run = !Ill;
+            Run = run && !Ill;   // run = false: rón rén bước tới (vờn bóng ở gần)
             _timer = Math.Max(_timer, 4f);
             if (!selfPlay) _playerHold = Math.Max(_playerHold, 4f);
         }

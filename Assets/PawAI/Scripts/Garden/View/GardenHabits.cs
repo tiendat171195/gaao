@@ -758,7 +758,7 @@ namespace PawAI.Garden.View
                     break;
                 case 2:   // vồ trúng: lá bật đi
                     pc.HabitHold(leaf);
-                    if (_phaseT > 0.22f && !_impactDone)
+                    if (_phaseT > PetEmotes.Seconds(PetEmote.PawBat) * PetEmotes.PawBatContact && !_impactDone)   // đúng lúc chân vỗ xuống
                     {
                         _impactDone = true;
                         _count++;

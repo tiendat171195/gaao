@@ -26,6 +26,9 @@ namespace PawAI.Pet
     /// <summary>Độ dài từng cử chỉ (giây) — dùng chung cho mọi bộ hình.</summary>
     public static class PetEmotes
     {
+        /// <summary>Vờn bóng: chân chạm bóng ở phần này của cử chỉ (ToyPlayground hất bóng đúng lúc này).</summary>
+        public const float PawBatContact = 0.5f;
+
         public static float Seconds(PetEmote e)
         {
             switch (e)
@@ -41,7 +44,7 @@ namespace PawAI.Pet
                 case PetEmote.ButtWiggle: return 1.2f;
                 case PetEmote.Content: return 2.2f;
                 case PetEmote.Dizzy: return 1.6f;
-                case PetEmote.PawBat: return 0.6f;
+                case PetEmote.PawBat: return 0.8f;
                 case PetEmote.SwipeRight:
                 case PetEmote.SwipeLeft: return SwipeMotion.Seconds;
                 default: return 0f;

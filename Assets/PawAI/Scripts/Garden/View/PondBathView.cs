@@ -19,7 +19,7 @@ namespace PawAI.Garden.View
     /// Vườn phẳng cũ (không có địa hình) hoặc bé chưa tới bãi tắm → không cầm thân (PetController giữ hoạt cảnh tắm cũ tại chỗ).
     /// Chỉ là hình: luật tắm (sạch, vui, thời gian) vẫn ở PetBrain / CareActionService.
     /// </summary>
-    public sealed class PondBathView : MonoBehaviour
+    public sealed partial class PondBathView : MonoBehaviour
     {
         private static readonly Color Drop = new Color(0.75f, 0.84f, 0.95f, 0.7f);
         private static readonly Color Foam = new Color(0.86f, 0.93f, 0.98f, 0.55f);
@@ -98,6 +98,7 @@ namespace PawAI.Garden.View
         public bool Step(float dt, PetActivity activity, IPetAvatar avatar, PetDna dna)
         {
             if (avatar == null) return false;
+            if (_fs != FetchStage.None) return DriveFetch(dt, activity, avatar);   // đang bơi ra vớt bóng (PondBathView.Fetch.cs)
             bool bathing = activity == PetActivity.Bathing;
             if (!_controls)
             {
@@ -126,6 +127,7 @@ namespace PawAI.Garden.View
         public void Abort(IPetAvatar avatar)
         {
             if (!_controls) return;
+            AbortFetch();
             Vector3 entry = _plan.Entry.ToGarden();
             transform.position = entry;
             Release(avatar, false);

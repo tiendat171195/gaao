@@ -50,6 +50,9 @@ namespace PawAI.Garden.View
         public float Speed => _rb != null && !_rb.isKinematic ? _rb.linearVelocity.magnitude : 0f;
         public Vector3 Ground => new Vector3(transform.position.x, 0f, transform.position.z);
 
+        /// <summary>Đang nổi trên mặt hồ (rơi xuống nước, chưa ai vớt).</summary>
+        public bool Floating => _wet && Free;
+
         public static BallView Create(Transform parent, Vector3 home)
         {
             var go = new GameObject("Ball");
@@ -159,13 +162,16 @@ namespace PawAI.Garden.View
         }
 
         /// <summary>Bé nhả bóng xuống trước mặt.</summary>
-        public void Drop(Vector3 forward)
+        public void Drop(Vector3 forward) => Drop(forward, 1.2f, 1.5f);
+
+        /// <summary>Nhả bóng: văng tới trước `push` m/giây, nảy lên `up` (nhả nhẹ ở chỗ phẳng thì bóng nằm yên tại chỗ).</summary>
+        public void Drop(Vector3 forward, float push, float up)
         {
             if (_carry == null) return;
             _carry = null;
             SetKinematic(false);
             forward.y = 0f;
-            _rb.linearVelocity = forward * 1.2f + Vector3.up * 1.5f;
+            _rb.linearVelocity = forward * push + Vector3.up * up;
         }
 
         private void LateUpdate()
@@ -471,7 +477,7 @@ namespace PawAI.Garden.View
         public static readonly NVec2 FeatherHome = GardenSpots.Toy(ToyKind.Feather);
         public static readonly NVec2 BubbleHome = GardenSpots.Toy(ToyKind.Bubbles);
 
-        private enum Fetch { None, Chasing, Dribbling }
+        private enum Fetch { None, Chasing, Dribbling, Swimming }
 
         private PlayService _play;
         private Func<PetController> _pet;
@@ -485,7 +491,8 @@ namespace PawAI.Garden.View
         private Fetch _fetch;
         private Vector3 _returnPoint;
         private float _fetchLeft, _pounceCd, _nudgeCd, _refusalCd, _selfPlayLeft, _fetchMeters;
-        private int _nudges;
+        private int _nudges, _pats;
+        private float _batLift = 0.06f, _helpCd;
         private bool _bubbleChase, _selfPlaying, _stalked;
         /// <summary>Nhịp khều bóng (Phase 24): bé giơ chân trước → `_batT` giây sau chân chạm bóng → bóng lăn; `_holdT` = bé đứng yên diễn.</summary>
         private float _batT = -1f, _batSpeed, _holdT;
@@ -495,7 +502,7 @@ namespace PawAI.Garden.View
         public bool Paused { get; set; }
 
         /// <summary>Vị trí bóng đang nằm yên (cho bé tự tới chơi), null nếu không có bóng / bóng đang bay / đang bị cầm.</summary>
-        public NVec2? BallRest => _ball != null && _ball.Free && _ball.Speed < 0.5f ? new NVec2(_ball.Ground.x, _ball.Ground.z) : (NVec2?)null;
+        public NVec2? BallRest => _ball != null && _ball.Free && !_ball.Floating && _ball.Speed < 0.5f ? new NVec2(_ball.Ground.x, _ball.Ground.z) : (NVec2?)null;
 
         public void Init(PlayService play, Func<PetController> pet, CosmeticsData owned)
         {
@@ -549,7 +556,7 @@ namespace PawAI.Garden.View
             if (_ball == null || !_ball.Free) return;   // bé đang ngậm / bạn đang cầm thì thôi
             PetController p = _pet();
             _returnPoint = p != null ? new Vector3(p.transform.position.x, 0f, p.transform.position.z) : _ball.Ground;
-            _ball.Kick(p != null ? p.transform.position : _ball.transform.position + Vector3.back);
+            if (!_ball.Floating) _ball.Kick(p != null ? p.transform.position : _ball.transform.position + Vector3.back);   // bóng nổi trên hồ: chạm là gọi bé ra vớt
             StartFetch();
         }
 
@@ -601,10 +608,11 @@ namespace PawAI.Garden.View
             _pounceCd -= dt;
             _nudgeCd -= dt;
             _holdT -= dt;
+            _helpCd -= dt;
             if (_batT >= 0f)
             {
                 _batT -= dt;
-                if (_batT < 0f && _ball != null) _ball.Nudge(_batDir, _batSpeed, 0.35f);   // chân chạm bóng
+                if (_batT < 0f && _ball != null) _ball.Nudge(_batDir, _batSpeed, _batLift);   // chân chạm bóng: lăn sát cỏ
             }
             _bubbles.RemoveAll(b => b == null || b.Popped);
             PetController pet = _pet();
@@ -652,12 +660,25 @@ namespace PawAI.Garden.View
         private void UpdateFetch(PetController pet, Vector3 pp, float dt)
         {
             _fetchLeft -= dt;
+            if (_fetch == Fetch.Swimming)   // bé đang bơi ra vớt bóng: PondBathView cầm thân, xong thì gọi OnSwimDone
+            {
+                if (_fetchLeft <= 0f || !pet.IsPlaying) CancelFetch();
+                else if (GardenGround.Terrain != null) pet.PlayTo(PondFetchRules.Entry(GardenGround.Terrain.Pond).ToGarden());
+                return;
+            }
             if (_fetchLeft <= 0f || !pet.IsPlaying || !_play.CanPlay() || _ball.Held)   // hết giờ / bạn bảo bé làm việc khác / bé mệt / bạn cầm bóng
             {
+                bool stuck = _fetchLeft <= 0f && _ball.Floating;
                 CancelFetch();
+                if (stuck) AskHelp(pet);
                 return;
             }
             Vector3 b = _ball.Ground;
+            if (_ball.Floating && GardenGround.Terrain != null && PondFetchRules.NeedsSwim(GardenGround.Terrain, b.ToGround()) && _ball.Speed < 2f)
+            {
+                SwimFor(pet, pp);   // bóng rơi xuống hồ: bé ra bãi cát rồi bơi ra vớt
+                return;
+            }
             if (_fetch == Fetch.Chasing)
             {
                 Vector3 bp = _ball.transform.position;
@@ -706,18 +727,20 @@ namespace PawAI.Garden.View
             float lined = d > 0.05f ? Vector3.Dot(toBall / d, dir) : 0f;
             if (d > 0.8f || lined < 0.45f || _ball.Speed > 1.2f || _nudgeCd > 0f)
             {
+                bool creep = d < 1.3f && _ball.Speed < 1.2f;   // ở gần: rón rén bước tới (không lao ào vào bóng)
                 Vector3 target = b - dir * 0.34f;   // ngay sau quả bóng (giữ khoảng hở 0,26 m tới mặt bóng như trước, bóng nay bán kính 0,08 m)
                 if (lined < 0.2f && d < 1.4f)   // bé đang đứng phía trước bóng: vòng qua 1 bên, không giẫm xuyên bóng
                 {
                     Vector3 side = Vector3.Cross(Vector3.up, dir);
                     target = b + side * (Vector3.Dot(-toBall, side) >= 0f ? 0.6f : -0.6f) - dir * 0.15f;
                 }
-                pet.PlayTo(target, selfPlay);
+                pet.PlayTo(target, selfPlay, null, !creep);
                 return false;
             }
             if (stalk && !_stalked)   // rình trước khi vồ
             {
                 _stalked = true;
+                _pats = 0;   // rình xong là vồ luôn
                 _holdT = PetEmotes.Seconds(PetEmote.ButtWiggle);
                 pet.Stalk(b);
                 pet.PlayTo(pp, selfPlay);
@@ -725,12 +748,71 @@ namespace PawAI.Garden.View
             }
             pet.PawBat(b);
             pet.PlayTo(pp, selfPlay);
-            _holdT = 0.45f;
-            _batT = 0.2f;   // lúc chân chạm bóng trong cử chỉ khều
-            _batDir = dir + Vector3.Cross(Vector3.up, dir) * UnityEngine.Random.Range(-0.15f, 0.15f);
+            float bat = PetEmotes.Seconds(PetEmote.PawBat);
+            _batT = bat * PetEmotes.PawBatContact;   // lúc chân chạm bóng trong cử chỉ khều
+            if (_pats > 0)   // vờn: vỗ nhẹ 1, 2 cái (đổi chân), bóng chỉ nhích chút xíu, rồi mới khều đi
+            {
+                _pats--;
+                _holdT = bat * 0.85f;
+                _batDir = Quaternion.Euler(0f, UnityEngine.Random.Range(-40f, 40f), 0f) * dir;
+                _batSpeed = UnityEngine.Random.Range(0.18f, 0.32f);
+                _batLift = 0.02f;
+                _nudgeCd = 0f;
+                return false;
+            }
+            _holdT = bat * 0.75f;
+            _batDir = dir + Vector3.Cross(Vector3.up, dir) * UnityEngine.Random.Range(-0.12f, 0.12f);
             _batSpeed = speed;
-            _nudgeCd = 0.9f;
+            _batLift = 0.06f;
+            _nudgeCd = 0.6f;
+            _pats = UnityEngine.Random.value < 0.6f ? UnityEngine.Random.Range(1, 3) : 0;   // lần sau vờn trước 1, 2 cái
             return true;
+        }
+
+        /// <summary>Bóng nổi trên hồ: bé chạy ra bãi cát, tới nơi thì bơi ra vớt (không bơi được thì nhờ bạn kéo bóng lên giúp).</summary>
+        private void SwimFor(PetController pet, Vector3 pp)
+        {
+            Vector3 entry = PondFetchRules.Entry(GardenGround.Terrain.Pond).ToGarden();
+            _fetchLeft = Mathf.Max(_fetchLeft, 6f);
+            if (Vector3.Distance(pp, new Vector3(entry.x, 0f, entry.z)) > 0.9f)
+            {
+                pet.PlayTo(entry);
+                return;
+            }
+            if (pet.SwimFetch(_ball, OnSwimDone))
+            {
+                _fetch = Fetch.Swimming;
+                _fetchLeft = PondFetchRules.GiveUpSeconds + 15f;
+                return;
+            }
+            CancelFetch();
+            AskHelp(pet);
+        }
+
+        /// <summary>Bé bơi xong: ngậm được bóng về nhả trên cỏ thì tính 1 lượt nhặt bóng.</summary>
+        private void OnSwimDone(bool ok)
+        {
+            if (_fetch != Fetch.Swimming) return;
+            _fetch = Fetch.None;
+            PetController p = _pet();
+            if (p == null) return;
+            bool playing = p.IsPlaying && !p.SelfPlaying;
+            if (ok)
+            {
+                if (_play.Reward(PlayKind.Fetch)) p.Cheer(2);
+                else Sfx.PlayVaried(SoundId.Happy, 0.3f);
+            }
+            else if (playing && _ball != null && _ball.Floating) AskHelp(p);
+            if (playing) p.StopPlay();
+        }
+
+        /// <summary>Bé không vớt được bóng dưới hồ: nhờ bạn kéo bóng lên bờ (cách nhau ≥ 8 giây).</summary>
+        private void AskHelp(PetController pet)
+        {
+            if (_helpCd > 0f) return;
+            _helpCd = 8f;
+            GardenUi.Toast("Bóng rơi xuống hồ, bé không lấy được. Bạn kéo bóng lên bờ giúp bé nhé!", 3f);
+            pet?.Refuse();
         }
 
         private void CancelFetch()
@@ -791,7 +873,7 @@ namespace PawAI.Garden.View
         private void UpdateSelfPlay(PetController pet, Vector3 pp, float dt)
         {
             _selfPlayLeft -= dt;
-            if (_selfPlayLeft <= 0f)
+            if (_selfPlayLeft <= 0f || _ball.Floating)   // bóng lăn xuống hồ: thôi (bạn chạm bóng thì bé bơi ra vớt)
             {
                 _nudges = 0;
                 pet.StopPlay();

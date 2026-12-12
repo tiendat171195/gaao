@@ -179,24 +179,26 @@ namespace PawAI.Pet
                     p.LiftBR = Math.Max(p.LiftBR, Math.Max(0f, -step) * 0.25f * c);
                     break;
                 }
-                case PetEmote.PawBat:   // chân trước phải giơ lên rồi khều xuống phía trước, chạm bóng giữa nhịp
+                case PetEmote.PawBat:   // vờn bóng (Dat 12/12: mềm như mèo vờn): giơ chân lên êm, lơ lửng run run, vỗ cong xuống chạm bóng, thu chân về êm
                 {
-                    float raise = Smooth(0f, 0.3f, t) * (1f - Smooth(0.55f, 0.95f, t));
-                    float strike = Bell(Clamp01((t - 0.3f) / 0.3f));
                     float side = PawLeft ? -1f : 1f;
-                    Vector3 paw = new Vector3(-0.15f * side * strike, 1.0f * raise - 0.6f * strike, 0.35f * raise + 0.6f * strike) * L;
+                    float contact = PetEmotes.PawBatContact;
+                    float lift = Smooth(0f, 0.3f, t) * (1f - Smooth(contact + 0.1f, 1f, t));
+                    float strike = Smooth(contact - 0.24f, contact, t) * (1f - Smooth(contact, contact + 0.36f, t));
+                    float hover = MathF.Sin(t * 19f) * Bell(Clamp01((t - 0.1f) / (contact - 0.2f))) * (1f - strike);
+                    Vector3 paw = new Vector3(side * (0.05f * lift - 0.2f * strike), 0.9f * lift - 0.72f * strike + 0.05f * hover, 0.28f * lift + 0.5f * strike) * L;
                     if (PawLeft)
                     {
                         p.PawFL += paw;
-                        p.LiftFL = Math.Max(p.LiftFL, raise);
+                        p.LiftFL = Math.Max(p.LiftFL, lift);
                     }
                     else
                     {
                         p.PawFR += paw;
-                        p.LiftFR = Math.Max(p.LiftFR, raise);
+                        p.LiftFR = Math.Max(p.LiftFR, lift);
                     }
-                    p.Rear += 0.2f * raise;
-                    p.BodyRoll += side * 4f * raise;
+                    p.Rear += 0.12f * lift;
+                    p.BodyRoll += side * (3.5f * lift - 1.5f * strike);
                     break;
                 }
                 case PetEmote.SwipeRight:

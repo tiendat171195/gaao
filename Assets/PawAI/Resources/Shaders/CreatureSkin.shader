@@ -15,6 +15,7 @@ Shader "PawAI/CreatureSkin"
         _FuzzScale ("Fuzz rim", Range(0, 2)) = 1
         [HDR] _GlowScale ("Glow strength", Float) = 2.2
         _GlowPulse ("Glow pulse", Range(0, 1)) = 0
+        _Flash ("White flash (evolution)", Range(0, 1)) = 0
     }
 
     SubShader
@@ -35,6 +36,7 @@ Shader "PawAI/CreatureSkin"
             half _FuzzScale;
             half _GlowScale;
             half _GlowPulse;
+            half _Flash;
         CBUFFER_END
         ENDHLSL
 
@@ -128,6 +130,7 @@ Shader "PawAI/CreatureSkin"
                 half3 glow = i.color.rgb * i.color.a * _GlowScale * pulse;
 
                 half3 color = diffuse + ambient + fuzz + spec * specCol + env + glow;
+                color = lerp(color, half3(2.4h, 2.35h, 2.2h), _Flash);   // lễ tiến hóa: bé trắng sáng rực
                 color = MixFog(color, i.fogFactor);
                 return half4(color, 1.0);
             }

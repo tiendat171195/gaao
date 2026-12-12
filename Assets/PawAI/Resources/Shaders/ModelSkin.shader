@@ -18,6 +18,7 @@ Shader "PawAI/ModelSkin"
         _WetLine ("Wet line (world Y)", Float) = -1000
         _Wrap ("Wrap lighting", Range(0, 1)) = 0.45
         _FuzzScale ("Fuzz rim", Range(0, 2)) = 0.8
+        _Flash ("White flash (evolution)", Range(0, 1)) = 0
     }
 
     SubShader
@@ -39,6 +40,7 @@ Shader "PawAI/ModelSkin"
             float _WetLine;
             half _Wrap;
             half _FuzzScale;
+            half _Flash;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap);
@@ -127,6 +129,7 @@ Shader "PawAI/ModelSkin"
                 half3 glow = tex * glowMask * _GlowFromTex * pulse;
 
                 half3 color = diffuse + ambient + fuzz + spec * light.color + glow;
+                color = lerp(color, half3(2.4h, 2.35h, 2.2h), _Flash);   // lễ tiến hóa: bé trắng sáng rực
                 color = MixFog(color, i.fogFactor);
                 return half4(color, 1.0);
             }
