@@ -43,13 +43,14 @@ namespace PawAI.Battle.View
         }
 
         /// <summary>Gọi mỗi khung hình cho mỗi con đang đứng trong bãi (`key` riêng mỗi con, `radius` = bán kính thân ngang).</summary>
-        public void Wade(int key, Vector3 feet, float radius, float dt)
+        /// <param name="wet">Chỗ đứng có nước (false = trên doi cát khô của Hồ Sương: không gợn sóng, không bắn nước).</param>
+        public void Wade(int key, Vector3 feet, float radius, float dt, bool wet = true)
         {
             if (!_waders.TryGetValue(key, out Wader w)) _waders[key] = w = new Wader();
             w.Frame = _frame;
             if (dt <= 0f) return;   // khựng hình khi trúng đòn
             var surf = new Vector3(feet.x, _waterY + 0.01f, feet.z);
-            bool inWater = feet.y < _waterY + 0.22f;
+            bool inWater = wet && feet.y < _waterY + 0.22f;
             if (!w.Seen)
             {
                 w.Seen = true;

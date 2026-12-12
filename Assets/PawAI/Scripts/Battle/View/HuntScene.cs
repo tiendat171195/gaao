@@ -241,7 +241,7 @@ namespace PawAI.Battle.View
                 case HuntEventKind.Hit:
                 {
                     mv?.Hit();
-                    if (_water != null && (mv == null || mv.Monster.Def.Flying <= 0f)) _water.Splash(at, e.Crit ? 0.35f : 0.22f);
+                    if (_water != null && (mv == null || mv.Monster.Def.Flying <= 0f) && _session.Sim.Arena.WaterAt(e.X, e.Y) > 0.5f) _water.Splash(at, e.Crit ? 0.35f : 0.22f);
                     var look = (HuntLook)e.Value;
                     bool light = look == HuntLook.Bite || look == HuntLook.Swipe || look == HuntLook.Peck;
                     Sfx.PlayVaried(e.Crit ? SoundId.HitCrit : light ? SoundId.HitLight : SoundId.HitHeavy, look == HuntLook.Bolt ? 0.3f : 0.55f, 0.08f);
@@ -339,7 +339,7 @@ namespace PawAI.Battle.View
                 }
                 case HuntEventKind.PetHurt:
                     _hunter.OnHurt();
-                    _water?.Splash(_hunter.transform.position, 0.3f);
+                    if (_session.Sim.Arena.WaterAt(_session.Sim.Hunter.X, _session.Sim.Hunter.Y) > 0.5f) _water?.Splash(_hunter.transform.position, 0.3f);
                     Sfx.PlayVaried(SoundId.HitHeavy, 0.6f, 0.05f);
                     FxBurst.Popup(transform, _hunter.Center + Vector3.up * 0.5f, "-" + Mathf.RoundToInt(e.Amount), new Color(1f, 0.4f, 0.35f), 0.2f);
                     Shake(0.06f);
@@ -490,10 +490,12 @@ namespace PawAI.Battle.View
             foreach (int id in _drop) _monsters.Remove(id);
             if (_water != null)   // lội nước: bé + quái đi bộ (quái bay thì không)
             {
-                _water.Wade(-1, _hunter.transform.position, 0.2f, dt);
+                HuntArena arena = sim.Arena;   // trên doi cát khô thì không lội
+                _water.Wade(-1, _hunter.transform.position, 0.2f, dt, arena.WaterAt(sim.Hunter.X, sim.Hunter.Y) > 0.5f);
                 foreach (KeyValuePair<int, MonsterView> kv in _monsters)
                     if (kv.Value != null && kv.Value.Monster.IsAlive && kv.Value.Monster.Def.Flying <= 0f)
-                        _water.Wade(kv.Key, kv.Value.transform.position, Mathf.Clamp(kv.Value.Monster.Def.Size, 0.15f, 0.8f), dt);
+                        _water.Wade(kv.Key, kv.Value.transform.position, Mathf.Clamp(kv.Value.Monster.Def.Size, 0.15f, 0.8f), dt,
+                                    arena.WaterAt(kv.Value.Monster.X, kv.Value.Monster.Y) > 0.5f);
                 _water.EndFrame();
             }
             _glow.TimeScale = 1f;

@@ -327,6 +327,7 @@ namespace PawAI.Battle
         {
             _plan = plan ?? throw new ArgumentNullException(nameof(plan));
             _cfg = cfg ?? new HuntConfig();
+            Arena = HuntArena.For(_plan.Region, _cfg.ArenaRadius);
             _rng = new SeededRandom(seed, 21UL);
             Kit = kit ?? new BattleKit(BattleElement.None, 0);
             BoltDef = HuntSkills.Bolt(Kit);
@@ -359,6 +360,8 @@ namespace PawAI.Battle
 
         public HuntConfig Config => _cfg;
         public HuntPlan Plan => _plan;
+        /// <summary>Hình bãi của chương này: mép đi được, vật cản, nước cạn (cảnh vẽ đúng theo đây).</summary>
+        public HuntArena Arena { get; }
         public Hunter Hunter { get; }
         public IReadOnlyList<HuntMonster> Monsters => _monsters;
         public IReadOnlyList<HuntProjectile> Projectiles => _shots;
@@ -689,14 +692,14 @@ namespace PawAI.Battle
                 float a = (float)(_rng.NextDouble() * Math.PI * 2.0);
                 x = near.X + (float)Math.Cos(a) * (near.Size + size + 0.4f);
                 y = near.Y + (float)Math.Sin(a) * (near.Size + size + 0.4f);
-                ClampToArena(ref x, ref y, size);
+                ClampToArena(ref x, ref y, size, def.Flying <= 0f);
                 entered = true;
             }
             else
             {
                 float baseAngle = side >= 0 ? 0f : (float)Math.PI;
                 float a = baseAngle + (float)((_rng.NextDouble() * 2.0 - 1.0) * 1.2);
-                float r = _cfg.ArenaRadius + 0.6f + size;
+                float r = Arena.EdgeAngle(a) + 0.6f + size;
                 x = (float)Math.Cos(a) * r;
                 y = (float)Math.Sin(a) * r;
             }
@@ -742,9 +745,10 @@ namespace PawAI.Battle
             float x = 0f, y = 0f;
             for (int tries = 0; tries < 8; tries++)
             {
-                float a = (float)(_rng.NextDouble() * Math.PI * 2.0), r = 1.2f + (float)_rng.NextDouble() * (_cfg.ArenaRadius - 2f);
+                float a = (float)(_rng.NextDouble() * Math.PI * 2.0), r = 1.2f + (float)_rng.NextDouble() * (Arena.MinEdge - 2f);
                 x = (float)Math.Cos(a) * r;
                 y = (float)Math.Sin(a) * r;
+                ClampToArena(ref x, ref y, 0.45f);   // không mọc trong đá / nấm
                 if (Dist(x, y, h.X, h.Y) >= 2.6f) break;
             }
             var pk = new HuntPickup { Id = _nextId++, X = x, Y = y };
@@ -822,7 +826,7 @@ namespace PawAI.Battle
             bool moving = stick >= _cfg.StillBelow;
             if (moving)   // chạy theo cần điều khiển (thôi lao tới / cắn dở)
             {
-                float speed = _cfg.MoveSpeed * (h.Buff != null ? h.Buff.MoveBoost : 1f) * Math.Min(1f, stick);
+                float speed = _cfg.MoveSpeed * (h.Buff != null ? h.Buff.MoveBoost : 1f) * Math.Min(1f, stick) * Arena.SpeedAt(h.X, h.Y);
                 h.X += mx / stick * speed * dt;
                 h.Y += my / stick * speed * dt;
                 ClampToArena(ref h.X, ref h.Y, _cfg.HunterSize);
@@ -1010,7 +1014,7 @@ namespace PawAI.Battle
                     {
                         float a = (float)(_rng.NextDouble() * Math.PI * 2.0), r = 1.5f + (float)_rng.NextDouble() * 1.5f;
                         float x = h.X + (float)Math.Cos(a) * r, y = h.Y + (float)Math.Sin(a) * r;
-                        ClampToArena(ref x, ref y, 0.3f);
+                        ClampToArena(ref x, ref y, 0.3f, false);
                         AddStrike(s, HuntZone.Circle(x, y, s.Radius), s.Delay + i * s.Gap, i);
                     }
                     break;
@@ -1147,6 +1151,11 @@ namespace PawAI.Battle
                         Gone(p);
                     }
                 }
+                else if (!p.Low && Arena.HitsObstacle(p.X, p.Y, p.Radius * 0.5f))   // đạn quái đập vào đá / nấm / gốc cây: nấp sau vật cản được
+                {
+                    Gone(p);
+                    continue;
+                }
                 else if (h.Action != HunterAction.Dead)
                 {
                     if (p.AtWard && WardAlive && Dist(WardX, WardY, p.X, p.Y) <= p.Radius + _cfg.WardSize)
@@ -1177,7 +1186,7 @@ namespace PawAI.Battle
                         Dodged(p.Owner, -1);
                     }
                 }
-                if (p.Alive && (p.RangeLeft <= 0f || p.X * p.X + p.Y * p.Y > (_cfg.ArenaRadius + 1.5f) * (_cfg.ArenaRadius + 1.5f))) Gone(p);
+                if (p.Alive && (p.RangeLeft <= 0f || Arena.Beyond(p.X, p.Y, 1.5f))) Gone(p);
             }
         }
 
@@ -1507,10 +1516,12 @@ namespace PawAI.Battle
                     if (!m.Entered)   // đi từ ngoài mép vào bãi
                     {
                         Walk(m, -m.X, -m.Y, m.Def.Speed * 1.3f, mdt);
-                        if (m.X * m.X + m.Y * m.Y <= (_cfg.ArenaRadius - m.Size) * (_cfg.ArenaRadius - m.Size)) m.Entered = true;
+                        if (Arena.Inside(m.X, m.Y, m.Size)) m.Entered = true;
                         break;
                     }
                     MonsterAttackDef a = seen && m.Cooldown <= 0f ? Choose(m, edge) : null;
+                    if (a != null && a.Move == MonsterMove.Ranged && !a.LowShot && dist > 1e-3f && Arena.Chord(m.X, m.Y, dx / dist, dy / dist, 0.1f) < dist - tsize)
+                        a = null;   // đá chắn đường bắn: đi vòng tìm chỗ bắn (bé nấp sau đá thì an toàn một lúc)
                     if (a != null)
                     {
                         StartWindup(m, a, dx, dy, dist, tx, ty);
@@ -1616,14 +1627,15 @@ namespace PawAI.Battle
                     {
                         float ang = (float)(_rng.NextDouble() * Math.PI * 2.0), r = a.Radius * 1.2f + (float)_rng.NextDouble() * Math.Max(0.1f, a.Spread - a.Radius);
                         float zx = tx + (float)Math.Cos(ang) * r, zy = ty + (float)Math.Sin(ang) * r;
-                        ClampToArena(ref zx, ref zy, 0.2f);
+                        ClampToArena(ref zx, ref zy, 0.2f, false);
                         m.ExtraZones.Add(HuntZone.Circle(zx, zy, a.Radius));
                     }
                     break;
                 }
                 default:
                 {
-                    float len = Math.Min(a.Range + 1.5f, ChordLength(m.X, m.Y, ux, uy));
+                    // lao húc dừng ở mép bãi hoặc tảng đá đầu tiên trên đường (vạch đỏ ngắn lại đúng chỗ đó)
+                    float len = Math.Max(0.5f, Math.Min(a.Range + 1.5f, Arena.Chord(m.X, m.Y, ux, uy, m.Size * 0.8f, !m.Flying)));
                     m.Telegraph = HuntZone.Line(m.X, m.Y, ux, uy, len, (m.Size + _cfg.HunterSize) * 1.8f);
                     break;
                 }
@@ -1744,14 +1756,15 @@ namespace PawAI.Battle
                         m.WardHit = true;
                         HurtWard(a.Power, m.Atk, m);
                     }
-                    bool outside = m.X * m.X + m.Y * m.Y > (_cfg.ArenaRadius - m.Size) * (_cfg.ArenaRadius - m.Size);
+                    bool rock = !m.Flying && Arena.HitsObstacle(m.X, m.Y, m.Size * 0.8f);
+                    bool outside = !Arena.Inside(m.X, m.Y, m.Size) || rock;   // húc vào đá: dừng, choáng lâu hơn
                     if (m.ChargeLeft <= 1e-3f || outside)
                     {
-                        ClampToArena(ref m.X, ref m.Y, m.Size);
+                        ClampToArena(ref m.X, ref m.Y, m.Size, !m.Flying);
                         if (!m.HitThisAttack && m.Telegraph.Distance(h.X, h.Y) <= _cfg.DodgeNear) Dodged(m.Id, (int)a.Move);
                         m.HasTelegraph = false;
                         m.Phase = MonsterPhase.Recover;   // lao xong: choáng (dễ đánh)
-                        m.PhaseT = 0f;
+                        m.PhaseT = rock ? -0.7f : 0f;
                     }
                     break;
                 }
@@ -1792,13 +1805,22 @@ namespace PawAI.Battle
             Walk(m, ux, uy, speed, dt);
         }
 
+        /// <summary>Đi bộ: quái đi đất vòng qua đá / nấm và lội nước chậm hơn; quái bay bay thẳng qua.</summary>
         private void Walk(HuntMonster m, float dx, float dy, float speed, float dt)
         {
             float d = (float)Math.Sqrt(dx * dx + dy * dy);
             if (d < 1e-5f) return;
-            m.X += dx / d * speed * dt;
-            m.Y += dy / d * speed * dt;
-            if (m.Entered) ClampToArena(ref m.X, ref m.Y, m.Size);
+            dx /= d;
+            dy /= d;
+            if (!m.Flying)
+            {
+                Arena.Avoid(m.X, m.Y, m.Size, ref dx, ref dy, m.Strafe);
+                speed *= Arena.SpeedAt(m.X, m.Y);
+            }
+            m.X += dx * speed * dt;
+            m.Y += dy * speed * dt;
+            if (m.Entered) ClampToArena(ref m.X, ref m.Y, m.Size, !m.Flying);
+            else if (!m.Flying) Arena.PushOut(ref m.X, ref m.Y, m.Size);
         }
 
         private void SummonFor(HuntMonster boss)
@@ -1879,7 +1901,7 @@ namespace PawAI.Battle
             }
             m.X += dx / d * distance;
             m.Y += dy / d * distance;
-            ClampToArena(ref m.X, ref m.Y, m.Size);
+            ClampToArena(ref m.X, ref m.Y, m.Size, !m.Flying);
             if (m.Phase == MonsterPhase.Windup) CancelWindup(m, 0.5f);
         }
 
@@ -1934,24 +1956,8 @@ namespace PawAI.Battle
             return best;
         }
 
-        /// <summary>Đi từ (x, y) theo hướng (ux, uy) thì còn bao xa tới mép bãi.</summary>
-        private float ChordLength(float x, float y, float ux, float uy)
-        {
-            float r = _cfg.ArenaRadius;
-            float b = x * ux + y * uy, c = x * x + y * y - r * r;
-            float disc = b * b - c;
-            return disc <= 0f ? 0f : Math.Max(0f, -b + (float)Math.Sqrt(disc));
-        }
-
-        private void ClampToArena(ref float x, ref float y, float size)
-        {
-            float r = _cfg.ArenaRadius - size;
-            float d2 = x * x + y * y;
-            if (d2 <= r * r) return;
-            float d = (float)Math.Sqrt(d2);
-            x = x / d * r;
-            y = y / d * r;
-        }
+        /// <summary>Kéo về trong bãi (mép theo hình chương); `solid` = đi bộ trên đất, còn bị đá / nấm / gốc cây chặn.</summary>
+        private void ClampToArena(ref float x, ref float y, float size, bool solid = true) => Arena.Clamp(ref x, ref y, size, solid);
 
         private static void Face(HuntMonster m, float dx, float dy)
         {

@@ -130,7 +130,7 @@ namespace PawAI.Battle
                 }
                 else if (edge > c.BoltRange - 0.5f) Toward(h, near.X, near.Y, out mx, out my);
             }
-            if (mx != 0f || my != 0f) AwayFromEdge(h, c, ref mx, ref my);
+            if (mx != 0f || my != 0f) AwayFromEdge(h, sim.Arena, c, ref mx, ref my);
 
             // 4) chiêu: Tuyệt chiêu khi đông quái / có trùm; chiêu hệ khi có quái trong tầm; thủ khi máu thấp mà quái đang ở gần
             bool boss = false;
@@ -182,9 +182,8 @@ namespace PawAI.Battle
                 my = ny * Math.Sign(s);
             }
             // mép bãi chặn đường: đổi sang hướng vào trong
-            float r = sim.Config.ArenaRadius - sim.Config.HunterSize - 0.3f;
             float fx = h.X + mx * 0.8f, fy = h.Y + my * 0.8f;
-            if (fx * fx + fy * fy > r * r)
+            if (!sim.Arena.Inside(fx, fy, sim.Config.HunterSize + 0.3f))
             {
                 if (z.Shape == ZoneShape.Circle)
                 {
@@ -213,16 +212,27 @@ namespace PawAI.Battle
         }
 
         /// <summary>Đang chạy ra sát mép bãi thì bẻ hướng vào trong.</summary>
-        private static void AwayFromEdge(Hunter h, HuntConfig c, ref float mx, ref float my)
+        /// <summary>Đang chạy ra sát mép bãi thì bẻ hướng vào trong; đá / nấm chắn trước mặt thì đi vòng.</summary>
+        private static void AwayFromEdge(Hunter h, HuntArena arena, HuntConfig c, ref float mx, ref float my)
         {
-            float r = c.ArenaRadius - c.HunterSize;
+            float r = arena.EdgeAt(h.X, h.Y) - c.HunterSize;
             float d = (float)Math.Sqrt(h.X * h.X + h.Y * h.Y);
-            if (d < r - 0.8f || d < 1e-4f) return;
-            float ox = h.X / d, oy = h.Y / d;
-            float outward = mx * ox + my * oy;
-            if (outward <= 0f) return;
-            mx -= ox * outward * 1.2f;
-            my -= oy * outward * 1.2f;
+            if (d >= r - 0.8f && d > 1e-4f)
+            {
+                float ox = h.X / d, oy = h.Y / d;
+                float outward = mx * ox + my * oy;
+                if (outward > 0f)
+                {
+                    mx -= ox * outward * 1.2f;
+                    my -= oy * outward * 1.2f;
+                }
+            }
+            float l = (float)Math.Sqrt(mx * mx + my * my);
+            if (l < 1e-4f) return;
+            float ux = mx / l, uy = my / l;
+            arena.Avoid(h.X, h.Y, c.HunterSize, ref ux, ref uy, 1f, 1f);
+            mx = ux * l;
+            my = uy * l;
         }
 
         private static float Dist(float ax, float ay, float bx, float by) => (float)Math.Sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by));

@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using NUnit.Framework;
+using PawAI.Battle;
 using PawAI.Garden.Scenery;
 
 namespace PawAI.Tests
@@ -40,14 +41,40 @@ namespace PawAI.Tests
         public void OnlyFloorItemsInsideArena([Values(0, 1, 2)] int region)
         {
             int floor = 0;
+            HuntArena walk = HuntArena.For(region, R);
             foreach (SceneryItem it in ArenaScenery.Build(region, R).Items)
             {
-                if (new Vector2(it.Pos.X, it.Pos.Z).Length() >= R + 0.2f) continue;
+                if (!walk.Inside(it.Pos.X, it.Pos.Z, -0.2f)) continue;
+                if (OnObstacle(walk, it.Pos.X, it.Pos.Z, 0.15f)) continue;   // món chắn đúng chỗ vật cản của trận
                 Assert.IsTrue(ArenaScenery.IsFloorItem(it), it.Slot + " chắn trong bãi ở " + it.Pos);
                 floor++;
             }
             Assert.Greater(floor, 10, "nền bãi có hoa / nấm nhỏ / đá kê / lá súng, không trống trơn");
         }
+
+        private static bool OnObstacle(HuntArena walk, float x, float z, float margin)
+        {
+            foreach (ArenaObstacle o in walk.Obstacles)
+                if ((x - o.X) * (x - o.X) + (z - o.Y) * (z - o.Y) <= (o.Radius + margin) * (o.Radius + margin)) return true;
+            return false;
+        }
+
+        [Test]
+        public void EveryObstacleHasAVisibleBlocker([Values(0, 1, 2)] int region)
+        {
+            ArenaScene s = ArenaScenery.Build(region, R);
+            foreach (ArenaObstacle o in HuntArena.For(region, R).Obstacles)
+            {
+                float tallest = 0f;
+                foreach (SceneryItem it in s.Items)
+                    if (!ArenaScenery.IsFloorItem(it) && Dist(it.Pos.X, it.Pos.Z, o.X, o.Y) <= o.Radius) tallest = 1f;
+                foreach (Vector3 p in s.Structures.Pos)
+                    if (Dist(p.X, p.Z, o.X, o.Y) <= o.Radius) tallest = Math.Max(tallest, p.Y - s.HeightAt(p.X, p.Z));
+                Assert.Greater(tallest, 0.3f, $"{o.Kind} ở ({o.X}, {o.Y}) có món chắn nhìn thấy (chặn thật thì phải trông như chặn)");
+            }
+        }
+
+        private static float Dist(float ax, float ay, float bx, float by) => (float)Math.Sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by));
 
         [Test]
         public void SceneryEdgeIsNotCircular([Values(0, 1, 2)] int region)
@@ -57,10 +84,10 @@ namespace PawAI.Tests
             {
                 float a = k * (float)Math.PI * 2f / 64f;
                 float e = ArenaScenery.EdgeAt(region, R, (float)Math.Cos(a), (float)Math.Sin(a));
+                Assert.GreaterOrEqual(e - HuntArena.For(region, R).EdgeAngle(a), 0.39f, "mép cảnh luôn ngoài vùng chơi");
                 lo = Math.Min(lo, e);
                 hi = Math.Max(hi, e);
             }
-            Assert.GreaterOrEqual(lo, R + 0.4f, "mép cảnh luôn ngoài vùng chơi");
             Assert.Greater(hi - lo, 0.5f, "mép cảnh so le, không phải 1 vòng tròn");
         }
 
@@ -70,8 +97,9 @@ namespace PawAI.Tests
             ArenaScene s = ArenaScenery.Build(region, R);
             Assert.IsNotNull(s.Structures, "mỗi chương có công trình riêng (phế tích / khúc gỗ + rễ / cầu ván)");
             Assert.IsTrue(s.Structures.IsValid(out string why), why);
+            HuntArena walk = HuntArena.For(region, R);
             foreach (Vector3 p in s.Structures.Pos)
-                if (new Vector2(p.X, p.Z).Length() < R - 0.1f)
+                if (walk.Inside(p.X, p.Z, 0.1f) && !OnObstacle(walk, p.X, p.Z, 0.45f))
                     Assert.Less(p.Y - s.HeightAt(p.X, p.Z), 0.3f, "trong bãi chỉ rễ thấp sát đất ở " + p);
         }
 
@@ -85,7 +113,12 @@ namespace PawAI.Tests
                 Assert.AreNotEqual(PropKind.Tree, it.Kind, at);
                 Assert.AreNotEqual(PropKind.FarTree, it.Kind, at);
                 if (it.Kind == PropKind.Mushroom) Assert.LessOrEqual(it.Scale, 4.01f, at);
-                if (it.Kind == PropKind.Rock) Assert.LessOrEqual(it.Size.X, 0.43f, at);
+                if (it.Kind == PropKind.Rock)
+                {
+                    if (OnObstacle(HuntArena.For(region, R), it.Pos.X, it.Pos.Z, 0.15f))   // đá chặn đường phía trước: to nhưng lún thấp, không che bé
+                        Assert.Less(it.Pos.Y + it.Size.Y - ArenaScenery.Build(region, R).HeightAt(it.Pos.X, it.Pos.Z), 0.45f, at);
+                    else Assert.LessOrEqual(it.Size.X, 0.43f, at);
+                }
                 if (it.Kind == PropKind.Bush)
                 {
                     Assert.LessOrEqual(it.Scale, 0.51f, at);
@@ -101,9 +134,15 @@ namespace PawAI.Tests
             ArenaScene s = ArenaScenery.Build(region, R);
             Assert.IsTrue(s.Ground.IsValid(out string why), why);
             float floor = region == 2 ? ArenaScenery.LakeFloor : 0f;
-            for (float x = -R; x <= R; x += 0.5f)
-            for (float z = -R; z <= R; z += 0.5f)
-                if (x * x + z * z <= R * R) Assert.AreEqual(floor, s.HeightAt(x, z), 0.02f, "nền bãi phẳng ở " + x + ", " + z);
+            HuntArena walk = HuntArena.For(region, R);
+            for (float x = -R - 1f; x <= R + 1f; x += 0.5f)
+            for (float z = -R - 1f; z <= R + 1f; z += 0.5f)
+            {
+                if (!walk.Inside(x, z, 0.3f)) continue;
+                bool bar = false;
+                foreach (ArenaSandbar b in walk.Sandbars) bar |= Dist(x, z, b.X, b.Y) < b.Radius + 0.75f;
+                if (!bar) Assert.AreEqual(floor, s.HeightAt(x, z), 0.02f, "nền bãi phẳng ở " + x + ", " + z);
+            }
         }
 
         [Test]
@@ -122,8 +161,16 @@ namespace PawAI.Tests
             Assert.IsTrue(s.Shallow);
             Assert.IsNotNull(s.Water);
             Assert.IsTrue(s.Water.IsValid(out string why), why);
-            float depth = s.WaterY - s.HeightAt(0f, 0f);
-            Assert.That(depth, Is.InRange(0.1f, 0.3f), "nước ngập chân bé (đứng ở y = 0), không ngập người");
+            float depth = s.WaterY - s.HeightAt(0f, -0.5f);
+            Assert.That(depth, Is.InRange(0.1f, 0.3f), "nước ngập chân bé (đứng ở y = 0, chỗ đứng đầu trận), không ngập người");
+            foreach (ArenaSandbar b in HuntArena.For(2, R).Sandbars)   // doi cát: trận không làm chậm ở đây, cảnh cũng khô ở đây
+            {
+                float sand = s.HeightAt(b.X, b.Y);
+                Assert.Greater(sand, ArenaScenery.WaterLevel(2, R, b.X, b.Y), "mặt doi cát nhô khỏi nước");
+                Assert.That(sand, Is.InRange(-0.03f, 0.01f), "mặt cát ngang chân bé (không lún, không lơ lửng)");
+                float wx = b.X + b.Radius + 0.5f, wz = b.Y;
+                Assert.Greater(ArenaScenery.WaterLevel(2, R, wx, wz), s.HeightAt(wx, wz), "ra khỏi doi là nước lại");
+            }
             Assert.Greater(s.WaterY, 0f, "mặt nước trên chân bé");
             int lilies = 0, inside = 0;
             foreach (SceneryItem it in s.Items)
