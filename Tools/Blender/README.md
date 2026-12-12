@@ -169,4 +169,5 @@ blender -b --factory-startup --python Tools/Blender/meshy_rig.py -- Cat_Teen.glb
 - `--stage` đặt chiều cao chuẩn (0,90 m × 0,72 / 0,84 / 0,94 / 1 / 1,08), `--tris` số tam giác (mặc định 14000), `--facing` khi tự dò sai hướng đầu.
 - `--preview` ra 4 ảnh: cạnh, trước, trên (khớp là chấm đỏ, nhìn xuyên) và 1 tư thế thử (bước chân, ngoái đầu, vẫy đuôi) để soát da có bị rách, kéo sai không.
 - `RIG_WARN` báo chỗ dò không chắc (chân dính nhau, không thấy tai, đuôi dính thân): xem ảnh rồi chỉnh model hoặc tham số.
+- Model Hunyuan 3D Global: tool tự bỏ mảnh rác nằm trong thân hoặc lơ lửng gần thân (log `CLEAN`), vá cạnh hở nếu được (log `FIX`). Texture chỉ giữ base color, thu về `--tex` px (mặc định 2048) vì shader game chỉ đọc base color.
 - Cần: 4 chân tách rõ dưới bụng, đuôi không dính thân, đầu phía trước cao hơn lưng. Đã thử trên thân mèo tự dựng ở 3 hướng xoay.

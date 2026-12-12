@@ -10,6 +10,8 @@ Tuỳ chọn:
     --facing auto|+z|-z|+x|-x   hướng đầu trong toạ độ Unity của file vào (mặc định auto: đầu là phía nhiều lưới hơn ở trên cao)
     --preview <ảnh.png> ảnh kiểm tra: 3 góc nhìn, khớp xương là chấm màu, kèm 1 tư thế thử (chân bước, đầu ngoái, đuôi vẫy)
     --json <file.json>  ghi toạ độ khớp đã dò
+    --tex <px>          cạnh lớn nhất texture màu khi xuất (mặc định 2048; game chỉ dùng texture màu, bỏ normal / metallic)
+    --keep-underside    không sửa vùng tối dưới bụng (mặc định sửa: tool gen 3D hay tô tối chỗ ảnh không thấy, lộ ra khi chân bước)
 
 Model ra: 1 mesh da liền + Armature, xương đúng TÊN CHUẨN như thân tự dựng (Docs/SPECIES_SPEC.md mục 9):
 root, body, waist, chest, neck, head, jaw, ear_l/r(+_tip), leg_fl/fr(_lower, _foot), leg_bl/br(_lower, _hock, _foot),
@@ -52,12 +54,17 @@ def parse():
     if len(a) < 2:
         raise SystemExit("cần: <vào> <ra.fbx> [tuỳ chọn]")
     o = {"in": a[0], "out": a[1], "stage": "Adult", "height": None, "tris": 14000, "facing": "auto", "preview": None, "json": None,
-         "unity_ply": False}
+         "unity_ply": False, "tex": 2048, "underside": True}
     i = 2
     while i < len(a):
         k = a[i]
         if k == "--unity-ply":
             o["unity_ply"] = True
+        elif k == "--keep-underside":
+            o["underside"] = False
+        elif k == "--tex":
+            o["tex"] = int(a[i + 1])
+            i += 1
             i += 1
             continue
         v = a[i + 1]
@@ -137,7 +144,100 @@ def load(o):
     for p in ob.data.polygons:
         p.use_smooth = True
     print("WELD", before, "->", len(ob.data.vertices))
+    clean_parts(ob)
+    # vá lỗ nhỏ + quay pháp tuyến ra ngoài (lưới retopo hay có vài mặt lật, lên màn hình thành chấm đen / lỗ)
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    nb = sum(1 for e in bm.edges if e.is_boundary)
+    if nb:
+        bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
+        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    nb2 = sum(1 for e in bm.edges if e.is_boundary)
+    bm.to_mesh(ob.data)
+    bm.free()
+    print("FIX cạnh hở", nb, "->", nb2)
     return ob
+
+
+def clean_parts(ob):
+    """Bỏ mảnh rời thừa: mảnh nằm TRONG thân (Hunyuan hay để khối rác bên trong: phí tam giác, làm hỏng dò đuôi, lòi ra khi uốn)
+    và mảnh nhỏ lơ lửng cách xa thân. Giữ mảnh dính sát mặt thân (mắt, sừng rời)."""
+    from mathutils.bvhtree import BVHTree
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bm.verts.ensure_lookup_table()
+    seen = np.zeros(len(bm.verts), dtype=bool)
+    parts = []
+    for v in bm.verts:
+        if seen[v.index]:
+            continue
+        st, idx = [v], []
+        seen[v.index] = True
+        while st:
+            x = st.pop()
+            idx.append(x.index)
+            for e in x.link_edges:
+                y = e.other_vert(x)
+                if not seen[y.index]:
+                    seen[y.index] = True
+                    st.append(y)
+        parts.append(idx)
+    if len(parts) < 2:
+        bm.free()
+        return
+    parts.sort(key=len, reverse=True)
+    main = set(parts[0])
+    faces = [f for f in bm.faces if f.verts[0].index in main]
+    vmap = {}
+    co = []
+    tris = []
+    for f in faces:
+        ids = []
+        for v in f.verts:
+            if v.index not in vmap:
+                vmap[v.index] = len(co)
+                co.append(v.co.copy())
+            ids.append(vmap[v.index])
+        tris.append(ids)
+    tree = BVHTree.FromPolygons(co, tris)
+    size = max(ob.dimensions) or 1.0
+    dirs = [Vector((1, 0.013, 0.007)).normalized(), Vector((-0.011, 1, 0.017)).normalized(), Vector((0.009, -0.015, -1)).normalized()]
+
+    def inside(p):
+        votes = 0
+        for d in dirs:
+            hits, o = 0, p.copy()
+            for _ in range(64):
+                loc, _n, _i, _d = tree.ray_cast(o, d)
+                if loc is None:
+                    break
+                hits += 1
+                o = loc + d * 1e-5 * size
+            votes += hits % 2
+        return votes >= 2
+
+    kill = []
+    for idx in parts[1:]:
+        pts = [bm.verts[i].co for i in idx]
+        sample = pts[::max(1, len(pts) // 24)]
+        n_in = sum(1 for q in sample if inside(q))
+        dists = [tree.find_nearest(q)[3] for q in sample]
+        dmin = min(dists, default=0.0)
+        if n_in >= 0.7 * len(sample) and float(np.median(dists)) > 0.02 * size:   # sát mặt (miệng, lưỡi) thì giữ
+            kill.append((idx, "trong thân"))
+            continue
+        if len(idx) < 0.03 * len(main) and dmin > 0.015 * size:
+            kill.append((idx, "lơ lửng"))
+    dead = [bm.verts[i] for idx, _ in kill for i in idx]
+    if dead:
+        bmesh.ops.delete(bm, geom=dead, context='VERTS')
+        bm.to_mesh(ob.data)
+        ob.data.update()
+    bm.free()
+    for idx, why in kill:
+        print("CLEAN bỏ mảnh %d đỉnh (%s)" % (len(idx), why))
+    print("CLEAN còn", len(parts) - len(kill), "mảnh /", len(parts))
 
 
 def verts_u(ob):
@@ -296,7 +396,7 @@ def detect(ob):
         nm = "leg_" + key
         upper = leg_slice(m, 0.7 * yb, 0.08 * yb)
         z_top = upper[2]
-        y_top = body_center_at(z_top) - 0.15 * thick
+        y_top = min(body_center_at(z_top) - 0.15 * thick, yb + 0.45 * thick)   # chân ngắn: khớp vai / hông không cao quá bụng nhiều
         x_top = upper[0] * 0.95
         J[nm] = np.array([x_top, y_top, z_top])
         foot = leg_slice(m, 0.12 * yb, 0.08 * yb)
@@ -549,6 +649,108 @@ def skin(ob, rig, J, info):
 
 # ---------------------------------------------------------------- xuất + ảnh kiểm tra
 
+def base_image(ob):
+    """Ảnh màu gốc (nối vào Base Color); bỏ các ảnh khác (normal, metallic / roughness): game chỉ dùng texture màu."""
+    img = None
+    for mat in ob.data.materials:
+        if not mat or not mat.node_tree:
+            continue
+        nt = mat.node_tree
+        for n in list(nt.nodes):
+            if n.type != 'TEX_IMAGE' or not n.image:
+                continue
+            to = [l.to_socket.name for l in n.outputs[0].links]
+            if "Base Color" in to and img is None:
+                img = n.image
+            elif "Base Color" not in to:
+                nt.nodes.remove(n)
+        for n in nt.nodes:
+            if n.type == 'BSDF_PRINCIPLED':
+                n.inputs["Metallic"].default_value = 0.0
+                n.inputs["Roughness"].default_value = 0.8
+    return img
+
+
+def raster_mask(uvs, w, h):
+    """uvs: (k, 3, 2) tam giác UV → mặt nạ điểm ảnh (h, w) phủ bởi các tam giác."""
+    mask = np.zeros((h, w), dtype=bool)
+    P = uvs * np.array([w, h]) - 0.5
+    for t in P:
+        x0, y0 = np.floor(t.min(axis=0)).astype(int)
+        x1, y1 = np.ceil(t.max(axis=0)).astype(int)
+        x0, y0 = max(x0, 0), max(y0, 0)
+        x1, y1 = min(x1, w - 1), min(y1, h - 1)
+        if x1 < x0 or y1 < y0:
+            continue
+        xs, ys = np.meshgrid(np.arange(x0, x1 + 1), np.arange(y0, y1 + 1))
+        (ax, ay), (bx, by), (cx, cy) = t
+        den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+        if abs(den) < 1e-12:
+            continue
+        l1 = ((by - cy) * (xs - cx) + (cx - bx) * (ys - cy)) / den
+        l2 = ((cy - ay) * (xs - cx) + (ax - cx) * (ys - cy)) / den
+        e = 1.5 / max(1.0, np.abs(den) ** 0.5)
+        ins = (l1 >= -e) & (l2 >= -e) & (1 - l1 - l2 >= -e)
+        mask[ys[ins], xs[ins]] = True
+    return mask
+
+
+def prep_texture(o, ob, info):
+    img = base_image(ob)
+    if img is None:
+        print("TEX không có ảnh màu")
+        return
+    w0, h0 = img.size
+    if max(w0, h0) > o["tex"] > 0:
+        k = o["tex"] / max(w0, h0)
+        img.scale(max(1, int(w0 * k)), max(1, int(h0 * k)))
+    w, h = img.size
+    fixed = 0
+    if o["underside"] and ob.data.uv_layers:
+        me = ob.data
+        me.calc_loop_triangles()
+        nt = len(me.loop_triangles)
+        lv = np.empty(nt * 3, dtype=np.int64)
+        me.loop_triangles.foreach_get("loops", lv)
+        vv = np.empty(nt * 3, dtype=np.int64)
+        me.loop_triangles.foreach_get("vertices", vv)
+        nrm = np.empty(nt * 3)
+        me.loop_triangles.foreach_get("normal", nrm)
+        nrm = nrm.reshape(nt, 3)
+        uv = np.empty(len(me.loops) * 2)
+        me.uv_layers.active.data.foreach_get("uv", uv)
+        uv = uv.reshape(-1, 2)
+        co = np.empty(len(me.vertices) * 3)
+        me.vertices.foreach_get("co", co)
+        co = co.reshape(-1, 3)
+        cz = co[vv.reshape(nt, 3), 2].mean(axis=1)            # độ cao (Blender Z = Unity Y)
+        head = info["head"][vv.reshape(nt, 3)].any(axis=1)
+        uvt = uv[lv.reshape(nt, 3)]
+        px = np.empty(w * h * 4, dtype=np.float32)
+        img.pixels.foreach_get(px)
+        px = px.reshape(h, w, 4)
+        lum = px[..., :3] @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+        # thân: mặt quay xuống / ngang ở nửa dưới; đầu: chỉ mặt quay hẳn xuống (cằm), ngưỡng tối hơn để không đụng mắt, miệng
+        for sel, k in (((nrm[:, 2] < 0.25) & (cz < 0.5 * info["H"]) & ~head, 0.55), (head & (nrm[:, 2] < -0.3), 0.2)):
+            mask = raster_mask(uvt[sel], w, h)
+            if np.count_nonzero(mask) < 100:
+                continue
+            med = float(np.median(lum[mask]))
+            good = mask & (lum > 0.6 * med)
+            if np.count_nonzero(good) < 50:
+                continue
+            fill = np.median(px[good][:, :3], axis=0)
+            wgt = np.clip((k * med - lum) / (0.2 * med + 1e-6), 0, 1) * mask
+            fixed += int(np.count_nonzero(wgt > 0.5))
+            px[..., :3] = px[..., :3] * (1 - wgt[..., None]) + fill[None, None, :] * wgt[..., None]
+            lum = px[..., :3] @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+        if fixed:
+            img.pixels.foreach_set(px.ravel())
+            img.update()
+    img.pack()
+    print("TEX %dx%d -> %dx%d, sửa %d điểm ảnh tối dưới bụng" % (w0, h0, w, h, fixed))
+
+
 def export(o, ob, rig):
     os.makedirs(os.path.dirname(os.path.abspath(o["out"])), exist_ok=True)
     bpy.ops.object.select_all(action='DESELECT')
@@ -631,6 +833,7 @@ def main():
     J, info = detect(ob)
     rig = build_armature(J, info["H"])
     skin(ob, rig, J, info)
+    prep_texture(o, ob, info)
     export(o, ob, rig)
     if o["json"]:
         with open(o["json"], "w", encoding="utf-8") as fh:
