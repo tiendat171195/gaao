@@ -26,7 +26,7 @@ import json
 import math
 import os
 import sys
-from mathutils import Vector, Matrix
+from mathutils import Vector, Matrix, kdtree
 
 import numpy as np
 
@@ -571,6 +571,30 @@ def seg_dist(P, a, b):
     return np.linalg.norm(P - (a + t[:, None] * ab), axis=1)
 
 
+def dist_to(U, sel, other):
+    """Khoảng cách từ mỗi đỉnh trong sel tới đỉnh gần nhất thuộc other (ngoài sel: 0)."""
+    out = np.zeros(len(U))
+    pts = np.nonzero(other)[0]
+    if len(pts) == 0:
+        out[sel] = np.inf
+        return out
+    kd = kdtree.KDTree(len(pts))
+    for i, v in enumerate(pts):
+        kd.insert(Vector(U[v]), i)
+    kd.balance()
+    for v in np.nonzero(sel)[0]:
+        out[v] = kd.find(Vector(U[v]))[2]
+    return out
+
+
+def head_region(U, J, info, leg_any):
+    """Vùng đầu cho trọng số: khối đầu đã dò + cả cằm, má quanh tâm đầu (mèo con đầu to, cằm thấp hơn lưng)."""
+    r = info["head_r"]
+    hc = J["head"] + np.array([0, 0.15 * r, 0.2 * r])
+    ball = (np.linalg.norm(U - hc, axis=1) < 1.0 * r) & (U[:, 2] > J["neck"][2]) & ~leg_any
+    return info["head"] | ball
+
+
 def skin(ob, rig, J, info):
     U = verts_u(ob)
     n = len(U)
@@ -602,17 +626,30 @@ def skin(ob, rig, J, info):
             sx = -1 if k[1] == "l" else 1
             allow[np.sign(U[:, 0]) == -sx, idx[nm]] = False
             allow[info["head"], idx[nm]] = False
-    hm = info["head"]
+    hm = head_region(U, J, info, leg_any)
     for nm in names:
         if nm.startswith("tail_") or nm.startswith("leg_") or nm in ("body", "waist"):
             allow[hm, idx[nm]] = False
     for nm in ("head", "jaw", "ear_l", "ear_r"):
         allow[~hm & (U[:, 2] < J["chest"][2]), idx[nm]] = False
+    # tai chỉ ăn phần nhô trên đỉnh sọ, không ăn mắt / má
+    ear_ok = hm & (U[:, 1] > J["socket_head_top"][1] - 0.2 * info["head_r"])
     for side, sx in (("l", -1), ("r", 1)):
         allow[np.sign(U[:, 0]) == -sx, idx["ear_" + side]] = False
-    jaw_ok = hm & (U[:, 1] < J["head"][1]) & (U[:, 2] > J["head"][2])
+        allow[~ear_ok, idx["ear_" + side]] = False
+    # hàm: chỉ quanh miệng / cằm, không ăn cả má (đầu to há hàm kéo xệ má)
+    r = info["head_r"]
+    jaw_ok = hm & (np.linalg.norm(U - J["socket_mouth"], axis=1) < 0.55 * r) & (U[:, 1] < J["socket_mouth"][1] + 0.1 * r)
     allow[~jaw_ok, idx["jaw"]] = False
+    # đầu cứng: phần đầu xa gốc cổ chỉ theo đầu / hàm / tai, không dính cổ, ngực
+    rigid = hm & (dist_to(U, hm, ~hm) > 0.3 * r)
+    for nm in ("neck", "chest", "waist", "body"):
+        if nm in idx:
+            allow[rigid, idx[nm]] = False
     D = np.where(allow, D, np.inf)
+    # đầu to: khoảng cách tới xương đầu tính theo bán kính đầu để má không rơi về cổ
+    if "head" in idx:
+        D[hm, idx["head"]] *= min(1.0, 0.06 * H / max(1e-6, 0.6 * r))
     sig = 0.06 * H
     Wt = np.exp(-(D / sig) ** 2)
     # giữ 3 xương gần nhất
@@ -766,7 +803,7 @@ def export(o, ob, rig):
 def test_pose(rig):
     pb = rig.pose.bones
     for nm, ang, ax in (("leg_fl", 30, 'X'), ("leg_fr", -25, 'X'), ("leg_bl", -25, 'X'), ("leg_br", 30, 'X'),
-                        ("leg_fl_lower", -30, 'X'), ("head", 25, 'Z'), ("neck", 10, 'Z'), ("jaw", 15, 'X'),
+                        ("leg_fl_lower", -30, 'X'), ("head", 25, 'Y'), ("neck", 10, 'Y'), ("jaw", 15, 'X'),
                         ("tail_1", 25, 'Z'), ("tail_2", 25, 'Z'), ("tail_3", 25, 'Z'), ("ear_l", 25, 'Z')):
         if nm in pb:
             pb[nm].rotation_mode = 'XYZ'
