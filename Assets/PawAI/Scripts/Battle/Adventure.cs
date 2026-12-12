@@ -281,8 +281,9 @@ namespace PawAI.Battle
             reason = null;
             if (stage < 0 || stage >= _stages.Count) reason = "không có màn này";
             else if (!IsUnlocked(stage)) reason = "chưa mở: thắng màn trước đã";
-            else if (!BattleSession.CanStart(_pets, _health, out string why)) reason = "thú " + why;
-            else if (_pets.Current.Needs.Energy < _cfg.MinEnergy) reason = "bé mệt rồi, cho bé ngủ hoặc uống nước tăng lực đã";
+            else if (!BattleSession.CanStart(_pets, _health, out string why)) reason = _pets.HasPet ? "thú " + why : "chưa có bé";
+            else if (_pets.Current.Needs.Energy < _cfg.MinEnergy)
+                reason = Features.Shop ? "bé mệt rồi, cho bé ngủ hoặc uống nước tăng lực đã" : "bé mệt rồi, cho bé ngủ một lát đã";
             return reason == null;
         }
 

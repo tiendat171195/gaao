@@ -249,7 +249,9 @@ namespace PawAI.Battle
         public static BattleKit KitOf(EvolutionService evo)
         {
             if (evo == null) return BattleKit.Classic;
-            BattleKit kit = BattleKit.For((int)evo.Stage, (int)(evo.Stage >= EvolutionStage.Adult ? evo.Form : evo.LeaningForm));
+            // Baby chưa có hệ (lông kem trơn, vồ / cào không màu hệ): từ Child mới theo dạng đang nghiêng tới
+            AdultForm element = evo.Stage == EvolutionStage.Baby ? AdultForm.None : evo.Stage >= EvolutionStage.Adult ? evo.Form : evo.LeaningForm;
+            BattleKit kit = BattleKit.For((int)evo.Stage, (int)element);
             PetDna dna = evo.Dna;
             if (dna != null) kit = kit.WithSpecies(dna.Species, dna.Variant);
             return DebugElement.HasValue ? kit.WithElement(DebugElement.Value) : kit;

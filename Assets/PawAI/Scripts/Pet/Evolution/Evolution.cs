@@ -134,6 +134,12 @@ namespace PawAI.Pet
         /// <summary>Phase 22: dáng do cách nuôi (0 = gầy / chưa săn chắc). Size = hệ số cỡ thân, 0 = chưa biết (coi như 1).</summary>
         public float Fat, Fit, Size;
 
+        /// <summary>
+        /// Giai đoạn thật + 1 (0 = không rõ, đọc theo độ lớn tổng như trước). Đầu Child độ lớn tổng = 0 và đầu Teen = 0,35, dưới
+        /// ngưỡng đọc của view, nên không có số này thì chạm kén xong bé vẫn mang hình giai đoạn cũ thêm vài giờ.
+        /// </summary>
+        public int StageHint;
+
         public BodyLook Body => new BodyLook { Fat = Fat, Fit = Fit, Size = Size > 0f ? Size : 1f };
 
         public void SetBody(BodyLook b)
@@ -361,6 +367,25 @@ namespace PawAI.Pet
         public static bool KnowsEnough(PetData pet, EvolutionConfig c) =>
             pet.Growth.LearnedSkills >= c.UltimateSkillsNeeded || BondRules.TrickCount(pet.Bond) >= c.UltimateTricksNeeded;
 
+        /// <summary>
+        /// Các điều kiện Ultimate (ngoài số ngày) bé còn thiếu, ghi ngắn để hiện trên chip tên / thẻ lên Adult; rỗng = đủ hết.
+        /// Phase 1 ẩn sổ tay + mẹo nên đây là chỗ duy nhất người chơi biết cần gì (soát Phase 1, 12/12/2026).
+        /// </summary>
+        public static List<string> UltimateNeeds(PetData pet, DateTime now, EvolutionConfig c)
+        {
+            var need = new List<string>();
+            PetGrowth g = pet?.Growth;
+            if (g == null) return need;
+            if (!KnowsEnough(pet, c))
+                need.Add("học đủ " + c.UltimateSkillsNeeded + " chiêu ở sân tập (" + Math.Min(g.LearnedSkills, c.UltimateSkillsNeeded) + "/" +
+                         c.UltimateSkillsNeeded + ")");
+            float care = CareScore(g);
+            if (care < c.UltimateMinCareScore) need.Add("chăm đều tay 7 ngày (điểm chăm " + (int)care + "/" + (int)c.UltimateMinCareScore + ")");
+            double healthyDays = g.LastIllUtc.HasValue ? (now - g.LastIllUtc.Value).TotalDays : pet.AgeDays(now);
+            if (healthyDays < c.UltimateHealthyDays) need.Add("khỏe " + (int)c.UltimateHealthyDays + " ngày liền không ốm");
+            return need;
+        }
+
         /// <summary>Dạng đang nghiêng về (đã chốt thì là dạng đã chốt).</summary>
         public static AdultForm Leaning(PetData pet, EvolutionConfig c) =>
             pet.Growth.Form != AdultForm.None ? pet.Growth.Form : FormFor(pet, c);
@@ -391,7 +416,7 @@ namespace PawAI.Pet
         /// </summary>
         public static GrowthLook LookOf(EvolutionStage stage, AdultForm form, EvolutionConfig c)
         {
-            var look = new GrowthLook();
+            var look = new GrowthLook { StageHint = (int)stage + 1 };
             switch (stage)
             {
                 case EvolutionStage.Child:
@@ -418,6 +443,7 @@ namespace PawAI.Pet
         {
             var look = new GrowthLook();
             PetGrowth g = pet.Growth;
+            look.StageHint = (int)g.Stage + 1;
             look.SetBody(LifestyleRules.Body(g.Life));
             double age = GrowthDays(g);
             if (g.Stage >= EvolutionStage.Adult && g.Form != AdultForm.None)

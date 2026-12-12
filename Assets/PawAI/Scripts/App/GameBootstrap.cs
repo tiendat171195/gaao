@@ -47,6 +47,11 @@ namespace PawAI.App
             DontDestroyOnLoad(gameObject);
             Application.targetFrameRate = 60;   // điện thoại mặc định chỉ 30 khung hình / giây: vuốt + hoạt cảnh sẽ giật
             var log = new UnityLog();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // công tắc vườn 3D + "tính năng gác lại" đã đổi trong bảng DEV ở lần chơi trước (Phase 21.6). Đọc TRƯỚC khi tạo
+            // service: quà bóng, nhiệm vụ ngày, hướng dẫn... quyết định theo Features lúc tạo.
+            GardenDevPrefs.Load();
+#endif
             var cfg = GameConfig.CreateDefault();
             var serializer = new NewtonsoftSerializer();
             var save = new JsonFileSaveService(Path.Combine(Application.persistentDataPath, "save"), serializer);
@@ -71,16 +76,20 @@ namespace PawAI.App
             Services.Register(bus);
             Services.Register(_pets);
 
+            // Sức khỏe + tiến hóa tạo TRƯỚC khi nạp file lưu: EvolutionService tự gắn stepper vào PetService, nên lần tính bù
+            // thời gian tắt app (LoadOrCreate → Simulate) cũng cộng giờ lớn / điểm chăm / Lifestyle. Tạo sau thì khoảng tắt app
+            // chỉ tính nhu cầu + sức khỏe, bé không lớn khi app bị tắt hẳn (soát Phase 1, 12/12/2026).
+            var health = new HealthService(_pets, time, cfg);
+            Services.Register(health);
+            var evo = new EvolutionService(_pets, health, time, bus, cfg);   // tự gắn vào PetService (chạy mỗi bước thời gian)
+            Services.Register(evo);
+
             _pets.LoadOrCreate("Kem");
             LogPet(time);
 
             // Vườn (Phase 1.2): luật chăm sóc + "bộ não" thú đều là C# thuần
             var gardenCfg = new GardenConfig();
             var layout = GardenLayout.CreateDefault();
-            var health = new HealthService(_pets, time, cfg);
-            Services.Register(health);
-            var evo = new EvolutionService(_pets, health, time, bus, cfg);   // tự gắn vào PetService (chạy mỗi bước thời gian)
-            Services.Register(evo);
             var care = new CareActionService(_pets, health, evo, gardenCfg, time, bus, log);
             var brain = new PetBrain(layout, gardenCfg, new SeededRandom(rng.NextUInt()), _pets, care);
             Services.Register(gardenCfg);
@@ -304,7 +313,6 @@ namespace PawAI.App
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             gameObject.AddComponent<DebugOverlay>();   // công cụ test, không có trong bản phát hành
-            GardenDevPrefs.Load();   // công tắc vườn 3D đã đổi trong bảng DEV ở lần chơi trước (Phase 21.6)
 #endif
             SceneFlow.EnterGarden(Services);
         }

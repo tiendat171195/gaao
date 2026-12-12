@@ -42,6 +42,13 @@ namespace PawAI.Core
         /// <summary>Mẹo hướng dẫn lẻ hiện theo tình huống (TipService). Phase 1 gác ("mẹo ẩn luôn"); hướng dẫn 8 bước lúc đầu vẫn chạy.</summary>
         public static bool Tips;
 
+        /// <summary>
+        /// Trứng nở ra đủ 12 loài (bốc theo độ hiếm). Phase 1 chỉ có Mèo (Dat: "Cat only"; model 3D mới có đủ 12 dạng Mèo) nên mặc
+        /// định tắt: thú mới + trứng sau khi bé mất đều là Mèo. Không thuộc nhóm "tính năng gác lại" của bảng DEV (bật nó lên thì
+        /// loài khác mượn tạm model Mèo). Test bộ loài Phase 19 tự bật.
+        /// </summary>
+        public static bool AllSpecies;
+
         static Features() => Reset();
 
         /// <summary>Về đúng bản Phase 1: mọi tính năng gác lại đều tắt.</summary>
@@ -55,6 +62,7 @@ namespace PawAI.Core
             SeedShop = false;
             Book = false;
             Tips = false;
+            AllSpecies = false;
         }
 
         /// <summary>Bật hết (bảng DEV / test của các tính năng đã gác).</summary>

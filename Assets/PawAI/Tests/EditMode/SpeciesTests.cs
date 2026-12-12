@@ -127,17 +127,42 @@ namespace PawAI.Tests
         [Test]
         public void Eggs_HalfStayInParentLine()
         {
-            var rng = new SeededRandom(5);
-            int same = 0;
-            const int n = 1000;
-            for (int i = 0; i < n; i++)
+            Features.AllSpecies = true;   // luật đủ 12 loài (Phase 19); Phase 1 chỉ Mèo, xem Phase1_EggsAndNewPets_AlwaysCat
+            try
+            {
+                var rng = new SeededRandom(5);
+                int same = 0;
+                const int n = 1000;
+                for (int i = 0; i < n; i++)
+                {
+                    var parent = new PetData { Id = "p" + i, Name = "P", Dna = DnaGenerator.Random(rng, 1, Species.Eagle) };
+                    EggData egg = EggFactory.Lay(parent, new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc), 6, rng);
+                    if (egg.Dna.Species == (int)Species.Eagle) same++;
+                    Assert.Less(egg.Dna.Variant, SpeciesCatalog.Get((Species)egg.Dna.Species).Variants.Length);
+                }
+                Assert.That(same / (float)n, Is.InRange(0.45f, 0.6f), "khoảng nửa số trứng cùng loài với bé cũ");
+            }
+            finally
+            {
+                Features.Reset();
+            }
+        }
+
+        [Test]
+        public void Phase1_EggsAndNewPets_AlwaysCat()
+        {
+            Features.Reset();
+            var rng = new SeededRandom(11);
+            for (int i = 0; i < 300; i++)
             {
                 var parent = new PetData { Id = "p" + i, Name = "P", Dna = DnaGenerator.Random(rng, 1, Species.Eagle) };
                 EggData egg = EggFactory.Lay(parent, new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc), 6, rng);
-                if (egg.Dna.Species == (int)Species.Eagle) same++;
-                Assert.Less(egg.Dna.Variant, SpeciesCatalog.Get((Species)egg.Dna.Species).Variants.Length);
+                Assert.AreEqual((int)Species.Cat, egg.Dna.Species, "trứng sau khi bé mất vẫn là Mèo");
+                Assert.Less(egg.Dna.Variant, SpeciesCatalog.Get(Species.Cat).Variants.Length);
             }
-            Assert.That(same / (float)n, Is.InRange(0.45f, 0.6f), "khoảng nửa số trứng cùng loài với bé cũ");
+            var f = new GardenFixture();
+            for (int i = 0; i < 50; i++)
+                Assert.AreEqual((int)Species.Cat, f.Pets.CreateNewPet("Kem" + i).Dna.Species, "thú mới (lần đầu chơi) là Mèo");
         }
 
         [Test]

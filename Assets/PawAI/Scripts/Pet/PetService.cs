@@ -347,7 +347,7 @@ namespace PawAI.Pet
         /// <summary>Cho nở 1 con thú mới với DNA ngẫu nhiên (lần đầu chơi / công cụ test). Bia mộ cũ vẫn giữ.</summary>
         public PetData CreateNewPet(string name)
         {
-            PetData pet = NewPet(name, DnaGenerator.Random(_rng), DnaGenerator.RandomHidden(_rng));
+            PetData pet = NewPet(name, DnaGenerator.Random(_rng, 1, Features.AllSpecies ? (Species?)null : Species.Cat), DnaGenerator.RandomHidden(_rng));
             if (_game == null) _game = new GameSave();
             _game.Pet = pet;
             _game.Egg = null;
@@ -467,6 +467,21 @@ namespace PawAI.Pet
             HealthChange change = HealthRules.AfterCare(pet.Health, pet.Needs, _time.UtcNow, _cfg);
             if (change != HealthChange.None) PublishHealth(pet, before, change);
             _bus.Publish(new PetNeedsChanged(pet));
+            SaveAfterCare();
+        }
+
+        private DateTime _lastCareSaveUtc = DateTime.MinValue;
+
+        /// <summary>
+        /// Lưu sau lần chăm (tối đa 1 lần / 30 giây): app bị tắt đột ngột không kịp OnPause thì vẫn giữ được việc vừa chăm, lần mở
+        /// sau không tính bù khoảng đó thành bỏ bê.
+        /// </summary>
+        private void SaveAfterCare()
+        {
+            DateTime now = _time.UtcNow;
+            if ((now - _lastCareSaveUtc).TotalSeconds < 30.0 && now >= _lastCareSaveUtc) return;
+            _lastCareSaveUtc = now;
+            Save();
         }
 
         /// <summary>Tiêu hao nhu cầu (vd tập luyện tốn năng lượng + no bụng). amount >= 0.</summary>

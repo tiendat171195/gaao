@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using PawAI.Core;
 
@@ -132,6 +133,10 @@ namespace PawAI.Pet
 
         /// <summary>Còn bao nhiêu giờ lớn nữa tới giai đoạn kế (0 = đủ giờ).</summary>
         public double HoursToNext => EvolutionRules.HoursToNext(Growth, _cfg.Evolution);
+
+        /// <summary>Điều kiện Ultimate còn thiếu (ngoài số ngày); rỗng = đủ hoặc không phải Adult.</summary>
+        public List<string> UltimateNeeds => _pets.HasPet && Stage == EvolutionStage.Adult
+            ? EvolutionRules.UltimateNeeds(_pets.Current, _time.UtcNow, _cfg.Evolution) : new List<string>();
 
         /// <summary>Vòng lớn: phần đường từ giai đoạn này tới giai đoạn sau (0..1).</summary>
         public float ProgressToNext => EvolutionRules.ProgressToNext(Growth, _cfg.Evolution);

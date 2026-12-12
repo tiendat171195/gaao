@@ -379,8 +379,8 @@ namespace PawAI.App
             string drops = farm == null ? "" : "\nQuái hay rơi hạt " + string.Join(", ", seeds) +
                            (s.Boss ? " · trùm rơi " + adv.Loot.BossSeeds + " hạt " + farm.Def(HuntLoot.BossSeed(s.Region)).Name : "");
             string body = "Mục tiêu: " + plan.GoalText + "\n" + (s.Boss ? "TRÙM vùng · " : "") + "Độ khó với bé: " + DifficultyNames[(int)adv.DifficultyOf(stage)] +
-                          " · " + StarText(stars) + "\n" + reward + "\nGặp: " + string.Join(", ", names) + " · " + plan.Waves.Count + " đợt, " +
-                          plan.TotalMonsters + " con" + drops + "\nKéo để chạy né vùng đỏ · thả tay bé tự đánh · " +
+                          " · " + StarText(stars) + "\n" + reward + "\nGặp: " + string.Join(", ", names) + " · " + plan.Waves.Count + " đợt" +
+                          (plan.Goal == HuntGoal.Collect ? " (quái ra liên tục)" : ", " + plan.TotalMonsters + " con") + drops + "\nKéo để chạy né vùng đỏ · thả tay bé tự đánh · " +
                           HuntSkills.Describe(BattleSession.KitOf(_services.Get<EvolutionService>()));
             bool ok = adv.CanStart(stage, out string reason);
             if (!ok) body += "\nChưa đi được: " + reason + ".";

@@ -427,6 +427,11 @@ namespace PawAI.Pet.View
             float total = look.Total;
             EvolutionStage st = look.Ultimate ? EvolutionStage.Ultimate : total >= 0.78f ? EvolutionStage.Adult : total >= 0.36f ? EvolutionStage.Teen
                               : total >= 0.09f ? EvolutionStage.Child : EvolutionStage.Baby;
+            if (look.StageHint > 0 && !look.Ultimate)   // biết giai đoạn thật: đổi hình ngay lúc chạm kén (Adult chưa có dạng thì giữ cách đọc cũ)
+            {
+                var real = (EvolutionStage)(look.StageHint - 1);
+                if (real < EvolutionStage.Adult || st >= EvolutionStage.Adult) st = real;
+            }
             AdultForm f = AdultForm.None;
             float best = 0.2f;
             foreach (AdultForm k in Forms)

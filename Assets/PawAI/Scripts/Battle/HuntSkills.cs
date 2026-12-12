@@ -279,7 +279,7 @@ namespace PawAI.Battle
         {
             HuntSkillDef v = Special(kit), z = Ultimate(kit);
             HuntDefenseDef d = Defense(kit);
-            string s = Bolt(kit) != null ? "Đứng yên: tự bắn đạn " + ElementSkills.ElementName(kit.Element) : "Đứng yên: tự lao tới cắn";
+            string s = Bolt(kit) != null ? "Đứng yên: tự bắn đạn " + ElementSkills.ElementName(kit.Element) : "Đứng yên: tự lao tới đánh gần";
             s += v != null ? " · Chiêu: " + v.Name : " · Chiêu hệ mở khi lên Child";
             s += d != null ? " · Thủ: " + d.Name : " · Thủ hệ mở khi lên Teen";
             s += z != null ? " · Tuyệt chiêu: " + z.Name : " · Tuyệt chiêu mở khi lên Adult";

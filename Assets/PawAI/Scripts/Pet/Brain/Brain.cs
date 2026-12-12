@@ -204,6 +204,10 @@ namespace PawAI.Pet
         /// <summary>Ngày (yyyy-MM-dd) bé đã ngẫm lại gần nhất (trang nhật ký đã viết lại bằng bộ não LLM).</summary>
         public string ReflectDay;
 
+        /// <summary>Trang nhật ký đang nhờ AI viết lại + số lần đã thử (app bị tắt giữa chừng thì lần mở sau thử tiếp, tối đa 2 lần).</summary>
+        public string ReflectTryDay;
+        public int ReflectTries;
+
         public CombatMemory Combat = new CombatMemory();
 
         /// <summary>Chiến thuật trận gần nhất (null = chưa có).</summary>

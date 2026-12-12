@@ -56,7 +56,7 @@ namespace PawAI.App
         {
             if (_services == null || !_services.TryGet(out BondService bond)) return false;
             bool diary = _services.TryGet(out DiaryService d) && d.HasUnread;
-            return bond.GiftReady || MemCount() > _seenMemories || diary;
+            return bond.GiftReady || (Features.Book && MemCount() > _seenMemories) || diary;   // thẻ Kỷ niệm ẩn ở Phase 1
         }
 
         // ------------------------------------------------------------------ tin vui (hiện khi đang ở vườn)
@@ -96,6 +96,11 @@ namespace PawAI.App
                         : evo.IsEvolutionPending ? "Bé đủ lớn cho giai đoạn sau rồi, chạm bé lần nữa nhé!"
                         : evo.HoursToNext <= 0.0 ? "Giai đoạn sau: " + evo.NextStage.Value + (Features.Book ? " (xem điều kiện trong sổ tay)." : ".")
                         : "Giai đoạn sau: " + evo.NextStage.Value + " (" + GrowthText.Left(evo.HoursToNext) + " nếu bé khỏe, chăm tốt thì nhanh hơn).";
+            if (evo.NextStage == EvolutionStage.Ultimate && !evo.IsEvolutionPending)   // sổ tay ẩn: nói luôn điều kiện Ultimate ở đây
+            {
+                var need = evo.UltimateNeeds;
+                if (need.Count > 0) next += "\nĐể lên Ultimate bé cần: " + string.Join(", ", need) + ".";
+            }
             _careCards.Add(new KeyValuePair<string, string>(PetName + " đã thành " + e.Stage + "!",
                 (e.Text != null ? e.Text + "\n" : "") + next));
             FlushCareNews();
@@ -135,12 +140,19 @@ namespace PawAI.App
                 GardenUi.ShowCard(title, string.Join("\n\n", bodies));
                 return;
             }
-            if (_careCards.Count == 0 && !GardenUi.IsOpen && Time.unscaledTime >= _diaryAfter && ShowDiaryPage()) return;
+            if (_careCards.Count == 0 && !GardenUi.IsOpen && Time.unscaledTime >= _diaryAfter && !WaitingForReflect() && ShowDiaryPage()) return;
             if (_careToasts.Count == 0 || Time.unscaledTime < _careToastFree) return;
             GardenUi.Toast(_careToasts[0], 3.2f);
             _careToasts.RemoveAt(0);
             _careToastFree = Time.unscaledTime + 3.5f;
         }
+
+        /// <summary>
+        /// AI trên máy đang viết lại trang nhật ký hôm nay (vài phút trên điện thoại): chờ tối đa ~2,5 phút sau lúc được mở để bạn
+        /// đọc bản AI viết thay vì bản mẫu. Không có AI / AI lỗi thì không chờ.
+        /// </summary>
+        private static bool WaitingForReflect() =>
+            _services.TryGet(out BrainService brain) && brain.ReflectPending && Time.unscaledTime < _diaryAfter + 150f;
 
         /// <summary>Trang nhật ký bé vừa viết (sang ngày mới): mở 1 lần cho bạn đọc; đọc lại trong sổ tay ▸ Nhật ký.</summary>
         private static bool ShowDiaryPage()
@@ -277,8 +289,8 @@ namespace PawAI.App
                 bool got = bond.Level >= l;
                 string unlock = BondService.UnlockText(l, c) ?? "";
                 int coins = c.LevelCoins != null && l < c.LevelCoins.Length ? c.LevelCoins[l] : 0;
-                rows.Add(BookRow.Line((got ? "✓ " : "") + BondRules.Title(l) + " (" + Num(c.LevelAt[l]) + " điểm): " + unlock +
-                                      (coins > 0 ? " · +" + coins + " Coin" : ""), !got));
+                string what = coins > 0 ? (unlock.Length > 0 ? unlock + " · " : "") + "+" + coins + " Coin" : unlock.Length > 0 ? unlock : "—";
+                rows.Add(BookRow.Line((got ? "✓ " : "") + BondRules.Title(l) + " (" + Num(c.LevelAt[l]) + " điểm): " + what, !got));
             }
             rows.Add(BookRow.Line("Vắng cả ngày không chăm bé thì bé buồn, mất ít điểm — nhưng cấp đã đạt không bao giờ mất."));
             return rows;

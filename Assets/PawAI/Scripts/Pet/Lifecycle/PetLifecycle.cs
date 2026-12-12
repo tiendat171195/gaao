@@ -109,7 +109,12 @@ namespace PawAI.Pet
             var trait = (InheritedTrait)rng.Next(TraitCount);
             CopyTrait(parent.Dna, dna, trait);
             var sub = new SeededRandom(DnaGenerator.Mix(dna) ^ DnaGenerator.StableHash(parent.Id), 91UL);   // không ăn thêm số của rng
-            if (sub.Next(2) == 0)   // Phase 19: nửa số trứng cùng loài với bé cũ (biến thể bốc lại trong loài)
+            if (!Features.AllSpecies)   // Phase 1 chỉ có Mèo: trứng luôn nở Mèo (biến thể bốc lại trong loài)
+            {
+                dna.Species = (int)Species.Cat;
+                dna.Variant = SpeciesCatalog.RollVariant(Species.Cat, sub);
+            }
+            else if (sub.Next(2) == 0)   // Phase 19: nửa số trứng cùng loài với bé cũ (biến thể bốc lại trong loài)
             {
                 var line = (Species)parent.Dna.Species;
                 dna.Species = (int)line;

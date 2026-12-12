@@ -380,6 +380,18 @@ namespace PawAI.Garden
             _reflectEntry = e.Entry;   // Update sẽ hỏi bộ não LLM (nếu có mạng) để bé viết lại trang này
         }
 
+        /// <summary>
+        /// Trang mới nhất chưa được AI viết lại (app bị tắt lúc AI đang viết, thường gặp vì viết lâu): thử lại, tối đa 2 lần / trang
+        /// để model lỗi không hỏi mãi.
+        /// </summary>
+        private void RearmReflect(BrainData b)
+        {
+            DiaryEntry latest = Diary?.Latest;
+            if (latest == null || string.IsNullOrEmpty(latest.Day) || b.ReflectDay == latest.Day) return;
+            if (b.ReflectTryDay == latest.Day && b.ReflectTries >= 2) return;
+            _reflectEntry = latest;
+        }
+
         /// <summary>Gọi đều đặn (mỗi giây) khi đang ở vườn: đến lúc thì hỏi bộ não LLM (ngẫm lại / nghĩ câu nói).</summary>
         public void Update()
         {
@@ -402,8 +414,15 @@ namespace PawAI.Garden
                 if (_reflectEntry != null && (Mind == null || !Mind.Available || CallsLeft <= 0)) _reflectEntry = null;   // không hỏi được: giữ trang luật viết
                 return;
             }
+            if (_reflectEntry == null) RearmReflect(b);
             if (_reflectEntry != null)
             {
+                if (b.ReflectTryDay != _reflectEntry.Day)
+                {
+                    b.ReflectTryDay = _reflectEntry.Day;
+                    b.ReflectTries = 0;
+                }
+                b.ReflectTries++;
                 Send(ReflectRequest(_reflectEntry), MindKind.Reflect);
                 return;
             }
@@ -852,8 +871,21 @@ namespace PawAI.Garden
             foreach (int n in _cfg.CuePlan) rounds = Math.Max(rounds, n);
             for (int k = 0; k < rounds; k++)
                 for (int c = 0; c < _cfg.CuePlan.Length && c < MindRules.CueCount; c++)
-                    if (k < _cfg.CuePlan[c] && cues.Count < BrainRules.MaxThoughts) cues.Add(c);
+                    if (k < _cfg.CuePlan[c] && cues.Count < BrainRules.MaxThoughts && CueLive(c)) cues.Add(c);
             return cues;
+        }
+
+        /// <summary>Lúc bé có thể gặp trong bản này: không xin LLM viết câu cho nấu món / làm trò khi đã gác, thắng / thua chưa có lối nói.</summary>
+        private static bool CueLive(int cue)
+        {
+            switch ((MindCue)cue)
+            {
+                case MindCue.Cooked: return Features.Kitchen;
+                case MindCue.Trick: return Features.Tricks;
+                case MindCue.Win:
+                case MindCue.Lose: return false;   // chưa có chỗ nào nói câu thắng / thua (CueOf không ánh xạ)
+                default: return true;
+            }
         }
 
         private MindRequest ReflectRequest(DiaryEntry e)

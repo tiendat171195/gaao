@@ -452,8 +452,12 @@ namespace PawAI.Tests
             _brain.Update();
             MindRequest req = _mind.Requests[_mind.Requests.Count - 1];
             Assert.AreEqual((int)MindKind.Thoughts, req.Kind);
-            var first = new HashSet<int>(req.Cues.GetRange(0, MindRules.CueCount));
-            Assert.AreEqual(MindRules.CueCount, first.Count, "vòng đầu: mỗi lúc 1 câu");
+            // Phase 1: không xin câu cho nấu món / làm trò (đã gác) + thắng / thua (chưa có chỗ nói)
+            var skipped = new[] { (int)MindCue.Cooked, (int)MindCue.Trick, (int)MindCue.Win, (int)MindCue.Lose };
+            foreach (int c in skipped) Assert.IsFalse(req.Cues.Contains(c), "không xin câu cho lúc đã gác: " + (MindCue)c);
+            int live = MindRules.CueCount - skipped.Length;
+            var first = new HashSet<int>(req.Cues.GetRange(0, live));
+            Assert.AreEqual(live, first.Count, "vòng đầu: mỗi lúc 1 câu");
             int idle = req.Cues.FindAll(c => c == (int)MindCue.Idle).Count;
             Assert.AreEqual(_brain.Config.CuePlan[(int)MindCue.Idle], idle, "lúc rảnh rỗi vẫn đủ số câu");
         }

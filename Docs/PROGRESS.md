@@ -683,6 +683,19 @@
 - PvP đang ẩn ở Phase 1 nên mới nối PvE; PvP gọi cùng `MoveFx` khi mở lại. 4 loài kia (Hổ, Chim sẻ, Rắn, Rồng) đã có khiên riêng theo loài × hệ, còn 3 chiêu riêng thì chờ Dat duyệt bản mèo.
 - Chưa chạy thử trong Unity thật. Chỗ còn yếu (theo ảnh dựng): sóng xung kích tuyệt kỹ Thép hơi mờ trắng, Vuốt Bóng / Cửu Ảnh hơi nhạt, phần mở màn tuyệt kỹ chồng lên đòn vì trận không dừng lúc tung chiêu.
 
+### Soát gameplay Phase 1 (nhánh claude/phase1-audit-fixes, off claude/phase1-merged, Dec 12, 2026)
+- Đọc lại vòng chăm, tiến hóa, săn quái, não bé + nhật ký trước khi Dat chạy Unity. Sửa:
+  - Thú mới + trứng sau khi bé mất luôn là Mèo (`Features.AllSpecies` = false; trước đây ~86% nở loài khác, mượn model Mèo nhưng tên / chiêu loài khác).
+  - `GameBootstrap`: tạo `HealthService` + `EvolutionService` trước `LoadOrCreate`, nên khoảng tắt hẳn app cũng cộng giờ lớn / điểm chăm (trước đây chỉ tính lúc app mở hoặc chạy nền). `GardenDevPrefs.Load()` chuyển lên đầu.
+  - Lông Adult / Ultimate lấy màu DNA rồi mới ngả 30% / 40% về màu hệ (`ModelDress`), trước đây 88% màu dạng nên mọi bé cùng hệ trùng màu.
+  - `GrowthLook.StageHint`: chạm kén Child / Teen là đổi hình ngay (trước đây trễ vài giờ).
+  - Chip tên + thẻ lên Adult nói điều kiện Ultimate còn thiếu (`EvolutionRules.UltimateNeeds`), vì sổ tay ẩn.
+  - Baby đánh không màu hệ; chữ "nước tăng lực" (quầy ẩn), "thú không có thú", số quái ở màn hái quả, vài chữ hướng dẫn sai.
+  - Nhật ký: chờ AI viết lại trang (tối đa ~2,5 phút) rồi mới mở; app bị tắt giữa lúc AI viết thì lần sau thử lại (tối đa 2 lần / trang, `BrainData.ReflectTries`); không xin câu cho nấu món / làm trò / thắng / thua; chờ nạp model 130 giây, không giải phóng model đang nạp, kiểm tra lại file model mỗi lần nạp.
+  - Lưu sau lần chăm (tối đa 1 lần / 30 giây); thẻ Tình thân không còn dòng trống; tim gốc cây không báo kỷ niệm (thẻ ẩn).
+- Test: 794 test logic (thêm 4); compile check Editor / bản phát hành / Android + thông báo / NetStandard qua.
+- Còn chờ Dat quyết: xem báo cáo trong task "Soát lỗi và chỗ thiếu trong gameplay Phase 1".
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).
