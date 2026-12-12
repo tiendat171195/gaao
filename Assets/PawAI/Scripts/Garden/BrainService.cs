@@ -469,8 +469,9 @@ namespace PawAI.Garden
             for (int i = 0; i < b.Thoughts.Count; i++)
             {
                 if (b.Thoughts[i].Cue != (int)cue) continue;
-                string t = b.Thoughts[i].Text;
+                string t = BrainRules.CleanThought(b.Thoughts[i].Text);   // câu cũ đã lưu trước bản lọc mới cũng qua lọc
                 b.Thoughts.RemoveAt(i);
+                if (t == null) { i--; continue; }
                 return t;
             }
             return null;

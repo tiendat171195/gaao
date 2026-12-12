@@ -479,6 +479,8 @@ namespace PawAI.Garden
                 Pads.Add(new TerrainPad("Toy_" + t, GardenSpots.Toy(t), 0.8f));
             Pads.Add(new TerrainPad("BookStand", GardenSpots.BookStand, 0.7f));
             Pads.Add(new TerrainPad("GiftBox", GardenSpots.GiftBox, 0.6f));
+            Pads.Add(new TerrainPad("BedCushion", GardenSpots.BedCushion, 0.7f));
+            Pads.Add(new TerrainPad("EggNest", GardenSpots.EggNest, 0.6f));
             GardenZone train = l.Get(ZoneType.TrainingGround);
             if (train != null)
             {

@@ -9,7 +9,7 @@ namespace PawAI.Garden.View
     /// <summary>
     /// Đổi chạm / kéo thành lệnh (không có nút nào):
     ///   chạm đất = thú chạy tới · chạm 2 lần = thú tới đó và làm việc ở đó (hồ = tắm, ổ = ngủ...) · kéo đất = kéo camera · chạm thú = bé mừng
-    ///   xoa qua lại trên người thú = vuốt ve (Phase 8.2) · kéo thú ra chỗ khác = dắt đi (thả vào hồ = tắm, vào ổ = ngủ)
+    ///   kéo / xoa trên người thú = vuốt ve (Phase 8.2; 12/12 thôi dắt bằng kéo)
     ///   kéo từ khay đồ ăn thả lên thú = cho ăn
     ///   chạm hình nộm = vào sân tập · chạm quầy hàng = mở quầy · chạm hòm thư (cạnh cổng đấu trường) = cài đặt
     ///   chạm biển Thám hiểm (góc sau bên trái) = bản đồ Thám hiểm · chạm ụ đất kho báu = bé chạy tới đào
@@ -102,7 +102,7 @@ namespace PawAI.Garden.View
         private PointerGestureClassifier _gestures;
         private readonly DoubleTapDetector _doubleTap = new DoubleTapDetector();
         private float _zoneHintAt = -99f;
-        private readonly StrokeTracker _stroke = new StrokeTracker();
+        private readonly StrokeTracker _stroke = new StrokeTracker(new StrokeConfig { AllowLead = false });   // kéo trên người bé = vuốt ve (Dat 12/12)
         private bool _leading, _strokingPet;
         private bool _twoFinger, _orbitHeld;
         private float _wheelIdle;
@@ -458,7 +458,7 @@ namespace PawAI.Garden.View
         {
             if (Time.unscaledTime - _sleepHintAt < 6f) return;
             _sleepHintAt = Time.unscaledTime;
-            GardenUi.Toast("Bé đang ngủ · chạm 2 lần vào bé (hoặc kéo bé đi) để gọi bé dậy", 2.5f);
+            GardenUi.Toast("Bé đang ngủ · chạm 2 lần vào bé để gọi bé dậy", 2.5f);
         }
 
         private static string ZoneVerb(ZoneType zone)
@@ -524,8 +524,8 @@ namespace PawAI.Garden.View
         }
 
         /// <summary>
-        /// Chạm = bé mừng. Kéo bắt đầu trên người bé: StrokeTracker quyết định — xoa qua lại / vòng vòng trên người bé = vuốt ve,
-        /// kéo ra khỏi người bé = dắt đi. Kéo ngắn chưa rõ ý mà nhấc tay = coi như chạm.
+        /// Chạm = bé mừng. Kéo bắt đầu trên người bé = vuốt ve (Dat 12/12: không còn dắt bằng kéo — gọi bé đi bằng chạm / chạm 2 lần).
+        /// Kéo ngắn chưa rõ ý mà nhấc tay = coi như chạm.
         /// </summary>
         private void HandlePet(GestureEvent e, bool onGround, Vector3 g)
         {

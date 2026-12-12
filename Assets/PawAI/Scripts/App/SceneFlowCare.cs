@@ -128,7 +128,7 @@ namespace PawAI.App
         /// <summary>Hiện tin đang chờ: thẻ (lên cấp, sinh nhật) khi không có bảng nào mở; dòng báo nhanh lần lượt từng cái.</summary>
         private static void FlushCareNews()
         {
-            if (Garden == null || InFight) return;
+            if (Garden == null || InFight || _inCeremony) return;
             if (_careCards.Count > 0 && !GardenUi.IsOpen)
             {
                 string title = _careCards[0].Key;

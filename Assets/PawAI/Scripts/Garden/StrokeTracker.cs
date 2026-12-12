@@ -21,6 +21,15 @@ namespace PawAI.Garden
         /// <summary>Đang vuốt mà kéo xa quá bán kính × bấy nhiêu = chuyển sang dắt đi.</summary>
         public float StrokeToLead = 2.4f;
 
+        /// <summary>
+        /// false = kéo trên người thú luôn là vuốt ve, không bao giờ thành dắt đi (Dat 12/12: kéo bé hay bị thành dắt, không vuốt được;
+        /// gọi bé đi chỗ khác đã có chạm / chạm 2 lần). Khi đó đi được bán kính × StrokeNoLead là tính vuốt.
+        /// </summary>
+        public bool AllowLead = true;
+
+        /// <summary>Không cho dắt: ngón tay đi được bán kính × bấy nhiêu (ở đâu cũng được) là vuốt ve.</summary>
+        public float StrokeNoLead = 0.25f;
+
         /// <summary>Mỗi lần xoa được bán kính × bấy nhiêu quãng đường = 1 lượt vuốt (cộng vui).</summary>
         public float PassLength = 0.8f;
 
@@ -77,7 +86,15 @@ namespace PawAI.Garden
                 _segStart = screen;
             }
             float dist = Vector2.Distance(screen, petCenter);
-            if (Intent == DragIntent.Undecided)
+            if (Intent == DragIntent.Undecided && !_cfg.AllowLead)
+            {
+                if (_path >= r * _cfg.StrokeNoLead || _reversals >= 1)
+                {
+                    Intent = DragIntent.Stroke;
+                    _passPath = _path;
+                }
+            }
+            else if (Intent == DragIntent.Undecided)
             {
                 if (dist > r * _cfg.LeadExit) Intent = DragIntent.Lead;
                 else if ((_reversals >= 1 && _path >= r * _cfg.StrokeAfterReversal) || _path >= r * _cfg.StrokeByPath)
@@ -88,7 +105,7 @@ namespace PawAI.Garden
             }
             else if (Intent == DragIntent.Stroke)
             {
-                if (dist > r * _cfg.StrokeToLead)
+                if (_cfg.AllowLead && dist > r * _cfg.StrokeToLead)
                 {
                     Intent = DragIntent.Lead;
                     return Intent;

@@ -228,7 +228,7 @@ namespace PawAI.Pet
                 foreach (BrainThought t in r.Thoughts)
                 {
                     if (t == null || t.Cue < 0 || t.Cue >= CueCount) continue;
-                    string c = BrainRules.Clean(t.Text, BrainRules.MaxThoughtChars);
+                    string c = BrainRules.CleanThought(t.Text);
                     if (c != null && o.Thoughts.Count < BrainRules.MaxThoughts) o.Thoughts.Add(new BrainThought { Cue = t.Cue, Text = c });
                 }
             if (kind == MindKind.Plan && r.Plan != null)

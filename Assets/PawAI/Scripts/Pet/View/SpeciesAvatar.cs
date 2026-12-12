@@ -78,6 +78,15 @@ namespace PawAI.Pet.View
         private Vector3[] _rigRest;
         private Quaternion[] _rigA;   // Phase 22: hướng nghỉ của xương model 3D (toạ độ model), null = xương không xoay lúc nghỉ
         private int[] _rigParent;
+        private int _neckI = -1, _headI = -1, _jawI = -1;
+
+        /// <summary>
+        /// Model 3D (bản chạy thử 12/12): da tự tính trọng số nên hàm ăn cả mõm trên (Teen há miệng là mõm bị kéo dãn) → hàm chỉ há bằng chừng này.
+        /// </summary>
+        public const float ModelJawKeep = 0.35f;
+
+        /// <summary>Model 3D: phần xoay của đầu chia sang cổ (cổ cong theo, không còn "cổ cứng" chỉ có đầu quay).</summary>
+        public const float ModelNeckShare = 0.4f;
         private Quaternion[] _rigUpA;   // hướng nghỉ của cha THẬT của từng xương (toạ độ model): xương gốc "root" nằm dưới "Armature" xoay -90° (FBX từ Blender)
         private float _glowShown = -1f;
 
@@ -151,6 +160,7 @@ namespace PawAI.Pet.View
             _cm = null;
             _rigA = null;
             _rigUpA = null;
+            _neckI = _headI = _jawI = -1;
             _built = UseStageModels ? ModelDress.Load(_dna, _bp, stage, form, _bodyLook, _visual) : null;   // Phase 22: model 3D theo tiến hóa
             if (_built != null)
             {
@@ -174,6 +184,10 @@ namespace PawAI.Pet.View
                         Transform up = bones[i].parent;
                         _rigUpA[i] = up != null ? toModel * up.rotation : Quaternion.identity;
                     }
+                    _neckI = System.Array.IndexOf(_cm.Rig.Names, SpeciesBones.Neck);
+                    _headI = System.Array.IndexOf(_cm.Rig.Names, SpeciesBones.Head);
+                    _jawI = System.Array.IndexOf(_cm.Rig.Names, "jaw");
+                    _cm.RigidMesh = true;
                     _glowShown = -1f;
                 }
             }
@@ -986,6 +1000,13 @@ namespace PawAI.Pet.View
                 var lo = new Vector3(o.X, o.Y, o.Z);
                 if (_rigA != null)
                 {
+                    if (i == _jawI) lq = Quaternion.Slerp(Quaternion.identity, lq, ModelJawKeep);
+                    else if (i == _headI && _neckI >= 0) lq = Quaternion.Slerp(Quaternion.identity, lq, 1f - ModelNeckShare);
+                    else if (i == _neckI && _headI >= 0)
+                    {
+                        System.Numerics.Quaternion hq = rig.Local[_headI];
+                        lq = lq * Quaternion.Slerp(Quaternion.identity, new Quaternion(hq.X, hq.Y, hq.Z, hq.W), ModelNeckShare);
+                    }
                     // model 3D (Phase 22): xương có hướng nghỉ A riêng. Xoay của bộ xương động (cha nghỉ = trục model) đổi sang hướng của xương thật:
                     // local = A_cha⁻¹ · xoay · A_con, dời tính theo trục model rồi đổi sang trục cha thật (chia cỡ cha).
                     // cha nghỉ lấy theo cha THẬT trong cây xương (xương gốc: "Armature" đứng yên, đã xoay -90° quanh X khi nhập FBX Blender).

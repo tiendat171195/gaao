@@ -107,6 +107,7 @@ namespace PawAI.Garden.View
             pc._care = care;
             pc._expr = expr;
             pc._evo = evo;
+            pc._bus = bus;
             pc._cfg = cfg;
             pc._agent = agent;
             pc._col = col;
@@ -199,6 +200,7 @@ namespace PawAI.Garden.View
 
         private void OnDestroy()
         {
+            CancelCeremony();   // rời vườn giữa lễ: không để thẻ chúc mừng bị giữ mãi
             _careSub?.Dispose();
             _createdSub?.Dispose();
             _evolvedSub?.Dispose();
@@ -212,6 +214,7 @@ namespace PawAI.Garden.View
         {
             if (_dead) return;
             if (paused) _bath?.Abort(_avatar);   // đang tắm dở: lên bờ
+            if (paused) CancelCeremony();
             enabled = !paused;
             if (_agent != null && _agent.isOnNavMesh)
             {
@@ -231,6 +234,7 @@ namespace PawAI.Garden.View
         public void PlayDeath(Action done)
         {
             _bath?.Abort(_avatar);
+            CancelCeremony();
             _dead = true;
             StopLoops();
             if (_agent != null && _agent.isOnNavMesh)
@@ -283,6 +287,7 @@ namespace PawAI.Garden.View
             if (_brain.Activity == PetActivity.Reacting || _brain.Activity == PetActivity.Petted)
                 FaceTowards(_cam != null ? _cam.transform.position : transform.position);
             UpdatePetting(dt);
+            StepCeremony(dt);
             if (_brain.Activity == PetActivity.Training) FaceTowards(_trainPoint);
             if (_brain.Activity == PetActivity.Habit && _faceGoal.HasValue && !_brain.IsMoving) FaceTowards(_faceGoal.Value);
             if (_brain.Activity != PetActivity.Habit && (HabitPerch.HasValue || _faceGoal.HasValue))   // bị gọi giữa chừng: thôi đậu / thôi quay
@@ -488,7 +493,8 @@ namespace PawAI.Garden.View
 
         public void Tap()
         {
-            if (_evo != null && _evo.IsEvolutionPending && !IsIll && _evo.Evolve())   // lễ tiến hóa: chạm bé trong kén thì lớn
+            if (InCeremony) return;   // đang làm lễ tiến hóa: chạm không làm gì
+            if (TryStartCeremony())   // lễ tiến hóa: chạm bé trong kén → hiệu ứng ~10 giây, bé lớn ở giây 8, xong mới hiện thẻ
             {
                 _tapGlow = 1f;
                 return;
@@ -524,7 +530,7 @@ namespace PawAI.Garden.View
         /// <summary>Bắt đầu xoa trên người bé (vuốt ve): bé đứng yên tận hưởng.</summary>
         public void BeginStroke()
         {
-            if (_stroking) return;
+            if (_stroking || InCeremony) return;
             _stroking = true;
             _heartT = 0.2f;
             _brain.BeginPetting();
@@ -551,14 +557,18 @@ namespace PawAI.Garden.View
         }
 
         /// <summary>Bảo bé chạy tới đó. false = bé đang ngủ (không nghe; chạm vào bé 2 lần hoặc kéo bé để gọi dậy).</summary>
-        public bool MoveTo(Vector3 ground) => _brain.CommandMoveTo(ground.ToGround(), transform.position.ToGround());
-        public void BeginLead(Vector3 ground) => _brain.BeginLead(ground.ToGround());
-        public void LeadTo(Vector3 ground) => _brain.Lead(ground.ToGround());
+        public bool MoveTo(Vector3 ground) => !InCeremony && _brain.CommandMoveTo(ground.ToGround(), transform.position.ToGround());
+        public void BeginLead(Vector3 ground) { if (!InCeremony) _brain.BeginLead(ground.ToGround()); }
+        public void LeadTo(Vector3 ground) { if (!InCeremony) _brain.Lead(ground.ToGround()); }
         public void EndLead(Vector3 ground) => _brain.EndLead(ground.ToGround(), transform.position.ToGround());
         /// <summary>Bảo bé ra 1 khu (chòi ăn, ghế...). false = bé đang ngủ.</summary>
-        public bool GoToZone(ZoneType zone) => _brain.CommandUseZone(zone, transform.position.ToGround());
+        public bool GoToZone(ZoneType zone) => !InCeremony && _brain.CommandUseZone(zone, transform.position.ToGround());
         /// <summary>Chạm 2 lần vào 1 chỗ: bé tới đó, chỗ đó là hồ / ổ / sân tập / chòi ăn / ghế thì làm việc ở đó. false = bé đang ngủ.</summary>
-        public bool GoTo(Vector3 ground, out ZoneType zone) => _brain.CommandGoTo(ground.ToGround(), transform.position.ToGround(), out zone);
+        public bool GoTo(Vector3 ground, out ZoneType zone)
+        {
+            zone = ZoneType.None;
+            return !InCeremony && _brain.CommandGoTo(ground.ToGround(), transform.position.ToGround(), out zone);
+        }
         /// <summary>Khu bé dùng được ở chỗ này (None = bãi cỏ).</summary>
         public ZoneType ZoneAt(Vector3 ground) => _brain.ZoneAtTap(ground.ToGround());
 

@@ -49,6 +49,15 @@ namespace PawAI.Pet
 
         public bool Sleep;
 
+        /// <summary>
+        /// Model 3D cứng (Hunyuan, da tự tính trọng số; bản chạy thử 12/12): không lăn ngửa / lăn tròn cả thân (trông như xoay cả model),
+        /// chỉ nằm nghiêng nhẹ; chân không co lên trời khi nằm.
+        /// </summary>
+        public bool RigidMesh;
+
+        /// <summary>Model cứng: thân nghiêng tối đa bấy nhiêu độ khi lăn / nằm.</summary>
+        public const float RigidRollMax = 12f;
+
         /// <summary>Đang được vuốt ve bao nhiêu (0..1, đổi mượt).</summary>
         public float PettedGoal;
 
@@ -264,6 +273,11 @@ namespace PawAI.Pet
                 if (HopT >= 1f) HopT = -1f;
             }
             float shiver = Sick >= 0.5f ? MathF.Sin(Clock * 55f) * 2.2f * Sick : 0f;
+            if (RigidMesh)
+            {
+                p.RollSide = Clamp(p.RollSide, -RigidRollMax, RigidRollMax);
+                if (p.Lie > 0.05f) p.Tuck *= 1f - Clamp01(p.Lie);
+            }
             Quaternion rot = Euler(0f, p.Spin, shiver + p.RollSide);
             Vector3 pivot = new Vector3(0f, PivotHeight(ref p) * Scale, 0f);
             RootPos = new Vector3(0f, hop + Hover + p.Leap * Scale, 0f) + _perch + (pivot - Rotate(rot, pivot));

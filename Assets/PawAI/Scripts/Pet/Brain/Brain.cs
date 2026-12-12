@@ -237,6 +237,9 @@ namespace PawAI.Pet
         public const int MaxMemoryChars = 120;
         public const int MaxThoughtChars = 60;
 
+        /// <summary>Câu nói trong bong bóng: tối đa bấy nhiêu chữ (model nhỏ hay viết thành đoạn kể chuyện).</summary>
+        public const int MaxThoughtWords = 10;
+
         /// <summary>Mỗi tính nết đổi tối đa bấy nhiêu 1 ngày.</summary>
         public const float MaxDriftPerDay = 0.04f;
 
@@ -603,6 +606,24 @@ namespace PawAI.Pet
         /// Làm sạch chữ (từ bộ não LLM / file lưu): bỏ ký tự điều khiển + dấu định dạng, gộp khoảng trắng, cắt tối đa `max` ký tự
         /// (cắt ở khoảng trắng gần nhất). null nếu rỗng.
         /// </summary>
+        /// <summary>
+        /// Câu bé nói trong bong bóng phải ngắn và giống lời thú cưng: bỏ câu dài quá MaxThoughtWords chữ,
+        /// câu kể chuyện / hội thoại (có dấu hai chấm, ngoặc kép, "...") và câu xưng "tôi". Hỏng → null (dùng câu mẫu).
+        /// </summary>
+        public static string CleanThought(string text)
+        {
+            string s = Clean(text, MaxThoughtChars * 2);
+            if (s == null) return null;
+            if (s.IndexOf(':') >= 0 || s.IndexOf(';') >= 0 || s.IndexOf('"') >= 0 || s.IndexOf('\u201C') >= 0 || s.IndexOf('\u201D') >= 0
+                || s.Contains("...") || s.IndexOf('\u2026') >= 0) return null;
+            string low = " " + s.ToLowerInvariant() + " ";
+            foreach (char p in ",.!?") low = low.Replace(p, ' ');
+            if (low.Contains(" tôi ") || low.Contains(" ta nói ") || low.Contains(" nói rằng ")) return null;
+            int words = s.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length;
+            if (words > MaxThoughtWords || s.Length > MaxThoughtChars) return null;
+            return s;
+        }
+
         public static string Clean(string text, int max)
         {
             if (string.IsNullOrWhiteSpace(text)) return null;

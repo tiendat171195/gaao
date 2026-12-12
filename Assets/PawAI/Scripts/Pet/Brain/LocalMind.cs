@@ -263,12 +263,12 @@ namespace PawAI.Pet
         {
             var sb = new StringBuilder(PetCard(pet));
             if (!string.IsNullOrEmpty(weather)) sb.Append("Trời hôm nay: ").Append(weather.ToLowerInvariant()).Append('\n');
-            sb.Append("\nViết câu ").Append(pet.Name).Append(" nói (mỗi câu dưới 10 chữ, khác nhau, đúng tính nết) cho từng lúc:\n");
+            sb.Append("\nViết 1 câu cảm thán ngắn ").Append(pet.Name).Append(" tự nói (3 đến 8 chữ, xưng \"mình\" hoặc tên, khác nhau, đúng tính nết; không kể chuyện, không dấu hai chấm, không ngoặc kép) cho từng lúc:\n");
             for (int i = 0; i < cues.Count; i++) sb.Append(i + 1).Append(". ").Append(CueName(cues[i])).Append('\n');
             var g = new StringBuilder("root ::= ");
             for (int i = 0; i < cues.Count; i++) g.Append(i == 0 ? "" : " \"\\n\" ").Append('"').Append(i + 1).Append(". \" line");
             g.Append("\nline ::= [^\\n]+");
-            return new LlmCall { User = sb.ToString(), Grammar = g.ToString(), MaxTokens = 24 * cues.Count + 16, Temperature = 0.9f };
+            return new LlmCall { User = sb.ToString(), Grammar = g.ToString(), MaxTokens = 18 * cues.Count + 16, Temperature = 0.8f };
         }
 
         /// <summary>Đọc "1. ...\n2. ..." thành câu nói theo lúc (câu hỏng thì bỏ).</summary>
@@ -282,7 +282,7 @@ namespace PawAI.Pet
                 int dot = line.IndexOf(". ", StringComparison.Ordinal);
                 if (dot <= 0 || !int.TryParse(line.Substring(0, dot), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n)) continue;
                 if (n < 1 || n > cues.Count) continue;
-                string t = Line(line.Substring(dot + 2), name, BrainRules.MaxThoughtChars);
+                string t = BrainRules.CleanThought(Line(line.Substring(dot + 2), name, BrainRules.MaxThoughtChars * 2));
                 if (t != null) list.Add(new BrainThought { Cue = cues[n - 1], Text = t });
             }
             return list;

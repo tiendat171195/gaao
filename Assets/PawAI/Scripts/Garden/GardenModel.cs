@@ -60,7 +60,7 @@ namespace PawAI.Garden
                 Max = new Vector2(10f, 14f),
                 PetSpawn = new Vector2(0f, -2.5f),
             };
-            l.Zones.Add(new GardenZone(ZoneType.Bed, new Vector2(0f, 0.5f), 1.3f, new Vector2(0f, 0.5f)));
+            l.Zones.Add(new GardenZone(ZoneType.Bed, new Vector2(0f, 0.5f), 1.3f, GardenSpots.BedCushion));   // bé ngủ trên đệm trước chòi (12/12)
             l.Zones.Add(new GardenZone(ZoneType.FoodHut, new Vector2(-7f, 1f), 1.8f, new Vector2(-5.2f, 0.4f)));
             // hồ tắm (Phase 21: hồ sâu thật, GardenTerrain.Pond): UsePoint = bãi cát phía giữa vườn, bé đứng đây rồi lội xuống nước
             l.Zones.Add(new GardenZone(ZoneType.Pond, new Vector2(6.55f, 0.6f), 2.6f, new Vector2(3.87f, -1.01f)));

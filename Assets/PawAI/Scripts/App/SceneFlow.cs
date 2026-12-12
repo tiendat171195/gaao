@@ -90,6 +90,14 @@ namespace PawAI.App
                 if (daily.GiftReady) GardenUi.Toast("Hòm thư có quà ngày " + daily.GiftDay + "/7 cho bạn!", 3f);
             }
             services.Get<EventBus>().Subscribe<PetEvolved>(e => OnEvolved(services));   // lên giai đoạn: báo chiêu mới mở (Phase 11)
+            _inCeremony = false;
+            services.Get<EventBus>().Subscribe<EvolutionCeremonyStarted>(_ => _inCeremony = true);   // lễ tiến hóa ~10s: giữ thẻ + dòng báo
+            services.Get<EventBus>().Subscribe<EvolutionCeremonyDone>(_ =>
+            {
+                _inCeremony = false;
+                FlushUnlockToast();
+                FlushCareNews();
+            });
             HookCare(services);   // tình thân, sổ tay, dạy trò, đi dạo (Phase 12)
             if (services.TryGet(out TipService tips))   // vào game sau 1 thời gian vắng: "trong lúc bạn vắng..."
             {
@@ -178,6 +186,9 @@ namespace PawAI.App
 
         private static string _unlockToast;
 
+        /// <summary>Đang làm lễ tiến hóa (~10 giây): thẻ "bé đã thành ..." và dòng báo chiêu mới chờ lễ xong mới hiện.</summary>
+        private static bool _inCeremony;
+
         /// <summary>Bé vừa tiến hóa: báo chiêu vừa mở (đang đấu thì để lúc về vườn mới báo).</summary>
         private static void OnEvolved(ServiceLocator services)
         {
@@ -189,7 +200,7 @@ namespace PawAI.App
 
         private static void FlushUnlockToast()
         {
-            if (string.IsNullOrEmpty(_unlockToast) || Garden == null) return;
+            if (string.IsNullOrEmpty(_unlockToast) || Garden == null || _inCeremony) return;
             GardenUi.Toast(_unlockToast, 5f);
             _unlockToast = null;
         }

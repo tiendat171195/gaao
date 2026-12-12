@@ -303,10 +303,28 @@ namespace PawAI.Garden.View
         private static void BuildBed(GardenZone z, Transform decor)
         {
             Transform b = Prim.Group(decor, "Bed", W(z.Center));
+            BuildCushion(z, decor);
             if (PropModels.Mount("Zone_Bed", b) != null) return;   // model ngoài Resources/Garden/Props/Zone_Bed
             Prim.Make(PrimitiveType.Cylinder, b, new Vector3(0f, 0.06f, 0f), new Vector3(2.5f, 0.06f, 2.5f), Prim.Hex("#E8D9C4"));
             Prim.Make(PrimitiveType.Cylinder, b, new Vector3(0f, 0.13f, 0f), new Vector3(1.9f, 0.05f, 1.9f), Prim.Hex("#F2B8B0"), smoothness: 0.1f);
             Prim.Make(PrimitiveType.Sphere, b, new Vector3(0f, 0.22f, 0.75f), new Vector3(0.9f, 0.26f, 0.5f), Prim.Hex("#FFF4E6"));
+        }
+
+        /// <summary>
+        /// Đệm ngủ tròn trước chòi (Dat 12/12): bé ngủ ở đây cho camera thấy, không chui vào chòi bị mái che.
+        /// Thấp (0,1 m) để bé nằm lên trông như lún vào đệm; chòi giữ làm nhà trang trí.
+        /// </summary>
+        private static void BuildCushion(GardenZone z, Transform decor)
+        {
+            Transform c = Prim.Group(decor, "BedCushion", W(z.UsePoint));
+            Prim.Make(PrimitiveType.Cylinder, c, new Vector3(0f, 0.04f, 0f), new Vector3(1.05f, 0.04f, 1.05f), Prim.Hex("#B9785A"), smoothness: 0.1f, name: "Base");
+            for (int i = 0; i < 10; i++)   // viền đệm phồng
+            {
+                float a = i * Mathf.PI * 2f / 10f;
+                Prim.Make(PrimitiveType.Sphere, c, new Vector3(Mathf.Cos(a) * 0.43f, 0.1f, Mathf.Sin(a) * 0.43f), new Vector3(0.32f, 0.17f, 0.32f),
+                          Prim.Hex("#D99A7A"), smoothness: 0.15f, name: "Rim" + i);
+            }
+            Prim.Make(PrimitiveType.Sphere, c, new Vector3(0f, 0.08f, 0f), new Vector3(0.78f, 0.1f, 0.78f), Prim.Hex("#FFF1DC"), smoothness: 0.12f, name: "Pad");
         }
 
         private static FoodSourceView BuildFoodHut(GardenZone z, Transform obstacles, Transform decor, bool flat)

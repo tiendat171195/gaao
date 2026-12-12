@@ -47,6 +47,10 @@ namespace PawAI.Garden
         /// để mái chòi không che (Dat, bản chạy thử 12/12: "ổ trứng để ngoài chòi đi, để trong chòi không thấy").</summary>
         public static readonly Vector2 EggNest = new Vector2(-0.35f, -1.7f);
 
+        /// <summary>Đệm ngủ của bé: trên cỏ ngay trước chòi ngủ, phía camera (Dat 12/12: "bé ngủ trong chòi là không thấy bé, làm kiểu bé nằm trên đệm").
+        /// Là chỗ bé đứng dùng khu ổ ngủ (UsePoint), vẫn nằm trong khu ổ.</summary>
+        public static readonly Vector2 BedCushion = new Vector2(0.3f, -0.55f);
+
         /// <summary>Hòm thư cạnh cổng đấu trường, cổng đấu trường, 3 hình nộm (so với tâm sân tập).</summary>
         public static readonly Vector2 MailboxOffset = new Vector2(-2.4f, 3.0f);
         public static readonly Vector2 ArenaGateOffset = new Vector2(0f, 3.4f);

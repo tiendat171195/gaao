@@ -282,8 +282,8 @@ namespace PawAI.Garden.View
             _subs.Add(bus.Subscribe<FavoriteFound>(e => Pet?.Celebrate(3)));
             _subs.Add(bus.Subscribe<PetBirthday>(e => Pet?.Celebrate(5)));
 
-            _log.Info("[PawAI] Vườn sẵn sàng · chạm đất = thú chạy tới · chạm 2 lần = thú tới đó làm việc (hồ = tắm, ổ = ngủ) · kéo đất = kéo camera · chạm thú = vuốt ve · " +
-                      "kéo thú = dắt (thả vào hồ = tắm, vào ổ = ngủ) · kéo táo từ khay ở chòi ăn thả lên thú = cho ăn · " +
+            _log.Info("[PawAI] Vườn sẵn sàng · chạm đất = thú chạy tới · chạm 2 lần = thú tới đó làm việc (hồ = tắm, ổ = ngủ) · kéo đất = kéo camera · chạm thú = bé mừng · " +
+                      "kéo trên người thú = vuốt ve · kéo táo từ khay ở chòi ăn thả lên thú = cho ăn · " +
                       "chạm quầy hàng (trước bên phải) = mua đồ / xem quảng cáo · chạm hòm thư (cạnh cổng đấu trường) = cài đặt · " +
                       "vuốt bóng = ném cho bé nhặt · kéo cần lông vũ = bé vồ · chạm máy bong bóng = thổi · " +
                       "chạm ghế = bé ra ngồi · chạm đèn lồng = lấp lánh · chạm cối xay gió = bé ăn bánh · chạm vòm hoa = gọi bướm · " +
@@ -603,7 +603,7 @@ namespace PawAI.Garden.View
             switch (kind)
             {
                 case DecorKind.Lanterns: return "Tối đèn lồng sẽ sáng, bé ngủ ngon hơn · chạm đèn lồng cho đèn lấp lánh";
-                case DecorKind.Bench: return "Bé mệt sẽ tự ra ghế ngồi nghỉ · chạm ghế (hoặc dắt bé thả lên ghế) để bé ra ngồi";
+                case DecorKind.Bench: return "Bé mệt sẽ tự ra ghế ngồi nghỉ · chạm ghế (hoặc chạm 2 lần cạnh ghế) để bé ra ngồi";
                 case DecorKind.Windmill: return "Mỗi ngày cối xay gió xay 1 túi bánh · chạm cối xay gió để bé ra ăn";
                 case DecorKind.FlowerArch: return "Bướm sẽ bay ra rủ bé đuổi, bé vui lâu hơn · chạm vòm hoa để gọi bướm";
                 default: return "";

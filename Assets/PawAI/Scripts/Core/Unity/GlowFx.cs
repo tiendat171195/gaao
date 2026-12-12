@@ -96,6 +96,7 @@ namespace PawAI.Core.Unity
 
         private static Material _material;
         private static bool _warned;
+        private bool _nanWarned;
 
         private Particle[] _p;
         private int _count;
@@ -165,7 +166,7 @@ namespace PawAI.Core.Unity
         /// <summary>Phát 1 hạt. Đầy chỗ thì bỏ (không bao giờ quá `capacity` hạt).</summary>
         public void Emit(Glow g)
         {
-            if (!Ready || g.Life <= 0f || _count >= _p.Length) return;
+            if (!Ready || !(g.Life > 0f) || _count >= _p.Length || !Finite(g.Pos) || !Finite(g.Vel)) return;
             if (g.Stretch <= 0f) g.Stretch = 1f;
             _p[_count++] = new Particle { G = g };
         }
@@ -176,7 +177,7 @@ namespace PawAI.Core.Unity
         /// </summary>
         public void Draw(Glow g)
         {
-            if (!Ready || _now.Count >= _p.Length) return;
+            if (!Ready || _now.Count >= _p.Length || !Finite(g.Pos)) return;
             if (g.Stretch <= 0f) g.Stretch = 1f;
             g.FadeIn = 0f;
             g.Life = 1f;
@@ -319,7 +320,7 @@ namespace PawAI.Core.Unity
                 p.G.Pos += p.G.Vel * dt;
                 p.G.Angle += p.G.Spin * dt;
                 _p[alive++] = p;
-                AddQuad(p, camRight, camUp, camFwd);
+                { int f = _verts.Count; AddQuad(p, camRight, camUp, camFwd); Guard(f); }
             }
             _count = alive;
             int arcs = 0;
@@ -329,7 +330,7 @@ namespace PawAI.Core.Unity
                 r.Age += dt;
                 if (r.Age >= r.A.Life) continue;
                 _arcs[arcs++] = r;
-                AddRibbon(r);
+                { int f = _verts.Count; AddRibbon(r); Guard(f); }
             }
             _arcCount = arcs;
             foreach (ArcGlow a in _nowArcs)
@@ -339,10 +340,10 @@ namespace PawAI.Core.Unity
                 full.Life = 1e3f;
                 full.Grow = 0f;
                 if (full.EndColor.a <= 0f && full.EndColor.r <= 0f && full.EndColor.g <= 0f && full.EndColor.b <= 0f) full.EndColor = full.Color;
-                AddRibbon(new Ribbon { A = full, Age = 2e-3f });
+                { int f = _verts.Count; AddRibbon(new Ribbon { A = full, Age = 2e-3f }); Guard(f); }
             }
             _nowArcs.Clear();
-            foreach (Glow g in _now) AddQuad(new Particle { G = g }, camRight, camUp, camFwd);
+            foreach (Glow g in _now) { int f = _verts.Count; AddQuad(new Particle { G = g }, camRight, camUp, camFwd); Guard(f); }
             _now.Clear();
             _mesh.Clear();
             if (_verts.Count == 0) return;
@@ -471,6 +472,33 @@ namespace PawAI.Core.Unity
         }
 
         private static float Smooth(float t) => t * t * (3f - 2f * t);
+
+        private static bool Finite(Vector3 v) => !(float.IsNaN(v.x) || float.IsNaN(v.y) || float.IsNaN(v.z) || float.IsInfinity(v.x) || float.IsInfinity(v.y) || float.IsInfinity(v.z));
+
+        /// <summary>
+        /// Bản chạy thử 12/12: console đỏ "Mesh GlowFx: abnormal mesh bounds (nan)" — 1 hạt có vị trí NaN (bám theo xương / vật đã lỗi)
+        /// làm hỏng khung bao cả mesh. Tấm vừa thêm có đỉnh NaN / vô cực thì bỏ tấm đó (cảnh báo 1 lần, nêu tên cụm hiệu ứng).
+        /// </summary>
+        private void Guard(int from)
+        {
+            for (int i = from; i < _verts.Count; i++)
+            {
+                if (Finite(_verts[i])) continue;
+                _verts.RemoveRange(from, _verts.Count - from);
+                _uvs.RemoveRange(from, _uvs.Count - from);
+                _cols.RemoveRange(from, _cols.Count - from);
+                _opacity.RemoveRange(from, _opacity.Count - from);
+                int t = _tris.Count;
+                while (t > 0 && _tris[t - 1] >= from) t--;
+                _tris.RemoveRange(t, _tris.Count - t);
+                if (!_nanWarned)
+                {
+                    _nanWarned = true;
+                    Debug.LogWarning("[PawAI] GlowFx (" + (transform.parent != null ? transform.parent.name : name) + "): bỏ 1 hạt có vị trí NaN.");
+                }
+                return;
+            }
+        }
 
         private static float Dot(Vector3 a, Vector3 b) => a.x * b.x + a.y * b.y + a.z * b.z;
 
