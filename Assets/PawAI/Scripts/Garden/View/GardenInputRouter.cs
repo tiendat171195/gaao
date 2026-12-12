@@ -8,7 +8,7 @@ namespace PawAI.Garden.View
 {
     /// <summary>
     /// Đổi chạm / kéo thành lệnh (không có nút nào):
-    ///   chạm đất = thú chạy tới · kéo đất = kéo camera · chạm thú = bé mừng (đang ngủ thì dậy)
+    ///   chạm đất = thú chạy tới · chạm 2 lần = thú tới đó và làm việc ở đó (hồ = tắm, ổ = ngủ...) · kéo đất = kéo camera · chạm thú = bé mừng
     ///   xoa qua lại trên người thú = vuốt ve (Phase 8.2) · kéo thú ra chỗ khác = dắt đi (thả vào hồ = tắm, vào ổ = ngủ)
     ///   kéo từ khay đồ ăn thả lên thú = cho ăn
     ///   chạm hình nộm = vào sân tập · chạm quầy hàng = mở quầy · chạm hòm thư (cạnh cổng đấu trường) = cài đặt
@@ -100,6 +100,8 @@ namespace PawAI.Garden.View
         private FarmHandle _downFarm;
         private TapHandle _downHandle;
         private PointerGestureClassifier _gestures;
+        private readonly DoubleTapDetector _doubleTap = new DoubleTapDetector();
+        private float _zoneHintAt = -99f;
         private readonly StrokeTracker _stroke = new StrokeTracker();
         private bool _leading, _strokingPet;
         private bool _twoFinger, _orbitHeld;
@@ -459,13 +461,51 @@ namespace PawAI.Garden.View
             GardenUi.Toast("Bé đang ngủ · chạm 2 lần vào bé (hoặc kéo bé đi) để gọi bé dậy", 2.5f);
         }
 
+        private static string ZoneVerb(ZoneType zone)
+        {
+            switch (zone)
+            {
+                case ZoneType.Pond: return "Bé ra hồ tắm";
+                case ZoneType.Bed: return "Bé vào ổ ngủ";
+                case ZoneType.FoodHut: return "Bé ra chòi ăn";
+                case ZoneType.TrainingGround: return "Bé ra sân tập";
+                case ZoneType.Bench: return "Bé ra ghế ngồi nghỉ";
+                default: return null;
+            }
+        }
+
+        /// <summary>Chạm 1 lần vào hồ / ổ / chòi ăn: nhắc chạm 2 lần để bé làm việc ở đó (thưa thôi, không lặp mỗi lần chạm).</summary>
+        private void ZoneHint(ZoneType zone)
+        {
+            if (zone == ZoneType.None || Time.unscaledTime - _zoneHintAt < 20f) return;
+            _zoneHintAt = Time.unscaledTime;
+            string verb = zone == ZoneType.Pond ? "tắm" : zone == ZoneType.Bed ? "ngủ" : zone == ZoneType.FoodHut ? "ăn" : zone == ZoneType.TrainingGround ? "tập" : "ngồi nghỉ";
+            GardenUi.Toast("Chạm 2 lần vào đây để bé " + verb, 2f);
+        }
+
         private void HandleGround(GestureEvent e, Vector2 screen, bool onGround, Vector3 g)
         {
             switch (e.Kind)
             {
                 case GestureKind.Tap:
                     if (!onGround || _pet == null) break;
-                    if (_pet.MoveTo(g)) Tips?.Done(TipId.Move);
+                    if (_doubleTap.Tap(e.Position, Time.unscaledTimeAsDouble))
+                    {
+                        // chạm 2 lần (Dat 12/12, thay cho kéo bé thả vào hồ / ổ): bé tới đó và làm việc của chỗ đó
+                        if (_pet.GoTo(g, out ZoneType zone))
+                        {
+                            Tips?.Done(TipId.Move);
+                            if (zone != ZoneType.None) Tips?.Done(TipId.Lead);
+                            string what = ZoneVerb(zone);
+                            if (what != null) GardenUi.Toast(what, 1.6f);
+                        }
+                        else SleepHint();
+                    }
+                    else if (_pet.MoveTo(g))   // chạm 1 lần: bé chạy tới đó như cũ (lần 2 tới liền thì đổi thành đi làm việc)
+                    {
+                        Tips?.Done(TipId.Move);
+                        ZoneHint(_pet.ZoneAt(g));
+                    }
                     else SleepHint();   // bé đang ngủ: chạm đất không gọi bé dậy
                     _camCtl.ResumeFollow();
                     break;

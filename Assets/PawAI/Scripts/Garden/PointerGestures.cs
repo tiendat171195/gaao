@@ -94,4 +94,50 @@ namespace PawAI.Garden
             _dragging = false;
         }
     }
+
+    /// <summary>
+    /// Nhận "chạm 2 lần" (C# thuần, Dat 12/12: chạm 2 lần vào 1 chỗ = gọi bé tới đó). Lần chạm thứ 2 phải tới trong WindowSeconds
+    /// và gần chỗ chạm đầu (RadiusPx). Chạm 1 lần rồi để quá thời gian = chạm đơn (Expired báo 1 lần để nhắc cách gọi bé).
+    /// </summary>
+    public sealed class DoubleTapDetector
+    {
+        public readonly float WindowSeconds;
+        public readonly float RadiusPx;
+        private bool _pending;
+        private Vector2 _pos;
+        private double _time;
+
+        public DoubleTapDetector(float windowSeconds = 0.4f, float radiusPx = 60f)
+        {
+            WindowSeconds = windowSeconds;
+            RadiusPx = radiusPx;
+        }
+
+        /// <summary>Đang chờ lần chạm thứ 2.</summary>
+        public bool Pending => _pending;
+
+        /// <summary>1 lần chạm: true = đây là lần thứ 2 (đủ nhanh, đủ gần) → chạm 2 lần; false = lần đầu (chờ lần sau).</summary>
+        public bool Tap(Vector2 position, double time)
+        {
+            if (_pending && time - _time <= WindowSeconds && Vector2.Distance(position, _pos) <= RadiusPx)
+            {
+                _pending = false;
+                return true;
+            }
+            _pending = true;
+            _pos = position;
+            _time = time;
+            return false;
+        }
+
+        /// <summary>Lần chạm đầu đã quá thời gian chờ mà không có lần 2: true đúng 1 lần (rồi thôi chờ).</summary>
+        public bool Expired(double time)
+        {
+            if (!_pending || time - _time <= WindowSeconds) return false;
+            _pending = false;
+            return true;
+        }
+
+        public void Cancel() => _pending = false;
+    }
 }

@@ -557,6 +557,10 @@ namespace PawAI.Garden.View
         public void EndLead(Vector3 ground) => _brain.EndLead(ground.ToGround(), transform.position.ToGround());
         /// <summary>Bảo bé ra 1 khu (chòi ăn, ghế...). false = bé đang ngủ.</summary>
         public bool GoToZone(ZoneType zone) => _brain.CommandUseZone(zone, transform.position.ToGround());
+        /// <summary>Chạm 2 lần vào 1 chỗ: bé tới đó, chỗ đó là hồ / ổ / sân tập / chòi ăn / ghế thì làm việc ở đó. false = bé đang ngủ.</summary>
+        public bool GoTo(Vector3 ground, out ZoneType zone) => _brain.CommandGoTo(ground.ToGround(), transform.position.ToGround(), out zone);
+        /// <summary>Khu bé dùng được ở chỗ này (None = bãi cỏ).</summary>
+        public ZoneType ZoneAt(Vector3 ground) => _brain.ZoneAtTap(ground.ToGround());
 
         /// <summary>Thả đồ ăn trúng thú. Trả true nếu thú chịu ăn.</summary>
         public bool TryFeed()

@@ -285,6 +285,31 @@ namespace PawAI.Garden
             _playerHold = _cfg.PlayerHoldSeconds;
         }
 
+        /// <summary>
+        /// Chạm 2 lần vào 1 chỗ (Dat, bản chạy thử 12/12, thay cho kéo bé): bé tới đó; chỗ đó là khu thì làm việc của khu
+        /// (hồ: tắm, ổ: ngủ, sân tập: tập, chòi ăn: ra ăn, ghế gỗ: ngồi nghỉ). Bé đang ngủ thì không nghe (false), như chạm đất.
+        /// Trả khu bé sẽ dùng qua `zone` (None = chỉ đi tới đó).
+        /// </summary>
+        public bool CommandGoTo(Vector2 point, Vector2 petPos, out ZoneType zone)
+        {
+            zone = ZoneAtTap(point);
+            if (Asleep) return false;
+            if (Activity == PetActivity.Led) FlushRun();
+            if (zone != ZoneType.None) GoUse(zone, petPos);
+            else StartMove(PetActivity.MoveTo, _layout.Clamp(point, 0.6f), true, petPos);
+            _playerHold = _cfg.PlayerHoldSeconds;
+            Sense?.Invoke(Stimulus.Called);
+            return true;
+        }
+
+        /// <summary>Khu bé dùng được ở chỗ chạm (None = bãi cỏ): hồ, ổ, sân tập, chòi ăn, ghế gỗ.</summary>
+        public ZoneType ZoneAtTap(Vector2 point)
+        {
+            ZoneType zone = _layout.ZoneAt(point);
+            if (zone == ZoneType.None && BenchCenter.HasValue && Vector2.Distance(point, BenchCenter.Value) < _cfg.BenchDropRadius) return ZoneType.Bench;
+            return zone == ZoneType.Pond || zone == ZoneType.Bed || zone == ZoneType.TrainingGround || zone == ZoneType.FoodHut ? zone : ZoneType.None;
+        }
+
         /// <summary>Đi tới 1 khu và dùng nó (hồ: tắm, ổ: ngủ, chòi ăn: đứng chờ). Bé đang ngủ thì không nghe (false), như chạm đất.</summary>
         public bool CommandUseZone(ZoneType zone, Vector2 petPos)
         {

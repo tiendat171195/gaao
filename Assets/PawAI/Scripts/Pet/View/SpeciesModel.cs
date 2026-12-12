@@ -68,6 +68,7 @@ namespace PawAI.Pet.View
             if (prefab == null) return null;
             GameObject go = Object.Instantiate(prefab, parent);
             go.name = "Model_" + prefab.name;
+            ModelTextures.Fill(go, prefab.name);
             var b = new Built { External = true };
             Collect(go.transform, b.Bones);
             b.Root = b.Bone(SpeciesBones.Root) ?? go.transform;

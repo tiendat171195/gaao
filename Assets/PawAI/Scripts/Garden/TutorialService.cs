@@ -20,7 +20,7 @@ namespace PawAI.Garden
     public enum TutorialTarget { None, Pet, Ground, FoodTray, Pond, Bed, Shop, Mailbox, BookStand, Farm, Dummy, Signpost, HudPet, HudCoins, HudMail, Egg }
 
     /// <summary>Cử chỉ bàn tay minh họa: chạm, xoa qua lại, kéo từ chỗ này thả sang chỗ kia.</summary>
-    public enum TutorialGesture { None, Tap, Rub, Drag }
+    public enum TutorialGesture { None, Tap, Rub, Drag, DoubleTap }
 
     /// <summary>Việc người chơi vừa làm (App / View / sự kiện chăm sóc báo vào).</summary>
     public enum TutorialSignal { Named, Moved, Petted, Fed, Bathed, ShopOpened, MailOpened, BookOpened, Hatched, Planted }
@@ -297,7 +297,7 @@ namespace PawAI.Garden
                         Target = TutorialTarget.Pet, WaitFor = TutorialSignal.Named, Dim = true,
                     };
                 case TutorialStep.Move:
-                    return Try(step, "Đi lại trong vườn", "Chạm xuống bãi cỏ, " + pet + " sẽ chạy tới chỗ đó. Kéo 1 ngón trên mặt đất để nhìn chỗ khác.",
+                    return Try(step, "Đi lại trong vườn", "Chạm xuống bãi cỏ, " + pet + " sẽ chạy tới chỗ đó. Chạm 2 lần vào hồ, ổ hay chòi ăn là bé tới đó tắm, ngủ, ăn. Kéo 1 ngón trên mặt đất để nhìn chỗ khác.",
                                TutorialTarget.Ground, TutorialGesture.Tap, TutorialSignal.Moved);
                 case TutorialStep.Pet:
                     return Try(step, "Vuốt ve " + pet, "Xoa qua xoa lại trên người " + pet + ": bé lim dim, gừ gừ, vui hẳn lên.",
@@ -306,10 +306,10 @@ namespace PawAI.Garden
                     return Try(step, "Cho bé ăn", "Kéo quả táo ở khay chòi ăn rồi thả lên người " + pet + ". Bé đói sẽ hay ngó về phía khay đồ ăn.",
                                TutorialTarget.FoodTray, TutorialGesture.Drag, TutorialSignal.Fed, TutorialTarget.Pet);
                 case TutorialStep.Bathe:
-                    return Try(step, "Tắm cho bé", "Giữ ngón tay trên người " + pet + " rồi kéo thả xuống hồ nước. Bé lấm lem, có ruồi bay quanh là cần tắm rồi.",
-                               TutorialTarget.Pet, TutorialGesture.Drag, TutorialSignal.Bathed, TutorialTarget.Pond);
+                    return Try(step, "Tắm cho bé", "Chạm 2 lần vào hồ nước, " + pet + " sẽ chạy ra hồ tắm. Bé lấm lem, có ruồi bay quanh là cần tắm rồi.",
+                               TutorialTarget.Pond, TutorialGesture.DoubleTap, TutorialSignal.Bathed);
                 case TutorialStep.Sleep:
-                    return Info(step, "Giờ đi ngủ", "Bé ngáp, mắt lờ đờ là buồn ngủ: dắt bé thả vào ổ giữa vườn. Ban đêm bé tự đi ngủ sớm hơn. " +
+                    return Info(step, "Giờ đi ngủ", "Bé ngáp, mắt lờ đờ là buồn ngủ: chạm 2 lần vào ổ, bé sẽ vào ổ ngủ. Ban đêm bé tự đi ngủ sớm hơn. " +
                                 "Chạm vào bé đang ngủ là bé dậy chơi tiếp.", TutorialTarget.Bed, "Tiếp");
                 case TutorialStep.Coins:
                     return Info(step, "Coin của bạn", "Coin có được khi chăm bé, làm nhiệm vụ, đi dạo, đấu tập. Chạm vào đây cũng mở được quầy hàng.",

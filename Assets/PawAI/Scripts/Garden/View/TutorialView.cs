@@ -332,6 +332,11 @@ namespace PawAI.Garden.View
                 float c = (_t % 1.3f) / 1.3f;
                 press = c > 0.35f && c < 0.55f ? 0.82f : 1f;   // ấn xuống rồi nhả
             }
+            else if (g == TutorialGesture.DoubleTap)
+            {
+                float c = (_t % 1.6f) / 1.6f;
+                press = (c > 0.3f && c < 0.4f) || (c > 0.5f && c < 0.6f) ? 0.82f : 1f;   // ấn 2 cái liền
+            }
             else if (g == TutorialGesture.Rub) at += new Vector2(Mathf.Sin(_t * 7f) * 70f, Mathf.Sin(_t * 14f) * 8f);
             else if (g == TutorialGesture.Drag && Target(_data.DragTo, out Vector2 to))
             {

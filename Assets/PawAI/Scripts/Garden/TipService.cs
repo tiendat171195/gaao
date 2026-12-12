@@ -228,10 +228,10 @@ namespace PawAI.Garden
             bool critical = _health.Stage == HealthStage.Critical;
             if (_health.IsRecovering && done == 0)
                 return pet + " đang khỏi dần (" + (int)Math.Round(_health.RecoveryProgress01 * 100f) + "%). Mỗi nửa ngày nhớ chăm đủ 3 việc: " +
-                       "cho ăn (thành cháo), dắt vào ổ đắp chăn, chạm lau người, để bé khỏi hẳn.";
+                       "cho ăn (thành cháo), chạm 2 lần vào ổ để bé vào đắp chăn, chạm lau người, để bé khỏi hẳn.";
             var left = new List<string>();
             if (!_health.CarefulDone(CarefulCareKind.Porridge)) left.Add("kéo đồ ăn ở khay thả lên bé (bé ốm ăn cháo)");
-            if (!_health.CarefulDone(CarefulCareKind.Blanket)) left.Add("dắt bé vào ổ để đắp chăn");
+            if (!_health.CarefulDone(CarefulCareKind.Blanket)) left.Add("chạm 2 lần vào ổ để bé vào đắp chăn");
             if (!_health.CarefulDone(CarefulCareKind.Wipe)) left.Add("chạm hoặc xoa bé để lau người");
             string head = done == 0
                 ? pet + (critical ? " ốm nặng rồi! " : " ốm rồi! ") + "Chữa bằng 3 việc: "
@@ -252,12 +252,12 @@ namespace PawAI.Garden
                 case TipId.Night: return "Trời tối rồi! Đom đóm bay quanh vườn, ban đêm bé buồn ngủ sớm hơn và ngủ một mạch tới sáng. Chạm bé là bé dậy chơi tiếp.";
                 case TipId.Camera: return "Chụm / mở 2 ngón để phóng to thu nhỏ, xoay 2 ngón để xoay vườn, kéo 2 ngón lên xuống để đổi góc nhìn.";
                 case TipId.Pet: return "Xoa qua lại trên người bé để vuốt ve: bé lim dim, gừ gừ, vui lắm. Chạm nhẹ thì bé nhảy lên mừng.";
-                case TipId.Lead: return "Giữ bé rồi kéo ra chỗ khác để dắt đi. Thả vào hồ = tắm, thả vào ổ = đi ngủ.";
+                case TipId.Lead: return "Chạm 2 lần vào 1 chỗ để gọi bé tới: hồ = tắm, ổ = đi ngủ, chòi ăn = ra ăn. Giữ bé rồi kéo đi cũng dắt được bé.";
                 case TipId.Feed: return "Bé đói rồi! Kéo quả táo ở khay chòi ăn (bên trái) thả lên bé.";
-                case TipId.Bathe: return "Bé bẩn rồi! Dắt bé thả xuống hồ (bên phải) để tắm.";
-                case TipId.Sleep: return "Bé buồn ngủ! Dắt bé vào ổ giữa vườn.";
+                case TipId.Bathe: return "Bé bẩn rồi! Chạm 2 lần vào hồ (bên phải) để bé ra tắm.";
+                case TipId.Sleep: return "Bé buồn ngủ! Chạm 2 lần vào ổ giữa vườn để bé vào ngủ.";
                 case TipId.Sick:
-                    return "Bé ốm rồi! Cho ăn cháo, dắt vào ổ đắp chăn, chạm để lau người." +
+                    return "Bé ốm rồi! Cho ăn cháo, chạm 2 lần vào ổ để bé đắp chăn, chạm để lau người." +
                            (Features.Shop ? " Hoặc mua thuốc ở quầy hàng." : "");
                 case TipId.Shop: return "Quầy hàng ở phía trước bên phải: thuốc, bánh, phụ kiện, trang trí, xem quảng cáo lấy Coin.";
                 case TipId.Training: return "Chạm hình nộm ở sân tập (phía sau) để học chiêu, đấu thử, hoặc mở Sổ chiêu xem cách ra từng chiêu + luyện vẽ.";

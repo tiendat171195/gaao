@@ -79,6 +79,24 @@ namespace PawAI.Tests
             Assert.IsNull(g.Up(new Vector2(2, 2), 1.1), "nhấc tay khi chưa chạm xuống: bỏ qua");
             Assert.IsNull(g.Move(new Vector2(50, 50), 1.2));
         }
+
+        [Test]
+        public void DoubleTap_QuickAndClose_Counts_SlowOrFar_DoesNot()
+        {
+            var d = new DoubleTapDetector(0.4f, 60f);
+            Assert.IsFalse(d.Tap(new Vector2(100, 100), 0.0), "chạm đầu: chờ");
+            Assert.IsTrue(d.Pending);
+            Assert.IsTrue(d.Tap(new Vector2(120, 110), 0.25), "chạm lần 2 nhanh, gần: chạm 2 lần");
+            Assert.IsFalse(d.Pending);
+            Assert.IsFalse(d.Tap(new Vector2(100, 100), 1.0));
+            Assert.IsFalse(d.Tap(new Vector2(100, 100), 1.6), "chậm quá: lại là chạm đầu");
+            Assert.IsFalse(d.Tap(new Vector2(300, 100), 1.7), "xa quá: lại là chạm đầu");
+            Assert.IsTrue(d.Tap(new Vector2(310, 100), 1.8));
+            Assert.IsFalse(d.Tap(new Vector2(0, 0), 3.0));
+            Assert.IsFalse(d.Expired(3.2));
+            Assert.IsTrue(d.Expired(3.5), "quá giờ chờ: báo 1 lần");
+            Assert.IsFalse(d.Expired(3.6));
+        }
     }
 
     internal sealed class GardenFixture
@@ -259,6 +277,39 @@ namespace PawAI.Tests
             Assert.AreEqual(PetActivity.GoingToZone, f.Brain.Activity);
             f.Simulate(8f);
             Assert.Greater(f.Pets.Current.Needs.Hygiene, before, "đã tắm");
+        }
+
+        [Test]
+        public void DoubleTapPond_PetGoesAndBathes_NoDragNeeded()
+        {
+            var f = new GardenFixture();
+            f.Time.Advance(TimeSpan.FromHours(12));
+            f.Pets.Tick();
+            float before = f.Pets.Current.Needs.Hygiene;
+            Vector2 pond = f.Layout.Get(ZoneType.Pond).Center;
+            Assert.IsTrue(f.Brain.CommandGoTo(pond, f.Pos, out ZoneType zone));
+            Assert.AreEqual(ZoneType.Pond, zone);
+            Assert.AreEqual(PetActivity.GoingToZone, f.Brain.Activity);
+            f.Simulate(10f);
+            Assert.Greater(f.Pets.Current.Needs.Hygiene, before, "đã tắm");
+        }
+
+        [Test]
+        public void DoubleTapZones_MapToActions_GrassJustWalks_AsleepIgnores()
+        {
+            var f = new GardenFixture();
+            Assert.AreEqual(ZoneType.Bed, f.Brain.ZoneAtTap(f.Layout.Get(ZoneType.Bed).Center));
+            Assert.AreEqual(ZoneType.FoodHut, f.Brain.ZoneAtTap(f.Layout.Get(ZoneType.FoodHut).Center));
+            Vector2 grass = new Vector2(3f, 4f);
+            Assert.AreEqual(ZoneType.None, f.Brain.ZoneAtTap(grass));
+            Assert.IsTrue(f.Brain.CommandGoTo(grass, f.Pos, out ZoneType z));
+            Assert.AreEqual(ZoneType.None, z);
+            Assert.AreEqual(PetActivity.MoveTo, f.Brain.Activity);
+            Assert.IsTrue(f.Brain.CommandGoTo(f.Layout.Get(ZoneType.Bed).Center, f.Pos, out z), "chạm 2 lần lúc đang chạy: đổi sang vào ổ");
+            Assert.AreEqual(ZoneType.Bed, f.Brain.ZoneGoal);
+            f.Care.Sleep();
+            f.Simulate(0.2f);
+            Assert.IsFalse(f.Brain.CommandGoTo(grass, f.Pos, out z), "bé đang ngủ: không nghe");
         }
 
         [Test]

@@ -271,8 +271,8 @@ namespace PawAI.Garden
             switch (k)
             {
                 case PetAlertKind.Hungry: return "Bé đang ngóng chòi ăn. Vào cho bé ăn nhé.";
-                case PetAlertKind.Sleepy: return "Bé díp mắt rồi. Dắt bé vào ổ ngủ nhé.";
-                case PetAlertKind.Dirty: return "Ruồi bay quanh bé rồi. Dắt bé ra hồ tắm nhé.";
+                case PetAlertKind.Sleepy: return "Bé díp mắt rồi. Chạm 2 lần vào ổ cho bé đi ngủ nhé.";
+                case PetAlertKind.Dirty: return "Ruồi bay quanh bé rồi. Chạm 2 lần vào hồ cho bé đi tắm nhé.";
                 case PetAlertKind.Tired: return "Lâu rồi bé chưa được chăm đủ. Vào với bé kẻo bé ốm nhé!";
                 case PetAlertKind.Sick: return "Bé cần cháo, chăn ấm và được lau người. Vào chăm bé nhé.";
                 case PetAlertKind.Relapsed: return "Bé chưa khỏi hẳn mà lâu chưa được chăm. Vào với bé nhé.";

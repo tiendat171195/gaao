@@ -43,6 +43,10 @@ namespace PawAI.Garden
         public static readonly Vector2 BookStand = new Vector2(-1.95f, -0.75f);
         public static readonly Vector2 GiftBox = new Vector2(1.15f, -1.3f);
 
+        /// <summary>Ổ rơm đặt trứng (cảnh nở bé đầu tiên + trứng sau khi bé mất): trên cỏ trước chòi ngủ, phía camera,
+        /// để mái chòi không che (Dat, bản chạy thử 12/12: "ổ trứng để ngoài chòi đi, để trong chòi không thấy").</summary>
+        public static readonly Vector2 EggNest = new Vector2(-0.35f, -1.7f);
+
         /// <summary>Hòm thư cạnh cổng đấu trường, cổng đấu trường, 3 hình nộm (so với tâm sân tập).</summary>
         public static readonly Vector2 MailboxOffset = new Vector2(-2.4f, 3.0f);
         public static readonly Vector2 ArenaGateOffset = new Vector2(0f, 3.4f);

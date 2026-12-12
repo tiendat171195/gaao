@@ -45,6 +45,7 @@ namespace PawAI.Core.Unity
             spin.localRotation = turn;
             GameObject go = Object.Instantiate(prefab, spin);
             go.name = prefab.name;
+            ModelTextures.Fill(go, prefab.name);
             PropModels.Prepare(go, false);
             PropModels.Measure(fit, go, out Vector3 mn, out Vector3 mx, out int _);
             float h = mx.y - mn.y;

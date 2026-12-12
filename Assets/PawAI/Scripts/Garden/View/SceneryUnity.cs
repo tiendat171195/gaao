@@ -335,6 +335,7 @@ namespace PawAI.Garden.View
             fit.SetParent(holder, false);
             GameObject go = Object.Instantiate(prefab, fit);
             go.name = prefab.name;
+            PawAI.Core.Unity.ModelTextures.Fill(go, prefab.name);   // ảnh màu riêng (trước khi đổi sang shader gió, shader đọc ảnh từ vật liệu này)
             Prepare(go, small);
             SceneryModelReport rep = Inspect(slot, prefab.name, holder, go);
             if (rep != null && rep.Check.Fixed)

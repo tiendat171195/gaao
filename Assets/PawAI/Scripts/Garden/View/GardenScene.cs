@@ -282,7 +282,7 @@ namespace PawAI.Garden.View
             _subs.Add(bus.Subscribe<FavoriteFound>(e => Pet?.Celebrate(3)));
             _subs.Add(bus.Subscribe<PetBirthday>(e => Pet?.Celebrate(5)));
 
-            _log.Info("[PawAI] Vườn sẵn sàng · chạm đất = thú chạy tới · kéo đất = kéo camera · chạm thú = vuốt ve · " +
+            _log.Info("[PawAI] Vườn sẵn sàng · chạm đất = thú chạy tới · chạm 2 lần = thú tới đó làm việc (hồ = tắm, ổ = ngủ) · kéo đất = kéo camera · chạm thú = vuốt ve · " +
                       "kéo thú = dắt (thả vào hồ = tắm, vào ổ = ngủ) · kéo táo từ khay ở chòi ăn thả lên thú = cho ăn · " +
                       "chạm quầy hàng (trước bên phải) = mua đồ / xem quảng cáo · chạm hòm thư (cạnh cổng đấu trường) = cài đặt · " +
                       "vuốt bóng = ném cho bé nhặt · kéo cần lông vũ = bé vồ · chạm máy bong bóng = thổi · " +
@@ -462,7 +462,7 @@ namespace PawAI.Garden.View
             switch (t)
             {
                 case TutorialTarget.Pet: return Pet != null && Pet.gameObject.activeSelf ? Pet.transform.position + Vector3.up * 0.3f : (Vector3?)null;
-                case TutorialTarget.Egg: return _opening != null ? _opening.transform.position + Vector3.up * 0.4f : ZonePoint(ZoneType.Bed, 0.4f);
+                case TutorialTarget.Egg: return _opening != null ? _opening.transform.position + Vector3.up * 0.4f : GardenSpots.EggNest.ToGarden(0.4f);
                 case TutorialTarget.Ground: return GroundSpot();
                 case TutorialTarget.FoodTray:
                     if (_built != null && _built.FoodSource != null) return _built.FoodSource.transform.position + Vector3.up * 0.25f;
@@ -610,11 +610,11 @@ namespace PawAI.Garden.View
             }
         }
 
-        /// <summary>Trứng nằm trong ổ ngủ (giữa vườn).</summary>
+        /// <summary>Trứng nằm trong ổ rơm trước chòi ngủ (ngoài mái chòi, camera thấy rõ).</summary>
         private void ShowEgg()
         {
             if (_egg != null || _pets.Egg == null) return;
-            _egg = EggView.Create(transform, _layout.Get(ZoneType.Bed).Center.ToGarden(0.13f), _pets.Egg, _pets.IsEggReady);
+            _egg = EggView.Create(transform, GardenSpots.EggNest.ToGarden(0f), _pets.Egg, _pets.IsEggReady);
         }
 
         /// <summary>Cảnh chia tay: thú nằm xuống, hồn bay lên -> camera sang khu tưởng niệm, bia mới nhô lên -> trứng trong ổ.</summary>
@@ -670,7 +670,7 @@ namespace PawAI.Garden.View
             _openingTap = tap;
             _openingHatched = hatched;
             _openingTaps = 0;
-            Vector3 at = _layout.Get(ZoneType.Bed).Center.ToGarden(0.13f);
+            Vector3 at = GardenSpots.EggNest.ToGarden(0f);
             _opening = EggView.CreateOpening(transform, at, _pets.Current.Dna);
             Pet.gameObject.SetActive(false);
             _router.SetPet(null);

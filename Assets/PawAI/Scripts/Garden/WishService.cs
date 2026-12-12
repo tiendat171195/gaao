@@ -295,11 +295,11 @@ namespace PawAI.Garden
             {
                 case WishKind.Fruit: return "chạm giỏ quả cạnh chòi ăn, chọn " + CropNames.Of((CropKind)w.Value);
                 case WishKind.Toy: return "chơi " + ToyNames.Of((ToyKind)w.Value) + " với bé";
-                case WishKind.Bath: return "dắt bé thả xuống hồ";
+                case WishKind.Bath: return "chạm 2 lần vào hồ";
                 case WishKind.Cuddle: return "xoa qua lại trên người bé";
                 case WishKind.Walk: return "biển gỗ góc vườn ▸ Đi dạo cùng bé";
                 case WishKind.Trick: return "sổ tay ▸ Trò ▸ Làm";
-                case WishKind.Nap: return "dắt bé vào ổ ngủ";
+                case WishKind.Nap: return "chạm 2 lần vào ổ";
                 case WishKind.Treasure: return "chạm ụ đất có dấu X";
                 default: return "giỏ quả ▸ nấu món / cho bé ăn món đã nấu";
             }

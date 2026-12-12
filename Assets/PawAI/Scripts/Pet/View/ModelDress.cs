@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PawAI.Core.Unity;
 using UnityEngine;
 
 namespace PawAI.Pet.View
@@ -40,6 +41,7 @@ namespace PawAI.Pet.View
             if (prefab == null) return null;
             GameObject go = Object.Instantiate(prefab, parent);
             go.name = "Model_" + file;
+            ModelTextures.Fill(go, file);   // ảnh lông của model (Unity có khi không gắn ảnh nhúng FBX → mèo trắng trơn)
             EvolutionStage fileStage = ModelCatalog.StageOf(file, stage);
             go.transform.localScale *= ModelCatalog.Rescale(stage, fileStage);   // vd Child dùng model Baby: to lên theo giai đoạn
             var b = new SpeciesModel.Built { External = true };

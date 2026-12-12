@@ -78,6 +78,7 @@ namespace PawAI.Pet.View
         private Vector3[] _rigRest;
         private Quaternion[] _rigA;   // Phase 22: hướng nghỉ của xương model 3D (toạ độ model), null = xương không xoay lúc nghỉ
         private int[] _rigParent;
+        private Quaternion[] _rigUpA;   // hướng nghỉ của cha THẬT của từng xương (toạ độ model): xương gốc "root" nằm dưới "Armature" xoay -90° (FBX từ Blender)
         private float _glowShown = -1f;
 
         /// <summary>Bộ chuyển động riêng của loài đang chạy (null = model ghép khối / model ngoài dùng hoạt cảnh Phase 19). Bảng DEV đọc được.</summary>
@@ -149,6 +150,7 @@ namespace PawAI.Pet.View
             _visual = Prim.Group(transform, "Visual");
             _cm = null;
             _rigA = null;
+            _rigUpA = null;
             _built = UseStageModels ? ModelDress.Load(_dna, _bp, stage, form, _bodyLook, _visual) : null;   // Phase 22: model 3D theo tiến hóa
             if (_built != null)
             {
@@ -163,10 +165,14 @@ namespace PawAI.Pet.View
                     _rigRest = new Vector3[bones.Length];
                     _rigA = rest;
                     _rigParent = new int[bones.Length];
+                    _rigUpA = new Quaternion[bones.Length];
+                    Quaternion toModel = Quaternion.Inverse(_visual.rotation);
                     for (int i = 0; i < bones.Length; i++)
                     {
                         _rigRest[i] = bones[i].localPosition;
                         _rigParent[i] = _cm.Rig.Parent[i];
+                        Transform up = bones[i].parent;
+                        _rigUpA[i] = up != null ? toModel * up.rotation : Quaternion.identity;
                     }
                     _glowShown = -1f;
                 }
@@ -982,8 +988,10 @@ namespace PawAI.Pet.View
                 {
                     // model 3D (Phase 22): xương có hướng nghỉ A riêng. Xoay của bộ xương động (cha nghỉ = trục model) đổi sang hướng của xương thật:
                     // local = A_cha⁻¹ · xoay · A_con, dời tính theo trục model rồi đổi sang trục cha thật (chia cỡ cha).
+                    // cha nghỉ lấy theo cha THẬT trong cây xương (xương gốc: "Armature" đứng yên, đã xoay -90° quanh X khi nhập FBX Blender).
+                    // Trước đây xương gốc coi cha = trục model (identity) nên cả con mèo bị dựng đứng 90° và đi sai hướng (bản chạy thử 12/12).
                     int p = _rigParent[i];
-                    Quaternion ap = p >= 0 ? _rigA[p] : Quaternion.identity;
+                    Quaternion ap = _rigUpA != null ? _rigUpA[i] : p >= 0 ? _rigA[p] : Quaternion.identity;
                     Quaternion inv = Quaternion.Inverse(ap);
                     t.localRotation = inv * lq * _rigA[i];
                     Vector3 off = inv * lo;
