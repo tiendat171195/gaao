@@ -15,6 +15,9 @@ namespace PawAI.Battle.View
         private Transform _body, _alert, _hpRoot, _hpFill, _stars;
         private Transform[] _wings, _legs, _arms;
         private Transform _cap;
+        // phần cử động thật của model ngoài (xương Wing0/1, Arm0/1, Cap do Tools/Blender/monster_parts.py thêm); null = không có
+        private Part[] _wingParts, _armParts;
+        private Part _capPart;
         private readonly List<Material> _mats = new List<Material>();
         private readonly List<Color> _base = new List<Color>();
         private Vector2 _pos;
@@ -110,23 +113,55 @@ namespace PawAI.Battle.View
 
         /// <summary>
         /// Model ngoài Resources/Battle/Monsters/Mon_&lt;Loại&gt; (mặt trước +Z) có thì gắn thay khối code: xoay mặt về +X, co về bề cao bản code.
-        /// Hoạt cảnh giữ nguyên: nảy / bay / lắc / phồng / nghiêng cả thân; phần tách riêng (cánh, mũ, tay) là khung rỗng nên không cử động riêng.
+        /// Hoạt cảnh cả thân giữ nguyên (nảy / bay / lắc / nghiêng). Model có xương phần (Wing0/1, Arm0/1, Cap) thì cánh vỗ, tay vung, mũ phồng + lắc riêng;
+        /// model cũ không xương: cánh / tay là khung rỗng, mũ phồng thì phồng cả model như trước.
         /// </summary>
         private bool BuildModel(float s)
         {
             string path = MonsterModelCatalog.Path(_m.Kind);
             if (path == null || !ModelMount.Has(path)) return false;
             float h = MonsterModelCatalog.Height(_m.Kind, s);
-            // nấm: cả model nằm trong khung "Cap" để hoạt cảnh phồng mũ phồng cả thân
-            Transform holder = _body;
-            if (_m.Kind == MonsterKind.Mushroom || _m.Kind == MonsterKind.MushroomKing)
-                holder = _cap = Prim.Group(_body, "Cap");
-            if (ModelMount.Place(path, holder, Vector3.zero, h, 0f, Quaternion.Euler(0f, 90f, 0f), out Vector3 _) == null) return false;
+            Transform model = ModelMount.Place(path, _body, Vector3.zero, h, 0f, Quaternion.Euler(0f, 90f, 0f), out Vector3 _);
+            if (model == null) return false;
             Height = h;
+            _wingParts = Parts(model, "Wing0", "Wing1");
+            _armParts = Parts(model, "Arm0", "Arm1");
+            _capPart = FindPartOf(model, "Cap");
             _wings = new[] { Prim.Group(_body, "Wing0"), Prim.Group(_body, "Wing1") };
             _arms = new[] { Prim.Group(_body, "Arm0"), Prim.Group(_body, "Arm1") };
-            _cap = _cap != null ? _cap : Prim.Group(_body, "Cap");
+            _cap = _capPart.T != null ? Prim.Group(_body, "Cap") : model;   // không xương mũ: phồng cả model (đáy ở chân nên phồng từ đất lên)
             return true;
+        }
+
+        /// <summary>Xương phần của model: nhớ dáng nghỉ + phép đổi khung thân ↔ khung cha của xương để xoay "theo trục thân" như bản code.</summary>
+        private struct Part
+        {
+            public Transform T;
+            public Quaternion Rest, ToLocal;
+            public Vector3 Scale;
+            public int Up;   // trục riêng của xương gần trục đứng của thân nhất (0 x, 1 y, 2 z)
+        }
+
+        private Part FindPartOf(Transform model, string name)
+        {
+            Transform t = PropModels.FindPart(model, name);
+            if (t == null || t.parent == null) return default;
+            Vector3 up = Quaternion.Inverse(t.rotation) * _body.up;
+            int ax = Mathf.Abs(up.x) >= Mathf.Abs(up.y) && Mathf.Abs(up.x) >= Mathf.Abs(up.z) ? 0 : Mathf.Abs(up.y) >= Mathf.Abs(up.z) ? 1 : 2;
+            return new Part { T = t, Rest = t.localRotation, Scale = t.localScale, Up = ax, ToLocal = Quaternion.Inverse(t.parent.rotation) * _body.rotation };
+        }
+
+        private Part[] Parts(Transform model, string a, string b)
+        {
+            Part pa = FindPartOf(model, a), pb = FindPartOf(model, b);
+            return pa.T != null && pb.T != null ? new[] { pa, pb } : null;
+        }
+
+        /// <summary>Xoay xương quanh khớp của nó một góc tính trong khung thân (trục x = hướng quái nhìn, y = lên).</summary>
+        private static void TurnPart(in Part p, Quaternion inBody)
+        {
+            if (p.T == null) return;
+            p.T.localRotation = p.ToLocal * inBody * Quaternion.Inverse(p.ToLocal) * p.Rest;
         }
 
         private void Eyes(Vector3 at, float size, float gap, Color pupil)
@@ -334,6 +369,12 @@ namespace PawAI.Battle.View
                     float flap = Mathf.Sin(_t * 22f) * 55f;
                     _wings[0].localRotation = Quaternion.Euler(-flap, 0f, 0f);
                     _wings[1].localRotation = Quaternion.Euler(flap, 0f, 0f);
+                    if (_wingParts != null)   // cánh model: biên độ nhỏ hơn cho màng cánh khỏi méo, lệch xuống chút như đang vỗ thật
+                    {
+                        float f = Mathf.Sin(_t * 22f) * 40f - 8f;
+                        TurnPart(_wingParts[0], Quaternion.Euler(-f, 0f, 0f));
+                        TurnPart(_wingParts[1], Quaternion.Euler(f, 0f, 0f));
+                    }
                     float fly = m.Def.Flying + Mathf.Sin(_t * 3f + m.Id) * 0.12f;
                     if (windup) fly += 0.35f * w01;   // vút lên lấy đà
                     if (m.Phase == MonsterPhase.Act || (m.Phase == MonsterPhase.Recover && m.PhaseT < 0.2f)) fly = 0.55f;   // bổ nhào
@@ -345,6 +386,14 @@ namespace PawAI.Battle.View
                 {
                     float puff = windup ? 1f + 0.28f * w01 : (m.Phase == MonsterPhase.Act ? 0.8f : 1f);
                     _cap.localScale = new Vector3(puff, 1f / puff, puff);
+                    if (_capPart.T != null)   // mũ model: phồng dẹt theo trục đứng + lắc trễ nhịp sau thân
+                    {
+                        Vector3 k = Vector3.one * puff;
+                        k[_capPart.Up] = 1f / puff;
+                        _capPart.T.localScale = Vector3.Scale(_capPart.Scale, k);
+                        float sway = Mathf.Sin(_t * 9f - 1.2f) * (speed > 0.1f ? 9f : 4f);
+                        TurnPart(_capPart, Quaternion.Euler(sway, 0f, windup ? -6f * w01 : 0f));
+                    }
                     _body.localRotation *= Quaternion.Euler(Mathf.Sin(_t * 9f) * (speed > 0.1f ? 7f : 2f), 0f, 0f);   // lạch bạch
                     break;
                 }
@@ -372,6 +421,12 @@ namespace PawAI.Battle.View
                     float swing = Mathf.Sin(_t * 5f) * (speed > 0.1f ? 12f : 3f);
                     _arms[0].localRotation = Quaternion.Euler(-160f * raise + swing, 0f, 0f);
                     _arms[1].localRotation = Quaternion.Euler(-160f * raise - swing, 0f, 0f);
+                    if (_armParts != null)   // tay model: giơ ra trước lên đầu (quanh trục ngang thân) rồi đập xuống, đi thì vung tay so le
+                    {
+                        float sw = Mathf.Sin(_t * 5f) * (speed > 0.1f ? 22f : 5f);
+                        TurnPart(_armParts[0], Quaternion.Euler(0f, 0f, 140f * raise + sw));
+                        TurnPart(_armParts[1], Quaternion.Euler(0f, 0f, 140f * raise - sw));
+                    }
                     pos.y = Mathf.Abs(Mathf.Sin(_t * 5f)) * (speed > 0.1f ? 0.05f : 0f);
                     if (windup) _body.localRotation *= Quaternion.Euler(0f, 0f, 8f * w01);
                     break;

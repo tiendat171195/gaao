@@ -139,7 +139,7 @@ namespace PawAI.Core.Unity
                 if (farLods.Contains(rd)) continue;
                 Mesh mesh = rd is SkinnedMeshRenderer sk ? sk.sharedMesh : rd.GetComponent<MeshFilter>() is MeshFilter mf ? mf.sharedMesh : null;
                 if (mesh == null) continue;
-                Bounds b = rd is SkinnedMeshRenderer skr ? skr.localBounds : mesh.bounds;
+                Bounds b = mesh.bounds;   // lưới da (skinned) cũng lấy khung lưới gốc: xương đang ở dáng nghỉ nên khớp đúng, localBounds tính theo xương gốc dễ lệch
                 Vector3 c = b.center, e = b.extents;
                 for (int k = 0; k < 8; k++)
                 {
