@@ -193,6 +193,7 @@ namespace PawAI.Pet
         {
             if (emote == PetEmote.None) return;
             if (emote == PetEmote.PawBat) PawLeft = !PawLeft;   // vờn bóng: đổi chân mỗi lần khều
+            else if (SwipeMotion.Is(emote)) PawLeft = SwipeMotion.Left(emote);   // cào: chân do trận săn chọn (đổi mỗi nhát)
             Emote = emote;
             EmoteT = 0f;
         }
@@ -652,6 +653,21 @@ namespace PawAI.Pet
                     p.NeckReach += 0.15f * c;
                     p.EarBack -= 0.3f * c;
                     p.TailWag += 0.5f * c;
+                    break;
+                }
+                case PetEmote.SwipeRight:
+                case PetEmote.SwipeLeft:   // cào (Phase 25): nhổm ngực, xoay thân theo nhát cào, đầu đẩy tới, tai cụp, há miệng gầm
+                {
+                    SwipeMotion.At(t, out float raise, out float strike, out float settle);
+                    float k = 1f - settle, side = PawLeft ? -1f : 1f;
+                    p.BodyPitch += (-8f * raise + 16f * strike) * k;
+                    p.BodyRoll += side * (7f * raise - 5f * strike) * k;
+                    p.HeadPitch += (-10f * raise + 16f * strike) * k;
+                    p.HeadYaw += side * -6f * strike * k;
+                    p.NeckReach += 0.3f * strike * k;
+                    p.EarBack += 0.55f * Math.Max(raise, strike) * k;
+                    p.Jaw += 22f * raise * k;
+                    p.TailWag += 1.2f * raise * k;
                     break;
                 }
                 case PetEmote.Dizzy:   // chóng mặt: đầu + thân lảo đảo

@@ -884,6 +884,19 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Nhật ký dễ thương hơn:** trong ngày bé tự ghi tối đa 6 cảm xúc (xưng "mình": được đón, bị đánh thức, sợ nước, mê món mới, được vuốt...). Trang nhật ký luật viết thêm tối đa 4 câu cảm xúc đó; khi LLM viết lại, lời nhắc yêu cầu xưng "mình", gọi "bạn", giọng theo tính cách (nóng tính hăng hái, ham chơi nghịch ngợm "hihi", nhút nhát rụt rè, kiêu kiêu, lười "oáp", tò mò "tại sao ta", thất thường, hiền hậu) và kể bé thấy thế nào với từng việc.
   - File lưu: thêm `Brain.Recall` (save cũ tự có trí nhớ trống + nét riêng gieo từ DNA), không đổi phiên bản.
 
+- **G50 · Hiệu ứng đòn: vết cào thật, khiên theo loài × hệ, mèo 5 hệ × 3 chiêu, dùng chung PvE / PvP (Phase 25, `Battle/MoveStyle.cs`, `Battle/View/MoveFx*.cs`, `Core/Fx/FxTextureMath.cs`).** Bạn chốt: "mỗi loài mỗi hệ có 3 kĩ năng hiệu ứng riêng luôn (2 skill hiệu ứng và 1 ultimate theo hệ). Ultimate trông phải cực ngầu và đẹp và mạnh"; "đòn đánh, thủ, skill hiệu ứng khi pve sẽ dùng cho pvp luôn. góc nhìn thể hiện khác thôi chứ kĩ năng là giống nhau".
+  - **Đánh thường:** bé vung chân cào; 3 vệt cong nhọn 2 đầu, so le, lõi trắng sáng, viền màu hệ, để lại vết rách 3 móng mờ dần ~0,3 giây.
+  - **Khiên:** mỗi loài 1 dáng khiên, mỗi hệ 1 màu + chất liệu (lửa bốc, nước gợn, sáng tỏa, thép giáp, bóng sương).
+  - **Mèo, 3 chiêu theo giai đoạn:** kỹ năng 1 từ Teen, kỹ năng 2 từ Adult, tuyệt kỹ ở Ultimate (màn tối + vòng phép + đòn lớn).
+    | Hệ | Kỹ năng 1 | Kỹ năng 2 | Tuyệt kỹ |
+    |---|---|---|---|
+    | Lửa | Vuốt Lửa | Vồ Hỏa Ngục | Hỏa Ngục Cửu Trùng |
+    | Nước | Vuốt Bọt Nước | Mèo Lướt Sóng | Hải Nguyệt Đại Triều |
+    | Ánh Sáng | Vuốt Sao Băng | Thánh Quang Trảo | Thánh Miêu Thiên Quang |
+    | Thép | Trảo Thép | Vồ Thiết Trảo | Kim Cương Bất Hoại |
+    | Bóng Tối | Vuốt Bóng Đêm | Cửu Ảnh Miêu | Vĩnh Dạ |
+  - **4 loài kia:** khung `MoveStyle` có sẵn, chiêu riêng làm sau khi duyệt bản mèo (tạm dùng hiệu ứng chung theo dáng đòn).
+
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 
 | Gene | Khoảng | Bit | Ghi chú |

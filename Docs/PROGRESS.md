@@ -675,6 +675,14 @@
 - Test: 782 test logic + 9 test máy chủ qua; compile check Editor / RELEASE_CHECK / Android + thông báo / Android + thông báo + AI / iOS + thông báo + AI + NetStandard (NUnit 3.5) qua, 0 lỗi, 0 cảnh báo.
 - Chưa chạy thử trong Unity thật. Chưa có model Meshy / Hunyuan nào trong repo (mèo, trứng, nhà ngủ, trùm, cây, quái nhỏ vẫn là bản dựng bằng code / khối tạm); danh sách ở `Docs/MODEL_GEN_PLAN.md`, `Docs/GARDEN_MODELS_TODO.md`.
 
+### Phase 25 — Hiệu ứng đòn đẹp: vết cào thật, khiên riêng, mèo 5 hệ × 3 chiêu (nhánh claude/skill-vfx, Dec 11, 2026)
+- Dat: "Đánh thường: bé vung tay cào thật, hiệu ứng vết cào đẹp. Đánh kĩ năng có hiệu ứng rõ nét"; "nhìn như 3 đường thẳng, ko giống vết cào"; "mỗi thú có kĩ năng khiên đỡ riêng... tuỳ loài và hệ"; "mỗi loài mỗi hệ có 3 kĩ năng hiệu ứng riêng (2 skill + 1 ultimate theo hệ). Ultimate trông phải cực ngầu"; "đòn đánh, thủ, skill khi pve sẽ dùng cho pvp luôn. góc nhìn thể hiện khác thôi". Chi tiết: GDD G50.
+- Code: `Battle/MoveStyle.cs` (15 kiểu chiêu mèo, không phụ thuộc Unity, máy chủ có luôn), `Core/Fx/FxTextureMath.cs` (texture vết cào / vệt lửa / sóng... tính bằng toán, có test), `Battle/View/MoveFx.cs` + `MoveFxCat.cs` + `MoveFxGuard.cs` (bộ hiệu ứng chung PvE / PvP), `ElementPalette.cs` (tách khỏi `SkillFx.cs`), `GlowFx.cs` (16 hình, dải cong ArcGlow, màn tối Veil), shader `GlowAdd` thêm `_Hot` (lõi trắng sáng), vung chân cào ở `SpeciesAvatar` / `QuadMotion` / `PetEmote`.
+- Tool xem trước không cần Unity: `Tools/FxRender` chạy đúng code `GlowFx` + `MoveFx` qua lớp giả Unity, raster + bloom + tonemap Neutral như URP của game; `dotnet run -c Release -- <thư mục> claw|guard|skills|all`, ghép bảng `python3 Tools/FxRender/compose.py <thư mục ảnh> <thư mục bảng>`. Mèo / quái là khối giả.
+- Test: 788 test logic (thêm 6: `SkillVfxTests`) + 9 test máy chủ qua; compile check Editor / RELEASE_CHECK / Android + thông báo + AI / iOS + thông báo + AI + NetStandard qua.
+- PvP đang ẩn ở Phase 1 nên mới nối PvE; PvP gọi cùng `MoveFx` khi mở lại. 4 loài kia (Hổ, Chim sẻ, Rắn, Rồng) đã có khiên riêng theo loài × hệ, còn 3 chiêu riêng thì chờ Dat duyệt bản mèo.
+- Chưa chạy thử trong Unity thật. Chỗ còn yếu (theo ảnh dựng): sóng xung kích tuyệt kỹ Thép hơi mờ trắng, Vuốt Bóng / Cửu Ảnh hơi nhạt, phần mở màn tuyệt kỹ chồng lên đòn vì trận không dừng lúc tung chiêu.
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).

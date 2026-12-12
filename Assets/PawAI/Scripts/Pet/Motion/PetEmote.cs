@@ -19,6 +19,8 @@ namespace PawAI.Pet
         Content = 10,     // ăn no / sướng: ngồi xuống, mắt híp, ưỡn bụng
         Dizzy = 11,       // đuổi đuôi xong: chóng mặt lảo đảo
         PawBat = 12,      // chơi bóng: giơ chân trước vờn / khều 1 cái (không gặm bóng)
+        SwipeRight = 13,  // săn quái (Phase 25): vung chân trước PHẢI lên cao rồi cào chéo xuống — đòn đánh thường
+        SwipeLeft = 14,   // như trên, chân trước TRÁI (đổi chân mỗi nhát)
     }
 
     /// <summary>Độ dài từng cử chỉ (giây) — dùng chung cho mọi bộ hình.</summary>
@@ -40,6 +42,8 @@ namespace PawAI.Pet
                 case PetEmote.Content: return 2.2f;
                 case PetEmote.Dizzy: return 1.6f;
                 case PetEmote.PawBat: return 0.6f;
+                case PetEmote.SwipeRight:
+                case PetEmote.SwipeLeft: return SwipeMotion.Seconds;
                 default: return 0f;
             }
         }
@@ -47,6 +51,38 @@ namespace PawAI.Pet
         /// <summary>Cử chỉ giữ bé đứng yên tại chỗ (ngồi / nằm / gãi): View dừng bước trong lúc diễn.</summary>
         public static bool HoldsStill(PetEmote e) =>
             e == PetEmote.SadSit || e == PetEmote.Scratch || e == PetEmote.Flop || e == PetEmote.Content || e == PetEmote.NodOff;
+    }
+
+    /// <summary>
+    /// Nhịp 1 nhát cào (Phase 25), dùng chung cho mọi bộ hình: giơ chân lên cao (0 → 0.24), cào chéo xuống (0.22 → 0.4, móng chạm
+    /// quái ở <see cref="Contact"/> ≈ 0,1 s = lúc trận săn tính trúng), rồi hạ chân về (0.5 → 1).
+    /// </summary>
+    public static class SwipeMotion
+    {
+        public const float Seconds = 0.34f;
+
+        /// <summary>Phần đời (0..1) lúc móng quét qua quái.</summary>
+        public const float Contact = 0.31f;
+
+        public static bool Is(PetEmote e) => e == PetEmote.SwipeRight || e == PetEmote.SwipeLeft;
+
+        /// <summary>Chân trái cho nhát này? (false = phải.)</summary>
+        public static bool Left(PetEmote e) => e == PetEmote.SwipeLeft;
+
+        /// <summary>raise = giơ chân (0..1), strike = cào xuống (0..1), settle = hạ về (0..1, nhân (1 − settle) vào mọi thứ).</summary>
+        public static void At(float t, out float raise, out float strike, out float settle)
+        {
+            raise = Step(0f, 0.24f, t);
+            strike = Step(0.22f, 0.4f, t);
+            settle = Step(0.5f, 1f, t);
+        }
+
+        private static float Step(float a, float b, float x)
+        {
+            x = (x - a) / (b - a);
+            x = x < 0f ? 0f : x > 1f ? 1f : x;
+            return x * x * (3f - 2f * x);
+        }
     }
 
     /// <summary>

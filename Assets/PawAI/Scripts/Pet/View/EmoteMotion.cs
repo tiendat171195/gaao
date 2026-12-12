@@ -21,6 +21,12 @@ namespace PawAI.Pet.View
         public float ScratchLeg, ButtStep;
         /// <summary>Chân trước phải giơ ra trước (âm = ra trước, độ) — vờn bóng.</summary>
         public float PawLeg;
+        /// <summary>Phase 25 cào: chân trước TRÁI giơ (âm = ra trước, độ).</summary>
+        public float PawLegL;
+        /// <summary>Phase 25 cào: chân đang cào quét vào trong thân (+, độ quanh trục đứng) / bẻ ra ngoài (+, độ quanh trục dọc thân).</summary>
+        public float PawIn, PawOut;
+        /// <summary>PawIn / PawOut dành cho chân trái (false = phải).</summary>
+        public bool PawLeft;
         /// <summary>Lắc cả thân quanh trục đứng (độ) — rũ bụi, lắc mông.</summary>
         public float Wiggle;
     }
@@ -155,8 +161,39 @@ namespace PawAI.Pet.View
                     s.Closed = 0.4f * k;
                     break;
                 }
+                case PetEmote.SwipeRight:
+                case PetEmote.SwipeLeft:
+                    Swipe(ref s, t, SwipeMotion.Left(e));
+                    break;
             }
             return s;
+        }
+
+        /// <summary>
+        /// Phase 25 cào thật: nhổm ngực, chân trước giơ cao ra trước + bẻ ra ngoài (móng xòe), rồi chém chéo xuống quét vào trong,
+        /// thân xoay theo, ngực lao tới, đầu đẩy về trước, tai cụp ra sau, há miệng gầm, mắt nheo.
+        /// </summary>
+        private static void Swipe(ref EmoteShape s, float t, bool left)
+        {
+            SwipeMotion.At(t, out float raise, out float strike, out float settle);
+            float k = 1f - settle, side = left ? -1f : 1f;
+            float pitch = (-105f * raise + 125f * strike) * k;   // −105° = vung lên cao ra trước, rồi +20° = cào quá xuống dưới
+            if (left) s.PawLegL = pitch;
+            else s.PawLeg = pitch;
+            s.PawLeft = left;
+            s.PawIn = (-12f * raise + 46f * strike) * k;
+            s.PawOut = (28f * raise - 38f * strike) * k;
+            s.Body.Pitch = (-8f * raise + 16f * strike) * k;
+            s.Body.Lift = (0.035f * raise - 0.045f * strike) * k;
+            s.Body.Yaw = side * (-7f * raise + 16f * strike) * k;
+            s.Body.Roll = side * (7f * raise - 5f * strike) * k;
+            s.HeadPitch = (-10f * raise + 16f * strike) * k;
+            s.HeadYaw = side * -6f * strike * k;
+            s.Ears = 0.55f * Mathf.Max(raise, strike) * k;
+            s.Mouth = 0.45f * raise * k;
+            s.Closed = 0.25f * strike * k;
+            s.TailWag = 1f + 1.2f * raise * k;
+            s.TailDrop = -10f * raise * k;
         }
 
         /// <summary>Cộng tư thế thân của cử chỉ vào tư thế trò đang diễn (2 cái hiếm khi chồng nhau).</summary>

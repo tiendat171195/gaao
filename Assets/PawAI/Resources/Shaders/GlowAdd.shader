@@ -3,6 +3,8 @@
 // tạo bằng code (GlowFx: chấm mềm / vòng / vệt / sao 4 cánh trong 1 tấm). Trộn kiểu premultiplied (One, OneMinusSrcAlpha):
 // TEXCOORD1.x = độ đục của hạt — 0 = cộng sáng thuần (tia lửa, lõi), > 0 = che bớt nền phía sau (thân lửa cam,
 // nước xanh, khói tím tối) nên vẫn rõ màu trên nền trời sáng ban ngày. Cả màn chỉ 1 lần vẽ cho mọi hạt.
+// Phase 25: tấm texture 8×2 ô; kênh R = vùng "nóng" (lõi lưỡi lửa, mép vệt chém, lằn móng) → màu đẩy về trắng sáng
+// theo _Hot, nên vệt chém cam vẫn có lõi trắng chói như thật.
 // Không nhận ánh sáng, không đổ bóng, không ghi chiều sâu.
 Shader "PawAI/GlowAdd"
 {
@@ -10,6 +12,7 @@ Shader "PawAI/GlowAdd"
     {
         [MainTexture] _MainTex ("Atlas", 2D) = "white" {}
         _Gain ("Gain", Float) = 1
+        _Hot ("White-hot core", Range(0, 2)) = 1
     }
 
     SubShader
@@ -37,6 +40,7 @@ Shader "PawAI/GlowAdd"
             CBUFFER_START(UnityPerMaterial)
                 float4 _MainTex_ST;
                 half _Gain;
+                half _Hot;
             CBUFFER_END
 
             struct Attributes
@@ -68,8 +72,12 @@ Shader "PawAI/GlowAdd"
             half4 Frag(Varyings i) : SV_Target
             {
                 // alpha của đỉnh = độ mờ dần của hạt; nhân thẳng vào màu (premultiplied)
-                half m = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv).a * saturate(i.color.a);
-                return half4(i.color.rgb * (m * _Gain), m * i.opacity);
+                half4 t = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
+                half m = t.a * saturate(i.color.a);
+                half3 c = i.color.rgb;
+                half peak = max(c.r, max(c.g, c.b));
+                c = lerp(c, peak.xxx * 1.1h, saturate(t.r * _Hot));   // lõi nóng → trắng, giữ độ sáng HDR
+                return half4(c * (m * _Gain), m * i.opacity);
             }
             ENDHLSL
         }
