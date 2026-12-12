@@ -374,11 +374,50 @@ def rebuild(o, hi):
     bpy.ops.object.select_all(action='DESELECT')
     lo.select_set(True)
     bpy.context.view_layer.objects.active = lo
+    vs = size / o["voxel"]
+    # lưới Hunyuan có chỗ chỉ là vỏ hở / hai lớp chồng: remesh thẳng ra hàng nghìn mảnh vụn. Dày vỏ ra ngoài 1,5 voxel cho kín khối,
+    # remesh, rồi bỏ mặt hốc bên trong (thể tích âm) và mảnh vụn
+    sd = lo.modifiers.new("Solidify", 'SOLIDIFY')
+    sd.thickness = 1.5 * vs
+    sd.offset = 1.0
+    bpy.ops.object.modifier_apply(modifier=sd.name)
     rm = lo.modifiers.new("Remesh", 'REMESH')
     rm.mode = 'VOXEL'
-    rm.voxel_size = size / o["voxel"]
+    rm.voxel_size = vs
     rm.adaptivity = 0.0
     bpy.ops.object.modifier_apply(modifier=rm.name)
+    me = lo.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    seen = set()
+    isl = []
+    for f in bm.faces:
+        if f.index in seen:
+            continue
+        st = [f]
+        seen.add(f.index)
+        fs = []
+        while st:
+            x = st.pop()
+            fs.append(x)
+            for e in x.edges:
+                for y in e.link_faces:
+                    if y.index not in seen:
+                        seen.add(y.index)
+                        st.append(y)
+        vol = 0.0
+        for x in fs:
+            c = [v.co for v in x.verts]
+            for i in range(1, len(c) - 1):
+                vol += c[0].dot(c[i].cross(c[i + 1])) / 6.0
+        isl.append((fs, vol))
+    nf = len(bm.faces)
+    drop = [f for fs, vol in isl if vol <= 0 or len(fs) < 0.01 * nf for f in fs]
+    bmesh.ops.delete(bm, geom=drop, context='FACES')
+    bm.to_mesh(me)
+    bm.free()
+    print("REMESH mảnh %d, bỏ %d (hốc trong / vụn)" % (len(isl), sum(1 for fs, vol in isl if vol <= 0 or len(fs) < 0.01 * nf)))
     tris = sum(len(p.vertices) - 2 for p in me.polygons)
     dm = lo.modifiers.new("Decimate", 'DECIMATE')
     dm.ratio = min(1.0, o["tris"] / max(tris, 1))
@@ -553,9 +592,23 @@ def detect(ob):
     legm = U[:, 1] < 0.8 * yb
     front_side = np.abs(U[:, 2] - fz) < np.abs(U[:, 2] - bz)
     legs = {}
+    # chia trái / phải mỗi cặp chân bằng 2 cụm theo x (mèo đứng lệch thì chân không đối xứng quanh x = 0)
+    xmid = {}
+    for fb, is_front in (("f", True), ("b", False)):
+        xs = U[legm & (front_side == is_front), 0]
+        c = 0.0
+        if len(xs) > 20:
+            a, b = np.percentile(xs, [20, 80])
+            for _ in range(20):
+                c = 0.5 * (a + b)
+                if not np.any(xs < c) or not np.any(xs >= c):
+                    c = 0.0
+                    break
+                a, b = xs[xs < c].mean(), xs[xs >= c].mean()
+        xmid[fb] = c
     for side, sx in (("l", -1), ("r", 1)):
         for fb, is_front in (("f", True), ("b", False)):
-            m = legm & (front_side == is_front) & (np.sign(U[:, 0]) == sx)
+            m = legm & (front_side == is_front) & (np.sign(U[:, 0] - xmid[fb]) == sx)
             if np.count_nonzero(m) < 10:
                 warn("không thấy chân %s%s" % (fb, side))
             legs[fb + side] = m
@@ -831,11 +884,16 @@ def skin(ob, rig, J, info):
             if nm.startswith("tail_") or nm in ("head", "jaw", "ear_l", "ear_r", "neck"):
                 allow[m, idx[nm]] = False
     # chân không ăn đỉnh ngoài chân bên kia / đầu
+    # đường chia trái / phải của từng cặp chân lấy giữa hai cột chân, không lấy x = 0 (mèo đứng lệch thì chân trái lấn sang x > 0)
+    mids = {}
+    for fb in ("f", "b"):
+        ml, mr = info["legs"].get(fb + "l"), info["legs"].get(fb + "r")
+        mids[fb] = 0.5 * (U[ml, 0].mean() + U[mr, 0].mean()) if ml is not None and mr is not None and ml.any() and mr.any() else 0.0
     for nm in names:
         if nm.startswith("leg_"):
             k = nm[4:6]
             sx = -1 if k[1] == "l" else 1
-            allow[np.sign(U[:, 0]) == -sx, idx[nm]] = False
+            allow[np.sign(U[:, 0] - mids[k[0]]) == -sx, idx[nm]] = False
             allow[info["head"], idx[nm]] = False
     hm = head_region(U, J, info, leg_any)
     for nm in names:
@@ -911,7 +969,9 @@ def skin(ob, rig, J, info):
         R = max(np.percentile(np.linalg.norm(U[m][:, [0, 2]] - c, axis=1), 90), 0.02 * H)
         h = np.linalg.norm(U[:, [0, 2]] - c, axis=1)
         th = np.clip((h - R) / (0.8 * R), 0, 1)
-        kh = np.where(U[:, 1] > yb, 1 - th * th * (3 - 2 * th), 1.0)
+        kh = 1 - th * th * (3 - 2 * th)
+        if os.environ.get("RIG_DEBUG"):
+            print("LEGDBG", key, np.round(c, 3), "R", round(float(R), 3), "n", int(m.sum()))
         keeps[key] = keep * kh
     tz = [(nm, J[nm][2]) for nm in ("chest", "waist", "body") if nm in idx]
     near = np.array([idx[min(tz, key=lambda q: abs(z - q[1]))[0]] for z in U[:, 2]])
