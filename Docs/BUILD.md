@@ -321,16 +321,16 @@ Unity không lưu 2 mật khẩu này, tắt Unity là phải nhập lại.
 | *Target API level too low* | Unity Hub ▸ Installs ▸ bản 6.3 ▸ Add modules: cập nhật Android SDK. Player ▸ Other Settings ▸ **Target API Level**: Automatic (highest installed) |
 | Mất mật khẩu khóa | Không lấy lại được. Play Console ▸ App integrity ▸ Upload key ▸ **Request upload key reset** |
 
-## 16. Bộ não AI trên máy (plugin LLMUnity, không bắt buộc)
+## 16. Bộ não AI trên máy (plugin LLMUnity)
 
-Không cài plugin thì game vẫn chạy như thường: bé có đủ tính nết, thói quen, kỷ niệm, tự đánh (Phase 14). Plugin chỉ để bé **tự nghĩ bằng 1 LLM nhỏ chạy ngay trên điện thoại** (viết nhật ký bằng lời của mình, nghĩ câu nói, nghĩ chiến thuật). Model chạy trên máy, không gửi gì lên mạng.
+Plugin để bé **tự nghĩ bằng 1 LLM nhỏ chạy ngay trên điện thoại** (viết nhật ký bằng lời của mình, nghĩ câu nói, nghĩ chiến thuật). Model chạy trên máy, không gửi gì lên mạng. Thiếu plugin thì game vẫn chạy (bé có đủ tính nết, thói quen, kỷ niệm, tự đánh), chỉ không tự nghĩ được.
 
-**1. Cài plugin (1 lần):**
+**1. Plugin đã ghi sẵn trong `Packages/manifest.json` (từ 12/12/2026):**
 
-1. Unity ▸ **Window ▸ Package Manager** ▸ nút **+** ▸ **Install package from git URL...**
-2. Dán `https://github.com/undreamai/LLMUnity.git` ▸ **Install**.
-   - Code viết theo bản **v3.0.3**. Muốn khóa đúng bản đó: thêm `#` + tên tag của bản v3.0.3 vào cuối link (xem tên tag ở trang Releases của LLMUnity trên GitHub).
-   - Plugin có thể tải thêm thư viện chạy model (llama.cpp) lúc cài lần đầu: cần mạng, chờ Unity báo xong.
+1. Dòng `"ai.undream.llm": "https://github.com/undreamai/LLMUnity.git#v3.0.3"` (khóa đúng bản v3.0.3 mà code viết theo). Pull về, mở Unity là Unity tự tải gói (cần mạng, cần có `git` trên máy).
+2. Trước đây đã cài tay qua Package Manager: lúc pull, Git có thể báo xung đột ở `Packages/manifest.json`. Cách tránh: trước khi pull, bỏ thay đổi trên máy bằng `git checkout -- Packages/manifest.json`, rồi pull và mở Unity. Lỡ xung đột giữa lúc merge thì lấy bản trên nhánh: `git checkout --theirs Packages/manifest.json`, `git add Packages/manifest.json`, rồi hoàn tất merge. Xóa `Packages/packages-lock.json` nếu Unity báo lỗi gói.
+   - Plugin có thể tải thêm thư viện chạy model (llama.cpp) lúc mở lần đầu: chờ Unity báo xong.
+   - Cài tay (máy khác / nhánh cũ): Window ▸ Package Manager ▸ **+** ▸ Install package from git URL ▸ dán link trên.
 3. Unity tự bật define `PAWAI_LLM` cho assembly `PawAI.Mind.Llama` (khi gói `ai.undream.llm` từ bản 3.0.0).
    - Bấm Play, Console phải ghi `[PawAI] Bộ não AI của bé: chưa tải model`.
    - Nếu ghi `bản game này chưa gắn bộ chạy AI` là plugin chưa vào: kiểm Package Manager có **LLM for Unity**, rồi **Assets ▸ Reimport All**.
