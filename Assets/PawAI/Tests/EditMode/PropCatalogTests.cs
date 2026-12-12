@@ -20,7 +20,7 @@ namespace PawAI.Tests
             // Phase 3 của plan (bộ nạp có sẵn, chưa gen)
             "Prop_Blueberry", "Prop_Pumpkin", "Prop_FruitBasket", "Prop_CookPot", "Prop_Porridge", "Prop_Drink", "Prop_Medicine",
             "Toy_FeatherWand", "Toy_BubbleMachine", "Acc_Scarf", "Acc_Crown", "AdventureSign", "NotebookStump", "FarmBed",
-            "Decor_Lanterns", "Decor_Bench", "Decor_Windmill", "Decor_FlowerArch",
+            "Decor_Lanterns", "Decor_Bench", "Decor_Windmill", "Decor_FlowerArch", "Prop_EggNest",
         };
 
         [Test]

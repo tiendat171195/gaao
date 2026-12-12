@@ -67,6 +67,8 @@ namespace PawAI.Battle.View
             _scale = s;
             _body = Prim.Group(transform, "Body");
             Color body = BodyColor(_m.Kind, region);
+            bool model = BuildModel(s);
+            if (!model)
             switch (_m.Kind)
             {
                 case MonsterKind.Slime:
@@ -99,9 +101,32 @@ namespace PawAI.Battle.View
                 if (r.sharedMaterial == null) continue;
                 var m = new Material(r.sharedMaterial);
                 r.sharedMaterial = m;
+                // model ngoài thân xám (quái thường): nhân màu vùng lên texture; trùm giữ màu texture
+                if (model && MonsterModelCatalog.Tinted(_m.Kind)) m.color = Color.Lerp(body, Color.white, 0.2f);
                 _mats.Add(m);
                 _base.Add(m.color);
             }
+        }
+
+        /// <summary>
+        /// Model ngoài Resources/Battle/Monsters/Mon_&lt;Loại&gt; (mặt trước +Z) có thì gắn thay khối code: xoay mặt về +X, co về bề cao bản code.
+        /// Hoạt cảnh giữ nguyên: nảy / bay / lắc / phồng / nghiêng cả thân; phần tách riêng (cánh, mũ, tay) là khung rỗng nên không cử động riêng.
+        /// </summary>
+        private bool BuildModel(float s)
+        {
+            string path = MonsterModelCatalog.Path(_m.Kind);
+            if (path == null || !ModelMount.Has(path)) return false;
+            float h = MonsterModelCatalog.Height(_m.Kind, s);
+            // nấm: cả model nằm trong khung "Cap" để hoạt cảnh phồng mũ phồng cả thân
+            Transform holder = _body;
+            if (_m.Kind == MonsterKind.Mushroom || _m.Kind == MonsterKind.MushroomKing)
+                holder = _cap = Prim.Group(_body, "Cap");
+            if (ModelMount.Place(path, holder, Vector3.zero, h, 0f, Quaternion.Euler(0f, 90f, 0f), out Vector3 _) == null) return false;
+            Height = h;
+            _wings = new[] { Prim.Group(_body, "Wing0"), Prim.Group(_body, "Wing1") };
+            _arms = new[] { Prim.Group(_body, "Arm0"), Prim.Group(_body, "Arm1") };
+            _cap = _cap != null ? _cap : Prim.Group(_body, "Cap");
+            return true;
         }
 
         private void Eyes(Vector3 at, float size, float gap, Color pupil)

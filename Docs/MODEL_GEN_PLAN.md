@@ -21,6 +21,17 @@ Nguồn: `Docs/GDD.md` (G15, G21b), `Docs/SPECIES_SPEC.md` mục 13, `Docs/GARDE
 
 ---
 
+## Trạng thái 12/12/2026 (nhánh `claude/hunyuan-models`)
+
+- **Đã vào game (Hunyuan 3D Global):** 12 dạng mèo (Baby, Teen, 5 Adult, 5 Ultimate, rig bằng `meshy_rig.py`); vườn: Tree_Oak, Tree_Pine,
+  Tree_Apple, Tree_Cherry, Tree_Willow, Bush_Round, Bush_Flower, Rock_Large, Rock_Medium, Plant_Reeds, Plant_Mushroom, House_FoodHut;
+  đồ vật: Zone_Bed, FoodTray, Prop_Apple, Prop_Egg, Prop_EggNest; bãi săn: Arena_DarkTree; quái: Mon_Slime, Mon_Bat, Mon_Mushroom,
+  Mon_Golem, Mon_KingSlime, Mon_MushroomKing, Mon_StoneGolem.
+- **Bộ nạp mới:** quái `Resources/Battle/Monsters/Mon_<Loại>` (`MonsterModelCatalog` + `MonsterView`: xoay mặt về +X, co về bề cao bản code,
+  quái thường tô màu vùng, trùm giữ màu); ổ rơm `Prop_EggNest` (ô đồ vật mới, `EggView`); cây `Arena_DarkTree` (`ArenaBuilder`, rừng nấm, tô tối).
+  Cánh dơi, tay người đá, mũ nấm của model chưa cử động riêng (hoạt cảnh cả thân).
+- **Còn thiếu:** Tree_Birch (ô vườn dùng tạm Tree_Oak). Vườn rau để sau Phase 1.
+
 ## Thay đổi so với bản plan trước (cho người viết bộ nạp)
 
 - **Không đổi tên file cũ nào.** "Launch / Đợt 1–3" thay bằng Phase 1 (release đầu) / Phase 2 (skill) / Phase 3 (thêm kiểu).

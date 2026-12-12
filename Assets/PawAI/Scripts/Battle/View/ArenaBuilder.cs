@@ -6,6 +6,9 @@ namespace PawAI.Battle.View
     /// <summary>Dựng sân bằng code: đấu trường (trận 1-1) hoặc cảnh 5 vùng Thám hiểm (dùng chung cho màn đấu + màn Săn quái).</summary>
     public static class ArenaBuilder
     {
+        /// <summary>Model cây rừng tối cho bãi săn chapter 2 (Rừng Nấm), Docs/MODEL_GEN_PLAN.md.</summary>
+        public const string DarkTree = "Garden/Models/Arena_DarkTree";
+
         /// <summary>
         /// Bãi rừng tròn cho Săn quái kiểu mới (Phase 11.4, nhìn từ trên xuống): nền tròn bán kính `radius` m theo màu vùng,
         /// viền đậm ở mép (quái đi vào từ đây), vòng cây / nấm / đá / tinh thể quanh bãi, đất ngoài bãi tối hơn.
@@ -37,7 +40,12 @@ namespace PawAI.Battle.View
                         if (i % 2 == 0) Prim.Make(PrimitiveType.Sphere, transform, p * 0.93f + Vector3.up * 0.06f, Vector3.one * 0.16f, Prim.Hex(i % 4 == 0 ? "#F7C6D9" : "#FFF1A8"));
                         break;
                     case 1:   // rừng nấm: thân cây + nấm
-                        if (i % 2 == 0)
+                        if (i % 2 == 0 && ModelMount.Has(DarkTree))   // cây rừng tối: model ngoài thay thân + tán khối, tô tối cho hợp rừng nấm
+                        {
+                            Transform tree = ModelMount.Place(DarkTree, transform, p, R(3.2f, 4.4f), R(0f, 360f), Quaternion.identity, out Vector3 _);
+                            if (tree != null) PropModels.Tint(tree.gameObject, Prim.Hex("#55684A"), 1f, 0.45f);
+                        }
+                        else if (i % 2 == 0)
                         {
                             Prim.Make(PrimitiveType.Cylinder, transform, p + Vector3.up * 1.2f, new Vector3(0.45f, 1.2f, 0.45f), Prim.Hex("#5B4636"));
                             Prim.Make(PrimitiveType.Sphere, transform, p + Vector3.up * 2.5f, Vector3.one * R(1.6f, 2.2f), Prim.Hex("#3F5A33"), smoothness: 0.05f);

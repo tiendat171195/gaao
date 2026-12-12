@@ -349,6 +349,111 @@
    "anchors": {},
    "perches": [],
    "block": null
+  },
+  {
+   "name": "Prop_Egg",
+   "title": "Prop_Egg",
+   "kind": "Prop",
+   "size": [
+    0.44,
+    0.56,
+    0.44
+   ],
+   "min": [
+    -0.22,
+    0.0,
+    -0.22
+   ],
+   "max": [
+    0.22,
+    0.56,
+    0.22
+   ],
+   "catalog": [
+    0.44,
+    0.56,
+    0.44
+   ],
+   "tris": 0,
+   "budget": 2000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "FoodTray",
+   "title": "FoodTray",
+   "kind": "Prop",
+   "size": [
+    1.0,
+    0.36,
+    1.0
+   ],
+   "min": [
+    -0.5,
+    0.0,
+    -0.5
+   ],
+   "max": [
+    0.5,
+    0.36,
+    0.5
+   ],
+   "catalog": [
+    1.0,
+    0.36,
+    1.0
+   ],
+   "tris": 0,
+   "budget": 1500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Mon_Slime",
+   "title": "Mon_Slime",
+   "kind": "Prop",
+   "size": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "min": [
+    -0.5,
+    0.0,
+    -0.5
+   ],
+   "max": [
+    0.5,
+    1.0,
+    0.5
+   ],
+   "catalog": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "tris": 0,
+   "budget": 1500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
   }
  ]
 }

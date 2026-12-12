@@ -271,6 +271,9 @@ namespace PawAI.Garden.View
         private void Build(EggData egg)
         {
             _body = Prim.Group(transform, "Shell");
+            // ổ rơm (model ngoài Resources/Garden/Props/Prop_EggNest, không có thì trứng đứng trên cỏ như cũ): trứng ngồi lọt vào lòng ổ
+            if (PropModels.Mount("Prop_EggNest", Prim.Group(transform, "Nest")) != null)
+                _body.localPosition = Vector3.up * 0.07f;
             Color fur = egg != null ? DnaVisuals.Fur(egg.Dna) : Prim.Hex("#F2D1A8");
             Color shell = Color.Lerp(Color.white, fur, 0.25f);
             _sparkles = new Transform[4];
