@@ -276,6 +276,7 @@ namespace PawAI.App
                 HasBench = () => brain.BenchStand.HasValue,
                 InGarden = () => SceneFlow.Garden != null && !SceneFlow.InFight,
                 MindAvailable = () => _brain.MindReady,
+                Lived = evo.AddLived,   // Phase 26: bé sống theo hệ nào (mê nước, rình đêm, phơi nắng...) thì nghiêng hệ đó
             };
             Services.Register(_instinct);
             brain.Instinct = _instinct.Choose;

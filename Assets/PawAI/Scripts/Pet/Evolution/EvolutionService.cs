@@ -113,6 +113,9 @@ namespace PawAI.Pet
         public AdultForm Form => Growth?.Form ?? AdultForm.None;
         public AdultForm LeaningForm => _pets.HasPet ? EvolutionRules.Leaning(_pets.Current, _cfg.Evolution) : AdultForm.None;
 
+        /// <summary>Phase 26 (bảng DEV): thang đo hệ tách 3 phần (cách tập / tập tính / bé muốn) + tổng. null = chưa có bé.</summary>
+        public ElementBreakdown ElementBreakdown => _pets.HasPet ? ElementScale.Breakdown(_pets.Current, _cfg.Evolution) : null;
+
         /// <summary>Phase 19: DNA của bé (loài + biến thể quyết định cách đánh trong trận). null = chưa có bé.</summary>
         public PetDna Dna => _pets.HasPet ? _pets.Current.Dna : null;
         public float CareScore => EvolutionRules.CareScore(Growth);
@@ -446,6 +449,25 @@ namespace PawAI.Pet
             }
         }
 
+        /// <summary>
+        /// Phase 26: bé thức lúc đêm (bạn đang mở app, không tính bù lúc tắt app) cộng điểm tập tính Bóng tối, thức ban ngày cộng Ánh sáng.
+        /// </summary>
+        private void LiveDayNight(PetData pet, double hours, DateTime endUtc)
+        {
+            if (pet?.Growth == null || pet.IsSleeping || hours <= 0) return;
+            if ((_time.UtcNow - endUtc).TotalMinutes > 2.0) return;   // đoạn tính bù khi tắt app
+            EvolutionConfig c = _cfg.Evolution;
+            int h = _toLocal(endUtc).Hour;
+            if (h >= 21 || h < 5) ElementScale.AddLived(pet, AdultForm.Shadow, (float)(hours * c.NightShadowPerHour), endUtc, c);
+            else if (h >= 7 && h < 17) ElementScale.AddLived(pet, AdultForm.Light, (float)(hours * c.DayLightPerHour), endUtc, c);
+        }
+
+        /// <summary>Phase 26: cộng điểm tập tính đã sống cho bé hiện tại (InstinctService gọi khi bé thật sự sống như vậy).</summary>
+        public void AddLived(AdultForm element, float points)
+        {
+            if (_pets.HasPet) ElementScale.AddLived(_pets.Current, element, points, _time.UtcNow, _cfg.Evolution);
+        }
+
         private void RecountSkills(PetGrowth g)
         {
             int n = 0;
@@ -456,6 +478,7 @@ namespace PawAI.Pet
 
         void IPetStepper.Step(PetData pet, double hours, DateTime endUtc)
         {
+            LiveDayNight(pet, hours, endUtc);
             EvolutionStage before = pet.Growth.Stage;
             Publish(pet, before, EvolutionRules.Step(pet, hours, endUtc, _cfg));
         }

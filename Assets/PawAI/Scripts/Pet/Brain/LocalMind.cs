@@ -191,15 +191,50 @@ namespace PawAI.Pet
 
         // ---- tự giới thiệu + điều muốn nhớ ----
 
-        public static LlmCall Self(MindRequest r, string diary) => new LlmCall
+        public static LlmCall Self(MindRequest r, string diary)
         {
-            User = PetCard(r.Pet) + "\nNHẬT KÝ HÔM NAY: " + (diary ?? r.DayFacts) + "\n\nViết 1 câu " + r.Pet.Name +
-                   " tự giới thiệu mình (dưới 30 chữ, có tính nết và điều bé thích), rồi 2 điều " + r.Pet.Name +
-                   " muốn nhớ về hôm nay hoặc về bạn (mỗi điều dưới 15 chữ).",
-            Grammar = "root ::= \"Tự giới thiệu: \" line \"\\nNhớ: \" line \"\\nNhớ: \" line\nline ::= [^\\n]+",
-            MaxTokens = 120,
-            Temperature = 0.6f,
-        };
+            bool dream = AsksDream(r.Pet);
+            string user = PetCard(r.Pet) + "\nNHẬT KÝ HÔM NAY: " + (diary ?? r.DayFacts) + "\n\nViết 1 câu " + r.Pet.Name +
+                          " tự giới thiệu mình (dưới 30 chữ, có tính nết và điều bé thích), rồi 2 điều " + r.Pet.Name +
+                          " muốn nhớ về hôm nay hoặc về bạn (mỗi điều dưới 15 chữ).";
+            string grammar = "root ::= \"Tự giới thiệu: \" line \"\\nNhớ: \" line \"\\nNhớ: \" line";
+            if (dream)   // Phase 26: bé tự chọn giấc mơ hợp điều bé thích (góp phần nhỏ vào hệ bé sẽ thành)
+            {
+                user += " Cuối cùng chọn đêm nay " + r.Pet.Name + " mơ thấy gì, hợp với điều bé thích và đã trải qua (ghi 1 số): " + DreamList() + ".";
+                grammar += " \"\\nMơ thấy: \" [1-5]";
+            }
+            return new LlmCall
+            {
+                User = user,
+                Grammar = grammar + "\nline ::= [^\\n]+",
+                MaxTokens = dream ? 130 : 120,
+                Temperature = 0.6f,
+            };
+        }
+
+        /// <summary>Phase 26: chỉ hỏi giấc mơ khi bé chưa lên Adult (hệ chưa chốt).</summary>
+        public static bool AsksDream(MindPet p) => p != null && p.Stage < (int)EvolutionStage.Adult;
+
+        private static string DreamList()
+        {
+            var parts = new List<string>();
+            for (int i = 0; i < ElementDesire.DreamImages.Length; i++) parts.Add((i + 1) + " " + ElementDesire.DreamImages[i]);
+            return string.Join(", ", parts);
+        }
+
+        /// <summary>Đọc "Mơ thấy: n" (1..5) → 0..4; không có / sai → -1.</summary>
+        public static int ParseDream(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return -1;
+            foreach (string raw in text.Split('\n'))
+            {
+                string line = raw.Trim();
+                if (!line.StartsWith("Mơ thấy:", StringComparison.OrdinalIgnoreCase)) continue;
+                string v = line.Substring("Mơ thấy:".Length).Trim();
+                if (v.Length > 0 && v[0] >= '1' && v[0] <= '5') return v[0] - '1';
+            }
+            return -1;
+        }
 
         /// <summary>Đọc "Tự giới thiệu: ...\nNhớ: ...\nNhớ: ...".</summary>
         public static void ParseSelf(string text, string name, out string summary, List<string> memories)
@@ -593,6 +628,7 @@ namespace PawAI.Pet
                     if (job != _job) return;
                     MindPrompts.ParseSelf(selfText, r.Pet.Name, out string summary, reply.Memories);
                     reply.Summary = summary;
+                    if (MindPrompts.AsksDream(r.Pet)) reply.Dream = MindPrompts.ParseDream(selfText);
                     ThoughtsChain(r, reply, 0, job, () => finish(reply.Diary != null || reply.Summary != null ? reply : null, "empty"));
                 });
             });

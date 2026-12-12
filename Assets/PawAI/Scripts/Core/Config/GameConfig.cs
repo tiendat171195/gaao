@@ -267,8 +267,33 @@ namespace PawAI.Core
         public float LightMinCareScore = 70f;
         public float ShadowMaxCareScore = 40f;
 
-        /// <summary>Hướng tập cao nhất chiếm không quá tỉ lệ này của tổng => tập cân bằng => Thép.</summary>
+        /// <summary>Cũ (trước Phase 26): hướng tập cao nhất chiếm không quá tỉ lệ này => Thép. Không còn dùng (Thép có nguồn riêng bên dưới).</summary>
         public float BalancedTopShare = 0.32f;
+
+        // ---- Phase 26: thang đo hệ nhiều yếu tố (ElementScale) — Dat 12/12/2026 ----
+        /// <summary>Trọng số 3 phần: cách tập (4 hướng + mức chăm), tập tính (bẩm sinh + đã sống), điều bé muốn (bộ não).</summary>
+        public float TrainingWeight = 0.5f;
+        public float HabitWeight = 0.25f;
+        public float DesireWeight = 0.25f;
+
+        /// <summary>Thép từ cách tập = hướng yếu nhất trong Sức mạnh / Tốc độ / Chăm sóc × bấy nhiêu (tập đều tay cả 3 thì Thép thắng).</summary>
+        public float SteelBalanceFactor = 1.4f;
+
+        /// <summary>Điểm chăm dưới ShadowMaxCareScore: cộng thêm vào Bóng tối tới bấy nhiêu phần tổng điểm tập (lúc điểm chăm = 0). Không ép.</summary>
+        public float NeglectShadowShare = 0.5f;
+
+        /// <summary>Nét bẩm sinh (DNA) tính như bấy nhiêu điểm tập tính chia theo 5 hệ.</summary>
+        public float InnatePriorPoints = 20f;
+
+        /// <summary>Mỗi 1,0 sức mạnh nếp quen riêng (thói quen ≥ 0,15) = bấy nhiêu điểm tập tính Thép (sống nề nếp).</summary>
+        public float RoutineSteelPoints = 6f;
+
+        /// <summary>Điểm tập tính đã sống: trần mỗi hệ / ngày tuổi.</summary>
+        public float LivedDailyCap = 12f;
+
+        /// <summary>Bé thức (bạn đang mở app) lúc đêm 21h–5h: Bóng tối / giờ. Thức ban ngày 7h–17h: Ánh sáng / giờ.</summary>
+        public float NightShadowPerHour = 1.5f;
+        public float DayLightPerHour = 0.6f;
 
         /// <summary>Nhiễu theo seed: mỗi hướng ×(1 ± 0.1). Tính cách: hướng hợp tính +15%. Tổng nhiễu 10–20% (G7).</summary>
         public float SeedNoise = 0.1f;

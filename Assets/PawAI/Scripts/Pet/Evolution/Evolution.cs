@@ -101,6 +101,9 @@ namespace PawAI.Pet
         /// <summary>Phase 22: cách nuôi (ăn, vận động, tập) quyết định độ mập / săn chắc / cỡ thân. File lưu cũ không có: tạo mới.</summary>
         public Lifestyle Life = new Lifestyle();
 
+        /// <summary>Phase 26: điểm tập tính bé đã sống theo từng hệ (thức đêm, phơi nắng, mê nước...). File lưu cũ không có: null = chưa có điểm.</summary>
+        public ElementLedger Lived;
+
         /// <summary>
         /// Phase 23: giờ lớn = giờ thật theo sức khỏe (Khỏe ×1, Mệt ×0,5, Ốm 0) + giờ thưởng. Quyết định lúc lên giai đoạn.
         /// File lưu bản cũ (trước bản 12): PetService đặt = số giờ tuổi.
@@ -331,25 +334,17 @@ namespace PawAI.Pet
         }
 
         /// <summary>
-        /// Chọn dạng Adult (G7): CareScore &lt; 40 => Bóng Tối; tập cân bằng => Thép; Sức mạnh trội => Lửa;
-        /// Tốc độ trội => Nước; Chăm sóc trội + CareScore ≥ 70 => Ánh Sáng (không đủ 70 thì theo hướng mạnh thứ 2);
-        /// Bóng tối trội => Bóng Tối.
+        /// Hệ chỉ theo phần cách tập (Phase 26, phần 50% của thang đo <see cref="ElementScale"/>): Sức mạnh → Lửa, Tốc độ → Nước,
+        /// Chăm sóc → Ánh sáng (điểm chăm phải trên 40, đủ ở 70), tập đều cả 3 hướng → Thép, Bóng tối (+ điểm chăm dưới 40) → Bóng tối.
+        /// Không ép hệ nào: bỏ bê chỉ cộng thêm vào Bóng tối. Chưa tập gì → Thép.
         /// </summary>
         public static AdultForm DecideForm(TrainingVector v, HiddenGenes hidden, float careScore, EvolutionConfig c)
         {
-            if (careScore < c.ShadowMaxCareScore) return AdultForm.Shadow;
-            float[] s = AxisScores(v, hidden, c);
-            float sum = s[0] + s[1] + s[2] + s[3];
+            float[] raw = ElementScale.TrainingRaw(v, hidden, careScore, c);
+            float sum = 0f;
+            foreach (float x in raw) sum += x;
             if (sum <= 1e-4f) return AdultForm.Steel;
-            int top = 0, second = -1;
-            for (int i = 1; i < 4; i++)
-                if (s[i] > s[top]) top = i;
-            for (int i = 0; i < 4; i++)
-                if (i != top && (second < 0 || s[i] > s[second])) second = i;
-            if (s[top] / sum <= c.BalancedTopShare) return AdultForm.Steel;
-            if (top == (int)TrainingAxis.Care && careScore < c.LightMinCareScore)   // chăm nhiều nhưng chưa đủ kỹ
-                return s[second] / sum < 0.1f ? AdultForm.Steel : FormOf((TrainingAxis)second);
-            return FormOf((TrainingAxis)top);
+            return ElementScale.Pick(raw, null);
         }
 
         private static AdultForm FormOf(TrainingAxis a)
@@ -391,11 +386,11 @@ namespace PawAI.Pet
             pet.Growth.Form != AdultForm.None ? pet.Growth.Form : FormFor(pet, c);
 
         /// <summary>
-        /// Dạng Adult (hệ) của bé — Phase 20: LUÔN do tiến hóa quyết định (hướng tập trội + mức chăm + tính cách, xem DecideForm), không do DNA.
-        /// Loài + hệ = 1 dạng riêng có tên, dáng, bộ chiêu riêng (<see cref="SpeciesForms"/>), vd mèo tập sức mạnh thành Mèo Hỏa Ngục.
+        /// Dạng Adult (hệ) của bé — LUÔN do tiến hóa quyết định, không do màu DNA. Phase 26: thang đo nhiều yếu tố
+        /// (<see cref="ElementScale"/>): 50% cách tập + 25% tập tính (bẩm sinh + đã sống) + 25% điều bé muốn (bộ não).
+        /// Loài + hệ = 1 dạng riêng có tên, dáng, bộ chiêu riêng (<see cref="SpeciesForms"/>), vd mèo hệ Lửa thành Mèo Hỏa Ngục.
         /// </summary>
-        public static AdultForm FormFor(PetData pet, EvolutionConfig c) =>
-            DecideForm(pet.Growth.Training, pet.Hidden, CareScore(pet.Growth), c);
+        public static AdultForm FormFor(PetData pet, EvolutionConfig c) => ElementScale.Decide(pet, c);
 
         /// <summary>
         /// Đủ điều kiện Ultimate (G7): đủ giờ lớn (mốc gốc 15 ngày), CareScore ≥ 80, 7 ngày không bệnh, và thuộc đủ 4 chiêu đấu

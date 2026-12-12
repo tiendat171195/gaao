@@ -282,6 +282,30 @@ namespace PawAI.Tests
             StringAssert.Contains("sợ nước", page, "trang nhật ký luật viết cũng kể bé thấy sao");
         }
 
+        [Test]
+        public void LivedHabits_FeedElementScale_BathLoverAddsWater_FearfulDoesNot()
+        {
+            var lived = new Dictionary<AdultForm, float>();
+            _in.Lived = (f, v) => lived[f] = (lived.TryGetValue(f, out float o) ? o : 0f) + v;
+            R.Quirks.WaterLove = 1f;
+            _f.Bus.Publish(new CareDone(CareKind.Bathe, CareResult.Ok, null));
+            Assert.Greater(lived.TryGetValue(AdultForm.Water, out float w) ? w : 0f, 0f, "mê tắm: cộng điểm tập tính Nước");
+            lived.Clear();
+            R.Quirks.WaterLove = 0f;
+            _f.Time.Advance(TimeSpan.FromHours(3));
+            _f.Bus.Publish(new CareDone(CareKind.Bathe, CareResult.Ok, null));
+            Assert.IsFalse(lived.ContainsKey(AdultForm.Water), "sợ nước: không cộng");
+        }
+
+        [Test]
+        public void ElementDrives_HaveHabitLines()
+        {
+            foreach (PetDrive d in new[] { PetDrive.Prowl, PetDrive.Sunbathe, PetDrive.Spar, PetDrive.Patrol })
+                Assert.IsNotNull(InstinctService.HabitLine(new OwnHabit { Cue = HabitCue.Evening, Drive = d }), d.ToString());
+            Assert.AreEqual(AdultForm.Shadow, InstinctService.ElementOf(PetDrive.Prowl));
+            Assert.AreEqual(AdultForm.None, InstinctService.ElementOf(PetDrive.Nap));
+        }
+
         // ------------------------------------------------------------------ LLM chỉ chọn tâm trạng, không bao giờ phải chờ
 
         private BrainService Mind(FakeMind fake)

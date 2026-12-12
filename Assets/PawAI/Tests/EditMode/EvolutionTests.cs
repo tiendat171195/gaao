@@ -239,10 +239,12 @@ namespace PawAI.Tests
             Assert.AreEqual(AdultForm.Fire, EvolutionRules.DecideForm(V(100, 10, 10, 10), h, 75, c), "Sức mạnh trội => Lửa");
             Assert.AreEqual(AdultForm.Water, EvolutionRules.DecideForm(V(10, 100, 10, 10), h, 75, c), "Tốc độ trội => Nước");
             Assert.AreEqual(AdultForm.Light, EvolutionRules.DecideForm(V(10, 10, 100, 10), h, 75, c), "Chăm sóc trội + CareScore >= 70 => Ánh Sáng");
-            Assert.AreEqual(AdultForm.Fire, EvolutionRules.DecideForm(V(40, 10, 100, 10), h, 60, c), "Chăm sóc trội nhưng CareScore < 70 => theo hướng mạnh thứ 2");
+            Assert.AreEqual(AdultForm.Fire, EvolutionRules.DecideForm(V(40, 10, 100, 10), h, 45, c), "Chăm sóc trội nhưng điểm chăm chỉ hơn 40 chút => Ánh Sáng tính ít, hướng thứ 2 thắng");
             Assert.AreEqual(AdultForm.Shadow, EvolutionRules.DecideForm(V(10, 10, 10, 100), h, 75, c), "Bóng tối trội => Bóng Tối");
-            Assert.AreEqual(AdultForm.Shadow, EvolutionRules.DecideForm(V(100, 10, 10, 10), h, 35, c), "CareScore < 40 => Bóng Tối");
+            Assert.AreEqual(AdultForm.Fire, EvolutionRules.DecideForm(V(100, 10, 10, 10), h, 35, c), "Phase 26: bỏ bê không ép Bóng Tối khi Sức mạnh trội hẳn");
+            Assert.AreEqual(AdultForm.Shadow, EvolutionRules.DecideForm(V(30, 10, 10, 25), h, 10, c), "bỏ bê nặng cộng thêm Bóng Tối => thắng sát nút");
             Assert.AreEqual(AdultForm.Steel, EvolutionRules.DecideForm(V(25, 26, 24, 25), h, 75, c), "tập cân bằng => Thép");
+            Assert.AreEqual(AdultForm.Steel, EvolutionRules.DecideForm(V(40, 34, 36, 0), h, 80, c), "Phase 26: đều tay 3 hướng (chênh ~15%) vẫn Thép");
             Assert.AreEqual(AdultForm.Steel, EvolutionRules.DecideForm(V(0, 0, 0, 0), h, 75, c));
         }
 

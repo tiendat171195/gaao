@@ -87,6 +87,9 @@ namespace PawAI.Pet
         /// <summary>Reflect: tính nết đổi thêm bao nhiêu (7 số, mỗi số trong ±MindRules.MaxNudge).</summary>
         public List<float> Nudges = new List<float>();
 
+        /// <summary>Phase 26, Reflect (bé chưa lên Adult): đêm nay bé mơ thấy gì, 0..4 = Lửa, Nước, Ánh sáng, Thép, Bóng tối (-1 = không mơ).</summary>
+        public int Dream = -1;
+
         /// <summary>Câu nghĩ sẵn (Thoughts; Reflect cũng gửi kèm cho đỡ 1 lần hỏi).</summary>
         public List<BrainThought> Thoughts = new List<BrainThought>();
 
@@ -219,6 +222,7 @@ namespace PawAI.Pet
                     float v = r.Nudges != null && i < r.Nudges.Count ? r.Nudges[i] : 0f;
                     o.Nudges.Add(float.IsNaN(v) ? 0f : Math.Max(-MaxNudge, Math.Min(MaxNudge, v)));
                 }
+                o.Dream = r.Dream >= 0 && r.Dream <= 4 ? r.Dream : -1;
             }
             if ((kind == MindKind.Reflect || kind == MindKind.Thoughts) && r.Thoughts != null)
                 foreach (BrainThought t in r.Thoughts)

@@ -704,6 +704,15 @@
 - Coin để nguyên. LLMUnity: code + asmdef có sẵn nhưng trước đây chưa nhánh nào ghi gói vào manifest. Dat chọn ghi vào: `Packages/manifest.json` có `ai.undream.llm` (git, khóa tag v3.0.3), BUILD.md §16 ghi cách tránh xung đột khi pull.
 - 797 test qua; 4 bản dịch thử (Editor, RELEASE_CHECK, Android + thông báo, NetStandard) qua. Chưa chạy trong Unity.
 
+### Phase 26 — Tập tính theo DNA + não, thang đo hệ nhiều yếu tố (nhánh claude/element-habits, off claude/phase1-v2, Dec 12, 2026)
+- Dat: "tùy tập tính nữa, sống về đêm thì cộng điểm ra bóng tối, ánh sáng ngược lại, thích tắm thì cộng thêm hệ nước... làm thang đo nhiều yếu tố hơn, tiến hóa không cần giải thích, chỉ nêu đặc điểm của hệ đó".
+- `Pet/Evolution/ElementScale.cs`: `ElementScale` (50% cách tập + 25% tập tính + 25% bé muốn), `ElementLedger` (`PetGrowth.Lived`, điểm đã sống, trần 12 / hệ / ngày tuổi, thôi ghi từ Adult), `ElementDesire` (`RecallData.Desire`, 5 số tổng 1). `EvolutionRules.FormFor` dùng thang đo; `DecideForm` = chỉ phần cách tập. Mặc định đã chọn: bỏ bê chỉ cộng thêm Bóng Tối (không ép), Thép có nguồn riêng (tập đều tay × 1,4 + sống nề nếp) thay mốc 32%, phần não cố định 25%, điều bé muốn chỉ lộ qua tập tính + nhật ký.
+- Nguồn điểm tập tính: `EvolutionService` (thức 21h–5h → Bóng Tối 1,5 / giờ, 7h–17h → Ánh Sáng 0,6 / giờ, chỉ lúc app mở); `InstinctService.Lived` (tắm mà thích, mưa mà thích, vuốt mà thích, chơi, thắng trận, tự làm việc theo hệ).
+- 4 việc tự làm mới (`PetDrive` 10–13): Prowl (đêm rình), Sunbathe (phơi nắng), Spar (cào cọc ở sân tập, không cộng điểm tập Sức mạnh), Patrol (đi một vòng canh vườn); ra hồ cũng theo điều bé muốn hệ Nước. Có câu nói, câu nhật ký, câu thói quen.
+- LLM: lời hỏi "tự giới thiệu" thêm "Mơ thấy: 1–5" khi bé chưa Adult (`MindReply.Dream`), BrainService đẩy điều bé muốn + ghi "Đêm qua mình mơ thấy ..." vào nhật ký. Không có LLM: luật tự ghi giấc mơ khi điều bé muốn nổi trội (≥ 26%).
+- `FormSkills.UnlockText`: lên Child bỏ câu "đang nghiêng về hệ ..."; lên Adult thêm đặc điểm hệ (`ElementScale.Traits`). Bảng DEV có dòng "Thang hệ".
+- 848 test qua (thêm 13); compile check Editor / Android / iOS / RELEASE_CHECK / NetStandard + máy chủ qua. Chưa chạy trong Unity.
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).

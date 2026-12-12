@@ -658,6 +658,7 @@ namespace PawAI.Garden
                         if (Math.Abs(r.Nudges[i]) > 1e-4f) BrainRules.Nudge(b, (TraitKind)i, r.Nudges[i], today);
                     b.ReflectDay = req.Day;
                     if (r.Thoughts.Count > 0) SetThoughts(b, r.Thoughts);
+                    Dream(b, r.Dream);
                     _reflectEntry = null;
                     _log?.Info("[PawAI] Bé ngẫm lại ngày " + req.Day + " bằng bộ não LLM");
                     break;
@@ -682,6 +683,24 @@ namespace PawAI.Garden
             }
             _pets.Save();
             _bus.Publish(new BrainUpdated(kind));
+        }
+
+        /// <summary>
+        /// Phase 26: bộ não LLM chọn giấc mơ khi ngẫm lại ngày (bé chưa lên Adult) → đẩy nhẹ điều bé muốn về hệ đó + bé ghi vào nhật ký
+        /// (mỗi ngày 1 giấc mơ). Không nêu tên hệ: người chơi chỉ thấy bé mơ gì.
+        /// </summary>
+        private void Dream(BrainData b, int dream)
+        {
+            PetData p = _pets.Current;
+            if (dream < 0 || p?.Growth == null || p.Growth.Stage >= EvolutionStage.Adult || b.Recall == null) return;
+            if (!ElementDesire.Dream(b.Recall, p.Hidden?.Personality ?? Personality.Calm, dream)) return;
+            string today = Today;
+            List<string> felt = RecallRules.FeelingsOf(b.Recall, today);
+            bool dreamt = false;
+            if (felt != null)
+                foreach (string f in felt)
+                    if (f != null && f.StartsWith("Đêm qua mình mơ", StringComparison.Ordinal)) dreamt = true;
+            if (!dreamt) RecallRules.Jot(b.Recall, today, ElementDesire.DreamLine(dream));
         }
 
         // ---- điều mong nhất hôm nay (Phase 14.5) ----

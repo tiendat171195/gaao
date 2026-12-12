@@ -58,6 +58,12 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Tên tối đa 16 ký tự; để trống thì là "Bé".
 - **G6 · Mã DNA:** `PF-XXXX-XXXX-XXXX` = 55 bit gene → 11 ký tự Base32 + 1 ký tự kiểm tra (đã cài: `DnaCodec`). Chỉ chứa gene hình dạng và trường `Gen`; seed + tính cách ẩn không có trong mã.
 - **G7 · Tiến hóa:**
+  - **Phase 26 (Dat, 12/12/2026): thang đo nhiều yếu tố thay cây luật bên dưới** (`ElementScale`, `EvolutionConfig` mục Phase 26): điểm mỗi hệ = 50% cách tập + 25% tập tính + 25% bé muốn, hệ cao nhất thắng (hòa thì theo điều bé muốn).
+    - Cách tập: Sức mạnh → Lửa, Tốc độ → Nước, Chăm sóc → Ánh Sáng (CareScore ≤ 40 không tính, ≥ 70 tính đủ), Bóng tối → Bóng Tối, Thép = hướng yếu nhất trong 3 hướng chủ động × 1,4 (tập đều tay). CareScore < 40 cộng thêm vào Bóng Tối (không ép).
+    - Tập tính: nét bẩm sinh từ DNA (hiếu động → Lửa, mê nước → Nước, dậy sớm + thích gần bạn → Ánh Sáng, thích nếp quen → Thép, cú đêm + dè dặt → Bóng Tối) + điểm đã sống (thức đêm → Bóng Tối, thức ban ngày → Ánh Sáng, thích tắm / mê mưa → Nước, được vuốt mà thích → Ánh Sáng, chơi / thắng trận → Lửa, tự làm việc theo hệ), trần 12 / hệ / ngày tuổi; nếp quen đã thành → Thép.
+    - Bé muốn (bộ não): gieo từ tính cách + nét bẩm sinh, mỗi ngày trôi 15% về điều bé thích (cảm giác đã học, tính nết, giờ của nếp quen); LLM chọn giấc mơ khi ngẫm lại ngày (+6%). Bé muốn hệ nào thì hay tự làm việc đó: rình đêm, phơi nắng, cào cọc ở sân tập, đi một vòng canh vườn, ra hồ.
+    - Không giải thích vì sao: người chơi chỉ thấy tập tính + nhật ký ("Đêm qua mình mơ thấy màn đêm tĩnh lặng"); lên Child không nhắc hệ, lên Adult báo tên dạng + đặc điểm hệ.
+  - Luật cũ (trước Phase 26):
   - Lửa: Sức mạnh trội.
   - Nước: Tốc độ trội.
   - Ánh Sáng: Chăm sóc trội và CareScore ≥ 70.

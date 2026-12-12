@@ -26,6 +26,12 @@ namespace PawAI.Pet
     public enum PetDrive
     {
         None = 0, GreetPlayer = 1, WatchPlayer = 2, Nap = 3, WaitFood = 4, VisitPond = 5, VisitFarm = 6, Sulk = 7, Shelter = 8, Groom = 9,
+
+        // Phase 26: việc theo hệ bé muốn (điều bé muốn nghiêng hệ nào thì bé hay tự làm việc đó)
+        Prowl = 10,      // Bóng tối: tối / đêm lặng lẽ đi rình trong góc vườn
+        Sunbathe = 11,   // Ánh sáng: ban ngày nằm phơi nắng
+        Spar = 12,       // Lửa: ra sân tập cào cọc, vờn tập
+        Patrol = 13,     // Thép: đi một vòng kiểm tra các chỗ quen, ngồi canh
     }
 
     /// <summary>Lúc mà một thói quen gắn vào: theo giờ trong ngày hoặc theo việc vừa xảy ra.</summary>
@@ -114,6 +120,12 @@ namespace PawAI.Pet
         public List<string> Feelings = new List<string>();
         public string PrevFeelDay;
         public List<string> PrevFeelings = new List<string>();
+
+        /// <summary>
+        /// Điều bé muốn (Phase 26): 5 số tổng 1 theo thứ tự Lửa, Nước, Ánh sáng, Thép, Bóng tối (<see cref="ElementDesire"/>).
+        /// Góp 25% vào hệ bé thành lúc lên Adult. Null = chưa gieo (file cũ), gieo từ DNA khi cần.
+        /// </summary>
+        public List<float> Desire;
     }
 
     /// <summary>Một việc ứng viên + điểm (lớp phản ứng chấm rồi chọn ngẫu nhiên theo điểm).</summary>
@@ -460,7 +472,16 @@ namespace PawAI.Pet
             }
             if (c.Satiety < 75f) Add(list, PetDrive.WaitFood, 0.02f + 0.3f * (1f - c.Satiety / 75f) * (0.6f + T(TraitKind.Greedy)));
             float pond = Affinity(r, "spot:" + (int)PetSpot.Pond);
-            if (!c.Raining && pond > 0.1f) Add(list, PetDrive.VisitPond, 0.15f * pond * (0.5f + q.WaterLove));
+            float[] want = r?.Desire != null && r.Desire.Count == 5 ? r.Desire.ToArray() : null;
+            float Pull(AdultForm f) => ElementDesire.Pull(want, ElementScale.Index(f));
+            if (!c.Raining) Add(list, PetDrive.VisitPond, 0.15f * Math.Max(0f, pond) * (0.5f + q.WaterLove) + 0.2f * Pull(AdultForm.Water));
+            // Phase 26: điều bé muốn kéo bé tự làm việc theo hệ đó (chưa rõ muốn gì thì hiếm khi làm)
+            bool night = c.Hour >= 19 || c.Hour < 5;
+            if (night) Add(list, PetDrive.Prowl, 0.02f + 0.25f * Pull(AdultForm.Shadow) + 0.08f * q.Chronotype);
+            if (!c.Raining && c.Hour >= 7 && c.Hour < 17)
+                Add(list, PetDrive.Sunbathe, 0.02f + 0.25f * Pull(AdultForm.Light) + 0.05f * (1f - q.Chronotype));
+            if (c.Energy > 40f) Add(list, PetDrive.Spar, 0.02f + 0.25f * Pull(AdultForm.Fire) + 0.05f * q.Restless);
+            Add(list, PetDrive.Patrol, 0.02f + 0.25f * Pull(AdultForm.Steel) + 0.05f * q.Routine);
             float farm = Affinity(r, "spot:" + (int)PetSpot.Farm);
             Add(list, PetDrive.VisitFarm, 0.03f + 0.08f * T(TraitKind.Curious) + 0.12f * Math.Max(0f, farm));
             Add(list, PetDrive.Groom, 0.03f + 0.12f * q.Groomer + (c.SinceMealMin >= 0 && c.SinceMealMin < 15 ? 0.15f * q.Groomer : 0f));
@@ -503,13 +524,16 @@ namespace PawAI.Pet
         {
             switch (m)
             {
-                case MindsetKind.Cuddly: return d == PetDrive.WatchPlayer || d == PetDrive.GreetPlayer ? 2.5f : d == PetDrive.Sulk ? 0.3f : 1f;
-                case MindsetKind.Sleepy: return d == PetDrive.Nap ? 3f : d == PetDrive.VisitFarm || d == PetDrive.VisitPond ? 0.5f : 1f;
+                case MindsetKind.Cuddly: return d == PetDrive.WatchPlayer || d == PetDrive.GreetPlayer ? 2.5f : d == PetDrive.Sulk || d == PetDrive.Prowl ? 0.3f : 1f;
+                case MindsetKind.Sleepy:
+                    return d == PetDrive.Nap ? 3f : d == PetDrive.VisitFarm || d == PetDrive.VisitPond || d == PetDrive.Patrol ? 0.5f :
+                           d == PetDrive.Spar ? 0.3f : d == PetDrive.Sunbathe ? 1.5f : 1f;
                 case MindsetKind.Hungry: return d == PetDrive.WaitFood ? 3f : 1f;
-                case MindsetKind.Grumpy: return d == PetDrive.Sulk ? 3f : d == PetDrive.WatchPlayer ? 0.3f : d == PetDrive.Groom ? 1.5f : 1f;
-                case MindsetKind.Curious: return d == PetDrive.VisitFarm || d == PetDrive.VisitPond ? 2f : 1f;
-                case MindsetKind.Watchful: return d == PetDrive.WatchPlayer ? 1.5f : d == PetDrive.Nap ? 0.6f : 1f;
-                case MindsetKind.Cozy: return d == PetDrive.Groom || d == PetDrive.Nap ? 1.5f : 1f;
+                case MindsetKind.Grumpy: return d == PetDrive.Sulk ? 3f : d == PetDrive.WatchPlayer ? 0.3f : d == PetDrive.Groom || d == PetDrive.Prowl ? 1.5f : 1f;
+                case MindsetKind.Curious: return d == PetDrive.VisitFarm || d == PetDrive.VisitPond ? 2f : d == PetDrive.Prowl || d == PetDrive.Patrol ? 1.5f : 1f;
+                case MindsetKind.Watchful: return d == PetDrive.WatchPlayer ? 1.5f : d == PetDrive.Patrol ? 2f : d == PetDrive.Nap ? 0.6f : d == PetDrive.Prowl ? 1.3f : 1f;
+                case MindsetKind.Cozy: return d == PetDrive.Groom || d == PetDrive.Nap || d == PetDrive.Sunbathe ? 1.5f : 1f;
+                case MindsetKind.Playful: return d == PetDrive.Spar ? 2f : 1f;
                 default: return 1f;
             }
         }
@@ -637,6 +661,9 @@ namespace PawAI.Pet
                 if (a.Count < 0) a.Count = 0;
             }
             foreach (OwnHabit h in r.Habits) h.Strength = Unit(h.Strength);
+            if (r.Desire != null && r.Desire.Count != 5) r.Desire = null;
+            if (r.Desire != null)
+                for (int i = 0; i < 5; i++) r.Desire[i] = float.IsNaN(r.Desire[i]) || float.IsInfinity(r.Desire[i]) ? 0.2f : Unit(r.Desire[i]);
             while (r.Recent.Count > MaxRecent) r.Recent.RemoveAt(0);
             while (r.Bonds.Count > MaxBonds) r.Bonds.RemoveAt(0);
             while (r.Habits.Count > MaxHabits) r.Habits.RemoveAt(0);

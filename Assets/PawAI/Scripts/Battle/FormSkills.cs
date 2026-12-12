@@ -141,7 +141,8 @@ namespace PawAI.Battle
 
         /// <summary>
         /// Bé vừa lên giai đoạn `kit.Stage`: câu báo chiêu mới mở (ở vườn). null = giai đoạn này không mở gì.
-        /// Trước Adult hệ là dáng bé đang nghiêng về (đổi theo cách tập) nên câu báo nhắc điều đó; lên Adult báo luôn tên dạng.
+        /// Phase 26 (Dat): tiến hóa không giải thích vì sao ra hệ nào, chỉ nêu đặc điểm của hệ đó — trước Adult không nhắc hệ đang nghiêng,
+        /// lên Adult báo tên dạng + đặc điểm hệ.
         /// </summary>
         public static string UnlockText(BattleKit kit)
         {
@@ -151,8 +152,7 @@ namespace PawAI.Battle
             {
                 case 1:
                     return set == null ? null
-                        : "Bé học được chiêu " + WithGesture(kit, 0, Special(kit, 0)) + "! Bé đang nghiêng về hệ " + ElementSkills.ElementName(e) +
-                          " (đổi theo cách bạn chăm và tập).";
+                        : "Bé học được chiêu " + WithGesture(kit, 0, Special(kit, 0)) + "!";
                 case 2:
                     return set == null ? null
                         : "Chiêu mới: " + WithGesture(kit, 1, Special(kit, 1)) + " + thế thủ " + set.GuardName + " (vuốt xuống đỡ đòn, " +
@@ -160,13 +160,19 @@ namespace PawAI.Battle
                 case 3:
                     return set == null
                         ? "Trưởng thành! Tuyệt chiêu (đầy Nộ thì vẽ chữ Z)."
-                        : "Trưởng thành! Bé đã thành " + FormName(kit) + ": chiêu " + WithGesture(kit, 2, Special(kit, 2)) + " + Tuyệt chiêu " +
-                          WithGesture(kit, 3, Ultimate(kit, 1)) + " khi đầy Nộ.";
+                        : "Trưởng thành! Bé đã thành " + FormName(kit) + Traits(e) + ". Chiêu " + WithGesture(kit, 2, Special(kit, 2)) +
+                          " + Tuyệt chiêu " + WithGesture(kit, 3, Ultimate(kit, 1)) + " khi đầy Nộ.";
                 case 4:
                     return "Tuyệt chiêu mạnh hơn: " + Ultimate(kit, 2).Name + "!";
                 default:
                     return null;
             }
+        }
+
+        private static string Traits(BattleElement e)
+        {
+            string t = ElementScale.Traits((AdultForm)(int)e);
+            return t != null ? " (" + t + ")" : "";
         }
 
         /// <summary>Bộ chiêu chung của hệ (7 loài chưa làm đẹp + kit không theo loài): đúng số liệu ElementSkills như trước Phase 20.</summary>

@@ -194,6 +194,13 @@ namespace PawAI.App
                             (evo.IsEvolutionPending ? " · ĐANG CHỜ CHẠM KÉN" : "") + $" · {form} · CareScore {evo.CareScore:0} · chiêu {evo.LearnedSkills}/4" +
                             (evo.CanUltimate ? " · đủ điều kiện Ultimate" : ""), _label);
             GUILayout.Label("Điểm tập: " + evo.Training, _small);
+            ElementBreakdown eb = evo.ElementBreakdown;   // Phase 26: thang đo hệ (Lửa / Nước / Sáng / Thép / Tối)
+            if (eb != null)
+            {
+                string Row(float[] v) => $"{v[0]:P0}/{v[1]:P0}/{v[2]:P0}/{v[3]:P0}/{v[4]:P0}";
+                GUILayout.Label("Thang hệ L/N/S/T/B · tổng " + Row(eb.Total) + " · tập " + Row(eb.Training) + " · tập tính " + Row(eb.Habit) +
+                                " · bé muốn " + Row(eb.Desire), _small);
+            }
             GUILayout.Label(evo.Stats.ToString(), _small);
             BattleKit kit = BattleSession.KitOf(evo);   // bộ chiêu PvP theo hệ (Phase 11): V / đỡ / Z mở dần theo giai đoạn
             GUILayout.Label("Chiêu " + ElementSkills.ElementName(kit.Element) + (BattleSession.DebugElement.HasValue ? " (ép)" : "") +

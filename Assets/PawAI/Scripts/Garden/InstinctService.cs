@@ -26,6 +26,16 @@ namespace PawAI.Garden
         public float GreetLinger = 4f, WatchLinger = 7f, WaitFoodLinger = 14f, PondLinger = 8f, FarmLinger = 6f, GroomLinger = 6f,
                      SulkLinger = 10f, ShelterLinger = 20f;
 
+        /// <summary>Phase 26: việc theo hệ bé muốn (rình đêm, phơi nắng, vờn ở sân tập, đi một vòng canh vườn): cách nhau + đứng lại.</summary>
+        public float ProwlCooldown = 10f, SunbatheCooldown = 15f, SparCooldown = 10f, PatrolCooldown = 10f;
+        public float ProwlLinger = 8f, SunbatheLinger = 14f, SparLinger = 6f, PatrolLinger = 6f;
+
+        /// <summary>Phase 26: điểm tập tính bé được khi tự làm việc theo hệ / khi thích tắm, mưa, được vuốt, chơi, thắng trận.</summary>
+        public float LivedPerDrive = 0.8f, LivedBath = 2.5f, LivedRain = 1f, LivedStroke = 0.3f, LivedPlay = 0.8f, LivedWin = 1f;
+
+        /// <summary>Phase 26: điều bé muốn nổi trội tới mức này thì thỉnh thoảng bé mơ thấy nó (nhật ký luật viết khi không có LLM).</summary>
+        public float DreamShare = 0.26f;
+
         /// <summary>Tâm trạng kéo dài (phút) khi luật tự chọn / khi LLM chọn.</summary>
         public float MindsetMinutes = 25f, MindMindsetMinutes = 40f;
 
@@ -99,12 +109,21 @@ namespace PawAI.Garden
             {
                 if (e.Performed) Feel(Stimulus.Trick, e.Success ? 0.4f : 0f, "player");
             }));
-            _subs.Add(bus.Subscribe<BattleEnded>(e => Feel(e.Won ? Stimulus.Won : Stimulus.Lost, e.Won ? 0.5f : -0.4f, null)));
+            _subs.Add(bus.Subscribe<BattleEnded>(e =>
+            {
+                Feel(e.Won ? Stimulus.Won : Stimulus.Lost, e.Won ? 0.5f : -0.4f, null);
+                if (e.Won) Live(AdultForm.Fire, _cfg.LivedWin);
+            }));
             _subs.Add(bus.Subscribe<WeatherChanged>(e =>
             {
                 RecallData r = Recall;
                 if (r == null) return;
-                if (e.RainStarted) Feel(Stimulus.RainStarted, 0.6f * r.Quirks.WaterLove - 0.35f, "rain");
+                if (e.RainStarted)
+                {
+                    float v = 0.6f * r.Quirks.WaterLove - 0.35f;
+                    Feel(Stimulus.RainStarted, v, "rain");
+                    if (v > 0f) Live(AdultForm.Water, _cfg.LivedRain);   // mê mưa
+                }
                 else if (e.RainStopped) Feel(Stimulus.RainStopped, 0.1f, null);
             }));
             _subs.Add(bus.Subscribe<PetCreated>(e => Reset()));
@@ -126,6 +145,14 @@ namespace PawAI.Garden
 
         /// <summary>Có bộ não LLM để hỏi tâm trạng không (App nối BrainService.MindReady). null / false = luật tự chọn.</summary>
         public Func<bool> MindAvailable { get; set; }
+
+        /// <summary>Phase 26: cộng điểm tập tính đã sống theo hệ (App nối EvolutionService.AddLived). null = không ghi.</summary>
+        public Action<AdultForm, float> Lived { get; set; }
+
+        private void Live(AdultForm f, float points)
+        {
+            if (points > 0f) Lived?.Invoke(f, points);
+        }
 
         /// <summary>Trí nhớ của bé hiện tại (null = chưa có thú).</summary>
         public RecallData Recall
@@ -235,6 +262,7 @@ namespace PawAI.Garden
                     else if (v < -0.2f) Jot("Bị tắm... mình sợ nước muốn khóc luôn");
                     RecallRules.Learn(r, "spot:" + (int)PetSpot.Pond, v, Today);
                     if (v > 0.1f) Practice(r, hour, PetDrive.VisitPond, now, v);
+                    if (v > 0.1f) Live(AdultForm.Water, _cfg.LivedBath * Math.Min(1f, v));   // thích tắm: nghiêng hệ Nước
                     Attention(now);
                     break;
                 }
@@ -266,6 +294,7 @@ namespace PawAI.Garden
             Feel(Stimulus.Petted, v, "act:pet");
             if (v > 0f && _strokes == 3) Jot("Được bạn vuốt ve, mình sướng tít mắt");
             if (v > 0f) RecallRules.Learn(r, "player", 0.5f, Today);
+            if (v > 0f) Live(AdultForm.Light, _cfg.LivedStroke);   // quấn bạn, thích được vuốt
             Attention(now);
         }
 
@@ -278,6 +307,7 @@ namespace PawAI.Garden
             r.LastPlayUtc = now;
             Feel(self ? Stimulus.SelfPlayed : Stimulus.Played, 0.35f + 0.4f * Trait(TraitKind.Playful), self ? null : "player");
             RecallRules.Learn(r, "toy:" + (int)k, 0.3f + 0.5f * Trait(TraitKind.Playful), Today);
+            Live(AdultForm.Fire, _cfg.LivedPlay * (self ? 0.6f : 1f));   // hiếu động, mê vờn
             if (!self)
             {
                 Jot("Chơi với bạn vui quá trời");
@@ -353,6 +383,8 @@ namespace PawAI.Garden
             if (c == null) return null;
             _lastDrive[c.Drive] = now;
             LastDrive = c.Drive;
+            AdultForm lived = ElementOf(c.Drive);
+            if (lived != AdultForm.None) Live(lived, _cfg.LivedPerDrive);   // bé tự sống theo hệ đó
             // bé tự làm lúc này: nếp mạnh thêm chút (thói quen tự nuôi lớn, nên mỗi bé dần khác nhau)
             foreach (HabitCue cue in RecallRules.CuesNow(Context(p, now), r, now))
             {
@@ -472,8 +504,56 @@ namespace PawAI.Garden
                     return Front(petPos, d, 2.4f, _cfg.WatchLinger, IdleAct.Sit, false, usual && Chance(0.3) ? "Mình ngồi đây với bạn nha" : null);
                 case PetDrive.Sulk:
                     return Away(petPos, d, _cfg.SulkLinger, IdleAct.Groom, null);
+                case PetDrive.Prowl:   // Bóng tối: lặng lẽ vào góc vườn rình
+                    if (Chance(0.5)) Jot(usual ? "Tối nào mình cũng đi rình một vòng" : "Trời tối rồi, mình lặng lẽ đi rình trong vườn");
+                    return Away(petPos, d, _cfg.ProwlLinger, Chance(0.5) ? IdleAct.Sniff : IdleAct.ScanAround,
+                                usual && Chance(0.3) ? "Suỵt... mình đang rình" : null);
+                case PetDrive.Sunbathe:   // Ánh sáng: nằm phơi nắng
+                    if (Chance(0.5)) Jot("Nằm phơi nắng ấm ơi là ấm");
+                    return new InstinctChoice
+                    {
+                        Drive = d, Target = Near(petPos, 1.5f), Linger = _cfg.SunbatheLinger, Pose = IdleAct.Sunbathe,
+                        Line = usual && Chance(0.3) ? "Nắng ấm quá, mình nằm chút nha" : null,
+                    };
+                case PetDrive.Spar:   // Lửa: ra sân tập cào cọc, vờn (không tính điểm tập như khi bạn dắt ra tập)
+                {
+                    GardenZone train = _layout.Get(ZoneType.TrainingGround);
+                    if (train == null) return null;
+                    if (Chance(0.5)) Jot("Mình ra sân tập cào cọc cho móng thêm sắc");
+                    return new InstinctChoice
+                    {
+                        Drive = d, Target = Near(train.UsePoint, 0.8f), Run = true, Linger = _cfg.SparLinger, Pose = IdleAct.ClawTree,
+                        Line = usual && Chance(0.3) ? "Hây! Mình tập một chút" : null,
+                    };
+                }
+                case PetDrive.Patrol:   // Thép: đi một vòng các chỗ quen rồi ngồi canh
+                {
+                    ZoneType[] spots = { ZoneType.Bed, ZoneType.FoodHut, ZoneType.Pond, ZoneType.TrainingGround };
+                    GardenZone z = _layout.Get(spots[_rng.Next(spots.Length)]);
+                    if (z == null) return null;
+                    if (Chance(0.4)) Jot("Mình đi một vòng xem mọi chỗ vẫn ổn");
+                    return new InstinctChoice
+                    {
+                        Drive = d, Target = Near(z.UsePoint, 1f), Linger = _cfg.PatrolLinger, Pose = Chance(0.5) ? IdleAct.Sit : IdleAct.ScanAround,
+                        Line = usual && Chance(0.3) ? "Mọi thứ ổn cả, mình canh cho" : null,
+                    };
+                }
             }
             return null;
+        }
+
+        /// <summary>Phase 26: việc tự làm ứng với hệ nào (None = không theo hệ nào).</summary>
+        public static AdultForm ElementOf(PetDrive d)
+        {
+            switch (d)
+            {
+                case PetDrive.VisitPond: return AdultForm.Water;
+                case PetDrive.Prowl: return AdultForm.Shadow;
+                case PetDrive.Sunbathe: return AdultForm.Light;
+                case PetDrive.Spar: return AdultForm.Fire;
+                case PetDrive.Patrol: return AdultForm.Steel;
+                default: return AdultForm.None;
+            }
         }
 
         private float Cooldown(PetDrive d)
@@ -489,6 +569,10 @@ namespace PawAI.Garden
                 case PetDrive.Sulk: return _cfg.SulkCooldown;
                 case PetDrive.Shelter: return _cfg.ShelterCooldown;
                 case PetDrive.Nap: return _cfg.NapCooldown;
+                case PetDrive.Prowl: return _cfg.ProwlCooldown;
+                case PetDrive.Sunbathe: return _cfg.SunbatheCooldown;
+                case PetDrive.Spar: return _cfg.SparCooldown;
+                case PetDrive.Patrol: return _cfg.PatrolCooldown;
                 default: return 0f;
             }
         }
@@ -696,7 +780,15 @@ namespace PawAI.Garden
 
         private void Daily(RecallData r, DateTime now)
         {
-            if (RecallRules.Consolidate(r, Today, now) > 0) _pets.Save();
+            int days = RecallRules.Consolidate(r, Today, now);
+            if (days <= 0) return;
+            // Phase 26: điều bé muốn trôi dần về những gì bé thích; muốn rõ một hệ thì thỉnh thoảng mơ thấy nó (nhật ký)
+            PetData p = _pets.Current;
+            Personality pers = p?.Hidden?.Personality ?? Personality.Calm;
+            ElementDesire.Daily(r, p?.Brain?.Traits, pers, days);
+            int top = ElementDesire.Top(r.Desire, out float share);
+            if (top >= 0 && share >= _cfg.DreamShare && Chance(0.5)) Jot(ElementDesire.DreamLine(top));
+            _pets.Save();
         }
 
         // ------------------------------------------------------------------ ký ức + lời nói
@@ -766,6 +858,10 @@ namespace PawAI.Garden
                 case PetDrive.VisitPond: return "Mình hay ra hồ lúc " + when;
                 case PetDrive.VisitFarm: return "Mình hay ra vườn rau lúc " + when;
                 case PetDrive.Groom: return "Mình hay liếm lông lúc " + when;
+                case PetDrive.Prowl: return "Mình hay đi rình trong vườn lúc " + when;
+                case PetDrive.Sunbathe: return "Mình hay nằm phơi nắng lúc " + when;
+                case PetDrive.Spar: return "Mình hay ra sân tập cào cọc lúc " + when;
+                case PetDrive.Patrol: return "Mình hay đi một vòng canh vườn lúc " + when;
                 default: return null;
             }
         }
