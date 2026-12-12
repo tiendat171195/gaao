@@ -1,4 +1,5 @@
 using PawAI.Core.Unity;
+using PawAI.Garden.Scenery;
 using UnityEngine;
 
 namespace PawAI.Battle.View
@@ -13,8 +14,10 @@ namespace PawAI.Battle.View
         /// Bãi rừng tròn cho Săn quái kiểu mới (Phase 11.4, nhìn từ trên xuống): nền tròn bán kính `radius` m theo màu vùng,
         /// viền đậm ở mép (quái đi vào từ đây), vòng cây / nấm / đá / tinh thể quanh bãi, đất ngoài bãi tối hơn.
         /// </summary>
-        public static void BuildClearing(Transform transform, int theme, float radius)
+        public static ArenaScene BuildClearing(Transform transform, int theme, float radius)
         {
+            ArenaScene scenic = ArenaScenic.Build(transform, theme, radius);   // chương 1–3: cảnh đẹp dùng chung cây / đá / nấm của vườn
+            if (scenic != null) return scenic;
             int t = Mathf.Clamp(theme, 0, ThemeColors.Length - 1);
             string[] c = ThemeColors[t];
             Prim.Make(PrimitiveType.Cylinder, transform, new Vector3(0f, -0.08f, 0f), new Vector3(60f, 0.05f, 60f), Prim.Hex(c[2]) * 0.8f, smoothness: 0.02f);
@@ -75,6 +78,7 @@ namespace PawAI.Battle.View
                     }
                 }
             }
+            return null;
         }
 
         // màu sân theo vùng: sân ngoài, sân trong, nền đất, trời / vách

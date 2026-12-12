@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using PawAI.Core;
 using PawAI.Core.Audio;
 using PawAI.Core.Unity;
+using PawAI.Garden.Scenery;
 using PawAI.Garden.View;
 using PawAI.Pet;
 using UnityEngine;
@@ -49,6 +50,11 @@ namespace PawAI.Battle.View
         private Action _onExit;
         private Camera _cam;
         private Vector3 _camPos, _camFollow;
+        private ArenaScene _scenic;   // cảnh đẹp chương 1–3 (null = bãi khối cũ)
+        private bool _fogSaved, _fog0;
+        private FogMode _fogMode0;
+        private float _fogStart0, _fogEnd0;
+        private Color _fogColor0, _camBg0;
         private Quaternion _camRot;
         private float _camFov, _shake, _slow, _slowScale = 0.4f, _freeze, _endT = -1f, _introT = 5f, _weakHintT;
         private bool _pounceTaught;
@@ -83,7 +89,7 @@ namespace PawAI.Battle.View
             _session = adv.StartHunt(o.Stage, (ulong)DateTime.UtcNow.Ticks);
             _session.Events = s.TryGet(out EventBus bus) ? bus : null;   // hết trận báo BattleEnded (nhiệm vụ ngày)
             transform.position = ArenaPos;
-            ArenaBuilder.BuildClearing(transform, _session.Plan.Region, _session.Sim.Config.ArenaRadius);
+            _scenic = ArenaBuilder.BuildClearing(transform, _session.Plan.Region, _session.Sim.Config.ArenaRadius);
             _hunter = HunterView.Create(transform, _pets, s.Get<EvolutionService>());
             _hunter.Snap(_session.Sim.Hunter);
             _glow = GlowFx.Create(transform);
@@ -95,7 +101,8 @@ namespace PawAI.Battle.View
                 _camPos = _cam.transform.position;
                 _camRot = _cam.transform.rotation;
                 _camFov = _cam.fieldOfView;
-                _cam.fieldOfView = 50f;
+                _cam.fieldOfView = CamFov;
+                ApplyFog();
             }
             _hud = HuntHud.Create(transform, _pets.Current.Name, OnQuit, () => Press(0), () => Press(1), () => Press(2), () => Press(3));
             _hud.SetElement(_session.Sim.Kit.Element);
@@ -530,7 +537,45 @@ namespace PawAI.Battle.View
 
         private void Shake(float amount) => _shake = Mathf.Max(_shake, amount);
 
-        /// <summary>Camera nhìn chéo từ trên xuống đi theo bé (giữ phần lớn bãi trong khung), rung khi đòn mạnh.</summary>
+        // camera nghiêng thấp (~30°) nhìn từ phía trước bãi: thấy bé + quái rõ dáng, phía sau là cây, đồi, rừng xa (thay vì nhìn thẳng từ trên xuống)
+        private const float CamFov = 48f, CamPitch = 31f, CamDistance = 19f;
+
+        /// <summary>Sương theo vùng (Rừng Nấm tím, Hồ Sương trắng, Đồi Cỏ trong): nhớ sương của vườn để trả lại khi về.</summary>
+        private void ApplyFog()
+        {
+            _fogSaved = true;
+            _fog0 = RenderSettings.fog;
+            _fogMode0 = RenderSettings.fogMode;
+            _fogStart0 = RenderSettings.fogStartDistance;
+            _fogEnd0 = RenderSettings.fogEndDistance;
+            _fogColor0 = RenderSettings.fogColor;
+            _camBg0 = _cam.backgroundColor;
+            if (_scenic == null) return;
+            System.Numerics.Vector4 t = _scenic.FogTint;
+            Color fog = Color.Lerp(_fogColor0, new Color(t.X, t.Y, t.Z), _scenic.FogMix);
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogStartDistance = _scenic.FogStart;
+            RenderSettings.fogEndDistance = _scenic.FogEnd;
+            RenderSettings.fogColor = fog;
+            _cam.backgroundColor = fog;
+        }
+
+        private void RestoreFog()
+        {
+            if (!_fogSaved) return;
+            _fogSaved = false;
+            RenderSettings.fog = _fog0;
+            RenderSettings.fogMode = _fogMode0;
+            RenderSettings.fogStartDistance = _fogStart0;
+            RenderSettings.fogEndDistance = _fogEnd0;
+            RenderSettings.fogColor = _fogColor0;
+            if (_cam != null) _cam.backgroundColor = _camBg0;
+        }
+
+        private void OnDestroy() => RestoreFog();
+
+        /// <summary>Camera nghiêng thấp đi theo bé (giữ phần lớn bãi trong khung), rung khi đòn mạnh.</summary>
         private void LateUpdate()
         {
             if (_cam == null || _session == null) return;
@@ -544,8 +589,9 @@ namespace PawAI.Battle.View
             float dist = 1f + Mathf.Clamp(0.56f / aspect - 1f, 0f, 0.6f);   // màn càng hẹp thì lùi xa hơn chút
             _shake = Mathf.Max(0f, _shake - dt * 1.8f);
             Vector3 jitter = _shake > 0f ? new Vector3(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.Range(-1f, 1f), 0f) * _shake * 0.3f : Vector3.zero;
-            Vector3 focus = ArenaPos + _camFollow + new Vector3(0f, 0f, 0.6f);
-            Vector3 eye = focus + new Vector3(0f, 14f, -8.8f) * dist + jitter;   // màn dọc: thấy ~8 m bề ngang quanh bé
+            Vector3 focus = ArenaPos + _camFollow + new Vector3(0f, 0.3f, 0.9f);
+            float pitch = CamPitch * Mathf.Deg2Rad;
+            Vector3 eye = focus + new Vector3(0f, Mathf.Sin(pitch), -Mathf.Cos(pitch)) * (CamDistance * dist) + jitter;   // màn dọc: thấy ~8 m bề ngang quanh bé
             _cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(focus - eye));
         }
 
@@ -593,6 +639,7 @@ namespace PawAI.Battle.View
                 _cam.transform.SetPositionAndRotation(_camPos, _camRot);
                 _cam.fieldOfView = _camFov;
             }
+            RestoreFog();
             if (Application.isMobilePlatform) Screen.orientation = ScreenOrientation.Portrait;
             _pets.Save();
             Action done = _onExit;

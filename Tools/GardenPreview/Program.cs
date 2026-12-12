@@ -24,6 +24,7 @@ namespace PawAI.Tools.GardenPreview
         public static int Main(string[] args)
         {
             if (args.Length > 0 && args[0] == "--slots") return Slots(args.Length > 1 ? args[1] : "garden_slots");
+            if (args.Length > 2 && args[0] == "--arena") return Arena(args);
             string outDir = args.Length > 0 ? args[0] : "garden_preview";
             // --models <thư mục>: món có FBX ngoài (<thư mục>/<Ô>.fbx, như Resources/Garden/Models) không dựng bằng code mà ghi vào scene.json
             // (models: ô, file, chỗ, xoay, tỉ lệ) để garden_render.py nạp FBX đặt vào — xem model AI trong vườn như game
@@ -272,6 +273,194 @@ namespace PawAI.Tools.GardenPreview
         private static string Vn(float v) => v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
 
         private static string VnInt(int v) => v.ToString("N0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', '.');
+
+        // ------------------------------------------------------------------ bãi săn (ArenaScenery)
+
+        /// <summary>
+        /// --arena &lt;vùng 0..2&gt; &lt;thư mục&gt; [--models &lt;Resources&gt;] [--old]: xuất 1 bãi săn như HuntScene dựng (ArenaScenery) hoặc bãi khối cũ (--old),
+        /// kèm bé mèo + 3 quái của chương, góc camera đi săn mới (nghiêng 31°) / cũ (từ trên cao).
+        /// &lt;Resources&gt; = Assets/PawAI/Resources (model cảnh ở Garden/Models, mèo ở Pets/Species, quái ở Battle/Monsters).
+        /// </summary>
+        private static int Arena(string[] args)
+        {
+            int region = int.Parse(args[1]);
+            string outDir = args[2];
+            string res = null;
+            bool old = false;
+            for (int a = 3; a < args.Length; a++)
+            {
+                if (args[a] == "--models" && a + 1 < args.Length) res = args[++a];
+                else if (args[a] == "--old") old = true;
+            }
+            Directory.CreateDirectory(outDir);
+            foreach (string f in Directory.GetFiles(outDir, "*.ply")) File.Delete(f);
+            const float radius = 6f;
+            var models = new List<object>();
+            string ModelFile(string sub, string slot)
+            {
+                if (res == null) return null;
+                string f = Path.Combine(res, sub, slot + ".fbx");
+                return File.Exists(f) ? Path.GetFullPath(f) : null;
+            }
+            var byMat = new Dictionary<SceneryMat, MeshData>();
+            void Take(MeshData m)
+            {
+                if (m == null) return;
+                foreach (SceneryMat mat in Enum.GetValues(typeof(SceneryMat)))
+                {
+                    if (!m.Has(mat)) continue;
+                    if (!byMat.TryGetValue(mat, out MeshData dst)) byMat[mat] = dst = new MeshData(mat.ToString());
+                    AppendSub(dst, m, mat);
+                }
+            }
+            int items = 0;
+            float[] background = null;
+            object fog;
+            if (!old)
+            {
+                ArenaScene scene = ArenaScenery.Build(region, radius);
+                items = scene.Items.Count;
+                string FileOf(SceneryItem it) => ModelFile("Garden/Models", it.Slot);
+                foreach (SceneryItem it in scene.Items)
+                {
+                    string f = FileOf(it);
+                    if (f == null) continue;
+                    float[] tint = scene.ModelTint.TryGetValue(it.Slot, out Vector4 t) ? new[] { t.X, t.Y, t.Z, t.W } : null;
+                    if (it.Slot == ArenaScenery.DarkTree)
+                        models.Add(new { slot = it.Slot, file = f, pos = V(it.Pos), yaw = it.Yaw, scale = 1f, height = 3.7f * it.Scale, tint });
+                    else
+                        models.Add(new { slot = it.Slot, file = f, pos = V(it.Pos), yaw = it.Yaw, scale = SceneryCatalog.ModelScale(it), tint });
+                }
+                foreach (MeshData m in SceneryMeshes.Batch(scene.Items, 8f, it => FileOf(it) == null, "Props")) Take(m);
+                Take(scene.Ground);
+                Take(scene.Water);
+                Take(SkyGen.Mountains(53 + region, 105f));
+                Vector4 g = new Vector4(0.78f, 0.88f, 0.94f, 1f);   // sương vườn ban ngày
+                Vector4 c = Vector4.Lerp(g, scene.FogTint, scene.FogMix);
+                fog = new { start = scene.FogStart, end = scene.FogEnd, color = new[] { c.X, c.Y, c.Z } };
+                Console.WriteLine("bãi " + region + ": " + scene.Items.Count + " món, " + models.Count + " model ngoài, đất " + scene.Ground.TriangleCount + " tam giác");
+            }
+            else
+            {
+                Take(OldArena(region, radius, res, models));
+                fog = new { start = 32f, end = 210f, color = new[] { 0.78f, 0.88f, 0.94f } };
+                background = new[] { 0.78f, 0.88f, 0.94f };
+            }
+            foreach (KeyValuePair<SceneryMat, MeshData> kv in byMat)
+            {
+                if (!kv.Value.IsValid(out string why)) Console.WriteLine("LỖI lưới " + kv.Key + ": " + why);
+                WritePly(Path.Combine(outDir, kv.Key.ToString().ToLowerInvariant() + ".ply"), kv.Value);
+            }
+            foreach (TexData t in new[] { TextureGen.LeafAtlas(), TextureGen.GroundDetail(), TextureGen.SurfaceDetail(), TextureGen.Cloud() })
+                WritePng(Path.Combine(outDir, t.Name + ".png"), t);
+
+            // bé mèo giữa bãi (lệch xuống gần camera) + 3 quái của chương
+            string cat = ModelFile("Pets/Species", "Cat_Adult_Fire");
+            if (cat != null) models.Add(new { slot = "Cat", file = cat, pos = V(new Vector3(-0.4f, 0f, -1.2f)), yaw = 20f, scale = 1f, height = 0.62f, tint = (float[])null });
+            string[] mons = region == 0 ? new[] { "Mon_Slime", "Mon_Slime", "Mon_KingSlime" } : region == 1 ? new[] { "Mon_Mushroom", "Mon_Mushroom", "Mon_MushroomKing" } : new[] { "Mon_Bat", "Mon_Slime", "Mon_StoneGolem" };
+            Vector3[] at = { new Vector3(2.2f, 0f, 0.6f), new Vector3(-2.6f, 0f, 1.8f), new Vector3(0.6f, 0f, 3.6f) };
+            float[] hgt = { 0.5f, 0.5f, 1.3f };
+            for (int i = 0; i < 3; i++)
+            {
+                string f = ModelFile("Battle/Monsters", mons[i]);
+                if (f == null) continue;
+                Vector3 p = at[i] + (mons[i] == "Mon_Bat" ? new Vector3(0f, 0.7f, 0f) : Vector3.Zero);
+                models.Add(new { slot = mons[i] + "_" + i, file = f, pos = V(p), yaw = 180f + i * 25f, scale = 1f, height = hgt[i], tint = (float[])null });
+            }
+
+            // camera đi săn (HuntScene.LateUpdate), màn dọc 9:19,5 → lùi xa thêm `dist`
+            float aspect = 9f / 19.5f, dist = 1f + Math.Max(0f, Math.Min(0.6f, 0.56f / aspect - 1f));
+            var cams = new List<object>();
+            if (old)
+            {
+                Vector3 focus = new Vector3(0f, 0f, 0.6f);
+                cams.Add(new { name = "hunt", pos = V(focus + new Vector3(0f, 14f, -8.8f) * dist), target = V(focus), fov = 50f, w = 540, h = 1170 });
+            }
+            else
+            {
+                Vector3 focus = new Vector3(0f, 0.3f, 0.9f);
+                float pitch = 31f * (float)Math.PI / 180f;
+                cams.Add(new { name = "hunt", pos = V(focus + new Vector3(0f, (float)Math.Sin(pitch), -(float)Math.Cos(pitch)) * 19f * dist), target = V(focus), fov = 48f, w = 540, h = 1170 });
+            }
+            cams.Add(new { name = "wide", pos = V(new Vector3(-14f, 9f, -16f)), target = V(new Vector3(0f, 1f, 3f)), fov = 50f, w = 1200, h = 800 });
+            var json = new
+            {
+                cameras = cams,
+                pets = new object[0],
+                models,
+                sun = new { pitch = 50f, yaw = -35f },
+                fog,
+                background,
+                items,
+            };
+            File.WriteAllText(Path.Combine(outDir, "scene.json"), JsonConvert.SerializeObject(json, Formatting.Indented));
+            return 0;
+        }
+
+        /// <summary>Bãi khối cũ (ArenaBuilder.BuildClearing trước khi có ArenaScenery): khối trụ / cầu như primitive Unity, để so trước / sau.</summary>
+        private static MeshData OldArena(int t, float radius, string res, List<object> models)
+        {
+            string[][] theme =
+            {
+                new[] { "#B9DB8A", "#A7CF77", "#8CC36A" },
+                new[] { "#7D9A5E", "#6E8C52", "#4F6B3E" },
+                new[] { "#CFE0E2", "#BCD3D7", "#9FC3C9" },
+            };
+            string[] c = theme[t];
+            var m = new MeshData("old");
+            Vector4 H(string hex, float k = 1f) => Pal.Mul(Pal.WithA(Pal.Hex(hex), 1f), k);
+            void Cyl(Vector3 p, Vector3 s, Vector4 col, float yaw = 0f)
+            {
+                var prof = new List<Vector2> { new Vector2(0f, -1f), new Vector2(0.5f, -1f), new Vector2(0.5f, 1f), new Vector2(0f, 1f) };
+                Matrix4x4 xf = Matrix4x4.CreateScale(s) * Matrix4x4.CreateRotationY(yaw * (float)Math.PI / 180f) * Matrix4x4.CreateTranslation(p);
+                Shapes.Lathe(m, SceneryMat.Solid, xf, prof, 32, Shapes.Flat(col));
+            }
+            void Sph(Vector3 p, Vector3 s, Vector4 col) => Shapes.Ico(m, SceneryMat.Solid, Matrix4x4.CreateTranslation(p), s * 0.5f, 2, null, Shapes.Flat(col));
+            Cyl(new Vector3(0f, -0.08f, 0f), new Vector3(60f, 0.05f, 60f), H(c[2], 0.8f));
+            Cyl(new Vector3(0f, -0.04f, 0f), new Vector3(radius * 2f + 0.8f, 0.04f, radius * 2f + 0.8f), H(c[0], 0.85f));
+            Cyl(new Vector3(0f, -0.02f, 0f), new Vector3(radius * 2f, 0.03f, radius * 2f), H(c[1]));
+            var rng = new Random(31 + t);
+            float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+            for (int i = 0; i < 18; i++)
+            {
+                float a = R(0f, (float)Math.PI * 2f), r = (float)Math.Sqrt(R(0.05f, 0.9f)) * radius;
+                Cyl(new Vector3((float)Math.Cos(a) * r, -0.005f, (float)Math.Sin(a) * r), new Vector3(R(0.5f, 1.2f), 0.01f, R(0.4f, 0.9f)), H(c[0]), R(0f, 180f));
+            }
+            string dark = res != null && File.Exists(Path.Combine(res, "Garden/Models/Arena_DarkTree.fbx")) ? Path.GetFullPath(Path.Combine(res, "Garden/Models/Arena_DarkTree.fbx")) : null;
+            const int ring = 26;
+            for (int i = 0; i < ring; i++)
+            {
+                float a = (i + R(-0.3f, 0.3f)) / ring * (float)Math.PI * 2f, r = radius + R(1f, 3.2f);
+                var p = new Vector3((float)Math.Cos(a) * r, 0f, (float)Math.Sin(a) * r);
+                switch (t)
+                {
+                    case 0:
+                        Sph(p + Vector3.UnitY * 0.3f, Vector3.One * R(0.9f, 1.6f), H(i % 3 == 0 ? "#5FA84F" : "#6DB85A"));
+                        if (i % 2 == 0) Sph(p * 0.93f + Vector3.UnitY * 0.06f, Vector3.One * 0.16f, H(i % 4 == 0 ? "#F7C6D9" : "#FFF1A8"));
+                        break;
+                    case 1:
+                        if (i % 2 == 0 && dark != null)
+                            models.Add(new { slot = "Arena_DarkTree", file = dark, pos = V(p), yaw = R(0f, 360f), scale = 1f, height = R(3.2f, 4.4f), tint = new[] { 0.333f, 0.408f, 0.29f, 0.45f } });
+                        else if (i % 2 == 0)
+                        {
+                            Cyl(p + Vector3.UnitY * 1.2f, new Vector3(0.45f, 1.2f, 0.45f), H("#5B4636"));
+                            Sph(p + Vector3.UnitY * 2.5f, Vector3.One * R(1.6f, 2.2f), H("#3F5A33"));
+                        }
+                        else
+                        {
+                            float h = R(0.4f, 0.8f);
+                            Cyl(p + Vector3.UnitY * h * 0.5f, new Vector3(0.18f, h * 0.5f, 0.18f), H("#F3E6C4"));
+                            Sph(p + Vector3.UnitY * h, new Vector3(0.9f, 0.45f, 0.9f), H(i % 4 == 1 ? "#D9443B" : "#B04BC0"));
+                        }
+                        break;
+                    default:
+                        Cyl(p + Vector3.UnitY * 0.45f, new Vector3(0.05f, R(0.35f, 0.6f), 0.05f), H("#8FA86E"));
+                        Sph(p + new Vector3(0.3f, 0.12f, 0.2f), new Vector3(R(0.5f, 0.9f), 0.35f, R(0.4f, 0.7f)), H("#9AA9AE"));
+                        break;
+                }
+            }
+            return m;
+        }
 
         private static object GameCam(string name, GardenTerrain t, Vector2 focus, float yaw, float pitch, float dist)
         {

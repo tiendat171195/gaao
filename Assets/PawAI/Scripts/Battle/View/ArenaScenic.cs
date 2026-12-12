@@ -1,0 +1,100 @@
+using System;
+using System.Collections.Generic;
+using PawAI.Core.Unity;
+using PawAI.Garden.Scenery;
+using PawAI.Garden.View;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace PawAI.Battle.View
+{
+    /// <summary>
+    /// Cảnh đẹp cho bãi săn chương 1–3 (<see cref="ArenaScenery"/>): mặt đất nhấp nhô, cây / bụi / đá / nấm / lau / hoa của vườn (model
+    /// Hunyuan nếu có file, không thì dựng bằng code), rừng xa, hồ, trời + mây + núi. Sương theo vùng do <see cref="HuntScene"/> bật.
+    /// Lỗi bất kỳ (thiếu shader...) → null: <see cref="ArenaBuilder"/> dùng bãi khối cũ.
+    /// </summary>
+    public static class ArenaScenic
+    {
+        private const float SkyRadius = 150f, CloudRadius = 120f, MountainRadius = 105f;
+
+        public static ArenaScene Build(Transform parent, int region, float radius)
+        {
+            if (!SceneryUnity.ShadersReady || !ArenaScenery.Supports(region)) return null;
+            ArenaScene scene;
+            List<MeshData> big, small;
+            MeshData dome, clouds, mountains;
+            var available = new HashSet<string>();
+            try
+            {
+                scene = ArenaScenery.Build(region, radius);
+                foreach (SceneryItem it in scene.Items)
+                {
+                    if (available.Contains(it.Slot)) continue;
+                    bool has = it.Slot == ArenaScenery.DarkTree ? ModelMount.Has(ArenaBuilder.DarkTree) : SceneryModels.Prefab(it.Slot) != null;
+                    if (has) available.Add(it.Slot);
+                }
+                bool Generated(SceneryItem it) => !available.Contains(it.Slot);
+                big = SceneryMeshes.Batch(scene.Items, 8f, it => Generated(it) && !SceneryCatalog.IsSmall(it.Kind), "ArenaProps");
+                small = SceneryMeshes.Batch(scene.Items, 6f, it => Generated(it) && SceneryCatalog.IsSmall(it.Kind), "ArenaPlants");
+                dome = SkyGen.Dome(SkyRadius);
+                clouds = SkyGen.Clouds(23 + region, 12, CloudRadius);
+                mountains = SkyGen.Mountains(53 + region, MountainRadius);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError("[PawAI] Dựng cảnh bãi săn lỗi — dùng bãi khối cũ. " + e);
+                return null;
+            }
+
+            var root = new GameObject("Scenic").transform;
+            root.SetParent(parent, false);
+            SceneryUnity.Spawn(scene.Ground, root, "Ground", ShadowCastingMode.Off);
+            if (scene.Water != null) SceneryUnity.Spawn(scene.Water, root, "Lake", ShadowCastingMode.Off);
+            Transform sky = Prim.Group(root, "Sky");
+            GameObject domeGo = SceneryUnity.Spawn(dome, sky, "SkyDome", ShadowCastingMode.Off);
+            if (domeGo != null) domeGo.GetComponent<MeshRenderer>().receiveShadows = false;
+            GameObject cloudGo = SceneryUnity.Spawn(clouds, sky, "Clouds", ShadowCastingMode.Off);
+            if (cloudGo != null)
+            {
+                var r = cloudGo.GetComponent<MeshRenderer>();
+                r.sharedMaterials = new[] { SceneryUnity.CloudMat };
+                r.receiveShadows = false;
+                cloudGo.AddComponent<ArenaCloudDrift>();
+            }
+            SceneryUnity.Spawn(mountains, sky, "Mountains", ShadowCastingMode.Off);
+
+            Transform pRoot = Prim.Group(root, "Props");
+            foreach (MeshData b in big) SceneryUnity.Spawn(b, pRoot, null, ShadowCastingMode.On);
+            foreach (MeshData b in small) SceneryUnity.Spawn(b, pRoot, null, ShadowCastingMode.Off);
+
+            Transform mRoot = Prim.Group(root, "Models");
+            foreach (SceneryItem it in scene.Items)
+            {
+                if (!available.Contains(it.Slot)) continue;
+                var local = new Vector3(it.Pos.X, it.Pos.Y, it.Pos.Z);
+                GameObject tintTarget;
+                if (it.Slot == ArenaScenery.DarkTree)
+                {
+                    Transform tree = ModelMount.Place(ArenaBuilder.DarkTree, mRoot, local, 3.7f * it.Scale, it.Yaw, Quaternion.identity, out Vector3 _);
+                    tintTarget = tree != null ? tree.gameObject : null;
+                }
+                else
+                {
+                    Transform holder = SceneryModels.Place(it, SceneryModels.Pick(it), mRoot);   // Place đặt toạ độ thế giới → đổi về toạ độ trong bãi
+                    holder.localPosition = local;
+                    tintTarget = holder.gameObject;
+                }
+                if (tintTarget != null && scene.ModelTint.TryGetValue(it.Slot, out System.Numerics.Vector4 t))
+                    PropModels.Tint(tintTarget, new Color(t.X, t.Y, t.Z), 1f, t.W);
+            }
+            SceneryModels.Batch(mRoot);
+            return scene;
+        }
+    }
+
+    /// <summary>Mây trôi chậm quanh bãi săn.</summary>
+    public sealed class ArenaCloudDrift : MonoBehaviour
+    {
+        private void Update() => transform.Rotate(0f, Time.deltaTime * 0.4f, 0f, Space.Self);
+    }
+}

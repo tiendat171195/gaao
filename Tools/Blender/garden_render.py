@@ -10,6 +10,7 @@ Tọa độ: Unity (x phải, y lên, z vào trong) -> Blender (x, y, z) = (-x, 
 """
 
 import bpy
+import mathutils
 import json
 import math
 import os
@@ -278,6 +279,48 @@ def setup_world(scn, fog, sun_info):
     scn.world = world
 
 
+def flat_background(scn, color):
+    """Nền 1 màu như camera Unity SolidColor (bãi săn cũ): trời Nishita vẫn chiếu sáng, chỉ thay phần camera nhìn thấy."""
+    nt = scn.world.node_tree
+    bg = nt.nodes["Background"]
+    out = nt.nodes["World Output"]
+    flat = nt.nodes.new("ShaderNodeBackground")
+    flat.inputs["Color"].default_value = (color[0], color[1], color[2], 1)
+    flat.inputs["Strength"].default_value = 1.0
+    lp = nt.nodes.new("ShaderNodeLightPath")
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(lp.outputs["Is Camera Ray"], mix.inputs[0])
+    nt.links.new(bg.outputs[0], mix.inputs[1])
+    nt.links.new(flat.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+
+
+def tint_object(o, tint, cache):
+    """Như PropModels.Tint(..., whole): pha màu gốc của model về `tint` theo mức tint[3]."""
+    for i, slot in enumerate(o.material_slots):
+        m = slot.material
+        if m is None or not m.use_nodes:
+            continue
+        key = (m.name, tuple(tint))
+        if key not in cache:
+            c = m.copy()
+            nt = c.node_tree
+            bsdf = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+            if bsdf is not None:
+                mix = nt.nodes.new("ShaderNodeMixRGB")
+                mix.blend_type = 'MULTIPLY'
+                mix.inputs[0].default_value = tint[3]
+                mix.inputs[2].default_value = (tint[0] * 1.6, tint[1] * 1.6, tint[2] * 1.6, 1)
+                inp = bsdf.inputs["Base Color"]
+                if inp.is_linked:
+                    nt.links.new(inp.links[0].from_socket, mix.inputs[1])
+                else:
+                    mix.inputs[1].default_value = inp.default_value
+                nt.links.new(mix.outputs[0], inp)
+            cache[key] = c
+        o.material_slots[i].material = cache[key]
+
+
 def setup_sun(scn, sun_info):
     sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", 'SUN'))
     sun.data.energy = 2.4
@@ -343,6 +386,19 @@ def add_models(models):
             if o.parent is None:
                 o.parent = root
         src[m["slot"]] = root
+    bounds = {}
+    bpy.context.view_layer.update()
+    for slot, root in src.items():   # khung bao (Blender: z lên) của file, cho món đặt theo chiều cao (ModelMount.Place)
+        lo, hi = [1e9] * 3, [-1e9] * 3
+        for o in root.children_recursive:
+            if o.type != 'MESH':
+                continue
+            for corner in o.bound_box:
+                w = o.matrix_world @ mathutils.Vector(corner)
+                for k in range(3):
+                    lo[k], hi[k] = min(lo[k], w[k]), max(hi[k], w[k])
+        bounds[slot] = (lo, hi)
+    tint_cache = {}
     for i, m in enumerate(models):
         root = src[m["slot"]]
         holder = bpy.data.objects.new("%s_%d" % (m["slot"], i), None)
@@ -350,13 +406,29 @@ def add_models(models):
         holder.location = u2b(m["pos"])
         holder.rotation_euler = (0, 0, math.radians(-m["yaw"]))
         holder.scale = (m["scale"],) * 3
-        for o in root.children:
+        fit = None
+        if m.get("height"):
+            lo, hi = bounds[m["slot"]]
+            h = max(1e-4, hi[2] - lo[2])
+            k = m["height"] / h
+            fit = bpy.data.objects.new("fit_%d" % i, None)
+            bpy.context.scene.collection.objects.link(fit)
+            fit.parent = holder
+            fit.scale = (k, k, k)
+            fit.location = (-(lo[0] + hi[0]) * 0.5 * k, -(lo[1] + hi[1]) * 0.5 * k, -lo[2] * k)
+        for o in root.children_recursive:
             if o.type != 'MESH':
                 continue
             c = o.copy()
             bpy.context.scene.collection.objects.link(c)
-            c.parent = holder
-            c.matrix_parent_inverse = o.matrix_parent_inverse.copy()
+            c.parent = fit or holder
+            c.matrix_parent_inverse = Matrix.Identity(4)
+            c.matrix_basis = o.matrix_world.copy()   # gốc file ở gốc toạ độ → toạ độ thế giới của mảnh = toạ độ trong file
+            for mod in list(c.modifiers):
+                if mod.type == 'ARMATURE':
+                    c.modifiers.remove(mod)
+            if m.get("tint"):
+                tint_object(c, m["tint"], tint_cache)
     for root in src.values():
         for o in list(root.children_recursive):
             bpy.data.objects.remove(o, do_unlink=True)
@@ -386,6 +458,8 @@ def main():
     except Exception:
         pass
     setup_world(scn, info["fog"], info["sun"])
+    if info.get("background"):
+        flat_background(scn, info["background"])
     setup_sun(scn, info["sun"])
     mats = {
         "terrain": mat_terrain(folder), "solid": mat_solid(folder), "foliage": mat_foliage(folder),
