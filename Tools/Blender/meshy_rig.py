@@ -54,18 +54,22 @@ def parse():
     if len(a) < 2:
         raise SystemExit("cần: <vào> <ra.fbx> [tuỳ chọn]")
     o = {"in": a[0], "out": a[1], "stage": "Adult", "height": None, "tris": 14000, "facing": "auto", "preview": None, "json": None,
-         "unity_ply": False, "tex": 2048, "underside": True}
+         "unity_ply": False, "tex": 2048, "underside": True, "voxel": 300}
     i = 2
     while i < len(a):
         k = a[i]
-        if k == "--unity-ply":
-            o["unity_ply"] = True
-        elif k == "--keep-underside":
-            o["underside"] = False
-        elif k == "--tex":
-            o["tex"] = int(a[i + 1])
+        if k in ("--unity-ply", "--keep-underside", "--no-rebuild"):
+            if k == "--unity-ply":
+                o["unity_ply"] = True
+            elif k == "--keep-underside":
+                o["underside"] = False
+            else:
+                o["voxel"] = 0
             i += 1
-            i += 1
+            continue
+        if k == "--voxel":
+            o["voxel"] = int(a[i + 1])
+            i += 2
             continue
         v = a[i + 1]
         i += 2
@@ -81,6 +85,8 @@ def parse():
             o["preview"] = v
         elif k == "--json":
             o["json"] = v
+        elif k == "--tex":
+            o["tex"] = int(v)
     if o["height"] is None:
         o["height"] = ADULT_HEIGHT * STAGE.get(o["stage"], 1.0)
     return o
@@ -293,6 +299,181 @@ def decimate(o, ob):
     return after
 
 
+# ---------------------------------------------------------------- dựng lại bề mặt (lưới Hunyuan hở, gấp, rác) + chuyển texture
+
+def _image_array(img):
+    """Ảnh Blender → numpy (cao, rộng, 3), hàng 0 ở dưới như UV."""
+    if not img.has_data:
+        _ = img.pixels[0]
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    return px.reshape(h, w, 4)[:, :, :3]
+
+
+def _sample(tex, uv):
+    h, w, _ = tex.shape
+    x = (uv[:, 0] % 1.0) * w - 0.5
+    y = (uv[:, 1] % 1.0) * h - 0.5
+    x0 = np.floor(x).astype(np.int64)
+    y0 = np.floor(y).astype(np.int64)
+    fx = (x - x0)[:, None]
+    fy = (y - y0)[:, None]
+    x0m, x1m = x0 % w, (x0 + 1) % w
+    y0m, y1m = y0 % h, (y0 + 1) % h
+    return (tex[y0m, x0m] * (1 - fx) * (1 - fy) + tex[y0m, x1m] * fx * (1 - fy) +
+            tex[y1m, x0m] * (1 - fx) * fy + tex[y1m, x1m] * fx * fy)
+
+
+def _dilate(col, mask, steps):
+    col = col.copy()
+    mask = mask.copy()
+    for _ in range(steps):
+        acc = np.zeros_like(col)
+        cnt = np.zeros(mask.shape, dtype=np.float32)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+            m = np.roll(np.roll(mask, dy, 0), dx, 1)
+            c = np.roll(np.roll(col, dy, 0), dx, 1)
+            acc += c * m[:, :, None]
+            cnt += m
+        grow = (~mask) & (cnt > 0)
+        if not grow.any():
+            break
+        col[grow] = acc[grow] / cnt[grow][:, None]
+        mask = mask | grow
+    if (~mask).any():
+        col[~mask] = col[mask].mean(axis=0)
+    return col
+
+
+def rebuild(o, hi):
+    """Lưới AI (Hunyuan) hay có cạnh gấp 3 mặt, lỗ nhỏ, mảnh rời: lên game thành lỗ đen, uốn bị rách. Dựng lại bề mặt kín bằng
+    voxel (1/300 cạnh dài nhất), giảm còn --tris tam giác đều (uốn mượt hơn lưới quad thưa), mở UV mới, rồi mỗi điểm ảnh mới lấy màu
+    ảnh gốc tại điểm gần nhất trên lưới gốc (numpy + BVH, Cycles bake ở máy không GPU ra ảnh đen)."""
+    from mathutils.bvhtree import BVHTree
+    img0 = base_image(hi)
+    if img0 is None:
+        warn("không có ảnh màu, bỏ qua dựng lại")
+        return hi
+    tex = _image_array(img0)
+    bm_hi = bmesh.new()
+    bm_hi.from_mesh(hi.data)
+    bmesh.ops.triangulate(bm_hi, faces=bm_hi.faces[:])
+    bm_hi.faces.ensure_lookup_table()
+    uvl = bm_hi.loops.layers.uv.active
+    tri_pos = np.array([[l.vert.co[:] for l in f.loops] for f in bm_hi.faces], dtype=np.float64)
+    tri_uv = np.array([[l[uvl].uv[:] for l in f.loops] for f in bm_hi.faces], dtype=np.float64)
+    bvh = BVHTree.FromBMesh(bm_hi)
+    lo = hi.copy()
+    lo.data = hi.data.copy()
+    bpy.context.scene.collection.objects.link(lo)
+    me = lo.data
+    while me.uv_layers:
+        me.uv_layers.remove(me.uv_layers[0])
+    size = max(hi.dimensions)
+    bpy.ops.object.select_all(action='DESELECT')
+    lo.select_set(True)
+    bpy.context.view_layer.objects.active = lo
+    rm = lo.modifiers.new("Remesh", 'REMESH')
+    rm.mode = 'VOXEL'
+    rm.voxel_size = size / o["voxel"]
+    rm.adaptivity = 0.0
+    bpy.ops.object.modifier_apply(modifier=rm.name)
+    tris = sum(len(p.vertices) - 2 for p in me.polygons)
+    dm = lo.modifiers.new("Decimate", 'DECIMATE')
+    dm.ratio = min(1.0, o["tris"] / max(tris, 1))
+    dm.use_collapse_triangulate = True
+    bpy.ops.object.modifier_apply(modifier=dm.name)
+    me.uv_layers.new(name="UVMap")
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66.0), island_margin=0.002, area_weight=0.0, scale_to_bounds=False)
+    bpy.ops.uv.select_all(action='SELECT')
+    try:
+        bpy.ops.uv.pack_islands(margin=0.002, rotate=True, shape_method='CONCAVE')
+    except TypeError:
+        bpy.ops.uv.pack_islands(margin=0.002, rotate=True)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    R = o["tex"]
+    bm_lo = bmesh.new()
+    bm_lo.from_mesh(me)
+    bmesh.ops.triangulate(bm_lo, faces=bm_lo.faces[:])
+    luv = bm_lo.loops.layers.uv.active
+    pts, idx = [], []
+    for f in bm_lo.faces:
+        uv = np.array([l[luv].uv[:] for l in f.loops]) * R - 0.5
+        p = np.array([l.vert.co[:] for l in f.loops])
+        x0, y0 = np.floor(uv.min(axis=0) - 1).astype(int)
+        x1, y1 = np.ceil(uv.max(axis=0) + 1).astype(int)
+        xs, ys = np.meshgrid(np.arange(max(x0, 0), min(x1, R - 1) + 1), np.arange(max(y0, 0), min(y1, R - 1) + 1))
+        q = np.stack([xs.ravel(), ys.ravel()], axis=1).astype(np.float64)
+        a, b, c = uv
+        v0, v1 = b - a, c - a
+        d = v0[0] * v1[1] - v1[0] * v0[1]
+        if abs(d) < 1e-12:
+            continue
+        w1 = ((q[:, 0] - a[0]) * v1[1] - v1[0] * (q[:, 1] - a[1])) / d
+        w2 = (v0[0] * (q[:, 1] - a[1]) - (q[:, 0] - a[0]) * v0[1]) / d
+        w0 = 1 - w1 - w2
+        e = -0.6 / max(1.0, math.sqrt(abs(d)))
+        ok = (w0 >= e) & (w1 >= e) & (w2 >= e)
+        if not ok.any():
+            continue
+        W = np.clip(np.stack([w0[ok], w1[ok], w2[ok]], axis=1), 0, None)
+        W /= W.sum(axis=1, keepdims=True)
+        pts.append(W @ p)
+        idx.append(q[ok].astype(np.int64))
+    pts = np.concatenate(pts)
+    idx = np.concatenate(idx)
+    out_uv = np.zeros((len(pts), 2))
+    good = np.zeros(len(pts), dtype=bool)
+    for i, pt in enumerate(pts):
+        loc, _n, fi, _d = bvh.find_nearest(Vector(pt))
+        if fi is None:
+            continue
+        t = tri_pos[fi]
+        v0, v1, v2 = t[1] - t[0], t[2] - t[0], np.array(loc) - t[0]
+        d00, d01, d11 = v0 @ v0, v0 @ v1, v1 @ v1
+        d20, d21 = v2 @ v0, v2 @ v1
+        den = d00 * d11 - d01 * d01
+        if den <= 1e-20:
+            out_uv[i] = tri_uv[fi][0]
+        else:
+            bv = (d11 * d20 - d01 * d21) / den
+            bw = (d00 * d21 - d01 * d20) / den
+            out_uv[i] = tri_uv[fi][0] * (1 - bv - bw) + tri_uv[fi][1] * bv + tri_uv[fi][2] * bw
+        good[i] = True
+    col = np.zeros((R, R, 3), dtype=np.float32)
+    mask = np.zeros((R, R), dtype=bool)
+    ii = idx[good]
+    col[ii[:, 1], ii[:, 0]] = _sample(tex, out_uv[good])
+    mask[ii[:, 1], ii[:, 0]] = True
+    cover = mask.mean()
+    col = _dilate(col, mask, 8)
+    bm_hi.free()
+    bm_lo.free()
+    img = bpy.data.images.new("Body_Albedo", R, R, alpha=False)
+    img.pixels.foreach_set(np.concatenate([col, np.ones((R, R, 1), dtype=np.float32)], axis=2).ravel())
+    img.pack()
+    mat = bpy.data.materials.new("Body_Mat")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    bsdf.inputs["Roughness"].default_value = 0.8
+    tn = nt.nodes.new("ShaderNodeTexImage")
+    tn.image = img
+    nt.links.new(tn.outputs["Color"], bsdf.inputs["Base Color"])
+    me.materials.clear()
+    me.materials.append(mat)
+    for p in me.polygons:
+        p.use_smooth = True
+    bpy.data.objects.remove(hi, do_unlink=True)
+    lo.name = "Body"
+    after = sum(len(p.vertices) - 2 for p in me.polygons)
+    print("REBUILD voxel %d -> %d tam giác, ảnh %d phủ %.0f%%" % (tris, after, R, cover * 100))
+    return lo
+
+
 # ---------------------------------------------------------------- dò khớp (toạ độ Unity: x phải, y lên, z trước)
 
 def kmeans2(v, iters=20):
@@ -397,6 +578,8 @@ def detect(ob):
         upper = leg_slice(m, 0.7 * yb, 0.08 * yb)
         z_top = upper[2]
         y_top = min(body_center_at(z_top) - 0.15 * thick, yb + 0.45 * thick)   # chân ngắn: khớp vai / hông không cao quá bụng nhiều
+        if yb < 0.2 * H:
+            y_top = min(y_top, yb + 0.12 * H)   # chân rất ngắn: khớp giữa vùng mờ trọng số, vung chân không trượt ngang kéo da
         x_top = upper[0] * 0.95
         J[nm] = np.array([x_top, y_top, z_top])
         foot = leg_slice(m, 0.12 * yb, 0.08 * yb)
@@ -423,7 +606,12 @@ def detect(ob):
     back_top = top_mid
     front_half = U[:, 2] > wz
     head_top = U[front_half, 1].max()
-    hm = front_half & (U[:, 1] > back_top + 0.15 * (head_top - back_top)) & (U[:, 2] > sh_z - 0.1 * L)
+    # cằm: điểm thấp nhất của phần nhô trước nhất (mặt). Mèo con đầu to, cằm thấp hơn lưng, nên ngưỡng không được cao hơn cằm
+    zf = U[front_half, 2].max()
+    nose = front_half & (U[:, 2] > zf - 0.35 * (zf - sh_z)) & (U[:, 1] > yb)
+    chin_y = U[nose, 1].min() if np.count_nonzero(nose) > 10 else head_top
+    thr = min(back_top + 0.15 * (head_top - back_top), chin_y)
+    hm = front_half & (U[:, 1] > thr) & (U[:, 2] > sh_z - 0.1 * L)
     if np.count_nonzero(hm) < 30:
         warn("không tách được đầu, dùng phía trước ngực")
         hm = front_half & (U[:, 2] > sh_z)
@@ -433,7 +621,7 @@ def detect(ob):
     hz = np.percentile(U[core, 2], [5, 98])
     r = max(0.5 * hx + 0.5 * 0.5 * (hz[1] - hz[0]), 0.05 * H)
     hc = np.array([0.0, 0.5 * (hy[0] + hy[1]), 0.5 * (hz[0] + hz[1])])
-    J["head"] = hc - np.array([0, 0.15 * r, 0.2 * r])
+    J["head"] = hc - np.array([0, 0.4 * r, 0.55 * r])   # khớp đầu ở gáy (sau, dưới tâm sọ): ngoái đầu không quét má vào vai
     J["neck"] = J["chest"] + 0.45 * (J["head"] - J["chest"])
     J["jaw"] = hc + np.array([0, -0.35 * r, 0.25 * r])
     mouth_band = hm & (np.abs(U[:, 1] - (hc[1] - 0.3 * r)) < 0.15 * r) & (np.abs(U[:, 0]) < 0.3 * r)
@@ -469,23 +657,41 @@ def detect(ob):
     back = bodym & np.isfinite(d0) & (U[:, 2] < hip_z)
     if np.any(back):
         tip = int(np.nonzero(back)[0][np.argmax(d0[back])])
+        if os.environ.get("RIG_DEBUG"):
+            print("TAILDBG tip", U[tip], "d0", d0[tip])
         d1 = geodesic(ob, bodym, [tip])
-        step = 0.02 * H
+        me = ob.data
+        ed = np.empty(len(me.edges) * 2, dtype=np.int64)
+        me.edges.foreach_get("vertices", ed)
+        ed = ed.reshape(-1, 2)
+        elen = float(np.median(np.linalg.norm(U[ed[:, 0]] - U[ed[:, 1]], axis=1)))
+        step = max(0.02 * H, 1.6 * elen)   # lưới thưa (retopo) cần lát dày hơn cạnh
         cents, rads = [], []
+        fin = np.sort(d1[bodym & np.isfinite(d1)])
+        base = float(fin[min(3, len(fin) - 1)])
         k = 0
         while k < 200:
-            s_ = bodym & (d1 >= k * step) & (d1 < (k + 1) * step)
+            lo = -1.0 if k == 0 else base + k * step   # lát đầu gom cả đỉnh chóp (chóp hay là 1 đỉnh nối cạnh dài)
+            s_ = bodym & (d1 >= lo) & (d1 < base + (k + 1) * step)
+            if os.environ.get("RIG_DEBUG") and k < 3:
+                print("TAILDBG slice", k, np.count_nonzero(s_), "d1 sorted", np.sort(d1[np.isfinite(d1)])[:6])
             if np.count_nonzero(s_) < 3:
                 break
             c = U[s_].mean(axis=0)
             rr = float(np.linalg.norm(U[s_] - c, axis=1).mean())
-            if k >= 4:
-                ref = float(np.median(rads[:5]))
-                if rr > 2.2 * ref or c[2] > hip_z - 0.3 * rump:
+            # chóp đuôi hay thuôn / loe (lửa, vây) nên so với vài lát vừa đi, không so với chóp
+            if k >= 3:
+                ref = max(rads[-3:])
+                if rr > 1.9 * ref or c[2] > hip_z - 0.3 * rump:
                     break
             cents.append(c)
             rads.append(rr)
             k += 1
+        if os.environ.get("RIG_DEBUG"):
+            print("TAILDBG step %.4f hip_z %.3f rump %.3f" % (step, hip_z, rump))
+            for c_, r_ in zip(cents, rads):
+                print("TAILDBG c %.3f %.3f %.3f r %.4f" % (c_[0], c_[1], c_[2], r_))
+            print("TAILDBG stop k=%d" % k)
         if len(cents) >= 6:
             cents = cents[::-1]   # từ gốc tới chóp
             tail = [cents[int(round(i * (len(cents) - 1) / 6.0))] for i in range(7)]
@@ -590,8 +796,13 @@ def dist_to(U, sel, other):
 def head_region(U, J, info, leg_any):
     """Vùng đầu cho trọng số: khối đầu đã dò + cả cằm, má quanh tâm đầu (mèo con đầu to, cằm thấp hơn lưng)."""
     r = info["head_r"]
-    hc = J["head"] + np.array([0, 0.15 * r, 0.2 * r])
-    ball = (np.linalg.norm(U - hc, axis=1) < 1.0 * r) & (U[:, 2] > J["neck"][2]) & ~leg_any
+    hc = J["head"] + np.array([0, 0.4 * r, 0.55 * r])
+    # cả khối đầu: mặt, má, cằm nằm ở bề mặt cách tâm ~r, nên bán kính phải rộng hơn r; chặn dưới ở đáy cằm, chặn sau ở gáy
+    ball = (np.linalg.norm(U - hc, axis=1) < 1.45 * r) & (U[:, 2] > hc[2] - 0.95 * r) & (U[:, 1] > hc[1] - 0.9 * r) & ~leg_any
+    if os.environ.get("RIG_DEBUG"):
+        print("HEADDBG hc", np.round(hc, 3), "r", round(r, 3), "neck", np.round(J["neck"], 3), "chest", np.round(J["chest"], 3),
+              "head", np.round(J["head"], 3), "min", np.round(U.min(0), 3), "max", np.round(U.max(0), 3),
+              "n_info", int(info["head"].sum()), "n_ball", int(ball.sum()))
     return info["head"] | ball
 
 
@@ -664,6 +875,54 @@ def skin(ob, rig, J, info):
         Wt[np.nonzero(bad)[0], nearest] = 1
         s = Wt.sum(axis=1)
     Wt /= s[:, None]
+    # chuyển đầu ↔ cổ mượt: trọng số cả khối đầu (đầu + hàm + tai) đi từ 0 ở ngoài viền 0,3 r tới 1 ở trong viền 0,5 r.
+    # Đầu to cổ ngắn (mèo con): chuyển gắt thì ngoái đầu má gập, xệ xuống ngực
+    r = info["head_r"]
+    sd = dist_to(U, hm, ~hm) - dist_to(U, ~hm, hm)
+    t = np.clip((sd + 0.3 * r) / (0.8 * r), 0, 1)
+    hw = t * t * (3 - 2 * t)
+    hw[leg_any] = np.minimum(hw[leg_any], 0)
+    hi_ = [idx[nm] for nm in ("head", "jaw", "ear_l", "ear_r") if nm in idx]
+    lo_ = [j for j in range(len(names)) if j not in hi_]
+    zone = (sd > -0.3 * r) & ~leg_any
+    hs = Wt[:, hi_].sum(axis=1)
+    ls = Wt[:, lo_].sum(axis=1)
+    for v in np.nonzero(zone)[0]:
+        if hs[v] > 1e-6:
+            Wt[v, hi_] *= hw[v] / hs[v]
+        else:
+            Wt[v, hi_] = 0
+            Wt[v, idx["head"]] = hw[v]
+        if ls[v] > 1e-6:
+            Wt[v, lo_] *= (1 - hw[v]) / ls[v]
+        else:
+            Wt[v, lo_] = 0
+            Wt[v, idx["neck"]] = 1 - hw[v]
+    # chân chỉ ăn phần dưới bụng, mờ dần lên thân: chân ngắn (mèo con) mà chân ăn cả sườn thì vung chân kéo gập ngực / hông
+    yb = info["belly"]
+    t = np.clip((U[:, 1] - (yb + 0.03 * H)) / (0.17 * H), 0, 1)
+    keep = 1 - t * t * (3 - 2 * t)
+    # ... và trên bụng chỉ ăn quanh cột chân, không ăn sườn giữa hai chân (hai chân vung ngược chiều kéo căng sườn)
+    keeps = {}
+    for key, m in info["legs"].items():
+        if not np.any(m):
+            continue
+        c = U[m][:, [0, 2]].mean(axis=0)
+        R = max(np.percentile(np.linalg.norm(U[m][:, [0, 2]] - c, axis=1), 90), 0.02 * H)
+        h = np.linalg.norm(U[:, [0, 2]] - c, axis=1)
+        th = np.clip((h - R) / (0.8 * R), 0, 1)
+        kh = np.where(U[:, 1] > yb, 1 - th * th * (3 - 2 * th), 1.0)
+        keeps[key] = keep * kh
+    tz = [(nm, J[nm][2]) for nm in ("chest", "waist", "body") if nm in idx]
+    near = np.array([idx[min(tz, key=lambda q: abs(z - q[1]))[0]] for z in U[:, 2]])
+    for nm in names:
+        if not nm.startswith("leg_"):
+            continue
+        j = idx[nm]
+        kk = keeps.get(nm[4:6], keep)
+        cut = Wt[:, j] * (1 - kk)
+        Wt[:, j] -= cut
+        np.add.at(Wt, (np.arange(n), near), cut)
     groups = {nm: ob.vertex_groups.new(name=nm) for nm in names}
     for j, nm in enumerate(names):
         col = Wt[:, j]
@@ -866,6 +1125,8 @@ def main():
     ob = load(o)
     f = face_head(o, ob)
     normalize(o, ob)
+    if o["voxel"] > 0:
+        ob = rebuild(o, ob)
     tris = decimate(o, ob)
     J, info = detect(ob)
     rig = build_armature(J, info["H"])
