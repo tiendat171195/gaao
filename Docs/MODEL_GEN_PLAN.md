@@ -29,8 +29,8 @@ Nguồn: `Docs/GDD.md` (G15, G21b), `Docs/SPECIES_SPEC.md` mục 13, `Docs/GARDE
   Mon_Golem, Mon_KingSlime, Mon_MushroomKing, Mon_StoneGolem.
 - **Bộ nạp mới:** quái `Resources/Battle/Monsters/Mon_<Loại>` (`MonsterModelCatalog` + `MonsterView`: xoay mặt về +X, co về bề cao bản code,
   quái thường tô màu vùng, trùm giữ màu); ổ rơm `Prop_EggNest` (ô đồ vật mới, `EggView`); cây `Arena_DarkTree` (`ArenaBuilder`, rừng nấm, tô tối).
-  Cử động từng phần: `Tools/Blender/monster_parts.py` thêm xương Wing0/1 (dơi), Arm0/1 (Golem, StoneGolem, tay tách khỏi hông), Cap (2 nấm);
-  `MonsterView` vỗ cánh, giơ tay ra trước rồi đập + vung tay khi đi, mũ phồng dẹt + lắc trễ nhịp. Slime / KingSlime nhún co giãn cả thân. Số tam giác giữ nguyên.
+  Cử động từng phần: `Tools/Blender/monster_parts.py` thêm xương Wing0/1 (dơi), Arm0/1 (Golem, StoneGolem: tay tách khỏi hông, khe tách vá kín, mảnh lưới lẻ ở nách đã xóa), Cap (2 nấm);
+  `MonsterView` vỗ cánh, giơ tay ra trước (tối đa 120°) rồi đập + vung tay khi đi, mũ phồng dẹt + lắc trễ nhịp. Slime / KingSlime nhún co giãn cả thân. Số tam giác giữ nguyên.
 - **Còn thiếu:** Tree_Birch (ô vườn dùng tạm Tree_Oak). Vườn rau để sau Phase 1.
 
 ## Thay đổi so với bản plan trước (cho người viết bộ nạp)

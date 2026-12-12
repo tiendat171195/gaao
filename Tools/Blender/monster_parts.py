@@ -52,6 +52,31 @@ def load(path):
     return ob
 
 
+def close_holes(ob):
+    """Lưới Hunyuan hay có vài mảnh tam giác lẻ cắm lệch (cạnh dính 1 hoặc 3–4 mặt), thường giấu trong nách: khi tay xoay chúng lòi ra thành mảng đen.
+    Xóa mảnh lẻ (mặt có từ 2 cạnh không đúng 2 mặt), rồi vá lỗ khép kín còn lại."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    gone = 0
+    for _ in range(4):
+        bad = [f for f in bm.faces if sum(1 for e in f.edges if len(e.link_faces) != 2) >= 2]
+        if not bad:
+            break
+        gone += len(bad)
+        bmesh.ops.delete(bm, geom=bad, context='FACES_ONLY')
+        loose = [v for v in bm.verts if not v.link_faces]
+        if loose:
+            bmesh.ops.delete(bm, geom=loose, context='VERTS')
+    b = [e for e in bm.edges if len(e.link_faces) == 1]
+    filled = len(bmesh.ops.holes_fill(bm, edges=b, sides=0)["faces"]) if b else 0
+    left = sum(1 for e in bm.edges if len(e.link_faces) != 2)
+    bm.to_mesh(ob.data)
+    ob.data.update()
+    bm.free()
+    print("HOLES: xóa %d mảnh lẻ, vá %d mặt, còn %d cạnh không kín" % (gone, filled, left))
+
+
 def verts(ob):
     n = len(ob.data.vertices)
     co = np.empty(n * 3)
@@ -124,30 +149,51 @@ KINDS = {"bat": parts_bat, "golem": parts_golem, "mushroom": parts_mushroom}
 
 def detach(ob, parts, below):
     """Tay buông sát hông thường dính liền thân ở bàn tay / cẳng tay: xoay tay sẽ kéo giãn mặt nối thành vệt dài.
-    Tách cạnh giữa mặt thuộc tay và mặt thuộc thân ở dưới vai (z < `below`), rồi gán dứt khoát dưới vai: tay 1, thân 0. Vai giữ trọng số mượt."""
+    Dưới vai (z < `below`): chia mặt cho tay hay thân bằng loang theo bề mặt từ chỗ chắc chắn (giữa thân, ngoài cánh tay), tách cạnh giữa 2 bên,
+    vá kín miệng hở mỗi bên (quạt tam giác quanh 1 đỉnh giữa) để giơ tay không lộ lỗ, rồi gán dứt khoát: tay 1, thân 0. Vai giữ trọng số mượt."""
     import bmesh
+    import heapq
     bm = bmesh.new()
     bm.from_mesh(ob.data)
     bm.verts.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
     W = {name: w for name, (w, _, _) in parts.items()}
-    own = {}
+    P = verts(ob)
+    half = np.abs(P[:, 0]).max()
+    # 1) chủ của mặt: trên vai theo trọng số mượt; dưới vai chỉ gieo chỗ chắc chắn rồi loang (Dijkstra theo khoảng cách tâm mặt)
+    own, dist, heap = {}, {}, []
     for f in bm.faces:
-        best, bw = None, 0.5
-        for name, w in W.items():
-            m = float(np.mean([w[v.index] for v in f.verts]))
-            if m > bw:
-                best, bw = name, m
-        own[f.index] = best
-    cut = [e for e in bm.edges if len(e.link_faces) == 2 and own[e.link_faces[0].index] != own[e.link_faces[1].index]
-           and max(v.co.z for v in e.verts) < below]
-    n_before = len(bm.verts)
-    face_owner = {f: own[f.index] for f in bm.faces}
-    bmesh.ops.split_edges(bm, edges=cut)
-    bm.verts.index_update()
-    bm.verts.ensure_lookup_table()
-    bm.to_mesh(ob.data)
-    ob.data.update()
-    # mảnh lẻ (vảy đá ở hông lọt vào vùng ngang của tay) không nối với khối tay chính: trả về thân, khỏi bay theo tay
+        c = f.calc_center_median()
+        means = {name: float(np.mean([w[v.index] for v in f.verts])) for name, w in W.items()}
+        best = max(means, key=means.get)
+        seed = None
+        if c.z >= below:
+            seed = best if means[best] > 0.5 else "body"
+        elif means[best] > 0.95:
+            seed = best
+        elif max(means.values()) < 0.02 and abs(c.x) < 0.30 * half:
+            seed = "body"
+        if seed is not None:
+            own[f.index] = seed
+            dist[f.index] = 0.0
+            heapq.heappush(heap, (0.0, f.index))
+    while heap:
+        d, fi = heapq.heappop(heap)
+        if d > dist.get(fi, 1e18):
+            continue
+        f = bm.faces[fi]
+        c = f.calc_center_median()
+        for e in f.edges:
+            for g in e.link_faces:
+                if g.index == fi or g.calc_center_median().z >= below and g.index in own and dist[g.index] == 0.0:
+                    continue
+                nd = d + (g.calc_center_median() - c).length
+                if nd < dist.get(g.index, 1e18):
+                    dist[g.index] = nd
+                    own[g.index] = own[fi]
+                    heapq.heappush(heap, (nd, g.index))
+    face_owner = {f: (own.get(f.index) if own.get(f.index) != "body" else None) for f in bm.faces}
+    # 2) mảnh lẻ của tay không nối khối tay chính: trả về thân
     for name in W:
         fs = [f for f in bm.faces if face_owner.get(f) == name]
         seen, comps = set(), []
@@ -169,8 +215,58 @@ def detach(ob, parts, below):
         for comp in comps[1:]:
             for f in comp:
                 face_owner[f] = None
-        print("DETACH %s: giữ khối %d mặt, trả %d mảnh lẻ về thân" % (name, len(comps[0]) if comps else 0, len(comps) - 1))
-    # trọng số mới: dưới vai theo chủ của mặt dính đỉnh, trên vai giữ công thức mượt (đỉnh cũ giữ chỉ số, đỉnh mới tách ra lấy giá trị đỉnh gốc theo vị trí)
+        print("DETACH %s: khối %d mặt, %d mảnh lẻ về thân" % (name, len(comps[0]) if comps else 0, len(comps) - 1))
+    # 3) tách cạnh giữa tay và thân dưới vai
+    cut = [e for e in bm.edges if len(e.link_faces) == 2 and face_owner[e.link_faces[0]] != face_owner[e.link_faces[1]]
+           and max(v.co.z for v in e.verts) < below]
+    n_before = len(bm.verts)
+    bmesh.ops.split_edges(bm, edges=cut)
+    # 4) vá miệng hở: mỗi khe (cạnh biên phía tay + phía thân, nối nhau ở 2 đầu khe) thành quạt tam giác quanh MỘT đỉnh giữa dùng chung,
+    #    đỉnh giữa nặng nửa tay nửa thân: giơ tay thì miệng vá căng như mái lều nhưng luôn kín (không lộ lòng trong đen)
+    uv = bm.loops.layers.uv.active
+    left = {e for e in bm.edges if len(e.link_faces) == 1 and max(v.co.z for v in e.verts) < below + 1e-4}
+    fan_faces, centers = [], {}
+    while left:
+        e0 = left.pop()
+        chain, stack = [e0], [e0]
+        while stack:
+            e = stack.pop()
+            for v in e.verts:
+                for g in v.link_edges:
+                    if g in left:
+                        left.discard(g)
+                        chain.append(g)
+                        stack.append(g)
+        vs = {v for e in chain for v in e.verts}
+        if all(len({face_owner.get(f) for f in v.link_faces}) > 1 for v in vs):
+            continue   # khe chưa hở (mọi đỉnh vẫn dùng chung 2 bên): không có miệng để vá
+        cv = bm.verts.new(sum((v.co for v in vs), Vector()) / len(vs))
+        for e in chain:
+            f = e.link_faces[0]
+            a, b = e.verts
+            for lp in f.loops:   # mặt kề đi a→b thì quạt đi b→a
+                if lp.vert == a and lp.link_loop_next.vert == b:
+                    a, b = b, a
+                    break
+            try:
+                nf = bm.faces.new((a, b, cv))
+            except ValueError:
+                continue
+            nf.material_index = f.material_index
+            nf.smooth = f.smooth
+            if uv is not None:   # màu miệng vá lấy theo mặt kề để khỏi thành mảng lạ
+                luv = {lp.vert: lp[uv].uv.copy() for lp in f.loops}
+                m = sum(luv.values(), Vector((0.0, 0.0))) / len(luv)
+                for lp in nf.loops:
+                    lp[uv].uv = luv.get(lp.vert, m)
+            fan_faces.append(nf)
+            face_owner[nf] = face_owner.get(f)
+        centers[cv] = list(vs)
+    bm.verts.index_update()
+    bm.verts.ensure_lookup_table()
+    bm.to_mesh(ob.data)
+    ob.data.update()
+    # 5) trọng số mới: dưới vai theo chủ của mặt dính đỉnh, trên vai giữ công thức mượt
     P = verts(ob)
     owner_v = [set() for _ in range(len(P))]
     for f in bm.faces:
@@ -180,13 +276,16 @@ def detach(ob, parts, below):
     out = {}
     for name, (w, head, tail) in parts.items():
         nw = np.zeros(len(P))
-        nw[:min(n_before, len(w))] = w[:min(n_before, len(P))]
+        k = min(n_before, len(w))
+        nw[:k] = w[:k]
         for i in range(len(P)):
             if P[i, 2] < below:
                 nw[i] = 1.0 if owner_v[i] == {name} else (0.0 if name not in owner_v[i] else nw[i])
+        for cv, members in centers.items():   # đỉnh giữa miệng vá: trung bình 2 mép (≈ nửa tay nửa thân)
+            nw[cv.index] = float(np.mean([nw[v.index] for v in members]))
         out[name] = (nw, head, tail)
     bm.free()
-    print("DETACH: tách %d cạnh, thêm %d đỉnh" % (len(cut), len(P) - n_before))
+    print("DETACH: tách %d cạnh, vá %d miệng (%d tam giác), %d đỉnh mới" % (len(cut), len(centers), len(fan_faces), len(P) - n_before))
     return out
 
 
@@ -341,6 +440,7 @@ def main():
     src, out, kind = ARGS[0], ARGS[1], ARGS[2]
     prefix = ARGS[3] if len(ARGS) > 3 else None
     ob = load(src)
+    close_holes(ob)
     parts = KINDS[kind](verts(ob))
     if kind == "golem":
         P = verts(ob)

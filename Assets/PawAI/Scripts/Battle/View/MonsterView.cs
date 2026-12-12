@@ -424,8 +424,8 @@ namespace PawAI.Battle.View
                     if (_armParts != null)   // tay model: giơ ra trước lên đầu (quanh trục ngang thân) rồi đập xuống, đi thì vung tay so le
                     {
                         float sw = Mathf.Sin(_t * 5f) * (speed > 0.1f ? 22f : 5f);
-                        TurnPart(_armParts[0], Quaternion.Euler(0f, 0f, 140f * raise + sw));
-                        TurnPart(_armParts[1], Quaternion.Euler(0f, 0f, 140f * raise - sw));
+                        TurnPart(_armParts[0], Quaternion.Euler(0f, 0f, 120f * raise + sw));
+                        TurnPart(_armParts[1], Quaternion.Euler(0f, 0f, 120f * raise - sw));
                     }
                     pos.y = Mathf.Abs(Mathf.Sin(_t * 5f)) * (speed > 0.1f ? 0.05f : 0f);
                     if (windup) _body.localRotation *= Quaternion.Euler(0f, 0f, 8f * w01);
