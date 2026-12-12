@@ -21,7 +21,7 @@ namespace PawAI.Tests
             Assert.IsFalse(Features.Shop, "quầy hàng + phụ kiện");
             Assert.IsFalse(Features.SeedShop, "mua hạt ở vườn rau (Dat 11/12: ẩn luôn)");
             Assert.IsFalse(Features.Book, "sổ tay đầy đủ (giữ Tình thân + Nhật ký)");
-            Assert.IsFalse(Features.Tips, "mẹo lẻ");
+            Assert.IsFalse(Features.Quests, "nhiệm vụ ngày (Dat 12/12: tạm ẩn)");
             Assert.IsTrue(Features.IsPhase1);
             Assert.AreEqual(0, Features.DeferredOn);
         }

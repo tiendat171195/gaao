@@ -20,7 +20,7 @@ namespace PawAI.App
     ///  * tiến hóa: giai đoạn, dạng đang nghiêng, CareScore, điểm tập, chỉ số, lực chiến; thêm tuổi / điểm tập / chiêu
     ///  * kinh tế: số Coin, lượt quảng cáo còn lại; +/- 100 Coin, trả lại lượt quảng cáo, mở quầy hàng, giả lập hết quảng cáo
     ///  * phụ kiện / trang trí: đang đeo gì, có mấy món; nút có hết đồ (không trừ Coin)
-    ///  * thú mới DNA ngẫu nhiên, đổi model Gen 1 / thú tạm, LOD0 / LOD1, shader riêng / URP Lit
+    ///  * thú mới DNA ngẫu nhiên, đổi model / thú tạm
     /// Mở / đóng: nút "DEV" góc trên trái, hoặc phím F1. Phím tắt: 1 / 2 / 3 tua +1 / +6 / +24 giờ, N in nhu cầu.
     /// Chỉ GỌI service (logic nằm ở PetService / DebugTimeProvider), không tự sửa luật game.
     /// </summary>
@@ -522,30 +522,16 @@ namespace PawAI.App
             PetController pc = SceneFlow.Garden != null ? SceneFlow.Garden.Pet : null;
             var pets = S.Get<PetService>();
             GUILayout.Space(4f);
-            string kind = pc == null ? "—" : pc.Avatar is Gen1PetAvatar g
-                ? $"Gen 1 · {(Gen1PetAvatar.LowDetail ? "LOD1" : "LOD0")} · {g.BodyVertexCount} đỉnh · " +
-                  (Gen1PetAvatar.SimpleShaders ? "URP Lit" : "shader riêng")
+            string kind = pc == null ? "—"
                 : pc.Avatar is SpeciesAvatar sp && sp.Blueprint != null
                     ? $"loài · {sp.Blueprint.Name} · {sp.Blueprint.Bones.Count} xương · {sp.Blueprint.Parts.Count} bộ phận"
                     : "thú tạm (khối)";
             GUILayout.Label($"Hình: {kind} · {_fps:0} fps", _small);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Thú mới", _button)) pets.CreateNewPet("Bé " + UnityEngine.Random.Range(1, 99));
-            if (GUILayout.Button(PetController.UsePlaceholder ? "Dùng Gen 1" : "Dùng thú tạm", _button))
+            if (GUILayout.Button(PetController.UsePlaceholder ? "Dùng model" : "Dùng thú tạm", _button))
             {
                 PetController.UsePlaceholder = !PetController.UsePlaceholder;
-                Rebuild(pc, pets);
-            }
-            GUILayout.EndHorizontal();
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button(Gen1PetAvatar.LowDetail ? "Đổi LOD0" : "Đổi LOD1", _button))
-            {
-                Gen1PetAvatar.LowDetail = !Gen1PetAvatar.LowDetail;
-                Rebuild(pc, pets);
-            }
-            if (GUILayout.Button(Gen1PetAvatar.SimpleShaders ? "Shader riêng" : "URP Lit", _button))
-            {
-                Gen1PetAvatar.SimpleShaders = !Gen1PetAvatar.SimpleShaders;
                 Rebuild(pc, pets);
             }
             GUILayout.EndHorizontal();
@@ -606,11 +592,6 @@ namespace PawAI.App
             }
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button(PetAvatarFactory.CatFromBlueprint ? "Mèo: model Gen 1" : "Mèo: dựng bản vẽ", _button))
-            {
-                PetAvatarFactory.CatFromBlueprint = !PetAvatarFactory.CatFromBlueprint;
-                Rebuild(pc, pets);
-            }
             if (GUILayout.Button(SpeciesAvatar.UseExternalModels ? "Tắt model ngoài" : "Bật model ngoài", _button))
             {
                 SpeciesAvatar.UseExternalModels = !SpeciesAvatar.UseExternalModels;

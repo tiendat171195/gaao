@@ -494,7 +494,7 @@ namespace PawAI.Pet
         public Action Wake { get; set; }
 
         /// <summary>Đợi nạp model tối đa bấy nhiêu giây.</summary>
-        public double LoadWaitSeconds { get; set; } = 90.0;
+        public double LoadWaitSeconds { get; set; } = 130.0;   // dài hơn hạn nạp của LLMUnity (120 giây), máy chậm vẫn kịp
 
         /// <summary>Mỗi lần nhờ chỉ viết tối đa bấy nhiêu lượt câu nói (mỗi lượt ThoughtsPerCall câu): điện thoại đỡ nóng, đỡ tốn pin.</summary>
         public int MaxThoughtBatches { get; set; } = 2;

@@ -620,7 +620,8 @@ namespace PawAI.Battle.View
             if (_session.Sim.Hunter.MaxCombo >= 5) lines.Add("Chuỗi dài nhất: " + _session.Sim.Hunter.MaxCombo + " nhát");
             if (_session.Plan.Goal == HuntGoal.Collect) lines.Add("Hái " + _session.Sim.Collected + "/" + _session.Plan.GoalCount + " quả sáng");
             if (_session.Plan.Goal == HuntGoal.Protect) lines.Add("Tổ chim còn " + Mathf.RoundToInt(_session.Sim.WardHp01 * 100f) + "%");
-            lines.Add("Hạ " + _session.Sim.Kills + "/" + _session.Plan.TotalMonsters + " quái");
+            lines.Add(_session.Plan.Goal == HuntGoal.Collect ? "Hạ " + _session.Sim.Kills + " quái"   // màn hái quả: quái ra liên tục
+                                                             : "Hạ " + _session.Sim.Kills + "/" + _session.Plan.TotalMonsters + " quái");
             var buttons = new List<KeyValuePair<string, Action>> { new KeyValuePair<string, Action>("Về vườn", Exit) };
             Action again = _opt.Again;
             if (again != null) buttons.Add(new KeyValuePair<string, Action>("Đánh lại", () =>

@@ -3,24 +3,14 @@ using UnityEngine;
 namespace PawAI.Pet.View
 {
     /// <summary>
-    /// Dựng hình thú cho 1 GameObject theo loài (Phase 19): mèo dùng model Gen 1 (nếu nạp được), các loài khác (và mèo khi thiếu kit Gen 1)
-    /// dựng từ bản vẽ kỹ thuật / model ngoài (<see cref="SpeciesAvatar"/>); hỏng hết thì dùng thú tạm bằng khối.
+    /// Dựng hình thú cho 1 GameObject theo loài: model ngoài trong Resources/Pets/Species (mèo: bộ Hunyuan theo tiến hóa, 12/2026),
+    /// thiếu model thì dựng bằng khối từ bản vẽ (<see cref="SpeciesAvatar"/>); hỏng hết thì dùng thú tạm bằng khối.
+    /// Bộ model mèo Gen 1 cũ đã bỏ khỏi game (12/2026, còn trong lịch sử git).
     /// </summary>
     public static class PetAvatarFactory
     {
-        /// <summary>DEV: mèo cũng dựng từ bản vẽ (so sánh với model Gen 1).</summary>
-        public static bool CatFromBlueprint { get; set; }
-
         public static IPetAvatar Create(GameObject host, PetDna dna, bool forcePlaceholder = false)
         {
-            bool cat = dna == null || dna.Species == (int)Species.Cat;
-            if (!forcePlaceholder && cat && !CatFromBlueprint && Gen1PetAvatar.KitAvailable)
-            {
-                var gen1 = host.AddComponent<Gen1PetAvatar>();
-                gen1.Build(dna);
-                if (gen1.IsBuilt) return gen1;
-                Object.Destroy(gen1);
-            }
             if (!forcePlaceholder)
             {
                 var species = host.AddComponent<SpeciesAvatar>();

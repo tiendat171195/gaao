@@ -49,7 +49,11 @@ namespace PawAI.Tests
         }
 
         [TearDown]
-        public void TearDown() => _daily.Dispose();
+        public void TearDown()
+        {
+            _daily.Dispose();
+            Features.Reset();
+        }
 
         private DailyService NewService() => new DailyService(_pets, _time, _bus, _wallet, _layout, toLocal: utc => utc);
 
@@ -201,6 +205,7 @@ namespace PawAI.Tests
         [Test]
         public void Claim_OnlyDone_Once_BonusWhenAllDone_MailboxFlag()
         {
+            Features.Quests = true;   // nhiệm vụ ngày (Phase 1 ẩn: Phase1_QuestsHidden_FlagOnlyForGift)
             _daily.ClaimGift();
             SetQuests((QuestKind.Feed, 1), (QuestKind.Bathe, 1), (QuestKind.Workout, 1));
             Assert.IsFalse(_daily.HasSomethingToClaim);
@@ -220,6 +225,17 @@ namespace PawAI.Tests
             _daily.Claim(1);
             _daily.Claim(2);
             Assert.IsFalse(_daily.HasSomethingToClaim);
+        }
+
+        [Test]
+        public void Phase1_QuestsHidden_FlagOnlyForGift()
+        {
+            Features.Reset();   // Dat 12/12: "Nhiệm vụ ngày tạm ẩn đi"
+            Assert.IsTrue(_daily.HasSomethingToClaim, "quà mở game vẫn có");
+            _daily.ClaimGift();
+            SetQuests((QuestKind.Feed, 1), (QuestKind.Bathe, 1), (QuestKind.Workout, 1));
+            _bus.Publish(new CareDone(CareKind.Feed, CareResult.Ok, null));
+            Assert.IsFalse(_daily.HasSomethingToClaim, "nhiệm vụ ẩn: không dựng cờ hòm thư");
         }
 
         [Test]

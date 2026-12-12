@@ -284,7 +284,9 @@ namespace PawAI.App
 
         private void Load()
         {
-            if (_llm == null || !_hasModel || !RamOk || !_settings.MindOn) return;
+            if (_llm == null) return;
+            Refresh();   // file model có thể đã bị xóa (dọn máy): biết ngay để tự tải lại, không chờ hỏng mỗi 10 phút
+            if (!_hasModel || !RamOk || !_settings.MindOn) return;
             _idle = 0f;
             _llm.Load(ModelPath, MindPrompts.System);
         }
@@ -321,7 +323,7 @@ namespace PawAI.App
             Link.Enabled = _settings.MindOn;
             Link.Tick(dt);
             _idle = Working ? 0f : _idle + dt;
-            if (_idle >= IdleUnloadSeconds && (_llm.State == LocalLlmState.Ready || _llm.State == LocalLlmState.Loading))
+            if (_idle >= IdleUnloadSeconds && _llm.State == LocalLlmState.Ready)   // đang nạp thì để nạp xong (máy chậm nạp tới ~2 phút)
             {
                 _llm.Unload();
                 Debug.Log("[PawAI] Bộ não AI nghỉ lâu: giải phóng model cho nhẹ máy");

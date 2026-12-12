@@ -40,6 +40,17 @@ namespace PawAI.Garden
         public float AdventureAfterSeconds = 390f;
         public float ArenaAfterSeconds = 480f;
 
+        /// <summary>
+        /// Bé ốm: bong bóng chỉ cách chữa hiện ngay lúc bé ốm (không chờ mẹo khác) và nhắc lại mỗi bấy nhiêu giây chơi tới khi bé bắt đầu
+        /// khỏi (Dat 12/12: mẹo dạng bong bóng, cách chữa bệnh trước). Đang khỏi dần thì nhắc thưa hơn (SickRecoveringRepeatSeconds).
+        /// </summary>
+        public float SickRepeatSeconds = 150f;
+        public float SickRecoveringRepeatSeconds = 600f;
+
+        /// <summary>Bong bóng mẹo hiện bấy nhiêu giây (mẹo chữa bệnh dài hơn vì có nhiều bước).</summary>
+        public float TipSeconds = 7f;
+        public float SickTipSeconds = 12f;
+
         /// <summary>Vắng từ bấy nhiêu giờ trở lên thì vào game có dòng "trong lúc bạn vắng".</summary>
         public float WelcomeBackHours = 1f;
     }
@@ -62,7 +73,8 @@ namespace PawAI.Garden
         private readonly TipConfig _cfg;
         private readonly HashSet<TipId> _doneNow = new HashSet<TipId>();
         private readonly IDisposable _careSub, _cookSub, _wishSub;
-        private float _played, _sinceTip;
+        private float _played, _sinceTip, _sinceSick;
+        private bool _wasIll;
         private bool _shownAny;
         private TipId? _lastIntro;
 
@@ -135,8 +147,24 @@ namespace PawAI.Garden
         {
             _played += Math.Max(0f, seconds);
             _sinceTip += Math.Max(0f, seconds);
+            _sinceSick += Math.Max(0f, seconds);
             if (!_pets.HasPet) return null;   // đang chờ trứng nở: cảnh trứng đã tự giải thích
-            if (!Features.Tips) return null;   // Phase 1 gác mẹo lẻ (hướng dẫn 8 bước lúc đầu vẫn chạy)
+            // bé ốm: chỉ cách chữa ngay khi ốm (không chờ khoảng cách giữa 2 mẹo), nhắc lại tới khi bé bắt đầu khỏi
+            bool ill = _health.IsIll;
+            if (ill)
+            {
+                float every = _health.IsRecovering ? _cfg.SickRecoveringRepeatSeconds : _cfg.SickRepeatSeconds;
+                if (!_wasIll || _sinceSick >= every)
+                {
+                    _wasIll = true;
+                    _sinceSick = 0f;
+                    _sinceTip = 0f;
+                    _shownAny = true;
+                    _settings.MarkTipSeen(Key(TipId.Sick));
+                    return TipId.Sick;
+                }
+            }
+            _wasIll = ill;
             if (_shownAny && _sinceTip < _cfg.MinGapSeconds) return null;
             TipId? tip = Pick();
             if (tip == null) return null;
@@ -151,7 +179,6 @@ namespace PawAI.Garden
         {
             PetData pet = _pets.Current;
             PetNeeds n = pet.Needs;
-            if (_health.IsIll && !Seen(TipId.Sick)) return TipId.Sick;
             if (_played < _cfg.FirstTipAfterSeconds) return null;
             // chuỗi mở đầu: mẹo sau chỉ hiện khi đã làm theo mẹo trước (hoặc chờ quá lâu)
             if (!Seen(TipId.Move)) return TipId.Move;
@@ -186,6 +213,36 @@ namespace PawAI.Garden
 
         private static string Key(TipId id) => "tip." + id;
 
+        /// <summary>Bong bóng của mẹo này hiện bấy nhiêu giây.</summary>
+        public float Seconds(TipId id) => id == TipId.Sick ? _cfg.SickTipSeconds : _cfg.TipSeconds;
+
+        /// <summary>Lời mẹo lúc này: mẹo chữa bệnh ghi cả việc đã làm / còn thiếu của lượt chăm hiện tại.</summary>
+        public string TextNow(TipId id) => id == TipId.Sick ? SickText() : Text(id);
+
+        /// <summary>Cách chữa bé ốm: đủ cháo + đắp chăn + lau người trong 12 giờ là 1 lượt; lượt đầu làm bé bắt đầu khỏi.</summary>
+        public string SickText()
+        {
+            if (!_pets.HasPet || !_health.IsIll) return Text(TipId.Sick);
+            string pet = _pets.Current.Name;
+            int done = _health.CarefulMarksDone;
+            bool critical = _health.Stage == HealthStage.Critical;
+            if (_health.IsRecovering && done == 0)
+                return pet + " đang khỏi dần (" + (int)Math.Round(_health.RecoveryProgress01 * 100f) + "%). Mỗi nửa ngày nhớ chăm đủ 3 việc: " +
+                       "cho ăn (thành cháo), dắt vào ổ đắp chăn, chạm lau người, để bé khỏi hẳn.";
+            var left = new List<string>();
+            if (!_health.CarefulDone(CarefulCareKind.Porridge)) left.Add("kéo đồ ăn ở khay thả lên bé (bé ốm ăn cháo)");
+            if (!_health.CarefulDone(CarefulCareKind.Blanket)) left.Add("dắt bé vào ổ để đắp chăn");
+            if (!_health.CarefulDone(CarefulCareKind.Wipe)) left.Add("chạm hoặc xoa bé để lau người");
+            string head = done == 0
+                ? pet + (critical ? " ốm nặng rồi! " : " ốm rồi! ") + "Chữa bằng 3 việc: "
+                : "Chữa bệnh: xong " + done + "/3 việc. Còn: ";
+            string tail = done == 0
+                ? (_health.IsRecovering ? " Đủ 3 việc để bé khỏi tiếp." : " Đủ 3 việc là bé bắt đầu khỏi.") +
+                  (Features.Shop ? " Hoặc mua thuốc ở quầy hàng." : "")
+                : ".";
+            return head + string.Join(", ", left) + tail;
+        }
+
         public static string Text(TipId id)
         {
             switch (id)
@@ -206,13 +263,17 @@ namespace PawAI.Garden
                 case TipId.Training: return "Chạm hình nộm ở sân tập (phía sau) để học chiêu, đấu thử, hoặc mở Sổ chiêu xem cách ra từng chiêu + luyện vẽ.";
                 case TipId.Arena: return "Cổng đấu trường sau sân tập: đấu PvP 90 giây, thắng được Elo và Coin.";
                 case TipId.Dig: return "Ụ đất có dấu X lấp lánh là kho báu! Chạm vào để bé chạy tới đào. Mỗi ngày có kho báu mới.";
-                case TipId.Daily: return "Hòm thư cạnh " + (Features.Pvp ? "cổng đấu trường" : "sân tập") + " có quà mỗi ngày + 3 nhiệm vụ. Cờ đỏ dựng lên là có quà chờ nhận.";
+                case TipId.Daily: return "Hòm thư cạnh " + (Features.Pvp ? "cổng đấu trường" : "sân tập") + " có quà mỗi ngày" +
+                                         (Features.Quests ? " + 3 nhiệm vụ" : ", mở game liền nhiều ngày quà càng to") + ". Cờ đỏ dựng lên là có quà chờ nhận.";
                 case TipId.Adventure: return "Biển gỗ góc sau bên trái vườn dẫn ra ngoài: " + (Features.Walks ? "đi dạo thư giãn, hoặc " : "") +
                                               "Săn quái rừng (Thám hiểm) gom sao, nhận Coin. Bé lớn lên sẽ đi được xa hơn.";
-                case TipId.Book: return "Cuốn sổ trên gốc cây cạnh ổ ngủ là Sổ tay của bé: tình thân, " + (Features.Kitchen ? "món khoái" : "quả khoái") +
-                                         (Features.Tricks ? ", dạy bé làm trò" : "") + ", sổ kỷ niệm. Trái tim trên sổ đập rộn ràng là có điều mới.";
+                case TipId.Book:
+                    if (!Features.Book)   // Phase 1: sổ chỉ còn Tình thân + Nhật ký
+                        return "Cuốn sổ trên gốc cây cạnh ổ ngủ (hoặc chạm tên bé) là Nhật ký của bé: tình thân, và mỗi ngày bé tự viết vài dòng suy nghĩ. Trái tim trên sổ đập rộn ràng là có điều mới.";
+                    return "Cuốn sổ trên gốc cây cạnh ổ ngủ là Sổ tay của bé: tình thân, " + (Features.Kitchen ? "món khoái" : "quả khoái") +
+                           (Features.Tricks ? ", dạy bé làm trò" : "") + ", sổ kỷ niệm. Trái tim trên sổ đập rộn ràng là có điều mới.";
                 case TipId.Walk: return "Muốn chơi nhẹ nhàng? Chạm biển gỗ góc sau bên trái vườn ▸ Đi dạo cùng bé: nhìn bằng mắt bé đi khám phá, tìm điểm mốc, nhặt hoa, hạt giống, Coin, gặp bạn nhỏ — không có quái.";
-                case TipId.Wish: return "Bong bóng trên đầu bé là điều bé đang mong: ăn quả, chơi đồ chơi, được tắm, được vuốt ve... Làm đúng trước khi bong bóng tan thì bé vui hẳn + Coin. Chưa đoán ra thì xem Sổ tay ▸ Tình thân.";
+                case TipId.Wish: return "Bong bóng trên đầu bé là điều bé đang mong: ăn quả, chơi đồ chơi, được tắm, được vuốt ve... Làm đúng trước khi bong bóng tan thì bé vui hẳn + Coin. Chưa đoán ra thì xem " + (Features.Book ? "Sổ tay" : "Nhật ký của bé") + " ▸ Tình thân.";
                 case TipId.Kitchen: return "Giỏ quả có nồi nhỏ: chạm giỏ ▸ Nấu món, chọn 2 quả là ra 1 món (có 10 món). Món no + vui hơn quả, mỗi bé có 1 món khoái riêng.";
                 default: return "";
             }
@@ -235,7 +296,9 @@ namespace PawAI.Garden
                 return "Bạn vắng " + away + ". " + pet + " vẫn đang ngủ say trong ổ" +
                        (states.Count > 0 ? " (" + string.Join(", ", states) + ")" : "") + ". Chạm 2 lần vào bé để gọi bé dậy.";
             return states.Count == 0
-                ? "Bạn vắng " + away + ". " + pet + " vẫn ổn và rất nhớ bạn!"
+                ? "Bạn vắng " + away + ". " + pet + (_pets.Config.Needs.AwaySleeps && hoursAway >= 3
+                      ? " vẫn ổn, vừa ngủ một giấc dài nên khỏe khoắn lắm, và rất nhớ bạn!"   // lúc vắng bé ngủ phần lớn (Dat 12/12)
+                      : " vẫn ổn và rất nhớ bạn!")
                 : "Bạn vắng " + away + ". " + pet + " đang " + string.Join(", ", states) + ".";
         }
     }

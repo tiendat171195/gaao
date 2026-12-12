@@ -683,6 +683,27 @@
 - PvP đang ẩn ở Phase 1 nên mới nối PvE; PvP gọi cùng `MoveFx` khi mở lại. 4 loài kia (Hổ, Chim sẻ, Rắn, Rồng) đã có khiên riêng theo loài × hệ, còn 3 chiêu riêng thì chờ Dat duyệt bản mèo.
 - Chưa chạy thử trong Unity thật. Chỗ còn yếu (theo ảnh dựng): sóng xung kích tuyệt kỹ Thép hơi mờ trắng, Vuốt Bóng / Cửu Ảnh hơi nhạt, phần mở màn tuyệt kỹ chồng lên đòn vì trận không dừng lúc tung chiêu.
 
+### Soát gameplay Phase 1 (nhánh claude/phase1-audit-fixes, off claude/phase1-merged, Dec 12, 2026)
+- Đọc lại vòng chăm, tiến hóa, săn quái, não bé + nhật ký trước khi Dat chạy Unity. Sửa:
+  - Thú mới + trứng sau khi bé mất luôn là Mèo (`Features.AllSpecies` = false; trước đây ~86% nở loài khác, mượn model Mèo nhưng tên / chiêu loài khác).
+  - `GameBootstrap`: tạo `HealthService` + `EvolutionService` trước `LoadOrCreate`, nên khoảng tắt hẳn app cũng cộng giờ lớn / điểm chăm (trước đây chỉ tính lúc app mở hoặc chạy nền). `GardenDevPrefs.Load()` chuyển lên đầu.
+  - Lông Adult / Ultimate lấy màu DNA rồi mới ngả 30% / 40% về màu hệ (`ModelDress`), trước đây 88% màu dạng nên mọi bé cùng hệ trùng màu.
+  - `GrowthLook.StageHint`: chạm kén Child / Teen là đổi hình ngay (trước đây trễ vài giờ).
+  - Chip tên + thẻ lên Adult nói điều kiện Ultimate còn thiếu (`EvolutionRules.UltimateNeeds`), vì sổ tay ẩn.
+  - Baby đánh không màu hệ; chữ "nước tăng lực" (quầy ẩn), "thú không có thú", số quái ở màn hái quả, vài chữ hướng dẫn sai.
+  - Nhật ký: chờ AI viết lại trang (tối đa ~2,5 phút) rồi mới mở; app bị tắt giữa lúc AI viết thì lần sau thử lại (tối đa 2 lần / trang, `BrainData.ReflectTries`); không xin câu cho nấu món / làm trò / thắng / thua; chờ nạp model 130 giây, không giải phóng model đang nạp, kiểm tra lại file model mỗi lần nạp.
+  - Lưu sau lần chăm (tối đa 1 lần / 30 giây); thẻ Tình thân không còn dòng trống; tim gốc cây không báo kỷ niệm (thẻ ẩn).
+- Test: 794 test logic (thêm 4); compile check Editor / bản phát hành / Android + thông báo / NetStandard qua.
+- Còn chờ Dat quyết: xem báo cáo trong task "Soát lỗi và chỗ thiếu trong gameplay Phase 1".
+
+**Vòng 2 theo trả lời của Dat (12/12):**
+- Chỉ nở ra Mèo: đã khóa từ vòng 1 (`Features.AllSpecies` mặc định tắt).
+- Tắt app bé ngủ phần lớn (Dat: "đa số là ngủ để khi người dùng mở app lại thì bé khỏe khoắn"): lúc vắng (`PetService.TickAway`, cả lúc mở lại từ nền) nhu cầu hao ×0,5 (`Needs.AwayDecayFactor`), năng lượng hồi như đang ngủ (`Needs.AwaySleeps`), giờ bỏ bê đếm ×0,5 (`Health.AwayNeglectFactor`): ốm sau ~6,5 ngày vắng (trước ~3,5), nguy kịch / mất ~14 ngày. Thông báo đẩy dự đoán theo cùng luật. Câu chào khi quay lại: "vừa ngủ một giấc dài nên khỏe khoắn". Trạng thái ngủ / thức thật không đổi.
+- Mẹo bong bóng bật lại ở Phase 1 (bỏ cờ `Features.Tips`): chỉ bỏ mẹo của tính năng đang gác. Bé ốm: bong bóng chữa bệnh hiện ngay (không chờ), 12 giây, ghi việc còn thiếu (cháo / đắp chăn / lau người, "xong 1/3"), nhắc lại mỗi 150 giây tới khi bé bắt đầu khỏi, đang khỏi dần thì 10 phút. Mẹo sổ / hòm thư / mong muốn đổi lời cho Phase 1. Hướng dẫn đầy đủ: Hòm thư ▸ Xem lại hướng dẫn.
+- Nhiệm vụ ngày ẩn (`Features.Quests`, mặc định tắt): hòm thư bỏ dòng nhiệm vụ, không báo xong, cờ hòm thư chỉ dựng cho quà mở game. Dữ liệu nhiệm vụ vẫn đếm ngầm để phase sau bật lại.
+- Coin để nguyên. LLMUnity: code + asmdef có sẵn nhưng trước đây chưa nhánh nào ghi gói vào manifest. Dat chọn ghi vào: `Packages/manifest.json` có `ai.undream.llm` (git, khóa tag v3.0.3), BUILD.md §16 ghi cách tránh xung đột khi pull.
+- 797 test qua; 4 bản dịch thử (Editor, RELEASE_CHECK, Android + thông báo, NetStandard) qua. Chưa chạy trong Unity.
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).

@@ -51,7 +51,11 @@ namespace PawAI.Pet.View
                 return null;
             }
             bool formModel = file.EndsWith("_" + form, System.StringComparison.Ordinal) && form != AdultForm.None;
-            Paint(go, bp, formModel, stage, form, b);
+            // lông gốc luôn từ DNA: bản vẽ Adult+ đã pha 88% màu dạng vào ô Main, dùng nó thì mọi bé cùng hệ trùng màu,
+            // rồi còn bị ngả thêm 30%/40% về màu hệ. Lấy màu lông lúc chưa có hệ (Teen) rồi mới ngả (Dat: DNA + 30%/40% màu hệ).
+            string dnaFur = stage >= EvolutionStage.Adult ? BlueprintBuilder.For(dna, EvolutionStage.Teen, AdultForm.None).Color(ColorSlot.Main)
+                                                         : bp?.Color(ColorSlot.Main);
+            Paint(go, dnaFur, formModel, stage, form, b);
             Shape(b, dna, body, parent, ModelCatalog.ExtraGirth(stage, fileStage));
             Head(b, parent);
             return b;
@@ -59,11 +63,11 @@ namespace PawAI.Pet.View
 
         // ------------------------------------------------------------------ màu
 
-        private static void Paint(GameObject go, SpeciesBlueprint bp, bool formModel, EvolutionStage stage, AdultForm form, SpeciesModel.Built b)
+        private static void Paint(GameObject go, string furHex, bool formModel, EvolutionStage stage, AdultForm form, SpeciesModel.Built b)
         {
             if (_skin == null) _skin = Shader.Find("PawAI/ModelSkin");
             if (_skin == null) return;
-            Color fur = bp != null && PetColorUtil.TryHex(bp.Color(ColorSlot.Main), out Color c) ? c : Color.white;
+            Color fur = !string.IsNullOrEmpty(furHex) && PetColorUtil.TryHex(furHex, out Color c) ? c : Color.white;
             // lông DNA ngả một phần về màu hệ (Adult 30%, Ultimate 40%) để mèo xanh lên Lửa vẫn hài hoà mà vẫn nhận ra màu gốc
             float mix = ModelCatalog.ElementFurMix(stage, form);
             if (mix > 0f && PetColorUtil.TryHex(BlueprintBuilder.GlowOf(form, "#FFFFFF"), out Color elem))

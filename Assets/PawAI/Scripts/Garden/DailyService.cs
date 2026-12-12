@@ -389,7 +389,9 @@ namespace PawAI.Garden
         {
             get
             {
-                if (GiftReady || BonusReady) return true;
+                if (GiftReady) return true;
+                if (!Features.Quests) return false;   // Phase 1 ẩn nhiệm vụ ngày: chỉ còn quà mở game
+                if (BonusReady) return true;
                 for (int i = 0; i < Quests.Count; i++)
                     if (CanClaim(i)) return true;
                 return false;

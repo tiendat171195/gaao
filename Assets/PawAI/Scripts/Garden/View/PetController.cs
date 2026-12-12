@@ -175,7 +175,7 @@ namespace PawAI.Garden.View
             }
         }
 
-        /// <summary>Dựng lại hình thú theo DNA: ưu tiên model Gen 1, không có thì dùng thú tạm.</summary>
+        /// <summary>Dựng lại hình thú theo DNA: model theo loài, không có thì dựng bằng khối / thú tạm.</summary>
         public void RebuildAvatar(PetDna dna)
         {
             _bath?.Abort(_avatar);   // đang tắm dở: đưa bé lên bờ trước khi thay hình

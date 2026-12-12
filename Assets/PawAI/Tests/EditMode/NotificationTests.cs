@@ -20,7 +20,7 @@ namespace PawAI.Tests
         [SetUp]
         public void SetUp()
         {
-            _cfg = GameConfig.CreateDefault();
+            _cfg = AwayRules.Classic(GameConfig.CreateDefault());   // các mốc giờ dưới đây theo luật vắng cũ; luật bé ngủ lúc vắng: Away_*
             _expr = new ExpressionConfig();
         }
 

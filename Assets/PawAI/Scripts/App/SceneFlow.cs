@@ -169,7 +169,7 @@ namespace PawAI.App
         private static void OnDailyChanged(DailyService daily)
         {
             IReadOnlyList<QuestState> q = daily.Quests;
-            if (daily.Today == _questDay && q.Count == _questDone.Length)
+            if (Features.Quests && daily.Today == _questDay && q.Count == _questDone.Length)   // Phase 1 ẩn nhiệm vụ: không báo xong
                 for (int i = 0; i < q.Count; i++)
                     if (q[i].Done && !_questDone[i]) _questToasts.Add(DailyService.QuestText(q[i]));
             SnapshotQuests(daily);
@@ -379,8 +379,8 @@ namespace PawAI.App
             string drops = farm == null ? "" : "\nQuái hay rơi hạt " + string.Join(", ", seeds) +
                            (s.Boss ? " · trùm rơi " + adv.Loot.BossSeeds + " hạt " + farm.Def(HuntLoot.BossSeed(s.Region)).Name : "");
             string body = "Mục tiêu: " + plan.GoalText + "\n" + (s.Boss ? "TRÙM vùng · " : "") + "Độ khó với bé: " + DifficultyNames[(int)adv.DifficultyOf(stage)] +
-                          " · " + StarText(stars) + "\n" + reward + "\nGặp: " + string.Join(", ", names) + " · " + plan.Waves.Count + " đợt, " +
-                          plan.TotalMonsters + " con" + drops + "\nKéo để chạy né vùng đỏ · thả tay bé tự đánh · " +
+                          " · " + StarText(stars) + "\n" + reward + "\nGặp: " + string.Join(", ", names) + " · " + plan.Waves.Count + " đợt" +
+                          (plan.Goal == HuntGoal.Collect ? " (quái ra liên tục)" : ", " + plan.TotalMonsters + " con") + drops + "\nKéo để chạy né vùng đỏ · thả tay bé tự đánh · " +
                           HuntSkills.Describe(BattleSession.KitOf(_services.Get<EvolutionService>()));
             bool ok = adv.CanStart(stage, out string reason);
             if (!ok) body += "\nChưa đi được: " + reason + ".";
@@ -846,13 +846,16 @@ namespace PawAI.App
                     if (coins > 0) GardenUi.Toast("+" + coins + " Coin · chuỗi " + daily.Streak + " ngày liên tiếp");
                     OpenSettings();
                 });
-                int claimable = 0;
-                for (int i = 0; i < daily.Quests.Count; i++)
-                    if (daily.CanClaim(i)) claimable++;
-                if (daily.BonusReady) claimable++;
-                labels.Add("Nhiệm vụ hôm nay: xong " + daily.DoneCount + "/" + daily.Quests.Count + (claimable > 0 ? " · " + claimable + " phần thưởng chờ nhận" : ""));
-                enabled.Add(true);
-                actions.Add(OpenQuests);
+                if (Features.Quests)   // Phase 1 ẩn nhiệm vụ ngày (Dat 12/12), làm lại ở phase sau
+                {
+                    int claimable = 0;
+                    for (int i = 0; i < daily.Quests.Count; i++)
+                        if (daily.CanClaim(i)) claimable++;
+                    if (daily.BonusReady) claimable++;
+                    labels.Add("Nhiệm vụ hôm nay: xong " + daily.DoneCount + "/" + daily.Quests.Count + (claimable > 0 ? " · " + claimable + " phần thưởng chờ nhận" : ""));
+                    enabled.Add(true);
+                    actions.Add(OpenQuests);
+                }
                 body = "Mở game liên tiếp " + daily.Streak + " ngày · ngày 7 quà to nhất\n" + body;
             }
             labels.Add("Âm thanh: " + (settings.SoundOn ? "Bật (chạm để tắt)" : "Tắt (chạm để bật)"));

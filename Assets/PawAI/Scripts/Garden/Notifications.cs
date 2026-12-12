@@ -152,7 +152,9 @@ namespace PawAI.Garden
         {
             PetNeeds needs = pet.Needs.Clone();
             PetHealth health = pet.Health.Clone();
-            bool sleeping = pet.IsSleeping;   // vắng mặt thì thú giữ nguyên ngủ / thức (như lúc mở game tính bù)
+            bool sleeping = pet.IsSleeping || cfg.Needs.AwaySleeps;   // vắng mặt bé ngủ phần lớn (như lúc mở game tính bù, PetService.TickAway)
+            float awayDecay = Math.Max(0f, cfg.Needs.AwayDecayFactor);
+            double neglect = Math.Max(0.0, cfg.Health.AwayNeglectFactor);
             bool hungry = needs.Satiety < expr.HungryBelowSatiety;
             bool dirty = needs.Hygiene < expr.DirtyBelowHygiene;
             bool sleepy = !sleeping && needs.Energy < expr.SleepyBelowEnergy;
@@ -173,8 +175,8 @@ namespace PawAI.Garden
             for (double h = step; h <= horizon + 1e-9; h += step)
             {
                 DateTime at = nowUtc.AddHours(h);
-                NeedsSimulator.Advance(needs, step, sleeping, cfg.Needs, perks);
-                HealthChange change = HealthRules.Step(health, needs, step, at, cfg);
+                NeedsSimulator.Advance(needs, step, sleeping, cfg.Needs, perks, awayDecay);
+                HealthChange change = HealthRules.Step(health, needs, step, at, cfg, neglect);
                 grown += step * EvolutionRules.GrowthFactor(health.Stage, cfg.Evolution);
                 if (grown >= need - 1e-9) Add(PetAlertKind.GrowUp, at);
                 if (!hungry && needs.Satiety < expr.HungryBelowSatiety)

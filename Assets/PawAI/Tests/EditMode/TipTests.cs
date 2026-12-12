@@ -25,15 +25,47 @@ namespace PawAI.Tests
             _save = new InMemorySaveService(new NewtonsoftSerializer());
             _settings = new SettingsService(_save, _f.Bus);
             _tips = new TipService(_settings, _f.Pets, _f.Health, _f.Evo, new ExpressionConfig(), _f.Bus);
-            Features.Tips = true;   // mẹo lẻ (Phase 1 gác: xem Phase1_NoTipsAtAll)
         }
 
         [Test]
-        public void Phase1_NoTipsAtAll()
+        public void Phase1_TipBubblesOn()
         {
-            Features.Reset();
+            Features.Reset();   // Dat 12/12: "Làm mẹo dạng bubble hiện lên HUD"
             _f.Pets.SetNeedForDebug(NeedType.Satiety, 5f);
-            for (int i = 0; i < 2400; i++) Assert.IsNull(_tips.Update(0.5f), "Phase 1: ẩn hết mẹo lẻ");
+            foreach (TipId id in new[] { TipId.Move, TipId.Pet, TipId.Lead }) _tips.Done(id);   // hướng dẫn đầu đã chỉ
+            Assert.AreEqual(TipId.Feed, Next(10f), "bé đói: có bong bóng chỉ cách cho ăn");
+        }
+
+        [Test]
+        public void Sick_ShowsAtOnce_RepeatsUntilRecovering_ListsWhatIsLeft()
+        {
+            _f.Pets.SetNeglectForDebug(_f.Pets.Config.Health.SickAfterHours + 1);
+            Assert.IsTrue(_f.Health.IsIll);
+            Assert.AreEqual(TipId.Sick, _tips.Update(0.5f), "bé ốm: chỉ cách chữa ngay, không chờ");
+            string first = _tips.TextNow(TipId.Sick);
+            StringAssert.Contains("3 việc", first);
+            StringAssert.Contains("cháo", first);
+            StringAssert.Contains("đắp chăn", first);
+            StringAssert.Contains("lau người", first);
+            StringAssert.DoesNotContain("quầy hàng", first, "Phase 1 không có thuốc");
+            Assert.Greater(_tips.Seconds(TipId.Sick), _tips.Seconds(TipId.Feed), "mẹo chữa bệnh hiện lâu hơn");
+
+            _f.Health.MarkCarefulCare(CarefulCareKind.Porridge);
+            string mid = _tips.TextNow(TipId.Sick);
+            StringAssert.Contains("1/3", mid);
+            StringAssert.DoesNotContain("cháo", mid, "việc đã làm không nhắc lại");
+
+            // chưa chữa xong: nhắc lại sau SickRepeatSeconds
+            TipId? again = null;
+            for (float t = 0; t <= _tips.Config.SickRepeatSeconds + 1f && again != TipId.Sick; t += 0.5f) again = _tips.Update(0.5f);
+            Assert.AreEqual(TipId.Sick, again);
+
+            _f.Health.MarkCarefulCare(CarefulCareKind.Blanket);
+            _f.Health.MarkCarefulCare(CarefulCareKind.Wipe);
+            Assert.IsTrue(_f.Health.IsRecovering);
+            StringAssert.Contains("khỏi dần", _tips.TextNow(TipId.Sick));
+            for (float t = 0; t < _tips.Config.SickRepeatSeconds + 5f; t += 0.5f)
+                Assert.AreNotEqual(TipId.Sick, _tips.Update(0.5f), "đang khỏi dần: nhắc thưa hơn");
         }
 
         /// <summary>Cho thời gian trôi tới khi có mẹo (tối đa `maxSeconds`).</summary>
@@ -148,8 +180,7 @@ namespace PawAI.Tests
         [Test]
         public void Discovery_Phase1_NoShopWalkArena()
         {
-            Features.Reset();   // bản Phase 1, riêng mẹo lẻ bật để soát mẹo nào bị bỏ
-            Features.Tips = true;
+            Features.Reset();   // bản Phase 1: mẹo bong bóng bật, bỏ mẹo của tính năng đang gác
             foreach (TipId id in new[] { TipId.Move, TipId.Pet, TipId.Lead, TipId.Feed, TipId.Bathe, TipId.Sleep }) _tips.Done(id);
             var shown = new List<TipId>();
             for (int i = 0; i < 1200; i++)
@@ -182,7 +213,8 @@ namespace PawAI.Tests
         public void WelcomeBack_DescribesState()
         {
             Assert.IsNull(_tips.WelcomeBack(0.5), "vắng chưa tới 1 giờ thì thôi");
-            StringAssert.Contains("vẫn ổn", _tips.WelcomeBack(3));
+            StringAssert.Contains("vẫn ổn", _tips.WelcomeBack(2));
+            StringAssert.Contains("khỏe khoắn", _tips.WelcomeBack(8), "vắng lâu: bé ngủ phần lớn nên khỏe");
             _f.Pets.SetNeedForDebug(NeedType.Satiety, 10f);
             _f.Pets.SetNeedForDebug(NeedType.Hygiene, 10f);
             string text = _tips.WelcomeBack(6.2);

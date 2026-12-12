@@ -1,3 +1,5 @@
+> 12/2026: bộ mèo Gen 1 (`PawAI_Gen1_PetKit.fbx`) đã bỏ khỏi game, mèo dùng model Hunyuan trong `Resources/Pets/Species`. Các script `export_kit.py` / `pawai_kit.py` bên dưới chỉ còn để tham khảo; file cũ vẫn còn trong lịch sử git.
+
 # Tools/Blender — Bộ dựng thú PawAI · Gen 1
 
 > **Gen 1** = bộ thú dựng hoàn toàn bằng script này (dùng để build gameplay). **Gen 2** = bộ model đẹp hơn làm sau bằng tool khác, thay vào mà không sửa gameplay.

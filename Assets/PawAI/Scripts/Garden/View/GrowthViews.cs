@@ -64,7 +64,11 @@ namespace PawAI.Garden.View
             if (evo == null) return stageName;
             if (evo.IsEvolutionPending) return stageName + " · chạm bé để lớn!";
             if (evo.NextStage == null) return stageName;
-            if (evo.NextStage == EvolutionStage.Ultimate && evo.HoursToNext <= 0) return stageName + " · chờ đủ điều kiện Ultimate";
+            if (evo.NextStage == EvolutionStage.Ultimate && evo.HoursToNext <= 0)
+            {
+                var need = evo.UltimateNeeds;
+                return stageName + (need.Count > 0 ? " · Ultimate cần " + need[0] : " · sắp lên Ultimate");
+            }
             return stageName + " · lớn sau " + Left(evo.HoursToNext);
         }
     }

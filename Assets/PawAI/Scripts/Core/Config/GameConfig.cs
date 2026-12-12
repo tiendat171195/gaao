@@ -145,6 +145,16 @@ namespace PawAI.Core
         /// <summary>Lưới đỡ người mới (Phase 23): bé dưới bấy nhiêu giờ tuổi thì nhu cầu hao chậm còn NewbieDecayFactor (hồi khi ngủ không đổi).</summary>
         public float NewbieHours = 72f;
         public float NewbieDecayFactor = 0.75f;
+
+        /// <summary>
+        /// Lúc bạn vắng (tắt app / ẩn app, tính bù khi mở lại): bé tự sống theo nếp riêng, phần lớn là ngủ (Dat 12/12/2026: "Tắt app
+        /// thì mèo có hành vi riêng, đa số là ngủ để khi người dùng mở app lại thì bé khỏe khoắn"). Năng lượng hồi như đang ngủ;
+        /// no bụng / sạch / vui hao còn bấy nhiêu phần (ngủ thì đốt ít, ít bẩn).
+        /// </summary>
+        public float AwayDecayFactor = 0.5f;
+
+        /// <summary>Lúc bạn vắng bé ngủ (năng lượng hồi). false = giữ nguyên ngủ / thức như lúc rời app (luật cũ trước Phase 1).</summary>
+        public bool AwaySleeps = true;
     }
 
     /// <summary>Bệnh / chết / trứng — GDD mục G2 (bỏ bê), G3 (bệnh), G4 (chữa), G5 (chết + trứng).</summary>
@@ -155,6 +165,12 @@ namespace PawAI.Core
         public float SickAfterHours = 72f;
         public float CriticalAfterHours = 120f;
         public float DeathAfterHours = 168f;
+
+        /// <summary>
+        /// Lúc bạn vắng bé ngủ phần lớn thời gian nên đồng hồ bỏ bê chạy chậm còn bấy nhiêu phần: vắng ~6,5 ngày mới ốm (trước ~3,5),
+        /// ~14 ngày mới nguy hiểm tính mạng (trước ~7). Đang chơi trong app thì vẫn đủ 1.
+        /// </summary>
+        public float AwayNeglectFactor = 0.5f;
 
         /// <summary>Hệ số chỉ số khi Mệt / Ốm / Nguy kịch (-30% / -40% / -60%). Dùng ở Phase 2.2.</summary>
         public float TiredStatFactor = 0.7f;
