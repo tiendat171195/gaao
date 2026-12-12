@@ -28,7 +28,7 @@ Nguồn: `Docs/GDD.md` (G15, G21b), `Docs/SPECIES_SPEC.md` mục 13, `Docs/GARDE
   (đuôi = tên trong `MonsterKind`, thư mục đề xuất `Resources/Battle/Monsters/`); cảnh bãi săn `Arena_DarkTree`; trứng `Prop_Egg` và ổ rơm `Prop_EggNest` (`Garden/Props`).
 - **`Zone_Bed` đổi hình:** từ đệm tròn thành **nhà ngủ hở mặt trước, có đệm bên trong** (Dat muốn "nhà dùng để ngủ"). Cùng tên, cùng chỗ;
   cần soát chỗ bé nằm (đệm thấp, mái không che bé).
-- **Vào Phase 1:** `Tree_Apple`, `Rock_Medium`, `Plant_Reeds`, `FarmBed`, `Plant_Mushroom`, `Prop_Strawberry`, `Prop_Carrot`, `Prop_Egg`, `Prop_EggNest`, 5 Ultimate.
+- **Vào Phase 1:** `Tree_Apple`, `Rock_Medium`, `Plant_Reeds`, `Plant_Mushroom`, `Prop_Egg`, `Prop_EggNest`, 5 Ultimate. (`FarmBed`, `Prop_Strawberry`, `Prop_Carrot` thuộc vườn rau: Dat ẩn ở Phase 1, gen sau.)
 - **`Prop_Egg` chuyển từ Hunyuan sang Meshy:** trứng nở là cảnh mở đầu game, nhìn gần, nên cần đẹp như mèo. Chỗ của nó bên Hunyuan thay bằng ổ rơm `Prop_EggNest`.
 - **Ra khỏi Phase 1 (giữ bản code):** `Zone_Shop`, `Mailbox`, `Dummy_0`, `ArenaGate`, `Prop_DishBowl`, `Prop_Treat`, `Acc_Bow`, `Acc_Beanie`, `Toy_Ball`.
 - Việc code cần làm (0 credit) ở mục 6.
@@ -212,9 +212,9 @@ Làm theo thứ tự bảng: `Cat_Teen` trước để thử cả đường ốn
 | 8 | Đá lớn (cả bờ ao) | `Rock_Large` | 20 | ≤ 600 | `a natural mossy grey boulder, full and finished on all sides` |
 | 9 | Đá vừa | `Rock_Medium` | 20 | ≤ 400 | `a flat natural grey rock with a little moss, full and finished on all sides` |
 | 10 | Ao: lau sậy | `Plant_Reeds` | 20 | ≤ 300 | `a clump of cattail reeds` |
-| 11 | Vườn rau: luống | `FarmBed` | 20 | ≤ 1.500 | `an empty rectangular raised garden bed with wooden edges and dark soil` |
-| 12 | Vườn rau: dâu tây | `Prop_Strawberry` | 20 | ≤ 800 | `a single plump red strawberry with green leaves` |
-| 13 | Vườn rau: cà rốt | `Prop_Carrot` | 20 | ≤ 800 | `a single orange carrot with leafy green top` |
+| 11 | Vườn rau: luống | `FarmBed` | 20 | ≤ 1.500 | `an empty rectangular raised garden bed with wooden edges and dark soil` (để sau: vườn rau ẩn ở Phase 1) |
+| 12 | Vườn rau: dâu tây | `Prop_Strawberry` | 20 | ≤ 800 | `a single plump red strawberry with green leaves` (để sau: vườn rau ẩn ở Phase 1) |
+| 13 | Vườn rau: cà rốt | `Prop_Carrot` | 20 | ≤ 800 | `a single orange carrot with leafy green top` (để sau: vườn rau ẩn ở Phase 1) |
 | 14 | Ổ rơm đặt trứng (cảnh mở đầu) | `Prop_EggNest` | 20 | ≤ 1.500 | `a round cozy straw nest with soft fluffy cream lining inside, low and wide, empty` |
 | 15 | Quái nhỏ: Chất Nhờn | `Mon_Slime` | 20 | ≤ 1.500 | `a cute round jelly slime monster, big eyes and a small mouth, glossy body, body in plain light grey so it can be recolored` |
 | 16 | Quái nhỏ: Dơi Rừng | `Mon_Bat` | 20 | ≤ 1.500 | `a cute chubby forest bat monster, big ears, small fangs, two wide wings spread out to the sides, body in plain light grey so it can be recolored` |
