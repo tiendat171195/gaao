@@ -51,6 +51,7 @@ namespace PawAI.Battle.View
         private Camera _cam;
         private Vector3 _camPos, _camFollow;
         private ArenaScene _scenic;   // cảnh đẹp chương 1–3 (null = bãi khối cũ)
+        private ArenaWaterFx _water;  // Hồ Sương: lội nước cạn (null = bãi khô)
         private bool _fogSaved, _fog0;
         private FogMode _fogMode0;
         private float _fogStart0, _fogEnd0;
@@ -93,6 +94,7 @@ namespace PawAI.Battle.View
             _hunter = HunterView.Create(transform, _pets, s.Get<EvolutionService>());
             _hunter.Snap(_session.Sim.Hunter);
             _glow = GlowFx.Create(transform);
+            if (_scenic != null && _scenic.Shallow) _water = ArenaWaterFx.Create(transform, ArenaPos.y + _scenic.WaterY);
             _fx = HuntFx.Create(transform, _glow, _session, _hunter, id => _monsters.TryGetValue(id, out MonsterView v) ? v : null);
             _fx.Shake = Shake;
             _cam = Camera.main;
@@ -239,6 +241,7 @@ namespace PawAI.Battle.View
                 case HuntEventKind.Hit:
                 {
                     mv?.Hit();
+                    if (_water != null && (mv == null || mv.Monster.Def.Flying <= 0f)) _water.Splash(at, e.Crit ? 0.35f : 0.22f);
                     var look = (HuntLook)e.Value;
                     bool light = look == HuntLook.Bite || look == HuntLook.Swipe || look == HuntLook.Peck;
                     Sfx.PlayVaried(e.Crit ? SoundId.HitCrit : light ? SoundId.HitLight : SoundId.HitHeavy, look == HuntLook.Bolt ? 0.3f : 0.55f, 0.08f);
@@ -336,6 +339,7 @@ namespace PawAI.Battle.View
                 }
                 case HuntEventKind.PetHurt:
                     _hunter.OnHurt();
+                    _water?.Splash(_hunter.transform.position, 0.3f);
                     Sfx.PlayVaried(SoundId.HitHeavy, 0.6f, 0.05f);
                     FxBurst.Popup(transform, _hunter.Center + Vector3.up * 0.5f, "-" + Mathf.RoundToInt(e.Amount), new Color(1f, 0.4f, 0.35f), 0.2f);
                     Shake(0.06f);
@@ -484,6 +488,14 @@ namespace PawAI.Battle.View
                 }
             }
             foreach (int id in _drop) _monsters.Remove(id);
+            if (_water != null)   // lội nước: bé + quái đi bộ (quái bay thì không)
+            {
+                _water.Wade(-1, _hunter.transform.position, 0.2f, dt);
+                foreach (KeyValuePair<int, MonsterView> kv in _monsters)
+                    if (kv.Value != null && kv.Value.Monster.IsAlive && kv.Value.Monster.Def.Flying <= 0f)
+                        _water.Wade(kv.Key, kv.Value.transform.position, Mathf.Clamp(kv.Value.Monster.Def.Size, 0.15f, 0.8f), dt);
+                _water.EndFrame();
+            }
             _glow.TimeScale = 1f;
         }
 

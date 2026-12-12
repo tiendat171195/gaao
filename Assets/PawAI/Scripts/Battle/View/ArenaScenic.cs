@@ -10,7 +10,7 @@ namespace PawAI.Battle.View
 {
     /// <summary>
     /// Cảnh đẹp cho bãi săn chương 1–3 (<see cref="ArenaScenery"/>): mặt đất nhấp nhô, cây / bụi / đá / nấm / lau / hoa của vườn (model
-    /// Hunyuan nếu có file, không thì dựng bằng code), rừng xa, hồ, trời + mây + núi. Sương theo vùng do <see cref="HuntScene"/> bật.
+    /// Hunyuan nếu có file, không thì dựng bằng code), rừng xa, công trình dựng bằng code (phế tích, khúc gỗ, rễ, cầu ván), mặt hồ, trời + mây + núi. Sương theo vùng do <see cref="HuntScene"/> bật.
     /// Lỗi bất kỳ (thiếu shader...) → null: <see cref="ArenaBuilder"/> dùng bãi khối cũ.
     /// </summary>
     public static class ArenaScenic
@@ -50,6 +50,7 @@ namespace PawAI.Battle.View
             root.SetParent(parent, false);
             SceneryUnity.Spawn(scene.Ground, root, "Ground", ShadowCastingMode.Off);
             if (scene.Water != null) SceneryUnity.Spawn(scene.Water, root, "Lake", ShadowCastingMode.Off);
+            if (scene.Structures != null) SceneryUnity.Spawn(scene.Structures, root, "Structures", ShadowCastingMode.On);
             Transform sky = Prim.Group(root, "Sky");
             GameObject domeGo = SceneryUnity.Spawn(dome, sky, "SkyDome", ShadowCastingMode.Off);
             if (domeGo != null) domeGo.GetComponent<MeshRenderer>().receiveShadows = false;

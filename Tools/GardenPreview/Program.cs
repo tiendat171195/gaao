@@ -334,6 +334,7 @@ namespace PawAI.Tools.GardenPreview
                 foreach (MeshData m in SceneryMeshes.Batch(scene.Items, 8f, it => FileOf(it) == null, "Props")) Take(m);
                 Take(scene.Ground);
                 Take(scene.Water);
+                Take(scene.Structures);
                 Take(SkyGen.Mountains(53 + region, 105f));
                 Vector4 g = new Vector4(0.78f, 0.88f, 0.94f, 1f);   // sương vườn ban ngày
                 Vector4 c = Vector4.Lerp(g, scene.FogTint, scene.FogMix);
