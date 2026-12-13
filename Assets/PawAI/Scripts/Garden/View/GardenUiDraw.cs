@@ -36,7 +36,8 @@ namespace PawAI.Garden.View
         public static void ShowDrawPad(string title, string help, IList<Vector2> ghost01, Func<List<DrawSample>, DrawVerdict> judge,
                                        string[] buttons, Action<int> pressed)
         {
-            RectTransform area = Modal("DrawPad", false, 0.86f);
+            RectTransform area = Mode("DrawPad", 0.86f);   // chế độ riêng: vẽ ở đâu cũng được nên chặn vườn
+            if (area == null) return;
             RectTransform root = Ui.Node(area, "Pad");
             Ui.Stretch(root);
             RectTransform head = Ui.Card(root, new Vector2(1000f, 250f), UiTheme.Paper, 44f, true, "Head");

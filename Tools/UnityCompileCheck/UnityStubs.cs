@@ -151,6 +151,7 @@ namespace UnityEngine
         public void SetParent(Transform parent, bool worldPositionStays) { }
         public void SetAsLastSibling() { }
         public void SetAsFirstSibling() { }
+        public void SetSiblingIndex(int index) { }
         public Transform Find(string n) => null;
         public void SetPositionAndRotation(Vector3 position, Quaternion rotation) { }
         public Vector3 TransformPoint(Vector3 position) => position;

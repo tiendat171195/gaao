@@ -141,6 +141,7 @@ namespace PawAI.App
                 return;
             }
             GardenUi.Close();
+            GardenUi.ClearNotices();
             Garden.SetPaused(true);
             Battle = BattleScene.Enter(_services, mode, level, BattleClosed);
         }
@@ -433,6 +434,7 @@ namespace PawAI.App
                 },
             };
             GardenUi.Close();
+            GardenUi.ClearNotices();
             Garden.SetPaused(true);
             Hunt = HuntScene.Enter(_services, opt, BattleClosed);
         }
@@ -790,6 +792,7 @@ namespace PawAI.App
                 OnResult = r => feed != null ? ServerRankLines(feed) : RankLines(_services.Get<RankService>().ApplyMatch(o.Elo, r.Outcome)),
             };
             GardenUi.Close();
+            GardenUi.ClearNotices();
             Garden.SetPaused(true);
             Battle = BattleScene.EnterRanked(_services, view, () =>
             {
@@ -1129,7 +1132,7 @@ namespace PawAI.App
         private static void AskNickname(OnlineService online)
         {
             GardenUi.AskName("Biệt danh của bạn", name =>
-                online.Rename(name, (ok, msg) => GardenUi.Toast(ok ? "Biệt danh mới: " + msg : "Chưa đổi được: " + msg)), "Biệt danh...");
+                online.Rename(name, (ok, msg) => GardenUi.Toast(ok ? "Biệt danh mới: " + msg : "Chưa đổi được: " + msg)), "Biệt danh...", required: false);
         }
 
         /// <summary>Máy cũ: xin mã chuyển máy (dùng 1 lần, có hạn) để nhập ở máy mới.</summary>
@@ -1177,7 +1180,7 @@ namespace PawAI.App
                                             }
                                             GardenUi.ShowChoice("Đã nhận dữ liệu", msg, new[] { "Đóng game" }, _ => QuitGame());
                                         });
-                                    }), "XXXX-XXXX-XXXX");
+                                    }), "XXXX-XXXX-XXXX", required: false);
         }
 
         /// <summary>Đóng game để lần mở sau thay dữ liệu chuyển máy (iOS không cho app tự tắt: nhắc người chơi tự tắt).</summary>
@@ -1186,7 +1189,7 @@ namespace PawAI.App
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
 #elif UNITY_IOS
-            GardenUi.ShowCard("Mở lại game", "Vuốt tắt hẳn PawAI (đa nhiệm) rồi mở lại để chơi tiếp với thú vừa chuyển.");
+            GardenUi.ShowCard("Mở lại game", "Vuốt tắt hẳn PawAI (đa nhiệm) rồi mở lại để chơi tiếp với thú vừa chuyển.", 30f);
 #else
             Application.Quit();
 #endif

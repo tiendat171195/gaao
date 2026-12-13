@@ -125,11 +125,11 @@ namespace PawAI.App
             }
         }
 
-        /// <summary>Hiện tin đang chờ: thẻ (lên cấp, sinh nhật) khi không có bảng nào mở; dòng báo nhanh lần lượt từng cái.</summary>
+        /// <summary>Hiện tin đang chờ: bong bóng báo (lên cấp, sinh nhật, trang nhật ký) tự xếp hàng; dòng báo nhanh lần lượt từng cái.</summary>
         private static void FlushCareNews()
         {
             if (Garden == null || InFight || _inCeremony) return;
-            if (_careCards.Count > 0 && !GardenUi.IsOpen)
+            if (_careCards.Count > 0)   // bong bóng báo tự xếp hàng, không chặn bong bóng chờ đang mở
             {
                 string title = _careCards[0].Key;
                 var bodies = new List<string> { _careCards[0].Value };
@@ -140,7 +140,7 @@ namespace PawAI.App
                 GardenUi.ShowCard(title, string.Join("\n\n", bodies));
                 return;
             }
-            if (_careCards.Count == 0 && !GardenUi.IsOpen && Time.unscaledTime >= _diaryAfter && !WaitingForReflect() && ShowDiaryPage()) return;
+            if (_careCards.Count == 0 && !GardenUi.NoticeBusy && Time.unscaledTime >= _diaryAfter && !WaitingForReflect() && ShowDiaryPage()) return;
             if (_careToasts.Count == 0 || Time.unscaledTime < _careToastFree) return;
             GardenUi.Toast(_careToasts[0], 3.2f);
             _careToasts.RemoveAt(0);
@@ -648,6 +648,7 @@ namespace PawAI.App
                     : default,
             };
             GardenUi.Close();
+            GardenUi.ClearNotices();
             Garden.SetPaused(true);
             Walk = WalkScene.Enter(_services, session, opt, BattleClosed);
         }

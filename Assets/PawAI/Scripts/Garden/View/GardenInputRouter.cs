@@ -139,12 +139,15 @@ namespace PawAI.Garden.View
         {
             if (_gestures == null) return;
             PointerSample s = _input.Read();
-            if (GardenUi.IsOpen)   // đang mở bảng đặt tên / thẻ bia mộ
+            if (GardenUi.CapturesInput)   // bảng luyện vẽ / dạy trò tự đọc chạm khắp màn
             {
                 if (s.Phase == PointerPhase.Began) _gestures.Cancel();
                 if (_command != null) EndCommand(null);
                 return;
             }
+            // Bong bóng (lựa chọn, đặt tên, thông báo) KHÔNG chặn vườn nữa (Dat, Dec 13): chạm ngoài bong bóng vẫn vuốt / chơi với bé,
+            // chạm lên bong bóng bị Ui.OverUi bên dưới bỏ qua. Riêng lúc bé đang chờ lệnh trò (mọi nét vuốt là lệnh) thì thôi chờ khi có bong bóng.
+            if (_command != null && GardenUi.IsOpen) EndCommand(null);
             if (_command != null)   // bé đang chờ lệnh trò: mọi nét vuốt 1 ngón là lệnh, camera đứng yên
             {
                 UpdateCommand(s);

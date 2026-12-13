@@ -70,32 +70,15 @@ namespace PawAI.Garden.View
     public static partial class GardenUi
     {
         /// <summary>
-        /// 1 trang giấy viết tay (Phase 13.2: nhật ký của bé): tiêu đề + dòng phụ (ngày, trời) + đoạn văn dài canh trái trên giấy kẻ dòng,
-        /// gạch lề đỏ như vở học trò. Chạm ra ngoài hoặc bấm Gấp sổ để đóng.
+        /// 1 trang nhật ký (Phase 13.2): bong bóng BÁO trên giấy kem, tiêu đề + dòng phụ (ngày, trời) + đoạn văn. Tự tắt khi đủ thời gian đọc
+        /// (tối đa ~22 giây), chạm để tắt sớm; đọc lại trong sổ tay ▸ Nhật ký.
         /// </summary>
-        public static void ShowPage(string title, string subtitle, string body)
-        {
-            RectTransform area = Modal("Page", true);
-            RectTransform card = Ui.Card(area, new Vector2(940f, 1420f), UiTheme.Paper);
-            Center(card, new Vector2(0f, -10f));
-            for (int i = 0; i < 18; i++)   // giấy kẻ dòng
+        public static void ShowPage(string title, string subtitle, string body) =>
+            Notice(new NoticeReq
             {
-                Image line = Ui.Img(card, null, new Color(0.55f, 0.68f, 0.86f, 0.28f), "Rule");
-                Ui.Place(line.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 430f - i * 56f), new Vector2(860f, 3f));
-            }
-            Image margin = Ui.Img(card, null, new Color(0.93f, 0.45f, 0.48f, 0.55f), "Margin");
-            Ui.Place(margin.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-372f, -40f), new Vector2(4f, 1180f));
-            Badge(card, UiIcon.Book, UiStyle.Grape);
-            Box(Ui.Fit(Ui.Label(card, title, 52, UiTheme.Ink, TextAnchor.MiddleCenter, true), 28), new Vector2(0f, 590f), new Vector2(860f, 84f));
-            Box(Ui.Fit(Ui.Label(card, subtitle, 32, UiTheme.InkSoft), 20), new Vector2(0f, 522f), new Vector2(860f, 50f));
-            Text t = Ui.Label(card, body, 38, UiTheme.Ink, TextAnchor.UpperLeft);
-            Box(t, new Vector2(30f, -50f), new Vector2(740f, 1060f));
-            t.lineSpacing = 1.1f;
-            t.resizeTextForBestFit = true;   // trang dài: chữ nhỏ lại cho vừa trang
-            t.resizeTextMinSize = 26;
-            t.resizeTextMaxSize = 38;
-            Btn(card, "Gấp sổ", UiStyle.Grape, new Vector2(0f, -640f), new Vector2(380f, 100f), 38, UiIcon.Book).onClick.AddListener(Close);
-        }
+                Title = title, Sub = subtitle, Body = body, Icon = UiIcon.Book, Style = UiStyle.Grape,
+                Paper = new Color(1f, 0.985f, 0.95f), MaxBody = 820f,
+            });
 
         /// <summary>
         /// Sổ tay của bé (Phase 12): tiêu đề + dòng phụ + thanh tim, hàng thẻ (viên thuốc, thẻ đang chọn màu cam),
@@ -104,44 +87,44 @@ namespace PawAI.Garden.View
         public static void ShowBook(string title, string subtitle, float hearts01, string[] tabs, int tab, List<BookRow> rows,
                                     Action<int> tabChosen, Action closed = null)
         {
-            RectTransform area = Modal("Book", false);
-            RectTransform card = Ui.Card(area, new Vector2(1010f, 1760f), UiTheme.Paper);
-            Center(card, new Vector2(0f, -20f));
+            RectTransform area = Bubble("Book");   // bong bóng chờ dưới màn (thấp hơn bản cũ 1760 để vẫn thấy bé ở trên)
+            if (area == null) return;
+            RectTransform card = BubbleCard(area, new Vector2(1010f, 1220f));
             Badge(card, UiIcon.Book, UiStyle.Coral);
-            Box(Ui.Fit(Ui.Label(card, title, 52, UiTheme.Ink, TextAnchor.MiddleCenter, true), 28), new Vector2(0f, 770f), new Vector2(920f, 84f));
-            Box(Ui.Fit(Ui.Label(card, subtitle, 32, UiTheme.InkSoft), 20), new Vector2(0f, 706f), new Vector2(920f, 52f));
+            Box(Ui.Fit(Ui.Label(card, title, 52, UiTheme.Ink, TextAnchor.MiddleCenter, true), 28), new Vector2(0f, 530f), new Vector2(920f, 84f));
+            Box(Ui.Fit(Ui.Label(card, subtitle, 32, UiTheme.InkSoft), 20), new Vector2(0f, 468f), new Vector2(920f, 52f));
             if (hearts01 >= 0f)
             {
                 Image heart = Ui.Icon(card, UiIcon.Heart, UiTheme.HeartPink, 46f);
-                Ui.Place(heart.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-418f, 656f), new Vector2(46f, 46f));
+                Ui.Place(heart.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-418f, 418f), new Vector2(46f, 46f));
                 UiBar bar = Ui.Bar(card, new Vector2(800f, 30f), UiTheme.HeartPink);
-                Ui.Place((RectTransform)bar.transform, new Vector2(0.5f, 0.5f), new Vector2(26f, 656f), new Vector2(800f, 30f));
+                Ui.Place((RectTransform)bar.transform, new Vector2(0.5f, 0.5f), new Vector2(26f, 418f), new Vector2(800f, 30f));
                 bar.Set(hearts01, true);
             }
 
             // hàng thẻ: viên thuốc nằm trong rãnh chung
             int n = Mathf.Max(1, tabs.Length);
             Image track = Ui.Rounded(card, UiTheme.PaperDeep, 46f, "Tabs");
-            Ui.Place(track.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 576f), new Vector2(960f, 104f));
+            Ui.Place(track.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 340f), new Vector2(960f, 104f));
             float w = 948f / n;
             for (int i = 0; i < tabs.Length; i++)
             {
                 int index = i;
                 bool on = i == tab;
-                Button b = Btn(card, tabs[i], on ? UiStyle.Coral : UiStyle.Light, new Vector2(-474f + w * (i + 0.5f), 580f), new Vector2(w - 10f, 88f),
+                Button b = Btn(card, tabs[i], on ? UiStyle.Coral : UiStyle.Light, new Vector2(-474f + w * (i + 0.5f), 344f), new Vector2(w - 10f, 88f),
                                n > 6 ? 24 : n > 4 ? 28 : 32);
                 if (on) continue;
                 b.onClick.AddListener(() => tabChosen?.Invoke(index));
             }
 
             // danh sách cuộn được (kéo lên / xuống)
-            float viewH = 1240f;
-            RectTransform content = ScrollBox(card, new Vector2(0f, -110f), new Vector2(960f, viewH), 0f);
+            float viewH = 740f;
+            RectTransform content = ScrollBox(card, new Vector2(0f, -100f), new Vector2(960f, viewH), 0f);
             float y = 8f;
             for (int i = 0; i < rows.Count; i++) y += Row(content, rows[i], y, i);
             content.sizeDelta = new Vector2(0f, Mathf.Max(y + 24f, viewH));
 
-            Button close = Btn(card, "Đóng", UiStyle.Light, new Vector2(0f, -810f), new Vector2(460f, 104f), 40);
+            Button close = Btn(card, "Đóng", UiStyle.Light, new Vector2(0f, -540f), new Vector2(460f, 104f), 40);
             close.onClick.AddListener(() =>
             {
                 Close();
@@ -224,15 +207,10 @@ namespace PawAI.Garden.View
         /// </summary>
         public static LessonView ShowLesson(string title, string help, string[] arrows, string[] buttons, Action<int> pressed)
         {
-            Close();
             var view = new LessonView();
-            Sfx.Play(SoundId.UiOpen, 0.3f);
-            RectTransform layer = Ui.Node(Root, "Lesson");   // trong suốt: thấy bé ở giữa
-            Ui.Stretch(layer);
-            RectTransform safe = Ui.Node(layer, "Area");
-            Ui.Stretch(safe);
-            safe.gameObject.AddComponent<UiSafeArea>();
-            _open = layer.gameObject;
+            RectTransform safe = Mode("Lesson", 0f);   // trong suốt: thấy bé ở giữa; tự đọc vuốt khắp màn nên vườn bỏ qua chạm
+            if (safe == null) return view;
+            RectTransform layer = (RectTransform)safe.parent;
 
             RectTransform top = Ui.Card(safe, new Vector2(1020f, 270f), new Color(0.13f, 0.1f, 0.2f, 0.82f), 44f, true, "Top");
             top.anchorMin = top.anchorMax = top.pivot = new Vector2(0.5f, 1f);

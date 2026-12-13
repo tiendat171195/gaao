@@ -11,33 +11,46 @@ namespace PawAI.Garden.View
     /// <summary>
     /// Giao diện vườn dựng bằng code (uGUI, không cần prefab; Phase 18 làm lại theo bộ giao diện chung <see cref="Ui"/>):
     /// thẻ đặt tên, thẻ chữ, thẻ lựa chọn (nút kẹo), thẻ tự cập nhật (tìm trận, tải AI, quảng cáo), album ảnh, dòng báo nhanh (toast) ở trên,
-    /// mẹo dạng bong bóng ở dưới. Thẻ hiện nảy trên lớp tối, có bóng đổ, icon tự chọn theo tiêu đề. Đang mở thẻ thì vườn bỏ qua chạm.
+    /// mẹo dạng bong bóng ở dưới.
+    /// Dec 13 (Dat: "Đừng làm dạng dialog nữa. Chặn các tương tác thú, làm dạng bubble thôi. Phần nào cần xác nhận thì giữ chờ, không cần thì
+    /// auto dismiss dạng thông báo"): không còn lớp tối phủ màn hình. Mọi thẻ là bong bóng, ngoài bong bóng vẫn chạm vào bé / vườn được.
+    ///  - Bong bóng CHỜ (cần bấm: lựa chọn, đặt tên, đang tìm trận, sổ tay): nằm dưới màn (đặt tên nằm trên vì bàn phím), giữ tới khi bấm nút.
+    ///    Mở bong bóng chờ khác thì cái cũ đóng (như bấm Thôi); riêng bong bóng "bắt buộc" (đặt tên, đang chuyển dữ liệu) không bị thay.
+    ///  - Bong bóng BÁO (không cần xác nhận: thẻ chữ, album bia mộ, trang nhật ký, thẻ 1 nút "Được rồi"): nằm trên màn, tự tắt theo độ dài chữ,
+    ///    chạm vào để tắt sớm; nhiều cái thì lần lượt.
+    ///  - Riêng bảng luyện vẽ / dạy trò (đọc nét vẽ khắp màn) vẫn là chế độ riêng chặn vườn.
     /// </summary>
     public static partial class GardenUi
     {
         private static Canvas _canvas;
         private static RectTransform _safe;
         private static GameObject _open;
+        private static bool _sticky, _capture, _openTop;
         private static GameObject _toast;
         private static GameObject _tip;
 
-        /// <summary>Đang có bảng mở (vườn không nhận chạm).</summary>
+        /// <summary>Đang có bong bóng chờ người chơi bấm (vườn VẪN nhận chạm; dùng để khỏi bật thêm mẹo / lời thoại chồng lên).</summary>
         public static bool IsOpen => _open != null;
+
+        /// <summary>Đang ở chế độ tự đọc chạm khắp màn (bảng luyện vẽ, dạy trò): vườn bỏ qua chạm.</summary>
+        public static bool CapturesInput => _open != null && _capture;
 
         /// <summary>
         /// Hỏi tên thú mới (trứng vừa nở) — cũng dùng để gõ biệt danh / mã chuyển máy (đổi `placeholder`).
-        /// `done` nhận chữ người chơi gõ (logic tự chuẩn hóa).
+        /// `done` nhận chữ người chơi gõ (logic tự chuẩn hóa). required = bắt buộc (tên bé): không có nút Thôi, bong bóng khác không thay được;
+        /// không bắt buộc (biệt danh, mã chuyển máy): có nút Thôi.
         /// </summary>
-        public static void AskName(string title, Action<string> done, string placeholder = "Tên bé...")
+        public static void AskName(string title, Action<string> done, string placeholder = "Tên bé...", bool required = true)
         {
-            RectTransform area = Modal("NamePrompt", false);
-            RectTransform card = Ui.Card(area, new Vector2(900f, 620f));
-            Center(card, new Vector2(0f, 180f));
+            RectTransform area = Bubble("NamePrompt", sticky: required, top: true);   // nằm trên: bàn phím che nửa dưới
+            if (area == null) return;
+            RectTransform card = BubbleCard(area, new Vector2(900f, 620f), top: true);
             Badge(card, UiIcon.Heart, UiStyle.Coral);
             Text t = Ui.Fit(Ui.Label(card, title, 52, UiTheme.Ink, TextAnchor.MiddleCenter, true), 28);
             Box(t, new Vector2(0f, 150f), new Vector2(800f, 150f));
             InputField input = Input(card, placeholder, new Vector2(0f, -10f), new Vector2(740f, 124f));
-            Button ok = Btn(card, "Xong", UiStyle.Mint, new Vector2(0f, -190f), new Vector2(420f, 124f), 52, UiIcon.Check);
+            Button ok = Btn(card, "Xong", UiStyle.Mint, new Vector2(required ? 0f : -150f, -190f), new Vector2(required ? 420f : 380f, 124f), 52, UiIcon.Check);
+            if (!required) Btn(card, "Thôi", UiStyle.Light, new Vector2(220f, -190f), new Vector2(280f, 124f), 46).onClick.AddListener(Close);
             ok.onClick.AddListener(() =>
             {
                 string name = input.text;
@@ -55,19 +68,24 @@ namespace PawAI.Garden.View
         public static void ShowChoice(string title, string body, string[] options, Action<int> chosen, bool[] enabled = null)
         {
             int n = options.Length;
+            if (n == 1 && chosen == null)   // 1 nút "Được rồi" không làm gì: chỉ là thông báo → bong bóng tự tắt
+            {
+                ShowCard(title, body);
+                return;
+            }
             bool many = n > 4;
             float bh = many ? 104f : 118f, gap = many ? 16f : 20f, step = bh + gap;
-            float bodyH = string.IsNullOrEmpty(body) ? 0f : Mathf.Clamp(Lines(body, 34, 800f) * 34f * 1.25f + 24f, 70f, 520f);
+            float bodyH = string.IsNullOrEmpty(body) ? 0f : Mathf.Clamp(Lines(body, 34, 800f) * 34f * 1.25f + 24f, 70f, 380f);
             float head = 190f + bodyH;
             float listH = n * step;
-            float maxList = 1240f - bodyH;
+            float maxList = Mathf.Max(2.5f * step, 800f - bodyH);   // bong bóng thấp: chừa chỗ thấy bé ở trên
             bool scroll = listH > maxList;
             float shownList = scroll ? maxList : listH;
             float h = head + shownList + 70f, top = h * 0.5f;
 
-            RectTransform area = Modal("Choice", false);
-            RectTransform card = Ui.Card(area, new Vector2(940f, h));
-            Center(card, Vector2.zero);
+            RectTransform area = Bubble("Choice", sticky: n == 1);   // 1 nút có việc (vd Đóng game) = bắt buộc bấm
+            if (area == null) return;
+            RectTransform card = BubbleCard(area, new Vector2(940f, h));
             Badge(card, IconFor(title), UiStyle.Coral);
             Text t = Ui.Fit(Ui.Label(card, title, 54, UiTheme.Ink, TextAnchor.MiddleCenter, true), 30);
             Box(t, new Vector2(0f, top - 118f), new Vector2(840f, 90f));
@@ -119,9 +137,9 @@ namespace PawAI.Garden.View
         {
             int n = buttons?.Length ?? 0;
             float h = 640f + n * 136f, top = h * 0.5f;
-            RectTransform area = Modal("Live", false, 0.72f);
-            RectTransform card = Ui.Card(area, new Vector2(940f, h));
-            Center(card, Vector2.zero);
+            RectTransform area = Bubble("Live", sticky: n == 0);   // không có nút (đang chuyển dữ liệu...) = chờ việc xong, không bị thay
+            if (area == null) return;
+            RectTransform card = BubbleCard(area, new Vector2(940f, h));
             Image spinBack = Ui.Rounded(card, UiTheme.Main(UiStyle.Sky), 60f, "SpinBack");
             Ui.Place(spinBack.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, 0f), new Vector2(120f, 120f));
             Image spin = Ui.Img(spinBack.rectTransform, UiSprites.Ring(16), Color.white, "Spin");
@@ -222,37 +240,24 @@ namespace PawAI.Garden.View
             _toast = go;
         }
 
-        /// <summary>Thẻ chữ to (vd thông tin bia mộ). Chạm ra ngoài hoặc bấm Đóng để đóng.</summary>
-        public static void ShowCard(string title, string body)
-        {
-            float bodyH = Mathf.Clamp(Lines(body, 38, 800f) * 38f * 1.25f + 30f, 120f, 1100f);
-            float h = 360f + bodyH, top = h * 0.5f;
-            RectTransform area = Modal("Card", true);
-            RectTransform card = Ui.Card(area, new Vector2(920f, h));
-            Center(card, Vector2.zero);
-            Badge(card, IconFor(title), UiStyle.Sky);
-            Text t = Ui.Fit(Ui.Label(card, title, 56, UiTheme.Ink, TextAnchor.MiddleCenter, true), 30);
-            Box(t, new Vector2(0f, top - 116f), new Vector2(840f, 100f));
-            Text b = Ui.Label(card, body, 38, UiTheme.InkSoft);
-            b.lineSpacing = 1.08f;
-            Box(b, new Vector2(0f, top - 176f - bodyH * 0.5f), new Vector2(820f, bodyH));
-            Btn(card, "Đóng", UiStyle.Light, new Vector2(0f, -top + 86f), new Vector2(420f, 108f), 40).onClick.AddListener(Close);
-        }
+        /// <summary>
+        /// Thông báo chữ (vd thông tin bia mộ, lên cấp, chưa vào được màn): bong bóng BÁO ở trên màn, tự tắt theo độ dài chữ
+        /// (hoặc sau `seconds` nếu &gt; 0), chạm vào để tắt sớm. Không chặn chạm vườn, không đóng bong bóng chờ đang mở.
+        /// </summary>
+        public static void ShowCard(string title, string body, float seconds = 0f) =>
+            Notice(new NoticeReq { Title = title, Body = body, Icon = IconFor(title), Style = UiStyle.Sky, Seconds = seconds });
 
+        /// <summary>Đóng bong bóng CHỜ đang mở (bong bóng báo vẫn chạy tới hết giờ; xóa hết bằng <see cref="ClearNotices"/>).</summary>
         public static void Close()
         {
             if (_open != null) UnityEngine.Object.Destroy(_open);
             _open = null;
-            foreach (Texture t in _albumTextures)   // ảnh của album (Phase 15.4) đọc từ file: thả ra cho đỡ tốn RAM
-                if (t != null) UnityEngine.Object.Destroy(t);
-            _albumTextures.Clear();
+            _sticky = _capture = _openTop = false;
         }
 
-        private static readonly List<Texture> _albumTextures = new List<Texture>();
-
         /// <summary>
-        /// Thẻ có album ảnh (Phase 15.4, chạm bia mộ): tối đa 4 ảnh xếp 2 × 2 trong khung trắng có bóng, kèm chú thích, chữ bên dưới.
-        /// Thẻ tự giữ ảnh, đóng thẻ là thả ra. Không có ảnh thì như ShowCard.
+        /// Album ảnh (Phase 15.4, chạm bia mộ): bong bóng báo có tối đa 4 ảnh xếp 1 hàng kèm chú thích, chữ bên dưới.
+        /// Bong bóng tự giữ ảnh, tắt là thả ra. Không có ảnh thì như ShowCard.
         /// </summary>
         public static void ShowAlbum(string title, string body, List<Texture2D> photos, List<string> captions)
         {
@@ -262,39 +267,198 @@ namespace PawAI.Garden.View
                 return;
             }
             int n = Mathf.Min(4, photos.Count);
-            float grid = n > 2 ? 780f : 400f, h = 540f + grid, top = h * 0.5f;
-            RectTransform area = Modal("Album", true);
-            RectTransform card = Ui.Card(area, new Vector2(920f, h));
-            Center(card, Vector2.zero);
-            Badge(card, UiIcon.Heart, UiStyle.Rose);
-            Text t = Ui.Fit(Ui.Label(card, title, 54, UiTheme.Ink, TextAnchor.MiddleCenter, true), 30);
-            Box(t, new Vector2(0f, top - 114f), new Vector2(840f, 90f));
-            for (int i = 0; i < n; i++)
-            {
-                int row = i / 2, col = i % 2;
-                float x = n == 1 ? 0f : col == 0 ? -200f : 200f;
-                float y = top - 180f - 180f - row * 390f;
-                RectTransform frame = Ui.Node(card, "Frame");
-                Ui.Place(frame, new Vector2(0.5f, 0.5f), new Vector2(x, y + 20f), new Vector2(330f, 330f));
-                frame.localRotation = Quaternion.Euler(0f, 0f, (i % 2 == 0 ? -2.5f : 2f));
-                Ui.ShadowFor(frame, 18f, 0.25f, 8f);
-                Image white = Ui.Rounded(frame, Color.white, 18f, "White");
-                Ui.Stretch(white.rectTransform);
-                var go = new GameObject("Photo", typeof(RectTransform));
-                go.transform.SetParent(frame, false);
-                Ui.Stretch((RectTransform)go.transform, 14f, 14f, 14f, 14f);
-                var img = go.AddComponent<RawImage>();
-                img.texture = photos[i];
-                img.raycastTarget = false;
-                _albumTextures.Add(photos[i]);
-                string cap = captions != null && i < captions.Count ? captions[i] : null;
-                if (!string.IsNullOrEmpty(cap))
-                    Box(Ui.Fit(Ui.Label(card, cap, 28, UiTheme.InkSoft), 18), new Vector2(x, y - 172f), new Vector2(370f, 44f));
-            }
             for (int i = n; i < photos.Count; i++)   // ảnh thừa (không hiện): thả luôn
                 if (photos[i] != null) UnityEngine.Object.Destroy(photos[i]);
-            Box(Ui.Fit(Ui.Label(card, body, 33, UiTheme.InkSoft), 22), new Vector2(0f, -top + 220f), new Vector2(840f, 170f));
-            Btn(card, "Đóng", UiStyle.Light, new Vector2(0f, -top + 80f), new Vector2(420f, 104f), 40).onClick.AddListener(Close);
+            var req = new NoticeReq { Title = title, Body = body, Icon = UiIcon.Heart, Style = UiStyle.Rose, Now = true };
+            req.Photos = photos.GetRange(0, n);
+            req.Captions = captions;
+            Notice(req);
+        }
+
+        // ------------------------------------------------------------------ bong bóng báo (tự tắt)
+
+        /// <summary>1 bong bóng báo đang chờ hiện (lần lượt).</summary>
+        private sealed class NoticeReq
+        {
+            public string Title, Sub, Body;
+            public UiIcon Icon;
+            public UiStyle Style;
+            public float Seconds;
+            public Color? Paper;
+            public float MaxBody = 620f;
+            public List<Texture2D> Photos;
+            public List<string> Captions;
+
+            /// <summary>Người chơi vừa tự chạm mở (vd bia mộ): hiện ngay, không xếp hàng.</summary>
+            public bool Now;
+
+            public void Drop()   // bỏ không hiện: thả ảnh
+            {
+                if (Photos == null) return;
+                foreach (Texture2D t in Photos)
+                    if (t != null) UnityEngine.Object.Destroy(t);
+                Photos = null;
+            }
+        }
+
+        private const float NoticeTopGap = 300f;   // dưới dải HUD trên (thẻ thú, Coin, hòm thư)
+        private static readonly List<NoticeReq> _notices = new List<NoticeReq>();
+        private static GameObject _notice;
+        private static float _noticeEnd;
+
+        /// <summary>Đang hiện / còn bong bóng báo chờ hiện.</summary>
+        public static bool NoticeBusy => _notice != null || _notices.Count > 0;
+
+        /// <summary>Tắt hết bong bóng báo (vd vào trận).</summary>
+        public static void ClearNotices()
+        {
+            foreach (NoticeReq r in _notices) r.Drop();
+            _notices.Clear();
+            if (_notice != null) UnityEngine.Object.Destroy(_notice);   // ảnh đang hiện tự thả (UiOwnedTextures)
+            _notice = null;
+        }
+
+        /// <summary>Thời gian hiện mặc định: đủ đọc (~18 chữ cái / giây), 4..14 giây; có ảnh thêm 4 giây.</summary>
+        internal static float NoticeSeconds(string title, string sub, string body, bool photos, float max = 14f)
+        {
+            int chars = (title?.Length ?? 0) + (sub?.Length ?? 0) + (body?.Length ?? 0);
+            return Mathf.Clamp(3f + chars * 0.055f, 4f, max) + (photos ? 4f : 0f);
+        }
+
+        private static void Notice(NoticeReq r)
+        {
+            if (r.Now && _notice != null)   // tự mở: thay luôn cái đang hiện
+            {
+                UnityEngine.Object.Destroy(_notice);
+                _notice = null;
+            }
+            if (_notice == null)
+            {
+                ShowNotice(r);
+                return;
+            }
+            _notices.Add(r);
+            while (_notices.Count > 4)   // dồn quá nhiều: bỏ cái cũ nhất đang chờ
+            {
+                _notices[0].Drop();
+                _notices.RemoveAt(0);
+            }
+            _noticeEnd = Mathf.Min(_noticeEnd, Time.unscaledTime + 2.5f);   // có cái sau: cái đang hiện nhường sớm (vẫn đọc được 2,5 giây)
+        }
+
+        private static void NextNotice()
+        {
+            if (_notice != null || _notices.Count == 0) return;
+            NoticeReq r = _notices[0];
+            _notices.RemoveAt(0);
+            ShowNotice(r);
+        }
+
+        private static void ShowNotice(NoticeReq r)
+        {
+            Sfx.Play(SoundId.UiOpen, 0.18f, 1.15f);
+            bool photos = r.Photos != null && r.Photos.Count > 0;
+            const float w = 940f;
+            float bodyH = string.IsNullOrEmpty(r.Body) ? 0f : Mathf.Clamp(Lines(r.Body, 34, 860f) * 34f * 1.25f + 16f, 56f, r.MaxBody);
+            float subH = string.IsNullOrEmpty(r.Sub) ? 0f : 46f;
+            float photoH = photos ? 270f : 0f;
+            float h = 40f + 84f + subH + 10f + photoH + bodyH + 64f;
+            bool bottom = _open != null && _openTop;   // bong bóng đặt tên đang ở trên: báo xuống dưới
+
+            RectTransform root = Ui.Node(Safe, "Notice");
+            root.anchorMin = root.anchorMax = new Vector2(0.5f, bottom ? 0f : 1f);
+            root.pivot = new Vector2(0.5f, bottom ? 0f : 1f);
+            root.sizeDelta = new Vector2(w, h);
+            Color paper = r.Paper ?? UiTheme.Paper;
+            Ui.ShadowFor(root, 44f, 0.24f, 12f);
+            Tail(root, paper, up: bottom, x: 330f);
+            Image back = Ui.Rounded(root, paper, 44f, "Body");
+            Ui.Stretch(back.rectTransform);
+            back.raycastTarget = true;
+            Image accent = Ui.Rounded(root, UiTheme.Main(r.Style), 38f, "Accent");
+            Ui.Place(accent.rectTransform, new Vector2(0f, 1f), new Vector2(82f, -82f), new Vector2(96f, 96f));
+            Image ic = Ui.Icon(accent.rectTransform, r.Icon, Color.white, 58f);
+            Ui.Place(ic.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(58f, 58f));
+            float y = -40f;
+            Text t = Ui.Fit(Ui.Label(root, r.Title ?? "", 46, UiTheme.Ink, TextAnchor.MiddleLeft, true), 26);
+            Ui.Place(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(70f, y - 42f), new Vector2(w - 220f, 84f));
+            y -= 84f;
+            if (subH > 0f)
+            {
+                Text sub = Ui.Fit(Ui.Label(root, r.Sub, 28, UiTheme.InkSoft, TextAnchor.MiddleLeft), 18);
+                Ui.Place(sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(70f, y - subH * 0.5f), new Vector2(w - 220f, subH));
+                y -= subH;
+            }
+            y -= 10f;
+            if (photos)
+            {
+                int n = r.Photos.Count;
+                float cell = Mathf.Min(210f, (w - 60f) / n - 16f);
+                for (int i = 0; i < n; i++)
+                {
+                    float x = (i - (n - 1) * 0.5f) * (cell + 18f);
+                    RectTransform frame = Ui.Node(root, "Frame");
+                    Ui.Place(frame, new Vector2(0.5f, 1f), new Vector2(x, y - cell * 0.5f - 6f), new Vector2(cell, cell));
+                    frame.localRotation = Quaternion.Euler(0f, 0f, i % 2 == 0 ? -2.5f : 2f);
+                    Ui.ShadowFor(frame, 14f, 0.22f, 6f);
+                    Image white = Ui.Rounded(frame, Color.white, 14f, "White");
+                    Ui.Stretch(white.rectTransform);
+                    var go = new GameObject("Photo", typeof(RectTransform));
+                    go.transform.SetParent(frame, false);
+                    Ui.Stretch((RectTransform)go.transform, 10f, 10f, 10f, 10f);
+                    var img = go.AddComponent<RawImage>();
+                    img.texture = r.Photos[i];
+                    img.raycastTarget = false;
+                    string cap = r.Captions != null && i < r.Captions.Count ? r.Captions[i] : null;
+                    if (!string.IsNullOrEmpty(cap))
+                        Ui.Place(Ui.Fit(Ui.Label(root, cap, 24, UiTheme.InkSoft), 16).rectTransform, new Vector2(0.5f, 1f),
+                                 new Vector2(x, y - cell - 36f), new Vector2(cell + 16f, 40f));
+                }
+                root.gameObject.AddComponent<UiOwnedTextures>().Textures.AddRange(r.Photos);
+                r.Photos = null;
+                y -= photoH;
+            }
+            if (bodyH > 0f)
+            {
+                Text b = Ui.Label(root, r.Body, 34, UiTheme.InkSoft, TextAnchor.UpperLeft);
+                b.lineSpacing = 1.06f;
+                b.resizeTextForBestFit = true;   // chữ dài quá khung: nhỏ lại cho vừa
+                b.resizeTextMinSize = 22;
+                b.resizeTextMaxSize = 34;
+                Ui.Place(b.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, y - bodyH * 0.5f), new Vector2(w - 80f, bodyH));
+            }
+            Text hint = Ui.Label(root, "Chạm để đóng", 24, new Color(UiTheme.InkSoft.r, UiTheme.InkSoft.g, UiTheme.InkSoft.b, 0.7f), TextAnchor.MiddleRight);
+            Ui.Place(hint.rectTransform, new Vector2(1f, 0f), new Vector2(-170f, 36f), new Vector2(280f, 40f));
+            UiBar bar = Ui.Bar(root, new Vector2(w - 380f, 10f), UiTheme.Main(r.Style), new Color(0f, 0f, 0f, 0.08f));
+            Ui.Place((RectTransform)bar.transform, new Vector2(0f, 0f), new Vector2(40f + (w - 380f) * 0.5f, 36f), new Vector2(w - 380f, 10f));
+
+            var group = root.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = 0f;
+            GameObject self = root.gameObject;
+            var tap = back.gameObject.AddComponent<Button>();   // chạm vào bong bóng = tắt sớm
+            tap.targetGraphic = back;
+            tap.transition = Selectable.Transition.None;
+            tap.onClick.AddListener(() => _noticeEnd = Mathf.Min(_noticeEnd, Time.unscaledTime + 0.25f));
+
+            float start = Time.unscaledTime;
+            float life = r.Seconds > 0f ? r.Seconds : NoticeSeconds(r.Title, r.Sub, r.Body, photos, r.MaxBody > 700f ? 22f : 14f);
+            _noticeEnd = start + life;
+            float dir = bottom ? -1f : 1f;
+            Vector2 rest = new Vector2(0f, bottom ? 40f : -NoticeTopGap);
+            _notice = self;
+            self.AddComponent<UiTicker>().Tick = () =>
+            {
+                float now = Time.unscaledTime, k = now - start;
+                float inK = Mathf.Clamp01(k / 0.28f);
+                float outK = Mathf.Clamp01((_noticeEnd - now) / 0.3f);
+                group.alpha = Mathf.Min(inK, outK);
+                root.anchoredPosition = rest + new Vector2(0f, dir * 50f * (1f - inK) * (1f - inK));
+                bar.Set(Mathf.Clamp01((_noticeEnd - now) / Mathf.Max(0.01f, _noticeEnd - start)), false);
+                if (now < _noticeEnd) return;
+                UnityEngine.Object.Destroy(self);
+                if (_notice == self) _notice = null;
+                NextNotice();
+            };
         }
 
         // ------------------------------------------------------------------ dựng chung
@@ -320,34 +484,73 @@ namespace PawAI.Garden.View
         }
 
         /// <summary>
-        /// Mở 1 lớp mới (đóng lớp cũ): lớp tối phủ kín + khung vùng an toàn để đặt thẻ. closeOnDim = chạm ra ngoài thẻ là đóng.
+        /// Mở 1 bong bóng CHỜ mới (đóng cái cũ): lớp trong suốt không nhận chạm (chạm ngoài bong bóng vẫn tới vườn) + khung vùng an toàn.
+        /// sticky = bắt buộc bấm, bong bóng khác không thay được. Đang có bong bóng bắt buộc thì trả null (bên gọi bỏ qua) + nhắc.
         /// </summary>
-        private static RectTransform Modal(string name, bool closeOnDim, float dim = 0.5f)
+        private static RectTransform Bubble(string name, bool sticky = false, bool top = false)
+        {
+            if (_open != null && _sticky)
+            {
+                Toast("Xong bong bóng đang chờ trước đã nhé");
+                return null;
+            }
+            RectTransform area = Layer(name);
+            _sticky = sticky;
+            _openTop = top;
+            return area;
+        }
+
+        /// <summary>Chế độ riêng tự đọc chạm khắp màn (bảng luyện vẽ): lớp tối mờ, vườn bỏ qua chạm.</summary>
+        private static RectTransform Mode(string name, float dim)
+        {
+            if (_open != null && _sticky)
+            {
+                Toast("Xong bong bóng đang chờ trước đã nhé");
+                return null;
+            }
+            RectTransform area = Layer(name, dim);
+            _capture = true;
+            return area;
+        }
+
+        private static RectTransform Layer(string name, float dim = 0f)
         {
             Close();
             Sfx.Play(SoundId.UiOpen, 0.3f);
             RectTransform layer = Ui.Node(Root, name);
             Ui.Stretch(layer);
-            Image back = Ui.Dim(layer, new Color(UiTheme.DimBack.r, UiTheme.DimBack.g, UiTheme.DimBack.b, dim));
-            if (closeOnDim)
-            {
-                var closer = back.gameObject.AddComponent<Button>();
-                closer.targetGraphic = back;
-                closer.transition = Selectable.Transition.None;
-                closer.onClick.AddListener(Close);
-            }
+            if (dim > 0f) Ui.Dim(layer, new Color(UiTheme.DimBack.r, UiTheme.DimBack.g, UiTheme.DimBack.b, dim));
             RectTransform area = Ui.Node(layer, "Area");
             Ui.Stretch(area);
             area.gameObject.AddComponent<UiSafeArea>();
             _open = layer.gameObject;
+            if (_notice != null) _notice.transform.SetAsLastSibling();   // lớp mới tạo sau: kéo bong bóng báo lên trên
             return area;
         }
 
-        /// <summary>Đặt thẻ ở giữa vùng (dời `pos`).</summary>
-        private static void Center(RectTransform card, Vector2 pos)
+        /// <summary>Thân bong bóng chờ: thẻ giấy neo dưới màn (hoặc trên), có đuôi nhọn chỉ về phía vườn.</summary>
+        private static RectTransform BubbleCard(RectTransform area, Vector2 size, bool top = false, Color? color = null)
         {
-            card.anchorMin = card.anchorMax = card.pivot = new Vector2(0.5f, 0.5f);
-            card.anchoredPosition = pos;
+            Color paper = color ?? UiTheme.Paper;
+            RectTransform card = Ui.Card(area, size, paper);
+            card.anchorMin = card.anchorMax = card.pivot = new Vector2(0.5f, top ? 1f : 0f);
+            card.anchoredPosition = new Vector2(0f, top ? -NoticeTopGap : 40f);
+            Tail(card, paper, up: !top, x: -330f);
+            return card;
+        }
+
+        /// <summary>Đuôi bong bóng: ô vuông xoay 45° nằm sau thân, nhô nửa ra ở mép trên (`up`) hoặc mép dưới.</summary>
+        private static void Tail(RectTransform card, Color color, bool up, float x)
+        {
+            Image tail = Ui.Rounded(card, color, 10f, "Tail");
+            tail.raycastTarget = false;
+            RectTransform rt = tail.rectTransform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, up ? 1f : 0f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(62f, 62f);
+            rt.anchoredPosition = new Vector2(x, 0f);
+            rt.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            tail.transform.SetSiblingIndex(Mathf.Min(1, card.childCount - 1));   // sau bóng đổ, trước thân thẻ
         }
 
         /// <summary>Icon tròn to nhô lên giữa mép trên thẻ.</summary>
@@ -484,6 +687,19 @@ namespace PawAI.Garden.View
             input.lineType = InputField.LineType.SingleLine;
             root.gameObject.SetActive(true);
             return input;
+        }
+    }
+
+    /// <summary>Ảnh (texture đọc từ file) thuộc 1 bong bóng: bong bóng bị hủy thì thả ảnh cho đỡ tốn RAM.</summary>
+    public sealed class UiOwnedTextures : MonoBehaviour
+    {
+        public readonly List<Texture> Textures = new List<Texture>();
+
+        private void OnDestroy()
+        {
+            foreach (Texture t in Textures)
+                if (t != null) Destroy(t);
+            Textures.Clear();
         }
     }
 
