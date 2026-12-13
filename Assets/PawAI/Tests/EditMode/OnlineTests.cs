@@ -106,19 +106,22 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void Memorial_ShowsBestRank_RankStaysWithPlayer()
+        public void Memorial_ShowsBestRank_RankResetsForNewPet()
         {
             _pets.Rank.Elo = 1290;
             _rank.ApplyMatch(1290, BattleOutcome.Win0);   // lên Gold
-            int elo = _rank.Elo;
+            Assert.Greater(_rank.Elo, _cfg.Rank.StartElo);
             _pets.SetNeglectForDebug(_cfg.Health.DeathAfterHours + 1);
             Assert.AreEqual("Gold", _pets.Memorials[_pets.Memorials.Count - 1].BestRank, "bia mộ ghi rank cao nhất");
+            Assert.AreEqual(_cfg.Rank.StartElo, _rank.Elo, "bé mất: rank về như người mới (Dat, 13/12)");
+            Assert.AreEqual(0, _pets.Rank.Wins);
+            Assert.AreEqual(_cfg.Rank.StartElo, _pets.Rank.SeasonPeakElo);
+            Assert.IsTrue(_pets.RankResetPending, "chờ báo máy chủ xóa rank");
             _pets.MakeEggReadyForDebug();
             _pets.HatchEgg("Mới");
             Assert.AreEqual(RankTier.None, _pets.Current.BestTier, "thú mới chưa đấu");
-            Assert.AreEqual(elo, _rank.Elo, "Elo là của người chơi");
             Boot();
-            Assert.AreEqual(elo, _rank.Elo, "lưu qua mở lại app");
+            Assert.AreEqual(_cfg.Rank.StartElo, _rank.Elo, "lưu qua mở lại app");
         }
 
         [Test]

@@ -26,7 +26,7 @@ namespace PawAI.Core
     }
 
     /// <summary>
-    /// Nhiệm vụ ngày + quà đăng nhập theo chuỗi ngày + điểm đào kho báu (Phase 7.3, trong file lưu game; thú mất vẫn giữ).
+    /// Nhiệm vụ ngày + quà đăng nhập theo chuỗi ngày + điểm đào kho báu (Phase 7.3, trong file lưu game; bé mất thì chuỗi ngày bắt đầu lại).
     /// "Ngày" tính theo giờ trên máy (yyyy-MM-dd), giống lượt quảng cáo.
     /// </summary>
     public sealed class DailyData

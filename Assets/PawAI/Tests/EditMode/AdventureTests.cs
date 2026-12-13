@@ -258,7 +258,7 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void PetDeath_ResetsHuntMap_KeepsBookAndCoins()
+        public void PetDeath_ResetsHuntMapAndBook_KeepsCoins()
         {
             for (int i = 0; i < 6; i++) _adv.Complete(i, true, 1f);   // qua hết chương 1, mở chương 2
             _adv.Complete(6, false, 0f);
@@ -280,8 +280,9 @@ namespace PawAI.Tests
             Assert.AreEqual(0, _adv.NextStage, "đánh lại từ 1-1");
             Assert.AreEqual(0, _pets.Adventure.Wins);
             Assert.AreEqual(0, _pets.Adventure.Losses);
-            Assert.AreEqual(bookKills, _adv.KillsOf(MonsterKind.Slime), "sổ tay quái giữ nguyên");
-            Assert.AreEqual(nextKills, _adv.NextMilestone(MonsterKind.Slime).kills, "mốc sổ tay đã nhận không nhận lại");
+            Assert.AreEqual(0, _adv.KillsOf(MonsterKind.Slime), "sổ tay quái về 0");
+            Assert.AreEqual(1, _adv.NextMilestone(MonsterKind.Slime).kills, "mốc sổ tay bắt đầu lại từ con đầu");
+            Assert.AreEqual(0, _adv.MetCount);
             Assert.AreEqual(coins, _wallet.Coins, "Coin giữ nguyên");
 
             // file lưu cũng đã reset: bé mới nở ra vẫn bắt đầu từ 1-1
@@ -294,7 +295,9 @@ namespace PawAI.Tests
             Assert.AreEqual(0, adv.TotalStars);
             Assert.IsTrue(adv.IsUnlocked(0));
             Assert.IsFalse(adv.IsUnlocked(1));
-            Assert.AreEqual(bookKills, adv.KillsOf(MonsterKind.Slime));
+            Assert.AreEqual(0, adv.KillsOf(MonsterKind.Slime));
+            Assert.Greater(bookKills, 0);
+            Assert.Greater(nextKills, 1);
         }
     }
 }

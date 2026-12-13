@@ -160,6 +160,7 @@ namespace PawAI.Online
                 if (_retryIn < 0f) Start();
             }
             if (State != OnlineState.Online) return;
+            if (_pets.RankResetPending) ResetServerRank();   // bé vừa mất lúc đang nối máy chủ
             _uploadIn -= dt;
             if (_uploadIn <= 0f)
             {
@@ -245,7 +246,8 @@ namespace PawAI.Online
                 // máy đang giữ tài khoản là bản đúng: máy chủ có bản mới hơn (lỡ 2 máy cùng ghi) thì lần tải sau ghi đè
                 if (me.SaveRevision > _account.SaveRevision && !_account.NeedsDownload) _account.SaveRevision = me.SaveRevision;
                 SaveAccount();
-                _rank.Adopt(me.Rank);   // rank thật nằm ở máy chủ
+                if (_pets.RankResetPending) ResetServerRank();   // bé đã mất: xóa rank trên máy chủ, không chép rank cũ về
+                else _rank.Adopt(me.Rank);   // rank thật nằm ở máy chủ
                 _resyncIn = _cfg.ResyncEverySeconds;
                 _uploadIn = _cfg.UploadEverySeconds;
                 SetState(OnlineState.Online);
@@ -253,6 +255,23 @@ namespace PawAI.Online
                           _clock.OffsetSeconds.ToString("0.0") + " giây");
                 if (_account.NeedsDownload) DownloadForRestart(null);
                 else UploadIfChanged();
+            });
+        }
+
+        private bool _resettingRank;
+
+        /// <summary>Bé mất thì rank về lại từ đầu (Dat, 13/12): báo máy chủ, xong thì chép rank mới về + bỏ cờ chờ.</summary>
+        private void ResetServerRank()
+        {
+            if (_resettingRank) return;
+            _resettingRank = true;
+            _api.ResetRank(r =>
+            {
+                _resettingRank = false;
+                if (!r.Ok || r.Value == null) return;   // lần nối sau thử lại
+                _pets.RankResetPending = false;
+                _rank.Adopt(r.Value);
+                _log.Info("[PawAI] Bé mất: rank trên máy chủ về Elo " + r.Value.Elo);
             });
         }
 

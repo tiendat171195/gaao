@@ -84,7 +84,7 @@ namespace PawAI.Core
         void AddSeeds(CropKind kind, int count);
     }
 
-    /// <summary>Vườn rau (Phase 10.2, trong file lưu game; thú mất vẫn giữ): luống đất, hạt giống, giỏ quả đã hái.</summary>
+    /// <summary>Vườn rau (Phase 10.2, trong file lưu game; bé mất thì luống + sổ công thức về 0, hạt / quả / món nấu giữ): luống đất, hạt giống, giỏ quả đã hái.</summary>
     public sealed class FarmData
     {
         public List<PlotState> Plots = new List<PlotState>();

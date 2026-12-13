@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace PawAI.Core
 {
     /// <summary>
-    /// Đi dạo cùng bé (Phase 12.4, trong file lưu game; thú mất vẫn giữ): sổ hoa ép (đếm theo loài) + số lần đi ở từng nơi.
+    /// Đi dạo cùng bé (Phase 12.4, trong file lưu game; bé mất thì về 0): sổ hoa ép (đếm theo loài) + số lần đi ở từng nơi.
     /// Phase 17: bản đồ khám phá của từng nơi — sương mù đã xua, điểm mốc đã tìm thấy, mốc % khám phá đã nhận thưởng.
     /// Bạn bè bé gặp khi đi dạo là của riêng từng bé (nằm trong tình thân của bé).
     /// </summary>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using PawAI.Core;
 
 namespace PawAI.Online
 {
@@ -66,6 +67,9 @@ namespace PawAI.Online
         public void Me(Action<ApiResult<MeReply>> done) => Call("GET", "/v1/me", null, done);
 
         public void Rename(string name, Action<ApiResult<AuthReply>> done) => Call("PUT", "/v1/me/name", new RenameRequest { Name = name }, done);
+
+        /// <summary>Bé mất: máy chủ đưa rank về như người mới, trả rank mới.</summary>
+        public void ResetRank(Action<ApiResult<RankData>> done) => Call("POST", "/v1/me/rank/reset", null, done);
 
         public void GetSave(Action<ApiResult<SaveReply>> done) => Call("GET", "/v1/save", null, done);
 

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace PawAI.Core
 {
     /// <summary>
-    /// Tiến độ Thám hiểm (Phase 7.2, trong file lưu game). Bé mất thì sao + số trận về 0, bé mới đánh lại từ 1-1; sổ tay quái (Kills, BookLevel) giữ nguyên.
+    /// Tiến độ Thám hiểm (Phase 7.2, trong file lưu game). Bé mất thì về 0 hết (sao, số trận, sổ tay quái), bé mới đánh lại từ 1-1.
     /// </summary>
     public sealed class AdventureData
     {

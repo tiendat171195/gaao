@@ -75,7 +75,7 @@ namespace PawAI.Pet
         /// <summary>Phụ kiện + đồ trang trí đã mua (còn nguyên khi thú mất). File cũ chưa có thì tạo rỗng khi cần.</summary>
         public CosmeticsData Cosmetics;
 
-        /// <summary>Rank Elo + mùa giải của người chơi (thú mất vẫn giữ). File cũ chưa có thì tạo khi cần (Elo khởi đầu).</summary>
+        /// <summary>Rank Elo + mùa giải của người chơi (bé mất thì về như người mới). File cũ chưa có thì tạo khi cần (Elo khởi đầu).</summary>
         public RankData Rank;
 
         /// <summary>Tiến độ Thám hiểm (sao từng màn). File cũ chưa có thì tạo rỗng khi cần.</summary>
@@ -87,11 +87,16 @@ namespace PawAI.Pet
         /// <summary>Vườn rau: luống đất, hạt giống, giỏ quả (Phase 10.2). File cũ chưa có thì tạo khi cần.</summary>
         public FarmData Farm;
 
-        /// <summary>Sổ hoa ép + số lần đi dạo của người chơi (Phase 12.4, thú mất vẫn giữ). File cũ chưa có thì tạo khi cần.</summary>
+        /// <summary>Sổ hoa ép + số lần đi dạo của người chơi (Phase 12.4, bé mất thì về 0). File cũ chưa có thì tạo khi cần.</summary>
         public WalkData Walk;
 
         /// <summary>Phase 23: đã nhận thuốc tặng lần bé ốm đầu tiên chưa (1 lần / người chơi, bé mới vẫn không nhận lại).</summary>
         public bool FreeMedicineGiven;
+
+        /// <summary>
+        /// Bé mất lúc chưa báo được máy chủ: rank trên máy chủ còn phải xóa (OnlineService báo ở lần nối tới, xong thì về false).
+        /// </summary>
+        public bool RankResetPending;
     }
 
     // ---- Sự kiện (View lắng nghe qua EventBus) ----
@@ -465,7 +470,7 @@ namespace PawAI.Pet
                 _game.Egg.ReadyAtUtc = _time.UtcNow;
             _game.Pet = null;
             _eggAnnounced = false;
-            ResetAdventureOnDeath();
+            ResetProgressOnDeath();
             Save();
             _log.Info("[PawAI] '" + pet.Name + "' đã mất sau " + memorial.AgeDaysAtDeath().ToString("0.0") +
                       " ngày. Trứng mới nở sau " + _cfg.Health.EggAfterDeathHours.ToString("0") + " giờ.");
@@ -473,16 +478,45 @@ namespace PawAI.Pet
         }
 
         /// <summary>
-        /// Bé mất thì bản đồ săn quái về lại từ đầu (Dat, 13/12): xóa sao + số trận thắng / thua, bé mới đánh lại từ màn 1-1.
-        /// Giữ sổ tay quái (số con đã hạ + mốc thưởng đã nhận: không nhận lại Coin mốc cũ), Coin, quà ngày, rank.
+        /// Bé mất thì cả game về lại từ đầu cho bé mới (Dat, 13/12): bản đồ săn quái + sổ tay quái, rank, chuỗi quà ngày, vườn rau
+        /// (luống, số lần thu hoạch, sổ công thức), đi dạo. Bộ não, tình thân, kỷ niệm theo từng bé nên bé mới tự có bộ mới.
+        /// Chỉ giữ: Coin, đồ đã mua (phụ kiện, trang trí, đồ chơi), thức ăn (quả trong giỏ, hộp món đã nấu), hạt giống, bia mộ + trứng thừa hưởng 1 nét.
+        /// Hôm nay quà ngày / nhiệm vụ đã nhận vẫn tính là đã nhận (không nhận lại Coin trong ngày), mai chuỗi bắt đầu từ ngày 1.
         /// </summary>
-        private void ResetAdventureOnDeath()
+        private void ResetProgressOnDeath()
         {
             AdventureData a = _game.Adventure;
-            if (a == null) return;
-            a.Stars?.Clear();
-            a.Wins = 0;
-            a.Losses = 0;
+            if (a != null)
+            {
+                a.Stars?.Clear();
+                a.Kills?.Clear();
+                a.BookLevel?.Clear();
+                a.Wins = 0;
+                a.Losses = 0;
+            }
+            _game.Rank?.ResetForNewPet(_cfg.Rank.StartElo);
+            _game.RankResetPending = true;   // rank trên máy chủ (nếu có tài khoản) xóa ở lần nối tới
+            if (_game.Daily != null) _game.Daily.Streak = 0;
+            FarmData f = _game.Farm;
+            if (f != null)
+            {
+                f.Plots?.Clear();   // FarmService tạo lại luống trống khi cần
+                f.Harvests = 0;
+                f.Cooked?.Clear();   // sổ công thức về 0; hộp món đã nấu (Dishes) là thức ăn nên giữ
+            }
+            if (_game.Walk != null) _game.Walk = new WalkData();
+        }
+
+        /// <summary>Rank trên máy chủ còn phải xóa vì bé đã mất (OnlineService đọc / xóa cờ).</summary>
+        public bool RankResetPending
+        {
+            get => _game != null && _game.RankResetPending;
+            set
+            {
+                if (_game == null || _game.RankResetPending == value) return;
+                _game.RankResetPending = value;
+                Save();
+            }
         }
 
         /// <summary>Hành động chăm sóc (cho ăn, tắm, vuốt ve...): tăng 1 nhu cầu, tối đa 100.</summary>

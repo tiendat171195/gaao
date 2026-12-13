@@ -269,6 +269,53 @@ namespace PawAI.Server.Tests
             }
         }
 
+        private static void SetServerElo(LiveServer server, string id, int elo)
+        {
+            RankData r = server.Store.GetRank(id, DateTime.UtcNow);
+            r.Elo = elo;
+            r.Wins = 7;
+            r.SeasonPeakElo = elo;
+            server.Store.FinishMatch(new MatchRecord { Id = Guid.NewGuid().ToString("N"), StartedUtc = DateTime.UtcNow, EndedUtc = DateTime.UtcNow, AId = id, BId = "bot" },
+                                     id, r, null, null);
+        }
+
+        [Test]
+        public void PetDeath_ResetsServerRank_OnlineAndOffline()
+        {
+            using (var server = new LiveServer())
+            {
+                var phone = new Device(server.BaseUrl, "Kem");
+                phone.Online.Start();
+                PumpUntil(() => phone.Online.State == OnlineState.Online, 10, phone.Pump);
+                string id = phone.Online.PlayerId;
+                SetServerElo(server, id, 1400);
+                phone.Online.Refresh();
+                PumpUntil(() => phone.Rank.Elo == 1400, 10, phone.Pump);
+
+                // bé mất lúc đang nối máy chủ: báo ngay
+                phone.Pets.SetNeglectForDebug(phone.Pets.Config.Health.DeathAfterHours + 1);
+                Assert.AreEqual(1000, phone.Rank.Elo, "trên máy về ngay");
+                PumpUntil(() => !phone.Pets.RankResetPending, 10, phone.Pump);
+                RankData srv = server.Store.GetRank(id, DateTime.UtcNow);
+                Assert.AreEqual(1000, srv.Elo, "máy chủ cũng về Elo khởi đầu");
+                Assert.AreEqual(0, srv.Wins);
+                Assert.AreEqual(1000, srv.SeasonPeakElo);
+
+                // bé mất lúc offline: lần nối sau xóa rank máy chủ, không chép rank cũ về
+                phone.Pets.MakeEggReadyForDebug();
+                phone.Pets.HatchEgg("Miu");
+                SetServerElo(server, id, 1350);
+                phone.Online.OnPause();
+                phone.Pets.SetNeglectForDebug(phone.Pets.Config.Health.DeathAfterHours + 1);
+                Assert.IsTrue(phone.Pets.RankResetPending);
+                phone.Boot("Miu");   // mở lại game
+                phone.Online.Start();
+                PumpUntil(() => phone.Online.State == OnlineState.Online && !phone.Pets.RankResetPending, 10, phone.Pump);
+                Assert.AreEqual(1000, phone.Rank.Elo);
+                Assert.AreEqual(1000, server.Store.GetRank(id, DateTime.UtcNow).Elo);
+            }
+        }
+
         [Test]
         public void Save_Validation_Conflict_Auth()
         {

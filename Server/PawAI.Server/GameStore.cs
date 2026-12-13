@@ -197,6 +197,25 @@ CREATE TABLE IF NOT EXISTS matches (
             }
         }
 
+        /// <summary>Bé của người chơi đã mất: rank về như người mới (giữ mùa hiện tại). null nếu không có người chơi này.</summary>
+        public RankData ResetRank(string id, DateTime now)
+        {
+            lock (_gate)
+            {
+                using (SqliteConnection db = Open())
+                using (SqliteTransaction tx = db.BeginTransaction())
+                {
+                    RankData d = ReadRank(db, tx, id);
+                    if (d == null) return null;
+                    RankRules.RollSeason(d, now, _rank);
+                    d.ResetForNewPet(_rank.StartElo);
+                    WriteRank(db, tx, id, d);
+                    tx.Commit();
+                    return d;
+                }
+            }
+        }
+
         /// <summary>Ghi kết quả 1 trận: rank mới của các bên là người thật + lịch sử trận, trong 1 giao dịch.</summary>
         public void FinishMatch(MatchRecord rec, string idA, RankData rankA, string idB, RankData rankB)
         {

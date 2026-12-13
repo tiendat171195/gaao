@@ -22,6 +22,7 @@ namespace PawAI.Server
     ///   POST /v1/auth/redeem      nhập mã chuyển máy (giới hạn theo IP)
     ///   GET  /v1/me               hồ sơ + giờ + rank + bản lưu mới nhất          (cần đăng nhập)
     ///   PUT  /v1/me/name          đổi biệt danh                                    (cần đăng nhập)
+    ///   POST /v1/me/rank/reset    bé mất: rank về như người mới                    (cần đăng nhập)
     ///   GET  /v1/save, PUT /v1/save   tải về / tải lên file game                   (cần đăng nhập)
     ///   POST /v1/transfer-code    xin mã chuyển máy                                (cần đăng nhập)
     ///   GET  /v1/pvp              WebSocket tìm trận + PvP (PvpHub)
@@ -87,6 +88,16 @@ namespace PawAI.Server
                 if (name == null) return Err(400, "bad", "Biệt danh cần " + NetProto.NameMin + "–" + NetProto.NameMax + " ký tự");
                 PlayerRow renamed = store.Rename(p.Id, name);
                 return Json(new AuthReply { PlayerId = p.Id, Name = renamed?.Name ?? name });
+            });
+
+            app.MapPost("/v1/me/rank/reset", (HttpContext ctx) =>
+            {
+                PlayerRow p = Auth(ctx, store, time);
+                if (p == null) return Unauthorized();
+                RankData rank = store.ResetRank(p.Id, time.UtcNow);
+                if (rank == null) return Unauthorized();
+                log.LogInformation("Bé của {Id} đã mất: rank về Elo {Elo}", p.Id, rank.Elo);
+                return Json(rank);
             });
 
             app.MapGet("/v1/save", (HttpContext ctx) =>
