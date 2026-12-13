@@ -28,7 +28,7 @@ namespace PawAI.Garden.View
         private sealed class Butterfly
         {
             public Transform Body, WingL, WingR;
-            public float Phase, Radius, Height;
+            public float Phase, Radius, Height, Scale = 1f;
             public Vector3 Pos;
         }
 
@@ -329,19 +329,20 @@ namespace PawAI.Garden.View
 
         private Butterfly MakeButterfly(Color color, int i)
         {
-            Transform body = Prim.Group(transform, "Butterfly" + i);
-            Prim.Make(PrimitiveType.Sphere, body, Vector3.zero, new Vector3(0.025f, 0.025f, 0.09f), Prim.Hex("#3A3A3A"));
-            var f = new Butterfly
+            // cùng kiểu cánh vẽ với đàn bướm vườn (Dat 13/12 ẩn mẫu bướm khối cũ); không có shader cảnh vật thì tạm hình khối
+            Transform body = ButterflyModel.Build(transform, "Butterfly" + i, i, 1.35f, out Transform wl, out Transform wr);
+            var f = new Butterfly { Body = body, WingL = wl, WingR = wr, Phase = i * 2.1f, Radius = 0.9f + i * 0.2f, Height = 0.4f * i, Scale = 1.35f };
+            if (body == null)
             {
-                Body = body,
-                WingL = Prim.Group(body, "WingL"),
-                WingR = Prim.Group(body, "WingR"),
-                Phase = i * 2.1f,
-                Radius = 0.9f + i * 0.2f,
-                Height = 0.4f * i,
-            };
-            Prim.Make(PrimitiveType.Cube, f.WingL, new Vector3(-0.055f, 0f, 0f), new Vector3(0.1f, 0.004f, 0.085f), color, smoothness: 0.4f);
-            Prim.Make(PrimitiveType.Cube, f.WingR, new Vector3(0.055f, 0f, 0f), new Vector3(0.1f, 0.004f, 0.085f), color, smoothness: 0.4f);
+                body = Prim.Group(transform, "Butterfly" + i);
+                Prim.Make(PrimitiveType.Sphere, body, Vector3.zero, new Vector3(0.025f, 0.025f, 0.09f), Prim.Hex("#3A3A3A"));
+                f.Body = body;
+                f.Scale = 1f;
+                f.WingL = Prim.Group(body, "WingL");
+                f.WingR = Prim.Group(body, "WingR");
+                Prim.Make(PrimitiveType.Cube, f.WingL, new Vector3(-0.055f, 0f, 0f), new Vector3(0.1f, 0.004f, 0.085f), color, smoothness: 0.4f);
+                Prim.Make(PrimitiveType.Cube, f.WingR, new Vector3(0.055f, 0f, 0f), new Vector3(0.1f, 0.004f, 0.085f), color, smoothness: 0.4f);
+            }
             f.Pos = IdlePos(f, 0f);
             body.position = f.Pos;
             return f;
@@ -385,7 +386,7 @@ namespace PawAI.Garden.View
             {
                 bool show = _awake > 0.01f;
                 if (b.Body.gameObject.activeSelf != show) b.Body.gameObject.SetActive(show);
-                if (show) b.Body.localScale = Vector3.one * _awake;
+                if (show) b.Body.localScale = Vector3.one * (_awake * b.Scale);
             }
             if (_awake <= 0.01f) return;
             for (int i = 0; i < _flies.Count; i++)
@@ -399,9 +400,9 @@ namespace PawAI.Garden.View
                 Vector3 v = f.Pos - prev;
                 v.y = 0f;
                 if (v.sqrMagnitude > 1e-6f) f.Body.rotation = Quaternion.Slerp(f.Body.rotation, Quaternion.LookRotation(v), dt * 6f);
-                float flap = Mathf.Sin(t * 20f + f.Phase) * 55f;   // vỗ cánh
-                f.WingL.localRotation = Quaternion.Euler(0f, 0f, flap);
-                f.WingR.localRotation = Quaternion.Euler(0f, 0f, -flap);
+                float flap = 22f + Mathf.Sin(t * 20f + f.Phase) * 48f;   // vỗ cánh (cánh nâng lên quanh thân)
+                f.WingL.localRotation = Quaternion.Euler(0f, 0f, -flap);
+                f.WingR.localRotation = Quaternion.Euler(0f, 0f, flap);
             }
             if (Paused || pet == null || _play == null) return;
             if (_chaser < 0)

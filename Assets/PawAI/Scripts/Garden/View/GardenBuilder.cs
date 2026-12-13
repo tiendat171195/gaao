@@ -132,7 +132,7 @@ namespace PawAI.Garden.View
             BuildBed(layout.Get(ZoneType.Bed), decor);
             r.FoodSource = BuildFoodHut(layout.Get(ZoneType.FoodHut), r.Obstacles, decor, flat);
             BuildTraining(layout.Get(ZoneType.TrainingGround), r.Obstacles, decor);
-            BuildMemorial(layout.Get(ZoneType.Memorial), r.Obstacles, decor);
+            if (PawAI.Core.Features.Memorial) BuildMemorial(layout.Get(ZoneType.Memorial), r.Obstacles, decor);   // Phase 1 gác khu tưởng niệm
             if (PawAI.Core.Features.Shop) BuildShop(layout.Get(ZoneType.Shop), r.Obstacles);   // Phase 1 gác quầy hàng
             BuildAdventure(layout, r.Obstacles, decor, flat);
             BuildNightLights(layout, r);

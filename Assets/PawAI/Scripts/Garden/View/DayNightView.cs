@@ -12,13 +12,13 @@ namespace PawAI.Garden.View
     ///  * nắng đổi theo giờ máy: sáng sớm cam hồng chiếu xiên, trưa trắng ấm, chiều tà vàng cam bóng đổ dài, chạng vạng tím,
     ///    đêm ánh trăng xanh; ánh sáng môi trường + sương + màu nền đổi theo, đêm bớt rực màu một chút;
     ///  * đêm: đom đóm lập lòe quanh hồ / gốc cây / ổ ngủ (thỉnh thoảng 1 con bay tới chỗ bé, bé ngước nhìn),
-    ///    sao + trăng in bóng lấp lánh trên mặt hồ, đèn nấm cạnh ổ + đèn lồng chòi ăn tự sáng, dế kêu thay chim, cú mèo xa xa;
+    ///    sao lấp lánh soi trên mặt hồ (shader PawAI/Water, 13/12), đèn nấm cạnh ổ + đèn lồng chòi ăn tự sáng, dế kêu thay chim, cú mèo xa xa;
     ///  * vào màn đấu / săn quái (Paused, dùng chung đèn + camera): ánh sáng trưa cho dễ nhìn; về vườn thì đúng giờ ngay.
     /// Bảng DEV ép giờ thì trời chuyển mượt trong khoảng 2 giây.
     /// </summary>
     public sealed class DayNightView : MonoBehaviour
     {
-        private const int FireflyCount = 16, StarCount = 14;
+        private const int FireflyCount = 16;
         private const float FireflySize = 0.06f;
 
         private sealed class Firefly
@@ -46,10 +46,8 @@ namespace PawAI.Garden.View
         private float _sampleIn, _visitIn = 25f, _visitLeft;
         private int _visitor = -1;
         private bool _paused, _admired;
-        private Transform _fliesRoot, _pondRoot, _moon;
+        private Transform _fliesRoot;
         private readonly List<Firefly> _flies = new List<Firefly>();
-        private readonly List<Transform> _stars = new List<Transform>();
-        private readonly List<float> _starPhase = new List<float>();
         private readonly List<Lamp> _lamps = new List<Lamp>();
         private Func<WeatherNow> _weather;
 
@@ -100,7 +98,6 @@ namespace PawAI.Garden.View
             _color = color;
             _pet = pet;
             BuildFireflies(layout);
-            BuildPondSky(layout);
             if (built != null)
             {
                 if (built.NightLamp != null)   // đèn nấm: mũ hồng ấm + chấm trắng tự sáng, đèn điểm soi ổ ngủ
@@ -198,7 +195,6 @@ namespace PawAI.Garden.View
             float night = Night;
             float fade = Smooth(0.15f, 0.65f, night);
             UpdateFireflies(fade, dt);
-            UpdatePondSky(fade);
             float lampFade = Smooth(0.25f, 0.6f, night);
             foreach (Lamp l in _lamps) SetLamp(l, lampFade);
         }
@@ -312,58 +308,6 @@ namespace PawAI.Garden.View
             _visitor = UnityEngine.Random.Range(0, _flies.Count);
             _visitLeft = 8f;
             _admired = false;
-        }
-
-        // ------------------------------------------------------------------ sao + trăng in bóng trên mặt hồ
-
-        private void BuildPondSky(GardenLayout layout)
-        {
-            GardenZone pond = layout.Get(ZoneType.Pond);
-            if (pond == null) return;
-            _pondRoot = Prim.Group(transform, "PondSky", pond.Center.ToWorld(GardenGround.Terrain != null ? GardenGround.WaterLevel + 0.012f : 0.045f));
-            Material starMat = MaterialFactory.Glow(new Color(1.5f, 1.6f, 1.9f));
-            var lily = new[] { new Vector2(0.9f, 0.6f), new Vector2(-0.7f, -0.9f), new Vector2(-1.1f, 0.8f), new Vector2(0.35f, -0.25f) };
-            var rng = new System.Random(53);
-            float maxR = pond.Radius * 0.72f - 0.25f;   // trong lòng hồ (phần nước sâu)
-            for (int i = 0, tries = 0; i < StarCount && tries < 400; tries++)
-            {
-                var p = new Vector2(Rand(rng, -maxR, maxR), Rand(rng, -maxR, maxR));
-                if (p.magnitude > maxR) continue;
-                bool clear = true;
-                foreach (Vector2 l in lily)
-                    if (Vector2.Distance(p, l) < 0.4f) clear = false;
-                if (!clear) continue;
-                float size = Rand(rng, 0.04f, 0.08f);
-                GameObject s = Prim.Make(PrimitiveType.Quad, _pondRoot, new Vector3(p.x, 0f, p.y), Vector3.one * size, Color.white,
-                                         rotation: Quaternion.Euler(90f, Rand(rng, 0f, 90f), 0f), name: "Star" + i);
-                s.GetComponent<Renderer>().sharedMaterial = starMat;
-                _stars.Add(s.transform);
-                _starPhase.Add(Rand(rng, 0f, 10f));
-                i++;
-            }
-            // bóng trăng: đĩa sáng nhạt, gợn nhẹ theo sóng (chỗ đã chừa ở bảng lá súng)
-            GameObject moon = Prim.Make(PrimitiveType.Cylinder, _pondRoot, new Vector3(0.35f, 0f, -0.25f), new Vector3(0.42f, 0.002f, 0.42f),
-                                        Color.white, name: "Moon");
-            moon.GetComponent<Renderer>().sharedMaterial = MaterialFactory.Glow(new Color(1.35f, 1.35f, 1.15f));
-            _moon = moon.transform;
-            _pondRoot.gameObject.SetActive(false);
-        }
-
-        private void UpdatePondSky(float fade)
-        {
-            if (_pondRoot == null) return;
-            bool show = fade > 0.01f && !_paused;
-            if (_pondRoot.gameObject.activeSelf != show) _pondRoot.gameObject.SetActive(show);
-            if (!show) return;
-            float t = Time.time;
-            for (int i = 0; i < _stars.Count; i++)
-            {
-                float tw = 0.55f + 0.45f * Mathf.Sin(t * (2f + i % 3) + _starPhase[i]);   // lấp lánh
-                float baseSize = 0.04f + (i % 5) * 0.01f;
-                _stars[i].localScale = Vector3.one * (baseSize * fade * tw);
-            }
-            float ripple = 1f + 0.05f * Mathf.Sin(t * 1.3f);
-            _moon.localScale = new Vector3(0.42f * ripple * fade, 0.002f, 0.42f * (2f - ripple) * fade);
         }
 
         // ------------------------------------------------------------------ đèn tự sáng (nấm cạnh ổ, đèn lồng chòi ăn)

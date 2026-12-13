@@ -942,14 +942,25 @@ namespace PawAI.Garden.View
 
         // ================================================================== vật mục tiêu
 
+        /// <summary>Bướm cho mèo đuổi: cùng kiểu cánh vẽ với đàn bướm vườn (Dat 13/12 ẩn mẫu bướm khối cũ), to hơn chút cho dễ thấy.</summary>
         private Prop Butterfly(Vector3 at)
         {
-            Transform root = Prim.Group(transform, "HabitButterfly", at);
-            Color wing = Color.HSVToRGB(Random.value, 0.45f, 1f);
-            Prim.Make(PrimitiveType.Sphere, root, Vector3.zero, new Vector3(0.025f, 0.025f, 0.09f), Prim.Hex("#3A3A3A"));
-            var p = new Prop { Root = root, WingL = Prim.Group(root, "WingL"), WingR = Prim.Group(root, "WingR"), Pos = at, Flying = true };
-            Prim.Make(PrimitiveType.Cube, p.WingL, new Vector3(-0.055f, 0f, 0f), new Vector3(0.1f, 0.004f, 0.085f), wing, smoothness: 0.4f);
-            Prim.Make(PrimitiveType.Cube, p.WingR, new Vector3(0.055f, 0f, 0f), new Vector3(0.1f, 0.004f, 0.085f), wing, smoothness: 0.4f);
+            Transform root = ButterflyModel.Build(transform, "HabitButterfly", Random.Range(0, 4), 1.35f, out Transform wl, out Transform wr);
+            Prop p;
+            if (root != null)
+            {
+                root.position = at;
+                p = new Prop { Root = root, WingL = wl, WingR = wr, Pos = at, Flying = true };
+            }
+            else   // không có shader cảnh vật (máy lạ): tạm hình khối
+            {
+                root = Prim.Group(transform, "HabitButterfly", at);
+                Color wing = Color.HSVToRGB(Random.value, 0.45f, 1f);
+                Prim.Make(PrimitiveType.Sphere, root, Vector3.zero, new Vector3(0.025f, 0.025f, 0.09f), Prim.Hex("#3A3A3A"));
+                p = new Prop { Root = root, WingL = Prim.Group(root, "WingL"), WingR = Prim.Group(root, "WingR"), Pos = at, Flying = true };
+                Prim.Make(PrimitiveType.Cube, p.WingL, new Vector3(-0.055f, 0f, 0f), new Vector3(0.1f, 0.004f, 0.085f), wing, smoothness: 0.4f);
+                Prim.Make(PrimitiveType.Cube, p.WingR, new Vector3(0.055f, 0f, 0f), new Vector3(0.1f, 0.004f, 0.085f), wing, smoothness: 0.4f);
+            }
             if (_fly != null) Destroy(_fly.Root.gameObject);
             return p;
         }
@@ -991,9 +1002,12 @@ namespace PawAI.Garden.View
             if (butterfly)
             {
                 p.Flap += dt * 22f;
-                float a = Mathf.Sin(p.Flap) * 55f;
+                float a = 22f + Mathf.Sin(p.Flap) * 48f;   // vỗ từ hơi chúc xuống tới gần khép dựng, như đàn bướm vườn
                 p.WingL.localRotation = Quaternion.Euler(0f, 0f, -a);
                 p.WingR.localRotation = Quaternion.Euler(0f, 0f, a);
+                Vector3 v = p.Pos - p.Root.position;   // đầu bướm hướng theo đường bay
+                v.y = 0f;
+                if (v.sqrMagnitude > 1e-6f) p.Root.rotation = Quaternion.Slerp(p.Root.rotation, Quaternion.LookRotation(v), 1f - Mathf.Exp(-dt * 8f));
             }
             p.Root.position = p.Pos;
         }

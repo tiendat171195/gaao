@@ -136,7 +136,7 @@ namespace PawAI.Garden.View
 
         private void AddStone(MemorialEntry entry, bool animate)
         {
-            if (_zone == null) return;
+            if (_zone == null || !PawAI.Core.Features.Memorial) return;   // Phase 1 gác khu tưởng niệm: không dựng bia (dữ liệu vẫn lưu)
             if (_stones.Count >= MaxStones)
             {
                 Destroy(_stones[0].gameObject);

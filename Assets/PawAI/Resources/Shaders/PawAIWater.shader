@@ -3,7 +3,13 @@
 // UV0.x = quãng đường dọc suối (vân nước chảy xuôi dòng). Sóng nhỏ + pháp tuyến từ nhiễu cuộn (_NoiseTex.A), phản chiếu màu trời (_PawAISkyColor),
 // lấp lánh nắng, bọt bờ chập chờn, gợn sóng tròn quanh bé khi bé ở dưới nước (_PawAIRipple). Vẽ trong suốt sau vật đặc nên thấy thân bé chìm dưới nước.
 // Vườn sống động: vệt sóng loang sau lưng bé đang bơi (_PawAIWake0..2), giọt mưa lốm đốm vòng gợn khắp mặt hồ / suối (_PawAIWeather.x),
-// mây trôi phản chiếu trên mặt hồ + bóng mây lướt qua (_PawAICloudTex), mưa thì mặt nước sẫm lại, bớt lấp lánh.
+// mưa thì mặt nước sẫm lại, bớt lấp lánh.
+// Làm lại 13/12 (Dat: "hồ ao sen lâu lâu có bóng mây nhìn hơi bug"): bản cũ dán ảnh mây theo tọa độ mặt đất lên mặt hồ (mảng trắng trôi
+// không khớp mây nào trên trời, nhòe theo sóng) và DayNightView đặt đĩa "bóng trăng" sáng + sao bằng khối lên mặt hồ dù trời không có trăng.
+// Giờ mặt hồ soi trời thật theo hướng nhìn như gương: dải màu chân trời → đỉnh trời (_PawAISkyHorizon / _PawAISkyTop, giống vòm trời),
+// mây chỉ soi ở tia phản chiếu thấp (vòng mây trên trời nằm sát chân trời), trời nhiều mây thì cả mặt hồ trắng đục đều; đêm sao lấp lánh
+// tính trong shader theo hướng phản chiếu (đứng yên trên trời, không còn khối dán). Bóng mây lướt qua mặt nước mềm hơn trên đất
+// (mặt nước chủ yếu là phản chiếu trời): chỉ sẫm nhẹ + tắt lấp lánh nắng.
 Shader "PawAI/Water"
 {
     Properties
@@ -39,6 +45,10 @@ Shader "PawAI/Water"
         float4 _PawAIWake0;
         float4 _PawAIWake1;
         float4 _PawAIWake2;
+        // vòm trời (DayNightView đặt, dùng chung với PawAI/Sky): chân trời / đỉnh trời / màu mây
+        float4 _PawAISkyHorizon;
+        float4 _PawAISkyTop;
+        float4 _PawAICloudTint;
 
         float WaterHash(float2 p)
         {
@@ -181,24 +191,50 @@ Shader "PawAI/Water"
 
                 float3 V = GetWorldSpaceNormalizeViewDir(i.positionWS);
                 Light light = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
-                half shadow = lerp(0.55, 1.0, light.shadowAttenuation * PawAICloudShade(i.positionWS));
+                half cloudShade = PawAICloudShade(i.positionWS);
+                // bóng cây / nhà như cũ; bóng mây trên mặt nước nhẹ hơn trên đất (mặt nước chủ yếu là phản chiếu trời)
+                half shadow = lerp(0.6, 1.0, light.shadowAttenuation) * lerp(1.0, cloudShade, 0.5);
                 half3 baseCol = lerp(_ShallowColor.rgb, _DeepColor.rgb, pow(depth, 0.75));
                 baseCol *= (SampleSH(float3(0, 1, 0)) * 0.6 + light.color * shadow * 0.55);
                 half fres = pow(1.0 - saturate(dot(N, V)), 4.0);
-                half3 sky = _PawAISkyColor.rgb;
-                // mây trôi soi bóng trên mặt hồ (ảnh bóng mây lật như gương, trôi theo mây)
+
+                // soi trời theo hướng nhìn (gương): tia phản chiếu càng dựng → càng gần đỉnh trời
+                float3 Rf = reflect(-V, N);
+                half up = saturate(Rf.y);
+                half3 skyHor = _PawAISkyHorizon.rgb, skyTop = _PawAISkyTop.rgb;
+                if (dot(skyHor, skyHor) + dot(skyTop, skyTop) < 1e-5) { skyHor = _PawAISkyColor.rgb; skyTop = _PawAISkyColor.rgb; }   // chưa có vòm trời
+                half3 sky = lerp(skyHor, skyTop, smoothstep(0.02, 0.6, up));
+                half cover = saturate(_PawAIWeather.z);
+                half3 cloudCol = _PawAICloudTint.a > 0.0 ? _PawAICloudTint.rgb : half3(0.92, 0.93, 0.95);
                 if (_PawAICloudShadow.z > 0.0)
                 {
-                    float2 cuv = (i.positionWS.xz * 0.6 + N.xz * 6.0 - _PawAICloudShadow.xy * 0.8) * _PawAICloudShadow.z;
-                    half cd = SAMPLE_TEXTURE2D(_PawAICloudTex, sampler_PawAICloudTex, cuv).r;
-                    half cover = saturate(_PawAIWeather.z);
-                    half cloud = smoothstep(0.62 - cover * 0.4, 0.88 - cover * 0.35, cd);
-                    sky = lerp(sky, max(sky, half3(0.9, 0.92, 0.95) * (light.color * 0.6 + SampleSH(float3(0, 1, 0)) * 0.6)), cloud * 0.7);
+                    // vòng mây trên trời nằm thấp sát chân trời: chỉ tia phản chiếu thấp (mép hồ phía xa) mới thấy mây, trôi chậm theo gió
+                    float az = atan2(Rf.z, Rf.x) * 0.15915;   // -0.5..0.5 (×3 → ảnh lặp liền, không có đường nối)
+                    float2 cuv = float2(az * 3.0 + _PawAICloudShadow.x * 0.0015, up * 1.4 + 0.37);
+                    half cd = SAMPLE_TEXTURE2D_LOD(_PawAICloudTex, sampler_PawAICloudTex, cuv, 0).r;
+                    half band = smoothstep(0.0, 0.05, up) * (1.0 - smoothstep(0.18, 0.4, up));
+                    half low = smoothstep(0.55 - cover * 0.3, 0.85 - cover * 0.3, cd) * band;
+                    sky = lerp(sky, cloudCol, low * 0.8);
                 }
+                sky = lerp(sky, cloudCol * 0.9, cover * 0.5);   // trời nhiều mây: mặt hồ trắng đục đều, không loang lổ
                 sky *= 1.0 - rain * 0.25;
-                half3 color = lerp(baseCol, sky, saturate(fres * 0.75 + 0.06));
+                half3 color = lerp(baseCol, sky, saturate(fres * 0.8 + 0.08));
+                // đêm: sao lấp lánh soi trên mặt hồ (theo hướng phản chiếu: sao đứng yên trên trời, gợn theo sóng)
+                half night = saturate(_PawAINight);
+                if (night > 0.05 && rain < 0.5)
+                {
+                    float2 sp = Rf.xz / max(Rf.y, 0.2) * 9.0;
+                    float2 sc = floor(sp);
+                    float sh = WaterHash(sc + 11.7);
+                    if (sh > 0.93)
+                    {
+                        float2 sf = frac(sp) - (0.3 + 0.4 * float2(WaterHash(sc + 3.1), WaterHash(sc + 7.3)));
+                        half star = exp(-dot(sf, sf) * 160.0) * (0.55 + 0.45 * sin(t * (2.0 + sh * 6.0) + sh * 40.0));
+                        color += half3(1.0, 1.0, 1.15) * star * smoothstep(0.15, 0.65, night) * (1.0 - cover) * (1.0 - rain * 2.0);
+                    }
+                }
                 half3 H = SafeNormalize(light.direction + V);
-                color += light.color * pow(saturate(dot(N, H)), 220.0) * _Sparkle * shadow * (1.0 - rain * 0.7);
+                color += light.color * pow(saturate(dot(N, H)), 220.0) * _Sparkle * shadow * cloudShade * (1.0 - rain * 0.7);
                 // bọt: sát bờ chập chờn theo nhiễu, thác / chỗ chảy xiết trắng xóa, vòng sóng quanh bé
                 half n = Height(i.positionWS.xz * 1.7 + float2(t * 0.05, -t * 0.04));
                 half foam = saturate((foamV + (n - 0.5) * 0.5 - 0.35) * 2.5);

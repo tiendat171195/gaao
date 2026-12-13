@@ -47,6 +47,13 @@ namespace PawAI.Core
         public static bool Quests;
 
         /// <summary>
+        /// Khu tưởng niệm (Phase 2.1 / 15.4): bia đá trên đồi + bia mộ khắc tên, ảnh của từng bé đã mất, cảnh camera lia sang bia
+        /// mới nhô lên lúc bé mất. Phase 1 gác (Dat 13/12: "Tạm ẩn phần mộ luôn, sẽ làm ở phase khác"): vườn không dựng tượng đá lẫn
+        /// bia; bé mất thì camera sang thẳng quả trứng. Dữ liệu bia mộ vẫn ghi vào file lưu như cũ (bật lại là hiện đủ bia cũ).
+        /// </summary>
+        public static bool Memorial;
+
+        /// <summary>
         /// Trứng nở ra đủ 12 loài (bốc theo độ hiếm). Phase 1 chỉ có Mèo (Dat: "Cat only"; model 3D mới có đủ 12 dạng Mèo) nên mặc
         /// định tắt: thú mới + trứng sau khi bé mất đều là Mèo. Không thuộc nhóm "tính năng gác lại" của bảng DEV (bật nó lên thì
         /// loài khác mượn tạm model Mèo). Test bộ loài Phase 19 tự bật.
@@ -66,6 +73,7 @@ namespace PawAI.Core
             SeedShop = false;
             Book = false;
             Quests = false;
+            Memorial = false;
             AllSpecies = false;
         }
 
@@ -80,13 +88,14 @@ namespace PawAI.Core
             SeedShop = true;
             Book = true;
             Quests = true;
+            Memorial = true;
         }
 
         /// <summary>Mọi tính năng gác lại đều đang tắt (đúng bản Phase 1).</summary>
-        public static bool IsPhase1 => !Walks && !Pvp && !Tricks && !Kitchen && !Shop && !SeedShop && !Book && !Quests;
+        public static bool IsPhase1 => !Walks && !Pvp && !Tricks && !Kitchen && !Shop && !SeedShop && !Book && !Quests && !Memorial;
 
         /// <summary>Số tính năng gác lại đang bật (bảng DEV hiện).</summary>
         public static int DeferredOn => (Walks ? 1 : 0) + (Pvp ? 1 : 0) + (Tricks ? 1 : 0) + (Kitchen ? 1 : 0) + (Shop ? 1 : 0) + (SeedShop ? 1 : 0) + (Book ? 1 : 0) +
-                                       (Quests ? 1 : 0);
+                                       (Quests ? 1 : 0) + (Memorial ? 1 : 0);
     }
 }

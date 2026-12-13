@@ -649,12 +649,15 @@ namespace PawAI.Garden.View
                 dying.PlayDeath(() => done = true);
                 while (!done) yield return null;
             }
-            _focus.position = _memorial.Focus;
-            _camCtl.SetFollow(_focus);
-            yield return new WaitForSeconds(1.2f);
-            _memorial.Add(e.Memorial);
+            if (Features.Memorial)   // Phase 1 gác khu tưởng niệm: không lia camera sang bia, sang thẳng quả trứng
+            {
+                _focus.position = _memorial.Focus;
+                _camCtl.SetFollow(_focus);
+                yield return new WaitForSeconds(1.2f);
+                _memorial.Add(e.Memorial);
+            }
             _photos?.AddMemorial(e.Memorial);   // bé chưa có ảnh nào: chụp chân dung theo DNA
-            yield return new WaitForSeconds(3.2f);
+            yield return new WaitForSeconds(Features.Memorial ? 3.2f : 1.2f);
             ShowEgg();
             if (_egg != null) _camCtl.SetFollow(_egg.transform);
         }

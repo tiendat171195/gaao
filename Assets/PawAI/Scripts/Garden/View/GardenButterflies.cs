@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using PawAI.Core.Unity;
 using PawAI.Garden.Scenery;
 using UnityEngine;
 using NVec2 = System.Numerics.Vector2;
@@ -126,6 +127,94 @@ namespace PawAI.Garden.View
             Vector3 up = rot * Vector3.up;
             _mesh.Add(pos + rot * new Vector3(-bw, 0.004f, -len * 0.45f), pos + rot * new Vector3(bw, 0.004f, -len * 0.45f),
                       pos + rot * new Vector3(bw, 0.004f, len * 0.5f), pos + rot * new Vector3(-bw, 0.004f, len * 0.5f), bodyUv, body, up);
+        }
+    }
+
+    /// <summary>
+    /// 1 con bướm riêng lẻ cùng kiểu với đàn bướm vườn (<see cref="GardenButterflies"/>: cánh vẽ 4 loài trong ảnh cánh bướm, thân mảnh nhuộm
+    /// màu loài). Dùng cho bướm bé đuổi (tập tính mèo, vòm hoa) thay mẫu bướm khối vuông cũ (Dat 13/12: "các model bướm mới đẹp rồi, ẩn model
+    /// bướm cũ đi"). Gốc = thân bướm, đầu hướng +Z; WingL / WingR là 2 nút để vỗ cánh (xoay quanh trục Z, cánh nằm phẳng khi góc 0).
+    /// Không có shader cảnh vật (test / máy lạ) thì trả null để bên gọi dùng tạm hình khối.
+    /// </summary>
+    public static class ButterflyModel
+    {
+        private const float WingLen = 0.075f, WingSpan = 0.07f;
+        private static Material _mat;
+        private static readonly Dictionary<int, Mesh> _wing = new Dictionary<int, Mesh>();
+        private static readonly Dictionary<int, Mesh> _body = new Dictionary<int, Mesh>();
+
+        public static Transform Build(Transform parent, string name, int kind, float size, out Transform wingL, out Transform wingR)
+        {
+            wingL = wingR = null;
+            if (_mat == null) _mat = AtmosphereTex.Card("Garden_Butterfly", AtmosphereTex.Butterflies, 0.35f);
+            if (_mat == null) return null;
+            kind = ((kind % AtmosphereTextures.ButterflyKinds) + AtmosphereTextures.ButterflyKinds) % AtmosphereTextures.ButterflyKinds;
+            Transform root = Prim.Group(parent, name);
+            root.localScale = Vector3.one * size;
+            Part(root, "Body", BodyMesh(kind));
+            wingR = Prim.Group(root, "WingR");
+            Part(wingR, "Wing", WingMesh(kind, 1));
+            wingL = Prim.Group(root, "WingL");
+            Part(wingL, "Wing", WingMesh(kind, -1));
+            return root;
+        }
+
+        private static void Part(Transform parent, string name, Mesh mesh)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = _mat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        private static Rect Cell(int kind)
+        {
+            System.Numerics.Vector4 c = AtmosphereTextures.ButterflyCell(kind);
+            return new Rect(c.X, c.Y, c.Z - c.X, c.W - c.Y);
+        }
+
+        /// <summary>1 bên cánh nằm phẳng: gốc ở thân (x = 0), chóp ở x = side × sải; u 0 = gốc → 1 = chóp, v 0 = đuôi → 1 = đầu (như đàn bướm).</summary>
+        private static Mesh WingMesh(int kind, int side)
+        {
+            int key = kind * 2 + (side > 0 ? 1 : 0);
+            if (_wing.TryGetValue(key, out Mesh m) && m != null) return m;
+            Rect uv = Cell(kind);
+            m = Quad("ButterflyWing" + key,
+                     new Vector3(0f, 0f, -WingLen * 0.5f), new Vector3(side * WingSpan, 0f, -WingLen * 0.5f),
+                     new Vector3(side * WingSpan, 0f, WingLen * 0.5f), new Vector3(0f, 0f, WingLen * 0.5f), uv, new Color(1f, 1f, 1f, 0f));
+            _wing[key] = m;
+            return m;
+        }
+
+        /// <summary>Thân: 1 dải mảnh lấy chỗ gốc cánh đặc trong ảnh, nhuộm màu thân của loài.</summary>
+        private static Mesh BodyMesh(int kind)
+        {
+            if (_body.TryGetValue(kind, out Mesh m) && m != null) return m;
+            Rect c = Cell(kind);
+            var uv = new Rect(c.x + c.width * 0.12f, c.y + c.height * 0.48f, c.width * 0.04f, c.height * 0.04f);
+            System.Numerics.Vector3 bc = AtmosphereTextures.ButterflyBody(kind);
+            const float bw = 0.007f;
+            m = Quad("ButterflyBody" + kind, new Vector3(-bw, 0.004f, -WingLen * 0.45f), new Vector3(bw, 0.004f, -WingLen * 0.45f),
+                     new Vector3(bw, 0.004f, WingLen * 0.5f), new Vector3(-bw, 0.004f, WingLen * 0.5f), uv, new Color(bc.X * 2.2f, bc.Y * 2.2f, bc.Z * 2.2f, 0f));
+            _body[kind] = m;
+            return m;
+        }
+
+        private static Mesh Quad(string name, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Rect uv, Color color)
+        {
+            var m = new Mesh { name = name };
+            m.SetVertices(new List<Vector3> { a, b, c, d });
+            m.SetNormals(new List<Vector3> { Vector3.up, Vector3.up, Vector3.up, Vector3.up });
+            m.SetColors(new List<Color> { color, color, color, color });
+            m.SetUVs(0, new List<Vector2>
+            {
+                new Vector2(uv.xMin, uv.yMin), new Vector2(uv.xMax, uv.yMin), new Vector2(uv.xMax, uv.yMax), new Vector2(uv.xMin, uv.yMax),
+            });
+            m.SetTriangles(new List<int> { 0, 2, 1, 0, 3, 2 }, 0);
+            m.RecalculateBounds();
+            return m;
         }
     }
 }
