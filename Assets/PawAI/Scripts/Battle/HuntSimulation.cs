@@ -330,11 +330,10 @@ namespace PawAI.Battle
             Arena = HuntArena.For(_plan.Region, _cfg.ArenaRadius);
             _rng = new SeededRandom(seed, 21UL);
             Kit = kit ?? new BattleKit(BattleElement.None, 0);
-            BoltDef = HuntSkills.Bolt(Kit);
             SkillDef = HuntSkills.Special(Kit);
             DefenseDef = HuntSkills.Defense(Kit);
             UltimateDef = HuntSkills.Ultimate(Kit);
-            foreach (HuntSkillDef d in new[] { BoltDef, SkillDef, UltimateDef })
+            foreach (HuntSkillDef d in new[] { SkillDef, UltimateDef })
                 if (d != null) d.Element = Kit.Element;   // khắc hệ (Phase 24)
             Melee = HuntSpecies.Melee(Kit);
             PounceDef = HuntSpecies.Pounce(Kit);
@@ -407,8 +406,10 @@ namespace PawAI.Battle
             m != null && m.IsAlive && m.Entered &&
             (m.Phase == MonsterPhase.Stunned || m.Dizzy || m.StaggerLeft > 0f || (!m.Def.Boss && !m.Elite && m.Hp01 <= _cfg.OpenBelow));
 
-        /// <summary>Đạn hệ tự bắn (null = Baby: tự lao tới cắn), chiêu hệ, thế thủ, Tuyệt chiêu (null = chưa mở).</summary>
-        public HuntSkillDef BoltDef { get; }
+        /// <summary>
+        /// Chiêu hệ, thế thủ, Tuyệt chiêu (null = chưa mở). Đòn thường (tự đánh) luôn cận chiến ở mọi dạng: <see cref="Melee"/>;
+        /// đạn hệ tự bắn từ Child đã bỏ (Dat 13/12: "mèo mà đánh xa trong PvE nghe không đúng", chỉ chiêu mới được đánh xa).
+        /// </summary>
         public HuntSkillDef SkillDef { get; }
         public HuntDefenseDef DefenseDef { get; }
         public HuntSkillDef UltimateDef { get; }
@@ -850,15 +851,7 @@ namespace PawAI.Battle
                 if (h.BiteT >= _cfg.BiteHitTime)
                 {
                     h.BiteHitsLeft--;
-                    if (t != null && Edge(t) <= _cfg.BiteReach + 0.3f)
-                    {
-                        HuntMeleeDef md = Melee;
-                        var bite = new HuntSkillDef { Look = md.Look, Power = _cfg.BitePower * md.PowerMul };
-                        float share = 1f / Math.Max(1, md.Hits);
-                        DamageMonster(t, bite, bite.Power * share, 0f, true, share, interruptEarly: true);
-                        if (t.IsAlive && md.DotChance > 0f && _rng.NextDouble() < md.DotChance)
-                            ApplyDot(t, md.Dot, Damage(_cfg.BitePower * md.PowerMul, h.Atk, t.DefStat) * md.DotPerSecond, md.DotSeconds);
-                    }
+                    if (t != null && Edge(t) <= _cfg.BiteReach + 0.3f) MeleeHit(t);
                     if (h.BiteHitsLeft > 0) h.BiteT = _cfg.BiteHitTime - 0.1f;
                     else
                     {
@@ -871,10 +864,10 @@ namespace PawAI.Battle
             if (t == null) return;
             Face(h, t.X - h.X, t.Y - h.Y);
             float edge = Edge(t);
-            if (h.LungeLeft > 0f)   // Baby: lao tới quái
+            if (h.LungeLeft > 0f)   // lao tới quái (chạy / lướt sóng / vệt chớp / húc thép theo hệ)
             {
                 h.LungeLeft -= dt;
-                float step = Math.Min(Math.Max(0f, edge - _cfg.BiteReach * 0.6f), _cfg.LungeSpeed * dt);
+                float step = Math.Min(Math.Max(0f, edge - _cfg.BiteReach * 0.6f), DashSpeed * dt);
                 h.X += h.FaceX * step;
                 h.Y += h.FaceY * step;
                 ClampToArena(ref h.X, ref h.Y, _cfg.HunterSize);
@@ -883,28 +876,71 @@ namespace PawAI.Battle
                 h.LungeLeft = 0f;
             }
             if (h.AttackCd > 0f) return;
-            if (edge <= _cfg.BiteReach)   // sát bên: cắn (mạnh hơn đạn)
+            if (edge <= _cfg.BiteReach)   // sát bên: cào / cắn (đòn thường luôn cận chiến, Dat 13/12)
             {
-                h.AttackCd = _cfg.BiteCooldown * _cadence + (Melee.Hits - 1) * 0.1f;
+                h.AttackCd = _cfg.BiteCooldown * _cadence * Melee.CooldownMul + (Melee.Hits - 1) * 0.1f;
                 h.BiteT = 0f;
                 h.BiteHitsLeft = Math.Max(1, Melee.Hits);
                 SetAction(HunterAction.Bite);
                 Emit(HuntEventKind.Bite, t.Id, 0f, false, h.X, h.Y, (int)Melee.Look);
                 return;
             }
-            if (BoltDef != null && Dist(t.X, t.Y, h.X, h.Y) - t.Size <= _cfg.BoltRange)   // từ Child: tự bắn đạn hệ
+            if (edge <= DashRange)   // quái trong tầm áp sát: tự lao tới (Bóng tối: tan vào bóng, hiện ngay sau lưng quái)
             {
-                h.AttackCd = _cfg.BoltCooldown * _cadence;
-                FireProjectile(BoltDef, t.X - h.X, t.Y - h.Y, BoltDef.Power, false, t.X, t.Y);
-                Emit(HuntEventKind.Bolt, t.Id, 0f, false, h.X, h.Y, (int)Kit.Element);
-                return;
-            }
-            if (BoltDef == null && edge <= _cfg.LungeRange)   // Baby: quái ở gần thì tự lao tới cắn
-            {
-                h.LungeLeft = _cfg.LungeMaxTime;
+                float fromX = h.X, fromY = h.Y;
+                if (Melee.Dash == HuntDash.Blink && edge > _cfg.BlinkMin)   // ở sát rồi thì chỉ nhích tới như thường
+                {
+                    float reach = t.Size + _cfg.HunterSize + _cfg.BiteReach * 0.5f;
+                    float nx = t.X + h.FaceX * reach, ny = t.Y + h.FaceY * reach;   // đi xuyên qua, hiện phía sau quái
+                    ClampToArena(ref nx, ref ny, _cfg.HunterSize);
+                    if (Dist(nx, ny, t.X, t.Y) - (t.Size + _cfg.HunterSize) > _cfg.BiteReach)   // sau lưng là vách: hiện phía trước
+                    {
+                        nx = t.X - h.FaceX * reach;
+                        ny = t.Y - h.FaceY * reach;
+                        ClampToArena(ref nx, ref ny, _cfg.HunterSize);
+                    }
+                    h.X = nx;
+                    h.Y = ny;
+                    Face(h, t.X - h.X, t.Y - h.Y);
+                    h.AttackCd = 0.12f;   // hiện ra rồi mới cào
+                    Emit(HuntEventKind.Lunge, t.Id, 0f, false, fromX, fromY, (int)Melee.Dash);
+                    return;
+                }
+                h.LungeLeft = Math.Max(_cfg.LungeMaxTime, (DashRange + 0.5f) / DashSpeed);
                 SetAction(HunterAction.Lunge);
-                Emit(HuntEventKind.Lunge, t.Id, 0f, false, h.X, h.Y, 0);
+                Emit(HuntEventKind.Lunge, t.Id, 0f, false, fromX, fromY, (int)Melee.Dash);
             }
+        }
+
+        /// <summary>Tầm tự áp sát + tốc độ lao của đòn thường (theo hệ; Baby / chưa có hệ theo HuntConfig).</summary>
+        private float DashRange => Melee.DashRange > 0f ? Melee.DashRange : _cfg.LungeRange;
+        private float DashSpeed => Melee.DashSpeed > 0f ? Melee.DashSpeed : _cfg.LungeSpeed;
+
+        /// <summary>1 nhát đòn thường trúng quái sát bên: sức chia đều theo số nhát, thêm hiệu ứng hệ (đốt / chậm / tóe sóng / xuyên giáp / hút máu).</summary>
+        private void MeleeHit(HuntMonster t)
+        {
+            Hunter h = Hunter;
+            HuntMeleeDef md = Melee;
+            var bite = new HuntSkillDef
+            {
+                Look = md.Look, Element = md.Element, Power = _cfg.BitePower * md.PowerMul, BurnSeconds = md.BurnSeconds, BurnPower = md.BurnPower,
+                SlowSeconds = md.SlowSeconds, ArmorPierce = md.ArmorPierce,
+            };
+            float share = 1f / Math.Max(1, md.Hits);
+            float tx = t.X, ty = t.Y;
+            float dealt = DamageMonster(t, bite, bite.Power * share, md.CritBonus, true, share, interruptEarly: true);
+            if (t.IsAlive && md.DotChance > 0f && _rng.NextDouble() < md.DotChance)
+                ApplyDot(t, md.Dot, Damage(_cfg.BitePower * md.PowerMul, h.Atk, t.DefStat) * md.DotPerSecond, md.DotSeconds);
+            if (t.IsAlive && md.StunChance > 0f && t.StaggerLeft <= 0f && _rng.NextDouble() < md.StunChance)
+                Stun(t, t.Def.Boss || t.Elite ? md.StunSeconds * 0.5f : md.StunSeconds);
+            if (md.SplashRadius > 0f)   // Nước: tóe sóng trúng thêm quái đứng sát con bị cào (không làm chậm)
+            {
+                var splash = new HuntSkillDef { Look = md.Look, Element = md.Element, Power = bite.Power };
+                foreach (HuntMonster o in _monsters)
+                    if (o != t && o.IsAlive && o.Entered && Dist(o.X, o.Y, tx, ty) <= md.SplashRadius + o.Size)
+                        dealt += DamageMonster(o, splash, splash.Power * share * md.SplashShare, 0f, false, share * md.SplashShare, counter: false);
+            }
+            if (md.LifeSteal > 0f && dealt > 0f) Heal(dealt * md.LifeSteal);
         }
 
         private void UpdatePounce(float dt)

@@ -162,6 +162,8 @@ namespace UnityEngine
         public Vector3 right => rotation * Vector3.right;
         public Vector3 up => rotation * Vector3.up;
         public void SetParent(Transform p, bool keep) => _parent = p;
+        public Transform parent => _parent;
+        public string name = "";
     }
 
     public class GameObject : Object

@@ -33,7 +33,7 @@ namespace PawAI.Battle.View
     /// <summary>
     /// Màn Săn quái kiểu mới (màn DỌC, Phase 11.4) — bãi rừng tròn nhìn từ trên xuống, quái kéo vào từ mép theo đợt.
     /// Kéo ngón tay bất kỳ đâu = cần điều khiển cho bé chạy né vùng đỏ; thả tay = bé đứng yên TỰ ĐÁNH quái gần nhất
-    /// (Baby tự lao tới cắn, từ Child tự bắn đạn hệ). 3 nút chiêu theo hệ mở dần theo tiến hóa: chiêu hệ (Child), thủ hệ (Teen),
+    /// (luôn tự lao tới cào cận chiến; có hệ thì cào + cách áp sát theo hệ, Dat 13/12). 3 nút chiêu theo hệ mở dần theo tiến hóa: chiêu hệ (Child), thủ hệ (Teen),
     /// Tuyệt chiêu (Adult, cần đầy Nộ). Luật ở HuntSession / HuntSimulation (C# thuần); đây chỉ đọc chạm, chạy hoạt cảnh + tiếng
     /// theo sự kiện, camera nhìn chéo từ trên đi theo bé.
     /// Phase 24: nút Vồ (đòn nặng của loài), né đẹp thì chậm lại 1 nhịp + "PHẢN ĐÒN!", khựng hình khi vồ / chí mạng / phá thế,

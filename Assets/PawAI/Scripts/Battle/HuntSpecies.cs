@@ -17,7 +17,31 @@ namespace PawAI.Battle
         public float DotChance;
         public DotKind Dot = DotKind.Bleed;
         public float DotPerSecond = 0.25f, DotSeconds = 2.5f;
+
+        /// <summary>
+        /// Hệ của đòn thường (Dat 13/12: mèo đánh thường luôn cận chiến, kể cả khi đã tiến hóa; lên hệ thì đòn mang hiệu ứng + cách áp sát
+        /// theo hệ, chỉ chiêu mới được đánh xa). None = cào lông thường (Baby / chưa có hệ).
+        /// </summary>
+        public BattleElement Element;
+
+        /// <summary>Hiệu ứng hệ mỗi nhát: đốt (Lửa), làm chậm (Nước), xuyên giáp (Thép), chí mạng + hút máu (Bóng tối), choáng ngắn.</summary>
+        public float BurnSeconds, BurnPower, SlowSeconds, ArmorPierce, CritBonus, LifeSteal, StunChance, StunSeconds;
+
+        /// <summary>Nước: nhát cào tóe sóng trúng thêm quái quanh mục tiêu (bán kính, phần sức).</summary>
+        public float SplashRadius, SplashShare;
+
+        /// <summary>Hồi đòn × bấy nhiêu (Thép nặng tay chậm hơn chút).</summary>
+        public float CooldownMul = 1f;
+
+        /// <summary>Cách áp sát quái để cào: chạy lao, lướt sóng, vệt chớp, húc thép, hay biến vào bóng hiện cạnh quái.</summary>
+        public HuntDash Dash = HuntDash.Run;
+
+        /// <summary>Tầm tự áp sát (m, mép tới mép) + tốc độ lao (m/s). 0 = theo HuntConfig (LungeRange / LungeSpeed).</summary>
+        public float DashRange, DashSpeed;
     }
+
+    /// <summary>Cách bé tự áp sát quái để đánh thường (hình + luật lao). Blink = biến mất, hiện ngay cạnh quái (Bóng tối).</summary>
+    public enum HuntDash { Run = 0, Ember = 1, Glide = 2, Streak = 3, Charge = 4, Blink = 5 }
 
     /// <summary>
     /// Vồ (nút đòn riêng của loài khi săn, mở từ Baby — Phase 24): nhảy tới quái gần, đòn mạnh của loài.
@@ -82,16 +106,91 @@ namespace PawAI.Battle
         public static HuntMeleeDef Melee(BattleKit kit)
         {
             SpeciesDef sp = kit.SpeciesDef;
-            if (sp == null) return new HuntMeleeDef { Name = "Cắn", Look = HuntLook.Bite };
-            CombatTraits c = SpeciesCatalog.CombatOf(sp.Id, kit.Variant);
-            return new HuntMeleeDef
+            HuntMeleeDef d;
+            if (sp == null) d = new HuntMeleeDef { Name = "Cắn", Look = HuntLook.Bite };
+            else
             {
-                Name = string.IsNullOrEmpty(sp.QuickName) ? "Cắn" : sp.QuickName,
-                Look = LookOf(sp.Quick),
-                Hits = Math.Max(1, Math.Min(3, c.QuickHits)),
-                PowerMul = c.QuickTotal > 0f ? c.QuickTotal : 1f,
-                DotChance = c.QuickDotChance, Dot = c.Dot, DotPerSecond = c.DotPerSecond, DotSeconds = c.DotSeconds,
-            };
+                CombatTraits c = SpeciesCatalog.CombatOf(sp.Id, kit.Variant);
+                d = new HuntMeleeDef
+                {
+                    Name = string.IsNullOrEmpty(sp.QuickName) ? "Cắn" : sp.QuickName,
+                    Look = LookOf(sp.Quick),
+                    Hits = Math.Max(1, Math.Min(3, c.QuickHits)),
+                    PowerMul = c.QuickTotal > 0f ? c.QuickTotal : 1f,
+                    DotChance = c.QuickDotChance, Dot = c.Dot, DotPerSecond = c.DotPerSecond, DotSeconds = c.DotSeconds,
+                };
+            }
+            if (kit.HasSpecial && kit.Element != BattleElement.None) AddElement(d, kit);
+            return d;
+        }
+
+        /// <summary>
+        /// Đòn thường theo hệ (từ Child, mọi dạng tiến hóa): vẫn là cào sát bên, chỉ thêm hiệu ứng + đổi cách áp sát. Đủ bù cho việc
+        /// bỏ đạn hệ tự bắn (trước 13/12): tầm tự áp sát xa hơn Baby, nhưng bé phải tới sát mới gây sát thương.
+        /// </summary>
+        private static void AddElement(HuntMeleeDef d, BattleKit kit)
+        {
+            d.Element = kit.Element;
+            switch (kit.Element)
+            {
+                case BattleElement.Fire:   // vuốt rực lửa: mỗi nhát đốt cháy, lao tới để lại vệt than hồng
+                    d.Name = "Cào Lửa";
+                    d.BurnSeconds = 1.5f;
+                    d.BurnPower = 0.14f;
+                    d.Dash = HuntDash.Ember;
+                    d.DashRange = 3.2f;
+                    d.DashSpeed = 8.5f;
+                    break;
+                case BattleElement.Water:   // vuốt sóng: tóe nước trúng thêm quái đứng sát, làm chậm con bị cào; lướt trên sóng tới
+                    d.Name = "Cào Sóng";
+                    d.SlowSeconds = 0.6f;
+                    d.SplashRadius = 0.8f;
+                    d.SplashShare = 0.2f;
+                    d.Dash = HuntDash.Glide;
+                    d.DashRange = 3.2f;
+                    d.DashSpeed = 8f;
+                    break;
+                case BattleElement.Light:   // vuốt chớp: thêm 1 nhát cào nhanh, lóe thành vệt sáng tới quái từ xa hơn
+                    d.Name = "Cào Chớp";
+                    d.Hits = Math.Min(3, d.Hits + 1);
+                    d.PowerMul *= 1.25f;
+                    d.Dash = HuntDash.Streak;
+                    d.DashRange = 3.8f;
+                    d.DashSpeed = 14f;
+                    break;
+                case BattleElement.Steel:   // trảo thép: nặng tay, xuyên giáp, đôi khi làm quái choáng; húc thẳng tới
+                    d.Name = "Cào Thép";
+                    d.PowerMul *= 1.15f;
+                    d.CooldownMul = 1.15f;
+                    d.ArmorPierce = 0.4f;
+                    d.StunChance = 0.12f;
+                    d.StunSeconds = 0.4f;
+                    d.Dash = HuntDash.Charge;
+                    d.DashRange = 3f;
+                    d.DashSpeed = 9f;
+                    break;
+                case BattleElement.Shadow:   // vuốt bóng: dễ chí mạng, hút chút máu; tan vào bóng rồi hiện ngay sau lưng quái
+                    d.Name = "Cào Bóng";
+                    d.CritBonus = 10f;
+                    d.LifeSteal = 0.04f;
+                    d.Dash = HuntDash.Blink;
+                    d.DashRange = 3.4f;
+                    break;
+            }
+        }
+
+        /// <summary>Hiệu ứng hệ của đòn thường, ngắn gọn cho thẻ màn / sổ chiêu.</summary>
+        public static string MeleeEffect(HuntMeleeDef d)
+        {
+            switch (d.Dash)
+            {
+                case HuntDash.Ember: return "đốt cháy";
+                case HuntDash.Glide: return "lướt sóng tới, tóe nước trúng quái đứng cạnh, làm chậm";
+                case HuntDash.Streak: return "lóe tới như tia chớp, cào thêm 1 nhát";
+                case HuntDash.Charge: return "xuyên giáp, đôi khi làm choáng";
+                case HuntDash.Blink: return "hiện ra sau lưng quái, dễ chí mạng, hút chút máu";
+                default: return "";
+            }
         }
 
         /// <summary>Đòn Vồ của loài (nút riêng, mở từ Baby).</summary>

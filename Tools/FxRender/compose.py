@@ -32,7 +32,10 @@ def sheet(rows, cols_titles, out, title):
 els = [('fire', 'Lửa'), ('water', 'Nước'), ('light', 'Ánh sáng'), ('steel', 'Thép'), ('shadow', 'Bóng tối')]
 # 1. vết cào
 sheet([(n if k == 'fur' else 'Hệ ' + n, [f'claw_{k}_{i}' for i in range(5)]) for k, n in [('fur', 'Chưa có hệ')] + els],
-      ['0,03 s', '0,07 s', '0,12 s', '0,20 s', '0,30 s'], 'vet_cao.png', 'Đánh thường: vết cào 3 móng theo hệ')
+      ['0,04 s', '0,10 s', '0,18 s', '0,30 s', '0,48 s'], 'vet_cao.png', 'Đánh thường cận chiến: vết cào 3 móng + hạt theo hệ')
+dashn = {'fur': 'Chưa có hệ\nchạy tới', 'fire': 'Lửa\nlửa cháy theo bước', 'water': 'Nước\nlướt nước', 'light': 'Ánh sáng\nvệt sáng (xa hơn)', 'steel': 'Thép\nhúc tóe lửa', 'shadow': 'Bóng tối\nnhập bóng ra sau'}
+sheet([(dashn[k], [f'dash_{k}_{i}' for i in range(4)]) for k in ['fur', 'fire', 'water', 'light', 'steel', 'shadow']],
+      ['bật đi', 'đang lao', 'tới nơi', 'cào'], 'ap_sat.png', 'Đánh thường: cách áp sát theo hệ rồi cào')
 # 2. khiên
 sp = [('cat', 'Mèo · lông'), ('tiger', 'Hổ · bờm'), ('sparrow', 'Chim sẻ · cánh'), ('snake', 'Rắn · vảy'), ('dragon', 'Rồng · cánh rồng')]
 sheet([(n, [f'guard_{k}_{e}' for e, _ in els]) for k, n in sp], [n for _, n in els], 'khien.png', 'Khiên đỡ theo loài (hàng) × hệ (cột)')

@@ -462,7 +462,7 @@ namespace PawAI.Battle.View
                             for (int n = Rate(ref _acc4, 90f, dt); n > 0; n--)
                                 _g.Emit(new Glow { Pos = at + Jitter(0.06f), Vel = Vector3.up * Random.Range(0.2f, 0.8f) - v * 0.12f, Color = _pal.Main, EndColor = GlowFx.Hdr(_pal.Edge, 0.5f), Size = 0.34f, EndSize = 0.1f, Life = 0.32f, Gravity = -1f, Shape = GlowShape.Flame, Angle = Random.Range(-15f, 15f), Opacity = _pal.Body });
                             break;
-                        default:   // đạn hệ tự bắn
+                        default:   // đạn không kiểu (đánh thường không còn bắn xa)
                             Orb(at, 0.08f, _pal, 0.2f);
                             ElementTrail(at, v, dt);
                             _g.Draw(new Glow { Pos = at - v.normalized * 0.25f, Vel = v, Size = 0.1f, Stretch = 4f, Color = GlowFx.Hdr(_pal.Main, 0.8f), Shape = GlowShape.Streak, Facing = GlowFacing.Velocity, Opacity = _pal.Body * 0.5f });
@@ -531,6 +531,7 @@ namespace PawAI.Battle.View
             if (h.Shield > 0f && !buff)
                 _g.Draw(new Glow { Pos = c, Size = 1.4f, Color = GlowFx.Hdr(ElementPalette.Water.Main, 0.7f), Shape = GlowShape.Ring, Opacity = 0.3f });
             if (_plates != null) _plates.SetTarget(h.ArmorLeft > 0f || (buff && _el == BattleElement.Steel) ? 1f : 0f);
+            if (h.Action == HunterAction.Lunge) _moves.DashTrail((int)Sim.Melee.Dash, c, feet, _hunter.Forward, dt);   // vệt áp sát theo hệ
             if (h.Dashing)   // lướt chém: vệt tím
                 for (int n = Rate(ref _acc5, 70f, dt); n > 0; n--)
                     _g.Emit(new Glow { Pos = c + Jitter(0.15f), Color = GlowFx.Hdr(_pal.Main, 0.6f), EndColor = GlowFx.Hdr(_pal.Edge, 0.2f), Size = 0.4f, EndSize = 0f, Life = 0.25f, Opacity = _pal.Body * 0.8f });
@@ -580,6 +581,9 @@ namespace PawAI.Battle.View
                     }
                     break;
                 }
+                case HuntEventKind.Lunge:   // áp sát theo hệ (Value = HuntDash, X/Y = chỗ xuất phát)
+                    _moves.DashStart(e.Value, Ground(e.X, e.Y), Ground(h.X, h.Y), _hunter.Forward);
+                    break;
                 case HuntEventKind.Shot when e.Monster < 0:   // bé bắn: chớp ở miệng
                     _g.Flash(_hunter.Mouth, GlowFx.Hdr(_pal.Core, 0.6f), 0.3f, 0.08f);
                     break;

@@ -241,9 +241,9 @@ namespace PawAI.Battle.View
             Vector3 fwd = _hunter.Forward;
             switch (look)
             {
-                case HuntLook.Swipe:   // cào thật (Phase 25): 3 vệt móng cong quét theo chân vừa vung + vết rách trên quái + tia lửa văng
-                    ClawSlash(at, pal, hot, SwipeLeftToRight(), crit ? 1.18f : 1f);
-                    break;
+                case HuntLook.Swipe:   // cào thật: 3 vệt móng đậm màu hệ + hạt riêng của hệ (đánh thường cận chiến, Dat 13/12)
+                    _moves.ElementClaw(at, SwipeLeftToRight(), crit);
+                    return true;
                 case HuntLook.Peck:   // mổ: chớp nhọn + 2 tia ngắn theo hướng mổ
                     _g.Twinkle(at, hot, 0.55f, 0.2f, 180f);
                     _g.Beam(at - fwd * 0.35f + Vector3.up * 0.1f, at + fwd * 0.1f, GlowFx.Hdr(pal.Main, 0.9f), 0.07f, 0.12f);

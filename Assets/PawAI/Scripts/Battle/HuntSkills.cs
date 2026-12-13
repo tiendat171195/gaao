@@ -98,7 +98,7 @@ namespace PawAI.Battle
     /// <summary>Chiêu tác động thế nào: đạn bay / vệt thẳng / hình quạt / rơi xuống chỗ quái / quanh mình / lướt chém / hố hút.</summary>
     public enum HuntSkillForm { Projectile = 0, Line = 1, Cone = 2, AtTargets = 3, AroundSelf = 4, Dash = 5, Vortex = 6 }
 
-    /// <summary>1 chiêu của bé khi săn (đạn hệ tự bắn, chiêu hệ nút V, Tuyệt chiêu nút Z).</summary>
+    /// <summary>1 chiêu của bé khi săn (chiêu hệ nút V, Tuyệt chiêu nút Z; đòn thường tự đánh cũng mượn khuôn này).</summary>
     public sealed class HuntSkillDef
     {
         public string Name;
@@ -167,27 +167,12 @@ namespace PawAI.Battle
 
     /// <summary>
     /// Bộ chiêu khi săn theo hệ + giai đoạn (Phase 11.3) — cùng tên với chiêu PvP (Phase 20: tên chiêu riêng của dạng Loài × Hệ, FormSkills) cho dễ nhớ:
-    ///  Baby: chạy + tự lao tới cắn. Child: + tự bắn đạn hệ + nút chiêu hệ cấp 1. Teen: + nút thủ hệ.
+    ///  Baby: chạy + tự lao tới cào. Child: đòn cào mang hiệu ứng + cách áp sát theo hệ (HuntSpecies.Melee) + nút chiêu hệ cấp 1.
+    ///  Teen: + nút thủ hệ. Đòn tự đánh luôn cận chiến ở mọi dạng; chỉ chiêu (nút V / Z) mới đánh xa (Dat 13/12).
     ///  Adult: chiêu hệ cấp 2 + nút Tuyệt chiêu (cần đầy Nộ). Ultimate: Tuyệt chiêu cấp 2.
     /// </summary>
     public static class HuntSkills
     {
-        /// <summary>Đạn hệ tự bắn khi đứng yên (từ Child). null = chưa có (Baby / chưa có hệ): chỉ tự lao tới cắn.</summary>
-        public static HuntSkillDef Bolt(BattleKit kit)
-        {
-            if (!kit.HasSpecial || kit.Element == BattleElement.None) return null;
-            var b = new HuntSkillDef { Name = "Đạn " + ElementSkills.ElementName(kit.Element), Look = HuntLook.Bolt, Form = HuntSkillForm.Projectile, Power = 0.9f, Speed = 10f, Radius = 0.25f };
-            switch (kit.Element)
-            {
-                case BattleElement.Fire: b.BurnSeconds = 1.5f; b.BurnPower = 0.12f; break;
-                case BattleElement.Water: b.SlowSeconds = 1f; break;
-                case BattleElement.Light: b.Pierce = 1; b.Speed = 14f; break;
-                case BattleElement.Steel: b.ArmorPierce = 0.4f; b.Power = 0.95f; break;
-                case BattleElement.Shadow: b.CritBonus = 15f; break;
-            }
-            return b;
-        }
-
         /// <summary>Chiêu hệ (nút V): cấp 1 từ Child, cấp 2 từ Adult. null = chưa mở.</summary>
         public static HuntSkillDef Special(BattleKit kit)
         {
@@ -279,7 +264,8 @@ namespace PawAI.Battle
         {
             HuntSkillDef v = Special(kit), z = Ultimate(kit);
             HuntDefenseDef d = Defense(kit);
-            string s = Bolt(kit) != null ? "Đứng yên: tự bắn đạn " + ElementSkills.ElementName(kit.Element) : "Đứng yên: tự lao tới đánh gần";
+            HuntMeleeDef m = HuntSpecies.Melee(kit);
+            string s = "Đứng yên: tự lao tới " + m.Name.ToLowerInvariant() + (m.Element != BattleElement.None ? " (" + HuntSpecies.MeleeEffect(m) + ")" : "");
             s += v != null ? " · Chiêu: " + v.Name : " · Chiêu hệ mở khi lên Child";
             s += d != null ? " · Thủ: " + d.Name : " · Thủ hệ mở khi lên Teen";
             s += z != null ? " · Tuyệt chiêu: " + z.Name : " · Tuyệt chiêu mở khi lên Adult";

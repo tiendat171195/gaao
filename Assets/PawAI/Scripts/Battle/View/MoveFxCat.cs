@@ -63,8 +63,9 @@ namespace PawAI.Battle.View
                 case MoveStyle.CatFireClaws:
                 case MoveStyle.CatWaterClaws:
                 case MoveStyle.CatSteelClaws:   // móng tụ sáng, vung ra
-                    _g.Flash(center + right * 0.3f, GlowFx.Hdr(pal.Core, 0.7f), 0.7f, 0.12f);
-                    for (int i = 0; i < 3; i++) _g.Twinkle(center + right * 0.3f + up * ((i - 1) * 0.12f), pal.Core, 0.3f, 0.18f, 300f);
+                    _g.Flash(center + right * 0.3f, GlowFx.Hdr(pal.Main, 1f), 1f, 0.14f);
+                    for (int i = 0; i < 3; i++) _g.Twinkle(center + right * 0.3f + up * ((i - 1) * 0.14f), ClawHot(Element), 0.42f, 0.2f, 300f);
+                    ClawAccent(center + right * 0.3f, true, 0.6f);
                     return true;
                 case MoveStyle.CatLightStarClaws:
                     for (int i = 0; i < 10; i++)
@@ -78,7 +79,8 @@ namespace PawAI.Battle.View
                     ElementBurst(feet + Vector3.up * 0.2f, pal, 1.2f);
                     return true;
                 case MoveStyle.CatWaterSurf:
-                    _g.Emit(new Glow { Pos = OnFloor(feet), Size = 1.2f, EndSize = 2.6f, Life = 0.45f, Color = pal.Core, EndColor = GlowFx.Hdr(pal.Main, 0.4f), Shape = GlowShape.Splash, Facing = GlowFacing.Ground, Angle = Random.Range(0f, 360f), Opacity = 0.3f });
+                    _g.Ring(OnFloor(feet, 0.05f), GlowFx.Hdr(pal.Core, 0.9f), 0.3f, 1.4f, 0.35f, true);   // nước tóe vòng quanh chân (thay hình Splash trông như con vi khuẩn)
+                    _g.Burst(feet + Vector3.up * 0.15f, new Color(0.8f, 2.4f, 3f), 14, 2.6f, 0.08f, 0.5f, pal.Main, 8f, 0.8f, opacity: 0.35f);
                     return true;
                 case MoveStyle.CatLightHolyPounce:
                     _g.Beam(center + up * 3f, center, GlowFx.Hdr(pal.Main, 0.8f), 0.6f, 0.3f);
@@ -111,23 +113,26 @@ namespace PawAI.Battle.View
             switch (s)
             {
                 case MoveStyle.CatFireClaws:   // 3 vuốt lửa hình lưỡi liềm bay sát nhau, lửa liếm theo
-                    FlyingClaws(at, vel, 3, pal, 0.5f);
+                    FlyingClaws(at, vel, 3, pal, 0.72f);
                     for (int n = Rate(ref _accB, 70f, dt); n > 0; n--)
-                        _g.Emit(new Glow { Pos = at + Jitter(0.18f), Vel = Vector3.up * Random.Range(0.4f, 1f) - vel * 0.12f, Color = pal.Core, EndColor = GlowFx.Hdr(pal.Edge, 0.4f), Size = 0.36f, EndSize = 0.08f, Life = 0.3f, Gravity = -1f, Shape = GlowShape.Flame, Angle = Random.Range(-15f, 15f), Opacity = pal.Body });
+                        _g.Emit(new Glow { Pos = at + Jitter(0.25f), Vel = Vector3.up * Random.Range(0.4f, 1f) - vel * 0.12f, Color = new Color(3f, 1.4f, 0.3f), EndColor = GlowFx.Hdr(pal.Edge, 0.4f), Size = 0.45f, EndSize = 0.08f, Life = 0.3f, Gravity = -1f, Shape = GlowShape.Flame, Angle = Random.Range(-15f, 15f), Opacity = pal.Body });
                     return true;
                 case MoveStyle.CatWaterClaws:   // 2 vuốt nước trong veo, bọt nước rơi rớt phía sau
-                    FlyingClaws(at, vel, 2, pal, 0.46f);
+                    FlyingClaws(at, vel, 2, pal, 0.66f);
                     for (int n = Rate(ref _accB, 30f, dt); n > 0; n--)
-                        _g.Emit(new Glow { Pos = at + Jitter(0.2f), Vel = -vel * 0.1f + Vector3.up * 0.3f, Size = Random.Range(0.06f, 0.14f), EndSize = 0.16f, Life = 0.5f, Gravity = 1f, Color = pal.Core, Shape = GlowShape.Ring, Opacity = 0.3f });
+                        _g.Emit(new Glow { Pos = at + Jitter(0.2f), Vel = -vel * 0.1f + Vector3.up * 0.3f, Size = Random.Range(0.08f, 0.18f), EndSize = 0.2f, Life = 0.5f, Gravity = 1f, Color = new Color(0.8f, 2.4f, 3f), Shape = GlowShape.Ring, Opacity = 0.3f });
                     return true;
                 case MoveStyle.CatSteelClaws:   // lưỡi móng thép xoay tít như đĩa cưa, ánh kim chớp
                 {
                     CamAxes(out Vector3 right, out Vector3 up, out _);
                     float spin = _clock * 1400f;
                     for (int b = 0; b < 3; b++)
-                        _g.DrawArc(new ArcGlow { Center = at, U = right, V = up, Radius = 0.2f, From = spin + b * 120f + 95f, To = spin + b * 120f, Width = 0.12f, Color = GlowFx.Hdr(pal.Core, 0.95f), Opacity = 0.3f, Shape = GlowShape.Slash });
-                    _g.Draw(new Glow { Pos = at, Size = 0.18f, Color = GlowFx.Hdr(pal.Main, 1f), Shape = GlowShape.Ring, Opacity = 0.4f });
-                    if (Random.value < dt * 14f) _g.Twinkle(at + Jitter(0.15f), pal.Core, 0.22f, 0.1f, 400f);
+                        _g.DrawArc(new ArcGlow { Center = at, U = right, V = up, Radius = 0.36f, From = spin + b * 120f + 95f, To = spin + b * 120f, Width = 0.2f, Color = GlowFx.Hdr(pal.Core, 1f), Opacity = 0.35f, Shape = GlowShape.Slash });
+                    _g.Draw(new Glow { Pos = at, Size = 0.42f, Color = GlowFx.Hdr(pal.Main, 1.2f), Shape = GlowShape.Ring, Opacity = 0.45f });
+                    _g.Draw(new Glow { Pos = at, Size = 0.2f, Color = GlowFx.Hdr(pal.Core, 0.8f) });
+                    for (int n = Rate(ref _accB, 40f, dt); n > 0; n--)   // lưỡi cưa văng tia lửa cam
+                        _g.Emit(new Glow { Pos = at + Jitter(0.3f), Vel = Jitter(3f) - vel * 0.15f, Color = new Color(3.2f, 1.6f, 0.35f), EndColor = new Color(1.4f, 0.35f, 0.05f), Size = 0.05f, EndSize = 0.01f, Stretch = 3f, Life = 0.25f, Gravity = 5f, Shape = GlowShape.Spark, Facing = GlowFacing.Velocity });
+                    if (Random.value < dt * 14f) _g.Twinkle(at + Jitter(0.2f), pal.Core, 0.3f, 0.1f, 400f);
                     return true;
                 }
                 default:
@@ -142,16 +147,25 @@ namespace PawAI.Battle.View
             switch (s)
             {
                 case MoveStyle.CatFireClaws:   // dấu 3 móng cháy rực + nổ lửa + đất nứt
-                    ClawSlash(at, pal, pal.Core, Random.value < 0.5f, 1.35f);
+                {
+                    bool l2r = Random.value < 0.5f;
+                    ClawSlash(at, pal, ClawHot(Element), l2r, 1.5f);
+                    ClawAccent(at, l2r, 1.3f);
                     Explode(at, pal, Mathf.Max(0.8f, radius * 0.6f), true);
                     return true;
+                }
                 case MoveStyle.CatWaterClaws:   // 2 vuốt nước xé ra + nước tóe
-                    ClawSlash(at, pal, pal.Core, Random.value < 0.5f, 1.25f, 2);
-                    _g.Emit(new Glow { Pos = at, Size = 0.8f, EndSize = radius * 2.6f, Life = 0.42f, Color = pal.Core, EndColor = GlowFx.Hdr(pal.Main, 0.4f), Shape = GlowShape.Splash, Angle = Random.Range(0f, 360f), Opacity = 0.3f });
-                    _g.Burst(at, pal.Core, 22, 3.2f, 0.09f, 0.6f, pal.Main, 9f, 0.6f, opacity: 0.35f);
+                {
+                    bool l2r = Random.value < 0.5f;
+                    ClawSlash(at, pal, ClawHot(Element), l2r, 1.4f, 2);
+                    ClawAccent(at, l2r, 1.4f);
+                    _g.Ring(at, GlowFx.Hdr(pal.Core, 0.9f), 0.4f, radius * 2.2f, 0.3f);
+                    _g.Burst(at, new Color(0.8f, 2.4f, 3f), 22, 3.2f, 0.08f, 0.6f, pal.Main, 9f, 0.6f, opacity: 0.35f);
+                }
                     return true;
                 case MoveStyle.CatSteelClaws:   // lưỡi thép rạch 2 vết + mảnh kim loại văng
-                    ClawSlash(at, pal, pal.Core, Random.value < 0.5f, 1f, 2);
+                    ClawSlash(at, pal, ClawHot(Element), Random.value < 0.5f, 1.2f, 2);
+                    ClawAccent(at, true, 1.1f);
                     for (int i = 0; i < 8; i++)
                         _g.Emit(new Glow { Pos = at + Jitter(0.2f), Vel = Jitter(4.5f), Size = 0.12f, EndSize = 0.05f, Life = 0.35f, Drag = 3f, Gravity = 7f, Color = pal.Core, EndColor = pal.Edge, Shape = GlowShape.Shard, Spin = Random.Range(-500f, 500f) });
                     return true;
@@ -167,7 +181,8 @@ namespace PawAI.Battle.View
             ElementPalette pal = Pal;
             CamAxes(out _, out Vector3 up, out Vector3 fwd);
             Eyes(at + up * 0.45f - fwd * 0.6f, 0.08f, EyeRed, 0.3f);   // mắt đỏ lóe ngay trước nhát cào
-            ClawSlash(at, pal, crit ? Gold : pal.Core, Random.value < 0.5f, 1.45f, 1);
+            ClawSlash(at, pal, crit ? Gold : ClawHot(Element), Random.value < 0.5f, 1.45f, 1);
+            ClawAccent(at, true, 1.2f);
             ClawSlash(at, pal, crit ? Gold : EyeRed, Random.value < 0.5f, 1.05f, 2, 0.04f);
             Smoke(at, pal, 6, 1f);
             return true;
@@ -332,7 +347,7 @@ namespace PawAI.Battle.View
                 }
                 case MoveStyle.CatFireNineLives:   // linh hồn mèo lửa đâm xuống: nổ lớn + dấu 3 móng cháy + vòng lửa
                     Explode(z.Ground + Vector3.up * 0.35f, pal, z.Big ? 1.6f : 1.35f, true);
-                    ClawSlash(z.Ground + Vector3.up * 0.5f, pal, pal.Core, Random.value < 0.5f, 1.7f);
+                    ClawSlash(z.Ground + Vector3.up * 0.5f, pal, ClawHot(Element), Random.value < 0.5f, 1.7f);
                     Geyser(OnFloor(z.Ground), pal, 0.8f);
                     if (z.Big) After(0.12f, () => _g.Ring(OnFloor(z.Ground, 0.04f), GlowFx.Hdr(pal.Main, 1f), 0.4f, z.Radius * 3.2f, 0.5f, true));
                     Shake?.Invoke(0.1f);
@@ -563,10 +578,10 @@ namespace PawAI.Battle.View
             {
                 float o = k - (n - 1) * 0.5f;
                 Vector3 c = at - d * radius + side * (o * 0.16f) - d * (Mathf.Abs(o) * 0.08f);
-                _g.DrawArc(new ArcGlow { Center = c, U = d, V = side, Radius = radius, From = 62f, To = -62f, Width = 0.17f, Color = GlowFx.Hdr(pal.Main, 1f), Opacity = pal.Body * 0.55f });
-                _g.DrawArc(new ArcGlow { Center = c, U = d, V = side, Radius = radius + 0.03f, From = 58f, To = -58f, Width = 0.06f, Color = pal.Core });
+                _g.DrawArc(new ArcGlow { Center = c, U = d, V = side, Radius = radius, From = 64f, To = -64f, Width = 0.26f, Color = GlowFx.Hdr(pal.Main, 1.1f), Opacity = pal.Body * 0.7f });
+                _g.DrawArc(new ArcGlow { Center = c, U = d, V = side, Radius = radius + 0.05f, From = 60f, To = -60f, Width = 0.09f, Color = ClawHot(Element) });
             }
-            _g.Draw(new Glow { Pos = at, Size = 0.4f, Color = GlowFx.Hdr(pal.Main, 0.6f), Opacity = pal.Body * 0.5f });
+            _g.Draw(new Glow { Pos = at, Size = radius * 1.8f, Color = GlowFx.Hdr(pal.Main, 0.7f), Opacity = pal.Body * 0.4f });
         }
 
         /// <summary>Đầu mèo bằng năng lượng hệ: quả cầu + 2 tai nhọn + 2 mắt trắng nóng + đuôi lửa theo hướng bay.</summary>
@@ -735,7 +750,8 @@ namespace PawAI.Battle.View
         {
             Vector3 from = z.Mouth, to = OnFloor(z.Ground, 0.5f) + z.Dir * z.Length;
             Vector3 side = Vector3.Cross(Vector3.up, z.Dir).normalized;
-            _g.Beam(from, to, GlowFx.Hdr(pal.Main, 0.7f), z.Width * 0.5f, 0.25f);
+            _g.Beam(from, to, GlowFx.Hdr(pal.Main, 0.9f), z.Width * 0.7f, 0.3f);
+            _g.Beam(from, to, ClawHot(Element), z.Width * 0.18f, 0.22f);
             for (int k = 0; k < 2; k++)
             {
                 float sgn = k == 0 ? 1f : -1f;
@@ -744,15 +760,18 @@ namespace PawAI.Battle.View
                     float t = Smooth(r.T);
                     Vector3 p = Vector3.Lerp(from, to, t) + side * (sgn * 0.35f * Mathf.Sin(t * Mathf.PI)) + Vector3.up * (0.25f * Mathf.Sin(t * Mathf.PI));
                     Vector3 tail = Vector3.Lerp(from, to, Mathf.Max(0f, t - 0.25f)) + side * (sgn * 0.35f * Mathf.Sin(Mathf.Max(0f, t - 0.25f) * Mathf.PI));
-                    _g.Draw(new Glow { Pos = (p + tail) * 0.5f, Axis = p - tail, Size = 0.22f, Color = GlowFx.Hdr(pal.Main, 1f), Shape = GlowShape.Streak, Facing = GlowFacing.Axis, Opacity = 0.3f });
-                    _g.Draw(new Glow { Pos = p, Size = 0.55f, Color = pal.Core, Shape = GlowShape.Star, Angle = _clock * 500f });
+                    _g.Draw(new Glow { Pos = (p + tail) * 0.5f, Axis = p - tail, Size = 0.34f, Color = GlowFx.Hdr(pal.Main, 1.2f), Shape = GlowShape.Streak, Facing = GlowFacing.Axis, Opacity = 0.35f });
+                    _g.Draw(new Glow { Pos = p, Size = 0.85f, Color = ClawHot(Element), Shape = GlowShape.Star, Angle = _clock * 500f });
+                    _g.Draw(new Glow { Pos = p, Size = 0.5f, Color = GlowFx.Hdr(pal.Main, 0.8f), Opacity = 0.2f });
                     if (Random.value < 0.6f) _g.Emit(new Glow { Pos = p, Vel = Jitter(0.8f), Size = 0.16f, EndSize = 0f, Life = 0.35f, Color = pal.Core, Shape = GlowShape.Star, Spin = 300f });
                     return true;
                 }, k * 0.05f);
             }
             After(0.28f, () =>
             {
-                ClawSlash(to, pal, pal.Core, Vector3.Dot(z.Dir, MainRight()) > 0f, 1.3f, 2);
+                ClawSlash(to, pal, ClawHot(Element), Vector3.Dot(z.Dir, MainRight()) > 0f, 1.6f, 2);
+                ClawAccent(to, true, 1.4f);
+                _g.Flash(to, GlowFx.Hdr(pal.Main, 0.9f), 1.4f, 0.12f);
                 for (int i = 0; i < 6; i++) _g.Twinkle(to + Jitter(0.5f), pal.Core, Random.Range(0.3f, 0.55f), 0.35f);
             });
         }

@@ -99,19 +99,19 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void ElementBolt_OnWeakMonster_TaggedWeak()
+        public void ElementClaw_OnWeakMonster_TaggedWeak()
         {
             var fire = new HuntSimulation(Plan(400f, MonsterKind.Slime), Pet, 3, null, new BattleKit(BattleElement.Fire, 1, (int)Species.Cat, 0));
-            PlaceFirst(fire, 3.5f, 0f);
-            HuntEvent? hit = FirstHit(Run(fire, z => false, 300), e => e.Value == (int)fire.BoltDef.Look);
-            Assert.IsTrue(hit.HasValue, "Child tự bắn đạn hệ");
-            Assert.IsTrue((hit.Value.Tag & HuntHitTag.Weak) != 0, "đạn Lửa vào Chất Nhờn: Khắc hệ");
+            PlaceFirst(fire, 2.5f, 0f);
+            HuntEvent? hit = FirstHit(Run(fire, z => false, 300), e => e.Value == (int)fire.Melee.Look);
+            Assert.IsTrue(hit.HasValue, "Child tự lao tới cào");
+            Assert.IsTrue((hit.Value.Tag & HuntHitTag.Weak) != 0, "cào Lửa vào Chất Nhờn: Khắc hệ");
 
             var water = new HuntSimulation(Plan(400f, MonsterKind.Slime), Pet, 3, null, new BattleKit(BattleElement.Water, 1, (int)Species.Cat, 0));
-            PlaceFirst(water, 3.5f, 0f);
-            HuntEvent? w = FirstHit(Run(water, z => false, 300), e => e.Value == (int)water.BoltDef.Look);
+            PlaceFirst(water, 2.5f, 0f);
+            HuntEvent? w = FirstHit(Run(water, z => false, 300), e => e.Value == (int)water.Melee.Look);
             Assert.IsTrue(w.HasValue);
-            Assert.IsTrue((w.Value.Tag & HuntHitTag.Resist) != 0, "đạn Nước vào Chất Nhờn: bị kháng");
+            Assert.IsTrue((w.Value.Tag & HuntHitTag.Resist) != 0, "cào Nước vào Chất Nhờn: bị kháng");
         }
 
         [Test]

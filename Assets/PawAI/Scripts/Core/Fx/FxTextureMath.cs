@@ -252,7 +252,7 @@ namespace PawAI.Core.Fx
         public static float RibbonWidth(float s)
         {
             s = Clamp01(s);
-            return MathF.Pow(MathF.Sin(MathF.PI * MathF.Pow(s, 1.35f)), 1.4f);   // nhọn hoắt 2 đầu, dày nhất ở ~60% về phía mũi (chỗ móng đang rạch)
+            return MathF.Pow(MathF.Max(0f, MathF.Sin(MathF.PI * MathF.Pow(s, 1.35f))), 1.4f);   // Max: sin(PI) kiểu float hơi âm → Pow ra NaN, cả vệt bị bỏ (13/12); nhọn hoắt 2 đầu, dày nhất ở ~60% về phía mũi (chỗ móng đang rạch)
         }
 
         /// <summary>Đầu / đuôi vệt chém lúc `age` (giây): đầu quét hết trong `sweep`, đuôi đuổi theo, gặp đầu ở hết đời `life`.</summary>

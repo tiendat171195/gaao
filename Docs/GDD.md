@@ -430,8 +430,8 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Màn dọc như vườn. Bãi rừng tròn bán kính 6 m nhìn chéo từ trên xuống, quái đi vào từ mép bãi theo đợt (kịch bản đợt, quái, trùm giữ như cũ).
   - Điều khiển:
     - **kéo ngón tay bất kỳ đâu** = cần điều khiển nổi (gốc ở chỗ chạm, kéo xa thì gốc trượt theo), bé chạy 3,4 m/s;
-    - **thả tay** = bé đứng yên tự đánh quái gần nhất. Baby tự lao tới cắn (quái trong 2,6 m). Từ Child, bé tự bắn đạn hệ (tầm 5,6 m), quái sát bên thì cắn (cắn mạnh hơn đạn);
-    - đạn hệ có tác dụng nhỏ theo hệ: Lửa đốt, Nước làm chậm, Ánh Sáng xuyên 1 con, Thép xuyên giáp, Bóng Tối dễ chí mạng.
+    - **thả tay** = bé đứng yên tự đánh quái gần nhất. Đánh thường LUÔN cận chiến ở mọi tiến hóa (Dat 13/12: mèo không bắn xa khi đánh thường, chỉ chiêu mới được đánh xa): tự lao tới rồi cào;
+    - có hệ thì cào mang hiệu ứng + cách áp sát theo hệ: Lửa "Cào Lửa" (đốt, lửa cháy theo bước chân), Nước "Cào Sóng" (làm chậm, tóe sang quái sát bên 20%, lướt nước), Ánh Sáng "Cào Chớp" (thêm 1 nhát, lao vụt từ xa hơn 3,8 m), Thép "Cào Thép" (nặng hơn, chậm hơn, xuyên giáp 40%, 12% làm choáng, húc tóe lửa), Bóng Tối "Cào Bóng" (dễ chí mạng, hút máu 4%, nhập bóng hiện ra sau lưng quái).
   - 3 nút chiêu theo hệ, mở dần theo tiến hóa (cùng tên chiêu PvP ở G26):
 
     | Hệ | Chiêu hệ (Child → Adult) | Thủ hệ (Teen) | Tuyệt chiêu (Adult → Ultimate, cần đầy Nộ) |

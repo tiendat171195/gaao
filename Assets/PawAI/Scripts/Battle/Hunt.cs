@@ -181,7 +181,7 @@ namespace PawAI.Battle
         public float MoveSpeed = 3.4f;
         public float StillBelow = 0.15f;
 
-        /// <summary>Tự cắn khi quái sát bên (mép tới mép ≤ BiteReach). Bé Baby (chưa có chiêu xa) tự lao tới cắn quái trong LungeRange.</summary>
+        /// <summary>Tự cắn khi quái sát bên (mép tới mép ≤ BiteReach). Quái trong LungeRange thì tự lao tới cào (Baby / chưa có hệ; có hệ thì tầm + tốc độ lao theo HuntMeleeDef).</summary>
         public float BiteReach = 0.55f;
         public float BitePower = 1.3f;
         public float BiteCooldown = 0.38f;
@@ -190,9 +190,8 @@ namespace PawAI.Battle
         public float LungeSpeed = 7.5f;
         public float LungeMaxTime = 0.45f;
 
-        /// <summary>Từ Child: đứng yên thì tự bắn đạn hệ vào quái gần nhất trong tầm.</summary>
-        public float BoltRange = 5.6f;
-        public float BoltCooldown = 0.6f;
+        /// <summary>Cào Bóng (Bóng tối): quái xa hơn bấy nhiêu (mép tới mép) thì tan vào bóng, hiện sau lưng quái; gần hơn thì lao như thường.</summary>
+        public float BlinkMin = 1.2f;
 
         public float CritMultiplier = 1.6f;
 

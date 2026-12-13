@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using PawAI.Battle;
 using PawAI.Core;
@@ -100,7 +101,7 @@ namespace PawAI.Tests
             Assert.IsTrue(Has(ev, HuntEventKind.Bite), "tới sát: bé tự cắn");
             Assert.Greater(HitsBy(ev, HuntLook.Bite), 0);
             Assert.Less(m.Hp, hp);
-            Assert.IsNull(s.BoltDef, "Baby chưa có đạn hệ");
+            Assert.AreEqual(BattleElement.None, s.Melee.Element, "Baby: cào thường, chưa có hệ");
         }
 
         [Test]
@@ -116,15 +117,61 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void Child_ShootsElementBolts_FromRange_FireBurns()
+        public void Child_Fire_LungesAndClaws_NoAutoShot_Burns()
         {
             HuntSimulation s = Sim(Plan(MonsterKind.Golem), new BattleKit(BattleElement.Fire, 1));
-            HuntMonster m = Place(s, (4f, -0.5f))[0];
-            List<HuntEvent> ev = Steps(s, 1.5f);
-            Assert.IsNotNull(s.BoltDef, "Child: có đạn hệ");
-            Assert.IsTrue(Has(ev, HuntEventKind.Bolt), "đứng yên: tự bắn từ xa");
-            Assert.Greater(HitsBy(ev, HuntLook.Bolt), 0);
-            Assert.Greater(m.BurnLeft, 0f, "đạn Lửa đốt cháy");
+            HuntMonster m = Place(s, (3f, -0.5f))[0];
+            List<HuntEvent> ev = Steps(s, 2f);
+            Assert.AreEqual(BattleElement.Fire, s.Melee.Element, "Child: đòn thường mang hệ");
+            Assert.IsFalse(Has(ev, HuntEventKind.Bolt) || Has(ev, HuntEventKind.Shot), "đòn thường không bắn đạn (Dat 13/12)");
+            Assert.IsTrue(Has(ev, HuntEventKind.Lunge), "tự lao tới");
+            Assert.IsTrue(Has(ev, HuntEventKind.Bite), "tới sát mới cào");
+            Assert.Greater(m.BurnLeft, 0f, "cào Lửa đốt cháy");
+        }
+
+        [Test]
+        public void AutoAttack_IsMeleeOnly_EveryStageAndElement()
+        {
+            foreach (BattleElement e in new[] { BattleElement.Fire, BattleElement.Water, BattleElement.Light, BattleElement.Steel, BattleElement.Shadow })
+                for (int stage = 1; stage <= 4; stage++)
+                {
+                    HuntSimulation s = Sim(Plan(MonsterKind.Golem), new BattleKit(e, stage, (int)Species.Cat, 0));
+                    Place(s, (6f, -0.5f));   // ngoài tầm áp sát
+                    List<HuntEvent> ev = Steps(s, 1f);
+                    Assert.IsFalse(Has(ev, HuntEventKind.Bolt) || Has(ev, HuntEventKind.Shot), e + " stage " + stage + ": không tự bắn từ xa");
+                    Assert.IsFalse(Has(ev, HuntEventKind.Hit), e + " stage " + stage + ": đứng xa thì không trúng đòn thường");
+                    Assert.IsFalse(s.Projectiles.Any(p => p.FromHunter), e + " stage " + stage);
+                }
+        }
+
+        [Test]
+        public void Shadow_BlinksBehindMonster_Light_DashesFromFarther()
+        {
+            HuntSimulation sh = Sim(Plan(MonsterKind.Golem), new BattleKit(BattleElement.Shadow, 1, (int)Species.Cat, 0));
+            HuntMonster m = Place(sh, (3f, -0.5f))[0];
+            float x0 = sh.Hunter.X;
+            List<HuntEvent> ev = Steps(sh, 0.1f);
+            Assert.IsTrue(Has(ev, HuntEventKind.Lunge));
+            Assert.Greater(sh.Hunter.X, m.X, "Bóng tối: hiện phía sau quái (đi xuyên qua)");
+            Assert.Greater(sh.Hunter.X - x0, 3f, "dịch ngay trong 1 nhịp, không chạy");
+
+            HuntSimulation li = Sim(Plan(MonsterKind.Golem), new BattleKit(BattleElement.Light, 1, (int)Species.Cat, 0));
+            Place(li, (4.2f, -0.5f));
+            Assert.IsTrue(Has(Steps(li, 0.2f), HuntEventKind.Lunge), "Ánh sáng: lóe tới từ xa hơn Baby");
+            HuntSimulation baby = Sim(Plan(MonsterKind.Golem));
+            Place(baby, (4.2f, -0.5f));
+            Assert.IsFalse(Has(Steps(baby, 0.2f), HuntEventKind.Lunge), "Baby: xa quá thì đứng chờ");
+        }
+
+        [Test]
+        public void Water_ClawSplashes_NeighbourMonster()
+        {
+            HuntSimulation s = Sim(Plan(MonsterKind.Golem, MonsterKind.Golem), new BattleKit(BattleElement.Water, 1, (int)Species.Cat, 0));
+            List<HuntMonster> ms = Place(s, (1.4f, -0.5f), (1.4f, 0.55f));
+            float hp1 = ms[1].Hp;
+            Steps(s, 1.2f);
+            Assert.Less(ms[1].Hp, hp1, "con đứng cạnh dính tóe sóng");
+            Assert.Greater(ms[0].SlowLeft + ms[1].SlowLeft, 0f, "con bị cào chậm lại");
         }
 
         [Test]
@@ -392,7 +439,7 @@ namespace PawAI.Tests
         public void LightShield_BlocksShots()
         {
             HuntSimulation s = Sim(Plan(MonsterKind.Mushroom), new BattleKit(BattleElement.Light, 2));
-            HuntMonster m = Place(s, (3.6f, -0.5f))[0];
+            HuntMonster m = Place(s, (5f, -0.5f))[0];   // ngoài tầm lóe tới của Cào Chớp, trong tầm bắn của nấm
             m.Cooldown = 0f;
             Run(s, x => m.HasTelegraph);
             Assert.IsTrue(s.Defend());

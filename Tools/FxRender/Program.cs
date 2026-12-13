@@ -44,6 +44,7 @@ namespace FxRender
             string only = args.Length > 1 ? args[1] : "all";
             File.Delete(Path.Combine(_out, "labels.txt"));
             if (only == "all" || only == "claw") ClawSheet();
+            if (only == "all" || only == "claw" || only == "dash") DashSheet();
             if (only == "all" || only == "guard") GuardSheet();
             if (only == "all" || only == "skills") SkillSheets();
             Console.WriteLine("RENDER_OK " + _out);
@@ -101,7 +102,7 @@ namespace FxRender
         private static void ClawSheet()
         {
             var pals = new (string n, BattleElement e)[] { ("fur", BattleElement.None), ("fire", BattleElement.Fire), ("water", BattleElement.Water), ("light", BattleElement.Light), ("steel", BattleElement.Steel), ("shadow", BattleElement.Shadow) };
-            float[] times = { 0.03f, 0.07f, 0.12f, 0.2f, 0.3f };
+            float[] times = { 0.04f, 0.1f, 0.18f, 0.3f, 0.48f };
             var monster = new Vector3(0f, 0f, 0f);
             Vector3 at = monster + new Vector3(0f, 0.5f, 0f);
             foreach (var (n, e) in pals)
@@ -109,7 +110,7 @@ namespace FxRender
                 var fx = new MoveFx(_g, (int)Species.Cat, e) { FloorY = 0f };
                 Reset(11);
                 LookFrom(monster + new Vector3(0f, 0.4f, 0f), 0.13f);
-                fx.ClawSlash(at, fx.Pal, fx.Pal.Core, true, 1f);
+                fx.ElementClaw(at, true, false);
                 float t = 0f;
                 int k = 0;
                 while (k < times.Length)
@@ -118,6 +119,38 @@ namespace FxRender
                     Step();
                     t += Dt;
                     if (t + 1e-4f >= times[k]) Shoot($"claw_{n}_{k++}", 400, 360, new[] { monster }, false);
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------ 1b. áp sát theo hệ (đánh thường cận chiến)
+
+        private static void DashSheet()
+        {
+            var rows = new (string n, BattleElement e, int dash)[] { ("fur", BattleElement.None, 0), ("fire", BattleElement.Fire, 1), ("water", BattleElement.Water, 2), ("light", BattleElement.Light, 3), ("steel", BattleElement.Steel, 4), ("shadow", BattleElement.Shadow, 5) };
+            float[] times = { 0.1f, 0.24f, 0.34f, 0.5f };
+            var monster = new Vector3(0f, 0f, 1.6f);
+            Vector3 from = new Vector3(0f, 0f, -1.4f), to = new Vector3(0f, 0f, 0.9f);
+            foreach (var (n, e, dash) in rows)
+            {
+                var fx = new MoveFx(_g, (int)Species.Cat, e) { FloorY = 0f };
+                Reset(31);
+                LookFrom(new Vector3(0f, 0.3f, 0.2f), 0.22f);
+                float travel = dash == 5 ? 0f : 0.3f;
+                fx.DashStart(dash, from, dash == 5 ? to : from, Vector3.forward);
+                float t = 0f;
+                int k = 0;
+                bool hit = false;
+                while (k < times.Length)
+                {
+                    float q = travel > 0f ? Mathf.Clamp01(t / travel) : 1f;
+                    Vector3 feet = Vector3.Lerp(from, to, q);
+                    fx.Tick(Dt);
+                    if (q < 1f) fx.DashTrail(dash, feet + new Vector3(0f, 0.36f, 0f), feet, Vector3.forward, Dt);
+                    else if (!hit) { fx.ElementClaw(monster + new Vector3(0f, 0.5f, 0f), true, false); hit = true; }
+                    Step();
+                    t += Dt;
+                    if (t + 1e-4f >= times[k]) Shoot($"dash_{n}_{k++}", 360, 300, new[] { monster }, false);
                 }
             }
         }

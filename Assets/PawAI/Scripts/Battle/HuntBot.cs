@@ -6,7 +6,7 @@ namespace PawAI.Battle
 {
     /// <summary>
     /// Người chơi máy cho Săn quái kiểu mới (C# thuần, Phase 11.3): dùng trong test + đo cân bằng.
-    /// Tay nghề 0..1 quyết định: có để ý vùng đỏ không, phản xạ nhanh hay chậm, né đạn, chạy giữ khoảng cách khi đã có đạn hệ,
+    /// Tay nghề 0..1 quyết định: có để ý vùng đỏ không, phản xạ nhanh hay chậm, né đạn, tới gần cho bé tự lao tới cào,
     /// biết bấm chiêu hệ / thủ hệ / Tuyệt chiêu đúng lúc. Như người thật: kéo cần điều khiển để chạy, thả tay để bé tự đánh.
     /// </summary>
     public sealed class HuntBot
@@ -16,7 +16,7 @@ namespace PawAI.Battle
         private readonly Dictionary<int, float> _react = new Dictionary<int, float>();
         private readonly Dictionary<int, float> _seenAt = new Dictionary<int, float>();
         private readonly Dictionary<int, float> _shotReact = new Dictionary<int, float>();
-        private float _kiteT, _sideT;
+        private float _sideT;
         private int _side = 1;
 
         public HuntBot(float skill, ulong seed)
@@ -34,7 +34,6 @@ namespace PawAI.Battle
                 return;
             }
             HuntConfig c = sim.Config;
-            _kiteT -= dt;
             _sideT -= dt;
             float mx = 0f, my = 0f;
 
@@ -116,19 +115,8 @@ namespace PawAI.Battle
                 Toward(h, berry.X, berry.Y, out mx, out my);
             else if (near != null)   // 3) chỗ đứng để bé tự đánh
             {
-                bool melee = near.Def.KeepDistance <= 0f && near.Def.Primary.Move != MonsterMove.Ranged;
-                if (sim.BoltDef == null)   // Baby: tới gần cho bé tự lao tới cắn
-                {
-                    if (edge > c.LungeRange * 0.85f) Toward(h, near.X, near.Y, out mx, out my);
-                }
-                else if (melee && edge < 0.7f && (_kiteT > 0f || _rng.NextDouble() < 0.03 + 0.12 * _skill))   // có đạn hệ: lùi ra cho khỏi bị cắn
-                {
-                    if (_kiteT <= 0f) _kiteT = 0.35f + 0.3f * _skill;
-                    Toward(h, near.X, near.Y, out mx, out my);
-                    mx = -mx;
-                    my = -my;
-                }
-                else if (edge > c.BoltRange - 0.5f) Toward(h, near.X, near.Y, out mx, out my);
+                float reach = sim.Melee.DashRange > 0f ? sim.Melee.DashRange : c.LungeRange;   // đòn thường luôn cận chiến: tới gần cho bé tự lao tới cào
+                if (edge > reach * 0.85f) Toward(h, near.X, near.Y, out mx, out my);
             }
             if (mx != 0f || my != 0f) AwayFromEdge(h, sim.Arena, c, ref mx, ref my);
 

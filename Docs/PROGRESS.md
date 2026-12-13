@@ -901,3 +901,10 @@
 - Vườn 3D dựng 1 lần lúc vào game: công tắc DEV ▸ Vườn 3D (model ngoài, vườn khối cũ) lưu ở `PlayerPrefs` (`GardenDevPrefs`), có tác dụng ở lần mở app sau. Bản phát hành không đọc công tắc này.
 - Garden (logic) tham chiếu Battle từ Phase 20.5 (đọc bộ chiêu để khoe kỹ năng). Battle / Online không được tham chiếu Garden (máy chủ không biên dịch Garden).
 - Bong bóng thay dialog (Dec 13, Dat: "Đừng làm dạng dialog nữa"): `GardenUi` không còn lớp tối chặn màn. Bong bóng CHỜ (ShowChoice, ShowLive, AskName, ShowBook) neo dưới màn (đặt tên neo trên vì bàn phím), giữ tới khi bấm; mở cái khác thì cái cũ đóng, trừ cái bắt buộc (đặt tên bé, thẻ 1 nút có việc, ShowLive không nút). Bong bóng BÁO (ShowCard, ShowAlbum, ShowPage, ShowChoice 1 nút không việc) neo trên, tự tắt theo độ dài chữ (4–14 s, nhật ký tới 22 s), chạm để tắt sớm, xếp hàng tối đa 4. Vườn chỉ bỏ chạm khi `GardenUi.CapturesInput` (bảng luyện vẽ, dạy trò); chạm lên bong bóng thì `Ui.OverUi` lọc. Vào trận gọi `GardenUi.ClearNotices()`.
+
+- **13/12/2026 — Mèo đánh thường cận chiến + chiêu đẹp hơn** (Dat: "đánh thường thì mèo nên cận chiến... làm đẹp skills... PvP tạm ẩn"):
+  - Bỏ đạn tự bắn (`HuntSkills.Bolt`, `HuntConfig.BoltRange/BoltCooldown`): mọi tiến hóa đều tự lao tới cào. `HuntMeleeDef` thêm hiệu ứng + kiểu áp sát theo hệ (`HuntDash`: Ember / Glide / Streak / Charge / Blink); `HuntSimulation.MeleeHit` lo đốt / chậm / tóe / xuyên giáp / choáng / hút máu.
+  - Hình: `MoveFxMelee.cs` (vết cào đậm màu hệ + hạt riêng của hệ, vệt áp sát); chiêu mèo đậm màu hệ hơn, vuốt bay / lưỡi cưa to hơn.
+  - **Sửa lỗi lớn**: `FxTextureMath.RibbonWidth` ra NaN ở cuối vệt (sin(PI) kiểu float hơi âm) nên MỌI vệt chém hình cung (`GlowFx.Arc/DrawArc`) bị bỏ, kể cả trong game. Nay vệt cào, vuốt bay, lưỡi thép... hiện đủ.
+  - Hướng dẫn "Ra ngoài chơi" chỉ nhắc cổng đấu trường khi `Features.Pvp` bật.
+  - Xem trước: `Tools/FxRender` (`claw` có thêm tấm áp sát `ap_sat.png`).
