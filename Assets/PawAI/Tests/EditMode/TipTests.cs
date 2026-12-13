@@ -188,7 +188,7 @@ namespace PawAI.Tests
                 TipId? t = _tips.Update(0.5f);
                 if (t.HasValue) shown.Add(t.Value);
             }
-            CollectionAssert.AreEqual(new[] { TipId.Camera, TipId.Dig, TipId.Farm, TipId.Book, TipId.Daily, TipId.Training, TipId.Adventure }, shown);
+            CollectionAssert.AreEqual(new[] { TipId.Camera, TipId.Dig, TipId.Farm, TipId.Book, TipId.Daily, TipId.Adventure }, shown);   // sân tập cũng gác (13/12)
             foreach (TipId id in new[] { TipId.Sick, TipId.Daily, TipId.Adventure, TipId.Book, TipId.Wish })
             {
                 string text = TipService.Text(id);

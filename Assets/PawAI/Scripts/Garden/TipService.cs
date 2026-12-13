@@ -200,9 +200,11 @@ namespace PawAI.Garden
             if (Features.Shop && !Seen(TipId.Shop) && _played >= _cfg.ShopAfterSeconds) return TipId.Shop;
             if (Features.Walks && !Seen(TipId.Walk) && Seen(TipId.Book) && !_health.IsIll && !pet.IsSleeping && _played >= _cfg.WalkAfterSeconds) return TipId.Walk;
             if (!Seen(TipId.Daily) && _played >= _cfg.DailyAfterSeconds) return TipId.Daily;
-            if (!Seen(TipId.Training) && _health.CanTrain && !pet.IsSleeping &&
+            // Phase 1 gác sân tập (Features.TrainingGround): không giới thiệu hình nộm, mẹo Thám hiểm không chờ mẹo sân tập
+            bool trained = Seen(TipId.Training) || !Features.TrainingGround;
+            if (Features.TrainingGround && !Seen(TipId.Training) && _health.CanTrain && !pet.IsSleeping &&
                 (_played >= _cfg.TrainingAfterSeconds || _evo.Stage >= EvolutionStage.Child)) return TipId.Training;
-            if (!Seen(TipId.Adventure) && Seen(TipId.Training) && _health.CanTrain && _played >= _cfg.AdventureAfterSeconds) return TipId.Adventure;
+            if (!Seen(TipId.Adventure) && trained && _health.CanTrain && _played >= _cfg.AdventureAfterSeconds) return TipId.Adventure;
             if (Features.Pvp && !Seen(TipId.Arena) && Seen(TipId.Training) && _health.CanTrain && _played >= _cfg.ArenaAfterSeconds) return TipId.Arena;
             return null;
         }
@@ -263,7 +265,7 @@ namespace PawAI.Garden
                 case TipId.Training: return "Chạm hình nộm ở sân tập (phía sau) để học chiêu, đấu thử, hoặc mở Sổ chiêu xem cách ra từng chiêu + luyện vẽ.";
                 case TipId.Arena: return "Cổng đấu trường sau sân tập: đấu PvP 90 giây, thắng được Elo và Coin.";
                 case TipId.Dig: return "Ụ đất có dấu X lấp lánh là kho báu! Chạm vào để bé chạy tới đào. Mỗi ngày có kho báu mới.";
-                case TipId.Daily: return "Hòm thư cạnh " + (Features.Pvp ? "cổng đấu trường" : "sân tập") + " có quà mỗi ngày" +
+                case TipId.Daily: return "Hòm thư " + (Features.Pvp ? "cạnh cổng đấu trường" : Features.TrainingGround ? "cạnh sân tập" : "ở sân sau") + " có quà mỗi ngày" +
                                          (Features.Quests ? " + 3 nhiệm vụ" : ", mở game liền nhiều ngày quà càng to") + ". Cờ đỏ dựng lên là có quà chờ nhận.";
                 case TipId.Adventure: return "Biển gỗ góc sau bên trái vườn dẫn ra ngoài: " + (Features.Walks ? "đi dạo thư giãn, hoặc " : "") +
                                               "Săn quái rừng (Thám hiểm) gom sao, nhận Coin. Bé lớn lên sẽ đi được xa hơn.";

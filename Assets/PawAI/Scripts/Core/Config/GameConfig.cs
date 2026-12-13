@@ -303,6 +303,9 @@ namespace PawAI.Core
         public float UltimateMinCareScore = 80f;
         public int UltimateSkillsNeeded = 4;
 
+        /// <summary>Lên Ultimate có đòi thuộc chiêu (hoặc trò) không. Phase 1 ẩn sân tập (Features.TrainingGround) thì GameBootstrap tắt.</summary>
+        public bool UltimateNeedsSkills = true;
+
         /// <summary>Đường cho người không thích đánh nhau (Phase 12.2): thuộc bấy nhiêu trò cũng thay được 4 chiêu.</summary>
         public int UltimateTricksNeeded = 4;
 

@@ -131,7 +131,7 @@ namespace PawAI.Garden.View
             }
             BuildBed(layout.Get(ZoneType.Bed), decor);
             r.FoodSource = BuildFoodHut(layout.Get(ZoneType.FoodHut), r.Obstacles, decor, flat);
-            BuildTraining(layout.Get(ZoneType.TrainingGround), r.Obstacles, decor);
+            BuildTraining(layout.Get(ZoneType.TrainingGround), r.Obstacles, decor);   // Phase 1 ẩn sân tập: chỉ còn hòm thư
             if (PawAI.Core.Features.Memorial) BuildMemorial(layout.Get(ZoneType.Memorial), r.Obstacles, decor);   // Phase 1 gác khu tưởng niệm
             if (PawAI.Core.Features.Shop) BuildShop(layout.Get(ZoneType.Shop), r.Obstacles);   // Phase 1 gác quầy hàng
             BuildAdventure(layout, r.Obstacles, decor, flat);
@@ -379,6 +379,11 @@ namespace PawAI.Garden.View
 
         private static void BuildTraining(GardenZone z, Transform obstacles, Transform decor)
         {
+            if (!PawAI.Core.Features.TrainingGround)   // Phase 1 gác sân tập (Dat 13/12): không hình nộm, không nền đất; hòm thư vẫn ở đó
+            {
+                BuildMailbox(obstacles, z.Center + GardenSpots.MailboxOffset);
+                return;
+            }
             Transform t = Prim.Group(decor, "Training", W(z.Center));
             if (_flat)   // vườn 3D: nền đất nện đã tô trên mặt đất (sân sau)
                 Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, 0.01f, 0f), new Vector3(z.Radius * 2f, 0.01f, z.Radius * 2f), Prim.Hex("#E3C88F"), smoothness: 0.05f);

@@ -360,7 +360,7 @@ namespace PawAI.Pet
 
         /// <summary>Thuộc đủ chiêu (đấu) hoặc đủ trò (chăm) để lên Ultimate.</summary>
         public static bool KnowsEnough(PetData pet, EvolutionConfig c) =>
-            pet.Growth.LearnedSkills >= c.UltimateSkillsNeeded || BondRules.TrickCount(pet.Bond) >= c.UltimateTricksNeeded;
+            !c.UltimateNeedsSkills || pet.Growth.LearnedSkills >= c.UltimateSkillsNeeded || BondRules.TrickCount(pet.Bond) >= c.UltimateTricksNeeded;
 
         /// <summary>
         /// Các điều kiện Ultimate (ngoài số ngày) bé còn thiếu, ghi ngắn để hiện trên chip tên / thẻ lên Adult; rỗng = đủ hết.

@@ -731,7 +731,21 @@ namespace PawAI.Garden
                 case PetDrive.Spar:   // Lửa: ra sân tập cào cọc, vờn (không tính điểm tập như khi bạn dắt ra tập)
                 {
                     GardenZone train = _layout.Get(ZoneType.TrainingGround);
-                    if (train == null) return null;
+                    if (train == null || !Features.TrainingGround)   // Phase 1 ẩn sân tập: chạy tới gốc cây gần nhất cào móng
+                    {
+                        TreeSpot tree = WeatherComfort.NearestTree(petPos, Trees?.Invoke());
+                        if (tree == null) return null;
+                        var trunk = new Vector2(tree.Base.X, tree.Base.Z);
+                        if (Vector2.Distance(trunk, petPos) > 9f) return null;
+                        Vector2 dir = petPos - trunk;
+                        dir = dir.LengthSquared() > 1e-4f ? Vector2.Normalize(dir) : new Vector2(0f, -1f);
+                        if (Chance(0.5)) Jot("Mình cào gốc cây cho móng thêm sắc");
+                        return new InstinctChoice
+                        {
+                            Drive = d, Target = _layout.Clamp(trunk + dir * (tree.TrunkRadius + 0.35f), 0.6f), Run = true, Linger = _cfg.SparLinger,
+                            Pose = IdleAct.ClawTree, Line = usual && Chance(0.3) ? "Hây! Mình mài móng chút" : null,
+                        };
+                    }
                     if (Chance(0.5)) Jot("Mình ra sân tập cào cọc cho móng thêm sắc");
                     return new InstinctChoice
                     {
@@ -741,7 +755,8 @@ namespace PawAI.Garden
                 }
                 case PetDrive.Patrol:   // Thép: đi một vòng các chỗ quen rồi ngồi canh
                 {
-                    ZoneType[] spots = { ZoneType.Bed, ZoneType.FoodHut, ZoneType.Pond, ZoneType.TrainingGround };
+                    ZoneType[] spots = Features.TrainingGround ? new[] { ZoneType.Bed, ZoneType.FoodHut, ZoneType.Pond, ZoneType.TrainingGround }
+                                                               : new[] { ZoneType.Bed, ZoneType.FoodHut, ZoneType.Pond };
                     GardenZone z = _layout.Get(spots[_rng.Next(spots.Length)]);
                     if (z == null) return null;
                     if (Chance(0.4)) Jot("Mình đi một vòng xem mọi chỗ vẫn ổn");
@@ -1079,7 +1094,7 @@ namespace PawAI.Garden
                 case PetDrive.Groom: return "Mình hay liếm lông lúc " + when;
                 case PetDrive.Prowl: return "Mình hay đi rình trong vườn lúc " + when;
                 case PetDrive.Sunbathe: return "Mình hay nằm phơi nắng lúc " + when;
-                case PetDrive.Spar: return "Mình hay ra sân tập cào cọc lúc " + when;
+                case PetDrive.Spar: return (Features.TrainingGround ? "Mình hay ra sân tập cào cọc lúc " : "Mình hay cào gốc cây mài móng lúc ") + when;
                 case PetDrive.Patrol: return "Mình hay đi một vòng canh vườn lúc " + when;
                 case PetDrive.RainPlay: return "Cứ " + when + " là mình chạy ra chơi";
                 case PetDrive.Shelter: return "Cứ " + when + " là mình chạy vào trú";

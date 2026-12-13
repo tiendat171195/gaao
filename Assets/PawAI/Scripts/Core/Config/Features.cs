@@ -54,6 +54,14 @@ namespace PawAI.Core
         public static bool Memorial;
 
         /// <summary>
+        /// Sân tập sau vườn (Phase 3): 3 hình nộm (học chiêu, đấu thử 90 giây với hình nộm), nền đất nện, bé tự ra đấm hình nộm / cào
+        /// cọc. Phase 1 gác (Dat 13/12: "Ẩn đi, phase sau sẽ làm"): không dựng hình nộm + nền đất, chạm / kéo bé lên sân sau không còn
+        /// là "đi tập", mẹo sân tập ẩn. Hòm thư vẫn đứng đó. Lên Ultimate thì không đòi 4 chiêu học ở sân tập
+        /// (<c>EvolutionConfig.UltimateNeedsSkills</c>); thang hệ vẫn đủ 4 hướng tập: Sức mạnh + Tốc độ từ săn quái, Tốc độ từ chơi, Chăm từ chăm bé.
+        /// </summary>
+        public static bool TrainingGround;
+
+        /// <summary>
         /// Trứng nở ra đủ 12 loài (bốc theo độ hiếm). Phase 1 chỉ có Mèo (Dat: "Cat only"; model 3D mới có đủ 12 dạng Mèo) nên mặc
         /// định tắt: thú mới + trứng sau khi bé mất đều là Mèo. Không thuộc nhóm "tính năng gác lại" của bảng DEV (bật nó lên thì
         /// loài khác mượn tạm model Mèo). Test bộ loài Phase 19 tự bật.
@@ -74,6 +82,7 @@ namespace PawAI.Core
             Book = false;
             Quests = false;
             Memorial = false;
+            TrainingGround = false;
             AllSpecies = false;
         }
 
@@ -89,13 +98,14 @@ namespace PawAI.Core
             Book = true;
             Quests = true;
             Memorial = true;
+            TrainingGround = true;
         }
 
         /// <summary>Mọi tính năng gác lại đều đang tắt (đúng bản Phase 1).</summary>
-        public static bool IsPhase1 => !Walks && !Pvp && !Tricks && !Kitchen && !Shop && !SeedShop && !Book && !Quests && !Memorial;
+        public static bool IsPhase1 => !Walks && !Pvp && !Tricks && !Kitchen && !Shop && !SeedShop && !Book && !Quests && !Memorial && !TrainingGround;
 
         /// <summary>Số tính năng gác lại đang bật (bảng DEV hiện).</summary>
         public static int DeferredOn => (Walks ? 1 : 0) + (Pvp ? 1 : 0) + (Tricks ? 1 : 0) + (Kitchen ? 1 : 0) + (Shop ? 1 : 0) + (SeedShop ? 1 : 0) + (Book ? 1 : 0) +
-                                       (Quests ? 1 : 0) + (Memorial ? 1 : 0);
+                                       (Quests ? 1 : 0) + (Memorial ? 1 : 0) + (TrainingGround ? 1 : 0);
     }
 }

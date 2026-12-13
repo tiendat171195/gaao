@@ -369,7 +369,7 @@ namespace PawAI.Garden
 
             // sân tập: đất nện
             GardenZone train = Layout.Get(ZoneType.TrainingGround);
-            if (train != null) m.Soil = Smooth(train.Radius + 0.15f, train.Radius - 0.6f, Vector2.Distance(p, train.Center));
+            if (train != null && Features.TrainingGround) m.Soil = Smooth(train.Radius + 0.15f, train.Radius - 0.6f, Vector2.Distance(p, train.Center));
             foreach (Vector2 plot in Layout.FarmPlots) m.Soil = Math.Max(m.Soil, Smooth(0.95f, 0.6f, Vector2.Distance(p, plot)));
 
             // hồ: bãi cát phía bãi tắm, bờ đá phía sau; đáy cát -> bùn theo độ sâu

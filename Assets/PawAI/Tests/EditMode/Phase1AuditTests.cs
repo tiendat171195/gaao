@@ -77,5 +77,16 @@ namespace PawAI.Tests
             Assert.IsTrue(need.Exists(s => s.Contains("sân tập")), "chưa học chiêu: phải nói học ở sân tập");
             Assert.IsTrue(need.Exists(s => s.Contains("khỏe")), "bé mới nở chưa đủ 7 ngày khỏe");
         }
+
+        [Test]
+        public void UltimateNeeds_NoSkillsWhenTrainingGroundHidden()
+        {
+            var f = new GardenFixture();
+            var cfg = GameConfig.CreateDefault();
+            cfg.Evolution.UltimateNeedsSkills = false;   // Phase 1 ẩn sân tập (GameBootstrap): không còn chỗ học chiêu
+            Assert.IsTrue(EvolutionRules.KnowsEnough(f.Pets.Current, cfg.Evolution));
+            var need = EvolutionRules.UltimateNeeds(f.Pets.Current, f.Time.UtcNow, cfg.Evolution);
+            Assert.IsFalse(need.Exists(s => s.Contains("sân tập")), "không bảo người chơi ra sân tập đã ẩn");
+        }
     }
 }

@@ -23,6 +23,7 @@ namespace PawAI.Tests
             Assert.IsFalse(Features.Book, "sổ tay đầy đủ (giữ Tình thân + Nhật ký)");
             Assert.IsFalse(Features.Quests, "nhiệm vụ ngày (Dat 12/12: tạm ẩn)");
             Assert.IsFalse(Features.Memorial, "khu tưởng niệm / bia mộ (Dat 13/12: tạm ẩn)");
+            Assert.IsFalse(Features.TrainingGround, "sân tập hình nộm (Dat 13/12: ẩn, phase sau làm)");
             Assert.IsTrue(Features.IsPhase1);
             Assert.AreEqual(0, Features.DeferredOn);
         }
@@ -32,10 +33,10 @@ namespace PawAI.Tests
         {
             Features.EnableAll();
             Assert.IsFalse(Features.IsPhase1);
-            Assert.AreEqual(9, Features.DeferredOn);
+            Assert.AreEqual(10, Features.DeferredOn);
             Features.Kitchen = false;
-            Assert.AreEqual(8, Features.DeferredOn);
-            Assert.IsFalse(Features.IsPhase1, "còn 8 tính năng bật");
+            Assert.AreEqual(9, Features.DeferredOn);
+            Assert.IsFalse(Features.IsPhase1, "còn 9 tính năng bật");
         }
     }
 }

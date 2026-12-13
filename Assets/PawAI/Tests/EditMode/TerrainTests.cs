@@ -203,7 +203,11 @@ namespace PawAI.Tests
         public void GroundMix_MatchesPlaces()
         {
             GardenTerrain t = Make(out GardenLayout l);
-            Assert.AreEqual(GroundKind.Soil, t.MixAt(l.Get(ZoneType.TrainingGround).Center).Dominant, "sân tập đất nện");
+            Features.Reset();
+            Assert.AreNotEqual(GroundKind.Soil, t.MixAt(l.Get(ZoneType.TrainingGround).Center).Dominant, "Phase 1 ẩn sân tập: không còn nền đất nện");
+            Features.TrainingGround = true;
+            try { Assert.AreEqual(GroundKind.Soil, t.MixAt(l.Get(ZoneType.TrainingGround).Center).Dominant, "sân tập đất nện"); }
+            finally { Features.Reset(); }
             Assert.AreEqual(GroundKind.Mud, t.MixAt(t.Pond.Center).Dominant, "đáy hồ sâu là bùn");
             Assert.AreEqual(GroundKind.Sand, t.MixAt(t.Pond.BeachPoint(-0.3f)).Dominant, "chỗ cạn ở bãi tắm là cát");
             Assert.AreEqual(GroundKind.Path, t.MixAt(t.Paths[0][t.Paths[0].Count / 2]).Dominant, "lối mòn");

@@ -280,6 +280,7 @@ namespace PawAI.Garden
             ZoneType zone = _layout.ZoneAt(dropPoint);
             if (zone == ZoneType.None && BenchCenter.HasValue && Vector2.Distance(dropPoint, BenchCenter.Value) < _cfg.BenchDropRadius)
                 zone = ZoneType.Bench;   // thả lên ghế gỗ: bé ngồi nghỉ (Phase 8.4)
+            if (zone == ZoneType.TrainingGround && !Features.TrainingGround) zone = ZoneType.None;   // Phase 1 ẩn sân tập
             if (zone == ZoneType.Pond || zone == ZoneType.Bed || zone == ZoneType.TrainingGround || zone == ZoneType.Bench) GoUse(zone, petPos);
             else StartMove(PetActivity.MoveTo, _layout.Clamp(dropPoint, 0.6f), false, petPos);
             _playerHold = _cfg.PlayerHoldSeconds;
@@ -307,6 +308,7 @@ namespace PawAI.Garden
         {
             ZoneType zone = _layout.ZoneAt(point);
             if (zone == ZoneType.None && BenchCenter.HasValue && Vector2.Distance(point, BenchCenter.Value) < _cfg.BenchDropRadius) return ZoneType.Bench;
+            if (zone == ZoneType.TrainingGround && !Features.TrainingGround) return ZoneType.None;   // Phase 1 ẩn sân tập: chỉ đi tới đó
             return zone == ZoneType.Pond || zone == ZoneType.Bed || zone == ZoneType.TrainingGround || zone == ZoneType.FoodHut ? zone : ZoneType.None;
         }
 

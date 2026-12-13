@@ -532,6 +532,32 @@ namespace PawAI.Tests
         [Test]
         public void DropAtTrainingGround_Workouts_ForStrength()
         {
+            Features.TrainingGround = true;   // sân tập gác ở Phase 1 (Dat 13/12); test hành vi khi bật lại
+            try { DropAtTrainingGround(); }
+            finally { Features.Reset(); }
+        }
+
+        [Test]
+        public void Phase1_TrainingGroundHidden_DropJustWalksThere()
+        {
+            Features.Reset();
+            var f = new GardenFixture();
+            Vector2 ground = f.Layout.Get(ZoneType.TrainingGround).Center;
+            Assert.AreEqual(ZoneType.None, f.Brain.ZoneAtTap(ground), "chạm 2 lần lên sân sau: chỉ đi tới đó");
+            f.Brain.BeginLead(f.Pos);
+            f.Brain.Lead(ground);
+            f.Simulate(1f);
+            f.Brain.EndLead(ground, f.Pos);
+            Assert.AreNotEqual(PetActivity.GoingToZone, f.Brain.Activity);
+            for (int i = 0; i < 200; i++)
+            {
+                f.Simulate(0.1f);
+                Assert.AreNotEqual(PetActivity.Training, f.Brain.Activity, "không còn hình nộm để đấm");
+            }
+        }
+
+        private static void DropAtTrainingGround()
+        {
             var f = new GardenFixture();
             float energy = f.Pets.Current.Needs.Energy;
             Vector2 ground = f.Layout.Get(ZoneType.TrainingGround).Center;
