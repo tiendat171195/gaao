@@ -218,7 +218,7 @@ namespace PawAI.Core.Unity
             {
                 if (_mats[i] == null) continue;
                 float k = _anyMarked ? (_marked[i] ? marked : 0f) : whole;
-                _mats[i].color = Color.Lerp(_orig[i], color, k);
+                MatColor.Set(_mats[i], Color.Lerp(_orig[i], color, k));
             }
         }
 
@@ -236,7 +236,7 @@ namespace PawAI.Core.Unity
                     copy[i] = new Material(src[i]);
                     bool mark = part || src[i].name.IndexOf("Tint", StringComparison.OrdinalIgnoreCase) >= 0;
                     _mats.Add(copy[i]);
-                    _orig.Add(copy[i].HasProperty("_BaseColor") || copy[i].HasProperty("_Color") ? copy[i].color : Color.white);
+                    _orig.Add(MatColor.Get(copy[i]));
                     _marked.Add(mark);
                     _anyMarked |= mark;
                 }

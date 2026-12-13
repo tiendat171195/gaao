@@ -116,7 +116,7 @@ namespace PawAI.Garden.View
                         var m = new Material(r.sharedMaterial);   // bản riêng: sáng lên không làm đổi màu đồ khác cùng màu
                         r.sharedMaterial = m;
                         _bulbMats.Add(m);
-                        _bulbBase.Add(m.color);
+                        _bulbBase.Add(MatColor.Get(m));
                     }
                     var lg = new GameObject("LanternLight");
                     lg.transform.SetParent(root, false);
@@ -235,7 +235,7 @@ namespace PawAI.Garden.View
                 float flash = _twinkleT >= 0f ? Mathf.Clamp01(1f - Mathf.Abs(_twinkleT * 3f - i * 0.7f - 0.4f) * 2f) : 0f;
                 flashSum += flash;
                 float glow = _night * (0.5f + 0.08f * Mathf.Sin(Time.time * 2.3f + i * 1.7f)) + flash * 0.65f;
-                _bulbMats[i].color = Color.Lerp(_bulbBase[i], new Color(1f, 0.93f, 0.7f), Mathf.Clamp01(glow));
+                MatColor.Set(_bulbMats[i], Color.Lerp(_bulbBase[i], new Color(1f, 0.93f, 0.7f), Mathf.Clamp01(glow)));
             }
             float intensity = _night * 1.5f + flashSum * 0.8f;
             _lanternLight.intensity = intensity;

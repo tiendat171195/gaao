@@ -294,11 +294,13 @@ namespace UnityEngine
         public void SetFloat(string name, float value) { }
         public void SetFloat(int id, float value) { }
         public void SetColor(string name, Color value) { }
+        public void SetColor(int nameID, Color value) { }
         public void SetVector(string name, Vector4 value) { }
         public void SetTexture(string name, Texture value) { }
         public Texture GetTexture(string name) => null;
         public Shader shader { get; set; }
         public Color GetColor(string name) => default;
+        public Color GetColor(int nameID) => default;
         public float GetFloat(string name) => 0f;
         public bool IsKeywordEnabled(string keyword) => false;
         public Vector2 GetTextureScale(string name) => default;

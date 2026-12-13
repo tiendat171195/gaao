@@ -1252,7 +1252,7 @@ namespace PawAI.Pet.View
                 c = Color.Lerp(c, new Color(0.72f, 0.9f, 1f), _frost * 0.6f);       // đóng băng: xanh băng
                 if (!_built.Tint[i].HasProperty("_Wet")) c = new Color(c.r * (1f - wetDark), c.g * (1f - wetDark), c.b * (1f - wetDark), c.a);
                 if (!_built.Tint[i].HasProperty("_RainWet")) c = new Color(c.r * (1f - rainDark), c.g * (1f - rainDark), c.b * (1f - rainDark), c.a);
-                _built.Tint[i].color = c;
+                MatColor.Set(_built.Tint[i], c);
             }
         }
 

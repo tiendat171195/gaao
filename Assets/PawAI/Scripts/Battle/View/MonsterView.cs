@@ -105,9 +105,9 @@ namespace PawAI.Battle.View
                 var m = new Material(r.sharedMaterial);
                 r.sharedMaterial = m;
                 // model ngoài thân xám (quái thường): nhân màu vùng lên texture; trùm giữ màu texture
-                if (model && MonsterModelCatalog.Tinted(_m.Kind)) m.color = Color.Lerp(body, Color.white, 0.2f);
+                if (model && MonsterModelCatalog.Tinted(_m.Kind)) MatColor.Set(m, Color.Lerp(body, Color.white, 0.2f));
                 _mats.Add(m);
-                _base.Add(m.color);
+                _base.Add(MatColor.Get(m));
             }
         }
 
@@ -473,7 +473,7 @@ namespace PawAI.Battle.View
             for (int i = 0; i < _mats.Count; i++)
             {
                 Color c = Color.Lerp(_base[i], new Color(1f, 0.25f, 0.2f), rage);
-                _mats[i].color = Color.Lerp(c, Color.white, white);
+                MatColor.Set(_mats[i], Color.Lerp(c, Color.white, white));
             }
         }
 

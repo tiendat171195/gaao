@@ -930,7 +930,7 @@ namespace PawAI.Garden.View
             else if (p.Element == BattleElement.Fire) c = new Color(0.25f, 0.16f, 0.1f);
             else if (p.Element == BattleElement.Steel) c = new Color(0.75f, 0.78f, 0.82f);
             else if (p.Element == BattleElement.Shadow) c = new Color(0.35f, 0.25f, 0.45f);
-            if (l.Body != null && l.Body.sharedMaterial != null) l.Body.sharedMaterial.color = c;   // mỗi vật có vật liệu riêng (Prim.Make)
+            if (l.Body != null && l.Body.sharedMaterial != null) MatColor.Set(l.Body.sharedMaterial, c);   // mỗi vật có vật liệu riêng (Prim.Make)
             if (p.Stuns && p.StunAs == StunLook.Petrify) _g.Burst(l.Pos, new Color(0.66f, 0.63f, 0.6f), 10, 1.2f, 0.06f, 0.6f, null, 3f, 3f, false, GlowShape.Dot, 0.7f);
             if (!(p.Stuns && (p.StunAs == StunLook.Petrify || p.StunAs == StunLook.Freeze)) && KindOf(p.Look) != FxKind.Beam)   // bị đánh bay lên
             {

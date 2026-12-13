@@ -14,6 +14,35 @@ namespace PawAI.Core.Unity
     }
 
     /// <summary>
+    /// Màu chính của vật liệu bất kể shader: _BaseColor (URP, PawAI/Model, ModelSkin...) hoặc _Color (shader cũ).
+    /// Material.color đòi shader có _Color hoặc [MainColor], thiếu thì Unity báo lỗi mỗi lần gọi; shader không có màu thì bỏ qua.
+    /// </summary>
+    public static class MatColor
+    {
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int ColorId = Shader.PropertyToID("_Color");
+
+        public static bool Has(Material m) => m != null && (m.HasProperty(BaseColorId) || m.HasProperty(ColorId));
+
+        public static Color Get(Material m, Color fallback)
+        {
+            if (m == null) return fallback;
+            if (m.HasProperty(BaseColorId)) return m.GetColor(BaseColorId);
+            if (m.HasProperty(ColorId)) return m.GetColor(ColorId);
+            return fallback;
+        }
+
+        public static Color Get(Material m) => Get(m, Color.white);
+
+        public static void Set(Material m, Color c)
+        {
+            if (m == null) return;
+            if (m.HasProperty(BaseColorId)) m.SetColor(BaseColorId, c);
+            if (m.HasProperty(ColorId)) m.SetColor(ColorId, c);
+        }
+    }
+
+    /// <summary>
     /// Tạo vật liệu URP Lit lúc chạy. Dùng chung 1 material gốc "Resources/PawAI/LitBase" (menu Setup tạo)
     /// để khi build, shader URP Lit chắc chắn được đóng gói.
     /// </summary>

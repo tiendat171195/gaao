@@ -10,7 +10,7 @@ Shader "PawAI/Model"
     Properties
     {
         _BaseMap ("Base map", 2D) = "white" {}
-        _BaseColor ("Base color", Color) = (1, 1, 1, 1)
+        [MainColor] _BaseColor ("Base color", Color) = (1, 1, 1, 1)   // [MainColor]: Material.color đọc / ghi _BaseColor (không có _Color)
         [Toggle] _AlphaClip ("Alpha clip", Float) = 0
         _Cutoff ("Alpha cutoff", Range(0, 1)) = 0.5
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
