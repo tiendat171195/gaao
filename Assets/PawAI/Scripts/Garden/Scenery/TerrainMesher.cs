@@ -230,7 +230,7 @@ namespace PawAI.Garden.Scenery
         {
             float depth = Math.Max(0f, t.WaterLevel - t.HeightAt(q));
             if (!t.Pond.Contains(q)) depth = 0f;
-            return new Vector4(Clamp01(depth / t.Pond.MaxDepth), Smooth(0.06f, 0.0f, depth) * 0.7f, 0f, 1f);
+            return new Vector4(Clamp01(depth / t.Pond.MaxDepth), Smooth(0.035f, 0.0f, depth) * 0.6f, 0f, 1f);
         }
 
         private static MeshData StreamWater(GardenTerrain t)

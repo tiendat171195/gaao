@@ -15,11 +15,11 @@ Shader "PawAI/Water"
     Properties
     {
         _NoiseTex ("Noise (A)", 2D) = "gray" {}
-        _ShallowColor ("Shallow", Color) = (0.22, 0.56, 0.55, 1)
+        _ShallowColor ("Shallow", Color) = (0.2, 0.5, 0.5, 1)
         _DeepColor ("Deep", Color) = (0.03, 0.15, 0.2, 1)
         _FoamColor ("Foam", Color) = (0.93, 0.97, 0.97, 1)
-        _WaveStrength ("Wave normal strength", Range(0, 3)) = 1.2
-        _Sparkle ("Sun sparkle", Range(0, 4)) = 2.2
+        _WaveStrength ("Wave normal strength", Range(0, 3)) = 0.7
+        _Sparkle ("Sun sparkle", Range(0, 4)) = 1.0
     }
 
     SubShader
@@ -234,15 +234,20 @@ Shader "PawAI/Water"
                     }
                 }
                 half3 H = SafeNormalize(light.direction + V);
-                color += light.color * pow(saturate(dot(N, H)), 220.0) * _Sparkle * shadow * cloudShade * (1.0 - rain * 0.7);
+                // lấp lánh nắng: chấm nhỏ, có trần (13/12: trước đây gắt quá thành vệt trắng loang khắp mặt hồ)
+                half glint = pow(saturate(dot(N, H)), 400.0) * _Sparkle * shadow * cloudShade * (1.0 - rain * 0.7);
+                color += light.color * min(glint, 0.55);
                 // bọt: sát bờ chập chờn theo nhiễu, thác / chỗ chảy xiết trắng xóa, vòng sóng quanh bé
                 half n = Height(i.positionWS.xz * 1.7 + float2(t * 0.05, -t * 0.04));
                 half foam = saturate((foamV + (n - 0.5) * 0.5 - 0.35) * 2.5);
                 if (stream) foam = max(foam, saturate(foamV * (0.6 + Height(uvB * 2.0) * 0.8)));
                 foam = max(foam, saturate(ring * 1.5) * 0.6);
                 foam = max(foam, saturate(wake * 1.2 - 0.2) * 0.45);
-                color = lerp(color, _FoamColor.rgb * (light.color * shadow * 0.8 + SampleSH(float3(0, 1, 0))), foam);
-                half alpha = lerp(0.34, 0.93, pow(depth, 0.7));
+                foam *= 0.55;   // bọt mép nước chỉ là viền mỏng mờ, không phủ trắng cả vùng nước nông
+                half3 foamCol = _FoamColor.rgb * saturate(light.color * shadow * 0.7 + SampleSH(float3(0, 1, 0)) * 0.8);
+                color = lerp(color, foamCol, foam);
+                // nước nông vẫn ra màu nước (không trong suốt tới mức thấy rõ cát nhạt bên dưới thành mảng trắng đục)
+                half alpha = lerp(0.52, 0.94, pow(depth, 0.6));
                 alpha = max(alpha, foam * 0.95) * i.color.a;
                 alpha = saturate(alpha + fres * 0.25);
                 color = MixFog(color, i.fogFactor);
