@@ -32,6 +32,11 @@ namespace PawAI.Pet
         Sunbathe = 11,   // Ánh sáng: ban ngày nằm phơi nắng
         Spar = 12,       // Lửa: ra sân tập cào cọc, vờn tập
         Patrol = 13,     // Thép: đi một vòng kiểm tra các chỗ quen, ngồi canh
+
+        // Mưa / nắng (bé chọn theo bộ não, xem WeatherComfort)
+        RainPlay = 14,   // chạy nhảy, lăn lộn dưới mưa (lông ướt sũng) — sống theo Nước
+        Shade = 15,      // nắng gắt: tìm bóng cây nằm — nghiêng Bóng tối chút
+        SunPlay = 16,    // nắng đẹp mà ham chơi: chạy nhảy ngoài nắng
     }
 
     /// <summary>Lúc mà một thói quen gắn vào: theo giờ trong ngày hoặc theo việc vừa xảy ra.</summary>

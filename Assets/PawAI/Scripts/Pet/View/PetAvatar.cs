@@ -27,6 +27,9 @@ namespace PawAI.Pet.View
         /// <summary>Mực ướt (m tính từ chân): phần thân thấp hơn mực này ướt, cao hơn vẫn khô (lội tới bụng thì chỉ ướt chân + bụng).</summary>
         public float WetLine;
 
+        /// <summary>Ướt mưa 0..1: ướt từ trên xuống (lưng, đầu trước), lông bết túm, đọng giọt nước. Khác Wet (tắm, ướt từ dưới lên).</summary>
+        public float RainWet;
+
         /// <summary>Phase 24 — ủ rũ 0..1 (buồn / kiệt sức): đầu cúi, cổ hạ, đuôi buông, bước nặng nề.</summary>
         public float Slump;
 

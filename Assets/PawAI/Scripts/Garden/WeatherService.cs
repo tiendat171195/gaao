@@ -55,6 +55,10 @@ namespace PawAI.Garden
 
         /// <summary>Mưa thì đất vườn rau ẩm bấy nhiêu giờ (như tưới).</summary>
         public float RainWaterHours = 2f;
+
+        /// <summary>Nắng gắt nhất lúc HeatPeak giờ, gắt dần / dịu dần trong ± HeatHalfWidth giờ (bé tìm râm / phơi nắng).</summary>
+        public float HeatPeak = 12.5f;
+        public float HeatHalfWidth = 3.5f;
     }
 
     /// <summary>Trời vừa đổi: bắt đầu / tạnh mưa, có cầu vồng, sang ngày mới (View đổi cảnh; mẹo, nhật ký nghe sự kiện này).</summary>
@@ -256,6 +260,21 @@ namespace PawAI.Garden
             float dry = Math.Max(0.1f, _cfg.RainWaterHours);
             return Clamp01(1f - (hour - d.RainTo) / dry);
         }
+
+        /// <summary>
+        /// Độ gắt của nắng 0..1 ở giờ `hour` khi trời `w`: gắt nhất giữa trưa, trời quang; nhiều mây thì dịu hẳn, mưa thì 0.
+        /// Từ <see cref="WeatherComfort.HotSun"/> trở lên là nắng gắt (bé tìm râm hoặc nằm phơi nắng tùy bộ não).
+        /// </summary>
+        public float SunHeat(float hour, WeatherNow w)
+        {
+            if (w.Raining) return 0f;
+            float t = (hour - _cfg.HeatPeak) / Math.Max(0.5f, _cfg.HeatHalfWidth);
+            float bell = Clamp01(1f - t * t);
+            return bell * Clamp01(1f - w.Cloud01 * 1.1f);
+        }
+
+        /// <summary>Độ gắt của nắng bây giờ.</summary>
+        public float SunHeatNow => SunHeat((float)LocalNow.TimeOfDay.TotalHours, Now);
 
         /// <summary>Độ ướt bây giờ (theo giờ máy, bảng DEV ép thì theo bảng DEV).</summary>
         public float WetnessNow => Wetness((float)LocalNow.TimeOfDay.TotalHours, Today);

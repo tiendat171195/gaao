@@ -200,8 +200,8 @@ namespace PawAI.Tests
             w.Splash(0.5f, 0.8f);
             Assert.AreEqual(0.8f, w.Wet, 1e-4f);
             Assert.AreEqual(0.5f, w.Line, 1e-4f, "té nước lên lưng");
-            for (int i = 0; i < 700; i++) w.Dry(0.1f);
-            Assert.AreEqual(0f, w.Wet, "70 giây sau: khô hẳn");
+            for (int i = 0; i < 1500; i++) w.Dry(0.1f);
+            Assert.AreEqual(0f, w.Wet, "150 giây sau: khô hẳn");
             Assert.AreEqual(0f, w.Line);
         }
     }

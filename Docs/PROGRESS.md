@@ -721,6 +721,13 @@
 - `GameBootstrap`: `Screen.sleepTimeout = NeverSleep` lúc chơi, `SystemSetting` khi ẩn app.
 - Chưa chạy thử trong Unity thật (container không có Unity): compile check 3 chế độ (Editor, Dev Android, Release) đạt, LogicTests 862/862.
 
+### Lông bẩn / lông ướt + bé phản ứng mưa, nắng (nhánh claude/element-habits, Dec 13, 2026)
+- Dat: "dơ thì thấy rõ lông bị dơ, mưa thì thấy lông ướt, mới tắm xong cũng ướt. Mưa thì tìm chỗ trú hoặc chơi dưới mưa tùy vào brain... Nắng thì cũng vậy, tìm chỗ râm nằm hoặc chơi ngoài nắng tùy vào brain".
+- Shader `ModelSkin` (model Hunyuan): `_Dirt` (bùn bám từ bàn chân + bụng leo dần lên theo độ bẩn, vệt bùn bắn, lông xỉn bụi, chỗ bùn lì), `_RainWet` (ướt từ trên xuống, lông bết túm, giọt nước lấp lánh); lông ướt tắm / mưa đều sẫm + bết + bóng. Vết cố định trên thân nhờ "tọa độ nghỉ" UV3 do `Editor/PetModelPostprocessor` nướng lúc import model trong `Resources/Pets/Species/` (model cũ chưa nướng: dùng vị trí đỉnh). `CreatureSkin` thêm `_RainWet`. `SpeciesAvatar` đặt `_Dirt` / `_RainWet` (vật liệu khác vẫn pha màu đều như cũ). Ảnh xem trước (dựng lại phép tính shader bằng Blender + numpy): `/mnt/project-files/pawai/previews/long_ban_uot.jpg`.
+- `PetWetness` thêm kênh mưa (`InRain`, `Rain`, `Any`, `DryRate`): ngoài mưa ướt sũng sau ~25 giây mưa rào, dưới tán cây chậm, trong nhà ngủ không ướt; khô hẳn ~150 giây (nắng gắt ~1 phút, râm / trời mưa chậm). `PondBathView.Weather` (GardenScene nối `WeatherService` + `WeatherComfort.Cover`): nhỏ giọt, trú xong / tạnh mưa thì chốc chốc lắc mình rũ nước.
+- Bộ não (`WeatherComfort`, C# thuần): mưa thì tính xác suất ra chơi theo mê nước, ham chơi, hiếu động, tò mò, tính cách, đã quen mê mưa, nghiêng hệ Nước, tâm trạng; trừ khi lười, ưa sạch, mệt, ốm, mưa rào to, đã ướt sũng. Trú: nhà ngủ (sợ ướt / nhà gần) hoặc gốc cây gần. Nắng gắt (`WeatherService.SunHeat`, giữa trưa trời quang ≥ 0,55): tìm bóng cây (nghiêng Bóng tối, cú đêm, mệt), nằm phơi (nghiêng Ánh sáng, dậy sớm, đang ướt hong lông) hoặc chạy nhảy (hiếu động, còn sức). Giữ lựa chọn 6 / 10 phút. `PetDrive` mới: RainPlay (Nước), Shade (Bóng tối), SunPlay (Ánh sáng); điểm tập tính thời tiết tối đa 1 lần / 30 phút / việc. `GardenInstinct` đổi dáng khi đứng lâu (`InstinctChoice.Poses`).
+- 874 test qua (thêm 13 trong `WeatherReactionTests`); compile check Unity qua. Chưa chạy trong Unity: cần reimport model mèo để nướng UV3.
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).

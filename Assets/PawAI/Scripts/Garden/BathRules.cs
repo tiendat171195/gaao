@@ -278,18 +278,28 @@ namespace PawAI.Garden
 
     /// <summary>
     /// Độ ướt của lông (Phase 21.5, C# thuần): xuống nước thì ướt tới mực nước (+ chút nước té lên), lắc mình rũ bớt, phơi khô dần.
-    /// Chỉ là hình (không lưu file, không đổi chỉ số).
+    /// Kênh mưa (thêm sau): đứng ngoài mưa thì ướt từ trên xuống (lưng, đầu ướt trước), dưới tán cây ướt chậm, trong nhà ngủ không ướt;
+    /// nắng to khô nhanh, chỗ râm / trời mưa khô chậm. Chỉ là hình (không lưu file, không đổi chỉ số).
     /// </summary>
     public sealed class PetWetness
     {
-        /// <summary>Ướt sũng khô hẳn sau bấy nhiêu giây.</summary>
-        public const float DrySeconds = 70f;
+        /// <summary>Ướt sũng khô hẳn sau bấy nhiêu giây (trời thường; nắng to nhanh hơn, mưa / râm chậm hơn).</summary>
+        public const float DrySeconds = 150f;
 
-        /// <summary>0 = khô, 1 = ướt sũng.</summary>
+        /// <summary>Đứng giữa mưa rào bấy nhiêu giây thì ướt sũng (mưa phùn lâu hơn: nhân theo độ to của mưa).</summary>
+        public const float SoakSeconds = 25f;
+
+        /// <summary>0 = khô, 1 = ướt sũng (phần dưới mực nước).</summary>
         public float Wet { get; private set; }
 
         /// <summary>Mực ướt (m tính từ chân): phần thân thấp hơn mực này ướt, cao hơn vẫn khô.</summary>
         public float Line { get; private set; }
+
+        /// <summary>Ướt vì mưa 0..1: cả người, lưng / đầu ướt nhất (shader bết lông từ trên xuống).</summary>
+        public float Rain { get; private set; }
+
+        /// <summary>Ướt nhiều nhất trong 2 kiểu (bé ướt tới đâu).</summary>
+        public float Any => Math.Max(Wet, Rain);
 
         /// <summary>Đang ở trong nước, mặt nước cao `waterHeight` m tính từ chân.</summary>
         public void InWater(float dt, float waterHeight)
@@ -306,20 +316,45 @@ namespace PawAI.Garden
             Wet = Math.Max(Wet, Clamp01(amount));
         }
 
-        /// <summary>Lắc mình rũ nước: bớt ướt hẳn.</summary>
-        public void Shake() => Wet *= 0.6f;
+        /// <summary>Đứng ngoài trời mưa `rain01` (phùn ~0,45, rào 1); `cover` 0..1 = được che (tán cây ~0,6, trong nhà 1).</summary>
+        public void InRain(float dt, float rain01, float cover)
+        {
+            float r = Clamp01(rain01) * (1f - Clamp01(cover));
+            if (r <= 0f) return;
+            Rain = Math.Min(1f, Rain + dt / SoakSeconds * r * (0.6f + 0.4f * r));
+        }
 
-        /// <summary>Phơi khô dần (`rate` &gt; 1 = nắng to / đứng cạnh lửa).</summary>
+        /// <summary>Lắc mình rũ nước: bớt ướt hẳn.</summary>
+        public void Shake()
+        {
+            Wet *= 0.6f;
+            Rain *= 0.6f;
+        }
+
+        /// <summary>Phơi khô dần (`rate` &gt; 1 = nắng to / đứng cạnh lửa, &lt; 1 = râm / trời mưa).</summary>
         public void Dry(float dt, float rate = 1f)
         {
-            Wet = Math.Max(0f, Wet - dt / DrySeconds * Math.Max(0f, rate));
+            float k = dt / DrySeconds * Math.Max(0f, rate);
+            Wet = Math.Max(0f, Wet - k);
+            Rain = Math.Max(0f, Rain - k);
             if (Wet <= 0f) Line = 0f;
+        }
+
+        /// <summary>Tốc độ khô theo trời: nắng gắt khô nhanh gấp ~2,5, trời mưa (dù đang trú) khô chậm, chỗ râm chậm hơn chút.</summary>
+        public static float DryRate(float sunHeat, bool raining, float cover)
+        {
+            if (raining) return 0.35f;
+            float sun = Clamp01(sunHeat) * (1f - 0.8f * Clamp01(cover));
+            return 0.85f + 1.7f * sun;
         }
 
         public void Clear()
         {
             Wet = 0f;
             Line = 0f;
+            Rain = 0f;
         }
+
+        private static float Clamp01(float v) => v < 0f ? 0f : v > 1f ? 1f : v;
     }
 }

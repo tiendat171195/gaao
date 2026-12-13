@@ -77,6 +77,12 @@ namespace PawAI.Garden.View
             _bath.Say = say;
         }
 
+        /// <summary>Nối thời tiết chỗ bé đứng (mưa ướt lông, nắng khô lông) — GardenScene gọi sau khi sinh bé.</summary>
+        public void SetWeather(Func<Vector3, BathWeather> weather)
+        {
+            if (_bath != null) _bath.Weather = weather;
+        }
+
         /// <summary>Vừa chạm vào bé và bé nhảy lên mừng (true = cù 3 lần liền). Phase 13: GardenLife gắn để bé nói 1 câu.</summary>
         public Action<bool> Tapped { get; set; }
 
@@ -384,6 +390,7 @@ namespace PawAI.Garden.View
             {
                 EyeOpen = e.EyeOpen, Dirt = e.Dirt, Droop = e.Droop, Sick = e.Sickness,
                 Wet = _bath != null ? _bath.Wet : 0f, WetLine = _bath != null ? _bath.WetLine : 0f,   // lông ướt sau khi tắm hồ
+                RainWet = _bath != null ? _bath.RainWet : 0f,   // lông ướt mưa (từ trên xuống)
             };
             ApplyNeedLook(ref look, dt);   // Phase 24: ủ rũ / lảo đảo / tung tăng / nghiêng vào khúc cua
             _avatar.SetLook(look);

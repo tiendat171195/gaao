@@ -17,6 +17,8 @@ namespace PawAI.Garden.View
         private InstinctChoice _posed;
         private float _again;
 
+        private int _poseIndex;
+
         public static GardenInstinct Create(Transform parent, ServiceLocator s, Func<PetController> pet)
         {
             var go = new GameObject("GardenInstinct");
@@ -44,7 +46,10 @@ namespace PawAI.Garden.View
             if (pc.Avatar is SpeciesAvatar sa)
             {
                 if (sa.EmotePlaying) return;   // bé đang "nói" nhu cầu (bụng sôi, thở dài...): diễn xong cử chỉ đó rồi mới làm dáng
-                sa.PlayIdle(c.Pose.Value, seconds);
+                // nhiều dáng (trú mưa: ngồi, liếm lông, ngó quanh; chơi mưa: lăn, đào, vẫy đuôi...): đổi dáng mỗi lượt
+                _poseIndex = _posed == c ? _poseIndex + 1 : 0;
+                IdleAct pose = c.Poses != null && c.Poses.Length > 0 ? c.Poses[_poseIndex % c.Poses.Length] : c.Pose.Value;
+                sa.PlayIdle(pose, seconds);
             }
             _posed = c;
             _again = seconds + 0.3f;   // đứng lâu thì làm lại dáng (ngồi tiếp, liếm lông tiếp)

@@ -274,6 +274,8 @@ namespace PawAI.App
             {
                 Speak = _brain.Voice,
                 Raining = () => weather.Now.Raining,
+                RainAmount = () => weather.Now.Rain01,
+                SunHeat = () => weather.SunHeatNow,   // nắng gắt: bé tìm râm / nằm phơi / chạy chơi tùy bộ não
                 HasBench = () => brain.BenchStand.HasValue,
                 InGarden = () => SceneFlow.Garden != null && !SceneFlow.InFight,
                 MindAvailable = () => _brain.MindReady,

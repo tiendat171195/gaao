@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using PawAI.Core;
+using PawAI.Garden.Scenery;
 using PawAI.Pet;
 
 namespace PawAI.Garden
@@ -39,6 +40,20 @@ namespace PawAI.Garden
         /// <summary>Tâm trạng kéo dài (phút) khi luật tự chọn / khi LLM chọn.</summary>
         public float MindsetMinutes = 25f, MindMindsetMinutes = 40f;
 
+        /// <summary>
+        /// Mưa / nắng (WeatherComfort): bé chọn trú hay chơi mưa, râm hay phơi nắng theo bộ não, giữ lựa chọn bấy nhiêu phút rồi nghĩ lại
+        /// (ướt sũng thì nghĩ lại ngay 1 lần). Cách nhau (phút) giữa 2 lần tự đi trú / chơi mưa / tìm râm / phơi nắng / chạy nhảy ngoài nắng.
+        /// </summary>
+        public float WeatherRethinkMinutes = 6f, SunRethinkMinutes = 10f;
+        public float RainShelterCooldown = 0.4f, RainPlayCooldown = 0.3f, ShadeCooldown = 0.8f, SunWeatherCooldown = 1f, SunPlayCooldown = 0.6f;
+        public float RainShelterLinger = 25f, RainPlayLinger = 6f, ShadeLinger = 30f, SunPlayLinger = 5f;
+
+        /// <summary>Nắng gắt: tỉ lệ bé tự đi theo lựa chọn nắng mỗi lần rảnh (còn lại thì làm việc thường); chơi mưa thì tỉ lệ này.</summary>
+        public float SunReflexChance = 0.7f, RainPlayReflexChance = 0.85f;
+
+        /// <summary>Điểm tập tính từ mưa / nắng: tối đa 1 lần mỗi bấy nhiêu phút cho mỗi việc (mưa kéo dài cả giờ không dồn điểm); tìm râm cộng ít.</summary>
+        public float LivedWeatherGapMinutes = 30f, LivedShade = 0.4f;
+
         /// <summary>Hỏi LLM "lúc này thấy sao": tối đa bấy nhiêu lần / ngày, cách nhau tối thiểu bấy nhiêu phút.</summary>
         public int PondersPerDay = 4;
         public float PonderGapMinutes = 45f;
@@ -58,6 +73,12 @@ namespace PawAI.Garden
         public bool LookAtPlayer;
         public IdleAct? Pose;
         public string Line;
+
+        /// <summary>Đứng lâu thì làm lần lượt các dáng này (chơi mưa: lăn, cào vũng nước, ngước nhìn trời...). null = chỉ Pose.</summary>
+        public IdleAct[] Poses;
+
+        /// <summary>Do trời mưa / nắng mà chọn (điểm tập tính tính thưa hơn).</summary>
+        public bool Weather;
     }
 
     /// <summary>Bé hỏi LLM tâm trạng lúc này (BrainService gửi đi): các lựa chọn + chuyện vừa xảy ra.</summary>
@@ -89,6 +110,11 @@ namespace PawAI.Garden
         private int _strokes;
         private DateTime _strokeStartUtc;
         private DateTime _ignoredSaidUtc = DateTime.MinValue;
+        private RainPick _rainPick;
+        private SunPick _sunPick;
+        private DateTime _rainPickUtc, _sunPickUtc;
+        private bool _soakedRethought, _shelterSaid;
+        private readonly Dictionary<PetDrive, DateTime> _livedWeather = new Dictionary<PetDrive, DateTime>();
 
         public InstinctService(PetService pets, ITimeProvider time, EventBus bus, GardenLayout layout, IRandom rng,
                                Func<DateTime, DateTime> toLocal = null, InstinctConfig cfg = null)
@@ -136,6 +162,22 @@ namespace PawAI.Garden
 
         /// <summary>Đang mưa không (App nối WeatherService.Now.Raining).</summary>
         public Func<bool> Raining { get; set; }
+
+        /// <summary>Mưa to cỡ nào 0..1 (WeatherService.Now.Rain01). null = mưa thì coi là mưa rào.</summary>
+        public Func<float> RainAmount { get; set; }
+
+        /// <summary>Nắng gắt cỡ nào 0..1 (WeatherService.SunHeatNow). null = không tính nắng.</summary>
+        public Func<float> SunHeat { get; set; }
+
+        /// <summary>Cây trong vườn (trú mưa / nằm râm dưới tán). null = chỉ có nhà ngủ.</summary>
+        public Func<IReadOnlyList<TreeSpot>> Trees { get; set; }
+
+        /// <summary>Lông bé đang ướt 0..1 (View nối PetWetness.Any). null = khô.</summary>
+        public Func<float> FurWet { get; set; }
+
+        /// <summary>Bé đang chọn gì khi mưa / khi nắng gắt (bảng DEV, test).</summary>
+        public RainPick RainMood => _rainPick;
+        public SunPick SunMood => _sunPick;
 
         /// <summary>Vườn có ghế gỗ không (bé thích ngủ trưa trên ghế thì ra ghế).</summary>
         public Func<bool> HasBench { get; set; }
@@ -384,7 +426,12 @@ namespace PawAI.Garden
             _lastDrive[c.Drive] = now;
             LastDrive = c.Drive;
             AdultForm lived = ElementOf(c.Drive);
-            if (lived != AdultForm.None) Live(lived, _cfg.LivedPerDrive);   // bé tự sống theo hệ đó
+            if (lived != AdultForm.None && !c.Weather) Live(lived, _cfg.LivedPerDrive);   // bé tự sống theo hệ đó
+            else if (lived != AdultForm.None && (!_livedWeather.TryGetValue(c.Drive, out DateTime lw) || (now - lw).TotalMinutes >= _cfg.LivedWeatherGapMinutes))
+            {
+                _livedWeather[c.Drive] = now;   // mưa / nắng kéo dài: điểm tập tính tính thưa, không dồn
+                Live(lived, c.Drive == PetDrive.Shade ? _cfg.LivedShade : c.Drive == PetDrive.RainPlay ? _cfg.LivedRain : _cfg.LivedPerDrive);
+            }
             // bé tự làm lúc này: nếp mạnh thêm chút (thói quen tự nuôi lớn, nên mỗi bé dần khác nhau)
             foreach (HabitCue cue in RecallRules.CuesNow(Context(p, now), r, now))
             {
@@ -411,17 +458,14 @@ namespace PawAI.Garden
                 return Away(petPos, PetDrive.Sulk, _cfg.SulkLinger, IdleAct.Groom,
                             grumpyWake ? "Đang ngủ ngon mà..." : "Thôi đủ rồi mà, để mình yên chút");
             }
-            // 2) mưa mà bé không ưa nước: chạy về trú gần ổ
+            // 2) mưa: bộ não chọn trú hay ra chơi (WeatherComfort); chọn trú thì vào trú trước cả việc ra đón bạn
             bool raining = Raining?.Invoke() ?? false;
-            if (raining && q.WaterLove < 0.5f && RecallRules.Activation(r, Stimulus.RainStarted, now) > 0.2f && Ready(PetDrive.Shelter, _cfg.ShelterCooldown, now))
+            if (!raining) ResetRain();
+            RainPick rain = raining ? RainMoodNow(r, p, now) : RainPick.None;
+            if (rain == RainPick.Shelter && Ready(PetDrive.Shelter, _cfg.RainShelterCooldown, now))
             {
-                GardenZone bed = _layout.Get(ZoneType.Bed);
-                if (bed != null && Jot("Trời mưa, mình phải chạy vào trú"))
-                    return new InstinctChoice
-                    {
-                        Drive = PetDrive.Shelter, Target = Near(bed.UsePoint, 0.9f), Run = true, Linger = _cfg.ShelterLinger, Pose = IdleAct.Sit,
-                        Line = Chance(0.5) ? "Mưa rồi! Mình trốn vào đây" : null,
-                    };
+                InstinctChoice shelter = ShelterChoice(q, petPos);
+                if (shelter != null) return shelter;
             }
             // 3) bạn vừa tới: ra đón (tin bạn thì chạy ra, chưa tin thì đứng xa nhìn)
             if (!_greeted && (now - _arrivedUtc).TotalSeconds < _cfg.GreetWindowSeconds)
@@ -448,7 +492,176 @@ namespace PawAI.Garden
                 if (q.Social + Trait(TraitKind.Clingy) * 0.5f > 0.55f && Ready(PetDrive.WatchPlayer, _cfg.WatchCooldown, now))
                     return Front(petPos, PetDrive.WatchPlayer, 2.2f, _cfg.WatchLinger, IdleAct.Sit, false, name + " ở đây nè, bạn ơi...");
             }
+            // 5) chơi dưới mưa / nắng gắt: tìm râm, phơi nắng, chạy nhảy ngoài nắng (theo bộ não)
+            if (rain == RainPick.PlayInRain && Ready(PetDrive.RainPlay, _cfg.RainPlayCooldown, now) && Chance(_cfg.RainPlayReflexChance))
+                return RainPlayChoice(petPos);
+            if (!raining) return SunReflex(r, p, petPos, now);
             return null;
+        }
+
+        // ------------------------------------------------------------------ mưa / nắng
+
+        /// <summary>Bộ não lúc này (cho WeatherComfort chọn).</summary>
+        private WeatherMind MindNow(RecallData r, PetData p, DateTime now)
+        {
+            Quirks q = r.Quirks ?? new Quirks();
+            float[] want = r.Desire != null && r.Desire.Count == 5 ? r.Desire.ToArray() : null;
+            float Pull(AdultForm f) => ElementDesire.Pull(want, ElementScale.Index(f));
+            HealthStage h = p.Health != null ? p.Health.Stage : HealthStage.Healthy;
+            return new WeatherMind
+            {
+                Personality = p.Hidden?.Personality ?? Personality.Calm,
+                Mindset = r.Mindset != null && now < r.Mindset.UntilUtc ? r.Mindset.Kind : MindsetKind.Cozy,
+                WaterLove = q.WaterLove, Restless = q.Restless, Napper = q.Napper, Chronotype = q.Chronotype, Groomer = q.Groomer,
+                Playful = Trait(TraitKind.Playful), Lazy = Trait(TraitKind.Lazy), Curious = Trait(TraitKind.Curious), Brave = Trait(TraitKind.Brave),
+                RainFeeling = RecallRules.Affinity(r, "rain"),
+                WaterPull = Pull(AdultForm.Water), LightPull = Pull(AdultForm.Light), ShadowPull = Pull(AdultForm.Shadow),
+                Energy = p.Needs.Energy, Hygiene = p.Needs.Hygiene,
+                Sick = h == HealthStage.Sick || h == HealthStage.Critical,
+                FurWet = FurWet?.Invoke() ?? 0f,
+            };
+        }
+
+        private void ResetRain()
+        {
+            _rainPick = RainPick.None;
+            _soakedRethought = false;
+            _shelterSaid = false;
+        }
+
+        /// <summary>Đang mưa: giữ lựa chọn trú / chơi trong 1 lúc (không đổi ý liên tục), hết hạn hoặc vừa ướt sũng thì nghĩ lại.</summary>
+        private RainPick RainMoodNow(RecallData r, PetData p, DateTime now)
+        {
+            float wet = FurWet?.Invoke() ?? 0f;
+            bool soaked = _rainPick == RainPick.PlayInRain && wet > 0.85f && !_soakedRethought;
+            if (_rainPick != RainPick.None && !soaked && (now - _rainPickUtc).TotalMinutes < _cfg.WeatherRethinkMinutes) return _rainPick;
+            if (soaked) _soakedRethought = true;
+            RainPick before = _rainPick;
+            float amount = RainAmount?.Invoke() ?? 1f;
+            _rainPick = WeatherComfort.PickRain(MindNow(r, p, now), amount, _rng.NextDouble());
+            _rainPickUtc = now;
+            if (_rainPick == RainPick.PlayInRain && before != RainPick.PlayInRain)
+            {
+                Association a = RecallRules.Learn(r, "rain", 0.35f, Today);   // chơi mưa vui: lần sau càng mê mưa
+                NoteBond(a);
+                Jot("Mưa mát ơi là mát, mình chạy ra chơi ướt hết cả lông");
+            }
+            else if (_rainPick == RainPick.Shelter && before == RainPick.PlayInRain) Jot("Chơi mưa ướt sũng rồi, mình chạy vào trú cho ấm");
+            return _rainPick;
+        }
+
+        /// <summary>Trú mưa: bé ghét ướt (hoặc nhà gần hơn) thì vào nhà ngủ; còn lại chạy vào gốc cây gần nhất.</summary>
+        private InstinctChoice ShelterChoice(Quirks q, Vector2 petPos)
+        {
+            GardenZone bed = _layout.Get(ZoneType.Bed);
+            TreeSpot tree = WeatherComfort.NearestTree(petPos, Trees?.Invoke());
+            float dHouse = bed != null ? Vector2.Distance(bed.UsePoint, petPos) : float.MaxValue;
+            float dTree = tree != null ? Vector2.Distance(new Vector2(tree.Base.X, tree.Base.Z), petPos) : float.MaxValue;
+            bool underTree = tree != null && (bed == null || q.WaterLove >= 0.3f && dTree + 2.5f < dHouse);
+            if (bed == null && tree == null) return null;
+            Vector2 to = underTree ? _layout.Clamp(WeatherComfort.UnderTree(tree, petPos), 0.6f) : Near(bed.UsePoint, 0.35f);
+            string line = null;
+            if (!_shelterSaid)
+            {
+                _shelterSaid = true;
+                Jot(underTree ? "Trời mưa, mình chạy vào gốc cây trú" : "Trời mưa, mình phải chạy vào nhà trú");
+                line = Chance(0.6) ? (underTree ? "Mưa rồi! Mình núp dưới cây" : "Mưa rồi! Mình trốn vào nhà đây") : null;
+            }
+            bool wet = (FurWet?.Invoke() ?? 0f) > 0.3f;
+            return new InstinctChoice
+            {
+                Drive = PetDrive.Shelter, Target = to, Run = true, Linger = _cfg.RainShelterLinger, Pose = wet ? IdleAct.Groom : IdleAct.Sit,
+                Poses = wet ? new[] { IdleAct.Groom, IdleAct.Sit, IdleAct.Groom } : new[] { IdleAct.Sit, IdleAct.ScanAround, IdleAct.CoilRest },
+                Line = line, Weather = true,
+            };
+        }
+
+        /// <summary>Chơi dưới mưa: chạy ra chỗ trống giữa trời, lăn lộn, cào vũng nước, ngước nhìn mưa.</summary>
+        private InstinctChoice RainPlayChoice(Vector2 petPos)
+        {
+            Vector2 to = WeatherComfort.OpenSpot(Candidates(petPos, 2f, 5f, 10), petPos, Trees?.Invoke(), _layout.Get(ZoneType.Bed)?.UsePoint);
+            return new InstinctChoice
+            {
+                Drive = PetDrive.RainPlay, Target = to, Run = true, Linger = _cfg.RainPlayLinger, Pose = IdleAct.RollOver,
+                Poses = new[] { IdleAct.RollOver, IdleAct.Dig, IdleAct.ScanAround, IdleAct.TailFlick },
+                Line = Chance(0.25) ? (Chance(0.5) ? "Mưa vui quá đi!" : "Ướt hết rồi mà vẫn vui!") : null, Weather = true,
+            };
+        }
+
+        /// <summary>Nắng gắt (giữa trưa trời quang): tìm bóng cây nằm, nằm phơi nắng, hoặc chạy nhảy ngoài nắng — giữ lựa chọn 1 lúc.</summary>
+        private InstinctChoice SunReflex(RecallData r, PetData p, Vector2 petPos, DateTime now)
+        {
+            float heat = SunHeat?.Invoke() ?? 0f;
+            if (heat < WeatherComfort.HotSun)
+            {
+                _sunPick = SunPick.None;
+                return null;
+            }
+            if (_sunPick == SunPick.None || (now - _sunPickUtc).TotalMinutes >= _cfg.SunRethinkMinutes)
+            {
+                SunPick before = _sunPick;
+                _sunPick = WeatherComfort.PickSun(MindNow(r, p, now), heat, _rng.NextDouble());
+                _sunPickUtc = now;
+                if (_sunPick != before)
+                    Jot(_sunPick == SunPick.Shade ? "Nắng gắt quá, mình vào bóng cây nằm cho mát" :
+                        _sunPick == SunPick.Sunbathe ? "Nắng ấm ơi là ấm, mình nằm phơi nắng" : "Nắng đẹp quá, mình chạy nhảy khắp vườn");
+            }
+            if (!Chance(_cfg.SunReflexChance)) return null;
+            IReadOnlyList<TreeSpot> trees = Trees?.Invoke();
+            Vector2? house = _layout.Get(ZoneType.Bed)?.UsePoint;
+            bool wet = (FurWet?.Invoke() ?? 0f) > 0.25f;
+            switch (_sunPick)
+            {
+                case SunPick.Shade:
+                {
+                    if (!Ready(PetDrive.Shade, _cfg.ShadeCooldown, now)) return null;
+                    TreeSpot tree = WeatherComfort.NearestTree(petPos, trees);
+                    Vector2? to = tree != null ? _layout.Clamp(WeatherComfort.UnderTree(tree, petPos), 0.6f) : house.HasValue ? Near(house.Value, 0.4f) : (Vector2?)null;
+                    if (!to.HasValue) return null;
+                    return new InstinctChoice
+                    {
+                        Drive = PetDrive.Shade, Target = to, Linger = _cfg.ShadeLinger, Pose = IdleAct.Sunbathe,
+                        Poses = new[] { IdleAct.Sunbathe, IdleAct.CoilRest, IdleAct.Groom }, Weather = true,
+                        Line = Chance(0.3) ? "Nắng quá, nằm bóng cây cho mát" : null,
+                    };
+                }
+                case SunPick.Sunbathe:
+                {
+                    if (!Ready(PetDrive.Sunbathe, _cfg.SunWeatherCooldown, now)) return null;
+                    Vector2 to = WeatherComfort.OpenSpot(Candidates(petPos, 1f, 3.5f, 8), petPos, trees, house);
+                    return new InstinctChoice
+                    {
+                        Drive = PetDrive.Sunbathe, Target = to, Linger = _cfg.SunbatheLinger, Pose = IdleAct.Sunbathe,
+                        Poses = new[] { IdleAct.Sunbathe, IdleAct.Stretch, IdleAct.Sunbathe }, Weather = true,
+                        Line = Chance(0.3) ? (wet ? "Ra nắng hong lông cho khô" : "Nắng ấm quá, mình nằm chút nha") : null,
+                    };
+                }
+                case SunPick.PlayInSun:
+                {
+                    if (!Ready(PetDrive.SunPlay, _cfg.SunPlayCooldown, now)) return null;
+                    Vector2 to = WeatherComfort.OpenSpot(Candidates(petPos, 2.5f, 5f, 8), petPos, trees, house);
+                    return new InstinctChoice
+                    {
+                        Drive = PetDrive.SunPlay, Target = to, Run = true, Linger = _cfg.SunPlayLinger, Pose = IdleAct.RollOver,
+                        Poses = new[] { IdleAct.RollOver, IdleAct.Stretch, IdleAct.TailFlick }, Weather = true,
+                        Line = Chance(0.2) ? "Nắng đẹp ghê, chơi thôi!" : null,
+                    };
+                }
+            }
+            return null;
+        }
+
+        /// <summary>Vài chỗ thử quanh bé (cách `min`..`max` m), trong vườn.</summary>
+        private List<Vector2> Candidates(Vector2 from, float min, float max, int n)
+        {
+            var list = new List<Vector2>(n);
+            for (int i = 0; i < n; i++)
+            {
+                double a = _rng.NextDouble() * Math.PI * 2.0;
+                float d = min + (float)_rng.NextDouble() * (max - min);
+                list.Add(_layout.Clamp(from + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * d, 1f));
+            }
+            return list;
         }
 
         private InstinctChoice Habitual(RecallData r, PetData p, Vector2 petPos, DateTime now)
@@ -552,6 +765,9 @@ namespace PawAI.Garden
                 case PetDrive.Sunbathe: return AdultForm.Light;
                 case PetDrive.Spar: return AdultForm.Fire;
                 case PetDrive.Patrol: return AdultForm.Steel;
+                case PetDrive.RainPlay: return AdultForm.Water;    // mê chơi mưa
+                case PetDrive.Shade: return AdultForm.Shadow;      // ưa bóng râm (cộng ít, xem LivedShade)
+                case PetDrive.SunPlay: return AdultForm.Light;     // mê chạy nhảy ngoài nắng
                 default: return AdultForm.None;
             }
         }
@@ -573,6 +789,9 @@ namespace PawAI.Garden
                 case PetDrive.Sunbathe: return _cfg.SunbatheCooldown;
                 case PetDrive.Spar: return _cfg.SparCooldown;
                 case PetDrive.Patrol: return _cfg.PatrolCooldown;
+                case PetDrive.RainPlay: return _cfg.RainPlayCooldown;
+                case PetDrive.Shade: return _cfg.ShadeCooldown;
+                case PetDrive.SunPlay: return _cfg.SunPlayCooldown;
                 default: return 0f;
             }
         }
@@ -862,6 +1081,10 @@ namespace PawAI.Garden
                 case PetDrive.Sunbathe: return "Mình hay nằm phơi nắng lúc " + when;
                 case PetDrive.Spar: return "Mình hay ra sân tập cào cọc lúc " + when;
                 case PetDrive.Patrol: return "Mình hay đi một vòng canh vườn lúc " + when;
+                case PetDrive.RainPlay: return "Cứ " + when + " là mình chạy ra chơi";
+                case PetDrive.Shelter: return "Cứ " + when + " là mình chạy vào trú";
+                case PetDrive.Shade: return "Mình hay nằm bóng cây lúc " + when;
+                case PetDrive.SunPlay: return "Mình hay chạy nhảy ngoài nắng lúc " + when;
                 default: return null;
             }
         }

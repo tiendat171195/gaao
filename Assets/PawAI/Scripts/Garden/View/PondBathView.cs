@@ -19,6 +19,23 @@ namespace PawAI.Garden.View
     /// Vườn phẳng cũ (không có địa hình) hoặc bé chưa tới bãi tắm → không cầm thân (PetController giữ hoạt cảnh tắm cũ tại chỗ).
     /// Chỉ là hình: luật tắm (sạch, vui, thời gian) vẫn ở PetBrain / CareActionService.
     /// </summary>
+    /// <summary>Thời tiết ngay chỗ bé đứng (cho lông ướt mưa / khô theo nắng).</summary>
+    public readonly struct BathWeather
+    {
+        public readonly float Rain, Cover, SunHeat;
+        public readonly bool Raining;
+
+        public BathWeather(float rain, float cover, float sunHeat, bool raining)
+        {
+            Rain = rain;
+            Cover = cover;
+            SunHeat = sunHeat;
+            Raining = raining;
+        }
+
+        public static BathWeather Calm => new BathWeather(0f, 0f, 0f, false);
+    }
+
     public sealed partial class PondBathView : MonoBehaviour
     {
         private static readonly Color Drop = new Color(0.75f, 0.84f, 0.95f, 0.7f);
@@ -63,6 +80,18 @@ namespace PawAI.Garden.View
         /// <summary>Lông ướt 0..1 + mực ướt (m tính từ chân) cho AvatarLook.</summary>
         public float Wet => _wet.Wet;
         public float WetLine => _wet.Line;
+
+        /// <summary>Ướt mưa 0..1 (ướt từ trên xuống) cho AvatarLook.RainWet.</summary>
+        public float RainWet => _wet.Rain;
+
+        /// <summary>Ướt nhiều nhất (tắm hay mưa) — bộ não đọc để biết bé đã ướt sũng chưa.</summary>
+        public float WetAny => _wet.Any;
+
+        /// <summary>
+        /// Thời tiết ngay chỗ bé đứng (GardenScene nối vào): mưa 0..1, độ che (tán cây / nhà ngủ) 0..1, nắng gắt 0..1, đang mưa.
+        /// null = không có thời tiết (lông khô theo tốc độ thường).
+        /// </summary>
+        public Func<Vector3, BathWeather> Weather { get; set; }
 
         /// <summary>Chỗ bé đứng trên NavMesh (bờ hồ) lúc view cầm thân — bộ não tính đường đi từ đây.</summary>
         public Vector3 Anchor { get; private set; }
@@ -115,7 +144,7 @@ namespace PawAI.Garden.View
                 }
                 if (!_controls)
                 {
-                    Ashore(dt, avatar);
+                    Ashore(dt, avatar, activity);
                     return false;
                 }
             }
@@ -288,7 +317,7 @@ namespace PawAI.Garden.View
             avatar.SetWater(true, _plan.Submerged(_terrain, p), _plan.FloatAmount(depth));
             float level = _terrain.WaterLevel;
             if (_inWater) _wet.InWater(dt, level - root);
-            else _wet.Dry(dt);
+            else Weathered(dt);
             if (_inWater && !wasIn)   // bước xuống nước: tõm nhẹ
             {
                 Ring(pos, 0.06f, 0.45f, 0.7f);
@@ -460,15 +489,28 @@ namespace PawAI.Garden.View
 
         // ------------------------------------------------------------------ lúc không cầm thân
 
-        /// <summary>Trên bờ: lông khô dần, còn ướt thì nhỏ giọt; gợn sóng tắt dần.</summary>
-        private void Ashore(float dt, IPetAvatar avatar)
+        /// <summary>
+        /// Mưa / nắng lên lông: ngoài mưa thì ướt dần từ trên xuống (dưới tán cây chậm, trong nhà ngủ không ướt);
+        /// nắng gắt khô nhanh, râm / trời mưa khô chậm.
+        /// </summary>
+        private BathWeather Weathered(float dt)
         {
-            _wet.Dry(dt);
+            BathWeather w = Weather != null ? Weather(transform.position) : BathWeather.Calm;
+            if (w.Raining) _wet.InRain(dt, w.Rain, w.Cover);
+            _wet.Dry(dt, PetWetness.DryRate(w.SunHeat, w.Raining, w.Cover));
+            return w;
+        }
+
+        /// <summary>Trên bờ: lông khô dần (theo mưa / nắng), còn ướt thì nhỏ giọt, ướt mưa thì thỉnh thoảng lắc mình; gợn sóng tắt dần.</summary>
+        private void Ashore(float dt, IPetAvatar avatar, PetActivity activity)
+        {
+            BathWeather w = Weathered(dt);
             if (_ripple > 0f)
             {
                 _ripple = Mathf.MoveTowards(_ripple, 0f, dt * 1.5f);
                 if (Scenery != null) Scenery.Ripple = new Vector4(_ripplePos.x, _ripplePos.y, _ripplePos.z, _ripple);
             }
+            RainDrip(dt, avatar, activity, w);
             if (_fx == null || _wet.Wet < 0.12f || _wet.Line < 0.05f) return;
             _dripT -= dt * (0.4f + 1.6f * _wet.Wet);
             if (_dripT > 0f) return;
@@ -481,6 +523,41 @@ namespace PawAI.Garden.View
                 Size = 0.026f, EndSize = 0.014f, Life = 0.45f, Gravity = 9f, Drag = 0.2f, Opacity = 0.4f,
                 Shape = GlowShape.Dot, Facing = GlowFacing.Camera,
             });
+        }
+
+        private float _rainShakeT = 6f, _rainDripT;
+
+        /// <summary>
+        /// Lông ướt mưa: nước nhỏ giọt từ lưng / bụng xuống; ra khỏi mưa (hoặc đứng trú) mà còn ướt thì chốc chốc lắc mình rũ nước.
+        /// </summary>
+        private void RainDrip(float dt, IPetAvatar avatar, PetActivity activity, BathWeather w)
+        {
+            float rain = _wet.Rain;
+            if (rain < 0.15f || _fx == null) return;
+            float body = Mathf.Clamp(avatar.HeadTop.y - transform.position.y - 0.45f, 0.25f, 1.6f);
+            _rainDripT -= dt * (0.3f + 1.8f * rain);
+            if (_rainDripT <= 0f)
+            {
+                _rainDripT = Random.Range(0.2f, 0.45f);
+                Vector2 r = Random.insideUnitCircle * (0.08f + 0.12f * body);
+                Vector3 at = transform.position + new Vector3(r.x, Random.Range(0.2f, 0.75f) * body, r.y);
+                _fx.Emit(new Glow
+                {
+                    Pos = at, Vel = new Vector3(0f, -0.3f, 0f), Color = Drop, EndColor = Drop,
+                    Size = 0.024f, EndSize = 0.012f, Life = 0.4f, Gravity = 9f, Drag = 0.2f, Opacity = 0.4f,
+                    Shape = GlowShape.Dot, Facing = GlowFacing.Camera,
+                });
+            }
+            // lắc mình: chỉ khi đã thôi bị mưa xối (trú dưới mái / tạnh mưa) và đang rảnh đứng / đi dạo / quanh quẩn chỗ trú
+            bool sheltered = !w.Raining || w.Cover >= 0.85f;
+            bool free = activity == PetActivity.Idle || activity == PetActivity.Wander || activity == PetActivity.Habit;
+            _rainShakeT -= dt;
+            if (!sheltered || !free || rain < 0.35f || _rainShakeT > 0f) return;
+            _rainShakeT = Random.Range(9f, 16f);
+            avatar.PlayEmote(PetEmote.ShakeOff);
+            Sfx.PlayVaried(SoundId.Splash, 0.25f, 0.12f);
+            ShakeDroplets(14 + (int)(rain * 14f), body);
+            _wet.Shake();
         }
 
         // ------------------------------------------------------------------ hiệu ứng nước
@@ -515,10 +592,11 @@ namespace PawAI.Garden.View
         }
 
         /// <summary>Lắc mình: nước văng ngang tứ phía từ thân.</summary>
-        private void ShakeDroplets(int count)
+        private void ShakeDroplets(int count) => ShakeDroplets(count, _plan.BodyHeight);
+
+        private void ShakeDroplets(int count, float body)
         {
             if (_fx == null) return;
-            float body = _plan.BodyHeight;
             Vector3 c = transform.position + Vector3.up * (body * 0.45f);
             for (int i = 0; i < count; i++)
             {

@@ -1050,8 +1050,8 @@ namespace PawAI.Pet.View
         /// </summary>
         private void ApplyWet()
         {
-            float wet = Mathf.Clamp01(_look.Wet);
-            if (wet < 0.002f && _appliedWet < 0.002f) return;
+            float wet = Mathf.Clamp01(_look.Wet), rain = Mathf.Clamp01(_look.RainWet);
+            if (wet < 0.002f && _appliedWet < 0.002f && rain < 0.002f && _appliedRain < 0.002f) return;
             float worldLine = transform.position.y + Mathf.Max(0f, _look.WetLine);
             for (int i = 0; i < _built.Tint.Count; i++)
             {
@@ -1059,13 +1059,18 @@ namespace PawAI.Pet.View
                 if (m == null || !m.HasProperty("_Wet")) continue;
                 m.SetFloat("_Wet", wet);
                 m.SetFloat("_WetLine", worldLine);
+                if (m.HasProperty("_RainWet")) m.SetFloat("_RainWet", rain);
             }
-            if (Mathf.Abs(wet - _appliedWet) > 0.02f || wet < 0.002f)
+            if (Mathf.Abs(wet - _appliedWet) > 0.02f || Mathf.Abs(rain - _appliedRain) > 0.02f
+                || (wet < 0.002f && _appliedWet >= 0.002f) || (rain < 0.002f && _appliedRain >= 0.002f))
             {
                 _appliedWet = wet;
+                _appliedRain = rain;
                 _appliedDirt = -1f;   // ApplyTint pha lại màu
             }
         }
+
+        private float _appliedRain;
 
         private void ApplyLegs(float m, Locomotion loco, ref Pose p)
         {
@@ -1234,14 +1239,19 @@ namespace PawAI.Pet.View
             // ướt (Phase 21.5) cho vật liệu không có _Wet: sẫm đều theo phần thân dưới mực ướt
             float body = Mathf.Max(0.2f, HeadTop.y - transform.position.y);
             float wetDark = Mathf.Max(0f, _appliedWet) * Mathf.Clamp01(_look.WetLine / body) * 0.32f;
+            float rainDark = Mathf.Max(0f, _appliedRain) * 0.26f;   // ướt mưa (vật liệu không có _RainWet): sẫm đều
             for (int i = 0; i < _built.Tint.Count; i++)
             {
-                Color c = Color.Lerp(_built.TintBase[i], mud, dirt * 0.45f);
+                // shader có _Dirt (ModelSkin / CreatureSkin) tự vẽ bùn bám chân, bụng, vệt bắn; còn lại pha màu bùn đều
+                bool dirtShader = _built.Tint[i].HasProperty("_Dirt");
+                if (dirtShader) _built.Tint[i].SetFloat("_Dirt", dirt);
+                Color c = dirtShader ? _built.TintBase[i] : Color.Lerp(_built.TintBase[i], mud, dirt * 0.45f);
                 float g = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
                 c = Color.Lerp(c, new Color(g, g, g), pale * 0.55f);
                 c = Color.Lerp(c, new Color(0.6f, 0.58f, 0.56f), _stone * 0.85f);   // hóa đá: xám đá
                 c = Color.Lerp(c, new Color(0.72f, 0.9f, 1f), _frost * 0.6f);       // đóng băng: xanh băng
                 if (!_built.Tint[i].HasProperty("_Wet")) c = new Color(c.r * (1f - wetDark), c.g * (1f - wetDark), c.b * (1f - wetDark), c.a);
+                if (!_built.Tint[i].HasProperty("_RainWet")) c = new Color(c.r * (1f - rainDark), c.g * (1f - rainDark), c.b * (1f - rainDark), c.a);
                 _built.Tint[i].color = c;
             }
         }

@@ -265,6 +265,12 @@ namespace PawAI.Garden.View
             _habits = GardenHabits.Create(transform, s, () => Pet, () => _life != null ? _life.Talk : null, _layout);
             if (_scenery != null) _habits.TreeSpots = () => _scenery.Trees;   // Phase 21: cây thật (chim đậu đúng cành)
             GardenInstinct.Create(transform, s, () => Pet);   // Phase 22: dáng khi bé tự tới chỗ quen (ngồi chờ ăn, liếm lông...)
+            if (s.TryGet(out InstinctService instinct))
+            {
+                // mưa tìm chỗ trú (nhà ngủ / tán cây) hay ra chơi mưa, nắng tìm bóng râm hay nằm phơi: cần cây thật + bé ướt tới đâu
+                instinct.Trees = () => _scenery != null ? _scenery.Trees : null;
+                instinct.FurWet = () => Pet != null && Pet.Bath != null ? Pet.Bath.WetAny : 0f;
+            }
 
             _subs.Add(bus.Subscribe<PetDied>(e => StartCoroutine(Farewell(e))));
             _subs.Add(bus.Subscribe<PetCreated>(OnPetCreated));
@@ -578,6 +584,17 @@ namespace PawAI.Garden.View
                                       _s.Get<EventBus>(), transform);
             Pet.SetAccessory(_pets.Cosmetics?.Equipped ?? AccessoryKind.None);   // phụ kiện là của người chơi: thú mới vẫn đeo
             Pet.SetBathFx(_scenery, text => _life?.Talk?.Say(text, 2.6f));   // tắm hồ (Phase 21.5): gợn sóng + câu nói lúc tắm
+            if (_s.TryGet(out WeatherService weather))   // mưa ướt lông (dưới tán cây / trong nhà ngủ thì không), nắng gắt khô nhanh
+            {
+                GardenZone bed = _layout.Get(ZoneType.Bed);
+                NVec2? house = bed != null ? bed.UsePoint : (NVec2?)null;
+                Pet.SetWeather(p =>
+                {
+                    WeatherNow now = weather.Now;
+                    float cover = WeatherComfort.Cover(p.ToGround(), _scenery != null ? _scenery.Trees : null, house);
+                    return new BathWeather(now.Rain01, cover, weather.SunHeatNow, now.Raining);
+                });
+            }
         }
 
         /// <summary>Vừa mua đồ trang trí: camera lia tới, món đó bật lên, nướng lại NavMesh, rồi camera về lại thú.</summary>

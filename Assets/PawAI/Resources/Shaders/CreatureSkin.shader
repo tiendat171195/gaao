@@ -11,6 +11,7 @@ Shader "PawAI/CreatureSkin"
         _DirtColor ("Dirt color", Color) = (0.36, 0.28, 0.2, 1)
         _Wet ("Wet", Range(0, 1)) = 0
         _WetLine ("Wet line (world Y)", Float) = -1000
+        _RainWet ("Rain wet (top-down)", Range(0, 1)) = 0
         _Wrap ("Wrap lighting", Range(0, 1)) = 0.45
         _FuzzScale ("Fuzz rim", Range(0, 2)) = 1
         [HDR] _GlowScale ("Glow strength", Float) = 2.2
@@ -32,6 +33,7 @@ Shader "PawAI/CreatureSkin"
             half _Dirt;
             half _Wet;
             float _WetLine;
+            half _RainWet;
             half _Wrap;
             half _FuzzScale;
             half _GlowScale;
@@ -99,6 +101,9 @@ Shader "PawAI/CreatureSkin"
                 // ướt (Phase 21.5): phần thân dưới mực ướt (_WetLine, độ cao thế giới) sẫm màu + đậm màu, lông xẹp (bớt viền lông tơ),
                 // bóng nước; mép mực ướt mềm ~5 cm. Lông khô dần thì _Wet giảm về 0.
                 half wet = _Wet * saturate((_WetLine - (float)i.positionWS.y) * 20.0 + 0.5);
+                // mưa: ướt từ trên xuống (lưng, đầu trước), loang theo nhiễu đỉnh
+                half rainCover = saturate(normalize(i.normalWS).y * 0.55 + 0.62 + (noise - 0.5) * 0.6);
+                wet = max(wet, saturate(_RainWet * 1.25 * rainCover - (1.0 - _RainWet) * 0.15));
                 albedo = lerp(albedo, pow(max(albedo, half3(0.0, 0.0, 0.0)), half3(1.5, 1.5, 1.5)) * 0.8, wet);
 
                 float3 N = normalize(i.normalWS);
