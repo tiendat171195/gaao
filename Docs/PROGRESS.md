@@ -713,6 +713,14 @@
 - `FormSkills.UnlockText`: lên Child bỏ câu "đang nghiêng về hệ ..."; lên Adult thêm đặc điểm hệ (`ElementScale.Traits`). Bảng DEV có dòng "Thang hệ".
 - 848 test qua (thêm 13); compile check Editor / Android / iOS / RELEASE_CHECK / NetStandard + máy chủ qua. Chưa chạy trong Unity.
 
+### Bảng DEV gọn về Phase 1 + ô báo lỗi + màn hình luôn sáng (nhánh claude/element-habits, Dec 13, 2026)
+
+- Dat: "Làm lại giao diện dev chỉ giữ phase 1 thôi cho dễ dùng... phần ô console hiện lỗi cũng làm dễ nhìn hơn" + "giữ màn hình sáng khi đang chơi".
+- `DebugOverlay`: 5 tab (Bé / Lớn / Vườn / Săn / Máy), nền tối đặc, tránh tai thỏ. Mục của tính năng gác chỉ hiện khi cờ `Features` tương ứng bật (Phase 2-3 tự có lại). Bỏ công tắc vườn khối / thú tạm / thân da liền / model ngoài / "tính năng gác lại"; `GardenDevPrefs.Load` luôn về Phase 1 và xóa giá trị cũ.
+- `ErrorConsole` mới (chỉ bản dev): bắt lỗi từ lúc mở app, tắt ô console mặc định của Unity, nút đỏ LỖI (n), bảng chữ to, gom lỗi trùng, nút Sao chép báo cáo.
+- `GameBootstrap`: `Screen.sleepTimeout = NeverSleep` lúc chơi, `SystemSetting` khi ẩn app.
+- Chưa chạy thử trong Unity thật (container không có Unity): compile check 3 chế độ (Editor, Dev Android, Release) đạt, LogicTests 862/862.
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).

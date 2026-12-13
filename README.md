@@ -411,27 +411,16 @@ Tác dụng tính cả lúc tắt app. Quầy hàng ghi tác dụng ngay cạnh 
 
 ## Công cụ test (chỉ Editor / bản Development)
 
-- Nút **DEV** góc trên trái màn hình (hoặc phím `F1`) mở bảng test:
-  - Xem 4 nhu cầu, DNA, việc thú đang làm, biểu cảm.
-  - Tăng / giảm từng nhu cầu.
-  - Đặt nhanh trạng thái: **Đói** / **Bẩn** / **Buồn ngủ** / **Khỏe hết** / **Cho ngủ**.
-  - Sức khỏe: **Mệt** / **Ốm** / **Nguy kịch** / **Chết** / **Uống thuốc** (miễn phí, chỉ để test) / **Khỏi bệnh**. Xem số giờ bỏ bê, đã chăm kỹ mấy việc / 3, % hồi phục.
-  - Khi thú đã mất: xem trứng còn bao lâu nở, thừa hưởng trait gì, nút **Trứng nở được ngay**.
-  - Tiến hóa: xem giai đoạn, dạng đang nghiêng, CareScore, điểm tập, chỉ số, lực chiến, bộ chiêu PvP hiện tại. Nút **+1 ngày tuổi**, **Lên giai đoạn**, **Thuộc 1 chiêu**, **Đổi hệ chiêu** (thử hiệu ứng 5 hệ trong trận chơi trên máy), **+10** từng hướng tập.
-  - Nút **Huấn luyện** / **Đấu Bot Thường**: vào sân tập ngay, không cần đi tới hình nộm.
-  - Thám hiểm: xem tổng sao + màn kế; nút **Bản đồ**, **Mở hết (1 sao)**, **Xóa tiến độ**.
-  - Việc mỗi ngày: xem ngày, chuỗi, nhiệm vụ, kho báu còn lại; nút **Sang ngày mới**, **Xong hết nhiệm vụ**.
-  - Tình thân (Phase 12): xem cấp / điểm / hôm nay, món khoái (đã lộ chưa), số trò, kỷ niệm, lượt đi dạo, sổ hoa. Nút **+30 thân**, **Lên cấp thân**, **Ngày mới (thân)** (bé ra chào + có quà lại), **Thuộc hết trò** (trò đã mở), **Sổ tay bé**, **Đi dạo**.
-  - Đời sống của bé (Phase 13): xem mong muốn đang có (còn mấy phút), trời hôm nay (đang mưa / cầu vồng, độ mây, độ ướt đất), sổ công thức, hộp món, số trang nhật ký. Nút **Bé muốn...** (bé nghĩ ra mong muốn ngay), **Bé nói**, **Viết nhật ký** (viết trang hôm nay ngay để thử thẻ nhật ký), ép trời **Trời thật** / **Nắng** / **Cầu vồng** / **Mây** / **Mưa phùn** / **Mưa rào**, **+1 mỗi món** (vào hộp món), **+3 mỗi quả** (vào giỏ quả).
-  - Bộ não của bé (Phase 14): xem 7 tính nết (số), trạng thái AI trên máy + lượt còn hôm nay + lỗi gần nhất, cách đánh đã học (số nước, phản xạ, độ vuốt, đỡ sát, số trận tự đánh), số câu nghĩ sẵn, giờ hay ghé, chiến thuật gần nhất. Nút **Việc hôm nay** (bé chọn lại điều mong nhất hôm nay, nhờ AI nếu có), **Ngẫm lại** (AI viết lại trang nhật ký mới nhất ngay), **Nghĩ câu nói**, **Bộ não AI** (mở thẻ tải / bật / tắt model), **Tính nết mới** (rút ngẫu nhiên), **Quên cách đánh**, **Đấu Bot (tự đánh)**.
-  - Kinh tế: xem Coin, lượt quảng cáo còn lại, tổng đã nhận / đã tiêu. Nút **+100 Coin** / **-100 Coin** / **Trả lượt QC** / **Mở quầy hàng** / **QC: hết hàng** (giả lập không có quảng cáo).
-  - Rank: xem bậc / Elo / mùa. Nút **Thắng PvP giả** / **Thua PvP giả** (đổi Elo như thắng / thua 1 người ngang cơ; thắng +30 Coin). Nút **Đấu trường** mở thẻ đấu trường ngay.
-  - Phụ kiện / trang trí: xem đang đeo gì, có mấy món. Nút **Có hết đồ (test)** (có hết, không trừ Coin) và **Đổi phụ kiện** (lần lượt từng món).
-  - Tua giờ +1 / +6 / +24.
-  - Giờ vườn (ngày / đêm): xem giờ, buổi, độ tối; nút **Giờ thật** / **6h** / **12h** / **17,75h** / **19h** / **22h** để ép giờ.
-  - Vườn rau: xem từng luống (% lớn, đất ướt), số hạt, số quả trong giỏ; nút **Chín hết** / **+5 hạt mỗi loại**.
-  - **Thú mới** (DNA ngẫu nhiên).
-  - Đổi model Gen 1 ↔ thú tạm, LOD0 ↔ LOD1, shader riêng ↔ URP Lit.
+- Nút **DEV** góc trên trái màn hình (hoặc phím `F1`) mở bảng test. Từ 13/12/2026 bảng chỉ còn phần Phase 1, chia 5 tab:
+  - Đầu bảng (mọi tab): nút **Lỗi** (mở ô báo lỗi), tua giờ **+1h** / **+6h** / **+24h**.
+  - **Bé**: thú, DNA, việc đang làm, biểu cảm; 4 nhu cầu ±25; **Đói** / **Bẩn** / **Buồn ngủ** / **Khỏe hết** / **Cho ngủ** / **Lưu**; sức khỏe **Mệt** / **Ốm** / **Nguy kịch** / **Chết** / **Uống thuốc** / **Khỏi bệnh**; tình thân **+30 thân** / **Lên cấp thân** / **Ngày mới**; mong muốn + nhật ký **Bé muốn...** / **Bé nói** / **Viết nhật ký** / **Mở Nhật ký của bé**. Bé đã mất thì hiện trứng + **Trứng nở được ngay**.
+  - **Lớn**: giai đoạn, giờ lớn, dạng, CareScore; **+1 ngày tuổi** / **+24 giờ lớn** / **Lên giai đoạn**; thang hệ (tổng / tập / tập tính / bé muốn), điểm tập, chỉ số, **+10** từng hướng tập; chiêu **Thuộc 1 chiêu** / **Đổi hệ chiêu** / **Sổ chiêu**; thử **Tập tính** / **Đòn** / **Thế thủ**, tập tính vườn **Làm tập tính** / **Khoe kỹ năng** / **Bỏ chờ**.
+  - **Vườn**: ép giờ ngày / đêm, ép thời tiết, vườn rau **Chín hết** / **+5 hạt** / **+3 mỗi quả**, hồ tắm **Ra hồ tắm** / **Ướt sũng** / **Lau khô**, bộ não AI (tính nết, trạng thái AI trên máy, câu nghĩ, điều mong hôm nay) **Việc hôm nay** / **Ngẫm lại** / **Nghĩ câu nói** / **Tính nết mới** / **Bộ não AI**.
+  - **Săn**: sao + màn kế, **Bản đồ** / **Mở hết (1 sao)** / **Xóa tiến độ** / **Sân tập**; Coin **+100** / **-100**; quà mỗi ngày + **Sang ngày mới**.
+  - **Máy**: máy chủ (địa chỉ, trạng thái, nối lại), thông báo (lịch sẽ hẹn, **Thử sau 10 giây**), soát model 3D, fps, **Thú mới**.
+- Nút của tính năng đang gác (đi dạo, PvP / đấu bot / đấu trường / rank, dạy trò, bếp, quầy hàng / phụ kiện / quảng cáo, sổ tay đầy đủ / ảnh, nhiệm vụ ngày, đổi loài) tự hiện lại khi bật cờ ở `Core/Features.cs`. Công tắc cũ (vườn khối, thú tạm, thân da liền, tắt model ngoài, "tính năng gác lại") đã bỏ; giá trị cũ còn lưu trong máy bị xóa lúc mở app.
+- **Ô báo lỗi** (`App/ErrorConsole.cs`, thay ô console nhỏ của Unity trên bản Development): có lỗi thì góc trên phải hiện nút đỏ **LỖI (n)**, lần lỗi đầu trên điện thoại tự mở. Bảng nền tối chữ to, dòng đầu ghi bản game / máy / giờ; lỗi giống nhau gom 1 dòng (×số lần), mới nhất ở trên, kèm 5 dòng stack đã rút gọn. Nút **Sao chép** (chép cả báo cáo dạng chữ, dán vào chat được), **Xóa**, **Cả cảnh báo**, **Đóng**.
+- Đang chơi thì màn hình không tự tắt (`Screen.sleepTimeout`, mọi bản build); ẩn app thì trả lại cài đặt của máy.
 - Phím tắt: `1` tua +1 giờ · `2` +6 giờ · `3` +24 giờ · `N` in 4 nhu cầu ra Console.
 - Bản phát hành (Release) không có bảng này.
 

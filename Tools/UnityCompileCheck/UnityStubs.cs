@@ -46,6 +46,7 @@ namespace UnityEngine
     public class Texture2D : Texture
     {
         public Texture2D(int width, int height) { }
+        public static Texture2D whiteTexture => null;
         public Texture2D(int width, int height, TextureFormat textureFormat, bool mipChain) { }
         public void SetPixels32(Color32[] colors) { }
         public void ReadPixels(Rect source, int destX, int destY) { }
@@ -458,6 +459,7 @@ namespace UnityEngine
     {
         public static int GetInt(string key, int defaultValue) => defaultValue;
         public static void SetInt(string key, int value) { }
+        public static void DeleteKey(string key) { }
         public static void Save() { }
     }
 
@@ -520,7 +522,10 @@ namespace UnityEngine
         public bool wordWrap { get; set; }
         public FontStyle fontStyle { get; set; }
         public float fixedHeight { get; set; }
+        public GUIStyleState normal => null;
     }
+
+    public sealed class GUIStyleState { public Color textColor { get; set; } }
 
     public sealed class GUISkin : Object { public GUIStyle label => null; public GUIStyle button => null; public GUIStyle textField => null; }
 
@@ -532,6 +537,11 @@ namespace UnityEngine
     {
         public static Matrix4x4 matrix { get; set; }
         public static GUISkin skin => null;
+        public static int depth { get; set; }
+        public static Color color { get; set; }
+        public static Color backgroundColor { get; set; }
+        public static Color contentColor { get; set; }
+        public static void DrawTexture(Rect position, Texture image) { }
         public static bool Button(Rect position, string text, GUIStyle style) => false;
         public static void Box(Rect position, GUIContent content) { }
     }
@@ -546,13 +556,26 @@ namespace UnityEngine
         public static void EndHorizontal() { }
         public static void Space(float pixels) { }
         public static void Label(string text, GUIStyle style, params GUILayoutOption[] options) { }
+        public static void Label(GUIContent content, GUIStyle style, params GUILayoutOption[] options) { }
+        public static GUILayoutOption Height(float height) => null;
         public static bool Button(string text, GUIStyle style, params GUILayoutOption[] options) => false;
         public static string TextField(string text, GUIStyle style, params GUILayoutOption[] options) => text;
         public static GUILayoutOption Width(float width) => null;
     }
 
+    public enum EventType { MouseDown, MouseUp, MouseMove, MouseDrag, KeyDown, KeyUp, ScrollWheel, Repaint, Layout, DragUpdated, DragPerform, Ignore, Used }
+
+    public sealed class Event { public static Event current => null; public EventType type { get; set; } }
+
+    public static class GUILayoutUtility { public static Rect GetLastRect() => default; }
+
+    public enum LogType { Error, Assert, Warning, Log, Exception }
+
+    public static class SleepTimeout { public const int NeverSleep = -1; public const int SystemSetting = -2; }
+
     public static class Debug
     {
+        public static bool developerConsoleEnabled { get; set; }
         public static void Log(object message) { }
         public static void LogWarning(object message) { }
         public static void LogError(object message) { }
@@ -598,6 +621,7 @@ namespace UnityEngine
         public static int height => 1920;
         public static Rect safeArea => new Rect(0f, 0f, 1080f, 1920f);
         public static ScreenOrientation orientation { get; set; }
+        public static int sleepTimeout { get; set; }
     }
 
     public static class Application
@@ -608,6 +632,8 @@ namespace UnityEngine
         public static NetworkReachability internetReachability => NetworkReachability.ReachableViaLocalAreaNetwork;
         public static int targetFrameRate { get; set; }
         public static string version => "";
+        public delegate void LogCallback(string condition, string stackTrace, LogType type);
+        public static event LogCallback logMessageReceivedThreaded { add { } remove { } }
         public static void Quit() { }
     }
 
@@ -758,6 +784,8 @@ namespace UnityEngine
     public sealed class SystemInfo
     {
         public static int systemMemorySize => 4096;
+        public static string deviceModel => "";
+        public static string operatingSystem => "";
     }
 
     [AttributeUsage(AttributeTargets.Method)]

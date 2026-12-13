@@ -46,6 +46,7 @@ namespace PawAI.App
         {
             DontDestroyOnLoad(gameObject);
             Application.targetFrameRate = 60;   // điện thoại mặc định chỉ 30 khung hình / giây: vuốt + hoạt cảnh sẽ giật
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;   // Dat 13/12: đang chơi thì màn hình không tự tắt (ẩn app thì trả lại máy)
             var log = new UnityLog();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             // công tắc vườn 3D + "tính năng gác lại" đã đổi trong bảng DEV ở lần chơi trước (Phase 21.6). Đọc TRƯỚC khi tạo
@@ -364,6 +365,7 @@ namespace PawAI.App
 
         private void OnApplicationPause(bool paused)
         {
+            Screen.sleepTimeout = paused ? SleepTimeout.SystemSetting : SleepTimeout.NeverSleep;   // màn hình luôn sáng chỉ lúc đang chơi
             if (_pets == null) return;
             if (paused)
             {
