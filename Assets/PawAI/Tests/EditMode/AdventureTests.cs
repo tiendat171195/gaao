@@ -256,5 +256,45 @@ namespace PawAI.Tests
             Assert.IsNotNull(old.Adventure);
             Assert.AreEqual(0, old.Adventure.Stars.Count);
         }
+
+        [Test]
+        public void PetDeath_ResetsHuntMap_KeepsBookAndCoins()
+        {
+            for (int i = 0; i < 6; i++) _adv.Complete(i, true, 1f);   // qua hết chương 1, mở chương 2
+            _adv.Complete(6, false, 0f);
+            var kills = new List<int>();
+            for (int i = 0; i <= (int)MonsterKind.Slime; i++) kills.Add(i == (int)MonsterKind.Slime ? 12 : 0);
+            _adv.RecordKills(kills);
+            int coins = _wallet.Coins;
+            int bookKills = _adv.KillsOf(MonsterKind.Slime);
+            (int nextKills, _) = _adv.NextMilestone(MonsterKind.Slime);
+            Assert.IsTrue(_adv.IsRegionUnlocked(1));
+            Assert.Greater(coins, 0);
+
+            _pets.SetNeglectForDebug(_cfg.Health.DeathAfterHours + 1);
+            Assert.IsFalse(_pets.HasPet, "bé đã mất");
+
+            Assert.AreEqual(0, _adv.TotalStars, "bé mất: sao về 0");
+            Assert.IsFalse(_adv.IsUnlocked(1), "bé mất: chỉ còn màn 1-1 mở");
+            Assert.IsFalse(_adv.IsRegionUnlocked(1), "bé mất: chương 2 khóa lại");
+            Assert.AreEqual(0, _adv.NextStage, "đánh lại từ 1-1");
+            Assert.AreEqual(0, _pets.Adventure.Wins);
+            Assert.AreEqual(0, _pets.Adventure.Losses);
+            Assert.AreEqual(bookKills, _adv.KillsOf(MonsterKind.Slime), "sổ tay quái giữ nguyên");
+            Assert.AreEqual(nextKills, _adv.NextMilestone(MonsterKind.Slime).kills, "mốc sổ tay đã nhận không nhận lại");
+            Assert.AreEqual(coins, _wallet.Coins, "Coin giữ nguyên");
+
+            // file lưu cũng đã reset: bé mới nở ra vẫn bắt đầu từ 1-1
+            _pets.MakeEggReadyForDebug();
+            _pets.HatchEgg("Miu");
+            var again = new PetService(_time, new SeededRandom(34), _save, new EventBus(), _cfg);
+            again.LoadOrCreate("Miu");
+            var health = new HealthService(again, _time, _cfg);
+            var adv = new AdventureService(again, new EvolutionService(again, health, _time, new EventBus(), _cfg), health);
+            Assert.AreEqual(0, adv.TotalStars);
+            Assert.IsTrue(adv.IsUnlocked(0));
+            Assert.IsFalse(adv.IsUnlocked(1));
+            Assert.AreEqual(bookKills, adv.KillsOf(MonsterKind.Slime));
+        }
     }
 }

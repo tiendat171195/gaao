@@ -465,10 +465,24 @@ namespace PawAI.Pet
                 _game.Egg.ReadyAtUtc = _time.UtcNow;
             _game.Pet = null;
             _eggAnnounced = false;
+            ResetAdventureOnDeath();
             Save();
             _log.Info("[PawAI] '" + pet.Name + "' đã mất sau " + memorial.AgeDaysAtDeath().ToString("0.0") +
                       " ngày. Trứng mới nở sau " + _cfg.Health.EggAfterDeathHours.ToString("0") + " giờ.");
             _bus.Publish(new PetDied(pet, memorial, _game.Egg));
+        }
+
+        /// <summary>
+        /// Bé mất thì bản đồ săn quái về lại từ đầu (Dat, 13/12): xóa sao + số trận thắng / thua, bé mới đánh lại từ màn 1-1.
+        /// Giữ sổ tay quái (số con đã hạ + mốc thưởng đã nhận: không nhận lại Coin mốc cũ), Coin, quà ngày, rank.
+        /// </summary>
+        private void ResetAdventureOnDeath()
+        {
+            AdventureData a = _game.Adventure;
+            if (a == null) return;
+            a.Stars?.Clear();
+            a.Wins = 0;
+            a.Losses = 0;
         }
 
         /// <summary>Hành động chăm sóc (cho ăn, tắm, vuốt ve...): tăng 1 nhu cầu, tối đa 100.</summary>

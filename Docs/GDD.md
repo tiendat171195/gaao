@@ -305,7 +305,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Mỗi trận tốn năng lượng + no như đấu Bot (10 / 6). Năng lượng dưới 15 thì không đi được ("bé mệt rồi"). Thú ốm / đang ngủ không đi được.
   - Bản đồ (thẻ trong vườn): tổng sao, nút "Đánh tiếp" màn kế, sao từng vùng; trong vùng: sao + độ khó so với bé (Dễ / Vừa / Khó / Rất khó, so lực chiến); màn: thưởng + các loại quái sẽ gặp + số đợt + cách đánh.
   - Hết trận: thẻ kết quả có sao + Coin + "Mở màn / vùng mới", nút **Đánh lại** và **Đánh tiếp** (màn sau) bên cạnh Về vườn.
-  - Lưu ở file game (`GameSave.Adventure`, bản lưu 6). Thú mất vẫn giữ tiến độ: bé mới đi tiếp từ chỗ cũ.
+  - Lưu ở file game (`GameSave.Adventure`, bản lưu 6). Bé mất thì bản đồ về lại từ đầu (Dat, 13/12): sao + số trận thắng / thua xóa hết, bé mới đánh lại từ màn 1-1 (lại có Coin thắng lần đầu). Sổ tay quái (số con đã hạ, mốc thưởng đã nhận), Coin, quà ngày, rank giữ nguyên.
   - Mẹo hướng dẫn: chơi 6,5 phút (sau mẹo sân tập) thì chỉ đường tới biển Thám hiểm.
 - **G16 · Việc mỗi ngày (Phase 7.3, `DailyService` + `DailyConfig`; tôi tự thiết kế để có lý do quay lại mỗi ngày):**
   - "Ngày" theo giờ trên máy (như lượt quảng cáo). Lưu ở `GameSave.Daily` (bản lưu 7). Thú mất vẫn giữ.
