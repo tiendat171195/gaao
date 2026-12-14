@@ -47,6 +47,12 @@ namespace PawAI.Pet
         /// <summary>Lắc mông trước khi vồ (độ xoay ngang của hông).</summary>
         public float Wiggle;
 
+        /// <summary>Cong cột sống thành chữ C (độ; + = đầu và đuôi cùng vòng về bên trái) — đuổi đuôi, ngoái nhìn đuôi.</summary>
+        public float Bend;
+
+        /// <summary>0..1: nằm ngửa phơi bụng (lăn hẳn lưng xuống đất, 4 chân co lên) — model cứng cũng lăn được qua kênh này.</summary>
+        public float Belly;
+
         /// <summary>Hạ / nâng cả thân thêm (m) — chân vẫn bám đất.</summary>
         public float Drop;
 

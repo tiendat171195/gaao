@@ -23,6 +23,7 @@ namespace PawAI.Garden
         RollGrass = 12,       // lăn lộn trên cỏ, cỏ vụn bay
         ChaseTail = 13,       // xoay vòng đuổi theo đuôi mình rồi chóng mặt
         PounceLeaf = 14,      // mèo: lá rơi, rình lắc mông rồi vồ, vờn lá bằng chân
+        BellyUp = 15,         // mèo / chó / cáo: nằm lăn ngửa phơi bụng, 4 chân co lên, ngoái nhìn người chơi đòi gãi bụng
     }
 
     /// <summary>Kế hoạch 1 tập tính: loại, bao lâu, câu bé nói; khoe kỹ năng thì kèm chiêu (tên, kiểu hình, dáng tung chiêu, hệ).</summary>
@@ -149,7 +150,7 @@ namespace PawAI.Garden
         {
             switch (s)
             {
-                case Species.Cat: return new[] { HabitKind.ChaseButterfly, HabitKind.ClawTree, HabitKind.Explore, HabitKind.Zoomies, HabitKind.RollGrass, HabitKind.ChaseTail, HabitKind.PounceLeaf };
+                case Species.Cat: return new[] { HabitKind.ChaseButterfly, HabitKind.ClawTree, HabitKind.Explore, HabitKind.Zoomies, HabitKind.RollGrass, HabitKind.ChaseTail, HabitKind.PounceLeaf, HabitKind.BellyUp };
                 case Species.Tiger: return new[] { HabitKind.Prowl, HabitKind.ClawTree, HabitKind.Explore };
                 case Species.Sparrow: return new[] { HabitKind.CircleTree, HabitKind.PerchTree };
                 case Species.Snake: return new[] { HabitKind.Sunbathe, HabitKind.CoilShade };
@@ -158,7 +159,7 @@ namespace PawAI.Garden
                 case Species.Bear: return new[] { HabitKind.ClawTree, HabitKind.Explore };
                 case Species.Turtle: return new[] { HabitKind.Sunbathe };
                 case Species.Dog:
-                case Species.Fox: return new[] { HabitKind.Explore, HabitKind.ChaseButterfly, HabitKind.Zoomies, HabitKind.RollGrass, HabitKind.ChaseTail };
+                case Species.Fox: return new[] { HabitKind.Explore, HabitKind.ChaseButterfly, HabitKind.Zoomies, HabitKind.RollGrass, HabitKind.ChaseTail, HabitKind.BellyUp };
                 default: return new[] { HabitKind.Explore };
             }
         }
@@ -196,6 +197,7 @@ namespace PawAI.Garden
                 case HabitKind.RollGrass: return rainy ? 0.05f : 0.3f + 0.5f * T(TraitKind.Playful) + 0.3f * T(TraitKind.Lazy);
                 case HabitKind.ChaseTail: return 0.25f + 0.7f * T(TraitKind.Playful);
                 case HabitKind.PounceLeaf: return 0.35f + 0.6f * T(TraitKind.Playful) + 0.3f * T(TraitKind.Curious);
+                case HabitKind.BellyUp: return rainy ? 0.05f : 0.3f + 0.5f * T(TraitKind.Lazy) + 0.5f * T(TraitKind.Clingy);
                 default: return 0f;
             }
         }
@@ -299,8 +301,9 @@ namespace PawAI.Garden
                 case HabitKind.SkyLoop: return 12f;
                 case HabitKind.Zoomies: return 9f;
                 case HabitKind.RollGrass: return 7f;
-                case HabitKind.ChaseTail: return 7.5f;
+                case HabitKind.ChaseTail: return 9.5f;
                 case HabitKind.PounceLeaf: return 13f;
+                case HabitKind.BellyUp: return 11f;
                 default: return 10f;
             }
         }
@@ -322,6 +325,7 @@ namespace PawAI.Garden
                 case HabitKind.RollGrass: return "Cỏ mềm ghê, lăn một vòng nha";
                 case HabitKind.ChaseTail: return "Ơ, cái đuôi của ai đây ta?!";
                 case HabitKind.PounceLeaf: return "Lá rơi kìa! Để mình vồ!";
+                case HabitKind.BellyUp: return "Gãi bụng cho mình đi nè!";
                 default: return "Có gì thơm thơm đằng kia...";
             }
         }

@@ -54,6 +54,9 @@ namespace PawAI.Garden.View
         private Vector3 _benchFront = Vector3.back, _admirePoint;
         private float _admireT;
         private bool _perched;
+        private float _benchSide = 1f;   // ngồi ghế: quay dọc theo ghế về bên trái (+1) / phải (-1), chọn ngẫu nhiên mỗi lần lên ghế
+        private float _kneadT;           // lên đệm ngủ: nhồi đệm vài giây rồi mới cuộn tròn ngủ
+        private bool _kneaded;
         private Vector3 _perchWorld;
         private CapsuleCollider _col;
         private static readonly Vector3 ColCenter = new Vector3(0f, 0.5f, 0.1f);
@@ -296,9 +299,11 @@ namespace PawAI.Garden.View
             StepCeremony(dt);
             if (_brain.Activity == PetActivity.Training) FaceTowards(_trainPoint);
             if (_brain.Activity == PetActivity.Habit && _faceGoal.HasValue && !_brain.IsMoving) FaceTowards(_faceGoal.Value);
-            if (_brain.Activity != PetActivity.Habit && (HabitPerch.HasValue || _faceGoal.HasValue))   // bị gọi giữa chừng: thôi đậu / thôi quay
+            if (_brain.Activity != PetActivity.Habit && (HabitPerch.HasValue || _faceGoal.HasValue || HabitBend != 0f || HabitBelly != 0f))   // bị gọi giữa chừng: thôi đậu / thôi quay
             {
                 HabitPerch = null;
+                HabitBend = 0f;
+                HabitBelly = 0f;
                 _faceGoal = null;
                 _habitSpeed = 1f;
             }
@@ -343,8 +348,13 @@ namespace PawAI.Garden.View
             Footsteps(dt, held ? 0f : v);   // dưới nước: tiếng bì bõm do PondBathView phát
             NeedDust(held ? 0f : v);
             _avatar.SetMoveSpeed(v);
-            _avatar.SetPose(_brain.Activity == PetActivity.Sleeping ? AvatarPose.Sleep
+            bool kneading = UpdateBedKnead(dt, v);
+            _avatar.SetPose(_brain.Activity == PetActivity.Sleeping && !kneading ? AvatarPose.Sleep
                             : v > 2.4f ? AvatarPose.Run : v > 0.15f ? AvatarPose.Walk : AvatarPose.Idle);
+            bool habit = _brain.Activity == PetActivity.Habit && !_dead;
+            if (_avatar is SpeciesAvatar held3d)   // dáng giữ lâu chỉ thân có bộ chuyển động riêng mới có
+                held3d.SetHeld(sit: _perched && _benchSeat.HasValue && _brain.Activity == PetActivity.Resting ? 1f : 0f,
+                               bend: habit ? HabitBend : 0f, belly: habit ? HabitBelly : 0f, knead: kneading ? 1f : 0f);
             UpdateExpression(dt, v);
         }
 
@@ -356,7 +366,11 @@ namespace PawAI.Garden.View
         {
             if (_avatar == null) return;
             PetActivity a = _brain.Activity;
-            if (a == PetActivity.Resting && _benchSeat.HasValue && !_dead) _perched = true;
+            if (a == PetActivity.Resting && _benchSeat.HasValue && !_dead)
+            {
+                if (!_perched) _benchSide = UnityEngine.Random.value < 0.5f ? 1f : -1f;
+                _perched = true;
+            }
             else if (a != PetActivity.Petted && a != PetActivity.Reacting) _perched = false;   // được vuốt / chạm trên ghế: vẫn ngồi đó
             Vector3 local = Vector3.zero;
             _perchWorld = Vector3.zero;
@@ -368,13 +382,54 @@ namespace PawAI.Garden.View
             }
             else if (_perched && _benchSeat.HasValue)
             {
-                if (a == PetActivity.Resting) FaceTowards(transform.position + _benchFront);
+                // 13/12: ngồi dọc theo chiều dài ghế (mặt ghế chỉ sâu ~0,45 m, ngồi quay ra trước thì thân thò ra ngoài),
+                // mặt ngoái nhìn ra trước / camera
+                if (a == PetActivity.Resting) FaceTowards(transform.position + Vector3.Cross(Vector3.up, _benchFront) * _benchSide);
                 local = transform.InverseTransformPoint(_benchSeat.Value);
                 if (local.magnitude > 1.5f) local = local.normalized * 1.5f;   // an toàn: bé bị đẩy xa ghế thì không bay theo
                 else _perchWorld = _benchSeat.Value - transform.position;
             }
+            else if (!_dead && !_bathHeld && BedDistance < PawAI.Garden.Scenery.PetBedGen.Radius + 0.05f)
+            {
+                // đệm ngủ (13/12): đệm là vật thật, bé đứng / nằm LÊN đệm chứ không lún xuyên qua: hình bé nâng theo mặt đệm,
+                // ngủ thì nhảy vào giữa đệm (lòng đệm), không nằm vắt trên mép
+                if (a == PetActivity.Sleeping && BedDistance < 0.6f)
+                    local = transform.InverseTransformPoint(BedCenter + Vector3.up * PawAI.Garden.Scenery.PetBedGen.PadTop);
+                else local = Vector3.up * PawAI.Garden.Scenery.PetBedGen.SurfaceHeight(BedDistance);
+                _perchWorld = transform.TransformVector(local);
+            }
             _avatar.SetPerch(local);
             if (_col != null) _col.center = ColCenter + local;
+        }
+
+        /// <summary>Tâm đệm ngủ trước chòi (thế giới, độ cao = mặt đất chỗ bé).</summary>
+        private Vector3 BedCenter => GardenSpots.BedCushion.ToGarden();
+
+        /// <summary>Khoảng cách mặt đất từ bé tới tâm đệm ngủ.</summary>
+        private float BedDistance => GroundDistance(BedCenter);
+
+        /// <summary>
+        /// Lên đệm đi ngủ (13/12): như mèo thật, đứng trên đệm nhồi 2 chân trước vài giây, xoay người một chút rồi mới cuộn tròn.
+        /// Trả về true khi đang nhồi (chưa nằm ngủ).
+        /// </summary>
+        private bool UpdateBedKnead(float dt, float speed)
+        {
+            if (_brain.Activity != PetActivity.Sleeping || _dead) { _kneaded = false; _kneadT = 0f; return false; }
+            if (!_kneaded && speed < 0.15f && BedDistance < 0.7f)
+            {
+                _kneaded = true;
+                _kneadT = 2.6f;
+                Sfx.PlayVaried(SoundId.Happy, 0.2f, 0.1f);   // gừ gừ khe khẽ
+            }
+            if (_kneadT <= 0f) return false;
+            _kneadT -= dt;
+            Vector3 cam = _cam != null ? _cam.transform.position : transform.position + Vector3.back;
+            Vector3 toCam = cam - transform.position;
+            toCam.y = 0f;
+            // nhồi xong xoay dần về phía camera rồi nằm cuộn, để thấy rõ mặt bé ngủ
+            if (toCam.sqrMagnitude > 0.01f)
+                FaceTowards(transform.position + Quaternion.Euler(0f, 70f * Mathf.Clamp01(_kneadT / 2.6f), 0f) * toCam);
+            return _kneadT > 0f;
         }
 
         /// <summary>Giữa thân bé đang thấy trên màn hình (ngồi ghế thì ở trên mặt ghế) — để nhận vuốt ve cho đúng chỗ.</summary>
@@ -402,6 +457,8 @@ namespace PawAI.Garden.View
             else if (_stroking) _avatar.LookAt(_hand);   // được vuốt: ngước nhìn theo tay
             else if (_admireT > 0f) _avatar.LookAt(_admirePoint);   // ngước nhìn đèn lồng / nhìn món ăn vặt
             else if (_brain.Activity == PetActivity.Reacting && _cam != null) _avatar.LookAt(_cam.transform.position);
+            else if (_cam != null && ((_perched && _brain.Activity == PetActivity.Resting) || (_brain.Activity == PetActivity.Habit && HabitBelly > 0.5f)))
+                _avatar.LookAt(_cam.transform.position);   // ngồi ghế / nằm ngửa: ngoái đầu nhìn người chơi
             else _avatar.LookAt(null);
             _fx.SetFlies(e.Flies);
             _fx.SetSleeping(e.Has(PetCondition.Sleeping));
@@ -781,9 +838,17 @@ namespace PawAI.Garden.View
         {
             _faceGoal = null;
             HabitPerch = null;
+            HabitBend = 0f;
+            HabitBelly = 0f;
             _habitSpeed = 1f;
             _brain.EndHabit();
         }
+
+        /// <summary>Tập tính: uốn cong người (độ, + = cong sang trái; đuổi đuôi). Hết tập tính tự về 0.</summary>
+        public float HabitBend { get; set; }
+
+        /// <summary>Tập tính: nằm ngửa phơi bụng 0..1. Hết tập tính tự về 0.</summary>
+        public float HabitBelly { get; set; }
 
         /// <summary>Tập tính đậu lên cao (chim đậu cành): điểm thế giới hình bé ngồi lên (bé vẫn đứng dưới gốc trên NavMesh). null = thôi.</summary>
         public Vector3? HabitPerch { get; set; }

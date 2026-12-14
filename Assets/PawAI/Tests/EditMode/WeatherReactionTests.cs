@@ -171,7 +171,7 @@ namespace PawAI.Tests
                 {
                     shelter++;
                     GardenZone bed = f.Layout.Get(ZoneType.Bed);
-                    Assert.Less(Vector2.Distance(c.Target.Value, bed.UsePoint), 1f, "sợ ướt: chạy vào nhà ngủ");
+                    Assert.Less(Vector2.Distance(c.Target.Value, GardenSpots.BedShelter), 0.5f, "sợ ướt: chạy vào trú dưới mái hiên nhà ngủ");
                     Assert.AreEqual(RainPick.Shelter, hate.RainMood);
                 }
                 var (love, f2) = Make(s, 1f, 0.45f, 0f, trees);

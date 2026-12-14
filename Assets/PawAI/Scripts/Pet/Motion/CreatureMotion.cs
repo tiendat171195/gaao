@@ -61,6 +61,20 @@ namespace PawAI.Pet
         /// <summary>Đang được vuốt ve bao nhiêu (0..1, đổi mượt).</summary>
         public float PettedGoal;
 
+        /// <summary>Ngồi yên 0..1 (ngồi trên ghế gỗ): giữ dáng ngồi bao lâu cũng được, đổi mượt; đi thì tự đứng dậy.</summary>
+        public float SitGoal;
+
+        /// <summary>Cong thân chữ C (độ, + = vòng về bên trái): đầu ngoái ra sau, đuôi vòng về phía đầu (đuổi đuôi).</summary>
+        public float BendGoal;
+
+        /// <summary>Nằm ngửa phơi bụng 0..1 (đổi mượt: lăn nghiêng rồi ngửa hẳn).</summary>
+        public float BellyGoal;
+
+        /// <summary>Nhồi đệm 0..1 (2 chân trước giẫm giẫm lên đệm trước khi nằm, mắt lim dim).</summary>
+        public float KneadGoal;
+
+        protected float SitK, BendK, BellyK, KneadK;
+
         /// <summary>Điểm cần nhìn (toạ độ local của avatar), null = nhìn thẳng.</summary>
         public Vector3? LookAt;
 
@@ -238,6 +252,10 @@ namespace PawAI.Pet
             SwimBlend = Toward(SwimBlend, Bathing ? Clamp01(Swim) : 0f, dt * 2.5f);
             GuardK = Toward(GuardK, GuardGoal, dt * (GuardGoal > GuardK ? 9f : 4f));
             _perch = Vector3.Lerp(_perch, _perchGoal, 1f - MathF.Exp(-dt * 6f));
+            SitK = Toward(SitK, Clamp01(SitGoal), dt * 2.2f);
+            BendK = Damp(BendK, Clamp(BendGoal, -80f, 80f), 5f, dt);
+            BellyK = Toward(BellyK, Clamp01(BellyGoal), dt * 0.9f);
+            KneadK = Toward(KneadK, Clamp01(KneadGoal), dt * 3f);
             float m = MoveBlend * (1f - SleepBlend);
 
             // bay: lượn lên khi muốn bay / chạy nhanh, đứng yên lâu thì đáp xuống, ngủ thì đáp hẳn
@@ -252,6 +270,7 @@ namespace PawAI.Pet
             Locomotion(dt, m, ref p);
             MoodPose(m, ref p);
             Actions(dt, m, ref p);
+            HeldPose(m, ref p);
             if (SwimBlend > 0f) SwimPose(SwimBlend, m, ref p);
             if (SleepBlend > 0f) SleepPose(SleepBlend, ref p);
             LookPose(dt, ref p);
@@ -278,6 +297,13 @@ namespace PawAI.Pet
                 p.RollSide = Clamp(p.RollSide, -RigidRollMax, RigidRollMax);
                 if (p.Lie > 0.05f) p.Tuck *= 1f - Clamp01(p.Lie);
             }
+            float belly = Clamp01(p.Belly);
+            if (belly > 0f)   // nằm ngửa (kênh riêng, model cứng vẫn lăn): nghiêng dần qua 1 bên rồi ngửa hẳn, ưỡn qua ưỡn lại
+            {
+                float wriggle = MathF.Sin(Clock * 2.3f) * 9f + MathF.Sin(Clock * 0.9f) * 5f;
+                p.RollSide = Lerp(p.RollSide, BellyRoll + wriggle * Smooth(0.6f, 1f, belly), Smooth(0f, 1f, belly));
+                p.Tuck = Math.Max(p.Tuck, BellyTuck * Smooth(0.5f, 1f, belly));
+            }
             Quaternion rot = Euler(0f, p.Spin, shiver + p.RollSide);
             Vector3 pivot = new Vector3(0f, PivotHeight(ref p) * Scale, 0f);
             RootPos = new Vector3(0f, hop + Hover + p.Leap * Scale, 0f) + _perch + (pivot - Rotate(rot, pivot));
@@ -289,6 +315,49 @@ namespace PawAI.Pet
             Solve(dt, m, ref p);
             Rig.Fk();
             Last = p;
+        }
+
+        /// <summary>Nằm ngửa: lăn thân bấy nhiêu độ (gần ngửa hẳn, hơi nghiêng cho camera thấy mặt).</summary>
+        protected virtual float BellyRoll => 165f;
+
+        /// <summary>Nằm ngửa: 4 chân co lên cỡ này (model cứng co ít cho khỏi méo).</summary>
+        protected virtual float BellyTuck => RigidMesh ? 0.45f : 0.8f;
+
+        /// <summary>
+        /// Dáng giữ lâu do vườn điều khiển (ngồi ghế, cong thân đuổi đuôi, nằm ngửa, nhồi đệm) — cộng sau các việc ngắn,
+        /// trước dáng ngủ (ngủ thì tự đè lên).
+        /// </summary>
+        private void HeldPose(float m, ref MotionPose p)
+        {
+            float still = 1f - Clamp01(m * 2f);
+            if (SitK > 0f)
+            {
+                p.Sit += SitK * still;
+                p.TailCurl += 0.8f * SitK * still;
+            }
+            if (MathF.Abs(BendK) > 0.01f)
+            {
+                p.Bend += BendK;
+                p.HeadYaw -= BendK * 0.8f;   // ngoái nhìn về phía đuôi
+                p.HeadRoll -= BendK * 0.15f;
+            }
+            if (KneadK > 0f) KneadPose(KneadK, ref p);
+            if (BellyK > 0f)
+            {
+                p.Belly += BellyK;
+                p.Lie += BellyK;
+                p.HeadRoll -= 28f * BellyK;   // ngửa ra mà đầu nghiêng nhìn bạn
+                p.HeadPitch -= 10f * BellyK;
+                p.TailCurl += 0.4f * BellyK;
+                p.EarBack += 0.15f * BellyK;
+            }
+        }
+
+        /// <summary>Nhồi đệm (mặc định: hạ người, đầu gật nhẹ); mèo ghi đè cho 2 chân trước giẫm so le.</summary>
+        protected virtual void KneadPose(float k, ref MotionPose p)
+        {
+            p.Crouch += 0.3f * k;
+            p.HeadPitch += MathF.Sin(Clock * 5f) * 3f * k;
         }
 
         /// <summary>Có việc cần bay lên (vd tập tính xòe cánh của chim, chiêu bay vút lên).</summary>

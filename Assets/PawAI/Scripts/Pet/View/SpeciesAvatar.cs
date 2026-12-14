@@ -438,6 +438,17 @@ namespace PawAI.Pet.View
             if (_cm != null) _cm.Prowl = Mathf.Clamp01(amount);
         }
 
+        /// <summary>Dáng giữ lâu do vườn đặt (đều tự mượt): ngồi gọn 0..1, uốn cong người (độ, + = cong sang trái, đầu và đuôi
+        /// vòng về cùng một phía như đang đuổi đuôi), nằm ngửa 0..1, nhồi đệm 0..1. Model không có bộ chuyển động riêng thì bỏ qua.</summary>
+        public void SetHeld(float sit = 0f, float bend = 0f, float belly = 0f, float knead = 0f)
+        {
+            if (_cm == null) return;
+            _cm.SitGoal = Mathf.Clamp01(sit);
+            _cm.BendGoal = Mathf.Clamp(bend, -80f, 80f);
+            _cm.BellyGoal = Mathf.Clamp01(belly);
+            _cm.KneadGoal = Mathf.Clamp01(knead);
+        }
+
         /// <summary>Đang bay (0..1) — vườn đợi bé cất cánh / đáp xuống.</summary>
         public float Airborne => _cm != null ? _cm.Air : 0f;
 

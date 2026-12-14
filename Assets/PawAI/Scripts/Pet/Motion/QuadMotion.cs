@@ -280,16 +280,18 @@ namespace PawAI.Pet
         protected override void Solve(float dt, float m, ref MotionPose p)
         {
             float rear = Clamp01(p.Rear), sit = Clamp01(p.Sit) * (1f - Clamp01(p.Lie)), lie = Clamp01(p.Lie), crouch = Clamp01(p.Crouch);
+            float bend = Clamp(p.Bend, -80f, 80f);
             if (Body >= 0)
             {
                 float drop = p.Drop + GBob - crouch * CrouchDrop - sit * SitDrop - lie * LieDrop;
                 float pitch = p.BodyPitch + GPitch - rear * RearPitch - sit * SitPitch + crouch * 3f;
                 Rig.Offset[Body] = new Vector3(0f, drop, 0f);
-                Rig.Local[Body] = Euler(pitch, p.BodyYaw + p.Wiggle + GYaw * 0.4f, p.BodyRoll + GRoll);
+                Rig.Local[Body] = Euler(pitch, p.BodyYaw + p.Wiggle + GYaw * 0.4f + bend * 0.35f, p.BodyRoll + GRoll);
             }
             float arch = Clamp(p.Arch, -1f, 1f) * ArchDeg;
-            if (Waist >= 0) Rig.Local[Waist] = Euler(-arch - GFlex * 0.5f, GYaw * 0.6f, 0f);
-            if (Chest >= 0) Rig.Local[Chest] = Euler(arch * 1.3f - GFlex * 0.5f + crouch * 4f + sit * SitPitch * 0.25f, -GYaw * 0.5f, -GRoll * 0.5f);
+            // cong chữ C (đuổi đuôi): hông quay ra (đuôi văng về phía bụng cong), eo + ngực quay vào — đầu và đuôi chụm về 1 bên
+            if (Waist >= 0) Rig.Local[Waist] = Euler(-arch - GFlex * 0.5f, GYaw * 0.6f - bend * 0.5f, 0f);
+            if (Chest >= 0) Rig.Local[Chest] = Euler(arch * 1.3f - GFlex * 0.5f + crouch * 4f + sit * SitPitch * 0.25f, -GYaw * 0.5f - bend * 0.5f, -GRoll * 0.5f);
             Rig.Fk();
             for (int i = 0; i < 4; i++) SolveLeg(i, m, ref p);
             SolveHead(ref p);
@@ -400,12 +402,15 @@ namespace PawAI.Pet
             {
                 float k = n > 1 ? i / (float)(n - 1) : 0f;
                 float wave = MathF.Sin(Clock * rate - i * 0.7f) * amp * (0.45f + k * 0.8f) + MathF.Sin(gaitWave - i * 0.6f) * 5f * m;
-                float swing = p.TailSwing * (i == 0 ? 0.55f : 0.2f);
+                float swing = (p.TailSwing + p.Bend * TailBendSign * 1.3f) * (i == 0 ? 0.55f : 0.2f);
                 float curl = p.TailCurl * TailCurlDeg * (0.35f + k);
                 float lift = lift0 * (i == 0 ? 1f : TailSpread) + TailTipCurl * k * k - p.TailCurl * (i == 0 ? 30f : 16f);   // quấn: hạ đuôi sát đất rồi vòng sang bên
                 Rig.Local[Tail[i]] = Axis(_tailLat[i], wave + swing + curl) * Axis(Vector3.UnitX, lift);
             }
         }
+
+        /// <summary>Dấu của TailSwing để chóp đuôi vòng về phía đầu khi cong thân sang trái (+Bend). Kiểm bằng MotionTests.</summary>
+        protected const float TailBendSign = -1f;
 
         /// <summary>Phần riêng (cánh rồng...).</summary>
         protected virtual void SolveExtra(float dt, float m, ref MotionPose p)

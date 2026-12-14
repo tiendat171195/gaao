@@ -212,6 +212,51 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void HeldPoses_BendCurlsBothEndsSameSide_SitLowersHips_BellyRollsOver()
+        {
+            var (_, still) = Make(Species.Cat);
+            Run(still, 1f);
+            int head = still.Rig[SpeciesBones.Head], tip = still.Rig[SpeciesBones.SocketTailTip], body = still.Rig[SpeciesBones.Body];
+            float headX = still.Rig.WorldPos[head].X, tipX = still.Rig.WorldPos[tip].X;
+
+            foreach (float bend in new[] { 50f, -50f })
+            {
+                var (_, cm) = Make(Species.Cat);
+                cm.BendGoal = bend;
+                Run(cm, 1.5f);
+                float dh = cm.Rig.WorldPos[head].X - headX, dt = cm.Rig.WorldPos[tip].X - tipX;
+                Assert.Greater(Math.Abs(dh), 0.03f, "uốn người: đầu phải lệch sang bên");
+                Assert.Greater(Math.Abs(dt), 0.03f, "uốn người: chóp đuôi phải lệch sang bên");
+                Assert.AreEqual(Math.Sign(dh), Math.Sign(dt), "uốn cong hình chữ C: đầu và đuôi cùng một phía (đuổi đuôi)");
+                Assert.AreEqual(bend > 0 ? -1 : 1, Math.Sign(dh), "Bend dương = cong sang trái (-X)");
+                Assert.IsTrue(Finite(cm));
+            }
+
+            var (_, sit) = Make(Species.Cat);
+            sit.SitGoal = 1f;
+            Run(sit, 1.5f);
+            Assert.Less(sit.Rig.WorldPos[body].Y, still.Rig.WorldPos[body].Y - 0.03f, "ngồi giữ dáng: hông hạ xuống");
+
+            foreach (bool rigid in new[] { false, true })
+            {
+                var (_, belly) = Make(Species.Cat);
+                belly.RigidMesh = rigid;
+                belly.BellyGoal = 1f;
+                Run(belly, 3f);
+                Vector3 up = Vector3.Transform(Vector3.UnitY, belly.RootRot);
+                Assert.Less(up.Y, -0.5f, "nằm ngửa: lưng xuống đất, bụng lên trời (cả model cứng Hunyuan)");
+                Assert.IsTrue(Finite(belly));
+            }
+
+            var (_, knead) = Make(Species.Cat);
+            knead.KneadGoal = 1f;
+            int fl = knead.Rig[SpeciesBones.Foot(SpeciesBones.LegFL)];
+            float lo = 9f, hi = -9f;
+            for (int i = 0; i < 90; i++) { knead.Update(Dt); lo = Math.Min(lo, knead.Rig.WorldPos[fl].Y); hi = Math.Max(hi, knead.Rig.WorldPos[fl].Y); }
+            Assert.Greater(hi - lo, 0.01f, "nhồi đệm: chân trước nhấc lên giẫm xuống");
+        }
+
+        [Test]
         public void SitLieRear_MoveTheBody()
         {
             foreach (Species s in new[] { Species.Cat, Species.Tiger, Species.Dragon })

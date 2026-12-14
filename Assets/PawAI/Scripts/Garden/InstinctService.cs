@@ -559,7 +559,7 @@ namespace PawAI.Garden
             float dTree = tree != null ? Vector2.Distance(new Vector2(tree.Base.X, tree.Base.Z), petPos) : float.MaxValue;
             bool underTree = tree != null && (bed == null || q.WaterLove >= 0.3f && dTree + 2.5f < dHouse);
             if (bed == null && tree == null) return null;
-            Vector2 to = underTree ? _layout.Clamp(WeatherComfort.UnderTree(tree, petPos), 0.6f) : Near(bed.UsePoint, 0.35f);
+            Vector2 to = underTree ? _layout.Clamp(WeatherComfort.UnderTree(tree, petPos), 0.6f) : Near(GardenSpots.BedShelter, 0.2f);   // 13/12: đệm ở ngoài trời, trú dưới mái hiên chòi
             string line = null;
             if (!_shelterSaid)
             {

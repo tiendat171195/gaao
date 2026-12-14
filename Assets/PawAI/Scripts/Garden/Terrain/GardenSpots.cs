@@ -32,7 +32,7 @@ namespace PawAI.Garden
         {
             switch (kind)
             {
-                case ToyKind.Ball: return new Vector2(1.25f, 1.45f);   // Phase 21: cạnh ổ ngủ, xa bờ hồ (bóng không tự lăn xuống nước)
+                case ToyKind.Ball: return new Vector2(1.45f, 1.15f);   // Phase 21: cạnh ổ ngủ, xa bờ hồ (bóng không tự lăn xuống nước); 13/12: lùi khỏi vách chòi
                 case ToyKind.Feather: return new Vector2(-2.4f, 1.8f);
                 case ToyKind.Bubbles: return new Vector2(0.4f, 3.2f);   // dưới chân dốc sân sau, cạnh lối lên sân tập
                 default: return Vector2.Zero;
@@ -41,15 +41,18 @@ namespace PawAI.Garden
 
         /// <summary>Gốc cây đặt sổ tay của bé (cạnh ổ ngủ) và chỗ hộp quà bé tặng (Phase 12).</summary>
         public static readonly Vector2 BookStand = new Vector2(-1.95f, -0.75f);
-        public static readonly Vector2 GiftBox = new Vector2(1.15f, -1.3f);
+        public static readonly Vector2 GiftBox = new Vector2(1.3f, -1.15f);
 
         /// <summary>Ổ rơm đặt trứng (cảnh nở bé đầu tiên + trứng sau khi bé mất): trên cỏ trước chòi ngủ, phía camera,
         /// để mái chòi không che (Dat, bản chạy thử 12/12: "ổ trứng để ngoài chòi đi, để trong chòi không thấy").</summary>
-        public static readonly Vector2 EggNest = new Vector2(-0.35f, -1.7f);
+        public static readonly Vector2 EggNest = new Vector2(-0.8f, -1.55f);
 
         /// <summary>Đệm ngủ của bé: trên cỏ ngay trước chòi ngủ, phía camera (Dat 12/12: "bé ngủ trong chòi là không thấy bé, làm kiểu bé nằm trên đệm").
-        /// Là chỗ bé đứng dùng khu ổ ngủ (UsePoint), vẫn nằm trong khu ổ.</summary>
-        public static readonly Vector2 BedCushion = new Vector2(0.3f, -0.55f);
+        /// Là chỗ bé đứng dùng khu ổ ngủ (UsePoint). 13/12: lùi hẳn ra trước chòi (trước đây đè lên mép chòi, Dat: "lỗi ổ ngủ rồi").</summary>
+        public static readonly Vector2 BedCushion = new Vector2(0.3f, -1.3f);
+
+        /// <summary>Chỗ trú mưa dưới mái hiên trước chòi ngủ (cạnh đệm, đệm thì ở ngoài trời).</summary>
+        public static readonly Vector2 BedShelter = new Vector2(-0.6f, -0.62f);
 
         /// <summary>Hòm thư cạnh cổng đấu trường, cổng đấu trường, 3 hình nộm (so với tâm sân tập).</summary>
         public static readonly Vector2 MailboxOffset = new Vector2(-2.4f, 3.0f);

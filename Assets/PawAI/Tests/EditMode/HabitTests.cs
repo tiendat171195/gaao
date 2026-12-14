@@ -52,6 +52,9 @@ namespace PawAI.Tests
         {
             CollectionAssert.Contains(HabitService.HabitsOf(Species.Cat), HabitKind.Zoomies);
             CollectionAssert.Contains(HabitService.HabitsOf(Species.Cat), HabitKind.PounceLeaf);
+            CollectionAssert.Contains(HabitService.HabitsOf(Species.Cat), HabitKind.BellyUp, "mèo nằm ngửa phơi bụng");
+            CollectionAssert.Contains(HabitService.WithoutPlay(HabitService.HabitsOf(Species.Cat)), HabitKind.BellyUp, "buồn / mệt vẫn nằm ngửa nghỉ được");
+            Assert.Greater(HabitService.SecondsOf(HabitKind.BellyUp), 6f);
             CollectionAssert.DoesNotContain(HabitService.HabitsOf(Species.Snake), HabitKind.ChaseTail, "rắn không đuổi đuôi");
             CollectionAssert.DoesNotContain(HabitService.WithoutPlay(HabitService.HabitsOf(Species.Cat)), HabitKind.RollGrass);
             Assert.Greater(HabitService.Weight(HabitKind.Zoomies, Traits(playful: 0.95f), 12f, false), HabitService.Weight(HabitKind.Zoomies, Traits(playful: 0.1f), 12f, false));

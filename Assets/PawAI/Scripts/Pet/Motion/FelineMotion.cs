@@ -272,19 +272,25 @@ namespace PawAI.Pet
                     p.HeadPitch += 32f * bell + MathF.Sin(t * 50f) * 3f * bell;
                     p.NeckReach += 0.3f * bell;
                     break;
-                case IdleAct.ClawTree:   // chồm lên thân cây, 2 chân trước cào so le từ trên xuống
+                case IdleAct.ClawTree:   // chồm lên thân cây, duỗi dài người, 2 chân trước cào so le: bám cao rồi kéo mạnh xuống, nhấc lên bám lại
                 {
                     float rear = Hold(t, 0.15f, 0.85f);
-                    float a = MathF.Sin(t * 22f), b2 = MathF.Sin(t * 22f + Pi);
-                    p.Rear += 0.85f * rear;
+                    float strokes = t * ActSeconds * 1.8f;   // ~1,8 nhát / giây mỗi chân
+                    float yl = ClawStroke(Frac(strokes)), yr = ClawStroke(Frac(strokes + 0.5f));
+                    p.Rear += 0.9f * rear;
+                    p.Arch -= 0.35f * rear;   // vươn dài lưng như mèo mài móng thật
                     p.LiftFL = Math.Max(p.LiftFL, rear);
                     p.LiftFR = Math.Max(p.LiftFR, rear);
-                    p.PawFL += new Vector3(0.04f, 0.55f + 0.25f * a, 0.5f) * L * rear;
-                    p.PawFR += new Vector3(-0.04f, 0.55f + 0.25f * b2, 0.5f) * L * rear;
-                    p.HeadPitch -= 12f * rear;
-                    p.EarBack += 0.3f * rear;
-                    p.TailLift += 16f * rear;
-                    p.TailWag += 0.6f * rear;
+                    p.PawFL += new Vector3(0.05f, 0.42f + 0.38f * yl, 0.52f - 0.1f * (1f - yl)) * L * rear;
+                    p.PawFR += new Vector3(-0.05f, 0.42f + 0.38f * yr, 0.52f - 0.1f * (1f - yr)) * L * rear;
+                    p.PawBL += new Vector3(0f, 0f, -0.12f) * L * rear;   // 2 chân sau đạp lùi ra sau
+                    p.PawBR += new Vector3(0f, 0f, -0.12f) * L * rear;
+                    p.Wiggle += MathF.Sin(strokes * Tau) * 3f * rear;   // hông lắc theo nhịp kéo
+                    p.HeadPitch -= 6f * rear;
+                    p.HeadRoll += MathF.Sin(strokes * Pi) * 6f * rear;
+                    p.EarBack += 0.35f * rear;
+                    p.TailLift += 22f * rear;
+                    p.TailWag += 0.4f * rear;
                     break;
                 }
                 case IdleAct.Howl:
@@ -295,6 +301,24 @@ namespace PawAI.Pet
                     p.HeadYaw += MathF.Sin(t * Tau) * 30f;
                     break;
             }
+        }
+
+        /// <summary>1 nhát cào: 0..0,7 kéo từ cao xuống (1 → 0), 0,7..1 nhấc lên bám lại (0 → 1).</summary>
+        private static float ClawStroke(float f) => f < 0.7f ? 1f - Smooth(f / 0.7f) : Smooth((f - 0.7f) / 0.3f);
+
+        /// <summary>Nhồi đệm: 2 chân trước giẫm so le lên đệm, người hơi hạ, mắt lim dim, đuôi dựng nhẹ.</summary>
+        protected override void KneadPose(float k, ref MotionPose p)
+        {
+            float a = MathF.Sin(Clock * 7f);
+            float l = Math.Max(0f, a) * k, r = Math.Max(0f, -a) * k;
+            p.Crouch += 0.18f * k;
+            p.LiftFL = Math.Max(p.LiftFL, 0.85f * l);
+            p.LiftFR = Math.Max(p.LiftFR, 0.85f * r);
+            p.PawFL += new Vector3(0f, 0.14f * l, 0.1f * k) * L;
+            p.PawFR += new Vector3(0f, 0.14f * r, 0.1f * k) * L;
+            p.HeadPitch += 10f * k + MathF.Sin(Clock * 14f) * 1.5f * k;
+            p.EarBack -= 0.1f * k;
+            p.TailLift += 12f * k;
         }
 
         protected override void EatPose(float t, ref MotionPose p)

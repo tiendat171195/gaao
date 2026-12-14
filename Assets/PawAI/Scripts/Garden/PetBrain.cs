@@ -307,6 +307,8 @@ namespace PawAI.Garden
         public ZoneType ZoneAtTap(Vector2 point)
         {
             ZoneType zone = _layout.ZoneAt(point);
+            GardenZone bed = _layout.Get(ZoneType.Bed);
+            if (zone == ZoneType.None && bed != null && Vector2.Distance(point, bed.UsePoint) < 0.75f) return ZoneType.Bed;   // chạm đệm ngủ trước chòi
             if (zone == ZoneType.None && BenchCenter.HasValue && Vector2.Distance(point, BenchCenter.Value) < _cfg.BenchDropRadius) return ZoneType.Bench;
             if (zone == ZoneType.TrainingGround && !Features.TrainingGround) return ZoneType.None;   // Phase 1 ẩn sân tập: chỉ đi tới đó
             return zone == ZoneType.Pond || zone == ZoneType.Bed || zone == ZoneType.TrainingGround || zone == ZoneType.FoodHut ? zone : ZoneType.None;

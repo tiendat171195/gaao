@@ -261,7 +261,8 @@ namespace PawAI.App
             play.Eager = () =>
             {
                 DayIntent today = _brain.TodayIntent;
-                return today != null && today.Kind == (int)WishKind.Toy && today.Value == (int)ToyKind.Ball;
+                if (today != null && today.Kind == (int)WishKind.Toy && today.Value == (int)ToyKind.Ball) return true;
+                return bond.FavoriteToy == ToyKind.Ball;   // 13/12: bé khoái bóng nhất thì rảnh là tự chơi, không đợi bạn ném
             };
             chatter.BrainLine = cue =>   // câu bé tự nghĩ (LLM nghĩ sẵn); hết câu thì ChatterService dùng câu mẫu
             {

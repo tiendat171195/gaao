@@ -50,6 +50,12 @@ namespace PawAI.Garden.View
         public float Speed => _rb != null && !_rb.isKinematic ? _rb.linearVelocity.magnitude : 0f;
         public Vector3 Ground => new Vector3(transform.position.x, 0f, transform.position.z);
 
+        /// <summary>Vận tốc lăn trên mặt đất (bỏ phần lên xuống).</summary>
+        public Vector3 GroundVelocity => _rb != null && !_rb.isKinematic ? new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z) : Vector3.zero;
+
+        /// <summary>Chỗ bóng sẽ lăn tới sau `seconds` giây (bóng lăn chậm dần, ước lượng thẳng hướng, hãm bớt 30%).</summary>
+        public Vector3 GroundAhead(float seconds) => Ground + GroundVelocity * (seconds * 0.7f);
+
         /// <summary>Đang nổi trên mặt hồ (rơi xuống nước, chưa ai vớt).</summary>
         public bool Floating => _wet && Free;
 
@@ -497,12 +503,17 @@ namespace PawAI.Garden.View
         /// <summary>Nhịp khều bóng (Phase 24): bé giơ chân trước → `_batT` giây sau chân chạm bóng → bóng lăn; `_holdT` = bé đứng yên diễn.</summary>
         private float _batT = -1f, _batSpeed, _holdT;
         private Vector3 _batDir, _playGoal;
+        private float _rollLookCd;
         private PetController _ignoredPet;
 
         public bool Paused { get; set; }
 
         /// <summary>Vị trí bóng đang nằm yên (cho bé tự tới chơi), null nếu không có bóng / bóng đang bay / đang bị cầm.</summary>
-        public NVec2? BallRest => _ball != null && _ball.Free && !_ball.Floating && _ball.Speed < 0.5f ? new NVec2(_ball.Ground.x, _ball.Ground.z) : (NVec2?)null;
+        /// 13/12: bóng còn lăn chậm cũng tính (bé tới vờn luôn, không đợi bóng dừng hẳn).
+        public NVec2? BallRest => _ball != null && _ball.Free && !_ball.Floating && _ball.Speed < RollSlow ? new NVec2(_ball.Ground.x, _ball.Ground.z) : (NVec2?)null;
+
+        /// <summary>Bóng lăn chậm hơn mức này (m/s) thì bé vờn được ngay (khều / vồ vào chỗ bóng sắp lăn tới).</summary>
+        private const float RollSlow = 1.7f;
 
         public void Init(PlayService play, Func<PetController> pet, CosmeticsData owned)
         {
@@ -630,10 +641,12 @@ namespace PawAI.Garden.View
                 _playGoal = _ball.Ground + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 3f;
             }
             _selfPlaying = selfPlay;
+            _rollLookCd -= dt;
             if (_fetch != Fetch.None && _ball != null) UpdateFetch(pet, pp, dt);
             else if (_feather != null && _feather.Held) UpdateLure(pet, pp);
             else if (_bubbleChase) UpdateBubbles(pet, pp);
             else if (selfPlay) UpdateSelfPlay(pet, pp, dt);
+            else if (RollingNear(pet, pp)) pet.PlayTo(_ball.GroundAhead(0.6f), true);   // bóng lăn ngang qua: bé thích thì lao theo vờn luôn
         }
 
         /// <summary>
@@ -685,7 +698,7 @@ namespace PawAI.Garden.View
                 bool grounded = bp.y - Mathf.Max(GardenGround.Height(bp), GardenGround.WaterLevel) < 0.6f;
                 if (Vector3.Distance(pp, b) > 1.2f || _ball.Speed > 2.5f || !grounded)
                 {
-                    pet.PlayTo(b);
+                    pet.PlayTo(grounded ? _ball.GroundAhead(0.5f) : b);   // đón đầu chỗ bóng đang lăn tới
                     return;
                 }
                 _fetch = Fetch.Dribbling;   // tới bóng: lấy chân khều từng nhịp lăn về chỗ bạn
@@ -716,7 +729,10 @@ namespace PawAI.Garden.View
                 pet.PlayTo(pp, selfPlay);
                 return false;
             }
-            Vector3 b = _ball.Ground;
+            float speedNow = _ball.Speed;
+            bool rolling = speedNow > 0.3f;
+            // 13/12: bóng còn lăn thì nhắm vào chỗ bóng sắp tới (lúc chân chạm bóng), không đợi bóng dừng hẳn
+            Vector3 b = rolling ? _ball.GroundAhead(PetEmotes.Seconds(PetEmote.PawBat) * PetEmotes.PawBatContact + 0.2f) : _ball.Ground;
             Vector3 dir = goal - b;
             dir.y = 0f;
             if (dir.sqrMagnitude < 1e-4f) dir = pet.transform.forward;
@@ -725,9 +741,17 @@ namespace PawAI.Garden.View
             Vector3 toBall = b - pp;
             float d = toBall.magnitude;
             float lined = d > 0.05f ? Vector3.Dot(toBall / d, dir) : 0f;
-            if (d > 0.8f || lined < 0.45f || _ball.Speed > 1.2f || _nudgeCd > 0f)
+            // bóng lăn chậm tới gần chân: vờn luôn (khều từ phía đang đứng, hướng khều lái dần về `goal`), không cần vòng ra sau bóng
+            bool batRolling = rolling && speedNow < RollSlow && d < 0.6f && _nudgeCd <= 0f;
+            if (batRolling)
             {
-                bool creep = d < 1.3f && _ball.Speed < 1.2f;   // ở gần: rón rén bước tới (không lao ào vào bóng)
+                Vector3 from = d > 0.05f ? toBall / d : dir;
+                dir = (from + dir).sqrMagnitude > 0.01f ? (from + dir).normalized : dir;
+                lined = 1f;
+            }
+            if (!batRolling && (d > 0.8f || lined < 0.45f || speedNow > 1.2f || _nudgeCd > 0f))
+            {
+                bool creep = d < 1.3f && speedNow < 1.2f;   // ở gần: rón rén bước tới (không lao ào vào bóng)
                 Vector3 target = b - dir * 0.34f;   // ngay sau quả bóng (giữ khoảng hở 0,26 m tới mặt bóng như trước, bóng nay bán kính 0,08 m)
                 if (lined < 0.2f && d < 1.4f)   // bé đang đứng phía trước bóng: vòng qua 1 bên, không giẫm xuyên bóng
                 {
@@ -737,6 +761,7 @@ namespace PawAI.Garden.View
                 pet.PlayTo(target, selfPlay, null, !creep);
                 return false;
             }
+            if (stalk && !_stalked && rolling) _stalked = true;   // bóng đang lăn: vồ luôn, không đứng rình (bóng lăn mất)
             if (stalk && !_stalked)   // rình trước khi vồ
             {
                 _stalked = true;
@@ -893,6 +918,21 @@ namespace PawAI.Garden.View
             }
             _nudges = 0;
             pet.StopPlay();
+        }
+
+        /// <summary>
+        /// 13/12: bóng đang lăn (chậm) gần bé đang rảnh thì như mèo thật, bé hay lao theo vờn luôn, không cần bạn ném hay đợi bóng dừng
+        /// (hôm nay mong chơi bóng / khoái bóng nhất thì gần như lần nào cũng đuổi). Mỗi giây xét 1 lần.
+        /// </summary>
+        private bool RollingNear(PetController pet, Vector3 pp)
+        {
+            if (_ball == null || !_ball.Free || _ball.Floating || _rollLookCd > 0f || !pet.IsFree) return false;
+            float sp = _ball.Speed;
+            if (sp < 0.25f || sp > 3f || Vector3.Distance(pp, _ball.Ground) > 3.5f) return false;
+            _rollLookCd = 1f;
+            if (!_play.CanPlay()) return false;
+            bool eager = _play.Eager != null && _play.Eager();
+            return UnityEngine.Random.value < (eager ? 0.85f : 0.45f);
         }
 
         /// <summary>Bé chơi được không; không được thì (có `toast`) nhắc lý do + bé lắc đầu (cách nhau ≥ 4 giây).</summary>

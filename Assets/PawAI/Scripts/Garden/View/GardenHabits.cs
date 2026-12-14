@@ -127,7 +127,7 @@ namespace PawAI.Garden.View
         private PetController _bound;
         private HabitPlan _plan;
         private Prop _fly, _leaf;
-        private float _t, _phaseT, _angle, _swept, _acc, _fxClock;
+        private float _t, _phaseT, _angle, _swept, _acc, _fxClock, _dir = 1f;
         private int _phase, _count;
         private Vector3 _goal, _anchor, _tree;
         private float _treeScale = 1f, _treeHeight = 4f;
@@ -275,10 +275,12 @@ namespace PawAI.Garden.View
                     _goal = PointNear(pos, 2.5f, 4f);
                     break;
                 case HabitKind.RollGrass:
+                case HabitKind.BellyUp:
                     _goal = PointNear(pos, 1f, 2.2f);
                     break;
                 case HabitKind.ChaseTail:
-                    _angle = Mathf.Atan2(pc.transform.forward.z, pc.transform.forward.x);
+                    _dir = Random.value < 0.5f ? 1f : -1f;   // +1: đuôi bên trái, đuổi vòng ngược chiều kim đồng hồ
+                    _anchor = TailCircleCenter(pc);
                     break;
                 case HabitKind.PounceLeaf:
                     _goal = PointNear(pos, 2.2f, 3.2f);
@@ -305,7 +307,12 @@ namespace PawAI.Garden.View
                 sa.SetFlyWish(false);
                 sa.SetProwl(0f);
             }
-            if (pc != null) pc.HabitPerch = null;
+            if (pc != null)
+            {
+                pc.HabitPerch = null;
+                pc.HabitBend = 0f;
+                pc.HabitBelly = 0f;
+            }
             if (_fly != null) _fly.Flying = false;   // bay đi
             if (_fly != null) _fly.Life = 2.5f;
             if (_leaf != null) _leaf.Life = Mathf.Min(_leaf.Life < 0f ? 2f : _leaf.Life, 2f);
@@ -346,6 +353,7 @@ namespace PawAI.Garden.View
                 case HabitKind.Zoomies: Zoomies(pc, pos); break;
                 case HabitKind.RollGrass: RollGrass(pc, pos, dt); break;
                 case HabitKind.ChaseTail: ChaseTail(pc, pos, dt); break;
+                case HabitKind.BellyUp: BellyUp(pc, pos, dt); break;
                 case HabitKind.PounceLeaf: PounceLeaf(pc, pos); break;
                 default: Explore(pc, sa, pos, dt); break;
             }
@@ -687,27 +695,118 @@ namespace PawAI.Garden.View
             }
         }
 
-        /// <summary>Đuổi đuôi: khom lắc mông nhìn đuôi, xoay vòng tít đuổi theo, xong chóng mặt lảo đảo (sao vàng quanh đầu).</summary>
+        /// <summary>
+        /// Nằm ngửa phơi bụng (13/12): ra bãi cỏ, đứng nghiêng người cho người chơi thấy, ngả phịch xuống rồi lăn ngửa hẳn ra,
+        /// 4 chân co lên, uốn éo cọ lưng xuống cỏ, ngoái đầu nhìn người chơi đòi gãi bụng; xong lăn sấp lại đứng dậy.
+        /// </summary>
+        private void BellyUp(PetController pc, Vector3 pos, float dt)
+        {
+            switch (_phase)
+            {
+                case 0:   // ra chỗ cỏ
+                    pc.HabitMove(_goal, false);
+                    if (pc.GroundDistance(_goal) > 0.4f && _phaseT < 5f) return;
+                    Phase(1);
+                    break;
+                case 1:   // quay ngang người với camera (bụng hướng về người chơi khi lăn ngửa)
+                {
+                    Camera cam = Camera.main;
+                    Vector3 toCam = cam != null ? Flat(cam.transform.position - pos) : Vector3.back;
+                    pc.HabitHold(pos + Vector3.Cross(Vector3.up, toCam.normalized) * 2f);
+                    if (_phaseT > 0.6f)
+                    {
+                        Phase(2);
+                        Sfx.PlayVaried(SoundId.Happy, 0.3f, 0.1f);
+                    }
+                    break;
+                }
+                case 2:   // lăn ngửa, uốn éo cọ lưng
+                    pc.HabitHold();
+                    pc.HabitBelly = 1f;
+                    if (_phaseT > 0.5f && _phaseT < 2.5f && Rate(ref _acc, 6f, dt) > 0)   // cỏ vụn lúc cọ lưng
+                        _g.Emit(new Glow
+                        {
+                            Pos = pos + new Vector3(Random.Range(-0.3f, 0.3f), 0.06f, Random.Range(-0.3f, 0.3f)),
+                            Vel = new Vector3(Random.Range(-0.4f, 0.4f), Random.Range(0.5f, 1f), Random.Range(-0.4f, 0.4f)),
+                            Color = new Color(0.45f, 0.75f, 0.3f), EndColor = new Color(0.4f, 0.65f, 0.25f), Size = 0.045f, EndSize = 0.03f, Life = 0.6f, Gravity = 4f, Opacity = 0.9f,
+                        });
+                    if (_t > _plan.Seconds - 2.3f)
+                    {
+                        Phase(3);
+                        pc.HabitBelly = 0f;
+                    }
+                    break;
+                default:   // lăn sấp lại, đứng dậy
+                    pc.HabitHold();
+                    if (_phaseT > 1.6f)
+                    {
+                        Say("Hì, dễ chịu ghê!");
+                        Done(pc);
+                    }
+                    break;
+            }
+        }
+
+        private const float TailCircle = 0.3f;   // bán kính vòng chạy quanh khi đuổi đuôi (m): hông gần như tại chỗ, 4 chân bước thật
+
+        /// <summary>Tâm vòng đuổi đuôi: lệch sang phía đuôi đang cong về (_dir = +1 bên trái).</summary>
+        private Vector3 TailCircleCenter(PetController pc) =>
+            pc.transform.position - Flat(pc.transform.right).normalized * (_dir * TailCircle);
+
+        /// <summary>Chạy vòng nhỏ quanh tâm: đích luôn đi trước ~70° trên vòng, NavMeshAgent bước theo nên chân chạy thật (không xoay cả model tại chỗ).</summary>
+        private void CircleAfterTail(PetController pc, Vector3 pos)
+        {
+            Vector3 radial = Flat(pos - _anchor);
+            if (radial.sqrMagnitude < 0.0004f) radial = Flat(pc.transform.right) * _dir;
+            radial.Normalize();
+            Vector3 tangent = _dir * Vector3.Cross(radial, Vector3.up);   // tâm nằm phía bên cong của người
+            const float lead = 1.2f;
+            pc.HabitMove(_anchor + (radial * Mathf.Cos(lead) + tangent * Mathf.Sin(lead)) * TailCircle, false, 0.95f);
+        }
+
+        /// <summary>
+        /// Đuổi đuôi (13/12, như mèo thật): ngoái đầu thấy chóp đuôi ngoe nguẩy, khom lắc mông; rồi uốn cong người hình chữ C (đầu vòng về
+        /// phía đuôi), 4 chân chạy vòng nhỏ đuổi theo; khựng lại khều đuôi 1 cái, quay ngoắt đổi chiều đuổi tiếp; xong chóng mặt lảo đảo (sao vàng).
+        /// </summary>
         private void ChaseTail(PetController pc, Vector3 pos, float dt)
         {
             switch (_phase)
             {
-                case 0:   // ngoái nhìn đuôi, lắc mông
-                    pc.HabitHold(pos - Flat(pc.transform.forward) * 2f + Flat(pc.transform.right) * 0.6f);
+                case 0:   // ngoái đầu nhìn đuôi, lắc mông
+                    pc.HabitBend = 40f * _dir;
+                    pc.HabitHold(pos + Flat(pc.transform.forward) * 2f);
                     if (_phaseT < dt * 1.5f) pc.Avatar.PlayEmote(PetEmote.ButtWiggle);
-                    if (_phaseT > 1.1f) Phase(1);
-                    break;
-                case 1:   // xoay tít
-                    _angle += dt * 5f;
-                    pc.HabitHold(pos + new Vector3(Mathf.Cos(_angle), 0f, Mathf.Sin(_angle)) * 2f);
-                    if (Rate(ref _acc, 3f, dt) > 0) Sfx.PlayVaried(SoundId.Swish, 0.2f, 0.15f);
-                    if (_phaseT > 3f)
+                    if (_phaseT > 1.2f)
                     {
-                        Phase(2);
+                        _anchor = TailCircleCenter(pc);
+                        Phase(1);
+                    }
+                    break;
+                case 1:   // cong người đuổi vòng
+                case 3:   // đổi chiều đuổi tiếp
+                    pc.HabitBend = 60f * _dir;
+                    CircleAfterTail(pc, pos);
+                    if (Rate(ref _acc, 2.2f, dt) > 0) Sfx.PlayVaried(SoundId.Swish, 0.2f, 0.15f);
+                    if (_phase == 1 && _phaseT > 2.4f) Phase(2);
+                    else if (_phase == 3 && _phaseT > 2f)
+                    {
+                        Phase(4);
                         pc.Avatar.PlayEmote(PetEmote.Dizzy);
                     }
                     break;
+                case 2:   // khựng lại, khều chóp đuôi, rồi quay ngoắt đổi chiều
+                    pc.HabitBend = 70f * _dir;
+                    pc.HabitHold();
+                    if (_phaseT < dt * 1.5f) pc.Avatar.PlayEmote(PetEmote.PawBat);
+                    if (_phaseT > 0.75f)
+                    {
+                        _dir = -_dir;
+                        _anchor = TailCircleCenter(pc);
+                        Phase(3);
+                    }
+                    break;
                 default:   // chóng mặt
+                    pc.HabitBend = 15f * _dir * Mathf.Sin(_phaseT * 5f);   // người còn lắc lư
                     pc.HabitHold();
                     if (Rate(ref _acc, 6f, dt) > 0 && _phaseT < 1.5f)
                     {
