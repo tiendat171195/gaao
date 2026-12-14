@@ -314,8 +314,8 @@ namespace PawAI.Pet
             p.Crouch += 0.18f * k;
             p.LiftFL = Math.Max(p.LiftFL, 0.85f * l);
             p.LiftFR = Math.Max(p.LiftFR, 0.85f * r);
-            p.PawFL += new Vector3(0f, 0.14f * l, 0.1f * k) * L;
-            p.PawFR += new Vector3(0f, 0.14f * r, 0.1f * k) * L;
+            p.PawFL += new Vector3(0f, 0.26f * l, 0.08f * k) * L;
+            p.PawFR += new Vector3(0f, 0.26f * r, 0.08f * k) * L;
             p.HeadPitch += 10f * k + MathF.Sin(Clock * 14f) * 1.5f * k;
             p.EarBack -= 0.1f * k;
             p.TailLift += 12f * k;

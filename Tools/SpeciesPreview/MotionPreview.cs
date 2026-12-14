@@ -38,8 +38,9 @@ namespace PawAI.Tools
             {
                 string key = sp.ToString().ToLowerInvariant();
                 bool needs = which == "needs";   // Phase 24: cử chỉ báo nhu cầu + vờn bóng của mèo
-                if (needs && sp != Species.Cat) continue;
-                if (!needs && which != "all" && which != key) continue;
+                bool held = which == "held";     // 13/12: dáng giữ lâu trong vườn (ngồi ghế, đuổi đuôi, nằm ngửa, nhồi đệm, cào cây)
+                if ((needs || held) && sp != Species.Cat) continue;
+                if (!needs && !held && which != "all" && which != key) continue;
                 PetDna d = DnaGenerator.Random(new SeededRandom(700 + (ulong)sp), 1, sp, 0);
                 SculptSpec spec = SpeciesSculpt.For(d, EvolutionStage.Adult, form);
                 SculptMesh mesh = Sculptor.Build(spec);
@@ -47,7 +48,7 @@ namespace PawAI.Tools
                 var pos = new Vector3[mesh.VertexCount];
                 var nrm = new Vector3[mesh.VertexCount];
                 int n = 0;
-                foreach (Shot s in needs ? NeedShots() : ShotsFor(sp))
+                foreach (Shot s in held ? HeldShots() : needs ? NeedShots() : ShotsFor(sp))
                 {
                     CreatureMotion cm = CreatureMotion.Create(spec, def, 7);
                     cm.Scale = spec.Scale;
@@ -86,6 +87,19 @@ namespace PawAI.Tools
         private static Shot Idle(string name, IdleAct act, float at) => S(name, at, c => c.PlayIdle(act, 2.6f));
 
         private static Shot Atk(string name, AttackMotion m, float windup, float at, float hold = 0f) => S(name, at, c => c.PlayAttack(m, windup, hold));
+
+        private static IEnumerable<Shot> HeldShots() => new List<Shot>
+        {
+            S("Ngồi ghế (ngồi gọn)", 1.5f, c => c.SitGoal = 1f),
+            S("Đuổi đuôi: cong người chạy vòng", 1.5f, c => { c.BendGoal = 60f; c.Speed = 1.3f; }),
+            S("Đuổi đuôi: khựng lại", 1.5f, c => c.BendGoal = 70f),
+            S("Nằm ngửa phơi bụng", 3f, c => c.BellyGoal = 1f),
+            S("Nằm ngửa (model Hunyuan cứng)", 3f, c => { c.RigidMesh = true; c.BellyGoal = 1f; }),
+            S("Nhồi đệm (chân trái)", 1.1f, c => c.KneadGoal = 1f),
+            S("Nhồi đệm (chân phải)", 1.55f, c => c.KneadGoal = 1f),
+            Idle("Cào cây: bám cao", IdleAct.ClawTree, 1.2f),
+            Idle("Cào cây: kéo xuống", IdleAct.ClawTree, 1.5f),
+        };
 
         private static IEnumerable<Shot> ShotsFor(Species sp)
         {
