@@ -749,6 +749,8 @@
 - Test: 948 test logic (thêm `WishMindTests` 11 test, sửa test nhật ký theo con dấu) + 10 test máy chủ qua; compile check 4 chế độ + NetStandard qua. Chưa thử trong Unity.
 - Mốc 7 · đo + chỉnh cho máy thật: thêm `MindBudget` (ngữ cảnh 2048 token, LlamaUnityLlm dùng chung hằng số) + test lời nhắc xấu nhất (bé già, nhớ đầy, chat dài nhất) của cả 8 loại việc phải vừa 85% ngữ cảnh. Đo ra chat cũ tới ~2200 token (tràn ngữ cảnh, và trên điện thoại đọc lời nhắc dài là bé trả lời chậm): chat + xin mong muốn giờ dùng hồ sơ gọn (tự giới thiệu 160 ký tự, 3 thói quen, 3 ký ức gần nhất, 6 dòng chat gần nhất mỗi dòng 100 ký tự, ý bé hiểu 200 ký tự) → chat ~1140, xin mong muốn ~840 token; danh sách việc trong ngày 1400 → 1000 ký tự (nhật ký ~1680). Bảng DEV có dòng "Tốc độ nghĩ": mỗi loại việc nghĩ bao nhiêu lần, trung bình / lâu nhất bao nhiêu giây, hỏng mấy lần (đo thật trên máy, trong phiên chơi). Test chơi 1 tháng (ngày nào cũng chat hết lượt): không vượt 40 lượt chat / ngày, não còn ~14 KB (trần 64 KB).
 - Test: 957 test logic (thêm `MindBudgetTests` 9 test) + 10 test máy chủ qua; compile check 4 chế độ + NetStandard qua. Số đo tốc độ trên điện thoại thật cần chạy bản build.
+- Mốc 8 · soát lại: bỏ 7 câu hô trận viết sẵn (chiến thuật luật tính giờ không có câu hô; bé chỉ hô câu LLM viết, đúng ý "không câu mẫu"); thẻ não trong sổ tay ẩn hẳn kể cả khi mở lại sổ tay đầy đủ (không có màn "bé học được gì"). Soát lại: không còn câu bé nói viết sẵn trong code (cảm xúc bé ghi trong ngày chỉ là dữ liệu đưa cho LLM viết nhật ký, không hiện thành lời).
+- Test: 957 test logic + 10 test máy chủ qua; compile check 4 chế độ + NetStandard qua. Cần thử trên máy: nhập lại model + build Android, xem bảng DEV "Tốc độ nghĩ".
 
 ## Quyết định đã chốt
 

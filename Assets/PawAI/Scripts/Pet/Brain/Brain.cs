@@ -644,12 +644,6 @@ namespace PawAI.Pet
 
         // ------------------------------------------------------------------ trận đấu (dùng chung ở vườn + màn đấu)
 
-        private static readonly string[] Shouts =
-        {
-            "Chơi thôi nào!", "Không sợ đâu!", "Bạn ơi cổ vũ mình nha!", "Thắng xong ăn bánh!", "Phải thắng!", "Xem chiêu của mình nè!",
-            "Đánh nhanh rồi đi ngủ!",
-        };
-
         private static readonly string[] ActionNames = { "chờ thời", "đòn nhanh", "đòn mạnh", "chiêu riêng", "tuyệt chiêu", "đỡ", "né", "nhảy" };
 
         public static string ActionName(CombatAction a) => ActionNames[(int)a];
@@ -740,10 +734,7 @@ namespace PawAI.Pet
                      : p.Aggression >= 0.65f ? "Lao vào đánh dồn!"
                      : p.HoldUltimate ? "Giữ tuyệt chiêu cho đòn kết liễu!"
                      : "Đánh chắc từng đòn!";
-            int top = 0;
-            for (int i = 1; i < TraitCount; i++)
-                if (Trait(b, (TraitKind)i) > Trait(b, (TraitKind)top)) top = i;
-            p.Shout = Shouts[top];
+            p.Shout = null;   // mốc 8: bé chỉ hô câu LLM viết (Dat: không câu mẫu); chưa có LLM thì không hô
             return p;
         }
 

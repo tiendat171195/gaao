@@ -229,6 +229,7 @@ namespace PawAI.App
             {
                 if (i == 2 && !Features.Tricks) continue;
                 if (i == 4 && !Features.Walks) continue;
+                if (i == 6) continue;   // Dat (mốc 8): không có màn "bé học được gì", bé tự nói ra thói quen của bạn
                 list.Add(i);
             }
             return list.ToArray();

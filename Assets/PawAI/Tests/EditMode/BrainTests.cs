@@ -125,7 +125,7 @@ namespace PawAI.Tests
             Assert.Greater(b.Guard, a.Guard);
             Assert.IsFalse(a.FromMind);
             Assert.IsNotEmpty(a.Tactic);
-            Assert.IsNotEmpty(a.Shout);
+            Assert.IsNull(a.Shout, "chưa có LLM: bé không hô câu mẫu");
             // bạn luôn đỡ khi đối thủ vung đòn: bé học theo
             for (int i = 0; i < 30; i++) fiery.Combat.Counts[(int)CombatSituation.FoeWindup * CombatMemory.Actions + (int)CombatAction.Guard] += 1f;
             Assert.Greater(BrainRules.LocalPlan(fiery, foe).Guard, a.Guard + 0.15f);
