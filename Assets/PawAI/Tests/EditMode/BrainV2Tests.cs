@@ -267,7 +267,7 @@ namespace PawAI.Tests
             Assert.AreEqual(1, _expects.Count);
             Assert.AreEqual(OwnerAct.Feed, _expects[0].Act);
             Assert.AreEqual("Sắp tới giờ ăn rồi nè", _expects[0].Line);
-            Assert.AreEqual("Sắp tới giờ ăn rồi nè", _brain.TakeLine(), "bé tự nói, không ai chạm");
+            Assert.AreEqual("Sắp tới giờ ăn rồi nè", _brain.TakeLine()?.Text, "bé tự nói, không ai chạm");
             Assert.AreEqual(OwnerAct.Feed, _brain.Expecting);
 
             At(4, 8, 45);
@@ -290,8 +290,10 @@ namespace PawAI.Tests
             At(4, 8, 35);
             _brain.Update();
             Assert.AreEqual(1, _expects.Count);
-            Assert.IsNull(_expects[0].Line, "không có câu LLM thì không có chữ (View cho bé kêu)");
-            Assert.IsNull(_brain.TakeLine());
+            Assert.IsNull(_expects[0].Line, "không có câu LLM thì không có chữ");
+            PetLine ask = _brain.TakeLine().Value;
+            Assert.IsFalse(ask.Spoken, "bé chỉ kêu");
+            Assert.AreEqual(VoiceMood.Ask, ask.Mood, "kêu \"meo?\" đòi");
         }
 
         [Test]
@@ -390,7 +392,7 @@ namespace PawAI.Tests
             Assert.IsNotNull(c);
             Assert.AreEqual(PetDrive.WaitFood, c.Drive);
             Assert.IsTrue(c.LookAtPlayer);
-            Assert.IsNull(c.Line, "lời nhắc do bộ não LLM nói, lớp phản ứng không chêm câu mẫu");
+            Assert.IsNull(c.Voice, "lời nhắc do bộ não nói, lớp phản ứng không kêu chồng");
             GardenZone hut = _f.Layout.Get(ZoneType.FoodHut);
             Assert.Less(Vector2.Distance(c.Target.Value, hut.UsePoint), 1f);
         }

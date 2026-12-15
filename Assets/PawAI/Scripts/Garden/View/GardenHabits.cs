@@ -177,8 +177,7 @@ namespace PawAI.Garden.View
             }
             else
             {
-                Species sp = SpeciesCatalog.Of(_pets.Current.Dna).Id;
-                plan = new HabitPlan { Kind = kind, Seconds = HabitService.SecondsOf(kind), Line = HabitService.LineOf(kind, sp) };
+                plan = new HabitPlan { Kind = kind, Seconds = HabitService.SecondsOf(kind), Voice = HabitService.VoiceOf(kind) };
             }
             return pc.BeginHabit(plan);
         }
@@ -222,10 +221,8 @@ namespace PawAI.Garden.View
             else pc.Avatar.PlayHop();
         }
 
-        private void Say(string text, float seconds = 2.8f)
-        {
-            if (!string.IsNullOrEmpty(text)) _talk?.Invoke()?.Say(text, seconds);
-        }
+        /// <summary>Bé kêu (chỉ tiếng kêu + dấu nhỏ trên đầu: tập tính không có câu viết sẵn).</summary>
+        private void Voice(VoiceMood mood) => _talk?.Invoke()?.Voice(PetLine.Sound(mood));
 
         private void Phase(int p)
         {
@@ -242,7 +239,7 @@ namespace PawAI.Garden.View
             _swept = 0f;
             Phase(0);
             Vector3 pos = pc.transform.position;
-            Say(plan.Line);
+            Voice(plan.Voice);
             switch (plan.Kind)
             {
                 case HabitKind.ChaseButterfly:
@@ -400,7 +397,7 @@ namespace PawAI.Garden.View
                     {
                         bool caught = Random.value < 0.35f;
                         _count = caught ? 100 : -100;
-                        Say(caught ? "Bắt được rồi nè! Bướm đậu lên đầu mình" : "Hụt mất tiêu... mai bắt tiếp!");
+                        Voice(caught ? VoiceMood.Happy : VoiceMood.Grumble);
                         if (caught) pc.Cheer(2);
                     }
                     if (_count == 100) _fly.Pos = Vector3.Lerp(_fly.Pos, pc.Avatar.HeadTop + Vector3.up * 0.05f, 1f - Mathf.Exp(-dt * 6f));
@@ -441,7 +438,7 @@ namespace PawAI.Garden.View
                         _leaf.Life = 1.6f;
                         _g.Burst(_leaf.Pos + Vector3.up * 0.1f, new Color(1.6f, 1.3f, 0.6f), 10, 2.2f, 0.06f, 0.4f, null, 2f, 3f);
                         Sfx.PlayVaried(SoundId.Pounce, 0.45f);
-                        Say("Bắt được rồi! Mình là chúa sơn lâm mà");
+                        Voice(VoiceMood.Happy);
                     }
                     if (_phaseT > 1.4f)
                     {
@@ -482,7 +479,7 @@ namespace PawAI.Garden.View
             }
             if (_phaseT > 3.8f)
             {
-                Say("Vuốt sắc lẹm rồi!");
+                Voice(VoiceMood.Content);
                 Done(pc);
             }
         }
@@ -512,7 +509,7 @@ namespace PawAI.Garden.View
                     pc.HabitHold();
                     if (_phaseT > 1.6f)
                     {
-                        Say("Vui quá! Gió mát ghê");
+                        Voice(VoiceMood.Happy);
                         Done(pc);
                     }
                     break;
@@ -544,7 +541,7 @@ namespace PawAI.Garden.View
                     if (_phaseT > 1.2f && _count == 0)
                     {
                         _count = 1;
-                        Say("Líu lo~ líu lo~");
+                        Voice(VoiceMood.Happy);
                     }
                     if (_phaseT > _plan.Seconds - 3f) Phase(2);
                     break;
@@ -609,7 +606,7 @@ namespace PawAI.Garden.View
                     pc.HabitHold();
                     if (_phaseT > 2.6f || sa != null && sa.Airborne < 0.05f && _phaseT > 0.8f)
                     {
-                        Say("Trên cao nhìn vườn mình đẹp ghê!");
+                        Voice(VoiceMood.Content);
                         Done(pc);
                     }
                     break;
@@ -662,7 +659,7 @@ namespace PawAI.Garden.View
                 }
                 Phase(1);
                 Idle(pc, IdleAct.Sit, 2f);
-                Sfx.PlayVaried(SoundId.Happy, 0.4f, 0.1f);
+                PetVoicePlayer.Play(VoiceMood.Happy, 0.4f, 0.1f);
                 return;
             }
             pc.HabitHold();
@@ -690,7 +687,7 @@ namespace PawAI.Garden.View
                 });
             if (_phaseT > 3.8f)
             {
-                Say("Sướng ghê!");
+                Voice(VoiceMood.Content);
                 Done(pc);
             }
         }
@@ -716,7 +713,7 @@ namespace PawAI.Garden.View
                     if (_phaseT > 0.6f)
                     {
                         Phase(2);
-                        Sfx.PlayVaried(SoundId.Happy, 0.3f, 0.1f);
+                        PetVoicePlayer.Play(VoiceMood.Happy, 0.3f, 0.1f);
                     }
                     break;
                 }
@@ -740,7 +737,7 @@ namespace PawAI.Garden.View
                     pc.HabitHold();
                     if (_phaseT > 1.6f)
                     {
-                        Say("Hì, dễ chịu ghê!");
+                        Voice(VoiceMood.Content);
                         Done(pc);
                     }
                     break;
@@ -820,7 +817,7 @@ namespace PawAI.Garden.View
                     }
                     if (_phaseT > 1.9f)
                     {
-                        Say("Chóng mặt quá... hì hì");
+                        Voice(VoiceMood.Surprise);
                         Done(pc);
                     }
                     break;
@@ -875,7 +872,7 @@ namespace PawAI.Garden.View
                         {
                             Phase(3);
                             Idle(pc, IdleAct.Sit, 2f);
-                            Say("Hì, lá chạy đâu cho thoát!");
+                            Voice(VoiceMood.Happy);
                         }
                         else Phase(0);
                     }
@@ -928,7 +925,7 @@ namespace PawAI.Garden.View
                     {
                         _count = 1;
                         pc.Cheer(2);
-                        Say(p.Stuns && p.StunAs == StunLook.Petrify ? "Hóa đá luôn! Thấy mình giỏi không?" : "Thấy mình giỏi không?");
+                        Voice(VoiceMood.Happy);
                         if (_pets != null && _time != null) MemoryLog.Record(_pets, _bus, _time.UtcNow, MemoryKind.FirstSkillShow, 0, p.SkillName, true);
                     }
                     if (_phaseT > 2.6f) Done(pc);

@@ -7,6 +7,7 @@ using PawAI.Garden.View;
 using PawAI.Pet;
 using UnityEngine;
 using UnityEngine.Rendering;
+using PawAI.Pet.View;
 
 namespace PawAI.Battle.View
 {
@@ -428,7 +429,7 @@ namespace PawAI.Battle.View
                     _hud.Big("Chào " + sim.Def.Friend + "!", 1.6f);
                     _hud.Hint(sim.Def.Friend + " đi dạo cùng bé một đoạn", 2.5f);
                     Popup(at + Vector3.up * 0.5f, "♥ +" + sim.Config.FriendCoins + " Coin", new Color(1f, 0.6f, 0.7f));
-                    Sfx.PlayVaried(SoundId.Giggle, 0.5f);
+                    PetVoicePlayer.Play(VoiceMood.Hello, 0.5f);
                     _glow.Burst(at + Vector3.up * 0.4f, GlowFx.Hdr(new Color(1f, 0.55f, 0.7f), 1.3f), 14, 1.6f, 0.14f, 0.7f);
                     break;
                 case WalkEventKind.FriendLeft:
@@ -437,7 +438,7 @@ namespace PawAI.Battle.View
                 case WalkEventKind.Butterfly:
                     v?.Leave(true);
                     Cheer(1);
-                    Sfx.PlayVaried(SoundId.Happy, 0.35f, 0.1f);
+                    PetVoicePlayer.Play(VoiceMood.Happy, 0.35f, 0.1f);
                     _glow.Burst(at + Vector3.up * 0.4f, GlowFx.Hdr(new Color(0.8f, 0.9f, 1f), 1.2f), 8, 1.2f, 0.1f, 0.6f);
                     break;
                 case WalkEventKind.Landmark:

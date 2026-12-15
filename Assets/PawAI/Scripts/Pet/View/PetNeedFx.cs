@@ -151,7 +151,7 @@ namespace PawAI.Pet.View
                 Bit b = Spawn(null, default, h + new Vector3(0.12f + i * 0.1f, 0.05f, 0f), new Vector3(0.1f, 0.4f, 0f), 1f, 2f, face: true, delay: i * 0.35f);
                 if (b != null) BuildNote(b.T, i == 0 ? Prim.Hex("#7C6CF2") : Prim.Hex("#F27CA8"));
             }
-            Sfx.PlayVaried(SoundId.Happy, 0.22f, 0.12f);
+            PetVoicePlayer.Play(VoiceMood.Happy, 0.22f, 0.12f);
         }
 
         /// <summary>Buồn nặng: nước mắt rơi lã chã · dơ: vệt mùi hôi · dơ nặng: dấu chân bùn.</summary>

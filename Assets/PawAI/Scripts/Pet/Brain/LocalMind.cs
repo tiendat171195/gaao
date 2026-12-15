@@ -115,7 +115,7 @@ namespace PawAI.Pet
     /// <summary>
     /// Lời nhắc tiếng Việt + ngữ pháp GBNF cho LLM nhỏ trên máy, và cách đọc câu trả lời (C# thuần, test được).
     /// Model nhỏ (dưới 1 tỉ tham số) làm tốt việc ngắn, rõ khuôn: mỗi lần chỉ nhờ 1 việc nhỏ, ép khuôn bằng ngữ pháp,
-    /// rồi lọc kỹ (bỏ câu tiếng Anh, câu lộ "AI", câu quá dài) — câu nào hỏng thì bé dùng câu mẫu.
+    /// rồi lọc kỹ (bỏ câu tiếng Anh, câu lộ "AI", câu quá dài) — câu nào hỏng thì bỏ, lúc đó bé chỉ kêu.
     /// </summary>
     public static class MindPrompts
     {
@@ -133,6 +133,7 @@ namespace PawAI.Pet
             "khi bạn vừa nấu món ăn", "khi tặng quà cho bạn", "khi vừa làm trò", "khi vừa thắng trận", "khi vừa thua trận",
             "khi sắp tới giờ bạn hay cho ăn (bé tự nhắc)", "khi sắp tới giờ bạn hay tắm cho (bé tự nhắc)",
             "khi sắp tới giờ bạn hay chơi cùng (bé tự nhắc)", "khi sắp tới giờ bạn hay cho đi ngủ (bé tự nhắc)",
+            "khi bạn quay lại sau mấy ngày đi vắng",
         };
 
         private static readonly string[] BondNames = { "Mới quen", "Quen thuộc", "Thân thiết", "Gắn bó", "Thương lắm", "Tri kỷ" };

@@ -86,10 +86,10 @@ namespace PawAI.Garden.View
             {
                 case PetEmote.Rumble: _needFx.Rumble(); break;
                 case PetEmote.Sigh: _needFx.Sigh(); break;
-                case PetEmote.SadSit: Sfx.PlayVaried(SoundId.Cry, 0.18f, 0.04f); break;   // rên khe khẽ
+                case PetEmote.SadSit: PetVoicePlayer.Play(VoiceMood.Sad, 0.18f, 0.04f); break;   // rên khe khẽ
                 case PetEmote.Scratch: _needFx.Scratch(Prim.Hex("#F3E6D0")); break;
                 case PetEmote.ShakeOff: _needFx.ShakeDust(); break;
-                case PetEmote.NodOff: Sfx.PlayVaried(SoundId.Yawn, 0.22f, 0.05f); break;
+                case PetEmote.NodOff: PetVoicePlayer.Play(VoiceMood.Sleepy, 0.22f, 0.05f); break;
                 case PetEmote.Flop: _needFx.Dust(4); Sfx.PlayVaried(SoundId.Sigh, 0.35f, 0.05f); break;
                 case PetEmote.LickLips: Sfx.PlayVaried(SoundId.Gulp, 0.25f, 0.08f); break;
             }
@@ -117,7 +117,7 @@ namespace PawAI.Garden.View
                 {
                     PlayNeedEmote(PetEmote.Content);   // no rồi: ngồi xuống, híp mắt, vẫy đuôi
                     _fx.Hearts(_mealWasHungry ? 3 : 1);
-                    Sfx.PlayVaried(SoundId.Happy, 0.35f, 0.1f);
+                    PetVoicePlayer.Play(VoiceMood.Content, 0.35f, 0.1f);
                 }
                 _mealWasHungry = false;
             }
@@ -158,7 +158,7 @@ namespace PawAI.Garden.View
             if (hungry)
             {
                 _avatar.PlayEmote(PetEmote.LickLips);
-                Sfx.PlayVaried(SoundId.Happy, 0.35f, 0.1f);
+                PetVoicePlayer.Play(VoiceMood.Happy, 0.35f, 0.1f);
             }
         }
 

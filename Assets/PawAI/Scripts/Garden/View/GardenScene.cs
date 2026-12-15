@@ -583,7 +583,7 @@ namespace PawAI.Garden.View
                                       _s.Get<PetExpressionService>(), _s.Get<EvolutionService>(), _layout, _s.Get<GardenConfig>(),
                                       _s.Get<EventBus>(), transform);
             Pet.SetAccessory(_pets.Cosmetics?.Equipped ?? AccessoryKind.None);   // phụ kiện là của người chơi: thú mới vẫn đeo
-            Pet.SetBathFx(_scenery, text => _life?.Talk?.Say(text, 2.6f));   // tắm hồ (Phase 21.5): gợn sóng + câu nói lúc tắm
+            Pet.SetBathFx(_scenery, line => _life?.Talk?.Voice(line));   // tắm hồ (Phase 21.5): gợn sóng + bé kêu lúc tắm
             if (_s.TryGet(out WeatherService weather))   // mưa ướt lông (dưới tán cây / trong nhà ngủ thì không), nắng gắt khô nhanh
             {
                 GardenZone bed = _layout.Get(ZoneType.Bed);

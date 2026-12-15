@@ -2,6 +2,7 @@ using System.Text;
 using PawAI.Core;
 using PawAI.Core.Unity;
 using PawAI.Pet;
+using PawAI.Pet.View;
 using UnityEngine;
 
 namespace PawAI.Garden.View
@@ -27,7 +28,7 @@ namespace PawAI.Garden.View
         private Transform _say, _sayPlate, _sayCapL, _sayCapR, _sayTail, _wish, _icon;
         private TextMesh _sayText;
         private float _sayT = -1f, _sayFor, _wishScale, _wishPop = -1f, _expiringFor;
-        private bool _wishGone, _wishDone;
+        private bool _wishGone, _wishDone, _emoting;
 
         /// <summary>Đang có câu nói trên đầu bé không.</summary>
         public bool Speaking => _sayT >= 0f;
@@ -54,10 +55,32 @@ namespace PawAI.Garden.View
 
         // ------------------------------------------------------------------ câu nói
 
+        /// <summary>
+        /// Phase 27 mốc 4: bé "nói" 1 lần. Có câu của bộ não LLM thì hiện câu + kêu khẽ; không có thì chỉ kêu đúng loài +
+        /// 1 dấu nhỏ trên đầu (♪ ♥ ? …). Bé không có câu nào viết sẵn trong code.
+        /// </summary>
+        public void Voice(PetLine line, float seconds = 3.2f)
+        {
+            if (_pet == null) return;
+            PetVoicePlayer.Play(line.Mood, line.Spoken ? 0.3f : 0.5f);
+            if (line.Spoken) Say(line.Text, seconds);
+            else if (!line.Quiet) Emote(PetVoices.Glyph(line.Mood));
+        }
+
+        /// <summary>Dấu nhỏ trên đầu (bé chỉ kêu): hiện ngắn hơn câu nói.</summary>
+        public void Emote(string glyph)
+        {
+            if (string.IsNullOrEmpty(glyph) || _pet == null || (Speaking && !_emoting)) return;   // đang nói câu thật thì thôi
+            Say(glyph, 0f);
+            _sayFor = 1.4f;
+            _emoting = true;
+        }
+
         /// <summary>Bé nói 1 câu (null / rỗng = thôi). Câu mới thay câu đang nói.</summary>
         public void Say(string text, float seconds = 3.2f)
         {
             if (string.IsNullOrEmpty(text) || _pet == null) return;
+            _emoting = false;
             _sayText.text = Wrap(text, WrapChars, out int lines, out int longest);
             float h = lines * TextHeight * 1.32f + 0.1f;
             float w = Mathf.Max(h + 0.12f, longest * TextHeight * 0.55f + 0.2f);   // chữ đậm rộng khoảng 0,55 cỡ chữ

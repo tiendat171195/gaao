@@ -178,16 +178,14 @@ namespace PawAI.Garden
         public static float WadeSpeed(BathStyle style) =>
             style == BathStyle.Dip ? 0.5f : style == BathStyle.Splash ? 0.55f : style == BathStyle.Soak ? 0.7f : 0.9f;
 
-        /// <summary>Câu bé nói lúc tắm.</summary>
-        public static string Line(BathStyle style)
+        /// <summary>Bé kêu gì lúc tắm (sợ nước thì cằn nhằn, mê nước thì vui).</summary>
+        public static VoiceMood Mood(BathStyle style)
         {
             switch (style)
             {
-                case BathStyle.Dip: return "Ư... nước lạnh quá, chỉ nhúng chân thôi!";
-                case BathStyle.Splash: return "Tắm mát quá! Rũ lông nè~";
-                case BathStyle.Swim: return "Xem bé bơi giỏi chưa!";
-                case BathStyle.Soak: return "Ngâm mình sướng ghê~";
-                default: return "Té nước nè! Té nước nè!";
+                case BathStyle.Dip: return VoiceMood.Grumble;
+                case BathStyle.Soak: return VoiceMood.Content;
+                default: return VoiceMood.Happy;
             }
         }
 

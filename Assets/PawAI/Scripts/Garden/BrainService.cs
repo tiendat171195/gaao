@@ -18,8 +18,8 @@ namespace PawAI.Garden
         public float ThoughtsHours = 6f;
         public int MinThoughts = 6;
 
-        /// <summary>Số câu mỗi lần nghĩ, theo thứ tự MindCue (rảnh, được chạm, ăn, tắm, chơi, chào, hiểu ý, mưa, tối, sáng, nấu, quà, trò, thắng, thua).</summary>
-        public int[] CuePlan = { 6, 4, 3, 2, 3, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 1, 1, 1 };
+        /// <summary>Số câu mỗi lần nghĩ, theo thứ tự MindCue (rảnh, được chạm, ăn, tắm, chơi, chào, hiểu ý, mưa, tối, sáng, nấu, quà, trò, thắng, thua, 4 lúc tự nhắc, bạn về sau mấy ngày vắng).</summary>
+        public int[] CuePlan = { 6, 4, 3, 2, 3, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 1, 1, 1, 1 };
 
         /// <summary>Phase 27: chủ đến đúng giờ bé chờ thì tin thêm / bé chờ hụt thì bớt tin / chăm bất kỳ việc gì thì tin thêm chút.</summary>
         public float TrustOnTime = 0.04f, TrustMissed = -0.05f, TrustCare = 0.006f;
@@ -95,7 +95,7 @@ namespace PawAI.Garden
     ///    (hay chơi thì ham chơi hơn, hay đi dạo thì tò mò hơn, thắng trận thì hiếu thắng hơn, vắng lâu thì bé bám bạn hơn...);
     ///  * đã tải LLM nhỏ về máy (hòm thư ▸ Bộ não AI): sang ngày bé "ngẫm lại" (viết lại trang nhật ký bằng lời của mình,
     ///    tự giới thiệu lại, nhớ thêm vài điều), nghĩ sẵn câu nói cho từng lúc, nghĩ chiến thuật trong lúc bé tự đánh;
-    ///  * chưa có model: bé vẫn học thói quen + đổi tính nết, nói câu mẫu, chiến thuật luật tính (<see cref="BrainRules.LocalPlan"/>).
+    ///  * chưa có model: bé vẫn học thói quen + đổi tính nết, chỉ kêu (không nói chữ), chiến thuật luật tính (<see cref="BrainRules.LocalPlan"/>).
     /// Giới hạn số lần nhờ LLM mỗi ngày (đỡ tốn pin). App gọi <see cref="Update"/> mỗi giây khi đang ở vườn.
     /// </summary>
     public sealed class BrainService : IPlanSource, IDisposable
@@ -117,7 +117,7 @@ namespace PawAI.Garden
         private MindFoe _planFoe;
         private MindKind _sentKind;
         private List<IntentOption> _intentOptions;
-        private readonly List<KeyValuePair<string, DateTime>> _lines = new List<KeyValuePair<string, DateTime>>();
+        private readonly List<KeyValuePair<PetLine, DateTime>> _lines = new List<KeyValuePair<PetLine, DateTime>>();
         private int _cuddles;
         private DateTime _ownerTickUtc;
         private string _envKey;
@@ -285,9 +285,9 @@ namespace PawAI.Garden
                 OwnerRules.Today(b.Days, Today).Neglect += daysAway;
             }
             CheckMisses(b);
-            string name = _pets.Current?.Name ?? "Bé";
-            if (away >= _cfg.MissYouHours) Say("Bạn về rồi! " + name + " nhớ bạn lắm luôn!", _cfg.VisitLineMinutes);
-            else if (usual && away >= 1.0) Say("Đúng giờ bạn hay ghé! " + name + " ngóng bạn từ nãy đó", _cfg.VisitLineMinutes);
+            // chào bạn: câu bộ não LLM viết sẵn (vắng lâu thì câu "nhớ bạn", đúng giờ quen thì câu chào); không có câu thì bé kêu rung chào
+            if (away >= _cfg.MissYouHours) Say(Line(MindCue.Missed, VoiceMood.Hello), _cfg.VisitLineMinutes);
+            else if (usual && away >= 1.0) Say(Line(MindCue.Greeted, VoiceMood.Hello), _cfg.VisitLineMinutes);
             if (away >= _cfg.MissYouHours)
             {
                 string day = Today;
@@ -305,20 +305,27 @@ namespace PawAI.Garden
         /// báo điều mong nhất hôm nay, mừng khi được chiều. Câu quá hạn (bé ngủ / bạn mở thẻ khác quá lâu) thì bỏ, không nói muộn.
         /// null = không có câu nào.
         /// </summary>
-        public string TakeLine()
+        public PetLine? TakeLine()
         {
             DateTime now = _time.UtcNow;
             while (_lines.Count > 0)
             {
-                KeyValuePair<string, DateTime> e = _lines[0];
+                KeyValuePair<PetLine, DateTime> e = _lines[0];
                 _lines.RemoveAt(0);
                 if (now <= e.Value) return e.Key;
             }
             return null;
         }
 
-        /// <summary>Lớp phản ứng (InstinctService) cho bé nói 1 câu ngắn (bong bóng, chờ tối đa VoiceLineMinutes).</summary>
-        public void Voice(string text) => Say(BrainRules.Clean(text, BrainRules.MaxThoughtChars), _cfg.VoiceLineMinutes);
+        /// <summary>
+        /// Lớp phản ứng (InstinctService) cho bé "nói" 1 lần (chờ tối đa VoiceLineMinutes): câu (của LLM) được lọc lại, không có câu
+        /// thì bé chỉ kêu.
+        /// </summary>
+        public void Voice(PetLine line) =>
+            Say(line.Spoken ? PetLine.Words(BrainRules.Clean(line.Text, BrainRules.MaxThoughtChars), line.Mood) : line, _cfg.VoiceLineMinutes);
+
+        /// <summary>Câu bộ não LLM nghĩ sẵn cho lúc `cue` (dùng rồi bỏ), hết câu thì bé chỉ kêu theo `mood`.</summary>
+        public PetLine Line(MindCue? cue, VoiceMood mood) => PetLine.Words(cue.HasValue ? TakeThought(cue.Value) : null, mood);
 
         /// <summary>
         /// Phase 22 (G40): lớp phản ứng hỏi "tới lúc nhờ LLM chọn tâm trạng chưa" (null = chưa) + nhận kết quả
@@ -327,11 +334,10 @@ namespace PawAI.Garden
         public Func<PonderAsk> PonderSource { get; set; }
         public Action<int, string> PonderDone { get; set; }
 
-        private void Say(string text, float minutes)
+        private void Say(PetLine line, float minutes)
         {
-            if (string.IsNullOrEmpty(text)) return;
             if (_lines.Count >= 4) _lines.RemoveAt(0);
-            _lines.Add(new KeyValuePair<string, DateTime>(text, _time.UtcNow.AddMinutes(minutes)));
+            _lines.Add(new KeyValuePair<PetLine, DateTime>(line, _time.UtcNow.AddMinutes(minutes)));
         }
 
         /// <summary>Giờ bạn hay ghé vườn (-1 = bé chưa nhận ra).</summary>
@@ -471,7 +477,7 @@ namespace PawAI.Garden
             if (want.HasValue && OwnerRules.TakeReminder(b.Owner, want.Value, day))
             {
                 string line = TakeThought(RemindCue(want.Value));
-                if (line != null) Say(line, _cfg.VoiceLineMinutes);
+                Say(PetLine.Words(line, VoiceMood.Ask), _cfg.VoiceLineMinutes);   // không có câu LLM thì bé kêu "meo?" đòi
                 _bus.Publish(new PetExpects(want.Value, line));
             }
             string env = day + "#" + local.Hour;
@@ -599,7 +605,7 @@ namespace PawAI.Garden
         }
 
         /// <summary>
-        /// Lấy 1 câu nghĩ sẵn cho lúc `cue` (dùng rồi bỏ đi, không lặp). null = hết câu cho lúc đó (ChatterService dùng câu mẫu).
+        /// Lấy 1 câu nghĩ sẵn cho lúc `cue` (dùng rồi bỏ đi, không lặp). null = hết câu cho lúc đó (bé chỉ kêu).
         /// </summary>
         public string TakeThought(MindCue cue)
         {
@@ -912,8 +918,8 @@ namespace PawAI.Garden
             b.Intent = it;
             _intentOptions = null;
             _cuddles = 0;
-            Say(DayIntents.Opening(o.Label), _cfg.IntentLineMinutes);
-            Say(it.Reason, _cfg.IntentLineMinutes);
+            // bộ não LLM chọn thì bé nói vì sao (câu LLM); luật chọn thì im: đám mây mong muốn đầu ngày nghiêng theo điều này
+            if (fromMind && !string.IsNullOrWhiteSpace(reason)) Say(PetLine.Words(reason, VoiceMood.Ask), _cfg.IntentLineMinutes);
             _pets.Save();
             _log?.Info("[PawAI] Hôm nay bé muốn " + o.Label + (fromMind ? " (bộ não AI chọn)" : ""));
             _bus.Publish(new BrainUpdated(MindKind.Intent));
@@ -951,7 +957,7 @@ namespace PawAI.Garden
             BrainRules.Remember(b, DayIntents.Memory(it.Label), day, 1);
             BrainRules.Nudge(b, TraitKind.Clingy, _cfg.IntentClingy, day);
             if (_pets.HasPet && _cfg.IntentMood > 0f) _pets.Care(NeedType.Mood, _cfg.IntentMood);
-            Say(DayIntents.DoneLine, _cfg.VisitLineMinutes);
+            Say(Line(MindCue.WishDone, VoiceMood.Happy), _cfg.VisitLineMinutes);
             _pets.Save();
             _log?.Info("[PawAI] Bạn chiều bé đúng điều bé mong nhất hôm nay: " + it.Label);
             _bus.Publish(new BrainUpdated(MindKind.Intent));

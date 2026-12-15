@@ -266,7 +266,7 @@ namespace PawAI.App
                 if (today != null && today.Kind == (int)WishKind.Toy && today.Value == (int)ToyKind.Ball) return true;
                 return bond.FavoriteToy == ToyKind.Ball;   // 13/12: bé khoái bóng nhất thì rảnh là tự chơi, không đợi bạn ném
             };
-            chatter.BrainLine = cue =>   // câu bé tự nghĩ (LLM nghĩ sẵn); hết câu thì ChatterService dùng câu mẫu
+            chatter.BrainLine = cue =>   // câu bé tự nghĩ (LLM nghĩ sẵn); hết câu thì bé chỉ kêu
             {
                 MindCue? m = BrainService.CueOf(cue, weather.Now.Raining, time.UtcNow.ToLocalTime().Hour);
                 return m.HasValue ? _brain.TakeThought(m.Value) : null;
@@ -277,6 +277,7 @@ namespace PawAI.App
             _instinct = new InstinctService(_pets, time, bus, layout, new SeededRandom(rng.NextUInt()))
             {
                 Speak = _brain.Voice,
+                Thought = _brain.TakeThought,
                 Raining = () => weather.Now.Raining,
                 RainAmount = () => weather.Now.Rain01,
                 SunHeat = () => weather.SunHeatNow,   // nắng gắt: bé tìm râm / nằm phơi / chạy chơi tùy bộ não

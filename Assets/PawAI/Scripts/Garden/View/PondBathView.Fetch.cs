@@ -120,7 +120,7 @@ namespace PawAI.Garden.View
                         _fBall.CarryWith(() => avatar.MouthPosition);
                         Ring(_fBall.transform.position, 0.05f, 0.4f, 0.7f);
                         Spray(Surface(_fBall.transform.position), 6, 1f, 0.5f, 0.03f, 0.5f);
-                        Sfx.PlayVaried(SoundId.Happy, 0.35f, 0.1f);
+                        PetVoicePlayer.Play(VoiceMood.Happy, 0.35f, 0.1f);
                     }
                     if (_fStageT >= 0.5f) SetFetch(FetchStage.Back);
                     break;

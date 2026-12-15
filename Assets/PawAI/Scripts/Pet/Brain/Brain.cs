@@ -154,7 +154,7 @@ namespace PawAI.Pet
         /// <summary>"đi dạo", "ăn dâu tây"... (câu "Hôm nay mình muốn ...!").</summary>
         public string Label;
 
-        /// <summary>Bé nói vì sao (bộ não AI viết, hoặc câu mẫu).</summary>
+        /// <summary>Vì sao bé mong điều này (bộ não AI viết, hoặc luật ghi cho bảng DEV; bé chỉ nói câu của bộ não AI).</summary>
         public string Reason;
 
         /// <summary>Bộ não AI chọn (false = luật chọn).</summary>
@@ -731,7 +731,7 @@ namespace PawAI.Pet
         /// </summary>
         /// <summary>
         /// Câu bé nói trong bong bóng phải ngắn và giống lời thú cưng: bỏ câu dài quá MaxThoughtWords chữ,
-        /// câu kể chuyện / hội thoại (có dấu hai chấm, ngoặc kép, "...") và câu xưng "tôi". Hỏng → null (dùng câu mẫu).
+        /// câu kể chuyện / hội thoại (có dấu hai chấm, ngoặc kép, "...") và câu xưng "tôi". Hỏng → null (bé chỉ kêu).
         /// </summary>
         public static string CleanThought(string text)
         {

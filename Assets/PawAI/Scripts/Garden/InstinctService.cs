@@ -72,7 +72,12 @@ namespace PawAI.Garden
         public float Linger;
         public bool LookAtPlayer;
         public IdleAct? Pose;
-        public string Line;
+
+        /// <summary>Bé kêu lúc bắt đầu việc này (null = im). Phase 27 mốc 4: bé không còn câu viết sẵn trong code.</summary>
+        public VoiceMood? Voice;
+
+        /// <summary>Có câu bộ não LLM nghĩ sẵn cho lúc này thì nói kèm (null = chỉ kêu).</summary>
+        public MindCue? Cue;
 
         /// <summary>Đứng lâu thì làm lần lượt các dáng này (chơi mưa: lăn, cào vũng nước, ngước nhìn trời...). null = chỉ Pose.</summary>
         public IdleAct[] Poses;
@@ -157,8 +162,11 @@ namespace PawAI.Garden
 
         public InstinctConfig Config => _cfg;
 
-        /// <summary>Bé nói 1 câu (bong bóng): App nối vào BrainService.Voice. null = không nói.</summary>
-        public Action<string> Speak { get; set; }
+        /// <summary>Bé "nói" 1 lần (câu LLM hoặc chỉ kêu): App nối vào BrainService.Voice. null = im.</summary>
+        public Action<PetLine> Speak { get; set; }
+
+        /// <summary>Câu bộ não LLM nghĩ sẵn cho 1 lúc (App nối BrainService.TakeThought). null / hết câu = bé chỉ kêu.</summary>
+        public Func<MindCue, string> Thought { get; set; }
 
         /// <summary>Đang mưa không (App nối WeatherService.Now.Raining).</summary>
         public Func<bool> Raining { get; set; }
@@ -381,8 +389,8 @@ namespace PawAI.Garden
             if (name != null && taste > 0.45f) Jot("Được ăn " + name.ToLowerInvariant() + ", ngon ơi là ngon");
             else if (name != null && taste < -0.15f) Jot("Phải ăn " + name.ToLowerInvariant() + ", không hợp khẩu vị mình lắm");
             if (name == null || seen < 2) return;   // ăn vài lần mới biết mình mê hay chê
-            if (was > 0.4f) Say(name + " ngon nhất luôn! Bạn nhớ món mình thích hả?");
-            else if (was < -0.15f) Say("Lại " + name.ToLowerInvariant() + " à... mình không mê món này lắm");
+            if (was > 0.4f) Voice(null, VoiceMood.Happy);   // món mình mê: kêu vui
+            else if (was < -0.15f) Voice(null, VoiceMood.Grumble);   // lại món mình chê: cằn nhằn
         }
 
         /// <summary>Ghi 1 điều vừa xảy ra + bé học cảm giác với `key` (null = chỉ nhớ tạm).</summary>
@@ -444,14 +452,13 @@ namespace PawAI.Garden
                 if (cue == HabitCue.PlayerHere && c.Drive != PetDrive.GreetPlayer) continue;
                 Practice(r, cue, c.Drive, now, 0.4f);
             }
-            if (c.Line != null) Say(c.Line);
+            if (c.Voice.HasValue) Voice(c.Cue, c.Voice.Value);
             return c;
         }
 
         private InstinctChoice Reflex(RecallData r, PetData p, Vector2 petPos, DateTime now)
         {
             Quirks q = r.Quirks;
-            string name = p.Name ?? "Bé";
             // 1) vuốt quá tay / vừa bị đánh thức mà khó chịu: bỏ ra chỗ khác ngồi liếm lông
             DateTime? woke = RecallRules.Last(r, Stimulus.WokenByPlayer);
             bool grumpyWake = woke.HasValue && (now - woke.Value).TotalSeconds < 90 && Ready(PetDrive.Sulk, _cfg.SulkCooldown, now);
@@ -462,7 +469,7 @@ namespace PawAI.Garden
                 _strokes = 0;
                 if (overPetted) Jot("Bạn vuốt hơi nhiều, mình phải lánh đi một chút");
                 return Away(petPos, PetDrive.Sulk, _cfg.SulkLinger, IdleAct.Groom,
-                            grumpyWake ? "Đang ngủ ngon mà..." : "Thôi đủ rồi mà, để mình yên chút");
+                            VoiceMood.Grumble);   // bị đánh thức / vuốt quá nhiều: gừ cằn nhằn
             }
             // 2) mưa: bộ não chọn trú hay ra chơi (WeatherComfort); chọn trú thì vào trú trước cả việc ra đón bạn
             bool raining = Raining?.Invoke() ?? false;
@@ -503,7 +510,7 @@ namespace PawAI.Garden
                 RecallRules.Perceive(r, Stimulus.Ignored, -0.15f - 0.2f * q.Social, now);
                 if (q.Social > 0.5f) Jot("Bạn bận quá, mình ngồi chờ hoài");
                 if (q.Social + Trait(TraitKind.Clingy) * 0.5f > 0.55f && Ready(PetDrive.WatchPlayer, _cfg.WatchCooldown, now))
-                    return Front(petPos, PetDrive.WatchPlayer, 2.2f, _cfg.WatchLinger, IdleAct.Sit, false, name + " ở đây nè, bạn ơi...");
+                    return Front(petPos, PetDrive.WatchPlayer, 2.2f, _cfg.WatchLinger, IdleAct.Sit, false, VoiceMood.Ask);
             }
             // 5) chơi dưới mưa / nắng gắt: tìm râm, phơi nắng, chạy nhảy ngoài nắng (theo bộ não)
             if (rain == RainPick.PlayInRain && Ready(PetDrive.RainPlay, _cfg.RainPlayCooldown, now) && Chance(_cfg.RainPlayReflexChance))
@@ -573,19 +580,19 @@ namespace PawAI.Garden
             bool underTree = tree != null && (bed == null || q.WaterLove >= 0.3f && dTree + 2.5f < dHouse);
             if (bed == null && tree == null) return null;
             Vector2 to = underTree ? _layout.Clamp(WeatherComfort.UnderTree(tree, petPos), 0.6f) : Near(GardenSpots.BedShelter, 0.2f);   // 13/12: đệm ở ngoài trời, trú dưới mái hiên chòi
-            string line = null;
+            VoiceMood? voice = null;
             if (!_shelterSaid)
             {
                 _shelterSaid = true;
                 Jot(underTree ? "Trời mưa, mình chạy vào gốc cây trú" : "Trời mưa, mình phải chạy vào nhà trú");
-                line = Chance(0.6) ? (underTree ? "Mưa rồi! Mình núp dưới cây" : "Mưa rồi! Mình trốn vào nhà đây") : null;
+                if (Chance(0.6)) voice = VoiceMood.Surprise;
             }
             bool wet = (FurWet?.Invoke() ?? 0f) > 0.3f;
             return new InstinctChoice
             {
                 Drive = PetDrive.Shelter, Target = to, Run = true, Linger = _cfg.RainShelterLinger, Pose = wet ? IdleAct.Groom : IdleAct.Sit,
                 Poses = wet ? new[] { IdleAct.Groom, IdleAct.Sit, IdleAct.Groom } : new[] { IdleAct.Sit, IdleAct.ScanAround, IdleAct.CoilRest },
-                Line = line, Weather = true,
+                Voice = voice, Cue = MindCue.Rain, Weather = true,
             };
         }
 
@@ -597,7 +604,7 @@ namespace PawAI.Garden
             {
                 Drive = PetDrive.RainPlay, Target = to, Run = true, Linger = _cfg.RainPlayLinger, Pose = IdleAct.RollOver,
                 Poses = new[] { IdleAct.RollOver, IdleAct.Dig, IdleAct.ScanAround, IdleAct.TailFlick },
-                Line = Chance(0.25) ? (Chance(0.5) ? "Mưa vui quá đi!" : "Ướt hết rồi mà vẫn vui!") : null, Weather = true,
+                Voice = Chance(0.25) ? VoiceMood.Happy : (VoiceMood?)null, Cue = MindCue.Rain, Weather = true,
             };
         }
 
@@ -635,7 +642,7 @@ namespace PawAI.Garden
                     {
                         Drive = PetDrive.Shade, Target = to, Linger = _cfg.ShadeLinger, Pose = IdleAct.Sunbathe,
                         Poses = new[] { IdleAct.Sunbathe, IdleAct.CoilRest, IdleAct.Groom }, Weather = true,
-                        Line = Chance(0.3) ? "Nắng quá, nằm bóng cây cho mát" : null,
+                        Voice = Chance(0.3) ? VoiceMood.Content : (VoiceMood?)null,
                     };
                 }
                 case SunPick.Sunbathe:
@@ -646,7 +653,7 @@ namespace PawAI.Garden
                     {
                         Drive = PetDrive.Sunbathe, Target = to, Linger = _cfg.SunbatheLinger, Pose = IdleAct.Sunbathe,
                         Poses = new[] { IdleAct.Sunbathe, IdleAct.Stretch, IdleAct.Sunbathe }, Weather = true,
-                        Line = Chance(0.3) ? (wet ? "Ra nắng hong lông cho khô" : "Nắng ấm quá, mình nằm chút nha") : null,
+                        Voice = Chance(0.3) ? VoiceMood.Content : (VoiceMood?)null,
                     };
                 }
                 case SunPick.PlayInSun:
@@ -657,7 +664,7 @@ namespace PawAI.Garden
                     {
                         Drive = PetDrive.SunPlay, Target = to, Run = true, Linger = _cfg.SunPlayLinger, Pose = IdleAct.RollOver,
                         Poses = new[] { IdleAct.RollOver, IdleAct.Stretch, IdleAct.TailFlick }, Weather = true,
-                        Line = Chance(0.2) ? "Nắng đẹp ghê, chơi thôi!" : null,
+                        Voice = Chance(0.2) ? VoiceMood.Happy : (VoiceMood?)null,
                     };
                 }
             }
@@ -696,7 +703,7 @@ namespace PawAI.Garden
                     return new InstinctChoice
                     {
                         Drive = d, Zone = bench ? ZoneType.Bench : ZoneType.Bed,
-                        Line = usual && Chance(0.4) ? (ctx.SinceMealMin >= 0 && ctx.SinceMealMin < 30 ? "No rồi, đi ngủ một giấc thôi" : "Tới giờ ngủ trưa của mình rồi") : null,
+                        Voice = usual && Chance(0.4) ? VoiceMood.Sleepy : (VoiceMood?)null,
                     };
                 case PetDrive.WaitFood:
                 {
@@ -705,7 +712,7 @@ namespace PawAI.Garden
                     return new InstinctChoice
                     {
                         Drive = d, Target = Near(hut.UsePoint, 0.4f), Run = usual, Linger = _cfg.WaitFoodLinger, LookAtPlayer = true, Pose = IdleAct.Sit,
-                        Line = usual ? "Tới giờ ăn rồi nè, bạn ơi!" : Chance(0.4) ? "Bụng mình hơi đói..." : null,
+                        Voice = usual || Chance(0.4) ? VoiceMood.Ask : (VoiceMood?)null,
                     };
                 }
                 case PetDrive.VisitPond:
@@ -715,7 +722,7 @@ namespace PawAI.Garden
                     return new InstinctChoice
                     {
                         Drive = d, Target = Near(pond.UsePoint, 0.6f), Linger = _cfg.PondLinger, Pose = IdleAct.Sniff,
-                        Line = usual && Chance(0.4) ? "Ra hồ ngắm nước chút" : null,
+                        Voice = usual && Chance(0.4) ? VoiceMood.Talk : (VoiceMood?)null,
                     };
                 }
                 case PetDrive.VisitFarm:
@@ -727,19 +734,19 @@ namespace PawAI.Garden
                 case PetDrive.Groom:
                     return new InstinctChoice { Drive = d, Linger = _cfg.GroomLinger, Pose = IdleAct.Groom };
                 case PetDrive.WatchPlayer:
-                    return Front(petPos, d, 2.4f, _cfg.WatchLinger, IdleAct.Sit, false, usual && Chance(0.3) ? "Mình ngồi đây với bạn nha" : null);
+                    return Front(petPos, d, 2.4f, _cfg.WatchLinger, IdleAct.Sit, false, usual && Chance(0.3) ? VoiceMood.Content : (VoiceMood?)null);
                 case PetDrive.Sulk:
                     return Away(petPos, d, _cfg.SulkLinger, IdleAct.Groom, null);
                 case PetDrive.Prowl:   // Bóng tối: lặng lẽ vào góc vườn rình
                     if (Chance(0.5)) Jot(usual ? "Tối nào mình cũng đi rình một vòng" : "Trời tối rồi, mình lặng lẽ đi rình trong vườn");
                     return Away(petPos, d, _cfg.ProwlLinger, Chance(0.5) ? IdleAct.Sniff : IdleAct.ScanAround,
-                                usual && Chance(0.3) ? "Suỵt... mình đang rình" : null);
+                                usual && Chance(0.3) ? VoiceMood.Content : (VoiceMood?)null);
                 case PetDrive.Sunbathe:   // Ánh sáng: nằm phơi nắng
                     if (Chance(0.5)) Jot("Nằm phơi nắng ấm ơi là ấm");
                     return new InstinctChoice
                     {
                         Drive = d, Target = Near(petPos, 1.5f), Linger = _cfg.SunbatheLinger, Pose = IdleAct.Sunbathe,
-                        Line = usual && Chance(0.3) ? "Nắng ấm quá, mình nằm chút nha" : null,
+                        Voice = usual && Chance(0.3) ? VoiceMood.Content : (VoiceMood?)null,
                     };
                 case PetDrive.Spar:   // Lửa: ra sân tập cào cọc, vờn (không tính điểm tập như khi bạn dắt ra tập)
                 {
@@ -756,14 +763,14 @@ namespace PawAI.Garden
                         return new InstinctChoice
                         {
                             Drive = d, Target = _layout.Clamp(trunk + dir * (tree.TrunkRadius + 0.35f), 0.6f), Run = true, Linger = _cfg.SparLinger,
-                            Pose = IdleAct.ClawTree, Line = usual && Chance(0.3) ? "Hây! Mình mài móng chút" : null,
+                            Pose = IdleAct.ClawTree, Voice = usual && Chance(0.3) ? VoiceMood.Happy : (VoiceMood?)null,
                         };
                     }
                     if (Chance(0.5)) Jot("Mình ra sân tập cào cọc cho móng thêm sắc");
                     return new InstinctChoice
                     {
                         Drive = d, Target = Near(train.UsePoint, 0.8f), Run = true, Linger = _cfg.SparLinger, Pose = IdleAct.ClawTree,
-                        Line = usual && Chance(0.3) ? "Hây! Mình tập một chút" : null,
+                        Voice = usual && Chance(0.3) ? VoiceMood.Happy : (VoiceMood?)null,
                     };
                 }
                 case PetDrive.Patrol:   // Thép: đi một vòng các chỗ quen rồi ngồi canh
@@ -776,7 +783,7 @@ namespace PawAI.Garden
                     return new InstinctChoice
                     {
                         Drive = d, Target = Near(z.UsePoint, 1f), Linger = _cfg.PatrolLinger, Pose = Chance(0.5) ? IdleAct.Sit : IdleAct.ScanAround,
-                        Line = usual && Chance(0.3) ? "Mọi thứ ổn cả, mình canh cho" : null,
+                        Voice = usual && Chance(0.3) ? VoiceMood.Talk : (VoiceMood?)null,
                     };
                 }
             }
@@ -861,18 +868,18 @@ namespace PawAI.Garden
             }
         }
 
-        private InstinctChoice Front(Vector2 petPos, PetDrive d, float meters, float linger, IdleAct pose, bool run, string line)
+        private InstinctChoice Front(Vector2 petPos, PetDrive d, float meters, float linger, IdleAct pose, bool run, VoiceMood? voice)
         {
             Vector2 to = _layout.Clamp(petPos + new Vector2((float)(_rng.NextDouble() - 0.5) * 1.2f, -meters), 1f);
-            return new InstinctChoice { Drive = d, Target = to, Run = run, Linger = linger, LookAtPlayer = true, Pose = pose, Line = line };
+            return new InstinctChoice { Drive = d, Target = to, Run = run, Linger = linger, LookAtPlayer = true, Pose = pose, Voice = voice };
         }
 
         /// <summary>Bỏ ra xa bạn (vào sâu trong vườn) rồi ngồi quay lưng làm việc riêng.</summary>
-        private InstinctChoice Away(Vector2 petPos, PetDrive d, float linger, IdleAct pose, string line)
+        private InstinctChoice Away(Vector2 petPos, PetDrive d, float linger, IdleAct pose, VoiceMood? voice)
         {
             float side = _rng.NextDouble() < 0.5 ? -1f : 1f;
             Vector2 to = _layout.Clamp(petPos + new Vector2(side * (1.5f + (float)_rng.NextDouble() * 2f), 3.5f + (float)_rng.NextDouble() * 2f), 1f);
-            return new InstinctChoice { Drive = d, Target = to, Linger = linger, Pose = pose, Line = line };
+            return new InstinctChoice { Drive = d, Target = to, Linger = linger, Pose = pose, Voice = voice };
         }
 
         private Vector2 Near(Vector2 p, float jitter) =>
@@ -936,24 +943,24 @@ namespace PawAI.Garden
             r.Mindset.UntilUtc = now.AddMinutes(fromMind ? _cfg.MindMindsetMinutes : _cfg.MindsetMinutes);
             if (line != null)
             {
-                Say(line);
+                Say(PetLine.Words(line, MoodOf(k)));   // câu bộ não LLM viết khi chọn tâm trạng
                 Jot(line);
             }
-            else if (changed && Chance(0.35)) Say(MindsetLine(k));
+            else if (changed && Chance(0.35)) Voice(null, MoodOf(k));
         }
 
-        private static string MindsetLine(MindsetKind k)
+        /// <summary>Tâm trạng → tiếng kêu (luật chọn tâm trạng thì bé chỉ kêu, không có câu viết sẵn).</summary>
+        public static VoiceMood MoodOf(MindsetKind k)
         {
             switch (k)
             {
-                case MindsetKind.Cuddly: return "Cho mình nằm cạnh bạn chút nha";
-                case MindsetKind.Curious: return "Vườn hôm nay có gì lạ không ta...";
-                case MindsetKind.Sleepy: return "Oáp... mình buồn ngủ quá";
-                case MindsetKind.Playful: return "Chơi với mình đi!";
-                case MindsetKind.Watchful: return "Có gì đó... mình ngồi canh chút";
-                case MindsetKind.Grumpy: return "Mình đang hơi khó ở...";
-                case MindsetKind.Hungry: return "Bụng mình kêu rồi nè";
-                default: return null;
+                case MindsetKind.Cuddly: return VoiceMood.Content;
+                case MindsetKind.Curious: return VoiceMood.Surprise;
+                case MindsetKind.Sleepy: return VoiceMood.Sleepy;
+                case MindsetKind.Playful: return VoiceMood.Happy;
+                case MindsetKind.Grumpy: return VoiceMood.Grumble;
+                case MindsetKind.Hungry: return VoiceMood.Ask;
+                default: return VoiceMood.Talk;
             }
         }
 
@@ -1160,13 +1167,26 @@ namespace PawAI.Garden
         /// <summary>Cảm xúc bé đã ghi trong ngày `day` (nhật ký dùng: luật viết thêm vào trang, LLM viết lại cho dễ thương).</summary>
         public List<string> FeelingsOf(string day) => RecallRules.FeelingsOf(Recall, day);
 
-        private void Say(string text)
+        /// <summary>Bé kêu (có câu bộ não LLM nghĩ sẵn cho lúc `cue` thì nói câu đó).</summary>
+        private void Voice(MindCue? cue, VoiceMood mood)
         {
-            if (string.IsNullOrEmpty(text) || Speak == null) return;
+            if (Speak == null || !LineFree()) return;
+            string text = cue.HasValue ? Thought?.Invoke(cue.Value) : null;
+            Speak(PetLine.Words(text, mood));
+        }
+
+        private void Say(PetLine line)
+        {
+            if (Speak == null || !LineFree()) return;
+            Speak(line);
+        }
+
+        private bool LineFree()
+        {
             DateTime now = _time.UtcNow;
-            if ((now - _lastLineUtc).TotalSeconds < _cfg.LineGapSeconds) return;
+            if ((now - _lastLineUtc).TotalSeconds < _cfg.LineGapSeconds) return false;
             _lastLineUtc = now;
-            Speak(text);
+            return true;
         }
 
         /// <summary>Bảng DEV: tâm trạng + thói quen + cảm giác hiện tại (1 dòng mỗi thứ).</summary>

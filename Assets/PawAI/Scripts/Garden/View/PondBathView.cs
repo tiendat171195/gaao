@@ -62,8 +62,8 @@ namespace PawAI.Garden.View
         /// <summary>Cảnh vật (gợn sóng quanh bé trên shader nước). null = không gợn.</summary>
         public GardenScenery Scenery { get; set; }
 
-        /// <summary>Bé nói 1 câu (bong bóng trên đầu) — GardenScene nối vào PetTalkView.</summary>
-        public Action<string> Say { get; set; }
+        /// <summary>Bé kêu (dấu nhỏ trên đầu) — GardenScene nối vào PetTalkView.</summary>
+        public Action<PetLine> Voice { get; set; }
 
         /// <summary>View đang cầm thân bé (PetController thôi đẩy NavMeshAgent, thôi tự quay bé).</summary>
         public bool Controls => _controls;
@@ -337,7 +337,7 @@ namespace PawAI.Garden.View
             {
                 _beat = _plan.Style == BathStyle.Dip ? 0.25f : 0.15f;
                 _beats = 0;
-                if (!_spoken && Random.value < 0.75f) Say?.Invoke(BathRules.Line(_plan.Style));
+                if (!_spoken && Random.value < 0.75f) Voice?.Invoke(PetLine.Sound(BathRules.Mood(_plan.Style)));
                 _spoken = true;
                 switch (_plan.Style)
                 {

@@ -16,7 +16,7 @@ namespace PawAI.Tests
     {
         private GardenFixture _f;
         private InstinctService _in;
-        private readonly List<string> _said = new List<string>();
+        private readonly List<PetLine> _said = new List<PetLine>();
 
         [SetUp]
         public void SetUp()
@@ -132,7 +132,7 @@ namespace PawAI.Tests
             Assert.Greater(c.Target.Value.Y, pos.Y, "đi xa khỏi bạn");
             Assert.AreEqual(IdleAct.Groom, c.Pose);
             Assert.Less(RecallRules.Affinity(R, "act:wake"), 0f);
-            Assert.Contains("Đang ngủ ngon mà...", _said);
+            Assert.IsTrue(_said.Exists(l => !l.Spoken && l.Mood == VoiceMood.Grumble), "bị đánh thức: càu nhàu (tiếng kêu, không có câu mẫu)");
             Assert.IsTrue(_in.FeelingsOf(BrainRules.DayKey(_f.Time.UtcNow)).Exists(s => s.Contains("đánh thức")));
         }
 
@@ -346,7 +346,7 @@ namespace PawAI.Tests
             Assert.IsNotNull(m);
             Assert.IsTrue(m.FromMind);
             Assert.AreEqual(RecallRules.MindsetOption(m.Kind), req.Options[1], "đúng lựa chọn LLM chọn");
-            Assert.Contains("Mình muốn nằm cạnh bạn một chút", _said);
+            Assert.IsTrue(_said.Exists(l => l.Text == "Mình muốn nằm cạnh bạn một chút"), "bé nói lý do bằng câu của LLM");
 
             int asked = 1;
             for (int i = 0; i < 40; i++)   // cả ngày hỏi tối đa PondersPerDay lần

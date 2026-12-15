@@ -34,8 +34,6 @@ namespace PawAI.Garden
         /// <summary>Đưa cho bộ não AI tối đa bấy nhiêu lựa chọn (model nhỏ chọn trong danh sách ngắn thì chắc hơn).</summary>
         public const int MaxOptions = 5;
 
-        public const string DoneLine = "Đúng điều mình mong cả ngày luôn!";
-
         /// <summary>Xếp hạng (điểm cao lên đầu), giữ tối đa MaxOptions việc. Cùng seed (bé + ngày) thì ra đúng như cũ.</summary>
         public static List<IntentOption> Rank(List<IntentOption> options, BrainData b, Personality personality, bool rainy, int yesterdayKind, ulong seed)
         {
@@ -99,10 +97,7 @@ namespace PawAI.Garden
             }
         }
 
-        /// <summary>Câu báo điều mong nhất: "Hôm nay mình muốn đi dạo!".</summary>
-        public static string Opening(string label) => "Hôm nay mình muốn " + label + "!";
-
-        /// <summary>Câu mẫu bé nói vì sao (không có bộ não AI / AI viết hỏng).</summary>
+        /// <summary>Vì sao bé mong điều này (ghi vào dữ liệu ý định cho bảng DEV / lời nhắc LLM; bé không nói câu này).</summary>
         public static string Reason(WishKind k, bool rainy)
         {
             switch (k)

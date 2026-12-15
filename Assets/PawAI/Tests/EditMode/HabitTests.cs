@@ -43,7 +43,7 @@ namespace PawAI.Tests
             {
                 HabitKind[] h = HabitService.HabitsOf(s);
                 Assert.Greater(h.Length, 0, s + " có ít nhất 1 tập tính");
-                foreach (HabitKind k in h) StringAssert.DoesNotContain("??", HabitService.LineOf(k, s));
+                foreach (HabitKind k in h) Assert.IsFalse(string.IsNullOrEmpty(PetVoices.Glyph(HabitService.VoiceOf(k))), k + " có tiếng kêu");
             }
         }
 
@@ -101,7 +101,6 @@ namespace PawAI.Tests
             HabitPlan p = h.Pick(0.0, 0.99, 0.1);
             Assert.IsNotNull(p);
             CollectionAssert.Contains(HabitService.HabitsOf(Species.Cat), p.Kind);
-            Assert.IsFalse(string.IsNullOrEmpty(p.Line));
             Assert.Greater(p.Seconds, 3f);
             Assert.IsNull(h.Pick(0.0, 0.99, 0.1), "vừa làm xong: giãn cách");
             h.Tick(h.Config.HabitGapSeconds + 1f);
@@ -139,7 +138,7 @@ namespace PawAI.Tests
                 Assert.AreEqual(HabitKind.SkillShow, p.Kind);
                 CollectionAssert.Contains(names, p.SkillName, "chiêu khoe phải là chiêu của Mèo Hỏa Ngục");
                 Assert.AreEqual(BattleElement.Fire, p.Element);
-                StringAssert.Contains(p.SkillName, p.Line);
+                Assert.AreEqual(VoiceMood.Happy, p.Voice, "khoe chiêu: kêu vui (không có câu viết sẵn)");
             }
             Assert.IsNull(HabitService.SkillShow(new BattleKit(BattleElement.Fire, (int)EvolutionStage.Baby, (int)Species.Cat, 0), 0.5), "Baby chưa có chiêu");
             Assert.IsNull(HabitService.SkillShow(new BattleKit(BattleElement.None, (int)EvolutionStage.Adult, (int)Species.Cat, 0), 0.5), "chưa có hệ");
@@ -169,7 +168,7 @@ namespace PawAI.Tests
         public void Brain_EntersHabit_MovesOnRequest_AndEndsOnTime()
         {
             GardenFixture f = Fixture(Species.Sparrow);
-            var plan = new HabitPlan { Kind = HabitKind.CircleTree, Seconds = 60f, Line = "x" };
+            var plan = new HabitPlan { Kind = HabitKind.CircleTree, Seconds = 60f, Voice = VoiceMood.Happy };
             bool asked = false;
             f.Brain.WantsHabit = roll =>
             {

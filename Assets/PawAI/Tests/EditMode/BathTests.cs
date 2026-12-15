@@ -47,7 +47,7 @@ namespace PawAI.Tests
             Assert.AreEqual(BathStyle.Wade, BathRules.StyleOf(Species.Dog), "chó lội ngập bụng");
             Assert.AreEqual(BathStyle.Swim, BathRules.StyleOf(Species.Tiger), "hổ bơi giỏi");
             Assert.AreEqual(BathStyle.Soak, BathRules.StyleOf(Species.Dragon), "rồng ngâm mình");
-            foreach (BathStyle st in Enum.GetValues(typeof(BathStyle))) Assert.IsNotEmpty(BathRules.Line(st));
+            Assert.AreEqual(VoiceMood.Grumble, BathRules.Mood(BathStyle.Dip), "mèo nhúng chân: cằn nhằn (không có câu viết sẵn)");
         }
 
         [Test]

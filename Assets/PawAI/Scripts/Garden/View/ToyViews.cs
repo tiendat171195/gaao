@@ -7,6 +7,7 @@ using PawAI.Pet;
 using UnityEngine;
 using UnityEngine.AI;
 using NVec2 = System.Numerics.Vector2;
+using PawAI.Pet.View;
 
 namespace PawAI.Garden.View
 {
@@ -704,13 +705,13 @@ namespace PawAI.Garden.View
                 _fetch = Fetch.Dribbling;   // tới bóng: lấy chân khều từng nhịp lăn về chỗ bạn
                 _fetchMeters = Vector3.Distance(b, _returnPoint);
                 _fetchLeft = Mathf.Max(_fetchLeft, 20f);
-                Sfx.PlayVaried(SoundId.Happy, 0.35f);
+                PetVoicePlayer.Play(VoiceMood.Happy, 0.35f);
             }
             if (Vector3.Distance(b, _returnPoint) < 1f && _ball.Speed < 1f && _batT < 0f)
             {
                 _fetch = Fetch.None;
                 if (_fetchMeters >= MinFetchMeters && _play.Reward(PlayKind.Fetch)) pet.Cheer(2);
-                else Sfx.PlayVaried(SoundId.Happy, 0.3f);
+                else PetVoicePlayer.Play(VoiceMood.Happy, 0.3f);
                 pet.StopPlay();
                 return;
             }
@@ -825,7 +826,7 @@ namespace PawAI.Garden.View
             if (ok)
             {
                 if (_play.Reward(PlayKind.Fetch)) p.Cheer(2);
-                else Sfx.PlayVaried(SoundId.Happy, 0.3f);
+                else PetVoicePlayer.Play(VoiceMood.Happy, 0.3f);
             }
             else if (playing && _ball != null && _ball.Floating) AskHelp(p);
             if (playing) p.StopPlay();

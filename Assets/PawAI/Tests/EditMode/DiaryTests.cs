@@ -7,7 +7,8 @@ using PawAI.Pet;
 
 namespace PawAI.Tests
 {
-    /// <summary>Bé nói chuyện (Phase 13.2): câu theo nhu cầu / mong muốn / trời / tính cách / tình thân, không lặp, ngủ thì im.</summary>
+    /// <summary>Bé "nói" (Brain v2 mốc 4): không còn câu mẫu. Chữ chỉ đến từ câu bộ não LLM viết sẵn;
+    /// không có thì bé kêu theo loài với cảm xúc hợp tình huống. Ngủ thì im.</summary>
     public class ChatterTests
     {
         private GardenFixture _f;
@@ -21,72 +22,83 @@ namespace PawAI.Tests
             foreach (NeedType t in new[] { NeedType.Satiety, NeedType.Hygiene, NeedType.Energy, NeedType.Mood }) _f.Pets.SetNeedForDebug(t, 90f);
         }
 
+        private VoiceMood Mood(ChatterCue cue)
+        {
+            PetLine? l = _chat.Say(cue);
+            Assert.IsTrue(l.HasValue, cue + ": bé phải phản ứng");
+            Assert.IsFalse(l.Value.Spoken, cue + ": không có câu LLM thì không có chữ");
+            return l.Value.Mood;
+        }
+
         [Test]
-        public void Needs_ComeFirst_UsesPetName()
+        public void Needs_ComeFirst_AsSounds()
         {
             _f.Pets.SetNeedForDebug(NeedType.Satiety, 10f);
-            string line = _chat.Say(ChatterCue.Idle);
-            Assert.That(line.Contains("đói") || line.Contains("ăn") || line.Contains("ọc"), line);
+            Assert.AreEqual(VoiceMood.Ask, Mood(ChatterCue.Idle), "đói: meo đòi ăn");
             _f.Pets.SetNeedForDebug(NeedType.Satiety, 90f);
             _f.Pets.SetNeedForDebug(NeedType.Energy, 10f);
-            string sleepy = _chat.Say(ChatterCue.Tapped);
-            Assert.That(sleepy.Contains("ngủ") || sleepy.Contains("Oáp") || sleepy.Contains("díp"), sleepy);
-            Assert.IsFalse(sleepy.Contains("{n}"));
+            Assert.AreEqual(VoiceMood.Sleepy, Mood(ChatterCue.Tapped), "buồn ngủ: ngáp");
             _f.Pets.SetNeedForDebug(NeedType.Energy, 90f);
+            _f.Pets.SetNeedForDebug(NeedType.Hygiene, 10f);
+            Assert.AreEqual(VoiceMood.Grumble, Mood(ChatterCue.Idle), "bẩn: càu nhàu");
+            _f.Pets.SetNeedForDebug(NeedType.Hygiene, 90f);
             _f.Pets.SetNeglectForDebug(_f.Pets.Config.Health.SickAfterHours + 1);
-            StringAssert.Contains("Kem", _chat.Say(ChatterCue.Idle) + " Kem");
+            Assert.AreEqual(VoiceMood.Sad, Mood(ChatterCue.Idle), "ốm: kêu buồn");
         }
 
         [Test]
-        public void Wish_Spoken()
-        {
-            var wish = new WishState { Kind = WishKind.Fruit, Value = (int)CropKind.Strawberry };
-            _chat.Wish = () => wish;
-            Assert.AreEqual("Kem muốn ăn Dâu tây!", _chat.Say(ChatterCue.WishMade));
-            int heard = 0;
-            for (int i = 0; i < 40; i++)
-                if (_chat.Say(ChatterCue.Idle) == "Kem muốn ăn Dâu tây!") heard++;
-            Assert.That(heard, Is.InRange(10, 35), "rảnh rỗi thì hay nhắc điều đang mong");
-        }
-
-        [Test]
-        public void Rain_LoverAndHater_SaySomethingDifferent()
-        {
-            _chat.Weather = () => new WeatherNow { Day = WeatherKind.Showers, Raining = true, Rain01 = 1f, Cloud01 = 1f };
-            var lover = new HashSet<string>();
-            var hater = new HashSet<string>();
-            _f.Pets.Current.Hidden.Personality = Personality.Playful;
-            for (int i = 0; i < 60; i++) lover.Add(_chat.Say(ChatterCue.Idle));
-            _f.Pets.Current.Hidden.Personality = Personality.Proud;
-            for (int i = 0; i < 60; i++) hater.Add(_chat.Say(ChatterCue.Idle));
-            Assert.That(lover.Contains("Mưa rồi! Lộp độp vui ghê") || lover.Contains("Kem thích nghe tiếng mưa") || lover.Contains("Mưa mát quá đi!"));
-            Assert.That(hater.Contains("Ướt hết lông Kem rồi...") || hater.Contains("Kem không thích mưa đâu") || hater.Contains("Bao giờ tạnh mưa vậy?"));
-        }
-
-        [Test]
-        public void Sleeping_Silent_NoImmediateRepeat()
-        {
-            string a = _chat.Say(ChatterCue.Fed), b = _chat.Say(ChatterCue.Fed);
-            Assert.AreNotEqual(a, b, "không lặp câu vừa nói");
-            _f.Pets.SetNeedForDebug(NeedType.Energy, 30f);
-            _f.Pets.SetSleeping(true);
-            Assert.IsNull(_chat.Say(ChatterCue.Idle));
-        }
-
-        [Test]
-        public void AllPersonalities_AllCues_HaveLines()
+        public void NeverText_WithoutBrainThought()
         {
             foreach (Personality p in Enum.GetValues(typeof(Personality)))
             {
                 _f.Pets.Current.Hidden.Personality = p;
                 foreach (ChatterCue c in Enum.GetValues(typeof(ChatterCue)))
                 {
-                    if (c == ChatterCue.WishMade) continue;   // cần có mong muốn
-                    string line = _chat.Say(c);
-                    Assert.IsFalse(string.IsNullOrEmpty(line), p + " / " + c);
-                    Assert.Less(line.Length, 40, "bong bóng ngắn: " + line);
+                    PetLine? l = _chat.Say(c);
+                    Assert.IsTrue(l.HasValue, p + " / " + c);
+                    Assert.IsNull(l.Value.Text, p + " / " + c + ": không còn câu mẫu");
+                    Assert.IsFalse(string.IsNullOrEmpty(PetVoices.Glyph(l.Value.Mood)));
                 }
             }
+        }
+
+        [Test]
+        public void BrainThought_IsSpoken_WithCueMood()
+        {
+            string next = "Bạn ơi chơi bóng không";
+            _chat.BrainLine = cue => next;
+            PetLine l = _chat.Say(ChatterCue.Played).Value;
+            Assert.AreEqual(next, l.Text);
+            Assert.AreEqual(VoiceMood.Happy, l.Mood, "câu nói kèm tiếng kêu vui");
+            Assert.IsFalse(_chat.Say(ChatterCue.Played).Value.Spoken, "không lặp câu vừa nói, chỉ kêu");
+        }
+
+        [Test]
+        public void Wish_Murmurs_SoCloudStaysVisible()
+        {
+            _chat.Wish = () => new WishState { Kind = WishKind.Fruit, Value = (int)CropKind.Strawberry };
+            PetLine l = _chat.Say(ChatterCue.WishMade).Value;
+            Assert.IsTrue(l.Quiet, "kêu nhỏ, không che đám mây mong muốn");
+            Assert.AreEqual(VoiceMood.Ask, l.Mood);
+            Assert.IsNull(l.Text);
+        }
+
+        [Test]
+        public void Rain_LoverAndHater_SoundDifferent()
+        {
+            _chat.Weather = () => new WeatherNow { Day = WeatherKind.Showers, Raining = true, Rain01 = 1f, Cloud01 = 1f };
+            _f.Pets.Current.Hidden.Personality = Personality.Playful;
+            Assert.AreEqual(VoiceMood.Happy, Mood(ChatterCue.Idle), "thích mưa: kêu vui");
+            _f.Pets.Current.Hidden.Personality = Personality.Proud;
+            Assert.AreEqual(VoiceMood.Grumble, Mood(ChatterCue.Idle), "ghét mưa: càu nhàu");
+        }
+
+        [Test]
+        public void Sleeping_Silent()
+        {
+            _f.Pets.SetNeedForDebug(NeedType.Energy, 30f);
+            _f.Pets.SetSleeping(true);
+            Assert.IsNull(_chat.Say(ChatterCue.Idle));
         }
     }
 

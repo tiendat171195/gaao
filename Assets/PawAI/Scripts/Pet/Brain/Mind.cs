@@ -17,6 +17,9 @@ namespace PawAI.Pet
 
         /// <summary>Phase 27: bé tự nhắc trước giờ quen của chủ (vd 6:30 trước bữa 7:00). Chỉ xin LLM viết khi thói quen đã chắc.</summary>
         RemindFeed = 15, RemindBath = 16, RemindPlay = 17, RemindBed = 18,
+
+        /// <summary>Phase 27 mốc 4: bạn quay lại sau nhiều ngày vắng (bé không còn câu "nhớ bạn" viết sẵn).</summary>
+        Missed = 19,
     }
 
     /// <summary>Bé là ai (gửi kèm mọi lần hỏi bộ não LLM). Chỉ có dữ liệu trong game, không có gì về người chơi ngoài đời.</summary>
@@ -109,7 +112,7 @@ namespace PawAI.Pet
 
     /// <summary>
     /// Đường nối tới bộ não LLM (Phase 14.3): <see cref="LocalMindLink"/> = LLM nhỏ chạy ngay trên máy (không cần mạng, không gửi gì đi);
-    /// chưa tải model / tắt ở hòm thư thì <see cref="OfflineMind"/> và bé dùng bộ não cục bộ (câu mẫu, nhật ký luật viết,
+    /// chưa tải model / tắt ở hòm thư thì <see cref="OfflineMind"/> và bé dùng bộ não cục bộ (chỉ kêu, nhật ký luật viết,
     /// chiến thuật luật tính) — game luôn chơi được như thường.
     /// </summary>
     public interface IMindLink

@@ -76,9 +76,7 @@ namespace PawAI.Tests
             DayIntent it = _brain.TodayIntent;
             Assert.IsNotNull(it, "không có AI: luật chọn ngay");
             Assert.IsFalse(it.FromMind);
-            Assert.AreEqual("Hôm nay mình muốn " + it.Label + "!", _brain.TakeLine());
-            Assert.AreEqual(it.Reason, _brain.TakeLine(), "rồi nói vì sao (câu mẫu)");
-            Assert.IsNull(_brain.TakeLine());
+            Assert.IsNull(_brain.TakeLine(), "luật chọn: bé không nói câu viết sẵn, đám mây mong muốn đầu ngày nói thay");
             WishState w = null;
             for (int i = 0; i < 30 && w == null; i++)
             {
@@ -105,8 +103,8 @@ namespace PawAI.Tests
             Assert.IsTrue(it.FromMind);
             Assert.AreEqual(req.Options[1], it.Label, "AI chọn việc thứ 2 trong danh sách luật đưa");
             Assert.AreEqual("Trời đẹp ghê, mình muốn ở cạnh bạn!", it.Reason);
-            Assert.AreEqual(DayIntents.Opening(it.Label), _brain.TakeLine());
-            Assert.AreEqual(it.Reason, _brain.TakeLine());
+            Assert.AreEqual(it.Reason, _brain.TakeLine()?.Text, "AI chọn: bé nói lý do bằng câu của AI");
+            Assert.IsNull(_brain.TakeLine());
             _f.Time.Advance(TimeSpan.FromDays(1));
             _mind.Requests.Clear();
             _brain.Update();
@@ -146,12 +144,11 @@ namespace PawAI.Tests
             float clingy = BrainRules.Trait(B, TraitKind.Clingy);
             _brain.Update();
             Assert.AreEqual((int)WishKind.Walk, _brain.TodayIntent.Kind);
-            _brain.TakeLine();
-            _brain.TakeLine();
             _f.Bus.Publish(new WalkDone(0, 0));   // dắt bé đi dạo (không cần chờ bong bóng mong muốn)
             Assert.IsTrue(B.Intent.Done);
             Assert.IsNull(_brain.TodayIntent, "đã chiều bé: thôi nghiêng mong muốn");
-            Assert.AreEqual(DayIntents.DoneLine, _brain.TakeLine());
+            PetLine glad = _brain.TakeLine().Value;
+            Assert.AreEqual(VoiceMood.Happy, glad.Mood, "được chiều: bé kêu vui (không có câu viết sẵn)");
             Assert.IsTrue(B.Memories.Exists(m => m.Text == DayIntents.Memory("đi dạo")), "bé nhớ hôm được chiều");
             Assert.Greater(BrainRules.Trait(B, TraitKind.Clingy), clingy);
             int memories = B.Memories.Count;

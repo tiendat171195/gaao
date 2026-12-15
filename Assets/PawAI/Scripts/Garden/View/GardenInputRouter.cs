@@ -292,7 +292,7 @@ namespace PawAI.Garden.View
                             EndCommand(_command.Matched);
                             return;
                         case CommandStep.NotLearned:
-                            CommandSay?.Invoke("Mình chưa thuộc trò " + TrickBook.Name(_command.Matched.Value) + "...");
+                            CommandSay?.Invoke("?");   // bé chưa thuộc trò này: nghiêng đầu (không có câu viết sẵn)
                             _pet.Refuse();
                             EndCommand(null);
                             return;

@@ -237,11 +237,15 @@ namespace PawAI.Tests
             Assert.Greater(BrainRules.Trait(B, TraitKind.Clingy), clingy, "vắng lâu: bé bám bạn hơn");
             Assert.IsTrue(B.Memories.Exists(m => m.Text.Contains("đi vắng 4 ngày")));
             StringAssert.Contains("20 giờ", BrainRules.Summary("Kem", B));
-            StringAssert.Contains("nhớ bạn", _brain.TakeLine(), "vắng lâu: bé chào khác hẳn");
-            Assert.IsNull(_brain.TakeLine(), "chỉ nói 1 lần");
+            PetLine? hi = _brain.TakeLine();
+            Assert.IsTrue(hi.HasValue, "vắng lâu: bé ra chào");
+            Assert.IsFalse(hi.Value.Spoken, "chưa có câu LLM: bé chỉ kêu, không có câu viết sẵn");
+            Assert.AreEqual(VoiceMood.Hello, hi.Value.Mood);
+            Assert.IsNull(_brain.TakeLine(), "chỉ chào 1 lần");
+            B.Thoughts.Add(new BrainThought { Cue = (int)MindCue.Greeted, Text = "Bạn tới đúng giờ ghê" });
             _f.Time.UtcNow = GardenFixture.T0.Date.AddDays(9).AddHours(20.3);   // hôm sau lại đúng giờ quen
             _brain.BeginVisit();
-            StringAssert.Contains("Đúng giờ bạn hay ghé", _brain.TakeLine());
+            Assert.AreEqual("Bạn tới đúng giờ ghê", _brain.TakeLine()?.Text, "có câu bộ não LLM viết sẵn thì nói câu đó");
             _f.Time.UtcNow = GardenFixture.T0.Date.AddDays(9).AddHours(20.6);   // ra vào lại ngay: thôi
             _brain.BeginVisit();
             Assert.IsNull(_brain.TakeLine());
@@ -467,7 +471,7 @@ namespace PawAI.Tests
         [Test]
         public void Chatter_UsesBrainLines_ButNeedsComeFirst()
         {
-            var chat = new ChatterService(_f.Pets, _f.Health, new SeededRandom(9)) { BrainChance = 1.0 };
+            var chat = new ChatterService(_f.Pets, _f.Health, new SeededRandom(9));
             foreach (NeedType t in new[] { NeedType.Satiety, NeedType.Hygiene, NeedType.Energy, NeedType.Mood }) _f.Pets.SetNeedForDebug(t, 90f);
             B.Thoughts.Add(new BrainThought { Cue = (int)MindCue.Idle, Text = "Hôm nay mình nghĩ về bạn" });
             B.Thoughts.Add(new BrainThought { Cue = (int)MindCue.Fed, Text = "Món này ngon nhất trần đời" });
@@ -477,12 +481,14 @@ namespace PawAI.Tests
                 return cue.HasValue ? _brain.TakeThought(cue.Value) : null;
             };
             _f.Pets.SetNeedForDebug(NeedType.Satiety, 10f);
-            string hungry = chat.Say(ChatterCue.Idle);
-            Assert.AreNotEqual("Hôm nay mình nghĩ về bạn", hungry, "đói: nói chuyện đói trước");
+            PetLine hungry = chat.Say(ChatterCue.Idle).Value;
+            Assert.IsFalse(hungry.Spoken, "đói: kêu đòi ăn trước, không nói chuyện vu vơ");
+            Assert.AreEqual(VoiceMood.Ask, hungry.Mood);
             _f.Pets.SetNeedForDebug(NeedType.Satiety, 90f);
-            Assert.AreEqual("Hôm nay mình nghĩ về bạn", chat.Say(ChatterCue.Idle));
-            Assert.AreEqual("Món này ngon nhất trần đời", chat.Say(ChatterCue.Fed));
-            Assert.IsNotNull(chat.Say(ChatterCue.Idle), "hết câu nghĩ sẵn: dùng câu mẫu");
+            Assert.AreEqual("Hôm nay mình nghĩ về bạn", chat.Say(ChatterCue.Idle)?.Text);
+            Assert.AreEqual("Món này ngon nhất trần đời", chat.Say(ChatterCue.Fed)?.Text);
+            PetLine none = chat.Say(ChatterCue.Idle).Value;
+            Assert.IsFalse(none.Spoken, "hết câu nghĩ sẵn: bé chỉ kêu (không còn câu mẫu)");
             Assert.AreEqual(MindCue.Rain, BrainService.CueOf(ChatterCue.Idle, true, 12));
             Assert.AreEqual(MindCue.Night, BrainService.CueOf(ChatterCue.Idle, false, 22));
             Assert.AreEqual(MindCue.Morning, BrainService.CueOf(ChatterCue.Idle, false, 7));

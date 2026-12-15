@@ -5,6 +5,7 @@ using PawAI.Core;
 using PawAI.Core.Audio;
 using PawAI.Core.Unity;
 using PawAI.Pet;
+using PawAI.Pet.View;
 using UnityEngine;
 using NVec2 = System.Numerics.Vector2;
 
@@ -125,6 +126,7 @@ namespace PawAI.Garden.View
             UpdatePuddle(dt);
             if ((_tick -= dt) > 0f) return;
             _tick = 1f;
+            TuneVoice();   // lớn lên thì kêu trầm dần
             _weather?.Update();   // trời đổi: báo WeatherView / DayNightView; mưa tưới vườn rau
             if (_wishes != null)
             {
@@ -136,10 +138,10 @@ namespace PawAI.Garden.View
             if (_brain != null && pet != null && Time.unscaledTime - _startedAt > 2.5f && Time.unscaledTime - _lastLineAt > 4f && !GardenUi.IsOpen &&
                 _pets.Current != null && !_pets.Current.IsSleeping)
             {
-                string line = _brain.TakeLine();
-                if (line != null)
+                PetLine? line = _brain.TakeLine();
+                if (line.HasValue)
                 {
-                    _talk.Say(line, 3.8f);
+                    _talk.Voice(line.Value, 3.8f);
                     _lastLineAt = Time.unscaledTime;
                 }
             }
@@ -155,9 +157,19 @@ namespace PawAI.Garden.View
             _bound = _pet();
             _talk.Bind(_bound);
             if (_bound == null) return;
+            TuneVoice();
             _bound.Tapped = tickled => Say(ChatterCue.Tapped, tickled ? 1f : 0.35f, 0.5f);
             _lastPos = _bound.transform.position;
             if (_wishes != null) _talk.ShowWish(_wishes.Current);   // điều bé đang mong (mở game lại vẫn còn)
+        }
+
+        /// <summary>Bé kêu đúng loài, đúng tuổi (bé nhỏ kêu cao, bé lớn kêu trầm).</summary>
+        private void TuneVoice()
+        {
+            PetData cur = _pets.Current;
+            if (cur == null) return;
+            PetVoicePlayer.Species = PetService.SpeciesOf(cur);
+            PetVoicePlayer.Stage = cur.Growth?.Stage ?? EvolutionStage.Baby;
         }
 
         /// <summary>Bé lội qua vũng nước: tóe nước + tiếng lép nhép (kiểm 4 lần mỗi giây).</summary>
@@ -201,8 +213,8 @@ namespace PawAI.Garden.View
 
         private void SayNow(ChatterCue cue)
         {
-            string line = _chatter.Say(cue);
-            if (!string.IsNullOrEmpty(line)) _talk.Say(line);
+            PetLine? line = _chatter.Say(cue);
+            if (line.HasValue) _talk.Voice(line.Value);
         }
 
         // ------------------------------------------------------------------ mong muốn

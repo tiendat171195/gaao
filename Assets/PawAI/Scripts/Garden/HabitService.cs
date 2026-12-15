@@ -31,7 +31,9 @@ namespace PawAI.Garden
     {
         public HabitKind Kind;
         public float Seconds;
-        public string Line;
+
+        /// <summary>Bé kêu gì lúc bắt đầu (Phase 27 mốc 4: không còn câu viết sẵn, chỉ tiếng kêu theo cảm xúc).</summary>
+        public VoiceMood Voice;
 
         public string SkillName;
         public SkillLook Look;
@@ -137,7 +139,7 @@ namespace PawAI.Garden
                 bool playful = pet.Needs.Mood >= _cfg.PlayMinMood && pet.Needs.Energy >= _cfg.PlayMinEnergy;
                 HabitKind k = Choose(playful ? HabitsOf(s) : WithoutPlay(HabitsOf(s)), b, hour, rainy, _last, roll3);
                 if (k == HabitKind.None) return null;
-                plan = new HabitPlan { Kind = k, Seconds = SecondsOf(k), Line = LineOf(k, s) };
+                plan = new HabitPlan { Kind = k, Seconds = SecondsOf(k), Voice = VoiceOf(k) };
             }
             else _nextSkill = _clock + _cfg.SkillGapSeconds;
             _nextHabit = _clock + _cfg.HabitGapSeconds;
@@ -258,7 +260,7 @@ namespace PawAI.Garden
             {
                 Kind = HabitKind.SkillShow, Seconds = 4.5f + spec.Windup + Math.Max(0, spec.Hits - 1) * spec.HitGap, SkillName = spec.Name, Look = spec.Look ?? SkillLook.Spin,
                 Motion = motion, Element = kit.Element, Windup = Math.Max(0.35f, spec.Windup) * 1.25f, Hits = Math.Max(1, spec.Hits), Upward = !Melee(spec.Look ?? SkillLook.Spin),
-                Stuns = spec.StunSeconds > 0f, StunAs = spec.StunAs, Line = "Xem nè! " + spec.Name + "!",
+                Stuns = spec.StunSeconds > 0f, StunAs = spec.StunAs, Voice = VoiceMood.Happy,
             };
         }
 
@@ -308,25 +310,25 @@ namespace PawAI.Garden
             }
         }
 
-        /// <summary>Câu bé nói khi bắt đầu tập tính.</summary>
-        public static string LineOf(HabitKind k, Species s)
+        /// <summary>Bé kêu gì khi bắt đầu tập tính.</summary>
+        public static VoiceMood VoiceOf(HabitKind k)
         {
             switch (k)
             {
-                case HabitKind.ChaseButterfly: return "Bướm kìa! Để mình bắt!";
-                case HabitKind.Prowl: return "Suỵt... mình đang rình mồi đó";
-                case HabitKind.ClawTree: return "Mài vuốt cho sắc nào!";
-                case HabitKind.CircleTree: return "Bay một vòng quanh cây nha!";
-                case HabitKind.PerchTree: return "Lên cành cây hát cho bạn nghe nè";
-                case HabitKind.Sunbathe: return s == Species.Dragon ? "Nắng ấm quá, sưởi vảy chút" : "Phơi nắng ấm ghê...";
-                case HabitKind.CoilShade: return "Cuộn tròn dưới bóng mát chút";
-                case HabitKind.SkyLoop: return "Mình bay lên trời một vòng nha!";
-                case HabitKind.Zoomies: return "Vui quá! Chạy vòng vòng nè!";
-                case HabitKind.RollGrass: return "Cỏ mềm ghê, lăn một vòng nha";
-                case HabitKind.ChaseTail: return "Ơ, cái đuôi của ai đây ta?!";
-                case HabitKind.PounceLeaf: return "Lá rơi kìa! Để mình vồ!";
-                case HabitKind.BellyUp: return "Gãi bụng cho mình đi nè!";
-                default: return "Có gì thơm thơm đằng kia...";
+                case HabitKind.ChaseButterfly:
+                case HabitKind.PounceLeaf:
+                case HabitKind.ChaseTail: return VoiceMood.Surprise;
+                case HabitKind.Prowl:
+                case HabitKind.Sunbathe:
+                case HabitKind.CoilShade:
+                case HabitKind.RollGrass: return VoiceMood.Content;
+                case HabitKind.BellyUp: return VoiceMood.Ask;
+                case HabitKind.ClawTree:
+                case HabitKind.CircleTree:
+                case HabitKind.PerchTree:
+                case HabitKind.SkyLoop:
+                case HabitKind.Zoomies: return VoiceMood.Happy;
+                default: return VoiceMood.Talk;
             }
         }
     }

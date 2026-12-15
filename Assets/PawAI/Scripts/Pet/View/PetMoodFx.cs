@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using PawAI.Core.Audio;
 using PawAI.Core.Unity;
 using UnityEngine;
+using PawAI.Pet;
+using PawAI.Pet.View;
 
 namespace PawAI.Pet.View
 {
@@ -104,10 +106,10 @@ namespace PawAI.Pet.View
             if (_root == null) return;
             if (_bubble == null) _bubble = MakeFoodBubble();
             _bubbleT = 0f;
-            Sfx.PlayVaried(SoundId.Cry, 0.55f);
+            PetVoicePlayer.Play(VoiceMood.Ask, 0.55f);
         }
 
-        public void Yawn() => Sfx.PlayVaried(SoundId.Yawn, 0.5f);
+        public void Yawn() => PetVoicePlayer.Play(VoiceMood.Sleepy, 0.5f);
 
         /// <summary>Được chạm / vuốt ve: `count` trái tim hồng bay lên từ đầu (Phase 8.2).</summary>
         public void Hearts(int count)

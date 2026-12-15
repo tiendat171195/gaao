@@ -72,12 +72,12 @@ namespace PawAI.Garden.View
         /// <summary>Tắm hồ thật (Phase 21.5) — bảng DEV xem kiểu tắm, độ ướt.</summary>
         public PondBathView Bath => _bath;
 
-        /// <summary>Nối hiệu ứng tắm hồ: gợn sóng trên mặt nước (cảnh vật 3D) + câu bé nói lúc tắm.</summary>
-        public void SetBathFx(GardenScenery scenery, Action<string> say)
+        /// <summary>Nối hiệu ứng tắm hồ: gợn sóng trên mặt nước (cảnh vật 3D) + bé kêu lúc tắm.</summary>
+        public void SetBathFx(GardenScenery scenery, Action<PetLine> voice)
         {
             if (_bath == null) return;
             _bath.Scenery = scenery;
-            _bath.Say = say;
+            _bath.Voice = voice;
         }
 
         /// <summary>Nối thời tiết chỗ bé đứng (mưa ướt lông, nắng khô lông) — GardenScene gọi sau khi sinh bé.</summary>
@@ -312,7 +312,7 @@ namespace PawAI.Garden.View
                 if (_lastActivity == PetActivity.Sleeping)   // vừa ngủ dậy: vươn vai + ngáp
                 {
                     _avatar.PlayHop();
-                    Sfx.PlayVaried(SoundId.Yawn, 0.4f, 0.06f);
+                    PetVoicePlayer.Play(VoiceMood.Sleepy, 0.4f, 0.06f);
                     if (_brain.LastWake == WakeReason.Rested) GardenUi.Toast("Bé ngủ đủ giấc, dậy rồi! Năng lượng đầy ắp", 2.5f);
                 }
                 if (_brain.Activity == PetActivity.Eating)
@@ -328,7 +328,7 @@ namespace PawAI.Garden.View
                 else if (_brain.Activity == PetActivity.Training) _avatar.PlayTrain(_cfg.WorkoutSeconds);
                 else if (_brain.Activity == PetActivity.Resting)   // lên ghế ngồi: thở phào, tim bay
                 {
-                    Sfx.PlayVaried(SoundId.Happy, 0.3f, 0.1f);
+                    PetVoicePlayer.Play(VoiceMood.Content, 0.3f, 0.1f);
                     _fx.Hearts(1);
                 }
                 OnNeedActivityChanged(_lastActivity, _brain.Activity);
@@ -415,7 +415,7 @@ namespace PawAI.Garden.View
             {
                 _kneaded = true;
                 _kneadT = 2.6f;
-                Sfx.PlayVaried(SoundId.Happy, 0.2f, 0.1f);   // gừ gừ khe khẽ
+                PetVoicePlayer.Play(VoiceMood.Content, 0.2f, 0.1f);   // gừ gừ khe khẽ
             }
             if (_kneadT <= 0f) return false;
             _kneadT -= dt;
@@ -563,7 +563,7 @@ namespace PawAI.Garden.View
             if (tap == PetTapResult.Nudged)   // đang ngủ: chỉ cựa mình, ư ử (chạm nhầm không làm bé thức)
             {
                 _tapGlow = 0.6f;
-                Sfx.Play(SoundId.Yawn, 0.2f, 1.3f);
+                PetVoicePlayer.Play(VoiceMood.Sleepy, 0.2f, 0.02f);
                 GardenUi.Toast("Bé đang ngủ say · chạm thêm lần nữa để gọi bé dậy", 2.2f);
                 return;
             }
@@ -577,13 +577,13 @@ namespace PawAI.Garden.View
                 _tapCount = 0;
                 _avatar.PlayBathe();   // lắc mình cười
                 _fx.Hearts(3);
-                Sfx.PlayVaried(SoundId.Giggle, 0.55f, 0.08f);
+                PetVoicePlayer.Play(VoiceMood.Hello, 0.55f, 0.08f);
                 Tapped?.Invoke(true);
                 return;
             }
             _avatar.PlayHop();
             _fx.Hearts(1);
-            Sfx.PlayVaried(SoundId.Happy, 0.55f, 0.1f);
+            PetVoicePlayer.Play(VoiceMood.Happy, 0.55f, 0.1f);
             Tapped?.Invoke(false);
         }
 
@@ -613,7 +613,7 @@ namespace PawAI.Garden.View
             if (_brain.Activity == PetActivity.Sleeping || IsIll) return;
             _avatar.PlayHop();
             _fx.Hearts(2);
-            Sfx.PlayVaried(SoundId.Happy, 0.5f, 0.1f);
+            PetVoicePlayer.Play(VoiceMood.Happy, 0.5f, 0.1f);
         }
 
         /// <summary>Bảo bé chạy tới đó. false = bé đang ngủ (không nghe; chạm vào bé 2 lần hoặc kéo bé để gọi dậy).</summary>
@@ -689,7 +689,7 @@ namespace PawAI.Garden.View
         {
             _fx.Hearts(hearts);
             _tapGlow = 0.6f;
-            Sfx.PlayVaried(SoundId.Happy, 0.45f, 0.12f);
+            PetVoicePlayer.Play(VoiceMood.Happy, 0.45f, 0.12f);
         }
 
         /// <summary>Không chịu (mệt / ốm...): lắc đầu.</summary>
@@ -722,7 +722,7 @@ namespace PawAI.Garden.View
             if (hearts > 0)
             {
                 _fx.Hearts(hearts);
-                Sfx.PlayVaried(SoundId.Happy, 0.5f, 0.1f);
+                PetVoicePlayer.Play(VoiceMood.Happy, 0.5f, 0.1f);
             }
             else
             {
@@ -748,7 +748,7 @@ namespace PawAI.Garden.View
             _avatar.PlayHop();
             _avatar.PlayCry();
             _fx.Hearts(hearts);
-            Sfx.PlayVaried(SoundId.Happy, 0.6f, 0.1f);
+            PetVoicePlayer.Play(VoiceMood.Happy, 0.6f, 0.1f);
         }
 
         // ---- đồ trang trí (Phase 8.4): DecorLife điều khiển ----
@@ -791,7 +791,7 @@ namespace PawAI.Garden.View
             _admireT = 1.8f;
             _avatar.PlayHop();
             _fx.Hearts(1);
-            Sfx.PlayVaried(SoundId.Happy, 0.35f, 0.1f);
+            PetVoicePlayer.Play(VoiceMood.Happy, 0.35f, 0.1f);
         }
 
         /// <summary>Có bóng trong vườn: bé rảnh + chán thì tự tới đẩy bóng chơi (luật `wantsSelfPlay` của PlayService).</summary>

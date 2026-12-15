@@ -2,6 +2,7 @@ using PawAI.Core;
 using PawAI.Core.Audio;
 using PawAI.Core.Unity;
 using PawAI.Pet;
+using PawAI.Pet.View;
 
 namespace PawAI.Garden.View
 {
@@ -50,7 +51,7 @@ namespace PawAI.Garden.View
                 _ceremonyRevealed = true;
                 _avatar.PlayHop();
                 _fx.Hearts(4);
-                Sfx.PlayVaried(SoundId.Happy, 0.6f, 0.05f);
+                PetVoicePlayer.Play(VoiceMood.Happy, 0.6f, 0.05f);
             }
             if (step == CeremonyStep.Done) FinishCeremony();
         }
