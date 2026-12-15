@@ -28,8 +28,28 @@ namespace PawAI.Battle.View
         public GrowthLook FoeLook;
         public AccessoryKind FoeAccessory;
 
-        /// <summary>Hết trận: App ghi Elo / Coin và trả các dòng thêm cho thẻ kết quả.</summary>
-        public Func<DuelSession, List<string>> Lines;
+        /// <summary>Hết trận: App ghi Elo / Coin và trả phần thưởng cho thẻ kết quả.</summary>
+        public Func<DuelSession, DuelReward> Reward;
+
+        /// <summary>Đấu tập với bot: không tính Elo, nhiệm vụ ngày tính như đấu hình nộm.</summary>
+        public bool Practice;
+
+        /// <summary>Nút "Đấu trận nữa" trên thẻ kết quả (null = không có). Gọi sau khi đã rời màn trận.</summary>
+        public Action Again;
+    }
+
+    /// <summary>Kết quả xếp hạng cho thẻ kết quả (App điền). EloBefore &lt; 0 = không đổi Elo (đấu tập / mất kết nối).</summary>
+    public sealed class DuelReward
+    {
+        public int EloBefore = -1, EloAfter = -1;
+
+        /// <summary>Bậc sau trận ("Vàng") + lên / xuống bậc.</summary>
+        public string Tier;
+        public bool Promoted, Demoted;
+        public int Coins;
+
+        /// <summary>Dòng thêm (vd "Đấu tập: không tính Elo", "Mất kết nối máy chủ").</summary>
+        public List<string> Notes = new List<string>();
     }
 
     /// <summary>
@@ -126,7 +146,9 @@ namespace PawAI.Battle.View
             _hud = DuelHud.Create(transform, _pets.Current.Name, o.FoeName ?? "Đối thủ", foeSub, OnQuit);
             _hud.SetElements(me.Kit.Element, foe.Kit.Element);
             _hud.ShowVs(_pets.Current.Name, me.Kit.Element, KitLine(me.Kit), o.FoeName ?? "Đối thủ", foe.Kit.Element,
-                        (o.FoePlayer ?? "") + " · " + KitLine(foe.Kit));
+                        (string.IsNullOrEmpty(o.FoePlayer) ? "" : o.FoePlayer + " · ") + KitLine(foe.Kit), ArenaLobby.MatchLine(me.Kit.Element, foe.Kit.Element));
+            _hud.SetMatchup(DuelElements.Match(me.Kit.Element, foe.Kit.Element));
+            if (o.Practice) _hud.Tag("ĐẤU TẬP");
             // lần đầu: thẻ cách chơi (trận qua máy chủ không chờ được: chỉ hiện gợi ý)
             if (s.TryGet(out SettingsService settings) && !settings.HasSeenHowTo("duel"))
             {
@@ -143,7 +165,7 @@ namespace PawAI.Battle.View
             _log.Info("[PawAI] Vào trận 1vs1" + (_session.Networked ? " (máy chủ)" : "") + ": " + HuntSkills.Describe(me.Kit) + " vs " + HuntSkills.Describe(foe.Kit));
         }
 
-        private static string KitLine(BattleKit k) =>
+        public static string KitLine(BattleKit k) =>
             (k.HasSpecies ? k.SpeciesDef.Name + " · " : "") + ElementSkills.ElementName(k.Element) + " · " + ElementSkills.StageName(k.Stage);
 
         private static Color TrailColor(BattleElement e)
@@ -159,9 +181,11 @@ namespace PawAI.Battle.View
             }
         }
 
+        /// <summary>Bỏ cuộc cần bấm 2 lần (lần 1 nút đổi thành "Chắc chưa?" 2,5 giây) — chạm nhầm không mất trận.</summary>
         private void OnQuit()
         {
             if (_session.Finished) return;
+            if (!_hud.ConfirmQuit()) return;
             _session.Quit();
         }
 
@@ -412,6 +436,8 @@ namespace PawAI.Battle.View
         {
             DuelFighter me = Sim.Fighters[Me], foe = Sim.Fighters[Foe];
             _hud.SetHp(me.Hp01, foe.Hp01);
+            _hud.SetHpText(Mathf.CeilToInt(Mathf.Max(0f, me.Body.Hp)), Mathf.RoundToInt(me.Body.MaxHp),
+                           Mathf.CeilToInt(Mathf.Max(0f, foe.Body.Hp)), Mathf.RoundToInt(foe.Body.MaxHp));
             _hud.SetRage(Sim.Rage01(Me), Sim.Rage01(Foe), Sim.RageFull(Me) && me.UltimateDef != null && !_session.Finished);
             _hud.SetTime(Sim.TimeLeft);
             Hunter h = me.Body;
@@ -520,7 +546,7 @@ namespace PawAI.Battle.View
                 _pets.Spend(NeedType.Energy, c.FightEnergyCost);
                 _pets.Spend(NeedType.Satiety, c.FightSatietyCost);
             }
-            _bus?.Publish(new BattleEnded((int)BattleMode.Ranked, won));
+            _bus?.Publish(new BattleEnded((int)(_opt.Practice ? BattleMode.BotFight : BattleMode.Ranked), won));
             _log.Info("[PawAI] Hết trận 1vs1: " + _session.MyOutcome + " (" + _session.Reason + ")" + (_session.HpFixes > 0 ? " · sửa máu " + _session.HpFixes : ""));
         }
 
@@ -528,14 +554,30 @@ namespace PawAI.Battle.View
         {
             if (_resultShown) return;
             _resultShown = true;
-            var lines = new List<string>();
-            if (_session.Reason == "left") lines.Add(_session.Won ? "Đối thủ đã rời trận" : "Bỏ cuộc");
-            else if (_session.Reason == "time") lines.Add("Hết giờ: so máu còn lại");
-            if (_opt.Lines != null) lines.AddRange(_opt.Lines(_session));
-            DuelFighter me = Sim.Fighters[Me];
-            lines.Add("Gây " + Mathf.RoundToInt(me.Dealt) + " sát thương · trúng " + me.Hits + " đòn · né " + me.Dodges + " lần");
+            DuelReward reward = _opt.Reward != null ? _opt.Reward(_session) : null;
+            DuelFighter me = Sim.Fighters[Me], foe = Sim.Fighters[Foe];
+            string how = _session.Reason == "left" ? (_session.Won ? "Đối thủ đã rời trận" : "Bỏ cuộc")
+                       : _session.Reason == "time" ? "Hết giờ: so máu còn lại"
+                       : _session.Won ? "Hạ gục " + (_opt.FoeName ?? "đối thủ") + "!" : _session.MyOutcome == BattleOutcome.Draw ? "Ngang tài ngang sức" : "Bé bị hạ gục";
             string title = _session.Won ? "Thắng!" : _session.MyOutcome == BattleOutcome.Draw ? "Hòa" : "Thua";
-            _hud.ShowResult(title, string.Join("\n", lines), new List<KeyValuePair<string, Action>> { new KeyValuePair<string, Action>("Về vườn", Exit) });
+            var stats = new[]
+            {
+                new DuelHud.Stat(UiIcon.Sword, "Sát thương", Mathf.RoundToInt(me.Dealt).ToString(), Mathf.RoundToInt(foe.Dealt).ToString()),
+                new DuelHud.Stat(UiIcon.Paw, "Đòn trúng", me.Hits.ToString(), foe.Hits.ToString()),
+                new DuelHud.Stat(UiIcon.Bolt, "Né", me.Dodges.ToString(), foe.Dodges.ToString()),
+                new DuelHud.Stat(UiIcon.Heart, "Máu còn", Mathf.RoundToInt(me.Hp01 * 100f) + "%", Mathf.RoundToInt(foe.Hp01 * 100f) + "%"),
+            };
+            var buttons = new List<KeyValuePair<string, Action>> { new KeyValuePair<string, Action>("Về vườn", Exit) };
+            if (_opt.Again != null)
+            {
+                Action again = _opt.Again;
+                buttons.Add(new KeyValuePair<string, Action>(_opt.Practice ? "Đấu tập tiếp" : "Đấu trận nữa", () =>
+                {
+                    Exit();
+                    again();
+                }));
+            }
+            _hud.ShowDuelResult(title, how, reward, stats, buttons);
         }
 
         private void Exit()

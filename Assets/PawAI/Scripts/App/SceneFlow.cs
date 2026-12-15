@@ -589,33 +589,78 @@ namespace PawAI.App
         // Chưa cấu hình máy chủ: mạng giả lập trên máy (người chơi ảo, Elo tính trên máy).
         // ------------------------------------------------------------------
 
-        /// <summary>Chạm cổng đấu trường: thẻ rank (bậc, Elo, thắng / thua, mùa còn mấy ngày) + nút Tìm trận.</summary>
+        private static ArenaLobby _lobby;
+
+        /// <summary>Chạm cổng đấu trường: mở sảnh (huy hiệu bậc, Elo, thắng / thua, mùa, thẻ bé) + nút Tìm trận / Đấu tập.</summary>
         public static void OpenArena()
         {
             if (Garden == null || InFight) return;
             TipDone(TipId.Arena);
-            var rank = _services.Get<RankService>();
-            RankData d = rank.Current;
-            int daysLeft = Math.Max(0, (int)Math.Ceiling((rank.SeasonEndsUtc - _services.Get<ITimeProvider>().UtcNow).TotalDays));
-            string body = "Bậc " + rank.Tier + " · Elo " + rank.Elo + " · thắng " + d.Wins + " / thua " + d.Losses + "\n" +
-                          "Mùa " + rank.Season + " còn " + daysLeft + " ngày · thắng +" + _services.Get<GameConfig>().Economy.PvpWinCoins + " Coin";
-            if (_services.TryGet(out OnlineService online))
-                body += "\n" + (online.State == OnlineState.Online ? "Máy chủ: đã nối · " + online.Name
-                                 : online.State == OnlineState.Connecting ? "Máy chủ: đang nối..." : "Máy chủ: chưa nối được");
-            bool can = RankService.CanPlayRanked(_services.Get<PetService>(), _services.Get<HealthService>(), out string reason);
-            GardenUi.ShowChoice("Đấu trường", body,
-                                new[] { can ? "Tìm trận" : "Tìm trận (thú " + reason + ")", "Thôi" },
-                                i => { if (i == 0) StartSearch(); },
-                                new[] { can, true });
+            GardenUi.Close();
+            if (_lobby != null) _lobby.Close();
+            _lobby = ArenaLobby.Open(LobbyInfo(), StartSearch, EnterDuelPractice, CloseLobby);
         }
 
-        /// <summary>Xếp hàng tìm đối thủ (Elo ±100, lực chiến ±10%; 30 giây nới khoảng; 60 giây gợi ý đấu hình nộm).</summary>
+        private static void CloseLobby()
+        {
+            CancelSearch();
+            if (_lobby != null) _lobby.Close();
+            _lobby = null;
+        }
+
+        private static ArenaLobbyInfo LobbyInfo()
+        {
+            var rank = _services.Get<RankService>();
+            var cfg = _services.Get<GameConfig>();
+            var evo = _services.Get<EvolutionService>();
+            var pets = _services.Get<PetService>();
+            RankData d = rank.Current;
+            RankTier tier = rank.Tier;
+            int daysLeft = Math.Max(0, (int)Math.Ceiling((rank.SeasonEndsUtc - _services.Get<ITimeProvider>().UtcNow).TotalDays));
+            string server = null;
+            if (_services.TryGet(out OnlineService online))
+                server = online.State == OnlineState.Online ? "Máy chủ: đã nối · " + online.Name
+                       : online.State == OnlineState.Connecting ? "Máy chủ: đang nối..." : "Máy chủ: chưa nối được";
+            bool can = RankService.CanPlayRanked(pets, _services.Get<HealthService>(), out string reason);
+            BattleKit kit = BattleSession.KitOf(evo);
+            return new ArenaLobbyInfo
+            {
+                Tier = TierName(tier),
+                TierIndex = Math.Max(0, (int)tier - 1),
+                Elo = rank.Elo,
+                TierFrom = TierStart(tier, cfg.Rank),
+                TierTo = tier >= RankTier.Master ? 0 : TierStart(tier + 1, cfg.Rank),
+                NextTier = tier >= RankTier.Master ? "" : TierName(tier + 1),
+                Wins = d.Wins,
+                Losses = d.Losses,
+                Season = "Mùa " + rank.Season + " · còn " + daysLeft + " ngày",
+                Server = server,
+                WinCoins = cfg.Economy.PvpWinCoins,
+                PetName = pets.HasPet ? pets.Current.Name : "Bé",
+                Element = kit.Element,
+                PetLine = DuelScene.KitLine(kit),
+                Power = Mathf.RoundToInt(evo.Power),
+                CanFight = can,
+                Cant = reason,
+            };
+        }
+
+        private static int TierStart(RankTier t, RankConfig c) =>
+            t >= RankTier.Master ? c.MasterAt : t == RankTier.Diamond ? c.DiamondAt : t == RankTier.Gold ? c.GoldAt : t == RankTier.Silver ? c.SilverAt : 0;
+
+        /// <summary>Xếp hàng tìm đối thủ (Elo ±100, lực chiến ±10%; 30 giây nới khoảng; vắng người thì người chơi ảo, mọi hệ).</summary>
         private static void StartSearch()
         {
             var net = _services.Get<INetworkManager>();
             var pets = _services.Get<PetService>();
             var evo = _services.Get<EvolutionService>();
             var rank = _services.Get<RankService>();
+            if (_lobby == null) return;
+            if (!RankService.CanPlayRanked(pets, _services.Get<HealthService>(), out _))
+            {
+                _lobby.ShowHome(LobbyInfo());
+                return;
+            }
             if (net.State != NetworkState.Online)
             {
                 if (net is LocalNetworkManager) net.Connect("local", null);   // giả lập: nối ngay
@@ -647,12 +692,12 @@ namespace PawAI.App
             net.MatchFound -= OnMatchFound;
             net.MatchFound += OnMatchFound;
             net.FindMatch(ticket);
-            ShowSearching(false);
+            ShowSearching();
         }
 
         /// <summary>
         /// Máy chủ riêng: chờ tài khoản đăng nhập xong + nối WebSocket, rồi mới tìm trận.
-        /// Lỗi / quá 12 giây: báo lý do + gợi ý đấu hình nộm ở sân tập.
+        /// Lỗi / quá 12 giây: báo lý do + gợi ý đấu tập với bot.
         /// </summary>
         private static void ConnectThenSearch(INetworkManager net)
         {
@@ -660,15 +705,15 @@ namespace PawAI.App
             if (online != null && online.State == OnlineState.Offline) online.OnResume();   // thử nối lại ngay
             float started = Time.realtimeSinceStartup;
             bool asked = false, done = false;
-            GardenUi.ShowLive("Đang nối máy chủ", () =>
+            ArenaLobby lobby = _lobby;
+            lobby.ShowSearching("ĐANG NỐI MÁY CHỦ", () =>
             {
-                if (done) return "";
-                if (!asked && (online == null || online.State == OnlineState.Online))
+                if (!done && !asked && (online == null || online.State == OnlineState.Online))
                 {
                     asked = true;
                     net.Connect(null, ok =>
                     {
-                        if (done || Garden == null || InFight || !GardenUi.IsOpen) return;   // đã hủy / đã sang màn khác
+                        if (done || _lobby != lobby || InFight) return;   // đã hủy / đã sang màn khác
                         done = true;
                         if (ok) StartSearch();
                         else ShowConnectFailed(net);
@@ -678,54 +723,56 @@ namespace PawAI.App
                 {
                     done = true;
                     ShowConnectFailed(net);
-                    return "";
                 }
-                return "Chờ chút nhé...";
-            }, new[] { "Hủy" }, i =>
+                return new ArenaSearchState { HideTimer = true, Line = "Chờ chút nhé..." };
+            }, () =>
             {
                 done = true;
-                GardenUi.Close();
-            });
+                lobby.ShowHome(LobbyInfo());
+            }, EnterDuelPractice);
         }
 
         private static void ShowConnectFailed(INetworkManager net)
         {
+            if (_lobby == null) return;
             string why = net is ServerNetworkManager s && !string.IsNullOrEmpty(s.LastError) ? s.LastError
                        : _services.TryGet(out OnlineService online) && !string.IsNullOrEmpty(online.LastError) ? online.LastError
                        : "Không kết nối được máy chủ";
-            GardenUi.ShowChoice("Chưa vào đấu trường được", why + "\nĐấu hình nộm ở sân tập trong lúc chờ nhé?",
-                                new[] { "Đấu hình nộm", "Thôi" }, i => { if (i == 0) EnterBattle(BattleMode.BotFight, BotLevel.Normal); });
+            _lobby.ShowMessage("CHƯA VÀO ĐƯỢC", why + "\n\nĐấu tập với bot trong lúc chờ nhé?", "Đấu tập với bot", EnterDuelPractice);
         }
 
-        private static void ShowSearching(bool suggestBot)
+        private static void ShowSearching()
         {
             var net = _services.Get<INetworkManager>();
             var cfg = _services.Get<GameConfig>().Matchmaking;
             int elo = _services.Get<RankService>().Elo;
-            string[] buttons = suggestBot ? new[] { "Đấu hình nộm", "Hủy tìm" } : new[] { "Hủy tìm" };
-            GardenUi.ShowLive("Đang tìm đối thủ", () =>
+            _lobby.ShowSearching("ĐANG TÌM ĐỐI THỦ", () =>
             {
                 // máy chủ rớt giữa lúc tìm, hoặc máy chủ từ chối vé (vd chỉ số thú không hợp lệ)
                 if (net.State != NetworkState.Searching && net.State != NetworkState.InMatch)
                 {
                     net.MatchFound -= OnMatchFound;
                     ShowConnectFailed(net);
-                    return "";
+                    return default;
                 }
                 double t = net.SearchSeconds;
                 MatchSearchStatus status = net.SearchStatus;
-                if (status == MatchSearchStatus.SuggestBot && !suggestBot && net.State == NetworkState.Searching)
-                    ShowSearching(true);   // 60 giây: thêm nút đấu hình nộm (vẫn tìm tiếp)
-                string line = ((int)t / 60) + ":" + ((int)t % 60).ToString("00") + "\nElo " + elo + " ±" + MatchmakingRules.EloWindow(t, cfg) +
-                              " · lực chiến ±" + Mathf.RoundToInt(MatchmakingRules.PowerWindow(t, cfg) * 100f) + "%";
-                if (status == MatchSearchStatus.Widened) line += "\nĐã nới khoảng tìm";
-                if (status == MatchSearchStatus.SuggestBot) line += "\nChưa thấy ai hợp — đấu hình nộm trong lúc chờ?";
-                return line;
-            }, buttons, i =>
+                return new ArenaSearchState
+                {
+                    Seconds = (float)t,
+                    Line = "Elo " + elo + " ±" + MatchmakingRules.EloWindow(t, cfg) + " · lực chiến ±" + Mathf.RoundToInt(MatchmakingRules.PowerWindow(t, cfg) * 100f) + "%",
+                    Note = status == MatchSearchStatus.SuggestBot ? "Chưa thấy ai hợp — đấu tập trong lúc chờ?"
+                         : status == MatchSearchStatus.Widened ? "Đã nới khoảng tìm" : "",
+                    SuggestPractice = status == MatchSearchStatus.SuggestBot,
+                };
+            }, () =>
             {
                 CancelSearch();
-                GardenUi.Close();
-                if (suggestBot && i == 0) EnterBattle(BattleMode.BotFight, BotLevel.Normal);
+                _lobby?.ShowHome(LobbyInfo());
+            }, () =>
+            {
+                CancelSearch();
+                EnterDuelPractice();
             });
         }
 
@@ -736,119 +783,173 @@ namespace PawAI.App
             net.CancelFindMatch();
         }
 
-        /// <summary>Ghép được: thẻ "Tìm thấy đối thủ" 1,4 giây rồi vào trận (màn VS ở đầu trận).</summary>
+        /// <summary>Ghép được: sảnh lật thẻ "?" thành đối thủ (bậc, Elo, loài · hệ, khắc hệ) ~1,6 giây rồi vào trận (màn VS ở đầu trận).</summary>
         private static void OnMatchFound(MatchInfo match)
         {
             var net = _services.Get<INetworkManager>();
             net.MatchFound -= OnMatchFound;
-            string reason = null;
-            if (Garden == null || InFight || !RankService.CanPlayRanked(_services.Get<PetService>(), _services.Get<HealthService>(), out reason))
+            if (!CanEnterDuel(net)) return;
+            OpponentInfo o = match.Opponent;
+            if (_lobby == null)
             {
-                net.LeaveMatch();   // thú vừa ốm / ngủ / mất trong lúc tìm, hoặc đang ở trận khác
-                if (!InFight)
-                {
-                    GardenUi.Close();
-                    GardenUi.Toast("Hủy trận: thú " + (reason ?? "không đấu được lúc này"));
-                }
+                EnterRanked(match);
                 return;
             }
-            OpponentInfo o = match.Opponent;
-            // thẻ ngắn: ai + bậc + lực chiến; vào trận là màn VS (2 thẻ trượt vào) nên không cần chờ lâu
-            string them = o.PetName + " (của " + o.Name + ")\n" + TierName(o.Elo) + " · " + o.Elo + " Elo · lực chiến " + Mathf.RoundToInt(o.Power);
-            GardenUi.ShowLive("Tìm thấy đối thủ!", () => them, (string[])null, null);
-            Garden.StartCoroutine(StartRankedAfter(match, 1.4f));
+            BattleKit kit = BattleKit.For((int)o.Stage, (int)o.Form, o.DnaCode);
+            _lobby.ShowFound(new ArenaFoe
+            {
+                PetName = o.PetName,
+                Player = o.Name,
+                Tier = TierName(o.Elo),
+                Elo = o.Elo,
+                Power = Mathf.RoundToInt(o.Power),
+                Element = kit.Element,
+                Line = DuelScene.KitLine(kit),
+            }, 1.6f, () => EnterRanked(match));
         }
 
-        private static System.Collections.IEnumerator StartRankedAfter(MatchInfo match, float seconds)
+        /// <summary>Còn vào trận được không (vườn còn, chưa ở trận khác, thú khỏe); không thì rời trận + báo.</summary>
+        private static bool CanEnterDuel(INetworkManager net)
         {
-            yield return new WaitForSeconds(seconds);
-            EnterRanked(match);
+            string reason = null;
+            if (Garden != null && !InFight && RankService.CanPlayRanked(_services.Get<PetService>(), _services.Get<HealthService>(), out reason)) return true;
+            net?.LeaveMatch();   // thú vừa ốm / ngủ / mất trong lúc tìm, hoặc đang ở trận khác
+            if (!InFight)
+            {
+                if (_lobby != null) _lobby.ShowHome(LobbyInfo());
+                GardenUi.Toast("Hủy trận: thú " + (reason ?? "không đấu được lúc này"));
+            }
+            return false;
         }
 
         /// <summary>
-        /// Vào trận 1vs1 (màn dọc, camera nghiêng 45°). Cùng 1 trận cho mọi đối thủ, chỉ khác bên điều khiển đối thủ:
+        /// Vào trận 1vs1 xếp hạng (màn dọc, camera nghiêng 45°). Cùng 1 trận cho mọi đối thủ, chỉ khác bên điều khiển đối thủ:
         /// qua máy chủ = RemoteController theo lệnh máy chủ chốt; mạng giả lập = người chơi ảo (BotController) chạy trên máy.
         /// Hết trận: RankService tính Elo + Coin (qua máy chủ thì chép số máy chủ gửi về), thẻ kết quả hiện thay đổi.
         /// </summary>
         private static void EnterRanked(MatchInfo match)
         {
             var net = _services.Get<INetworkManager>();
-            string reason = null;
-            if (Garden == null || InFight || !RankService.CanPlayRanked(_services.Get<PetService>(), _services.Get<HealthService>(), out reason))
+            if (!CanEnterDuel(net)) return;
+            StartDuel(match.Opponent, match.Seed, match.Feed, false);
+        }
+
+        /// <summary>
+        /// Đấu tập 1vs1 với bot (cùng trận, cùng luật): đối thủ ngẫu nhiên mọi loài / hệ, quanh lực chiến + Elo của mình,
+        /// không tính Elo / Coin, vẫn tốn sức như 1 trận. Nút ở sảnh đấu trường + bảng DEV.
+        /// </summary>
+        public static void EnterDuelPractice()
+        {
+            if (Garden == null || InFight) return;
+            CancelSearch();
+            if (!RankService.CanPlayRanked(_services.Get<PetService>(), _services.Get<HealthService>(), out string reason))
             {
-                net.LeaveMatch();   // trong 1,4 giây chờ: thú vừa ốm / ngủ / mất, hoặc đã vào trận khác
-                if (!InFight)
-                {
-                    GardenUi.Close();
-                    GardenUi.Toast("Hủy trận: thú " + (reason ?? "không đấu được lúc này"));
-                }
+                GardenUi.Toast("Chưa đấu được: thú " + reason);
                 return;
             }
-            OpponentInfo o = match.Opponent;
+            var evo = _services.Get<EvolutionService>();
+            var cfg = _services.Get<GameConfig>();
+            ulong seed = (ulong)DateTime.UtcNow.Ticks;
+            var rng = new SeededRandom(seed, 11UL);
+            float power = evo.Power * (float)(0.92 + 0.16 * rng.NextDouble());
+            OpponentInfo o = BotPlayers.Create(rng.Next(BotPlayers.IdentityCount), _services.Get<RankService>().Elo, power, evo.Stage, cfg);
+            StartDuel(o, seed, null, true);
+        }
+
+        private static void StartDuel(OpponentInfo o, ulong seed, NetMatchFeed feed, bool practice)
+        {
+            var net = _services.Get<INetworkManager>();
             var cfg = _services.Get<GameConfig>();
             var evo = _services.Get<EvolutionService>();
-            NetMatchFeed feed = match.Feed;   // != null: trận qua máy chủ (máy chủ chạy trận + tính Elo)
+            if (_lobby != null) _lobby.Close();
+            _lobby = null;
             var local = new LocalController();
             DuelSession session;
             if (feed != null) session = new DuelSession(feed, local);
             else
             {
                 var sim = new DuelSimulation(HunterStats.From(evo.Stats), FeedSides.Hunter(o.Stats), BattleSession.KitOf(evo),
-                                             BattleKit.For((int)o.Stage, (int)o.Form, o.DnaCode), match.Seed);
-                session = new DuelSession(sim, local, BotPlayers.DuelBotFor(o, match.Seed * 7 + 3));
+                                             BattleKit.For((int)o.Stage, (int)o.Form, o.DnaCode), seed);
+                session = new DuelSession(sim, local, BotPlayers.DuelBotFor(o, seed * 7 + 3));
             }
             var opt = new DuelOptions
             {
                 Session = session,
                 Local = local,
                 FoeName = o.PetName,
-                FoePlayer = o.Name,
-                FoeTitle = TierName(o.Elo) + " · Elo " + o.Elo,
+                FoePlayer = practice ? "Bot tập" : o.Name,
+                FoeTitle = practice ? null : TierName(o.Elo) + " · Elo " + o.Elo,
                 FoeDna = o.Dna ?? DnaCodec.Decode(o.DnaCode),
                 FoeLook = BotPlayers.LookFor(o.Stage, o.Form, cfg.Evolution),
                 FoeAccessory = o.Accessory,
-                Lines = s => feed != null ? ServerRankLines(feed) : RankLines(_services.Get<RankService>().ApplyMatch(o.Elo, s.MyOutcome)),
+                Practice = practice,
+                Reward = s => practice ? PracticeReward() : feed != null ? ServerReward(feed) : Reward(_services.Get<RankService>().ApplyMatch(o.Elo, s.MyOutcome)),
+                Again = practice ? (Action)EnterDuelPractice : () =>
+                {
+                    OpenArena();
+                    if (_lobby != null && RankService.CanPlayRanked(_services.Get<PetService>(), _services.Get<HealthService>(), out _)) StartSearch();
+                },
             };
             GardenUi.Close();
             GardenUi.ClearNotices();
             Garden.SetPaused(true);
             Duel = DuelScene.Enter(_services, opt, () =>
             {
-                net.LeaveMatch();
+                if (!practice) net.LeaveMatch();
                 BattleClosed();
             });
         }
 
-        /// <summary>Trận qua máy chủ: Elo / Coin theo máy chủ gửi về (bỏ cuộc / mất kết nối: hỏi lại máy chủ sau).</summary>
-        private static List<string> ServerRankLines(NetMatchFeed feed)
+        private static DuelReward PracticeReward()
+        {
+            var r = new DuelReward();
+            r.Notes.Add("Đấu tập: không tính Elo");
+            return r;
+        }
+
+        /// <summary>Trận qua máy chủ: Elo / Coin theo máy chủ gửi về (mất kết nối: Elo cập nhật khi nối lại).</summary>
+        private static DuelReward ServerReward(NetMatchFeed feed)
         {
             EndMsg end = feed.End;
             if (end == null || end.Rank == null)
             {
                 if (_services.TryGet(out OnlineService online)) online.Refresh();
-                return new List<string> { feed.Lost ? "Mất kết nối máy chủ: tính là bỏ cuộc" : "Bỏ cuộc", "Elo cập nhật khi nối lại máy chủ" };
+                var lost = new DuelReward();
+                lost.Notes.Add(feed.Lost ? "Mất kết nối máy chủ: tính là bỏ cuộc" : "Bỏ cuộc");
+                lost.Notes.Add("Elo cập nhật khi nối lại máy chủ");
+                return lost;
             }
-            List<string> lines = RankLines(_services.Get<RankService>().ApplyServerMatch(end.Rank, end.EloBefore, end.Coins));
-            if (end.Reason == "left" && feed.Won) lines.Insert(0, "Đối thủ đã rời trận");
-            return lines;
+            return Reward(_services.Get<RankService>().ApplyServerMatch(end.Rank, end.EloBefore, end.Coins));
         }
 
-        private static List<string> RankLines(RankResult r)
+        private static DuelReward Reward(RankResult r) => new DuelReward
         {
-            var lines = new List<string> { "Elo " + r.EloBefore + " → " + r.EloAfter + " (" + (r.Delta >= 0 ? "+" : "") + r.Delta + ")" };
-            if (r.Promoted) lines.Add("Lên bậc " + r.TierAfter + "!");
-            else if (r.Demoted) lines.Add("Xuống bậc " + r.TierAfter);
-            else lines.Add("Bậc " + r.TierAfter);
-            if (r.CoinsWon > 0) lines.Add("+" + r.CoinsWon + " Coin");
-            return lines;
-        }
+            EloBefore = r.EloBefore,
+            EloAfter = r.EloAfter,
+            Tier = TierName(r.TierAfter),
+            Promoted = r.Promoted,
+            Demoted = r.Demoted,
+            Coins = r.CoinsWon,
+        };
 
         private static void TipDone(TipId id)
         {
             if (_services.TryGet(out TipService tips)) tips.Done(id);
         }
 
-        private static string TierName(int elo) => RankRules.TierOf(elo, _services.Get<GameConfig>().Rank).ToString();
+        private static string TierName(int elo) => TierName(RankRules.TierOf(elo, _services.Get<GameConfig>().Rank));
+
+        private static string TierName(RankTier t)
+        {
+            switch (t)
+            {
+                case RankTier.Silver: return "Bạc";
+                case RankTier.Gold: return "Vàng";
+                case RankTier.Diamond: return "Kim Cương";
+                case RankTier.Master: return "Cao Thủ";
+                default: return "Đồng";
+            }
+        }
 
         // ------------------------------------------------------------------
         // Hòm thư = cài đặt (GDD: "cài đặt = hòm thư ở cổng")

@@ -933,4 +933,5 @@
   - Màn: `Battle/View/DuelScene.cs` (camera nghiêng 45°, đọc cử chỉ), `DuelHud.cs` (thẻ 2 bé, đồng hồ, chip chiêu, vệt ngón, vòng vẽ, kết quả), `DuelFx.cs` (dùng lại `MoveFx` theo loài × hệ). `SceneFlow.EnterRanked` mở `DuelScene`.
   - Xóa PvP cũ: `ServerMatch`, `RankedMatchView`, `RankedOpponent`, `BattleScene.EnterRanked`, `BotPlayers.ToRanked/BotFor`, tin `swipe`.
   - Test: `DuelSimulationTests`, `DuelBotTests`, `DuelGestureTests`, `DuelNetTests` (lockstep 2 máy khớp bit), test máy chủ đánh qua `DuelSession`; `FeaturesTests` giữ PvP mặc định tắt. Đo: `cd Tools/DuelBalance && dotnet run -c Release -- 24`.
-  - Chưa thử trong Unity (container không có Unity): camera 45°, cảm giác cử chỉ, `DuelFx`. Bật `Features.Pvp` ở bảng DEV rồi vào cổng đấu trường. Ngưỡng cử chỉ ở `DuelGestureConfig`, góc camera ở `DuelScene.CamPitch/CamTurn/CamFov`.
+  - Sảnh đấu trường mới `ArenaLobby` (thay thẻ chữ cũ), đấu tập với bot (`SceneFlow.EnterDuelPractice`, nút DEV "Đấu tập 1vs1"), người chơi ảo mọi hệ, HUD + thẻ kết quả đẹp hơn (GDD G51).
+  - Chưa thử trong Unity (container không có Unity): camera 45°, cảm giác cử chỉ, `DuelFx`, bố cục sảnh / HUD / thẻ kết quả. Bật `Features.Pvp` ở bảng DEV rồi vào cổng đấu trường. Ngưỡng cử chỉ ở `DuelGestureConfig`, góc camera ở `DuelScene.CamPitch/CamTurn/CamFov`.

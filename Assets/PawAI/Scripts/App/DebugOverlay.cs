@@ -577,8 +577,8 @@ namespace PawAI.App
             GUILayout.BeginHorizontal();   // vào sân tập nhanh (giống chạm hình nộm)
             if (S.Get<PetService>().HasPet && GUILayout.Button("Sân tập", _button))
                 SceneFlow.EnterBattle(PawAI.Battle.BattleMode.Training, PawAI.Battle.BotLevel.Easy);
-            if (Features.Pvp && S.Get<PetService>().HasPet && GUILayout.Button("Đấu Bot", _button))
-                SceneFlow.EnterBattle(PawAI.Battle.BattleMode.BotFight, PawAI.Battle.BotLevel.Normal);
+            if (Features.Pvp && S.Get<PetService>().HasPet && GUILayout.Button("Đấu tập 1vs1", _button))
+                SceneFlow.EnterDuelPractice();
             GUILayout.EndHorizontal();
         }
 

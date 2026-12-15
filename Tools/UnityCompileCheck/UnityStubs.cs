@@ -170,6 +170,7 @@ namespace UnityEngine
         public static Vector2 operator *(Vector2 a, float d) => a;
         public static float Distance(Vector2 a, Vector2 b) => 0f;
         public static Vector2 Lerp(Vector2 a, Vector2 b, float t) => a;
+        public static Vector2 LerpUnclamped(Vector2 a, Vector2 b, float t) => a;
         public Vector2 normalized => this;
         public void Normalize() { }
         public static float Dot(Vector2 a, Vector2 b) => 0f;
