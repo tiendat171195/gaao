@@ -926,3 +926,11 @@
   - **Sửa lỗi lớn**: `FxTextureMath.RibbonWidth` ra NaN ở cuối vệt (sin(PI) kiểu float hơi âm) nên MỌI vệt chém hình cung (`GlowFx.Arc/DrawArc`) bị bỏ, kể cả trong game. Nay vệt cào, vuốt bay, lưỡi thép... hiện đủ.
   - Hướng dẫn "Ra ngoài chơi" chỉ nhắc cổng đấu trường khi `Features.Pvp` bật.
   - Xem trước: `Tools/FxRender` (`claw` có thêm tấm áp sát `ap_sat.png`).
+
+- **15/12/2026 — Đấu 1vs1 (nhánh `phase-1v1`, GDD G51)** (Dat: "chỉ một mode, đối thủ là người chơi khác hoặc bot … tái dùng đòn PvE, chỉ đổi camera"):
+  - Logic chung `Battle/Duel/`: `DuelSimulation` (2 `Hunter` trên bãi tròn, luật đòn PvE, tất định), `DuelCommand` (gói 3 byte gửi mạng), `IDuelController` + `LocalController` / `BotController` / `RemoteController`, `DuelSession` (trận trên máy hoặc chạy lại theo máy chủ), `DuelGestures` (chạm / vuốt tới / vuốt lùi / vẽ vòng / kéo chạy). Hàm dùng chung tách ra `HuntMath`.
+  - Mạng: `Online/DuelMatch.cs` thay `ServerMatch`; giao thức v6 (`cmd` thay `swipe`), `IDuelFeed` thay `IMatchFeed`. Máy chủ `MatchService` dùng `DuelMatch`, người chơi ảo sau 6 s chạy `BotController`.
+  - Màn: `Battle/View/DuelScene.cs` (camera nghiêng 45°, đọc cử chỉ), `DuelHud.cs` (thẻ 2 bé, đồng hồ, chip chiêu, vệt ngón, vòng vẽ, kết quả), `DuelFx.cs` (dùng lại `MoveFx` theo loài × hệ). `SceneFlow.EnterRanked` mở `DuelScene`.
+  - Xóa PvP cũ: `ServerMatch`, `RankedMatchView`, `RankedOpponent`, `BattleScene.EnterRanked`, `BotPlayers.ToRanked/BotFor`, tin `swipe`.
+  - Test: `DuelSimulationTests`, `DuelBotTests`, `DuelGestureTests`, `DuelNetTests` (lockstep 2 máy khớp bit), test máy chủ đánh qua `DuelSession`; `FeaturesTests` giữ PvP mặc định tắt. Đo: `cd Tools/DuelBalance && dotnet run -c Release -- 24`.
+  - Chưa thử trong Unity (container không có Unity): camera 45°, cảm giác cử chỉ, `DuelFx`. Bật `Features.Pvp` ở bảng DEV rồi vào cổng đấu trường. Ngưỡng cử chỉ ở `DuelGestureConfig`, góc camera ở `DuelScene.CamPitch/CamTurn/CamFov`.

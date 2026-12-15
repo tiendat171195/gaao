@@ -906,6 +906,16 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     | Bóng Tối | Vuốt Bóng Đêm | Cửu Ảnh Miêu | Vĩnh Dạ |
   - **4 loài kia:** khung `MoveStyle` có sẵn, chiêu riêng làm sau khi duyệt bản mèo (tạm dùng hiệu ứng chung theo dáng đòn).
 
+- **G51 · Đấu 1vs1 (nhánh `phase-1v1`, `Battle/Duel/`, `Battle/View/Duel*.cs`, `Online/DuelMatch.cs`).** Bạn chốt: "chỉ một mode, đối thủ có thể là người chơi khác (PvP) hoặc bot. Logic trận dùng chung, chỉ khác nguồn điều khiển đối thủ"; "tái dùng đòn PvE, chỉ đổi camera"; "dùng gesture … làm lại cho hay và đẹp hơn"; camera "nghiêng nghiêng 45 độ: bé của mình góc trái dưới, đối thủ góc phải trên".
+  - **Thay PvP cũ (G42):** đường ranked vuốt / nhảy / né (`ServerMatch`, `RankedMatchView`, `BattleScene.EnterRanked`, tin `swipe`) đã xóa. `BattleSimulation` còn dùng cho sân tập hình nộm + bé tự đánh. Giao thức mạng v6 (bản cũ được báo cập nhật).
+  - **Luật trận = luật Săn quái (G21b, G50):** 2 bé trên bãi tròn bán kính 5,2 m, đòn thường tự áp sát cào khi đứng yên, Vồ theo loài, chiêu hệ cấp 1 / 2 + khiên hệ + Tuyệt chiêu mở theo tiến hóa y PvE, Nộ, đốt / chậm / choáng, khắc hệ Nước › Lửa › Thép › Sáng › Bóng › Nước (×1,15 / ×0,87). Máu ×4 so với chỉ số, 90 giây, hết giờ so % máu. Trúng đòn nặng (vồ, chiêu, Tuyệt chiêu) thì bé khựng 0,32 s rồi được miễn 0,35 s để không bị khóa liên hoàn. Số ở `DuelConfig`.
+  - **Điều khiển bằng cử chỉ (`DuelGestures`), không nút:** giữ + kéo = chạy (cần điều khiển hiện ngay dưới ngón); thả tay = đứng tự cào; **chạm** = Vồ; **vuốt nhanh về phía đối thủ** = chiêu hệ; **vuốt nhanh lùi** = khiên hệ; **vẽ 1 vòng** = Tuyệt chiêu (chưa đủ Nộ thì báo). Hướng vuốt tính theo trục bé → đối thủ trên màn nên camera xoay cũng không sai. Ấn trước 0,25 s vẫn nhận (bộ đệm như G9d). Hình: vệt sáng màu hệ theo ngón, vòng tiến độ khi vẽ, chữ chiêu nổi lên khi nhận, 4 chip chiêu cạnh dưới có vòng hồi + khóa.
+  - **Camera:** nhìn xuống 40°, xoay 38° quanh trục bé → đối thủ: bé góc trái dưới, đối thủ góc phải trên, tự kéo xa / gần theo khoảng cách 2 bé, rung khi trúng đòn nặng.
+  - **Đối thủ:** `IDuelController` — `LocalController` (cử chỉ của bạn), `BotController` (theo hệ: Lửa dồn ép, Nước giữ khoảng + khiên hồi máu, Sáng canh phản đòn, Thép đứng đỡ, Bóng ẩn đánh lén; theo chỉ số: nhanh thì hay áp sát, máu thấp thì lùi + khiên; tay nghề quyết định né vùng đỏ / đạn), `RemoteController` (lệnh máy chủ đã chốt).
+  - **Mạng:** máy chủ chạy trận thật (`DuelMatch`), gửi lệnh 2 bên theo bước + máu để 2 máy chạy lại khớp từng bit (chậm 2 bước, tụt thì đuổi 6 bước / khung). Ghép theo rank giữ nguyên: Elo ±100 / lực chiến ±10%, 30 s nới; 6 s chưa có người thì người chơi ảo ẩn danh (máy chủ chạy `BotController`), Elo / Coin như trận thật.
+  - **Bật / tắt:** `Features.Pvp` (mặc định tắt; bảng DEV ▸ Tính năng gác lại). Không đụng vườn, tập tính, hồ sen, ổ ngủ.
+  - **Cân bằng (bot vs bot, `Tools/DuelBalance -- 24`):** trận 34–43 s, gần như luôn hạ gục trước 90 s; tỉ lệ thắng theo hệ trong 36–61% ở mọi giai đoạn; bot giỏi thắng bot dở 98%.
+
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 
 | Gene | Khoảng | Bit | Ghi chú |

@@ -15,7 +15,7 @@ namespace PawAI.Tests
             Features.EnableAll();
             Features.Reset();
             Assert.IsFalse(Features.Walks, "đi dạo");
-            Assert.IsFalse(Features.Pvp, "PvP");
+            Assert.IsFalse(Features.Pvp, "PvP / đấu 1vs1 (G51): mặc định tắt, bật ở bảng DEV");
             Assert.IsFalse(Features.Tricks, "dạy trò");
             Assert.IsFalse(Features.Kitchen, "bếp");
             Assert.IsFalse(Features.Shop, "quầy hàng + phụ kiện");
