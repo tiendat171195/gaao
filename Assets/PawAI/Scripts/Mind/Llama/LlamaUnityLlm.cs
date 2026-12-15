@@ -19,7 +19,7 @@ namespace PawAI.Mind.Llama
     public sealed class LlamaUnityLlm : ILocalLlm
     {
         /// <summary>Ngữ cảnh 2048 token là đủ cho lời nhắc của bé (ít RAM hơn mặc định 8192 của LLMUnity).</summary>
-        public const int ContextSize = 2048;
+        public const int ContextSize = MindBudget.ContextTokens;
 
         /// <summary>Đợi model chạy tối đa bấy nhiêu giây (model nạp kiểu ánh xạ file, thường vài giây).</summary>
         public const float StartTimeoutSeconds = 120f;

@@ -174,7 +174,7 @@ namespace PawAI.Pet
     public static class MindRules
     {
         public const int MaxDiaryChars = 900;
-        public const int MaxFactsChars = 1400;
+        public const int MaxFactsChars = 1000;   // mốc 7: 1400 làm lời nhắc nhật ký sát trần ngữ cảnh
         public const int MaxNewMemories = 3;
         public const int MaxHabits = 6;
         public const int MaxLikes = 6;

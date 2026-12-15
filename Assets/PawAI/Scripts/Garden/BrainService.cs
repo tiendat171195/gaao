@@ -131,6 +131,8 @@ namespace PawAI.Garden
         private readonly List<IDisposable> _subs = new List<IDisposable>();
         private DateTime _lastCuddleUtc = DateTime.MinValue;
         private DateTime _sentUtc, _retryUtc = DateTime.MinValue;
+        private readonly System.Diagnostics.Stopwatch _clock = new System.Diagnostics.Stopwatch();
+        private readonly MindStat[] _stats = new MindStat[(int)MindKind.Wish + 1];
         private bool _inFlight;
         private int _ticket;
         private DiaryEntry _reflectEntry;
@@ -244,6 +246,25 @@ namespace PawAI.Garden
         /// Mốc 6: não quyết bé hay đòi loại mong muốn nào lúc này (WishService nhân vào trọng số): tính nết hiện tại × thói quen của
         /// chủ quanh giờ này × chủ hay chiều / hay để hụt × trời.
         /// </summary>
+        /// <summary>Mốc 7: bé nghĩ mỗi loại việc mất bao lâu trên máy này (đo thật, chỉ trong phiên chơi; bảng DEV hiện).</summary>
+        public MindStat StatOf(MindKind k)
+        {
+            int i = (int)k;
+            return i >= 0 && i < _stats.Length ? _stats[i] : null;
+        }
+
+        private void Measure(MindKind k, long ms, bool ok)
+        {
+            int i = (int)k;
+            if (i < 0 || i >= _stats.Length) return;
+            MindStat st = _stats[i] ?? (_stats[i] = new MindStat());
+            st.Calls++;
+            if (!ok) st.Fails++;
+            st.LastMs = ms;
+            st.TotalMs += ms;
+            if (ms > st.MaxMs) st.MaxMs = ms;
+        }
+
         public float WishTaste(WishKind k) =>
             WishMind.Taste(Data, k, LocalNow, RainingNow?.Invoke() ?? false, SunnyNow?.Invoke() ?? false);
 
@@ -948,6 +969,7 @@ namespace PawAI.Garden
             _inFlight = true;
             _sentKind = kind;
             _sentUtc = _time.UtcNow;
+            _clock.Restart();
             int ticket = ++_ticket;
             string petId = _pets.Current?.Id;
             Mind.Think(req, (reply, error) =>
@@ -955,6 +977,7 @@ namespace PawAI.Garden
                 if (ticket != _ticket || _pets.Current?.Id != petId) return;   // quá hạn / đã có thú mới: bỏ
                 _inFlight = false;
                 MindReply clean = MindRules.Sanitize(reply, kind);
+                Measure(kind, _clock.ElapsedMilliseconds, clean != null);
                 if (clean == null && kind == MindKind.Wish)   // không viết được câu xin: bé đã kêu + có đám mây rồi
                 {
                     LastError = error ?? "empty";
@@ -1396,5 +1419,13 @@ namespace PawAI.Garden
             foreach (IDisposable s in _subs) s.Dispose();
             _subs.Clear();
         }
+    }
+
+    /// <summary>Mốc 7: số đo bé nghĩ bằng LLM trên máy thật (mỗi loại việc).</summary>
+    public sealed class MindStat
+    {
+        public int Calls, Fails;
+        public long LastMs, MaxMs, TotalMs;
+        public long AvgMs => Calls == 0 ? 0 : TotalMs / Calls;
     }
 }

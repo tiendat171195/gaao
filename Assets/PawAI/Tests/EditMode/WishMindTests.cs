@@ -152,6 +152,8 @@ namespace PawAI.Tests
             Assert.IsFalse(string.IsNullOrEmpty(req.Said));
             Assert.AreEqual(1, _lines.Count);
             Assert.AreEqual("Bạn ơi, chơi bóng với mình nha", _lines[0].Text);
+            Assert.AreEqual(1, _brain.StatOf(MindKind.Wish).Calls, "bảng DEV đếm + đo thời gian bé nghĩ");
+            Assert.IsNull(_brain.StatOf(MindKind.Plan), "chưa nghĩ loại này");
         }
 
         [Test]

@@ -523,6 +523,14 @@ namespace PawAI.App
             GUILayout.Label(traits.ToString(), _small);
             GUILayout.Label("AI trên máy: " + (mind != null ? mind.Status() : "không có") + $" · còn {brain.CallsLeft}/{brain.Config.CallsPerDay} lượt · tổng {b.MindCallsTotal}" +
                             (brain.Thinking ? " · đang nghĩ" : "") + (brain.LastError != null ? " · lỗi gần nhất: " + brain.LastError : ""), _small);
+            var speed = new System.Text.StringBuilder("Tốc độ nghĩ (phiên này):");
+            for (int k = 0; k <= (int)MindKind.Wish; k++)
+            {
+                MindStat st = brain.StatOf((MindKind)k);
+                if (st == null) continue;
+                speed.Append($" {(MindKind)k} {st.Calls}× tb {st.AvgMs / 1000f:0.0}s max {st.MaxMs / 1000f:0.0}s" + (st.Fails > 0 ? $" hỏng {st.Fails}" : "") + " ·");
+            }
+            GUILayout.Label(speed.Length > 26 ? speed.ToString().TrimEnd('·', ' ') : speed + " chưa nghĩ lần nào", _small);
             if (Features.Pvp)
             {
                 CombatMemory m = b.Combat;

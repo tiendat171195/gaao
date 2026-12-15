@@ -117,6 +117,22 @@ namespace PawAI.Pet
     /// Model nhỏ (dưới 1 tỉ tham số) làm tốt việc ngắn, rõ khuôn: mỗi lần chỉ nhờ 1 việc nhỏ, ép khuôn bằng ngữ pháp,
     /// rồi lọc kỹ (bỏ câu tiếng Anh, câu lộ "AI", câu quá dài) — câu nào hỏng thì bỏ, lúc đó bé chỉ kêu.
     /// </summary>
+    /// <summary>
+    /// Mốc 7: ngân sách ngữ cảnh của LLM nhỏ trên máy. Lời nhắc hệ thống + lời nhắc + câu trả lời phải vừa <see cref="ContextTokens"/>,
+    /// kể cả khi bé già, nhớ đầy, chat dài nhất (test MindBudgetTests kiểm). Ước lượng token thiên về dư (tiếng Việt có dấu tốn token).
+    /// </summary>
+    public static class MindBudget
+    {
+        public const int ContextTokens = 2048;
+
+        /// <summary>Số ký tự trung bình 1 token (ước lượng thấp cho chắc; trên máy thật bảng DEV ghi số đo được).</summary>
+        public const float CharsPerToken = 2.5f;
+
+        public static int EstimateTokens(string s) => string.IsNullOrEmpty(s) ? 0 : (int)Math.Ceiling(s.Length / CharsPerToken);
+
+        public static int Estimate(LlmCall call) => call == null ? 0 : EstimateTokens(MindPrompts.System) + EstimateTokens(call.User) + call.MaxTokens;
+    }
+
     public static class MindPrompts
     {
         /// <summary>Lời nhắc hệ thống (cố định: model giữ sẵn trong bộ nhớ đệm, mỗi lần nhờ chỉ tính thêm phần mới).</summary>
@@ -142,8 +158,13 @@ namespace PawAI.Pet
         public const int ThoughtsPerCall = 8;
 
         /// <summary>Hồ sơ bé (đầu mọi lời nhắc).</summary>
-        public static string PetCard(MindPet p)
+        /// <summary>
+        /// Hồ sơ bé đầu mỗi lời nhắc (giữ y nguyên giữa các lần để llama.cpp dùng lại phần đã đọc). `brief` (chat, xin mong muốn:
+        /// cần trả lời nhanh) = hồ sơ gọn: tự giới thiệu ngắn, 3 thói quen, 3 ký ức gần nhất (mốc 7: lời nhắc dài = bé trả lời chậm trên máy).
+        /// </summary>
+        public static string PetCard(MindPet p, bool brief = false)
         {
+            int likes = brief ? BriefLikes : MindRules.MaxLikes, habits = brief ? BriefHabits : MindRules.MaxHabits, memories = brief ? BriefMemories : 6;
             var sb = new StringBuilder();
             sb.Append("HỒ SƠ BÉ\nTên: ").Append(p.Name).Append('\n');
             sb.Append("Tính cách: ").Append(PersonalityNames.Of((Personality)Math.Max(0, Math.Min(7, p.Personality)))).Append('\n');
@@ -153,12 +174,12 @@ namespace PawAI.Pet
             sb.Append("Tuổi: ").Append(p.AgeDays.ToString("0", CultureInfo.InvariantCulture)).Append(" ngày · Thân với bạn: ")
               .Append(BondNames[Math.Max(0, Math.Min(BondNames.Length - 1, p.BondLevel))]).Append('\n');
             if (!string.IsNullOrEmpty(p.Owner)) sb.Append("Tên của bạn (người chủ): ").Append(p.Owner).Append('\n');
-            if (!string.IsNullOrEmpty(p.Summary)) sb.Append("Bé tự giới thiệu: ").Append(p.Summary).Append('\n');
-            if (p.Likes != null && p.Likes.Count > 0) sb.Append("Bé thích: ").Append(string.Join(", ", p.Likes)).Append('\n');
-            if (p.Habits != null && p.Habits.Count > 0) sb.Append("Bé để ý thấy: ").Append(string.Join("; ", p.Habits)).Append('\n');
+            if (!string.IsNullOrEmpty(p.Summary)) sb.Append("Bé tự giới thiệu: ").Append(brief ? BrainRules.Clean(p.Summary, BriefSummaryChars) : p.Summary).Append('\n');
+            if (p.Likes != null && p.Likes.Count > 0) sb.Append("Bé thích: ").Append(string.Join(", ", p.Likes.GetRange(0, Math.Min(likes, p.Likes.Count)))).Append('\n');
+            if (p.Habits != null && p.Habits.Count > 0) sb.Append("Bé để ý thấy: ").Append(string.Join("; ", p.Habits.GetRange(0, Math.Min(habits, p.Habits.Count)))).Append('\n');
             if (p.Memories != null && p.Memories.Count > 0)
             {
-                int from = Math.Max(0, p.Memories.Count - 6);   // lời nhắc ngắn: model nhỏ đọc nhanh hơn
+                int from = Math.Max(0, p.Memories.Count - memories);   // lời nhắc ngắn: model nhỏ đọc nhanh hơn
                 sb.Append("Bé nhớ: ").Append(string.Join("; ", p.Memories.GetRange(from, p.Memories.Count - from))).Append('\n');
             }
             return sb.ToString();
@@ -432,11 +453,15 @@ namespace PawAI.Pet
         /// </summary>
         public static LlmCall Chat(MindRequest r)
         {
-            var sb = new StringBuilder(PetCard(r.Pet));
+            var sb = new StringBuilder(PetCard(r.Pet, true));
             if (!string.IsNullOrEmpty(r.Weather)) sb.Append("Trời lúc này: ").Append(r.Weather.ToLowerInvariant()).Append('\n');
-            if (r.Talk != null && r.Talk.Count > 0) sb.Append("\nVỪA NÓI CHUYỆN:\n").Append(string.Join("\n", r.Talk)).Append('\n');
+            if (r.Talk != null && r.Talk.Count > 0)
+            {
+                sb.Append("\nVỪA NÓI CHUYỆN:\n");
+                for (int i = Math.Max(0, r.Talk.Count - ChatTalkLines); i < r.Talk.Count; i++) sb.Append(BrainRules.Clean(r.Talk[i], ChatTalkChars)).Append('\n');
+            }
             sb.Append("\nBạn vừa nói: \"").Append(r.Said).Append("\"\n");
-            if (!string.IsNullOrEmpty(r.DayFacts)) sb.Append(r.DayFacts).Append('\n');
+            if (!string.IsNullOrEmpty(r.DayFacts)) sb.Append(BrainRules.Clean(r.DayFacts, ChatGistChars)).Append('\n');
             sb.Append("\nViết 1 câu ngắn (dưới 18 chữ) ").Append(r.Pet.Name).Append(" trả lời bạn, xưng \"mình\", gọi \"bạn\", giọng ")
               .Append(Voice(r.Pet.Personality)).Append(". Bé là thú cưng: chưa hiểu thì ngây ngô hỏi lại, không giảng giải, không hứa điều bé không làm được.");
             return new LlmCall { User = sb.ToString(), Grammar = "root ::= [^\\n]+", MaxTokens = 44, Temperature = 0.85f };
@@ -448,7 +473,7 @@ namespace PawAI.Pet
         /// </summary>
         public static LlmCall Wish(MindRequest r)
         {
-            var sb = new StringBuilder(PetCard(r.Pet));
+            var sb = new StringBuilder(PetCard(r.Pet, true));
             if (!string.IsNullOrEmpty(r.Weather)) sb.Append("Trời lúc này: ").Append(r.Weather.ToLowerInvariant()).Append('\n');
             sb.Append("\nBé đang rất muốn ").Append(r.Said).Append('.');
             if (!string.IsNullOrEmpty(r.DayFacts)) sb.Append(" Vì ").Append(r.DayFacts).Append('.');
@@ -469,6 +494,12 @@ namespace PawAI.Pet
             if (s.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length > MaxAnswerWords) return null;
             return s;
         }
+
+        /// <summary>Hồ sơ gọn cho chat / xin mong muốn (mốc 7).</summary>
+        public const int BriefLikes = 4, BriefHabits = 3, BriefMemories = 3, BriefSummaryChars = 160;
+
+        /// <summary>Chat: chỉ đưa bấy nhiêu dòng gần nhất, mỗi dòng cắt bấy nhiêu ký tự (đủ nhớ mạch chuyện, lời nhắc vẫn ngắn).</summary>
+        public const int ChatTalkLines = 6, ChatTalkChars = 100, ChatGistChars = 200;
 
         /// <summary>Câu trả lời chat: tối đa bấy nhiêu chữ (dài hơn câu tự nói một chút, vẫn vừa bong bóng).</summary>
         public const int MaxAnswerWords = 20;
