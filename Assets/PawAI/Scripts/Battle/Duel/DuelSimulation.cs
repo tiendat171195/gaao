@@ -948,6 +948,7 @@ namespace PawAI.Battle
         {
             Hunter h = f.Body;
             if (amount <= 0f || !f.Alive) return;
+            if (f.Boss != DuelBossKind.None) amount *= _cfg.BossHealMul;   // boss trâu sẵn: hồi theo % máu tối đa thì hồi quá nhiều
             float before = h.Hp;
             h.Hp = Math.Min(h.MaxHp, h.Hp + amount);
             if (h.Hp > before) Emit(HuntEventKind.Healed, f.Side, -1, h.Hp - before, false, h.X, h.Y, 0);

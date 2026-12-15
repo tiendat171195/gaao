@@ -1,3 +1,4 @@
+using System;
 using PawAI.Core;
 using PawAI.Pet;
 
@@ -44,8 +45,9 @@ namespace PawAI.Battle
             var fight = new TowerFight { Floor = f };
             if (f.Monster)
             {
-                fs.Hp *= tc.MonsterHp;
-                fs.Atk *= tc.MonsterAtk;
+                int st = Math.Max(0, Math.Min(tc.MonsterHpMul.Length - 1, (int)f.Stage));
+                fs.Hp *= tc.MonsterHpMul[st] * tc.MonsterHp;
+                fs.Atk *= tc.MonsterAtkMul[st] * tc.MonsterAtk;
                 fight.Sim = new DuelSimulation(me, myKit, new DuelMonsterSpec { Kind = f.MonsterKind, Stats = fs, Elite = f.Elite }, seed, cfg);
                 fight.Foe = new LocalController();
                 fight.FoeKit = new BattleKit(BattleElement.None, (int)f.Stage);

@@ -105,7 +105,8 @@ namespace PawAI.Tests
             for (int n = 2; n <= 100; n++)
             {
                 Assert.GreaterOrEqual((int)TowerBook.Get(n).Stage, (int)TowerBook.Get(n - 1).Stage, "giai đoạn không lùi");
-                Assert.GreaterOrEqual(TowerBook.Get(n).BotSkill + 0.11f, TowerBook.Get(n - 1).BotSkill, "tay nghề không tụt mạnh");
+                if (TowerBook.Get(n).Stage == TowerBook.Get(n - 1).Stage)   // sang giai đoạn mới thì bot hạ tay nghề (đối thủ đã to hơn hẳn)
+                    Assert.GreaterOrEqual(TowerBook.Get(n).BotSkill + 0.11f, TowerBook.Get(n - 1).BotSkill, "tay nghề không tụt mạnh");
             }
             Assert.AreEqual(EvolutionStage.Baby, TowerBook.Get(1).Stage);
             Assert.AreEqual(EvolutionStage.Child, TowerBook.Get(6).Stage);
@@ -113,7 +114,7 @@ namespace PawAI.Tests
             Assert.AreEqual(EvolutionStage.Adult, TowerBook.Get(46).Stage);
             Assert.AreEqual(EvolutionStage.Ultimate, TowerBook.Get(81).Stage);
             Assert.Less(TowerBook.Get(1).BotSkill, 0.25f);
-            Assert.Greater(TowerBook.Get(100).BotSkill, 0.9f);
+            Assert.Greater(TowerBook.Get(100).BotSkill, 0.6f);
         }
 
         [Test]

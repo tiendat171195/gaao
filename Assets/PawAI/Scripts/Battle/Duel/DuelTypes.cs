@@ -102,10 +102,13 @@ namespace PawAI.Battle
 
         /// <summary>Boss bé nhiễm bóng: còn ≤ PhaseTwoBelow máu thì gầm (miễn thương RoarSeconds giây), ATK × PhaseTwoAtk;
         /// ≤ EnrageBelow thì nổi giận: chạy nhanh × EnrageSpeed, hồi chiêu × EnrageCooldown.</summary>
-        public float BossPhaseTwoAtk = 1.15f;
+        public float BossPhaseTwoAtk = 1.1f;
         public float BossEnrageSpeed = 1.12f;
         public float BossEnrageCooldown = 0.7f;
         public float BossRoarSeconds = 1.1f;
+
+        /// <summary>Boss bé nhiễm bóng hồi máu (khiên nước, hút máu) × bấy nhiêu.</summary>
+        public float BossHealMul = 0.6f;
 
         /// <summary>Luật bãi đang bật (Leo tháp). None = bãi trơn như trận 1vs1.</summary>
         public DuelHazard Hazard = DuelHazard.None;

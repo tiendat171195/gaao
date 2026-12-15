@@ -23,6 +23,9 @@ namespace PawAI.Battle
 
         /// <summary>Đổi hệ theo giai đoạn (Chúa Tể Bóng Đêm, tầng 100): cứ mất 1/5 máu lại sang hệ kế tiếp.</summary>
         public bool Shifter;
+
+        /// <summary>Máu × riêng boss này (bộ chiêu theo hệ mạnh yếu khác nhau — chỉnh bằng Tools/TowerBalance).</summary>
+        public float HpMul = 1f;
     }
 
     /// <summary>1 chủ đề = 1 khối 10 tầng: tên, bãi (hình), luật bãi, quái + loài bé nhiễm bóng hay gặp, boss.</summary>
@@ -97,21 +100,32 @@ namespace PawAI.Battle
         public int[] StageStarts = { 1, 6, 21, 46, 81 };
 
         /// <summary>Hệ số chỉ số theo thứ tự tầng trong khối (5 = tinh anh, 7 = thử thách, 10 = boss) — tăng dần, tinh anh / boss là bậc nhảy.</summary>
-        public float[] BlockFactors = { 0.8f, 0.84f, 0.88f, 0.92f, 1f, 0.95f, 0.97f, 1f, 1.03f, 1.06f };
+        public float[] BlockFactors = { 0.88f, 0.89f, 0.9f, 0.91f, 0.92f, 0.92f, 0.92f, 0.93f, 0.93f, 0.92f };
 
         /// <summary>Đi hết 1 giai đoạn (vd Adult tầng 46 → 80) chỉ số tăng thêm bấy nhiêu phần (cùng giai đoạn mà tầng sau vẫn khó hơn).</summary>
-        public float StageRamp = 0.22f;
+        public float StageRamp = 0.07f;
+
+        /// <summary>Chỉ số × thêm theo giai đoạn: bé mình từ Adult có chỉ số dạng hệ (+15 % 1 chỉ số), đối thủ thì không — bù lại cho ngang.</summary>
+        public float[] StageBoost = { 1f, 1f, 1.02f, 1.05f, 1.05f };
 
         /// <summary>Máu thêm: tinh anh / boss bé nhiễm bóng / boss quái (quái trùm đã trâu sẵn theo bộ đòn).</summary>
-        public float EliteHp = 1.35f;
-        public float VillainBossHp = 1.6f;
-        public float MonsterBossHp = 1.0f;
+        public float EliteHp = 1.15f;
+        public float VillainBossHp = 1.1f;
+        public float MonsterBossHp = 1.1f;
 
-        /// <summary>Quái đánh tay đôi: máu / công × bấy nhiêu so với chỉ số chuẩn của tầng (bộ đòn quái khác bé: chỉnh bằng Tools/TowerBalance).</summary>
+        /// <summary>
+        /// Quái đánh tay đôi: máu × MonsterHpMul, công × MonsterAtkMul theo giai đoạn so với chỉ số chuẩn của tầng — quái ra đòn chậm, báo trước, dễ né hơn
+        /// bé nhiễm bóng nên phải trâu + đau hơn mới ngang sức; bé nhỏ chưa có chiêu / khiên nên hệ số thấp hơn (đo bằng Tools/TowerBalance).
+        /// MonsterHp / MonsterAtk nhân thêm (chỉnh nhanh).
+        /// </summary>
+        public float[] MonsterHpMul = { 1.5f, 1.9f, 2.2f, 2.4f, 2.6f };
+        public float[] MonsterAtkMul = { 2.1f, 2.6f, 3.1f, 3.4f, 3.7f };
         public float MonsterHp = 1f, MonsterAtk = 1f;
 
-        /// <summary>Tay nghề bot: tầng 1 → tầng 100; tinh anh / boss cộng thêm.</summary>
-        public float SkillFirst = 0.15f, SkillLast = 0.92f, EliteSkill = 0.05f, BossSkill = 0.08f;
+        /// <summary>Tay nghề bot theo giai đoạn chuẩn của tầng: đầu giai đoạn SkillLow → cuối giai đoạn SkillHigh; tinh anh / boss cộng thêm.</summary>
+        public float[] SkillLow = { 0.15f, 0.2f, 0.25f, 0.3f, 0.35f };
+        public float[] SkillHigh = { 0.35f, 0.45f, 0.5f, 0.55f, 0.62f };
+        public float EliteSkill = 0.04f, BossSkill = 0.05f;
 
         /// <summary>Sao thứ 2: thắng còn ≥ bấy nhiêu máu. Sao thứ 3: thắng trong TimeTarget giây (thường / tinh anh / boss).</summary>
         public float TwoStarHp = 0.5f;
@@ -222,8 +236,9 @@ namespace PawAI.Battle
                 Style = (BotStyle)rng.Next(4),
             };
             float growth = 1f + c.StageRamp * c.StageProgress(n);
-            f.StatFactor = c.BlockFactors[k - 1] * growth;
-            f.BotSkill = c.SkillFirst + (c.SkillLast - c.SkillFirst) * (n - 1) / (TowerConfig.Floors - 1f);
+            f.StatFactor = c.BlockFactors[k - 1] * growth * c.StageBoost[(int)f.Stage];
+            int si = (int)f.Stage;
+            f.BotSkill = c.SkillLow[si] + (c.SkillHigh[si] - c.SkillLow[si]) * c.StageProgress(n);
             if (kind == TowerFloorKind.Elite) f.BotSkill += c.EliteSkill;
             if (kind == TowerFloorKind.Boss) f.BotSkill += c.BossSkill;
             f.BotSkill = Math.Min(0.97f, f.BotSkill);
@@ -237,7 +252,7 @@ namespace PawAI.Battle
                 f.Species = b.Species;
                 f.Element = b.Element;
                 f.Shifter = b.Shifter;
-                f.HpFactor = b.Monster ? c.MonsterBossHp : c.VillainBossHp;
+                f.HpFactor = (b.Monster ? c.MonsterBossHp : c.VillainBossHp) * b.HpMul;
                 f.Style = BotStyle.Aggressive;
                 f.FoeName = b.Name;
                 f.FoeTitle = b.Title;
@@ -246,6 +261,13 @@ namespace PawAI.Battle
             {
                 f.Monster = k == 2 || k == 4 || k == 8 || (kind == TowerFloorKind.Elite && block % 2 == 0);
                 f.MonsterKind = t.Monsters[rng.Next(t.Monsters.Length)];
+                if (kind == TowerFloorKind.Elite && MonsterBook.Get(f.MonsterKind).Flying > 0f)   // đầu đàn bay khó đánh trúng quá: chọn loài đi bộ
+                    foreach (MonsterKind mk in t.Monsters)
+                        if (MonsterBook.Get(mk).Flying <= 0f)
+                        {
+                            f.MonsterKind = mk;
+                            break;
+                        }
                 f.Species = t.Villains[rng.Next(t.Villains.Length)];
                 f.Element = t.Elements[rng.Next(t.Elements.Length)];
                 f.CounterPick = !f.Monster && block >= 1 && (k == 6 || k == 9);
@@ -307,8 +329,8 @@ namespace PawAI.Battle
                 new TowerTheme
                 {
                     Index = 1, Name = "Hồ Sương Mù", Arena = 2, Hazard = DuelHazard.Fog, HazardName = "Sương mù",
-                    Blurb = "Mặt hồ phủ sương dày. Chiêu từ xa khó thấy hơn — đứng gần mà đọc vùng đỏ.",
-                    HazardHint = "Sương dày: vùng đỏ ở xa mờ đi, nhìn kỹ dưới chân!",
+                    Blurb = "Mặt hồ phủ sương dày. Đối thủ khuất trong sương — đứng gần mới thấy nhau.",
+                    HazardHint = "Sương dày: đối thủ ở xa bị che khuất — áp sát mà đánh!",
                     Monsters = new[] { MonsterKind.Slime, MonsterKind.Bat }, Villains = new[] { Species.Turtle, Species.Fox, Species.Sparrow },
                     Elements = new[] { Water, Shadow, Light },
                     Boss = new TowerBossDef { Name = "Vua Nhờn Sương", Title = "Boss Hồ Sương Mù", Monster = true, Kind = MonsterKind.KingSlime },

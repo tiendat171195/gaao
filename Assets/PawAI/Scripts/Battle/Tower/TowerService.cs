@@ -177,16 +177,16 @@ namespace PawAI.Battle
         }
 
         /// <summary>Chỉ số chuẩn của đối thủ tầng này (trước hệ số riêng của quái / boss): thú chuẩn của giai đoạn tầng × hệ số tầng.</summary>
-        public PetStats FoeStats(int floor)
+        public PetStats FoeStats(int floor) => FoeStatsFor(TowerBook.Get(floor), _pets.Config.Stats);
+
+        /// <summary>Chỉ số chuẩn của đối thủ tầng `f` (tĩnh: Tools/TowerBalance dùng chung).</summary>
+        public static PetStats FoeStatsFor(TowerFloor f, StatsConfig c)
         {
-            TowerFloor f = TowerBook.Get(floor);
-            StatsConfig c = _pets.Config.Stats;
-            AdultForm form = f.Stage >= EvolutionStage.Adult && f.Element != BattleElement.None ? (AdultForm)(int)f.Element : AdultForm.None;
-            PetStats p = StatsRules.Compute(f.Stage, form, 1f, c);
-            p.Hp *= f.StatFactor * f.HpFactor;
+            // không cộng chỉ số dạng hệ (dạng Nước +SPD, Lửa +ATK làm vài tầng khó vọt) — hệ chỉ đổi bộ chiêu
+            PetStats p = StatsRules.Compute(f.Stage, AdultForm.None, 1f, c);
+            p.Hp *= f.StatFactor * f.HpFactor;   // tốc độ không nhân: SPD đổi nhịp đánh, làm trận nhạy quá (đo bằng Tools/TowerBalance)
             p.Atk *= f.StatFactor;
             p.Def *= f.StatFactor;
-            p.Spd *= f.StatFactor;
             p.Power = StatsRules.Power(p, c);
             return p;
         }
@@ -205,7 +205,6 @@ namespace PawAI.Battle
             p.Hp *= f.StatFactor * f.HpFactor;
             p.Atk *= f.StatFactor;
             p.Def *= f.StatFactor;
-            p.Spd *= f.StatFactor;
             return StatsRules.Power(p, c);
         }
 
