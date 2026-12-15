@@ -203,7 +203,7 @@ namespace PawAI.Garden
             {
                 PetData p = _pets.Current;
                 if (p == null) return null;
-                if (p.Brain == null) p.Brain = BrainRules.NewBrain(p.Hidden);
+                if (p.Brain == null) p.Brain = BrainRules.NewBrain(p.Hidden, PetService.SpeciesOf(p));
                 RecallData r = p.Brain.Recall ?? (p.Brain.Recall = new RecallData());
                 if (!r.Quirks.Set) r.Quirks = RecallRules.Seed(p.Hidden?.Seed ?? 1U, p.Hidden?.Personality ?? Personality.Calm);
                 return r;

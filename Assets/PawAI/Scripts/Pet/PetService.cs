@@ -53,9 +53,10 @@ namespace PawAI.Pet
         /// 9 = Phase 12 (tình thân, trò, sổ kỷ niệm, đi dạo). 10 = Phase 13 (mong muốn, nhật ký, món nấu).
         /// 11 = Phase 14 (bộ não riêng của bé: tính nết, thói quen, trí nhớ trận đấu).
         /// 12 = Phase 23 (giờ lớn: file cũ lấy giờ lớn = số giờ tuổi, giữ giai đoạn đang có; thuốc tặng lần ốm đầu).
+        /// 13 = Phase 27 (Brain v2: lịch của chủ, nhật ký 7 ngày, cách dạy đánh khi săn, não sơ sinh theo loài).
         /// File bản cũ vẫn đọc được.
         /// </summary>
-        public const int CurrentVersion = 12;
+        public const int CurrentVersion = 13;
         public int Version = CurrentVersion;
 
         /// <summary>Thú đang sống. null khi thú đã mất và trứng chưa nở.</summary>
@@ -225,7 +226,7 @@ namespace PawAI.Pet
             {
                 PetData p = Current;
                 if (p == null) return null;
-                BrainData b = p.Brain ?? (p.Brain = BrainRules.NewBrain(p.Hidden));
+                BrainData b = p.Brain ?? (p.Brain = BrainRules.NewBrain(p.Hidden, SpeciesOf(p)));
                 BrainRules.Fix(b);
                 return b;
             }
@@ -662,7 +663,29 @@ namespace PawAI.Pet
 
         public void Save()
         {
-            if (_game != null) _save.Save(SaveKey, _game);
+            if (_game == null) return;
+            TrimBrain();
+            _save.Save(SaveKey, _game);
+        }
+
+        private static readonly NewtonsoftSerializer BrainSizer = new NewtonsoftSerializer();
+        private DateTime _brainTrimmedUtc;
+
+        /// <summary>Giữ bộ não dưới 64 KB (Phase 27): đo 10 phút / lần, quá trần thì cắt thứ ít quan trọng nhất.</summary>
+        private void TrimBrain()
+        {
+            BrainData b = _game.Pet?.Brain;
+            DateTime now = _time.UtcNow;
+            if (b == null || (now - _brainTrimmedUtc).TotalMinutes < 10 && _brainTrimmedUtc <= now) return;
+            _brainTrimmedUtc = now;
+            BrainRules.Trim(b, x => System.Text.Encoding.UTF8.GetByteCount(BrainSizer.Serialize(x)));
+        }
+
+        /// <summary>Loài của bé theo DNA (mã lạ thì coi là Mèo).</summary>
+        public static Species SpeciesOf(PetData p)
+        {
+            int s = p?.Dna?.Species ?? 0;
+            return Enum.IsDefined(typeof(Species), s) ? (Species)s : Species.Cat;
         }
 
         private PetData NewPet(string name, PetDna dna, HiddenGenes hidden)
@@ -680,7 +703,7 @@ namespace PawAI.Pet
                 Health = new PetHealth(),
                 Growth = new PetGrowth(),
                 Bond = BondRules.NewBond(now),
-                Brain = BrainRules.NewBrain(hidden),   // bộ não riêng (Phase 14)
+                Brain = BrainRules.NewBrain(hidden, (Species)dna.Species),   // bộ não sơ sinh của loài (Phase 14, 27)
             };
         }
 
@@ -708,7 +731,8 @@ namespace PawAI.Pet
                 }
                 if (g.Pet.Bond == null) g.Pet.Bond = BondRules.Backfill(g.Pet, now, cfg.Bond, EvolutionRules.CareScore(gr));
                 FixBond(g.Pet.Bond);
-                if (g.Pet.Brain == null) g.Pet.Brain = BrainRules.NewBrain(g.Pet.Hidden);   // file trước Phase 14: não mới theo tính cách bẩm sinh
+                if (g.Pet.Brain == null) g.Pet.Brain = BrainRules.NewBrain(g.Pet.Hidden, SpeciesOf(g.Pet));   // file trước Phase 14: não mới theo tính cách bẩm sinh
+                if (g.Pet.Brain.Version < 2) g.Pet.Brain.Species = (int)SpeciesOf(g.Pet);   // não trước Phase 27: ghi loài trước khi nâng cấp
                 BrainRules.Fix(g.Pet.Brain);
                 if (g.Version < 12)   // trước Phase 23 chưa có giờ lớn: lấy = số giờ tuổi (mốc mới thấp hơn nên không bé nào bị lùi giai đoạn)
                 {

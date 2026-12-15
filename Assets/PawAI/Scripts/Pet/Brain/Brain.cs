@@ -223,11 +223,40 @@ namespace PawAI.Pet
 
         /// <summary>Phase 22 (G40): trí nhớ tạm thời + cảm giác thích / ghét + thói quen riêng + nét bẩm sinh (lớp phản ứng).</summary>
         public RecallData Recall = new RecallData();
+
+        // ---- Phase 27 · Brain v2 (mốc 1) ----
+
+        /// <summary>Bản não (0 = trước Phase 27, đọc vào thì nâng lên BrainRules.CurrentVersion).</summary>
+        public int Version;
+
+        /// <summary>Loài của bộ não sơ sinh (mã enum Species): mỗi loài 1 cách học riêng (SpeciesMind).</summary>
+        public int Species;
+
+        /// <summary>Bé tự học lịch của chủ (48 ô nửa giờ × 8 việc, phai dần).</summary>
+        public OwnerModel Owner = new OwnerModel();
+
+        /// <summary>7 ngày gần nhất bé nhớ rõ (cũ nhất trước).</summary>
+        public List<DayLog> Days = new List<DayLog>();
+
+        /// <summary>Cách chủ dạy bé đánh khi săn quái (mốc 3).</summary>
+        public HuntStyle Hunt = new HuntStyle();
+
+        /// <summary>Bé tin chủ bao nhiêu (0..1): chủ đến đúng giờ bé chờ thì tăng, để bé chờ hụt thì giảm.</summary>
+        public float Trust;
+
+        /// <summary>Bé quen tự lo bao nhiêu (0..1): chủ bỏ bê lâu thì tăng, chăm đều lại thì giảm dần.</summary>
+        public float SelfReliance;
     }
 
     /// <summary>Luật bộ não (C# thuần, không ngẫu nhiên ngoài seed của bé): khởi tạo, đổi tính nết, thói quen, lời tả.</summary>
     public static class BrainRules
     {
+        /// <summary>2 = Phase 27 (lịch của chủ, nhật ký 7 ngày, cách dạy đánh, não sơ sinh theo loài).</summary>
+        public const int CurrentVersion = 2;
+
+        /// <summary>Trần dung lượng 1 bộ não khi lưu (JSON): file lưu không phình theo năm tháng.</summary>
+        public const int MaxBytes = 64 * 1024;
+
         public const int TraitCount = 7;
         public const int ActivityCount = 10;
         public const int MaxMemories = 16;
@@ -267,10 +296,14 @@ namespace PawAI.Pet
 
         public static string ActivityName(ActivityKind k) => ActivityNames[(int)k];
 
-        /// <summary>Bộ não mới cho bé (tính nết theo gene + chút khác biệt riêng theo seed).</summary>
-        public static BrainData NewBrain(HiddenGenes h)
+        /// <summary>
+        /// Bộ não sơ sinh cho bé: bản năng của loài (SpeciesMind) + tính nết theo gene + chút khác biệt riêng theo seed.
+        /// Bé mới (nở lần đầu, nở lại sau khi bé cũ mất) luôn bắt đầu từ đây, không mang gì từ bé trước.
+        /// </summary>
+        public static BrainData NewBrain(HiddenGenes h, Species species = PawAI.Pet.Species.Cat)
         {
-            var b = new BrainData();
+            SpeciesMind sm = SpeciesMind.For(species);
+            var b = new BrainData { Version = CurrentVersion, Species = (int)species, Trust = sm.StartTrust, SelfReliance = sm.StartSelfReliance };
             Fix(b);
             uint seed = h?.Seed ?? 1U;
             int p = (int)(h?.Personality ?? Personality.Calm);
@@ -279,6 +312,7 @@ namespace PawAI.Pet
                 uint r = Mix(seed, (uint)i);
                 float jitter = ((r % 2001U) / 1000f - 1f) * 0.1f;   // ±0,1
                 float v = p >= 0 && p < Base.Length ? Base[p][i] + jitter : 0.2f + (r % 601U) / 1000f;   // Thất thường: 0,2..0,8
+                if (sm.TraitBias != null && i < sm.TraitBias.Length) v += sm.TraitBias[i];   // bản năng của loài
                 b.Traits[i] = Clamp(v, TraitMin, TraitMax);
             }
             b.Recall.Quirks = RecallRules.Seed(seed, h?.Personality ?? Personality.Calm);   // nét riêng bẩm sinh (Phase 22)
@@ -303,6 +337,87 @@ namespace PawAI.Pet
                 b.Combat.Counts = Relayout(b.Combat.Counts, CombatMemory.OldActions, CombatMemory.Actions);
             b.Combat.Counts = Size(b.Combat.Counts, CombatMemory.Situations * CombatMemory.Actions, 0f);
             if (b.Combat.Recent == null) b.Combat.Recent = new List<FightLog>();
+            if (b.Owner == null) b.Owner = new OwnerModel();
+            OwnerRules.Fix(b.Owner);
+            if (b.Days == null) b.Days = new List<DayLog>();
+            OwnerRules.Fix(b.Days);
+            if (b.Hunt == null) b.Hunt = new HuntStyle();
+            OwnerRules.Fix(b.Hunt);
+            if (b.Version < 2) Upgrade(b);
+            b.Trust = Clamp(b.Trust, 0f, 1f);
+            b.SelfReliance = Clamp(b.SelfReliance, 0f, 1f);
+        }
+
+        /// <summary>
+        /// Não trước Phase 27: giữ nguyên tính nết, trí nhớ; lịch của chủ lấy từ bảng 24 giờ cũ (giờ ghé, giờ cho ăn) để bé không
+        /// "quên" chủ sau khi cập nhật; độ tin theo số ngày đã gặp chủ.
+        /// </summary>
+        private static void Upgrade(BrainData b)
+        {
+            SpeciesMind sm = SpeciesMind.For((Species)b.Species);
+            int maxVisit = 0, maxFeed = 0;
+            for (int h = 0; h < 24; h++)
+            {
+                maxVisit = Math.Max(maxVisit, b.VisitHours[h]);
+                maxFeed = Math.Max(maxFeed, b.FeedHours[h]);
+            }
+            for (int h = 0; h < 24; h++)   // giờ đậm nhất ≈ thói quen chắc chắn (SureAt), giờ khác theo tỉ lệ; đặt vào ô :00
+            {
+                if (maxVisit > 0) b.Owner.Bins[(int)OwnerAct.Visit * OwnerRules.Bins + h * 2] = 2f * b.VisitHours[h] / maxVisit;
+                if (maxFeed > 0) b.Owner.Bins[(int)OwnerAct.Feed * OwnerRules.Bins + h * 2] = 2f * b.FeedHours[h] / maxFeed;
+            }
+            if (b.Version == 0 && b.Trust <= 0f) b.Trust = Clamp(sm.StartTrust + 0.03f * b.VisitDays, 0f, 0.8f);
+            if (b.Version == 0 && b.SelfReliance <= 0f) b.SelfReliance = sm.StartSelfReliance;
+            b.Version = CurrentVersion;
+        }
+
+        /// <summary>Danh sách đúng n ô (thiếu thì thêm `fill`, thừa thì cắt). Dùng chung cho các khối của não.</summary>
+        public static List<T> Sized<T>(List<T> list, int n, T fill) => Size(list, n, fill);
+
+        /// <summary>
+        /// Giữ bộ não dưới trần MaxBytes: cắt dần thứ ít quan trọng nhất (câu nghĩ sẵn, ký ức nhẹ, trận cũ, ngày cũ).
+        /// `measure` đo số byte khi lưu (dùng đúng bộ đổi JSON của game). Trả số byte sau khi cắt.
+        /// </summary>
+        public static int Trim(BrainData b, Func<BrainData, int> measure)
+        {
+            if (b == null || measure == null) return 0;
+            Fix(b);
+            int size = measure(b);
+            for (int guard = 0; size > MaxBytes && guard < 200; guard++)
+            {
+                if (b.Thoughts.Count > 8) b.Thoughts.RemoveRange(0, b.Thoughts.Count / 2);
+                else if (b.Recall.Recent.Count > 6) b.Recall.Recent.RemoveRange(0, b.Recall.Recent.Count / 2);
+                else if (b.Combat.Recent.Count > 2) b.Combat.Recent.RemoveAt(0);
+                else if (b.Days.Count > 3) b.Days.RemoveAt(0);
+                else if (b.Memories.Count > 4) DropWeakestMemory(b);
+                else if (b.Recall.Bonds.Count > 8) b.Recall.Bonds.RemoveAt(b.Recall.Bonds.Count - 1);
+                else
+                {
+                    CutTexts(b);
+                    size = measure(b);
+                    break;
+                }
+                size = measure(b);
+            }
+            return size;
+        }
+
+        private static void DropWeakestMemory(BrainData b)
+        {
+            int weakest = 0;
+            for (int i = 1; i < b.Memories.Count; i++)
+                if (b.Memories[i] != null && (b.Memories[weakest] == null || b.Memories[i].Weight < b.Memories[weakest].Weight)) weakest = i;
+            b.Memories.RemoveAt(weakest);
+        }
+
+        /// <summary>Phòng file sửa tay: chữ quá dài thì cắt về trần.</summary>
+        private static void CutTexts(BrainData b)
+        {
+            if (b.SelfSummary != null && b.SelfSummary.Length > MaxSummaryChars) b.SelfSummary = b.SelfSummary.Substring(0, MaxSummaryChars);
+            foreach (BrainMemory m in b.Memories)
+                if (m?.Text != null && m.Text.Length > MaxMemoryChars) m.Text = m.Text.Substring(0, MaxMemoryChars);
+            foreach (BrainThought t in b.Thoughts)
+                if (t?.Text != null && t.Text.Length > MaxThoughtChars) t.Text = t.Text.Substring(0, MaxThoughtChars);
         }
 
         /// <summary>Đổi bố cục bảng đếm [tình huống × việc] khi thêm việc mới: số cũ giữ đúng ô, việc mới bắt đầu từ 0.</summary>
