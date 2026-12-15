@@ -346,6 +346,10 @@ namespace PawAI.Garden.View
             public List<Texture2D> Photos;
             public List<string> Captions;
 
+            /// <summary>Mốc 6: trang nhật ký tranh vẽ (bé chưa biết viết chữ).</summary>
+            public List<DiaryStamp> Stamps;
+            public int Mood = -1;
+
             /// <summary>Người chơi vừa tự chạm mở (vd bia mộ): hiện ngay, không xếp hàng.</summary>
             public bool Now;
 
@@ -419,7 +423,10 @@ namespace PawAI.Garden.View
             float bodyH = string.IsNullOrEmpty(r.Body) ? 0f : Mathf.Clamp(Lines(r.Body, 34, 860f) * 34f * 1.25f + 16f, 56f, r.MaxBody);
             float subH = string.IsNullOrEmpty(r.Sub) ? 0f : 46f;
             float photoH = photos ? 270f : 0f;
-            float h = 40f + 84f + subH + 10f + photoH + bodyH + 64f;
+            int stampN = r.Stamps?.Count ?? 0;
+            const int PerRow = 6;
+            float stampH = stampN > 0 ? Mathf.CeilToInt(stampN / (float)PerRow) * 132f + 20f : 0f;
+            float h = 40f + 84f + subH + 10f + photoH + stampH + bodyH + 64f;
             bool bottom = _open != null && _openTop;   // bong bóng đặt tên đang ở trên: báo xuống dưới
 
             RectTransform root = Ui.Node(Safe, "Notice");
@@ -475,6 +482,19 @@ namespace PawAI.Garden.View
                 r.Photos = null;
                 y -= photoH;
             }
+            if (stampN > 0)   // tranh vẽ: mỗi việc 1 ô, vẽ chồng 1-3 lần, nghiêng nhẹ như bé dán
+            {
+                for (int i = 0; i < stampN; i++)
+                {
+                    int row = i / PerRow, col = i % PerRow;
+                    int inRow = Mathf.Min(PerRow, stampN - row * PerRow);
+                    float x = (col - (inRow - 1) * 0.5f) * 140f;
+                    DiaryArt.Stamp(root, r.Stamps[i], new Vector2(x, y - 66f - row * 132f), i);
+                }
+                y -= stampH;
+            }
+            if (r.Mood >= 0)   // mặt bé + dấu chân ký tên ở góc trang
+                DiaryArt.Sign(root, (VoiceMood)r.Mood, new Vector2(-70f, 120f));
             if (bodyH > 0f)
             {
                 Text b = Ui.Label(root, r.Body, 34, UiTheme.InkSoft, TextAnchor.UpperLeft);
@@ -498,7 +518,7 @@ namespace PawAI.Garden.View
             tap.onClick.AddListener(() => _noticeEnd = Mathf.Min(_noticeEnd, Time.unscaledTime + 0.25f));
 
             float start = Time.unscaledTime;
-            float life = r.Seconds > 0f ? r.Seconds : NoticeSeconds(r.Title, r.Sub, r.Body, photos, r.MaxBody > 700f ? 22f : 14f);
+            float life = r.Seconds > 0f ? r.Seconds : NoticeSeconds(r.Title, r.Sub, r.Body, photos, r.MaxBody > 700f ? 22f : 14f) + stampN * 0.6f;
             _noticeEnd = start + life;
             float dir = bottom ? -1f : 1f;
             Vector2 rest = new Vector2(0f, bottom ? 40f : -NoticeTopGap);

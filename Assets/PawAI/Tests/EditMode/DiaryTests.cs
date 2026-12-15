@@ -120,33 +120,44 @@ namespace PawAI.Tests
 
         private void NextDay() => _f.Time.Advance(TimeSpan.FromDays(1));
 
+        private static bool Has(List<DiaryStamp> st, DiaryMark m, int count = -1) =>
+            st.Exists(x => x.Mark == (int)m && (count < 0 || x.Count == count));
+
         [Test]
-        public void Compose_TellsTheDay_InPetVoice()
+        public void Page_NoCannedText_PictureOfTheDay_FactsForLlm()
         {
-            var d = new DiaryDay { Day = "2026-11-26", Feeds = 3, FavoriteFruit = true, Baths = 1, Cuddles = 5, Walks = 1, Wishes = 2, Gifts = 1, LevelUp = 2 };
+            var d = new DiaryDay { Day = "2026-11-26", Feeds = 3, FavoriteFruit = true, Baths = 1, Cuddles = 5, Walks = 1, Wishes = 2, Gifts = 1, LevelUp = 2, Talks = 4 };
             d.Places.Add(2);
             d.Friends.Add("Vịt Con");
             d.Learned.Add((int)TrickKind.Sit);
-            string t = DiaryService.Compose(d, "Kem", Personality.Playful, "Mưa phùn");
-            StringAssert.StartsWith("Hôm nay mưa phùn.", t);
-            StringAssert.Contains("Bạn cho Kem ăn 3 bữa, có cả loại quả Kem mê nhất!", t);
-            StringAssert.Contains("Kem được tắm thơm tho và được vuốt ve thật nhiều.", t);
-            StringAssert.Contains("Hai bạn đi dạo ở Hồ Sương, Kem kết bạn với Vịt Con.", t);
-            StringAssert.Contains("Kem học được trò Ngồi!", t);
-            StringAssert.Contains("Bạn hiểu ý Kem 2 lần.", t);
-            StringAssert.Contains("Thân thiết", t);
-            StringAssert.EndsWith("Mai mình chơi tiếp nha!", t);
-            string proud = DiaryService.Compose(new DiaryDay { Feeds = 1 }, "Kem", Personality.Proud, "Nắng đẹp");
-            StringAssert.StartsWith("Trời nắng đẹp.", proud);
-            StringAssert.EndsWith("Hừm, hôm nay cũng tạm được đó.", proud);
+            List<DiaryStamp> st = DiaryService.Stamps(d, "Mưa phùn");
+            Assert.IsTrue(Has(st, DiaryMark.Rain));
+            Assert.IsTrue(Has(st, DiaryMark.Fed, 3));
+            Assert.IsTrue(Has(st, DiaryMark.Cuddle, 3), "vẽ tối đa 3 lần");
+            Assert.IsTrue(Has(st, DiaryMark.Walk) && Has(st, DiaryMark.Friend) && Has(st, DiaryMark.Learned) && Has(st, DiaryMark.Talk));
+            Assert.IsFalse(Has(st, DiaryMark.Waited), "có chơi cùng thì không ngồi chờ");
+            string f = DiaryService.Facts(d, "Mưa phùn", new List<string> { "Bị tắm... mình sợ nước" });
+            StringAssert.Contains("trời mưa phùn", f);
+            StringAssert.Contains("được ăn 3 bữa (có quả khoái)", f);
+            StringAssert.Contains("Hồ Sương", f);
+            StringAssert.Contains("Vịt Con", f);
+            StringAssert.Contains("Ngồi", f);
+            StringAssert.Contains("nói chuyện với bé 4 câu", f);
+            StringAssert.Contains("sợ nước", f, "bé thấy thế nào cũng đưa cho LLM");
+            Assert.AreEqual(VoiceMood.Happy, DiaryService.MoodOf(d));
         }
 
         [Test]
-        public void Compose_NothingTogether_PetWaited()
+        public void NothingTogether_SadPageOfWaiting()
         {
-            string t = DiaryService.Compose(new DiaryDay(), "Kem", Personality.Shy, null);
-            StringAssert.Contains("chờ bạn", t);
-            StringAssert.Contains("ghé", DiaryService.ComposeMissed(4, "Kem"));
+            var d = new DiaryDay();
+            Assert.IsTrue(Has(DiaryService.Stamps(d, null), DiaryMark.Waited));
+            Assert.AreEqual(VoiceMood.Sad, DiaryService.MoodOf(d));
+            StringAssert.Contains("bạn bận", DiaryService.Facts(d, null));
+            DiaryEntry m = DiaryService.Missed("2026-11-29", 4);
+            Assert.IsFalse(m.Written);
+            Assert.IsTrue(Has(m.Stamps, DiaryMark.Waited, 3));
+            StringAssert.Contains("vắng 4 ngày", m.Facts);
         }
 
         [Test]
@@ -161,9 +172,12 @@ namespace PawAI.Tests
             Assert.AreEqual(1, _diary.Entries.Count);
             DiaryEntry e = _diary.Latest;
             Assert.AreEqual("2026-11-26", e.Day);
-            StringAssert.Contains("ăn 1 bữa", e.Text);
-            StringAssert.Contains("tắm", e.Text);
-            StringAssert.Contains("Đồi Cỏ Gió", e.Text);
+            Assert.IsFalse(e.Written, "chưa có LLM: không có chữ viết sẵn");
+            Assert.IsTrue(Has(e.Stamps, DiaryMark.Fed, 1));
+            Assert.IsTrue(Has(e.Stamps, DiaryMark.Bath));
+            StringAssert.Contains("Đồi Cỏ Gió", e.Facts);
+            Assert.IsTrue(_diary.Rewrite(e.Day, "Hôm nay mình được ăn no nê!"));
+            Assert.IsTrue(_diary.Latest.Written, "bộ não LLM viết chữ lên trang");
             Assert.AreEqual(1, _written.Count);
             Assert.AreEqual(1, _diary.Entries.Count, "hỏi lại không viết thêm");
             Assert.IsTrue(_diary.HasUnread);
@@ -179,7 +193,7 @@ namespace PawAI.Tests
             _f.Time.Advance(TimeSpan.FromDays(4));
             IReadOnlyList<DiaryEntry> pages = _diary.Entries;
             Assert.AreEqual(2, pages.Count);
-            StringAssert.Contains("chờ", pages[1].Text);
+            Assert.IsTrue(Has(pages[1].Stamps, DiaryMark.Waited));
             Assert.AreEqual("2026-11-29", pages[1].Day, "trang ngày vắng ghi hôm qua");
         }
 
@@ -203,7 +217,8 @@ namespace PawAI.Tests
             Assert.AreEqual(1, again.Pets.Bond.DiaryToday.Treasures);
             var diary2 = new DiaryService(again.Pets, again.Time, again.Bus, utc => utc);
             again.Time.Advance(TimeSpan.FromDays(1));
-            StringAssert.Contains("kho báu", diary2.Latest.Text);
+            Assert.IsTrue(Has(diary2.Latest.Stamps, DiaryMark.Treasure));
+            StringAssert.Contains("kho báu", diary2.Latest.Facts);
         }
     }
 }

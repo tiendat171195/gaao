@@ -74,6 +74,9 @@ namespace PawAI.Garden
         public int ChatsPerDay = 40;
         public int TalksThatCount = 6;
         public float PraiseTrust = 0.01f, LoveClingy = 0.003f, ScoldTrust = -0.006f, TalkTrust = 0.002f;
+
+        /// <summary>Mốc 6: bé nảy ra mong muốn thì nhờ LLM viết câu xin (ăn vào lượt chat), chỉ khi còn hơn bấy nhiêu lượt chat.</summary>
+        public int WishLineReserve = 10;
     }
 
     /// <summary>Mốc 5: chủ vừa nói 1 câu với bé (luật đã đọc + bé hiểu tới đâu). Lớp phản ứng dùng để bé chạy lại khi được gọi.</summary>
@@ -141,6 +144,7 @@ namespace PawAI.Garden
         private DateTime _ownerTickUtc;
         private string _envKey;
         private VoiceMood _chatMood;
+        private DateTime _wishAsked;
 
         public BrainService(PetService pets, ITimeProvider time, EventBus bus, Func<DateTime, DateTime> toLocal = null, BrainConfig cfg = null,
                             ILog log = null)
@@ -184,8 +188,10 @@ namespace PawAI.Garden
             _subs.Add(bus.Subscribe<WishFulfilled>(e =>
             {
                 Learn(ActivityKind.Wish, (TraitKind.Clingy, _cfg.WishClingy));
+                WishMind.Learn(Data, e.Kind, true);   // mốc 6: chủ chiều → bé đòi việc này tiếp
                 IntentHit(e.Kind, e.Value);
             }));
+            _subs.Add(bus.Subscribe<WishChanged>(OnWish));
             _subs.Add(bus.Subscribe<TreasureDug>(e => IntentHit(WishKind.Treasure, -1)));
             _subs.Add(bus.Subscribe<MonstersHunted>(e =>
             {
@@ -230,6 +236,16 @@ namespace PawAI.Garden
         /// <summary>Phase 27: lúc này đang mưa / nắng gắt không (bé ghi vào nhật ký 7 ngày, mỗi giờ 1 lần).</summary>
         public Func<bool> RainingNow { get; set; }
         public Func<bool> SunnyNow { get; set; }
+
+        /// <summary>Mốc 6: điều bé đang mong (App gắn WishService.Current) để câu xin của LLM chỉ nói khi bé vẫn còn mong.</summary>
+        public Func<WishState> WishNow { get; set; }
+
+        /// <summary>
+        /// Mốc 6: não quyết bé hay đòi loại mong muốn nào lúc này (WishService nhân vào trọng số): tính nết hiện tại × thói quen của
+        /// chủ quanh giờ này × chủ hay chiều / hay để hụt × trời.
+        /// </summary>
+        public float WishTaste(WishKind k) =>
+            WishMind.Taste(Data, k, LocalNow, RainingNow?.Invoke() ?? false, SunnyNow?.Invoke() ?? false);
 
         /// <summary>
         /// Điều bé mong nhất hôm nay, đã chọn xong và bạn chưa chiều bé (WishService + PlayService nghiêng theo). null = không có.
@@ -420,6 +436,40 @@ namespace PawAI.Garden
                     OwnerRules.AddTrust(b, _cfg.TalkTrust * sm.TrustRate);   // được trò chuyện: bé quen chủ hơn chút
                     break;
             }
+        }
+
+        // ------------------------------------------------------------------ mong muốn từ não (mốc 6)
+
+        private void OnWish(WishChanged e)
+        {
+            BrainData b = Data;
+            if (b == null) return;
+            if (e.Expired && e.Old != null)
+            {
+                WishMind.Learn(b, e.Old.Kind, false);   // chủ để bé chờ hụt → bé bớt đòi việc này, quen tự lo
+                _pets.Save();
+                return;
+            }
+            if (e.Wish != null) AskWish(b, e.Wish);
+        }
+
+        /// <summary>Có LLM thì nhờ viết câu bé xin điều vừa mong (kèm lý do não thấy). Đang bận nghĩ việc khác thì thôi, bé chỉ kêu.</summary>
+        private void AskWish(BrainData b, WishState w)
+        {
+            if (Mind == null || !Mind.Available || _inFlight || ChatsLeft <= _cfg.WishLineReserve) return;
+            MindPet pet = Sketch();
+            if (pet == null) return;
+            bool rain = RainingNow?.Invoke() ?? false, sun = SunnyNow?.Invoke() ?? false;
+            var req = new MindRequest
+            {
+                Kind = (int)MindKind.Wish,
+                Pet = pet,
+                Said = BrainRules.Clean(WishService.Label(w.Kind, w.Value), MindRules.MaxOptionChars),
+                DayFacts = BrainRules.Clean(WishMind.Why(b, w.Kind, LocalNow, rain, sun), MindRules.MaxFactsChars),
+                Weather = BrainRules.Clean(WeatherOf?.Invoke(Today), 40),
+            };
+            _wishAsked = w.StartUtc;
+            Send(req, MindKind.Wish);
         }
 
         /// <summary>Nhờ LLM viết câu bé trả lời (đang nghĩ việc ngầm thì nhường, đang nghĩ chiến thuật / chat khác thì thôi).</summary>
@@ -875,7 +925,7 @@ namespace PawAI.Garden
                 return;
             }
             string today = Today;
-            if (kind == MindKind.Chat)   // chat có lượt riêng: chủ nói chuyện không làm bé hết lượt ngẫm lại
+            if (kind == MindKind.Chat || kind == MindKind.Wish)   // chat có lượt riêng: chủ nói chuyện không làm bé hết lượt ngẫm lại
             {
                 if (b.ChatDay != today)
                 {
@@ -905,6 +955,11 @@ namespace PawAI.Garden
                 if (ticket != _ticket || _pets.Current?.Id != petId) return;   // quá hạn / đã có thú mới: bỏ
                 _inFlight = false;
                 MindReply clean = MindRules.Sanitize(reply, kind);
+                if (clean == null && kind == MindKind.Wish)   // không viết được câu xin: bé đã kêu + có đám mây rồi
+                {
+                    LastError = error ?? "empty";
+                    return;
+                }
                 if (clean == null && kind == MindKind.Chat)   // không trả lời được: bé đã kêu rồi, không phải chờ lại việc ngầm
                 {
                     LastError = error ?? "empty";
@@ -972,6 +1027,13 @@ namespace PawAI.Garden
                 case MindKind.Ponder:   // Phase 22: LLM chọn tâm trạng lúc này (lớp phản ứng lưu + nghiêng việc bé làm)
                     PonderDone?.Invoke(r.Choice, r.Reason);
                     break;
+                case MindKind.Wish:   // mốc 6: bé xin điều bé mong (chỉ nói khi bé vẫn còn mong điều đó)
+                {
+                    WishState now = WishNow?.Invoke();
+                    if (now == null || now.StartUtc != _wishAsked) return;
+                    _bus.Publish(new PetAnswered(PetLine.Words(r.Answer, VoiceMood.Ask)));
+                    return;
+                }
                 case MindKind.Chat:   // mốc 5: bé trả lời chủ
                 {
                     PetLine line = PetLine.Words(r.Answer, _chatMood);
@@ -1234,7 +1296,7 @@ namespace PawAI.Garden
                 Day = e.Day,
                 DayTitle = DiaryService.DayTitle(e.Day),
                 Weather = BrainRules.Clean(WeatherOf?.Invoke(e.Day), 40),
-                DayFacts = BrainRules.Clean(WithChat(e.Text, e.Day), MindRules.MaxFactsChars),
+                DayFacts = BrainRules.Clean(WithChat(e.Facts ?? e.Text, e.Day), MindRules.MaxFactsChars),
                 Cues = CueList(),
             };
         }

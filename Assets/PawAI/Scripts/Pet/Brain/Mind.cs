@@ -7,7 +7,7 @@ namespace PawAI.Pet
     /// Hỏi bộ não LLM việc gì: ngẫm lại cuối ngày (viết nhật ký + tự giới thiệu + điều nhớ), nghĩ sẵn câu nói, lập chiến thuật trận,
     /// chọn điều mong nhất hôm nay (Phase 14.5).
     /// </summary>
-    public enum MindKind { Reflect = 0, Thoughts = 1, Plan = 2, Intent = 3, Ponder = 4, Chat = 5 }
+    public enum MindKind { Reflect = 0, Thoughts = 1, Plan = 2, Intent = 3, Ponder = 4, Chat = 5, Wish = 6 }
 
     /// <summary>Lúc bé nói 1 câu nghĩ sẵn (bộ não LLM viết câu cho từng lúc).</summary>
     public enum MindCue
@@ -201,9 +201,9 @@ namespace PawAI.Pet
         {
             why = null;
             if (r == null || r.Pet == null) why = "thiếu dữ liệu bé";
-            else if (r.Kind < 0 || r.Kind > (int)MindKind.Chat) why = "sai loại yêu cầu";
+            else if (r.Kind < 0 || r.Kind > (int)MindKind.Wish) why = "sai loại yêu cầu";
             else if (Long(r.Pet.Owner, ChatRules.MaxNameChars)) why = "tên chủ quá dài";
-            else if (r.Kind == (int)MindKind.Chat && (string.IsNullOrWhiteSpace(r.Said) || r.Said.Length > ChatRules.MaxSaidChars)) why = "thiếu câu chủ nói";
+            else if ((r.Kind == (int)MindKind.Chat || r.Kind == (int)MindKind.Wish) && (string.IsNullOrWhiteSpace(r.Said) || r.Said.Length > ChatRules.MaxSaidChars)) why = "thiếu câu chủ nói";
             else if (Many(r.Talk, MaxTalkLines, MaxTalkChars)) why = "đoạn chat quá dài";
             else if (string.IsNullOrWhiteSpace(r.Pet.Name) || r.Pet.Name.Length > MaxNameChars) why = "tên bé không hợp lệ";
             else if (r.Pet.Traits == null || r.Pet.Traits.Count != BrainRules.TraitCount) why = "thiếu tính nết";
@@ -270,8 +270,8 @@ namespace PawAI.Pet
                 o.Choice = r.Choice >= 0 && r.Choice < MaxOptions ? r.Choice : -1;
                 o.Reason = BrainRules.Clean(r.Reason, MaxReasonChars);
             }
-            if (kind == MindKind.Chat) o.Answer = BrainRules.Clean(r.Answer, MaxAnswerChars);
-            bool any = kind == MindKind.Chat ? o.Answer != null
+            if (kind == MindKind.Chat || kind == MindKind.Wish) o.Answer = BrainRules.Clean(r.Answer, MaxAnswerChars);
+            bool any = kind == MindKind.Chat || kind == MindKind.Wish ? o.Answer != null
                      : kind == MindKind.Reflect ? o.Diary != null || o.Summary != null
                      : kind == MindKind.Thoughts ? o.Thoughts.Count > 0
                      : kind == MindKind.Intent || kind == MindKind.Ponder ? o.Choice >= 0

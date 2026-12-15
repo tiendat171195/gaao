@@ -46,10 +46,14 @@ namespace PawAI.Garden
         public readonly WishState Wish;
         public readonly bool Expired;
 
-        public WishChanged(WishState wish, bool expired)
+        /// <summary>Mong muốn vừa hết hạn (khi Expired), để não bé nhớ chủ để hụt việc gì.</summary>
+        public readonly WishState Old;
+
+        public WishChanged(WishState wish, bool expired, WishState old = null)
         {
             Wish = wish;
             Expired = expired;
+            Old = old;
         }
     }
 
@@ -142,6 +146,12 @@ namespace PawAI.Garden
         /// </summary>
         public Func<DayIntent> Leaning { get; set; }
 
+        /// <summary>
+        /// Mốc 6: não bé quyết bé hay đòi loại nào lúc này (App gắn BrainService.WishTaste: tính nết hiện tại × thói quen của chủ
+        /// quanh giờ này × chủ hay chiều / hay để hụt × trời). null = theo tính cách bẩm sinh như trước.
+        /// </summary>
+        public Func<WishKind, float> BrainTaste { get; set; }
+
         private BondData Bond => _pets.Bond;
 
         /// <summary>Điều bé đang mong (null = không có).</summary>
@@ -190,7 +200,7 @@ namespace PawAI.Garden
                 if (!p.IsSleeping && _cfg.ExpireMood > 0f) _pets.Spend(NeedType.Mood, _cfg.ExpireMood);
                 _pets.Save();
                 _log?.Info("[PawAI] Mong muốn hết hạn: " + Text(old));
-                _bus.Publish(new WishChanged(null, true));
+                _bus.Publish(new WishChanged(null, true, old));
                 return true;
             }
             if (b.NextWishUtc == default)
@@ -396,7 +406,8 @@ namespace PawAI.Garden
             {
                 var k = (WishKind)i;
                 if (!Possible(k, p)) continue;
-                float w = Math.Max(0f, _cfg.Weights[i]) * Taste(p.Hidden?.Personality ?? Personality.Calm, k);
+                float taste = BrainTaste != null ? BrainTaste(k) : Taste(p.Hidden?.Personality ?? Personality.Calm, k);
+                float w = Math.Max(0f, _cfg.Weights[i]) * Math.Max(0f, taste);
                 if (i == lk) w *= Math.Max(1f, _cfg.LeaningBoost);
                 if (w <= 0f) continue;
                 _kinds.Add(k);

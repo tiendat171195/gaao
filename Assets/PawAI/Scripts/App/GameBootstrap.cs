@@ -260,6 +260,8 @@ namespace PawAI.App
             _brain.RainingNow = () => weather.Now.Raining;   // Phase 27: bé nhớ 7 ngày qua trời ra sao
             _brain.SunnyNow = () => weather.SunHeatNow >= 0.55f;
             wishes.Leaning = () => _brain.TodayIntent;
+            wishes.BrainTaste = _brain.WishTaste;   // mốc 6: bé đòi gì do não quyết (tính nết, giờ quen của chủ, chủ hay chiều, trời)
+            _brain.WishNow = () => wishes.Current;
             play.Eager = () =>
             {
                 DayIntent today = _brain.TodayIntent;

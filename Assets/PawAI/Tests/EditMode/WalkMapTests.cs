@@ -334,14 +334,14 @@ namespace PawAI.Tests
             d.Places.Add(0);
             d.Landmarks.Add("Cối xay gió");
             d.Landmarks.Add("Cây sồi già");
-            StringAssert.Contains("Hai bạn đi dạo ở Đồi Cỏ Gió, tìm thấy Cối xay gió và Cây sồi già.", DiaryService.Compose(d, "Kem", Personality.Calm, "Nắng đẹp"));
+            StringAssert.Contains("đi dạo ở Đồi Cỏ Gió; tìm thấy Cối xay gió và Cây sồi già", DiaryService.Facts(d, "Nắng đẹp"));
 
             var diary = new DiaryService(_f.Pets, _f.Time, _f.Bus, utc => utc);
             WalkResult r = Walk(_walks.Start(0, 31));
             Assert.Greater(r.Landmarks.Count, 0);
             DiaryEntry page = diary.WriteNowForDebug();
-            StringAssert.Contains(WalkLandmarks.Def(0, r.Landmarks[0]).Name, page.Text, "nhật ký hôm đó kể điểm mốc bé tìm thấy");
-            StringAssert.DoesNotContain(" ở Đồi Cỏ Gió, tìm thấy", page.Text.Replace("đi dạo ở Đồi Cỏ Gió", ""), "chỉ ghi tên điểm mốc, không lặp tên nơi");
+            StringAssert.Contains(WalkLandmarks.Def(0, r.Landmarks[0]).Name, page.Facts, "nhật ký hôm đó kể điểm mốc bé tìm thấy");
+            StringAssert.DoesNotContain(" ở Đồi Cỏ Gió; tìm thấy", page.Facts.Replace("đi dạo ở Đồi Cỏ Gió", ""), "chỉ ghi tên điểm mốc, không lặp tên nơi");
             diary.Dispose();
         }
 

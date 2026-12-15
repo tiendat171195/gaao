@@ -38,13 +38,47 @@ namespace PawAI.Pet
         /// <summary>Điểm mốc tìm thấy hôm nay khi đi dạo (Phase 17, tên).</summary>
         public List<string> Landmarks = new List<string>();
         public string Dish;
+
+        /// <summary>Mốc 6: chủ nói chuyện với bé mấy câu, đi săn mấy trận.</summary>
+        public int Talks, Hunts;
+    }
+
+    /// <summary>
+    /// Hình bé vẽ / dán trong nhật ký (mốc 6): chưa có LLM thì bé không viết chữ, trang nhật ký là tranh vẽ những việc trong ngày.
+    /// Lưu file theo số: chỉ thêm ở cuối.
+    /// </summary>
+    public enum DiaryMark
+    {
+        Fed = 0, Fruit = 1, Dish = 2, Bath = 3, Cuddle = 4, Sleep = 5, Play = 6, Walk = 7, Trick = 8, Learned = 9, Wish = 10, Gift = 11,
+        Treasure = 12, Win = 13, LevelUp = 14, Birthday = 15, Sun = 16, Rain = 17, Rainbow = 18, Greeted = 19, Talk = 20, Hunt = 21,
+        Waited = 22, Friend = 23,
+    }
+
+    /// <summary>1 hình trong trang nhật ký: vẽ mấy lần (tối đa 3).</summary>
+    public sealed class DiaryStamp
+    {
+        public int Mark;
+        public int Count;
     }
 
     /// <summary>1 trang nhật ký bé viết cho 1 ngày.</summary>
     public sealed class DiaryEntry
     {
         public string Day;
+
+        /// <summary>Lời bé viết (chỉ do bộ não LLM viết; null = trang tranh vẽ).</summary>
         public string Text;
+
+        /// <summary>Mốc 6: tranh vẽ những việc trong ngày (hiện khi chưa có lời).</summary>
+        public List<DiaryStamp> Stamps = new List<DiaryStamp>();
+
+        /// <summary>Mốc 6: việc trong ngày kể thẳng (chỉ đưa cho LLM viết lại, không hiện cho người chơi).</summary>
+        public string Facts;
+
+        /// <summary>Bé thấy ngày hôm đó thế nào (VoiceMood): mặt bé vẽ ở góc trang.</summary>
+        public int Mood;
+
+        public bool Written => !string.IsNullOrWhiteSpace(Text);
     }
 
     /// <summary>Trò bé học được (Phase 12.2). Lưu file theo số.</summary>

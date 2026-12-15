@@ -169,7 +169,7 @@ namespace PawAI.Pet
         public static LlmCall Diary(MindRequest r) => new LlmCall
         {
             User = PetCard(r.Pet) + "\nHÔM NAY (" + (r.DayTitle ?? r.Day) + (string.IsNullOrEmpty(r.Weather) ? "" : ", trời " + r.Weather.ToLowerInvariant()) +
-                   "):\n" + r.DayFacts + "\n\nViết lại trang nhật ký hôm nay của " + r.Pet.Name + " thành 3 đến 5 câu ngắn, bằng giọng của " + r.Pet.Name +
+                   "):\n" + r.DayFacts + "\n\nViết trang nhật ký hôm nay của " + r.Pet.Name + " từ những việc trên, 3 đến 5 câu ngắn, bằng giọng của " + r.Pet.Name +
                    ", xưng \"mình\", gọi \"bạn\". Giọng " + Voice(r.Pet.Personality) + ". Kể bé thấy thế nào với từng việc (vui, thích, dỗi, sợ...), " +
                    "dễ thương như thú cưng viết nhật ký, chỉ kể những việc trên.",
             Grammar = "root ::= [^\\n]+",
@@ -442,6 +442,21 @@ namespace PawAI.Pet
             return new LlmCall { User = sb.ToString(), Grammar = "root ::= [^\\n]+", MaxTokens = 44, Temperature = 0.85f };
         }
 
+        /// <summary>
+        /// Mốc 6: bé vừa nảy ra 1 mong muốn (não chọn), nói với chủ bằng lời của bé + lý do bé tự hiểu (thói quen của chủ, trời,
+        /// tính nết). Không có câu mẫu: chưa có LLM thì bé chỉ kêu + đám mây hình điều bé mong.
+        /// </summary>
+        public static LlmCall Wish(MindRequest r)
+        {
+            var sb = new StringBuilder(PetCard(r.Pet));
+            if (!string.IsNullOrEmpty(r.Weather)) sb.Append("Trời lúc này: ").Append(r.Weather.ToLowerInvariant()).Append('\n');
+            sb.Append("\nBé đang rất muốn ").Append(r.Said).Append('.');
+            if (!string.IsNullOrEmpty(r.DayFacts)) sb.Append(" Vì ").Append(r.DayFacts).Append('.');
+            sb.Append("\n\nViết 1 câu ngắn (dưới 16 chữ) ").Append(r.Pet.Name).Append(" nũng nịu xin bạn điều đó, xưng \"mình\", gọi \"bạn\", giọng ")
+              .Append(Voice(r.Pet.Personality)).Append(". Có thể kể lý do theo cách nghĩ của bé. Không ra lệnh, không giảng giải.");
+            return new LlmCall { User = sb.ToString(), Grammar = "root ::= [^\\n]+", MaxTokens = 40, Temperature = 0.85f };
+        }
+
         /// <summary>Làm sạch câu bé trả lời (null nếu hỏng / lạc tiếng / lộ "là máy").</summary>
         public static string ParseAnswer(string text, string name)
         {
@@ -651,7 +666,8 @@ namespace PawAI.Pet
                 case MindKind.Thoughts: ThoughtsChain(request, reply, 0, job, () => Finish(reply.Thoughts.Count > 0 ? reply : null, "empty")); break;
                 case MindKind.Intent: Intent(request, job, Finish); break;
                 case MindKind.Ponder: Intent(request, job, Finish); break;   // Phase 22: chọn tâm trạng lúc này (cùng kiểu "Chọn: n / Vì: ...")
-                case MindKind.Chat: Chat(request, job, Finish); break;
+                case MindKind.Chat: Chat(request, MindPrompts.Chat(request), job, Finish); break;
+                case MindKind.Wish: Chat(request, MindPrompts.Wish(request), job, Finish); break;
                 default: Plan(request, job, Finish); break;
             }
         }
@@ -707,9 +723,9 @@ namespace PawAI.Pet
             });
         }
 
-        private void Chat(MindRequest r, int job, Action<MindReply, string> finish)
+        private void Chat(MindRequest r, LlmCall call, int job, Action<MindReply, string> finish)
         {
-            _llm.Generate(MindPrompts.Chat(r), text =>
+            _llm.Generate(call, text =>
             {
                 if (job != _job) return;
                 string answer = MindPrompts.ParseAnswer(text, r.Pet.Name);

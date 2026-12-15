@@ -27,7 +27,13 @@ namespace PawAI.Garden.View
         /// <summary>≥ 0: vẽ thanh tiến độ dưới chữ (0..1).</summary>
         public float Fill = -1f;
 
+        /// <summary>Mốc 6: dòng tranh vẽ (trang nhật ký bé chưa viết chữ). Text có thể rỗng.</summary>
+        public List<DiaryStamp> Stamps;
+        public int Mood = -1;
+
         public static BookRow Head(string text) => new BookRow { Text = text, Header = true };
+
+        public static BookRow Picture(List<DiaryStamp> stamps, int mood) => new BookRow { Text = "", Stamps = stamps, Mood = mood };
 
         public static BookRow Line(string text, bool dim = false) => new BookRow { Text = text, Dim = dim };
     }
@@ -78,6 +84,17 @@ namespace PawAI.Garden.View
             {
                 Title = title, Sub = subtitle, Body = body, Icon = UiIcon.Book, Style = UiStyle.Grape,
                 Paper = new Color(1f, 0.985f, 0.95f), MaxBody = 820f,
+            });
+
+        /// <summary>
+        /// Mốc 6: trang nhật ký tranh vẽ (bé chưa có bộ não LLM nên chưa biết viết chữ): mỗi việc trong ngày 1 hình, mặt bé hôm đó
+        /// + dấu chân ký tên ở góc. Không có chữ do game viết sẵn.
+        /// </summary>
+        public static void ShowPicturePage(string title, string subtitle, List<DiaryStamp> stamps, int mood) =>
+            Notice(new NoticeReq
+            {
+                Title = title, Sub = subtitle, Icon = UiIcon.Book, Style = UiStyle.Grape, Paper = new Color(1f, 0.985f, 0.95f), MaxBody = 820f,
+                Stamps = stamps, Mood = mood,
             });
 
         /// <summary>
@@ -139,7 +156,7 @@ namespace PawAI.Garden.View
             int size = r.Header ? 36 : 32;
             float textW = button ? 640f : 870f;
             float lines = Lines(r.Text, size, textW);
-            float h = Mathf.Max(button ? 124f : 76f, lines * size * 1.25f + 36f) + (r.Fill >= 0f ? 30f : 0f);
+            float h = Mathf.Max(button ? 124f : r.Stamps != null ? 124f : 76f, lines * size * 1.25f + 36f) + (r.Fill >= 0f ? 30f : 0f);
             RectTransform row = Ui.Node(content, "Row");
             row.anchorMin = new Vector2(0f, 1f);
             row.anchorMax = new Vector2(1f, 1f);
@@ -165,6 +182,12 @@ namespace PawAI.Garden.View
                     Ui.Stretch(edge.rectTransform, 0f, -4f, 0f, 4f);
                     edge.transform.SetAsFirstSibling();
                 }
+            }
+            if (r.Stamps != null)   // tranh vẽ: hàng hình nhỏ thay cho chữ
+            {
+                int n = Mathf.Min(r.Stamps.Count, 7);
+                for (int i = 0; i < n; i++) DiaryArt.Stamp(row, r.Stamps[i], new Vector2(-370f + i * 112f, 0f), i, 0.78f, true);
+                if (r.Mood >= 0) DiaryArt.Sign(row, (VoiceMood)r.Mood, new Vector2(-60f, 0f), 0.7f, true);
             }
             float textY = r.Fill >= 0f ? 14f : 0f;
             Text t = Ui.Label(row, r.Text, size, r.Dim ? new Color(UiTheme.InkSoft.r, UiTheme.InkSoft.g, UiTheme.InkSoft.b, 0.8f) : UiTheme.Ink,
@@ -289,6 +312,98 @@ namespace PawAI.Garden.View
                 view.ArrowRow.anchoredPosition = rowRest + new Vector2(Mathf.Sin(view.Shake * 60f) * 24f * view.Shake / 0.35f, 0f);
             };
             return view;
+        }
+    }
+
+    /// <summary>Mốc 6: cách vẽ từng hình trong trang nhật ký tranh (icon + màu bút chì), mặt bé và dấu chân ký tên.</summary>
+    internal static class DiaryArt
+    {
+        public static UiIcon Icon(DiaryMark m)
+        {
+            switch (m)
+            {
+                case DiaryMark.Fed: return UiIcon.Bag;
+                case DiaryMark.Fruit: return UiIcon.Apple;
+                case DiaryMark.Dish: return UiIcon.Flame;
+                case DiaryMark.Bath:
+                case DiaryMark.Rain: return UiIcon.Drop;
+                case DiaryMark.Cuddle:
+                case DiaryMark.LevelUp: return UiIcon.Heart;
+                case DiaryMark.Sleep: return UiIcon.Moon;
+                case DiaryMark.Play: return UiIcon.Ball;
+                case DiaryMark.Walk: return UiIcon.Compass;
+                case DiaryMark.Trick: return UiIcon.Star;
+                case DiaryMark.Learned: return UiIcon.Book;
+                case DiaryMark.Wish:
+                case DiaryMark.Rainbow:
+                case DiaryMark.Birthday: return UiIcon.Sparkle;
+                case DiaryMark.Gift: return UiIcon.Gift;
+                case DiaryMark.Treasure: return UiIcon.Coin;
+                case DiaryMark.Win: return UiIcon.Trophy;
+                case DiaryMark.Sun: return UiIcon.Sun;
+                case DiaryMark.Greeted: return UiIcon.Home;
+                case DiaryMark.Talk: return UiIcon.Chat;
+                case DiaryMark.Hunt: return UiIcon.Sword;
+                case DiaryMark.Waited: return UiIcon.Clock;
+                default: return UiIcon.Paw;
+            }
+        }
+
+        public static Color Tint(DiaryMark m)
+        {
+            switch (m)
+            {
+                case DiaryMark.Fed: return Prim.Hex("#E0A15A");
+                case DiaryMark.Fruit: return Prim.Hex("#F0605D");
+                case DiaryMark.Dish: return Prim.Hex("#FF8A5B");
+                case DiaryMark.Bath: return Prim.Hex("#5DB8E8");
+                case DiaryMark.Rain: return Prim.Hex("#7F98B5");
+                case DiaryMark.Cuddle: return Prim.Hex("#FF6F91");
+                case DiaryMark.LevelUp: return Prim.Hex("#F5B83D");
+                case DiaryMark.Sleep: return Prim.Hex("#8E7CC3");
+                case DiaryMark.Play: return Prim.Hex("#F28C38");
+                case DiaryMark.Walk: return Prim.Hex("#6BBF59");
+                case DiaryMark.Trick:
+                case DiaryMark.Treasure:
+                case DiaryMark.Win:
+                case DiaryMark.Sun: return Prim.Hex("#F5B83D");
+                case DiaryMark.Rainbow: return Prim.Hex("#B57BE8");
+                case DiaryMark.Birthday: return Prim.Hex("#FF8FB8");
+                case DiaryMark.Talk: return Prim.Hex("#4FB3A9");
+                case DiaryMark.Hunt: return Prim.Hex("#9A6B4F");
+                case DiaryMark.Waited: return Prim.Hex("#9AA3AE");
+                default: return Prim.Hex("#8C7B6B");
+            }
+        }
+
+        /// <summary>1 hình: icon màu bút chì, vẽ chồng Count lần (lệch nhẹ), nghiêng như bé dán tay.</summary>
+        public static void Stamp(RectTransform parent, DiaryStamp s, Vector2 pos, int seed, float scale = 1f, bool middleLeft = false)
+        {
+            var m = (DiaryMark)s.Mark;
+            RectTransform cell = Ui.Node(parent, "Stamp");
+            Vector2 anchor = middleLeft ? new Vector2(0.5f, 0.5f) : new Vector2(0.5f, 1f);
+            Ui.Place(cell, anchor, pos, new Vector2(120f, 120f) * scale);
+            cell.localRotation = Quaternion.Euler(0f, 0f, (seed * 37 % 11 - 5) * 1.4f);
+            Image back = Ui.Rounded(cell, new Color(1f, 1f, 1f, 0.75f), 30f * scale, "Paper");
+            Ui.Stretch(back.rectTransform);
+            int n = Mathf.Clamp(s.Count, 1, 3);
+            Color c = Tint(m);
+            for (int k = n - 1; k >= 0; k--)
+            {
+                Image ic = Ui.Icon(cell, Icon(m), new Color(c.r, c.g, c.b, k == 0 ? 1f : 0.55f), 74f * scale);
+                Ui.Place(ic.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(k * 14f, -k * 10f) * scale, new Vector2(74f, 74f) * scale);
+            }
+        }
+
+        /// <summary>Mặt bé hôm đó (dấu cảm xúc) + dấu chân ký tên.</summary>
+        public static void Sign(RectTransform parent, VoiceMood mood, Vector2 pos, float scale = 1f, bool middleRight = false)
+        {
+            Vector2 anchor = middleRight ? new Vector2(1f, 0.5f) : new Vector2(1f, 0f);
+            Image paw = Ui.Icon(parent, UiIcon.Paw, Prim.Hex("#8C7B6B"), 62f * scale);
+            Ui.Place(paw.rectTransform, anchor, pos, new Vector2(62f, 62f) * scale);
+            paw.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -14f);
+            Text face = Ui.Label(parent, PetVoices.Glyph(mood), (int)(40 * scale), Prim.Hex("#8C7B6B"), TextAnchor.MiddleCenter, true);
+            Ui.Place(face.rectTransform, anchor, pos + new Vector2(-70f, 0f) * scale, new Vector2(110f, 62f) * scale);
         }
     }
 }

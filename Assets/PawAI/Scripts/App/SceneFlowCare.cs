@@ -169,11 +169,17 @@ namespace PawAI.App
             if (unread.Count == 0) unread.Add(pages[pages.Count - 1]);
             diary.MarkRead();
             DiaryEntry last = unread[unread.Count - 1];
+            Sfx.Play(SoundId.Chime, 0.3f, 1.2f);
+            if (!last.Written)   // mốc 6: bé chưa có bộ não LLM nên chưa biết viết: trang tranh vẽ
+            {
+                GardenUi.ShowPicturePage("Nhật ký của " + pets.Current.Name, DiaryService.DayTitle(last.Day), last.Stamps, last.Mood);
+                return true;
+            }
+            if (unread.Count > 1 && !unread[0].Written) unread.RemoveAt(0);
             string body = unread.Count == 1 ? last.Text
                         : DiaryService.DayTitle(unread[0].Day) + "\n" + unread[0].Text + "\n\n" + DiaryService.DayTitle(last.Day) + "\n" + last.Text;
             string sub = unread.Count == 1 ? DiaryService.DayTitle(last.Day)
                        : DiaryService.DayTitle(unread[0].Day) + " – " + DiaryService.DayTitle(last.Day);
-            Sfx.Play(SoundId.Chime, 0.3f, 1.2f);
             GardenUi.ShowPage("Nhật ký của " + pets.Current.Name, sub, body);
             return true;
         }
@@ -404,13 +410,13 @@ namespace PawAI.App
             IReadOnlyList<DiaryEntry> pages = diary.Entries;
             diary.MarkRead();
             rows.Add(BookRow.Head("Nhật ký của " + PetName + " · " + pages.Count + " trang"));
-            rows.Add(BookRow.Line("Mỗi ngày " + PetName + " viết 1 trang kể lại hôm đó (sang ngày mới bạn đọc được). Sổ giữ " +
+            rows.Add(BookRow.Line("Mỗi ngày " + PetName + " có 1 trang kể lại hôm đó (sang ngày mới bạn đọc được; bé chưa biết viết thì vẽ tranh). Sổ giữ " +
                                   DiaryService.MaxPages + " trang gần nhất."));
             if (pages.Count == 0) rows.Add(BookRow.Line("Chưa có trang nào. Ngày mai bé sẽ viết trang đầu tiên!", true));
             for (int i = pages.Count - 1; i >= 0; i--)
             {
                 rows.Add(BookRow.Head(DiaryService.DayTitle(pages[i].Day)));
-                rows.Add(BookRow.Line(pages[i].Text));
+                rows.Add(pages[i].Written ? BookRow.Line(pages[i].Text) : BookRow.Picture(pages[i].Stamps, pages[i].Mood));
             }
             return rows;
         }

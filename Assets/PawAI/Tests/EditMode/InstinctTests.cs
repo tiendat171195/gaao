@@ -278,8 +278,8 @@ namespace PawAI.Tests
             string day = BrainRules.DayKey(_f.Time.UtcNow);
             List<string> feel = _in.FeelingsOf(day);
             Assert.IsTrue(feel.Exists(s => s.Contains("sợ nước")));
-            string page = DiaryService.Compose(new DiaryDay { Baths = 1 }, "Kem", Personality.Shy, null, feel);
-            StringAssert.Contains("sợ nước", page, "trang nhật ký luật viết cũng kể bé thấy sao");
+            string facts = DiaryService.Facts(new DiaryDay { Baths = 1 }, null, feel);
+            StringAssert.Contains("sợ nước", facts, "việc trong ngày đưa cho LLM viết nhật ký kể cả bé thấy sao");
         }
 
         [Test]

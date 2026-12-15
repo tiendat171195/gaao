@@ -261,6 +261,12 @@ namespace PawAI.Pet
         /// <summary>Số câu LLM trả lời chat hôm nay (lượt riêng, không ăn vào lượt nghĩ ngầm).</summary>
         public string ChatDay;
         public int ChatsToday;
+
+        // ---- mốc 6 · mong muốn từ não ----
+
+        /// <summary>Mỗi loại mong muốn (theo WishKind): chủ chiều bé / để bé chờ hụt bao nhiêu lần (phai dần, gần đây nặng hơn).</summary>
+        public List<float> WishDone = new List<float>();
+        public List<float> WishMissed = new List<float>();
     }
 
     /// <summary>Luật bộ não (C# thuần, không ngẫu nhiên ngoài seed của bé): khởi tạo, đổi tính nết, thói quen, lời tả.</summary>
@@ -359,6 +365,8 @@ namespace PawAI.Pet
             if (b.Hunt == null) b.Hunt = new HuntStyle();
             OwnerRules.Fix(b.Hunt);
             ChatRules.Fix(b);
+            b.WishDone = Size(b.WishDone, WishMind.Kinds, 0f);
+            b.WishMissed = Size(b.WishMissed, WishMind.Kinds, 0f);
             if (b.Version < 2) Upgrade(b);
             b.Trust = Clamp(b.Trust, 0f, 1f);
             b.SelfReliance = Clamp(b.SelfReliance, 0f, 1f);
@@ -789,7 +797,7 @@ namespace PawAI.Pet
 
         public static string DayKey(DateTime local) => local.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-        private static List<T> Size<T>(List<T> list, int n, T fill)
+        internal static List<T> Size<T>(List<T> list, int n, T fill)
         {
             if (list == null) list = new List<T>(n);
             while (list.Count < n) list.Add(fill);
