@@ -7,7 +7,7 @@ namespace PawAI.Pet
     /// Hỏi bộ não LLM việc gì: ngẫm lại cuối ngày (viết nhật ký + tự giới thiệu + điều nhớ), nghĩ sẵn câu nói, lập chiến thuật trận,
     /// chọn điều mong nhất hôm nay (Phase 14.5).
     /// </summary>
-    public enum MindKind { Reflect = 0, Thoughts = 1, Plan = 2, Intent = 3, Ponder = 4 }
+    public enum MindKind { Reflect = 0, Thoughts = 1, Plan = 2, Intent = 3, Ponder = 4, Chat = 5 }
 
     /// <summary>Lúc bé nói 1 câu nghĩ sẵn (bộ não LLM viết câu cho từng lúc).</summary>
     public enum MindCue
@@ -36,6 +36,9 @@ namespace PawAI.Pet
         public List<string> Memories = new List<string>();
         public List<string> Habits = new List<string>();
         public List<string> Likes = new List<string>();
+
+        /// <summary>Mốc 5: tên chủ (chủ tự giới thiệu khi chat; null = bé chưa biết).</summary>
+        public string Owner;
     }
 
     /// <summary>Đối thủ sắp đấu (để lập chiến thuật).</summary>
@@ -76,6 +79,10 @@ namespace PawAI.Pet
 
         /// <summary>Intent: các việc bé chọn được hôm nay ("đi dạo", "ăn dâu tây"...), luật xếp hợp bé nhất lên đầu. DayFacts = chuyện hôm qua.</summary>
         public List<string> Options = new List<string>();
+
+        /// <summary>Chat (mốc 5): câu chủ vừa gõ + vài dòng chat trước đó ("Bạn: ..." / "Kem: ..."). DayFacts = bé hiểu được gì.</summary>
+        public string Said;
+        public List<string> Talk = new List<string>();
     }
 
     /// <summary>Bộ não LLM trả lời (đường nối đã đọc + lọc; BrainService làm sạch thêm 1 lần nữa bằng <see cref="MindRules.Sanitize"/>).</summary>
@@ -105,6 +112,9 @@ namespace PawAI.Pet
         /// <summary>Intent: chọn việc thứ mấy trong Options (-1 = không chọn được) + bé nói vì sao.</summary>
         public int Choice = -1;
         public string Reason;
+
+        /// <summary>Chat: câu bé trả lời chủ.</summary>
+        public string Answer;
 
         /// <summary>Model đã trả lời (bảng DEV xem).</summary>
         public string Model;
@@ -177,6 +187,9 @@ namespace PawAI.Pet
         public const int MaxOptions = 9;
         public const int MaxOptionChars = 40;
         public const int MaxReasonChars = 80;
+        public const int MaxTalkLines = 8;
+        public const int MaxTalkChars = 150;
+        public const int MaxAnswerChars = 100;
 
         /// <summary>Mỗi lần ngẫm, mỗi tính nết đổi tối đa bấy nhiêu.</summary>
         public const float MaxNudge = 0.03f;
@@ -188,7 +201,10 @@ namespace PawAI.Pet
         {
             why = null;
             if (r == null || r.Pet == null) why = "thiếu dữ liệu bé";
-            else if (r.Kind < 0 || r.Kind > (int)MindKind.Ponder) why = "sai loại yêu cầu";
+            else if (r.Kind < 0 || r.Kind > (int)MindKind.Chat) why = "sai loại yêu cầu";
+            else if (Long(r.Pet.Owner, ChatRules.MaxNameChars)) why = "tên chủ quá dài";
+            else if (r.Kind == (int)MindKind.Chat && (string.IsNullOrWhiteSpace(r.Said) || r.Said.Length > ChatRules.MaxSaidChars)) why = "thiếu câu chủ nói";
+            else if (Many(r.Talk, MaxTalkLines, MaxTalkChars)) why = "đoạn chat quá dài";
             else if (string.IsNullOrWhiteSpace(r.Pet.Name) || r.Pet.Name.Length > MaxNameChars) why = "tên bé không hợp lệ";
             else if (r.Pet.Traits == null || r.Pet.Traits.Count != BrainRules.TraitCount) why = "thiếu tính nết";
             else if (Long(r.Pet.Summary, BrainRules.MaxSummaryChars + 20) || Many(r.Pet.Memories, BrainRules.MaxMemories, BrainRules.MaxMemoryChars + 4) ||
@@ -254,7 +270,9 @@ namespace PawAI.Pet
                 o.Choice = r.Choice >= 0 && r.Choice < MaxOptions ? r.Choice : -1;
                 o.Reason = BrainRules.Clean(r.Reason, MaxReasonChars);
             }
-            bool any = kind == MindKind.Reflect ? o.Diary != null || o.Summary != null
+            if (kind == MindKind.Chat) o.Answer = BrainRules.Clean(r.Answer, MaxAnswerChars);
+            bool any = kind == MindKind.Chat ? o.Answer != null
+                     : kind == MindKind.Reflect ? o.Diary != null || o.Summary != null
                      : kind == MindKind.Thoughts ? o.Thoughts.Count > 0
                      : kind == MindKind.Intent || kind == MindKind.Ponder ? o.Choice >= 0
                      : o.Plan != null;

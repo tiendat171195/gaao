@@ -61,6 +61,63 @@ namespace PawAI.Garden.View
         }
 
         /// <summary>
+        /// Mốc 5: ô trò chuyện với bé. Bong bóng nằm trên (bàn phím che nửa dưới), vườn vẫn chạm được, không chặn bé. Gõ rồi Gửi
+        /// (hoặc Enter): bé kêu ngay, có LLM thì vài giây sau trả lời. 4 dòng chat gần nhất tự cập nhật; `thinking` = bé đang nghĩ.
+        /// </summary>
+        public static void OpenChat(string petName, Func<IList<string>> lines, Func<bool> thinking, Action<string> send)
+        {
+            RectTransform area = Bubble("Chat", sticky: false, top: true);
+            if (area == null) return;
+            RectTransform card = BubbleCard(area, new Vector2(940f, 600f), top: true);
+            Badge(card, UiIcon.Chat, UiStyle.Coral);
+            Text title = Ui.Fit(Ui.Label(card, "Nói chuyện với " + petName, 44, UiTheme.Ink, TextAnchor.MiddleCenter, true), 26);
+            Box(title, new Vector2(0f, 200f), new Vector2(700f, 70f));
+            Button close = Ui.IconButton(card, UiIcon.Close, UiStyle.Light, 88f, "ChatClose");
+            Ui.Place((RectTransform)close.transform, new Vector2(1f, 1f), new Vector2(-70f, -70f), new Vector2(88f, 88f));
+            close.onClick.AddListener(Close);
+            Text log = Ui.Label(card, "", 34, UiTheme.InkSoft, TextAnchor.LowerLeft);
+            log.lineSpacing = 1.1f;
+            log.supportRichText = false;
+            Box(log, new Vector2(0f, 30f), new Vector2(840f, 250f));
+            InputField input = Input(card, "Nói gì đó với " + petName + "...", new Vector2(-120f, -200f), new Vector2(620f, 120f));
+            input.characterLimit = ChatRules.MaxSaidChars;
+            input.textComponent.alignment = TextAnchor.MiddleLeft;
+            input.textComponent.fontSize = 38;
+            input.textComponent.fontStyle = FontStyle.Normal;
+            if (input.placeholder is Text hint)
+            {
+                hint.alignment = TextAnchor.MiddleLeft;
+                hint.fontSize = 34;
+            }
+            Button go = Btn(card, "Gửi", UiStyle.Mint, new Vector2(320f, -200f), new Vector2(220f, 120f), 44);
+            void Send()
+            {
+                string t = input.text;
+                if (string.IsNullOrWhiteSpace(t)) return;
+                input.text = "";
+                send?.Invoke(t);
+                input.ActivateInputField();
+            }
+            go.onClick.AddListener(Send);
+            input.onEndEdit.AddListener(_ =>
+            {
+                bool enter = UnityEngine.Input.GetKeyDown(KeyCode.Return) || UnityEngine.Input.GetKeyDown(KeyCode.KeypadEnter);
+                bool done = input.touchScreenKeyboard != null && input.touchScreenKeyboard.status == TouchScreenKeyboard.Status.Done;
+                if (enter || done) Send();
+            });
+            GameObject self = _open;
+            card.gameObject.AddComponent<UiTicker>().Tick = () =>
+            {
+                if (_open != self) return;
+                IList<string> l = lines?.Invoke();
+                string text = l != null && l.Count > 0 ? string.Join("\n", l) : petName + " đang nghe bạn nói nè.";
+                if (thinking != null && thinking()) text += "\n" + petName + ": ...";
+                if (log.text != text) log.text = text;
+            };
+            input.ActivateInputField();
+        }
+
+        /// <summary>
         /// Thẻ có vài lựa chọn (vd chạm hình nộm: Huấn luyện / Đấu / Thôi; quầy hàng: các món + quảng cáo + Thôi).
         /// Nút cuối luôn là nút sáng (Thôi). `enabled[i] == false` thì nút đó xám, không bấm được (vd thiếu Coin).
         /// Bấm nút nào thì thẻ đóng rồi `chosen` nhận chỉ số nút đó. Nhiều nút quá thì danh sách nút cuộn được.

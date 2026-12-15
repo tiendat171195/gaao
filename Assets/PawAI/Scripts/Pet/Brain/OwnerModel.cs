@@ -53,6 +53,9 @@ namespace PawAI.Pet
         public int HuntWins;
         public int AutoHunts;
 
+        /// <summary>Mốc 5: số câu chủ nói với bé hôm nay.</summary>
+        public int Talks;
+
         /// <summary>Số ngày chủ vắng tính tới hôm nay (bé quen tự lo hơn).</summary>
         public int Neglect;
 
@@ -126,6 +129,9 @@ namespace PawAI.Pet
 
         /// <summary>Bộ tiếng kêu (chưa có LLM thì bé chỉ kêu): khóa trong SoundSynth.</summary>
         public string Voice;
+
+        /// <summary>Mốc 5: nghe 1 lệnh / tên mình bao nhiêu lần thì bé hiểu.</summary>
+        public int HearsToLearn = 3;
 
         private static readonly SpeciesMind Cat = new SpeciesMind
         {

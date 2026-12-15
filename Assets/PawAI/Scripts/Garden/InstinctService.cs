@@ -115,6 +115,7 @@ namespace PawAI.Garden
         private int _strokes;
         private DateTime _strokeStartUtc;
         private DateTime _ignoredSaidUtc = DateTime.MinValue;
+        private DateTime _calledUtc = DateTime.MinValue;
         private RainPick _rainPick;
         private SunPick _sunPick;
         private DateTime _rainPickUtc, _sunPickUtc;
@@ -158,6 +159,7 @@ namespace PawAI.Garden
                 else if (e.RainStopped) Feel(Stimulus.RainStopped, 0.1f, null);
             }));
             _subs.Add(bus.Subscribe<PetCreated>(e => Reset()));
+            _subs.Add(bus.Subscribe<OwnerTalked>(e => OnTalked(e.Said)));
         }
 
         public InstinctConfig Config => _cfg;
@@ -456,9 +458,28 @@ namespace PawAI.Garden
             return c;
         }
 
+        /// <summary>
+        /// Mốc 5: chủ nói với bé. Bé đã hiểu "lại đây" (hoặc nhận ra tên mình khi được gọi) thì lượt tới chạy lại chỗ chủ;
+        /// lời khen / thương / mắng thành cảm giác (bé nhớ chủ nói với mình thế nào).
+        /// </summary>
+        private void OnTalked(OwnerSaid s)
+        {
+            if (s.Understood && s.Intent == ChatIntent.Command && s.Command == ChatCommand.Come || s.CalledPet && s.KnowsName && s.Intent == ChatIntent.Talk)
+                _calledUtc = _time.UtcNow;
+            if (!s.Understood) return;
+            if (s.Intent == ChatIntent.Praise || s.Intent == ChatIntent.Love) Feel(Stimulus.Called, 0.5f, "player");
+            else if (s.Intent == ChatIntent.Scold) Feel(Stimulus.Called, -0.4f, "player");
+        }
+
         private InstinctChoice Reflex(RecallData r, PetData p, Vector2 petPos, DateTime now)
         {
             Quirks q = r.Quirks;
+            // 0) chủ gọi (bé đã hiểu): chạy lại
+            if ((now - _calledUtc).TotalSeconds < 30)
+            {
+                _calledUtc = DateTime.MinValue;
+                return Front(petPos, PetDrive.GreetPlayer, 1.6f, _cfg.GreetLinger, IdleAct.TailFlick, true, null);
+            }
             // 1) vuốt quá tay / vừa bị đánh thức mà khó chịu: bỏ ra chỗ khác ngồi liếm lông
             DateTime? woke = RecallRules.Last(r, Stimulus.WokenByPlayer);
             bool grumpyWake = woke.HasValue && (now - woke.Value).TotalSeconds < 90 && Ready(PetDrive.Sulk, _cfg.SulkCooldown, now);

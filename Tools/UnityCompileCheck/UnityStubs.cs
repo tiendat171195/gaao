@@ -600,7 +600,13 @@ namespace UnityEngine
 
     public struct Touch { public Vector2 position { get; set; } public TouchPhase phase { get; set; } }
 
-    public enum KeyCode { None, Alpha1, Alpha2, Alpha3, N, F1 }
+    public enum KeyCode { None, Alpha1, Alpha2, Alpha3, N, F1, Return, KeypadEnter }
+
+    public sealed class TouchScreenKeyboard
+    {
+        public enum Status { Visible, Done, Canceled, LostFocus }
+        public Status status { get; set; }
+    }
 
     public static class Input
     {
@@ -857,8 +863,10 @@ namespace UnityEngine.iOS
 namespace UnityEngine.Events
 {
     public delegate void UnityAction();
+    public delegate void UnityAction<T0>(T0 arg0);
 
     public class UnityEvent { public void AddListener(UnityAction call) { } }
+    public class UnityEvent<T0> { public void AddListener(UnityAction<T0> call) { } }
 }
 
 namespace UnityEngine.EventSystems
@@ -969,6 +977,9 @@ namespace UnityEngine.UI
         public int characterLimit { get; set; }
         public LineType lineType { get; set; }
         public void ActivateInputField() { }
+        public class SubmitEvent : UnityEngine.Events.UnityEvent<string> { }
+        public SubmitEvent onEndEdit { get; set; } = new SubmitEvent();
+        public TouchScreenKeyboard touchScreenKeyboard => null;
     }
 
     public sealed class CanvasScaler : Behaviour

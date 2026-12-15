@@ -152,6 +152,7 @@ namespace PawAI.Pet
             sb.Append("Tính nết: ").Append(BrainRules.Describe(brain, 4)).Append('\n');
             sb.Append("Tuổi: ").Append(p.AgeDays.ToString("0", CultureInfo.InvariantCulture)).Append(" ngày · Thân với bạn: ")
               .Append(BondNames[Math.Max(0, Math.Min(BondNames.Length - 1, p.BondLevel))]).Append('\n');
+            if (!string.IsNullOrEmpty(p.Owner)) sb.Append("Tên của bạn (người chủ): ").Append(p.Owner).Append('\n');
             if (!string.IsNullOrEmpty(p.Summary)) sb.Append("Bé tự giới thiệu: ").Append(p.Summary).Append('\n');
             if (p.Likes != null && p.Likes.Count > 0) sb.Append("Bé thích: ").Append(string.Join(", ", p.Likes)).Append('\n');
             if (p.Habits != null && p.Habits.Count > 0) sb.Append("Bé để ý thấy: ").Append(string.Join("; ", p.Habits)).Append('\n');
@@ -423,6 +424,40 @@ namespace PawAI.Pet
             };
         }
 
+        // ---- trò chuyện với chủ (mốc 5) ----
+
+        /// <summary>
+        /// Bé trả lời 1 câu chủ vừa gõ: đưa hồ sơ bé + bé hiểu được gì (luật đọc) + vài dòng chat trước. Bé sơ sinh chưa hiểu hết
+        /// thì trả lời ngây ngô kiểu thú con. Không huấn luyện lại model: mỗi bé nói khác vì não mỗi bé khác.
+        /// </summary>
+        public static LlmCall Chat(MindRequest r)
+        {
+            var sb = new StringBuilder(PetCard(r.Pet));
+            if (!string.IsNullOrEmpty(r.Weather)) sb.Append("Trời lúc này: ").Append(r.Weather.ToLowerInvariant()).Append('\n');
+            if (r.Talk != null && r.Talk.Count > 0) sb.Append("\nVỪA NÓI CHUYỆN:\n").Append(string.Join("\n", r.Talk)).Append('\n');
+            sb.Append("\nBạn vừa nói: \"").Append(r.Said).Append("\"\n");
+            if (!string.IsNullOrEmpty(r.DayFacts)) sb.Append(r.DayFacts).Append('\n');
+            sb.Append("\nViết 1 câu ngắn (dưới 18 chữ) ").Append(r.Pet.Name).Append(" trả lời bạn, xưng \"mình\", gọi \"bạn\", giọng ")
+              .Append(Voice(r.Pet.Personality)).Append(". Bé là thú cưng: chưa hiểu thì ngây ngô hỏi lại, không giảng giải, không hứa điều bé không làm được.");
+            return new LlmCall { User = sb.ToString(), Grammar = "root ::= [^\\n]+", MaxTokens = 44, Temperature = 0.85f };
+        }
+
+        /// <summary>Làm sạch câu bé trả lời (null nếu hỏng / lạc tiếng / lộ "là máy").</summary>
+        public static string ParseAnswer(string text, string name)
+        {
+            string s = Line(text, name, MindRules.MaxAnswerChars * 2);
+            if (s == null || s.Length > MindRules.MaxAnswerChars) return null;
+            if (s.IndexOf(':') >= 0 || s.IndexOf('"') >= 0 || s.IndexOf('\u201C') >= 0 || s.IndexOf('\u201D') >= 0) return null;   // kể lại hội thoại
+            string low = " " + s.ToLowerInvariant() + " ";
+            foreach (char p in ",.!?") low = low.Replace(p, ' ');
+            if (low.Contains(" tôi ")) return null;   // bé xưng "mình"
+            if (s.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Length > MaxAnswerWords) return null;
+            return s;
+        }
+
+        /// <summary>Câu trả lời chat: tối đa bấy nhiêu chữ (dài hơn câu tự nói một chút, vẫn vừa bong bóng).</summary>
+        public const int MaxAnswerWords = 20;
+
         /// <summary>Đọc "Chọn: 2\nVì: ..." → chọn việc thứ mấy (từ 0; -1 nếu không đọc được) + câu bé nói (null nếu hỏng).</summary>
         public static int ParseIntent(string text, int count, string name, out string reason)
         {
@@ -616,6 +651,7 @@ namespace PawAI.Pet
                 case MindKind.Thoughts: ThoughtsChain(request, reply, 0, job, () => Finish(reply.Thoughts.Count > 0 ? reply : null, "empty")); break;
                 case MindKind.Intent: Intent(request, job, Finish); break;
                 case MindKind.Ponder: Intent(request, job, Finish); break;   // Phase 22: chọn tâm trạng lúc này (cùng kiểu "Chọn: n / Vì: ...")
+                case MindKind.Chat: Chat(request, job, Finish); break;
                 default: Plan(request, job, Finish); break;
             }
         }
@@ -668,6 +704,16 @@ namespace PawAI.Pet
                 if (job != _job) return;
                 int choice = MindPrompts.ParseIntent(text, count, r.Pet.Name, out string reason);
                 finish(choice >= 0 ? new MindReply { Choice = choice, Reason = reason, Model = "on-device" } : null, "empty");
+            });
+        }
+
+        private void Chat(MindRequest r, int job, Action<MindReply, string> finish)
+        {
+            _llm.Generate(MindPrompts.Chat(r), text =>
+            {
+                if (job != _job) return;
+                string answer = MindPrompts.ParseAnswer(text, r.Pet.Name);
+                finish(answer != null ? new MindReply { Answer = answer, Model = "on-device" } : null, "empty");
             });
         }
 

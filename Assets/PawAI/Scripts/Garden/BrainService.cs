@@ -69,6 +69,25 @@ namespace PawAI.Garden
 
         /// <summary>Câu lớp phản ứng nói (đón bạn, ngóng bữa ăn...) chờ được nói tối đa bấy nhiêu phút.</summary>
         public float VoiceLineMinutes = 1.5f;
+
+        /// <summary>Mốc 5: số câu LLM trả lời chat mỗi ngày (lượt riêng); lời khen / thương / mắng chỉ đổi não bấy nhiêu câu đầu mỗi ngày.</summary>
+        public int ChatsPerDay = 40;
+        public int TalksThatCount = 6;
+        public float PraiseTrust = 0.01f, LoveClingy = 0.003f, ScoldTrust = -0.006f, TalkTrust = 0.002f;
+    }
+
+    /// <summary>Mốc 5: chủ vừa nói 1 câu với bé (luật đã đọc + bé hiểu tới đâu). Lớp phản ứng dùng để bé chạy lại khi được gọi.</summary>
+    public readonly struct OwnerTalked
+    {
+        public readonly OwnerSaid Said;
+        public OwnerTalked(OwnerSaid said) { Said = said; }
+    }
+
+    /// <summary>Mốc 5: bé trả lời chủ bằng câu LLM viết (tới sau vài giây, View hiện ngay, không xếp hàng).</summary>
+    public readonly struct PetAnswered
+    {
+        public readonly PetLine Line;
+        public PetAnswered(PetLine line) { Line = line; }
     }
 
     /// <summary>Bộ não vừa được bộ não LLM cập nhật (View hiện "bé vừa ngẫm lại hôm qua"...). Kind = MindKind.</summary>
@@ -121,6 +140,7 @@ namespace PawAI.Garden
         private int _cuddles;
         private DateTime _ownerTickUtc;
         private string _envKey;
+        private VoiceMood _chatMood;
 
         public BrainService(PetService pets, ITimeProvider time, EventBus bus, Func<DateTime, DateTime> toLocal = null, BrainConfig cfg = null,
                             ILog log = null)
@@ -326,6 +346,113 @@ namespace PawAI.Garden
 
         /// <summary>Câu bộ não LLM nghĩ sẵn cho lúc `cue` (dùng rồi bỏ), hết câu thì bé chỉ kêu theo `mood`.</summary>
         public PetLine Line(MindCue? cue, VoiceMood mood) => PetLine.Words(cue.HasValue ? TakeThought(cue.Value) : null, mood);
+
+        // ------------------------------------------------------------------ chủ trò chuyện với bé (mốc 5)
+
+        /// <summary>Đang chờ LLM viết câu trả lời chat.</summary>
+        public bool Answering => _inFlight && _sentKind == MindKind.Chat;
+
+        /// <summary>Còn lượt LLM trả lời chat hôm nay không.</summary>
+        public int ChatsLeft
+        {
+            get
+            {
+                BrainData b = Data;
+                if (b == null) return 0;
+                return b.ChatDay == Today ? Math.Max(0, _cfg.ChatsPerDay - b.ChatsToday) : _cfg.ChatsPerDay;
+            }
+        }
+
+        /// <summary>
+        /// Chủ gõ 1 câu cho bé. Luật đọc ý chính + đếm bé đã nghe bao nhiêu lần (bé sơ sinh chưa hiểu, nghe đủ thì hiểu tên mình, tên
+        /// chủ, vài lệnh), ghi vào đoạn chat + não (khen / thương thì tin chủ hơn, bé nhớ tên chủ). Trả tiếng kêu bé phản ứng ngay;
+        /// có LLM thì vài giây sau bé nói câu trả lời (<see cref="PetAnswered"/>). null = câu rỗng / chưa có bé.
+        /// </summary>
+        public PetLine? Chat(string text)
+        {
+            BrainData b = Data;
+            PetData p = _pets.Current;
+            OwnerSaid said = ChatRules.Read(text, p?.Name);
+            if (b == null || p == null || said.Text == null) return null;
+            DateTime now = _time.UtcNow;
+            string today = Today;
+            ChatRules.Add(b, new ChatLine { Owner = true, Text = said.Text, Utc = now });
+            if (p.IsSleeping)   // đang ngủ: không nghe được, chỉ ư ử
+            {
+                var zz = PetLine.Sound(VoiceMood.Sleepy);
+                ChatRules.Add(b, new ChatLine { Mood = (int)zz.Mood, Utc = now });
+                _pets.Save();
+                return zz;
+            }
+            said = ChatRules.Hear(b, said);
+            DayLog day = OwnerRules.Today(b.Days, today);
+            day.Talks++;
+            if (day.Talks <= _cfg.TalksThatCount) Feel(b, said, today);
+            if (said.Intent == ChatIntent.Introduce && said.OwnerName != null) b.OwnerName = said.OwnerName;
+            string memory = ChatRules.MemoryOf(said, BrainRules.Clean(p.Name, MindRules.MaxNameChars));
+            if (memory != null) BrainRules.Remember(b, memory, today, 3);
+            VoiceMood mood = ChatRules.MoodOf(said);
+            _bus.Publish(new OwnerTalked(said));
+            bool asked = AskChat(b, said, mood);
+            PetLine now1 = PetLine.Sound(mood);
+            if (!asked) ChatRules.Add(b, new ChatLine { Mood = (int)mood, Utc = now });   // có LLM thì câu trả lời mới vào đoạn chat
+            _pets.Save();
+            return now1;
+        }
+
+        /// <summary>Lời khen / thương / mắng / trò chuyện đổi não 1 chút (chỉ vài câu đầu mỗi ngày, không "cày" được).</summary>
+        private void Feel(BrainData b, OwnerSaid s, string today)
+        {
+            SpeciesMind sm = SpeciesMind.For((Species)b.Species);
+            switch (s.Intent)
+            {
+                case ChatIntent.Praise when s.Understood:
+                    OwnerRules.AddTrust(b, _cfg.PraiseTrust * sm.TrustRate);
+                    break;
+                case ChatIntent.Love when s.Understood:
+                    OwnerRules.AddTrust(b, _cfg.PraiseTrust * sm.TrustRate);
+                    BrainRules.Nudge(b, TraitKind.Clingy, _cfg.LoveClingy, today);
+                    break;
+                case ChatIntent.Scold when s.Understood:
+                    OwnerRules.AddTrust(b, _cfg.ScoldTrust);
+                    break;
+                default:
+                    OwnerRules.AddTrust(b, _cfg.TalkTrust * sm.TrustRate);   // được trò chuyện: bé quen chủ hơn chút
+                    break;
+            }
+        }
+
+        /// <summary>Nhờ LLM viết câu bé trả lời (đang nghĩ việc ngầm thì nhường, đang nghĩ chiến thuật / chat khác thì thôi).</summary>
+        private bool AskChat(BrainData b, OwnerSaid said, VoiceMood mood)
+        {
+            if (Mind == null || !Mind.Available || ChatsLeft <= 0) return false;
+            if (_inFlight)
+            {
+                if (_sentKind == MindKind.Plan || _sentKind == MindKind.Chat) return false;
+                _inFlight = false;   // ngẫm lại / nghĩ câu / tâm trạng: để sau, chủ đang chờ bé trả lời
+                _ticket++;
+                Mind.Cancel();
+                if (_sentKind == MindKind.Ponder) PonderDone?.Invoke(-1, null);
+                if (_sentKind == MindKind.Reflect && b.ReflectTries > 0) b.ReflectTries--;   // không tính lần thử bị ngắt
+            }
+            MindPet pet = Sketch();
+            if (pet == null) return false;
+            var req = new MindRequest
+            {
+                Kind = (int)MindKind.Chat,
+                Pet = pet,
+                Said = said.Text,
+                DayFacts = BrainRules.Clean(ChatRules.Gist(said, b.OwnerName), MindRules.MaxFactsChars),
+                Weather = BrainRules.Clean(WeatherOf?.Invoke(Today), 40),
+            };
+            List<string> talk = ChatRules.Recent(b, MindRules.MaxTalkLines + 1, pet.Name, b.OwnerName);
+            if (talk.Count > 0) talk.RemoveAt(talk.Count - 1);   // câu vừa gõ đã ở Said
+            foreach (string t in talk) req.Talk.Add(BrainRules.Clean(t, MindRules.MaxTalkChars));
+            _chatMood = mood;
+            int ticket = _ticket;
+            Send(req, MindKind.Chat);
+            return _ticket != ticket;   // đã gửi (trả lời / lỗi có thể về ngay trong lượt này, tự ghi vào đoạn chat)
+        }
 
         /// <summary>
         /// Phase 22 (G40): lớp phản ứng hỏi "tới lúc nhờ LLM chọn tâm trạng chưa" (null = chưa) + nhận kết quả
@@ -740,7 +867,7 @@ namespace PawAI.Garden
         private void Send(MindRequest req, MindKind kind)
         {
             BrainData b = Data;
-            if (b == null || req == null)
+            if (b == null || req == null || !MindRules.Valid(req, out _))
             {
                 if (kind == MindKind.Plan) FinishPlan(null);
                 if (kind == MindKind.Intent) DecideLocally();
@@ -748,12 +875,24 @@ namespace PawAI.Garden
                 return;
             }
             string today = Today;
-            if (b.MindDay != today)
+            if (kind == MindKind.Chat)   // chat có lượt riêng: chủ nói chuyện không làm bé hết lượt ngẫm lại
             {
-                b.MindDay = today;
-                b.MindCallsToday = 0;
+                if (b.ChatDay != today)
+                {
+                    b.ChatDay = today;
+                    b.ChatsToday = 0;
+                }
+                b.ChatsToday++;
             }
-            b.MindCallsToday++;
+            else
+            {
+                if (b.MindDay != today)
+                {
+                    b.MindDay = today;
+                    b.MindCallsToday = 0;
+                }
+                b.MindCallsToday++;
+            }
             b.MindCallsTotal++;
             _pets.Save();
             _inFlight = true;
@@ -766,6 +905,13 @@ namespace PawAI.Garden
                 if (ticket != _ticket || _pets.Current?.Id != petId) return;   // quá hạn / đã có thú mới: bỏ
                 _inFlight = false;
                 MindReply clean = MindRules.Sanitize(reply, kind);
+                if (clean == null && kind == MindKind.Chat)   // không trả lời được: bé đã kêu rồi, không phải chờ lại việc ngầm
+                {
+                    LastError = error ?? "empty";
+                    ChatRules.Add(Data, new ChatLine { Mood = (int)_chatMood, Utc = _time.UtcNow });
+                    _pets.Save();
+                    return;
+                }
                 if (clean == null)
                 {
                     Fail(error ?? "empty");
@@ -826,6 +972,14 @@ namespace PawAI.Garden
                 case MindKind.Ponder:   // Phase 22: LLM chọn tâm trạng lúc này (lớp phản ứng lưu + nghiêng việc bé làm)
                     PonderDone?.Invoke(r.Choice, r.Reason);
                     break;
+                case MindKind.Chat:   // mốc 5: bé trả lời chủ
+                {
+                    PetLine line = PetLine.Words(r.Answer, _chatMood);
+                    ChatRules.Add(b, new ChatLine { Text = r.Answer, Mood = (int)_chatMood, Utc = _time.UtcNow });
+                    _pets.Save();
+                    _bus.Publish(new PetAnswered(line));
+                    return;
+                }
             }
             _pets.Save();
             _bus.Publish(new BrainUpdated(kind));
@@ -999,6 +1153,7 @@ namespace PawAI.Garden
                 Traits = new List<float>(b.Traits),
                 Summary = BrainRules.Clean(b.SelfSummary, BrainRules.MaxSummaryChars),
                 Habits = BrainRules.HabitLines(b),
+                Owner = ChatRules.CleanName(b.OwnerName),
             };
             for (int i = 0; i < s.Traits.Count; i++) s.Traits[i] = (float)Math.Round(s.Traits[i], 2);
             foreach (BrainMemory m in b.Memories)
@@ -1079,9 +1234,25 @@ namespace PawAI.Garden
                 Day = e.Day,
                 DayTitle = DiaryService.DayTitle(e.Day),
                 Weather = BrainRules.Clean(WeatherOf?.Invoke(e.Day), 40),
-                DayFacts = BrainRules.Clean(e.Text, MindRules.MaxFactsChars),
+                DayFacts = BrainRules.Clean(WithChat(e.Text, e.Day), MindRules.MaxFactsChars),
                 Cues = CueList(),
             };
+        }
+
+        /// <summary>Mốc 5: chủ nói gì với bé hôm đó (vài câu gần nhất) cũng vào trang ngẫm lại, để bé nhớ điều chủ kể.</summary>
+        private string WithChat(string facts, string day)
+        {
+            BrainData b = Data;
+            if (b?.Chat == null || string.IsNullOrEmpty(day)) return facts;
+            var said = new List<string>();
+            for (int i = b.Chat.Count - 1; i >= 0 && said.Count < 3; i--)
+            {
+                ChatLine c = b.Chat[i];
+                if (c.Owner && c.Text != null && BrainRules.DayKey(_toLocal(c.Utc)) == day) said.Insert(0, "«" + c.Text + "»");
+            }
+            if (said.Count == 0) return facts;
+            string extra = " Bạn nói với mình: " + string.Join("; ", said) + ".";
+            return (facts ?? "").Length + extra.Length <= MindRules.MaxFactsChars ? (facts ?? "") + extra : facts;
         }
 
         private MindRequest ThoughtsRequest()

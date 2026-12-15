@@ -246,6 +246,21 @@ namespace PawAI.Pet
 
         /// <summary>Bé quen tự lo bao nhiêu (0..1): chủ bỏ bê lâu thì tăng, chăm đều lại thì giảm dần.</summary>
         public float SelfReliance;
+
+        // ---- mốc 5 · chủ trò chuyện với bé ----
+
+        /// <summary>Đoạn chat gần nhất (ChatRules.MaxChat dòng, chỉ lưu trên máy).</summary>
+        public List<ChatLine> Chat = new List<ChatLine>();
+
+        /// <summary>Bé đã nghe tên mình, lời khen, mỗi lệnh bao nhiêu lần (đủ thì hiểu).</summary>
+        public List<HeardWord> Heard = new List<HeardWord>();
+
+        /// <summary>Tên chủ (chủ tự giới thiệu khi chat; null = bé chưa biết).</summary>
+        public string OwnerName;
+
+        /// <summary>Số câu LLM trả lời chat hôm nay (lượt riêng, không ăn vào lượt nghĩ ngầm).</summary>
+        public string ChatDay;
+        public int ChatsToday;
     }
 
     /// <summary>Luật bộ não (C# thuần, không ngẫu nhiên ngoài seed của bé): khởi tạo, đổi tính nết, thói quen, lời tả.</summary>
@@ -343,6 +358,7 @@ namespace PawAI.Pet
             OwnerRules.Fix(b.Days);
             if (b.Hunt == null) b.Hunt = new HuntStyle();
             OwnerRules.Fix(b.Hunt);
+            ChatRules.Fix(b);
             if (b.Version < 2) Upgrade(b);
             b.Trust = Clamp(b.Trust, 0f, 1f);
             b.SelfReliance = Clamp(b.SelfReliance, 0f, 1f);

@@ -15,11 +15,11 @@ namespace PawAI.Garden.View
         private CanvasGroup _group;
         private Text _name, _sub, _coins, _ai;
         private UiCount _count;
-        private RectTransform _badge, _aiChip;
+        private RectTransform _badge, _aiChip, _chat;
         private UiBar _aiBar, _growBar;
         private bool _visible = true;
 
-        public event Action PetPressed, CoinsPressed, MailPressed, AiPressed;
+        public event Action PetPressed, CoinsPressed, MailPressed, AiPressed, ChatPressed;
 
         /// <summary>Gốc vùng an toàn của HUD (lớp hướng dẫn tìm vị trí nút ở đây).</summary>
         public RectTransform PetChip { get; private set; }
@@ -75,6 +75,13 @@ namespace PawAI.Garden.View
             _badge = Ui.Badge(MailButton, "!", new Vector2(1f, 1f), new Vector2(-10f, -8f), 44f);
             _badge.gameObject.SetActive(false);
 
+            // mốc 5: nút trò chuyện với bé (dưới hòm thư)
+            Button chat = Ui.IconButton(safe, UiIcon.Chat, UiStyle.Light, 104f, "Chat");
+            _chat = (RectTransform)chat.transform;
+            Ui.Place(_chat, new Vector2(1f, 1f), new Vector2(-84f, -232f), new Vector2(104f, 110f));
+            Ui.Restyle(chat, UiStyle.Light);
+            chat.onClick.AddListener(() => ChatPressed?.Invoke());
+
             // chip tải bộ não AI (dưới chip tên, chỉ hiện khi đang tải)
             _aiChip = Ui.Chip(safe, UiIcon.Sparkle, Color.white, "", new Vector2(440f, 86f), out _ai, UiStyle.Glass, "AiChip");
             Ui.Place(_aiChip, new Vector2(0f, 1f), new Vector2(262f, -226f), new Vector2(440f, 86f));
@@ -118,6 +125,12 @@ namespace PawAI.Garden.View
         }
 
         public void SetCoins(int coins) => _count.Set(coins);
+
+        /// <summary>Nút trò chuyện: chỉ hiện khi có bé (trứng thì ẩn).</summary>
+        public void SetChat(bool on)
+        {
+            if (_chat.gameObject.activeSelf != on) _chat.gameObject.SetActive(on);
+        }
 
         public void SetMailBadge(bool on)
         {

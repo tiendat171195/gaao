@@ -89,6 +89,13 @@ namespace PawAI.Garden.View
             _subs.Add(bus.Subscribe<BondGiftOpened>(e => Say(ChatterCue.Gift, 1f, 0.9f, true)));
             _subs.Add(bus.Subscribe<PetGreeted>(e => Say(ChatterCue.Greeted, 1f, 0.6f, true)));
             _subs.Add(bus.Subscribe<PetBirthday>(e => Say(ChatterCue.Birthday, 1f, 1.4f, true)));
+            // mốc 5: bé trả lời chủ (câu LLM tới sau vài giây): nói ngay, không xếp hàng
+            _subs.Add(bus.Subscribe<PetAnswered>(e =>
+            {
+                if (_paused || _bound == null) return;
+                _talk.Voice(e.Line, 4.5f);
+                _lastLineAt = Time.unscaledTime;
+            }));
             _subs.Add(bus.Subscribe<TrickDone>(e =>
             {
                 if (e.Performed && e.Success) Say(ChatterCue.Trick, 0.5f, 2f);

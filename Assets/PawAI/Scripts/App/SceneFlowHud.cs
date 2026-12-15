@@ -27,7 +27,28 @@ namespace PawAI.App
             _hud.CoinsPressed += CoinsPressed;
             _hud.MailPressed += OpenSettings;
             _hud.AiPressed += OpenMind;
+            _hud.ChatPressed += OpenChat;
             _hudT = 0f;
+        }
+
+        /// <summary>
+        /// Mốc 5: chạm nút trò chuyện. Chủ gõ, bé kêu ngay (bong bóng trên đầu bé), có bộ não LLM thì vài giây sau bé trả lời
+        /// (GardenLife hiện khi có <see cref="PetAnswered"/>). Bảng hiện 4 dòng chat gần nhất.
+        /// </summary>
+        private static void OpenChat()
+        {
+            if (!_services.TryGet(out BrainService brain)) return;
+            var pets = _services.Get<PetService>();
+            if (!pets.HasPet) return;
+            string name = pets.Current.Name;
+            GardenUi.OpenChat(name,
+                () => ChatRules.Recent(brain.Data, 4, pets.Current?.Name ?? name, brain.Data?.OwnerName),
+                () => brain.Answering,
+                text =>
+                {
+                    PetLine? line = brain.Chat(text);
+                    if (line.HasValue) Garden?.Life?.Talk?.Voice(line.Value, 2.6f);
+                });
         }
 
         /// <summary>
@@ -62,6 +83,7 @@ namespace PawAI.App
                 _hud.SetPet("Trứng mới", pets.IsEggReady ? "sắp nở rồi!" : "đang ấp...");
                 _hud.SetGrowth(-1f);
             }
+            _hud.SetChat(pets.HasPet);
             if (_services.TryGet(out EconomyService economy)) _hud.SetCoins(economy.Coins);
             _hud.SetMailBadge(_services.TryGet(out DailyService daily) && (daily.HasSomethingToClaim || daily.GiftReady));
             if (_services.TryGet(out MindHost mind) && mind.Download.Busy)
