@@ -107,6 +107,9 @@ namespace PawAI.Battle
         public float VillainBossHp = 1.6f;
         public float MonsterBossHp = 1.0f;
 
+        /// <summary>Quái đánh tay đôi: máu / công × bấy nhiêu so với chỉ số chuẩn của tầng (bộ đòn quái khác bé: chỉnh bằng Tools/TowerBalance).</summary>
+        public float MonsterHp = 1f, MonsterAtk = 1f;
+
         /// <summary>Tay nghề bot: tầng 1 → tầng 100; tinh anh / boss cộng thêm.</summary>
         public float SkillFirst = 0.15f, SkillLast = 0.92f, EliteSkill = 0.05f, BossSkill = 0.08f;
 

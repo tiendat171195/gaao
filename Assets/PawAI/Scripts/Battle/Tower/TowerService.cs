@@ -191,6 +191,11 @@ namespace PawAI.Battle
             return p;
         }
 
+        /// <summary>Dựng trận tầng `floor` với bé hiện tại (chỉ số + bộ chiêu theo hệ / giai đoạn / loài).</summary>
+        public TowerFight BuildFight(int floor, ulong seed, DuelConfig cfg = null) =>
+            TowerFights.Build(TowerBook.Get(floor), HunterStats.From(_evo.Stats), BattleSession.KitOf(_evo), FoeStats(floor), seed, cfg,
+                              TowerBook.Config, Features.AllSpecies);
+
         /// <summary>Lực chiến đề nghị (hiện trên bản đồ tháp): chỉ số chuẩn không theo dạng hệ (so được giữa các tầng).</summary>
         public float RecommendedPower(int floor)
         {
