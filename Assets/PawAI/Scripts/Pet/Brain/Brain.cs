@@ -558,10 +558,16 @@ namespace PawAI.Pet
         {
             var lines = new List<string>();
             if (b == null) return lines;
-            int visit = UsualHour(b.VisitHours, out _);
+            List<string> owner = OwnerRules.HabitLines(b.Owner);   // Phase 27: lịch của chủ theo nửa giờ (đã chắc mới nói)
+            bool ownVisit = owner.Exists(l => l.StartsWith(OwnerRules.LineStart(OwnerAct.Visit), StringComparison.Ordinal));
+            bool ownFeed = owner.Exists(l => l.StartsWith(OwnerRules.LineStart(OwnerAct.Feed), StringComparison.Ordinal));
+            int visit = ownVisit ? -1 : UsualHour(b.VisitHours, out _);
             if (visit >= 0) lines.Add("Bạn hay ghé vườn khoảng " + visit + " giờ");
-            int feed = UsualHour(b.FeedHours, out _);
+            int feed = ownFeed ? -1 : UsualHour(b.FeedHours, out _);
             if (feed >= 0) lines.Add("Bạn hay cho bé ăn khoảng " + feed + " giờ");
+            lines.AddRange(owner);
+            string trust = OwnerRules.TrustLine(b);
+            if (trust != null) lines.Add(trust);
             ActivityKind? top = TopActivity(b);
             if (top.HasValue && b.Activities[(int)top.Value] >= 5) lines.Add("Việc bạn hay làm với bé nhất: " + ActivityName(top.Value));
             if (b.VisitDays >= 2) lines.Add("Bạn đã ghé bé " + b.VisitDays + " ngày");

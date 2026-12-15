@@ -14,6 +14,9 @@ namespace PawAI.Pet
     {
         Idle = 0, Tapped = 1, Fed = 2, Bathed = 3, Played = 4, Greeted = 5, WishDone = 6, Rain = 7, Night = 8, Morning = 9,
         Cooked = 10, Gift = 11, Trick = 12, Win = 13, Lose = 14,
+
+        /// <summary>Phase 27: bé tự nhắc trước giờ quen của chủ (vd 6:30 trước bữa 7:00). Chỉ xin LLM viết khi thói quen đã chắc.</summary>
+        RemindFeed = 15, RemindBath = 16, RemindPlay = 17, RemindBed = 18,
     }
 
     /// <summary>Bé là ai (gửi kèm mọi lần hỏi bộ não LLM). Chỉ có dữ liệu trong game, không có gì về người chơi ngoài đời.</summary>

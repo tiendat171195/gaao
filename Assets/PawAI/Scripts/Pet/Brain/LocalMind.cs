@@ -131,6 +131,8 @@ namespace PawAI.Pet
             "lúc rảnh rỗi trong vườn", "khi được bạn chạm vào", "khi vừa được ăn", "khi vừa được tắm", "khi đang chơi đồ chơi",
             "khi chạy ra chào bạn", "khi bạn làm đúng điều bé mong", "khi trời mưa", "lúc buổi tối", "lúc sáng sớm",
             "khi bạn vừa nấu món ăn", "khi tặng quà cho bạn", "khi vừa làm trò", "khi vừa thắng trận", "khi vừa thua trận",
+            "khi sắp tới giờ bạn hay cho ăn (bé tự nhắc)", "khi sắp tới giờ bạn hay tắm cho (bé tự nhắc)",
+            "khi sắp tới giờ bạn hay chơi cùng (bé tự nhắc)", "khi sắp tới giờ bạn hay cho đi ngủ (bé tự nhắc)",
         };
 
         private static readonly string[] BondNames = { "Mới quen", "Quen thuộc", "Thân thiết", "Gắn bó", "Thương lắm", "Tri kỷ" };

@@ -19,7 +19,13 @@ namespace PawAI.Garden
         public int MinThoughts = 6;
 
         /// <summary>Số câu mỗi lần nghĩ, theo thứ tự MindCue (rảnh, được chạm, ăn, tắm, chơi, chào, hiểu ý, mưa, tối, sáng, nấu, quà, trò, thắng, thua).</summary>
-        public int[] CuePlan = { 6, 4, 3, 2, 3, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2 };
+        public int[] CuePlan = { 6, 4, 3, 2, 3, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 1, 1, 1 };
+
+        /// <summary>Phase 27: chủ đến đúng giờ bé chờ thì tin thêm / bé chờ hụt thì bớt tin / chăm bất kỳ việc gì thì tin thêm chút.</summary>
+        public float TrustOnTime = 0.04f, TrustMissed = -0.05f, TrustCare = 0.006f;
+
+        /// <summary>Phase 27: mỗi ngày chủ vắng bé tự lập thêm (tối đa 4 ngày / lần), mỗi lần được chăm bé bớt tự lập.</summary>
+        public float SelfReliancePerDayAway = 0.06f, SelfRelianceCare = -0.012f, SelfRelianceEmptyDay = 0.03f;
 
         /// <summary>
         /// Hỏi mà chưa có trả lời sau bấy nhiêu giây thì thôi (bé dùng bộ não cục bộ; LLM trên máy được chờ lâu hơn theo
@@ -73,6 +79,17 @@ namespace PawAI.Garden
     }
 
     /// <summary>
+    /// Phase 27: sắp tới giờ quen của chủ, bé tự nhắc (vd 6:30 trước bữa 7:00). Line = câu bé nói (bộ não LLM nghĩ sẵn theo tính
+    /// nết); null = chưa có câu (chưa có LLM / hết câu): View cho bé kêu + nhìn về chỗ đó thay lời.
+    /// </summary>
+    public readonly struct PetExpects
+    {
+        public readonly OwnerAct Act;
+        public readonly string Line;
+        public PetExpects(OwnerAct act, string line) { Act = act; Line = line; }
+    }
+
+    /// <summary>
     /// Bộ não riêng của bé (Phase 14.1, C# thuần):
     ///  * nhìn bạn chăm bé để biết thói quen của bạn (giờ hay ghé, giờ hay cho ăn, việc hay làm) và đổi tính nết từ từ
     ///    (hay chơi thì ham chơi hơn, hay đi dạo thì tò mò hơn, thắng trận thì hiếu thắng hơn, vắng lâu thì bé bám bạn hơn...);
@@ -102,6 +119,8 @@ namespace PawAI.Garden
         private List<IntentOption> _intentOptions;
         private readonly List<KeyValuePair<string, DateTime>> _lines = new List<KeyValuePair<string, DateTime>>();
         private int _cuddles;
+        private DateTime _ownerTickUtc;
+        private string _envKey;
 
         public BrainService(PetService pets, ITimeProvider time, EventBus bus, Func<DateTime, DateTime> toLocal = null, BrainConfig cfg = null,
                             ILog log = null)
@@ -115,6 +134,7 @@ namespace PawAI.Garden
             _subs.Add(bus.Subscribe<CareDone>(OnCare));
             _subs.Add(bus.Subscribe<PlayDone>(e =>
             {
+                Owner(OwnerAct.Play);
                 Learn(ActivityKind.Play, (TraitKind.Playful, _cfg.PlayPlayful));
                 ToyKind toy = ToyOf(e.Kind);
                 if (toy != ToyKind.None) IntentHit(WishKind.Toy, (int)toy);   // bé tự chơi một mình thì không tính là bạn chiều bé
@@ -157,6 +177,7 @@ namespace PawAI.Garden
                 if (e.Won) Learn(ActivityKind.Fight, (TraitKind.Competitive, _cfg.WinCompetitive), (TraitKind.Brave, _cfg.WinBrave));
                 else Learn(ActivityKind.Fight, (TraitKind.Brave, _cfg.LoseBrave), (TraitKind.Competitive, _cfg.LoseCompetitive));
             }));
+            _subs.Add(bus.Subscribe<AdventureWon>(e => Hunted(true)));
             _subs.Add(bus.Subscribe<DiaryWritten>(OnDiary));
             _subs.Add(bus.Subscribe<PetCreated>(e => Reset()));
         }
@@ -185,6 +206,10 @@ namespace PawAI.Garden
 
         /// <summary>Hôm nay có mưa không (bé chọn việc hợp trời).</summary>
         public Func<bool> RainyDay { get; set; }
+
+        /// <summary>Phase 27: lúc này đang mưa / nắng gắt không (bé ghi vào nhật ký 7 ngày, mỗi giờ 1 lần).</summary>
+        public Func<bool> RainingNow { get; set; }
+        public Func<bool> SunnyNow { get; set; }
 
         /// <summary>
         /// Điều bé mong nhất hôm nay, đã chọn xong và bạn chưa chiều bé (WishService + PlayService nghiêng theo). null = không có.
@@ -250,7 +275,16 @@ namespace PawAI.Garden
             if (b == null) return 0;
             DateTime local = LocalNow;
             bool usual = AtUsualHour;   // tính trước khi đếm lần ghé này
+            bool firstVisit = b.LastVisitUtc == default;
             double away = BrainRules.RecordVisit(b, _time.UtcNow, local);
+            if (firstVisit || away >= 1.5) Owner(OwnerAct.Visit, false);
+            if (away >= 24.0)   // chủ vắng cả ngày: bé quen tự lo hơn
+            {
+                int daysAway = Math.Min(4, (int)(away / 24.0));
+                OwnerRules.AddSelfReliance(b, _cfg.SelfReliancePerDayAway * daysAway);
+                OwnerRules.Today(b.Days, Today).Neglect += daysAway;
+            }
+            CheckMisses(b);
             string name = _pets.Current?.Name ?? "Bé";
             if (away >= _cfg.MissYouHours) Say("Bạn về rồi! " + name + " nhớ bạn lắm luôn!", _cfg.VisitLineMinutes);
             else if (usual && away >= 1.0) Say("Đúng giờ bạn hay ghé! " + name + " ngóng bạn từ nãy đó", _cfg.VisitLineMinutes);
@@ -325,14 +359,17 @@ namespace PawAI.Garden
                 {
                     BrainData b = Data;
                     if (b != null) b.FeedHours[LocalNow.Hour]++;
+                    Owner(OwnerAct.Feed);
                     Learn(ActivityKind.Feed, (TraitKind.Greedy, _cfg.FeedGreedy));
                     break;
                 }
                 case CareKind.Bathe:
+                    Owner(OwnerAct.Bath);
                     Learn(ActivityKind.Bath);
                     IntentHit(WishKind.Bath, -1);
                     break;
                 case CareKind.Sleep:
+                    Owner(OwnerAct.Bedtime);
                     Learn(null, (TraitKind.Lazy, _cfg.SleepLazy));
                     IntentHit(WishKind.Nap, -1);
                     break;
@@ -342,8 +379,105 @@ namespace PawAI.Garden
                     DateTime now = _time.UtcNow;
                     if ((now - _lastCuddleUtc).TotalSeconds < _cfg.CuddleGapSeconds) return;
                     _lastCuddleUtc = now;
+                    Owner(OwnerAct.Cuddle);
                     Learn(ActivityKind.Cuddle, (TraitKind.Clingy, _cfg.CuddleClingy));
                     break;
+            }
+        }
+
+        // ------------------------------------------------------------------ Phase 27: lịch của chủ, chờ, nhắc, tin, tự lập
+
+        private float HalfLife => SpeciesMind.For((Species)(Data?.Species ?? 0)).HabitHalfLifeHours;
+
+        /// <summary>
+        /// Chủ vừa làm 1 việc với bé: bé ghi vào lịch của chủ + nhật ký 7 ngày. Đúng lúc bé đang chờ thì bé tin chủ hơn; được chăm
+        /// thì bé bớt tự lo (`care` = việc chăm thật, không tính lần ghé vườn).
+        /// </summary>
+        private void Owner(OwnerAct act, bool care = true)
+        {
+            BrainData b = Data;
+            if (b == null) return;
+            DateTime now = _time.UtcNow, local = LocalNow;
+            bool onTime = OwnerRules.OnTime(b.Owner, act, local);
+            if (!OwnerRules.Observe(b.Owner, act, now, local, HalfLife)) return;
+            OwnerRules.Today(b.Days, Today).Acts[(int)act]++;
+            SpeciesMind sm = SpeciesMind.For((Species)b.Species);
+            if (onTime)
+            {
+                b.Owner.OnTime[(int)act]++;
+                OwnerRules.AddTrust(b, _cfg.TrustOnTime * sm.TrustRate);
+            }
+            else if (care) OwnerRules.AddTrust(b, _cfg.TrustCare * sm.TrustRate);
+            if (care) OwnerRules.AddSelfReliance(b, _cfg.SelfRelianceCare);
+        }
+
+        private void Hunted(bool won)
+        {
+            BrainData b = Data;
+            if (b == null) return;
+            Owner(OwnerAct.Hunt, false);
+            DayLog d = OwnerRules.Today(b.Days, Today);
+            d.Hunts++;
+            if (won) d.HuntWins++;
+            _pets.Save();
+        }
+
+        /// <summary>Bé đã chờ hụt việc quen hôm nay (chủ không tới): bớt tin, nhớ lại chuyện đó.</summary>
+        private void CheckMisses(BrainData b)
+        {
+            foreach (OwnerAct act in OwnerRules.TakeMisses(b.Owner, _time.UtcNow, LocalNow, Today))
+            {
+                OwnerRules.AddTrust(b, _cfg.TrustMissed);
+                if (act == OwnerAct.Feed) BrainRules.Remember(b, "Tới giờ ăn mà chờ mãi không thấy bạn", Today, 2);
+            }
+        }
+
+        /// <summary>
+        /// Bé đang trông chờ chủ làm gì (30 phút trước tới 30 phút sau giờ quen đã chắc). null = không chờ. Lớp phản ứng dùng để
+        /// bé ra chòi ăn / ra hồ / ra ngồi chờ / về ổ ngủ từ trước.
+        /// </summary>
+        public OwnerAct? Expecting => Data == null ? null : OwnerRules.Expecting(Data, _time.UtcNow, LocalNow);
+
+        /// <summary>Lời nhắc trước giờ quen: lúc nói theo việc.</summary>
+        public static MindCue RemindCue(OwnerAct act)
+        {
+            switch (act)
+            {
+                case OwnerAct.Bath: return MindCue.RemindBath;
+                case OwnerAct.Play: return MindCue.RemindPlay;
+                case OwnerAct.Bedtime: return MindCue.RemindBed;
+                default: return MindCue.RemindFeed;
+            }
+        }
+
+        /// <summary>
+        /// Mỗi phút: bé tự nhắc trước giờ quen (câu do bộ não LLM nghĩ sẵn theo tính nết; không có câu thì chỉ kêu, View nghe
+        /// <see cref="PetExpects"/>), tính chờ hụt, ghi trời vào nhật ký 7 ngày.
+        /// </summary>
+        private void OwnerTick(BrainData b, DateTime now)
+        {
+            if (_ownerTickUtc != default && now >= _ownerTickUtc && (now - _ownerTickUtc).TotalSeconds < 60) return;
+            _ownerTickUtc = now;
+            DateTime local = LocalNow;
+            string day = Today;
+            CheckMisses(b);
+            int empty = OwnerRules.JudgePastDays(b.Days, day);   // hôm qua chủ ở vườn mà chẳng chăm gì: bé quen tự lo hơn
+            if (empty > 0) OwnerRules.AddSelfReliance(b, _cfg.SelfRelianceEmptyDay * empty);
+            OwnerAct? want = OwnerRules.Expecting(b, now, local);
+            if (want.HasValue && OwnerRules.TakeReminder(b.Owner, want.Value, day))
+            {
+                string line = TakeThought(RemindCue(want.Value));
+                if (line != null) Say(line, _cfg.VoiceLineMinutes);
+                _bus.Publish(new PetExpects(want.Value, line));
+            }
+            string env = day + "#" + local.Hour;
+            if (_envKey != env)
+            {
+                _envKey = env;
+                DayLog d = OwnerRules.Today(b.Days, day);
+                if (RainingNow?.Invoke() ?? false) d.Rain++;
+                else if (SunnyNow?.Invoke() ?? false) d.Sun++;
+                if (local.Hour >= 21 || local.Hour < 5) d.Night++;
             }
         }
 
@@ -398,6 +532,7 @@ namespace PawAI.Garden
             BrainData b = Data;
             if (b == null) return;
             DateTime now = _time.UtcNow;
+            OwnerTick(b, now);
             if (NeedsDay(b)) StartDay(b, now);   // sang ngày mới: bé chọn điều mong nhất hôm nay (luật ngay, hoặc nhờ AI chọn)
             if (_inFlight)
             {
@@ -891,8 +1026,23 @@ namespace PawAI.Garden
             foreach (int n in _cfg.CuePlan) rounds = Math.Max(rounds, n);
             for (int k = 0; k < rounds; k++)
                 for (int c = 0; c < _cfg.CuePlan.Length && c < MindRules.CueCount; c++)
-                    if (k < _cfg.CuePlan[c] && cues.Count < BrainRules.MaxThoughts && CueLive(c)) cues.Add(c);
+                    if (k < _cfg.CuePlan[c] && cues.Count < BrainRules.MaxThoughts && CueLive(c) && HabitLive(c)) cues.Add(c);
             return cues;
+        }
+
+        /// <summary>Câu tự nhắc chỉ xin LLM viết khi bé đã chắc thói quen đó của bạn (chưa biết giờ thì không có gì để nhắc).</summary>
+        private bool HabitLive(int cue)
+        {
+            OwnerAct act;
+            switch ((MindCue)cue)
+            {
+                case MindCue.RemindFeed: act = OwnerAct.Feed; break;
+                case MindCue.RemindBath: act = OwnerAct.Bath; break;
+                case MindCue.RemindPlay: act = OwnerAct.Play; break;
+                case MindCue.RemindBed: act = OwnerAct.Bedtime; break;
+                default: return true;
+            }
+            return Data != null && OwnerRules.SureMinute(Data.Owner, act) >= 0;
         }
 
         /// <summary>Lúc bé có thể gặp trong bản này: không xin LLM viết câu cho nấu món / làm trò khi đã gác, thắng / thua chưa có lối nói.</summary>

@@ -163,6 +163,12 @@ namespace PawAI.Garden
         /// <summary>Đang mưa không (App nối WeatherService.Now.Raining).</summary>
         public Func<bool> Raining { get; set; }
 
+        /// <summary>
+        /// Phase 27: bé đang trông chờ chủ làm gì (BrainService.Expecting: quanh giờ quen đã chắc, bé tin chủ, chưa quen tự lo).
+        /// Bé ra chỗ đó ngồi chờ từ trước. null = không nối.
+        /// </summary>
+        public Func<OwnerAct?> Expecting { get; set; }
+
         /// <summary>Mưa to cỡ nào 0..1 (WeatherService.Now.Rain01). null = mưa thì coi là mưa rào.</summary>
         public Func<float> RainAmount { get; set; }
 
@@ -480,6 +486,13 @@ namespace PawAI.Garden
                 bool eager = trust > 0.35f || q.Social > 0.6f;
                 Jot(eager ? "Bạn vừa tới là mình chạy ra đón liền" : "Bạn tới rồi, mình ra chào một cái");
                 return Front(petPos, PetDrive.GreetPlayer, 1.8f, _cfg.GreetLinger, IdleAct.TailFlick, eager, null);
+            }
+            // 3b) sắp tới giờ quen của bạn (bé đã chắc + tin bạn): ra chỗ đó ngồi chờ từ trước, nhìn bạn (lời nhắc do BrainService nói)
+            OwnerAct? want = Expecting?.Invoke();
+            if (want.HasValue)
+            {
+                InstinctChoice wait = ExpectChoice(want.Value, petPos, now);
+                if (wait != null) return wait;
             }
             // 4) bạn ở đây mà lâu rồi không đoái hoài: bé thích gần bạn thì tới ngồi trước mặt ngóng
             bool here = InGarden?.Invoke() ?? true;
@@ -815,6 +828,39 @@ namespace PawAI.Garden
             !_lastDrive.TryGetValue(d, out DateTime t) || (now - t).TotalMinutes >= minutes;
 
         /// <summary>Ra phía trước (phía camera = phía bạn) cách chỗ đứng `meters`, đứng nhìn bạn.</summary>
+        /// <summary>Bé chờ việc quen của bạn: bữa ăn thì ra chòi ăn, tắm thì ra hồ, chơi thì ra trước mặt bạn ngồi chờ.</summary>
+        private InstinctChoice ExpectChoice(OwnerAct act, Vector2 petPos, DateTime now)
+        {
+            switch (act)
+            {
+                case OwnerAct.Feed:
+                {
+                    GardenZone hut = _layout.Get(ZoneType.FoodHut);
+                    if (hut == null || !Ready(PetDrive.WaitFood, _cfg.WaitFoodCooldown, now)) return null;
+                    Jot("Sắp tới giờ ăn, mình ra chòi ăn chờ bạn");
+                    return new InstinctChoice
+                    {
+                        Drive = PetDrive.WaitFood, Target = Near(hut.UsePoint, 0.4f), Run = true, Linger = _cfg.WaitFoodLinger,
+                        LookAtPlayer = true, Pose = IdleAct.Sit,
+                    };
+                }
+                case OwnerAct.Bath:
+                {
+                    GardenZone pond = _layout.Get(ZoneType.Pond);
+                    if (pond == null || !Ready(PetDrive.VisitPond, _cfg.PondCooldown, now)) return null;
+                    return new InstinctChoice
+                    {
+                        Drive = PetDrive.VisitPond, Target = Near(pond.UsePoint, 0.6f), Linger = _cfg.PondLinger, LookAtPlayer = true, Pose = IdleAct.Sit,
+                    };
+                }
+                case OwnerAct.Play:
+                    if (!(InGarden?.Invoke() ?? true) || !Ready(PetDrive.WatchPlayer, _cfg.WatchCooldown, now)) return null;
+                    return Front(petPos, PetDrive.WatchPlayer, 2f, _cfg.WatchLinger, IdleAct.TailFlick, true, null);
+                default:
+                    return null;
+            }
+        }
+
         private InstinctChoice Front(Vector2 petPos, PetDrive d, float meters, float linger, IdleAct pose, bool run, string line)
         {
             Vector2 to = _layout.Clamp(petPos + new Vector2((float)(_rng.NextDouble() - 0.5) * 1.2f, -meters), 1f);

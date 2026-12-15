@@ -257,6 +257,8 @@ namespace PawAI.App
             // vì sao), luật thực hiện: mong muốn đầu tiên trong ngày là nó, bé hay đòi nó hơn; mong chơi bóng thì bé hay tự đẩy bóng chơi.
             _brain.IntentOptions = () => wishes.DayOptions();
             _brain.RainyDay = () => weather.Today.Kind >= WeatherKind.Drizzle;
+            _brain.RainingNow = () => weather.Now.Raining;   // Phase 27: bé nhớ 7 ngày qua trời ra sao
+            _brain.SunnyNow = () => weather.SunHeatNow >= 0.55f;
             wishes.Leaning = () => _brain.TodayIntent;
             play.Eager = () =>
             {
@@ -281,6 +283,7 @@ namespace PawAI.App
                 HasBench = () => brain.BenchStand.HasValue,
                 InGarden = () => SceneFlow.Garden != null && !SceneFlow.InFight,
                 MindAvailable = () => _brain.MindReady,
+                Expecting = () => _brain.Expecting,   // Phase 27: sắp tới giờ quen của bạn, bé ra chờ sẵn
                 Lived = evo.AddLived,   // Phase 26: bé sống theo hệ nào (mê nước, rình đêm, phơi nắng...) thì nghiêng hệ đó
             };
             Services.Register(_instinct);

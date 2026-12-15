@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using System.Text;
 using NUnit.Framework;
 using PawAI.Core;
+using PawAI.Garden;
 using PawAI.Pet;
 
 namespace PawAI.Tests
@@ -203,6 +205,194 @@ namespace PawAI.Tests
             Assert.AreEqual(0, nb.Days.Count);
             Assert.AreEqual(-1, OwnerRules.UsualBin(nb.Owner, OwnerAct.Feed, out _), "bé mới chưa biết giờ của chủ");
             Assert.AreEqual(SpeciesMind.For(Species.Cat).StartTrust, nb.Trust, 1e-6f, "bé mới tin chủ như sơ sinh");
+        }
+    }
+
+    /// <summary>
+    /// Phase 27 mốc 2: bé học lịch của chủ qua việc chăm thật, tự nhắc trước giờ quen bằng câu bộ não LLM nghĩ sẵn (không có câu thì
+    /// không nói chữ, chỉ báo để View cho bé kêu), ra chòi ăn chờ sẵn, tin chủ hơn khi chủ đúng giờ, chờ hụt thì bớt tin, vắng lâu thì
+    /// bé quen tự lo, nhật ký 7 ngày ghi việc chủ làm + trời.
+    /// </summary>
+    public class OwnerScheduleTests
+    {
+        private GardenFixture _f;
+        private BrainService _brain;
+        private readonly List<PetExpects> _expects = new List<PetExpects>();
+
+        [SetUp]
+        public void SetUp()
+        {
+            _f = new GardenFixture();
+            _brain = new BrainService(_f.Pets, _f.Time, _f.Bus, utc => utc) { RainingNow = () => true };
+            _expects.Clear();
+            _f.Bus.Subscribe<PetExpects>(e => _expects.Add(e));
+        }
+
+        private BrainData B => _f.Pets.Brain;
+
+        private void At(int day, int hour, int minute) => _f.Time.UtcNow = GardenFixture.T0.Date.AddDays(day).AddHours(hour).AddMinutes(minute);
+
+        private void Feed()
+        {
+            foreach (NeedType t in new[] { NeedType.Satiety, NeedType.Hygiene, NeedType.Energy, NeedType.Mood }) _f.Pets.SetNeedForDebug(t, 50f);
+            _f.Pets.SetNeedForDebug(NeedType.Satiety, 10f);
+            Assert.AreEqual(CareResult.Ok, _f.Care.Feed());
+        }
+
+        /// <summary>3 ngày liền cho ăn 9:00 → bé chắc giờ ăn.</summary>
+        private void LearnBreakfast()
+        {
+            for (int d = 1; d <= 3; d++)
+            {
+                At(d, 9, 0);
+                Feed();
+            }
+        }
+
+        [Test]
+        public void ThreeDaysOnTime_PetRemindsAt830_WithItsOwnWords()
+        {
+            LearnBreakfast();
+            Assert.AreEqual(9 * 60, OwnerRules.SureMinute(B.Owner, OwnerAct.Feed));
+            CollectionAssert.Contains(BrainRules.HabitLines(B), "Bạn hay cho bé ăn lúc 9:00", "LLM biết giờ quen để nói đúng");
+            B.Thoughts.Add(new BrainThought { Cue = (int)MindCue.RemindFeed, Text = "Sắp tới giờ ăn rồi nè" });
+
+            At(4, 8, 25);
+            _brain.Update();
+            Assert.AreEqual(0, _expects.Count, "còn sớm");
+            Assert.IsNull(_brain.Expecting);
+
+            At(4, 8, 31);
+            _brain.Update();
+            Assert.AreEqual(1, _expects.Count);
+            Assert.AreEqual(OwnerAct.Feed, _expects[0].Act);
+            Assert.AreEqual("Sắp tới giờ ăn rồi nè", _expects[0].Line);
+            Assert.AreEqual("Sắp tới giờ ăn rồi nè", _brain.TakeLine(), "bé tự nói, không ai chạm");
+            Assert.AreEqual(OwnerAct.Feed, _brain.Expecting);
+
+            At(4, 8, 45);
+            _brain.Update();
+            Assert.AreEqual(1, _expects.Count, "mỗi ngày nhắc 1 lần");
+
+            float trust = B.Trust;
+            At(4, 9, 5);
+            Feed();
+            Assert.Greater(B.Trust, trust, "bạn đến đúng giờ bé chờ: bé tin bạn hơn");
+            Assert.AreEqual(1, B.Owner.OnTime[(int)OwnerAct.Feed]);
+            Assert.IsNull(_brain.Expecting, "ăn rồi thì thôi chờ");
+        }
+
+        [Test]
+        public void NoLlmLine_PetDoesNotSpeakText_OnlySignals()
+        {
+            LearnBreakfast();
+            B.Thoughts.Clear();
+            At(4, 8, 35);
+            _brain.Update();
+            Assert.AreEqual(1, _expects.Count);
+            Assert.IsNull(_expects[0].Line, "không có câu LLM thì không có chữ (View cho bé kêu)");
+            Assert.IsNull(_brain.TakeLine());
+        }
+
+        [Test]
+        public void ThoughtsRequest_AsksReminderLines_OnlyOnceHabitIsSure()
+        {
+            var mind = new FakeMind();
+            _brain.Mind = mind;
+            At(1, 9, 0);
+            Feed();
+            _brain.Update();
+            Assert.IsFalse(mind.Requests[mind.Requests.Count - 1].Cues.Contains((int)MindCue.RemindFeed), "mới 1 lần: chưa nhắc gì");
+            mind.Held.Clear();
+            _brain.Interrupt();
+            LearnBreakfast();
+            B.ThoughtsUtc = default;
+            _brain.Update();
+            MindRequest req = mind.Requests[mind.Requests.Count - 1];
+            Assert.AreEqual((int)MindKind.Thoughts, req.Kind);
+            Assert.IsTrue(req.Cues.Contains((int)MindCue.RemindFeed));
+            Assert.IsFalse(req.Cues.Contains((int)MindCue.RemindBath), "chưa có giờ tắm quen");
+            Assert.IsTrue(req.Pet.Habits.Contains("Bạn hay cho bé ăn lúc 9:00"));
+        }
+
+        [Test]
+        public void MissedMeal_LessTrust_PetRemembers()
+        {
+            LearnBreakfast();
+            float trust = B.Trust;
+            At(4, 10, 0);
+            _brain.Update();
+            Assert.AreEqual(0, B.Owner.Missed[(int)OwnerAct.Feed], "mới trễ 60 phút: còn chờ");
+            At(4, 10, 31);
+            _brain.Update();
+            Assert.AreEqual(1, B.Owner.Missed[(int)OwnerAct.Feed]);
+            Assert.Less(B.Trust, trust, "chờ hụt: bé bớt tin");
+            Assert.IsTrue(B.Memories.Exists(m => m.Text.Contains("chờ mãi")));
+            At(4, 11, 40);
+            _brain.Update();
+            Assert.AreEqual(1, B.Owner.Missed[(int)OwnerAct.Feed], "mỗi ngày tính 1 lần");
+        }
+
+        [Test]
+        public void LongAway_PetLearnsToCopeAlone_StopsWaiting()
+        {
+            LearnBreakfast();
+            float self = B.SelfReliance;
+            _brain.BeginVisit();
+            At(5, 8, 40);   // vắng gần 2 ngày
+            _brain.BeginVisit();
+            Assert.Greater(B.SelfReliance, self + 0.05f, "vắng lâu: bé quen tự lo");
+            Assert.AreEqual(1, B.Days[B.Days.Count - 1].Neglect);
+            B.SelfReliance = OwnerRules.SelfRelianceNoWait;
+            Assert.IsNull(OwnerRules.Expecting(B, _f.Time.UtcNow, _f.Time.UtcNow), "quen tự lo thì không trông chờ bạn");
+            Assert.AreEqual("Bé quen tự lo, ít trông chờ bạn", OwnerRules.TrustLine(B));
+            float before = B.SelfReliance;
+            At(5, 9, 0);
+            Feed();
+            Assert.Less(B.SelfReliance, before, "được chăm lại thì bớt tự lo dần");
+        }
+
+        [Test]
+        public void DayLog_RecordsOwnerActsAndWeather()
+        {
+            At(1, 9, 0);
+            Feed();
+            _brain.Update();
+            At(1, 22, 10);
+            _brain.Update();
+            DayLog d = B.Days[B.Days.Count - 1];
+            Assert.AreEqual(BrainRules.DayKey(_f.Time.UtcNow), d.Day);
+            Assert.AreEqual(1, d.Acts[(int)OwnerAct.Feed]);
+            Assert.AreEqual(2, d.Rain, "mỗi giờ ghi trời 1 lần");
+            Assert.AreEqual(1, d.Night);
+        }
+
+        [Test]
+        public void EmptyDay_PetLeansToSelfReliance()
+        {
+            At(1, 10, 0);
+            _brain.Update();   // chủ mở app nhưng không chăm gì
+            float self = B.SelfReliance;
+            At(2, 10, 0);
+            _brain.Update();
+            Assert.Greater(B.SelfReliance, self);
+            float again = B.SelfReliance;
+            At(2, 11, 0);
+            _brain.Update();
+            Assert.AreEqual(again, B.SelfReliance, 1e-6f, "mỗi ngày ngẫm 1 lần");
+        }
+
+        [Test]
+        public void Instinct_WaitsAtFoodHutBeforeMeal()
+        {
+            var inst = new InstinctService(_f.Pets, _f.Time, _f.Bus, _f.Layout, new SeededRandom(5), utc => utc) { Expecting = () => OwnerAct.Feed };
+            InstinctChoice c = inst.Choose(new Vector2(0f, 0f));
+            Assert.IsNotNull(c);
+            Assert.AreEqual(PetDrive.WaitFood, c.Drive);
+            Assert.IsTrue(c.LookAtPlayer);
+            Assert.IsNull(c.Line, "lời nhắc do bộ não LLM nói, lớp phản ứng không chêm câu mẫu");
+            GardenZone hut = _f.Layout.Get(ZoneType.FoodHut);
+            Assert.Less(Vector2.Distance(c.Target.Value, hut.UsePoint), 1f);
         }
     }
 }

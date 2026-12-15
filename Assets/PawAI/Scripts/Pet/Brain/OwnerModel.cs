@@ -30,6 +30,9 @@ namespace PawAI.Pet
 
         /// <summary>Lần bé tự nhắc trước giờ quen gần nhất (ngày yyyy-MM-dd + việc), để mỗi việc chỉ nhắc 1 lần / ngày.</summary>
         public List<string> RemindedDay = new List<string>();
+
+        /// <summary>Ngày bé đã tính "chờ hụt" cho từng việc (mỗi việc tính 1 lần / ngày).</summary>
+        public List<string> MissedDay = new List<string>();
     }
 
     /// <summary>1 ngày trong 7 ngày gần nhất bé nhớ rõ (cho nhật ký, lời nói, mong muốn).</summary>
@@ -50,8 +53,11 @@ namespace PawAI.Pet
         public int HuntWins;
         public int AutoHunts;
 
-        /// <summary>Bé bị bỏ đói / bẩn / buồn quá mức trong ngày (lần).</summary>
+        /// <summary>Số ngày chủ vắng tính tới hôm nay (bé quen tự lo hơn).</summary>
         public int Neglect;
+
+        /// <summary>Ngày đã xong và bé đã "ngẫm" xem hôm đó chủ có chăm không (tính tự lập 1 lần).</summary>
+        public bool Judged;
     }
 
     /// <summary>
@@ -166,6 +172,7 @@ namespace PawAI.Pet
             m.OnTime = BrainRules.Sized(m.OnTime, Acts, 0);
             m.Missed = BrainRules.Sized(m.Missed, Acts, 0);
             m.RemindedDay = BrainRules.Sized(m.RemindedDay, Acts, (string)null);
+            m.MissedDay = BrainRules.Sized(m.MissedDay, Acts, (string)null);
         }
 
         public static void Fix(HuntStyle h)
@@ -252,6 +259,195 @@ namespace PawAI.Pet
 
         /// <summary>Lời giờ của ô nửa giờ: 13 -> "6:30".</summary>
         public static string BinTime(int bin) => bin < 0 ? "" : (bin / 2) + ":" + (bin % 2 == 0 ? "00" : "30");
+
+        // ------------------------------------------------------------------ mốc 2: chờ, nhắc, tin, tự lập
+
+        /// <summary>Bé nhắc trước giờ quen bấy nhiêu phút (6:30 cho bữa 7:00).</summary>
+        public const int RemindBeforeMinutes = 30;
+
+        /// <summary>Quá giờ quen bấy nhiêu phút mà chủ chưa làm thì tính là bé chờ hụt.</summary>
+        public const int MissAfterMinutes = 90;
+
+        /// <summary>Tin chủ dưới mức này thì bé không trông chờ (không ra ngóng, không nhắc).</summary>
+        public const float ExpectMinTrust = 0.2f;
+
+        /// <summary>Tự lập từ mức này thì bé tự lo, không trông chờ chủ.</summary>
+        public const float SelfRelianceNoWait = 0.6f;
+
+        /// <summary>Việc bé có thể chờ / nhắc (ghé vườn thì chủ đang ở đây rồi nên không nhắc).</summary>
+        public static readonly OwnerAct[] Expectable = { OwnerAct.Feed, OwnerAct.Bath, OwnerAct.Play, OwnerAct.Bedtime };
+
+        /// <summary>Giờ quen (phút trong ngày, giữa ô nửa giờ là :00 / :30) của việc đã thành nếp chắc; -1 = chưa.</summary>
+        public static int SureMinute(OwnerModel m, OwnerAct act)
+        {
+            int bin = UsualBin(m, act, out float s);
+            return bin >= 0 && s >= SureAt ? bin * 30 : -1;
+        }
+
+        /// <summary>Số phút từ `a` tới `b` trong vòng 24 giờ (âm = đã qua), trong khoảng -720..720.</summary>
+        public static int MinutesUntil(int fromMinute, int toMinute)
+        {
+            int d = ((toMinute - fromMinute) % 1440 + 1440) % 1440;
+            return d > 720 ? d - 1440 : d;
+        }
+
+        private static int MinuteOf(DateTime local) => local.Hour * 60 + local.Minute;
+
+        /// <summary>Chủ đã làm việc này trong `minutes` phút vừa qua chưa.</summary>
+        public static bool DoneWithin(OwnerModel m, OwnerAct act, DateTime nowUtc, double minutes)
+        {
+            DateTime last = m?.LastUtc != null && (int)act < m.LastUtc.Count ? m.LastUtc[(int)act] : default;
+            return last != default && (nowUtc - last).TotalMinutes <= minutes && last <= nowUtc;
+        }
+
+        /// <summary>
+        /// Bé đang trông chờ chủ làm việc gì (trong khoảng 30 phút trước tới 30 phút sau giờ quen, chủ chưa làm, bé tin chủ,
+        /// chưa quen tự lo). null = không chờ gì. Gần giờ nhất thì ưu tiên.
+        /// </summary>
+        public static OwnerAct? Expecting(BrainData b, DateTime nowUtc, DateTime local)
+        {
+            if (b?.Owner == null || b.Trust < ExpectMinTrust || b.SelfReliance >= SelfRelianceNoWait) return null;
+            int now = MinuteOf(local);
+            OwnerAct? best = null;
+            int bestGap = int.MaxValue;
+            foreach (OwnerAct act in Expectable)
+            {
+                int at = SureMinute(b.Owner, act);
+                if (at < 0) continue;
+                int until = MinutesUntil(now, at);
+                if (until > RemindBeforeMinutes || until < -RemindBeforeMinutes) continue;
+                if (DoneWithin(b.Owner, act, nowUtc, 120)) continue;
+                int gap = Math.Abs(until);
+                if (gap < bestGap)
+                {
+                    bestGap = gap;
+                    best = act;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>Bé có tự nhắc việc này hôm nay chưa; chưa thì đánh dấu đã nhắc và trả true (mỗi việc 1 lần / ngày).</summary>
+        public static bool TakeReminder(OwnerModel m, OwnerAct act, string day)
+        {
+            Fix(m);
+            if (m.RemindedDay[(int)act] == day) return false;
+            m.RemindedDay[(int)act] = day;
+            return true;
+        }
+
+        /// <summary>Chủ vừa làm việc đúng lúc bé chờ không (±45 phút quanh giờ quen chắc).</summary>
+        public static bool OnTime(OwnerModel m, OwnerAct act, DateTime local)
+        {
+            int at = SureMinute(m, act);
+            return at >= 0 && Math.Abs(MinutesUntil(MinuteOf(local), at)) <= 45;
+        }
+
+        /// <summary>
+        /// Những việc bé đã chờ hụt hôm nay (quá giờ quen MissAfterMinutes mà chủ không làm từ 60 phút trước giờ quen). Mỗi việc
+        /// tính 1 lần / ngày; trả danh sách việc vừa tính.
+        /// </summary>
+        public static List<OwnerAct> TakeMisses(OwnerModel m, DateTime nowUtc, DateTime local, string day)
+        {
+            var list = new List<OwnerAct>();
+            if (m == null) return list;
+            Fix(m);
+            int now = MinuteOf(local);
+            foreach (OwnerAct act in Expectable)
+            {
+                int at = SureMinute(m, act);
+                if (at < 0 || m.MissedDay[(int)act] == day) continue;
+                int since = -MinutesUntil(now, at);   // đã qua giờ quen bao nhiêu phút
+                if (since < MissAfterMinutes || since > 600 || at > now) continue;   // chỉ tính giờ quen của chính hôm nay
+                if (DoneWithin(m, act, nowUtc, since + 60)) continue;
+                m.MissedDay[(int)act] = day;
+                m.Missed[(int)act]++;
+                list.Add(act);
+            }
+            return list;
+        }
+
+        /// <summary>Đầu câu của mỗi việc trong lời "bé để ý thấy" (gửi LLM).</summary>
+        public static string LineStart(OwnerAct act)
+        {
+            switch (act)
+            {
+                case OwnerAct.Visit: return "Bạn hay ghé vườn lúc ";
+                case OwnerAct.Feed: return "Bạn hay cho bé ăn lúc ";
+                case OwnerAct.Bath: return "Bạn hay tắm cho bé lúc ";
+                case OwnerAct.Cuddle: return "Bạn hay vuốt ve bé lúc ";
+                case OwnerAct.Play: return "Bạn hay chơi với bé lúc ";
+                case OwnerAct.Hunt: return "Bạn hay dẫn bé đi săn lúc ";
+                case OwnerAct.Bedtime: return "Bạn hay cho bé đi ngủ lúc ";
+                default: return "Bạn hay cho bé uống thuốc lúc ";
+            }
+        }
+
+        /// <summary>Thói quen đã chắc của chủ thành lời cho LLM (tối đa 3, chắc nhất trước): "Bạn hay cho bé ăn lúc 7:00".</summary>
+        public static List<string> HabitLines(OwnerModel m)
+        {
+            var found = new List<KeyValuePair<float, string>>();
+            if (m?.Bins == null || m.Bins.Count < Acts * Bins) return new List<string>();
+            for (int a = 0; a < Acts; a++)
+            {
+                int bin = UsualBin(m, (OwnerAct)a, out float s);
+                if (bin >= 0 && s >= SureAt) found.Add(new KeyValuePair<float, string>(s, LineStart((OwnerAct)a) + BinTime(bin)));
+            }
+            found.Sort((x, y) => y.Key.CompareTo(x.Key));
+            var lines = new List<string>();
+            for (int i = 0; i < found.Count && i < 3; i++) lines.Add(found[i].Value);
+            return lines;
+        }
+
+        /// <summary>Bé tin chủ / tự lập thế nào, thành lời cho LLM (null = bình thường, không nói).</summary>
+        public static string TrustLine(BrainData b)
+        {
+            if (b == null) return null;
+            if (b.SelfReliance >= SelfRelianceNoWait) return "Bé quen tự lo, ít trông chờ bạn";
+            if (b.Trust >= 0.75f) return "Bé rất tin bạn, tới giờ là biết bạn sẽ tới";
+            if (b.Trust < ExpectMinTrust) return "Bé chưa tin bạn lắm, hay phải chờ hụt";
+            return null;
+        }
+
+        private static float Clamp01(float v) => v < 0f ? 0f : v > 1f ? 1f : v;
+
+        /// <summary>Đổi độ tin chủ (dương = tin thêm; càng gần 2 đầu càng chậm).</summary>
+        public static void AddTrust(BrainData b, float delta)
+        {
+            if (b == null) return;
+            b.Trust = Clamp01(b.Trust + (delta > 0f ? delta * (1f - b.Trust) : delta * (0.3f + b.Trust)));
+        }
+
+        /// <summary>Đổi độ tự lập (dương = quen tự lo hơn).</summary>
+        public static void AddSelfReliance(BrainData b, float delta)
+        {
+            if (b == null) return;
+            b.SelfReliance = Clamp01(b.SelfReliance + delta);
+        }
+
+        /// <summary>Số việc chăm thật chủ làm trong ngày (cho ăn, tắm, vuốt, chơi, cho ngủ, cho thuốc).</summary>
+        public static int CareCount(DayLog d)
+        {
+            if (d?.Acts == null || d.Acts.Count < Acts) return 0;
+            return d.Acts[(int)OwnerAct.Feed] + d.Acts[(int)OwnerAct.Bath] + d.Acts[(int)OwnerAct.Cuddle] + d.Acts[(int)OwnerAct.Play]
+                   + d.Acts[(int)OwnerAct.Bedtime] + d.Acts[(int)OwnerAct.Medicine];
+        }
+
+        /// <summary>
+        /// Những ngày đã qua chưa ngẫm: trả số ngày chủ ở vườn mà không chăm gì (bé quen tự lo hơn). Mỗi ngày ngẫm 1 lần.
+        /// </summary>
+        public static int JudgePastDays(List<DayLog> days, string today)
+        {
+            int empty = 0;
+            if (days == null) return 0;
+            foreach (DayLog d in days)
+            {
+                if (d == null || d.Judged || d.Day == today) continue;
+                d.Judged = true;
+                if (CareCount(d) == 0) empty++;
+            }
+            return empty;
+        }
 
         /// <summary>Ngày hôm nay trong nhật ký 7 ngày (tạo mới nếu sang ngày, bỏ ngày cũ nhất).</summary>
         public static DayLog Today(List<DayLog> days, string day)
