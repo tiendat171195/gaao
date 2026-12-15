@@ -42,6 +42,9 @@ namespace PawAI.Garden.Scenery
         /// <summary>Đèn lồng trên cột dọc đường (tâm hộp đèn): tối thì toả quầng sáng ấm.</summary>
         public readonly List<Vector3> Lamps = new List<Vector3>();
 
+        /// <summary>Mốc 7: chỗ đặt model ngoài của đồ trên đường (ghế, đèn, biển, rào, sen, gốc rêu, hoa dại) thay bản code.</summary>
+        public readonly List<WalkPlacement> Placements = new List<WalkPlacement>();
+
         private Dictionary<long, List<int>> _blockGrid;
 
         public float HeightAt(float x, float z) => Map.Height(x, z);
@@ -89,18 +92,44 @@ namespace PawAI.Garden.Scenery
     /// bìa rừng thông phía bắc, ao nhỏ có liễu ở chân đồi, cổng vườn nhà ở đầu tuyến. Đường mòn đất nện, cầu gỗ vồng + đá bước qua suối,
     /// đèn lồng thưa dọc đường (tối thì sáng), biển gỗ ở ngã rẽ. Cây cao luôn cách đường để camera sau lưng bé không bị chắn.
     /// </summary>
+    /// <summary>
+    /// 1 món có model ngoài đặt trên đường (ô PropCatalog nhóm Walk). Yaw: độ, quay quanh Y kiểu Unity (0 = mặt trước model nhìn −Z
+    /// như ở vườn). Length > 0: giãn trục X tới đúng chiều dài (đoạn rào).
+    /// </summary>
+    public struct WalkPlacement
+    {
+        public string Slot;
+        public Vector3 Pos;
+        public float Yaw;
+        public float Length;
+        public int Seed;
+
+        /// <summary>Yaw để mặt trước model nhìn theo hướng `face` (toạ độ bản đồ: X, Y = z thế giới).</summary>
+        public static float YawFacing(Vector2 face) => (float)(Math.Atan2(-face.X, -face.Y) * 180.0 / Math.PI);
+
+        /// <summary>Yaw để trục X của model chạy dọc hướng `along`.</summary>
+        public static float YawAlong(Vector2 along) => (float)(Math.Atan2(-along.Y, along.X) * 180.0 / Math.PI);
+    }
+
     public static class WalkScenery
     {
+        /// <summary>Các ô model ngoài của đồ trên đường (thiếu file nào thì món đó dựng bằng code như cũ).</summary>
+        public static readonly string[] ModelSlots =
+        {
+            "Walk_Bench", "Walk_Lantern", "Walk_Signpost", "Walk_Fence", "Walk_Lotus", "Walk_MossStump", "Walk_Wildflowers", "Walk_Dandelion",
+        };
+
         /// <summary>Vùng mặt đất mịn (ngoài vùng này là đồi xa lưới thưa).</summary>
         public const float InX0 = -104f, InX1 = 92f, InZ0 = -36f, InZ1 = 148f;
         private const float Step = 0.8f;
 
         private static readonly Vector4 WoodExtra = new Vector4(0.08f, 0f, 0.75f, 0f);
 
-        public static WalkScene Build(WalkMap map)
+        /// <summary>Dựng cảnh. `models` = các ô đang có file model (ô trong <see cref="ModelSlots"/> có file thì chỉ ghi chỗ đặt, không dựng code).</summary>
+        public static WalkScene Build(WalkMap map, ICollection<string> models = null)
         {
             var s = new WalkScene { Map = map, Structures = new MeshData("WalkStructures") };
-            var b = new Builder(s);
+            var b = new Builder(s, models);
             b.Structures();
             b.Plants();
             s.IndexBlockers();
@@ -387,14 +416,21 @@ namespace PawAI.Garden.Scenery
             private readonly WalkMap _m;
             private readonly SceneryRng _rnd = new SceneryRng(9100);
             private readonly MeshData _st;
+            private readonly ICollection<string> _models;
             private int _seed = 9000;
 
-            public Builder(WalkScene s)
+            public Builder(WalkScene s, ICollection<string> models)
             {
                 _s = s;
                 _m = s.Map;
                 _st = s.Structures;
+                _models = models;
             }
+
+            private bool Has(string slot) => _models != null && _models.Contains(slot);
+
+            private void Place(string slot, Vector3 pos, float yaw, float length = 0f) =>
+                _s.Placements.Add(new WalkPlacement { Slot = slot, Pos = pos, Yaw = yaw, Length = length, Seed = _seed++ });
 
             private float H(Vector2 q) => _m.Height(q.X, q.Y);
             private Vector3 G(Vector2 q, float dy = 0f) => new Vector3(q.X, H(q) + dy, q.Y);
@@ -477,6 +513,7 @@ namespace PawAI.Garden.Scenery
 
             private void FenceRun(Vector2[] pts, float spacing)
             {
+                bool model = Has("Walk_Fence");
                 for (int i = 0; i + 1 < pts.Length; i++)
                 {
                     float len = Vector2.Distance(pts[i], pts[i + 1]);
@@ -484,12 +521,20 @@ namespace PawAI.Garden.Scenery
                     for (int k = 0; k < n; k++)
                     {
                         Vector2 a = Vector2.Lerp(pts[i], pts[i + 1], k / (float)n), b = Vector2.Lerp(pts[i], pts[i + 1], (k + 1f) / n);
-                        StructureGen.FencePost(_st, G(a), _seed++);
-                        StructureGen.FenceRails(_st, G(a), G(b), _seed++);
+                        if (model)   // 1 đoạn rào model giữa 2 cột, giãn đúng chiều dài, chân bám đất thấp hơn
+                        {
+                            Vector2 mid = (a + b) * 0.5f;
+                            Place("Walk_Fence", G(mid, Math.Min(H(a), H(b)) - H(mid) - 0.03f), WalkPlacement.YawAlong(b - a), Vector2.Distance(a, b));
+                        }
+                        else
+                        {
+                            StructureGen.FencePost(_st, G(a), _seed++);
+                            StructureGen.FenceRails(_st, G(a), G(b), _seed++);
+                        }
                         Block(a, 0.12f);
                     }
                 }
-                StructureGen.FencePost(_st, G(pts[pts.Length - 1]), _seed++);
+                if (!model) StructureGen.FencePost(_st, G(pts[pts.Length - 1]), _seed++);
             }
 
             /// <summary>Hàng rào gỗ cũ chạy dọc mép đồng cỏ hoa (phía đông đoạn đầu), cách đường ~3,2 m.</summary>
@@ -599,6 +644,19 @@ namespace PawAI.Garden.Scenery
                 float yaw = (float)Math.Atan2(-r.Y, r.X);   // trục X của ghế dọc theo r
                 const float seat = 0.44f;
                 Matrix4x4 Frame(Vector2 q, float y) => Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(new Vector3(q.X, y, q.Y));
+                if (Has("Walk_Bench")) Place("Walk_Bench", new Vector3(p.At.X, y0 - 0.02f, p.At.Y), WalkPlacement.YawFacing(f));   // ghế quay mặt ra cảnh
+                else BenchMesh(p, f, r, y0, seat, Frame);
+                _s.Seats[p.Id] = new Vector3(p.At.X, y0 + seat + 0.03f, p.At.Y);
+                // hoa nhỏ quanh chân ghế
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector2 q = p.At + r * _rnd.Range(-1.4f, 1.4f) - f * _rnd.Range(0.5f, 1.2f);
+                    Flower(q, i % 3 == 0 ? FlowerKind.Lavender : FlowerKind.Daisy);
+                }
+            }
+
+            private void BenchMesh(WalkSpot p, Vector2 f, Vector2 r, float y0, float seat, Func<Vector2, float, Matrix4x4> Frame)
+            {
                 for (int i = 0; i < 3; i++)   // 3 ván mặt ghế
                 {
                     Vector2 q = p.At + f * ((i - 1) * 0.15f) - f * 0.02f;
@@ -617,13 +675,6 @@ namespace PawAI.Garden.Scenery
                         float top = sz < 0f ? seat + 0.55f : seat;
                         Shapes.RoundedBox(_st, SceneryMat.Solid, Frame(q, H(q) + top * 0.5f - 0.05f), new Vector3(0.07f, top + 0.1f, 0.07f), Wood(StructureGen.WoodPost, _seed++), 0.01f, WoodExtra);
                     }
-                _s.Seats[p.Id] = new Vector3(p.At.X, y0 + seat + 0.03f, p.At.Y);
-                // hoa nhỏ quanh chân ghế
-                for (int i = 0; i < 8; i++)
-                {
-                    Vector2 q = p.At + r * _rnd.Range(-1.4f, 1.4f) - f * _rnd.Range(0.5f, 1.2f);
-                    Flower(q, i % 3 == 0 ? FlowerKind.Lavender : FlowerKind.Daisy);
-                }
             }
 
             /// <summary>Biển gỗ ở ngã rẽ: cột + 2 tấm mũi tên chỉ theo 2 lối.</summary>
@@ -641,6 +692,15 @@ namespace PawAI.Garden.Scenery
                 Vector2 at = node + Vector2.Normalize(sum) * 2.4f;
                 if (!Dry(at, 0.6f)) at = node - Vector2.Normalize(sum) * 1.8f;
                 float y = H(at);
+                if (Has("Walk_Signpost")) Place("Walk_Signpost", new Vector3(at.X, y - 0.03f, at.Y), WalkPlacement.YawFacing(node - at));   // mặt biển nhìn về ngã rẽ
+                else SignMesh(at, y, dirs);
+                Block(at, 0.2f);
+                _s.Signs[f.Id] = new Vector3(at.X, y, at.Y);
+                for (int i = 0; i < 6; i++) Flower(at + new Vector2(_rnd.Range(-0.6f, 0.6f), _rnd.Range(-0.6f, 0.6f)), FlowerKind.Buttercup);
+            }
+
+            private void SignMesh(Vector2 at, float y, List<Vector2> dirs)
+            {
                 Shapes.RoundedBox(_st, SceneryMat.Solid, Shapes.Place(new Vector3(at.X, y + 0.75f, at.Y)), new Vector3(0.1f, 1.6f, 0.1f), Wood(StructureGen.WoodPost, _seed++), 0.015f, WoodExtra);
                 for (int i = 0; i < dirs.Count; i++)
                 {
@@ -652,9 +712,6 @@ namespace PawAI.Garden.Scenery
                     Matrix4x4 tip = Matrix4x4.CreateRotationY(Pi / 4f) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(c + new Vector3(d.X * 0.31f, 0f, d.Y * 0.31f));
                     Shapes.RoundedBox(_st, SceneryMat.Solid, tip, new Vector3(0.12f, 0.17f, 0.12f), Wood(StructureGen.WoodLight, _seed++), 0.01f, WoodExtra);
                 }
-                Block(at, 0.2f);
-                _s.Signs[f.Id] = new Vector3(at.X, y, at.Y);
-                for (int i = 0; i < 6; i++) Flower(at + new Vector2(_rnd.Range(-0.6f, 0.6f), _rnd.Range(-0.6f, 0.6f)), FlowerKind.Buttercup);
             }
 
             /// <summary>Cột đèn lồng thưa dọc đường (~38 m 1 cột, so le 2 bên), tránh chỗ qua suối, góc nhỏ, ngã rẽ.</summary>
@@ -667,7 +724,8 @@ namespace PawAI.Garden.Scenery
                         Vector2 p = e.Point(s, out Vector2 dir);
                         Vector2 q = p + new Vector2(-dir.Y, dir.X) * (k % 2 == 0 ? 1.35f : -1.35f);
                         if (_m.OnCrossing(p) || !Dry(q, 0.5f) || NearSpotLook(q, 4f) || PathD(q) < 1.1f) continue;
-                        StructureGen.GatePost(_st, G(q, -0.05f), _seed++);
+                        if (Has("Walk_Lantern")) Place("Walk_Lantern", G(q, -0.05f), WalkPlacement.YawFacing(p - q));   // đèn nhìn ra đường
+                        else StructureGen.GatePost(_st, G(q, -0.05f), _seed++);
                         _s.Lamps.Add(G(q, -0.05f + 1.68f));
                         Block(q, 0.16f);
                     }
@@ -727,15 +785,23 @@ namespace PawAI.Garden.Scenery
                             for (int i = 0; i < 26; i++) Flower(lk + _rnd.InDisc() * 1.3f, i % 4 == 0 ? FlowerKind.Poppy : FlowerKind.Daisy);
                             break;
                         case WalkSpotKind.Wildflowers:
+                            Clumps("Walk_Wildflowers", lk, 3, 1.1f);
                             for (int i = 0; i < 30; i++) Flower(lk + _rnd.InDisc() * 1.6f, (FlowerKind)_rnd.Int(5));
                             break;
                         case WalkSpotKind.Dandelions:
+                            Clumps("Walk_Dandelion", lk, 4, 0.9f);
                             for (int i = 0; i < 22; i++) Flower(lk + _rnd.InDisc() * 1.2f, i % 3 == 0 ? FlowerKind.Buttercup : FlowerKind.Daisy);
                             break;
                         case WalkSpotKind.Butterflies:
                             for (int i = 0; i < 18; i++) Flower(lk + _rnd.InDisc() * 1.4f, i % 2 == 0 ? FlowerKind.Lavender : FlowerKind.Bluebell);
                             break;
                         case WalkSpotKind.Mushrooms:
+                            if (Has("Walk_MossStump"))   // gốc cây rêu, nấm mọc quanh
+                            {
+                                Vector2 st = lk + Vector2.Normalize(lk - p.At) * 0.7f;
+                                Place("Walk_MossStump", G(st, -0.04f), WalkPlacement.YawFacing(p.At - st));
+                                Block(st, 0.35f);
+                            }
                             for (int i = 0; i < 9; i++) Mushroom(lk + _rnd.InDisc() * 0.8f, _rnd.Range(1.1f, 1.9f));
                             break;
                         case WalkSpotKind.Clearing:
@@ -745,6 +811,19 @@ namespace PawAI.Garden.Scenery
                             for (int i = 0; i < 5; i++) Reeds(lk + _rnd.InDisc() * 0.9f, _rnd.Range(0.9f, 1.2f));
                             break;
                     }
+                }
+            }
+
+            /// <summary>Vài cụm hoa model ở góc hoa (có file), xen giữa hoa code.</summary>
+            private void Clumps(string slot, Vector2 at, int n, float r)
+            {
+                if (!Has(slot)) return;
+                for (int i = 0; i < n; i++)
+                {
+                    float a = i * 2f * Pi / n + 0.6f;
+                    Vector2 q = at + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * r * (0.55f + 0.15f * i);
+                    if (!Dry(q, 0.2f) || PathD(q) < 0.9f) continue;
+                    Place(slot, G(q, -0.02f), i * 97f % 360f);
                 }
             }
 
@@ -953,6 +1032,13 @@ namespace PawAI.Garden.Scenery
                         Scale = _rnd.Range(0.18f, 0.28f), Flag = lilies % 4 == 1, Inside = true,
                     }, 0f);
                     lilies++;
+                }
+                if (!Has("Walk_Lotus")) return;
+                for (int i = 0; i < 3; i++)   // 3 khóm sen nở trên ao (có file)
+                {
+                    float a = 0.9f + i * 1.9f;
+                    Vector2 q = _m.PondCenter + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * (_m.PondRadius * 0.5f);
+                    Place("Walk_Lotus", new Vector3(q.X, _m.PondLevel - 0.02f, q.Y), i * 131f % 360f);
                 }
             }
 

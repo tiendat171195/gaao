@@ -41,6 +41,12 @@ namespace PawAI.Walk.View
         private const float BigCell = 16f, SmallCell = 12f, FarCell = 64f;
 
         private static Prepared _cache;
+
+        /// <summary>Chiều dài chuẩn của ô Walk_Fence (PropCatalog): đoạn rào thật dài / ngắn hơn thì giãn theo trục X.</summary>
+        private const float FenceModelLength = 2f;
+
+        /// <summary>Máy yếu (chất lượng thấp nhất hoặc RAM dưới 2,5 GB, như vườn): cỏ / hoa tắt gần hơn, mưa thưa hơn.</summary>
+        public static bool LowEnd => QualitySettings.GetQualityLevel() <= 0 || SystemInfo.systemMemorySize < 2500;
         private static readonly object CacheLock = new object();
 
         private readonly List<Lod> _lods = new List<Lod>();
@@ -59,6 +65,9 @@ namespace PawAI.Walk.View
             var set = new HashSet<string>();
             foreach (string slot in GardenScenery.SlotNames)
                 if (SceneryModels.Prefab(slot) != null) set.Add(slot);
+            if (PropModels.Enabled)   // đồ trên đường (ghế, đèn, biển, rào, sen...): Resources/Garden/Props
+                foreach (string slot in WalkScenery.ModelSlots)
+                    if (PropModels.Has(slot)) set.Add(slot);
             return set;
         }
 
@@ -69,7 +78,7 @@ namespace PawAI.Walk.View
             lock (CacheLock)
                 if (_cache != null && _cache.Key == key) return _cache;
             var sw = Stopwatch.StartNew();
-            WalkScene scene = WalkScenery.Build(WalkMap.For(route));
+            WalkScene scene = WalkScenery.Build(WalkMap.For(route), models);
             bool Generated(SceneryItem it) => it.Kind == PropKind.FarTree || !models.Contains(it.Slot);
             var p = new Prepared
             {
@@ -147,7 +156,9 @@ namespace PawAI.Walk.View
             // cây bụi dựng bằng code: lô lớn tắt khi rất xa (sương đã che), lô nhỏ (hoa, nấm, đá cuội) tắt sớm hơn
             Transform props = Prim.Group(transform, "Props");
             foreach (MeshData b in p.Big) AddLod(SceneryUnity.Spawn(b, props, null, ShadowCastingMode.On), null, 150f, 150f);
-            foreach (MeshData b in p.Small) AddLod(SceneryUnity.Spawn(b, props, null, ShadowCastingMode.Off), null, 52f, 52f);
+            bool low = LowEnd;
+            float smallMax = low ? 38f : 52f;
+            foreach (MeshData b in p.Small) AddLod(SceneryUnity.Spawn(b, props, null, ShadowCastingMode.Off), null, smallMax, smallMax);
             foreach (MeshData b in p.Far) SceneryUnity.Spawn(b, props, null, ShadowCastingMode.Off);
 
             // model ngoài (cùng ô với vườn): đặt theo toạ độ trong cảnh rồi gộp lô
@@ -159,6 +170,18 @@ namespace PawAI.Walk.View
                 Transform holder = SceneryModels.Place(it, SceneryModels.Pick(it), models);
                 holder.localPosition = new Vector3(it.Pos.X, it.Pos.Y, it.Pos.Z);
                 placed++;
+            }
+            // đồ trên đường có model (ghế, đèn, biển, rào, sen, gốc rêu, hoa dại): game tự khớp cỡ, mặt trước nhìn theo Yaw
+            foreach (WalkPlacement pl in s.Placements)
+            {
+                var holder = new GameObject(pl.Slot).transform;
+                holder.SetParent(models, false);
+                holder.localPosition = new Vector3(pl.Pos.X, pl.Pos.Y, pl.Pos.Z);
+                holder.localRotation = Quaternion.Euler(0f, pl.Yaw, 0f);
+                if (pl.Length > 0f)   // đoạn rào: giãn trục X cho khít 2 đầu (cỡ chuẩn 2 m)
+                    holder.localScale = new Vector3(pl.Length / FenceModelLength, 1f, 1f);
+                if (PropModels.Mount(pl.Slot, holder, pl.Seed) != null) placed++;
+                else Destroy(holder.gameObject);
             }
             if (placed > 0) SceneryModels.Batch(models);
 
@@ -176,8 +199,8 @@ namespace PawAI.Walk.View
                     Center = new Vector3(cx, s.HeightAt(cx, cz), cz),
                     Near = near,
                     Far = far,
-                    NearMax = 20f,
-                    FarMax = 40f,
+                    NearMax = low ? 14f : 20f,
+                    FarMax = low ? 30f : 40f,
                 });
             }
             foreach (Lod l in _lods)

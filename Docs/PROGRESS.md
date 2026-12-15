@@ -983,6 +983,14 @@
   - Album bưu thiếp (`GardenUi.ShowPostcards`): 1 tấm to mỗi lần, lật trước / sau, ảnh nạp khi lật tới. Sổ tay Phase 1 thêm trang "Đi dạo" (cạnh Nhật ký): số chuyến, bạn thú, nút xem bưu thiếp, danh sách kỷ vật (chưa tìm thấy thì ??? mờ).
   - Test mới `WalkPostcardRulesTests` (5) + `WalkPostcardServiceTests` (5): 1086 / 1086 qua. Chưa chạy thử trong Unity: vị trí nút, ảnh chụp ra đúng cảnh (URP + camera phụ), tấm thiếp ở vườn.
 
+- **15/12/2026 — Dạo cùng bé, mốc 7: ráp model, hiệu năng** (GDD G51):
+  - 8 ô model mới nhóm `PropGroup.Walk` trong `PropCatalog`: `Walk_Bench`, `Walk_Lantern`, `Walk_Signpost`, `Walk_Fence`, `Walk_Lotus`, `Walk_MossStump`, `Walk_Wildflowers`, `Walk_Dandelion` (file vào `Resources/Garden/Props`). Thú trên đường (`Critter_*`) đã nối từ mốc 3 (`Resources/Garden/Models`).
+  - `WalkScenery.Build(map, models)`: ô nào có file thì cảnh chỉ ghi chỗ đặt (`WalkScene.Placements`: vị trí, hướng, chiều dài đoạn rào) và bỏ bản code; chỗ ngồi, biển ngã rẽ, đèn sáng ban đêm, vật cản giữ nguyên nên bé vẫn ngồi / ngó / tránh như cũ. Ghế nhìn ra cảnh, biển nhìn về ngã rẽ, đèn nhìn ra lối, đoạn rào giãn khít từng khúc, sen nổi trên ao, gốc rêu ở góc nấm, cụm hoa model xen hoa code.
+  - `WalkWorld` gắn model qua `PropModels.Mount` (tự co cỡ, đặt gốc, quay mặt) rồi gộp lô chung với cây / đá. Món thấp sát đất không đổ bóng.
+  - Cầu gỗ và đá bước giữ bản code (chân bé bám đúng mặt cầu cong và từng viên đá), bỏ khỏi danh sách cần gen.
+  - Máy yếu (chất lượng thấp nhất hoặc RAM dưới 2,5 GB, cùng mốc với vườn): cỏ gần tắt ở 14 m / cỏ xa 30 m (thường 20 / 40), hoa nấm đá nhỏ tắt ở 38 m (thường 52), mưa còn nửa số hạt.
+  - Test mới `ModelSlotsReplaceCodeBuiltProps`, `YawHelpersMatchUnityConvention`: 1088 / 1088 qua. Chưa thử trong Unity với file model thật.
+
 - **15/12/2026 — Đấu 1vs1 (gộp từ nhánh `phase-1v1`, GDD G52)** (Dat: "chỉ một mode, đối thủ là người chơi khác hoặc bot … tái dùng đòn PvE, chỉ đổi camera"):
   - Logic chung `Battle/Duel/`: `DuelSimulation` (2 `Hunter` trên bãi tròn, luật đòn PvE, tất định), `DuelCommand` (gói 3 byte gửi mạng), `IDuelController` + `LocalController` / `BotController` / `RemoteController`, `DuelSession` (trận trên máy hoặc chạy lại theo máy chủ), `DuelGestures` (chạm / vuốt tới / vuốt lùi / vẽ vòng / kéo chạy). Hàm dùng chung tách ra `HuntMath`.
   - Mạng: `Online/DuelMatch.cs` thay `ServerMatch`; giao thức v6 (`cmd` thay `swipe`), `IDuelFeed` thay `IMatchFeed`. Máy chủ `MatchService` dùng `DuelMatch`, người chơi ảo sau 6 s chạy `BotController`.

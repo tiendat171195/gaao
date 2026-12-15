@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Numerics;
 using NUnit.Framework;
+using PawAI.Core;
 using PawAI.Garden;
 using PawAI.Garden.Scenery;
 
@@ -132,5 +133,53 @@ namespace PawAI.Tests
                 Assert.That(r.Done, Is.True, $"seed {seed}: {r.Phase} edge {r.Edge} s {r.S:F1} pos {r.Pos} t {t:F0}");
             }
         }
-    }
+    
+        [Test]
+        public void ModelSlotsReplaceCodeBuiltProps()
+        {
+            WalkScene code = Scene;
+            Assert.That(code.Placements, Is.Empty, "không có file model thì không đặt chỗ model nào");
+            WalkScene m = WalkScenery.Build(WalkMap.For(WalkRoute.HillsAndStream), WalkScenery.ModelSlots);
+            foreach (string slot in WalkScenery.ModelSlots)
+            {
+                Assert.That(PropCatalog.Get(slot), Is.Not.Null, slot + " có ô trong PropCatalog");
+                Assert.That(PropCatalog.Get(slot).Group, Is.EqualTo(PropGroup.Walk));
+            }
+            int n(string slot) => m.Placements.Count(p => p.Slot == slot);
+            Assert.That(n("Walk_Bench"), Is.EqualTo(code.Seats.Count), "mỗi chỗ ngồi 1 ghế model");
+            Assert.That(n("Walk_Signpost"), Is.EqualTo(code.Signs.Count), "mỗi ngã rẽ 1 biển model");
+            Assert.That(n("Walk_Lantern"), Is.GreaterThan(0));
+            Assert.That(n("Walk_Fence"), Is.GreaterThan(0));
+            Assert.That(n("Walk_Lotus"), Is.EqualTo(3));
+            // điểm ngồi, biển, đèn vẫn còn (bé ngồi / ngó / đèn sáng như bản code)
+            Assert.That(m.Seats.Count, Is.EqualTo(code.Seats.Count));
+            Assert.That(m.Signs.Count, Is.EqualTo(code.Signs.Count));
+            Assert.That(m.Lamps.Count, Is.EqualTo(code.Lamps.Count));
+            Assert.That(m.Structures.VertexCount, Is.LessThan(code.Structures.VertexCount), "phần code thay bằng model thì không dựng nữa");
+            foreach (WalkPlacement p in m.Placements)
+            {
+                Assert.That(float.IsNaN(p.Yaw) || float.IsNaN(p.Pos.Y), Is.False, p.Slot);
+                if (p.Slot == "Walk_Fence") Assert.That(p.Length, Is.InRange(0.5f, 4f), "đoạn rào giãn vừa phải");
+                else Assert.That(p.Length, Is.EqualTo(0f));
+                if (p.Slot == "Walk_Lotus") continue;
+                Assert.That(Math.Abs(p.Pos.Y - code.Map.Height(p.Pos.X, p.Pos.Z)), Is.LessThan(0.6f), p.Slot + " chân bám đất");
+            }
+            Assert.That(m.Placements.Select(p => p.Seed).Distinct().Count(), Is.EqualTo(m.Placements.Count));
+        }
+
+        [Test]
+        public void YawHelpersMatchUnityConvention()
+        {
+            // mặt trước model nhìn −Z khi yaw 0; quay yaw θ: −Z → (−sin θ, −cos θ)
+            foreach (Vector2 f in new[] { new Vector2(0, -1), new Vector2(1, 0), new Vector2(-1, 0), new Vector2(0, 1), Vector2.Normalize(new Vector2(1, 1)) })
+            {
+                double t = WalkPlacement.YawFacing(f) * Math.PI / 180.0;
+                Assert.That(-Math.Sin(t), Is.EqualTo(f.X).Within(1e-4));
+                Assert.That(-Math.Cos(t), Is.EqualTo(f.Y).Within(1e-4));
+                double a = WalkPlacement.YawAlong(f) * Math.PI / 180.0;   // trục X: (cos θ, −sin θ)
+                Assert.That(Math.Cos(a), Is.EqualTo(f.X).Within(1e-4));
+                Assert.That(-Math.Sin(a), Is.EqualTo(f.Y).Within(1e-4));
+            }
+        }
+}
 }

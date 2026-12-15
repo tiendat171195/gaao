@@ -21,7 +21,7 @@ namespace PawAI.Core
     public enum PropPivot { Bottom = 0, Center = 1 }
 
     /// <summary>Nhóm đồ (bảng DEV, tài liệu, bóng đổ).</summary>
-    public enum PropGroup { Zone = 0, Care = 1, Food = 2, Toy = 3, Accessory = 4, Decor = 5 }
+    public enum PropGroup { Zone = 0, Care = 1, Food = 2, Toy = 3, Accessory = 4, Decor = 5, Walk = 6 }
 
     /// <summary>
     /// 1 ô model ngoài cho đồ vật (không phải thú, không phải 26 ô cảnh vật): có file Resources/Garden/Props/&lt;Name&gt; (FBX / GLB / prefab)
@@ -161,6 +161,17 @@ namespace PawAI.Core
             new PropSlot("Decor_Bench", "Ghế gỗ", PropGroup.Decor, PropFit.Width, PropPivot.Bottom, V(1.6f, 1f, 0.5f), 3000, 'X'),
             new PropSlot("Decor_Windmill", "Cối xay gió", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(1.6f, 3.6f, 1.2f), 3000, null, "Blades"),
             new PropSlot("Decor_FlowerArch", "Vòm hoa", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(2.2f, 2.9f, 0.5f), 3000, 'X'),
+
+            // ---- đồ trên đường đi dạo (Docs/WALK_MODELS_TODO.md; mặt trước nhìn về phía bé đi tới). Cầu + đá bước giữ bản code:
+            // mặt cầu / đá phải khớp đúng chỗ bé bước.
+            new PropSlot("Walk_Bench", "Ghế gỗ ven đường", PropGroup.Walk, PropFit.Width, PropPivot.Bottom, V(1.6f, 1f, 0.55f), 6000, 'X'),
+            new PropSlot("Walk_Lantern", "Cột đèn lồng", PropGroup.Walk, PropFit.Height, PropPivot.Bottom, V(0.4f, 1.85f, 0.4f), 4000),
+            new PropSlot("Walk_Signpost", "Biển chỉ đường", PropGroup.Walk, PropFit.Height, PropPivot.Bottom, V(1.1f, 1.65f, 0.3f), 4000, 'X'),
+            new PropSlot("Walk_Fence", "Đoạn rào gỗ (2 m, game giãn theo đoạn)", PropGroup.Walk, PropFit.Width, PropPivot.Bottom, V(2f, 0.85f, 0.16f), 2000, 'X'),
+            new PropSlot("Walk_Lotus", "Lá sen + hoa sen", PropGroup.Walk, PropFit.Width, PropPivot.Bottom, V(1.2f, 0.3f, 1.2f), 4000),
+            new PropSlot("Walk_MossStump", "Gốc cây phủ rêu", PropGroup.Walk, PropFit.Width, PropPivot.Bottom, V(0.75f, 0.5f, 0.75f), 4000),
+            new PropSlot("Walk_Wildflowers", "Cụm hoa dại", PropGroup.Walk, PropFit.Width, PropPivot.Bottom, V(0.65f, 0.45f, 0.65f), 4000),
+            new PropSlot("Walk_Dandelion", "Cụm bồ công anh", PropGroup.Walk, PropFit.Width, PropPivot.Bottom, V(0.4f, 0.38f, 0.4f), 3000),
         };
 
         private static readonly Dictionary<string, PropSlot> ByName = BuildIndex();

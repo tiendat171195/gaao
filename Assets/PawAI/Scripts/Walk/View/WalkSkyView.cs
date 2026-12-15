@@ -51,6 +51,7 @@ namespace PawAI.Walk.View
         private DayLight _shown, _goal;
         private AtmosphereLook _look;
         private float _sampleIn, _mistGoal;
+        private float _rainScale = 1f;   // máy yếu: nửa số hạt mưa (đặt lúc tạo: Unity cấm gọi API trong hàm dựng MonoBehaviour)
         private float _rain, _wet, _cloud, _gust, _wind, _shadow, _mist, _fogEnd = FogEnd, _fogStart = FogStart, _motes, _cloudSpeed;
         private Vector2 _cloudOffset;
         private Vector3 _windDir = new Vector3(0.8f, 0f, 0.6f);
@@ -84,6 +85,7 @@ namespace PawAI.Walk.View
             v._weather = weather;
             v._petFeet = petFeet;
             v._petSpeed = petSpeed;
+            v._rainScale = WalkWorld.LowEnd ? 0.5f : 1f;
             v._fx = GlowFx.Create(go.transform, 900);   // riêng: mưa + sao không giành chỗ của khoảnh khắc
             foreach (NVec3 l in scene.Lamps) v._lamps.Add(new Vector3(l.X, l.Y, l.Z));
             v.Init();
@@ -258,7 +260,7 @@ namespace PawAI.Walk.View
             Vector3 eye = _cam.transform.position;
             float speed = heavy ? 10f : 6.5f;
             Vector3 fall = new Vector3(_windDir.x * (heavy ? 1.4f : 0.8f), -speed, _windDir.z * (heavy ? 1.4f : 0.8f));
-            _emit += (heavy ? 420f : 190f) * _rain * dt;
+            _emit += (heavy ? 420f : 190f) * _rain * dt * _rainScale;
             for (int n = 0; _emit >= 1f && n < 60; n++)
             {
                 _emit -= 1f;
@@ -276,7 +278,7 @@ namespace PawAI.Walk.View
             }
             // nước bắn: vòng nhỏ loang trên đất / mặt suối, quanh chỗ camera nhìn
             var ring = new Color(0.72f * k, 0.8f * k, 0.92f * k, heavy ? 0.55f : 0.4f);
-            _splash += (heavy ? 48f : 18f) * _rain * dt;
+            _splash += (heavy ? 48f : 18f) * _rain * dt * _rainScale;
             for (int n = 0; _splash >= 1f && n < 12; n++)
             {
                 _splash -= 1f;

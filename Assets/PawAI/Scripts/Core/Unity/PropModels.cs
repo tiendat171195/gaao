@@ -98,7 +98,7 @@ namespace PawAI.Core.Unity
             GameObject go = UnityEngine.Object.Instantiate(prefab, fit);
             go.name = prefab.name;
             ModelTextures.Fill(go, prefab.name);   // ảnh màu riêng khi Unity không gắn ảnh nhúng của FBX
-            Prepare(go, info.Group == PropGroup.Food);
+            Prepare(go, info.Group == PropGroup.Food || (info.Group == PropGroup.Walk && info.Size.Y < 0.48f));   // món nhỏ sát đất: không đổ bóng
             Measure(fit, go, out Vector3 mn, out Vector3 mx, out int tris);
             PropFitResult r = PropCatalog.Fit(info, new NVec3(mn.x, mn.y, mn.z), new NVec3(mx.x, mx.y, mx.z), tris);
             fit.localRotation = Quaternion.Euler(0f, r.Yaw, 0f);

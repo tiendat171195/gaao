@@ -9,6 +9,11 @@ Tuyến đầu "Đồi Cỏ và Suối" (GDD G51). Cây, bụi, đá, nấm, lau
 - Bạn thú để **tĩnh** (không rig): game tự làm nhún, nhảy, bơi, vẫy đuôi.
 - Xoay xem 4 phía trước khi tải: không thủng, không dính cục thừa, không có đế.
 - Đặt tên đúng cột "Tên file" rồi gửi trong thread "Làm lại đi dạo chill" (file trên 25 MB thì chia nhỏ).
+- Chỗ đặt file (mốc 7 đã nối sẵn, thả file vào là game dùng, thiếu file nào thì món đó vẫn dựng bằng code):
+  `Walk_*` → `Assets/PawAI/Resources/Garden/Props/`, `Critter_*` → `Assets/PawAI/Resources/Garden/Models/`.
+  Game tự co cỡ, đặt chân xuống đất, quay mặt trước ra đường (ghế nhìn ra cảnh, biển nhìn về ngã rẽ, đèn nhìn ra lối đi),
+  đoạn rào tự giãn cho khít từng khúc. Món thấp sát đất (sen, gốc rêu, hoa dại, bồ công anh) không đổ bóng cho nhẹ máy.
+- Cầu gỗ và đá bước **không cần gen**: bé đi trên đúng mặt cầu cong và từng viên đá do code dựng, model ngoài sẽ lệch chân.
 
 Câu chung (thay `{MÓN}` bằng cột "Phần riêng"), cùng giọng với props vườn để cả game đồng bộ:
 
@@ -23,8 +28,6 @@ front three-quarter view, plain white background, soft even lighting, no baked l
 | # | Món | Tên file | Phần riêng (`{MÓN}`) |
 |---|---|---|---|
 | 1 | Ghế gỗ | `Walk_Bench` | `a small rustic wooden park bench with a backrest, weathered warm brown planks, simple log legs, full and finished on all sides` |
-| 2 | Cầu gỗ | `Walk_Bridge` | `a low arched wooden footbridge about four meters long, plank deck, simple rope-and-post railings on both sides, full and finished on all sides` |
-| 3 | Đá bước | `Walk_SteppingStones` | `a short row of four flat rounded stepping stones in a line, grey stone with a little moss, slightly different sizes, full and finished on all sides` |
 | 4 | Đèn lồng | `Walk_Lantern` | `a small wooden lantern post for a forest path, square paper lantern with a warm glowing panel on top of a thin wooden pole, full and finished on all sides` |
 | 5 | Biển chỉ đường | `Walk_Signpost` | `a wooden signpost with two blank arrow-shaped boards pointing left and right, rustic post, no text on the boards, full and finished on all sides` |
 | 6 | Hàng rào | `Walk_Fence` | `a short section of low rustic wooden fence, three posts and two horizontal rails, about two meters long, full and finished on all sides` |
