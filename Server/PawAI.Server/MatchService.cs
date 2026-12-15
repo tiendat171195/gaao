@@ -60,8 +60,8 @@ namespace PawAI.Server
     /// rồi xử lý trong vòng lặp ~200 lần / giây.
     ///  * Ghép người thật với nhau trước (đúng luật Matchmaker: ±100 Elo / ±10% lực chiến, 30 giây nới).
     ///  * Chờ <see cref="ServerOptions.BotDelaySeconds"/> giây không có ai thì người chơi ảo bắt đầu tới hàng của người đó
-    ///    (<see cref="GhostSearch"/>, như mạng giả lập), người chơi ảo đánh ngay trên máy chủ bằng BattleBot.
-    ///  * Mỗi trận là 1 <see cref="ServerMatch"/>, chạy 30 bước / giây, gửi nhịp trận cho 2 máy; hết trận tính Elo bằng RankRules.
+    ///    (<see cref="GhostSearch"/>, như mạng giả lập), người chơi ảo đánh ngay trên máy chủ bằng BotController.
+    ///  * Mỗi trận là 1 <see cref="DuelMatch"/> (đấu 1vs1 bằng bộ đòn Săn quái), chạy 30 bước / giây, gửi nhịp trận cho 2 máy; hết trận tính Elo bằng RankRules.
     /// </summary>
     public sealed class MatchService : BackgroundService
     {
@@ -78,7 +78,7 @@ namespace PawAI.Server
         private sealed class Room
         {
             public string Id;
-            public ServerMatch Match;
+            public DuelMatch Match;
             public readonly Seat[] Seats = new Seat[2];
             public readonly bool[] Ready = new bool[2];
             public readonly int[] EloBefore = new int[2];
@@ -256,10 +256,10 @@ namespace PawAI.Server
             if (_seats.TryGetValue(conn.Id, out Seat s) && s.Room != null && s.Room.Id == matchId) s.Room.Ready[s.Side] = true;
         }
 
-        internal void OnSwipe(PvpConnection conn, SwipeMsg m)
+        internal void OnCommand(PvpConnection conn, CmdMsg m)
         {
             if (!_seats.TryGetValue(conn.Id, out Seat s) || s.Room == null || !s.Room.Started) return;
-            s.Room.Match.Submit(s.Side, SwipeMsg.ToSwipe(m.Kind, m.Q, m.Dir));
+            s.Room.Match.Submit(s.Side, DuelCommand.Unpack(m.C));   // số lạ: Unpack kẹp về lệnh hợp lệ
         }
 
         /// <summary>Bỏ cuộc: thua ngay, rời phòng luôn (tìm trận mới được liền).</summary>
@@ -325,10 +325,9 @@ namespace PawAI.Server
             ulong seed = ((ulong)_rng.NextUInt() << 32) | _rng.NextUInt();
             int sideA = _rng.Next(2);   // ai bên 0 cũng được: máy nào cũng thấy mình đứng bên trái
             var players = new NetPlayer[2];
-            var stats = new FighterStats[2];
-            var learned = new bool[2][];
-            var kits = new BattleKit[2];   // bộ chiêu theo hệ + giai đoạn (Phase 11): đúng Stage / Form gửi trong NetPlayer
-            var bots = new BotConfig[2];
+            var stats = new HunterStats[2];
+            var kits = new BattleKit[2];   // bộ chiêu theo hệ + giai đoạn + loài: đúng Stage / Form / DNA gửi trong NetPlayer
+            var bots = new IDuelController[2];
 
             void PlaceHuman(int side, Seat seat, MatchTicket t)
             {
@@ -337,8 +336,7 @@ namespace PawAI.Server
                     PlayerId = t.PlayerId, Name = t.Name, PetName = t.PetName, DnaCode = t.DnaCode, Elo = t.Elo, Power = t.Power,
                     Stage = (int)t.Stage, Form = (int)t.Form, Accessory = (int)t.Accessory, Stats = NetStats.From(t.Stats), LearnedMask = t.LearnedMask,
                 };
-                stats[side] = t.Stats;
-                learned[side] = BotPlayers.Learned(t.LearnedMask);
+                stats[side] = FeedSides.Hunter(t.Stats);
                 kits[side] = BattleKit.For(players[side].Stage, players[side].Form, players[side].DnaCode);
                 room.Seats[side] = seat;
                 room.Ids[side] = t.PlayerId;
@@ -359,16 +357,15 @@ namespace PawAI.Server
                     Power = ghost.Power, Stage = (int)ghost.Stage, Form = (int)ghost.Form, Accessory = (int)ghost.Accessory,
                     Stats = NetStats.From(ghost.Stats), LearnedMask = ghost.LearnedMask,
                 };
-                stats[other] = ghost.Stats;
-                learned[other] = BotPlayers.Learned(ghost.LearnedMask);
+                stats[other] = FeedSides.Hunter(ghost.Stats);
                 kits[other] = BattleKit.For(players[other].Stage, players[other].Form, players[other].DnaCode);
-                bots[other] = BotPlayers.BotFor(ghost);
+                bots[other] = BotPlayers.DuelBotFor(ghost, seed * 7 + 3);
                 room.Ids[other] = ghost.PlayerId;
                 room.EloBefore[other] = ghost.Elo;
                 room.Ready[other] = true;   // người chơi ảo luôn sẵn sàng
             }
-            room.Match = new ServerMatch(stats[0], stats[1], learned[0], learned[1], seed,
-                                         new BattleConfig { DurationSeconds = _opt.BattleSeconds }, bots[0], bots[1], kits[0], kits[1]);
+            room.Match = new DuelMatch(stats[0], stats[1], kits[0], kits[1], seed, new DuelConfig { DurationSeconds = _opt.BattleSeconds },
+                                       bots[0], bots[1]);
             _rooms.Add(room);
             var found = new FoundMsg
             {
@@ -415,8 +412,8 @@ namespace PawAI.Server
         private void End(Room room)
         {
             _rooms.Remove(room);
-            ServerMatch m = room.Match;
-            Broadcast(room, m.Frame());   // chốt nốt nét vuốt còn lại
+            DuelMatch m = room.Match;
+            Broadcast(room, m.Frame());   // chốt nốt lệnh còn lại
             DateTime utc = _time.UtcNow;
             var ranks = new RankData[2];
             var before = new int[2];

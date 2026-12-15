@@ -33,9 +33,6 @@ namespace PawAI.Battle.View
         public RankedOpponent Opponent;
         public ulong Seed;
 
-        /// <summary>Trận qua máy chủ riêng: nhịp trận máy chủ gửi về (null = người chơi ảo chạy ngay trên máy).</summary>
-        public IMatchFeed Feed;
-
         /// <summary>Tên thú đối thủ, biệt danh người chơi, dòng phụ (vd "Silver · Elo 1180").</summary>
         public string PetName;
         public string PlayerName;
@@ -129,9 +126,8 @@ namespace PawAI.Battle.View
             _onExit = onExit;
             _match = match;
             if (match != null)   // PvP: Elo do App (mạng giả lập) / máy chủ tính sau trận; Thám hiểm: sao + Coin do AdventureService
-                _session = match.Feed != null ? new BattleSession(_pets, _evo, match.Opponent, match.Feed)
-                                              : new BattleSession(_pets, _evo, match.Opponent, match.Seed,
-                                                                  match.Mode == BattleMode.Adventure ? BattleMode.Adventure : BattleMode.Ranked);
+                _session = new BattleSession(_pets, _evo, match.Opponent, match.Seed,
+                                             match.Mode == BattleMode.Adventure ? BattleMode.Adventure : BattleMode.Ranked);
             else
             {
                 ICoinWallet wallet = s.TryGet(out ICoinWallet w) ? w : null;   // thắng Bot có Coin (Phase 5.1)
@@ -359,7 +355,6 @@ namespace PawAI.Battle.View
             _hud.SetReady(1f - Mathf.Clamp01(sim.AttackReadyIn(BattleSession.PlayerSide) / Mathf.Max(0.01f, cfg.CooldownSeconds)));
             _player.Speed = _dummy.Speed = _session.TimeScale;
             if (_session.Mode == BattleMode.Training) ShowLesson();
-            if (_session.WaitingForServer) _hud.Hint("Chờ đối thủ vào trận...", 0.3f);   // PvP qua máy chủ: đối thủ chưa vào màn đấu
             if (_autoShown && !_session.AutoOn)   // bạn chạm giữa lúc bé tự đánh: bạn giành lại quyền điều khiển
             {
                 _autoShown = false;
@@ -475,7 +470,6 @@ namespace PawAI.Battle.View
             }
             bool ok = _session.PlayerSwipe(r, _events, _notes);
             _hud.TintTrail(!r.IsValid ? StrokeTint.Wrong : ok ? StrokeTint.Ok : StrokeTint.Ignored);
-            if (ok && r.IsValid && _session.Networked) _player.Anticipate();   // qua máy chủ: nhún ngay trong lúc chờ máy chủ chốt
             if (practice.HasValue)
             {
                 PracticeResult p = practice.Value;

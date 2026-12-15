@@ -781,7 +781,6 @@ namespace PawAI.App
             var view = new RankedMatchView
             {
                 Opponent = feed != null ? new RankedOpponent { Name = o.PetName, Stats = o.Stats } : BotPlayers.ToRanked(o),
-                Feed = feed,
                 Seed = match.Seed,
                 PetName = o.PetName,
                 PlayerName = o.Name,

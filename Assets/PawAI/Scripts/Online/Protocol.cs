@@ -10,8 +10,8 @@ namespace PawAI.Online
     /// <summary>
     /// Giao thức máy chủ riêng ↔ game (Phase 4). JSON bằng Newtonsoft ở cả 2 đầu (cùng 1 file code này).
     ///  * REST (HTTP): tài khoản khách, giờ máy chủ, lưu game, mã chuyển máy, biệt danh.
-    ///  * WebSocket: tìm trận + PvP. Máy chủ chạy trận thật, gửi về các nét vuốt đã chốt kèm số bước.
-    /// Số thực của trận (chỉ số, hệ số vuốt, máu) gửi dạng bit (int): 2 máy + máy chủ dùng đúng cùng 1 số,
+    ///  * WebSocket: tìm trận + đấu 1vs1. Máy chủ chạy trận thật, gửi về các lệnh đã chốt kèm số bước.
+    /// Số thực của trận (chỉ số, máu) gửi dạng bit (int): 2 máy + máy chủ dùng đúng cùng 1 số,
     /// không lệch vì làm tròn khi đổi chữ ↔ số => cùng seed thì cả 3 nơi ra cùng 1 trận.
     /// </summary>
     public static class NetProto
@@ -20,7 +20,7 @@ namespace PawAI.Online
         /// Đổi luật trận / tin nhắn thì tăng số này: máy chủ từ chối bản game cũ (báo cập nhật).
         /// 2 = Phase 7.1: bộ đệm vuốt, nhịp nhanh hơn, combo, thanh Nộ cho Tuyệt chiêu.
         /// </summary>
-        public const int Version = 5;   // 3 = Phase 11: chiêu theo hệ; 4 = Phase 16: nhảy / né / bổ xuống / vẽ hình, 7 đòn, máu ×2,65; 5 = Phase 19–20: đánh theo loài + bộ chiêu riêng từng dạng Loài × Hệ
+        public const int Version = 6;   // 3 = Phase 11: chiêu theo hệ; 4 = Phase 16: nhảy / né / bổ xuống / vẽ hình, 7 đòn, máu ×2,65; 5 = Phase 19–20: đánh theo loài + bộ chiêu riêng từng dạng Loài × Hệ; 6 = đấu 1vs1 bằng bộ đòn Săn quái (DuelMatch, lệnh "cmd")
 
         /// <summary>Tin nhắn WebSocket dài nhất (byte). Dài hơn = hỏng / phá, cắt kết nối.</summary>
         public const int MaxMessageBytes = 16 * 1024;
@@ -226,7 +226,7 @@ namespace PawAI.Online
         public const string Queue = "queue";
         public const string Cancel = "cancel";
         public const string Ready = "ready";
-        public const string Swipe = "swipe";
+        public const string Cmd = "cmd";
         public const string Leave = "leave";
         public const string Ping = "ping";
 
@@ -333,38 +333,17 @@ namespace PawAI.Online
         public string MatchId;
     }
 
-    public sealed class SwipeMsg : NetMsg
+    /// <summary>1 lệnh 1vs1 của mình: C = <see cref="DuelCommand.Pack"/> (hướng chạy + thao tác).</summary>
+    public sealed class CmdMsg : NetMsg
     {
-        public int Kind;
+        public int C;
 
-        /// <summary>Hệ số vuốt (bit của float).</summary>
-        public int Q;
-
-        public int Dir;
-
-        public static SwipeMsg From(SwipeResult s) =>
-            new SwipeMsg { T = MsgType.Swipe, Kind = (int)s.Kind, Q = NetProto.Bits(s.Quality), Dir = s.Direction };
-
-        /// <summary>
-        /// Đọc thao tác từ mạng: loại sai / số hỏng thì về giá trị an toàn. Direction: vẽ hình (Skill) = ô chiêu 0..3, còn lại = hướng -1 / 0 / +1.
-        /// </summary>
-        public static SwipeResult ToSwipe(int kind, int qBits, int dir)
-        {
-            var k = kind < 0 || kind > FeedSides.MaxSwipeKind ? SwipeKind.None : (SwipeKind)kind;
-            float q = FeedSides.Finite(NetProto.Float(qBits), 1f);
-            return new SwipeResult
-            {
-                Kind = k,
-                Quality = Math.Max(0f, Math.Min(2f, q)),
-                Direction = k == SwipeKind.Skill ? FeedSides.Clamp(dir, 0, 3) : dir < 0 ? -1 : dir > 0 ? 1 : 0,
-                Reason = k == SwipeKind.None ? "vuốt sai" : null,
-            };
-        }
+        public static CmdMsg From(DuelCommand c) => new CmdMsg { T = MsgType.Cmd, C = c.Pack() };
     }
 
     /// <summary>
-    /// Máy chủ đã chạy xong N bước. I = các nét vuốt đã chốt từ tin trước, mỗi nét 5 số liền nhau:
-    /// [bước, bên, loại vuốt, hệ số (bit), hướng]. H = máu 2 bên sau bước N (bit).
+    /// Máy chủ đã chạy xong N bước. I = các lệnh đã chốt từ tin trước, mỗi lệnh 3 số liền nhau:
+    /// [bước, bên, lệnh (DuelCommand.Pack)]. H = máu 2 bên sau bước N (bit).
     /// </summary>
     public sealed class FrameMsg : NetMsg
     {
