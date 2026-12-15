@@ -177,7 +177,7 @@ namespace PawAI.Garden
                 if (e.Won) Learn(ActivityKind.Fight, (TraitKind.Competitive, _cfg.WinCompetitive), (TraitKind.Brave, _cfg.WinBrave));
                 else Learn(ActivityKind.Fight, (TraitKind.Brave, _cfg.LoseBrave), (TraitKind.Competitive, _cfg.LoseCompetitive));
             }));
-            _subs.Add(bus.Subscribe<AdventureWon>(e => Hunted(true)));
+            _subs.Add(bus.Subscribe<HuntFinished>(Hunted));   // mốc 3: thắng lẫn thua, chủ dạy hay bé tự đánh
             _subs.Add(bus.Subscribe<DiaryWritten>(OnDiary));
             _subs.Add(bus.Subscribe<PetCreated>(e => Reset()));
         }
@@ -411,14 +411,18 @@ namespace PawAI.Garden
             if (care) OwnerRules.AddSelfReliance(b, _cfg.SelfRelianceCare);
         }
 
-        private void Hunted(bool won)
+        private void Hunted(HuntFinished e)
         {
             BrainData b = Data;
             if (b == null) return;
-            Owner(OwnerAct.Hunt, false);
+            if (!e.Auto) Owner(OwnerAct.Hunt, false);
             DayLog d = OwnerRules.Today(b.Days, Today);
             d.Hunts++;
-            if (won) d.HuntWins++;
+            if (e.Won) d.HuntWins++;
+            if (e.Auto) d.AutoHunts++;
+            if (e.Unlocked) BrainRules.Remember(b, "Bạn dạy mình đi săn đủ rồi, giờ mình tự săn được theo cách của bạn", Today, 3);
+            if (e.Auto && e.Won && b.Hunt != null && b.Hunt.AutoWins == 1)
+                BrainRules.Remember(b, "Lần đầu mình tự săn thắng, đánh y như bạn dạy", Today, 3);
             _pets.Save();
         }
 

@@ -568,6 +568,8 @@ namespace PawAI.Pet
             lines.AddRange(owner);
             string trust = OwnerRules.TrustLine(b);
             if (trust != null) lines.Add(trust);
+            string hunt = HuntLearn.StyleLine(b.Hunt, (Species)b.Species);   // mốc 3: lối săn học từ bạn
+            if (hunt != null) lines.Add(hunt);
             ActivityKind? top = TopActivity(b);
             if (top.HasValue && b.Activities[(int)top.Value] >= 5) lines.Add("Việc bạn hay làm với bé nhất: " + ActivityName(top.Value));
             if (b.VisitDays >= 2) lines.Add("Bạn đã ghé bé " + b.VisitDays + " ngày");

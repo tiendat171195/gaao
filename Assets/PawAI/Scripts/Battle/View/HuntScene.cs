@@ -106,7 +106,7 @@ namespace PawAI.Battle.View
                 _cam.fieldOfView = CamFov;
                 ApplyFog();
             }
-            _hud = HuntHud.Create(transform, _pets.Current.Name, OnQuit, () => Press(0), () => Press(1), () => Press(2), () => Press(3));
+            _hud = HuntHud.Create(transform, _pets.Current.Name, OnQuit, () => Press(0), () => Press(1), () => Press(2), () => Press(3), OnAuto);
             _hud.SetElement(_session.Sim.Kit.Element);
             if (s.TryGet(out SettingsService howSettings) && !howSettings.HasSeenHowTo("hunt"))   // lần đầu đi săn: thẻ cách chơi
             {
@@ -131,6 +131,23 @@ namespace PawAI.Battle.View
         {
             if (_session.Finished) return;
             _session.Quit();
+        }
+
+        /// <summary>
+        /// Nút Tự đánh (Phase 27 mốc 3): chưa dạy đủ thì nhắc đánh thêm mấy trận; đủ thì bật / tắt cho bé tự đánh theo cách bạn dạy.
+        /// </summary>
+        private void OnAuto()
+        {
+            if (_session.Finished) return;
+            if (!_session.CanAuto)
+            {
+                int left = Mathf.Max(1, _session.FightsToLearn - _session.Taught);
+                _hud.Hint("Bé đang học cách bạn đánh. Bạn tự đánh thêm " + left + " trận nữa là bé tự săn được", 2.6f);
+                return;
+            }
+            bool on = !_session.Auto;
+            _session.SetAuto(on);
+            _hud.Hint(on ? "Bé tự đánh theo cách bạn dạy · kéo hoặc bấm chiêu là lấy lại tay" : "Bạn đánh tiếp nhé", 2f);
         }
 
         /// <summary>Bấm nút chiêu: chưa mở thì nhắc mở khi lớn tới đâu (Sim cũng báo Locked).</summary>
@@ -526,6 +543,12 @@ namespace PawAI.Battle.View
                         open = true;
             _hud.SetOpen(open);
             _hud.SetCombo(h.Combo);
+            _hud.SetAuto(_session.CanAuto, _session.Auto, _session.Taught, _session.FightsToLearn);
+            if (_session.TookBack)
+            {
+                _session.TookBack = false;
+                _hud.Hint("Bạn đánh tiếp, bé xem và học thêm", 1.4f);
+            }
             _weakHintT -= Time.deltaTime;
             switch (_session.Plan.Goal)
             {
@@ -619,6 +642,9 @@ namespace PawAI.Battle.View
             if (_opt.Lines != null) lines.AddRange(_opt.Lines(_session));
             if (_session.StrengthGained > 0.01f) lines.Add("+" + _session.StrengthGained.ToString("0.#") + " Sức mạnh");
             if (_session.SpeedGained > 0.01f) lines.Add("+" + _session.SpeedGained.ToString("0.#") + " Tốc độ (né sát " + _session.Sim.Dodges + " lần, phản đòn " + _session.Sim.Counters + " lần)");
+            if (_session.UnlockedThisFight) lines.Add("Bé đã học đủ cách bạn đánh, lần sau bấm Tự đánh được rồi!");
+            else if (_session.TaughtThisFight && !_session.CanAuto)
+                lines.Add("Bé học thêm 1 trận cách bạn đánh (" + _session.Taught + "/" + _session.FightsToLearn + ")");
             if (_session.Sim.Hunter.MaxCombo >= 5) lines.Add("Chuỗi dài nhất: " + _session.Sim.Hunter.MaxCombo + " nhát");
             if (_session.Plan.Goal == HuntGoal.Collect) lines.Add("Hái " + _session.Sim.Collected + "/" + _session.Plan.GoalCount + " quả sáng");
             if (_session.Plan.Goal == HuntGoal.Protect) lines.Add("Tổ chim còn " + Mathf.RoundToInt(_session.Sim.WardHp01 * 100f) + "%");

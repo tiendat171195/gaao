@@ -27,6 +27,13 @@ namespace PawAI.Battle
         private float _acc;
         private bool _quit;
 
+        // Phase 27 mốc 3: bé học cách chủ đánh, đủ trận thì tự đánh theo đúng cách đó
+        private readonly HuntStyle _style;
+        private readonly Species _species;
+        private readonly HuntRecorder _recorder;
+        private readonly HuntPilot _pilot;
+        private float _mx, _my, _ownerSeconds, _autoSeconds;
+
         public HuntSession(PetService pets, EvolutionService evo, AdventureService adv, int stage, ulong seed,
                            HuntConfig cfg = null, BattleSessionConfig costs = null, ISeedBag seeds = null, HuntLootConfig loot = null)
         {
@@ -40,7 +47,46 @@ namespace PawAI.Battle
             _seeds = seeds;
             _loot = loot ?? new HuntLootConfig();
             _lootRng = new SeededRandom(seed ^ 0x5EED5EEDUL, 23UL);   // quay số rơi hạt riêng: không đổi diễn biến trận
+            if (pets.HasPet)
+            {
+                _style = pets.Brain?.Hunt;
+                _species = PetService.SpeciesOf(pets.Current);
+            }
+            if (_style != null)
+            {
+                OwnerRules.Fix(_style);
+                _recorder = new HuntRecorder(_style);
+                _pilot = new HuntPilot(_style, seed);
+            }
         }
+
+        /// <summary>Bé đang tự đánh theo cách chủ dạy (nút Auto).</summary>
+        public bool Auto { get; private set; }
+
+        /// <summary>Đã dạy đủ số trận để bật Auto.</summary>
+        public bool CanAuto => _style != null && HuntLearn.CanAuto(_style, _species);
+
+        /// <summary>Số trận chủ đã tự đánh (dạy bé) / số trận cần.</summary>
+        public int Taught => _style?.OwnerFights ?? 0;
+        public int FightsToLearn => HuntLearn.FightsToLearn(_species);
+
+        /// <summary>Trận này tính là chủ dạy (chủ tự đánh lâu hơn bé tự đánh).</summary>
+        public bool TaughtThisFight => !(_autoSeconds > _ownerSeconds) && (_ownerSeconds >= HuntLearn.MinTeachSeconds || Won);
+
+        /// <summary>Bé tự đánh / chủ lấy lại tay. false = chưa dạy đủ (hoặc trận đã xong).</summary>
+        public bool SetAuto(bool on)
+        {
+            if (Finished || (on && !CanAuto)) return false;
+            Auto = on;
+            if (!on) Sim.SetMove(0f, 0f);
+            return true;
+        }
+
+        /// <summary>Trận vừa xong dạy đủ để mở nút Tự đánh.</summary>
+        public bool UnlockedThisFight { get; private set; }
+
+        /// <summary>Bé tự đánh: việc đang làm (View / test).</summary>
+        public HuntPilot Pilot => _pilot;
 
         /// <summary>Hạt giống đã nhặt lần săn này (đã bỏ vào vườn rau khi hết trận).</summary>
         public IReadOnlyList<SeedDrop> Drops => _drops;
@@ -73,6 +119,16 @@ namespace PawAI.Battle
             while (_acc >= tick)
             {
                 _acc -= tick;
+                if (Auto && _pilot != null)
+                {
+                    _pilot.Act(Sim, tick);
+                    _autoSeconds += tick;
+                }
+                else
+                {
+                    _recorder?.Observe(Sim, _mx, _my, tick);
+                    _ownerSeconds += tick;
+                }
                 Sim.Step();
                 _out.AddRange(Sim.Events);
                 foreach (HuntEvent e in Sim.Events)
@@ -109,20 +165,46 @@ namespace PawAI.Battle
         }
 
         /// <summary>Cần điều khiển (-1..1, mỗi frame): (0, 0) = đứng yên cho bé tự đánh.</summary>
+        /// <summary>Đang Auto mà chủ kéo cần = chủ lấy lại tay.</summary>
         public void Move(float x, float y)
         {
-            if (!Finished) Sim.SetMove(x, y);
+            if (Finished) return;
+            if (Auto)
+            {
+                if (x * x + y * y < 0.04f) return;   // thả tay: bé vẫn tự đánh
+                Auto = false;
+                TookBack = true;
+            }
+            _mx = x;
+            _my = y;
+            Sim.SetMove(x, y);
         }
 
-        /// <summary>Nút chiêu hệ / thủ hệ / Tuyệt chiêu. false = chưa mở (Sim báo Locked) hoặc chưa dùng được.</summary>
-        public bool Skill() => !Finished && Sim.Skill();
+        /// <summary>Chủ vừa lấy lại tay giữa lúc bé tự đánh (View đọc rồi xóa để hiện gợi ý).</summary>
+        public bool TookBack { get; set; }
 
-        public bool Defend() => !Finished && Sim.Defend();
+        /// <summary>Nút chiêu hệ / thủ hệ / Tuyệt chiêu. false = chưa mở (Sim báo Locked) hoặc chưa dùng được. Bấm lúc Auto = lấy lại tay.</summary>
+        public bool Skill() => Press(0, () => Sim.Skill());
 
-        public bool Ultimate() => !Finished && Sim.Ultimate();
+        public bool Defend() => Press(1, () => Sim.Defend());
+
+        public bool Ultimate() => Press(2, () => Sim.Ultimate());
 
         /// <summary>Nút Vồ (đòn mạnh của loài, Phase 24). false = đang hồi / không có quái trong tầm.</summary>
-        public bool Pounce() => !Finished && Sim.Pounce();
+        public bool Pounce() => Press(3, () => Sim.Pounce());
+
+        private bool Press(int button, Func<bool> act)
+        {
+            if (Finished) return false;
+            if (Auto)
+            {
+                Auto = false;
+                TookBack = true;
+            }
+            bool ok = act();
+            if (ok) _recorder?.Pressed(button);
+            return ok;
+        }
 
         /// <summary>Bỏ cuộc = thua (vẫn tốn sức như đã đi săn).</summary>
         public void Quit()
@@ -144,6 +226,16 @@ namespace PawAI.Battle
             StrengthGained = _evo.AddTraining(TrainingAxis.Strength, Math.Min(c.MaxStrengthPoints, strength));
             SpeedGained = _evo.AddTraining(TrainingAxis.Speed, Math.Min(c.MaxSpeedPoints, speed));
             _evo.Live(LifeActivity.Train, 1f);
+            bool auto = _autoSeconds > _ownerSeconds;
+            bool taught = TaughtThisFight;
+            bool unlocked = false;
+            if (_style != null)
+            {
+                bool before = CanAuto;
+                if (auto || taught) HuntLearn.Credit(_style, auto, won);
+                unlocked = !before && CanAuto;
+            }
+            UnlockedThisFight = unlocked;
             if (_pets.HasPet)
             {
                 _pets.Spend(NeedType.Energy, _costs.FightEnergyCost);
@@ -153,6 +245,7 @@ namespace PawAI.Battle
             foreach (SeedDrop d in _drops) _seeds?.AddSeeds(d.Kind, d.Count);   // thua / bỏ cuộc vẫn giữ hạt đã nhặt
             BookRewards = _adv.RecordKills(Sim.KillsByKind);
             if (Sim.Kills > 0) Events?.Publish(new MonstersHunted(Sim.Kills));
+            Events?.Publish(new HuntFinished(won, auto, taught && !auto, unlocked));
             Events?.Publish(new BattleEnded((int)BattleMode.Adventure, won));
         }
     }

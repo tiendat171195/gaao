@@ -51,16 +51,55 @@ namespace PawAI.Battle.View
         private float _hintT, _bigT;
         private bool _rageFull;
 
+        // Phase 27 mốc 3: nút Tự đánh (bé đánh theo cách bạn dạy). Chưa dạy đủ thì xám + khóa + tiến độ x/N.
+        private Button _auto;
+        private RectTransform _autoRoot;
+        private UiBar _autoBar;
+        private int _autoState = -1, _autoTaught = -1;
+
         public bool ResultShown => _result != null;
 
         /// <summary>onSkill / onDefend / onUltimate / onPounce: bấm 4 nút chiêu.</summary>
-        public static HuntHud Create(Transform parent, string petName, Action onQuit, Action onSkill, Action onDefend, Action onUltimate, Action onPounce)
+        /// <summary>onAuto: bấm nút Tự đánh (null = không có nút).</summary>
+        public static HuntHud Create(Transform parent, string petName, Action onQuit, Action onSkill, Action onDefend, Action onUltimate, Action onPounce,
+                                     Action onAuto = null)
         {
             var go = new GameObject("HuntUI");
             go.transform.SetParent(parent, false);
             var hud = go.AddComponent<HuntHud>();
             hud.Build(petName, onQuit, onSkill, onDefend, onUltimate, onPounce);
+            if (onAuto != null) hud.BuildAuto(onAuto);
             return hud;
+        }
+
+        /// <summary>Nút Tự đánh ở góc trái dưới, thanh tiến độ dạy bé ngay dưới chữ.</summary>
+        private void BuildAuto(Action onAuto)
+        {
+            _auto = Ui.Button(_safe, "Tự đánh", UiStyle.Stone, new Vector2(300f, 104f), UiIcon.Lock, 30, -1f, "Auto");
+            _autoRoot = (RectTransform)_auto.transform;
+            Ui.Place(_autoRoot, new Vector2(0f, 0f), new Vector2(190f, 130f), new Vector2(300f, 104f));
+            _auto.onClick.AddListener(() => onAuto?.Invoke());
+            _autoBar = Ui.Bar(_autoRoot, new Vector2(240f, 14f), UiTheme.Gold, new Color(0f, 0f, 0f, 0.35f), false, "Taught");
+            Ui.Place((RectTransform)_autoBar.transform, new Vector2(0.5f, 0f), new Vector2(0f, -14f), new Vector2(240f, 14f));
+        }
+
+        /// <summary>
+        /// Trạng thái nút Tự đánh: chưa dạy đủ = xám + ổ khóa + "taught/need" + thanh tiến độ; đủ = nút xanh "Tự đánh";
+        /// đang tự đánh = nút vàng "Bé tự đánh".
+        /// </summary>
+        public void SetAuto(bool canAuto, bool on, int taught, int need)
+        {
+            if (_auto == null) return;
+            int state = !canAuto ? 0 : on ? 2 : 1;
+            if (state == _autoState && taught == _autoTaught) return;
+            _autoState = state;
+            _autoTaught = taught;
+            UiButtonLook look = _auto.GetComponent<UiButtonLook>();
+            Ui.Restyle(_auto, state == 0 ? UiStyle.Stone : state == 1 ? UiStyle.Mint : UiStyle.Gold);
+            if (look != null && look.Icon != null) look.Icon.sprite = UiIcons.Get(state == 0 ? UiIcon.Lock : state == 1 ? UiIcon.Play : UiIcon.Pause);
+            Ui.SetLabel(_auto, state == 0 ? "Tự đánh " + Mathf.Min(taught, need) + "/" + need : state == 1 ? "Tự đánh" : "Bé tự đánh");
+            _autoBar.gameObject.SetActive(state == 0);
+            _autoBar.Set(need > 0 ? Mathf.Clamp01(taught / (float)need) : 1f);
         }
 
         private void Build(string petName, Action onQuit, Action onSkill, Action onDefend, Action onUltimate, Action onPounce)
@@ -247,6 +286,7 @@ namespace PawAI.Battle.View
         {
             if (_result != null || _howTo != null) return true;
             if (_quit != null && RectTransformUtility.RectangleContainsScreenPoint(_quit, screen, null)) return true;
+            if (_autoRoot != null && RectTransformUtility.RectangleContainsScreenPoint(_autoRoot, screen, null)) return true;
             foreach (SkillButton b in _buttons)
                 if (b != null && RectTransformUtility.RectangleContainsScreenPoint(b.Root, screen, null)) return true;
             return false;

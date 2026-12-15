@@ -201,7 +201,7 @@ namespace PawAI.Battle
 
         /// <summary>Đang chạy ra sát mép bãi thì bẻ hướng vào trong.</summary>
         /// <summary>Đang chạy ra sát mép bãi thì bẻ hướng vào trong; đá / nấm chắn trước mặt thì đi vòng.</summary>
-        private static void AwayFromEdge(Hunter h, HuntArena arena, HuntConfig c, ref float mx, ref float my)
+        internal static void AwayFromEdge(Hunter h, HuntArena arena, HuntConfig c, ref float mx, ref float my)
         {
             float r = arena.EdgeAt(h.X, h.Y) - c.HunterSize;
             float d = (float)Math.Sqrt(h.X * h.X + h.Y * h.Y);

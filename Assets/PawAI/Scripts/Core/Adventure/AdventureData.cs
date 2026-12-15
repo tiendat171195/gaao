@@ -30,6 +30,26 @@ namespace PawAI.Core
         public MonstersHunted(int count) { Count = count; }
     }
 
+    /// <summary>
+    /// Hết 1 lần đi săn, thắng hay thua (Phase 27 mốc 3, bộ não nghe): Auto = bé tự đánh phần lớn trận, Taught = chủ tự đánh (dạy bé),
+    /// Unlocked = trận này vừa dạy đủ để mở nút Auto.
+    /// </summary>
+    public readonly struct HuntFinished
+    {
+        public readonly bool Won;
+        public readonly bool Auto;
+        public readonly bool Taught;
+        public readonly bool Unlocked;
+
+        public HuntFinished(bool won, bool auto, bool taught, bool unlocked)
+        {
+            Won = won;
+            Auto = auto;
+            Taught = taught;
+            Unlocked = unlocked;
+        }
+    }
+
     /// <summary>Vừa thắng 1 màn Thám hiểm (nhiệm vụ ngày nghe sự kiện này). NewStars = số sao mới có thêm.</summary>
     public readonly struct AdventureWon
     {

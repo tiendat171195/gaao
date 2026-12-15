@@ -61,28 +61,42 @@ namespace PawAI.Pet
     }
 
     /// <summary>
-    /// Cách chủ dạy bé đánh khi săn quái (mốc 3 ghi vào đây). Bé tự đánh bắt chước đúng cách này; dạy dở thì đánh dở.
-    /// Bảng [tình huống × việc] đếm có phai, giống CombatMemory nhưng cho màn săn (joystick + nút chiêu).
+    /// Cách chủ đi săn mà bé học được (Phase 27 mốc 3): ở mỗi tình huống chủ hay làm gì, hay nhắm quái nào, đứng cách quái bao xa,
+    /// có né vùng đỏ không, hay bấm chiêu lúc nào. Đủ số trận chủ tự đánh thì mở nút Auto: bé đánh y như cách chủ đã dạy.
     /// </summary>
     public sealed class HuntStyle
     {
+        /// <summary>Tình huống: 0 yên, 1 quái gần, 2 vùng đỏ dưới chân, 3 đạn bay tới, 4 máu thấp, 5 đông quái / có trùm.</summary>
         public const int Situations = 6;
-        public const int Actions = 7;
 
-        /// <summary>[tình huống × việc] chủ đã chọn (có phai).</summary>
+        /// <summary>Việc: 0 đứng cho bé tự cào, 1 xông tới, 2 lùi ra, 3 chạy ngang, 4 chiêu hệ, 5 thủ hệ, 6 Tuyệt chiêu, 7 Vồ.</summary>
+        public const int Actions = 8;
+
+        /// <summary>4 việc cuối là nút bấm (đếm theo lần có thể bấm).</summary>
+        public const int FirstButton = 4;
+
+        public const int Buttons = Actions - FirstButton;
+
+        /// <summary>Nhắm quái: 0 gần nhất, 1 yếu máu nhất, 2 mạnh nhất (trùm / đầu đàn).</summary>
+        public const int Targets = 3;
+
+        /// <summary>[tình huống × việc] chủ đã chọn (có phai). Việc 0..3 đếm theo nhịp 0,25 giây; nút bấm đếm theo lần bấm.</summary>
         public List<float> Counts = new List<float>();
 
-        /// <summary>Chủ hay nhắm quái nào: gần nhất / yếu máu nhất / mạnh nhất (đếm).</summary>
+        /// <summary>[tình huống × nút] số nhịp nút đó sẵn sàng (để biết chủ hay bấm ngay hay để dành).</summary>
+        public List<float> Ready = new List<float>();
+
+        /// <summary>Chủ hay nhắm quái nào: gần nhất / yếu máu nhất / mạnh nhất (đếm, có phai).</summary>
         public List<float> Target = new List<float>();
 
-        /// <summary>Khoảng cách chủ hay giữ với quái (trung bình trượt, đơn vị sân).</summary>
+        /// <summary>Khoảng cách chủ hay giữ với quái lúc đứng cho bé tự cào (trung bình trượt, đơn vị sân). -1 = chưa biết.</summary>
         public float Distance = -1f;
 
-        /// <summary>Chủ né vùng đỏ (đòn báo trước) bao nhiêu lần / thấy bao nhiêu lần.</summary>
-        public int RedSeen;
-        public int RedDodged;
+        /// <summary>Chủ né vùng đỏ (đòn báo trước) bao nhiêu lần / thấy bao nhiêu lần (có phai).</summary>
+        public float RedSeen;
+        public float RedDodged;
 
-        /// <summary>Số trận chủ tự đánh từ đầu tới cuối (đủ ngưỡng mới mở Auto).</summary>
+        /// <summary>Số trận chủ tự đánh (đủ ngưỡng của loài mới mở Auto).</summary>
         public int OwnerFights;
         public int OwnerWins;
         public int AutoFights;
@@ -178,8 +192,22 @@ namespace PawAI.Pet
         public static void Fix(HuntStyle h)
         {
             if (h == null) return;
-            h.Counts = BrainRules.Sized(h.Counts, HuntStyle.Situations * HuntStyle.Actions, 0f);
-            h.Target = BrainRules.Sized(h.Target, 3, 0f);
+            h.Counts = Exact(h.Counts, HuntStyle.Situations * HuntStyle.Actions);   // đổi bố cục thì đếm lại từ đầu
+            h.Ready = Exact(h.Ready, HuntStyle.Situations * HuntStyle.Buttons);
+            h.Target = Exact(h.Target, HuntStyle.Targets);
+            if (float.IsNaN(h.Distance) || h.Distance > 50f) h.Distance = -1f;
+            h.RedSeen = Math.Max(0f, h.RedSeen);
+            h.RedDodged = Math.Max(0f, Math.Min(h.RedSeen, h.RedDodged));
+            h.OwnerFights = Math.Max(0, h.OwnerFights);
+            h.AutoFights = Math.Max(0, h.AutoFights);
+        }
+
+        private static List<float> Exact(List<float> list, int n)
+        {
+            if (list == null || list.Count != n) return BrainRules.Sized(null, n, 0f);
+            for (int i = 0; i < n; i++)
+                if (float.IsNaN(list[i]) || list[i] < 0f) list[i] = 0f;
+            return list;
         }
 
         public static void Fix(List<DayLog> days)
