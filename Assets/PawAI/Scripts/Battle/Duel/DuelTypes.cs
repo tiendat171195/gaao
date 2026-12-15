@@ -319,6 +319,9 @@ namespace PawAI.Battle
         public bool Enraged;
         public int ShiftStep;
 
+        /// <summary>Boss đang gầm sang giai đoạn 2: đứng yên, không ăn đòn.</summary>
+        public float RoarLeft;
+
         /// <summary>Đã bật khiên hệ lần nào chưa (thử thách "không dùng khiên").</summary>
         public bool UsedGuard;
 

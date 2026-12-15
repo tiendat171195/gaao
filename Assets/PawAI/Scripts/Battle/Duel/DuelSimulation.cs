@@ -101,7 +101,7 @@ namespace PawAI.Battle
         public bool DefendReady(int side)
         {
             DuelFighter f = _f[Side(side)];
-            return f.DefenseDef != null && f.Body.DefendCd <= 0f && f.Body.BuffLeft <= 0f && f.Alive && !f.Stunned && !IsOver;
+            return f.DefenseDef != null && f.Body.DefendCd <= 0f && f.Body.BuffLeft <= 0f && f.Alive && !f.Stunned && f.RoarLeft <= 0f && !IsOver;
         }
         public bool UltimateReady(int side) => _f[Side(side)].UltimateDef != null && RageFull(side) && Free(_f[Side(side)]);
         public bool PounceReady(int side)
@@ -153,7 +153,7 @@ namespace PawAI.Battle
         {
             if (f.SkillDef == null) return Locked(f, 0);
             if (!SkillReady(f.Side)) return false;
-            f.Body.SkillCd = f.SkillDef.Cooldown;
+            f.Body.SkillCd = f.SkillDef.Cooldown * BossCooldown(f);
             Cast(f, f.SkillDef, HuntEventKind.Skill);
             return true;
         }
@@ -175,7 +175,7 @@ namespace PawAI.Battle
             HuntDefenseDef d = f.DefenseDef;
             h.Buff = d;
             h.BuffLeft = d.Seconds;
-            h.DefendCd = d.Cooldown;
+            h.DefendCd = d.Cooldown * BossCooldown(f);
             h.Shield = d.ShieldFrac * h.MaxHp;
             h.AuraT = 0f;
             f.UsedGuard = true;
@@ -1068,7 +1068,7 @@ namespace PawAI.Battle
         private bool Free(DuelFighter f)
         {
             Hunter h = f.Body;
-            return f.Alive && !f.Stunned && h.Action != HunterAction.Dash && !(h.Action == HunterAction.Pounce && !h.PounceLanded) && !IsOver;
+            return f.Alive && !f.Stunned && f.RoarLeft <= 0f && h.Action != HunterAction.Dash && !(h.Action == HunterAction.Pounce && !h.PounceLanded) && !IsOver;
         }
 
         private float Edge(DuelFighter a, DuelFighter b) => HuntMath.Dist(a.X, a.Y, b.X, b.Y) - Pair(a, b) * 2f;
