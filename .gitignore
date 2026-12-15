@@ -90,3 +90,7 @@ __pycache__/
 !/Tools/FxRender/FxRender.csproj
 /Tools/FxRender/bin/
 /Tools/FxRender/obj/
+
+# đo trận 1vs1 (bot đấu bot)
+/Tools/DuelBalance/bin/
+/Tools/DuelBalance/obj/
