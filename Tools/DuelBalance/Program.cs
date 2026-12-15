@@ -29,6 +29,7 @@ DuelConfig NewConfig()
     c.SkillSlowMul = Env("DUEL_SLOW", new[] { c.SkillSlowMul })[0];
     c.ShieldMul = Env("DUEL_SHIELD", c.ShieldMul);
     c.GuardCooldownMul = Env("DUEL_GUARDCD", c.GuardCooldownMul);
+    c.AdultGuardCooldownMul = Env("DUEL_GUARDCD2", c.AdultGuardCooldownMul);
     c.GuardCut = Env("DUEL_GUARDCUT", c.GuardCut);
     c.ArmorPierceMul = Env("DUEL_PIERCE", new[] { c.ArmorPierceMul })[0];
     return c;

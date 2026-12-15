@@ -944,7 +944,7 @@ namespace PawAI.Battle
             if (g == null) return;
             g.ShieldFrac *= DuelConfig.At(_cfg.ShieldMul, e);
             g.HealFrac *= DuelConfig.At(_cfg.ShieldMul, e);
-            g.Cooldown *= DuelConfig.At(_cfg.GuardCooldownMul, e);
+            g.Cooldown *= DuelConfig.At(f.Kit.Stage >= (int)EvolutionStage.Adult ? _cfg.AdultGuardCooldownMul : _cfg.GuardCooldownMul, e);
             g.DamageTaken = 1f - (1f - g.DamageTaken) * DuelConfig.At(_cfg.GuardCut, e);
         }
 

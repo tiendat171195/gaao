@@ -71,6 +71,9 @@ namespace PawAI.Battle
         /// <summary>Khiên hệ: phần máu khiên nước + máu hồi × bấy nhiêu; hồi chiêu khiên × bấy nhiêu; giảm đòn còn (1 - (1 - DamageTaken) × GuardCut).</summary>
         public float[] ShieldMul = { 1f, 1f, 0.4f, 1f, 1f, 1f };
         public float[] GuardCooldownMul = { 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f };
+
+        /// <summary>Hồi khiên từ Adult chỉnh riêng (Adult có Tuyệt chiêu + chiêu cấp 2: khiên mạnh ở Teen có thể quá mạnh ở Adult, vd ẩn mình của Bóng).</summary>
+        public float[] AdultGuardCooldownMul = { 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f };
         public float[] GuardCut = { 1f, 1f, 1f, 1f, 0.75f, 1f };
 
         /// <summary>Xuyên giáp của đòn hệ × bấy nhiêu (xuyên giáp đánh bé có DEF ngang ATK quá đau).</summary>
