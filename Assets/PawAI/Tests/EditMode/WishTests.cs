@@ -355,7 +355,7 @@ namespace PawAI.Tests
             CollectionAssert.IsSupersetOf(seen, new[] { WishKind.Walk, WishKind.Treasure, WishKind.Dish, WishKind.Cuddle });
             CollectionAssert.DoesNotContain(seen, WishKind.Toy, "chưa có đồ chơi");
             _wishes.WishNowForDebug(WishKind.Walk);
-            _f.Bus.Publish(new WalkDone(2, 5));
+            _f.Bus.Publish(new WalkDone(0, 5f, 1, 0, -1, true));
             Assert.AreEqual(WishKind.Walk, _done[_done.Count - 1].Kind, "đi dạo nơi nào cũng được");
             _wishes.WishNowForDebug(WishKind.Treasure);
             _f.Bus.Publish(new TreasureDug(DigPrize.Coins));

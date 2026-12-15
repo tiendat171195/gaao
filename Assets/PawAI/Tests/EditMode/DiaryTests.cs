@@ -139,7 +139,7 @@ namespace PawAI.Tests
             string f = DiaryService.Facts(d, "Mưa phùn", new List<string> { "Bị tắm... mình sợ nước" });
             StringAssert.Contains("trời mưa phùn", f);
             StringAssert.Contains("được ăn 3 bữa (có quả khoái)", f);
-            StringAssert.Contains("Hồ Sương", f);
+            StringAssert.Contains("Đồi Cỏ và Suối", f);
             StringAssert.Contains("Vịt Con", f);
             StringAssert.Contains("Ngồi", f);
             StringAssert.Contains("nói chuyện với bé 4 câu", f);
@@ -167,7 +167,7 @@ namespace PawAI.Tests
             _f.Pets.SetNeedForDebug(NeedType.Satiety, 10f);
             _f.Care.Feed();
             _f.Care.Bathe();
-            _f.Bus.Publish(new WalkDone(0, 3));
+            _f.Bus.Publish(new WalkDone(0, 5f, 1, 0, -1, true));
             NextDay();
             Assert.AreEqual(1, _diary.Entries.Count);
             DiaryEntry e = _diary.Latest;
@@ -175,7 +175,7 @@ namespace PawAI.Tests
             Assert.IsFalse(e.Written, "chưa có LLM: không có chữ viết sẵn");
             Assert.IsTrue(Has(e.Stamps, DiaryMark.Fed, 1));
             Assert.IsTrue(Has(e.Stamps, DiaryMark.Bath));
-            StringAssert.Contains("Đồi Cỏ Gió", e.Facts);
+            StringAssert.Contains("Đồi Cỏ và Suối", e.Facts);
             Assert.IsTrue(_diary.Rewrite(e.Day, "Hôm nay mình được ăn no nê!"));
             Assert.IsTrue(_diary.Latest.Written, "bộ não LLM viết chữ lên trang");
             Assert.AreEqual(1, _written.Count);

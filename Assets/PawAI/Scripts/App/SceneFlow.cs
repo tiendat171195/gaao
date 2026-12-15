@@ -63,11 +63,11 @@ namespace PawAI.App
         /// <summary>Màn Săn quái đang mở (Thám hiểm, Phase 9.3).</summary>
         public static HuntScene Hunt { get; private set; }
 
-        /// <summary>Màn Đi dạo đang mở (Phase 12.4).</summary>
-        public static WalkScene Walk { get; private set; }
+        /// <summary>Đang dạo cùng bé (màn đi dạo làm lại từ đầu; mốc 2 mới có cảnh).</summary>
+        public static bool Walking { get; private set; }
 
         /// <summary>Đang ở màn đấu / Săn quái / Đi dạo (vườn tạm dừng, các thẻ trong vườn không mở).</summary>
-        public static bool InFight => Battle != null || Hunt != null || Walk != null;
+        public static bool InFight => Battle != null || Hunt != null || Walking;
 
         public static void EnterGarden(ServiceLocator services)
         {
@@ -151,7 +151,7 @@ namespace PawAI.App
         {
             Battle = null;
             Hunt = null;
-            Walk = null;
+            Walking = false;
             if (Garden != null) Garden.SetPaused(false);
             FlushQuestToast();
             FlushUnlockToast();
@@ -299,10 +299,10 @@ namespace PawAI.App
                 OpenHuntMap();
                 return;
             }
-            GardenUi.ShowChoice("Ra ngoài chơi", "Dắt bé đi dạo thư giãn (nhặt hoa, hạt giống, Coin, gặp bạn nhỏ — không có quái) hay đi săn quái rừng?",
-                                new[] { "Đi dạo cùng bé", "Săn quái (Thám hiểm)", "Thôi" }, i =>
+            GardenUi.ShowChoice("Ra ngoài chơi", "Dạo cùng bé một vòng đồi cỏ và suối (không quái, không vội), hay đi săn quái rừng?",
+                                new[] { "Đi dạo", "Săn quái (Thám hiểm)", "Thôi" }, i =>
                                 {
-                                    if (i == 0) OpenWalks();
+                                    if (i == 0) EnterWalk();
                                     else if (i == 1) OpenHuntMap();
                                 });
         }

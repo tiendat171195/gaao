@@ -180,7 +180,10 @@ namespace PawAI.Garden
             _log = log;
             _subs.Add(bus.Subscribe<WishFulfilled>(e => Count(QuestKind.Wish, 1)));
             _subs.Add(bus.Subscribe<TrickDone>(e => Count(QuestKind.Trick, 1)));
-            _subs.Add(bus.Subscribe<WalkDone>(e => Count(QuestKind.Walk, 1)));
+            _subs.Add(bus.Subscribe<WalkDone>(e =>
+            {
+                if (e.Counted) Count(QuestKind.Walk, 1);   // chỉ chuyến đầu trong ngày đi đủ lâu
+            }));
             _subs.Add(bus.Subscribe<MonstersHunted>(e => Count(QuestKind.Hunt, e.Count)));
             _subs.Add(bus.Subscribe<CropHarvested>(e => Count(QuestKind.Harvest, 1)));
             _subs.Add(bus.Subscribe<PlayDone>(e => Count(QuestKind.Play, 1)));

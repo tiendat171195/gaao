@@ -383,7 +383,6 @@ namespace PawAI.Tests
             Assert.IsNull(BondService.UnlockText(0, C));
             StringAssert.Contains("chào", BondService.UnlockText(1, C));
             StringAssert.Contains("Nhảy cao", BondService.UnlockText(1, C));
-            StringAssert.Contains("Rừng Nấm", BondService.UnlockText(1, C));
             StringAssert.Contains("quà", BondService.UnlockText(2, C));
             StringAssert.Contains("5%", BondService.UnlockText(3, C));
             StringAssert.Contains("tự làm trò", BondService.UnlockText(4, C));

@@ -116,7 +116,10 @@ namespace PawAI.Garden
                 if (toy != ToyKind.None) Try(WishKind.Toy, (int)toy);
             }));
             _subs.Add(bus.Subscribe<CareDone>(OnCare));
-            _subs.Add(bus.Subscribe<WalkDone>(e => Try(WishKind.Walk, e.Place)));
+            _subs.Add(bus.Subscribe<WalkDone>(e =>
+            {
+                if (e.Minutes >= 1f) Try(WishKind.Walk, -1);   // bé mong đi dạo: chuyến nào đi được 1 phút trở lên cũng chiều đúng ý
+            }));
             _subs.Add(bus.Subscribe<TrickDone>(e =>
             {
                 if (e.Performed || e.Success) Try(WishKind.Trick, (int)e.Kind);
@@ -307,7 +310,7 @@ namespace PawAI.Garden
                 case WishKind.Toy: return "chơi " + ToyNames.Of((ToyKind)w.Value) + " với bé";
                 case WishKind.Bath: return "chạm 2 lần vào hồ";
                 case WishKind.Cuddle: return "xoa qua lại trên người bé";
-                case WishKind.Walk: return "biển gỗ góc vườn ▸ Đi dạo cùng bé";
+                case WishKind.Walk: return "biển gỗ góc sau bên trái vườn ▸ Đi dạo";
                 case WishKind.Trick: return "sổ tay ▸ Trò ▸ Làm";
                 case WishKind.Nap: return "chạm 2 lần vào ổ";
                 case WishKind.Treasure: return "chạm ụ đất có dấu X";

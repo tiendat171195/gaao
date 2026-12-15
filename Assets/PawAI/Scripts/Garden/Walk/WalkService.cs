@@ -1,0 +1,280 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using PawAI.Core;
+using PawAI.Pet;
+
+namespace PawAI.Garden
+{
+    /// <summary>Con số của "Dạo cùng bé" (mọi con số ở 1 chỗ để chỉnh nhịp chơi).</summary>
+    public sealed class WalkConfig
+    {
+        /// <summary>Dưới mức năng lượng này bé lắc đầu, buồn ngủ, chưa đi.</summary>
+        public float MinEnergy = 15f;
+
+        /// <summary>Đi dạo là thư giãn: tốn ít sức (theo phút, có trần).</summary>
+        public float EnergyPerMinute = 1.2f;
+        public float SatietyPerMinute = 0.8f;
+        public float MaxEnergyCost = 10f;
+        public float MaxSatietyCost = 7f;
+
+        /// <summary>Chuyến đầu trong ngày đi ít nhất từng này phút mới tính phần thưởng lớn + nhiệm vụ ngày.</summary>
+        public float CountedMinutes = 2f;
+
+        /// <summary>Bé vui: chuyến đầu trong ngày (đủ lâu) / chuyến sau / chuyến quá ngắn.</summary>
+        public float FirstTripMood = 25f;
+        public float LaterTripMood = 8f;
+        public float ShortTripMood = 3f;
+
+        /// <summary>Mỗi khoảnh khắc trong chuyến làm bé vui thêm (có trần).</summary>
+        public float MomentMood = 2f;
+        public float MaxMomentMood = 8f;
+
+        /// <summary>Bé vận động nhẹ: điểm lối sống "vận động" mỗi phút.</summary>
+        public float MovePerMinute = 0.25f;
+
+        /// <summary>Album giữ tối đa từng này bưu thiếp gần nhất.</summary>
+        public int MaxPostcards = 60;
+
+        /// <summary>Chuyến tối đa tính phần thưởng (đi lâu hơn thì vẫn đi, chỉ không cộng thêm).</summary>
+        public float MaxMinutes = 30f;
+    }
+
+    /// <summary>1 chuyến đi đã xong (màn đi dạo ghi lại, WalkService.Finish cộng vào bé). Không có gì để thua.</summary>
+    public sealed class WalkTrip
+    {
+        public int Route;
+        public float Minutes;
+
+        /// <summary>Khoảnh khắc đã gặp trong chuyến (WalkMoment, theo thứ tự).</summary>
+        public readonly List<int> Moments = new List<int>();
+
+        /// <summary>Bạn thú đã gặp (WalkCritter, mỗi con 1 lần).</summary>
+        public readonly List<int> Critters = new List<int>();
+
+        /// <summary>Kỷ vật bé ngậm về (-1 = không).</summary>
+        public int Keepsake = -1;
+
+        /// <summary>Khoảnh khắc đẹp nhất (lên bưu thiếp), -1 = tự chọn.</summary>
+        public int BestMoment = -1;
+
+        public string Caption;
+        public string Photo;
+
+        /// <summary>Giờ trên máy lúc đi + trời (bưu thiếp).</summary>
+        public int Hour = -1;
+        public int Weather;
+        public bool Rain;
+    }
+
+    /// <summary>Kết quả về nhà (màn vườn hiện bưu thiếp).</summary>
+    public sealed class WalkResult
+    {
+        public bool Counted;
+        public float MoodGained;
+        public readonly List<int> NewMoments = new List<int>();
+        public readonly List<int> NewCritters = new List<int>();
+        public bool NewKeepsake;
+        public WalkPostcard Postcard;
+    }
+
+    /// <summary>
+    /// "Dạo cùng bé" (luật, C# thuần): bé đi được không, về nhà thì ghi sổ + bé vui + tình thân + kỷ niệm. Không Coin, không thua,
+    /// không giới hạn số chuyến (chỉ chuyến đầu mỗi ngày mới có phần thưởng lớn). Màn chơi nằm ở Garden/View/Walk.
+    /// </summary>
+    public sealed class WalkService
+    {
+        private readonly PetService _pets;
+        private readonly EvolutionService _evo;
+        private readonly HealthService _health;
+        private readonly ITimeProvider _time;
+        private readonly EventBus _bus;
+        private readonly WalkConfig _cfg;
+        private readonly Func<DateTime, DateTime> _toLocal;
+        private readonly ILog _log;
+
+        public WalkService(PetService pets, EvolutionService evo, HealthService health, ITimeProvider time, EventBus bus,
+                           WalkConfig cfg = null, Func<DateTime, DateTime> toLocal = null, ILog log = null)
+        {
+            _pets = pets ?? throw new ArgumentNullException(nameof(pets));
+            _evo = evo;
+            _health = health;
+            _time = time ?? throw new ArgumentNullException(nameof(time));
+            _bus = bus ?? throw new ArgumentNullException(nameof(bus));
+            _cfg = cfg ?? new WalkConfig();
+            _toLocal = toLocal ?? (utc => utc.ToLocalTime());
+            _log = log;
+        }
+
+        public WalkConfig Config => _cfg;
+
+        /// <summary>Sổ đi dạo của bé (null khi chưa nạp file).</summary>
+        public WalkData Data => _pets.Walk;
+
+        private string Today => _toLocal(_time.UtcNow).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        /// <summary>Hôm nay bé đã có chuyến tính phần thưởng lớn chưa.</summary>
+        public bool RewardedToday => Data != null && Data.RewardDay == Today;
+
+        public int TripsToday => Data != null && Data.Day == Today ? Data.TripsToday : 0;
+
+        /// <summary>Bé đi được không. why = lý do ngắn (bong bóng). Không giới hạn số chuyến trong ngày.</summary>
+        public bool CanStart(out string why)
+        {
+            why = null;
+            PetData p = _pets.Current;
+            if (p == null) why = "không có thú";
+            else if (p.IsSleeping) why = "bé đang ngủ";
+            else if (_health != null && _health.IsIll) why = "bé đang ốm, khỏi rồi mình đi dạo nhé";
+            else if (p.Needs.Energy < _cfg.MinEnergy) why = "bé buồn ngủ quá, cho bé ngủ đã";
+            return why == null;
+        }
+
+        public int Seen(WalkMoment m) => Count(Data?.Moments, (int)m);
+        public int Met(WalkCritter c) => Count(Data?.Critters, (int)c);
+        public int Kept(WalkKeepsake k) => Count(Data?.Keepsakes, (int)k);
+
+        /// <summary>Số loại kỷ vật đã có (trên WalkCatalog.KeepsakeCount).</summary>
+        public int KeepsakeKinds
+        {
+            get
+            {
+                int n = 0;
+                for (int i = 0; i < WalkCatalog.KeepsakeCount; i++)
+                    if (Count(Data?.Keepsakes, i) > 0) n++;
+                return n;
+            }
+        }
+
+        /// <summary>Về nhà: ghi sổ, bé vui, tình thân, kỷ niệm lần đầu, bưu thiếp. Gọi 1 lần cho mỗi chuyến.</summary>
+        public WalkResult Finish(WalkTrip trip)
+        {
+            if (trip == null) throw new ArgumentNullException(nameof(trip));
+            var r = new WalkResult();
+            WalkData w = Data;
+            if (!_pets.HasPet || w == null) return r;   // bé mất giữa đường (không xảy ra trong game thật)
+
+            DateTime now = _time.UtcNow;
+            DateTime local = _toLocal(now);
+            string today = local.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            float minutes = Math.Max(0f, Math.Min(trip.Minutes, _cfg.MaxMinutes));
+
+            // đếm chuyến
+            if (w.Day != today)
+            {
+                w.Day = today;
+                w.TripsToday = 0;
+            }
+            w.TripsToday++;
+            w.Trips++;
+            w.Minutes += minutes;
+            r.Counted = minutes >= _cfg.CountedMinutes && w.RewardDay != today;
+            if (r.Counted) w.RewardDay = today;
+
+            // kỷ niệm lần đầu đi dạo
+            string route = WalkCatalog.RouteName(trip.Route);
+            MemoryLog.Record(_pets, _bus, now, MemoryKind.FirstWalk, 0, route, once: true);
+
+            // khoảnh khắc (lần đầu gặp khoảnh khắc hiếm thì thành kỷ niệm)
+            var seenThisTrip = new List<int>();
+            foreach (int m in trip.Moments)
+            {
+                if (m < 0 || m >= WalkCatalog.MomentCount || seenThisTrip.Contains(m)) continue;
+                seenThisTrip.Add(m);
+                if (Count(w.Moments, m) == 0)
+                {
+                    r.NewMoments.Add(m);
+                    if (WalkCatalog.Moment(m).Rare)
+                        MemoryLog.Record(_pets, _bus, now, MemoryKind.WalkMoment, m, WalkCatalog.MomentName(m), once: true);
+                }
+                Bump(w.Moments, m);
+            }
+            w.LastMoments.Clear();
+            w.LastMoments.AddRange(seenThisTrip);
+
+            // bạn thú (lần đầu gặp = bạn mới trong sổ kỷ niệm)
+            var metThisTrip = new List<int>();
+            foreach (int c in trip.Critters)
+            {
+                if (c < 0 || c >= WalkCatalog.CritterCount || metThisTrip.Contains(c)) continue;
+                metThisTrip.Add(c);
+                if (Count(w.Critters, c) == 0)
+                {
+                    r.NewCritters.Add(c);
+                    MemoryLog.Record(_pets, _bus, now, MemoryKind.NewFriend, WalkRules.CritterMemoryValue(c),
+                                     "bạn " + WalkCatalog.CritterName(c), once: true);
+                }
+                Bump(w.Critters, c);
+            }
+
+            // kỷ vật
+            int keep = trip.Keepsake >= 0 && trip.Keepsake < WalkCatalog.KeepsakeCount ? trip.Keepsake : -1;
+            if (keep >= 0)
+            {
+                r.NewKeepsake = Count(w.Keepsakes, keep) == 0;
+                Bump(w.Keepsakes, keep);
+            }
+
+            // bưu thiếp
+            int best = trip.BestMoment >= 0 ? trip.BestMoment : WalkRules.BestMoment(seenThisTrip);
+            var card = new WalkPostcard
+            {
+                Day = today, Hour = trip.Hour >= 0 ? trip.Hour : local.Hour, Route = trip.Route, Moment = best, Keepsake = keep,
+                Caption = trip.Caption, Photo = trip.Photo, Weather = trip.Weather, Rain = trip.Rain, Minutes = minutes,
+            };
+            w.Postcards.Add(card);
+            while (w.Postcards.Count > Math.Max(1, _cfg.MaxPostcards)) w.Postcards.RemoveAt(0);
+            r.Postcard = card;
+
+            // bé: vui, tốn chút sức, vận động nhẹ
+            float before = _pets.Current.Needs.Mood;
+            float mood = minutes < _cfg.CountedMinutes ? _cfg.ShortTripMood : r.Counted ? _cfg.FirstTripMood : _cfg.LaterTripMood;
+            mood += Math.Min(_cfg.MaxMomentMood, seenThisTrip.Count * _cfg.MomentMood);
+            _pets.Spend(NeedType.Energy, Math.Min(_cfg.MaxEnergyCost, minutes * _cfg.EnergyPerMinute));
+            if (_pets.HasPet) _pets.Spend(NeedType.Satiety, Math.Min(_cfg.MaxSatietyCost, minutes * _cfg.SatietyPerMinute));
+            if (_pets.HasPet && mood > 0f) _pets.Care(NeedType.Mood, mood);
+            if (_pets.HasPet) r.MoodGained = Math.Max(0f, _pets.Current.Needs.Mood - before);
+            if (_pets.HasPet && _evo != null) _evo.Live(LifeActivity.Move, minutes * _cfg.MovePerMinute);
+            _pets.Save();
+
+            _log?.Info("[PawAI] Đi dạo " + route + ": " + minutes.ToString("0.0", CultureInfo.InvariantCulture) + " phút, " +
+                       seenThisTrip.Count + " khoảnh khắc, kỷ vật " + (WalkCatalog.KeepsakeName(keep) ?? "không") + (r.Counted ? ", chuyến đầu ngày" : ""));
+            if (r.Counted) _bus.Publish(new BondMoment(BondSource.Walk, "đi dạo " + route));
+            _bus.Publish(new WalkDone(trip.Route, minutes, seenThisTrip.Count, r.NewMoments.Count, keep, r.Counted));
+            return r;
+        }
+
+        private static int Count(List<int> list, int i) => list != null && i >= 0 && i < list.Count ? list[i] : 0;
+
+        private static void Bump(List<int> list, int i)
+        {
+            while (list.Count <= i) list.Add(0);
+            list[i]++;
+        }
+    }
+
+    /// <summary>Luật nhỏ dùng chung (C# thuần, không trạng thái).</summary>
+    public static class WalkRules
+    {
+        /// <summary>Kỷ niệm "kết bạn" của bạn thú đi dạo lưu Value = 100 + bạn thú (tách khỏi bạn nhỏ của bản đi dạo cũ, Value 0..4).</summary>
+        public static int CritterMemoryValue(int critter) => 100 + critter;
+
+        /// <summary>Khoảnh khắc đẹp nhất để lên bưu thiếp: hiếm trước, rồi khoảnh khắc lớn, rồi khoảnh khắc đầu tiên. -1 = không có.</summary>
+        public static int BestMoment(IList<int> moments)
+        {
+            int best = -1, score = -1;
+            foreach (int m in moments)
+            {
+                if (m < 0 || m >= WalkCatalog.MomentCount) continue;
+                WalkMomentDef d = WalkCatalog.Moment(m);
+                int s = d.Rare ? 2 : d.Big ? 1 : 0;
+                if (s > score)
+                {
+                    score = s;
+                    best = m;
+                }
+            }
+            return best;
+        }
+    }
+}

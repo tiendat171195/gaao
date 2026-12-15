@@ -208,7 +208,7 @@ namespace PawAI.Tests
             Assert.AreEqual(1, B.Activities[(int)ActivityKind.Feed]);
             Assert.AreEqual(1, B.FeedHours[8], "cho ăn lúc 8 giờ");
             _f.Bus.Publish(new PlayDone(PlayKind.Fetch));
-            _f.Bus.Publish(new WalkDone(0, 5));
+            _f.Bus.Publish(new WalkDone(0, 5f, 1, 0, -1, true));
             Assert.Greater(BrainRules.Trait(B, TraitKind.Playful), playful);
             Assert.Greater(BrainRules.Trait(B, TraitKind.Curious), curious);
             _f.Bus.Publish(new BattleEnded(0, true));
@@ -264,7 +264,7 @@ namespace PawAI.Tests
             var old = new GardenFixture(save: _f.Save, time: _f.Time);
             Assert.IsNotNull(old.Pets.Current.Brain);
             Assert.AreEqual(BrainRules.TraitCount, old.Pets.Current.Brain.Traits.Count);
-            Assert.AreEqual(13, GameSave.CurrentVersion);
+            Assert.AreEqual(14, GameSave.CurrentVersion);
         }
 
         [Test]

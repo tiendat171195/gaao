@@ -59,7 +59,8 @@ namespace PawAI.Garden
             _subs.Add(bus.Subscribe<WalkDone>(e => Count(d =>
             {
                 d.Walks++;
-                if (!d.Places.Contains(e.Place)) d.Places.Add(e.Place);
+                if (!d.Places.Contains(e.Route)) d.Places.Add(e.Route);
+                if (e.Keepsake >= 0 && !d.Keepsakes.Contains(e.Keepsake)) d.Keepsakes.Add(e.Keepsake);
             })));
             _subs.Add(bus.Subscribe<TrickDone>(e =>
             {
@@ -82,13 +83,10 @@ namespace PawAI.Garden
                     {
                         if (!d.Friends.Contains(e.Entry.Extra)) d.Friends.Add(e.Entry.Extra);
                     });
-                if (e.Entry.Kind == MemoryKind.NewLandmark && !string.IsNullOrEmpty(e.Entry.Extra))
+                if (e.Entry.Kind == MemoryKind.WalkMoment && !string.IsNullOrEmpty(e.Entry.Extra))
                     Count(d =>
                     {
-                        string extra = e.Entry.Extra;
-                        int at = extra.IndexOf(" ở ", StringComparison.Ordinal);   // "Cối xay gió ở Đồi Cỏ Gió" -> "Cối xay gió"
-                        string name = at > 0 ? extra.Substring(0, at) : extra;
-                        if (!d.Landmarks.Contains(name)) d.Landmarks.Add(name);
+                        if (!d.Landmarks.Contains(e.Entry.Extra)) d.Landmarks.Add(e.Entry.Extra);   // "ngắm sao băng"
                     });
             }));
             _subs.Add(bus.Subscribe<WeatherChanged>(e => Count(d =>
@@ -227,11 +225,17 @@ namespace PawAI.Garden
             if (d.Walks > 0)
             {
                 var places = new List<string>();
-                foreach (int p in d.Places) places.Add(WalkPlaces.Def(p).Name);
+                foreach (int p in d.Places) places.Add(WalkCatalog.RouteName(p));
                 f.Add("đi dạo" + (places.Count > 0 ? " ở " + Join(places) : ""));
             }
             if (d.Friends.Count > 0) f.Add("kết bạn với " + Join(d.Friends));
-            if (d.Landmarks.Count > 0) f.Add("tìm thấy " + Join(d.Landmarks));
+            if (d.Landmarks.Count > 0) f.Add("lần đầu " + Join(d.Landmarks));
+            if (d.Keepsakes.Count > 0)
+            {
+                var keeps = new List<string>();
+                foreach (int k in d.Keepsakes) keeps.Add(WalkCatalog.KeepsakeName(k) ?? "kỷ vật");
+                f.Add("mang về " + Join(keeps));
+            }
             if (d.Learned.Count > 0)
             {
                 var tricks = new List<string>();

@@ -943,3 +943,10 @@
   - **Sửa lỗi lớn**: `FxTextureMath.RibbonWidth` ra NaN ở cuối vệt (sin(PI) kiểu float hơi âm) nên MỌI vệt chém hình cung (`GlowFx.Arc/DrawArc`) bị bỏ, kể cả trong game. Nay vệt cào, vuốt bay, lưỡi thép... hiện đủ.
   - Hướng dẫn "Ra ngoài chơi" chỉ nhắc cổng đấu trường khi `Features.Pvp` bật.
   - Xem trước: `Tools/FxRender` (`claw` có thêm tấm áp sát `ap_sat.png`).
+
+- **15/12/2026 — Dạo cùng bé, mốc 1: xoá đi dạo cũ, dữ liệu mới** (Dat: "làm mới hoàn toàn... xoá phần code đi dạo đã có"; GDD G51):
+  - Xoá `Battle/Walk.cs`, `Battle/WalkMap.cs`, `Battle/View/Walk*.cs` (5 file), `WalkTests`, `WalkMapTests`; bỏ 5 nơi đi dạo + sổ hoa + bạn nhỏ theo nơi trong `Bond.cs`.
+  - Mới: `Core/Walk/WalkData.cs` (chuyến, khoảnh khắc, bạn thú, kỷ vật, bưu thiếp, góc bé thích; sự kiện `WalkDone` mới), `Garden/Walk/WalkCatalog.cs` (tuyến, 17 khoảnh khắc, 8 bạn thú, 12 kỷ vật, khung giờ), `Garden/Walk/WalkService.cs` (đi được không, về nhà cộng gì). Kỷ niệm mới `MemoryKind.WalkMoment`.
+  - Nối lại: lớn lên + nhiệm vụ ngày chỉ tính chuyến đầu trong ngày (từ 2 phút), mong muốn đi dạo (chuyến từ 1 phút), nhật ký (tuyến, khoảnh khắc hiếm, kỷ vật), Brain học như cũ. File lưu bản 14.
+  - `Features.Walks` vẫn tắt; `SceneFlow.EnterWalk()` chỉ báo "đang làm" cho tới mốc 2. Test mới `WalkTests` (15 test).
+

@@ -137,7 +137,7 @@ namespace PawAI.App
             Services.Register(tricks);
             Services.Register(new MemoryService(_pets, time, bus, economy, null, log));
             Services.Register(new PhotoMoments(_pets, bus));   // lúc đáng chụp ảnh bé (Phase 15.4): bia mộ + album có ảnh của bé
-            var walks = new PawAI.Battle.WalkService(_pets, evo, health, time, bus, economy, farm, null, null, log);
+            var walks = new WalkService(_pets, evo, health, time, bus, null, null, log);   // dạo cùng bé (làm lại từ đầu): không Coin, không thua
             Services.Register(walks);
             var daily = new DailyService(_pets, time, bus, economy, layout,   // quà ngày + nhiệm vụ + kho báu (Phase 7.3)
                                          starsLeft: () => adventure.TotalStars < adventure.MaxStars, log: log,
@@ -157,7 +157,7 @@ namespace PawAI.App
             Services.Register(weather);
             var wishes = new WishService(_pets, health, time, bus, new SeededRandom(rng.NextUInt()), economy, null, null, log)
             {
-                CanWalk = () => Features.Walks && walks.CanStart(0, out _),   // Phase 1: 3 tính năng dưới đang gác (Features)
+                CanWalk = () => Features.Walks && walks.CanStart(out _),   // Phase 1: 3 tính năng dưới đang gác (Features)
                 CanTrick = () => Features.Tricks,
                 TreasureLeft = () => daily.DigsLeft > 0,
                 DishReady = () => Features.Kitchen && (kitchen.BoxTotal > 0 || kitchen.CanCookAny),

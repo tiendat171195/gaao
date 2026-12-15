@@ -35,8 +35,9 @@ namespace PawAI.Pet
         public List<int> Places = new List<int>();
         public List<string> Friends = new List<string>();
 
-        /// <summary>Điểm mốc tìm thấy hôm nay khi đi dạo (Phase 17, tên).</summary>
+        /// <summary>Đi dạo: khoảnh khắc hiếm lần đầu gặp hôm nay (tên) + kỷ vật bé mang về (WalkKeepsake).</summary>
         public List<string> Landmarks = new List<string>();
+        public List<int> Keepsakes = new List<int>();
         public string Dish;
 
         /// <summary>Mốc 6: chủ nói chuyện với bé mấy câu, đi săn mấy trận.</summary>
@@ -98,6 +99,9 @@ namespace PawAI.Pet
 
         /// <summary>Phase 20.5: lần đầu bé tự khoe kỹ năng giữa vườn (Extra = tên chiêu).</summary>
         FirstSkillShow = 26,
+
+        /// <summary>Lần đầu cùng bé gặp 1 khoảnh khắc hiếm khi đi dạo (Value = WalkMoment, Extra = tên khoảnh khắc).</summary>
+        WalkMoment = 27,
     }
 
     /// <summary>1 dòng trong sổ kỷ niệm. Value / Extra tùy loại (cấp tình thân, giai đoạn, loại quả, tên bạn mới...).</summary>
@@ -147,12 +151,6 @@ namespace PawAI.Pet
         /// <summary>Ngày + số buổi dạy trò hôm nay (bé chỉ học bấy nhiêu buổi mỗi ngày).</summary>
         public string LessonDay;
         public int LessonsToday;
-
-        /// <summary>Đi dạo (Phase 12.4): ngày + số lần đi hôm nay, tổng số lần, số lần gặp bạn ở từng nơi (chỉ số = nơi đi dạo).</summary>
-        public string WalkDay;
-        public int WalksToday;
-        public int Walks;
-        public List<int> Friends = new List<int>();
 
         /// <summary>Sổ kỷ niệm, cũ trước mới sau.</summary>
         public List<MemoryEntry> Memories = new List<MemoryEntry>();
@@ -221,48 +219,6 @@ namespace PawAI.Pet
             foreach (TrickArrow a in d.Arrows) s.Append(ArrowText(a));
             return s.ToString();
         }
-    }
-
-    /// <summary>1 nơi đi dạo (Phase 12.4): tên, cần thân tới cấp nào, bạn nhỏ sống ở đó, 2 loài hoa để ép vào sổ.</summary>
-    public sealed class WalkPlaceDef
-    {
-        public int Index;
-        public string Name;
-        public int BondLevel;
-        public string Friend;
-        public string[] Flowers;
-        public string Blurb;
-    }
-
-    /// <summary>Các nơi đi dạo (dữ liệu cố định, dùng chung cho màn đi dạo, sổ tay, sổ kỷ niệm). Loài hoa: chỉ số = nơi × 2 + k.</summary>
-    public static class WalkPlaces
-    {
-        public const int FlowersPerPlace = 2;
-
-        public static readonly WalkPlaceDef[] All =
-        {
-            new WalkPlaceDef { Index = 0, Name = "Đồi Cỏ Gió", BondLevel = 0, Friend = "Thỏ Bông",
-                               Flowers = new[] { "Bồ công anh", "Cỏ ba lá" }, Blurb = "đồi cỏ lộng gió, bướm bay khắp nơi" },
-            new WalkPlaceDef { Index = 1, Name = "Rừng Nấm", BondLevel = 1, Friend = "Sóc Nâu",
-                               Flowers = new[] { "Chuông xanh", "Hoa dại tím" }, Blurb = "rừng mát rượi, nấm mọc đầy gốc cây" },
-            new WalkPlaceDef { Index = 2, Name = "Hồ Sương", BondLevel = 2, Friend = "Vịt Con",
-                               Flowers = new[] { "Sen hồng", "Lục bình" }, Blurb = "mặt hồ phủ sương sớm, vịt con bơi lội" },
-            new WalkPlaceDef { Index = 3, Name = "Suối Nước Nóng", BondLevel = 3, Friend = "Khỉ Tuyết",
-                               Flowers = new[] { "Đỗ quyên", "Hoa trà" }, Blurb = "suối ấm bốc hơi, ngâm chân là hết mệt" },
-            new WalkPlaceDef { Index = 4, Name = "Hang Pha Lê", BondLevel = 4, Friend = "Đom Đóm Pha Lê",
-                               Flowers = new[] { "Hoa pha lê", "Lan ánh trăng" }, Blurb = "hang sâu lấp lánh, đom đóm soi đường" },
-        };
-
-        public static int Count => All.Length;
-
-        public static int FlowerCount => All.Length * FlowersPerPlace;
-
-        public static WalkPlaceDef Def(int place) => All[Math.Max(0, Math.Min(All.Length - 1, place))];
-
-        public static string FlowerName(int flower) =>
-            flower >= 0 && flower < FlowerCount ? All[flower / FlowersPerPlace].Flowers[flower % FlowersPerPlace] : "hoa";
-
-        public static bool Unlocked(int place, int bondLevel) => place >= 0 && place < All.Length && bondLevel >= All[place].BondLevel;
     }
 
     /// <summary>Tên tiếng Việt + vài nét tính cách (sổ tay của bé).</summary>
@@ -563,6 +519,7 @@ namespace PawAI.Pet
                 case MemoryKind.Rainbow: return n + " cùng bạn ngắm cầu vồng";
                 case MemoryKind.NewLandmark: return n + " tìm thấy " + (e.Extra ?? "1 nơi lạ");
                 case MemoryKind.Explored: return n + " khám phá hết " + (e.Extra ?? "1 vùng đất");
+                case MemoryKind.WalkMoment: return "Cùng " + n + " " + (e.Extra ?? "đi dạo");
                 case MemoryKind.FirstSkillShow: return n + " lần đầu khoe " + (e.Extra ?? "kỹ năng") + " giữa vườn";
                 default: return n;
             }

@@ -267,14 +267,14 @@ namespace PawAI.Garden
                 case TipId.Dig: return "Ụ đất có dấu X lấp lánh là kho báu! Chạm vào để bé chạy tới đào. Mỗi ngày có kho báu mới.";
                 case TipId.Daily: return "Hòm thư " + (Features.Pvp ? "cạnh cổng đấu trường" : Features.TrainingGround ? "cạnh sân tập" : "ở sân sau") + " có quà mỗi ngày" +
                                          (Features.Quests ? " + 3 nhiệm vụ" : ", mở game liền nhiều ngày quà càng to") + ". Cờ đỏ dựng lên là có quà chờ nhận.";
-                case TipId.Adventure: return "Biển gỗ góc sau bên trái vườn dẫn ra ngoài: " + (Features.Walks ? "đi dạo thư giãn, hoặc " : "") +
+                case TipId.Adventure: return "Biển gỗ góc sau bên trái vườn dẫn ra ngoài: " + (Features.Walks ? "dạo cùng bé cho thư giãn, hoặc " : "") +
                                               "Săn quái rừng (Thám hiểm) gom sao, nhận Coin. Bé lớn lên sẽ đi được xa hơn.";
                 case TipId.Book:
                     if (!Features.Book)   // Phase 1: sổ chỉ còn Tình thân + Nhật ký
                         return "Cuốn sổ trên gốc cây cạnh ổ ngủ (hoặc chạm tên bé) là Nhật ký của bé: tình thân, và mỗi ngày bé tự viết vài dòng suy nghĩ. Trái tim trên sổ đập rộn ràng là có điều mới.";
                     return "Cuốn sổ trên gốc cây cạnh ổ ngủ là Sổ tay của bé: tình thân, " + (Features.Kitchen ? "món khoái" : "quả khoái") +
                            (Features.Tricks ? ", dạy bé làm trò" : "") + ", sổ kỷ niệm. Trái tim trên sổ đập rộn ràng là có điều mới.";
-                case TipId.Walk: return "Muốn chơi nhẹ nhàng? Chạm biển gỗ góc sau bên trái vườn ▸ Đi dạo cùng bé: nhìn bằng mắt bé đi khám phá, tìm điểm mốc, nhặt hoa, hạt giống, Coin, gặp bạn nhỏ — không có quái.";
+                case TipId.Walk: return "Muốn thư giãn? Chạm biển gỗ góc sau bên trái vườn ▸ Đi dạo: bé tự dẫn bạn đi một vòng đồi cỏ và suối, gặp bạn thú, mang về kỷ vật và 1 tấm bưu thiếp. Không có quái, không vội.";
                 case TipId.Wish: return "Bong bóng trên đầu bé là điều bé đang mong: ăn quả, chơi đồ chơi, được tắm, được vuốt ve... Làm đúng trước khi bong bóng tan thì bé vui hẳn + Coin. Chưa đoán ra thì xem " + (Features.Book ? "Sổ tay" : "Nhật ký của bé") + " ▸ Tình thân.";
                 case TipId.Kitchen: return "Giỏ quả có nồi nhỏ: chạm giỏ ▸ Nấu món, chọn 2 quả là ra 1 món (có 10 món). Món no + vui hơn quả, mỗi bé có 1 món khoái riêng.";
                 default: return "";

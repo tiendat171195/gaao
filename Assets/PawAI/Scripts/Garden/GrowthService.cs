@@ -53,7 +53,10 @@ namespace PawAI.Garden
             _subs.Add(bus.Subscribe<DishEaten>(e => Grow(GrowthSource.Dish)));
             _subs.Add(bus.Subscribe<PlayDone>(e => Grow(GrowthSource.Toy)));
             _subs.Add(bus.Subscribe<WishFulfilled>(e => Grow(GrowthSource.Wish)));
-            _subs.Add(bus.Subscribe<WalkDone>(e => Grow(GrowthSource.Walk)));
+            _subs.Add(bus.Subscribe<WalkDone>(e =>
+            {
+                if (e.Counted) Grow(GrowthSource.Walk);   // chuyến đầu trong ngày (đủ lâu) mới thêm giờ lớn: không cày được
+            }));
             _subs.Add(bus.Subscribe<TrickLearned>(e => Grow(GrowthSource.Learn)));
             _subs.Add(bus.Subscribe<QuestCompleted>(e => Grow(GrowthSource.Quest)));
             _subs.Add(bus.Subscribe<AdventureWon>(e =>

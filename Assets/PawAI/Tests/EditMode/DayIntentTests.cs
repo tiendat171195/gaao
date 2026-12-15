@@ -144,7 +144,7 @@ namespace PawAI.Tests
             float clingy = BrainRules.Trait(B, TraitKind.Clingy);
             _brain.Update();
             Assert.AreEqual((int)WishKind.Walk, _brain.TodayIntent.Kind);
-            _f.Bus.Publish(new WalkDone(0, 0));   // dắt bé đi dạo (không cần chờ bong bóng mong muốn)
+            _f.Bus.Publish(new WalkDone(0, 5f, 1, 0, -1, true));   // dắt bé đi dạo (không cần chờ bong bóng mong muốn)
             Assert.IsTrue(B.Intent.Done);
             Assert.IsNull(_brain.TodayIntent, "đã chiều bé: thôi nghiêng mong muốn");
             PetLine glad = _brain.TakeLine().Value;
@@ -152,7 +152,7 @@ namespace PawAI.Tests
             Assert.IsTrue(B.Memories.Exists(m => m.Text == DayIntents.Memory("đi dạo")), "bé nhớ hôm được chiều");
             Assert.Greater(BrainRules.Trait(B, TraitKind.Clingy), clingy);
             int memories = B.Memories.Count;
-            _f.Bus.Publish(new WalkDone(0, 0));
+            _f.Bus.Publish(new WalkDone(0, 5f, 1, 0, -1, true));
             Assert.AreEqual(memories, B.Memories.Count, "chỉ tính 1 lần");
 
             _f.Time.Advance(TimeSpan.FromDays(1));

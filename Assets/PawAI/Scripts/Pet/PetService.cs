@@ -54,9 +54,10 @@ namespace PawAI.Pet
         /// 11 = Phase 14 (bộ não riêng của bé: tính nết, thói quen, trí nhớ trận đấu).
         /// 12 = Phase 23 (giờ lớn: file cũ lấy giờ lớn = số giờ tuổi, giữ giai đoạn đang có; thuốc tặng lần ốm đầu).
         /// 13 = Phase 27 (Brain v2: lịch của chủ, nhật ký 7 ngày, cách dạy đánh khi săn, não sơ sinh theo loài).
+        /// 14 = "Dạo cùng bé" làm lại từ đầu (sổ đi dạo cũ: hoa ép, sương mù, điểm mốc, bỏ đi; sổ mới bắt đầu từ 0).
         /// File bản cũ vẫn đọc được.
         /// </summary>
-        public const int CurrentVersion = 13;
+        public const int CurrentVersion = 14;
         public int Version = CurrentVersion;
 
         /// <summary>Thú đang sống. null khi thú đã mất và trứng chưa nở.</summary>
@@ -88,7 +89,7 @@ namespace PawAI.Pet
         /// <summary>Vườn rau: luống đất, hạt giống, giỏ quả (Phase 10.2). File cũ chưa có thì tạo khi cần.</summary>
         public FarmData Farm;
 
-        /// <summary>Sổ hoa ép + số lần đi dạo của người chơi (Phase 12.4, bé mất thì về 0). File cũ chưa có thì tạo khi cần.</summary>
+        /// <summary>Sổ "Dạo cùng bé" (bản 14: khoảnh khắc, bạn thú, kỷ vật, bưu thiếp; bé mất thì về 0). File cũ chưa có thì tạo khi cần.</summary>
         public WalkData Walk;
 
         /// <summary>Phase 23: đã nhận thuốc tặng lần bé ốm đầu tiên chưa (1 lần / người chơi, bé mới vẫn không nhận lại).</summary>
@@ -232,15 +233,19 @@ namespace PawAI.Pet
             }
         }
 
-        /// <summary>Sổ hoa ép + số lần đi dạo (Phase 12.4). null nếu chưa nạp file lưu.</summary>
+        /// <summary>Sổ "Dạo cùng bé". null nếu chưa nạp file lưu.</summary>
         public WalkData Walk
         {
             get
             {
                 if (_game == null) return null;
                 WalkData w = _game.Walk ?? (_game.Walk = new WalkData());
-                if (w.Flowers == null) w.Flowers = new List<int>();   // file sửa tay / lỗi: không để null
-                if (w.Places == null) w.Places = new List<int>();
+                if (w.Moments == null) w.Moments = new List<int>();   // file sửa tay / lỗi: không để null
+                if (w.LastMoments == null) w.LastMoments = new List<int>();
+                if (w.Critters == null) w.Critters = new List<int>();
+                if (w.Keepsakes == null) w.Keepsakes = new List<int>();
+                if (w.Postcards == null) w.Postcards = new List<WalkPostcard>();
+                if (w.SpotLikes == null) w.SpotLikes = new List<float>();
                 return w;
             }
         }
@@ -743,6 +748,7 @@ namespace PawAI.Pet
             foreach (MemorialEntry m in g.Memorials)
                 if (m != null && m.Memories == null) m.Memories = new List<MemoryEntry>();
             if (g.Version < 12) g.FreeMedicineGiven = true;   // thuốc tặng lần ốm đầu chỉ dành cho người chơi mới
+            if (g.Version < 14) g.Walk = null;   // sổ đi dạo cũ (hoa, sương mù, điểm mốc) không dùng nữa: bắt đầu sổ mới
             g.Version = GameSave.CurrentVersion;
         }
 
@@ -751,7 +757,6 @@ namespace PawAI.Pet
         {
             if (b.TodayBySource == null) b.TodayBySource = new List<float>();
             if (b.TrickReps == null) b.TrickReps = new List<int>();
-            if (b.Friends == null) b.Friends = new List<int>();
             if (b.Memories == null) b.Memories = new List<MemoryEntry>();
             if (b.Diary == null) b.Diary = new List<DiaryEntry>();   // file trước Phase 13
         }

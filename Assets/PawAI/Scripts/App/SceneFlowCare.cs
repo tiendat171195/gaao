@@ -473,45 +473,23 @@ namespace PawAI.App
             return rows;
         }
 
+        /// <summary>Thẻ Đi dạo của sổ tay: số chuyến, bạn thú đã quen, kỷ vật bé mang về (chỉ để ngắm).</summary>
         private static List<BookRow> BookWalks()
         {
             var rows = new List<BookRow>();
-            if (!_services.TryGet(out WalkService walks)) return rows;
-            rows.Add(BookRow.Head("Đi dạo · hôm nay còn " + walks.WalksLeftToday + "/" + walks.Config.WalksPerDay + " lượt"));
-            rows.Add(BookRow.Line("Sổ hoa ép: " + walks.SpeciesFound + "/" + WalkPlaces.FlowerCount + " loài · bạn nhỏ đã quen: " + walks.FriendsMade + "/" + WalkPlaces.Count +
-                                  " · điểm mốc: " + walks.LandmarksTotal + "/" + WalkPlaces.Count * WalkLandmarks.PerPlace));
-            for (int i = 0; i < WalkPlaces.Count; i++)
-            {
-                int place = i;
-                WalkPlaceDef p = WalkPlaces.Def(i);
-                bool open = walks.IsUnlocked(i);
-                int meets = walks.FriendMeets(i);
-                string friend = meets > 0 ? "Bạn " + p.Friend + ": đã gặp " + meets + " lần" : open ? "Bạn nhỏ ở đây: chưa gặp" : "Bạn nhỏ ở đây: ???";
-                string flowers = Flower(walks, i * 2) + " · " + Flower(walks, i * 2 + 1);
-                string text = p.Name + (open ? " — " + p.Blurb : " (cần " + BondRules.Title(p.BondLevel) + ")") + "\n" + friend + "\nHoa: " + flowers;
-                if (open) text += "\n" + Explore(walks, i);
-                var row = open ? new BookRow { Text = text, Button = "Đi dạo", Pressed = () => EnterWalk(place), Enabled = walks.CanStart(place, out _) }
-                               : BookRow.Line(text, true);
-                if (open) row.Fill = walks.Explored01(i);
-                rows.Add(row);
-            }
+            if (!_services.TryGet(out WalkService walks) || walks.Data == null) return rows;
+            WalkData w = walks.Data;
+            rows.Add(BookRow.Head("Dạo cùng bé · " + w.Trips + " chuyến"));
+            var friends = new List<string>();
+            for (int c = 0; c < WalkCatalog.CritterCount; c++)
+                if (walks.Met((WalkCritter)c) > 0) friends.Add(WalkCatalog.CritterName(c) + " ×" + walks.Met((WalkCritter)c));
+            rows.Add(BookRow.Line("Bạn thú đã gặp: " + (friends.Count > 0 ? string.Join(", ", friends) : "chưa có"), friends.Count == 0));
+            var keeps = new List<string>();
+            for (int k = 0; k < WalkCatalog.KeepsakeCount; k++)
+                keeps.Add(walks.Kept((WalkKeepsake)k) > 0 ? WalkCatalog.KeepsakeName(k) + " ×" + walks.Kept((WalkKeepsake)k) : "???");
+            rows.Add(BookRow.Line("Kỷ vật " + walks.KeepsakeKinds + "/" + WalkCatalog.KeepsakeCount + ": " + string.Join(", ", keeps)));
+            rows.Add(new BookRow { Text = "Đi dạo một vòng " + WalkCatalog.RouteName(0), Button = "Đi dạo", Pressed = EnterWalk, Enabled = walks.CanStart(out _) });
             return rows;
-        }
-
-        /// <summary>"Khám phá 34% · điểm mốc 2/6: Cối xay gió, Cây sồi già, ???..." (Phase 17).</summary>
-        private static string Explore(WalkService walks, int place)
-        {
-            var names = new List<string>();
-            for (int k = 0; k < WalkLandmarks.PerPlace; k++)
-                names.Add(walks.LandmarkFound(place, k) ? WalkLandmarks.Def(place, k).Name : "???");
-            return "Khám phá " + Mathf.FloorToInt(walks.Explored01(place) * 100f + 1e-3f) + "% · điểm mốc " + walks.LandmarksFound(place) + "/" +
-                   WalkLandmarks.PerPlace + ": " + string.Join(", ", names);
-        }
-
-        private static string Flower(WalkService walks, int species)
-        {
-            int n = walks.FlowerCount(species);
-            return n > 0 ? WalkPlaces.FlowerName(species) + " ×" + n : "??? (chưa ép)";
         }
 
         // ------------------------------------------------------------------ dạy trò / bảo bé làm trò
@@ -600,64 +578,20 @@ namespace PawAI.App
 
         // ------------------------------------------------------------------ đi dạo
 
-        /// <summary>Chọn nơi đi dạo (biển chỉ đường góc vườn ▸ Đi dạo cùng bé): 5 nơi mở dần theo tình thân.</summary>
-        public static void OpenWalks()
-        {
-            if (Garden == null || InFight || !_services.TryGet(out WalkService walks)) return;
-            TipDone(TipId.Walk);
-            var pets = _services.Get<PetService>();
-            var labels = new List<string>();
-            var enabled = new List<bool>();
-            var actions = new List<Action>();
-            for (int i = 0; i < WalkPlaces.Count; i++)
-            {
-                int place = i;
-                WalkPlaceDef p = WalkPlaces.Def(i);
-                bool open = walks.IsUnlocked(i);
-                labels.Add(p.Name + (open ? " · " + Mathf.FloorToInt(walks.Explored01(i) * 100f + 1e-3f) + "% · " + walks.LandmarksFound(i) + "/" + WalkLandmarks.PerPlace + " mốc" +
-                                            (walks.FriendMeets(i) > 0 ? " ♥" : "")
-                                          : " (cần " + BondRules.Title(p.BondLevel) + ")"));
-                enabled.Add(open && walks.CanStart(i, out _));
-                actions.Add(() => EnterWalk(place));
-            }
-            labels.Add("Sổ hoa ép & bạn nhỏ");
-            enabled.Add(true);
-            actions.Add(() => OpenPetBook(4));
-            labels.Add("Quay lại");
-            enabled.Add(true);
-            actions.Add(OpenAdventure);
-            WalkConfig c = walks.Config;
-            float energy = pets.HasPet ? pets.Current.Needs.Energy : 0f;
-            string body = "Nhìn bằng mắt bé đi khám phá: mỗi nơi 1 vùng đất riêng với 6 điểm mốc, đi tới đâu bản đồ mở tới đó (lần sau vẫn còn). " +
-                          "Nhặt hoa, hạt giống, Coin, ghé nhà bạn nhỏ — không quái, không mất máu.\nHôm nay còn " + walks.WalksLeftToday + "/" +
-                          c.WalksPerDay + " lượt · năng lượng bé " + Num(energy) + " (mỗi lượt tốn " + Num(c.EnergyCost) + ")";
-            if (!walks.CanStart(0, out string why)) body += "\nChưa đi được: " + why + ".";
-            GardenUi.ShowChoice("Đi dạo cùng " + PetName, body, labels.ToArray(), i => actions[i]?.Invoke(), enabled.ToArray());
-        }
-
-        /// <summary>Vào màn Đi dạo (vườn tạm dừng). Về nhà: thẻ kết quả, còn lượt + bé còn sức thì có nút Đi dạo tiếp.</summary>
-        public static void EnterWalk(int place)
+        /// <summary>
+        /// Dạo cùng bé (biển chỉ đường góc vườn ▸ Đi dạo). Mốc 1: luật + dữ liệu mới, màn đi dạo mới đang làm (Features.Walks vẫn tắt
+        /// nên lối này chưa mở trong game thật).
+        /// </summary>
+        public static void EnterWalk()
         {
             if (InFight || Garden == null || !_services.TryGet(out WalkService walks)) return;
-            if (!walks.CanStart(place, out string why))
+            TipDone(TipId.Walk);
+            if (!walks.CanStart(out string why))
             {
-                GardenUi.ShowCard("Chưa đi dạo được", "Chưa đi được: " + why + ".");
+                GardenUi.Toast(PetName + ": " + why, 2.5f);
                 return;
             }
-            CancelSearch();   // đang tìm trận PvP mà đi dạo thì thôi tìm
-            WalkSession session = walks.Start(place, (ulong)DateTime.UtcNow.Ticks);
-            if (session == null) return;
-            var opt = new WalkOptions
-            {
-                Lines = r => new List<string> { "Hôm nay còn " + walks.WalksLeftToday + "/" + walks.Config.WalksPerDay + " lượt đi dạo" },
-                Next = () => walks.CanStart(place, out _)
-                    ? new KeyValuePair<string, Action>("Đi dạo tiếp", () => EnterWalk(place))
-                    : default,
-            };
-            GardenUi.Close();
-            GardenUi.ClearNotices();
-            Garden.SetPaused(true);
-            Walk = WalkScene.Enter(_services, session, opt, BattleClosed);
+            GardenUi.Toast("Màn đi dạo mới đang làm, sắp xong rồi!", 2.5f);
         }
     }
 }

@@ -262,12 +262,11 @@ namespace PawAI.App
                             (Features.Shop ? $" · đồ chơi khoái: {ToyNames.Of(bond.FavoriteToy)}{(bond.ToyKnown ? "" : " (chưa lộ)")}" : ""), _small);
             TrickService tricks = Features.Tricks && S.TryGet(out TrickService t) ? t : null;
             MemoryService mem = Features.Book && S.TryGet(out MemoryService m) ? m : null;
-            PawAI.Battle.WalkService walks = Features.Walks && S.TryGet(out PawAI.Battle.WalkService w) ? w : null;
+            WalkService walks = Features.Walks && S.TryGet(out WalkService w) ? w : null;
             if (tricks != null || mem != null || walks != null)
                 GUILayout.Label((tricks != null ? $"Trò {tricks.LearnedCount}/6 (dạy còn {tricks.LessonsLeftToday} lượt)" : "") +
                                 (mem != null ? $" · kỷ niệm {mem.Count}" : "") +
-                                (walks != null ? $" · đi dạo còn {walks.WalksLeftToday} lượt · hoa {walks.SpeciesFound}/{WalkPlaces.FlowerCount}" +
-                                                 $" · điểm mốc {walks.LandmarksTotal}/{WalkPlaces.Count * PawAI.Battle.WalkLandmarks.PerPlace}" : ""), _small);
+                                (walks != null ? $" · đi dạo {walks.TripsToday} chuyến hôm nay{(walks.RewardedToday ? " (đã tính)" : "")} · kỷ vật {walks.KeepsakeKinds}/{WalkCatalog.KeepsakeCount}" : ""), _small);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("+30 thân", _button)) bond.AddForDebug(30f);
             if (GUILayout.Button("Lên cấp thân", _button) && !bond.IsMaxLevel) bond.AddForDebug(bond.NextAt - bond.Points);
@@ -276,7 +275,7 @@ namespace PawAI.App
             if (tricks == null && walks == null) return;
             GUILayout.BeginHorizontal();
             if (tricks != null && GUILayout.Button("Thuộc hết trò", _button)) tricks.LearnAllForDebug();
-            if (walks != null && GUILayout.Button("Đi dạo", _button)) SceneFlow.OpenWalks();
+            if (walks != null && GUILayout.Button("Đi dạo", _button)) SceneFlow.EnterWalk();
             GUILayout.EndHorizontal();
         }
 

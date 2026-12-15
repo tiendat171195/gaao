@@ -52,8 +52,8 @@ namespace PawAI.Tests
             farm.Dishes.Add(2);
             farm.Cooked.Add(3);
             farm.Harvests = 7;
-            _pets.Walk.Flowers.Add(1);
-            _pets.Walk.Total = 6;
+            _pets.Walk.Keepsakes.Add(1);
+            _pets.Walk.Trips = 6;
             _pets.Wallet.Coins = 777;
             _pets.Cosmetics.Accessories.Add(AccessoryKind.Bow);
             _pets.Cosmetics.Equipped = AccessoryKind.Bow;
@@ -83,8 +83,8 @@ namespace PawAI.Tests
             Assert.AreEqual(0, farm.Plots.Count, "luống rau về trống");
             Assert.AreEqual(0, farm.Harvests);
             Assert.AreEqual(0, farm.Cooked.Count, "sổ công thức về 0");
-            Assert.AreEqual(0, _pets.Walk.Flowers.Count, "sổ hoa / đi dạo về 0");
-            Assert.AreEqual(0, _pets.Walk.Total);
+            Assert.AreEqual(0, _pets.Walk.Keepsakes.Count, "kỷ vật / đi dạo về 0");
+            Assert.AreEqual(0, _pets.Walk.Trips);
 
             // giữ
             Assert.AreEqual(777, _pets.Wallet.Coins, "Coin giữ");

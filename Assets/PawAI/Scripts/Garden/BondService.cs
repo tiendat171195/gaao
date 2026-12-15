@@ -168,8 +168,6 @@ namespace PawAI.Garden
             if (level == c.DoubleGiftLevel) parts.Add("quà của bé gấp đôi");
             foreach (TrickDef t in TrickBook.All)
                 if (Features.Tricks && t.BondLevel == level) parts.Add("dạy được trò " + t.Name);
-            foreach (WalkPlaceDef p in WalkPlaces.All)
-                if (Features.Walks && p.BondLevel == level) parts.Add("đi dạo tới " + p.Name);
             return parts.Count == 0 ? null : string.Join(" · ", parts);
         }
 
