@@ -109,6 +109,7 @@ namespace PawAI.Battle
 
         /// <summary>Luật bãi đang bật (Leo tháp). None = bãi trơn như trận 1vs1.</summary>
         public DuelHazard Hazard = DuelHazard.None;
+        public DuelHazardConfig Hazards = new DuelHazardConfig();
 
         internal static float At(float[] a, BattleElement e) => a != null && (int)e >= 0 && (int)e < a.Length ? a[(int)e] : 1f;
     }
@@ -333,6 +334,8 @@ namespace PawAI.Battle
         internal float WarnExtra;
         /// <summary>Quái vừa bị cào cắt đòn: lần lấy đà kế không bị cào thường cắt nữa (vồ / phản đòn / chiêu mạnh vẫn cắt).</summary>
         internal bool Braced;
+        /// <summary>Nhịp tính máu khi đứng trong vùng luật bãi.</summary>
+        internal float HazardTick;
 
         public HuntMeleeDef Melee;
         public HuntPounceDef PounceDef;
