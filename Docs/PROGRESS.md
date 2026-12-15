@@ -760,6 +760,8 @@
 
 - **Brain thêm 4 — tính nết lớn theo cách bạn đối xử** (Dec 15): khen (bé đã hiểu lời khen) thì bé dạn dĩ hơn; mắng thì bé rụt rè hơn và bớt ham chơi; chơi với bé (không tính bé tự chơi) thì bé ham chơi hơn, bớt lười. Đổi chậm, có trần mỗi ngày (khen / mắng cả ngày cũng chỉ đổi chút). Bé bạo dạn: gọi là chạy ào tới sát bạn, kêu vui; bé nhút nhát: lại gần dè dặt, ngồi cách xa, và bạn đi vắng về thì rụt rè (trừ khi rất tin bạn). Lúc 1 tính đổi hẳn sang mức mới ("rụt rè" → "hơi dạn dĩ"...) bé nhớ vào ký ức và lúc rảnh nói với bạn mình đã đổi khác vì sao (LLM viết). Test: `TreatmentTests`.
 
+- Brain thêm 5 (15/12): ô chat có hàng gợi ý cuộn ngang: gọi tên bé ("Mi ơi", tên dài gọi chữ đầu), "Lại đây", "Ngồi xuống", tiếng kêu của loài ("Meo meo"), "Ngoan quá", "Chơi nhé". Chạm là gửi như gõ, bé học y như vậy. Lệnh mới "ngồi xuống" (bé hiểu rồi thì ngồi ngay tại chỗ nhìn bạn); chủ kêu giống tiếng bé thì bé kêu đáp lại, quen nhanh như giọng điệu. Test: ChatSuggestionTests.
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).

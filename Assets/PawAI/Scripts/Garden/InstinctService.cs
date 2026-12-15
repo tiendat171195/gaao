@@ -24,6 +24,7 @@ namespace PawAI.Garden
                      GroomCooldown = 4f, SulkCooldown = 3f, ShelterCooldown = 6f, NapCooldown = 10f;
 
         /// <summary>Đứng lại ở chỗ vừa tới bấy nhiêu giây (ngồi nhìn bạn, ngồi chờ ở chòi ăn...).</summary>
+        public float SitLinger = 12f;
         public float GreetLinger = 4f, WatchLinger = 7f, WaitFoodLinger = 14f, PondLinger = 8f, FarmLinger = 6f, GroomLinger = 6f,
                      SulkLinger = 10f, ShelterLinger = 20f;
 
@@ -126,6 +127,7 @@ namespace PawAI.Garden
         private DateTime _strokeStartUtc;
         private DateTime _ignoredSaidUtc = DateTime.MinValue;
         private DateTime _calledUtc = DateTime.MinValue;
+        private DateTime _sitUtc = DateTime.MinValue;
         private RainPick _rainPick;
         private SunPick _sunPick;
         private DateTime _rainPickUtc, _sunPickUtc;
@@ -588,6 +590,11 @@ namespace PawAI.Garden
         {
             if (s.Understood && s.Intent == ChatIntent.Command && s.Command == ChatCommand.Come || s.CalledPet && s.KnowsName && s.Intent == ChatIntent.Talk)
                 _calledUtc = _time.UtcNow;
+            if (s.Understood && s.Intent == ChatIntent.Command && s.Command == ChatCommand.Sit)
+            {
+                _sitUtc = _time.UtcNow;   // "ngồi xuống": bé ngồi ngay tại chỗ, nhìn bạn
+                _calledUtc = DateTime.MinValue;
+            }
             if (!s.Understood) return;
             if (s.Intent == ChatIntent.Praise || s.Intent == ChatIntent.Love)
             {
@@ -611,6 +618,16 @@ namespace PawAI.Garden
                 if (TreatmentRules.Timid(brain)) return Front(petPos, PetDrive.GreetPlayer, 2.8f, _cfg.GreetLinger, IdleAct.Sit, false, VoiceMood.Surprise);
                 if (TreatmentRules.Bold(brain)) return Front(petPos, PetDrive.GreetPlayer, 1.0f, _cfg.GreetLinger, IdleAct.TailFlick, true, VoiceMood.Happy);
                 return Front(petPos, PetDrive.GreetPlayer, 1.6f, _cfg.GreetLinger, IdleAct.TailFlick, true, null);
+            }
+            // 0b) chủ bảo "ngồi xuống" (bé đã hiểu): ngồi ngay tại chỗ, nhìn bạn một lúc
+            if ((now - _sitUtc).TotalSeconds < 30)
+            {
+                _sitUtc = DateTime.MinValue;
+                return new InstinctChoice
+                {
+                    Drive = PetDrive.WatchPlayer, Target = petPos, Linger = _cfg.SitLinger, LookAtPlayer = true, Pose = IdleAct.Sit,
+                    Poses = new[] { IdleAct.Sit, IdleAct.TailFlick, IdleAct.Sit },
+                };
             }
             // 1) vuốt quá tay / vừa bị đánh thức mà khó chịu: bỏ ra chỗ khác ngồi liếm lông
             DateTime? woke = RecallRules.Last(r, Stimulus.WokenByPlayer);

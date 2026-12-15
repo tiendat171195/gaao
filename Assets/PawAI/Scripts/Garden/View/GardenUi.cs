@@ -64,22 +64,24 @@ namespace PawAI.Garden.View
         /// Mốc 5: ô trò chuyện với bé. Bong bóng nằm trên (bàn phím che nửa dưới), vườn vẫn chạm được, không chặn bé. Gõ rồi Gửi
         /// (hoặc Enter): bé kêu ngay, có LLM thì vài giây sau trả lời. 4 dòng chat gần nhất tự cập nhật; `thinking` = bé đang nghĩ.
         /// </summary>
-        public static void OpenChat(string petName, Func<IList<string>> lines, Func<bool> thinking, Action<string> send)
+        public static void OpenChat(string petName, Func<IList<string>> lines, Func<bool> thinking, Action<string> send, IList<string> chips = null)
         {
             RectTransform area = Bubble("Chat", sticky: false, top: true);
             if (area == null) return;
-            RectTransform card = BubbleCard(area, new Vector2(940f, 600f), top: true);
+            bool hasChips = chips != null && chips.Count > 0;
+            float lift = hasChips ? 60f : 0f;   // hàng gợi ý nằm giữa đoạn chat và ô gõ: thẻ cao thêm
+            RectTransform card = BubbleCard(area, new Vector2(940f, 600f + lift * 2f), top: true);
             Badge(card, UiIcon.Chat, UiStyle.Coral);
             Text title = Ui.Fit(Ui.Label(card, "Nói chuyện với " + petName, 44, UiTheme.Ink, TextAnchor.MiddleCenter, true), 26);
-            Box(title, new Vector2(0f, 200f), new Vector2(700f, 70f));
+            Box(title, new Vector2(0f, 200f + lift), new Vector2(700f, 70f));
             Button close = Ui.IconButton(card, UiIcon.Close, UiStyle.Light, 88f, "ChatClose");
             Ui.Place((RectTransform)close.transform, new Vector2(1f, 1f), new Vector2(-70f, -70f), new Vector2(88f, 88f));
             close.onClick.AddListener(Close);
             Text log = Ui.Label(card, "", 34, UiTheme.InkSoft, TextAnchor.LowerLeft);
             log.lineSpacing = 1.1f;
             log.supportRichText = false;
-            Box(log, new Vector2(0f, 30f), new Vector2(840f, 250f));
-            InputField input = Input(card, "Nói gì đó với " + petName + "...", new Vector2(-120f, -200f), new Vector2(620f, 120f));
+            Box(log, new Vector2(0f, 30f + lift), new Vector2(840f, 250f));
+            InputField input = Input(card, "Nói gì đó với " + petName + "...", new Vector2(-120f, -200f - lift), new Vector2(620f, 120f));
             input.characterLimit = ChatRules.MaxSaidChars;
             input.textComponent.alignment = TextAnchor.MiddleLeft;
             input.textComponent.fontSize = 38;
@@ -89,7 +91,7 @@ namespace PawAI.Garden.View
                 hint.alignment = TextAnchor.MiddleLeft;
                 hint.fontSize = 34;
             }
-            Button go = Btn(card, "Gửi", UiStyle.Mint, new Vector2(320f, -200f), new Vector2(220f, 120f), 44);
+            Button go = Btn(card, "Gửi", UiStyle.Mint, new Vector2(320f, -200f - lift), new Vector2(220f, 120f), 44);
             void Send()
             {
                 string t = input.text;
@@ -99,6 +101,7 @@ namespace PawAI.Garden.View
                 input.ActivateInputField();
             }
             go.onClick.AddListener(Send);
+            if (hasChips) ChipRow(card, chips, new Vector2(0f, -110f), new Vector2(860f, 96f), t => send?.Invoke(t));   // chạm là gửi như gõ
             input.onEndEdit.AddListener(_ =>
             {
                 bool enter = UnityEngine.Input.GetKeyDown(KeyCode.Return) || UnityEngine.Input.GetKeyDown(KeyCode.KeypadEnter);
@@ -706,6 +709,45 @@ namespace PawAI.Garden.View
             Button b = Ui.Button(parent, label, style, size, icon, fontSize);
             Ui.Place((RectTransform)b.transform, new Vector2(0.5f, 0.5f), pos, size);
             return b;
+        }
+
+        /// <summary>Hàng gợi ý cuộn ngang (chip): chạm 1 chip thì `pick` nhận đúng chữ trên chip.</summary>
+        private static void ChipRow(Transform parent, IList<string> chips, Vector2 pos, Vector2 size, Action<string> pick)
+        {
+            Image view = Ui.Img(parent, null, new Color(1f, 1f, 1f, 0.01f), "Chips");   // gần trong suốt nhưng vẫn nhận kéo
+            view.raycastTarget = true;
+            Ui.Place(view.rectTransform, new Vector2(0.5f, 0.5f), pos, size);
+            view.gameObject.AddComponent<RectMask2D>();
+            RectTransform content = Ui.Node(view.rectTransform, "Content");
+            content.anchorMin = new Vector2(0f, 0.5f);
+            content.anchorMax = new Vector2(0f, 0.5f);
+            content.pivot = new Vector2(0f, 0.5f);
+            content.anchoredPosition = Vector2.zero;
+            const int font = 32;
+            const float gap = 14f;
+            float x = 0f, h = size.y - 8f;
+            foreach (string chip in chips)
+            {
+                if (string.IsNullOrWhiteSpace(chip)) continue;
+                string text = chip;
+                float w = Mathf.Clamp(chip.Length * font * 0.56f + 64f, 140f, 360f);
+                Button b = Ui.Button(content, text, UiStyle.Light, new Vector2(w, h), null, font);
+                var rt = (RectTransform)b.transform;
+                rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
+                rt.pivot = new Vector2(0f, 0.5f);
+                rt.anchoredPosition = new Vector2(x, 0f);
+                rt.sizeDelta = new Vector2(w, h);
+                b.onClick.AddListener(() => pick?.Invoke(text));
+                x += w + gap;
+            }
+            content.sizeDelta = new Vector2(Mathf.Max(size.x, x - gap), h);
+            var scroll = view.gameObject.AddComponent<ScrollRect>();
+            scroll.content = content;
+            scroll.viewport = view.rectTransform;
+            scroll.horizontal = true;
+            scroll.vertical = false;
+            scroll.movementType = ScrollRect.MovementType.Elastic;
+            scroll.scrollSensitivity = 40f;
         }
 
         /// <summary>Khung cuộn dọc ở `pos` cỡ `size`; trả về phần nội dung (neo mép trên, cao `contentH`).</summary>

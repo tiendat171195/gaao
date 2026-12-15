@@ -6,10 +6,13 @@ using System.Text;
 namespace PawAI.Pet
 {
     /// <summary>Chủ nói gì với bé (đọc bằng luật, không cần LLM).</summary>
-    public enum ChatIntent { Talk = 0, Greet = 1, Praise = 2, Love = 3, Scold = 4, Question = 5, Command = 6, Introduce = 7, Bye = 8 }
+    public enum ChatIntent { Talk = 0, Greet = 1, Praise = 2, Love = 3, Scold = 4, Question = 5, Command = 6, Introduce = 7, Bye = 8,
+
+        /// <summary>Chủ kêu giống tiếng của bé ("meo meo", "gâu gâu"...): bé tò mò kêu lại.</summary>
+        Mimic = 9 }
 
     /// <summary>Lệnh đơn giản bé học được dần (nghe đủ số lần thì hiểu).</summary>
-    public enum ChatCommand { None = 0, Come = 1, Eat = 2, Sleep = 3, Play = 4, Bath = 5 }
+    public enum ChatCommand { None = 0, Come = 1, Eat = 2, Sleep = 3, Play = 4, Bath = 5, Sit = 6 }
 
     /// <summary>1 dòng trò chuyện chủ ↔ bé (lưu trên máy, tối đa ChatRules.MaxChat dòng). Bé chỉ kêu thì Text = null, Mood = tiếng kêu.</summary>
     public sealed class ChatLine
@@ -65,6 +68,9 @@ namespace PawAI.Pet
         private static readonly string[] Praises = { "ngoan", "giỏi", "gioi", "dễ thương", "de thuong", "đáng yêu", "xinh", "tuyệt", "cute", "hay quá", "đỉnh", "good" };
         private static readonly string[] Scolds = { "hư", "không được", "khong duoc", "xấu tính", "hông được", "cấm", "bad" };
         private static readonly string[] Comes = { "lại đây", "lai day", "qua đây", "qua day", "đến đây", "den day", "tới đây", "toi day", "ra đây", "ra day", "về đây" };
+        private static readonly string[] Sits = { "ngồi xuống", "ngoi xuong", "ngồi im", "ngoi im", "ngồi yên", "ngoi yen", "ngồi đi", "ngồi ngoan", "ngồi", "sit" };
+        private static readonly string[] Mimics = { "meo meo", "meo", "meow", "meo meo meo", "gâu gâu", "gâu", "gau gau", "gừ gừ", "ăng ẳng", "chít chít", "chit chit",
+                                                    "cục cục", "cuc cuc", "cục tác", "chíp chíp", "chip chip", "kíu kíu", "xì xì", "grào", "grào grào" };
         private static readonly string[] Eats = { "ăn", "đói", "doi bung", "măm" };
         private static readonly string[] Sleeps = { "ngủ", "đi ngủ", "di ngu" };
         private static readonly string[] Plays = { "chơi", "choi" };
@@ -86,6 +92,7 @@ namespace PawAI.Pet
             s.OwnerName = NameAfter(s.Text, low, fold);
             bool question = s.Text.TrimEnd().EndsWith("?", StringComparison.Ordinal) || EndsWithAny(low, Asks);
             s.Command = Any(low, fold, Comes) ? ChatCommand.Come
+                      : Any(low, fold, Sits) ? ChatCommand.Sit
                       : Any(low, null, Baths) ? ChatCommand.Bath
                       : Any(low, null, Sleeps) && !Any(low, fold, Byes) ? ChatCommand.Sleep
                       : Any(low, null, Eats) ? ChatCommand.Eat
@@ -98,6 +105,7 @@ namespace PawAI.Pet
             else if (Any(low, fold, Praises)) s.Intent = ChatIntent.Praise;
             else if (Any(low, fold, Byes)) s.Intent = ChatIntent.Bye;
             else if (s.Command != ChatCommand.None) s.Intent = ChatIntent.Command;
+            else if (Any(low, null, Mimics)) s.Intent = ChatIntent.Mimic;   // chỉ khớp đúng chữ gõ (không lẫn "con mèo" với "meo")
             else if (Any(low, fold, Greets)) s.Intent = ChatIntent.Greet;
             else if (question) s.Intent = ChatIntent.Question;
             else s.Intent = ChatIntent.Talk;
@@ -114,7 +122,8 @@ namespace PawAI.Pet
                 case ChatIntent.Love:
                 case ChatIntent.Scold:
                 case ChatIntent.Greet:
-                case ChatIntent.Bye: return "tone:" + s.Intent;
+                case ChatIntent.Bye:
+                case ChatIntent.Mimic: return "tone:" + s.Intent;
                 case ChatIntent.Introduce: return "owner";
                 default: return null;
             }
@@ -186,6 +195,7 @@ namespace PawAI.Pet
                 case ChatIntent.Love: return s.Understood ? VoiceMood.Content : VoiceMood.Talk;
                 case ChatIntent.Scold: return s.Understood ? VoiceMood.Sad : VoiceMood.Ask;
                 case ChatIntent.Question: return VoiceMood.Ask;
+                case ChatIntent.Mimic: return s.Understood ? VoiceMood.Happy : VoiceMood.Hello;   // bé kêu đáp lại
                 case ChatIntent.Command:
                     if (!s.Understood) return VoiceMood.Ask;   // chưa hiểu lệnh: nghiêng đầu "meo?"
                     switch (s.Command)
@@ -194,6 +204,7 @@ namespace PawAI.Pet
                         case ChatCommand.Eat: return VoiceMood.Ask;
                         case ChatCommand.Sleep: return VoiceMood.Sleepy;
                         case ChatCommand.Bath: return VoiceMood.Grumble;
+                        case ChatCommand.Sit: return VoiceMood.Content;
                         default: return VoiceMood.Happy;
                     }
                 default: return s.CalledPet && s.KnowsName ? VoiceMood.Hello : VoiceMood.Talk;
@@ -222,6 +233,7 @@ namespace PawAI.Pet
                 case ChatIntent.Praise: return "bạn khen bé";
                 case ChatIntent.Love: return "bạn thương bé";
                 case ChatIntent.Scold: return "bạn không vui với bé";
+                case ChatIntent.Mimic: return "bạn kêu giống tiếng của bé";
                 case ChatIntent.Command:
                     switch (s.Command)
                     {
@@ -230,6 +242,7 @@ namespace PawAI.Pet
                         case ChatCommand.Sleep: return "bạn bảo bé đi ngủ";
                         case ChatCommand.Play: return "bạn rủ bé chơi";
                         case ChatCommand.Bath: return "bạn nhắc chuyện tắm";
+                        case ChatCommand.Sit: return "bạn bảo bé ngồi xuống";
                     }
                     break;
             }
@@ -252,8 +265,56 @@ namespace PawAI.Pet
                 case "cmd:Sleep": return "Mình hiểu khi bạn bảo đi ngủ";
                 case "cmd:Play": return "Mình hiểu khi bạn rủ chơi";
                 case "cmd:Bath": return "Mình hiểu khi bạn nhắc đi tắm";
+                case "cmd:Sit": return "Mình hiểu khi bạn bảo ngồi xuống";
+                case "tone:Mimic": return "Bạn biết kêu giống tiếng của mình";
                 default: return null;
             }
+        }
+
+        /// <summary>Tiếng kêu của loài, chủ bắt chước được (gợi ý trong ô chat).</summary>
+        public static string SoundOf(Species species)
+        {
+            switch (species)
+            {
+                case Species.Dog: return "Gâu gâu";
+                case Species.Tiger:
+                case Species.Bear: return "Gừ gừ";
+                case Species.Fox: return "Ăng ẳng";
+                case Species.Rabbit: return "Chít chít";
+                case Species.Chicken: return "Cục cục";
+                case Species.Sparrow: return "Chíp chíp";
+                case Species.Eagle: return "Kíu kíu";
+                case Species.Snake: return "Xì xì";
+                case Species.Dragon: return "Grào grào";
+                default: return "Meo meo";
+            }
+        }
+
+        /// <summary>Tên để gọi bé: tên ngắn thì gọi cả tên, tên dài thì gọi chữ đầu ("Bánh Bao Béo" → "Bánh").</summary>
+        public static string CallName(string petName)
+        {
+            string n = Clean(petName);
+            if (n == null) return null;
+            if (n.Length <= 8) return n;
+            int sp = n.IndexOf(' ');
+            return sp > 0 ? n.Substring(0, sp) : n.Substring(0, 8);
+        }
+
+        /// <summary>
+        /// Gợi ý có sẵn trong ô chat (chạm là gửi như gõ, bé học y như vậy): gọi tên bé, "Lại đây", "Ngồi xuống", tiếng kêu của loài,
+        /// lời khen, rủ chơi. Bé nghe đủ lần thì hiểu từng câu.
+        /// </summary>
+        public static List<string> Suggestions(string petName, Species species)
+        {
+            var list = new List<string>();
+            string call = CallName(petName);
+            if (call != null) list.Add(call + " ơi");
+            list.Add("Lại đây");
+            list.Add("Ngồi xuống");
+            list.Add(SoundOf(species));
+            list.Add("Ngoan quá");
+            list.Add("Chơi nhé");
+            return list;
         }
 
         /// <summary>Thêm 1 dòng vào đoạn chat (giữ MaxChat dòng gần nhất).</summary>

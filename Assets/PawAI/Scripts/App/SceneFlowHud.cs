@@ -48,7 +48,8 @@ namespace PawAI.App
                 {
                     PetLine? line = brain.Chat(text);
                     if (line.HasValue) Garden?.Life?.Talk?.Voice(line.Value, 2.6f);
-                });
+                },
+                ChatRules.Suggestions(name, PetService.SpeciesOf(pets.Current)));   // gợi ý có sẵn: gọi tên bé, lại đây, ngồi xuống, tiếng kêu...
         }
 
         /// <summary>
