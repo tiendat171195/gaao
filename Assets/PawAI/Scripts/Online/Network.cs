@@ -32,14 +32,14 @@ namespace PawAI.Online
         public BotStyle Style;
         public float Skill;
 
-        /// <summary>Chỉ số chiến đấu của thú đối thủ (đã tính bệnh): dựng bên đối thủ trong BattleSimulation.</summary>
+        /// <summary>Chỉ số chiến đấu của thú đối thủ (đã tính bệnh): dựng bên đối thủ trong DuelSimulation.</summary>
         public FighterStats Stats;
 
         /// <summary>Chiêu đối thủ đã thuộc (bit 0..3 = ngang / lên / V / Z).</summary>
         public int LearnedMask;
 
         /// <summary>
-        /// true = người chơi ảo của bản giả lập: máy tự điều khiển đối thủ bằng BattleBot.
+        /// true = người chơi ảo của bản giả lập: máy tự điều khiển đối thủ bằng BotController.
         /// Trận qua máy chủ luôn là false (người chơi ảo chạy trên máy chủ, máy không biết đối thủ là ai).
         /// </summary>
         public bool IsGhost;
@@ -51,15 +51,15 @@ namespace PawAI.Online
         public string MatchId;
         public OpponentInfo Opponent;
 
-        /// <summary>Seed chung của trận: 2 máy + máy chủ chạy BattleSimulation giống hệt nhau (bước cố định có seed).</summary>
+        /// <summary>Seed chung của trận: 2 máy + máy chủ chạy DuelSimulation giống hệt nhau (bước cố định có seed).</summary>
         public ulong Seed;
 
         /// <summary>Mình là bên 0 hay bên 1 trong trận ở máy chủ (trên máy này mình luôn đứng bên trái = bên 0).</summary>
         public int LocalSide;
 
         /// <summary>
-        /// Trận qua máy chủ riêng: nhịp trận (nét vuốt đã chốt của 2 bên, kết quả, Elo mới). null = mạng giả lập,
-        /// đối thủ là người chơi ảo chạy ngay trên máy (BattleBot).
+        /// Trận qua máy chủ riêng: nhịp trận 1vs1 (lệnh đã chốt của 2 bên, kết quả, Elo mới). null = mạng giả lập,
+        /// đối thủ là người chơi ảo chạy ngay trên máy (BotController).
         /// </summary>
         public NetMatchFeed Feed;
     }
@@ -119,7 +119,7 @@ namespace PawAI.Online
     /// Mạng giả lập (C# thuần, dùng khi chưa cấu hình máy chủ): người chơi ảo (<see cref="GhostSearch"/>) sinh quanh Elo +
     /// lực chiến của mình lần lượt vào hàng chờ, ghép bằng <see cref="Matchmaker"/> thật (±100 / ±10%, 30 giây nới,
     /// 60 giây gợi ý Bot). Ghép trúng người chơi ảo thì báo MatchFound với IsGhost = true: màn đấu điều khiển đối thủ bằng
-    /// BattleBot theo tính cách của người đó, Elo tính trên máy. App gọi <see cref="Update"/> mỗi frame.
+    /// BotController theo tính cách của người đó, Elo tính trên máy. App gọi <see cref="Update"/> mỗi frame.
     /// </summary>
     public sealed class LocalNetworkManager : INetworkManager
     {

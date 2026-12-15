@@ -244,9 +244,9 @@ namespace PawAI.Tests
             for (int id = 0; id < 40; id++)
             {
                 OpponentInfo o = BotPlayers.Create(id, 1000, 300f, EvolutionStage.Adult, cfg);
-                RankedOpponent r = BotPlayers.ToRanked(o);
-                Assert.AreEqual(o.Dna.Species, r.Kit.Species, "người chơi ảo đánh theo loài trong DNA");
-                Assert.AreEqual((int)o.Form, (int)r.Kit.Element, "người chơi ảo đánh theo hệ của dạng (theo lối chơi, không theo DNA)");
+                BattleKit kit = BattleKit.For((int)o.Stage, (int)o.Form, o.DnaCode);   // như SceneFlow / máy chủ dựng trận 1vs1
+                Assert.AreEqual(o.Dna.Species, kit.Species, "người chơi ảo đánh theo loài trong DNA");
+                Assert.AreEqual((int)o.Form, (int)kit.Element, "người chơi ảo đánh theo hệ của dạng (theo lối chơi, không theo DNA)");
             }
         }
     }

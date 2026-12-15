@@ -171,6 +171,8 @@ namespace UnityEngine
         public static float Distance(Vector2 a, Vector2 b) => 0f;
         public static Vector2 Lerp(Vector2 a, Vector2 b, float t) => a;
         public Vector2 normalized => this;
+        public void Normalize() { }
+        public static float Dot(Vector2 a, Vector2 b) => 0f;
         public static implicit operator Vector2(Vector3 v) => new Vector2(v.x, v.y);
         public static implicit operator Vector3(Vector2 v) => new Vector3(v.x, v.y, 0f);
     }
@@ -232,6 +234,7 @@ namespace UnityEngine
         public static Color white => new Color(1, 1, 1);
         public static Color black => new Color(0, 0, 0);
         public static Color magenta => new Color(1, 0, 1);
+        public static Color clear => default;
         public static Color Lerp(Color a, Color b, float t) => a;
         public static Color HSVToRGB(float h, float s, float v) => default;
         public static implicit operator Color32(Color c) => default;

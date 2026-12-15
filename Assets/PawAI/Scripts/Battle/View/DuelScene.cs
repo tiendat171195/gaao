@@ -1,0 +1,558 @@
+using System;
+using System.Collections.Generic;
+using PawAI.Core;
+using PawAI.Core.Audio;
+using PawAI.Core.Unity;
+using PawAI.Garden.Scenery;
+using PawAI.Garden.View;
+using PawAI.Pet;
+using UnityEngine;
+
+namespace PawAI.Battle.View
+{
+    /// <summary>Dữ liệu App điền cho 1 trận 1vs1: trận (đã dựng, có bên điều khiển đối thủ), đối thủ trông thế nào, dòng kết quả.</summary>
+    public sealed class DuelOptions
+    {
+        /// <summary>Trận: chạy trên máy (đối thủ = BotController) hoặc qua máy chủ (đối thủ = RemoteController theo lệnh máy chủ).</summary>
+        public DuelSession Session;
+
+        /// <summary>Lệnh của mình (gesture đổ vào đây).</summary>
+        public LocalController Local;
+
+        /// <summary>Tên bé đối thủ, biệt danh người chơi, dòng phụ (vd "Silver · Elo 1180").</summary>
+        public string FoeName;
+        public string FoePlayer;
+        public string FoeTitle;
+
+        public PetDna FoeDna;
+        public GrowthLook FoeLook;
+        public AccessoryKind FoeAccessory;
+
+        /// <summary>Hết trận: App ghi Elo / Coin và trả các dòng thêm cho thẻ kết quả.</summary>
+        public Func<DuelSession, List<string>> Lines;
+    }
+
+    /// <summary>
+    /// Màn đấu 1vs1 (màn DỌC): cùng bộ đòn Săn quái (đứng yên tự cào, Vồ, chiêu hệ, khiên hệ, Tuyệt chiêu), khác camera + cách điều khiển.
+    ///  * Camera nghiêng ~45°: nhìn chéo từ sau-trái bé mình, bé mình ở góc trái dưới, đối thủ ở góc phải trên; xoay chậm theo trục
+    ///    bé → đối thủ, kéo xa / gần theo khoảng cách 2 bé, rung khi trúng đòn mạnh.
+    ///  * Không nút chiêu: giữ + kéo = chạy, thả = tự cào, chạm = Vồ, vuốt tới = chiêu hệ, vuốt lùi = khiên, vẽ vòng = Tuyệt chiêu
+    ///    (<see cref="DuelGestures"/>, C# thuần). Vệt sáng màu hệ theo ngón tay, gesture nhận đúng thì bung biểu tượng chiêu.
+    /// Luật ở <see cref="DuelSession"/> / <see cref="DuelSimulation"/>; đây chỉ đọc chạm, chạy hoạt cảnh + tiếng theo sự kiện.
+    /// </summary>
+    public sealed class DuelScene : MonoBehaviour
+    {
+        private static readonly Vector3 ArenaPos = new Vector3(300f, 0f, 0f);   // xa vườn, camera không thấy vườn
+
+        // camera: nghiêng xuống CamPitch, lệch CamTurn so với trục bé → đối thủ (đối thủ lệch phải-trên khung hình)
+        private const float CamFov = 46f, CamPitch = 40f, CamTurn = 38f;
+
+        private DuelOptions _opt;
+        private DuelSession _session;
+        private LocalController _local;
+        private PetService _pets;
+        private EventBus _bus;
+        private ILog _log;
+        private Action _onExit;
+        private Camera _cam;
+        private Vector3 _camPos;
+        private Quaternion _camRot;
+        private float _camFov;
+        private Vector2 _axis = new Vector2(0.70710678f, 0.70710678f);
+        private Vector3 _focus;
+        private float _dist = 11f;
+        private ArenaScene _scenic;
+        private bool _fogSaved, _fog0;
+        private FogMode _fogMode0;
+        private float _fogStart0, _fogEnd0;
+        private Color _fogColor0, _camBg0;
+        private float _shake, _slow, _freeze, _endT = -1f, _waitHintT;
+        private bool _resultShown, _paid, _firstMove;
+        private DuelHud _hud;
+        private readonly HunterView[] _views = new HunterView[2];
+        private GlowFx _glow;
+        private DuelFx _fx;
+        private IPointerInput _input;
+        private DuelGestures _gestures;
+        private readonly List<Vector2> _trail = new List<Vector2>();
+        private Color _trailColor;
+        private bool _touching;
+        private readonly List<DuelEvent> _events = new List<DuelEvent>();
+
+        public static DuelScene Enter(ServiceLocator s, DuelOptions options, Action onExit)
+        {
+            if (options?.Session == null || options.Local == null) throw new ArgumentNullException(nameof(options));
+            var scene = new GameObject("PawAI_Duel").AddComponent<DuelScene>();
+            scene.Build(s, options, onExit);
+            return scene;
+        }
+
+        private int Me => _session.MySide;
+        private int Foe => _session.FoeSide;
+        private DuelSimulation Sim => _session.Sim;
+
+        private void Build(ServiceLocator s, DuelOptions o, Action onExit)
+        {
+            if (Application.isMobilePlatform) Screen.orientation = ScreenOrientation.Portrait;
+            _opt = o;
+            _session = o.Session;
+            _local = o.Local;
+            _pets = s.Get<PetService>();
+            _bus = s.TryGet(out EventBus bus) ? bus : null;
+            _log = s.Get<ILog>();
+            _onExit = onExit;
+            transform.position = ArenaPos;
+            _scenic = ArenaBuilder.BuildClearing(transform, Sim.Config.ArenaRegion, Sim.Config.ArenaRadius);
+            _views[Me] = HunterView.Create(transform, _pets, s.Get<EvolutionService>());
+            _views[Foe] = HunterView.Create(transform, o.FoeDna, o.FoeLook, o.FoeAccessory);
+            for (int i = 0; i < 2; i++) _views[i].Snap(Sim.Fighters[i].Body);
+            _glow = GlowFx.Create(transform);
+            _fx = DuelFx.Create(transform, _glow, _session, _views[0], _views[1]);
+            _fx.Shake = Shake;
+            _cam = Camera.main;
+            if (_cam != null)
+            {
+                _camPos = _cam.transform.position;
+                _camRot = _cam.transform.rotation;
+                _camFov = _cam.fieldOfView;
+                _cam.fieldOfView = CamFov;
+                ApplyFog();
+            }
+            DuelFighter me = Sim.Fighters[Me], foe = Sim.Fighters[Foe];
+            _axis = new Vector2(foe.X - me.X, foe.Y - me.Y).normalized;
+            _focus = Mid();
+            _trailColor = TrailColor(me.Kit.Element);
+            string foeSub = (o.FoePlayer ?? "") + (string.IsNullOrEmpty(o.FoeTitle) ? "" : " · " + o.FoeTitle);
+            _hud = DuelHud.Create(transform, _pets.Current.Name, o.FoeName ?? "Đối thủ", foeSub, OnQuit);
+            _hud.SetElements(me.Kit.Element, foe.Kit.Element);
+            _hud.ShowVs(_pets.Current.Name, me.Kit.Element, KitLine(me.Kit), o.FoeName ?? "Đối thủ", foe.Kit.Element,
+                        (o.FoePlayer ?? "") + " · " + KitLine(foe.Kit));
+            // lần đầu: thẻ cách chơi (trận qua máy chủ không chờ được: chỉ hiện gợi ý)
+            if (s.TryGet(out SettingsService settings) && !settings.HasSeenHowTo("duel"))
+            {
+                settings.MarkHowToSeen("duel");
+                if (_session.Networked) _hud.Hint("Kéo = chạy · thả = tự cào · chạm = Vồ · vuốt tới = chiêu · vuốt lùi = khiên · vẽ vòng = Tuyệt chiêu", 6f);
+                else _hud.ShowHowTo("Đấu 1vs1", DuelHud.Rows());
+            }
+            else _hud.Hint("Chạm = Vồ · vuốt tới = chiêu hệ · vuốt lùi = khiên · vẽ vòng = Tuyệt chiêu", 3.5f);
+            _input = new LegacyPointerInput();
+            _gestures = new DuelGestures();
+            UpdateHud();
+            Sfx.Music(MusicId.Battle, 0.36f);
+            Sfx.Play(SoundId.Fight, 0.55f);
+            _log.Info("[PawAI] Vào trận 1vs1" + (_session.Networked ? " (máy chủ)" : "") + ": " + HuntSkills.Describe(me.Kit) + " vs " + HuntSkills.Describe(foe.Kit));
+        }
+
+        private static string KitLine(BattleKit k) =>
+            (k.HasSpecies ? k.SpeciesDef.Name + " · " : "") + ElementSkills.ElementName(k.Element) + " · " + ElementSkills.StageName(k.Stage);
+
+        private static Color TrailColor(BattleElement e)
+        {
+            switch (e)
+            {
+                case BattleElement.Fire: return new Color(1f, 0.55f, 0.2f, 1f);
+                case BattleElement.Water: return new Color(0.35f, 0.75f, 1f, 1f);
+                case BattleElement.Light: return new Color(1f, 0.92f, 0.45f, 1f);
+                case BattleElement.Steel: return new Color(0.78f, 0.86f, 1f, 1f);
+                case BattleElement.Shadow: return new Color(0.75f, 0.45f, 1f, 1f);
+                default: return new Color(1f, 1f, 1f, 0.9f);
+            }
+        }
+
+        private void OnQuit()
+        {
+            if (_session.Finished) return;
+            _session.Quit();
+        }
+
+        // ------------------------------------------------------------------ mỗi frame
+
+        private void Update()
+        {
+            if (_session == null) return;
+            if (_hud.HowToOpen && !_session.Networked) return;   // đang đọc thẻ cách chơi (trận trên máy): chờ
+            float dt = Time.deltaTime;
+            float view = dt;
+            if (_freeze > 0f)
+            {
+                _freeze -= dt;
+                view *= 0.2f;
+            }
+            else if (_slow > 0f)
+            {
+                _slow -= dt;
+                view *= 0.5f;
+            }
+            ReadInput();
+            _events.Clear();
+            // trận qua máy chủ chạy theo đồng hồ thật (khựng hình chỉ là hoạt cảnh); trận trên máy chậm lại cùng hoạt cảnh
+            _session.Advance(_session.Networked ? dt : view, _events);
+            foreach (DuelEvent e in _events)
+            {
+                OnEvent(e);
+                _fx.OnEvent(e);
+            }
+            for (int i = 0; i < 2; i++)
+            {
+                DuelFighter f = Sim.Fighters[i];
+                _views[i].Tick(f.Body, view);
+                if (i == Foe) _views[i].SetHidden(f.Body.Invisible);   // đối thủ ẩn mình: mình mất dấu
+            }
+            _glow.TimeScale = 1f;
+            UpdateHud();
+            if (_session.Networked && _session.Feed != null && !_session.Feed.Started && !_session.Finished && (_waitHintT -= dt) <= 0f)
+            {
+                _waitHintT = 1f;
+                _hud.Hint("Chờ đối thủ vào trận...", 1.2f);
+            }
+            if (_session.Finished && _endT < 0f)
+            {
+                _endT = 1.4f;
+                Pay();
+            }
+            if (_endT > 0f && !_resultShown && (_endT -= Time.deltaTime) <= 0f) ShowResult();
+        }
+
+        /// <summary>Ngón tay → gesture → lệnh: kéo = hướng chạy, nhấc tay = thao tác (nếu có). Vệt sáng + vòng tiến độ + cần điều khiển.</summary>
+        private void ReadInput()
+        {
+            PointerSample p = _input.Read();
+            float h = Mathf.Max(1f, Screen.height);
+            float now = Time.unscaledTime;
+            Vector3 fwd = CamGroundForward();
+            _gestures.SetView(fwd.x, fwd.z);
+            if (_session.Finished || _hud.ResultShown || (_hud.HowToOpen && !_session.Networked))
+            {
+                if (_touching) _gestures.Cancel();
+                _touching = false;
+            }
+            else
+                switch (p.Phase)
+                {
+                    case PointerPhase.Began:
+                        _touching = !_hud.IsOverUi(p.Position);
+                        if (_touching)
+                        {
+                            _gestures.Begin(p.Position.x / h, p.Position.y / h, now);
+                            _trail.Clear();
+                            _trail.Add(p.Position);
+                        }
+                        break;
+                    case PointerPhase.Moved:
+                        if (_touching)
+                        {
+                            _gestures.Move(p.Position.x / h, p.Position.y / h, now);
+                            AddTrail(p.Position);
+                        }
+                        break;
+                    case PointerPhase.Ended:
+                        if (_touching)
+                        {
+                            DuelFighter me = Sim.Fighters[Me], foe = Sim.Fighters[Foe];
+                            DuelGesture g = _gestures.End(p.Position.x / h, p.Position.y / h, now, foe.X - me.X, foe.Y - me.Y);
+                            OnGesture(g, p.Position);
+                        }
+                        _touching = false;
+                        break;
+                }
+            _local.SetMove(_gestures.MoveX, _gestures.MoveY);
+            if (_gestures.MoveX != 0f || _gestures.MoveY != 0f) _firstMove = true;
+            bool stick = _touching && !_gestures.Drawing && (_gestures.MoveX != 0f || _gestures.MoveY != 0f);
+            _hud.SetStick(stick, new Vector2(_gestures.StartX, _gestures.StartY) * h, new Vector2(_gestures.X, _gestures.Y) * h);
+            if (!_touching && _trail.Count > 0) _trail.RemoveRange(0, Mathf.Min(_trail.Count, 3));   // nhấc tay: vệt co về đầu
+            _hud.SetTrail(_trail, _touching && _gestures.Drawing && !Sim.RageFull(Me) ? new Color(0.75f, 0.75f, 0.8f, 0.8f) : _trailColor);
+            _hud.SetCircle(new Vector2(_gestures.X, _gestures.Y) * h, _touching && _gestures.Drawing ? _gestures.Circle01 : 0f, Sim.RageFull(Me));
+        }
+
+        private void AddTrail(Vector2 at)
+        {
+            if (_trail.Count > 0 && (at - _trail[_trail.Count - 1]).sqrMagnitude < 36f) return;
+            _trail.Add(at);
+            if (_trail.Count > 40) _trail.RemoveAt(0);
+        }
+
+        /// <summary>Gesture → thao tác: đưa vào hàng chờ (đệm 0,25 s) + báo ngay trên màn (tên chiêu / chưa mở / đang hồi / chưa đủ Nộ).</summary>
+        private void OnGesture(DuelGesture g, Vector2 at)
+        {
+            DuelAction act = DuelGestures.ActionOf(g);
+            if (act == DuelAction.None) return;
+            DuelFighter me = Sim.Fighters[Me];
+            int slot = act == DuelAction.Pounce ? 0 : act == DuelAction.Skill ? 1 : act == DuelAction.Defend ? 2 : 3;
+            string name;
+            bool ok;
+            switch (act)
+            {
+                case DuelAction.Skill:
+                    name = me.SkillDef == null ? "Mở khi lên Child" : !Sim.SkillReady(Me) ? "Đang hồi chiêu" : me.SkillDef.Name;
+                    ok = me.SkillDef != null && Sim.SkillReady(Me);
+                    break;
+                case DuelAction.Defend:
+                    name = me.DefenseDef == null ? "Mở khi lên Teen" : !Sim.DefendReady(Me) ? "Khiên đang hồi" : me.DefenseDef.Name;
+                    ok = me.DefenseDef != null && Sim.DefendReady(Me);
+                    break;
+                case DuelAction.Ultimate:
+                    name = me.UltimateDef == null ? "Mở khi lên Adult" : !Sim.RageFull(Me) ? "Chưa đủ Nộ" : me.UltimateDef.Name;
+                    ok = me.UltimateDef != null && Sim.UltimateReady(Me);
+                    break;
+                default:
+                    name = Sim.PounceCooldown01(Me) > 0f ? "Đang lấy sức" : Sim.Gap > Sim.Config.Hunt.PounceRange + me.PounceDef.ExtraRange ? "Lại gần hơn" : me.PounceDef.Name;
+                    ok = Sim.PounceReady(Me);
+                    break;
+            }
+            _local.Press(act, Sim.Time);   // chưa ra được ngay thì đệm 0,25 s (vừa hồi xong là ra)
+            _hud.PopGesture(at, slot, name, ok);
+            if (!ok) Sfx.Play(SoundId.Wrong, 0.25f, 1.3f);
+        }
+
+        // ------------------------------------------------------------------ sự kiện -> tiếng + HUD (hình ở DuelFx)
+
+        private void OnEvent(DuelEvent e)
+        {
+            bool mine = e.Side == Me;
+            HunterView v = _views[e.Side == 1 ? 1 : 0];
+            DuelFighter f = Sim.Fighters[e.Side == 1 ? 1 : 0];
+            switch (e.Kind)
+            {
+                case HuntEventKind.Hit:
+                {
+                    int victim = e.Target == 1 ? 1 : 0;
+                    Vector3 at = _views[victim].Center;
+                    var look = (HuntLook)e.Value;
+                    bool light = look == HuntLook.Bite || look == HuntLook.Swipe || look == HuntLook.Peck;
+                    Sfx.PlayVaried(e.Crit ? SoundId.HitCrit : light ? SoundId.HitLight : SoundId.HitHeavy, 0.5f, 0.08f);
+                    Color num = victim == Me ? new Color(1f, 0.45f, 0.4f) : e.Crit ? new Color(1f, 0.85f, 0.3f) : Color.white;
+                    FxBurst.Popup(transform, at + Vector3.up * 0.4f, Mathf.Max(1, Mathf.RoundToInt(e.Amount)).ToString(), num, e.Crit ? 0.25f : 0.17f);
+                    if ((e.Tag & HuntHitTag.Counter) != 0) FxBurst.Popup(transform, at + Vector3.up * 0.85f, "PHẢN ĐÒN!", new Color(0.65f, 0.95f, 1f), 0.22f);
+                    else if ((e.Tag & HuntHitTag.Open) != 0) FxBurst.Popup(transform, at + Vector3.up * 0.85f, "Trúng chỗ hở!", new Color(1f, 0.85f, 0.35f), 0.2f);
+                    else if ((e.Tag & HuntHitTag.Weak) != 0 && !light) FxBurst.Popup(transform, at + Vector3.up * 0.85f, "Khắc hệ!", new Color(1f, 0.7f, 0.35f), 0.18f);
+                    if (e.Crit) Shake(0.04f);
+                    if ((e.Tag & (HuntHitTag.Open | HuntHitTag.Counter)) != 0) _freeze = Mathf.Max(_freeze, 0.06f);
+                    break;
+                }
+                case HuntEventKind.PetHurt:
+                    v.OnHurt();
+                    if (mine) Shake(e.Value == 1 ? 0.07f : 0.03f);
+                    if (mine && !_firstMove && e.Value == 1) _hud.Hint("Thấy vùng đỏ dưới chân thì giữ + kéo để chạy ra!", 2.5f);
+                    break;
+                case HuntEventKind.Bite:
+                    v.OnBite((HuntLook)e.Value);
+                    break;
+                case HuntEventKind.Lunge:
+                    Sfx.PlayVaried(SoundId.Pounce, 0.25f, 0.1f);
+                    break;
+                case HuntEventKind.Pounce:
+                    v.OnPounce();
+                    Sfx.PlayVaried(SoundId.Pounce, 0.55f, 0.08f);
+                    break;
+                case HuntEventKind.Shot:
+                    v.OnCast(false);
+                    break;
+                case HuntEventKind.Skill:
+                    v.OnCast(true);
+                    if (f.SkillDef != null) FxBurst.Popup(transform, v.Center + Vector3.up * 0.8f, f.SkillDef.Name + "!", mine ? new Color(0.75f, 0.9f, 1f) : new Color(1f, 0.7f, 0.6f), 0.2f);
+                    DuelFx.PlayCast((HuntLook)e.Value);
+                    break;
+                case HuntEventKind.Ultimate:
+                    v.OnUltimate();
+                    _hud.Big(f.UltimateDef != null ? f.UltimateDef.Name.ToUpperInvariant() + "!" : "TUYỆT CHIÊU!", 1.2f);
+                    Sfx.Play(SoundId.UltCharge, 0.55f);
+                    DuelFx.PlayCast((HuntLook)e.Value);
+                    _slow = 0.35f;
+                    Shake(0.08f);
+                    break;
+                case HuntEventKind.Defend:
+                    if (f.DefenseDef != null) FxBurst.Popup(transform, v.Center + Vector3.up * 0.8f, f.DefenseDef.Name + "!", new Color(0.7f, 0.95f, 1f), 0.2f);
+                    Sfx.Play(SoundId.Guard, 0.5f);
+                    break;
+                case HuntEventKind.Shielded:
+                    Sfx.PlayVaried(SoundId.Block, 0.45f, 0.08f);
+                    break;
+                case HuntEventKind.Dodged:
+                    Sfx.PlayVaried(SoundId.Swish, 0.35f, 0.1f);
+                    FxBurst.Popup(transform, v.Center + Vector3.up * 0.5f, "NÉ!", new Color(0.6f, 0.95f, 1f), 0.18f);
+                    break;
+                case HuntEventKind.CounterReady:
+                    if (!mine) break;
+                    _slow = Mathf.Max(_slow, 0.25f);
+                    FxBurst.Popup(transform, v.Center + Vector3.up * 0.9f, "Né đẹp! Phản đòn!", new Color(0.65f, 0.95f, 1f), 0.2f);
+                    Sfx.Play(SoundId.Chime, 0.35f, 1.4f);
+                    break;
+                case HuntEventKind.Combo:
+                    if (mine && e.Value > 0 && e.Value % 5 == 0) _hud.Big("Chuỗi " + e.Value + "!", 0.8f);
+                    break;
+                case HuntEventKind.Healed:
+                    FxBurst.Popup(transform, v.Center + Vector3.up * 0.6f, "+" + Mathf.Max(1, Mathf.RoundToInt(e.Amount)), new Color(0.45f, 1f, 0.55f), 0.18f);
+                    break;
+                case HuntEventKind.Stunned:
+                    FxBurst.Popup(transform, v.Center + Vector3.up * 0.7f, "Choáng!", new Color(1f, 0.9f, 0.4f), 0.17f);
+                    break;
+                case HuntEventKind.RageFull:
+                    if (!mine) break;
+                    if (f.UltimateDef != null) _hud.Hint("Đầy Nộ! Vẽ 1 vòng tròn để tung " + f.UltimateDef.Name, 2.2f);
+                    Sfx.Play(SoundId.RageFull, 0.4f);
+                    break;
+                case HuntEventKind.Locked:
+                    if (!mine) break;
+                    _hud.Hint(e.Value == 0 ? "Chiêu hệ mở khi bé lên Child — chăm bé lớn nhé!"
+                            : e.Value == 1 ? "Khiên hệ mở khi bé lên Teen — chăm bé lớn nhé!"
+                            : "Tuyệt chiêu mở khi bé lên Adult — chăm bé lớn nhé!", 2f);
+                    break;
+                case HuntEventKind.Kill:
+                    Sfx.Play(SoundId.Boom, 0.5f, 0.8f);
+                    _views[e.Target == 1 ? 1 : 0].OnDead();
+                    _slow = 0.6f;
+                    break;
+                case HuntEventKind.Won:
+                case HuntEventKind.Lost:
+                    break;
+            }
+        }
+
+        private void UpdateHud()
+        {
+            DuelFighter me = Sim.Fighters[Me], foe = Sim.Fighters[Foe];
+            _hud.SetHp(me.Hp01, foe.Hp01);
+            _hud.SetRage(Sim.Rage01(Me), Sim.Rage01(Foe), Sim.RageFull(Me) && me.UltimateDef != null && !_session.Finished);
+            _hud.SetTime(Sim.TimeLeft);
+            Hunter h = me.Body;
+            _hud.SetChip(0, me.PounceDef.Name, false, "", h.Action == HunterAction.Pounce ? 1f : Sim.PounceCooldown01(Me), Sim.PounceReady(Me));
+            _hud.SetChip(1, me.SkillDef != null ? me.SkillDef.Name : "Chiêu hệ", me.SkillDef == null, "mở khi lên Child", Sim.SkillCooldown01(Me), Sim.SkillReady(Me));
+            _hud.SetChip(2, me.DefenseDef != null ? me.DefenseDef.Name : "Khiên hệ", me.DefenseDef == null, "mở khi lên Teen",
+                         h.BuffLeft > 0f ? 1f : Sim.DefendCooldown01(Me), Sim.DefendReady(Me));
+            _hud.SetChip(3, me.UltimateDef != null ? me.UltimateDef.Name : "Tuyệt chiêu", me.UltimateDef == null, "mở khi lên Adult",
+                         me.UltimateDef != null && !Sim.RageFull(Me) ? 1f - Sim.Rage01(Me) : 0f, Sim.UltimateReady(Me));
+        }
+
+        private void Shake(float amount) => _shake = Mathf.Max(_shake, amount);
+
+        // ------------------------------------------------------------------ camera 45°
+
+        private Vector3 Mid()
+        {
+            DuelFighter me = Sim.Fighters[Me], foe = Sim.Fighters[Foe];
+            return new Vector3((me.X + foe.X) * 0.5f, 0f, (me.Y + foe.Y) * 0.5f);
+        }
+
+        /// <summary>Hướng nhìn của camera trên mặt đất = trục bé → đối thủ xoay trái CamTurn độ (đối thủ lệch sang phải khung).</summary>
+        private Vector3 CamGroundForward()
+        {
+            float a = CamTurn * Mathf.Deg2Rad, c = Mathf.Cos(a), s = Mathf.Sin(a);
+            return new Vector3(_axis.x * c - _axis.y * s, 0f, _axis.x * s + _axis.y * c);
+        }
+
+        private void LateUpdate()
+        {
+            if (_cam == null || _session == null) return;
+            float dt = Time.deltaTime;
+            DuelFighter me = Sim.Fighters[Me], foe = Sim.Fighters[Foe];
+            Vector2 want = new Vector2(foe.X - me.X, foe.Y - me.Y);
+            if (want.magnitude > 1.2f)   // 2 bé sát nhau / đè lên nhau thì giữ hướng cũ (không lật camera)
+            {
+                want.Normalize();
+                if (Vector2.Dot(want, _axis) < -0.2f) want = (want + new Vector2(-_axis.y, _axis.x) * 0.5f).normalized;   // vòng ra sau nhau: xoay dần, không giật
+                _axis = Vector2.Lerp(_axis, want, 1f - Mathf.Exp(-dt * 1.6f)).normalized;
+            }
+            _focus = Vector3.Lerp(_focus, Mid(), 1f - Mathf.Exp(-dt * 4f));
+            float gap = new Vector2(foe.X - me.X, foe.Y - me.Y).magnitude;
+            float aspect = Mathf.Max(0.3f, _cam.aspect);
+            float wantDist = Mathf.Clamp(8.5f + gap * 1.15f, 9f, 16f) * (1f + Mathf.Clamp(0.56f / aspect - 1f, 0f, 0.5f));
+            _dist = Mathf.Lerp(_dist, wantDist, 1f - Mathf.Exp(-dt * 2f));
+            _shake = Mathf.Max(0f, _shake - dt * 1.8f);
+            Vector3 jitter = _shake > 0f ? new Vector3(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.Range(-1f, 1f)) * _shake * 0.3f : Vector3.zero;
+            Vector3 fwd = CamGroundForward();
+            float pitch = CamPitch * Mathf.Deg2Rad;
+            Vector3 focus = ArenaPos + _focus + Vector3.up * 0.4f;
+            Vector3 eye = focus - fwd * (Mathf.Cos(pitch) * _dist) + Vector3.up * (Mathf.Sin(pitch) * _dist) + jitter;
+            _cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(focus - eye));
+        }
+
+        // ------------------------------------------------------------------ sương theo vùng (như Săn quái)
+
+        private void ApplyFog()
+        {
+            _fogSaved = true;
+            _fog0 = RenderSettings.fog;
+            _fogMode0 = RenderSettings.fogMode;
+            _fogStart0 = RenderSettings.fogStartDistance;
+            _fogEnd0 = RenderSettings.fogEndDistance;
+            _fogColor0 = RenderSettings.fogColor;
+            _camBg0 = _cam.backgroundColor;
+            if (_scenic == null) return;
+            System.Numerics.Vector4 t = _scenic.FogTint;
+            Color fog = Color.Lerp(_fogColor0, new Color(t.X, t.Y, t.Z), _scenic.FogMix);
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogStartDistance = _scenic.FogStart;
+            RenderSettings.fogEndDistance = _scenic.FogEnd;
+            RenderSettings.fogColor = fog;
+            _cam.backgroundColor = fog;
+        }
+
+        private void RestoreFog()
+        {
+            if (!_fogSaved) return;
+            _fogSaved = false;
+            RenderSettings.fog = _fog0;
+            RenderSettings.fogMode = _fogMode0;
+            RenderSettings.fogStartDistance = _fogStart0;
+            RenderSettings.fogEndDistance = _fogEnd0;
+            RenderSettings.fogColor = _fogColor0;
+            if (_cam != null) _cam.backgroundColor = _camBg0;
+        }
+
+        private void OnDestroy() => RestoreFog();
+
+        // ------------------------------------------------------------------ hết trận
+
+        /// <summary>Đấu tốn sức như trận PvP cũ (trừ 1 lần lúc hết trận) + báo nhiệm vụ ngày.</summary>
+        private void Pay()
+        {
+            if (_paid) return;
+            _paid = true;
+            bool won = _session.Won;
+            if (won) _views[Me].OnWin();
+            _hud.Big(won ? "THẮNG!" : _session.MyOutcome == BattleOutcome.Draw ? "HÒA" : "THUA", 1.6f);
+            Sfx.Music(MusicId.None);
+            Sfx.Play(won ? SoundId.Win : SoundId.Lose, 0.7f);
+            if (_pets.HasPet)
+            {
+                var c = new BattleSessionConfig();
+                _pets.Spend(NeedType.Energy, c.FightEnergyCost);
+                _pets.Spend(NeedType.Satiety, c.FightSatietyCost);
+            }
+            _bus?.Publish(new BattleEnded((int)BattleMode.Ranked, won));
+            _log.Info("[PawAI] Hết trận 1vs1: " + _session.MyOutcome + " (" + _session.Reason + ")" + (_session.HpFixes > 0 ? " · sửa máu " + _session.HpFixes : ""));
+        }
+
+        private void ShowResult()
+        {
+            if (_resultShown) return;
+            _resultShown = true;
+            var lines = new List<string>();
+            if (_session.Reason == "left") lines.Add(_session.Won ? "Đối thủ đã rời trận" : "Bỏ cuộc");
+            else if (_session.Reason == "time") lines.Add("Hết giờ: so máu còn lại");
+            if (_opt.Lines != null) lines.AddRange(_opt.Lines(_session));
+            DuelFighter me = Sim.Fighters[Me];
+            lines.Add("Gây " + Mathf.RoundToInt(me.Dealt) + " sát thương · trúng " + me.Hits + " đòn · né " + me.Dodges + " lần");
+            string title = _session.Won ? "Thắng!" : _session.MyOutcome == BattleOutcome.Draw ? "Hòa" : "Thua";
+            _hud.ShowResult(title, string.Join("\n", lines), new List<KeyValuePair<string, Action>> { new KeyValuePair<string, Action>("Về vườn", Exit) });
+        }
+
+        private void Exit()
+        {
+            if (!_session.Finished) _session.Quit();
+            if (_cam != null)
+            {
+                _cam.transform.SetPositionAndRotation(_camPos, _camRot);
+                _cam.fieldOfView = _camFov;
+            }
+            RestoreFog();
+            if (Application.isMobilePlatform) Screen.orientation = ScreenOrientation.Portrait;
+            _pets.Save();
+            Action done = _onExit;
+            _onExit = null;
+            Destroy(gameObject);
+            done?.Invoke();
+        }
+    }
+}

@@ -261,11 +261,6 @@ namespace PawAI.Tests
             training.AutoOn = true;
             Assert.IsFalse(training.AutoAllowed);
             Assert.IsFalse(training.AutoOn, "Huấn luyện: bạn phải tự vuốt để học chiêu");
-            var ghost = new RankedOpponent { Name = "Ma", Stats = new FighterStats(100, 10, 10, 10, 0.05f), Bot = BotConfig.Persona(0.5f, BotStyle.Balanced) };
-            var ranked = new BattleSession(_f.Pets, _f.Evo, ghost, 7);
-            ranked.AttachBrain(memory, null, null, "Ma", 0, "d");
-            ranked.AutoOn = true;
-            Assert.IsFalse(ranked.AutoOn, "PvP: không cho bé tự đánh");
             BattleSession fight = NewFight(3);
             fight.AttachBrain(memory, null, null, "Hình nộm", 0, "d");
             fight.AutoOn = true;

@@ -407,18 +407,18 @@ namespace PawAI.Tests
                 net.Update();
             }
             Assert.IsNotNull(match);
-            var session = new BattleSession(_pets, evo, BotPlayers.ToRanked(match.Opponent), match.Seed);
-            for (int i = 0; i < 3000 && !session.IsOver; i++)   // mình vuốt liên tục, người chơi ảo tự đánh
+            DuelSession session = Ghost(evo, match.Opponent, match.Seed, out LocalController me);
+            for (int i = 0; i < 3000 && !session.Finished; i++)   // mình chạm / vuốt liên tục, người chơi ảo tự đánh
             {
-                session.PlayerSwipe(new SwipeResult { Kind = i % 2 == 0 ? SwipeKind.Horizontal : SwipeKind.Up, Quality = 1f });
+                me.Press(i % 2 == 0 ? DuelAction.Pounce : DuelAction.Skill, session.Sim.Time);
                 session.Advance(0.1f);
             }
-            Assert.IsTrue(session.IsOver, "trận kết thúc (hạ gục hoặc hết 90 giây)");
+            Assert.IsTrue(session.Finished, "trận kết thúc (hạ gục hoặc hết 90 giây)");
             int elo = _rank.Elo, coins = _eco.Coins;
-            RankResult r = _rank.ApplyMatch(match.Opponent.Elo, session.Result.Outcome);
+            RankResult r = _rank.ApplyMatch(match.Opponent.Elo, session.MyOutcome);
             net.LeaveMatch();
             Assert.AreNotEqual(elo, _rank.Elo, "thắng hay thua đều đổi Elo (đối thủ gần Elo mình)");
-            Assert.AreEqual(session.Result.PlayerWon ? coins + 30 : coins, _eco.Coins);
+            Assert.AreEqual(session.Won ? coins + 30 : coins, _eco.Coins);
             Assert.AreEqual(r.EloAfter, _rank.Elo);
             Assert.AreEqual(NetworkState.Online, net.State, "đấu xong tìm trận tiếp được");
         }
@@ -429,21 +429,29 @@ namespace PawAI.Tests
             var health = new HealthService(_pets, _time, _cfg);
             var evo = new EvolutionService(_pets, health, _time, _bus, _cfg);
             OpponentInfo o = BotPlayers.Create(11, 1000, evo.Power, _pets.Current.Growth.Stage, _cfg);
-            RankedOpponent opp = BotPlayers.ToRanked(o);
-            var s = new BattleSession(_pets, evo, opp, 99);
-            Assert.AreEqual(BattleMode.Ranked, s.Mode);
-            Assert.AreEqual(o.Stats.Atk * SpeciesCatalog.Of(o.Dna).Stats.Atk, s.Sim.Fighters[1].Stats.Atk, 1e-4f, "đối thủ dùng chỉ số của thú họ (× hệ số loài, Phase 19)");
-            Assert.AreEqual(o.Dna.Species, s.Sim.KitOf(1).Species, "bộ chiêu đối thủ theo loài trong DNA");
-            Assert.AreEqual(1f, s.TimeScale, "PvP chạy tốc độ thường");
-            var events = new List<BattleEvent>();
-            for (int i = 0; i < 300 && !s.IsOver; i++) s.Advance(0.1f, events);
-            Assert.IsTrue(events.Exists(e => e.Side == 1 && e.Kind == BattleEventKind.AttackStarted), "người chơi ảo tự ra đòn");
+            DuelSession s = Ghost(evo, o, 99, out _);
+            Assert.AreEqual(FeedSides.Hunter(o.Stats).Atk, s.Sim.Fighters[1].Body.Atk, 1e-4f, "đối thủ dùng chỉ số của thú họ");
+            Assert.AreEqual(o.Dna.Species, s.Sim.Fighters[1].Kit.Species, "bộ chiêu đối thủ theo loài trong DNA");
+            var events = new List<DuelEvent>();
+            for (int i = 0; i < 80 && !s.Finished; i++) s.Advance(0.1f, events);
+            Assert.IsFalse(s.Finished, "8 giây đầu trận chưa phân thắng thua");
+            Assert.IsTrue(events.Exists(e => e.Side == 1 && (e.Kind == HuntEventKind.Hit || e.Kind == HuntEventKind.Skill || e.Kind == HuntEventKind.Pounce)),
+                          "người chơi ảo tự ra đòn");
             int coins = _eco.Coins;
             s.Quit();
-            Assert.IsTrue(s.IsOver);
-            Assert.AreEqual(BattleOutcome.Win1, s.Result.Outcome, "bỏ cuộc = thua");
-            Assert.AreEqual(0, s.Result.Coins, "PvP không có Coin thắng Bot (Coin PvP do RankService)");
-            Assert.AreEqual(coins, _eco.Coins);
+            Assert.IsTrue(s.Finished);
+            Assert.AreEqual(BattleOutcome.Win1, s.Outcome, "bỏ cuộc = thua");
+            Assert.IsFalse(s.Won);
+            Assert.AreEqual(coins, _eco.Coins, "trận 1vs1 tự nó không cộng Coin (Coin PvP do RankService)");
+        }
+
+        /// <summary>Trận 1vs1 trên máy với người chơi ảo, dựng như SceneFlow.EnterRanked (mạng giả lập).</summary>
+        private static DuelSession Ghost(EvolutionService evo, OpponentInfo o, ulong seed, out LocalController me)
+        {
+            var sim = new DuelSimulation(HunterStats.From(evo.Stats), FeedSides.Hunter(o.Stats), BattleSession.KitOf(evo),
+                                         BattleKit.For((int)o.Stage, (int)o.Form, o.DnaCode), seed);
+            me = new LocalController();
+            return new DuelSession(sim, me, BotPlayers.DuelBotFor(o, seed * 7 + 3));
         }
     }
 }

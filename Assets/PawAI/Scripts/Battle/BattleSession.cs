@@ -7,27 +7,10 @@ namespace PawAI.Battle
 {
     /// <summary>
     /// Huấn luyện = học chiêu với hình nộm (không thua, vuốt sai không bị phạt); Đấu Bot = trận thật 90 giây với hình nộm;
-    /// Ranked = PvP 90 giây với người chơi khác (hoặc người chơi ảo khi vắng người), tính Elo;
-    /// Thám hiểm = đấu sinh vật hoang ở các vùng (Phase 7.2), sao + Coin do AdventureService tính sau trận.
+    /// Ranked = mã trận đấu 1vs1 (DuelSession / DuelScene, không chạy ở đây — chỉ dùng làm mã cho BattleEnded);
+    /// Adventure = mã trận Thám hiểm (Săn quái, HuntSession).
     /// </summary>
     public enum BattleMode { Training = 0, BotFight = 1, Ranked = 2, Adventure = 3 }
-
-    /// <summary>Đối thủ PvP cho trước: chỉ số + chiêu đã thuộc của thú họ; Bot != null = máy điều khiển (người chơi ảo).</summary>
-    public sealed class RankedOpponent
-    {
-        public string Name;
-        public FighterStats Stats;
-        public bool[] Learned;
-
-        /// <summary>Bộ chiêu theo hệ + giai đoạn của thú họ (Phase 11). Mặc định = luật cũ (mở hết, không hệ).</summary>
-        public BattleKit Kit = BattleKit.Classic;
-
-        /// <summary>
-        /// Cấu hình điều khiển của người chơi ảo chạy trên máy này (BotConfig.Persona, mạng giả lập).
-        /// null = đối thủ không tự đánh.
-        /// </summary>
-        public BotConfig Bot;
-    }
 
     public sealed class BattleSessionConfig
     {
@@ -172,41 +155,6 @@ namespace PawAI.Battle
         }
 
         /// <summary>
-        /// PvP với người chơi ảo chạy trên máy (mạng giả lập): đấu 90 giây với đối thủ cho trước, cùng luật như đấu Bot
-        /// (thú mình dùng chỉ số thật, đã tính bệnh). Elo + Coin do RankService tính sau trận (BattleSession không biết rank).
-        /// Thắng không có điểm thưởng thêm như đấu Bot.
-        /// </summary>
-        public BattleSession(PetService pets, EvolutionService evo, RankedOpponent opponent, ulong seed,
-                             BattleConfig battleCfg = null, BattleSessionConfig sessionCfg = null)
-            : this(pets, evo, opponent, seed, BattleMode.Ranked, battleCfg, sessionCfg)
-        {
-        }
-
-        /// <summary>
-        /// Đấu đối thủ cho trước, chạy ngay trên máy: Ranked (người chơi ảo, mạng giả lập) hoặc Thám hiểm (sinh vật hoang).
-        /// Đối thủ do <see cref="RankedOpponent.Bot"/> điều khiển; phần thưởng tính ở ngoài (RankService / AdventureService).
-        /// </summary>
-        public BattleSession(PetService pets, EvolutionService evo, RankedOpponent opponent, ulong seed, BattleMode mode,
-                             BattleConfig battleCfg = null, BattleSessionConfig sessionCfg = null)
-        {
-            _pets = pets ?? throw new ArgumentNullException(nameof(pets));
-            _evo = evo ?? throw new ArgumentNullException(nameof(evo));
-            if (opponent == null) throw new ArgumentNullException(nameof(opponent));
-            if (mode != BattleMode.Ranked && mode != BattleMode.Adventure) throw new ArgumentException("chỉ dùng cho Ranked / Thám hiểm", nameof(mode));
-            _sc = sessionCfg ?? new BattleSessionConfig();
-            Mode = mode;
-            Level = BotLevel.Normal;
-            Opponent = opponent;
-            _seed = seed;
-            PetStats ps = evo.Stats;
-            var me = new FighterStats(ps.Hp, ps.Atk, ps.Def, ps.Spd, ps.Crit);
-            Sim = new BattleSimulation(me, opponent.Stats, battleCfg ?? new BattleConfig(), seed, evo.LearnedMask(), opponent.Learned, 0,
-                                       KitOf(evo), opponent.Kit);
-            _bot = opponent.Bot != null ? new BattleBot(BotSide, BotLevel.Normal, seed * 7 + 3, opponent.Bot) : null;
-            Result = new BattleResult();
-        }
-
-        /// <summary>
         /// Bộ chiêu của bé (Phase 11): hệ = dạng Adult đã chốt, trước Adult = dạng đang nghiêng tới (đổi theo cách chăm / tập);
         /// chiêu mở theo giai đoạn tiến hóa. Phase 19: + loài / biến thể từ DNA của bé (cách đánh, hệ số chỉ số, thủ riêng).
         /// </summary>
@@ -227,10 +175,7 @@ namespace PawAI.Battle
         /// </summary>
         public static BattleElement? DebugElement { get; set; }
 
-        /// <summary>Đối thủ PvP (null nếu không phải trận Ranked).</summary>
-        public RankedOpponent Opponent { get; }
-
-        /// <summary>Có thì hết trận phát <see cref="BattleEnded"/> (nhiệm vụ ngày đếm trận thắng / trận PvP). View / App gắn vào.</summary>
+                /// <summary>Có thì hết trận phát <see cref="BattleEnded"/> (nhiệm vụ ngày đếm trận thắng / trận PvP). View / App gắn vào.</summary>
         public EventBus Events { get; set; }
 
         public BattleMode Mode { get; }
@@ -260,7 +205,7 @@ namespace PawAI.Battle
         /// Trận này bé tự đánh được không: đấu hình nộm (sân tập) + Thám hiểm. Không cho ở PvP (công bằng với người thật)
         /// và Huấn luyện (bạn phải tự vuốt để học chiêu).
         /// </summary>
-        public bool AutoAllowed => Mode != BattleMode.Ranked && Mode != BattleMode.Training;
+        public bool AutoAllowed => Mode != BattleMode.Training;
 
         /// <summary>Bé đang tự đánh (bật / tắt giữa trận được; bạn vuốt là bạn giành lại quyền điều khiển).</summary>
         public bool AutoOn

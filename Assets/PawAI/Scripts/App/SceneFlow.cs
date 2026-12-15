@@ -66,8 +66,11 @@ namespace PawAI.App
         /// <summary>Màn Đi dạo đang mở (Phase 12.4).</summary>
         public static WalkScene Walk { get; private set; }
 
+        /// <summary>Màn đấu 1vs1 đang mở (người thật qua máy chủ hoặc người chơi ảo).</summary>
+        public static DuelScene Duel { get; private set; }
+
         /// <summary>Đang ở màn đấu / Săn quái / Đi dạo (vườn tạm dừng, các thẻ trong vườn không mở).</summary>
-        public static bool InFight => Battle != null || Hunt != null || Walk != null;
+        public static bool InFight => Battle != null || Hunt != null || Walk != null || Duel != null;
 
         public static void EnterGarden(ServiceLocator services)
         {
@@ -152,6 +155,7 @@ namespace PawAI.App
             Battle = null;
             Hunt = null;
             Walk = null;
+            Duel = null;
             if (Garden != null) Garden.SetPaused(false);
             FlushQuestToast();
             FlushUnlockToast();
@@ -636,7 +640,8 @@ namespace PawAI.App
                 Stage = pets.Current.Growth.Stage,
                 Stats = new FighterStats(ps.Hp, ps.Atk, ps.Def, ps.Spd, ps.Crit),
                 LearnedMask = mask,
-                Form = evo.Stage >= EvolutionStage.Adult ? evo.Form : evo.LeaningForm,   // đối thủ dựng đúng dáng thú mình
+                // đối thủ dựng đúng dáng thú mình; máy chủ dựng bộ chiêu từ Stage + Form (Baby chưa có hệ, như BattleSession.KitOf)
+                Form = evo.Stage == EvolutionStage.Baby ? AdultForm.None : evo.Stage >= EvolutionStage.Adult ? evo.Form : evo.LeaningForm,
                 Accessory = pets.Cosmetics?.Equipped ?? AccessoryKind.None,
             };
             net.MatchFound -= OnMatchFound;
@@ -760,14 +765,18 @@ namespace PawAI.App
             EnterRanked(match);
         }
 
-        /// <summary>Vào trận PvP (màn ngang). Hết trận: RankService tính Elo + Coin, thẻ kết quả hiện thay đổi.</summary>
+        /// <summary>
+        /// Vào trận 1vs1 (màn dọc, camera nghiêng 45°). Cùng 1 trận cho mọi đối thủ, chỉ khác bên điều khiển đối thủ:
+        /// qua máy chủ = RemoteController theo lệnh máy chủ chốt; mạng giả lập = người chơi ảo (BotController) chạy trên máy.
+        /// Hết trận: RankService tính Elo + Coin (qua máy chủ thì chép số máy chủ gửi về), thẻ kết quả hiện thay đổi.
+        /// </summary>
         private static void EnterRanked(MatchInfo match)
         {
             var net = _services.Get<INetworkManager>();
             string reason = null;
             if (Garden == null || InFight || !RankService.CanPlayRanked(_services.Get<PetService>(), _services.Get<HealthService>(), out reason))
             {
-                net.LeaveMatch();   // trong 2,4 giây chờ: thú vừa ốm / ngủ / mất, hoặc đã vào trận khác
+                net.LeaveMatch();   // trong 1,4 giây chờ: thú vừa ốm / ngủ / mất, hoặc đã vào trận khác
                 if (!InFight)
                 {
                     GardenUi.Close();
@@ -777,23 +786,33 @@ namespace PawAI.App
             }
             OpponentInfo o = match.Opponent;
             var cfg = _services.Get<GameConfig>();
+            var evo = _services.Get<EvolutionService>();
             NetMatchFeed feed = match.Feed;   // != null: trận qua máy chủ (máy chủ chạy trận + tính Elo)
-            var view = new RankedMatchView
+            var local = new LocalController();
+            DuelSession session;
+            if (feed != null) session = new DuelSession(feed, local);
+            else
             {
-                Opponent = feed != null ? new RankedOpponent { Name = o.PetName, Stats = o.Stats } : BotPlayers.ToRanked(o),
-                Seed = match.Seed,
-                PetName = o.PetName,
-                PlayerName = o.Name,
-                Title = TierName(o.Elo) + " · Elo " + o.Elo,
-                Dna = o.Dna ?? DnaCodec.Decode(o.DnaCode),
-                Look = BotPlayers.LookFor(o.Stage, o.Form, cfg.Evolution),
-                Accessory = o.Accessory,
-                OnResult = r => feed != null ? ServerRankLines(feed) : RankLines(_services.Get<RankService>().ApplyMatch(o.Elo, r.Outcome)),
+                var sim = new DuelSimulation(HunterStats.From(evo.Stats), FeedSides.Hunter(o.Stats), BattleSession.KitOf(evo),
+                                             BattleKit.For((int)o.Stage, (int)o.Form, o.DnaCode), match.Seed);
+                session = new DuelSession(sim, local, BotPlayers.DuelBotFor(o, match.Seed * 7 + 3));
+            }
+            var opt = new DuelOptions
+            {
+                Session = session,
+                Local = local,
+                FoeName = o.PetName,
+                FoePlayer = o.Name,
+                FoeTitle = TierName(o.Elo) + " · Elo " + o.Elo,
+                FoeDna = o.Dna ?? DnaCodec.Decode(o.DnaCode),
+                FoeLook = BotPlayers.LookFor(o.Stage, o.Form, cfg.Evolution),
+                FoeAccessory = o.Accessory,
+                Lines = s => feed != null ? ServerRankLines(feed) : RankLines(_services.Get<RankService>().ApplyMatch(o.Elo, s.MyOutcome)),
             };
             GardenUi.Close();
             GardenUi.ClearNotices();
             Garden.SetPaused(true);
-            Battle = BattleScene.EnterRanked(_services, view, () =>
+            Duel = DuelScene.Enter(_services, opt, () =>
             {
                 net.LeaveMatch();
                 BattleClosed();

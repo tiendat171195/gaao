@@ -65,24 +65,11 @@ namespace PawAI.Online
             };
         }
 
-        /// <summary>Cấu hình điều khiển của người chơi ảo (tay nghề + lối đánh).</summary>
-        public static BotConfig BotFor(OpponentInfo o) => BotConfig.Persona(o.Skill, o.Style);
-
         /// <summary>Người chơi ảo đấu 1vs1 (trên máy chủ hoặc trên máy): đúng tay nghề + lối đánh của họ.</summary>
         public static BotController DuelBotFor(OpponentInfo o, ulong seed) => new BotController(o.Skill, seed, o.Style);
 
         /// <summary>Chiêu đã thuộc từ mặt nạ bit (0..3 = ngang / lên / V / Z).</summary>
         public static bool[] Learned(int mask) => FeedSides.Learned(mask);
-
-        /// <summary>Đối thủ cho BattleSession (Ranked).</summary>
-        public static RankedOpponent ToRanked(OpponentInfo o) => new RankedOpponent
-        {
-            Name = o.PetName,
-            Stats = o.Stats,
-            Learned = Learned(o.LearnedMask),
-            Kit = BattleKit.For((int)o.Stage, (int)o.Form, o.DnaCode),
-            Bot = o.IsGhost ? BotFor(o) : null,
-        };
 
         /// <summary>Dáng tiến hóa để dựng hình thú đối thủ (giữa giai đoạn: Child lớn đều, Teen nghiêng về dạng sắp thành).</summary>
         public static GrowthLook LookFor(EvolutionStage stage, AdultForm form, EvolutionConfig c) => EvolutionRules.LookOf(stage, form, c);
