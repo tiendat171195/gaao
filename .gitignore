@@ -94,3 +94,8 @@ __pycache__/
 # đo trận 1vs1 (bot đấu bot)
 /Tools/DuelBalance/bin/
 /Tools/DuelBalance/obj/
+
+# đo Leo tháp (bé chuẩn leo 100 tầng)
+!/Tools/TowerBalance/TowerBalance.csproj
+/Tools/TowerBalance/bin/
+/Tools/TowerBalance/obj/
