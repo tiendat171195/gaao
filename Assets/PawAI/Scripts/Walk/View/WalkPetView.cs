@@ -31,6 +31,12 @@ namespace PawAI.Walk.View
         /// <summary>Giữa thân (chạm vào bé, camera nhìn vào đây).</summary>
         public Vector3 Center => transform.position + Vector3.up * 0.45f;
 
+        /// <summary>Hướng thân bé (thế giới): kỷ vật ngậm ở miệng quay theo.</summary>
+        public Quaternion Facing => _host != null ? _host.rotation : transform.rotation;
+
+        /// <summary>Chỗ bé nhìn chăm chú (thế giới) khi đang có khoảnh khắc: con bướm, bạn vịt, sao băng... null = nhìn theo đường đi.</summary>
+        public Vector3? LookOverride { get; set; }
+
         public static WalkPetView Create(Transform parent, PetService pets, EvolutionService evo)
         {
             var go = new GameObject("WalkPet");
@@ -82,7 +88,7 @@ namespace PawAI.Walk.View
             NVec2 la = r.LookAt;
             float ly = r.Map.FootY(la.X, la.Y) + 0.35f;
             Transform root = transform.parent;
-            _avatar.LookAt(root != null ? root.TransformPoint(new Vector3(la.X, ly, la.Y)) : new Vector3(la.X, ly, la.Y));
+            _avatar.LookAt(LookOverride ?? (root != null ? root.TransformPoint(new Vector3(la.X, ly, la.Y)) : new Vector3(la.X, ly, la.Y)));
 
             // ngồi ghế: nhảy lên mặt ghế (dời theo trục của thú)
             bool perch = r.Phase == WalkPhase.Resting && seatTop.HasValue;

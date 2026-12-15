@@ -56,10 +56,12 @@ namespace PawAI.Walk.View
         private int _forkShown = -1;
         private readonly int[] _forkSide = new int[2];
         private bool _taughtDouble, _taughtFork, _taughtSpot;
+        private readonly HashSet<int> _metCritters = new HashSet<int>();
 
         // món lấp lánh ở góc nhỏ phía trước
         private readonly Dictionary<int, Transform> _markers = new Dictionary<int, Transform>();
         private GlowFx _glow;
+        private WalkMomentView _moments;
 
         /// <summary>Đang ở màn đi dạo (App chặn mở thẻ vườn).</summary>
         public bool Ready => _ready;
@@ -107,12 +109,27 @@ namespace PawAI.Walk.View
                 yield break;
             }
             _pet = WalkPetView.Create(transform, pets, _services.TryGet(out EvolutionService evo) ? evo : null);
-            _runner = new WalkRunner(prep.Scene.Map, new WalkRunnerConfig { Seed = (int)(DateTime.UtcNow.Ticks & 0x7FFFFFFF) })
+            int seed = (int)(DateTime.UtcNow.Ticks & 0x7FFFFFFF);
+            _runner = new WalkRunner(prep.Scene.Map, new WalkRunnerConfig { Seed = seed })
             {
                 Blocked = p => prep.Scene.Blocked(p),
             };
+            // khoảnh khắc hôm nay: theo giờ trên máy, trời trong vườn, tính nết của bé, không lặp chuyến trước
+            if (_services.TryGet(out WalkService walks))
+            {
+                try
+                {
+                    _runner.Plan = walks.PlanMoments(prep.Scene.Map, new System.Random(seed ^ 0x5BD1E995));
+                }
+                catch (Exception e)
+                {
+                    Debug.LogError("[PawAI] Lên kế hoạch khoảnh khắc đi dạo lỗi: " + e);
+                }
+            }
             _pet.Snap(_runner);
-            _glow = GlowFx.Create(transform, 200);
+            _glow = GlowFx.Create(transform, 700);
+            _moments = WalkMomentView.Create(transform, _glow, _pet, prep.Scene.Map);
+            _moments.Picked = k => _hud.Hint(_petName + " nhặt được " + WalkCatalog.KeepsakeName(k) + ", ngậm về làm kỷ niệm", 3.2f);
             BuildMarkers();
             SetupCamera();
             _rig = new WalkCamera((x, z) => prep.Scene.Map.Height(x, z));
@@ -192,6 +209,7 @@ namespace PawAI.Walk.View
             foreach (WalkEvent e in _runner.Events) OnEvent(e);
             _runner.Events.Clear();
             if (_leaving) return;
+            if (_moments.Active && _runner.CurrentMoment < 0) _moments.End();
             WalkMap map = _runner.Map;
             Vector3? seat = null;
             if (_runner.Phase == WalkPhase.Resting && _runner.CurrentSpot != null &&
@@ -279,6 +297,22 @@ namespace PawAI.Walk.View
                     Sfx.Loop(LoopId.Purr, false);
                     _pet.Fx.Hearts(1);
                     break;
+                case WalkEventKind.Moment:
+                {
+                    WalkSpot s = e.Spot >= 0 && e.Spot < _runner.Map.Spots.Count ? _runner.Map.Spots[e.Spot] : null;
+                    float left = _runner.LingerLeft;
+                    _moments.Begin(e.Value, s, left > 0f ? left : WalkMoments.Linger(e.Value, 0.5));
+                    int critter = WalkCatalog.Moment(e.Value).Critter;
+                    if (critter >= 0 && !_metCritters.Contains(critter))
+                    {
+                        _metCritters.Add(critter);
+                        _hud.Hint(_petName + " gặp bạn " + WalkCatalog.CritterName(critter), 2.6f);
+                    }
+                    break;
+                }
+                case WalkEventKind.Keepsake:
+                    _moments.Keepsake(e.Value);
+                    break;
                 case WalkEventKind.Home:
                     Leave();
                     break;
@@ -288,6 +322,7 @@ namespace PawAI.Walk.View
         /// <summary>Tới góc nhỏ / chỗ chạm đúp: bé ngó theo kiểu của chỗ đó.</summary>
         private void React(int spotId)
         {
+            if (_runner.CurrentMoment >= 0) return;   // có khoảnh khắc: WalkMomentView diễn thay
             IPetAvatar av = _pet.Avatar;
             WalkSpot s = spotId >= 0 && spotId < _runner.Map.Spots.Count ? _runner.Map.Spots[spotId] : null;
             if (s == null)
@@ -558,6 +593,7 @@ namespace PawAI.Walk.View
             _leaving = true;
             _hud.HomeEnabled(false);
             _hud.Fork(false);
+            _moments?.End();
             if (_petting) _runner.Hold(false);
             Sfx.Loop(LoopId.Purr, false);
             StartCoroutine(Close(0f));

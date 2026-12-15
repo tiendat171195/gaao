@@ -130,6 +130,24 @@ namespace PawAI.Garden
             return why == null;
         }
 
+        /// <summary>Thời tiết vườn lúc này (bootstrap nối WeatherService). null = trời quang, không gió.</summary>
+        public Func<WeatherNow> Weather { get; set; }
+
+        /// <summary>Hạt giống của ngày (gió hôm nay có hay không).</summary>
+        public Func<uint> DaySalt { get; set; }
+
+        /// <summary>Giờ + trời lúc này (khoảnh khắc, bưu thiếp, ánh sáng của màn đi dạo).</summary>
+        public WalkConditions Conditions()
+        {
+            DateTime local = _toLocal(_time.UtcNow);
+            float hour = (float)local.TimeOfDay.TotalHours;
+            return Weather != null ? WalkConditions.From(hour, Weather(), DaySalt?.Invoke() ?? 0u) : WalkConditions.Plain(hour);
+        }
+
+        /// <summary>Kế hoạch khoảnh khắc cho chuyến sắp đi (giờ, trời, tính nết bé, không lặp chuyến trước).</summary>
+        public WalkMomentPlan PlanMoments(WalkMap map, Random rng) =>
+            WalkMoments.Plan(map, Conditions(), t => BrainRules.Trait(_pets.Brain, t), Data?.LastMoments, rng);
+
         public int Seen(WalkMoment m) => Count(Data?.Moments, (int)m);
         public int Met(WalkCritter c) => Count(Data?.Critters, (int)c);
         public int Kept(WalkKeepsake k) => Count(Data?.Keepsakes, (int)k);

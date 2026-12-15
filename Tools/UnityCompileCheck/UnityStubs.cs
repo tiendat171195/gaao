@@ -197,6 +197,7 @@ namespace UnityEngine
         public float magnitude => 0f;
         public float sqrMagnitude => 0f;
         public static Vector3 Lerp(Vector3 a, Vector3 b, float t) => a;
+        public static Vector3 LerpUnclamped(Vector3 a, Vector3 b, float t) => a;
         public static Vector3 MoveTowards(Vector3 current, Vector3 target, float maxDistanceDelta) => target;
         public static Vector3 Scale(Vector3 a, Vector3 b) => a;
         public static Vector3 Min(Vector3 lhs, Vector3 rhs) => lhs;

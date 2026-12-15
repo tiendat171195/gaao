@@ -43,6 +43,9 @@ namespace PawAI.Garden
 
         /// <summary>Đi lâu quá thì bé ngáp (gợi ý về nhà, không ép).</summary>
         public float TiredAt = 600f;
+
+        /// <summary>Khoảnh khắc có kỷ vật: khả năng bé ngậm về (chuyến chưa có kỷ vật). Khoảnh khắc hiếm luôn có.</summary>
+        public float KeepChance = 0.45f;
     }
 
     public enum WalkPhase
@@ -94,6 +97,10 @@ namespace PawAI.Garden
         /// <summary>Người chơi giữ tay xoa bé / thả tay.</summary>
         PetStart,
         PetEnd,
+        /// <summary>Gặp 1 khoảnh khắc ở góc nhỏ (Spot, Value = WalkMoment). Bé nán lại lâu hơn.</summary>
+        Moment,
+        /// <summary>Bé nhặt kỷ vật (Spot, Value = WalkKeepsake).</summary>
+        Keepsake,
     }
 
     public struct WalkEvent
@@ -102,7 +109,10 @@ namespace PawAI.Garden
         public int Spot, Fork, Branch;
         public bool Auto;
 
-        public override string ToString() => $"{Kind} spot={Spot} fork={Fork} branch={Branch} auto={Auto}";
+        /// <summary>Khoảnh khắc / kỷ vật của sự kiện Moment / Keepsake.</summary>
+        public int Value;
+
+        public override string ToString() => $"{Kind} spot={Spot} fork={Fork} branch={Branch} auto={Auto} value={Value}";
     }
 
     /// <summary>
@@ -169,6 +179,17 @@ namespace PawAI.Garden
         /// <summary>Lối đã chọn trước cho ngã rẽ sắp tới (-1 = chưa).</summary>
         public int PendingBranch { get; private set; } = -1;
 
+        /// <summary>Kế hoạch khoảnh khắc (WalkMoments.Plan), đặt trước nhịp đầu. null = chuyến chỉ có góc nhỏ.</summary>
+        public WalkMomentPlan Plan { get; set; }
+
+        /// <summary>Khoảnh khắc đã gặp (theo thứ tự) / bạn thú đã gặp / kỷ vật bé ngậm (-1 = chưa có).</summary>
+        public readonly List<int> Moments = new List<int>();
+        public readonly List<int> Critters = new List<int>();
+        public int Keepsake { get; private set; } = -1;
+
+        /// <summary>Khoảnh khắc đang diễn ra (lúc bé nán lại ở góc nhỏ), -1 = không có.</summary>
+        public int CurrentMoment { get; private set; } = -1;
+
         private float _timer, _lingerFor, _weavePhase, _speedJitter = 1f, _jitterTimer;
         private float _returnS;
         private Vector2 _target;
@@ -215,6 +236,9 @@ namespace PawAI.Garden
 
         /// <summary>Quãng đường còn lại tới cổng (theo lối dài nhất chưa chọn): thanh tiến trình nhẹ trên HUD.</summary>
         public float Remaining => Map.RemainingLength(Edge, S, true);
+
+        /// <summary>Còn nán lại / ngồi nghỉ bao lâu nữa (giây). 0 khi không dừng.</summary>
+        public float LingerLeft => Phase == WalkPhase.Linger || Phase == WalkPhase.Resting ? Math.Max(0f, _lingerFor - _timer) : 0f;
 
         /// <summary>Ghế gần bé (dọc đường, trong RestRange) để hiện nút Ngồi nghỉ; null khi không có.</summary>
         public WalkSpot NearRest
@@ -486,6 +510,7 @@ namespace PawAI.Garden
             if (_sinceStop < 12f) chance *= 0.45f;
             if (Interest != null) chance *= Math.Max(0f, Interest(p));
             if (p.Rest) chance *= 0.5f;
+            if (!p.Rest && _sinceStop >= 8f && PlannedFits(p.Kind) >= 0) chance = Math.Max(chance, 0.9f);   // có khoảnh khắc chờ ở đây
             return _rng.NextDouble() < chance;
         }
 
@@ -541,10 +566,76 @@ namespace PawAI.Garden
                 // chỗ chạm đúp: ngó ra xa thêm chút
                 LookAt = Pos + Facing * 5f;
             }
+            if (CurrentSpot != null) TryMoment(CurrentSpot, LingerKind == WalkLinger.Inspect || LingerKind == WalkLinger.Rest);
+        }
+
+        // ------------------------------------------------------------------ khoảnh khắc
+
+        /// <summary>Khoảnh khắc trong kế hoạch chưa gặp mà hợp góc nhỏ kiểu này (-1 = không có).</summary>
+        private int PlannedFits(WalkSpotKind k)
+        {
+            if (Plan == null || Moments.Count >= WalkMoments.MaxPerTrip) return -1;
+            foreach (int m in Plan.Planned)
+                if (!Moments.Contains(m) && WalkMoments.Fits(WalkCatalog.Moment(m).Kind, k)) return m;
+            return -1;
+        }
+
+        /// <summary>
+        /// Tới góc nhỏ: gặp khoảnh khắc trong kế hoạch nếu hợp; người chơi chạm (hoặc ngồi nghỉ) thì có thể gặp thêm khoảnh khắc ngoài
+        /// kế hoạch (hợp trời / giờ hôm nay) — chạm là có quà nhỏ.
+        /// </summary>
+        private void TryMoment(WalkSpot spot, bool extra)
+        {
+            int m = PlannedFits(spot.Kind);
+            if (m < 0 && extra && Plan != null && Moments.Count < WalkMoments.MaxPerTrip)
+            {
+                var pool = new List<int>();
+                foreach (int e in Plan.Eligible)
+                    if (!Moments.Contains(e) && !WalkCatalog.Moment(e).Rare && WalkMoments.Fits(WalkCatalog.Moment(e).Kind, spot.Kind)) pool.Add(e);
+                if (pool.Count > 0) m = pool[_rng.Next(pool.Count)];
+            }
+            if (m < 0) return;
+            WalkMomentDef d = WalkCatalog.Moment(m);
+            Moments.Add(m);
+            CurrentMoment = m;
+            if (d.Critter >= 0 && !Critters.Contains(d.Critter)) Critters.Add(d.Critter);
+            if (Phase == WalkPhase.Linger) _lingerFor = Math.Max(_lingerFor, WalkMoments.Linger(m, _rng.NextDouble()));
+            Events.Add(new WalkEvent { Kind = WalkEventKind.Moment, Spot = spot.Id, Fork = -1, Branch = -1, Value = m });
+            if (Keepsake < 0 && d.Keepsakes.Length > 0 && (d.Rare || _rng.NextDouble() < Config.KeepChance))
+            {
+                Keepsake = (int)d.Keepsakes[_rng.Next(d.Keepsakes.Length)];
+                Events.Add(new WalkEvent { Kind = WalkEventKind.Keepsake, Spot = spot.Id, Fork = -1, Branch = -1, Value = Keepsake });
+            }
+        }
+
+        /// <summary>Số khoảnh khắc trong kế hoạch chưa gặp có góc nhỏ hợp ở lối này (tới ngã rẽ / cổng kế tiếp).</summary>
+        private int PlannedDown(int edge)
+        {
+            if (Plan == null) return 0;
+            int n = 0, guard = 0;
+            var counted = new List<int>();
+            while (edge >= 0 && guard++ < 16)
+            {
+                foreach (WalkSpot p in Map.Spots)
+                {
+                    if (p.Edge != edge) continue;
+                    foreach (int m in Plan.Planned)
+                        if (!Moments.Contains(m) && !counted.Contains(m) && WalkMoments.Fits(WalkCatalog.Moment(m).Kind, p.Kind))
+                        {
+                            counted.Add(m);
+                            n++;
+                        }
+                }
+                int node = Map.Edges[edge].To;
+                if (node == Map.Gate || Map.ForkAt(node) != null) break;
+                edge = Map.NextEdge(node);
+            }
+            return n;
         }
 
         private void EndLinger()
         {
+            CurrentMoment = -1;
             Emit(Phase == WalkPhase.Resting ? WalkEventKind.RestEnd : WalkEventKind.Leave, CurrentSpot?.Id ?? -1);
             Phase = WalkPhase.Return;
             _sinceStop = 0f;
@@ -564,6 +655,17 @@ namespace PawAI.Garden
             {
                 int b = DecideFork(f);
                 if (b >= 0 && b < f.Edges.Length) return b;
+            }
+            if (Plan != null)
+            {
+                // bé tự chọn thì nghiêng về lối còn chuyện hay đang chờ (mỗi khoảnh khắc chờ ở lối đó nặng thêm 1,5)
+                var w = new double[f.Edges.Length];
+                double sum = 0;
+                for (int i = 0; i < w.Length; i++) sum += w[i] = 1.0 + 1.5 * PlannedDown(f.Edges[i]);
+                double r = _rng.NextDouble() * sum;
+                for (int i = 0; i < w.Length; i++)
+                    if ((r -= w[i]) <= 0) return i;
+                return w.Length - 1;
             }
             return _rng.Next(f.Edges.Length);
         }
@@ -585,10 +687,19 @@ namespace PawAI.Garden
 
         // ------------------------------------------------------------------ kết quả
 
-        /// <summary>Ghi chuyến đi cho WalkService.Finish (khoảnh khắc, bạn thú, kỷ vật gắn ở mốc 3).</summary>
+        /// <summary>Ghi chuyến đi cho WalkService.Finish: phút, khoảnh khắc, bạn thú, kỷ vật, giờ + trời lúc đi.</summary>
         public WalkTrip ToTrip()
         {
-            return new WalkTrip { Route = (int)Map.Route, Minutes = Elapsed / 60f };
+            var t = new WalkTrip { Route = (int)Map.Route, Minutes = Elapsed / 60f, Keepsake = Keepsake };
+            t.Moments.AddRange(Moments);
+            t.Critters.AddRange(Critters);
+            if (Plan != null)
+            {
+                t.Hour = (int)Math.Floor(Plan.Conditions.Hour);
+                t.Weather = Plan.Conditions.Weather;
+                t.Rain = Plan.Conditions.Rain;
+            }
+            return t;
         }
     }
 }

@@ -155,6 +155,8 @@ namespace PawAI.App
             Services.Register(kitchen);
             var weather = new WeatherService(time, null, () => _pets.Daily?.Salt ?? 0U, bus, null, _pets, log) { Farm = farm };
             Services.Register(weather);
+            walks.Weather = () => weather.Now;   // đi dạo: khoảnh khắc + bưu thiếp theo trời của vườn
+            walks.DaySalt = () => _pets.Daily?.Salt ?? 0U;
             var wishes = new WishService(_pets, health, time, bus, new SeededRandom(rng.NextUInt()), economy, null, null, log)
             {
                 CanWalk = () => Features.Walks && walks.CanStart(out _),   // Phase 1: 3 tính năng dưới đang gác (Features)

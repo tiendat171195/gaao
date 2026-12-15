@@ -957,3 +957,9 @@
   - Nối vào vườn: biển gỗ ▸ Đi dạo → `SceneFlow.EnterWalk()`; về nhà thì `WalkService.Finish` + dòng báo nhỏ. `Features.Walks` bật mặc định, không còn tính là tính năng gác lại. Bỏ phần đi dạo cũ còn sót ở `HunterView`, `BattleUi.WalkRows`.
   - Test: `WalkRouteTests` (7), `WalkRunnerTests` (13), `WalkSceneryTests` (5). Chưa chạy thử trong Unity.
 
+- **15/12/2026 — Dạo cùng bé, mốc 3: khoảnh khắc, bạn thú, kỷ vật** (GDD G51):
+  - Luật (C# thuần): `Garden/Walk/WalkMoments.cs` lên kế hoạch 1–4 khoảnh khắc mỗi chuyến (tb 2,65) theo giờ trên máy, trời trong vườn (nắng, gió, mưa, trời quang, sau mưa có cầu vồng), tính nết của bé (bé ham chơi gặp đuổi bướm / vồ lá nhiều hơn, bé hiếu kỳ ngắm cá / ngửi hoa...), không lặp khoảnh khắc chuyến trước; khoảnh khắc hiếm khoảng 1/8 chuyến. `WalkRunner` dừng ở góc nhỏ hợp khoảnh khắc, ở ngã rẽ tự chọn nghiêng về lối có khoảnh khắc đang chờ, bạn chạm góc nhỏ có thể gặp thêm 1 khoảnh khắc; bé nán lại 8–16 giây. Mỗi chuyến tối đa 1 kỷ vật (khoảng 7/10 chuyến), khoảnh khắc hiếm luôn có kỷ vật.
+  - Màn chơi: `Walk/View/WalkMomentView.cs` diễn 17 khoảnh khắc (bướm bay quanh, bồ công anh tung theo gió, cá lượn và nhảy khỏi nước, uống nước gợn sóng, lăn cỏ, mài vuốt, vịt mẹ dẫn 3 vịt con qua đường, thỏ ló ra chào rồi nhảy đi, sóc thả quả thông, ếch nhảy tõm, lá rơi để vồ, đom đóm, trú mưa, sao băng, cầu vồng, nai ở bìa rừng); bé vỗ, vồ, nhảy, ngồi ngắm, đầu nhìn theo bạn thú (`WalkPetView.LookOverride`); hết khoảnh khắc thì bạn thú tự rời đi. Kỷ vật: bé cúi nhặt rồi ngậm ở miệng tới lúc về.
+  - `Walk/View/WalkCritters.cs`: bạn thú khối tròn tạm (thỏ, vịt mẹ, vịt con, sóc, ếch, cá, nai) + 12 kỷ vật nhỏ; có model `Critter_*` (Docs/WALK_MODELS_TODO.md) thì tự dùng model, co đúng cỡ.
+  - `GameBootstrap`: `WalkService` đọc trời trong vườn + hạt giống ngày. Test mới `WalkMomentTests` (10). Đom đóm / sao băng hiện cả ban ngày cho tới mốc 4 (ánh sáng theo giờ). Chưa chạy thử trong Unity.
+
