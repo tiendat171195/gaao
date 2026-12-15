@@ -1,0 +1,243 @@
+using System;
+using PawAI.Pet;
+
+namespace PawAI.Battle
+{
+    /// <summary>Số liệu riêng của trận 1vs1. Luật đòn (tầm cào, Vồ, Nộ, chuỗi đòn, phản đòn...) đọc từ <see cref="Hunt"/> như Săn quái.</summary>
+    public sealed class DuelConfig
+    {
+        /// <summary>Luật đòn chung với Săn quái (tầm cào, hồi đòn, Vồ, Nộ...).</summary>
+        public HuntConfig Hunt = new HuntConfig();
+
+        public float TickSeconds => Hunt.TickSeconds;
+
+        /// <summary>Thời lượng trận (giây). Hết giờ: bên còn nhiều % máu hơn thắng.</summary>
+        public float DurationSeconds = 90f;
+
+        /// <summary>Máu trong trận = HP chỉ số × bấy nhiêu (trận 1-1 cần dài vừa đủ để thấy chiêu, né, phản đòn).</summary>
+        public float HpScale = 4f;
+
+        /// <summary>Bãi tròn trơn (chương 4: không vật cản, không nước) + bán kính.</summary>
+        public int ArenaRegion = 3;
+        public float ArenaRadius = 5.2f;
+
+        /// <summary>Lúc vào trận 2 bé đứng cách nhau bấy nhiêu mét.</summary>
+        public float StartGap = 4.6f;
+
+        /// <summary>Trúng đòn nặng (sức ≥ HeavyPower, Vồ, phản đòn): khựng lâu hơn + miễn thương ngắn để không bị dồn chết 1 lúc.</summary>
+        public float HeavyPower = 1.8f;
+        public float HeavyHurtTime = 0.32f;
+        public float InvulnAfterHeavy = 0.35f;
+        public float HurtTime = 0.14f;
+
+        /// <summary>Choáng tối đa 1 lần (đòn nhiều nhịp không khóa chết đối thủ).</summary>
+        public float MaxStun = 1.0f;
+
+        /// <summary>Nộ khi bị trúng đòn (× phần đòn). Săn quái cho 8 / lần vì quái đánh thưa; 1vs1 trúng liên tục nên ít hơn.</summary>
+        public float RageOnHurt = 3.5f;
+
+        /// <summary>Khắc hệ giữa 2 bé (vòng 5 hệ: Nước › Lửa › Thép › Ánh Sáng › Bóng Tối › Nước). Nhẹ hơn khắc quái.</summary>
+        public float WeakMultiplier = 1.15f;
+        public float ResistMultiplier = 0.87f;
+
+        /// <summary>Vồ trúng bé đang hở (choáng / đang tung chiêu) ăn × bấy nhiêu.</summary>
+        public float OpenBonus = 1.4f;
+
+        /// <summary>SPD hơn đối thủ thì tự đánh nhanh hơn (mũ 0,3, kẹp 0,8..1,25) và chạy nhanh hơn chút (mũ 0,12).</summary>
+        public float CadenceMin = 0.8f, CadenceMax = 1.25f;
+
+        /// <summary>Bị làm chậm: chạy chậm như Săn quái (HuntConfig.SlowFactor), đòn thường hồi lâu hơn × bấy nhiêu.</summary>
+        public float SlowAttackMul = 1.15f;
+
+        /// <summary>Sát thương theo thời gian (cháy / độc / chảy máu) trừ máu mỗi bấy nhiêu giây.</summary>
+        public float DotEvery = 0.5f;
+
+        /// <summary>
+        /// Chỉnh cân bằng riêng cho 1vs1 theo hệ (chỉ số mảng = BattleElement: None, Lửa, Nước, Sáng, Thép, Bóng). Bộ đòn vẫn là của PvE,
+        /// nhưng có đòn mạnh khi đánh đám quái lại quá mạnh / yếu khi 2 bé đánh nhau (khiên nước hồi máu, xuyên giáp...). Số PvE không đổi.
+        /// Đo bằng Tools/DuelBalance.
+        /// </summary>
+        public float[] MeleeMul = { 1f, 1f, 1.35f, 1.15f, 0.8f, 1f };
+        public float[] SkillMul = { 1f, 1.4f, 0.85f, 1.3f, 0.95f, 1.2f };
+        public float[] UltimateMul = { 1f, 2.1f, 0.75f, 0.8f, 0.8f, 1.15f };
+
+        /// <summary>Máu chiêu hồi (sóng thần hồi % máu) × bấy nhiêu, làm chậm của chiêu × bấy nhiêu.</summary>
+        public float SkillHealMul = 0.5f;
+        public float SkillSlowMul = 1f;
+
+        /// <summary>Khiên hệ: phần máu khiên nước + máu hồi × bấy nhiêu; hồi chiêu khiên × bấy nhiêu; giảm đòn còn (1 - (1 - DamageTaken) × GuardCut).</summary>
+        public float[] ShieldMul = { 1f, 1f, 0.4f, 1f, 1f, 1f };
+        public float[] GuardCooldownMul = { 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f };
+        public float[] GuardCut = { 1f, 1f, 1f, 1f, 0.75f, 1f };
+
+        /// <summary>Xuyên giáp của đòn hệ × bấy nhiêu (xuyên giáp đánh bé có DEF ngang ATK quá đau).</summary>
+        public float ArmorPierceMul = 0.5f;
+
+        internal static float At(float[] a, BattleElement e) => a != null && (int)e >= 0 && (int)e < a.Length ? a[(int)e] : 1f;
+    }
+
+    /// <summary>Lệnh 1 bên gửi trong 1 bước: chạy theo hướng (giữ tới lệnh sau) + 1 thao tác (Vồ / chiêu hệ / khiên / Tuyệt chiêu).</summary>
+    public enum DuelAction : byte { None = 0, Pounce = 1, Skill = 2, Defend = 3, Ultimate = 4 }
+
+    /// <summary>
+    /// Lệnh điều khiển 1 bé trong trận 1vs1 (gọn để gửi qua mạng): hướng chạy lượng tử hóa -100..100 (0, 0 = đứng yên tự đánh)
+    /// + thao tác. Cùng chuỗi lệnh ở cùng bước => mọi máy ra cùng 1 trận.
+    /// </summary>
+    public struct DuelCommand : IEquatable<DuelCommand>
+    {
+        public const int Scale = 100;
+
+        public sbyte MoveX, MoveY;
+        public DuelAction Action;
+
+        public static DuelCommand Move(float x, float y, DuelAction action = DuelAction.None)
+        {
+            float m = (float)Math.Sqrt(x * x + y * y);
+            if (m > 1f)
+            {
+                x /= m;
+                y /= m;
+            }
+            return new DuelCommand { MoveX = Q(x), MoveY = Q(y), Action = action };
+        }
+
+        public static DuelCommand Do(DuelAction action, float x = 0f, float y = 0f) => Move(x, y, action);
+
+        public float X => MoveX / (float)Scale;
+        public float Y => MoveY / (float)Scale;
+
+        /// <summary>Gói vào 1 số nguyên (mạng): bit 0–7 X + 128, 8–15 Y + 128, 16–23 thao tác.</summary>
+        public int Pack() => (MoveX + 128) | ((MoveY + 128) << 8) | ((int)Action << 16);
+
+        /// <summary>Giải gói; số hỏng (thao tác lạ, ngoài khoảng) thì thành lệnh an toàn.</summary>
+        public static DuelCommand Unpack(int v)
+        {
+            int x = (v & 0xFF) - 128, y = ((v >> 8) & 0xFF) - 128, a = (v >> 16) & 0xFF;
+            return new DuelCommand
+            {
+                MoveX = (sbyte)Math.Max(-Scale, Math.Min(Scale, x)),
+                MoveY = (sbyte)Math.Max(-Scale, Math.Min(Scale, y)),
+                Action = a <= (int)DuelAction.Ultimate ? (DuelAction)a : DuelAction.None,
+            };
+        }
+
+        public bool SameMove(DuelCommand o) => MoveX == o.MoveX && MoveY == o.MoveY;
+
+        public bool Equals(DuelCommand o) => MoveX == o.MoveX && MoveY == o.MoveY && Action == o.Action;
+        public override bool Equals(object obj) => obj is DuelCommand o && Equals(o);
+        public override int GetHashCode() => Pack();
+        public override string ToString() => "(" + MoveX + "," + MoveY + ")" + (Action != DuelAction.None ? " " + Action : "");
+
+        private static sbyte Q(float v) => (sbyte)Math.Max(-Scale, Math.Min(Scale, (int)Math.Round(v * Scale)));
+    }
+
+    /// <summary>1 việc vừa xảy ra trong bước mô phỏng 1vs1 (View chạy hoạt cảnh + tiếng theo). Dùng chung kiểu việc với Săn quái.</summary>
+    public struct DuelEvent
+    {
+        public HuntEventKind Kind;
+
+        /// <summary>Bên làm (tung chiêu, cào, vồ) hoặc bên chịu (PetHurt, Burn, Stunned, Healed, Shielded).</summary>
+        public int Side;
+
+        /// <summary>Bên bị đánh (Hit), -1 = không có.</summary>
+        public int Target;
+
+        public float Amount;
+        public bool Crit;
+        public float X, Y;
+        public int Value;
+        public HuntHitTag Tag;
+    }
+
+    /// <summary>Khắc hệ giữa 2 bé: vòng 5 hệ Nước › Lửa › Thép › Ánh Sáng › Bóng Tối › Nước. Không hệ thì không khắc.</summary>
+    public static class DuelElements
+    {
+        public static BattleElement Beats(BattleElement e)
+        {
+            switch (e)
+            {
+                case BattleElement.Water: return BattleElement.Fire;
+                case BattleElement.Fire: return BattleElement.Steel;
+                case BattleElement.Steel: return BattleElement.Light;
+                case BattleElement.Light: return BattleElement.Shadow;
+                case BattleElement.Shadow: return BattleElement.Water;
+                default: return BattleElement.None;
+            }
+        }
+
+        /// <summary>+1 = đòn hệ `attack` khắc bé hệ `defender`, -1 = bị kháng, 0 = thường.</summary>
+        public static int Match(BattleElement attack, BattleElement defender)
+        {
+            if (attack == BattleElement.None || defender == BattleElement.None) return 0;
+            if (Beats(attack) == defender) return 1;
+            return Beats(defender) == attack ? -1 : 0;
+        }
+
+        public static float Factor(BattleElement attack, BattleElement defender, DuelConfig cfg)
+        {
+            int m = Match(attack, defender);
+            return m > 0 ? cfg.WeakMultiplier : m < 0 ? cfg.ResistMultiplier : 1f;
+        }
+    }
+
+    /// <summary>Đạn của 1 bé trong trận 1vs1 (cầu lửa, bóng nước, gai thép).</summary>
+    public sealed class DuelShot
+    {
+        public int Id;
+        public int Owner;
+        public HuntLook Look;
+        public HuntSkillDef Skill;
+        public float X, Y, VX, VY, Radius, Power, RangeLeft;
+        public float TargetX, TargetY;
+        public bool Explodes;
+        public int PierceLeft;
+        public bool Alive = true;
+        internal bool Hit, NearMiss;
+    }
+
+    /// <summary>Chiêu đang chờ rơi xuống (View vẽ vùng báo trước màu hệ của bên tung).</summary>
+    public sealed class DuelStrike
+    {
+        public int Id;
+        public int Owner;
+        public HuntZone Zone;
+        public float Delay;
+        public HuntSkillDef Skill;
+        public HuntLook Look;
+        public int Index;
+        public bool Done;
+    }
+
+    /// <summary>1 bé trong trận 1vs1: thân + vị trí dùng lại <see cref="Hunter"/> của Săn quái, cùng bộ chiêu theo loài × hệ × giai đoạn.</summary>
+    public sealed class DuelFighter
+    {
+        public int Side;
+        public Hunter Body;
+        public BattleKit Kit;
+
+        public HuntMeleeDef Melee;
+        public HuntPounceDef PounceDef;
+        public HuntSkillDef SkillDef;
+        public HuntDefenseDef DefenseDef;
+        public HuntSkillDef UltimateDef;
+
+        /// <summary>Hồi đòn thường × bấy nhiêu (SPD so với đối thủ), tốc độ chạy × bấy nhiêu.</summary>
+        public float Cadence = 1f, Speed = 1f;
+
+        /// <summary>Hiệu ứng đang dính: cháy / độc / chảy máu (máu mất mỗi giây), chậm, choáng, bị hút về tâm hố đen.</summary>
+        public float DotLeft, DotDps, DotT;
+        public DotKind Dot;
+        public float SlowLeft, StunLeft;
+        public float PullLeft, PullX, PullY, PullSpeed;
+
+        /// <summary>Thống kê (thẻ kết quả, đo cân bằng, bot).</summary>
+        public float Dealt;
+        public int Hits, Hurts, Dodges, Counters, Casts;
+
+        public bool Alive => Body.Action != HunterAction.Dead;
+        public bool Stunned => StunLeft > 0f;
+        public float Hp01 => Body.Hp01;
+        public float X => Body.X;
+        public float Y => Body.Y;
+    }
+}
