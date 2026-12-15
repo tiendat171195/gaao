@@ -62,6 +62,7 @@ namespace PawAI.Walk.View
         private readonly Dictionary<int, Transform> _markers = new Dictionary<int, Transform>();
         private GlowFx _glow;
         private WalkMomentView _moments;
+        private WalkSkyView _sky;
 
         /// <summary>Đang ở màn đi dạo (App chặn mở thẻ vườn).</summary>
         public bool Ready => _ready;
@@ -132,21 +133,38 @@ namespace PawAI.Walk.View
             _moments.Picked = k => _hud.Hint(_petName + " nhặt được " + WalkCatalog.KeepsakeName(k) + ", ngậm về làm kỷ niệm", 3.2f);
             BuildMarkers();
             SetupCamera();
+            // trời đúng giờ + đúng thời tiết của vườn (mốc 4)
+            _sky = WalkSkyView.Create(transform, prep.Scene, _cam, _services.TryGet(out DayCycle cycle) ? cycle : null,
+                                      _services.TryGet(out WeatherService weather) ? weather : null, () => _pet.Feet, () => _runner.Speed);
             _rig = new WalkCamera((x, z) => prep.Scene.Map.Height(x, z));
             _rig.Snap(_pet.transform.localPosition, ToU(_runner.Facing));
             ApplyCamera();
             _world.Refresh(_cam);
             _input = new LegacyPointerInput();
             _dpi = Screen.dpi > 0 ? Mathf.Max(1f, Screen.dpi / 160f) : 1f;
-            Sfx.Music(MusicId.Garden, 0.2f);
-            Sfx.Ambience(true);
-            Sfx.Loop(LoopId.Wind, true, 0.35f);
+            Sfx.Music(MusicId.Walk, 0.26f);   // nhạc riêng: chậm, thư thả
+            Sfx.Ambience(true);   // chim / dế / gió theo giờ (WalkSkyView báo đêm ngày)
             PetVoicePlayer.Play(VoiceMood.Happy, 0.45f);
             yield return null;   // 1 khung cho cảnh lên rồi mới tan màn mờ
             _ready = true;
             _hud.HomeEnabled(true);
             _hud.SetFade(0f, 0.9f, null);
             _hud.Hint(_petName + " tự dẫn đường. Bạn cứ ngắm cảnh, chạm món lấp lánh để bé ghé ngó nhé", 5.5f);
+            StartCoroutine(SkyHint());
+        }
+
+        /// <summary>1 dòng nhỏ tả trời lúc ra cổng (sau lời chỉ dẫn): mưa, đêm, sương sớm hay nắng chiều.</summary>
+        private IEnumerator SkyHint()
+        {
+            yield return new WaitForSecondsRealtime(6.5f);
+            if (_leaving || _sky == null) yield break;
+            float h = _sky.Hour;
+            string line = _sky.Rain > 0.3f ? "Trời mưa lất phất, cả đồi cỏ thơm mùi đất ướt"
+                : _sky.Night > 0.6f ? "Trời tối rồi, đèn lồng dọc đường đã sáng, đom đóm bay quanh " + _petName
+                : h >= 4.6f && h < 8f ? "Sáng sớm, sương còn giăng mỏng trên đồi"
+                : h >= 16.3f && h < 19f ? "Nắng chiều vàng ươm trên đồi cỏ"
+                : null;
+            if (line != null && _runner != null && _runner.CurrentMoment < 0) _hud.Hint(line, 4f);
         }
 
         private void Fail()
@@ -237,7 +255,6 @@ namespace PawAI.Walk.View
             Vector3 f = _pet.Feet;
             Shader.SetGlobalVector("_PawAIPet", new Vector4(f.x, f.y, f.z, 0.55f));
             Shader.SetGlobalVector("_PawAIRipple", Vector4.zero);
-            Shader.SetGlobalVector("_PawAIWeather", new Vector4(0f, 0f, 0.2f, 0f));   // mốc 4: thời tiết riêng của chuyến đi
         }
 
         private void ApplyCamera()
@@ -605,7 +622,7 @@ namespace PawAI.Walk.View
             _hud.SetFade(1f, 0.7f, _failed ? null : "Về tới vườn rồi");
             while (!_hud.Covered) yield return null;
             WalkTrip trip = _failed || _runner == null ? null : _runner.ToTrip();
-            Sfx.Loop(LoopId.Wind, false);
+            _sky?.Restore();
             RestoreCamera();
             WalkFadeOut.Begin(0.8f);   // vườn hiện lại dần, không bật cái rụp
             Action<WalkTrip> done = _onExit;

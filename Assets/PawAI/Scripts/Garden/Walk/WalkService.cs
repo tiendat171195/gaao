@@ -136,11 +136,13 @@ namespace PawAI.Garden
         /// <summary>Hạt giống của ngày (gió hôm nay có hay không).</summary>
         public Func<uint> DaySalt { get; set; }
 
+        /// <summary>Giờ của vườn (bootstrap nối DayCycle.Hour: theo giờ chỉnh thử / tắt ngày đêm). null = giờ đồng hồ.</summary>
+        public Func<float> Hour { get; set; }
+
         /// <summary>Giờ + trời lúc này (khoảnh khắc, bưu thiếp, ánh sáng của màn đi dạo).</summary>
         public WalkConditions Conditions()
         {
-            DateTime local = _toLocal(_time.UtcNow);
-            float hour = (float)local.TimeOfDay.TotalHours;
+            float hour = Hour != null ? Hour() : (float)_toLocal(_time.UtcNow).TimeOfDay.TotalHours;
             return Weather != null ? WalkConditions.From(hour, Weather(), DaySalt?.Invoke() ?? 0u) : WalkConditions.Plain(hour);
         }
 

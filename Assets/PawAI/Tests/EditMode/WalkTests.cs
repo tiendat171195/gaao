@@ -36,6 +36,16 @@ namespace PawAI.Tests
             return t;
         }
 
+        [Test]
+        public void Conditions_FollowTheGardenClock_WhenHooked()
+        {
+            Assert.That(_walks.Conditions().Hour, Is.EqualTo((float)_f.Time.UtcNow.TimeOfDay.TotalHours).Within(0.01f), "chưa nối: giờ đồng hồ");
+            _walks.Hour = () => 22.5f;   // vườn đang ép giờ (bảng DEV) hoặc tắt ngày đêm
+            WalkConditions c = _walks.Conditions();
+            Assert.That(c.Hour, Is.EqualTo(22.5f));
+            Assert.That(c.Time, Is.EqualTo(WalkTime.Night), "trời + khoảnh khắc của chuyến đi theo đúng giờ của vườn");
+        }
+
         // ---------------------------------------------------------------- danh mục
 
         [Test]

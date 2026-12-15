@@ -55,7 +55,7 @@ namespace PawAI.Tests
         [Test]
         public void Music_LengthMatchesTempo_AndLoopsSeamlessly()
         {
-            foreach (MusicId id in new[] { MusicId.Garden, MusicId.Battle })
+            foreach (MusicId id in new[] { MusicId.Garden, MusicId.Battle, MusicId.Walk })
             {
                 float[] s = SoundSynth.Music(id);
                 AssertClean(s, id.ToString(), 0.3f);
@@ -64,6 +64,7 @@ namespace PawAI.Tests
             }
             Assert.AreEqual(32f * 60f / 90f, SoundSynth.MusicSeconds(MusicId.Garden), 1e-3f, "nhạc vườn 90 nhịp / phút");
             Assert.Less(SoundSynth.MusicSeconds(MusicId.Battle), SoundSynth.MusicSeconds(MusicId.Garden), "nhạc trận nhanh hơn");
+            Assert.Greater(SoundSynth.MusicSeconds(MusicId.Walk), SoundSynth.MusicSeconds(MusicId.Garden), "nhạc đi dạo chậm hơn nhạc vườn");
         }
 
         [Test]

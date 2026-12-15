@@ -213,6 +213,7 @@ namespace PawAI.App
             var dayCycle = new DayCycle(() => time.UtcNow.ToLocalTime()) { Enabled = settings.DayNightOn };
             Services.Register(dayCycle);
             brain.Bedtime = () => dayCycle.IsBedtime;
+            walks.Hour = () => dayCycle.Hour;   // đi dạo: trời / khoảnh khắc theo đúng giờ của vườn
             bus.Subscribe<SettingsChanged>(e =>
             {
                 PawAI.Core.Unity.Sfx.SoundOn = e.Settings.SoundOn;

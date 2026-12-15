@@ -32,7 +32,7 @@ namespace PawAI.Core.Audio
     /// <summary>Tiếng lặp: gió + lá (nền vườn), nước hồ, tắm, thở khi ngủ, gừ gừ khi được vuốt ve, dế kêu ban đêm (Phase 10.1).</summary>
     public enum LoopId { Wind = 0, Pond = 1, Bath = 2, Sleep = 3, Purr = 4, Crickets = 5, Rain = 6 }
 
-    public enum MusicId { None = 0, Garden = 1, Battle = 2 }
+    public enum MusicId { None = 0, Garden = 1, Battle = 2, Walk = 3 }
 
     /// <summary>
     /// Tạo âm thanh bằng code (C# thuần, không dùng Unity, có test): ra mảng mẫu mono 22.050 Hz, giá trị -1..1.
@@ -1096,10 +1096,10 @@ namespace PawAI.Core.Audio
 
         // ------------------------------------------------------------------ nhạc nền
 
-        public static float[] Music(MusicId id) => id == MusicId.Battle ? BattleMusic() : GardenMusic();
+        public static float[] Music(MusicId id) => id == MusicId.Battle ? BattleMusic() : id == MusicId.Walk ? WalkMusic() : GardenMusic();
 
         /// <summary>Độ dài 1 vòng nhạc (giây): 8 ô nhịp 4/4.</summary>
-        public static float MusicSeconds(MusicId id) => 32f * 60f / (id == MusicId.Battle ? 128f : 90f);
+        public static float MusicSeconds(MusicId id) => 32f * 60f / (id == MusicId.Battle ? 128f : id == MusicId.Walk ? 72f : 90f);
 
         /// <summary>
         /// Nhạc vườn: êm, vui, 90 nhịp/phút, Đô trưởng (C – Am – F – G...). Mộc cầm chơi giai điệu, đệm nền mềm,
@@ -1143,6 +1143,41 @@ namespace PawAI.Core.Audio
                 if (k % 4 == 2) Wood(b, k * beat * 0.5f, 0.07f, true);
             }
             return Normalize(b, 0.7f);
+        }
+
+        /// <summary>
+        /// Nhạc đi dạo: chậm, thư thả, 72 nhịp/phút, Đô trưởng mềm (Fmaj7 – Em7 – Dm7 – Cmaj7, lặp, kết Dm7/G – C).
+        /// Đệm dài vào chậm ra chậm, trầm 1 nốt mỗi ô, giai điệu ngũ cung thưa, lắc rất nhẹ. 8 ô nhịp, vòng liền mạch.
+        /// </summary>
+        private static float[] WalkMusic()
+        {
+            const float bpm = 72f;
+            float beat = 60f / bpm;
+            float[] b = Buf(MusicSeconds(MusicId.Walk));
+            var chords = new (float at, float len, float[] pad, float bass)[]
+            {
+                (0, 4, new[] { 57f, 60f, 64f }, 41f), (4, 4, new[] { 55f, 59f, 62f }, 40f),
+                (8, 4, new[] { 57f, 60f, 65f }, 38f), (12, 4, new[] { 55f, 59f, 64f }, 48f),
+                (16, 4, new[] { 57f, 60f, 64f }, 41f), (20, 4, new[] { 55f, 59f, 62f }, 40f),
+                (24, 2, new[] { 57f, 60f, 65f }, 38f), (26, 2, new[] { 55f, 59f, 62f }, 43f),
+                (28, 4, new[] { 55f, 59f, 64f }, 48f),
+            };
+            foreach (var c in chords)
+            {
+                Pad(b, c.at * beat, c.pad, c.len * beat, 0.045f, true, 1.2f, 1.5f);
+                Bass(b, c.at * beat, Midi(c.bass), beat * 2.5f, 0.14f, 1.2f, true);
+            }
+            var melody = new (float at, float midi, float len)[]
+            {
+                (1, 76, 1.5f), (2.5f, 74, 0.5f), (3, 72, 1), (5, 71, 1), (6, 67, 2),
+                (9, 69, 1), (10, 72, 1), (11, 74, 1), (12, 76, 3),
+                (17, 79, 1), (18, 76, 0.5f), (18.5f, 74, 0.5f), (19, 72, 1), (21, 71, 1), (22, 74, 2),
+                (24.5f, 72, 0.5f), (25, 69, 1), (26, 71, 1), (27, 74, 1), (28, 72, 3),
+            };
+            foreach (var m in melody) Mallet(b, m.at * beat, Midi(m.midi), 0.17f, 2.2f / Math.Max(0.5f, m.len), true);
+            for (int k = 0; k < 32; k++)   // lắc rất nhẹ mỗi nhịp, như tiếng lá
+                Shaker(b, k * beat, k % 2 == 0 ? 0.022f : 0.014f, (uint)(700 + k), true);
+            return Normalize(b, 0.6f);
         }
 
         /// <summary>

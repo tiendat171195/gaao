@@ -39,6 +39,9 @@ namespace PawAI.Garden.Scenery
         /// <summary>Biển chỉ đường ở ngã rẽ (theo Id ngã rẽ): chân cột + hướng 2 lối.</summary>
         public readonly Dictionary<int, Vector3> Signs = new Dictionary<int, Vector3>();
 
+        /// <summary>Đèn lồng trên cột dọc đường (tâm hộp đèn): tối thì toả quầng sáng ấm.</summary>
+        public readonly List<Vector3> Lamps = new List<Vector3>();
+
         private Dictionary<long, List<int>> _blockGrid;
 
         public float HeightAt(float x, float z) => Map.Height(x, z);
@@ -665,6 +668,7 @@ namespace PawAI.Garden.Scenery
                         Vector2 q = p + new Vector2(-dir.Y, dir.X) * (k % 2 == 0 ? 1.35f : -1.35f);
                         if (_m.OnCrossing(p) || !Dry(q, 0.5f) || NearSpotLook(q, 4f) || PathD(q) < 1.1f) continue;
                         StructureGen.GatePost(_st, G(q, -0.05f), _seed++);
+                        _s.Lamps.Add(G(q, -0.05f + 1.68f));
                         Block(q, 0.16f);
                     }
             }

@@ -125,6 +125,7 @@ namespace PawAI.Core.Unity
                     foreach (SoundId id in (SoundId[])Enum.GetValues(typeof(SoundId))) Enqueue(SoundKey + (int)id, SoundSynth.Sound(id));
                     foreach (LoopId id in (LoopId[])Enum.GetValues(typeof(LoopId)))
                         if (id != LoopId.Wind) Enqueue(LoopKey + (int)id, SoundSynth.Loop(id));
+                    Enqueue(MusicKey + (int)MusicId.Walk, SoundSynth.Music(MusicId.Walk));   // dạo cùng bé
                     Enqueue(MusicKey + (int)MusicId.Battle, SoundSynth.Music(MusicId.Battle));
                 }
                 catch (Exception)

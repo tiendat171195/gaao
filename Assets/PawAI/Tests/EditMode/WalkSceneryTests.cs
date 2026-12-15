@@ -102,6 +102,18 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void LanternsLineThePathAndGlowAboveTheGround()
+        {
+            Assert.That(Scene.Lamps.Count, Is.GreaterThanOrEqualTo(6), "đủ đèn lồng để tối còn thấy đường");
+            foreach (var l in Scene.Lamps)
+            {
+                float g = Scene.HeightAt(l.X, l.Z);
+                Assert.That(l.Y - g, Is.InRange(1.5f, 1.8f), "hộp đèn ở đầu cột");
+                Assert.That(Scene.Map.PathDistance(l.X, l.Z, 30f), Is.InRange(0.9f, 3f), "đèn đứng sát mép đường mòn");
+            }
+        }
+
+        [Test]
         public void WalksWithSceneryBlockersStillFinish()
         {
             for (int seed = 1; seed <= 20; seed++)
