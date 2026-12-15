@@ -265,7 +265,7 @@ namespace PawAI.Garden
             for (float d = 0.5f; d <= len + 0.01f; d += 0.5f)
             {
                 Vector2 q = from + dir * Math.Min(d, len);
-                if (Map.PathDistance(q.X, q.Y, Config.DetourMax + 1f) > Config.DetourMax) break;
+                if (PolylineDistance(E.Points, q, out _) > Config.DetourMax) break;   // tính từ đoạn đang đi: chạm liên tục cũng không trôi sang lối khác
                 if (!Map.OnCrossing(q) && Map.Water(q.X, q.Y, out _)) break;
                 if (Blocked != null && Blocked(q)) break;
                 last = q;
@@ -274,8 +274,8 @@ namespace PawAI.Garden
             if (Vector2.Distance(from, last) < 1.2f) return false;
             if (last != to) last -= dir * Math.Min(0.6f, Vector2.Distance(from, last) - 1f);
             CurrentSpot = null;
-            Map.PathDistance(last.X, last.Y, 40f, out int edge, out float s);
-            _returnS = edge == Edge ? Math.Max(S, s) : S;
+            PolylineDistance(E.Points, last, out float s);
+            _returnS = Math.Max(S, Math.Min(s, S + Config.DetourMax));
             BeginApproach(last, WalkLinger.Detour, Config.DetourLinger + (float)_rng.NextDouble() * 2f);
             Emit(WalkEventKind.Detour);
             return true;
@@ -502,15 +502,16 @@ namespace PawAI.Garden
             Vector2 d = target - Pos;
             float dist = d.Length();
             float v = Config.Speed * pace * _speedJitter * (LingerKind == WalkLinger.Inspect && Phase == WalkPhase.Approach ? 1.35f : 1f);
-            if (dist <= v * dt || dist < 0.05f)
+            Vector2 dir = dist > 1e-4f ? d / dist : Facing;
+            float sp = v * SlopeFactor(Pos, dir);
+            if (dist <= sp * dt || dist < 0.05f)   // bước bằng đúng tốc độ thật: không vọt qua đích rồi lắc qua lại
             {
                 Pos = target;
                 Speed = 0f;
                 arrived();
                 return;
             }
-            Vector2 dir = d / dist;
-            Speed = v * SlopeFactor(Pos, dir);
+            Speed = sp;
             Pos += dir * Speed * dt;
             Facing = dir;
             LookAt = Pos + dir * 4f;

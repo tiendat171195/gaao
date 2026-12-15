@@ -137,6 +137,7 @@ namespace PawAI.Tests
             Assert.That(r.Phase, Is.EqualTo(WalkPhase.Linger));
             Assert.That(r.LingerKind, Is.EqualTo(WalkLinger.Detour));
             Assert.That(Map.PathDistance(r.Pos.X, r.Pos.Y), Is.LessThanOrEqualTo(14.01f));
+            Assert.That(Vector2.Distance(r.Pos, Map.Edges[r.Edge].Point(r.S)), Is.LessThan(15f));
             for (int i = 0; i < 30 * 40 && r.Phase != WalkPhase.Walking; i++) r.Tick(Dt);
             Assert.That(r.Phase, Is.EqualTo(WalkPhase.Walking));
             Assert.That(r.S, Is.GreaterThanOrEqualTo(s0));
