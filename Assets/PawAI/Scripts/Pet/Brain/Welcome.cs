@@ -35,11 +35,15 @@ namespace PawAI.Pet
         }
 
         /// <summary>Chọn cách đón. `affinity` = bé thích bạn (-1..1, trí nhớ ngắn), `wary` = độ dè dặt bẩm sinh (0..1).</summary>
+        /// <summary>Bé nhút nhát mà chưa tin bạn tới mức này thì vẫn rụt rè.</summary>
+        public const float TimidTrust = 0.6f;
+
         public static WelcomeKind Pick(BrainData b, float affinity, float wary, double awayHours)
         {
             if (b == null || awayHours < LongAwayHours) return WelcomeKind.None;
             float trust = b.Trust;
             if (trust < ShyTrust || affinity < ShyAffinity || wary > WaryShy && trust < WaryTrust) return WelcomeKind.Shy;
+            if (TreatmentRules.Timid(b) && trust < TimidTrust) return WelcomeKind.Shy;   // Brain thêm 4: bị mắng nhiều thành nhút nhát
             if (Hurt(b, awayHours) >= SulkAt && trust < LoyalTrust) return WelcomeKind.Sulk;
             return WelcomeKind.Overjoyed;
         }

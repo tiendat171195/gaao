@@ -758,6 +758,8 @@
 
 - **Brain thêm 3 — chỗ + trò yêu thích bé tự chọn** (Dec 15): mỗi lần bé vui (được vuốt ve, chơi với bạn, tự chơi, được ăn món khoái, được khen) não ghi chỗ bé đang đứng; vui vài lần ở cùng 1 chỗ thì bé chọn đó làm chỗ yêu thích (gọi theo khu gần: bờ hồ, chòi ăn, ổ ngủ, gốc cây, bãi cỏ), lâu không vui ở đó thì nhạt dần. Rảnh là bé hay tự ra chỗ đó nằm lăn, mỗi ngày 1 lần nói vì sao thích (LLM viết). Trò chơi bé vui nhiều lần nhất thành trò mê nhất: mê bóng thì hay tự lăn bóng chơi / lao theo bóng, mê đuổi bướm thì bướm hay bay xuống trêu bé; lúc nhận ra bé nói ra 1 lần (LLM) + nhớ vào ký ức. Chỗ + trò yêu thích vào phần "bé thích" của mọi lời nhắc LLM. Test: `FavoriteTests`.
 
+- **Brain thêm 4 — tính nết lớn theo cách bạn đối xử** (Dec 15): khen (bé đã hiểu lời khen) thì bé dạn dĩ hơn; mắng thì bé rụt rè hơn và bớt ham chơi; chơi với bé (không tính bé tự chơi) thì bé ham chơi hơn, bớt lười. Đổi chậm, có trần mỗi ngày (khen / mắng cả ngày cũng chỉ đổi chút). Bé bạo dạn: gọi là chạy ào tới sát bạn, kêu vui; bé nhút nhát: lại gần dè dặt, ngồi cách xa, và bạn đi vắng về thì rụt rè (trừ khi rất tin bạn). Lúc 1 tính đổi hẳn sang mức mới ("rụt rè" → "hơi dạn dĩ"...) bé nhớ vào ký ức và lúc rảnh nói với bạn mình đã đổi khác vì sao (LLM viết). Test: `TreatmentTests`.
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).

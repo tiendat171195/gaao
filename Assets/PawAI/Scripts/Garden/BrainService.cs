@@ -169,7 +169,13 @@ namespace PawAI.Garden
             _subs.Add(bus.Subscribe<PlayDone>(e =>
             {
                 Owner(OwnerAct.Play);
-                Learn(ActivityKind.Play, (TraitKind.Playful, _cfg.PlayPlayful));
+                bool self = e.Kind == PlayKind.SelfPlay || e.Kind == PlayKind.Butterfly;
+                if (self) Learn(ActivityKind.Play, (TraitKind.Playful, _cfg.PlayPlayful));
+                else
+                {
+                    Learn(ActivityKind.Play);
+                    Treat(TreatKind.Play);   // Brain thêm 4: bạn hay chơi với bé thì bé hiếu động
+                }
                 ToyKind toy = ToyOf(e.Kind);
                 if (toy != ToyKind.None) IntentHit(WishKind.Toy, (int)toy);   // bé tự chơi một mình thì không tính là bạn chiều bé
             }));
@@ -481,13 +487,16 @@ namespace PawAI.Garden
             {
                 case ChatIntent.Praise when s.Understood:
                     OwnerRules.AddTrust(b, _cfg.PraiseTrust * sm.TrustRate);
+                    Treat(TreatKind.Praise);   // Brain thêm 4: khen nhiều thì bé bạo dạn
                     break;
                 case ChatIntent.Love when s.Understood:
                     OwnerRules.AddTrust(b, _cfg.PraiseTrust * sm.TrustRate);
                     BrainRules.Nudge(b, TraitKind.Clingy, _cfg.LoveClingy, today);
+                    Treat(TreatKind.Praise);
                     break;
                 case ChatIntent.Scold when s.Understood:
                     OwnerRules.AddTrust(b, _cfg.ScoldTrust);
+                    Treat(TreatKind.Scold);   // mắng nhiều thì bé nhút nhát
                     break;
                 default:
                     OwnerRules.AddTrust(b, _cfg.TalkTrust * sm.TrustRate);   // được trò chuyện: bé quen chủ hơn chút
@@ -587,6 +596,13 @@ namespace PawAI.Garden
                     return true;
                 }
                 return false;   // đang bận / hết lượt: lát nữa kể
+            }
+            if (!string.IsNullOrEmpty(b.PendingGrowth))   // Brain thêm 4: bé nhận ra mình đã đổi khác
+            {
+                if (!AskSay(b.PendingGrowth, VoiceMood.Talk, () => !(_pets.Current?.IsSleeping ?? true))) return false;
+                b.PendingGrowth = null;
+                _pets.Save();
+                return true;
             }
             if (b.StoryDay != today) { b.StoryDay = today; b.StoriesToday = 0; }
             if (b.StoriesToday >= ReminisceRules.PerDay || (now - b.LastStoryUtc).TotalMinutes < ReminisceRules.GapMinutes) return false;
@@ -796,6 +812,16 @@ namespace PawAI.Garden
                 else if (SunnyNow?.Invoke() ?? false) d.Sun++;
                 if (local.Hour >= 21 || local.Hour < 5) d.Night++;
             }
+        }
+
+        /// <summary>Brain thêm 4: tính nết lớn theo cách bạn đối xử; đổi hẳn sang mức mới thì bé sẽ nói ra (LLM viết, lúc rảnh).</summary>
+        private void Treat(TreatKind t)
+        {
+            BrainData b = Data;
+            if (b == null) return;
+            string facts = TreatmentRules.Apply(b, t, Today);
+            if (facts != null) b.PendingGrowth = facts;
+            _pets.Save();
         }
 
         /// <summary>Bé vừa cùng bạn làm 1 việc: đếm thói quen + đổi tính nết.</summary>

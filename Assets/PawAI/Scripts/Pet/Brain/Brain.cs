@@ -214,6 +214,9 @@ namespace PawAI.Pet
         public int DreamPending = -1;
         public DateTime DreamUtc;
 
+        /// <summary>Brain thêm 4: tính nết vừa đổi hẳn theo cách bạn đối xử, bé chưa kịp nói ra ("chuyện lúc này" cho LLM).</summary>
+        public string PendingGrowth;
+
         /// <summary>Bé tự giới thiệu mình (bộ não LLM viết lại mỗi lần ngẫm; chưa có thì luật viết).</summary>
         public string SelfSummary;
 

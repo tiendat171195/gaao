@@ -607,6 +607,9 @@ namespace PawAI.Garden
             if ((now - _calledUtc).TotalSeconds < 30)
             {
                 _calledUtc = DateTime.MinValue;
+                BrainData brain = p.Brain;   // Brain thêm 4: bé bạo dạn chạy ào tới sát bạn, bé nhút nhát lại gần dè dặt, ngồi cách xa
+                if (TreatmentRules.Timid(brain)) return Front(petPos, PetDrive.GreetPlayer, 2.8f, _cfg.GreetLinger, IdleAct.Sit, false, VoiceMood.Surprise);
+                if (TreatmentRules.Bold(brain)) return Front(petPos, PetDrive.GreetPlayer, 1.0f, _cfg.GreetLinger, IdleAct.TailFlick, true, VoiceMood.Happy);
                 return Front(petPos, PetDrive.GreetPlayer, 1.6f, _cfg.GreetLinger, IdleAct.TailFlick, true, null);
             }
             // 1) vuốt quá tay / vừa bị đánh thức mà khó chịu: bỏ ra chỗ khác ngồi liếm lông
