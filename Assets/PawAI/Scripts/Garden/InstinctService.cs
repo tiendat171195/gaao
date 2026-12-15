@@ -30,6 +30,9 @@ namespace PawAI.Garden
         /// <summary>Brain thêm 1: bé đón bạn quay lại trong bấy nhiêu phút (bé ngủ quá lâu thì thôi); dỗi tối đa bấy nhiêu phút rồi tự nguôi.</summary>
         public float WelcomeWindowMinutes = 10f, SulkMinutes = 4f;
 
+        /// <summary>Brain thêm 3: ra chỗ yêu thích cách nhau bấy nhiêu phút, nằm lại đó bấy nhiêu giây.</summary>
+        public float FavSpotCooldown = 10f, FavSpotLinger = 16f;
+
         /// <summary>Phase 26: việc theo hệ bé muốn (rình đêm, phơi nắng, vờn ở sân tập, đi một vòng canh vườn): cách nhau + đứng lại.</summary>
         public float ProwlCooldown = 10f, SunbatheCooldown = 15f, SparCooldown = 10f, PatrolCooldown = 10f;
         public float ProwlLinger = 8f, SunbatheLinger = 14f, SparLinger = 6f, PatrolLinger = 6f;
@@ -390,6 +393,15 @@ namespace PawAI.Garden
             r.LastPlayUtc = now;
             Feel(self ? Stimulus.SelfPlayed : Stimulus.Played, 0.35f + 0.4f * Trait(TraitKind.Playful), self ? null : "player");
             RecallRules.Learn(r, "toy:" + (int)k, 0.3f + 0.5f * Trait(TraitKind.Playful), Today);
+            int fav = FavoriteRules.FavoriteToy(r);
+            if (fav >= 0 && fav != r.FavToy)   // Brain thêm 3: bé nhận ra mình mê trò này nhất
+            {
+                r.FavToy = fav;
+                Jot("Mình mê " + FavoriteRules.ToyName(fav) + " nhất");
+                BrainData b = _pets.Current?.Brain;
+                if (b != null) BrainRules.Remember(b, "Mình mê " + FavoriteRules.ToyName(fav) + " nhất", Today, 2);
+                SayMoment?.Invoke(FavoriteRules.ToyFacts(fav), VoiceMood.Happy);
+            }
             Live(AdultForm.Fire, _cfg.LivedPlay * (self ? 0.6f : 1f));   // hiếu động, mê vờn
             if (!self)
             {
@@ -432,6 +444,89 @@ namespace PawAI.Garden
                 Association a = RecallRules.Learn(r, key, valence, Today);
                 NoteBond(a);
             }
+            if (valence >= 0.3f && _hasPos) LearnPlace(r, s, valence);   // Brain thêm 3: chỗ bé hay vui thành chỗ yêu thích
+        }
+
+        // ------------------------------------------------------------------ Brain thêm 3: chỗ + trò yêu thích
+
+        private Vector2 _petPos;
+        private bool _hasPos;
+
+        private static string MomentOf(Stimulus s)
+        {
+            switch (s)
+            {
+                case Stimulus.Petted: return "được bạn vuốt ve";
+                case Stimulus.Played: return "chơi với bạn";
+                case Stimulus.SelfPlayed: return "tự chơi vui ơi là vui";
+                case Stimulus.FedFavorite: return "được ăn món khoái";
+                case Stimulus.Called: return "được bạn khen";
+                default: return null;
+            }
+        }
+
+        private void LearnPlace(RecallData r, Stimulus s, float joy)
+        {
+            if (s == Stimulus.Ate || s == Stimulus.Fed) joy *= 0.4f;   // ăn thì luôn ở chòi ăn: tính ít
+            PlaceMemory chosen = FavoriteRules.Learn(r, _petPos, Math.Min(1f, joy), MomentOf(s), Today);
+            if (chosen == null) return;
+            string place = PlaceName(chosen);
+            Jot("Mình chọn " + place + " làm chỗ yêu thích của mình");
+            BrainData b = _pets.Current?.Brain;
+            if (b != null) BrainRules.Remember(b, "Mình chọn " + place + " làm chỗ yêu thích", Today, 2);
+        }
+
+        /// <summary>Tên chỗ yêu thích cho dễ hiểu (theo khu gần, gốc cây, bãi cỏ).</summary>
+        public string PlaceName(PlaceMemory m)
+        {
+            var at = new Vector2(m.X, m.Y);
+            int zone = 0;
+            float best = 3f;
+            foreach (GardenZone z in _layout.Zones)
+            {
+                float d = Vector2.Distance(z.UsePoint, at);
+                if (d < best && FavoriteZone(z.Type)) { best = d; zone = (int)z.Type; }
+            }
+            TreeSpot tree = WeatherComfort.NearestTree(at, Trees?.Invoke());
+            bool under = tree != null && Vector2.Distance(new Vector2(tree.Base.X, tree.Base.Z), at) < tree.TrunkRadius + 2.2f;
+            return FavoriteRules.PlaceName(zone, under);
+        }
+
+        private static bool FavoriteZone(ZoneType t) =>
+            t == ZoneType.FoodHut || t == ZoneType.Pond || t == ZoneType.Bed || t == ZoneType.Bench || t == ZoneType.Farm ||
+            t == ZoneType.TrainingGround && Features.TrainingGround;
+
+        /// <summary>Chỗ yêu thích hiện tại (null = chưa có).</summary>
+        public PlaceMemory FavoritePlace => FavoriteRules.Favorite(Recall);
+
+        /// <summary>Trò bé mê nhất (PlayKind), -1 = chưa có.</summary>
+        public int FavoriteToy => FavoriteRules.FavoriteToy(Recall);
+
+        /// <summary>Bé thích gì (cho LLM biết khi viết lời bé): chỗ yêu thích, trò mê nhất.</summary>
+        public List<string> FavoriteLikes()
+        {
+            var likes = new List<string>();
+            PlaceMemory m = FavoritePlace;
+            if (m != null) likes.Add(PlaceName(m));
+            string toy = FavoriteRules.ToyName(FavoriteToy);
+            if (toy != null) likes.Add(toy);
+            return likes;
+        }
+
+        private InstinctChoice FavSpotChoice(RecallData r, bool usual)
+        {
+            PlaceMemory m = FavoriteRules.Favorite(r);
+            if (m == null) return null;
+            string place = PlaceName(m);
+            if (r.FavSpotToldDay != Today && SayMoment != null && SayMoment(FavoriteRules.SpotFacts(place, m.Moment), VoiceMood.Content))
+                r.FavSpotToldDay = Today;   // mỗi ngày nói 1 lần vì sao thích chỗ này (LLM viết)
+            else if (Chance(0.5)) Jot("Mình ra " + place + " nằm, chỗ ruột của mình");
+            return new InstinctChoice
+            {
+                Drive = PetDrive.FavSpot, Target = _layout.Clamp(Near(new Vector2(m.X, m.Y), 0.4f), 0.6f), Linger = _cfg.FavSpotLinger,
+                Pose = Chance(0.5) ? IdleAct.RollOver : IdleAct.Sit,
+                Voice = usual && Chance(0.4) ? VoiceMood.Content : (VoiceMood?)null,
+            };
         }
 
         /// <summary>Lặp lại 1 nếp (xem RecallRules.Practice); đủ mạnh thì bé ghi thành ký ức + nói ra 1 lần.</summary>
@@ -459,6 +554,8 @@ namespace PawAI.Garden
             RecallData r = Recall;
             PetData p = _pets.Current;
             if (r == null || p == null || p.IsSleeping) return null;
+            _petPos = petPos;
+            _hasPos = true;
             DateTime now = _time.UtcNow;
             Daily(r, now);
             RenewMindset(r, now);
@@ -786,6 +883,8 @@ namespace PawAI.Garden
                 }
                 case PetDrive.Groom:
                     return new InstinctChoice { Drive = d, Linger = _cfg.GroomLinger, Pose = IdleAct.Groom };
+                case PetDrive.FavSpot:
+                    return FavSpotChoice(r, usual);
                 case PetDrive.WatchPlayer:
                     return Front(petPos, d, 2.4f, _cfg.WatchLinger, IdleAct.Sit, false, usual && Chance(0.3) ? VoiceMood.Content : (VoiceMood?)null);
                 case PetDrive.Sulk:
@@ -880,6 +979,7 @@ namespace PawAI.Garden
                 case PetDrive.RainPlay: return _cfg.RainPlayCooldown;
                 case PetDrive.Shade: return _cfg.ShadeCooldown;
                 case PetDrive.SunPlay: return _cfg.SunPlayCooldown;
+                case PetDrive.FavSpot: return _cfg.FavSpotCooldown;
                 default: return 0f;
             }
         }
@@ -1182,6 +1282,7 @@ namespace PawAI.Garden
         {
             int days = RecallRules.Consolidate(r, Today, now);
             if (days <= 0) return;
+            FavoriteRules.Decay(r, days);   // Brain thêm 3: lâu không vui ở đâu thì chỗ đó nhạt dần
             // Phase 26: điều bé muốn trôi dần về những gì bé thích; muốn rõ một hệ thì thỉnh thoảng mơ thấy nó (nhật ký)
             PetData p = _pets.Current;
             Personality pers = p?.Hidden?.Personality ?? Personality.Calm;
@@ -1266,6 +1367,7 @@ namespace PawAI.Garden
                 case PetDrive.Shelter: return "Cứ " + when + " là mình chạy vào trú";
                 case PetDrive.Shade: return "Mình hay nằm bóng cây lúc " + when;
                 case PetDrive.SunPlay: return "Mình hay chạy nhảy ngoài nắng lúc " + when;
+                case PetDrive.FavSpot: return "Mình hay ra chỗ yêu thích lúc " + when;
                 default: return null;
             }
         }

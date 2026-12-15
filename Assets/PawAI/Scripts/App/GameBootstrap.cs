@@ -237,7 +237,12 @@ namespace PawAI.App
                 Stage = () => (int)evo.Stage,
                 Element = () => (int)PawAI.Battle.BattleSession.KitOf(evo).Element,
                 BondLevel = () => bond.Level,
-                Likes = () => Likes(bond),
+                Likes = () =>
+                {
+                    var likes = Likes(bond);
+                    if (_instinct != null) likes.AddRange(_instinct.FavoriteLikes());   // Brain thêm 3: chỗ + trò bé tự chọn
+                    return likes;
+                },
                 WeatherOf = weatherOf,
             };
             Services.Register(_brain);
@@ -262,10 +267,12 @@ namespace PawAI.App
             wishes.Leaning = () => _brain.TodayIntent;
             wishes.BrainTaste = _brain.WishTaste;   // mốc 6: bé đòi gì do não quyết (tính nết, giờ quen của chủ, chủ hay chiều, trời)
             _brain.WishNow = () => wishes.Current;
+            play.Favorite = () => _instinct?.FavoriteToy ?? -1;
             play.Eager = () =>
             {
                 DayIntent today = _brain.TodayIntent;
                 if (today != null && today.Kind == (int)WishKind.Toy && today.Value == (int)ToyKind.Ball) return true;
+                if (_instinct != null && FavoriteRules.IsBall(_instinct.FavoriteToy)) return true;   // Brain thêm 3: bé tự mê bóng (từ những lần vui)
                 return bond.FavoriteToy == ToyKind.Ball;   // 13/12: bé khoái bóng nhất thì rảnh là tự chơi, không đợi bạn ném
             };
             chatter.BrainLine = cue =>   // câu bé tự nghĩ (LLM nghĩ sẵn); hết câu thì bé chỉ kêu

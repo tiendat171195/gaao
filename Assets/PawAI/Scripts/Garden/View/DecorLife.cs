@@ -370,7 +370,7 @@ namespace PawAI.Garden.View
         private void EndChase(PetController pet, bool reward)
         {
             _chaser = -1;
-            _chaseIn = UnityEngine.Random.Range(45f, 90f);
+            _chaseIn = _play != null && _play.LovesButterflies ? UnityEngine.Random.Range(20f, 40f) : UnityEngine.Random.Range(45f, 90f);   // bé mê đuổi bướm: hay rủ hơn
             if (pet == null) return;
             if (reward && _play.Reward(PlayKind.Butterfly)) pet.Cheer(2);
             if (pet.PlayOwner == (object)this) pet.StopPlay();

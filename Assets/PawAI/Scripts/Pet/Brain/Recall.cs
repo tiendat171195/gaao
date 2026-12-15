@@ -37,6 +37,9 @@ namespace PawAI.Pet
         RainPlay = 14,   // chạy nhảy, lăn lộn dưới mưa (lông ướt sũng) — sống theo Nước
         Shade = 15,      // nắng gắt: tìm bóng cây nằm — nghiêng Bóng tối chút
         SunPlay = 16,    // nắng đẹp mà ham chơi: chạy nhảy ngoài nắng
+
+        // Brain thêm 3
+        FavSpot = 17,    // tự ra chỗ yêu thích (nơi bé hay được vui)
     }
 
     /// <summary>Lúc mà một thói quen gắn vào: theo giờ trong ngày hoặc theo việc vừa xảy ra.</summary>
@@ -125,6 +128,11 @@ namespace PawAI.Pet
         public List<string> Feelings = new List<string>();
         public string PrevFeelDay;
         public List<string> PrevFeelings = new List<string>();
+
+        /// <summary>Brain thêm 3: những chỗ bé từng vui (chỗ điểm cao nhất = chỗ yêu thích), trò bé mê nhất đã nhận ra, hôm nào đã kể chỗ yêu thích.</summary>
+        public List<PlaceMemory> Places = new List<PlaceMemory>();
+        public int FavToy = -1;
+        public string FavSpotToldDay;
 
         /// <summary>
         /// Điều bé muốn (Phase 26): 5 số tổng 1 theo thứ tự Lửa, Nước, Ánh sáng, Thép, Bóng tối (<see cref="ElementDesire"/>).
@@ -487,6 +495,8 @@ namespace PawAI.Pet
                 Add(list, PetDrive.Sunbathe, 0.02f + 0.25f * Pull(AdultForm.Light) + 0.05f * (1f - q.Chronotype));
             if (c.Energy > 40f) Add(list, PetDrive.Spar, 0.02f + 0.25f * Pull(AdultForm.Fire) + 0.05f * q.Restless);
             Add(list, PetDrive.Patrol, 0.02f + 0.25f * Pull(AdultForm.Steel) + 0.05f * q.Routine);
+            PlaceMemory fav = FavoriteRules.Favorite(r);   // Brain thêm 3: hay quay lại chỗ yêu thích
+            if (fav != null) Add(list, PetDrive.FavSpot, 0.04f + 0.14f * Math.Min(1f, fav.Score / 6f) + (c.Raining ? -0.04f : 0f));
             float farm = Affinity(r, "spot:" + (int)PetSpot.Farm);
             Add(list, PetDrive.VisitFarm, 0.03f + 0.08f * T(TraitKind.Curious) + 0.12f * Math.Max(0f, farm));
             Add(list, PetDrive.Groom, 0.03f + 0.12f * q.Groomer + (c.SinceMealMin >= 0 && c.SinceMealMin < 15 ? 0.15f * q.Groomer : 0f));
@@ -652,6 +662,7 @@ namespace PawAI.Pet
             if (r.Quirks == null) r.Quirks = new Quirks();
             if (r.Mindset == null) r.Mindset = new Mindset();
             if (r.Feelings == null) r.Feelings = new List<string>();
+            if (r.Places == null) r.Places = new List<PlaceMemory>();
             if (r.PrevFeelings == null) r.PrevFeelings = new List<string>();
             r.Feelings.RemoveAll(string.IsNullOrEmpty);
             r.PrevFeelings.RemoveAll(string.IsNullOrEmpty);

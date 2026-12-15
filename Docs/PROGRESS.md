@@ -756,6 +756,8 @@
 
 - **Brain thêm 2 — bé tự kể chuyện cũ + kể giấc mơ** (Dec 15): lúc bạn ở vườn, thỉnh thoảng (cách nhau ≥50 phút, ≤3 chuyện/ngày, bé thức) bé chợt nhớ 1 ký ức từ hôm qua trở về trước và kể; ký ức hợp lúc này được ưu tiên (đang mưa thì nhớ chuyện mưa, tối thì chuyện đêm), chuyện đã kể thì 4 hôm sau mới kể lại. Sáng ra (5–12 giờ) bé kể giấc mơ đêm qua (giấc mơ LLM chọn lúc ngẫm lại ngày, chỉ tả hình ảnh, không nêu hệ). Lời do LLM viết qua `MindKind.Say` (~850 token); không có LLM thì bé không kể. Test: `ReminisceTests`.
 
+- **Brain thêm 3 — chỗ + trò yêu thích bé tự chọn** (Dec 15): mỗi lần bé vui (được vuốt ve, chơi với bạn, tự chơi, được ăn món khoái, được khen) não ghi chỗ bé đang đứng; vui vài lần ở cùng 1 chỗ thì bé chọn đó làm chỗ yêu thích (gọi theo khu gần: bờ hồ, chòi ăn, ổ ngủ, gốc cây, bãi cỏ), lâu không vui ở đó thì nhạt dần. Rảnh là bé hay tự ra chỗ đó nằm lăn, mỗi ngày 1 lần nói vì sao thích (LLM viết). Trò chơi bé vui nhiều lần nhất thành trò mê nhất: mê bóng thì hay tự lăn bóng chơi / lao theo bóng, mê đuổi bướm thì bướm hay bay xuống trêu bé; lúc nhận ra bé nói ra 1 lần (LLM) + nhớ vào ký ức. Chỗ + trò yêu thích vào phần "bé thích" của mọi lời nhắc LLM. Test: `FavoriteTests`.
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).

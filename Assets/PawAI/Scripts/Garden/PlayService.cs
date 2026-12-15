@@ -82,6 +82,11 @@ namespace PawAI.Garden
         /// <summary>Hôm nay bé mong chơi bóng nhất (Phase 14.5, App gắn): rảnh là bé hay tự đẩy bóng chơi, không đợi chán.</summary>
         public Func<bool> Eager { get; set; }
 
+        /// <summary>Brain thêm 3: trò bé mê nhất (PlayKind, -1 = chưa có): mê đuổi bướm thì bướm bay xuống trêu bé thường hơn.</summary>
+        public Func<int> Favorite { get; set; }
+
+        public bool LovesButterflies => Favorite != null && Favorite() == (int)PlayKind.Butterfly;
+
         /// <summary>Bé có muốn tự đẩy bóng chơi lúc rảnh không (chán + còn khỏe; hôm nay mong chơi bóng thì vui vẫn chơi, hay chơi gấp đôi).</summary>
         public bool WantsSelfPlay(double roll)
         {
