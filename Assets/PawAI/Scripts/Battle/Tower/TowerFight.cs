@@ -35,6 +35,24 @@ namespace PawAI.Battle
             return fallback;
         }
 
+        /// <summary>
+        /// Tên đối thủ hiển thị: tầng bé nhiễm bóng ghi tên theo loài ("Cáo Hắc Ám"), nhưng bản chỉ có Mèo (allSpecies tắt) thì đối thủ
+        /// là Mèo — đổi chữ loài ở đầu tên cho khớp hình. Tên riêng của trùm / quái giữ nguyên.
+        /// </summary>
+        public static string FoeNameFor(TowerFloor f, bool allSpecies)
+        {
+            if (f == null || string.IsNullOrEmpty(f.FoeName) || f.Monster || allSpecies || f.Species == Species.Cat) return f?.FoeName;
+            string sp = SpeciesCatalog.Get(f.Species).Name, cat = SpeciesCatalog.Get(Species.Cat).Name;
+            return f.FoeName.StartsWith(sp + " ", StringComparison.Ordinal) ? cat + f.FoeName.Substring(sp.Length) : f.FoeName;
+        }
+
+        /// <summary>Hệ đối thủ sẽ mang khi bé mình hệ `mine` (tầng khắc hệ chọn theo bé; Baby chưa có hệ; quái không hệ).</summary>
+        public static BattleElement FoeElementFor(TowerFloor f, BattleElement mine)
+        {
+            if (f.Monster || f.Stage == EvolutionStage.Baby) return BattleElement.None;
+            return f.CounterPick ? CounterOf(mine, f.Element) : f.Element;
+        }
+
         public static TowerFight Build(TowerFloor f, HunterStats me, BattleKit myKit, PetStats foe, ulong seed,
                                        DuelConfig cfg = null, TowerConfig tc = null, bool allSpecies = false)
         {
@@ -54,8 +72,7 @@ namespace PawAI.Battle
                 fight.FoeSpecies = Species.Cat;
                 return fight;
             }
-            BattleElement e = f.CounterPick ? CounterOf(myKit.Element, f.Element) : f.Element;
-            if (f.Stage == EvolutionStage.Baby) e = BattleElement.None;   // Baby chưa có hệ
+            BattleElement e = FoeElementFor(f, myKit.Element);   // Baby chưa có hệ
             Species sp = allSpecies ? f.Species : Species.Cat;
             fight.FoeSpecies = sp;
             fight.FoeKit = new BattleKit(e, (int)f.Stage, (int)sp, 0);

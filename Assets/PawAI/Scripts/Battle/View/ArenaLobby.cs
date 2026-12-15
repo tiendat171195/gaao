@@ -38,6 +38,9 @@ namespace PawAI.Battle.View
         /// <summary>Đấu được không (thú khỏe, thức, đủ sức) + lý do nếu không.</summary>
         public bool CanFight;
         public string Cant;
+
+        /// <summary>Leo tháp bật: dòng trên nút "Leo tháp" (vd "Tầng 12 · ★ 30"); null = không có nút.</summary>
+        public string TowerLine;
     }
 
     /// <summary>Trạng thái lúc tìm trận (App trả mỗi khung).</summary>
@@ -81,7 +84,7 @@ namespace PawAI.Battle.View
         private Canvas _canvas;
         private RectTransform _safe, _page;
         private ArenaLobbyInfo _info;
-        private Action _onFind, _onPractice, _onClose;
+        private Action _onFind, _onPractice, _onClose, _onTower;
 
         // đang tìm
         private Func<ArenaSearchState> _poll;
@@ -103,10 +106,11 @@ namespace PawAI.Battle.View
         public bool Searching => _poll != null;
 
         /// <summary>Mở sảnh. onFind = bấm Tìm trận, onPractice = Đấu tập, onClose = đóng sảnh (bấm X).</summary>
-        public static ArenaLobby Open(ArenaLobbyInfo info, Action onFind, Action onPractice, Action onClose)
+        public static ArenaLobby Open(ArenaLobbyInfo info, Action onFind, Action onPractice, Action onClose, Action onTower = null)
         {
             var go = new GameObject("PawAI_ArenaLobby");
             var lobby = go.AddComponent<ArenaLobby>();
+            lobby._onTower = onTower;
             lobby._onFind = onFind;
             lobby._onPractice = onPractice;
             lobby._onClose = onClose;
@@ -221,6 +225,12 @@ namespace PawAI.Battle.View
             if (d.CanFight) practice.onClick.AddListener(() => _onPractice?.Invoke());
             Text sub = Ui.Fit(Ui.Label(_page, "Đấu tập: đối thủ ngẫu nhiên mọi hệ, không tính Elo", 26, Soft, TextAnchor.MiddleCenter), 16);
             Ui.Place(sub.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -735f), new Vector2(900f, 36f));
+            if (_onTower != null && d.TowerLine != null)   // Leo tháp (G52): đấu bot leo 100 tầng
+            {
+                Button tower = Ui.Button(_page, "Leo tháp · " + d.TowerLine, UiStyle.Grape, new Vector2(760f, 100f), UiIcon.Up, 36);
+                Ui.Place((RectTransform)tower.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -835f), new Vector2(760f, 100f));
+                tower.onClick.AddListener(() => _onTower?.Invoke());
+            }
             if (!string.IsNullOrEmpty(d.Server))
             {
                 Text srv = Ui.Fit(Ui.Label(_page, d.Server, 24, new Color(1f, 1f, 1f, 0.55f), TextAnchor.MiddleCenter), 14);

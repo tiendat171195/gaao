@@ -34,6 +34,30 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void FoeNameFor_CatOnly_SwapsSpeciesWord_KeepsMonsterAndCatNames()
+        {
+            TowerFloor v = First(x => !x.Monster && !x.Boss && x.Species != Species.Cat);
+            string sp = SpeciesCatalog.Get(v.Species).Name, cat = SpeciesCatalog.Get(Species.Cat).Name;
+            StringAssert.StartsWith(sp + " ", v.FoeName);
+            Assert.AreEqual(cat + v.FoeName.Substring(sp.Length), TowerFights.FoeNameFor(v, false), "chỉ có Mèo: tên theo Mèo cho khớp hình");
+            Assert.AreEqual(v.FoeName, TowerFights.FoeNameFor(v, true), "đủ loài: giữ tên gốc");
+            TowerFloor m = First(x => x.Monster);
+            Assert.AreEqual(m.FoeName, TowerFights.FoeNameFor(m, false));
+        }
+
+        [Test]
+        public void FoeElementFor_MatchesTheBuiltFight()
+        {
+            foreach (TowerFloor f in TowerBook.Floors)
+            {
+                if (f.Number % 7 != 0 && !f.Boss) continue;
+                BattleElement shown = TowerFights.FoeElementFor(f, Fire.Element);
+                TowerFight t = TowerFights.Build(f, Me, Fire, Foe, 9);
+                Assert.AreEqual(t.FoeElement, shown, f.Code + ": bản đồ ghi đúng hệ đối thủ sẽ mang");
+            }
+        }
+
+        [Test]
         public void MonsterFloor_MonsterSide_ThemeHazard()
         {
             TowerFloor f = First(x => x.Monster && !x.Boss && x.Block == 1);

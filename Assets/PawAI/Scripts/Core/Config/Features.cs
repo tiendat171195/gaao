@@ -17,7 +17,7 @@ namespace PawAI.Core
 
         /// <summary>
         /// Leo tháp (GDD G52): 100 tầng đấu 1vs1 với bot — bé nhiễm bóng + quái rừng, boss mỗi 10 tầng, 10 chủ đề. Cổng đấu trường
-        /// mở khi bật PvP hoặc Leo tháp (chỉ bật tháp thì cổng mở thẳng bản đồ tháp). Mặc định tắt, bảng DEV bật được trong phiên.
+        /// mở khi bật PvP hoặc Leo tháp (chỉ bật tháp thì cổng mở thẳng bản đồ tháp). Mặc định tắt; bảng DEV ▸ Săn mở thẳng bản đồ tháp để test.
         /// </summary>
         public static bool Tower;
 

@@ -81,7 +81,7 @@ namespace PawAI.App
             // Phase 1 (Features): quầy hàng + cổng đấu trường không dựng trong vườn; gác lại thì cũng không nối lối vào
             Garden.ShopTapped = Features.Shop ? OpenShop : (Action)null;
             Garden.MailboxTapped = OpenSettings;
-            Garden.ArenaTapped = Features.Pvp ? OpenArena : (Action)null;
+            Garden.ArenaTapped = Features.Pvp ? OpenArena : Features.Tower ? () => OpenTower() : (Action)null;   // chỉ bật tháp: cổng mở thẳng bản đồ tháp
             Garden.AdventureTapped = OpenAdventure;
             Garden.SeedShopTapped = OpenSeeds;   // vườn rau hết hạt / "Mua thêm hạt" (Phase 10.2)
             BuildHud();   // thanh nhỏ trên cùng: tên bé, Coin, hòm thư, tải AI (Phase 18)
@@ -598,7 +598,7 @@ namespace PawAI.App
             TipDone(TipId.Arena);
             GardenUi.Close();
             if (_lobby != null) _lobby.Close();
-            _lobby = ArenaLobby.Open(LobbyInfo(), StartSearch, EnterDuelPractice, CloseLobby);
+            _lobby = ArenaLobby.Open(LobbyInfo(), StartSearch, EnterDuelPractice, CloseLobby, Features.Tower ? () => OpenTower(-1, true) : (Action)null);
         }
 
         private static void CloseLobby()
@@ -642,6 +642,7 @@ namespace PawAI.App
                 Power = Mathf.RoundToInt(evo.Power),
                 CanFight = can,
                 Cant = reason,
+                TowerLine = Features.Tower && _services.TryGet(out TowerService tower) ? "Tầng " + tower.NextFloor + " · ★ " + tower.TotalStars : null,
             };
         }
 
@@ -898,6 +899,117 @@ namespace PawAI.App
                 if (!practice) net.LeaveMatch();
                 BattleClosed();
             });
+        }
+
+        // ------------------------------------------------------------------
+        // Leo tháp (GDD G52): bản đồ 100 tầng → trận 1vs1 với bot (bé nhiễm bóng / quái), cùng màn đấu
+        // ------------------------------------------------------------------
+
+        private static TowerMap _towerMap;
+        private static bool _towerFromLobby;
+
+        /// <summary>Mở bản đồ tháp, cuộn tới tầng `focus` (-1 = tầng kế). fromLobby = đóng bản đồ thì về sảnh đấu trường.</summary>
+        public static void OpenTower(int focus = -1, bool fromLobby = false)
+        {
+            if (Garden == null || InFight || !_services.TryGet(out TowerService tower)) return;
+            GardenUi.Close();
+            CancelSearch();
+            if (_lobby != null) _lobby.Close();
+            _lobby = null;
+            CloseTower();
+            _towerFromLobby = fromLobby;
+            var evo = _services.Get<EvolutionService>();
+            _towerMap = TowerMap.Open(tower, evo.Power, BattleSession.KitOf(evo).Element, Features.AllSpecies, focus, EnterTowerFloor, () =>
+            {
+                bool back = _towerFromLobby;
+                CloseTower();
+                if (back) OpenArena();
+            });
+        }
+
+        private static void CloseTower()
+        {
+            if (_towerMap != null) _towerMap.Close();
+            _towerMap = null;
+        }
+
+        /// <summary>
+        /// Vào 1 tầng tháp: dựng trận theo tầng (TowerService.BuildFight: bot theo tầng, khắc hệ, luật bãi, trùm), không tốn sức.
+        /// Hết trận: ghi sao / Coin / rương; thắng thì nút "Tầng tiếp", thua thì "Đánh lại" (miễn phí), nút kia về bản đồ tháp.
+        /// </summary>
+        public static void EnterTowerFloor(int floor)
+        {
+            if (Garden == null || InFight || !_services.TryGet(out TowerService tower)) return;
+            if (!tower.CanStart(floor, out string why))
+            {
+                GardenUi.Toast("Chưa đánh được tầng " + floor + ": " + why);
+                return;
+            }
+            var cfg = _services.Get<GameConfig>();
+            ulong seed = (ulong)DateTime.UtcNow.Ticks;
+            TowerFight fight = tower.BuildFight(floor, seed);
+            TowerFloor f = fight.Floor;
+            CloseTower();
+            if (_lobby != null) _lobby.Close();
+            _lobby = null;
+            var local = new LocalController();
+            var session = new DuelSession(fight.Sim, local, fight.Foe);
+            var rng = new SeededRandom(seed, 23UL);
+            var opt = new DuelOptions
+            {
+                Session = session,
+                Local = local,
+                FoeName = TowerFights.FoeNameFor(f, Features.AllSpecies),
+                FoePlayer = f.Code + " · " + f.Theme.Name,
+                FoeTitle = f.Monster ? null : f.FoeTitle,
+                FoeDna = DnaGenerator.Random(rng, 1, fight.FoeSpecies, 0),
+                FoeLook = BotPlayers.LookFor(f.Stage, f.Stage >= EvolutionStage.Adult ? (AdultForm)(int)fight.FoeElement : AdultForm.None, cfg.Evolution),
+                Tower = f,
+                Free = true,
+                BackLabel = "Bản đồ tháp",
+            };
+            opt.Back = () => OpenTower(floor);
+            opt.Reward = s =>
+            {
+                DuelFighter me = s.Sim.Fighters[s.MySide];
+                TowerResult r = tower.Complete(floor, s.Won, me.Hp01, s.Sim.Time, me.UsedGuard);
+                int next = r.Next;
+                if (s.Won && next > 0 && tower.IsUnlocked(next))
+                {
+                    opt.AgainLabel = "Tầng " + next;
+                    opt.Again = () => EnterTowerFloor(next);
+                }
+                else
+                {
+                    opt.AgainLabel = "Đánh lại";
+                    opt.Again = () => EnterTowerFloor(floor);
+                }
+                return TowerReward(f, r);
+            };
+            GardenUi.Close();
+            GardenUi.ClearNotices();
+            Garden.SetPaused(true);
+            Duel = DuelScene.Enter(_services, opt, BattleClosed);
+        }
+
+        /// <summary>Thẻ kết quả tháp: sao trận này (sao mới nảy lên), Coin, từng khoản thưởng, danh hiệu / chủ đề mới mở.</summary>
+        private static DuelReward TowerReward(TowerFloor f, TowerResult r)
+        {
+            var d = new DuelReward { Stars = r.Won ? r.Stars : 0, NewStars = r.NewStars, Coins = r.Coins };
+            if (!r.Won)
+            {
+                d.Notes.Add("Thua không mất gì — đánh lại miễn phí!");
+                d.Notes.Add("Mẹo: " + f.Theme.HazardHint);
+                return d;
+            }
+            if (r.FirstClear) d.Notes.Add("Lần đầu qua " + f.Code + ": +" + r.FloorCoins + " Coin");
+            else if (r.RepeatCapped) d.Notes.Add("Hôm nay hết lượt đánh lại có thưởng");
+            if (r.TrialNew) d.Notes.Add("Đạt thử thách (" + TowerBook.TrialText(f.Trial) + "): +" + r.TrialCoins + " Coin");
+            if (r.BossChest > 0) d.Notes.Add("Rương trùm: +" + r.BossChest + " Coin · danh hiệu \"" + r.Title + "\"");
+            if (r.StarChest > 0) d.Notes.Add("Rương sao của " + f.Theme.Name + ": +" + r.StarChest + " Coin");
+            if (r.UnlockedBlock >= 0 && r.UnlockedBlock < TowerBook.Themes.Count) d.Notes.Add("Mở chủ đề mới: " + TowerBook.Themes[r.UnlockedBlock].Name + "!");
+            if (r.Stars < 3) d.Notes.Add(r.Stars == 1 ? "Còn nhiều máu hơn + thắng nhanh hơn để thêm sao" : "Thêm 1 sao nữa để đủ 3 sao");
+            return d;
         }
 
         private static DuelReward PracticeReward()
