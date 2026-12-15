@@ -29,7 +29,7 @@ namespace PawAI.Core
         /// <summary>Bộ não AI trên máy (Phase 14.3): bật thì bé dùng LLM nhỏ đã tải về để nói / viết nhật ký / lập chiến thuật.</summary>
         public bool MindOn = true;
 
-        /// <summary>Model LLM đã chọn (LocalModels.Catalog Id). null = mặc định.</summary>
+        /// <summary>Không còn dùng: game tự chọn model theo RAM máy (LocalModels.ForRam). Giữ để đọc file lưu cũ.</summary>
         public string MindModel;
 
         /// <summary>Hướng dẫn người mới (Phase 18): bước đang làm dở (0 = chưa bắt đầu); xong / bỏ qua thì TutorialDone = true.</summary>

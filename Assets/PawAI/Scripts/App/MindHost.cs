@@ -222,6 +222,7 @@ namespace PawAI.App
         {
             _settings = settings ?? throw new ArgumentNullException(nameof(settings));
             _llm = LocalLlmRegistry.Create();   // null = chưa cài plugin LLMUnity (bé dùng bộ não cục bộ)
+            DropOtherModels();
             Refresh();
             if (_llm == null) return;
             Link = new LocalMindLink(_llm)
@@ -240,7 +241,8 @@ namespace PawAI.App
         /// <summary>Bản build này có bộ chạy LLM không (đã cài plugin LLMUnity).</summary>
         public bool Installed => _llm != null;
 
-        public LocalModelInfo Model => LocalModels.Find(_settings.MindModel);
+        /// <summary>Model game tự chọn theo RAM máy (người chơi không đổi được): đủ RAM thì Qwen 3.5, máy 3 đến 3,5 GB thì Qwen 2.5 nhẹ hơn.</summary>
+        public LocalModelInfo Model => LocalModels.ForRam(RamMb);
 
         public static string ModelDir => Path.Combine(Application.persistentDataPath, "models");
 
@@ -367,13 +369,16 @@ namespace PawAI.App
             Refresh();
         }
 
-        /// <summary>Đổi model khác trong danh mục (xóa model cũ cho đỡ tốn chỗ).</summary>
-        public void UseModel(string id)
+        /// <summary>Xóa file model khác với model game đã chọn cho máy này (bản cũ cho đổi model, hoặc máy được nâng RAM): máy chỉ giữ 1 model.</summary>
+        private void DropOtherModels()
         {
-            if (Model.Id == id) return;
-            DeleteModel();
-            _settings.SetMindModel(id);
-            Refresh();
+            foreach (LocalModelInfo m in LocalModels.Catalog)
+            {
+                if (m.Id == Model.Id) continue;
+                string path = Path.Combine(ModelDir, m.File);
+                if (File.Exists(path)) ModelDownloader.TryDelete(path);
+                if (File.Exists(path + ".part")) ModelDownloader.TryDelete(path + ".part");
+            }
         }
 
         /// <summary>Model lỗi lúc nạp: cho thử lại (lần nhờ sau nạp lại từ đầu).</summary>

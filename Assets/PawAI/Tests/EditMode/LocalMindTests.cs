@@ -257,6 +257,12 @@ namespace PawAI.Tests
             StringAssert.StartsWith("https://", LocalModels.Default.Url);
             StringAssert.EndsWith(".gguf", LocalModels.Default.File);
             Assert.AreSame(LocalModels.Default, LocalModels.Find("không có"));
+            Assert.AreEqual("qwen3.5-0.8b", LocalModels.ForRam(6000).Id, "máy khỏe: model mặc định");
+            Assert.AreEqual("qwen3.5-0.8b", LocalModels.ForRam(3500).Id);
+            Assert.AreEqual("qwen2.5-0.5b", LocalModels.ForRam(3200).Id, "máy 3 đến 3,5 GB: model nhẹ hơn");
+            Assert.AreEqual("qwen2.5-0.5b", LocalModels.ForRam(2000).Id, "thiếu RAM cả model nhẹ: trả model nhẹ nhất");
+            Assert.Less(2000, LocalModels.ForRam(2000).MinRamMb, "nên MindHost thấy thiếu RAM, không tải, bé chỉ kêu");
+            Assert.AreSame(LocalModels.Default, LocalModels.ForRam(0), "không đọc được RAM: dùng mặc định");
             Assert.IsTrue(LocalModels.LooksLikeGguf(new byte[] { (byte)'G', (byte)'G', (byte)'U', (byte)'F', 3 }));
             Assert.IsFalse(LocalModels.LooksLikeGguf(System.Text.Encoding.ASCII.GetBytes("<!DOCTYPE html>")));
             Assert.AreEqual("550 MB", LocalModels.Size(550L * 1024 * 1024));

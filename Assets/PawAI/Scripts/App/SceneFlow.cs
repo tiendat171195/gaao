@@ -959,7 +959,7 @@ namespace PawAI.App
 
         /// <summary>
         /// Hòm thư ▸ Bộ não AI (Phase 14.3; Phase 18: tự tải khi có Wi-Fi, tải xong tự bật — không cần bấm): trạng thái, bật / tắt,
-        /// cho tải bằng 4G / 5G, thử tải lại ngay, xóa, đổi model. Có model thì bé tự nghĩ bằng AI ngay trên máy: không cần mạng, không gửi gì đi.
+        /// cho tải bằng 4G / 5G, thử tải lại ngay, xóa. Model do game tự chọn theo RAM máy, người chơi không đổi. Có model thì bé tự nghĩ bằng AI ngay trên máy: không cần mạng, không gửi gì đi.
         /// </summary>
         public static void OpenMind()
         {
@@ -1060,19 +1060,6 @@ namespace PawAI.App
                                                       new[] { "Xóa", "Thôi" }, i =>
                                                       {
                                                           if (i == 0) mind.DeleteModel();
-                                                          OpenMind();
-                                                      }));
-            }
-            foreach (LocalModelInfo other in LocalModels.Catalog)
-            {
-                if (other.Id == model.Id) continue;
-                LocalModelInfo pick = other;
-                labels.Add("Đổi sang " + other.Name + " (khoảng " + LocalModels.Size(other.ApproxBytes) + ")");
-                enabled.Add(true);
-                actions.Add(() => GardenUi.ShowChoice("Đổi model?", "Model đang có trên máy sẽ bị xóa, rồi bé tự tải model " + pick.Name + " khi có Wi-Fi.",
-                                                      new[] { "Đổi", "Thôi" }, i =>
-                                                      {
-                                                          if (i == 0) mind.UseModel(pick.Id);
                                                           OpenMind();
                                                       }));
             }

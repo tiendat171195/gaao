@@ -93,6 +93,23 @@ namespace PawAI.Pet
 
         public static LocalModelInfo Default => Catalog[0];
 
+        /// <summary>
+        /// Game tự chọn model theo RAM máy (người chơi không chọn): đủ RAM cho model mặc định thì dùng nó, thiếu thì lấy model nhẹ nhất
+        /// vừa máy, không model nào vừa thì trả model nhẹ nhất (MindHost thấy thiếu RAM nên không tải, bé chỉ kêu).
+        /// Không đọc được RAM (0) thì dùng mặc định.
+        /// </summary>
+        public static LocalModelInfo ForRam(int ramMb)
+        {
+            if (ramMb <= 0 || ramMb >= Default.MinRamMb) return Default;
+            LocalModelInfo best = null, lightest = null;
+            foreach (LocalModelInfo m in Catalog)
+            {
+                if (lightest == null || m.MinRamMb < lightest.MinRamMb) lightest = m;
+                if (ramMb >= m.MinRamMb && (best == null || m.MinRamMb > best.MinRamMb)) best = m;
+            }
+            return best ?? lightest;
+        }
+
         public static LocalModelInfo Find(string id)
         {
             foreach (LocalModelInfo m in Catalog)

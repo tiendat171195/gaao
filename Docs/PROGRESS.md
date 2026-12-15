@@ -761,6 +761,7 @@
 - **Brain thêm 4 — tính nết lớn theo cách bạn đối xử** (Dec 15): khen (bé đã hiểu lời khen) thì bé dạn dĩ hơn; mắng thì bé rụt rè hơn và bớt ham chơi; chơi với bé (không tính bé tự chơi) thì bé ham chơi hơn, bớt lười. Đổi chậm, có trần mỗi ngày (khen / mắng cả ngày cũng chỉ đổi chút). Bé bạo dạn: gọi là chạy ào tới sát bạn, kêu vui; bé nhút nhát: lại gần dè dặt, ngồi cách xa, và bạn đi vắng về thì rụt rè (trừ khi rất tin bạn). Lúc 1 tính đổi hẳn sang mức mới ("rụt rè" → "hơi dạn dĩ"...) bé nhớ vào ký ức và lúc rảnh nói với bạn mình đã đổi khác vì sao (LLM viết). Test: `TreatmentTests`.
 
 - Brain thêm 5 (15/12): ô chat có hàng gợi ý cuộn ngang: gọi tên bé ("Mi ơi", tên dài gọi chữ đầu), "Lại đây", "Ngồi xuống", tiếng kêu của loài ("Meo meo"), "Ngoan quá", "Chơi nhé". Chạm là gửi như gõ, bé học y như vậy. Lệnh mới "ngồi xuống" (bé hiểu rồi thì ngồi ngay tại chỗ nhìn bạn); chủ kêu giống tiếng bé thì bé kêu đáp lại, quen nhanh như giọng điệu. Test: ChatSuggestionTests. Ô chat giữ 120 ký tự, có dòng đếm "Còn N ký tự" (còn ≤20 thì đổi màu hồng).
+- Model AI do game tự chọn theo RAM máy (15/12, Dat): từ 3,5 GB dùng Qwen 3.5 0.8B (~550 MB), 3 đến 3,5 GB dùng Qwen 2.5 0.5B (~400 MB), dưới 3 GB không tải (bé chỉ kêu). Bỏ nút "Đổi sang..." ở hòm thư; mở game thì xóa file model khác nếu còn (máy chỉ giữ 1 model).
 
 ## Quyết định đã chốt
 
