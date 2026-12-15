@@ -86,6 +86,35 @@ namespace PawAI.Battle
         internal static float At(float[] a, BattleElement e) => a != null && (int)e >= 0 && (int)e < a.Length ? a[(int)e] : 1f;
     }
 
+    /// <summary>
+    /// Luật bãi của Leo tháp (GDD G52): mỗi chủ đề tháp 1 luật nhẹ, tác dụng lên CẢ 2 bên (dụ đối thủ vào vùng nguy hiểm cũng được).
+    /// Chạy trong trận (tất định theo seed), có vùng báo trước như chiêu.
+    /// </summary>
+    public enum DuelHazard
+    {
+        None = 0,
+        /// <summary>Rừng Nấm: nấm độc mọc lên rồi nổ bào tử — trúng thì chậm + trúng độc nhẹ.</summary>
+        Spores = 1,
+        /// <summary>Hồ Sương Mù: sương dày, vùng đỏ ở xa mờ đi (bot khó thấy chiêu từ xa hơn).</summary>
+        Fog = 2,
+        /// <summary>Đồi Cỏ Gió: từng cơn gió (báo trước bằng mũi tên) đẩy lệch cả 2 bé.</summary>
+        Wind = 3,
+        /// <summary>Hang Pha Lê: cột pha lê giữa bãi — chặn đường đi, đạn chạm cột thì bật lại.</summary>
+        Crystals = 4,
+        /// <summary>Núi Lửa: dung nham trào lên thành vũng, đứng trong vũng thì bị đốt.</summary>
+        Lava = 5,
+        /// <summary>Đầm Lầy Độc: vũng lầy cố định, lội qua thì chạy chậm.</summary>
+        Swamp = 6,
+        /// <summary>Đồng Tuyết: mặt băng trơn — chạy có đà, khó dừng, khó đổi hướng.</summary>
+        Ice = 7,
+        /// <summary>Sa Mạc Cát: hố cát lún mở ra (báo trước), hút ai đứng gần vào giữa.</summary>
+        Quicksand = 8,
+        /// <summary>Thành Cổ Bóng Tối: bãi tối, chỉ có vài ngọn đèn — đứng trong ánh đèn đánh mạnh hơn.</summary>
+        Darkness = 9,
+        /// <summary>Đỉnh Tháp Sấm: sét đánh xuống chỗ 2 bé đang đứng (báo trước), trúng thì mất máu + choáng ngắn.</summary>
+        Lightning = 10,
+    }
+
     /// <summary>Lệnh 1 bên gửi trong 1 bước: chạy theo hướng (giữ tới lệnh sau) + 1 thao tác (Vồ / chiêu hệ / khiên / Tuyệt chiêu).</summary>
     public enum DuelAction : byte { None = 0, Pounce = 1, Skill = 2, Defend = 3, Ultimate = 4 }
 
