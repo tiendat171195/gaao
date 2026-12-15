@@ -20,6 +20,10 @@ DuelConfig NewConfig()
     var c = new DuelConfig();
     c.MeleeMul = Env("DUEL_MELEE", c.MeleeMul);
     c.SkillMul = Env("DUEL_SKILL", c.SkillMul);
+    c.BigSkillMul = Env("DUEL_SKILL2", c.BigSkillMul);
+    c.HpScale = Env("DUEL_HPSCALE", new[] { c.HpScale })[0];
+    c.WeakMultiplier = Env("DUEL_WEAK", new[] { c.WeakMultiplier })[0];
+    c.ResistMultiplier = Env("DUEL_RESIST", new[] { c.ResistMultiplier })[0];
     c.UltimateMul = Env("DUEL_ULT", c.UltimateMul);
     c.SkillHealMul = Env("DUEL_HEAL", new[] { c.SkillHealMul })[0];
     c.SkillSlowMul = Env("DUEL_SLOW", new[] { c.SkillSlowMul })[0];
@@ -56,8 +60,10 @@ HunterStats StatsAt(int stage, BattleElement e)
     return (s.Outcome, s.Time, s.Reason);
 }
 
+string only = Environment.GetEnvironmentVariable("DUEL_STAGES");   // vd "1,3,4": chỉ đo các giai đoạn này
 for (int stage = 0; stage <= 4; stage++)
 {
+    if (!string.IsNullOrEmpty(only) && Array.IndexOf(only.Split(','), stage.ToString()) < 0) continue;
     var times = new List<float>();
     int ko = 0, total = 0;
     var wins = new Dictionary<BattleElement, float>();
@@ -107,6 +113,7 @@ for (int stage = 0; stage <= 4; stage++)
 // tay nghề: giỏi (0,85) đấu dở (0,2), cùng hệ cùng chỉ số
 foreach (int stage in new[] { 2, 4 })
 {
+    if (Environment.GetEnvironmentVariable("DUEL_NOSKILL") == "1") break;
     int good = 0, total = 0;
     ulong seed = 77000UL + (ulong)stage;
     foreach (BattleElement e in elements)

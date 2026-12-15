@@ -926,7 +926,7 @@ namespace PawAI.Battle
             f.Melee.ArmorPierce *= _cfg.ArmorPierceMul;
             if (f.SkillDef != null)
             {
-                f.SkillDef.Power *= DuelConfig.At(_cfg.SkillMul, e);
+                f.SkillDef.Power *= DuelConfig.At(f.Kit.SpecialLevel >= 2 ? _cfg.BigSkillMul : _cfg.SkillMul, e);
                 f.SkillDef.ArmorPierce *= _cfg.ArmorPierceMul;
             }
             foreach (HuntSkillDef d in new[] { f.SkillDef, f.UltimateDef })

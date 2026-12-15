@@ -59,6 +59,9 @@ namespace PawAI.Battle
         /// </summary>
         public float[] MeleeMul = { 1f, 1f, 1.35f, 1.15f, 0.8f, 1f };
         public float[] SkillMul = { 1f, 1.4f, 0.85f, 1.3f, 0.95f, 1.2f };
+
+        /// <summary>Chiêu hệ cấp 2 (từ Adult: đòn khác hẳn cấp 1 — vd Lửa phun lửa thay cầu lửa) chỉnh riêng.</summary>
+        public float[] BigSkillMul = { 1f, 1.4f, 0.85f, 1.3f, 0.95f, 1.2f };
         public float[] UltimateMul = { 1f, 2.1f, 0.75f, 0.8f, 0.8f, 1.15f };
 
         /// <summary>Máu chiêu hồi (sóng thần hồi % máu) × bấy nhiêu, làm chậm của chiêu × bấy nhiêu.</summary>
