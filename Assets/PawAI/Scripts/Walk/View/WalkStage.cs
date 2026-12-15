@@ -64,6 +64,20 @@ namespace PawAI.Walk.View
         private WalkMomentView _moments;
         private WalkSkyView _sky;
 
+        // Brain (mốc 5): bé chọn chỗ / lối theo tính nết, chỗ thích, bạn quen, dạn dần; câu nói do LLM viết (tối đa 3 câu / chuyến)
+        private WalkService _walks;
+        private BrainService _brain;
+        private WalkConditions _cond;
+        private WalkVoice _voice;
+        private PetTalkView _talk;
+        private IDisposable _answerSub;
+        private float _askedAt = -99f;
+        private bool _awaiting, _favouriteSeen, _bravedSaid;
+        private int _favourite = -1, _startles, _braved;
+        private readonly HashSet<int> _greeted = new HashSet<int>();
+        private readonly HashSet<int> _askedAhead = new HashSet<int>();
+        private System.Random _mindRng;
+
         /// <summary>Đang ở màn đi dạo (App chặn mở thẻ vườn).</summary>
         public bool Ready => _ready;
 
@@ -115,9 +129,12 @@ namespace PawAI.Walk.View
             {
                 Blocked = p => prep.Scene.Blocked(p),
             };
+            _mindRng = new System.Random(seed ^ 0x2C1B3C6D);
             // khoảnh khắc hôm nay: theo giờ trên máy, trời trong vườn, tính nết của bé, không lặp chuyến trước
             if (_services.TryGet(out WalkService walks))
             {
+                _walks = walks;
+                SetupMind(prep.Scene.Map);
                 try
                 {
                     _runner.Plan = walks.PlanMoments(prep.Scene.Map, new System.Random(seed ^ 0x5BD1E995));
@@ -150,6 +167,8 @@ namespace PawAI.Walk.View
             _hud.HomeEnabled(true);
             _hud.SetFade(0f, 0.9f, null);
             _hud.Hint(_petName + " tự dẫn đường. Bạn cứ ngắm cảnh, chạm món lấp lánh để bé ghé ngó nhé", 5.5f);
+            _talk = PetTalkView.Create(transform);
+            _talk.BindAvatar(_pet.Avatar);
             StartCoroutine(SkyHint());
         }
 
@@ -222,6 +241,7 @@ namespace PawAI.Walk.View
         {
             if (!_ready || _leaving) return;
             float dt = Time.deltaTime;
+            if (_awaiting && Time.unscaledTime - _askedAt > 32f) _awaiting = false;   // câu không về (LLM bận / lỗi): thôi chờ
             ReadInput();
             _runner.Tick(dt);
             foreach (WalkEvent e in _runner.Events) OnEvent(e);
@@ -273,14 +293,23 @@ namespace PawAI.Walk.View
             {
                 case WalkEventKind.Stop:
                     HideMarker(e.Spot);
+                    ThinkAhead(e.Spot);
                     break;
                 case WalkEventKind.Inspect:
                     HideMarker(e.Spot);
                     PetVoicePlayer.Play(VoiceMood.Ask, 0.35f);
+                    ThinkAhead(e.Spot);
                     break;
                 case WalkEventKind.Arrive:
                     React(e.Spot);
+                    Favourite(e.Spot);
                     break;
+                case WalkEventKind.RestStart:
+                {
+                    WalkSpot s = SpotOf(e.Spot);
+                    if (s != null) Talk(WalkTalk.Rest, (int)s.Kind, 0, false);
+                    break;
+                }
                 case WalkEventKind.Detour:
                     PetVoicePlayer.Play(VoiceMood.Surprise, 0.3f);
                     break;
@@ -320,11 +349,12 @@ namespace PawAI.Walk.View
                     float left = _runner.LingerLeft;
                     _moments.Begin(e.Value, s, left > 0f ? left : WalkMoments.Linger(e.Value, 0.5));
                     int critter = WalkCatalog.Moment(e.Value).Critter;
-                    if (critter >= 0 && !_metCritters.Contains(critter))
-                    {
-                        _metCritters.Add(critter);
+                    bool greeted = critter >= 0 && Greet(critter);
+                    if (critter >= 0 && !greeted && !_metCritters.Contains(critter))
                         _hud.Hint(_petName + " gặp bạn " + WalkCatalog.CritterName(critter), 2.6f);
-                    }
+                    if (critter >= 0) _metCritters.Add(critter);
+                    if (!greeted) Startle(e.Value);
+                    if (!greeted && !_askedAhead.Contains(e.Value)) MomentTalk(e.Value, false);
                     break;
                 }
                 case WalkEventKind.Keepsake:
@@ -334,6 +364,119 @@ namespace PawAI.Walk.View
                     Leave();
                     break;
             }
+        }
+
+        // ------------------------------------------------------------------ Brain (mốc 5)
+
+        private void SetupMind(WalkMap map)
+        {
+            _brain = _services.TryGet(out BrainService brain) ? brain : null;
+            _cond = _walks.Conditions();
+            _voice = new WalkVoice(_walks.Mind.MaxLines);
+            _favourite = _walks.Favourite;
+            WalkConditions cond = _cond;
+            _runner.Interest = s => _walks.Interest(s, cond);
+            _runner.DecideFork = f => _walks.DecideFork(map, f, cond, _runner.IsTired, _runner.PlannedOn, _mindRng);
+            _runner.LingerScale = _walks.LingerScale;
+            if (_services.TryGet(out EventBus bus))
+                _answerSub = bus.Subscribe<PetAnswered>(a =>
+                {
+                    if (!_awaiting || _leaving || _talk == null) return;
+                    _awaiting = false;
+                    _talk.Voice(a.Line, 3.8f);
+                });
+        }
+
+        private WalkSpot SpotOf(int id) => _runner != null && id >= 0 && id < _runner.Map.Spots.Count ? _runner.Map.Spots[id] : null;
+
+        /// <summary>Bé sắp tới chỗ có khoảnh khắc đáng nói (hiếm / lần đầu): nhờ LLM nghĩ câu từ lúc này để tới nơi là nói được.</summary>
+        private void ThinkAhead(int spot)
+        {
+            WalkSpot s = SpotOf(spot);
+            if (s == null || _walks == null) return;
+            int m = _runner.PeekMoment(s);
+            if (m < 0 || _askedAhead.Contains(m)) return;
+            if (MomentTalk(m, true)) _askedAhead.Add(m);
+        }
+
+        /// <summary>Khoảnh khắc hiếm / lần đầu gặp: bé nói 1 câu (LLM). Trả true nếu đã nhờ nghĩ câu.</summary>
+        private bool MomentTalk(int m, bool ahead)
+        {
+            if (_walks == null || m < 0) return false;
+            bool fresh = _walks.Seen((WalkMoment)m) == 0;
+            if (WalkCatalog.Moment(m).Rare && fresh) return Talk(WalkTalk.Rare, m, 0, ahead);
+            if (fresh) return Talk(WalkTalk.FirstMoment, m, 0, ahead);
+            return false;
+        }
+
+        /// <summary>Gặp lại bạn thú quen (đã gặp ≥ 3 lần): bé chạy tới chào, tim bay, nói 1 câu.</summary>
+        private bool Greet(int critter)
+        {
+            if (_walks == null || _greeted.Contains(critter) || !_walks.IsFriend((WalkCritter)critter)) return false;
+            _greeted.Add(critter);
+            _pet.Avatar.PlayHop();
+            _pet.Fx.Hearts(2);
+            _hud.Hint(_petName + " chạy tới chào bạn " + WalkCatalog.CritterName(critter) + " quen", 2.8f);
+            if (!Talk(WalkTalk.Friend, critter, _walks.Met((WalkCritter)critter) + 1, false)) PetVoicePlayer.Play(VoiceMood.Hello, 0.45f);
+            return true;
+        }
+
+        /// <summary>Tiếng ếch / vịt / quả thông rơi: bé nhút nhát giật mình, gặp nhiều lần thì quen dần (lần đầu không giật mình thì khoe).</summary>
+        private void Startle(int m)
+        {
+            if (_walks == null || !WalkMind.Startling(m)) return;
+            double chance = _walks.StartleChance;
+            if (_mindRng.NextDouble() < chance)
+            {
+                _startles++;
+                _pet.Avatar.PlayHop();
+                PetVoicePlayer.Play(VoiceMood.Surprise, 0.5f);
+                _hud.Hint(_petName + " giật mình một cái, rồi lại tò mò nhìn theo", 2.6f);
+                Talk(WalkTalk.Startled, m, 0, false);
+                return;
+            }
+            // bé từng nhút nhát (chưa quen thì hay giật mình) mà lần này đứng nhìn được: dạn hơn rồi
+            if (WalkMind.StartleChance(_walks.Trait(TraitKind.Brave), 0f) < 0.25) return;
+            _braved++;
+            if (_bravedSaid || _startles > 0 || (_walks.Data?.BravedOnce ?? false)) return;
+            _bravedSaid = true;
+            _hud.Hint(_petName + " không còn giật mình nữa, dạn hơn rồi", 2.8f);
+            Talk(WalkTalk.Braved, m, 0, false);
+        }
+
+        /// <summary>Tới chỗ bé thích nhất trên tuyến: tim bay, nán lâu hơn (LingerScale), nói 1 câu.</summary>
+        private void Favourite(int spot)
+        {
+            if (spot < 0 || spot != _favourite || _favouriteSeen) return;
+            _favouriteSeen = true;
+            _pet.Fx.Hearts(2);
+            WalkSpot s = SpotOf(spot);
+            _hud.Hint("Chỗ " + _petName + " thích nhất trên đường đây", 2.8f);
+            if (s != null) Talk(WalkTalk.Favourite, (int)s.Kind, 0, false);
+        }
+
+        /// <summary>
+        /// Bé nói 1 câu về chuyện não vừa chọn: còn lượt (tối đa 3 câu / chuyến, dùng chung lượt nói trong ngày) thì nhờ LLM viết,
+        /// câu về trễ quá 25 giây hoặc đã về nhà thì bỏ. Không có LLM / hết lượt: bé chỉ kêu + dấu nhỏ trên đầu. Trả true nếu đã nhờ LLM.
+        /// </summary>
+        private bool Talk(WalkTalk why, int value, int count, bool ahead)
+        {
+            VoiceMood mood = WalkMind.MoodOf(why);
+            bool asked = false;
+            if (_brain != null && !_awaiting && _voice != null && _voice.Take(why, value))
+            {
+                float at = Time.unscaledTime;
+                string facts = WalkMind.Facts(why, value, count, _cond);
+                asked = _brain.AskSay(facts, mood, () => !_leaving && Time.unscaledTime - at < (ahead ? 30f : 25f));
+                if (asked)
+                {
+                    _awaiting = true;
+                    _askedAt = at;
+                }
+                else _voice.Refund();
+            }
+            if (!asked && !ahead && _talk != null) _talk.Voice(PetLine.Sound(mood));
+            return asked;
         }
 
         /// <summary>Tới góc nhỏ / chỗ chạm đúp: bé ngó theo kiểu của chỗ đó.</summary>
@@ -622,6 +765,14 @@ namespace PawAI.Walk.View
             _hud.SetFade(1f, 0.7f, _failed ? null : "Về tới vườn rồi");
             while (!_hud.Covered) yield return null;
             WalkTrip trip = _failed || _runner == null ? null : _runner.ToTrip();
+            if (trip != null)
+            {
+                trip.Startles = _startles;
+                trip.Braved = _braved;
+                trip.Favourite = _favouriteSeen;
+            }
+            _answerSub?.Dispose();
+            _answerSub = null;
             _sky?.Restore();
             RestoreCamera();
             WalkFadeOut.Begin(0.8f);   // vườn hiện lại dần, không bật cái rụp
@@ -633,6 +784,8 @@ namespace PawAI.Walk.View
 
         private void OnDestroy()
         {
+            _answerSub?.Dispose();
+            _answerSub = null;
             RestoreCamera();
             if (_onExit != null)   // bị huỷ giữa chừng (tắt game...): vẫn trả về vườn
             {

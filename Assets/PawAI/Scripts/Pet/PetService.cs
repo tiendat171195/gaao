@@ -246,6 +246,9 @@ namespace PawAI.Pet
                 if (w.Keepsakes == null) w.Keepsakes = new List<int>();
                 if (w.Postcards == null) w.Postcards = new List<WalkPostcard>();
                 if (w.SpotLikes == null) w.SpotLikes = new List<float>();
+                if (w.ForkPicks == null) w.ForkPicks = new List<int>();
+                if (w.Hours == null) w.Hours = new List<int>();
+                if (float.IsNaN(w.Courage) || w.Courage < 0f) w.Courage = 0f;
                 return w;
             }
         }

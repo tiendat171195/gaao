@@ -24,6 +24,10 @@ namespace PawAI.Garden.View
         private const float RefDistance = 12.5f;
 
         private PetController _pet;
+        private IPetAvatar _avatar;
+
+        /// <summary>Thân bé đang theo: bé trong vườn, hoặc bé ở màn đi dạo (BindAvatar).</summary>
+        private IPetAvatar Avatar => _pet != null ? _pet.Avatar : _avatar;
         private Camera _cam;
         private Transform _say, _sayPlate, _sayCapL, _sayCapR, _sayTail, _wish, _icon;
         private TextMesh _sayText;
@@ -46,11 +50,20 @@ namespace PawAI.Garden.View
         public void Bind(PetController pet)
         {
             _pet = pet;
+            _avatar = null;
             if (pet != null) return;
             HideSay();
             if (_wish == null) return;   // không còn bé để theo: bỏ bong bóng ngay (không chờ xẹp)
             Destroy(_wish.gameObject);
             _wish = null;
+        }
+
+        /// <summary>Dạo cùng bé: theo thân bé ở màn đi dạo (không có PetController). null = thôi theo.</summary>
+        public void BindAvatar(IPetAvatar avatar)
+        {
+            _pet = null;
+            _avatar = avatar;
+            if (avatar == null) HideSay();
         }
 
         // ------------------------------------------------------------------ câu nói
@@ -61,7 +74,7 @@ namespace PawAI.Garden.View
         /// </summary>
         public void Voice(PetLine line, float seconds = 3.2f)
         {
-            if (_pet == null) return;
+            if (Avatar == null) return;
             PetVoicePlayer.Play(line.Mood, line.Spoken ? 0.3f : 0.5f);
             if (line.Spoken) Say(line.Text, seconds);
             else if (!line.Quiet) Emote(PetVoices.Glyph(line.Mood));
@@ -70,7 +83,7 @@ namespace PawAI.Garden.View
         /// <summary>Dấu nhỏ trên đầu (bé chỉ kêu): hiện ngắn hơn câu nói.</summary>
         public void Emote(string glyph)
         {
-            if (string.IsNullOrEmpty(glyph) || _pet == null || (Speaking && !_emoting)) return;   // đang nói câu thật thì thôi
+            if (string.IsNullOrEmpty(glyph) || Avatar == null || (Speaking && !_emoting)) return;   // đang nói câu thật thì thôi
             Say(glyph, 0f);
             _sayFor = 1.4f;
             _emoting = true;
@@ -79,7 +92,7 @@ namespace PawAI.Garden.View
         /// <summary>Bé nói 1 câu (null / rỗng = thôi). Câu mới thay câu đang nói.</summary>
         public void Say(string text, float seconds = 3.2f)
         {
-            if (string.IsNullOrEmpty(text) || _pet == null) return;
+            if (string.IsNullOrEmpty(text) || Avatar == null) return;
             _emoting = false;
             _sayText.text = Wrap(text, WrapChars, out int lines, out int longest);
             float h = lines * TextHeight * 1.32f + 0.1f;
@@ -165,14 +178,15 @@ namespace PawAI.Garden.View
         private void LateUpdate()
         {
             if (_cam == null) _cam = Camera.main;
-            if (_pet == null || _pet.Avatar == null)
+            IPetAvatar avatar = Avatar;
+            if (avatar == null)
             {
                 if (_say != null && _say.gameObject.activeSelf) HideSay();
                 return;
             }
             float dt = Time.deltaTime;
-            Vector3 head = _pet.Avatar.HeadTop;
-            bool sleeping = _pet.IsSleeping;
+            Vector3 head = avatar.HeadTop;
+            bool sleeping = _pet != null && _pet.IsSleeping;
             Vector3 right = _cam != null ? _cam.transform.right : Vector3.right;
             float zoom = _cam != null ? Mathf.Clamp(Vector3.Distance(_cam.transform.position, head) / RefDistance, 0.75f, 1.6f) : 1f;
 

@@ -39,6 +39,18 @@ namespace PawAI.Core
 
         /// <summary>Bé thích từng góc nhỏ trên tuyến bao nhiêu (chỉ số = góc nhỏ của tuyến 0). Brain dùng để kéo bé về chỗ thích.</summary>
         public List<float> SpotLikes = new List<float>();
+
+        /// <summary>Số lần đi từng lối ở ngã rẽ (chỉ số = ngã rẽ * 2 + nhánh). Bé tò mò thích lối lạ, bé khác quen lối cũ.</summary>
+        public List<int> ForkPicks = new List<int>();
+
+        /// <summary>Bé đã quen tiếng ếch, tiếng vịt, quả thông rơi tới đâu (0 = mới gặp, càng nhiều chuyến càng dạn).</summary>
+        public float Courage;
+
+        /// <summary>Đã có lần bé đứng nhìn ếch / vịt / quả thông rơi mà không giật mình (kỷ niệm 1 lần trong Brain).</summary>
+        public bool BravedOnce;
+
+        /// <summary>Giờ (0..23, giờ trên máy) bé đã đi dạo bao nhiêu lần: Brain học giờ bạn hay dắt đi.</summary>
+        public List<int> Hours = new List<int>();
     }
 
     /// <summary>1 tấm bưu thiếp cuối chuyến: khoảnh khắc đẹp nhất, câu bé viết, kỷ vật, giờ + trời lúc đi.</summary>
@@ -85,7 +97,19 @@ namespace PawAI.Core
         /// <summary>Chuyến đầu trong ngày, đi đủ lâu: bé vui hẳn, tính nhiệm vụ ngày, thêm giờ lớn.</summary>
         public readonly bool Counted;
 
-        public WalkDone(int route, float minutes, int moments, int newMoments, int keepsake, bool counted)
+        /// <summary>Khoảnh khắc + bạn thú gặp trong chuyến (nhật ký, Brain). null = không có.</summary>
+        public readonly int[] MomentList;
+        public readonly int[] CritterList;
+
+        /// <summary>Bé giật mình / dạn dĩ không sợ mấy lần (Brain: nhút nhát lớn dần).</summary>
+        public readonly int Startles;
+        public readonly int Braved;
+
+        /// <summary>Bé ghé chỗ mình thích nhất trên tuyến.</summary>
+        public readonly bool Favourite;
+
+        public WalkDone(int route, float minutes, int moments, int newMoments, int keepsake, bool counted,
+                        int[] momentList = null, int[] critterList = null, int startles = 0, int braved = 0, bool favourite = false)
         {
             Route = route;
             Minutes = minutes;
@@ -93,6 +117,11 @@ namespace PawAI.Core
             NewMoments = newMoments;
             Keepsake = keepsake;
             Counted = counted;
+            MomentList = momentList;
+            CritterList = critterList;
+            Startles = startles;
+            Braved = braved;
+            Favourite = favourite;
         }
     }
 }

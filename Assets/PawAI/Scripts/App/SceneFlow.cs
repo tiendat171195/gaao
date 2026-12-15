@@ -83,6 +83,13 @@ namespace PawAI.App
             Garden.MailboxTapped = OpenSettings;
             Garden.ArenaTapped = Features.Pvp ? OpenArena : (Action)null;
             Garden.AdventureTapped = OpenAdventure;
+            if (Garden.Life != null && services.TryGet(out InstinctService instinct))   // bé ra cổng chờ đi dạo: chạm bé là đi
+                Garden.Life.TapToWalk = () =>
+                {
+                    if (!Features.Walks || !instinct.WaitingForWalk || InFight) return false;
+                    EnterWalk();
+                    return true;
+                };
             Garden.SeedShopTapped = OpenSeeds;   // vườn rau hết hạt / "Mua thêm hạt" (Phase 10.2)
             BuildHud();   // thanh nhỏ trên cùng: tên bé, Coin, hòm thư, tải AI (Phase 18)
             StartTutorial();   // lần đầu chơi: hướng dẫn từng bước (Phase 18)

@@ -25,7 +25,7 @@ namespace PawAI.Garden
         public int MinThoughts = 6;
 
         /// <summary>Số câu mỗi lần nghĩ, theo thứ tự MindCue (rảnh, được chạm, ăn, tắm, chơi, chào, hiểu ý, mưa, tối, sáng, nấu, quà, trò, thắng, thua, 4 lúc tự nhắc, bạn về sau mấy ngày vắng).</summary>
-        public int[] CuePlan = { 6, 4, 3, 2, 3, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 1, 1, 1, 1 };
+        public int[] CuePlan = { 6, 4, 3, 2, 3, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 1, 1, 1, 1, 1 };
 
         /// <summary>Phase 27: chủ đến đúng giờ bé chờ thì tin thêm / bé chờ hụt thì bớt tin / chăm bất kỳ việc gì thì tin thêm chút.</summary>
         public float TrustOnTime = 0.04f, TrustMissed = -0.05f, TrustCare = 0.006f;
@@ -182,6 +182,8 @@ namespace PawAI.Garden
             _subs.Add(bus.Subscribe<WalkDone>(e =>
             {
                 Learn(ActivityKind.Walk, (TraitKind.Curious, _cfg.WalkCurious), (TraitKind.Brave, _cfg.WalkBrave), (TraitKind.Lazy, _cfg.WalkLazy));
+                if (e.Braved > 0 && e.Startles == 0) Learn(null, (TraitKind.Brave, _cfg.WalkBrave));   // không giật mình nữa: dạn thêm chút
+                if (e.Minutes >= 1f) Owner(OwnerAct.Walk);
                 IntentHit(WishKind.Walk, -1);
             }));
             _subs.Add(bus.Subscribe<TrickDone>(e =>
@@ -779,6 +781,7 @@ namespace PawAI.Garden
                 case OwnerAct.Bath: return MindCue.RemindBath;
                 case OwnerAct.Play: return MindCue.RemindPlay;
                 case OwnerAct.Bedtime: return MindCue.RemindBed;
+                case OwnerAct.Walk: return MindCue.RemindWalk;
                 default: return MindCue.RemindFeed;
             }
         }
@@ -1436,6 +1439,7 @@ namespace PawAI.Garden
                 case MindCue.RemindBath: act = OwnerAct.Bath; break;
                 case MindCue.RemindPlay: act = OwnerAct.Play; break;
                 case MindCue.RemindBed: act = OwnerAct.Bedtime; break;
+                case MindCue.RemindWalk: act = OwnerAct.Walk; break;
                 default: return true;
             }
             return Data != null && OwnerRules.SureMinute(Data.Owner, act) >= 0;

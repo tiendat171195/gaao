@@ -21,12 +21,12 @@ namespace PawAI.Garden
 
         /// <summary>Mỗi việc tự chọn cách nhau tối thiểu bấy nhiêu phút (không ngóng bữa ăn liên tục, không ra hồ liên tục...).</summary>
         public float GreetCooldown = 20f, WatchCooldown = 4f, WaitFoodCooldown = 12f, PondCooldown = 8f, FarmCooldown = 8f,
-                     GroomCooldown = 4f, SulkCooldown = 3f, ShelterCooldown = 6f, NapCooldown = 10f;
+                     GroomCooldown = 4f, SulkCooldown = 3f, ShelterCooldown = 6f, NapCooldown = 10f, WaitWalkCooldown = 20f;
 
         /// <summary>Đứng lại ở chỗ vừa tới bấy nhiêu giây (ngồi nhìn bạn, ngồi chờ ở chòi ăn...).</summary>
         public float SitLinger = 12f;
         public float GreetLinger = 4f, WatchLinger = 7f, WaitFoodLinger = 14f, PondLinger = 8f, FarmLinger = 6f, GroomLinger = 6f,
-                     SulkLinger = 10f, ShelterLinger = 20f;
+                     SulkLinger = 10f, ShelterLinger = 20f, WaitWalkLinger = 25f;
 
         /// <summary>Brain thêm 1: bé đón bạn quay lại trong bấy nhiêu phút (bé ngủ quá lâu thì thôi); dỗi tối đa bấy nhiêu phút rồi tự nguôi.</summary>
         public float WelcomeWindowMinutes = 10f, SulkMinutes = 4f;
@@ -191,6 +191,9 @@ namespace PawAI.Garden
         /// </summary>
         public Func<OwnerAct?> Expecting { get; set; }
 
+        /// <summary>Dạo cùng bé mốc 5: bạn dẫn bé đi dạo được lúc này không (đủ sức, đã mở). Không thì bé không ra cổng chờ.</summary>
+        public Func<bool> CanWalk { get; set; }
+
         /// <summary>Mưa to cỡ nào 0..1 (WeatherService.Now.Rain01). null = mưa thì coi là mưa rào.</summary>
         public Func<float> RainAmount { get; set; }
 
@@ -259,6 +262,11 @@ namespace PawAI.Garden
 
         /// <summary>Việc gần nhất lớp phản ứng chọn (bảng DEV / test).</summary>
         public PetDrive LastDrive { get; private set; }
+
+        private DateTime _waitWalkUntil;
+
+        /// <summary>Dạo cùng bé mốc 5: bé đang ra cổng / ngồi ở cổng chờ đi dạo (bạn chạm bé là đi luôn).</summary>
+        public bool WaitingForWalk => LastDrive == PetDrive.WaitWalk && _time.UtcNow < _waitWalkUntil;
 
         private DateTime LocalNow => _toLocal(_time.UtcNow);
         private string Today => BrainRules.DayKey(LocalNow);
@@ -565,6 +573,7 @@ namespace PawAI.Garden
             if (c == null) return null;
             _lastDrive[c.Drive] = now;
             LastDrive = c.Drive;
+            if (c.Drive == PetDrive.WaitWalk) _waitWalkUntil = now.AddSeconds(c.Linger + 30f);   // đường ra cổng + ngồi chờ
             AdultForm lived = ElementOf(c.Drive);
             if (lived != AdultForm.None && !c.Weather) Live(lived, _cfg.LivedPerDrive);   // bé tự sống theo hệ đó
             else if (lived != AdultForm.None && (!_livedWeather.TryGetValue(c.Drive, out DateTime lw) || (now - lw).TotalMinutes >= _cfg.LivedWeatherGapMinutes))
@@ -1000,6 +1009,7 @@ namespace PawAI.Garden
                 case PetDrive.Shade: return _cfg.ShadeCooldown;
                 case PetDrive.SunPlay: return _cfg.SunPlayCooldown;
                 case PetDrive.FavSpot: return _cfg.FavSpotCooldown;
+                case PetDrive.WaitWalk: return _cfg.WaitWalkCooldown;
                 default: return 0f;
             }
         }
@@ -1036,6 +1046,18 @@ namespace PawAI.Garden
                 case OwnerAct.Play:
                     if (!(InGarden?.Invoke() ?? true) || !Ready(PetDrive.WatchPlayer, _cfg.WatchCooldown, now)) return null;
                     return Front(petPos, PetDrive.WatchPlayer, 2f, _cfg.WatchLinger, IdleAct.TailFlick, true, null);
+                case OwnerAct.Walk:
+                {
+                    GardenZone gate = _layout.Get(ZoneType.Adventure);
+                    if (gate == null || !(InGarden?.Invoke() ?? true) || !(CanWalk?.Invoke() ?? false) || !Ready(PetDrive.WaitWalk, _cfg.WaitWalkCooldown, now))
+                        return null;
+                    Jot("Sắp tới giờ đi dạo, mình ra cổng ngồi chờ bạn");
+                    return new InstinctChoice
+                    {
+                        Drive = PetDrive.WaitWalk, Target = Near(gate.UsePoint, 0.3f), Run = true, Linger = _cfg.WaitWalkLinger,
+                        LookAtPlayer = true, Pose = IdleAct.Sit,
+                    };
+                }
                 default:
                     return null;
             }

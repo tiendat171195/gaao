@@ -297,6 +297,7 @@ namespace PawAI.App
                 InGarden = () => SceneFlow.Garden != null && !SceneFlow.InFight,
                 MindAvailable = () => _brain.MindReady,
                 Expecting = () => _brain.Expecting,   // Phase 27: sắp tới giờ quen của bạn, bé ra chờ sẵn
+                CanWalk = () => Features.Walks && walks.CanStart(out _),   // dạo cùng bé: gần giờ hay đi dạo thì ra cổng chờ
                 Welcome = () => _brain.Welcome,   // Brain thêm 1: vắng lâu quay lại, bé mừng quýnh / dỗi / rụt rè theo độ tin
                 SayMoment = (facts, mood) => _brain.AskSay(facts, mood),
                 Lived = evo.AddLived,   // Phase 26: bé sống theo hệ nào (mê nước, rình đêm, phơi nắng...) thì nghiêng hệ đó

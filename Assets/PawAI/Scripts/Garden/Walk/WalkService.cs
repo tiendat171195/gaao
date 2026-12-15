@@ -52,6 +52,21 @@ namespace PawAI.Garden
         /// <summary>Bạn thú đã gặp (WalkCritter, mỗi con 1 lần).</summary>
         public readonly List<int> Critters = new List<int>();
 
+        /// <summary>Góc nhỏ bé đã dừng / có khoảnh khắc / người chơi chạm cho bé ghé (Brain học chỗ bé thích).</summary>
+        public readonly List<int> Spots = new List<int>();
+        public readonly List<int> MomentSpots = new List<int>();
+        public readonly List<int> Inspected = new List<int>();
+
+        /// <summary>Lối đã đi ở các ngã rẽ (fork * 2 + nhánh).</summary>
+        public readonly List<int> ForkPicks = new List<int>();
+
+        /// <summary>Bé giật mình (bạn thú làm bé hết hồn) / dạn dĩ đứng nhìn được mấy lần trong chuyến.</summary>
+        public int Startles;
+        public int Braved;
+
+        /// <summary>Bé đã ghé chỗ mình thích nhất trên tuyến trong chuyến này.</summary>
+        public bool Favourite;
+
         /// <summary>Kỷ vật bé ngậm về (-1 = không).</summary>
         public int Keepsake = -1;
 
@@ -147,6 +162,33 @@ namespace PawAI.Garden
         }
 
         /// <summary>Kế hoạch khoảnh khắc cho chuyến sắp đi (giờ, trời, tính nết bé, không lặp chuyến trước).</summary>
+        /// <summary>Con số phần Brain (mốc 5).</summary>
+        public WalkMindConfig Mind { get; set; } = new WalkMindConfig();
+
+        /// <summary>Tính nết bé lúc này (0..1).</summary>
+        public float Trait(TraitKind k) => BrainRules.Trait(_pets.HasPet ? _pets.Brain : null, k);
+
+        /// <summary>Bé muốn dừng ở góc nhỏ này cỡ nào (WalkMind.Interest với tính nết + chỗ bé thích + trời lúc này).</summary>
+        public float Interest(WalkSpot spot, WalkConditions c) => WalkMind.Interest(spot, Trait, Data, c, Mind);
+
+        /// <summary>Bé tự chọn lối ở ngã rẽ.</summary>
+        public int DecideFork(WalkMap map, WalkFork fork, WalkConditions c, bool tired, Func<int, int> planned, Random rng) =>
+            WalkMind.DecideFork(map, fork, Trait, Data, c, tired, planned, rng, Mind);
+
+        public float LingerScale(WalkSpot spot) => WalkMind.LingerScale(spot, Data, Mind);
+
+        /// <summary>Chỗ bé thích nhất trên tuyến (-1 = chưa có).</summary>
+        public int Favourite => WalkMind.Favourite(Data, Mind);
+
+        /// <summary>Bạn thú này đã quen (gặp lại là chạy tới chào).</summary>
+        public bool IsFriend(WalkCritter c) => WalkMind.IsFriend(Met(c), Mind);
+
+        /// <summary>Khả năng bé giật mình lúc này (bé dạn / đã quen tiếng động thì thấp).</summary>
+        public double StartleChance => WalkMind.StartleChance(Trait(TraitKind.Brave), Data?.Courage ?? 0f);
+
+        /// <summary>Giờ bé hay được dắt đi dạo (-1 = chưa có thói quen).</summary>
+        public int UsualHour => WalkMind.UsualHour(Data);
+
         public WalkMomentPlan PlanMoments(WalkMap map, Random rng) =>
             WalkMoments.Plan(map, Conditions(), t => BrainRules.Trait(_pets.Brain, t), Data?.LastMoments, rng);
 
@@ -227,6 +269,29 @@ namespace PawAI.Garden
                 Bump(w.Critters, c);
             }
 
+            // Brain: góc nhỏ bé thích, lối hay đi, quen dần tiếng động, giờ hay đi dạo
+            int favBefore = WalkMind.Favourite(w, Mind);
+            bool newFav = WalkMind.Learn(w, trip, trip.Hour >= 0 ? trip.Hour : local.Hour, Mind);
+            BrainData brain = _pets.Brain;
+            if (brain != null)
+            {
+                foreach (int c in metThisTrip)
+                    if (Count(w.Critters, c) == Mind.FriendAt)
+                        BrainRules.Remember(brain, "Mình với bạn " + WalkCatalog.CritterName(c) + " ở " + route + " thành bạn quen rồi", today, 2);
+                if (newFav && favBefore < 0)
+                {
+                    int favId = WalkMind.Favourite(w, Mind);
+                    WalkMap map = WalkMap.For((WalkRoute)trip.Route);
+                    WalkSpot fav = favId >= 0 && favId < map.Spots.Count ? map.Spots[favId] : null;
+                    if (fav != null) BrainRules.Remember(brain, "Chỗ mình thích nhất khi đi dạo là " + WalkMind.SpotName(fav.Kind), today, 2);
+                }
+                if (trip.Braved > 0 && trip.Startles == 0 && !w.BravedOnce)
+                {
+                    w.BravedOnce = true;
+                    BrainRules.Remember(brain, "Giờ mình không còn giật mình vì tiếng ếch, tiếng vịt trên đường đi dạo nữa", today, 2);
+                }
+            }
+
             // kỷ vật
             int keep = trip.Keepsake >= 0 && trip.Keepsake < WalkCatalog.KeepsakeCount ? trip.Keepsake : -1;
             if (keep >= 0)
@@ -260,7 +325,8 @@ namespace PawAI.Garden
             _log?.Info("[PawAI] Đi dạo " + route + ": " + minutes.ToString("0.0", CultureInfo.InvariantCulture) + " phút, " +
                        seenThisTrip.Count + " khoảnh khắc, kỷ vật " + (WalkCatalog.KeepsakeName(keep) ?? "không") + (r.Counted ? ", chuyến đầu ngày" : ""));
             if (r.Counted) _bus.Publish(new BondMoment(BondSource.Walk, "đi dạo " + route));
-            _bus.Publish(new WalkDone(trip.Route, minutes, seenThisTrip.Count, r.NewMoments.Count, keep, r.Counted));
+            _bus.Publish(new WalkDone(trip.Route, minutes, seenThisTrip.Count, r.NewMoments.Count, keep, r.Counted, seenThisTrip.ToArray(),
+                                      metThisTrip.ToArray(), trip.Startles, trip.Braved, trip.Favourite));
             return r;
         }
 

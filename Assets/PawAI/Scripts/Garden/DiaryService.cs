@@ -61,6 +61,11 @@ namespace PawAI.Garden
                 d.Walks++;
                 if (!d.Places.Contains(e.Route)) d.Places.Add(e.Route);
                 if (e.Keepsake >= 0 && !d.Keepsakes.Contains(e.Keepsake)) d.Keepsakes.Add(e.Keepsake);
+                if (d.Moments == null) d.Moments = new List<int>();
+                if (e.MomentList != null)
+                    foreach (int m in e.MomentList)
+                        if (!d.Moments.Contains(m) && d.Moments.Count < 6) d.Moments.Add(m);
+                if (e.Braved > 0 && e.Startles == 0) d.Braved = true;
             })));
             _subs.Add(bus.Subscribe<TrickDone>(e =>
             {
@@ -227,6 +232,15 @@ namespace PawAI.Garden
                 var places = new List<string>();
                 foreach (int p in d.Places) places.Add(WalkCatalog.RouteName(p));
                 f.Add("đi dạo" + (places.Count > 0 ? " ở " + Join(places) : ""));
+                var seen = new List<string>();
+                if (d.Moments != null)
+                    foreach (int m in d.Moments)
+                    {
+                        string n = WalkCatalog.MomentName(m);
+                        if (!d.Landmarks.Contains(n) && seen.Count < 3) seen.Add(n);
+                    }
+                if (seen.Count > 0) f.Add("trên đường " + Join(seen));
+                if (d.Braved) f.Add("không còn giật mình vì tiếng ếch, tiếng vịt nữa");
             }
             if (d.Friends.Count > 0) f.Add("kết bạn với " + Join(d.Friends));
             if (d.Landmarks.Count > 0) f.Add("lần đầu " + Join(d.Landmarks));

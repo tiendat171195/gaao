@@ -20,6 +20,9 @@ namespace PawAI.Pet
 
         /// <summary>Phase 27 mốc 4: bạn quay lại sau nhiều ngày vắng (bé không còn câu "nhớ bạn" viết sẵn).</summary>
         Missed = 19,
+
+        /// <summary>Dạo cùng bé mốc 5: bé tự nhắc trước giờ bạn hay dẫn đi dạo (rồi ra cổng ngồi chờ).</summary>
+        RemindWalk = 20,
     }
 
     /// <summary>Bé là ai (gửi kèm mọi lần hỏi bộ não LLM). Chỉ có dữ liệu trong game, không có gì về người chơi ngoài đời.</summary>

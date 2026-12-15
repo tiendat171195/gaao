@@ -7,7 +7,7 @@ namespace PawAI.Pet
     // Code quyết định não (học, chọn, đòi, tự đánh); LLM chỉ nói + viết, dựa trên đúng những gì não này nhớ.
 
     /// <summary>Việc chủ làm mà bé để ý giờ giấc (8 việc, thứ tự = cột trong bảng lịch của chủ).</summary>
-    public enum OwnerAct { Visit = 0, Feed = 1, Bath = 2, Cuddle = 3, Play = 4, Hunt = 5, Bedtime = 6, Medicine = 7 }
+    public enum OwnerAct { Visit = 0, Feed = 1, Bath = 2, Cuddle = 3, Play = 4, Hunt = 5, Bedtime = 6, Medicine = 7, Walk = 8 }
 
     /// <summary>
     /// Bé tự học lịch của chủ: mỗi việc 48 ô nửa giờ (giờ trên máy). Mỗi lần chủ làm việc đó thì ô đó +1; mọi ô phai dần
@@ -174,7 +174,7 @@ namespace PawAI.Pet
     /// <summary>Luật lịch của chủ + nhật ký 7 ngày (C# thuần, không ngẫu nhiên).</summary>
     public static class OwnerRules
     {
-        public const int Acts = 8;
+        public const int Acts = 9;
         public const int Bins = 48;
         public const int MaxDays = 7;
 
@@ -309,7 +309,7 @@ namespace PawAI.Pet
         public const float SelfRelianceNoWait = 0.6f;
 
         /// <summary>Việc bé có thể chờ / nhắc (ghé vườn thì chủ đang ở đây rồi nên không nhắc).</summary>
-        public static readonly OwnerAct[] Expectable = { OwnerAct.Feed, OwnerAct.Bath, OwnerAct.Play, OwnerAct.Bedtime };
+        public static readonly OwnerAct[] Expectable = { OwnerAct.Feed, OwnerAct.Bath, OwnerAct.Play, OwnerAct.Bedtime, OwnerAct.Walk };
 
         /// <summary>Giờ quen (phút trong ngày, giữa ô nửa giờ là :00 / :30) của việc đã thành nếp chắc; -1 = chưa.</summary>
         public static int SureMinute(OwnerModel m, OwnerAct act)
@@ -389,6 +389,7 @@ namespace PawAI.Pet
             int now = MinuteOf(local);
             foreach (OwnerAct act in Expectable)
             {
+                if (act == OwnerAct.Walk) continue;   // đi dạo là chuyện thư giãn: bé chờ, nhắc, nhưng không giận khi bạn bận
                 int at = SureMinute(m, act);
                 if (at < 0 || m.MissedDay[(int)act] == day) continue;
                 int since = -MinutesUntil(now, at);   // đã qua giờ quen bao nhiêu phút
@@ -413,6 +414,7 @@ namespace PawAI.Pet
                 case OwnerAct.Play: return "Bạn hay chơi với bé lúc ";
                 case OwnerAct.Hunt: return "Bạn hay dẫn bé đi săn lúc ";
                 case OwnerAct.Bedtime: return "Bạn hay cho bé đi ngủ lúc ";
+                case OwnerAct.Walk: return "Bạn hay dẫn bé đi dạo lúc ";
                 default: return "Bạn hay cho bé uống thuốc lúc ";
             }
         }

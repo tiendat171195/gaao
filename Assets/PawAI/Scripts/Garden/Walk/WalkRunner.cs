@@ -136,6 +136,9 @@ namespace PawAI.Garden
         /// <summary>Chỗ có vật cản (gốc cây, tảng đá) mà bé không đi xuyên qua khi rẽ ra cỏ.</summary>
         public Func<Vector2, bool> Blocked;
 
+        /// <summary>Bé nán lại góc nhỏ này lâu gấp mấy lần (Brain: chỗ bé thích thì ngồi lâu hơn). null = 1.</summary>
+        public Func<WalkSpot, float> LingerScale;
+
         public WalkPhase Phase { get; private set; }
         public WalkLinger LingerKind { get; private set; }
 
@@ -155,6 +158,9 @@ namespace PawAI.Garden
         public int Stops { get; private set; }
         public int TargetStops { get; }
         public bool Held { get; private set; }
+
+        /// <summary>Đi lâu rồi, bé đã ngáp (Brain chọn lối ngắn hơn ở ngã rẽ).</summary>
+        public bool IsTired => _tired;
         public bool Done => Phase == WalkPhase.Home;
 
         /// <summary>Bé đã ghé góc nhỏ nào (Id), theo thứ tự.</summary>
@@ -185,6 +191,13 @@ namespace PawAI.Garden
         /// <summary>Khoảnh khắc đã gặp (theo thứ tự) / bạn thú đã gặp / kỷ vật bé ngậm (-1 = chưa có).</summary>
         public readonly List<int> Moments = new List<int>();
         public readonly List<int> Critters = new List<int>();
+
+        /// <summary>Góc nhỏ có khoảnh khắc (cùng thứ tự với Moments) + góc nhỏ người chơi chạm cho bé ghé (Brain học chỗ thích).</summary>
+        public readonly List<int> MomentSpots = new List<int>();
+        public readonly List<int> Inspected = new List<int>();
+
+        /// <summary>Lối đã đi ở từng ngã rẽ: fork * 2 + nhánh (Brain nhớ lối quen).</summary>
+        public readonly List<int> ForkPicks = new List<int>();
         public int Keepsake { get; private set; } = -1;
 
         /// <summary>Khoảnh khắc đang diễn ra (lúc bé nán lại ở góc nhỏ), -1 = không có.</summary>
@@ -272,7 +285,8 @@ namespace PawAI.Garden
             CurrentSpot = spot;
             // quay lại đường ở chỗ xa hơn (không lùi lại đoạn đã đi)
             _returnS = Math.Max(S, spot.S);
-            BeginApproach(spot.At, WalkLinger.Inspect, Lerp(Config.InspectMin, Config.InspectMax, (float)_rng.NextDouble()));
+            if (!Inspected.Contains(spot.Id)) Inspected.Add(spot.Id);
+            BeginApproach(spot.At, WalkLinger.Inspect, Scaled(spot, Lerp(Config.InspectMin, Config.InspectMax, (float)_rng.NextDouble())));
             Emit(WalkEventKind.Inspect, spot.Id);
             return true;
         }
@@ -445,7 +459,7 @@ namespace PawAI.Garden
                     Stops++;
                     CurrentSpot = p;
                     _returnS = Math.Max(S, p.S);
-                    BeginApproach(p.At, WalkLinger.Spot, Lerp(Config.PauseMin, Config.PauseMax, (float)_rng.NextDouble()));
+                    BeginApproach(p.At, WalkLinger.Spot, Scaled(p, Lerp(Config.PauseMin, Config.PauseMax, (float)_rng.NextDouble())));
                     Emit(WalkEventKind.Stop, p.Id);
                     return;
                 }
@@ -513,6 +527,19 @@ namespace PawAI.Garden
             if (!p.Rest && _sinceStop >= 8f && PlannedFits(p.Kind) >= 0) chance = Math.Max(chance, 0.9f);   // có khoảnh khắc chờ ở đây
             return _rng.NextDouble() < chance;
         }
+
+        private float Scaled(WalkSpot p, float linger)
+        {
+            if (LingerScale == null || p == null) return linger;
+            float k = LingerScale(p);
+            return float.IsNaN(k) ? linger : linger * Clamp(k, 0.5f, 2f);
+        }
+
+        /// <summary>Khoảnh khắc trong kế hoạch còn chờ ở góc nhỏ kiểu này (-1 = không có): màn chơi nhờ bé nghĩ câu trước khi tới.</summary>
+        public int PeekMoment(WalkSpot spot) => spot == null || spot.Rest ? -1 : PlannedFits(spot.Kind);
+
+        /// <summary>Số khoảnh khắc trong kế hoạch đang chờ ở lối bắt đầu bằng đoạn `edge` (Brain chọn lối).</summary>
+        public int PlannedOn(int edge) => PlannedDown(edge);
 
         private void BeginApproach(Vector2 target, WalkLinger kind, float linger)
         {
@@ -597,6 +624,7 @@ namespace PawAI.Garden
             if (m < 0) return;
             WalkMomentDef d = WalkCatalog.Moment(m);
             Moments.Add(m);
+            MomentSpots.Add(spot.Id);
             CurrentMoment = m;
             if (d.Critter >= 0 && !Critters.Contains(d.Critter)) Critters.Add(d.Critter);
             if (Phase == WalkPhase.Linger) _lingerFor = Math.Max(_lingerFor, WalkMoments.Linger(m, _rng.NextDouble()));
@@ -673,6 +701,7 @@ namespace PawAI.Garden
         private void TakeBranch(WalkFork f, int branch, bool auto, bool quiet = false)
         {
             if (auto) AutoChoices++;
+            ForkPicks.Add(f.Id * 2 + branch);
             Edge = f.Edges[branch];
             Route.Add(Edge);
             S = 0f;
@@ -693,6 +722,10 @@ namespace PawAI.Garden
             var t = new WalkTrip { Route = (int)Map.Route, Minutes = Elapsed / 60f, Keepsake = Keepsake };
             t.Moments.AddRange(Moments);
             t.Critters.AddRange(Critters);
+            t.Spots.AddRange(Visited);
+            t.MomentSpots.AddRange(MomentSpots);
+            t.Inspected.AddRange(Inspected);
+            t.ForkPicks.AddRange(ForkPicks);
             if (Plan != null)
             {
                 t.Hour = (int)Math.Floor(Plan.Conditions.Hour);

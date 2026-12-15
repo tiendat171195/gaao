@@ -38,6 +38,10 @@ namespace PawAI.Pet
         /// <summary>Đi dạo: khoảnh khắc hiếm lần đầu gặp hôm nay (tên) + kỷ vật bé mang về (WalkKeepsake).</summary>
         public List<string> Landmarks = new List<string>();
         public List<int> Keepsakes = new List<int>();
+
+        /// <summary>Dạo cùng bé mốc 5: khoảnh khắc trên đường hôm nay (WalkMoment) + bé đã dạn hơn (không giật mình nữa).</summary>
+        public List<int> Moments = new List<int>();
+        public bool Braved;
         public string Dish;
 
         /// <summary>Mốc 6: chủ nói chuyện với bé mấy câu, đi săn mấy trận.</summary>

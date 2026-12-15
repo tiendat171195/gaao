@@ -40,6 +40,9 @@ namespace PawAI.Pet
 
         // Brain thêm 3
         FavSpot = 17,    // tự ra chỗ yêu thích (nơi bé hay được vui)
+
+        // Dạo cùng bé mốc 5
+        WaitWalk = 18,   // gần giờ bạn hay dẫn đi dạo: ra cổng đi dạo ngồi chờ (bạn chạm bé là đi luôn)
     }
 
     /// <summary>Lúc mà một thói quen gắn vào: theo giờ trong ngày hoặc theo việc vừa xảy ra.</summary>

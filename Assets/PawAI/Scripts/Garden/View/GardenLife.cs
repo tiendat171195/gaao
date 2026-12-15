@@ -45,6 +45,12 @@ namespace PawAI.Garden.View
 
         public PetTalkView Talk => _talk;
 
+        /// <summary>
+        /// Dạo cùng bé mốc 5: bé đang ngồi chờ ở cổng đi dạo (gần giờ bạn hay dẫn đi) thì chạm bé = đi dạo luôn. Trả true nếu đã đi
+        /// (bé không nói câu chạm thường).
+        /// </summary>
+        public Func<bool> TapToWalk { get; set; }
+
         public static GardenLife Create(Transform parent, ServiceLocator s, Func<PetController> pet, DayNightView dayNight)
         {
             var go = new GameObject("GardenLife");
@@ -165,7 +171,11 @@ namespace PawAI.Garden.View
             _talk.Bind(_bound);
             if (_bound == null) return;
             TuneVoice();
-            _bound.Tapped = tickled => Say(ChatterCue.Tapped, tickled ? 1f : 0.35f, 0.5f);
+            _bound.Tapped = tickled =>
+            {
+                if (!tickled && (TapToWalk?.Invoke() ?? false)) return;
+                Say(ChatterCue.Tapped, tickled ? 1f : 0.35f, 0.5f);
+            };
             _lastPos = _bound.transform.position;
             if (_wishes != null) _talk.ShowWish(_wishes.Current);   // điều bé đang mong (mở game lại vẫn còn)
         }
