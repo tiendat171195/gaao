@@ -82,6 +82,17 @@ namespace PawAI.Battle
 
         /// <summary>Tổ chim bị đánh (Amount = máu mất) / tổ bị phá (thua).</summary>
         WardHurt, WardBroken,
+
+        // ---------------------------------------------------------------- Leo tháp (G52, trận 1vs1)
+
+        /// <summary>Quái con của trùm biến mất (nổ / bị hạ / hết giờ); Value = id quái con. (Quái con hiện ra: Spawn, Value = id.)</summary>
+        MinionGone,
+
+        /// <summary>Luật bãi: vùng bãi vừa nổ / gió nổi / sét đánh...; Value = DuelHazard, Amount = bán kính, (X, Y) = chỗ.</summary>
+        Hazard,
+
+        /// <summary>Boss bé nhiễm bóng đổi hệ (Chúa Tể Bóng Đêm); Value = BattleElement mới.</summary>
+        Shift,
     }
 
     /// <summary>1 việc vừa xảy ra trong bước mô phỏng (View chạy hoạt cảnh + tiếng theo).</summary>
