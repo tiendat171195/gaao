@@ -217,16 +217,6 @@ namespace PawAI.Battle.View
             new HowToRow(UiIcon.Trophy, "Xem mục tiêu màn", "hạ quái, hái quả, giữ tổ chim... còn nhiều máu thì nhiều sao"),
         };
 
-        /// <summary>Đi dạo: nhìn bằng mắt bé.</summary>
-        public static HowToRow[] WalkRows() => new[]
-        {
-            new HowToRow(UiIcon.Up, "Kéo lên / xuống", "bé đi tới / lùi lại"),
-            new HowToRow(UiIcon.Next, "Kéo ngang", "xoay đầu nhìn quanh"),
-            new HowToRow(UiIcon.Pin, "Chạm món đồ, mặt đất", "bé tự đi tới đó nhặt hoa, hạt giống, Coin"),
-            new HowToRow(UiIcon.Compass, "La bàn", "dấu ? là điểm mốc lạ gần đây — đi tìm nhé"),
-            new HowToRow(UiIcon.Map, "Bản đồ nhỏ", "chạm để mở bản đồ to, chọn nơi bé tự đi tới"),
-        };
-
         // ------------------------------------------------------------------ thẻ kết quả
 
         /// <summary>Kiểu màu + icon huy chương theo tiêu đề: thắng = xanh lá + cúp vàng, thua = hồng + tim, hòa = xanh trời, còn lại = tím + sao.</summary>

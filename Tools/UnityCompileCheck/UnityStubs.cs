@@ -88,6 +88,7 @@ namespace UnityEngine
     public class YieldInstruction { }
 
     public sealed class WaitForSeconds : YieldInstruction { public WaitForSeconds(float seconds) { } }
+    public sealed class WaitForSecondsRealtime : YieldInstruction { public WaitForSecondsRealtime(float time) { } }
     public sealed class WaitForEndOfFrame : YieldInstruction { }
 
     public class ScriptableObject : Object
@@ -168,6 +169,8 @@ namespace UnityEngine
         public static Vector2 operator -(Vector2 a, Vector2 b) => a;
         public static Vector2 operator +(Vector2 a, Vector2 b) => a;
         public static Vector2 operator *(Vector2 a, float d) => a;
+        public static Vector2 operator /(Vector2 a, float d) => a;
+        public static float Dot(Vector2 a, Vector2 b) => 0f;
         public static float Distance(Vector2 a, Vector2 b) => 0f;
         public static Vector2 Lerp(Vector2 a, Vector2 b, float t) => a;
         public Vector2 normalized => this;
@@ -273,6 +276,8 @@ namespace UnityEngine
         public static float Repeat(float t, float length) => t;
         public static float Sqrt(float f) => 0f;
         public static float Max(float a, float b) => a;
+        public static float Max(params float[] values) => 0f;
+        public static float SmoothStep(float from, float to, float t) => from;
         public static int Max(int a, int b) => a;
         public static float Clamp(float v, float min, float max) => v;
         public static float Clamp01(float v) => v;
@@ -669,7 +674,7 @@ namespace UnityEngine
         public Vector3 WorldToScreenPoint(Vector3 position) => default;
     }
 
-    public struct Ray { public Vector3 GetPoint(float distance) => default; }
+    public struct Ray { public Vector3 origin => default; public Vector3 direction => default; public Vector3 GetPoint(float distance) => default; }
 
     public struct Plane
     {

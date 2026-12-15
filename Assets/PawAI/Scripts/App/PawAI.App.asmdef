@@ -10,6 +10,7 @@
         "PawAI.Garden.View",
         "PawAI.Battle",
         "PawAI.Battle.View",
+        "PawAI.Walk.View",
         "PawAI.Economy",
         "PawAI.Online",
         "Unity.Notifications.Unified",

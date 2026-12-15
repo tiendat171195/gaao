@@ -1,0 +1,24 @@
+{
+    "name": "PawAI.Walk.View",
+    "rootNamespace": "PawAI.Walk.View",
+    "references": [
+        "PawAI.Core",
+        "PawAI.Core.Unity",
+        "PawAI.Pet",
+        "PawAI.Pet.View",
+        "PawAI.Garden",
+        "PawAI.Garden.View",
+        "PawAI.Battle",
+        "PawAI.Battle.View",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

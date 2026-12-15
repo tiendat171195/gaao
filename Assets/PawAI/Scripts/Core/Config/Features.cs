@@ -9,7 +9,10 @@ namespace PawAI.Core
     /// </summary>
     public static class Features
     {
-        /// <summary>Đi dạo (biển gỗ ▸ Đi dạo cùng bé, thẻ Đi dạo trong sổ tay, mong muốn / nhiệm vụ đi dạo).</summary>
+        /// <summary>
+        /// Đi dạo (biển gỗ ▸ Đi dạo cùng bé, thẻ Đi dạo trong sổ tay, mong muốn / nhiệm vụ đi dạo). Dat 15/12: làm lại thành tính năng
+        /// chính, chill, chữa lành cho người không thích đánh nhau, nên không còn gác: mặc định bật, không tính vào nhóm gác lại.
+        /// </summary>
         public static bool Walks;
 
         /// <summary>PvP (cổng đấu trường sau sân tập, nhiệm vụ đấu PvP). Đấu hình nộm ở sân tập + Thám hiểm không thuộc PvP.</summary>
@@ -70,10 +73,10 @@ namespace PawAI.Core
 
         static Features() => Reset();
 
-        /// <summary>Về đúng bản Phase 1: mọi tính năng gác lại đều tắt.</summary>
+        /// <summary>Về đúng bản Phase 1: mọi tính năng gác lại đều tắt (đi dạo bật).</summary>
         public static void Reset()
         {
-            Walks = false;
+            Walks = true;   // Dat 15/12: đi dạo là tính năng chính, không gác nữa
             Pvp = false;
             Tricks = false;
             Kitchen = false;
@@ -102,10 +105,10 @@ namespace PawAI.Core
         }
 
         /// <summary>Mọi tính năng gác lại đều đang tắt (đúng bản Phase 1).</summary>
-        public static bool IsPhase1 => !Walks && !Pvp && !Tricks && !Kitchen && !Shop && !SeedShop && !Book && !Quests && !Memorial && !TrainingGround;
+        public static bool IsPhase1 => !Pvp && !Tricks && !Kitchen && !Shop && !SeedShop && !Book && !Quests && !Memorial && !TrainingGround;
 
         /// <summary>Số tính năng gác lại đang bật (bảng DEV hiện).</summary>
-        public static int DeferredOn => (Walks ? 1 : 0) + (Pvp ? 1 : 0) + (Tricks ? 1 : 0) + (Kitchen ? 1 : 0) + (Shop ? 1 : 0) + (SeedShop ? 1 : 0) + (Book ? 1 : 0) +
+        public static int DeferredOn => (Pvp ? 1 : 0) + (Tricks ? 1 : 0) + (Kitchen ? 1 : 0) + (Shop ? 1 : 0) + (SeedShop ? 1 : 0) + (Book ? 1 : 0) +
                                        (Quests ? 1 : 0) + (Memorial ? 1 : 0) + (TrainingGround ? 1 : 0);
     }
 }

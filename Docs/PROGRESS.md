@@ -950,3 +950,10 @@
   - Nối lại: lớn lên + nhiệm vụ ngày chỉ tính chuyến đầu trong ngày (từ 2 phút), mong muốn đi dạo (chuyến từ 1 phút), nhật ký (tuyến, khoảnh khắc hiếm, kỷ vật), Brain học như cũ. File lưu bản 14.
   - `Features.Walks` vẫn tắt; `SceneFlow.EnterWalk()` chỉ báo "đang làm" cho tới mốc 2. Test mới `WalkTests` (15 test).
 
+- **15/12/2026 — Dạo cùng bé, mốc 2: tuyến Đồi Cỏ và Suối chơi được** (GDD G51):
+  - Luật (C# thuần): `Garden/Walk/WalkRoute.cs` + `WalkMap.cs` (tuyến 4 đoạn, 2 ngã rẽ, 19 góc nhỏ, độ cao đồi, suối, ao), `WalkRunner.cs` (bé tự đi, dừng ngắm, ghé chỗ bạn chạm, chạm đúp ra cỏ, chờ ở ngã rẽ rồi tự chọn nếu bạn không chọn, bế vuốt ve, mỏi thì ngáp, về nhà lúc nào cũng được). Mỗi chuyến 6–7,5 phút, 5–9 lần dừng.
+  - Cảnh: `Garden/Scenery/WalkScenery.cs` dựng mặt đất, suối, ao, cầu, đá bước, ghế, biển chỉ đường, đèn, cây cỏ (dùng lại model vườn), vật cản cho bé.
+  - Màn chơi: `Walk/View/` (asmdef mới `PawAI.Walk.View`): `WalkStage` (vào sau màn mờ, dựng cảnh ở luồng phụ, chạm / giữ / chạm đúp / kéo xoay camera), `WalkWorld` (cảnh + bầu trời + LOD theo khoảng cách), `WalkPetView`, `WalkCamera` (sau lưng bé, góc riêng lúc ghé ngó / ngã rẽ / ngồi nghỉ), `WalkHud` (tên tuyến, Về nhà, gợi ý nhỏ, 2 nút chọn lối, màn mờ).
+  - Nối vào vườn: biển gỗ ▸ Đi dạo → `SceneFlow.EnterWalk()`; về nhà thì `WalkService.Finish` + dòng báo nhỏ. `Features.Walks` bật mặc định, không còn tính là tính năng gác lại. Bỏ phần đi dạo cũ còn sót ở `HunterView`, `BattleUi.WalkRows`.
+  - Test: `WalkRouteTests` (7), `WalkRunnerTests` (13), `WalkSceneryTests` (5). Chưa chạy thử trong Unity.
+

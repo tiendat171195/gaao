@@ -912,7 +912,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Không giới hạn số chuyến. Chuyến đầu mỗi ngày đi từ 2 phút: bé vui +25, tình thân, giờ lớn, nhiệm vụ ngày "Dẫn bé đi dạo". Chuyến sau +8 vui. Thêm +2 vui mỗi khoảnh khắc (tối đa +8). Không Coin, không đồ bán. Tốn ít sức (1,2 năng lượng / phút, tối đa 10).
   - Kỷ niệm: lần đầu đi dạo, lần đầu gặp từng bạn thú, lần đầu thấy khoảnh khắc hiếm. Nhật ký ghi tuyến, khoảnh khắc hiếm, kỷ vật.
   - File lưu bản 14: sổ đi dạo cũ (hoa ép, sương mù, điểm mốc) bỏ đi, sổ mới từ 0. Bé mất thì về 0.
-  - Các mốc: 1 xoá cũ + dữ liệu mới (xong 15/12), 2 tuyến + bé tự đi + camera + chạm, 3 khoảnh khắc + bạn thú + kỷ vật, 4 giờ + trời + âm thanh + nhạc, 5 Brain, 6 ngồi nghỉ + ảnh + bưu thiếp, 7 model + hiệu năng. `Features.Walks` vẫn tắt tới mốc 2.
+  - Các mốc: 1 xoá cũ + dữ liệu mới (xong 15/12), 2 tuyến + bé tự đi + camera + chạm, 3 khoảnh khắc + bạn thú + kỷ vật, 4 giờ + trời + âm thanh + nhạc, 5 Brain, 6 ngồi nghỉ + ảnh + bưu thiếp, 7 model + hiệu năng. Mốc 2 xong 15/12: `Features.Walks` bật mặc định.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

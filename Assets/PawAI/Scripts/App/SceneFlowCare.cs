@@ -579,8 +579,8 @@ namespace PawAI.App
         // ------------------------------------------------------------------ đi dạo
 
         /// <summary>
-        /// Dạo cùng bé (biển chỉ đường góc vườn ▸ Đi dạo). Mốc 1: luật + dữ liệu mới, màn đi dạo mới đang làm (Features.Walks vẫn tắt
-        /// nên lối này chưa mở trong game thật).
+        /// Dạo cùng bé (biển chỉ đường góc vườn ▸ Đi dạo): vườn tạm dừng, màn đi dạo (Walk/View/WalkStage) dựng tuyến đồi cỏ và suối
+        /// sau màn mờ. Về nhà thì WalkService.Finish ghi sổ + bé vui; về giữa chừng vì lỗi dựng cảnh (trip null) thì không ghi gì.
         /// </summary>
         public static void EnterWalk()
         {
@@ -591,7 +591,31 @@ namespace PawAI.App
                 GardenUi.Toast(PetName + ": " + why, 2.5f);
                 return;
             }
-            GardenUi.Toast("Màn đi dạo mới đang làm, sắp xong rồi!", 2.5f);
+            GardenUi.Close();
+            GardenUi.ClearNotices();
+            Garden.SetPaused(true);
+            Walking = true;
+            PawAI.Walk.View.WalkStage.Enter(_services, trip =>
+            {
+                WalkResult r = null;
+                if (trip != null)
+                {
+                    try { r = walks.Finish(trip); }
+                    catch (Exception e) { Debug.LogError("[PawAI] Ghi chuyến đi dạo lỗi: " + e); }
+                }
+                BattleClosed();
+                if (r != null) GardenUi.Toast(WalkHomeLine(r), 3f);
+            });
+        }
+
+        /// <summary>Dòng báo khi về vườn (bưu thiếp đầy đủ ở mốc sau).</summary>
+        private static string WalkHomeLine(WalkResult r)
+        {
+            string line = PetName + " đi dạo về rồi";
+            if (r.NewKeepsake && r.Postcard != null && r.Postcard.Keepsake >= 0)
+                line += ", ngậm về " + WalkCatalog.KeepsakeName(r.Postcard.Keepsake);
+            else if (r.MoodGained >= 1f) line += ", vui hẳn lên";
+            return line;
         }
     }
 }

@@ -178,7 +178,7 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void Discovery_Phase1_NoShopWalkArena()
+        public void Discovery_Phase1_NoShopArena_WalkBack()
         {
             Features.Reset();   // bản Phase 1: mẹo bong bóng bật, bỏ mẹo của tính năng đang gác
             foreach (TipId id in new[] { TipId.Move, TipId.Pet, TipId.Lead, TipId.Feed, TipId.Bathe, TipId.Sleep }) _tips.Done(id);
@@ -188,13 +188,12 @@ namespace PawAI.Tests
                 TipId? t = _tips.Update(0.5f);
                 if (t.HasValue) shown.Add(t.Value);
             }
-            CollectionAssert.AreEqual(new[] { TipId.Camera, TipId.Dig, TipId.Farm, TipId.Book, TipId.Daily, TipId.Adventure }, shown);   // sân tập cũng gác (13/12)
+            CollectionAssert.AreEqual(new[] { TipId.Camera, TipId.Dig, TipId.Farm, TipId.Book, TipId.Walk, TipId.Daily, TipId.Adventure }, shown);   // sân tập cũng gác (13/12); đi dạo bật lại (15/12)
             foreach (TipId id in new[] { TipId.Sick, TipId.Daily, TipId.Adventure, TipId.Book, TipId.Wish })
             {
                 string text = TipService.Text(id);
                 StringAssert.DoesNotContain("quầy hàng", text, id.ToString());
                 StringAssert.DoesNotContain("đấu trường", text, id.ToString());
-                StringAssert.DoesNotContain("đi dạo", text, id.ToString());
                 StringAssert.DoesNotContain("dạy bé", text, id.ToString());
             }
         }

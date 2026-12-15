@@ -1,0 +1,594 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using PawAI.Core;
+using PawAI.Core.Audio;
+using PawAI.Core.Unity;
+using PawAI.Garden;
+using PawAI.Garden.Scenery;
+using PawAI.Garden.View;
+using PawAI.Pet;
+using PawAI.Pet.View;
+using UnityEngine;
+using NVec2 = System.Numerics.Vector2;
+
+namespace PawAI.Walk.View
+{
+    /// <summary>
+    /// Màn Dạo cùng bé (làm lại từ đầu, mốc 2): vườn tạm dừng, cảnh tuyến "Đồi Cỏ và Suối" dựng ở chỗ xa vườn. Bé TỰ dẫn đường
+    /// (<see cref="WalkRunner"/>, C# thuần), camera theo sau lưng. Người chơi chỉ cần ngắm; muốn thì chạm món lấp lánh để bé ghé ngó,
+    /// chạm đúp ra cỏ để bé chạy ra chơi, giữ tay lên bé để vuốt ve, kéo ngang để nhìn quanh, chọn lối ở ngã rẽ (không chọn thì bé tự chọn).
+    /// Không thua, không đếm giờ. Về tới cổng vườn (hoặc bấm Về nhà) thì màn mờ, trả chuyến đi cho App ghi vào WalkService.
+    /// </summary>
+    public sealed class WalkStage : MonoBehaviour
+    {
+        private static readonly Vector3 WorldPos = new Vector3(3000f, 0f, 0f);   // thật xa vườn: camera / sương không thấy vườn
+
+        private const float TapMove = 22f, TapTime = 0.32f, HoldTime = 0.42f, DoubleTap = 0.38f, DoubleDist = 70f;
+        private const float MarkerRange = 24f;
+
+        private ServiceLocator _services;
+        private Action<WalkTrip> _onExit;
+        private string _petName;
+        private WalkRunner _runner;
+        private WalkWorld _world;
+        private WalkPetView _pet;
+        private WalkCamera _rig;
+        private WalkHud _hud;
+        private Camera _cam;
+        private IPointerInput _input;
+        private float _dpi = 1f;
+        private bool _ready, _leaving, _failed;
+
+        // camera / sương / nhạc của vườn: trả lại khi về
+        private Vector3 _camPos0;
+        private Quaternion _camRot0;
+        private float _fov0, _far0, _near0, _fogStart0, _fogEnd0;
+        private bool _fog0, _camSaved;
+        private FogMode _fogMode0;
+        private Color _fogColor0, _camBg0;
+
+        // chạm
+        private bool _down, _dragging, _petting, _onPet;
+        private Vector2 _downPos, _lastPos, _lastTapPos;
+        private double _downTime, _lastTapTime = -10.0;
+        private int _forkShown = -1;
+        private readonly int[] _forkSide = new int[2];
+        private bool _taughtDouble, _taughtFork, _taughtSpot;
+
+        // món lấp lánh ở góc nhỏ phía trước
+        private readonly Dictionary<int, Transform> _markers = new Dictionary<int, Transform>();
+        private GlowFx _glow;
+
+        /// <summary>Đang ở màn đi dạo (App chặn mở thẻ vườn).</summary>
+        public bool Ready => _ready;
+
+        public static WalkStage Enter(ServiceLocator s, Action<WalkTrip> onExit)
+        {
+            var go = new GameObject("PawAI_Walk");
+            go.transform.position = WorldPos;
+            var stage = go.AddComponent<WalkStage>();
+            stage._services = s;
+            stage._onExit = onExit;
+            stage.StartCoroutine(stage.Begin());
+            return stage;
+        }
+
+        // ------------------------------------------------------------------ ra cổng
+
+        private IEnumerator Begin()
+        {
+            var pets = _services.Get<PetService>();
+            _petName = pets.Current?.Name ?? "Bé";
+            _hud = WalkHud.Create(transform, _petName + " · " + WalkCatalog.RouteName((int)WalkRoute.HillsAndStream), GoHome);
+            _hud.HomeEnabled(false);
+            _hud.SetFade(1f, 0.45f, "");
+            HashSet<string> models = WalkWorld.AvailableModels();
+            Task<WalkWorld.Prepared> job = Task.Run(() => WalkWorld.Prepare(WalkRoute.HillsAndStream, models));
+            float waited = 0f;
+            while (!job.IsCompleted || !_hud.Covered)
+            {
+                waited += Time.unscaledDeltaTime;
+                if (waited > 0.7f) _hud.FadeText(_petName + " đang ra cổng vườn...");
+                yield return null;
+            }
+            if (job.IsFaulted || job.Result == null)
+            {
+                Debug.LogError("[PawAI] Dựng tuyến đi dạo lỗi: " + job.Exception);
+                Fail();
+                yield break;
+            }
+            WalkWorld.Prepared prep = job.Result;
+            _world = WalkWorld.Spawn(transform, prep);
+            if (_world == null)
+            {
+                Fail();
+                yield break;
+            }
+            _pet = WalkPetView.Create(transform, pets, _services.TryGet(out EvolutionService evo) ? evo : null);
+            _runner = new WalkRunner(prep.Scene.Map, new WalkRunnerConfig { Seed = (int)(DateTime.UtcNow.Ticks & 0x7FFFFFFF) })
+            {
+                Blocked = p => prep.Scene.Blocked(p),
+            };
+            _pet.Snap(_runner);
+            _glow = GlowFx.Create(transform, 200);
+            BuildMarkers();
+            SetupCamera();
+            _rig = new WalkCamera((x, z) => prep.Scene.Map.Height(x, z));
+            _rig.Snap(_pet.transform.localPosition, ToU(_runner.Facing));
+            ApplyCamera();
+            _world.Refresh(_cam);
+            _input = new LegacyPointerInput();
+            _dpi = Screen.dpi > 0 ? Mathf.Max(1f, Screen.dpi / 160f) : 1f;
+            Sfx.Music(MusicId.Garden, 0.2f);
+            Sfx.Ambience(true);
+            Sfx.Loop(LoopId.Wind, true, 0.35f);
+            PetVoicePlayer.Play(VoiceMood.Happy, 0.45f);
+            yield return null;   // 1 khung cho cảnh lên rồi mới tan màn mờ
+            _ready = true;
+            _hud.HomeEnabled(true);
+            _hud.SetFade(0f, 0.9f, null);
+            _hud.Hint(_petName + " tự dẫn đường. Bạn cứ ngắm cảnh, chạm món lấp lánh để bé ghé ngó nhé", 5.5f);
+        }
+
+        private void Fail()
+        {
+            _failed = true;
+            _hud.FadeText("Chưa ra ngoài được, thử lại sau nhé");
+            StartCoroutine(Close(1.6f));
+        }
+
+        private void SetupCamera()
+        {
+            _cam = Camera.main;
+            if (_cam == null) return;
+            _camSaved = true;
+            _camPos0 = _cam.transform.position;
+            _camRot0 = _cam.transform.rotation;
+            _fov0 = _cam.fieldOfView;
+            _far0 = _cam.farClipPlane;
+            _near0 = _cam.nearClipPlane;
+            _camBg0 = _cam.backgroundColor;
+            _fog0 = RenderSettings.fog;
+            _fogMode0 = RenderSettings.fogMode;
+            _fogStart0 = RenderSettings.fogStartDistance;
+            _fogEnd0 = RenderSettings.fogEndDistance;
+            _fogColor0 = RenderSettings.fogColor;
+            _cam.fieldOfView = 52f;
+            _cam.farClipPlane = 420f;
+            _cam.nearClipPlane = 0.1f;
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogStartDistance = 45f;
+            RenderSettings.fogEndDistance = 230f;
+        }
+
+        private void RestoreCamera()
+        {
+            if (!_camSaved) return;
+            _camSaved = false;
+            RenderSettings.fog = _fog0;
+            RenderSettings.fogMode = _fogMode0;
+            RenderSettings.fogStartDistance = _fogStart0;
+            RenderSettings.fogEndDistance = _fogEnd0;
+            RenderSettings.fogColor = _fogColor0;
+            if (_cam == null) return;
+            _cam.transform.SetPositionAndRotation(_camPos0, _camRot0);
+            _cam.fieldOfView = _fov0;
+            _cam.farClipPlane = _far0;
+            _cam.nearClipPlane = _near0;
+            _cam.backgroundColor = _camBg0;
+        }
+
+        // ------------------------------------------------------------------ mỗi khung hình
+
+        private void Update()
+        {
+            if (!_ready || _leaving) return;
+            float dt = Time.deltaTime;
+            ReadInput();
+            _runner.Tick(dt);
+            foreach (WalkEvent e in _runner.Events) OnEvent(e);
+            _runner.Events.Clear();
+            if (_leaving) return;
+            WalkMap map = _runner.Map;
+            Vector3? seat = null;
+            if (_runner.Phase == WalkPhase.Resting && _runner.CurrentSpot != null &&
+                _world.Scene.Seats.TryGetValue(_runner.CurrentSpot.Id, out System.Numerics.Vector3 st))
+                seat = new Vector3(st.X, st.Y, st.Z);
+            _pet.Tick(_runner, seat, dt);
+            UpdateFork();
+            UpdateMarkers(dt);
+
+            WalkShot shot = _runner.Phase == WalkPhase.AtFork ? WalkShot.Fork
+                : _runner.Phase == WalkPhase.Resting ? WalkShot.Rest
+                : _runner.Phase == WalkPhase.Linger && _runner.CurrentSpot != null ? WalkShot.Spot
+                : WalkShot.Follow;
+            NVec2 la = _runner.LookAt;
+            var focus = new Vector3(la.X, map.FootY(la.X, la.Y), la.Y);
+            _rig.Tick(_pet.transform.localPosition, ToU(_runner.Facing), shot, focus, dt);
+            ApplyCamera();
+            if (_runner.Done) Leave();
+        }
+
+        private void LateUpdate()
+        {
+            if (!_ready || _pet == null) return;
+            // vườn (đang dừng) vẫn đẩy giá trị chung cho shader mỗi khung hình: đè lại theo cảnh đi dạo
+            Vector3 f = _pet.Feet;
+            Shader.SetGlobalVector("_PawAIPet", new Vector4(f.x, f.y, f.z, 0.55f));
+            Shader.SetGlobalVector("_PawAIRipple", Vector4.zero);
+            Shader.SetGlobalVector("_PawAIWeather", new Vector4(0f, 0f, 0.2f, 0f));   // mốc 4: thời tiết riêng của chuyến đi
+        }
+
+        private void ApplyCamera()
+        {
+            if (_cam == null) return;
+            Vector3 p = transform.TransformPoint(_rig.Position), l = transform.TransformPoint(_rig.LookPoint);
+            _cam.transform.SetPositionAndRotation(p, Quaternion.LookRotation(l - p, Vector3.up));
+        }
+
+        // ------------------------------------------------------------------ sự kiện của bé
+
+        private void OnEvent(WalkEvent e)
+        {
+            IPetAvatar av = _pet.Avatar;
+            switch (e.Kind)
+            {
+                case WalkEventKind.Stop:
+                    HideMarker(e.Spot);
+                    break;
+                case WalkEventKind.Inspect:
+                    HideMarker(e.Spot);
+                    PetVoicePlayer.Play(VoiceMood.Ask, 0.35f);
+                    break;
+                case WalkEventKind.Arrive:
+                    React(e.Spot);
+                    break;
+                case WalkEventKind.Detour:
+                    PetVoicePlayer.Play(VoiceMood.Surprise, 0.3f);
+                    break;
+                case WalkEventKind.NearFork:
+                    if (!_taughtFork)
+                    {
+                        _taughtFork = true;
+                        _hud.Hint("Sắp tới ngã rẽ. Chọn lối cho " + _petName + " nhé, không chọn thì bé tự chọn", 4.5f);
+                    }
+                    break;
+                case WalkEventKind.ForkWait:
+                    PetVoicePlayer.Play(VoiceMood.Ask, 0.4f);
+                    break;
+                case WalkEventKind.ForkChosen:
+                {
+                    WalkFork f = e.Fork >= 0 && e.Fork < _runner.Map.Forks.Count ? _runner.Map.Forks[e.Fork] : null;
+                    string label = f != null && e.Branch >= 0 && e.Branch < f.Labels.Length ? f.Labels[e.Branch] : null;
+                    if (label != null) _hud.Hint(e.Auto ? _petName + " chọn lối " + label : "Đi lối " + label + " nào", 2.6f);
+                    if (e.Auto) av.PlayHop();
+                    break;
+                }
+                case WalkEventKind.Tired:
+                    av.PlayYawn();
+                    _pet.Fx.Yawn();
+                    _hud.Hint(_petName + " hơi mỏi chân rồi. Về nhà lúc nào cũng được nha", 4f);
+                    break;
+                case WalkEventKind.PetStart:
+                    Sfx.Loop(LoopId.Purr, true, 0.5f);
+                    break;
+                case WalkEventKind.PetEnd:
+                    Sfx.Loop(LoopId.Purr, false);
+                    _pet.Fx.Hearts(1);
+                    break;
+                case WalkEventKind.Home:
+                    Leave();
+                    break;
+            }
+        }
+
+        /// <summary>Tới góc nhỏ / chỗ chạm đúp: bé ngó theo kiểu của chỗ đó.</summary>
+        private void React(int spotId)
+        {
+            IPetAvatar av = _pet.Avatar;
+            WalkSpot s = spotId >= 0 && spotId < _runner.Map.Spots.Count ? _runner.Map.Spots[spotId] : null;
+            if (s == null)
+            {
+                av.PlayEat();   // chỗ chạm đúp: cúi xuống đánh hơi cỏ
+                return;
+            }
+            switch (s.Kind)
+            {
+                case WalkSpotKind.Butterflies:
+                case WalkSpotKind.Dandelions:
+                    av.PlayEmote(PetEmote.PawBat);
+                    break;
+                case WalkSpotKind.Meadow:
+                case WalkSpotKind.Clearing:
+                case WalkSpotKind.Bridge:
+                case WalkSpotKind.Bench:
+                    av.PlayEmote(PetEmote.Content);
+                    PetVoicePlayer.Play(VoiceMood.Content, 0.35f);
+                    break;
+                case WalkSpotKind.TallGrass:
+                    av.PlayEmote(PetEmote.ButtWiggle);
+                    break;
+                default:
+                    av.PlayEat();
+                    break;
+            }
+        }
+
+        // ------------------------------------------------------------------ chạm
+
+        private void ReadInput()
+        {
+            PointerSample s = _input.Read();
+            if (s.OrbitHeld) _rig.Drag(s.OrbitDelta.x / _dpi, s.OrbitDelta.y / _dpi);
+            switch (s.Phase)
+            {
+                case PointerPhase.Began:
+                    if (Ui.OverUi(s.Position)) return;
+                    _down = true;
+                    _dragging = false;
+                    _downPos = _lastPos = s.Position;
+                    _downTime = s.Time;
+                    _onPet = OnPet(s.Position);
+                    break;
+                case PointerPhase.Moved:
+                    if (!_down) return;
+                    if (!_dragging && !_petting && (s.Position - _downPos).magnitude > TapMove * _dpi) _dragging = true;
+                    if (_dragging)
+                    {
+                        Vector2 d = (s.Position - _lastPos) / _dpi;
+                        _rig.Drag(d.x, d.y);
+                    }
+                    else if (_onPet && !_petting && s.Time - _downTime > HoldTime) StartPetting();
+                    _lastPos = s.Position;
+                    break;
+                case PointerPhase.Ended:
+                    if (!_down) return;
+                    _down = false;
+                    if (_petting)
+                    {
+                        _petting = false;
+                        _runner.Hold(false);
+                        return;
+                    }
+                    if (_dragging || s.Time - _downTime > TapTime) return;
+                    Tap(s.Position, s.Time);
+                    break;
+                default:
+                    if (_down && _onPet && !_petting && !_dragging && Time.unscaledTimeAsDouble - _downTime > HoldTime) StartPetting();
+                    break;
+            }
+        }
+
+        private void StartPetting()
+        {
+            _petting = true;
+            _runner.Hold(true);
+        }
+
+        private void Tap(Vector2 screen, double time)
+        {
+            bool twice = time - _lastTapTime < DoubleTap && (screen - _lastTapPos).magnitude < DoubleDist * _dpi;
+            _lastTapTime = twice ? -10.0 : time;
+            _lastTapPos = screen;
+            if (_onPet)
+            {
+                _pet.Avatar.PlayHop();
+                _pet.Fx.Hearts(1);
+                PetVoicePlayer.Play(VoiceMood.Happy, 0.4f);
+                return;
+            }
+            int spot = SpotAt(screen);
+            if (spot >= 0)
+            {
+                if (_runner.Inspect(spot)) HideMarker(spot);
+                return;
+            }
+            if (!twice)
+            {
+                if (!_taughtDouble)
+                {
+                    _taughtDouble = true;
+                    _hud.Hint("Chạm đúp ra cỏ để " + _petName + " chạy ra đó chơi", 3f);
+                }
+                return;
+            }
+            if (Pick(screen, out NVec2 at) && !_runner.GoTo(at)) _hud.Hint("Chỗ đó xa quá hoặc có nước, bé không ra được", 2.2f);
+        }
+
+        /// <summary>Điểm chạm có trúng bé không (vòng quanh thân, tối thiểu ~1 cm trên màn).</summary>
+        private bool OnPet(Vector2 screen)
+        {
+            if (_cam == null || _pet == null) return false;
+            Vector3 c = _cam.WorldToScreenPoint(_pet.Center);
+            if (c.z <= 0f) return false;
+            Vector3 e = _cam.WorldToScreenPoint(_pet.Center + _cam.transform.right * 0.5f);
+            float r = Mathf.Max(60f * _dpi, (e - c).magnitude * 1.1f);
+            return (new Vector2(c.x, c.y) - screen).magnitude < r;
+        }
+
+        /// <summary>Góc nhỏ có dấu lấp lánh gần điểm chạm nhất (trong ~1,6 cm), -1 = không có.</summary>
+        private int SpotAt(Vector2 screen)
+        {
+            if (_cam == null) return -1;
+            int best = -1;
+            float bestD = 100f * _dpi;
+            foreach (KeyValuePair<int, Transform> kv in _markers)
+            {
+                if (!kv.Value.gameObject.activeSelf) continue;
+                Vector3 p = _cam.WorldToScreenPoint(kv.Value.position);
+                if (p.z <= 0f) continue;
+                float d = (new Vector2(p.x, p.y) - screen).magnitude;
+                if (d < bestD)
+                {
+                    bestD = d;
+                    best = kv.Key;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>Tia từ camera qua điểm chạm cắt mặt đất (dò theo bước rồi chia đôi). Toạ độ trong cảnh.</summary>
+        private bool Pick(Vector2 screen, out NVec2 at)
+        {
+            at = default;
+            if (_cam == null) return false;
+            Ray ray = _cam.ScreenPointToRay(screen);
+            Vector3 o = transform.InverseTransformPoint(ray.origin), d = ray.direction;
+            WalkMap m = _runner.Map;
+            float prev = 0f;
+            for (float t = 0.5f; t < 60f; t += 0.4f)
+            {
+                Vector3 p = o + d * t;
+                if (p.y > m.Height(p.x, p.z)) {
+                    prev = t;
+                    continue;
+                }
+                float lo = prev, hi = t;
+                for (int i = 0; i < 8; i++)
+                {
+                    float mid = (lo + hi) * 0.5f;
+                    Vector3 q = o + d * mid;
+                    if (q.y > m.Height(q.x, q.z)) lo = mid;
+                    else hi = mid;
+                }
+                Vector3 hit = o + d * hi;
+                at = new NVec2(hit.x, hit.z);
+                return true;
+            }
+            return false;
+        }
+
+        // ------------------------------------------------------------------ ngã rẽ
+
+        private void UpdateFork()
+        {
+            WalkFork f = _runner.UpcomingFork;
+            int id = f != null && !_runner.Held ? f.Id : -1;
+            if (id == _forkShown) return;
+            _forkShown = id;
+            if (f == null)
+            {
+                _hud.Fork(false);
+                return;
+            }
+            // lối nào bên trái / phải tính theo hướng camera đang nhìn
+            WalkMap m = _runner.Map;
+            NVec2 node = m.Nodes[f.Node].At;
+            float h = _rig.Heading * Mathf.Deg2Rad;
+            var right = new Vector2(Mathf.Cos(h), -Mathf.Sin(h));
+            float Side(int b)
+            {
+                WalkEdge e = m.Edges[f.Edges[b]];
+                NVec2 p = e.Point(Mathf.Min(10f, e.Length)) - node;
+                return Vector2.Dot(new Vector2(p.X, p.Y), right);
+            }
+            bool swap = f.Edges.Length > 1 && Side(0) > Side(1);
+            _forkSide[0] = swap ? 1 : 0;
+            _forkSide[1] = swap ? 0 : 1;
+            _hud.Fork(true, f.Labels[_forkSide[0]], f.Labels[Mathf.Min(_forkSide[1], f.Labels.Length - 1)], side =>
+            {
+                if (_runner.Choose(_forkSide[side])) Sfx.Play(SoundId.UiTap, 0.4f);
+            });
+        }
+
+        // ------------------------------------------------------------------ dấu lấp lánh ở góc nhỏ
+
+        private void BuildMarkers()
+        {
+            Transform root = Prim.Group(transform, "Markers");
+            WalkMap m = _runner.Map;
+            foreach (WalkSpot s in m.Spots)
+            {
+                if (s.Rest) continue;   // ghế: mốc 6 có nút Ngồi nghỉ riêng
+                NVec2 at = NVec2.Lerp(s.At, s.Look, 0.7f);
+                Transform t = Prim.Group(root, "Spot" + s.Id, new Vector3(at.X, m.FootY(at.X, at.Y) + 0.7f, at.Y));
+                t.gameObject.SetActive(false);
+                _markers[s.Id] = t;
+            }
+        }
+
+        private void HideMarker(int spot)
+        {
+            if (_markers.TryGetValue(spot, out Transform t)) t.gameObject.SetActive(false);
+        }
+
+        private void UpdateMarkers(float dt)
+        {
+            bool roaming = _runner.Phase == WalkPhase.Walking;
+            NVec2 p = _runner.Pos;
+            float time = Time.time;
+            foreach (KeyValuePair<int, Transform> kv in _markers)
+            {
+                WalkSpot s = _runner.Map.Spots[kv.Key];
+                bool show = roaming && !_runner.Visited.Contains(s.Id) && NVec2.Distance(p, s.At) < MarkerRange && s.Edge == _runner.Edge && s.S > _runner.S;
+                Transform t = kv.Value;
+                if (t.gameObject.activeSelf != show) t.gameObject.SetActive(show);
+                if (!show) continue;
+                if (!_taughtSpot)
+                {
+                    _taughtSpot = true;
+                    _hud.Hint("Chạm chỗ lấp lánh để " + _petName + " ghé ngó", 3.2f);
+                }
+                if (_glow == null) continue;
+                // đốm sáng ấm nhấp nhô + sao 4 cánh xoay chậm, thỉnh thoảng toé 1 sao nhỏ
+                float k = time * 2.2f + kv.Key;
+                Vector3 at = t.position + Vector3.up * (Mathf.Sin(k) * 0.08f);
+                float pulse = 0.85f + 0.2f * Mathf.Sin(k * 1.7f);
+                _glow.Draw(new Glow { Pos = at, Color = new Color(1f, 0.86f, 0.45f, 0.55f), Size = 0.55f * pulse, Shape = GlowShape.Dot });
+                _glow.Draw(new Glow { Pos = at, Color = GlowFx.Hdr(new Color(1f, 0.95f, 0.7f, 1f), 1.6f), Size = 0.32f * pulse, Shape = GlowShape.Star, Angle = time * 40f + kv.Key * 13f });
+                if (UnityEngine.Random.value < dt * 1.2f)
+                    _glow.Twinkle(at + GlowFx.RandomDirection() * 0.25f, new Color(1f, 0.92f, 0.6f, 1f), 0.16f, 0.6f);
+            }
+        }
+
+        // ------------------------------------------------------------------ về nhà
+
+        private void GoHome()
+        {
+            if (!_ready || _leaving) return;
+            _runner.GoHome();
+        }
+
+        private void Leave()
+        {
+            if (_leaving) return;
+            _leaving = true;
+            _hud.HomeEnabled(false);
+            _hud.Fork(false);
+            if (_petting) _runner.Hold(false);
+            Sfx.Loop(LoopId.Purr, false);
+            StartCoroutine(Close(0f));
+        }
+
+        private IEnumerator Close(float delay)
+        {
+            if (delay > 0f) yield return new WaitForSecondsRealtime(delay);
+            _hud.SetFade(1f, 0.7f, _failed ? null : "Về tới vườn rồi");
+            while (!_hud.Covered) yield return null;
+            WalkTrip trip = _failed || _runner == null ? null : _runner.ToTrip();
+            Sfx.Loop(LoopId.Wind, false);
+            RestoreCamera();
+            WalkFadeOut.Begin(0.8f);   // vườn hiện lại dần, không bật cái rụp
+            Action<WalkTrip> done = _onExit;
+            _onExit = null;
+            Destroy(gameObject);
+            done?.Invoke(trip);
+        }
+
+        private void OnDestroy()
+        {
+            RestoreCamera();
+            if (_onExit != null)   // bị huỷ giữa chừng (tắt game...): vẫn trả về vườn
+            {
+                Action<WalkTrip> done = _onExit;
+                _onExit = null;
+                done(null);
+            }
+        }
+
+        private static Vector2 ToU(NVec2 v) => new Vector2(v.X, v.Y);
+    }
+}

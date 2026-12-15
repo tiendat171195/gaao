@@ -54,23 +54,13 @@ namespace PawAI.Battle.View
         /// <summary>Đặt ngay vào chỗ (lúc vào trận, không trượt từ gốc tọa độ tới).</summary>
         public void Snap(Hunter h) => Snap(h.X, h.Y, h.FaceX, h.FaceY);
 
-        /// <summary>Đặt ngay vào chỗ (x, y) quay mặt theo (faceX, faceY) — dùng chung cho đi dạo (Phase 12.4).</summary>
+        /// <summary>Đặt ngay vào chỗ (x, y) quay mặt theo (faceX, faceY).</summary>
         public void Snap(float x, float y, float faceX, float faceY)
         {
             _pos = new Vector2(x, y);
             _yaw = Mathf.Atan2(faceX, faceY) * Mathf.Rad2Deg;
             transform.localPosition = new Vector3(_pos.x, 0f, _pos.y);
         }
-
-        /// <summary>Bé vui (đi dạo: gặp bạn nhỏ, vờn bướm): nhảy lên + tim bay.</summary>
-        public void Cheer(int hearts)
-        {
-            _avatar.PlayHop();
-            _fx.Hearts(hearts);
-        }
-
-        /// <summary>Bé cúi đầu đánh hơi / bới đất (đi dạo).</summary>
-        public void Sniff() => _avatar.PlayEat();
 
         /// <summary>Nhát cào này dùng chân trước trái? (đổi mỗi nhát; HuntFx vẽ vệt cào theo đúng chiều chân.)</summary>
         public bool PawLeft { get; private set; } = true;
@@ -118,17 +108,6 @@ namespace PawAI.Battle.View
             _dead = true;
             _avatar.SetPose(AvatarPose.Sleep);
             _avatar.SetMoveSpeed(0f);
-        }
-
-        /// <summary>Đi dạo (Phase 12.4): bé đi theo vị trí trong WalkSimulation (không có cắn / trúng đòn / lướt chém).</summary>
-        public void TickWalk(float x, float y, float faceX, float faceY, float dt)
-        {
-            float v = Follow(x, y, faceX, faceY, false, dt);
-            _body.localPosition = Vector3.zero;
-            _body.localRotation = Quaternion.identity;
-            _body.localScale = Vector3.one;
-            _avatar.SetMoveSpeed(v);
-            _avatar.SetPose(v > 2.4f ? AvatarPose.Run : v > 0.15f ? AvatarPose.Walk : AvatarPose.Idle);
         }
 
         /// <summary>Trượt mượt tới (x, y) + quay mặt. Trả tốc độ (m/s) để chọn dáng đi / chạy.</summary>
