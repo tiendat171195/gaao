@@ -10,7 +10,8 @@ namespace PawAI.Online
     /// Người chơi ảo cho PvP lúc vắng người (C# thuần): trông và đánh như người chơi thật.
     ///  * Mỗi số hiệu (0..IdentityCount-1) luôn ra đúng 1 người: cùng tên, cùng thú (DNA, tên thú), cùng lối đánh, cùng phụ kiện.
     ///  * Elo + lực chiến đặt quanh mức của mình khi ghép trận; thú cùng giai đoạn tiến hóa với thú mình, chỉ số khớp lực chiến.
-    ///  * Đánh bằng BattleBot qua đúng cổng vuốt như người chơi (không ăn gian); tay nghề tăng theo Elo, lối đánh theo tính cách.
+    ///  * Thú: loài theo DNA ngẫu nhiên, hệ ngẫu nhiên đều 5 hệ (từ Child), không dính lối đánh.
+    ///  * Đánh bằng BotController qua đúng lệnh như người chơi (không ăn gian); tay nghề tăng theo Elo, lối đánh theo tính cách.
     /// </summary>
     public static class BotPlayers
     {
@@ -41,7 +42,9 @@ namespace PawAI.Online
             var style = (BotStyle)rng.Next(4);
             float skillJitter = (float)(rng.NextDouble() * 0.16 - 0.08);   // có người giỏi / kém hơn Elo của họ 1 chút
             AccessoryKind accessory = rng.NextDouble() < 0.35 ? (AccessoryKind)(1 + rng.Next(4)) : AccessoryKind.None;
-            AdultForm lean = FormFor(style, rng);   // Phase 20: hệ theo lối chơi (như bé thật: hệ do cách tập quyết định, không do DNA)
+            // hệ ngẫu nhiên đều 5 hệ, không theo lối đánh (Dat 15/12: "random người chơi thì random với thú tuỳ hệ luôn");
+            // lối đánh vẫn riêng từng người, cách đánh theo hệ do BotController đọc bộ chiêu trong trận
+            AdultForm lean = EvolutionRules.Forms[rng.Next(EvolutionRules.Forms.Length)];
             int learned = LearnedFor(stage, rng);
             AdultForm form = stage >= EvolutionStage.Adult ? lean : AdultForm.None;
             PetStats st = StatsRules.Compute(stage, form, 1f, cfg.Stats);
@@ -65,21 +68,11 @@ namespace PawAI.Online
             };
         }
 
-        /// <summary>Cấu hình điều khiển của người chơi ảo (tay nghề + lối đánh).</summary>
-        public static BotConfig BotFor(OpponentInfo o) => BotConfig.Persona(o.Skill, o.Style);
+        /// <summary>Người chơi ảo đấu 1vs1 (trên máy chủ hoặc trên máy): đúng tay nghề + lối đánh của họ.</summary>
+        public static BotController DuelBotFor(OpponentInfo o, ulong seed) => new BotController(o.Skill, seed, o.Style);
 
         /// <summary>Chiêu đã thuộc từ mặt nạ bit (0..3 = ngang / lên / V / Z).</summary>
         public static bool[] Learned(int mask) => FeedSides.Learned(mask);
-
-        /// <summary>Đối thủ cho BattleSession (Ranked).</summary>
-        public static RankedOpponent ToRanked(OpponentInfo o) => new RankedOpponent
-        {
-            Name = o.PetName,
-            Stats = o.Stats,
-            Learned = Learned(o.LearnedMask),
-            Kit = BattleKit.For((int)o.Stage, (int)o.Form, o.DnaCode),
-            Bot = o.IsGhost ? BotFor(o) : null,
-        };
 
         /// <summary>Dáng tiến hóa để dựng hình thú đối thủ (giữa giai đoạn: Child lớn đều, Teen nghiêng về dạng sắp thành).</summary>
         public static GrowthLook LookFor(EvolutionStage stage, AdultForm form, EvolutionConfig c) => EvolutionRules.LookOf(stage, form, c);
@@ -103,18 +96,6 @@ namespace PawAI.Online
             if (kind < 4) return Prefixes[rng.Next(Prefixes.Length)] + " " + b;
             if (kind < 8) return b + Suffixes[rng.Next(Suffixes.Length)];
             return b + " " + Bases[rng.Next(Bases.Length)];
-        }
-
-        /// <summary>Dạng hợp tính cách: Hăng → Lửa / Bóng Tối, Thủ → Thép, Kỹ thuật → Nước, Cân bằng → Ánh Sáng (hoặc bất kỳ).</summary>
-        private static AdultForm FormFor(BotStyle style, IRandom rng)
-        {
-            switch (style)
-            {
-                case BotStyle.Aggressive: return rng.NextDouble() < 0.7 ? AdultForm.Fire : AdultForm.Shadow;
-                case BotStyle.Defensive: return AdultForm.Steel;
-                case BotStyle.Technical: return AdultForm.Water;
-                default: return rng.NextDouble() < 0.6 ? AdultForm.Light : EvolutionRules.Forms[rng.Next(EvolutionRules.Forms.Length)];
-            }
         }
 
         /// <summary>Số chiêu đã thuộc theo giai đoạn (người chơi lớn hơn thường đã tập nhiều hơn). Ultimate cần đủ 4.</summary>

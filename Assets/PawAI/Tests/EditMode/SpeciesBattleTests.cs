@@ -244,10 +244,37 @@ namespace PawAI.Tests
             for (int id = 0; id < 40; id++)
             {
                 OpponentInfo o = BotPlayers.Create(id, 1000, 300f, EvolutionStage.Adult, cfg);
-                RankedOpponent r = BotPlayers.ToRanked(o);
-                Assert.AreEqual(o.Dna.Species, r.Kit.Species, "người chơi ảo đánh theo loài trong DNA");
-                Assert.AreEqual((int)o.Form, (int)r.Kit.Element, "người chơi ảo đánh theo hệ của dạng (theo lối chơi, không theo DNA)");
+                BattleKit kit = BattleKit.For((int)o.Stage, (int)o.Form, o.DnaCode);   // như SceneFlow / máy chủ dựng trận 1vs1
+                Assert.AreEqual(o.Dna.Species, kit.Species, "người chơi ảo đánh theo loài trong DNA");
+                Assert.AreEqual((int)o.Form, (int)kit.Element, "người chơi ảo đánh theo hệ của dạng (không theo DNA)");
             }
+        }
+
+        [Test]
+        public void Ghosts_AnyElement_AnySpecies_NotTiedToStyle()
+        {
+            GameConfig cfg = GameConfig.CreateDefault();
+            var forms = new Dictionary<AdultForm, int>();
+            var species = new HashSet<int>();
+            var formsByStyle = new Dictionary<BotStyle, HashSet<AdultForm>>();
+            for (int id = 0; id < BotPlayers.IdentityCount; id++)
+            {
+                OpponentInfo o = BotPlayers.Create(id, 1000, 300f, EvolutionStage.Teen, cfg);
+                forms[o.Form] = forms.TryGetValue(o.Form, out int n) ? n + 1 : 1;
+                species.Add(o.Dna.Species);
+                if (!formsByStyle.TryGetValue(o.Style, out HashSet<AdultForm> set)) formsByStyle[o.Style] = set = new HashSet<AdultForm>();
+                set.Add(o.Form);
+            }
+            foreach (AdultForm f in EvolutionRules.Forms)
+            {
+                forms.TryGetValue(f, out int n);
+                Assert.That(n, Is.InRange(BotPlayers.IdentityCount * 12 / 100, BotPlayers.IdentityCount * 28 / 100), "hệ " + f + " ra đều (~20%)");
+            }
+            Assert.IsFalse(forms.ContainsKey(AdultForm.None), "từ Child người chơi ảo đã có hệ");
+            Assert.Greater(species.Count, 3, "nhiều loài khác nhau");
+            foreach (KeyValuePair<BotStyle, HashSet<AdultForm>> kv in formsByStyle)
+                Assert.AreEqual(EvolutionRules.Forms.Length, kv.Value.Count, "lối đánh " + kv.Key + " gặp đủ 5 hệ");
+            Assert.AreEqual(AdultForm.None, BotPlayers.Create(3, 1000, 100f, EvolutionStage.Baby, cfg).Form, "Baby chưa có hệ (như bé thật)");
         }
     }
 }

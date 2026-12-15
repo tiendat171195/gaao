@@ -51,6 +51,30 @@ namespace PawAI.Battle.View
             return v;
         }
 
+        /// <summary>Bé của người khác (đối thủ 1vs1): dựng từ DNA + dáng tiến hóa + phụ kiện của họ.</summary>
+        public static HunterView Create(Transform parent, PetDna dna, GrowthLook look, AccessoryKind accessory, string name = "Foe")
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var v = go.AddComponent<HunterView>();
+            v._body = Prim.Group(go.transform, "Body");
+            var host = new GameObject("Pet");
+            host.transform.SetParent(v._body, false);
+            v._host = host.transform;
+            v._avatar = PetAvatarFactory.Create(host, dna, PetController.UsePlaceholder);
+            v._avatar.SetGrowth(look);
+            AccessoryView.Attach(v._avatar, accessory);
+            v._fx = host.AddComponent<PetMoodFx>();
+            v._fx.Init(v._avatar);
+            return v;
+        }
+
+        /// <summary>Ẩn / hiện hình bé (đối thủ đang ẩn mình thì mình không thấy).</summary>
+        public void SetHidden(bool hidden)
+        {
+            if (_host != null && _host.gameObject.activeSelf == hidden) _host.gameObject.SetActive(!hidden);
+        }
+
         /// <summary>Đặt ngay vào chỗ (lúc vào trận, không trượt từ gốc tọa độ tới).</summary>
         public void Snap(Hunter h) => Snap(h.X, h.Y, h.FaceX, h.FaceY);
 

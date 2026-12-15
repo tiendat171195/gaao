@@ -7,27 +7,10 @@ namespace PawAI.Battle
 {
     /// <summary>
     /// Huấn luyện = học chiêu với hình nộm (không thua, vuốt sai không bị phạt); Đấu Bot = trận thật 90 giây với hình nộm;
-    /// Ranked = PvP 90 giây với người chơi khác (hoặc người chơi ảo khi vắng người), tính Elo;
-    /// Thám hiểm = đấu sinh vật hoang ở các vùng (Phase 7.2), sao + Coin do AdventureService tính sau trận.
+    /// Ranked = mã trận đấu 1vs1 (DuelSession / DuelScene, không chạy ở đây — chỉ dùng làm mã cho BattleEnded);
+    /// Adventure = mã trận Thám hiểm (Săn quái, HuntSession).
     /// </summary>
     public enum BattleMode { Training = 0, BotFight = 1, Ranked = 2, Adventure = 3 }
-
-    /// <summary>Đối thủ PvP cho trước: chỉ số + chiêu đã thuộc của thú họ; Bot != null = máy điều khiển (người chơi ảo).</summary>
-    public sealed class RankedOpponent
-    {
-        public string Name;
-        public FighterStats Stats;
-        public bool[] Learned;
-
-        /// <summary>Bộ chiêu theo hệ + giai đoạn của thú họ (Phase 11). Mặc định = luật cũ (mở hết, không hệ).</summary>
-        public BattleKit Kit = BattleKit.Classic;
-
-        /// <summary>
-        /// Cấu hình điều khiển của người chơi ảo chạy trên máy này (BotConfig.Persona, mạng giả lập).
-        /// null = trận qua máy chủ: đối thủ (người thật, hoặc người chơi ảo chạy trên máy chủ) đến qua <see cref="IMatchFeed"/>.
-        /// </summary>
-        public BotConfig Bot;
-    }
 
     public sealed class BattleSessionConfig
     {
@@ -67,13 +50,6 @@ namespace PawAI.Battle
         /// bé tự đánh không thành cách cày Coin không cần chơi.
         /// </summary>
         public float AutoCoinFactor = 0.5f;
-
-        /// <summary>
-        /// PvP qua máy chủ: chạy chậm hơn máy chủ bấy nhiêu bước làm đệm (mạng chập chờn không bị giật);
-        /// tụt lại quá bấy nhiêu bước thì chạy dồn cho kịp.
-        /// </summary>
-        public int NetBufferTicks = 2;
-        public int NetCatchUpTicks = 6;
     }
 
     public enum SessionNoteKind { Practiced, Learned, AllLearned, Retry, GuardHint, Finished }
@@ -123,14 +99,10 @@ namespace PawAI.Battle
         private readonly BattleSessionConfig _sc;
         private readonly BattleBot _bot;
         private readonly ICoinWallet _wallet;
-        private readonly IMatchFeed _feed;
         private float _accum;
         private bool _quit;
         private bool _finished;
         private bool _hintedGuard;
-        private bool _readySent;
-        private int _tick;
-        private BattleOutcome? _forced;
 
         // ---- bộ não của bé (Phase 14.2): học cách bạn đánh, bé tự đánh, nhớ trận ----
         private CombatMemory _memory;
@@ -183,66 +155,6 @@ namespace PawAI.Battle
         }
 
         /// <summary>
-        /// PvP với người chơi ảo chạy trên máy (mạng giả lập): đấu 90 giây với đối thủ cho trước, cùng luật như đấu Bot
-        /// (thú mình dùng chỉ số thật, đã tính bệnh). Elo + Coin do RankService tính sau trận (BattleSession không biết rank).
-        /// Thắng không có điểm thưởng thêm như đấu Bot.
-        /// </summary>
-        public BattleSession(PetService pets, EvolutionService evo, RankedOpponent opponent, ulong seed,
-                             BattleConfig battleCfg = null, BattleSessionConfig sessionCfg = null)
-            : this(pets, evo, opponent, seed, BattleMode.Ranked, battleCfg, sessionCfg)
-        {
-        }
-
-        /// <summary>
-        /// Đấu đối thủ cho trước, chạy ngay trên máy: Ranked (người chơi ảo, mạng giả lập) hoặc Thám hiểm (sinh vật hoang).
-        /// Đối thủ do <see cref="RankedOpponent.Bot"/> điều khiển; phần thưởng tính ở ngoài (RankService / AdventureService).
-        /// </summary>
-        public BattleSession(PetService pets, EvolutionService evo, RankedOpponent opponent, ulong seed, BattleMode mode,
-                             BattleConfig battleCfg = null, BattleSessionConfig sessionCfg = null)
-        {
-            _pets = pets ?? throw new ArgumentNullException(nameof(pets));
-            _evo = evo ?? throw new ArgumentNullException(nameof(evo));
-            if (opponent == null) throw new ArgumentNullException(nameof(opponent));
-            if (mode != BattleMode.Ranked && mode != BattleMode.Adventure) throw new ArgumentException("chỉ dùng cho Ranked / Thám hiểm", nameof(mode));
-            _sc = sessionCfg ?? new BattleSessionConfig();
-            Mode = mode;
-            Level = BotLevel.Normal;
-            Opponent = opponent;
-            _seed = seed;
-            PetStats ps = evo.Stats;
-            var me = new FighterStats(ps.Hp, ps.Atk, ps.Def, ps.Spd, ps.Crit);
-            Sim = new BattleSimulation(me, opponent.Stats, battleCfg ?? new BattleConfig(), seed, evo.LearnedMask(), opponent.Learned, 0,
-                                       KitOf(evo), opponent.Kit);
-            _bot = opponent.Bot != null ? new BattleBot(BotSide, BotLevel.Normal, seed * 7 + 3, opponent.Bot) : null;
-            Result = new BattleResult();
-        }
-
-        /// <summary>
-        /// PvP qua máy chủ riêng (Phase 4.2): máy chủ chạy trận và quyết định kết quả; máy này chạy lại đúng các bước +
-        /// nét vuốt máy chủ đã chốt (<see cref="IMatchFeed"/>), mình luôn là bên 0 trên màn hình.
-        /// Nét vuốt của mình gửi lên máy chủ chứ không áp thẳng (chờ máy chủ chốt bước rồi mới áp, 2 máy như nhau).
-        /// Chỉ số 2 bên lấy đúng bản máy chủ gửi về. `opponent` chỉ dùng để hiện tên.
-        /// </summary>
-        public BattleSession(PetService pets, EvolutionService evo, RankedOpponent opponent, IMatchFeed feed,
-                             BattleConfig battleCfg = null, BattleSessionConfig sessionCfg = null)
-        {
-            _pets = pets ?? throw new ArgumentNullException(nameof(pets));
-            _evo = evo ?? throw new ArgumentNullException(nameof(evo));
-            Opponent = opponent ?? throw new ArgumentNullException(nameof(opponent));
-            _feed = feed ?? throw new ArgumentNullException(nameof(feed));
-            _sc = sessionCfg ?? new BattleSessionConfig();
-            Mode = BattleMode.Ranked;
-            Level = BotLevel.Normal;
-            _seed = feed.Seed;
-            int me = feed.ServerSide == 1 ? 1 : 0;
-            BattleConfig bc = battleCfg ?? new BattleConfig();
-            if (feed.DurationSeconds > 0f) bc.DurationSeconds = feed.DurationSeconds;
-            Sim = new BattleSimulation(feed.StatsOf(me), feed.StatsOf(1 - me), bc, feed.Seed, feed.LearnedOf(me), feed.LearnedOf(1 - me), me,
-                                       feed.KitOf(me), feed.KitOf(1 - me));
-            Result = new BattleResult();
-        }
-
-        /// <summary>
         /// Bộ chiêu của bé (Phase 11): hệ = dạng Adult đã chốt, trước Adult = dạng đang nghiêng tới (đổi theo cách chăm / tập);
         /// chiêu mở theo giai đoạn tiến hóa. Phase 19: + loài / biến thể từ DNA của bé (cách đánh, hệ số chỉ số, thủ riêng).
         /// </summary>
@@ -259,26 +171,11 @@ namespace PawAI.Battle
 
         /// <summary>
         /// CHỈ bảng DEV (thử hiệu ứng từng hệ): ép hệ chiêu của thú mình trong trận chơi trên máy (sân tập, đấu bot, người chơi ảo).
-        /// Trận qua máy chủ không theo cái này (bộ chiêu 2 bên lấy từ máy chủ). null = theo dáng thật.
+        /// null = theo dáng thật.
         /// </summary>
         public static BattleElement? DebugElement { get; set; }
 
-        /// <summary>Đối thủ PvP (null nếu không phải trận Ranked).</summary>
-        public RankedOpponent Opponent { get; }
-
-        /// <summary>Trận qua máy chủ (có <see cref="IMatchFeed"/>).</summary>
-        public bool Networked => _feed != null;
-
-        /// <summary>Trận qua máy chủ: đang chờ máy chủ bắt đầu (đối thủ chưa vào màn đấu).</summary>
-        public bool WaitingForServer => _feed != null && !_feed.Started && !_finished;
-
-        /// <summary>Trận qua máy chủ: số bước đã chạy trên máy này.</summary>
-        public int TicksPlayed => _tick;
-
-        /// <summary>Số lần phải sửa máu theo máy chủ (0 = 2 máy + máy chủ khớp hoàn toàn).</summary>
-        public int HpFixes { get; private set; }
-
-        /// <summary>Có thì hết trận phát <see cref="BattleEnded"/> (nhiệm vụ ngày đếm trận thắng / trận PvP). View / App gắn vào.</summary>
+                /// <summary>Có thì hết trận phát <see cref="BattleEnded"/> (nhiệm vụ ngày đếm trận thắng / trận PvP). View / App gắn vào.</summary>
         public EventBus Events { get; set; }
 
         public BattleMode Mode { get; }
@@ -308,7 +205,7 @@ namespace PawAI.Battle
         /// Trận này bé tự đánh được không: đấu hình nộm (sân tập) + Thám hiểm. Không cho ở PvP (công bằng với người thật)
         /// và Huấn luyện (bạn phải tự vuốt để học chiêu).
         /// </summary>
-        public bool AutoAllowed => _feed == null && Mode != BattleMode.Ranked && Mode != BattleMode.Training;
+        public bool AutoAllowed => Mode != BattleMode.Training;
 
         /// <summary>Bé đang tự đánh (bật / tắt giữa trận được; bạn vuốt là bạn giành lại quyền điều khiển).</summary>
         public bool AutoOn
@@ -381,7 +278,7 @@ namespace PawAI.Battle
 
         /// <summary>
         /// Người chơi vuốt xong 1 nét. Trả true nếu trận nhận nét đó (ra đòn ngay, hoặc giữ trong bộ đệm rồi ra đòn khi rảnh).
-        /// Vuốt Z lúc chưa đầy Nộ: báo RageLow ngay trên máy này, kể cả khi đấu qua máy chủ (không gửi đi).
+        /// Vuốt Z lúc chưa đầy Nộ: báo RageLow ngay trên máy này.
         /// </summary>
         public bool PlayerSwipe(SwipeResult swipe, List<BattleEvent> events = null, List<SessionNote> notes = null)
         {
@@ -399,12 +296,6 @@ namespace PawAI.Battle
             }
             if (AutoOn) AutoOn = false;   // bạn vuốt: giành lại quyền điều khiển từ bé
             _recorder?.Swiped(Sim, swipe);   // bé quan sát bạn quyết định
-            if (_feed != null)   // qua máy chủ: gửi lên, máy chủ chốt bước rồi cả 2 máy cùng áp
-            {
-                if (!_feed.Started) return false;
-                _feed.SendSwipe(swipe);
-                return true;
-            }
             if (Mode == BattleMode.Training && !swipe.IsValid)   // huấn luyện: vuốt sai không bị hở, cho vuốt lại
             {
                 notes?.Add(new SessionNote { Kind = SessionNoteKind.Retry, Skill = Lesson, Text = swipe.Reason });
@@ -451,11 +342,6 @@ namespace PawAI.Battle
         public void Advance(float realSeconds, List<BattleEvent> events = null, List<SessionNote> notes = null)
         {
             if (_finished) return;
-            if (_feed != null)
-            {
-                AdvanceFeed(realSeconds, events, notes);
-                return;
-            }
             _accum += Math.Max(0f, realSeconds) * TimeScale;
             float tick = Sim.Config.TickSeconds;
             var local = new List<BattleEvent>();
@@ -490,90 +376,12 @@ namespace PawAI.Battle
             if (Sim.IsOver) Finish(notes);
         }
 
-        /// <summary>Rời sân (Huấn luyện: lúc nào cũng được; Đấu: bỏ cuộc = thua; qua máy chủ: báo máy chủ là bỏ cuộc).</summary>
+        /// <summary>Rời sân (Huấn luyện: lúc nào cũng được; Đấu: bỏ cuộc = thua).</summary>
         public void Quit(List<SessionNote> notes = null)
         {
             if (_finished) return;
-            if (_feed != null && _feed.Ended) _forced = FeedSides.Local(_feed.EndOutcome, _feed.ServerSide);   // máy chủ đã chốt rồi
-            else
-            {
-                _feed?.Leave();
-                _quit = true;
-            }
+            _quit = true;
             Finish(notes);
-        }
-
-        /// <summary>Qua máy chủ: chạy các bước máy chủ đã chốt theo đồng hồ máy (giữ vài bước đệm), hết trận theo máy chủ.</summary>
-        private void AdvanceFeed(float realSeconds, List<BattleEvent> events, List<SessionNote> notes)
-        {
-            if (!_readySent)
-            {
-                _readySent = true;
-                _feed.Ready();
-            }
-            var local = new List<BattleEvent>();
-            if (_feed.Started)
-            {
-                float dt = Sim.Config.TickSeconds;
-                _accum += Math.Max(0f, realSeconds);
-                int avail = Math.Max(0, _feed.ConfirmedTicks - _tick);
-                int ahead = _feed.Ended ? avail : Math.Max(0, avail - Math.Max(0, _sc.NetBufferTicks));
-                int steps = (int)(_accum / dt + 1e-3f);   // + chút xíu: 2 × (1/30) cộng float có thể ra 1,99999
-                if (ahead > steps + Math.Max(1, _sc.NetCatchUpTicks)) steps = ahead;   // tụt lại quá xa: chạy dồn cho kịp
-                steps = Math.Min(steps, ahead);
-                _accum = Math.Max(0f, Math.Min(_accum - steps * dt, dt * 2f));   // đang chờ máy chủ thì không dồn thời gian
-                for (int i = 0; i < steps && !Sim.IsOver; i++) StepFeed(local);
-            }
-            foreach (BattleEvent e in local)
-            {
-                Master(e);
-                Reward(e);
-                _tally?.Count(e);
-                events?.Add(e);
-            }
-            if (_feed.Ended)
-            {
-                if (_tick >= _feed.EndTick || Sim.IsOver)
-                {
-                    _forced = FeedSides.Local(_feed.EndOutcome, _feed.ServerSide);
-                    Finish(notes);
-                }
-            }
-            else if (_feed.Lost)   // mất kết nối giữa trận: máy chủ tính bỏ cuộc
-            {
-                _quit = true;
-                Finish(notes);
-            }
-        }
-
-        /// <summary>1 bước: áp nét vuốt máy chủ đã chốt ở bước này (đúng thứ tự máy chủ), chạy bước, so máu với máy chủ.</summary>
-        private void StepFeed(List<BattleEvent> local)
-        {
-            int me = _feed.ServerSide;
-            while (_feed.TryPeekInput(out TickInput input) && input.Tick <= _tick)
-            {
-                _feed.PopInput();
-                Sim.Submit(FeedSides.Local(input.Side, me), input.Swipe, local);
-            }
-            _recorder?.Step(Sim);   // PvP qua máy chủ: bé vẫn quan sát bạn đánh để học
-            Sim.Tick(local);
-            _tick++;
-            while (_feed.TryPeekHp(out HpCheck c) && c.Ticks <= _tick)
-            {
-                _feed.PopHp();
-                if (c.Ticks != _tick || Sim.IsOver) continue;
-                FixHp(FeedSides.Local(0, me), c.Hp0);
-                FixHp(FeedSides.Local(1, me), c.Hp1);
-            }
-        }
-
-        /// <summary>Máu lệch so với máy chủ (lẽ ra không xảy ra vì cùng seed + cùng chỉ số tới từng bit) thì theo máy chủ.</summary>
-        private void FixHp(int side, float hp)
-        {
-            Fighter f = Sim.Fighters[side];
-            if (float.IsNaN(hp) || f.Hp == hp) return;
-            f.Hp = hp;
-            HpFixes++;
         }
 
         private void Reward(BattleEvent e)
@@ -601,7 +409,7 @@ namespace PawAI.Battle
         {
             if (_finished) return;
             _finished = true;
-            Result.Outcome = _forced ?? (_quit && Mode != BattleMode.Training ? BattleOutcome.Win1 : Sim.Outcome);   // bỏ cuộc = thua
+            Result.Outcome = _quit && Mode != BattleMode.Training ? BattleOutcome.Win1 : Sim.Outcome;   // bỏ cuộc = thua
             Result.PlayerWon = Result.Outcome == BattleOutcome.Win0;
             Result.HpLeft = Sim.Fighters[PlayerSide].HpPercent;
             bool autoFight = _autoTicks * 2 > Math.Max(1, _allTicks);

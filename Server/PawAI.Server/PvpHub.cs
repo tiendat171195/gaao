@@ -248,10 +248,10 @@ namespace PawAI.Server
                         _match.Post(() => _match.OnReady(conn, m?.MatchId));
                         break;
                     }
-                case MsgType.Swipe:
+                case MsgType.Cmd:
                     {
-                        SwipeMsg m = Read<SwipeMsg>(text);
-                        if (m != null) _match.Post(() => _match.OnSwipe(conn, m));
+                        CmdMsg m = Read<CmdMsg>(text);
+                        if (m != null) _match.Post(() => _match.OnCommand(conn, m));
                         break;
                     }
                 case MsgType.Leave:

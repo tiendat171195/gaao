@@ -8,28 +8,27 @@ using PawAI.Pet;
 namespace PawAI.Online
 {
     /// <summary>
-    /// Nhịp 1 trận qua máy chủ riêng (máy chủ gửi về): bước đã chốt, nét vuốt của 2 bên, máu để đối chiếu, kết quả + rank mới.
-    /// BattleSession đọc qua <see cref="IMatchFeed"/>; App đọc <see cref="End"/> để hiện Elo / Coin.
+    /// Nhịp 1 trận 1vs1 qua máy chủ riêng (máy chủ gửi về): bước đã chốt, lệnh của 2 bên, máu để đối chiếu, kết quả + rank mới.
+    /// DuelSession đọc qua <see cref="IDuelFeed"/>; App đọc <see cref="End"/> để hiện Elo / Coin.
     /// </summary>
-    public sealed class NetMatchFeed : IMatchFeed
+    public sealed class NetMatchFeed : IDuelFeed
     {
         private readonly Action _ready;
-        private readonly Action<SwipeResult> _swipe;
+        private readonly Action<DuelCommand> _command;
         private readonly Action _leave;
-        private readonly Queue<TickInput> _inputs = new Queue<TickInput>();
+        private readonly Queue<DuelInput> _inputs = new Queue<DuelInput>();
         private readonly Queue<HpCheck> _hp = new Queue<HpCheck>();
-        private readonly FighterStats[] _stats = new FighterStats[2];
-        private readonly bool[][] _learned = new bool[2][];
+        private readonly HunterStats[] _stats = new HunterStats[2];
         private readonly BattleKit[] _kits = new BattleKit[2];
 
         /// <param name="ready">Báo máy chủ màn đấu đã sẵn sàng.</param>
-        /// <param name="swipe">Gửi 1 nét vuốt lên máy chủ.</param>
+        /// <param name="command">Gửi 1 lệnh lên máy chủ.</param>
         /// <param name="leave">Bỏ cuộc.</param>
-        public NetMatchFeed(FoundMsg m, Action ready = null, Action<SwipeResult> swipe = null, Action leave = null)
+        public NetMatchFeed(FoundMsg m, Action ready = null, Action<DuelCommand> command = null, Action leave = null)
         {
             if (m == null || m.Players == null || m.Players.Length < 2) throw new ArgumentException("Tin ghép trận thiếu người chơi", nameof(m));
             _ready = ready;
-            _swipe = swipe;
+            _command = command;
             _leave = leave;
             MatchId = m.MatchId;
             ServerSide = m.Side == 1 ? 1 : 0;
@@ -38,8 +37,7 @@ namespace PawAI.Online
             for (int i = 0; i < 2; i++)
             {
                 NetPlayer p = m.Players[i];
-                _stats[i] = p.Stats != null ? p.Stats.ToStats() : new FighterStats(1f, 0f, 0f, 0f, 0f);
-                _learned[i] = BotPlayers.Learned(p.LearnedMask);
+                _stats[i] = FeedSides.Hunter(p.Stats != null ? p.Stats.ToStats() : new FighterStats(1f, 0f, 0f, 0f, 0f));
                 _kits[i] = BattleKit.For(p.Stage, p.Form, p.DnaCode);   // máy chủ dựng bộ chiêu từ đúng các số này (Phase 19: + loài trong DNA)
             }
         }
@@ -49,8 +47,7 @@ namespace PawAI.Online
         public ulong Seed { get; }
         public float DurationSeconds { get; }
 
-        public FighterStats StatsOf(int serverSide) => _stats[serverSide == 1 ? 1 : 0];
-        public bool[] LearnedOf(int serverSide) => (bool[])_learned[serverSide == 1 ? 1 : 0].Clone();
+        public HunterStats StatsOf(int serverSide) => _stats[serverSide == 1 ? 1 : 0];
         public BattleKit KitOf(int serverSide) => _kits[serverSide == 1 ? 1 : 0];
 
         public bool Started { get; private set; }
@@ -67,7 +64,7 @@ namespace PawAI.Online
         /// <summary>Mình thắng theo máy chủ.</summary>
         public bool Won => Ended && FeedSides.Local(EndOutcome, ServerSide) == BattleOutcome.Win0;
 
-        public bool TryPeekInput(out TickInput input)
+        public bool TryPeekInput(out DuelInput input)
         {
             if (_inputs.Count == 0)
             {
@@ -101,9 +98,9 @@ namespace PawAI.Online
 
         public void Ready() => _ready?.Invoke();
 
-        public void SendSwipe(SwipeResult swipe)
+        public void SendCommand(DuelCommand command)
         {
-            if (!Ended && !Lost) _swipe?.Invoke(swipe);
+            if (!Ended && !Lost) _command?.Invoke(command);
         }
 
         public void Leave() => _leave?.Invoke();
@@ -111,16 +108,16 @@ namespace PawAI.Online
         /// <summary>Máy chủ báo bắt đầu trận.</summary>
         public void ApplyStart() => Started = true;
 
-        /// <summary>Máy chủ gửi nhịp trận: nét vuốt đã chốt + số bước đã chạy + máu.</summary>
+        /// <summary>Máy chủ gửi nhịp trận: lệnh đã chốt + số bước đã chạy + máu.</summary>
         public void ApplyFrame(FrameMsg f)
         {
             if (f.I != null)
-                for (int i = 0; i + 4 < f.I.Length; i += 5)
-                    _inputs.Enqueue(new TickInput
+                for (int i = 0; i + 2 < f.I.Length; i += 3)
+                    _inputs.Enqueue(new DuelInput
                     {
                         Tick = f.I[i],
                         Side = f.I[i + 1] == 1 ? 1 : 0,
-                        Swipe = SwipeMsg.ToSwipe(f.I[i + 2], f.I[i + 3], f.I[i + 4]),
+                        Command = DuelCommand.Unpack(f.I[i + 2]),
                     });
             if (f.H != null && f.H.Length >= 2)
                 _hp.Enqueue(new HpCheck { Ticks = f.N, Hp0 = NetProto.Float(f.H[0]), Hp1 = NetProto.Float(f.H[1]) });
@@ -148,7 +145,7 @@ namespace PawAI.Online
     }
 
     /// <summary>
-    /// Mạng PvP qua máy chủ riêng (WebSocket, C# thuần): nối + chào bằng mã đăng nhập, xếp hàng, nhận trận, gửi nét vuốt,
+    /// Mạng PvP qua máy chủ riêng (WebSocket, C# thuần): nối + chào bằng mã đăng nhập, xếp hàng, nhận trận, gửi lệnh 1vs1,
     /// nhận nhịp trận. Máy chủ ghép người thật trước; chờ vài giây không có thì thả người chơi ảo (chạy trên máy chủ, máy không
     /// biết là ảo). Elo do máy chủ tính. App gọi <see cref="Update"/> mỗi frame; mọi event chạy trong Update.
     /// </summary>
@@ -264,9 +261,9 @@ namespace PawAI.Online
             if (feed == _match && State == NetworkState.InMatch) Send(new MatchMsg { T = MsgType.Ready, MatchId = feed.MatchId });
         }
 
-        private void SendSwipe(NetMatchFeed feed, SwipeResult swipe)
+        private void SendCommand(NetMatchFeed feed, DuelCommand command)
         {
-            if (feed == _match && State == NetworkState.InMatch && !feed.Ended) Send(SwipeMsg.From(swipe));
+            if (feed == _match && State == NetworkState.InMatch && !feed.Ended) Send(CmdMsg.From(command));
         }
 
         public void Update()
@@ -369,7 +366,7 @@ namespace PawAI.Online
             if (State != NetworkState.Searching || m.Players == null || m.Players.Length < 2) return;
             int side = m.Side == 1 ? 1 : 0;
             NetMatchFeed feed = null;
-            feed = new NetMatchFeed(m, () => SendReady(feed), sw => SendSwipe(feed, sw), LeaveMatch);
+            feed = new NetMatchFeed(m, () => SendReady(feed), c => SendCommand(feed, c), LeaveMatch);
             _match = feed;
             State = NetworkState.InMatch;
             var info = new MatchInfo

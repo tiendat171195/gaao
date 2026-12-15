@@ -11,47 +11,8 @@ using UnityEngine;
 namespace PawAI.Battle.View
 {
     /// <summary>
-    /// Dữ liệu 1 trận với đối thủ cho trước để màn đấu dựng (App điền): PvP (từ kết quả ghép trận) hoặc Thám hiểm (sinh vật hoang).
-    /// Gồm đối thủ trong trận + thú của họ trông thế nào, và hàm App gọi lúc hết trận để tính Elo / sao / Coin
-    /// rồi trả về các dòng chữ cho thẻ kết quả.
-    /// </summary>
-    public sealed class RankedMatchView
-    {
-        /// <summary>Ranked (PvP) hoặc Adventure (Thám hiểm, Phase 7.2).</summary>
-        public BattleMode Mode = BattleMode.Ranked;
-
-        /// <summary>Sân đấu: -1 = đấu trường thường; 0..4 = vùng Thám hiểm (đồi cỏ, rừng nấm, hồ sương, núi lửa, hang pha lê).</summary>
-        public int Theme = -1;
-
-        /// <summary>Cỡ thú đối thủ (trùm Thám hiểm to hơn).</summary>
-        public float OpponentScale = 1f;
-
-        /// <summary>Thẻ kết quả có thêm nút này (vd "Đánh lại"): rời màn đấu rồi gọi Again.</summary>
-        public string AgainLabel;
-        public Action Again;
-
-        public RankedOpponent Opponent;
-        public ulong Seed;
-
-        /// <summary>Trận qua máy chủ riêng: nhịp trận máy chủ gửi về (null = người chơi ảo chạy ngay trên máy).</summary>
-        public IMatchFeed Feed;
-
-        /// <summary>Tên thú đối thủ, biệt danh người chơi, dòng phụ (vd "Silver · Elo 1180").</summary>
-        public string PetName;
-        public string PlayerName;
-        public string Title;
-
-        public PetDna Dna;
-        public GrowthLook Look;
-        public AccessoryKind Accessory;
-
-        /// <summary>Hết trận: App ghi Elo / Coin và trả các dòng thêm cho thẻ kết quả (vd "Elo 1000 → 1016 (+16)").</summary>
-        public Func<BattleResult, List<string>> OnResult;
-    }
-
-    /// <summary>
     /// Màn đấu MÀN DỌC 3D (Phase 16.2): camera đứng sau lưng bé nhìn về đối thủ (bé ở gần, hơi lệch phải; đối thủ giữa màn),
-    /// camera nâng theo khi bé nhảy, lướt nhẹ theo khi bé né. Đấu hình nộm, PvP (Ranked) và Thám hiểm dùng chung màn này.
+    /// camera nâng theo khi bé nhảy, lướt nhẹ theo khi bé né. Dùng cho sân tập + đấu hình nộm (đấu 1vs1 với người / bot ở DuelScene).
     /// Đọc chạm / giữ / vuốt / vẽ -> TouchRecognizer -> BattleSession (C# thuần); sự kiện trận -> hoạt cảnh + hiệu ứng.
     /// Không chứa luật đấu.
     /// </summary>
@@ -85,7 +46,6 @@ namespace PawAI.Battle.View
         private float _endT = -1f;
         private readonly List<BattleEvent> _events = new List<BattleEvent>();
         private readonly List<SessionNote> _notes = new List<SessionNote>();
-        private RankedMatchView _match;
         private string _lastFail;
 
         // ---- bộ não của bé (Phase 14): học cách bạn đánh + Bé tự đánh theo chiến thuật bé tự nghĩ ----
@@ -107,40 +67,23 @@ namespace PawAI.Battle.View
         public static BattleScene Enter(ServiceLocator s, BattleMode mode, BotLevel level, Action onExit)
         {
             var scene = new GameObject("PawAI_Battle").AddComponent<BattleScene>();
-            scene.Build(s, mode, level, onExit, null);
+            scene.Build(s, mode, level, onExit);
             return scene;
         }
 
-        /// <summary>Vào trận PvP 90 giây với đối thủ đã ghép (người thật / người chơi ảo) hoặc trận Thám hiểm.</summary>
-        public static BattleScene EnterRanked(ServiceLocator s, RankedMatchView match, Action onExit)
-        {
-            if (match == null) throw new ArgumentNullException(nameof(match));
-            var scene = new GameObject("PawAI_Battle").AddComponent<BattleScene>();
-            scene.Build(s, match.Mode, BotLevel.Normal, onExit, match);
-            return scene;
-        }
-
-        private void Build(ServiceLocator s, BattleMode mode, BotLevel level, Action onExit, RankedMatchView match)
+        private void Build(ServiceLocator s, BattleMode mode, BotLevel level, Action onExit)
         {
             if (Application.isMobilePlatform) Screen.orientation = ScreenOrientation.Portrait;   // Phase 16: đấu cũng màn dọc như vườn
             _pets = s.Get<PetService>();
             _evo = s.Get<EvolutionService>();
             _log = s.Get<ILog>();
             _onExit = onExit;
-            _match = match;
-            if (match != null)   // PvP: Elo do App (mạng giả lập) / máy chủ tính sau trận; Thám hiểm: sao + Coin do AdventureService
-                _session = match.Feed != null ? new BattleSession(_pets, _evo, match.Opponent, match.Feed)
-                                              : new BattleSession(_pets, _evo, match.Opponent, match.Seed,
-                                                                  match.Mode == BattleMode.Adventure ? BattleMode.Adventure : BattleMode.Ranked);
-            else
-            {
-                ICoinWallet wallet = s.TryGet(out ICoinWallet w) ? w : null;   // thắng Bot có Coin (Phase 5.1)
-                _session = new BattleSession(mode, level, _pets, _evo, (ulong)DateTime.UtcNow.Ticks, wallet: wallet);
-            }
+            ICoinWallet wallet = s.TryGet(out ICoinWallet w) ? w : null;   // thắng Bot có Coin (Phase 5.1)
+            _session = new BattleSession(mode, level, _pets, _evo, (ulong)DateTime.UtcNow.Ticks, wallet: wallet);
             _session.Events = s.TryGet(out EventBus bus) ? bus : null;   // hết trận báo BattleEnded (nhiệm vụ ngày)
             _kit = _session.Sim.KitOf(BattleSession.PlayerSide);
             transform.position = ArenaPos;
-            BuildArena(match != null ? match.Theme : -1);
+            BuildArena(-1);
 
             // thú của bạn (gần camera, nhìn về đối thủ — thấy lưng bé)
             Transform p = Prim.Group(transform, "Player", new Vector3(-1.3f, 0f, 0f));
@@ -156,8 +99,6 @@ namespace PawAI.Battle.View
             _player = p.gameObject.AddComponent<FighterRig>();
             _player.Init(pBody, 1f, avatar);
 
-            if (match != null) BuildOpponentPet(match);
-            else
             {
                 // hình nộm (phía xa, mặt bia quay về bé)
                 Transform d = Prim.Group(transform, "Dummy", new Vector3(1.3f, 0f, 0f));
@@ -177,7 +118,7 @@ namespace PawAI.Battle.View
                 _cam.fieldOfView = BaseFov();
             }
             bool training = mode == BattleMode.Training;
-            string foeName = match != null ? match.PetName + " · " + match.Title : training ? "Hình nộm tập" : LevelNames[(int)level];
+            string foeName = training ? "Hình nộm tập" : LevelNames[(int)level];
             _hud = BattleHud.Create(transform, training, _pets.Current.Name, foeName, OnButton);
             _hud.UltimateHint = "vẽ " + ShapeBook.Name(ShapeFor(3));
             BattleElement myEl = _session.Sim.KitOf(BattleSession.PlayerSide).Element, foeEl = _session.Sim.KitOf(BattleSession.BotSide).Element;
@@ -195,39 +136,31 @@ namespace PawAI.Battle.View
                 _hud.Hint("Chạm = " + SpeciesSkills.QuickName(mk).ToLowerInvariant() + " · giữ rồi thả = " + SpeciesSkills.HeavyName(mk).ToLowerInvariant() +
                           " · vuốt lên = nhảy · vuốt xuống = đỡ\nvuốt ngang = né · vẽ hình = chiêu hệ", 4.5f);
             }
-            AttachBrain(s, mode, level, match);
+            AttachBrain(s, mode, level);
             BattleKit myKit = _session.Sim.KitOf(BattleSession.PlayerSide);
             string mySub = (myKit.HasSpecies ? myKit.SpeciesDef.Name + " · " : "") + ElementSkills.ElementName(myEl) + " · " + ElementSkills.StageName(myKit.Stage);
-            if (match != null)
-            {
-                // màn VS: 2 thẻ trượt vào + chữ VS vàng (thay dòng chữ "A VS B" cũ); Phase 19.5: kèm loài của đối thủ
-                BattleKit foeKit = _session.Sim.KitOf(1 - BattleSession.PlayerSide);
-                _hud.ShowVs(_pets.Current.Name, myEl, match.PetName, foeEl, mySub,
-                            match.PlayerName + " · " + (foeKit.HasSpecies ? foeKit.SpeciesDef.Name + " · " : "") + match.Title);
-                if (match.Mode == BattleMode.Adventure) _hud.Hint(match.PlayerName + " · " + match.Title + " · thắng còn nhiều máu = nhiều sao", 3f);
-            }
-            else if (!training) _hud.ShowVs(_pets.Current.Name, myEl, LevelNames[(int)level], BattleElement.None, mySub, "Đấu tập với hình nộm");
+            if (!training) _hud.ShowVs(_pets.Current.Name, myEl, LevelNames[(int)level], BattleElement.None, mySub, "Đấu tập với hình nộm");
             ShowHowToOnce(s, mode);
             Sfx.Music(MusicId.Battle, 0.36f);   // nhạc trận + cồng mở trận (Phase 8.1)
             Sfx.Play(SoundId.Fight, 0.55f);
-            _log.Info("[PawAI] Vào trận: " + mode + (match != null ? " · gặp " + match.PlayerName : training ? "" : " · " + level));
+            _log.Info("[PawAI] Vào trận: " + mode + (training ? "" : " · " + level));
         }
 
         /// <summary>
         /// Gắn bộ não của bé vào trận: bé xem bạn đánh để học (mọi trận trừ Huấn luyện). Trận cho bé tự đánh (đấu hình nộm)
         /// thì có nút "Bé tự đánh"; chiến thuật luật tính dùng ngay, AI trên máy nghĩ xong giữa trận thì bé hô + đổi cách đánh.
         /// </summary>
-        private void AttachBrain(ServiceLocator s, BattleMode mode, BotLevel level, RankedMatchView match)
+        private void AttachBrain(ServiceLocator s, BattleMode mode, BotLevel level)
         {
             if (!_pets.HasPet || mode == BattleMode.Training) return;   // sân tập: bạn làm theo bóng mờ, không phải cách bạn đánh thật
             BrainData brain = _pets.Brain;
             if (brain == null) return;
             var foe = new MindFoe
             {
-                Name = match != null ? match.PetName : LevelNames[(int)level],
-                Element = match != null ? (int)match.Opponent.Kit.Element : 0,
-                Kind = match == null ? "bot" : match.Mode == BattleMode.Adventure ? "monster" : "player",
-                Level = match == null ? (int)level : FoeLevel(),
+                Name = LevelNames[(int)level],
+                Element = 0,
+                Kind = "bot",
+                Level = (int)level,
             };
             if (_session.AutoAllowed)
             {
@@ -239,14 +172,6 @@ namespace PawAI.Battle.View
             if (_session.Auto == null) return;
             _hud.ShowAuto(ToggleAuto);
             _hud.SetAuto(false, _plan?.Tactic);
-        }
-
-        /// <summary>Đối thủ yếu hơn (0) / ngang (1) / mạnh hơn (2) so với bé (máu × lực đánh).</summary>
-        private int FoeLevel()
-        {
-            float Score(FighterStats f) => Mathf.Max(1f, f.Hp) * Mathf.Max(1f, f.Atk + 0.5f * f.Def);
-            float r = Score(_session.Sim.Fighters[BattleSession.BotSide].Stats) / Score(_session.Sim.Fighters[BattleSession.PlayerSide].Stats);
-            return r < 0.85f ? 0 : r > 1.15f ? 2 : 1;
         }
 
         private void ToggleAuto()
@@ -289,22 +214,6 @@ namespace PawAI.Battle.View
             _planner?.EndPlan();
         }
 
-        /// <summary>Thú của đối thủ (phía xa, nhìn về bé + camera): dựng từ DNA + dáng tiến hóa + phụ kiện của họ.</summary>
-        private void BuildOpponentPet(RankedMatchView match)
-        {
-            Transform d = Prim.Group(transform, "Opponent", new Vector3(1.3f, 0f, 0f));
-            Transform dBody = Prim.Group(d, "Body");
-            dBody.localScale = Vector3.one * Mathf.Clamp(match.OpponentScale, 0.5f, 2f);   // trùm Thám hiểm to hơn
-            var host = new GameObject("Pet");
-            host.transform.SetParent(dBody, false);
-            host.transform.localRotation = Quaternion.Euler(0f, -85f, 0f);   // nhìn về bé, hơi chếch về camera
-            IPetAvatar avatar = PetAvatarFactory.Create(host, match.Dna, PetController.UsePlaceholder);
-            avatar.SetGrowth(match.Look);
-            AccessoryView.Attach(avatar, match.Accessory);
-            _dummy = d.gameObject.AddComponent<FighterRig>();
-            _dummy.Init(dBody, -1f, avatar);
-        }
-
         /// <summary>Sân theo vùng (ArenaBuilder, dùng chung màn Săn quái), xoay 90° để phông nền nằm sau lưng đối thủ.</summary>
         private void BuildArena(int theme)
         {
@@ -319,10 +228,10 @@ namespace PawAI.Battle.View
             _session.Quit(_notes);   // huấn luyện: xong buổi; đấu: bỏ cuộc (thua)
         }
 
-        /// <summary>Lần đầu vào sân tập / đấu tập / thám hiểm: thẻ "cách chơi" (trận chờ tới khi bấm "Vào thôi!"). PvP thì không (chạy theo máy chủ).</summary>
+        /// <summary>Lần đầu vào sân tập / đấu tập: thẻ "cách chơi" (trận chờ tới khi bấm "Vào thôi!").</summary>
         private void ShowHowToOnce(ServiceLocator s, BattleMode mode)
         {
-            if (mode == BattleMode.Ranked || !s.TryGet(out SettingsService settings)) return;
+            if (!s.TryGet(out SettingsService settings)) return;
             string id = mode == BattleMode.Training ? "training" : "fight";
             if (settings.HasSeenHowTo(id)) return;
             settings.MarkHowToSeen(id);
@@ -359,7 +268,6 @@ namespace PawAI.Battle.View
             _hud.SetReady(1f - Mathf.Clamp01(sim.AttackReadyIn(BattleSession.PlayerSide) / Mathf.Max(0.01f, cfg.CooldownSeconds)));
             _player.Speed = _dummy.Speed = _session.TimeScale;
             if (_session.Mode == BattleMode.Training) ShowLesson();
-            if (_session.WaitingForServer) _hud.Hint("Chờ đối thủ vào trận...", 0.3f);   // PvP qua máy chủ: đối thủ chưa vào màn đấu
             if (_autoShown && !_session.AutoOn)   // bạn chạm giữa lúc bé tự đánh: bạn giành lại quyền điều khiển
             {
                 _autoShown = false;
@@ -475,7 +383,6 @@ namespace PawAI.Battle.View
             }
             bool ok = _session.PlayerSwipe(r, _events, _notes);
             _hud.TintTrail(!r.IsValid ? StrokeTint.Wrong : ok ? StrokeTint.Ok : StrokeTint.Ignored);
-            if (ok && r.IsValid && _session.Networked) _player.Anticipate();   // qua máy chủ: nhún ngay trong lúc chờ máy chủ chốt
             if (practice.HasValue)
             {
                 PracticeResult p = practice.Value;
@@ -884,16 +791,8 @@ namespace PawAI.Battle.View
             if (r.Coins > 0) lines.Add("+" + r.Coins + " Coin" + (r.Auto ? " (bé tự đánh: một nửa)" : ""));
             else if (r.Auto) lines.Add(_pets.Current.Name + " tự đánh trận này");
             if (!r.Auto && _session.Learned > 0) lines.Add(_pets.Current.Name + " xem bạn đánh và học thêm " + _session.Learned + " nước đi");
-            if (_match?.OnResult != null) lines.AddRange(_match.OnResult(r));   // PvP: Elo / bậc / Coin do App tính
             if (lines.Count == 0) lines.Add("Hôm nay tập đủ rồi, mai tập tiếp nhé");
-            Action again = _match?.Again;
-            if (again != null && !string.IsNullOrEmpty(_match.AgainLabel))   // Thám hiểm: "Đánh lại" = rời màn đấu rồi vào lại
-                _hud.ShowResult(title, string.Join("\n", lines), Exit, _match.AgainLabel, () =>
-                {
-                    Exit();
-                    again();
-                });
-            else _hud.ShowResult(title, string.Join("\n", lines), Exit);
+            _hud.ShowResult(title, string.Join("\n", lines), Exit);
         }
 
         private void OnDestroy()

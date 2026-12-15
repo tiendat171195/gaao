@@ -96,7 +96,8 @@ namespace PawAI.Server.Tests
         public string Id;
         public string Name;
         public MatchInfo Match;
-        public BattleSession Session;
+        public DuelSession Session;
+        public readonly LocalController Local = new LocalController();
 
         public Player(string baseUrl, string petName)
         {
@@ -162,16 +163,15 @@ namespace PawAI.Server.Tests
             Assert.AreEqual(NetworkState.Online, p.Net.State);
         }
 
-        private static BattleSession Enter(Player p) =>
-            p.Session = new BattleSession(p.Pets, p.Evo, new RankedOpponent { Name = p.Match.Opponent.PetName }, p.Match.Feed);
+        private static DuelSession Enter(Player p) => p.Session = new DuelSession(p.Match.Feed, p.Local);
 
-        /// <summary>Đánh tới hết trận theo giờ thật: mỗi người vuốt theo nhịp riêng.</summary>
+        /// <summary>Đánh tới hết trận theo giờ thật: mỗi người chạy / Vồ / ra chiêu theo nhịp riêng.</summary>
         private static void Fight(double seconds, params Player[] players)
         {
             var sw = Stopwatch.StartNew();
             double last = 0;
             int frame = 0;
-            while (!players.All(p => p.Session.IsOver))
+            while (!players.All(p => p.Session.Finished))
             {
                 if (sw.Elapsed.TotalSeconds > seconds) Assert.Fail("Trận chưa xong sau " + seconds + " giây");
                 double now = sw.Elapsed.TotalSeconds;
@@ -183,7 +183,10 @@ namespace PawAI.Server.Tests
                     Player p = players[i];
                     p.Pump();
                     if (frame % (9 + i * 4) == 0)
-                        p.Session.PlayerSwipe(new SwipeResult { Kind = (frame / 9 + i) % 3 == 0 ? SwipeKind.Down : SwipeKind.Horizontal, Quality = 1.1f });
+                    {
+                        p.Local.SetMove((frame / 9 + i) % 3 == 0 ? 0f : 0.7f, (frame / 9 + i) % 2 == 0 ? 0.5f : -0.5f);
+                        p.Local.Press((frame / 9 + i) % 2 == 0 ? DuelAction.Pounce : DuelAction.Skill, p.Session.Sim.Time);
+                    }
                     p.Session.Advance(dt);
                 }
                 Thread.Sleep(4);
@@ -405,23 +408,23 @@ namespace PawAI.Server.Tests
 
                 Assert.AreEqual(0, a.Session.HpFixes, "2 máy khớp máy chủ, không phải sửa máu");
                 Assert.AreEqual(0, b.Session.HpFixes);
-                Assert.AreEqual(a.Session.TicksPlayed, b.Session.TicksPlayed);
-                Assert.AreEqual(NetProto.Bits(a.Session.Sim.Fighters[0].Hp), NetProto.Bits(b.Session.Sim.Fighters[1].Hp));
-                Assert.AreEqual(NetProto.Bits(a.Session.Sim.Fighters[1].Hp), NetProto.Bits(b.Session.Sim.Fighters[0].Hp));
-                Assert.AreEqual(a.Session.Result.Outcome, FeedSides.Local(b.Session.Result.Outcome, 1), "2 máy cùng kết quả");
+                Assert.AreEqual(a.Session.Sim.Ticks, b.Session.Sim.Ticks);
+                Assert.AreEqual(NetProto.Bits(a.Session.Sim.Fighters[0].Body.Hp), NetProto.Bits(b.Session.Sim.Fighters[0].Body.Hp));
+                Assert.AreEqual(NetProto.Bits(a.Session.Sim.Fighters[1].Body.Hp), NetProto.Bits(b.Session.Sim.Fighters[1].Body.Hp));
+                Assert.AreEqual(a.Session.Outcome, b.Session.Outcome, "2 máy cùng kết quả");
 
                 EndMsg ea = a.Match.Feed.End, eb = b.Match.Feed.End;
                 Assert.NotNull(ea);
                 Assert.NotNull(eb);
                 Assert.AreEqual(1000, ea.EloBefore);
-                if (a.Session.Result.Outcome == BattleOutcome.Draw)
+                if (a.Session.Outcome == BattleOutcome.Draw)
                 {
                     Assert.AreEqual(1000, ea.Rank.Elo);
                     Assert.AreEqual(0, ea.Coins);
                 }
                 else
                 {
-                    Player winner = a.Session.Result.PlayerWon ? a : b, loser = winner == a ? b : a;
+                    Player winner = a.Session.Won ? a : b, loser = winner == a ? b : a;
                     Assert.AreEqual(1016, winner.Match.Feed.End.Rank.Elo, "thắng người ngang Elo: +16 (K = 32)");
                     Assert.AreEqual(984, loser.Match.Feed.End.Rank.Elo);
                     Assert.AreEqual(30, winner.Match.Feed.End.Coins, "thắng PvP +30 Coin");
@@ -461,7 +464,7 @@ namespace PawAI.Server.Tests
                 Assert.AreEqual(0, a.Session.HpFixes);
                 EndMsg end = a.Match.Feed.End;
                 Assert.NotNull(end?.Rank, "có Elo mới");
-                Assert.AreEqual(a.Session.Result.PlayerWon ? 1 : 0, end.Rank.Wins);
+                Assert.AreEqual(a.Session.Won ? 1 : 0, end.Rank.Wins);
                 Assert.AreEqual(1, server.Store.MatchCount());
             }
         }
@@ -492,14 +495,14 @@ namespace PawAI.Server.Tests
                 b.Net.Disconnect();   // B tắt app giữa trận
                 Assert.IsTrue(b.Match.Feed.Lost);
                 b.Session.Advance(0.05f);
-                Assert.IsTrue(b.Session.IsOver);
-                Assert.IsFalse(b.Session.Result.PlayerWon, "máy B: mất kết nối = thua");
-                PumpUntil(() => a.Session.IsOver, 10, () =>
+                Assert.IsTrue(b.Session.Finished);
+                Assert.IsFalse(b.Session.Won, "máy B: mất kết nối = thua");
+                PumpUntil(() => a.Session.Finished, 10, () =>
                 {
                     a.Pump();
                     a.Session.Advance(0.02f);
                 });
-                Assert.IsTrue(a.Session.Result.PlayerWon, "A thắng vì B bỏ cuộc");
+                Assert.IsTrue(a.Session.Won, "A thắng vì B bỏ cuộc");
                 Assert.AreEqual("left", a.Match.Feed.EndReason);
                 Assert.AreEqual(1016, a.Match.Feed.End.Rank.Elo);
                 Assert.AreEqual(984, server.Store.GetRank(b.Id, DateTime.UtcNow).Elo, "B vẫn bị trừ Elo");

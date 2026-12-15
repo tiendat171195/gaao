@@ -15,7 +15,7 @@ namespace PawAI.Core
         /// </summary>
         public static bool Walks;
 
-        /// <summary>PvP (cổng đấu trường sau sân tập, nhiệm vụ đấu PvP). Đấu hình nộm ở sân tập + Thám hiểm không thuộc PvP.</summary>
+        /// <summary>PvP = đấu 1vs1 (cổng đấu trường sau sân tập ▸ DuelScene, nhiệm vụ đấu PvP; GDD G52). Đấu hình nộm ở sân tập + Thám hiểm không thuộc PvP.</summary>
         public static bool Pvp;
 
         /// <summary>Dạy trò (thẻ Trò trong sổ tay, giữ bé + vuốt mũi tên, bé tự làm trò, mong muốn / nhiệm vụ làm trò).</summary>

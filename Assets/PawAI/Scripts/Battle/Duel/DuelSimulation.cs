@@ -1,0 +1,986 @@
+using System;
+using System.Collections.Generic;
+using PawAI.Core;
+using PawAI.Pet;
+
+namespace PawAI.Battle
+{
+    /// <summary>
+    /// Mô phỏng 1 trận đấu 1vs1 (C# thuần, máy chủ biên dịch chung). Dùng đúng bộ đòn của Săn quái (Dat: "đòn đánh, thủ, skill khi pve
+    /// sẽ dùng cho pvp luôn, góc nhìn thể hiện khác thôi"):
+    ///  * đứng yên = bé tự áp sát + cào đối thủ (<see cref="HuntSpecies.Melee"/>: hiệu ứng + cách áp sát theo hệ);
+    ///  * Vồ (đòn mạnh của loài), chiêu hệ (cấp 1 từ Child, cấp 2 từ Adult), khiên hệ (Teen), Tuyệt chiêu (Adult, cần đầy Nộ)
+    ///    — đúng <see cref="HuntSkills"/>, mở theo giai đoạn y PvE;
+    ///  * chiêu đánh xa / rơi xuống có vùng báo trước: đối thủ chạy ra khỏi vùng là né được, né sát thì đòn kế là phản đòn.
+    /// Bước cố định + seed: cùng chuỗi lệnh (<see cref="DuelCommand"/>) thì cùng kết quả tới từng bit => chạy lockstep qua máy chủ.
+    /// Ai điều khiển bên nào (người trên máy, bot, người ở máy khác) là việc của <see cref="IDuelController"/>, không phải của trận.
+    /// </summary>
+    public sealed class DuelSimulation
+    {
+        private readonly DuelConfig _cfg;
+        private readonly HuntConfig _h;
+        private readonly IRandom _rng;
+        private readonly DuelFighter[] _f = new DuelFighter[2];
+        private readonly List<DuelShot> _shots = new List<DuelShot>();
+        private readonly List<DuelStrike> _strikes = new List<DuelStrike>();
+        private readonly List<DuelEvent> _events = new List<DuelEvent>();
+        private readonly List<DuelEvent> _carry = new List<DuelEvent>();
+        private readonly bool[] _dashHit = new bool[2];
+        private bool _stepping;
+        private int _nextId = 1;
+
+        public DuelSimulation(HunterStats a, HunterStats b, BattleKit kitA, BattleKit kitB, ulong seed, DuelConfig cfg = null)
+        {
+            _cfg = cfg ?? new DuelConfig();
+            _h = _cfg.Hunt;
+            Seed = seed;
+            _rng = new SeededRandom(seed, 31UL);
+            Arena = HuntArena.For(_cfg.ArenaRegion, _cfg.ArenaRadius);
+            _f[0] = Create(0, a, kitA);
+            _f[1] = Create(1, b, kitB);
+            float half = _cfg.StartGap * 0.5f * 0.70710678f;   // đứng chéo nhau (camera 45°: bé mình góc trái dưới, đối thủ góc phải trên)
+            Place(_f[0], -half, -half);
+            Place(_f[1], half, half);
+            for (int side = 0; side < 2; side++)
+            {
+                DuelFighter me = _f[side], them = _f[1 - side];
+                float ratio = (float)Math.Pow(them.Body.Spd / me.Body.Spd, 0.3);
+                me.Cadence = HuntMath.Clamp(ratio, _cfg.CadenceMin, _cfg.CadenceMax);
+                me.Speed = HuntMath.Clamp((float)Math.Pow(me.Body.Spd / them.Body.Spd, 0.12), 0.9f, 1.1f);
+            }
+        }
+
+        public DuelConfig Config => _cfg;
+        public ulong Seed { get; }
+        public HuntArena Arena { get; }
+        public IReadOnlyList<DuelFighter> Fighters => _f;
+        public IReadOnlyList<DuelShot> Shots => _shots;
+        public IReadOnlyList<DuelStrike> Strikes => _strikes;
+
+        /// <summary>Việc xảy ra ở bước vừa chạy (xóa đầu mỗi bước).</summary>
+        public IReadOnlyList<DuelEvent> Events => _events;
+
+        /// <summary>Số bước đã chạy, thời gian trận (giây), còn bao giây.</summary>
+        public int Ticks { get; private set; }
+        public float Time { get; private set; }
+        public float TimeLeft => Math.Max(0f, _cfg.DurationSeconds - Time);
+
+        public BattleOutcome Outcome { get; private set; } = BattleOutcome.Ongoing;
+        public bool IsOver => Outcome != BattleOutcome.Ongoing;
+
+        /// <summary>Vì sao hết trận: ko / time / left (null khi chưa hết).</summary>
+        public string Reason { get; private set; }
+
+        public DuelFighter Opponent(int side) => _f[1 - Side(side)];
+
+        // ------------------------------------------------------------------ trạng thái nút (View + bot đọc)
+
+        public bool RageFull(int side) => _f[Side(side)].Body.Rage >= _h.RageMax - 1e-3f;
+        public bool SkillReady(int side) => _f[Side(side)].SkillDef != null && _f[Side(side)].Body.SkillCd <= 0f && Free(_f[Side(side)]);
+        public bool DefendReady(int side)
+        {
+            DuelFighter f = _f[Side(side)];
+            return f.DefenseDef != null && f.Body.DefendCd <= 0f && f.Body.BuffLeft <= 0f && f.Alive && !f.Stunned && !IsOver;
+        }
+        public bool UltimateReady(int side) => _f[Side(side)].UltimateDef != null && RageFull(side) && Free(_f[Side(side)]);
+        public bool PounceReady(int side)
+        {
+            DuelFighter f = _f[Side(side)], o = _f[1 - Side(side)];
+            return f.Body.PounceCd <= 0f && Free(f) && f.Body.Action != HunterAction.Pounce && o.Alive && !o.Body.Invisible &&
+                   Edge(f, o) <= _h.PounceRange + f.PounceDef.ExtraRange;
+        }
+
+        public float SkillCooldown01(int side) => Cd01(_f[Side(side)].Body.SkillCd, _f[Side(side)].SkillDef?.Cooldown ?? 0f);
+        public float DefendCooldown01(int side) => Cd01(_f[Side(side)].Body.DefendCd, _f[Side(side)].DefenseDef?.Cooldown ?? 0f);
+        public float PounceCooldown01(int side) => Cd01(_f[Side(side)].Body.PounceCd, _f[Side(side)].PounceDef.Cooldown);
+        public float Rage01(int side) => _f[Side(side)].Body.Rage / _h.RageMax;
+
+        /// <summary>Khoảng cách mép tới mép giữa 2 bé.</summary>
+        public float Gap => Edge(_f[0], _f[1]);
+
+        // ------------------------------------------------------------------ lệnh
+
+        /// <summary>
+        /// Áp lệnh của bên `side`: hướng chạy (giữ tới lệnh sau) + thao tác. Trả false nếu thao tác không làm được
+        /// (chưa mở = báo Locked, đang hồi, đang bận, chưa đầy Nộ). Hướng chạy luôn được nhận.
+        /// </summary>
+        public bool Apply(int side, DuelCommand cmd)
+        {
+            if (IsOver || side < 0 || side > 1) return false;
+            DuelFighter f = _f[side];
+            f.Body.MoveX = cmd.X;
+            f.Body.MoveY = cmd.Y;
+            switch (cmd.Action)
+            {
+                case DuelAction.Pounce: return Pounce(f);
+                case DuelAction.Skill: return Skill(f);
+                case DuelAction.Defend: return Defend(f);
+                case DuelAction.Ultimate: return Ultimate(f);
+                default: return true;
+            }
+        }
+
+        /// <summary>Bỏ cuộc / mất kết nối: bên `side` thua ngay.</summary>
+        public void Forfeit(int side)
+        {
+            if (IsOver || side < 0 || side > 1) return;
+            Finish(side == 0 ? BattleOutcome.Win1 : BattleOutcome.Win0, "left");
+        }
+
+        private bool Skill(DuelFighter f)
+        {
+            if (f.SkillDef == null) return Locked(f, 0);
+            if (!SkillReady(f.Side)) return false;
+            f.Body.SkillCd = f.SkillDef.Cooldown;
+            Cast(f, f.SkillDef, HuntEventKind.Skill);
+            return true;
+        }
+
+        private bool Ultimate(DuelFighter f)
+        {
+            if (f.UltimateDef == null) return Locked(f, 2);
+            if (!UltimateReady(f.Side)) return false;
+            f.Body.Rage = 0f;
+            Cast(f, f.UltimateDef, HuntEventKind.Ultimate);
+            return true;
+        }
+
+        private bool Defend(DuelFighter f)
+        {
+            if (f.DefenseDef == null) return Locked(f, 1);
+            if (!DefendReady(f.Side)) return false;
+            Hunter h = f.Body;
+            HuntDefenseDef d = f.DefenseDef;
+            h.Buff = d;
+            h.BuffLeft = d.Seconds;
+            h.DefendCd = d.Cooldown;
+            h.Shield = d.ShieldFrac * h.MaxHp;
+            h.AuraT = 0f;
+            if (d.HealFrac > 0f) Heal(f, d.HealFrac * h.MaxHp);
+            if (d.Invisible) h.NextCrit = true;   // ẩn mình: đối thủ mất dấu, đòn kế chí mạng
+            Emit(HuntEventKind.Defend, f.Side, -1, 0f, false, h.X, h.Y, (int)f.Kit.Element);
+            return true;
+        }
+
+        private bool Pounce(DuelFighter f)
+        {
+            if (!PounceReady(f.Side)) return false;
+            DuelFighter o = _f[1 - f.Side];
+            Hunter h = f.Body;
+            float dx = o.X - h.X, dy = o.Y - h.Y, d = (float)Math.Sqrt(dx * dx + dy * dy);
+            float ux = d > 1e-4f ? dx / d : h.FaceX, uy = d > 1e-4f ? dy / d : h.FaceY;
+            float stop = Math.Max(0f, d - _h.HunterSize * 1.8f);
+            h.PounceCd = f.PounceDef.Cooldown;
+            h.PounceTarget = o.Side;
+            h.PounceFromX = h.X;
+            h.PounceFromY = h.Y;
+            h.PounceToX = h.X + ux * stop;
+            h.PounceToY = h.Y + uy * stop;
+            Arena.Clamp(ref h.PounceToX, ref h.PounceToY, _h.HunterSize);
+            h.PounceDur = HuntMath.Clamp(stop / _h.PounceSpeed, 0.12f, 0.34f);
+            h.PounceT = 0f;
+            h.PounceLanded = false;
+            h.BiteT = -1f;
+            h.LungeLeft = 0f;
+            HuntMath.Face(h, dx, dy);
+            SetAction(h, HunterAction.Pounce);
+            Emit(HuntEventKind.Pounce, f.Side, o.Side, 0f, false, h.X, h.Y, (int)f.PounceDef.Look);
+            return true;
+        }
+
+        private bool Locked(DuelFighter f, int which)
+        {
+            Emit(HuntEventKind.Locked, f.Side, -1, 0f, false, f.X, f.Y, which);
+            return false;
+        }
+
+        // ------------------------------------------------------------------ mỗi bước
+
+        public void Step()
+        {
+            if (IsOver) return;
+            _events.Clear();
+            _events.AddRange(_carry);
+            _carry.Clear();
+            _stepping = true;
+            try
+            {
+                Tick();
+            }
+            finally
+            {
+                _stepping = false;
+            }
+        }
+
+        private void Tick()
+        {
+            float dt = _cfg.TickSeconds;
+            Ticks++;
+            Time += dt;
+            int first = Ticks & 1;   // đổi lượt mỗi bước: không bên nào luôn được đi trước
+            UpdateFighter(_f[first], _f[1 - first], dt);
+            UpdateFighter(_f[1 - first], _f[first], dt);
+            UpdateStrikes(dt);
+            UpdateShots(dt);
+            Separate();
+            _strikes.RemoveAll(s => s.Done);
+            _shots.RemoveAll(p => !p.Alive);
+            CheckEnd();
+        }
+
+        private void CheckEnd()
+        {
+            if (IsOver) return;
+            bool dead0 = !_f[0].Alive, dead1 = !_f[1].Alive;
+            if (dead0 || dead1)
+            {
+                Finish(dead0 && dead1 ? BattleOutcome.Draw : dead0 ? BattleOutcome.Win1 : BattleOutcome.Win0, "ko");
+                return;
+            }
+            if (Time < _cfg.DurationSeconds - 1e-4f) return;
+            float a = _f[0].Hp01, b = _f[1].Hp01;
+            Finish(Math.Abs(a - b) < 1e-4f ? BattleOutcome.Draw : a > b ? BattleOutcome.Win0 : BattleOutcome.Win1, "time");
+        }
+
+        private void Finish(BattleOutcome outcome, string reason)
+        {
+            Outcome = outcome;
+            Reason = reason;
+            int winner = outcome == BattleOutcome.Win0 ? 0 : outcome == BattleOutcome.Win1 ? 1 : -1;
+            Emit(outcome == BattleOutcome.Draw ? HuntEventKind.Lost : HuntEventKind.Won, winner, -1, 0f, false, 0f, 0f, (int)outcome);
+        }
+
+        private void UpdateFighter(DuelFighter f, DuelFighter o, float dt)
+        {
+            Hunter h = f.Body;
+            if (h.Action == HunterAction.Dead) return;
+            h.ActionT += dt;
+            h.AttackCd -= dt;
+            h.SkillCd -= dt;
+            h.DefendCd -= dt;
+            h.HurtLeft -= dt;
+            h.InvulnLeft -= dt;
+            h.PounceCd -= dt;
+            if (h.CounterLeft > 0f) h.CounterLeft -= dt;
+            if (h.ComboLeft > 0f && (h.ComboLeft -= dt) <= 0f) h.Combo = 0;
+            if (h.ArmorLeft > 0f && (h.ArmorLeft -= dt) <= 0f) h.ArmorFactor = 1f;
+            if (f.SlowLeft > 0f) f.SlowLeft -= dt;
+            UpdateDot(f, dt);
+            if (!f.Alive) return;
+            if (h.BuffLeft > 0f)
+            {
+                h.BuffLeft -= dt;
+                if (h.Buff != null && h.Buff.AuraRadius > 0f && (h.AuraT -= dt) <= 0f)   // vòng lửa: đốt đối thủ đứng gần
+                {
+                    h.AuraT = h.Buff.AuraEvery;
+                    if (o.Alive && HuntMath.Dist(o.X, o.Y, h.X, h.Y) <= h.Buff.AuraRadius + _h.HunterSize)
+                    {
+                        var aura = new HuntSkillDef { Look = HuntLook.Fireball, Power = h.Buff.AuraPower, BurnSeconds = h.Buff.AuraBurn, BurnPower = 0.15f, Element = BattleElement.Fire };
+                        Strike(f, o, aura, aura.Power, 0f, false, 0.4f, DuelHit.Zone);
+                    }
+                }
+                if (h.BuffLeft <= 0f)
+                {
+                    h.Buff = null;
+                    h.Shield = 0f;
+                }
+            }
+            if (f.PullLeft > 0f)   // bị hố đen hút về tâm
+            {
+                f.PullLeft -= dt;
+                float px = f.PullX - h.X, py = f.PullY - h.Y, pd = (float)Math.Sqrt(px * px + py * py);
+                if (pd > 0.05f)
+                {
+                    float step = Math.Min(pd, f.PullSpeed * dt);
+                    h.X += px / pd * step;
+                    h.Y += py / pd * step;
+                    Arena.Clamp(ref h.X, ref h.Y, _h.HunterSize);
+                }
+            }
+            if (f.StunLeft > 0f)   // choáng: không làm gì được
+            {
+                f.StunLeft -= dt;
+                h.BiteT = -1f;
+                h.LungeLeft = 0f;
+                if (h.Action == HunterAction.Dash || h.Action == HunterAction.Pounce) SetAction(h, HunterAction.Hurt);
+                return;
+            }
+            if (h.Action == HunterAction.Pounce)
+            {
+                UpdatePounce(f, o, dt);
+                return;
+            }
+            if (h.Action == HunterAction.Dash)   // lướt chém: không bị trúng đòn, chém đối thủ 1 lần trên đường
+            {
+                HuntSkillDef ds = h.DashSkill;
+                float step = Math.Min(h.DashLeft, ds.Speed * dt);
+                h.X += h.DashDirX * step;
+                h.Y += h.DashDirY * step;
+                h.DashLeft -= step;
+                Arena.Clamp(ref h.X, ref h.Y, _h.HunterSize);
+                if (!_dashHit[f.Side] && o.Alive && HuntMath.Dist(o.X, o.Y, h.X, h.Y) <= _h.HunterSize * 2f + ds.Width * 0.5f)
+                {
+                    _dashHit[f.Side] = true;
+                    float dealt = Strike(f, o, ds, ds.Power, ds.CritBonus, true, 1f, DuelHit.Zone);
+                    if (ds.LifeSteal > 0f && dealt > 0f) Heal(f, dealt * ds.LifeSteal);
+                }
+                if (h.DashLeft <= 1e-3f) SetAction(h, HunterAction.Idle);
+                return;
+            }
+
+            float mx = h.MoveX, my = h.MoveY;
+            float stick = (float)Math.Sqrt(mx * mx + my * my);
+            if (stick >= _h.StillBelow)   // chạy theo hướng kéo (thôi lao tới / cào dở)
+            {
+                float speed = _h.MoveSpeed * f.Speed * (h.Buff != null ? h.Buff.MoveBoost : 1f) * Math.Min(1f, stick) * (f.SlowLeft > 0f ? _h.SlowFactor : 1f);
+                h.X += mx / stick * speed * dt;
+                h.Y += my / stick * speed * dt;
+                Arena.Clamp(ref h.X, ref h.Y, _h.HunterSize);
+                h.FaceX = mx / stick;
+                h.FaceY = my / stick;
+                if (h.Action != HunterAction.Cast || h.ActionT > 0.2f) SetAction(h, HunterAction.Move);
+                h.BiteT = -1f;
+                h.LungeLeft = 0f;
+                return;
+            }
+            if (h.Action == HunterAction.Move || (h.Action == HunterAction.Cast && h.ActionT > 0.25f) || (h.Action == HunterAction.Hurt && h.HurtLeft <= 0f))
+                SetAction(h, HunterAction.Idle);
+            if ((h.HurtLeft > 0f && h.BiteT < 0f) || h.Action == HunterAction.Cast) return;
+
+            // đứng yên: tự áp sát + cào đối thủ (đối thủ đang ẩn mình thì mất dấu)
+            bool seen = o.Alive && !o.Body.Invisible;
+            h.Target = seen ? o.Side : -1;
+            float edge = Edge(f, o);
+            if (h.BiteT >= 0f)
+            {
+                h.BiteT += dt;
+                if (h.BiteT >= _h.BiteHitTime)
+                {
+                    h.BiteHitsLeft--;
+                    if (seen && edge <= _h.BiteReach + 0.3f) MeleeHit(f, o);
+                    if (h.BiteHitsLeft > 0) h.BiteT = _h.BiteHitTime - 0.1f;
+                    else
+                    {
+                        h.BiteT = -1f;
+                        SetAction(h, HunterAction.Idle);
+                    }
+                }
+                return;
+            }
+            if (!seen) return;
+            HuntMath.Face(h, o.X - h.X, o.Y - h.Y);
+            float slow = f.SlowLeft > 0f ? _cfg.SlowAttackMul : 1f;
+            if (h.LungeLeft > 0f)
+            {
+                h.LungeLeft -= dt;
+                float step = Math.Min(Math.Max(0f, edge - _h.BiteReach * 0.6f), DashSpeed(f) * dt);
+                h.X += h.FaceX * step;
+                h.Y += h.FaceY * step;
+                Arena.Clamp(ref h.X, ref h.Y, _h.HunterSize);
+                edge = Edge(f, o);
+                if (edge > _h.BiteReach && h.LungeLeft > 0f) return;
+                h.LungeLeft = 0f;
+            }
+            if (h.AttackCd > 0f) return;
+            if (edge <= _h.BiteReach)
+            {
+                h.AttackCd = _h.BiteCooldown * f.Cadence * f.Melee.CooldownMul * slow + (f.Melee.Hits - 1) * 0.1f;
+                h.BiteT = 0f;
+                h.BiteHitsLeft = Math.Max(1, f.Melee.Hits);
+                SetAction(h, HunterAction.Bite);
+                Emit(HuntEventKind.Bite, f.Side, o.Side, 0f, false, h.X, h.Y, (int)f.Melee.Look);
+                return;
+            }
+            if (edge > DashRange(f)) return;   // xa quá: đứng chờ (người chơi tự kéo lại gần)
+            float fromX = h.X, fromY = h.Y;
+            if (f.Melee.Dash == HuntDash.Blink && edge > _h.BlinkMin)   // Bóng tối: tan vào bóng, hiện sau lưng đối thủ
+            {
+                float reach = _h.HunterSize * 2f + _h.BiteReach * 0.5f;
+                float nx = o.X + h.FaceX * reach, ny = o.Y + h.FaceY * reach;
+                Arena.Clamp(ref nx, ref ny, _h.HunterSize);
+                if (HuntMath.Dist(nx, ny, o.X, o.Y) - _h.HunterSize * 2f > _h.BiteReach)
+                {
+                    nx = o.X - h.FaceX * reach;
+                    ny = o.Y - h.FaceY * reach;
+                    Arena.Clamp(ref nx, ref ny, _h.HunterSize);
+                }
+                h.X = nx;
+                h.Y = ny;
+                HuntMath.Face(h, o.X - h.X, o.Y - h.Y);
+                h.AttackCd = 0.16f;
+                Emit(HuntEventKind.Lunge, f.Side, o.Side, 0f, false, fromX, fromY, (int)f.Melee.Dash);
+                return;
+            }
+            h.LungeLeft = Math.Max(_h.LungeMaxTime, (DashRange(f) + 0.5f) / DashSpeed(f));
+            SetAction(h, HunterAction.Lunge);
+            Emit(HuntEventKind.Lunge, f.Side, o.Side, 0f, false, fromX, fromY, (int)f.Melee.Dash);
+        }
+
+        private float DashRange(DuelFighter f) => f.Melee.DashRange > 0f ? f.Melee.DashRange : _h.LungeRange;
+        private float DashSpeed(DuelFighter f) => f.Melee.DashSpeed > 0f ? f.Melee.DashSpeed : _h.LungeSpeed;
+
+        private void UpdateDot(DuelFighter f, float dt)
+        {
+            if (f.DotLeft <= 0f) return;
+            f.DotLeft -= dt;
+            f.DotT -= dt;
+            if (f.DotT > 0f) return;
+            f.DotT = _cfg.DotEvery;
+            float dmg = f.DotDps * _cfg.DotEvery;
+            f.Body.Hp -= dmg;
+            _f[1 - f.Side].Dealt += dmg;
+            Emit(HuntEventKind.Burn, f.Side, -1, dmg, false, f.X, f.Y, (int)f.Dot);
+            if (f.Body.Hp <= 0f) Die(f);
+        }
+
+        /// <summary>1 nhát đòn thường trúng: sức chia theo số nhát + hiệu ứng hệ (đốt / chậm / tóe / xuyên giáp / choáng / hút máu).</summary>
+        private void MeleeHit(DuelFighter f, DuelFighter o)
+        {
+            HuntMeleeDef md = f.Melee;
+            var bite = new HuntSkillDef
+            {
+                Look = md.Look, Element = md.Element, Power = _h.BitePower * md.PowerMul, BurnSeconds = md.BurnSeconds, BurnPower = md.BurnPower,
+                SlowSeconds = md.SlowSeconds, ArmorPierce = md.ArmorPierce,
+            };
+            float share = 1f / Math.Max(1, md.Hits);
+            float dealt = Strike(f, o, bite, bite.Power * share, md.CritBonus, true, share, DuelHit.Melee);
+            if (dealt <= 0f) return;
+            if (o.Alive && md.DotChance > 0f && _rng.NextDouble() < md.DotChance)
+                ApplyDot(o, md.Dot, HuntMath.Damage(_h.BitePower * md.PowerMul, f.Body.Atk, o.Body.Def) * md.DotPerSecond, md.DotSeconds);
+            if (o.Alive && md.StunChance > 0f && _rng.NextDouble() < md.StunChance) Stun(o, md.StunSeconds);
+            if (md.LifeSteal > 0f) Heal(f, dealt * md.LifeSteal);
+        }
+
+        private void UpdatePounce(DuelFighter f, DuelFighter o, float dt)
+        {
+            Hunter h = f.Body;
+            h.PounceT += dt;
+            if (!h.PounceLanded)
+            {
+                float k = Math.Min(1f, h.PounceT / Math.Max(0.01f, h.PounceDur));
+                h.X = h.PounceFromX + (h.PounceToX - h.PounceFromX) * k;
+                h.Y = h.PounceFromY + (h.PounceToY - h.PounceFromY) * k;
+                if (k < 1f) return;
+                h.PounceLanded = true;
+                h.PounceT = 0f;
+                PounceLand(f, o);
+                return;
+            }
+            if (h.PounceT >= _h.PounceRecover) SetAction(h, HunterAction.Idle);
+        }
+
+        private void PounceLand(DuelFighter f, DuelFighter o)
+        {
+            Hunter h = f.Body;
+            HuntPounceDef d = f.PounceDef;
+            var s = new HuntSkillDef { Look = d.Look, Power = d.Power, CritBonus = d.CritBonus };
+            bool hit;
+            if (d.Radius > 0f)
+            {
+                float cx = h.X + h.FaceX * 0.4f, cy = h.Y + h.FaceY * 0.4f;
+                Emit(HuntEventKind.Strike, f.Side, -1, d.Radius, false, cx, cy, (int)d.Look);
+                hit = o.Alive && HuntMath.Dist(o.X, o.Y, cx, cy) <= d.Radius + _h.HunterSize;
+            }
+            else hit = o.Alive && Edge(f, o) <= _h.BiteReach + 0.5f;
+            if (!hit) return;
+            bool open = IsOpen(o);
+            float dealt = Strike(f, o, s, s.Power * (open ? _cfg.OpenBonus : 1f), s.CritBonus, true, 1f, DuelHit.Pounce, open);
+            if (dealt <= 0f || !o.Alive) return;
+            if (d.Knockback > 0f) Push(o, o.X - h.X, o.Y - h.Y, d.Knockback);
+            if (d.StunChance > 0f && _rng.NextDouble() < d.StunChance) Stun(o, d.StunSeconds);
+            if (d.DotChance > 0f && _rng.NextDouble() < d.DotChance)
+                ApplyDot(o, d.Dot, HuntMath.Damage(d.Power, h.Atk, o.Body.Def) * d.DotPerSecond, d.DotSeconds);
+        }
+
+        /// <summary>Đối thủ đang "hở": choáng, hoặc đang đứng tung chiêu.</summary>
+        public bool IsOpen(DuelFighter o) => o.Alive && (o.Stunned || (o.Body.Action == HunterAction.Cast && o.Body.ActionT < 0.3f));
+
+        // ------------------------------------------------------------------ chiêu
+
+        /// <summary>Tung chiêu hệ / Tuyệt chiêu về phía đối thủ (đối thủ ẩn mình: theo hướng đang nhìn).</summary>
+        private void Cast(DuelFighter f, HuntSkillDef s, HuntEventKind kind)
+        {
+            Hunter h = f.Body;
+            DuelFighter o = _f[1 - f.Side];
+            bool seen = o.Alive && !o.Body.Invisible;
+            float tx = seen ? o.X : h.X + h.FaceX * 4f, ty = seen ? o.Y : h.Y + h.FaceY * 4f;
+            HuntMath.Face(h, tx - h.X, ty - h.Y);
+            h.BiteT = -1f;
+            h.LungeLeft = 0f;
+            f.Casts++;
+            Emit(kind, f.Side, o.Side, 0f, false, h.X, h.Y, (int)s.Look);
+            switch (s.Form)
+            {
+                case HuntSkillForm.Projectile:
+                    for (int i = 0; i < Math.Max(1, s.Count); i++)
+                    {
+                        float off = s.Count > 1 ? (i - (s.Count - 1) * 0.5f) * s.Spread * (float)Math.PI / 180f : 0f;
+                        float c = (float)Math.Cos(off), sn = (float)Math.Sin(off);
+                        Fire(f, s, h.FaceX * c - h.FaceY * sn, h.FaceX * sn + h.FaceY * c, s.Radius > 0.5f, tx, ty);
+                    }
+                    break;
+                case HuntSkillForm.Line:
+                    AddStrike(f, s, HuntZone.Line(h.X, h.Y, h.FaceX, h.FaceY, s.Length, s.Width), s.Delay, 0);
+                    break;
+                case HuntSkillForm.Cone:
+                    for (int i = 0; i < Math.Max(1, s.Count); i++)
+                        AddStrike(f, s, HuntZone.Cone(h.X, h.Y, h.FaceX, h.FaceY, s.Radius, s.HalfAngle), s.Delay + i * s.Gap, i);
+                    break;
+                case HuntSkillForm.AtTargets:   // rơi xuống chỗ đối thủ đang đứng, các nhát sau rơi quanh đó (chạy là né được)
+                {
+                    int n = Math.Min(Math.Max(1, s.Count), 6);
+                    for (int i = 0; i < n; i++)
+                    {
+                        float x = tx, y = ty;
+                        if (i > 0)
+                        {
+                            float a = (float)(_rng.NextDouble() * Math.PI * 2.0), r = 0.9f + (float)_rng.NextDouble() * 1.4f;
+                            x += (float)Math.Cos(a) * r;
+                            y += (float)Math.Sin(a) * r;
+                            Arena.Clamp(ref x, ref y, 0.3f, false);
+                        }
+                        AddStrike(f, s, HuntZone.Circle(x, y, s.Radius), s.Delay + i * s.Gap, i);
+                    }
+                    break;
+                }
+                case HuntSkillForm.AroundSelf:
+                    AddStrike(f, s, HuntZone.Circle(h.X, h.Y, s.Radius), s.Delay, 0);
+                    if (s.ArmorSeconds > 0f)
+                    {
+                        h.ArmorLeft = Math.Max(h.ArmorLeft, s.ArmorSeconds);
+                        h.ArmorFactor = Math.Min(h.ArmorFactor, s.ArmorFactor);
+                    }
+                    break;
+                case HuntSkillForm.Dash:
+                    h.DashSkill = s;
+                    h.DashLeft = s.Length;
+                    h.DashDirX = h.FaceX;
+                    h.DashDirY = h.FaceY;
+                    _dashHit[f.Side] = false;
+                    SetAction(h, HunterAction.Dash);
+                    return;
+                case HuntSkillForm.Vortex:   // hố đen dưới chân đối thủ: hút vào rồi nổ
+                {
+                    if (seen && HuntMath.Dist(o.X, o.Y, tx, ty) <= s.Length && !o.Body.Invulnerable)
+                    {
+                        o.PullX = tx;
+                        o.PullY = ty;
+                        o.PullLeft = s.PullSeconds;
+                        o.PullSpeed = 1.6f;
+                    }
+                    AddStrike(f, s, HuntZone.Circle(tx, ty, s.Radius), s.PullSeconds, 0);
+                    break;
+                }
+            }
+            SetAction(h, HunterAction.Cast);
+        }
+
+        private void AddStrike(DuelFighter f, HuntSkillDef s, HuntZone z, float delay, int index) =>
+            _strikes.Add(new DuelStrike { Id = _nextId++, Owner = f.Side, Zone = z, Delay = Math.Max(0f, delay), Skill = s, Look = s.Look, Index = index });
+
+        private void Fire(DuelFighter f, HuntSkillDef s, float dx, float dy, bool explodes, float tx, float ty)
+        {
+            Hunter h = f.Body;
+            float m = (float)Math.Sqrt(dx * dx + dy * dy);
+            if (m < 1e-4f)
+            {
+                dx = h.FaceX;
+                dy = h.FaceY;
+                m = 1f;
+            }
+            var p = new DuelShot
+            {
+                Id = _nextId++, Owner = f.Side, Look = s.Look, Skill = s,
+                X = h.X + dx / m * 0.35f, Y = h.Y + dy / m * 0.35f, VX = dx / m * s.Speed, VY = dy / m * s.Speed,
+                Radius = Math.Min(s.Radius, 0.35f), Power = s.Power, RangeLeft = _cfg.ArenaRadius * 2.4f, PierceLeft = s.Pierce,
+                Explodes = explodes, TargetX = tx, TargetY = ty,
+            };
+            _shots.Add(p);
+            Emit(HuntEventKind.Shot, f.Side, -1, 0f, false, p.X, p.Y, p.Id);
+        }
+
+        private void UpdateStrikes(float dt)
+        {
+            for (int i = 0; i < _strikes.Count; i++)
+            {
+                DuelStrike s = _strikes[i];
+                if (s.Done) continue;
+                s.Delay -= dt;
+                if (s.Delay > 0f) continue;
+                s.Done = true;
+                Resolve(_f[s.Owner], s.Skill, s.Zone, s.Index);
+            }
+        }
+
+        /// <summary>Chiêu nổ / rơi xuống: trúng nếu đối thủ chạm vùng; đứng sát mép mà thoát = né đẹp (đòn kế là phản đòn).</summary>
+        private void Resolve(DuelFighter f, HuntSkillDef s, HuntZone z, int index)
+        {
+            DuelFighter o = _f[1 - f.Side];
+            float cx = z.Shape == ZoneShape.Circle ? z.X : z.X + z.DirX * (z.Shape == ZoneShape.Line ? z.Length : z.Radius) * 0.5f;
+            float cy = z.Shape == ZoneShape.Circle ? z.Y : z.Y + z.DirY * (z.Shape == ZoneShape.Line ? z.Length : z.Radius) * 0.5f;
+            Emit(HuntEventKind.Strike, f.Side, -1, z.Shape == ZoneShape.Line ? z.Length : z.Radius, false, cx, cy, (int)s.Look);
+            float share = s.Form == HuntSkillForm.Cone && s.Count > 1 ? 1f / s.Count : 1f;
+            float dealt = 0f;
+            if (o.Alive)
+            {
+                float d = z.Distance(o.X, o.Y) - _h.HunterSize;
+                if (d <= 0f)
+                {
+                    dealt = Strike(f, o, s, s.Power * share, s.CritBonus, true, share, DuelHit.Zone);
+                    if (dealt > 0f && s.Knockback > 0f && o.Alive)
+                    {
+                        float kx = z.Shape == ZoneShape.Line ? z.DirX : o.X - z.X, ky = z.Shape == ZoneShape.Line ? z.DirY : o.Y - z.Y;
+                        Push(o, kx, ky, s.Knockback);
+                    }
+                }
+                else if (d <= _h.DodgeNear && index == 0 && !o.Body.Invulnerable) Dodged(o, f);
+            }
+            if (s.Heal > 0f && index == 0) Heal(f, s.Heal * f.Body.MaxHp);
+            if (s.LifeSteal > 0f && dealt > 0f) Heal(f, dealt * s.LifeSteal);
+        }
+
+        private void UpdateShots(float dt)
+        {
+            foreach (DuelShot p in _shots)
+            {
+                if (!p.Alive) continue;
+                float step = (float)Math.Sqrt(p.VX * p.VX + p.VY * p.VY) * dt;
+                p.X += p.VX * dt;
+                p.Y += p.VY * dt;
+                p.RangeLeft -= step;
+                DuelFighter f = _f[p.Owner], o = _f[1 - p.Owner];
+                bool reached = p.Explodes && (p.TargetX - p.X) * p.VX + (p.TargetY - p.Y) * p.VY <= 0f;
+                if (o.Alive && !p.Hit)
+                {
+                    float d = HuntMath.Dist(o.X, o.Y, p.X, p.Y);
+                    if (d <= p.Radius + _h.HunterSize * 0.8f)
+                    {
+                        Hunter t = o.Body;
+                        if (t.Buff != null && t.BuffLeft > 0f && t.Buff.BlockShots)   // lá chắn sáng chặn đạn
+                        {
+                            Emit(HuntEventKind.Shielded, o.Side, f.Side, 0f, false, p.X, p.Y, -1);
+                            Gone(p);
+                            continue;
+                        }
+                        if (!t.Invulnerable)
+                        {
+                            if (p.Explodes) reached = true;
+                            else
+                            {
+                                p.Hit = true;
+                                Strike(f, o, p.Skill, p.Power, p.Skill.CritBonus, true, 1f, DuelHit.Shot);
+                                Gone(p);
+                                continue;
+                            }
+                        }
+                    }
+                    else if (!p.NearMiss && d <= _h.DodgeNear && (o.X - p.X) * p.VX + (o.Y - p.Y) * p.VY < 0f && !o.Body.Invulnerable)
+                    {
+                        p.NearMiss = true;
+                        Dodged(o, f);
+                    }
+                }
+                if (reached)
+                {
+                    Resolve(f, p.Skill, HuntZone.Circle(p.X, p.Y, p.Skill.Radius), 1);   // nổ: index 1 => không tính né 2 lần
+                    Gone(p);
+                    continue;
+                }
+                if (p.RangeLeft <= 0f || Arena.Beyond(p.X, p.Y, 1.5f)) Gone(p);
+            }
+        }
+
+        private void Gone(DuelShot p)
+        {
+            p.Alive = false;
+            Emit(HuntEventKind.ShotGone, p.Owner, -1, 0f, false, p.X, p.Y, p.Id);
+        }
+
+        // ------------------------------------------------------------------ trúng đòn
+
+        private enum DuelHit { Melee, Pounce, Zone, Shot }
+
+        /// <summary>
+        /// `f` đánh trúng `o`: khắc hệ, chí mạng, phản đòn, chuỗi đòn bên đánh; thế thủ / giáp / khiên nước / lá chắn sáng (dội đòn cận chiến)
+        /// bên chịu; rồi đốt / chậm / choáng. Trả máu `o` đã mất (0 = không trúng: đối thủ đang lướt / vồ / ẩn mình / miễn thương).
+        /// </summary>
+        private float Strike(DuelFighter f, DuelFighter o, HuntSkillDef s, float power, float critBonus, bool canCrit, float share, DuelHit kind, bool open = false)
+        {
+            Hunter a = f.Body, t = o.Body;
+            if (!o.Alive || t.Invulnerable || IsOver) return 0f;
+            HuntHitTag tag = HuntHitTag.None;
+            bool counter = a.CounterLeft > 0f;
+            if (counter)
+            {
+                a.CounterLeft = 0f;
+                f.Counters++;
+                tag |= HuntHitTag.Counter;
+            }
+            int match = DuelElements.Match(s.Element, o.Kit.Element);
+            if (match > 0) tag |= HuntHitTag.Weak;
+            else if (match < 0) tag |= HuntHitTag.Resist;
+            if (open) tag |= HuntHitTag.Open;
+            bool crit = counter || (canCrit && (a.NextCrit || _rng.NextDouble() * 100.0 < a.Crit + critBonus));
+            if (crit) a.NextCrit = false;
+            float def = t.Def * (1f - HuntMath.Clamp(s.ArmorPierce, 0f, 1f));
+            float mul = (crit ? _h.CritMultiplier : 1f) * DuelElements.Factor(s.Element, o.Kit.Element, _cfg) * (counter ? _h.CounterBonus : 1f) *
+                        (1f + Math.Min(_h.ComboMax, a.Combo * _h.ComboStep));
+            float dmg = HuntMath.Damage(power, a.Atk, def) * mul * HuntMath.Vary(_rng.NextDouble());
+
+            // bên chịu: thế thủ / giáp giảm đòn, khiên nước đỡ trước
+            float taken = (t.Buff != null && t.BuffLeft > 0f ? t.Buff.DamageTaken : 1f) * t.ArmorFactor;
+            float blocked = dmg * (1f - taken);
+            dmg *= taken;
+            if (t.Shield > 0f)
+            {
+                float soak = Math.Min(t.Shield, dmg);
+                t.Shield -= soak;
+                dmg -= soak;
+                blocked += soak;
+            }
+            if (blocked > 0.01f) Emit(HuntEventKind.Shielded, o.Side, f.Side, blocked, false, t.X, t.Y, 0);
+            bool melee = kind == DuelHit.Melee || kind == DuelHit.Pounce;
+            if (melee && t.Buff != null && t.BuffLeft > 0f && t.Buff.Reflect > 0f)   // lá chắn sáng dội lại đòn cận chiến
+            {
+                float back = (dmg + blocked) * t.Buff.Reflect;
+                a.Hp -= back;
+                o.Dealt += back;
+                Emit(HuntEventKind.Hit, o.Side, f.Side, back, false, a.X, a.Y, (int)HuntLook.Ray);
+                if (a.Hp <= 0f) Die(f);
+            }
+
+            AddRage(f, _h.RageOnHit * share);
+            AddCombo(f);
+            f.Hits++;
+            Emit(HuntEventKind.Hit, f.Side, o.Side, dmg, crit, t.X, t.Y, (int)s.Look, tag);
+            if (dmg <= 0.01f) return 0f;
+            f.Dealt += dmg;
+            o.Hurts++;
+            t.CounterLeft = 0f;
+            if (t.Combo > 0)
+            {
+                int was = t.Combo;
+                t.Combo = 0;
+                t.ComboLeft = 0f;
+                if (was >= 5) Emit(HuntEventKind.Combo, o.Side, -1, was, false, t.X, t.Y, 0);
+            }
+            t.Hp -= dmg;
+            AddRage(o, _cfg.RageOnHurt * Math.Max(0.4f, share));
+            bool heavy = power >= _cfg.HeavyPower || kind == DuelHit.Pounce || counter;
+            t.HurtLeft = Math.Max(t.HurtLeft, heavy ? _cfg.HeavyHurtTime : _cfg.HurtTime);
+            if (heavy)   // đòn nặng: mất nhát cào đang vung + miễn thương ngắn; đòn nhẹ chỉ khựng chút (2 bé cào nhau thì cả 2 cùng trúng)
+            {
+                t.InvulnLeft = _cfg.InvulnAfterHeavy;
+                t.BiteT = -1f;
+                t.LungeLeft = 0f;
+            }
+            Emit(HuntEventKind.PetHurt, o.Side, f.Side, dmg, crit, t.X, t.Y, heavy ? 1 : 0);
+            if (heavy && t.Action != HunterAction.Cast && t.Action != HunterAction.Dash && t.Action != HunterAction.Pounce) SetAction(t, HunterAction.Hurt);
+            if (t.Hp <= 0f)
+            {
+                Die(o);
+                return dmg;
+            }
+            if (s.BurnSeconds > 0f) ApplyDot(o, DotKind.Fire, HuntMath.Damage(s.BurnPower, a.Atk, t.Def), s.BurnSeconds);
+            if (s.SlowSeconds > 0f) o.SlowLeft = Math.Max(o.SlowLeft, s.SlowSeconds);
+            if (s.StunSeconds > 0f) Stun(o, s.StunSeconds);
+            return dmg;
+        }
+
+        private void ApplyDot(DuelFighter o, DotKind kind, float dps, float seconds)
+        {
+            if (!o.Alive || seconds <= 0f) return;
+            if (kind == DotKind.Frost)
+            {
+                o.SlowLeft = Math.Max(o.SlowLeft, seconds);
+                return;
+            }
+            if (o.DotLeft <= 0f) o.DotT = _cfg.DotEvery;
+            o.DotLeft = Math.Max(o.DotLeft, seconds);
+            o.DotDps = Math.Max(o.DotDps, dps);
+            o.Dot = kind;
+        }
+
+        private void Stun(DuelFighter o, float seconds)
+        {
+            if (!o.Alive || seconds <= 0f) return;
+            bool fresh = o.StunLeft <= 0f;
+            o.StunLeft = Math.Max(o.StunLeft, Math.Min(_cfg.MaxStun, seconds));
+            if (fresh) Emit(HuntEventKind.Stunned, o.Side, -1, o.StunLeft, false, o.X, o.Y, 0);
+        }
+
+        private void Push(DuelFighter o, float dx, float dy, float distance)
+        {
+            float d = (float)Math.Sqrt(dx * dx + dy * dy);
+            if (d < 1e-4f || o.Body.Action == HunterAction.Pounce || o.Body.Action == HunterAction.Dash) return;
+            o.Body.X += dx / d * distance;
+            o.Body.Y += dy / d * distance;
+            Arena.Clamp(ref o.Body.X, ref o.Body.Y, _h.HunterSize);
+        }
+
+        private void Dodged(DuelFighter o, DuelFighter from)
+        {
+            o.Dodges++;
+            AddRage(o, _h.RageOnDodge);
+            Emit(HuntEventKind.Dodged, o.Side, from.Side, 0f, false, o.X, o.Y, -1);
+            bool fresh = o.Body.CounterLeft <= 0f;
+            o.Body.CounterLeft = _h.CounterWindow;
+            if (fresh) Emit(HuntEventKind.CounterReady, o.Side, from.Side, 0f, false, o.X, o.Y, -1);
+        }
+
+        private void AddRage(DuelFighter f, float amount)
+        {
+            if (f.UltimateDef == null || !f.Alive) return;   // chưa mở Tuyệt chiêu: Nộ chưa dùng tới
+            bool was = RageFull(f.Side);
+            f.Body.Rage = Math.Min(_h.RageMax, f.Body.Rage + amount);
+            if (!was && RageFull(f.Side)) Emit(HuntEventKind.RageFull, f.Side, -1, 0f, false, f.X, f.Y, 0);
+        }
+
+        private void AddCombo(DuelFighter f)
+        {
+            Hunter h = f.Body;
+            h.Combo = h.ComboLeft > 0f ? h.Combo + 1 : 1;
+            h.ComboLeft = _h.ComboWindow;
+            if (h.Combo > h.MaxCombo) h.MaxCombo = h.Combo;
+            if (_h.ComboMilestone > 0 && h.Combo % _h.ComboMilestone == 0)
+            {
+                AddRage(f, _h.RageOnComboMilestone);
+                Emit(HuntEventKind.Combo, f.Side, -1, h.Combo, false, h.X, h.Y, h.Combo);
+            }
+        }
+
+        private void Heal(DuelFighter f, float amount)
+        {
+            Hunter h = f.Body;
+            if (amount <= 0f || !f.Alive) return;
+            float before = h.Hp;
+            h.Hp = Math.Min(h.MaxHp, h.Hp + amount);
+            if (h.Hp > before) Emit(HuntEventKind.Healed, f.Side, -1, h.Hp - before, false, h.X, h.Y, 0);
+        }
+
+        private void Die(DuelFighter f)
+        {
+            if (f.Body.Action == HunterAction.Dead) return;
+            f.Body.Hp = 0f;
+            f.Body.BiteT = -1f;
+            f.Body.LungeLeft = 0f;
+            SetAction(f.Body, HunterAction.Dead);
+            Emit(HuntEventKind.Kill, 1 - f.Side, f.Side, 0f, false, f.X, f.Y, 0);
+        }
+
+        /// <summary>2 bé không đứng chồng lên nhau (trừ lúc đang lướt / vồ trên không).</summary>
+        private void Separate()
+        {
+            Hunter a = _f[0].Body, b = _f[1].Body;
+            if (!_f[0].Alive || !_f[1].Alive || Airborne(a) || Airborne(b)) return;
+            float dx = b.X - a.X, dy = b.Y - a.Y, d = (float)Math.Sqrt(dx * dx + dy * dy), min = _h.HunterSize * 2f;
+            if (d >= min) return;
+            if (d < 1e-4f)
+            {
+                dx = 1f;
+                dy = 1f;
+                d = 1.41421356f;
+            }
+            float push = (min - d) * 0.5f;
+            a.X -= dx / d * push;
+            a.Y -= dy / d * push;
+            b.X += dx / d * push;
+            b.Y += dy / d * push;
+            Arena.Clamp(ref a.X, ref a.Y, _h.HunterSize);
+            Arena.Clamp(ref b.X, ref b.Y, _h.HunterSize);
+        }
+
+        private static bool Airborne(Hunter h) => h.Action == HunterAction.Dash || (h.Action == HunterAction.Pounce && !h.PounceLanded);
+
+        // ------------------------------------------------------------------ tiện ích
+
+        private DuelFighter Create(int side, HunterStats s, BattleKit kit)
+        {
+            float hp = Math.Max(1f, s.Hp * _cfg.HpScale);
+            var f = new DuelFighter
+            {
+                Side = side,
+                Kit = kit,
+                Body = new Hunter
+                {
+                    Hp = hp, MaxHp = hp, Atk = Math.Max(1f, s.Atk), Def = Math.Max(0f, s.Def), Spd = Math.Max(1f, s.Spd), Crit = Math.Max(0f, s.Crit),
+                },
+                SkillDef = HuntSkills.Special(kit),
+                DefenseDef = HuntSkills.Defense(kit),
+                UltimateDef = HuntSkills.Ultimate(kit),
+                Melee = HuntSpecies.Melee(kit),
+                PounceDef = HuntSpecies.Pounce(kit),
+            };
+            if (f.SkillDef != null) f.SkillDef.Element = kit.Element;
+            if (f.UltimateDef != null) f.UltimateDef.Element = kit.Element;
+            Tune(f);
+            return f;
+        }
+
+        /// <summary>Áp hệ số cân bằng 1vs1 lên bản sao bộ chiêu của bé này (HuntSkills / HuntSpecies trả đối tượng mới mỗi lần: PvE không đổi).</summary>
+        private void Tune(DuelFighter f)
+        {
+            BattleElement e = f.Kit.Element;
+            f.Melee.PowerMul *= DuelConfig.At(_cfg.MeleeMul, e);
+            f.Melee.ArmorPierce *= _cfg.ArmorPierceMul;
+            if (f.SkillDef != null)
+            {
+                f.SkillDef.Power *= DuelConfig.At(f.Kit.SpecialLevel >= 2 ? _cfg.BigSkillMul : _cfg.SkillMul, e);
+                f.SkillDef.ArmorPierce *= _cfg.ArmorPierceMul;
+            }
+            foreach (HuntSkillDef d in new[] { f.SkillDef, f.UltimateDef })
+            {
+                if (d == null) continue;
+                d.Heal *= _cfg.SkillHealMul;
+                d.SlowSeconds *= _cfg.SkillSlowMul;
+            }
+            if (f.UltimateDef != null)
+            {
+                f.UltimateDef.Power *= DuelConfig.At(_cfg.UltimateMul, e);
+                f.UltimateDef.ArmorPierce *= _cfg.ArmorPierceMul;
+            }
+            HuntDefenseDef g = f.DefenseDef;
+            if (g == null) return;
+            g.ShieldFrac *= DuelConfig.At(_cfg.ShieldMul, e);
+            g.HealFrac *= DuelConfig.At(_cfg.ShieldMul, e);
+            g.Cooldown *= DuelConfig.At(f.Kit.Stage >= (int)EvolutionStage.Adult ? _cfg.AdultGuardCooldownMul : _cfg.GuardCooldownMul, e);
+            g.DamageTaken = 1f - (1f - g.DamageTaken) * DuelConfig.At(_cfg.GuardCut, e);
+        }
+
+        private void Place(DuelFighter f, float x, float y)
+        {
+            f.Body.X = x;
+            f.Body.Y = y;
+            DuelFighter o = f.Side == 0 ? null : _f[0];
+            float fx = o != null ? o.X - x : -x, fy = o != null ? o.Y - y : -y;
+            HuntMath.Face(f.Body, fx, fy);
+            if (o != null) HuntMath.Face(o.Body, x - o.X, y - o.Y);
+        }
+
+        private bool Free(DuelFighter f)
+        {
+            Hunter h = f.Body;
+            return f.Alive && !f.Stunned && h.Action != HunterAction.Dash && !(h.Action == HunterAction.Pounce && !h.PounceLanded) && !IsOver;
+        }
+
+        private float Edge(DuelFighter a, DuelFighter b) => HuntMath.Dist(a.X, a.Y, b.X, b.Y) - _h.HunterSize * 2f;
+
+        private static void SetAction(Hunter h, HunterAction a)
+        {
+            if (h.Action == a) return;
+            h.Action = a;
+            h.ActionT = 0f;
+        }
+
+        private static int Side(int side) => side == 1 ? 1 : 0;
+
+        private static float Cd01(float left, float total) => total > 0f ? Math.Max(0f, left) / total : 0f;
+
+        private void Emit(HuntEventKind kind, int side, int target, float amount, bool crit, float x, float y, int value, HuntHitTag tag = HuntHitTag.None) =>
+            (_stepping ? _events : _carry).Add(new DuelEvent
+            {
+                Kind = kind, Side = side, Target = target, Amount = amount, Crit = crit, X = x, Y = y, Value = value, Tag = tag,
+            });
+    }
+}

@@ -69,6 +69,7 @@ Game nuôi thú ảo 3D (cảm hứng Tamagotchi): 1 người = 1 thú, chết v
 | 19 | 12 loài × 6 biến thể, DNA v2, bản vẽ kỹ thuật model, đánh / thủ / di chuyển / ăn / tập tính theo loài, giáp bám người, 5 bộ test (GDD G45, `Docs/SPECIES_SPEC.md`) | ✅ Như trên |
 | 20 | Loài × Hệ: 60 dạng (hệ do tiến hóa), 25 bộ chiêu riêng, model da bọc xương + chuyển động riêng cho Mèo / Hổ / Chim / Rắn / Rồng, tập tính vườn + bé tự khoe kỹ năng (GDD G46) | ✅ Chờ bạn thử trên điện thoại; 7 loài còn lại làm đẹp sau |
 | 21 | Vườn 3D thật: địa hình cao thấp (sân sau cao 0,7 m, đồi, núi xa), hồ sâu 1,3 m + suối + thác, cảnh vật dựng bằng code + 6 shader cảnh / nước / trời, 26 ô model ngoài cho tool AI (FBX khuôn, lệnh Blender đưa model về chuẩn, game tự soát cỡ / tam giác), tắm thật ở hồ theo loài + lông ướt (GDD G47, `Docs/GARDEN_SPEC.md`) | ✅ Chờ bạn thử trong Unity / điện thoại; model đẹp do bạn gen theo `Docs/GARDEN_SPEC.md` |
+| 1vs1 | Đấu 1vs1 thay PvP cũ: 1 mode, đối thủ người thật hoặc bot, luật đòn PvE, cử chỉ chạm / vuốt / vẽ vòng, camera nghiêng 45°, máy chủ lockstep `DuelMatch` (GDD G52) | ✅ Logic + test; chờ bạn thử trong Unity (bật `Features.Pvp`) |
 
 ## Kiến trúc thư mục
 
