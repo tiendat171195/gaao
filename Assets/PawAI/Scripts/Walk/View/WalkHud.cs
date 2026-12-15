@@ -14,15 +14,17 @@ namespace PawAI.Walk.View
     public sealed class WalkHud : MonoBehaviour
     {
         private Canvas _canvas;
-        private RectTransform _safe, _forkRoot;
+        private RectTransform _safe, _forkRoot, _chrome, _snap;
         private Text _title, _hint, _fadeText;
-        private CanvasGroup _hintGroup, _forkGroup;
-        private Image _fade;
-        private Button _home;
+        private CanvasGroup _hintGroup, _forkGroup, _chromeGroup, _restGroup, _replyGroup, _snapGroup;
+        private Image _fade, _flash;
+        private RawImage _snapPhoto;
+        private Button _home, _photo, _rest, _reply;
         private readonly Button[] _fork = new Button[2];
         private readonly Action<int>[] _forkPick = new Action<int>[2];
         private float _hintT, _hintA, _forkA, _fadeA, _fadeTarget, _fadeSpeed = 2f;
-        private bool _forkOn;
+        private float _chromeA = 1f, _restA, _replyA, _flashA, _snapT;
+        private bool _forkOn, _calm, _restOn, _replyOn;
 
         /// <summary>Màn mờ đang phủ kín (đang chuyển cảnh).</summary>
         public bool Covered => _fadeA > 0.98f;
@@ -30,29 +32,55 @@ namespace PawAI.Walk.View
         /// <summary>Màn mờ đã tan hết.</summary>
         public bool Clear => _fadeA < 0.02f;
 
-        public static WalkHud Create(Transform parent, string title, Action onHome)
+        public static WalkHud Create(Transform parent, string title, Action onHome, Action onPhoto = null, Action onRest = null, Action onReply = null)
         {
             var go = new GameObject("WalkUI");
             go.transform.SetParent(parent, false);
             var hud = go.AddComponent<WalkHud>();
-            hud.Build(title, onHome);
+            hud.Build(title, onHome, onPhoto, onRest, onReply);
             return hud;
         }
 
-        private void Build(string title, Action onHome)
+        private void Build(string title, Action onHome, Action onPhoto, Action onRest, Action onReply)
         {
             _safe = Ui.Canvas("WalkCanvas", 40, out _canvas, transform);
 
+            // các nút + tên tuyến nằm chung 1 lớp: ngồi nghỉ thì cả lớp mờ đi, chỉ còn cảnh, bé và nhạc
+            _chrome = Ui.Node(_safe, "Chrome");
+            Ui.Stretch(_chrome);
+            _chromeGroup = _chrome.gameObject.AddComponent<CanvasGroup>();
+
             // trên cùng: tên tuyến (viên kính nhỏ, không che trời)
-            Image pill = BattleUi.Pill(_safe, new Vector2(0.5f, 1f), new Vector2(-90f, -70f), new Vector2(640f, 84f), "Title");
+            Image pill = BattleUi.Pill(_chrome, new Vector2(0.5f, 1f), new Vector2(-90f, -70f), new Vector2(640f, 84f), "Title");
             Image leaf = Ui.Icon(pill.rectTransform, UiIcon.Leaf, Prim.Hex("#9BE07A"), 40f);
             Ui.Place(leaf.rectTransform, new Vector2(0f, 0.5f), new Vector2(46f, 0f), new Vector2(40f, 40f));
             _title = Ui.Fit(BattleUi.Outlined(pill.rectTransform, title, 32, Color.white, TextAnchor.MiddleLeft, 2f), 18);
             Ui.Stretch(_title.rectTransform, 84f, 4f, 24f, 4f);
 
-            _home = Ui.Button(_safe, "Về nhà", UiStyle.Light, new Vector2(220f, 84f), UiIcon.Home, 28);
+            _home = Ui.Button(_chrome, "Về nhà", UiStyle.Light, new Vector2(220f, 84f), UiIcon.Home, 28);
             Ui.Place((RectTransform)_home.transform, new Vector2(1f, 1f), new Vector2(-130f, -70f), new Vector2(220f, 84f));
             _home.onClick.AddListener(() => onHome?.Invoke());
+
+            // chụp ảnh: nút tròn góc phải dưới (ngón cái với tới), ảnh lên bưu thiếp khi về nhà
+            _photo = Ui.IconButton(_chrome, UiIcon.Camera, UiStyle.Light, 140f, "Photo");
+            Ui.Place((RectTransform)_photo.transform, new Vector2(1f, 0f), new Vector2(-120f, 660f), new Vector2(140f, 146f));
+            _photo.onClick.AddListener(() => onPhoto?.Invoke());
+
+            // ngồi nghỉ: chỉ hiện khi gần ghế / chỗ ngắm cảnh
+            _rest = Ui.Button(_chrome, "Ngồi nghỉ", UiStyle.Sun, new Vector2(430f, 124f), UiIcon.Pause, 34, -1f, "Rest");
+            Ui.Place((RectTransform)_rest.transform, new Vector2(0.5f, 0f), new Vector2(0f, 660f), new Vector2(430f, 124f));
+            _restGroup = _rest.gameObject.AddComponent<CanvasGroup>();
+            _restGroup.alpha = 0f;
+            _rest.onClick.AddListener(() => onRest?.Invoke());
+            _rest.gameObject.SetActive(false);
+
+            // trả lời bé (lúc ngồi nghỉ bé hỏi thăm bạn): nằm ngoài lớp nút nên vẫn hiện khi mọi thứ mờ đi
+            _reply = Ui.Button(_safe, "Trả lời bé", UiStyle.Coral, new Vector2(400f, 116f), UiIcon.Chat, 32, -1f, "Reply");
+            Ui.Place((RectTransform)_reply.transform, new Vector2(0.5f, 0f), new Vector2(0f, 470f), new Vector2(400f, 116f));
+            _replyGroup = _reply.gameObject.AddComponent<CanvasGroup>();
+            _replyGroup.alpha = 0f;
+            _reply.onClick.AddListener(() => onReply?.Invoke());
+            _reply.gameObject.SetActive(false);
 
             // gợi ý: viên thuốc mờ phía dưới, tự tan
             Image hintBox = BattleUi.Pill(_safe, new Vector2(0.5f, 0f), new Vector2(0f, 250f), new Vector2(980f, 120f), "Hint");
@@ -77,6 +105,26 @@ namespace PawAI.Walk.View
                 _fork[i] = b;
             }
             _forkRoot.gameObject.SetActive(false);
+
+            // chụp ảnh: chớp trắng nhẹ + ảnh nhỏ như tấm polaroid bay về góc nút chụp
+            _flash = Ui.Img(_canvas.transform, null, Color.white, "Flash");
+            Ui.Stretch(_flash.rectTransform);
+            _flash.raycastTarget = false;
+            _flash.gameObject.SetActive(false);
+            _snap = Ui.Node(_safe, "Snap");
+            Ui.Place(_snap, new Vector2(1f, 0f), new Vector2(-260f, 880f), new Vector2(420f, 340f));
+            Ui.ShadowFor(_snap, 16f, 0.25f, 8f);
+            Image white = Ui.Rounded(_snap, Color.white, 16f, "Paper");
+            Ui.Stretch(white.rectTransform);
+            white.raycastTarget = false;
+            var photoGo = new GameObject("Photo", typeof(RectTransform));
+            photoGo.transform.SetParent(_snap, false);
+            Ui.Stretch((RectTransform)photoGo.transform, 14f, 14f, 14f, 30f);
+            _snapPhoto = photoGo.AddComponent<RawImage>();
+            _snapPhoto.raycastTarget = false;
+            _snapGroup = _snap.gameObject.AddComponent<CanvasGroup>();
+            _snapGroup.blocksRaycasts = false;
+            _snap.gameObject.SetActive(false);
 
             // màn mờ chuyển cảnh (kem ấm, không đen) + 1 dòng chờ
             _fade = Ui.Img(_canvas.transform, null, UiTheme.Paper, "Fade");
@@ -113,7 +161,47 @@ namespace PawAI.Walk.View
             _forkGroup.blocksRaycasts = on;
         }
 
-        public void HomeEnabled(bool on) => _home.interactable = on;
+        public void HomeEnabled(bool on)
+        {
+            _home.interactable = on;
+            _photo.interactable = on;
+        }
+
+        /// <summary>Ngồi nghỉ: tên tuyến + mọi nút mờ đi (chỉ còn cảnh, bé, nhạc). Tắt thì hiện lại.</summary>
+        public void Calm(bool on) => _calm = on;
+
+        /// <summary>Hiện / ẩn nút Ngồi nghỉ (khi bé đi ngang ghế, chỗ ngắm cảnh).</summary>
+        public void RestButton(bool on)
+        {
+            if (on == _restOn) return;
+            _restOn = on;
+            if (on) _rest.gameObject.SetActive(true);
+        }
+
+        /// <summary>Hiện / ẩn nút Trả lời bé (bé vừa hỏi thăm bạn lúc ngồi nghỉ).</summary>
+        public void ReplyButton(bool on)
+        {
+            if (on == _replyOn) return;
+            _replyOn = on;
+            if (on) _reply.gameObject.SetActive(true);
+        }
+
+        /// <summary>Chớp trắng nhẹ lúc bấm chụp.</summary>
+        public void Flash()
+        {
+            _flashA = 0.85f;
+            _flash.gameObject.SetActive(true);
+        }
+
+        /// <summary>Ảnh vừa chụp hiện như tấm polaroid nhỏ rồi mờ đi. HUD giữ texture và tự huỷ khi có ảnh mới / khi tắt.</summary>
+        public void ShowSnap(Texture2D photo)
+        {
+            if (photo == null) return;
+            if (_snapPhoto.texture != null) Destroy(_snapPhoto.texture);
+            _snapPhoto.texture = photo;
+            _snapT = 2.4f;
+            _snap.gameObject.SetActive(true);
+        }
 
         /// <summary>Màn mờ: tới `alpha` trong `seconds` (0 = ngay), chữ chờ ở giữa (null = không chữ).</summary>
         public void SetFade(float alpha, float seconds, string text)
@@ -138,6 +226,41 @@ namespace PawAI.Walk.View
             if (!_forkOn && _forkA <= 0f && _forkRoot.gameObject.activeSelf) _forkRoot.gameObject.SetActive(false);
             _fadeA = Mathf.MoveTowards(_fadeA, _fadeTarget, dt * _fadeSpeed);
             Apply();
+
+            _chromeA = Mathf.MoveTowards(_chromeA, _calm ? 0f : 1f, dt * (_calm ? 0.8f : 2.5f));
+            _chromeGroup.alpha = _chromeA;
+            _chromeGroup.interactable = _chromeGroup.blocksRaycasts = _chromeA > 0.6f;
+            _restA = Mathf.MoveTowards(_restA, _restOn ? 1f : 0f, dt * 3f);
+            _restGroup.alpha = _restA;
+            _restGroup.interactable = _restGroup.blocksRaycasts = _restOn;
+            if (!_restOn && _restA <= 0f && _rest.gameObject.activeSelf) _rest.gameObject.SetActive(false);
+            _replyA = Mathf.MoveTowards(_replyA, _replyOn ? 1f : 0f, dt * 2.5f);
+            _replyGroup.alpha = _replyA;
+            _replyGroup.interactable = _replyGroup.blocksRaycasts = _replyOn;
+            if (!_replyOn && _replyA <= 0f && _reply.gameObject.activeSelf) _reply.gameObject.SetActive(false);
+            if (_flashA > 0f)
+            {
+                _flashA = Mathf.MoveTowards(_flashA, 0f, dt * 2.6f);
+                Color fc = _flash.color;
+                fc.a = _flashA;
+                _flash.color = fc;
+                if (_flashA <= 0f) _flash.gameObject.SetActive(false);
+            }
+            if (_snapT > 0f)
+            {
+                _snapT -= dt;
+                float k = Mathf.Clamp01(_snapT / 2.4f);
+                float pop = Mathf.Clamp01((2.4f - _snapT) / 0.25f);
+                _snapGroup.alpha = Mathf.Min(pop, Mathf.Clamp01(_snapT / 0.5f));
+                _snap.localScale = Vector3.one * Mathf.Lerp(0.6f, 1f, Mathf.SmoothStep(0f, 1f, pop)) * Mathf.Lerp(0.85f, 1f, k);
+                _snap.localRotation = Quaternion.Euler(0f, 0f, 4f);
+                if (_snapT <= 0f) _snap.gameObject.SetActive(false);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_snapPhoto != null && _snapPhoto.texture != null) Destroy(_snapPhoto.texture);
         }
 
         private void Apply()

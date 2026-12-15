@@ -27,6 +27,9 @@ namespace PawAI.Core.Audio
 
         // ---- tiếng mèo thật (Phase 27 mốc 4): chưa có câu LLM thì bé chỉ kêu ----
         CatMeow, CatTrill, CatChirp, CatMeowAsk, CatMewSad, CatYawn, CatMrr, CatMew, CatGrumble,
+
+        // ---- đi dạo (mốc 6): chụp ảnh ----
+        Shutter,
     }
 
     /// <summary>Tiếng lặp: gió + lá (nền vườn), nước hồ, tắm, thở khi ngủ, gừ gừ khi được vuốt ve, dế kêu ban đêm (Phase 10.1).</summary>
@@ -113,6 +116,7 @@ namespace PawAI.Core.Audio
                 case SoundId.CatMrr: return CatMrr();
                 case SoundId.CatMew: return CatMew();
                 case SoundId.CatGrumble: return CatGrumble();
+                case SoundId.Shutter: return Shutter();
                 default: return Gong();
             }
         }
@@ -739,6 +743,21 @@ namespace PawAI.Core.Audio
             var n = new Noise(211u);
             for (int i = 0; i < b.Length; i++) b[i] = s.Next() * Exp(T(i), 90f) + n.Next() * Exp(T(i), 300f) * 0.2f;
             return Normalize(b, 0.5f);
+        }
+
+        /// <summary>Tiếng máy ảnh "tách-tách" nhẹ (chụp ảnh lúc đi dạo): 2 tiếng lách cách ngắn + chút tiếng lò xo.</summary>
+        private static float[] Shutter()
+        {
+            float[] b = Buf(0.16f);
+            var n = new Noise(229u);
+            var hp = new OnePole(2200f);
+            for (int i = 0; i < b.Length; i++)
+            {
+                float t = T(i), x = n.Next();
+                float click = (x - hp.Run(x)) * (Exp(t, 260f) + (t > 0.075f ? Exp(t - 0.075f, 220f) * 0.8f : 0f));
+                b[i] = click + n.Next() * 0.12f * Attack(t, 0.01f) * Exp(t, 40f);
+            }
+            return Normalize(b, 0.55f);
         }
 
         /// <summary>"Ting-ting" khi nhận Coin (như bản cũ của UiSounds).</summary>

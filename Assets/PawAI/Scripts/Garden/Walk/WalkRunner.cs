@@ -357,6 +357,15 @@ namespace PawAI.Garden
             if (Phase == WalkPhase.Resting || Phase == WalkPhase.Linger) EndLinger();
         }
 
+        /// <summary>Đang ngồi nghỉ mà bạn còn bận (vd đang trò chuyện với bé): ngồi thêm, chưa tự đứng dậy.</summary>
+        public void Stay()
+        {
+            if (Phase == WalkPhase.Resting) _timer = Math.Min(_timer, Math.Max(0f, _lingerFor - 10f));
+        }
+
+        /// <summary>Đang tới ghế để ngồi nghỉ / đang ngồi nghỉ.</summary>
+        public bool RestingOrGoing => Phase == WalkPhase.Resting || (Phase == WalkPhase.Approach && LingerKind == WalkLinger.Rest);
+
         /// <summary>Giữ tay xoa bé: bé đứng yên (mọi thứ chờ), thả tay thì đi tiếp.</summary>
         public void Hold(bool on)
         {

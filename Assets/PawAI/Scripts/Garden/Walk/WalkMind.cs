@@ -1,4 +1,5 @@
 using System;
+using System.Text;
 using System.Collections.Generic;
 using System.Numerics;
 using PawAI.Core;
@@ -302,7 +303,7 @@ namespace PawAI.Garden
             }
         }
 
-        private static string TimeName(WalkTime t)
+        public static string TimeName(WalkTime t)
         {
             switch (t)
             {
@@ -339,6 +340,77 @@ namespace PawAI.Garden
             }
             return where;
         }
+
+        // ------------------------------------------------------------------ bưu thiếp (mốc 6)
+
+        /// <summary>
+        /// Ảnh nào đáng lên bưu thiếp: khoảnh khắc hiếm 5, khoảnh khắc lớn lần đầu 4, lớn 3, lần đầu gặp 2, chỗ bé thích nhất 2, khoảnh khắc
+        /// thường 1. Bạn tự bấm Chụp ảnh thì <see cref="ManualPhoto"/> (luôn hơn ảnh tự chụp).
+        /// </summary>
+        public static int PhotoScore(int moment, bool fresh, bool favourite = false)
+        {
+            if (moment < 0 || moment >= WalkCatalog.MomentCount) return favourite ? 2 : 0;
+            WalkMomentDef d = WalkCatalog.Moment(moment);
+            int s = d.Rare ? 5 : d.Big ? (fresh ? 4 : 3) : fresh ? 2 : 1;
+            return favourite ? Math.Max(s, 2) : s;
+        }
+
+        /// <summary>Điểm ảnh bạn tự chụp: hơn mọi ảnh tự chụp.</summary>
+        public const int ManualPhoto = 10;
+
+        /// <summary>Câu bé viết lên bưu thiếp tối đa bấy nhiêu ký tự (LLM viết dưới 18 chữ).</summary>
+        public const int CaptionChars = 110;
+
+        /// <summary>
+        /// Chuyện đưa LLM viết câu trên bưu thiếp: đi đâu, lúc nào, trời ra sao, gặp gì (khoảnh khắc đẹp nhất trước), bạn thú, kỷ vật,
+        /// đã ngồi nghỉ chưa. Chỉ có chuyện trong game.
+        /// </summary>
+        public static string PostcardFacts(WalkPostcard card, IList<int> moments, IList<int> critters, bool rested = false)
+        {
+            if (card == null) return null;
+            var sb = new System.Text.StringBuilder();
+            sb.Append("Bé viết lên bưu thiếp gửi bạn điều bé thích nhất của chuyến đi dạo vừa xong ở ").Append(WalkCatalog.RouteName(card.Route))
+              .Append(", ").Append(TimeName(WalkCatalog.TimeOf(card.Hour + 0.5f)));
+            if (card.Rain) sb.Append(", trời mưa lất phất");
+            sb.Append(". ");
+            var seen = new List<string>();
+            if (card.Moment >= 0) seen.Add(WalkCatalog.MomentName(card.Moment));
+            if (moments != null)
+                foreach (int m in moments)
+                {
+                    string n = WalkCatalog.MomentName(m);
+                    if (m >= 0 && m < WalkCatalog.MomentCount && !seen.Contains(n) && seen.Count < 3) seen.Add(n);
+                }
+            if (seen.Count > 0) sb.Append("Trên đường bé được ").Append(string.Join(", ", seen)).Append(". ");
+            if (critters != null && critters.Count > 0)
+            {
+                var names = new List<string>();
+                foreach (int c in critters)
+                    if (names.Count < 2 && c >= 0 && c < WalkCatalog.CritterCount) names.Add(WalkCatalog.CritterName(c));
+                if (names.Count > 0) sb.Append("Gặp bạn ").Append(string.Join(", bạn ", names)).Append(". ");
+            }
+            if (rested) sb.Append("Hai bạn ngồi nghỉ ngắm cảnh cùng nhau. ");
+            string keep = WalkCatalog.KeepsakeName(card.Keepsake);
+            if (keep != null) sb.Append("Bé ngậm về ").Append(keep).Append(". ");
+            return sb.ToString().Trim();
+        }
+
+        /// <summary>Câu bé viết (LLM) đã làm sạch cho bưu thiếp. null = rỗng.</summary>
+        /// <summary>Dòng tem trên bưu thiếp: "15/12 · chiều tà · Đồi Cỏ và Suối · mưa lất phất".</summary>
+        public static string PostcardStamp(WalkPostcard card)
+        {
+            if (card == null) return "";
+            var b = new StringBuilder();
+            string day = card.Day ?? "";
+            if (day.Length == 10) b.Append(day.Substring(8, 2)).Append('/').Append(day.Substring(5, 2)).Append(" · ");
+            b.Append(TimeName(WalkCatalog.TimeOf(card.Hour + 0.5f))).Append(" · ").Append(WalkCatalog.RouteName(card.Route));
+            string sky = card.Rain ? "mưa lất phất"
+                       : card.Weather == (int)WeatherKind.Sunny ? "trời nắng"
+                       : card.Weather == (int)WeatherKind.Cloudy ? "trời mây" : "trời ẩm";
+            return b.Append(" · ").Append(sky).ToString();
+        }
+
+        public static string CleanCaption(string text) => BrainRules.Clean(text, CaptionChars);
 
         private static string StartleCause(int moment)
         {

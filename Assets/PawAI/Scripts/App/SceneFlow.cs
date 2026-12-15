@@ -152,6 +152,7 @@ namespace PawAI.App
             }
             GardenUi.Close();
             GardenUi.ClearNotices();
+            PawAI.Walk.View.WalkPostcardView.HideNow();
             Garden.SetPaused(true);
             Battle = BattleScene.Enter(_services, mode, level, BattleClosed);
         }
@@ -446,6 +447,7 @@ namespace PawAI.App
             };
             GardenUi.Close();
             GardenUi.ClearNotices();
+            PawAI.Walk.View.WalkPostcardView.HideNow();
             Garden.SetPaused(true);
             Hunt = HuntScene.Enter(_services, opt, BattleClosed);
         }
@@ -899,6 +901,7 @@ namespace PawAI.App
             };
             GardenUi.Close();
             GardenUi.ClearNotices();
+            PawAI.Walk.View.WalkPostcardView.HideNow();
             Garden.SetPaused(true);
             Duel = DuelScene.Enter(_services, opt, () =>
             {

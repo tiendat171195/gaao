@@ -78,6 +78,12 @@ namespace PawAI.Walk.View
         private readonly HashSet<int> _askedAhead = new HashSet<int>();
         private System.Random _mindRng;
 
+        // mốc 6: ngồi nghỉ (mọi nút mờ đi, nhạc nhỏ lại, bé hỏi thăm bạn), chụp ảnh (ảnh lên bưu thiếp)
+        private string _petId, _photoName;
+        private bool _resting, _rested, _restAsk, _chatOpen, _photoBusy, _taughtRest, _taughtStand, _taughtPhoto;
+        private float _restSince, _snapAt = -1f;
+        private int _photoScore = -1, _photoMoment = -1, _snapScore = -1, _snapMoment = -1;
+
         /// <summary>Đang ở màn đi dạo (App chặn mở thẻ vườn).</summary>
         public bool Ready => _ready;
 
@@ -98,7 +104,9 @@ namespace PawAI.Walk.View
         {
             var pets = _services.Get<PetService>();
             _petName = pets.Current?.Name ?? "Bé";
-            _hud = WalkHud.Create(transform, _petName + " · " + WalkCatalog.RouteName((int)WalkRoute.HillsAndStream), GoHome);
+            _petId = pets.Current?.Id;
+            _hud = WalkHud.Create(transform, _petName + " · " + WalkCatalog.RouteName((int)WalkRoute.HillsAndStream), GoHome,
+                                  () => TakePhoto(), RestNow, OpenReply);
             _hud.HomeEnabled(false);
             _hud.SetFade(1f, 0.45f, "");
             HashSet<string> models = WalkWorld.AvailableModels();
@@ -256,6 +264,12 @@ namespace PawAI.Walk.View
             _pet.Tick(_runner, seat, dt);
             UpdateFork();
             UpdateMarkers(dt);
+            UpdateRest();
+            if (_snapAt > 0f && Time.unscaledTime >= _snapAt && !_photoBusy)
+            {
+                _snapAt = -1f;
+                StartCoroutine(Shoot(false, _snapScore, _snapMoment));
+            }
 
             WalkShot shot = _runner.Phase == WalkPhase.AtFork ? WalkShot.Fork
                 : _runner.Phase == WalkPhase.Resting ? WalkShot.Rest
@@ -302,14 +316,18 @@ namespace PawAI.Walk.View
                     break;
                 case WalkEventKind.Arrive:
                     React(e.Spot);
-                    Favourite(e.Spot);
+                    if (Favourite(e.Spot)) QueueSnap(WalkMind.PhotoScore(-1, false, true), -1, 1.6f);
                     break;
                 case WalkEventKind.RestStart:
                 {
+                    BeginRest();
                     WalkSpot s = SpotOf(e.Spot);
-                    if (s != null) Talk(WalkTalk.Rest, (int)s.Kind, 0, false);
+                    if (s != null) _restAsk = Talk(WalkTalk.Rest, (int)s.Kind, 0, false);
                     break;
                 }
+                case WalkEventKind.RestEnd:
+                    EndRest();
+                    break;
                 case WalkEventKind.Detour:
                     PetVoicePlayer.Play(VoiceMood.Surprise, 0.3f);
                     break;
@@ -355,6 +373,7 @@ namespace PawAI.Walk.View
                     if (critter >= 0) _metCritters.Add(critter);
                     if (!greeted) Startle(e.Value);
                     if (!greeted && !_askedAhead.Contains(e.Value)) MomentTalk(e.Value, false);
+                    QueueSnap(WalkMind.PhotoScore(e.Value, _walks != null && _walks.Seen((WalkMoment)e.Value) == 0), e.Value, 1.3f);
                     break;
                 }
                 case WalkEventKind.Keepsake:
@@ -384,6 +403,12 @@ namespace PawAI.Walk.View
                     if (!_awaiting || _leaving || _talk == null) return;
                     _awaiting = false;
                     _talk.Voice(a.Line, 3.8f);
+                    if (_restAsk && a.Line.Spoken && _runner != null && _runner.RestingOrGoing)   // bé hỏi thăm lúc ngồi nghỉ: bạn trả lời được
+                    {
+                        _brain?.NoteSaid(a.Line);
+                        _hud.ReplyButton(true);
+                    }
+                    _restAsk = false;
                 });
         }
 
@@ -445,14 +470,15 @@ namespace PawAI.Walk.View
         }
 
         /// <summary>Tới chỗ bé thích nhất trên tuyến: tim bay, nán lâu hơn (LingerScale), nói 1 câu.</summary>
-        private void Favourite(int spot)
+        private bool Favourite(int spot)
         {
-            if (spot < 0 || spot != _favourite || _favouriteSeen) return;
+            if (spot < 0 || spot != _favourite || _favouriteSeen) return false;
             _favouriteSeen = true;
             _pet.Fx.Hearts(2);
             WalkSpot s = SpotOf(spot);
             _hud.Hint("Chỗ " + _petName + " thích nhất trên đường đây", 2.8f);
             if (s != null) Talk(WalkTalk.Favourite, (int)s.Kind, 0, false);
+            return true;
         }
 
         /// <summary>
@@ -568,6 +594,12 @@ namespace PawAI.Walk.View
             bool twice = time - _lastTapTime < DoubleTap && (screen - _lastTapPos).magnitude < DoubleDist * _dpi;
             _lastTapTime = twice ? -10.0 : time;
             _lastTapPos = screen;
+            if (_runner.Phase == WalkPhase.Resting && !_onPet)   // ngồi nghỉ: chạm màn hình là đứng dậy đi tiếp (đang mở khung chat thì đóng chat)
+            {
+                if (_chatOpen && GardenUi.IsOpen) GardenUi.Close();
+                else _runner.StandUp();
+                return;
+            }
             if (_onPet)
             {
                 _pet.Avatar.PlayHop();
@@ -739,6 +771,139 @@ namespace PawAI.Walk.View
             }
         }
 
+        // ------------------------------------------------------------------ ngồi nghỉ (mốc 6)
+
+        private void UpdateRest()
+        {
+            bool near = !_resting && _runner.NearRest != null && _runner.UpcomingFork == null && !_runner.Held && _runner.CurrentMoment < 0;
+            _hud.RestButton(near);
+            if (near && !_taughtRest)
+            {
+                _taughtRest = true;
+                _hud.Hint("Có chỗ ngồi kìa. Bấm Ngồi nghỉ để cùng " + _petName + " ngắm cảnh", 3.6f);
+            }
+            if (_runner.Phase != WalkPhase.Resting) return;
+            if (_chatOpen && GardenUi.IsOpen) _runner.Stay();   // đang trò chuyện với bé: ngồi thêm
+            if (!_taughtStand && Time.unscaledTime - _restSince > 6f)
+            {
+                _taughtStand = true;
+                _hud.Hint("Chạm màn hình khi muốn đi tiếp", 3f);
+            }
+        }
+
+        /// <summary>Bấm Ngồi nghỉ: bé đi tới ghế / chỗ ngắm cảnh gần đó rồi ngồi.</summary>
+        private void RestNow()
+        {
+            if (!_ready || _leaving || _resting || !_runner.Rest()) return;
+            _resting = true;
+            _hud.RestButton(false);
+            Sfx.Play(SoundId.UiTap, 0.4f);
+            _hud.Hint(_petName + " ra chỗ ngồi nghỉ cùng bạn", 2.6f);
+        }
+
+        /// <summary>Bé ngồi xuống: mọi nút mờ đi, nhạc rút còn tiếng đệm nhẹ. Ảnh ngắm cảnh lên bưu thiếp nếu chuyến chưa có ảnh đẹp hơn.</summary>
+        private void BeginRest()
+        {
+            _resting = true;
+            _rested = true;
+            _restSince = Time.unscaledTime;
+            _hud.Calm(true);
+            _hud.RestButton(false);
+            Sfx.Music(MusicId.Walk, 0.1f);
+            QueueSnap(2, -1, 3.2f);
+        }
+
+        private void EndRest()
+        {
+            _resting = false;
+            _restAsk = false;
+            _hud.Calm(false);
+            _hud.ReplyButton(false);
+            Sfx.Music(MusicId.Walk, 0.26f);
+            if (_chatOpen && GardenUi.IsOpen) GardenUi.Close();
+            _chatOpen = false;
+        }
+
+        /// <summary>Bé hỏi thăm lúc ngồi nghỉ: mở khung trò chuyện có sẵn (câu bé hỏi đã nằm trong đoạn chat). Trả lời hay không cũng được.</summary>
+        private void OpenReply()
+        {
+            if (_brain == null || _leaving || !_services.TryGet(out PetService pets) || !pets.HasPet) return;
+            _hud.ReplyButton(false);
+            _chatOpen = true;
+            string name = _petName;
+            BrainService brain = _brain;
+            GardenUi.OpenChat(name,
+                () => ChatRules.Recent(brain.Data, 4, name, brain.Data?.OwnerName),
+                () => brain.Answering,
+                text =>
+                {
+                    PetLine? line = brain.Chat(text);
+                    if (line.HasValue) _talk?.Voice(line.Value, 2.6f);
+                    if (brain.Answering)
+                    {
+                        _awaiting = true;
+                        _askedAt = Time.unscaledTime;
+                    }
+                },
+                ChatRules.Suggestions(name, PetService.SpeciesOf(pets.Current)));
+        }
+
+        // ------------------------------------------------------------------ chụp ảnh (mốc 6)
+
+        /// <summary>Bấm Chụp ảnh: tách, chớp trắng, ảnh nhỏ hiện ở góc. Ảnh bạn chụp sau cùng lên bưu thiếp.</summary>
+        private void TakePhoto()
+        {
+            if (!_ready || _leaving || _photoBusy || _cam == null) return;
+            Sfx.Play(SoundId.Shutter, 0.7f);
+            _hud.Flash();
+            _snapAt = -1f;
+            StartCoroutine(Shoot(true, WalkMind.ManualPhoto, _runner.CurrentMoment));
+        }
+
+        /// <summary>Hẹn tự chụp 1 ảnh sau `delay` giây (camera kịp vòng sang cạnh bé) nếu ảnh này đáng hơn ảnh đang có.</summary>
+        private void QueueSnap(int score, int moment, float delay)
+        {
+            if (score <= 0 || score <= _photoScore || (_snapAt > 0f && score <= _snapScore)) return;
+            _snapScore = score;
+            _snapMoment = moment;
+            _snapAt = Time.unscaledTime + delay;
+        }
+
+        private IEnumerator Shoot(bool manual, int score, int moment)
+        {
+            _photoBusy = true;
+            byte[] jpg = null;
+            Texture2D tex = null;
+            yield return WalkPhoto.Capture(_cam, (b, t) =>
+            {
+                jpg = b;
+                tex = t;
+            });
+            _photoBusy = false;
+            string name = jpg != null && (manual || score > _photoScore) ? WalkPhotoStore.Save(_petId, jpg) : null;
+            if (name == null)
+            {
+                if (tex != null) Destroy(tex);
+                if (manual) _hud.Hint("Chưa chụp được, thử lại nhé", 2f);
+                yield break;
+            }
+            if (_photoName != null) WalkPhotoStore.Delete(_petId, _photoName);   // mỗi chuyến giữ 1 ảnh
+            _photoName = name;
+            _photoScore = score;
+            _photoMoment = moment;
+            if (!manual)
+            {
+                Destroy(tex);
+                yield break;
+            }
+            _hud.ShowSnap(tex);
+            if (!_taughtPhoto)
+            {
+                _taughtPhoto = true;
+                _hud.Hint("Ảnh bạn chụp sau cùng sẽ lên bưu thiếp khi về nhà", 3f);
+            }
+        }
+
         // ------------------------------------------------------------------ về nhà
 
         private void GoHome()
@@ -753,6 +918,10 @@ namespace PawAI.Walk.View
             _leaving = true;
             _hud.HomeEnabled(false);
             _hud.Fork(false);
+            _hud.RestButton(false);
+            _hud.ReplyButton(false);
+            if (_chatOpen && GardenUi.IsOpen) GardenUi.Close();
+            _chatOpen = false;
             _moments?.End();
             if (_petting) _runner.Hold(false);
             Sfx.Loop(LoopId.Purr, false);
@@ -770,7 +939,11 @@ namespace PawAI.Walk.View
                 trip.Startles = _startles;
                 trip.Braved = _braved;
                 trip.Favourite = _favouriteSeen;
+                trip.Rested = _rested;
+                trip.Photo = _photoName;
+                if (_photoName != null && _photoMoment >= 0) trip.BestMoment = _photoMoment;   // bưu thiếp kể đúng khoảnh khắc trong ảnh
             }
+            else if (_photoName != null) WalkPhotoStore.Delete(_petId, _photoName);   // chuyến không ghi: bỏ ảnh
             _answerSub?.Dispose();
             _answerSub = null;
             _sky?.Restore();

@@ -76,6 +76,9 @@ namespace PawAI.Garden
         public string Caption;
         public string Photo;
 
+        /// <summary>Bạn có cho bé ngồi nghỉ ngắm cảnh trong chuyến không (bưu thiếp kể lại).</summary>
+        public bool Rested;
+
         /// <summary>Giờ trên máy lúc đi + trời (bưu thiếp).</summary>
         public int Hour = -1;
         public int Weather;
@@ -91,6 +94,11 @@ namespace PawAI.Garden
         public readonly List<int> NewCritters = new List<int>();
         public bool NewKeepsake;
         public WalkPostcard Postcard;
+
+        /// <summary>Khoảnh khắc + bạn thú của chuyến (không trùng), bé có ngồi nghỉ không: để bé viết câu trên bưu thiếp.</summary>
+        public readonly List<int> Moments = new List<int>();
+        public readonly List<int> Critters = new List<int>();
+        public bool Rested;
     }
 
     /// <summary>
@@ -310,6 +318,9 @@ namespace PawAI.Garden
             w.Postcards.Add(card);
             while (w.Postcards.Count > Math.Max(1, _cfg.MaxPostcards)) w.Postcards.RemoveAt(0);
             r.Postcard = card;
+            r.Moments.AddRange(seenThisTrip);
+            r.Critters.AddRange(metThisTrip);
+            r.Rested = trip.Rested;
 
             // bé: vui, tốn chút sức, vận động nhẹ
             float before = _pets.Current.Needs.Mood;
@@ -328,6 +339,46 @@ namespace PawAI.Garden
             _bus.Publish(new WalkDone(trip.Route, minutes, seenThisTrip.Count, r.NewMoments.Count, keep, r.Counted, seenThisTrip.ToArray(),
                                       metThisTrip.ToArray(), trip.Startles, trip.Braved, trip.Favourite));
             return r;
+        }
+
+        // ------------------------------------------------------------------ bưu thiếp (mốc 6)
+
+        /// <summary>Chuyện đưa LLM viết câu trên bưu thiếp vừa nhận (null = không có bưu thiếp).</summary>
+        public string PostcardFacts(WalkResult r) =>
+            r?.Postcard == null ? null : WalkMind.PostcardFacts(r.Postcard, r.Moments, r.Critters, r.Rested);
+
+        /// <summary>
+        /// Câu bé viết (LLM, tới sau vài giây) ghi vào bưu thiếp + lưu. Chỉ ghi 1 lần (bưu thiếp đã có câu thì giữ), bưu thiếp phải
+        /// còn trong album. false = câu rỗng / bưu thiếp không còn.
+        /// </summary>
+        public bool SetCaption(WalkPostcard card, string text)
+        {
+            WalkData w = Data;
+            string clean = WalkMind.CleanCaption(text);
+            if (w == null || card == null || clean == null || !string.IsNullOrEmpty(card.Caption) || !w.Postcards.Contains(card)) return false;
+            card.Caption = clean;
+            _pets.Save();
+            return true;
+        }
+
+        /// <summary>Tên file ảnh các bưu thiếp còn giữ (lớp Unity xoá ảnh của bưu thiếp đã rơi khỏi album).</summary>
+        public HashSet<string> PhotosInUse()
+        {
+            var set = new HashSet<string>(StringComparer.Ordinal);
+            if (Data?.Postcards == null) return set;
+            foreach (WalkPostcard c in Data.Postcards)
+                if (!string.IsNullOrEmpty(c?.Photo)) set.Add(c.Photo);
+            return set;
+        }
+
+        /// <summary>Bưu thiếp mới nhất trước (album).</summary>
+        public List<WalkPostcard> Album()
+        {
+            var list = new List<WalkPostcard>();
+            if (Data?.Postcards == null) return list;
+            for (int i = Data.Postcards.Count - 1; i >= 0; i--)
+                if (Data.Postcards[i] != null) list.Add(Data.Postcards[i]);
+            return list;
         }
 
         private static int Count(List<int> list, int i) => list != null && i >= 0 && i < list.Count ? list[i] : 0;

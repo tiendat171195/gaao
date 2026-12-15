@@ -223,7 +223,8 @@ namespace PawAI.App
         /// <summary>Chỉ số các thẻ sổ tay đang hiện (theo thứ tự BookTabs): bỏ Trò / Đi dạo khi tính năng đó gác lại.</summary>
         internal static int[] VisibleBookTabs()
         {
-            if (!Features.Book) return new[] { 0, 5 };   // Phase 1: chỉ Tình thân (mong muốn của bé) + Nhật ký
+            if (!Features.Book)   // Phase 1: chỉ Tình thân (mong muốn của bé) + Nhật ký (+ trang Đi dạo: kỷ vật, bưu thiếp)
+                return Features.Walks ? new[] { 0, 5, 4 } : new[] { 0, 5 };
             var list = new List<int>();
             for (int i = 0; i < BookTabs.Length; i++)
             {
@@ -484,11 +485,19 @@ namespace PawAI.App
             for (int c = 0; c < WalkCatalog.CritterCount; c++)
                 if (walks.Met((WalkCritter)c) > 0) friends.Add(WalkCatalog.CritterName(c) + " ×" + walks.Met((WalkCritter)c));
             rows.Add(BookRow.Line("Bạn thú đã gặp: " + (friends.Count > 0 ? string.Join(", ", friends) : "chưa có"), friends.Count == 0));
-            var keeps = new List<string>();
-            for (int k = 0; k < WalkCatalog.KeepsakeCount; k++)
-                keeps.Add(walks.Kept((WalkKeepsake)k) > 0 ? WalkCatalog.KeepsakeName(k) + " ×" + walks.Kept((WalkKeepsake)k) : "???");
-            rows.Add(BookRow.Line("Kỷ vật " + walks.KeepsakeKinds + "/" + WalkCatalog.KeepsakeCount + ": " + string.Join(", ", keeps)));
             rows.Add(new BookRow { Text = "Đi dạo một vòng " + WalkCatalog.RouteName(0), Button = "Đi dạo", Pressed = EnterWalk, Enabled = walks.CanStart(out _) });
+            int cards = w.Postcards?.Count ?? 0;
+            rows.Add(new BookRow
+            {
+                Text = cards > 0 ? "Bưu thiếp bé gửi bạn: " + cards + " tấm" : "Bưu thiếp: đi dạo về bé sẽ gửi bạn 1 tấm",
+                Dim = cards == 0, Button = cards > 0 ? "Xem" : null, Pressed = () => OpenPostcards(0),
+            });
+            rows.Add(BookRow.Head("Kỷ vật bé ngậm về · " + walks.KeepsakeKinds + "/" + WalkCatalog.KeepsakeCount));
+            for (int k = 0; k < WalkCatalog.KeepsakeCount; k++)   // chưa tìm được thì để ??? mờ (tò mò lần sau)
+            {
+                int n = walks.Kept((WalkKeepsake)k);
+                rows.Add(BookRow.Line(n > 0 ? WalkCatalog.KeepsakeName(k) + (n > 1 ? " ×" + n : "") : "??? (chưa tìm thấy)", n == 0));
+            }
             return rows;
         }
 
@@ -593,6 +602,7 @@ namespace PawAI.App
             }
             GardenUi.Close();
             GardenUi.ClearNotices();
+            PawAI.Walk.View.WalkPostcardView.HideNow();
             Garden.SetPaused(true);
             Walking = true;
             PawAI.Walk.View.WalkStage.Enter(_services, trip =>
@@ -604,8 +614,51 @@ namespace PawAI.App
                     catch (Exception e) { Debug.LogError("[PawAI] Ghi chuyến đi dạo lỗi: " + e); }
                 }
                 BattleClosed();
-                if (r != null) GardenUi.Toast(WalkHomeLine(r), 3f);
+                if (r != null) WalkHome(walks, r);
             });
+        }
+
+        /// <summary>
+        /// Về vườn (mốc 6): dọn ảnh không còn bưu thiếp nào dùng, rồi bé gửi bạn 1 tấm bưu thiếp ở góc màn (chạm mở album).
+        /// Có bộ não AI thì bé viết 1 câu lên bưu thiếp (tới sau vài giây).
+        /// </summary>
+        private static void WalkHome(WalkService walks, WalkResult r)
+        {
+            string petId = _services.Get<PetService>().Current?.Id;
+            try { PawAI.Walk.View.WalkPhotoStore.Prune(petId, walks.PhotosInUse()); }
+            catch (Exception e) { Debug.LogWarning("[PawAI] Dọn ảnh đi dạo lỗi: " + e.Message); }
+            WalkPostcard card = r.Postcard;
+            if (card == null)
+            {
+                GardenUi.Toast(WalkHomeLine(r), 3f);
+                return;
+            }
+            Texture2D photo = null;
+            if (!string.IsNullOrEmpty(card.Photo))
+            {
+                try { photo = PawAI.Walk.View.WalkPhotoStore.Load(petId, card.Photo); }
+                catch (Exception e) { Debug.LogWarning("[PawAI] Đọc ảnh đi dạo lỗi: " + e.Message); }
+            }
+            Func<bool> ask = null;
+            PawAI.Walk.View.WalkPostcardView view = null;
+            if (_services.TryGet(out BrainService brain) && brain.MindReady)
+            {
+                string facts = walks.PostcardFacts(r);
+                ask = () => brain.AskWrite(facts, text =>
+                {
+                    if (walks.SetCaption(card, text) && view != null) view.SetCaption(card.Caption);
+                });
+            }
+            view = PawAI.Walk.View.WalkPostcardView.Show(card, PetName, photo, ask, () => OpenPostcards(0));   // tấm thiếp đã kể bé mang gì về
+        }
+
+        /// <summary>Album bưu thiếp đi dạo (mới nhất trước).</summary>
+        private static void OpenPostcards(int start)
+        {
+            if (!_services.TryGet(out WalkService walks)) return;
+            string petId = _services.Get<PetService>().Current?.Id;
+            PawAI.Walk.View.WalkPostcardView.HideNow();
+            GardenUi.ShowPostcards(PetName, walks.Album(), start, name => PawAI.Walk.View.WalkPhotoStore.Load(petId, name));
         }
 
         /// <summary>Dòng báo khi về vườn (bưu thiếp đầy đủ ở mốc sau).</summary>

@@ -70,6 +70,7 @@ namespace UnityEngine
     public static class ImageConversion
     {
         public static byte[] EncodeToPNG(this Texture2D tex) => new byte[0];
+        public static byte[] EncodeToJPG(this Texture2D tex, int quality) => new byte[0];
         public static bool LoadImage(this Texture2D tex, byte[] data) => true;
     }
 
@@ -674,6 +675,9 @@ namespace UnityEngine
         public CameraClearFlags clearFlags { get; set; }
         public Color backgroundColor { get; set; }
         public RenderTexture targetTexture { get; set; }
+        public float depth { get; set; }
+        public void CopyFrom(Camera other) { }
+        public void ResetAspect() { }
         public Ray ScreenPointToRay(Vector3 pos) => default;
         public Vector3 WorldToScreenPoint(Vector3 position) => default;
     }

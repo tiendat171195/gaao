@@ -155,6 +155,7 @@ namespace PawAI.Garden
         private DateTime _wishAsked;
         private VoiceMood _sayMood;
         private Func<bool> _sayFits;
+        private Action<string> _sayDone;
 
         public BrainService(PetService pets, ITimeProvider time, EventBus bus, Func<DateTime, DateTime> toLocal = null, BrainConfig cfg = null,
                             ILog log = null)
@@ -544,7 +545,25 @@ namespace PawAI.Garden
         /// Bé tự nói 1 câu về chuyện lúc này (não đã chọn lúc + chuyện; `facts` kể thẳng cho LLM). Không có LLM / đang bận / sắp hết lượt
         /// (chừa cho chủ chat) thì false: bé chỉ kêu. `stillFits` kiểm lại lúc LLM viết xong (chuyện đã qua thì im).
         /// </summary>
-        public bool AskSay(string facts, VoiceMood mood, Func<bool> stillFits = null)
+        public bool AskSay(string facts, VoiceMood mood, Func<bool> stillFits = null) => SendSay(facts, mood, stillFits, null);
+
+        /// <summary>
+        /// Như <see cref="AskSay"/> nhưng câu LLM viết không thành lời nói: trả về `done` (vd câu bé viết lên bưu thiếp đi dạo).
+        /// Không có LLM / đang bận / sắp hết lượt thì false (bên gọi thử lại sau hoặc dùng hình thay chữ).
+        /// </summary>
+        public bool AskWrite(string facts, Action<string> done, Func<bool> stillFits = null) =>
+            done != null && SendSay(facts, VoiceMood.Happy, stillFits, done);
+
+        /// <summary>Ghi câu bé vừa tự nói vào đoạn chat (để bạn mở khung trò chuyện trả lời tiếp, vd câu bé hỏi thăm lúc ngồi nghỉ).</summary>
+        public void NoteSaid(PetLine line)
+        {
+            BrainData b = Data;
+            if (b == null || string.IsNullOrWhiteSpace(line.Text)) return;
+            ChatRules.Add(b, new ChatLine { Text = line.Text, Mood = (int)line.Mood, Utc = _time.UtcNow });
+            _pets.Save();
+        }
+
+        private bool SendSay(string facts, VoiceMood mood, Func<bool> stillFits, Action<string> done)
         {
             BrainData b = Data;
             if (b == null || string.IsNullOrWhiteSpace(facts) || Mind == null || !Mind.Available || _inFlight || ChatsLeft <= _cfg.WishLineReserve) return false;
@@ -559,6 +578,7 @@ namespace PawAI.Garden
             };
             _sayMood = mood;
             _sayFits = stillFits;
+            _sayDone = done;
             int ticket = _ticket;
             Send(req, MindKind.Say);
             return _ticket != ticket;
@@ -1199,9 +1219,12 @@ namespace PawAI.Garden
                 case MindKind.Say:   // bé tự nói về chuyện lúc này (chỉ nói khi chuyện đó vẫn còn đúng)
                 {
                     Func<bool> fits = _sayFits;
+                    Action<string> done = _sayDone;
                     _sayFits = null;
+                    _sayDone = null;
                     if (fits != null && !fits()) return;
-                    _bus.Publish(new PetAnswered(PetLine.Words(r.Answer, _sayMood)));
+                    if (done != null) done(r.Answer);
+                    else _bus.Publish(new PetAnswered(PetLine.Words(r.Answer, _sayMood)));
                     return;
                 }
                 case MindKind.Chat:   // mốc 5: bé trả lời chủ
