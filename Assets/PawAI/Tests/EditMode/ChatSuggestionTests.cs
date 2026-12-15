@@ -25,6 +25,15 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void LeftCounter_CountsDownFromLimit()
+        {
+            Assert.AreEqual("Còn 120 ký tự", ChatRules.LeftText(""));
+            Assert.AreEqual(ChatRules.MaxSaidChars - 7, ChatRules.Left("Mi ơi à"));
+            Assert.AreEqual(0, ChatRules.Left(new string('a', 200)), "không âm");
+            Assert.AreEqual(120, ChatRules.Left(null));
+        }
+
+        [Test]
         public void EverySuggestion_ReadsAsIntended()
         {
             OwnerSaid call = ChatRules.Read("Mi ơi", "Mi");

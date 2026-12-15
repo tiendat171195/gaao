@@ -92,6 +92,13 @@ namespace PawAI.Garden.View
                 hint.fontSize = 34;
             }
             Button go = Btn(card, "Gửi", UiStyle.Mint, new Vector2(320f, -200f - lift), new Vector2(220f, 120f), 44);
+            Text left = Ui.Label(card, ChatRules.LeftText(""), 26, UiTheme.InkSoft, TextAnchor.MiddleRight);   // đếm chữ còn gõ được
+            Box(left, new Vector2(-120f, -119f - lift), new Vector2(620f, 36f));
+            input.onValueChanged.AddListener(t =>
+            {
+                left.text = ChatRules.LeftText(t);
+                left.color = ChatRules.Left(t) <= ChatRules.LeftWarnAt ? UiTheme.HeartPink : UiTheme.InkSoft;
+            });
             void Send()
             {
                 string t = input.text;

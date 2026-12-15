@@ -979,6 +979,8 @@ namespace UnityEngine.UI
         public void ActivateInputField() { }
         public class SubmitEvent : UnityEngine.Events.UnityEvent<string> { }
         public SubmitEvent onEndEdit { get; set; } = new SubmitEvent();
+        public class OnChangeEvent : UnityEngine.Events.UnityEvent<string> { }
+        public OnChangeEvent onValueChanged { get; set; } = new OnChangeEvent();
         public TouchScreenKeyboard touchScreenKeyboard => null;
     }
 

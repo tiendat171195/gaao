@@ -271,6 +271,15 @@ namespace PawAI.Pet
             }
         }
 
+        /// <summary>Gần hết chỗ gõ (còn bấy nhiêu ký tự thì dòng đếm đổi màu nhắc).</summary>
+        public const int LeftWarnAt = 20;
+
+        /// <summary>Còn gõ được bao nhiêu ký tự (ô chat giới hạn MaxSaidChars).</summary>
+        public static int Left(string typed) => Math.Max(0, MaxSaidChars - (typed?.Length ?? 0));
+
+        /// <summary>Dòng đếm dưới ô chat: "Còn 87 ký tự".</summary>
+        public static string LeftText(string typed) => "Còn " + Left(typed) + " ký tự";
+
         /// <summary>Tiếng kêu của loài, chủ bắt chước được (gợi ý trong ô chat).</summary>
         public static string SoundOf(Species species)
         {
