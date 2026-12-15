@@ -752,6 +752,8 @@
 - Mốc 8 · soát lại: bỏ 7 câu hô trận viết sẵn (chiến thuật luật tính giờ không có câu hô; bé chỉ hô câu LLM viết, đúng ý "không câu mẫu"); thẻ não trong sổ tay ẩn hẳn kể cả khi mở lại sổ tay đầy đủ (không có màn "bé học được gì"). Soát lại: không còn câu bé nói viết sẵn trong code (cảm xúc bé ghi trong ngày chỉ là dữ liệu đưa cho LLM viết nhật ký, không hiện thành lời).
 - Test: 957 test logic + 10 test máy chủ qua; compile check 4 chế độ + NetStandard qua. Cần thử trên máy: nhập lại model + build Android, xem bảng DEV "Tốc độ nghĩ".
 
+- **Brain thêm 1 — bé đón bạn quay lại theo độ tin** (Dec 15): vắng từ 8 giờ (tính từ lúc bạn rời app) thì bé đón theo độ tin + tính nết: tin bạn thì mừng quýnh chạy ào ra lăn lộn vẫy đuôi; bé bám bạn mà bị bỏ lâu (≥1 ngày) thì dỗi, quay lưng liếm lông, gọi không thèm lại cho tới khi bạn vuốt / cho ăn / khen (hoặc dỗi chán vài phút tự lại gần); chưa tin / đang giận / bé dè dặt thì rụt rè đứng xa nhìn rồi nhích lại từng chút. Lời đón do LLM viết qua kênh mới `MindKind.Say` (chuyện lúc này → 1 câu ngắn, ~300 token, chung hạn chat 40 câu/ngày); không có LLM thì bé chỉ kêu đúng tâm trạng. Bé nhớ lần đón vào ký ức. Test: `WelcomeTests`.
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).

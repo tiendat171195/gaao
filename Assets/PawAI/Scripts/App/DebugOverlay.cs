@@ -524,7 +524,7 @@ namespace PawAI.App
             GUILayout.Label("AI trên máy: " + (mind != null ? mind.Status() : "không có") + $" · còn {brain.CallsLeft}/{brain.Config.CallsPerDay} lượt · tổng {b.MindCallsTotal}" +
                             (brain.Thinking ? " · đang nghĩ" : "") + (brain.LastError != null ? " · lỗi gần nhất: " + brain.LastError : ""), _small);
             var speed = new System.Text.StringBuilder("Tốc độ nghĩ (phiên này):");
-            for (int k = 0; k <= (int)MindKind.Wish; k++)
+            for (int k = 0; k <= (int)MindKind.Say; k++)
             {
                 MindStat st = brain.StatOf((MindKind)k);
                 if (st == null) continue;

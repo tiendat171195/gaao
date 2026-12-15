@@ -287,6 +287,8 @@ namespace PawAI.App
                 InGarden = () => SceneFlow.Garden != null && !SceneFlow.InFight,
                 MindAvailable = () => _brain.MindReady,
                 Expecting = () => _brain.Expecting,   // Phase 27: sắp tới giờ quen của bạn, bé ra chờ sẵn
+                Welcome = () => _brain.Welcome,   // Brain thêm 1: vắng lâu quay lại, bé mừng quýnh / dỗi / rụt rè theo độ tin
+                SayMoment = (facts, mood) => _brain.AskSay(facts, mood),
                 Lived = evo.AddLived,   // Phase 26: bé sống theo hệ nào (mê nước, rình đêm, phơi nắng...) thì nghiêng hệ đó
             };
             Services.Register(_instinct);
@@ -379,6 +381,7 @@ namespace PawAI.App
             if (_pets == null) return;
             if (paused)
             {
+                _brain?.Leave();   // bé nhớ lúc bạn đi (lần sau biết bạn vắng bao lâu)
                 _pets.Save();
                 _online?.OnPause();   // tải file game lên máy chủ (có thể bị tắt hẳn sau đó)
                 _notifications?.OnBackground();   // hẹn thông báo nhắc chăm thú
@@ -397,6 +400,7 @@ namespace PawAI.App
 
         private void OnApplicationQuit()
         {
+            _brain?.Leave();
             _pets?.Save();
             _notifications?.OnBackground();
         }

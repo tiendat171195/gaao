@@ -240,7 +240,7 @@ namespace PawAI.Tests
             PetLine? hi = _brain.TakeLine();
             Assert.IsTrue(hi.HasValue, "vắng lâu: bé ra chào");
             Assert.IsFalse(hi.Value.Spoken, "chưa có câu LLM: bé chỉ kêu, không có câu viết sẵn");
-            Assert.AreEqual(VoiceMood.Hello, hi.Value.Mood);
+            Assert.AreEqual(WelcomeRules.MoodOf(_brain.Welcome), hi.Value.Mood, "kêu theo cách bé đón bạn (mừng / dỗi / rụt rè)");
             Assert.IsNull(_brain.TakeLine(), "chỉ chào 1 lần");
             B.Thoughts.Add(new BrainThought { Cue = (int)MindCue.Greeted, Text = "Bạn tới đúng giờ ghê" });
             _f.Time.UtcNow = GardenFixture.T0.Date.AddDays(9).AddHours(20.3);   // hôm sau lại đúng giờ quen

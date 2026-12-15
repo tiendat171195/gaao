@@ -189,6 +189,9 @@ namespace PawAI.Pet
         public List<int> Activities = new List<int>();
 
         public DateTime LastVisitUtc;
+
+        /// <summary>Lần cuối bạn rời vườn (thoát / ẩn app). Brain thêm 1: bạn vắng bao lâu thì bé đón kiểu gì.</summary>
+        public DateTime LastSeenUtc;
         public string LastVisitDay;
         public int VisitDays;
 

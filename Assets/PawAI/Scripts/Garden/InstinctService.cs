@@ -27,6 +27,9 @@ namespace PawAI.Garden
         public float GreetLinger = 4f, WatchLinger = 7f, WaitFoodLinger = 14f, PondLinger = 8f, FarmLinger = 6f, GroomLinger = 6f,
                      SulkLinger = 10f, ShelterLinger = 20f;
 
+        /// <summary>Brain thêm 1: bé đón bạn quay lại trong bấy nhiêu phút (bé ngủ quá lâu thì thôi); dỗi tối đa bấy nhiêu phút rồi tự nguôi.</summary>
+        public float WelcomeWindowMinutes = 10f, SulkMinutes = 4f;
+
         /// <summary>Phase 26: việc theo hệ bé muốn (rình đêm, phơi nắng, vờn ở sân tập, đi một vòng canh vườn): cách nhau + đứng lại.</summary>
         public float ProwlCooldown = 10f, SunbatheCooldown = 15f, SparCooldown = 10f, PatrolCooldown = 10f;
         public float ProwlLinger = 8f, SunbatheLinger = 14f, SparLinger = 6f, PatrolLinger = 6f;
@@ -111,6 +114,10 @@ namespace PawAI.Garden
         private readonly Dictionary<PetDrive, DateTime> _lastDrive = new Dictionary<PetDrive, DateTime>();
         private DateTime _arrivedUtc = DateTime.MinValue;
         private bool _greeted = true;
+        private WelcomeKind _welcome;
+        private int _welcomeStep;
+        private bool _madeUp;
+        private DateTime _welcomeUntil, _sulkUntil;
         private DateTime _lastLineUtc = DateTime.MinValue;
         private int _strokes;
         private DateTime _strokeStartUtc;
@@ -207,6 +214,15 @@ namespace PawAI.Garden
         /// <summary>Phase 26: cộng điểm tập tính đã sống theo hệ (App nối EvolutionService.AddLived). null = không ghi.</summary>
         public Action<AdultForm, float> Lived { get; set; }
 
+        /// <summary>Brain thêm 1: bé đón bạn kiểu gì lần ghé này (BrainService chọn theo độ tin + bạn vắng bao lâu).</summary>
+        public Func<WelcomeKind> Welcome { get; set; }
+
+        /// <summary>Nhờ LLM viết 1 câu bé tự nói về chuyện lúc này (false = không có LLM / bận: bé chỉ kêu).</summary>
+        public Func<string, VoiceMood, bool> SayMoment { get; set; }
+
+        /// <summary>Bé đang đón bạn kiểu gì (test + bảng DEV).</summary>
+        public WelcomeKind WelcomeNow => _welcome;
+
         private void Live(AdultForm f, float points)
         {
             if (points > 0f) Lived?.Invoke(f, points);
@@ -247,6 +263,7 @@ namespace PawAI.Garden
             _lastDrive.Clear();
             _arrivedUtc = DateTime.MinValue;
             _greeted = true;
+            _welcome = WelcomeKind.None;
             _strokes = 0;
             LastDrive = PetDrive.None;
         }
@@ -262,6 +279,12 @@ namespace PawAI.Garden
             Daily(r, now);
             _arrivedUtc = now;
             _greeted = false;
+            _welcome = Welcome?.Invoke() ?? WelcomeKind.None;
+            _welcomeStep = 0;
+            _madeUp = false;
+            _welcomeUntil = now.AddMinutes(_cfg.WelcomeWindowMinutes);
+            _sulkUntil = now.AddMinutes(_cfg.SulkMinutes);
+            if (_welcome != WelcomeKind.None) _greeted = true;   // cách đón riêng thay cho chào thường
             float trust = RecallRules.Affinity(r, "player");
             RecallRules.Perceive(r, Stimulus.PlayerArrived, 0.3f + 0.5f * trust, now);
             Practice(r, RecallRules.CueOfHour(LocalNow.Hour), PetDrive.GreetPlayer, now, 0.6f);   // giờ bạn hay ghé: bé ngóng sẵn
@@ -306,6 +329,7 @@ namespace PawAI.Garden
                     bool onTime = RecallRules.HabitStrength(r, hour, PetDrive.WaitFood) >= RecallRules.HabitNoteAt;
                     r.LastMealUtc = now;
                     Feel(Stimulus.Fed, 0.6f, "player");
+                    MakeUp();
                     if (onTime) Jot("Đúng giờ là có cơm, bạn nhớ giờ ăn của mình ghê");
                     RecallRules.Learn(r, "spot:" + (int)PetSpot.FoodHut, 0.5f, Today);
                     Practice(r, hour, PetDrive.WaitFood, now);   // bạn hay cho ăn giờ này: tới giờ là bé ngóng
@@ -351,6 +375,7 @@ namespace PawAI.Garden
             float v = _strokes > tolerance ? -0.5f : 0.35f + 0.4f * clingy;
             Feel(Stimulus.Petted, v, "act:pet");
             if (v > 0f && _strokes == 3) Jot("Được bạn vuốt ve, mình sướng tít mắt");
+            if (v > 0f) MakeUp();
             if (v > 0f) RecallRules.Learn(r, "player", 0.5f, Today);
             if (v > 0f) Live(AdultForm.Light, _cfg.LivedStroke);   // quấn bạn, thích được vuốt
             Attention(now);
@@ -467,13 +492,20 @@ namespace PawAI.Garden
             if (s.Understood && s.Intent == ChatIntent.Command && s.Command == ChatCommand.Come || s.CalledPet && s.KnowsName && s.Intent == ChatIntent.Talk)
                 _calledUtc = _time.UtcNow;
             if (!s.Understood) return;
-            if (s.Intent == ChatIntent.Praise || s.Intent == ChatIntent.Love) Feel(Stimulus.Called, 0.5f, "player");
+            if (s.Intent == ChatIntent.Praise || s.Intent == ChatIntent.Love)
+            {
+                Feel(Stimulus.Called, 0.5f, "player");
+                MakeUp();
+            }
             else if (s.Intent == ChatIntent.Scold) Feel(Stimulus.Called, -0.4f, "player");
         }
 
         private InstinctChoice Reflex(RecallData r, PetData p, Vector2 petPos, DateTime now)
         {
             Quirks q = r.Quirks;
+            // -1) Brain thêm 1: bạn vừa quay lại sau khi vắng lâu (bé dỗi thì gọi cũng không thèm lại)
+            InstinctChoice welcome = WelcomeChoice(petPos, now);
+            if (welcome != null) return welcome;
             // 0) chủ gọi (bé đã hiểu): chạy lại
             if ((now - _calledUtc).TotalSeconds < 30)
             {
@@ -887,6 +919,66 @@ namespace PawAI.Garden
                 default:
                     return null;
             }
+        }
+
+        // ------------------------------------------------------------------ đón bạn quay lại (Brain thêm 1)
+
+        /// <summary>Bạn dỗ bé (vuốt, cho ăn, khen, nói thương) lúc bé đang dỗi: lượt tới bé hết dỗi.</summary>
+        private void MakeUp()
+        {
+            if (_welcome == WelcomeKind.Sulk) _madeUp = true;
+        }
+
+        /// <summary>
+        /// Mừng quýnh: chạy ào ra, lăn ra, vẫy đuôi quanh bạn. Dỗi: bỏ ra xa ngồi quay lưng liếm lông (không nhìn bạn) tới khi bạn dỗ
+        /// hoặc dỗi chán. Rụt rè: đứng xa nhìn, nhích lại gần, rồi mới tới chào. Lời đón do LLM viết (BrainService), ở đây chỉ dáng + tiếng kêu.
+        /// </summary>
+        private InstinctChoice WelcomeChoice(Vector2 petPos, DateTime now)
+        {
+            if (_welcome == WelcomeKind.None) return null;
+            if (now > _welcomeUntil && !(_welcome == WelcomeKind.Sulk && _welcomeStep > 0))
+            {
+                _welcome = WelcomeKind.None;   // bé ngủ suốt lúc bạn mới về: thôi
+                return null;
+            }
+            switch (_welcome)
+            {
+                case WelcomeKind.Overjoyed:
+                {
+                    _welcome = WelcomeKind.None;
+                    Jot("Bạn về rồi, mình mừng quýnh chạy ào ra đón");
+                    InstinctChoice c = Front(petPos, PetDrive.GreetPlayer, 1.0f, _cfg.GreetLinger * 2f, IdleAct.TailFlick, true, VoiceMood.Happy);
+                    c.Poses = new[] { IdleAct.RollOver, IdleAct.TailFlick, IdleAct.Stretch, IdleAct.TailFlick };
+                    return c;
+                }
+                case WelcomeKind.Sulk:
+                {
+                    if (_madeUp || now >= _sulkUntil)
+                    {
+                        _welcome = WelcomeKind.None;
+                        Jot(_madeUp ? "Bạn dỗ mãi, mình mới chịu hết dỗi" : "Dỗi chán rồi, mình lại gần bạn");
+                        if (_madeUp) SayMoment?.Invoke(WelcomeRules.MadeUpFacts(), VoiceMood.Happy);
+                        return Front(petPos, PetDrive.GreetPlayer, 1.3f, _cfg.GreetLinger, IdleAct.TailFlick, _madeUp, _madeUp ? VoiceMood.Happy : VoiceMood.Hello);
+                    }
+                    bool first = _welcomeStep++ == 0;
+                    if (first) Jot("Bạn đi lâu quá, mình dỗi không thèm nhìn");
+                    return Away(petPos, PetDrive.Sulk, _cfg.SulkLinger, IdleAct.Groom, first ? VoiceMood.Grumble : (VoiceMood?)null);
+                }
+                case WelcomeKind.Shy:
+                {
+                    int step = _welcomeStep++;
+                    if (step >= 2)
+                    {
+                        _welcome = WelcomeKind.None;
+                        Jot("Mình rụt rè mãi mới dám lại gần bạn");
+                        return Front(petPos, PetDrive.GreetPlayer, 1.4f, _cfg.GreetLinger, IdleAct.TailFlick, false, VoiceMood.Hello);
+                    }
+                    return Front(petPos, PetDrive.WatchPlayer, step == 0 ? 4.5f : 2.6f, _cfg.WatchLinger, IdleAct.Sit, false,
+                                 step == 0 ? VoiceMood.Surprise : (VoiceMood?)null);
+                }
+            }
+            _welcome = WelcomeKind.None;
+            return null;
         }
 
         private InstinctChoice Front(Vector2 petPos, PetDrive d, float meters, float linger, IdleAct pose, bool run, VoiceMood? voice)

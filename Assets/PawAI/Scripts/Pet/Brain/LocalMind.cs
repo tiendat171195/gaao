@@ -482,7 +482,24 @@ namespace PawAI.Pet
             return new LlmCall { User = sb.ToString(), Grammar = "root ::= [^\\n]+", MaxTokens = 40, Temperature = 0.85f };
         }
 
-        /// <summary>Làm sạch câu bé trả lời (null nếu hỏng / lạc tiếng / lộ "là máy").</summary>
+        /// <summary>
+        /// Bé tự nói 1 câu về chuyện lúc này (đón chủ quay lại, kể chuyện cũ, kể giấc mơ, ra chỗ yêu thích...): não chọn lúc + chuyện,
+        /// LLM chỉ viết lời. Hồ sơ gọn cho nhanh (mốc 7).
+        /// </summary>
+        public static LlmCall Say(MindRequest r)
+        {
+            var sb = new StringBuilder(PetCard(r.Pet, true));
+            if (!string.IsNullOrEmpty(r.Weather)) sb.Append("Trời lúc này: ").Append(r.Weather.ToLowerInvariant()).Append('\n');
+            sb.Append("\nCHUYỆN LÚC NÀY: ").Append(BrainRules.Clean(r.DayFacts, SayFactsChars)).Append('\n');
+            sb.Append("\nViết 1 câu ngắn (dưới 18 chữ) ").Append(r.Pet.Name).Append(" tự nói với bạn lúc này, xưng \"mình\", gọi \"bạn\", giọng ")
+              .Append(Voice(r.Pet.Personality)).Append(". Đúng cảm xúc trong chuyện trên, chỉ kể chuyện trên, không bịa thêm, không giảng giải.");
+            return new LlmCall { User = sb.ToString(), Grammar = "root ::= [^\\n]+", MaxTokens = 44, Temperature = 0.85f };
+        }
+
+        /// <summary>Chuyện lúc này đưa cho LLM tối đa bấy nhiêu ký tự (đủ 1 ký ức / 1 giấc mơ + cảm xúc).</summary>
+        public const int SayFactsChars = 260;
+
+        /// <summary>Làm sạch câu bé trả lời (null nếu hỏng / lạc tiếng / lộ \"là máy\").</summary>
         public static string ParseAnswer(string text, string name)
         {
             string s = Line(text, name, MindRules.MaxAnswerChars * 2);
@@ -699,6 +716,7 @@ namespace PawAI.Pet
                 case MindKind.Ponder: Intent(request, job, Finish); break;   // Phase 22: chọn tâm trạng lúc này (cùng kiểu "Chọn: n / Vì: ...")
                 case MindKind.Chat: Chat(request, MindPrompts.Chat(request), job, Finish); break;
                 case MindKind.Wish: Chat(request, MindPrompts.Wish(request), job, Finish); break;
+                case MindKind.Say: Chat(request, MindPrompts.Say(request), job, Finish); break;
                 default: Plan(request, job, Finish); break;
             }
         }

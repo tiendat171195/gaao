@@ -132,7 +132,7 @@ namespace PawAI.Garden
         private DateTime _lastCuddleUtc = DateTime.MinValue;
         private DateTime _sentUtc, _retryUtc = DateTime.MinValue;
         private readonly System.Diagnostics.Stopwatch _clock = new System.Diagnostics.Stopwatch();
-        private readonly MindStat[] _stats = new MindStat[(int)MindKind.Wish + 1];
+        private readonly MindStat[] _stats = new MindStat[(int)MindKind.Say + 1];
         private bool _inFlight;
         private int _ticket;
         private DiaryEntry _reflectEntry;
@@ -147,6 +147,8 @@ namespace PawAI.Garden
         private string _envKey;
         private VoiceMood _chatMood;
         private DateTime _wishAsked;
+        private VoiceMood _sayMood;
+        private Func<bool> _sayFits;
 
         public BrainService(PetService pets, ITimeProvider time, EventBus bus, Func<DateTime, DateTime> toLocal = null, BrainConfig cfg = null,
                             ILog log = null)
@@ -333,6 +335,7 @@ namespace PawAI.Garden
             DateTime local = LocalNow;
             bool usual = AtUsualHour;   // tính trước khi đếm lần ghé này
             bool firstVisit = b.LastVisitUtc == default;
+            double gone = GoneHours(b);   // tính trước khi đếm lần ghé này
             double away = BrainRules.RecordVisit(b, _time.UtcNow, local);
             if (firstVisit || away >= 1.5) Owner(OwnerAct.Visit, false);
             if (away >= 24.0)   // chủ vắng cả ngày: bé quen tự lo hơn
@@ -342,19 +345,46 @@ namespace PawAI.Garden
                 OwnerRules.Today(b.Days, Today).Neglect += daysAway;
             }
             CheckMisses(b);
-            // chào bạn: câu bộ não LLM viết sẵn (vắng lâu thì câu "nhớ bạn", đúng giờ quen thì câu chào); không có câu thì bé kêu rung chào
-            if (away >= _cfg.MissYouHours) Say(Line(MindCue.Missed, VoiceMood.Hello), _cfg.VisitLineMinutes);
-            else if (usual && away >= 1.0) Say(Line(MindCue.Greeted, VoiceMood.Hello), _cfg.VisitLineMinutes);
-            if (away >= _cfg.MissYouHours)
+            // Brain thêm 1: vắng lâu thì não chọn cách đón (mừng quýnh / dỗi / rụt rè); lớp phản ứng làm dáng điệu, LLM viết lời đón
+            RecallData rc = b.Recall;
+            Welcome = WelcomeRules.Pick(b, rc != null ? RecallRules.Affinity(rc, "player") : 0f, rc?.Quirks?.Wary ?? 0.5f, gone);
+            WelcomeAwayHours = gone;
+            bool welcomed = Welcome != WelcomeKind.None && AskSay(WelcomeRules.Facts(Welcome, gone), WelcomeRules.MoodOf(Welcome));
+            // không có LLM viết lời đón: câu LLM viết sẵn (vắng lâu mà vẫn mừng thì câu "nhớ bạn", đúng giờ quen thì câu chào), không có thì bé chỉ kêu
+            if (!welcomed && Welcome == WelcomeKind.Overjoyed) Say(Line(gone >= _cfg.MissYouHours ? MindCue.Missed : MindCue.Greeted, VoiceMood.Happy), _cfg.VisitLineMinutes);
+            else if (!welcomed && Welcome == WelcomeKind.None && usual && away >= 1.0) Say(Line(MindCue.Greeted, VoiceMood.Hello), _cfg.VisitLineMinutes);
+            else if (!welcomed && Welcome != WelcomeKind.None && Welcome != WelcomeKind.Overjoyed) Say(PetLine.Sound(WelcomeRules.MoodOf(Welcome)), _cfg.VisitLineMinutes);   // dỗi thì càu nhàu, rụt rè thì kêu khẽ
+            if (gone >= _cfg.MissYouHours)
             {
                 string day = Today;
                 BrainRules.Nudge(b, TraitKind.Clingy, _cfg.MissClingy, day);
                 BrainRules.Nudge(b, TraitKind.Brave, _cfg.MissBrave, day);
-                int days = Math.Max(1, (int)Math.Round(away / 24.0));
-                BrainRules.Remember(b, "Bạn đi vắng " + days + " ngày, mình nhớ bạn lắm", day, 2);
+                BrainRules.Remember(b, WelcomeRules.Memory(Welcome, gone), day, 2);
             }
             _pets.Save();
             return away;
+        }
+
+        /// <summary>Brain thêm 1: lần ghé này bé đón bạn kiểu gì (lớp phản ứng đọc), bạn đã vắng bao nhiêu giờ.</summary>
+        public WelcomeKind Welcome { get; private set; }
+        public double WelcomeAwayHours { get; private set; }
+
+        /// <summary>Bạn vắng bao lâu kể từ lần cuối bé thấy bạn (rời app, chạm bé, hay lần ghé trước).</summary>
+        private double GoneHours(BrainData b)
+        {
+            DateTime last = b.LastVisitUtc;
+            if (b.LastSeenUtc > last) last = b.LastSeenUtc;
+            if (b.Recall != null && b.Recall.LastAttentionUtc > last) last = b.Recall.LastAttentionUtc;
+            return last == default ? 0 : Math.Max(0, (_time.UtcNow - last).TotalHours);
+        }
+
+        /// <summary>Bạn rời vườn (ẩn / thoát app): bé nhớ lúc bạn đi để lần sau biết bạn vắng bao lâu.</summary>
+        public void Leave()
+        {
+            BrainData b = Data;
+            if (b == null) return;
+            b.LastSeenUtc = _time.UtcNow;
+            _pets.Save();
         }
 
         /// <summary>
@@ -491,6 +521,30 @@ namespace PawAI.Garden
             };
             _wishAsked = w.StartUtc;
             Send(req, MindKind.Wish);
+        }
+
+        /// <summary>
+        /// Bé tự nói 1 câu về chuyện lúc này (não đã chọn lúc + chuyện; `facts` kể thẳng cho LLM). Không có LLM / đang bận / sắp hết lượt
+        /// (chừa cho chủ chat) thì false: bé chỉ kêu. `stillFits` kiểm lại lúc LLM viết xong (chuyện đã qua thì im).
+        /// </summary>
+        public bool AskSay(string facts, VoiceMood mood, Func<bool> stillFits = null)
+        {
+            BrainData b = Data;
+            if (b == null || string.IsNullOrWhiteSpace(facts) || Mind == null || !Mind.Available || _inFlight || ChatsLeft <= _cfg.WishLineReserve) return false;
+            MindPet pet = Sketch();
+            if (pet == null) return false;
+            var req = new MindRequest
+            {
+                Kind = (int)MindKind.Say,
+                Pet = pet,
+                DayFacts = BrainRules.Clean(facts, MindPrompts.SayFactsChars),
+                Weather = BrainRules.Clean(WeatherOf?.Invoke(Today), 40),
+            };
+            _sayMood = mood;
+            _sayFits = stillFits;
+            int ticket = _ticket;
+            Send(req, MindKind.Say);
+            return _ticket != ticket;
         }
 
         /// <summary>Nhờ LLM viết câu bé trả lời (đang nghĩ việc ngầm thì nhường, đang nghĩ chiến thuật / chat khác thì thôi).</summary>
@@ -946,7 +1000,7 @@ namespace PawAI.Garden
                 return;
             }
             string today = Today;
-            if (kind == MindKind.Chat || kind == MindKind.Wish)   // chat có lượt riêng: chủ nói chuyện không làm bé hết lượt ngẫm lại
+            if (kind == MindKind.Chat || kind == MindKind.Wish || kind == MindKind.Say)   // chat có lượt riêng: chủ nói chuyện không làm bé hết lượt ngẫm lại
             {
                 if (b.ChatDay != today)
                 {
@@ -978,7 +1032,7 @@ namespace PawAI.Garden
                 _inFlight = false;
                 MindReply clean = MindRules.Sanitize(reply, kind);
                 Measure(kind, _clock.ElapsedMilliseconds, clean != null);
-                if (clean == null && kind == MindKind.Wish)   // không viết được câu xin: bé đã kêu + có đám mây rồi
+                if (clean == null && (kind == MindKind.Wish || kind == MindKind.Say))   // không viết được: bé đã kêu / có đám mây rồi
                 {
                     LastError = error ?? "empty";
                     return;
@@ -1055,6 +1109,14 @@ namespace PawAI.Garden
                     WishState now = WishNow?.Invoke();
                     if (now == null || now.StartUtc != _wishAsked) return;
                     _bus.Publish(new PetAnswered(PetLine.Words(r.Answer, VoiceMood.Ask)));
+                    return;
+                }
+                case MindKind.Say:   // bé tự nói về chuyện lúc này (chỉ nói khi chuyện đó vẫn còn đúng)
+                {
+                    Func<bool> fits = _sayFits;
+                    _sayFits = null;
+                    if (fits != null && !fits()) return;
+                    _bus.Publish(new PetAnswered(PetLine.Words(r.Answer, _sayMood)));
                     return;
                 }
                 case MindKind.Chat:   // mốc 5: bé trả lời chủ
