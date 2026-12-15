@@ -125,6 +125,7 @@ namespace PawAI.App
             Services.Register(rank);
             var adventure = new PawAI.Battle.AdventureService(_pets, evo, health, economy, bus);   // Thám hiểm (Phase 7.2)
             Services.Register(adventure);
+            Services.Register(new PawAI.Battle.TowerService(_pets, evo, health, economy, time, bus));   // Leo tháp (G53): tiến độ 100 tầng
             var play = new PlayService(_pets, health, evo, time, bus);   // đồ chơi + trò chơi trong vườn (Phase 8.3)
             Services.Register(play);
             var farm = new FarmService(_pets, care, time, bus, economy, null, log);   // vườn rau: gieo, tưới, hái, bé ăn quả (Phase 10.2)

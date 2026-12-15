@@ -135,6 +135,15 @@ namespace PawAI.Battle
             if (now < _nextThink) return DuelCommand.Move(_mx, _my);
             _nextThink = now + 0.08f + (float)_rng.NextDouble() * (0.28f - 0.2f * _skill);
 
+            // sương mù: mất dấu đối thủ — lần mò về giữa bãi, không ra chiêu bừa (Leo tháp, Hồ Sương Mù)
+            if (sim.FogHides(side))
+            {
+                double a = _rng.NextDouble() * Math.PI * 2.0;
+                Set(-me.X * 0.3f + (float)Math.Cos(a) * 0.5f, -me.Y * 0.3f + (float)Math.Sin(a) * 0.5f);
+                _nextThink = now + 0.35f;
+                return DuelCommand.Move(_mx, _my);
+            }
+
             // 2) khiên hệ: theo hệ + tình hình
             if (sim.DefendReady(side) && WantsGuard(sim, me, them, edge))
                 return Act(DuelAction.Defend);
@@ -294,6 +303,13 @@ namespace PawAI.Battle
                 timeLeft = s.Delay;
                 id = s.Id;
                 Away(s.Zone, me.X, me.Y, out fx, out fy);
+            }
+            foreach (DuelPatch z in sim.Patches)   // luật bãi: bào tử / dung nham / cát lún đang hoặc sắp có tác dụng dưới chân
+            {
+                if (!z.Harmful || z.Warn >= timeLeft || z.Warn > 1.2f || !z.Contains(me.X, me.Y, pad)) continue;
+                timeLeft = Math.Max(0f, z.Warn);
+                id = z.Id;
+                Away(HuntZone.Circle(z.X, z.Y, z.Radius), me.X, me.Y, out fx, out fy);
             }
             foreach (DuelShot p in sim.Shots)
             {

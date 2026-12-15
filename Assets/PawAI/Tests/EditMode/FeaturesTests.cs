@@ -16,6 +16,7 @@ namespace PawAI.Tests
             Features.Reset();
             Assert.IsTrue(Features.Walks, "đi dạo (Dat 15/12: làm lại thành tính năng chính, bật mặc định)");
             Assert.IsFalse(Features.Pvp, "PvP / đấu 1vs1: mặc định tắt, bật ở bảng DEV");
+            Assert.IsFalse(Features.Tower, "leo tháp (G53): mặc định tắt");
             Assert.IsFalse(Features.Tricks, "dạy trò");
             Assert.IsFalse(Features.Kitchen, "bếp");
             Assert.IsFalse(Features.Shop, "quầy hàng + phụ kiện");
@@ -33,10 +34,10 @@ namespace PawAI.Tests
         {
             Features.EnableAll();
             Assert.IsFalse(Features.IsPhase1);
-            Assert.AreEqual(9, Features.DeferredOn, "đi dạo không còn tính là gác lại");
+            Assert.AreEqual(10, Features.DeferredOn, "đi dạo không còn tính là gác lại");
             Features.Kitchen = false;
-            Assert.AreEqual(8, Features.DeferredOn);
-            Assert.IsFalse(Features.IsPhase1, "còn 8 tính năng bật");
+            Assert.AreEqual(9, Features.DeferredOn);
+            Assert.IsFalse(Features.IsPhase1, "còn 9 tính năng bật");
         }
     }
 }

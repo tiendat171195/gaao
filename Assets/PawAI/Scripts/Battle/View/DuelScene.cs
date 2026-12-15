@@ -36,6 +36,16 @@ namespace PawAI.Battle.View
 
         /// <summary>Nút "Đấu trận nữa" trên thẻ kết quả (null = không có). Gọi sau khi đã rời màn trận.</summary>
         public Action Again;
+
+        /// <summary>Chữ trên 2 nút thẻ kết quả (null = "Về vườn" / "Đấu trận nữa"); Back gọi sau khi rời màn trận (vd mở lại bản đồ tháp).</summary>
+        public string BackLabel, AgainLabel;
+        public Action Back;
+
+        /// <summary>Leo tháp: tầng đang đánh (bãi theo chủ đề, luật bãi, đối thủ là quái / bé nhiễm bóng). null = 1vs1 thường.</summary>
+        public TowerFloor Tower;
+
+        /// <summary>Không tốn sức (Leo tháp: thua đánh lại miễn phí).</summary>
+        public bool Free;
     }
 
     /// <summary>Kết quả xếp hạng cho thẻ kết quả (App điền). EloBefore &lt; 0 = không đổi Elo (đấu tập / mất kết nối).</summary>
@@ -47,6 +57,10 @@ namespace PawAI.Battle.View
         public string Tier;
         public bool Promoted, Demoted;
         public int Coins;
+
+        /// <summary>Leo tháp: số sao tầng này sau trận (0..3), sao mới đạt thêm; -1 = không hiện hàng sao.</summary>
+        public int Stars = -1;
+        public int NewStars;
 
         /// <summary>Dòng thêm (vd "Đấu tập: không tính Elo", "Mất kết nối máy chủ").</summary>
         public List<string> Notes = new List<string>();
@@ -60,7 +74,7 @@ namespace PawAI.Battle.View
     ///    (<see cref="DuelGestures"/>, C# thuần). Vệt sáng màu hệ theo ngón tay, gesture nhận đúng thì bung biểu tượng chiêu.
     /// Luật ở <see cref="DuelSession"/> / <see cref="DuelSimulation"/>; đây chỉ đọc chạm, chạy hoạt cảnh + tiếng theo sự kiện.
     /// </summary>
-    public sealed class DuelScene : MonoBehaviour
+    public sealed partial class DuelScene : MonoBehaviour
     {
         private static readonly Vector3 ArenaPos = new Vector3(300f, 0f, 0f);   // xa vườn, camera không thấy vườn
 
@@ -90,6 +104,10 @@ namespace PawAI.Battle.View
         private bool _resultShown, _paid, _firstMove;
         private DuelHud _hud;
         private readonly HunterView[] _views = new HunterView[2];
+        private MonsterView _mon;   // Leo tháp: đối thủ là quái (bên đó không có HunterView)
+        private readonly Dictionary<int, MonsterView> _minions = new Dictionary<int, MonsterView>();
+        private readonly List<int> _minionGone = new List<int>();
+        private bool _hazardHinted;
         private GlowFx _glow;
         private DuelFx _fx;
         private IPointerInput _input;
@@ -122,12 +140,21 @@ namespace PawAI.Battle.View
             _log = s.Get<ILog>();
             _onExit = onExit;
             transform.position = ArenaPos;
-            _scenic = ArenaBuilder.BuildClearing(transform, Sim.Config.ArenaRegion, Sim.Config.ArenaRadius);
+            TowerFloor tw = o.Tower;
+            _scenic = tw != null ? ArenaBuilder.BuildClearing(transform, tw.Theme.Arena, Sim.Config.ArenaRadius, false)
+                                 : ArenaBuilder.BuildClearing(transform, Sim.Config.ArenaRegion, Sim.Config.ArenaRadius);
+            if (tw != null) DuelTowerProps.Build(transform, Sim);
             _views[Me] = HunterView.Create(transform, _pets, s.Get<EvolutionService>());
-            _views[Foe] = HunterView.Create(transform, o.FoeDna, o.FoeLook, o.FoeAccessory);
-            for (int i = 0; i < 2; i++) _views[i].Snap(Sim.Fighters[i].Body);
+            DuelFighter foeF = Sim.Fighters[Foe];
+            if (foeF.IsMonster) _mon = MonsterView.Create(transform, foeF.Monster, Mathf.Clamp(tw != null ? tw.Theme.Arena : 0, 0, 4));
+            else
+            {
+                _views[Foe] = HunterView.Create(transform, o.FoeDna, o.FoeLook, o.FoeAccessory);
+                if (tw != null) VillainLook.Apply(_views[Foe], tw.Boss);
+            }
+            for (int i = 0; i < 2; i++) _views[i]?.Snap(Sim.Fighters[i].Body);
             _glow = GlowFx.Create(transform);
-            _fx = DuelFx.Create(transform, _glow, _session, _views[0], _views[1]);
+            _fx = DuelFx.Create(transform, _glow, _session, _views[0], _views[1], _mon, tw != null && !foeF.IsMonster, tw != null && tw.Boss);
             _fx.Shake = Shake;
             _cam = Camera.main;
             if (_cam != null)
@@ -145,10 +172,14 @@ namespace PawAI.Battle.View
             string foeSub = (o.FoePlayer ?? "") + (string.IsNullOrEmpty(o.FoeTitle) ? "" : " · " + o.FoeTitle);
             _hud = DuelHud.Create(transform, _pets.Current.Name, o.FoeName ?? "Đối thủ", foeSub, OnQuit);
             _hud.SetElements(me.Kit.Element, foe.Kit.Element);
+            string foeLine = foe.IsMonster ? (foe.Monster.Def.Name + (tw != null && tw.Boss ? " · Trùm" : foe.Monster.Elite ? " · Đầu đàn" : ""))
+                                           : KitLine(foe.Kit);
             _hud.ShowVs(_pets.Current.Name, me.Kit.Element, KitLine(me.Kit), o.FoeName ?? "Đối thủ", foe.Kit.Element,
-                        (string.IsNullOrEmpty(o.FoePlayer) ? "" : o.FoePlayer + " · ") + KitLine(foe.Kit), ArenaLobby.MatchLine(me.Kit.Element, foe.Kit.Element));
+                        (string.IsNullOrEmpty(o.FoePlayer) ? "" : o.FoePlayer + " · ") + foeLine,
+                        tw != null && tw.Boss && tw.Theme.Boss != null ? tw.Theme.Boss.Title : ArenaLobby.MatchLine(me.Kit.Element, foe.Kit.Element));
             _hud.SetMatchup(DuelElements.Match(me.Kit.Element, foe.Kit.Element));
             if (o.Practice) _hud.Tag("ĐẤU TẬP");
+            if (tw != null) _hud.Tag(TowerTag(tw));
             // lần đầu: thẻ cách chơi (trận qua máy chủ không chờ được: chỉ hiện gợi ý)
             if (s.TryGet(out SettingsService settings) && !settings.HasSeenHowTo("duel"))
             {
@@ -164,6 +195,13 @@ namespace PawAI.Battle.View
             Sfx.Play(SoundId.Fight, 0.55f);
             _log.Info("[PawAI] Vào trận 1vs1" + (_session.Networked ? " (máy chủ)" : "") + ": " + HuntSkills.Describe(me.Kit) + " vs " + HuntSkills.Describe(foe.Kit));
         }
+
+        /// <summary>Nhãn góc màn Leo tháp: "TẦNG 10 · TRÙM", "TẦNG 7 · THỬ THÁCH"...</summary>
+        public static string TowerTag(TowerFloor f) =>
+            "TẦNG " + f.Number + (f.Boss ? " · TRÙM" : f.Elite ? " · TINH NHUỆ" : f.Kind == TowerFloorKind.Trial ? " · THỬ THÁCH" : "");
+
+        private Vector3 CenterOf(int side) =>
+            _views[side] != null ? _views[side].Center : _mon != null ? _mon.Center : transform.position;
 
         public static string KitLine(BattleKit k) =>
             (k.HasSpecies ? k.SpeciesDef.Name + " · " : "") + ElementSkills.ElementName(k.Element) + " · " + ElementSkills.StageName(k.Stage);
@@ -216,12 +254,22 @@ namespace PawAI.Battle.View
                 OnEvent(e);
                 _fx.OnEvent(e);
             }
+            bool fog = Sim.FogHides(Me);   // Hồ Sương Mù: đối thủ ở xa bị sương che
             for (int i = 0; i < 2; i++)
             {
                 DuelFighter f = Sim.Fighters[i];
+                if (_views[i] == null) continue;
                 _views[i].Tick(f.Body, view);
-                if (i == Foe) _views[i].SetHidden(f.Body.Invisible);   // đối thủ ẩn mình: mình mất dấu
+                if (i == Foe) _views[i].SetHidden(f.Body.Invisible || fog);   // đối thủ ẩn mình: mình mất dấu
             }
+            if (_mon != null)
+            {
+                _mon.Tick(view);
+                bool show = !fog || !Sim.Fighters[Foe].Alive;
+                if (_mon.gameObject.activeSelf != show) _mon.gameObject.SetActive(show);
+            }
+            TickMinions(view);
+            if (_opt.Tower != null && Sim.Time > 4f) HazardHint();
             _glow.TimeScale = 1f;
             UpdateHud();
             if (_session.Networked && _session.Feed != null && !_session.Feed.Started && !_session.Finished && (_waitHintT -= dt) <= 0f)
@@ -332,15 +380,24 @@ namespace PawAI.Battle.View
 
         private void OnEvent(DuelEvent e)
         {
+            if (e.Side < 0)   // luật bãi
+            {
+                HazardEvent(e);
+                return;
+            }
             bool mine = e.Side == Me;
-            HunterView v = _views[e.Side == 1 ? 1 : 0];
-            DuelFighter f = Sim.Fighters[e.Side == 1 ? 1 : 0];
+            int sideIdx = e.Side == 1 ? 1 : 0;
+            HunterView v = _views[sideIdx];
+            DuelFighter f = Sim.Fighters[sideIdx];
+            Vector3 vc = CenterOf(sideIdx);
+            if (TowerEvent(e, f, mine, vc)) return;
             switch (e.Kind)
             {
                 case HuntEventKind.Hit:
                 {
                     int victim = e.Target == 1 ? 1 : 0;
-                    Vector3 at = _views[victim].Center;
+                    Vector3 at = e.Target < 0 ? transform.position + new Vector3(e.X, 0.5f, e.Y) : CenterOf(victim);
+                    if (e.Target >= 0 && victim == Foe) _mon?.Hit();
                     var look = (HuntLook)e.Value;
                     bool light = look == HuntLook.Bite || look == HuntLook.Swipe || look == HuntLook.Peck;
                     Sfx.PlayVaried(e.Crit ? SoundId.HitCrit : light ? SoundId.HitLight : SoundId.HitHeavy, 0.5f, 0.08f);
@@ -354,30 +411,30 @@ namespace PawAI.Battle.View
                     break;
                 }
                 case HuntEventKind.PetHurt:
-                    v.OnHurt();
+                    v?.OnHurt();
                     if (mine) Shake(e.Value == 1 ? 0.07f : 0.03f);
                     if (mine && !_firstMove && e.Value == 1) _hud.Hint("Thấy vùng đỏ dưới chân thì giữ + kéo để chạy ra!", 2.5f);
                     break;
                 case HuntEventKind.Bite:
-                    v.OnBite((HuntLook)e.Value);
+                    v?.OnBite((HuntLook)e.Value);
                     break;
                 case HuntEventKind.Lunge:
                     Sfx.PlayVaried(SoundId.Pounce, 0.25f, 0.1f);
                     break;
                 case HuntEventKind.Pounce:
-                    v.OnPounce();
+                    v?.OnPounce();
                     Sfx.PlayVaried(SoundId.Pounce, 0.55f, 0.08f);
                     break;
                 case HuntEventKind.Shot:
-                    v.OnCast(false);
+                    v?.OnCast(false);
                     break;
                 case HuntEventKind.Skill:
-                    v.OnCast(true);
-                    if (f.SkillDef != null) FxBurst.Popup(transform, v.Center + Vector3.up * 0.8f, f.SkillDef.Name + "!", mine ? new Color(0.75f, 0.9f, 1f) : new Color(1f, 0.7f, 0.6f), 0.2f);
+                    v?.OnCast(true);
+                    if (f.SkillDef != null) FxBurst.Popup(transform, vc + Vector3.up * 0.8f, f.SkillDef.Name + "!", mine ? new Color(0.75f, 0.9f, 1f) : new Color(1f, 0.7f, 0.6f), 0.2f);
                     DuelFx.PlayCast((HuntLook)e.Value);
                     break;
                 case HuntEventKind.Ultimate:
-                    v.OnUltimate();
+                    v?.OnUltimate();
                     _hud.Big(f.UltimateDef != null ? f.UltimateDef.Name.ToUpperInvariant() + "!" : "TUYỆT CHIÊU!", 1.2f);
                     Sfx.Play(SoundId.UltCharge, 0.55f);
                     DuelFx.PlayCast((HuntLook)e.Value);
@@ -385,7 +442,7 @@ namespace PawAI.Battle.View
                     Shake(0.08f);
                     break;
                 case HuntEventKind.Defend:
-                    if (f.DefenseDef != null) FxBurst.Popup(transform, v.Center + Vector3.up * 0.8f, f.DefenseDef.Name + "!", new Color(0.7f, 0.95f, 1f), 0.2f);
+                    if (f.DefenseDef != null) FxBurst.Popup(transform, vc + Vector3.up * 0.8f, f.DefenseDef.Name + "!", new Color(0.7f, 0.95f, 1f), 0.2f);
                     Sfx.Play(SoundId.Guard, 0.5f);
                     break;
                 case HuntEventKind.Shielded:
@@ -393,22 +450,22 @@ namespace PawAI.Battle.View
                     break;
                 case HuntEventKind.Dodged:
                     Sfx.PlayVaried(SoundId.Swish, 0.35f, 0.1f);
-                    FxBurst.Popup(transform, v.Center + Vector3.up * 0.5f, "NÉ!", new Color(0.6f, 0.95f, 1f), 0.18f);
+                    FxBurst.Popup(transform, vc + Vector3.up * 0.5f, "NÉ!", new Color(0.6f, 0.95f, 1f), 0.18f);
                     break;
                 case HuntEventKind.CounterReady:
                     if (!mine) break;
                     _slow = Mathf.Max(_slow, 0.25f);
-                    FxBurst.Popup(transform, v.Center + Vector3.up * 0.9f, "Né đẹp! Phản đòn!", new Color(0.65f, 0.95f, 1f), 0.2f);
+                    FxBurst.Popup(transform, vc + Vector3.up * 0.9f, "Né đẹp! Phản đòn!", new Color(0.65f, 0.95f, 1f), 0.2f);
                     Sfx.Play(SoundId.Chime, 0.35f, 1.4f);
                     break;
                 case HuntEventKind.Combo:
                     if (mine && e.Value > 0 && e.Value % 5 == 0) _hud.Big("Chuỗi " + e.Value + "!", 0.8f);
                     break;
                 case HuntEventKind.Healed:
-                    FxBurst.Popup(transform, v.Center + Vector3.up * 0.6f, "+" + Mathf.Max(1, Mathf.RoundToInt(e.Amount)), new Color(0.45f, 1f, 0.55f), 0.18f);
+                    FxBurst.Popup(transform, vc + Vector3.up * 0.6f, "+" + Mathf.Max(1, Mathf.RoundToInt(e.Amount)), new Color(0.45f, 1f, 0.55f), 0.18f);
                     break;
                 case HuntEventKind.Stunned:
-                    FxBurst.Popup(transform, v.Center + Vector3.up * 0.7f, "Choáng!", new Color(1f, 0.9f, 0.4f), 0.17f);
+                    FxBurst.Popup(transform, vc + Vector3.up * 0.7f, "Choáng!", new Color(1f, 0.9f, 0.4f), 0.17f);
                     break;
                 case HuntEventKind.RageFull:
                     if (!mine) break;
@@ -422,10 +479,15 @@ namespace PawAI.Battle.View
                             : "Tuyệt chiêu mở khi bé lên Adult — chăm bé lớn nhé!", 2f);
                     break;
                 case HuntEventKind.Kill:
+                {
+                    if (e.Target < 0) break;   // quái con bị hạ (MinionGone lo)
+                    int dead = e.Target == 1 ? 1 : 0;
                     Sfx.Play(SoundId.Boom, 0.5f, 0.8f);
-                    _views[e.Target == 1 ? 1 : 0].OnDead();
+                    if (_views[dead] != null) _views[dead].OnDead();
+                    else _mon?.Die();
                     _slow = 0.6f;
                     break;
+                }
                 case HuntEventKind.Won:
                 case HuntEventKind.Lost:
                     break;
@@ -503,6 +565,11 @@ namespace PawAI.Battle.View
             _fogEnd0 = RenderSettings.fogEndDistance;
             _fogColor0 = RenderSettings.fogColor;
             _camBg0 = _cam.backgroundColor;
+            if (_opt.Tower != null)
+            {
+                TowerFog(_opt.Tower.Theme);
+                return;
+            }
             if (_scenic == null) return;
             System.Numerics.Vector4 t = _scenic.FogTint;
             Color fog = Color.Lerp(_fogColor0, new Color(t.X, t.Y, t.Z), _scenic.FogMix);
@@ -536,17 +603,17 @@ namespace PawAI.Battle.View
             if (_paid) return;
             _paid = true;
             bool won = _session.Won;
-            if (won) _views[Me].OnWin();
+            if (won) _views[Me]?.OnWin();
             _hud.Big(won ? "THẮNG!" : _session.MyOutcome == BattleOutcome.Draw ? "HÒA" : "THUA", 1.6f);
             Sfx.Music(MusicId.None);
             Sfx.Play(won ? SoundId.Win : SoundId.Lose, 0.7f);
-            if (_pets.HasPet)
+            if (_pets.HasPet && !_opt.Free)
             {
                 var c = new BattleSessionConfig();
                 _pets.Spend(NeedType.Energy, c.FightEnergyCost);
                 _pets.Spend(NeedType.Satiety, c.FightSatietyCost);
             }
-            _bus?.Publish(new BattleEnded((int)(_opt.Practice ? BattleMode.BotFight : BattleMode.Ranked), won));
+            _bus?.Publish(new BattleEnded((int)(_opt.Practice || _opt.Tower != null ? BattleMode.BotFight : BattleMode.Ranked), won));
             _log.Info("[PawAI] Hết trận 1vs1: " + _session.MyOutcome + " (" + _session.Reason + ")" + (_session.HpFixes > 0 ? " · sửa máu " + _session.HpFixes : ""));
         }
 
@@ -558,7 +625,7 @@ namespace PawAI.Battle.View
             DuelFighter me = Sim.Fighters[Me], foe = Sim.Fighters[Foe];
             string how = _session.Reason == "left" ? (_session.Won ? "Đối thủ đã rời trận" : "Bỏ cuộc")
                        : _session.Reason == "time" ? "Hết giờ: so máu còn lại"
-                       : _session.Won ? "Hạ gục " + (_opt.FoeName ?? "đối thủ") + "!" : _session.MyOutcome == BattleOutcome.Draw ? "Ngang tài ngang sức" : "Bé bị hạ gục";
+                       : _session.Won ? (_opt.Tower != null ? "Vượt " + _opt.Tower.Code + "!" : "Hạ gục " + (_opt.FoeName ?? "đối thủ") + "!") : _session.MyOutcome == BattleOutcome.Draw ? "Ngang tài ngang sức" : "Bé bị hạ gục";
             string title = _session.Won ? "Thắng!" : _session.MyOutcome == BattleOutcome.Draw ? "Hòa" : "Thua";
             var stats = new[]
             {
@@ -567,11 +634,19 @@ namespace PawAI.Battle.View
                 new DuelHud.Stat(UiIcon.Bolt, "Né", me.Dodges.ToString(), foe.Dodges.ToString()),
                 new DuelHud.Stat(UiIcon.Heart, "Máu còn", Mathf.RoundToInt(me.Hp01 * 100f) + "%", Mathf.RoundToInt(foe.Hp01 * 100f) + "%"),
             };
-            var buttons = new List<KeyValuePair<string, Action>> { new KeyValuePair<string, Action>("Về vườn", Exit) };
+            Action back = _opt.Back;
+            var buttons = new List<KeyValuePair<string, Action>>
+            {
+                new KeyValuePair<string, Action>(_opt.BackLabel ?? "Về vườn", () =>
+                {
+                    Exit();
+                    back?.Invoke();
+                }),
+            };
             if (_opt.Again != null)
             {
                 Action again = _opt.Again;
-                buttons.Add(new KeyValuePair<string, Action>(_opt.Practice ? "Đấu tập tiếp" : "Đấu trận nữa", () =>
+                buttons.Add(new KeyValuePair<string, Action>(_opt.AgainLabel ?? (_opt.Practice ? "Đấu tập tiếp" : "Đấu trận nữa"), () =>
                 {
                     Exit();
                     again();
@@ -589,6 +664,9 @@ namespace PawAI.Battle.View
                 _cam.fieldOfView = _camFov;
             }
             RestoreFog();
+            foreach (MonsterView mv in _minions.Values)
+                if (mv != null) Destroy(mv.gameObject);
+            _minions.Clear();
             if (Application.isMobilePlatform) Screen.orientation = ScreenOrientation.Portrait;
             _pets.Save();
             Action done = _onExit;

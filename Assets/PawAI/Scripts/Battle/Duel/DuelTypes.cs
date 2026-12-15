@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using PawAI.Pet;
 
 namespace PawAI.Battle
@@ -83,7 +84,66 @@ namespace PawAI.Battle
         /// <summary>Xuyên giáp của đòn hệ × bấy nhiêu (xuyên giáp đánh bé có DEF ngang ATK quá đau).</summary>
         public float ArmorPierceMul = 0.5f;
 
+        // ---------------------------------------------------------------- Leo tháp (G53): quái + boss + luật bãi
+
+        /// <summary>Đòn hệ trúng quái sợ hệ đó × MonsterWeak, quái kháng × MonsterResist (Săn quái ×1,35 / ×0,7: 1vs1 nhẹ hơn chút).</summary>
+        public float MonsterWeak = 1.25f;
+        public float MonsterResist = 0.8f;
+
+        /// <summary>Quái đầu đàn (tầng tinh anh): thân to hơn bấy nhiêu lần.</summary>
+        public float EliteSize = 1.25f;
+
+        /// <summary>Quái trùm gọi quái con: tối đa bấy nhiêu con cùng lúc. Quái con chạy tới sát bé rồi nổ (vùng đỏ nhỏ), sống tối đa MinionLife giây.</summary>
+        public int MinionCap = 2;
+        public float MinionLife = 9f;
+        public float MinionWindup = 0.75f;
+        public float MinionRadius = 0.85f;
+        public float MinionPower = 2.2f;
+
+        /// <summary>Boss bé nhiễm bóng: còn ≤ PhaseTwoBelow máu thì gầm (miễn thương RoarSeconds giây), ATK × PhaseTwoAtk;
+        /// ≤ EnrageBelow thì nổi giận: chạy nhanh × EnrageSpeed, hồi chiêu × EnrageCooldown.</summary>
+        public float BossPhaseTwoAtk = 1.1f;
+        public float BossEnrageSpeed = 1.12f;
+        public float BossEnrageCooldown = 0.7f;
+        public float BossRoarSeconds = 1.1f;
+
+        /// <summary>Boss bé nhiễm bóng hồi máu (khiên nước, hút máu) × bấy nhiêu.</summary>
+        public float BossHealMul = 0.6f;
+
+        /// <summary>Luật bãi đang bật (Leo tháp). None = bãi trơn như trận 1vs1.</summary>
+        public DuelHazard Hazard = DuelHazard.None;
+        public DuelHazardConfig Hazards = new DuelHazardConfig();
+
         internal static float At(float[] a, BattleElement e) => a != null && (int)e >= 0 && (int)e < a.Length ? a[(int)e] : 1f;
+    }
+
+    /// <summary>
+    /// Luật bãi của Leo tháp (GDD G53): mỗi chủ đề tháp 1 luật nhẹ, tác dụng lên CẢ 2 bên (dụ đối thủ vào vùng nguy hiểm cũng được).
+    /// Chạy trong trận (tất định theo seed), có vùng báo trước như chiêu.
+    /// </summary>
+    public enum DuelHazard
+    {
+        None = 0,
+        /// <summary>Rừng Nấm: nấm độc mọc lên rồi nổ bào tử — trúng thì chậm + trúng độc nhẹ.</summary>
+        Spores = 1,
+        /// <summary>Hồ Sương Mù: sương dày, vùng đỏ ở xa mờ đi (bot khó thấy chiêu từ xa hơn).</summary>
+        Fog = 2,
+        /// <summary>Đồi Cỏ Gió: từng cơn gió (báo trước bằng mũi tên) đẩy lệch cả 2 bé.</summary>
+        Wind = 3,
+        /// <summary>Hang Pha Lê: cột pha lê giữa bãi — chặn đường đi, đạn chạm cột thì bật lại.</summary>
+        Crystals = 4,
+        /// <summary>Núi Lửa: dung nham trào lên thành vũng, đứng trong vũng thì bị đốt.</summary>
+        Lava = 5,
+        /// <summary>Đầm Lầy Độc: vũng lầy cố định, lội qua thì chạy chậm.</summary>
+        Swamp = 6,
+        /// <summary>Đồng Tuyết: mặt băng trơn — chạy có đà, khó dừng, khó đổi hướng.</summary>
+        Ice = 7,
+        /// <summary>Sa Mạc Cát: hố cát lún mở ra (báo trước), hút ai đứng gần vào giữa.</summary>
+        Quicksand = 8,
+        /// <summary>Thành Cổ Bóng Tối: bãi tối, chỉ có vài ngọn đèn — đứng trong ánh đèn đánh mạnh hơn.</summary>
+        Darkness = 9,
+        /// <summary>Đỉnh Tháp Sấm: sét đánh xuống chỗ 2 bé đang đứng (báo trước), trúng thì mất máu + choáng ngắn.</summary>
+        Lightning = 10,
     }
 
     /// <summary>Lệnh 1 bên gửi trong 1 bước: chạy theo hướng (giữ tới lệnh sau) + 1 thao tác (Vồ / chiêu hệ / khiên / Tuyệt chiêu).</summary>
@@ -205,11 +265,25 @@ namespace PawAI.Battle
         internal bool Hit, NearMiss;
     }
 
+    /// <summary>Vùng chờ rơi của ai: chiêu của bé / đòn quái (vùng đỏ báo trước, quái tự ra đòn) / luật bãi (Owner = -1, trúng cả 2 bên).</summary>
+    public enum DuelStrikeKind : byte { Skill = 0, Monster = 1, Hazard = 2 }
+
     /// <summary>Chiêu đang chờ rơi xuống (View vẽ vùng báo trước màu hệ của bên tung).</summary>
     public sealed class DuelStrike
     {
         public int Id;
+
+        /// <summary>Bên tung (0 / 1); -1 = luật bãi.</summary>
         public int Owner;
+        public DuelStrikeKind Kind;
+
+        /// <summary>Chỉ để báo trước (đòn quái: quái tự ra đòn đúng lúc; bot + View đọc vùng này). Hết giờ thì tắt, không tự gây đòn.</summary>
+        public bool WarnOnly;
+
+        /// <summary>Đòn quái bị cắt ngang (khựng / phá thế): vùng tắt, không nổ.</summary>
+        public bool Cancelled;
+
+        public DuelHazard Hazard;
         public HuntZone Zone;
         public float Delay;
         public HuntSkillDef Skill;
@@ -218,12 +292,53 @@ namespace PawAI.Battle
         public bool Done;
     }
 
+    /// <summary>Đối thủ là quái (Leo tháp): loại quái + chỉ số trong trận (máu = Hp × HpScale như bé) + đầu đàn.</summary>
+    public struct DuelMonsterSpec
+    {
+        public MonsterKind Kind;
+        public HunterStats Stats;
+        public bool Elite;
+    }
+
+    /// <summary>Boss bé nhiễm bóng (Leo tháp): 2 giai đoạn + nổi giận; Shifter = đổi hệ mỗi khi mất 1/5 máu (Chúa Tể Bóng Đêm).</summary>
+    public enum DuelBossKind : byte { None = 0, Villain = 1, Shifter = 2 }
+
     /// <summary>1 bé trong trận 1vs1: thân + vị trí dùng lại <see cref="Hunter"/> của Săn quái, cùng bộ chiêu theo loài × hệ × giai đoạn.</summary>
     public sealed class DuelFighter
     {
         public int Side;
         public Hunter Body;
         public BattleKit Kit;
+
+        /// <summary>Nửa bề ngang thân (m): bé = HunterSize, quái theo MonsterDef (đầu đàn to hơn).</summary>
+        public float Size;
+
+        /// <summary>Đối thủ là quái (Leo tháp): trạng thái đòn quái (lấy đà / ra đòn / nghỉ, vùng đỏ, thế đứng, giai đoạn trùm). null = bé.</summary>
+        public HuntMonster Monster;
+        public bool IsMonster => Monster != null;
+
+        /// <summary>Boss bé nhiễm bóng: loại boss, giai đoạn (0 → 1 → 2 nổi giận), đang gầm (miễn thương), bậc đổi hệ đã qua.</summary>
+        public DuelBossKind Boss;
+        public int BossPhase;
+        public bool Enraged;
+        public int ShiftStep;
+
+        /// <summary>Boss đang gầm sang giai đoạn 2: đứng yên, không ăn đòn.</summary>
+        public float RoarLeft;
+
+        /// <summary>Đã bật khiên hệ lần nào chưa (thử thách "không dùng khiên").</summary>
+        public bool UsedGuard;
+
+        /// <summary>Đà chạy trên băng (luật bãi Đồng Tuyết).</summary>
+        public float VelX, VelY;
+
+        /// <summary>Quái: các vùng báo đòn đang lấy đà (cắt ngang thì tắt hết) + phần thời gian thêm sau lúc ra đòn (nhảy đè / lao húc).</summary>
+        internal readonly List<DuelStrike> Warns = new List<DuelStrike>();
+        internal float WarnExtra;
+        /// <summary>Quái vừa bị cào cắt đòn: lần lấy đà kế không bị cào thường cắt nữa (vồ / phản đòn / chiêu mạnh vẫn cắt).</summary>
+        internal bool Braced;
+        /// <summary>Nhịp tính máu khi đứng trong vùng luật bãi.</summary>
+        internal float HazardTick;
 
         public HuntMeleeDef Melee;
         public HuntPounceDef PounceDef;

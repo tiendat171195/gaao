@@ -587,6 +587,20 @@ namespace PawAI.App
             if (Features.Pvp && S.Get<PetService>().HasPet && GUILayout.Button("Đấu tập 1vs1", _button))
                 SceneFlow.EnterDuelPractice();
             GUILayout.EndHorizontal();
+            if (S.TryGet(out PawAI.Battle.TowerService tower))   // Leo tháp (G53): nút DEV chạy được cả khi cờ tắt (để test)
+            {
+                Section("Leo tháp" + (Features.Tower ? "" : " (đang gác)"));
+                GUILayout.Label($"Cao nhất: tầng {tower.Highest} · ★ {tower.TotalStars}/300 · {tower.Title ?? "chưa có danh hiệu"}", _small);
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Bản đồ tháp", _button)) SceneFlow.OpenTower();
+                if (S.Get<PetService>().HasPet && GUILayout.Button("Đánh tầng kế", _button)) SceneFlow.EnterTowerFloor(tower.NextFloor);
+                GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Qua 9 tầng", _button)) tower.SetAllForDebug(9);
+                if (GUILayout.Button("Mở hết (1 sao)", _button)) tower.SetAllForDebug(100);
+                if (GUILayout.Button("Xóa tiến độ", _button)) tower.SetAllForDebug(0);
+                GUILayout.EndHorizontal();
+            }
         }
 
         /// <summary>Coin (điểm danh + thưởng săn quái). Quảng cáo / quầy hàng / phụ kiện / đấu trường / rank / nhiệm vụ ngày chỉ hiện khi bật lại.</summary>

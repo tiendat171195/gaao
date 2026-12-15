@@ -14,10 +14,11 @@ namespace PawAI.Battle.View
         /// Bãi rừng tròn cho Săn quái kiểu mới (Phase 11.4, nhìn từ trên xuống): nền tròn bán kính `radius` m theo màu vùng,
         /// viền đậm ở mép (quái đi vào từ đây), vòng cây / nấm / đá / tinh thể quanh bãi, đất ngoài bãi tối hơn.
         /// </summary>
-        public static ArenaScene BuildClearing(Transform transform, int theme, float radius)
+        /// <param name="scenic">false = luôn dựng bãi tròn bằng code (Leo tháp: bãi tròn trơn khớp luật trận, 10 chủ đề 0–9).</param>
+        public static ArenaScene BuildClearing(Transform transform, int theme, float radius, bool scenic = true)
         {
-            ArenaScene scenic = ArenaScenic.Build(transform, theme, radius);   // chương 1–3: cảnh đẹp dùng chung cây / đá / nấm của vườn
-            if (scenic != null) return scenic;
+            ArenaScene built = scenic ? ArenaScenic.Build(transform, theme, radius) : null;   // chương 1–3: cảnh đẹp dùng chung cây / đá / nấm của vườn
+            if (built != null) return built;
             int t = Mathf.Clamp(theme, 0, ThemeColors.Length - 1);
             string[] c = ThemeColors[t];
             Prim.Make(PrimitiveType.Cylinder, transform, new Vector3(0f, -0.08f, 0f), new Vector3(60f, 0.05f, 60f), Prim.Hex(c[2]) * 0.8f, smoothness: 0.02f);
@@ -68,6 +69,75 @@ namespace PawAI.Battle.View
                         Prim.Make(PrimitiveType.Sphere, transform, p + Vector3.up * 0.25f, new Vector3(R(0.7f, 1.3f), R(0.5f, 0.9f), R(0.6f, 1.1f)), Prim.Hex("#3A2E2B"), smoothness: 0.1f);
                         if (i % 3 == 0) Prim.Make(PrimitiveType.Cylinder, transform, p * 1.05f + Vector3.up * -0.01f, new Vector3(R(0.8f, 1.4f), 0.01f, R(0.6f, 1f)), Prim.Hex("#FF8C2E"), smoothness: 0.9f);
                         break;
+                    case 5:   // đầm lầy độc: cây chết, lau sậy, vũng độc phát sáng
+                        if (i % 3 == 0)
+                        {
+                            float h = R(1.6f, 2.6f);
+                            Prim.Make(PrimitiveType.Cylinder, transform, p + Vector3.up * h * 0.5f, new Vector3(0.28f, h * 0.5f, 0.28f), Prim.Hex("#3B3328"),
+                                      rotation: Quaternion.Euler(R(-10f, 10f), 0f, R(-12f, 12f)));
+                            Prim.Make(PrimitiveType.Cylinder, transform, p + new Vector3(0.3f, h * 0.8f, 0f), new Vector3(0.1f, 0.5f, 0.1f), Prim.Hex("#3B3328"),
+                                      rotation: Quaternion.Euler(0f, 0f, -50f));
+                        }
+                        else if (i % 3 == 1)
+                            for (int k = 0; k < 3; k++)
+                                Prim.Make(PrimitiveType.Cylinder, transform, p + new Vector3(R(-0.3f, 0.3f), 0.35f, R(-0.3f, 0.3f)), new Vector3(0.04f, R(0.3f, 0.55f), 0.04f), Prim.Hex("#6F7A3E"));
+                        else Prim.Make(PrimitiveType.Cylinder, transform, p * 1.02f + Vector3.up * -0.01f, new Vector3(R(0.9f, 1.5f), 0.01f, R(0.7f, 1.1f)), Prim.Hex("#8FD14F"), smoothness: 0.9f);
+                        break;
+                    case 6:   // đồng tuyết: thông phủ tuyết, ụ tuyết, gai băng
+                        if (i % 2 == 0)
+                        {
+                            float h = R(1.4f, 2.4f);
+                            Prim.Make(PrimitiveType.Cylinder, transform, p + Vector3.up * 0.3f, new Vector3(0.22f, 0.3f, 0.22f), Prim.Hex("#5B4636"));
+                            for (int k = 0; k < 3; k++)
+                                Prim.Make(PrimitiveType.Cube, transform, p + Vector3.up * (0.6f + k * h * 0.28f), Vector3.one * (h * (0.55f - k * 0.13f)),
+                                          Prim.Hex(k == 2 ? "#F4F8FB" : "#3F6B57"), smoothness: 0.1f, rotation: Quaternion.Euler(45f, 45f + k * 15f, 0f));
+                        }
+                        else if (i % 4 == 1) Prim.Make(PrimitiveType.Sphere, transform, p + Vector3.up * 0.1f, new Vector3(R(1f, 1.8f), R(0.5f, 0.9f), R(0.9f, 1.4f)), Prim.Hex("#F4F8FB"), smoothness: 0.3f);
+                        else
+                        {
+                            float h = R(0.6f, 1.4f);
+                            Prim.Make(PrimitiveType.Cube, transform, p + Vector3.up * h * 0.4f, new Vector3(0.25f, h, 0.25f), Prim.Hex("#A9DDF5"), smoothness: 0.95f,
+                                      rotation: Quaternion.Euler(R(-15f, 15f), R(0f, 90f), R(-15f, 15f)));
+                        }
+                        break;
+                    case 7:   // sa mạc cát: xương rồng, đá sa thạch, cồn cát
+                        if (i % 3 == 0)
+                        {
+                            float h = R(0.9f, 1.6f);
+                            Prim.Make(PrimitiveType.Capsule, transform, p + Vector3.up * h * 0.5f, new Vector3(0.32f, h * 0.5f, 0.32f), Prim.Hex("#4E8F47"), smoothness: 0.2f);
+                            Prim.Make(PrimitiveType.Capsule, transform, p + new Vector3(0.28f, h * 0.55f, 0f), new Vector3(0.18f, h * 0.22f, 0.18f), Prim.Hex("#4E8F47"), smoothness: 0.2f);
+                        }
+                        else if (i % 3 == 1) Prim.Make(PrimitiveType.Cube, transform, p + Vector3.up * 0.3f, new Vector3(R(0.8f, 1.4f), R(0.5f, 1.1f), R(0.7f, 1.2f)), Prim.Hex("#C9824F"),
+                                                       smoothness: 0.05f, rotation: Quaternion.Euler(R(-8f, 8f), R(0f, 90f), R(-8f, 8f)));
+                        else Prim.Make(PrimitiveType.Sphere, transform, p + Vector3.up * -0.3f, new Vector3(R(2f, 3.2f), 1f, R(1.4f, 2.2f)), Prim.Hex("#E6C07E"), smoothness: 0.05f);
+                        break;
+                    case 8:   // thành cổ bóng tối: cột đá gãy, đuốc, cờ rách tím
+                        if (i % 2 == 0)
+                        {
+                            float h = R(1.2f, 3f);
+                            Prim.Make(PrimitiveType.Cylinder, transform, p + Vector3.up * h * 0.5f, new Vector3(0.5f, h * 0.5f, 0.5f), Prim.Hex("#575166"), smoothness: 0.1f);
+                            if (i % 4 == 0) Prim.Make(PrimitiveType.Cube, transform, p + Vector3.up * (h * 0.6f) + new Vector3(0f, 0f, 0.28f), new Vector3(0.45f, h * 0.5f, 0.02f), Prim.Hex("#5A2E7A"));
+                        }
+                        else
+                        {
+                            Prim.Make(PrimitiveType.Cylinder, transform, p + Vector3.up * 0.55f, new Vector3(0.08f, 0.55f, 0.08f), Prim.Hex("#3B3328"));
+                            Prim.Make(PrimitiveType.Sphere, transform, p + Vector3.up * 1.18f, Vector3.one * 0.22f, Prim.Hex("#FFB347") * 1.6f, smoothness: 0.9f);
+                        }
+                        break;
+                    case 9:   // đỉnh tháp sấm: mỏm đá nhọn, cột thu sét, mây đen thấp
+                        if (i % 3 == 0)
+                        {
+                            float h = R(1.5f, 3.2f);
+                            Prim.Make(PrimitiveType.Cube, transform, p + Vector3.up * h * 0.45f, new Vector3(0.6f, h, 0.6f), Prim.Hex("#3F4656"), smoothness: 0.1f,
+                                      rotation: Quaternion.Euler(R(-10f, 10f), R(0f, 90f), R(-10f, 10f)));
+                        }
+                        else if (i % 3 == 1)
+                        {
+                            Prim.Make(PrimitiveType.Cylinder, transform, p + Vector3.up * 1.1f, new Vector3(0.06f, 1.1f, 0.06f), Prim.Hex("#9AA3B5"), smoothness: 0.8f);
+                            Prim.Make(PrimitiveType.Sphere, transform, p + Vector3.up * 2.25f, Vector3.one * 0.16f, Prim.Hex("#8FD8FF") * 1.8f, smoothness: 0.9f);
+                        }
+                        else Prim.Make(PrimitiveType.Sphere, transform, p * 1.15f + Vector3.up * R(3.5f, 5f), new Vector3(R(3f, 4.5f), 1.1f, R(2f, 3f)), Prim.Hex("#2E3344"), smoothness: 0f);
+                        break;
                     default:   // hang pha lê: tinh thể
                     {
                         float h = R(0.8f, 2f);
@@ -89,6 +159,12 @@ namespace PawAI.Battle.View
             new[] { "#CFE0E2", "#BCD3D7", "#9FC3C9", "#DDE8EE" },   // 2 Hồ Sương
             new[] { "#6B5751", "#5C4A45", "#4A3B37", "#E9967A" },   // 3 Núi Lửa
             new[] { "#5A4E7D", "#4C416B", "#3E3557", "#2B2547" },   // 4 Hang Pha Lê
+            // Leo tháp (bãi tròn dựng bằng code)
+            new[] { "#5E6B3A", "#55613A", "#3B4428", "#6B7A4E" },   // 5 Đầm Lầy Độc
+            new[] { "#E8F1F7", "#DCE9F2", "#C3D6E3", "#D7E6F2" },   // 6 Đồng Tuyết
+            new[] { "#E8C88A", "#E0BC78", "#C9A060", "#F6D9A0" },   // 7 Sa Mạc Cát
+            new[] { "#4A4458", "#3E394B", "#2C2836", "#1E1B28" },   // 8 Thành Cổ Bóng Tối
+            new[] { "#5D6576", "#4F5666", "#3A404D", "#2A3040" },   // 9 Đỉnh Tháp Sấm
         };
 
         /// <summary>

@@ -18,6 +18,12 @@ namespace PawAI.Core
         /// <summary>PvP = đấu 1vs1 (cổng đấu trường sau sân tập ▸ DuelScene, nhiệm vụ đấu PvP; GDD G52). Đấu hình nộm ở sân tập + Thám hiểm không thuộc PvP.</summary>
         public static bool Pvp;
 
+        /// <summary>
+        /// Leo tháp (GDD G53): 100 tầng đấu 1vs1 với bot — bé nhiễm bóng + quái rừng, boss mỗi 10 tầng, 10 chủ đề. Cổng đấu trường
+        /// mở khi bật PvP hoặc Leo tháp (chỉ bật tháp thì cổng mở thẳng bản đồ tháp). Mặc định tắt; bảng DEV ▸ Săn mở thẳng bản đồ tháp để test.
+        /// </summary>
+        public static bool Tower;
+
         /// <summary>Dạy trò (thẻ Trò trong sổ tay, giữ bé + vuốt mũi tên, bé tự làm trò, mong muốn / nhiệm vụ làm trò).</summary>
         public static bool Tricks;
 
@@ -78,6 +84,7 @@ namespace PawAI.Core
         {
             Walks = true;   // Dat 15/12: đi dạo là tính năng chính, không gác nữa
             Pvp = false;
+            Tower = false;
             Tricks = false;
             Kitchen = false;
             Shop = false;
@@ -94,6 +101,7 @@ namespace PawAI.Core
         {
             Walks = true;
             Pvp = true;
+            Tower = true;
             Tricks = true;
             Kitchen = true;
             Shop = true;
@@ -105,10 +113,10 @@ namespace PawAI.Core
         }
 
         /// <summary>Mọi tính năng gác lại đều đang tắt (đúng bản Phase 1).</summary>
-        public static bool IsPhase1 => !Pvp && !Tricks && !Kitchen && !Shop && !SeedShop && !Book && !Quests && !Memorial && !TrainingGround;
+        public static bool IsPhase1 => !Pvp && !Tower && !Tricks && !Kitchen && !Shop && !SeedShop && !Book && !Quests && !Memorial && !TrainingGround;
 
         /// <summary>Số tính năng gác lại đang bật (bảng DEV hiện).</summary>
-        public static int DeferredOn => (Pvp ? 1 : 0) + (Tricks ? 1 : 0) + (Kitchen ? 1 : 0) + (Shop ? 1 : 0) + (SeedShop ? 1 : 0) + (Book ? 1 : 0) +
+        public static int DeferredOn => (Pvp ? 1 : 0) + (Tower ? 1 : 0) + (Tricks ? 1 : 0) + (Kitchen ? 1 : 0) + (Shop ? 1 : 0) + (SeedShop ? 1 : 0) + (Book ? 1 : 0) +
                                        (Quests ? 1 : 0) + (Memorial ? 1 : 0) + (TrainingGround ? 1 : 0);
     }
 }

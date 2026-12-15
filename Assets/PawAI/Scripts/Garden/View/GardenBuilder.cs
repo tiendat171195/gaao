@@ -407,8 +407,8 @@ namespace PawAI.Garden.View
                           keepCollider: true);   // giữ collider để chạm trúng hình nộm
                 Prim.Make(PrimitiveType.Sphere, dummy, new Vector3(0f, 1.85f, 0f), Vector3.one * 0.38f, Prim.Hex("#E8D9C4"));
             }
-            // cổng đấu trường (PvP, Phase 4) — Phase 1 gác PvP (Features.Pvp): không dựng cổng
-            if (PawAI.Core.Features.Pvp)
+            // cổng đấu trường (PvP, Phase 4; Leo tháp G53) — Phase 1 gác cả 2 (Features.Pvp / Features.Tower): không dựng cổng
+            if (PawAI.Core.Features.Pvp || PawAI.Core.Features.Tower)
             {
                 Transform gate = Prim.Group(obstacles, "ArenaGate", W(z.Center + GardenSpots.ArenaGateOffset));
                 gate.gameObject.AddComponent<ArenaGateView>();   // 2 cột có collider => chạm trúng cổng

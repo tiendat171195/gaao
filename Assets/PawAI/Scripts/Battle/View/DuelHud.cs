@@ -452,7 +452,8 @@ namespace PawAI.Battle.View
             bool ranked = reward != null && reward.EloBefore >= 0 && reward.EloAfter >= 0;
             int notes = reward?.Notes != null ? reward.Notes.Count : 0;
             int nStats = stats != null ? stats.Count : 0;
-            float h = 200f + 64f + (ranked ? 190f : 0f) + (reward != null && reward.Coins > 0 ? 76f : 0f) + (nStats > 0 ? 64f + nStats * 62f : 0f)
+            bool stars = reward != null && reward.Stars >= 0;
+            float h = 200f + 64f + (stars ? 120f : 0f) + (ranked ? 190f : 0f) + (reward != null && reward.Coins > 0 ? 76f : 0f) + (nStats > 0 ? 64f + nStats * 62f : 0f)
                     + notes * 46f + 40f + 160f;
             RectTransform layer = Ui.Node(_canvas.transform, "Result");
             Ui.Stretch(layer);
@@ -472,6 +473,24 @@ namespace PawAI.Battle.View
             Text howT = Ui.Fit(Ui.Label(card, how ?? "", 34, UiTheme.InkSoft, TextAnchor.MiddleCenter, true), 20);
             Ui.Place(howT.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, y - 24f), new Vector2(w - 80f, 48f));
             y -= 64f;
+            if (stars)   // Leo tháp: 3 sao (sao mới đạt nảy lên trễ dần)
+            {
+                int have = Mathf.Clamp(reward.Stars, 0, 3), fresh = Mathf.Clamp(reward.NewStars, 0, have);
+                for (int i = 0; i < 3; i++)
+                {
+                    bool on = i < have;
+                    float size = i == 1 ? 104f : 88f;
+                    Image star = Ui.Icon(card, UiIcon.Star, on ? UiTheme.Gold : new Color(0f, 0f, 0f, 0.14f), size);
+                    Ui.Place(star.rectTransform, new Vector2(0.5f, 1f), new Vector2((i - 1) * 120f, y - 56f + (i == 1 ? 10f : 0f)), new Vector2(size, size));
+                    if (on && i >= have - fresh)
+                    {
+                        var pop = star.gameObject.AddComponent<UiPop>();
+                        pop.Delay = 0.35f + 0.25f * i;
+                        pop.From = 2f;
+                    }
+                }
+                y -= 120f;
+            }
             if (ranked)
             {
                 int delta = reward.EloAfter - reward.EloBefore;

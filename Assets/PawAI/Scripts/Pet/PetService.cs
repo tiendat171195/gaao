@@ -83,6 +83,9 @@ namespace PawAI.Pet
         /// <summary>Tiến độ Thám hiểm (sao từng màn). File cũ chưa có thì tạo rỗng khi cần.</summary>
         public AdventureData Adventure;
 
+        /// <summary>Tiến độ Leo tháp (G53: sao từng tầng, rương khối). File cũ chưa có thì tạo rỗng khi cần.</summary>
+        public TowerData Tower;
+
         /// <summary>Nhiệm vụ ngày + chuỗi ngày đăng nhập + điểm đào hôm nay. File cũ chưa có thì tạo khi cần.</summary>
         public DailyData Daily;
 
@@ -278,6 +281,20 @@ namespace PawAI.Pet
                 if (a.Kills == null) a.Kills = new List<int>();   // file trước Phase 10.3
                 if (a.BookLevel == null) a.BookLevel = new List<int>();
                 return a;
+            }
+        }
+
+        /// <summary>Tiến độ Leo tháp (TowerService đọc / ghi qua đây). null nếu chưa nạp file lưu.</summary>
+        public TowerData Tower
+        {
+            get
+            {
+                if (_game == null) return null;
+                TowerData t = _game.Tower ?? (_game.Tower = new TowerData());
+                if (t.Stars == null) t.Stars = new List<int>();   // file sửa tay / lỗi: không để null
+                if (t.Trials == null) t.Trials = new List<int>();
+                if (t.Chests == null) t.Chests = new List<int>();
+                return t;
             }
         }
 
@@ -502,6 +519,16 @@ namespace PawAI.Pet
                 a.BookLevel?.Clear();
                 a.Wins = 0;
                 a.Losses = 0;
+            }
+            TowerData tw = _game.Tower;
+            if (tw != null)   // tháp: bé mới leo lại từ tầng 1 (rương nhận lại được như sao Thám hiểm)
+            {
+                tw.Stars?.Clear();
+                tw.Trials?.Clear();
+                tw.Chests?.Clear();
+                tw.Title = -1;
+                tw.Wins = 0;
+                tw.Losses = 0;
             }
             _game.Rank?.ResetForNewPet(_cfg.Rank.StartElo);
             _game.RankResetPending = true;   // rank trên máy chủ (nếu có tài khoản) xóa ở lần nối tới
