@@ -300,14 +300,20 @@ namespace PawAI.Garden.View
             }
         }
 
+        /// <summary>Tâm lòng đệm trong chòi ngủ (thế giới): bé đi ngủ thì nhảy vào nằm đây. null = chưa dựng vườn.</summary>
+        public static Vector3? BedNest { get; private set; }
+
+        // Đệm tròn có sẵn trong model chòi Zone_Bed (đo bằng Blender 15/12, tính theo khung bao model): lệch trái 6,3% bề ngang,
+        // lệch ra trước 8,5% bề sâu, lòng đệm cao 21% chiều cao chòi (sàn 10,5%, mép đệm 27%).
+        private static readonly Vector3 NestInBox = new Vector3(-0.063f, 0.21f, -0.085f);
+
         /// <summary>
-        /// Chòi ngủ + đệm ngủ trước chòi. Chòi có khối chặn NavMesh (Dat 13/12: bé "đi xuyên qua" chòi): bé đi vòng quanh chòi,
-        /// ngủ trên đệm ngoài trời cho camera thấy.
+        /// Chòi ngủ = chỗ ngủ duy nhất (15/12, Dat: "gom lại thành 1"): bé ngủ trên đệm có sẵn trong chòi, không còn đệm riêng ngoài trời.
+        /// Chòi có khối chặn NavMesh (Dat 13/12: bé "đi xuyên qua" chòi): bé đi vòng quanh chòi, đi ngủ thì đứng trước cửa rồi nhảy vào đệm.
         /// </summary>
         private static void BuildBed(GardenZone z, Transform decor, Transform obstacles)
         {
             Transform b = Prim.Group(decor, "Bed", W(z.Center));
-            BuildCushion(z, decor);
             var block = new GameObject("BedHouseBlock");   // chỉ là vật cản (không vẽ): NavMesh khoét chỗ chòi
             block.transform.SetParent(obstacles, false);
             block.transform.position = b.position;
@@ -317,25 +323,15 @@ namespace PawAI.Garden.View
                 Vector3 c = (m.Min + m.Max) * 0.5f;
                 col.center = new Vector3(c.x, m.Height * 0.5f, c.z);
                 col.size = new Vector3(Mathf.Max(0.5f, m.Size.x - 0.3f), m.Height, Mathf.Max(0.5f, m.Size.z - 0.45f));   // khung bao tính cả mái hiên: chặn đúng thân chòi, bé vẫn đứng trú dưới hiên
+                BedNest = b.TransformPoint(new Vector3(c.x + NestInBox.x * m.Size.x, m.Min.y + NestInBox.y * m.Height, c.z + NestInBox.z * m.Size.z));
                 return;
             }
+            BedNest = b.TransformPoint(new Vector3(0f, 0.16f, 0f));   // chòi khối cũ: nằm giữa nệm hồng
             col.center = new Vector3(0f, 0.3f, 0f);
             col.size = new Vector3(2.3f, 0.6f, 2.3f);
             Prim.Make(PrimitiveType.Cylinder, b, new Vector3(0f, 0.06f, 0f), new Vector3(2.5f, 0.06f, 2.5f), Prim.Hex("#E8D9C4"));
             Prim.Make(PrimitiveType.Cylinder, b, new Vector3(0f, 0.13f, 0f), new Vector3(1.9f, 0.05f, 1.9f), Prim.Hex("#F2B8B0"), smoothness: 0.1f);
             Prim.Make(PrimitiveType.Sphere, b, new Vector3(0f, 0.22f, 0.75f), new Vector3(0.9f, 0.26f, 0.5f), Prim.Hex("#FFF4E6"));
-        }
-
-        /// <summary>
-        /// Đệm ngủ tròn trước chòi (Dat 12/12): bé ngủ ở đây cho camera thấy, không chui vào chòi bị mái che.
-        /// 13/12: đặt hẳn ra trước chòi (trước đây đè lên mép chòi), 1 khối đệm liền có viền gối ôm (<see cref="PawAI.Garden.Scenery.PetBedGen"/>);
-        /// bé bước lên nằm trên mặt đệm (PetController nâng thân theo mặt đệm).
-        /// </summary>
-        private static void BuildCushion(GardenZone z, Transform decor)
-        {
-            Transform c = Prim.Group(decor, "BedCushion", W(z.UsePoint));
-            c.localRotation = Quaternion.Euler(0f, 15f, 0f);   // nếp vải không thẳng hàng với camera
-            SceneryUnity.Spawn(PawAI.Garden.Scenery.PetBedGen.Build(), c, "Cushion");
         }
 
         private static FoodSourceView BuildFoodHut(GardenZone z, Transform obstacles, Transform decor, bool flat)

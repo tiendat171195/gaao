@@ -389,27 +389,23 @@ namespace PawAI.Garden.View
                 if (local.magnitude > 1.5f) local = local.normalized * 1.5f;   // an toàn: bé bị đẩy xa ghế thì không bay theo
                 else _perchWorld = _benchSeat.Value - transform.position;
             }
-            else if (!_dead && !_bathHeld && BedDistance < PawAI.Garden.Scenery.PetBedGen.Radius + 0.05f)
+            else if (!_dead && !_bathHeld && a == PetActivity.Sleeping && GardenBuilder.BedNest.HasValue && BedDistance < 0.7f)
             {
-                // đệm ngủ (13/12): đệm là vật thật, bé đứng / nằm LÊN đệm chứ không lún xuyên qua: hình bé nâng theo mặt đệm,
-                // ngủ thì nhảy vào giữa đệm (lòng đệm), không nằm vắt trên mép
-                if (a == PetActivity.Sleeping && BedDistance < 0.6f)
-                    local = transform.InverseTransformPoint(BedCenter + Vector3.up * PawAI.Garden.Scenery.PetBedGen.PadTop);
-                else local = Vector3.up * PawAI.Garden.Scenery.PetBedGen.SurfaceHeight(BedDistance);
-                _perchWorld = transform.TransformVector(local);
+                // ngủ (15/12): từ trước cửa chòi nhảy qua vách thấp vào nằm giữa lòng đệm trong chòi (bé vẫn đứng trước cửa trên NavMesh)
+                Vector3 nest = GardenBuilder.BedNest.Value;
+                local = transform.InverseTransformPoint(nest);
+                if (local.magnitude > 1.8f) local = local.normalized * 1.8f;   // an toàn: bé bị đẩy xa chòi thì không bay theo
+                else _perchWorld = nest - transform.position;
             }
             _avatar.SetPerch(local);
             if (_col != null) _col.center = ColCenter + local;
         }
 
-        /// <summary>Tâm đệm ngủ trước chòi (thế giới, độ cao = mặt đất chỗ bé).</summary>
-        private Vector3 BedCenter => GardenSpots.BedCushion.ToGarden();
-
-        /// <summary>Khoảng cách mặt đất từ bé tới tâm đệm ngủ.</summary>
-        private float BedDistance => GroundDistance(BedCenter);
+        /// <summary>Khoảng cách mặt đất từ bé tới chỗ đứng trước cửa chòi ngủ.</summary>
+        private float BedDistance => GroundDistance(GardenSpots.BedCushion.ToGarden());
 
         /// <summary>
-        /// Lên đệm đi ngủ (13/12): như mèo thật, đứng trên đệm nhồi 2 chân trước vài giây, xoay người một chút rồi mới cuộn tròn.
+        /// Vào đệm trong chòi đi ngủ (13/12, 15/12): như mèo thật, đứng trên đệm nhồi 2 chân trước vài giây, xoay người một chút rồi mới cuộn tròn.
         /// Trả về true khi đang nhồi (chưa nằm ngủ).
         /// </summary>
         private bool UpdateBedKnead(float dt, float speed)
