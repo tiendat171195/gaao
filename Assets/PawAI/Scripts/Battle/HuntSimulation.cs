@@ -2003,25 +2003,15 @@ namespace PawAI.Battle
             m.FaceY = dy / d;
         }
 
-        private static void Face(Hunter h, float dx, float dy)
-        {
-            float d = (float)Math.Sqrt(dx * dx + dy * dy);
-            if (d < 1e-4f) return;
-            h.FaceX = dx / d;
-            h.FaceY = dy / d;
-        }
+        private static void Face(Hunter h, float dx, float dy) => HuntMath.Face(h, dx, dy);
 
-        private static float Dist(float ax, float ay, float bx, float by)
-        {
-            float dx = ax - bx, dy = ay - by;
-            return (float)Math.Sqrt(dx * dx + dy * dy);
-        }
+        private static float Dist(float ax, float ay, float bx, float by) => HuntMath.Dist(ax, ay, bx, by);
 
-        private static float Damage(float power, float atk, float def) => power * atk * atk / Math.Max(1f, atk + def);
+        private static float Damage(float power, float atk, float def) => HuntMath.Damage(power, atk, def);
 
-        private float Vary() => 0.92f + (float)_rng.NextDouble() * 0.16f;
+        private float Vary() => HuntMath.Vary(_rng.NextDouble());
 
-        private static float Clamp(float v, float lo, float hi) => v < lo ? lo : v > hi ? hi : v;
+        private static float Clamp(float v, float lo, float hi) => HuntMath.Clamp(v, lo, hi);
 
         private void Emit(HuntEventKind kind, int monster, float amount, bool crit, float x, float y, int value, HuntHitTag tag = HuntHitTag.None) =>
             (_stepping ? _events : _carry).Add(new HuntEvent { Kind = kind, Monster = monster, Amount = amount, Crit = crit, X = x, Y = y, Value = value, Tag = tag });
