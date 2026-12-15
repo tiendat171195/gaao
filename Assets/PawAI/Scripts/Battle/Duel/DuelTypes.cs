@@ -36,9 +36,12 @@ namespace PawAI.Battle
         /// <summary>Nộ khi bị trúng đòn (× phần đòn). Săn quái cho 8 / lần vì quái đánh thưa; 1vs1 trúng liên tục nên ít hơn.</summary>
         public float RageOnHurt = 3.5f;
 
-        /// <summary>Khắc hệ giữa 2 bé (vòng 5 hệ: Nước › Lửa › Thép › Ánh Sáng › Bóng Tối › Nước). Nhẹ hơn khắc quái.</summary>
-        public float WeakMultiplier = 1.15f;
-        public float ResistMultiplier = 0.87f;
+        /// <summary>
+        /// Khắc hệ giữa 2 bé (vòng 5 hệ: Nước › Lửa › Thép › Ánh Sáng › Bóng Tối › Nước). Nhẹ hơn khắc quái: cặp khắc thắng ~62–77%
+        /// (×1,15 / ×0,87 cũ ra 92–100%: ghép trúng hệ khắc là thua chắc).
+        /// </summary>
+        public float WeakMultiplier = 1.08f;
+        public float ResistMultiplier = 0.93f;
 
         /// <summary>Vồ trúng bé đang hở (choáng / đang tung chiêu) ăn × bấy nhiêu.</summary>
         public float OpenBonus = 1.4f;
@@ -55,26 +58,27 @@ namespace PawAI.Battle
         /// <summary>
         /// Chỉnh cân bằng riêng cho 1vs1 theo hệ (chỉ số mảng = BattleElement: None, Lửa, Nước, Sáng, Thép, Bóng). Bộ đòn vẫn là của PvE,
         /// nhưng có đòn mạnh khi đánh đám quái lại quá mạnh / yếu khi 2 bé đánh nhau (khiên nước hồi máu, xuyên giáp...). Số PvE không đổi.
-        /// Đo bằng Tools/DuelBalance.
+        /// Đo bằng Tools/DuelBalance (bot ngang tay, ngang chỉ số, vòng tròn 5 hệ): mỗi hệ thắng 45–55% ở cả Child / Teen / Adult / Ultimate
+        /// (cân lại 15/12/2026; trước đó Nước 30–36% ở Child, Nước / Sáng 61–63% và Lửa 40% ở Adult+).
         /// </summary>
         public float[] MeleeMul = { 1f, 1f, 1.35f, 1.15f, 0.8f, 1f };
-        public float[] SkillMul = { 1f, 1.4f, 0.85f, 1.3f, 0.95f, 1.2f };
+        public float[] SkillMul = { 1f, 1.37f, 1.85f, 1.5f, 0.93f, 0.88f };
 
         /// <summary>Chiêu hệ cấp 2 (từ Adult: đòn khác hẳn cấp 1 — vd Lửa phun lửa thay cầu lửa) chỉnh riêng.</summary>
-        public float[] BigSkillMul = { 1f, 1.4f, 0.85f, 1.3f, 0.95f, 1.2f };
-        public float[] UltimateMul = { 1f, 2.1f, 0.75f, 0.8f, 0.8f, 1.15f };
+        public float[] BigSkillMul = { 1f, 1.7f, 0.74f, 0.88f, 0.74f, 1.17f };
+        public float[] UltimateMul = { 1f, 2.05f, 0.54f, 0.68f, 1.08f, 1.06f };
 
         /// <summary>Máu chiêu hồi (sóng thần hồi % máu) × bấy nhiêu, làm chậm của chiêu × bấy nhiêu.</summary>
         public float SkillHealMul = 0.5f;
         public float SkillSlowMul = 1f;
 
         /// <summary>Khiên hệ: phần máu khiên nước + máu hồi × bấy nhiêu; hồi chiêu khiên × bấy nhiêu; giảm đòn còn (1 - (1 - DamageTaken) × GuardCut).</summary>
-        public float[] ShieldMul = { 1f, 1f, 0.4f, 1f, 1f, 1f };
-        public float[] GuardCooldownMul = { 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f };
+        public float[] ShieldMul = { 1f, 1f, 0.28f, 1f, 1f, 1f };
+        public float[] GuardCooldownMul = { 1.5f, 1.8f, 1.5f, 1.5f, 1.5f, 0.85f };
 
         /// <summary>Hồi khiên từ Adult chỉnh riêng (Adult có Tuyệt chiêu + chiêu cấp 2: khiên mạnh ở Teen có thể quá mạnh ở Adult, vd ẩn mình của Bóng).</summary>
-        public float[] AdultGuardCooldownMul = { 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f };
-        public float[] GuardCut = { 1f, 1f, 1f, 1f, 0.75f, 1f };
+        public float[] AdultGuardCooldownMul = { 1.5f, 1.8f, 1.5f, 1.5f, 1.5f, 1.5f };
+        public float[] GuardCut = { 1f, 0.98f, 1f, 0.61f, 0.75f, 1f };
 
         /// <summary>Xuyên giáp của đòn hệ × bấy nhiêu (xuyên giáp đánh bé có DEF ngang ATK quá đau).</summary>
         public float ArmorPierceMul = 0.5f;

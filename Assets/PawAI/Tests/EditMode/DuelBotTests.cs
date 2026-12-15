@@ -108,30 +108,47 @@ namespace PawAI.Tests
             Assert.Less(s.Gap, edge0 - 1f, "Lửa hăng: lao vào");
         }
 
+        /// <summary>
+        /// Vòng tròn 5 hệ (bot ngang tay, ngang chỉ số) ở mọi giai đoạn có hệ: không hệ nào trội / đuối hẳn, và khắc hệ là lợi thế chứ
+        /// không phải thắng chắc (cân lại 15/12/2026; Tools/DuelBalance đo 200 trận / cặp ra 45–55% mỗi hệ, cặp khắc ~62–77%).
+        /// </summary>
         [Test]
-        public void ElementRoundRobin_NoElementDominates()
+        public void ElementRoundRobin_EveryStage_Balanced_CountersNotDecisive()
         {
-            var wins = new Dictionary<BattleElement, float>();
-            var games = new Dictionary<BattleElement, int>();
-            ulong seed = 900UL;
-            foreach (BattleElement a in Elements)
-                foreach (BattleElement b in Elements)
-                {
-                    if (a == b) continue;
-                    for (int i = 0; i < 4; i++)
-                    {
-                        DuelSimulation s = Play(a, b, 3, 0.5f, 0.5f, seed++);
-                        float wa = s.Outcome == BattleOutcome.Win0 ? 1f : s.Outcome == BattleOutcome.Draw ? 0.5f : 0f;
-                        wins[a] = (wins.TryGetValue(a, out float x) ? x : 0f) + wa;
-                        wins[b] = (wins.TryGetValue(b, out float y) ? y : 0f) + 1f - wa;
-                        games[a] = (games.TryGetValue(a, out int ga) ? ga : 0) + 1;
-                        games[b] = (games.TryGetValue(b, out int gb) ? gb : 0) + 1;
-                    }
-                }
-            foreach (BattleElement e in Elements)
+            const int games = 16;
+            for (int stage = 1; stage <= 4; stage++)
             {
-                float rate = wins[e] / games[e];
-                Assert.That(rate, Is.InRange(0.25f, 0.75f), e + " thắng " + rate);
+                var wins = new Dictionary<BattleElement, float>();
+                var games0 = new Dictionary<BattleElement, int>();
+                var pair = new Dictionary<(BattleElement, BattleElement), float>();
+                ulong seed = 900UL + 1000UL * (ulong)stage;
+                foreach (BattleElement a in Elements)
+                    foreach (BattleElement b in Elements)
+                    {
+                        if (a == b) continue;
+                        for (int i = 0; i < games; i++)
+                        {
+                            DuelSimulation s = Play(a, b, stage, 0.5f, 0.5f, seed++);
+                            float wa = s.Outcome == BattleOutcome.Win0 ? 1f : s.Outcome == BattleOutcome.Draw ? 0.5f : 0f;
+                            wins[a] = (wins.TryGetValue(a, out float x) ? x : 0f) + wa;
+                            wins[b] = (wins.TryGetValue(b, out float y) ? y : 0f) + 1f - wa;
+                            games0[a] = (games0.TryGetValue(a, out int ga) ? ga : 0) + 1;
+                            games0[b] = (games0.TryGetValue(b, out int gb) ? gb : 0) + 1;
+                            pair[(a, b)] = (pair.TryGetValue((a, b), out float p) ? p : 0f) + wa;
+                        }
+                    }
+                foreach (BattleElement e in Elements)
+                {
+                    float rate = wins[e] / games0[e];
+                    Assert.That(rate, Is.InRange(0.38f, 0.62f), "giai đoạn " + stage + ": " + e + " thắng " + rate);
+                }
+                foreach (BattleElement a in Elements)
+                    foreach (BattleElement b in Elements)
+                    {
+                        if (a == b) continue;
+                        float ab = (pair[(a, b)] + games - pair[(b, a)]) / (2f * games);   // a đánh b, tính cả 2 phía sân
+                        Assert.LessOrEqual(ab, 0.85f, "giai đoạn " + stage + ": " + a + " thắng " + b + " " + ab);
+                    }
             }
         }
 

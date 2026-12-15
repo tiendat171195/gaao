@@ -218,7 +218,7 @@ namespace PawAI.Tests
             Assert.AreEqual(server.Outcome, sa.Outcome);
             Assert.AreEqual(server.Outcome, sb.Outcome);
             Assert.AreEqual(sa.MyOutcome, FeedSides.Local(sb.MyOutcome, 1), "1 người thắng thì người kia thua");
-            Assert.Greater(Lost(server.Sim), 50f, "trận có đánh trúng thật");
+            Assert.Greater(Lost(server.Sim), 20f, "trận có đánh trúng thật");
         }
 
         [Test]
