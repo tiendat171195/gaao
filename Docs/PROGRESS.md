@@ -754,6 +754,8 @@
 
 - **Brain thêm 1 — bé đón bạn quay lại theo độ tin** (Dec 15): vắng từ 8 giờ (tính từ lúc bạn rời app) thì bé đón theo độ tin + tính nết: tin bạn thì mừng quýnh chạy ào ra lăn lộn vẫy đuôi; bé bám bạn mà bị bỏ lâu (≥1 ngày) thì dỗi, quay lưng liếm lông, gọi không thèm lại cho tới khi bạn vuốt / cho ăn / khen (hoặc dỗi chán vài phút tự lại gần); chưa tin / đang giận / bé dè dặt thì rụt rè đứng xa nhìn rồi nhích lại từng chút. Lời đón do LLM viết qua kênh mới `MindKind.Say` (chuyện lúc này → 1 câu ngắn, ~300 token, chung hạn chat 40 câu/ngày); không có LLM thì bé chỉ kêu đúng tâm trạng. Bé nhớ lần đón vào ký ức. Test: `WelcomeTests`.
 
+- **Brain thêm 2 — bé tự kể chuyện cũ + kể giấc mơ** (Dec 15): lúc bạn ở vườn, thỉnh thoảng (cách nhau ≥50 phút, ≤3 chuyện/ngày, bé thức) bé chợt nhớ 1 ký ức từ hôm qua trở về trước và kể; ký ức hợp lúc này được ưu tiên (đang mưa thì nhớ chuyện mưa, tối thì chuyện đêm), chuyện đã kể thì 4 hôm sau mới kể lại. Sáng ra (5–12 giờ) bé kể giấc mơ đêm qua (giấc mơ LLM chọn lúc ngẫm lại ngày, chỉ tả hình ảnh, không nêu hệ). Lời do LLM viết qua `MindKind.Say` (~850 token); không có LLM thì bé không kể. Test: `ReminisceTests`.
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).

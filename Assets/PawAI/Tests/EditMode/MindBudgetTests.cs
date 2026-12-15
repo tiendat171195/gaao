@@ -59,6 +59,8 @@ namespace PawAI.Tests
             yield return new TestCaseData("Ponder", MindPrompts.Ponder(r));
             yield return new TestCaseData("Chat", MindPrompts.Chat(r));
             yield return new TestCaseData("Wish", MindPrompts.Wish(wish));
+            var say = new MindRequest { Pet = p, Weather = "Mưa rào", DayFacts = Fill(vn, MindPrompts.SayFactsChars) };
+            yield return new TestCaseData("Say", MindPrompts.Say(say));   // Brain thêm 1–2: lời đón / kể chuyện cũ / kể giấc mơ
         }
 
         [TestCaseSource(nameof(Calls))]
@@ -67,7 +69,7 @@ namespace PawAI.Tests
             int tokens = MindBudget.Estimate(call);
             TestContext.Progress.WriteLine($"{kind}: {call.User.Length} chars, ~{tokens} tokens incl. reply {call.MaxTokens}");
             Assert.LessOrEqual(tokens, MindBudget.ContextTokens * 0.85f, kind + " phải vừa ngữ cảnh, chừa 15% vì token chỉ là ước lượng");
-            if (kind == "Chat" || kind == "Wish") Assert.LessOrEqual(tokens, 1200, kind + ": chủ đang chờ, lời nhắc phải ngắn để bé trả lời nhanh");
+            if (kind == "Chat" || kind == "Wish" || kind == "Say") Assert.LessOrEqual(tokens, 1200, kind + ": chủ đang chờ, lời nhắc phải ngắn để bé trả lời nhanh");
         }
     }
 

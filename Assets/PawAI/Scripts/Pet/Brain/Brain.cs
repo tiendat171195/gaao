@@ -23,6 +23,13 @@ namespace PawAI.Pet
         public int Weight = 1;
     }
 
+    /// <summary>Brain thêm 2: chuyện cũ bé đã kể (để khỏi kể lại liền).</summary>
+    public sealed class ToldStory
+    {
+        public string Day;
+        public string Text;
+    }
+
     /// <summary>1 câu bé nghĩ sẵn (bộ não LLM viết theo lúc: rảnh, được cho ăn, trời mưa...). Cue = <see cref="MindCue"/>.</summary>
     public sealed class BrainThought
     {
@@ -195,6 +202,18 @@ namespace PawAI.Pet
         public string LastVisitDay;
         public int VisitDays;
 
+        // ---- Brain thêm 2 · bé kể chuyện cũ + giấc mơ ----
+
+        /// <summary>Chuyện cũ đã kể gần đây.</summary>
+        public List<ToldStory> Retold = new List<ToldStory>();
+        public string StoryDay;
+        public int StoriesToday;
+        public DateTime LastStoryUtc;
+
+        /// <summary>Giấc mơ đêm qua chưa kể (-1 = không có), mơ lúc nào.</summary>
+        public int DreamPending = -1;
+        public DateTime DreamUtc;
+
         /// <summary>Bé tự giới thiệu mình (bộ não LLM viết lại mỗi lần ngẫm; chưa có thì luật viết).</summary>
         public string SelfSummary;
 
@@ -356,6 +375,7 @@ namespace PawAI.Pet
             b.Activities = Size(b.Activities, ActivityCount, 0);
             if (b.Memories == null) b.Memories = new List<BrainMemory>();
             if (b.Thoughts == null) b.Thoughts = new List<BrainThought>();
+            if (b.Retold == null) b.Retold = new List<ToldStory>();
             if (b.Combat == null) b.Combat = new CombatMemory();
             if (b.Combat.Counts != null && b.Combat.Counts.Count == CombatMemory.Situations * CombatMemory.OldActions)   // file trước Phase 16.4
                 b.Combat.Counts = Relayout(b.Combat.Counts, CombatMemory.OldActions, CombatMemory.Actions);

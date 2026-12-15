@@ -11,6 +11,12 @@ namespace PawAI.Garden
         /// <summary>Mỗi ngày máy hỏi bộ não LLM tối đa bấy nhiêu lần (máy chủ còn giới hạn riêng mỗi tài khoản).</summary>
         public int CallsPerDay = 14;
 
+        /// <summary>Brain thêm 2: mỗi bấy nhiêu giây xét 1 lần có kể chuyện không, xác suất mỗi lần, chờ bạn tới bao lâu mới kể.</summary>
+        public float StoryCheckSeconds = 60f;
+        public double StoryChance = 0.15;
+        public double StoryAfterVisitMinutes = 3;
+        public double StoryAfterWelcomeMinutes = 10;
+
         /// <summary>Trong đó tối đa bấy nhiêu lần là hỏi chiến thuật trận (quá thì bé tự tính chiến thuật).</summary>
         public int PlansPerDay = 8;
 
@@ -547,6 +553,55 @@ namespace PawAI.Garden
             return _ticket != ticket;
         }
 
+        // ------------------------------------------------------------------ Brain thêm 2: bé tự kể chuyện cũ + giấc mơ
+
+        private readonly Random _storyRand = new Random();
+        private DateTime _storyCheckUtc;
+
+        /// <summary>Số ngẫu nhiên 0..1 (test gán cố định).</summary>
+        public Func<double> Roll { get; set; }
+
+        private double NextRoll() => Roll != null ? Roll() : _storyRand.NextDouble();
+
+        /// <summary>
+        /// Mỗi phút 1 lần: sáng ra có giấc mơ chưa kể thì bé kể; không thì thỉnh thoảng (cách nhau ≥ GapMinutes, ≤ PerDay lần/ngày)
+        /// bé chợt nhớ 1 chuyện cũ hợp lúc này và kể. Bé đang ngủ / bạn vừa tới (bé đang đón) thì thôi. true = đã nhờ LLM viết.
+        /// </summary>
+        private bool StoryTick(BrainData b, DateTime now)
+        {
+            if (_storyCheckUtc != default && now >= _storyCheckUtc && (now - _storyCheckUtc).TotalSeconds < _cfg.StoryCheckSeconds) return false;
+            _storyCheckUtc = now;
+            PetData p = _pets.Current;
+            if (p == null || p.IsSleeping || b.LastVisitUtc == default) return false;
+            double inVisit = (now - b.LastVisitUtc).TotalMinutes;
+            if (inVisit < (Welcome != WelcomeKind.None ? _cfg.StoryAfterWelcomeMinutes : _cfg.StoryAfterVisitMinutes)) return false;
+            int hour = LocalNow.Hour;
+            string today = Today;
+            if (ReminisceRules.DreamToTell(b, now, hour))
+            {
+                int dream = b.DreamPending;
+                if (AskSay(ReminisceRules.DreamFacts(dream), VoiceMood.Happy, () => !(_pets.Current?.IsSleeping ?? true)))
+                {
+                    b.DreamPending = -1;
+                    _pets.Save();
+                    return true;
+                }
+                return false;   // đang bận / hết lượt: lát nữa kể
+            }
+            if (b.StoryDay != today) { b.StoryDay = today; b.StoriesToday = 0; }
+            if (b.StoriesToday >= ReminisceRules.PerDay || (now - b.LastStoryUtc).TotalMinutes < ReminisceRules.GapMinutes) return false;
+            if (NextRoll() >= _cfg.StoryChance) return false;
+            string[] hints = ReminisceRules.HintsOf(RainingNow?.Invoke() ?? false, SunnyNow?.Invoke() ?? false, hour);
+            BrainMemory m = ReminisceRules.Pick(b, today, hints, NextRoll());
+            if (m == null) return false;
+            if (!AskSay(ReminisceRules.Facts(m, today, hints), VoiceMood.Talk, () => !(_pets.Current?.IsSleeping ?? true))) return false;
+            ReminisceRules.MarkTold(b, m.Text, today);
+            b.StoriesToday++;
+            b.LastStoryUtc = now;
+            _pets.Save();
+            return true;
+        }
+
         /// <summary>Nhờ LLM viết câu bé trả lời (đang nghĩ việc ngầm thì nhường, đang nghĩ chiến thuật / chat khác thì thôi).</summary>
         private bool AskChat(BrainData b, OwnerSaid said, VoiceMood mood)
         {
@@ -829,6 +884,7 @@ namespace PawAI.Garden
                 Send(ThoughtsRequest(), MindKind.Thoughts);
                 return;
             }
+            if (StoryTick(b, now)) return;   // Brain thêm 2: thỉnh thoảng bé tự kể chuyện cũ / sáng ra kể giấc mơ
             if (PonderSource != null && CallsLeft > _cfg.PonderReserve)   // Phase 22: lúc này bé thấy sao (lớp phản ứng quyết khi nào hỏi)
             {
                 PonderAsk ask = PonderSource();
@@ -1141,6 +1197,8 @@ namespace PawAI.Garden
             PetData p = _pets.Current;
             if (dream < 0 || p?.Growth == null || p.Growth.Stage >= EvolutionStage.Adult || b.Recall == null) return;
             if (!ElementDesire.Dream(b.Recall, p.Hidden?.Personality ?? Personality.Calm, dream)) return;
+            b.DreamPending = dream;   // Brain thêm 2: sáng ra bé kể giấc mơ cho bạn
+            b.DreamUtc = _time.UtcNow;
             string today = Today;
             List<string> felt = RecallRules.FeelingsOf(b.Recall, today);
             bool dreamt = false;
