@@ -1,0 +1,593 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using static PawAI.Garden.TerrainMath;
+
+namespace PawAI.Garden
+{
+    /// <summary>Nhịp của 1 chuyến (chỉnh ở đây): bé tự đi chậm rãi, dừng 6–8 lần, ngã rẽ chờ người chơi một chút rồi tự chọn.</summary>
+    public sealed class WalkRunnerConfig
+    {
+        public int Seed = 1;
+
+        /// <summary>Tốc độ đi bộ (m/s). Màn chơi tính theo tuổi + tính nết bé (bé con lon ton chậm hơn).</summary>
+        public float Speed = 1.25f;
+
+        /// <summary>Bé tự dừng ngắm khoảng từng này lần mỗi chuyến (cả lần người chơi chạm).</summary>
+        public int StopsMin = 6, StopsMax = 8;
+
+        /// <summary>Bé tự dừng ở góc nhỏ (giây).</summary>
+        public float PauseMin = 6f, PauseMax = 12f;
+
+        /// <summary>Người chơi chạm 1 góc nhỏ: bé chạy tới xem lâu hơn chút.</summary>
+        public float InspectMin = 9f, InspectMax = 14f;
+
+        /// <summary>Chạm 1 góc nhỏ cách bé tối đa từng này mét (thẳng).</summary>
+        public float InspectRange = 26f;
+
+        /// <summary>Ngã rẽ: bé đứng nhìn 2 lối chờ người chơi chừng này giây rồi tự chọn.</summary>
+        public float ForkWait = 7f;
+
+        /// <summary>Báo "sắp tới ngã rẽ" (hiện mũi tên) khi còn từng này mét.</summary>
+        public float ForkNotice = 22f;
+
+        /// <summary>Chạm đúp ra cỏ: bé rẽ ra tối đa từng này mét tính từ đường mòn, ngó nghiêng rồi quay lại.</summary>
+        public float DetourMax = 14f;
+        public float DetourLinger = 5f;
+
+        /// <summary>Ngồi nghỉ ở ghế tối đa (giây), rồi bé tự đứng dậy đi tiếp.</summary>
+        public float RestMax = 90f;
+
+        /// <summary>Nút "Ngồi nghỉ" hiện khi ghế cách bé (dọc đường) trong từng này mét.</summary>
+        public float RestRange = 9f;
+
+        /// <summary>Đi lâu quá thì bé ngáp (gợi ý về nhà, không ép).</summary>
+        public float TiredAt = 600f;
+    }
+
+    public enum WalkPhase
+    {
+        /// <summary>Đi trên đường mòn.</summary>
+        Walking,
+        /// <summary>Rời đường đi tới 1 chỗ (góc nhỏ / chỗ người chơi chạm / ghế).</summary>
+        Approach,
+        /// <summary>Đứng ngắm (góc nhỏ, chỗ chạm đúp).</summary>
+        Linger,
+        /// <summary>Quay lại đường mòn.</summary>
+        Return,
+        /// <summary>Đứng ở ngã rẽ nhìn 2 lối.</summary>
+        AtFork,
+        /// <summary>Ngồi nghỉ ở ghế.</summary>
+        Resting,
+        /// <summary>Về tới cổng vườn / người chơi bấm Về nhà.</summary>
+        Home,
+    }
+
+    /// <summary>Đang ngắm vì sao (màn chơi chọn động tác, camera).</summary>
+    public enum WalkLinger { Spot, Inspect, Detour, Rest }
+
+    public enum WalkEventKind
+    {
+        /// <summary>Bé tự dừng ở 1 góc nhỏ (Spot).</summary>
+        Stop,
+        /// <summary>Người chơi chạm góc nhỏ, bé chạy tới (Spot).</summary>
+        Inspect,
+        /// <summary>Bé tới nơi, bắt đầu ngắm (Spot, -1 khi là chỗ chạm đúp).</summary>
+        Arrive,
+        /// <summary>Bé ngắm xong, quay lại đường.</summary>
+        Leave,
+        /// <summary>Sắp tới ngã rẽ (Fork): hiện 2 mũi tên.</summary>
+        NearFork,
+        /// <summary>Tới ngã rẽ mà chưa ai chọn: bé đứng nhìn 2 lối (Fork).</summary>
+        ForkWait,
+        /// <summary>Đã chọn lối (Fork, Branch = vị trí trong fork.Edges, Auto = bé tự chọn).</summary>
+        ForkChosen,
+        /// <summary>Bé rẽ ra cỏ theo chỗ chạm đúp.</summary>
+        Detour,
+        RestStart,
+        RestEnd,
+        /// <summary>Bước lên cầu / đá bước qua suối.</summary>
+        EnterCrossing,
+        /// <summary>Đi lâu, bé ngáp (gợi ý về nhà).</summary>
+        Tired,
+        Home,
+        /// <summary>Người chơi giữ tay xoa bé / thả tay.</summary>
+        PetStart,
+        PetEnd,
+    }
+
+    public struct WalkEvent
+    {
+        public WalkEventKind Kind;
+        public int Spot, Fork, Branch;
+        public bool Auto;
+
+        public override string ToString() => $"{Kind} spot={Spot} fork={Fork} branch={Branch} auto={Auto}";
+    }
+
+    /// <summary>
+    /// 1 chuyến đi dạo (C# thuần, chạy theo Tick, cùng seed thì y hệt): bé tự đi theo đường mòn, tự dừng ở các góc nhỏ (khoảng 6–8 lần),
+    /// đứng ở ngã rẽ chờ người chơi chọn rồi tự chọn, người chơi chạm góc nhỏ thì bé chạy tới xem, chạm đúp ra cỏ thì bé rẽ ra ngó rồi
+    /// quay lại, ngồi nghỉ ở ghế, giữ tay để xoa bé. Không có cách nào thua; Về nhà lúc nào cũng được.
+    /// Màn chơi (Garden/View/Walk) đọc Pos/Facing/Phase để dựng bé + camera và lấy Events để phát động tác, âm thanh.
+    /// </summary>
+    public sealed class WalkRunner
+    {
+        public readonly WalkMap Map;
+        public readonly WalkRunnerConfig Config;
+        private readonly Random _rng;
+
+        /// <summary>Bé chọn lối ở ngã rẽ (Brain, mốc 5). Trả vị trí trong fork.Edges; null / ngoài khoảng = ngẫu nhiên.</summary>
+        public Func<WalkFork, int> DecideFork;
+
+        /// <summary>Bé thích góc nhỏ này cỡ nào (1 = bình thường; tính nết + Brain). Nhân vào xác suất tự dừng.</summary>
+        public Func<WalkSpot, float> Interest;
+
+        /// <summary>Chỗ có vật cản (gốc cây, tảng đá) mà bé không đi xuyên qua khi rẽ ra cỏ.</summary>
+        public Func<Vector2, bool> Blocked;
+
+        public WalkPhase Phase { get; private set; }
+        public WalkLinger LingerKind { get; private set; }
+
+        /// <summary>Đoạn đường đang đi + quãng đã đi trên đoạn (m).</summary>
+        public int Edge { get; private set; }
+        public float S { get; private set; }
+
+        /// <summary>Vị trí (x, z) + hướng mặt bé + chỗ bé đang nhìn (để quay đầu).</summary>
+        public Vector2 Pos { get; private set; }
+        public Vector2 Facing { get; private set; } = new Vector2(0f, 1f);
+        public Vector2 LookAt { get; private set; }
+
+        /// <summary>Tốc độ lúc này (m/s, cho hoạt ảnh đi / đứng).</summary>
+        public float Speed { get; private set; }
+
+        public float Elapsed { get; private set; }
+        public int Stops { get; private set; }
+        public int TargetStops { get; }
+        public bool Held { get; private set; }
+        public bool Done => Phase == WalkPhase.Home;
+
+        /// <summary>Bé đã ghé góc nhỏ nào (Id), theo thứ tự.</summary>
+        public readonly List<int> Visited = new List<int>();
+
+        /// <summary>Đoạn đường đã đi qua (Id), theo thứ tự.</summary>
+        public readonly List<int> Route = new List<int>();
+
+        /// <summary>Lối người chơi tự chọn / bé tự chọn ở mỗi ngã rẽ.</summary>
+        public int PlayerChoices { get; private set; }
+        public int AutoChoices { get; private set; }
+
+        /// <summary>Sự kiện mới (màn chơi đọc rồi xoá).</summary>
+        public readonly List<WalkEvent> Events = new List<WalkEvent>();
+
+        /// <summary>Góc nhỏ đang ngắm (null khi không).</summary>
+        public WalkSpot CurrentSpot { get; private set; }
+
+        /// <summary>Ngã rẽ sắp tới chưa chọn lối (null khi không có) → màn chơi hiện 2 mũi tên.</summary>
+        public WalkFork UpcomingFork { get; private set; }
+
+        /// <summary>Lối đã chọn trước cho ngã rẽ sắp tới (-1 = chưa).</summary>
+        public int PendingBranch { get; private set; } = -1;
+
+        private float _timer, _lingerFor, _weavePhase, _speedJitter = 1f, _jitterTimer;
+        private float _returnS;
+        private Vector2 _target;
+        private int _noticedFork = -1;
+        private bool _tired, _onCrossing;
+        private float _sinceStop = 999f;
+
+        public WalkRunner(WalkMap map, WalkRunnerConfig cfg = null)
+        {
+            Map = map ?? throw new ArgumentNullException(nameof(map));
+            Config = cfg ?? new WalkRunnerConfig();
+            _rng = new Random(Config.Seed);
+            TargetStops = _rng.Next(Config.StopsMin, Config.StopsMax + 1);
+            _weavePhase = (float)_rng.NextDouble() * 6.28f;
+            Edge = Map.NextEdgeFromGate();
+            Route.Add(Edge);
+            S = 0f;
+            Pos = PathPos(S, out Vector2 dir);
+            Facing = dir;
+            LookAt = Pos + dir * 4f;
+            Phase = WalkPhase.Walking;
+        }
+
+        private WalkEdge E => Map.Edges[Edge];
+
+        // ------------------------------------------------------------------ đường mòn
+
+        /// <summary>Điểm trên đường mòn ở quãng s của đoạn đang đi, lệch nhẹ sang 2 bên cho tự nhiên (thẳng tắp lúc qua suối).</summary>
+        public Vector2 PathPos(float s, out Vector2 dir)
+        {
+            Vector2 p = E.Point(s, out dir);
+            float weave = 0.22f * (float)Math.Sin(s * 0.09f + _weavePhase) + 0.1f * (float)Math.Sin(s * 0.23f + _weavePhase * 2.1f);
+            weave *= CrossingCalm(p);
+            return p + new Vector2(-dir.Y, dir.X) * weave;
+        }
+
+        private float CrossingCalm(Vector2 p)
+        {
+            float calm = 1f;
+            foreach (WalkCrossing c in Map.Crossings)
+                calm = Math.Min(calm, Smooth(0.8f, 3f, SegmentDistance(p, c.A, c.B, out _)));
+            return calm;
+        }
+
+        /// <summary>Quãng đường còn lại tới cổng (theo lối dài nhất chưa chọn): thanh tiến trình nhẹ trên HUD.</summary>
+        public float Remaining => Map.RemainingLength(Edge, S, true);
+
+        /// <summary>Ghế gần bé (dọc đường, trong RestRange) để hiện nút Ngồi nghỉ; null khi không có.</summary>
+        public WalkSpot NearRest
+        {
+            get
+            {
+                if (Phase != WalkPhase.Walking && Phase != WalkPhase.Linger) return null;
+                foreach (WalkSpot p in Map.Spots)
+                    if (p.Rest && p.Edge == Edge && Math.Abs(p.S - S) < Config.RestRange) return p;
+                return null;
+            }
+        }
+
+        // ------------------------------------------------------------------ người chơi
+
+        /// <summary>Chạm 1 góc nhỏ: bé chạy tới xem (đang đi / đang ngắm chỗ khác). Trả false nếu xa quá / không đi tới được.</summary>
+        public bool Inspect(int spotId)
+        {
+            if (spotId < 0 || spotId >= Map.Spots.Count || Held) return false;
+            if (Phase != WalkPhase.Walking && Phase != WalkPhase.Linger && Phase != WalkPhase.Return) return false;
+            WalkSpot spot = Map.Spots[spotId];
+            if (spot.Edge != Edge || CurrentSpot == spot) return false;
+            if (Vector2.Distance(Pos, spot.At) > Config.InspectRange) return false;
+            if (Map.CrossesWater(Pos, spot.At)) return false;
+            bool fresh = !Visited.Contains(spot.Id);
+            if (fresh)
+            {
+                Visited.Add(spot.Id);
+                Stops++;
+            }
+            CurrentSpot = spot;
+            // quay lại đường ở chỗ xa hơn (không lùi lại đoạn đã đi)
+            _returnS = Math.Max(S, spot.S);
+            BeginApproach(spot.At, WalkLinger.Inspect, Lerp(Config.InspectMin, Config.InspectMax, (float)_rng.NextDouble()));
+            Emit(WalkEventKind.Inspect, spot.Id);
+            return true;
+        }
+
+        /// <summary>Chạm đúp ra cỏ: bé rẽ ra ngó (tối đa DetourMax m tính từ đường, không lội nước, không xuyên vật cản) rồi quay lại.</summary>
+        public bool GoTo(Vector2 where)
+        {
+            if (Held || (Phase != WalkPhase.Walking && Phase != WalkPhase.Linger && Phase != WalkPhase.Return)) return false;
+            Vector2 from = Pos, to = where;
+            float len = Vector2.Distance(from, to);
+            if (len < 1.2f) return false;
+            Vector2 dir = (to - from) / len;
+            Vector2 last = from;
+            for (float d = 0.5f; d <= len + 0.01f; d += 0.5f)
+            {
+                Vector2 q = from + dir * Math.Min(d, len);
+                if (Map.PathDistance(q.X, q.Y, Config.DetourMax + 1f) > Config.DetourMax) break;
+                if (!Map.OnCrossing(q) && Map.Water(q.X, q.Y, out _)) break;
+                if (Blocked != null && Blocked(q)) break;
+                last = q;
+            }
+            // dừng trước chỗ vướng một chút
+            if (Vector2.Distance(from, last) < 1.2f) return false;
+            if (last != to) last -= dir * Math.Min(0.6f, Vector2.Distance(from, last) - 1f);
+            CurrentSpot = null;
+            Map.PathDistance(last.X, last.Y, 40f, out int edge, out float s);
+            _returnS = edge == Edge ? Math.Max(S, s) : S;
+            BeginApproach(last, WalkLinger.Detour, Config.DetourLinger + (float)_rng.NextDouble() * 2f);
+            Emit(WalkEventKind.Detour);
+            return true;
+        }
+
+        /// <summary>Chọn lối ở ngã rẽ (đang đứng ở ngã rẽ, hoặc chọn trước khi tới). branch = vị trí trong fork.Edges.</summary>
+        public bool Choose(int branch)
+        {
+            WalkFork f = Phase == WalkPhase.AtFork ? Map.ForkAt(E.To) : UpcomingFork;
+            if (f == null || branch < 0 || branch >= f.Edges.Length) return false;
+            PlayerChoices++;
+            if (Phase == WalkPhase.AtFork) TakeBranch(f, branch, false);
+            else
+            {
+                PendingBranch = branch;
+                UpcomingFork = null;
+                Emit(WalkEventKind.ForkChosen, fork: f.Id, branch: branch);
+            }
+            return true;
+        }
+
+        /// <summary>Ngồi nghỉ ở ghế gần đó (bé đi tới ghế rồi ngồi, tối đa RestMax giây).</summary>
+        public bool Rest()
+        {
+            WalkSpot bench = NearRest;
+            if (bench == null || Held) return false;
+            CurrentSpot = bench;
+            if (!Visited.Contains(bench.Id))
+            {
+                Visited.Add(bench.Id);
+                Stops++;
+            }
+            _returnS = Math.Max(S, bench.S);
+            BeginApproach(bench.At, WalkLinger.Rest, Config.RestMax);
+            return true;
+        }
+
+        /// <summary>Đứng dậy đi tiếp (đang ngồi nghỉ / đang ngắm).</summary>
+        public void StandUp()
+        {
+            if (Phase == WalkPhase.Resting || Phase == WalkPhase.Linger) EndLinger();
+        }
+
+        /// <summary>Giữ tay xoa bé: bé đứng yên (mọi thứ chờ), thả tay thì đi tiếp.</summary>
+        public void Hold(bool on)
+        {
+            if (on == Held || Done) return;
+            Held = on;
+            Emit(on ? WalkEventKind.PetStart : WalkEventKind.PetEnd);
+        }
+
+        /// <summary>Về nhà (lúc nào cũng được).</summary>
+        public void GoHome()
+        {
+            if (Done) return;
+            Held = false;
+            Phase = WalkPhase.Home;
+            Speed = 0f;
+            Emit(WalkEventKind.Home);
+        }
+
+        // ------------------------------------------------------------------ nhịp
+
+        public void Tick(float dt)
+        {
+            if (Done || dt <= 0f) return;
+            dt = Math.Min(dt, 0.25f);
+            Elapsed += dt;
+            if (!_tired && Elapsed >= Config.TiredAt)
+            {
+                _tired = true;
+                Emit(WalkEventKind.Tired);
+            }
+            if (Held)
+            {
+                Speed = 0f;
+                return;
+            }
+            _sinceStop += dt;
+            _jitterTimer -= dt;
+            if (_jitterTimer <= 0f)
+            {
+                _jitterTimer = 3f + (float)_rng.NextDouble() * 4f;
+                _speedJitter = 0.92f + (float)_rng.NextDouble() * 0.16f;
+            }
+            switch (Phase)
+            {
+                case WalkPhase.Walking: TickWalk(dt); break;
+                case WalkPhase.Approach: TickMove(dt, _target, 0.85f, ArriveAtTarget); break;
+                case WalkPhase.Return: TickMove(dt, PathPos(_returnS, out _), 0.9f, BackOnPath); break;
+                case WalkPhase.Linger:
+                case WalkPhase.Resting:
+                    Speed = 0f;
+                    _timer += dt;
+                    if (_timer >= _lingerFor) EndLinger();
+                    break;
+                case WalkPhase.AtFork:
+                    Speed = 0f;
+                    _timer += dt;
+                    WalkFork f = Map.ForkAt(E.To);
+                    // nhìn qua lại 2 lối
+                    int look = (int)(_timer / 1.8f) % f.Edges.Length;
+                    LookAt = Map.Edges[f.Edges[look]].Point(Math.Min(8f, Map.Edges[f.Edges[look]].Length));
+                    if (_timer >= Config.ForkWait) TakeBranch(f, AutoBranch(f), true);
+                    break;
+            }
+        }
+
+        private float SlopeFactor(Vector2 p, Vector2 dir)
+        {
+            Vector2 q = p + dir;
+            float rise = Map.FootY(q.X, q.Y) - Map.FootY(p.X, p.Y);
+            return rise > 0f ? 1f - 0.3f * Clamp01(rise / 0.3f) : 1f + 0.08f * Clamp01(-rise / 0.3f);
+        }
+
+        private void TickWalk(float dt)
+        {
+            Vector2 dir0;
+            PathPos(S, out dir0);
+            float v = Config.Speed * _speedJitter * SlopeFactor(Pos, dir0);
+            // chậm lại khi tới gần ngã rẽ chưa chọn
+            WalkFork ahead = Map.ForkAt(E.To);
+            if (ahead != null && PendingBranch < 0) v *= Lerp(0.6f, 1f, Smooth(0f, 6f, E.Length - S));
+            Speed = v;
+            float prev = S;
+            S += v * dt;
+
+            // sắp tới ngã rẽ
+            if (ahead != null && PendingBranch < 0 && E.Length - S < Config.ForkNotice && _noticedFork != ahead.Id)
+            {
+                _noticedFork = ahead.Id;
+                UpcomingFork = ahead;
+                Emit(WalkEventKind.NearFork, fork: ahead.Id);
+            }
+
+            // góc nhỏ phía trước: tự dừng?
+            foreach (WalkSpot p in Map.Spots)
+            {
+                if (p.Edge != Edge || p.S <= prev + 1.2f || p.S > S + 1.2f || Visited.Contains(p.Id)) continue;
+                if (WantsToStop(p))
+                {
+                    Visited.Add(p.Id);
+                    Stops++;
+                    CurrentSpot = p;
+                    _returnS = Math.Max(S, p.S);
+                    BeginApproach(p.At, WalkLinger.Spot, Lerp(Config.PauseMin, Config.PauseMax, (float)_rng.NextDouble()));
+                    Emit(WalkEventKind.Stop, p.Id);
+                    return;
+                }
+            }
+
+            if (S >= E.Length)
+            {
+                float over = S - E.Length;
+                int node = E.To;
+                if (node == Map.Gate)
+                {
+                    S = E.Length;
+                    Pos = PathPos(S, out _);
+                    GoHome();
+                    return;
+                }
+                WalkFork f = Map.ForkAt(node);
+                if (f != null)
+                {
+                    if (PendingBranch >= 0)
+                    {
+                        int b = PendingBranch;
+                        TakeBranch(f, b, false, quiet: true);
+                        S = Math.Min(over, E.Length);
+                    }
+                    else
+                    {
+                        S = E.Length;
+                        Phase = WalkPhase.AtFork;
+                        _timer = 0f;
+                        UpcomingFork = f;
+                        Speed = 0f;
+                        Emit(WalkEventKind.ForkWait, fork: f.Id);
+                    }
+                }
+                else
+                {
+                    int next = Map.NextEdge(node);
+                    if (next < 0)
+                    {
+                        GoHome();
+                        return;
+                    }
+                    Edge = next;
+                    Route.Add(next);
+                    S = Math.Min(over, E.Length);
+                }
+            }
+            Pos = PathPos(S, out Vector2 dir);
+            Facing = dir;
+            LookAt = Pos + dir * 4f;
+            bool crossing = Map.OnCrossing(Pos);
+            if (crossing && !_onCrossing) Emit(WalkEventKind.EnterCrossing);
+            _onCrossing = crossing;
+        }
+
+        private bool WantsToStop(WalkSpot p)
+        {
+            if (p.Rest && Interest == null) return false;   // ghế: chờ người chơi bấm Ngồi nghỉ (Brain có thể cho bé tự ngồi)
+            float ahead = Math.Max(1f, Map.SpotsAhead(Edge, p.S - 0.01f));
+            float chance = Clamp((TargetStops - Stops) / ahead, 0.08f, 1f);
+            if (_sinceStop < 12f) chance *= 0.45f;
+            if (Interest != null) chance *= Math.Max(0f, Interest(p));
+            if (p.Rest) chance *= 0.5f;
+            return _rng.NextDouble() < chance;
+        }
+
+        private void BeginApproach(Vector2 target, WalkLinger kind, float linger)
+        {
+            _target = target;
+            LingerKind = kind;
+            _lingerFor = linger;
+            Phase = WalkPhase.Approach;
+        }
+
+        private void TickMove(float dt, Vector2 target, float pace, Action arrived)
+        {
+            Vector2 d = target - Pos;
+            float dist = d.Length();
+            float v = Config.Speed * pace * _speedJitter * (LingerKind == WalkLinger.Inspect && Phase == WalkPhase.Approach ? 1.35f : 1f);
+            if (dist <= v * dt || dist < 0.05f)
+            {
+                Pos = target;
+                Speed = 0f;
+                arrived();
+                return;
+            }
+            Vector2 dir = d / dist;
+            Speed = v * SlopeFactor(Pos, dir);
+            Pos += dir * Speed * dt;
+            Facing = dir;
+            LookAt = Pos + dir * 4f;
+        }
+
+        private void ArriveAtTarget()
+        {
+            _timer = 0f;
+            if (LingerKind == WalkLinger.Rest)
+            {
+                Phase = WalkPhase.Resting;
+                Emit(WalkEventKind.RestStart, CurrentSpot?.Id ?? -1);
+            }
+            else
+            {
+                Phase = WalkPhase.Linger;
+                Emit(WalkEventKind.Arrive, CurrentSpot?.Id ?? -1);
+            }
+            if (CurrentSpot != null)
+            {
+                LookAt = CurrentSpot.Look;
+                Vector2 f = CurrentSpot.Look - Pos;
+                if (f.LengthSquared() > 0.01f) Facing = Vector2.Normalize(f);
+            }
+            else
+            {
+                // chỗ chạm đúp: ngó ra xa thêm chút
+                LookAt = Pos + Facing * 5f;
+            }
+        }
+
+        private void EndLinger()
+        {
+            Emit(Phase == WalkPhase.Resting ? WalkEventKind.RestEnd : WalkEventKind.Leave, CurrentSpot?.Id ?? -1);
+            Phase = WalkPhase.Return;
+            _sinceStop = 0f;
+            _returnS = Math.Min(_returnS, E.Length);
+        }
+
+        private void BackOnPath()
+        {
+            CurrentSpot = null;
+            S = _returnS;
+            Phase = WalkPhase.Walking;
+        }
+
+        private int AutoBranch(WalkFork f)
+        {
+            if (DecideFork != null)
+            {
+                int b = DecideFork(f);
+                if (b >= 0 && b < f.Edges.Length) return b;
+            }
+            return _rng.Next(f.Edges.Length);
+        }
+
+        private void TakeBranch(WalkFork f, int branch, bool auto, bool quiet = false)
+        {
+            if (auto) AutoChoices++;
+            Edge = f.Edges[branch];
+            Route.Add(Edge);
+            S = 0f;
+            PendingBranch = -1;
+            UpcomingFork = null;
+            Phase = WalkPhase.Walking;
+            if (!quiet) Emit(WalkEventKind.ForkChosen, fork: f.Id, branch: branch, auto: auto);
+        }
+
+        private void Emit(WalkEventKind kind, int spot = -1, int fork = -1, int branch = -1, bool auto = false) =>
+            Events.Add(new WalkEvent { Kind = kind, Spot = spot, Fork = fork, Branch = branch, Auto = auto });
+
+        // ------------------------------------------------------------------ kết quả
+
+        /// <summary>Ghi chuyến đi cho WalkService.Finish (khoảnh khắc, bạn thú, kỷ vật gắn ở mốc 3).</summary>
+        public WalkTrip ToTrip()
+        {
+            return new WalkTrip { Route = (int)Map.Route, Minutes = Elapsed / 60f };
+        }
+    }
+}
