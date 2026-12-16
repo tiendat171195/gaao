@@ -763,6 +763,12 @@
 - Brain thêm 5 (15/12): ô chat có hàng gợi ý cuộn ngang: gọi tên bé ("Mi ơi", tên dài gọi chữ đầu), "Lại đây", "Ngồi xuống", tiếng kêu của loài ("Meo meo"), "Ngoan quá", "Chơi nhé". Chạm là gửi như gõ, bé học y như vậy. Lệnh mới "ngồi xuống" (bé hiểu rồi thì ngồi ngay tại chỗ nhìn bạn); chủ kêu giống tiếng bé thì bé kêu đáp lại, quen nhanh như giọng điệu. Test: ChatSuggestionTests. Ô chat giữ 120 ký tự, có dòng đếm "Còn N ký tự" (còn ≤20 thì đổi màu hồng).
 - Model AI do game tự chọn theo RAM máy (15/12, Dat): từ 3,5 GB dùng Qwen 3.5 0.8B (~550 MB), 3 đến 3,5 GB dùng Qwen 2.5 0.5B (~400 MB), dưới 3 GB không tải (bé chỉ kêu). Bỏ nút "Đổi sang..." ở hòm thư; mở game thì xóa file model khác nếu còn (máy chỉ giữ 1 model).
 
+- **16/12/2026 — Vườn làm lại (GDD G54)** (Dat: "Làm lại vườn, Bố trí và cách sắp xếp…", chốt sơ đồ + "tưới nước bằng lá sen"):
+  - Bố trí mới: chòi ngủ cạnh nhà gỗ, ghế quay ra ao sen, cổng Đi dạo / Săn quái góc phải dưới, sân tập + đấu trường phía trên (sảnh Tập luyện, 1vs1, Leo tháp), vườn rau trước bên trái, góc cát sau bên trái.
+  - Cây cong theo cơn gió + lá xào xạc, 6 bụi cỏ bé trốn được, 3 luống đất cong, gieo hạt + mầm nhú, sâu, bé tưới bằng lá sen múc ở ao, bé bắt sâu, bé đi vệ sinh (học góc cát ~1 tuần, mèo cào cát lấp, bạn dọn / cào).
+  - Các việc mới vào não bé (`PetDeed` → `InstinctService.OnDeed`).
+  - Test: `GardenLifeTests`. Chưa thử trong Unity: dáng cây cong, tiếng lá, bé chui bụi, lá sen trên miệng bé, đường bé đi từ ao tới luống, va chạm chạm bụi / góc cát với chạm mặt đất. Thử nhanh: DEV ▸ tập tính: Trốn bụi, Tưới rau, Thả sâu, Buồn đi ngay, Đã quen góc cát.
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).

@@ -241,5 +241,104 @@ namespace PawAI.Tests
             f.Pets.SetNeedForDebug(NeedType.Energy, 90f);
             Assert.AreEqual(HabitKind.CatchBug, c.Next(), "có sâu: bé ra bắt");
         }
+
+        // ------------------------------------------------------------------ đi vệ sinh
+
+        private static ToiletService Toilet(GardenFixture f) => new ToiletService(f.Pets, f.Time, f.Bus, null, utc => utc);
+
+        [Test]
+        public void Toilet_UrgeBuildsWhileAwake_SlowerAsleep_CappedOffline()
+        {
+            var f = new GardenFixture();
+            ToiletService t = Toilet(f);
+            Assert.IsNotNull(t.Data);
+            Assert.IsFalse(t.Urgent);
+            f.Time.Advance(TimeSpan.FromHours(t.Config.AwakeHours * 0.5));
+            t.Update();
+            Assert.AreEqual(0.5f, t.Data.Urge, 0.02f);
+            f.Time.Advance(TimeSpan.FromHours(t.Config.AwakeHours * 0.6));
+            Assert.IsTrue(t.Urgent, "thức đủ lâu: buồn đi");
+            Assert.AreEqual(1f, t.Data.Urge, 1e-4f, "không dồn quá 1");
+
+            var g = new GardenFixture();
+            ToiletService s = Toilet(g);
+            g.Pets.Current.IsSleeping = true;
+            g.Time.Advance(TimeSpan.FromHours(s.Config.AwakeHours));
+            s.Update();
+            Assert.Less(s.Data.Urge, 0.5f, "ngủ thì buồn chậm");
+            Assert.IsFalse(s.Urgent, "đang ngủ thì không đi");
+        }
+
+        [Test]
+        public void Toilet_KittenGoesOnGrass_LearnsSandInAboutAWeek_CatsCover()
+        {
+            var f = new GardenFixture();
+            ToiletService t = Toilet(f);
+            var deeds = new List<DeedKind>();
+            var done = new List<ToiletDone>();
+            f.Bus.Subscribe<PetDeed>(d => deeds.Add(d.Kind));
+            f.Bus.Subscribe<ToiletDone>(d => done.Add(d));
+            Assert.AreEqual(0f, t.Learned, 1e-4f);
+            Assert.IsFalse(t.ChooseSand(0.01), "mèo con chưa quen: đi bậy trên cỏ");
+            ToiletMess m = t.Went(false, new Vector2(1f, 2f));
+            Assert.IsNotNull(m);
+            Assert.AreEqual(1, t.MessCount);
+            Assert.AreEqual(DeedKind.ToiletGrass, deeds[deeds.Count - 1]);
+            Assert.AreEqual(0f, t.Data.Urge, 1e-4f, "đi xong nhẹ người");
+
+            t.Guide();
+            Assert.IsTrue(t.ChooseSand(0.99), "bạn chỉ góc cát: bé ra góc cát");
+            Assert.IsNull(t.Went(true, Vector2.Zero), "góc cát: không có bãi trên cỏ");
+            Assert.IsFalse(t.Guided, "chỉ 1 lần");
+            Assert.IsTrue(done[done.Count - 1].Sand);
+            Assert.IsTrue(done[done.Count - 1].Covered, "mèo cào cát lấp lại");
+            Assert.AreEqual(DeedKind.ToiletSand, deeds[deeds.Count - 1]);
+            Assert.IsTrue(t.Rake(), "cào sạch góc cát");
+
+            for (int day = 1; day <= 6; day++)   // mỗi ngày bạn chỉ bé ra góc cát 1 lần
+            {
+                f.Time.Advance(TimeSpan.FromDays(1));
+                t.Guide();
+                t.Went(true, Vector2.Zero);
+                t.Rake();
+            }
+            Assert.GreaterOrEqual(t.Learned, 1f, "khoảng 1 tuần: quen hẳn");
+            Assert.IsTrue(t.ChooseSand(0.99), "quen rồi: tự ra góc cát");
+            Assert.IsTrue(ToiletService.Covers(Species.Cat));
+            Assert.IsFalse(ToiletService.Covers(Species.Dog), "chó không cào lấp");
+        }
+
+        [Test]
+        public void Toilet_DirtySandRefused_MessMakesPetDirtyButNeverSick()
+        {
+            var f = new GardenFixture();
+            ToiletService t = Toilet(f);
+            t.DebugSet(0f, 7);
+            for (int i = 0; i < t.Config.RefuseDirt; i++) t.Went(true, Vector2.Zero);
+            Assert.IsTrue(t.SandDirty);
+            Assert.IsFalse(t.ChooseSand(0.0), "góc cát bẩn quá: bé chê, ra cỏ");
+            Assert.IsTrue(t.Rake());
+            Assert.IsTrue(t.ChooseSand(0.0));
+
+            f.Pets.SetNeedForDebug(NeedType.Hygiene, 90f);
+            f.Pets.SetNeedForDebug(NeedType.Mood, 90f);
+            HealthStage before = f.Pets.Current.Health.Stage;
+            t.Went(false, new Vector2(2f, 2f));
+            f.Time.Advance(TimeSpan.FromHours(0.1));
+            t.Update();
+            Assert.IsFalse(t.Flies(t.Data.Mess[0]), "mới bậy: chưa có ruồi");
+            for (int h = 0; h < 40; h++)
+            {
+                f.Time.Advance(TimeSpan.FromHours(1));
+                t.Update();
+            }
+            Assert.IsTrue(t.Flies(t.Data.Mess[0]), "để lâu: có ruồi");
+            Assert.Less(f.Pets.Current.Needs.Hygiene, 90f, "bé bẩn dần");
+            Assert.GreaterOrEqual(f.Pets.Current.Needs.Hygiene, t.Config.FloorHygiene - 1e-3f, "không kéo xuống tới mức ốm");
+            Assert.GreaterOrEqual(f.Pets.Current.Needs.Mood, t.Config.FloorMood - 1e-3f);
+            Assert.AreEqual(before, f.Pets.Current.Health.Stage, "không dọn cũng không ốm");
+            Assert.IsTrue(t.Clean(0));
+            Assert.AreEqual(0, t.MessCount);
+        }
     }
 }

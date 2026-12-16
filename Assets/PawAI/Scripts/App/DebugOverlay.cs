@@ -422,6 +422,32 @@ namespace PawAI.App
             if (GUILayout.Button("Khoe kỹ năng", _button) && !habits.Force(HabitKind.SkillShow)) GardenUi.Toast("Bé chưa có kỹ năng để khoe (cần hệ + lên Child)");
             if (GUILayout.Button("Bỏ chờ", _button)) S.Get<HabitService>()?.ClearCooldowns();
             GUILayout.EndHorizontal();
+            // vườn 16/12: trốn bụi, tưới rau bằng lá sen, bắt sâu, đi vệ sinh
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Trốn bụi", _button) && !habits.Force(HabitKind.HideBush)) GardenUi.Toast("Bé chưa làm được (đang ngủ / bận)");
+            if (GUILayout.Button("Tưới rau", _button) && S.TryGet(out FarmService farmDev))
+            {
+                int dry = farmDev.DryPlot();
+                if (dry < 0) GardenUi.Toast("Không có luống nào đang lớn mà khô");
+                else if (!habits.WaterPlot(dry)) GardenUi.Toast("Bé chưa làm được (đang ngủ / bận / vườn không có ao)");
+            }
+            if (GUILayout.Button("Thả sâu", _button) && S.TryGet(out FarmService farmBug))
+            {
+                bool added = false;
+                for (int i = 0; i < farmBug.PlotCount && !added; i++) added = farmBug.AddPest(i);
+                GardenUi.Toast(added ? "Có sâu bò tới vườn rau" : "Cần luống đã nhú mầm, chưa chín");
+            }
+            GUILayout.EndHorizontal();
+            if (S.TryGet(out ToiletService toiletDev))
+            {
+                ToiletData td = toiletDev.Data;
+                GUILayout.Label($"Vệ sinh: buồn {td?.Urge:0.00} · quen góc cát {toiletDev.Learned:P0} · bãi trên cỏ {toiletDev.MessCount} · góc cát bẩn {td?.Dirt}", _small);
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Buồn đi ngay", _button)) toiletDev.DebugSet(1f);
+                if (GUILayout.Button("Đã quen góc cát", _button)) toiletDev.DebugSet(td?.Urge ?? 0f, 7);
+                if (GUILayout.Button("Chưa quen", _button)) toiletDev.DebugSet(td?.Urge ?? 0f, 0);
+                GUILayout.EndHorizontal();
+            }
         }
 
         // ------------------------------------------------------------------ tab Vườn

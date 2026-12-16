@@ -44,6 +44,7 @@ namespace PawAI.Garden.View
         private DecorLife _decor;
         private GardenHabits _habits;
         private GardenBushes _bushes;
+        private GardenToilet _toiletView;
         private DayNightView _dayNight;
         private Bloom _bloom;
         private BondService _bond;
@@ -127,6 +128,7 @@ namespace PawAI.Garden.View
             if (_life != null) _life.Paused = paused;   // mưa / cầu vồng / bong bóng không theo vào màn đấu
             if (_habits != null) _habits.Paused = paused;   // vào màn đấu: thôi tập tính đang dở
             if (_bushes != null) _bushes.Paused = paused;
+            if (_toiletView != null) _toiletView.Paused = paused;
             if (_photos != null) _photos.Paused = paused;
             Sfx.Ambience(!paused);
             if (!paused) Sfx.Music(MusicId.Garden);
@@ -280,6 +282,7 @@ namespace PawAI.Garden.View
                 _habits.WaterSplash = _scenery.Splash;
                 _habits.Bushes = () => _bushes;   // 16/12: bé chui bụi trốn, bạn chạm bụi là tìm thấy
             }
+            _toiletView = GardenToilet.Create(transform, s.TryGet(out ToiletService toiletSvc) ? toiletSvc : null, _habits);   // 16/12: góc cát + bãi bậy
             if (_farm != null)   // 16/12: bé ngậm lá sen ra ao múc nước tưới rau, vồ sâu; cây rau lắc lư theo gió
             {
                 _habits.Farm = () => _farm;

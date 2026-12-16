@@ -40,6 +40,9 @@ namespace PawAI.Pet
         /// </summary>
         public BrainData Brain;
 
+        /// <summary>Đi vệ sinh (16/12): bé buồn đi lúc nào, đã quen góc cát chưa, vệt bậy trên cỏ chưa dọn, góc cát bẩn tới đâu. null = file cũ.</summary>
+        public PawAI.Core.ToiletData Toilet;
+
         public double AgeDays(DateTime nowUtc) => (nowUtc - BornAtUtc).TotalDays;
     }
 
