@@ -271,7 +271,8 @@ namespace PawAI.Tests
                 Assert.That(n, Is.InRange(BotPlayers.IdentityCount * 12 / 100, BotPlayers.IdentityCount * 28 / 100), "hệ " + f + " ra đều (~20%)");
             }
             Assert.IsFalse(forms.ContainsKey(AdultForm.None), "từ Child người chơi ảo đã có hệ");
-            Assert.Greater(species.Count, 3, "nhiều loài khác nhau");
+            if (Features.AllSpecies) Assert.Greater(species.Count, 3, "nhiều loài khác nhau");
+            else Assert.AreEqual(1, species.Count, "bản chỉ có Mèo: người chơi ảo đều là Mèo (DuelTowerAuditTests soát cả hai)");
             foreach (KeyValuePair<BotStyle, HashSet<AdultForm>> kv in formsByStyle)
                 Assert.AreEqual(EvolutionRules.Forms.Length, kv.Value.Count, "lối đánh " + kv.Key + " gặp đủ 5 hệ");
             Assert.AreEqual(AdultForm.None, BotPlayers.Create(3, 1000, 100f, EvolutionStage.Baby, cfg).Form, "Baby chưa có hệ (như bé thật)");

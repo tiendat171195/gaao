@@ -10,7 +10,7 @@ namespace PawAI.Online
     /// Người chơi ảo cho PvP lúc vắng người (C# thuần): trông và đánh như người chơi thật.
     ///  * Mỗi số hiệu (0..IdentityCount-1) luôn ra đúng 1 người: cùng tên, cùng thú (DNA, tên thú), cùng lối đánh, cùng phụ kiện.
     ///  * Elo + lực chiến đặt quanh mức của mình khi ghép trận; thú cùng giai đoạn tiến hóa với thú mình, chỉ số khớp lực chiến.
-    ///  * Thú: loài theo DNA ngẫu nhiên, hệ ngẫu nhiên đều 5 hệ (từ Child), không dính lối đánh.
+    ///  * Thú: loài theo DNA ngẫu nhiên (bản chỉ có Mèo thì luôn là Mèo), hệ ngẫu nhiên đều 5 hệ (từ Child), không dính lối đánh.
     ///  * Đánh bằng BotController qua đúng lệnh như người chơi (không ăn gian); tay nghề tăng theo Elo, lối đánh theo tính cách.
     /// </summary>
     public static class BotPlayers
@@ -38,7 +38,10 @@ namespace PawAI.Online
             var rng = new SeededRandom(0x9E3779B97F4A7C15UL ^ (ulong)(id * 2654435761L), 77UL);   // cố định theo số hiệu
             string nick = Nick(rng);
             string petName = PetNames[rng.Next(PetNames.Length)];
-            PetDna dna = DnaGenerator.Random(rng);
+            // bản chỉ có Mèo (Features.AllSpecies tắt — Phase 1): người chơi ảo cũng nuôi Mèo, không thì đối thủ mượn model Mèo
+            // nhưng đánh bằng chiêu Rắn / Rồng... và sảnh ghi "Rắn · Lửa" (Leo tháp đã làm vậy). Loài bốc bằng bộ bốc riêng nên
+            // ép loài không đổi tên, DNA màu lông, lối đánh của số hiệu này.
+            PetDna dna = DnaGenerator.Random(rng, 1, Features.AllSpecies ? (Species?)null : Species.Cat);
             var style = (BotStyle)rng.Next(4);
             float skillJitter = (float)(rng.NextDouble() * 0.16 - 0.08);   // có người giỏi / kém hơn Elo của họ 1 chút
             AccessoryKind accessory = rng.NextDouble() < 0.35 ? (AccessoryKind)(1 + rng.Next(4)) : AccessoryKind.None;

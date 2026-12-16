@@ -671,6 +671,14 @@ namespace PawAI.App
                 _lobby.ShowHome(LobbyInfo());
                 return;
             }
+            // trạng thái sót từ trận trước (vd màn đấu lỗi giữa chừng không kịp LeaveMatch): không dọn thì FindMatch bỏ qua / ném lỗi
+            // và nút "Tìm trận" bấm không ăn. Đang không ở trận nào nên trả về Online cho chắc.
+            if (net.State == NetworkState.InMatch) net.LeaveMatch();
+            else if (net.State == NetworkState.Searching)
+            {
+                net.MatchFound -= OnMatchFound;
+                net.CancelFindMatch();
+            }
             if (net.State != NetworkState.Online)
             {
                 if (net is LocalNetworkManager) net.Connect("local", null);   // giả lập: nối ngay
@@ -729,9 +737,11 @@ namespace PawAI.App
                         else ShowConnectFailed(net);
                     });
                 }
-                if (!done && !asked && Time.realtimeSinceStartup - started > 12f)
+                // chờ tài khoản tối đa 12 giây; đã hỏi nối mà máy chủ nhận kết nối nhưng không chào lại thì thêm tối đa 13 giây — không treo mãi
+                if (!done && Time.realtimeSinceStartup - started > (asked ? 25f : 12f))
                 {
                     done = true;
+                    if (asked && net.State == NetworkState.Connecting) net.Disconnect();   // bỏ lần nối đang treo (callback sau đó bị `done` chặn)
                     ShowConnectFailed(net);
                 }
                 return new ArenaSearchState { HideTimer = true, Line = "Chờ chút nhé..." };
