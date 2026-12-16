@@ -238,6 +238,12 @@ namespace PawAI.Garden.View
             _router.MailboxTapped = () => MailboxTapped?.Invoke();
             _router.ArenaTapped = () => ArenaTapped?.Invoke();
             _router.AdventureTapped = () => AdventureTapped?.Invoke();
+            GardenZone hutZone = _layout.Get(ZoneType.FoodHut);   // Dat 16/12: chọn món ở khay thì tô đặt dưới đất trước khay
+            if (hutZone != null)
+            {
+                NVec2 dir = hutZone.Center - hutZone.UsePoint;
+                _router.FoodDish = (hutZone.UsePoint + (dir.LengthSquared() > 1e-4f ? NVec2.Normalize(dir) * 0.6f : NVec2.Zero)).ToGarden();
+            }
             if (s.TryGet(out _play))   // đồ chơi trong vườn (Phase 8.3)
             {
                 _toys = new GameObject("Toys").AddComponent<ToyPlayground>();
@@ -314,7 +320,7 @@ namespace PawAI.Garden.View
             _subs.Add(bus.Subscribe<PetBirthday>(e => Pet?.Celebrate(5)));
 
             _log.Info("[PawAI] Vườn sẵn sàng · chạm đất = thú chạy tới · chạm 2 lần = thú tới đó làm việc (hồ = tắm, ổ = ngủ) · kéo đất = kéo camera · chạm thú = bé mừng · " +
-                      "kéo trên người thú = vuốt ve · kéo táo từ khay ở chòi ăn thả lên thú = cho ăn · " +
+                      "kéo trên người thú = vuốt ve · chạm khay ở chòi ăn = chọn món (hạt / cá / táo / sữa), kéo khay thả tô cạnh bé = cho ăn · " +
                       "chạm quầy hàng (trước bên phải) = mua đồ / xem quảng cáo · chạm hòm thư (cạnh cổng đấu trường) = cài đặt · " +
                       "vuốt bóng = ném cho bé nhặt · kéo cần lông vũ = bé vồ · chạm máy bong bóng = thổi · " +
                       "chạm ghế = bé ra ngồi · chạm đèn lồng = lấp lánh · chạm cối xay gió = bé ăn bánh · chạm vòm hoa = gọi bướm · " +
@@ -616,6 +622,7 @@ namespace PawAI.Garden.View
                                       _s.Get<PetExpressionService>(), _s.Get<EvolutionService>(), _layout, _s.Get<GardenConfig>(),
                                       _s.Get<EventBus>(), transform);
             Pet.SetAccessory(_pets.Cosmetics?.Equipped ?? AccessoryKind.None);   // phụ kiện là của người chơi: thú mới vẫn đeo
+            Pet.Meals = _s.TryGet(out MealService meals) ? meals : null;   // bữa ăn từ từ + khát nước (Dat 16/12)
             Pet.SetBathFx(_scenery, line => _life?.Talk?.Voice(line));   // tắm hồ (Phase 21.5): gợn sóng + bé kêu lúc tắm
             if (_s.TryGet(out WeatherService weather))   // mưa ướt lông (dưới tán cây / trong nhà ngủ thì không), nắng gắt khô nhanh
             {

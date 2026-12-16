@@ -33,6 +33,9 @@ namespace PawAI.Core.Audio
 
         // ---- vườn 16/12: bụi cây, vườn rau, góc cát ----
         BushRustle, WaterPour, Rake, Sprout,
+
+        // ---- bữa ăn từ từ (Dat 16/12): nhai hạt rộp rộp, liếm sữa / nước chụt chụt ----
+        Crunch, Lap,
     }
 
     /// <summary>Tiếng lặp: gió + lá (nền vườn), nước hồ, tắm, thở khi ngủ, gừ gừ khi được vuốt ve, dế kêu ban đêm (Phase 10.1), suối róc rách + thác đổ (16/12).</summary>
@@ -124,6 +127,8 @@ namespace PawAI.Core.Audio
                 case SoundId.WaterPour: return WaterPour();
                 case SoundId.Rake: return Rake();
                 case SoundId.Sprout: return Sprout();
+                case SoundId.Crunch: return Crunch();
+                case SoundId.Lap: return Lap();
                 default: return Gong();
             }
         }
@@ -838,6 +843,48 @@ namespace PawAI.Core.Audio
                 }
             }
             return Normalize(b, 0.55f);
+        }
+
+        /// <summary>Nhai hạt khô (0,8 giây): 4 tiếng "rộp" giòn, khô, cao hơn tiếng nhai táo.</summary>
+        private static float[] Crunch()
+        {
+            const float len = 0.8f;
+            float[] b = Buf(len);
+            var n = new Noise(311u);
+            foreach (float s in new[] { 0f, 0.17f, 0.36f, 0.55f })
+            {
+                var hp = new OnePole(2600f);
+                int i0 = N(s);
+                for (int i = 0; i < N(0.07f); i++)
+                {
+                    float t = T(i);
+                    float x = n.Next();
+                    Put(b, i0 + i, (x - hp.Run(x)) * Attack(t, 0.001f) * Exp(t, 60f) * 0.7f, false);
+                }
+                for (int k = 0; k < 3; k++) Chirp(b, s + 0.004f + k * 0.012f, 0.012f, 1800f + n.Unit() * 1500f, 1.2f, 0.18f, 260f, false);   // vụn giòn tách
+            }
+            return Normalize(b, 0.75f);
+        }
+
+        /// <summary>Liếm sữa / nước (0,6 giây): 4 tiếng "chụt" ướt, ngắn, nhịp đều.</summary>
+        private static float[] Lap()
+        {
+            const float len = 0.6f;
+            float[] b = Buf(len);
+            var n = new Noise(313u);
+            for (int k = 0; k < 4; k++)
+            {
+                float s = k * 0.14f;
+                Chirp(b, s, 0.035f, 900f + n.Unit() * 250f, 1.9f, 0.5f, 70f, false);   // giọt nước bật lên
+                var lp = new OnePole(1800f);
+                int i0 = N(s);
+                for (int i = 0; i < N(0.03f); i++)
+                {
+                    float t = T(i);
+                    Put(b, i0 + i, lp.Run(n.Next()) * Exp(t, 120f) * 0.35f, false);
+                }
+            }
+            return Normalize(b, 0.6f);
         }
 
         /// <summary>Hạt nảy mầm / cây lớn thêm (0,5 giây): tiếng "bụp" nhỏ trong trẻo cao dần.</summary>

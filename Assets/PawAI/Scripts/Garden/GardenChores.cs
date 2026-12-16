@@ -19,10 +19,13 @@ namespace PawAI.Garden
         /// <summary>Bé mệt / đói dưới mức này thì không làm việc vườn (vệ sinh thì vẫn đi).</summary>
         public float MinEnergy = 18f;
         public float MinSatiety = 15f;
+
+        /// <summary>Đã ra hồ uống (hoặc bị gọi đi giữa chừng) thì bấy nhiêu giây sau mới nhận việc đi uống nữa.</summary>
+        public float DrinkGapSeconds = 45f;
     }
 
     /// <summary>
-    /// Việc bé tự làm trong vườn (16/12, Dat): đi vệ sinh khi buồn (gấp nhất), bắt sâu đang gặm rau, ngậm lá sen ra ao múc nước tưới luống khô.
+    /// Việc bé tự làm trong vườn (16/12, Dat): đi vệ sinh khi buồn (gấp nhất), khát thì ra hồ uống nước, bắt sâu đang gặm rau, ngậm lá sen ra ao múc nước tưới luống khô.
     /// Bé quen làm việc vườn vào giờ này (nếp quen trong bộ não) thì để ý sớm hơn. HabitService hỏi qua `Next` mỗi lần bé rảnh tự quyết việc.
     /// Thuần C#, không Unity.
     /// </summary>
@@ -31,7 +34,7 @@ namespace PawAI.Garden
         private readonly FarmService _farm;
         private readonly PetService _pets;
         private readonly ChoreConfig _cfg;
-        private float _dryFor, _bugFor, _waterGap, _bugGap, _pestRoll;
+        private float _dryFor, _bugFor, _waterGap, _bugGap, _pestRoll, _drinkGap;
         private readonly Random _rng = new Random();
 
         public GardenChores(FarmService farm, PetService pets, ChoreConfig cfg = null)
@@ -48,6 +51,9 @@ namespace PawAI.Garden
 
         /// <summary>Bé đang buồn đi vệ sinh (ToiletService). null = chưa có.</summary>
         public Func<bool> NeedsToilet { get; set; }
+
+        /// <summary>Bé đang khát (MealService.Thirsty, Dat 16/12): ra bờ hồ uống nước. null = chưa có.</summary>
+        public Func<bool> NeedsDrink { get; set; }
 
         /// <summary>Trời đang mưa: mưa tưới hộ rồi, không ra ao múc nước.</summary>
         public Func<bool> Raining { get; set; }
@@ -66,6 +72,7 @@ namespace PawAI.Garden
             if (dt <= 0f) return;
             _waterGap = Math.Max(0f, _waterGap - dt);
             _bugGap = Math.Max(0f, _bugGap - dt);
+            _drinkGap = Math.Max(0f, _drinkGap - dt);
             _dryFor = _farm != null && _farm.DryPlot() >= 0 ? _dryFor + dt : 0f;
             _bugFor = _farm != null && _farm.PestPlot >= 0 ? _bugFor + dt : 0f;
             if (_farm == null || !(InGarden?.Invoke() ?? true)) return;
@@ -82,6 +89,11 @@ namespace PawAI.Garden
             PetData p = _pets.Current;
             if (p.IsSleeping) return HabitKind.None;
             if (NeedsToilet?.Invoke() ?? false) return HabitKind.Toilet;
+            if (_drinkGap <= 0f && (NeedsDrink?.Invoke() ?? false))   // khát: đi uống trước việc vườn (ốm cũng vẫn uống)
+            {
+                _drinkGap = _cfg.DrinkGapSeconds;
+                return HabitKind.Drink;
+            }
             if (_farm == null || HealthRules.IsIll(p.Health.Stage) || p.Needs.Energy < _cfg.MinEnergy || p.Needs.Satiety < _cfg.MinSatiety) return HabitKind.None;
             if (_bugGap <= 0f && _bugFor >= _cfg.BugNoticeSeconds * (1f - 0.8f * Pull(HabitKind.CatchBug)))
             {
@@ -101,6 +113,7 @@ namespace PawAI.Garden
         {
             if (k == HabitKind.WaterCrops) _waterGap = _cfg.WaterGapSeconds;
             else if (k == HabitKind.CatchBug) _bugGap = _cfg.BugGapSeconds;
+            else if (k == HabitKind.Drink) _drinkGap = _cfg.DrinkGapSeconds;
         }
 
         private float Pull(HabitKind k) => Math.Max(0f, Math.Min(1f, Learned?.Invoke(k) ?? 0f));

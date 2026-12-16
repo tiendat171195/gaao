@@ -29,6 +29,7 @@ namespace PawAI.Garden
         WaterCrops = 18,      // việc vườn: ngậm lá sen ra ao múc nước, chạy về nghiêng lá tưới luống rau (Dat 16/12)
         CatchBug = 19,        // việc vườn: rình rồi vồ con sâu đang gặm rau
         Toilet = 20,          // đi vệ sinh: ra góc cát (hoặc bãi cỏ khi chưa quen), cào cát lấp
+        Drink = 21,           // khát nước (Dat 16/12): ra bờ hồ / bờ suối khom người liếm nước chụt chụt, xong liếm mép
     }
 
     /// <summary>Việc bé vừa tự làm trong vườn (16/12) — bộ não ghi nhớ thành nếp (giờ nào hay làm việc gì) + nhật ký.</summary>
@@ -367,6 +368,7 @@ namespace PawAI.Garden
                 case HabitKind.WaterCrops: return 40f;
                 case HabitKind.CatchBug: return 14f;
                 case HabitKind.Toilet: return 16f;
+                case HabitKind.Drink: return 16f;
                 default: return 10f;
             }
         }
@@ -389,6 +391,7 @@ namespace PawAI.Garden
                 case HabitKind.WaterCrops: return VoiceMood.Content;
                 case HabitKind.CatchBug: return VoiceMood.Surprise;
                 case HabitKind.Toilet: return VoiceMood.Ask;
+                case HabitKind.Drink: return VoiceMood.Ask;
                 case HabitKind.ClawTree:
                 case HabitKind.CircleTree:
                 case HabitKind.PerchTree:

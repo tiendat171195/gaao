@@ -790,6 +790,19 @@
 - Test: thêm 4 `HuntTutorialTests` (có test Nước không vượt hệ mạnh nhất còn lại quá 0,05 máu ở 2-6 / 3-4 / 3-6; bản cũ 0,82 so với 0,74 thì trượt). Chưa chạy trong Unity (bong bóng Mẹo chưa xem tận mắt).
 
 
+### Bữa ăn từ từ + menu + khát nước (nhánh claude/feeding-experience, off claude/element-habits, Dec 16, 2026)
+- Dat: "kéo thả trái táo hoặc chọn từ giỏ đồ cho bé ăn nhanh quá và ko có trải nghiệm, tôi cần bé ăn từ từ, và menu đa dạng hơn... ăn vung vãi hoặc ăn từ tốn tuỳ tính cách háu ăn... bé khát nước thì đến bờ hồ uống nước". Chi tiết số: GDD G55.
+- **Khay chòi ăn có menu:** chạm khay = bong bóng chọn Hạt / Cá / Táo / Sữa (kèm câu tả cách ăn của bé + bé có khát không); kéo khay = cầm tô ra thả xuống đất cạnh bé. Bé ốm chỉ có cháo. Không còn "táo bay vào miệng": mọi bữa (khay, giỏ quả, hộp món, túi bánh cối xay) đặt tô / đĩa / chén xuống đất, bé chạy tới đứng trước và ăn từng miếng, món vơi dần (hạt vơi từng lớp, cá gặm từ đuôi còn xương, táo cắt 4 miếng còn lõi, sữa hạ dần + gợn vòng mỗi lần liếm).
+- **Cách ăn theo tính:** háu ăn (não + tính cách DNA + đói) → ăn vội: nhanh, rúc mặt lắc đầu, vụn / giọt văng ra cỏ, liếm sạch đẩy tô, mép dính ria sữa; từ tốn: chậm, ngẩng nhai nhìn quanh, xong rửa mặt bằng chân; vừa ở giữa. 6 cử chỉ mới cho thú 4 chân (`PetEmote.Crunch / Gnaw / Nibble / Lap / Gobble / WashFace` trong `QuadMotion`), 2 tiếng mới (`SoundId.Crunch`, `SoundId.Lap`).
+- **Khát nước:** tăng theo giờ (nắng nhanh, ngủ chậm), hạt / cá làm khát, sữa / táo đỡ khát. Khát thì bé tự ra bờ hồ / suối gần nhất liếm nước (tập tính `HabitKind.Drink`, việc gấp sau đi vệ sinh trong `GardenChores`).
+- Bị gọi đi giữa bữa: phần thừa nằm lại 60 giây, bé rảnh tự quay lại ăn nốt.
+- Code: `Core/MealData.cs`, `Garden/Meals.cs` (món, kế hoạch bữa), `Garden/MealService.cs` (cách ăn, khát, cho ăn theo món), `CareActionService.FeedMenu`, `PetBrain.OnFed(seconds)`, `Garden/View/MealView.cs` (tô / đĩa / chén + món dựng tạm bằng khối, vụn rơi), `Garden/View/PetController.Meal.cs` (bé tới tô, ăn từng nhịp, phần thừa, ria sữa), `Garden/View/GardenHabits.Drink.cs`, `GardenInputRouter` (khay: menu + kéo tô), `FarmView` (giỏ quả / hộp món), bảng DEV (Khát ngay, Hết khát, Đói, ép cách ăn).
+- **File lưu bản 15** (`PetData.Meals`; file bản 14 đọc ra chưa khát).
+- Model cần gen trên Hunyuan (tô, hạt, đĩa, cá, táo cắt, chén sữa, bánh, khay menu): `Docs/MEAL_MODELS_TODO.md`. Chưa khai báo ô trong `PropCatalog` để tránh đụng phiên đang sửa model slots.
+- Không đụng: code / shader mắt, `WalkCritters`, `PropCatalog`.
+- Test: 1199 test logic (thêm `MealTests` 10 bài) + 10 test máy chủ qua; compile check Editor / bản phát hành / Android + thông báo + AI / iOS + thông báo + AI + NetStandard 2.1 qua.
+- Chưa thử trong Unity: dáng 6 cử chỉ ăn trên mèo thật (độ cúi đầu có chạm tới tô không — chỉnh khoảng đứng ở `PetController.Approach`), cỡ tô / đĩa so với mèo, vụn rơi, ria sữa bám đúng mép, bé đứng bờ hồ liếm nước có chạm mặt nước không.
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).
@@ -941,7 +954,7 @@
 - Máy chủ biên dịch chung `Core / Pet / Battle / Online`: thêm file logic mới vào 4 thư mục này là máy chủ có luôn; dùng `using` tới Garden / Economy trong Online sẽ làm hỏng build máy chủ.
 - Compile thử code Unity: `dotnet build Tools/UnityCompileCheck` (stub ở `UnityStubs.cs`; dùng API Unity mới thì thêm stub).
 - Vật liệu tự sáng (đom đóm, đèn đêm) cần `Assets/PawAI/Resources/PawAI/GlowBase.mat` (URP Unlit). Menu Build tự tạo nếu thiếu; trong Editor thiếu file thì dùng tạm shader tìm trực tiếp.
-- File game đang là phiên bản 8 (Phase 10.2 thêm vườn rau). Thêm dữ liệu mới vào `GameSave` thì tăng `GameSave.CurrentVersion` + để getter ở `PetService` tự tạo khi file cũ chưa có.
+- File game đang là phiên bản 15 (16/12: bữa ăn + khát nước). Thêm dữ liệu mới vào `GameSave` thì tăng `GameSave.CurrentVersion` + để getter ở `PetService` tự tạo khi file cũ chưa có.
 - Môi trường cloud riêng `gaao` có setup script cài sẵn Blender + .NET + restore NuGet (chưa kiểm chứng ở session mới).
 - `ProjectVersion.txt` đặt `6000.3.0f1`. Mở bằng bản 6.3 khác thì Unity tự cập nhật file này.
 - Bản Blender của Ubuntu không có OpenImageDenoise, nên script đã tắt denoise.

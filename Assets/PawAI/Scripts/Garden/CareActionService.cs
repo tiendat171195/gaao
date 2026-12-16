@@ -88,6 +88,23 @@ namespace PawAI.Garden
             return Done(CareKind.Feed, CareResult.Ok, name);
         }
 
+        /// <summary>
+        /// Món trên khay chòi ăn (Dat 16/12: cá, táo, sữa — hạt dùng Feed): no / vui / sức theo món. Tính là 1 lần cho ăn như Feed
+        /// (điểm Chăm sóc, nhiệm vụ). Đang ngủ hoặc đã no thì từ chối. Bé ốm thì khay chỉ đưa cháo (MealService), không vào đây.
+        /// </summary>
+        public CareResult FeedMenu(float satiety, float mood, float energy, string name)
+        {
+            if (!_pets.HasPet) return Done(CareKind.Feed, CareResult.Refused, "không có thú");
+            if (_pets.Current.IsSleeping) return Done(CareKind.Feed, CareResult.Refused, "đang ngủ");
+            if (Needs.Satiety >= _cfg.FullSatiety) return Done(CareKind.Feed, CareResult.Refused, "no rồi");
+            if (satiety > 0f) _pets.Care(NeedType.Satiety, satiety);
+            if (mood > 0f) _pets.Care(NeedType.Mood, mood);
+            if (energy > 0f) _pets.Care(NeedType.Energy, energy);
+            _evo.AddTraining(TrainingAxis.Care, _pets.Config.Evolution.CareFeed);
+            _evo.Live(LifeActivity.Food, 1f);
+            return Done(CareKind.Feed, CareResult.Ok, name);
+        }
+
         /// <summary>Thả đồ ăn trúng thú. Đang ngủ hoặc đã no thì từ chối. Thú ốm: đồ ăn là bát cháo (1 việc chăm kỹ).</summary>
         public CareResult Feed()
         {

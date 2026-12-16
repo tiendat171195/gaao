@@ -21,6 +21,14 @@ namespace PawAI.Pet
         PawBat = 12,      // chơi bóng: giơ chân trước vờn / khều 1 cái (không gặm bóng)
         SwipeRight = 13,  // săn quái (Phase 25): vung chân trước PHẢI lên cao rồi cào chéo xuống — đòn đánh thường
         SwipeLeft = 14,   // như trên, chân trước TRÁI (đổi chân mỗi nhát)
+
+        // ---- bữa ăn từ từ (Dat 16/12): mỗi món 1 cách ăn, mỗi miếng 1 lần cử chỉ ----
+        Crunch = 15,      // hạt / bánh: cúi vào tô, ngoạm 1 ngụm, ngẩng nhẹ nhai rộp rộp
+        Gnaw = 16,        // cá: nghiêng đầu sang 1 bên gặm, giật đầu ra sau xé miếng
+        Nibble = 17,      // trái cây / món nấu: cúi cắn miếng nhỏ, ngẩng lên nhai chóp chép
+        Lap = 18,         // sữa / nước / cháo: khom thấp, đầu sát mặt nước, lưỡi liếm chụt chụt liên tục
+        Gobble = 19,      // ăn vội: rúc mặt vào tô, đầu lắc qua lại, ngoạm liên hồi (vụn văng ra ngoài)
+        WashFace = 20,    // ăn xong từ tốn: ngồi, giơ chân trước liếm rồi vuốt mặt 2 lần
     }
 
     /// <summary>Độ dài từng cử chỉ (giây) — dùng chung cho mọi bộ hình.</summary>
@@ -47,13 +55,22 @@ namespace PawAI.Pet
                 case PetEmote.PawBat: return 0.8f;
                 case PetEmote.SwipeRight:
                 case PetEmote.SwipeLeft: return SwipeMotion.Seconds;
+                case PetEmote.Crunch: return 1.2f;
+                case PetEmote.Gnaw: return 1.6f;
+                case PetEmote.Nibble: return 1.1f;
+                case PetEmote.Lap: return 0.8f;
+                case PetEmote.Gobble: return 0.8f;
+                case PetEmote.WashFace: return 2.6f;
                 default: return 0f;
             }
         }
 
         /// <summary>Cử chỉ giữ bé đứng yên tại chỗ (ngồi / nằm / gãi): View dừng bước trong lúc diễn.</summary>
         public static bool HoldsStill(PetEmote e) =>
-            e == PetEmote.SadSit || e == PetEmote.Scratch || e == PetEmote.Flop || e == PetEmote.Content || e == PetEmote.NodOff;
+            e == PetEmote.SadSit || e == PetEmote.Scratch || e == PetEmote.Flop || e == PetEmote.Content || e == PetEmote.NodOff || e == PetEmote.WashFace;
+
+        /// <summary>Cử chỉ ăn / uống (bữa ăn từ từ): thân nào chưa có dáng riêng thì View dùng PlayEat thay.</summary>
+        public static bool IsMeal(PetEmote e) => e >= PetEmote.Crunch && e <= PetEmote.WashFace;
     }
 
     /// <summary>
