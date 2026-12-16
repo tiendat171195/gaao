@@ -74,6 +74,9 @@ namespace PawAI.Garden.View
         /// <summary>0 = ngày, 1 = đêm hẳn (giá trị đang hiển thị, đã chuyển mượt). Đèn lồng trang trí đọc giá trị này.</summary>
         public float Night => _paused || _shown == null ? 0f : _shown.Night;
 
+        /// <summary>Giờ trong ngày 0..24 (sen nở / khép theo giờ). Màn đấu: 12 giờ trưa.</summary>
+        public float Hour => _paused || _goal == null ? 12f : _goal.Hour;
+
         /// <summary>Vào màn đấu / săn quái: ánh sáng trưa (dễ nhìn), tắt đom đóm / đèn; ra lại thì về đúng giờ ngay, không chuyển dần.</summary>
         public bool Paused
         {

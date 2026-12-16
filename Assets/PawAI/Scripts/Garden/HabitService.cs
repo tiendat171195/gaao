@@ -24,6 +24,7 @@ namespace PawAI.Garden
         ChaseTail = 13,       // xoay vòng đuổi theo đuôi mình rồi chóng mặt
         PounceLeaf = 14,      // mèo: lá rơi, rình lắc mông rồi vồ, vờn lá bằng chân
         BellyUp = 15,         // mèo / chó / cáo: nằm lăn ngửa phơi bụng, 4 chân co lên, ngoái nhìn người chơi đòi gãi bụng
+        PawWater = 16,        // mèo / chó / cáo / hổ / gấu: ra bờ suối hoặc bờ ao sen, thò chân khều vọc nước, nước bắn tung tóe (Dat 16/12)
     }
 
     /// <summary>Kế hoạch 1 tập tính: loại, bao lâu, câu bé nói; khoe kỹ năng thì kèm chiêu (tên, kiểu hình, dáng tung chiêu, hệ).</summary>
@@ -152,23 +153,23 @@ namespace PawAI.Garden
         {
             switch (s)
             {
-                case Species.Cat: return new[] { HabitKind.ChaseButterfly, HabitKind.ClawTree, HabitKind.Explore, HabitKind.Zoomies, HabitKind.RollGrass, HabitKind.ChaseTail, HabitKind.PounceLeaf, HabitKind.BellyUp };
-                case Species.Tiger: return new[] { HabitKind.Prowl, HabitKind.ClawTree, HabitKind.Explore };
+                case Species.Cat: return new[] { HabitKind.ChaseButterfly, HabitKind.ClawTree, HabitKind.Explore, HabitKind.Zoomies, HabitKind.RollGrass, HabitKind.ChaseTail, HabitKind.PounceLeaf, HabitKind.BellyUp, HabitKind.PawWater };
+                case Species.Tiger: return new[] { HabitKind.Prowl, HabitKind.ClawTree, HabitKind.Explore, HabitKind.PawWater };
                 case Species.Sparrow: return new[] { HabitKind.CircleTree, HabitKind.PerchTree };
                 case Species.Snake: return new[] { HabitKind.Sunbathe, HabitKind.CoilShade };
                 case Species.Dragon: return new[] { HabitKind.SkyLoop, HabitKind.Sunbathe, HabitKind.Explore };
                 case Species.Eagle: return new[] { HabitKind.SkyLoop, HabitKind.PerchTree, HabitKind.CircleTree };
-                case Species.Bear: return new[] { HabitKind.ClawTree, HabitKind.Explore };
+                case Species.Bear: return new[] { HabitKind.ClawTree, HabitKind.Explore, HabitKind.PawWater };
                 case Species.Turtle: return new[] { HabitKind.Sunbathe };
                 case Species.Dog:
-                case Species.Fox: return new[] { HabitKind.Explore, HabitKind.ChaseButterfly, HabitKind.Zoomies, HabitKind.RollGrass, HabitKind.ChaseTail, HabitKind.BellyUp };
+                case Species.Fox: return new[] { HabitKind.Explore, HabitKind.ChaseButterfly, HabitKind.Zoomies, HabitKind.RollGrass, HabitKind.ChaseTail, HabitKind.BellyUp, HabitKind.PawWater };
                 default: return new[] { HabitKind.Explore };
             }
         }
 
         /// <summary>Trò tự chơi cho vui (cần bé vui + còn sức).</summary>
         public static bool IsPlay(HabitKind k) =>
-            k == HabitKind.Zoomies || k == HabitKind.RollGrass || k == HabitKind.ChaseTail || k == HabitKind.PounceLeaf;
+            k == HabitKind.Zoomies || k == HabitKind.RollGrass || k == HabitKind.ChaseTail || k == HabitKind.PounceLeaf || k == HabitKind.PawWater;
 
         /// <summary>Bỏ các trò tự chơi khỏi danh sách (bé đang buồn / mệt).</summary>
         public static HabitKind[] WithoutPlay(HabitKind[] habits)
@@ -200,6 +201,7 @@ namespace PawAI.Garden
                 case HabitKind.ChaseTail: return 0.25f + 0.7f * T(TraitKind.Playful);
                 case HabitKind.PounceLeaf: return 0.35f + 0.6f * T(TraitKind.Playful) + 0.3f * T(TraitKind.Curious);
                 case HabitKind.BellyUp: return rainy ? 0.05f : 0.3f + 0.5f * T(TraitKind.Lazy) + 0.5f * T(TraitKind.Clingy);
+                case HabitKind.PawWater: return rainy ? 0.05f : 0.3f + 0.5f * T(TraitKind.Playful) + 0.4f * T(TraitKind.Curious) - 0.2f * T(TraitKind.Lazy);
                 default: return 0f;
             }
         }
@@ -306,6 +308,7 @@ namespace PawAI.Garden
                 case HabitKind.ChaseTail: return 9.5f;
                 case HabitKind.PounceLeaf: return 13f;
                 case HabitKind.BellyUp: return 11f;
+                case HabitKind.PawWater: return 15f;
                 default: return 10f;
             }
         }
@@ -317,6 +320,7 @@ namespace PawAI.Garden
             {
                 case HabitKind.ChaseButterfly:
                 case HabitKind.PounceLeaf:
+                case HabitKind.PawWater:
                 case HabitKind.ChaseTail: return VoiceMood.Surprise;
                 case HabitKind.Prowl:
                 case HabitKind.Sunbathe:

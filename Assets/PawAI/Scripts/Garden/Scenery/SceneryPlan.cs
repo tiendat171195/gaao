@@ -29,7 +29,7 @@ namespace PawAI.Garden.Scenery
         public TreeKind Tree;
         public FlowerKind Flower;
         public Vector4? Tint;
-        /// <summary>Đá: độ ướt (sát nước), rêu, góc cạnh (false = cuội tròn). Lá súng: Flag = có bông súng.</summary>
+        /// <summary>Đá: độ ướt (sát nước), rêu, góc cạnh (false = cuội tròn). Lá súng: Flag = có bông súng. Sen: Flag = bông dựng riêng (nở / khép theo giờ).</summary>
         public float Wet, Moss;
         public bool Faceted = true, Flag;
         /// <summary>Bán kính vật cản trụ (m) cho NavMesh + va chạm; 0 = không chặn (cỏ, hoa, lá súng).</summary>

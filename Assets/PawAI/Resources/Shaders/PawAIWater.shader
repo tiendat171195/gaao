@@ -15,6 +15,10 @@
 // (R gợn mịn, G ô bọt, B nhiễu mịn, A sóng lớn). UV1.xy = hướng nước chảy (thế giới x, z). 2 lớp gợn kéo dài dọc dòng trôi xuôi
 // theo tốc độ (B màu đỉnh) + gờ nước sáng + bọt li ti trôi theo dòng, mép suối bọt viền; đoạn thác (tốc độ > 1,15) thành vệt trắng
 // dài đổ xuống. Vũng dưới chân thác: gợn tròn dồn dập + bọt (_PawAIFall). Cửa suối đổ vào hồ: gợn loang + bọt trôi ra giữa hồ (_PawAIInflow).
+// 16/12 lần 2 (Dat: "làm dòng nước nhìn thật hơn, ao nước cũng vậy"): phản chiếu theo Fresnel (nhìn xuống thấy trong, nhìn xiên soi trời),
+// mép xa của ao soi hàng cây xanh sẫm (ao có cây quanh bờ), vân nắng lăn tăn dưới đáy chỗ nước nông (caustics: 2 lớp gợn chồng nhau),
+// thêm 1 lớp gợn mịn cho mặt ao, ánh nắng loang mềm quanh chấm lấp lánh, nước nông trong hơn (thấy đáy sỏi), suối tương phản rõ hơn.
+// Nước bắn (bé vọc nước, chuồn chuồn chấm đuôi): _PawAISplash0..2 = (x, độ mạnh, z, tuổi giây) → gợn vòng loang ra + vòng bọt lúc mới bắn.
 
 Shader "PawAI/Water"
 {
@@ -59,6 +63,10 @@ Shader "PawAI/Water"
         float4 _PawAIInflow;
         // chân thác: xyz = chỗ nước đổ xuống vũng, w = độ mạnh (GardenScenery đặt; 0 = không có)
         float4 _PawAIFall;
+        // nước bắn: x, độ mạnh 0..1, z, tuổi (giây; ≥ 1,6 = tắt) — GardenScenery.Splash
+        float4 _PawAISplash0;
+        float4 _PawAISplash1;
+        float4 _PawAISplash2;
 
         float WaterHash(float2 p)
         {
@@ -211,6 +219,27 @@ Shader "PawAI/Water"
                     half hA = Height(uvA), hB = Height(uvB);
                     grad = float2(Height(uvA + float2(e, 0)) - hA + Height(uvB + float2(e, 0)) - hB,
                                   Height(uvA + float2(0, e)) - hA + Height(uvB + float2(0, e)) - hB) / e;
+                    // lớp gợn mịn lăn tăn theo gió (mặt ao không phẳng lì như kính)
+                    float2 uvC = wp * 1.9 + float2(t * 0.06, -t * 0.045);
+                    half hC = Tex(uvC).r;
+                    grad += float2(Tex(uvC + float2(e, 0)).r - hC, Tex(uvC + float2(0, e)).r - hC) / e * 0.35;
+                }
+                // nước bắn: gợn vòng loang ra từ chỗ chân bé khều / chuồn chuồn chấm đuôi, vòng bọt lúc mới bắn
+                half splashFoam = 0;
+                [unroll] for (int si = 0; si < 3; si++)
+                {
+                    float4 sp4 = si == 0 ? _PawAISplash0 : (si == 1 ? _PawAISplash1 : _PawAISplash2);
+                    float age = sp4.w;
+                    if (age >= 1.6) continue;
+                    float2 sd = wp - sp4.xz;
+                    float sr = length(sd);
+                    float sRad = age * 0.55 + 0.02;
+                    float sBand = sr - sRad;
+                    half fade = (1.0 - age / 1.6) * saturate(sp4.y);
+                    half sw = sin(sBand * 55.0) * exp(-sBand * sBand * 260.0) * fade;
+                    sw += sin(sr * 40.0 - age * 14.0) * exp(-sr * 6.0) * fade * 0.4 * step(sr, sRad);   // gợn lăn tăn bên trong vòng
+                    grad += (sr > 1e-3 ? sd / sr : float2(0, 0)) * sw * 7.0;
+                    splashFoam = max(splashFoam, exp(-sBand * sBand * 500.0) * saturate(1.0 - age * 2.2) * saturate(sp4.y * 1.4 - 0.3));
                 }
                 // gợn sóng tròn quanh bé (bé lội / bơi / té nước)
                 float2 rd = wp - _PawAIRipple.xz;
@@ -266,13 +295,26 @@ Shader "PawAI/Water"
                 float3 N = normalize(baseN + float3(-grad.x, 0.0, -grad.y) * (0.012 * _WaveStrength));
 
                 float3 V = GetWorldSpaceNormalizeViewDir(i.positionWS);
+                half night = saturate(_PawAINight);
                 Light light = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
                 // bóng cây / nhà như cũ; KHÔNG nhận bóng mây (16/12)
                 half shadow = lerp(0.6, 1.0, light.shadowAttenuation);
                 half3 shallow = stream ? _ShallowColor.rgb * 1.12 + half3(0.02, 0.04, 0.03) : _ShallowColor.rgb;   // suối trong hơn, sáng hơn
                 half3 baseCol = lerp(shallow, _DeepColor.rgb, pow(depth, 0.75));
                 baseCol *= (SampleSH(float3(0, 1, 0)) * 0.6 + light.color * shadow * 0.55);
-                half fres = pow(1.0 - saturate(dot(N, V)), 4.0);
+                // Fresnel (Schlick, nước F0 ≈ 0,02): nhìn thẳng xuống thấy trong, nhìn xiên ra xa soi trời như gương
+                half nv = saturate(dot(N, V));
+                half fres = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
+                half cover = saturate(_PawAIWeather.z);
+                // vân nắng lăn tăn dưới đáy chỗ nước nông (caustics): 2 lớp gợn chồng nhau, chỗ cộng lại ≈ 1 thành vệt sáng mảnh
+                {
+                    float2 cuv = stream ? float2(i.uv.y * 0.9 + 0.37, i.uv.x * 0.5 - t * speed * 0.6) : wp * 0.85 + float2(t * 0.03, t * 0.02);
+                    float2 cuv2 = stream ? float2(i.uv.y * 1.3 + 0.71, i.uv.x * 0.8 - t * speed * 0.9) : wp * 1.15 - float2(t * 0.025, -t * 0.035);
+                    half cs = Tex(cuv).r + Tex(cuv2).r;
+                    half caustic = pow(saturate(1.0 - abs(cs - 1.0) * 5.0), 3.0);
+                    half shallowK = (1.0 - depth) * (1.0 - depth);
+                    baseCol += light.color * caustic * shallowK * shadow * (1.0 - cover * 0.8) * (1.0 - rain) * (stream ? 0.22 : 0.16) * (1.0 - fallK);
+                }
 
                 // soi trời theo hướng nhìn (gương): tia phản chiếu càng dựng → càng gần đỉnh trời
                 float3 Rf = reflect(-V, N);
@@ -280,15 +322,17 @@ Shader "PawAI/Water"
                 half3 skyHor = _PawAISkyHorizon.rgb, skyTop = _PawAISkyTop.rgb;
                 if (dot(skyHor, skyHor) + dot(skyTop, skyTop) < 1e-5) { skyHor = _PawAISkyColor.rgb; skyTop = _PawAISkyColor.rgb; }   // chưa có vòm trời
                 half3 sky = lerp(skyHor, skyTop, smoothstep(0.02, 0.6, up));
-                half cover = saturate(_PawAIWeather.z);
+                // tia phản chiếu gần sát mặt nước = soi hàng cây / bờ cỏ quanh ao (xanh sẫm), không phải chân trời trống
+                half treeLine = smoothstep(0.16, 0.02, up) * (stream ? 0.35 : 0.6);
+                half3 trees = half3(0.11, 0.17, 0.1) * (SampleSH(float3(0, 1, 0)) * 0.7 + light.color * 0.35);
+                sky = lerp(sky, trees, treeLine * (1.0 - night * 0.6));
                 half3 cloudCol = _PawAICloudTint.a > 0.0 ? _PawAICloudTint.rgb : half3(0.92, 0.93, 0.95);
                 sky = lerp(sky, cloudCol * 0.9, cover * 0.35);   // trời nhiều mây: mặt nước nhạt đều, không loang lổ
                 sky *= 1.0 - rain * 0.25;
-                half3 color = lerp(baseCol, sky, saturate(fres * 0.8 + 0.08));
+                half3 color = lerp(baseCol, sky, saturate(fres * 0.9 + 0.05));
                 // suối: gờ nước bắt sáng trời + nắng, trôi xuôi dòng
                 color += (sky * 0.22 + light.color * shadow * 0.1) * crest;
                 // đêm: sao lấp lánh soi trên mặt hồ (theo hướng phản chiếu: sao đứng yên trên trời, gợn theo sóng)
-                half night = saturate(_PawAINight);
                 if (night > 0.05 && rain < 0.5 && !stream)
                 {
                     float2 sp = Rf.xz / max(Rf.y, 0.2) * 9.0;
@@ -306,6 +350,8 @@ Shader "PawAI/Water"
                 half glintPow = stream ? 220.0 : 400.0;
                 half glint = pow(saturate(dot(N, H)), glintPow) * _Sparkle * shadow * (1.0 - rain * 0.7) * (1.0 - cover * 0.6);
                 color += light.color * min(glint * (stream ? 1.4 : 1.0), stream ? 0.7 : 0.55);
+                // ánh nắng loang mềm quanh chấm lấp lánh (mặt nước bóng, không chỉ vài chấm sáng)
+                color += light.color * pow(saturate(dot(N, H)), 48.0) * 0.12 * shadow * (1.0 - rain * 0.7) * (1.0 - cover * 0.7) * (1.0 - night);
                 // bọt: sát bờ chập chờn theo nhiễu, suối bọt trôi theo dòng, thác trắng xóa, vũng chân thác sủi bọt, cửa suối, vòng sóng quanh bé
                 half n = Height(wp * 1.7 + float2(t * 0.05, -t * 0.04));
                 half foam = saturate((foamV + (n - 0.5) * 0.5 - 0.35) * 2.5) * (stream ? 0.5 : 1.0);
@@ -315,13 +361,14 @@ Shader "PawAI/Water"
                 foam = max(foam, flowFoam * lerp(0.75, 0.95, fallK));
                 foam = max(foam, poolFoam * 0.85);
                 foam = max(foam, inflowFoam * 0.7);
+                foam = max(foam, splashFoam * 0.8);
                 half3 foamCol = _FoamColor.rgb * saturate(light.color * shadow * 0.7 + SampleSH(float3(0, 1, 0)) * 0.8);
                 color = lerp(color, foamCol, foam);
                 // nước nông vẫn ra màu nước (không trong suốt tới mức thấy rõ cát nhạt bên dưới thành mảng trắng đục)
-                half alpha = lerp(stream ? 0.6 : 0.52, 0.94, pow(depth, 0.6));
+                half alpha = lerp(stream ? 0.42 : 0.4, 0.94, pow(depth, 0.6));   // nông: trong, thấy đáy sỏi / cát
                 alpha = max(alpha, lerp(0.0, 0.9, fallK));
                 alpha = max(alpha, foam * 0.95) * i.color.a;
-                alpha = saturate(alpha + fres * 0.25);
+                alpha = saturate(alpha + fres * 0.5);
                 color = MixFog(color, i.fogFactor);
                 return half4(color, alpha);
             }

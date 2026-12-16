@@ -123,6 +123,7 @@ Phiến đá lát: dẹt, mặt trên phẳng (bé đi qua), cao ≤ 5 cm trên 
 **Bờ hồ, mặt hồ**: lau sậy (`Plant_Reeds`) đứng mép nước, gốc ở chân khóm. Lá súng (`Plant_LilyPad`) **phẳng** (cao ~0), gốc ở tâm lá,
 game đặt đúng mặt nước (−0,22 m so với cỏ) — đừng làm thân chìm dưới nước. Khóm sen (`Plant_Lotus`, 16/12) gốc ở mặt nước (y = 0):
 vài lá tròn nổi sát mặt nước + 2–3 lá vươn cao trên cọng + 1–2 bông sen hồng, cao ~0,5 m, không có phần nào dưới y = 0.
+Lưu ý: sen dựng bằng code có bông nở sáng / khép chiều tối theo giờ (`GardenLotusBloom`); thay bằng model `Plant_Lotus` thì bông đứng yên như model.
 
 **Nấm (`Plant_Mushroom`)**: cụm 1–3 cây nấm ~10 cm, mọc dưới gốc cây.
 

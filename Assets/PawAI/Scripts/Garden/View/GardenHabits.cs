@@ -135,6 +135,14 @@ namespace PawAI.Garden.View
 
         /// <summary>Phase 21: cây thật của cảnh vườn 3D (gốc theo độ cao địa hình, chỗ chim đậu trên cành). null = cây vườn khối cũ.</summary>
         public Func<IReadOnlyList<PawAI.Garden.Scenery.TreeSpot>> TreeSpots { get; set; }
+
+        /// <summary>16/12: chỗ bé ra vọc nước (bờ suối + bờ ao sen). null / rỗng = vườn không có nước, bé đi khám phá thay.</summary>
+        public Func<IReadOnlyList<PawAI.Garden.Scenery.WaterSpot>> WaterSpots { get; set; }
+
+        /// <summary>16/12: chân bé khều trúng mặt nước ở (điểm, độ mạnh 0..1): mặt nước gợn vòng (GardenScenery.Splash).</summary>
+        public Action<Vector3, float> WaterSplash { get; set; }
+
+        private PawAI.Garden.Scenery.WaterSpot _spot;
         private bool _paused, _impactDone;
 
         public bool Paused
@@ -285,6 +293,19 @@ namespace PawAI.Garden.View
                     _leaf.Flying = true;
                     _leaf.Vel = new Vector3(0f, -0.3f, 0f);
                     break;
+                case HabitKind.PawWater:
+                    _spot = PawAI.Garden.Scenery.WaterPlay.Pick(WaterSpots?.Invoke(), new System.Numerics.Vector2(pos.x, pos.z), Random.value, Random.value);
+                    if (_spot == null)
+                    {
+                        plan.Kind = HabitKind.Explore;   // vườn không có chỗ vọc nước: đi đánh hơi khám phá
+                        _goal = PointNear(pos, 2f, 4f);
+                    }
+                    else
+                    {
+                        _goal = new Vector3(_spot.Stand.X, 0f, _spot.Stand.Y);
+                        _anchor = new Vector3(_spot.Water.X, _spot.Surface, _spot.Water.Y);
+                    }
+                    break;
                 case HabitKind.SkillShow:
                     _goal = pos + Flat(pc.transform.forward) * 1.1f;
                     if (!plan.Upward) _leaf = Leaf(_goal + Vector3.up * 0.06f, new Color(0.45f, 0.72f, 0.3f));
@@ -352,6 +373,7 @@ namespace PawAI.Garden.View
                 case HabitKind.ChaseTail: ChaseTail(pc, pos, dt); break;
                 case HabitKind.BellyUp: BellyUp(pc, pos, dt); break;
                 case HabitKind.PounceLeaf: PounceLeaf(pc, pos); break;
+                case HabitKind.PawWater: PawWater(pc, pos, dt); break;
                 default: Explore(pc, sa, pos, dt); break;
             }
             if (late && _plan != null) Done(pc);
@@ -882,6 +904,92 @@ namespace PawAI.Garden.View
                     if (_phaseT > 2.1f) Done(pc);
                     break;
             }
+        }
+
+        /// <summary>
+        /// Vọc nước (Dat 16/12): ra bờ suối / bờ ao sen, khom người nhìn mặt nước, thò chân khều nước 3-4 lần (nước bắn tung tóe, mặt nước
+        /// gợn vòng, tiếng tõm), giữa chừng có lúc rụt chân lắc lắc vì ướt, xong ngồi xuống liếm chân.
+        /// </summary>
+        private void PawWater(PetController pc, Vector3 pos, float dt)
+        {
+            if (_spot == null) return;
+            Vector3 water = _anchor;
+            switch (_phase)
+            {
+                case 0:   // ra bờ
+                    pc.HabitMove(_goal, false, 0.9f);
+                    if (pc.GroundDistance(_goal) < 0.22f || _phaseT > 8f)
+                    {
+                        Phase(1);
+                        pc.HabitHold(water);
+                        pc.Stalk(water);
+                    }
+                    break;
+                case 1:   // khom nhìn mặt nước (lần sau nhìn ngắn hơn)
+                    pc.HabitHold(water);
+                    if (Rate(ref _acc, 0.9f, dt) > 0) WaterSplash?.Invoke(water + new Vector3(Random.Range(-0.15f, 0.15f), 0f, Random.Range(-0.15f, 0.15f)), 0.25f);   // gợn nhẹ mặt nước bé đang nhìn
+                    if (_phaseT > (_count == 0 ? PetEmotes.Seconds(PetEmote.ButtWiggle) : 0.7f))
+                    {
+                        Phase(2);
+                        pc.PawBat(water);
+                    }
+                    break;
+                case 2:   // khều trúng nước
+                    pc.HabitHold(water);
+                    if (_phaseT > PetEmotes.Seconds(PetEmote.PawBat) * PetEmotes.PawBatContact && !_impactDone)
+                    {
+                        _impactDone = true;
+                        _count++;
+                        Splash(water, Flat(water - pos));
+                    }
+                    if (_phaseT > 0.75f)
+                    {
+                        _impactDone = false;
+                        if (_count >= 4 || _t > _plan.Seconds - 3f)
+                        {
+                            Phase(3);
+                            Idle(pc, IdleAct.Sit, 2.4f);
+                            Voice(VoiceMood.Happy);
+                        }
+                        else if (_count == 2)
+                        {
+                            Phase(1);   // rụt chân, nhìn lại mặt nước
+                            Voice(VoiceMood.Surprise);
+                        }
+                        else
+                        {
+                            Phase(2);
+                            pc.PawBat(water);
+                        }
+                    }
+                    break;
+                default:
+                    pc.HabitHold();
+                    if (_phaseT > 2.5f) Done(pc);
+                    break;
+            }
+        }
+
+        /// <summary>Nước bắn: giọt văng lên rơi xuống + vòng bọt trên mặt nước + gợn vòng ở shader nước + tiếng tõm.</summary>
+        private void Splash(Vector3 water, Vector3 away)
+        {
+            Vector3 surf = water + Vector3.up * 0.01f;
+            away = away.sqrMagnitude > 1e-4f ? away.normalized : Vector3.forward;
+            WaterSplash?.Invoke(surf, 1f);
+            _g.Ring(surf, new Color(0.85f, 0.95f, 1f, 0.55f), 0.04f, 0.32f, 0.7f, true);
+            int n = _spot != null && _spot.Stream ? 9 : 11;
+            for (int i = 0; i < n; i++)
+            {
+                Vector2 d = Random.insideUnitCircle;
+                Vector3 v = new Vector3(d.x, 0f, d.y) * Random.Range(0.25f, 0.7f) + away * Random.Range(0.3f, 0.9f) + Vector3.up * Random.Range(1.2f, 2.1f);
+                _g.Emit(new Glow
+                {
+                    Pos = surf + new Vector3(d.x, 0f, d.y) * 0.05f, Vel = v, Color = new Color(0.82f, 0.93f, 1f, 0.75f), EndColor = new Color(0.82f, 0.93f, 1f, 0.3f),
+                    Size = Random.Range(0.022f, 0.038f), EndSize = 0.014f, Life = Random.Range(0.45f, 0.7f), Gravity = 9f, Drag = 0.3f,
+                    Shape = GlowShape.Dot, Facing = GlowFacing.Camera, Opacity = 0.5f,
+                });
+            }
+            Sfx.Play(SoundId.Splash, 0.28f, Random.Range(1.15f, 1.45f));
         }
 
         // ================================================================== khoe kỹ năng

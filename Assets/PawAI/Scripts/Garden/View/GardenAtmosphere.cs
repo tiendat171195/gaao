@@ -30,6 +30,8 @@ namespace PawAI.Garden.View
         private GardenLeaves _leaves;
         private GardenSwimFx _swim;
         private GardenWaterfallFx _falls;
+        private GardenDragonflies _dragonflies;
+        private GardenLotusBloom _lotus;
         private GlowFx _fx;
         private AtmosphereLook _look;
         private float _lookIn, _wind, _gust, _rain, _wet, _cloud, _shadow, _shafts, _motes, _fog = 210f, _cloudSpeed = 2f, _moteIn;
@@ -77,6 +79,8 @@ namespace PawAI.Garden.View
             _leaves = GardenLeaves.Create(transform, scenery, _low ? 10 : 26);
             _swim = GardenSwimFx.Create(transform, scenery, pet);
             _falls = GardenWaterfallFx.Create(transform, scenery, _low);   // thác + suối: bụi nước, bọt, hơi nước (16/12)
+            _lotus = GardenLotusBloom.Create(transform, scenery);   // sen nở sáng, khép chiều tối (16/12)
+            _dragonflies = GardenDragonflies.Create(transform, scenery, () => PetFeet(), _lotus, _low ? 2 : Atmosphere.MaxDragonflies);   // chuồn chuồn trên mặt ao
             if (!_low) BuildShafts();
             Sample();
             Snap();
@@ -160,6 +164,8 @@ namespace PawAI.Garden.View
             _leaves.Step(dt, paused ? 0f : l.LeafFall * (_low ? 0.5f : 1f), _wind, _gust);
             _swim.Step(dt);
             _falls.Step(dt, paused, _dayNight != null ? _dayNight.Night : 0f);
+            if (_lotus != null) _lotus.Step(_dayNight != null ? _dayNight.Hour : 12f, _rain);
+            if (_dragonflies != null) _dragonflies.Step(dt, paused ? 0 : l.Dragonflies);
             if (!_low) UpdateShafts(dt, paused);
             if (!paused) EmitMotes(dt);
         }
@@ -268,7 +274,7 @@ namespace PawAI.Garden.View
     /// <summary>Ảnh dùng chung cho không khí vườn (dựng 1 lần; có ảnh riêng ở Resources/Garden/Textures/&lt;Tên&gt;.png thì dùng ảnh đó).</summary>
     public static class AtmosphereTex
     {
-        private static Texture2D _cloud, _wings, _leaf;
+        private static Texture2D _cloud, _wings, _leaf, _dragonfly;
 
         private static Texture2D Load(string name) => Resources.Load<Texture2D>("Garden/Textures/" + name);
 
@@ -277,6 +283,9 @@ namespace PawAI.Garden.View
 
         public static Texture2D Butterflies => _wings != null ? _wings
             : (_wings = Load("ButterflyAtlas") ?? SceneryUnity.ToTexture(AtmosphereTextures.ButterflyAtlas(), true, TextureWrapMode.Clamp));
+
+        public static Texture2D Dragonfly => _dragonfly != null ? _dragonfly
+            : (_dragonfly = Load("DragonflyAtlas") ?? SceneryUnity.ToTexture(AtmosphereTextures.DragonflyAtlas(), true, TextureWrapMode.Clamp));
 
         public static Texture2D Leaf => _leaf != null ? _leaf
             : (_leaf = Load("DriftLeaf") ?? SceneryUnity.ToTexture(AtmosphereTextures.DriftLeaf(), true, TextureWrapMode.Clamp));

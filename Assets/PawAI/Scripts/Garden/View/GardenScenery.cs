@@ -36,6 +36,9 @@ namespace PawAI.Garden.View
         /// <summary>Cây trong vườn (gốc, cao, tán, chỗ chim đậu) cho tập tính vườn.</summary>
         public IReadOnlyList<TreeSpot> Trees => Plan != null ? Plan.Trees : (IReadOnlyList<TreeSpot>)Array.Empty<TreeSpot>();
 
+        /// <summary>16/12: chỗ bé ra vọc nước (bờ suối + bờ ao sen), tính sẵn lúc dựng vườn.</summary>
+        public IReadOnlyList<WaterSpot> WaterSpots { get; private set; } = Array.Empty<WaterSpot>();
+
         /// <summary>Gốc nhà gỗ (khu chòi ăn) trong nhóm vật cản: đèn lồng / khay đồ ăn gắn quanh đây.</summary>
         public Transform House { get; private set; }
 
@@ -67,6 +70,18 @@ namespace PawAI.Garden.View
         private float _lodIn;
         private Vector4 _inflow, _fall;   // cửa suối + chân thác cho shader nước (16/12)
 
+        // nước bắn (bé vọc nước, chuồn chuồn chấm đuôi): x, độ mạnh, z, tuổi (giây) — shader nước vẽ gợn vòng loang ra rồi tắt
+        private static readonly string[] SplashIds = { "_PawAISplash0", "_PawAISplash1", "_PawAISplash2" };
+        private readonly Vector4[] _splash = { new Vector4(0f, 0f, 0f, 99f), new Vector4(0f, 0f, 0f, 99f), new Vector4(0f, 0f, 0f, 99f) };
+        private int _splashNext;
+
+        /// <summary>Nước bắn ở `at` (mặt suối hoặc mặt ao), `strength` 0..1: mặt nước gợn vòng loang ra ~1,5 giây.</summary>
+        public void Splash(Vector3 at, float strength)
+        {
+            _splash[_splashNext] = new Vector4(at.x, Mathf.Clamp01(strength), at.z, 0f);
+            _splashNext = (_splashNext + 1) % _splash.Length;
+        }
+
         /// <summary>
         /// Dựng cảnh vật vào `parent`. Collider mặt đất vào `walkable`, collider cây / đá / rào / nhà vào `obstacles` (NavMesh đánh dấu không đi được).
         /// Lỗi bất kỳ (thiếu shader, lỗi dựng) → null: GardenBuilder dùng lại vườn khối cũ.
@@ -85,6 +100,7 @@ namespace PawAI.Garden.View
             SceneryPlan plan = null;
             List<GrassField.Chunk> grass = null;
             List<MeshData> big = null, small = null;
+            List<WaterSpot> spots = null;
             TexData leaf = null, ground = null, surface = null, cloud = null, water = null;
             MeshData mountains = null, dome = null, clouds = null;
             bool Generated(SceneryItem it) => !available.Contains(it.Slot) && it.Kind != PropKind.House;
@@ -105,6 +121,9 @@ namespace PawAI.Garden.View
                     Task.Run(() =>
                     {
                         plan = SceneryPlan.Build(terrain);
+                        foreach (SceneryItem it in plan.Items)   // sen dựng bằng code: bông dựng riêng để nở / khép theo giờ (GardenLotusBloom)
+                            if (it.Kind == PropKind.Lotus && Generated(it)) it.Flag = true;
+                        spots = WaterPlay.Spots(terrain, plan.Items);
                         grass = GrassField.Build(plan);
                         big = SceneryMeshes.Batch(plan.Items, 8f, it => Generated(it) && !Small(it), "Props");
                         small = SceneryMeshes.Batch(plan.Items, 6f, it => Generated(it) && Small(it), "Plants");
@@ -130,6 +149,7 @@ namespace PawAI.Garden.View
             var s = root.AddComponent<GardenScenery>();
             s.Terrain = terrain;
             s.Plan = plan;
+            s.WaterSpots = spots ?? new List<WaterSpot>();
             s._cam = Camera.main;
             NVec2 mouth = terrain.StreamMouth(out NVec2 mdir);
             s._inflow = new Vector4(mouth.X, mouth.Y, mdir.X, mdir.Y);
@@ -342,6 +362,11 @@ namespace PawAI.Garden.View
             Shader.SetGlobalVector("_PawAIRipple", Ripple);
             Shader.SetGlobalVector("_PawAIInflow", _inflow);
             Shader.SetGlobalVector("_PawAIFall", _fall);
+            for (int i = 0; i < _splash.Length; i++)
+            {
+                if (_splash[i].w < 5f) _splash[i].w += Time.deltaTime;
+                Shader.SetGlobalVector(SplashIds[i], _splash[i]);
+            }
             // vệt sóng loang sau lưng bé đang bơi (shader nước vẽ vòng sóng nhạt dần ở từng điểm)
             _wake.Step(Time.deltaTime, new System.Numerics.Vector3(Ripple.x, Ripple.y, Ripple.z), Ripple.w);
             for (int i = 0; i < WakeTrail.Count; i++)
@@ -375,6 +400,7 @@ namespace PawAI.Garden.View
             // đi dạo / đấu trường dùng chung shader nước: tắt gợn cửa suối + chân thác của vườn (Update bật lại khi về vườn)
             Shader.SetGlobalVector("_PawAIInflow", Vector4.zero);
             Shader.SetGlobalVector("_PawAIFall", Vector4.zero);
+            foreach (string id in SplashIds) Shader.SetGlobalVector(id, new Vector4(0f, 0f, 0f, 99f));
         }
 
         private void OnDestroy()

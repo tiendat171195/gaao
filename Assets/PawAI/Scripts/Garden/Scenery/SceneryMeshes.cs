@@ -23,7 +23,7 @@ namespace PawAI.Garden.Scenery
                 case PropKind.Flower: return FloraGen.Flower(it.Flower, it.Seed);
                 case PropKind.Reeds: return FloraGen.Reeds(it.Seed, 0.9f * it.Scale);
                 case PropKind.LilyPad: return FloraGen.LilyPad(it.Seed, it.Scale, it.Flag);
-                case PropKind.Lotus: return FloraGen.Lotus(it.Seed, it.Scale);
+                case PropKind.Lotus: return FloraGen.Lotus(it.Seed, it.Scale, it.Flag);   // Flag = bông dựng riêng, nở theo giờ
                 case PropKind.Mushroom: return FloraGen.Mushroom(it.Seed);
                 case PropKind.FencePost:
                 {

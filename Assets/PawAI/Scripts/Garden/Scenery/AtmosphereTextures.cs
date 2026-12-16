@@ -94,6 +94,79 @@ namespace PawAI.Garden.Scenery
         }
 
         /// <summary>Ảnh cánh bướm 2×2 ô (mặc định 512², mỗi ô 256²). Alpha = hình cánh (mép mềm 1-2 px).</summary>
+        /// <summary>Ô cánh chuồn chuồn trong ảnh chuồn chuồn: u 0 = gốc cánh → 1 = chóp, v 0..1 = ngang cánh (mép trước phía trên).</summary>
+        public static readonly Vector4 DragonflyWingCell = new Vector4(0f, 0f, 0.5f, 1f);
+
+        /// <summary>Ô thân chuồn chuồn (nhìn từ trên): u = ngang thân, v 0 = chóp đuôi → 1 = đầu.</summary>
+        public static readonly Vector4 DragonflyBodyCell = new Vector4(0.5f, 0f, 1f, 1f);
+
+        /// <summary>Màu thân chuồn chuồn theo loài: 0 = chuồn chuồn ớt đỏ, 1 = chuồn chuồn kim xanh lam, 2 = chuồn chuồn ngô vàng cam.</summary>
+        public static Vector3 DragonflyColor(int kind)
+        {
+            switch (((kind % 3) + 3) % 3)
+            {
+                case 0: return new Vector3(1f, 0.22f, 0.12f);
+                case 1: return new Vector3(0.22f, 0.58f, 1f);
+                default: return new Vector3(0.98f, 0.62f, 0.16f);
+            }
+        }
+
+        /// <summary>
+        /// Ảnh chuồn chuồn (mặc định 2 ô 128²): ô trái = 1 cánh (màng trong ánh bạc, gân dọc + gân ngang mảnh, chấm cánh sẫm gần chóp mép trước),
+        /// ô phải = thân nhìn từ trên (bụng dài đốt, ngực, đầu 2 mắt kép to), xám sáng để lưới nhuộm màu loài.
+        /// </summary>
+        public static TexData DragonflyAtlas(int cell = 128)
+        {
+            var t = new TexData("DragonflyAtlas", cell * 2, cell);
+            for (int py = 0; py < cell; py++)
+            for (int px = 0; px < cell; px++)
+            {
+                float x = (px + 0.5f) / cell, y = (py + 0.5f) / cell;
+                // ---- cánh
+                float chord = 0.42f * (float)Math.Sqrt(Clamp01(x * (1.03f - x) * 3.9f)) * (0.55f + 0.45f * Smooth(0f, 0.35f, x));
+                float r = chord > 1e-3f ? (y - 0.52f) / chord : 9f;
+                if (Math.Abs(r) < 1f && x > 0.01f)
+                {
+                    float vein = Math.Max(Smooth(0.86f, 0.94f, Math.Abs((float)Math.Cos(r * 7.5f))) * Smooth(0.05f, 0.2f, x) * 0.55f,
+                                          Smooth(0.93f, 0.985f, Math.Abs((float)Math.Cos(x * 58f + r * 2f))) * 0.4f);
+                    vein = Math.Max(vein, Smooth(0.78f, 0.92f, r));   // gân mép trước đậm
+                    bool stigma = x > 0.82f && x < 0.9f && r > 0.45f;
+                    var c = Vector3.Lerp(new Vector3(0.88f, 0.94f, 0.98f), new Vector3(0.32f, 0.37f, 0.42f), Clamp01(vein));
+                    if (stigma) c = new Vector3(0.24f, 0.16f, 0.12f);
+                    c *= 0.94f + 0.06f * (TextureGen.PNoise(x * 30f, y * 30f, 64, 471) - 0.5f) * 2f;
+                    t.Set(px, py, c.X, c.Y, c.Z, 1f);
+                }
+                else t.Set(px, py, 0f, 0f, 0f, 0f);
+                // ---- thân
+                float u = Math.Abs(x - 0.5f), v = y;
+                float a = 0f, shade = 0.86f;
+                if (v < 0.62f)   // bụng: dài, thon dần về đuôi, có đốt
+                {
+                    float half = Lerp(0.045f, 0.085f, Smooth(0f, 0.55f, v));
+                    a = u < half ? 1f : 0f;
+                    shade = 0.82f - 0.22f * Smooth(0.82f, 0.97f, Math.Abs((float)Math.Cos(v * 9f * Pi))) - 0.15f * (u / Math.Max(half, 1e-3f));
+                }
+                float th = ((u / 0.16f) * (u / 0.16f)) + ((v - 0.7f) / 0.1f) * ((v - 0.7f) / 0.1f);   // ngực
+                if (th < 1f)
+                {
+                    a = 1f;
+                    shade = 0.9f - 0.2f * th;
+                }
+                for (int e = -1; e <= 1; e += 2)   // 2 mắt kép
+                {
+                    float dx = x - 0.5f - e * 0.1f, dy = v - 0.86f;
+                    float d = (float)Math.Sqrt(dx * dx + dy * dy);
+                    if (d < 0.11f)
+                    {
+                        a = 1f;
+                        shade = 0.7f + 0.3f * Smooth(0.11f, 0f, d) + (d < 0.035f && dx * e > 0f ? 0.25f : 0f);
+                    }
+                }
+                t.Set(cell + px, py, shade, shade, shade, a);
+            }
+            return t;
+        }
+
         public static TexData ButterflyAtlas(int cell = 256)
         {
             var t = new TexData("ButterflyAtlas", cell * 2, cell * 2);
