@@ -128,7 +128,11 @@ namespace PawAI.Garden.View
             if (_photos != null) _photos.Paused = paused;
             Sfx.Ambience(!paused);
             if (!paused) Sfx.Music(MusicId.Garden);
-            else Sfx.Loop(LoopId.Pond, false);
+            else
+            {
+                Sfx.Loop(LoopId.Pond, false);
+                Sfx.Loop(LoopId.Stream, false);
+            }
             if (_router != null) _router.enabled = !paused;
             if (_camCtl != null) _camCtl.enabled = !paused;
             if (Pet != null) Pet.SetPaused(paused);
@@ -575,6 +579,14 @@ namespace PawAI.Garden.View
             float d = Vector3.Distance(new Vector3(ear.x, 0f, ear.z), _pondPos);
             float v = Mathf.Clamp01(1f - (d - 2f) / 7f) * 0.35f;
             Sfx.Loop(LoopId.Pond, v > 0.01f, v);
+            // suối róc rách (16/12): to dần khi bé tới gần dòng suối, gần thác thì to hơn chút
+            GardenTerrain t = _scenery != null ? _scenery.Terrain : null;
+            if (t == null) return;
+            var e2 = new System.Numerics.Vector2(ear.x, ear.z);
+            float ds = TerrainMath.PolylineDistance(t.Stream, e2, out _);
+            float df = System.Numerics.Vector2.Distance(e2, t.PoolAt);
+            float sv = Mathf.Clamp01(1f - (ds - 0.8f) / 6f) * 0.22f + Mathf.Clamp01(1f - (df - 1f) / 6f) * 0.16f;
+            Sfx.Loop(LoopId.Stream, sv > 0.01f, sv);
         }
 
         private void SpawnPet(Vector3 at)

@@ -277,6 +277,148 @@ namespace PawAI.Garden.Scenery
             return m;
         }
 
+        /// <summary>
+        /// Khóm sen (16/12, gốc ở mặt nước, `scale` 1 ≈ khóm rộng ~1 m, cao ~0,6 m): 5–7 lá sen tròn nổi sát mặt nước,
+        /// 2–3 lá sen vươn cao trên cọng (lá hình phễu nông, mép gợn sóng, lay nhẹ trong gió), 1–2 bông sen hồng nở
+        /// (3 vòng cánh khum: gốc trắng ngà → đầu cánh hồng đậm, gương sen vàng giữa) + 1–2 nụ sen hồng búp măng.
+        /// </summary>
+        public static MeshData Lotus(int seed, float scale = 1f)
+        {
+            var m = new MeshData("Lotus" + seed);
+            Vector4 leaf = Pal.Vary(Pal.Hex("#4C8A36"), (Rand(seed, 1, 71) - 0.5f) * 0.6f);
+            Vector4 leafRim = Pal.Mul(leaf, 0.78f), leafHeart = Pal.Lerp(leaf, Pal.Hex("#A9C860"), 0.45f);
+            Vector4 stemCol = Pal.Hex("#5E8A35");
+            // lá nổi
+            int floats = 5 + (int)(Rand(seed, 2, 71) * 3);
+            for (int k = 0; k < floats; k++)
+            {
+                float a = k * 2f * Pi / floats + (Rand(seed, k, 72) - 0.5f) * 0.7f;
+                float d = (0.16f + 0.3f * Rand(seed, k, 73)) * scale;
+                float r = (0.1f + 0.07f * Rand(seed, k, 74)) * scale;
+                var c = new Vector3((float)Math.Cos(a) * d, 0.004f + k * 0.0012f, (float)Math.Sin(a) * d);
+                LotusLeaf(m, SceneryMat.Solid, c, r, 0.05f, Matrix4x4.CreateRotationY(Rand(seed, k, 75) * 6.28f), leafHeart, leaf, leafRim, 0f);
+            }
+            // lá vươn cao trên cọng
+            int tall = 2 + (int)(Rand(seed, 3, 71) * 2);
+            for (int k = 0; k < tall; k++)
+            {
+                float a = Rand(seed, k, 76) * 6.28f;
+                var lean = new Vector3((float)Math.Cos(a), 0f, (float)Math.Sin(a));
+                var root = lean * (Rand(seed, k, 77) * 0.12f * scale);
+                float h = (0.26f + 0.22f * Rand(seed, k, 78)) * scale;
+                Vector3 tip = root + lean * (0.12f * scale) + new Vector3(0f, h, 0f);
+                var stem = new List<Vector3> { root, root + lean * (0.03f * scale) + new Vector3(0f, h * 0.55f, 0f), tip };
+                Shapes.Tube(m, SceneryMat.Grass, stem, new[] { 0.008f * scale, 0.007f * scale, 0.006f * scale }, 3, Shapes.Flat(stemCol), windBase: 0f, windTip: 0.55f);
+                float r = (0.11f + 0.05f * Rand(seed, k, 79)) * scale;
+                Matrix4x4 tilt = Matrix4x4.CreateRotationY(Rand(seed, k, 80) * 6.28f) * Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(new Vector3(-lean.Z, 0f, lean.X)), 0.35f + 0.25f * Rand(seed, k, 81));
+                LotusLeaf(m, SceneryMat.Grass, tip + new Vector3(0f, 0.004f, 0f), r, 0.32f, tilt, leafHeart, leaf, leafRim, 0.6f);
+            }
+            // bông sen nở
+            int flowers = 1 + (Rand(seed, 4, 71) > 0.45f ? 1 : 0);
+            for (int k = 0; k < flowers; k++)
+            {
+                float a = Rand(seed, k, 82) * 6.28f + 1.3f;
+                var lean = new Vector3((float)Math.Cos(a), 0f, (float)Math.Sin(a));
+                var root = lean * (0.05f * scale);
+                float h = (0.36f + 0.2f * Rand(seed, k, 83)) * scale;
+                Vector3 head = root + lean * (0.06f * scale) + new Vector3(0f, h, 0f);
+                var stem = new List<Vector3> { root, root + new Vector3(0f, h * 0.6f, 0f), head };
+                Shapes.Tube(m, SceneryMat.Grass, stem, new[] { 0.007f * scale, 0.006f * scale, 0.005f * scale }, 3, Shapes.Flat(stemCol), windBase: 0f, windTip: 0.45f);
+                LotusFlower(m, head, 0.075f * scale * (0.9f + 0.25f * Rand(seed, k, 84)), seed + k * 13);
+            }
+            // nụ sen
+            int buds = 1 + (Rand(seed, 5, 71) > 0.5f ? 1 : 0);
+            for (int k = 0; k < buds; k++)
+            {
+                float a = Rand(seed, k, 85) * 6.28f;
+                var lean = new Vector3((float)Math.Cos(a), 0f, (float)Math.Sin(a));
+                var root = lean * (0.08f * scale);
+                float h = (0.24f + 0.16f * Rand(seed, k, 86)) * scale;
+                Vector3 top = root + lean * (0.05f * scale) + new Vector3(0f, h, 0f);
+                var stem = new List<Vector3> { root, root + new Vector3(0f, h * 0.6f, 0f), top };
+                Shapes.Tube(m, SceneryMat.Grass, stem, new[] { 0.006f * scale, 0.005f * scale, 0.0045f * scale }, 3, Shapes.Flat(stemCol), windBase: 0f, windTip: 0.5f);
+                float br = 0.024f * scale;
+                var prof = new[] { new Vector2(0.004f * scale, 0f), new Vector2(br * 0.95f, br * 0.9f), new Vector2(br * 0.85f, br * 1.9f), new Vector2(br * 0.35f, br * 2.8f), new Vector2(0.0005f, br * 3.3f) };
+                var local = new MeshData();
+                Vector4 baseC = Pal.Hex("#E9D8C8"), tipC = Pal.Hex("#E6588C");
+                Shapes.Lathe(local, SceneryMat.Grass, Matrix4x4.Identity, prof, 7, (p, n) => Pal.WithA(Pal.Lerp(baseC, tipC, Clamp01(p.Y / (br * 3.3f) * 1.3f - 0.15f)), 0.5f));
+                m.Append(local, Matrix4x4.CreateTranslation(top));
+            }
+            return m;
+        }
+
+        /// <summary>
+        /// 1 lá sen tròn (không khía như lá súng): tâm thấp, mép cong lên `cup` × bán kính, mép gợn sóng; tâm lá màu nhạt, mép sẫm.
+        /// `xf` xoay quanh tâm lá, `sway` = độ lay (kênh A, vật liệu Grass); lá nổi dùng Solid (A = 0).
+        /// </summary>
+        private static void LotusLeaf(MeshData m, SceneryMat mat, Vector3 c, float r, float cup, Matrix4x4 xf, Vector4 heart, Vector4 mid, Vector4 rim, float sway)
+        {
+            const int sides = 16;
+            Vector3 P(float rr, float a)
+            {
+                float y = cup * r * rr * rr + (rr > 0.9f ? 0.06f * r * (float)Math.Sin(a * 7f) * cup * 3f : 0f);
+                return new Vector3((float)Math.Cos(a) * r * rr, y, (float)Math.Sin(a) * r * rr);
+            }
+            Vector3 Nrm(float rr, float a)
+            {
+                float g = 2f * cup * rr;   // dy/d(rr·r)
+                return Vector3.Normalize(new Vector3(-(float)Math.Cos(a) * g, 1f, -(float)Math.Sin(a) * g));
+            }
+            Matrix4x4 nm = MeshData.NormalMatrix(xf);
+            int Add(float rr, float a, Vector4 col) =>
+                m.AddVertex(c + Vector3.Transform(P(rr, a), xf), Vector3.Normalize(Vector3.TransformNormal(Nrm(rr, a), nm)), Pal.WithA(col, sway * rr));
+            int ci = Add(0f, 0f, heart);
+            int ring1 = m.VertexCount;
+            for (int k = 0; k < sides; k++) Add(0.55f, k * 2f * Pi / sides, mid);
+            int ring2 = m.VertexCount;
+            for (int k = 0; k < sides; k++) Add(1f, k * 2f * Pi / sides, rim);
+            for (int k = 0; k < sides; k++)
+            {
+                int k1 = (k + 1) % sides;
+                m.AddTri(mat, ci, ring1 + k1, ring1 + k);
+                m.AddTri(mat, ring1 + k, ring1 + k1, ring2 + k1);
+                m.AddTri(mat, ring1 + k, ring2 + k1, ring2 + k);
+            }
+        }
+
+        /// <summary>Bông sen nở: 3 vòng cánh khum (ngoài xòe, trong dựng), gốc cánh trắng ngà → đầu cánh hồng; gương sen vàng giữa.</summary>
+        private static void LotusFlower(MeshData m, Vector3 c, float size, int seed)
+        {
+            Vector4 baseC = Pal.Hex("#FBEFE8"), tipC = Pal.Hex("#EE6A9B"), deep = Pal.Hex("#D9447B");
+            LotusPetals(m, c, 8, size * 1.0f, size * 0.55f, 0.55f, baseC, tipC, seed, 0f);
+            LotusPetals(m, c + new Vector3(0f, size * 0.08f, 0f), 7, size * 0.9f, size * 0.5f, 1.35f, baseC, deep, seed + 3, 0.4f);
+            LotusPetals(m, c + new Vector3(0f, size * 0.14f, 0f), 5, size * 0.7f, size * 0.42f, 2.6f, baseC, tipC, seed + 7, 0.9f);
+            // gương sen + nhị vàng
+            var pod = new[] { new Vector2(size * 0.08f, size * 0.05f), new Vector2(size * 0.2f, size * 0.22f), new Vector2(size * 0.2f, size * 0.3f), new Vector2(0.0005f, size * 0.31f) };
+            var local = new MeshData();
+            Shapes.Lathe(local, SceneryMat.Grass, Matrix4x4.Identity, pod, 7, (p, n) => Pal.WithA(p.Y > size * 0.28f ? Pal.Hex("#D8C24A") : Pal.Hex("#B9C455"), 0.45f));
+            m.Append(local, Matrix4x4.CreateTranslation(c));
+            Bud(m, c + new Vector3(0f, size * 0.2f, 0f), size * 0.27f, Pal.Hex("#F4C93A"));
+        }
+
+        /// <summary>1 vòng cánh sen: cánh bầu dục nhọn đầu, lòng cánh lõm (2 mép cánh nhô lên), `cup` càng lớn cánh càng dựng.</summary>
+        private static void LotusPetals(MeshData m, Vector3 c, int count, float len, float wid, float cup, Vector4 baseC, Vector4 tipC, int seed, float phase)
+        {
+            for (int k = 0; k < count; k++)
+            {
+                float a = (k + phase) * 2f * Pi / count + (Rand(seed, k, 87) - 0.5f) * 0.25f;
+                var d = Vector3.Normalize(new Vector3((float)Math.Cos(a), cup, (float)Math.Sin(a)));
+                Vector3 side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, d));
+                Vector3 inward = Vector3.Normalize(Vector3.Cross(d, side));   // pháp tuyến mặt trong cánh (hướng vào giữa / lên)
+                float l = len * (0.9f + 0.2f * Rand(seed, k, 88));
+                Vector3 n = inward;
+                int i0 = m.AddVertex(c + d * (l * 0.05f), n, Pal.WithA(baseC, 0.45f));
+                int i1 = m.AddVertex(c + d * (l * 0.45f) + side * (wid * 0.5f) + inward * (wid * 0.18f), n, Pal.WithA(Pal.Lerp(baseC, tipC, 0.35f), 0.5f));
+                int i2 = m.AddVertex(c + d * (l * 0.5f) - inward * (wid * 0.06f), n, Pal.WithA(Pal.Lerp(baseC, tipC, 0.45f), 0.5f));
+                int i3 = m.AddVertex(c + d * (l * 0.45f) - side * (wid * 0.5f) + inward * (wid * 0.18f), n, Pal.WithA(Pal.Lerp(baseC, tipC, 0.35f), 0.5f));
+                int i4 = m.AddVertex(c + d * l + inward * (wid * 0.12f), n, Pal.WithA(tipC, 0.55f));
+                m.AddTri(SceneryMat.Grass, i0, i1, i2);
+                m.AddTri(SceneryMat.Grass, i0, i2, i3);
+                m.AddTri(SceneryMat.Grass, i1, i4, i2);
+                m.AddTri(SceneryMat.Grass, i2, i4, i3);
+            }
+        }
+
         /// <summary>Nấm mũ đỏ chấm trắng (dưới gốc cây): cute, nhỏ ~0,1 m.</summary>
         public static MeshData Mushroom(int seed, float size = 0.11f)
         {

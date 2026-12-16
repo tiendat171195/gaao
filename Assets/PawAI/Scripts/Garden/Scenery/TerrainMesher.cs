@@ -233,13 +233,20 @@ namespace PawAI.Garden.Scenery
             return new Vector4(Clamp01(depth / t.Pond.MaxDepth), Smooth(0.035f, 0.0f, depth) * 0.6f, 0f, 1f);
         }
 
+        /// <summary>
+        /// Mặt nước suối (16/12 làm lại cho "chảy thật"): 5 cột đỉnh ngang dòng (giữa sâu, 2 mép nông có bọt viền), rộng ~0,44 m,
+        /// loe ra ở mạch nước + vũng dưới chân thác. UV0.x = quãng đường thật dọc mặt nước (tính cả độ rơi — đoạn thác dựng đứng
+        /// không bị nén vân), UV0.y = ngang dòng 0..1. Màu: R độ sâu, G bọt, B tốc độ chảy (thác &gt; 1,2), A = 1.
+        /// </summary>
         private static MeshData StreamWater(GardenTerrain t)
         {
             var m = new MeshData("StreamWater");
             float len = PolylineLength(t.Stream);
-            const float step = 0.12f, half = 0.17f;
+            const float step = 0.1f, half = 0.22f;
+            const int cols = 5;
             int rows = 0;
-            float prevY = float.MaxValue;
+            float prevY = float.MaxValue, dist = 0f;
+            Vector3 prev = default;
             for (float a = 0f; a <= len + 1e-3f; a += step)
             {
                 Vector2 p = PolylinePoint(t.Stream, a, out Vector2 dir);
@@ -248,28 +255,36 @@ namespace PawAI.Garden.Scenery
                 float y = t.HeightAt(p) + GardenTerrain.StreamWater;
                 if (y > prevY) y = prevY;   // nước không chảy ngược lên
                 prevY = y;
+                var here = new Vector3(p.X, y, p.Y);
+                if (rows > 0) dist += Vector3.Distance(here, prev);
+                prev = here;
                 float slope = 0f;
                 if (a + step <= len)
                 {
                     float y2 = t.HeightAt(PolylinePoint(t.Stream, a + step, out _));
                     slope = (float)(Math.Atan2(Math.Max(0f, t.HeightAt(p) - y2), step) * 180.0 / Math.PI);
                 }
-                float nearFall = Smooth(1.1f, 0.15f, Vector2.Distance(p, t.CascadeAt));   // thác + vũng dưới chân thác: bọt trắng
-                float foam = Clamp01(Smooth(14f, 40f, slope) + 0.4f * Smooth(0.8f, 0f, a) + 0.85f * nearFall);
-                float speed = 0.35f + Smooth(5f, 45f, slope) * 1.6f;
-                float w = half * (1f + 0.7f * Smooth(0.9f, 0f, a));
-                for (int c = 0; c < 3; c++)
+                float pool = t.PoolWeight(a);
+                float lip = Smooth(0.35f, 0f, Math.Abs(a - (t.CascadeAlong - 0.18f)));   // mép đá trên đỉnh thác: nước vồng trắng
+                float fall = Smooth(18f, 40f, slope);
+                float foam = Clamp01(0.25f * Smooth(10f, 30f, slope) + 0.35f * Smooth(0.8f, 0f, a) + 0.55f * fall + 0.5f * lip + 0.75f * pool);
+                float speed = 0.45f + Smooth(3f, 20f, slope) * 0.5f + fall * 1.2f - pool * 0.15f;
+                float w = half * (1f + 0.6f * Smooth(0.9f, 0f, a)) + GardenTerrain.PoolWiden * 0.9f * pool;
+                float depth = 0.32f + 0.25f * pool - 0.15f * fall;
+                for (int c = 0; c < cols; c++)
                 {
-                    float u = c / 2f;
+                    float u = c / (float)(cols - 1);
+                    float edge = Math.Abs(u - 0.5f) * 2f;   // 0 giữa dòng → 1 sát bờ
                     Vector2 q = p + side * ((u - 0.5f) * 2f * w);
-                    m.AddVertex(new Vector3(q.X, y, q.Y), Vector3.UnitY, new Vector4(0.14f, c == 1 ? foam : Math.Min(1f, foam + 0.08f), speed, 1f), new Vector2(a, u));
+                    var col = new Vector4(depth * (1f - 0.7f * edge * edge), Clamp01(foam + 0.45f * edge * edge * edge), speed * (1f - 0.25f * edge * edge), 1f);
+                    m.AddVertex(new Vector3(q.X, y - 0.012f * edge * edge, q.Y), Vector3.UnitY, col, new Vector2(dist, u), new Vector4(dir.X, dir.Y, 0f, 0f));   // Extra.xy = hướng chảy
                 }
                 rows++;
             }
             for (int r = 0; r + 1 < rows; r++)
-            for (int c = 0; c < 2; c++)
+            for (int c = 0; c < cols - 1; c++)
             {
-                int a = r * 3 + c, b = a + 1, d = a + 3, e = d + 1;
+                int a = r * cols + c, b = a + 1, d = a + cols, e = d + 1;
                 m.AddTri(SceneryMat.Water, a, e, d);
                 m.AddTri(SceneryMat.Water, a, b, e);
             }

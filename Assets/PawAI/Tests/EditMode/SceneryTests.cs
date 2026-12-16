@@ -83,10 +83,10 @@ namespace PawAI.Tests
             GardenTerrain t = p.Terrain;
             foreach (SceneryItem it in p.Items)
             {
-                if (it.Kind == PropKind.LilyPad)
+                if (it.Kind == PropKind.LilyPad || it.Kind == PropKind.Lotus)
                 {
-                    Assert.AreEqual(t.Pond.Level, it.Pos.Y, 1e-4f, "lá súng nổi đúng mặt nước");
-                    Assert.Greater(t.Pond.Depth(XZ(it.Pos)), 0.1f, "lá súng ở chỗ nước sâu");
+                    Assert.AreEqual(t.Pond.Level, it.Pos.Y, 1e-4f, it.Slot + " nổi đúng mặt nước");
+                    Assert.Greater(t.Pond.Depth(XZ(it.Pos)), 0.1f, it.Slot + " ở chỗ nước sâu");
                     continue;
                 }
                 float ground = t.HeightAt(XZ(it.Pos));

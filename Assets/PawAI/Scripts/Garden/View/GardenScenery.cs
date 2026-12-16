@@ -65,6 +65,7 @@ namespace PawAI.Garden.View
         private readonly List<GrassLod> _grass = new List<GrassLod>();
         private Camera _cam;
         private float _lodIn;
+        private Vector4 _inflow, _fall;   // cửa suối + chân thác cho shader nước (16/12)
 
         /// <summary>
         /// Dựng cảnh vật vào `parent`. Collider mặt đất vào `walkable`, collider cây / đá / rào / nhà vào `obstacles` (NavMesh đánh dấu không đi được).
@@ -84,7 +85,7 @@ namespace PawAI.Garden.View
             SceneryPlan plan = null;
             List<GrassField.Chunk> grass = null;
             List<MeshData> big = null, small = null;
-            TexData leaf = null, ground = null, surface = null, cloud = null;
+            TexData leaf = null, ground = null, surface = null, cloud = null, water = null;
             MeshData mountains = null, dome = null, clouds = null;
             bool Generated(SceneryItem it) => !available.Contains(it.Slot) && it.Kind != PropKind.House;
             bool Small(SceneryItem it) => SceneryCatalog.IsSmall(it.Kind);
@@ -99,6 +100,7 @@ namespace PawAI.Garden.View
                         ground = TextureGen.GroundDetail();
                         surface = TextureGen.SurfaceDetail();
                         cloud = TextureGen.Cloud();
+                        water = TextureGen.WaterNoise();
                     }),
                     Task.Run(() =>
                     {
@@ -121,7 +123,7 @@ namespace PawAI.Garden.View
             }
             long tPure = sw.ElapsedMilliseconds;
 
-            SceneryUnity.UseTextures(leaf, ground, surface, cloud);
+            SceneryUnity.UseTextures(leaf, ground, surface, cloud, water);
             GardenGround.Terrain = terrain;
             var root = new GameObject("Scenery");
             root.transform.SetParent(parent, false);
@@ -129,6 +131,10 @@ namespace PawAI.Garden.View
             s.Terrain = terrain;
             s.Plan = plan;
             s._cam = Camera.main;
+            NVec2 mouth = terrain.StreamMouth(out NVec2 mdir);
+            s._inflow = new Vector4(mouth.X, mouth.Y, mdir.X, mdir.Y);
+            NVec3 foot = terrain.FallFoot();
+            s._fall = new Vector4(foot.X, foot.Y, foot.Z, 1f);
 
             // mặt đất: khúc hiển thị + 1 collider
             Transform tRoot = Prim.Group(root.transform, "Terrain");
@@ -334,6 +340,8 @@ namespace PawAI.Garden.View
                 Shader.SetGlobalVector("_PawAIWater", new Vector4(Terrain.WaterLevel, c.X, c.Y, Terrain.Pond.Radius0));
             }
             Shader.SetGlobalVector("_PawAIRipple", Ripple);
+            Shader.SetGlobalVector("_PawAIInflow", _inflow);
+            Shader.SetGlobalVector("_PawAIFall", _fall);
             // vệt sóng loang sau lưng bé đang bơi (shader nước vẽ vòng sóng nhạt dần ở từng điểm)
             _wake.Step(Time.deltaTime, new System.Numerics.Vector3(Ripple.x, Ripple.y, Ripple.z), Ripple.w);
             for (int i = 0; i < WakeTrail.Count; i++)
@@ -360,6 +368,13 @@ namespace PawAI.Garden.View
                 if (g.Near != null) g.Near.SetActive(state == 0);
                 if (g.Far != null) g.Far.SetActive(state == 1 || (state == 0 && g.Near == null));
             }
+        }
+
+        private void OnDisable()
+        {
+            // đi dạo / đấu trường dùng chung shader nước: tắt gợn cửa suối + chân thác của vườn (Update bật lại khi về vườn)
+            Shader.SetGlobalVector("_PawAIInflow", Vector4.zero);
+            Shader.SetGlobalVector("_PawAIFall", Vector4.zero);
         }
 
         private void OnDestroy()

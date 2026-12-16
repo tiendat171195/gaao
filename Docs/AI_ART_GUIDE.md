@@ -90,7 +90,7 @@ Thay phần dạng theo bảng (GDD mục 4):
 
 ## 3. Vườn
 
-> **Cảnh vật thiên nhiên + nhà gỗ (Phase 21):** cây, rừng xa, bụi, đá, hoa, lau, lá súng, nấm, rào, cổng, nhà là **26 ô model** — làm theo
+> **Cảnh vật thiên nhiên + nhà gỗ (Phase 21):** cây, rừng xa, bụi, đá, hoa, lau, lá súng, sen, nấm, rào, cổng, nhà là **27 ô model** — làm theo
 > **[`Docs/GARDEN_SPEC.md`](GARDEN_SPEC.md)**: câu lệnh gen cho từng ô (§6), 1 lệnh Blender `fit` đưa file GLB của tool AI về đúng cỡ / gốc / trục /
 > ngân sách (§7), thả FBX vào `Assets/PawAI/Resources/Garden/Models/` là game dùng ngay, không cần gửi tôi ghép. Phần dưới đây cho các khu chơi + đồ nhỏ.
 

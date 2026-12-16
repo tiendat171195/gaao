@@ -65,6 +65,7 @@ namespace PawAI.Garden.Scenery
                 case PropKind.Flower: return new WindProfile(1f, 0.04f, 0.5f, 1f, 0f, 0.45f, 0.04f);
                 case PropKind.Reeds: return new WindProfile(1f, 0.06f, 0.3f, 0.6f, 0f, 0.35f, 0.05f);
                 case PropKind.LilyPad: return new WindProfile(0.15f, 0f, 0.2f, 0f, 1f, 0.2f, 0.35f);
+                case PropKind.Lotus: return new WindProfile(0.7f, 0.1f, 0.3f, 0.6f, 0f, 0.3f, 0.05f);
                 case PropKind.Mushroom: return new WindProfile(0f, 0f, 0f, 0f, 0f, 0.15f, 0.12f);
                 case PropKind.Rock: return new WindProfile(0f, 0f, 0f, 0f, 0f, 0f, 0.1f);
                 case PropKind.SteppingStone: return new WindProfile(0f, 0f, 0f, 0f, 0f, 0f, 0.12f);

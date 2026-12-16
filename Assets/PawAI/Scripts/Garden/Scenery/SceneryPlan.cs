@@ -9,7 +9,7 @@ namespace PawAI.Garden.Scenery
     public enum PropKind : byte
     {
         Tree = 0, Bush = 1, Rock = 2, Flower = 3, Reeds = 4, LilyPad = 5, Mushroom = 6, SteppingStone = 7,
-        FencePost = 8, FenceRails = 9, GatePost = 10, House = 11, FarTree = 12,
+        FencePost = 8, FenceRails = 9, GatePost = 10, House = 11, FarTree = 12, Lotus = 13,
     }
 
     /// <summary>
@@ -299,9 +299,29 @@ namespace PawAI.Garden.Scenery
                 Vector2 q = pond.ShorePoint(a, rnd.Range(-0.15f, 0.12f));
                 Add(new SceneryItem { Kind = PropKind.Reeds, Slot = "Plant_Reeds", Seed = 30 + k++, Pos = G(q, -0.02f), Yaw = rnd.Range(0f, 360f), Scale = rnd.Range(0.8f, 1.15f), Inside = true }, 0.25f);
             }
-            // lá súng ở chỗ sâu, tránh bãi tắm
+            // khóm sen (16/12, Dat: "hồ sen vẫn thế"): 4 khóm lá tròn + bông hồng vươn cao dọc bờ đá, chừa bãi tắm + cửa suối + giữa hồ cho bé bơi
+            int lotus = 0;
+            foreach (float a0 in new[] { -1.05f, -0.2f, 0.55f, 1.95f })
+            {
+                float a = a0 + rnd.Range(-0.1f, 0.1f);
+                if (pond.BeachFactor(a) > 0.2f) continue;
+                Vector2 dirA = new Vector2((float)Math.Cos(a), (float)Math.Sin(a));
+                for (float s = 0.72f; s > 0.3f; s -= 0.06f)
+                {
+                    Vector2 q = pond.Center + dirA * (pond.ShoreRadius(a) * s);
+                    if (pond.Depth(q) < 0.32f) continue;
+                    Add(new SceneryItem
+                    {
+                        Kind = PropKind.Lotus, Slot = "Plant_Lotus", Seed = 90 + lotus, Pos = new Vector3(q.X, pond.Level, q.Y), Yaw = rnd.Range(0f, 360f),
+                        Scale = rnd.Range(0.85f, 1.1f), Inside = true,
+                    }, 0f);
+                    lotus++;
+                    break;
+                }
+            }
+            // lá súng ở chỗ sâu, tránh bãi tắm + khóm sen
             int lilies = 0;
-            for (int tries = 0; tries < 300 && lilies < 13; tries++)
+            for (int tries = 0; tries < 300 && lilies < 7; tries++)
             {
                 Vector2 q = pond.Center + rnd.InDisc() * (pond.Radius0 * 0.95f);
                 float depth = pond.Depth(q, out float s, out float ang);
@@ -309,7 +329,8 @@ namespace PawAI.Garden.Scenery
                 if (Math.Abs(WrapAngle(ang - pond.BeachAngle)) < 1.0f && s > 0.25f) continue;
                 bool clash = false;
                 foreach (SceneryItem o in Items)
-                    if (o.Kind == PropKind.LilyPad && Vector2.Distance(q, new Vector2(o.Pos.X, o.Pos.Z)) < 0.42f) { clash = true; break; }
+                    if ((o.Kind == PropKind.LilyPad && Vector2.Distance(q, new Vector2(o.Pos.X, o.Pos.Z)) < 0.42f) ||
+                        (o.Kind == PropKind.Lotus && Vector2.Distance(q, new Vector2(o.Pos.X, o.Pos.Z)) < 0.8f)) { clash = true; break; }
                 if (clash) continue;
                 Add(new SceneryItem
                 {

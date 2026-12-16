@@ -11,13 +11,13 @@ namespace PawAI.Garden.View
     /// <summary>
     /// Cầu nối SceneryKit (C# thuần) → Unity (Phase 21): MeshData → Mesh (mỗi vật liệu 1 phần lưới), TexData → Texture2D,
     /// vật liệu dùng chung cho cả vườn (PawAI/Terrain, Scenery, Foliage, Grass, Water, Sky trong Resources/Shaders).
-    /// Ảnh đẹp hơn do bạn làm: đặt Resources/Garden/Textures/&lt;Tên&gt;.png (LeafAtlas, GroundDetail, SurfaceDetail, Cloud) → game dùng ảnh đó.
+    /// Ảnh đẹp hơn do bạn làm: đặt Resources/Garden/Textures/&lt;Tên&gt;.png (LeafAtlas, GroundDetail, SurfaceDetail, Cloud, WaterNoise) → game dùng ảnh đó.
     /// </summary>
     public static class SceneryUnity
     {
         private static readonly Dictionary<SceneryMat, Material> Mats = new Dictionary<SceneryMat, Material>();
         private static Material _clouds;
-        private static Texture2D _leaf, _ground, _surface, _cloud;
+        private static Texture2D _leaf, _ground, _surface, _cloud, _water;
 
         /// <summary>Đủ shader cảnh vật không (thiếu / lỗi biên dịch → GardenBuilder dùng lại vườn khối cũ cho khỏi hồng tím).</summary>
         public static bool ShadersReady
@@ -38,8 +38,9 @@ namespace PawAI.Garden.View
         }
 
         /// <summary>Đặt sẵn các ảnh dựng bằng code (dựng ở luồng phụ để vào vườn nhanh hơn). null = tự dựng khi cần.</summary>
-        public static void UseTextures(TexData leaf, TexData ground, TexData surface, TexData cloud)
+        public static void UseTextures(TexData leaf, TexData ground, TexData surface, TexData cloud, TexData water = null)
         {
+            if (_water == null && water != null) _water = Slot("WaterNoise") ?? ToTexture(water, true, TextureWrapMode.Repeat);
             if (_leaf == null && leaf != null) _leaf = Slot("LeafAtlas") ?? ToTexture(leaf, true, TextureWrapMode.Clamp);
             if (_ground == null && ground != null) _ground = Slot("GroundDetail") ?? ToTexture(ground, true, TextureWrapMode.Repeat);
             if (_surface == null && surface != null) _surface = Slot("SurfaceDetail") ?? ToTexture(surface, true, TextureWrapMode.Repeat);
@@ -57,6 +58,7 @@ namespace PawAI.Garden.View
         public static Texture2D Leaf => _leaf ?? (_leaf = Slot("LeafAtlas") ?? ToTexture(TextureGen.LeafAtlas(), true, TextureWrapMode.Clamp));
         public static Texture2D Ground => _ground ?? (_ground = Slot("GroundDetail") ?? ToTexture(TextureGen.GroundDetail(), true, TextureWrapMode.Repeat));
         public static Texture2D Surface => _surface ?? (_surface = Slot("SurfaceDetail") ?? ToTexture(TextureGen.SurfaceDetail(), true, TextureWrapMode.Repeat));
+        public static Texture2D WaterNoise => _water ?? (_water = Slot("WaterNoise") ?? ToTexture(TextureGen.WaterNoise(), true, TextureWrapMode.Repeat));
         public static Texture2D CloudTex => _cloud ?? (_cloud = Slot("Cloud") ?? ToTexture(TextureGen.Cloud(), true, TextureWrapMode.Clamp));
 
         public static Texture2D ToTexture(TexData d, bool mips, TextureWrapMode wrap)
@@ -94,7 +96,7 @@ namespace PawAI.Garden.View
                     break;
                 case SceneryMat.Water:
                     m = new Material(Shader.Find("PawAI/Water")) { name = "Garden_Water" };
-                    m.SetTexture("_NoiseTex", Ground);
+                    m.SetTexture("_NoiseTex", WaterNoise);   // 16/12: vân nước riêng (gợn mịn + ô bọt) — suối mới thấy chảy
                     break;
                 default:
                     m = new Material(Shader.Find("PawAI/Sky")) { name = "Garden_Sky" };

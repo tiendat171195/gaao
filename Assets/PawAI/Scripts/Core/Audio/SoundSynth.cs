@@ -32,8 +32,8 @@ namespace PawAI.Core.Audio
         Shutter,
     }
 
-    /// <summary>Tiếng lặp: gió + lá (nền vườn), nước hồ, tắm, thở khi ngủ, gừ gừ khi được vuốt ve, dế kêu ban đêm (Phase 10.1).</summary>
-    public enum LoopId { Wind = 0, Pond = 1, Bath = 2, Sleep = 3, Purr = 4, Crickets = 5, Rain = 6 }
+    /// <summary>Tiếng lặp: gió + lá (nền vườn), nước hồ, tắm, thở khi ngủ, gừ gừ khi được vuốt ve, dế kêu ban đêm (Phase 10.1), suối róc rách + thác đổ (16/12).</summary>
+    public enum LoopId { Wind = 0, Pond = 1, Bath = 2, Sleep = 3, Purr = 4, Crickets = 5, Rain = 6, Stream = 7 }
 
     public enum MusicId { None = 0, Garden = 1, Battle = 2, Walk = 3 }
 
@@ -784,6 +784,7 @@ namespace PawAI.Core.Audio
                 case LoopId.Sleep: return SleepBreath();
                 case LoopId.Crickets: return Crickets();
                 case LoopId.Rain: return Rain();
+                case LoopId.Stream: return Stream();
                 default: return Purr();
             }
         }
@@ -870,6 +871,31 @@ namespace PawAI.Core.Audio
                 b[i] = lp.Run(n.Next()) * (0.6f + 0.4f * (float)Math.Sin(TwoPi * t / 2.0)) * 1.6f;
             }
             for (int k = 0; k < 40; k++) Chirp(b, n.Unit() * len, 0.025f + n.Unit() * 0.02f, 300f + n.Unit() * 600f, 1.8f, 0.12f + n.Unit() * 0.1f, 90f, true);
+            return Normalize(SeamFade(b, N(len), N(fade)), 0.5f);
+        }
+
+        /// <summary>
+        /// Suối róc rách + thác nhỏ đổ (8 giây, 16/12): tiếng nước đổ xào xạc (nhiễu dải giữa, to nhỏ trôi chậm) + ùng ục trầm
+        /// + rất nhiều tiếng "bóc" nhỏ cao dần (bọt nước vỡ, nước vấp đá). Nối vòng bằng trộn mờ.
+        /// </summary>
+        private static float[] Stream()
+        {
+            const float len = 8f, fade = 0.8f;
+            float[] b = Buf(len + fade);
+            var n = new Noise(263u);
+            var hp = new OnePole(420f);
+            var lp = new OnePole(2600f);
+            var low = new OnePole(220f);
+            for (int i = 0; i < b.Length; i++)
+            {
+                float t = T(i);
+                float x = n.Next();
+                float rush = lp.Run(x - hp.Run(x)) * (0.75f + 0.25f * (float)Math.Sin(TwoPi * t / 4.0) * (float)Math.Sin(TwoPi * t / 1.6 + 0.7));
+                float gurgle = low.Run(n.Next()) * (0.7f + 0.3f * (float)Math.Sin(TwoPi * t / 2.0 + 1.3));
+                b[i] = rush * 0.55f + gurgle * 1.5f;
+            }
+            for (int k = 0; k < 120; k++)
+                Chirp(b, n.Unit() * len, 0.018f + n.Unit() * 0.035f, 520f + n.Unit() * 1300f, 1.4f + n.Unit() * 0.8f, 0.06f + n.Unit() * 0.12f, 70f + n.Unit() * 60f, true);
             return Normalize(SeamFade(b, N(len), N(fade)), 0.5f);
         }
 

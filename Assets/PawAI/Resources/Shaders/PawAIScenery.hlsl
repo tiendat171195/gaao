@@ -64,11 +64,12 @@ half PawAICloudShade(float3 positionWS)
     half cover = saturate(_PawAIWeather.z);
     // mây che nhiều thì ngưỡng thấp xuống → đám bóng to hơn
     half k = smoothstep(0.78 - cover * 0.45, 0.92 - cover * 0.4, d);
-    // đáy hồ dưới mặt nước: bóng mây nhạt đi (13/12: chỗ nước nông trong veo trước đây sẫm mạnh hơn chỗ sâu → bóng mây loang lổ theo độ sâu)
+    // đáy hồ dưới mặt nước: không có bóng mây (16/12, Dat: "hồ sen lâu lâu có bóng mây nhìn hơi bug" — 13/12 mới chỉ nhạt 70%,
+    // nhìn qua làn nước trong vẫn thấy mảng sẫm trôi dưới đáy). Mặt nước cũng không nhận bóng mây (PawAI/Water).
     if (_PawAIWater.w > 0.0)
     {
-        half under = saturate((_PawAIWater.x - positionWS.y) * 6.0) * step(distance(positionWS.xz, _PawAIWater.yz), _PawAIWater.w * 1.35);
-        k *= 1.0 - under * 0.7;
+        half under = saturate((_PawAIWater.x - positionWS.y + 0.04) * 12.0) * step(distance(positionWS.xz, _PawAIWater.yz), _PawAIWater.w * 1.35);
+        k *= 1.0 - under;
     }
     return 1.0 - k * _PawAICloudShadow.w;
 }

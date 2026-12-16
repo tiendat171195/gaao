@@ -1,6 +1,6 @@
 # PawAI — Chuẩn model cảnh vật vườn (Phase 21)
 
-Vườn Phase 21 do code dựng hết: địa hình cao thấp, hồ sâu, suối, cây, bụi, đá, hoa, rào, nhà. Mỗi món cảnh vật thuộc **1 trong 26 ô** (bảng §2).
+Vườn Phase 21 do code dựng hết: địa hình cao thấp, hồ sâu, suối, cây, bụi, đá, hoa, rào, nhà. Mỗi món cảnh vật thuộc **1 trong 27 ô** (bảng §2).
 Bạn làm model đẹp hơn cho ô nào (tool AI gen 3D hoặc tự dựng) thì **thả 1 file FBX đúng tên ô** vào `Assets/PawAI/Resources/Garden/Models/`.
 Game tự dùng model đó **ở mọi chỗ ô đó xuất hiện** (ví dụ 213 cây thông xa), tự đặt lên mặt đất, xoay, co giãn, gộp lô vẽ. Không phải sửa code,
 không phải đặt tay trong cảnh. Ô nào chưa có file thì game dùng bản dựng bằng code như hiện giờ.
@@ -66,7 +66,7 @@ chấm trắng = gốc file, chấm vàng = chỗ chim đậu, chấm hồng = m
 
 ---
 
-## 2. 26 ô cảnh vật
+## 2. 27 ô cảnh vật
 
 Cỡ chuẩn = khung bao của khuôn lúc Scale = 1 (rộng X × cao Y × sâu Z). "Trong vườn" = số món của ô trong bố trí mặc định.
 
@@ -92,7 +92,8 @@ Cỡ chuẩn = khung bao của khuôn lúc Scale = 1 (rộng X × cao Y × sâu 
 | `Flower_Lavender` | Oải hương | 54 | 0,06 × 0,31 × 0,07 | 0 | hệ số cỡ khóm (0,86–1,30 lần) | 15 | ≤ 120 |
 | `Flower_Buttercup` | Hoa mao lương vàng | 54 | 0,07 × 0,20 × 0,05 | 0 | hệ số cỡ khóm (0,80–1,27 lần) | 39 | ≤ 120 |
 | `Plant_Reeds` | Khóm lau sậy bờ hồ | 7 | 0,38 × 0,98 × 0,34 | 0 | hệ số cỡ khóm (0,81–1,07 lần) | 138 | ≤ 300 |
-| `Plant_LilyPad` | Lá súng (nổi trên mặt nước) | 13 | 0,40 × 0,00 × 0,40 | 0 | cỡ lá (0,81–1,30 lần) | 14 | ≤ 80 |
+| `Plant_LilyPad` | Lá súng (nổi trên mặt nước) | 7 | 0,40 × 0,00 × 0,40 | 0 | cỡ lá (0,86–1,30 lần) | 14 | ≤ 80 |
+| `Plant_Lotus` | Khóm sen (lá tròn nổi + lá vươn cao + bông sen hồng) | 4 | 0,77 × 0,51 × 0,96 | 0 | hệ số cỡ khóm (0,91–1,07 lần) | 761 | ≤ 1500 |
 | `Plant_Mushroom` | Cụm nấm nhỏ | 19 | 0,10 × 0,09 × 0,09 | 0 | hệ số cỡ cụm (0,84–1,18 lần) | 108 | ≤ 150 |
 | `Fence_Post` | Cột rào gỗ | 47 | 0,12 × 1,04 × 0,12 | −0,12 | không co giãn | 28 | ≤ 60 |
 | `Fence_GatePost` | Cột cổng có đèn lồng (lối Thám hiểm) | 2 | 0,28 × 1,93 × 0,28 | −0,08 | không co giãn | 240 | ≤ 600 |
@@ -120,7 +121,8 @@ Phiến đá lát: dẹt, mặt trên phẳng (bé đi qua), cao ≤ 5 cm trên 
 **Hoa (`Flower_*`)**: 1 khóm nhỏ (1–3 bông + lá), gốc ở chân. Rất nhiều bông trên màn hình → giữ đúng ngân sách.
 
 **Bờ hồ, mặt hồ**: lau sậy (`Plant_Reeds`) đứng mép nước, gốc ở chân khóm. Lá súng (`Plant_LilyPad`) **phẳng** (cao ~0), gốc ở tâm lá,
-game đặt đúng mặt nước (−0,22 m so với cỏ) — đừng làm thân chìm dưới nước.
+game đặt đúng mặt nước (−0,22 m so với cỏ) — đừng làm thân chìm dưới nước. Khóm sen (`Plant_Lotus`, 16/12) gốc ở mặt nước (y = 0):
+vài lá tròn nổi sát mặt nước + 2–3 lá vươn cao trên cọng + 1–2 bông sen hồng, cao ~0,5 m, không có phần nào dưới y = 0.
 
 **Nấm (`Plant_Mushroom`)**: cụm 1–3 cây nấm ~10 cm, mọc dưới gốc cây.
 
@@ -208,6 +210,7 @@ Thêm phần mô tả món (tiếng Anh cho tool hiểu tốt nhất):
 | `Rock_*`, `Stone_Step` | `a natural mossy grey boulder` / `a smooth flat stepping stone slab` |
 | `Flower_*` | `a small clump of white daisies` (đổi: red poppies, bluebells, lavender, yellow buttercups) |
 | `Plant_Reeds` / `Plant_LilyPad` / `Plant_Mushroom` | `a clump of cattail reeds` / `a single flat lily pad leaf with a notch` / `a cluster of three small red-cap mushrooms` |
+| `Plant_Lotus` | `a lotus clump: round floating leaves, two tall cupped leaves on stems, one open pink lotus flower and a bud` |
 | `Fence_*` | `a rustic wooden fence post` / `a wooden gate post with a hanging lantern on top` / `two horizontal wooden fence rails, 2 meters long` |
 | `House_FoodHut` | `a cozy small wooden cottage with a tiled roof, front door, small window, chimney` |
 
@@ -261,7 +264,7 @@ blender -b --factory-startup -P Tools/Blender/garden_slots.py -- templates out/g
 python3 Tools/Blender/garden_sheet.py out/garden_slots out/garden_slots_png Docs/art/16_phase21_khuon_canh_vat.jpg
 ```
 
-Lệnh `templates` nạp lại từng FBX vừa xuất (như Unity đọc) và soát khung bao / tam giác / mốc / ảnh lá: dòng `TEMPLATES_OK 26 ô` là đạt.
+Lệnh `templates` nạp lại từng FBX vừa xuất (như Unity đọc) và soát khung bao / tam giác / mốc / ảnh lá: dòng `TEMPLATES_OK 27 ô` là đạt.
 Tự kiểm lệnh `fit` bằng 3 model giả kiểu tool AI (cây ×37 tán lệch, nhà cửa nhìn ra trước, thanh rào theo cm sai trục) — `FIT_TEST_OK` là đạt:
 
 ```bash

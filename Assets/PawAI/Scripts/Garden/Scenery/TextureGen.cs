@@ -439,6 +439,29 @@ namespace PawAI.Garden.Scenery
             return t;
         }
 
+        /// <summary>
+        /// Vân mặt nước lặp liền (16/12, mặc định 256²) cho shader PawAI/Water: R = gợn mịn (suối kéo dài thành vệt chảy),
+        /// G = ô bọt (cạnh ô Voronoi lổn nhổn như bọt li ti), B = nhiễu mịn, A = sóng lớn (mặt hồ, giống kênh A của GroundDetail).
+        /// </summary>
+        public static TexData WaterNoise(int size = 256)
+        {
+            var t = new TexData("WaterNoise", size, size);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = x / (float)size, v = y / (float)size;
+                float r = PFbm(u, v, 8, 3, 71);
+                PVoronoi(u * 10f, v * 10f, 10, 73, out float f1, out float f2);
+                float lace = Smooth(0.14f, 0.0f, f2 - f1);                       // gân bọt giữa các ô
+                float dots = Smooth(0.2f, 0.08f, f1) * (PNoise(u * 10f, v * 10f, 10, 77) > 0.55f ? 1f : 0f);   // bong bóng nhỏ
+                float g = Math.Max(lace, dots * 0.8f) * (0.55f + 0.45f * PFbm(u, v, 4, 2, 79));
+                float b = PFbm(u, v, 32, 2, 75);
+                float a = PFbm(u, v, 2, 3, 41);
+                t.Set(x, y, r, g, b, a);
+            }
+            return t;
+        }
+
         /// <summary>Vân bề mặt lặp liền cho gỗ / vỏ cây / đá / vải (mặc định 256²).</summary>
         public static TexData SurfaceDetail(int size = 256)
         {

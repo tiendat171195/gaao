@@ -306,7 +306,7 @@ namespace PawAI.Garden.Scenery
                     float foam = Smooth(0.06f, 0f, y - ground) * 0.7f + 0.5f * Smooth(1.5f, 0f, a);
                     foreach (WalkCrossing cr in m.Crossings)
                         if (!cr.Bridge) foam += 0.45f * Smooth(1.6f, 0.3f, SegmentDistance(q, cr.A, cr.B, out _));
-                    mesh.AddVertex(new Vector3(q.X, y, q.Y), Vector3.UnitY, new Vector4(depth, Clamp01(foam), speed, 1f), new Vector2(a, u));
+                    mesh.AddVertex(new Vector3(q.X, y, q.Y), Vector3.UnitY, new Vector4(depth, Clamp01(foam), speed, 1f), new Vector2(a, u), new Vector4(dir.X, dir.Y, 0f, 0f));   // Extra.xy = hướng chảy (shader nước)
                 }
                 rows++;
             }

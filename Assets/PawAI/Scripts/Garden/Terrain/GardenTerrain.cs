@@ -151,6 +151,14 @@ namespace PawAI.Garden
         /// <summary>Chỗ suối đổ thác qua mép sân sau (vách đá dựng đứng ~0,7 m).</summary>
         public readonly Vector2 CascadeAt;
 
+        /// <summary>
+        /// Vũng nước dưới chân thác (16/12): lòng suối loe rộng + sâu hơn chút ngay chỗ nước đổ xuống, có bọt + gợn tròn.
+        /// `CascadeAlong` / `PoolAlong` = quãng đường dọc suối (m, tính từ mạch nước) tới mép thác / tâm vũng.
+        /// </summary>
+        public readonly Vector2 PoolAt;
+        public readonly float CascadeAlong, PoolAlong;
+        public const float PoolHalf = 0.45f, PoolWiden = 0.2f, PoolDeepen = 0.05f;
+
         private readonly float _streamMinX, _streamMaxX, _streamMinZ, _streamMaxZ;
 
         public GardenTerrain(GardenLayout layout)
@@ -167,6 +175,9 @@ namespace PawAI.Garden
                 new Vector2(7.85f, 6.4f), new Vector2(7.65f, 4.9f), new Vector2(7.45f, 3.6f), new Vector2(7.38f, 2.7f),
             }, 6);
             CascadeAt = new Vector2(8.12f, TerraceZ(8.12f));
+            PolylineDistance(Stream, CascadeAt, out CascadeAlong);
+            PoolAlong = CascadeAlong + 0.55f;
+            PoolAt = PolylinePoint(Stream, PoolAlong, out _);
             _streamMinX = float.MaxValue;
             _streamMaxX = float.MinValue;
             _streamMinZ = float.MaxValue;
@@ -273,9 +284,12 @@ namespace PawAI.Garden
             if (x < _streamMinX || x > _streamMaxX || z < _streamMinZ || z > _streamMaxZ) return h;
             float d = PolylineDistance(Stream, new Vector2(x, z), out float along);
             float spring = Smooth(0.9f, 0f, along);   // mạch nước: vũng nhỏ rộng hơn ở đầu suối
-            float half = StreamHalfWidth + 0.25f * spring;
+            float pool = PoolWeight(along);
+            float half = StreamHalfWidth + 0.25f * spring + PoolWiden * pool;
             if (d >= half + 0.25f) return h;
-            return h - (StreamDepth + 0.05f * spring) * Smooth(half + 0.25f, half * 0.45f, d);
+            // vũng dưới thác: sâu dần tới giữa vũng rồi giữ nguyên xuôi dòng (lòng suối không dốc ngược lên)
+            float deepen = along < PoolAlong ? pool : 1f;
+            return h - (StreamDepth + 0.05f * spring + PoolDeepen * deepen) * Smooth(half + 0.25f, half * 0.45f, d);
         }
 
         private float ApplyPond(float x, float z, float h)
@@ -329,11 +343,33 @@ namespace PawAI.Garden
         {
             surface = 0f;
             if (p.X < _streamMinX || p.X > _streamMaxX || p.Y < _streamMinZ || p.Y > _streamMaxZ) return false;
-            float d = PolylineDistance(Stream, p, out _);
-            if (d > StreamHalfWidth * 0.8f) return false;
+            float d = PolylineDistance(Stream, p, out float along);
+            if (d > (StreamHalfWidth + PoolWiden * PoolWeight(along)) * 0.8f) return false;
             surface = HeightAt(p) + StreamWater;
             return true;
         }
+
+        /// <summary>Chỗ suối chảy vào hồ (điểm đầu tiên trên suối nằm trong hồ) + hướng nước chảy vào (shader: gợn + bọt ở cửa suối).</summary>
+        public Vector2 StreamMouth(out Vector2 dir)
+        {
+            float len = PolylineLength(Stream);
+            for (float a = 0f; a <= len; a += 0.05f)
+            {
+                Vector2 p = PolylinePoint(Stream, a, out dir);
+                if (Pond.Contains(p)) return p;
+            }
+            return PolylinePoint(Stream, len, out dir);
+        }
+
+        /// <summary>Chân thác: chỗ dòng nước đổ xuống chạm mặt vũng (x, y = mặt nước, z).</summary>
+        public Vector3 FallFoot()
+        {
+            Vector2 p = PolylinePoint(Stream, CascadeAlong + 0.3f, out _);
+            return new Vector3(p.X, HeightAt(p) + StreamWater, p.Y);
+        }
+
+        /// <summary>1 ở tâm vũng dưới chân thác, 0 khi cách tâm (dọc suối) quá <see cref="PoolHalf"/> m.</summary>
+        public float PoolWeight(float along) => Smooth(PoolHalf, 0.12f, Math.Abs(along - PoolAlong));
 
         /// <summary>Có nước ở p không (hồ hoặc suối); `surface` = độ cao mặt nước.</summary>
         public bool WaterSurface(Vector2 p, out float surface)
