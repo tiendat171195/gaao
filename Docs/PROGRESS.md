@@ -704,6 +704,14 @@
 - Coin để nguyên. LLMUnity: code + asmdef có sẵn nhưng trước đây chưa nhánh nào ghi gói vào manifest. Dat chọn ghi vào: `Packages/manifest.json` có `ai.undream.llm` (git, khóa tag v3.0.3), BUILD.md §16 ghi cách tránh xung đột khi pull.
 - 797 test qua; 4 bản dịch thử (Editor, RELEASE_CHECK, Android + thông báo, NetStandard) qua. Chưa chạy trong Unity.
 
+### Soát 1vs1 + Leo tháp sau khi gộp (nhánh claude/duel-tower-fixes, off claude/element-habits, Dec 16, 2026)
+- **Người chơi ảo đúng loài**: `BotPlayers` trước tạo DNA ngẫu nhiên 12 loài dù bản Phase 1 chỉ có Mèo → chỉ ~15% đối thủ là Mèo; còn lại đánh bằng chiêu Rắn/Rồng… mượn mô hình mèo, sảnh ghi "Rắn · Lửa". Nay ép `Species.Cat` khi `!Features.AllSpecies` (tham số loài không ăn rng chính → tên, lông, lối đánh giữ nguyên).
+- **Kết nối treo**: `SceneFlow.ConnectThenSearch` chờ vô hạn nếu máy chủ nhận socket mà không chào → nay quá 25 s ngắt và báo lỗi bằng bubble.
+- **"Tìm trận" bấm không ăn**: trạng thái cũ (InMatch/Searching sót lại sau khi thoát giữa chừng) làm FindMatch bỏ qua/ném lỗi → `StartSearch` dọn trạng thái trước.
+- **Hướng dẫn 1vs1 lần đầu** không còn bảng chặn màn hình: các mẹo hiện lần lượt bằng bubble trong trận.
+- Test `DuelTowerAuditTests`: người chơi ảo là Mèo / đủ loài khi bật; luồng không máy chủ ghép → đánh → về Online 6 vòng (có máy giật); 100 tầng tháp chạy tới cuối, khung hình thất thường, không NaN/kẹt.
+- Chưa chạy trong Unity: luồng thật trên Android, bubble mẹo 1vs1.
+
 ### Phase 26 — Tập tính theo DNA + não, thang đo hệ nhiều yếu tố (nhánh claude/element-habits, off claude/phase1-v2, Dec 12, 2026)
 - Dat: "tùy tập tính nữa, sống về đêm thì cộng điểm ra bóng tối, ánh sáng ngược lại, thích tắm thì cộng thêm hệ nước... làm thang đo nhiều yếu tố hơn, tiến hóa không cần giải thích, chỉ nêu đặc điểm của hệ đó".
 - `Pet/Evolution/ElementScale.cs`: `ElementScale` (50% cách tập + 25% tập tính + 25% bé muốn), `ElementLedger` (`PetGrowth.Lived`, điểm đã sống, trần 12 / hệ / ngày tuổi, thôi ghi từ Adult), `ElementDesire` (`RecallData.Desire`, 5 số tổng 1). `EvolutionRules.FormFor` dùng thang đo; `DecideForm` = chỉ phần cách tập. Mặc định đã chọn: bỏ bê chỉ cộng thêm Bóng Tối (không ép), Thép có nguồn riêng (tập đều tay × 1,4 + sống nề nếp) thay mốc 32%, phần não cố định 25%, điều bé muốn chỉ lộ qua tập tính + nhật ký.

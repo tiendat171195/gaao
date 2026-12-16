@@ -117,6 +117,11 @@ namespace PawAI.Battle.View
         private bool _touching;
         private readonly List<DuelEvent> _events = new List<DuelEvent>();
 
+        // lần đầu đấu: các dòng cách đánh chờ hiện (mỗi dòng HowToSeconds giây, dòng đầu sau màn VS)
+        private const float HowToFirstDelay = 2.6f, HowToSeconds = 3.4f;
+        private readonly Queue<string> _howToQueue = new Queue<string>();
+        private float _howToT;
+
         public static DuelScene Enter(ServiceLocator s, DuelOptions options, Action onExit)
         {
             if (options?.Session == null || options.Local == null) throw new ArgumentNullException(nameof(options));
@@ -180,12 +185,12 @@ namespace PawAI.Battle.View
             _hud.SetMatchup(DuelElements.Match(me.Kit.Element, foe.Kit.Element));
             if (o.Practice) _hud.Tag("ĐẤU TẬP");
             if (tw != null) _hud.Tag(TowerTag(tw));
-            // lần đầu: thẻ cách chơi (trận qua máy chủ không chờ được: chỉ hiện gợi ý)
+            // lần đầu: từng dòng cách đánh hiện lần lượt trong bong bóng gợi ý, trận vẫn chạy (không dùng thẻ chặn màn)
             if (s.TryGet(out SettingsService settings) && !settings.HasSeenHowTo("duel"))
             {
                 settings.MarkHowToSeen("duel");
-                if (_session.Networked) _hud.Hint("Kéo = chạy · thả = tự cào · chạm = Vồ · vuốt tới = chiêu · vuốt lùi = khiên · vẽ vòng = Tuyệt chiêu", 6f);
-                else _hud.ShowHowTo("Đấu 1vs1", DuelHud.Rows());
+                foreach (BattleUi.HowToRow r in DuelHud.Rows()) _howToQueue.Enqueue(r.Head + ": " + r.Text);
+                _howToT = HowToFirstDelay;
             }
             else _hud.Hint("Chạm = Vồ · vuốt tới = chiêu hệ · vuốt lùi = khiên · vẽ vòng = Tuyệt chiêu", 3.5f);
             _input = new LegacyPointerInput();
@@ -270,6 +275,11 @@ namespace PawAI.Battle.View
             }
             TickMinions(view);
             if (_opt.Tower != null && Sim.Time > 4f) HazardHint();
+            if (_howToQueue.Count > 0 && !_session.Finished && (_howToT -= dt) <= 0f)
+            {
+                _howToT = HowToSeconds;
+                _hud.Hint(_howToQueue.Dequeue(), HowToSeconds - 0.2f);
+            }
             _glow.TimeScale = 1f;
             UpdateHud();
             if (_session.Networked && _session.Feed != null && !_session.Feed.Started && !_session.Finished && (_waitHintT -= dt) <= 0f)
