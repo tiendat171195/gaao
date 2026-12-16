@@ -117,7 +117,7 @@ namespace PawAI.Battle
         public DuelHazard Hazard = DuelHazard.None;
         public DuelHazardConfig Hazards = new DuelHazardConfig();
 
-        internal static float At(float[] a, BattleElement e) => a != null && (int)e >= 0 && (int)e < a.Length ? a[(int)e] : 1f;
+        public static float At(float[] a, BattleElement e) => a != null && (int)e >= 0 && (int)e < a.Length ? a[(int)e] : 1f;
     }
 
     /// <summary>
