@@ -65,7 +65,7 @@ namespace PawAI.Garden
             };
             // chòi ngủ ghép sát bên phải nhà gỗ (Dat 16/12: "nhà ăn và nhà ngủ là 1, đừng để chòi ngủ ở giữa vườn nữa")
             l.Zones.Add(new GardenZone(ZoneType.Bed, GardenSpots.BedCenter, 1.4f, GardenSpots.BedCushion));
-            l.Zones.Add(new GardenZone(ZoneType.FoodHut, new Vector2(-7.6f, 1.6f), 1.8f, new Vector2(-6.2f, -0.1f)));
+            l.Zones.Add(new GardenZone(ZoneType.FoodHut, new Vector2(-7.6f, 1.6f), 1.8f, new Vector2(-7.4f, -1.4f)));   // bé đứng ăn trước hiên nhà (cửa nhìn ra vườn)
             // hồ tắm (Phase 21: hồ sâu thật, GardenTerrain.Pond): UsePoint = bãi cát phía giữa vườn, bé đứng đây rồi lội xuống nước
             l.Zones.Add(new GardenZone(ZoneType.Pond, new Vector2(6.55f, 0.6f), 2.6f, new Vector2(3.87f, -1.01f)));
             // sân tập + đấu trường (16/12): chạm hình nộm / cổng đấu trường = mở sảnh Tập luyện · 1vs1 · Leo tháp
@@ -84,8 +84,8 @@ namespace PawAI.Garden
                 l.FarmPlots.Add(new Vector2(-4.6f, z));
                 l.FarmStands.Add(new Vector2(-4.6f + (i - 1) * 0.6f, z + 0.48f));
             }
-            l.FarmBasket = new Vector2(-8.3f, -0.4f);       // giỏ quả trước hiên nhà gỗ, cạnh khay ăn
-            l.FarmBasketStand = new Vector2(-7.5f, -0.65f);
+            l.FarmBasket = new Vector2(-9.05f, -0.35f);       // giỏ quả trước hiên nhà gỗ, bên trái cửa (khay ăn bên phải)
+            l.FarmBasketStand = new Vector2(-8.75f, -1.1f);
             // góc cát đi vệ sinh: góc trái phía sau, xa chỗ ăn (16/12)
             l.Zones.Add(new GardenZone(ZoneType.Litter, GardenSpots.LitterBox, 0.95f, GardenSpots.LitterBox + new Vector2(0.9f, -0.7f)));
             l.DigSpots.AddRange(new[]

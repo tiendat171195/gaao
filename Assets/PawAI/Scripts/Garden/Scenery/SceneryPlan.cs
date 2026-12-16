@@ -169,7 +169,7 @@ namespace PawAI.Garden.Scenery
             if (hut == null) return;
             Vector2 c = hut.Center + GardenSpots.FoodHutOffset;
             HousePos = G(c);
-            Add(new SceneryItem { Kind = PropKind.House, Slot = "House_FoodHut", Seed = 5, Pos = HousePos, Inside = true, Block = 1.4f }, 1.8f);
+            Add(new SceneryItem { Kind = PropKind.House, Slot = "House_FoodHut", Seed = 5, Pos = HousePos, Yaw = GardenSpots.HouseYaw, Inside = true, Block = 1.4f }, 1.8f);
         }
 
         private void PlaceFence()
@@ -585,7 +585,7 @@ namespace PawAI.Garden.Scenery
                 patches.Add(new KeyValuePair<Vector2, FlowerKind[]>(new Vector2(t.Base.X, t.Base.Z) + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * rnd.Range(1.0f, 1.6f),
                                                                      new[] { (FlowerKind)rnd.Int(5), (FlowerKind)rnd.Int(5) }));
             }
-            if (HousePos != default) patches.Add(new KeyValuePair<Vector2, FlowerKind[]>(new Vector2(HousePos.X + 1.4f, HousePos.Z - 1.5f), new[] { FlowerKind.Poppy, FlowerKind.Daisy }));
+            if (HousePos != default) patches.Add(new KeyValuePair<Vector2, FlowerKind[]>(new Vector2(HousePos.X - 1.3f, HousePos.Z - 3.7f), new[] { FlowerKind.Poppy, FlowerKind.Daisy }));
             GardenZone mem = l.Get(ZoneType.Memorial);
             if (mem != null)
                 for (int i = 0; i < 3; i++)
@@ -673,7 +673,7 @@ namespace PawAI.Garden.Scenery
                 if (Math.Abs(q.X - it.Pos.X) > r || Math.Abs(q.Y - it.Pos.Z) > r) continue;
                 if (Vector2.Distance(q, new Vector2(it.Pos.X, it.Pos.Z)) < r) return true;
             }
-            if (HousePos != default && Math.Abs(q.X - HousePos.X) < 1.32f && Math.Abs(q.Y - HousePos.Z) < 1.22f) return true;
+            if (HousePos != default && Math.Abs(q.X - HousePos.X) < 1.22f && q.Y - HousePos.Z > -1.5f && q.Y - HousePos.Z < 1.25f) return true;   // nhà xoay HouseYaw: cửa nhìn -Z
             return false;
         }
     }

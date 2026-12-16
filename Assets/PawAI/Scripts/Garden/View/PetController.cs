@@ -316,6 +316,12 @@ namespace PawAI.Garden.View
                     PetVoicePlayer.Play(VoiceMood.Sleepy, 0.4f, 0.06f);
                     if (_brain.LastWake == WakeReason.Rested) GardenUi.Toast("Bé ngủ đủ giấc, dậy rồi! Năng lượng đầy ắp", 2.5f);
                 }
+                if (_brain.Activity == PetActivity.Sleeping && !held && GardenBuilder.BedNest.HasValue && BedDistance > 0.7f && _agent.isOnNavMesh)
+                {
+                    // ngủ mà đang ở xa chòi (vd vừa mở game, file lưu bé đang ngủ): về nằm đúng đệm trong chòi, không ngủ giữa bãi cỏ
+                    _agent.Warp(GardenSpots.BedCushion.ToGarden());
+                    _sentTarget = NoTarget;
+                }
                 if (_brain.Activity == PetActivity.Eating && _mealPhase == MealPhase.Eating) { }   // bữa ăn từ từ tự diễn từng miếng
                 else if (_brain.Activity == PetActivity.Eating)
                 {

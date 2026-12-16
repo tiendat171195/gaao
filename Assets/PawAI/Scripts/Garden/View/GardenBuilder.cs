@@ -310,9 +310,10 @@ namespace PawAI.Garden.View
         /// <summary>Tâm lòng đệm trong chòi ngủ (thế giới): bé đi ngủ thì nhảy vào nằm đây. null = chưa dựng vườn.</summary>
         public static Vector3? BedNest { get; private set; }
 
-        // Đệm tròn có sẵn trong model chòi Zone_Bed (đo bằng Blender 15/12, tính theo khung bao model): lệch trái 6,3% bề ngang,
-        // lệch ra trước 8,5% bề sâu, lòng đệm cao 21% chiều cao chòi (sàn 10,5%, mép đệm 27%).
-        private static readonly Vector3 NestInBox = new Vector3(-0.063f, 0.21f, -0.085f);
+        // Đệm tròn có sẵn trong model chòi Zone_Bed, tính theo khung bao model. Đo lại bằng Blender 16/12 tối (bắn tia từ trên xuống, bỏ mái):
+        // tâm đệm lệch PHẢI 3,8% bề ngang và lùi VÀO TRONG 9,3% bề sâu, lòng đệm cao ~20% chiều cao chòi. Số cũ (-6,3% / -8,5%) sai dấu
+        // cả 2 trục nên bé nằm lệch trái ~25 cm và lòi ra trước ~35 cm, ngoài đệm (Dat: "bé ngủ cũng chưa đúng ô").
+        private static readonly Vector3 NestInBox = new Vector3(0.038f, 0.20f, 0.093f);
 
         /// <summary>
         /// Chòi ngủ = chỗ ngủ duy nhất (15/12, Dat: "gom lại thành 1"): bé ngủ trên đệm có sẵn trong chòi, không còn đệm riêng ngoài trời.
