@@ -78,6 +78,12 @@ namespace PawAI.Pet
         /// <summary>Điểm cần nhìn (toạ độ local của avatar), null = nhìn thẳng.</summary>
         public Vector3? LookAt;
 
+        /// <summary>Đang nhìn chủ (điểm nhìn là camera người chơi): nhìn một lúc thì chớp chậm "yêu" (<see cref="BlinkRhythm"/>).</summary>
+        public bool OwnerGaze;
+
+        /// <summary>Nhịp chớp mắt (chớp nhanh / đôi / chậm / chớp "yêu" khi nhìn chủ) — bảng DEV / test đọc được.</summary>
+        public readonly BlinkRhythm Blinks;
+
         /// <summary>Biểu cảm: mở mắt 0..1, ủ rũ 0..1 (tai cụp, đuôi buông), ốm 0..1 (run rẩy).</summary>
         public float LookEyeOpen = 1f, Droop, Sick;
 
@@ -129,7 +135,6 @@ namespace PawAI.Pet
         protected TrickKind Trick;
         protected AttackMotion AtkMotion;
         protected float LookYaw, LookPitch;
-        private float _blinkTimer = 2f, _blinkT = -1f;
         protected float EarFlickTimer = 4f, EarFlickT = -1f;
         protected int EarFlickSide;
         private Vector3 _perch, _perchGoal;
@@ -144,6 +149,7 @@ namespace PawAI.Pet
             Rig = new CreatureRig(spec);
             Def = def;
             Rnd = new Random(seed);
+            Blinks = new BlinkRhythm(new Random(seed * 31 + 7));   // Random riêng: chớp mắt không xáo trộn nhịp tập tính
             Spec = spec;
         }
 
@@ -478,18 +484,13 @@ namespace PawAI.Pet
 
         private void Blink(float dt)
         {
-            if (_blinkT < 0f && (_blinkTimer -= dt) <= 0f)
-            {
-                _blinkT = 0f;
-                _blinkTimer = 2f + (float)Rnd.NextDouble() * 3.5f;
-            }
-            float blink = 0f;
-            if (_blinkT >= 0f)
-            {
-                _blinkT += dt / 0.16f;
-                blink = Bell(Clamp01(_blinkT));
-                if (_blinkT >= 1f) _blinkT = -1f;
-            }
+            // vui = nảy bước + được vuốt; buồn ngủ = mắt lim dim + lảo đảo; nhìn chủ = ngoái nhìn người chơi hoặc đang được vuốt
+            Blinks.Content = Clamp01(Mood.Bounce + Petted * 0.8f);
+            Blinks.Sleepy = Clamp01(Math.Max((1f - Clamp01(LookEyeOpen)) * 1.6f, Mood.Sway));
+            Blinks.AtOwner = OwnerGaze || Petted > 0.35f;
+            Blinks.Paused = Sleep || SleepBlend > 0.5f || _emoteShut > 0.5f;
+            Blinks.Update(dt);
+            float blink = Blinks.Shut;
             float open = Sleep ? 0f : Clamp01(LookEyeOpen) * (1f - 0.75f * Petted) * (1f - blink) * (1f - _emoteShut);
             EyeOpen = Lerp(open, 0f, SleepBlend);
         }

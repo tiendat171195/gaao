@@ -176,3 +176,17 @@ blender -b --factory-startup --python Tools/Blender/meshy_rig.py -- Cat_Teen.glb
 - Lưới Hunyuan hở và gấp mép (lỗ đen ở cằm, ngực, chân): mặc định `meshy_rig.py` dựng lại bề mặt kín (voxel 300) rồi chuyển texture sang, log `REBUILD`. Đổi độ mịn bằng `--voxel N`, tắt bằng `--no-rebuild`. Trước khi dựng lại, vỏ được làm dày ra ngoài 1,5 voxel cho kín khối; sau đó bỏ hốc rỗng bên trong và mảnh vụn dưới 1% (log `REMESH mảnh N, bỏ M`). Nếu ảnh vẫn có rãnh đen trên thân (gặp ở Cat_Ultimate_Water, Cat_Ultimate_Shadow: lông xù tua rua), chạy lại với `--no-rebuild`. Còn chấm đen nhỏ quanh mép giáp (Cat_Ultimate_Steel) thì thử `--voxel 420`.
 - Trọng số: cả mặt, má, cằm theo xương đầu (dò cằm làm đáy đầu), chuyển mượt qua cổ; mỗi chân chỉ ăn da trong cột quanh chân đó (không kéo sườn), trái/phải tách theo tâm thật của cặp chân chứ không theo x=0 (mèo đứng lệch không bị màng nối 2 chân); chân ngắn chỉ ăn phần dưới bụng, khớp vai và hông hạ thấp. Ngoái đầu không xệ má, vung chân không gập ngực.
 - Cần: 4 chân tách rõ dưới bụng, đuôi không dính thân, đầu phía trước cao hơn lưng. Đã thử trên thân mèo tự dựng ở 3 hướng xoay.
+
+## Mí mắt cho model Hunyuan (mèo chớp mắt)
+
+Mắt model Hunyuan vẽ sẵn trong texture nên không tự nhắm được. `eye_lids.py` dò 2 mắt trên texture rồi nướng tấm mí lông cho từng mắt vào `Assets/PawAI/Resources/Pets/Lids/<model>.txt` (game đọc bằng `EyeLidData`, vẽ bằng shader `PawAI/ModelLid`). Chạy lại mỗi khi model mèo đổi / gen lại (sau `meshy_rig.py`):
+
+```bash
+blender -b --factory-startup --python Tools/Blender/eye_lids.py -- --all --preview out/lids
+blender -b --factory-startup --python Tools/Blender/eye_lids.py -- Cat_Teen --preview out/lids
+```
+
+- `--preview` ra 3 ảnh mỗi model: mở, nhắm nửa, nhắm hẳn (`<tên>_0/1/2.png`). Xem mí có phủ kín mắt, đường mí ◡ có nằm ngang mắt không.
+- `LIDS_WARN` báo chỗ nên xem ảnh (2 mắt dò ra lệch cỡ, vùng mắt không ăn xương đầu). Không thấy cặp mắt thì script in các cụm màu mắt tìm được; đặt `DEBUG = True` để in hết.
+- Mắt phía đầu quay đi hay bị dò hụt mép ngoài: script tự nới cho bằng mắt kia. Model có pháp tuyến lật vào trong (Cat_Ultimate_Water) vẫn chạy.
+- `BlinkTests.Lid_ShippedFiles_AllCatModelsHaveGoodLids` kiểm tra cả 12 file đi kèm.

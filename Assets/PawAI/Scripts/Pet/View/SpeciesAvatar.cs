@@ -69,7 +69,9 @@ namespace PawAI.Pet.View
         private TrickKind _trick;
         private float _petted, _pettedTarget;
         private Vector3 _perch, _perchGoal;
-        private float _blinkTimer = 2f, _blinkT = -1f, _earFlickTimer = 4f, _earFlickT = -1f;
+        private float _earFlickTimer = 4f, _earFlickT = -1f;
+        private BlinkRhythm _blinks;   // mắt dựng bằng khối (bản vẽ): nhịp chớp như thân da liền
+        private float _lidShown = -1f;  // độ nhắm mí đã đặt cho model 3D (mí Hunyuan)
         private int _earFlickIndex;
 
         // ---- Phase 20.4: thân da liền dùng bộ chuyển động riêng của loài (C# thuần, IK chân, dáng đòn riêng) ----
@@ -161,6 +163,7 @@ namespace PawAI.Pet.View
             _rigA = null;
             _rigUpA = null;
             _neckI = _headI = _jawI = -1;
+            _lidShown = -1f;
             _built = UseStageModels ? ModelDress.Load(_dna, _bp, stage, form, _bodyLook, _visual) : null;   // Phase 22: model 3D theo tiến hóa
             if (_built != null)
             {
@@ -389,6 +392,16 @@ namespace PawAI.Pet.View
         }
         public void SetPetted(float amount) => _pettedTarget = Mathf.Clamp01(amount);
         public void LookAt(Vector3? worldPoint) => _lookAt = worldPoint;
+
+        /// <summary>Điểm đang nhìn là camera người chơi (ngoái nhìn chủ) — để chớp chậm "yêu".</summary>
+        private bool LooksAtOwner()
+        {
+            if (!_lookAt.HasValue) return false;
+            if (_ownerCam == null || !_ownerCam.enabled) _ownerCam = Camera.main;   // đổi cảnh (vườn / đi dạo) thì lấy camera mới
+            return _ownerCam != null && (_lookAt.Value - _ownerCam.transform.position).sqrMagnitude < 0.25f;
+        }
+
+        private Camera _ownerCam;
 
         public void SetPerch(Vector3 localOffset)
         {
@@ -998,6 +1011,7 @@ namespace PawAI.Pet.View
                 _cm.LookAt = new System.Numerics.Vector3(l.x, l.y, l.z);
             }
             else _cm.LookAt = null;
+            _cm.OwnerGaze = LooksAtOwner();
             _cm.Update(dt);
 
             CreatureRig rig = _cm.Rig;
@@ -1044,6 +1058,7 @@ namespace PawAI.Pet.View
 
             var eye = new Vector3(1f, Mathf.Lerp(0.12f, 1f, _cm.EyeOpen), 1f);
             foreach (J e in _eyes) e.T.localScale = eye;
+            ModelLids.Apply(_built, 1f - _cm.EyeOpen, ref _lidShown);   // model 3D: mí lông khép theo độ mở mắt (chớp, lim dim, ngủ)
             float glow = _cm.EyeGlow;
             if (Mathf.Abs(glow - _glowShown) > 0.02f)
             {
@@ -1131,18 +1146,13 @@ namespace PawAI.Pet.View
         private void ApplyEyes(float dt, bool sleep)
         {
             if (_eyes.Count == 0) return;
-            if (_blinkT < 0f && (_blinkTimer -= dt) <= 0f)
-            {
-                _blinkT = 0f;
-                _blinkTimer = 2f + (float)_rnd.NextDouble() * 3.5f;
-            }
-            float blink = 0f;
-            if (_blinkT >= 0f)
-            {
-                _blinkT += dt / 0.16f;
-                blink = Mathf.Sin(Mathf.Clamp01(_blinkT) * Mathf.PI);
-                if (_blinkT >= 1f) _blinkT = -1f;
-            }
+            if (_blinks == null) _blinks = new BlinkRhythm(new System.Random(_rnd.Next()));
+            _blinks.Content = Mathf.Clamp01(_look.Bounce + _petted * 0.8f);
+            _blinks.Sleepy = Mathf.Clamp01(Mathf.Max((1f - Mathf.Clamp01(_look.EyeOpen)) * 1.6f, _look.Sway));
+            _blinks.AtOwner = LooksAtOwner() || _petted > 0.35f;
+            _blinks.Paused = sleep || _sleepBlend > 0.5f;
+            _blinks.Update(dt);
+            float blink = _blinks.Shut;
             float open = sleep ? 0f : Mathf.Clamp01(_look.EyeOpen) * (1f - 0.75f * _petted) * (1f - blink);
             open = Mathf.Lerp(open, 0f, _sleepBlend);
             var s = new Vector3(1f, Mathf.Lerp(0.12f, 1f, open), 1f);

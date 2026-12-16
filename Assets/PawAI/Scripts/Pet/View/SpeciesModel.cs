@@ -40,6 +40,10 @@ namespace PawAI.Pet.View
             public readonly List<Material> Eyes = new List<Material>();
             public readonly List<Color> EyeBase = new List<Color>();
 
+            /// <summary>Mí mắt của model 3D Hunyuan (mắt vẽ trong texture): renderer + vật liệu PawAI/ModelLid, tắt khi mở mắt.</summary>
+            public readonly List<Renderer> Lids = new List<Renderer>();
+            public readonly List<Material> LidMats = new List<Material>();
+
             public Transform Bone(string name) => name != null && Bones.TryGetValue(name, out Transform t) ? t : null;
         }
 

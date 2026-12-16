@@ -57,7 +57,8 @@ namespace PawAI.Pet.View
             // rồi còn bị ngả thêm 30%/40% về màu hệ. Lấy màu lông lúc chưa có hệ (Teen) rồi mới ngả (Dat: DNA + 30%/40% màu hệ).
             string dnaFur = stage >= EvolutionStage.Adult ? BlueprintBuilder.For(dna, EvolutionStage.Teen, AdultForm.None).Color(ColorSlot.Main)
                                                          : bp?.Color(ColorSlot.Main);
-            Paint(go, dnaFur, formModel, stage, form, b);
+            Color fur = Paint(go, dnaFur, formModel, stage, form, b);
+            ModelLids.Attach(b, file, fur);   // mí mắt (chớp, lim dim, ngủ nhắm): gắn lúc xương còn dáng gốc, DNA co giãn đầu thì mí theo
             Shape(b, dna, body, parent, ModelCatalog.ExtraGirth(stage, fileStage));
             Head(b, parent);
             return b;
@@ -65,15 +66,15 @@ namespace PawAI.Pet.View
 
         // ------------------------------------------------------------------ màu
 
-        private static void Paint(GameObject go, string furHex, bool formModel, EvolutionStage stage, AdultForm form, SpeciesModel.Built b)
+        private static Color Paint(GameObject go, string furHex, bool formModel, EvolutionStage stage, AdultForm form, SpeciesModel.Built b)
         {
             if (_skin == null) _skin = Shader.Find("PawAI/ModelSkin");
-            if (_skin == null) return;
             Color fur = !string.IsNullOrEmpty(furHex) && PetColorUtil.TryHex(furHex, out Color c) ? c : Color.white;
             // lông DNA ngả một phần về màu hệ (Adult 30%, Ultimate 40%) để mèo xanh lên Lửa vẫn hài hoà mà vẫn nhận ra màu gốc
             float mix = ModelCatalog.ElementFurMix(stage, form);
             if (mix > 0f && PetColorUtil.TryHex(BlueprintBuilder.GlowOf(form, "#FFFFFF"), out Color elem))
                 fur = Color.Lerp(fur, elem, mix);
+            if (_skin == null) return fur;
             foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
             {
                 Material[] mats = r.sharedMaterials;
@@ -94,6 +95,7 @@ namespace PawAI.Pet.View
                 r.sharedMaterials = mats;
                 if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = false;
             }
+            return fur;
         }
 
         // ------------------------------------------------------------------ dáng: DNA (cố định) + cách nuôi

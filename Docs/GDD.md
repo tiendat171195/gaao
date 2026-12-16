@@ -947,6 +947,9 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Đi vệ sinh (`ToiletService`):** mức buồn tăng theo giờ thức (~5 giờ một lần, ngủ chậm hơn). Bé báo bằng cách hít đất + đi vòng. Lúc đầu bé đi trên cỏ; bạn chạm góc cát lúc bé đang báo thì bé ra góc cát. Sau 7 ngày có đi góc cát, bé tự ra góc cát. Mèo / hổ / cáo cào cát lấp. Góc cát bẩn dần, 5 lần không cào thì bé chê, đi ra cỏ. Bãi trên cỏ để lâu có ruồi, giảm sạch sẽ + vui, không xuống dưới 35, **không bao giờ ốm**. Chạm bãi để dọn, chạm góc cát để cào.
   - **Não bé:** trốn bụi, được tìm thấy, tưới rau, bắt sâu, đi cỏ, đi góc cát đều thành việc bé làm (`PetDeed`) → nhớ theo giờ / thời tiết, ghi nhật ký, góp vào hệ (bóng tối, nước, lửa, thép).
   - **DEV:** Trốn bụi, Tưới rau, Thả sâu, Buồn đi ngay, Đã quen góc cát, Chưa quen.
+- **G55 · Mèo chớp mắt (16/12/2026, `Pet/Motion/BlinkRhythm.cs`, `Pet/Motion/EyeLidData.cs`, `Pet/View/ModelLids.cs`, shader `PawAI/ModelLid`, `Tools/Blender/eye_lids.py`).** Dat: "làm cho mèo nháy, chớp mắt được ko".
+  - **Mí lông:** model Hunyuan vẽ mắt trong texture, nên mỗi mắt có 1 tấm mí mỏng màu lông nướng sẵn; khép theo độ mở mắt (mí trên hạ, mí dưới nhích lên, gặp nhau thành đường cong ◡ có viền mi tối). Mở mắt thì không vẽ gì.
+  - **Nhịp chớp:** chớp nhanh mỗi vài giây, thỉnh thoảng chớp đôi; buồn ngủ chớp dày và chậm; vui / được vuốt chớp thưa, chớp chậm thư thái; nhìn bạn (ngoái nhìn camera, được vuốt) một lúc thì chớp chậm "yêu" như mèo thật nói "tớ tin cậu" (tối đa 1 lần mỗi 9–14 giây); ngủ nhắm mắt; lim dim khi buồn ngủ / ốm / được vuốt.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 
