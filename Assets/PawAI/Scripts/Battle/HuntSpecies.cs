@@ -153,7 +153,7 @@ namespace PawAI.Battle
                 case BattleElement.Light:   // vuốt chớp: thêm 1 nhát cào nhanh, lóe thành vệt sáng tới quái từ xa hơn
                     d.Name = "Cào Chớp";
                     d.Hits = Math.Min(3, d.Hits + 1);
-                    d.PowerMul *= 1.25f;
+                    d.PowerMul *= 1.4f;
                     d.Dash = HuntDash.Streak;
                     d.DashRange = 3.8f;
                     d.DashSpeed = 14f;
