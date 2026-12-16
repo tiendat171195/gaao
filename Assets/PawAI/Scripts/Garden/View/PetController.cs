@@ -320,7 +320,7 @@ namespace PawAI.Garden.View
                 else if (_brain.Activity == PetActivity.Eating)
                 {
                     _avatar.PlayEat();
-                    Sfx.PlayVaried(SoundId.Munch, 0.55f);
+                    Sfx.PlayVaried(SoundId.BiteDry, 0.4f);
                 }
                 else if (_brain.Activity == PetActivity.Bathing && !held)   // vườn phẳng cũ / chưa tới bãi tắm: rũ nước tại chỗ
                 {
@@ -498,10 +498,10 @@ namespace PawAI.Garden.View
         {
             PetActivity a = _brain.Activity;
             _activityT += dt;
-            if (a == PetActivity.Eating && _activityT >= 0.8f && _mealPhase != MealPhase.Eating)
+            if (a == PetActivity.Eating && _activityT >= 0.4f && _mealPhase != MealPhase.Eating)
             {
                 _activityT = 0f;
-                Sfx.PlayVaried(SoundId.Munch, 0.45f);
+                Sfx.PlayVaried(SoundId.ChewDry, 0.32f);
                 _needFx?.Crumbs(IsIll);
             }
             if (a == PetActivity.Training && _activityT >= 0.45f)

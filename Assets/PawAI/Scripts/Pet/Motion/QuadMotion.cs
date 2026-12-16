@@ -227,7 +227,7 @@ namespace PawAI.Pet
                     p.Crouch += 0.22f * dip + 0.1f * chew;
                     p.HeadPitch += 42f * dip + 16f * chew;
                     p.NeckReach += 0.32f * dip + 0.1f * chew;
-                    p.Jaw += 18f * dip * Bell(Clamp01(t / 0.3f)) + MathF.Abs(MathF.Sin(t * Pi * 9f)) * 14f * chew;
+                    p.Jaw += 18f * dip * Bell(Clamp01(t / 0.3f)) + MathF.Abs(MathF.Sin(t * Pi * 7f)) * 14f * chew;   // hàm khép ở 4/7, 5/7, 6/7 = mốc tiếng nhai (MealCues)
                     p.EarBack += 0.15f * (dip + chew);
                     break;
                 }
@@ -255,7 +255,7 @@ namespace PawAI.Pet
                     p.Crouch += 0.18f * bite;
                     p.HeadPitch += 36f * bite + 4f * chew;
                     p.NeckReach += 0.28f * bite;
-                    p.Jaw += 14f * bite + MathF.Abs(MathF.Sin(t * Pi * 7f)) * 10f * chew;
+                    p.Jaw += 14f * bite + MathF.Abs(MathF.Sin(t * Pi * 6f)) * 10f * chew;
                     p.HeadRoll += 9f * chew;
                     break;
                 }

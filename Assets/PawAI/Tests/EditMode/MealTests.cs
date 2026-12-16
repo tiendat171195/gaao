@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using PawAI.Core;
+using PawAI.Core.Audio;
 using PawAI.Garden;
 using PawAI.Pet;
 
@@ -71,6 +72,54 @@ namespace PawAI.Tests
                     Assert.AreEqual(-1, p.StepAt(p.TotalSeconds + 0.01f));
                 }
             }
+        }
+
+        [Test]
+        public void Plan_MealsTakeTime_BitesAreReadable()
+        {
+            // Dat 16/12 tối: "tốc độ ăn nhanh quá" — bữa thường kéo dài cỡ nửa phút, mỗi miếng đủ lâu để thấy cúi, cắn, nhai.
+            var c = new MealConfig();
+            foreach (FoodKind k in FoodBook.Tray)
+            {
+                FoodDef d = FoodBook.Of(k);
+                MealPlan gob = MealRules.Plan(d, EatManner.Gobble, new Random(5), c);
+                MealPlan mid = MealRules.Plan(d, EatManner.Steady, new Random(5), c);
+                Assert.GreaterOrEqual(mid.TotalSeconds, 18f, k + ": ăn bình thường không dưới ~18 giây (táo nhẹ nhất)");
+                Assert.GreaterOrEqual(gob.TotalSeconds, 12f, k + ": ăn vội vẫn thấy được từng miếng");
+                int pauses = 0;
+                foreach (MealStep s in mid.Steps)
+                {
+                    if (s.Kind == MealStepKind.Bite) Assert.GreaterOrEqual(s.Seconds, 1.4f, k + ": một miếng đủ lâu để nhai");
+                    if (s.Kind == MealStepKind.Pause) pauses++;
+                }
+                Assert.GreaterOrEqual(pauses, 1, k + ": ăn bình thường cũng có lúc ngừng nhai");
+            }
+        }
+
+        [Test]
+        public void Cues_FollowTheBiteRhythm_AndSoundLikeTheFood()
+        {
+            // tiếng ăn ăn nhập với miếng ăn: rắc rắc hạt khô, nhai mềm cá, liếm sữa từng nhịp, rơi đúng lúc hàm khép
+            foreach (FoodKind k in FoodBook.Tray)
+            foreach (PetEmote e in new[] { PetEmote.Crunch, PetEmote.Nibble, PetEmote.Gnaw, PetEmote.Lap, PetEmote.Gobble })
+            {
+                MealCue[] cues = MealCues.For(k, e);
+                Assert.GreaterOrEqual(cues.Length, 3, k + " " + e + ": mỗi lượt nhai có vài tiếng");
+                float last = 0f;
+                foreach (MealCue q in cues)
+                {
+                    Assert.Greater(q.At, last, k + " " + e + ": tiếng xếp theo thời gian");
+                    Assert.Less(q.At, 1f);
+                    Assert.Greater(q.Gain, 0f);
+                    last = q.At;
+                }
+            }
+            bool Has(MealCue[] cues, SoundId id) { foreach (MealCue q in cues) if (q.Sound == id) return true; return false; }
+            Assert.IsTrue(Has(MealCues.For(FoodKind.Kibble, PetEmote.Crunch), SoundId.ChewDry), "hạt khô: nhai giòn");
+            Assert.IsTrue(Has(MealCues.For(FoodKind.Fish, PetEmote.Gnaw), SoundId.TearSoft), "cá: xé miếng mềm");
+            Assert.IsFalse(Has(MealCues.For(FoodKind.Fish, PetEmote.Gnaw), SoundId.ChewDry), "cá không kêu rắc rắc");
+            Assert.IsTrue(Has(MealCues.For(FoodKind.Milk, PetEmote.Lap), SoundId.LapOne), "sữa: liếm từng nhịp");
+            Assert.AreEqual(0, MealCues.For(FoodKind.Kibble, PetEmote.WashFace).Length, "rửa mặt không có tiếng nhai");
         }
 
         [Test]

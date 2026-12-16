@@ -36,6 +36,9 @@ namespace PawAI.Core.Audio
 
         // ---- bữa ăn từ từ (Dat 16/12): nhai hạt rộp rộp, liếm sữa / nước chụt chụt ----
         Crunch, Lap,
+
+        // ---- nhai theo nhịp hàm (Dat 16/12 tối: "âm thanh đang ăn nghe không ăn nhập"): mỗi tiếng = 1 lần hàm khép, phát đúng lúc hàm khép ----
+        ChewDry, BiteDry, ChewSoft, BiteCrisp, TearSoft, LapOne, Swallow,
     }
 
     /// <summary>Tiếng lặp: gió + lá (nền vườn), nước hồ, tắm, thở khi ngủ, gừ gừ khi được vuốt ve, dế kêu ban đêm (Phase 10.1), suối róc rách + thác đổ (16/12).</summary>
@@ -129,6 +132,13 @@ namespace PawAI.Core.Audio
                 case SoundId.Sprout: return Sprout();
                 case SoundId.Crunch: return Crunch();
                 case SoundId.Lap: return Lap();
+                case SoundId.ChewDry: return ChewDry();
+                case SoundId.BiteDry: return BiteDry();
+                case SoundId.ChewSoft: return ChewSoft();
+                case SoundId.BiteCrisp: return BiteCrisp();
+                case SoundId.TearSoft: return TearSoft();
+                case SoundId.LapOne: return LapOne();
+                case SoundId.Swallow: return Swallow();
                 default: return Gong();
             }
         }
@@ -885,6 +895,112 @@ namespace PawAI.Core.Audio
                 }
             }
             return Normalize(b, 0.6f);
+        }
+
+        // ---- nhai theo nhịp hàm (16/12 tối): toàn nhiễu lọc, không nốt nhạc (tiếng "nom" trầm cũ nghe như đồ chơi) ----
+
+        /// <summary>Nhiễu dải (bandpass thô: lọc thấp `hi` trừ lọc thấp `lo`), bao vỗ nhanh `attack` rồi tắt mũ `decay`.</summary>
+        private static void Burst(float[] b, Noise n, float start, float seconds, float lo, float hi, float attack, float decay, float gain)
+        {
+            var low = new OnePole(lo);
+            var high = new OnePole(hi);
+            int s = N(start);
+            for (int i = 0; i < N(seconds); i++)
+            {
+                float t = T(i);
+                float x = high.Run(n.Next());
+                Put(b, s + i, (x - low.Run(x)) * Attack(t, attack) * Exp(t, decay) * gain, false);
+            }
+        }
+
+        /// <summary>1 lần hàm khép trên hạt khô (0,14 giây): vài vết nứt giòn rất ngắn + tiếng khoang miệng trầm, nhỏ.</summary>
+        private static float[] ChewDry()
+        {
+            float[] b = Buf(0.14f);
+            var n = new Noise(401u);
+            Burst(b, n, 0f, 0.1f, 160f, 700f, 0.004f, 38f, 0.35f);   // khoang miệng
+            for (int k = 0; k < 4; k++)
+                Burst(b, n, 0.004f + k * 0.011f + n.Unit() * 0.006f, 0.03f, 2200f, 8000f, 0.0004f, 170f, 0.75f - k * 0.13f);   // hạt vỡ
+            return Normalize(b, 0.6f);
+        }
+
+        /// <summary>Ngoạm hạt (0,2 giây): như ChewDry nhưng chuỗi vỡ dài hơn, có tiếng hạt lạo xạo trong tô.</summary>
+        private static float[] BiteDry()
+        {
+            float[] b = Buf(0.2f);
+            var n = new Noise(403u);
+            Burst(b, n, 0f, 0.14f, 140f, 650f, 0.006f, 26f, 0.35f);
+            for (int k = 0; k < 7; k++)
+                Burst(b, n, 0.003f + k * 0.016f + n.Unit() * 0.008f, 0.035f, 1800f, 7500f, 0.0004f, 140f, 0.8f - k * 0.08f);
+            return Normalize(b, 0.65f);
+        }
+
+        /// <summary>Nhai mềm ướt (cá, cháo, món nấu, quả chín) (0,16 giây): tiếng "nhóp" dày, không giòn, 2 tiếng tách nước nhỏ.</summary>
+        private static float[] ChewSoft()
+        {
+            float[] b = Buf(0.16f);
+            var n = new Noise(407u);
+            Burst(b, n, 0f, 0.14f, 280f, 1600f, 0.012f, 26f, 0.55f);
+            Burst(b, n, 0.03f, 0.03f, 1400f, 4500f, 0.001f, 220f, 0.16f);
+            Burst(b, n, 0.075f, 0.03f, 1300f, 4200f, 0.001f, 240f, 0.12f);
+            return Normalize(b, 0.45f);
+        }
+
+        /// <summary>Cắn miếng táo (0,26 giây): "rắc" giòn mọng (chuỗi nứt dày) + đuôi xì nước nhẹ.</summary>
+        private static float[] BiteCrisp()
+        {
+            float[] b = Buf(0.26f);
+            var n = new Noise(409u);
+            for (int k = 0; k < 6; k++)
+                Burst(b, n, 0.002f + k * 0.007f + n.Unit() * 0.004f, 0.03f, 1500f, 7000f, 0.0004f, 110f, 0.7f - k * 0.07f);
+            Burst(b, n, 0.02f, 0.22f, 900f, 4200f, 0.01f, 16f, 0.2f);   // nước táo
+            Burst(b, n, 0f, 0.1f, 150f, 600f, 0.004f, 32f, 0.25f);
+            return Normalize(b, 0.62f);
+        }
+
+        /// <summary>Giật đầu xé miếng cá (0,22 giây): tiếng "rẹt" mềm, nhám (nhiễu dải giữa, lúc to lúc nhỏ).</summary>
+        private static float[] TearSoft()
+        {
+            float[] b = Buf(0.22f);
+            var n = new Noise(411u);
+            var low = new OnePole(450f);
+            var high = new OnePole(2600f);
+            var grain = new OnePole(60f);
+            for (int i = 0; i < b.Length; i++)
+            {
+                float t = T(i), u = t / 0.22f;
+                float x = high.Run(n.Next());
+                float rough = 0.55f + 0.45f * Math.Abs(grain.Run(n.Next()) * 6f);
+                b[i] = (x - low.Run(x)) * (float)Math.Sin(Math.PI * Math.Min(1f, u * 1.15f)) * Math.Min(1.4f, rough);
+            }
+            return Normalize(b, 0.4f);
+        }
+
+        /// <summary>1 lần lưỡi liếm sữa / nước (0,09 giây): "tlẹp" ướt rất ngắn, nhỏ; tiếng giọt nước chỉ thoáng qua.</summary>
+        private static float[] LapOne()
+        {
+            float[] b = Buf(0.09f);
+            var n = new Noise(413u);
+            Burst(b, n, 0f, 0.06f, 600f, 2600f, 0.002f, 85f, 0.6f);
+            Chirp(b, 0.008f, 0.03f, 1250f, 1.4f, 0.1f, 110f, false);
+            return Normalize(b, 0.42f);
+        }
+
+        /// <summary>Nuốt (0,26 giây): tiếng "ực" trầm mềm bằng nhiễu (không còn nốt trượt kiểu đồ chơi).</summary>
+        private static float[] Swallow()
+        {
+            float[] b = Buf(0.26f);
+            var n = new Noise(417u);
+            var low = new OnePole(110f);
+            var high = new OnePole(520f);
+            for (int i = 0; i < N(0.16f); i++)
+            {
+                float t = T(i);
+                float x = high.Run(n.Next());
+                b[i] = (x - low.Run(x)) * (float)Math.Sin(Math.PI * t / 0.16f);
+            }
+            Burst(b, n, 0.12f, 0.06f, 380f, 1300f, 0.003f, 70f, 0.35f);
+            return Normalize(b, 0.42f);
         }
 
         /// <summary>Hạt nảy mầm / cây lớn thêm (0,5 giây): tiếng "bụp" nhỏ trong trẻo cao dần.</summary>

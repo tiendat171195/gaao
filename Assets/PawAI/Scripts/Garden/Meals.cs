@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using PawAI.Core.Audio;
 using PawAI.Pet;
 
 namespace PawAI.Garden
@@ -45,21 +46,21 @@ namespace PawAI.Garden
     {
         private static readonly FoodDef[] Defs =
         {
-            new FoodDef { Kind = FoodKind.Kibble, Name = "Hạt", Effect = "no lâu, ăn xong hay khát", Vessel = Vessel.Bowl, Bites = 8, BiteSeconds = 1.35f,
+            new FoodDef { Kind = FoodKind.Kibble, Name = "Hạt", Effect = "no lâu, ăn xong hay khát", Vessel = Vessel.Bowl, Bites = 12, BiteSeconds = 2.4f,
                           Emote = PetEmote.Crunch, Satiety = 35f, Mood = 4f, Thirst = 0.3f, OnTray = true },
-            new FoodDef { Kind = FoodKind.Fish, Name = "Cá", Effect = "bé mê, vui nhiều, hơi khát", Vessel = Vessel.Plate, Bites = 6, BiteSeconds = 1.9f,
+            new FoodDef { Kind = FoodKind.Fish, Name = "Cá", Effect = "bé mê, vui nhiều, hơi khát", Vessel = Vessel.Plate, Bites = 9, BiteSeconds = 2.8f,
                           Emote = PetEmote.Gnaw, Satiety = 30f, Mood = 9f, Thirst = 0.22f, OnTray = true },
-            new FoodDef { Kind = FoodKind.Apple, Name = "Táo", Effect = "nhẹ bụng, thêm sức, đỡ khát", Vessel = Vessel.Plate, Bites = 4, BiteSeconds = 1.6f,
+            new FoodDef { Kind = FoodKind.Apple, Name = "Táo", Effect = "nhẹ bụng, thêm sức, đỡ khát", Vessel = Vessel.Plate, Bites = 8, BiteSeconds = 2.2f,
                           Emote = PetEmote.Nibble, Satiety = 20f, Mood = 5f, Energy = 4f, Thirst = -0.12f, OnTray = true },
-            new FoodDef { Kind = FoodKind.Milk, Name = "Sữa", Effect = "hết khát, vui, lưng lửng bụng", Vessel = Vessel.Saucer, Bites = 10, BiteSeconds = 0.85f,
+            new FoodDef { Kind = FoodKind.Milk, Name = "Sữa", Effect = "hết khát, vui, lưng lửng bụng", Vessel = Vessel.Saucer, Bites = 10, BiteSeconds = 2.8f,
                           Emote = PetEmote.Lap, Satiety = 14f, Mood = 7f, Thirst = -0.65f, OnTray = true },
-            new FoodDef { Kind = FoodKind.Porridge, Name = "Cháo", Effect = "ấm bụng, bé ốm ăn được", Vessel = Vessel.Bowl, Bites = 6, BiteSeconds = 1.4f,
+            new FoodDef { Kind = FoodKind.Porridge, Name = "Cháo", Effect = "ấm bụng, bé ốm ăn được", Vessel = Vessel.Bowl, Bites = 9, BiteSeconds = 2.8f,
                           Emote = PetEmote.Lap, Thirst = -0.15f },
-            new FoodDef { Kind = FoodKind.Fruit, Name = "Quả vườn", Effect = "", Vessel = Vessel.Plate, Bites = 4, BiteSeconds = 1.5f,
+            new FoodDef { Kind = FoodKind.Fruit, Name = "Quả vườn", Effect = "", Vessel = Vessel.Plate, Bites = 8, BiteSeconds = 2.2f,
                           Emote = PetEmote.Nibble, Thirst = -0.1f },
-            new FoodDef { Kind = FoodKind.Dish, Name = "Món nấu", Effect = "", Vessel = Vessel.Bowl, Bites = 6, BiteSeconds = 1.5f,
+            new FoodDef { Kind = FoodKind.Dish, Name = "Món nấu", Effect = "", Vessel = Vessel.Bowl, Bites = 10, BiteSeconds = 2.2f,
                           Emote = PetEmote.Nibble, Thirst = 0.05f },
-            new FoodDef { Kind = FoodKind.Snack, Name = "Bánh", Effect = "", Vessel = Vessel.Plate, Bites = 3, BiteSeconds = 1.4f,
+            new FoodDef { Kind = FoodKind.Snack, Name = "Bánh", Effect = "", Vessel = Vessel.Plate, Bites = 6, BiteSeconds = 2.4f,
                           Emote = PetEmote.Crunch, Thirst = 0.15f },
         };
 
@@ -151,7 +152,10 @@ namespace PawAI.Garden
         public float GobbleAbove = 0.62f, DaintyBelow = 0.4f;
 
         /// <summary>Nhân thời gian mỗi miếng theo cách ăn.</summary>
-        public float GobbleSpeed = 0.58f, DaintySpeed = 1.45f;
+        public float GobbleSpeed = 0.7f, DaintySpeed = 1.35f;
+
+        /// <summary>Ăn bình thường: cứ bấy nhiêu miếng thì ngừng liếm mép 1 lần (16/12 tối: bữa dài hơn, cần chỗ nghỉ cho dễ nhìn).</summary>
+        public int SteadyPauseEvery = 4;
 
         /// <summary>Đói (no dưới mức này) thì ăn vội hơn.</summary>
         public float StarvingBelow = 20f, HungryBelow = 35f;
@@ -170,6 +174,59 @@ namespace PawAI.Garden
 
         /// <summary>Ăn vội: lấm lem mặt mũi (trừ sạch sẽ 1 chút).</summary>
         public float MessyHygiene = 2f;
+    }
+
+    /// <summary>1 tiếng nhai trong 1 lượt cử chỉ ăn: phát ở phần `At` (0..1) của cử chỉ = đúng lúc hàm khép / lưỡi chạm nước.</summary>
+    public struct MealCue
+    {
+        public float At;
+        public SoundId Sound;
+
+        /// <summary>Nhân độ to (tiếng ngoạm / xé to hơn tiếng nhai).</summary>
+        public float Gain;
+
+        public MealCue(float at, SoundId sound, float gain = 1f)
+        {
+            At = at;
+            Sound = sound;
+            Gain = gain;
+        }
+    }
+
+    /// <summary>
+    /// Tiếng ăn theo nhịp hàm (Dat 16/12 tối: "âm thanh đang ăn nghe không ăn nhập"): trước đây mỗi miếng phát 1 đoạn tiếng dài, lệch nhịp với
+    /// miệng bé và kiểu món (táo cũng "nhóp nhép" như hạt). Nay mỗi lượt cử chỉ có lịch tiếng khớp đúng chỗ hàm khép trong QuadMotion:
+    /// hạt / bánh giòn khô, táo / quả giòn mọng, cá xé + nhai mềm, cháo / món nấu nhai mềm, sữa / nước liếm từng tiếng nhỏ.
+    /// </summary>
+    public static class MealCues
+    {
+        /// <summary>Món này nhai giòn khô (hạt, bánh)?</summary>
+        public static bool Dry(FoodKind f) => f == FoodKind.Kibble || f == FoodKind.Snack;
+
+        /// <summary>Món này cắn giòn mọng (táo, quả vườn)?</summary>
+        public static bool Crisp(FoodKind f) => f == FoodKind.Apple || f == FoodKind.Fruit;
+
+        /// <summary>Lịch tiếng của 1 lượt cử chỉ `e` khi ăn món `food` (mốc tăng dần, trong 0..1). Cử chỉ không phải ăn uống: rỗng.</summary>
+        public static MealCue[] For(FoodKind food, PetEmote e)
+        {
+            SoundId chew = Dry(food) ? SoundId.ChewDry : SoundId.ChewSoft;
+            SoundId bite = Dry(food) ? SoundId.BiteDry : Crisp(food) ? SoundId.BiteCrisp : SoundId.ChewSoft;
+            switch (e)
+            {
+                case PetEmote.Crunch:   // cúi ngoạm (đỉnh cúi ~0,2) rồi ngẩng nhai: hàm khép ở 4/7, 5/7, 6/7 (|sin(π·7t)| = 0)
+                    return new[] { new MealCue(0.2f, bite, 1.1f), new MealCue(4f / 7f, chew), new MealCue(5f / 7f, chew, 0.85f), new MealCue(6f / 7f, chew, 0.7f) };
+                case PetEmote.Nibble:   // cắn miếng nhỏ (đỉnh ~0,17) rồi nhai chóp chép: hàm khép ở 3/6, 4/6, 5/6
+                    return new[] { new MealCue(0.17f, bite, 1.1f), new MealCue(0.5f, chew), new MealCue(4f / 6f, chew, 0.85f), new MealCue(5f / 6f, chew, 0.7f) };
+                case PetEmote.Gnaw:   // cá: gặm bằng răng hàm (hàm khép mỗi 1/5), giật đầu xé ở ~0,62
+                    return new[] { new MealCue(0.2f, chew), new MealCue(0.4f, chew, 0.9f), new MealCue(0.62f, SoundId.TearSoft, 1.1f), new MealCue(0.8f, chew, 0.8f) };
+                case PetEmote.Lap:   // lưỡi liếm 6 lần / lượt (|sin(π·6t)| = 0)
+                    return new[] { new MealCue(1f / 6f, SoundId.LapOne), new MealCue(2f / 6f, SoundId.LapOne, 0.8f), new MealCue(3f / 6f, SoundId.LapOne, 0.95f),
+                                   new MealCue(4f / 6f, SoundId.LapOne, 0.8f), new MealCue(5f / 6f, SoundId.LapOne, 0.9f) };
+                case PetEmote.Gobble:   // ăn vội: ngoạm liên hồi, to và dồn dập hơn
+                    return new[] { new MealCue(0.12f, bite, 1.15f), new MealCue(0.3f, chew), new MealCue(0.48f, bite, 1f), new MealCue(0.66f, chew, 0.9f), new MealCue(0.84f, chew, 0.8f) };
+                default: return Array.Empty<MealCue>();
+            }
+        }
     }
 
     /// <summary>Luật bữa ăn (C# thuần, tất định theo số ngẫu nhiên truyền vào).</summary>
@@ -205,7 +262,7 @@ namespace PawAI.Garden
 
         /// <summary>
         /// Lên kế hoạch bữa: từng miếng (thời gian lệch ±15% cho tự nhiên), ăn vội thì cắn liền tù tì + văng vụn, mỗi miếng thứ 3 lắc đầu ngoạm mạnh;
-        /// bình thường ngừng 1 lần giữa bữa liếm mép; từ tốn cứ 2 miếng lại ngẩng lên nhai chậm nhìn quanh, xong bữa ngồi rửa mặt.
+        /// bình thường cứ vài miếng lại ngừng liếm mép; từ tốn cứ 2 miếng lại ngẩng lên nhai chậm nhìn quanh, xong bữa ngồi rửa mặt.
         /// </summary>
         public static MealPlan Plan(FoodDef food, EatManner style, Random rng, MealConfig cfg)
         {
@@ -227,10 +284,10 @@ namespace PawAI.Garden
                 t += sec;
                 bool last = i == bites - 1;
                 if (last) break;
-                bool pause = style == EatManner.Dainty ? i % 2 == 1 : style == EatManner.Steady && i == bites / 2 - 1;
+                bool pause = style == EatManner.Dainty ? i % 2 == 1 : style == EatManner.Steady && cfg.SteadyPauseEvery > 0 && i % cfg.SteadyPauseEvery == cfg.SteadyPauseEvery - 1;
                 if (pause)
                 {
-                    float ps = style == EatManner.Dainty ? 1.3f + 0.6f * (float)rng.NextDouble() : 1.0f;
+                    float ps = style == EatManner.Dainty ? 1.6f + 0.8f * (float)rng.NextDouble() : 1.2f;
                     plan.Steps.Add(new MealStep
                     {
                         Kind = MealStepKind.Pause, Start = t, Seconds = ps, Emote = PetEmote.LickLips,

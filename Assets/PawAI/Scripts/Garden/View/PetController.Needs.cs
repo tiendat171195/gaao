@@ -91,7 +91,7 @@ namespace PawAI.Garden.View
                 case PetEmote.ShakeOff: _needFx.ShakeDust(); break;
                 case PetEmote.NodOff: PetVoicePlayer.Play(VoiceMood.Sleepy, 0.22f, 0.05f); break;
                 case PetEmote.Flop: _needFx.Dust(4); Sfx.PlayVaried(SoundId.Sigh, 0.35f, 0.05f); break;
-                case PetEmote.LickLips: Sfx.PlayVaried(SoundId.Gulp, 0.25f, 0.08f); break;
+                case PetEmote.LickLips: Sfx.PlayVaried(SoundId.Swallow, 0.22f, 0.08f); break;
             }
         }
 

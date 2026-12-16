@@ -55,11 +55,11 @@ namespace PawAI.Pet
                 case PetEmote.PawBat: return 0.8f;
                 case PetEmote.SwipeRight:
                 case PetEmote.SwipeLeft: return SwipeMotion.Seconds;
-                case PetEmote.Crunch: return 1.2f;
-                case PetEmote.Gnaw: return 1.6f;
-                case PetEmote.Nibble: return 1.1f;
-                case PetEmote.Lap: return 0.8f;
-                case PetEmote.Gobble: return 0.8f;
+                case PetEmote.Crunch: return 2.2f;   // 16/12 tối: chậm lại cho dễ nhìn từng ngụm
+                case PetEmote.Gnaw: return 2.6f;
+                case PetEmote.Nibble: return 2.0f;
+                case PetEmote.Lap: return 1.4f;
+                case PetEmote.Gobble: return 1.1f;
                 case PetEmote.WashFace: return 2.6f;
                 default: return 0f;
             }

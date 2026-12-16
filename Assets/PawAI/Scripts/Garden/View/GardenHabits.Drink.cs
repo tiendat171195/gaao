@@ -13,13 +13,14 @@ namespace PawAI.Garden.View
     public sealed partial class GardenHabits
     {
         private MealService _meals;
+        private static readonly MealCue[] LapCues = MealCues.For(FoodKind.Milk, PetEmote.Lap);
         private int _laps;
 
         private void BeginDrink(HabitPlan plan, Vector3 pos)
         {
-            plan.Seconds = 24f;
+            plan.Seconds = 30f;
             float thirst = _meals != null ? _meals.Thirst : 1f;
-            _laps = 4 + Mathf.RoundToInt(Mathf.Clamp01(thirst) * 5f);
+            _laps = 3 + Mathf.RoundToInt(Mathf.Clamp01(thirst) * 4f);   // 16/12 tối: mỗi lượt liếm dài hơn (1,4 s), bớt lượt
             _spot = PawAI.Garden.Scenery.WaterPlay.Pick(WaterSpots?.Invoke(), new System.Numerics.Vector2(pos.x, pos.z), Random.value, Random.value);
             if (_spot == null)   // vườn không có hồ (vườn phẳng cũ): coi như uống ở chậu nước, không để bé đòi mãi
             {
@@ -60,6 +61,11 @@ namespace PawAI.Garden.View
                     break;
                 case 2:   // liếm từng ngụm
                     pc.HabitHold(water);
+                    foreach (MealCue c in LapCues)   // tiếng liếm khớp từng lần lưỡi chạm nước
+                    {
+                        float at = c.At * PetEmotes.Seconds(PetEmote.Lap);
+                        if (_phaseT >= at && _phaseT - dt < at) Sfx.PlayVaried(c.Sound, 0.26f * c.Gain, 0.1f);
+                    }
                     if (_phaseT >= PetEmotes.Seconds(PetEmote.Lap))
                     {
                         _count++;
@@ -68,7 +74,7 @@ namespace PawAI.Garden.View
                             Phase(4);
                             _meals?.Drank();
                             pc.Avatar?.PlayEmote(PetEmote.LickLips);
-                            Sfx.PlayVaried(SoundId.Gulp, 0.3f, 0.08f);
+                            Sfx.PlayVaried(SoundId.Swallow, 0.3f, 0.08f);
                             Voice(VoiceMood.Content);
                         }
                         else if (_count == _laps / 2)   // ngẩng lên nghỉ 1 nhịp: liếm mép, nước nhỏ giọt
@@ -103,7 +109,6 @@ namespace PawAI.Garden.View
         private void Lap(PetController pc, Vector3 water)
         {
             PlayLap(pc, PetEmote.Lap);
-            Sfx.PlayVaried(SoundId.Lap, 0.32f);
             WaterSplash?.Invoke(water + new Vector3(Random.Range(-0.06f, 0.06f), 0f, Random.Range(-0.06f, 0.06f)), 0.18f);   // gợn vòng nhỏ chỗ lưỡi chạm
         }
 
