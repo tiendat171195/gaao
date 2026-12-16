@@ -334,6 +334,27 @@ namespace PawAI.Battle
         private int _spawnIdx;
         private float _spawnTimer;
 
+        /// <summary>Chỉnh bộ chiêu theo hệ cho riêng chế độ săn (HuntConfig.GuardShieldMul...). Def là bản mới mỗi lần gọi HuntSkills nên sửa tại chỗ được.</summary>
+        private void TuneForHunt()
+        {
+            BattleElement e = Kit.Element;
+            if (SkillDef != null)
+            {
+                if (Kit.SpecialLevel >= 2) SkillDef.Power *= HuntConfig.At(_cfg.BigSkillPowerMul, e);
+                SkillDef.SlowSeconds *= HuntConfig.At(_cfg.SkillSlowMul, e);
+            }
+            if (UltimateDef != null)
+            {
+                UltimateDef.Heal *= HuntConfig.At(_cfg.UltimateHealMul, e);
+                UltimateDef.Radius *= HuntConfig.At(_cfg.UltimateRadiusMul, e);
+            }
+            if (DefenseDef != null)
+            {
+                DefenseDef.ShieldFrac *= HuntConfig.At(_cfg.GuardShieldMul, e);
+                DefenseDef.HealFrac *= HuntConfig.At(_cfg.GuardHealMul, e);
+            }
+        }
+
         public HuntSimulation(HuntPlan plan, HunterStats stats, ulong seed, HuntConfig cfg = null, BattleKit? kit = null)
         {
             _plan = plan ?? throw new ArgumentNullException(nameof(plan));
@@ -346,6 +367,7 @@ namespace PawAI.Battle
             UltimateDef = HuntSkills.Ultimate(Kit);
             foreach (HuntSkillDef d in new[] { SkillDef, UltimateDef })
                 if (d != null) d.Element = Kit.Element;   // khắc hệ (Phase 24)
+            TuneForHunt();
             Melee = HuntSpecies.Melee(Kit);
             PounceDef = HuntSpecies.Pounce(Kit);
             float hp = Math.Max(1f, stats.Hp * _cfg.HunterHpScale);

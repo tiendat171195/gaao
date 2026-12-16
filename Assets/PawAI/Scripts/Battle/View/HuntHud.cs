@@ -59,6 +59,11 @@ namespace PawAI.Battle.View
 
         public bool ResultShown => _result != null;
 
+        // bong bóng "Mẹo" hướng dẫn lần đầu (HuntTutorial): không chặn chạm, trận vẫn chạy
+        private RectTransform _tipRoot;
+        private Text _tip;
+        private float _tipPop;
+
         /// <summary>onSkill / onDefend / onUltimate / onPounce: bấm 4 nút chiêu.</summary>
         /// <summary>onAuto: bấm nút Tự đánh (null = không có nút).</summary>
         public static HuntHud Create(Transform parent, string petName, Action onQuit, Action onSkill, Action onDefend, Action onUltimate, Action onPounce,
@@ -166,6 +171,7 @@ namespace PawAI.Battle.View
             _hint = Ui.Fit(Ui.Label(_hintBox.rectTransform, "", 34, Color.white), 20);
             Ui.Stretch(_hint.rectTransform, 30f, 8f, 30f, 8f);
             _hintBox.gameObject.SetActive(false);
+            BuildTip();
 
             // ---- 4 nút xếp quanh góc phải dưới (dễ với ngón cái): Vồ to nhất sát góc, chiêu hệ / thủ hệ / Tuyệt chiêu bao quanh
             _buttons[0] = SkillBtn(new Vector2(-420f, 150f), 196f, UiIcon.Paw, UiStyle.Mint, onSkill);
@@ -281,6 +287,35 @@ namespace PawAI.Battle.View
             _howTo = BattleUi.HowTo(_canvas.transform, title, rows, () => _howTo = null);
         }
 
+        /// <summary>Bong bóng vàng "Mẹo" có đuôi chỉ xuống, phía trên dòng nhắc: chỉ là chữ, không bắt chạm (raycast tắt).</summary>
+        private void BuildTip()
+        {
+            _tipRoot = Ui.Node(_safe, "Tip");
+            Ui.Place(_tipRoot, new Vector2(0.5f, 0f), new Vector2(0f, 930f), new Vector2(900f, 132f));
+            Ui.ShadowFor(_tipRoot, 44f, 0.25f, 10f);
+            Image back = Ui.Rounded(_tipRoot, Prim.Hex("#FFF4C2"), 44f, "Back");
+            Ui.Stretch(back.rectTransform);
+            Image tail = Ui.Img(_tipRoot, null, Prim.Hex("#FFF4C2"), "Tail");   // đuôi bong bóng: ô vuông xoay 45°
+            Ui.Place(tail.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 2f), new Vector2(36f, 36f));
+            tail.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            tail.transform.SetAsFirstSibling();
+            Text tag = Ui.Label(_tipRoot, "Mẹo", 26, Prim.Hex("#B5651D"), TextAnchor.UpperLeft, true);
+            Ui.Stretch(tag.rectTransform, 34f, 94f, 34f, 6f);
+            _tip = Ui.Fit(Ui.Label(_tipRoot, "", 34, Prim.Hex("#4A3415")), 20);
+            Ui.Stretch(_tip.rectTransform, 34f, 14f, 34f, 34f);
+            _tipRoot.gameObject.SetActive(false);
+        }
+
+        /// <summary>Hiện / đổi câu trong bong bóng Mẹo (null hoặc rỗng = ẩn). Bật lên nhẹ khi đổi câu.</summary>
+        public void Tip(string text)
+        {
+            bool on = !string.IsNullOrEmpty(text);
+            _tipRoot.gameObject.SetActive(on);
+            if (!on) return;
+            _tip.text = text;
+            _tipPop = 1f;
+        }
+
         /// <summary>Chạm này rơi vào nút (để không tính là kéo cần điều khiển).</summary>
         public bool IsOverButton(Vector2 screen)
         {
@@ -374,6 +409,11 @@ namespace PawAI.Battle.View
         {
             float dt = Time.unscaledDeltaTime;
             if (_hintT > 0f && (_hintT -= dt) <= 0f) _hintBox.gameObject.SetActive(false);
+            if (_tipPop > 0f)
+            {
+                _tipPop = Mathf.Max(0f, _tipPop - dt * 4f);
+                _tipRoot.localScale = Vector3.one * (1f + 0.12f * _tipPop * _tipPop);
+            }
             if (_comboPop > 0f) _comboPop = Mathf.Max(0f, _comboPop - dt);
             _comboRoot.localScale = Vector3.one * (1f + _comboPop * 1.6f);
             if (_comboFade < 1f)

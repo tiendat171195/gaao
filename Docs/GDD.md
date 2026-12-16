@@ -437,7 +437,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     | Hệ | Chiêu hệ (Child → Adult) | Thủ hệ (Teen) | Tuyệt chiêu (Adult → Ultimate, cần đầy Nộ) |
     |---|---|---|---|
     | Lửa | Cầu lửa nổ vùng → Phun lửa hình quạt 5 nhịp | Vòng lửa 3 giây: đốt quái quanh mình, nhận đòn 60% | 4 → 8 thiên thạch rơi vào quái |
-    | Nước | Bóng nước nổ vùng, làm chậm → Vòi rồng: vệt dài, đẩy lùi | Màn nước 4 giây: khiên = 25% máu + hồi 8% | Sóng thần quanh mình: đẩy lùi, hồi máu |
+    | Nước | Bóng nước nổ vùng, làm chậm → Vòi rồng: vệt dài, đẩy lùi | Màn nước 4 giây: khiên = 25% máu + hồi 8% (khi săn: 18% + 3%, HuntConfig, 12/2026) | Sóng thần quanh mình: đẩy lùi, hồi máu (khi săn: bán kính ~4,2 m, hồi ~7%) |
     | Ánh Sáng | Tia sáng xuyên thẳng → Cột sáng vào 3 con, choáng | Lá chắn sáng 2,5 giây: chặn đạn, dội 60% đòn cận chiến | Phán quyết: cột sáng vào mọi quái, choáng |
     | Thép | 3 đinh thép tỏa, xuyên → Búa thép bổ xuống, choáng | Giáp thép 3,5 giây: nhận 1/5 đòn | Pháo đài thép: cọc thép quanh mình + giáp 5–6 giây |
     | Bóng Tối | Vuốt bóng: lướt chém xuyên đường (không bị trúng) → Phân thân chém 3 con | Ẩn mình 1,6 giây: quái mất dấu, chạy nhanh hơn, đòn kế chí mạng | Hố đen hút quái vào giữa rồi nổ, hút máu |

@@ -769,6 +769,13 @@
   - Các việc mới vào não bé (`PetDeed` → `InstinctService.OnDeed`).
   - Test: `GardenLifeTests`. Chưa thử trong Unity: dáng cây cong, tiếng lá, bé chui bụi, lá sen trên miệng bé, đường bé đi từ ao tới luống, va chạm chạm bụi / góc cát với chạm mặt đất. Thử nhanh: DEV ▸ tập tính: Trốn bụi, Tưới rau, Thả sâu, Buồn đi ngay, Đã quen góc cát.
 
+### Cân bằng săn quái hệ Nước + hướng dẫn lần đầu vào săn (nhánh claude/hunt-balance-water, Dec 16, 2026)
+- Đo `Tools/HuntBalance` (bé Mèo, 40 lần / màn, 3 mức tay nghề): Nước thắng Elite 3-4 còn 94–99% máu, trùm 3-6 còn 85–95%, trùm 2-6 còn 53–74%; hệ khác 50–80%. Nguyên nhân: Màn nước (khiên 25% + hồi 8%) và Sóng thần (hồi 15–20%, bán kính 5,5 m gần phủ bãi 6 m).
+- Chỉnh bằng hệ số theo hệ chỉ cho chế độ săn (`HuntConfig.GuardShieldMul` ... áp trong `HuntSimulation.TuneForHunt`; bộ chiêu gốc `HuntSkills` dùng chung với 1vs1 / Leo tháp nên không sửa, PvP không đổi): Màn nước khiên 18% + hồi 3%; Sóng thần bán kính ~4,2 m, hồi ~7% (cấp 2: 9%); Vòi nước sức ×0,93; chiêu hệ Nước làm chậm 2 giây (từ 3). Sau chỉnh: 2-6 còn 45–75%, 3-4 còn 86–96% (Đá Rêu sợ Nước, giữ khắc hệ), 3-6 còn 68–86%, ngang Thép / Bóng tối.
+- Hướng dẫn lần đầu vào săn (`Battle/HuntTutorial.cs` mới): thay thẻ cách chơi chặn màn bằng bong bóng vàng "Mẹo" (HuntHud.Tip), trận vẫn chạy: kéo để chạy → thả tay bé tự đánh → vùng đỏ thì chạy ra → nút Vồ sáng vàng → nút chiêu hệ (Baby bỏ bước này). Mỗi bước xong khi bạn làm đúng việc đó (hiện ít nhất 1,6 giây), không làm thì 9 giây tự qua. Xong hết mới đánh dấu đã xem; bỏ giữa trận thì lần sau hiện lại.
+- Test: thêm 4 `HuntTutorialTests` (có test Nước không vượt hệ mạnh nhất còn lại quá 0,05 máu ở 2-6 / 3-4 / 3-6; bản cũ 0,82 so với 0,74 thì trượt). Chưa chạy trong Unity (bong bóng Mẹo chưa xem tận mắt).
+
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).

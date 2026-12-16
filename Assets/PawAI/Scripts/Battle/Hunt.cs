@@ -270,6 +270,26 @@ namespace PawAI.Battle
         public float WeakMultiplier = 1.35f;
         public float ResistMultiplier = 0.7f;
 
+        /// <summary>
+        /// Chỉnh riêng theo hệ khi SĂN (chỉ số = BattleElement: None, Fire, Water, Light, Steel, Shadow). Bộ chiêu gốc ở HuntSkills dùng chung với 1vs1 / Leo tháp
+        /// (DuelConfig có hệ số riêng), nên cân bằng săn chỉnh ở đây để không đụng PvP.
+        /// 12/2026: Nước quá mạnh ở chương 2–3 (Màn nước khiên 25% + hồi 8%, Sóng thần hồi 15–20% phủ gần hết bãi) → khiên 18% + hồi 3%,
+        /// Sóng thần bán kính ~4,2 m + hồi ~6–9%, Vòi nước (chiêu cấp 2) sức ×0,93 + chậm 2 giây.
+        /// </summary>
+        public float[] GuardShieldMul = { 1f, 1f, 0.72f, 1f, 1f, 1f };
+        public float[] GuardHealMul = { 1f, 1f, 0.375f, 1f, 1f, 1f };
+        public float[] UltimateHealMul = { 1f, 1f, 0.45f, 1f, 1f, 1f };
+        public float[] UltimateRadiusMul = { 1f, 1f, 0.76f, 1f, 1f, 1f };
+        public float[] BigSkillPowerMul = { 1f, 1f, 0.93f, 1f, 1f, 1f };
+        public float[] SkillSlowMul = { 1f, 1f, 0.67f, 1f, 1f, 1f };
+
+        /// <summary>Hệ số theo hệ (mảng ngắn / null = 1).</summary>
+        public static float At(float[] table, BattleElement e)
+        {
+            int i = (int)e;
+            return table != null && i >= 0 && i < table.Length ? table[i] : 1f;
+        }
+
         /// <summary>Thế đứng của trùm / quái đầu đàn: đánh trúng thì đầy dần (đòn × PoisePerPower; khắc hệ, phản đòn, vồ đầy nhanh hơn),
         /// đầy PoiseMax thì bị phá thế: khựng StaggerSeconds giây, ăn ×StaggerBonus. Không bị đánh PoiseDecayAfter giây thì tụt PoiseDecay mỗi giây.</summary>
         public float PoiseMax = 100f;

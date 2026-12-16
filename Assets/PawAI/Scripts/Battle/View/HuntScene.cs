@@ -59,6 +59,8 @@ namespace PawAI.Battle.View
         private Quaternion _camRot;
         private float _camFov, _shake, _slow, _slowScale = 0.4f, _freeze, _endT = -1f, _introT = 5f, _weakHintT;
         private bool _pounceTaught;
+        private HuntTutorial _tut;
+        private SettingsService _settings;
         private HuntHud _hud;
         private HunterView _hunter;
         private GlowFx _glow;
@@ -108,18 +110,18 @@ namespace PawAI.Battle.View
             }
             _hud = HuntHud.Create(transform, _pets.Current.Name, OnQuit, () => Press(0), () => Press(1), () => Press(2), () => Press(3), OnAuto);
             _hud.SetElement(_session.Sim.Kit.Element);
-            if (s.TryGet(out SettingsService howSettings) && !howSettings.HasSeenHowTo("hunt"))   // lần đầu đi săn: thẻ cách chơi
-            {
-                howSettings.MarkHowToSeen("hunt");
-                _hud.ShowHowTo("Săn quái", BattleUi.HuntRows());
-            }
+            // lần đầu đi săn: vài bong bóng Mẹo ngắn, KHÔNG chặn màn (thay thẻ cách chơi cũ). Xong hết mới đánh dấu đã xem — bỏ giữa chừng thì lần sau hiện lại.
+            if (s.TryGet(out _settings) && !_settings.HasSeenHowTo("hunt"))
+                _tut = new HuntTutorial(_session.Sim.PounceDef.Name, _session.Sim.SkillDef?.Name);
             _input = new LegacyPointerInput();
             float dpi = Screen.dpi > 0 ? Mathf.Max(1f, Screen.dpi / 160f) : 1f;
             _stick = new HuntStick(dpi);
             _hud.Big(o.Code + " · " + o.Title, 2f);
-            _hud.Hint(_session.Plan.Goal == HuntGoal.Clear || _session.Plan.Goal == HuntGoal.Boss
-                ? "Kéo để chạy né vùng đỏ · thả tay là bé tự đánh"
-                : "Mục tiêu: " + _session.Plan.GoalText, 5f);
+            if (_tut != null) _introT = 0f;   // nhắc nút Vồ / chiêu đã nằm trong các bước Mẹo
+            if (_tut == null || (_session.Plan.Goal != HuntGoal.Clear && _session.Plan.Goal != HuntGoal.Boss))
+                _hud.Hint(_session.Plan.Goal == HuntGoal.Clear || _session.Plan.Goal == HuntGoal.Boss
+                    ? "Kéo để chạy né vùng đỏ · thả tay là bé tự đánh"
+                    : "Mục tiêu: " + _session.Plan.GoalText, 5f);
             UpdateHud();
             Sfx.Music(MusicId.Battle, 0.36f);
             Sfx.Play(SoundId.Fight, 0.5f);
@@ -227,6 +229,7 @@ namespace PawAI.Battle.View
                 }
             _hud.SetStick(_stick.Active, new Vector2(_stick.BaseX, _stick.BaseY), new Vector2(_stick.KnobX, _stick.KnobY));
             if (!_movedOnce && (_stick.X != 0f || _stick.Y != 0f)) _movedOnce = true;
+            if (_stick.X != 0f || _stick.Y != 0f) _tut?.OnMoved();
         }
 
         // ------------------------------------------------------------------ sự kiện -> tiếng + HUD (hình ở HuntFx)
@@ -236,6 +239,7 @@ namespace PawAI.Battle.View
             HuntSimulation sim = _session.Sim;
             MonsterView mv = e.Monster >= 0 && _monsters.TryGetValue(e.Monster, out MonsterView found) ? found : null;
             Vector3 at = mv != null ? mv.Center : ArenaPos + new Vector3(e.X, 0.6f, e.Y);
+            _tut?.OnEvent(e.Kind);
             switch (e.Kind)
             {
                 case HuntEventKind.WaveStart:
@@ -565,11 +569,26 @@ namespace PawAI.Battle.View
                     _hud.SetGoal(null);
                     break;
             }
+            UpdateTutorial();
             if (_introT > 0f && (_introT -= Time.deltaTime) <= 0f && !_session.Finished)
             {
                 if (!_pounceTaught) _hud.Hint("Nút " + sim.PounceDef.Name + ": đòn nặng của bé — sáng vàng là quái đang hở, vồ ngay!", 3.2f);
                 else if (sim.SkillDef != null) _hud.Hint("Nút " + sim.SkillDef.Name + ": chiêu hệ, có hồi chiêu — dùng khi quái đông", 3f);
             }
+        }
+
+        /// <summary>Bong bóng Mẹo lần đầu: đổi câu khi sang bước; hết trận thì cất. Xong hết bước = đánh dấu đã xem.</summary>
+        private void UpdateTutorial()
+        {
+            if (_tut == null) return;
+            if (_session.Finished) _tut.Skip();
+            else _tut.Tick(Time.deltaTime);
+            if (!_tut.Changed) return;
+            _tut.AckChanged();
+            _hud.Tip(_tut.Text);
+            if (!_tut.Done) return;
+            if (!_session.Finished) _settings?.MarkHowToSeen("hunt");
+            _tut = null;
         }
 
         private void Shake(float amount) => _shake = Mathf.Max(_shake, amount);
