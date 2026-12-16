@@ -1092,4 +1092,4 @@
   - `DuelScene` (Leo tháp + 1vs1 + đấu tập): màn VS chạy hết (`DuelHud.VsSeconds` 2,2 giây) rồi mới đếm; VS không tự hiện "ĐÁNH!" nữa. Trận qua máy chủ: chỉ báo sẵn sàng sau "ĐÁNH!", máy chủ chờ cả 2 bên (đối thủ chậm hơn thì hiện "Chờ đối thủ vào trận...").
   - `HuntScene` (ải săn quái): tên ải 1,6 giây rồi đếm; Mẹo lần đầu, nhắc nút, nút chiêu / Tự đánh chờ tới "ĐÁNH!".
   - `DuelHud.Count` / `HuntHud.Count`: số lớn giữa màn nảy to rồi co, tiếng chuông (số 1 cao hơn), "ĐÁNH!" kèm tiếng vào trận.
-  - Test: `FightCountdownTests`. 1218 logic + 10 máy chủ qua, compile check qua. Chưa thử trong Unity.
+  - Test: `FightCountdownTests`. 1221 logic + 10 máy chủ qua, compile check qua. Chưa thử trong Unity.
