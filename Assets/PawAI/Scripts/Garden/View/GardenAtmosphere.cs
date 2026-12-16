@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using PawAI.Core.Audio;
 using PawAI.Core.Unity;
 using PawAI.Garden.Scenery;
 using UnityEngine;
@@ -28,6 +29,9 @@ namespace PawAI.Garden.View
         private Func<PetController> _pet;
         private GardenButterflies _butterflies;
         private GardenLeaves _leaves;
+        private readonly WindGusts _gusts = new WindGusts();
+        private float _rustleIn;
+        private float _nearTrees;
         private GardenSwimFx _swim;
         private GardenWaterfallFx _falls;
         private GardenDragonflies _dragonflies;
@@ -149,19 +153,26 @@ namespace PawAI.Garden.View
             _fog = Mathf.Lerp(_fog, l.FogEnd, k);
             _cloudSpeed = Mathf.Lerp(_cloudSpeed, l.CloudSpeed, k);
 
+            // đợt gió lùa qua vườn (16/12): cây ngả hẳn, lá rơi ào, lá xào xạc to lên
+            bool paused0 = Paused;
+            _gusts.Step(paused0 ? 0f : dt, _wind, _gust, UnityEngine.Random.value);
+            float swell = _gusts.Swell;
+            float windNow = WindGusts.WindWith(_wind, swell), gustNow = WindGusts.GustWith(_gust, swell);
+            if (_gusts.Started && !paused0) _leaves.Burst(_low ? 3 : 6 + Mathf.RoundToInt(_gust * 6f));
+            UpdateRustle(dt, paused0, swell);
             // gió → cảnh vật (GardenScenery đẩy _PawAIWind mỗi khung hình)
-            _scenery.Wind = _wind;
+            _scenery.Wind = windNow;
             Vector3 wd = _scenery.WindDirection;
             _cloudOffset -= new Vector2(wd.x, wd.z) * (_cloudSpeed * dt);
             if (_cloudOffset.sqrMagnitude > 1e8f) _cloudOffset = Vector2.zero;
-            Shader.SetGlobalVector("_PawAIWeather", new Vector4(_rain, _wet, _cloud, _gust));
+            Shader.SetGlobalVector("_PawAIWeather", new Vector4(_rain, _wet, _cloud, gustNow));
             Shader.SetGlobalVector("_PawAICloudShadow", new Vector4(_cloudOffset.x, _cloudOffset.y, CloudScale, _shadow));
             if (_scenery.Clouds != null)   // mây trên trời trôi chậm theo gió (vòng mây bán kính ~230 m)
                 _scenery.Clouds.Rotate(0f, _cloudSpeed / 230f * Mathf.Rad2Deg * dt * (wd.x >= 0f ? 1f : -1f), 0f, Space.World);
             bool paused = Paused;
             if (!paused) RenderSettings.fogEndDistance = _fog;   // màn đấu / dạo chơi tự đặt sương riêng
             _butterflies.Step(dt, paused ? 0 : l.Butterflies);
-            _leaves.Step(dt, paused ? 0f : l.LeafFall * (_low ? 0.5f : 1f), _wind, _gust);
+            _leaves.Step(dt, paused ? 0f : l.LeafFall * (_low ? 0.5f : 1f) * (1f + 2.5f * swell), windNow, gustNow);
             _swim.Step(dt);
             _falls.Step(dt, paused, _dayNight != null ? _dayNight.Night : 0f);
             if (_lotus != null) _lotus.Step(_dayNight != null ? _dayNight.Hour : 12f, _rain);
@@ -170,8 +181,36 @@ namespace PawAI.Garden.View
             if (!paused) EmitMotes(dt);
         }
 
+        /// <summary>Lá rơi trong vườn (bụi cây bật lá khi bé chui vào).</summary>
+        public GardenLeaves Leaves => _leaves;
+
+        /// <summary>DEV: cho 1 đợt gió lùa qua vườn ngay.</summary>
+        public void GustNow() => _gusts.Trigger();
+
+        /// <summary>Tiếng lá xào xạc: to theo gió + đợt gió + chỗ bé đứng gần cây (cây trong 7 m).</summary>
+        private void UpdateRustle(float dt, bool paused, float swell)
+        {
+            if ((_rustleIn -= dt) <= 0f)
+            {
+                _rustleIn = 0.5f;
+                Vector3? feet = PetFeet();
+                Camera cam = Camera.main;
+                Vector3 ear = feet ?? (cam != null ? cam.transform.position + cam.transform.forward * 10f : Vector3.zero);
+                float best = 99f;
+                foreach (TreeSpot t in _scenery.Trees)
+                {
+                    float d = Mathf.Sqrt((t.Base.X - ear.x) * (t.Base.X - ear.x) + (t.Base.Z - ear.z) * (t.Base.Z - ear.z)) - t.CanopyRadius;
+                    if (d < best) best = d;
+                }
+                _nearTrees = Mathf.Clamp01(1f - best / 7f);
+            }
+            float v = paused ? 0f : WindGusts.RustleVolume(_wind, swell, _nearTrees) * 0.5f;
+            Sfx.Loop(LoopId.Leaves, v > 0.01f, v);
+        }
+
         private void OnDisable()
         {
+            Sfx.Loop(LoopId.Leaves, false);
             Shader.SetGlobalVector("_PawAIWeather", Vector4.zero);
             Shader.SetGlobalVector("_PawAICloudShadow", Vector4.zero);
         }

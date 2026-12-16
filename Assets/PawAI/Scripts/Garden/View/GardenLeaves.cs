@@ -101,6 +101,38 @@ namespace PawAI.Garden.View
             return new NVec3(dir.X, 0f, dir.Y);
         }
 
+        /// <summary>Đợt gió lùa: cây gần chỗ đang nhìn rụng ào `count` lá cùng lúc (16/12).</summary>
+        public void Burst(int count)
+        {
+            for (int i = 0; i < count; i++) Spawn();
+        }
+
+        /// <summary>Bé chui vào / lách qua bụi cây: vài chiếc lá bật ra khỏi bụi, rơi lả tả quanh đó (16/12).</summary>
+        public void BurstAt(Vector3 center, float radius, int count)
+        {
+            for (int k = 0; k < count; k++)
+            {
+                int slot = -1;
+                for (int i = 0; i < _leaves.Length; i++)
+                    if (_leaves[i].State == DriftLeaf.Mode.Dead) { slot = i; break; }
+                if (slot < 0) return;
+                Vector2 r = Random.insideUnitCircle.normalized * radius * Random.Range(0.6f, 1f);
+                _seed++;
+                _leaves[slot] = new DriftLeaf
+                {
+                    Pos = new NVec3(center.x + r.x, center.y + Random.Range(0.35f, 0.75f), center.z + r.y),
+                    Vel = new NVec3(r.x * 1.6f, Random.Range(0.6f, 1.3f), r.y * 1.6f),
+                    Tumble = Random.Range(0f, 360f),
+                    TumbleSpeed = Random.Range(160f, 380f) * (Random.value < 0.5f ? -1f : 1f),
+                    Yaw = Random.Range(0f, 360f),
+                    Life = Random.Range(10f, 16f),
+                    State = DriftLeaf.Mode.Falling,
+                    Seed = _seed,
+                };
+                _color[slot] = LeafColor(TreeKind.Oak);
+            }
+        }
+
         private void Spawn()
         {
             IReadOnlyList<TreeSpot> trees = _scenery.Trees;

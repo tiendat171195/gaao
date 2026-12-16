@@ -172,7 +172,101 @@ namespace PawAI.Garden
             }));
             _subs.Add(bus.Subscribe<PetCreated>(e => Reset()));
             _subs.Add(bus.Subscribe<OwnerTalked>(e => OnTalked(e.Said)));
+            _subs.Add(bus.Subscribe<PetDeed>(e => OnDeed(e.Kind)));
         }
+
+        // ------------------------------------------------------------------ vườn 16/12: việc bé tự làm thành nếp
+
+        /// <summary>Việc bé tự làm ghi vào nếp quen nào.</summary>
+        public static PetDrive DriveOf(DeedKind k)
+        {
+            switch (k)
+            {
+                case DeedKind.HideBush:
+                case DeedKind.FoundInBush: return PetDrive.HideBush;
+                case DeedKind.WaterCrops:
+                case DeedKind.CatchBug: return PetDrive.TendFarm;
+                case DeedKind.ToiletSand: return PetDrive.Toilet;
+                default: return PetDrive.None;   // đi bậy trên cỏ: không thành nếp tốt
+            }
+        }
+
+        /// <summary>Tập tính vườn ứng với nếp nào (HabitService hỏi: quen làm giờ này chưa).</summary>
+        public static PetDrive DriveOf(HabitKind k)
+        {
+            switch (k)
+            {
+                case HabitKind.HideBush: return PetDrive.HideBush;
+                case HabitKind.WaterCrops:
+                case HabitKind.CatchBug: return PetDrive.TendFarm;
+                default: return PetDrive.None;
+            }
+        }
+
+        /// <summary>Bé đã quen làm tập tính này vào lúc này chưa (0..1, nếp mạnh nhất trong các mốc đang đúng).</summary>
+        public float HabitPull(HabitKind k)
+        {
+            PetDrive d = DriveOf(k);
+            RecallData r = Recall;
+            PetData p = _pets.Current;
+            if (d == PetDrive.None || r == null || p == null) return 0f;
+            DateTime now = _time.UtcNow;
+            float best = 0f;
+            foreach (HabitCue cue in RecallRules.CuesNow(Context(p, now), r, now)) best = Math.Max(best, RecallRules.HabitStrength(r, cue, d));
+            return best;
+        }
+
+        /// <summary>
+        /// Bé vừa tự làm 1 việc trong vườn: nhớ thành nếp (giờ này hay làm việc này), cảm giác (vui / ngượng), nhật ký, sống theo hệ
+        /// (trốn bụi = Bóng tối, tưới rau = Nước, bắt sâu = Lửa, tự ra góc cát = Thép nề nếp).
+        /// </summary>
+        private void OnDeed(DeedKind k)
+        {
+            RecallData r = Recall;
+            PetData p = _pets.Current;
+            if (r == null || p == null) return;
+            DateTime now = _time.UtcNow;
+            PetDrive d = DriveOf(k);
+            if (d != PetDrive.None)
+                foreach (HabitCue cue in RecallRules.CuesNow(Context(p, now), r, now))
+                {
+                    if (cue == HabitCue.PlayerHere && k != DeedKind.FoundInBush) continue;
+                    Practice(r, cue, d, now, k == DeedKind.FoundInBush ? 1f : 0.7f);
+                }
+            switch (k)
+            {
+                case DeedKind.HideBush:
+                    Feel(Stimulus.SelfPlayed, 0.3f, "spot:bush");
+                    Live(AdultForm.Shadow, _cfg.LivedPerDrive * 0.5f);
+                    Jot("Mình chui vào bụi cây trốn, chẳng ai thấy mình hết");
+                    break;
+                case DeedKind.FoundInBush:
+                    Feel(Stimulus.Played, 0.55f, "player");
+                    RecallRules.Learn(r, "spot:bush", 0.4f, Today);
+                    Live(AdultForm.Shadow, _cfg.LivedPerDrive * 0.5f);
+                    Attention(now);
+                    Jot("Mình trốn trong bụi mà bạn tìm ra liền, trốn tìm vui ghê");
+                    break;
+                case DeedKind.WaterCrops:
+                    Feel(Stimulus.SelfPlayed, 0.35f, "spot:" + (int)PetSpot.Farm);
+                    Live(AdultForm.Water, _cfg.LivedPerDrive * 0.6f);
+                    Jot("Mình ngậm lá sen ra ao múc nước tưới rau giúp bạn");
+                    break;
+                case DeedKind.CatchBug:
+                    Feel(Stimulus.SelfPlayed, 0.35f, "spot:" + (int)PetSpot.Farm);
+                    Live(AdultForm.Fire, _cfg.LivedPerDrive * 0.5f);
+                    Jot("Mình bắt được con sâu đang gặm lá rau");
+                    break;
+                case DeedKind.ToiletSand:
+                    Live(AdultForm.Steel, _cfg.LivedPerDrive * 0.4f);
+                    if (Chance(0.4)) Jot("Mình tự ra góc cát đi vệ sinh rồi cào cát lấp lại");
+                    break;
+                case DeedKind.ToiletGrass:
+                    RecallRules.Perceive(r, Stimulus.SelfPlayed, -0.1f, now);
+                    break;
+            }
+        }
+
 
         public InstinctConfig Config => _cfg;
 
@@ -1410,6 +1504,9 @@ namespace PawAI.Garden
                 case PetDrive.Shade: return "Mình hay nằm bóng cây lúc " + when;
                 case PetDrive.SunPlay: return "Mình hay chạy nhảy ngoài nắng lúc " + when;
                 case PetDrive.FavSpot: return "Mình hay ra chỗ yêu thích lúc " + when;
+                case PetDrive.HideBush: return "Mình hay chui bụi cây trốn tìm lúc " + when;
+                case PetDrive.TendFarm: return "Mình hay ra chăm vườn rau lúc " + when;
+                case PetDrive.Toilet: return "Mình quen ra góc cát đi vệ sinh lúc " + when;
                 default: return null;
             }
         }

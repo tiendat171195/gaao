@@ -66,7 +66,10 @@ Shader "PawAI/Model"
         {
             if (_Sway <= 0.001) return float3(0.0, 0.0, 0.0);
             float2 w = ModelWind(positionOS, baked);
-            return PawAIWindEx(positionWS, w.x, _Sway, w.y, _Flutter) + PawAIPetPush(positionWS, w.x * _PetPush);
+            // cả cây ngả theo độ cao so với gốc vật (16/12); bụi rung khi bé chui vào (_PetPush > 0: bụi, hoa, cỏ cao)
+            float height = positionWS.y - unity_ObjectToWorld._m13;
+            return PawAIWindEx(positionWS, w.x, _Sway, w.y, _Flutter) + PawAIBend(positionWS, height, _Sway, 0.0) +
+                   PawAIPetPush(positionWS, w.x * _PetPush) + PawAIBushShake(positionWS, saturate(w.x * 2.0) * step(0.001, _PetPush));
         }
 
         void ModelClip(float2 uv)

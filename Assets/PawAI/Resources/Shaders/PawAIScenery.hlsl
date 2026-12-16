@@ -9,6 +9,7 @@
 //   _PawAIWeather    x = mưa 0..1, y = bề mặt ướt 0..1 (sẫm màu + bóng), z = mây che 0..1, w = gió giật 0..1 (GardenAtmosphere)
 //   _PawAICloudShadow xy = độ trôi bóng mây (m), z = 1 / cỡ đám mây (m), w = độ đậm bóng 0..1 (0 = tắt)
 //   _PawAICloudTex   ảnh bóng mây lặp liền (R = mật độ mây)
+//   _PawAIBush0/1    xyz = tâm bụi đang rung (bé chui vào / đi xuyên qua), w = độ rung 0..1 (16/12)
 // Mọi biến mới mặc định 0 → không đổi gì (cảnh cũ vẫn y như trước khi chưa có GardenAtmosphere).
 #ifndef PAWAI_SCENERY_INCLUDED
 #define PAWAI_SCENERY_INCLUDED
@@ -24,6 +25,8 @@ float4 _PawAIRipple;
 float4 _PawAISkyColor;
 float4 _PawAIWeather;
 float4 _PawAICloudShadow;
+float4 _PawAIBush0;
+float4 _PawAIBush1;
 TEXTURE2D(_PawAICloudTex);
 SAMPLER(sampler_PawAICloudTex);
 
@@ -93,6 +96,44 @@ float3 PawAIPetPush(float3 positionWS, float weight)
     k *= k;
     float3 dirH = dist > 1e-3 ? d / dist : float3(0.0, 0.0, 0.0);
     return (dirH * 0.16 + float3(0.0, -0.06, 0.0)) * k * weight;
+}
+
+// Cả cây ngả theo gió (16/12, Dat: "cây đung đưa theo gió"): đỉnh cây cao ngả xa hơn hẳn gốc (như cành dầm uốn cong),
+// đung đưa chậm qua lại + ngả hẳn theo hướng gió khi đợt gió lùa qua (_PawAIWeather.w). `height` = cao hơn gốc vật bao nhiêu mét,
+// `stiff` = độ mềm (thông 0,35, cây thường 0,5, hoa 1). Đỉnh cây 4 m: ~10 cm lúc gió nhẹ, ~30–40 cm khi gió lùa.
+float3 PawAIBend(float3 positionWS, float height, float stiff, float phase)
+{
+    float h = clamp(height, 0.0, 8.0);
+    if (h <= 0.001 || stiff <= 0.001) return float3(0.0, 0.0, 0.0);
+    float t = _Time.y;
+    float3 dir = _PawAIWind.xyz;
+    float along = dot(positionWS.xz, dir.xz);
+    float wave = saturate(sin(along * 0.45 - t * 2.1) * 0.5 + 0.5);
+    wave *= wave;
+    float gusty = saturate(_PawAIWeather.w) * wave;
+    float ph = phase * 6.2832 + dot(floor(positionWS.xz * 0.5), float2(1.7, 2.3));
+    float rock = 0.45 + 0.55 * sin(t * 0.85 + ph) * (0.8 + 0.2 * sin(t * 0.37 + ph * 1.3));
+    float amt = 0.04 * h * h * stiff * (max(_PawAIWind.w, 0.05) * rock + gusty * 1.2);
+    amt = min(amt, 0.12 * h);
+    // giữ thân không dài ra: ngả bao nhiêu thì hạ đầu xuống chút
+    return dir * amt - float3(0.0, amt * amt / (2.0 * max(h, 0.5)), 0.0);
+}
+
+// Bụi cây rung khi bé chui vào / lách qua (2 chỗ cùng lúc): lá xô lắc nhanh rồi lặng dần (C# giảm w).
+float3 PawAIBushShake(float3 positionWS, float weight)
+{
+    float3 off = float3(0.0, 0.0, 0.0);
+    float t = _Time.y;
+    [unroll] for (int i = 0; i < 2; i++)
+    {
+        float4 b = i == 0 ? _PawAIBush0 : _PawAIBush1;
+        if (b.w <= 0.001) continue;
+        float2 d = positionWS.xz - b.xz;
+        float k = saturate(1.0 - length(d) / 1.15) * b.w * weight;
+        float ph = dot(positionWS.xz, float2(3.1, 2.7));
+        off += float3(sin(t * 23.0 + ph), sin(t * 17.0 + ph * 1.3) * 0.4, cos(t * 21.0 + ph * 0.7)) * 0.045 * k;
+    }
+    return off;
 }
 
 // Chiếu sáng mềm cho cảnh vật: nắng (bọc mềm `wrap`, có bóng), trời (SH), xuyên sáng cho lá / cỏ, bóng loáng `gloss`,

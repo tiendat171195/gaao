@@ -36,6 +36,9 @@ namespace PawAI.Garden.View
         /// <summary>Cây trong vườn (gốc, cao, tán, chỗ chim đậu) cho tập tính vườn.</summary>
         public IReadOnlyList<TreeSpot> Trees => Plan != null ? Plan.Trees : (IReadOnlyList<TreeSpot>)Array.Empty<TreeSpot>();
 
+        /// <summary>Bụi to bé chui vào trốn được (16/12).</summary>
+        public IReadOnlyList<BushSpot> HideBushes => Plan != null ? Plan.HideBushes : (IReadOnlyList<BushSpot>)Array.Empty<BushSpot>();
+
         /// <summary>16/12: chỗ bé ra vọc nước (bờ suối + bờ ao sen), tính sẵn lúc dựng vườn.</summary>
         public IReadOnlyList<WaterSpot> WaterSpots { get; private set; } = Array.Empty<WaterSpot>();
 

@@ -34,7 +34,10 @@ Shader "PawAI/Foliage"
 
         float3 FoliageOffset(float3 positionWS, half weight)
         {
-            return PawAIWindEx(positionWS, weight, _WindScale, 0.0, _Flutter) + PawAIPetPush(positionWS, weight);
+            // cây dựng bằng code: tán ngả nhẹ theo độ cao (thân dùng shader khác nên ngả ít cho khỏi lệch tán / thân) + bụi rung khi bé chui vào
+            float height = positionWS.y - unity_ObjectToWorld._m13;
+            return PawAIWindEx(positionWS, weight, _WindScale, 0.0, _Flutter) + PawAIBend(positionWS, height, _WindScale * 0.35, 0.0) * weight +
+                   PawAIPetPush(positionWS, weight) + PawAIBushShake(positionWS, weight);
         }
         ENDHLSL
 

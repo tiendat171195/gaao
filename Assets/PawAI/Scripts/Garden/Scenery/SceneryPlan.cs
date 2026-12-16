@@ -50,6 +50,21 @@ namespace PawAI.Garden.Scenery
     }
 
     /// <summary>
+    /// Bụi cây bé chui vào trốn được (16/12, Dat: "bụi cỏ thì bé có thể trốn vào đó + hiệu ứng nếu bé chui vào hoặc đi xuyên qua"):
+    /// bụi to, không chặn lối (bé lách qua được), lá rung + lá bật ra khi bé chui vào / đi xuyên qua.
+    /// </summary>
+    public sealed class BushSpot
+    {
+        public Vector3 Pos;
+        public float Radius;
+
+        /// <summary>Chỗ đứng ngoài bụi phía camera (bé đứng đây rồi lách vào).</summary>
+        public Vector2 Front;
+
+        public Vector2 Center => new Vector2(Pos.X, Pos.Z);
+    }
+
+    /// <summary>
     /// Bố trí cảnh vật vườn (Phase 21, C# thuần, tất định): cây, bụi, đá, hoa, lau sậy, lá súng, nấm, đá lát lối mòn, hàng rào, nhà gỗ, rừng ngoài rào.
     /// Mọi món tránh lối mòn, khu chức năng, chỗ đặt đồ, lòng hồ (trừ cây thủy sinh) và tránh nhau; cây cao không đứng chắn trước camera.
     /// </summary>
@@ -58,6 +73,11 @@ namespace PawAI.Garden.Scenery
         public readonly GardenTerrain Terrain;
         public readonly List<SceneryItem> Items = new List<SceneryItem>();
         public readonly List<TreeSpot> Trees = new List<TreeSpot>();
+
+        /// <summary>Bụi to bé chui vào trốn được (16/12).</summary>
+        public readonly List<BushSpot> HideBushes = new List<BushSpot>();
+
+        public const int HideBushCount = 6;
 
         /// <summary>Gốc nhà gỗ (khu chòi ăn) + mặt nhìn (+X).</summary>
         public Vector3 HousePos;
@@ -92,6 +112,7 @@ namespace PawAI.Garden.Scenery
             p.PlacePondPlants();
             p.PlaceRocks();
             p.PlaceStepStones();
+            p.PlaceHideBushes();
             p.PlaceBushes();
             p.PlaceFlowers();
             p.PlaceMushrooms();
@@ -470,6 +491,47 @@ namespace PawAI.Garden.Scenery
         // ------------------------------------------------------------------ bụi, hoa, nấm
 
         private static readonly Vector4[] Hydrangea = { Pal.Hex("#7EA4E0"), Pal.Hex("#F2A6C2"), Pal.Hex("#F4F1EA"), Pal.Hex("#B48ADA") };
+
+        // chỗ đặt bụi trốn (rìa vườn + 2 bụi gần giữa), lệch quanh đó tới khi trống
+        private static readonly Vector2[] HideBushPlaces =
+        {
+            new Vector2(-9.0f, -5.2f), new Vector2(-3.0f, -11.6f), new Vector2(9.0f, -2.6f), new Vector2(-6.0f, 12.2f),
+            new Vector2(5.6f, 12.0f), new Vector2(3.6f, 5.2f), new Vector2(-8.9f, 10.4f), new Vector2(8.9f, 5.0f), new Vector2(-1.2f, 12.4f),
+        };
+
+        private void PlaceHideBushes()
+        {
+            GardenLayout l = Terrain.Layout;
+            int seed = 2900;
+            foreach (Vector2 c in HideBushPlaces)
+            {
+                if (HideBushes.Count >= HideBushCount) break;
+                const float r = 0.8f;
+                Vector2? spot = null;
+                for (int ring = 0; ring <= 5 && spot == null; ring++)
+                    for (int k = 0; k < Math.Max(1, ring * 6) && spot == null; k++)
+                    {
+                        float a = k * 2f * Pi / Math.Max(1, ring * 6);
+                        Vector2 q = c + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * ring * 0.25f;
+                        if (!Free(q, r, true, false, 0.9f)) continue;
+                        bool nearDig = false;
+                        foreach (Vector2 d in l.DigSpots) if (Vector2.Distance(d, q) < r + 0.9f) nearDig = true;
+                        if (nearDig || l.Clamp(q, 0.9f) != q) continue;
+                        spot = q;
+                    }
+                if (spot == null) continue;
+                Vector2 p = spot.Value;
+                Add(new SceneryItem
+                {
+                    Kind = PropKind.Bush, Slot = "Bush_Round", Seed = seed++, Pos = G(p, -0.04f), Scale = r, Inside = true,
+                    Yaw = (seed * 47) % 360, Block = 0f,   // không chặn: bé lách vào được
+                }, r + 0.1f);
+                // chỗ đứng: phía camera (phía trước, Y nhỏ hơn); sát rào trước thì đứng phía trong vườn
+                Vector2 toMid = l.Clamp(new Vector2(p.X * 0.6f, p.Y - 1.6f), 0.6f) - p;
+                Vector2 dir = toMid.LengthSquared() > 1e-4f ? Vector2.Normalize(toMid) : new Vector2(0f, -1f);
+                HideBushes.Add(new BushSpot { Pos = G(p), Radius = r, Front = l.Clamp(p + dir * (r + 0.45f), 0.5f) });
+            }
+        }
 
         private void PlaceBushes()
         {

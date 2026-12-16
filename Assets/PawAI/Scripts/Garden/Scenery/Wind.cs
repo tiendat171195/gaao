@@ -113,3 +113,88 @@ namespace PawAI.Garden.Scenery
         }
     }
 }
+
+namespace PawAI.Garden.Scenery
+{
+    /// <summary>
+    /// Đợt gió (16/12, Dat: "cây đung đưa theo gió, lá cây xào xạc"), C# thuần, có test: nền gió đều đều, thỉnh thoảng 1 đợt gió lùa qua vườn
+    /// (lên dần ~1,2 giây, giữ ~1,6 giây, lặng dần ~2,6 giây). Trong đợt gió: cây ngả mạnh hơn, lá rơi nhiều, tiếng lá xào xạc to lên.
+    /// Trời gió / mưa bão thì đợt gió tới dày hơn. <see cref="Swell"/> 0..1 = đợt gió đang mạnh tới đâu.
+    /// </summary>
+    public sealed class WindGusts
+    {
+        public const float Rise = 1.2f, Hold = 1.6f, Fall = 2.6f;
+        public const float Length = Rise + Hold + Fall;
+
+        private float _wait, _t = -1f, _peak;
+
+        public WindGusts(float firstWait = 6f) => _wait = Math.Max(0f, firstWait);
+
+        /// <summary>Đợt gió đang mạnh tới đâu 0..1 (0 = gió nền).</summary>
+        public float Swell { get; private set; }
+
+        /// <summary>Vừa có 1 đợt gió bắt đầu ở bước Step này (cho lá rơi ào, tiếng lá to).</summary>
+        public bool Started { get; private set; }
+
+        /// <summary>Giây chờ tới đợt kế (trời lặng 22–44 giây, gió to / bão 8–16 giây).</summary>
+        public static float Gap(float wind, float gust, double roll)
+        {
+            float storm = Math.Min(1f, Math.Max(0f, wind * 0.9f + gust * 0.9f));
+            float lo = 22f - 14f * storm, hi = 44f - 28f * storm;
+            return lo + (float)(Math.Max(0.0, Math.Min(1.0, roll)) * (hi - lo));
+        }
+
+        /// <summary>Độ mạnh đợt gió theo thời gian đã qua trong đợt (0..Length).</summary>
+        public static float Envelope(float t)
+        {
+            if (t < 0f || t >= Length) return 0f;
+            if (t < Rise) { float u = t / Rise; return u * u * (3f - 2f * u); }
+            if (t < Rise + Hold) return 1f;
+            float v = 1f - (t - Rise - Hold) / Fall;
+            return v * v * (3f - 2f * v);
+        }
+
+        /// <param name="roll">Số ngẫu nhiên 0..1 (test truyền số cố định): khoảng chờ + độ mạnh đợt kế.</param>
+        public void Step(float dt, float wind, float gust, double roll)
+        {
+            Started = false;
+            if (dt <= 0f) return;
+            if (_t >= 0f)
+            {
+                _t += dt;
+                if (_t >= Length)
+                {
+                    _t = -1f;
+                    _wait = Gap(wind, gust, roll);
+                }
+            }
+            else
+            {
+                _wait -= dt;
+                if (_wait <= 0f)
+                {
+                    _t = 0f;
+                    _peak = 0.65f + 0.35f * (float)Math.Max(0.0, Math.Min(1.0, roll));
+                    Started = true;
+                }
+            }
+            Swell = _t >= 0f ? Envelope(_t) * _peak : 0f;
+        }
+
+        /// <summary>DEV / test: cho 1 đợt gió tới ngay.</summary>
+        public void Trigger()
+        {
+            _wait = 0f;
+        }
+
+        /// <summary>Sức gió đưa cho shader (nền + đợt gió).</summary>
+        public static float WindWith(float wind, float swell) => Math.Min(1f, wind + 0.22f * swell);
+
+        /// <summary>Gió giật đưa cho shader (nền + đợt gió): đợt gió làm cây ngả hẳn theo hướng gió.</summary>
+        public static float GustWith(float gust, float swell) => Math.Min(1f, gust + 0.6f * swell);
+
+        /// <summary>Tiếng lá xào xạc to bao nhiêu (0..1): gió nền nhẹ chỉ lăn tăn, đợt gió thì rõ.</summary>
+        public static float RustleVolume(float wind, float swell, float nearTrees01) =>
+            Math.Min(1f, (0.08f + 0.3f * wind + 0.55f * swell) * (0.35f + 0.65f * Math.Max(0f, Math.Min(1f, nearTrees01))));
+    }
+}

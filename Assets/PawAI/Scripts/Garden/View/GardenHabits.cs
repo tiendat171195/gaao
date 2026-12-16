@@ -145,6 +145,13 @@ namespace PawAI.Garden.View
         private PawAI.Garden.Scenery.WaterSpot _spot;
         private bool _paused, _impactDone;
 
+        /// <summary>16/12: bụi cây bé trốn được (null = vườn không có, bé đi khám phá thay).</summary>
+        public Func<GardenBushes> Bushes { get; set; }
+
+        private GardenBushes _boundBushes;
+        private int _bush = -1;
+        private bool _found;
+
         public bool Paused
         {
             get => _paused;
@@ -204,6 +211,13 @@ namespace PawAI.Garden.View
                 Abort();
                 _bound = pc;
                 if (pc != null && _habits != null) pc.SetWantsHabit(roll => _habits.Pick(roll, Random.value, Random.value));
+            }
+            GardenBushes gb = Bushes?.Invoke();
+            if (gb != _boundBushes)
+            {
+                if (_boundBushes != null) _boundBushes.Tapped -= OnBushTapped;
+                _boundBushes = gb;
+                if (gb != null) gb.Tapped += OnBushTapped;
             }
             TickProp(_fly, dt, true);
             TickProp(_leaf, dt, false);
@@ -306,6 +320,22 @@ namespace PawAI.Garden.View
                         _anchor = new Vector3(_spot.Water.X, _spot.Surface, _spot.Water.Y);
                     }
                     break;
+                case HabitKind.HideBush:
+                {
+                    GardenBushes bushes = Bushes?.Invoke();
+                    _bush = bushes != null ? bushes.Nearest(pos, 11f) : -1;
+                    _found = false;
+                    if (_bush < 0)
+                    {
+                        plan.Kind = HabitKind.Explore;   // không có bụi gần: đi đánh hơi khám phá
+                        _goal = PointNear(pos, 2f, 4f);
+                        break;
+                    }
+                    var spot = bushes.Spots[_bush];
+                    _goal = new Vector3(spot.Front.X, 0f, spot.Front.Y);
+                    _anchor = new Vector3(spot.Pos.X, spot.Pos.Y, spot.Pos.Z);
+                    break;
+                }
                 case HabitKind.SkillShow:
                     _goal = pos + Flat(pc.transform.forward) * 1.1f;
                     if (!plan.Upward) _leaf = Leaf(_goal + Vector3.up * 0.06f, new Color(0.45f, 0.72f, 0.3f));
@@ -374,6 +404,7 @@ namespace PawAI.Garden.View
                 case HabitKind.BellyUp: BellyUp(pc, pos, dt); break;
                 case HabitKind.PounceLeaf: PounceLeaf(pc, pos); break;
                 case HabitKind.PawWater: PawWater(pc, pos, dt); break;
+                case HabitKind.HideBush: HideBush(pc, sa, pos, dt); break;
                 default: Explore(pc, sa, pos, dt); break;
             }
             if (late && _plan != null) Done(pc);
@@ -966,6 +997,73 @@ namespace PawAI.Garden.View
                 default:
                     pc.HabitHold();
                     if (_phaseT > 2.5f) Done(pc);
+                    break;
+            }
+        }
+
+        /// <summary>Bạn chạm vào bụi bé đang trốn: bé bị tìm thấy (trốn tìm với bạn).</summary>
+        private void OnBushTapped(int i)
+        {
+            if (_plan == null || _plan.Kind != HabitKind.HideBush || i != _bush || _found) return;
+            if (_phase == 2 || _phase == 1) _found = true;
+        }
+
+        /// <summary>
+        /// Trốn bụi (Dat 16/12): rón rén tới trước bụi, khom người lách vào giữa bụi (lá xô, bật lá, sột soạt), nằm im trốn — thỉnh thoảng bụi khẽ rung
+        /// vì bé cựa quậy, có lúc ló đầu ngó ra. Bạn chạm vào bụi: bé nhảy vọt ra kêu vui (bị tìm thấy). Không ai tìm thì lát sau bé tự chui ra.
+        /// </summary>
+        private void HideBush(PetController pc, SpeciesAvatar sa, Vector3 pos, float dt)
+        {
+            GardenBushes bushes = _boundBushes;
+            if (bushes == null || _bush < 0) { Done(pc); return; }
+            var spot = bushes.Spots[_bush];
+            Vector3 center = new Vector3(_anchor.x, 0f, _anchor.z);
+            switch (_phase)
+            {
+                case 0:   // tới trước bụi (ngó quanh xem bạn có nhìn không)
+                    pc.HabitMove(_goal, true);
+                    if (pc.GroundDistance(_goal) < 0.3f || _phaseT > 8f)
+                    {
+                        Phase(1);
+                        pc.HabitHold(center);
+                        Idle(pc, IdleAct.ScanAround, 1.1f);
+                    }
+                    break;
+                case 1:   // khom người lách vào giữa bụi
+                    if (_phaseT < 1.1f) { pc.HabitHold(center); break; }
+                    sa?.SetProwl(0.95f);
+                    pc.HabitMove(center + Flat(_goal - center).normalized * 0.12f, false, 0.55f);
+                    if (pc.GroundDistance(center) < spot.Radius * 0.35f || _phaseT > 5f)
+                    {
+                        Phase(2);
+                        _count = 0;
+                        pc.HabitHold(_goal);
+                    }
+                    break;
+                case 2:   // nằm im trốn; bụi khẽ rung; bị tìm thấy thì nhảy ra
+                    pc.HabitHold(_goal);
+                    sa?.SetProwl(1f);
+                    if (Rate(ref _acc, 0.35f, dt) > 0) bushes.Rustle(_bush, 0.35f, Random.value < 0.4f ? 1 : 0, Random.value < 0.6f);   // cựa quậy
+                    if (_found || _t > _plan.Seconds - 3.2f)
+                    {
+                        Phase(3);
+                        sa?.SetProwl(0f);
+                        bushes.Rustle(_bush, 1f, 5);
+                        pc.HabitMove(_goal + Flat(_goal - center).normalized * 0.6f, true, 1.3f);
+                        pc.Avatar.PlayHop();
+                        Voice(_found ? VoiceMood.Happy : VoiceMood.Content);
+                        if (_found)
+                        {
+                            _g.Burst(new Vector3(pos.x, pos.y + 0.5f, pos.z), new Color(2.2f, 1.9f, 1.1f), 8, 1.4f, 0.05f, 0.4f, null, 0f, 2f);   // lấp lánh vui
+                            _bus?.Publish(new PetDeed(DeedKind.FoundInBush));
+                        }
+                        else _bus?.Publish(new PetDeed(DeedKind.HideBush));
+                    }
+                    break;
+                default:   // nhảy ra, vẫy đuôi
+                    if (_phaseT > 0.9f) pc.HabitHold();
+                    if (_phaseT > 1f && _phaseT < 1f + dt * 1.5f) Idle(pc, _found ? IdleAct.TailFlick : IdleAct.Groom, 1.6f);
+                    if (_phaseT > 2.4f) Done(pc);
                     break;
             }
         }

@@ -30,10 +30,13 @@ namespace PawAI.Core.Audio
 
         // ---- đi dạo (mốc 6): chụp ảnh ----
         Shutter,
+
+        // ---- vườn 16/12: bụi cây, vườn rau, góc cát ----
+        BushRustle, WaterPour, Rake, Sprout,
     }
 
     /// <summary>Tiếng lặp: gió + lá (nền vườn), nước hồ, tắm, thở khi ngủ, gừ gừ khi được vuốt ve, dế kêu ban đêm (Phase 10.1), suối róc rách + thác đổ (16/12).</summary>
-    public enum LoopId { Wind = 0, Pond = 1, Bath = 2, Sleep = 3, Purr = 4, Crickets = 5, Rain = 6, Stream = 7 }
+    public enum LoopId { Wind = 0, Pond = 1, Bath = 2, Sleep = 3, Purr = 4, Crickets = 5, Rain = 6, Stream = 7, Leaves = 8 }
 
     public enum MusicId { None = 0, Garden = 1, Battle = 2, Walk = 3 }
 
@@ -117,6 +120,10 @@ namespace PawAI.Core.Audio
                 case SoundId.CatMew: return CatMew();
                 case SoundId.CatGrumble: return CatGrumble();
                 case SoundId.Shutter: return Shutter();
+                case SoundId.BushRustle: return BushRustle();
+                case SoundId.WaterPour: return WaterPour();
+                case SoundId.Rake: return Rake();
+                case SoundId.Sprout: return Sprout();
                 default: return Gong();
             }
         }
@@ -772,6 +779,77 @@ namespace PawAI.Core.Audio
             return Normalize(b, 0.7f);
         }
 
+        /// <summary>Bé lách vào bụi cây (0,7 giây): lá xô sột soạt dồn dập rồi lặng dần, vài cành nhỏ gãy tách.</summary>
+        private static float[] BushRustle()
+        {
+            const float len = 0.7f;
+            float[] b = Buf(len);
+            var n = new Noise(281u);
+            var hp = new OnePole(1500f);
+            var lp = new OnePole(7000f);
+            float gate = 1f;
+            for (int i = 0; i < b.Length; i++)
+            {
+                float t = T(i);
+                if (i % 70 == 0) gate = n.Unit() < 0.7f ? 1f : 0.25f;
+                float x = n.Next();
+                b[i] = lp.Run(x - hp.Run(x)) * gate * Attack(t, 0.02f) * Exp(t, 4.5f) * 0.9f;
+            }
+            for (int k = 0; k < 3; k++) Chirp(b, 0.05f + n.Unit() * 0.4f, 0.01f, 1800f + n.Unit() * 1200f, 0.7f, 0.35f, 120f, true);
+            return Normalize(b, 0.6f);
+        }
+
+        /// <summary>Nước rót từ lá sen xuống luống đất (1,4 giây): tiếng nước chảy róc rách nhỏ + lộp độp trên đất.</summary>
+        private static float[] WaterPour()
+        {
+            const float len = 1.4f;
+            float[] b = Buf(len);
+            var n = new Noise(283u);
+            var hp = new OnePole(600f);
+            var lp = new OnePole(3200f);
+            for (int i = 0; i < b.Length; i++)
+            {
+                float t = T(i);
+                float x = n.Next();
+                float env = Attack(t, 0.08f) * (t > len - 0.35f ? (len - t) / 0.35f : 1f);
+                b[i] = lp.Run(x - hp.Run(x)) * env * 0.6f;
+            }
+            for (int k = 0; k < 26; k++) Chirp(b, 0.05f + n.Unit() * (len - 0.2f), 0.015f + n.Unit() * 0.02f, 500f + n.Unit() * 900f, 1.6f, 0.15f + n.Unit() * 0.15f, 80f, true);
+            return Normalize(b, 0.55f);
+        }
+
+        /// <summary>Cào cát / cào đất (0,9 giây): 3 nhát sột sạt.</summary>
+        private static float[] Rake()
+        {
+            const float len = 0.9f;
+            float[] b = Buf(len);
+            var n = new Noise(293u);
+            for (int k = 0; k < 3; k++)
+            {
+                var hp = new OnePole(900f);
+                var lp = new OnePole(5200f);
+                float s = k * 0.28f, dur = 0.2f;
+                int i0 = N(s);
+                for (int i = 0; i < N(dur); i++)
+                {
+                    float t = T(i), u = t / dur;
+                    float x = n.Next();
+                    Put(b, i0 + i, lp.Run(x - hp.Run(x)) * (float)Math.Sin(Math.PI * u) * (0.8f + 0.2f * (float)Math.Sin(TwoPi * 60.0 * t)), true);
+                }
+            }
+            return Normalize(b, 0.55f);
+        }
+
+        /// <summary>Hạt nảy mầm / cây lớn thêm (0,5 giây): tiếng "bụp" nhỏ trong trẻo cao dần.</summary>
+        private static float[] Sprout()
+        {
+            const float len = 0.5f;
+            float[] b = Buf(len);
+            Chirp(b, 0f, 0.09f, 520f, 2.1f, 0.6f, 40f, true);
+            Chirp(b, 0.12f, 0.12f, 900f, 1.6f, 0.4f, 30f, true);
+            return Normalize(b, 0.5f);
+        }
+
         // ------------------------------------------------------------------ tiếng lặp
 
         public static float[] Loop(LoopId id)
@@ -785,6 +863,7 @@ namespace PawAI.Core.Audio
                 case LoopId.Crickets: return Crickets();
                 case LoopId.Rain: return Rain();
                 case LoopId.Stream: return Stream();
+                case LoopId.Leaves: return Leaves();
                 default: return Purr();
             }
         }
@@ -825,6 +904,43 @@ namespace PawAI.Core.Audio
                 }
             }
             return Normalize(SeamFade(b, N(len), N(fade)), 0.55f);
+        }
+
+        /// <summary>
+        /// Lá cây xào xạc (8 giây, 16/12): rất nhiều tiếng lá chạm nhau lách tách (nhiễu cao, ngắt quãng) chồng lên nhau thành từng đợt
+        /// dày thưa trôi chậm, nền rì rào nhẹ. Vườn chỉnh độ to theo gió + đợt gió lùa + gần cây (WindGusts.RustleVolume).
+        /// </summary>
+        private static float[] Leaves()
+        {
+            const float len = 8f, fade = 0.8f;
+            float[] b = Buf(len + fade);
+            var n = new Noise(271u);
+            var hp = new OnePole(1800f);
+            var lp = new OnePole(6500f);
+            for (int i = 0; i < b.Length; i++)
+            {
+                float t = T(i);
+                float x = n.Next();
+                float swell = 0.55f + 0.3f * (float)Math.Sin(TwoPi * t / len) + 0.15f * (float)Math.Sin(TwoPi * 3.0 * t / len + 0.9);
+                b[i] = lp.Run(x - hp.Run(x)) * swell * 0.18f;
+            }
+            var r = new Noise(277u);
+            for (int k = 0; k < 90; k++)   // cụm lá xô nhau
+            {
+                float s = r.Unit() * len, dur = 0.12f + r.Unit() * 0.45f, amp = 0.1f + r.Unit() * 0.22f;
+                var h2 = new OnePole(2200f + r.Unit() * 2200f);
+                var l2 = new OnePole(8000f);
+                int i0 = N(s);
+                float gate = 1f;
+                for (int i = 0; i < N(dur); i++)
+                {
+                    float u = T(i) / dur;
+                    if (i % 90 == 0) gate = r.Unit() < 0.65f ? 1f : 0.15f;   // lách tách: lá chạm rồi rời
+                    float x = r.Next();
+                    Put(b, i0 + i, l2.Run(x - h2.Run(x)) * gate * amp * (float)Math.Sin(Math.PI * u), true);
+                }
+            }
+            return Normalize(SeamFade(b, N(len), N(fade)), 0.5f);
         }
 
         /// <summary>Mưa (6 giây, Phase 13.3): tiếng rào rào đều + giọt mưa rơi lộp độp lách tách.</summary>

@@ -43,6 +43,11 @@ namespace PawAI.Pet
 
         // Dạo cùng bé mốc 5
         WaitWalk = 18,   // gần giờ bạn hay dẫn đi dạo: ra cổng đi dạo ngồi chờ (bạn chạm bé là đi luôn)
+
+        // Vườn 16/12: việc bé tự làm (tập tính vườn) — chỉ làm khoá nếp quen (giờ nào hay làm), không phải việc lớp phản ứng chọn
+        HideBush = 19,   // chui bụi trốn (trốn tìm với bạn)
+        TendFarm = 20,   // tưới rau, bắt sâu
+        Toilet = 21,     // ra góc cát đi vệ sinh
     }
 
     /// <summary>Lúc mà một thói quen gắn vào: theo giờ trong ngày hoặc theo việc vừa xảy ra.</summary>

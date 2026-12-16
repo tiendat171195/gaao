@@ -25,6 +25,29 @@ namespace PawAI.Garden
         PounceLeaf = 14,      // mèo: lá rơi, rình lắc mông rồi vồ, vờn lá bằng chân
         BellyUp = 15,         // mèo / chó / cáo: nằm lăn ngửa phơi bụng, 4 chân co lên, ngoái nhìn người chơi đòi gãi bụng
         PawWater = 16,        // mèo / chó / cáo / hổ / gấu: ra bờ suối hoặc bờ ao sen, thò chân khều vọc nước, nước bắn tung tóe (Dat 16/12)
+        HideBush = 17,        // mèo / chó / cáo / hổ: rón rén chui vào bụi cây trốn, bụi khẽ rung; bạn chạm bụi là bé nhảy ra (Dat 16/12)
+        WaterCrops = 18,      // việc vườn: ngậm lá sen ra ao múc nước, chạy về nghiêng lá tưới luống rau (Dat 16/12)
+        CatchBug = 19,        // việc vườn: rình rồi vồ con sâu đang gặm rau
+        Toilet = 20,          // đi vệ sinh: ra góc cát (hoặc bãi cỏ khi chưa quen), cào cát lấp
+    }
+
+    /// <summary>Việc bé vừa tự làm trong vườn (16/12) — bộ não ghi nhớ thành nếp (giờ nào hay làm việc gì) + nhật ký.</summary>
+    public enum DeedKind
+    {
+        HideBush = 0,       // chui bụi trốn
+        FoundInBush = 1,    // trốn trong bụi bị bạn tìm thấy (trò trốn tìm với bạn)
+        WaterCrops = 2,     // ngậm lá sen ra ao múc nước tưới luống rau
+        CatchBug = 3,       // bắt sâu trên luống rau
+        ToiletGrass = 4,    // đi vệ sinh bậy trên cỏ
+        ToiletSand = 5,     // tự ra góc cát đi vệ sinh, cào cát lấp
+    }
+
+    /// <summary>Bé vừa tự làm 1 việc (EventBus): InstinctService ghi vào bộ não.</summary>
+    public readonly struct PetDeed
+    {
+        public readonly DeedKind Kind;
+
+        public PetDeed(DeedKind kind) => Kind = kind;
     }
 
     /// <summary>Kế hoạch 1 tập tính: loại, bao lâu, câu bé nói; khoe kỹ năng thì kèm chiêu (tên, kiểu hình, dáng tung chiêu, hệ).</summary>
@@ -102,6 +125,18 @@ namespace PawAI.Garden
 
         public Func<bool> Rainy { get; set; }
 
+        /// <summary>
+        /// 16/12: bộ não đã quen làm tập tính này vào giờ này chưa (0..1, InstinctService.HabitPull) — quen rồi thì hay làm hơn
+        /// (vd bé hay trốn bụi buổi chiều, tối nào cũng tưới rau). null = không tính.
+        /// </summary>
+        public Func<HabitKind, float> Learned { get; set; }
+
+        /// <summary>
+        /// 16/12: việc cần làm ngay (tưới luống khô, bắt sâu, đi vệ sinh) — trả về tập tính phải làm hoặc None. Việc gấp đi trước tập tính chơi,
+        /// không cần lượt ngẫu nhiên (bé buồn vệ sinh thì đi luôn). App nối GardenChores.
+        /// </summary>
+        public Func<HabitKind> Chore { get; set; }
+
         /// <summary>Tập tính vừa làm (bảng DEV).</summary>
         public HabitKind Last => _last;
 
@@ -121,7 +156,15 @@ namespace PawAI.Garden
         {
             if (_pets == null || !_pets.HasPet) return null;
             PetData pet = _pets.Current;
-            if (pet.IsSleeping || _clock < _nextHabit || HealthRules.IsIll(pet.Health.Stage) || pet.Health.Stage == HealthStage.Tired) return null;
+            if (pet.IsSleeping) return null;
+            HabitKind chore = Chore?.Invoke() ?? HabitKind.None;   // việc gấp (vệ sinh) / việc vườn: không chờ giãn cách tập tính
+            if (chore != HabitKind.None)
+            {
+                _nextHabit = _clock + _cfg.HabitGapSeconds;
+                _last = chore;
+                return new HabitPlan { Kind = chore, Seconds = SecondsOf(chore), Voice = VoiceOf(chore) };
+            }
+            if (_clock < _nextHabit || HealthRules.IsIll(pet.Health.Stage) || pet.Health.Stage == HealthStage.Tired) return null;
             if (pet.Needs.Energy < _cfg.MinEnergy || pet.Needs.Satiety < _cfg.MinSatiety) return null;
             BrainData b = pet.Brain;
             float T(TraitKind k) => BrainRules.Trait(b, k);
@@ -138,7 +181,7 @@ namespace PawAI.Garden
             {
                 Species s = SpeciesCatalog.Of(pet.Dna).Id;
                 bool playful = pet.Needs.Mood >= _cfg.PlayMinMood && pet.Needs.Energy >= _cfg.PlayMinEnergy;
-                HabitKind k = Choose(playful ? HabitsOf(s) : WithoutPlay(HabitsOf(s)), b, hour, rainy, _last, roll3);
+                HabitKind k = Choose(playful ? HabitsOf(s) : WithoutPlay(HabitsOf(s)), b, hour, rainy, _last, roll3, Learned);
                 if (k == HabitKind.None) return null;
                 plan = new HabitPlan { Kind = k, Seconds = SecondsOf(k), Voice = VoiceOf(k) };
             }
@@ -153,8 +196,8 @@ namespace PawAI.Garden
         {
             switch (s)
             {
-                case Species.Cat: return new[] { HabitKind.ChaseButterfly, HabitKind.ClawTree, HabitKind.Explore, HabitKind.Zoomies, HabitKind.RollGrass, HabitKind.ChaseTail, HabitKind.PounceLeaf, HabitKind.BellyUp, HabitKind.PawWater };
-                case Species.Tiger: return new[] { HabitKind.Prowl, HabitKind.ClawTree, HabitKind.Explore, HabitKind.PawWater };
+                case Species.Cat: return new[] { HabitKind.ChaseButterfly, HabitKind.ClawTree, HabitKind.Explore, HabitKind.Zoomies, HabitKind.RollGrass, HabitKind.ChaseTail, HabitKind.PounceLeaf, HabitKind.BellyUp, HabitKind.PawWater, HabitKind.HideBush };
+                case Species.Tiger: return new[] { HabitKind.Prowl, HabitKind.ClawTree, HabitKind.Explore, HabitKind.PawWater, HabitKind.HideBush };
                 case Species.Sparrow: return new[] { HabitKind.CircleTree, HabitKind.PerchTree };
                 case Species.Snake: return new[] { HabitKind.Sunbathe, HabitKind.CoilShade };
                 case Species.Dragon: return new[] { HabitKind.SkyLoop, HabitKind.Sunbathe, HabitKind.Explore };
@@ -162,14 +205,15 @@ namespace PawAI.Garden
                 case Species.Bear: return new[] { HabitKind.ClawTree, HabitKind.Explore, HabitKind.PawWater };
                 case Species.Turtle: return new[] { HabitKind.Sunbathe };
                 case Species.Dog:
-                case Species.Fox: return new[] { HabitKind.Explore, HabitKind.ChaseButterfly, HabitKind.Zoomies, HabitKind.RollGrass, HabitKind.ChaseTail, HabitKind.BellyUp, HabitKind.PawWater };
+                case Species.Fox: return new[] { HabitKind.Explore, HabitKind.ChaseButterfly, HabitKind.Zoomies, HabitKind.RollGrass, HabitKind.ChaseTail, HabitKind.BellyUp, HabitKind.PawWater, HabitKind.HideBush };
                 default: return new[] { HabitKind.Explore };
             }
         }
 
         /// <summary>Trò tự chơi cho vui (cần bé vui + còn sức).</summary>
         public static bool IsPlay(HabitKind k) =>
-            k == HabitKind.Zoomies || k == HabitKind.RollGrass || k == HabitKind.ChaseTail || k == HabitKind.PounceLeaf || k == HabitKind.PawWater;
+            k == HabitKind.Zoomies || k == HabitKind.RollGrass || k == HabitKind.ChaseTail || k == HabitKind.PounceLeaf || k == HabitKind.PawWater ||
+            k == HabitKind.HideBush;
 
         /// <summary>Bỏ các trò tự chơi khỏi danh sách (bé đang buồn / mệt).</summary>
         public static HabitKind[] WithoutPlay(HabitKind[] habits)
@@ -202,12 +246,14 @@ namespace PawAI.Garden
                 case HabitKind.PounceLeaf: return 0.35f + 0.6f * T(TraitKind.Playful) + 0.3f * T(TraitKind.Curious);
                 case HabitKind.BellyUp: return rainy ? 0.05f : 0.3f + 0.5f * T(TraitKind.Lazy) + 0.5f * T(TraitKind.Clingy);
                 case HabitKind.PawWater: return rainy ? 0.05f : 0.3f + 0.5f * T(TraitKind.Playful) + 0.4f * T(TraitKind.Curious) - 0.2f * T(TraitKind.Lazy);
+                // bé ham chơi / tò mò hay trốn tìm; bé gan dạ ít trốn hơn; mưa thì chui bụi trú
+                case HabitKind.HideBush: return 0.25f + 0.5f * T(TraitKind.Playful) + 0.3f * T(TraitKind.Curious) - 0.2f * T(TraitKind.Brave) + (rainy ? 0.3f : 0f);
                 default: return 0f;
             }
         }
 
         /// <summary>Chọn 1 tập tính theo trọng số (vừa làm thì giảm cho đỡ lặp).</summary>
-        public static HabitKind Choose(HabitKind[] habits, BrainData b, float hour, bool rainy, HabitKind last, double roll)
+        public static HabitKind Choose(HabitKind[] habits, BrainData b, float hour, bool rainy, HabitKind last, double roll, Func<HabitKind, float> learned = null)
         {
             if (habits == null || habits.Length == 0) return HabitKind.None;
             float total = 0f;
@@ -215,6 +261,7 @@ namespace PawAI.Garden
             for (int i = 0; i < habits.Length; i++)
             {
                 w[i] = Weight(habits[i], b, hour, rainy) * (habits[i] == last ? 0.35f : 1f);
+                if (learned != null) w[i] *= 1f + 2f * Math.Max(0f, Math.Min(1f, learned(habits[i])));   // nếp quen: đúng giờ hay làm thì càng hay làm
                 total += w[i];
             }
             if (total <= 1e-5f) return HabitKind.None;
@@ -309,6 +356,10 @@ namespace PawAI.Garden
                 case HabitKind.PounceLeaf: return 13f;
                 case HabitKind.BellyUp: return 11f;
                 case HabitKind.PawWater: return 15f;
+                case HabitKind.HideBush: return 24f;
+                case HabitKind.WaterCrops: return 40f;
+                case HabitKind.CatchBug: return 14f;
+                case HabitKind.Toilet: return 16f;
                 default: return 10f;
             }
         }
@@ -327,6 +378,10 @@ namespace PawAI.Garden
                 case HabitKind.CoilShade:
                 case HabitKind.RollGrass: return VoiceMood.Content;
                 case HabitKind.BellyUp: return VoiceMood.Ask;
+                case HabitKind.HideBush: return VoiceMood.Happy;
+                case HabitKind.WaterCrops: return VoiceMood.Content;
+                case HabitKind.CatchBug: return VoiceMood.Surprise;
+                case HabitKind.Toilet: return VoiceMood.Ask;
                 case HabitKind.ClawTree:
                 case HabitKind.CircleTree:
                 case HabitKind.PerchTree:

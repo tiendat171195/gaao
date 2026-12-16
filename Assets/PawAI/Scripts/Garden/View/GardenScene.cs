@@ -43,6 +43,7 @@ namespace PawAI.Garden.View
         private PlayService _play;
         private DecorLife _decor;
         private GardenHabits _habits;
+        private GardenBushes _bushes;
         private DayNightView _dayNight;
         private Bloom _bloom;
         private BondService _bond;
@@ -125,6 +126,7 @@ namespace PawAI.Garden.View
             if (_farm != null) _farm.Paused = paused;
             if (_life != null) _life.Paused = paused;   // mưa / cầu vồng / bong bóng không theo vào màn đấu
             if (_habits != null) _habits.Paused = paused;   // vào màn đấu: thôi tập tính đang dở
+            if (_bushes != null) _bushes.Paused = paused;
             if (_photos != null) _photos.Paused = paused;
             Sfx.Ambience(!paused);
             if (!paused) Sfx.Music(MusicId.Garden);
@@ -132,6 +134,7 @@ namespace PawAI.Garden.View
             {
                 Sfx.Loop(LoopId.Pond, false);
                 Sfx.Loop(LoopId.Stream, false);
+                Sfx.Loop(LoopId.Leaves, false);
             }
             if (_router != null) _router.enabled = !paused;
             if (_camCtl != null) _camCtl.enabled = !paused;
@@ -266,7 +269,8 @@ namespace PawAI.Garden.View
 
             // đời sống của bé (Phase 13): thời tiết, mong muốn, bé nói chuyện, lội vũng nước
             _life = GardenLife.Create(transform, s, () => Pet, _dayNight);
-            GardenAtmosphere.Create(transform, _scenery, _life != null ? _life.Weather : null, _dayNight, () => Pet);   // vườn sống động: gió, mây, nắng, mưa, bướm, lá rơi, bé bơi
+            GardenAtmosphere atmo = GardenAtmosphere.Create(transform, _scenery, _life != null ? _life.Weather : null, _dayNight, () => Pet);   // vườn sống động: gió, mây, nắng, mưa, bướm, lá rơi, bé bơi
+            if (_scenery != null) _bushes = GardenBushes.Create(transform, _scenery, () => Pet, () => atmo != null ? atmo.Leaves : null);   // 16/12: bụi bé trốn được
             // tập tính vườn theo loài + bé tự khoe kỹ năng (Phase 20.5): mèo đuổi bướm, chim bay quanh cây, rắn phơi nắng, rồng bay lượn...
             _habits = GardenHabits.Create(transform, s, () => Pet, () => _life != null ? _life.Talk : null, _layout);
             if (_scenery != null) _habits.TreeSpots = () => _scenery.Trees;   // Phase 21: cây thật (chim đậu đúng cành)
@@ -274,6 +278,7 @@ namespace PawAI.Garden.View
             {
                 _habits.WaterSpots = () => _scenery.WaterSpots;   // 16/12: bé vọc nước ở bờ suối / bờ ao sen
                 _habits.WaterSplash = _scenery.Splash;
+                _habits.Bushes = () => _bushes;   // 16/12: bé chui bụi trốn, bạn chạm bụi là tìm thấy
             }
             GardenInstinct.Create(transform, s, () => Pet);   // Phase 22: dáng khi bé tự tới chỗ quen (ngồi chờ ăn, liếm lông...)
             if (s.TryGet(out InstinctService instinct))
