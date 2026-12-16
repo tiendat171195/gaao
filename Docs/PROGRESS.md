@@ -763,6 +763,13 @@
 - Brain thêm 5 (15/12): ô chat có hàng gợi ý cuộn ngang: gọi tên bé ("Mi ơi", tên dài gọi chữ đầu), "Lại đây", "Ngồi xuống", tiếng kêu của loài ("Meo meo"), "Ngoan quá", "Chơi nhé". Chạm là gửi như gõ, bé học y như vậy. Lệnh mới "ngồi xuống" (bé hiểu rồi thì ngồi ngay tại chỗ nhìn bạn); chủ kêu giống tiếng bé thì bé kêu đáp lại, quen nhanh như giọng điệu. Test: ChatSuggestionTests. Ô chat giữ 120 ký tự, có dòng đếm "Còn N ký tự" (còn ≤20 thì đổi màu hồng).
 - Model AI do game tự chọn theo RAM máy (15/12, Dat): từ 3,5 GB dùng Qwen 3.5 0.8B (~550 MB), 3 đến 3,5 GB dùng Qwen 2.5 0.5B (~400 MB), dưới 3 GB không tải (bé chỉ kêu). Bỏ nút "Đổi sang..." ở hòm thư; mở game thì xóa file model khác nếu còn (máy chỉ giữ 1 model).
 
+### Cân bằng săn quái hệ Nước + hướng dẫn lần đầu vào săn (nhánh claude/hunt-balance-water, Dec 16, 2026)
+- Đo `Tools/HuntBalance` (bé Mèo, 40 lần / màn, 3 mức tay nghề): Nước thắng Elite 3-4 còn 94–99% máu, trùm 3-6 còn 85–95%, trùm 2-6 còn 53–74%; hệ khác 50–80%. Nguyên nhân: Màn nước (khiên 25% + hồi 8%) và Sóng thần (hồi 15–20%, bán kính 5,5 m gần phủ bãi 6 m).
+- Chỉnh bằng hệ số theo hệ chỉ cho chế độ săn (`HuntConfig.GuardShieldMul` ... áp trong `HuntSimulation.TuneForHunt`; bộ chiêu gốc `HuntSkills` dùng chung với 1vs1 / Leo tháp nên không sửa, PvP không đổi): Màn nước khiên 18% + hồi 3%; Sóng thần bán kính ~4,2 m, hồi ~7% (cấp 2: 9%); Vòi nước sức ×0,93; chiêu hệ Nước làm chậm 2 giây (từ 3). Sau chỉnh: 2-6 còn 45–75%, 3-4 còn 86–96% (Đá Rêu sợ Nước, giữ khắc hệ), 3-6 còn 68–86%, ngang Thép / Bóng tối.
+- Hướng dẫn lần đầu vào săn (`Battle/HuntTutorial.cs` mới): thay thẻ cách chơi chặn màn bằng bong bóng vàng "Mẹo" (HuntHud.Tip), trận vẫn chạy: kéo để chạy → thả tay bé tự đánh → vùng đỏ thì chạy ra → nút Vồ sáng vàng → nút chiêu hệ (Baby bỏ bước này). Mỗi bước xong khi bạn làm đúng việc đó (hiện ít nhất 1,6 giây), không làm thì 9 giây tự qua. Xong hết mới đánh dấu đã xem; bỏ giữa trận thì lần sau hiện lại.
+- Test: thêm 4 `HuntTutorialTests` (có test Nước không vượt hệ mạnh nhất còn lại quá 0,05 máu ở 2-6 / 3-4 / 3-6; bản cũ 0,82 so với 0,74 thì trượt). Chưa chạy trong Unity (bong bóng Mẹo chưa xem tận mắt).
+
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).
