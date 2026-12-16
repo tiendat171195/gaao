@@ -155,14 +155,14 @@ namespace PawAI.Battle
         }
 
         /// <summary>
-        /// Bộ chiêu của bé (Phase 11): hệ = dạng Adult đã chốt, trước Adult = dạng đang nghiêng tới (đổi theo cách chăm / tập);
+        /// Bộ chiêu của bé (Phase 11): hệ = dạng Adult đã chốt; trước Adult chưa có hệ (16/12, dù đang nghiêng tới dạng nào);
         /// chiêu mở theo giai đoạn tiến hóa. Phase 19: + loài / biến thể từ DNA của bé (cách đánh, hệ số chỉ số, thủ riêng).
         /// </summary>
         public static BattleKit KitOf(EvolutionService evo)
         {
             if (evo == null) return BattleKit.Classic;
-            // Baby chưa có hệ (lông kem trơn, vồ / cào không màu hệ): từ Child mới theo dạng đang nghiêng tới
-            AdultForm element = evo.Stage == EvolutionStage.Baby ? AdultForm.None : evo.Stage >= EvolutionStage.Adult ? evo.Form : evo.LeaningForm;
+            // 16/12: chưa tiến hóa vào hệ (Baby / Child / Teen) thì chưa có chiêu hệ, dù đang nghiêng tới dạng nào — chỉ đòn thường + Chiêu riêng
+            AdultForm element = evo.Stage >= EvolutionStage.Adult ? evo.Form : AdultForm.None;
             BattleKit kit = BattleKit.For((int)evo.Stage, (int)element);
             PetDna dna = evo.Dna;
             if (dna != null) kit = kit.WithSpecies(dna.Species, dna.Variant);

@@ -127,7 +127,7 @@ namespace PawAI.Tests
                 Assert.AreEqual(SpeciesForms.Get(d.Id, AdultForm.Fire).Name, set.FormName, "nhưng vẫn có tên dạng riêng");
                 Assert.AreEqual(ElementSkills.Special(BattleElement.Fire, 1).Name, set.SpecialName(0));
             }
-            Assert.AreEqual("Cầu lửa", FormSkills.Special(BattleKit.For(1, 1), 0).Name, "kit không theo loài: bộ chung như trước");
+            Assert.AreEqual("Cầu lửa", FormSkills.Special(new BattleKit(BattleElement.Fire, 1), 0).Name, "kit không theo loài: bộ chung như trước");
             Assert.IsNull(FormSkills.Of(Kit(Species.Cat, BattleElement.None)), "chưa có hệ: không có bộ chiêu hệ");
         }
 

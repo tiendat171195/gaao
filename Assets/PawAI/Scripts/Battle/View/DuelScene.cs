@@ -369,7 +369,7 @@ namespace PawAI.Battle.View
                     ok = me.SkillDef != null && Sim.SkillReady(Me);
                     break;
                 case DuelAction.Defend:
-                    name = me.DefenseDef == null ? "Mở khi lên Teen" : !Sim.DefendReady(Me) ? "Khiên đang hồi" : me.DefenseDef.Name;
+                    name = me.DefenseDef == null ? "Mở khi lên Adult" : !Sim.DefendReady(Me) ? "Khiên đang hồi" : me.DefenseDef.Name;
                     ok = me.DefenseDef != null && Sim.DefendReady(Me);
                     break;
                 case DuelAction.Ultimate:
@@ -484,8 +484,8 @@ namespace PawAI.Battle.View
                     break;
                 case HuntEventKind.Locked:
                     if (!mine) break;
-                    _hud.Hint(e.Value == 0 ? "Chiêu hệ mở khi bé lên Child — chăm bé lớn nhé!"
-                            : e.Value == 1 ? "Khiên hệ mở khi bé lên Teen — chăm bé lớn nhé!"
+                    _hud.Hint(e.Value == 0 ? "Chiêu riêng mở khi bé lên Child — chăm bé lớn nhé!"
+                            : e.Value == 1 ? "Khiên hệ mở khi bé tiến hóa vào hệ (Adult) — chăm bé lớn nhé!"
                             : "Tuyệt chiêu mở khi bé lên Adult — chăm bé lớn nhé!", 2f);
                     break;
                 case HuntEventKind.Kill:
@@ -514,8 +514,8 @@ namespace PawAI.Battle.View
             _hud.SetTime(Sim.TimeLeft);
             Hunter h = me.Body;
             _hud.SetChip(0, me.PounceDef.Name, false, "", h.Action == HunterAction.Pounce ? 1f : Sim.PounceCooldown01(Me), Sim.PounceReady(Me));
-            _hud.SetChip(1, me.SkillDef != null ? me.SkillDef.Name : "Chiêu hệ", me.SkillDef == null, "mở khi lên Child", Sim.SkillCooldown01(Me), Sim.SkillReady(Me));
-            _hud.SetChip(2, me.DefenseDef != null ? me.DefenseDef.Name : "Khiên hệ", me.DefenseDef == null, "mở khi lên Teen",
+            _hud.SetChip(1, me.SkillDef != null ? me.SkillDef.Name : "Chiêu riêng", me.SkillDef == null, "mở khi lên Child", Sim.SkillCooldown01(Me), Sim.SkillReady(Me));
+            _hud.SetChip(2, me.DefenseDef != null ? me.DefenseDef.Name : "Khiên hệ", me.DefenseDef == null, "mở khi lên Adult",
                          h.BuffLeft > 0f ? 1f : Sim.DefendCooldown01(Me), Sim.DefendReady(Me));
             _hud.SetChip(3, me.UltimateDef != null ? me.UltimateDef.Name : "Tuyệt chiêu", me.UltimateDef == null, "mở khi lên Adult",
                          me.UltimateDef != null && !Sim.RageFull(Me) ? 1f - Sim.Rage01(Me) : 0f, Sim.UltimateReady(Me));

@@ -419,7 +419,7 @@ namespace PawAI.App
                 HabitKind k = kinds[_habitTry++ % kinds.Length];
                 if (!habits.Force(k)) GardenUi.Toast("Bé chưa làm được (đang ngủ / bận)");
             }
-            if (GUILayout.Button("Khoe kỹ năng", _button) && !habits.Force(HabitKind.SkillShow)) GardenUi.Toast("Bé chưa có kỹ năng để khoe (cần hệ + lên Child)");
+            if (GUILayout.Button("Khoe kỹ năng", _button) && !habits.Force(HabitKind.SkillShow)) GardenUi.Toast("Bé chưa có kỹ năng để khoe (cần tiến hóa vào hệ, lên Adult)");
             if (GUILayout.Button("Bỏ chờ", _button)) S.Get<HabitService>()?.ClearCooldowns();
             GUILayout.EndHorizontal();
             // vườn 16/12: trốn bụi, tưới rau bằng lá sen, bắt sâu, đi vệ sinh

@@ -134,7 +134,7 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void SkillsUnlockWithEvolution_BabyOnlyBasic_ChildElementSkill_AdultUltimate()
+        public void SkillsUnlockWithEvolution_BabyOnlyBasic_ElementOnlyAfterEvolvingIntoIt()
         {
             var baby = new BattleSession(BattleMode.BotFight, BotLevel.Easy, _pets, _evo, 4);
             var ev = new List<BattleEvent>();
@@ -147,20 +147,31 @@ namespace PawAI.Tests
             GrowTo(_cfg.Evolution.ChildAtDays + 0.5);
             Assert.AreEqual(EvolutionStage.Child, _evo.Stage);
             BattleKit child = BattleSession.KitOf(_evo);
-            Assert.AreEqual(1, child.SpecialLevel, "Child: chiêu hệ cấp 1");
-            Assert.AreNotEqual(BattleElement.None, child.Element, "hệ = dạng bé đang nghiêng tới");
-            Assert.AreEqual((int)_evo.LeaningForm, (int)child.Element);
-            Assert.IsFalse(child.ElementGuard, "thế thủ hệ chờ tới Teen");
+            Assert.AreEqual(1, child.SpecialLevel, "Child: Chiêu riêng (V)");
+            Assert.AreNotEqual(AdultForm.None, _evo.LeaningForm, "bé đang nghiêng tới 1 hệ...");
+            Assert.AreEqual(BattleElement.None, child.Element, "...nhưng chưa tiến hóa vào hệ thì chưa có chiêu hệ (Dat 16/12)");
+            Assert.IsFalse(child.ElementGuard);
             Assert.IsFalse(child.HasUltimate);
             var c = new BattleSession(BattleMode.BotFight, BotLevel.Easy, _pets, _evo, 4);
-            Assert.IsTrue(c.PlayerSwipe(S(SwipeKind.V)), "Child vuốt V ra chiêu hệ");
-            Assert.AreEqual(FormSkills.Special(child, 0).Name, c.Sim.SpecOf(0, MoveKind.Special).Name, "Phase 20: chiêu riêng của dạng Loài × Hệ");
+            Assert.IsTrue(c.PlayerSwipe(S(SwipeKind.V)), "Child vuốt V ra Chiêu riêng");
+            Assert.AreEqual("Chiêu riêng", c.Sim.SpecOf(0, MoveKind.Special).Name, "chiêu không hệ");
+            Assert.IsNull(HuntSkills.Defense(child), "săn: chưa có thủ hệ");
+            SkillBookEntry v = SkillBook.Moves(child, null, null, 3).Find(e => e.Move == MoveKind.Special);
+            Assert.IsTrue(v.Unlocked, "sổ chiêu: Chiêu riêng đã mở ở Child");
+            Assert.IsFalse(SkillBook.Moves(child, null, null, 3).Exists(e => e.Move == MoveKind.Special2), "sổ chiêu: chưa có ô chiêu hệ 2");
+            Assert.AreEqual(BattleElement.None, HuntSpecies.Melee(child).Element, "săn: đòn cào chưa mang hệ");
 
             GrowTo(_cfg.Evolution.TeenAtDays + 0.5);
-            Assert.IsTrue(BattleSession.KitOf(_evo).ElementGuard, "Teen: thế thủ hệ");
+            BattleKit teen = BattleSession.KitOf(_evo);
+            Assert.AreEqual(BattleElement.None, teen.Element, "Teen vẫn chưa có hệ");
+            Assert.IsFalse(teen.ElementGuard, "Teen: chưa có thế thủ hệ");
+            Assert.IsFalse(teen.HasSpecial2);
             GrowTo(_cfg.Evolution.AdultAtDays + 0.5);
             BattleKit adult = BattleSession.KitOf(_evo);
             Assert.AreEqual((int)_evo.Form, (int)adult.Element, "Adult: hệ đã chốt");
+            Assert.AreNotEqual(BattleElement.None, adult.Element);
+            Assert.IsTrue(adult.ElementGuard && adult.HasSpecial2 && adult.HasSpecial3, "tiến hóa vào hệ: mở cả 3 chiêu hệ + thế thủ hệ");
+            Assert.AreEqual(adult.Element, HuntSpecies.Melee(adult).Element, "săn: đòn cào mang hệ");
             Assert.AreEqual(2, adult.SpecialLevel, "Adult: chiêu riêng cấp 2");
             Assert.AreEqual(1, adult.UltimateLevel);
         }
@@ -182,7 +193,7 @@ namespace PawAI.Tests
             {
                 BattleSession.DebugElement = null;
             }
-            Assert.AreEqual((int)_evo.LeaningForm, (int)BattleSession.KitOf(_evo).Element, "tắt ép hệ: về dáng thật");
+            Assert.AreEqual(BattleElement.None, BattleSession.KitOf(_evo).Element, "tắt ép hệ: về dáng thật (Child chưa có hệ)");
         }
 
         [Test]

@@ -167,8 +167,8 @@ namespace PawAI.Battle
 
     /// <summary>
     /// Bộ chiêu khi săn theo hệ + giai đoạn (Phase 11.3) — cùng tên với chiêu PvP (Phase 20: tên chiêu riêng của dạng Loài × Hệ, FormSkills) cho dễ nhớ:
-    ///  Baby: chạy + tự lao tới cào. Child: đòn cào mang hiệu ứng + cách áp sát theo hệ (HuntSpecies.Melee) + nút chiêu hệ cấp 1.
-    ///  Teen: + nút thủ hệ. Đòn tự đánh luôn cận chiến ở mọi dạng; chỉ chiêu (nút V / Z) mới đánh xa (Dat 13/12).
+    ///  Baby: chạy + tự lao tới cào. Child / Teen của người chơi chưa có hệ (16/12): nút Chiêu riêng không hệ, chưa có thủ hệ.
+    ///  (Bộ chiêu có hệ dựng thẳng — Tháp, boss: Child đòn cào mang hiệu ứng + cách áp sát theo hệ (HuntSpecies.Melee) + nút chiêu hệ cấp 1, Teen + nút thủ hệ.) Đòn tự đánh luôn cận chiến ở mọi dạng; chỉ chiêu (nút V / Z) mới đánh xa (Dat 13/12).
     ///  Adult: chiêu hệ cấp 2 + nút Tuyệt chiêu (cần đầy Nộ). Ultimate: Tuyệt chiêu cấp 2.
     /// </summary>
     public static class HuntSkills
@@ -266,8 +266,8 @@ namespace PawAI.Battle
             HuntDefenseDef d = Defense(kit);
             HuntMeleeDef m = HuntSpecies.Melee(kit);
             string s = "Đứng yên: tự lao tới " + m.Name.ToLowerInvariant() + (m.Element != BattleElement.None ? " (" + HuntSpecies.MeleeEffect(m) + ")" : "");
-            s += v != null ? " · Chiêu: " + v.Name : " · Chiêu hệ mở khi lên Child";
-            s += d != null ? " · Thủ: " + d.Name : " · Thủ hệ mở khi lên Teen";
+            s += v != null ? " · Chiêu: " + v.Name : " · Chiêu mở khi lên Child";
+            s += d != null ? " · Thủ: " + d.Name : " · Thủ hệ mở khi tiến hóa vào hệ (Adult)";
             s += z != null ? " · Tuyệt chiêu: " + z.Name : " · Tuyệt chiêu mở khi lên Adult";
             return s;
         }

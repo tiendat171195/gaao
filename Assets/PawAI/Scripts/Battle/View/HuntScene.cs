@@ -405,8 +405,8 @@ namespace PawAI.Battle.View
                     Shake(0.08f);
                     break;
                 case HuntEventKind.Locked:
-                    _hud.Hint(e.Value == 0 ? "Chiêu hệ mở khi bé lên Child — chăm bé lớn nhé!"
-                            : e.Value == 1 ? "Thủ hệ mở khi bé lên Teen — chăm bé lớn nhé!"
+                    _hud.Hint(e.Value == 0 ? "Chiêu riêng mở khi bé lên Child — chăm bé lớn nhé!"
+                            : e.Value == 1 ? "Thủ hệ mở khi bé tiến hóa vào hệ (Adult) — chăm bé lớn nhé!"
                             : "Tuyệt chiêu mở khi bé lên Adult — chăm bé lớn nhé!", 2f);
                     Sfx.Play(SoundId.Wrong, 0.3f, 1.3f);
                     break;
@@ -533,8 +533,8 @@ namespace PawAI.Battle.View
                 if (m.IsAlive && (m.Def.Boss || (m.Elite && (boss == null || !boss.Def.Boss)))) boss = m;   // trùm trước, không có thì quái đầu đàn
             string bossName = boss == null ? null : boss.Def.Boss ? boss.Def.Name + (boss.BossPhase > 0 ? " · giai đoạn 2" : "") : boss.Def.Name + " đầu đàn";
             _hud.SetBoss(bossName, boss != null ? boss.Hp01 : 0f, boss != null ? boss.Poise / Mathf.Max(1f, sim.Config.PoiseMax) : 0f, boss != null && boss.StaggerLeft > 0f);
-            _hud.SetSkill(0, sim.SkillDef != null ? sim.SkillDef.Name : "Chiêu hệ", sim.SkillDef == null, "mở khi lên Child", sim.SkillCooldown01, sim.SkillReady);
-            _hud.SetSkill(1, sim.DefenseDef != null ? sim.DefenseDef.Name : "Thủ hệ", sim.DefenseDef == null, "mở khi lên Teen",
+            _hud.SetSkill(0, sim.SkillDef != null ? sim.SkillDef.Name : "Chiêu riêng", sim.SkillDef == null, "mở khi lên Child", sim.SkillCooldown01, sim.SkillReady);
+            _hud.SetSkill(1, sim.DefenseDef != null ? sim.DefenseDef.Name : "Thủ hệ", sim.DefenseDef == null, "mở khi lên Adult",
                           h.BuffLeft > 0f ? 1f : sim.DefendCooldown01, sim.DefendReady);
             _hud.SetSkill(2, sim.UltimateDef != null ? sim.UltimateDef.Name : "Tuyệt chiêu", sim.UltimateDef == null, "mở khi lên Adult",
                           sim.UltimateDef != null && !sim.RageFull ? 1f - h.Rage / Mathf.Max(1f, sim.Config.RageMax) : 0f, sim.UltimateReady);

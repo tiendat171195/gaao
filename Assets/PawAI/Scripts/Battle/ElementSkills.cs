@@ -3,15 +3,15 @@ using PawAI.Pet;
 
 namespace PawAI.Battle
 {
-    /// <summary>Hệ của thú khi đấu (Phase 11) = dạng Adult; trước Adult = dạng bé đang nghiêng tới. Số giống AdultForm.</summary>
+    /// <summary>Hệ của thú khi đấu (Phase 11) = dạng Adult đã chốt; trước Adult chưa có hệ (16/12: nghiêng tới dạng nào cũng chưa có chiêu hệ). Số giống AdultForm.</summary>
     public enum BattleElement { None = 0, Fire = 1, Water = 2, Light = 3, Steel = 4, Shadow = 5 }
 
     /// <summary>
     /// Bộ chiêu 1 bên mang vào trận: hệ + giai đoạn tiến hóa (0 Baby … 4 Ultimate) + loài (Phase 19). Chiêu mở dần theo tiến hóa (Phase 11, Phase 16):
     ///  * Baby: chỉ cắn (chạm), húc (giữ rồi thả), nhảy + bổ xuống, né, đỡ;
-    ///  * Child: mở chiêu hệ 1 (vd Lửa: Cầu lửa, vẽ dấu ∧);
-    ///  * Teen: chiêu hệ 2 (vd Lửa: Lốc lửa, vẽ xoắn ốc) + thế đỡ thành thế thủ hệ (vd Thép: giáp thép mọc trên thân);
-    ///  * Adult: chiêu hệ 3 (vd Lửa: Phun lửa, vẽ chữ W) + Tuyệt chiêu hệ (cần đầy Nộ, vd Lửa: Thiên thạch, vẽ ngôi sao);
+    ///  * Child / Teen (thú của người chơi + đối thủ 1vs1): chưa có hệ (16/12) — chỉ Chiêu riêng không hệ (vẽ V), dù đang nghiêng tới dạng nào;
+    ///  * Adult (tiến hóa vào hệ): mở cả 3 chiêu hệ + thế thủ hệ + Tuyệt chiêu hệ (cần đầy Nộ, vd Lửa: Thiên thạch, vẽ ngôi sao);
+    ///  (bộ chiêu dựng thẳng bằng constructor — Tháp, boss — vẫn mở theo luật cũ: Child chiêu hệ 1, Teen chiêu hệ 2 + thế thủ hệ, Adult chiêu hệ 3;)
     ///  * Ultimate: Tuyệt chiêu lên cấp 2.
     /// Mỗi chiêu 1 hình vẽ riêng theo hệ (<see cref="SkillGestures"/>).
     /// Phase 19: loài (số của PawAI.Pet.Species, −1 = không theo loài = luật cũ) + biến thể quyết định hệ số chỉ số,
@@ -38,9 +38,15 @@ namespace PawAI.Battle
             Variant = Species >= 0 && variant > 0 ? variant : 0;
         }
 
-        /// <summary>Từ số giai đoạn (EvolutionStage) + số dạng (AdultForm; trước Adult là dạng đang nghiêng).</summary>
+        /// <summary>Giai đoạn bé có hệ: Adult = lúc tiến hóa vào dạng hệ (mô hình Adult / Ultimate riêng theo hệ).</summary>
+        public const int ElementStage = 3;
+
+        /// <summary>
+        /// Từ số giai đoạn (EvolutionStage) + số dạng (AdultForm). Trước Adult bỏ qua dạng (người chơi vẫn gửi dạng đang nghiêng để dựng dáng),
+        /// nên bé chưa tiến hóa vào hệ thì không có chiêu hệ / thế thủ hệ — máy chủ dựng trận 1vs1 cũng theo đúng luật này.
+        /// </summary>
         public static BattleKit For(int stage, int form) =>
-            new BattleKit(form >= 1 && form <= 5 ? (BattleElement)form : BattleElement.None, stage);
+            new BattleKit(stage >= ElementStage && form >= 1 && form <= 5 ? (BattleElement)form : BattleElement.None, stage);
 
         /// <summary>Phase 19: thêm loài + biến thể đọc từ mã DNA (mã trống / hỏng = không theo loài).</summary>
         public static BattleKit For(int stage, int form, string dnaCode)

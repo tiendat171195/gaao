@@ -110,7 +110,8 @@ namespace PawAI.Battle
                     default:
                     {
                         SkillSpec spec = FormSkills.SlotSpec(kit, slot);   // Phase 20: chiêu riêng của dạng Loài × Hệ
-                        e.Unlocked = spec != null;
+                        // bé chưa có hệ (chưa tiến hóa vào hệ): Chiêu riêng (V) từ Child, Tuyệt chiêu (Z) theo giai đoạn — không có ô chiêu hệ
+                        e.Unlocked = spec != null || kit.Element == BattleElement.None && (slot == 0 ? kit.HasSpecial : slot == 3 && kit.HasUltimate);
                         if (spec == null) spec = Preview(kit, slot, cfg);
                         e.Shape = SkillGestures.Drawn(kit.Element, slot);
                         e.Name = spec.Name;

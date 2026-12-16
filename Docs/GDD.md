@@ -975,6 +975,11 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Nút chân mèo góc dưới phải** (Dat đổi ý cùng ngày: "chạm vào bé thì mất tương tác touch bé", "Nút chân mèo nhưng làm góc bên phải dưới"): bung cột nút tròn phía trên, chữ bên trái: Cho ăn (sáng vàng khi bé đói, mở khay đồ ăn G56), Chơi bóng (có bóng), Trò chuyện, Ra ngoài, Tập & đấu (khi cổng sân sau bật), Sổ tay / Nhật ký, Hòm thư trên cùng (quà, nhiệm vụ, cài đặt; chấm đỏ cả trên nút chân mèo khi có quà). Còn trứng thì chỉ có Hòm thư. Bấm nút, chạm lại chân mèo hoặc chạm chỗ khác thì đóng. 3 lần đầu có gợi ý "Chạm để chọn việc ›" cạnh nút.
   - **Chạm bé** vẫn là vuốt ve / chọc bé như cũ. Các vật trong vườn (khay, biển, cổng, hòm thư) vẫn chạm được như cũ.
 
+- **G58 · Chưa tiến hóa vào hệ thì chưa có chiêu hệ (16/12/2026, `Battle/ElementSkills.cs` `BattleKit.For`, `Battle/BattleSession.cs` `KitOf`).** Dat: "Bé đang baby nhưng lại có skill hệ rồi... Dù bé đang nghiêng hướng tiến hóa đó cũng k nên cho skill hệ trước khi tiến hóa".
+  - Baby / Child / Teen của người chơi (và đối thủ 1vs1 dựng từ Stage + Form, cả máy chủ) không có hệ: đòn cào thường, Chiêu riêng không hệ (nút V / vẽ V) từ Child, chưa có khiên / thủ hệ. Dạng đang nghiêng vẫn gửi lên để dựng dáng, chỉ không thành chiêu.
+  - Lên Adult (tiến hóa vào hệ, chốt dạng): mở cùng lúc 3 chiêu hệ + khiên / thủ hệ + Tuyệt chiêu hệ. Ultimate: Tuyệt chiêu cấp 2.
+  - Đối thủ Tháp + boss dựng thẳng bộ chiêu có hệ nên vẫn theo luật cũ (Child chiêu hệ 1, Teen chiêu hệ 2 + thủ hệ).
+
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 
 | Gene | Khoảng | Bit | Ghi chú |

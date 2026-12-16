@@ -36,17 +36,26 @@ namespace PawAI.Tests
             Assert.IsFalse(baby.HasSpecial);
             Assert.IsFalse(baby.HasUltimate);
             Assert.IsFalse(baby.ElementGuard);
-            Assert.AreEqual(1, BattleKit.For(1, 1).SpecialLevel, "Child: chiêu hệ cấp 1");
-            Assert.IsTrue(BattleKit.For(2, 4).ElementGuard, "Teen: thế thủ hệ");
+            // Dat 16/12: thú chưa tiến hóa vào hệ (Child / Teen) chưa có hệ, dù dạng gửi lên là dạng đang nghiêng (cả máy chủ dựng 1vs1)
+            Assert.AreEqual(BattleElement.None, BattleKit.For(1, 1).Element, "Child: chưa có hệ");
+            Assert.AreEqual(1, BattleKit.For(1, 1).SpecialLevel, "Child: Chiêu riêng");
+            Assert.AreEqual(BattleElement.None, BattleKit.For(2, 4).Element, "Teen: chưa có hệ");
+            Assert.IsFalse(BattleKit.For(2, 4).ElementGuard, "Teen: chưa có thế thủ hệ");
+            Assert.AreEqual(BattleElement.Steel, BattleKit.For(3, 4).Element, "Adult: hệ đã chốt");
+            Assert.IsTrue(BattleKit.For(3, 4).ElementGuard && BattleKit.For(3, 4).HasSpecial3, "Adult: mở hết chiêu hệ + thế thủ hệ");
+            Assert.AreEqual("Chiêu riêng", FormSkills.SpecialLabel(BattleKit.For(1, 1)));
+            // bộ chiêu dựng thẳng (Tháp, boss) vẫn mở dần theo giai đoạn
+            Assert.AreEqual(1, new BattleKit(BattleElement.Fire, 1).SpecialLevel, "Child có hệ: chiêu hệ cấp 1");
+            Assert.IsTrue(new BattleKit(BattleElement.Steel, 2).ElementGuard, "Teen có hệ: thế thủ hệ");
             Assert.AreEqual(2, BattleKit.For(3, 1).SpecialLevel, "Adult: chiêu riêng");
             Assert.AreEqual(1, BattleKit.For(3, 1).UltimateLevel);
             Assert.AreEqual(2, BattleKit.For(4, 1).UltimateLevel, "Ultimate: Tuyệt chiêu cấp 2");
             Assert.AreEqual(BattleElement.None, BattleKit.For(3, 0).Element);
-            Assert.AreEqual("Cầu lửa", FormSkills.SpecialLabel(BattleKit.For(1, 1)));
+            Assert.AreEqual("Cầu lửa", FormSkills.SpecialLabel(new BattleKit(BattleElement.Fire, 1)));
             Assert.AreEqual("Cầu lửa", FormSkills.SpecialLabel(BattleKit.For(3, 1)), "chiêu hệ 1 giữ nguyên khi lớn (Phase 16)");
-            Assert.IsNull(FormSkills.SlotSpec(BattleKit.For(1, 1), 1), "Child: chưa có chiêu hệ 2");
-            Assert.AreEqual("Lốc lửa", FormSkills.SlotSpec(BattleKit.For(2, 1), 1).Name, "Teen: chiêu hệ 2 (lốc xoáy)");
-            Assert.IsNull(FormSkills.SlotSpec(BattleKit.For(2, 1), 2));
+            Assert.IsNull(FormSkills.SlotSpec(new BattleKit(BattleElement.Fire, 1), 1), "Child có hệ: chưa có chiêu hệ 2");
+            Assert.AreEqual("Lốc lửa", FormSkills.SlotSpec(new BattleKit(BattleElement.Fire, 2), 1).Name, "Teen có hệ: chiêu hệ 2 (lốc xoáy)");
+            Assert.IsNull(FormSkills.SlotSpec(new BattleKit(BattleElement.Fire, 2), 2));
             Assert.AreEqual("Phun lửa", FormSkills.SlotSpec(BattleKit.For(3, 1), 2).Name, "Adult: chiêu hệ 3");
             Assert.IsNull(FormSkills.SlotSpec(BattleKit.For(3, 0), 0), "không hệ: không có ô chiêu hệ");
             Assert.AreEqual("Giáp thép", ElementSkills.Guard(BattleElement.Steel, true).Name);
