@@ -362,10 +362,20 @@ namespace PawAI.Battle.View
             _big.transform.localScale = Vector3.one * 1.25f;
         }
 
+        /// <summary>Số đếm ngược đầu trận (3, 2, 1): chữ lớn giữa màn, nảy to rồi co lại.</summary>
+        public void Count(int n, float seconds)
+        {
+            Big(n.ToString(), seconds);
+            _big.transform.localScale = Vector3.one * 2.2f;
+        }
+
         /// <summary>
         /// Màn VS lúc vào trận, theo đường chéo của camera: thẻ đối thủ trượt vào từ góc phải trên, thẻ bé mình từ góc trái dưới,
-        /// dải sáng chéo giữa 2 thẻ + chữ VS nảy, dòng khắc hệ; ~2,2 giây rồi "ĐÁNH!".
+        /// dải sáng chéo giữa 2 thẻ + chữ VS nảy, dòng khắc hệ; <see cref="VsSeconds"/> giây rồi màn trận đếm 3 · 2 · 1 · "ĐÁNH!".
         /// </summary>
+        /// <summary>Màn VS đứng bao lâu (giây) — màn trận chờ hết rồi mới đếm ngược.</summary>
+        public const float VsSeconds = 2.2f;
+
         public void ShowVs(string me, BattleElement myEl, string mySub, string foe, BattleElement foeEl, string foeSub, string matchLine = null)
         {
             if (_vs != null) Destroy(_vs);
@@ -397,7 +407,7 @@ namespace PawAI.Battle.View
             }
             foreach (Graphic g in layer.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
             _vs = layer.gameObject;
-            _vsT = 2.2f;
+            _vsT = VsSeconds;
         }
 
         private static RectTransform VsCard(RectTransform layer, string name, string sub, BattleElement e, Vector2 pos)
@@ -593,18 +603,17 @@ namespace PawAI.Battle.View
             float dt = Time.unscaledDeltaTime;
             if (_hintT > 0f && (_hintT -= dt) <= 0f) _hintBox.gameObject.SetActive(false);
             if (_bigT > 0f && (_bigT -= dt) <= 0f) _big.text = "";
-            _big.transform.localScale = Vector3.MoveTowards(_big.transform.localScale, Vector3.one, dt * 2f);
+            _big.transform.localScale = Vector3.MoveTowards(_big.transform.localScale, Vector3.one, dt * (_big.transform.localScale.x > 1.3f ? 5f : 2f));
             if (_vs != null)
             {
                 _vsT -= dt;
-                float k = UiPop.EaseOutBack(Mathf.Clamp01((2.2f - _vsT) / 0.4f));
+                float k = UiPop.EaseOutBack(Mathf.Clamp01((VsSeconds - _vsT) / 0.4f));
                 if (_vsFoe != null) _vsFoe.anchoredPosition = Vector2.LerpUnclamped(_vsFoeTo + new Vector2(1400f, 800f), _vsFoeTo, k);
                 if (_vsMe != null) _vsMe.anchoredPosition = Vector2.LerpUnclamped(_vsMeTo + new Vector2(-1400f, -800f), _vsMeTo, k);
                 if (_vsT <= 0f)
                 {
                     Destroy(_vs);
                     _vs = null;
-                    Big("ĐÁNH!", 0.9f);
                 }
             }
             if (_quitArm > 0f && (_quitArm -= dt) <= 0f)

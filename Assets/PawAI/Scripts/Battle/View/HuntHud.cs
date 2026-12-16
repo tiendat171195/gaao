@@ -398,6 +398,13 @@ namespace PawAI.Battle.View
             _big.transform.localScale = Vector3.one * 1.25f;
         }
 
+        /// <summary>Số đếm ngược đầu trận (3, 2, 1): chữ lớn giữa màn, nảy to rồi co lại.</summary>
+        public void Count(int n, float seconds)
+        {
+            Big(n.ToString(), seconds);
+            _big.transform.localScale = Vector3.one * 2.2f;
+        }
+
         public void ShowResult(string title, string body, IList<KeyValuePair<string, Action>> buttons)
         {
             if (_result != null) return;
@@ -429,7 +436,7 @@ namespace PawAI.Battle.View
             _combo.color = new Color(cc.r, cc.g, cc.b, _comboFade < 1f ? Mathf.Max(0f, _comboFade) : 1f);
             if (_poiseFlash > 0f) _poiseFlash -= dt;
             if (_bigT > 0f && (_bigT -= dt) <= 0f) _big.text = "";
-            _big.transform.localScale = Vector3.MoveTowards(_big.transform.localScale, Vector3.one, dt * 2f);
+            _big.transform.localScale = Vector3.MoveTowards(_big.transform.localScale, Vector3.one, dt * (_big.transform.localScale.x > 1.3f ? 5f : 2f));
             float glow = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 9f);
             for (int i = 0; i < _buttons.Length; i++)
             {

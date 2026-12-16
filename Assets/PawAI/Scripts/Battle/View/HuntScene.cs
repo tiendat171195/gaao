@@ -59,6 +59,10 @@ namespace PawAI.Battle.View
         private Quaternion _camRot;
         private float _camFov, _shake, _slow, _slowScale = 0.4f, _freeze, _endT = -1f, _introT = 5f, _weakHintT;
         private bool _pounceTaught;
+
+        // đầu ải: tên ải → 3 · 2 · 1 · "ĐÁNH!" — tới lúc đó quái và bé đứng yên, chưa nhận kéo / nút (Dat 16/12)
+        private const float TitleSeconds = 1.6f;
+        private FightCountdown _count;
         private HuntTutorial _tut;
         private SettingsService _settings;
         private HuntHud _hud;
@@ -116,7 +120,8 @@ namespace PawAI.Battle.View
             _input = new LegacyPointerInput();
             float dpi = Screen.dpi > 0 ? Mathf.Max(1f, Screen.dpi / 160f) : 1f;
             _stick = new HuntStick(dpi);
-            _hud.Big(o.Code + " · " + o.Title, 2f);
+            _hud.Big(o.Code + " · " + o.Title, TitleSeconds);
+            _count = new FightCountdown(TitleSeconds);
             if (_tut != null) _introT = 0f;   // nhắc nút Vồ / chiêu đã nằm trong các bước Mẹo
             if (_tut == null || (_session.Plan.Goal != HuntGoal.Clear && _session.Plan.Goal != HuntGoal.Boss))
                 _hud.Hint(_session.Plan.Goal == HuntGoal.Clear || _session.Plan.Goal == HuntGoal.Boss
@@ -124,7 +129,6 @@ namespace PawAI.Battle.View
                     : "Mục tiêu: " + _session.Plan.GoalText, 5f);
             UpdateHud();
             Sfx.Music(MusicId.Battle, 0.36f);
-            Sfx.Play(SoundId.Fight, 0.5f);
             _log.Info("[PawAI] Đi săn: " + o.Code + " " + o.Title + " · " + _session.Plan.TotalMonsters + " quái · " +
                       HuntSkills.Describe(_session.Sim.Kit));
         }
@@ -140,7 +144,7 @@ namespace PawAI.Battle.View
         /// </summary>
         private void OnAuto()
         {
-            if (_session.Finished) return;
+            if (_session.Finished || !_count.Done) return;
             if (!_session.CanAuto)
             {
                 int left = Mathf.Max(1, _session.FightsToLearn - _session.Taught);
@@ -155,7 +159,7 @@ namespace PawAI.Battle.View
         /// <summary>Bấm nút chiêu: chưa mở thì nhắc mở khi lớn tới đâu (Sim cũng báo Locked).</summary>
         private void Press(int slot)
         {
-            if (_session.Finished) return;
+            if (_session.Finished || !_count.Done) return;
             if (slot == 3)
             {
                 if (!_session.Pounce() && _session.Sim.Hunter.PounceCd <= 0f && _session.Sim.Hunter.Action != HunterAction.Pounce)
@@ -173,6 +177,7 @@ namespace PawAI.Battle.View
         {
             if (_session == null || _hud.HowToOpen) return;   // đang đọc thẻ cách chơi: chờ
             float dt = Time.deltaTime;
+            if (!_count.Done && !_session.Finished && Countdown(dt)) return;
             if (_freeze > 0f)   // khựng hình rất ngắn khi vồ trúng / chí mạng / phá thế: đòn có "lực"
             {
                 _freeze -= dt;
@@ -204,6 +209,27 @@ namespace PawAI.Battle.View
         }
 
         /// <summary>Chạm ngoài các nút = cần điều khiển nổi (gốc ở chỗ chạm), nhấc tay = đứng yên.</summary>
+        /// <summary>Đầu ải: tên ải → 3 · 2 · 1 → "ĐÁNH!". Trong lúc đếm trận chưa chạy, bé / quái thở tại chỗ. true = còn đang đếm.</summary>
+        private bool Countdown(float dt)
+        {
+            int beat = _count.Tick(dt);
+            if (beat > 0)
+            {
+                _hud.Count(beat, _count.BeatSeconds * 0.95f);
+                Sfx.Play(SoundId.Chime, 0.35f, beat == 1 ? 1.25f : 1f);
+            }
+            else if (beat == 0)
+            {
+                _hud.Big("ĐÁNH!", 0.9f);
+                Sfx.Play(SoundId.Fight, 0.5f);
+                return false;
+            }
+            _input.Read();   // bỏ chạm trong lúc đếm
+            SyncViews(dt);
+            UpdateHud();
+            return true;
+        }
+
         private void ReadInput()
         {
             PointerSample p = _input.Read();
@@ -569,6 +595,7 @@ namespace PawAI.Battle.View
                     _hud.SetGoal(null);
                     break;
             }
+            if (!_count.Done && !_session.Finished) return;   // đang đếm ngược: Mẹo / nhắc nút đợi tới lúc "ĐÁNH!"
             UpdateTutorial();
             if (_introT > 0f && (_introT -= Time.deltaTime) <= 0f && !_session.Finished)
             {

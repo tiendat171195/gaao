@@ -1086,3 +1086,10 @@
   - Vườn: nhà quay cửa ra vườn (`GardenSpots.HouseYaw = 90`), chòi ngủ đứng cạnh nhà, sửa toạ độ ổ trong chòi (`NestInBox` sai dấu); khi tải game mà bé đang ngủ thì đặt bé lên đệm.
   - Suối: `WaterPlay.WadePath` chọn đoạn lội; bé bước xuống suối, lội theo dòng, rình và vồ nước, lên bờ rũ lông (`GardenHabits` pha 10–15). `PetBrain` tính giờ thói quen theo `plan.Seconds` (trước bị cắt ở 16 s). Shader nước suối thêm vệt dòng chảy sáng cả ban đêm; luôn có vài lá trôi trên suối (`GardenLeaves`).
   - Test: 1214 logic + 10 máy chủ qua, compile check qua. Chưa thử trong Unity (shader suối chưa được Unity dịch).
+
+- **16/12/2026 — Đếm ngược 3 · 2 · 1 · "ĐÁNH!" đầu trận** (Dat: "leo tháp trước khi bắt đầu nên đếm ngược 3 2 1. Hiện tại chưa xong giới thiệu đã lao vào đánh"; GDD G59):
+  - `FightCountdown` (C# thuần): chờ phần giới thiệu xong rồi 3 · 2 · 1 (0,75 giây mỗi số) · "ĐÁNH!". Trước "ĐÁNH!" trận chưa chạy, chạm / nút chưa nhận, 2 bên thở tại chỗ.
+  - `DuelScene` (Leo tháp + 1vs1 + đấu tập): màn VS chạy hết (`DuelHud.VsSeconds` 2,2 giây) rồi mới đếm; VS không tự hiện "ĐÁNH!" nữa. Trận qua máy chủ: chỉ báo sẵn sàng sau "ĐÁNH!", máy chủ chờ cả 2 bên (đối thủ chậm hơn thì hiện "Chờ đối thủ vào trận...").
+  - `HuntScene` (ải săn quái): tên ải 1,6 giây rồi đếm; Mẹo lần đầu, nhắc nút, nút chiêu / Tự đánh chờ tới "ĐÁNH!".
+  - `DuelHud.Count` / `HuntHud.Count`: số lớn giữa màn nảy to rồi co, tiếng chuông (số 1 cao hơn), "ĐÁNH!" kèm tiếng vào trận.
+  - Test: `FightCountdownTests`. 1218 logic + 10 máy chủ qua, compile check qua. Chưa thử trong Unity.

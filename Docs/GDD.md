@@ -979,6 +979,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Baby / Child / Teen của người chơi (và đối thủ 1vs1 dựng từ Stage + Form, cả máy chủ) không có hệ: đòn cào thường, Chiêu riêng không hệ (nút V / vẽ V) từ Child, chưa có khiên / thủ hệ. Dạng đang nghiêng vẫn gửi lên để dựng dáng, chỉ không thành chiêu.
   - Lên Adult (tiến hóa vào hệ, chốt dạng): mở cùng lúc 3 chiêu hệ + khiên / thủ hệ + Tuyệt chiêu hệ. Ultimate: Tuyệt chiêu cấp 2.
   - Đối thủ Tháp + boss dựng thẳng bộ chiêu có hệ nên vẫn theo luật cũ (Child chiêu hệ 1, Teen chiêu hệ 2 + thủ hệ).
+- **G59 · Đếm ngược 3 · 2 · 1 · "ĐÁNH!" đầu trận (16/12/2026, `Battle/FightCountdown.cs`, `Battle/View/DuelScene.cs`, `Battle/View/HuntScene.cs`).** Dat: "leo tháp trước khi bắt đầu nên đếm ngược 3 2 1. Hiện tại chưa xong giới thiệu đã lao vào đánh". Giới thiệu (VS / tên ải) chạy hết → 3 · 2 · 1 → "ĐÁNH!"; trước đó trận đứng yên, không nhận lệnh. Áp cho Leo tháp, 1vs1, ải săn quái.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

@@ -122,6 +122,9 @@ namespace PawAI.Battle.View
         private readonly Queue<string> _howToQueue = new Queue<string>();
         private float _howToT;
 
+        // đầu trận: màn VS chạy hết rồi 3 · 2 · 1 · "ĐÁNH!" — tới lúc đó 2 bên đứng yên, chưa nhận chạm (Dat 16/12)
+        private FightCountdown _count;
+
         public static DuelScene Enter(ServiceLocator s, DuelOptions options, Action onExit)
         {
             if (options?.Session == null || options.Local == null) throw new ArgumentNullException(nameof(options));
@@ -196,8 +199,8 @@ namespace PawAI.Battle.View
             _input = new LegacyPointerInput();
             _gestures = new DuelGestures();
             UpdateHud();
+            _count = new FightCountdown(DuelHud.VsSeconds);
             Sfx.Music(MusicId.Battle, 0.36f);
-            Sfx.Play(SoundId.Fight, 0.55f);
             _log.Info("[PawAI] Vào trận 1vs1" + (_session.Networked ? " (máy chủ)" : "") + ": " + HuntSkills.Describe(me.Kit) + " vs " + HuntSkills.Describe(foe.Kit));
         }
 
@@ -239,6 +242,7 @@ namespace PawAI.Battle.View
             if (_session == null) return;
             if (_hud.HowToOpen && !_session.Networked) return;   // đang đọc thẻ cách chơi (trận trên máy): chờ
             float dt = Time.deltaTime;
+            if (!_count.Done && !_session.Finished && Countdown(dt)) return;
             float view = dt;
             if (_freeze > 0f)
             {
@@ -293,6 +297,31 @@ namespace PawAI.Battle.View
                 Pay();
             }
             if (_endT > 0f && !_resultShown && (_endT -= Time.deltaTime) <= 0f) ShowResult();
+        }
+
+        /// <summary>
+        /// Đầu trận: VS → 3 · 2 · 1 → "ĐÁNH!". Trong lúc đếm trận chưa chạy (trận qua máy chủ: chưa báo sẵn sàng, máy chủ chờ),
+        /// 2 bé thở / đứng thủ thế tại chỗ. true = còn đang đếm (frame này không chạy trận).
+        /// </summary>
+        private bool Countdown(float dt)
+        {
+            int beat = _count.Tick(dt);
+            if (beat > 0)
+            {
+                _hud.Count(beat, _count.BeatSeconds * 0.95f);
+                Sfx.Play(SoundId.Chime, 0.35f, beat == 1 ? 1.25f : 1f);
+            }
+            else if (beat == 0)
+            {
+                _hud.Big("ĐÁNH!", 0.9f);
+                Sfx.Play(SoundId.Fight, 0.55f);
+                return false;
+            }
+            for (int i = 0; i < 2; i++)
+                if (_views[i] != null) _views[i].Tick(Sim.Fighters[i].Body, dt);
+            _mon?.Tick(dt);
+            UpdateHud();
+            return true;
         }
 
         /// <summary>Ngón tay → gesture → lệnh: kéo = hướng chạy, nhấc tay = thao tác (nếu có). Vệt sáng + vòng tiến độ + cần điều khiển.</summary>
