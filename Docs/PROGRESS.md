@@ -733,6 +733,7 @@
 - Chỗ chưa đạt "mạnh": Mèo Sáng khi săn yếu hẳn ở trùm 1-6 / 2-6 (tay vụng thắng 27% / 40%, tay khá 60% / 62%; hệ khác 75–100%), Tuyệt chiêu Thép sức mỗi đòn chỉ bằng chiêu Vồ Thiết Trảo.
 - Chỉnh: tia Vuốt Sao Băng (chiêu Sáng cấp 1) khi săn 2,3 → 3,2; Cào Chớp ×1,25 → ×1,4; Thiết Miêu Bất Hoại 3,4 → 3,8 (Kim Cương Bất Hoại 3,8 → 4,25). `DuelConfig` chia ngược đúng tỉ lệ (MeleeMul / SkillMul Sáng, UltimateMul Thép) nên 1vs1 + Leo tháp y hệt (Tools/DuelBalance ra đúng số cũ). Sau chỉnh Mèo Sáng: trùm 1-6 thắng 50 / 82 / 100%, 2-6 thắng 70 / 90 / 97%.
 - Test: thêm 5 `CatKitTests` (đủ khiên / 2 chiêu / Tuyệt chiêu, 15 hình không trùng, đòn thường không với tới quái ở xa, Mèo Sáng thắng trùm sớm, tăng Sáng bị triệt tiêu ở 1vs1). Chưa xem trong Unity.
+
 ### Phase 27 — Brain riêng cho từng bé, mốc 1: nền não v2 (nhánh claude/element-habits, Dec 15, 2026)
 - Dat (15/12): Brain là tính năng chính của PawAI. Bé sơ sinh theo loài, học từ cách chủ chăm (việc gì, giờ nào), cách chủ đánh, môi trường; dùng để nói chuyện (chỉ qua Brain, bỏ câu mẫu), mong muốn, nhật ký, tự đánh. Mỗi bé 1 não, bé mất thì bé mới có não sơ sinh. Plan 7 mốc: claude.ai/artifact/EfaDWPj94yQHGPtVdP1v3m. 6 điểm Dat chốt: chỉ LLM nói (không LLM thì kêu tiếng mèo dễ thương), có chat chủ ↔ bé, nút Auto mờ + tiến trình, thói quen phai 3-5 ngày, lưu trên máy (sao lưu não lên mây để sau), không có màn "bé học được gì" mà bé tự nói từ thói quen.
 - Mốc 1 (`Pet/Brain/OwnerModel.cs` mới + `Brain.cs`): `BrainData` thêm `Version` (2), `Species`, `Owner` (lịch của chủ: 8 việc × 48 ô nửa giờ, phai nửa đời 60 giờ, chủ đổi giờ thì 3-5 ngày bé đổi theo, 3 ngày liền đúng giờ là "chắc"), `Days` (nhật ký 7 ngày: việc chủ làm, mưa / nắng / đêm, trận săn, bỏ bê), `Hunt` (chỗ giữ cách chủ dạy đánh khi săn, mốc 3 ghi), `Trust`, `SelfReliance`. `SpeciesMind` = não sơ sinh theo loài (Mèo: tò mò + lười + ham ăn hơn, ít bám, tin chủ 0,3, cần 10 trận để học đánh, giọng "cat"); loài khác dùng bộ chung.
@@ -767,8 +768,6 @@
 
 - Brain thêm 5 (15/12): ô chat có hàng gợi ý cuộn ngang: gọi tên bé ("Mi ơi", tên dài gọi chữ đầu), "Lại đây", "Ngồi xuống", tiếng kêu của loài ("Meo meo"), "Ngoan quá", "Chơi nhé". Chạm là gửi như gõ, bé học y như vậy. Lệnh mới "ngồi xuống" (bé hiểu rồi thì ngồi ngay tại chỗ nhìn bạn); chủ kêu giống tiếng bé thì bé kêu đáp lại, quen nhanh như giọng điệu. Test: ChatSuggestionTests. Ô chat giữ 120 ký tự, có dòng đếm "Còn N ký tự" (còn ≤20 thì đổi màu hồng).
 - Model AI do game tự chọn theo RAM máy (15/12, Dat): từ 3,5 GB dùng Qwen 3.5 0.8B (~550 MB), 3 đến 3,5 GB dùng Qwen 2.5 0.5B (~400 MB), dưới 3 GB không tải (bé chỉ kêu). Bỏ nút "Đổi sang..." ở hòm thư; mở game thì xóa file model khác nếu còn (máy chỉ giữ 1 model).
-
-
 
 ## Quyết định đã chốt
 
