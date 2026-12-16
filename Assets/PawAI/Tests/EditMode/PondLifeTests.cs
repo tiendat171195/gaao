@@ -103,6 +103,36 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void Wade_StepsIntoTheStream_WadesAlong_ClimbsOutOnDryBank()
+        {
+            // Dat 16/12 tối: "suối thì bé chưa đi lên chơi được" — bé bước xuống lội suối, không chỉ đứng bờ khều
+            SceneryPlan plan = Plan();
+            List<WaterSpot> spots = WaterPlay.Spots(_terrain, plan.Items);
+            int wadeable = 0;
+            foreach (WaterSpot s in spots)
+            {
+                if (!WaterPlay.WadePath(_terrain, s, plan.Items, out Vector2 enter, out Vector2 end, out Vector2 exit)) continue;
+                Assert.IsTrue(s.Stream, "chỉ lội suối, không lội ao (ao sâu: tắm ở bãi tắm)");
+                wadeable++;
+                Assert.IsTrue(_terrain.InStream(enter, out _), "bước xuống giữa dòng");
+                Assert.IsTrue(_terrain.InStream(end, out float surface), "lội tới vẫn trong lòng suối");
+                Assert.AreEqual(WaterPlay.WadeLength, Vector2.Distance(enter, end), 0.35f, "lội 1 đoạn ngắn dọc suối");
+                Assert.IsFalse(_terrain.WaterSurface(exit, out _), "lên bờ khô");
+                Assert.Less(Vector2.Distance(exit, end), 0.9f, "bờ ngay cạnh chỗ lội tới");
+                Assert.LessOrEqual(_terrain.HeightAt(exit) - surface, WaterPlay.Reach + 1e-3f, "bờ thấp, nhảy lên được");
+                for (float k = 0f; k <= 1f; k += 0.1f)
+                {
+                    Vector2 p = Vector2.Lerp(enter, end, k);
+                    Assert.IsFalse(_terrain.Pond.Contains(p), "không lội ra hồ");
+                }
+            }
+            Assert.GreaterOrEqual(wadeable, 3, "suối có vài chỗ lội được");
+            foreach (WaterSpot s in spots)
+                Assert.AreEqual(s.Stream && WaterPlay.WadePath(_terrain, s, plan.Items, out _, out _, out _), s.CanWade, "chỗ vọc nước biết sẵn có lội được không");
+            Assert.IsFalse(WaterPlay.WadePath(_terrain, new WaterSpot { Stream = false }, plan.Items, out _, out _, out _));
+        }
+
+        [Test]
         public void WaterSpots_Pick_StreamOrPondByRoll()
         {
             List<WaterSpot> spots = WaterPlay.Spots(new GardenTerrain(GardenLayout.CreateDefault()), Plan().Items);

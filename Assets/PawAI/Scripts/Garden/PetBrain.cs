@@ -28,7 +28,7 @@ namespace PawAI.Garden
         private readonly IRandom _rng;
         private readonly PetService _pets;
         private readonly CareActionService _care;
-        private float _timer;
+        private float _timer, _habitT;
         private float _playerHold;
         private float _moveTimeout;
         private ZoneType _zoneGoal;
@@ -121,6 +121,7 @@ namespace PawAI.Garden
             Activity = PetActivity.Habit;
             Habit = plan;
             _timer = plan.Seconds;
+            _habitT = 0f;
             _habitMoving = false;
             Target = petPos;
             Run = false;
@@ -504,8 +505,9 @@ namespace PawAI.Garden
                     break;
 
                 case PetActivity.Habit:   // tập tính vườn: View điều khiển; hết giờ thì thôi
-                    _timer -= dt;
-                    if (_timer <= 0f) EndHabit();
+                    // đếm theo Habit.Seconds hiện tại (16/12 tối): View có thể nới giờ lúc bắt đầu (uống nước, lội suối dài hơn mặc định)
+                    _habitT += dt;
+                    if (_habitT >= (Habit != null ? Habit.Seconds : _timer)) EndHabit();
                     break;
 
                 case PetActivity.Led:   // View cập nhật Target theo ngón tay; chạy theo tay = tập Tốc độ

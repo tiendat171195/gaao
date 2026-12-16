@@ -43,6 +43,10 @@ namespace PawAI.Garden.Scenery
 
         /// <summary>Độ cao mặt nước chỗ Water.</summary>
         public float Surface;
+
+        /// <summary>Bờ suối lội được (16/12 tối): bước xuống ở WadeIn, lội tới WadeTo, lên bờ ở WadeOut (<see cref="WaterPlay.WadePath"/>).</summary>
+        public bool CanWade;
+        public Vector2 WadeIn, WadeTo, WadeOut;
     }
 
     /// <summary>
@@ -98,7 +102,68 @@ namespace PawAI.Garden.Scenery
                 if (near) continue;
                 if (Ok(t, items, stand, t.WaterLevel)) o.Add(new WaterSpot { Stand = stand, Water = water, Stream = false, Surface = t.WaterLevel });
             }
+            foreach (WaterSpot s in o)
+                if (s.Stream && WadePath(t, s, items, out Vector2 wi, out Vector2 wt, out Vector2 wo))
+                {
+                    s.CanWade = true;
+                    s.WadeIn = wi;
+                    s.WadeTo = wt;
+                    s.WadeOut = wo;
+                }
             return o;
+        }
+
+        /// <summary>Đoạn suối bé lội dọc theo (m).</summary>
+        public const float WadeLength = 1.3f;
+
+        /// <summary>
+        /// Lội suối (Dat 16/12 tối: "suối thì bé chưa đi lên chơi được"): từ chỗ vọc nước bờ suối `s`, bé bước xuống giữa dòng ở `enter`,
+        /// lội xuôi (hoặc ngược) dòng ~1,3 m tới `end`, rồi lên bờ khô ở `exit` rũ nước. Tránh mép thác (dốc + xiết) và cửa suối (đã là hồ),
+        /// lòng suối dọc đoạn lội không dốc quá. false = chỗ này không lội được (vd bờ ao, sát thác).
+        /// </summary>
+        public static bool WadePath(GardenTerrain t, WaterSpot s, IReadOnlyList<SceneryItem> items, out Vector2 enter, out Vector2 end, out Vector2 exit)
+        {
+            enter = end = exit = default;
+            if (t == null || s == null || !s.Stream) return false;
+            float len = PolylineLength(t.Stream);
+            PolylineDistance(t.Stream, s.Water, out float at);
+            for (int pass = 0; pass < 2; pass++)
+            {
+                float to = at + (pass == 0 ? WadeLength : -WadeLength);   // ưu tiên lội xuôi dòng
+                if (to < 0.5f || to > len - 0.2f) continue;
+                if (!WadeOk(t, Math.Min(at, to), Math.Max(at, to))) continue;
+                enter = PolylinePoint(t.Stream, at, out _);
+                end = PolylinePoint(t.Stream, to, out Vector2 dir);
+                var n = new Vector2(-dir.Y, dir.X);
+                if (n.LengthSquared() < 1e-6f) continue;
+                n = Vector2.Normalize(n);
+                float half = GardenTerrain.StreamHalfWidth + GardenTerrain.PoolWiden * t.PoolWeight(to);
+                // lên bờ cùng phía với chỗ vừa vọc (bé quen đường), không được thì bờ bên kia
+                float sideOfSpot = Vector2.Dot(s.Stand - enter, n) >= 0f ? 1f : -1f;
+                foreach (float side in new[] { sideOfSpot, -sideOfSpot })
+                {
+                    Vector2 q = end + n * (side * (half + 0.35f));
+                    if (!t.InStream(end, out float surface)) break;
+                    if (Ok(t, items, q, surface)) { exit = q; return true; }
+                }
+            }
+            return false;
+        }
+
+        private static bool WadeOk(GardenTerrain t, float a0, float a1)
+        {
+            float prev = float.NaN;
+            for (float a = a0; a <= a1 + 1e-3f; a += 0.1f)
+            {
+                if (Math.Abs(a - t.CascadeAlong) < 0.75f) return false;   // mép thác
+                Vector2 p = PolylinePoint(t.Stream, a, out _);
+                if (t.Pond.Contains(p)) return false;                     // cửa suối: đã là hồ
+                if (!t.InStream(p, out _)) return false;
+                float h = t.HeightAt(p);
+                if (!float.IsNaN(prev) && Math.Abs(h - prev) > 0.06f) return false;   // bậc đá / dốc gắt trong lòng suối
+                prev = h;
+            }
+            return true;
         }
 
         private static bool Ok(GardenTerrain t, IReadOnlyList<SceneryItem> items, Vector2 stand, float surface)

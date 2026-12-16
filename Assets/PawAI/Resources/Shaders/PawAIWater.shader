@@ -150,7 +150,7 @@ Shader "PawAI/Water"
                 half still = stream ? 0.4 : 1.0;   // suối phẳng hơn, hồ gợn sóng nhẹ
                 positionWS.y += (sin(t * 1.3 + positionWS.x * 2.1) * 0.5 + sin(t * 1.7 + positionWS.z * 2.7) * 0.5) * 0.006 * still * (1.0 - v.color.g);
                 // suối: gợn nhỏ chạy xuôi dòng (mặt nước nhấp nhô trôi theo dòng, không đứng yên như tấm kính)
-                if (stream) positionWS.y += sin(v.uv0.x * 13.0 - t * v.color.b * 9.0) * 0.004 * (1.0 - smoothstep(1.15, 1.8, v.color.b));
+                if (stream) positionWS.y += sin(v.uv0.x * 13.0 - t * v.color.b * 9.0) * 0.006 * (1.0 - smoothstep(1.15, 1.8, v.color.b));
                 o.positionWS = positionWS;
                 o.positionCS = TransformWorldToHClip(positionWS);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
@@ -181,6 +181,7 @@ Shader "PawAI/Water"
                 float2 grad = 0;          // độ dốc mặt nước (thế giới x, z) → pháp tuyến
                 half flowFoam = 0;        // bọt trôi theo dòng / vệt trắng thác
                 half crest = 0;           // gờ nước sáng trôi xuôi dòng
+                half lanes = 0;           // sọc dòng chảy: vệt sáng mảnh dọc dòng trôi xuôi (16/12 tối: nhìn xa / ban đêm vẫn thấy nước chảy)
                 if (stream)
                 {
                     float2 fdir = i.flow;
@@ -201,6 +202,10 @@ Shader "PawAI/Water"
                     half edge = abs(across - 0.5) * 2.0;
                     float2 fb = float2(across * 0.8 + 0.31, along * 0.55 * k - t * speed * 0.7);
                     half cells = Tex(fb).g;
+                    // 3-5 làn sáng ngang dòng, mỗi vệt dài ~0,5 m, trôi ~0,55 m/giây (bằng lá trôi), mờ dần sát bờ
+                    half l1 = Tex(float2(across * 0.55 + 0.17, along * 0.2 * k - t * speed * 0.24)).r;
+                    half l2 = Tex(float2(across * 0.8 + 0.53, along * 0.3 * k - t * speed * 0.4)).r;
+                    lanes = smoothstep(0.58, 0.74, l1 * 0.55 + l2 * 0.45) * (1.0 - fallK) * (1.0 - edge * 0.6);
                     flowFoam = saturate(cells * 1.3 - 0.25) * saturate(foamV * 1.3 + edge * edge * 0.55 + 0.1);
                     // thác: vệt trắng dài đổ xuống, chảy nhanh, xen chút nước trong
                     if (fallK > 0.01)
@@ -331,7 +336,8 @@ Shader "PawAI/Water"
                 sky *= 1.0 - rain * 0.25;
                 half3 color = lerp(baseCol, sky, saturate(fres * 0.9 + 0.05));
                 // suối: gờ nước bắt sáng trời + nắng, trôi xuôi dòng
-                color += (sky * 0.22 + light.color * shadow * 0.1) * crest;
+                color += (sky * 0.3 + light.color * shadow * 0.16) * crest;
+                color += (sky * 0.22 + light.color * shadow * 0.14 + SampleSH(float3(0, 1, 0)) * 0.14 + half3(0.03, 0.045, 0.05) * night) * lanes;
                 // đêm: sao lấp lánh soi trên mặt hồ (theo hướng phản chiếu: sao đứng yên trên trời, gợn theo sóng)
                 if (night > 0.05 && rain < 0.5 && !stream)
                 {
@@ -363,6 +369,7 @@ Shader "PawAI/Water"
                 foam = max(foam, inflowFoam * 0.7);
                 foam = max(foam, splashFoam * 0.8);
                 half3 foamCol = _FoamColor.rgb * saturate(light.color * shadow * 0.7 + SampleSH(float3(0, 1, 0)) * 0.8);
+                if (stream) foamCol = max(foamCol, _FoamColor.rgb * 0.3);   // đêm: bọt suối vẫn mờ mờ trắng, thấy trôi
                 color = lerp(color, foamCol, foam);
                 // nước nông vẫn ra màu nước (không trong suốt tới mức thấy rõ cát nhạt bên dưới thành mảng trắng đục)
                 half alpha = lerp(stream ? 0.42 : 0.4, 0.94, pow(depth, 0.6));   // nông: trong, thấy đáy sỏi / cát

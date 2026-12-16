@@ -56,6 +56,14 @@ namespace PawAI.Garden.View
                 _spawn -= 1f;
                 Spawn();
             }
+            // lá / cánh hoa trôi trên suối (16/12 tối, Dat: "suối chưa có hiệu ứng dòng nước"): luôn có vài chiếc trôi xuôi dòng cho thấy nước chảy
+            _streamSpawn += dt;
+            if (perSecond > 0f && terrain != null && _streamCount < StreamLeaves && _streamSpawn >= 2.4f)
+            {
+                _streamSpawn = Random.Range(0f, 0.8f);
+                SpawnOnStream(terrain);
+            }
+            int onStream = 0;
             float t = Time.time;
             _mesh.Begin();
             Camera cam = Camera.main;
@@ -70,7 +78,11 @@ namespace PawAI.Garden.View
                 if (terrain != null && terrain.WaterSurface(p, out float surface))
                 {
                     water = surface;
-                    if (terrain.InStream(p, out _)) flow = StreamFlow(terrain, p) * 0.45f;
+                    if (terrain.InStream(p, out _))
+                    {
+                        flow = StreamFlow(terrain, p) * 0.45f;
+                        if (l.State == DriftLeaf.Mode.Floating) onStream++;
+                    }
                 }
                 LeafPhysics.Step(ref l, dt, w, ground, water, flow, t);
                 if (l.State == DriftLeaf.Mode.Dead) continue;
@@ -78,6 +90,40 @@ namespace PawAI.Garden.View
             }
             _mesh.End();
             _mesh.Visible = _mesh.Count > 0;
+            _streamCount = onStream;
+        }
+
+        private const int StreamLeaves = 3;
+        private float _streamSpawn;
+        private int _streamCount;
+
+        /// <summary>Thả 1 chiếc lá nổi giữa dòng suối, đoạn dưới chân thác tới cửa suối (đoạn bé hay ra chơi, camera thấy rõ).</summary>
+        private void SpawnOnStream(GardenTerrain t)
+        {
+            int slot = -1;
+            for (int i = 0; i < _leaves.Length; i++)
+                if (_leaves[i].State == DriftLeaf.Mode.Dead) { slot = i; break; }
+            if (slot < 0 || t.Stream == null || t.Stream.Count < 2) return;
+            float len = TerrainMath.PolylineLength(t.Stream);
+            float a0 = t.PoolAlong + 0.4f, a1 = len - 1.2f;
+            if (a1 <= a0) return;
+            float a = Random.Range(a0, a0 + (a1 - a0) * 0.45f);   // nửa trên đoạn dưới: trôi được một quãng dài trước khi ra hồ
+            NVec2 p = TerrainMath.PolylinePoint(t.Stream, a, out NVec2 dir);
+            p += new NVec2(-dir.Y, dir.X) * Random.Range(-0.06f, 0.06f);
+            if (!t.InStream(p, out float surface) || t.Pond.Contains(p)) return;
+            _seed++;
+            _leaves[slot] = new DriftLeaf
+            {
+                Pos = new NVec3(p.X, surface + 0.01f, p.Y),
+                Vel = new NVec3(dir.X, 0f, dir.Y) * 0.4f,
+                Tumble = 0f,
+                TumbleSpeed = 0f,
+                Yaw = Random.Range(0f, 360f),
+                Life = Random.Range(16f, 22f),
+                State = DriftLeaf.Mode.Floating,
+                Seed = _seed,
+            };
+            _color[slot] = LeafColor(Random.value < 0.35f ? TreeKind.Cherry : TreeKind.Oak);
         }
 
         /// <summary>Hướng nước chảy ở chỗ p (theo đoạn suối gần nhất; suối chảy theo thứ tự điểm).</summary>
