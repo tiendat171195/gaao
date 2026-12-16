@@ -137,10 +137,17 @@ namespace PawAI.Garden
         /// </summary>
         public Func<HabitKind> Chore { get; set; }
 
+        /// <summary>Việc vườn + vệ sinh (16/12). Có thì Pick hỏi nó khi Chore chưa gắn, Tick chạy nó theo.</summary>
+        public GardenChores Chores { get; set; }
+
         /// <summary>Tập tính vừa làm (bảng DEV).</summary>
         public HabitKind Last => _last;
 
-        public void Tick(float dt) => _clock += Math.Max(0f, dt);
+        public void Tick(float dt)
+        {
+            _clock += Math.Max(0f, dt);
+            Chores?.Tick(dt);
+        }
 
         /// <summary>DEV: cho làm tập tính / khoe kỹ năng ngay lần quyết việc tới.</summary>
         public void ClearCooldowns()
@@ -157,7 +164,7 @@ namespace PawAI.Garden
             if (_pets == null || !_pets.HasPet) return null;
             PetData pet = _pets.Current;
             if (pet.IsSleeping) return null;
-            HabitKind chore = Chore?.Invoke() ?? HabitKind.None;   // việc gấp (vệ sinh) / việc vườn: không chờ giãn cách tập tính
+            HabitKind chore = Chore != null ? Chore() : Chores?.Next() ?? HabitKind.None;   // việc gấp (vệ sinh) / việc vườn: không chờ giãn cách tập tính
             if (chore != HabitKind.None)
             {
                 _nextHabit = _clock + _cfg.HabitGapSeconds;

@@ -406,7 +406,11 @@ namespace PawAI.Garden
             // sân tập: đất nện
             GardenZone train = Layout.Get(ZoneType.TrainingGround);
             if (train != null && Features.TrainingGround) m.Soil = Smooth(train.Radius + 0.15f, train.Radius - 0.6f, Vector2.Distance(p, train.Center));
-            foreach (Vector2 plot in Layout.FarmPlots) m.Soil = Math.Max(m.Soil, Smooth(0.95f, 0.6f, Vector2.Distance(p, plot)));
+            foreach (Vector2 plot in Layout.FarmPlots)   // 16/12: luống dài chạy ngang (FarmView.RowLength 3,1 m): đất dọc cả luống
+            {
+                float dx = Math.Max(0f, Math.Abs(p.X - plot.X) - 1.45f);
+                m.Soil = Math.Max(m.Soil, Smooth(0.95f, 0.6f, (float)Math.Sqrt(dx * dx + (p.Y - plot.Y) * (p.Y - plot.Y))));
+            }
 
             // hồ: bãi cát phía bãi tắm, bờ đá phía sau; đáy cát -> bùn theo độ sâu
             float depth = Pond.Depth(p, out float s, out float angle);

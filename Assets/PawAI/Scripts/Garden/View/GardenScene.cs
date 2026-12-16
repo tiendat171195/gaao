@@ -280,6 +280,12 @@ namespace PawAI.Garden.View
                 _habits.WaterSplash = _scenery.Splash;
                 _habits.Bushes = () => _bushes;   // 16/12: bé chui bụi trốn, bạn chạm bụi là tìm thấy
             }
+            if (_farm != null)   // 16/12: bé ngậm lá sen ra ao múc nước tưới rau, vồ sâu; cây rau lắc lư theo gió
+            {
+                _habits.Farm = () => _farm;
+                _farm.AskPetWater = i => _habits != null && _habits.WaterPlot(i);
+                if (_scenery != null) _farm.Wind = () => _scenery.Wind;
+            }
             GardenInstinct.Create(transform, s, () => Pet);   // Phase 22: dáng khi bé tự tới chỗ quen (ngồi chờ ăn, liếm lông...)
             if (s.TryGet(out InstinctService instinct))
             {

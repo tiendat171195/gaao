@@ -252,10 +252,15 @@ namespace PawAI.App
             Services.Register(_brain);
             Services.Register<IPlanSource>(_brain);   // màn đấu xin chiến thuật bé tự đánh qua interface này
             // Phase 20.5: tập tính vườn theo loài + bé tự khoe kỹ năng của dạng Loài × Hệ (theo tính nết bộ não, giờ, trời)
-            HabitService habitSvc;
-            Services.Register(habitSvc = new HabitService(_pets)
+            Services.Register(new HabitService(_pets)
             {
                 Learned = k => _instinct?.HabitPull(k) ?? 0f,   // vườn 16/12: việc vườn bé quen làm giờ này thì hay tự làm
+                Chores = new GardenChores(farm, _pets)   // vườn 16/12: bé tự tưới rau (lá sen), bắt sâu, đi vệ sinh
+                {
+                    Learned = k => _instinct?.HabitPull(k) ?? 0f,
+                    Raining = () => weather.Now.Raining,
+                    InGarden = () => SceneFlow.Garden != null && !SceneFlow.InFight,
+                },
                 Kit = () => PawAI.Battle.BattleSession.KitOf(evo),
                 Hour = () =>
                 {

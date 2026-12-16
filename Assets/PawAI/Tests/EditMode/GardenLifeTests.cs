@@ -134,5 +134,112 @@ namespace PawAI.Tests
             Assert.AreEqual(PetDrive.None, InstinctService.DriveOf(DeedKind.ToiletGrass), "đi bậy không thành nếp tốt");
             Assert.AreEqual(PetDrive.Toilet, InstinctService.DriveOf(DeedKind.ToiletSand));
         }
+
+        // ------------------------------------------------------------------ vườn rau: sâu + việc bé tự làm
+
+        private static FarmService Farm(GardenFixture f) => new FarmService(f.Pets, f.Care, f.Time, f.Bus, new TestWallet { Coins = 100 });
+
+        [Test]
+        public void Pests_OnlyOnSproutedCrops_SlowGrowth_CaughtOrHarvested()
+        {
+            var f = new GardenFixture();
+            FarmService farm = Farm(f);
+            farm.Plant(0, CropKind.Carrot);
+            Assert.AreEqual(0, farm.RollPests(5.0, () => 0.0), "vừa gieo: sâu chưa bò tới");
+            f.Time.Advance(TimeSpan.FromHours(0.5));   // ẩm: 1 giờ lớn / 3 giờ = mầm
+            Assert.AreEqual(PlotStage.Sprout, farm.Stage(0));
+            Assert.AreEqual(0, farm.RollPests(1.0, () => 0.99), "xui thì không có");
+            Assert.AreEqual(1, farm.RollPests(1.0, () => 0.0), "mầm nhú: sâu bò tới, luống trống thì không");
+            Assert.IsTrue(farm.HasPest(0));
+            Assert.AreEqual(0, farm.PestPlot);
+            Assert.AreEqual(0, farm.RollPests(1.0, () => 0.0), "1 luống 1 con thôi");
+
+            var clean = new GardenFixture();
+            FarmService other = Farm(clean);
+            other.Plant(0, CropKind.Carrot);
+            clean.Time.Advance(TimeSpan.FromHours(0.5));
+            f.Time.Advance(TimeSpan.FromHours(1));
+            clean.Time.Advance(TimeSpan.FromHours(1));
+            Assert.Less(farm.Progress01(0), other.Progress01(0), "sâu gặm lá: cây lớn chậm hơn");
+            Assert.Greater(farm.TimeToRipe(0).Value, other.TimeToRipe(0).Value, "chín muộn hơn");
+
+            Assert.AreEqual(FarmResult.Ok, farm.CatchPest(0));
+            Assert.IsFalse(farm.HasPest(0));
+            Assert.AreEqual(-1, farm.PestPlot);
+            Assert.AreEqual(FarmResult.Empty, farm.CatchPest(0), "không có sâu thì không bắt được");
+        }
+
+        [Test]
+        public void DryPlot_FindsGrowingBedWithDrySoil()
+        {
+            var f = new GardenFixture();
+            FarmService farm = Farm(f);
+            Assert.AreEqual(-1, farm.DryPlot(), "chưa gieo: không có luống cần tưới");
+            farm.AddSeeds(CropKind.Pumpkin, 1);
+            farm.Plant(1, CropKind.Pumpkin);
+            Assert.AreEqual(-1, farm.DryPlot(), "gieo xong là ẩm");
+            f.Time.Advance(TimeSpan.FromHours(2.1));
+            Assert.AreEqual(1, farm.DryPlot());
+            Assert.AreEqual(1, farm.DryPlot(2), "tìm vòng từ luống sau");
+            farm.Water(1);
+            Assert.AreEqual(-1, farm.DryPlot());
+        }
+
+        private static (GardenFixture f, FarmService farm, GardenChores c) Chores()
+        {
+            var f = new GardenFixture();
+            f.Pets.SetNeedForDebug(NeedType.Energy, 90f);
+            f.Pets.SetNeedForDebug(NeedType.Satiety, 90f);
+            FarmService farm = Farm(f);
+            var c = new GardenChores(farm, f.Pets) { InGarden = () => true, Roll = () => 0.99 };
+            return (f, farm, c);
+        }
+
+        [Test]
+        public void Chores_WaterDryBeds_SoonerWhenLearned_NotInRain()
+        {
+            var (f, farm, c) = Chores();
+            farm.AddSeeds(CropKind.Pumpkin, 1);
+            farm.Plant(0, CropKind.Pumpkin);
+            f.Time.Advance(TimeSpan.FromHours(2.1));   // đất khô
+            c.Tick(10f);
+            Assert.AreEqual(HabitKind.None, c.Next(), "luống mới khô: bé chưa để ý");
+            float learned = 1f;
+            c.Learned = k => k == HabitKind.WaterCrops ? learned : 0f;
+            c.Tick(10f);
+            Assert.AreEqual(HabitKind.WaterCrops, c.Next(), "bé quen tưới giờ này: ra tưới ngay");
+            Assert.AreEqual(HabitKind.None, c.Next(), "vừa nhận việc: nghỉ giãn cách");
+
+            var (f2, farm2, c2) = Chores();
+            farm2.AddSeeds(CropKind.Pumpkin, 1);
+            farm2.Plant(0, CropKind.Pumpkin);
+            f2.Time.Advance(TimeSpan.FromHours(2.1));
+            bool rain = true;
+            c2.Raining = () => rain;
+            c2.Tick(c2.Config.DryNoticeSeconds + 1f);
+            Assert.AreEqual(HabitKind.None, c2.Next(), "trời mưa tưới hộ rồi");
+            rain = false;
+            Assert.AreEqual(HabitKind.WaterCrops, c2.Next(), "khô lâu rồi: bé chưa quen cũng tự để ý");
+        }
+
+        [Test]
+        public void Chores_ToiletFirst_ThenBug_NothingWhenAsleepOrTired()
+        {
+            var (f, farm, c) = Chores();
+            farm.Plant(0, CropKind.Carrot);
+            f.Time.Advance(TimeSpan.FromHours(0.5));
+            c.Roll = () => 0.0;
+            c.Tick(GardenChores.PestRollSeconds + 1f);   // sâu bò tới
+            Assert.IsTrue(farm.HasPest(0));
+            c.Tick(c.Config.BugNoticeSeconds + 1f);
+            bool toilet = true;
+            c.NeedsToilet = () => toilet;
+            Assert.AreEqual(HabitKind.Toilet, c.Next(), "buồn đi vệ sinh là việc gấp nhất");
+            toilet = false;
+            f.Pets.SetNeedForDebug(NeedType.Energy, 5f);
+            Assert.AreEqual(HabitKind.None, c.Next(), "mệt lả: không làm việc vườn");
+            f.Pets.SetNeedForDebug(NeedType.Energy, 90f);
+            Assert.AreEqual(HabitKind.CatchBug, c.Next(), "có sâu: bé ra bắt");
+        }
     }
 }

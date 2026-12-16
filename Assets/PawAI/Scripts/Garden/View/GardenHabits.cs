@@ -148,6 +148,16 @@ namespace PawAI.Garden.View
         /// <summary>16/12: bụi cây bé trốn được (null = vườn không có, bé đi khám phá thay).</summary>
         public Func<GardenBushes> Bushes { get; set; }
 
+        /// <summary>Vườn rau (16/12): bé ngậm lá sen ra ao múc nước tưới luống khô, vồ sâu gặm rau.</summary>
+        public Func<FarmView> Farm { get; set; }
+
+        private FarmService _farmSvc;
+        private int _plot = -1, _wantPlot = -1;
+        private Transform _lotus, _lotusWater;
+        private bool _lotusHeld;
+        private float _lotusTilt, _lotusDrop = -1f;
+        private Vector3 _lotusVel;
+
         private GardenBushes _boundBushes;
         private int _bush = -1;
         private bool _found;
@@ -174,8 +184,26 @@ namespace PawAI.Garden.View
             h._bus = s.Get<EventBus>();
             h._time = s.Get<ITimeProvider>();
             h._layout = layout;
+            h._farmSvc = s.TryGet(out FarmService farm) ? farm : null;
             h._g = GlowFx.Create(go.transform, 700);
             return h;
+        }
+
+        /// <summary>
+        /// Bạn chạm luống khô: bé ngậm lá sen ra ao múc nước về tưới luống `plot`. false = bé đang ngủ / bận / vườn không có ao (bạn tự tưới).
+        /// </summary>
+        public bool WaterPlot(int plot)
+        {
+            PetController pc = _pet?.Invoke();
+            if (pc == null || pc.IsSleeping || !pc.IsFree || _farmSvc == null || PondSpot(plot) == null) return false;
+            _wantPlot = plot;
+            if (Force(HabitKind.WaterCrops))
+            {
+                _habits?.Chores?.Did(HabitKind.WaterCrops);
+                return true;
+            }
+            _wantPlot = -1;
+            return false;
         }
 
         /// <summary>Bảng DEV: bắt bé làm tập tính / khoe kỹ năng ngay.</summary>
@@ -221,6 +249,7 @@ namespace PawAI.Garden.View
             }
             TickProp(_fly, dt, true);
             TickProp(_leaf, dt, false);
+            TickLotus(pc, dt);
             if (pc == null) return;
             HabitPlan plan = pc.Habit;
             if (plan != _plan)
@@ -336,6 +365,35 @@ namespace PawAI.Garden.View
                     _anchor = new Vector3(spot.Pos.X, spot.Pos.Y, spot.Pos.Z);
                     break;
                 }
+                case HabitKind.WaterCrops:
+                {
+                    FarmView fv = Farm?.Invoke();
+                    _plot = _wantPlot >= 0 ? _wantPlot : _farmSvc != null ? _farmSvc.DryPlot() : -1;
+                    _wantPlot = -1;
+                    _spot = _plot >= 0 && fv != null ? PondSpot(_plot) : null;
+                    if (_spot == null || _farmSvc == null)
+                    {
+                        plan.Kind = HabitKind.Explore;
+                        _goal = PointNear(pos, 2f, 4f);
+                        break;
+                    }
+                    _goal = new Vector3(_spot.Stand.X, 0f, _spot.Stand.Y);
+                    _anchor = new Vector3(_spot.Water.X, _spot.Surface, _spot.Water.Y);
+                    break;
+                }
+                case HabitKind.CatchBug:
+                {
+                    FarmView fv = Farm?.Invoke();
+                    _plot = _farmSvc != null ? _farmSvc.PestPlot : -1;
+                    if (_plot < 0 || fv == null || !fv.PestAt(_plot).HasValue)
+                    {
+                        plan.Kind = HabitKind.Explore;
+                        _goal = PointNear(pos, 2f, 4f);
+                        break;
+                    }
+                    _goal = fv.PestAt(_plot).Value;
+                    break;
+                }
                 case HabitKind.SkillShow:
                     _goal = pos + Flat(pc.transform.forward) * 1.1f;
                     if (!plan.Upward) _leaf = Leaf(_goal + Vector3.up * 0.06f, new Color(0.45f, 0.72f, 0.3f));
@@ -364,6 +422,7 @@ namespace PawAI.Garden.View
             if (_fly != null) _fly.Flying = false;   // bay đi
             if (_fly != null) _fly.Life = 2.5f;
             if (_leaf != null) _leaf.Life = Mathf.Min(_leaf.Life < 0f ? 2f : _leaf.Life, 2f);
+            DropLotus();
             _plan = null;
         }
 
@@ -405,6 +464,8 @@ namespace PawAI.Garden.View
                 case HabitKind.PounceLeaf: PounceLeaf(pc, pos); break;
                 case HabitKind.PawWater: PawWater(pc, pos, dt); break;
                 case HabitKind.HideBush: HideBush(pc, sa, pos, dt); break;
+                case HabitKind.WaterCrops: WaterCrops(pc, pos, dt); break;
+                case HabitKind.CatchBug: CatchBug(pc, sa, pos, dt); break;
                 default: Explore(pc, sa, pos, dt); break;
             }
             if (late && _plan != null) Done(pc);
@@ -998,6 +1059,248 @@ namespace PawAI.Garden.View
                     pc.HabitHold();
                     if (_phaseT > 2.5f) Done(pc);
                     break;
+            }
+        }
+
+        // ------------------------------------------------------------------ vườn rau (16/12)
+
+        /// <summary>Bờ ao sen gần luống nhất (bé múc nước ao, không múc suối); vườn không có bờ ao thì lấy bờ suối gần nhất.</summary>
+        private PawAI.Garden.Scenery.WaterSpot PondSpot(int plot)
+        {
+            IReadOnlyList<PawAI.Garden.Scenery.WaterSpot> spots = WaterSpots?.Invoke();
+            FarmView fv = Farm?.Invoke();
+            if (spots == null || spots.Count == 0 || fv == null) return null;
+            Vector3 row = fv.RowPoint(plot, 0.5f);
+            PawAI.Garden.Scenery.WaterSpot best = null;
+            float bestD = float.MaxValue;
+            for (int pass = 0; pass < 2 && best == null; pass++)
+                foreach (PawAI.Garden.Scenery.WaterSpot w in spots)
+                {
+                    if (pass == 0 && w.Stream) continue;
+                    float d = (new Vector3(w.Stand.X, 0f, w.Stand.Y) - Flat(row)).sqrMagnitude;
+                    if (d < bestD) { bestD = d; best = w; }
+                }
+            return best;
+        }
+
+        /// <summary>
+        /// Bé tưới rau: chạy ra bờ ao sen → cúi ngậm 1 lá sen, múc đầy nước → đi chậm về (lá nước sóng sánh) → đứng sau luống nghiêng lá đổ nước dọc luống
+        /// (đất sẫm lại) → còn luống khô thì quay lại ao múc tiếp, hết thì đặt lá xuống, vẫy đuôi.
+        /// </summary>
+        private void WaterCrops(PetController pc, Vector3 pos, float dt)
+        {
+            FarmView fv = Farm?.Invoke();
+            if (fv == null || _farmSvc == null || _spot == null || _plot < 0) { Done(pc); return; }
+            Vector3 water = _anchor;
+            switch (_phase)
+            {
+                case 0:   // chạy ra bờ ao
+                    pc.HabitMove(_goal, true);
+                    if (pc.GroundDistance(_goal) < 0.25f || _phaseT > 14f)
+                    {
+                        Phase(1);
+                        pc.HabitHold(water);
+                        pc.Avatar.PlayEat();   // cúi xuống mặt ao
+                    }
+                    break;
+                case 1:   // ngậm lá sen, múc nước
+                    pc.HabitHold(water);
+                    if (_phaseT > 0.5f && !_lotusHeld) HoldLotus(true, false);
+                    if (_phaseT > 0.9f && _count == 0)
+                    {
+                        _count = 1;
+                        Splash(water, Flat(water - pos));
+                        HoldLotus(true, true);
+                    }
+                    if (_phaseT > 1.6f)
+                    {
+                        Phase(2);
+                        _goal = fv.RowStand(_plot);
+                    }
+                    break;
+                case 2:   // đi về luống (đi nhẹ cho khỏi đổ nước)
+                    _goal = fv.RowStand(_plot);
+                    pc.HabitMove(_goal, false, 1.05f);
+                    if (pc.GroundDistance(_goal) < 0.3f || _phaseT > 16f)
+                    {
+                        Phase(3);
+                        _count = 0;
+                        pc.HabitHold(fv.RowPoint(_plot, 0.5f));
+                        Sfx.PlayVaried(SoundId.WaterPour, 0.45f);
+                    }
+                    break;
+                case 3:   // nghiêng lá đổ nước dọc luống
+                    pc.HabitHold(fv.RowPoint(_plot, 0.5f));
+                    _lotusTilt = Mathf.MoveTowards(_lotusTilt, 1f, dt * 2.5f);
+                    if (_phaseT > 0.35f && _count == 0)
+                    {
+                        _count = 1;
+                        fv.PourFx(_plot, _lotus != null ? _lotus.position : pc.MouthPosition);
+                    }
+                    if (_phaseT > 1.5f)
+                    {
+                        HoldLotus(true, false);
+                        _lotusTilt = 0f;
+                        if (_farmSvc.Water(_plot) == FarmResult.Ok) _bus?.Publish(new PetDeed(DeedKind.WaterCrops));
+                        fv.RefreshNow();
+                        int next = _farmSvc.DryPlot((_plot + 1) % Mathf.Max(1, _farmSvc.PlotCount));
+                        if (next >= 0 && _t < _plan.Seconds - 14f)
+                        {
+                            _plot = next;   // còn luống khô: quay lại ao múc tiếp
+                            _spot = PondSpot(_plot) ?? _spot;
+                            _goal = new Vector3(_spot.Stand.X, 0f, _spot.Stand.Y);
+                            _anchor = new Vector3(_spot.Water.X, _spot.Surface, _spot.Water.Y);
+                            _count = 0;
+                            Phase(0);
+                        }
+                        else
+                        {
+                            Phase(4);
+                            Voice(VoiceMood.Happy);
+                            Idle(pc, IdleAct.TailFlick, 1.6f);
+                        }
+                    }
+                    break;
+                default:   // đặt lá xuống, vẫy đuôi
+                    pc.HabitHold();
+                    if (_phaseT > 0.4f && _lotusHeld) DropLotus();
+                    if (_phaseT > 2.2f) Done(pc);
+                    break;
+            }
+        }
+
+        /// <summary>Bé bắt sâu: chạy tới luống có sâu → khom rình lắc mông → vồ chân trúng sâu (sâu bẹp, lá bay) → ngồi vẫy đuôi.</summary>
+        private void CatchBug(PetController pc, SpeciesAvatar sa, Vector3 pos, float dt)
+        {
+            FarmView fv = Farm?.Invoke();
+            Vector3? at = fv != null && _plot >= 0 ? fv.PestAt(_plot) : null;
+            if (_phase < 3 && !at.HasValue)   // bạn nhặt sâu trước: bé ngó quanh rồi thôi
+            {
+                Phase(3);
+                sa?.SetProwl(0f);
+                Idle(pc, IdleAct.ScanAround, 1.4f);
+                return;
+            }
+            Vector3 bug = at ?? _goal;
+            Vector3 stand = bug + new Vector3(0f, 0f, 0.55f);
+            switch (_phase)
+            {
+                case 0:   // chạy tới
+                    pc.HabitMove(stand, true);
+                    if (pc.GroundDistance(stand) < 0.3f || _phaseT > 10f)
+                    {
+                        Phase(1);
+                        pc.HabitHold(bug);
+                        pc.Stalk(bug);
+                    }
+                    break;
+                case 1:   // khom rình
+                    pc.HabitHold(bug);
+                    sa?.SetProwl(0.8f);
+                    if (_phaseT > PetEmotes.Seconds(PetEmote.ButtWiggle))
+                    {
+                        Phase(2);
+                        sa?.SetProwl(0f);
+                        pc.PawBat(bug);
+                    }
+                    break;
+                case 2:   // vồ trúng
+                    pc.HabitHold(bug);
+                    if (_phaseT > PetEmotes.Seconds(PetEmote.PawBat) * PetEmotes.PawBatContact && !_impactDone)
+                    {
+                        _impactDone = true;
+                        fv.PestCaughtFx(_plot);
+                        if (_farmSvc.CatchPest(_plot) == FarmResult.Ok) _bus?.Publish(new PetDeed(DeedKind.CatchBug));
+                        fv.RefreshNow();
+                        _g.Burst(new Vector3(pos.x, pos.y + 0.5f, pos.z), new Color(2.2f, 1.9f, 1.1f), 6, 1.2f, 0.05f, 0.35f, null, 0f, 2f);
+                        Voice(VoiceMood.Happy);
+                    }
+                    if (_phaseT > 0.9f)
+                    {
+                        Phase(3);
+                        Idle(pc, IdleAct.TailFlick, 1.6f);
+                    }
+                    break;
+                default:
+                    pc.HabitHold();
+                    if (_phaseT > 2.2f) Done(pc);
+                    break;
+            }
+        }
+
+        /// <summary>Lá sen bé ngậm (dựng 1 lần): lá tròn xanh hơi khum, gân toả ra, lớp nước trong lòng lá khi đã múc.</summary>
+        private void EnsureLotus()
+        {
+            if (_lotus != null) return;
+            _lotus = new GameObject("LotusLeaf").transform;
+            _lotus.SetParent(transform, false);
+            Prim.Make(PrimitiveType.Sphere, _lotus, new Vector3(0f, -0.005f, 0f), new Vector3(0.3f, 0.035f, 0.3f), Prim.Hex("#3F8F46"), smoothness: 0.45f);
+            Prim.Make(PrimitiveType.Sphere, _lotus, new Vector3(0f, 0.004f, 0f), new Vector3(0.27f, 0.025f, 0.27f), Prim.Hex("#5DB15A"), smoothness: 0.55f);
+            for (int k = 0; k < 6; k++)
+                Prim.Make(PrimitiveType.Cube, _lotus, new Vector3(0f, 0.018f, 0f), new Vector3(0.24f, 0.004f, 0.006f), Prim.Hex("#7CC872"),
+                          rotation: Quaternion.Euler(0f, k * 30f, 0f));
+            _lotusWater = Prim.Make(PrimitiveType.Sphere, _lotus, new Vector3(0f, 0.02f, 0f), new Vector3(0.17f, 0.018f, 0.17f), new Color(0.62f, 0.85f, 1f),
+                                    smoothness: 0.95f).transform;
+            foreach (Collider c in _lotus.GetComponentsInChildren<Collider>()) Destroy(c);
+            _lotus.gameObject.SetActive(false);
+        }
+
+        private void HoldLotus(bool held, bool full)
+        {
+            EnsureLotus();
+            _lotusHeld = held;
+            _lotusDrop = -1f;
+            _lotus.gameObject.SetActive(held);
+            _lotusWater.gameObject.SetActive(full);
+            _lotus.localScale = Vector3.one;
+        }
+
+        /// <summary>Bé nhả lá: lá rơi xuống đất, nằm một chút rồi biến mất.</summary>
+        private void DropLotus()
+        {
+            if (_lotus == null || !_lotusHeld) return;
+            _lotusHeld = false;
+            _lotusTilt = 0f;
+            _lotusDrop = 0f;
+            _lotusVel = new Vector3(Random.Range(-0.3f, 0.3f), 0.6f, Random.Range(-0.3f, 0.3f));
+            _lotusWater.gameObject.SetActive(false);
+        }
+
+        private void TickLotus(PetController pc, float dt)
+        {
+            if (_lotus == null || !_lotus.gameObject.activeSelf) return;
+            if (_lotusHeld && pc != null)
+            {
+                Transform t = pc.transform;
+                Vector3 mouth = pc.MouthPosition;
+                float bob = Mathf.Sin(Time.time * 9f) * 0.008f;   // lá nước sóng sánh theo bước chân
+                _lotus.position = mouth + t.forward * 0.12f + Vector3.up * (bob - 0.03f);
+                _lotus.rotation = t.rotation * Quaternion.Euler(-8f + 55f * _lotusTilt, 0f, 6f * Mathf.Sin(Time.time * 4.5f));
+                if (_lotusWater.gameObject.activeSelf && _lotusTilt > 0.5f && Rate(ref _acc, 14f, dt) > 0)
+                    _g.Emit(new Glow
+                    {
+                        Pos = _lotus.position + t.forward * 0.13f, Vel = t.forward * 0.4f + Vector3.down * 0.3f, Color = new Color(0.82f, 0.93f, 1f, 0.8f),
+                        EndColor = new Color(0.82f, 0.93f, 1f, 0.3f), Size = 0.03f, EndSize = 0.015f, Life = 0.5f, Gravity = 9f, Drag = 0.2f,
+                        Shape = GlowShape.Dot, Facing = GlowFacing.Camera, Opacity = 0.55f,
+                    });
+                return;
+            }
+            if (_lotusDrop < 0f) return;
+            _lotusDrop += dt;
+            Vector3 p = _lotus.position;
+            if (p.y > 0.02f)
+            {
+                _lotusVel.y -= 9f * dt;
+                p += _lotusVel * dt;
+                p.y = Mathf.Max(0.02f, p.y);
+                _lotus.position = p;
+                _lotus.rotation = Quaternion.Slerp(_lotus.rotation, Quaternion.Euler(0f, _lotus.eulerAngles.y, 0f), dt * 6f);
+            }
+            if (_lotusDrop > 2.5f) _lotus.localScale = Vector3.one * Mathf.Max(0f, 1f - (_lotusDrop - 2.5f) * 2f);
+            if (_lotusDrop > 3f)
+            {
+                _lotus.gameObject.SetActive(false);
+                _lotusDrop = -1f;
             }
         }
 

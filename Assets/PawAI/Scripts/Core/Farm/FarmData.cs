@@ -20,6 +20,9 @@ namespace PawAI.Core
 
         /// <summary>Đất còn ẩm tới lúc này (UTC). Quá mốc = đất khô, tưới được.</summary>
         public DateTime WetUntilUtc;
+
+        /// <summary>Có sâu đang gặm lá (16/12): cây lớn chậm một nửa tới khi bé / bạn bắt sâu.</summary>
+        public bool Pest;
     }
 
     /// <summary>Tên tiếng Việt của loại cây (dùng chung: vườn rau, thẻ kết quả săn quái, HUD).</summary>
