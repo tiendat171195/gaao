@@ -16,7 +16,19 @@ namespace PawAI.Tests
             Assert.Less(l.Get(ZoneType.FoodHut).Center.X, -3f, "chòi ăn bên trái");
             Assert.Greater(l.Get(ZoneType.Pond).Center.X, 3f, "hồ tắm bên phải");
             Assert.Greater(l.Get(ZoneType.TrainingGround).Center.Y, 5f, "sân tập phía sau");
-            Assert.Less(l.Get(ZoneType.Bed).Center.Length(), 1.5f, "ổ ngủ ở giữa");
+            // 16/12 (Dat): chòi ngủ ghép sát nhà gỗ ở góc trái, giữa vườn để trống làm bãi cỏ chơi
+            GardenZone bed = l.Get(ZoneType.Bed), hut = l.Get(ZoneType.FoodHut);
+            Assert.Less(bed.Center.X, -3f, "chòi ngủ ở góc nhà bên trái");
+            Assert.Less(Vector2.Distance(bed.Center, hut.Center), bed.Radius + hut.Radius + 0.3f, "chòi ngủ sát nhà gỗ");
+            Assert.Greater(bed.Center.X, hut.Center.X, "chòi ngủ bên phải nhà gỗ");
+            Assert.AreEqual(ZoneType.None, l.ZoneAt(Vector2.Zero), "giữa vườn là bãi cỏ trống");
+            GardenZone gate = l.Get(ZoneType.Adventure);
+            Assert.IsTrue(gate.Center.X > 6f && gate.Center.Y < -8f, "cổng vườn (đi dạo + săn quái) ở góc phải phía trước");
+            GardenZone farm = l.Get(ZoneType.Farm);
+            Assert.IsTrue(farm.Center.X < -2f && farm.Center.Y < -4f, "vườn rau phía trước bên trái");
+            GardenZone litter = l.Get(ZoneType.Litter);
+            Assert.IsTrue(litter.Center.X < -6f && litter.Center.Y > 4f, "góc cát ở góc trái phía sau");
+            Assert.Greater(Vector2.Distance(litter.Center, GardenSpots.FoodTray(hut)), 4f, "góc cát xa chỗ ăn");
             GardenZone m = l.Get(ZoneType.Memorial);
             Assert.IsTrue(Math.Abs(m.Center.X) > 6f && m.Center.Y > 9f, "tưởng niệm ở góc");
             foreach (GardenZone z in l.Zones) Assert.IsTrue(l.Contains(z.Center, 1f), z.Type + " phải nằm trong vườn");
@@ -541,6 +553,7 @@ namespace PawAI.Tests
         public void Phase1_TrainingGroundHidden_DropJustWalksThere()
         {
             Features.Reset();
+            Features.TrainingGround = false;   // 16/12 sân tập bật mặc định; test giữ hành vi khi tắt (DEV)
             var f = new GardenFixture();
             Vector2 ground = f.Layout.Get(ZoneType.TrainingGround).Center;
             Assert.AreEqual(ZoneType.None, f.Brain.ZoneAtTap(ground), "chạm 2 lần lên sân sau: chỉ đi tới đó");
@@ -554,6 +567,7 @@ namespace PawAI.Tests
                 f.Simulate(0.1f);
                 Assert.AreNotEqual(PetActivity.Training, f.Brain.Activity, "không còn hình nộm để đấm");
             }
+            Features.Reset();
         }
 
         private static void DropAtTrainingGround()

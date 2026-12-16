@@ -188,14 +188,15 @@ namespace PawAI.Tests
                 TipId? t = _tips.Update(0.5f);
                 if (t.HasValue) shown.Add(t.Value);
             }
-            CollectionAssert.AreEqual(new[] { TipId.Camera, TipId.Dig, TipId.Farm, TipId.Book, TipId.Walk, TipId.Daily, TipId.Adventure, TipId.Arena }, shown);   // sân tập cũng gác (13/12); đi dạo bật lại (15/12); đấu trường bật lại (16/12)
+            CollectionAssert.AreEqual(new[] { TipId.Camera, TipId.Dig, TipId.Farm, TipId.Book, TipId.Walk, TipId.Daily, TipId.Training, TipId.Adventure, TipId.Arena }, shown);   // đi dạo bật lại (15/12); đấu trường + sân tập bật lại (16/12)
             foreach (TipId id in new[] { TipId.Sick, TipId.Daily, TipId.Adventure, TipId.Book, TipId.Wish })
             {
                 string text = TipService.Text(id);
                 StringAssert.DoesNotContain("quầy hàng", text, id.ToString());
                 StringAssert.DoesNotContain("dạy bé", text, id.ToString());
             }
-            StringAssert.Contains("sân sau", TipService.Text(TipId.Arena), "sân tập đang gác: chỉ đường cổng đấu trường theo hòm thư, không theo sân tập");
+            StringAssert.Contains("sân sau", TipService.Text(TipId.Arena), "cổng đấu trường ở sân sau, sau sân tập");
+            StringAssert.Contains("góc phải phía trước", TipService.Text(TipId.Adventure), "16/12: cổng vườn dời ra góc phải phía trước");
             StringAssert.Contains("leo tháp", TipService.Text(TipId.Arena));
             Features.Pvp = false;
             Features.Tower = false;

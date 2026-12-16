@@ -331,11 +331,10 @@ namespace PawAI.Garden
                     return Info(step, "Vườn rau", "Chạm luống đất để gieo hạt, tưới cho cây lớn, chín thì hái. Quả hái được để trong giỏ cạnh chòi ăn — " +
                                 "bé thích lắm, còn nấu thành món ngon được.", TutorialTarget.Farm, "Tiếp");
                 case TutorialStep.Training:
-                    return Info(step, "Sân tập", "Chạm hình nộm ở sân tập để học chiêu và đấu tập. Bé tập nhiều sẽ khỏe, lớn nhanh và mở chiêu mới.",
+                    return Info(step, "Sân tập", "Sân tập & đấu trường ở sân sau: chạm hình nộm để học chiêu và đấu tập" + (Features.Pvp || Features.Tower ? ", cổng phía sau mở 1vs1 và leo tháp" : "") + ". Bé tập nhiều sẽ khỏe, lớn nhanh và mở chiêu mới.",
                                 TutorialTarget.Dummy, "Tiếp");
                 case TutorialStep.Outside:
-                    return Info(step, "Ra ngoài chơi", "Biển gỗ góc vườn dẫn ra ngoài: đi dạo khám phá cùng bé, hoặc săn quái rừng." +
-                                (Features.Pvp ? " Cổng đấu trường ở sân sau, cạnh hòm thư, là nơi đấu 1vs1" + (Features.Tower ? " và leo tháp." : ".") : ""), TutorialTarget.Signpost, "Tiếp");   // Dat 16/12 bật lại PvP + Leo tháp
+                    return Info(step, "Ra ngoài chơi", "Cổng vườn ở góc phải phía trước dẫn ra ngoài: đi dạo khám phá cùng bé, hoặc săn quái rừng. Hòm thư đứng ngay cạnh cổng.", TutorialTarget.Signpost, "Tiếp");   // Dat 16/12 bật lại PvP + Leo tháp
                 default:
                     return Info(TutorialStep.Finish, "Bạn giỏi quá!", "Bạn đã biết cách chăm " + pet + " rồi. " +
                                 (reward > 0 ? "Đây là quà chào mừng: +" + reward + " Coin và 1 giờ lớn cho bé. " : "") +

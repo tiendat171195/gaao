@@ -4,9 +4,9 @@ using System.Numerics;
 namespace PawAI.Garden
 {
     /// <summary>Các khu nằm TRÊN MAP vườn (không phải nút UI).</summary>
-    /// <summary>Khu trong vườn. Bench (Phase 8.4) = ghế gỗ mua ở quầy: không nằm trong GardenLayout, bộ não giữ chỗ ghế riêng.
-    /// Farm (Phase 10.2) = vườn rau 3 luống cạnh chòi ăn.</summary>
-    public enum ZoneType { None = 0, FoodHut = 1, Pond = 2, TrainingGround = 3, Bed = 4, Memorial = 5, Shop = 6, Adventure = 7, Bench = 8, Farm = 9 }
+    /// <summary>Khu trong vườn. Bench (Phase 8.4) = ghế gỗ (16/12: vườn nào cũng có sẵn, quay ra ao sen): không nằm trong GardenLayout,
+    /// bộ não giữ chỗ ghế riêng. Farm (Phase 10.2) = vườn rau 3 luống đất cong. Litter (16/12) = góc cát cho bé đi vệ sinh.</summary>
+    public enum ZoneType { None = 0, FoodHut = 1, Pond = 2, TrainingGround = 3, Bed = 4, Memorial = 5, Shop = 6, Adventure = 7, Bench = 8, Farm = 9, Litter = 10 }
 
     /// <summary>
     /// 1 khu trong vườn. Tọa độ mặt đất dùng Vector2: X = trái/phải, Y = sâu vào trong màn hình
@@ -51,7 +51,10 @@ namespace PawAI.Garden
         public Vector2 FarmBasket;
         public Vector2 FarmBasketStand;
 
-        /// <summary>Vườn mặc định: chòi ăn trái, hồ phải, sân tập phía sau, ổ ngủ giữa, tưởng niệm ở góc, quầy hàng phía trước bên phải.</summary>
+        /// <summary>Vườn mặc định (bố cục 16/12, Dat duyệt): góc nhà bên trái (nhà gỗ chỗ ăn + chòi ngủ ghép sát, chung hiên),
+        /// ao sen bên phải giữa vườn (suối từ đồi tưởng niệm đổ vào), sân tập + đấu trường ở sân sau, vườn rau 3 luống đất cong phía
+        /// trước bên trái, góc cát đi vệ sinh ở góc trái phía sau, cổng vườn (đi dạo + săn quái) ở góc phải phía trước.
+        /// Giữa vườn để trống làm bãi cỏ chơi.</summary>
         public static GardenLayout CreateDefault()
         {
             var l = new GardenLayout
@@ -60,31 +63,36 @@ namespace PawAI.Garden
                 Max = new Vector2(10f, 14f),
                 PetSpawn = new Vector2(0f, -2.5f),
             };
-            l.Zones.Add(new GardenZone(ZoneType.Bed, new Vector2(0f, 0.5f), 1.4f, GardenSpots.BedCushion));   // bé đứng trước cửa chòi rồi nhảy vào đệm trong chòi (15/12: chòi là chỗ ngủ duy nhất)
-            l.Zones.Add(new GardenZone(ZoneType.FoodHut, new Vector2(-7f, 1f), 1.8f, new Vector2(-5.2f, 0.4f)));
+            // chòi ngủ ghép sát bên phải nhà gỗ (Dat 16/12: "nhà ăn và nhà ngủ là 1, đừng để chòi ngủ ở giữa vườn nữa")
+            l.Zones.Add(new GardenZone(ZoneType.Bed, GardenSpots.BedCenter, 1.4f, GardenSpots.BedCushion));
+            l.Zones.Add(new GardenZone(ZoneType.FoodHut, new Vector2(-7.6f, 1.6f), 1.8f, new Vector2(-6.2f, -0.1f)));
             // hồ tắm (Phase 21: hồ sâu thật, GardenTerrain.Pond): UsePoint = bãi cát phía giữa vườn, bé đứng đây rồi lội xuống nước
             l.Zones.Add(new GardenZone(ZoneType.Pond, new Vector2(6.55f, 0.6f), 2.6f, new Vector2(3.87f, -1.01f)));
+            // sân tập + đấu trường (16/12): chạm hình nộm / cổng đấu trường = mở sảnh Tập luyện · 1vs1 · Leo tháp
             l.Zones.Add(new GardenZone(ZoneType.TrainingGround, new Vector2(0f, 9.5f), 3.4f, new Vector2(0f, 6.8f)));
             l.Zones.Add(new GardenZone(ZoneType.Memorial, new Vector2(8f, 12f), 1.5f, new Vector2(6.9f, 10.9f)));
-            // quầy hàng (Phase 5.1): chạm vào = mở quầy; UsePoint = chỗ đứng trước quầy (cuối lối đá)
-            l.Zones.Add(new GardenZone(ZoneType.Shop, new Vector2(4.5f, -6.5f), 1.5f, new Vector2(3.85f, -8.3f)));
-            // biển chỉ đường Thám hiểm (Phase 7.2) ở góc sau bên trái: lối mòn dẫn ra khe hở hàng rào trái (z 9..11)
-            l.Zones.Add(new GardenZone(ZoneType.Adventure, new Vector2(-7.3f, 10.2f), 1f, new Vector2(-6.4f, 9.3f)));
-            // vườn rau (Phase 10.2): 3 luống trước chòi ăn bên trái ("góc bếp" của vườn), giỏ quả cạnh khay táo
-            l.Zones.Add(new GardenZone(ZoneType.Farm, new Vector2(-5.85f, -3.4f), 2f, new Vector2(-5.85f, -1.9f)));
+            // quầy hàng (Phase 5.1, đang ẩn ở Phase 1): giữa vườn phía trước, chừa lối ra cổng
+            l.Zones.Add(new GardenZone(ZoneType.Shop, new Vector2(2.2f, -8.2f), 1.5f, new Vector2(1.5f, -6.6f)));
+            // cổng vườn (16/12): góc phải phía trước, khe ở hàng rào phải (Z GateZ0..GateZ1). Biển Đi dạo + Săn quái đứng trong cổng
+            l.Zones.Add(new GardenZone(ZoneType.Adventure, GardenSpots.GardenGate, 1f, GardenSpots.GardenGate + new Vector2(-1.1f, 0.2f)));
+            // vườn rau: 3 luống đất cong phía trước bên trái (16/12: "đừng chia 3 ô riêng biệt, làm giống luống đất")
+            l.Zones.Add(new GardenZone(ZoneType.Farm, new Vector2(-4.6f, -6.3f), 2.6f, new Vector2(-4.6f, -4.3f)));
             for (int i = 0; i < 3; i++)
             {
-                float x = -7f + i * 1.15f;
-                l.FarmPlots.Add(new Vector2(x, -3.4f));
-                l.FarmStands.Add(new Vector2(x, -2.05f));
+                // luống chạy ngang, cong nhẹ; luống gần camera hơn ở dưới. Chỗ bé đứng chăm = phía sau luống (bé quay mặt về camera)
+                float z = -7.2f + i * 0.9f;
+                l.FarmPlots.Add(new Vector2(-4.6f, z));
+                l.FarmStands.Add(new Vector2(-4.6f + (i - 1) * 0.6f, z + 0.48f));
             }
-            l.FarmBasket = new Vector2(-5.9f, 1.65f);
-            l.FarmBasketStand = new Vector2(-5f, 1.35f);
+            l.FarmBasket = new Vector2(-8.3f, -0.4f);       // giỏ quả trước hiên nhà gỗ, cạnh khay ăn
+            l.FarmBasketStand = new Vector2(-7.5f, -0.65f);
+            // góc cát đi vệ sinh: góc trái phía sau, xa chỗ ăn (16/12)
+            l.Zones.Add(new GardenZone(ZoneType.Litter, GardenSpots.LitterBox, 0.95f, GardenSpots.LitterBox + new Vector2(0.9f, -0.7f)));
             l.DigSpots.AddRange(new[]
             {
-                new Vector2(-2.6f, -5.2f), new Vector2(2.5f, -9.5f), new Vector2(-6.5f, -9.5f), new Vector2(7.5f, -4.5f),
-                new Vector2(-3f, 4f), new Vector2(3.2f, 3.5f), new Vector2(-7.2f, -7.2f), new Vector2(6.5f, 8f),
-                new Vector2(-4f, 8f), new Vector2(-1.5f, -7.5f), new Vector2(8f, -8f), new Vector2(-1.5f, 5.5f),
+                new Vector2(-1.4f, -4.4f), new Vector2(2.5f, -10.5f), new Vector2(-7.8f, -9.5f), new Vector2(7.5f, -4.5f),
+                new Vector2(-2.4f, 4.4f), new Vector2(3.2f, 3.5f), new Vector2(-1.5f, -9.8f), new Vector2(6.5f, 8f),
+                new Vector2(-4f, 8f), new Vector2(4.8f, -7.0f), new Vector2(1.8f, 1.8f), new Vector2(-1.5f, 5.5f),
             });
             return l;
         }

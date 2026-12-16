@@ -310,7 +310,7 @@ namespace PawAI.Garden
                 case WishKind.Toy: return "chơi " + ToyNames.Of((ToyKind)w.Value) + " với bé";
                 case WishKind.Bath: return "chạm 2 lần vào hồ";
                 case WishKind.Cuddle: return "xoa qua lại trên người bé";
-                case WishKind.Walk: return "biển gỗ góc sau bên trái vườn ▸ Đi dạo";
+                case WishKind.Walk: return "cổng vườn góc phải phía trước ▸ Đi dạo";
                 case WishKind.Trick: return "sổ tay ▸ Trò ▸ Làm";
                 case WishKind.Nap: return "chạm 2 lần vào ổ";
                 case WishKind.Treasure: return "chạm ụ đất có dấu X";

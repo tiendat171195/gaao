@@ -257,25 +257,25 @@ namespace PawAI.Garden
                 case TipId.Lead: return "Chạm 2 lần vào 1 chỗ để gọi bé tới: hồ = tắm, ổ = đi ngủ, chòi ăn = ra ăn.";
                 case TipId.Feed: return "Bé đói rồi! Kéo quả táo ở khay chòi ăn (bên trái) thả lên bé.";
                 case TipId.Bathe: return "Bé bẩn rồi! Chạm 2 lần vào hồ (bên phải) để bé ra tắm.";
-                case TipId.Sleep: return "Bé buồn ngủ! Chạm 2 lần vào ổ giữa vườn để bé vào ngủ.";
+                case TipId.Sleep: return "Bé buồn ngủ! Chạm 2 lần vào chòi ngủ cạnh nhà gỗ để bé vào ngủ.";
                 case TipId.Sick:
                     return "Bé ốm rồi! Cho ăn cháo, chạm 2 lần vào ổ để bé đắp chăn, chạm để lau người." +
                            (Features.Shop ? " Hoặc mua thuốc ở quầy hàng." : "");
-                case TipId.Shop: return "Quầy hàng ở phía trước bên phải: thuốc, bánh, phụ kiện, trang trí, xem quảng cáo lấy Coin.";
-                case TipId.Training: return "Chạm hình nộm ở sân tập (phía sau) để học chiêu, đấu thử, hoặc mở Sổ chiêu xem cách ra từng chiêu + luyện vẽ.";
-                case TipId.Arena: return "Cổng đấu trường ở sân sau, cạnh hòm thư: " + (Features.Pvp ? "đấu 1vs1 90 giây, thắng được Elo và Coin" : "") +
+                case TipId.Shop: return "Quầy hàng ở phía trước giữa vườn: thuốc, bánh, phụ kiện, trang trí, xem quảng cáo lấy Coin.";
+                case TipId.Training: return "Sân tập & đấu trường ở sân sau: chạm hình nộm, cổng hoặc biển gỗ để mở sảnh ▸ Tập luyện (học chiêu, đấu thử, Sổ chiêu)" + (Features.Pvp ? ", 1vs1" : "") + (Features.Tower ? ", Leo tháp" : "") + ".";
+                case TipId.Arena: return "Cổng đấu trường ở sân sau, sau sân tập: " + (Features.Pvp ? "đấu 1vs1 90 giây, thắng được Elo và Coin" : "") +
                                          (Features.Pvp && Features.Tower ? ", hoặc " : "") + (Features.Tower ? "leo tháp 100 tầng" : "") + ".";
                 case TipId.Dig: return "Ụ đất có dấu X lấp lánh là kho báu! Chạm vào để bé chạy tới đào. Mỗi ngày có kho báu mới.";
-                case TipId.Daily: return "Hòm thư " + (Features.Pvp ? "cạnh cổng đấu trường" : Features.TrainingGround ? "cạnh sân tập" : "ở sân sau") + " có quà mỗi ngày" +
+                case TipId.Daily: return "Hòm thư cạnh cổng vườn (góc phải phía trước) có quà mỗi ngày" +
                                          (Features.Quests ? " + 3 nhiệm vụ" : ", mở game liền nhiều ngày quà càng to") + ". Cờ đỏ dựng lên là có quà chờ nhận.";
-                case TipId.Adventure: return "Biển gỗ góc sau bên trái vườn dẫn ra ngoài: " + (Features.Walks ? "dạo cùng bé cho thư giãn, hoặc " : "") +
+                case TipId.Adventure: return "Cổng vườn ở góc phải phía trước dẫn ra ngoài: " + (Features.Walks ? "dạo cùng bé cho thư giãn, hoặc " : "") +
                                               "Săn quái rừng (Thám hiểm) gom sao, nhận Coin. Bé lớn lên sẽ đi được xa hơn.";
                 case TipId.Book:
                     if (!Features.Book)   // Phase 1: sổ chỉ còn Tình thân + Nhật ký
-                        return "Cuốn sổ trên gốc cây cạnh ổ ngủ (hoặc chạm tên bé) là Nhật ký của bé: tình thân, và mỗi ngày bé tự viết vài dòng suy nghĩ. Trái tim trên sổ đập rộn ràng là có điều mới.";
-                    return "Cuốn sổ trên gốc cây cạnh ổ ngủ là Sổ tay của bé: tình thân, " + (Features.Kitchen ? "món khoái" : "quả khoái") +
+                        return "Cuốn sổ trên gốc cây cạnh chòi ngủ (hoặc chạm tên bé) là Nhật ký của bé: tình thân, và mỗi ngày bé tự viết vài dòng suy nghĩ. Trái tim trên sổ đập rộn ràng là có điều mới.";
+                    return "Cuốn sổ trên gốc cây cạnh chòi ngủ là Sổ tay của bé: tình thân, " + (Features.Kitchen ? "món khoái" : "quả khoái") +
                            (Features.Tricks ? ", dạy bé làm trò" : "") + ", sổ kỷ niệm. Trái tim trên sổ đập rộn ràng là có điều mới.";
-                case TipId.Walk: return "Muốn thư giãn? Chạm biển gỗ góc sau bên trái vườn ▸ Đi dạo: bé tự dẫn bạn đi một vòng đồi cỏ và suối, gặp bạn thú, mang về kỷ vật và 1 tấm bưu thiếp. Không có quái, không vội.";
+                case TipId.Walk: return "Muốn thư giãn? Chạm biển ở cổng vườn (góc phải phía trước) ▸ Đi dạo: bé tự dẫn bạn đi một vòng đồi cỏ và suối, gặp bạn thú, mang về kỷ vật và 1 tấm bưu thiếp. Không có quái, không vội.";
                 case TipId.Wish: return "Bong bóng trên đầu bé là điều bé đang mong: ăn quả, chơi đồ chơi, được tắm, được vuốt ve... Làm đúng trước khi bong bóng tan thì bé vui hẳn + Coin. Chưa đoán ra thì xem " + (Features.Book ? "Sổ tay" : "Nhật ký của bé") + " ▸ Tình thân.";
                 case TipId.Kitchen: return "Giỏ quả có nồi nhỏ: chạm giỏ ▸ Nấu món, chọn 2 quả là ra 1 món (có 10 món). Món no + vui hơn quả, mỗi bé có 1 món khoái riêng.";
                 default: return "";

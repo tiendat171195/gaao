@@ -87,6 +87,9 @@ namespace PawAI.Garden.View
             _chaseIn = UnityEngine.Random.Range(25f, 45f);
         }
 
+        /// <summary>Món này đã có trong vườn chưa.</summary>
+        public bool ContainsKey(DecorKind kind) => _touch.ContainsKey(kind);
+
         /// <summary>Gắn "sự sống" cho 1 món vừa dựng (lúc vào vườn hoặc vừa mua). `root` = gốc món do DecorBuilder dựng.</summary>
         public void Add(DecorKind kind, Transform root)
         {

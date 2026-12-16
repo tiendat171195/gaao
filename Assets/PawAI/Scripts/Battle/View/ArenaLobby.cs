@@ -41,7 +41,21 @@ namespace PawAI.Battle.View
 
         /// <summary>Leo tháp bật: dòng trên nút "Leo tháp" (vd "Tầng 12 · ★ 30"); null = không có nút.</summary>
         public string TowerLine;
+
+        /// <summary>Sân tập (16/12, gộp với đấu trường): có trang Tập luyện không, dòng mỗi hình nộm (vd "Thắng +10 Coin"),
+        /// dòng sổ chiêu (vd "Thuộc 2/4 chiêu"). Pvp = có trang 1vs1 không.</summary>
+        public bool Training = true;
+        public bool Pvp = true;
+        public string[] DummyLines;
+        public string SkillLine;
+
+        /// <summary>Vào sân tập được không (thú khỏe, thức) + lý do. Khác CanFight (1vs1 còn đòi bé đủ lớn).</summary>
+        public bool CanTrain = true;
+        public string CantTrain;
     }
+
+    /// <summary>Trang mở đầu của sảnh sân tập &amp; đấu trường.</summary>
+    public enum LobbyPage { Hub = 0, Training = 1, Duel = 2 }
 
     /// <summary>Trạng thái lúc tìm trận (App trả mỗi khung).</summary>
     public struct ArenaSearchState
@@ -84,7 +98,8 @@ namespace PawAI.Battle.View
         private Canvas _canvas;
         private RectTransform _safe, _page;
         private ArenaLobbyInfo _info;
-        private Action _onFind, _onPractice, _onClose, _onTower;
+        private Action _onFind, _onPractice, _onClose, _onTower, _onSkillBook;
+        private Action<int, bool> _onDummy;
 
         // đang tìm
         private Func<ArenaSearchState> _poll;
@@ -105,12 +120,17 @@ namespace PawAI.Battle.View
 
         public bool Searching => _poll != null;
 
-        /// <summary>Mở sảnh. onFind = bấm Tìm trận, onPractice = Đấu tập, onClose = đóng sảnh (bấm X).</summary>
-        public static ArenaLobby Open(ArenaLobbyInfo info, Action onFind, Action onPractice, Action onClose, Action onTower = null)
+        /// <summary>Mở sảnh. onFind = bấm Tìm trận, onPractice = Đấu tập, onClose = đóng sảnh (bấm X).
+        /// 16/12 (sân tập gộp đấu trường): onDummy(cấp 0..2, true = Huấn luyện / false = Đấu thử), onSkillBook = sổ chiêu;
+        /// page = trang mở đầu (Hub: 3 thẻ Tập luyện · 1vs1 · Leo tháp).</summary>
+        public static ArenaLobby Open(ArenaLobbyInfo info, Action onFind, Action onPractice, Action onClose, Action onTower = null,
+                                      Action<int, bool> onDummy = null, Action onSkillBook = null, LobbyPage page = LobbyPage.Duel)
         {
             var go = new GameObject("PawAI_ArenaLobby");
             var lobby = go.AddComponent<ArenaLobby>();
             lobby._onTower = onTower;
+            lobby._onDummy = onDummy;
+            lobby._onSkillBook = onSkillBook;
             lobby._onFind = onFind;
             lobby._onPractice = onPractice;
             lobby._onClose = onClose;
@@ -123,8 +143,133 @@ namespace PawAI.Battle.View
             Ui.Place(glow.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 420f), new Vector2(1500f, 1500f));
             glow.raycastTarget = false;
             glow.transform.SetSiblingIndex(1);
-            lobby.ShowHome(info);
+            lobby._info = info;
+            if (page == LobbyPage.Hub && onDummy != null) lobby.ShowHub(info);
+            else if (page == LobbyPage.Training && onDummy != null) lobby.ShowTraining(info);
+            else lobby.ShowHome(info);
             return lobby;
+        }
+
+        private bool HasHub => _onDummy != null;
+
+        // ------------------------------------------------------------------ sảnh chung (16/12)
+
+        /// <summary>Trang đầu: 3 thẻ lớn Tập luyện (hình nộm, học chiêu) · 1vs1 (xếp hạng) · Leo tháp.</summary>
+        public void ShowHub(ArenaLobbyInfo info)
+        {
+            if (info != null) _info = info;
+            ArenaLobbyInfo d = _info;
+            NewPage();
+            _poll = null;
+            Title("SÂN TẬP & ĐẤU TRƯỜNG", d.PetName + " · lực chiến " + d.Power);
+            CloseButton(() => _onClose?.Invoke());
+            PetCard(_page, new Vector2(0f, 560f), d.PetName, d.Element, d.PetLine, "Lực chiến " + d.Power, true, 0.92f);
+            float y = 250f;
+            if (d.Training)
+            {
+                HubCard(new Vector2(0f, y), "Tập luyện", "3 hình nộm Dễ · Thường · Khó · học chiêu, đấu thử 90 giây", UiIcon.Paw,
+                        UiStyle.Mint, Prim.Hex("#7BC67B"), true, () => ShowTraining(null));
+                y -= 300f;
+            }
+            if (d.Pvp)
+            {
+                HubCard(new Vector2(0f, y), "1vs1", d.Tier + " · " + d.Elo + " Elo · " + d.Season, UiIcon.Sword, UiStyle.Gold,
+                        TierColor(d.TierIndex), true, () => ShowHome(null));
+                y -= 300f;
+            }
+            if (_onTower != null && d.TowerLine != null)
+                HubCard(new Vector2(0f, y), "Leo tháp", d.TowerLine, UiIcon.Up, UiStyle.Grape, Prim.Hex("#B48CFF"), true, () => _onTower?.Invoke());
+            if (!d.CanTrain)
+            {
+                Text why = Ui.Fit(Ui.Label(_page, "Thú " + (d.CantTrain ?? "chưa đấu được lúc này"), 30, Prim.Hex("#FFB4B4"), TextAnchor.MiddleCenter, true), 18);
+                Ui.Place(why.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 120f), new Vector2(900f, 44f));
+            }
+        }
+
+        /// <summary>Thẻ ngang to: icon tròn trái, tên lớn, dòng phụ, mũi tên phải. Cả thẻ là 1 nút.</summary>
+        private void HubCard(Vector2 pos, string title, string line, UiIcon icon, UiStyle style, Color accent, bool enabled, Action onClick)
+        {
+            Button b = Ui.Button(_page, "", style, new Vector2(920f, 250f), null, 10);
+            RectTransform card = (RectTransform)b.transform;
+            Ui.Place(card, new Vector2(0.5f, 0.5f), pos, new Vector2(920f, 250f));
+            Ui.Restyle(b, style, enabled);
+            Image disc = Ui.Img(card, UiSprites.Dot(), accent, "Disc");
+            Ui.Place(disc.rectTransform, new Vector2(0f, 0.5f), new Vector2(130f, 0f), new Vector2(170f, 170f));
+            Image ic = Ui.Icon(disc.rectTransform, icon, Color.white, 100f);
+            Ui.Place(ic.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(100f, 100f));
+            Text t = Ui.Fit(BattleUi.Outlined(card, title, 62, Color.white, TextAnchor.MiddleLeft, 3f), 28);
+            Ui.Place(t.rectTransform, new Vector2(0f, 0.5f), new Vector2(250f + 290f, 38f), new Vector2(580f, 80f));
+            Text l = Ui.Fit(Ui.Label(card, line ?? "", 28, UiTheme.TextOn(style), TextAnchor.MiddleLeft, true), 16);
+            Ui.Place(l.rectTransform, new Vector2(0f, 0.5f), new Vector2(250f + 290f, -40f), new Vector2(580f, 70f));
+            Image arrow = Ui.Icon(card, UiIcon.Next, UiTheme.TextOn(style), 70f);
+            Ui.Place(arrow.rectTransform, new Vector2(1f, 0.5f), new Vector2(-70f, 0f), new Vector2(70f, 70f));
+            if (enabled) b.onClick.AddListener(() => onClick?.Invoke());
+            card.gameObject.AddComponent<UiPop>().From = 0.85f;
+        }
+
+        /// <summary>Trang Tập luyện: 3 hình nộm (màu Dễ / Thường / Khó), mỗi thẻ có nút Huấn luyện (học chiêu) + Đấu thử; nút Sổ chiêu.</summary>
+        public void ShowTraining(ArenaLobbyInfo info)
+        {
+            if (info != null) _info = info;
+            ArenaLobbyInfo d = _info;
+            NewPage();
+            _poll = null;
+            Title("TẬP LUYỆN", "Làm đúng chiêu 10 lần là thuộc · đấu thử 90 giây");
+            CloseButton(() => _onClose?.Invoke());
+            BackButton(() => ShowHub(null));
+            string[] names = { "Hình nộm Dễ", "Hình nộm Thường", "Hình nộm Khó" };
+            string[] colors = { "#7BC67B", "#F2C84B", "#E06A5A" };
+            for (int i = 0; i < 3; i++)
+            {
+                int level = i;
+                Color c = Prim.Hex(colors[i]);
+                RectTransform card = Ui.Node(_page, "Dummy" + i);
+                Ui.Place(card, new Vector2(0.5f, 0.5f), new Vector2(0f, 520f - i * 330f), new Vector2(920f, 290f));
+                Image edge = Ui.Rounded(card, new Color(c.r, c.g, c.b, 0.95f), 44f, "Edge");
+                Ui.Stretch(edge.rectTransform, -5f, -5f, -5f, -5f);
+                Image back = Ui.Rounded(card, new Color(0.1f, 0.07f, 0.17f, 0.92f), 40f, "Back");
+                Ui.Stretch(back.rectTransform);
+                // hình nộm vẽ bằng 3 khối: đầu tròn, thân con nhộng màu cấp, cọc gỗ
+                Image pole = Ui.Rounded(card, Prim.Hex("#8B5E3C"), 8f, "Pole");
+                Ui.Place(pole.rectTransform, new Vector2(0f, 0.5f), new Vector2(120f, -60f), new Vector2(22f, 120f));
+                Image body = Ui.Rounded(card, c, 50f, "Body");
+                Ui.Place(body.rectTransform, new Vector2(0f, 0.5f), new Vector2(120f, 10f), new Vector2(110f, 120f));
+                Image head = Ui.Img(card, UiSprites.Dot(), Prim.Hex("#E8D9C4"), "Head");
+                Ui.Place(head.rectTransform, new Vector2(0f, 0.5f), new Vector2(120f, 92f), new Vector2(80f, 80f));
+                { var bob = head.gameObject.AddComponent<UiBob>(); bob.Move = new Vector2(0f, 6f); bob.Speed = 1.6f + i * 0.4f; }
+                Text n = Ui.Fit(BattleUi.Outlined(card, names[i], 50, Color.white, TextAnchor.MiddleLeft, 2.5f), 24);
+                Ui.Place(n.rectTransform, new Vector2(0f, 0.5f), new Vector2(240f + 320f, 85f), new Vector2(640f, 66f));
+                string line = d.DummyLines != null && i < d.DummyLines.Length ? d.DummyLines[i] : "";
+                Text l = Ui.Fit(Ui.Label(card, line, 28, Soft, TextAnchor.MiddleLeft, true), 16);
+                Ui.Place(l.rectTransform, new Vector2(0f, 0.5f), new Vector2(240f + 320f, 30f), new Vector2(640f, 40f));
+                Button learn = Ui.Button(card, "Huấn luyện", UiStyle.Mint, new Vector2(300f, 100f), UiIcon.Book, 34);
+                Ui.Place((RectTransform)learn.transform, new Vector2(0f, 0.5f), new Vector2(240f + 160f, -60f), new Vector2(300f, 100f));
+                Ui.Restyle(learn, UiStyle.Mint, d.CanTrain);
+                Button fight = Ui.Button(card, "Đấu thử", UiStyle.Coral, new Vector2(300f, 100f), UiIcon.Sword, 34);
+                Ui.Place((RectTransform)fight.transform, new Vector2(0f, 0.5f), new Vector2(240f + 480f, -60f), new Vector2(300f, 100f));
+                Ui.Restyle(fight, UiStyle.Coral, d.CanTrain);
+                if (d.CanTrain)
+                {
+                    learn.onClick.AddListener(() => _onDummy?.Invoke(level, true));
+                    fight.onClick.AddListener(() => _onDummy?.Invoke(level, false));
+                }
+            }
+            Button book = Ui.Button(_page, "Sổ chiêu" + (string.IsNullOrEmpty(d.SkillLine) ? "" : " · " + d.SkillLine), UiStyle.Sky,
+                                    new Vector2(760f, 110f), UiIcon.Book, 38);
+            Ui.Place((RectTransform)book.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -510f), new Vector2(760f, 110f));
+            book.onClick.AddListener(() => _onSkillBook?.Invoke());
+            if (!d.CanTrain)
+            {
+                Text why = Ui.Fit(Ui.Label(_page, "Thú " + (d.CantTrain ?? "chưa tập được lúc này"), 30, Prim.Hex("#FFB4B4"), TextAnchor.MiddleCenter, true), 18);
+                Ui.Place(why.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -620f), new Vector2(900f, 44f));
+            }
+        }
+
+        private void BackButton(Action onClick)
+        {
+            Button b = Ui.IconButton(_page, UiIcon.Back, UiStyle.Light, 96f, "Back");
+            Ui.Place((RectTransform)b.transform, new Vector2(0f, 1f), new Vector2(80f, -110f), new Vector2(96f, 102f));
+            b.onClick.AddListener(() => onClick?.Invoke());
         }
 
         public void Close()
@@ -142,8 +287,9 @@ namespace PawAI.Battle.View
             ArenaLobbyInfo d = _info;
             NewPage();
             _poll = null;
-            Title("ĐẤU TRƯỜNG", d.Season);
+            Title("ĐẤU TRƯỜNG 1VS1", d.Season);
             CloseButton(() => _onClose?.Invoke());
+            if (HasHub) BackButton(() => ShowHub(null));
 
             // huy hiệu bậc
             Color tier = TierColor(d.TierIndex);

@@ -69,9 +69,9 @@ namespace PawAI.Core
 
         /// <summary>
         /// Sân tập sau vườn (Phase 3): 3 hình nộm (học chiêu, đấu thử 90 giây với hình nộm), nền đất nện, bé tự ra đấm hình nộm / cào
-        /// cọc. Phase 1 gác (Dat 13/12: "Ẩn đi, phase sau sẽ làm"): không dựng hình nộm + nền đất, chạm / kéo bé lên sân sau không còn
-        /// là "đi tập", mẹo sân tập ẩn. Hòm thư vẫn đứng đó. Lên Ultimate thì không đòi 4 chiêu học ở sân tập
-        /// (<c>EvolutionConfig.UltimateNeedsSkills</c>); thang hệ vẫn đủ 4 hướng tập: Sức mạnh + Tốc độ từ săn quái, Tốc độ từ chơi, Chăm từ chăm bé.
+        /// cọc. Dat 13/12 gác; Dat 16/12 bật lại: sân tập gộp với đấu trường ở sân sau, chạm hình nộm / cổng / biển mở sảnh
+        /// Tập luyện · 1vs1 · Leo tháp. Không còn tính là "gác lại". Lên Ultimate vẫn KHÔNG đòi 4 chiêu học ở sân tập như bản 13/12
+        /// (GameBootstrap giữ <c>EvolutionConfig.UltimateNeedsSkills</c> = false để luật tiến hóa không đổi giữa chừng).
         /// </summary>
         public static bool TrainingGround;
 
@@ -97,7 +97,7 @@ namespace PawAI.Core
             Book = false;
             Quests = false;
             Memorial = false;
-            TrainingGround = false;
+            TrainingGround = true;   // Dat 16/12: sân tập + đấu trường gộp ở sân sau
             AllSpecies = false;
         }
 
@@ -117,11 +117,11 @@ namespace PawAI.Core
             TrainingGround = true;
         }
 
-        /// <summary>Mọi tính năng gác lại đều đang tắt (đúng bản Phase 1). Đi dạo, PvP, Leo tháp không còn là gác lại.</summary>
-        public static bool IsPhase1 => !Tricks && !Kitchen && !Shop && !SeedShop && !Book && !Quests && !Memorial && !TrainingGround;
+        /// <summary>Mọi tính năng gác lại đều đang tắt (đúng bản Phase 1). Đi dạo, PvP, Leo tháp, sân tập không còn là gác lại.</summary>
+        public static bool IsPhase1 => !Tricks && !Kitchen && !Shop && !SeedShop && !Book && !Quests && !Memorial;
 
         /// <summary>Số tính năng gác lại đang bật (bảng DEV hiện).</summary>
         public static int DeferredOn => (Tricks ? 1 : 0) + (Kitchen ? 1 : 0) + (Shop ? 1 : 0) + (SeedShop ? 1 : 0) + (Book ? 1 : 0) +
-                                       (Quests ? 1 : 0) + (Memorial ? 1 : 0) + (TrainingGround ? 1 : 0);
+                                       (Quests ? 1 : 0) + (Memorial ? 1 : 0);
     }
 }

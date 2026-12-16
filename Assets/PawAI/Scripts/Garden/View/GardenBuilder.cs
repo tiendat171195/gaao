@@ -203,7 +203,7 @@ namespace PawAI.Garden.View
             }
         }
 
-        /// <summary>Khe hở ở hàng rào trái (giữa 2 cột) cho lối mòn Thám hiểm đi ra ngoài vườn.</summary>
+        /// <summary>Khe hở ở hàng rào phải (16/12: cổng vườn góc phải phía trước) cho lối đi dạo / săn quái ra ngoài vườn.</summary>
         private const float GateZ0 = GardenSpots.GateZ0, GateZ1 = GardenSpots.GateZ1;
 
         private static void BuildFence(GardenLayout l, Transform obstacles)
@@ -224,28 +224,28 @@ namespace PawAI.Garden.View
             {
                 Prim.Make(PrimitiveType.Cube, f, new Vector3((x0 + x1) / 2, y, z0), new Vector3(x1 - x0, 0.07f, 0.06f), Wood, keepCollider: true);
                 Prim.Make(PrimitiveType.Cube, f, new Vector3((x0 + x1) / 2, y, z1), new Vector3(x1 - x0, 0.07f, 0.06f), Wood, keepCollider: true);
-                // hàng rào trái chừa khe GateZ0..GateZ1 cho lối mòn Thám hiểm
-                Prim.Make(PrimitiveType.Cube, f, new Vector3(x0, y, (z0 + GateZ0) / 2), new Vector3(0.06f, 0.07f, GateZ0 - z0), Wood, keepCollider: true);
-                Prim.Make(PrimitiveType.Cube, f, new Vector3(x0, y, (GateZ1 + z1) / 2), new Vector3(0.06f, 0.07f, z1 - GateZ1), Wood, keepCollider: true);
-                Prim.Make(PrimitiveType.Cube, f, new Vector3(x1, y, (z0 + z1) / 2), new Vector3(0.06f, 0.07f, z1 - z0), Wood, keepCollider: true);
+                // hàng rào phải chừa khe GateZ0..GateZ1 cho cổng vườn
+                Prim.Make(PrimitiveType.Cube, f, new Vector3(x1, y, (z0 + GateZ0) / 2), new Vector3(0.06f, 0.07f, GateZ0 - z0), Wood, keepCollider: true);
+                Prim.Make(PrimitiveType.Cube, f, new Vector3(x1, y, (GateZ1 + z1) / 2), new Vector3(0.06f, 0.07f, z1 - GateZ1), Wood, keepCollider: true);
+                Prim.Make(PrimitiveType.Cube, f, new Vector3(x0, y, (z0 + z1) / 2), new Vector3(0.06f, 0.07f, z1 - z0), Wood, keepCollider: true);
             }
             foreach (float z in new[] { GateZ0, GateZ1 })   // 2 cột cổng cao hơn, có đèn
             {
-                Prim.Make(PrimitiveType.Cylinder, f, new Vector3(x0, 0.75f, z), new Vector3(0.2f, 0.75f, 0.2f), WoodDark, keepCollider: true);
-                Prim.Make(PrimitiveType.Sphere, f, new Vector3(x0, 1.6f, z), Vector3.one * 0.22f, Prim.Hex("#FFD27A"), smoothness: 0.8f);
+                Prim.Make(PrimitiveType.Cylinder, f, new Vector3(x1, 0.75f, z), new Vector3(0.2f, 0.75f, 0.2f), WoodDark, keepCollider: true);
+                Prim.Make(PrimitiveType.Sphere, f, new Vector3(x1, 1.6f, z), Vector3.one * 0.22f, Prim.Hex("#FFD27A"), smoothness: 0.8f);
             }
         }
 
         /// <summary>
-        /// Lối Thám hiểm: biển chỉ đường gỗ (chạm = bản đồ), ba lô + cuộn bản đồ dưới chân biển, đường đá dẫn ra khe hở
-        /// hàng rào trái, rồi đường đất đi xa ra ngoài vườn (gợi cảm giác "còn cả thế giới bên ngoài").
+        /// Cổng vườn (16/12, góc phải phía trước): biển gỗ 2 tấm ĐI DẠO + SĂN QUÁI chỉ ra khe hàng rào phải (chạm = chọn đi dạo hay săn),
+        /// ba lô + cuộn bản đồ dưới chân biển, rồi đường đất đi xa ra ngoài vườn (gợi cảm giác "còn cả thế giới bên ngoài").
         /// </summary>
         private static void BuildAdventure(GardenLayout l, Transform obstacles, Transform decor, bool flat)
         {
             GardenZone z = l.Get(ZoneType.Adventure);
             if (z == null) return;
             Transform s = Prim.Group(obstacles, "AdventureSign", W(z.Center));
-            s.localRotation = Quaternion.Euler(0f, 18f, 0f);   // hơi quay về phía giữa vườn / camera
+            s.localRotation = Quaternion.Euler(0f, -28f, 0f);   // mặt biển quay về giữa vườn / camera, mũi tên chỉ sang phải ra cổng
             s.gameObject.AddComponent<AdventureSignView>();
             var col = s.gameObject.AddComponent<BoxCollider>();   // chạm trúng + vật cản NavMesh
             col.center = new Vector3(0f, 0.9f, 0f);
@@ -259,26 +259,33 @@ namespace PawAI.Garden.View
 
         private static void BuildAdventureSign(Transform s)
         {
-            Prim.Make(PrimitiveType.Cylinder, s, new Vector3(0f, 0.85f, 0f), new Vector3(0.12f, 0.85f, 0.12f), WoodDark);
-            Prim.Make(PrimitiveType.Sphere, s, new Vector3(0f, 1.78f, 0f), Vector3.one * 0.2f, Prim.Hex("#FFD27A"), smoothness: 0.8f);   // đèn đầu cột
-            // tấm trên: mũi tên chỉ ra ngoài vườn (sang trái)
-            Prim.Make(PrimitiveType.Cube, s, new Vector3(-0.12f, 1.45f, -0.07f), new Vector3(1.3f, 0.36f, 0.06f), Wood);
-            Prim.Make(PrimitiveType.Cube, s, new Vector3(-0.78f, 1.45f, -0.07f), new Vector3(0.26f, 0.26f, 0.06f), Wood,
-                      rotation: Quaternion.Euler(0f, 0f, 45f));
-            MemorialView.Text3D(s, new Vector3(-0.1f, 1.45f, -0.11f), "THÁM HIỂM", 0.17f, Prim.Hex("#4A2E1A"), FontStyle.Bold);
-            Prim.Make(PrimitiveType.Cube, s, new Vector3(0.1f, 1.04f, -0.07f), new Vector3(0.95f, 0.26f, 0.06f), Prim.Hex("#A8774D"));
-            MemorialView.Text3D(s, new Vector3(0.1f, 1.04f, -0.11f), "5 vùng · 25 màn", 0.11f, Prim.Hex("#4A2E1A"), FontStyle.Normal);
+            Prim.Make(PrimitiveType.Cylinder, s, new Vector3(0f, 0.95f, 0f), new Vector3(0.12f, 0.95f, 0.12f), WoodDark);
+            Prim.Make(PrimitiveType.Sphere, s, new Vector3(0f, 1.98f, 0f), Vector3.one * 0.2f, Prim.Hex("#FFD27A"), smoothness: 0.8f);   // đèn đầu cột
+            // 2 tấm biển mũi tên chỉ sang phải (ra cổng): trên ĐI DẠO (xanh lá), dưới SĂN QUÁI (đỏ gạch)
+            Board(s, 1.55f, "ĐI DẠO", Prim.Hex("#8DBF6A"), Prim.Hex("#2F4A22"), 0.05f);
+            Board(s, 1.08f, "SĂN QUÁI", Prim.Hex("#C9774D"), Prim.Hex("#4A2010"), -0.05f);
             // ba lô + cuộn bản đồ dưới chân biển
-            Prim.Make(PrimitiveType.Cube, s, new Vector3(0.42f, 0.2f, -0.1f), new Vector3(0.32f, 0.38f, 0.2f), Prim.Hex("#C0573E"));
-            Prim.Make(PrimitiveType.Cube, s, new Vector3(0.42f, 0.27f, -0.21f), new Vector3(0.22f, 0.14f, 0.04f), Prim.Hex("#9E4430"));
-            Prim.Make(PrimitiveType.Cylinder, s, new Vector3(-0.4f, 0.07f, -0.15f), new Vector3(0.12f, 0.22f, 0.12f), Prim.Hex("#F3E6C4"),
+            Prim.Make(PrimitiveType.Cube, s, new Vector3(-0.42f, 0.2f, -0.1f), new Vector3(0.32f, 0.38f, 0.2f), Prim.Hex("#C0573E"));
+            Prim.Make(PrimitiveType.Cube, s, new Vector3(-0.42f, 0.27f, -0.21f), new Vector3(0.22f, 0.14f, 0.04f), Prim.Hex("#9E4430"));
+            Prim.Make(PrimitiveType.Cylinder, s, new Vector3(0.4f, 0.07f, -0.15f), new Vector3(0.12f, 0.22f, 0.12f), Prim.Hex("#F3E6C4"),
                       rotation: Quaternion.Euler(0f, 30f, 90f));
+        }
+
+        private static void Board(Transform s, float y, string label, Color wood, Color ink, float tilt)
+        {
+            var b = new GameObject("Board_" + label).transform;
+            b.SetParent(s, false);
+            b.localPosition = new Vector3(0.12f, y, -0.07f);
+            b.localRotation = Quaternion.Euler(0f, 0f, tilt * Mathf.Rad2Deg);
+            Prim.Make(PrimitiveType.Cube, b, Vector3.zero, new Vector3(1.25f, 0.34f, 0.06f), wood);
+            Prim.Make(PrimitiveType.Cube, b, new Vector3(0.66f, 0f, 0f), new Vector3(0.24f, 0.24f, 0.06f), wood, rotation: Quaternion.Euler(0f, 0f, 45f));
+            MemorialView.Text3D(b, new Vector3(0.02f, 0f, -0.04f), label, 0.16f, ink, FontStyle.Bold);
         }
 
         private static void BuildAdventurePath(GardenLayout l, GardenZone z, Transform decor)
         {
             // đường đá từ biển ra khe hở hàng rào
-            var gate = new NVec2(l.Min.X, (GateZ0 + GateZ1) * 0.5f);
+            var gate = new NVec2(l.Max.X, (GateZ0 + GateZ1) * 0.5f);
             for (int i = 1; i <= 6; i++)
             {
                 NVec2 p = NVec2.Lerp(z.Center, gate, i / 6.5f) + new NVec2(0f, i % 2 == 0 ? 0.16f : -0.16f);
@@ -288,7 +295,7 @@ namespace PawAI.Garden.View
             Color dirt = Prim.Hex("#C9A46B");
             for (int i = 0; i < 9; i++)
             {
-                float x = l.Min.X - 0.8f - i * 1.6f;
+                float x = l.Max.X + 0.8f + i * 1.6f;
                 float zz = gate.Y + Mathf.Sin(i * 0.7f) * 1.1f;
                 Prim.Make(PrimitiveType.Cube, decor, new Vector3(x, -0.165f, zz), new Vector3(1.8f, 0.02f, 1.1f), dirt, smoothness: 0.05f,
                           rotation: Quaternion.Euler(0f, Mathf.Cos(i * 0.7f) * 25f, 0f));
@@ -386,10 +393,10 @@ namespace PawAI.Garden.View
 
         private static void BuildTraining(GardenZone z, Transform obstacles, Transform decor)
         {
-            if (!PawAI.Core.Features.TrainingGround)   // Phase 1 gác sân tập (Dat 13/12): không hình nộm, không nền đất; hòm thư + cổng đấu trường vẫn ở đó
+            BuildMailbox(obstacles, GardenSpots.Mailbox);   // 16/12: hòm thư dời ra cạnh cổng vườn
+            if (!PawAI.Core.Features.TrainingGround)   // tắt sân tập (DEV): không hình nộm, không nền đất; cổng đấu trường vẫn ở đó
             {
                 BuildArenaGate(z, obstacles);
-                BuildMailbox(obstacles, z.Center + GardenSpots.MailboxOffset);
                 return;
             }
             Transform t = Prim.Group(decor, "Training", W(z.Center));
@@ -409,7 +416,20 @@ namespace PawAI.Garden.View
                 Prim.Make(PrimitiveType.Sphere, dummy, new Vector3(0f, 1.85f, 0f), Vector3.one * 0.38f, Prim.Hex("#E8D9C4"));
             }
             BuildArenaGate(z, obstacles);
-            BuildMailbox(obstacles, z.Center + GardenSpots.MailboxOffset);
+            BuildTrainingSign(z, obstacles);
+        }
+
+        /// <summary>Biển gỗ đầu sân (16/12): "SÂN TẬP & ĐẤU TRƯỜNG" — chạm hình nộm / cổng / biển đều mở sảnh Tập luyện · 1vs1 · Leo tháp.</summary>
+        private static void BuildTrainingSign(GardenZone z, Transform obstacles)
+        {
+            Transform s = Prim.Group(obstacles, "TrainingSign", W(z.UsePoint + new NVec2(-1.9f, 0.5f)));
+            s.localRotation = Quaternion.Euler(0f, 12f, 0f);
+            s.gameObject.AddComponent<ArenaGateView>();   // chạm biển = mở sảnh như chạm cổng
+            foreach (float x in new[] { -0.75f, 0.75f })
+                Prim.Make(PrimitiveType.Cylinder, s, new Vector3(x, 0.55f, 0f), new Vector3(0.1f, 0.55f, 0.1f), WoodDark, keepCollider: true);
+            Prim.Make(PrimitiveType.Cube, s, new Vector3(0f, 1.0f, -0.05f), new Vector3(1.9f, 0.5f, 0.07f), Prim.Hex("#D9B07A"), keepCollider: true);
+            MemorialView.Text3D(s, new Vector3(0f, 1.08f, -0.1f), "SÂN TẬP", 0.15f, Prim.Hex("#4A2E1A"), FontStyle.Bold);
+            MemorialView.Text3D(s, new Vector3(0f, 0.9f, -0.1f), "& ĐẤU TRƯỜNG", 0.1f, Prim.Hex("#7A3020"), FontStyle.Bold);
         }
 
         /// <summary>

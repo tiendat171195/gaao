@@ -54,7 +54,7 @@ namespace PawAI.App
             GardenDevPrefs.Load();
 #endif
             var cfg = GameConfig.CreateDefault();
-            cfg.Evolution.UltimateNeedsSkills = Features.TrainingGround;   // Phase 1 ẩn sân tập: không còn chỗ học chiêu (Dat 13/12)
+            cfg.Evolution.UltimateNeedsSkills = false;   // 13/12 bỏ đòi chiêu khi ẩn sân tập; 16/12 sân tập bật lại nhưng luật tiến hóa giữ nguyên
             var serializer = new NewtonsoftSerializer();
             var save = new JsonFileSaveService(Path.Combine(Application.persistentDataPath, "save"), serializer);
             // vừa nhập mã chuyển máy ở lần mở trước: thay file game bằng bản tải về TRƯỚC khi đọc thú

@@ -475,22 +475,24 @@ namespace PawAI.Garden
             Vector2 spawn = l.PetSpawn;
             GardenZone hut = l.Get(ZoneType.FoodHut), train = l.Get(ZoneType.TrainingGround), shop = l.Get(ZoneType.Shop);
             GardenZone memorial = l.Get(ZoneType.Memorial), adventure = l.Get(ZoneType.Adventure);
-            if (hut != null) AddPath(spawn, new Vector2(-1.6f, -1.65f), new Vector2(-3.4f, -0.6f), hut.UsePoint);
+            GardenZone bed = l.Get(ZoneType.Bed), farm = l.Get(ZoneType.Farm);
+            // góc nhà (16/12): lối từ bãi cỏ giữa vườn tới hiên chung của nhà gỗ + chòi ngủ
+            if (hut != null) AddPath(spawn, new Vector2(-1.8f, -1.9f), new Vector2(-3.8f, -0.9f), hut.UsePoint);
+            if (bed != null) AddPath(new Vector2(-1.8f, -1.9f), new Vector2(-3.2f, -0.6f), bed.UsePoint);
             AddPath(spawn, new Vector2(1.4f, -2.15f), new Vector2(2.7f, -1.55f), Pond.BeachPoint(0.35f));
-            if (train != null)   // vòng qua bên phải ổ ngủ rồi lên dốc sân sau
-                AddPath(spawn, new Vector2(1.6f, -1.7f), new Vector2(2.35f, 0.2f), new Vector2(2.3f, 2.2f), new Vector2(1.95f, 4.0f),
-                        new Vector2(1.0f, 5.6f), train.UsePoint);
-            if (shop != null) AddPath(spawn, new Vector2(1.3f, -4.6f), new Vector2(2.6f, -6.6f), shop.UsePoint);
-            if (train != null && adventure != null)
-                AddPath(train.UsePoint, new Vector2(-3.2f, 7.7f), adventure.UsePoint);
+            if (train != null)   // thẳng lên dốc sân sau (giữa vườn giờ là bãi cỏ trống)
+                AddPath(spawn, new Vector2(-0.5f, -0.4f), new Vector2(-0.7f, 2.2f), new Vector2(-0.5f, 4.4f), train.UsePoint);
+            if (farm != null) AddPath(spawn, new Vector2(-1.6f, -3.6f), farm.UsePoint);
+            if (shop != null) AddPath(spawn, new Vector2(0.9f, -4.6f), shop.UsePoint);
             if (train != null && memorial != null)
                 AddPath(train.UsePoint, new Vector2(3.5f, 7.9f), new Vector2(5.6f, 9.6f), memorial.UsePoint);
-            if (adventure != null)   // ra khe hở hàng rào trái, rồi lối đất đi xa ra ngoài vườn
+            if (adventure != null)   // cổng vườn góc phải phía trước: ra khe hàng rào phải, rồi lối đất đi xa ra ngoài vườn
             {
                 float gz = (GardenSpots.GateZ0 + GardenSpots.GateZ1) * 0.5f;
-                AddPath(adventure.UsePoint, adventure.Center + new Vector2(0.3f, -0.2f), new Vector2(-8.6f, gz + 0.05f), new Vector2(l.Min.X, gz),
-                        new Vector2(l.Min.X - 2.5f, gz + 0.5f), new Vector2(l.Min.X - 5f, gz - 0.4f), new Vector2(l.Min.X - 9f, gz + 0.6f),
-                        new Vector2(l.Min.X - 14f, gz - 0.2f), new Vector2(l.Min.X - 22f, gz + 0.6f));
+                AddPath(spawn, new Vector2(2.2f, -4.4f), new Vector2(4.6f, -7.6f), adventure.UsePoint);
+                AddPath(adventure.UsePoint, adventure.Center + new Vector2(0.4f, -0.1f), new Vector2(l.Max.X, gz),
+                        new Vector2(l.Max.X + 2.5f, gz + 0.5f), new Vector2(l.Max.X + 5f, gz - 0.4f), new Vector2(l.Max.X + 9f, gz + 0.6f),
+                        new Vector2(l.Max.X + 14f, gz - 0.2f), new Vector2(l.Max.X + 22f, gz + 0.6f));
             }
         }
 
@@ -517,12 +519,9 @@ namespace PawAI.Garden
             Pads.Add(new TerrainPad("GiftBox", GardenSpots.GiftBox, 0.6f));
             Pads.Add(new TerrainPad("BedCushion", GardenSpots.BedCushion, 0.7f));
             Pads.Add(new TerrainPad("EggNest", GardenSpots.EggNest, 0.6f));
+            Pads.Add(new TerrainPad("Mailbox", GardenSpots.Mailbox, 0.9f));
             GardenZone train = l.Get(ZoneType.TrainingGround);
-            if (train != null)
-            {
-                Pads.Add(new TerrainPad("Mailbox", train.Center + GardenSpots.MailboxOffset, 0.9f));
-                Pads.Add(new TerrainPad("ArenaGate", train.Center + GardenSpots.ArenaGateOffset, 2.0f));
-            }
+            if (train != null) Pads.Add(new TerrainPad("ArenaGate", train.Center + GardenSpots.ArenaGateOffset, 2.0f));
         }
     }
 }

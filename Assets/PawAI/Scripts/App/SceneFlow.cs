@@ -20,7 +20,6 @@ namespace PawAI.App
     /// </summary>
     public static partial class SceneFlow
     {
-        private static readonly string[] DummyNames = { "Hình nộm Dễ", "Hình nộm Thường", "Hình nộm Khó" };
         private static readonly string[] AccessoryNames = { "", "Nơ hồng", "Mũ len", "Khăn quàng", "Vương miện" };
         private static readonly string[] DecorNames = { "", "Dây đèn lồng", "Ghế gỗ", "Cối xay gió", "Vòm hoa" };
         private static readonly string[] ToyNames = { "", "Bóng cao su", "Cần lông vũ", "Máy thổi bong bóng" };
@@ -81,7 +80,9 @@ namespace PawAI.App
             // Phase 1 (Features): quầy hàng + cổng đấu trường không dựng trong vườn; gác lại thì cũng không nối lối vào
             Garden.ShopTapped = Features.Shop ? OpenShop : (Action)null;
             Garden.MailboxTapped = OpenSettings;
-            Garden.ArenaTapped = Features.Pvp ? OpenArena : Features.Tower ? () => OpenTower() : (Action)null;   // chỉ bật tháp: cổng mở thẳng bản đồ tháp
+            // 16/12: sân tập + đấu trường gộp ở sân sau: chạm cổng / biển / hình nộm đều mở sảnh chung (Tập luyện · 1vs1 · Leo tháp)
+            Garden.ArenaTapped = Features.Pvp || Features.TrainingGround ? () => OpenArena(LobbyPage.Hub)
+                               : Features.Tower ? () => OpenTower() : (Action)null;   // chỉ bật tháp: cổng mở thẳng bản đồ tháp
             Garden.AdventureTapped = OpenAdventure;
             if (Garden.Life != null && services.TryGet(out InstinctService instinct))   // bé ra cổng chờ đi dạo: chạm bé là đi
                 Garden.Life.TapToWalk = () =>
@@ -116,27 +117,24 @@ namespace PawAI.App
             }
         }
 
-        /// <summary>Chạm hình nộm ở sân tập: chọn Huấn luyện (học chiêu) hoặc Đấu (90 giây) với Bot mức đó.</summary>
+        /// <summary>Chạm hình nộm ở sân tập (16/12): mở sảnh sân tập &amp; đấu trường ở trang Tập luyện.</summary>
         private static void OnDummyTapped(int level)
         {
             TipDone(TipId.Training);
-            var pets = _services.Get<PetService>();
-            if (!BattleSession.CanStart(pets, _services.Get<HealthService>(), out string reason))
+            OpenArena(LobbyPage.Training);
+        }
+
+        /// <summary>Sảnh trang Tập luyện: Huấn luyện (học chiêu) hoặc Đấu thử 90 giây với hình nộm cấp đó.</summary>
+        private static void StartDummy(int level, bool learn)
+        {
+            TipDone(TipId.Training);
+            if (!BattleSession.CanStart(_services.Get<PetService>(), _services.Get<HealthService>(), out string reason))
             {
-                GardenUi.ShowCard("Chưa vào sân tập được", "Thú " + reason + ".");
+                GardenUi.Toast("Thú " + reason + ".", 2.5f);
                 return;
             }
-            int[] wins = _services.Get<GameConfig>().Economy.BotWinCoins;
-            int coins = wins.Length > 0 ? wins[Mathf.Clamp(level, 0, wins.Length - 1)] : 0;
-            GardenUi.ShowChoice(DummyNames[level],
-                                "Học chiêu với hình nộm (làm đúng 10 lần = thuộc chiêu), đấu thử 90 giây (thắng +" + coins + " Coin), " +
-                                "hoặc xem sổ chiêu + luyện vẽ chiêu hệ.",
-                                new[] { "Huấn luyện", "Đấu", "Sổ chiêu", "Thôi" }, i =>
-                                {
-                                    if (i == 0) EnterBattle(BattleMode.Training, (BotLevel)level);
-                                    else if (i == 1) EnterBattle(BattleMode.BotFight, (BotLevel)level);
-                                    else if (i == 2) OpenSkillBook(0);
-                                });
+            CloseLobby();
+            EnterBattle(learn ? BattleMode.Training : BattleMode.BotFight, (BotLevel)level);
         }
 
         /// <summary>Vào màn đấu (vườn tạm dừng), xong thì quay về vườn.</summary>
@@ -600,14 +598,18 @@ namespace PawAI.App
 
         private static ArenaLobby _lobby;
 
-        /// <summary>Chạm cổng đấu trường: mở sảnh (huy hiệu bậc, Elo, thắng / thua, mùa, thẻ bé) + nút Tìm trận / Đấu tập.</summary>
-        public static void OpenArena()
+        /// <summary>Mở sảnh sân tập &amp; đấu trường (16/12): trang chung 3 thẻ Tập luyện · 1vs1 · Leo tháp, hoặc thẳng trang 1vs1
+        /// (huy hiệu bậc, Elo, thắng / thua, mùa, thẻ bé + nút Tìm trận / Đấu tập) như trước.</summary>
+        public static void OpenArena() => OpenArena(LobbyPage.Hub);
+
+        public static void OpenArena(LobbyPage page)
         {
             if (Garden == null || InFight) return;
-            TipDone(TipId.Arena);
+            if (page != LobbyPage.Training) TipDone(TipId.Arena);
             GardenUi.Close();
             if (_lobby != null) _lobby.Close();
-            _lobby = ArenaLobby.Open(LobbyInfo(), StartSearch, EnterDuelPractice, CloseLobby, Features.Tower ? () => OpenTower(-1, true) : (Action)null);
+            _lobby = ArenaLobby.Open(LobbyInfo(), StartSearch, EnterDuelPractice, CloseLobby, Features.Tower ? () => OpenTower(-1, true) : (Action)null,
+                                     Features.TrainingGround ? StartDummy : (Action<int, bool>)null, () => { CloseLobby(); OpenSkillBook(0); }, page);
         }
 
         private static void CloseLobby()
@@ -631,6 +633,7 @@ namespace PawAI.App
                 server = online.State == OnlineState.Online ? "Máy chủ: đã nối · " + online.Name
                        : online.State == OnlineState.Connecting ? "Máy chủ: đang nối..." : "Máy chủ: chưa nối được";
             bool can = RankService.CanPlayRanked(pets, _services.Get<HealthService>(), out string reason);
+            bool trainable = BattleSession.CanStart(pets, _services.Get<HealthService>(), out string trainWhy);
             BattleKit kit = BattleSession.KitOf(evo);
             return new ArenaLobbyInfo
             {
@@ -652,7 +655,31 @@ namespace PawAI.App
                 CanFight = can,
                 Cant = reason,
                 TowerLine = Features.Tower && _services.TryGet(out TowerService tower) ? "Tầng " + tower.NextFloor + " · ★ " + tower.TotalStars : null,
+                Training = Features.TrainingGround,
+                Pvp = Features.Pvp,
+                DummyLines = DummyLines(cfg),
+                SkillLine = SkillLine(evo),
+                CanTrain = trainable,
+                CantTrain = trainWhy,
             };
+        }
+
+        private static string[] DummyLines(GameConfig cfg)
+        {
+            int[] wins = cfg.Economy.BotWinCoins;
+            var lines = new string[3];
+            for (int i = 0; i < 3; i++)
+                lines[i] = "Đấu thử thắng +" + (wins.Length > 0 ? wins[Mathf.Clamp(i, 0, wins.Length - 1)] : 0) + " Coin";
+            return lines;
+        }
+
+        private static string SkillLine(EvolutionService evo)
+        {
+            bool[] m = evo.LearnedMask();
+            if (m == null || m.Length == 0) return null;
+            int n = 0;
+            foreach (bool b in m) if (b) n++;
+            return "thuộc " + n + "/" + m.Length + " chiêu";
         }
 
         private static int TierStart(RankTier t, RankConfig c) =>

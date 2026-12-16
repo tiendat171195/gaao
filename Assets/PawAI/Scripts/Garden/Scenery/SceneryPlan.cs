@@ -157,19 +157,19 @@ namespace PawAI.Garden.Scenery
             float x0 = l.Min.X, x1 = l.Max.X, z0 = l.Min.Y, z1 = l.Max.Y;
             var ring = new List<Vector2>();
             for (float x = x0; x < x1 - 0.01f; x += 2f) ring.Add(new Vector2(x, z0));        // trước: trái → phải
-            for (float z = z0; z < z1 - 0.01f; z += 2f) ring.Add(new Vector2(x1, z));        // phải: trước → sau
+            var right = new List<float> { GardenSpots.GateZ0, GardenSpots.GateZ1 };            // phải: trước → sau, chừa khe cổng vườn (16/12)
+            for (float z = z0; z < z1 - 0.01f; z += 2f)
+                if (z > GardenSpots.GateZ1 + 0.3f || z < GardenSpots.GateZ0 - 0.3f) right.Add(z);
+            right.Sort();
+            foreach (float z in right) ring.Add(new Vector2(x1, z));
             for (float x = x1; x > x0 + 0.01f; x -= 2f) ring.Add(new Vector2(x, z1));        // sau: phải → trái
-            var left = new List<float> { GardenSpots.GateZ1, GardenSpots.GateZ0 };              // trái: sau → trước, chừa khe cổng
-            for (float z = z1; z > z0 + 0.01f; z -= 2f)
-                if (z > GardenSpots.GateZ1 + 0.3f || z < GardenSpots.GateZ0 - 0.3f) left.Add(z);
-            left.Sort((u, v) => v.CompareTo(u));
-            foreach (float z in left) ring.Add(new Vector2(x0, z));
+            for (float z = z1; z > z0 + 0.01f; z -= 2f) ring.Add(new Vector2(x0, z));        // trái: sau → trước
             for (int i = 0; i < ring.Count; i++)
             {
                 Vector2 a = ring[i], b = ring[(i + 1) % ring.Count];
-                bool gate = Math.Abs(a.X - x0) < 0.01f && (Math.Abs(a.Y - GardenSpots.GateZ0) < 0.01f || Math.Abs(a.Y - GardenSpots.GateZ1) < 0.01f);
+                bool gate = Math.Abs(a.X - x1) < 0.01f && (Math.Abs(a.Y - GardenSpots.GateZ0) < 0.01f || Math.Abs(a.Y - GardenSpots.GateZ1) < 0.01f);
                 Add(new SceneryItem { Kind = gate ? PropKind.GatePost : PropKind.FencePost, Slot = gate ? "Fence_GatePost" : "Fence_Post", Seed = i, Pos = G(a), Inside = true, Block = 0.12f }, 0.3f);
-                bool gap = Math.Abs(a.X - x0) < 0.01f && Math.Abs(b.X - x0) < 0.01f && Math.Abs(a.Y - GardenSpots.GateZ1) < 0.01f && Math.Abs(b.Y - GardenSpots.GateZ0) < 0.01f;
+                bool gap = Math.Abs(a.X - x1) < 0.01f && Math.Abs(b.X - x1) < 0.01f && Math.Abs(a.Y - GardenSpots.GateZ0) < 0.01f && Math.Abs(b.Y - GardenSpots.GateZ1) < 0.01f;
                 if (!gap) Add(new SceneryItem { Kind = PropKind.FenceRails, Slot = "Fence_Rails", Seed = i, Pos = G(a), End = G(b), Inside = true }, 0f);
             }
         }
@@ -189,14 +189,14 @@ namespace PawAI.Garden.Scenery
         {
             (TreeKind.Cherry, 9.3f, 13.1f, 1.1f),    // đồi tưởng niệm: anh đào hoa hồng
             (TreeKind.Willow, 9.35f, 3.55f, 1.0f),   // bờ hồ: liễu rủ xuống mặt nước
-            (TreeKind.Apple, -9.0f, -1.9f, 0.95f),   // cạnh nhà gỗ: táo có quả
-            (TreeKind.Apple, -8.9f, 4.4f, 0.9f),
+            (TreeKind.Apple, -9.1f, -2.4f, 0.95f),   // cạnh nhà gỗ: táo có quả
+            (TreeKind.Apple, -9.0f, 3.9f, 0.9f),
             (TreeKind.Oak, -8.8f, 12.6f, 1.1f),      // góc sau trái
             (TreeKind.Oak, -4.7f, 13.0f, 1.0f),      // sau sân tập
             (TreeKind.Oak, 4.7f, 13.1f, 1.05f),
             (TreeKind.Birch, 9.2f, -5.3f, 1.0f),     // bên phải: nhóm bạch dương thân trắng
             (TreeKind.Birch, 9.3f, -3.6f, 0.9f),
-            (TreeKind.Birch, 8.9f, -9.7f, 0.85f),
+            (TreeKind.Birch, 9.0f, -7.6f, 0.85f),    // 16/12: lùi khỏi cổng vườn
             (TreeKind.Pine, -9.1f, 7.9f, 0.9f),      // góc trái sau chòi
             (TreeKind.Oak, -8.9f, -11.5f, 0.72f),    // góc trước trái (thấp, không chắn camera)
             (TreeKind.Pine, 6.6f, 12.9f, 0.75f),
@@ -483,7 +483,7 @@ namespace PawAI.Garden.Scenery
             foreach (Vector2 e in edge)
             {
                 Vector2 q = e + rnd.InDisc() * 0.25f;
-                if (q.X < l.Min.X + 2f && q.Y > GardenSpots.GateZ0 - 1.2f && q.Y < GardenSpots.GateZ1 + 1.2f) continue;   // cổng
+                if (q.X > l.Max.X - 2f && q.Y > GardenSpots.GateZ0 - 1.2f && q.Y < GardenSpots.GateZ1 + 1.2f) continue;   // cổng vườn
                 float r = rnd.Range(0.38f, 0.62f);
                 if (!Free(q, r, true)) continue;
                 bool flower = rnd.Chance(0.45f);
@@ -658,7 +658,7 @@ namespace PawAI.Garden.Scenery
                     GardenZone zone = null;
                     foreach (GardenZone zz in l.Zones)
                         if (Vector2.Distance(q, zz.Center) < zz.Radius) { zone = zz; break; }
-                    if (zone != null && (zone.Type == ZoneType.Bed || zone.Type == ZoneType.Shop || zone.Type == ZoneType.Farm || zone.Type == ZoneType.Adventure)) continue;
+                    if (zone != null && (zone.Type == ZoneType.Bed || zone.Type == ZoneType.Shop || zone.Type == ZoneType.Farm || zone.Type == ZoneType.Adventure || zone.Type == ZoneType.Litter)) continue;
                     // thảm cỏ ngắn giữa vườn, cao dần ra ven rào; ngoài rào cỏ dại cao có bông
                     float edge = Math.Min(Math.Min(q.X - l.Min.X, l.Max.X - q.X), Math.Min(q.Y - l.Min.Y, l.Max.Y - q.Y));
                     float wild = inside ? Smooth(1.4f, 0.25f, edge) : 1f;

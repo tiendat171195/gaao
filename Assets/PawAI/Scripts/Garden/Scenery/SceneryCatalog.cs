@@ -185,6 +185,20 @@ namespace PawAI.Garden.Scenery
         /// Món chuẩn của ô: gốc (0, 0, 0), không xoay, <see cref="ModelScale"/> = 1 — lấy theo món đầu tiên của ô trong bản bố trí
         /// (cùng hạt giống, màu). Dùng xuất khuôn FBX + kiểm cỡ chuẩn. null nếu bố trí không có món nào của ô.
         /// </summary>
+        /// <summary>Seed cố định của khuôn từng loài hoa (16/12): trước lấy seed bông đầu tiên trong vườn nên dời bố cục là khuôn đổi cỡ.
+        /// Các seed này cho đúng cỡ đã ghi trong danh mục (đo lại bằng bản code).</summary>
+        public static int FlowerSeed(FlowerKind kind)
+        {
+            switch (kind)
+            {
+                case FlowerKind.Daisy: return 1912;
+                case FlowerKind.Poppy: return 364;
+                case FlowerKind.Bluebell: return 1749;
+                case FlowerKind.Lavender: return 738;
+                default: return 497;
+            }
+        }
+
         public static SceneryItem Standard(SceneryPlan plan, string slot)
         {
             if (Get(slot) == null || plan == null) return null;
@@ -206,6 +220,7 @@ namespace PawAI.Garden.Scenery
                 case PropKind.Bush: s.Scale = BushRadius; break;
                 case PropKind.SteppingStone: s.Scale = StepStoneScale; break;
                 case PropKind.LilyPad: s.Scale = LilyPadScale; break;
+                case PropKind.Flower: s.Seed = FlowerSeed(src.Flower); break;   // 16/12: khuôn hoa không đổi theo bố cục vườn
                 case PropKind.FenceRails: s.End = new Vector3(RailLength, 0f, 0f); break;
             }
             return s;

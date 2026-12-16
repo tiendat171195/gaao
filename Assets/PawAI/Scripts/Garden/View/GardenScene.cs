@@ -183,6 +183,8 @@ namespace PawAI.Garden.View
             var startDecor = new List<KeyValuePair<DecorKind, Transform>>();
             if (owned != null)
                 foreach (DecorKind d in owned.Decor) startDecor.Add(new KeyValuePair<DecorKind, Transform>(d, DecorBuilder.Build(d, built.Obstacles)));
+            if (owned == null || !owned.Decor.Contains(DecorKind.Bench))   // 16/12: vườn nào cũng có ghế gỗ trước ao, quay ra ngắm ao sen
+                startDecor.Add(new KeyValuePair<DecorKind, Transform>(DecorKind.Bench, DecorBuilder.Build(DecorKind.Bench, built.Obstacles)));
             if (s.TryGet(out FarmService farm))   // vườn rau (Phase 10.2): luống + giỏ có collider nên dựng trước khi nướng NavMesh
             {
                 _farm = FarmView.Build(transform, built.Obstacles, _layout, farm, () => Pet);
@@ -617,6 +619,7 @@ namespace PawAI.Garden.View
         /// <summary>Vừa mua đồ trang trí: camera lia tới, món đó bật lên, nướng lại NavMesh, rồi camera về lại thú.</summary>
         private IEnumerator ShowNewDecor(DecorKind kind)
         {
+            if (_decor != null && _decor.ContainsKey(kind)) yield break;   // ghế có sẵn từ đầu (16/12): mua / được tặng không dựng thêm cái nữa
             Transform decor = DecorBuilder.Build(kind, _built.Obstacles, pop: true);
             if (decor == null) yield break;
             if (_decor != null) _decor.Add(kind, decor);

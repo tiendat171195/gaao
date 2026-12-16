@@ -204,7 +204,8 @@ namespace PawAI.Tests
         {
             GardenTerrain t = Make(out GardenLayout l);
             Features.Reset();
-            Assert.AreNotEqual(GroundKind.Soil, t.MixAt(l.Get(ZoneType.TrainingGround).Center).Dominant, "Phase 1 ẩn sân tập: không còn nền đất nện");
+            Features.TrainingGround = false;
+            Assert.AreNotEqual(GroundKind.Soil, t.MixAt(l.Get(ZoneType.TrainingGround).Center).Dominant, "tắt sân tập: không còn nền đất nện");
             Features.TrainingGround = true;
             try { Assert.AreEqual(GroundKind.Soil, t.MixAt(l.Get(ZoneType.TrainingGround).Center).Dominant, "sân tập đất nện"); }
             finally { Features.Reset(); }

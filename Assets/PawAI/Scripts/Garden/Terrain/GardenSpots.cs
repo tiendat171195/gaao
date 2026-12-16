@@ -16,16 +16,30 @@ namespace PawAI.Garden
             switch (kind)
             {
                 case DecorKind.Lanterns: return new Vector2(4.7f, 5.0f);     // sau hồ, dưới chân dốc sân tập
-                case DecorKind.Bench: return new Vector2(4.9f, -3.3f);       // trước hồ, nhìn ra bãi tắm (Phase 21: lùi khỏi bờ dốc)
-                case DecorKind.Windmill: return new Vector2(-5.6f, 5.6f);    // sau chòi ăn
-                case DecorKind.FlowerArch: return new Vector2(-4.6f, -7.4f); // phía trước bên trái
+                case DecorKind.Bench: return new Vector2(3.0f, -2.9f);       // phía trước bên trái ao, quay ra ngắm ao sen (16/12)
+                case DecorKind.Windmill: return new Vector2(-5.6f, 5.6f);    // sau góc nhà, chân dốc sân sau
+                case DecorKind.FlowerArch: return new Vector2(-1.6f, -5.4f); // cổng hoa dẫn vào vườn rau
                 default: return Vector2.Zero;
             }
         }
 
         /// <summary>Góc xoay (độ, quanh trục đứng) của đồ trang trí.</summary>
         public static float DecorYaw(DecorKind kind) =>
-            kind == DecorKind.Bench ? 25f : kind == DecorKind.Windmill ? -15f : kind == DecorKind.FlowerArch ? -20f : 0f;
+            kind == DecorKind.Bench ? BenchYaw : kind == DecorKind.Windmill ? -15f : kind == DecorKind.FlowerArch ? 60f : 0f;
+
+        /// <summary>Ghế quay lưng về camera, mặt nhìn về tâm ao sen (Dat 16/12: "ghế nên hướng ra ao sen để ngắm").
+        /// Mặt trước món (yaw 0) nhìn về -Z; xoay θ thì mặt trước = (-sin θ, -cos θ).</summary>
+        public static float BenchYaw
+        {
+            get
+            {
+                Vector2 to = PondCenter - Decor(DecorKind.Bench);
+                return (float)(System.Math.Atan2(-to.X, -to.Y) * 180.0 / System.Math.PI);
+            }
+        }
+
+        /// <summary>Tâm ao sen (trùng tâm khu Pond trong GardenLayout).</summary>
+        public static readonly Vector2 PondCenter = new Vector2(6.55f, 0.6f);
 
         /// <summary>Chỗ để đồ chơi (bóng nằm chờ / chậu cần lông vũ / máy bong bóng).</summary>
         public static Vector2 Toy(ToyKind kind)
@@ -40,22 +54,31 @@ namespace PawAI.Garden
         }
 
         /// <summary>Gốc cây đặt sổ tay của bé (cạnh ổ ngủ) và chỗ hộp quà bé tặng (Phase 12).</summary>
-        public static readonly Vector2 BookStand = new Vector2(-1.95f, -0.75f);
+        public static readonly Vector2 BookStand = new Vector2(-2.85f, 0.55f);   // 16/12: theo chòi ngủ về góc nhà
         public static readonly Vector2 GiftBox = new Vector2(1.3f, -1.15f);
 
         /// <summary>Ổ rơm đặt trứng (cảnh nở bé đầu tiên + trứng sau khi bé mất): trên cỏ trước chòi ngủ, phía camera,
         /// để mái chòi không che (Dat, bản chạy thử 12/12: "ổ trứng để ngoài chòi đi, để trong chòi không thấy").</summary>
-        public static readonly Vector2 EggNest = new Vector2(-0.8f, -1.55f);
+        public static readonly Vector2 EggNest = new Vector2(-4.1f, -0.55f);
+
+        /// <summary>Tâm chòi ngủ (16/12): ghép sát bên phải nhà gỗ, chung hiên.</summary>
+        public static readonly Vector2 BedCenter = new Vector2(-4.9f, 2.1f);
 
         /// <summary>Chỗ bé đứng trước cửa chòi ngủ (UsePoint của ổ ngủ): tới đây rồi nhảy qua vách thấp vào nằm trên đệm có sẵn trong chòi.
         /// 15/12 (Dat: "vừa có chòi ngủ vừa có ổ ngủ, gom lại thành 1"): bỏ đệm riêng ngoài trời, chòi là chỗ ngủ duy nhất.</summary>
-        public static readonly Vector2 BedCushion = new Vector2(-0.15f, -0.72f);
+        public static readonly Vector2 BedCushion = BedCenter + new Vector2(-0.15f, -1.22f);
 
         /// <summary>Chỗ trú mưa dưới mái hiên trước chòi ngủ.</summary>
-        public static readonly Vector2 BedShelter = new Vector2(-0.6f, -0.72f);
+        public static readonly Vector2 BedShelter = BedCenter + new Vector2(-0.6f, -1.22f);
 
-        /// <summary>Hòm thư cạnh cổng đấu trường, cổng đấu trường, 3 hình nộm (so với tâm sân tập).</summary>
-        public static readonly Vector2 MailboxOffset = new Vector2(-2.4f, 3.0f);
+        /// <summary>Góc cát đi vệ sinh (16/12): góc trái phía sau, xa chỗ ăn.</summary>
+        public static readonly Vector2 LitterBox = new Vector2(-8.3f, 5.6f);
+
+        /// <summary>Cổng vườn (16/12): biển Đi dạo + Săn quái ở góc phải phía trước, ngay trong khe hàng rào phải. Hòm thư đứng cạnh cổng.</summary>
+        public static readonly Vector2 GardenGate = new Vector2(8.3f, -10.4f);
+        public static readonly Vector2 Mailbox = new Vector2(6.6f, -11.7f);
+
+        /// <summary>Cổng đấu trường, 3 hình nộm (so với tâm sân tập).</summary>
         public static readonly Vector2 ArenaGateOffset = new Vector2(0f, 3.4f);
         public static readonly Vector2[] DummyOffsets = { new Vector2(-2f, 1.3f), new Vector2(0f, 2f), new Vector2(2f, 1.3f) };
 
@@ -68,7 +91,7 @@ namespace PawAI.Garden
         /// <summary>Khay đồ ăn: giữa chỗ bé đứng ăn và tâm khu chòi ăn.</summary>
         public static Vector2 FoodTray(GardenZone hut) => Vector2.Lerp(hut.UsePoint, hut.Center, 0.55f);
 
-        /// <summary>Khe hở ở hàng rào trái cho lối mòn Thám hiểm đi ra ngoài vườn (Z từ GateZ0 tới GateZ1).</summary>
-        public const float GateZ0 = 9f, GateZ1 = 11f;
+        /// <summary>Khe hở ở hàng rào PHẢI (16/12: cổng vườn góc phải phía trước) cho lối đi dạo / săn quái ra ngoài vườn (Z từ GateZ0 tới GateZ1).</summary>
+        public const float GateZ0 = -11.4f, GateZ1 = -9.4f;
     }
 }
