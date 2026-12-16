@@ -199,7 +199,7 @@ namespace PawAI.Battle
                 case BattleElement.Light:
                     return big
                         ? new HuntSkillDef { Name = name, Look = HuntLook.Pillar, Form = HuntSkillForm.AtTargets, Power = 2.6f, Radius = 1.2f, Count = 3, Delay = 0.5f, Gap = 0.08f, Cooldown = 6.5f, StunSeconds = 1.2f }
-                        : new HuntSkillDef { Name = name, Look = HuntLook.Ray, Form = HuntSkillForm.Line, Power = 2.3f, Length = 7f, Width = 0.65f, Delay = 0.15f, Cooldown = 5f };
+                        : new HuntSkillDef { Name = name, Look = HuntLook.Ray, Form = HuntSkillForm.Line, Power = 3.2f, Length = 7f, Width = 0.65f, Delay = 0.15f, Cooldown = 5f };
                 case BattleElement.Steel:
                     return big
                         ? new HuntSkillDef { Name = name, Look = HuntLook.Hammer, Form = HuntSkillForm.AtTargets, Power = 3.4f, Radius = 1.7f, Count = 1, Delay = 0.45f, Cooldown = 6f, StunSeconds = 0.8f }
@@ -251,7 +251,7 @@ namespace PawAI.Battle
                 case BattleElement.Light:
                     return new HuntSkillDef { Name = name, Look = HuntLook.Judgement, Form = HuntSkillForm.AtTargets, Power = big ? 3.3f : 2.9f, Radius = 1.3f, Count = 99, Delay = 0.55f, Gap = 0.05f, StunSeconds = 1.5f, Heal = big ? 0.08f : 0f };
                 case BattleElement.Steel:
-                    return new HuntSkillDef { Name = name, Look = HuntLook.Fortress, Form = HuntSkillForm.AroundSelf, Power = big ? 3.8f : 3.4f, Radius = big ? 3.4f : 2.8f, Delay = 0.35f, StunSeconds = 0.6f, ArmorSeconds = big ? 6f : 5f, ArmorFactor = big ? 0.4f : 0.5f };
+                    return new HuntSkillDef { Name = name, Look = HuntLook.Fortress, Form = HuntSkillForm.AroundSelf, Power = big ? 4.25f : 3.8f, Radius = big ? 3.4f : 2.8f, Delay = 0.35f, StunSeconds = 0.6f, ArmorSeconds = big ? 6f : 5f, ArmorFactor = big ? 0.4f : 0.5f };
                 case BattleElement.Shadow:
                     return new HuntSkillDef { Name = name, Look = HuntLook.BlackHole, Form = HuntSkillForm.Vortex, Power = big ? 4.6f : 4f, Radius = big ? 2.2f : 1.8f, Length = 4.5f, PullSeconds = 1.2f, LifeSteal = 0.4f };
                 default:

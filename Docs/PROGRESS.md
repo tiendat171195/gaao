@@ -763,6 +763,13 @@
 - Brain thêm 5 (15/12): ô chat có hàng gợi ý cuộn ngang: gọi tên bé ("Mi ơi", tên dài gọi chữ đầu), "Lại đây", "Ngồi xuống", tiếng kêu của loài ("Meo meo"), "Ngoan quá", "Chơi nhé". Chạm là gửi như gõ, bé học y như vậy. Lệnh mới "ngồi xuống" (bé hiểu rồi thì ngồi ngay tại chỗ nhìn bạn); chủ kêu giống tiếng bé thì bé kêu đáp lại, quen nhanh như giọng điệu. Test: ChatSuggestionTests. Ô chat giữ 120 ký tự, có dòng đếm "Còn N ký tự" (còn ≤20 thì đổi màu hồng).
 - Model AI do game tự chọn theo RAM máy (15/12, Dat): từ 3,5 GB dùng Qwen 3.5 0.8B (~550 MB), 3 đến 3,5 GB dùng Qwen 2.5 0.5B (~400 MB), dưới 3 GB không tải (bé chỉ kêu). Bỏ nút "Đổi sang..." ở hòm thư; mở game thì xóa file model khác nếu còn (máy chỉ giữ 1 model).
 
+### Soát bộ chiêu Mèo 5 hệ (nhánh claude/cat-skills-audit, Dec 16, 2026)
+- Soát Săn quái + 1vs1 (cùng `HuntSkills`): cả 5 hệ Lửa / Nước / Sáng / Thép / Bóng tối của Mèo đã đủ khiên hệ (Teen), 2 chiêu hệ khác tên khác hình (Child / Adult), Tuyệt chiêu 2 cấp (Adult / Ultimate); 15 hình riêng của Mèo (`MoveStyle`, `MoveFxCat`) đều được nối ở cả săn (`HuntFx`) và 1vs1 (`DuelFx`), khiên theo loài × hệ (`MoveFxGuard`). Đòn tự đánh luôn cận chiến (chỉ lao tới rồi cào, không còn đạn tự bắn); chỉ chiêu mới đánh xa.
+- Chỗ chưa đạt "mạnh": Mèo Sáng khi săn yếu hẳn ở trùm 1-6 / 2-6 (tay vụng thắng 27% / 40%, tay khá 60% / 62%; hệ khác 75–100%), Tuyệt chiêu Thép sức mỗi đòn chỉ bằng chiêu Vồ Thiết Trảo.
+- Chỉnh: tia Vuốt Sao Băng (chiêu Sáng cấp 1) khi săn 2,3 → 3,2; Cào Chớp ×1,25 → ×1,4; Thiết Miêu Bất Hoại 3,4 → 3,8 (Kim Cương Bất Hoại 3,8 → 4,25). `DuelConfig` chia ngược đúng tỉ lệ (MeleeMul / SkillMul Sáng, UltimateMul Thép) nên 1vs1 + Leo tháp y hệt (Tools/DuelBalance ra đúng số cũ). Sau chỉnh Mèo Sáng: trùm 1-6 thắng 50 / 82 / 100%, 2-6 thắng 70 / 90 / 97%.
+- Test: thêm 5 `CatKitTests` (đủ khiên / 2 chiêu / Tuyệt chiêu, 15 hình không trùng, đòn thường không với tới quái ở xa, Mèo Sáng thắng trùm sớm, tăng Sáng bị triệt tiêu ở 1vs1). Chưa xem trong Unity.
+
+
 ## Quyết định đã chốt
 
 - Engine: **Unity 6.3 LTS**, URP, C#. Logic là C# thuần (asmdef `noEngineReferences`).

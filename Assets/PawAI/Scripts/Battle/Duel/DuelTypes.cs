@@ -62,12 +62,15 @@ namespace PawAI.Battle
         /// Đo bằng Tools/DuelBalance (bot ngang tay, ngang chỉ số, vòng tròn 5 hệ): mỗi hệ thắng 45–55% ở cả Child / Teen / Adult / Ultimate
         /// (cân lại 15/12/2026; trước đó Nước 30–36% ở Child, Nước / Sáng 61–63% và Lửa 40% ở Adult+).
         /// </summary>
-        public float[] MeleeMul = { 1f, 1f, 1.35f, 1.15f, 0.8f, 1f };
-        public float[] SkillMul = { 1f, 1.37f, 1.85f, 1.5f, 0.93f, 0.88f };
+        /// <remarks>Sáng: 16/12/2026 tia sáng cấp 1 khi săn 2,3 → 3,2 và Cào Chớp ×1,25 → ×1,4 (Mèo Sáng yếu ở trùm 1-6 / 2-6);
+        /// hệ số 1vs1 chia ngược lại đúng tỉ lệ đó nên trận 1vs1 / Leo tháp không đổi.</remarks>
+        public float[] MeleeMul = { 1f, 1f, 1.35f, 1.15f * 1.25f / 1.4f, 0.8f, 1f };
+        public float[] SkillMul = { 1f, 1.37f, 1.85f, 1.5f * 2.3f / 3.2f, 0.93f, 0.88f };
 
         /// <summary>Chiêu hệ cấp 2 (từ Adult: đòn khác hẳn cấp 1 — vd Lửa phun lửa thay cầu lửa) chỉnh riêng.</summary>
         public float[] BigSkillMul = { 1f, 1.7f, 0.74f, 0.88f, 0.74f, 1.17f };
-        public float[] UltimateMul = { 1f, 2.05f, 0.54f, 0.68f, 1.08f, 1.06f };
+        /// <remarks>Thép: 16/12/2026 Thiết Miêu Bất Hoại khi săn 3,4 → 3,8 (cấp 2: 3,8 → 4,25) cho mạnh hơn hẳn Vồ Thiết Trảo; 1vs1 chia ngược lại.</remarks>
+        public float[] UltimateMul = { 1f, 2.05f, 0.54f, 0.68f, 1.08f * 3.4f / 3.8f, 1.06f };
 
         /// <summary>Máu chiêu hồi (sóng thần hồi % máu) × bấy nhiêu, làm chậm của chiêu × bấy nhiêu.</summary>
         public float SkillHealMul = 0.5f;
