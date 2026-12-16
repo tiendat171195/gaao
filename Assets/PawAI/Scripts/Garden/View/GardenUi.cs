@@ -132,6 +132,13 @@ namespace PawAI.Garden.View
         /// Nút cuối luôn là nút sáng (Thôi). `enabled[i] == false` thì nút đó xám, không bấm được (vd thiếu Coin).
         /// Bấm nút nào thì thẻ đóng rồi `chosen` nhận chỉ số nút đó. Nhiều nút quá thì danh sách nút cuộn được.
         /// </summary>
+        /// Kiểu B: lựa chọn đầu là nút nhấn vàng (việc chính), các lựa chọn giữa là kính tối, nút cuối (Thôi) mờ.
+        private static UiStyle ChoiceStyle(int i, int n, bool[] enabled)
+        {
+            if (n > 1 && i == n - 1) return UiStyle.Light;
+            return i == 0 ? UiStyle.Sun : UiStyle.Sky;
+        }
+
         public static void ShowChoice(string title, string body, string[] options, Action<int> chosen, bool[] enabled = null)
         {
             int n = options.Length;
@@ -176,7 +183,7 @@ namespace PawAI.Garden.View
             {
                 int index = i;
                 bool on = enabled == null || i >= enabled.Length || enabled[i];
-                UiStyle style = i == n - 1 && n > 1 ? UiStyle.Light : UiTheme.Cycle[i % UiTheme.Cycle.Length];
+                UiStyle style = ChoiceStyle(i, n, enabled);
                 Button btn = Btn(list, options[i], style, new Vector2(0f, y0 - i * step), size, many ? 36 : 42);
                 if (scroll) Anchor(btn.transform, new Vector2(0.5f, 1f));
                 if (!on)
@@ -207,7 +214,7 @@ namespace PawAI.Garden.View
             RectTransform area = Bubble("Live", sticky: n == 0);   // không có nút (đang chuyển dữ liệu...) = chờ việc xong, không bị thay
             if (area == null) return;
             RectTransform card = BubbleCard(area, new Vector2(940f, h));
-            Image spinBack = Ui.Rounded(card, UiTheme.Main(UiStyle.Sky), 60f, "SpinBack");
+            Image spinBack = Ui.Rounded(card, UiTheme.Accent, 60f, "SpinBack");
             Ui.Place(spinBack.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, 0f), new Vector2(120f, 120f));
             Image spin = Ui.Img(spinBack.rectTransform, UiSprites.Ring(16), Color.white, "Spin");
             Ui.Stretch(spin.rectTransform, 22f, 22f, 22f, 22f);
@@ -229,7 +236,7 @@ namespace PawAI.Garden.View
             for (int i = 0; i < n; i++)
             {
                 int index = i;
-                UiStyle style = i == n - 1 ? UiStyle.Light : UiTheme.Cycle[i % UiTheme.Cycle.Length];
+                UiStyle style = i == n - 1 && n > 1 ? UiStyle.Light : i == 0 ? UiStyle.Sun : UiStyle.Sky;
                 Button b = Btn(card, buttons[i], style, new Vector2(0f, -top + 90f + (n - 1 - i) * 136f), new Vector2(720f, 116f), 40);
                 b.onClick.AddListener(() => pressed?.Invoke(index));
             }
@@ -246,11 +253,11 @@ namespace PawAI.Garden.View
             Ui.ShadowFor(root, 40f, 0.22f, 10f);
             Image back = Ui.Rounded(root, UiTheme.Card, 40f, "Back");
             Ui.Stretch(back.rectTransform);
-            Image accent = Ui.Rounded(root, UiTheme.Main(UiStyle.Sun), 40f, "Accent");
+            Image accent = Ui.Rounded(root, UiTheme.Accent, 40f, "Accent");
             Ui.Place(accent.rectTransform, new Vector2(0f, 0.5f), new Vector2(64f, 0f), new Vector2(104f, 104f));
-            Image paw = Ui.Icon(accent.rectTransform, UiIcon.Paw, Color.white, 64f);
+            Image paw = Ui.Icon(accent.rectTransform, UiIcon.Paw, UiTheme.InkDark, 64f);
             Ui.Place(paw.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(64f, 64f));
-            Text head = Ui.Label(root, "Mẹo nhỏ", 30, UiTheme.Main(UiStyle.Coral), TextAnchor.UpperLeft, true);
+            Text head = Ui.Label(root, "Mẹo nhỏ", 30, UiTheme.Accent, TextAnchor.UpperLeft, true);
             Ui.Stretch(head.rectTransform, 140f, 0f, 30f, 18f);
             Text body = Ui.Fit(Ui.Label(root, text, 33, UiTheme.Ink, TextAnchor.MiddleLeft), 22);
             Ui.Stretch(body.rectTransform, 140f, 14f, 30f, 56f);
@@ -284,9 +291,9 @@ namespace PawAI.Garden.View
             Image back = Ui.Rounded(root, new Color(0.16f, 0.12f, 0.22f, 0.92f), height * 0.5f, "Back");
             Ui.Stretch(back.rectTransform);
             UiIcon icon = ToastIcon(text);
-            Image disc = Ui.Rounded(root, UiTheme.Main(icon == UiIcon.Coin ? UiStyle.Sun : icon == UiIcon.Heart ? UiStyle.Rose : UiStyle.Sky), 38f, "Disc");
+            Image disc = Ui.Rounded(root, icon == UiIcon.Coin ? UiTheme.Accent : new Color(1f, 1f, 1f, 0.14f), 38f, "Disc");
             Ui.Place(disc.rectTransform, new Vector2(0f, 0.5f), new Vector2(58f, 0f), new Vector2(76f, 76f));
-            Image ic = Ui.Icon(disc.rectTransform, icon, Color.white, 48f);
+            Image ic = Ui.Icon(disc.rectTransform, icon, icon == UiIcon.Coin ? UiTheme.InkDark : Color.white, 48f);
             Ui.Place(ic.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(48f, 48f));
             Text t = Ui.Fit(Ui.Label(root, text, 36, Color.white, TextAnchor.MiddleLeft, true), 22);
             Ui.Stretch(t.rectTransform, 116f, 8f, 34f, 8f);
@@ -449,7 +456,7 @@ namespace PawAI.Garden.View
             Image back = Ui.Rounded(root, paper, 44f, "Body");
             Ui.Stretch(back.rectTransform);
             back.raycastTarget = true;
-            Image accent = Ui.Rounded(root, UiTheme.Main(r.Style), 38f, "Accent");
+            Image accent = Ui.Rounded(root, UiTheme.Accent, 38f, "Accent");
             Ui.Place(accent.rectTransform, new Vector2(0f, 1f), new Vector2(82f, -82f), new Vector2(96f, 96f));
             Image ic = Ui.Icon(accent.rectTransform, r.Icon, Color.white, 58f);
             Ui.Place(ic.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(58f, 58f));
@@ -516,7 +523,7 @@ namespace PawAI.Garden.View
             }
             Text hint = Ui.Label(root, "Chạm để đóng", 24, new Color(UiTheme.InkSoft.r, UiTheme.InkSoft.g, UiTheme.InkSoft.b, 0.7f), TextAnchor.MiddleRight);
             Ui.Place(hint.rectTransform, new Vector2(1f, 0f), new Vector2(-170f, 36f), new Vector2(280f, 40f));
-            UiBar bar = Ui.Bar(root, new Vector2(w - 380f, 10f), UiTheme.Main(r.Style), new Color(0f, 0f, 0f, 0.08f));
+            UiBar bar = Ui.Bar(root, new Vector2(w - 380f, 10f), UiTheme.Accent, new Color(1f, 1f, 1f, 0.12f));
             Ui.Place((RectTransform)bar.transform, new Vector2(0f, 0f), new Vector2(40f + (w - 380f) * 0.5f, 36f), new Vector2(w - 380f, 10f));
 
             var group = root.gameObject.AddComponent<CanvasGroup>();
@@ -646,11 +653,11 @@ namespace PawAI.Garden.View
             RectTransform b = Ui.Node(card, "TopBadge");
             Ui.Place(b, new Vector2(0.5f, 1f), new Vector2(0f, 6f), new Vector2(132f, 132f));
             Ui.ShadowFor(b, 66f, 0.22f, 8f);
-            Image ring = Ui.Rounded(b, Color.white, 66f, "Ring");
+            Image ring = Ui.Rounded(b, UiTheme.Card, 66f, "Ring");   // B: viền kính tối, đĩa vàng, icon tối
             Ui.Stretch(ring.rectTransform);
-            Image disc = Ui.Rounded(b, UiTheme.Main(style), 56f, "Disc");
+            Image disc = Ui.Rounded(b, UiTheme.Accent, 56f, "Disc");
             Ui.Stretch(disc.rectTransform, 10f, 10f, 10f, 10f);
-            Image ic = Ui.Icon(disc.rectTransform, icon, Color.white, 64f);
+            Image ic = Ui.Icon(disc.rectTransform, icon, UiTheme.InkDark, 64f);
             Ui.Place(ic.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(64f, 64f));
         }
 
@@ -797,7 +804,7 @@ namespace PawAI.Garden.View
             Ui.Place(root, new Vector2(0.5f, 0.5f), pos, size);
             Image border = Ui.Rounded(root, UiTheme.Line, 34f, "Border");
             Ui.Stretch(border.rectTransform, -5f, -5f, -5f, -5f);
-            Image bg = Ui.Rounded(root, Color.white, 30f, "Field");
+            Image bg = Ui.Rounded(root, UiTheme.GlassButton, 30f, "Field");
             Ui.Stretch(bg.rectTransform);
             bg.raycastTarget = true;
             Text text = Ui.Label(root, "", 50, UiTheme.Ink, TextAnchor.MiddleCenter, true);

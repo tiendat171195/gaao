@@ -103,7 +103,7 @@ namespace PawAI.Walk.View
             Ui.Place(_paws, new Vector2(0.5f, 0f), new Vector2(0f, 190f), new Vector2(300f, 70f));
             for (int i = 0; i < 3; i++)
             {
-                Image p = Ui.Icon(_paws, UiIcon.Paw, UiTheme.Main(UiStyle.Coral), 46f, "Paw" + i);
+                Image p = Ui.Icon(_paws, UiIcon.Paw, UiTheme.Accent, 46f, "Paw" + i);
                 p.raycastTarget = false;
                 Ui.Place(p.rectTransform, new Vector2(0.5f, 0.5f), new Vector2((i - 1) * 80f, i == 1 ? 10f : -4f), new Vector2(46f, 46f));
                 p.rectTransform.localRotation = Quaternion.Euler(0f, 0f, i * 12f - 12f);

@@ -84,6 +84,7 @@ namespace PawAI.App
             Garden.ArenaTapped = Features.Pvp || Features.TrainingGround ? () => OpenArena(LobbyPage.Hub)
                                : Features.Tower ? () => OpenTower() : (Action)null;   // chỉ bật tháp: cổng mở thẳng bản đồ tháp
             Garden.AdventureTapped = OpenAdventure;
+            Garden.PetTapped = OpenPetRing;   // HUD kiểu B (16/12): chạm bé = vòng chọn việc quanh bé
             if (Garden.Life != null && services.TryGet(out InstinctService instinct))   // bé ra cổng chờ đi dạo: chạm bé là đi
                 Garden.Life.TapToWalk = () =>
                 {

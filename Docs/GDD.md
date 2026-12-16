@@ -969,6 +969,10 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Lưu `PetData.Meals` (file bản 15): khát, số bữa từng món, món gần nhất, số lần ra hồ uống. Bé mất thì mất theo.
   - **DEV (tab Vườn, dưới Vệ sinh):** Khát ngay, Hết khát, Đói (no 20), ép cách ăn Theo tính / Háu ăn / Vừa / Từ tốn; dòng chữ xem cách ăn, điểm háu ăn, khát, bữa đang ăn (món · kiểu · giai đoạn · còn %).
   - Model thật (tô, đĩa, cá, táo cắt, chén sữa, bánh, khay menu): `Docs/MEAL_MODELS_TODO.md`.
+- **G57 · HUD kiểu B: kính tối, 1 màu nhấn, chạm bé để chọn việc (16/12/2026, `Core/Unity/UiKit.cs`, `Garden/View/GardenHud.cs`, `Garden/View/PetRing.cs`, `Garden/View/GardenUi.cs`).** Dat: "style nhiều màu xấu quá, và cách chọn cũng khó", chọn phương án B ("phương án A bị che màn hình nhiều quá, mất trải nghiệm"). Tham khảo Cats & Soup, My Talking Tom Friends 2, Finch.
+  - **Màu:** nền kính tối (#2A2233), chữ trắng, đúng 1 màu nhấn vàng (#FFC857) cho việc chính / Coin / tiến độ. Bỏ 6 màu xoay vòng trên nút. Bong bóng chọn: lựa chọn đầu vàng, các lựa chọn giữa kính tối, "Thôi" mờ. Thẻ, mẹo, thẻ hướng dẫn, ô nhập chữ theo nền tối.
+  - **HUD:** trên trái chip tên bé + thanh lớn vàng (chạm = sổ tay / nhật ký), trên phải chip Coin. Nút ≡ góc dưới phải mở hòm thư (chấm đỏ khi có quà). Bỏ nút hòm thư + trò chuyện ở góc trên.
+  - **Chạm bé = vòng chọn việc** trên đầu bé (bám theo bé): Trò chuyện, Cho ăn (sáng vàng khi bé đói, mở khay đồ ăn G56), Chơi bóng (có bóng), Ra ngoài, Tập & đấu (khi cổng sân sau bật), Sổ tay / Nhật ký. Bé vẫn mừng khi được chạm. Bấm nút, chạm chỗ khác, bé khuất màn hoặc 7 giây thì vòng đóng. 3 lần đầu có dòng "Chạm bé để chọn việc" ở đáy màn. Các vật trong vườn (khay, biển, cổng, hòm thư) vẫn chạm được như cũ.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

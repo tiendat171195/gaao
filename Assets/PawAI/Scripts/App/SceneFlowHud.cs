@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using PawAI.Battle;
 using PawAI.Economy;
 using PawAI.Garden;
@@ -27,7 +29,6 @@ namespace PawAI.App
             _hud.CoinsPressed += CoinsPressed;
             _hud.MailPressed += OpenSettings;
             _hud.AiPressed += OpenMind;
-            _hud.ChatPressed += OpenChat;
             _hudT = 0f;
         }
 
@@ -53,6 +54,27 @@ namespace PawAI.App
         }
 
         /// <summary>
+        /// HUD kiểu B (Dat 16/12): chạm bé = vòng nút tròn trên đầu bé. Đói thì nút Cho ăn sáng màu nhấn.
+        /// Mỗi nút gọi đúng lối vào cũ (khay đồ ăn, biển Ra ngoài, cổng sân sau, sổ tay), không thêm luật mới.
+        /// </summary>
+        private static void OpenPetRing()
+        {
+            if (Garden == null || InFight || _services == null || GardenUi.CapturesInput) return;
+            var pets = _services.Get<PetService>();
+            if (!pets.HasPet || Garden.Pet == null) return;
+            _hud?.RingUsed();
+            bool hungry = pets.Current.Needs != null && pets.Current.Needs.Satiety < 35f;
+            var items = new List<PetRing.Item>();
+            if (_services.TryGet(out BrainService _)) items.Add(new PetRing.Item("Trò chuyện", PawAI.Core.Unity.UiIcon.Chat, OpenChat));
+            items.Add(new PetRing.Item("Cho ăn", PawAI.Core.Unity.UiIcon.Apple, () => Garden?.OpenFoodMenu(), hungry));
+            if (Garden.HasBall) items.Add(new PetRing.Item("Chơi bóng", PawAI.Core.Unity.UiIcon.Ball, () => Garden?.PlayBall()));
+            items.Add(new PetRing.Item("Ra ngoài", PawAI.Core.Unity.UiIcon.Compass, OpenAdventure));
+            if (Garden.ArenaTapped != null) items.Add(new PetRing.Item("Tập & đấu", PawAI.Core.Unity.UiIcon.Sword, () => Garden?.ArenaTapped?.Invoke()));
+            items.Add(new PetRing.Item(PawAI.Core.Features.Book ? "Sổ tay" : "Nhật ký", PawAI.Core.Unity.UiIcon.Book, () => OpenPetBook()));
+            PetRing.Toggle(() => Garden?.Pet != null ? Garden.Pet.transform : null, items);
+        }
+
+        /// <summary>
         /// Chạm Coin trên HUD: mở quầy hàng. Phase 1 ẩn quầy (<see cref="PawAI.Core.Features.Shop"/>): mở thẻ hạt giống (chỗ tiêu Coin còn lại),
         /// tắt cả mua hạt thì chỉ báo số Coin.
         /// </summary>
@@ -69,6 +91,7 @@ namespace PawAI.App
             if (_hud == null || _services == null) return;
             bool show = Garden != null && !InFight;
             _hud.SetVisible(show);
+            if (!show) PetRing.Close();
             if (!show || (_hudT -= dt) > 0f) return;
             _hudT = 0.25f;
             var pets = _services.Get<PetService>();

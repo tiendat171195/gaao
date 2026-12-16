@@ -43,7 +43,7 @@ namespace PawAI.Garden.View
             RectTransform head = Ui.Card(root, new Vector2(1000f, 250f), UiTheme.Paper, 44f, true, "Head");
             head.anchorMin = head.anchorMax = head.pivot = new Vector2(0.5f, 1f);
             head.anchoredPosition = new Vector2(0f, -30f);
-            Image badge = Ui.Rounded(head, UiTheme.Main(UiStyle.Grape), 40f, "Badge");
+            Image badge = Ui.Rounded(head, UiTheme.Accent, 40f, "Badge");
             Ui.Place(badge.rectTransform, new Vector2(0f, 0.5f), new Vector2(84f, 0f), new Vector2(112f, 112f));
             Image star = Ui.Icon(badge.rectTransform, UiIcon.Sparkle, Color.white, 70f);
             Ui.Place(star.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(70f, 70f));

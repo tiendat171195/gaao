@@ -87,9 +87,9 @@ namespace PawAI.Garden.View
             Ui.Stretch(hs.rectTransform, -26f, -40f, -26f, -12f);
             Image disc = Ui.Img(_hand, UiSprites.Dot(), Color.white, "Disc");
             Ui.Stretch(disc.rectTransform);
-            Image edge = Ui.Img(_hand, UiSprites.Ring(10), UiTheme.Main(UiStyle.Coral), "Edge");
+            Image edge = Ui.Img(_hand, UiSprites.Ring(10), UiTheme.Accent, "Edge");
             Ui.Stretch(edge.rectTransform);
-            _handIcon = Ui.Icon(_hand, UiIcon.Paw, UiTheme.Main(UiStyle.Coral), 62f);
+            _handIcon = Ui.Icon(_hand, UiIcon.Paw, UiTheme.InkDark, 62f);
             Ui.Place(_handIcon.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 2f), new Vector2(62f, 62f));
 
             // thẻ lời dẫn
@@ -98,16 +98,16 @@ namespace PawAI.Garden.View
             Ui.Place(_card, new Vector2(0.5f, 0f), new Vector2(0f, 240f), new Vector2(1000f, 400f));
             RectTransform badge = Ui.Node(_card, "Badge");
             Ui.Place(badge, new Vector2(0f, 1f), new Vector2(92f, -84f), new Vector2(112f, 112f));
-            Image ring = Ui.Rounded(badge, Color.white, 56f, "Ring");
+            Image ring = Ui.Rounded(badge, UiTheme.Card, 56f, "Ring");
             Ui.Stretch(ring.rectTransform);
-            Image bd = Ui.Rounded(badge, UiTheme.Main(UiStyle.Coral), 48f, "Disc");
+            Image bd = Ui.Rounded(badge, UiTheme.Accent, 48f, "Disc");
             Ui.Stretch(bd.rectTransform, 8f, 8f, 8f, 8f);
-            Image bi = Ui.Icon(bd.rectTransform, UiIcon.Paw, Color.white, 58f);
+            Image bi = Ui.Icon(bd.rectTransform, UiIcon.Paw, UiTheme.InkDark, 58f);
             Ui.Place(bi.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(58f, 58f));
             var bob = badge.gameObject.AddComponent<UiBob>();
             bob.Move = new Vector2(0f, 5f);
             bob.Speed = 2.6f;
-            Image pill = Ui.Pill(_card, new Vector2(196f, 54f), UiTheme.Main(UiStyle.Sky), "Step");
+            Image pill = Ui.Pill(_card, new Vector2(196f, 54f), UiTheme.GlassButton, "Step");
             Ui.Place(pill.rectTransform, new Vector2(1f, 1f), new Vector2(-130f, -60f), new Vector2(196f, 54f));
             _stepText = Ui.Label(pill.rectTransform, "", 26, Color.white, TextAnchor.MiddleCenter, true);
             Ui.Stretch(_stepText.rectTransform);
@@ -126,7 +126,7 @@ namespace PawAI.Garden.View
             _next = Ui.Button(_card, "Tiếp", UiStyle.Coral, new Vector2(320f, 96f), UiIcon.Next, 36);
             Ui.Place((RectTransform)_next.transform, new Vector2(1f, 0f), new Vector2(-200f, 72f), new Vector2(320f, 96f));
             _next.onClick.AddListener(() => _tut.Next());
-            _waitText = Ui.Fit(Ui.Label(_card, "Làm thử nhé, mình chờ bạn!", 30, UiTheme.Main(UiStyle.Teal), TextAnchor.MiddleRight, true), 20);
+            _waitText = Ui.Fit(Ui.Label(_card, "Làm thử nhé, mình chờ bạn!", 30, UiTheme.Accent, TextAnchor.MiddleRight, true), 20);
             Ui.Place(_waitText.rectTransform, new Vector2(1f, 0f), new Vector2(-250f, 72f), new Vector2(420f, 60f));
 
             _safe.SetAsLastSibling();   // thẻ lời dẫn nằm trên màn tối, vòng sáng, bàn tay

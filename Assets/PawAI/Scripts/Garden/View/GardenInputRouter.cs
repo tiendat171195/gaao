@@ -32,6 +32,9 @@ namespace PawAI.Garden.View
         public Action<EggView> EggTapped { get; set; }
         public Action<MemorialStone> StoneTapped { get; set; }
 
+        /// <summary>Chạm bé (HUD kiểu B, 16/12): App mở vòng chọn việc quanh bé. Bé vẫn mừng như cũ.</summary>
+        public Action PetTapped { get; set; }
+
         /// <summary>Chạm trúng hình nộm ở sân tập (mức 0..2).</summary>
         public Action<int> DummyTapped { get; set; }
 
@@ -542,6 +545,7 @@ namespace PawAI.Garden.View
             {
                 case GestureKind.Tap:
                     _pet.Tap();
+                    PetTapped?.Invoke();
                     break;
                 case GestureKind.DragStart:
                     _leading = _strokingPet = false;
@@ -685,7 +689,7 @@ namespace PawAI.Garden.View
         }
 
         /// <summary>Bong bóng chọn món ở khay chòi ăn (không chặn màn): 4 món + cách ăn của bé + bé có khát không.</summary>
-        private void OpenFoodMenu()
+        public void OpenFoodMenu()
         {
             MealService meals = _pet.Meals;
             Sfx.Play(SoundId.UiTap, 0.35f);

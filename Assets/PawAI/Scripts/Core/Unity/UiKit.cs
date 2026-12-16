@@ -11,27 +11,43 @@ namespace PawAI.Core.Unity
     public enum UiStyle { Coral = 0, Sky = 1, Mint = 2, Sun = 3, Grape = 4, Teal = 5, Rose = 6, Stone = 7, Light = 8, Glass = 9, Gold = 10 }
 
     /// <summary>
-    /// Bảng màu + font chung của mọi giao diện PawAI (Phase 18): giấy kem ấm, chữ nâu tím đậm, nút kẹo pastel có mặt bên đậm hơn.
+    /// Bảng màu + font chung của mọi giao diện PawAI.
+    /// Dec 16 (Dat chọn phương án B "chạm bé, vòng chọn"): kính tối mờ + chữ trắng + đúng 1 màu nhấn vàng. Mọi nút màu cũ (Coral, Sky, Mint,
+    /// Grape, Teal, Rose) giờ chung 1 mặt kính sáng hơn nền thẻ; Mint / Sun / Gold = nút chính (vàng, chữ tối); Light = nút phụ trong suốt.
+    /// <see cref="Main"/> vẫn trả màu gốc của từng kiểu (thanh máu, vòng, hệ...), còn mặt nút / chip dùng <see cref="Face"/>.
     /// Font: PawAI-Body (Nunito đậm) cho chữ thường, PawAI-Title (Baloo 2 đậm) cho tiêu đề / nút / con số — đủ dấu tiếng Việt.
     /// Thiếu file font (chưa pull đủ) thì dùng font có sẵn của Unity.
     /// </summary>
     public static class UiTheme
     {
-        public static readonly Color Paper = Prim.Hex("#FFF7EA");
-        public static readonly Color PaperDeep = Prim.Hex("#F6E7D3");
-        public static readonly Color Card = Prim.Hex("#FFFFFF");
-        public static readonly Color Ink = Prim.Hex("#3B2F3A");
-        public static readonly Color InkSoft = Prim.Hex("#7D6B74");
-        public static readonly Color Line = Prim.Hex("#EADCC9");
+        /// <summary>Nền thẻ / bong bóng: kính tối gần đặc.</summary>
+        public static readonly Color Paper = new Color(0.165f, 0.133f, 0.2f, 0.94f);   // #2A2233
+        /// <summary>Ô nổi trong thẻ (hộp số, hàng sổ tay).</summary>
+        public static readonly Color PaperDeep = new Color(1f, 1f, 1f, 0.09f);
+        public static readonly Color Card = new Color(0.208f, 0.173f, 0.251f, 0.96f);   // #352C40
+        /// <summary>Chữ chính (trắng, đặt trên kính tối).</summary>
+        public static readonly Color Ink = Color.white;
+        public static readonly Color InkSoft = Prim.Hex("#CFC6D9");
+        /// <summary>Chữ đặt trên nền sáng (nút vàng, ô sáng).</summary>
+        public static readonly Color InkDark = Prim.Hex("#2A2233");
+        public static readonly Color Line = new Color(1f, 1f, 1f, 0.14f);
+        /// <summary>Màu nhấn duy nhất: nút chính, vòng lớn, icon Coin, mục đang chọn.</summary>
+        public static readonly Color Accent = Prim.Hex("#FFC857");
+        public static readonly Color AccentDeep = Prim.Hex("#E0A93A");
+        /// <summary>Mặt nút kính (mọi nút thường).</summary>
+        public static readonly Color GlassButton = Prim.Hex("#463B52");
         public static readonly Color Gold = Prim.Hex("#FFD15C");
         public static readonly Color GoldDeep = Prim.Hex("#E9A93A");
         public static readonly Color HeartPink = Prim.Hex("#F2637A");
         public static readonly Color Shade = new Color(0.16f, 0.1f, 0.18f, 1f);
-        public static readonly Color GlassBack = new Color(0.12f, 0.1f, 0.18f, 0.58f);
+        public static readonly Color GlassBack = new Color(0.165f, 0.133f, 0.2f, 0.72f);
         public static readonly Color DimBack = new Color(0.08f, 0.06f, 0.12f, 0.55f);
 
-        /// <summary>Thứ tự màu cho danh sách nút lựa chọn (nút cuối là Thôi = Light).</summary>
-        public static readonly UiStyle[] Cycle = { UiStyle.Sky, UiStyle.Coral, UiStyle.Mint, UiStyle.Grape, UiStyle.Teal, UiStyle.Sun };
+        /// <summary>Danh sách lựa chọn: mọi nút cùng 1 mặt kính (hết cầu vồng); nút cuối (Thôi) = nút phụ trong suốt.</summary>
+        public static readonly UiStyle[] Cycle = { UiStyle.Sky };
+
+        /// <summary>Kiểu nút chính (vàng) / thường (kính).</summary>
+        public static bool IsPrimary(UiStyle s) => s == UiStyle.Mint || s == UiStyle.Sun || s == UiStyle.Gold;
 
         private static Font _body, _title;
 
@@ -64,27 +80,34 @@ namespace PawAI.Core.Unity
             }
         }
 
-        /// <summary>Màu mặt bên (đậm hơn) của nút kẹo.</summary>
-        public static Color Side(UiStyle s)
+        /// <summary>Mặt nút / nền chip theo kiểu (phương án B): vàng cho nút chính, kính cho nút thường, trong suốt cho nút phụ.</summary>
+        public static Color Face(UiStyle s)
         {
+            if (IsPrimary(s)) return Accent;
             switch (s)
             {
-                case UiStyle.Coral: return Prim.Hex("#D95C49");
-                case UiStyle.Sky: return Prim.Hex("#3489C8");
-                case UiStyle.Mint: return Prim.Hex("#2E9A69");
-                case UiStyle.Sun: return Prim.Hex("#D99A23");
-                case UiStyle.Grape: return Prim.Hex("#7F64CC");
-                case UiStyle.Teal: return Prim.Hex("#2A9593");
-                case UiStyle.Rose: return Prim.Hex("#C94458");
-                case UiStyle.Stone: return Prim.Hex("#A2959D");
-                case UiStyle.Light: return Prim.Hex("#E5D6C4");
-                case UiStyle.Gold: return Prim.Hex("#D9962B");
-                default: return new Color(0.06f, 0.05f, 0.1f, 0.6f);
+                case UiStyle.Light: return new Color(1f, 1f, 1f, 0.12f);
+                case UiStyle.Stone: return new Color(1f, 1f, 1f, 0.07f);
+                case UiStyle.Glass: return GlassBack;
+                default: return GlassButton;
             }
         }
 
-        /// <summary>Màu chữ trên nút.</summary>
-        public static Color TextOn(UiStyle s) => s == UiStyle.Light || s == UiStyle.Sun || s == UiStyle.Gold || s == UiStyle.Stone ? Ink : Color.white;
+        /// <summary>Mép dưới của nút (mỏng, đậm hơn mặt nút 1 chút).</summary>
+        public static Color Side(UiStyle s)
+        {
+            if (IsPrimary(s)) return AccentDeep;
+            switch (s)
+            {
+                case UiStyle.Light: return new Color(1f, 1f, 1f, 0.05f);
+                case UiStyle.Stone: return new Color(0f, 0f, 0f, 0.12f);
+                case UiStyle.Glass: return new Color(0.06f, 0.05f, 0.1f, 0.5f);
+                default: return Prim.Hex("#30283A");
+            }
+        }
+
+        /// <summary>Màu chữ trên nút: chữ tối trên nút vàng, chữ trắng trên kính (xám mờ khi khóa).</summary>
+        public static Color TextOn(UiStyle s) => IsPrimary(s) ? InkDark : s == UiStyle.Stone ? new Color(1f, 1f, 1f, 0.45f) : Color.white;
     }
 
     // ====================================================================== thành phần nhỏ
@@ -394,8 +417,8 @@ namespace PawAI.Core.Unity
             Style = style;
             UiStyle s = enabled ? style : UiStyle.Stone;
             if (Base != null) Base.color = UiTheme.Side(s);
-            if (Face != null) Face.color = UiTheme.Main(s);
-            if (Gloss != null) Gloss.color = new Color(1f, 1f, 1f, s == UiStyle.Glass ? 0.08f : s == UiStyle.Light ? 0.5f : 0.24f);
+            if (Face != null) Face.color = UiTheme.Face(s);
+            if (Gloss != null) Gloss.color = new Color(1f, 1f, 1f, UiTheme.IsPrimary(s) ? 0.18f : 0.05f);   // B: phẳng, chỉ ánh nhẹ
             Color text = UiTheme.TextOn(s);
             bool lightText = text.r > 0.9f && text.g > 0.9f && text.b > 0.9f;
             if (!enabled) text = new Color(text.r, text.g, text.b, 0.65f);
@@ -601,14 +624,14 @@ namespace PawAI.Core.Unity
         /// <summary>Dải tiêu đề màu ở đầu thẻ (bo góc trên), chữ trắng to.</summary>
         public static Text Ribbon(RectTransform card, string title, UiStyle style, float height = 120f, int size = 52)
         {
-            Image band = Rounded(card, UiTheme.Main(style), 46f, "Ribbon");
+            Image band = Rounded(card, UiTheme.Face(style), 46f, "Ribbon");
             RectTransform rt = band.rectTransform;
             rt.anchorMin = new Vector2(0f, 1f);
             rt.anchorMax = new Vector2(1f, 1f);
             rt.pivot = new Vector2(0.5f, 1f);
             rt.anchoredPosition = Vector2.zero;
             rt.sizeDelta = new Vector2(0f, height);
-            Image lower = Img(band.rectTransform, null, UiTheme.Main(style), "Square");   // nửa dưới vuông (khớp thân thẻ)
+            Image lower = Img(band.rectTransform, null, UiTheme.Face(style), "Square");   // nửa dưới vuông (khớp thân thẻ)
             lower.rectTransform.anchorMin = Vector2.zero;
             lower.rectTransform.anchorMax = new Vector2(1f, 0.5f);
             lower.rectTransform.offsetMin = lower.rectTransform.offsetMax = Vector2.zero;
@@ -618,7 +641,7 @@ namespace PawAI.Core.Unity
             edge.rectTransform.pivot = new Vector2(0.5f, 1f);
             edge.rectTransform.sizeDelta = new Vector2(0f, 8f);
             edge.rectTransform.anchoredPosition = Vector2.zero;
-            Text t = Shadowed(Fit(Label(band.rectTransform, title, size, Color.white, TextAnchor.MiddleCenter, true), 26), new Color(0f, 0f, 0f, 0.22f));
+            Text t = Shadowed(Fit(Label(band.rectTransform, title, size, UiTheme.TextOn(style), TextAnchor.MiddleCenter, true), 26), new Color(0f, 0f, 0f, UiTheme.IsPrimary(style) ? 0f : 0.22f));
             Stretch(t.rectTransform, 40f, 8f, 40f, 0f);
             return t;
         }
@@ -633,12 +656,12 @@ namespace PawAI.Core.Unity
             RectTransform root = Node(parent, name);
             root.sizeDelta = size;
             float r = radius > 0f ? radius : Mathf.Min(size.y * 0.5f, 40f);
-            float depth = Mathf.Clamp(size.y * 0.09f, 5f, 10f);
+            float depth = Mathf.Clamp(size.y * 0.05f, 3f, 6f);   // B: nút gần phẳng
             ShadowFor(root, r, 0.2f, 6f);
             Image side = Rounded(root, UiTheme.Side(style), r, "Side");
             Stretch(side.rectTransform);
             side.raycastTarget = true;
-            Image face = Rounded(root, UiTheme.Main(style), r, "Face");
+            Image face = Rounded(root, UiTheme.Face(style), r, "Face");
             Stretch(face.rectTransform, 0f, depth, 0f, 0f);
             Image gloss = Rounded(face.rectTransform, new Color(1f, 1f, 1f, 0.24f), Mathf.Max(4f, r - 8f), "Gloss");
             RectTransform g = gloss.rectTransform;
@@ -755,18 +778,18 @@ namespace PawAI.Core.Unity
             RectTransform root = Node(parent, name);
             root.sizeDelta = size;
             if (style != UiStyle.Glass) ShadowFor(root, size.y * 0.5f, 0.18f, 5f);
-            Image back = Rounded(root, UiTheme.Main(style), size.y * 0.5f, "Back");
+            Image back = Rounded(root, UiTheme.Face(style), size.y * 0.5f, "Back");
             Stretch(back.rectTransform);
             back.raycastTarget = true;
             float d = size.y - 10f;
-            Image disc = Rounded(root, style == UiStyle.Glass ? new Color(1f, 1f, 1f, 0.16f) : UiTheme.Side(style), d * 0.5f, "Disc");
+            Image disc = Rounded(root, UiTheme.IsPrimary(style) ? UiTheme.Side(style) : new Color(1f, 1f, 1f, 0.14f), d * 0.5f, "Disc");
             Place(disc.rectTransform, new Vector2(0f, 0.5f), new Vector2(5f + d * 0.5f, 0f), new Vector2(d, d));
             Image ic = Icon(disc.rectTransform, icon, iconColor, d * 0.7f);
             Place(ic.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(d * 0.7f, d * 0.7f));
-            Color tc = style == UiStyle.Glass ? Color.white : UiTheme.TextOn(style);
+            Color tc = UiTheme.TextOn(style);
             label = Fit(Label(root, text, Mathf.RoundToInt(size.y * 0.44f), tc, TextAnchor.MiddleLeft, true), 16);
             Stretch(label.rectTransform, d + 18f, 0f, 18f, 0f);
-            if (style == UiStyle.Glass) Shadowed(label, new Color(0f, 0f, 0f, 0.35f), -2f);
+            if (!UiTheme.IsPrimary(style)) Shadowed(label, new Color(0f, 0f, 0f, 0.35f), -2f);
             return root;
         }
 

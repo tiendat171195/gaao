@@ -217,7 +217,7 @@ namespace PawAI.Battle.View
             }
             else
             {
-                Text num = Ui.Fit(BattleUi.Outlined(node, f.Number.ToString(), f.Boss ? 50 : 40, next ? UiTheme.Ink : Color.white, TextAnchor.MiddleCenter, next ? 0f : 2f), 18);
+                Text num = Ui.Fit(BattleUi.Outlined(node, f.Number.ToString(), f.Boss ? 50 : 40, next ? UiTheme.InkDark : Color.white, TextAnchor.MiddleCenter, next ? 0f : 2f), 18);
                 Ui.Stretch(num.rectTransform);
             }
             if (f.Boss)

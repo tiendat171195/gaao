@@ -293,15 +293,15 @@ namespace PawAI.Battle.View
             _tipRoot = Ui.Node(_safe, "Tip");
             Ui.Place(_tipRoot, new Vector2(0.5f, 0f), new Vector2(0f, 930f), new Vector2(900f, 132f));
             Ui.ShadowFor(_tipRoot, 44f, 0.25f, 10f);
-            Image back = Ui.Rounded(_tipRoot, Prim.Hex("#FFF4C2"), 44f, "Back");
+            Image back = Ui.Rounded(_tipRoot, UiTheme.Paper, 44f, "Back");
             Ui.Stretch(back.rectTransform);
-            Image tail = Ui.Img(_tipRoot, null, Prim.Hex("#FFF4C2"), "Tail");   // đuôi bong bóng: ô vuông xoay 45°
+            Image tail = Ui.Img(_tipRoot, null, UiTheme.Paper, "Tail");   // đuôi bong bóng: ô vuông xoay 45°
             Ui.Place(tail.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 2f), new Vector2(36f, 36f));
             tail.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
             tail.transform.SetAsFirstSibling();
-            Text tag = Ui.Label(_tipRoot, "Mẹo", 26, Prim.Hex("#B5651D"), TextAnchor.UpperLeft, true);
+            Text tag = Ui.Label(_tipRoot, "Mẹo", 26, UiTheme.Accent, TextAnchor.UpperLeft, true);
             Ui.Stretch(tag.rectTransform, 34f, 94f, 34f, 6f);
-            _tip = Ui.Fit(Ui.Label(_tipRoot, "", 34, Prim.Hex("#4A3415")), 20);
+            _tip = Ui.Fit(Ui.Label(_tipRoot, "", 34, UiTheme.Ink), 20);
             Ui.Stretch(_tip.rectTransform, 34f, 14f, 34f, 34f);
             _tipRoot.gameObject.SetActive(false);
         }

@@ -563,6 +563,8 @@ namespace PawAI.Garden.View
             StartFetch();
         }
 
+        public bool HasBall => _ball != null;
+
         public void BallTap()
         {
             if (_ball == null || !_ball.Free) return;   // bé đang ngậm / bạn đang cầm thì thôi

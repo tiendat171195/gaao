@@ -6,24 +6,30 @@ using UnityEngine.UI;
 namespace PawAI.Garden.View
 {
     /// <summary>
-    /// Thanh nhỏ trên cùng của vườn (Phase 18): chip tên bé (chạm = sổ tay), chip Coin đếm chạy (chạm = quầy hàng), nút hòm thư có chấm đỏ
-    /// khi có quà / nhiệm vụ xong, chip "Bộ não AI" khi đang tự tải model (chạm = xem chi tiết). Không có thanh chỉ số: bé tự cho biết bằng hình.
+    /// HUD vườn kiểu B (Dat 16/12, thay Phase 18): màn gần như trống, kính tối chữ trắng, chỉ 1 màu nhấn vàng.
+    /// Góc trên trái: chip tên bé + vòng lớn (chạm = sổ tay). Góc trên phải: chip Coin (chạm = quầy / hạt giống).
+    /// Góc dưới phải: nút ≡ (hòm thư: quà, nhiệm vụ, cài đặt) có chấm đỏ khi có quà. Việc với bé nằm ở vòng chọn khi chạm bé
+    /// (<see cref="PetRing"/>); mấy lần đầu có dòng gợi ý "Chạm bé để chọn việc". Chip "Bộ não AI" khi đang tự tải model.
     /// Nằm dưới mọi thẻ (canvas thứ tự 45). Ẩn khi đang ở màn khác (đấu, săn quái, đi dạo).
     /// </summary>
     public sealed class GardenHud : MonoBehaviour
     {
+        private const string HintKey = "PawAI.RingHintLeft";
+        private const int HintTimes = 3;
+
         private CanvasGroup _group;
         private Text _name, _sub, _coins, _ai;
         private UiCount _count;
-        private RectTransform _badge, _aiChip, _chat;
+        private RectTransform _badge, _aiChip, _hint;
         private UiBar _aiBar, _growBar;
-        private bool _visible = true;
+        private bool _visible = true, _hasPet;
 
-        public event Action PetPressed, CoinsPressed, MailPressed, AiPressed, ChatPressed;
+        public event Action PetPressed, CoinsPressed, MailPressed, AiPressed;
 
         /// <summary>Gốc vùng an toàn của HUD (lớp hướng dẫn tìm vị trí nút ở đây).</summary>
         public RectTransform PetChip { get; private set; }
         public RectTransform CoinChip { get; private set; }
+        /// <summary>Nút ≡ góc dưới phải (mở hòm thư). Tên cũ giữ cho lớp hướng dẫn.</summary>
         public RectTransform MailButton { get; private set; }
 
         public static GardenHud Create()
@@ -38,62 +44,85 @@ namespace PawAI.Garden.View
         {
             _group = safe.gameObject.AddComponent<CanvasGroup>();
 
-            // chip tên bé (trái)
-            PetChip = Ui.Chip(safe, UiIcon.Paw, Color.white, "", new Vector2(440f, 118f), out _name, UiStyle.Light, "PetChip");
-            Ui.Place(PetChip, new Vector2(0f, 1f), new Vector2(262f, -108f), new Vector2(440f, 118f));
-            Image disc = PetChip.Find("Disc")?.GetComponent<Image>();
-            if (disc != null) disc.color = UiTheme.Main(UiStyle.Coral);
-            Ui.Stretch(_name.rectTransform, 122f, 46f, 24f, 8f);
-            _name.fontSize = 40;
+            // chip tên bé (trên trái): kính tối, đĩa vàng có dấu chân, thanh lớn vàng mảnh
+            PetChip = Ui.Chip(safe, UiIcon.Paw, UiTheme.InkDark, "", new Vector2(420f, 112f), out _name, UiStyle.Glass, "PetChip");
+            Ui.Place(PetChip, new Vector2(0f, 1f), new Vector2(246f, -100f), new Vector2(420f, 112f));
+            Accent(PetChip);
+            Ui.Stretch(_name.rectTransform, 118f, 44f, 24f, 8f);
+            _name.fontSize = 38;
             _name.alignment = TextAnchor.LowerLeft;
-            _sub = Ui.Fit(Ui.Label(PetChip, "", 26, UiTheme.InkSoft, TextAnchor.UpperLeft), 18);
-            Ui.Stretch(_sub.rectTransform, 122f, 22f, 24f, 60f);
-            // Phase 23: vòng lớn (giờ lớn tới giai đoạn sau), mảnh dưới dòng phụ
-            _growBar = Ui.Bar(PetChip, new Vector2(290f, 10f), UiTheme.Main(UiStyle.Sun), new Color(0f, 0f, 0f, 0.08f), name: "GrowBar");
+            _sub = Ui.Fit(Ui.Label(PetChip, "", 25, UiTheme.InkSoft, TextAnchor.UpperLeft), 18);
+            Ui.Stretch(_sub.rectTransform, 118f, 22f, 24f, 58f);
+            _growBar = Ui.Bar(PetChip, new Vector2(270f, 8f), UiTheme.Accent, new Color(1f, 1f, 1f, 0.14f), name: "GrowBar");
             var gr = (RectTransform)_growBar.transform;
             gr.anchorMin = gr.anchorMax = new Vector2(0f, 0f);
             gr.pivot = new Vector2(0f, 0f);
-            gr.anchoredPosition = new Vector2(122f, 12f);
+            gr.anchoredPosition = new Vector2(118f, 12f);
             _growBar.gameObject.SetActive(false);
             Press(PetChip, () => PetPressed?.Invoke());
 
-            // chip Coin + nút hòm thư (phải)
-            CoinChip = Ui.Chip(safe, UiIcon.Coin, Color.white, "0", new Vector2(300f, 96f), out _coins, UiStyle.Light, "CoinChip");
-            Ui.Place(CoinChip, new Vector2(1f, 1f), new Vector2(-306f, -104f), new Vector2(300f, 96f));
-            Image cdisc = CoinChip.Find("Disc")?.GetComponent<Image>();
-            if (cdisc != null) cdisc.color = UiTheme.Main(UiStyle.Sun);
-            _coins.fontSize = 42;
+            // chip Coin (trên phải)
+            CoinChip = Ui.Chip(safe, UiIcon.Coin, UiTheme.InkDark, "0", new Vector2(260f, 92f), out _coins, UiStyle.Glass, "CoinChip");
+            Ui.Place(CoinChip, new Vector2(1f, 1f), new Vector2(-166f, -100f), new Vector2(260f, 92f));
+            Accent(CoinChip);
+            _coins.fontSize = 40;
             _count = _coins.gameObject.AddComponent<UiCount>();
             _count.Label = _coins;
             Press(CoinChip, () => CoinsPressed?.Invoke());
 
-            Button mail = Ui.IconButton(safe, UiIcon.Mail, UiStyle.Light, 104f, "Mail");
-            MailButton = (RectTransform)mail.transform;
-            Ui.Place(MailButton, new Vector2(1f, 1f), new Vector2(-84f, -104f), new Vector2(104f, 110f));
-            Ui.Restyle(mail, UiStyle.Light);
-            mail.onClick.AddListener(() => MailPressed?.Invoke());
-            _badge = Ui.Badge(MailButton, "!", new Vector2(1f, 1f), new Vector2(-10f, -8f), 44f);
+            // nút ≡ (dưới phải): hòm thư = quà mỗi ngày, nhiệm vụ, cài đặt
+            Button menu = Ui.IconButton(safe, UiIcon.Menu, UiStyle.Sky, 124f, "Menu");
+            MailButton = (RectTransform)menu.transform;
+            Ui.Place(MailButton, new Vector2(1f, 0f), new Vector2(-100f, 120f), new Vector2(124f, 130f));
+            menu.onClick.AddListener(() => MailPressed?.Invoke());
+            _badge = Ui.Badge(MailButton, "!", new Vector2(1f, 1f), new Vector2(-12f, -10f), 40f);
             _badge.gameObject.SetActive(false);
 
-            // mốc 5: nút trò chuyện với bé (dưới hòm thư)
-            Button chat = Ui.IconButton(safe, UiIcon.Chat, UiStyle.Light, 104f, "Chat");
-            _chat = (RectTransform)chat.transform;
-            Ui.Place(_chat, new Vector2(1f, 1f), new Vector2(-84f, -232f), new Vector2(104f, 110f));
-            Ui.Restyle(chat, UiStyle.Light);
-            chat.onClick.AddListener(() => ChatPressed?.Invoke());
+            // gợi ý mấy lần đầu: chạm bé để mở vòng chọn việc
+            Image pill = Ui.Pill(safe, new Vector2(470f, 72f), UiTheme.GlassBack, "RingHint");
+            _hint = pill.rectTransform;
+            Ui.Place(_hint, new Vector2(0.5f, 0f), new Vector2(0f, 120f), new Vector2(470f, 72f));
+            Image hi = Ui.Icon(_hint, UiIcon.Paw, UiTheme.Accent, 38f);
+            Ui.Place(hi.rectTransform, new Vector2(0f, 0.5f), new Vector2(48f, 0f), new Vector2(38f, 38f));
+            Text ht = Ui.Label(_hint, "Chạm bé để chọn việc", 30, Color.white, TextAnchor.MiddleLeft, true);
+            Ui.Stretch(ht.rectTransform, 84f, 0f, 20f, 0f);
+            pill.raycastTarget = false;
+            ht.raycastTarget = false;
+            _hint.gameObject.SetActive(false);
 
             // chip tải bộ não AI (dưới chip tên, chỉ hiện khi đang tải)
-            _aiChip = Ui.Chip(safe, UiIcon.Sparkle, Color.white, "", new Vector2(440f, 86f), out _ai, UiStyle.Glass, "AiChip");
-            Ui.Place(_aiChip, new Vector2(0f, 1f), new Vector2(262f, -226f), new Vector2(440f, 86f));
-            _ai.fontSize = 30;
+            _aiChip = Ui.Chip(safe, UiIcon.Sparkle, Color.white, "", new Vector2(420f, 84f), out _ai, UiStyle.Glass, "AiChip");
+            Ui.Place(_aiChip, new Vector2(0f, 1f), new Vector2(246f, -214f), new Vector2(420f, 84f));
+            _ai.fontSize = 28;
             Ui.Stretch(_ai.rectTransform, 92f, 26f, 22f, 4f);
-            _aiBar = Ui.Bar(_aiChip, new Vector2(300f, 14f), UiTheme.Main(UiStyle.Teal), new Color(1f, 1f, 1f, 0.18f));
+            _aiBar = Ui.Bar(_aiChip, new Vector2(290f, 10f), UiTheme.Accent, new Color(1f, 1f, 1f, 0.14f));
             var br = (RectTransform)_aiBar.transform;
             br.anchorMin = br.anchorMax = new Vector2(0f, 0f);
             br.pivot = new Vector2(0f, 0f);
             br.anchoredPosition = new Vector2(92f, 12f);
             Press(_aiChip, () => AiPressed?.Invoke());
             _aiChip.gameObject.SetActive(false);
+        }
+
+        /// <summary>Đĩa icon của chip thành màu nhấn vàng (icon tối).</summary>
+        private static void Accent(RectTransform chip)
+        {
+            Image disc = chip.Find("Disc")?.GetComponent<Image>();
+            if (disc != null) disc.color = UiTheme.Accent;
+        }
+
+        /// <summary>Đã mở vòng chọn quanh bé: bớt 1 lần hiện gợi ý.</summary>
+        public void RingUsed()
+        {
+            int left = PlayerPrefs.GetInt(HintKey, HintTimes);
+            if (left > 0) PlayerPrefs.SetInt(HintKey, left - 1);
+            ShowHint();
+        }
+
+        private void ShowHint()
+        {
+            bool on = _hasPet && PlayerPrefs.GetInt(HintKey, HintTimes) > 0;
+            if (_hint.gameObject.activeSelf != on) _hint.gameObject.SetActive(on);
         }
 
         /// <summary>Biến 1 chip thành nút (có tiếng + lún nhẹ).</summary>
@@ -126,10 +155,11 @@ namespace PawAI.Garden.View
 
         public void SetCoins(int coins) => _count.Set(coins);
 
-        /// <summary>Nút trò chuyện: chỉ hiện khi có bé (trứng thì ẩn).</summary>
+        /// <summary>Có bé (trứng thì không): gợi ý "Chạm bé để chọn việc" mấy lần đầu chỉ hiện khi có bé.</summary>
         public void SetChat(bool on)
         {
-            if (_chat.gameObject.activeSelf != on) _chat.gameObject.SetActive(on);
+            _hasPet = on;
+            ShowHint();
         }
 
         public void SetMailBadge(bool on)

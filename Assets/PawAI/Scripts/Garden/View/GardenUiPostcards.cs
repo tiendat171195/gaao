@@ -60,7 +60,7 @@ namespace PawAI.Garden.View
             Ui.Place(paws, new Vector2(0.5f, 0f), new Vector2(0f, 430f), new Vector2(400f, 100f));
             for (int i = 0; i < 3; i++)
             {
-                Image p = Ui.Icon(paws, UiIcon.Paw, UiTheme.Main(UiStyle.Coral), 64f, "Paw" + i);
+                Image p = Ui.Icon(paws, UiIcon.Paw, UiTheme.Accent, 64f, "Paw" + i);
                 Ui.Place(p.rectTransform, new Vector2(0.5f, 0.5f), new Vector2((i - 1) * 110f, i == 1 ? 14f : -6f), new Vector2(64f, 64f));
                 p.rectTransform.localRotation = Quaternion.Euler(0f, 0f, i * 12f - 12f);
             }

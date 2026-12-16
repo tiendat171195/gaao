@@ -56,7 +56,7 @@ namespace PawAI.Garden.View
         public void Progress(int done, bool wrong)
         {
             for (int i = 0; i < Tiles.Count; i++)
-                Tiles[i].color = UiTheme.Main(i < done ? UiStyle.Mint : UiStyle.Glass);
+                Tiles[i].color = i < done ? UiTheme.Accent : new Color(1f, 1f, 1f, 0.12f);
             if (!wrong) return;
             Shake = 0.35f;
             foreach (Image t in Tiles) t.color = UiTheme.Main(UiStyle.Rose);
@@ -165,7 +165,7 @@ namespace PawAI.Garden.View
             row.sizeDelta = new Vector2(-20f, h);
             if (r.Header)
             {
-                Image accent = Ui.Rounded(row, UiTheme.Main(UiStyle.Coral), 6f, "Accent");
+                Image accent = Ui.Rounded(row, UiTheme.Accent, 6f, "Accent");
                 accent.rectTransform.anchorMin = new Vector2(0f, 0.2f);
                 accent.rectTransform.anchorMax = new Vector2(0f, 0.8f);
                 accent.rectTransform.pivot = new Vector2(0f, 0.5f);
@@ -174,7 +174,7 @@ namespace PawAI.Garden.View
             }
             else
             {
-                Image back = Ui.Rounded(row, r.Dim ? new Color(1f, 1f, 1f, 0.45f) : Color.white, 26f, "Back");
+                Image back = Ui.Rounded(row, r.Dim ? new Color(1f, 1f, 1f, 0.04f) : UiTheme.PaperDeep, 26f, "Back");
                 Ui.Stretch(back.rectTransform);
                 if (!r.Dim)
                 {
@@ -238,7 +238,7 @@ namespace PawAI.Garden.View
             RectTransform top = Ui.Card(safe, new Vector2(1020f, 270f), new Color(0.13f, 0.1f, 0.2f, 0.82f), 44f, true, "Top");
             top.anchorMin = top.anchorMax = top.pivot = new Vector2(0.5f, 1f);
             top.anchoredPosition = new Vector2(0f, -24f);
-            Image badge = Ui.Rounded(top, UiTheme.Main(UiStyle.Sun), 40f, "Badge");
+            Image badge = Ui.Rounded(top, UiTheme.Accent, 40f, "Badge");
             Ui.Place(badge.rectTransform, new Vector2(0f, 0.5f), new Vector2(84f, 0f), new Vector2(112f, 112f));
             Image star = Ui.Icon(badge.rectTransform, UiIcon.Star, Color.white, 70f);
             Ui.Place(star.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(70f, 70f));
@@ -384,7 +384,7 @@ namespace PawAI.Garden.View
             Vector2 anchor = middleLeft ? new Vector2(0.5f, 0.5f) : new Vector2(0.5f, 1f);
             Ui.Place(cell, anchor, pos, new Vector2(120f, 120f) * scale);
             cell.localRotation = Quaternion.Euler(0f, 0f, (seed * 37 % 11 - 5) * 1.4f);
-            Image back = Ui.Rounded(cell, new Color(1f, 1f, 1f, 0.75f), 30f * scale, "Paper");
+            Image back = Ui.Rounded(cell, new Color(1f, 1f, 1f, 0.12f), 30f * scale, "Paper");
             Ui.Stretch(back.rectTransform);
             int n = Mathf.Clamp(s.Count, 1, 3);
             Color c = Tint(m);
