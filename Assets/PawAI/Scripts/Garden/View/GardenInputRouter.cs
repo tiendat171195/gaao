@@ -1,5 +1,6 @@
 using System;
 using PawAI.Core;
+using PawAI.Core.Audio;
 using PawAI.Core.Unity;
 using PawAI.Pet;
 using UnityEngine;
@@ -111,6 +112,10 @@ namespace PawAI.Garden.View
         private GardenConfig _cfg;
         private ILog _log;
         private FoodItemView _food;
+        private FoodKind _picked = FoodKind.Kibble;
+
+        /// <summary>Chỗ đặt tô trên đất trước khay chòi ăn (chọn món trong bong bóng thì bé ra đây ăn). null = trước mặt bé.</summary>
+        public Vector3? FoodDish { get; set; }
 
         public void Init(Camera cam, IPointerInput input, GardenCamera camCtl, PetController pet, GardenConfig cfg, ILog log)
         {
@@ -636,13 +641,13 @@ namespace PawAI.Garden.View
             if (_pet == null) return;   // thú đã mất: khay đồ ăn không dùng được
             switch (e.Kind)
             {
-                case GestureKind.Tap:
-                    if (!_pet.GoToZone(ZoneType.FoodHut)) SleepHint();
-                    _log.Info("[PawAI] Mẹo: kéo đồ ăn từ khay thả lên thú để cho ăn");
+                case GestureKind.Tap:   // Dat 16/12: chạm khay = bong bóng chọn món (hạt / cá / táo / sữa), bé ra chòi ăn từ từ
+                    OpenFoodMenu();
+                    _log.Info("[PawAI] Mẹo: chạm khay chọn món, hoặc kéo khay thả tô xuống cạnh bé");
                     break;
                 case GestureKind.DragStart:
                     if (_food != null) _food.Drop();
-                    _food = FoodItemView.Spawn(transform, onGround ? g : _pet.transform.position, _pet.IsIll);   // ốm: bát cháo
+                    _food = FoodItemView.Spawn(transform, onGround ? g : _pet.transform.position, TrayFood());
                     break;
                 case GestureKind.DragMove:
                     if (_food != null && onGround) _food.Hold(g);
@@ -653,60 +658,102 @@ namespace PawAI.Garden.View
                     Vector3 pet = _pet.transform.position;
                     Vector3 drop = onGround ? g : _food.transform.position;
                     pet.y = drop.y = 0f;
-                    PetController eater = _pet;
-                    if (Vector3.Distance(pet, drop) <= _cfg.FeedReach && eater.TryFeed())
-                        _food.FlyInto(() => eater != null ? eater.MouthPosition : drop);
+                    // thả tô xuống đất gần bé: bé chạy tới ăn từ từ (thả xa quá thì tô rơi mất như cũ)
+                    if (Vector3.Distance(pet, drop) <= Mathf.Max(_cfg.FeedReach, 3f) && Serve(_food.Kind, onGround ? g : _food.transform.position))
+                        _food.Place();
                     else _food.Drop();
                     _food = null;
                     _pet.SeeFood(null);
                     break;
             }
         }
+
+        private FoodKind TrayFood() => _pet.Meals != null ? _pet.Meals.TrayFood(_picked) : (_pet.IsIll ? FoodKind.Porridge : FoodKind.Kibble);
+
+        /// <summary>Cho ăn: được thì true; không thì dòng nhắc vì sao (ngủ / no / đang ăn dở).</summary>
+        private bool Serve(FoodKind kind, Vector3 at)
+        {
+            string why = _pet.InMeal ? null : _pet.Meals?.WhyNot();
+            if (why == "đang ngủ")
+            {
+                SleepHint();
+                return false;
+            }
+            if (_pet.TryServe(kind, at)) return true;
+            if (why != null) GardenUi.Toast(why == "bé no rồi" ? "Bé no căng bụng rồi, lát nữa hẵng ăn nhé" : "Bé chưa ăn được: " + why, 2.2f);
+            return false;
+        }
+
+        /// <summary>Bong bóng chọn món ở khay chòi ăn (không chặn màn): 4 món + cách ăn của bé + bé có khát không.</summary>
+        private void OpenFoodMenu()
+        {
+            MealService meals = _pet.Meals;
+            Sfx.Play(SoundId.UiTap, 0.35f);
+            if (meals == null)
+            {
+                if (!_pet.GoToZone(ZoneType.FoodHut)) SleepHint();
+                return;
+            }
+            string body = MealRules.StyleText(meals.Style) + ".";
+            float thirst = meals.Thirst;
+            if (thirst >= meals.Config.ThirstyAt) body += " Bé đang khát: cho uống sữa, hoặc để bé tự ra hồ uống nước.";
+            else if (thirst >= 0.45f) body += " Bé hơi khát rồi.";
+            body += " Kéo khay thả tô xuống cạnh bé cũng được.";
+            if (_pet.IsIll)
+            {
+                GardenUi.ShowChoice("Khay đồ ăn", body + " Bé đang ốm nên khay chỉ có cháo.", new[] { "Cháo · ấm bụng, chăm kỹ", "Thôi" },
+                                    i => { if (i == 0) ServeAtHut(FoodKind.Porridge); });
+                return;
+            }
+            FoodKind[] tray = FoodBook.Tray;
+            var labels = new string[tray.Length + 1];
+            for (int i = 0; i < tray.Length; i++)
+            {
+                FoodDef d = FoodBook.Of(tray[i]);
+                labels[i] = d.Name + " · " + d.Effect;
+            }
+            labels[tray.Length] = "Thôi";
+            GardenUi.ShowChoice("Khay đồ ăn", body, labels, i =>
+            {
+                if (i < 0 || i >= tray.Length) return;
+                _picked = tray[i];   // kéo khay lần sau cũng ra món này
+                ServeAtHut(tray[i]);
+            });
+        }
+
+        private void ServeAtHut(FoodKind kind)
+        {
+            if (_pet == null) return;
+            Vector3 at = FoodDish ?? _pet.transform.position + _pet.transform.forward * 0.7f;
+            Serve(_pet.Meals != null ? _pet.Meals.TrayFood(kind) : kind, at);
+        }
     }
 
-    /// <summary>Quả táo đang cầm trên tay: bay vào miệng thú (ăn) hoặc rơi xuống biến mất.</summary>
+    /// <summary>Tô / đĩa / chén đồ ăn đang cầm trên tay: thả gần bé thì đặt xuống (bé tới ăn), thả xa thì rơi xuống biến mất.</summary>
     public sealed class FoodItemView : MonoBehaviour
     {
         public const float HoldHeight = 0.55f;
 
-        private enum State { Held, Eaten, Dropped }
+        private enum State { Held, Placed, Dropped }
 
         private State _state;
         private Vector3 _from;
-        private Func<Vector3> _mouth;
         private float _t;
 
-        /// <summary>Tạo đồ ăn đang cầm: quả táo, hoặc bát cháo khi thú đang ốm (1 việc của lượt chăm kỹ).</summary>
-        public static FoodItemView Spawn(Transform parent, Vector3 ground, bool porridge = false)
+        public FoodKind Kind { get; private set; }
+
+        /// <summary>Tạo đồ đựng + món đang cầm (bé ốm: tô cháo, 1 việc của lượt chăm kỹ).</summary>
+        public static FoodItemView Spawn(Transform parent, Vector3 ground, FoodKind kind)
         {
-            var go = new GameObject(porridge ? "Porridge" : "Food");
+            var go = new GameObject("Food_" + kind);
             go.transform.SetParent(parent, false);
             go.transform.position = ground + Vector3.up * HoldHeight;
-            if (MountModel(go.transform, porridge)) { }   // model ngoài Resources/Garden/Props
-            else if (porridge)
-            {
-                Prim.Make(PrimitiveType.Cylinder, go.transform, new Vector3(0f, -0.04f, 0f), new Vector3(0.34f, 0.07f, 0.34f), Prim.Hex("#8D5A3B"), smoothness: 0.4f);
-                Prim.Make(PrimitiveType.Sphere, go.transform, new Vector3(0f, 0.02f, 0f), new Vector3(0.3f, 0.08f, 0.3f), Prim.Hex("#FFF3D6"), smoothness: 0.3f);
-                Prim.Make(PrimitiveType.Sphere, go.transform, new Vector3(0.05f, 0.06f, 0.02f), new Vector3(0.05f, 0.02f, 0.05f), Prim.Hex("#7CC36B"));
-            }
-            else
-            {
-                Prim.Make(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * 0.3f, Prim.Hex("#E8453C"), smoothness: 0.6f);
-                Prim.Make(PrimitiveType.Cube, go.transform, new Vector3(0.03f, 0.18f, 0f), new Vector3(0.12f, 0.03f, 0.07f),
-                          Prim.Hex("#5DBB4A"), rotation: Quaternion.Euler(0f, 0f, 25f));
-            }
-            return go.AddComponent<FoodItemView>();
-        }
-
-        /// <summary>Táo: Prop_Apple. Cháo: Prop_Porridge, chưa có thì mượn bát Prop_DishBowl tô phần "Tint" (món trong bát) màu cháo trắng.</summary>
-        private static bool MountModel(Transform t, bool porridge)
-        {
-            if (!porridge) return PropModels.Mount("Prop_Apple", t) != null;
-            if (PropModels.Mount("Prop_Porridge", t) != null) return true;
-            PropMount bowl = PropModels.Mount("Prop_DishBowl", t);
-            if (bowl == null) return false;
-            PropModels.Tint(bowl.Model, Prim.Hex("#FFF3D6"), 1f, 0f);
-            return true;
+            MealView look = MealView.Create(go.transform, kind, go.transform.position);   // cùng hình với tô đặt xuống đất
+            look.enabled = false;
+            look.transform.localScale = Vector3.one * 0.9f;
+            FoodItemView v = go.AddComponent<FoodItemView>();
+            v.Kind = kind;
+            return v;
         }
 
         public void Hold(Vector3 ground)
@@ -714,12 +761,11 @@ namespace PawAI.Garden.View
             if (_state == State.Held) transform.position = Vector3.Lerp(transform.position, ground + Vector3.up * HoldHeight, 0.6f);
         }
 
-        public void FlyInto(Func<Vector3> mouth)
+        /// <summary>Đã đặt xuống (tô thật trên đất do PetController dựng): tô trên tay tan ngay.</summary>
+        public void Place()
         {
-            _state = State.Eaten;
-            _from = transform.position;
-            _mouth = mouth;
-            _t = 0f;
+            _state = State.Placed;
+            Destroy(gameObject);
         }
 
         public void Drop()
@@ -731,20 +777,12 @@ namespace PawAI.Garden.View
 
         private void Update()
         {
-            if (_state == State.Held) return;
-            _t += Time.deltaTime / (_state == State.Eaten ? 0.35f : 0.7f);
-            if (_state == State.Eaten)
-            {
-                transform.position = Vector3.Lerp(_from, _mouth(), _t);
-                transform.localScale = Vector3.one * Mathf.Max(0.05f, 1f - _t * 0.95f);
-            }
-            else
-            {
-                Vector3 p = _from;
-                p.y = Mathf.Lerp(_from.y, 0.15f, Mathf.Clamp01(_t * 1.6f));
-                transform.position = p;
-                transform.localScale = Vector3.one * Mathf.Clamp01(1f - (_t - 0.6f) / 0.4f);
-            }
+            if (_state != State.Dropped) return;
+            _t += Time.deltaTime / 0.7f;
+            Vector3 p = _from;
+            p.y = Mathf.Lerp(_from.y, _from.y - HoldHeight + 0.1f, Mathf.Clamp01(_t * 1.6f));
+            transform.position = p;
+            transform.localScale = Vector3.one * Mathf.Clamp01(1f - (_t - 0.6f) / 0.4f);
             if (_t >= 1f) Destroy(gameObject);
         }
     }

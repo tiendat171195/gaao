@@ -232,7 +232,7 @@ namespace PawAI.Garden
                 return pet + " đang khỏi dần (" + (int)Math.Round(_health.RecoveryProgress01 * 100f) + "%). Mỗi nửa ngày nhớ chăm đủ 3 việc: " +
                        "cho ăn (thành cháo), chạm 2 lần vào ổ để bé vào đắp chăn, chạm lau người, để bé khỏi hẳn.";
             var left = new List<string>();
-            if (!_health.CarefulDone(CarefulCareKind.Porridge)) left.Add("kéo đồ ăn ở khay thả lên bé (bé ốm ăn cháo)");
+            if (!_health.CarefulDone(CarefulCareKind.Porridge)) left.Add("chạm khay đồ ăn ở chòi ăn cho bé ăn cháo");
             if (!_health.CarefulDone(CarefulCareKind.Blanket)) left.Add("chạm 2 lần vào ổ để bé vào đắp chăn");
             if (!_health.CarefulDone(CarefulCareKind.Wipe)) left.Add("chạm hoặc xoa bé để lau người");
             string head = done == 0

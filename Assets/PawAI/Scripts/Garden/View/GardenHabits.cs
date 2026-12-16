@@ -23,7 +23,7 @@ namespace PawAI.Garden.View
     ///    hiệu ứng theo kiểu chiêu + màu theo hệ; lần đầu khoe ghi vào sổ kỷ niệm.
     /// Bạn chạm / gọi / cho ăn / dắt bé lúc đang làm thì bé thôi ngay (bộ não đổi việc), bướm / lá tự bay đi.
     /// </summary>
-    public sealed class GardenHabits : MonoBehaviour
+    public sealed partial class GardenHabits : MonoBehaviour
     {
         // ------------------------------------------------------------------ màu theo hệ (giống bảng màu chiêu trong trận)
 
@@ -194,6 +194,7 @@ namespace PawAI.Garden.View
             h._layout = layout;
             h._farmSvc = s.TryGet(out FarmService farm) ? farm : null;
             h._toilet = s.TryGet(out ToiletService toilet) ? toilet : null;
+            h._meals = s.TryGet(out MealService meals) ? meals : null;   // Dat 16/12: khát thì ra hồ uống nước (GardenHabits.Drink.cs)
             h._g = GlowFx.Create(go.transform, 700);
             return h;
         }
@@ -403,6 +404,9 @@ namespace PawAI.Garden.View
                     _goal = fv.PestAt(_plot).Value;
                     break;
                 }
+                case HabitKind.Drink:
+                    BeginDrink(plan, pos);
+                    break;
                 case HabitKind.Toilet:
                     if (_toilet == null) { plan.Kind = HabitKind.Explore; _goal = PointNear(pos, 2f, 4f); break; }
                     _toSand = false;
@@ -481,6 +485,7 @@ namespace PawAI.Garden.View
                 case HabitKind.WaterCrops: WaterCrops(pc, pos, dt); break;
                 case HabitKind.CatchBug: CatchBug(pc, sa, pos, dt); break;
                 case HabitKind.Toilet: Toilet(pc, sa, pos, dt); break;
+                case HabitKind.Drink: Drink(pc, pos, dt); break;
                 default: Explore(pc, sa, pos, dt); break;
             }
             if (late && _plan != null) Done(pc);

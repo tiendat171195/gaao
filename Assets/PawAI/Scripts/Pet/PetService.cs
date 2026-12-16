@@ -43,6 +43,9 @@ namespace PawAI.Pet
         /// <summary>Đi vệ sinh (16/12): bé buồn đi lúc nào, đã quen góc cát chưa, vệt bậy trên cỏ chưa dọn, góc cát bẩn tới đâu. null = file cũ.</summary>
         public PawAI.Core.ToiletData Toilet;
 
+        /// <summary>Bữa ăn + khát nước (bản 15, Dat 16/12): khát tới đâu, đã ăn món gì bao nhiêu bữa. null = file cũ.</summary>
+        public PawAI.Core.MealData Meals;
+
         public double AgeDays(DateTime nowUtc) => (nowUtc - BornAtUtc).TotalDays;
     }
 
@@ -58,9 +61,10 @@ namespace PawAI.Pet
         /// 12 = Phase 23 (giờ lớn: file cũ lấy giờ lớn = số giờ tuổi, giữ giai đoạn đang có; thuốc tặng lần ốm đầu).
         /// 13 = Phase 27 (Brain v2: lịch của chủ, nhật ký 7 ngày, cách dạy đánh khi săn, não sơ sinh theo loài).
         /// 14 = "Dạo cùng bé" làm lại từ đầu (sổ đi dạo cũ: hoa ép, sương mù, điểm mốc, bỏ đi; sổ mới bắt đầu từ 0).
+        /// 15 = bữa ăn từ từ + khát nước (PetData.Meals; file cũ đọc ra null, MealService tự tạo: bé chưa khát).
         /// File bản cũ vẫn đọc được.
         /// </summary>
-        public const int CurrentVersion = 14;
+        public const int CurrentVersion = 15;
         public int Version = CurrentVersion;
 
         /// <summary>Thú đang sống. null khi thú đã mất và trứng chưa nở.</summary>

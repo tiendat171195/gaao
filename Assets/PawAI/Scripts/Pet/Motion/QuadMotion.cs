@@ -220,6 +220,87 @@ namespace PawAI.Pet
                     p.Rear += 0.3f * raise * k;
                     break;
                 }
+                case PetEmote.Crunch:   // hạt: cúi vào tô ngoạm 1 ngụm, ngẩng nửa chừng nhai rộp rộp
+                {
+                    float dip = Smooth(0f, 0.22f, t) * (1f - Smooth(0.35f, 0.55f, t));
+                    float chew = Smooth(0.35f, 0.5f, t) * (1f - Smooth(0.88f, 1f, t));
+                    p.Crouch += 0.22f * dip + 0.1f * chew;
+                    p.HeadPitch += 42f * dip + 16f * chew;
+                    p.NeckReach += 0.32f * dip + 0.1f * chew;
+                    p.Jaw += 18f * dip * Bell(Clamp01(t / 0.3f)) + MathF.Abs(MathF.Sin(t * Pi * 9f)) * 14f * chew;
+                    p.EarBack += 0.15f * (dip + chew);
+                    break;
+                }
+                case PetEmote.Gnaw:   // cá: cúi, nghiêng đầu sang 1 bên gặm (răng hàm), rồi giật đầu ra sau xé miếng
+                {
+                    float side = PawLeft ? -1f : 1f;
+                    float down = Hold(t, 0.12f, 0.82f);
+                    float tug = Bell(Clamp01((t - 0.55f) / 0.25f));
+                    p.Crouch += 0.26f * down;
+                    p.HeadPitch += 46f * down - 22f * tug;
+                    p.NeckReach += 0.34f * down - 0.12f * tug;
+                    p.HeadRoll += side * 26f * down;
+                    p.HeadYaw += side * 10f * down + MathF.Sin(t * 30f) * 4f * tug;
+                    p.Jaw += (10f + MathF.Abs(MathF.Sin(t * Pi * 5f)) * 18f) * down;
+                    p.LiftFL = Math.Max(p.LiftFL, 0.08f * down);   // tì chân trước giữ con cá
+                    p.PawFL += new Vector3(0f, 0.02f, 0.16f) * L * down;
+                    p.Rear -= 0.04f * tug;
+                    p.EarBack += 0.25f * down;
+                    break;
+                }
+                case PetEmote.Nibble:   // quả: cúi cắn 1 miếng nhỏ, ngẩng lên nhai chóp chép, đầu hơi nghiêng
+                {
+                    float bite = Bell(Clamp01(t / 0.35f));
+                    float chew = Smooth(0.3f, 0.45f, t) * (1f - Smooth(0.85f, 1f, t));
+                    p.Crouch += 0.18f * bite;
+                    p.HeadPitch += 36f * bite + 4f * chew;
+                    p.NeckReach += 0.28f * bite;
+                    p.Jaw += 14f * bite + MathF.Abs(MathF.Sin(t * Pi * 7f)) * 10f * chew;
+                    p.HeadRoll += 9f * chew;
+                    break;
+                }
+                case PetEmote.Lap:   // sữa / nước: khom thấp, đầu sát mặt nước, lưỡi liếm chụt chụt (hàm mở khép nhanh, đầu nhún theo)
+                {
+                    float low = Hold(t, 0.1f, 0.9f);
+                    float lick = MathF.Abs(MathF.Sin(t * Pi * 6f));
+                    p.Crouch += 0.34f * low;
+                    p.HeadPitch += (50f + 5f * lick) * low;
+                    p.NeckReach += 0.38f * low;
+                    p.Jaw += 12f * lick * low;
+                    p.EarBack += 0.12f * low;
+                    p.TailWag += 0.3f * low;
+                    break;
+                }
+                case PetEmote.Gobble:   // ăn vội: rúc mặt vào tô, đầu lắc qua lại, ngoạm liên hồi
+                {
+                    float dive = Hold(t, 0.08f, 0.9f);
+                    float shake = MathF.Sin(t * Pi * 7f);
+                    p.Crouch += 0.3f * dive;
+                    p.HeadPitch += (52f + 8f * MathF.Abs(shake)) * dive;
+                    p.NeckReach += 0.42f * dive;
+                    p.HeadYaw += shake * 14f * dive;
+                    p.HeadRoll += shake * 10f * dive;
+                    p.Jaw += MathF.Abs(MathF.Sin(t * Pi * 10f)) * 22f * dive;
+                    p.BodyRoll += shake * 3f * dive;
+                    p.TailWag += 0.8f * dive;
+                    break;
+                }
+                case PetEmote.WashFace:   // ăn xong từ tốn: ngồi, giơ chân trước lên liếm, rồi vuốt mặt 2 lần
+                {
+                    float sit = Hold(t, 0.1f, 0.9f);
+                    float raise = Smooth(0.12f, 0.28f, t) * (1f - Smooth(0.86f, 0.98f, t));
+                    float lick = Smooth(0.25f, 0.3f, t) * (1f - Smooth(0.48f, 0.53f, t));
+                    float wipe = Smooth(0.5f, 0.55f, t) * (1f - Smooth(0.84f, 0.88f, t));
+                    float stroke = MathF.Sin((t - 0.5f) * Pi * 2f / 0.17f);
+                    p.Sit += 0.9f * sit;
+                    p.LiftFR = Math.Max(p.LiftFR, raise);
+                    p.PawFR += new Vector3(-0.08f, 1.05f + 0.12f * stroke * wipe, 0.32f) * L * raise;
+                    p.HeadPitch += 24f * lick - 6f * wipe + stroke * 8f * wipe;
+                    p.HeadRoll += -18f * wipe;
+                    p.Jaw += MathF.Abs(MathF.Sin(t * Pi * 14f)) * 12f * lick;
+                    p.TailCurl += 0.3f * sit;
+                    break;
+                }
                 case PetEmote.Flop:   // nằm duỗi: 2 chân trước thò ra trước
                 {
                     float lie = Hold(t, 0.1f, 0.88f);

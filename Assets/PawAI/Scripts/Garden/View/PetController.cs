@@ -264,6 +264,7 @@ namespace PawAI.Garden.View
             float dt = Time.deltaTime;
             // đang ở dưới hồ: bộ não tính đường từ chỗ xuống nước trên bờ (lòng hồ không nằm trên NavMesh)
             _brain.Update(dt, (_bathHeld ? _bath.Anchor : transform.position).ToGround());
+            UpdateMeal(dt);   // bữa ăn từ từ (PetController.Meal.cs): tới tô, ăn từng miếng, phần thừa
             if (!IsPlaying) _playOwner = null;
             _admireT -= dt;
             // Phase 21.5: tắm hồ thật — PondBathView cầm thân bé (lội xuống / bơi / lội lên), NavMeshAgent đứng chờ trên bờ
@@ -315,7 +316,8 @@ namespace PawAI.Garden.View
                     PetVoicePlayer.Play(VoiceMood.Sleepy, 0.4f, 0.06f);
                     if (_brain.LastWake == WakeReason.Rested) GardenUi.Toast("Bé ngủ đủ giấc, dậy rồi! Năng lượng đầy ắp", 2.5f);
                 }
-                if (_brain.Activity == PetActivity.Eating)
+                if (_brain.Activity == PetActivity.Eating && _mealPhase == MealPhase.Eating) { }   // bữa ăn từ từ tự diễn từng miếng
+                else if (_brain.Activity == PetActivity.Eating)
                 {
                     _avatar.PlayEat();
                     Sfx.PlayVaried(SoundId.Munch, 0.55f);
@@ -496,7 +498,7 @@ namespace PawAI.Garden.View
         {
             PetActivity a = _brain.Activity;
             _activityT += dt;
-            if (a == PetActivity.Eating && _activityT >= 0.8f)
+            if (a == PetActivity.Eating && _activityT >= 0.8f && _mealPhase != MealPhase.Eating)
             {
                 _activityT = 0f;
                 Sfx.PlayVaried(SoundId.Munch, 0.45f);
@@ -772,14 +774,14 @@ namespace PawAI.Garden.View
             _benchFront = front;
         }
 
-        /// <summary>Bé ăn món ăn vặt (túi bánh cối xay gió): đứng nhìn món, cúi ăn 1 lúc, tim bay.</summary>
+        /// <summary>Bé ăn món ăn vặt (túi bánh cối xay gió): đĩa bánh đặt xuống cạnh `food`, bé tới gặm từng cái (bữa ăn từ từ), tim bay.</summary>
         public void EatSnack(Vector3 food)
         {
             if (_dead) return;
-            _admirePoint = food;
-            _admireT = 0.8f;
-            NoteMeal();
-            _brain.OnFed();   // PetController thấy đổi sang Eating: cúi ăn + tiếng nhai
+            Vector3 toPet = transform.position - food;
+            toPet.y = 0f;
+            Vector3 at = food + (toPet.sqrMagnitude > 1e-4f ? toPet.normalized : Vector3.back) * 0.45f;
+            ServeMeal(FoodKind.Snack, at);
             _fx.Hearts(2);
         }
 

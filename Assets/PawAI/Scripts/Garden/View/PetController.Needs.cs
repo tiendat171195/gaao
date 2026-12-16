@@ -106,10 +106,11 @@ namespace PawAI.Garden.View
             if (to == PetActivity.Eating)
             {
                 _eatClock = 0f;
-                _secondBite = false;
-                _needFx?.Crumbs(IsIll);
+                _secondBite = _mealPhase == MealPhase.Eating;   // bữa ăn từ từ tự diễn từng miếng
+                if (!_secondBite) _needFx?.Crumbs(IsIll);
             }
-            if (from == PetActivity.Eating && to != PetActivity.Eating && _avatar != null && !_dead)
+            if (from == PetActivity.Eating && to != PetActivity.Eating && MealCutShort) _mealWasHungry = false;   // bị gọi đi giữa bữa: đi luôn, không ngồi no nê
+            else if (from == PetActivity.Eating && to != PetActivity.Eating && _avatar != null && !_dead)
             {
                 bool stillHungry = _expr?.Pet != null && _expr.Pet.Needs.Satiety < _cfg.HungryBelowSatiety;
                 if (stillHungry) _avatar.PlayEmote(PetEmote.LickLips);   // vẫn thèm: liếm mép, nhìn chòi ăn tiếp

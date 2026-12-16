@@ -254,6 +254,8 @@ namespace PawAI.App
             // Phase 20.5: tập tính vườn theo loài + bé tự khoe kỹ năng của dạng Loài × Hệ (theo tính nết bộ não, giờ, trời)
             var toilet = new ToiletService(_pets, time, bus);   // vườn 16/12: bé đi vệ sinh, tập ra góc cát, bạn dọn / cào cát
             Services.Register(toilet);
+            var meals = new MealService(_pets, care, time, bus) { Heat = () => weather.SunHeatNow };   // Dat 16/12: bữa ăn từ từ, menu, khát nước
+            Services.Register(meals);
             Services.Register(new HabitService(_pets)
             {
                 Learned = k => _instinct?.HabitPull(k) ?? 0f,   // vườn 16/12: việc vườn bé quen làm giờ này thì hay tự làm
@@ -263,6 +265,7 @@ namespace PawAI.App
                     Raining = () => weather.Now.Raining,
                     InGarden = () => SceneFlow.Garden != null && !SceneFlow.InFight,
                     NeedsToilet = () => SceneFlow.Garden != null && !SceneFlow.InFight && toilet.Urgent,
+                    NeedsDrink = () => SceneFlow.Garden != null && !SceneFlow.InFight && meals.Thirsty,   // khát: ra bờ hồ uống nước
                 },
                 Kit = () => PawAI.Battle.BattleSession.KitOf(evo),
                 Hour = () =>

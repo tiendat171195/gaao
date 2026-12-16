@@ -264,7 +264,7 @@ namespace PawAI.Tests
             var old = new GardenFixture(save: _f.Save, time: _f.Time);
             Assert.IsNotNull(old.Pets.Current.Brain);
             Assert.AreEqual(BrainRules.TraitCount, old.Pets.Current.Brain.Traits.Count);
-            Assert.AreEqual(14, GameSave.CurrentVersion);
+            Assert.AreEqual(15, GameSave.CurrentVersion);
         }
 
         [Test]

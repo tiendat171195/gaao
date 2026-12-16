@@ -905,14 +905,17 @@ namespace PawAI.Garden.View
                 ServeDish(pet);
                 return;
             }
+            if (pet.InMeal)
+            {
+                GardenUi.Toast("Bé đang ăn dở, chờ bé ăn xong nhé", 2f);
+                return;
+            }
             CareResult r = _farm.Eat(_tripCrop);
             CropDef def = _farm.Def(_tripCrop);
             if (r == CareResult.Ok)
             {
-                pet.EatSnack(_basket.position + Vector3.up * 0.35f);
-                PropFly.Launch(PropCatalog.CropSlot(_tripCrop), transform, _basket.position + Vector3.up * 0.35f, () => pet != null ? pet.MouthPosition : _basket.position,
-                               0.45f, 0f, 0.3f);   // có model quả ngoài: quả bay từ giỏ vào miệng bé
-                Sfx.PlayVaried(SoundId.Munch, 0.5f);
+                // Dat 16/12: quả cắt miếng bày ra đĩa dưới đất, bé cắn từng miếng (bữa ăn từ từ)
+                pet.ServeMeal(FoodKind.Fruit, MealSpot(pet), FruitColors[(int)_tripCrop]);
                 Refresh(false);
                 GardenUi.Toast("Bé ăn " + def.Name + ": " + def.Effect + "!", 2.5f);
             }
@@ -927,13 +930,15 @@ namespace PawAI.Garden.View
         private void ServeDish(PetController pet)
         {
             DishDef def = _kitchen.Def(_tripDish);
+            if (pet.InMeal)
+            {
+                GardenUi.Toast("Bé đang ăn dở, chờ bé ăn xong nhé", 2f);
+                return;
+            }
             if (_kitchen.Serve(_tripDish) == CareResult.Ok)
             {
-                pet.EatSnack(_basket.position + Vector3.up * 0.35f);
                 Color dish = Prim.Hex(PetTalkView.DishColor((int)_tripDish));
-                PropFly.Launch("Prop_DishBowl", transform, _basket.position + Vector3.up * 0.35f, () => pet != null ? pet.MouthPosition : _basket.position,
-                               0.5f, 0f, 0.3f, go => PropModels.Tint(go, dish, 1f, 0f));   // bát dùng chung, phần "Tint" (món trong bát) theo màu món
-                Sfx.PlayVaried(SoundId.Munch, 0.5f);
+                pet.ServeMeal(FoodKind.Dish, MealSpot(pet), dish);   // Dat 16/12: món múc ra tô dưới đất, bé ăn từ từ
                 GardenUi.Toast("Bé ăn " + def.Name + ": " + def.Effect + "!", 2.6f);
                 return;
             }
@@ -943,6 +948,16 @@ namespace PawAI.Garden.View
         }
 
         private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
+        /// <summary>Chỗ đặt đĩa / tô trên đất giữa bé và giỏ quả.</summary>
+        private Vector3 MealSpot(PetController pet)
+        {
+            Vector3 p = pet.transform.position, b = _basket.position;
+            Vector3 d = Flat(b - p);
+            Vector3 at = p + (d.sqrMagnitude > 1e-4f ? d.normalized : pet.transform.forward) * 0.65f;
+            at.y = p.y;
+            return at;
+        }
 
         /// <summary>"45 phút", "1 giờ 20 phút", "chưa tới 1 phút" (thời gian còn lại).</summary>
         private static string Span(TimeSpan? left) => left.HasValue ? Minutes(left.Value.TotalMinutes) : "?";

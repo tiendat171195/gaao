@@ -422,11 +422,14 @@ namespace PawAI.Garden
         }
 
         /// <summary>Đã cho ăn thành công: đứng ăn 1 lúc.</summary>
-        public void OnFed()
+        public void OnFed() => OnFed(_cfg.EatSeconds);
+
+        /// <summary>Bữa ăn từ từ (Dat 16/12): đứng ăn trọn `seconds` giây (bạn gọi / dắt đi thì thôi ăn, phần thừa còn trong tô).</summary>
+        public void OnFed(float seconds)
         {
             Activity = PetActivity.Eating;
-            _timer = _cfg.EatSeconds;
-            _playerHold = Math.Max(_playerHold, 3f);
+            _timer = Math.Max(0.5f, seconds);
+            _playerHold = Math.Max(_playerHold, Math.Min(seconds, 3f));
         }
 
         // ------------------------------------------------------------------

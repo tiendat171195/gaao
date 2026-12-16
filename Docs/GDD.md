@@ -950,6 +950,25 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **G55 · Mèo chớp mắt (16/12/2026, `Pet/Motion/BlinkRhythm.cs`, `Pet/Motion/EyeLidData.cs`, `Pet/View/ModelLids.cs`, shader `PawAI/ModelLid`, `Tools/Blender/eye_lids.py`).** Dat: "làm cho mèo nháy, chớp mắt được ko".
   - **Mí lông:** model Hunyuan vẽ mắt trong texture, nên mỗi mắt có 1 tấm mí mỏng màu lông nướng sẵn; khép theo độ mở mắt (mí trên hạ, mí dưới nhích lên, gặp nhau thành đường cong ◡ có viền mi tối). Mở mắt thì không vẽ gì.
   - **Nhịp chớp:** chớp nhanh mỗi vài giây, thỉnh thoảng chớp đôi; buồn ngủ chớp dày và chậm; vui / được vuốt chớp thưa, chớp chậm thư thái; nhìn bạn (ngoái nhìn camera, được vuốt) một lúc thì chớp chậm "yêu" như mèo thật nói "tớ tin cậu" (tối đa 1 lần mỗi 9–14 giây); ngủ nhắm mắt; lim dim khi buồn ngủ / ốm / được vuốt.
+- **G56 · Bữa ăn từ từ + menu + khát nước (16/12/2026, `Garden/Meals.cs`, `Garden/MealService.cs`, `Garden/View/MealView.cs`, `Garden/View/PetController.Meal.cs`, `Garden/View/GardenHabits.Drink.cs`).** Dat: "kéo thả trái táo hoặc chọn từ giỏ đồ cho bé ăn nhanh quá và ko có trải nghiệm, tôi cần bé ăn từ từ, và menu đa dạng hơn, thể hiện luôn được quá trình bé ăn cũng như cách ăn... ăn vung vãi hoặc ăn từ tốn tuỳ tính cách háu ăn, tốc độ ăn cũng khác. Cho uống sữa cũng vậy, bé khát nước thì đến bờ hồ uống nước".
+  - **Khay chòi ăn:** chạm khay = bong bóng chọn món (không chặn màn), kéo khay = cầm tô ra thả xuống đất cạnh bé (trong 3 m). Bé ốm: khay chỉ có cháo. Đang ăn dở thì không nhận món mới.
+
+    | Món | Đựng | Miếng × giây (vừa) | No | Vui | Khác | Khát |
+    |---|---|---|---|---|---|---|
+    | Hạt | tô | 8 × 1,35 | +35 | +4 | bữa chuẩn (như cho ăn cũ) | +0,30 |
+    | Cá | đĩa | 6 × 1,9 | +30 | +9 | gặm từ đuôi, còn xương | +0,22 |
+    | Táo | đĩa | 4 × 1,6 | +20 | +5 | +4 năng lượng, còn lõi | −0,12 |
+    | Sữa | chén | 10 × 0,85 | +14 | +7 | liếm, mặt sữa hạ dần | −0,65 |
+    | Cháo (ốm) | tô | 6 × 1,4 | như cũ | | 1 việc chăm kỹ | −0,15 |
+
+    Quả vườn (giỏ quả) bày miếng ra đĩa, món nấu (hộp món) múc ra tô, túi bánh cối xay bày 3 cái bánh ra đĩa: no / vui như cũ, chỉ cách ăn mới. Mọi bữa vẫn là 1 lần cho ăn (nhiệm vụ, điểm chăm sóc, tình thân, não).
+  - **Cách ăn theo tính háu ăn:** điểm = tính Háu ăn của não + tính cách (Nóng nảy +0,15, Ham chơi +0,1, Thất thường +0,04, Điềm tĩnh −0,1, Nhút nhát −0,15, Kiêu kỳ −0,12, Lười −0,06) + đói (no < 20: +0,15, < 35: +0,07). ≥ 0,62 = **ăn vội**: mỗi miếng ×0,58 thời gian, bớt 1 miếng, rúc mặt lắc đầu ngoạm, 2–4 vụn / giọt văng ra cỏ mỗi miếng (nằm lại ~15 giây), cuối bữa liếm sạch đẩy tô xê dịch, mép dính ria sữa / vụn 7 giây, −2 sạch sẽ. ≤ 0,4 = **từ tốn**: ×1,45 thời gian, không rơi vãi, cứ 2 miếng ngẩng lên nhai nhìn quanh, xong ngồi liếm chân rửa mặt. Giữa = vừa: nghỉ 1 lần giữa bữa liếm mép, thỉnh thoảng rơi 1 vụn. Bữa vừa ~8–13 giây, từ tốn ~13–24 giây, ăn vội ~4–8 giây (tuỳ món).
+  - **Mỗi món 1 dáng ăn** (cử chỉ mới cho thú 4 chân, `QuadMotion`): hạt `Crunch` (cúi ngoạm, ngẩng nhai rộp rộp), cá `Gnaw` (nghiêng đầu gặm, tì chân giữ cá, giật đầu xé), quả / món nấu `Nibble` (cắn miếng nhỏ, ngẩng nhai), sữa / nước / cháo `Lap` (khom thấp liếm chụt chụt), ăn vội `Gobble`, rửa mặt `WashFace`. Tiếng mới `Crunch`, `Lap`.
+  - **Bị gọi đi giữa bữa:** phần thừa nằm trong tô 60 giây; bé rảnh thì tự quay lại ăn nốt (tối đa 2 lần), không ngồi no nê giữa chừng.
+  - **Khát nước:** 0..1, tăng 1 sau 5 giờ thức (ngủ ×0,3, nắng gắt tới ×1,6, tắt app không dồn quá 12 giờ). Khát ≥ 0,75 thì việc gấp (sau đi vệ sinh) là ra bờ hồ / bờ suối gần nhất uống: khom nhìn nước, liếm 4–9 ngụm theo độ khát (gợn vòng mỗi ngụm), giữa chừng ngẩng liếm mép, uống xong ngồi thở phào, +3 vui. Khát cháy họng lâu thì −2 vui / giờ nhưng không dưới 40, không gây ốm. Gọi đi giữa chừng thì 45 giây sau đi lại.
+  - Lưu `PetData.Meals` (file bản 15): khát, số bữa từng món, món gần nhất, số lần ra hồ uống. Bé mất thì mất theo.
+  - **DEV (tab Vườn, dưới Vệ sinh):** Khát ngay, Hết khát, Đói (no 20), ép cách ăn Theo tính / Háu ăn / Vừa / Từ tốn; dòng chữ xem cách ăn, điểm háu ăn, khát, bữa đang ăn (món · kiểu · giai đoạn · còn %).
+  - Model thật (tô, đĩa, cá, táo cắt, chén sữa, bánh, khay menu): `Docs/MEAL_MODELS_TODO.md`.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

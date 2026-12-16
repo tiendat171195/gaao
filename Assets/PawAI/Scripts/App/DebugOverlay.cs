@@ -448,6 +448,27 @@ namespace PawAI.App
                 if (GUILayout.Button("Chưa quen", _button)) toiletDev.DebugSet(td?.Urge ?? 0f, 0);
                 GUILayout.EndHorizontal();
             }
+            if (S.TryGet(out MealService mealDev))   // Dat 16/12: bữa ăn từ từ + khát nước
+            {
+                PetController mpc = SceneFlow.Garden != null ? SceneFlow.Garden.Pet : null;
+                GUILayout.Label($"Ăn: kiểu {mealDev.Style}{(mealDev.StyleOverride.HasValue ? " (ép)" : "")} · háu ăn {mealDev.Greed:0.00} · khát {mealDev.Thirst:0.00}" +
+                                $" · bữa {(mpc != null ? mpc.MealDebug : "—")}", _small);
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Khát ngay", _button)) mealDev.DebugThirst(1f);
+                if (GUILayout.Button("Hết khát", _button)) mealDev.DebugThirst(0f);
+                if (GUILayout.Button("Đói (no 20)", _button) && S.TryGet(out PetService petsMeal) && petsMeal.HasPet)
+                {
+                    petsMeal.SetNeedForDebug(NeedType.Satiety, 20f);
+                    GardenUi.Toast("Bé đói rồi · chạm khay ở chòi ăn để chọn món");
+                }
+                GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Ăn: theo tính", _button)) mealDev.StyleOverride = null;
+                if (GUILayout.Button("Ép háu ăn", _button)) mealDev.StyleOverride = EatManner.Gobble;
+                if (GUILayout.Button("Ép vừa", _button)) mealDev.StyleOverride = EatManner.Steady;
+                if (GUILayout.Button("Ép từ tốn", _button)) mealDev.StyleOverride = EatManner.Dainty;
+                GUILayout.EndHorizontal();
+            }
         }
 
         // ------------------------------------------------------------------ tab Vườn
