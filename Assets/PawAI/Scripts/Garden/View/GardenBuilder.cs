@@ -386,8 +386,9 @@ namespace PawAI.Garden.View
 
         private static void BuildTraining(GardenZone z, Transform obstacles, Transform decor)
         {
-            if (!PawAI.Core.Features.TrainingGround)   // Phase 1 gác sân tập (Dat 13/12): không hình nộm, không nền đất; hòm thư vẫn ở đó
+            if (!PawAI.Core.Features.TrainingGround)   // Phase 1 gác sân tập (Dat 13/12): không hình nộm, không nền đất; hòm thư + cổng đấu trường vẫn ở đó
             {
+                BuildArenaGate(z, obstacles);
                 BuildMailbox(obstacles, z.Center + GardenSpots.MailboxOffset);
                 return;
             }
@@ -407,23 +408,29 @@ namespace PawAI.Garden.View
                           keepCollider: true);   // giữ collider để chạm trúng hình nộm
                 Prim.Make(PrimitiveType.Sphere, dummy, new Vector3(0f, 1.85f, 0f), Vector3.one * 0.38f, Prim.Hex("#E8D9C4"));
             }
-            // cổng đấu trường (PvP, Phase 4; Leo tháp G53) — Phase 1 gác cả 2 (Features.Pvp / Features.Tower): không dựng cổng
-            if (PawAI.Core.Features.Pvp || PawAI.Core.Features.Tower)
-            {
-                Transform gate = Prim.Group(obstacles, "ArenaGate", W(z.Center + GardenSpots.ArenaGateOffset));
-                gate.gameObject.AddComponent<ArenaGateView>();   // 2 cột có collider => chạm trúng cổng
-                if (PropModels.Mount("ArenaGate", gate) is PropMount gm)   // model ngoài: 2 cột vật cản ở 2 mép cổng, giữa vẫn đi qua được
-                {
-                    foreach (float x in new[] { gm.Min.x + 0.2f, gm.Max.x - 0.2f })
-                    {
-                        var pc = gate.gameObject.AddComponent<BoxCollider>();
-                        pc.center = new Vector3(x, gm.Height * 0.5f, 0f);
-                        pc.size = new Vector3(0.4f, gm.Height, Mathf.Max(0.4f, gm.Size.z));
-                    }
-                }
-                else BuildGateCode(gate);
-            }
+            BuildArenaGate(z, obstacles);
             BuildMailbox(obstacles, z.Center + GardenSpots.MailboxOffset);
+        }
+
+        /// <summary>
+        /// Cổng đấu trường ở sân sau, cạnh hòm thư (PvP 1vs1 G52 + Leo tháp G53; Dat 16/12 bật cả 2). Dựng cả khi sân tập đang gác.
+        /// Tắt cả 2 cờ (Features.Pvp / Features.Tower) thì không dựng cổng.
+        /// </summary>
+        private static void BuildArenaGate(GardenZone z, Transform obstacles)
+        {
+            if (!PawAI.Core.Features.Pvp && !PawAI.Core.Features.Tower) return;
+            Transform gate = Prim.Group(obstacles, "ArenaGate", W(z.Center + GardenSpots.ArenaGateOffset));
+            gate.gameObject.AddComponent<ArenaGateView>();   // 2 cột có collider => chạm trúng cổng
+            if (PropModels.Mount("ArenaGate", gate) is PropMount gm)   // model ngoài: 2 cột vật cản ở 2 mép cổng, giữa vẫn đi qua được
+            {
+                foreach (float x in new[] { gm.Min.x + 0.2f, gm.Max.x - 0.2f })
+                {
+                    var pc = gate.gameObject.AddComponent<BoxCollider>();
+                    pc.center = new Vector3(x, gm.Height * 0.5f, 0f);
+                    pc.size = new Vector3(0.4f, gm.Height, Mathf.Max(0.4f, gm.Size.z));
+                }
+            }
+            else BuildGateCode(gate);
         }
 
         private static void BuildGateCode(Transform gate)

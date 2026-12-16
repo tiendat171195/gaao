@@ -113,7 +113,8 @@ namespace PawAI.Tests
         [Test]
         public void Phase1_NoPvpOrTrickQuests()
         {
-            Features.Reset();   // bản Phase 1: PvP, dạy trò đang gác (đi dạo bật lại 15/12)
+            Features.Reset();   // bản Phase 1: dạy trò đang gác (đi dạo bật lại 15/12)
+            Features.Pvp = false;   // PvP bật mặc định từ 16/12: tắt riêng để kiểm vẫn ẩn đúng nhiệm vụ PvP khi gác
             var phase1 = new DailyService(_pets, _time, _bus, _wallet, _layout, toLocal: utc => utc,
                                           hasTricks: () => Features.Tricks, hasWalks: () => Features.Walks) { HasPvp = () => Features.Pvp };
             var hidden = new[] { QuestKind.PlayPvp, QuestKind.Trick };

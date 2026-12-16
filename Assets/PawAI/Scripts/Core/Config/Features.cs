@@ -15,12 +15,17 @@ namespace PawAI.Core
         /// </summary>
         public static bool Walks;
 
-        /// <summary>PvP = đấu 1vs1 (cổng đấu trường sau sân tập ▸ DuelScene, nhiệm vụ đấu PvP; GDD G52). Đấu hình nộm ở sân tập + Thám hiểm không thuộc PvP.</summary>
+        /// <summary>
+        /// PvP = đấu 1vs1 (cổng đấu trường ở sân sau, cạnh hòm thư ▸ sảnh ▸ DuelScene, nhiệm vụ đấu PvP; GDD G52). Đấu hình nộm ở sân tập +
+        /// Thám hiểm không thuộc PvP. Dat 16/12: "bật lên trong giao diện game luôn" — mặc định bật, không tính vào nhóm gác lại.
+        /// Chưa có máy chủ (Resources/PawAIServer.txt trống) thì đấu với người chơi ảo ngay trên máy.
+        /// </summary>
         public static bool Pvp;
 
         /// <summary>
         /// Leo tháp (GDD G53): 100 tầng đấu 1vs1 với bot — bé nhiễm bóng + quái rừng, boss mỗi 10 tầng, 10 chủ đề. Cổng đấu trường
-        /// mở khi bật PvP hoặc Leo tháp (chỉ bật tháp thì cổng mở thẳng bản đồ tháp). Mặc định tắt; bảng DEV ▸ Săn mở thẳng bản đồ tháp để test.
+        /// mở khi bật PvP hoặc Leo tháp (chỉ bật tháp thì cổng mở thẳng bản đồ tháp). Dat 16/12: mặc định bật (sảnh đấu trường ▸ nút Leo tháp),
+        /// không tính vào nhóm gác lại.
         /// </summary>
         public static bool Tower;
 
@@ -79,12 +84,12 @@ namespace PawAI.Core
 
         static Features() => Reset();
 
-        /// <summary>Về đúng bản Phase 1: mọi tính năng gác lại đều tắt (đi dạo bật).</summary>
+        /// <summary>Về đúng bản Phase 1: mọi tính năng gác lại đều tắt (đi dạo, PvP 1vs1, Leo tháp bật).</summary>
         public static void Reset()
         {
             Walks = true;   // Dat 15/12: đi dạo là tính năng chính, không gác nữa
-            Pvp = false;
-            Tower = false;
+            Pvp = true;     // Dat 16/12: cổng đấu trường hiện trong vườn
+            Tower = true;   // Dat 16/12
             Tricks = false;
             Kitchen = false;
             Shop = false;
@@ -112,11 +117,11 @@ namespace PawAI.Core
             TrainingGround = true;
         }
 
-        /// <summary>Mọi tính năng gác lại đều đang tắt (đúng bản Phase 1).</summary>
-        public static bool IsPhase1 => !Pvp && !Tower && !Tricks && !Kitchen && !Shop && !SeedShop && !Book && !Quests && !Memorial && !TrainingGround;
+        /// <summary>Mọi tính năng gác lại đều đang tắt (đúng bản Phase 1). Đi dạo, PvP, Leo tháp không còn là gác lại.</summary>
+        public static bool IsPhase1 => !Tricks && !Kitchen && !Shop && !SeedShop && !Book && !Quests && !Memorial && !TrainingGround;
 
         /// <summary>Số tính năng gác lại đang bật (bảng DEV hiện).</summary>
-        public static int DeferredOn => (Pvp ? 1 : 0) + (Tower ? 1 : 0) + (Tricks ? 1 : 0) + (Kitchen ? 1 : 0) + (Shop ? 1 : 0) + (SeedShop ? 1 : 0) + (Book ? 1 : 0) +
+        public static int DeferredOn => (Tricks ? 1 : 0) + (Kitchen ? 1 : 0) + (Shop ? 1 : 0) + (SeedShop ? 1 : 0) + (Book ? 1 : 0) +
                                        (Quests ? 1 : 0) + (Memorial ? 1 : 0) + (TrainingGround ? 1 : 0);
     }
 }

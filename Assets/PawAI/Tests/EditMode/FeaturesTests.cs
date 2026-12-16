@@ -3,7 +3,7 @@ using PawAI.Core;
 
 namespace PawAI.Tests
 {
-    /// <summary>Công tắc tính năng của bản phát hành (Phase 1, Dat 11/12/2026): 5 tính năng gác lại mặc định tắt.</summary>
+    /// <summary>Công tắc tính năng của bản phát hành (Phase 1, Dat 11/12/2026): tính năng gác lại mặc định tắt; đi dạo, PvP 1vs1, leo tháp bật.</summary>
     public class FeaturesTests
     {
         [TearDown]
@@ -15,8 +15,8 @@ namespace PawAI.Tests
             Features.EnableAll();
             Features.Reset();
             Assert.IsTrue(Features.Walks, "đi dạo (Dat 15/12: làm lại thành tính năng chính, bật mặc định)");
-            Assert.IsFalse(Features.Pvp, "PvP / đấu 1vs1: mặc định tắt, bật ở bảng DEV");
-            Assert.IsFalse(Features.Tower, "leo tháp (G53): mặc định tắt");
+            Assert.IsTrue(Features.Pvp, "PvP / đấu 1vs1 (Dat 16/12: bật trong giao diện game, cổng đấu trường hiện trong vườn)");
+            Assert.IsTrue(Features.Tower, "leo tháp (G53, Dat 16/12: bật cùng đấu trường)");
             Assert.IsFalse(Features.Tricks, "dạy trò");
             Assert.IsFalse(Features.Kitchen, "bếp");
             Assert.IsFalse(Features.Shop, "quầy hàng + phụ kiện");
@@ -30,14 +30,24 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void PvpAndTower_NotCountedAsDeferred()
+        {
+            Features.Reset();
+            Features.Pvp = false;
+            Features.Tower = false;
+            Assert.IsTrue(Features.IsPhase1, "tắt PvP / tháp không đổi nhóm gác lại");
+            Assert.AreEqual(0, Features.DeferredOn);
+        }
+
+        [Test]
         public void EnableAll_TurnsDeferredBackOn()
         {
             Features.EnableAll();
             Assert.IsFalse(Features.IsPhase1);
-            Assert.AreEqual(10, Features.DeferredOn, "đi dạo không còn tính là gác lại");
+            Assert.AreEqual(8, Features.DeferredOn, "đi dạo, PvP, leo tháp không còn tính là gác lại");
             Features.Kitchen = false;
-            Assert.AreEqual(9, Features.DeferredOn);
-            Assert.IsFalse(Features.IsPhase1, "còn 9 tính năng bật");
+            Assert.AreEqual(7, Features.DeferredOn);
+            Assert.IsFalse(Features.IsPhase1, "còn 7 tính năng bật");
         }
     }
 }

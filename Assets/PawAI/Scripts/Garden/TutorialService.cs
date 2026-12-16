@@ -335,7 +335,7 @@ namespace PawAI.Garden
                                 TutorialTarget.Dummy, "Tiếp");
                 case TutorialStep.Outside:
                     return Info(step, "Ra ngoài chơi", "Biển gỗ góc vườn dẫn ra ngoài: đi dạo khám phá cùng bé, hoặc săn quái rừng." +
-                                (Features.Pvp ? " Cổng đấu trường sau sân tập là nơi đấu với người chơi khác." : ""), TutorialTarget.Signpost, "Tiếp");   // PvP tạm ẩn (Dat 13/12)
+                                (Features.Pvp ? " Cổng đấu trường ở sân sau, cạnh hòm thư, là nơi đấu 1vs1" + (Features.Tower ? " và leo tháp." : ".") : ""), TutorialTarget.Signpost, "Tiếp");   // Dat 16/12 bật lại PvP + Leo tháp
                 default:
                     return Info(TutorialStep.Finish, "Bạn giỏi quá!", "Bạn đã biết cách chăm " + pet + " rồi. " +
                                 (reward > 0 ? "Đây là quà chào mừng: +" + reward + " Coin và 1 giờ lớn cho bé. " : "") +

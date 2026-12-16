@@ -205,7 +205,7 @@ namespace PawAI.Garden
             if (Features.TrainingGround && !Seen(TipId.Training) && _health.CanTrain && !pet.IsSleeping &&
                 (_played >= _cfg.TrainingAfterSeconds || _evo.Stage >= EvolutionStage.Child)) return TipId.Training;
             if (!Seen(TipId.Adventure) && trained && _health.CanTrain && _played >= _cfg.AdventureAfterSeconds) return TipId.Adventure;
-            if (Features.Pvp && !Seen(TipId.Arena) && Seen(TipId.Training) && _health.CanTrain && _played >= _cfg.ArenaAfterSeconds) return TipId.Arena;
+            if ((Features.Pvp || Features.Tower) && !Seen(TipId.Arena) && trained && _health.CanTrain && _played >= _cfg.ArenaAfterSeconds) return TipId.Arena;
             return null;
         }
 
@@ -263,7 +263,8 @@ namespace PawAI.Garden
                            (Features.Shop ? " Hoặc mua thuốc ở quầy hàng." : "");
                 case TipId.Shop: return "Quầy hàng ở phía trước bên phải: thuốc, bánh, phụ kiện, trang trí, xem quảng cáo lấy Coin.";
                 case TipId.Training: return "Chạm hình nộm ở sân tập (phía sau) để học chiêu, đấu thử, hoặc mở Sổ chiêu xem cách ra từng chiêu + luyện vẽ.";
-                case TipId.Arena: return "Cổng đấu trường sau sân tập: đấu PvP 90 giây, thắng được Elo và Coin.";
+                case TipId.Arena: return "Cổng đấu trường ở sân sau, cạnh hòm thư: " + (Features.Pvp ? "đấu 1vs1 90 giây, thắng được Elo và Coin" : "") +
+                                         (Features.Pvp && Features.Tower ? ", hoặc " : "") + (Features.Tower ? "leo tháp 100 tầng" : "") + ".";
                 case TipId.Dig: return "Ụ đất có dấu X lấp lánh là kho báu! Chạm vào để bé chạy tới đào. Mỗi ngày có kho báu mới.";
                 case TipId.Daily: return "Hòm thư " + (Features.Pvp ? "cạnh cổng đấu trường" : Features.TrainingGround ? "cạnh sân tập" : "ở sân sau") + " có quà mỗi ngày" +
                                          (Features.Quests ? " + 3 nhiệm vụ" : ", mở game liền nhiều ngày quà càng to") + ". Cờ đỏ dựng lên là có quà chờ nhận.";

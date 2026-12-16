@@ -1008,3 +1008,9 @@
   - Test: `DuelMonsterTests`, `DuelBossTests`, `DuelHazardTests`, `TowerFightTests`, `TowerCurveTests`, `TowerBookTests`, `TowerServiceTests`.
   - Đo độ khó: `cd Tools/TowerBalance && dotnet run -c Release -- 40 0.6` (40 trận mỗi tầng, bot người chơi tay nghề 0,6 cùng giai đoạn; thêm `from to` để đo 1 đoạn tầng; `grid 20` thử bảng hệ số quái; biến môi trường `TOWER_MONHP`, `TOWER_MONATK`, `TOWER_NOHAZ=1`). Kết quả lúc chốt: khối 94 / 82 / 90 / 80 / 90 / 88 / 71 / 65 / 81 / 68%, trùm 60 / 60 / 45 / 38 / 85 / 68 / 35 / 25 / 45 / 30%.
   - Chưa thử trong Unity (container không có Unity): bố cục bản đồ tháp, hình quái trong màn đấu 1vs1, bé nhiễm bóng, 5 bãi mới, hiệu ứng luật bãi, sương / tối theo chủ đề. Thử nhanh: bảng DEV ▸ Săn ▸ **Bản đồ tháp** (chạy cả khi cờ tắt), **Qua 9 tầng** rồi đánh tầng 10 để xem trùm, **Mở hết (1 sao)** để xem các chủ đề sau.
+
+- **16/12/2026 — Bật đấu 1vs1 + Leo tháp trong game** (Dat: "bật lên trong giao diện game luôn"):
+  - `Features.Pvp` + `Features.Tower` mặc định bật, không còn tính là gác lại (`IsPhase1` / `DeferredOn` chỉ đếm 8 tính năng còn gác). Các tính năng gác khác giữ nguyên.
+  - Sửa: cổng đấu trường trước chỉ dựng khi có sân tập; sân tập đang gác nên cổng không bao giờ hiện. Giờ `GardenBuilder.BuildArenaGate` dựng cổng ở sân sau, cạnh hòm thư, cả khi sân tập ẩn.
+  - Hiện thêm theo PvP: mẹo bong bóng "Cổng đấu trường ở sân sau…" (không còn chờ mẹo sân tập), câu hướng dẫn bước "Ra ngoài chơi", mẹo hòm thư nói "cạnh cổng đấu trường", dòng rank / học đánh trong bảng DEV. Nhiệm vụ đấu PvP vẫn ẩn vì nhiệm vụ ngày còn gác.
+  - Test: `FeaturesTests`, `TipTests.Discovery_Phase1_NoShop_WalkAndArenaBack`, `DailyTests.Phase1_NoPvpOrTrickQuests` (tắt riêng PvP). Chưa thử trong Unity.
