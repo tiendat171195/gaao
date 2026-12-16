@@ -7,13 +7,13 @@ namespace PawAI.Core.Unity
     public enum UiIcon
     {
         Coin = 0, Heart, Star, Home, Close, Back, Next, Pin, Eye, Mail, Gear, Paw, Bolt, Clock, Lock, Check, Book, Bag, Leaf, Drop,
-        Moon, Sun, Play, Pause, Sparkle, Trophy, Sword, Shield, Flame, Plus, Info, Gift, Chat, Compass, Apple, Ball, Map, Up, Down, Camera, Menu,
+        Moon, Sun, Play, Pause, Sparkle, Trophy, Sword, Shield, Flame, Plus, Info, Gift, Chat, Compass, Apple, Ball, Map, Up, Down, Camera,
     }
 
     /// <summary>
     /// Bộ icon dựng bằng hàm khoảng cách có dấu (SDF) trên khung 128 × 128 (mép mịn, phóng to vẫn nét): Coin, tim, sao, nhà, đóng,
     /// quay lại, ghim bản đồ, mắt, thư, bánh răng, dấu chân, tia sét, đồng hồ, ổ khóa, dấu tích, sổ, túi, lá, giọt nước, trăng, mặt trời,
-    /// phát / dừng, lấp lánh (AI), cúp, kiếm, khiên, lửa, cộng, thông tin, quà, bong bóng chat, la bàn, quả táo, bóng, bản đồ, lên / xuống, máy ảnh, menu (3 gạch).
+    /// phát / dừng, lấp lánh (AI), cúp, kiếm, khiên, lửa, cộng, thông tin, quà, bong bóng chat, la bàn, quả táo, bóng, bản đồ, lên / xuống, máy ảnh.
     /// Dựng lần đầu dùng rồi giữ lại.
     /// </summary>
     public static class UiIcons
@@ -202,9 +202,6 @@ namespace PawAI.Core.Unity
                     float body = Min(Box(x, y, 0f, -0.1f, 0.86f, 0.56f, 0.14f), Box(x, y, -0.22f, 0.5f, 0.3f, 0.16f, 0.06f));
                     return Min(Max(body, -Circle(x, y, 0f, -0.1f, 0.36f)), Circle(x, y, 0f, -0.1f, 0.2f));
                 }
-                case UiIcon.Menu:   // 3 gạch ngang
-                    return Min(Min(Seg(x, y, -0.6f, 0.46f, 0.6f, 0.46f, 0.12f), Seg(x, y, -0.6f, 0f, 0.6f, 0f, 0.12f)),
-                               Seg(x, y, -0.6f, -0.46f, 0.6f, -0.46f, 0.12f));
                 default: return Circle(x, y, 0f, 0f, 0.8f);
             }
         }

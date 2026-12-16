@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using PawAI.Battle;
+using PawAI.Core.Unity;
 using PawAI.Economy;
 using PawAI.Garden;
 using PawAI.Garden.View;
@@ -27,7 +28,7 @@ namespace PawAI.App
             _hud = GardenHud.Create();
             _hud.PetPressed += () => OpenPetBook();
             _hud.CoinsPressed += CoinsPressed;
-            _hud.MailPressed += OpenSettings;
+            _hud.MailPressed += OpenActionMenu;   // nút chân mèo góc dưới phải (hòm thư nằm trong menu)
             _hud.AiPressed += OpenMind;
             _hudT = 0f;
         }
@@ -54,24 +55,29 @@ namespace PawAI.App
         }
 
         /// <summary>
-        /// HUD kiểu B (Dat 16/12): chạm bé = vòng nút tròn trên đầu bé. Đói thì nút Cho ăn sáng màu nhấn.
-        /// Mỗi nút gọi đúng lối vào cũ (khay đồ ăn, biển Ra ngoài, cổng sân sau, sổ tay), không thêm luật mới.
+        /// HUD kiểu B (Dat 16/12): nút chân mèo góc dưới phải bung cột việc với bé (chạm bé vẫn là vuốt ve / chọc bé).
+        /// Đói thì Cho ăn sáng màu nhấn; Hòm thư (quà, nhiệm vụ, cài đặt) ở trên cùng, có chấm đỏ khi có quà.
+        /// Mỗi nút gọi đúng lối vào cũ (khay đồ ăn, biển Ra ngoài, cổng sân sau, sổ tay, hòm thư), không thêm luật mới.
         /// </summary>
-        private static void OpenPetRing()
+        private static void OpenActionMenu()
         {
-            if (Garden == null || InFight || _services == null || GardenUi.CapturesInput) return;
+            if (Garden == null || InFight || _services == null || GardenUi.CapturesInput || _hud == null) return;
+            _hud.MenuUsed();
             var pets = _services.Get<PetService>();
-            if (!pets.HasPet || Garden.Pet == null) return;
-            _hud?.RingUsed();
-            bool hungry = pets.Current.Needs != null && pets.Current.Needs.Satiety < 35f;
-            var items = new List<PetRing.Item>();
-            if (_services.TryGet(out BrainService _)) items.Add(new PetRing.Item("Trò chuyện", PawAI.Core.Unity.UiIcon.Chat, OpenChat));
-            items.Add(new PetRing.Item("Cho ăn", PawAI.Core.Unity.UiIcon.Apple, () => Garden?.OpenFoodMenu(), hungry));
-            if (Garden.HasBall) items.Add(new PetRing.Item("Chơi bóng", PawAI.Core.Unity.UiIcon.Ball, () => Garden?.PlayBall()));
-            items.Add(new PetRing.Item("Ra ngoài", PawAI.Core.Unity.UiIcon.Compass, OpenAdventure));
-            if (Garden.ArenaTapped != null) items.Add(new PetRing.Item("Tập & đấu", PawAI.Core.Unity.UiIcon.Sword, () => Garden?.ArenaTapped?.Invoke()));
-            items.Add(new PetRing.Item(PawAI.Core.Features.Book ? "Sổ tay" : "Nhật ký", PawAI.Core.Unity.UiIcon.Book, () => OpenPetBook()));
-            PetRing.Toggle(() => Garden?.Pet != null ? Garden.Pet.transform : null, items);
+            var items = new List<ActionMenu.Item>();
+            if (pets.HasPet && Garden.Pet != null)
+            {
+                bool hungry = pets.Current.Needs != null && pets.Current.Needs.Satiety < 35f;
+                items.Add(new ActionMenu.Item("Cho ăn", UiIcon.Apple, () => Garden?.OpenFoodMenu(), hungry));
+                if (Garden.HasBall) items.Add(new ActionMenu.Item("Chơi bóng", UiIcon.Ball, () => Garden?.PlayBall()));
+                if (_services.TryGet(out BrainService _)) items.Add(new ActionMenu.Item("Trò chuyện", UiIcon.Chat, OpenChat));
+                items.Add(new ActionMenu.Item("Ra ngoài", UiIcon.Compass, OpenAdventure));
+                if (Garden.ArenaTapped != null) items.Add(new ActionMenu.Item("Tập & đấu", UiIcon.Sword, () => Garden?.ArenaTapped?.Invoke()));
+                items.Add(new ActionMenu.Item(PawAI.Core.Features.Book ? "Sổ tay" : "Nhật ký", UiIcon.Book, () => OpenPetBook()));
+            }
+            bool gift = _services.TryGet(out DailyService daily) && (daily.HasSomethingToClaim || daily.GiftReady);
+            items.Add(new ActionMenu.Item("Hòm thư", UiIcon.Mail, OpenSettings, false, gift));
+            ActionMenu.Toggle(_hud.MailButton, items);
         }
 
         /// <summary>
@@ -91,7 +97,7 @@ namespace PawAI.App
             if (_hud == null || _services == null) return;
             bool show = Garden != null && !InFight;
             _hud.SetVisible(show);
-            if (!show) PetRing.Close();
+            if (!show) ActionMenu.Close();
             if (!show || (_hudT -= dt) > 0f) return;
             _hudT = 0.25f;
             var pets = _services.Get<PetService>();

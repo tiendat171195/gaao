@@ -107,9 +107,6 @@ namespace PawAI.Garden.View
         /// <summary>Vườn rau cần mở quầy hạt giống (hết hạt / "Mua thêm hạt", Phase 10.2).</summary>
         public Action SeedShopTapped { get; set; }
 
-        /// <summary>Chạm bé (App mở vòng chọn việc, HUD kiểu B).</summary>
-        public Action PetTapped { get; set; }
-
         /// <summary>Bong bóng chọn món ở khay chòi ăn (như chạm khay). Trứng / không có bé thì thôi.</summary>
         public void OpenFoodMenu()
         {
@@ -253,7 +250,6 @@ namespace PawAI.Garden.View
             _router.MailboxTapped = () => MailboxTapped?.Invoke();
             _router.ArenaTapped = () => ArenaTapped?.Invoke();
             _router.AdventureTapped = () => AdventureTapped?.Invoke();
-            _router.PetTapped = () => PetTapped?.Invoke();
             GardenZone hutZone = _layout.Get(ZoneType.FoodHut);   // Dat 16/12: chọn món ở khay thì tô đặt dưới đất trước khay
             if (hutZone != null)
             {

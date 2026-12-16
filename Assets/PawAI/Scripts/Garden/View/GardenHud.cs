@@ -7,14 +7,14 @@ namespace PawAI.Garden.View
 {
     /// <summary>
     /// HUD vườn kiểu B (Dat 16/12, thay Phase 18): màn gần như trống, kính tối chữ trắng, chỉ 1 màu nhấn vàng.
-    /// Góc trên trái: chip tên bé + vòng lớn (chạm = sổ tay). Góc trên phải: chip Coin (chạm = quầy / hạt giống).
-    /// Góc dưới phải: nút ≡ (hòm thư: quà, nhiệm vụ, cài đặt) có chấm đỏ khi có quà. Việc với bé nằm ở vòng chọn khi chạm bé
-    /// (<see cref="PetRing"/>); mấy lần đầu có dòng gợi ý "Chạm bé để chọn việc". Chip "Bộ não AI" khi đang tự tải model.
+    /// Góc trên trái: chip tên bé + thanh lớn (chạm = sổ tay). Góc trên phải: chip Coin (chạm = quầy / hạt giống).
+    /// Góc dưới phải: nút chân mèo bung menu việc với bé + hòm thư (<see cref="ActionMenu"/>), chấm đỏ khi hòm thư có quà;
+    /// 3 lần đầu có gợi ý "Chạm để chọn việc" cạnh nút. Chạm bé vẫn là vuốt ve / chọc bé. Chip "Bộ não AI" khi đang tự tải model.
     /// Nằm dưới mọi thẻ (canvas thứ tự 45). Ẩn khi đang ở màn khác (đấu, săn quái, đi dạo).
     /// </summary>
     public sealed class GardenHud : MonoBehaviour
     {
-        private const string HintKey = "PawAI.RingHintLeft";
+        private const string HintKey = "PawAI.MenuHintLeft";
         private const int HintTimes = 3;
 
         private CanvasGroup _group;
@@ -29,7 +29,7 @@ namespace PawAI.Garden.View
         /// <summary>Gốc vùng an toàn của HUD (lớp hướng dẫn tìm vị trí nút ở đây).</summary>
         public RectTransform PetChip { get; private set; }
         public RectTransform CoinChip { get; private set; }
-        /// <summary>Nút ≡ góc dưới phải (mở hòm thư). Tên cũ giữ cho lớp hướng dẫn.</summary>
+        /// <summary>Nút chân mèo góc dưới phải (menu việc + hòm thư). Tên cũ giữ cho lớp hướng dẫn.</summary>
         public RectTransform MailButton { get; private set; }
 
         public static GardenHud Create()
@@ -70,24 +70,25 @@ namespace PawAI.Garden.View
             _count.Label = _coins;
             Press(CoinChip, () => CoinsPressed?.Invoke());
 
-            // nút ≡ (dưới phải): hòm thư = quà mỗi ngày, nhiệm vụ, cài đặt
-            Button menu = Ui.IconButton(safe, UiIcon.Menu, UiStyle.Sky, 124f, "Menu");
-            MailButton = (RectTransform)menu.transform;
-            Ui.Place(MailButton, new Vector2(1f, 0f), new Vector2(-100f, 120f), new Vector2(124f, 130f));
-            menu.onClick.AddListener(() => MailPressed?.Invoke());
+            // nút chân mèo (dưới phải, màu nhấn): bung menu việc với bé + hòm thư; chấm đỏ khi hòm thư có quà
+            Button paw = Ui.IconButton(safe, UiIcon.Paw, UiStyle.Sun, 132f, "PawMenu");
+            MailButton = (RectTransform)paw.transform;
+            Ui.Place(MailButton, new Vector2(1f, 0f), new Vector2(-104f, 124f), new Vector2(132f, 138f));
+            paw.onClick.AddListener(() => MailPressed?.Invoke());
             _badge = Ui.Badge(MailButton, "!", new Vector2(1f, 1f), new Vector2(-12f, -10f), 40f);
             _badge.gameObject.SetActive(false);
 
-            // gợi ý mấy lần đầu: chạm bé để mở vòng chọn việc
-            Image pill = Ui.Pill(safe, new Vector2(470f, 72f), UiTheme.GlassBack, "RingHint");
+            // gợi ý mấy lần đầu, cạnh nút chân mèo
+            Image pill = Ui.Pill(safe, new Vector2(400f, 68f), UiTheme.GlassBack, "MenuHint");
             _hint = pill.rectTransform;
-            Ui.Place(_hint, new Vector2(0.5f, 0f), new Vector2(0f, 120f), new Vector2(470f, 72f));
-            Image hi = Ui.Icon(_hint, UiIcon.Paw, UiTheme.Accent, 38f);
-            Ui.Place(hi.rectTransform, new Vector2(0f, 0.5f), new Vector2(48f, 0f), new Vector2(38f, 38f));
-            Text ht = Ui.Label(_hint, "Chạm bé để chọn việc", 30, Color.white, TextAnchor.MiddleLeft, true);
-            Ui.Stretch(ht.rectTransform, 84f, 0f, 20f, 0f);
+            Ui.Place(_hint, new Vector2(1f, 0f), new Vector2(-386f, 124f), new Vector2(400f, 68f));
+            Text ht = Ui.Label(_hint, "Chạm để chọn việc ›", 30, Color.white, TextAnchor.MiddleCenter, true);
+            Ui.Stretch(ht.rectTransform, 18f, 0f, 18f, 0f);
             pill.raycastTarget = false;
             ht.raycastTarget = false;
+            var bob = _hint.gameObject.AddComponent<UiBob>();
+            bob.Move = new Vector2(8f, 0f);
+            bob.Speed = 3f;
             _hint.gameObject.SetActive(false);
 
             // chip tải bộ não AI (dưới chip tên, chỉ hiện khi đang tải)
@@ -111,8 +112,8 @@ namespace PawAI.Garden.View
             if (disc != null) disc.color = UiTheme.Accent;
         }
 
-        /// <summary>Đã mở vòng chọn quanh bé: bớt 1 lần hiện gợi ý.</summary>
-        public void RingUsed()
+        /// <summary>Đã mở menu chân mèo: bớt 1 lần hiện gợi ý.</summary>
+        public void MenuUsed()
         {
             int left = PlayerPrefs.GetInt(HintKey, HintTimes);
             if (left > 0) PlayerPrefs.SetInt(HintKey, left - 1);
@@ -155,7 +156,7 @@ namespace PawAI.Garden.View
 
         public void SetCoins(int coins) => _count.Set(coins);
 
-        /// <summary>Có bé (trứng thì không): gợi ý "Chạm bé để chọn việc" mấy lần đầu chỉ hiện khi có bé.</summary>
+        /// <summary>Có bé (trứng thì không): gợi ý cạnh nút chân mèo mấy lần đầu chỉ hiện khi có bé.</summary>
         public void SetChat(bool on)
         {
             _hasPet = on;
