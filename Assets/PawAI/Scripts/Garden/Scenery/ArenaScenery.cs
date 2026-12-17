@@ -27,6 +27,11 @@ namespace PawAI.Garden.Scenery
         public Vector4 FogTint;
         /// <summary>Tô model ngoài của 1 ô theo vùng (rừng nấm tối hơn): ô → (màu, W = mức tô cả model). Ô không có thì giữ màu file.</summary>
         public readonly Dictionary<string, Vector4> ModelTint = new Dictionary<string, Vector4>();
+        /// <summary>
+        /// Dùng file model khác cho 1 ô theo vùng: ô → tên file trong Resources/Garden/Models (cùng cỡ chuẩn với ô). Có file thì dùng
+        /// file đó (tô theo <see cref="ModelTint"/> của tên file, không theo ô); thiếu file thì dùng model của ô như cũ.
+        /// </summary>
+        public readonly Dictionary<string, string> ModelSwap = new Dictionary<string, string>();
 
         public float HeightAt(float x, float z) => ArenaScenery.Height(Region, Radius, x, z);
     }
@@ -47,6 +52,9 @@ namespace PawAI.Garden.Scenery
     public static class ArenaScenery
     {
         public const string DarkTree = "Arena_DarkTree";
+
+        /// <summary>Đá xám (Hunyuan, 1 file gốc khớp 2 cỡ ô Rock_Large / Rock_Medium) cho Đồi Cỏ Gió + Hồ Sương thay đá rêu vàng của vườn.</summary>
+        public const string GreyRockLarge = "Rock_Grey_Large", GreyRockMedium = "Rock_Grey_Medium";
         public const float Extent = 72f;
         /// <summary>Hồ Sương: mặt nước, đáy bãi cát (bé / quái đứng ở y = 0 → nước ngập chân), đáy hồ sâu.</summary>
         public const float LakeWater = 0.07f, LakeFloor = -0.12f, LakeDeep = -0.9f;
@@ -827,6 +835,8 @@ namespace PawAI.Garden.Scenery
                 FarTrees(150, 0.4f);
                 _s.ModelTint["Rock_Large"] = Pal.Hex("#9C988C", 0.6f);   // đá phế tích xám (model gốc rêu vàng chói, lẫn vào cỏ)
                 _s.ModelTint["Rock_Medium"] = Pal.Hex("#9C988C", 0.6f);
+                _s.ModelSwap["Rock_Large"] = GreyRockLarge;   // đá xám riêng (Hunyuan 17/12): không cần tô
+                _s.ModelSwap["Rock_Medium"] = GreyRockMedium;
             }
 
             // ------------------------------------------------------------------ chương 2: dưới tán nấm
@@ -982,6 +992,10 @@ namespace PawAI.Garden.Scenery
                 FarTrees(120, 0.5f);
                 _s.ModelTint["Rock_Large"] = Pal.Hex("#7E8C90", 0.6f);   // đá ướt xám xanh
                 _s.ModelTint["Rock_Medium"] = Pal.Hex("#7E8C90", 0.6f);
+                _s.ModelSwap["Rock_Large"] = GreyRockLarge;   // đá xám riêng, tô nhẹ cho ướt xanh
+                _s.ModelSwap["Rock_Medium"] = GreyRockMedium;
+                _s.ModelTint[GreyRockLarge] = Pal.Hex("#7E8C90", 0.25f);
+                _s.ModelTint[GreyRockMedium] = Pal.Hex("#7E8C90", 0.25f);
             }
         }
     }

@@ -1093,3 +1093,11 @@
   - `HuntScene` (ải săn quái): tên ải 1,6 giây rồi đếm; Mẹo lần đầu, nhắc nút, nút chiêu / Tự đánh chờ tới "ĐÁNH!".
   - `DuelHud.Count` / `HuntHud.Count`: số lớn giữa màn nảy to rồi co, tiếng chuông (số 1 cao hơn), "ĐÁNH!" kèm tiếng vào trận.
   - Test: `FightCountdownTests`. 1221 logic + 10 máy chủ qua, compile check qua. Chưa thử trong Unity.
+
+- **17/12/2026 — Gắn 18 model Hunyuan mới** (Dat: "tôi đã push lên rồi, bạn kiểm tra và đặt tên lại, sau đó gắn vào repo và game cho tôi nhé"):
+  - Raw GLB: nhánh `raw-glb`, `Art/RawGlb/` đổi tên theo nội dung (kiểm từng file bằng ảnh render).
+  - Đi dạo: 8 đồ `Walk_*` → `Resources/Garden/Props/`, 7 bạn thú `Critter_*` → `Resources/Garden/Models/` (cá xoay 90° cho đầu ra +Z). Slot đã nối sẵn từ trước nên không đổi code.
+  - Vườn: `Tree_Birch` (thay cây bạch dương code), `AdventureSign` (biển Thám hiểm, `GardenBuilder` tự dùng model).
+  - Bãi săn: `Rock_Grey_Large` / `Rock_Grey_Medium` (fit sẵn cỡ đá Rock_Large / Rock_Medium). `ArenaScene.ModelSwap` thay đá ở chương 1 và 3 (chương 3 tô xám xanh `#7E8C90`); vườn và đường dạo giữ đá cũ.
+  - Catalog fit: `Tools/Blender/garden_templates/walk_slots.json`.
+  - Test: 1221 logic qua, compile check qua (cả RELEASE_CHECK). Chưa thử trong Unity: cỡ bạn thú, hướng mặt ghế / biển / đèn, màu đá xám dưới tô chương.

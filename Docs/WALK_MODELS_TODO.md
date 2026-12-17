@@ -1,5 +1,7 @@
 # PawAI — Model cho "Dạo cùng bé" (15/12/2026)
 
+> **17/12/2026: đã đủ 15 model.** Raw GLB trên nhánh `raw-glb` (`Art/RawGlb/`), FBX đã fit trong `Resources/Garden/Props` (Walk_*) và `Resources/Garden/Models` (Critter_*). Fit lại: `blender -b -P Tools/Blender/garden_slots.py -- fit <glb> <Tên> <out.fbx> Tools/Blender/garden_templates/walk_slots.json --bake` (cá thêm `--turn 90`).
+
 Tuyến đầu "Đồi Cỏ và Suối" (GDD G51). Cây, bụi, đá, nấm, lau sậy dùng lại model vườn (`Tree_*`, `Bush_*`, `Rock_*`,
 `Plant_Mushroom`, `Plant_Reeds`). Chưa có model nào dưới đây thì game dùng khối tạm dễ thương, nên gen song song lúc code được.
 

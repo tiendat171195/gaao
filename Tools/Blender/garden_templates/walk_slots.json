@@ -1,0 +1,685 @@
+{
+ "slots": [
+  {
+   "name": "Walk_Bench",
+   "title": "Walk_Bench",
+   "kind": "Prop",
+   "size": [
+    1.6,
+    1,
+    0.55
+   ],
+   "min": [
+    -0.8,
+    0,
+    -0.275
+   ],
+   "max": [
+    0.8,
+    1,
+    0.275
+   ],
+   "catalog": [
+    1.6,
+    1,
+    0.55
+   ],
+   "tris": 0,
+   "budget": 6000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Walk_Lantern",
+   "title": "Walk_Lantern",
+   "kind": "Prop",
+   "size": [
+    0.4,
+    1.85,
+    0.4
+   ],
+   "min": [
+    -0.2,
+    0,
+    -0.2
+   ],
+   "max": [
+    0.2,
+    1.85,
+    0.2
+   ],
+   "catalog": [
+    0.4,
+    1.85,
+    0.4
+   ],
+   "tris": 0,
+   "budget": 4000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Walk_Signpost",
+   "title": "Walk_Signpost",
+   "kind": "Prop",
+   "size": [
+    1.1,
+    1.65,
+    0.3
+   ],
+   "min": [
+    -0.55,
+    0,
+    -0.15
+   ],
+   "max": [
+    0.55,
+    1.65,
+    0.15
+   ],
+   "catalog": [
+    1.1,
+    1.65,
+    0.3
+   ],
+   "tris": 0,
+   "budget": 4000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Walk_Fence",
+   "title": "Walk_Fence",
+   "kind": "Prop",
+   "size": [
+    2,
+    0.85,
+    0.16
+   ],
+   "min": [
+    -1.0,
+    0,
+    -0.08
+   ],
+   "max": [
+    1.0,
+    0.85,
+    0.08
+   ],
+   "catalog": [
+    2,
+    0.85,
+    0.16
+   ],
+   "tris": 0,
+   "budget": 2000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Walk_Lotus",
+   "title": "Walk_Lotus",
+   "kind": "Prop",
+   "size": [
+    1.2,
+    0.3,
+    1.2
+   ],
+   "min": [
+    -0.6,
+    0,
+    -0.6
+   ],
+   "max": [
+    0.6,
+    0.3,
+    0.6
+   ],
+   "catalog": [
+    1.2,
+    0.3,
+    1.2
+   ],
+   "tris": 0,
+   "budget": 4000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Walk_MossStump",
+   "title": "Walk_MossStump",
+   "kind": "Prop",
+   "size": [
+    0.75,
+    0.5,
+    0.75
+   ],
+   "min": [
+    -0.375,
+    0,
+    -0.375
+   ],
+   "max": [
+    0.375,
+    0.5,
+    0.375
+   ],
+   "catalog": [
+    0.75,
+    0.5,
+    0.75
+   ],
+   "tris": 0,
+   "budget": 4000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Walk_Wildflowers",
+   "title": "Walk_Wildflowers",
+   "kind": "Prop",
+   "size": [
+    0.65,
+    0.45,
+    0.65
+   ],
+   "min": [
+    -0.325,
+    0,
+    -0.325
+   ],
+   "max": [
+    0.325,
+    0.45,
+    0.325
+   ],
+   "catalog": [
+    0.65,
+    0.45,
+    0.65
+   ],
+   "tris": 0,
+   "budget": 4000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Walk_Dandelion",
+   "title": "Walk_Dandelion",
+   "kind": "Prop",
+   "size": [
+    0.4,
+    0.38,
+    0.4
+   ],
+   "min": [
+    -0.2,
+    0,
+    -0.2
+   ],
+   "max": [
+    0.2,
+    0.38,
+    0.2
+   ],
+   "catalog": [
+    0.4,
+    0.38,
+    0.4
+   ],
+   "tris": 0,
+   "budget": 3000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "AdventureSign",
+   "title": "AdventureSign",
+   "kind": "Prop",
+   "size": [
+    1.6,
+    1.9,
+    0.5
+   ],
+   "min": [
+    -0.8,
+    0,
+    -0.25
+   ],
+   "max": [
+    0.8,
+    1.9,
+    0.25
+   ],
+   "catalog": [
+    1.6,
+    1.9,
+    0.5
+   ],
+   "tris": 0,
+   "budget": 2000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Critter_Rabbit",
+   "title": "Critter_Rabbit",
+   "kind": "Critter",
+   "size": [
+    0.2,
+    0.32,
+    0.25
+   ],
+   "min": [
+    -0.1,
+    0,
+    -0.125
+   ],
+   "max": [
+    0.1,
+    0.32,
+    0.125
+   ],
+   "catalog": [
+    0.2,
+    0.32,
+    0.25
+   ],
+   "tris": 0,
+   "budget": 6000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Critter_Duck",
+   "title": "Critter_Duck",
+   "kind": "Critter",
+   "size": [
+    0.18,
+    0.34,
+    0.36
+   ],
+   "min": [
+    -0.09,
+    0,
+    -0.18
+   ],
+   "max": [
+    0.09,
+    0.34,
+    0.18
+   ],
+   "catalog": [
+    0.18,
+    0.34,
+    0.36
+   ],
+   "tris": 0,
+   "budget": 6000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Critter_Duckling",
+   "title": "Critter_Duckling",
+   "kind": "Critter",
+   "size": [
+    0.12,
+    0.15,
+    0.13
+   ],
+   "min": [
+    -0.06,
+    0,
+    -0.065
+   ],
+   "max": [
+    0.06,
+    0.15,
+    0.065
+   ],
+   "catalog": [
+    0.12,
+    0.15,
+    0.13
+   ],
+   "tris": 0,
+   "budget": 4000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Critter_Squirrel",
+   "title": "Critter_Squirrel",
+   "kind": "Critter",
+   "size": [
+    0.2,
+    0.3,
+    0.2
+   ],
+   "min": [
+    -0.1,
+    0,
+    -0.1
+   ],
+   "max": [
+    0.1,
+    0.3,
+    0.1
+   ],
+   "catalog": [
+    0.2,
+    0.3,
+    0.2
+   ],
+   "tris": 0,
+   "budget": 6000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Critter_Frog",
+   "title": "Critter_Frog",
+   "kind": "Critter",
+   "size": [
+    0.14,
+    0.1,
+    0.14
+   ],
+   "min": [
+    -0.07,
+    0,
+    -0.07
+   ],
+   "max": [
+    0.07,
+    0.1,
+    0.07
+   ],
+   "catalog": [
+    0.14,
+    0.1,
+    0.14
+   ],
+   "tris": 0,
+   "budget": 4000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Critter_Fish",
+   "title": "Critter_Fish",
+   "kind": "Critter",
+   "size": [
+    0.06,
+    0.1,
+    0.2
+   ],
+   "min": [
+    -0.03,
+    0,
+    -0.1
+   ],
+   "max": [
+    0.03,
+    0.1,
+    0.1
+   ],
+   "catalog": [
+    0.06,
+    0.1,
+    0.2
+   ],
+   "tris": 0,
+   "budget": 4000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Critter_Deer",
+   "title": "Critter_Deer",
+   "kind": "Critter",
+   "size": [
+    0.4,
+    1.25,
+    1.0
+   ],
+   "min": [
+    -0.2,
+    0,
+    -0.5
+   ],
+   "max": [
+    0.2,
+    1.25,
+    0.5
+   ],
+   "catalog": [
+    0.4,
+    1.25,
+    1.0
+   ],
+   "tris": 0,
+   "budget": 8000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Rock_Grey_Large",
+   "title": "Rock_Grey_Large",
+   "kind": "Rock",
+   "size": [
+    0.82800794,
+    0.4869045977272727,
+    0.8077177
+   ],
+   "min": [
+    -0.4137519,
+    -0.20980626818181816,
+    -0.3900704
+   ],
+   "max": [
+    0.41425604,
+    0.27709832954545455,
+    0.41764724
+   ],
+   "catalog": [
+    0.828,
+    0.775,
+    0.80799997
+   ],
+   "tris": 320,
+   "budget": 600,
+   "count": 35,
+   "inside": 3,
+   "scaleMin": 0.75,
+   "scaleMax": 1.5915968,
+   "rule": "c\u1ee1 h\u00f2n \u0111\u00e1 theo ch\u1ed7 \u0111\u1eb7t",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Rock_Grey_Medium",
+   "title": "Rock_Grey_Medium",
+   "kind": "Rock",
+   "size": [
+    0.5310537,
+    0.3121167938888889,
+    0.39838538
+   ],
+   "min": [
+    -0.28357378,
+    -0.1333593213888889,
+    -0.19940992
+   ],
+   "max": [
+    0.24747996,
+    0.17875747250000001,
+    0.19897546
+   ],
+   "catalog": [
+    0.531,
+    0.212,
+    0.398
+   ],
+   "tris": 320,
+   "budget": 400,
+   "count": 35,
+   "inside": 27,
+   "scaleMin": 0.59398335,
+   "scaleMax": 1.2364817,
+   "rule": "c\u1ee1 h\u00f2n \u0111\u00e1 theo ch\u1ed7 \u0111\u1eb7t",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Tree_Birch",
+   "title": "C\u00e2y b\u1ea1ch d\u01b0\u01a1ng",
+   "kind": "Tree",
+   "size": [
+    2.247087,
+    4.4533286,
+    1.9114373
+   ],
+   "min": [
+    -1.0237833,
+    -0.0051930244,
+    -1.0427735
+   ],
+   "max": [
+    1.2233036,
+    4.4481354,
+    0.8686638
+   ],
+   "catalog": [
+    2.2470002,
+    4.453,
+    1.912
+   ],
+   "tris": 2139,
+   "budget": 4000,
+   "count": 4,
+   "inside": 3,
+   "scaleMin": 0.85,
+   "scaleMax": 1.0,
+   "rule": "h\u1ec7 s\u1ed1 c\u1ee1 c\u00e2y theo ch\u1ed7 \u0111\u1eb7t",
+   "anchors": {},
+   "perches": [
+    [
+     0.43539262,
+     2.8841798,
+     -0.16183789
+    ],
+    [
+     0.3651197,
+     2.345949,
+     0.22455058
+    ],
+    [
+     -0.3020322,
+     2.3982773,
+     -0.024526669
+    ]
+   ],
+   "block": null
+  }
+ ]
+}

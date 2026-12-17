@@ -30,7 +30,7 @@ namespace PawAI.Battle.View
                 foreach (SceneryItem it in scene.Items)
                 {
                     if (available.Contains(it.Slot)) continue;
-                    bool has = it.Slot == ArenaScenery.DarkTree ? ModelMount.Has(ArenaBuilder.DarkTree) : SceneryModels.Prefab(it.Slot) != null;
+                    bool has = it.Slot == ArenaScenery.DarkTree ? ModelMount.Has(ArenaBuilder.DarkTree) : Model(scene, it, out _) != null;
                     if (has) available.Add(it.Slot);
                 }
                 bool Generated(SceneryItem it) => !available.Contains(it.Slot);
@@ -74,6 +74,7 @@ namespace PawAI.Battle.View
                 if (!available.Contains(it.Slot)) continue;
                 var local = new Vector3(it.Pos.X, it.Pos.Y, it.Pos.Z);
                 GameObject tintTarget;
+                string tintKey = it.Slot;
                 if (it.Slot == ArenaScenery.DarkTree)
                 {
                     Transform tree = ModelMount.Place(ArenaBuilder.DarkTree, mRoot, local, 3.7f * it.Scale, it.Yaw, Quaternion.identity, out Vector3 _);
@@ -81,15 +82,27 @@ namespace PawAI.Battle.View
                 }
                 else
                 {
-                    Transform holder = SceneryModels.Place(it, SceneryModels.Pick(it), mRoot);   // Place đặt toạ độ thế giới → đổi về toạ độ trong bãi
+                    Transform holder = SceneryModels.Place(it, Model(scene, it, out tintKey), mRoot);   // Place đặt toạ độ thế giới → đổi về toạ độ trong bãi
                     holder.localPosition = local;
                     tintTarget = holder.gameObject;
                 }
-                if (tintTarget != null && scene.ModelTint.TryGetValue(it.Slot, out System.Numerics.Vector4 t))
+                if (tintTarget != null && scene.ModelTint.TryGetValue(tintKey, out System.Numerics.Vector4 t))
                     PropModels.Tint(tintTarget, new Color(t.X, t.Y, t.Z), 1f, t.W);
             }
             SceneryModels.Batch(mRoot);
             return scene;
+        }
+
+        /// <summary>Model cho 1 món: file đổi theo vùng (<see cref="ArenaScene.ModelSwap"/>) nếu có, không thì model của ô. `key` = tên dùng để tô.</summary>
+        private static GameObject Model(ArenaScene scene, SceneryItem it, out string key)
+        {
+            key = it.Slot;
+            if (scene.ModelSwap.TryGetValue(it.Slot, out string file) && SceneryModels.Prefab(file) is GameObject swap)
+            {
+                key = file;
+                return swap;
+            }
+            return SceneryModels.Pick(it);
         }
     }
 
