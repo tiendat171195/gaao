@@ -547,8 +547,9 @@ namespace PawAI.App
             Section("Hồ tắm");
             PondBathView bath = pc.Bath;
             var species = (Species)pets.Current.Dna.Species;
-            GUILayout.Label($"Kiểu tắm: {BathName(BathRules.StyleOf(species))} · lông ướt {bath.Wet * 100f:0}% (tới {bath.WetLine:0.00} m)" +
+            GUILayout.Label($"Kiểu quen: {BathName(BathRules.StyleOf(species))} · lông ướt {bath.Wet * 100f:0}% (tới {bath.WetLine:0.00} m)" +
                             (bath.Controls ? " · đang ở dưới hồ" : ""), _small);
+            GUILayout.Label($"Lần tắm gần nhất (bộ não chọn): {bath.ChoiceText}" + (bath.WaitingForTowel ? " · đang chờ bạn lau khăn" : ""), _small);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Ra hồ tắm", _button) && !pc.GoToZone(ZoneType.Pond)) GardenUi.Toast("Bé đang ngủ · gọi bé dậy trước");
             if (GUILayout.Button("Ướt sũng", _button)) bath.WetForDebug(0.45f);
@@ -837,6 +838,7 @@ namespace PawAI.App
                 case BathStyle.Splash: return "đứng chỗ nông xòe cánh té nước";
                 case BathStyle.Swim: return "bơi 1 vòng chỗ sâu, ló đầu";
                 case BathStyle.Soak: return "ngâm mình sâu, phun nước lên trời";
+                case BathStyle.SwimFar: return "bơi ra xa giữa hồ, ngụp cả người";
                 default: return "lội ngập bụng, nhảy té nước";
             }
         }

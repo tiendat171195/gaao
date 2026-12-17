@@ -459,6 +459,11 @@ namespace PawAI.Garden
                 case CareKind.Wipe:
                     OnStroke(r, now);
                     break;
+                case CareKind.Towel:   // tắm xong được bạn lau khô (17/12): ấm áp, thương bạn thêm, lần sau dạn nước hơn chút
+                    OnStroke(r, now);
+                    RecallRules.Learn(r, "spot:" + (int)PetSpot.Pond, 0.12f, Today);
+                    Jot("Tắm xong bạn lấy khăn lau khô cho mình, ấm ơi là ấm");
+                    break;
                 case CareKind.Sleep:
                     Feel(Stimulus.Napped, 0.2f, null);
                     if (r.LastMealUtc != default && (now - r.LastMealUtc).TotalMinutes < 30)
@@ -790,6 +795,40 @@ namespace PawAI.Garden
                 return RainPlayChoice(petPos);
             if (!raining) return SunReflex(r, p, petPos, now);
             return null;
+        }
+
+        // ------------------------------------------------------------------ tắm (17/12)
+
+        /// <summary>
+        /// Bộ não lúc sắp tắm (cho <see cref="BathMood"/> chọn kiểu tắm / cảm giác / cách làm khô): nét riêng, tính nết, tâm trạng, cảm giác với
+        /// cái hồ, sức, độ sạch, trời lạnh (mưa, đêm, sáng sớm) / nắng gắt. `commanded` = bạn bảo bé đi tắm. Bụi cây + lần tắm trước do bên gọi điền.
+        /// </summary>
+        public BathMind BathMindNow(bool commanded)
+        {
+            PetData p = _pets.Current;
+            RecallData r = Recall;
+            if (p == null) return default;
+            Quirks q = r?.Quirks ?? new Quirks();
+            DateTime now = _time.UtcNow;
+            DateTime local = LocalNow;
+            float hour = local.Hour + local.Minute / 60f;
+            bool raining = Raining?.Invoke() ?? false;
+            float chill = hour < 5.5f || hour >= 20f ? 0.6f : hour < 8f ? 0.35f : hour >= 18f ? 0.2f : 0f;   // đêm / sáng sớm nước lạnh
+            if (raining) chill += 0.5f * (RainAmount?.Invoke() ?? 1f);
+            return new BathMind
+            {
+                Species = (Species)p.Dna.Species,
+                Mindset = r != null && r.Mindset != null && now < r.Mindset.UntilUtc ? r.Mindset.Kind : MindsetKind.Cozy,
+                WaterLove = q.WaterLove, Groomer = q.Groomer, Social = q.Social,
+                Brave = Trait(TraitKind.Brave), Playful = Trait(TraitKind.Playful), Curious = Trait(TraitKind.Curious),
+                Lazy = Trait(TraitKind.Lazy), Clingy = Trait(TraitKind.Clingy),
+                PondFeeling = r != null ? RecallRules.Affinity(r, "spot:" + (int)PetSpot.Pond) : 0f,
+                Energy = p.Needs.Energy, Hygiene = p.Needs.Hygiene,
+                Chill = Math.Min(1f, chill),
+                SunHeat = raining ? 0f : SunHeat?.Invoke() ?? 0f,
+                Raining = raining,
+                Commanded = commanded,
+            };
         }
 
         // ------------------------------------------------------------------ mưa / nắng

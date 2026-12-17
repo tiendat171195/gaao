@@ -54,7 +54,8 @@ namespace PawAI.Garden.View
 
         private bool _controls, _handling, _tried, _exiting, _inWater, _spoken;
         private float _t, _exitT, _exitDur, _beat, _wakeT, _stepT, _dripT, _spoutT = -1f, _ripple, _speed, _yFix;
-        private int _beats, _shakeBursts;
+        private int _beats, _shakeBursts, _dunkState;
+        private float _shiverT;
         private NVec2 _exitFrom;
         private BathStage _stage;
         private Vector3 _last, _ripplePos;
@@ -99,6 +100,18 @@ namespace PawAI.Garden.View
         /// <summary>Kiểu tắm của lần tắm gần nhất (bảng DEV).</summary>
         public BathStyle Style => _plan != null ? _plan.Style : BathRules.StyleOf(_species);
 
+        /// <summary>Lần tắm gần nhất bộ não chọn (bảng DEV): kiểu tắm / cảm giác / làm khô.</summary>
+        public string ChoiceText => _plan != null ? _plan.Style + " · " + _plan.Feel + " · " + _plan.Dry : "-";
+
+        /// <summary>Bộ não chọn lần tắm này (PetController nối vào PetBrain.Bath). null = kiểu quen của loài.</summary>
+        public Func<BathChoice> Choice { get; set; }
+
+        /// <summary>Lắc mình xong bé ngồi trên bờ chờ bạn lấy khăn lau (PetController hiện khăn gấp cạnh bé + nhắc bạn).</summary>
+        public event Action TowelAsked;
+
+        /// <summary>Bé đang ngồi chờ bạn lau khăn.</summary>
+        public bool WaitingForTowel => _controls && !_exiting && _stage == BathStage.DryWait;
+
         public static PondBathView Attach(GameObject pet, NavMeshAgent agent, float batheSeconds)
         {
             var v = pet.AddComponent<PondBathView>();
@@ -117,6 +130,31 @@ namespace PawAI.Garden.View
 
         /// <summary>Lau khăn (CareKind.Wipe): khô lông ngay.</summary>
         public void TowelDry() => _wet.Clear();
+
+        /// <summary>
+        /// Bạn xoa khăn lên lông ướt (17/12): bớt ướt `amount`, nước vắt ra nhỏ giọt dưới khăn ở `hand`. true = lông vừa khô hẳn dưới khăn.
+        /// </summary>
+        public bool TowelRub(float amount, Vector3 hand)
+        {
+            float before = _wet.Any;
+            if (before <= 0f) return false;
+            _wet.Rub(amount);
+            if (_fx != null)
+                for (int i = 0; i < 2; i++)
+                {
+                    Vector2 r = Random.insideUnitCircle * 0.08f;
+                    _fx.Emit(new Glow
+                    {
+                        Pos = hand + new Vector3(r.x, -0.04f, r.y), Vel = new Vector3(r.x, -0.4f, r.y), Color = Drop, EndColor = Drop,
+                        Size = 0.022f, EndSize = 0.012f, Life = 0.4f, Gravity = 9f, Drag = 0.2f, Opacity = 0.35f,
+                        Shape = GlowShape.Dot, Facing = GlowFacing.Camera,
+                    });
+                }
+            return before >= 0.03f && _wet.Any < 0.03f;
+        }
+
+        /// <summary>Cọ người trong bụi / lăn cỏ cho khô (tập tính sau tắm): bớt ướt `amount`.</summary>
+        public void RubDry(float amount) => _wet.Rub(amount);
 
         /// <summary>Bảng DEV: ướt sũng tới `line` m tính từ chân (xem lông ướt mà không cần tắm).</summary>
         public void WetForDebug(float line) => _wet.Splash(line, 1f);
@@ -176,7 +214,8 @@ namespace PawAI.Garden.View
             if (!(body > 0.1f)) body = 0.6f;   // (cả NaN)
             _species = dna != null ? (Species)dna.Species : Species.Cat;
             _terrain = t;
-            _plan = BathRules.Plan(t, here, _species, body, _seconds, Random.Range(0, 1 << 16));
+            BathChoice choice = Choice != null ? Choice() : BathChoice.Plain(_species);   // bộ não chọn tắm kiểu gì lần này (17/12)
+            _plan = BathRules.Plan(t, here, choice, body, BathMood.Seconds(choice, _seconds), Random.Range(0, 1 << 16));
             _t = 0f;
             _exiting = false;
             _inWater = false;
@@ -188,6 +227,8 @@ namespace PawAI.Garden.View
             _stepT = 0.2f;
             _spoutT = -1f;
             _shakeBursts = 0;
+            _dunkState = 0;
+            _shiverT = 1.2f;
             _speed = 0f;
             _last = transform.position;
             _yFix = transform.position.y - _plan.RootHeight(t, here);   // NavMesh hơi lệch mặt đất: hòa dần, không giật
@@ -204,7 +245,7 @@ namespace PawAI.Garden.View
         private void StartExit()
         {
             BathStage s = _plan.StageAt(_t, out _);
-            if (s == BathStage.Shake || s == BathStage.Done)   // đã lên bờ: trả thân luôn
+            if (s == BathStage.Shake || s == BathStage.DryWait || s == BathStage.Done)   // đã lên bờ: trả thân luôn (bạn tới lau: bé ngồi yên cho lau)
             {
                 _exitFrom = _plan.Entry;
                 _exitDur = 0.01f;
@@ -230,7 +271,9 @@ namespace PawAI.Garden.View
                 _agent.updatePosition = true;
                 _agent.updateRotation = true;
             }
-            if (groom && avatar is SpeciesAvatar sa) sa.PlayIdle(DryAct(_species), 2.6f);   // đứng chải lông / phơi cánh cho khô
+            // đứng chải lông / phơi cánh cho khô; bộ não chọn chui bụi / ra nắng phơi thì đi luôn (tập tính sau tắm)
+            bool goesOff = _plan.Dry == BathDry.Bush || _plan.Dry == BathDry.Sun;
+            if (groom && !goesOff && avatar is SpeciesAvatar sa) sa.PlayIdle(DryAct(_species), _plan.Dry == BathDry.Towel ? 3.4f : 2.6f);
         }
 
         /// <summary>Lên bờ xong làm gì cho khô: mèo / hổ / cáo / thỏ liếm lông, chim rỉa lông, đại bàng / rồng xòe cánh phơi, rắn / rùa sưởi nắng.</summary>
@@ -299,7 +342,8 @@ namespace PawAI.Garden.View
         /// <summary>Đặt thân bé (x, z theo kịch bản, y theo đáy hồ / nổi), quay mặt, báo nước cho hình, ướt lông, gợn sóng.</summary>
         private void Place(NVec2 p, NVec2 face, float dt, IPetAvatar avatar)
         {
-            float root = _plan.RootHeight(_terrain, p);
+            float dunk = _exiting ? 0f : _plan.Dunk(_t) * _plan.BodyHeight * 0.55f;   // bơi xa: ngụp cả người
+            float root = _plan.RootHeight(_terrain, p) - dunk;
             _yFix = Mathf.MoveTowards(_yFix, 0f, dt * 0.25f);
             var pos = new Vector3(p.X, root + _yFix, p.Y);
             transform.position = pos;
@@ -314,7 +358,8 @@ namespace PawAI.Garden.View
             float depth = _terrain.WaterDepth(p);
             bool wasIn = _inWater;
             _inWater = depth > 0.015f;
-            avatar.SetWater(true, _plan.Submerged(_terrain, p), _plan.FloatAmount(depth));
+            float submerged = depth > 0f ? Mathf.Clamp01((_terrain.WaterLevel - root) / Mathf.Max(0.05f, _plan.BodyHeight)) : 0f;
+            avatar.SetWater(true, submerged, _plan.FloatAmount(depth));
             float level = _terrain.WaterLevel;
             if (_inWater) _wet.InWater(dt, level - root);
             else Weathered(dt);
@@ -337,20 +382,31 @@ namespace PawAI.Garden.View
             {
                 _beat = _plan.Style == BathStyle.Dip ? 0.25f : 0.15f;
                 _beats = 0;
-                if (!_spoken && Random.value < 0.75f) Voice?.Invoke(PetLine.Sound(BathRules.Mood(_plan.Style)));
+                if (!_spoken && Random.value < 0.75f) Voice?.Invoke(PetLine.Sound(BathRules.Voice(_plan.Feel)));
                 _spoken = true;
-                switch (_plan.Style)
+                // 17/12: chạm nước thấy sao là do bộ não lần này — không phải lần nào cũng rụt chân kêu lạnh
+                switch (_plan.Feel)
                 {
-                    case BathStyle.Dip:   // chạm nước: rụt rè lắc đầu "lạnh quá"
+                    case BathFeel.Cold:   // rụt rè lắc đầu "lạnh quá"
                         avatar.PlayRefuse();
                         break;
-                    case BathStyle.Soak:   // ngâm mình: thở ra khoan khoái
-                        avatar.PlayYawn();
+                    case BathFeel.Curious:   // cúi nhìn mặt nước, giơ chân khều gợn
+                        avatar.PlayEmote(PetEmote.PawBat, 0.9f);
                         break;
-                    case BathStyle.Wade:
-                        avatar.PlayHop();
+                    case BathFeel.Content:   // thở ra khoan khoái
+                        if (_plan.Style != BathStyle.Dip) avatar.PlayYawn();
+                        break;
+                    default:
+                        if (_plan.Style == BathStyle.Wade || _plan.Style == BathStyle.Dip) avatar.PlayHop();
                         break;
                 }
+            }
+            else if (s == BathStage.DryWait)   // lắc mình xong: ngồi trên bờ nhìn bạn, chờ bạn lấy khăn lau
+            {
+                if (avatar is SpeciesAvatar sa) sa.PlayIdle(IdleAct.Sit, _plan.DrySeconds);
+                Voice?.Invoke(PetLine.Sound(VoiceMood.Ask));
+                _shiverT = 1.6f;
+                TowelAsked?.Invoke();
             }
             else if (s == BathStage.Shake)   // lên bờ: lắc mình văng nước tứ phía
             {
@@ -377,20 +433,58 @@ namespace PawAI.Garden.View
                 }
                 return;
             }
+            if (s == BathStage.DryWait)   // ngồi chờ lau: thỉnh thoảng run run rũ ít nước, nhìn bạn
+            {
+                _shiverT -= dt;
+                if (_shiverT <= 0f && _wet.Any > 0.15f)
+                {
+                    _shiverT = Random.Range(1.8f, 2.8f);
+                    ShakeDroplets(5);
+                    Sfx.Play(SoundId.Splash, 0.08f, Random.Range(1.6f, 1.9f));
+                }
+                return;
+            }
             if (s != BathStage.Soak) return;
             Vector3 fwd = transform.forward;
             _beat -= dt;
             switch (_plan.Style)
             {
-                case BathStyle.Dip:   // nhúng chân: thỉnh thoảng khều nước, nước bắn lách tách
-                    if (_beat <= 0f)
+                case BathStyle.Dip:   // nhúng chân, tùy cảm giác lần này
+                    if (_beat > 0f) break;
+                    Vector3 paw = Surface(pos + fwd * (0.12f + 0.1f * body));
+                    switch (_plan.Feel)
                     {
-                        _beat = Random.Range(0.7f, 1f);
-                        Vector3 paw = Surface(pos + fwd * (0.12f + 0.1f * body));
-                        Ring(paw, 0.04f, 0.28f, 0.6f);
-                        Spray(paw, 4, 0.9f, 0.45f, 0.03f, 0.45f);
-                        Sfx.Play(SoundId.Splash, 0.1f, Random.Range(1.5f, 1.7f));
-                        _wet.Splash(0.12f, 0.6f);
+                        case BathFeel.Curious:   // tò mò: giơ chân khều gợn nước, nước bắn lên, nghiêng đầu nhìn vòng sóng loang
+                            _beat = Random.Range(0.85f, 1.15f);
+                            avatar.PlayEmote(PetEmote.PawBat, 0.75f);
+                            Ring(paw, 0.05f, 0.42f, 0.8f);
+                            Spray(paw, 7, 1.2f, 0.6f, 0.032f, 0.5f);
+                            Sfx.Play(SoundId.Splash, 0.14f, Random.Range(1.35f, 1.6f));
+                            _wet.Splash(0.16f, 0.7f);
+                            if (_beats++ == 2 && Random.value < 0.6f) Voice?.Invoke(PetLine.Sound(VoiceMood.Surprise));
+                            break;
+                        case BathFeel.Content:   // khoan khoái: cúi uống nước chụt chụt, gợn nhỏ ở mõm
+                            _beat = Random.Range(1.1f, 1.4f);
+                            avatar.PlayEmote(PetEmote.Lap, 1.1f);
+                            Ring(Surface(avatar.MouthPosition), 0.02f, 0.18f, 0.6f);
+                            Sfx.Play(SoundId.LapOne, 0.22f, Random.Range(0.95f, 1.1f));
+                            _wet.Splash(0.1f, 0.5f);
+                            break;
+                        case BathFeel.Happy:   // vui: nhảy nhẹ trong nước nông, té lách tách
+                            _beat = Random.Range(1.1f, 1.4f);
+                            avatar.PlayHop();
+                            Ring(paw, 0.06f, 0.5f, 0.8f);
+                            Spray(paw, 8, 1.4f, 0.8f, 0.035f, 0.55f);
+                            Sfx.Play(SoundId.Splash, 0.2f, Random.Range(1.25f, 1.45f));
+                            _wet.Splash(0.25f * body + 0.1f, 0.8f);
+                            break;
+                        default:   // lạnh: rụt rè chạm chân, nước bắn lách tách
+                            _beat = Random.Range(0.7f, 1f);
+                            Ring(paw, 0.04f, 0.28f, 0.6f);
+                            Spray(paw, 4, 0.9f, 0.45f, 0.03f, 0.45f);
+                            Sfx.Play(SoundId.Splash, 0.1f, Random.Range(1.5f, 1.7f));
+                            _wet.Splash(0.12f, 0.6f);
+                            break;
                     }
                     break;
 
@@ -431,6 +525,8 @@ namespace PawAI.Garden.View
                     break;
 
                 case BathStyle.Swim:   // bơi: vệt sóng sau lưng, chân khua nước lách tách ở trước
+                case BathStyle.SwimFar:   // bơi ra xa: như bơi, tới chỗ xa nhất thì ngụp cả người rồi trồi lên lắc đầu
+                    if (_plan.Style == BathStyle.SwimFar) DunkFx(avatar, pos, body);
                     _wakeT -= dt;
                     if (_wakeT <= 0f)
                     {
@@ -445,8 +541,8 @@ namespace PawAI.Garden.View
                     }
                     break;
 
-                case BathStyle.Soak:   // rồng: ngâm mình rồi ngửa cổ phun 1 vòi nước lên trời, nước rơi lộp độp xuống hồ
-                    if (_spoutT < 0f && local > 0.4f)
+                case BathStyle.Soak:   // rồng: ngâm mình rồi ngửa cổ phun 1 vòi nước lên trời, nước rơi lộp độp xuống hồ; loài khác nằm ngâm lim dim
+                    if (_spoutT < 0f && local > 0.4f && _species == Species.Dragon)   // hổ / rùa nằm ngâm (bộ não chọn): chỉ ngâm, không phun
                     {
                         _spoutT = 0f;
                         avatar.PlayCry();
@@ -469,6 +565,33 @@ namespace PawAI.Garden.View
                         Ring(Surface(pos), 0.2f, 1.1f, 1.4f);
                     }
                     break;
+            }
+        }
+
+        /// <summary>Ngụp cả người (bơi xa): chìm xuống = vòng sóng to + bong bóng sủi; trồi lên = lắc đầu văng nước, kêu vui, ướt sũng từ đầu.</summary>
+        private void DunkFx(IPetAvatar avatar, Vector3 pos, float body)
+        {
+            float d = _plan.Dunk(_t);
+            if (_dunkState == 0 && d > 0.05f)
+            {
+                _dunkState = 1;
+                Ring(Surface(pos), 0.12f, 1.1f, 1.2f);
+                Spray(Surface(pos), 10, 1.3f, 0.9f, 0.04f, 0.55f);
+                Sfx.Play(SoundId.Splash, 0.42f, Random.Range(0.75f, 0.85f));
+            }
+            else if (_dunkState == 1 && d > 0.6f && Random.value < 0.5f)   // bong bóng sủi lên chỗ bé ngụp
+                Ring(Surface(pos + Random.insideUnitSphere * 0.12f * body), 0.01f, 0.12f, 0.5f);
+            else if (_dunkState == 1 && _t > _plan.DunkAt + BathPlan.DunkSeconds)
+            {
+                _dunkState = 2;
+                Vector3 head = avatar.HeadTop;
+                Ring(Surface(pos), 0.1f, 0.9f, 1.1f);
+                ShakeDroplets(18, body);
+                Spray(new Vector3(head.x, _terrain.WaterLevel + 0.05f, head.z), 12, 1.8f, 1.2f, 0.04f, 0.6f);
+                Sfx.PlayVaried(SoundId.Splash, 0.45f, 0.1f);
+                avatar.PlayEmote(PetEmote.ShakeOff, 0.8f);
+                if (_plan.Feel != BathFeel.Cold) Voice?.Invoke(PetLine.Sound(VoiceMood.Happy));
+                _wet.Splash(body * 1.2f, 1f);
             }
         }
 

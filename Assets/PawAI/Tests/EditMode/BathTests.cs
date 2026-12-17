@@ -41,7 +41,8 @@ namespace PawAI.Tests
         {
             var used = new HashSet<BathStyle>();
             foreach (Species s in AllSpecies()) used.Add(BathRules.StyleOf(s));
-            foreach (BathStyle st in Enum.GetValues(typeof(BathStyle))) Assert.IsTrue(used.Contains(st), "có loài tắm kiểu " + st);
+            foreach (BathStyle st in Enum.GetValues(typeof(BathStyle)))   // bơi xa (17/12) không là kiểu quen của loài nào: bộ não thỉnh thoảng mới chọn
+                Assert.AreEqual(st != BathStyle.SwimFar, used.Contains(st), "có loài tắm kiểu " + st);
             Assert.AreEqual(BathStyle.Dip, BathRules.StyleOf(Species.Cat), "mèo sợ nước: chỉ nhúng chân");
             Assert.AreEqual(BathStyle.Splash, BathRules.StyleOf(Species.Sparrow), "chim tắm chỗ nông, xòe cánh té nước");
             Assert.AreEqual(BathStyle.Wade, BathRules.StyleOf(Species.Dog), "chó lội ngập bụng");

@@ -114,6 +114,20 @@ namespace PawAI.Garden
         /// <summary>Tập tính đang làm (Activity == Habit), View điều khiển mục tiêu + dáng + hiệu ứng.</summary>
         public HabitPlan Habit { get; private set; }
 
+        /// <summary>
+        /// Bộ não chọn lần tắm này (17/12): kiểu tắm, cảm giác lúc chạm nước, cách làm khô (<see cref="BathMood"/>). Tham số = bạn bảo bé đi tắm.
+        /// null = kiểu quen của loài.
+        /// </summary>
+        public Func<bool, BathChoice> ChooseBath { get; set; }
+
+        /// <summary>Lần tắm đang / vừa tắm (lần sau bộ não đọc để đổi kiểu, không lặp).</summary>
+        public BathChoice Bath { get; private set; }
+
+        /// <summary>Đã tắm lần nào từ lúc mở vườn (có <see cref="Bath"/> để so).</summary>
+        public bool HasBathed { get; private set; }
+
+        private bool _zoneByPlayer;
+
         /// <summary>Bắt đầu 1 tập tính (luật chọn hoặc bảng DEV). Đang ngủ / không có thú: false.</summary>
         public bool BeginHabit(HabitPlan plan, Vector2 petPos)
         {
@@ -282,7 +296,7 @@ namespace PawAI.Garden
             if (zone == ZoneType.None && BenchCenter.HasValue && Vector2.Distance(dropPoint, BenchCenter.Value) < _cfg.BenchDropRadius)
                 zone = ZoneType.Bench;   // thả lên ghế gỗ: bé ngồi nghỉ (Phase 8.4)
             if (zone == ZoneType.TrainingGround && !Features.TrainingGround) zone = ZoneType.None;   // Phase 1 ẩn sân tập
-            if (zone == ZoneType.Pond || zone == ZoneType.Bed || zone == ZoneType.TrainingGround || zone == ZoneType.Bench) GoUse(zone, petPos);
+            if (zone == ZoneType.Pond || zone == ZoneType.Bed || zone == ZoneType.TrainingGround || zone == ZoneType.Bench) GoUse(zone, petPos, true);
             else StartMove(PetActivity.MoveTo, _layout.Clamp(dropPoint, 0.6f), false, petPos);
             _playerHold = _cfg.PlayerHoldSeconds;
         }
@@ -297,7 +311,7 @@ namespace PawAI.Garden
             zone = ZoneAtTap(point);
             if (Asleep) return false;
             if (Activity == PetActivity.Led) FlushRun();
-            if (zone != ZoneType.None) GoUse(zone, petPos);
+            if (zone != ZoneType.None) GoUse(zone, petPos, true);
             else StartMove(PetActivity.MoveTo, _layout.Clamp(point, 0.6f), true, petPos);
             _playerHold = _cfg.PlayerHoldSeconds;
             Sense?.Invoke(Stimulus.Called);
@@ -319,7 +333,7 @@ namespace PawAI.Garden
         public bool CommandUseZone(ZoneType zone, Vector2 petPos)
         {
             if (Asleep) return false;
-            GoUse(zone, petPos);
+            GoUse(zone, petPos, true);
             _playerHold = _cfg.PlayerHoldSeconds;
             return true;
         }
@@ -375,6 +389,12 @@ namespace PawAI.Garden
             if (!_pets.HasPet) return;
             _care.Stroke();
             if (Activity == PetActivity.Petted) _timer = Math.Max(_timer, 5f);
+        }
+
+        /// <summary>Bạn lau khăn cho bé khô hẳn lông (17/12): 1 lần chăm sóc (vui, tình thân, bộ não nhớ).</summary>
+        public void TowelDried()
+        {
+            if (_pets.HasPet) _care.TowelDry();
         }
 
         /// <summary>Thả tay sau khi vuốt: vui vẻ phản ứng 1 chút rồi làm việc khác.</summary>
@@ -470,8 +490,12 @@ namespace PawAI.Garden
                     }
                     break;
 
+                case PetActivity.Bathing:   // tắm xong: bộ não đã chọn chui bụi cọ người / ra nắng phơi thì đi luôn (17/12)
+                    _timer -= dt;
+                    if (_timer <= 0f && !AfterBath(petPos)) SetIdle(RandomIdle());
+                    break;
+
                 case PetActivity.Eating:
-                case PetActivity.Bathing:
                 case PetActivity.Reacting:
                 case PetActivity.Training:
                 case PetActivity.Petted:
@@ -578,8 +602,11 @@ namespace PawAI.Garden
                 case ZoneType.Pond:
                     if (_care.Bathe() == CareResult.Ok)
                     {
+                        Species sp = (Species)_pets.Current.Dna.Species;
+                        Bath = ChooseBath != null ? ChooseBath(_zoneByPlayer) : BathChoice.Plain(sp);   // bộ não chọn tắm kiểu gì lần này
+                        HasBathed = true;
                         Activity = PetActivity.Bathing;
-                        _timer = _cfg.BatheSeconds;
+                        _timer = BathMood.Seconds(Bath, _cfg.BatheSeconds);
                     }
                     else SetIdle(RandomIdle());   // ốm: lắc đầu không chịu xuống nước
                     break;
@@ -610,8 +637,23 @@ namespace PawAI.Garden
             _zoneGoal = ZoneType.None;
         }
 
-        private void GoUse(ZoneType zone, Vector2 petPos)
+        /// <summary>Tắm xong (hết giờ, không bị gọi giữa chừng): làm khô kiểu bộ não đã chọn — chui bụi cọ người / ra nắng nằm phơi. false = đứng chải lông như thường.</summary>
+        private bool AfterBath(Vector2 petPos)
         {
+            switch (Bath.Dry)
+            {
+                case BathDry.Bush:
+                    return BeginHabit(new HabitPlan { Kind = HabitKind.BushDry, Seconds = BathMood.BushDrySeconds, Voice = VoiceMood.Content }, petPos);
+                case BathDry.Sun:
+                    return BeginHabit(new HabitPlan { Kind = HabitKind.Sunbathe, Seconds = BathMood.SunDrySeconds, Voice = VoiceMood.Content }, petPos);
+                default:
+                    return false;
+            }
+        }
+
+        private void GoUse(ZoneType zone, Vector2 petPos, bool byPlayer = false)
+        {
+            _zoneByPlayer = byPlayer;   // bạn bảo bé đi (tắm: bạn đang ở đây, bé có thể ngồi chờ bạn lau khăn)
             Vector2? use = zone == ZoneType.Bench ? BenchStand : _layout.Get(zone)?.UsePoint;
             if (!use.HasValue)
             {

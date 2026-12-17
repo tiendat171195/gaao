@@ -377,6 +377,22 @@ namespace PawAI.Garden.View
                     _anchor = new Vector3(spot.Pos.X, spot.Pos.Y, spot.Pos.Z);
                     break;
                 }
+                case HabitKind.BushDry:   // tắm xong: tới bụi sạch gần nhất chui vào cọ người cho khô (17/12)
+                {
+                    GardenBushes bushes = Bushes?.Invoke();
+                    _bush = bushes != null ? bushes.Nearest(pos, 14f) : -1;
+                    _found = false;
+                    if (_bush < 0)
+                    {
+                        plan.Kind = HabitKind.RollGrass;   // không có bụi gần: lăn cỏ cho khô
+                        _goal = PointNear(pos, 1f, 2.2f);
+                        break;
+                    }
+                    var spot = bushes.Spots[_bush];
+                    _goal = new Vector3(spot.Front.X, 0f, spot.Front.Y);
+                    _anchor = new Vector3(spot.Pos.X, spot.Pos.Y, spot.Pos.Z);
+                    break;
+                }
                 case HabitKind.WaterCrops:
                 {
                     FarmView fv = Farm?.Invoke();
@@ -484,6 +500,7 @@ namespace PawAI.Garden.View
                 case HabitKind.PounceLeaf: PounceLeaf(pc, pos); break;
                 case HabitKind.PawWater: PawWater(pc, pos, dt); break;
                 case HabitKind.HideBush: HideBush(pc, sa, pos, dt); break;
+                case HabitKind.BushDry: BushDry(pc, sa, pos, dt); break;
                 case HabitKind.WaterCrops: WaterCrops(pc, pos, dt); break;
                 case HabitKind.CatchBug: CatchBug(pc, sa, pos, dt); break;
                 case HabitKind.Toilet: Toilet(pc, sa, pos, dt); break;
@@ -1575,6 +1592,110 @@ namespace PawAI.Garden.View
                     if (_phaseT > 1f && _phaseT < 1f + dt * 1.5f) Idle(pc, _found ? IdleAct.TailFlick : IdleAct.Groom, 1.6f);
                     if (_phaseT > 2.4f) Done(pc);
                     break;
+            }
+        }
+
+        /// <summary>
+        /// Chui bụi cọ người cho khô (Dat 17/12: "bé tự lắc người như hiện tại, sau đó chui vào 1 bụi cây sạch nào đó để lau người trong đó,
+        /// thỉnh thoảng thôi"): lông còn ướt nhỏ giọt, lon ton tới trước bụi, lách vào giữa bụi rồi cọ qua cọ lại — cả bụi lắc mạnh, lá bật ra,
+        /// nước văng ra khỏi bụi; lông khô dần. Chui ra lông xù bông, lắc mình 1 cái cho mượt, kêu khoan khoái.
+        /// </summary>
+        private void BushDry(PetController pc, SpeciesAvatar sa, Vector3 pos, float dt)
+        {
+            GardenBushes bushes = _boundBushes;
+            if (bushes == null || _bush < 0) { Done(pc); return; }
+            var spot = bushes.Spots[_bush];
+            Vector3 center = new Vector3(_anchor.x, 0f, _anchor.z);
+            switch (_phase)
+            {
+                case 0:   // lon ton tới trước bụi
+                    pc.HabitMove(_goal, false);
+                    if (pc.GroundDistance(_goal) < 0.3f || _phaseT > 9f)
+                    {
+                        Phase(1);
+                        pc.HabitHold(center);
+                    }
+                    break;
+                case 1:   // cúi đầu lách vào giữa bụi
+                    if (_phaseT < 0.4f) { pc.HabitHold(center); break; }
+                    sa?.SetProwl(0.7f);
+                    pc.HabitMove(center + Flat(_goal - center).normalized * 0.1f, false, 0.6f);
+                    if (pc.GroundDistance(center) < spot.Radius * 0.4f || _phaseT > 5f)
+                    {
+                        Phase(2);
+                        _count = 0;
+                        pc.HabitHold(_goal);
+                        bushes.Rustle(_bush, 1f, 4);
+                    }
+                    break;
+                case 2:   // cọ qua cọ lại trong bụi: bụi lắc mạnh, lá bật ra, nước văng ra ngoài
+                {
+                    sa?.SetProwl(0.35f + 0.25f * Mathf.Sin(_phaseT * 9f));
+                    float side = Mathf.Sin(_phaseT * 5.5f) * spot.Radius * 0.18f;
+                    Vector3 across = Vector3.Cross(Vector3.up, Flat(_goal - center).normalized);
+                    pc.HabitMove(center + across * side, false, 0.7f);
+                    if (Rate(ref _acc, 4.5f, dt) > 0)
+                    {
+                        bushes.Rustle(_bush, Random.Range(0.75f, 1f), Random.value < 0.35f ? 1 : 0, Random.value < 0.45f);
+                        BushDrops(spot.Pos, spot.Radius);
+                    }
+                    pc.Bath?.RubDry(dt * 0.3f);
+                    if (_phaseT > 3.4f)
+                    {
+                        Phase(3);
+                        sa?.SetProwl(0f);
+                        bushes.Rustle(_bush, 1f, 5);
+                        pc.Bath?.RubDry(1f);   // chui ra: khô hẳn
+                        pc.HabitMove(_goal + Flat(_goal - center).normalized * 0.7f, true, 1.2f);
+                        pc.Avatar.PlayHop();
+                        Fluff(pos + Vector3.up * 0.45f);
+                    }
+                    break;
+                }
+                default:   // chui ra lông xù bông, lắc mình cho mượt rồi đi
+                    if (_phaseT > 0.9f) pc.HabitHold();
+                    if (_phaseT > 1f && _phaseT < 1f + dt * 1.5f)
+                    {
+                        pc.Avatar.PlayEmote(PetEmote.ShakeOff);
+                        Voice(VoiceMood.Content);
+                    }
+                    if (_phaseT > 2.6f) Done(pc);
+                    break;
+            }
+        }
+
+        /// <summary>Nước văng ra từ bụi đang lắc (bé cọ lông ướt trong đó).</summary>
+        private void BushDrops(System.Numerics.Vector3 c, float r)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                float a = Random.Range(0f, Mathf.PI * 2f);
+                var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                _g.Emit(new Glow
+                {
+                    Pos = new Vector3(c.X, c.Y + r * Random.Range(0.3f, 0.8f), c.Z) + dir * r * 0.7f,
+                    Vel = dir * Random.Range(0.8f, 1.6f) + Vector3.up * Random.Range(0.6f, 1.4f),
+                    Color = new Color(0.8f, 0.9f, 1f, 0.7f), EndColor = new Color(0.8f, 0.9f, 1f, 0.3f),
+                    Size = Random.Range(0.02f, 0.035f), EndSize = 0.012f, Life = Random.Range(0.4f, 0.6f), Gravity = 9f, Drag = 0.5f,
+                    Shape = GlowShape.Dot, Facing = GlowFacing.Camera, Opacity = 0.4f,
+                });
+            }
+        }
+
+        /// <summary>Lông vừa khô xù bông: vài cụm bông mịn tỏa ra quanh bé rồi tan.</summary>
+        private void Fluff(Vector3 at)
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                Vector3 d = Random.insideUnitSphere;
+                d.y = Mathf.Abs(d.y) * 0.6f;
+                _g.Emit(new Glow
+                {
+                    Pos = at + d * 0.25f, Vel = d * Random.Range(0.3f, 0.7f) + Vector3.up * 0.25f,
+                    Color = new Color(1f, 0.98f, 0.94f, 0.55f), EndColor = new Color(1f, 0.98f, 0.94f, 0f),
+                    Size = Random.Range(0.06f, 0.1f), EndSize = 0.14f, Life = Random.Range(0.6f, 0.9f), Gravity = -0.2f, Drag = 2f,
+                    Shape = GlowShape.Smoke, Facing = GlowFacing.Camera, Opacity = 0.35f,
+                });
             }
         }
 

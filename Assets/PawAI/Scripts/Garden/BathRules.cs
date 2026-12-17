@@ -10,11 +10,16 @@ namespace PawAI.Garden
     /// Kiểu tắm theo loài (Phase 21.5): Dip = nhúng chân rụt rè rồi lên (mèo, cáo, thỏ — sợ ướt), Splash = đứng chỗ nước nông xòe cánh
     /// té nước (gà, chim sẻ, đại bàng), Wade = lội ngập bụng nhảy té nước (chó, gấu), Swim = bơi 1 vòng chỗ sâu, chỉ ló đầu (hổ, rắn, rùa),
     /// Soak = lội sâu ngâm mình rồi phun nước lên trời (rồng).
+    /// SwimFar (17/12, Dat: "thỉnh thoảng cho bé bơi ra xa tắm full người luôn") = bơi hẳn ra giữa hồ 1 vòng rộng, tới chỗ xa nhất thì ngụp cả người
+    /// rồi trồi lên lắc đầu, bơi về — không loài nào tắm kiểu này hằng ngày, bộ não thỉnh thoảng mới chọn (<see cref="BathMood"/>).
     /// </summary>
-    public enum BathStyle : byte { Dip = 0, Splash = 1, Wade = 2, Swim = 3, Soak = 4 }
+    public enum BathStyle : byte { Dip = 0, Splash = 1, Wade = 2, Swim = 3, Soak = 4, SwimFar = 5 }
 
-    /// <summary>Đoạn của 1 lần tắm: lội xuống → ngâm / bơi / té nước → lội lên → lắc mình văng nước → xong (đứng chải lông trên bờ).</summary>
-    public enum BathStage : byte { WadeIn = 0, Soak = 1, WadeOut = 2, Shake = 3, Done = 4 }
+    /// <summary>
+    /// Đoạn của 1 lần tắm: lội xuống → ngâm / bơi / té nước → lội lên → lắc mình văng nước → (ngồi chờ bạn lau khăn) → xong (đứng chải lông
+    /// trên bờ, hoặc đi chui bụi / phơi nắng cho khô).
+    /// </summary>
+    public enum BathStage : byte { WadeIn = 0, Soak = 1, WadeOut = 2, Shake = 3, Done = 4, DryWait = 5 }
 
     /// <summary>
     /// Kịch bản 1 lần tắm (C# thuần, tất định): chỗ xuống nước, chỗ ngâm theo độ sâu thật của hồ, vòng bơi, thời gian từng đoạn.
@@ -26,7 +31,17 @@ namespace PawAI.Garden
         /// <summary>Tốc độ bơi (m/giây) — vòng bơi to nhỏ theo thời gian ngâm.</summary>
         public const float SwimSpeed = 0.55f;
 
+        /// <summary>Bơi ra xa: bơi khỏe hơn chút (m/giây).</summary>
+        public const float SwimFarSpeed = 0.62f;
+
+        /// <summary>Ngụp cả người bao lâu (giây): chìm xuống, ngoi lên.</summary>
+        public const float DunkSeconds = 1.1f;
+
         public BathStyle Style;
+
+        /// <summary>Chạm nước thấy sao + lên bờ làm khô kiểu gì (bộ não chọn).</summary>
+        public BathFeel Feel;
+        public BathDry Dry;
 
         /// <summary>Chỗ đứng trên bãi cát trước khi xuống nước (= chỗ đứng tắm của khu hồ).</summary>
         public Vector2 Entry;
@@ -42,7 +57,26 @@ namespace PawAI.Garden
 
         public float InSeconds, SoakSeconds, OutSeconds, ShakeSeconds;
 
-        public float Total => InSeconds + SoakSeconds + OutSeconds + ShakeSeconds;
+        /// <summary>Lắc mình xong ngồi trên bờ chờ bạn lau khăn bấy nhiêu giây (0 = không chờ).</summary>
+        public float DrySeconds;
+
+        /// <summary>Lúc bắt đầu ngụp cả người (giây từ đầu, &lt; 0 = không ngụp): bơi xa tới chỗ xa nhất.</summary>
+        public float DunkAt = -1f;
+
+        public float Total => InSeconds + SoakSeconds + OutSeconds + ShakeSeconds + DrySeconds;
+
+        /// <summary>Bơi (gần / xa): thân đi theo vòng bơi, quay theo hướng bơi.</summary>
+        public bool Swims => Style == BathStyle.Swim || Style == BathStyle.SwimFar;
+
+        /// <summary>Đang ngụp tới đâu lúc t (0 = nổi bình thường, 1 = chìm hẳn đầu).</summary>
+        public float Dunk(float t)
+        {
+            if (DunkAt < 0f) return 0f;
+            float u = (t - DunkAt) / DunkSeconds;
+            if (u <= 0f || u >= 1f) return 0f;
+            float k = (float)Math.Sin(u * Pi);
+            return k * k * (3f - 2f * k);
+        }
 
         /// <summary>Đoạn ở thời điểm t (giây từ lúc bắt đầu) + tiến độ trong đoạn (0..1).</summary>
         public BathStage StageAt(float t, out float local)
@@ -56,6 +90,8 @@ namespace PawAI.Garden
             if (t < OutSeconds) { local = t / Math.Max(1e-4f, OutSeconds); return BathStage.WadeOut; }
             t -= OutSeconds;
             if (t < ShakeSeconds) { local = t / Math.Max(1e-4f, ShakeSeconds); return BathStage.Shake; }
+            t -= ShakeSeconds;
+            if (t < DrySeconds) { local = t / Math.Max(1e-4f, DrySeconds); return BathStage.DryWait; }
             local = 1f;
             return BathStage.Done;
         }
@@ -68,7 +104,7 @@ namespace PawAI.Garden
             {
                 case BathStage.WadeIn: return Vector2.Lerp(Entry, Soak, Ease(k));
                 case BathStage.Soak:
-                    if (Style == BathStyle.Swim && Swim.Count > 1) return SwimAt(k);
+                    if (Swims && Swim.Count > 1) return SwimAt(k);
                     // tại chỗ: nhích qua lại khi vùng vẫy / té nước (mèo rụt rè: nhích rất ít)
                     float wob = (float)Math.Sin(k * Pi * 4f) * (Style == BathStyle.Dip ? 0.035f : 0.1f) * Bell(k);
                     Vector2 dir = Forward();
@@ -83,7 +119,7 @@ namespace PawAI.Garden
         {
             const float dt = 0.06f;
             BathStage s = StageAt(t, out _);
-            if (s == BathStage.Shake || s == BathStage.Done || (s == BathStage.Soak && Style != BathStyle.Swim)) return -Forward();
+            if (s == BathStage.Shake || s == BathStage.DryWait || s == BathStage.Done || (s == BathStage.Soak && !(Swims && Swim.Count > 1))) return -Forward();
             Vector2 d = PositionAt(t + dt) - PositionAt(Math.Max(0f, t - dt));
             if (d.LengthSquared() < 1e-8f) d = s == BathStage.WadeOut ? -Forward() : Forward();
             return Vector2.Normalize(d);
@@ -170,13 +206,25 @@ namespace PawAI.Garden
                 case BathStyle.Splash: return 0.05f;
                 case BathStyle.Wade: return Clamp(0.42f * body, 0.12f, 0.5f);
                 case BathStyle.Soak: return Clamp(0.6f * body, 0.25f, 0.85f);
-                default: return Math.Max(0.35f, 0.95f * body);   // bơi: nổi hẳn
+                default: return Math.Max(0.35f, 0.95f * body);   // bơi (gần / xa): nổi hẳn
             }
         }
 
         /// <summary>Tốc độ lội (m/giây): sợ nước thì rón rén, thích nước thì lội nhanh.</summary>
         public static float WadeSpeed(BathStyle style) =>
             style == BathStyle.Dip ? 0.5f : style == BathStyle.Splash ? 0.55f : style == BathStyle.Soak ? 0.7f : 0.9f;
+
+        /// <summary>Bé kêu gì lúc chạm nước theo cảm giác lần này (lạnh: cằn nhằn, tò mò: "mi?", khoan khoái: "mrr", vui: "mrrp!").</summary>
+        public static VoiceMood Voice(BathFeel f)
+        {
+            switch (f)
+            {
+                case BathFeel.Cold: return VoiceMood.Grumble;
+                case BathFeel.Curious: return VoiceMood.Surprise;
+                case BathFeel.Content: return VoiceMood.Content;
+                default: return VoiceMood.Happy;
+            }
+        }
 
         /// <summary>Bé kêu gì lúc tắm (sợ nước thì cằn nhằn, mê nước thì vui).</summary>
         public static VoiceMood Mood(BathStyle style)
@@ -193,11 +241,18 @@ namespace PawAI.Garden
         /// Kịch bản tắm: lội từ `entry` (bãi cát) thẳng xuống theo hướng bãi tắm tới chỗ đủ sâu cho kiểu tắm của loài; bơi thì thêm 1 vòng
         /// chỗ sâu. `seconds` = thời gian tắm của bộ não (GardenConfig.BatheSeconds) — kịch bản không dài hơn.
         /// </summary>
-        public static BathPlan Plan(GardenTerrain t, Vector2 entry, Species species, float bodyHeight, float seconds, int seed = 0)
+        public static BathPlan Plan(GardenTerrain t, Vector2 entry, Species species, float bodyHeight, float seconds, int seed = 0) =>
+            Plan(t, entry, BathChoice.Plain(species), bodyHeight, seconds, seed);
+
+        /// <summary>
+        /// Kịch bản tắm theo lựa chọn của bộ não (17/12): kiểu tắm, cảm giác (nhúng chân tò mò / uống nước thì ở lâu hơn rụt chân vì lạnh),
+        /// chờ lau khăn. `seconds` = giờ tắm của bộ não lần này (<see cref="BathMood.Seconds"/>).
+        /// </summary>
+        public static BathPlan Plan(GardenTerrain t, Vector2 entry, BathChoice choice, float bodyHeight, float seconds, int seed = 0)
         {
-            BathStyle style = StyleOf(species);
+            BathStyle style = choice.Style;
             float body = Clamp(bodyHeight, 0.2f, 1.6f);
-            var plan = new BathPlan { Style = style, Entry = entry, BodyHeight = body };
+            var plan = new BathPlan { Style = style, Feel = choice.Feel, Dry = choice.Dry, Entry = entry, BodyHeight = body };
             PondShape pond = t.Pond;
             float target = TargetDepth(style, body);
             // dò từ mép nước vào trong theo hướng bãi tắm (thoai thoải), dừng ở chỗ đủ sâu
@@ -215,23 +270,92 @@ namespace PawAI.Garden
             float walk = Vector2.Distance(entry, soak), speed = WadeSpeed(style);
             float inS = Clamp(walk / speed, 0.7f, 2.6f);
             float outS = Clamp(walk / (speed * 1.2f), 0.6f, 2.2f);
-            float shake = style == BathStyle.Swim ? 1.0f : 1.2f;
-            float want = style == BathStyle.Dip ? 2.6f : style == BathStyle.Splash ? 4.2f : 99f;   // mèo / chim tắm nhanh rồi lên chải lông
-            float soakS = Math.Min(want, seconds - inS - outS - shake);
+            float shake = plan.Swims ? 1.0f : 1.2f;
+            float dry = choice.Dry == BathDry.Towel ? BathMood.TowelWaitSeconds : 0f;
+            // mèo / chim tắm nhanh rồi lên chải lông; nhúng chân mà tò mò khều nước / đứng uống thì nán lâu hơn rụt chân vì lạnh
+            float want = style == BathStyle.Dip ? (choice.Feel == BathFeel.Cold ? 2.6f : choice.Feel == BathFeel.Curious ? 3.8f : 3.3f)
+                : style == BathStyle.Splash ? 4.2f : 99f;
+            float soakS = Math.Min(want, seconds - inS - outS - shake - dry);
             if (soakS < 1.2f)   // không đủ giờ: thu nhỏ đều các đoạn
             {
-                float k = Math.Max(0.1f, seconds) / (inS + outS + shake + 1.2f);
+                float k = Math.Max(0.1f, seconds) / (inS + outS + shake + dry + 1.2f);
                 inS *= k;
                 outS *= k;
                 shake *= k;
+                dry *= k;
                 soakS = 1.2f * k;
             }
             plan.InSeconds = inS;
             plan.SoakSeconds = soakS;
             plan.OutSeconds = outS;
             plan.ShakeSeconds = shake;
-            if (style == BathStyle.Swim) BuildSwimLoop(t, plan, seed);
+            plan.DrySeconds = dry;
+            if (style == BathStyle.SwimFar && !BuildFarLoop(t, plan, seed)) BuildSwimLoop(t, plan, seed);   // hồ nhỏ quá: bơi vòng gần
+            else if (style == BathStyle.Swim) BuildSwimLoop(t, plan, seed);
             return plan;
+        }
+
+        /// <summary>
+        /// Bơi ra xa (17/12): 1 vòng bầu dục dài từ chỗ ngâm băng qua giữa hồ ra gần bờ bên kia rồi vòng về — vòng dài nhất vừa thời gian bơi,
+        /// cả vòng đủ sâu để nổi và không sát bờ. Ngụp cả người ở đầu xa của vòng. false = hồ không có vòng nào vừa.
+        /// </summary>
+        private static bool BuildFarLoop(GardenTerrain t, BathPlan plan, int seed)
+        {
+            PondShape pond = t.Pond;
+            float need = plan.BodyHeight * 0.75f;
+            float side = seed % 2 == 0 ? 1f : -1f;
+            Vector2 axis = pond.Center - plan.Soak;   // từ chỗ ngâm băng qua giữa hồ
+            float len0 = axis.Length();
+            axis = len0 > 1e-4f ? axis / len0 : plan.Forward();
+            var perp = new Vector2(-axis.Y, axis.X);
+            float path = plan.SoakSeconds * BathPlan.SwimFarSpeed;
+            const int n = 16;
+            for (float a = pond.Radius0 * 0.8f; a >= 0.5f; a -= 0.05f)
+            {
+                float b = 0.5f * a;
+                float shift = Math.Min(0.35f, pond.Radius0 * 0.8f - a + 0.2f);   // đầu xa sát bờ bên kia hơn
+                Vector2 c = pond.Center + axis * shift;
+                Vector2 start = c - axis * a;
+                float perim = Pi * (3f * (a + b) - (float)Math.Sqrt((3f * a + b) * (a + 3f * b)));
+                float len = 2f * Vector2.Distance(plan.Soak, start) + perim;
+                if (len > path * 1.05f) continue;   // không kịp bơi hết vòng này
+                var pts = new List<Vector2>();
+                bool ok = true;
+                for (int i = 0; i <= n && ok; i++)
+                {
+                    float th = Pi + side * i / (float)n * 2f * Pi;
+                    Vector2 p = c + axis * (a * (float)Math.Cos(th)) + perp * (b * (float)Math.Sin(th));
+                    Vector2 dc = p - pond.Center;
+                    float shore = pond.ShoreRadius((float)Math.Atan2(dc.Y, dc.X)) - dc.Length();
+                    if (t.WaterDepth(p) < need || shore < 0.45f) ok = false;
+                    pts.Add(p);
+                }
+                if (!ok) continue;
+                plan.Swim.AddRange(pts);
+                // ngụp ở đầu xa (nửa vòng): tính ngược lúc tới đó theo đường cong bơi của SwimAt
+                float total = Vector2.Distance(plan.Soak, pts[0]) + Vector2.Distance(pts[pts.Count - 1], plan.Soak);
+                for (int i = 1; i < pts.Count; i++) total += Vector2.Distance(pts[i - 1], pts[i]);
+                float atFar = Vector2.Distance(plan.Soak, pts[0]);
+                for (int i = 1; i <= n / 2; i++) atFar += Vector2.Distance(pts[i - 1], pts[i]);
+                float k = InverseEase(atFar / Math.Max(1e-4f, total));
+                plan.DunkAt = plan.InSeconds + plan.SoakSeconds * k - BathPlan.DunkSeconds * 0.5f;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Ngược của đường cong êm k²(3 − 2k): k sao cho Ease(k) = f.</summary>
+        private static float InverseEase(float f)
+        {
+            f = Clamp01(f);
+            float lo = 0f, hi = 1f;
+            for (int i = 0; i < 30; i++)
+            {
+                float mid = (lo + hi) * 0.5f;
+                if (mid * mid * (3f - 2f * mid) < f) lo = mid;
+                else hi = mid;
+            }
+            return (lo + hi) * 0.5f;
         }
 
         /// <summary>
@@ -320,6 +444,15 @@ namespace PawAI.Garden
             float r = Clamp01(rain01) * (1f - Clamp01(cover));
             if (r <= 0f) return;
             Rain = Math.Min(1f, Rain + dt / SoakSeconds * r * (0.6f + 0.4f * r));
+        }
+
+        /// <summary>Lau khăn / cọ người trong bụi: bớt ướt `amount` (0..1) cả lông ướt nước lẫn ướt mưa.</summary>
+        public void Rub(float amount)
+        {
+            amount = Math.Max(0f, amount);
+            Wet = Math.Max(0f, Wet - amount);
+            Rain = Math.Max(0f, Rain - amount);
+            if (Wet <= 0f) Line = 0f;
         }
 
         /// <summary>Lắc mình rũ nước: bớt ướt hẳn.</summary>

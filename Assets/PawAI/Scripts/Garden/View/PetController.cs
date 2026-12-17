@@ -129,6 +129,7 @@ namespace PawAI.Garden.View
             pc._fx = go.AddComponent<PetMoodFx>();
             pc.InitNeeds(go);   // Phase 24: dấu hiệu nhu cầu (PetController.Needs.cs)
             pc._bath = PondBathView.Attach(go, agent, cfg.BatheSeconds);
+            pc.InitTowel();   // 17/12: bộ não chọn kiểu tắm, ngồi chờ lau khăn
             pc.RebuildAvatar(dna);
             // bị từ chối (no rồi, chưa buồn ngủ, ốm không chịu tắm...) thì lắc đầu; lau người thì có khăn
             pc._careSub = bus.Subscribe<CareDone>(e =>
@@ -210,6 +211,8 @@ namespace PawAI.Garden.View
         private void OnDestroy()
         {
             CancelCeremony();   // rời vườn giữa lễ: không để thẻ chúc mừng bị giữ mãi
+            if (_towel != null) Destroy(_towel.gameObject);
+            if (_bake != null) Destroy(_bake);
             _careSub?.Dispose();
             _createdSub?.Dispose();
             _evolvedSub?.Dispose();
@@ -297,6 +300,7 @@ namespace PawAI.Garden.View
             if (_brain.Activity == PetActivity.Reacting || _brain.Activity == PetActivity.Petted)
                 FaceTowards(_cam != null ? _cam.transform.position : transform.position);
             UpdatePetting(dt);
+            UpdateTowel();
             StepCeremony(dt);
             if (_brain.Activity == PetActivity.Training) FaceTowards(_trainPoint);
             if (_brain.Activity == PetActivity.Habit && _faceGoal.HasValue && !_brain.IsMoving) FaceTowards(_faceGoal.Value);
@@ -621,6 +625,7 @@ namespace PawAI.Garden.View
             if (!_stroking) return;
             _hand = handWorld;
             for (int i = 0; i < passes; i++) _brain.Stroke();
+            TowelStroke(handWorld, passes);   // bé còn ướt: xoa = lau khăn cho khô
         }
 
         /// <summary>Thả tay sau khi vuốt: bé nhảy lên vui, tim bay, kêu "mi!".</summary>
@@ -629,6 +634,7 @@ namespace PawAI.Garden.View
             if (!_stroking) return;
             _stroking = false;
             _brain.EndPetting();
+            EndTowelStroke();
             if (_brain.Activity == PetActivity.Sleeping || IsIll) return;
             _avatar.PlayHop();
             _fx.Hearts(2);

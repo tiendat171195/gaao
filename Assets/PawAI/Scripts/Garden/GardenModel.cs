@@ -198,6 +198,9 @@ namespace PawAI.Garden
         public float WipeMood = 2f;
         public float WipeCooldownSeconds = 3f;
 
+        /// <summary>Tắm xong được lau khăn khô lông (17/12): cộng vui.</summary>
+        public float TowelMood = 6f;
+
         // ---- Ghế gỗ (Phase 8.4) ----
         /// <summary>Bé rảnh mà năng lượng dưới mức này thì có lúc (xác suất mỗi lần tự quyết) tự ra ghế ngồi nghỉ bấy nhiêu giây.</summary>
         public float BenchRestBelowEnergy = 65f;

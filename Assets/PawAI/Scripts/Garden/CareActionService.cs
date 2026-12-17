@@ -4,8 +4,8 @@ using PawAI.Pet;
 
 namespace PawAI.Garden
 {
-    /// <summary>Wipe = chạm vào thú đang ốm (lau người). Workout = tập sức mạnh ở sân tập.</summary>
-    public enum CareKind { Feed, Bathe, Pet, Sleep, Wake, Wipe, Workout, Rest }
+    /// <summary>Wipe = chạm vào thú đang ốm (lau người). Workout = tập sức mạnh ở sân tập. Towel = tắm xong bạn lấy khăn lau khô lông (17/12).</summary>
+    public enum CareKind { Feed, Bathe, Pet, Sleep, Wake, Wipe, Workout, Rest, Towel }
 
     public enum CareResult { Ok, Refused }
 
@@ -130,6 +130,18 @@ namespace PawAI.Garden
             _pets.Care(NeedType.Mood, _cfg.BatheMood);
             _evo.AddTraining(TrainingAxis.Care, _pets.Config.Evolution.CareBathe);
             return Done(CareKind.Bathe, CareResult.Ok, null);
+        }
+
+        /// <summary>
+        /// Tắm xong (hoặc dầm mưa) bạn lấy khăn lau khô lông cho bé (17/12): bé vui, ấm, là 1 việc chăm sóc (tập Chăm sóc). Mỗi lần lau khô
+        /// chỉ tính 1 lần (View gọi khi lông vừa khô hẳn dưới khăn).
+        /// </summary>
+        public CareResult TowelDry()
+        {
+            if (!_pets.HasPet) return Done(CareKind.Towel, CareResult.Refused, "không có thú");
+            _pets.Care(NeedType.Mood, _cfg.TowelMood);
+            _evo.AddTraining(TrainingAxis.Care, _pets.Config.Evolution.CarePet);
+            return Done(CareKind.Towel, CareResult.Ok, null);
         }
 
         /// <summary>

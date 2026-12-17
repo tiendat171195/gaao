@@ -688,6 +688,23 @@ namespace PawAI.Garden.View
             Pet.SetAccessory(_pets.Cosmetics?.Equipped ?? AccessoryKind.None);   // phụ kiện là của người chơi: thú mới vẫn đeo
             Pet.Meals = _s.TryGet(out MealService meals) ? meals : null;   // bữa ăn từ từ + khát nước (Dat 16/12)
             Pet.SetBathFx(_scenery, line => _life?.Talk?.Voice(line));   // tắm hồ (Phase 21.5): gợn sóng + bé kêu lúc tắm
+            if (_s.TryGet(out InstinctService instinct))   // 17/12: bộ não chọn tắm kiểu gì, chạm nước thấy sao, lên bờ làm khô kiểu gì
+            {
+                PetController pc = Pet;
+                pc.SetChooseBath(commanded =>
+                {
+                    BathMind m = instinct.BathMindNow(commanded);
+                    m.HasBush = _bushes != null && _bushes.Spots.Count > 0;
+                    if (pc.HasBathed)   // lần trước tắm kiểu nào: lần này ngại lặp
+                    {
+                        m.HasLast = true;
+                        m.LastStyle = pc.LastBath.Style;
+                        m.LastFeel = pc.LastBath.Feel;
+                        m.LastDry = pc.LastBath.Dry;
+                    }
+                    return BathMood.Choose(m, UnityEngine.Random.value, UnityEngine.Random.value, UnityEngine.Random.value);
+                });
+            }
             if (_s.TryGet(out WeatherService weather))   // mưa ướt lông (dưới tán cây / trong nhà ngủ thì không), nắng gắt khô nhanh
             {
                 GardenZone bed = _layout.Get(ZoneType.Bed);

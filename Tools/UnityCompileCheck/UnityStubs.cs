@@ -103,6 +103,7 @@ namespace UnityEngine
         public GameObject(string name) { }
         public GameObject(string name, params Type[] components) { }
         public bool activeSelf => true;
+        public bool activeInHierarchy => true;
         public void SetActive(bool value) { }
         public Transform transform => null;
         public string tag { get; set; }
@@ -200,6 +201,11 @@ namespace UnityEngine
         public float magnitude => 0f;
         public float sqrMagnitude => 0f;
         public static Vector3 Lerp(Vector3 a, Vector3 b, float t) => a;
+        public static Vector3 SmoothDamp(Vector3 current, Vector3 target, ref Vector3 velocity, float smoothTime) => current;
+        public static bool operator ==(Vector3 a, Vector3 b) => a.x == b.x && a.y == b.y && a.z == b.z;
+        public static bool operator !=(Vector3 a, Vector3 b) => !(a == b);
+        public override bool Equals(object o) => o is Vector3 v && v == this;
+        public override int GetHashCode() => 0;
         public static Vector3 LerpUnclamped(Vector3 a, Vector3 b, float t) => a;
         public static Vector3 MoveTowards(Vector3 current, Vector3 target, float maxDistanceDelta) => target;
         public static Vector3 Scale(Vector3 a, Vector3 b) => a;
@@ -399,6 +405,7 @@ namespace UnityEngine
         public Transform rootBone { get; set; }
         public bool updateWhenOffscreen { get; set; }
         public void SetBlendShapeWeight(int index, float value) { }
+        public void BakeMesh(Mesh mesh, bool useScale) { }
     }
 
     public static class Resources
