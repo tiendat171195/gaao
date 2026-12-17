@@ -11,7 +11,7 @@ namespace PawAI.Garden.View
     /// Đổi chạm / kéo thành lệnh (không có nút nào):
     ///   chạm đất = thú chạy tới · chạm 2 lần = thú tới đó và làm việc ở đó (hồ = tắm, ổ = ngủ...) · kéo đất = kéo camera · chạm thú = bé mừng
     ///   kéo / xoa trên người thú = vuốt ve (Phase 8.2; 12/12 thôi dắt bằng kéo)
-    ///   kéo từ khay đồ ăn thả lên thú = cho ăn
+    ///   chạm khay đồ ăn = chọn món, bé ra ăn (17/12: bỏ kéo thả)
     ///   chạm hình nộm = vào sân tập · chạm quầy hàng = mở quầy · chạm hòm thư (cạnh cổng đấu trường) = cài đặt
     ///   chạm biển Thám hiểm (góc sau bên trái) = bản đồ Thám hiểm · chạm ụ đất kho báu = bé chạy tới đào
     ///   đồ chơi (Phase 8.3): vuốt bóng = ném (chạm = đá nhẹ) · kéo cần lông vũ = bé đuổi · chạm máy bong bóng = thổi, chạm bong bóng = vỡ
@@ -58,6 +58,9 @@ namespace PawAI.Garden.View
 
         /// <summary>Chạm vườn rau (Phase 10.2): số luống 0.., -1 = giỏ quả cạnh chòi ăn.</summary>
         public Action<int> FarmTapped { get; set; }
+
+        /// <summary>Luống rau ở điểm mặt đất này (FarmView.PlotAt). Chạm trúng đất ở rãnh / mép luống vẫn tính là chạm luống (17/12: "khó click").</summary>
+        public Func<Vector3, FarmHandle> FarmAt { get; set; }
 
         /// <summary>Mẹo hướng dẫn: báo người chơi đã chạm đất / dắt thú (mẹo đó không hiện nữa). Có thể null.</summary>
         public TipService Tips { get; set; }
@@ -324,6 +327,26 @@ namespace PawAI.Garden.View
             if (trick.HasValue) TrickCommanded?.Invoke(trick.Value);
         }
 
+        private static readonly RaycastHit[] _hits = new RaycastHit[16];
+
+        /// <summary>
+        /// Ngón tay có chạm trúng bé không (Dat 17/12: "đánh thức cũng khó vì toàn chạm vào chòi chứ không chạm vào bé").
+        /// Tia xuyên qua mọi vật (vách chòi, khối chặn NavMesh...), trúng vùng chạm của bé ở bất kỳ lớp nào là tính bé.
+        /// Bé đang ngủ trong chòi thì nới thêm: chạm gần hình bé trên màn hình (~5% chiều cao màn) cũng tính.
+        /// </summary>
+        private bool PetUnderFinger(Vector2 screen)
+        {
+            if (_pet == null || _cam == null) return false;
+            int n = Physics.RaycastNonAlloc(_cam.ScreenPointToRay(screen), _hits, 200f);
+            for (int i = 0; i < n; i++)
+                if (_hits[i].collider != null && _hits[i].collider.GetComponentInParent<PetController>() == _pet) return true;
+            if (!_pet.IsSleeping) return false;
+            Vector3 sp = _cam.WorldToScreenPoint(_pet.BodyCenter - Vector3.up * 0.25f);
+            if (sp.z <= 0f) return false;
+            float r = Mathf.Max(60f, Screen.height * 0.05f);
+            return (new Vector2(sp.x, sp.y) - screen).sqrMagnitude < r * r;
+        }
+
         private PointerTarget Pick(Vector2 screen)
         {
             _downEgg = null;
@@ -338,6 +361,7 @@ namespace PawAI.Garden.View
             _downDecor = null;
             _downFarm = null;
             _downHandle = null;
+            if (PetUnderFinger(screen)) return PointerTarget.Pet;   // 17/12: bé luôn được ưu tiên, kể cả khi nằm trong chòi sau vách
             if (Physics.Raycast(_cam.ScreenPointToRay(screen), out RaycastHit hit, 200f))
             {
                 if (_pet != null && hit.collider.GetComponentInParent<PetController>() != null) return PointerTarget.Pet;
@@ -367,6 +391,11 @@ namespace PawAI.Garden.View
                 _downHandle = hit.collider.GetComponentInParent<TapHandle>();
                 if (_downHandle != null && _downHandle.Tapped != null) return PointerTarget.Handle;
             }
+            if (FarmTapped != null && FarmAt != null && _camCtl.GroundPoint(screen, out Vector3 ground))
+            {
+                _downFarm = FarmAt(ground);
+                if (_downFarm != null) return PointerTarget.Farm;
+            }
             return PointerTarget.Ground;
         }
 
@@ -379,7 +408,7 @@ namespace PawAI.Garden.View
             switch (e.Target)
             {
                 case PointerTarget.Pet: HandlePet(e, onGround, g); break;
-                case PointerTarget.FoodSource: HandleFood(e, onGround, g); break;
+                case PointerTarget.FoodSource: HandleFood(e, screen, onGround, g); break;
                 case PointerTarget.Egg:
                     if (e.Kind == GestureKind.Tap && _downEgg != null) EggTapped?.Invoke(_downEgg);
                     else HandleGround(e, screen, onGround, g);   // kéo từ trứng = kéo camera
@@ -636,39 +665,15 @@ namespace PawAI.Garden.View
             else _pet.LeadTo(g);
         }
 
-        private void HandleFood(GestureEvent e, bool onGround, Vector3 g)
+        private void HandleFood(GestureEvent e, Vector2 screen, bool onGround, Vector3 g)
         {
             if (_pet == null) return;   // thú đã mất: khay đồ ăn không dùng được
-            switch (e.Kind)
-            {
-                case GestureKind.Tap:   // Dat 16/12: chạm khay = bong bóng chọn món (hạt / cá / táo / sữa), bé ra chòi ăn từ từ
-                    OpenFoodMenu();
-                    _log.Info("[PawAI] Mẹo: chạm khay chọn món, hoặc kéo khay thả tô xuống cạnh bé");
-                    break;
-                case GestureKind.DragStart:
-                    if (_food != null) _food.Drop();
-                    _food = FoodItemView.Spawn(transform, onGround ? g : _pet.transform.position, TrayFood());
-                    break;
-                case GestureKind.DragMove:
-                    if (_food != null && onGround) _food.Hold(g);
-                    if (_food != null) _pet.SeeFood(_food.transform.position);   // Phase 24: bé ngước nhìn theo, đói thì nhảy cẫng
-                    break;
-                case GestureKind.DragEnd:
-                    if (_food == null) break;
-                    Vector3 pet = _pet.transform.position;
-                    Vector3 drop = onGround ? g : _food.transform.position;
-                    pet.y = drop.y = 0f;
-                    // thả tô xuống đất gần bé: bé chạy tới ăn từ từ (thả xa quá thì tô rơi mất như cũ)
-                    if (Vector3.Distance(pet, drop) <= Mathf.Max(_cfg.FeedReach, 3f) && Serve(_food.Kind, onGround ? g : _food.transform.position))
-                        _food.Place();
-                    else _food.Drop();
-                    _food = null;
-                    _pet.SeeFood(null);
-                    break;
-            }
+            // Dat 17/12: "khay thức ăn bấm vào chọn fill món gì, chứ không kéo thả nữa, khó chọn": chạm khay = thẻ chọn món,
+            // bé ra trước khay ăn từ từ. Kéo từ khay giờ chỉ là kéo camera như kéo trên cỏ.
+            if (e.Kind == GestureKind.Tap) OpenFoodMenu();
+            else HandleGround(e, screen, onGround, g);
         }
 
-        private FoodKind TrayFood() => _pet.Meals != null ? _pet.Meals.TrayFood(_picked) : (_pet.IsIll ? FoodKind.Porridge : FoodKind.Kibble);
 
         /// <summary>Cho ăn: được thì true; không thì dòng nhắc vì sao (ngủ / no / đang ăn dở).</summary>
         private bool Serve(FoodKind kind, Vector3 at)
@@ -696,30 +701,50 @@ namespace PawAI.Garden.View
             }
             string body = MealRules.StyleText(meals.Style) + ".";
             float thirst = meals.Thirst;
-            if (thirst >= meals.Config.ThirstyAt) body += " Bé đang khát: cho uống sữa, hoặc để bé tự ra hồ uống nước.";
+            bool thirsty = thirst >= meals.Config.ThirstyAt;
+            if (thirsty) body += " Bé đang khát: cho uống sữa, hoặc để bé tự ra hồ uống nước.";
             else if (thirst >= 0.45f) body += " Bé hơi khát rồi.";
-            body += " Kéo khay thả tô xuống cạnh bé cũng được.";
             if (_pet.IsIll)
             {
-                GardenUi.ShowChoice("Khay đồ ăn", body + " Bé đang ốm nên khay chỉ có cháo.", new[] { "Cháo · ấm bụng, chăm kỹ", "Thôi" },
-                                    i => { if (i == 0) ServeAtHut(FoodKind.Porridge); });
+                FoodDef p = FoodBook.Of(FoodKind.Porridge);
+                GardenUi.ShowTiles("Khay đồ ăn", body + " Bé đang ốm nên khay chỉ có cháo.", new[] { p.Name }, new[] { p.Effect }, new[] { UiIcon.Bowl },
+                                   i => { if (i == 0) ServeAtHut(FoodKind.Porridge); });
                 return;
             }
             FoodKind[] tray = FoodBook.Tray;
-            var labels = new string[tray.Length + 1];
+            var names = new string[tray.Length];
+            var subs = new string[tray.Length];
+            var icons = new UiIcon[tray.Length];
+            int hot = -1;
             for (int i = 0; i < tray.Length; i++)
             {
                 FoodDef d = FoodBook.Of(tray[i]);
-                labels[i] = d.Name + " · " + d.Effect;
+                names[i] = d.Name;
+                subs[i] = Capital(d.Effect);
+                icons[i] = FoodIcon(tray[i]);
+                if (thirsty && tray[i] == FoodKind.Milk) hot = i;
             }
-            labels[tray.Length] = "Thôi";
-            GardenUi.ShowChoice("Khay đồ ăn", body, labels, i =>
+            GardenUi.ShowTiles("Khay đồ ăn", body, names, subs, icons, i =>
             {
                 if (i < 0 || i >= tray.Length) return;
-                _picked = tray[i];   // kéo khay lần sau cũng ra món này
+                _picked = tray[i];
                 ServeAtHut(tray[i]);
-            });
+            }, hot, hot >= 0 ? "Bé đang khát" : null);
         }
+
+        /// <summary>Icon món trên thẻ chọn món ở khay.</summary>
+        public static UiIcon FoodIcon(FoodKind kind)
+        {
+            switch (kind)
+            {
+                case FoodKind.Fish: return UiIcon.Fish;
+                case FoodKind.Milk: return UiIcon.Milk;
+                case FoodKind.Apple: case FoodKind.Fruit: return UiIcon.Apple;
+                default: return UiIcon.Bowl;
+            }
+        }
+
+        private static string Capital(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpper(s[0]) + s.Substring(1);
 
         private void ServeAtHut(FoodKind kind)
         {

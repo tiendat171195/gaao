@@ -123,7 +123,7 @@ namespace PawAI.Garden.View
             pc._cam = Camera.main;
             GardenZone hut = layout.Get(ZoneType.FoodHut);
             // điểm nhìn khi đòi ăn = khay đồ ăn (cùng chỗ GardenBuilder đặt khay)
-            pc._foodPoint = hut != null ? NVec2.Lerp(hut.UsePoint, hut.Center, 0.55f).ToGarden(0.5f) : position;
+            pc._foodPoint = hut != null ? GardenSpots.FoodTray(hut).ToGarden(0.5f) : position;
             GardenZone train = layout.Get(ZoneType.TrainingGround);
             pc._trainPoint = train != null ? train.Center.ToGarden(0.6f) : position;   // nhìn về phía hình nộm khi tập
             pc._fx = go.AddComponent<PetMoodFx>();
@@ -316,7 +316,7 @@ namespace PawAI.Garden.View
                     PetVoicePlayer.Play(VoiceMood.Sleepy, 0.4f, 0.06f);
                     if (_brain.LastWake == WakeReason.Rested) GardenUi.Toast("Bé ngủ đủ giấc, dậy rồi! Năng lượng đầy ắp", 2.5f);
                 }
-                if (_brain.Activity == PetActivity.Sleeping && !held && GardenBuilder.BedNest.HasValue && BedDistance > 0.7f && _agent.isOnNavMesh)
+                if (_brain.Activity == PetActivity.Sleeping && !held && GardenBuilder.BedNest.HasValue && BedDistance > BedReach && _agent.isOnNavMesh)
                 {
                     // ngủ mà đang ở xa chòi (vd vừa mở game, file lưu bé đang ngủ): về nằm đúng đệm trong chòi, không ngủ giữa bãi cỏ
                     _agent.Warp(GardenSpots.BedCushion.ToGarden());
@@ -397,13 +397,19 @@ namespace PawAI.Garden.View
                 if (local.magnitude > 1.5f) local = local.normalized * 1.5f;   // an toàn: bé bị đẩy xa ghế thì không bay theo
                 else _perchWorld = _benchSeat.Value - transform.position;
             }
-            else if (!_dead && !_bathHeld && a == PetActivity.Sleeping && GardenBuilder.BedNest.HasValue && BedDistance < 0.7f)
+            else if (!_dead && !_bathHeld && a == PetActivity.Sleeping && GardenBuilder.BedNest.HasValue && BedDistance < BedReach)
             {
-                // ngủ (15/12): từ trước cửa chòi nhảy qua vách thấp vào nằm giữa lòng đệm trong chòi (bé vẫn đứng trước cửa trên NavMesh)
+                // ngủ (15/12): từ trước cửa chòi nhảy qua vách thấp vào nằm giữa lòng đệm trong chòi (bé vẫn đứng trước cửa trên NavMesh).
+                // 17/12 (Dat: "bé ngủ chưa nằm lên đệm trong chòi"): bé dừng cách chỗ đứng vài chục cm thì trước đây tia nhảy bị cắt ở 1,8 m
+                // nên hình bé nằm lửng lơ trước vách chòi. Nay kéo bé về đúng chỗ đứng trước cửa rồi mới nhảy, và không cắt tia nữa.
+                if (BedDistance > 0.35f && _agent != null && _agent.isOnNavMesh && _agent.velocity.sqrMagnitude < 0.04f)
+                {
+                    _agent.Warp(GardenSpots.BedCushion.ToGarden());
+                    _sentTarget = NoTarget;
+                }
                 Vector3 nest = GardenBuilder.BedNest.Value;
                 local = transform.InverseTransformPoint(nest);
-                if (local.magnitude > 1.8f) local = local.normalized * 1.8f;   // an toàn: bé bị đẩy xa chòi thì không bay theo
-                else _perchWorld = nest - transform.position;
+                _perchWorld = nest - transform.position;
             }
             _avatar.SetPerch(local);
             if (_col != null) _col.center = ColCenter + local;
@@ -412,6 +418,9 @@ namespace PawAI.Garden.View
         /// <summary>Khoảng cách mặt đất từ bé tới chỗ đứng trước cửa chòi ngủ.</summary>
         private float BedDistance => GroundDistance(GardenSpots.BedCushion.ToGarden());
 
+        /// <summary>Bé ngủ trong khoảng này quanh chỗ đứng trước cửa chòi = ngủ trong chòi (nhảy vào đệm); xa hơn thì được đưa về chòi.</summary>
+        private const float BedReach = 1.4f;
+
         /// <summary>
         /// Vào đệm trong chòi đi ngủ (13/12, 15/12): như mèo thật, đứng trên đệm nhồi 2 chân trước vài giây, xoay người một chút rồi mới cuộn tròn.
         /// Trả về true khi đang nhồi (chưa nằm ngủ).
@@ -419,7 +428,7 @@ namespace PawAI.Garden.View
         private bool UpdateBedKnead(float dt, float speed)
         {
             if (_brain.Activity != PetActivity.Sleeping || _dead) { _kneaded = false; _kneadT = 0f; return false; }
-            if (!_kneaded && speed < 0.15f && BedDistance < 0.7f)
+            if (!_kneaded && speed < 0.15f && BedDistance < BedReach)
             {
                 _kneaded = true;
                 _kneadT = 2.6f;

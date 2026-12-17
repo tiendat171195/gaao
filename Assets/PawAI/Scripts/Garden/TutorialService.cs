@@ -303,8 +303,8 @@ namespace PawAI.Garden
                     return Try(step, "Vuốt ve " + pet, "Xoa qua xoa lại trên người " + pet + ": bé lim dim, gừ gừ, vui hẳn lên.",
                                TutorialTarget.Pet, TutorialGesture.Rub, TutorialSignal.Petted);
                 case TutorialStep.Feed:
-                    return Try(step, "Cho bé ăn", "Kéo quả táo ở khay chòi ăn rồi thả lên người " + pet + ". Bé đói sẽ hay ngó về phía khay đồ ăn.",
-                               TutorialTarget.FoodTray, TutorialGesture.Drag, TutorialSignal.Fed, TutorialTarget.Pet);
+                    return Try(step, "Cho bé ăn", "Chạm khay đồ ăn trước nhà gỗ rồi chọn món, " + pet + " sẽ ra ăn. Bé đói sẽ hay ngó về phía khay.",
+                               TutorialTarget.FoodTray, TutorialGesture.Tap, TutorialSignal.Fed);
                 case TutorialStep.Bathe:
                     return Try(step, "Tắm cho bé", "Chạm 2 lần vào hồ nước, " + pet + " sẽ chạy ra hồ tắm. Bé lấm lem, có ruồi bay quanh là cần tắm rồi.",
                                TutorialTarget.Pond, TutorialGesture.DoubleTap, TutorialSignal.Bathed);

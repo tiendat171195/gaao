@@ -297,6 +297,13 @@ namespace PawAI.Garden.View
         /// <summary>Mặt đất dưới điểm này (NavMesh; không có thì giữ độ cao bé đang đứng).</summary>
         private Vector3 Ground(Vector3 p)
         {
+            Vector3? tray = GardenBuilder.TrayFloor;   // món đặt vào khay trước nhà gỗ: giữ trong lòng khay, không thả xuống đất
+            if (tray.HasValue && (new Vector2(p.x - tray.Value.x, p.z - tray.Value.z)).sqrMagnitude < 0.09f)
+            {
+                Vector3 side = transform.position - tray.Value;   // tô nằm lệch về phía bé trong khay: bé đứng ngoài vành vẫn cúi tới
+                side.y = 0f;
+                return side.sqrMagnitude > 1e-4f ? tray.Value + side.normalized * GardenBuilder.TrayDishInset : tray.Value;
+            }
             if (NavMesh.SamplePosition(p, out NavMeshHit hit, 2f, NavMesh.AllAreas)) return hit.position;
             p.y = transform.position.y;
             return p;

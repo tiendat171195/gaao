@@ -1107,3 +1107,12 @@
   - Bãi săn: `Rock_Grey_Large` / `Rock_Grey_Medium` (fit sẵn cỡ đá Rock_Large / Rock_Medium). `ArenaScene.ModelSwap` thay đá ở chương 1 và 3 (chương 3 tô xám xanh `#7E8C90`); vườn và đường dạo giữ đá cũ.
   - Catalog fit: `Tools/Blender/garden_templates/walk_slots.json`.
   - Test: 1221 logic qua, compile check qua (cả RELEASE_CHECK). Chưa thử trong Unity: cỡ bạn thú, hướng mặt ghế / biển / đèn, màu đá xám dưới tô chương.
+
+- **17/12/2026 — Vườn rau, góc cát, sắp lại vườn, khay ăn, menu chọn** (Dat: "Vườn cây hơi xấu, khó click... Bãi cát xấu... nhà gỗ như cũ... khay thức ăn bấm vào chọn fill món gì... Menu chân mèo cũng đang bị lỗi và hơi xấu. Làm lại HUD style của các menu chọn"; góp ý layout 11:35 và 11:49):
+  - Sắp lại vườn (`GardenSpots`, `GardenModel.CreateDefault`): nhà gỗ quay lại 0° sát rào trái (cửa +X); chòi ngủ sát hông nhà phía camera, xoay `BedYaw -90` cho cửa chòi cùng hướng cửa nhà; khay ăn trước cửa nhà; ổ trứng giữa vườn (0,9; −0,9); ghế đá dưới dãy 3 lồng đèn giữa sân tập và hồ (tự quay ra ao); vườn rau sau nhà gỗ sát góc cát; cối xay gió lên sân sau góc trái; góc trước bên trái để trống (sân chơi sau này). `GardenTerrain.TerraceZ` thêm `FarmBay` (chân dốc bên trái lùi ra sau) cho đất vườn rau bằng phẳng.
+  - Cổng vườn bướm tạm tắt: `Features.FlowerArch = false` (Ánh sáng ra lồng đèn, cửa hàng ẩn cổng hoa); bướm giữ nguyên.
+  - Khay ăn: khay gỗ tròn trống dựng bằng code (bỏ model FoodTray có táo), chạm để chọn món (bỏ kéo thả); món chọn hiện ngay trong lòng khay (`GardenBuilder.TrayFloor`, tô lệch về phía bé). Vùng chạm khay ở lớp `TapOnlyLayer` 30 để NavMesh bỏ qua.
+  - Vườn rau: luống đất là lưới cong có rãnh + cục đất, cây theo từng loại đẹp hơn, chạm cả luống / cả vùng đất quanh luống đều trúng (`FarmView.PlotAt`). Góc cát: cát tô trên mặt đất có viền lượn, đá nửa chìm + sỏi + cào.
+  - Bé ngủ / chạm: chạm trúng bé được ưu tiên trước chòi (`GardenInputRouter.PetUnderFinger`), bé ngủ trong chòi chạm gần hình bé cũng tính.
+  - Menu: menu chân mèo viết lại (bảng kính tối bám theo nút, không tràn màn), `GardenUi.ShowChoice` / `ShowTiles` (thẻ 2 cột có icon) cùng một style; icon mới trong `UiIcons`.
+  - Test: 1237 logic + 10 server qua (sau khi gộp nhánh cổ / đuôi / tiếng ăn), compile check qua. Chưa thử trong Unity: hình menu, bé nằm trên đệm chòi đã xoay, ưu tiên chạm bé, luống rau / cây, đá góc cát, ghế dưới lồng đèn, khay trống + món trong khay, NavMesh quanh khay.

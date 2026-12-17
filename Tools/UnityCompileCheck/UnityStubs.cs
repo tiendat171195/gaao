@@ -102,6 +102,7 @@ namespace UnityEngine
         public GameObject() { }
         public GameObject(string name) { }
         public GameObject(string name, params Type[] components) { }
+        public int layer { get; set; }
         public bool activeSelf => true;
         public void SetActive(bool value) { }
         public Transform transform => null;
@@ -365,6 +366,10 @@ namespace UnityEngine
         public void SetNormals(List<Vector3> inNormals) { }
         public Rendering.IndexFormat indexFormat { get; set; }
         public void RecalculateBounds() { }
+        public void RecalculateNormals() { }
+        public Vector3[] vertices { get; set; }
+        public Vector2[] uv { get; set; }
+        public int[] triangles { get; set; }
         public void SetColors(List<Color> inColors) { }
         public void SetUVs(int channel, List<Vector2> uvs) { }
         public void SetUVs(int channel, List<Vector4> uvs) { }
@@ -695,6 +700,7 @@ namespace UnityEngine
     public static class Physics
     {
         public static bool Raycast(Ray ray, out RaycastHit hitInfo, float maxDistance) { hitInfo = default; return false; }
+        public static int RaycastNonAlloc(Ray ray, RaycastHit[] results, float maxDistance) => 0;
         public static void IgnoreCollision(Collider collider1, Collider collider2, bool ignore = true) { }
     }
 

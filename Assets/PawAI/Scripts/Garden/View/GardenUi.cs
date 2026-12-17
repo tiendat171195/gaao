@@ -129,17 +129,16 @@ namespace PawAI.Garden.View
 
         /// <summary>
         /// Thẻ có vài lựa chọn (vd chạm hình nộm: Huấn luyện / Đấu / Thôi; quầy hàng: các món + quảng cáo + Thôi).
-        /// Nút cuối luôn là nút sáng (Thôi). `enabled[i] == false` thì nút đó xám, không bấm được (vd thiếu Coin).
-        /// Bấm nút nào thì thẻ đóng rồi `chosen` nhận chỉ số nút đó. Nhiều nút quá thì danh sách nút cuộn được.
+        /// `enabled[i] == false` thì lựa chọn đó xám có ổ khóa, không bấm được (vd thiếu Coin).
+        /// Bấm lựa chọn nào thì thẻ đóng rồi `chosen` nhận chỉ số lựa chọn đó. Nhiều quá thì danh sách cuộn được.
+        /// `icons` (tùy chọn, cùng độ dài `options`): icon đầu mỗi hàng; không có thì tự đoán theo chữ (đoán không ra thì hàng không icon).
+        ///
+        /// 17/12 (Dat: "làm lại HUD style của các menu chọn, đẹp hơn"): bố cục kiểu bảng dưới (bottom sheet) của game nuôi thú gần đây —
+        /// đầu thẻ = đĩa icon vàng + tiêu đề canh trái + nút X (thay hàng "Thôi / Đóng / Quay lại" ở cuối); mỗi lựa chọn là 1 hàng kính
+        /// rộng hết thẻ: icon tròn, tên đậm, dòng phụ mờ (phần sau dấu " · "), mũi tên › bên phải. Thẻ ít lựa chọn (quyết định nhanh):
+        /// hàng đầu là hàng vàng nổi bật. Đúng 2 lựa chọn: 2 nút nằm ngang (chính vàng + phụ kính).
         /// </summary>
-        /// Kiểu B: lựa chọn đầu là nút nhấn vàng (việc chính), các lựa chọn giữa là kính tối, nút cuối (Thôi) mờ.
-        private static UiStyle ChoiceStyle(int i, int n, bool[] enabled)
-        {
-            if (n > 1 && i == n - 1) return UiStyle.Light;
-            return i == 0 ? UiStyle.Sun : UiStyle.Sky;
-        }
-
-        public static void ShowChoice(string title, string body, string[] options, Action<int> chosen, bool[] enabled = null)
+        public static void ShowChoice(string title, string body, string[] options, Action<int> chosen, bool[] enabled = null, UiIcon[] icons = null)
         {
             int n = options.Length;
             if (n == 1 && chosen == null)   // 1 nút "Được rồi" không làm gì: chỉ là thông báo → bong bóng tự tắt
@@ -147,56 +146,288 @@ namespace PawAI.Garden.View
                 ShowCard(title, body);
                 return;
             }
-            bool many = n > 4;
-            float bh = many ? 104f : 118f, gap = many ? 16f : 20f, step = bh + gap;
-            float bodyH = string.IsNullOrEmpty(body) ? 0f : Mathf.Clamp(Lines(body, 34, 800f) * 34f * 1.25f + 24f, 70f, 380f);
-            float head = 190f + bodyH;
-            float listH = n * step;
-            float maxList = Mathf.Max(2.5f * step, 800f - bodyH);   // bong bóng thấp: chừa chỗ thấy bé ở trên
-            bool scroll = listH > maxList;
+            bool On(int i) => enabled == null || i >= enabled.Length || enabled[i];
+            int cancel = n > 1 && IsCancel(options[n - 1]) ? n - 1 : -1;
+            bool pair = n == 2;                       // 2 nút nằm ngang
+            int rows = pair ? 0 : (cancel >= 0 ? n - 1 : n);
+            bool many = rows > 4;
+            const float W = 960f, Pad = 44f, HeadH = 128f;
+            float rowH = many ? 104f : 120f, gap = 14f, step = rowH + gap;
+            float bodyW = W - Pad * 2f;
+            float bodyH = string.IsNullOrEmpty(body) ? 0f : Mathf.Clamp(Lines(body, 32, bodyW) * 32f * 1.3f + 10f, 44f, 360f);
+            float head = Pad * 0.6f + HeadH + (bodyH > 0f ? bodyH + 18f : 0f) + 10f;
+            float listH = pair ? 124f : rows * step - gap;
+            float maxList = Mathf.Max(2.5f * step, 820f - bodyH);   // bong bóng thấp: chừa chỗ thấy bé ở trên
+            bool scroll = !pair && listH > maxList;
             float shownList = scroll ? maxList : listH;
-            float h = head + shownList + 70f, top = h * 0.5f;
+            float h = head + shownList + Pad, top = h * 0.5f;
 
             RectTransform area = Bubble("Choice", sticky: n == 1);   // 1 nút có việc (vd Đóng game) = bắt buộc bấm
             if (area == null) return;
-            RectTransform card = BubbleCard(area, new Vector2(940f, h));
-            Badge(card, IconFor(title), UiStyle.Coral);
-            Text t = Ui.Fit(Ui.Label(card, title, 54, UiTheme.Ink, TextAnchor.MiddleCenter, true), 30);
-            Box(t, new Vector2(0f, top - 118f), new Vector2(840f, 90f));
+            RectTransform card = BubbleCard(area, new Vector2(W, h));
+
+            void Pick(int index)
+            {
+                Close();
+                chosen?.Invoke(index);
+            }
+
+            // đầu thẻ: đĩa icon + tiêu đề canh trái + nút X
+            float headY = top - Pad * 0.6f - HeadH * 0.5f;
+            RectTransform disc = Ui.Node(card, "HeadIcon");
+            Ui.Place(disc, new Vector2(0.5f, 0.5f), new Vector2(-W * 0.5f + Pad + 46f, headY), new Vector2(92f, 92f));
+            Image discBack = Ui.Rounded(disc, UiTheme.Accent, 46f, "Disc");
+            Ui.Stretch(discBack.rectTransform);
+            Image headIcon = Ui.Icon(disc, IconFor(title), UiTheme.InkDark, 54f);
+            Ui.Place(headIcon.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(54f, 54f));
+            float titleL = Pad + 92f + 24f, titleR = cancel >= 0 ? Pad + 96f : Pad;
+            Text t = Ui.Fit(Ui.Label(card, title, 46, UiTheme.Ink, TextAnchor.MiddleLeft, true), 28);
+            Ui.Place(t.rectTransform, new Vector2(0.5f, 0.5f), new Vector2((titleL - titleR) * 0.5f, headY), new Vector2(W - titleL - titleR, HeadH));
+            if (cancel >= 0)
+            {
+                Button x = Ui.IconButton(card, UiIcon.Close, UiStyle.Light, 84f, "Close");
+                Ui.Place((RectTransform)x.transform, new Vector2(0.5f, 0.5f), new Vector2(W * 0.5f - Pad - 42f, headY + 4f), new Vector2(84f, 90f));
+                int ci = cancel;
+                x.onClick.AddListener(() => Pick(ci));
+            }
+            Image line = Ui.Img(card, null, UiTheme.Line, "HeadLine");
+            Ui.Place(line.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, top - Pad * 0.6f - HeadH - 2f), new Vector2(bodyW, 2f));
             if (bodyH > 0f)
             {
-                Text b = Ui.Label(card, body, 34, UiTheme.InkSoft);
-                b.lineSpacing = 1.05f;
-                Box(b, new Vector2(0f, top - 172f - bodyH * 0.5f), new Vector2(820f, bodyH));
+                Text b = Ui.Label(card, body, 32, UiTheme.InkSoft, TextAnchor.UpperLeft);
+                b.lineSpacing = 1.08f;
+                Box(b, new Vector2(0f, top - Pad * 0.6f - HeadH - 18f - bodyH * 0.5f), new Vector2(bodyW, bodyH));
+            }
+
+            float listTop = top - head;
+            if (pair)   // 2 nút ngang: chính (vàng) bên trái, phụ (kính) bên phải
+            {
+                float bw = (bodyW - 20f) * 0.5f;
+                for (int i = 0; i < 2; i++)
+                {
+                    int index = i;
+                    UiStyle style = i == 0 ? UiStyle.Sun : UiStyle.Light;
+                    Button btn = Btn(card, options[i], style, new Vector2((i == 0 ? -1f : 1f) * (bw + 20f) * 0.5f, listTop - 62f), new Vector2(bw, 118f), 40,
+                                     icons != null && i < icons.Length ? icons[i] : (UiIcon?)null);
+                    if (!On(i))
+                    {
+                        Ui.Restyle(btn, style, false);
+                        continue;
+                    }
+                    btn.onClick.AddListener(() => Pick(index));
+                }
+                return;
             }
 
             Transform list = card;
-            float y0 = top - head - bh * 0.5f + 6f;
-            if (scroll)   // nhiều nút: danh sách cuộn trong khung
+            float y0 = listTop - rowH * 0.5f;
+            if (scroll)   // nhiều lựa chọn: danh sách cuộn trong khung
             {
-                RectTransform content = ScrollBox(card, new Vector2(0f, top - head - shownList * 0.5f), new Vector2(880f, shownList), listH);
+                RectTransform content = ScrollBox(card, new Vector2(0f, listTop - shownList * 0.5f), new Vector2(bodyW + 16f, shownList), listH);
                 list = content;
-                y0 = -bh * 0.5f - 6f;
+                y0 = -rowH * 0.5f;
             }
-            var size = new Vector2(many ? 800f : 640f, bh);
+            bool decide = rows <= 3 && n > 1;   // thẻ quyết định nhanh: hàng đầu vàng nổi bật
+            int row = 0;
             for (int i = 0; i < n; i++)
             {
+                if (i == cancel) continue;
                 int index = i;
-                bool on = enabled == null || i >= enabled.Length || enabled[i];
-                UiStyle style = ChoiceStyle(i, n, enabled);
-                Button btn = Btn(list, options[i], style, new Vector2(0f, y0 - i * step), size, many ? 36 : 42);
+                UiIcon? icon = icons != null && i < icons.Length ? icons[i] : RowIcon(options[i]);
+                Button btn = ChoiceRow(list, options[i], icon, decide && row == 0 && On(i), On(i), new Vector2(0f, y0 - row * step), new Vector2(bodyW, rowH));
                 if (scroll) Anchor(btn.transform, new Vector2(0.5f, 1f));
-                if (!on)
-                {
-                    Ui.Restyle(btn, style, false);
-                    continue;
-                }
-                btn.onClick.AddListener(() =>
-                {
-                    Close();
-                    chosen?.Invoke(index);
-                });
+                row++;
+                if (On(i)) btn.onClick.AddListener(() => Pick(index));
             }
+        }
+
+        /// <summary>
+        /// Thẻ chọn dạng ô vuông 2 cột (17/12, khay đồ ăn: Dat "bấm vào chọn fill món gì, chứ không kéo thả nữa, khó chọn"):
+        /// mỗi ô = icon to trong đĩa + tên đậm + 2 dòng mô tả. Ô `highlight` có viền vàng + nhãn nhỏ `highlightTag` (vd "Bé đang khát").
+        /// Đầu thẻ giống <see cref="ShowChoice"/> (đĩa icon + tiêu đề + nút X). Chọn ô thì thẻ đóng rồi `chosen` nhận chỉ số; bấm X: -1.
+        /// </summary>
+        public static void ShowTiles(string title, string body, string[] names, string[] subs, UiIcon[] icons, Action<int> chosen,
+                                     int highlight = -1, string highlightTag = null)
+        {
+            int n = names.Length;
+            const float W = 960f, Pad = 44f, HeadH = 128f, TileH = 236f, Gap = 22f;
+            float bodyW = W - Pad * 2f;
+            float bodyH = string.IsNullOrEmpty(body) ? 0f : Mathf.Clamp(Lines(body, 32, bodyW) * 32f * 1.3f + 10f, 44f, 300f);
+            float head = Pad * 0.6f + HeadH + (bodyH > 0f ? bodyH + 18f : 0f) + 12f;
+            int lines = (n + 1) / 2;
+            float gridH = lines * TileH + (lines - 1) * Gap;
+            float h = head + gridH + Pad, top = h * 0.5f;
+            RectTransform area = Bubble("Tiles");
+            if (area == null) return;
+            RectTransform card = BubbleCard(area, new Vector2(W, h));
+            void Pick(int i)
+            {
+                Close();
+                chosen?.Invoke(i);
+            }
+            float headY = top - Pad * 0.6f - HeadH * 0.5f;
+            RectTransform disc = Ui.Node(card, "HeadIcon");
+            Ui.Place(disc, new Vector2(0.5f, 0.5f), new Vector2(-W * 0.5f + Pad + 46f, headY), new Vector2(92f, 92f));
+            Image discBack = Ui.Rounded(disc, UiTheme.Accent, 46f, "Disc");
+            Ui.Stretch(discBack.rectTransform);
+            Image headIcon = Ui.Icon(disc, IconFor(title), UiTheme.InkDark, 54f);
+            Ui.Place(headIcon.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(54f, 54f));
+            float titleL = Pad + 92f + 24f, titleR = Pad + 96f;
+            Text t = Ui.Fit(Ui.Label(card, title, 46, UiTheme.Ink, TextAnchor.MiddleLeft, true), 28);
+            Ui.Place(t.rectTransform, new Vector2(0.5f, 0.5f), new Vector2((titleL - titleR) * 0.5f, headY), new Vector2(W - titleL - titleR, HeadH));
+            Button x = Ui.IconButton(card, UiIcon.Close, UiStyle.Light, 84f, "Close");
+            Ui.Place((RectTransform)x.transform, new Vector2(0.5f, 0.5f), new Vector2(W * 0.5f - Pad - 42f, headY + 4f), new Vector2(84f, 90f));
+            x.onClick.AddListener(() => Pick(-1));
+            Image line = Ui.Img(card, null, UiTheme.Line, "HeadLine");
+            Ui.Place(line.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, top - Pad * 0.6f - HeadH - 2f), new Vector2(bodyW, 2f));
+            if (bodyH > 0f)
+            {
+                Text b = Ui.Label(card, body, 32, UiTheme.InkSoft, TextAnchor.UpperLeft);
+                b.lineSpacing = 1.08f;
+                Box(b, new Vector2(0f, top - Pad * 0.6f - HeadH - 18f - bodyH * 0.5f), new Vector2(bodyW, bodyH));
+            }
+            float tileW = (bodyW - Gap) * 0.5f;
+            for (int i = 0; i < n; i++)
+            {
+                int index = i, col = i % 2, rowI = i / 2;
+                bool hot = i == highlight;
+                float cx = (col == 0 ? -1f : 1f) * (tileW + Gap) * 0.5f;
+                if (n % 2 == 1 && i == n - 1) cx = 0f;   // ô lẻ cuối nằm giữa
+                float cy = top - head - TileH * 0.5f - rowI * (TileH + Gap);
+                RectTransform root = Ui.Node(card, "Tile");
+                Ui.Place(root, new Vector2(0.5f, 0.5f), new Vector2(cx, cy), new Vector2(tileW, TileH));
+                Image edge = Ui.Rounded(root, hot ? UiTheme.Accent : new Color(1f, 1f, 1f, 0.14f), 38f, "Edge");
+                Ui.Stretch(edge.rectTransform);
+                edge.raycastTarget = true;
+                Image face = Ui.Rounded(root, hot ? new Color(0.33f, 0.27f, 0.26f, 1f) : new Color(1f, 1f, 1f, 0.085f), 34f, "Face");
+                Ui.Stretch(face.rectTransform, hot ? 5f : 2f, hot ? 5f : 2f, hot ? 5f : 2f, hot ? 5f : 2f);
+                Image chip = Ui.Rounded(face.rectTransform, new Color(UiTheme.Accent.r, UiTheme.Accent.g, UiTheme.Accent.b, hot ? 1f : 0.18f), 56f, "Chip");
+                Ui.Place(chip.rectTransform, new Vector2(0f, 1f), new Vector2(26f + 56f, -26f - 56f), new Vector2(112f, 112f));
+                Image ic = Ui.Icon(chip.rectTransform, icons != null && i < icons.Length ? icons[i] : UiIcon.Paw, hot ? UiTheme.InkDark : UiTheme.Accent, 66f);
+                Ui.Place(ic.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(66f, 66f));
+                Text name = Ui.Fit(Ui.Label(face.rectTransform, names[i], 42, UiTheme.Ink, TextAnchor.MiddleLeft, true), 24);
+                bool tagged = hot && !string.IsNullOrEmpty(highlightTag);
+                Ui.Place(name.rectTransform, new Vector2(0f, 1f), new Vector2(26f + 112f + 22f + (tileW - 190f) * 0.5f, tagged ? -62f : -82f), new Vector2(tileW - 190f, 70f));
+                if (tagged)
+                {
+                    Image tagBack = Ui.Pill(face.rectTransform, new Vector2(Mathf.Clamp(highlightTag.Length * 15f + 36f, 120f, tileW - 180f), 40f), UiTheme.Accent, "Tag");
+                    Ui.Place(tagBack.rectTransform, new Vector2(0f, 1f), new Vector2(26f + 112f + 22f + tagBack.rectTransform.sizeDelta.x * 0.5f, -26f - 112f + 18f), tagBack.rectTransform.sizeDelta);
+                    Text tag = Ui.Fit(Ui.Label(tagBack.rectTransform, highlightTag, 24, UiTheme.InkDark, TextAnchor.MiddleCenter, true), 16);
+                    Ui.Stretch(tag.rectTransform, 12f, 0f, 12f, 0f);
+                }
+                if (subs != null && i < subs.Length && !string.IsNullOrEmpty(subs[i]))
+                {
+                    Text sub = Ui.Fit(Ui.Label(face.rectTransform, subs[i], 28, UiTheme.InkSoft, TextAnchor.UpperLeft), 18);
+                    sub.lineSpacing = 1.02f;
+                    Ui.Stretch(sub.rectTransform, 28f, 18f, 24f, 26f + 112f + 12f);
+                }
+                var btn = root.gameObject.AddComponent<Button>();
+                btn.targetGraphic = face;
+                btn.transition = Selectable.Transition.None;
+                btn.onClick.AddListener(() => Sfx.Play(SoundId.UiTap, 0.3f));
+                btn.onClick.AddListener(() => Pick(index));
+                var press = root.gameObject.AddComponent<UiPress>();
+                press.Face = face.rectTransform;
+                press.Depth = 3f;
+            }
+        }
+
+        /// <summary>Lựa chọn kiểu "Thôi / Đóng / Quay lại": thành nút X ở đầu thẻ.</summary>
+        private static bool IsCancel(string option)
+        {
+            string s = (option ?? "").Trim().ToLowerInvariant();
+            return s == "thôi" || s == "đóng" || s == "quay lại" || s == "để sau" || s == "bỏ qua" || s == "hủy" || s == "huỷ" || s == "không" ||
+                   s == "lúc khác" || s == "không cần" || s.StartsWith("thôi,") || s.StartsWith("thôi ");
+        }
+
+        /// <summary>
+        /// 1 hàng lựa chọn rộng hết thẻ: mặt kính bo góc (hàng chính: vàng), icon tròn bên trái, tên đậm + dòng phụ (phần sau " · "),
+        /// mũi tên › bên phải (khóa: ổ khóa). Bấm lún nhẹ, có tiếng "tách".
+        /// </summary>
+        private static Button ChoiceRow(Transform parent, string text, UiIcon? icon, bool primary, bool on, Vector2 pos, Vector2 size)
+        {
+            RectTransform root = Ui.Node(parent, "Row");
+            Ui.Place(root, new Vector2(0.5f, 0.5f), pos, size);
+            const float r = 34f;
+            if (primary) Ui.ShadowFor(root, r, 0.22f, 6f);
+            Color faceColor = primary ? UiTheme.Accent : new Color(1f, 1f, 1f, on ? 0.085f : 0.04f);
+            Image hit = Ui.Rounded(root, primary ? UiTheme.AccentDeep : new Color(1f, 1f, 1f, on ? 0.14f : 0.06f), r, "Edge");   // viền mảnh / mặt bên
+            Ui.Stretch(hit.rectTransform);
+            hit.raycastTarget = true;
+            Image face = Ui.Rounded(root, faceColor, r - 2f, "Face");
+            Ui.Stretch(face.rectTransform, 2f, primary ? 5f : 2f, 2f, 2f);
+            Color ink = primary ? UiTheme.InkDark : on ? UiTheme.Ink : new Color(1f, 1f, 1f, 0.42f);
+            Color soft = primary ? new Color(UiTheme.InkDark.r, UiTheme.InkDark.g, UiTheme.InkDark.b, 0.72f) : on ? UiTheme.InkSoft : new Color(1f, 1f, 1f, 0.32f);
+            float left = 30f;
+            if (icon.HasValue)
+            {
+                float d = size.y - 34f;
+                Image chip = Ui.Rounded(face.rectTransform, primary ? new Color(0.16f, 0.13f, 0.2f, 0.14f) : new Color(UiTheme.Accent.r, UiTheme.Accent.g, UiTheme.Accent.b, on ? 0.16f : 0.06f), d * 0.5f, "Chip");
+                Ui.Place(chip.rectTransform, new Vector2(0f, 0.5f), new Vector2(18f + d * 0.5f, 0f), new Vector2(d, d));
+                Image ic = Ui.Icon(chip.rectTransform, icon.Value, primary ? UiTheme.InkDark : on ? UiTheme.Accent : new Color(1f, 1f, 1f, 0.35f), d * 0.58f);
+                Ui.Place(ic.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(d * 0.58f, d * 0.58f));
+                left = 18f + d + 20f;
+            }
+            string main = text ?? "", sub = null;
+            int dot = main.IndexOf(" · ", StringComparison.Ordinal);
+            if (dot > 0)
+            {
+                sub = main.Substring(dot + 3).Trim();
+                main = main.Substring(0, dot).Trim();
+            }
+            const float right = 76f;
+            Text name = Ui.Fit(Ui.Label(face.rectTransform, main, sub != null ? 36 : 38, ink, TextAnchor.MiddleLeft, true), 22);
+            name.horizontalOverflow = HorizontalWrapMode.Wrap;
+            if (sub != null)
+            {
+                Ui.Stretch(name.rectTransform, left, size.y * 0.44f, right, 8f);
+                name.alignment = TextAnchor.LowerLeft;
+                Text subText = Ui.Fit(Ui.Label(face.rectTransform, sub, 27, soft, TextAnchor.UpperLeft), 18);
+                Ui.Stretch(subText.rectTransform, left, 8f, right, size.y * 0.56f + 2f);
+            }
+            else Ui.Stretch(name.rectTransform, left, 4f, right, 4f);
+            Image tail = Ui.Icon(face.rectTransform, on ? UiIcon.Chevron : UiIcon.Lock, primary ? UiTheme.InkDark : new Color(1f, 1f, 1f, on ? 0.5f : 0.35f), 34f);
+            Ui.Place(tail.rectTransform, new Vector2(1f, 0.5f), new Vector2(-38f, 0f), new Vector2(34f, 34f));
+
+            var b = root.gameObject.AddComponent<Button>();
+            b.targetGraphic = face;
+            b.transition = Selectable.Transition.None;
+            b.interactable = on;
+            b.onClick.AddListener(() => Sfx.Play(SoundId.UiTap, 0.3f));
+            var press = root.gameObject.AddComponent<UiPress>();
+            press.Face = face.rectTransform;
+            press.Depth = primary ? 4f : 2f;
+            return b;
+        }
+
+        /// <summary>Icon đầu hàng đoán theo chữ của lựa chọn; null = hàng không có icon (đỡ rối hơn icon đoán sai).</summary>
+        private static UiIcon? RowIcon(string option)
+        {
+            string s = (option ?? "").ToLowerInvariant();
+            int dot = s.IndexOf(" · ", StringComparison.Ordinal);
+            string head = dot > 0 ? s.Substring(0, dot) : s;
+            if (Has(head, "quảng cáo", "xem video")) return UiIcon.Play;
+            if (Has(head, "coin", "mua")) return UiIcon.Coin;
+            if (Has(head, "hướng dẫn", "mẹo")) return UiIcon.Info;
+            if (Has(head, "cài đặt", "âm thanh", "máy chủ", "chuyển máy", "mã")) return UiIcon.Gear;
+            if (Has(head, "thư", "nhiệm vụ")) return UiIcon.Mail;
+            if (Has(head, "đi dạo", "dạo")) return UiIcon.Compass;
+            if (Has(head, "săn", "đi săn", "quái")) return UiIcon.Sword;
+            if (Has(head, "đấu", "leo tháp", "tháp", "1vs1", "huấn luyện", "tập")) return UiIcon.Trophy;
+            if (Has(head, "bộ não", "model", " ai")) return UiIcon.Sparkle;
+            if (Has(head, "sổ", "nhật ký", "kỷ niệm", "công thức")) return UiIcon.Book;
+            if (Has(head, "tưới", "nước")) return UiIcon.Drop;
+            if (Has(head, "gieo", "hạt giống", "thu hoạch", "nhổ", "cây")) return UiIcon.Leaf;
+            if (head == "cá" || head.StartsWith("cá ")) return UiIcon.Fish;
+            if (Has(head, "sữa")) return UiIcon.Milk;
+            if (Has(head, "cháo", "tô", "hạt")) return UiIcon.Bowl;
+            if (Has(head, "nấu", "món", "quả", "táo", "ăn")) return UiIcon.Apple;
+            if (Has(head, "quà", "nhận")) return UiIcon.Gift;
+            if (Has(head, "đồ chơi", "bóng")) return UiIcon.Ball;
+            if (Has(head, "ảnh", "chụp")) return UiIcon.Camera;
+            if (Has(head, "xóa", "tắt")) return UiIcon.Close;
+            if (Has(head, "tải", "bật")) return UiIcon.Down;
+            return null;
         }
 
         /// <summary>

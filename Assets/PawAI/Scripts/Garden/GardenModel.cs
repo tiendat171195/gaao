@@ -63,9 +63,9 @@ namespace PawAI.Garden
                 Max = new Vector2(10f, 14f),
                 PetSpawn = new Vector2(0f, -2.5f),
             };
-            // chòi ngủ ghép sát bên phải nhà gỗ (Dat 16/12: "nhà ăn và nhà ngủ là 1, đừng để chòi ngủ ở giữa vườn nữa")
+            // chòi ngủ ghép sát bên hông nhà gỗ, phía camera (Dat 16/12: "nhà ăn và nhà ngủ là 1"; 17/12: "chòi ngủ bên hông nhà gỗ")
             l.Zones.Add(new GardenZone(ZoneType.Bed, GardenSpots.BedCenter, 1.4f, GardenSpots.BedCushion));
-            l.Zones.Add(new GardenZone(ZoneType.FoodHut, new Vector2(-7.6f, 1.6f), 1.8f, new Vector2(-7.4f, -1.4f)));   // bé đứng ăn trước hiên nhà (cửa nhìn ra vườn)
+            l.Zones.Add(new GardenZone(ZoneType.FoodHut, new Vector2(-8.15f, 1.6f), 1.8f, new Vector2(-5.3f, 0.8f)));   // tâm = nhà gỗ sát hàng rào trái (17/12); bé đứng ăn trước khay ngoài cửa
             // hồ tắm (Phase 21: hồ sâu thật, GardenTerrain.Pond): UsePoint = bãi cát phía giữa vườn, bé đứng đây rồi lội xuống nước
             l.Zones.Add(new GardenZone(ZoneType.Pond, new Vector2(6.55f, 0.6f), 2.6f, new Vector2(3.87f, -1.01f)));
             // sân tập + đấu trường (16/12): chạm hình nộm / cổng đấu trường = mở sảnh Tập luyện · 1vs1 · Leo tháp
@@ -75,24 +75,24 @@ namespace PawAI.Garden
             l.Zones.Add(new GardenZone(ZoneType.Shop, new Vector2(2.2f, -8.2f), 1.5f, new Vector2(1.5f, -6.6f)));
             // cổng vườn (16/12): góc phải phía trước, khe ở hàng rào phải (Z GateZ0..GateZ1). Biển Đi dạo + Săn quái đứng trong cổng
             l.Zones.Add(new GardenZone(ZoneType.Adventure, GardenSpots.GardenGate, 1f, GardenSpots.GardenGate + new Vector2(-1.1f, 0.2f)));
-            // vườn rau: 3 luống đất cong phía trước bên trái (16/12: "đừng chia 3 ô riêng biệt, làm giống luống đất")
-            l.Zones.Add(new GardenZone(ZoneType.Farm, new Vector2(-4.6f, -6.3f), 2.6f, new Vector2(-4.6f, -4.3f)));
+            // vườn rau: 3 luống đất cong sau lưng nhà gỗ, cạnh góc cát (17/12: "luống rau dời về gần bãi cát"; góc trước bên trái để trống làm sân chơi sau này)
+            l.Zones.Add(new GardenZone(ZoneType.Farm, new Vector2(-4.0f, 4.3f), 2.2f, new Vector2(-2.0f, 3.3f)));
             for (int i = 0; i < 3; i++)
             {
                 // luống chạy ngang, cong nhẹ; luống gần camera hơn ở dưới. Chỗ bé đứng chăm = phía sau luống (bé quay mặt về camera)
-                float z = -7.2f + i * 0.9f;
-                l.FarmPlots.Add(new Vector2(-4.6f, z));
-                l.FarmStands.Add(new Vector2(-4.6f + (i - 1) * 0.6f, z + 0.48f));
+                float z = 3.5f + i * 0.8f;
+                l.FarmPlots.Add(new Vector2(-4.0f, z));
+                l.FarmStands.Add(new Vector2(-4.0f + (i - 1) * 0.6f, z + 0.44f));
             }
-            l.FarmBasket = new Vector2(-9.05f, -0.35f);       // giỏ quả trước hiên nhà gỗ, bên trái cửa (khay ăn bên phải)
-            l.FarmBasketStand = new Vector2(-8.75f, -1.1f);
+            l.FarmBasket = new Vector2(-1.9f, 3.2f);        // giỏ quả đầu luống phía lối lên sân tập
+            l.FarmBasketStand = new Vector2(-1.45f, 2.65f);
             // góc cát đi vệ sinh: góc trái phía sau, xa chỗ ăn (16/12)
-            l.Zones.Add(new GardenZone(ZoneType.Litter, GardenSpots.LitterBox, 0.95f, GardenSpots.LitterBox + new Vector2(0.9f, -0.7f)));
+            l.Zones.Add(new GardenZone(ZoneType.Litter, GardenSpots.LitterBox, 0.95f, GardenSpots.LitterBox + new Vector2(0.3f, -1.0f)));
             l.DigSpots.AddRange(new[]
             {
                 new Vector2(-1.4f, -4.4f), new Vector2(2.5f, -10.5f), new Vector2(-7.8f, -9.5f), new Vector2(7.5f, -4.5f),
-                new Vector2(-2.4f, 4.4f), new Vector2(3.2f, 3.5f), new Vector2(-1.5f, -9.8f), new Vector2(6.5f, 8f),
-                new Vector2(-4f, 8f), new Vector2(4.8f, -7.0f), new Vector2(1.8f, 1.8f), new Vector2(-1.5f, 5.5f),
+                new Vector2(1.2f, 2.8f), new Vector2(3.2f, 3.5f), new Vector2(-1.5f, -9.8f), new Vector2(6.5f, 8f),
+                new Vector2(-4f, 8f), new Vector2(4.8f, -7.0f), new Vector2(1.8f, 1.8f), new Vector2(-6.4f, -7.6f),
             });
             return l;
         }
