@@ -14,6 +14,7 @@ namespace PawAI.Battle.View
     {
         private static readonly Color Gold = new Color(3f, 2.3f, 0.7f);
         private static readonly Color Danger = new Color(2.6f, 0.35f, 0.2f);
+        internal static readonly Color ParryGold = new Color(2.8f, 2.1f, 0.5f);
 
         private sealed class Side
         {
@@ -322,6 +323,18 @@ namespace PawAI.Battle.View
                 case HuntEventKind.PetHurt:
                     _g.Flash(CenterOf(s), new Color(2.4f, 0.3f, 0.2f), e.Value == 1 ? 1.1f : 0.6f, 0.12f);
                     if (e.Value == 1) _g.Burst(CenterOf(s), new Color(2.6f, 0.5f, 0.3f), 10, 3.5f, 0.05f, 0.3f, new Color(1f, 0.2f, 0.1f), 6f, 1.5f, true);
+                    break;
+                case HuntEventKind.PerfectDodge:   // G60: vòng xanh lạnh lan rộng + bụi sáng (thời gian như chậm lại)
+                    _g.Ring(FeetOf(s), new Color(1.2f, 2.4f, 3f), 0.6f, 3.2f, 0.5f, true);
+                    _g.Burst(CenterOf(s), new Color(1.6f, 2.6f, 3f), 14, 3.5f, 0.05f, 0.4f, null, 0f, 2f, true);
+                    break;
+                case HuntEventKind.Parry:   // G60: tia vàng tóe ra chỗ 2 bên chạm nhau
+                    _g.Flash(CenterOf(s), ParryGold, 1.4f, 0.12f);
+                    _g.Ring(CenterOf(s), ParryGold, 0.5f, 2.2f, 0.3f);
+                    _g.Burst(CenterOf(s), ParryGold, 16, 5f, 0.05f, 0.35f, new Color(1f, 0.8f, 0.3f), 6f, 1.5f, true);
+                    break;
+                case HuntEventKind.Roll:
+                    _g.Burst(FeetOf(s), new Color(1.6f, 1.6f, 1.7f), 5, 1.5f, 0.06f, 0.3f, null, 0f, 1f, true);
                     break;
                 case HuntEventKind.Dodged:
                     _g.Ring(CenterOf(s), new Color(2.2f, 2.4f, 2.6f), 0.6f, 1.5f, 0.25f);

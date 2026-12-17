@@ -139,6 +139,9 @@ namespace PawAI.Battle
 
         /// <summary>Pháo đài thép: tung xong bé có giáp (nhận đòn × ArmorFactor) bấy nhiêu giây.</summary>
         public float ArmorSeconds, ArmorFactor = 1f;
+
+        /// <summary>Bản sao nông (G60: chiêu vẽ ấn đẹp / tạm đổi sức mà không sửa bộ chiêu gốc).</summary>
+        public HuntSkillDef Copy() => (HuntSkillDef)MemberwiseClone();
     }
 
     /// <summary>Thế thủ hệ khi săn (nút thủ, từ Teen): bật lên bấy nhiêu giây.</summary>

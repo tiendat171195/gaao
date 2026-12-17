@@ -258,6 +258,40 @@ namespace PawAI.Battle
         public float CounterBonus = 1.3f;
         public float CounterSpeed = 0.25f;
 
+        // ---------------------------------------------------------------- G60: đánh theo tay (né, né chuẩn, đỡ đòn, vẽ ấn)
+
+        /// <summary>Lướt né (vuốt nhanh 1 hướng): lao RollDistance m trong RollSeconds giây, không bị trúng đòn suốt lúc lướt.
+        /// Có RollCharges lần, mỗi lần hồi lại sau RollRecharge giây.</summary>
+        public float RollDistance = 2.4f;
+        public float RollSeconds = 0.26f;
+        public int RollCharges = 2;
+        public float RollRecharge = 1.5f;
+
+        /// <summary>Né chuẩn: đòn tới trong PerfectWindow giây đầu của cú lướt. Săn quái: quái chậm lại ×WitchScale trong WitchSeconds giây.
+        /// 1vs1 / Leo tháp: đối thủ hở ExposeSeconds giây. Cả hai: đòn kế là phản đòn ×PerfectCounter.</summary>
+        public float PerfectWindow = 0.2f;
+        public float WitchSeconds = 1.6f;
+        public float WitchScale = 0.3f;
+        public float ExposeSeconds = 1.1f;
+        public float PerfectCounter = 1.6f;
+        public float RageOnPerfect = 10f;
+
+        /// <summary>Đỡ đòn: chạm đúng lúc vùng đỏ lóe vàng (ParryWindow giây cuối trước khi đòn ra) và quái trong tầm (mép ≤ ParryReach):
+        /// đòn bị hủy, quái choáng ParryStun giây (trùm / đầu đàn nửa thời gian), đòn kế phản đòn ×ParryCounter.
+        /// Chạm hụt: ParryLock giây sau không đỡ được (không spam được).</summary>
+        public float ParryWindow = 0.32f;
+        public float ParryReach = 1.3f;
+        public float ParryStun = 1.2f;
+        public float ParryCounter = 2f;
+        public float ParryLock = 0.5f;
+        public float RageOnParry = 12f;
+
+        /// <summary>Vẽ ấn chiêu: giống mẫu ≥ RunePerfect = "Hoàn hảo" ×RunePerfectPower; ≥ RuneGood = thường; dưới đó (vẫn nhận) = "Tạm" ×RuneRoughPower.</summary>
+        public float RunePerfect = 0.9f;
+        public float RuneGood = 0.82f;
+        public float RunePerfectPower = 1.25f;
+        public float RuneRoughPower = 0.85f;
+
         /// <summary>Vồ (nút đòn riêng của loài, mở từ Baby): nhảy tới quái trong PounceRange, không bị trúng đòn lúc bay.
         /// Quái đang "hở" (choáng, vừa lao húc xong, trùm bị phá thế, quái nhỏ còn ≤ OpenBelow máu) ăn ×OpenBonus.</summary>
         public float PounceRange = 3.6f;

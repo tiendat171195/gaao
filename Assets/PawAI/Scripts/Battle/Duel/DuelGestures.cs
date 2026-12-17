@@ -1,55 +1,72 @@
 using System;
+using System.Collections.Generic;
 
 namespace PawAI.Battle
 {
-    /// <summary>Thao tác nhận được khi nhấc ngón tay (Drag = chỉ kéo chạy, không ra đòn).</summary>
-    public enum DuelGesture { None = 0, Tap = 1, FlickForward = 2, FlickBack = 3, Circle = 4, Drag = 5 }
+    /// <summary>
+    /// Thao tác nhận được (G60). Tap = chạm (Vồ, hoặc đỡ đòn nếu đúng lúc lóe vàng), Flick = vuốt nhanh (lướt né theo hướng vuốt),
+    /// Hold = giữ yên tại chỗ (khiên hệ), Rune = vẽ ấn chiêu (chiêu hệ / Tuyệt chiêu), Drag = chỉ kéo chạy.
+    /// </summary>
+    public enum DuelGesture { None = 0, Tap = 1, Flick = 2, Hold = 3, Rune = 4, Drag = 5 }
 
-    /// <summary>Ngưỡng nhận dạng gesture 1vs1. Toạ độ màn hình chia cho chiều cao màn hình (0..1), nên máy nào cũng như nhau.</summary>
+    /// <summary>Ngưỡng nhận dạng gesture trận. Toạ độ màn hình chia cho chiều cao màn hình (0..1), nên máy nào cũng như nhau.</summary>
     public sealed class DuelGestureConfig
     {
         /// <summary>Chạm: nhấc tay trong bấy nhiêu giây, ngón đi chưa quá bấy nhiêu.</summary>
         public float TapSeconds = 0.25f;
         public float TapDistance = 0.035f;
 
-        /// <summary>Vuốt nhanh: nhấc tay trong bấy nhiêu giây, đi ít nhất bấy nhiêu, tốc độ trung bình ít nhất bấy nhiêu (chiều cao màn / giây).</summary>
-        public float FlickSeconds = 0.32f;
-        public float FlickDistance = 0.08f;
-        public float FlickSpeed = 0.55f;
+        /// <summary>Giữ yên (ngón đi chưa quá HoldDistance) đủ HoldSeconds giây = bật khiên hệ, ngay lúc đang giữ.</summary>
+        public float HoldSeconds = 0.42f;
+        public float HoldDistance = 0.04f;
+
+        /// <summary>Vuốt nhanh = lướt né: nhấc tay trong bấy nhiêu giây, đi ít nhất bấy nhiêu, tốc độ ít nhất bấy nhiêu (chiều cao màn / giây), nét gần thẳng.</summary>
+        public float FlickSeconds = 0.3f;
+        public float FlickDistance = 0.07f;
+        public float FlickSpeed = 0.5f;
+        public float FlickStraight = 0.8f;
 
         /// <summary>Kéo: lệch khỏi chỗ đặt tay dưới DeadZone = đứng yên; tới FullAt = chạy hết tốc.</summary>
         public float DeadZone = 0.025f;
         public float FullAt = 0.11f;
 
-        /// <summary>Vẽ vòng: tổng góc quay ≥ CircleDegrees, khung vòng ≥ CircleSize. Quay quá StartDrawDegrees thì bé đứng lại (đang vẽ, không chạy).</summary>
-        public float CircleDegrees = 290f;
-        public float CircleSize = 0.08f;
-        public float StartDrawDegrees = 160f;
-        public float CircleSeconds = 1.6f;
+        /// <summary>Vẽ ấn: nét cong / gãy (thẳng dưới RuneStraight), khung ≥ RuneSize, vẽ xong trong RuneSeconds giây, giống mẫu ≥ RuneMinScore.
+        /// Ngoặt tổng cộng quá StartDrawDegrees trong RuneSeconds giây đầu thì bé đứng lại (đang vẽ, không chạy).</summary>
+        public float RuneStraight = 0.86f;
+        public float RuneSize = 0.06f;
+        public float RuneSeconds = 1.6f;
+        public float RuneMinScore = 0.74f;
 
-        /// <summary>Lấy mẫu điểm cách nhau ít nhất bấy nhiêu (đếm góc quay không bị rung tay làm sai).</summary>
+        /// <summary>Vẽ chưa đủ giống mà vẫn trên mức này (và có ngoặt rõ) thì chỉ lại ấn gần giống nhất.</summary>
+        public float NearScore = 0.55f;
+        public float StartDrawDegrees = 140f;
+
+        /// <summary>Lấy mẫu điểm cách nhau ít nhất bấy nhiêu (đếm góc ngoặt không bị rung tay làm sai).</summary>
         public float SampleStep = 0.012f;
     }
 
     /// <summary>
-    /// Gesture trận 1vs1 (C# thuần, test được). Không có nút: 1 ngón tay làm hết.
-    ///  * <b>Giữ + kéo</b> = bé chạy theo hướng kéo (cần điều khiển ảo ở chỗ đặt tay); <b>thả</b> = đứng yên, bé tự áp sát + cào.
-    ///  * <b>Chạm nhanh</b> = <b>Vồ</b> (đòn mạnh của loài).
-    ///  * <b>Vuốt nhanh về phía đối thủ</b> = <b>chiêu hệ</b>; <b>vuốt nhanh lùi về</b> = <b>khiên hệ</b>.
-    ///  * <b>Vẽ 1 vòng</b> = <b>Tuyệt chiêu</b> (cần đầy Nộ).
-    /// Hướng trên màn được đổi ra hướng trên bãi theo camera (<see cref="SetView"/>): camera nghiêng 45°, kéo lên = đi về phía trước màn.
+    /// Gesture trận (C# thuần, test được), dùng chung Săn quái / 1vs1 / Leo tháp (G60, Dat: "phụ thuộc vào thao tác tay").
+    /// Không có nút chiêu: 1 ngón tay làm hết.
+    ///  * <b>Giữ + kéo</b> = bé chạy theo hướng kéo; <b>thả</b> = đứng yên, bé tự áp sát + cào (Dat: "Giữ tự cào").
+    ///  * <b>Chạm nhanh</b> = <b>Vồ</b>; chạm đúng lúc vùng đỏ của đối thủ lóe vàng = <b>đỡ đòn</b>.
+    ///  * <b>Vuốt nhanh</b> 1 hướng = <b>lướt né</b> theo hướng đó (lướt sát giờ đòn trúng = né chuẩn).
+    ///  * <b>Giữ yên</b> 1 chút = <b>khiên hệ</b>.
+    ///  * <b>Vẽ ấn</b> của hệ = <b>chiêu hệ</b>; vẽ ấn Tuyệt chiêu = <b>Tuyệt chiêu</b> (cần đầy Nộ). Vẽ càng giống càng mạnh.
+    /// Hướng trên màn đổi ra hướng trên bãi theo camera (<see cref="SetView"/>).
     /// </summary>
     public sealed class DuelGestures
     {
         private readonly DuelGestureConfig _c;
-        private bool _down;
+        private readonly List<GPoint> _stroke = new List<GPoint>(64);
+        private bool _down, _held;
         private float _x0, _y0, _t0, _lx, _ly, _lt;
-        private float _minX, _maxX, _minY, _maxY;
-        private float _turn;   // tổng góc quay có dấu (độ)
-        private float _absTurn;
-        private float _sx, _sy, _hx, _hy;   // điểm mẫu trước + hướng đoạn trước
+        private float _minX, _maxX, _minY, _maxY, _path;
+        private float _bend;   // tổng góc ngoặt (độ, không dấu)
+        private float _sx, _sy, _hx, _hy;
         private bool _hasHeading;
         private float _fx = 0f, _fy = 1f;   // hướng trên bãi ứng với "lên" trên màn
+        private Shape _skillRune = Shape.V, _ultRune = Shape.Z;
 
         public DuelGestures(DuelGestureConfig cfg = null)
         {
@@ -61,8 +78,11 @@ namespace PawAI.Battle
         /// <summary>Đang giữ tay.</summary>
         public bool Down => _down;
 
-        /// <summary>Đang vẽ vòng (bé đứng lại chờ).</summary>
-        public bool Drawing => _down && _absTurn >= _c.StartDrawDegrees;
+        /// <summary>Đang vẽ ấn (bé đứng lại chờ).</summary>
+        public bool Drawing => _down && !_held && _bend >= _c.StartDrawDegrees && _lt - _t0 <= _c.RuneSeconds;
+
+        /// <summary>Tiến độ giữ yên tới khiên (0..1; 0 = không giữ yên).</summary>
+        public float Hold01 => !_down || _held || Spread() > _c.HoldDistance ? 0f : Math.Min(1f, (_lt - _t0) / _c.HoldSeconds);
 
         /// <summary>Hướng chạy trên bãi (-1..1) theo ngón đang kéo; (0, 0) = đứng yên.</summary>
         public float MoveX { get; private set; }
@@ -74,8 +94,32 @@ namespace PawAI.Battle
         public float X => _lx;
         public float Y => _ly;
 
-        /// <summary>Tổng góc đã quay khi vẽ vòng (0..1 = tiến độ tới 1 vòng đủ).</summary>
-        public float Circle01 => Math.Min(1f, _absTurn / _c.CircleDegrees);
+        /// <summary>Kết quả lần nhấc tay gần nhất: hướng lướt trên bãi (Flick); ấn đã vẽ, ô (0 chiêu hệ, 3 Tuyệt chiêu), điểm giống (Rune).</summary>
+        public float FlickX { get; private set; }
+        public float FlickY { get; private set; }
+        public Shape LastRune { get; private set; }
+        public int LastSlot { get; private set; } = -1;
+        public float LastScore { get; private set; }
+
+        /// <summary>Nét cong đủ to mà không đủ giống ấn nào: ấn gần giống nhất (để chỉ lại cách vẽ). None = không có.</summary>
+        public Shape NearRune { get; private set; }
+
+        /// <summary>Tâm + cỡ khung nét vừa vẽ (màn, chia chiều cao màn): ấn mẫu bừng sáng đúng chỗ đó.</summary>
+        public float RuneCenterX => (_minX + _maxX) * 0.5f;
+        public float RuneCenterY => (_minY + _maxY) * 0.5f;
+        public float RuneSize => Math.Max(_maxX - _minX, _maxY - _minY);
+
+        /// <summary>2 ấn bé này vẽ được: chiêu hệ + Tuyệt chiêu (theo hệ, <see cref="SkillGestures.Drawn"/>).</summary>
+        public Shape SkillRune => _skillRune;
+        public Shape UltimateRune => _ultRune;
+
+        public void SetRunes(Shape skill, Shape ultimate)
+        {
+            _skillRune = skill;
+            _ultRune = ultimate;
+        }
+
+        public void SetRunes(BattleElement e) => SetRunes(SkillGestures.Drawn(e, 0), SkillGestures.Drawn(e, 3));
 
         /// <summary>Hướng "lên" trên màn ứng với hướng nào trên bãi (camera xoay theo trận).</summary>
         public void SetView(float upX, float upY)
@@ -97,17 +141,21 @@ namespace PawAI.Battle
         public void Begin(float x, float y, float t)
         {
             _down = true;
+            _held = false;
             _x0 = _lx = _sx = _minX = _maxX = x;
             _y0 = _ly = _sy = _minY = _maxY = y;
             _t0 = _lt = t;
-            _turn = _absTurn = 0f;
+            _bend = _path = 0f;
             _hasHeading = false;
+            _stroke.Clear();
+            _stroke.Add(new GPoint(x, y));
             MoveX = MoveY = 0f;
         }
 
         public void Move(float x, float y, float t)
         {
             if (!_down) return;
+            _path += (float)Math.Sqrt((x - _lx) * (x - _lx) + (y - _ly) * (y - _ly));
             _lx = x;
             _ly = y;
             _lt = t;
@@ -122,40 +170,71 @@ namespace PawAI.Battle
                 if (_hasHeading)
                 {
                     float cross = _hx * hy - _hy * hx, dot = _hx * hx + _hy * hy;
-                    float a = (float)(Math.Atan2(cross, dot) * 180.0 / Math.PI);
-                    _turn += a;
-                    _absTurn = Math.Abs(_turn);
+                    _bend += Math.Abs((float)(Math.Atan2(cross, dot) * 180.0 / Math.PI));
                 }
                 _hx = hx;
                 _hy = hy;
                 _hasHeading = true;
                 _sx = x;
                 _sy = y;
+                if (_stroke.Count < 256) _stroke.Add(new GPoint(x, y));
             }
             UpdateStick();
         }
 
-        /// <summary>
-        /// Nhấc tay: trả gesture nhận được. `towardX / towardY` = hướng từ bé tới đối thủ trên bãi (vuốt tới / lùi so theo hướng này).
-        /// </summary>
-        public DuelGesture End(float x, float y, float t, float towardX, float towardY)
+        /// <summary>Gọi mỗi frame lúc đang giữ tay: giữ yên đủ lâu thì trả <see cref="DuelGesture.Hold"/> đúng 1 lần (bật khiên ngay, chưa cần nhấc tay).</summary>
+        public DuelGesture Poll(float t)
+        {
+            if (!_down || _held) return DuelGesture.None;
+            _lt = Math.Max(_lt, t);
+            if (Spread() > _c.HoldDistance || _lt - _t0 < _c.HoldSeconds) return DuelGesture.None;
+            _held = true;
+            MoveX = MoveY = 0f;
+            return DuelGesture.Hold;
+        }
+
+        /// <summary>Nhấc tay: trả gesture nhận được (Hold đã báo lúc giữ thì nhấc tay không ra gì nữa).</summary>
+        public DuelGesture End(float x, float y, float t)
         {
             if (!_down) return DuelGesture.None;
             Move(x, y, t);
             _down = false;
             MoveX = MoveY = 0f;
+            LastRune = Shape.None;
+            LastSlot = -1;
+            LastScore = 0f;
+            NearRune = Shape.None;
+            if (_held) return DuelGesture.None;
             float dt = t - _t0;
             float dx = x - _x0, dy = y - _y0, dist = (float)Math.Sqrt(dx * dx + dy * dy);
             float size = Math.Max(_maxX - _minX, _maxY - _minY);
-            if (_absTurn >= _c.CircleDegrees && size >= _c.CircleSize && dt <= _c.CircleSeconds) return DuelGesture.Circle;
+            float straight = _path > 1e-5f ? dist / _path : 1f;
             if (dt <= _c.TapSeconds && Math.Max(dist, size) <= _c.TapDistance) return DuelGesture.Tap;
-            if (dt <= _c.FlickSeconds && dist >= _c.FlickDistance && dist / Math.Max(0.016f, dt) >= _c.FlickSpeed && _absTurn < _c.StartDrawDegrees)
+            if (dt >= _c.HoldSeconds && size <= _c.HoldDistance) return DuelGesture.Hold;
+            if (dt <= _c.RuneSeconds && size >= _c.RuneSize && straight < _c.RuneStraight && _stroke.Count >= 4)
             {
-                ToWorld(dx, dy, out float wx, out float wy);
-                return wx * towardX + wy * towardY >= 0f ? DuelGesture.FlickForward : DuelGesture.FlickBack;
+                Shape best = GestureMatcher.Best(_stroke, Candidates(), out float score);
+                if (best != Shape.None && score >= _c.RuneMinScore)
+                {
+                    LastRune = best;
+                    LastScore = score;
+                    LastSlot = best == _ultRune && best != _skillRune ? 3 : 0;
+                    return DuelGesture.Rune;
+                }
+                if (best != Shape.None && score >= _c.NearScore && _bend >= _c.StartDrawDegrees) NearRune = best;
+            }
+            if (dt <= _c.FlickSeconds && dist >= _c.FlickDistance && dist / Math.Max(0.016f, dt) >= _c.FlickSpeed && straight >= _c.FlickStraight)
+            {
+                ToWorld(dx / dist, dy / dist, out float wx, out float wy);
+                FlickX = wx;
+                FlickY = wy;
+                return DuelGesture.Flick;
             }
             return DuelGesture.Drag;
         }
+
+        /// <summary>Bản cũ (hướng tới đối thủ không còn dùng: lướt né theo đúng hướng vuốt).</summary>
+        public DuelGesture End(float x, float y, float t, float towardX, float towardY) => End(x, y, t);
 
         /// <summary>Hủy (ngón thứ 2, mất tiêu điểm...): bé đứng yên, không ra đòn.</summary>
         public void Cancel()
@@ -164,22 +243,31 @@ namespace PawAI.Battle
             MoveX = MoveY = 0f;
         }
 
-        /// <summary>Gesture ra thao tác nào trong trận.</summary>
-        public static DuelAction ActionOf(DuelGesture g)
+        /// <summary>Gesture ra thao tác nào trong trận (Rune: theo ô của ấn vừa vẽ).</summary>
+        public DuelAction ActionOf(DuelGesture g)
         {
             switch (g)
             {
                 case DuelGesture.Tap: return DuelAction.Pounce;
-                case DuelGesture.FlickForward: return DuelAction.Skill;
-                case DuelGesture.FlickBack: return DuelAction.Defend;
-                case DuelGesture.Circle: return DuelAction.Ultimate;
+                case DuelGesture.Flick: return DuelAction.Dodge;
+                case DuelGesture.Hold: return DuelAction.Defend;
+                case DuelGesture.Rune: return LastSlot == 3 ? DuelAction.Ultimate : DuelAction.Skill;
                 default: return DuelAction.None;
             }
         }
 
+        private IEnumerable<Shape> Candidates()
+        {
+            if (_skillRune != Shape.None) yield return _skillRune;
+            if (_ultRune != Shape.None && _ultRune != _skillRune) yield return _ultRune;
+        }
+
+        private float Spread() =>
+            Math.Max(Math.Max(_maxX - _minX, _maxY - _minY), (float)Math.Sqrt((_lx - _x0) * (_lx - _x0) + (_ly - _y0) * (_ly - _y0)));
+
         private void UpdateStick()
         {
-            if (Drawing)   // đang vẽ vòng: bé đứng lại
+            if (Drawing || _held)   // đang vẽ ấn / đang giữ khiên: bé đứng lại
             {
                 MoveX = MoveY = 0f;
                 return;

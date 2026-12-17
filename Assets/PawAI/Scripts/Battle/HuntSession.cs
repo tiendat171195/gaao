@@ -184,14 +184,35 @@ namespace PawAI.Battle
         public bool TookBack { get; set; }
 
         /// <summary>Nút chiêu hệ / thủ hệ / Tuyệt chiêu. false = chưa mở (Sim báo Locked) hoặc chưa dùng được. Bấm lúc Auto = lấy lại tay.</summary>
-        public bool Skill() => Press(0, () => Sim.Skill());
+        /// <summary>grade = hạng nét vẽ ấn (0 Tạm, 1 thường, 2 Hoàn hảo; -1 = bấm nút, như thường), G60.</summary>
+        public bool Skill(int grade = -1) => Press(0, () => Sim.Skill(grade));
+
+        /// <summary>Vẽ ấn chiêu hệ ở chỗ (aimX, aimY) trên bãi: nhắm quái gần chỗ vẽ.</summary>
+        public bool Skill(int grade, float aimX, float aimY) => Press(0, () => Sim.Skill(grade, aimX, aimY));
+
+        public bool Ultimate(int grade, float aimX, float aimY) => Press(2, () => Sim.Ultimate(grade, aimX, aimY));
 
         public bool Defend() => Press(1, () => Sim.Defend());
 
-        public bool Ultimate() => Press(2, () => Sim.Ultimate());
+        public bool Ultimate(int grade = -1) => Press(2, () => Sim.Ultimate(grade));
 
         /// <summary>Nút Vồ (đòn mạnh của loài, Phase 24). false = đang hồi / không có quái trong tầm.</summary>
         public bool Pounce() => Press(3, () => Sim.Pounce());
+
+        /// <summary>Chạm (G60): đúng lúc vùng đỏ lóe vàng = đỡ đòn, không thì Vồ.</summary>
+        public bool Tap() => Press(3, () => Sim.Tap());
+
+        /// <summary>Vuốt nhanh (G60): lướt né theo hướng (x, y) trên bãi. false = hết lần lướt / đang bận.</summary>
+        public bool Roll(float x, float y)
+        {
+            if (Finished) return false;
+            if (Auto)
+            {
+                Auto = false;
+                TookBack = true;
+            }
+            return Sim.Roll(x, y);
+        }
 
         private bool Press(int button, Func<bool> act)
         {

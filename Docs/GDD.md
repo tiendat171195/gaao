@@ -980,6 +980,15 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Lên Adult (tiến hóa vào hệ, chốt dạng): mở cùng lúc 3 chiêu hệ + khiên / thủ hệ + Tuyệt chiêu hệ. Ultimate: Tuyệt chiêu cấp 2.
   - Đối thủ Tháp + boss dựng thẳng bộ chiêu có hệ nên vẫn theo luật cũ (Child chiêu hệ 1, Teen chiêu hệ 2 + thủ hệ).
 - **G59 · Đếm ngược 3 · 2 · 1 · "ĐÁNH!" đầu trận (16/12/2026, `Battle/FightCountdown.cs`, `Battle/View/DuelScene.cs`, `Battle/View/HuntScene.cs`).** Dat: "leo tháp trước khi bắt đầu nên đếm ngược 3 2 1. Hiện tại chưa xong giới thiệu đã lao vào đánh". Giới thiệu (VS / tên ải) chạy hết → 3 · 2 · 1 → "ĐÁNH!"; trước đó trận đứng yên, không nhận lệnh. Áp cho Leo tháp, 1vs1, ải săn quái.
+- **G60 · Đánh theo tay: lướt né, né chuẩn, đỡ đòn, vẽ ấn (17/12/2026, `Battle/HandPlay.cs`, `Battle/Duel/DuelGestures.cs`, `Battle/RunePath.cs`, `Battle/RuneCoach.cs`, `Battle/View/GestureLayer.cs`, `Battle/View/RuneGlyph.cs`).** Dat: "phụ thuộc vào thao tác tay ... lực chiến thấp vẫn có thể thắng lực chiến cao nếu thao tác tốt", hệ skill giữ nguyên, cách ra chiêu khác theo mode, tham khảo Genshin / Final Fantasy / Assassin's Creed; "Giữ tự cào". 1 ngón làm hết:
+  - **Kéo** = chạy; **thả** = bé tự áp sát + cào (giữ như cũ).
+  - **Vuốt nhanh** 1 hướng = **lướt né** (0,26 s, không bị trúng đòn, 2 lượt, mỗi lượt hồi 1,5 s). Đòn tới trong 0,2 s đầu cú lướt = **NÉ CHUẨN**: Săn quái thì quái chậm ×0,3 trong 1,6 s (Witch Time); 1vs1 / Leo tháp thì đối thủ hở. Đòn kế là phản đòn ×1,6, +10 Nộ.
+  - **Chạm** = Vồ; chạm lúc vùng đỏ **lóe vàng** (0,32 s cuối trước khi đòn ra, quái trong tầm 1,3 m) = **ĐỠ**: hủy đòn, quái choáng 1,2 s (trùm / đầu đàn nửa), đòn kế ×2, +12 Nộ. Chạm sớm lúc có quái lấy đà = khóa đỡ 0,5 s (không spam được). 1vs1: đỡ cú Vồ của đối thủ.
+  - **Giữ yên** 0,42 s = khiên hệ.
+  - **Vẽ ấn** của hệ (`SkillGestures.Drawn`) = chiêu hệ; ấn Tuyệt chiêu = Tuyệt chiêu (cần đầy Nộ). Giống mẫu ≥ 0,9 "Hoàn hảo" ×1,25 · ≥ 0,82 thường · thấp hơn "Tạm" ×0,85. Vẽ gần giống thì nhắc lại ấn.
+  - **Khác theo mode**: Săn quái vẽ ấn ở đâu thì chiêu nhắm quái gần chỗ đó, nút chiêu cũ vẫn bấm được (thay cho vẽ); 1vs1 / Leo tháp không có nút chiêu, 5 ô ở đáy chỉ để xem (hồi chiêu, ấn cần vẽ, lượt lướt).
+  - **Hướng dẫn vẽ mới**: bảng ấn giữa màn khi chiêu vừa sẵn sàng mà trận chưa vẽ trúng (tối đa 3 lần / ấn): nét sáng màu hệ, chấm xanh bắt đầu, mũi tên cuối, chấm góc, sao chổi chạy theo nét; vệt tay vàng lấp lánh lúc vẽ; vẽ trúng thì ấn mẫu lóe đúng chỗ vẽ kèm hạng nét.
+  - Lệnh mạng 1vs1 thêm Dodge + hạng nét vẽ (`DuelCommand.Pack` bit 24–30): server cần deploy lại.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

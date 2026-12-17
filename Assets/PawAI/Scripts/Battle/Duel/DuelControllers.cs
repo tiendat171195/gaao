@@ -32,11 +32,18 @@ namespace PawAI.Battle
             _my = y;
         }
 
-        /// <summary>Thao tác vừa nhận từ gesture (thay thao tác cũ chưa ra).</summary>
-        public void Press(DuelAction action, float now)
+        private int _pendingGrade = -1;
+        private float _px, _py;
+
+        /// <summary>Thao tác vừa nhận từ gesture (thay thao tác cũ chưa ra). `grade` = hạng nét vẽ ấn (-1 = không vẽ);
+        /// lướt né: (x, y) = hướng lướt trên bãi.</summary>
+        public void Press(DuelAction action, float now, int grade = -1, float x = 0f, float y = 0f)
         {
             _pending = action;
             _pendingAt = now;
+            _pendingGrade = grade;
+            _px = x;
+            _py = y;
         }
 
         public DuelAction Pending => _pending;
@@ -53,6 +60,8 @@ namespace PawAI.Battle
                     _pending = DuelAction.None;
                 }
             }
+            if (act == DuelAction.Dodge) return DuelCommand.Roll(_px, _py);
+            if ((act == DuelAction.Skill || act == DuelAction.Ultimate) && _pendingGrade >= 0) return DuelCommand.Drawn(act, _pendingGrade, _mx, _my);
             return DuelCommand.Move(_mx, _my, act);
         }
 
@@ -62,7 +71,8 @@ namespace PawAI.Battle
             DuelFighter f = sim.Fighters[side];
             switch (a)
             {
-                case DuelAction.Pounce: return sim.PounceReady(side);
+                case DuelAction.Pounce: return sim.PounceReady(side) || sim.Parryable(side);
+                case DuelAction.Dodge: return sim.RollReady(side);
                 case DuelAction.Skill: return f.SkillDef == null || sim.SkillReady(side);
                 case DuelAction.Defend: return f.DefenseDef == null || sim.DefendReady(side);
                 case DuelAction.Ultimate: return f.UltimateDef == null || sim.UltimateReady(side);
@@ -90,6 +100,7 @@ namespace PawAI.Battle
         private int _strafe = 1;
         private float _strafeT;
         private float _mx, _my;
+        private float _rollAt = -1f;
 
         public BotController(float skill, ulong seed, BotStyle style = BotStyle.Balanced)
         {
@@ -121,9 +132,16 @@ namespace PawAI.Battle
                     _threatId = id;
                     bool notice = _rng.NextDouble() < 0.35 + 0.6 * _skill;
                     _reactAt = notice ? now + 0.05f + (float)_rng.NextDouble() * 0.45f * (1f - _skill) : float.MaxValue;
+                    // G60: có lướt né không, lướt lúc đòn còn bao giây (bot giỏi lướt sát giờ = né chuẩn)
+                    _rollAt = notice && _rng.NextDouble() < 0.15 + 0.7 * _skill ? 0.04f + (float)_rng.NextDouble() * 0.4f * (1f - _skill) : -1f;
                 }
                 if (now >= _reactAt)
                 {
+                    if (_rollAt > 0f && timeLeft <= _rollAt && sim.RollReady(side))
+                    {
+                        _rollAt = -1f;
+                        return DuelCommand.Roll(fx, fy);
+                    }
                     // không kịp chạy ra: bật khiên (bot giỏi), không thì cứ chạy
                     if (timeLeft < 0.18f && sim.DefendReady(side) && _rng.NextDouble() < _skill * GuardLove(me))
                         return DuelCommand.Do(DuelAction.Defend, fx, fy);
@@ -131,6 +149,10 @@ namespace PawAI.Battle
                 }
             }
             else _threatId = -1;
+
+            // G60 đỡ đòn: đối thủ Vồ tới / quái lóe vàng — bot giỏi hay đỡ được
+            if (sim.Parryable(side) && _rng.NextDouble() < 0.08 * _skill)
+                return Act(DuelAction.Pounce);
 
             if (now < _nextThink) return DuelCommand.Move(_mx, _my);
             _nextThink = now + 0.08f + (float)_rng.NextDouble() * (0.28f - 0.2f * _skill);

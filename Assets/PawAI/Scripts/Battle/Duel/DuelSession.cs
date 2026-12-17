@@ -21,14 +21,18 @@ namespace PawAI.Battle
 
         public DuelCommand Think(DuelSimulation sim, int side)
         {
-            DuelAction act = DuelAction.None;
             if (_queue.Count > 0 && _queue.Peek().Tick <= sim.Ticks)
             {
                 DuelCommand c = _queue.Dequeue().Command;
+                if (c.Action == DuelAction.Dodge)   // lướt né: hướng là hướng lướt, nhấc tay rồi nên đứng yên
+                {
+                    _held = default;
+                    return c;
+                }
                 _held = DuelCommand.Move(c.X, c.Y);
-                act = c.Action;
+                return c;
             }
-            return DuelCommand.Move(_held.X, _held.Y, act);
+            return DuelCommand.Move(_held.X, _held.Y);
         }
     }
 

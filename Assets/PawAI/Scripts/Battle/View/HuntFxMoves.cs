@@ -57,8 +57,9 @@ namespace PawAI.Battle.View
         }
 
         /// <summary>1 vòng đỏ báo đòn tròn (dùng cho cả vòng chính lẫn các vòng mưa đòn).</summary>
-        private void DangerCircle(HuntZone z, float p, float pulse)
+        private void DangerCircle(HuntZone z, float p, float pulse, bool parry = false)
         {
+            Color Danger = parry ? ParryGold : HuntFx.Danger, DangerEdge = parry ? ParryGold : HuntFx.DangerEdge;
             Vector3 c = Ground(z.X, z.Y);
             _g.Draw(new Glow { Pos = c, Size = z.Radius * 2f, Color = GlowFx.Hdr(Danger, 0.35f), Shape = GlowShape.Dot, Facing = GlowFacing.Ground, Opacity = 0.35f });
             _g.Draw(new Glow { Pos = c, Size = z.Radius * 2f * Mathf.Max(0.05f, p), Color = GlowFx.Hdr(Danger, 0.55f * pulse), Shape = GlowShape.Dot, Facing = GlowFacing.Ground, Opacity = 0.4f });

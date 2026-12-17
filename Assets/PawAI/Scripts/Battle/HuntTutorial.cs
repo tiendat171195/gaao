@@ -53,9 +53,9 @@ namespace PawAI.Battle
                 {
                     case Step.Move: return "Giữ và kéo ngón tay để bé chạy";
                     case Step.Release: return "Thả tay ra: bé tự đánh con quái gần nhất";
-                    case Step.Dodge: return "Vùng đỏ dưới đất là quái sắp đánh: kéo chạy ra!";
-                    case Step.Pounce: return "Nút " + _pounceName + " sáng vàng là quái đang hở: bấm ngay!";
-                    case Step.Skill: return "Nút " + _skillName + ": chiêu hệ đánh xa, có hồi chiêu";
+                    case Step.Dodge: return "Vùng đỏ: vuốt nhanh để lướt né · lóe vàng: chạm để đỡ";
+                    case Step.Pounce: return "Quái đang hở: chạm màn hoặc nút " + _pounceName + "!";
+                    case Step.Skill: return _skillName + ": vẽ ấn ngay chỗ quái, vẽ đẹp càng mạnh";
                     default: return null;
                 }
             }
@@ -76,10 +76,10 @@ namespace PawAI.Battle
                     if (kind == HuntEventKind.Bite || kind == HuntEventKind.Lunge || kind == HuntEventKind.Hit) _met = true;
                     break;
                 case Step.Dodge:
-                    if (kind == HuntEventKind.Dodged) _met = true;
+                    if (kind == HuntEventKind.Dodged || kind == HuntEventKind.Roll || kind == HuntEventKind.PerfectDodge || kind == HuntEventKind.Parry) _met = true;
                     break;
                 case Step.Pounce:
-                    if (kind == HuntEventKind.Pounce) _met = true;
+                    if (kind == HuntEventKind.Pounce || kind == HuntEventKind.Parry) _met = true;
                     break;
                 case Step.Skill:
                     if (kind == HuntEventKind.Skill) _met = true;

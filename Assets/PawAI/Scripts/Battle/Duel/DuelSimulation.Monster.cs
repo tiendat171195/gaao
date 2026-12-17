@@ -311,7 +311,7 @@ namespace PawAI.Battle
                     }
                     m.ExtraZones.Clear();
                     if (hit) Strike(f, o, SkillOf(a), a.Power, 0f, false, 1f, DuelHit.Zone);
-                    else if (near <= _h.DodgeNear && o.Alive && !o.Body.Invulnerable) Dodged(o, f);
+                    else if (near <= _h.DodgeNear && o.Alive && (!o.Body.Invulnerable || o.Body.Rolling)) Dodged(o, f);
                     ToRecover(f);
                     break;
                 }
@@ -330,7 +330,7 @@ namespace PawAI.Battle
         {
             if (!o.Alive) return;
             if (z.Touches(o.X, o.Y, o.Size * 0.6f)) Strike(f, o, SkillOf(a), a.Power, 0f, false, 1f, kind);
-            else if (z.Distance(o.X, o.Y) <= _h.DodgeNear && !o.Body.Invulnerable) Dodged(o, f);
+            else if (z.Distance(o.X, o.Y) <= _h.DodgeNear && (!o.Body.Invulnerable || o.Body.Rolling)) Dodged(o, f);
         }
 
         private void ToRecover(DuelFighter f)
@@ -388,7 +388,7 @@ namespace PawAI.Battle
                     b.X += m.Telegraph.DirX * step;
                     b.Y += m.Telegraph.DirY * step;
                     m.ChargeLeft -= step;
-                    if (!m.HitThisAttack && o.Alive && HuntMath.Dist(b.X, b.Y, o.X, o.Y) <= f.Size + o.Size * 0.8f && !o.Body.Invulnerable)
+                    if (!m.HitThisAttack && o.Alive && HuntMath.Dist(b.X, b.Y, o.X, o.Y) <= f.Size + o.Size * 0.8f && (!o.Body.Invulnerable || o.Body.Rolling))
                     {
                         m.HitThisAttack = true;
                         Strike(f, o, SkillOf(a), a.Power, 0f, false, 1f, DuelHit.Melee);
@@ -397,7 +397,7 @@ namespace PawAI.Battle
                     if (m.ChargeLeft <= 1e-3f || outside)
                     {
                         Arena.Clamp(ref b.X, ref b.Y, f.Size, false);
-                        if (!m.HitThisAttack && o.Alive && m.Telegraph.Distance(o.X, o.Y) <= _h.DodgeNear && !o.Body.Invulnerable) Dodged(o, f);
+                        if (!m.HitThisAttack && o.Alive && m.Telegraph.Distance(o.X, o.Y) <= _h.DodgeNear && (!o.Body.Invulnerable || o.Body.Rolling)) Dodged(o, f);
                         ToRecover(f);   // lao xong: choáng (dễ đánh)
                         if (outside) m.PhaseT = -0.5f;   // húc vào mép / cột pha lê: choáng lâu hơn
                     }
@@ -604,7 +604,7 @@ namespace PawAI.Battle
                     Emit(HuntEventKind.Slam, boss.Side, -1, m.Telegraph.Radius, false, m.X, m.Y, (int)MonsterMove.Smash);
                     if (m.Telegraph.Touches(o.X, o.Y, o.Size * 0.6f))
                         Strike(boss, o, MinionSkill, _cfg.MinionPower, 0f, false, 0.5f, DuelHit.Zone);
-                    else if (m.Telegraph.Distance(o.X, o.Y) <= _h.DodgeNear && !o.Body.Invulnerable) Dodged(o, boss);
+                    else if (m.Telegraph.Distance(o.X, o.Y) <= _h.DodgeNear && (!o.Body.Invulnerable || o.Body.Rolling)) Dodged(o, boss);
                     RemoveMinion(i);
                     continue;
                 }

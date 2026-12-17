@@ -112,7 +112,9 @@ namespace PawAI.Battle.View
         private DuelFx _fx;
         private IPointerInput _input;
         private DuelGestures _gestures;
-        private readonly List<Vector2> _trail = new List<Vector2>();
+        private GestureLayer _layer;
+        private RuneCoach _coach;
+        private int _coachDodge;
         private Color _trailColor;
         private bool _touching;
         private readonly List<DuelEvent> _events = new List<DuelEvent>();
@@ -195,9 +197,15 @@ namespace PawAI.Battle.View
                 foreach (BattleUi.HowToRow r in DuelHud.Rows()) _howToQueue.Enqueue(r.Head + ": " + r.Text);
                 _howToT = HowToFirstDelay;
             }
-            else _hud.Hint("Chạm = Vồ · vuốt tới = chiêu hệ · vuốt lùi = khiên · vẽ vòng = Tuyệt chiêu", 3.5f);
+            else _hud.Hint("Vuốt = lướt né · chạm lúc lóe vàng = đỡ · vẽ ấn = chiêu", 3.5f);
             _input = new LegacyPointerInput();
             _gestures = new DuelGestures();
+            _gestures.SetRunes(me.Kit.Element);
+            _layer = GestureLayer.Create(transform);
+            _layer.SetColor(_trailColor);
+            _coach = new RuneCoach();
+            _hud.SetChipRune(1, _gestures.SkillRune, _trailColor);
+            _hud.SetChipRune(3, _gestures.UltimateRune, new Color(1f, 0.62f, 0.26f));
             UpdateHud();
             _count = new FightCountdown(DuelHud.VsSeconds);
             Sfx.Music(MusicId.Battle, 0.36f);
@@ -214,7 +222,7 @@ namespace PawAI.Battle.View
         public static string KitLine(BattleKit k) =>
             (k.HasSpecies ? k.SpeciesDef.Name + " · " : "") + ElementSkills.ElementName(k.Element) + " · " + ElementSkills.StageName(k.Stage);
 
-        private static Color TrailColor(BattleElement e)
+        internal static Color TrailColor(BattleElement e)
         {
             switch (e)
             {
@@ -324,7 +332,10 @@ namespace PawAI.Battle.View
             return true;
         }
 
-        /// <summary>Ngón tay → gesture → lệnh: kéo = hướng chạy, nhấc tay = thao tác (nếu có). Vệt sáng + vòng tiến độ + cần điều khiển.</summary>
+        /// <summary>
+        /// Ngón tay → gesture → lệnh (G60): kéo = hướng chạy, giữ yên = khiên (ngay lúc giữ), nhấc tay = chạm / vuốt / ấn.
+        /// Vệt sáng theo ngón, vòng giữ yên, bảng ấn hướng dẫn (lúc chiêu vừa sẵn sàng / vừa vẽ gần giống), cần điều khiển.
+        /// </summary>
         private void ReadInput()
         {
             PointerSample p = _input.Read();
@@ -334,7 +345,11 @@ namespace PawAI.Battle.View
             _gestures.SetView(fwd.x, fwd.z);
             if (_session.Finished || _hud.ResultShown || (_hud.HowToOpen && !_session.Networked))
             {
-                if (_touching) _gestures.Cancel();
+                if (_touching)
+                {
+                    _gestures.Cancel();
+                    _layer.End();
+                }
                 _touching = false;
             }
             else
@@ -345,57 +360,73 @@ namespace PawAI.Battle.View
                         if (_touching)
                         {
                             _gestures.Begin(p.Position.x / h, p.Position.y / h, now);
-                            _trail.Clear();
-                            _trail.Add(p.Position);
+                            _layer.Begin(p.Position);
                         }
                         break;
                     case PointerPhase.Moved:
                         if (_touching)
                         {
                             _gestures.Move(p.Position.x / h, p.Position.y / h, now);
-                            AddTrail(p.Position);
+                            _layer.Move(p.Position, _gestures.Drawing);
                         }
                         break;
                     case PointerPhase.Ended:
                         if (_touching)
                         {
-                            DuelFighter me = Sim.Fighters[Me], foe = Sim.Fighters[Foe];
-                            DuelGesture g = _gestures.End(p.Position.x / h, p.Position.y / h, now, foe.X - me.X, foe.Y - me.Y);
+                            DuelGesture g = _gestures.End(p.Position.x / h, p.Position.y / h, now);
+                            _layer.End();
                             OnGesture(g, p.Position);
                         }
                         _touching = false;
                         break;
                 }
+            if (_touching && _gestures.Poll(now) == DuelGesture.Hold) OnGesture(DuelGesture.Hold, new Vector2(_gestures.X, _gestures.Y) * h);
             _local.SetMove(_gestures.MoveX, _gestures.MoveY);
             if (_gestures.MoveX != 0f || _gestures.MoveY != 0f) _firstMove = true;
             bool stick = _touching && !_gestures.Drawing && (_gestures.MoveX != 0f || _gestures.MoveY != 0f);
             _hud.SetStick(stick, new Vector2(_gestures.StartX, _gestures.StartY) * h, new Vector2(_gestures.X, _gestures.Y) * h);
-            if (!_touching && _trail.Count > 0) _trail.RemoveRange(0, Mathf.Min(_trail.Count, 3));   // nhấc tay: vệt co về đầu
-            _hud.SetTrail(_trail, _touching && _gestures.Drawing && !Sim.RageFull(Me) ? new Color(0.75f, 0.75f, 0.8f, 0.8f) : _trailColor);
-            _hud.SetCircle(new Vector2(_gestures.X, _gestures.Y) * h, _touching && _gestures.Drawing ? _gestures.Circle01 : 0f, Sim.RageFull(Me));
+            _layer.Hold(new Vector2(_gestures.StartX, _gestures.StartY) * h, _touching ? _gestures.Hold01 : 0f, Sim.DefendReady(Me));
+            Coach();
         }
 
-        private void AddTrail(Vector2 at)
+        /// <summary>Bảng ấn hướng dẫn: chiêu hệ / Tuyệt chiêu vừa sẵn sàng mà trận này chưa vẽ trúng lần nào thì hiện ấn cần vẽ.</summary>
+        private void Coach()
         {
-            if (_trail.Count > 0 && (at - _trail[_trail.Count - 1]).sqrMagnitude < 36f) return;
-            _trail.Add(at);
-            if (_trail.Count > 40) _trail.RemoveAt(0);
+            DuelFighter me = Sim.Fighters[Me];
+            Shape want = _coach.Want(Sim.SkillReady(Me) && me.SkillDef != null, Sim.UltimateReady(Me) && me.UltimateDef != null,
+                                     _gestures.SkillRune, _gestures.UltimateRune, Time.unscaledDeltaTime, out bool ult);
+            if (want == Shape.None)
+            {
+                _layer.Guide(Shape.None, null, null);
+                return;
+            }
+            HuntSkillDef def = ult ? me.UltimateDef : me.SkillDef;
+            _layer.Guide(want, "Vẽ " + ShapeBook.Name(want), def != null ? def.Name : "");
         }
 
         /// <summary>Gesture → thao tác: đưa vào hàng chờ (đệm 0,25 s) + báo ngay trên màn (tên chiêu / chưa mở / đang hồi / chưa đủ Nộ).</summary>
         private void OnGesture(DuelGesture g, Vector2 at)
         {
-            DuelAction act = DuelGestures.ActionOf(g);
+            if (g == DuelGesture.Drag && _gestures.LastRune == Shape.None && _gestures.NearRune != Shape.None)   // vẽ gần giống: chỉ lại ấn
+            {
+                _layer.Say(at, "Gần giống " + ShapeBook.Glyph(_gestures.NearRune) + " — vẽ gọn hơn", new Color(0.8f, 0.8f, 0.85f));
+                _coach.Remind(_gestures.NearRune);
+                return;
+            }
+            DuelAction act = _gestures.ActionOf(g);
             if (act == DuelAction.None) return;
             DuelFighter me = Sim.Fighters[Me];
-            int slot = act == DuelAction.Pounce ? 0 : act == DuelAction.Skill ? 1 : act == DuelAction.Defend ? 2 : 3;
+            HuntConfig hc = Sim.Config.Hunt;
+            int slot = act == DuelAction.Pounce ? 0 : act == DuelAction.Skill ? 1 : act == DuelAction.Defend ? 2 : act == DuelAction.Ultimate ? 3 : 4;
             string name;
             bool ok;
+            int grade = -1;
             switch (act)
             {
                 case DuelAction.Skill:
                     name = me.SkillDef == null ? "Mở khi lên Child" : !Sim.SkillReady(Me) ? "Đang hồi chiêu" : me.SkillDef.Name;
                     ok = me.SkillDef != null && Sim.SkillReady(Me);
+                    grade = HandPlay.RuneGrade(_gestures.LastScore, hc);
                     break;
                 case DuelAction.Defend:
                     name = me.DefenseDef == null ? "Mở khi lên Adult" : !Sim.DefendReady(Me) ? "Khiên đang hồi" : me.DefenseDef.Name;
@@ -404,14 +435,32 @@ namespace PawAI.Battle.View
                 case DuelAction.Ultimate:
                     name = me.UltimateDef == null ? "Mở khi lên Adult" : !Sim.RageFull(Me) ? "Chưa đủ Nộ" : me.UltimateDef.Name;
                     ok = me.UltimateDef != null && Sim.UltimateReady(Me);
+                    grade = HandPlay.RuneGrade(_gestures.LastScore, hc);
+                    break;
+                case DuelAction.Dodge:
+                    name = Sim.RollReady(Me) ? "" : "Hết lượt lướt";
+                    ok = Sim.RollReady(Me);
                     break;
                 default:
-                    name = Sim.PounceCooldown01(Me) > 0f ? "Đang lấy sức" : Sim.Gap > Sim.Config.Hunt.PounceRange + me.PounceDef.ExtraRange ? "Lại gần hơn" : me.PounceDef.Name;
-                    ok = Sim.PounceReady(Me);
+                    bool parry = Sim.Parryable(Me);
+                    name = parry ? "ĐỠ!" : Sim.PounceCooldown01(Me) > 0f ? "Đang lấy sức" : Sim.Gap > Sim.Config.Hunt.PounceRange + me.PounceDef.ExtraRange ? "Lại gần hơn" : me.PounceDef.Name;
+                    ok = parry || Sim.PounceReady(Me);
                     break;
             }
-            _local.Press(act, Sim.Time);   // chưa ra được ngay thì đệm 0,25 s (vừa hồi xong là ra)
-            _hud.PopGesture(at, slot, name, ok);
+            _local.Press(act, Sim.Time, grade, _gestures.FlickX, _gestures.FlickY);   // chưa ra được ngay thì đệm 0,25 s (vừa hồi xong là ra)
+            if (act == DuelAction.Dodge)
+            {
+                Vector2 d = new Vector2(at.x, at.y) - new Vector2(_gestures.StartX, _gestures.StartY) * Mathf.Max(1f, Screen.height);
+                _layer.Flick(at, d, ok);
+                if (!ok) _layer.Say(at, name, new Color(0.75f, 0.75f, 0.8f));
+            }
+            else if (g == DuelGesture.Rune)
+            {
+                float hgt = Mathf.Max(1f, Screen.height);
+                _layer.RuneHit(new Vector2(_gestures.RuneCenterX, _gestures.RuneCenterY) * hgt, _gestures.RuneSize * hgt, _gestures.LastRune, grade, name, ok);
+                if (ok) _coach.Cast(_gestures.LastRune);
+            }
+            else _hud.PopGesture(at, slot, name, ok);
             if (!ok) Sfx.Play(SoundId.Wrong, 0.25f, 1.3f);
         }
 
@@ -491,6 +540,31 @@ namespace PawAI.Battle.View
                     Sfx.PlayVaried(SoundId.Swish, 0.35f, 0.1f);
                     FxBurst.Popup(transform, vc + Vector3.up * 0.5f, "NÉ!", new Color(0.6f, 0.95f, 1f), 0.18f);
                     break;
+                case HuntEventKind.Roll:
+                    Sfx.PlayVaried(SoundId.WhooshQuick, mine ? 0.4f : 0.25f, 0.1f);
+                    break;
+                case HuntEventKind.PerfectDodge:   // G60: lướt sát giờ đòn trúng
+                    Sfx.Play(SoundId.Counter, 0.45f, 1.25f);
+                    if (mine)
+                    {
+                        _hud.Big("NÉ CHUẨN!", 0.8f);
+                        _slow = Mathf.Max(_slow, 0.45f);
+                        Shake(0.03f);
+                        if (_coachDodge < 2 && _coachDodge++ >= 0) _hud.Hint("Đối thủ đang hở — đánh ngay!", 1.4f);
+                    }
+                    else FxBurst.Popup(transform, vc + Vector3.up * 0.9f, "Né chuẩn!", new Color(0.65f, 0.95f, 1f), 0.2f);
+                    break;
+                case HuntEventKind.Parry:   // G60: chạm đúng lúc lóe vàng
+                    Sfx.Play(SoundId.Guard, 0.55f, 1.1f);
+                    Sfx.Play(SoundId.Counter, 0.4f, 0.9f);
+                    _freeze = Mathf.Max(_freeze, 0.12f);
+                    Shake(0.06f);
+                    if (mine) _hud.Big("ĐỠ!", 0.8f);
+                    else FxBurst.Popup(transform, vc + Vector3.up * 0.9f, "Bị đỡ đòn!", new Color(1f, 0.85f, 0.35f), 0.2f);
+                    break;
+                case HuntEventKind.Rune:
+                    if (mine && e.Value >= 2) Sfx.Play(SoundId.Chime, 0.4f, 1.5f);
+                    break;
                 case HuntEventKind.CounterReady:
                     if (!mine) break;
                     _slow = Mathf.Max(_slow, 0.25f);
@@ -508,7 +582,7 @@ namespace PawAI.Battle.View
                     break;
                 case HuntEventKind.RageFull:
                     if (!mine) break;
-                    if (f.UltimateDef != null) _hud.Hint("Đầy Nộ! Vẽ 1 vòng tròn để tung " + f.UltimateDef.Name, 2.2f);
+                    if (f.UltimateDef != null) _hud.Hint("Đầy Nộ! Vẽ " + ShapeBook.Name(_gestures.UltimateRune) + " để tung " + f.UltimateDef.Name, 2.2f);
                     Sfx.Play(SoundId.RageFull, 0.4f);
                     break;
                 case HuntEventKind.Locked:
@@ -548,6 +622,10 @@ namespace PawAI.Battle.View
                          h.BuffLeft > 0f ? 1f : Sim.DefendCooldown01(Me), Sim.DefendReady(Me));
             _hud.SetChip(3, me.UltimateDef != null ? me.UltimateDef.Name : "Tuyệt chiêu", me.UltimateDef == null, "mở khi lên Adult",
                          me.UltimateDef != null && !Sim.RageFull(Me) ? 1f - Sim.Rage01(Me) : 0f, Sim.UltimateReady(Me));
+            // G60: ô "Lướt né" (vuốt) với 2 vạch lượt; ô cào sáng vàng "ĐỠ!" khi đòn địch đang lóe.
+            _hud.SetChip(4, "Lướt né", false, "", h.Action == HunterAction.Roll ? 1f : 0f, Sim.RollReady(Me));
+            _hud.SetRolls(Sim.RollsLeft(Me), Sim.Config.Hunt.RollCharges, Sim.RollRecharge01(Me));
+            _hud.SetParry(Sim.Parryable(Me));
         }
 
         private void Shake(float amount) => _shake = Mathf.Max(_shake, amount);

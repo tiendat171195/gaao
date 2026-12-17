@@ -34,6 +34,7 @@ namespace PawAI.Battle.View
             public UiIcon Glyph, Shown;
             public bool Locked = true, Ready, Styled;
             public float Flash, LastCooldown;
+            public RuneGlyph Rune;   // G60: ấn cần vẽ để tung chiêu này (góc trên nút)
         }
 
         private Canvas _canvas;
@@ -46,6 +47,8 @@ namespace PawAI.Battle.View
         private bool _open;
         private Image _hintBox, _el, _elIcon;
         private BattleUi.Stick _stick;
+        private bool _parry;
+        private Image[] _rollPips;
         private readonly SkillButton[] _buttons = new SkillButton[4];
         private GameObject _result;
         private float _hintT, _bigT;
@@ -193,6 +196,17 @@ namespace PawAI.Battle.View
             ult.RageFill.fillOrigin = 2;   // bắt đầu ở đỉnh, chạy theo chiều kim đồng hồ
             ult.RageFill.fillClockwise = true;
             ult.RageFill.fillAmount = 0f;
+            // G60: 2 vạch lượt lướt né (vuốt nhanh) ngay trên nút Vồ
+            _rollPips = new Image[2];
+            for (int i = 0; i < _rollPips.Length; i++)
+            {
+                _rollPips[i] = Ui.Img(_safe, UiSprites.Dot(), Color.white, "RollPip");
+                _rollPips[i].raycastTarget = false;
+                Ui.Place(_rollPips[i].rectTransform, new Vector2(1f, 0f), new Vector2(-160f + (i - 0.5f) * 34f, 316f), new Vector2(22f, 22f));
+            }
+            Text rollTag = Ui.Label(_safe, "Vuốt = lướt", 22, new Color(1f, 1f, 1f, 0.7f), TextAnchor.MiddleCenter);
+            rollTag.raycastTarget = false;
+            Ui.Place(rollTag.rectTransform, new Vector2(1f, 0f), new Vector2(-160f, 342f), new Vector2(200f, 28f));
             ult.RageGlow = Ui.Img(ult.Root, UiSprites.SoftGlow(), new Color(1f, 0.6f, 0.2f, 0f), "Glow");
             Ui.Stretch(ult.RageGlow.rectTransform, -70f, -70f, -70f, -70f);
             ult.RageGlow.transform.SetAsFirstSibling();
@@ -228,6 +242,32 @@ namespace PawAI.Battle.View
             b.Cooldown.fillAmount = 0f;
             return b;
         }
+
+        /// <summary>Ấn cần vẽ cho nút chiêu (0 chiêu hệ, 2 Tuyệt chiêu), hiện ở góc trên nút (G60).</summary>
+        public void SetSkillRune(int slot, Shape s, Color color)
+        {
+            SkillButton b = _buttons[slot];
+            if (b.Rune == null)
+            {
+                b.Rune = new RuneGlyph(b.Root, 64f, 6f, false, "Rune");
+                Ui.Place(b.Rune.Root, new Vector2(0f, 1f), new Vector2(18f, -18f), new Vector2(64f, 64f));
+            }
+            b.Rune.Set(s, color);
+        }
+
+        /// <summary>Số lượt lướt né còn (vạch sáng) và phần đang hồi.</summary>
+        public void SetRolls(int left, int max, float recharge01)
+        {
+            if (_rollPips == null) return;
+            for (int i = 0; i < _rollPips.Length; i++)
+            {
+                _rollPips[i].gameObject.SetActive(i < max);
+                _rollPips[i].color = i < left ? new Color(0.75f, 0.95f, 1f, 0.95f) : new Color(1f, 1f, 1f, 0.2f + (i == left ? 0.5f * recharge01 : 0f));
+            }
+        }
+
+        /// <summary>Đòn quái đang lóe vàng trong tầm: nút Vồ sáng vàng đậm, đổi chữ "ĐỠ!" (chạm đâu cũng đỡ được).</summary>
+        public void SetParry(bool on) => _parry = on;
 
         /// <summary>Có quái đang hở trong tầm vồ: nút Vồ tỏa vàng nhấp nháy.</summary>
         public void SetOpen(bool open) => _open = open;
@@ -447,8 +487,8 @@ namespace PawAI.Battle.View
                 b.Root.localScale = Vector3.one * (1f + 0.4f * b.Flash + (ultFull ? 0.04f * glow : 0f));
                 if (b.OpenGlow != null)   // nút Vồ: có quái hở trong tầm thì tỏa vàng
                 {
-                    bool on = _open && b.Ready && !b.Locked;
-                    b.OpenGlow.color = new Color(1f, 0.85f, 0.3f, on ? 0.55f * glow : 0f);
+                    bool on = (_open && b.Ready && !b.Locked) || _parry;
+                    b.OpenGlow.color = _parry ? new Color(1f, 0.8f, 0.2f, 0.9f) : new Color(1f, 0.85f, 0.3f, on ? 0.55f * glow : 0f);
                     if (on) b.Root.localScale = Vector3.one * (1f + 0.4f * b.Flash + 0.06f * glow);
                 }
                 if (i == 2 && b.RageGlow != null)

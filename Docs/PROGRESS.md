@@ -1094,6 +1094,12 @@
   - `DuelHud.Count` / `HuntHud.Count`: số lớn giữa màn nảy to rồi co, tiếng chuông (số 1 cao hơn), "ĐÁNH!" kèm tiếng vào trận.
   - Test: `FightCountdownTests`. 1221 logic + 10 máy chủ qua, compile check qua. Chưa thử trong Unity.
 
+- **17/12/2026 — Đánh theo tay: lướt né, né chuẩn, đỡ đòn, vẽ ấn** (Dat: "phụ thuộc vào thao tác tay ... lực chiến thấp vẫn có thể thắng lực chiến cao nếu thao tác tốt", "Giữ tự cào"; GDD G60):
+  - Logic: `HandPlay` (lướt 2 lượt, né chuẩn, phản đòn mạnh, lóe vàng, hạng nét vẽ), `HuntSimulation.Roll / Tap / Parryable / WitchLeft`, chiêu nhắm theo chỗ vẽ (`Skill(rune, aimX, aimY)`), `DuelSimulation` lướt / đỡ / đối thủ hở, `DuelCommand` thêm Dodge + hạng nét (server cần deploy lại), bot biết lướt và đỡ.
+  - Thao tác: `DuelGestures` viết lại (chạm, vuốt, giữ yên, vẽ ấn, kéo), dùng chung Săn quái / 1vs1 / Leo tháp; `RunePath`, `RuneCoach`.
+  - View: `GestureLayer` (vệt tay, vòng giữ, bảng ấn hướng dẫn có sao chổi chạy theo nét, ấn lóe khi vẽ trúng, gió khi vuốt), `RuneGlyph`; vùng đỏ lóe vàng (`HuntFx`, Leo tháp); lăn khi lướt (`HunterView`); HUD 1vs1 5 ô chỉ xem, HUD săn quái thêm ấn trên nút + vạch lướt + nút Vồ sáng vàng lúc đỡ được.
+  - Test: `DuelGestureTests` viết lại, `HandPlayTests` mới. 1229 logic + 10 server test qua, Unity compile ok. Chưa thử trên máy thật.
+
 - **17/12/2026 — Gắn 18 model Hunyuan mới** (Dat: "tôi đã push lên rồi, bạn kiểm tra và đặt tên lại, sau đó gắn vào repo và game cho tôi nhé"):
   - Raw GLB: nhánh `raw-glb`, `Art/RawGlb/` đổi tên theo nội dung (kiểm từng file bằng ảnh render).
   - Đi dạo: 8 đồ `Walk_*` → `Resources/Garden/Props/`, 7 bạn thú `Critter_*` → `Resources/Garden/Models/` (cá xoay 90° cho đầu ra +Z). Slot đã nối sẵn từ trước nên không đổi code.

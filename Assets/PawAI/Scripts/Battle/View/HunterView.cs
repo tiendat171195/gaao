@@ -150,7 +150,8 @@ namespace PawAI.Battle.View
 
         public void Tick(Hunter h, float dt)
         {
-            float v = Follow(h.X, h.Y, h.FaceX, h.FaceY, h.Action == HunterAction.Dash, dt);
+            bool roll = h.Action == HunterAction.Roll && h.RollLeft > 0f;
+            float v = Follow(h.X, h.Y, h.FaceX, h.FaceY, h.Action == HunterAction.Dash || roll, dt);
             if (_dead) return;
 
             // nhoài tới khi cắn, giật lùi khi bị đánh, nhún khi tung chiêu, ngả người khi lướt chém
@@ -170,9 +171,19 @@ namespace PawAI.Battle.View
                 tilt = Mathf.Lerp(-22f, 30f, k);
             }
             else if (pounce) tilt = 30f * Mathf.Max(0f, 1f - h.PounceT / 0.18f);   // vừa đáp: đè xuống con mồi
-            _body.localPosition = fwd * (lunge + knock) + Vector3.up * (hop + arc);
             bool dash = h.Action == HunterAction.Dash;
             Vector3 side = new Vector3(fwd.z, 0f, -fwd.x);
+            if (roll)   // G60 lướt né: cuộn tròn 1 vòng sát đất (G60), người co lại
+            {
+                float k = Mathf.Clamp01(h.RollT / Mathf.Max(0.01f, h.RollT + h.RollLeft));
+                _body.localPosition = Vector3.up * (Mathf.Sin(k * Mathf.PI) * 0.18f);
+                _body.localRotation = Quaternion.AngleAxis(360f * k, side);
+                _body.localScale = new Vector3(0.88f, 0.82f, 0.88f);
+                _avatar.SetMoveSpeed(8f);
+                _avatar.SetPose(AvatarPose.Run);
+                return;
+            }
+            _body.localPosition = fwd * (lunge + knock) + Vector3.up * (hop + arc);
             _body.localRotation = dash ? Quaternion.AngleAxis(20f, side) : pounce ? Quaternion.AngleAxis(tilt, side) : Quaternion.identity;
             _body.localScale = dash ? new Vector3(0.92f, 0.92f, 1.12f) : pounce && !h.PounceLanded ? new Vector3(0.9f, 0.95f, 1.18f) : Vector3.one;
 

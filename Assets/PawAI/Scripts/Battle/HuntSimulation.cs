@@ -8,7 +8,7 @@ namespace PawAI.Battle
     public enum HuntOutcome { None = 0, Won = 1, Lost = 2 }
 
     /// <summary>Bé đang làm gì: đứng (tự đánh) / chạy / lao tới cắn / cắn / tung chiêu / lướt chém / bị trúng đòn / gục.</summary>
-    public enum HunterAction { Idle = 0, Move = 1, Lunge = 2, Bite = 3, Cast = 4, Dash = 5, Hurt = 6, Dead = 7, Pounce = 8 }
+    public enum HunterAction { Idle = 0, Move = 1, Lunge = 2, Bite = 3, Cast = 4, Dash = 5, Hurt = 6, Dead = 7, Pounce = 8, Roll = 9 }
 
     /// <summary>Đòn của bé trúng kiểu gì (View hiện chữ / màu riêng): khắc hệ, bị kháng, phản đòn sau né đẹp, vồ trúng quái đang hở, trùm đang bị phá thế.</summary>
     [Flags]
@@ -93,6 +93,20 @@ namespace PawAI.Battle
 
         /// <summary>Boss bé nhiễm bóng đổi hệ (Chúa Tể Bóng Đêm); Value = BattleElement mới.</summary>
         Shift,
+
+        // ---------------------------------------------------------------- G60 đánh theo tay
+
+        /// <summary>Bé lướt né (X, Y = chỗ bắt đầu); Value = số lần lướt còn lại.</summary>
+        Roll,
+
+        /// <summary>Né chuẩn: đòn tới đúng lúc vừa lướt. Săn quái: quái chậm lại; 1vs1: đối thủ hở. Target = bên / quái đã ra đòn.</summary>
+        PerfectDodge,
+
+        /// <summary>Đỡ đòn: chạm đúng lúc vùng đỏ lóe vàng, đòn bị hủy + quái choáng. Target = quái / đối thủ bị đỡ.</summary>
+        Parry,
+
+        /// <summary>Vẽ ấn chiêu: Value = 2 Hoàn hảo, 1 thường, 0 Tạm (đi cùng Skill / Ultimate cùng bước).</summary>
+        Rune,
     }
 
     /// <summary>1 việc vừa xảy ra trong bước mô phỏng (View chạy hoạt cảnh + tiếng theo).</summary>
@@ -284,6 +298,20 @@ namespace PawAI.Battle
         public float PounceFromX, PounceFromY, PounceToX, PounceToY, PounceT, PounceDur;
         public bool PounceLanded;
 
+        /// <summary>G60 lướt né: còn bao giây lướt, đã lướt bao lâu, hướng; đã dùng mấy lần lướt + bao giây nữa hồi 1 lần; cú lướt này đã né chuẩn chưa.</summary>
+        public float RollLeft, RollT, RollDirX, RollDirY;
+        public int RollSpent;
+        public float RollRecharge;
+        public bool RollPerfect;
+
+        /// <summary>Phản đòn kế ăn × bấy nhiêu (0 = ×CounterBonus thường; né chuẩn / đỡ đòn thì cao hơn).</summary>
+        public float CounterPower;
+
+        /// <summary>Chạm hụt đỡ đòn: còn bao giây chưa đỡ được.</summary>
+        public float ParryLock;
+
+        public bool Rolling => Action == HunterAction.Roll && RollLeft > 0f;
+
         public bool CounterReady => CounterLeft > 0f;
 
         public float Hp01 => MaxHp > 0f ? Math.Max(0f, Hp) / MaxHp : 0f;
@@ -291,7 +319,7 @@ namespace PawAI.Battle
         public bool Dashing => Action == HunterAction.Dash;
 
         /// <summary>Không bị đánh trúng: đang lướt chém, vừa bị trúng đòn, đang ẩn mình.</summary>
-        public bool Invulnerable => Action == HunterAction.Dash || (Action == HunterAction.Pounce && !PounceLanded) || InvulnLeft > 0f || Invisible;
+        public bool Invulnerable => Action == HunterAction.Dash || (Action == HunterAction.Roll && RollLeft > 0f) || (Action == HunterAction.Pounce && !PounceLanded) || InvulnLeft > 0f || Invisible;
     }
 
     /// <summary>Quả sáng ở màn hái quả (Phase 24): chạm vào là hái.</summary>
@@ -511,8 +539,14 @@ namespace PawAI.Battle
             Hunter.MoveY = y;
         }
 
-        /// <summary>Nút chiêu hệ. false = chưa mở (báo Locked) / đang hồi chiêu / đang bận.</summary>
-        public bool Skill()
+        /// <summary>Nút chiêu hệ. false = chưa mở (báo Locked) / đang hồi chiêu / đang bận.
+        /// `rune` = hạng nét vẽ ấn (G60: 2 Hoàn hảo, 1 thường, 0 Tạm; -1 = bấm nút / tự đánh, không có nét vẽ).</summary>
+        public bool Skill(int rune = -1) => Skill(rune, false, 0f, 0f);
+
+        /// <summary>Vẽ ấn ở Săn quái (G60): chiêu nhắm quái gần chỗ vẽ nhất (aimX, aimY trên bãi), không phải quái gần bé nhất.</summary>
+        public bool Skill(int rune, float aimX, float aimY) => Skill(rune, true, aimX, aimY);
+
+        private bool Skill(int rune, bool aim, float aimX, float aimY)
         {
             if (Outcome != HuntOutcome.None) return false;
             if (SkillDef == null)
@@ -522,7 +556,9 @@ namespace PawAI.Battle
             }
             if (!SkillReady) return false;
             Hunter.SkillCd = SkillDef.Cooldown;
-            Cast(SkillDef, HuntEventKind.Skill);
+            Aim(aim, aimX, aimY);
+            Cast(Rune(SkillDef, rune), HuntEventKind.Skill);
+            _aim = false;
             return true;
         }
 
@@ -555,7 +591,11 @@ namespace PawAI.Battle
         }
 
         /// <summary>Nút Tuyệt chiêu (Nộ phải đầy). false = chưa mở / chưa đầy Nộ.</summary>
-        public bool Ultimate()
+        public bool Ultimate(int rune = -1) => Ultimate(rune, false, 0f, 0f);
+
+        public bool Ultimate(int rune, float aimX, float aimY) => Ultimate(rune, true, aimX, aimY);
+
+        private bool Ultimate(int rune, bool aim, float aimX, float aimY)
         {
             if (Outcome != HuntOutcome.None) return false;
             if (UltimateDef == null)
@@ -565,8 +605,106 @@ namespace PawAI.Battle
             }
             if (!UltimateReady) return false;
             Hunter.Rage = 0f;
-            Cast(UltimateDef, HuntEventKind.Ultimate);
+            Aim(aim, aimX, aimY);
+            Cast(Rune(UltimateDef, rune), HuntEventKind.Ultimate);
+            _aim = false;
             return true;
+        }
+
+        private bool _aim;
+        private float _aimX, _aimY;
+
+        private void Aim(bool on, float x, float y)
+        {
+            _aim = on;
+            _aimX = x;
+            _aimY = y;
+        }
+
+        private HuntSkillDef Rune(HuntSkillDef s, int rune)
+        {
+            if (rune < 0) return s;
+            Emit(HuntEventKind.Rune, -1, 0f, false, Hunter.X, Hunter.Y, rune);
+            return HandPlay.Scaled(s, HandPlay.RunePower(rune, _cfg));
+        }
+
+        // ------------------------------------------------------------------ G60: lướt né, né chuẩn, đỡ đòn
+
+        /// <summary>Né chuẩn xong: quái chậm lại còn bao giây (Witch Time).</summary>
+        public float WitchLeft { get; private set; }
+
+        public int RollsLeft => HandPlay.RollsLeft(Hunter, _cfg);
+        public float RollRecharge01 => HandPlay.Recharge01(Hunter, _cfg);
+        public int PerfectDodges { get; private set; }
+        public int Parries { get; private set; }
+
+        /// <summary>Vuốt nhanh: lướt né theo hướng (x, y) trên bãi. false = hết lần lướt / đang bận.</summary>
+        public bool Roll(float x, float y)
+        {
+            if (Outcome != HuntOutcome.None) return false;
+            Hunter h = Hunter;
+            float fx = h.X, fy = h.Y;
+            if (!HandPlay.StartRoll(h, x, y, _cfg)) return false;
+            Emit(HuntEventKind.Roll, -1, 0f, false, fx, fy, RollsLeft);
+            return true;
+        }
+
+        /// <summary>Người chơi chạm màn (G60): có quái lóe vàng trong tầm thì đỡ đòn, không thì Vồ. (Bot / Tự đánh gọi thẳng <see cref="Pounce"/>.)</summary>
+        public bool Tap() => Outcome == HuntOutcome.None && (TryParry() || Pounce());
+
+        /// <summary>Quái đang lóe vàng (chạm lúc này là đỡ được) và đứng trong tầm đỡ.</summary>
+        public bool Parryable(HuntMonster m)
+        {
+            if (m == null || !m.IsAlive || !m.Entered || !HandPlay.ParryFlash(m, _cfg)) return false;
+            return Dist(m.X, m.Y, Hunter.X, Hunter.Y) - m.Size - _cfg.HunterSize <= _cfg.ParryReach;
+        }
+
+        /// <summary>Chạm: có quái lóe vàng trong tầm thì đỡ đòn. Chạm hụt lúc có quái đang lấy đà = khóa đỡ chút (không spam).</summary>
+        private bool TryParry()
+        {
+            Hunter h = Hunter;
+            if (h.Action == HunterAction.Dead || h.ParryLock > 0f) return false;
+            HuntMonster best = null;
+            bool winding = false;
+            foreach (HuntMonster m in _monsters)
+            {
+                if (!m.IsAlive || m.Phase != MonsterPhase.Windup) continue;
+                winding = true;
+                if (Parryable(m) && (best == null || m.WindupLeft01 < best.WindupLeft01)) best = m;
+            }
+            if (best == null)
+            {
+                if (winding) h.ParryLock = _cfg.ParryLock;
+                return false;
+            }
+            CancelWindup(best, 1f);
+            Stun(best, _cfg.ParryStun * (best.HasPoise ? 0.5f : 1f));
+            h.InvulnLeft = Math.Max(h.InvulnLeft, 0.3f);
+            HandPlay.ArmCounter(h, _cfg, _cfg.ParryCounter);
+            Face(h, best.X - h.X, best.Y - h.Y);
+            Parries++;
+            Dodges++;
+            AddRage(_cfg.RageOnParry);
+            Emit(HuntEventKind.Parry, best.Id, 0f, false, h.X, h.Y, 0);
+            return true;
+        }
+
+        /// <summary>Đòn quái tới lúc bé đang lướt: vừa lướt = né chuẩn, lướt lâu rồi = né thường.</summary>
+        private void RollEvade(HuntMonster attacker, int move)
+        {
+            Hunter h = Hunter;
+            if (HandPlay.JustRolled(h, _cfg))
+            {
+                h.RollPerfect = true;
+                PerfectDodges++;
+                WitchLeft = _cfg.WitchSeconds;
+                HandPlay.ArmCounter(h, _cfg, _cfg.PerfectCounter);
+                AddRage(_cfg.RageOnPerfect);
+                Emit(HuntEventKind.PerfectDodge, attacker != null ? attacker.Id : -1, 0f, false, h.X, h.Y, move);
+                Dodges++;
+                return;
+            }
+            if (!h.RollPerfect) Dodged(attacker != null ? attacker.Id : -1, move);
         }
 
         /// <summary>
@@ -654,8 +792,14 @@ namespace PawAI.Battle
             if (Outcome != HuntOutcome.None) return;
             UpdateHunter(dt);
             UpdateStrikes(dt);
-            UpdateShots(dt);
-            for (int i = 0; i < _monsters.Count; i++) UpdateMonster(_monsters[i], dt);   // trùm gọi quái thì danh sách dài thêm: chạy luôn
+            float mdt = dt;   // G60 né chuẩn: quái + đạn quái chậm lại (bé vẫn nhanh)
+            if (WitchLeft > 0f)
+            {
+                WitchLeft = Math.Max(0f, WitchLeft - dt);
+                mdt = dt * _cfg.WitchScale;
+            }
+            UpdateShots(dt, mdt);
+            for (int i = 0; i < _monsters.Count; i++) UpdateMonster(_monsters[i], mdt);   // trùm gọi quái thì danh sách dài thêm: chạy luôn
             Separate();
             _monsters.RemoveAll(m => m.Phase == MonsterPhase.Gone);
             _shots.RemoveAll(s => !s.Alive);
@@ -830,6 +974,14 @@ namespace PawAI.Battle
                     h.Buff = null;
                     h.Shield = 0f;
                 }
+            }
+
+            HandPlay.Recharge(h, dt, _cfg);
+            if (h.Action == HunterAction.Roll)   // G60 lướt né: lao đi, không bị trúng đòn
+            {
+                HandPlay.StepRoll(h, dt, _cfg);
+                ClampToArena(ref h.X, ref h.Y, _cfg.HunterSize);
+                return;
             }
 
             if (h.Action == HunterAction.Pounce)   // vồ: bay tới quái (không bị trúng đòn), đáp xuống thì ra đòn, khựng chút rồi thôi
@@ -1050,7 +1202,8 @@ namespace PawAI.Battle
         private void Cast(HuntSkillDef s, HuntEventKind kind)
         {
             Hunter h = Hunter;
-            HuntMonster t = Nearest(h.X, h.Y, float.MaxValue);
+            float ox = _aim ? _aimX : h.X, oy = _aim ? _aimY : h.Y;   // vẽ ấn ở Săn quái: nhắm quái gần chỗ vẽ
+            HuntMonster t = Nearest(ox, oy, float.MaxValue);
             float dx = t != null ? t.X - h.X : h.FaceX, dy = t != null ? t.Y - h.Y : h.FaceY;
             Face(h, dx, dy);
             h.BiteT = -1f;
@@ -1076,7 +1229,7 @@ namespace PawAI.Battle
                     break;
                 case HuntSkillForm.AtTargets:
                 {
-                    List<HuntMonster> targets = NearestList(h.X, h.Y, s.Count);
+                    List<HuntMonster> targets = NearestList(ox, oy, s.Count);
                     for (int i = 0; i < targets.Count; i++)
                         AddStrike(s, HuntZone.Circle(targets[i].X, targets[i].Y, s.Radius), s.Delay + i * s.Gap, i);
                     for (int i = targets.Count; i < Math.Min(s.Count, 4); i++)   // ít quái hơn số chỗ rơi: rơi quanh bé
@@ -1183,12 +1336,13 @@ namespace PawAI.Battle
             if (s.LifeSteal > 0f && dealt > 0f) Heal(dealt * s.LifeSteal);
         }
 
-        private void UpdateShots(float dt)
+        private void UpdateShots(float hdt, float mdt)
         {
             Hunter h = Hunter;
             foreach (HuntProjectile p in _shots)
             {
                 if (!p.Alive) continue;
+                float dt = p.FromHunter ? hdt : mdt;
                 float step = (float)Math.Sqrt(p.VX * p.VX + p.VY * p.VY) * dt;
                 p.X += p.VX * dt;
                 p.Y += p.VY * dt;
@@ -1247,6 +1401,11 @@ namespace PawAI.Battle
                             HurtHunter(p.Power, p.Atk, Find(p.Owner), true);
                             Gone(p);
                             continue;
+                        }
+                        if (h.Rolling && !p.NearMiss)   // lướt xuyên qua đạn
+                        {
+                            p.NearMiss = true;
+                            RollEvade(Find(p.Owner), -1);
                         }
                     }
                     else if (!p.NearMiss && d <= _cfg.DodgeNear && (h.X - p.X) * p.VX + (h.Y - p.Y) * p.VY < 0f)   // đạn sượt qua: né
@@ -1308,7 +1467,7 @@ namespace PawAI.Battle
             bool crit = counterHit || (canCrit && (h.NextCrit || _rng.NextDouble() * 100.0 < h.Crit + critBonus));
             if (crit) h.NextCrit = false;
             float def = m.DefStat * (1f - Clamp(s.ArmorPierce, 0f, 1f));
-            float mul = (crit ? _cfg.CritMultiplier : 1f) * HuntElements.Factor(s.Element, m.Def, _cfg) * (counterHit ? _cfg.CounterBonus : 1f) *
+            float mul = (crit ? _cfg.CritMultiplier : 1f) * HuntElements.Factor(s.Element, m.Def, _cfg) * (counterHit ? HandPlay.CounterMul(h, _cfg) : 1f) *
                         (m.StaggerLeft > 0f ? _cfg.StaggerBonus : 1f) * (1f + Math.Min(_cfg.ComboMax, h.Combo * _cfg.ComboStep));
             float dmg = Damage(power, h.Atk, def) * mul * Vary();
             m.Hp -= dmg;
@@ -1419,12 +1578,17 @@ namespace PawAI.Battle
 
         private void Dodged(int monsterId, int move)
         {
+            if (HandPlay.JustRolled(Hunter, _cfg))   // vừa lướt khỏi vùng đỏ đúng lúc đòn ra = né chuẩn
+            {
+                RollEvade(Find(monsterId), move);
+                return;
+            }
             Dodges++;
             AddRage(_cfg.RageOnDodge);
             Emit(HuntEventKind.Dodged, monsterId, 0f, false, Hunter.X, Hunter.Y, move);
             if (Hunter.Action == HunterAction.Dead) return;
             bool fresh = Hunter.CounterLeft <= 0f;
-            Hunter.CounterLeft = _cfg.CounterWindow;   // né đẹp: đòn kế là phản đòn
+            HandPlay.ArmCounter(Hunter, _cfg, 0f);   // né đẹp: đòn kế là phản đòn
             if (fresh) Emit(HuntEventKind.CounterReady, monsterId, 0f, false, Hunter.X, Hunter.Y, move);
         }
 
@@ -1432,7 +1596,12 @@ namespace PawAI.Battle
         private void HurtHunter(float power, float atk, HuntMonster attacker, bool ranged)
         {
             Hunter h = Hunter;
-            if (Outcome != HuntOutcome.None || h.Invulnerable) return;
+            if (Outcome != HuntOutcome.None) return;
+            if (h.Invulnerable)
+            {
+                if (h.Rolling) RollEvade(attacker, ranged ? -1 : attacker != null && attacker.Attack != null ? (int)attacker.Attack.Move : -1);
+                return;
+            }
             int id = attacker != null ? attacker.Id : -1;
             float dmg = Damage(power, atk, h.Def) * Vary();
             float taken = (h.Buff != null && h.BuffLeft > 0f ? h.Buff.DamageTaken : 1f) * h.ArmorFactor;
@@ -1815,7 +1984,7 @@ namespace PawAI.Battle
                     m.X += m.Telegraph.DirX * step;
                     m.Y += m.Telegraph.DirY * step;
                     m.ChargeLeft -= step;
-                    if (!m.HitThisAttack && Dist(m.X, m.Y, h.X, h.Y) <= m.Size + _cfg.HunterSize * 0.8f && !h.Invulnerable)
+                    if (!m.HitThisAttack && Dist(m.X, m.Y, h.X, h.Y) <= m.Size + _cfg.HunterSize * 0.8f && (!h.Invulnerable || h.Rolling))
                     {
                         m.HitThisAttack = true;
                         HurtHunter(a.Power, m.Atk, m, false);

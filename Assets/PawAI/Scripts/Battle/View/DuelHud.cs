@@ -21,18 +21,22 @@ namespace PawAI.Battle.View
         private static readonly Color MyHp = Prim.Hex("#5BE08F");
         private static readonly Color FoeHp = Prim.Hex("#FF6B6B");
         private static readonly Color RageColor = Prim.Hex("#FF9F43");
-        private const int TrailDots = 40;
 
-        /// <summary>Thẻ gesture: 0 Vồ (chạm), 1 chiêu hệ (vuốt tới), 2 khiên hệ (vuốt lùi), 3 Tuyệt chiêu (vẽ vòng).</summary>
+        /// <summary>Thẻ thao tác (G60): 0 Vồ / đỡ (chạm), 1 chiêu hệ (vẽ ấn), 2 khiên hệ (giữ yên), 3 Tuyệt chiêu (vẽ ấn), 4 lướt né (vuốt).
+        /// Thẻ chiêu vẽ có ấn nhỏ thay biểu tượng; thẻ lướt có chấm số lần lướt còn.</summary>
         private sealed class Chip
         {
             public RectTransform Root;
             public Image Back, Icon, Cooldown, Glow;
             public Text Name, How, Lock;
             public UiIcon Glyph;
+            public RuneGlyph Rune;
+            public Image[] Pips;
             public bool Locked, Ready;
             public float Flash;
         }
+
+        public const int Chips = 5;
 
         private sealed class Pop
         {
@@ -58,18 +62,17 @@ namespace PawAI.Battle.View
         }
 
         private Canvas _canvas;
-        private RectTransform _safe, _quit, _circle, _timerPill, _vsFoe, _vsMe;
+        private RectTransform _safe, _quit, _timerPill, _vsFoe, _vsMe;
         private Vector2 _vsFoeTo, _vsMeTo;
         private Image _lowHp, _matchTag;
         private Text _myHpText, _foeHpText, _matchText, _rageTag;
         private float _quitArm, _lowHpLevel, _timeLeft = 99f;
-        private Image _circleFill;
         private UiBar _myHp, _foeHp, _myRage, _foeRage;
         private Image _myEl, _myElIcon, _foeEl, _foeElIcon, _hintBox;
         private Text _timer, _hint, _big, _foeSub;
         private BattleUi.Stick _stick;
-        private readonly Chip[] _chips = new Chip[4];
-        private readonly Image[] _trail = new Image[TrailDots];
+        private readonly Chip[] _chips = new Chip[Chips];
+        private bool _parry;
         private readonly List<Pop> _pops = new List<Pop>();
         private GameObject _result, _howTo, _vs;
         private float _hintT, _bigT, _vsT;
@@ -90,27 +93,8 @@ namespace PawAI.Battle.View
         private void Build(string myName, string foeName, string foeSub, Action onQuit)
         {
             _safe = Ui.Canvas("DuelCanvas", 40, out _canvas, transform);
-            for (int i = 0; i < TrailDots; i++)   // vệt ngón tay: dưới mọi thứ khác
-            {
-                Image d = Ui.Img(_canvas.transform, UiSprites.SoftGlow(), Color.clear, "Trail");
-                d.rectTransform.anchorMin = d.rectTransform.anchorMax = Vector2.zero;
-                d.raycastTarget = false;
-                d.gameObject.SetActive(false);
-                _trail[i] = d;
-            }
             _stick = new BattleUi.Stick(_canvas);
             _stick.Set(false, Vector2.zero, Vector2.zero);
-            _circle = Ui.Node(_canvas.transform, "Circle");
-            _circle.anchorMin = _circle.anchorMax = Vector2.zero;
-            _circle.sizeDelta = new Vector2(260f, 260f);
-            Image track = Ui.Img(_circle, UiSprites.Ring(10), new Color(1f, 1f, 1f, 0.18f), "Track");
-            Ui.Stretch(track.rectTransform);
-            _circleFill = Ui.Img(_circle, UiSprites.Ring(10), RageColor, "Fill");
-            Ui.Stretch(_circleFill.rectTransform);
-            _circleFill.type = Image.Type.Filled;
-            _circleFill.fillMethod = Image.FillMethod.Radial360;
-            _circleFill.fillOrigin = 2;
-            _circle.gameObject.SetActive(false);
 
             // ---- trên: đối thủ
             RectTransform top = BattleUi.Glass(_safe, "Foe", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -16f), 150f);
@@ -153,7 +137,7 @@ namespace PawAI.Battle.View
             _myRage = Ui.Bar(bot, new Vector2(820f, 12f), RageColor, new Color(0f, 0f, 0f, 0.35f), false, "MyRage");
             Ui.Place((RectTransform)_myRage.transform, new Vector2(0f, 1f), new Vector2(160f + 410f, -118f), new Vector2(820f, 12f));
             _myHpText = HpText((RectTransform)_myHp.transform);
-            _rageTag = Ui.Fit(BattleUi.Outlined(bot, "NỘ ĐẦY — VẼ VÒNG!", 22, RageColor, TextAnchor.MiddleRight, 1.5f), 12);
+            _rageTag = Ui.Fit(BattleUi.Outlined(bot, "NỘ ĐẦY — VẼ ẤN TUYỆT CHIÊU!", 22, RageColor, TextAnchor.MiddleRight, 1.5f), 12);
             Ui.Place(_rageTag.rectTransform, new Vector2(1f, 1f), new Vector2(-180f, -34f), new Vector2(320f, 40f));
             _rageTag.gameObject.SetActive(false);
 
@@ -164,10 +148,18 @@ namespace PawAI.Battle.View
             _lowHp.transform.SetAsFirstSibling();
 
             // ---- 4 thẻ gesture ngay trên thẻ dưới
-            _chips[0] = MakeChip(0, UiIcon.Paw, "Chạm", UiStyle.Coral);
-            _chips[1] = MakeChip(1, UiIcon.Up, "Vuốt tới", UiStyle.Mint);
-            _chips[2] = MakeChip(2, UiIcon.Down, "Vuốt lùi", UiStyle.Teal);
-            _chips[3] = MakeChip(3, UiIcon.Star, "Vẽ vòng", UiStyle.Gold);
+            // trái → phải: Chạm (Vồ / đỡ), Vuốt (lướt né), Giữ (khiên), Vẽ ấn (chiêu hệ), Vẽ ấn (Tuyệt chiêu)
+            _chips[0] = MakeChip(0, 0, UiIcon.Paw, "Chạm", UiStyle.Coral);
+            _chips[4] = MakeChip(4, 1, UiIcon.Bolt, "Vuốt", UiStyle.Sky);
+            _chips[2] = MakeChip(2, 2, UiIcon.Shield, "Giữ yên", UiStyle.Teal);
+            _chips[1] = MakeChip(1, 3, UiIcon.Up, "Vẽ", UiStyle.Mint);
+            _chips[3] = MakeChip(3, 4, UiIcon.Star, "Vẽ", UiStyle.Gold);
+            _chips[4].Pips = new Image[2];
+            for (int i = 0; i < 2; i++)
+            {
+                _chips[4].Pips[i] = Ui.Img(_chips[4].Back.rectTransform, UiSprites.Dot(), Color.white, "Pip");
+                Ui.Place(_chips[4].Pips[i].rectTransform, new Vector2(1f, 1f), new Vector2(-26f - i * 26f, -22f), new Vector2(18f, 18f));
+            }
 
             // ---- giữa màn
             _big = Ui.Fit(BattleUi.Outlined(_safe, "", 74, Prim.Hex("#FFE27A"), TextAnchor.MiddleCenter, 3.5f), 32);
@@ -185,24 +177,24 @@ namespace PawAI.Battle.View
             return t;
         }
 
-        private Chip MakeChip(int i, UiIcon icon, string how, UiStyle style)
+        private Chip MakeChip(int i, int col, UiIcon icon, string how, UiStyle style)
         {
-            const float w = 236f, h = 140f;
+            const float w = 196f, h = 140f, gap = 12f;
             var c = new Chip { Glyph = icon, Locked = true };
             c.Root = Ui.Node(_safe, "Chip" + i);
-            Ui.Place(c.Root, new Vector2(0.5f, 0f), new Vector2((i - 1.5f) * (w + 18f), 16f + 150f + 24f + h * 0.5f), new Vector2(w, h));
+            Ui.Place(c.Root, new Vector2(0.5f, 0f), new Vector2((col - 2f) * (w + gap), 16f + 150f + 24f + h * 0.5f), new Vector2(w, h));
             c.Glow = Ui.Img(c.Root, UiSprites.SoftGlow(), new Color(1f, 0.7f, 0.25f, 0f), "Glow");
             Ui.Stretch(c.Glow.rectTransform, -40f, -40f, -40f, -40f);
             c.Back = Ui.Rounded(c.Root, UiTheme.Main(style), 34f, "Back");
             Ui.Stretch(c.Back.rectTransform);
-            c.Icon = Ui.Icon(c.Back.rectTransform, icon, Color.white, 44f);
-            Ui.Place(c.Icon.rectTransform, new Vector2(0f, 0.5f), new Vector2(42f, 16f), new Vector2(44f, 44f));
+            c.Icon = Ui.Icon(c.Back.rectTransform, icon, Color.white, 42f);
+            Ui.Place(c.Icon.rectTransform, new Vector2(0f, 0.5f), new Vector2(40f, 20f), new Vector2(42f, 42f));
             c.How = Ui.Fit(Ui.Label(c.Back.rectTransform, how, 22, new Color(1f, 1f, 1f, 0.85f), TextAnchor.MiddleLeft), 14);
-            Ui.Place(c.How.rectTransform, new Vector2(0f, 0.5f), new Vector2(78f + 70f, 16f), new Vector2(140f, 34f));
-            c.Name = Ui.Outlined(Ui.Fit(Ui.Label(c.Back.rectTransform, "", 26, Color.white, TextAnchor.MiddleCenter, true), 14), new Color(0f, 0f, 0f, 0.3f), 1.5f);
-            Ui.Place(c.Name.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -30f), new Vector2(w - 20f, 40f));
-            c.Lock = Ui.Fit(Ui.Label(c.Back.rectTransform, "", 20, UiTheme.Ink, TextAnchor.MiddleCenter, true), 12);
-            Ui.Place(c.Lock.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -30f), new Vector2(w - 20f, 34f));
+            Ui.Place(c.How.rectTransform, new Vector2(0f, 0.5f), new Vector2(72f + 56f, 20f), new Vector2(112f, 34f));
+            c.Name = Ui.Outlined(Ui.Fit(Ui.Label(c.Back.rectTransform, "", 24, Color.white, TextAnchor.MiddleCenter, true), 12), new Color(0f, 0f, 0f, 0.3f), 1.5f);
+            Ui.Place(c.Name.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -32f), new Vector2(w - 16f, 38f));
+            c.Lock = Ui.Fit(Ui.Label(c.Back.rectTransform, "", 19, UiTheme.Ink, TextAnchor.MiddleCenter, true), 11);
+            Ui.Place(c.Lock.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -32f), new Vector2(w - 16f, 34f));
             c.Cooldown = Ui.Rounded(c.Root, new Color(0.05f, 0.03f, 0.1f, 0.55f), 34f, "Cooldown");
             Ui.Stretch(c.Cooldown.rectTransform);
             c.Cooldown.type = Image.Type.Filled;
@@ -212,6 +204,34 @@ namespace PawAI.Battle.View
             c.Cooldown.raycastTarget = false;
             return c;
         }
+
+        /// <summary>Thẻ chiêu vẽ (1 chiêu hệ, 3 Tuyệt chiêu): ấn nhỏ thay biểu tượng (vẽ đúng hình này để ra chiêu).</summary>
+        public void SetChipRune(int slot, Shape s, Color color)
+        {
+            Chip c = _chips[slot];
+            if (c.Rune == null)
+            {
+                c.Rune = new RuneGlyph(c.Back.rectTransform, 56f, 6f, false, "Rune");
+                Ui.Place(c.Rune.Root, new Vector2(0f, 0.5f), new Vector2(42f, 20f), new Vector2(56f, 56f));
+            }
+            c.Rune.Set(s, color);
+            c.How.text = "Vẽ " + ShapeBook.Glyph(s);
+        }
+
+        /// <summary>Thẻ lướt: số lần lướt còn (chấm sáng), phần đang hồi.</summary>
+        public void SetRolls(int left, int max, float recharge01)
+        {
+            Chip c = _chips[4];
+            if (c.Pips == null) return;
+            for (int i = 0; i < c.Pips.Length; i++)
+            {
+                c.Pips[i].gameObject.SetActive(i < max);
+                c.Pips[i].color = i < left ? Color.white : new Color(1f, 1f, 1f, 0.22f + (i == left ? 0.5f * recharge01 : 0f));
+            }
+        }
+
+        /// <summary>Đối thủ đang lóe vàng (chạm lúc này = đỡ đòn): thẻ Chạm tỏa vàng, đổi chữ "ĐỠ!".</summary>
+        public void SetParry(bool on) => _parry = on;
 
         // ------------------------------------------------------------------ cập nhật
 
@@ -296,38 +316,6 @@ namespace PawAI.Battle.View
 
         public void SetStick(bool active, Vector2 basePos, Vector2 knobPos) => _stick.Set(active, basePos, knobPos);
 
-        /// <summary>Vệt ngón tay (pixel màn hình, cũ → mới), màu hệ; null / rỗng = tắt.</summary>
-        public void SetTrail(IList<Vector2> points, Color color)
-        {
-            float k = _canvas.scaleFactor > 0f ? 1f / _canvas.scaleFactor : 1f;
-            int n = points != null ? Mathf.Min(points.Count, TrailDots) : 0;
-            int start = points != null ? points.Count - n : 0;
-            for (int i = 0; i < TrailDots; i++)
-            {
-                Image d = _trail[i];
-                bool on = i < n;
-                if (d.gameObject.activeSelf != on) d.gameObject.SetActive(on);
-                if (!on) continue;
-                float t = n > 1 ? i / (float)(n - 1) : 1f;   // đuôi nhỏ + mờ, đầu to + sáng
-                d.rectTransform.anchoredPosition = points[start + i] * k;
-                float size = Mathf.Lerp(18f, 64f, t);
-                d.rectTransform.sizeDelta = new Vector2(size, size);
-                d.color = new Color(color.r, color.g, color.b, color.a * Mathf.Lerp(0.08f, 0.85f, t));
-            }
-        }
-
-        /// <summary>Vòng tiến độ vẽ Tuyệt chiêu quanh ngón tay (0 = tắt).</summary>
-        public void SetCircle(Vector2 screen, float progress01, bool rageFull)
-        {
-            bool on = progress01 > 0.02f;
-            if (_circle.gameObject.activeSelf != on) _circle.gameObject.SetActive(on);
-            if (!on) return;
-            float k = _canvas.scaleFactor > 0f ? 1f / _canvas.scaleFactor : 1f;
-            _circle.anchoredPosition = screen * k;
-            _circleFill.fillAmount = progress01;
-            _circleFill.color = rageFull ? RageColor : new Color(0.75f, 0.75f, 0.8f, 0.8f);
-        }
-
         /// <summary>Gesture vừa nhận: biểu tượng + tên chiêu bung ra ở chỗ nhấc tay (ok = ra chiêu, không ok = xám + lý do).</summary>
         public void PopGesture(Vector2 screen, int slot, string text, bool ok)
         {
@@ -336,7 +324,7 @@ namespace PawAI.Battle.View
             p.Root.anchorMin = p.Root.anchorMax = Vector2.zero;
             p.Root.anchoredPosition = screen * k + new Vector2(0f, 90f);
             p.Root.sizeDelta = new Vector2(420f, 200f);
-            Color tint = ok ? (slot == 3 ? RageColor : Color.white) : new Color(0.7f, 0.7f, 0.75f);
+            Color tint = ok ? (slot == 3 ? RageColor : slot == 0 && text == "ĐỠ!" ? Prim.Hex("#FFE27A") : Color.white) : new Color(0.7f, 0.7f, 0.75f);
             p.Ring = Ui.Img(p.Root, UiSprites.Ring(8), new Color(tint.r, tint.g, tint.b, 0.9f), "Ring");
             Ui.Place(p.Ring.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 30f), new Vector2(110f, 110f));
             p.Icon = Ui.Icon(p.Root, slot >= 0 ? _chips[slot].Glyph : UiIcon.Close, tint, 64f);
@@ -446,8 +434,6 @@ namespace PawAI.Battle.View
         private void ClearInputLook()
         {
             _stick.Set(false, Vector2.zero, Vector2.zero);
-            SetTrail(null, Color.clear);
-            SetCircle(Vector2.zero, 0f, false);
             _lowHpLevel = 0f;
         }
 
@@ -590,12 +576,12 @@ namespace PawAI.Battle.View
         /// <summary>Bộ gesture cho thẻ cách chơi.</summary>
         public static BattleUi.HowToRow[] Rows() => new[]
         {
-            new BattleUi.HowToRow(UiIcon.Paw, "Giữ + kéo", "bé chạy theo hướng kéo — chạy ra khỏi vùng đỏ của đối thủ"),
-            new BattleUi.HowToRow(UiIcon.Sword, "Thả tay", "bé tự áp sát và cào đối thủ"),
-            new BattleUi.HowToRow(UiIcon.Bolt, "Chạm nhanh", "VỒ — đòn mạnh của loài, đối thủ đang hở thì đau gấp đôi"),
-            new BattleUi.HowToRow(UiIcon.Up, "Vuốt nhanh về phía đối thủ", "tung chiêu hệ"),
-            new BattleUi.HowToRow(UiIcon.Shield, "Vuốt nhanh lùi về", "bật khiên hệ"),
-            new BattleUi.HowToRow(UiIcon.Star, "Vẽ 1 vòng tròn", "Tuyệt chiêu — cần đầy Nộ (đánh trúng, né sát để tích)"),
+            new BattleUi.HowToRow(UiIcon.Paw, "Giữ + kéo", "bé chạy theo hướng kéo · thả tay là bé tự áp sát và cào"),
+            new BattleUi.HowToRow(UiIcon.Bolt, "Vuốt nhanh", "LƯỚT NÉ theo hướng vuốt · lướt sát lúc đòn tới = NÉ CHUẨN, đối thủ hở"),
+            new BattleUi.HowToRow(UiIcon.Sword, "Chạm", "VỒ · chạm đúng lúc vùng đỏ lóe VÀNG = ĐỠ ĐÒN, đối thủ choáng"),
+            new BattleUi.HowToRow(UiIcon.Up, "Vẽ ấn của hệ", "tung chiêu hệ · vẽ càng đẹp chiêu càng mạnh"),
+            new BattleUi.HowToRow(UiIcon.Shield, "Giữ yên 1 chút", "bật khiên hệ"),
+            new BattleUi.HowToRow(UiIcon.Star, "Vẽ ấn Tuyệt chiêu", "cần đầy Nộ (đánh trúng, né chuẩn, đỡ đòn để tích)"),
         };
 
         private void Update()
@@ -634,8 +620,10 @@ namespace PawAI.Battle.View
             {
                 Chip c = _chips[i];
                 c.Flash = Mathf.Max(0f, c.Flash - dt);
-                bool hot = (i == 3 && _rageFull && !c.Locked) || (c.Ready && !c.Locked && c.Flash > 0f);
-                c.Root.localScale = Vector3.one * (1f + 0.35f * c.Flash + (i == 3 && _rageFull && !c.Locked ? 0.04f * glow : 0f));
+                bool parry = i == 0 && _parry;
+                bool hot = (i == 3 && _rageFull && !c.Locked) || (c.Ready && !c.Locked && c.Flash > 0f) || parry;
+                c.Root.localScale = Vector3.one * (1f + 0.35f * c.Flash + ((i == 3 && _rageFull && !c.Locked) || parry ? 0.06f * glow : 0f));
+                if (i == 0) c.How.text = parry ? "ĐỠ!" : "Chạm";
                 c.Glow.color = new Color(1f, 0.7f, 0.25f, hot ? 0.5f * glow : 0f);
                 c.Back.color = new Color(c.Back.color.r, c.Back.color.g, c.Back.color.b, c.Locked ? 0.55f : 1f);
             }

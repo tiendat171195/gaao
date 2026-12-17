@@ -150,7 +150,7 @@ namespace PawAI.Battle
     }
 
     /// <summary>Lệnh 1 bên gửi trong 1 bước: chạy theo hướng (giữ tới lệnh sau) + 1 thao tác (Vồ / chiêu hệ / khiên / Tuyệt chiêu).</summary>
-    public enum DuelAction : byte { None = 0, Pounce = 1, Skill = 2, Defend = 3, Ultimate = 4 }
+    public enum DuelAction : byte { None = 0, Pounce = 1, Skill = 2, Defend = 3, Ultimate = 4, Dodge = 5 }
 
     /// <summary>
     /// Lệnh điều khiển 1 bé trong trận 1vs1 (gọn để gửi qua mạng): hướng chạy lượng tử hóa -100..100 (0, 0 = đứng yên tự đánh)
@@ -162,6 +162,24 @@ namespace PawAI.Battle
 
         public sbyte MoveX, MoveY;
         public DuelAction Action;
+
+        /// <summary>G60: hạng nét vẽ ấn chiêu (<see cref="HandPlay.GradeByte"/>: 0 = không vẽ, 1 Tạm, 2 thường, 3 Hoàn hảo).
+        /// Lướt né (<see cref="DuelAction.Dodge"/>): MoveX / MoveY là hướng lướt, bé không chạy theo.</summary>
+        public byte Grade;
+
+        /// <summary>Lệnh vẽ ấn: chiêu hệ / Tuyệt chiêu kèm hạng nét vẽ (0 Tạm, 1 thường, 2 Hoàn hảo).</summary>
+        public static DuelCommand Drawn(DuelAction action, int grade, float x = 0f, float y = 0f)
+        {
+            DuelCommand c = Move(x, y, action);
+            c.Grade = (byte)HandPlay.GradeByte(Math.Max(0, Math.Min(2, grade)));
+            return c;
+        }
+
+        /// <summary>Lệnh lướt né theo hướng (x, y) trên bãi.</summary>
+        public static DuelCommand Roll(float x, float y) => Move(x, y, DuelAction.Dodge);
+
+        /// <summary>Hạng nét vẽ (0 Tạm, 1 thường, 2 Hoàn hảo); -1 = không vẽ (nút / bot).</summary>
+        public int RuneGrade => Grade == 0 ? -1 : HandPlay.GradeOf(Grade);
 
         public static DuelCommand Move(float x, float y, DuelAction action = DuelAction.None)
         {
@@ -179,24 +197,26 @@ namespace PawAI.Battle
         public float X => MoveX / (float)Scale;
         public float Y => MoveY / (float)Scale;
 
-        /// <summary>Gói vào 1 số nguyên (mạng): bit 0–7 X + 128, 8–15 Y + 128, 16–23 thao tác.</summary>
-        public int Pack() => (MoveX + 128) | ((MoveY + 128) << 8) | ((int)Action << 16);
+        /// <summary>Gói vào 1 số nguyên (mạng): bit 0–7 X + 128, 8–15 Y + 128, 16–23 thao tác, 24–30 hạng nét vẽ (G60).</summary>
+        public int Pack() => (MoveX + 128) | ((MoveY + 128) << 8) | ((int)Action << 16) | ((Grade & 0x7F) << 24);
 
         /// <summary>Giải gói; số hỏng (thao tác lạ, ngoài khoảng) thì thành lệnh an toàn.</summary>
         public static DuelCommand Unpack(int v)
         {
-            int x = (v & 0xFF) - 128, y = ((v >> 8) & 0xFF) - 128, a = (v >> 16) & 0xFF;
+            int x = (v & 0xFF) - 128, y = ((v >> 8) & 0xFF) - 128, a = (v >> 16) & 0xFF, g = (v >> 24) & 0x7F;
+            DuelAction act = a <= (int)DuelAction.Dodge ? (DuelAction)a : DuelAction.None;
             return new DuelCommand
             {
                 MoveX = (sbyte)Math.Max(-Scale, Math.Min(Scale, x)),
                 MoveY = (sbyte)Math.Max(-Scale, Math.Min(Scale, y)),
-                Action = a <= (int)DuelAction.Ultimate ? (DuelAction)a : DuelAction.None,
+                Action = act,
+                Grade = (byte)(act == DuelAction.Skill || act == DuelAction.Ultimate ? Math.Min(3, g) : 0),
             };
         }
 
         public bool SameMove(DuelCommand o) => MoveX == o.MoveX && MoveY == o.MoveY;
 
-        public bool Equals(DuelCommand o) => MoveX == o.MoveX && MoveY == o.MoveY && Action == o.Action;
+        public bool Equals(DuelCommand o) => MoveX == o.MoveX && MoveY == o.MoveY && Action == o.Action && Grade == o.Grade;
         public override bool Equals(object obj) => obj is DuelCommand o && Equals(o);
         public override int GetHashCode() => Pack();
         public override string ToString() => "(" + MoveX + "," + MoveY + ")" + (Action != DuelAction.None ? " " + Action : "");
@@ -361,6 +381,10 @@ namespace PawAI.Battle
         /// <summary>Thống kê (thẻ kết quả, đo cân bằng, bot).</summary>
         public float Dealt;
         public int Hits, Hurts, Dodges, Counters, Casts;
+
+        /// <summary>G60: né chuẩn / đỡ đòn được bao lần; bị né chuẩn / bị đỡ xong đang hở bao giây (ăn đòn ×OpenBonus khi bị Vồ).</summary>
+        public int Perfects, Parries;
+        public float ExposedLeft;
 
         public bool Alive => Body.Action != HunterAction.Dead;
         public bool Stunned => StunLeft > 0f;

@@ -153,6 +153,9 @@ namespace PawAI.Battle.View
         {
             Vector3 c = Ground(z.X, z.Y);
             float pulse = 0.8f + 0.2f * Mathf.Sin(_clock * 20f);
+            bool parry = Sim.Parryable(_me);   // G60: lóe vàng = chạm lúc này là đỡ được
+            Color Danger = parry ? ParryGold : DuelFx.Danger;
+            if (parry) pulse = 1.2f + 0.3f * Mathf.Sin(_clock * 40f);
             if (z.Shape == ZoneShape.Line)
             {
                 Vector3 dir = new Vector3(z.DirX, 0f, z.DirY);
