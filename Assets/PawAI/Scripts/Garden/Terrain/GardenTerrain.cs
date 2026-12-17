@@ -201,7 +201,12 @@ namespace PawAI.Garden
 
         /// <summary>Đường giữa dốc lên sân sau (theo X): giữa vườn nhô ra trước, 2 bên lùi ra sau.</summary>
         public static float TerraceZ(float x) =>
-            4.9f + 2.8f * Smooth(1.0f, 6.0f, Math.Abs(x)) + 0.22f * (float)Math.Sin(0.7f * x + 1.1f);
+            4.9f + 2.8f * Smooth(1.0f, 6.0f, Math.Abs(x)) + 0.22f * (float)Math.Sin(0.7f * x + 1.1f)
+            // bên trái lùi dốc ra sau thêm: luống rau + góc cát nằm cạnh nhau sau nhà gỗ phải ở đất bằng (Dat 17/12)
+            + FarmBay * Smooth(0.0f, 3.8f, -x) * Smooth(7.6f, 5.4f, -x);
+
+        /// <summary>Độ lùi thêm của chân dốc ở góc sau bên trái (chỗ luống rau).</summary>
+        public const float FarmBay = 1.6f;
 
         /// <summary>0 ở đồng cỏ, 1 trên sân sau (mượt qua dốc).</summary>
         public float TerraceT(float x, float z)
@@ -412,6 +417,20 @@ namespace PawAI.Garden
                 m.Soil = Math.Max(m.Soil, Smooth(0.95f, 0.6f, (float)Math.Sqrt(dx * dx + (p.Y - plot.Y) * (p.Y - plot.Y))));
             }
 
+            // góc cát đi vệ sinh (17/12, Dat: "bãi cát xấu ko giống thật"): cát tô thẳng lên mặt đất như bãi cát ở hồ, mép lượn không đều
+            GardenZone litter = Layout.Get(ZoneType.Litter);
+            if (litter != null)
+            {
+                float dl = Vector2.Distance(p, litter.Center);
+                if (dl < litter.Radius + 0.8f)
+                {
+                    float wob = (Fbm(x * 1.4f, z * 1.4f, 2, 91) - 0.5f) * 0.45f;
+                    float rim = litter.Radius + 0.12f + wob;
+                    m.Sand = Math.Max(m.Sand, Smooth(rim + 0.1f, rim - 0.1f, dl));
+                    m.Path *= 1f - m.Sand;
+                }
+            }
+
             // hồ: bãi cát phía bãi tắm, bờ đá phía sau; đáy cát -> bùn theo độ sâu
             float depth = Pond.Depth(p, out float s, out float angle);
             float b = Pond.BeachFactor(angle);
@@ -481,12 +500,12 @@ namespace PawAI.Garden
             GardenZone memorial = l.Get(ZoneType.Memorial), adventure = l.Get(ZoneType.Adventure);
             GardenZone bed = l.Get(ZoneType.Bed), farm = l.Get(ZoneType.Farm);
             // góc nhà (16/12): lối từ bãi cỏ giữa vườn tới hiên chung của nhà gỗ + chòi ngủ
-            if (hut != null) AddPath(spawn, new Vector2(-1.8f, -1.9f), new Vector2(-3.8f, -0.9f), hut.UsePoint);
-            if (bed != null) AddPath(new Vector2(-1.8f, -1.9f), new Vector2(-3.2f, -0.6f), bed.UsePoint);
+            if (hut != null) AddPath(spawn, new Vector2(-1.8f, -1.9f), new Vector2(-3.6f, -0.4f), hut.UsePoint);   // 17/12: tới khay trước cửa nhà gỗ
+            if (bed != null) AddPath(new Vector2(-1.8f, -1.9f), new Vector2(-4.6f, -2.2f), new Vector2(-6.7f, -2.4f), bed.UsePoint);   // 17/12: chòi bên hông nhà gỗ, phía camera
             AddPath(spawn, new Vector2(1.4f, -2.15f), new Vector2(2.7f, -1.55f), Pond.BeachPoint(0.35f));
             if (train != null)   // thẳng lên dốc sân sau (giữa vườn giờ là bãi cỏ trống)
                 AddPath(spawn, new Vector2(-0.5f, -0.4f), new Vector2(-0.7f, 2.2f), new Vector2(-0.5f, 4.4f), train.UsePoint);
-            if (farm != null) AddPath(spawn, new Vector2(-1.6f, -3.6f), farm.UsePoint);
+            if (farm != null) AddPath(new Vector2(-0.6f, 1.6f), new Vector2(-0.85f, 2.8f), farm.UsePoint);   // 17/12: rẽ từ lối lên sân tập sang vườn rau
             if (shop != null) AddPath(spawn, new Vector2(0.9f, -4.6f), shop.UsePoint);
             if (train != null && memorial != null)
                 AddPath(train.UsePoint, new Vector2(3.5f, 7.9f), new Vector2(5.6f, 9.6f), memorial.UsePoint);

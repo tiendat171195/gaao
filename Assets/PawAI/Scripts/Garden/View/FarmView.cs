@@ -140,36 +140,49 @@ namespace PawAI.Garden.View
             return _plots[i].Pest.position;
         }
 
-        /// <summary>Nền đất xới dưới 3 luống (thay 3 ô gỗ riêng biệt): một mảng đất nâu viền mềm, các luống nhô lên trên.</summary>
+        /// <summary>
+        /// Quanh luống (17/12, Dat: "vườn cây hơi xấu, không giống thật"): nền đất do địa hình tô (GroundKind.Soil), ở đây chỉ rải vài cục đất
+        /// vỡ + sỏi nhỏ ở rãnh giữa các luống, không còn 2 đĩa đất phẳng.
+        /// </summary>
         private void BuildTilledGround(GardenLayout layout)
         {
-            Vector3 a = layout.FarmPlots[0].ToGarden(), b = layout.FarmPlots[layout.FarmPlots.Count - 1].ToGarden();
-            Vector3 c = (a + b) * 0.5f;
-            float depth = Mathf.Abs(b.z - a.z) + 1.4f;
-            Transform g = Prim.Group(transform, "TilledGround", new Vector3(c.x, 0f, c.z - RowBow * 0.5f));
-            Prim.Make(PrimitiveType.Cylinder, g, new Vector3(0f, 0.008f, 0f), new Vector3(RowLength + 0.9f, 0.008f, depth), Prim.Hex("#7A5236"), smoothness: 0.04f);
-            Prim.Make(PrimitiveType.Cylinder, g, new Vector3(0f, 0.004f, 0f), new Vector3(RowLength + 1.4f, 0.004f, depth + 0.5f), Prim.Hex("#8E6A45"), smoothness: 0.04f);
-            // vài viên đá cuội nhỏ viền mép đất
-            for (int k = 0; k < 9; k++)
+            Transform g = Prim.Group(transform, "TilledGround", Vector3.zero);
+            for (int i = 0; i < layout.FarmPlots.Count; i++)
             {
-                float ang = k * 0.71f + 0.3f;
-                var at = new Vector3(Mathf.Cos(ang) * (RowLength + 1.2f) * 0.5f, 0.03f, Mathf.Sin(ang) * (depth + 0.35f) * 0.5f);
-                Prim.Make(PrimitiveType.Sphere, g, at, new Vector3(0.16f, 0.07f, 0.12f) * (0.8f + 0.3f * Mathf.Sin(k * 3.1f)), Prim.Hex("#9C968C"), smoothness: 0.15f,
-                          rotation: Quaternion.Euler(0f, k * 47f, 0f));
+                Vector3 row = layout.FarmPlots[i].ToGarden();
+                for (int k = 0; k < 7; k++)
+                {
+                    float h = Hash(i * 31 + k);
+                    float u = (k + 0.5f + (h - 0.5f) * 0.6f) / 7f;
+                    Vector3 at = row + RowLocal(u) + new Vector3(0f, 0.01f, (k % 2 == 0 ? -1f : 1f) * (RowWidth * 0.5f + 0.16f + h * 0.08f));
+                    at.y = row.y + 0.012f;
+                    bool pebble = k % 3 == 2;
+                    Prim.Make(PrimitiveType.Sphere, g, at, (pebble ? new Vector3(0.07f, 0.035f, 0.055f) : new Vector3(0.09f, 0.045f, 0.075f)) * (0.8f + 0.5f * h),
+                              pebble ? Prim.Hex("#A39C90") : Prim.Hex("#6E4A31"), smoothness: pebble ? 0.2f : 0.04f, rotation: Quaternion.Euler(h * 20f, k * 53f, 0f));
+                }
             }
         }
+
+        private static float Hash(int n)
+        {
+            float x = Mathf.Sin(n * 12.9898f + 78.233f) * 43758.5453f;
+            return x - Mathf.Floor(x);
+        }
+
+        /// <summary>Luống to, dễ chạm (17/12): vùng chạm phủ cả rãnh hai bên luống, cao hơn ngọn cây.</summary>
+        private const float TapDepth = 0.9f;
 
         private PlotView BuildPlot(Transform parent, int index, Vector3 at)
         {
             Transform root = Prim.Group(parent, "FarmRow" + index, at);
             var col = root.gameObject.AddComponent<BoxCollider>();   // chỉ để chạm (trigger): bé đi qua được
             col.isTrigger = true;
-            col.size = new Vector3(RowLength + 0.2f, 0.5f, RowWidth + RowBow + 0.15f);
-            col.center = new Vector3(0f, 0.25f, -RowBow * 0.5f);
+            col.size = new Vector3(RowLength + 0.6f, 0.8f, TapDepth + RowBow);
+            col.center = new Vector3(0f, 0.4f, -RowBow * 0.5f);
             root.gameObject.AddComponent<FarmHandle>().Plot = index;
             var pv = new PlotView { Root = root };
             BuildRowMound(root, pv, index);
-            pv.Crop = Prim.Group(root, "Crop", new Vector3(0f, 0.13f, 0f));
+            pv.Crop = Prim.Group(root, "Crop", new Vector3(0f, CropY, 0f));
             pv.Sparkle = Prim.Group(root, "Sparkle", new Vector3(0f, 0.95f, -RowBow));
             Prim.Make(PrimitiveType.Cube, pv.Sparkle, Vector3.zero, new Vector3(0.12f, 0.12f, 0.025f), Prim.Hex("#FFE066"), smoothness: 0.8f,
                       rotation: Quaternion.Euler(0f, 0f, 45f));
@@ -180,21 +193,99 @@ namespace PawAI.Garden.View
             return pv;
         }
 
-        /// <summary>Sống luống: các ụ đất dẹt nối nhau theo đường cong, có rãnh nhỏ dọc sống luống.</summary>
+        /// <summary>Vùng luống chứa điểm trên mặt đất (router dùng khi tia chạm trúng đất ở rãnh / mép luống). null = không có luống.</summary>
+        public FarmHandle PlotAt(Vector3 world)
+        {
+            FarmHandle best = null;
+            float bestD = float.MaxValue;
+            foreach (PlotView pv in _plots)
+            {
+                Vector3 local = pv.Root.InverseTransformPoint(world);
+                if (Mathf.Abs(local.x) > RowLength * 0.5f + 0.3f) continue;
+                float u = Mathf.Clamp01(local.x / RowLength + 0.5f);
+                float dz = Mathf.Abs(local.z - RowLocal(u).z);
+                if (dz < TapDepth * 0.5f && dz < bestD)
+                {
+                    bestD = dz;
+                    best = pv.Root.GetComponent<FarmHandle>();
+                }
+            }
+            return best;
+        }
+
+        /// <summary>Chiều cao gốc cây (nhóm Crop) so với chân luống.</summary>
+        private const float CropY = 0.14f;
+
+        /// <summary>Luống cao bấy nhiêu ở giữa, 2 đầu thoải dần về đất.</summary>
+        private const float MoundHeight = 0.16f;
+
+        private static float EndTaper(float u) => Mathf.Pow(Mathf.Clamp01(Mathf.Sin(u * Mathf.PI) * 1.6f), 0.55f);
+
+        /// <summary>Độ cao mặt luống tại u (dọc luống) và s (-1 mép gần .. 1 mép xa), có rãnh gieo nông giữa sống luống.</summary>
+        public static float MoundTop(float u, float s = 0f)
+        {
+            float a = Mathf.Abs(s);
+            float side = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.42f, 1f, a));   // mặt luống phẳng, 2 sườn dốc
+            float groove = 0.012f * Mathf.Exp(-a * a * 60f);
+            return MoundHeight * EndTaper(u) * side - groove * EndTaper(u);
+        }
+
+        /// <summary>
+        /// Sống luống (17/12): một khối đất liền mặt phẳng, sườn dốc, 2 đầu bo tròn, mép chìm xuống đất — thay 11 cục đất tròn nối nhau.
+        /// Mặt đất có cục đất nhỏ lổn nhổn; màu khô / ướt đổi qua pv.Soil như cũ.
+        /// </summary>
         private static void BuildRowMound(Transform root, PlotView pv, int index)
         {
-            const int Lumps = 11;
-            for (int k = 0; k < Lumps; k++)
+            const int Along = 40, Across = 14;
+            float half = RowWidth * 0.5f + 0.13f;
+            var verts = new Vector3[(Along + 1) * (Across + 1)];
+            var uvs = new Vector2[verts.Length];
+            var tris = new int[Along * Across * 6];
+            for (int i = 0; i <= Along; i++)
             {
-                float u = k / (Lumps - 1f);
-                Vector3 p = RowLocal(u);
-                float end = Mathf.Sin(u * Mathf.PI);   // hai đầu luống thấp + hẹp hơn
-                float wob = 1f + 0.06f * Mathf.Sin(k * 2.3f + index);
-                Vector3 size = new Vector3(0.42f, 0.13f + 0.07f * end, (RowWidth * (0.75f + 0.25f * end)) * wob);
-                Vector3 next = RowLocal(Mathf.Min(1f, u + 0.05f)) - RowLocal(Mathf.Max(0f, u - 0.05f));
-                float yaw = Mathf.Atan2(-next.z, next.x) * Mathf.Rad2Deg;
-                pv.Soil.Add(Prim.Make(PrimitiveType.Sphere, root, p + new Vector3(0f, 0.04f, 0f), size, DrySoil, smoothness: 0.05f,
-                                      rotation: Quaternion.Euler(0f, yaw, 0f), name: "Soil").GetComponent<Renderer>());
+                float u = i / (float)Along;
+                Vector3 c = RowLocal(u);
+                Vector3 t = RowLocal(Mathf.Min(1f, u + 0.01f)) - RowLocal(Mathf.Max(0f, u - 0.01f));
+                Vector3 n = new Vector3(-t.z, 0f, t.x).normalized;   // vuông góc dọc luống, hướng ra xa camera
+                float w = half * (0.55f + 0.45f * EndTaper(u));
+                for (int j = 0; j <= Across; j++)
+                {
+                    float s = j / (float)Across * 2f - 1f;
+                    float clod = (Hash(index * 977 + i * 31 + j) - 0.5f) * 0.018f * (1f - Mathf.Abs(s)) * EndTaper(u);
+                    float y = MoundTop(u, s) + clod;
+                    if (Mathf.Abs(s) > 0.97f || i == 0 || i == Along) y = -0.02f;   // mép chìm xuống đất cho liền với nền
+                    float edge = 1f + 0.06f * (Hash(index * 131 + i) - 0.5f);
+                    verts[i * (Across + 1) + j] = c + n * (s * w * edge) + Vector3.up * y;
+                    uvs[i * (Across + 1) + j] = new Vector2(u * 6f, (s + 1f) * 0.5f);
+                }
+            }
+            int q = 0;
+            for (int i = 0; i < Along; i++)
+                for (int j = 0; j < Across; j++)
+                {
+                    int a = i * (Across + 1) + j, b = a + Across + 1;
+                    tris[q++] = a; tris[q++] = a + 1; tris[q++] = b;
+                    tris[q++] = b; tris[q++] = a + 1; tris[q++] = b + 1;
+                }
+            var mesh = new Mesh { name = "FarmRowMound" + index, vertices = verts, uv = uvs, triangles = tris };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            var go = new GameObject("Soil");
+            go.transform.SetParent(root, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = MaterialFactory.Lit(DrySoil, 0.05f);
+            pv.Soil.Add(r);
+            // vài cục đất to hơn nằm trên sườn luống (cùng màu đất, đổi ướt / khô theo luống)
+            for (int k = 0; k < 6; k++)
+            {
+                float h = Hash(index * 53 + k);
+                float u = 0.1f + 0.8f * (k + h * 0.7f) / 6f;
+                float s = (k % 2 == 0 ? -1f : 1f) * (0.62f + 0.15f * h);
+                Vector3 c = RowLocal(u);
+                Vector3 at = c + new Vector3(0f, MoundTop(u, s) * 0.85f, s * half * 0.9f);
+                pv.Soil.Add(Prim.Make(PrimitiveType.Sphere, root, at, new Vector3(0.07f, 0.04f, 0.06f) * (0.8f + 0.5f * h), DrySoil, smoothness: 0.05f,
+                                      rotation: Quaternion.Euler(0f, k * 61f, s * 20f), name: "Clod").GetComponent<Renderer>());
             }
         }
 
@@ -264,14 +355,16 @@ namespace PawAI.Garden.View
             for (int j = 0; j < n; j++)
             {
                 float u = (j + 0.5f) / n;
-                Transform p = Prim.Group(crop, "Plant", RowLocal(u) + new Vector3(0f, 0.03f * Mathf.Sin(u * Mathf.PI), 0f));
+                Transform p = Prim.Group(crop, "Plant", RowLocal(u) + new Vector3(0f, MoundTop(u) - CropY, 0f));
                 p.localRotation = Quaternion.Euler(0f, j * 67f, 0f);
                 pv.Plants.Add(p);
                 pv.Phase.Add(j * 1.37f + u * 2f);
                 switch (stage)
                 {
-                    case PlotStage.Seeded:   // ụ đất nhỏ vừa gieo
-                        Prim.Make(PrimitiveType.Sphere, p, Vector3.zero, new Vector3(0.18f, 0.05f, 0.18f), Prim.Hex("#6E4630"));
+                    case PlotStage.Seeded:   // hốc vừa gieo: vệt đất ẩm sẫm màu + 2 hạt nhú trên mặt
+                        Prim.Make(PrimitiveType.Sphere, p, Vector3.zero, new Vector3(0.16f, 0.022f, 0.13f), Prim.Hex("#5E3B28"), smoothness: 0.25f);
+                        Prim.Make(PrimitiveType.Sphere, p, new Vector3(0.025f, 0.012f, 0.01f), new Vector3(0.025f, 0.015f, 0.018f), Prim.Hex("#D9C79A"), smoothness: 0.4f);
+                        Prim.Make(PrimitiveType.Sphere, p, new Vector3(-0.02f, 0.01f, -0.015f), new Vector3(0.022f, 0.013f, 0.016f), Prim.Hex("#D9C79A"), smoothness: 0.4f);
                         break;
                     case PlotStage.Sprout:   // mầm 2 lá
                         Prim.Make(PrimitiveType.Cylinder, p, new Vector3(0f, 0.05f, 0f), new Vector3(0.02f, 0.05f, 0.02f), LeafLight);
@@ -288,32 +381,48 @@ namespace PawAI.Garden.View
             }
         }
 
+        /// <summary>Lá theo loại cây (17/12: nhiều lá nhỏ chồng nhau, 2 sắc xanh, thay 1 khối tròn).</summary>
         private static void BuildLeaves(Transform p, CropKind kind)
         {
             switch (kind)
             {
-                case CropKind.Carrot:   // lá cà rốt: nhánh cao mảnh
-                    for (int k = 0; k < 3; k++)
-                        Prim.Make(PrimitiveType.Sphere, p, new Vector3((k - 1) * 0.05f, 0.18f, 0f), new Vector3(0.05f, 0.2f, 0.05f), Leaf,
-                                  rotation: Quaternion.Euler(0f, k * 60f, (k - 1) * 18f));
-                    break;
-                case CropKind.Blueberry:   // bụi nhỏ tròn
-                    Prim.Make(PrimitiveType.Sphere, p, new Vector3(0f, 0.16f, 0f), new Vector3(0.3f, 0.26f, 0.3f), Prim.Hex("#4E9444"), smoothness: 0.1f);
-                    break;
-                case CropKind.Pumpkin:   // dây bí: lá to bè ra sát đất
-                    for (int k = 0; k < 3; k++)
+                case CropKind.Carrot:   // lá cà rốt: chùm cọng mảnh xoè ra, đầu cọng có lá xẻ
+                    for (int k = 0; k < 6; k++)
                     {
-                        float a = k * 2.1f;
-                        Prim.Make(PrimitiveType.Sphere, p, new Vector3(Mathf.Cos(a) * 0.16f, 0.05f, Mathf.Sin(a) * 0.12f), new Vector3(0.2f, 0.04f, 0.16f), Leaf,
-                                  rotation: Quaternion.Euler(0f, a * 57f, 0f));
+                        float a = k * 60f;
+                        float tilt = 18f + (k % 3) * 9f;
+                        var rot = Quaternion.Euler(0f, a, tilt);
+                        Prim.Make(PrimitiveType.Cylinder, p, rot * new Vector3(0f, 0.09f, 0f), new Vector3(0.012f, 0.09f, 0.012f), Prim.Hex("#4E8F3A"), rotation: rot);
+                        Prim.Make(PrimitiveType.Sphere, p, rot * new Vector3(0f, 0.19f, 0f), new Vector3(0.07f, 0.09f, 0.03f), k % 2 == 0 ? Leaf : LeafLight,
+                                  smoothness: 0.15f, rotation: rot);
                     }
                     break;
-                default:   // dâu tây: 3 lá thấp
-                    for (int k = 0; k < 3; k++)
+                case CropKind.Blueberry:   // bụi nhỏ: 5 chùm lá chồng nhau, thân gỗ ngắn
+                    Prim.Make(PrimitiveType.Cylinder, p, new Vector3(0f, 0.05f, 0f), new Vector3(0.025f, 0.05f, 0.025f), Prim.Hex("#6B4A32"));
+                    for (int k = 0; k < 5; k++)
                     {
-                        float a = k * 2.1f;
-                        Prim.Make(PrimitiveType.Sphere, p, new Vector3(Mathf.Cos(a) * 0.07f, 0.08f, Mathf.Sin(a) * 0.07f), new Vector3(0.13f, 0.035f, 0.09f), Leaf,
-                                  rotation: Quaternion.Euler(0f, a * 57f, 15f));
+                        float a = k * 1.26f;
+                        float r = k == 4 ? 0f : 0.08f;
+                        Prim.Make(PrimitiveType.Sphere, p, new Vector3(Mathf.Cos(a) * r, 0.15f + (k == 4 ? 0.06f : 0f), Mathf.Sin(a) * r), new Vector3(0.15f, 0.12f, 0.14f),
+                                  k % 2 == 0 ? Prim.Hex("#3F7F3A") : Prim.Hex("#55964A"), smoothness: 0.12f, rotation: Quaternion.Euler(0f, k * 47f, 0f));
+                    }
+                    break;
+                case CropKind.Pumpkin:   // dây bí: lá to bè ra sát đất + đoạn dây bò
+                    for (int k = 0; k < 4; k++)
+                    {
+                        float a = k * 1.57f + 0.4f;
+                        Prim.Make(PrimitiveType.Sphere, p, new Vector3(Mathf.Cos(a) * 0.17f, 0.05f, Mathf.Sin(a) * 0.13f), new Vector3(0.2f, 0.035f, 0.17f),
+                                  k % 2 == 0 ? Leaf : Prim.Hex("#4C9443"), smoothness: 0.15f, rotation: Quaternion.Euler(8f, a * 57f, 0f));
+                    }
+                    Prim.Make(PrimitiveType.Cylinder, p, new Vector3(0.12f, 0.03f, 0f), new Vector3(0.015f, 0.14f, 0.015f), Prim.Hex("#6E9E3A"),
+                              rotation: Quaternion.Euler(0f, 0f, 90f));
+                    break;
+                default:   // dâu tây: 5 lá thấp xoè quanh gốc, có cuống
+                    for (int k = 0; k < 5; k++)
+                    {
+                        float a = k * 1.26f;
+                        Prim.Make(PrimitiveType.Sphere, p, new Vector3(Mathf.Cos(a) * 0.075f, 0.07f, Mathf.Sin(a) * 0.075f), new Vector3(0.11f, 0.028f, 0.08f),
+                                  k % 2 == 0 ? Leaf : LeafLight, smoothness: 0.2f, rotation: Quaternion.Euler(0f, -a * 57f, 12f));
                     }
                     break;
             }
@@ -331,7 +440,7 @@ namespace PawAI.Garden.View
                     for (int k = 0; k < 6; k++)
                     {
                         float a = k * 1.05f;
-                        Prim.Make(PrimitiveType.Sphere, p, new Vector3(Mathf.Cos(a) * 0.13f, 0.17f + (k % 2) * 0.06f, Mathf.Sin(a) * 0.13f), Vector3.one * 0.055f,
+                        Prim.Make(PrimitiveType.Sphere, p, new Vector3(Mathf.Cos(a) * 0.155f, 0.14f + (k % 2) * 0.07f, Mathf.Sin(a) * 0.15f), Vector3.one * 0.048f,
                                   c, smoothness: 0.5f);
                     }
                     break;
@@ -344,8 +453,9 @@ namespace PawAI.Garden.View
                     for (int k = 0; k < 3; k++)
                     {
                         float a = k * 2.1f + 1f;
-                        Prim.Make(PrimitiveType.Sphere, p, new Vector3(Mathf.Cos(a) * 0.1f, 0.07f, Mathf.Sin(a) * 0.1f), new Vector3(0.08f, 0.1f, 0.08f), c,
-                                  smoothness: 0.6f);
+                        var at = new Vector3(Mathf.Cos(a) * 0.1f, 0.05f, Mathf.Sin(a) * 0.1f);
+                        Prim.Make(PrimitiveType.Sphere, p, at, new Vector3(0.07f, 0.085f, 0.07f), c, smoothness: 0.6f);
+                        Prim.Make(PrimitiveType.Sphere, p, at + new Vector3(0f, 0.045f, 0f), new Vector3(0.06f, 0.015f, 0.06f), Leaf);   // đài lá xanh trên quả
                     }
                     break;
             }

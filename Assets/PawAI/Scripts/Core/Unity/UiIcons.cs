@@ -8,6 +8,7 @@ namespace PawAI.Core.Unity
     {
         Coin = 0, Heart, Star, Home, Close, Back, Next, Pin, Eye, Mail, Gear, Paw, Bolt, Clock, Lock, Check, Book, Bag, Leaf, Drop,
         Moon, Sun, Play, Pause, Sparkle, Trophy, Sword, Shield, Flame, Plus, Info, Gift, Chat, Compass, Apple, Ball, Map, Up, Down, Camera,
+        Fish, Bowl, Milk, Chevron,   // 17/12: khay đồ ăn chọn món (cá, tô hạt / cháo, sữa) + mũi tên hàng lựa chọn
     }
 
     /// <summary>
@@ -202,6 +203,27 @@ namespace PawAI.Core.Unity
                     float body = Min(Box(x, y, 0f, -0.1f, 0.86f, 0.56f, 0.14f), Box(x, y, -0.22f, 0.5f, 0.3f, 0.16f, 0.06f));
                     return Min(Max(body, -Circle(x, y, 0f, -0.1f, 0.36f)), Circle(x, y, 0f, -0.1f, 0.2f));
                 }
+                case UiIcon.Fish:   // thân hình lá (2 cung tròn) + đuôi tam giác bên phải, mắt khoét
+                {
+                    float body = Max(Circle(x, y, -0.18f, -0.46f, 0.8f), Circle(x, y, -0.18f, 0.46f, 0.8f));
+                    float tail = Tri(x, y, 0.36f, 0f, 0.9f, 0.46f, 0.9f, -0.46f);
+                    return Max(Min(body, tail), -Circle(x, y, -0.5f, 0.1f, 0.1f));
+                }
+                case UiIcon.Bowl:   // tô: nửa đĩa dưới + vành + chân, 3 hạt nhô trên miệng tô
+                {
+                    float bowl = Max(Circle(x, y, 0f, 0.02f, 0.8f), y - 0.02f);
+                    bowl = Min(bowl, Box(x, y, 0f, 0.06f, 0.9f, 0.08f, 0.06f));
+                    bowl = Min(bowl, Box(x, y, 0f, -0.8f, 0.34f, 0.08f, 0.04f));
+                    float food = Min(Min(Circle(x, y, -0.36f, 0.3f, 0.22f), Circle(x, y, 0.04f, 0.38f, 0.25f)), Circle(x, y, 0.42f, 0.28f, 0.2f));
+                    return Min(bowl, Max(food, 0.2f - y));   // hạt chỉ phần nhô trên vành (chừa khe sáng)
+                }
+                case UiIcon.Milk:   // chai sữa: thân bo góc, cổ, nắp; khoét 1 sọc nhãn
+                {
+                    float bottle = Min(Box(x, y, 0f, -0.24f, 0.46f, 0.62f, 0.2f), Box(x, y, 0f, 0.5f, 0.24f, 0.2f, 0.05f));
+                    bottle = Min(bottle, Box(x, y, 0f, 0.78f, 0.3f, 0.1f, 0.05f));
+                    return Max(bottle, -Max(Mathf.Abs(y + 0.12f) - 0.07f, Mathf.Abs(x) - 0.3f));
+                }
+                case UiIcon.Chevron: return Min(Seg(x, y, -0.22f, 0.55f, 0.3f, 0f, 0.13f), Seg(x, y, 0.3f, 0f, -0.22f, -0.55f, 0.13f));
                 default: return Circle(x, y, 0f, 0f, 0.8f);
             }
         }

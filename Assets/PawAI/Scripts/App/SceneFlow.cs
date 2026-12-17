@@ -1587,6 +1587,7 @@ namespace PawAI.App
             var actions = new List<Action>();
             foreach (DecorKind d in CosmeticsService.Decorations)
             {
+                if (d == DecorKind.FlowerArch && !Features.FlowerArch) continue;   // 17/12: cổng vườn bướm tạm tắt
                 string name = DecorNames[(int)d];
                 CosmeticRefusal r = cos.CheckBuy(d);
                 labels.Add(r == CosmeticRefusal.AlreadyOwned ? name + " (đã có: " + DecorUse(d) + ")"

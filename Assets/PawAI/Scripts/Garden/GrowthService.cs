@@ -88,7 +88,7 @@ namespace PawAI.Garden
             switch (form)
             {
                 case AdultForm.Water: return DecorKind.Windmill;
-                case AdultForm.Light: return DecorKind.FlowerArch;
+                case AdultForm.Light: return Features.FlowerArch ? DecorKind.FlowerArch : DecorKind.Lanterns;   // 17/12: cổng hoa đang tắt
                 case AdultForm.Steel: return DecorKind.Bench;
                 default: return DecorKind.Lanterns;
             }

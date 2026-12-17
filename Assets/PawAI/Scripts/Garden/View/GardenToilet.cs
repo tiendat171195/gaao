@@ -8,7 +8,7 @@ namespace PawAI.Garden.View
 {
     /// <summary>
     /// Đi vệ sinh trong vườn (16/12, Dat) — chỉ hình + chạm, luật ở <see cref="ToiletService"/>:
-    ///  * góc cát góc trái phía sau (xa chỗ ăn): nền cát viền đá, cái cào gỗ nhỏ; bẩn thì có ụ cát vón + ruồi bay; chạm = cào sạch;
+    ///  * góc cát góc trái phía sau (xa chỗ ăn): cát tô trên mặt đất mép lượn, vài hòn đá lún viền sau, cái cào gỗ nhỏ; bẩn thì có ụ cát vón + ruồi bay; chạm = cào sạch;
     ///  * bé tỏ ý muốn đi (chưa quen góc cát): góc cát nhấp nháy, chạm góc cát = chỉ bé ra đó;
     ///  * bãi bé bậy trên cỏ: chạm để dọn (lấp lánh sạch); để lâu có ruồi bay vo ve.
     /// </summary>
@@ -60,30 +60,41 @@ namespace PawAI.Garden.View
         {
             var at = new Vector3(GardenSpots.LitterBox.X, 0f, GardenSpots.LitterBox.Y);
             _corner = Prim.Group(transform, "SandCorner", at);
-            Prim.Make(PrimitiveType.Cylinder, _corner, new Vector3(0f, 0.02f, 0f), new Vector3(1.7f, 0.02f, 1.5f), Sand, smoothness: 0.05f);
-            Prim.Make(PrimitiveType.Cylinder, _corner, new Vector3(0f, 0.012f, 0f), new Vector3(1.9f, 0.012f, 1.7f), SandDark, smoothness: 0.05f);
-            for (int k = 0; k < 12; k++)   // viền đá cuội
+            // 17/12 (Dat: "bãi cát xấu ko giống thật"): mặt cát do địa hình tô (GardenTerrain.MixAt, mép lượn tự nhiên) thay 2 đĩa cát phẳng.
+            // Viền: vài hòn đá to nhỏ khác nhau, lún nửa dưới cát, chỉ ôm phía sau + 2 bên (phía trước để trống cho bé bước vào)
+            float[] angles = { 0.15f, 0.55f, 0.95f, 1.35f, 1.62f, 2.05f, 2.5f, 2.95f, 3.3f };
+            Color[] stone = { Prim.Hex("#A9A398"), Prim.Hex("#918B80"), Prim.Hex("#B9AF9C") };
+            for (int k = 0; k < angles.Length; k++)
             {
-                float a = k / 12f * Mathf.PI * 2f;
-                var p = new Vector3(Mathf.Cos(a) * 0.95f, 0.05f, Mathf.Sin(a) * 0.85f);
-                Prim.Make(PrimitiveType.Sphere, _corner, p, new Vector3(0.2f, 0.1f, 0.16f) * (0.85f + 0.25f * Mathf.Sin(k * 2.7f)), Prim.Hex("#A9A398"), smoothness: 0.2f,
-                          rotation: Quaternion.Euler(0f, k * 33f, 0f));
+                float a = angles[k];
+                float big = 0.75f + 0.55f * Mathf.Abs(Mathf.Sin(k * 2.7f + 0.4f));
+                float r = 1.02f + 0.08f * Mathf.Sin(k * 1.9f);
+                var p = new Vector3(Mathf.Cos(a) * r, 0.025f * big, Mathf.Sin(a) * r * 0.92f);
+                Prim.Make(PrimitiveType.Sphere, _corner, p, new Vector3(0.24f, 0.13f, 0.19f) * big, stone[k % 3], smoothness: 0.22f,
+                          rotation: Quaternion.Euler(6f * Mathf.Sin(k), k * 41f, 4f * Mathf.Cos(k * 1.3f)));
+            }
+            // vài viên sỏi nhỏ lẫn trong cát
+            for (int k = 0; k < 6; k++)
+            {
+                float a = k * 1.9f + 0.7f, r = 0.35f + 0.1f * (k % 3);
+                Prim.Make(PrimitiveType.Sphere, _corner, new Vector3(Mathf.Cos(a) * r, 0.006f, Mathf.Sin(a) * r * 0.85f), new Vector3(0.05f, 0.022f, 0.04f),
+                          stone[(k + 1) % 3], smoothness: 0.25f, rotation: Quaternion.Euler(0f, k * 59f, 0f));
             }
             // cái cào gỗ nhỏ dựng ở mép
-            Transform rake = Prim.Group(_corner, "Rake", new Vector3(0.75f, 0f, 0.55f));
-            rake.localRotation = Quaternion.Euler(0f, -30f, 18f);
+            Transform rake = Prim.Group(_corner, "Rake", new Vector3(0.62f, 0f, 0.72f));   // dựa vào hòn đá mép sau bên phải
+            rake.localRotation = Quaternion.Euler(0f, -35f, 24f);
             Prim.Make(PrimitiveType.Cylinder, rake, new Vector3(0f, 0.32f, 0f), new Vector3(0.025f, 0.32f, 0.025f), Prim.Hex("#B9865A"));
             Prim.Make(PrimitiveType.Cube, rake, new Vector3(0f, 0.03f, 0f), new Vector3(0.22f, 0.04f, 0.04f), Prim.Hex("#9A6B42"));
             for (int k = 0; k < 4; k++)
                 Prim.Make(PrimitiveType.Cube, rake, new Vector3(-0.08f + k * 0.055f, -0.01f, 0f), new Vector3(0.012f, 0.05f, 0.012f), Prim.Hex("#9A6B42"));
             _lumps = Prim.Group(_corner, "Lumps", Vector3.zero);
             _hint = Prim.Group(_corner, "Hint", new Vector3(0f, 0.04f, 0f));
-            Prim.Make(PrimitiveType.Cylinder, _hint, Vector3.zero, new Vector3(1.6f, 0.005f, 1.4f), new Color(1f, 0.95f, 0.6f), smoothness: 0.9f);
+            Prim.Make(PrimitiveType.Cylinder, _hint, Vector3.zero, new Vector3(1.7f, 0.004f, 1.5f), new Color(1f, 0.95f, 0.6f), smoothness: 0.9f);
             _hint.gameObject.SetActive(false);
             for (int k = 0; k < 3; k++) _sandFlies.Add(Fly(_corner));
             var col = _corner.gameObject.AddComponent<SphereCollider>();
             col.isTrigger = true;
-            col.radius = 0.95f;
+            col.radius = 1.15f;   // 17/12: vùng chạm rộng hơn bãi cát một chút, dễ chạm
             col.center = new Vector3(0f, 0.2f, 0f);
             _corner.gameObject.AddComponent<TapHandle>().Tapped = TapCorner;
         }
@@ -103,8 +114,9 @@ namespace PawAI.Garden.View
             for (int k = 0; k < Mathf.Min(dirt, 6); k++)   // ụ cát vón (đã lấp)
             {
                 float a = k * 2.3f + 0.4f, r = 0.2f + 0.12f * (k % 3);
-                Prim.Make(PrimitiveType.Sphere, _lumps, new Vector3(Mathf.Cos(a) * r, 0.04f, Mathf.Sin(a) * r * 0.85f), new Vector3(0.18f, 0.07f, 0.15f), SandDark,
-                          smoothness: 0.05f);
+                var at = new Vector3(Mathf.Cos(a) * r, 0.025f, Mathf.Sin(a) * r * 0.85f);
+                Prim.Make(PrimitiveType.Sphere, _lumps, at, new Vector3(0.17f, 0.06f, 0.14f), SandDark, smoothness: 0.05f, rotation: Quaternion.Euler(0f, k * 70f, 0f));
+                Prim.Make(PrimitiveType.Sphere, _lumps, at + new Vector3(0.05f, 0.02f, 0.02f), new Vector3(0.08f, 0.05f, 0.07f), Sand, smoothness: 0.05f);   // cát vun lấp
             }
         }
 

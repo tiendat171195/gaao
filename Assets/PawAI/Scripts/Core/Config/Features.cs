@@ -82,6 +82,12 @@ namespace PawAI.Core
         /// </summary>
         public static bool AllSpecies;
 
+        /// <summary>
+        /// Cổng hoa / vườn bướm (đồ trang trí FlowerArch). Dat 17/12: "cổng vườn bướm tạm off, bướm thì vẫn giữ" — tắt thì vườn không dựng
+        /// cổng, quầy không bán, lên Adult hệ Ánh Sáng tặng đèn lồng thay. Bướm bay trong vườn vẫn có. Không thuộc nhóm "gác lại" của bảng DEV.
+        /// </summary>
+        public static bool FlowerArch;
+
         static Features() => Reset();
 
         /// <summary>Về đúng bản Phase 1: mọi tính năng gác lại đều tắt (đi dạo, PvP 1vs1, Leo tháp bật).</summary>
@@ -99,6 +105,7 @@ namespace PawAI.Core
             Memorial = false;
             TrainingGround = true;   // Dat 16/12: sân tập + đấu trường gộp ở sân sau
             AllSpecies = false;
+            FlowerArch = false;   // Dat 17/12: tạm tắt cổng vườn bướm
         }
 
         /// <summary>Bật hết (bảng DEV / test của các tính năng đã gác).</summary>

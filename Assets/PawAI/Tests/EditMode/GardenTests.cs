@@ -20,14 +20,19 @@ namespace PawAI.Tests
             GardenZone bed = l.Get(ZoneType.Bed), hut = l.Get(ZoneType.FoodHut);
             Assert.Less(bed.Center.X, -3f, "chòi ngủ ở góc nhà bên trái");
             Assert.Less(Vector2.Distance(bed.Center, hut.Center), bed.Radius + hut.Radius + 0.3f, "chòi ngủ sát nhà gỗ");
-            Assert.Greater(bed.Center.X, hut.Center.X, "chòi ngủ bên phải nhà gỗ");
+            // 17/12 (Dat): chòi ngủ bên hông nhà gỗ phía camera (không phải sau lưng), cửa chòi cùng hướng cửa nhà (+X)
+            Assert.Less(bed.Center.Y, hut.Center.Y - 1.5f, "chòi ngủ bên hông nhà gỗ, phía camera");
+            Assert.Greater(bed.UsePoint.X, bed.Center.X + 1f, "cửa chòi ngủ nhìn ra giữa vườn như cửa nhà gỗ");
+            Assert.Greater(GardenSpots.FoodTray(hut).X, hut.Center.X + 1.6f, "khay ăn trước cửa nhà gỗ");
             Assert.AreEqual(ZoneType.None, l.ZoneAt(Vector2.Zero), "giữa vườn là bãi cỏ trống");
             GardenZone gate = l.Get(ZoneType.Adventure);
             Assert.IsTrue(gate.Center.X > 6f && gate.Center.Y < -8f, "cổng vườn (đi dạo + săn quái) ở góc phải phía trước");
             GardenZone farm = l.Get(ZoneType.Farm);
-            Assert.IsTrue(farm.Center.X < -2f && farm.Center.Y < -4f, "vườn rau phía trước bên trái");
+            Assert.IsTrue(farm.Center.X < -2f && farm.Center.Y > 2.5f, "vườn rau phía sau bên trái (17/12: cạnh góc cát)");
             GardenZone litter = l.Get(ZoneType.Litter);
             Assert.IsTrue(litter.Center.X < -6f && litter.Center.Y > 4f, "góc cát ở góc trái phía sau");
+            Assert.Less(Vector2.Distance(litter.Center, farm.Center), litter.Radius + farm.Radius + 0.8f, "vườn rau sát góc cát");
+            Assert.Less(GardenSpots.EggNest.Length(), 2f, "ổ trứng giữa vườn");
             Assert.Greater(Vector2.Distance(litter.Center, GardenSpots.FoodTray(hut)), 4f, "góc cát xa chỗ ăn");
             GardenZone m = l.Get(ZoneType.Memorial);
             Assert.IsTrue(Math.Abs(m.Center.X) > 6f && m.Center.Y > 9f, "tưởng niệm ở góc");

@@ -199,7 +199,8 @@ namespace PawAI.Garden.View
             CosmeticsData owned = _pets.Cosmetics;   // đồ trang trí đã mua: dựng trước khi nướng NavMesh để thú đi vòng qua
             var startDecor = new List<KeyValuePair<DecorKind, Transform>>();
             if (owned != null)
-                foreach (DecorKind d in owned.Decor) startDecor.Add(new KeyValuePair<DecorKind, Transform>(d, DecorBuilder.Build(d, built.Obstacles)));
+                foreach (DecorKind d in owned.Decor)
+                    if (d != DecorKind.FlowerArch || Features.FlowerArch) startDecor.Add(new KeyValuePair<DecorKind, Transform>(d, DecorBuilder.Build(d, built.Obstacles)));
             if (owned == null || !owned.Decor.Contains(DecorKind.Bench))   // 16/12: vườn nào cũng có ghế gỗ trước ao, quay ra ngắm ao sen
                 startDecor.Add(new KeyValuePair<DecorKind, Transform>(DecorKind.Bench, DecorBuilder.Build(DecorKind.Bench, built.Obstacles)));
             if (s.TryGet(out FarmService farm))   // vườn rau (Phase 10.2): luống + giỏ có collider nên dựng trước khi nướng NavMesh
@@ -251,8 +252,9 @@ namespace PawAI.Garden.View
             _router.MailboxTapped = () => MailboxTapped?.Invoke();
             _router.ArenaTapped = () => ArenaTapped?.Invoke();
             _router.AdventureTapped = () => AdventureTapped?.Invoke();
-            GardenZone hutZone = _layout.Get(ZoneType.FoodHut);   // Dat 16/12: chọn món ở khay thì tô đặt dưới đất trước khay
-            if (hutZone != null)
+            GardenZone hutZone = _layout.Get(ZoneType.FoodHut);   // Dat 17/12: chọn món ở khay thì món hiện ngay trong lòng khay
+            if (GardenBuilder.TrayFloor.HasValue) _router.FoodDish = GardenBuilder.TrayFloor.Value;
+            else if (hutZone != null)
             {
                 NVec2 dir = hutZone.Center - hutZone.UsePoint;
                 _router.FoodDish = (hutZone.UsePoint + (dir.LengthSquared() > 1e-4f ? NVec2.Normalize(dir) * 0.6f : NVec2.Zero)).ToGarden();
@@ -282,7 +284,11 @@ namespace PawAI.Garden.View
             _decor.NightLevel = () => _dayNight.Night;   // đèn lồng sáng, bướm đi ngủ theo ngày / đêm của vườn
             foreach (KeyValuePair<DecorKind, Transform> d in startDecor) _decor.Add(d.Key, d.Value);
             _router.DecorTapped = k => _decor.Tap(k);
-            if (_farm != null) _router.FarmTapped = i => _farm.Tap(i);
+            if (_farm != null)
+            {
+                _router.FarmTapped = i => _farm.Tap(i);
+                _router.FarmAt = _farm.PlotAt;
+            }
             _router.Tips = s.TryGet(out TipService tips) ? tips : null;
             _router.Tricks = Features.Tricks && s.TryGet(out TrickService trickSvc) ? trickSvc : null;   // chạm giữ bé + vuốt mũi tên = bảo bé làm trò (Phase 15.2)
             _router.TrickCommanded = k => TrickCommanded?.Invoke(k);
@@ -334,7 +340,7 @@ namespace PawAI.Garden.View
             _subs.Add(bus.Subscribe<PetBirthday>(e => Pet?.Celebrate(5)));
 
             _log.Info("[PawAI] Vườn sẵn sàng · chạm đất = thú chạy tới · chạm 2 lần = thú tới đó làm việc (hồ = tắm, ổ = ngủ) · kéo đất = kéo camera · chạm thú = bé mừng · " +
-                      "kéo trên người thú = vuốt ve · chạm khay ở chòi ăn = chọn món (hạt / cá / táo / sữa), kéo khay thả tô cạnh bé = cho ăn · " +
+                      "kéo trên người thú = vuốt ve · chạm khay trước nhà gỗ = chọn món (hạt / cá / táo / sữa), bé ra ăn · " +
                       "chạm quầy hàng (trước bên phải) = mua đồ / xem quảng cáo · chạm hòm thư (cạnh cổng đấu trường) = cài đặt · " +
                       "vuốt bóng = ném cho bé nhặt · kéo cần lông vũ = bé vồ · chạm máy bong bóng = thổi · " +
                       "chạm ghế = bé ra ngồi · chạm đèn lồng = lấp lánh · chạm cối xay gió = bé ăn bánh · chạm vòm hoa = gọi bướm · " +
@@ -721,7 +727,8 @@ namespace PawAI.Garden.View
         /// <summary>Vừa mua đồ trang trí: camera lia tới, món đó bật lên, nướng lại NavMesh, rồi camera về lại thú.</summary>
         private IEnumerator ShowNewDecor(DecorKind kind)
         {
-            if (_decor != null && _decor.ContainsKey(kind)) yield break;   // ghế có sẵn từ đầu (16/12): mua / được tặng không dựng thêm cái nữa
+            if (_decor != null && _decor.ContainsKey(kind)) yield break;
+            if (kind == DecorKind.FlowerArch && !Features.FlowerArch) yield break;   // 17/12: cổng vườn bướm tạm tắt   // ghế có sẵn từ đầu (16/12): mua / được tặng không dựng thêm cái nữa
             Transform decor = DecorBuilder.Build(kind, _built.Obstacles, pop: true);
             if (decor == null) yield break;
             if (_decor != null) _decor.Add(kind, decor);
@@ -986,7 +993,7 @@ namespace PawAI.Garden.View
             {
                 new NavMeshBuildMarkup { root = built.Obstacles, overrideArea = true, area = 1 },   // 1 = Not Walkable
             };
-            NavMeshBuilder.CollectSources(built.Root, ~0, NavMeshCollectGeometry.PhysicsColliders, 0, markups, sources);
+            NavMeshBuilder.CollectSources(built.Root, ~(1 << GardenBuilder.TapOnlyLayer), NavMeshCollectGeometry.PhysicsColliders, 0, markups, sources);
             if (built.Scenery != null && built.Scenery.PondPlug != null)   // Phase 21: lòng hồ không đi được — bé chỉ xuống nước khi tắm (kịch bản tắm dẫn đi)
                 sources.Add(new NavMeshBuildSource
                 {

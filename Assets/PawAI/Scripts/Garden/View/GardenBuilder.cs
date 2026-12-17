@@ -4,7 +4,7 @@ using NVec2 = System.Numerics.Vector2;
 
 namespace PawAI.Garden.View
 {
-    /// <summary>Đánh dấu khay đồ ăn ở chòi ăn: kéo từ đây ra = lấy đồ ăn.</summary>
+    /// <summary>Đánh dấu khay đồ ăn ở chòi ăn: chạm = chọn món cho bé ăn (17/12: bỏ kéo thả).</summary>
     public sealed class FoodSourceView : MonoBehaviour
     {
     }
@@ -322,9 +322,11 @@ namespace PawAI.Garden.View
         private static void BuildBed(GardenZone z, Transform decor, Transform obstacles)
         {
             Transform b = Prim.Group(decor, "Bed", W(z.Center));
+            b.rotation = Quaternion.Euler(0f, GardenSpots.BedYaw, 0f);   // 17/12: cửa chòi cùng hướng cửa nhà gỗ (+X)
             var block = new GameObject("BedHouseBlock");   // chỉ là vật cản (không vẽ): NavMesh khoét chỗ chòi
             block.transform.SetParent(obstacles, false);
             block.transform.position = b.position;
+            block.transform.rotation = b.rotation;
             var col = block.AddComponent<BoxCollider>();
             if (PropModels.Mount("Zone_Bed", b) is PropMount m)   // model ngoài Resources/Garden/Props/Zone_Bed
             {
@@ -342,6 +344,36 @@ namespace PawAI.Garden.View
             Prim.Make(PrimitiveType.Sphere, b, new Vector3(0f, 0.22f, 0.75f), new Vector3(0.9f, 0.26f, 0.5f), Prim.Hex("#FFF4E6"));
         }
 
+        /// <summary>Lòng khay đồ ăn trước nhà gỗ (thế giới): tô / đĩa món vừa chọn đặt ở đây. null = chưa dựng vườn.</summary>
+        public static Vector3? TrayFloor { get; private set; }
+
+        private const float TrayRadius = 0.46f, TrayFloorY = 0.045f;
+
+        /// <summary>Tô / đĩa đặt lệch khỏi tâm khay về phía bé (m): vẫn nằm trong vành (tô rộng ~0,21 m).</summary>
+        public const float TrayDishInset = 0.22f;
+
+        /// <summary>Lớp cho vùng chạm không phải vật cản (khay đồ ăn): nướng NavMesh bỏ lớp này, tia chạm (lớp mặc định) vẫn trúng.</summary>
+        public const int TapOnlyLayer = 30;
+
+        /// <summary>Khay gỗ tròn thấp: đáy ván ghép + vành 14 thanh gỗ, lòng khay sáng hơn, vài cọng rơm lót.</summary>
+        private static void BuildTray(Transform t)
+        {
+            Color wood = Prim.Hex("#9A6A43"), woodLight = Prim.Hex("#C9925E"), band = Prim.Hex("#6E4A2E");
+            Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, 0.02f, 0f), new Vector3(TrayRadius * 2f, 0.02f, TrayRadius * 2f), wood, smoothness: 0.2f, name: "TrayBase");
+            Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, TrayFloorY - 0.004f, 0f), new Vector3(TrayRadius * 1.8f, 0.004f, TrayRadius * 1.8f), woodLight, smoothness: 0.15f, name: "TrayFloor");
+            for (int k = 0; k < 3; k++)   // khe ván đáy
+                Prim.Make(PrimitiveType.Cube, t, new Vector3((k - 1) * 0.22f, TrayFloorY - 0.001f, 0f), new Vector3(0.012f, 0.003f, TrayRadius * 1.55f), band);
+            const int staves = 14;
+            for (int i = 0; i < staves; i++)   // vành khay: thanh gỗ đứng xếp vòng
+            {
+                float a = i * Mathf.PI * 2f / staves;
+                var pos = new Vector3(Mathf.Cos(a) * TrayRadius * 0.94f, 0.07f, Mathf.Sin(a) * TrayRadius * 0.94f);
+                Prim.Make(PrimitiveType.Cube, t, pos, new Vector3(0.05f, 0.1f, TrayRadius * 2f * Mathf.PI / staves + 0.012f),
+                          i % 2 == 0 ? wood : Color.Lerp(wood, woodLight, 0.35f), smoothness: 0.2f, rotation: Quaternion.Euler(0f, -a * Mathf.Rad2Deg, 0f));
+            }
+            Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, 0.085f, 0f), new Vector3(TrayRadius * 2.02f, 0.008f, TrayRadius * 2.02f), band, smoothness: 0.3f, name: "TrayBand");   // đai quanh vành
+        }
+
         private static FoodSourceView BuildFoodHut(GardenZone z, Transform obstacles, Transform decor, bool flat)
         {
             if (flat)   // chòi khối cũ (vườn phẳng); vườn 3D: nhà gỗ do GardenScenery dựng (cùng tên "FoodHut")
@@ -353,24 +385,21 @@ namespace PawAI.Garden.View
                     Prim.Make(PrimitiveType.Cube, hut, new Vector3(0.62f * s, 2.0f, 0f), new Vector3(1.55f, 0.12f, 2.4f), Prim.Hex("#D9534F"),
                               rotation: Quaternion.Euler(0f, 0f, -32f * s));
             }
-            // khay đồ ăn: kéo từ đây ra để cho ăn (collider to hơn hình để dễ chạm,
-            // nhưng vẫn cách chỗ thú đứng > nửa collider + bán kính thú để NavMesh không chặn chỗ đứng)
+            // khay đồ ăn: khay gỗ tròn thấp, TRỐNG (Dat 17/12: "khay ăn thì bỏ táo đi, vì cho ăn nhiều loại, fill thẳng đồ ăn vào khay này").
+            // Chạm để chọn món; món chọn hiện ngay trong lòng khay (TrayFloor). Khay không chặn NavMesh để bé đứng sát mép cúi vào ăn;
+            // vùng chạm (trigger) to hơn khay cho dễ chạm. Model FoodTray (có táo nằm sẵn) không dùng nữa.
             NVec2 trayPos = GardenSpots.FoodTray(z);
             var tray = new GameObject("FoodTray");
-            tray.transform.SetParent(obstacles, false);
+            tray.transform.SetParent(decor, false);
             tray.transform.position = W(trayPos);
-            var col = tray.AddComponent<BoxCollider>();
-            col.size = new Vector3(1.05f, 0.8f, 1.05f);
-            col.center = new Vector3(0f, 0.35f, 0f);
-            if (PropModels.Mount("FoodTray", tray.transform) != null) return tray.AddComponent<FoodSourceView>();   // khay + táo trong 1 model
-            Prim.Make(PrimitiveType.Cylinder, tray.transform, new Vector3(0f, 0.12f, 0f), new Vector3(1.0f, 0.06f, 1.0f), WoodDark);
-            string[] fruit = { "#E8453C", "#F29A2E", "#7BC043", "#E8453C", "#F2C84B" };
-            for (int i = 0; i < fruit.Length; i++)
-            {
-                float a = i * Mathf.PI * 2f / fruit.Length;
-                Prim.Make(PrimitiveType.Sphere, tray.transform, new Vector3(Mathf.Cos(a) * 0.25f, 0.26f, Mathf.Sin(a) * 0.25f),
-                          Vector3.one * 0.2f, Prim.Hex(fruit[i]), smoothness: 0.55f);
-            }
+            var tap = new GameObject("TrayTap") { layer = TapOnlyLayer };   // lớp riêng: NavMesh bỏ qua, tia chạm vẫn trúng
+            tap.transform.SetParent(tray.transform, false);
+            var col = tap.AddComponent<BoxCollider>();
+            col.isTrigger = true;
+            col.size = new Vector3(1.1f, 0.6f, 1.1f);
+            col.center = new Vector3(0f, 0.3f, 0f);
+            BuildTray(tray.transform);
+            TrayFloor = tray.transform.position + Vector3.up * TrayFloorY;
             return tray.AddComponent<FoodSourceView>();
         }
 
