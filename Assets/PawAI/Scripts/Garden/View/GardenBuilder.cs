@@ -322,7 +322,7 @@ namespace PawAI.Garden.View
         private static void BuildBed(GardenZone z, Transform decor, Transform obstacles)
         {
             Transform b = Prim.Group(decor, "Bed", W(z.Center));
-            b.rotation = Quaternion.Euler(0f, GardenSpots.BedYaw, 0f);   // 17/12: cửa chòi cùng hướng cửa nhà gỗ (+X)
+            b.rotation = Quaternion.Euler(0f, GardenSpots.BedYaw, 0f);   // 17/12: cửa chòi cùng hướng cửa nhà gỗ (+X), tính cả 180° bộ khớp xoay thêm
             var block = new GameObject("BedHouseBlock");   // chỉ là vật cản (không vẽ): NavMesh khoét chỗ chòi
             block.transform.SetParent(obstacles, false);
             block.transform.position = b.position;

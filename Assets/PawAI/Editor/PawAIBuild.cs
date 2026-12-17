@@ -58,6 +58,7 @@ namespace PawAI.EditorTools
             if (!Prepare(BuildTargetGroup.Android, BuildTarget.Android, "Android Build Support (kèm OpenJDK + Android SDK & NDK Tools)"))
                 return;
             if (!LlmLibraryCheck.BeforeBuild(BuildTarget.Android)) return;   // đã cài plugin AI mà thiếu thư viện Android: hỏi trước (Phase 15.1)
+            if (!ModelTextureCheck.BeforeBuild()) return;   // model thiếu ảnh màu riêng → xám trơn trên máy (17/12): tự chép ảnh nhúng, còn thiếu thì hỏi
             NamedBuildTarget android = NamedBuildTarget.Android;
             PlayerSettings.SetApplicationIdentifier(android, PackageName);
             PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);   // máy Android đời mới chỉ chạy app 64-bit
@@ -110,6 +111,7 @@ namespace PawAI.EditorTools
         {
             if (!Prepare(BuildTargetGroup.iOS, BuildTarget.iOS, "iOS Build Support"))
                 return;
+            if (!ModelTextureCheck.BeforeBuild()) return;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, PackageName);
             PlayerSettings.iOS.buildNumber = BuildNumber().ToString();   // TestFlight cũng bắt buộc số này tăng
             PlayerSettings.iOS.appleEnableAutomaticSigning = true;   // Xcode tự lo chứng chỉ khi bạn chọn Team (Apple ID)

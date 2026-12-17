@@ -10,6 +10,27 @@ namespace PawAI.Tests
     public class GardenLayoutTests
     {
         [Test]
+        public void SleepHut_DoorFacesGardenLikeHouseDoor_AfterPropFitTurn()
+        {
+            // Dat 17/12 tối: "Chòi ngủ cũng bị ngược" — BedYaw -90 quên 180° bộ khớp đồ vật xoay thêm, cửa chòi quay vào hàng rào trái.
+            // Khung bao Zone_Bed.fbx trong Unity (đo bằng Blender): rộng X 2,33 m, sâu Z 1,89 m, cao 2 m; mặt mở (thấy trọn đệm) ở -Z.
+            PropFitResult fit = PropCatalog.Fit(PropCatalog.Get("Zone_Bed"), new Vector3(-1.166f, 0f, -0.943f), new Vector3(1.166f, 1.998f, 0.942f), 2900);
+            Assert.AreEqual((int)GardenSpots.BedFitYaw, fit.Yaw, "bộ khớp xoay chòi 180° (FaceCamera), không xoay 90°");
+            Vector2 door = GardenSpots.BedDoor;
+            Assert.Greater(door.X, 0.99f, "cửa chòi nhìn +X ra giữa vườn, cùng hướng cửa nhà gỗ (HouseYaw 0)");
+            Assert.AreEqual(0f, GardenSpots.HouseYaw, "nhà gỗ cửa +X");
+            Vector2 toUse = GardenSpots.BedCushion - GardenSpots.BedCenter;
+            Assert.Greater(Vector2.Dot(toUse, door), 1.1f, "chỗ bé đứng vào chòi ở trước cửa");
+            Assert.Less(Math.Abs(toUse.Y), 0.2f, "chỗ đứng thẳng đệm");
+            Assert.Greater(Vector2.Dot(GardenSpots.BedShelter - GardenSpots.BedCenter, door), 0.9f, "trú mưa dưới mái hiên phía cửa");
+            GardenLayout l = GardenLayout.CreateDefault();
+            Assert.IsTrue(l.Contains(GardenSpots.BedCenter + door * 2f, 0.3f), "trước cửa chòi là vườn, không phải hàng rào");
+            Assert.IsFalse(l.Contains(GardenSpots.BedCenter - door * 2f, 0.3f), "lưng chòi quay ra hàng rào trái");
+            Vector2 yawCheck = GardenSpots.YawDir(90f, new Vector2(0f, 1f));
+            Assert.Greater(yawCheck.X, 0.99f, "xoay kiểu Unity: +90° đưa +Z sang +X");
+        }
+
+        [Test]
         public void DefaultLayout_PlacesZonesAsDesigned()
         {
             GardenLayout l = GardenLayout.CreateDefault();

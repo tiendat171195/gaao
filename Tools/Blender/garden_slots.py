@@ -11,13 +11,16 @@ Chuẩn từng ô: Docs/GARDEN_SPEC.md. Đứng ở gốc repo:
 2) Đưa 1 model về chuẩn của ô (GLB / glTF / FBX / OBJ từ tool AI): xoay đứng, co về cỡ chuẩn, đặt gốc đúng chỗ, giảm tam giác
    cho vừa ngân sách, xuất FBX đúng thiết lập — thả thẳng vào Assets/PawAI/Resources/Garden/Models/:
     blender -b --factory-startup -P Tools/Blender/garden_slots.py -- fit cay_soi.glb Tree_Oak out/Tree_Oak.fbx Tools/Blender/garden_templates/slots.json
-        [--front front|back|left|right] [--turn 90] [--up z] [--no-decimate] [--keep-size] [--bake | --no-bake] [--tex 1024]
+        [--front front|back|left|right] [--turn 90] [--up z] [--no-decimate] [--keep-size] [--bake | --no-bake] [--tex 1024] [--tex-dir <dir>]
    --front: mặt trước (cửa nhà) của model khi xem ở góc chính diện (Front) của tool; nhà mặc định "front" (đa số tool AI) → cửa nhìn +X.
    --up z : file dựng trục Z lên (model nạp vào bị nằm). Mốc Anchor_* / Perch_* có sẵn trong file được giữ; nhà / cây thiếu mốc
             thì script tự đặt (đèn lồng, bậc cửa, ống khói / 3 chỗ chim đậu). Texture được nhúng trong FBX.
    --bake : gộp đỉnh rồi mới giảm, mở UV mới, chuyển màu ảnh gốc sang ảnh mới --tex px (JPEG). Tự bật khi model có ảnh texture và phải
             giảm > 2 lần (Hunyuan3D / Meshy chưa Simplify: 40.000 → 5.000 tam giác; giảm thẳng thì lưới rách dọc mép UV thành mảnh nhọn).
             --no-bake để tắt.
+   FBX ra trong .../Resources/...: ảnh màu nhúng trong FBX được chép luôn ra Resources/ModelTextures/<TênFile>_Albedo.jpg — game
+   gắn ảnh này khi Unity không gắn ảnh nhúng (thiếu file này thì model hiện xám trơn trên máy, như bản Android 17/12).
+   FBX ra chỗ khác (out/...): nhớ chép tay ảnh đó (hoặc --tex-dir <thư mục ModelTextures>).
 
 3) Xuất model bạn đang làm trong Blender (file .blend) đúng thiết lập + soát cỡ so với ô:
     blender -b nha_go.blend -P Tools/Blender/garden_slots.py -- export House_FoodHut out/House_FoodHut.fbx Tools/Blender/garden_templates/slots.json
@@ -218,6 +221,60 @@ def export_fbx(path, objs, embed=False):
                              axis_forward='-Z', axis_up='Y', apply_unit_scale=True, bake_space_transform=False,
                              add_leaf_bones=False, bake_anim=False, use_custom_props=False,
                              path_mode='COPY' if embed else 'STRIP', embed_textures=embed)
+
+
+def embedded_images(path):
+    """Ảnh JPEG / PNG nhúng trong FBX nhị phân (thuộc tính Content kiểu 'R': 1 byte 'R' + độ dài uint32 rồi tới dữ liệu ảnh)."""
+    import struct
+    b = open(path, 'rb').read()
+    out = []
+    for sig in (b'\xff\xd8\xff', b'\x89PNG\r\n\x1a\n'):
+        i = 0
+        while True:
+            i = b.find(sig, i)
+            if i < 0:
+                break
+            if i >= 5 and b[i - 5:i - 4] == b'R':
+                n = struct.unpack('<I', b[i - 4:i])[0]
+                out.append(b[i:i + n])
+                i += n
+            else:
+                i += 1
+    return out
+
+
+def model_texture_dir(fbx_path):
+    """Thư mục Resources/ModelTextures của FBX nằm trong .../Resources/... (None nếu FBX ra chỗ khác)."""
+    p = os.path.abspath(fbx_path).replace('\\', '/')
+    k = p.rfind('/Resources/')
+    return p[:k] + '/Resources/ModelTextures' if k >= 0 else None
+
+
+def copy_model_texture(fbx_path, tex_dir=None):
+    """Chép ảnh màu nhúng trong FBX ra <ModelTextures>/<TênFile>_Albedo.jpg|png đúng từng byte (game: ModelTextures.Fill).
+    Unity không phải lúc nào cũng gắn ảnh nhúng vào vật liệu: thiếu bản riêng này model hiện xám trơn."""
+    tex_dir = tex_dir or model_texture_dir(fbx_path)
+    imgs = embedded_images(fbx_path)
+    if not imgs:
+        print("CHÚ Ý: FBX không có ảnh nhúng, game sẽ không có ảnh màu cho model này")
+        return None
+    if tex_dir is None:
+        print("CHÚ Ý: nhớ chép ảnh màu ra Resources/ModelTextures/%s_Albedo.jpg (hoặc chạy lại với --tex-dir)" %
+              os.path.splitext(os.path.basename(fbx_path))[0])
+        return None
+    img = imgs[0]
+    ext = '.jpg' if img[:3] == b'\xff\xd8\xff' else '.png'
+    name = os.path.splitext(os.path.basename(fbx_path))[0]
+    os.makedirs(tex_dir, exist_ok=True)
+    for old in ('.jpg', '.png'):
+        q = os.path.join(tex_dir, name + '_Albedo' + old)
+        if old != ext and os.path.exists(q):
+            os.remove(q)
+    dst = os.path.join(tex_dir, name + '_Albedo' + ext)
+    with open(dst, 'wb') as f:
+        f.write(img)
+    print("Ảnh màu riêng:", dst, "(%d KB)" % (len(img) // 1024))
+    return dst
 
 
 def names_only():
@@ -765,7 +822,7 @@ def bake_decimate(ob, slot, target_tris, tex_px, work_dir):
     return lo
 
 
-def mode_fit(src, slot, out, catalog, turn, front, up_z, decimate, keep_size, bake=None, tex_px=1024):
+def mode_fit(src, slot, out, catalog, turn, front, up_z, decimate, keep_size, bake=None, tex_px=1024, tex_dir=None):
     """Model ngoài → đúng chuẩn ô: gộp lưới, dựng đứng (--up z), xoay (--turn / --front), co về cỡ chuẩn, đặt gốc, giảm tam giác,
     giữ / tự đặt mốc (Anchor_* nhà, Perch_* cây), xuất FBX nhúng texture."""
     cat = load_catalog(catalog)
@@ -887,10 +944,11 @@ def mode_fit(src, slot, out, catalog, turn, front, up_z, decimate, keep_size, ba
         print("  mốc %-15s (%.2f, %.2f, %.2f)%s" % (n, p.x, p.y, p.z, "  ← tự đặt" if made else ""))
     report(slot, [ob], info)
     export_fbx(out, [ob] + empties, embed=True)
+    copy_model_texture(out, tex_dir)
     print("FIT_OK", out)
 
 
-def mode_export(slot, out, catalog):
+def mode_export(slot, out, catalog, tex_dir=None):
     cat = load_catalog(catalog)
     info = cat.get(slot) if cat else None
     objs = [o for o in bpy.context.scene.objects if o.type in ('MESH', 'EMPTY') and (o.select_get() or not any(x.select_get() for x in bpy.context.scene.objects))]
@@ -898,6 +956,7 @@ def mode_export(slot, out, catalog):
         raise SystemExit("Cảnh không có lưới để xuất")
     report(slot, objs, info)
     export_fbx(out, objs, embed=True)
+    copy_model_texture(out, tex_dir)
     print("EXPORT_OK", out)
 
 
@@ -924,12 +983,13 @@ def main():
         raise SystemExit("--front phải là một trong: " + ", ".join(FRONT_TURN))
     up = (opt("--up") or "y").lower()
     tex = opt("--tex")
+    tex_dir = opt("--tex-dir")
     if cmd == "fit":
         mode_fit(pos[1], pos[2], pos[3], pos[4] if len(pos) > 4 else None, turn, front, up == "z",
                  "--no-decimate" not in flags, "--keep-size" in flags,
-                 True if "--bake" in flags else False if "--no-bake" in flags else None, int(tex or 1024))
+                 True if "--bake" in flags else False if "--no-bake" in flags else None, int(tex or 1024), tex_dir)
     elif cmd == "export":
-        mode_export(pos[1], pos[2], pos[3] if len(pos) > 3 else None)
+        mode_export(pos[1], pos[2], pos[3] if len(pos) > 3 else None, tex_dir)
     else:
         print(__doc__)
 

@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 using PawAI.Core;
 
@@ -65,13 +66,31 @@ namespace PawAI.Garden
         /// "chòi ngủ bên hông nhà gỗ chứ k phải sau lưng"). Chòi xoay BedYaw: cửa chòi nhìn +X ra giữa vườn, cùng hướng cửa nhà gỗ.</summary>
         public static readonly Vector2 BedCenter = new Vector2(-8.6f, -1.05f);
 
-        /// <summary>Góc xoay chòi ngủ (độ). Model chòi có cửa nhìn -Z; -90° quay cửa sang +X cho cùng hướng nhà gỗ
-        /// (Dat 17/12: "xoay chòi ngủ cùng hướng với nhà gỗ"). Chòi sau khi xoay chiếm x ±0,94, z ±1,17 quanh tâm.</summary>
-        public const float BedYaw = -90f;
+        /// <summary>
+        /// Góc xoay chòi ngủ (độ) cho cửa chòi nhìn +X, cùng hướng cửa nhà gỗ (Dat 17/12: "xoay chòi ngủ cùng hướng với nhà gỗ").
+        /// File Zone_Bed.fbx có mặt mở (thấy trọn đệm) ở -Z, nhưng gắn vào game thì <see cref="PropCatalog.Fit"/> xoay mọi đồ vật
+        /// 180° (FaceCamera) → trong khung chòi cửa nhìn +Z ⇒ cần +90° (bản đầu 17/12 để -90° nên cửa quay vào hàng rào trái, Dat 17/12 tối:
+        /// "Chòi ngủ cũng bị ngược"). Chòi sau khi xoay chiếm x ±0,94, z ±1,17 quanh tâm.
+        /// </summary>
+        public const float BedYaw = 90f;
+
+        /// <summary>Hướng cửa chòi ngủ trong vườn (x, z): cửa file -Z, bộ khớp xoay 180°, rồi xoay <see cref="BedYaw"/>.</summary>
+        public static Vector2 BedDoor => YawDir(BedYaw + BedFitYaw, new Vector2(0f, -1f));
+
+        /// <summary>Góc bộ khớp đồ vật xoay thêm cho Zone_Bed (FaceCamera, không xoay 90°).</summary>
+        public const float BedFitYaw = 180f;
+
+        /// <summary>Hướng (x, z) sau khi xoay quanh trục đứng `yaw` độ kiểu Unity (+90°: +Z → +X).</summary>
+        public static Vector2 YawDir(float yaw, Vector2 dir)
+        {
+            double a = yaw * Math.PI / 180.0;
+            float c = (float)Math.Cos(a), s = (float)Math.Sin(a);
+            return new Vector2(dir.X * c + dir.Y * s, -dir.X * s + dir.Y * c);
+        }
 
         /// <summary>Chỗ bé đứng trước cửa chòi ngủ (UsePoint của ổ ngủ): tới đây rồi nhảy qua vách thấp vào nằm trên đệm có sẵn trong chòi.
         /// 15/12 (Dat: "vừa có chòi ngủ vừa có ổ ngủ, gom lại thành 1"): bỏ đệm riêng ngoài trời, chòi là chỗ ngủ duy nhất.</summary>
-        public static readonly Vector2 BedCushion = BedCenter + new Vector2(1.3f, 0.09f);   // ngay trước cửa chòi (+X), thẳng đệm
+        public static readonly Vector2 BedCushion = BedCenter + new Vector2(1.3f, -0.09f);   // ngay trước cửa chòi (+X), thẳng đệm (đệm lệch 3,8% bề ngang chòi)
 
         /// <summary>Chỗ trú mưa dưới mái hiên trước chòi ngủ.</summary>
         public static readonly Vector2 BedShelter = BedCenter + new Vector2(1.2f, -0.55f);

@@ -1199,6 +1199,7 @@ namespace UnityEditor
         public static void SaveAssets() { }
         public static bool IsValidFolder(string path) => true;
         public static string CreateFolder(string parentFolder, string newFolderName) => "";
+        public static void Refresh() { }
     }
 
     public static class EditorUtility
