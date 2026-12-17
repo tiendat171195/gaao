@@ -58,6 +58,18 @@ namespace PawAI.Pet
         /// <summary>Model cứng: thân nghiêng tối đa bấy nhiêu độ khi lăn / nằm.</summary>
         public const float RigidRollMax = 12f;
 
+        /// <summary>
+        /// Hướng mặt của model lúc nghỉ (Dat 17/12: model Teen+ gen sẵn đầu ngoái trái, xem <see cref="HeadAim"/>). Identity = nhìn thẳng.
+        /// Đầu xoay bù ngược lại (chia cho cổ + đầu) nên dáng nghỉ nhìn thẳng, ngoái 2 bên đều nhau.
+        /// </summary>
+        public Quaternion FaceRest = Quaternion.Identity;
+
+        /// <summary>
+        /// Phần góc xoay đuôi để ở khớp gốc đuôi (1 = như cũ). Model 3D (Dat 17/12: "đuôi và mông không liền mạch"): khớp gốc ăn cả da mông,
+        /// gập mạnh ở đó thì mông méo vuông, có nếp gấp. Để ít ở gốc, dồn phần còn lại sang đốt kế tiếp: đuôi vẫn hạ / vẫy đủ, mông giữ tròn.
+        /// </summary>
+        public float TailRootShare = 1f;
+
         /// <summary>Đang được vuốt ve bao nhiêu (0..1, đổi mượt).</summary>
         public float PettedGoal;
 
@@ -141,6 +153,7 @@ namespace PawAI.Pet
 
         // ---- Phase 24: cử chỉ nói nhu cầu (gãi, thở dài, gà gật, nằm phịch...) ----
         protected float EmoteT = -1f;
+        private float EmoteSeconds;
         protected PetEmote Emote;
         private float _emoteShut;
 
@@ -218,9 +231,16 @@ namespace PawAI.Pet
         public void SetGuard(float amount) => GuardGoal = Clamp01(amount);
 
         /// <summary>Phase 24: diễn 1 cử chỉ nói nhu cầu / cảm xúc (dài <see cref="PetEmotes.Seconds"/>).</summary>
-        public void PlayEmote(PetEmote emote)
+        public void PlayEmote(PetEmote emote) => PlayEmote(emote, 0f);
+
+        /// <summary>
+        /// Diễn 1 lượt cử chỉ kéo dài đúng `seconds` giây (≤ 0 = độ dài chuẩn). 17/12 (Dat: "giảm tốc độ ăn lại, hình ảnh thôi"):
+        /// bữa ăn kéo 1 lượt nhai cho khớp cả miếng, không lặp lượt ngắn liên hồi.
+        /// </summary>
+        public void PlayEmote(PetEmote emote, float seconds)
         {
             if (emote == PetEmote.None) return;
+            EmoteSeconds = seconds > 0.1f ? seconds : 0f;
             if (emote == PetEmote.PawBat) PawLeft = !PawLeft;   // vờn bóng: đổi chân mỗi lần khều
             else if (SwipeMotion.Is(emote)) PawLeft = SwipeMotion.Left(emote);   // cào: chân do trận săn chọn (đổi mỗi nhát)
             Emote = emote;
@@ -437,7 +457,7 @@ namespace PawAI.Pet
                 if (Sleep) EmoteT = -1f;
                 else
                 {
-                    EmoteT += dt / Math.Max(0.1f, PetEmotes.Seconds(Emote));
+                    EmoteT += dt / Math.Max(0.1f, EmoteSeconds > 0f ? EmoteSeconds : PetEmotes.Seconds(Emote));
                     EmotePose(Emote, Clamp01(EmoteT), m, ref p);
                     if (EmoteT >= 1f) EmoteT = -1f;
                 }

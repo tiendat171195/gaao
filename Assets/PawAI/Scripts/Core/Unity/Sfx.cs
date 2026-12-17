@@ -122,7 +122,8 @@ namespace PawAI.Core.Unity
                 {
                     Enqueue(LoopKey + (int)LoopId.Wind, SoundSynth.Loop(LoopId.Wind));
                     Enqueue(MusicKey + (int)MusicId.Garden, SoundSynth.Music(MusicId.Garden));
-                    foreach (SoundId id in (SoundId[])Enum.GetValues(typeof(SoundId))) Enqueue(SoundKey + (int)id, SoundSynth.Sound(id));
+                    foreach (SoundId id in (SoundId[])Enum.GetValues(typeof(SoundId)))
+                        for (int v = 0; v < Variants(id); v++) Enqueue(ShotKey(id, v), SoundSynth.Sound(id, v));
                     foreach (LoopId id in (LoopId[])Enum.GetValues(typeof(LoopId)))
                         if (id != LoopId.Wind) Enqueue(LoopKey + (int)id, SoundSynth.Loop(id));
                     Enqueue(MusicKey + (int)MusicId.Walk, SoundSynth.Music(MusicId.Walk));   // dạo cùng bé
@@ -137,6 +138,26 @@ namespace PawAI.Core.Unity
 
         private void Enqueue(int key, float[] data) => _ready.Enqueue(new KeyValuePair<int, float[]>(key, data));
 
+        // 17/12 (Dat: tiếng ăn / tiếng kêu khi chạm "nghe không tự nhiên"): tiếng có nhiều bản thì mỗi lần phát bốc 1 bản,
+        // không lặp lại bản vừa phát (nhai / liếm / kêu liên tục không còn như 1 đoạn băng tua đi tua lại)
+
+        private const int MaxVariants = 8;
+        private readonly Dictionary<SoundId, int> _lastVariant = new Dictionary<SoundId, int>();
+
+        private static int Variants(SoundId id) => Mathf.Clamp(SoundSynth.Variants(id), 1, MaxVariants);
+
+        private static int ShotKey(SoundId id, int variant) => SoundKey + (int)id * MaxVariants + variant;
+
+        private int PickVariant(SoundId id)
+        {
+            int count = Variants(id);
+            if (count <= 1) return 0;
+            int v = UnityEngine.Random.Range(0, count);
+            if (_lastVariant.TryGetValue(id, out int last) && v == last) v = (v + 1 + UnityEngine.Random.Range(0, count - 1)) % count;
+            _lastVariant[id] = v;
+            return v;
+        }
+
         private AudioSource NewSource(bool loop)
         {
             AudioSource s = gameObject.AddComponent<AudioSource>();
@@ -149,7 +170,8 @@ namespace PawAI.Core.Unity
         public void Play(SoundId id, float volume, float pitch, float pan)
         {
             if (!_soundOn || volume <= 0.001f) return;
-            AudioClip clip = Get(SoundKey + (int)id, () => SoundSynth.Sound(id), id.ToString());
+            int variant = PickVariant(id);
+            AudioClip clip = Get(ShotKey(id, variant), () => SoundSynth.Sound(id, variant), id + "_" + variant);
             AudioSource s = _shots[_next];
             _next = (_next + 1) % _shots.Length;
             s.Stop();

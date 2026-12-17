@@ -227,7 +227,7 @@ namespace PawAI.Pet
                     p.Crouch += 0.22f * dip + 0.1f * chew;
                     p.HeadPitch += 42f * dip + 16f * chew;
                     p.NeckReach += 0.32f * dip + 0.1f * chew;
-                    p.Jaw += 18f * dip * Bell(Clamp01(t / 0.3f)) + MathF.Abs(MathF.Sin(t * Pi * 7f)) * 14f * chew;   // hàm khép ở 4/7, 5/7, 6/7 = mốc tiếng nhai (MealCues)
+                    p.Jaw += 18f * dip * Bell(Clamp01(t / 0.3f)) + MathF.Abs(MathF.Sin(t * Pi * 5f)) * 14f * chew;   // 17/12: thưa lại, hàm khép ở 3/5, 4/5 = mốc tiếng nhai (MealCues)
                     p.EarBack += 0.15f * (dip + chew);
                     break;
                 }
@@ -240,8 +240,8 @@ namespace PawAI.Pet
                     p.HeadPitch += 46f * down - 22f * tug;
                     p.NeckReach += 0.34f * down - 0.12f * tug;
                     p.HeadRoll += side * 26f * down;
-                    p.HeadYaw += side * 10f * down + MathF.Sin(t * 30f) * 4f * tug;
-                    p.Jaw += (10f + MathF.Abs(MathF.Sin(t * Pi * 5f)) * 18f) * down;
+                    p.HeadYaw += side * 10f * down + MathF.Sin(t * 18f) * 4f * tug;
+                    p.Jaw += (10f + MathF.Abs(MathF.Sin(t * Pi * 4f)) * 18f) * down;
                     p.LiftFL = Math.Max(p.LiftFL, 0.08f * down);   // tì chân trước giữ con cá
                     p.PawFL += new Vector3(0f, 0.02f, 0.16f) * L * down;
                     p.Rear -= 0.04f * tug;
@@ -255,14 +255,14 @@ namespace PawAI.Pet
                     p.Crouch += 0.18f * bite;
                     p.HeadPitch += 36f * bite + 4f * chew;
                     p.NeckReach += 0.28f * bite;
-                    p.Jaw += 14f * bite + MathF.Abs(MathF.Sin(t * Pi * 6f)) * 10f * chew;
+                    p.Jaw += 14f * bite + MathF.Abs(MathF.Sin(t * Pi * 4f)) * 10f * chew;
                     p.HeadRoll += 9f * chew;
                     break;
                 }
                 case PetEmote.Lap:   // sữa / nước: khom thấp, đầu sát mặt nước, lưỡi liếm chụt chụt (hàm mở khép nhanh, đầu nhún theo)
                 {
                     float low = Hold(t, 0.1f, 0.9f);
-                    float lick = MathF.Abs(MathF.Sin(t * Pi * 6f));
+                    float lick = MathF.Abs(MathF.Sin(t * Pi * 5f));
                     p.Crouch += 0.34f * low;
                     p.HeadPitch += (50f + 5f * lick) * low;
                     p.NeckReach += 0.38f * low;
@@ -274,13 +274,13 @@ namespace PawAI.Pet
                 case PetEmote.Gobble:   // ăn vội: rúc mặt vào tô, đầu lắc qua lại, ngoạm liên hồi
                 {
                     float dive = Hold(t, 0.08f, 0.9f);
-                    float shake = MathF.Sin(t * Pi * 7f);
+                    float shake = MathF.Sin(t * Pi * 3f);   // 17/12: lắc thưa lại (cả lượt giờ dài bằng 1 miếng)
                     p.Crouch += 0.3f * dive;
                     p.HeadPitch += (52f + 8f * MathF.Abs(shake)) * dive;
                     p.NeckReach += 0.42f * dive;
                     p.HeadYaw += shake * 14f * dive;
                     p.HeadRoll += shake * 10f * dive;
-                    p.Jaw += MathF.Abs(MathF.Sin(t * Pi * 10f)) * 22f * dive;
+                    p.Jaw += MathF.Abs(MathF.Sin(t * Pi * 5f)) * 22f * dive;
                     p.BodyRoll += shake * 3f * dive;
                     p.TailWag += 0.8f * dive;
                     break;
@@ -297,7 +297,7 @@ namespace PawAI.Pet
                     p.PawFR += new Vector3(-0.08f, 1.05f + 0.12f * stroke * wipe, 0.32f) * L * raise;
                     p.HeadPitch += 24f * lick - 6f * wipe + stroke * 8f * wipe;
                     p.HeadRoll += -18f * wipe;
-                    p.Jaw += MathF.Abs(MathF.Sin(t * Pi * 14f)) * 12f * lick;
+                    p.Jaw += MathF.Abs(MathF.Sin(t * Pi * 8f)) * 12f * lick;
                     p.TailCurl += 0.3f * sit;
                     break;
                 }
@@ -435,7 +435,8 @@ namespace PawAI.Pet
                 int top = neck >= 0 ? Rig.Parent[neck] : Rig.Parent[head];
                 Quaternion cw = top >= 0 ? Rig.WorldRot[top] : Quaternion.Identity;
                 float own = Heads.Count > 1 ? MathF.Sin(Clock * 1.3f + k * 2.1f) * 8f : 0f;   // nhiều đầu: mỗi đầu ngó 1 kiểu
-                Quaternion want = Slerp(cw, Quaternion.Identity, Stab) * Euler(p.HeadPitch + HeadBase + own * 0.3f, p.HeadYaw + own, p.HeadRoll);
+                Quaternion want = Slerp(cw, Quaternion.Identity, Stab) * Euler(p.HeadPitch + HeadBase + own * 0.3f, p.HeadYaw + own, p.HeadRoll)
+                                  * Inv(FaceRest);   // model gen sẵn đầu ngoái: bù để mặt nhìn đúng hướng muốn
                 Quaternion rel = Inv(cw) * want;
                 float reach = Clamp(p.NeckReach, -1f, 1f), raise = Clamp(p.NeckRaise, -1f, 1f);
                 if (neck >= 0)
@@ -488,6 +489,17 @@ namespace PawAI.Pet
                 float lift = lift0 * (i == 0 ? 1f : TailSpread) + TailTipCurl * k * k - p.TailCurl * (i == 0 ? 30f : 16f);   // quấn: hạ đuôi sát đất rồi vòng sang bên
                 Rig.Local[Tail[i]] = Axis(_tailLat[i], wave + swing + curl) * Axis(Vector3.UnitX, lift);
             }
+            ShareTailRoot();
+        }
+
+        /// <summary>Model 3D: giữ <see cref="CreatureMotion.TailRootShare"/> góc ở gốc đuôi, phần còn lại dồn sang đốt kế (hướng đuôi gần như cũ).</summary>
+        private void ShareTailRoot()
+        {
+            if (Tail.Length < 2 || TailRootShare >= 0.999f) return;
+            Quaternion q0 = Rig.Local[Tail[0]];
+            Quaternion keep = Slerp(Quaternion.Identity, q0, Clamp01(TailRootShare));
+            Rig.Local[Tail[0]] = keep;
+            Rig.Local[Tail[1]] = Inv(keep) * q0 * Rig.Local[Tail[1]];
         }
 
         /// <summary>Dấu của TailSwing để chóp đuôi vòng về phía đầu khi cong thân sang trái (+Bend). Kiểm bằng MotionTests.</summary>

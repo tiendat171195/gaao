@@ -44,6 +44,9 @@ namespace PawAI.Pet.View
             public readonly List<Renderer> Lids = new List<Renderer>();
             public readonly List<Material> LidMats = new List<Material>();
 
+            /// <summary>Model 3D: hướng mặt lúc nghỉ đo từ 2 mắt (<see cref="HeadAim"/>) — chuyển động xoay bù cho bé nhìn thẳng.</summary>
+            public System.Numerics.Quaternion FaceRest = System.Numerics.Quaternion.Identity;
+
             public Transform Bone(string name) => name != null && Bones.TryGetValue(name, out Transform t) ? t : null;
         }
 

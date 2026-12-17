@@ -302,5 +302,44 @@ namespace PawAI.Tests
             Assert.AreEqual(0f, m3.Thirst, 1e-4f);
             Assert.AreEqual(FoodBook.Count, m3.Data.Counts.Count);
         }
+
+        [Test]
+        public void EatingLooksSlower_OneUnhurriedCyclePerBite_MealLengthUnchanged()
+        {
+            // 17/12 (Dat): "giảm tốc độ ăn của bé lại (hình ảnh) chứ không phải tăng số giây duration thời lượng ăn"
+            var c = new MealConfig();
+            foreach (FoodKind k in FoodBook.Tray)
+            foreach (EatManner m in new[] { EatManner.Gobble, EatManner.Steady, EatManner.Dainty })
+            {
+                FoodDef d = FoodBook.Of(k);
+                MealPlan plan = MealRules.Plan(d, m, new Random(9), c);
+                float sum = 0f;
+                foreach (MealStep s in plan.Steps)
+                {
+                    sum += s.Seconds;
+                    if (s.Kind != MealStepKind.Bite) continue;
+                    float len = MealCues.CycleSeconds(s.Emote, s.Seconds);
+                    Assert.AreEqual(s.Seconds, len, 1e-4f, k + " " + m + ": 1 miếng = đúng 1 lượt cử chỉ, không lặp lượt ngắn");
+                    int closes = 0;
+                    foreach (MealCue q in MealCues.For(k, s.Emote)) if (q.Sound != SoundId.TearSoft) closes++;
+                    float perSecond = closes / len;
+                    Assert.LessOrEqual(perSecond, m == EatManner.Gobble ? 3.6f : 2.2f, k + " " + m + ": hàm nhai thong thả, nhìn rõ từng ngụm");
+                }
+                Assert.AreEqual(plan.TotalSeconds, sum, 1e-3f, "thời lượng bữa vẫn theo kế hoạch cũ");
+            }
+            Assert.AreEqual(PetEmotes.Seconds(PetEmote.Crunch), MealCues.CycleSeconds(PetEmote.Crunch, 0f), "không truyền độ dài: lượt chuẩn");
+
+            // động tác thật kéo dài đúng số giây truyền vào
+            SculptSpec spec = SpeciesSculpt.For(DnaGenerator.Random(new SeededRandom(21), 1, Species.Cat, 0), EvolutionStage.Adult, AdultForm.Fire);
+            CreatureMotion cm = CreatureMotion.Create(spec, SpeciesCatalog.Get(Species.Cat), 3);
+            cm.PlayEmote(PetEmote.Crunch, 4f);
+            for (int i = 0; i < 210; i++) cm.Update(1f / 60f);
+            Assert.AreEqual(PetEmote.Crunch, cm.CurrentEmote, "3,5 s: vẫn đang nhai (lượt 4 s)");
+            for (int i = 0; i < 40; i++) cm.Update(1f / 60f);
+            Assert.AreEqual(PetEmote.None, cm.CurrentEmote, "hết 4 s thì xong");
+            cm.PlayEmote(PetEmote.Crunch);
+            for (int i = 0; i < 140; i++) cm.Update(1f / 60f);
+            Assert.AreEqual(PetEmote.None, cm.CurrentEmote, "gọi thường: độ dài chuẩn " + PetEmotes.Seconds(PetEmote.Crunch) + " s");
+        }
     }
 }

@@ -523,7 +523,7 @@ namespace UnityEngine
         public Vector2 size => default;
     }
 
-    public struct Matrix4x4 { public static Matrix4x4 Scale(Vector3 vector) => default; public static Matrix4x4 Translate(Vector3 vector) => default; public static Matrix4x4 TRS(Vector3 pos, Quaternion q, Vector3 s) => default; public Vector3 MultiplyPoint3x4(Vector3 point) => point; public static Matrix4x4 operator *(Matrix4x4 a, Matrix4x4 b) => a; }
+    public struct Matrix4x4 { public static Matrix4x4 Scale(Vector3 vector) => default; public static Matrix4x4 Translate(Vector3 vector) => default; public static Matrix4x4 TRS(Vector3 pos, Quaternion q, Vector3 s) => default; public Vector3 MultiplyPoint3x4(Vector3 point) => point; public Matrix4x4 inverse => this; public static Matrix4x4 operator *(Matrix4x4 a, Matrix4x4 b) => a; }
 
     public enum FontStyle { Normal, Bold, Italic, BoldAndItalic }
 

@@ -591,8 +591,19 @@ namespace PawAI.Garden.View
             }
             _avatar.PlayHop();
             _fx.Hearts(1);
-            PetVoicePlayer.Play(VoiceMood.Happy, 0.55f, 0.1f);
+            TapVoice();
             Tapped?.Invoke(false);
+        }
+
+        /// <summary>
+        /// 17/12 (Dat: tiếng khi chạm bé "nghe không tự nhiên"): mèo thật không phải chạm lần nào cũng "mrrp!" y hệt —
+        /// phần nhiều kêu vui ngắn, có lúc chỉ "mrr" khe khẽ trong cổ, có lúc chỉ híp mắt không kêu; chạm dồn dập thì ít kêu hơn.
+        /// </summary>
+        private void TapVoice()
+        {
+            float r = UnityEngine.Random.value + (_tapCount >= 2 ? 0.2f : 0f);
+            if (r < 0.55f) PetVoicePlayer.Play(VoiceMood.Happy, 0.45f, 0.05f);
+            else if (r < 0.85f) PetVoicePlayer.Play(VoiceMood.Content, 0.38f, 0.05f);
         }
 
         /// <summary>Bắt đầu xoa trên người bé (vuốt ve): bé đứng yên tận hưởng.</summary>

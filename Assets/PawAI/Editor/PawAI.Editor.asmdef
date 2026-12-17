@@ -4,7 +4,8 @@
     "references": [
         "Unity.RenderPipelines.Universal.Runtime",
         "Unity.RenderPipelines.Core.Runtime",
-        "Unity.Notifications"
+        "Unity.Notifications",
+        "PawAI.Pet"
     ],
     "includePlatforms": [
         "Editor"

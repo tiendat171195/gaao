@@ -51,23 +51,27 @@ namespace PawAI.Core.Audio
     /// Nhạc + tiếng lặp nối đầu-cuối liền mạch (nốt ngân quá cuối bài thì vòng lại đầu bài; tiếng nhiễu thì trộn mờ chỗ nối).
     /// Cùng 1 tên luôn ra cùng 1 mảng (nhiễu có seed). Lớp Unity (Sfx) chỉ đổi mảng thành AudioClip rồi phát.
     /// </summary>
-    public static class SoundSynth
+    public static partial class SoundSynth
     {
         public const int Rate = 22050;
         private const double TwoPi = Math.PI * 2.0;
 
         // ------------------------------------------------------------------ tiếng ngắn
 
-        public static float[] Sound(SoundId id)
+        public static float[] Sound(SoundId id) => Sound(id, 0);
+
+        /// <summary>Bản thứ `variant` (0..<see cref="Variants"/>−1) của 1 tiếng ngắn; tiếng chỉ có 1 bản thì bỏ qua `variant`.</summary>
+        public static float[] Sound(SoundId id, int variant)
         {
+            int v = Variants(id) > 1 ? Math.Max(0, variant) : 0;
             switch (id)
             {
                 case SoundId.Step0: return Step(11u, 1f);
                 case SoundId.Step1: return Step(23u, 0.9f);
                 case SoundId.Step2: return Step(37u, 1.1f);
                 case SoundId.Splash: return Splash(41u);
-                case SoundId.Munch: return Munch();
-                case SoundId.Gulp: return Gulp();
+                case SoundId.Munch: return Munch(v);
+                case SoundId.Gulp: return Gulp(v);
                 case SoundId.Happy: return Happy();
                 case SoundId.Giggle: return Giggle();
                 case SoundId.Boing: return Boing();
@@ -116,29 +120,29 @@ namespace PawAI.Core.Audio
                 case SoundId.Rumble: return Rumble();
                 case SoundId.Sigh: return Sigh();
                 case SoundId.Scratch: return ScratchFur();
-                case SoundId.CatMeow: return CatMeow();
-                case SoundId.CatTrill: return CatTrill();
-                case SoundId.CatChirp: return CatChirp();
-                case SoundId.CatMeowAsk: return CatMeowAsk();
-                case SoundId.CatMewSad: return CatMewSad();
-                case SoundId.CatYawn: return CatYawn();
-                case SoundId.CatMrr: return CatMrr();
-                case SoundId.CatMew: return CatMew();
-                case SoundId.CatGrumble: return CatGrumble();
+                case SoundId.CatMeow: return CatMeow(v);
+                case SoundId.CatTrill: return CatTrill(v);
+                case SoundId.CatChirp: return CatChirp(v);
+                case SoundId.CatMeowAsk: return CatMeowAsk(v);
+                case SoundId.CatMewSad: return CatMewSad(v);
+                case SoundId.CatYawn: return CatYawn(v);
+                case SoundId.CatMrr: return CatMrr(v);
+                case SoundId.CatMew: return CatMew(v);
+                case SoundId.CatGrumble: return CatGrumble(v);
                 case SoundId.Shutter: return Shutter();
                 case SoundId.BushRustle: return BushRustle();
                 case SoundId.WaterPour: return WaterPour();
                 case SoundId.Rake: return Rake();
                 case SoundId.Sprout: return Sprout();
-                case SoundId.Crunch: return Crunch();
-                case SoundId.Lap: return Lap();
-                case SoundId.ChewDry: return ChewDry();
-                case SoundId.BiteDry: return BiteDry();
-                case SoundId.ChewSoft: return ChewSoft();
-                case SoundId.BiteCrisp: return BiteCrisp();
-                case SoundId.TearSoft: return TearSoft();
-                case SoundId.LapOne: return LapOne();
-                case SoundId.Swallow: return Swallow();
+                case SoundId.Crunch: return CrunchRun(v);
+                case SoundId.Lap: return LapRun(v);
+                case SoundId.ChewDry: return ChewDry(v);
+                case SoundId.BiteDry: return BiteDry(v);
+                case SoundId.ChewSoft: return ChewSoft(v);
+                case SoundId.BiteCrisp: return BiteCrisp(v);
+                case SoundId.TearSoft: return TearSoft(v);
+                case SoundId.LapOne: return LapOne(v);
+                case SoundId.Swallow: return Swallow(v);
                 default: return Gong();
             }
         }
@@ -191,34 +195,6 @@ namespace PawAI.Core.Audio
                 Chirp(b, start, 0.03f, 900f + n.Unit() * 1300f, 1.6f, 0.22f, 120f, false);
             }
             return Normalize(b, 0.85f);
-        }
-
-        /// <summary>Nhai "nhóp nhép": 3 lần cắn giòn + tiếng "nom" trầm.</summary>
-        private static float[] Munch()
-        {
-            float[] b = Buf(0.75f);
-            var n = new Noise(97u);
-            foreach (float s in new[] { 0f, 0.24f, 0.48f })
-            {
-                var hp = new OnePole(1500f);
-                int i0 = N(s);
-                for (int i = 0; i < N(0.1f); i++)
-                {
-                    float t = T(i);
-                    float x = n.Next();
-                    Put(b, i0 + i, (x - hp.Run(x)) * Attack(t, 0.002f) * Exp(t, 35f) * 0.55f, false);
-                }
-                Sweep(b, s + 0.01f, 0.09f, 260f, 170f, 0.6f, 0.3f, false);
-            }
-            return Normalize(b, 0.8f);
-        }
-
-        private static float[] Gulp()
-        {
-            float[] b = Buf(0.42f);
-            Sweep(b, 0f, 0.13f, 320f, 140f, 0.8f, 0.2f, false);
-            Chirp(b, 0.16f, 0.05f, 500f, 1.8f, 0.6f, 40f, false);
-            return Normalize(b, 0.8f);
         }
 
         /// <summary>Kêu vui "mi!": vút lên, sáng.</summary>
@@ -855,154 +831,6 @@ namespace PawAI.Core.Audio
             return Normalize(b, 0.55f);
         }
 
-        /// <summary>Nhai hạt khô (0,8 giây): 4 tiếng "rộp" giòn, khô, cao hơn tiếng nhai táo.</summary>
-        private static float[] Crunch()
-        {
-            const float len = 0.8f;
-            float[] b = Buf(len);
-            var n = new Noise(311u);
-            foreach (float s in new[] { 0f, 0.17f, 0.36f, 0.55f })
-            {
-                var hp = new OnePole(2600f);
-                int i0 = N(s);
-                for (int i = 0; i < N(0.07f); i++)
-                {
-                    float t = T(i);
-                    float x = n.Next();
-                    Put(b, i0 + i, (x - hp.Run(x)) * Attack(t, 0.001f) * Exp(t, 60f) * 0.7f, false);
-                }
-                for (int k = 0; k < 3; k++) Chirp(b, s + 0.004f + k * 0.012f, 0.012f, 1800f + n.Unit() * 1500f, 1.2f, 0.18f, 260f, false);   // vụn giòn tách
-            }
-            return Normalize(b, 0.75f);
-        }
-
-        /// <summary>Liếm sữa / nước (0,6 giây): 4 tiếng "chụt" ướt, ngắn, nhịp đều.</summary>
-        private static float[] Lap()
-        {
-            const float len = 0.6f;
-            float[] b = Buf(len);
-            var n = new Noise(313u);
-            for (int k = 0; k < 4; k++)
-            {
-                float s = k * 0.14f;
-                Chirp(b, s, 0.035f, 900f + n.Unit() * 250f, 1.9f, 0.5f, 70f, false);   // giọt nước bật lên
-                var lp = new OnePole(1800f);
-                int i0 = N(s);
-                for (int i = 0; i < N(0.03f); i++)
-                {
-                    float t = T(i);
-                    Put(b, i0 + i, lp.Run(n.Next()) * Exp(t, 120f) * 0.35f, false);
-                }
-            }
-            return Normalize(b, 0.6f);
-        }
-
-        // ---- nhai theo nhịp hàm (16/12 tối): toàn nhiễu lọc, không nốt nhạc (tiếng "nom" trầm cũ nghe như đồ chơi) ----
-
-        /// <summary>Nhiễu dải (bandpass thô: lọc thấp `hi` trừ lọc thấp `lo`), bao vỗ nhanh `attack` rồi tắt mũ `decay`.</summary>
-        private static void Burst(float[] b, Noise n, float start, float seconds, float lo, float hi, float attack, float decay, float gain)
-        {
-            var low = new OnePole(lo);
-            var high = new OnePole(hi);
-            int s = N(start);
-            for (int i = 0; i < N(seconds); i++)
-            {
-                float t = T(i);
-                float x = high.Run(n.Next());
-                Put(b, s + i, (x - low.Run(x)) * Attack(t, attack) * Exp(t, decay) * gain, false);
-            }
-        }
-
-        /// <summary>1 lần hàm khép trên hạt khô (0,14 giây): vài vết nứt giòn rất ngắn + tiếng khoang miệng trầm, nhỏ.</summary>
-        private static float[] ChewDry()
-        {
-            float[] b = Buf(0.14f);
-            var n = new Noise(401u);
-            Burst(b, n, 0f, 0.1f, 160f, 700f, 0.004f, 38f, 0.35f);   // khoang miệng
-            for (int k = 0; k < 4; k++)
-                Burst(b, n, 0.004f + k * 0.011f + n.Unit() * 0.006f, 0.03f, 2200f, 8000f, 0.0004f, 170f, 0.75f - k * 0.13f);   // hạt vỡ
-            return Normalize(b, 0.6f);
-        }
-
-        /// <summary>Ngoạm hạt (0,2 giây): như ChewDry nhưng chuỗi vỡ dài hơn, có tiếng hạt lạo xạo trong tô.</summary>
-        private static float[] BiteDry()
-        {
-            float[] b = Buf(0.2f);
-            var n = new Noise(403u);
-            Burst(b, n, 0f, 0.14f, 140f, 650f, 0.006f, 26f, 0.35f);
-            for (int k = 0; k < 7; k++)
-                Burst(b, n, 0.003f + k * 0.016f + n.Unit() * 0.008f, 0.035f, 1800f, 7500f, 0.0004f, 140f, 0.8f - k * 0.08f);
-            return Normalize(b, 0.65f);
-        }
-
-        /// <summary>Nhai mềm ướt (cá, cháo, món nấu, quả chín) (0,16 giây): tiếng "nhóp" dày, không giòn, 2 tiếng tách nước nhỏ.</summary>
-        private static float[] ChewSoft()
-        {
-            float[] b = Buf(0.16f);
-            var n = new Noise(407u);
-            Burst(b, n, 0f, 0.14f, 280f, 1600f, 0.012f, 26f, 0.55f);
-            Burst(b, n, 0.03f, 0.03f, 1400f, 4500f, 0.001f, 220f, 0.16f);
-            Burst(b, n, 0.075f, 0.03f, 1300f, 4200f, 0.001f, 240f, 0.12f);
-            return Normalize(b, 0.45f);
-        }
-
-        /// <summary>Cắn miếng táo (0,26 giây): "rắc" giòn mọng (chuỗi nứt dày) + đuôi xì nước nhẹ.</summary>
-        private static float[] BiteCrisp()
-        {
-            float[] b = Buf(0.26f);
-            var n = new Noise(409u);
-            for (int k = 0; k < 6; k++)
-                Burst(b, n, 0.002f + k * 0.007f + n.Unit() * 0.004f, 0.03f, 1500f, 7000f, 0.0004f, 110f, 0.7f - k * 0.07f);
-            Burst(b, n, 0.02f, 0.22f, 900f, 4200f, 0.01f, 16f, 0.2f);   // nước táo
-            Burst(b, n, 0f, 0.1f, 150f, 600f, 0.004f, 32f, 0.25f);
-            return Normalize(b, 0.62f);
-        }
-
-        /// <summary>Giật đầu xé miếng cá (0,22 giây): tiếng "rẹt" mềm, nhám (nhiễu dải giữa, lúc to lúc nhỏ).</summary>
-        private static float[] TearSoft()
-        {
-            float[] b = Buf(0.22f);
-            var n = new Noise(411u);
-            var low = new OnePole(450f);
-            var high = new OnePole(2600f);
-            var grain = new OnePole(60f);
-            for (int i = 0; i < b.Length; i++)
-            {
-                float t = T(i), u = t / 0.22f;
-                float x = high.Run(n.Next());
-                float rough = 0.55f + 0.45f * Math.Abs(grain.Run(n.Next()) * 6f);
-                b[i] = (x - low.Run(x)) * (float)Math.Sin(Math.PI * Math.Min(1f, u * 1.15f)) * Math.Min(1.4f, rough);
-            }
-            return Normalize(b, 0.4f);
-        }
-
-        /// <summary>1 lần lưỡi liếm sữa / nước (0,09 giây): "tlẹp" ướt rất ngắn, nhỏ; tiếng giọt nước chỉ thoáng qua.</summary>
-        private static float[] LapOne()
-        {
-            float[] b = Buf(0.09f);
-            var n = new Noise(413u);
-            Burst(b, n, 0f, 0.06f, 600f, 2600f, 0.002f, 85f, 0.6f);
-            Chirp(b, 0.008f, 0.03f, 1250f, 1.4f, 0.1f, 110f, false);
-            return Normalize(b, 0.42f);
-        }
-
-        /// <summary>Nuốt (0,26 giây): tiếng "ực" trầm mềm bằng nhiễu (không còn nốt trượt kiểu đồ chơi).</summary>
-        private static float[] Swallow()
-        {
-            float[] b = Buf(0.26f);
-            var n = new Noise(417u);
-            var low = new OnePole(110f);
-            var high = new OnePole(520f);
-            for (int i = 0; i < N(0.16f); i++)
-            {
-                float t = T(i);
-                float x = high.Run(n.Next());
-                b[i] = (x - low.Run(x)) * (float)Math.Sin(Math.PI * t / 0.16f);
-            }
-            Burst(b, n, 0.12f, 0.06f, 380f, 1300f, 0.003f, 70f, 0.35f);
-            return Normalize(b, 0.42f);
-        }
-
         /// <summary>Hạt nảy mầm / cây lớn thêm (0,5 giây): tiếng "bụp" nhỏ trong trẻo cao dần.</summary>
         private static float[] Sprout()
         {
@@ -1275,40 +1103,40 @@ namespace PawAI.Core.Audio
         // ------------------------------------------------------------------ tiếng mèo (Phase 27 mốc 4)
 
         /// <summary>"Meo": mở miệng dần ("m" → "e" → "a"), cao lên rồi trầm xuống, khép tròn môi lúc cuối ("ao").</summary>
-        private static float[] CatMeow() => Cat(0.56f, new[] { 560f, 690f, 730f, 650f, 520f }, new[] { 0f, 0.7f, 1f, 0.8f, 0.2f },
-                                                 new[] { 0f, 0f, 0.1f, 0.5f, 0.9f }, 0.12f, 0f, 0f, 301u);
+        private static float[] CatMeow(int v) => Cat(0.56f, new[] { 560f, 690f, 730f, 650f, 520f }, new[] { 0f, 0.7f, 1f, 0.8f, 0.2f },
+                                                 new[] { 0f, 0f, 0.1f, 0.5f, 0.9f }, 0.12f, 0f, 0f, 301u, variant: v);
 
         /// <summary>"Meo?" đòi / nhắc: cuối câu vút lên, miệng vẫn mở.</summary>
-        private static float[] CatMeowAsk() => Cat(0.6f, new[] { 520f, 600f, 590f, 720f, 900f }, new[] { 0f, 0.6f, 0.85f, 0.9f, 0.65f },
-                                                    new[] { 0f, 0f, 0f, 0.1f, 0.15f }, 0.12f, 0f, 0f, 307u);
+        private static float[] CatMeowAsk(int v) => Cat(0.6f, new[] { 520f, 600f, 590f, 720f, 900f }, new[] { 0f, 0.6f, 0.85f, 0.9f, 0.65f },
+                                                    new[] { 0f, 0f, 0f, 0.1f, 0.15f }, 0.12f, 0f, 0f, 307u, variant: v);
 
         /// <summary>"Mrrp!" vui: ngắn, bật lên.</summary>
-        private static float[] CatChirp() => Cat(0.22f, new[] { 600f, 880f, 1000f }, new[] { 0f, 0.8f, 0.35f },
-                                                  new[] { 0f, 0f, 0.2f }, 0.06f, 0.35f, 30f, 311u);
+        private static float[] CatChirp(int v) => Cat(0.22f, new[] { 600f, 880f, 1000f }, new[] { 0f, 0.8f, 0.35f },
+                                                  new[] { 0f, 0f, 0.2f }, 0.06f, 0.35f, 30f, 311u, variant: v);
 
         /// <summary>"Brrrp" chào: rung lưỡi (biên độ phập phồng 28 lần / giây) rồi bật mở cuối tiếng.</summary>
-        private static float[] CatTrill() => Cat(0.46f, new[] { 540f, 600f, 700f, 820f }, new[] { 0.05f, 0.2f, 0.55f, 0.85f },
-                                                  new[] { 0.2f, 0.1f, 0f, 0f }, 0.08f, 0.85f, 28f, 313u, trillUntil: 0.72f);
+        private static float[] CatTrill(int v) => Cat(0.46f, new[] { 540f, 600f, 700f, 820f }, new[] { 0.05f, 0.2f, 0.55f, 0.85f },
+                                                  new[] { 0.2f, 0.1f, 0f, 0f }, 0.08f, 0.85f, 28f, 313u, trillUntil: 0.72f, variant: v);
 
         /// <summary>Kêu tủi: dài, xuống giọng, run run, nhiều hơi.</summary>
-        private static float[] CatMewSad() => Cat(0.78f, new[] { 760f, 820f, 720f, 600f, 500f }, new[] { 0f, 0.55f, 0.7f, 0.55f, 0.15f },
-                                                   new[] { 0f, 0f, 0.2f, 0.55f, 0.85f }, 0.22f, 0f, 0f, 317u, vibrato: 0.035f);
+        private static float[] CatMewSad(int v) => Cat(0.78f, new[] { 760f, 820f, 720f, 600f, 500f }, new[] { 0f, 0.55f, 0.7f, 0.55f, 0.15f },
+                                                   new[] { 0f, 0f, 0.2f, 0.55f, 0.85f }, 0.22f, 0f, 0f, 317u, vibrato: 0.035f, variant: v);
 
         /// <summary>Ngáp: há to, hơi thở nhiều, rít khẽ cao lúc đầu rồi tụt trầm.</summary>
-        private static float[] CatYawn() => Cat(1.0f, new[] { 520f, 440f, 380f, 320f, 270f }, new[] { 0.3f, 0.9f, 1f, 0.75f, 0.2f },
-                                                 new[] { 0f, 0f, 0.2f, 0.6f, 0.85f }, 0.45f, 0f, 0f, 331u, gain: 0.8f);
+        private static float[] CatYawn(int v) => Cat(1.0f, new[] { 520f, 440f, 380f, 320f, 270f }, new[] { 0.3f, 0.9f, 1f, 0.75f, 0.2f },
+                                                 new[] { 0f, 0f, 0.2f, 0.6f, 0.85f }, 0.45f, 0f, 0f, 331u, gain: 0.8f, variant: v);
 
         /// <summary>"Mrr" dễ chịu: trầm, miệng gần khép, rung nhẹ như gừ.</summary>
-        private static float[] CatMrr() => Cat(0.36f, new[] { 330f, 380f, 350f }, new[] { 0f, 0.3f, 0.1f },
-                                                new[] { 0.3f, 0.2f, 0.4f }, 0.1f, 0.55f, 26f, 337u);
+        private static float[] CatMrr(int v) => Cat(0.36f, new[] { 330f, 380f, 350f }, new[] { 0f, 0.3f, 0.1f },
+                                                new[] { 0.3f, 0.2f, 0.4f }, 0.1f, 0.55f, 26f, 337u, variant: v);
 
         /// <summary>"Mi!" mèo con: ngắn, cao.</summary>
-        private static float[] CatMew() => Cat(0.24f, new[] { 820f, 960f, 900f }, new[] { 0f, 0.75f, 0.3f },
-                                                new[] { 0f, 0f, 0.2f }, 0.08f, 0f, 0f, 347u);
+        private static float[] CatMew(int v) => Cat(0.24f, new[] { 820f, 960f, 900f }, new[] { 0f, 0.75f, 0.3f },
+                                                new[] { 0f, 0f, 0.2f }, 0.08f, 0f, 0f, 347u, variant: v);
 
         /// <summary>Gừ cằn nhằn: trầm, miệng khép, rè (phập phồng 32 lần / giây + nhiều hơi).</summary>
-        private static float[] CatGrumble() => Cat(0.5f, new[] { 220f, 245f, 210f }, new[] { 0.05f, 0.35f, 0.1f },
-                                                    new[] { 0.3f, 0.2f, 0.4f }, 0.3f, 0.7f, 32f, 349u);
+        private static float[] CatGrumble(int v) => Cat(0.5f, new[] { 220f, 245f, 210f }, new[] { 0.05f, 0.35f, 0.1f },
+                                                    new[] { 0.3f, 0.2f, 0.4f }, 0.3f, 0.7f, 32f, 349u, variant: v);
 
         /// <summary>
         /// Giọng mèo theo kiểu nguồn + bộ lọc: chuỗi xung thanh quản (họa âm giảm dần, cao độ theo `f0`) đi qua 3 khoang cộng hưởng
@@ -1316,14 +1144,19 @@ namespace PawAI.Core.Audio
         /// Các mảng là điểm mốc rải đều từ đầu tới cuối tiếng (nội suy mượt). `rough` + `roughHz` = phập phồng (rung lưỡi / gừ).
         /// </summary>
         private static float[] Cat(float len, float[] f0, float[] open, float[] round, float breath, float rough, float roughHz, uint seed,
-                                   float vibrato = 0.012f, float gain = 1f, float trillUntil = 1f)
+                                   float vibrato = 0.012f, float gain = 1f, float trillUntil = 1f, int variant = 0)
         {
+            VaryVoice(variant, seed, ref len, f0, open);
             float[] b = Buf(len);
-            var n = new Noise(seed);
+            var n = Seeded(seed, variant);
+            var jitterLp = new OnePole(40f);
+            float jit = 1f, shim = 1f;
+            long cycle = 0;
             var drift = new OnePole(6f);
             var f1 = new Resonator();
             var f2 = new Resonator();
             var f3 = new Resonator();
+            var f4 = new Resonator();
             var nasal = new Resonator();
             double ph = 0;
             for (int i = 0; i < b.Length; i++)
@@ -1331,22 +1164,35 @@ namespace PawAI.Core.Audio
                 float t = T(i), u = t / len;
                 float o = Keys(open, u), r = Keys(round, u);
                 float wobble = 1f + vibrato * (float)Math.Sin(TwoPi * 5.5 * t) + drift.Run(n.Next()) * 0.04f;
-                float f = Keys(f0, u) * wobble;
+                float f = Keys(f0, u) * wobble * jit;
                 ph += TwoPi * f / Rate;
-                if (ph > TwoPi * 64) ph -= TwoPi * 64;
-                // nguồn: họa âm tới 5 kHz, giảm ~1/k (như dây thanh), cộng hơi thở
+                long c = (long)(ph / TwoPi);
+                if (c != cycle)   // 17/12: mỗi chu kỳ thanh quản lệch chút cao độ (jitter ~1%) + độ to (shimmer ~7%) như giọng thật
+                {
+                    cycle = c;
+                    jit = 1f + (n.Unit() - 0.5f) * 0.022f;
+                    shim = 1f + (n.Unit() - 0.5f) * 0.14f;
+                }
+                if (ph > TwoPi * 64) { ph -= TwoPi * 64; cycle -= 64; }
+                // nguồn: họa âm tới 5 kHz, giảm ~1/k (như dây thanh; mở miệng to thì sáng hơn), cộng hơi thở phả theo nhịp thanh quản
+                float tilt = 1.1f - 0.3f * o;
                 float src = 0f;
-                for (int k = 1; k <= 12 && k * f < 5000f; k++) src += (float)Math.Sin(k * ph) / (float)Math.Pow(k, 1.15);
-                src = src * 0.35f + n.Next() * breath;
-                // khoang miệng: "m" (F1 thấp) → "a" (F1 cao), môi tròn kéo F2 xuống ("ao")
-                float F1 = 380f + 700f * o - 160f * r;
-                float F2 = 1750f + 250f * o - 800f * r;
-                f1.Set(F1, 110f);
-                f2.Set(F2, 140f);
-                f3.Set(2900f + 200f * o, 220f);
-                nasal.Set(260f, 60f);
-                float mouth = f1.Run(src) * 1f + f2.Run(src) * 0.7f + f3.Run(src) * 0.3f;
-                float hum = nasal.Run(src) * 0.6f;
+                for (int k = 1; k <= 18 && k * f < 9000f; k++) src += (float)Math.Sin(k * ph) / (float)Math.Pow(k, tilt);
+                float puff = 0.35f + 0.65f * (float)Math.Pow(0.5 + 0.5 * Math.Cos(ph), 2);
+                float edge = 1f + 1.5f * (1f - Attack(t, 0.06f)) + 1.5f * Math.Max(0f, 1f - (len - t) / 0.08f);   // đầu / cuối tiếng nhiều hơi
+                src = src * 0.35f * jitterLp.Run(shim) + n.Next() * breath * puff * edge;
+                // khoang miệng: "m" (F1 thấp) → "a" (F1 cao), môi tròn kéo F2 xuống ("ao").
+                // 17/12: cỡ khoang miệng mèo (ống ~6 cm, ngắn gần 3 lần người) => formant cao gần gấp đôi bản cũ (bản cũ cỡ người:
+                // nghe như người giả tiếng mèo, đục); mỗi khoang đỉnh 0 dB + băng rộng hơn (khoang nhỏ tắt nhanh)
+                float F1 = 650f + 850f * o - 200f * r;
+                float F2 = 2100f + 500f * o - 650f * r;
+                f1.Set(F1, 200f, true);
+                f2.Set(F2, 260f, true);
+                f3.Set(3700f + 400f * o, 380f, true);
+                f4.Set(5000f, 500f, true);
+                nasal.Set(420f, 120f, true);
+                float mouth = f1.Run(src) + f2.Run(src) * 0.55f + f3.Run(src) * 0.3f + f4.Run(src) * 0.15f;
+                float hum = nasal.Run(src) * 0.8f;
                 float v = mouth * (0.2f + 0.8f * o) + hum * (1f - o);
                 if (rough > 0f && u < trillUntil) v *= 1f - rough * (0.5f + 0.5f * (float)Math.Sin(TwoPi * roughHz * t));
                 float env = Attack(t, 0.025f) * Math.Min(1f, (len - t) / 0.06f);
@@ -1371,12 +1217,14 @@ namespace PawAI.Core.Audio
         {
             private float _y1, _y2, _b1, _b2, _a0;
 
-            public void Set(float freq, float bw)
+            /// <summary>`unity` = đỉnh cộng hưởng to đúng 1 ở mọi tần số (không thì khoang cao tần nhỏ hẳn đi).</summary>
+            public void Set(float freq, float bw, bool unity = false)
             {
                 double r = Math.Exp(-Math.PI * bw / Rate);
-                _b1 = (float)(2.0 * r * Math.Cos(TwoPi * Math.Min(freq, Rate * 0.45f) / Rate));
+                double w = TwoPi * Math.Min(freq, Rate * 0.45f) / Rate;
+                _b1 = (float)(2.0 * r * Math.Cos(w));
                 _b2 = (float)(-r * r);
-                _a0 = (float)(1.0 - r);
+                _a0 = (float)(unity ? (1.0 - r) * Math.Sqrt(1.0 - 2.0 * r * Math.Cos(2.0 * w) + r * r) : 1.0 - r);
             }
 
             public float Run(float x)
@@ -1389,33 +1237,51 @@ namespace PawAI.Core.Audio
         }
 
         /// <summary>
-        /// Gừ gừ khi được vuốt ve (1,2 giây, vòng liền mạch): như mèo thật, thở ra 0,6 giây (nhịp 26 lần / giây, to, ấm) rồi hít vào
-        /// 0,6 giây (nhịp 24 lần / giây, nhỏ, nhiều hơi hơn). Mỗi nhịp là 1 cú rung ngắn của tiếng trầm có hơi (lọc dưới 450 Hz).
+        /// Gừ gừ khi được vuốt ve (2,6 giây, vòng liền mạch). 17/12: 2 nhịp thở dài ngắn khác nhau (thở ra to ấm ~25 nhịp rung / giây,
+        /// hít vào nhỏ hơn, nhiều hơi, ~23 nhịp / giây); từng nhịp rung lệch chút thời điểm + độ to (bản cũ đều như máy, 1,2 giây lặp).
+        /// Mỗi nhịp = 1 cú bật thanh quản: nhiễu trầm vào nhanh tắt nhanh + vành rung ngực ~140 Hz + chút khoang mũi ~600 Hz.
         /// </summary>
         private static float[] Purr()
         {
-            const float len = 1.2f;
+            float[] seg = { 0.78f, 0.52f, 0.72f, 0.58f };   // thở ra, hít vào, thở ra, hít vào = 2,6 giây
+            float len = 0f;
+            foreach (float x in seg) len += x;
             float[] b = Buf(len);
             var n = new Noise(257u);
-            var lp = new OnePole(450f);
-            var lp2 = new OnePole(380f);
-            var body = new Resonator();
-            body.Set(140f, 70f);
-            double ph = 0;
-            for (int i = 0; i < b.Length; i++)
+            float t = 0.004f;
+            while (t < len - 0.002f)
+            {
+                int k = 0;
+                float s0 = 0f;
+                while (k < seg.Length - 1 && t >= s0 + seg[k]) s0 += seg[k++];
+                bool exhale = k % 2 == 0;
+                float half = (t - s0) / seg[k];
+                float swell = (float)Math.Pow(Math.Sin(Math.PI * half), 0.7) * (exhale ? 1f : 0.55f);
+                float amp = swell * (0.82f + 0.36f * n.Unit());
+                PurrPulse(b, n, t, amp, exhale);
+                t += 1f / (exhale ? 25.5f : 23.2f) * (0.94f + 0.12f * n.Unit());
+            }
+            Muffle(b, 900f);   // gừ nghe qua lồng ngực: gần như không có tiếng xì cao
+            return Normalize(b, 0.6f);
+        }
+
+        private static void PurrPulse(float[] b, Noise n, float start, float amp, bool exhale)
+        {
+            if (amp < 0.01f) return;
+            var lp = new OnePole(exhale ? 380f : 520f);
+            var chest = new Resonator();
+            chest.Set(130f + 20f * n.Unit(), 60f);
+            var nose = new Resonator();
+            nose.Set(560f + 120f * n.Unit(), 220f);
+            int s = N(start), len = N(0.034f);
+            for (int i = 0; i < len; i++)
             {
                 float t = T(i);
-                bool exhale = t < len * 0.5f;
-                float half = exhale ? t / (len * 0.5f) : (t - len * 0.5f) / (len * 0.5f);
-                float rate = exhale ? 26f : 24f;
-                ph += TwoPi * rate / Rate;
-                double pulse = Math.Pow(0.5 + 0.5 * Math.Sin(ph), 6);   // cú rung ngắn, sắc hơn bản cũ
-                float swell = (float)Math.Sin(Math.PI * half) * (exhale ? 1f : 0.65f) + 0.12f;
-                float x = lp2.Run(lp.Run(n.Next()));
-                float tone = body.Run(n.Next()) * 6f;
-                b[i] = (float)pulse * swell * (x * 2.2f + tone * (exhale ? 0.5f : 0.25f));
+                float x = n.Next();
+                float env = Attack(t, 0.003f) * Exp(t, exhale ? 95f : 120f);
+                float v = lp.Run(x) * 2.4f + chest.Run(x) * 9f + nose.Run(x) * (exhale ? 2.5f : 4f);
+                Put(b, s + i, v * env * amp, true);
             }
-            return Normalize(b, 0.6f);
         }
 
         // ------------------------------------------------------------------ nhạc nền

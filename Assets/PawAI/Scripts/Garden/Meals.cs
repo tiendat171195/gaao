@@ -206,6 +206,16 @@ namespace PawAI.Garden
         /// <summary>Món này cắn giòn mọng (táo, quả vườn)?</summary>
         public static bool Crisp(FoodKind f) => f == FoodKind.Apple || f == FoodKind.Fruit;
 
+        /// <summary>
+        /// Độ dài 1 lượt cử chỉ ăn khi bước bữa dài `stepSeconds`: kéo dãn bằng cả bước (1 miếng = 1 lượt, nhịp chậm rõ từng ngụm),
+        /// kẹp trong 0,6..3,2 lần độ dài chuẩn cho dáng không méo. stepSeconds ≤ 0: độ dài chuẩn.
+        /// </summary>
+        public static float CycleSeconds(PetEmote e, float stepSeconds)
+        {
+            float b = Math.Max(0.1f, PetEmotes.Seconds(e));
+            return stepSeconds > 0f ? Math.Max(0.6f * b, Math.Min(3.2f * b, stepSeconds)) : b;
+        }
+
         /// <summary>Lịch tiếng của 1 lượt cử chỉ `e` khi ăn món `food` (mốc tăng dần, trong 0..1). Cử chỉ không phải ăn uống: rỗng.</summary>
         public static MealCue[] For(FoodKind food, PetEmote e)
         {
@@ -213,17 +223,17 @@ namespace PawAI.Garden
             SoundId bite = Dry(food) ? SoundId.BiteDry : Crisp(food) ? SoundId.BiteCrisp : SoundId.ChewSoft;
             switch (e)
             {
-                case PetEmote.Crunch:   // cúi ngoạm (đỉnh cúi ~0,2) rồi ngẩng nhai: hàm khép ở 4/7, 5/7, 6/7 (|sin(π·7t)| = 0)
-                    return new[] { new MealCue(0.2f, bite, 1.1f), new MealCue(4f / 7f, chew), new MealCue(5f / 7f, chew, 0.85f), new MealCue(6f / 7f, chew, 0.7f) };
-                case PetEmote.Nibble:   // cắn miếng nhỏ (đỉnh ~0,17) rồi nhai chóp chép: hàm khép ở 3/6, 4/6, 5/6
-                    return new[] { new MealCue(0.17f, bite, 1.1f), new MealCue(0.5f, chew), new MealCue(4f / 6f, chew, 0.85f), new MealCue(5f / 6f, chew, 0.7f) };
-                case PetEmote.Gnaw:   // cá: gặm bằng răng hàm (hàm khép mỗi 1/5), giật đầu xé ở ~0,62
-                    return new[] { new MealCue(0.2f, chew), new MealCue(0.4f, chew, 0.9f), new MealCue(0.62f, SoundId.TearSoft, 1.1f), new MealCue(0.8f, chew, 0.8f) };
-                case PetEmote.Lap:   // lưỡi liếm 6 lần / lượt (|sin(π·6t)| = 0)
-                    return new[] { new MealCue(1f / 6f, SoundId.LapOne), new MealCue(2f / 6f, SoundId.LapOne, 0.8f), new MealCue(3f / 6f, SoundId.LapOne, 0.95f),
-                                   new MealCue(4f / 6f, SoundId.LapOne, 0.8f), new MealCue(5f / 6f, SoundId.LapOne, 0.9f) };
-                case PetEmote.Gobble:   // ăn vội: ngoạm liên hồi, to và dồn dập hơn
-                    return new[] { new MealCue(0.12f, bite, 1.15f), new MealCue(0.3f, chew), new MealCue(0.48f, bite, 1f), new MealCue(0.66f, chew, 0.9f), new MealCue(0.84f, chew, 0.8f) };
+                // 17/12: nhịp hàm thưa lại (QuadMotion.EmotePose), mốc tiếng dời theo đúng lúc hàm khép
+                case PetEmote.Crunch:   // cúi ngoạm (đỉnh cúi ~0,2) rồi ngẩng nhai: hàm khép ở 3/5, 4/5 (|sin(π·5t)| = 0)
+                    return new[] { new MealCue(0.2f, bite, 1.1f), new MealCue(0.6f, chew), new MealCue(0.8f, chew, 0.8f) };
+                case PetEmote.Nibble:   // cắn miếng nhỏ (đỉnh ~0,17) rồi nhai chóp chép: hàm khép ở 2/4, 3/4
+                    return new[] { new MealCue(0.17f, bite, 1.1f), new MealCue(0.5f, chew), new MealCue(0.75f, chew, 0.8f) };
+                case PetEmote.Gnaw:   // cá: gặm bằng răng hàm (hàm khép mỗi 1/4), giật đầu xé ở ~0,62
+                    return new[] { new MealCue(0.25f, chew), new MealCue(0.5f, chew, 0.9f), new MealCue(0.62f, SoundId.TearSoft, 1.1f), new MealCue(0.75f, chew, 0.8f) };
+                case PetEmote.Lap:   // lưỡi liếm 5 lần / lượt (|sin(π·5t)| = 0)
+                    return new[] { new MealCue(0.2f, SoundId.LapOne), new MealCue(0.4f, SoundId.LapOne, 0.8f), new MealCue(0.6f, SoundId.LapOne, 0.95f), new MealCue(0.8f, SoundId.LapOne, 0.85f) };
+                case PetEmote.Gobble:   // ăn vội: ngoạm liên hồi (hàm khép mỗi 1/5), to và dồn dập hơn
+                    return new[] { new MealCue(0.2f, bite, 1.15f), new MealCue(0.4f, chew), new MealCue(0.6f, bite, 1f), new MealCue(0.8f, chew, 0.85f) };
                 default: return Array.Empty<MealCue>();
             }
         }

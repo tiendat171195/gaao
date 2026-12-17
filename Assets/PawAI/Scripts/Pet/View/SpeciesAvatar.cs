@@ -89,6 +89,12 @@ namespace PawAI.Pet.View
 
         /// <summary>Model 3D: phần xoay của đầu chia sang cổ (cổ cong theo, không còn "cổ cứng" chỉ có đầu quay).</summary>
         public const float ModelNeckShare = 0.4f;
+
+        /// <summary>
+        /// Model 3D (Dat 17/12: "đuôi và mông không liền mạch với thân"): khớp gốc đuôi chỉ giữ bấy nhiêu phần góc xoay đuôi, phần còn lại
+        /// dồn sang đốt thứ 2 — gốc đuôi ăn cả da mông, hạ / vẫy mạnh ở đó thì mông méo vuông + có nếp gấp.
+        /// </summary>
+        public const float ModelTailRootShare = 0.3f;
         private Quaternion[] _rigUpA;   // hướng nghỉ của cha THẬT của từng xương (toạ độ model): xương gốc "root" nằm dưới "Armature" xoay -90° (FBX từ Blender)
         private float _glowShown = -1f;
 
@@ -191,6 +197,8 @@ namespace PawAI.Pet.View
                     _headI = System.Array.IndexOf(_cm.Rig.Names, SpeciesBones.Head);
                     _jawI = System.Array.IndexOf(_cm.Rig.Names, "jaw");
                     _cm.RigidMesh = true;
+                    _cm.FaceRest = _built.FaceRest;   // đầu model gen sẵn ngoái lệch: bù cho nhìn thẳng (Dat 17/12)
+                    _cm.TailRootShare = ModelTailRootShare;   // gốc đuôi ăn da mông: gập ít ở đó cho mông không méo
                     _glowShown = -1f;
                 }
             }
@@ -363,10 +371,12 @@ namespace PawAI.Pet.View
 
         public void SetLook(AvatarLook look) => _look = look;
 
-        public void PlayEmote(PetEmote emote)
+        public void PlayEmote(PetEmote emote) => PlayEmote(emote, 0f);
+
+        public void PlayEmote(PetEmote emote, float seconds)
         {
             if (emote == PetEmote.None) return;
-            if (_cm != null) { _cm.PlayEmote(emote); return; }
+            if (_cm != null) { _cm.PlayEmote(emote, seconds); return; }
             switch (emote)   // model cũ (chưa có bộ chuyển động riêng): mượn tập tính gần giống
             {
                 case PetEmote.Scratch: PlayIdle(IdleAct.Scratch, PetEmotes.Seconds(emote)); break;

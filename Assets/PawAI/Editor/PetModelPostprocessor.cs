@@ -12,7 +12,8 @@ namespace PawAI.EditorTools
     /// </summary>
     public sealed class PetModelPostprocessor : AssetPostprocessor
     {
-        public override uint GetVersion() => 1;
+        // 2 (Dat 17/12): dọn trọng số đuôi loang vào mông (PawAI.Pet.TailSkin) — đổi số để Unity nhập lại các model mèo
+        public override uint GetVersion() => 2;
 
         private void OnPostprocessModel(GameObject root)
         {
@@ -26,6 +27,7 @@ namespace PawAI.EditorTools
             foreach (var f in root.GetComponentsInChildren<MeshFilter>(true))
                 if (f.sharedMesh != null) parts.Add((f.sharedMesh, toRootInv * f.transform.localToWorldMatrix));
             if (parts.Count == 0) return;
+            foreach (var r in root.GetComponentsInChildren<SkinnedMeshRenderer>(true)) TidyTail(r, root.transform);
 
             // khung chung cho mọi mảnh lưới của con thú (mắt, thân... cùng một hệ tọa độ)
             var verts = new List<Vector3>();
@@ -60,5 +62,72 @@ namespace PawAI.EditorTools
                 mesh.SetUVs(3, rest);
             }
         }
+
+        /// <summary>
+        /// Trọng số đuôi loang vào mông (bộ gắn xương tự động): đỉnh ngoài ống đuôi trả trọng số đuôi về xương "body" — đuôi vẫy / buông
+        /// không còn kéo lõm, gập nếp mông (Dat 17/12). Vị trí khớp lấy từ bindpose (cùng toạ độ với đỉnh lưới).
+        /// </summary>
+        private static void TidyTail(SkinnedMeshRenderer r, Transform root)
+        {
+            Mesh mesh = r.sharedMesh;
+            Transform[] bones = r.bones;
+            if (mesh == null || bones == null || bones.Length == 0) return;
+            Matrix4x4[] bind = mesh.bindposes;
+            BoneWeight[] bw = mesh.boneWeights;
+            if (bind == null || bind.Length != bones.Length || bw == null || bw.Length == 0) return;
+            int Index(string name)
+            {
+                for (int i = 0; i < bones.Length; i++)
+                    if (bones[i] != null && bones[i].name == name) return i;
+                return -1;
+            }
+            Vector3 At(int i) => bind[i].inverse.MultiplyPoint3x4(Vector3.zero);
+            var tail = new List<int>();
+            for (int i = 0; ; i++)
+            {
+                int b = Index("tail_" + i);
+                if (b < 0) break;
+                tail.Add(b);
+            }
+            int body = Index("body");
+            if (tail.Count < 3 || body < 0) return;
+            var chain = new List<System.Numerics.Vector3>();
+            foreach (int b in tail) chain.Add(N(At(b)));
+            Transform tip = null;
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name == "socket_tail_tip") tip = t;
+            Vector3 last = At(tail[tail.Count - 1]), prev = At(tail[tail.Count - 2]);
+            chain.Add(N(tip != null ? r.transform.InverseTransformPoint(tip.position) : last + (last - prev)));
+
+            var verts = new List<Vector3>();
+            mesh.GetVertices(verts);
+            if (verts.Count != bw.Length) return;
+            var pos = new System.Numerics.Vector3[verts.Count];
+            for (int i = 0; i < pos.Length; i++) pos[i] = N(verts[i]);
+            var idx = new int[bw.Length * 4];
+            var w = new float[bw.Length * 4];
+            for (int i = 0; i < bw.Length; i++)
+            {
+                BoneWeight b = bw[i];
+                idx[4 * i] = b.boneIndex0; w[4 * i] = b.weight0;
+                idx[4 * i + 1] = b.boneIndex1; w[4 * i + 1] = b.weight1;
+                idx[4 * i + 2] = b.boneIndex2; w[4 * i + 2] = b.weight2;
+                idx[4 * i + 3] = b.boneIndex3; w[4 * i + 3] = b.weight3;
+            }
+            int changed = PawAI.Pet.TailSkin.Tidy(pos, idx, w, tail.ToArray(), chain, body);
+            if (changed == 0) return;
+            for (int i = 0; i < bw.Length; i++)
+                bw[i] = new BoneWeight
+                {
+                    boneIndex0 = idx[4 * i], weight0 = w[4 * i],
+                    boneIndex1 = idx[4 * i + 1], weight1 = w[4 * i + 1],
+                    boneIndex2 = idx[4 * i + 2], weight2 = w[4 * i + 2],
+                    boneIndex3 = idx[4 * i + 3], weight3 = w[4 * i + 3],
+                };
+            mesh.boneWeights = bw;
+            Debug.Log("[PawAI] " + mesh.name + ": dọn trọng số đuôi loang vào mông (" + changed + " đỉnh)");
+        }
+
+        private static System.Numerics.Vector3 N(Vector3 v) => new System.Numerics.Vector3(v.x, v.y, v.z);
     }
 }

@@ -68,6 +68,9 @@ namespace PawAI.Pet.View
         /// <summary>Phase 24: 1 cử chỉ nói nhu cầu / cảm xúc (bụng sôi, thở dài, gãi, gà gật, nằm phịch, lắc mông, no nê...).</summary>
         void PlayEmote(PetEmote emote);
 
+        /// <summary>Như <see cref="PlayEmote(PetEmote)"/> nhưng 1 lượt kéo dài `seconds` giây (bữa ăn: 1 lượt nhai = cả miếng).</summary>
+        void PlayEmote(PetEmote emote, float seconds);
+
         /// <summary>Tập ở sân tập (đấm hình nộm) trong `seconds` giây.</summary>
         void PlayTrain(float seconds);
 
@@ -308,6 +311,8 @@ namespace PawAI.Pet.View
         public void PlayRefuse() => _refuseT = 0f;
         public void PlayCry() => _cryT = 0f;
         public void PlayYawn() => _yawnT = 0f;
+
+        public void PlayEmote(PetEmote emote, float seconds) => PlayEmote(emote);
 
         /// <summary>Thú tạm: mượn ngáp / kêu / nhảy cho cử chỉ (đủ để nhận ra, model thật mới diễn kỹ).</summary>
         public void PlayEmote(PetEmote emote)

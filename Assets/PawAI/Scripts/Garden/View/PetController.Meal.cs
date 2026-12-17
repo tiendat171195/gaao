@@ -205,7 +205,7 @@ namespace PawAI.Garden.View
             switch (s.Kind)
             {
                 case MealStepKind.Bite:
-                    StartChewCycle(e);
+                    StartChewCycle(e, s.Seconds);
                     _dish.Touch(gobble);
                     if (s.Spill > 0) _dish.Spill(s.Spill, _avatar.MouthPosition, gobble);
                     break;
@@ -222,7 +222,7 @@ namespace PawAI.Garden.View
                     if (gobble)   // liếm sạch tô, đẩy tô xê dịch
                     {
                         _dish.Nudge(0.12f);
-                        StartChewCycle(e);
+                        StartChewCycle(e, s.Seconds);
                     }
                     else
                     {
@@ -234,9 +234,9 @@ namespace PawAI.Garden.View
             }
         }
 
-        private void PlayMealPose(PetEmote e)
+        private void PlayMealPose(PetEmote e, float seconds = 0f)
         {
-            if (MealPoses) _avatar.PlayEmote(e);
+            if (MealPoses) _avatar.PlayEmote(e, seconds);
             else if (PetEmotes.IsMeal(e) && e != PetEmote.WashFace) _avatar.PlayEat();   // thân chưa có dáng ăn riêng: cúi ăn kiểu cũ
             else _avatar.PlayEmote(e == PetEmote.WashFace ? PetEmote.Content : e);
         }
@@ -244,36 +244,36 @@ namespace PawAI.Garden.View
         // ---- 16/12 tối (Dat: "ăn nhanh quá", "âm thanh ăn không ăn nhập"): 1 miếng = 1..vài lượt cử chỉ ăn liền nhau,
         //      tiếng nhai phát đúng lúc hàm khép trong từng lượt (MealCues), không còn 1 đoạn tiếng dài lệch nhịp mỗi miếng
 
+        // ---- 17/12 (Dat: "giảm tốc độ ăn của bé lại (hình ảnh) chứ không phải tăng số giây"): thời lượng bữa giữ nguyên,
+        //      mỗi miếng giờ là đúng 1 lượt cử chỉ kéo dãn bằng cả miếng (MealCues.CycleSeconds), hàm nhai thưa hơn (QuadMotion),
+        //      không còn cúi-ngẩng 2 lượt ngắn dồn dập trong 1 miếng
+
         private MealCue[] _cues;
         private int _cueIdx;
         private float _cycleStart;
-        private PetEmote _cycleEmote;
+        private float _cycleLen;
 
-        private void StartChewCycle(PetEmote e)
+        private void StartChewCycle(PetEmote e, float stepSeconds)
         {
-            _cycleEmote = e;
             _cycleStart = _mealT;
+            _cycleLen = MealCues.CycleSeconds(e, stepSeconds);
             _cueIdx = 0;
             _cues = MealCues.For(_plan.Food, e);
-            PlayMealPose(e);
+            PlayMealPose(e, _cycleLen);
         }
 
-        /// <summary>Mỗi frame lúc ăn: phát tiếng nhai tới mốc; hết 1 lượt mà miếng còn đủ thời gian thì ăn tiếp lượt nữa.</summary>
+        /// <summary>Mỗi frame lúc ăn: phát tiếng nhai đúng lúc hàm khép trong lượt (lượt dài bằng cả miếng).</summary>
         private void UpdateChewCycle(MealStep s)
         {
             if (_cues == null) return;
-            float len = Mathf.Max(0.1f, PetEmotes.Seconds(_cycleEmote));
             float el = _mealT - _cycleStart;
             float v = _plan.Style == EatManner.Gobble ? 0.42f : _plan.Style == EatManner.Dainty ? 0.24f : 0.32f;
-            while (_cueIdx < _cues.Length && el >= _cues[_cueIdx].At * len)
+            while (_cueIdx < _cues.Length && el >= _cues[_cueIdx].At * _cycleLen)
             {
                 MealCue c = _cues[_cueIdx++];
                 Sfx.PlayVaried(c.Sound, v * c.Gain, 0.09f);
             }
-            if (el < len) return;
-            float left = s.Start + s.Seconds - _mealT;
-            if (left >= len * 0.5f) StartChewCycle(_cycleEmote);   // miếng còn: cúi ăn tiếp lượt nữa
-            else _cues = null;   // còn ít: đứng nhai nốt / chờ miếng sau
+            if (el >= _cycleLen) _cues = null;   // hết lượt: chờ miếng sau
         }
 
         /// <summary>Ăn hết bữa: tô nằm lại vài giây rồi lặn; ăn vội thì mép dính sữa / vụn 1 lúc. Ngồi no nê / liếm mép do OnNeedActivityChanged lo.</summary>

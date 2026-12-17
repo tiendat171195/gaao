@@ -59,6 +59,7 @@ namespace PawAI.Pet.View
                                                          : bp?.Color(ColorSlot.Main);
             Color fur = Paint(go, dnaFur, formModel, stage, form, b);
             ModelLids.Attach(b, file, fur);   // mí mắt (chớp, lim dim, ngủ nhắm): gắn lúc xương còn dáng gốc, DNA co giãn đầu thì mí theo
+            b.FaceRest = HeadAim.FaceRest(ModelLids.DataFor(file));   // Dat 17/12: model Teen+ gen sẵn đầu ngoái trái — đo từ 2 mắt để bù
             Shape(b, dna, body, parent, ModelCatalog.ExtraGirth(stage, fileStage));
             Head(b, parent);
             return b;
