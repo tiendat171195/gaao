@@ -241,6 +241,7 @@ namespace PawAI.Garden.View
                 orbit.Set(_settings.Current.CameraYaw.Value, _settings.Current.CameraPitch.Value, _settings.Current.CameraDistance.Value);
             _camCtl.Init(cam, Pet != null ? Pet.transform : (_egg != null ? _egg.transform : null), _layout, orbit);
             _camCtl.ViewChanged = SaveCameraView;
+            PlayOpeningView(cam, orbit);
             _router = gameObject.AddComponent<GardenInputRouter>();
             _router.Init(cam, new LegacyPointerInput(), _camCtl, Pet, cfg, _log);
             _router.EggTapped = OnEggTapped;
@@ -290,6 +291,7 @@ namespace PawAI.Garden.View
             // đời sống của bé (Phase 13): thời tiết, mong muốn, bé nói chuyện, lội vũng nước
             _life = GardenLife.Create(transform, s, () => Pet, _dayNight);
             GardenAtmosphere atmo = GardenAtmosphere.Create(transform, _scenery, _life != null ? _life.Weather : null, _dayNight, () => Pet);   // vườn sống động: gió, mây, nắng, mưa, bướm, lá rơi, bé bơi
+            if (atmo != null) atmo.FogPush = () => _camCtl != null ? _camCtl.IntroPush : 0f;   // cảnh mở đầu: sương lùi ra theo camera, toàn cảnh khỏi mờ
             if (_scenery != null) _bushes = GardenBushes.Create(transform, _scenery, () => Pet, () => atmo != null ? atmo.Leaves : null);   // 16/12: bụi bé trốn được
             // tập tính vườn theo loài + bé tự khoe kỹ năng (Phase 20.5): mèo đuổi bướm, chim bay quanh cây, rắn phơi nắng, rồng bay lượn...
             _habits = GardenHabits.Create(transform, s, () => Pet, () => _life != null ? _life.Talk : null, _layout);
@@ -588,6 +590,21 @@ namespace PawAI.Garden.View
         {
             GardenZone z = _layout.Get(type);
             return z != null ? z.Center.ToGarden() + Vector3.up * up : (Vector3?)null;
+        }
+
+        /// <summary>
+        /// Cảnh mở đầu khi vừa mở game (17/12, Dat: "hiện tổng quan khu vườn với layout và bé đúng thực tế, sau đó zoom từ từ về bé để trở lại
+        /// góc camera quen thuộc"): camera đặt cao trên giữa vườn, lùi vừa đủ thấy cả vườn trên màn hình đang dùng — vườn, đồ đạc, bé đều là
+        /// cảnh thật đang chạy (bé ở đúng chỗ, ngủ thì nằm ổ) — rồi lướt chậm về bé, dừng đúng góc bạn đã chỉnh. Chạm màn hình: lướt nốt nhanh.
+        /// </summary>
+        private void PlayOpeningView(Camera cam, CameraOrbit orbit)
+        {
+            if (_layout == null || cam == null) return;
+            NVec2 center = (_layout.Min + _layout.Max) * 0.5f;
+            float pitch = Mathf.Max(CameraIntro.Pitch, orbit.Pitch);
+            float yaw = orbit.Yaw - CameraIntro.DriftDegrees;
+            float distance = CameraIntro.FrameDistance(_layout.Min, _layout.Max, cam.fieldOfView, cam.aspect, yaw, pitch);
+            _camCtl.PlayIntro(center.ToGarden(), yaw, pitch, distance);
         }
 
         /// <summary>Camera lia tới 1 điểm (lớp hướng dẫn). null = về theo bé như thường.</summary>

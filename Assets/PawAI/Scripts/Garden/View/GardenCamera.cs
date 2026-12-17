@@ -30,10 +30,22 @@ namespace PawAI.Garden.View
         private float _yaw, _pitch, _distance;
         private bool _orbitDirty;
 
+        // cảnh mở đầu (17/12): toàn cảnh vườn rồi lướt chậm về bé (<see cref="CameraIntro"/>)
+        private float _introT = -1f, _introHold, _introGlide;
+        private Vector3 _introFocus0;
+        private float _introYaw0, _introPitch0, _introDist0;
+        private bool _introHurried;
+
         /// <summary>Góc camera vừa đổi xong (thả tay / thôi lăn chuột): GardenScene lưu vào cài đặt của máy.</summary>
         public Action<CameraOrbit> ViewChanged { get; set; }
 
         public CameraOrbit Orbit => _orbit;
+
+        /// <summary>Đang chạy cảnh mở đầu (toàn cảnh → về bé).</summary>
+        public bool InIntro => _introT >= 0f;
+
+        /// <summary>Camera đang lùi xa hơn góc quen bao nhiêu mét vì cảnh mở đầu (sương lùi ra theo cho toàn cảnh khỏi mờ).</summary>
+        public float IntroPush => InIntro ? Mathf.Max(0f, _distance - _orbit.Distance) : 0f;
 
         public void Init(Camera cam, Transform follow, GardenLayout layout, CameraOrbit orbit = null)
         {
@@ -46,9 +58,69 @@ namespace PawAI.Garden.View
             Apply();
         }
 
+        /// <summary>
+        /// Cảnh mở đầu khi vừa mở game (17/12, Dat): camera đặt ngay ở toàn cảnh (nhìn vào `overviewFocus`, góc `yaw` / `pitch`, lùi `distance` m),
+        /// đứng ngắm chút rồi lướt chậm về thứ đang theo (bé / trứng) đúng góc quen. Chạm / kéo / lăn chuột giữa chừng: lướt nốt nhanh.
+        /// </summary>
+        public void PlayIntro(Vector3 overviewFocus, float yaw, float pitch, float distance)
+        {
+            if (_cam == null) return;
+            _introFocus0 = overviewFocus;
+            _introYaw0 = yaw;
+            _introPitch0 = pitch;
+            _introDist0 = distance;
+            _introHold = CameraIntro.HoldSeconds;
+            _introGlide = CameraIntro.GlideSeconds;
+            _introHurried = false;
+            _introT = 0f;
+            _focus = overviewFocus;
+            _yaw = yaw;
+            _pitch = pitch;
+            _distance = distance;
+            Apply();
+        }
+
+        /// <summary>Bỏ ngang cảnh mở đầu: lướt nốt về bé trong chớp mắt (không giật).</summary>
+        public void HurryIntro()
+        {
+            if (!InIntro || _introHurried) return;
+            _introHurried = true;
+            _introFocus0 = _focus;
+            _introYaw0 = _yaw;
+            _introPitch0 = _pitch;
+            _introDist0 = _distance;
+            _introHold = 0f;
+            _introGlide = CameraIntro.HurrySeconds;
+            _introT = 0f;
+        }
+
+        private void UpdateIntro()
+        {
+            if (Input.touchCount > 0 || Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1) || Mathf.Abs(Input.mouseScrollDelta.y) > 0.01f)
+                HurryIntro();
+            _introT += Time.deltaTime;
+            IntroPose p = CameraIntro.Pose(_introT, _introHold, _introGlide, _introYaw0, _introPitch0, _introDist0, _orbit.Yaw, _orbit.Pitch, _orbit.Distance);
+            Vector3 target = _follow != null ? _follow.position : _introFocus0;
+            _focus = Vector3.LerpUnclamped(_introFocus0, target, p.FocusK);
+            _yaw = p.Yaw;
+            _pitch = p.Pitch;
+            _distance = p.Distance;
+            if (p.Done)
+            {
+                _introT = -1f;
+                _resumeAt = 0f;
+            }
+            Apply();
+        }
+
         private void LateUpdate()
         {
             if (_cam == null) return;
+            if (InIntro)
+            {
+                UpdateIntro();
+                return;
+            }
             if (!_panning && Time.time >= _resumeAt && _follow != null)
                 _focus = Vector3.Lerp(_focus, _follow.position, 1f - Mathf.Exp(-FollowSharpness * Time.deltaTime));
             float k = 1f - Mathf.Exp(-ViewSharpness * Time.deltaTime);
@@ -60,6 +132,12 @@ namespace PawAI.Garden.View
 
         public void BeginPan(Vector2 screen)
         {
+            if (InIntro)   // đang lướt về bé: không nắm đất kéo, chỉ lướt nốt nhanh
+            {
+                _panning = false;
+                HurryIntro();
+                return;
+            }
             _panning = GroundPoint(screen, out _grab);
         }
 
@@ -72,6 +150,7 @@ namespace PawAI.Garden.View
 
         public void EndPan()
         {
+            if (!_panning) return;   // chưa nắm được đất (vd. kéo lúc cảnh mở đầu): không bắt camera chờ
             _panning = false;
             _resumeAt = Time.time + ResumeDelay;
         }
@@ -93,6 +172,7 @@ namespace PawAI.Garden.View
         public void Wheel(float notches)
         {
             if (Mathf.Abs(notches) < 0.01f) return;
+            HurryIntro();   // cảnh mở đầu lướt về góc mới luôn
             _orbit.Wheel(notches);
             _orbitDirty = true;
         }
@@ -101,6 +181,7 @@ namespace PawAI.Garden.View
         public void OrbitDrag(Vector2 deltaPx)
         {
             if (deltaPx.sqrMagnitude < 0.01f) return;
+            HurryIntro();
             _orbit.OrbitDrag(new NVec2(deltaPx.x, deltaPx.y), new NVec2(Screen.width, Screen.height));
             _orbitDirty = true;
         }
@@ -108,6 +189,7 @@ namespace PawAI.Garden.View
         public void BeginTwoFinger(Vector2 a, Vector2 b)
         {
             if (_panning) EndPan();
+            HurryIntro();
             _orbit.BeginTwoFinger(a.ToNumerics(), b.ToNumerics());
         }
 

@@ -59,6 +59,12 @@ namespace PawAI.Garden.View
 
         public GardenButterflies Butterflies => _butterflies;
 
+        /// <summary>Camera đang lùi xa hơn thường bao nhiêu mét (cảnh mở đầu 17/12): sương lùi ra đúng chừng ấy, toàn cảnh vườn khỏi mờ.</summary>
+        public Func<float> FogPush { get; set; }
+
+        private float _fogStart0;
+        private bool _fogPushed;
+
         public static GardenAtmosphere Create(Transform parent, GardenScenery scenery, WeatherView weather, DayNightView dayNight, Func<PetController> pet)
         {
             if (!Enabled || scenery == null) return null;
@@ -170,7 +176,21 @@ namespace PawAI.Garden.View
             if (_scenery.Clouds != null)   // mây trên trời trôi chậm theo gió (vòng mây bán kính ~230 m)
                 _scenery.Clouds.Rotate(0f, _cloudSpeed / 230f * Mathf.Rad2Deg * dt * (wd.x >= 0f ? 1f : -1f), 0f, Space.World);
             bool paused = Paused;
-            if (!paused) RenderSettings.fogEndDistance = _fog;   // màn đấu / dạo chơi tự đặt sương riêng
+            if (!paused)   // màn đấu / dạo chơi tự đặt sương riêng
+            {
+                float push = FogPush != null ? Mathf.Max(0f, FogPush()) : 0f;
+                RenderSettings.fogEndDistance = _fog + push;
+                if (push > 0.01f && !_fogPushed)
+                {
+                    _fogStart0 = RenderSettings.fogStartDistance;
+                    _fogPushed = true;
+                }
+                if (_fogPushed)
+                {
+                    RenderSettings.fogStartDistance = _fogStart0 + push;
+                    if (push <= 0.01f) _fogPushed = false;
+                }
+            }
             _butterflies.Step(dt, paused ? 0 : l.Butterflies);
             _leaves.Step(dt, paused ? 0f : l.LeafFall * (_low ? 0.5f : 1f) * (1f + 2.5f * swell), windNow, gustNow);
             _swim.Step(dt);
