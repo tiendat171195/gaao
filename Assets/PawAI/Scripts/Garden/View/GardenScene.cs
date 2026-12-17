@@ -392,19 +392,54 @@ namespace PawAI.Garden.View
                 GardenUi.Toast("Chưa đào được: " + r.Reason);
                 return;
             }
-            Pet.Avatar?.PlayEat();   // cúi đầu bới đất
-            Sfx.Play(SoundId.Dig, 0.6f);
-            Sfx.Play(SoundId.Treasure, 0.5f);
+            TreasureSpotView spot = null;
             for (int i = _treasures.Count - 1; i >= 0; i--)
             {
                 if (_treasures[i] == null || _treasures[i].Index != index) continue;
-                _treasures[i].Pop();   // bung lên rồi tự hủy
+                spot = _treasures[i];
+                spot.Pop();   // đất văng, rương trồi lên mở nắp, rồi tự hủy
                 _treasures.RemoveAt(i);
             }
             string prize = r.Prize == DigPrize.Treat ? "bánh thưởng (bé no + vui hơn) và " + r.Coins + " Coin"
                          : r.Prize == DigPrize.Energy ? "nước tăng lực (bé khỏe hơn) và " + r.Coins + " Coin"
                          : r.Coins + " Coin";
-            GardenUi.Toast("Bé đào được " + prize + "!" + (_daily.DigsLeft > 0 ? " Còn " + _daily.DigsLeft + " kho báu hôm nay" : ""), 3f);
+            string toast = "Bé đào được " + prize + "!" + (_daily.DigsLeft > 0 ? " Còn " + _daily.DigsLeft + " kho báu hôm nay" : "");
+            if (spot == null)
+            {
+                Pet.Avatar?.PlayEat();
+                Sfx.Play(SoundId.Dig, 0.6f);
+                Sfx.Play(SoundId.Treasure, 0.5f);
+                GardenUi.Toast(toast, 3f);
+                return;
+            }
+            StartCoroutine(DigScene(spot, toast));
+        }
+
+        /// <summary>
+        /// 17/12: bé bới bằng 2 chân trước thay phiên (mỗi nhát 0,38 giây, quay mặt vào chỗ đào), rương bật nắp thì bé ngó vào mừng rỡ,
+        /// lúc đó mới báo quà (khớp lúc thấy vàng).
+        /// </summary>
+        private System.Collections.IEnumerator DigScene(TreasureSpotView spot, string toast)
+        {
+            Vector3 at = spot.transform.position;
+            float t = 0f;
+            int scoops = 0;
+            while (t < 1.6f && spot != null && Pet != null)
+            {
+                Vector3 d = at - Pet.transform.position;
+                d.y = 0f;
+                if (d.sqrMagnitude > 0.01f && t < 1.2f)
+                    Pet.transform.rotation = Quaternion.Slerp(Pet.transform.rotation, Quaternion.LookRotation(d), Time.deltaTime * 8f);
+                if (scoops < 3 && t >= scoops * 0.38f)
+                {
+                    Pet.Avatar?.PlayEmote(PetEmote.PawBat, 0.38f);   // khều đất, đổi chân mỗi nhát
+                    scoops++;
+                }
+                t += Time.deltaTime;
+                yield return null;
+            }
+            if (spot != null && Pet != null) Pet.Admire(spot.ChestTop);   // ngó vào rương, nhảy lên mừng
+            GardenUi.Toast(toast, 3f);
         }
 
         private void Update()

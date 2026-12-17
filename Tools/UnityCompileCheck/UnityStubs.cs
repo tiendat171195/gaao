@@ -483,6 +483,7 @@ namespace UnityEngine
         public static int Range(int minInclusive, int maxExclusive) => minInclusive;
         public static float Range(float minInclusive, float maxInclusive) => minInclusive;
         public static Vector2 insideUnitCircle => default;
+        public static Quaternion rotation => default;
     }
 
     public sealed class AudioClip : Object
