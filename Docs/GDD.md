@@ -989,6 +989,11 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Khác theo mode**: Săn quái vẽ ấn ở đâu thì chiêu nhắm quái gần chỗ đó, nút chiêu cũ vẫn bấm được (thay cho vẽ); 1vs1 / Leo tháp không có nút chiêu, 5 ô ở đáy chỉ để xem (hồi chiêu, ấn cần vẽ, lượt lướt).
   - **Hướng dẫn vẽ mới**: bảng ấn giữa màn khi chiêu vừa sẵn sàng mà trận chưa vẽ trúng (tối đa 3 lần / ấn): nét sáng màu hệ, chấm xanh bắt đầu, mũi tên cuối, chấm góc, sao chổi chạy theo nét; vệt tay vàng lấp lánh lúc vẽ; vẽ trúng thì ấn mẫu lóe đúng chỗ vẽ kèm hạng nét.
   - Lệnh mạng 1vs1 thêm Dodge + hạng nét vẽ (`DuelCommand.Pack` bit 24–30): server cần deploy lại.
+- **G61 · Mở game nhìn toàn vườn + tắm theo bộ não, lau khăn (17/12/2026, `Garden/CameraIntro.cs`, `Garden/BathMood.cs`, `Garden/BathRules.cs`, `Garden/View/PondBathView.cs`, `Garden/View/PetController.Towel.cs`, `Garden/View/GardenHabits.cs` BushDry, `Garden/Scenery/DigSpotGen.cs`).** Dat: "Intro khi vừa mở game: hiện tổng quan khu vườn với layout và bé đúng thực tế, sau đó zoom từ từ về bé", "thêm việc lau cho bé sau tắm nữa (hoặc bé tự lắc người như hiện tại, sau đó chui vào 1 bụi cây sạch nào đó để lau người trong đó, thỉnh thoảng thôi)", "thỉnh thoảng cho bé bơi ra xa tắm full người luôn (việc này tuỳ vào brain bé muốn như nào lúc đó)".
+  - **Mở game**: toàn cảnh vườn thật (bố cục + bé đúng chỗ), giữ 1,4 s rồi lượn 5,2 s về góc camera quen; chạm bất kỳ thì tua nhanh.
+  - **Tắm do bộ não chọn**, mỗi lần 3 thứ: kiểu tắm (kiểu quen của loài, lội, bơi, **bơi xa ngụp cả người**), cảm giác lúc chạm nước (lạnh / tò mò / thích / vui), cách làm khô (tự chải / **chờ bạn lau khăn** / **chui bụi cọ người** / phơi nắng). Theo loài, tâm trạng, thích nước, tính cách, giờ, mưa nắng, độ bẩn, sức và lần tắm trước (ít lặp kiểu vừa tắm; vừa kêu lạnh thì lần sau ít kêu nữa).
+  - **Lau khăn** chỉ khi bạn bảo bé đi tắm (bạn đang ở đó); xoa lên lưng bé tới khi khô = 1 việc chăm sóc (+vui, +tình thân, tập Chăm sóc); rắn / rùa không chờ lau. Chui bụi chỉ khi vườn có bụi và trời không mưa; loài vảy / chim / rồng không chui bụi.
+  - **Chỗ đào kho báu**: ụ đất mới xới + góc rương chôn ló lên thay dấu X; đào thì rương trồi lên mở nắp.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 
