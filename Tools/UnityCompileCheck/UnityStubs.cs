@@ -41,6 +41,8 @@ namespace UnityEngine
         public TextureWrapMode wrapMode { get; set; }
         public FilterMode filterMode { get; set; }
         public int anisoLevel { get; set; }
+        public virtual int width { get; set; }
+        public virtual int height { get; set; }
     }
 
     public class Texture2D : Texture

@@ -349,6 +349,9 @@ namespace PawAI.Garden.View
 
         private const float TrayRadius = 0.46f, TrayFloorY = 0.045f;
 
+        /// <summary>Đáy lòng khay của model FoodTray rỗng: 0,033 / 0,156 bề cao model (đo trong Blender 18/12).</summary>
+        private const float TrayModelFloor = 0.21f;
+
         /// <summary>Tô / đĩa đặt lệch khỏi tâm khay về phía bé (m): vẫn nằm trong vành (tô rộng ~0,21 m).</summary>
         public const float TrayDishInset = 0.22f;
 
@@ -387,7 +390,8 @@ namespace PawAI.Garden.View
             }
             // khay đồ ăn: khay gỗ tròn thấp, TRỐNG (Dat 17/12: "khay ăn thì bỏ táo đi, vì cho ăn nhiều loại, fill thẳng đồ ăn vào khay này").
             // Chạm để chọn món; món chọn hiện ngay trong lòng khay (TrayFloor). Khay không chặn NavMesh để bé đứng sát mép cúi vào ăn;
-            // vùng chạm (trigger) to hơn khay cho dễ chạm. Model FoodTray (có táo nằm sẵn) không dùng nữa.
+            // vùng chạm (trigger) to hơn khay cho dễ chạm. 18/12: model FoodTray (GLB raw-glb #35) đã bỏ táo + lấp đáy gỗ trong Blender
+            // (khay rỗng thật, có ảnh màu); thiếu file thì dựng khay khối như cũ.
             NVec2 trayPos = GardenSpots.FoodTray(z);
             var tray = new GameObject("FoodTray");
             tray.transform.SetParent(decor, false);
@@ -398,8 +402,10 @@ namespace PawAI.Garden.View
             col.isTrigger = true;
             col.size = new Vector3(1.1f, 0.6f, 1.1f);
             col.center = new Vector3(0f, 0.3f, 0f);
-            BuildTray(tray.transform);
-            TrayFloor = tray.transform.position + Vector3.up * TrayFloorY;
+            float floorY = TrayFloorY;
+            if (PropModels.Mount("FoodTray", tray.transform) is PropMount tm) floorY = tm.Height * TrayModelFloor;
+            else BuildTray(tray.transform);
+            TrayFloor = tray.transform.position + Vector3.up * floorY;
             return tray.AddComponent<FoodSourceView>();
         }
 
@@ -449,12 +455,24 @@ namespace PawAI.Garden.View
             BuildTrainingSign(z, obstacles);
         }
 
+        // tấm biển ngang của Walk_Signpost (đo trong Blender 18/12): cao 1,26 → 1,52 m trên cột 1,65 m, rộng ±0,68 m
+        private const float SignpostHeight = 1.65f, SignpostBoardTop = 1.52f;
+
         /// <summary>Biển gỗ đầu sân (16/12): "SÂN TẬP & ĐẤU TRƯỜNG" — chạm hình nộm / cổng / biển đều mở sảnh Tập luyện · 1vs1 · Leo tháp.</summary>
         private static void BuildTrainingSign(GardenZone z, Transform obstacles)
         {
             Transform s = Prim.Group(obstacles, "TrainingSign", W(z.UsePoint + new NVec2(-1.9f, 0.5f)));
             s.localRotation = Quaternion.Euler(0f, 12f, 0f);
             s.gameObject.AddComponent<ArenaGateView>();   // chạm biển = mở sảnh như chạm cổng
+            if (PropModels.Mount("Walk_Signpost", s) is PropMount sp)   // 18/12: biển gỗ thật (GLB Walk_Signpost), chữ viết lên tấm biển ngang
+            {
+                var col = s.gameObject.AddComponent<BoxCollider>();
+                FitBox(col, sp, 1.4f, 0.4f);
+                float k = sp.Height / SignpostHeight, tz = sp.Min.z - 0.012f;   // chữ nổi trước mặt cột (cột dày hơn tấm biển)
+                MemorialView.Text3D(s, new Vector3(0f, SignpostBoardTop * k - 0.075f, tz), "SÂN TẬP", 0.115f, Prim.Hex("#3A2414"), FontStyle.Bold);
+                MemorialView.Text3D(s, new Vector3(0f, SignpostBoardTop * k - 0.19f, tz), "& ĐẤU TRƯỜNG", 0.07f, Prim.Hex("#5A2416"), FontStyle.Bold);
+                return;
+            }
             foreach (float x in new[] { -0.75f, 0.75f })
                 Prim.Make(PrimitiveType.Cylinder, s, new Vector3(x, 0.55f, 0f), new Vector3(0.1f, 0.55f, 0.1f), WoodDark, keepCollider: true);
             Prim.Make(PrimitiveType.Cube, s, new Vector3(0f, 1.0f, -0.05f), new Vector3(1.9f, 0.5f, 0.07f), Prim.Hex("#D9B07A"), keepCollider: true);

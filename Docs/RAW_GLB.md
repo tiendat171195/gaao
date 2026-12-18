@@ -14,7 +14,7 @@
   khi giảm lưới (`Tools/Blender/garden_slots.py fit ... --bake`), nên ảnh GLB không dùng thẳng lên FBX được.
 - Màu xám / trắng kem trong GLB là cố ý: mèo được tô màu lông theo DNA, quái thường (Slime, Bat, Mushroom, Golem) được nhân màu theo vùng
   (`MonsterModelCatalog.Tinted`); trùm giữ màu ảnh.
-- `FoodTray.fbx` (khay có táo) vẫn nằm trong `Resources/Garden/Props` nhưng game không dùng từ 17/12 (khay dựng bằng code, `GardenBuilder.BuildTray`).
+- `FoodTray.fbx`: 18/12 bỏ đống táo trong Blender (lưới liền nên xóa mặt trong lòng khay, lấp đáy mới, UV đáy chiếu lên mặt gỗ sạch của ảnh), giữ nguyên ảnh màu → khay rỗng thật, game gắn lại trước nhà gỗ (món chọn đặt vào lòng khay). Thiếu file thì về khay khối `GardenBuilder.BuildTray`.
 - Cảnh vật nhỏ ít tam giác theo ngân sách ô (`SceneryCatalog`): bụi tròn 375 / 400, bụi hoa 500 / 500, nấm 225 / 150 (cho phép ×1,5), đá vừa 380 / 400,
   đá lớn 570 / 600 — nhìn gần thấy góc cạnh hơn bản GLB (40–50 nghìn tam giác). Muốn mịn hơn thì nâng ngân sách ô rồi fit lại.
 
@@ -56,4 +56,27 @@
 | 32 | `20261212102640_58c8e5b2.glb` | 9.206 | 4096 | `Battle/Monsters/Mon_Golem.fbx` | 2.428 + xương | quái săn (game nhân màu theo vùng) |
 | 33 | `20261212103946_f291d179.glb` | 10.134 | 4096 | `Battle/Monsters/Mon_Slime.fbx` | 1.424 | quái săn (game nhân màu theo vùng) |
 | 34 | `20261212104003_25463182.glb` | 20.877 | 4096 | `Pets/Species/Cat_Ultimate_Steel.fbx` | 14.000 + xương | mèo (tô màu lông theo DNA) |
-| 35 | `20261212104751_219d4391.glb` | 500.000 | 4096 | `Garden/Props/FoodTray.fbx` | 1.423 | **không dùng từ 17/12** (khay dựng bằng code) |
+| 35 | `20261212104751_219d4391.glb` | 500.000 | 4096 | `Garden/Props/FoodTray.fbx` | 524 (bỏ táo 18/12) | khay đồ ăn trước nhà gỗ (rỗng) |
+
+## 18/12: model vườn còn khối trơn (Dat, ảnh chụp bản Android 18/12)
+
+Đã soát mọi chỗ dựng vườn / đi dạo gọi `PropModels.Mount` / `SceneryModels`: ô nào không có file trong `Resources` thì game dựng khối code
+(trụ, cầu, hộp màu trơn). 55 GLB trên `raw-glb` (35 tên giờ + 20 tên nội dung) đều đã có FBX + ảnh màu; các vật dưới đây **không có GLB nào**,
+nên đã dùng lại model thật cùng kiểu khi có, phần còn lại cần gen thêm.
+
+| Vật trong vườn | Ô model | Trước | Nay (18/12) |
+|---|---|---|---|
+| Khay thức ăn trước nhà | `FoodTray` | khay khối (14 thanh hộp) | **model thật**: GLB #35 bỏ táo, ảnh màu gỗ |
+| Ghế băng dưới đèn lồng | `Decor_Bench` | hộp gỗ trơn | **model thật**: mượn `Walk_Bench` (mặt ngồi 0,47 m đúng chỗ bé ngồi) |
+| Dây đèn lồng | `Decor_Lanterns` | 2 trụ + dây + 3 cầu màu | 2 cột = **model thật** `Walk_Lantern`; dây + 3 lồng treo vẫn code (cần gen) |
+| Gốc cây có sổ nhật ký | `NotebookStump` | trụ nâu + hộp | gốc = **model thật** mượn `Walk_MossStump`; sổ mở vẫn code đặt lên mặt gốc |
+| Biển "Sân tập & Đấu trường" | (không có ô riêng) | 2 trụ + tấm hộp | **model thật** `Walk_Signpost`, chữ viết lên tấm biển ngang |
+| Cổng sân tập (khung xám + băng rôn đỏ) | `ArenaGate` | khối code | **chưa có GLB — cần gen** |
+| 3 hình nộm tập | `Dummy_0` (+ `Dummy_1/2` tùy) | trụ + nhộng màu + cầu trắng | **chưa có GLB — cần gen** (1 model, game tô 3 màu qua phần `Tint`) |
+| Luống rau | `FarmBed` | sống luống lưới code, màu đất trơn | **chưa có GLB** (luống cong theo `FarmView.RowLocal`; ô `FarmBed` chưa nối, gen xong cần nối) |
+| Rổ trái cây | `Prop_FruitBasket` | khối code | **chưa có GLB — cần gen** |
+| Hòm thư | `Mailbox` | khối code | **chưa có GLB — cần gen** (phần cờ tách tên `Flag`) |
+| Bé mèo Teen | `Pets/Species/Cat_Teen` | trắng trơn trên máy | có GLB #9 + ảnh màu; game nay luôn gắn ảnh lông riêng cho da mèo (xem PROGRESS 18/12) |
+
+Đi dạo: đủ model (`Walk_*` ×8, `Critter_*` ×7, cây, đá, nấm, lau sậy); còn dựng bằng code: `Rock_Small`, `Stone_Step`, `Flower_*`, `Plant_LilyPad`,
+`Fence_*` (lưới code có màu đỉnh, không phải khối trơn). Ô mượn model: `PropCatalog.StandIn` (có file riêng thì luôn dùng file riêng).

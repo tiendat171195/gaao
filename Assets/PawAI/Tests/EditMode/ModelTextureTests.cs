@@ -130,5 +130,45 @@ namespace PawAI.Tests
             Assert.Greater(checkedCount, 30);
             Assert.IsEmpty(stale, "Ảnh riêng khác ảnh nhúng trong FBX: " + string.Join(", ", stale));
         }
+
+        /// <summary>
+        /// 18/12 (Dat: vườn còn ghế, gốc cây, khay... khối trơn): ô chưa có model riêng mượn model GLB thật của ô cùng kiểu.
+        /// Ô mượn phải có file + ảnh màu, ô đích phải là ô có thật — thiếu thì vườn lại về khối trơn.
+        /// </summary>
+        [Test]
+        public void StandIns_PointAtShippedModels_WithAlbedo()
+        {
+            string res = ResourcesFolder();
+            Assert.IsNotNull(res);
+            int n = 0;
+            foreach (KeyValuePair<string, string> kv in PawAI.Core.PropCatalog.AllStandIns)
+            {
+                Assert.IsNotNull(PawAI.Core.PropCatalog.Get(kv.Key), "ô " + kv.Key);
+                Assert.IsNotNull(PawAI.Core.PropCatalog.Get(kv.Value), "ô mượn " + kv.Value);
+                string fbx = Path.Combine(res, "Garden", "Props", kv.Value + ".fbx");
+                Assert.IsTrue(File.Exists(fbx), kv.Value + ".fbx");
+                Assert.IsNotNull(AlbedoOf(res, fbx), kv.Value + ": thiếu ảnh màu riêng");
+                n++;
+            }
+            Assert.AreEqual("Walk_Bench", PawAI.Core.PropCatalog.StandIn("Decor_Bench"));
+            Assert.AreEqual("Walk_MossStump", PawAI.Core.PropCatalog.StandIn("NotebookStump"));
+            Assert.IsNull(PawAI.Core.PropCatalog.StandIn("Walk_Bench"), "ô có model riêng không mượn");
+            Assert.IsNull(PawAI.Core.PropCatalog.StandIn(null));
+            Assert.GreaterOrEqual(n, 2);
+        }
+
+        /// <summary>Khay đồ ăn dùng lại model FoodTray (GLB raw-glb #35) đã bỏ táo: còn file, có ảnh màu, khung ô thấp như khay rỗng.</summary>
+        [Test]
+        public void FoodTray_IsTheEmptiedModel()
+        {
+            string res = ResourcesFolder();
+            Assert.IsNotNull(res);
+            string fbx = Path.Combine(res, "Garden", "Props", "FoodTray.fbx");
+            Assert.IsTrue(File.Exists(fbx));
+            Assert.IsNotNull(AlbedoOf(res, fbx));
+            PawAI.Core.PropSlot slot = PawAI.Core.PropCatalog.Get("FoodTray");
+            Assert.Less(slot.Size.Y, 0.2f, "khay rỗng: không còn đống táo cao 0,36 m");
+            Assert.Less(new FileInfo(fbx).Length, 240000, "bản bỏ táo nhẹ hơn bản có táo (251 KB)");
+        }
     }
 }

@@ -197,7 +197,7 @@ namespace PawAI.Garden.View
         private void SetFlash(float amount)
         {
             _flashMats.Clear();
-            foreach (Renderer r in GetComponentsInChildren<Renderer>())
+            foreach (Renderer r in GetComponentsInChildren<Renderer>(true))   // cả phần đang ẩn: tắt lễ mà sót thì bé trắng sáng mãi
                 foreach (Material m in r.sharedMaterials)
                     if (m != null && m.HasProperty(FlashId)) _flashMats.Add(m);
             for (int i = 0; i < _flashMats.Count; i++) _flashMats[i].SetFloat(FlashId, amount);

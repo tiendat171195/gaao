@@ -111,7 +111,7 @@ namespace PawAI.Core
         {
             // ---- khu chơi trong vườn
             new PropSlot("Zone_Bed", "Ổ ngủ", PropGroup.Zone, PropFit.Width, PropPivot.Bottom, V(2.5f, 0.35f, 2.5f), 3000),
-            new PropSlot("FoodTray", "Khay đồ ăn (có táo)", PropGroup.Zone, PropFit.Width, PropPivot.Bottom, V(1f, 0.36f, 1f), 1500),
+            new PropSlot("FoodTray", "Khay đồ ăn (rỗng, món chọn đặt vào lòng khay)", PropGroup.Zone, PropFit.Width, PropPivot.Bottom, V(0.95f, 0.15f, 0.95f), 1500),
             new PropSlot("Zone_Shop", "Quầy hàng", PropGroup.Zone, PropFit.Height, PropPivot.Bottom, V(2.2f, 2.6f, 1.25f), 6000, 'X'),
             new PropSlot("Mailbox", "Hòm thư", PropGroup.Zone, PropFit.Height, PropPivot.Bottom, V(0.5f, 1.3f, 0.75f), 1500, null, "Flag"),
             new PropSlot("Dummy_0", "Hình nộm (Dễ; Thường / Khó dùng chung nếu thiếu Dummy_1 / Dummy_2)", PropGroup.Zone, PropFit.Height,
@@ -184,6 +184,22 @@ namespace PawAI.Core
         }
 
         public static PropSlot Get(string name) => name != null && ByName.TryGetValue(name, out PropSlot s) ? s : null;
+
+        /// <summary>
+        /// Ô chưa có model riêng thì mượn model thật (GLB raw-glb đã gắn) của ô khác cùng kiểu dáng, khớp theo cỡ của ô đang cần
+        /// (18/12, Dat: vườn còn ghế / gốc cây khối trơn trong khi đã có ghế, gốc cây rêu của đường đi dạo). Có file riêng thì luôn dùng file riêng.
+        /// </summary>
+        private static readonly Dictionary<string, string> StandIns = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            { "Decor_Bench", "Walk_Bench" },        // ghế gỗ trong vườn = ghế gỗ ven đường
+            { "NotebookStump", "Walk_MossStump" },  // gốc cây đặt sổ = gốc cây phủ rêu (sổ tay đặt lên mặt gốc bằng code)
+        };
+
+        /// <summary>Ô mượn model khi chưa có file riêng (null = không mượn).</summary>
+        public static string StandIn(string slot) => slot != null && StandIns.TryGetValue(slot, out string s) ? s : null;
+
+        /// <summary>Các cặp ô → ô mượn (test, tài liệu).</summary>
+        public static IEnumerable<KeyValuePair<string, string>> AllStandIns => StandIns;
 
         /// <summary>Tên file kiểu thứ `variant` (0 = &lt;Tên&gt;, 1 = &lt;Tên&gt;_2 ...).</summary>
         public static string VariantName(string slot, int variant) => variant <= 0 ? slot : slot + "_" + (variant + 1);

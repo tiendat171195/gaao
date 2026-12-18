@@ -29,14 +29,26 @@ namespace PawAI.Core.Unity
             return t;
         }
 
-        /// <summary>Vật liệu đã có ảnh màu (URP Lit: _BaseMap, Standard / glTF: _MainTex, baseColorTexture).</summary>
-        public static bool HasBaseMap(Material m)
+        /// <summary>Vật liệu đã có ảnh màu thật (URP Lit: _BaseMap, Standard / glTF: _MainTex, baseColorTexture).</summary>
+        public static bool HasBaseMap(Material m) => BaseMapOf(m) != null;
+
+        /// <summary>
+        /// Ảnh màu của vật liệu (null = không có). Ảnh bé xíu (≤ 8 px: ảnh trắng / xám mặc định Unity gắn khi không đọc được ảnh nhúng)
+        /// coi như không có, để game gắn ảnh riêng thay vì để model trắng / xám trơn.
+        /// </summary>
+        public static Texture BaseMapOf(Material m)
         {
-            if (m == null) return false;
-            if (m.HasProperty("_BaseMap") && m.GetTexture("_BaseMap") != null) return true;
-            if (m.HasProperty("_MainTex") && m.GetTexture("_MainTex") != null) return true;
-            return m.HasProperty("baseColorTexture") && m.GetTexture("baseColorTexture") != null;
+            if (m == null) return null;
+            foreach (string p in BaseMapProps)
+            {
+                if (!m.HasProperty(p)) continue;
+                Texture t = m.GetTexture(p);
+                if (t != null && (t.width > 8 || t.height > 8)) return t;
+            }
+            return null;
         }
+
+        private static readonly string[] BaseMapProps = { "_BaseMap", "_MainTex", "baseColorTexture" };
 
         /// <summary>
         /// Gắn ảnh màu riêng của model `file` vào mọi vật liệu chưa có ảnh trong `go` (bản sao vật liệu dùng chung theo file).

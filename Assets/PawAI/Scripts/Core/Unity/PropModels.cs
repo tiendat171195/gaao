@@ -16,6 +16,9 @@ namespace PawAI.Core.Unity
         /// <summary>Khung bao sau khi khớp, trong khung của món giữ (đáy y = 0 hoặc tâm ở gốc tùy ô).</summary>
         public Vector3 Min, Max;
 
+        /// <summary>Model mượn của ô khác (<see cref="PropCatalog.StandIn"/>): chỗ gọi tự thêm phần riêng của ô (vd sổ tay trên gốc cây).</summary>
+        public bool StandIn;
+
         public Vector3 Size => Max - Min;
         public float Height => Max.y - Min.y;
 
@@ -92,6 +95,12 @@ namespace PawAI.Core.Unity
         {
             PropSlot info = PropCatalog.Get(slot);
             GameObject prefab = info != null ? Pick(slot, seed) : null;
+            bool standIn = false;
+            if (prefab == null && info != null && PropCatalog.StandIn(slot) is string alt)   // chưa có file riêng: mượn model thật cùng kiểu
+            {
+                prefab = Pick(alt, seed);
+                standIn = prefab != null;
+            }
             if (prefab == null || holder == null) return null;
             var fit = new GameObject("Fit").transform;
             fit.SetParent(holder, false);
@@ -106,7 +115,7 @@ namespace PawAI.Core.Unity
             fit.localPosition = new Vector3(r.Offset.X, r.Offset.Y, r.Offset.Z);
             var m = new PropMount
             {
-                Slot = info, Model = go, Fit = fit,
+                Slot = info, Model = go, Fit = fit, StandIn = standIn,
                 Min = new Vector3(r.Min.X, r.Min.Y, r.Min.Z), Max = new Vector3(r.Max.X, r.Max.Y, r.Max.Z),
             };
             Report(info, prefab.name, mx - mn, tris, r, m);

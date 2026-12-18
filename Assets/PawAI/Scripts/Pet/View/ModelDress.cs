@@ -57,7 +57,7 @@ namespace PawAI.Pet.View
             // rồi còn bị ngả thêm 30%/40% về màu hệ. Lấy màu lông lúc chưa có hệ (Teen) rồi mới ngả (Dat: DNA + 30%/40% màu hệ).
             string dnaFur = stage >= EvolutionStage.Adult ? BlueprintBuilder.For(dna, EvolutionStage.Teen, AdultForm.None).Color(ColorSlot.Main)
                                                          : bp?.Color(ColorSlot.Main);
-            Color fur = Paint(go, dnaFur, formModel, stage, form, b);
+            Color fur = Paint(go, file, dnaFur, formModel, stage, form, b);
             ModelLids.Attach(b, file, fur);   // mí mắt (chớp, lim dim, ngủ nhắm): gắn lúc xương còn dáng gốc, DNA co giãn đầu thì mí theo
             b.FaceRest = HeadAim.FaceRest(ModelLids.DataFor(file));   // Dat 17/12: model Teen+ gen sẵn đầu ngoái trái — đo từ 2 mắt để bù
             Shape(b, dna, body, parent, ModelCatalog.ExtraGirth(stage, fileStage));
@@ -67,7 +67,7 @@ namespace PawAI.Pet.View
 
         // ------------------------------------------------------------------ màu
 
-        private static Color Paint(GameObject go, string furHex, bool formModel, EvolutionStage stage, AdultForm form, SpeciesModel.Built b)
+        private static Color Paint(GameObject go, string file, string furHex, bool formModel, EvolutionStage stage, AdultForm form, SpeciesModel.Built b)
         {
             if (_skin == null) _skin = Shader.Find("PawAI/ModelSkin");
             Color fur = !string.IsNullOrEmpty(furHex) && PetColorUtil.TryHex(furHex, out Color c) ? c : Color.white;
@@ -76,6 +76,9 @@ namespace PawAI.Pet.View
             if (mix > 0f && PetColorUtil.TryHex(BlueprintBuilder.GlowOf(form, "#FFFFFF"), out Color elem))
                 fur = Color.Lerp(fur, elem, mix);
             if (_skin == null) return fur;
+            // 18/12 (bản Android: bé Teen trắng trơn): shader da chỉ tô màu DNA lên vùng lông kem của ảnh; vật liệu nhập từ FBX mà không có ảnh
+            // (hoặc chỉ là ảnh trắng mặc định) thì ảnh = trắng, không có vùng lông nào → bé trắng trơn. Luôn ưu tiên ảnh lông riêng của model.
+            Texture own = ModelTextures.For(file);
             foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
             {
                 Material[] mats = r.sharedMaterials;
@@ -83,8 +86,9 @@ namespace PawAI.Pet.View
                 {
                     Material src = mats[i];
                     var m = new Material(_skin) { name = "ModelSkin" };
-                    Texture tex = src == null ? null : src.HasProperty("_BaseMap") ? src.GetTexture("_BaseMap") : src.HasProperty("_MainTex") ? src.GetTexture("_MainTex") : null;
+                    Texture tex = own != null ? own : ModelTextures.BaseMapOf(src);
                     if (tex != null) m.SetTexture("_BaseMap", tex);
+                    else Debug.LogWarning("[PawAI] Model thú " + file + " không có ảnh lông (thiếu Resources/" + ModelTextures.PathFor(file) + "): bé sẽ trắng trơn");
                     m.SetColor("_FurColor", fur);
                     m.SetFloat("_TintAmount", 1f);   // model gốc lông nhạt: tô hết phần lông, phần có màu hệ (bão hoà) tự giữ
                     m.SetFloat("_GlowFromTex", formModel && form != AdultForm.Steel ? 1.6f : 0f);   // vệt lửa, trăng nước, vân vàng, trăng tím phát sáng; thép thì không

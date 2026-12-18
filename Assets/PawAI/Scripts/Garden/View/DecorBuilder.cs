@@ -91,20 +91,33 @@ namespace PawAI.Garden.View
             col.size = size;
         }
 
-        /// <summary>Dây đèn lồng giữa 2 cột: 3 lồng đỏ / cam / vàng đung đưa nhẹ.</summary>
+        /// <summary>
+        /// Dây đèn lồng giữa 2 cột: 3 lồng đỏ / cam / vàng đung đưa nhẹ. Chưa có model Decor_Lanterns: 2 cột là model cột đèn lồng gỗ
+        /// Walk_Lantern (GLB thật, có ảnh màu) nếu có, dây + 3 lồng treo vẫn dựng bằng code (DecorLife thắp sáng phần "Bulb").
+        /// </summary>
         private static void BuildLanterns(Transform t)
         {
+            float rope = 2.12f;
             foreach (float x in new[] { -1.3f, 1.3f })
             {
-                Prim.Make(PrimitiveType.Cylinder, t, new Vector3(x, 1.1f, 0f), new Vector3(0.1f, 1.1f, 0.1f), WoodDark, keepCollider: true);
-                Prim.Make(PrimitiveType.Sphere, t, new Vector3(x, 2.24f, 0f), Vector3.one * 0.16f, WoodDark);
+                Transform post = Prim.Group(t, x < 0f ? "PostL" : "PostR", new Vector3(x, 0f, 0f));
+                if (PropModels.Mount("Walk_Lantern", post) is PropMount pm)
+                {
+                    var col = post.gameObject.AddComponent<BoxCollider>();   // vật cản NavMesh như cột code
+                    col.center = new Vector3(0f, pm.Height * 0.5f, 0f);
+                    col.size = new Vector3(0.22f, pm.Height, 0.22f);
+                    rope = Mathf.Min(rope, pm.Height - 0.08f);   // dây buộc ngay dưới mái lồng đèn của cột
+                    continue;
+                }
+                Prim.Make(PrimitiveType.Cylinder, post, new Vector3(0f, 1.1f, 0f), new Vector3(0.1f, 1.1f, 0.1f), WoodDark, keepCollider: true);
+                Prim.Make(PrimitiveType.Sphere, post, new Vector3(0f, 2.24f, 0f), Vector3.one * 0.16f, WoodDark);
             }
-            Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, 2.12f, 0f), new Vector3(0.025f, 1.3f, 0.025f), WoodDark,
+            Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, rope, 0f), new Vector3(0.025f, 1.3f, 0.025f), WoodDark,
                       rotation: Quaternion.Euler(0f, 0f, 90f));   // dây
             string[] colors = { "#E2463F", "#F29A2E", "#F2C84B" };
             for (int i = 0; i < 3; i++)
             {
-                Transform hang = Prim.Group(t, "Lantern" + i, new Vector3(-0.75f + i * 0.75f, 2.12f, 0f));   // điểm treo
+                Transform hang = Prim.Group(t, "Lantern" + i, new Vector3(-0.75f + i * 0.75f, rope, 0f));   // điểm treo
                 Prim.Make(PrimitiveType.Cylinder, hang, new Vector3(0f, -0.1f, 0f), new Vector3(0.015f, 0.1f, 0.015f), WoodDark);
                 Prim.Make(PrimitiveType.Cylinder, hang, new Vector3(0f, -0.22f, 0f), new Vector3(0.2f, 0.025f, 0.2f), WoodDark);
                 Prim.Make(PrimitiveType.Sphere, hang, new Vector3(0f, -0.42f, 0f), new Vector3(0.36f, 0.42f, 0.36f), Prim.Hex(colors[i]),
