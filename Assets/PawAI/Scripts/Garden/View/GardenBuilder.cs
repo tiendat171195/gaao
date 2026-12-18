@@ -580,7 +580,7 @@ namespace PawAI.Garden.View
         {
             if (z == null) return;
             Transform s = Prim.Group(obstacles, "ShopStall", W(z.Center));
-            s.localRotation = Quaternion.Euler(0f, 20f, 0f);   // mặt quầy nhìn về camera, hơi nghiêng vào giữa vườn
+            s.localRotation = Quaternion.Euler(0f, z.Center.X < 0f ? -20f : 20f, 0f);   // mặt quầy nhìn về camera, hơi nghiêng vào giữa vườn
             s.gameObject.AddComponent<ShopStallView>();
             var col = s.gameObject.AddComponent<BoxCollider>();   // 1 hộp: vừa để chạm trúng, vừa là vật cản cho NavMesh
             col.center = new Vector3(0f, 1.3f, 0f);

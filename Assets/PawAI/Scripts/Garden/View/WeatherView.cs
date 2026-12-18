@@ -23,7 +23,7 @@ namespace PawAI.Garden.View
         private static readonly Vector2[] PuddleSpots =
         {
             new Vector2(-1.5f, -4.5f), new Vector2(3.6f, -8.8f), new Vector2(7.8f, -6.0f),   // Phase 21: tránh dốc sân sau + gốc bạch dương
-            new Vector2(-2.4f, 3.2f), new Vector2(4.3f, 4.2f), new Vector2(-5.4f, -8.8f),
+            new Vector2(-2.4f, 3.2f), new Vector2(4.3f, 4.2f), new Vector2(-2.6f, -8.0f),
         };
 
         /// <summary>7 màu cầu vồng từ ngoài vào trong.</summary>

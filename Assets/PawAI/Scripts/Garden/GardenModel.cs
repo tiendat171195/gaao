@@ -71,8 +71,8 @@ namespace PawAI.Garden
             // sân tập + đấu trường (16/12): chạm hình nộm / cổng đấu trường = mở sảnh Tập luyện · 1vs1 · Leo tháp
             l.Zones.Add(new GardenZone(ZoneType.TrainingGround, new Vector2(0f, 9.5f), 3.4f, new Vector2(0f, 6.8f)));
             l.Zones.Add(new GardenZone(ZoneType.Memorial, new Vector2(8f, 12f), 1.5f, new Vector2(6.9f, 10.9f)));
-            // quầy hàng (Phase 5.1, đang ẩn ở Phase 1): giữa vườn phía trước, chừa lối ra cổng
-            l.Zones.Add(new GardenZone(ZoneType.Shop, new Vector2(2.2f, -8.2f), 1.5f, new Vector2(1.5f, -6.6f)));
+            // quầy hàng (18/12, Dat: "đặt ở góc trái bên dưới của vườn, khu để dành cho sân chơi"): góc trước bên trái
+            l.Zones.Add(new GardenZone(ZoneType.Shop, new Vector2(-6.8f, -8.4f), 1.5f, new Vector2(-6.1f, -6.8f)));
             // cổng vườn (16/12): góc phải phía trước, khe ở hàng rào phải (Z GateZ0..GateZ1). Biển Đi dạo + Săn quái đứng trong cổng
             l.Zones.Add(new GardenZone(ZoneType.Adventure, GardenSpots.GardenGate, 1f, GardenSpots.GardenGate + new Vector2(-1.1f, 0.2f)));
             // vườn rau: 3 luống đất cong sau lưng nhà gỗ, cạnh góc cát (17/12: "luống rau dời về gần bãi cát"; góc trước bên trái để trống làm sân chơi sau này)
@@ -90,9 +90,9 @@ namespace PawAI.Garden
             l.Zones.Add(new GardenZone(ZoneType.Litter, GardenSpots.LitterBox, 0.95f, GardenSpots.LitterBox + new Vector2(0.3f, -1.0f)));
             l.DigSpots.AddRange(new[]
             {
-                new Vector2(-1.4f, -4.4f), new Vector2(2.5f, -10.5f), new Vector2(-7.8f, -9.5f), new Vector2(7.5f, -4.5f),
+                new Vector2(-1.4f, -4.4f), new Vector2(2.5f, -10.5f), new Vector2(-3.4f, -9.6f), new Vector2(7.5f, -4.5f),
                 new Vector2(1.2f, 2.8f), new Vector2(3.2f, 3.5f), new Vector2(-1.5f, -9.8f), new Vector2(6.5f, 8f),
-                new Vector2(-4f, 8f), new Vector2(4.8f, -7.0f), new Vector2(1.8f, 1.8f), new Vector2(-6.4f, -7.6f),
+                new Vector2(-4f, 8f), new Vector2(4.8f, -7.0f), new Vector2(1.8f, 1.8f), new Vector2(-3.6f, -6.6f),
             });
             return l;
         }

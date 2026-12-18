@@ -506,7 +506,7 @@ namespace PawAI.Garden
             if (train != null)   // thẳng lên dốc sân sau (giữa vườn giờ là bãi cỏ trống)
                 AddPath(spawn, new Vector2(-0.5f, -0.4f), new Vector2(-0.7f, 2.2f), new Vector2(-0.5f, 4.4f), train.UsePoint);
             if (farm != null) AddPath(new Vector2(-0.6f, 1.6f), new Vector2(-0.85f, 2.8f), farm.UsePoint);   // 17/12: rẽ từ lối lên sân tập sang vườn rau
-            if (shop != null) AddPath(spawn, new Vector2(0.9f, -4.6f), shop.UsePoint);
+            if (shop != null) AddPath(spawn, new Vector2(-2.4f, -4.6f), new Vector2(-4.6f, -6.0f), shop.UsePoint);
             if (train != null && memorial != null)
                 AddPath(train.UsePoint, new Vector2(3.5f, 7.9f), new Vector2(5.6f, 9.6f), memorial.UsePoint);
             if (adventure != null)   // cổng vườn góc phải phía trước: ra khe hàng rào phải, rồi lối đất đi xa ra ngoài vườn
