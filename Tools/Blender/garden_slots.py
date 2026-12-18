@@ -12,6 +12,7 @@ Chuẩn từng ô: Docs/GARDEN_SPEC.md. Đứng ở gốc repo:
    cho vừa ngân sách, xuất FBX đúng thiết lập — thả thẳng vào Assets/PawAI/Resources/Garden/Models/:
     blender -b --factory-startup -P Tools/Blender/garden_slots.py -- fit cay_soi.glb Tree_Oak out/Tree_Oak.fbx Tools/Blender/garden_templates/slots.json
         [--front front|back|left|right] [--turn 90] [--up z] [--no-decimate] [--keep-size] [--bake | --no-bake] [--tex 1024] [--tex-dir <dir>]
+        [--split <kiểu>:<Tên>:...[;<kiểu 2>...]]   (tách phần chuyển động, xem split_parts)
    --front: mặt trước (cửa nhà) của model khi xem ở góc chính diện (Front) của tool; nhà mặc định "front" (đa số tool AI) → cửa nhìn +X.
    --up z : file dựng trục Z lên (model nạp vào bị nằm). Mốc Anchor_* / Perch_* có sẵn trong file được giữ; nhà / cây thiếu mốc
             thì script tự đặt (đèn lồng, bậc cửa, ống khói / 3 chỗ chim đậu). Texture được nhúng trong FBX.
@@ -822,7 +823,235 @@ def bake_decimate(ob, slot, target_tris, tex_px, work_dir):
     return lo
 
 
-def mode_fit(src, slot, out, catalog, turn, front, up_z, decimate, keep_size, bake=None, tex_px=1024, tex_dir=None):
+def split_parts(ob, spec):
+    """Tách lưới đã fit thành phần đặt tên (game ẩn / di chuyển từng phần). spec (tọa độ Unity, gốc ở tâm ngang của món):
+      height:Bite:6          N lớp theo bề cao, Bite_0 dưới cùng
+      axis:Bite:5 | axis-:Bite:5   N khúc dọc trục X Unity, Bite_0 ở đầu −X (axis-: ở đầu +X)
+      sector:Bite:4[:Core:0.22]   N múi quanh trục đứng (+ lõi bán kính < tỉ lệ × bán kính món)
+      cluster:Bite:3         N cụm (k-means tâm mặt)
+      gmm:Bite:2             N khối dẹt chồng nhau (hỗn hợp Gauss), thấp trước
+      pca:Bite               2 khối cắt theo trục chính tại chỗ thưa mặt nhất, thấp trước
+      islands:Bite:2         N mảnh lưới rời lớn nhất (mảnh vụn nhập mảnh gần nhất), thấp trước
+      top:Lid:0.78[:Box]     mặt cao hơn tỉ lệ × bề cao → Lid, còn lại Box (không có tên 4 thì phần còn lại giữ tên ô)
+      inner:Milk:0.72:0.45   mặt trong bán kính < tỉ lệ × R, hướng lên, cao hơn tỉ lệ 2 × bề cao → Milk
+      color:Flag:r>0.45,g<0.3,b<0.3   mặt có màu ảnh tại tâm UV thỏa điều kiện → Flag (kênh r g b, s = độ rực max − min)
+      color:Lantern#:s>0.3:3  như trên, chia thành 3 phần theo trục X (# = số thứ tự, không có # thì Tên_0..)
+    Phần còn lại (không thuộc phần nào) giữ tên ô. Trả về danh sách object."""
+    import bmesh
+    import numpy as np
+    bits = spec.split(":")
+    mode, name = bits[0], bits[1]
+
+    def nm(i):   # "Lantern#" → Lantern0..; "Bite" → Bite_0..
+        return name.replace("#", str(i)) if "#" in name else "%s_%d" % (name, i)
+    me = ob.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    cen = np.array([tuple(b2u(f.calc_center_median())) for f in bm.faces])
+    nrm = np.array([tuple(b2u(f.normal)) for f in bm.faces])
+    mn, mx = cen.min(axis=0), cen.max(axis=0)
+    c = (mn + mx) * 0.5
+    H = max(mx[1] - mn[1], 1e-5)
+    lab = np.full(len(cen), -1)
+    names = []
+    if mode == "height":
+        n = int(bits[2])
+        names = [nm(i) for i in range(n)]
+        t = (cen[:, 1] - mn[1]) / H
+        lab = np.minimum((t * n).astype(int), n - 1)
+    elif mode in ("axis", "axis-"):
+        n = int(bits[2])
+        names = [nm(i) for i in range(n)]
+        t = (cen[:, 0] - mn[0]) / max(mx[0] - mn[0], 1e-5)
+        if mode == "axis-":
+            t = 1.0 - t
+        lab = np.minimum((t * n).astype(int), n - 1)
+    elif mode == "sector":
+        n = int(bits[2])
+        names = [nm(i) for i in range(n)]
+        d = cen[:, [0, 2]] - c[[0, 2]]
+        a = (np.arctan2(d[:, 1], d[:, 0]) + 2 * np.pi) % (2 * np.pi)
+        # xoay để mép múi rơi vào khe thưa mặt nhất (khe giữa các miếng)
+        hist, edges = np.histogram(a, bins=72, range=(0, 2 * np.pi))
+        best, off = None, 0.0
+        for k in range(72 // n):
+            o = edges[k]
+            score = sum(hist[(k + j * 72 // n) % 72] for j in range(n))
+            if best is None or score < best:
+                best, off = score, o
+        lab = (((a - off) % (2 * np.pi)) / (2 * np.pi) * n).astype(int) % n
+        if len(bits) > 4:
+            R = np.sqrt((d ** 2).sum(axis=1))
+            names.append(bits[3])
+            lab[R < float(bits[4]) * R.max()] = n
+    elif mode == "cluster":
+        n = int(bits[2])
+        names = [nm(i) for i in range(n)]
+        rng = np.random.default_rng(3)
+        pts = cen.copy()
+        best = None
+        for _ in range(8):
+            cc = pts[rng.choice(len(pts), n, replace=False)]
+            for _ in range(40):
+                dd = ((pts[:, None, :] - cc[None]) ** 2).sum(axis=2)
+                l = dd.argmin(axis=1)
+                cc = np.array([pts[l == i].mean(axis=0) if (l == i).any() else cc[i] for i in range(n)])
+            e = ((pts - cc[l]) ** 2).sum()
+            if best is None or e < best[0]:
+                best = (e, l, cc)
+        lab = best[1]
+        order = np.argsort(best[2][:, 1])   # thấp trước
+        remap = np.empty(n, dtype=int)
+        remap[order] = np.arange(n)
+        lab = remap[lab]
+    elif mode == "islands":   # n mảnh lưới rời lớn nhất (bánh xếp chồng...), mảnh vụn nhập vào mảnh gần nhất; thấp trước
+        n = int(bits[2])
+        names = [nm(i) for i in range(n)]
+        parent = list(range(len(bm.verts)))
+
+        def find(a):
+            while parent[a] != a:
+                parent[a] = parent[parent[a]]
+                a = parent[a]
+            return a
+        bm.verts.ensure_lookup_table()
+        for e in bm.edges:
+            a, b = find(e.verts[0].index), find(e.verts[1].index)
+            if a != b:
+                parent[a] = b
+        root = np.array([find(f.verts[0].index) for f in bm.faces])
+        ids, cnt = np.unique(root, return_counts=True)
+        big = ids[np.argsort(-cnt)[:n]]
+        cc = np.array([cen[root == b].mean(axis=0) for b in big])
+        order = np.argsort(cc[:, 1])
+        isl = {}
+        for r in ids:
+            c0 = cen[root == r].mean(axis=0)
+            isl[r] = int(((cc - c0) ** 2).sum(axis=1).argmin())
+        lab = np.array([int(np.where(order == isl[r])[0][0]) for r in root])
+        print("  %d mảnh rời, lấy %d mảnh lớn nhất (%s mặt)" % (len(ids), len(big), ", ".join(str(c) for c in sorted(cnt)[::-1][:n])))
+    elif mode == "pca":   # 2 khối xếp lệch nhau (bánh chồng): cắt theo trục chính tại chỗ thưa mặt nhất (30–70% chiều dài); thấp trước
+        names = [nm(0), nm(1)]
+        q = cen - cen.mean(axis=0)
+        ax = np.linalg.svd(q, full_matrices=False)[2][0]
+        t = q @ ax
+        lo, hi = t.min(), t.max()
+        hist, edges = np.histogram(t, bins=40, range=(lo, hi))
+        k = 12 + int(np.argmin(hist[12:28]))
+        cut = (edges[k] + edges[k + 1]) * 0.5
+        lab = (t > cut).astype(int)
+        if cen[lab == 0, 1].mean() > cen[lab == 1, 1].mean():
+            lab = 1 - lab
+    elif mode == "gmm":   # n khối dẹt chồng lên nhau (bánh quy): hỗn hợp Gauss hiệp phương sai đầy đủ, tách đĩa nghiêng tốt hơn k-means; thấp trước
+        n = int(bits[2])
+        names = [nm(i) for i in range(n)]
+        X = cen
+        w = np.array([f.calc_area() for f in bm.faces]) + 1e-12
+        best = None
+        rng = np.random.default_rng(5)
+        for trial in range(6):
+            mu = X[rng.choice(len(X), n, replace=False)]
+            cov = np.array([np.cov(X.T, aweights=w) for _ in range(n)])
+            pi = np.full(n, 1.0 / n)
+            for _ in range(80):
+                ll = np.zeros((len(X), n))
+                for i in range(n):
+                    c = cov[i] + np.eye(3) * 1e-8
+                    d = X - mu[i]
+                    inv = np.linalg.inv(c)
+                    ll[:, i] = np.log(pi[i]) - 0.5 * np.einsum("ij,jk,ik->i", d, inv, d) - 0.5 * np.log(np.linalg.det(c))
+                m = ll.max(axis=1, keepdims=True)
+                r = np.exp(ll - m)
+                tot = (np.log(r.sum(axis=1)) + m[:, 0]) @ w
+                r /= r.sum(axis=1, keepdims=True)
+                rw = r * w[:, None]
+                nk = rw.sum(axis=0) + 1e-12
+                pi = nk / nk.sum()
+                mu = (rw.T @ X) / nk[:, None]
+                for i in range(n):
+                    d = X - mu[i]
+                    cov[i] = (rw[:, i, None] * d).T @ d / nk[i]
+            if best is None or tot > best[0]:
+                best = (tot, r.argmax(axis=1), mu)
+        lab = best[1]
+        order = np.argsort(best[2][:, 1])
+        remap = np.empty(n, dtype=int)
+        remap[order] = np.arange(n)
+        lab = remap[lab]
+    elif mode == "top":
+        frac = float(bits[2])
+        names = [name] + ([bits[3]] if len(bits) > 3 else [])
+        lab = np.where(cen[:, 1] > mn[1] + frac * H, 0, 1 if len(bits) > 3 else -1)
+    elif mode == "inner":
+        frac, hfrac = float(bits[2]), float(bits[3])
+        d = cen[:, [0, 2]] - c[[0, 2]]
+        R = np.sqrt((d ** 2).sum(axis=1))
+        names = [name]
+        lab = np.where((R < frac * R.max()) & (nrm[:, 1] > 0.5) & (cen[:, 1] > mn[1] + hfrac * H), 0, -1)
+    elif mode == "color":
+        img = first_image(ob)
+        tex = _image_array(img)
+        uvl = bm.loops.layers.uv.active
+        uv = np.array([tuple(sum((l[uvl].uv for l in f.loops), Vector((0, 0))) / len(f.loops)) for f in bm.faces])
+        col = _sample(tex, uv)[:, :3]
+        col = np.concatenate([col, (col.max(axis=1) - col.min(axis=1))[:, None]], axis=1)   # kênh s = độ rực màu
+        ok = np.ones(len(cen), dtype=bool)
+        for cond in bits[2].split(","):
+            ch = "rgbs".index(cond[0])
+            v = float(cond[2:])
+            ok &= (col[:, ch] > v) if cond[1] == ">" else (col[:, ch] < v)
+        n = int(bits[3]) if len(bits) > 3 else 1   # color:Lantern#:s>0.3:3 → 3 phần xếp theo trục X (−X trước)
+        names = [nm(i) for i in range(n)] if n > 1 else [name]
+        lab = np.full(len(cen), -1)
+        if n == 1:
+            lab[ok] = 0
+        elif ok.any():
+            xs = cen[ok, 0]
+            cc = np.quantile(xs, (np.arange(n) + 0.5) / n)
+            for _ in range(30):
+                l = np.abs(xs[:, None] - cc[None]).argmin(axis=1)
+                cc = np.array([xs[l == i].mean() if (l == i).any() else cc[i] for i in range(n)])
+            lab[np.where(ok)[0]] = l
+    else:
+        raise SystemExit("--split không hiểu: " + spec)
+    bm.free()
+    out = []
+    groups = [(nm, i) for i, nm in enumerate(names)] + [(ob.name, -1)]
+    for nm, i in groups:
+        keep = lab == i
+        if not keep.any():
+            continue
+        o = ob.copy()
+        o.data = ob.data.copy()
+        bpy.context.scene.collection.objects.link(o)
+        b2 = bmesh.new()
+        b2.from_mesh(o.data)
+        b2.faces.ensure_lookup_table()
+        dead = [f for f, k in zip(b2.faces, keep) if not k]
+        bmesh.ops.delete(b2, geom=dead, context='FACES')
+        b2.to_mesh(o.data)
+        b2.free()
+        o.name = nm
+        o.data.name = nm
+        # gốc phần = tâm khung của phần (game xoay / co / ẩn quanh tâm phần)
+        vs = [v.co for v in o.data.vertices]
+        lo = Vector((min(v.x for v in vs), min(v.y for v in vs), min(v.z for v in vs)))
+        hi = Vector((max(v.x for v in vs), max(v.y for v in vs), max(v.z for v in vs)))
+        mid = (lo + hi) * 0.5
+        o.data.transform(Matrix.Translation(-mid))
+        o.location = o.location + mid
+        out.append((o, nm))
+        print("  phần %-10s %6d mặt" % (nm, int(keep.sum())))
+    bpy.data.objects.remove(ob, do_unlink=True)
+    for o, nm in out:
+        o.name = nm   # tên gốc đã trống sau khi xóa ob
+        o.data.name = nm
+    bpy.context.view_layer.update()   # matrix_world theo vị trí mới (khung bao / xuất file)
+    return [o for o, _ in out]
+
+
+def mode_fit(src, slot, out, catalog, turn, front, up_z, decimate, keep_size, bake=None, tex_px=1024, tex_dir=None, split=None):
     """Model ngoài → đúng chuẩn ô: gộp lưới, dựng đứng (--up z), xoay (--turn / --front), co về cỡ chuẩn, đặt gốc, giảm tam giác,
     giữ / tự đặt mốc (Anchor_* nhà, Perch_* cây), xuất FBX nhúng texture."""
     cat = load_catalog(catalog)
@@ -942,8 +1171,19 @@ def mode_fit(src, slot, out, catalog, turn, front, up_z, decimate, keep_size, ba
     empties = [make_empty(n, u2b(p), ob, 0.1) for n, p in sorted(marks.items())]
     for n, p in sorted(marks.items()):
         print("  mốc %-15s (%.2f, %.2f, %.2f)%s" % (n, p.x, p.y, p.z, "  ← tự đặt" if made else ""))
-    report(slot, [ob], info)
-    export_fbx(out, [ob] + empties, embed=True)
+    objs = [ob]
+    if split:
+        if empties:
+            raise SystemExit("--split không dùng cho ô có mốc")
+        objs = []
+        for sp in split.split(";"):
+            rest = [o for o in (objs or [ob]) if o.name == slot] if objs else [ob]
+            if not rest:
+                break
+            done = [o for o in objs if o.name != slot]
+            objs = done + split_parts(rest[0], sp)
+    report(slot, objs, info)
+    export_fbx(out, objs + empties, embed=True)
     copy_model_texture(out, tex_dir)
     print("FIT_OK", out)
 
@@ -984,10 +1224,11 @@ def main():
     up = (opt("--up") or "y").lower()
     tex = opt("--tex")
     tex_dir = opt("--tex-dir")
+    split = opt("--split")
     if cmd == "fit":
         mode_fit(pos[1], pos[2], pos[3], pos[4] if len(pos) > 4 else None, turn, front, up == "z",
                  "--no-decimate" not in flags, "--keep-size" in flags,
-                 True if "--bake" in flags else False if "--no-bake" in flags else None, int(tex or 1024), tex_dir)
+                 True if "--bake" in flags else False if "--no-bake" in flags else None, int(tex or 1024), tex_dir, split)
     elif cmd == "export":
         mode_export(pos[1], pos[2], pos[3] if len(pos) > 3 else None, tex_dir)
     else:

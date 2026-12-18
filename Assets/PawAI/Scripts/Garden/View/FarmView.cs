@@ -32,6 +32,7 @@ namespace PawAI.Garden.View
         {
             public Transform Root, Crop, Sparkle, Pest;
             public readonly List<Renderer> Soil = new List<Renderer>();
+            public GameObject Bed;   // model luống (FarmBed) nếu có: ướt / khô tô màu thay vì đổi vật liệu
             public readonly List<Transform> Plants = new List<Transform>();
             public readonly List<float> Phase = new List<float>();
             public PlotStage Stage = (PlotStage)(-1);
@@ -43,8 +44,13 @@ namespace PawAI.Garden.View
         /// <summary>Luống đất (16/12): dài bấy nhiêu mét theo X, cong võng giữa bấy nhiêu mét về phía camera.</summary>
         public const float RowLength = 3.1f, RowBow = 0.22f, RowWidth = 0.5f;
 
+        /// <summary>18/12: có model luống (FarmBed, khối luống thẳng) thì luống thẳng, không võng.</summary>
+        private static bool BedModel => PropModels.Has("FarmBed");
+        private static float Bow => BedModel ? 0f : RowBow;
+
         private static readonly Color DrySoil = Prim.Hex("#8A5A3A");
         private static readonly Color WetSoil = Prim.Hex("#5B3A27");
+        private static readonly Color WetTint = new Color(0.62f, 0.52f, 0.46f);
         private static readonly Color Wood = Prim.Hex("#B9865A");
         private static readonly Color Leaf = Prim.Hex("#5FA84F");
         private static readonly Color LeafLight = Prim.Hex("#7CC36B");
@@ -122,7 +128,7 @@ namespace PawAI.Garden.View
         {
             float x = (u - 0.5f) * RowLength;
             float k = 2f * u - 1f;
-            return new Vector3(x, 0f, -RowBow * (1f - k * k));
+            return new Vector3(x, 0f, -Bow * (1f - k * k));
         }
 
         public int RowCount => _plots.Count;
@@ -177,13 +183,13 @@ namespace PawAI.Garden.View
             Transform root = Prim.Group(parent, "FarmRow" + index, at);
             var col = root.gameObject.AddComponent<BoxCollider>();   // chỉ để chạm (trigger): bé đi qua được
             col.isTrigger = true;
-            col.size = new Vector3(RowLength + 0.6f, 0.8f, TapDepth + RowBow);
-            col.center = new Vector3(0f, 0.4f, -RowBow * 0.5f);
+            col.size = new Vector3(RowLength + 0.6f, 0.8f, TapDepth + Bow);
+            col.center = new Vector3(0f, 0.4f, -Bow * 0.5f);
             root.gameObject.AddComponent<FarmHandle>().Plot = index;
             var pv = new PlotView { Root = root };
             BuildRowMound(root, pv, index);
             pv.Crop = Prim.Group(root, "Crop", new Vector3(0f, CropY, 0f));
-            pv.Sparkle = Prim.Group(root, "Sparkle", new Vector3(0f, 0.95f, -RowBow));
+            pv.Sparkle = Prim.Group(root, "Sparkle", new Vector3(0f, 0.95f, -Bow));
             Prim.Make(PrimitiveType.Cube, pv.Sparkle, Vector3.zero, new Vector3(0.12f, 0.12f, 0.025f), Prim.Hex("#FFE066"), smoothness: 0.8f,
                       rotation: Quaternion.Euler(0f, 0f, 45f));
             Prim.Make(PrimitiveType.Cube, pv.Sparkle, Vector3.zero, new Vector3(0.07f, 0.07f, 0.03f), Color.white, smoothness: 0.9f);
@@ -219,11 +225,19 @@ namespace PawAI.Garden.View
         /// <summary>Luống cao bấy nhiêu ở giữa, 2 đầu thoải dần về đất.</summary>
         private const float MoundHeight = 0.16f;
 
+        /// <summary>Model luống: mặt đất ở giữa bằng bấy nhiêu phần chiều cao model; bề ngang luống (m).</summary>
+        private const float BedTop = 0.655f, BedWidth = 0.8f;
+
         private static float EndTaper(float u) => Mathf.Pow(Mathf.Clamp01(Mathf.Sin(u * Mathf.PI) * 1.6f), 0.55f);
 
         /// <summary>Độ cao mặt luống tại u (dọc luống) và s (-1 mép gần .. 1 mép xa), có rãnh gieo nông giữa sống luống.</summary>
         public static float MoundTop(float u, float s = 0f)
         {
+            if (BedModel)   // model luống: mặt đất giữa luống ở 0,655 chiều cao model (đo bằng tia), 2 đầu thấp hơn chút (0,61)
+            {
+                float k = 2f * u - 1f;
+                return MoundHeight * (1f - 0.07f * k * k);
+            }
             float a = Mathf.Abs(s);
             float side = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.42f, 1f, a));   // mặt luống phẳng, 2 sườn dốc
             float groove = 0.012f * Mathf.Exp(-a * a * 60f);
@@ -236,6 +250,16 @@ namespace PawAI.Garden.View
         /// </summary>
         private static void BuildRowMound(Transform root, PlotView pv, int index)
         {
+            // 18/12: có model luống thì gắn model (thẳng, dài hơn luống 0,2 m), giãn cho mặt đất giữa luống đúng cao MoundHeight
+            var bed = Prim.Group(root, "Bed", Vector3.zero);
+            if (PropModels.Mount("FarmBed", bed, index) is PropMount bm && bm.Size.x > 0.01f && bm.Size.y > 0.01f && bm.Size.z > 0.01f)
+            {
+                bed.localScale = new Vector3((RowLength + 0.2f) / bm.Size.x, MoundHeight / BedTop / bm.Size.y, BedWidth / bm.Size.z);
+                bed.localPosition = new Vector3(-(bm.Min.x + bm.Max.x) * 0.5f * bed.localScale.x, -0.01f, -(bm.Min.z + bm.Max.z) * 0.5f * bed.localScale.z);
+                pv.Bed = bm.Model;
+                return;
+            }
+            Destroy(bed.gameObject);
             const int Along = 40, Across = 14;
             float half = RowWidth * 0.5f + 0.13f;
             var verts = new Vector3[(Along + 1) * (Across + 1)];
@@ -359,6 +383,12 @@ namespace PawAI.Garden.View
                 p.localRotation = Quaternion.Euler(0f, j * 67f, 0f);
                 pv.Plants.Add(p);
                 pv.Phase.Add(j * 1.37f + u * 2f);
+                string slot = CropModel(kind, stage);   // 18/12: model cây theo giai đoạn, không có file thì dựng bằng code như cũ
+                if (slot != null && PropModels.Mount(slot, p, j) != null)
+                {
+                    p.localPosition += new Vector3(0f, -0.02f, 0f);   // chân cây lún nhẹ vào đất
+                    continue;
+                }
                 switch (stage)
                 {
                     case PlotStage.Seeded:   // hốc vừa gieo: vệt đất ẩm sẫm màu + 2 hạt nhú trên mặt
@@ -378,6 +408,19 @@ namespace PawAI.Garden.View
                         if (stage == PlotStage.Ripe) BuildFruit(p, kind);
                         break;
                 }
+            }
+        }
+
+        /// <summary>Ô model cây theo loại + giai đoạn: hạt vừa gieo / mầm dùng chung, đang lớn / chín theo loại.</summary>
+        public static string CropModel(CropKind kind, PlotStage stage)
+        {
+            switch (stage)
+            {
+                case PlotStage.Seeded: return "Crop_Seeds";
+                case PlotStage.Sprout: return "Crop_Sprout";
+                case PlotStage.Growing: return "Crop_" + kind;
+                case PlotStage.Ripe: return "Crop_" + kind + "_Ripe";
+                default: return null;
             }
         }
 
@@ -500,7 +543,7 @@ namespace PawAI.Garden.View
                 if (pv.HasPest) Crawl(pv, t, dt);
                 if (!pv.Sparkle.gameObject.activeSelf) continue;
                 pv.Sparkle.localRotation = Quaternion.Euler(0f, t * 90f, 0f);
-                pv.Sparkle.localPosition = new Vector3(0f, 0.95f + Mathf.Sin(t * 2.4f) * 0.05f, -RowBow);
+                pv.Sparkle.localPosition = new Vector3(0f, 0.95f + Mathf.Sin(t * 2.4f) * 0.05f, -Bow);
             }
             UpdateTrip(dt);
         }
@@ -655,6 +698,7 @@ namespace PawAI.Garden.View
                     pv.Wet = wet;
                     Material m = MaterialFactory.Lit(wet ? WetSoil : DrySoil, wet ? 0.35f : 0.05f);
                     foreach (Renderer r in pv.Soil) r.sharedMaterial = m;
+                    if (pv.Bed != null) PropModels.Tint(pv.Bed, WetTint, whole: wet ? 1f : 0f);   // model luống: đất ướt sẫm lại
                 }
             }
             int total = 0;

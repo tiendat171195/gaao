@@ -80,3 +80,60 @@ nên đã dùng lại model thật cùng kiểu khi có, phần còn lại cần
 
 Đi dạo: đủ model (`Walk_*` ×8, `Critter_*` ×7, cây, đá, nấm, lau sậy); còn dựng bằng code: `Rock_Small`, `Stone_Step`, `Flower_*`, `Plant_LilyPad`,
 `Fence_*` (lưới code có màu đỉnh, không phải khối trơn). Ô mượn model: `PropCatalog.StandIn` (có file riêng thì luôn dùng file riêng).
+
+
+## 18/12 (tối): 44 GLB gen lại / gen mới trên Hunyuan (Dat: "kiểm tra và gắn model hết nhé")
+
+Dat đẩy 44 GLB lên `raw-glb`, đổi tên theo ô model (commit c06f85f), fit + bake bằng `Tools/Blender/garden_slots.py fit ... --bake`
+(đồ vật dùng `garden_templates/prop_slots.json`, sinh từ `PropCatalog.cs` bằng `Tools/Blender/prop_slots_json.py`; cây bạch dương dùng `walk_slots.json`).
+Cột cuối là tham số `--split` mới: tách phần theo độ cao / trục / quạt / màu / mép trong / phần trên để game điều khiển riêng từng phần.
+
+| # | File trên raw-glb | Tên gốc Hunyuan | FBX trong `Resources` | Tách phần |
+|---|---|---|---|---|
+| 1 | `Art/RawGlb/Prop_FoodPlate.glb` | `20261218155213_5611f47f.glb` | `Garden/Props/Prop_FoodPlate.fbx` |  |
+| 2 | `Art/RawGlb/Prop_Kibble.glb` | `20261218155717_e2ed6999.glb` | `Garden/Props/Prop_Kibble.fbx` | `height:Bite:6` (6 lớp hạt, ăn từ trên xuống) |
+| 3 | `Art/RawGlb/Prop_FoodBowl.glb` | `20261218160033_588665d2.glb` | `Garden/Props/Prop_FoodBowl.fbx` |  |
+| 4 | `Art/RawGlb/FoodTray.glb` | `20261218160137_ab698367.glb` | `Garden/Props/FoodTray.fbx` |  |
+| 5 | `Art/RawGlb/Prop_Fish.glb` | `20261218160214_ede0bb9e.glb` | `Garden/Props/Prop_Fish.fbx` | `axis:Bite:5` (Bite_0 = đuôi) |
+| 6 | `Art/RawGlb/Prop_AppleSlices.glb` | `20261218160352_ff9ca29d.glb` | `Garden/Props/Prop_AppleSlices.fbx` | `sector:Bite:4:Core:0.25` (4 miếng + lõi) |
+| 7 | `Art/RawGlb/Crop_Blueberry.glb` | `20261218163132_eb58ddfb.glb` | `Garden/Props/Crop_Blueberry.fbx` |  |
+| 8 | `Art/RawGlb/Crop_Carrot_Ripe.glb` | `20261218163250_d623d5cf.glb` | `Garden/Props/Crop_Carrot_Ripe.fbx` |  |
+| 9 | `Art/RawGlb/Crop_Pumpkin_Ripe.glb` | `20261218163353_2f9db58b.glb` | `Garden/Props/Crop_Pumpkin_Ripe.fbx` |  |
+| 10 | `Art/RawGlb/Crop_Pumpkin.glb` | `20261218163456_8b150bb8.glb` | `Garden/Props/Crop_Pumpkin.fbx` |  |
+| 11 | `Art/RawGlb/Crop_Blueberry_Ripe.glb` | `20261218163633_24f137d7.glb` | `Garden/Props/Crop_Blueberry_Ripe.fbx` |  |
+| 12 | `Art/RawGlb/Crop_Carrot.glb` | `20261218171333_4d714e8a.glb` | `Garden/Props/Crop_Carrot.fbx` |  |
+| 13 | `Art/RawGlb/Crop_Strawberry_Ripe.glb` | `20261218171548_bded4d05.glb` | `Garden/Props/Crop_Strawberry_Ripe.fbx` |  |
+| 14 | `Art/RawGlb/Crop_Strawberry.glb` | `20261218171729_6c6d0f2a.glb` | `Garden/Props/Crop_Strawberry.fbx` |  |
+| 15 | `Art/RawGlb/Crop_Sprout.glb` | `20261218171956_054d1565.glb` | `Garden/Props/Crop_Sprout.fbx` |  |
+| 16 | `Art/RawGlb/Crop_Seeds.glb` | `20261218172110_8235a71a.glb` | `Garden/Props/Crop_Seeds.fbx` |  |
+| 17 | `Art/RawGlb/GiftBox.glb` | `20261218175846_a61f85c6.glb` | `Garden/Props/GiftBox.fbx` | `top:Lid:0.72` (nắp) |
+| 18 | `Art/RawGlb/Prop_Cookies.glb` | `20261218175950_15ff8b1e.glb` | `Garden/Props/Prop_Cookies.fbx` |  |
+| 19 | `Art/RawGlb/Prop_MilkSaucer.glb` | `20261218180842_25fe8d61.glb` | `Garden/Props/Prop_MilkSaucer.fbx` | `inner:Milk:0.75:0.3` (mặt sữa) |
+| 20 | `Art/RawGlb/FarmBed.glb` | `20261218181048_042972cb.glb` | `Garden/Props/FarmBed.fbx` |  |
+| 21 | `Art/RawGlb/Zone_Shop.glb` | `20261218184900_910eaa88.glb` | `Garden/Props/Zone_Shop.fbx` |  |
+| 22 | `Art/RawGlb/Tree_Birch.glb` | `20261218184939_10d99ac6.glb` | `Garden/Models/Tree_Birch.fbx` |  |
+| 23 | `Art/RawGlb/Shop_FireworksBig.glb` | `20261218185622_4d24b14f.glb` | `Garden/Props/Shop_FireworksBig.fbx` |  |
+| 24 | `Art/RawGlb/Shop_FireworksSmall.glb` | `20261218190010_fa250466.glb` | `Garden/Props/Shop_FireworksSmall.fbx` |  |
+| 25 | `Art/RawGlb/Shop_SkyLantern.glb` | `20261218190215_a8dde99b.glb` | `Garden/Props/Shop_SkyLantern.fbx` |  |
+| 26 | `Art/RawGlb/Shop_Kibble.glb` | `20261218190313_b13d6795.glb` | `Garden/Props/Shop_Kibble.fbx` |  |
+| 27 | `Art/RawGlb/Shop_Milk.glb` | `20261218190416_d7f4c2b4.glb` | `Garden/Props/Shop_Milk.fbx` |  |
+| 28 | `Art/RawGlb/Shop_Pate.glb` | `20261218190722_228ea633.glb` | `Garden/Props/Shop_Pate.fbx` |  |
+| 29 | `Art/RawGlb/Decor_Lanterns.glb` | `20261218211822_fb3b5f07.glb` | `Garden/Props/Decor_Lanterns.fbx` | `color:Lantern#:s>0.3:3` (3 lồng đèn đung đưa) |
+| 30 | `Art/RawGlb/Mailbox.glb` | `20261218211938_bf5ab5e5.glb` | `Garden/Props/Mailbox.fbx` | `color:Flag:r>0.45,g<0.3,b<0.3` (cờ đỏ) |
+| 31 | `Art/RawGlb/ArenaGate.glb` | `20261218211951_98afa3fd.glb` | `Garden/Props/ArenaGate.fbx` |  |
+| 32 | `Art/RawGlb/Dummy_0.glb` | `20261218212109_8a8a85a9.glb` | `Garden/Props/Dummy_0.fbx` |  |
+| 33 | `Art/RawGlb/Prop_FruitBasket.glb` | `20261218214354_0040fe8a.glb` | `Garden/Props/Prop_FruitBasket.fbx` |  |
+| 34 | `Art/RawGlb/Shop_Apple.glb` | `20261218214408_65776c15.glb` | `Garden/Props/Shop_Apple.fbx` |  |
+| 35 | `Art/RawGlb/Shop_EnergyDrink.glb` | `20261218214738_d8a067eb.glb` | `Garden/Props/Shop_EnergyDrink.fbx` |  |
+| 36 | `Art/RawGlb/Shop_Vitamin.glb` | `20261218214833_1901cae7.glb` | `Garden/Props/Shop_Vitamin.fbx` |  |
+| 37 | `Art/RawGlb/Shop_StrongMedicine.glb` | `20261218214856_81a273c1.glb` | `Garden/Props/Shop_StrongMedicine.fbx` |  |
+| 38 | `Art/RawGlb/Shop_Medicine.glb` | `20261218221445_70bf064f.glb` | `Garden/Props/Shop_Medicine.fbx` |  |
+| 39 | `Art/RawGlb/Shop_Porridge.glb` | `20261218221533_ac625713.glb` | `Garden/Props/Shop_Porridge.fbx` |  |
+| 40 | `Art/RawGlb/Shop_Fish.glb` | `20261218221607_80fb7662.glb` | `Garden/Props/Shop_Fish.fbx` |  |
+| 41 | `Art/RawGlb/Prop_Pumpkin.glb` | `20261218222041_862095ae.glb` | `Garden/Props/Prop_Pumpkin.fbx` |  |
+| 42 | `Art/RawGlb/Prop_Blueberry.glb` | `20261218222139_b9117c33.glb` | `Garden/Props/Prop_Blueberry.fbx` |  |
+| 43 | `Art/RawGlb/Prop_Carrot.glb` | `20261218224302_6109ff23.glb` | `Garden/Props/Prop_Carrot.fbx` |  |
+| 44 | `Art/RawGlb/Prop_Strawberry.glb` | `20261218224408_31958742.glb` | `Garden/Props/Prop_Strawberry.fbx` |  |
+
+Ghi chú: `Prop_Cookies` không tách được 3 bánh (model dính liền) nên cả đĩa bánh nhỏ dần khi bé ăn. Mặt sàn đo bằng tia trong Blender:
+`FoodTray` 0,37, `Prop_FoodBowl` 0,18, `Prop_FoodPlate` 0,34 chiều cao model; mặt đất luống `FarmBed` 0,655 ở giữa, 0,61 ở 2 đầu.

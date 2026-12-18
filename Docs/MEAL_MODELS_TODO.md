@@ -1,5 +1,8 @@
 # PawAI — Model bữa ăn cần gen (bữa ăn từ từ, 16/12/2026)
 
+> **18/12:** đã có model cho tô, đĩa, chén sữa, hạt, cá, táo cắt lát, bánh quy (ô khai báo trong `PropCatalog`, `MealView` gắn sẵn). Xem `Docs/RAW_GLB.md` mục 18/12 tối.
+
+
 Bữa ăn từ từ (GDD G56) đang dựng tạm tô / đĩa / chén / món bằng khối trong code (`Garden/View/MealView.cs`).
 Model thật làm trên Hunyuan 3D. **Chưa khai báo ô nào trong `PropCatalog`** (phiên khác đang sửa model slots): khi có file, thêm ô vào
 `Core/Props/PropCatalog.cs` nhóm `PropGroup.Food` rồi cho `MealView.Build` gọi `PropModels.Mount` theo tên dưới đây (khối code giữ làm dự phòng).

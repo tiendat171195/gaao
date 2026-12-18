@@ -91,7 +91,7 @@ namespace PawAI.Garden.View
         public static readonly NVec2 Spot = GardenSpots.GiftBox;
 
         private Transform _box, _lid;
-        private float _t, _openT = -1f;
+        private float _t, _openT = -1f, _lidX, _lidY = 0.36f, _lidZ;
 
         public bool Opening => _openT >= 0f;
 
@@ -102,6 +102,7 @@ namespace PawAI.Garden.View
             go.transform.position = Spot.ToGarden();
             var v = go.AddComponent<GiftBoxView>();
             v._box = Prim.Group(go.transform, "Box");
+            if (v.MountModel()) { v.Finish(go, tapped); return v; }
             Color paper = Prim.Hex("#8FC9F2"), ribbon = Prim.Hex("#F2C84B");
             Prim.Make(PrimitiveType.Cube, v._box, new Vector3(0f, 0.17f, 0f), new Vector3(0.34f, 0.34f, 0.34f), paper, smoothness: 0.3f);
             Prim.Make(PrimitiveType.Cube, v._box, new Vector3(0f, 0.17f, 0f), new Vector3(0.36f, 0.35f, 0.07f), ribbon, smoothness: 0.6f);
@@ -111,12 +112,36 @@ namespace PawAI.Garden.View
             foreach (float s in new[] { -1f, 1f })   // nơ
                 Prim.Make(PrimitiveType.Sphere, v._lid, new Vector3(0.06f * s, 0.07f, 0f), new Vector3(0.12f, 0.08f, 0.06f), ribbon, smoothness: 0.6f,
                           rotation: Quaternion.Euler(0f, 0f, 25f * s));
+            v.Finish(go, tapped);
+            return v;
+        }
+
+        private void Finish(GameObject go, Action tapped)
+        {
             var col = go.AddComponent<BoxCollider>();
             col.size = new Vector3(0.6f, 0.7f, 0.6f);
             col.center = new Vector3(0f, 0.3f, 0f);
             go.AddComponent<TapHandle>().Tapped = tapped;
             go.AddComponent<PopIn>();
-            return v;
+        }
+
+        /// <summary>
+        /// 18/12: model hộp quà (GiftBox). Phần "Lid" (nắp) được bọc trong nhóm xoay đặt ở tâm nắp để nắp bật lên như bản code;
+        /// model không tách nắp thì cả hộp nhún rồi nhỏ dần, nắp là nhóm rỗng.
+        /// </summary>
+        private bool MountModel()
+        {
+            PropMount m = PropModels.Mount("GiftBox", _box);
+            if (m == null) return false;
+            Transform part = m.Part("Lid");
+            Renderer r = part != null ? part.GetComponent<Renderer>() : null;
+            Vector3 at = r != null ? _box.InverseTransformPoint(r.bounds.center) : new Vector3(0f, m.Height, 0f);
+            _lid = new GameObject("Lid").transform;
+            _lid.SetParent(_box, false);
+            _lid.localPosition = at;
+            if (part != null) part.SetParent(_lid, true);
+            _lidX = at.x; _lidY = at.y; _lidZ = at.z;
+            return true;
         }
 
         /// <summary>Mở quà: nắp bật lên xoay tít, hộp nhún rồi nhỏ dần, tự hủy.</summary>
@@ -135,7 +160,7 @@ namespace PawAI.Garden.View
             if (_openT >= 0f)
             {
                 _openT += dt;
-                _lid.localPosition = new Vector3(0f, 0.36f + _openT * 2.2f, 0f);
+                _lid.localPosition = new Vector3(_lidX, _lidY + _openT * 2.2f, _lidZ);
                 _lid.localRotation = Quaternion.Euler(_openT * 300f, _openT * 500f, 0f);
                 float k = Mathf.Clamp01((_openT - 0.25f) / 0.45f);
                 _box.localScale = Vector3.one * (1f + 0.15f * Mathf.Sin(Mathf.Min(1f, _openT / 0.25f) * Mathf.PI)) * (1f - k);

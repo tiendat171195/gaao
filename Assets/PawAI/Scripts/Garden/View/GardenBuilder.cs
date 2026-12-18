@@ -350,7 +350,7 @@ namespace PawAI.Garden.View
         private const float TrayRadius = 0.46f, TrayFloorY = 0.045f;
 
         /// <summary>Đáy lòng khay của model FoodTray rỗng: 0,033 / 0,156 bề cao model (đo trong Blender 18/12).</summary>
-        private const float TrayModelFloor = 0.21f;
+        private const float TrayModelFloor = 0.37f;   // lòng khay gỗ (model 18/12, đo bằng Blender)
 
         /// <summary>Tô / đĩa đặt lệch khỏi tâm khay về phía bé (m): vẫn nằm trong vành (tô rộng ~0,21 m).</summary>
         public const float TrayDishInset = 0.22f;
@@ -544,7 +544,17 @@ namespace PawAI.Garden.View
             if (PropModels.Mount("Mailbox", m) is PropMount mm)   // model ngoài: cờ là phần "Flag" của model (gốc ở chân cán), thiếu thì gắn cờ code
             {
                 FitBox(col, mm, 0.8f, 1.0f);
-                if (mm.Part("Flag") == null) BuildMailboxFlag(m, new Vector3(mm.Max.x + 0.02f, mm.Height * 0.8f, 0.1f));
+                if (mm.Part("Flag") is Transform part && part.GetComponent<Renderer>() is Renderer fr)
+                {
+                    // cờ của model: bọc vào khung "Flag" gốc ở chân cờ (trục phần trong FBX có thể xoay khi nhập, MailboxFlag xoay khung này)
+                    Bounds b = fr.bounds;
+                    Transform pivot = new GameObject("Flag").transform;
+                    pivot.SetParent(m, false);
+                    pivot.position = new Vector3(b.center.x, b.min.y, b.center.z);
+                    part.name = "FlagMesh";
+                    part.SetParent(pivot, true);
+                }
+                else BuildMailboxFlag(m, new Vector3(mm.Max.x + 0.02f, mm.Height * 0.8f, 0.1f));
                 return;
             }
             Color blue = Prim.Hex("#4A90D9");

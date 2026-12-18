@@ -18,7 +18,9 @@ namespace PawAI.Garden.View
         private FoodKind _food;
         private Color _tint;
         private readonly List<Transform> _pieces = new List<Transform>();   // phần ăn được, mất dần từ cuối danh sách
-        private Transform _heap, _milk, _bones, _core, _ripple;
+        private Transform _heap, _milk, _bones, _core, _ripple, _shrink;
+        private Vector3 _milkScale, _milkPos, _shrinkScale;
+        private bool _milkModel;
         private float _portion = 1f, _rippleT = -1f, _fade, _fadeDelay, _nudgeT = -1f;
         private bool _fading;
         private Vector3 _nudgeFrom, _nudgeTo;
@@ -73,6 +75,33 @@ namespace PawAI.Garden.View
             Transform t = transform;
             switch (FoodBook.Of(_food).Vessel)
             {
+                case Vessel.Bowl when PropModels.Mount("Prop_FoodBowl", t) is PropMount bm:   // tô model ngoài (lòng tô ở 18% bề cao)
+                    Radius = Mathf.Max(bm.Size.x, bm.Size.z) * 0.5f;
+                    if (_food == FoodKind.Kibble || _food == FoodKind.Snack) BuildKibble(t, bm.Height * BowlFloor);
+                    else BuildHeap(t);
+                    break;
+                case Vessel.Saucer when PropModels.Mount("Prop_MilkSaucer", t) is PropMount sm:
+                    Radius = Mathf.Max(sm.Size.x, sm.Size.z) * 0.5f;
+                    if (sm.Part("Milk") is Transform milk)
+                    {
+                        _milk = milk;   // mặt sữa của model: hạ + co tương đối (không ẩn: dưới mặt sữa là lỗ của chén)
+                        _milkModel = true;
+                        _milkScale = milk.localScale;
+                        _milkPos = milk.localPosition;
+                    }
+                    else   // model chưa tách mặt sữa: đĩa sữa code trong lòng chén
+                        _milk = Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, sm.Height * 0.55f, 0f), new Vector3(0.34f, 0.006f, 0.34f), _tint, smoothness: 0.85f,
+                                          name: "Milk").transform;
+                    _ripple = Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, sm.Height * 0.56f, 0f), new Vector3(0.1f, 0.002f, 0.1f), Color.white, smoothness: 0.9f).transform;
+                    _ripple.gameObject.SetActive(false);
+                    break;
+                case Vessel.Plate when PropModels.Mount("Prop_FoodPlate", t) is PropMount pm:   // đĩa model ngoài: món đặt lên lòng đĩa
+                    Radius = Mathf.Max(pm.Size.x, pm.Size.z) * 0.5f;
+                    float top = pm.Height * PlateTop;
+                    if (_food == FoodKind.Fish) BuildFish(t, top);
+                    else if (_food == FoodKind.Snack) BuildCookies(t, top);
+                    else BuildSlices(t, top);
+                    break;
                 case Vessel.Bowl:
                     Radius = 0.21f;
                     Color bowl = _food == FoodKind.Porridge ? Prim.Hex("#8D5A3B") : _food == FoodKind.Dish ? Prim.Hex("#E9E2D3") : Prim.Hex("#6FA8DC");
@@ -80,7 +109,7 @@ namespace PawAI.Garden.View
                     Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, 0.015f, 0f), new Vector3(0.32f, 0.015f, 0.32f), bowl * 0.8f, smoothness: 0.4f);   // chân tô
                     Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, 0.1f, 0f), new Vector3(0.44f, 0.006f, 0.44f), Color.Lerp(bowl, Color.white, 0.35f), smoothness: 0.6f);   // viền miệng
                     Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, 0.101f, 0f), new Vector3(0.36f, 0.006f, 0.36f), Prim.Hex("#F4EFE6"), smoothness: 0.6f, name: "Floor");   // lòng tô
-                    if (_food == FoodKind.Kibble || _food == FoodKind.Snack) BuildKibble(t);
+                    if (_food == FoodKind.Kibble || _food == FoodKind.Snack) BuildKibble(t, 0.1f);
                     else BuildHeap(t);
                     break;
                 case Vessel.Saucer:
@@ -95,25 +124,50 @@ namespace PawAI.Garden.View
                     Radius = 0.24f;
                     Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, 0.012f, 0f), new Vector3(0.5f, 0.012f, 0.5f), Prim.Hex("#F4EFE6"), smoothness: 0.65f, name: "Plate");
                     Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, 0.026f, 0f), new Vector3(0.52f, 0.003f, 0.52f), Prim.Hex("#E3B26B"), smoothness: 0.6f);   // viền
-                    if (_food == FoodKind.Fish) BuildFish(t);
-                    else if (_food == FoodKind.Snack) BuildCookies(t);
-                    else BuildSlices(t);
+                    if (_food == FoodKind.Fish) BuildFish(t, 0.026f);
+                    else if (_food == FoodKind.Snack) BuildCookies(t, 0.026f);
+                    else BuildSlices(t, 0.026f);
                     break;
             }
         }
 
-        private void BuildKibble(Transform t)
+        /// <summary>Lòng tô model Prop_FoodBowl / mặt đĩa Prop_FoodPlate (tỉ lệ bề cao, đo bằng Blender 18/12).</summary>
+        private const float BowlFloor = 0.18f, PlateTop = 0.34f;
+
+        /// <summary>Món model ngoài đặt lên mặt `floor` của đồ đựng; phần Bite_0.. (đủ `bites` phần) thành các miếng mất dần, Bite_0 mất sau cùng.
+        /// Không tách phần thì cả món co dần. null = không có model (dựng bằng code).</summary>
+        private PropMount MountFood(Transform t, string slot, float floor, int bites)
+        {
+            Transform holder = Prim.Group(t, slot, new Vector3(0f, floor, 0f));
+            if (!(PropModels.Mount(slot, holder) is PropMount m))
+            {
+                Destroy(holder.gameObject);
+                return null;
+            }
+            for (int i = bites - 1; i >= 0; i--)
+                if (m.Part("Bite_" + i) is Transform b) _pieces.Add(b);
+            _pieces.Reverse();   // Bite_0 đầu danh sách (mất sau cùng)
+            if (_pieces.Count == 0)
+            {
+                _shrink = holder;
+                _shrinkScale = holder.localScale;
+            }
+            return m;
+        }
+
+        private void BuildKibble(Transform t, float floor)
         {
             if (_food == FoodKind.Snack)
             {
-                BuildCookies(t);
+                BuildCookies(t, floor);
                 return;
             }
+            if (MountFood(t, "Prop_Kibble", floor, 6) != null) return;   // đống hạt model: Bite_0 đáy .. Bite_5 đỉnh (đỉnh mất trước)
             var rng = new System.Random(7);
             for (int i = 0; i < 26; i++)   // hạt xếp thành đống: hạt trên đỉnh mất trước
             {
                 float a = (float)rng.NextDouble() * Mathf.PI * 2f, r = Mathf.Sqrt((float)rng.NextDouble()) * 0.15f;
-                float y = 0.11f + (0.15f - r) * 0.35f + (float)rng.NextDouble() * 0.02f;
+                float y = floor + 0.01f + (0.15f - r) * 0.35f + (float)rng.NextDouble() * 0.02f;
                 Color c = Color.Lerp(_tint, i % 3 == 0 ? Prim.Hex("#8A5429") : Prim.Hex("#D69A5B"), 0.35f);
                 _pieces.Add(Prim.Make(i % 2 == 0 ? PrimitiveType.Sphere : PrimitiveType.Cube, t, new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r),
                                       Vector3.one * (0.035f + (float)rng.NextDouble() * 0.012f), c, smoothness: 0.3f,
@@ -133,8 +187,16 @@ namespace PawAI.Garden.View
                               Color.Lerp(_tint, Color.white, 0.3f), rotation: Quaternion.Euler(0f, i * 40f, 20f));
         }
 
-        private void BuildFish(Transform t)
+        private void BuildFish(Transform t, float floor)
         {
+            if (MountFood(t, "Prop_Fish", floor, 5) is PropMount fm)   // cá model: Bite_0 đuôi .. Bite_4 đầu, đuôi mất trước
+            {
+                _pieces.Reverse();
+                BuildBones(t, floor);
+                if (fm.Part("Bite_0") is Transform tip && t.InverseTransformPoint(tip.position).x > 0f)
+                    _bones.localRotation = Quaternion.Euler(0f, 180f, 0f);   // game quay model cho mặt trước nhìn camera: đuôi sang +x thì xương quay theo
+                return;
+            }
             // cá nằm dọc đĩa: đuôi (−x) → đầu (+x); khúc thân mất dần từ đuôi
             Color skin = _tint, belly = Prim.Hex("#F1D6AE");
             Transform tail = Prim.Group(t, "Tail", new Vector3(-0.19f, 0.045f, 0f));
@@ -154,8 +216,13 @@ namespace PawAI.Garden.View
             Prim.Make(PrimitiveType.Sphere, head, new Vector3(0.02f, 0.012f, 0.032f), Vector3.one * 0.014f, Prim.Hex("#2B2B2B"), smoothness: 0.9f);
             _pieces.Add(head);
             _pieces.Reverse();   // cuối danh sách (mất trước) là đuôi
-            // bộ xương: hiện dần theo chỗ thịt đã mất
-            _bones = Prim.Group(t, "Bones", new Vector3(0f, 0.03f, 0f));
+            BuildBones(t, floor);
+        }
+
+        /// <summary>Bộ xương cá: hiện dần theo chỗ thịt đã mất (đuôi −x, đầu +x).</summary>
+        private void BuildBones(Transform t, float floor)
+        {
+            _bones = Prim.Group(t, "Bones", new Vector3(0f, floor + 0.004f, 0f));
             Color bone = Prim.Hex("#F6F1E4");
             Prim.Make(PrimitiveType.Cylinder, _bones, Vector3.zero, new Vector3(0.012f, 0.17f, 0.012f), bone, rotation: Quaternion.Euler(0f, 0f, 90f));
             for (int i = 0; i < 5; i++)
@@ -163,13 +230,18 @@ namespace PawAI.Garden.View
             Prim.Make(PrimitiveType.Cube, _bones, new Vector3(-0.19f, 0f, 0f), new Vector3(0.05f, 0.006f, 0.07f), bone, rotation: Quaternion.Euler(0f, 45f, 0f));
         }
 
-        private void BuildSlices(Transform t)
+        private void BuildSlices(Transform t, float floor)
         {
+            if (_food == FoodKind.Apple && MountFood(t, "Prop_AppleSlices", floor, 4) is PropMount am)   // táo model: 4 miếng + lõi
+            {
+                _core = am.Part("Core");
+                return;
+            }
             int n = 4;
             for (int i = 0; i < n; i++)   // miếng cắt hình múi cau xếp vòng
             {
                 float a = i / (float)n * Mathf.PI * 2f + 0.4f;
-                Transform s = Prim.Group(t, "Slice" + i, new Vector3(Mathf.Cos(a) * 0.1f, 0.04f, Mathf.Sin(a) * 0.1f));
+                Transform s = Prim.Group(t, "Slice" + i, new Vector3(Mathf.Cos(a) * 0.1f, floor + 0.014f, Mathf.Sin(a) * 0.1f));
                 s.localRotation = Quaternion.Euler(0f, -a * Mathf.Rad2Deg, 0f);
                 Prim.Make(PrimitiveType.Sphere, s, Vector3.zero, new Vector3(0.12f, 0.05f, 0.06f), Prim.Hex("#FFF1CF"), smoothness: 0.35f);   // ruột
                 Prim.Make(PrimitiveType.Sphere, s, new Vector3(0.035f, 0.004f, 0f), new Vector3(0.06f, 0.052f, 0.062f), _tint, smoothness: 0.6f);   // vỏ
@@ -177,18 +249,19 @@ namespace PawAI.Garden.View
             }
             if (_food == FoodKind.Apple)
             {
-                _core = Prim.Group(t, "Core", new Vector3(0f, 0.05f, 0f));
+                _core = Prim.Group(t, "Core", new Vector3(0f, floor + 0.024f, 0f));
                 Prim.Make(PrimitiveType.Cylinder, _core, Vector3.zero, new Vector3(0.035f, 0.04f, 0.035f), Prim.Hex("#F5E6B8"));
                 Prim.Make(PrimitiveType.Cube, _core, new Vector3(0f, 0.05f, 0f), new Vector3(0.008f, 0.03f, 0.008f), Prim.Hex("#6B4A2B"));
             }
         }
 
-        private void BuildCookies(Transform t)
+        private void BuildCookies(Transform t, float floor)
         {
+            if (MountFood(t, "Prop_Cookies", floor, 0) != null) return;   // bánh model: cả đống co dần
             for (int i = 0; i < 3; i++)
             {
                 float a = i * 2.1f;
-                _pieces.Add(Prim.Make(PrimitiveType.Cylinder, t, new Vector3(Mathf.Cos(a) * 0.09f, 0.035f + i * 0.012f, Mathf.Sin(a) * 0.09f),
+                _pieces.Add(Prim.Make(PrimitiveType.Cylinder, t, new Vector3(Mathf.Cos(a) * 0.09f, floor + 0.009f + i * 0.012f, Mathf.Sin(a) * 0.09f),
                                       new Vector3(0.11f, 0.012f, 0.11f), _tint, smoothness: 0.3f).transform);
             }
         }
@@ -219,7 +292,18 @@ namespace PawAI.Garden.View
                 _heap.localPosition = new Vector3(0f, 0.1f - 0.03f * (1f - _portion), 0f);
                 _heap.gameObject.SetActive(_portion > 0.02f);
             }
-            if (_milk != null)
+            if (_shrink != null)
+            {
+                _shrink.localScale = _shrinkScale * Mathf.Lerp(0.35f, 1f, _portion);
+                _shrink.gameObject.SetActive(_portion > 0.02f);
+            }
+            if (_milk != null && _milkModel)
+            {
+                float k = Mathf.Lerp(0.82f, 1f, _portion);
+                _milk.localScale = _milkScale * k;   // co đều (trục phần trong FBX có thể đã xoay khi nhập, mặt sữa mỏng nên dày thêm không thấy)
+                _milk.localPosition = _milkPos + _milk.parent.InverseTransformVector(Vector3.down * 0.018f * (1f - _portion));
+            }
+            else if (_milk != null)
             {
                 float r = Mathf.Lerp(0.2f, 0.34f, _portion);
                 _milk.localScale = new Vector3(r, 0.006f, r);
@@ -285,7 +369,8 @@ namespace PawAI.Garden.View
                 _rippleT += dt / 0.45f;
                 float r = Mathf.Lerp(0.04f, Mathf.Lerp(0.2f, 0.32f, _portion), _rippleT);
                 _ripple.localScale = new Vector3(r, 0.002f, r);
-                _ripple.localPosition = new Vector3(0f, _milk != null ? _milk.localPosition.y + 0.004f : 0.046f, 0f);
+                float my = _milk == null ? 0.046f : _milkModel ? transform.InverseTransformPoint(_milk.position).y + 0.004f : _milk.localPosition.y + 0.004f;
+                _ripple.localPosition = new Vector3(0f, my, 0f);
                 if (_rippleT >= 1f)
                 {
                     _rippleT = -1f;

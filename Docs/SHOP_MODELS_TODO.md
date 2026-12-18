@@ -1,5 +1,8 @@
 # PawAI — Model quầy hàng (quầy làm lại 18/12/2026, GDD G62)
 
+> **18/12:** đã có đủ `Zone_Shop` + 13 `Shop_*` trong `Resources/Garden/Props`. Xem `Docs/RAW_GLB.md` mục 18/12 tối.
+
+
 Model đang gen riêng trên Hunyuan. Code đã chừa sẵn ô: **chưa có file thì game dựng bằng khối trong code** (quầy, hộp pháo hoa, đèn
 trời); món ăn / thuốc chỉ bay từ quầy khi có model. Có file thì đặt đúng tên dưới đây vào `Assets/PawAI/Resources/Garden/Props/`,
 game tự nạp + tự co về cỡ chuẩn + đặt gốc (`PropModels.Mount`, ô khai báo ở `Core/Props/PropCatalog.cs`, nhóm `PropGroup.Shop`).

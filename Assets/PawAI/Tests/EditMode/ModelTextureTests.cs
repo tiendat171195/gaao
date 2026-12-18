@@ -168,7 +168,7 @@ namespace PawAI.Tests
             Assert.IsNotNull(AlbedoOf(res, fbx));
             PawAI.Core.PropSlot slot = PawAI.Core.PropCatalog.Get("FoodTray");
             Assert.Less(slot.Size.Y, 0.2f, "khay rỗng: không còn đống táo cao 0,36 m");
-            Assert.Less(new FileInfo(fbx).Length, 240000, "bản bỏ táo nhẹ hơn bản có táo (251 KB)");
+            Assert.Less(new FileInfo(fbx).Length, 400000, "18/12: khay gỗ rỗng gen lại (~264 KB), không kèm đống táo");
         }
     }
 }

@@ -114,12 +114,11 @@ namespace PawAI.Tests
         [Test]
         public void Fit_LongAxis_Turns90()
         {
-            PropSlot bed = PropCatalog.Get("FarmBed");   // luống dài theo Z
-            PropFitResult r = PropCatalog.Fit(bed, new Vector3(-1.32f, 0f, -0.54f), new Vector3(1.32f, 0.2f, 0.54f), 800);   // model dài theo X
+            PropSlot bed = PropCatalog.Get("FarmBed");   // 18/12: luống thẳng dài theo X
+            PropFitResult r = PropCatalog.Fit(bed, new Vector3(-0.54f, 0f, -1.32f), new Vector3(0.54f, 0.2f, 1.32f), 800);   // model dài theo Z
             Assert.IsTrue(r.Turn90);
-            Assert.AreEqual(270, r.Yaw);
-            Assert.Greater(r.Size.Z, r.Size.X, "sau khi xoay: dài theo Z");
-            Assert.AreEqual(1.32f, Math.Max(r.Size.X, r.Size.Z), 1e-4f);
+            Assert.Greater(r.Size.X, r.Size.Z, "sau khi xoay: dài theo X");
+            Assert.AreEqual(3.3f, Math.Max(r.Size.X, r.Size.Z), 1e-3f);
 
             PropSlot bench = PropCatalog.Get("Decor_Bench");   // ghế dài theo X, model đã đúng trục
             r = PropCatalog.Fit(bench, new Vector3(-0.8f, 0f, -0.25f), new Vector3(0.8f, 1f, 0.25f), 2000);

@@ -1,5 +1,8 @@
 # PawAI — Model vườn còn cần gen (vườn sống động, 11/12/2026)
 
+> **18/12:** đã có model luống `FarmBed`, cây `Crop_*`, hộp quà `GiftBox`, hòm thư, cổng sân tập, hình nộm, dây đèn lồng, rổ + 4 quả, bạch dương mới. Xem `Docs/RAW_GLB.md` mục 18/12 tối.
+
+
 Từ bản này **mọi model AI có texture đều lay gió** (shader `PawAI/Model`): cây lay cả thân, tán + lá rung lăn tăn, bụi / hoa / lau sậy nghiêng theo gió,
 gió mạnh lên khi trời mưa, có cơn gió chạy qua vườn, bé đi ngang thì cỏ hoa rẽ ra. Không cần làm gì thêm trong Blender hay Unity:
 thả FBX vào `Assets/PawAI/Resources/Garden/Models/` là xong (Read/Write tự bật, game tự nướng trọng số gió: gốc đứng yên, ngọn lay).

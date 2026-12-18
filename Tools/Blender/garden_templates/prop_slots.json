@@ -1,0 +1,2524 @@
+{
+ "slots": [
+  {
+   "name": "Zone_Bed",
+   "title": "Ổ ngủ",
+   "kind": "Prop",
+   "size": [
+    2.5,
+    0.35,
+    2.5
+   ],
+   "min": [
+    -1.25,
+    0.0,
+    -1.25
+   ],
+   "max": [
+    1.25,
+    0.35,
+    1.25
+   ],
+   "catalog": [
+    2.5,
+    0.35,
+    2.5
+   ],
+   "tris": 0,
+   "budget": 3000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "FoodTray",
+   "title": "Khay đồ ăn (rỗng, món chọn đặt vào lòng khay)",
+   "kind": "Prop",
+   "size": [
+    0.95,
+    0.15,
+    0.95
+   ],
+   "min": [
+    -0.475,
+    0.0,
+    -0.475
+   ],
+   "max": [
+    0.475,
+    0.15,
+    0.475
+   ],
+   "catalog": [
+    0.95,
+    0.15,
+    0.95
+   ],
+   "tris": 0,
+   "budget": 1500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Zone_Shop",
+   "title": "Quầy hàng",
+   "kind": "Prop",
+   "size": [
+    2.2,
+    2.6,
+    1.25
+   ],
+   "min": [
+    -1.1,
+    0.0,
+    -0.625
+   ],
+   "max": [
+    1.1,
+    2.6,
+    0.625
+   ],
+   "catalog": [
+    2.2,
+    2.6,
+    1.25
+   ],
+   "tris": 0,
+   "budget": 6000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Mailbox",
+   "title": "Hòm thư",
+   "kind": "Prop",
+   "size": [
+    0.5,
+    1.3,
+    0.75
+   ],
+   "min": [
+    -0.25,
+    0.0,
+    -0.375
+   ],
+   "max": [
+    0.25,
+    1.3,
+    0.375
+   ],
+   "catalog": [
+    0.5,
+    1.3,
+    0.75
+   ],
+   "tris": 0,
+   "budget": 1500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Dummy_0",
+   "title": "Hình nộm (Dễ; Thường / Khó dùng chung nếu thiếu Dummy_1 / Dummy_2)",
+   "kind": "Prop",
+   "size": [
+    0.6,
+    2.05,
+    0.6
+   ],
+   "min": [
+    -0.3,
+    0.0,
+    -0.3
+   ],
+   "max": [
+    0.3,
+    2.05,
+    0.3
+   ],
+   "catalog": [
+    0.6,
+    2.05,
+    0.6
+   ],
+   "tris": 0,
+   "budget": 3000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Dummy_1",
+   "title": "Hình nộm Thường (riêng, không bắt buộc)",
+   "kind": "Prop",
+   "size": [
+    0.6,
+    2.05,
+    0.6
+   ],
+   "min": [
+    -0.3,
+    0.0,
+    -0.3
+   ],
+   "max": [
+    0.3,
+    2.05,
+    0.3
+   ],
+   "catalog": [
+    0.6,
+    2.05,
+    0.6
+   ],
+   "tris": 0,
+   "budget": 3000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Dummy_2",
+   "title": "Hình nộm Khó (riêng, không bắt buộc)",
+   "kind": "Prop",
+   "size": [
+    0.6,
+    2.05,
+    0.6
+   ],
+   "min": [
+    -0.3,
+    0.0,
+    -0.3
+   ],
+   "max": [
+    0.3,
+    2.05,
+    0.3
+   ],
+   "catalog": [
+    0.6,
+    2.05,
+    0.6
+   ],
+   "tris": 0,
+   "budget": 3000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "ArenaGate",
+   "title": "Cổng đấu trường",
+   "kind": "Prop",
+   "size": [
+    3.2,
+    2.6,
+    0.4
+   ],
+   "min": [
+    -1.6,
+    0.0,
+    -0.2
+   ],
+   "max": [
+    1.6,
+    2.6,
+    0.2
+   ],
+   "catalog": [
+    3.2,
+    2.6,
+    0.4
+   ],
+   "tris": 0,
+   "budget": 3000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "AdventureSign",
+   "title": "Biển Thám hiểm",
+   "kind": "Prop",
+   "size": [
+    1.6,
+    1.9,
+    0.5
+   ],
+   "min": [
+    -0.8,
+    0.0,
+    -0.25
+   ],
+   "max": [
+    0.8,
+    1.9,
+    0.25
+   ],
+   "catalog": [
+    1.6,
+    1.9,
+    0.5
+   ],
+   "tris": 0,
+   "budget": 2000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "NotebookStump",
+   "title": "Gốc cây đặt sổ tay",
+   "kind": "Prop",
+   "size": [
+    0.65,
+    0.52,
+    0.65
+   ],
+   "min": [
+    -0.325,
+    0.0,
+    -0.325
+   ],
+   "max": [
+    0.325,
+    0.52,
+    0.325
+   ],
+   "catalog": [
+    0.65,
+    0.52,
+    0.65
+   ],
+   "tris": 0,
+   "budget": 1500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "FarmBed",
+   "title": "Luống rau (sống luống dài, 3 luống dùng chung; game giãn về đúng cỡ luống)",
+   "kind": "Prop",
+   "size": [
+    3.3,
+    0.18,
+    0.8
+   ],
+   "min": [
+    -1.65,
+    0.0,
+    -0.4
+   ],
+   "max": [
+    1.65,
+    0.18,
+    0.4
+   ],
+   "catalog": [
+    3.3,
+    0.18,
+    0.8
+   ],
+   "tris": 0,
+   "budget": 1500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "GiftBox",
+   "title": "Hộp quà bạn bè (phần nắp + nơ tách tên Lid, bật lên khi mở)",
+   "kind": "Prop",
+   "size": [
+    0.42,
+    0.5,
+    0.42
+   ],
+   "min": [
+    -0.21,
+    0.0,
+    -0.21
+   ],
+   "max": [
+    0.21,
+    0.5,
+    0.21
+   ],
+   "catalog": [
+    0.42,
+    0.5,
+    0.42
+   ],
+   "tris": 0,
+   "budget": 1500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Prop_FruitBasket",
+   "title": "Giỏ quả",
+   "kind": "Prop",
+   "size": [
+    0.6,
+    0.52,
+    0.6
+   ],
+   "min": [
+    -0.3,
+    0.0,
+    -0.3
+   ],
+   "max": [
+    0.3,
+    0.52,
+    0.3
+   ],
+   "catalog": [
+    0.6,
+    0.52,
+    0.6
+   ],
+   "tris": 0,
+   "budget": 1500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Prop_CookPot",
+   "title": "Nồi nấu nhỏ",
+   "kind": "Prop",
+   "size": [
+    0.34,
+    0.27,
+    0.32
+   ],
+   "min": [
+    -0.17,
+    0.0,
+    -0.16
+   ],
+   "max": [
+    0.17,
+    0.27,
+    0.16
+   ],
+   "catalog": [
+    0.34,
+    0.27,
+    0.32
+   ],
+   "tris": 0,
+   "budget": 1500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Prop_Egg",
+   "title": "Quả trứng (cảnh nở bé lần đầu + trứng sau khi bé mất; vỏ trắng kem, đốm tô màu lông bằng code)",
+   "kind": "Prop",
+   "size": [
+    0.44,
+    0.56,
+    0.44
+   ],
+   "min": [
+    -0.22,
+    0.0,
+    -0.22
+   ],
+   "max": [
+    0.22,
+    0.56,
+    0.22
+   ],
+   "catalog": [
+    0.44,
+    0.56,
+    0.44
+   ],
+   "tris": 0,
+   "budget": 2000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Crop_Seeds",
+   "title": "Hốc vừa gieo hạt",
+   "kind": "Prop",
+   "size": [
+    0.3,
+    0.08,
+    0.3
+   ],
+   "min": [
+    -0.15,
+    0.0,
+    -0.15
+   ],
+   "max": [
+    0.15,
+    0.08,
+    0.15
+   ],
+   "catalog": [
+    0.3,
+    0.08,
+    0.3
+   ],
+   "tris": 0,
+   "budget": 1200,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Crop_Sprout",
+   "title": "Mầm 2 lá",
+   "kind": "Prop",
+   "size": [
+    0.26,
+    0.22,
+    0.26
+   ],
+   "min": [
+    -0.13,
+    0.0,
+    -0.13
+   ],
+   "max": [
+    0.13,
+    0.22,
+    0.13
+   ],
+   "catalog": [
+    0.26,
+    0.22,
+    0.26
+   ],
+   "tris": 0,
+   "budget": 800,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Crop_Strawberry",
+   "title": "Cây dâu đang lớn (có hoa)",
+   "kind": "Prop",
+   "size": [
+    0.42,
+    0.3,
+    0.42
+   ],
+   "min": [
+    -0.21,
+    0.0,
+    -0.21
+   ],
+   "max": [
+    0.21,
+    0.3,
+    0.21
+   ],
+   "catalog": [
+    0.42,
+    0.3,
+    0.42
+   ],
+   "tris": 0,
+   "budget": 1500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Crop_Strawberry_Ripe",
+   "title": "Cây dâu chín",
+   "kind": "Prop",
+   "size": [
+    0.44,
+    0.3,
+    0.44
+   ],
+   "min": [
+    -0.22,
+    0.0,
+    -0.22
+   ],
+   "max": [
+    0.22,
+    0.3,
+    0.22
+   ],
+   "catalog": [
+    0.44,
+    0.3,
+    0.44
+   ],
+   "tris": 0,
+   "budget": 2500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Crop_Carrot",
+   "title": "Cây cà rốt đang lớn",
+   "kind": "Prop",
+   "size": [
+    0.42,
+    0.36,
+    0.42
+   ],
+   "min": [
+    -0.21,
+    0.0,
+    -0.21
+   ],
+   "max": [
+    0.21,
+    0.36,
+    0.21
+   ],
+   "catalog": [
+    0.42,
+    0.36,
+    0.42
+   ],
+   "tris": 0,
+   "budget": 1500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Crop_Carrot_Ripe",
+   "title": "Cây cà rốt chín (củ nhô khỏi đất)",
+   "kind": "Prop",
+   "size": [
+    0.44,
+    0.38,
+    0.44
+   ],
+   "min": [
+    -0.22,
+    0.0,
+    -0.22
+   ],
+   "max": [
+    0.22,
+    0.38,
+    0.22
+   ],
+   "catalog": [
+    0.44,
+    0.38,
+    0.44
+   ],
+   "tris": 0,
+   "budget": 1500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Crop_Blueberry",
+   "title": "Bụi việt quất đang lớn",
+   "kind": "Prop",
+   "size": [
+    0.42,
+    0.42,
+    0.42
+   ],
+   "min": [
+    -0.21,
+    0.0,
+    -0.21
+   ],
+   "max": [
+    0.21,
+    0.42,
+    0.21
+   ],
+   "catalog": [
+    0.42,
+    0.42,
+    0.42
+   ],
+   "tris": 0,
+   "budget": 1500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Crop_Blueberry_Ripe",
+   "title": "Bụi việt quất chín",
+   "kind": "Prop",
+   "size": [
+    0.44,
+    0.44,
+    0.44
+   ],
+   "min": [
+    -0.22,
+    0.0,
+    -0.22
+   ],
+   "max": [
+    0.22,
+    0.44,
+    0.22
+   ],
+   "catalog": [
+    0.44,
+    0.44,
+    0.44
+   ],
+   "tris": 0,
+   "budget": 1500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Crop_Pumpkin",
+   "title": "Dây bí đang lớn (có hoa)",
+   "kind": "Prop",
+   "size": [
+    0.75,
+    0.42,
+    0.75
+   ],
+   "min": [
+    -0.375,
+    0.0,
+    -0.375
+   ],
+   "max": [
+    0.375,
+    0.42,
+    0.375
+   ],
+   "catalog": [
+    0.75,
+    0.42,
+    0.75
+   ],
+   "tris": 0,
+   "budget": 2000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Crop_Pumpkin_Ripe",
+   "title": "Dây bí có quả",
+   "kind": "Prop",
+   "size": [
+    0.8,
+    0.45,
+    0.8
+   ],
+   "min": [
+    -0.4,
+    0.0,
+    -0.4
+   ],
+   "max": [
+    0.4,
+    0.45,
+    0.4
+   ],
+   "catalog": [
+    0.8,
+    0.45,
+    0.8
+   ],
+   "tris": 0,
+   "budget": 2000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Prop_EggNest",
+   "title": "Ổ rơm đặt trứng (cảnh nở bé lần đầu + trứng sau khi bé mất)",
+   "kind": "Prop",
+   "size": [
+    0.95,
+    0.3,
+    0.95
+   ],
+   "min": [
+    -0.475,
+    0.0,
+    -0.475
+   ],
+   "max": [
+    0.475,
+    0.3,
+    0.475
+   ],
+   "catalog": [
+    0.95,
+    0.3,
+    0.95
+   ],
+   "tris": 0,
+   "budget": 3000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Prop_Apple",
+   "title": "Quả táo",
+   "kind": "Prop",
+   "size": [
+    0.3,
+    0.3,
+    0.3
+   ],
+   "min": [
+    -0.15,
+    -0.15,
+    -0.15
+   ],
+   "max": [
+    0.15,
+    0.15,
+    0.15
+   ],
+   "catalog": [
+    0.3,
+    0.3,
+    0.3
+   ],
+   "tris": 0,
+   "budget": 800,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Prop_Strawberry",
+   "title": "Dâu tây",
+   "kind": "Prop",
+   "size": [
+    0.11,
+    0.13,
+    0.11
+   ],
+   "min": [
+    -0.055,
+    -0.065,
+    -0.055
+   ],
+   "max": [
+    0.055,
+    0.065,
+    0.055
+   ],
+   "catalog": [
+    0.11,
+    0.13,
+    0.11
+   ],
+   "tris": 0,
+   "budget": 800,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Prop_Carrot",
+   "title": "Cà rốt",
+   "kind": "Prop",
+   "size": [
+    0.06,
+    0.18,
+    0.06
+   ],
+   "min": [
+    -0.03,
+    -0.09,
+    -0.03
+   ],
+   "max": [
+    0.03,
+    0.09,
+    0.03
+   ],
+   "catalog": [
+    0.06,
+    0.18,
+    0.06
+   ],
+   "tris": 0,
+   "budget": 800,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Prop_Blueberry",
+   "title": "Việt quất",
+   "kind": "Prop",
+   "size": [
+    0.1,
+    0.1,
+    0.1
+   ],
+   "min": [
+    -0.05,
+    -0.05,
+    -0.05
+   ],
+   "max": [
+    0.05,
+    0.05,
+    0.05
+   ],
+   "catalog": [
+    0.1,
+    0.1,
+    0.1
+   ],
+   "tris": 0,
+   "budget": 800,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Prop_Pumpkin",
+   "title": "Bí ngô",
+   "kind": "Prop",
+   "size": [
+    0.2,
+    0.16,
+    0.2
+   ],
+   "min": [
+    -0.1,
+    -0.08,
+    -0.1
+   ],
+   "max": [
+    0.1,
+    0.08,
+    0.1
+   ],
+   "catalog": [
+    0.2,
+    0.16,
+    0.2
+   ],
+   "tris": 0,
+   "budget": 1000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Prop_DishBowl",
+   "title": "Bát món nấu (10 món dùng chung)",
+   "kind": "Prop",
+   "size": [
+    0.32,
+    0.16,
+    0.32
+   ],
+   "min": [
+    -0.16,
+    -0.08,
+    -0.16
+   ],
+   "max": [
+    0.16,
+    0.08,
+    0.16
+   ],
+   "catalog": [
+    0.32,
+    0.16,
+    0.32
+   ],
+   "tris": 0,
+   "budget": 1000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Prop_Porridge",
+   "title": "Bát cháo (chữa ốm)",
+   "kind": "Prop",
+   "size": [
+    0.34,
+    0.16,
+    0.34
+   ],
+   "min": [
+    -0.17,
+    -0.08,
+    -0.17
+   ],
+   "max": [
+    0.17,
+    0.08,
+    0.17
+   ],
+   "catalog": [
+    0.34,
+    0.16,
+    0.34
+   ],
+   "tris": 0,
+   "budget": 1000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Prop_FoodBowl",
+   "title": "Tô ăn (hạt, cháo, món nấu, pate)",
+   "kind": "Prop",
+   "size": [
+    0.42,
+    0.11,
+    0.42
+   ],
+   "min": [
+    -0.21,
+    0.0,
+    -0.21
+   ],
+   "max": [
+    0.21,
+    0.11,
+    0.21
+   ],
+   "catalog": [
+    0.42,
+    0.11,
+    0.42
+   ],
+   "tris": 0,
+   "budget": 900,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Prop_FoodPlate",
+   "title": "Đĩa ăn (cá, táo, bánh)",
+   "kind": "Prop",
+   "size": [
+    0.5,
+    0.03,
+    0.5
+   ],
+   "min": [
+    -0.25,
+    0.0,
+    -0.25
+   ],
+   "max": [
+    0.25,
+    0.03,
+    0.25
+   ],
+   "catalog": [
+    0.5,
+    0.03,
+    0.5
+   ],
+   "tris": 0,
+   "budget": 600,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Prop_MilkSaucer",
+   "title": "Chén sữa (mặt sữa tách tên Milk)",
+   "kind": "Prop",
+   "size": [
+    0.4,
+    0.05,
+    0.4
+   ],
+   "min": [
+    -0.2,
+    0.0,
+    -0.2
+   ],
+   "max": [
+    0.2,
+    0.05,
+    0.2
+   ],
+   "catalog": [
+    0.4,
+    0.05,
+    0.4
+   ],
+   "tris": 0,
+   "budget": 700,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Prop_Kibble",
+   "title": "Đống hạt trong tô (Bite_0 đáy .. Bite_5 đỉnh)",
+   "kind": "Prop",
+   "size": [
+    0.3,
+    0.06,
+    0.3
+   ],
+   "min": [
+    -0.15,
+    0.0,
+    -0.15
+   ],
+   "max": [
+    0.15,
+    0.06,
+    0.15
+   ],
+   "catalog": [
+    0.3,
+    0.06,
+    0.3
+   ],
+   "tris": 0,
+   "budget": 2000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Prop_Fish",
+   "title": "Cá nướng trên đĩa (Bite_0 đuôi .. Bite_4 đầu)",
+   "kind": "Prop",
+   "size": [
+    0.42,
+    0.08,
+    0.14
+   ],
+   "min": [
+    -0.21,
+    0.0,
+    -0.07
+   ],
+   "max": [
+    0.21,
+    0.08,
+    0.07
+   ],
+   "catalog": [
+    0.42,
+    0.08,
+    0.14
+   ],
+   "tris": 0,
+   "budget": 1200,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Prop_AppleSlices",
+   "title": "Táo cắt miếng trên đĩa (Bite_0..3 + lõi Core)",
+   "kind": "Prop",
+   "size": [
+    0.3,
+    0.08,
+    0.3
+   ],
+   "min": [
+    -0.15,
+    0.0,
+    -0.15
+   ],
+   "max": [
+    0.15,
+    0.08,
+    0.15
+   ],
+   "catalog": [
+    0.3,
+    0.08,
+    0.3
+   ],
+   "tris": 0,
+   "budget": 1000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Prop_Cookies",
+   "title": "Bánh quy trên đĩa (cả đống nhỏ dần khi ăn)",
+   "kind": "Prop",
+   "size": [
+    0.26,
+    0.08,
+    0.26
+   ],
+   "min": [
+    -0.13,
+    0.0,
+    -0.13
+   ],
+   "max": [
+    0.13,
+    0.08,
+    0.13
+   ],
+   "catalog": [
+    0.26,
+    0.08,
+    0.26
+   ],
+   "tris": 0,
+   "budget": 800,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_Kibble",
+   "title": "Túi hạt (5 bát)",
+   "kind": "Prop",
+   "size": [
+    0.22,
+    0.3,
+    0.12
+   ],
+   "min": [
+    -0.11,
+    -0.15,
+    -0.06
+   ],
+   "max": [
+    0.11,
+    0.15,
+    0.06
+   ],
+   "catalog": [
+    0.22,
+    0.3,
+    0.12
+   ],
+   "tris": 0,
+   "budget": 1200,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_Fish",
+   "title": "Gói cá (3 con)",
+   "kind": "Prop",
+   "size": [
+    0.3,
+    0.08,
+    0.14
+   ],
+   "min": [
+    -0.15,
+    -0.04,
+    -0.07
+   ],
+   "max": [
+    0.15,
+    0.04,
+    0.07
+   ],
+   "catalog": [
+    0.3,
+    0.08,
+    0.14
+   ],
+   "tris": 0,
+   "budget": 1200,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_Apple",
+   "title": "Túi táo (4 quả)",
+   "kind": "Prop",
+   "size": [
+    0.22,
+    0.24,
+    0.18
+   ],
+   "min": [
+    -0.11,
+    -0.12,
+    -0.09
+   ],
+   "max": [
+    0.11,
+    0.12,
+    0.09
+   ],
+   "catalog": [
+    0.22,
+    0.24,
+    0.18
+   ],
+   "tris": 0,
+   "budget": 3000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_Milk",
+   "title": "Hộp sữa (4 chén)",
+   "kind": "Prop",
+   "size": [
+    0.1,
+    0.22,
+    0.1
+   ],
+   "min": [
+    -0.05,
+    -0.11,
+    -0.05
+   ],
+   "max": [
+    0.05,
+    0.11,
+    0.05
+   ],
+   "catalog": [
+    0.1,
+    0.22,
+    0.1
+   ],
+   "tris": 0,
+   "budget": 1000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_Pate",
+   "title": "Hộp pate (3 hộp)",
+   "kind": "Prop",
+   "size": [
+    0.14,
+    0.07,
+    0.14
+   ],
+   "min": [
+    -0.07,
+    -0.035,
+    -0.07
+   ],
+   "max": [
+    0.07,
+    0.035,
+    0.07
+   ],
+   "catalog": [
+    0.14,
+    0.07,
+    0.14
+   ],
+   "tris": 0,
+   "budget": 1000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_Porridge",
+   "title": "Gói cháo (3 bát, cho bé ốm)",
+   "kind": "Prop",
+   "size": [
+    0.16,
+    0.22,
+    0.08
+   ],
+   "min": [
+    -0.08,
+    -0.11,
+    -0.04
+   ],
+   "max": [
+    0.08,
+    0.11,
+    0.04
+   ],
+   "catalog": [
+    0.16,
+    0.22,
+    0.08
+   ],
+   "tris": 0,
+   "budget": 1000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_FireworksSmall",
+   "title": "Hộp pháo hoa nhỏ (3 quả)",
+   "kind": "Prop",
+   "size": [
+    0.3,
+    0.32,
+    0.3
+   ],
+   "min": [
+    -0.15,
+    0.0,
+    -0.15
+   ],
+   "max": [
+    0.15,
+    0.32,
+    0.15
+   ],
+   "catalog": [
+    0.3,
+    0.32,
+    0.3
+   ],
+   "tris": 0,
+   "budget": 2000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_FireworksBig",
+   "title": "Hộp pháo hoa lớn (8 quả)",
+   "kind": "Prop",
+   "size": [
+    0.5,
+    0.45,
+    0.4
+   ],
+   "min": [
+    -0.25,
+    0.0,
+    -0.2
+   ],
+   "max": [
+    0.25,
+    0.45,
+    0.2
+   ],
+   "catalog": [
+    0.5,
+    0.45,
+    0.4
+   ],
+   "tris": 0,
+   "budget": 2500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_SkyLantern",
+   "title": "Đèn trời",
+   "kind": "Prop",
+   "size": [
+    0.4,
+    0.55,
+    0.4
+   ],
+   "min": [
+    -0.2,
+    -0.275,
+    -0.2
+   ],
+   "max": [
+    0.2,
+    0.275,
+    0.2
+   ],
+   "catalog": [
+    0.4,
+    0.55,
+    0.4
+   ],
+   "tris": 0,
+   "budget": 1500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_Medicine",
+   "title": "Lọ thuốc cảm",
+   "kind": "Prop",
+   "size": [
+    0.1,
+    0.18,
+    0.1
+   ],
+   "min": [
+    -0.05,
+    -0.09,
+    -0.05
+   ],
+   "max": [
+    0.05,
+    0.09,
+    0.05
+   ],
+   "catalog": [
+    0.1,
+    0.18,
+    0.1
+   ],
+   "tris": 0,
+   "budget": 800,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_StrongMedicine",
+   "title": "Lọ thuốc đặc trị",
+   "kind": "Prop",
+   "size": [
+    0.11,
+    0.2,
+    0.11
+   ],
+   "min": [
+    -0.055,
+    -0.1,
+    -0.055
+   ],
+   "max": [
+    0.055,
+    0.1,
+    0.055
+   ],
+   "catalog": [
+    0.11,
+    0.2,
+    0.11
+   ],
+   "tris": 0,
+   "budget": 800,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_Vitamin",
+   "title": "Lọ vitamin",
+   "kind": "Prop",
+   "size": [
+    0.1,
+    0.16,
+    0.1
+   ],
+   "min": [
+    -0.05,
+    -0.08,
+    -0.05
+   ],
+   "max": [
+    0.05,
+    0.08,
+    0.05
+   ],
+   "catalog": [
+    0.1,
+    0.16,
+    0.1
+   ],
+   "tris": 0,
+   "budget": 800,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_EnergyDrink",
+   "title": "Chai nước tăng lực",
+   "kind": "Prop",
+   "size": [
+    0.1,
+    0.24,
+    0.1
+   ],
+   "min": [
+    -0.05,
+    -0.12,
+    -0.05
+   ],
+   "max": [
+    0.05,
+    0.12,
+    0.05
+   ],
+   "catalog": [
+    0.1,
+    0.24,
+    0.1
+   ],
+   "tris": 0,
+   "budget": 800,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Toy_Ball",
+   "title": "Bóng cao su",
+   "kind": "Prop",
+   "size": [
+    0.16,
+    0.16,
+    0.16
+   ],
+   "min": [
+    -0.08,
+    -0.08,
+    -0.08
+   ],
+   "max": [
+    0.08,
+    0.08,
+    0.08
+   ],
+   "catalog": [
+    0.16,
+    0.16,
+    0.16
+   ],
+   "tris": 0,
+   "budget": 600,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Toy_FeatherWand",
+   "title": "Cần lông vũ",
+   "kind": "Prop",
+   "size": [
+    0.4,
+    1.0,
+    0.4
+   ],
+   "min": [
+    -0.2,
+    0.0,
+    -0.2
+   ],
+   "max": [
+    0.2,
+    1.0,
+    0.2
+   ],
+   "catalog": [
+    0.4,
+    1.0,
+    0.4
+   ],
+   "tris": 0,
+   "budget": 1000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Toy_BubbleMachine",
+   "title": "Máy thổi bong bóng",
+   "kind": "Prop",
+   "size": [
+    0.6,
+    0.9,
+    0.5
+   ],
+   "min": [
+    -0.3,
+    0.0,
+    -0.25
+   ],
+   "max": [
+    0.3,
+    0.9,
+    0.25
+   ],
+   "catalog": [
+    0.6,
+    0.9,
+    0.5
+   ],
+   "tris": 0,
+   "budget": 1500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Acc_Bow",
+   "title": "Nơ",
+   "kind": "Prop",
+   "size": [
+    1.1,
+    0.6,
+    0.3
+   ],
+   "min": [
+    -0.55,
+    -0.3,
+    -0.15
+   ],
+   "max": [
+    0.55,
+    0.3,
+    0.15
+   ],
+   "catalog": [
+    1.1,
+    0.6,
+    0.3
+   ],
+   "tris": 0,
+   "budget": 1500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Acc_Beanie",
+   "title": "Mũ len",
+   "kind": "Prop",
+   "size": [
+    2.1,
+    1.5,
+    2.1
+   ],
+   "min": [
+    -1.05,
+    0.0,
+    -1.05
+   ],
+   "max": [
+    1.05,
+    1.5,
+    1.05
+   ],
+   "catalog": [
+    2.1,
+    1.5,
+    2.1
+   ],
+   "tris": 0,
+   "budget": 1500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Acc_Scarf",
+   "title": "Khăn quàng",
+   "kind": "Prop",
+   "size": [
+    1.7,
+    1.0,
+    1.7
+   ],
+   "min": [
+    -0.85,
+    -0.5,
+    -0.85
+   ],
+   "max": [
+    0.85,
+    0.5,
+    0.85
+   ],
+   "catalog": [
+    1.7,
+    1.0,
+    1.7
+   ],
+   "tris": 0,
+   "budget": 2000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Acc_Crown",
+   "title": "Vương miện",
+   "kind": "Prop",
+   "size": [
+    1.05,
+    0.6,
+    1.05
+   ],
+   "min": [
+    -0.525,
+    0.0,
+    -0.525
+   ],
+   "max": [
+    0.525,
+    0.6,
+    0.525
+   ],
+   "catalog": [
+    1.05,
+    0.6,
+    1.05
+   ],
+   "tris": 0,
+   "budget": 1500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Decor_Lanterns",
+   "title": "Dây đèn lồng",
+   "kind": "Prop",
+   "size": [
+    2.8,
+    2.4,
+    0.4
+   ],
+   "min": [
+    -1.4,
+    0.0,
+    -0.2
+   ],
+   "max": [
+    1.4,
+    2.4,
+    0.2
+   ],
+   "catalog": [
+    2.8,
+    2.4,
+    0.4
+   ],
+   "tris": 0,
+   "budget": 3000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Decor_Bench",
+   "title": "Ghế gỗ",
+   "kind": "Prop",
+   "size": [
+    1.6,
+    1.0,
+    0.5
+   ],
+   "min": [
+    -0.8,
+    0.0,
+    -0.25
+   ],
+   "max": [
+    0.8,
+    1.0,
+    0.25
+   ],
+   "catalog": [
+    1.6,
+    1.0,
+    0.5
+   ],
+   "tris": 0,
+   "budget": 3000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Decor_Windmill",
+   "title": "Cối xay gió",
+   "kind": "Prop",
+   "size": [
+    1.6,
+    3.6,
+    1.2
+   ],
+   "min": [
+    -0.8,
+    0.0,
+    -0.6
+   ],
+   "max": [
+    0.8,
+    3.6,
+    0.6
+   ],
+   "catalog": [
+    1.6,
+    3.6,
+    1.2
+   ],
+   "tris": 0,
+   "budget": 3000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Decor_FlowerArch",
+   "title": "Vòm hoa",
+   "kind": "Prop",
+   "size": [
+    2.2,
+    2.9,
+    0.5
+   ],
+   "min": [
+    -1.1,
+    0.0,
+    -0.25
+   ],
+   "max": [
+    1.1,
+    2.9,
+    0.25
+   ],
+   "catalog": [
+    2.2,
+    2.9,
+    0.5
+   ],
+   "tris": 0,
+   "budget": 3000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Walk_Bench",
+   "title": "Ghế gỗ ven đường",
+   "kind": "Prop",
+   "size": [
+    1.6,
+    1.0,
+    0.55
+   ],
+   "min": [
+    -0.8,
+    0.0,
+    -0.275
+   ],
+   "max": [
+    0.8,
+    1.0,
+    0.275
+   ],
+   "catalog": [
+    1.6,
+    1.0,
+    0.55
+   ],
+   "tris": 0,
+   "budget": 6000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Walk_Lantern",
+   "title": "Cột đèn lồng",
+   "kind": "Prop",
+   "size": [
+    0.4,
+    1.85,
+    0.4
+   ],
+   "min": [
+    -0.2,
+    0.0,
+    -0.2
+   ],
+   "max": [
+    0.2,
+    1.85,
+    0.2
+   ],
+   "catalog": [
+    0.4,
+    1.85,
+    0.4
+   ],
+   "tris": 0,
+   "budget": 4000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Walk_Signpost",
+   "title": "Biển chỉ đường",
+   "kind": "Prop",
+   "size": [
+    1.1,
+    1.65,
+    0.3
+   ],
+   "min": [
+    -0.55,
+    0.0,
+    -0.15
+   ],
+   "max": [
+    0.55,
+    1.65,
+    0.15
+   ],
+   "catalog": [
+    1.1,
+    1.65,
+    0.3
+   ],
+   "tris": 0,
+   "budget": 4000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Walk_Fence",
+   "title": "Đoạn rào gỗ (2 m, game giãn theo đoạn)",
+   "kind": "Prop",
+   "size": [
+    2.0,
+    0.85,
+    0.16
+   ],
+   "min": [
+    -1.0,
+    0.0,
+    -0.08
+   ],
+   "max": [
+    1.0,
+    0.85,
+    0.08
+   ],
+   "catalog": [
+    2.0,
+    0.85,
+    0.16
+   ],
+   "tris": 0,
+   "budget": 2000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Walk_Lotus",
+   "title": "Lá sen + hoa sen",
+   "kind": "Prop",
+   "size": [
+    1.2,
+    0.3,
+    1.2
+   ],
+   "min": [
+    -0.6,
+    0.0,
+    -0.6
+   ],
+   "max": [
+    0.6,
+    0.3,
+    0.6
+   ],
+   "catalog": [
+    1.2,
+    0.3,
+    1.2
+   ],
+   "tris": 0,
+   "budget": 4000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Walk_MossStump",
+   "title": "Gốc cây phủ rêu",
+   "kind": "Prop",
+   "size": [
+    0.75,
+    0.5,
+    0.75
+   ],
+   "min": [
+    -0.375,
+    0.0,
+    -0.375
+   ],
+   "max": [
+    0.375,
+    0.5,
+    0.375
+   ],
+   "catalog": [
+    0.75,
+    0.5,
+    0.75
+   ],
+   "tris": 0,
+   "budget": 4000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Walk_Wildflowers",
+   "title": "Cụm hoa dại",
+   "kind": "Prop",
+   "size": [
+    0.65,
+    0.45,
+    0.65
+   ],
+   "min": [
+    -0.325,
+    0.0,
+    -0.325
+   ],
+   "max": [
+    0.325,
+    0.45,
+    0.325
+   ],
+   "catalog": [
+    0.65,
+    0.45,
+    0.65
+   ],
+   "tris": 0,
+   "budget": 4000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Walk_Dandelion",
+   "title": "Cụm bồ công anh",
+   "kind": "Prop",
+   "size": [
+    0.4,
+    0.38,
+    0.4
+   ],
+   "min": [
+    -0.2,
+    0.0,
+    -0.2
+   ],
+   "max": [
+    0.2,
+    0.38,
+    0.2
+   ],
+   "catalog": [
+    0.4,
+    0.38,
+    0.4
+   ],
+   "tris": 0,
+   "budget": 3000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  }
+ ]
+}
