@@ -21,7 +21,7 @@ namespace PawAI.Core
     public enum PropPivot { Bottom = 0, Center = 1 }
 
     /// <summary>Nhóm đồ (bảng DEV, tài liệu, bóng đổ).</summary>
-    public enum PropGroup { Zone = 0, Care = 1, Food = 2, Toy = 3, Accessory = 4, Decor = 5, Walk = 6 }
+    public enum PropGroup { Zone = 0, Care = 1, Food = 2, Toy = 3, Accessory = 4, Decor = 5, Walk = 6, Shop = 7 }
 
     /// <summary>
     /// 1 ô model ngoài cho đồ vật (không phải thú, không phải 26 ô cảnh vật): có file Resources/Garden/Props/&lt;Name&gt; (FBX / GLB / prefab)
@@ -140,9 +140,24 @@ namespace PawAI.Core
             new PropSlot("Prop_DishBowl", "Bát món nấu (10 món dùng chung)", PropGroup.Food, PropFit.Width, PropPivot.Center, V(0.32f, 0.16f, 0.32f), 1000,
                          null, "Tint"),
             new PropSlot("Prop_Porridge", "Bát cháo (chữa ốm)", PropGroup.Food, PropFit.Width, PropPivot.Center, V(0.34f, 0.16f, 0.34f), 1000),
-            new PropSlot("Prop_Treat", "Bánh thưởng", PropGroup.Food, PropFit.Longest, PropPivot.Center, V(0.24f, 0.08f, 0.14f), 800),
-            new PropSlot("Prop_Drink", "Nước tăng lực", PropGroup.Food, PropFit.Height, PropPivot.Center, V(0.1f, 0.24f, 0.1f), 800),
-            new PropSlot("Prop_Medicine", "Thuốc", PropGroup.Food, PropFit.Height, PropPivot.Center, V(0.12f, 0.2f, 0.12f), 800),
+
+            // ---- hàng ở quầy (quầy làm lại 18/12, tên file = ShopCatalog.Slot): bày trên quầy, bay vào túi lúc mua, bay vào miệng bé lúc dùng.
+            // Đồ ăn / thuốc: món cầm tay (gốc ở tâm). Pháo hoa: hộp đặt trên cỏ lúc bắn (gốc ở đáy). Đèn trời: bay lên (gốc ở tâm, phần "Flame" sáng).
+            new PropSlot("Shop_Kibble", "Túi hạt (5 bát)", PropGroup.Shop, PropFit.Height, PropPivot.Center, V(0.22f, 0.3f, 0.12f), 1200),
+            new PropSlot("Shop_Fish", "Gói cá (3 con)", PropGroup.Shop, PropFit.Longest, PropPivot.Center, V(0.3f, 0.08f, 0.14f), 1200),
+            new PropSlot("Shop_Apple", "Túi táo (4 quả)", PropGroup.Shop, PropFit.Height, PropPivot.Center, V(0.22f, 0.24f, 0.18f), 1200),
+            new PropSlot("Shop_Milk", "Hộp sữa (4 chén)", PropGroup.Shop, PropFit.Height, PropPivot.Center, V(0.1f, 0.22f, 0.1f), 1000),
+            new PropSlot("Shop_Pate", "Hộp pate (3 hộp)", PropGroup.Shop, PropFit.Width, PropPivot.Center, V(0.14f, 0.07f, 0.14f), 1000),
+            new PropSlot("Shop_Porridge", "Gói cháo (3 bát, cho bé ốm)", PropGroup.Shop, PropFit.Height, PropPivot.Center, V(0.16f, 0.22f, 0.08f), 1000),
+            new PropSlot("Shop_FireworksSmall", "Hộp pháo hoa nhỏ (3 quả)", PropGroup.Shop, PropFit.Height, PropPivot.Bottom, V(0.3f, 0.32f, 0.3f), 2000,
+                         null, "Fuse"),
+            new PropSlot("Shop_FireworksBig", "Hộp pháo hoa lớn (8 quả)", PropGroup.Shop, PropFit.Height, PropPivot.Bottom, V(0.5f, 0.45f, 0.4f), 2500,
+                         null, "Fuse"),
+            new PropSlot("Shop_SkyLantern", "Đèn trời", PropGroup.Shop, PropFit.Height, PropPivot.Center, V(0.4f, 0.55f, 0.4f), 1500, null, "Flame"),
+            new PropSlot("Shop_Medicine", "Lọ thuốc cảm", PropGroup.Shop, PropFit.Height, PropPivot.Center, V(0.1f, 0.18f, 0.1f), 800),
+            new PropSlot("Shop_StrongMedicine", "Lọ thuốc đặc trị", PropGroup.Shop, PropFit.Height, PropPivot.Center, V(0.11f, 0.2f, 0.11f), 800),
+            new PropSlot("Shop_Vitamin", "Lọ vitamin", PropGroup.Shop, PropFit.Height, PropPivot.Center, V(0.1f, 0.16f, 0.1f), 800),
+            new PropSlot("Shop_EnergyDrink", "Chai nước tăng lực", PropGroup.Shop, PropFit.Height, PropPivot.Center, V(0.1f, 0.24f, 0.1f), 800),
 
             // ---- đồ chơi
             new PropSlot("Toy_Ball", "Bóng cao su", PropGroup.Toy, PropFit.Longest, PropPivot.Center, V(0.16f, 0.16f, 0.16f), 600),

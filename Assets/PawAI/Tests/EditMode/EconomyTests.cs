@@ -25,7 +25,6 @@ namespace PawAI.Tests
         private EvolutionService _evo;
         private MockAdService _ads;
         private EconomyService _eco;
-        private ShopService _shop;
 
         [SetUp]
         public void SetUp()
@@ -46,7 +45,6 @@ namespace PawAI.Tests
             _evo = new EvolutionService(_pets, _health, _time, _bus, _cfg);
             _ads = new MockAdService(_cfg.Economy.MockAdSeconds);
             _eco = new EconomyService(_pets, _ads, _time, _bus, _cfg, null, Vietnam);
-            _shop = new ShopService(_pets, _health, _eco, _bus, _cfg);
         }
 
         /// <summary>Xem 1 quảng cáo tới hết (quảng cáo giả 3 giây).</summary>
@@ -145,7 +143,7 @@ namespace PawAI.Tests
         // ------------------------------------------------------------------
 
         [Test]
-        public void Ad_Completes_After3Seconds_Gives20Coins()
+        public void Ad_Completes_After3Seconds_GivesAdCoins()
         {
             AdOutcome? got = null;
             Assert.IsTrue(_eco.WatchAd(AdReward.Coins, o => got = o));
@@ -156,7 +154,7 @@ namespace PawAI.Tests
             _ads.Update(0.2f);
             Assert.IsTrue(got.HasValue);
             Assert.IsTrue(got.Value.Rewarded);
-            Assert.AreEqual(220, _eco.Coins);
+            Assert.AreEqual(200 + _cfg.Economy.AdCoins, _eco.Coins);
             Assert.AreEqual(4, _eco.AdsLeftToday);
         }
 
@@ -177,7 +175,7 @@ namespace PawAI.Tests
         public void Ad_FivePerDay_ResetsAtLocalMidnight()
         {
             for (int i = 0; i < 5; i++) Assert.IsTrue(WatchFully(AdReward.Coins).Rewarded);
-            Assert.AreEqual(300, _eco.Coins);
+            Assert.AreEqual(200 + 5 * _cfg.Economy.AdCoins, _eco.Coins);
             Assert.AreEqual(0, _eco.AdsLeftToday);
             AdOutcome? refused = null;
             Assert.IsFalse(_eco.WatchAd(AdReward.Coins, o => refused = o));
@@ -207,7 +205,7 @@ namespace PawAI.Tests
             WatchFully(AdReward.Coins);
             Boot();
             Assert.AreEqual(3, _eco.AdsLeftToday);
-            Assert.AreEqual(240, _eco.Coins);
+            Assert.AreEqual(200 + 2 * _cfg.Economy.AdCoins, _eco.Coins);
         }
 
         [Test]
@@ -262,116 +260,7 @@ namespace PawAI.Tests
             Assert.AreEqual(5, _eco.AdsLeftToday);
         }
 
-        // ------------------------------------------------------------------
-        // Quầy hàng
-        // ------------------------------------------------------------------
-
-        [Test]
-        public void Shop_Medicine_OnlyWhenIll_PriceByStage()
-        {
-            Assert.AreEqual(ShopRefusal.NotIll, _shop.Buy(ShopItem.Medicine), "khỏe thì không bán thuốc");
-            _pets.UseFreeMedicine();   // thuốc tặng lần đầu thử riêng
-            _pets.SetNeglectForDebug(_cfg.Health.TiredAfterHours + 1);
-            Assert.AreEqual(ShopRefusal.NotIll, _shop.Check(ShopItem.Medicine), "Mệt chỉ cần chăm đủ, không cần thuốc");
-
-            _pets.SetNeglectForDebug(_cfg.Health.SickAfterHours + 1);
-            Assert.AreEqual(60, _shop.PriceOf(ShopItem.Medicine));
-            var bought = new List<ShopPurchased>();
-            _bus.Subscribe<ShopPurchased>(bought.Add);
-            Assert.AreEqual(ShopRefusal.None, _shop.Buy(ShopItem.Medicine));
-            Assert.AreEqual(140, _eco.Coins);
-            Assert.IsTrue(_health.IsRecovering, "uống thuốc thì bắt đầu hồi phục");
-            Assert.AreEqual(TreatmentKind.Medicine, _pets.Current.Health.Recovery.Method);
-            Assert.AreEqual(1, bought.Count);
-            Assert.AreEqual(ShopRefusal.AlreadyMedicated, _shop.Buy(ShopItem.Medicine), "đã uống thuốc thì không bán thêm");
-            Assert.AreEqual(140, _eco.Coins);
-
-            _pets.SetNeglectForDebug(_cfg.Health.CriticalAfterHours + 1);
-            Assert.AreEqual(150, _shop.PriceOf(ShopItem.Medicine), "nguy kịch thì thuốc đắt hơn");
-            Assert.AreEqual(ShopRefusal.NotEnoughCoins, _shop.Buy(ShopItem.Medicine));
-            _eco.Add(10, "thử");
-            Assert.AreEqual(ShopRefusal.None, _shop.Buy(ShopItem.Medicine));
-            Assert.AreEqual(0, _eco.Coins);
-        }
-
-        [Test]
-        public void Shop_FirstMedicine_IsFree_Once()
-        {
-            Assert.IsTrue(_pets.FreeMedicineAvailable);
-            _pets.SetNeglectForDebug(_cfg.Health.SickAfterHours + 1);
-            Assert.AreEqual(0, _shop.PriceOf(ShopItem.Medicine), "lần ốm đầu: thuốc tặng");
-            int coins = _eco.Coins;
-            Assert.AreEqual(ShopRefusal.None, _shop.Buy(ShopItem.Medicine));
-            Assert.AreEqual(coins, _eco.Coins);
-            Assert.IsFalse(_pets.FreeMedicineAvailable);
-            Assert.IsTrue(_health.IsRecovering);
-            _pets.SetNeglectForDebug(_cfg.Health.SickAfterHours + 1);
-            Assert.AreEqual(60, _shop.PriceOf(ShopItem.Medicine), "lần sau trả tiền như thường");
-        }
-
-        [Test]
-        public void Shop_Medicine_CuresAfter24Hours_WithNormalCare()
-        {
-            _pets.SetNeglectForDebug(_cfg.Health.SickAfterHours + 1);
-            _shop.Buy(ShopItem.Medicine);
-            for (int h = 0; h < 30 && _health.IsIll; h++)
-            {
-                _time.Advance(TimeSpan.FromHours(1));
-                _pets.Care(NeedType.Satiety, 10f);   // chăm thường mỗi giờ là đủ giữ hồi phục khi đã uống thuốc
-                _pets.Care(NeedType.Hygiene, 10f);
-                _pets.Care(NeedType.Energy, 10f);
-                _pets.Care(NeedType.Mood, 10f);
-            }
-            Assert.AreEqual(HealthStage.Healthy, _health.Stage);
-        }
-
-        [Test]
-        public void Shop_Treat_FeedsAndCheersUp()
-        {
-            _pets.SetNeedForDebug(NeedType.Satiety, 50f);
-            _pets.SetNeedForDebug(NeedType.Mood, 40f);
-            Assert.AreEqual(25, _shop.PriceOf(ShopItem.Treat));
-            Assert.AreEqual(ShopRefusal.None, _shop.Buy(ShopItem.Treat));
-            Assert.AreEqual(175, _eco.Coins);
-            Assert.AreEqual(65f, _pets.Current.Needs.Satiety, 0.01f);
-            Assert.AreEqual(65f, _pets.Current.Needs.Mood, 0.01f);
-
-            _pets.SetNeedForDebug(NeedType.Satiety, 95f);
-            Assert.AreEqual(ShopRefusal.NotNeeded, _shop.Buy(ShopItem.Treat), "no rồi thì không bán");
-            Assert.AreEqual(175, _eco.Coins);
-            _pets.SetNeedForDebug(NeedType.Satiety, 50f);
-            _pets.SetSleeping(true);
-            Assert.AreEqual(ShopRefusal.Sleeping, _shop.Buy(ShopItem.Treat));
-        }
-
-        [Test]
-        public void Shop_EnergyDrink_GivesEnergy()
-        {
-            _pets.SetNeedForDebug(NeedType.Energy, 40f);
-            Assert.AreEqual(ShopRefusal.None, _shop.Buy(ShopItem.EnergyDrink));
-            Assert.AreEqual(170, _eco.Coins);
-            Assert.AreEqual(70f, _pets.Current.Needs.Energy, 0.01f);
-            _pets.SetNeedForDebug(NeedType.Energy, 93f);
-            Assert.AreEqual(ShopRefusal.NotNeeded, _shop.Check(ShopItem.EnergyDrink));
-        }
-
-        [Test]
-        public void Shop_NotEnoughCoins_KeepsEverything()
-        {
-            _eco.TrySpend(190, "thử");
-            _pets.SetNeedForDebug(NeedType.Satiety, 30f);
-            Assert.AreEqual(ShopRefusal.NotEnoughCoins, _shop.Buy(ShopItem.Treat));
-            Assert.AreEqual(10, _eco.Coins);
-            Assert.AreEqual(30f, _pets.Current.Needs.Satiety, 0.01f, "không trả tiền thì không cho ăn");
-        }
-
-        [Test]
-        public void Shop_NoPet_SellsNothing()
-        {
-            _pets.SetNeglectForDebug(_cfg.Health.DeathAfterHours + 1);
-            foreach (ShopItem item in ShopService.Items) Assert.AreEqual(ShopRefusal.NoPet, _shop.Buy(item));
-            Assert.AreEqual(200, _eco.Coins);
-        }
+        // Quầy hàng: xem ShopTests (quầy làm lại 18/12: túi đồ, thức ăn phải mua, đồ chơi 1 lần, thuốc / vitamin)
 
         // ------------------------------------------------------------------
         // Coin khi thắng Bot
@@ -390,7 +279,7 @@ namespace PawAI.Tests
             }
             Assert.IsTrue(win.Result.PlayerWon);
             Assert.AreEqual(_cfg.Economy.BotWinCoins[0], win.Result.Coins);
-            Assert.AreEqual(205, _eco.Coins);
+            Assert.AreEqual(200 + _cfg.Economy.BotWinCoins[0], _eco.Coins);
 
             var quit = new BattleSession(BattleMode.BotFight, BotLevel.Hard, _pets, _evo, 2, wallet: _eco);
             quit.Advance(1f);
@@ -401,7 +290,7 @@ namespace PawAI.Tests
             training.Advance(2f);
             training.Quit();
             Assert.AreEqual(0, training.Result.Coins);
-            Assert.AreEqual(205, _eco.Coins);
+            Assert.AreEqual(200 + _cfg.Economy.BotWinCoins[0], _eco.Coins);
         }
     }
 }

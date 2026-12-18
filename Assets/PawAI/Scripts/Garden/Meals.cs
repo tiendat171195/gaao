@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using PawAI.Core;
 using PawAI.Core.Audio;
 using PawAI.Pet;
 
@@ -16,6 +17,7 @@ namespace PawAI.Garden
         Fruit = 5,     // quả vườn rau (giỏ quả): đĩa, bé cắn từng miếng
         Dish = 6,      // món nấu (hộp món): tô
         Snack = 7,     // túi bánh cối xay gió: đĩa 3 cái bánh
+        Pate = 8,      // pate (quầy hàng 18/12): chén nông, bé liếm + gặm từng miếng mềm
     }
 
     /// <summary>Đồ đựng: tô (sâu), đĩa (phẳng), chén nông (sữa).</summary>
@@ -37,8 +39,11 @@ namespace PawAI.Garden
         public float Satiety, Mood, Energy;
         public float Thirst;
 
-        /// <summary>Có trên khay chòi ăn (miễn phí) không — quả vườn / món nấu / bánh đến từ chỗ khác.</summary>
+        /// <summary>Có trên khay chòi ăn không — quả vườn / món nấu / bánh đến từ chỗ khác.</summary>
         public bool OnTray;
+
+        /// <summary>Quầy hàng 18/12: món khay phải mua ở quầy, mỗi bữa lấy 1 phần món này khỏi túi đồ. null = không bán (quả vườn, món nấu...).</summary>
+        public ShopGood? Good;
     }
 
     /// <summary>Danh sách món (số liệu chỉnh ở đây).</summary>
@@ -47,29 +52,39 @@ namespace PawAI.Garden
         private static readonly FoodDef[] Defs =
         {
             new FoodDef { Kind = FoodKind.Kibble, Name = "Hạt", Effect = "no lâu, ăn xong hay khát", Vessel = Vessel.Bowl, Bites = 12, BiteSeconds = 2.4f,
-                          Emote = PetEmote.Crunch, Satiety = 35f, Mood = 4f, Thirst = 0.3f, OnTray = true },
+                          Emote = PetEmote.Crunch, Satiety = 35f, Mood = 4f, Thirst = 0.3f, OnTray = true, Good = ShopGood.Kibble },
             new FoodDef { Kind = FoodKind.Fish, Name = "Cá", Effect = "bé mê, vui nhiều, hơi khát", Vessel = Vessel.Plate, Bites = 9, BiteSeconds = 2.8f,
-                          Emote = PetEmote.Gnaw, Satiety = 30f, Mood = 9f, Thirst = 0.22f, OnTray = true },
+                          Emote = PetEmote.Gnaw, Satiety = 30f, Mood = 9f, Thirst = 0.22f, OnTray = true, Good = ShopGood.Fish },
             new FoodDef { Kind = FoodKind.Apple, Name = "Táo", Effect = "nhẹ bụng, thêm sức, đỡ khát", Vessel = Vessel.Plate, Bites = 8, BiteSeconds = 2.2f,
-                          Emote = PetEmote.Nibble, Satiety = 20f, Mood = 5f, Energy = 4f, Thirst = -0.12f, OnTray = true },
+                          Emote = PetEmote.Nibble, Satiety = 20f, Mood = 5f, Energy = 4f, Thirst = -0.12f, OnTray = true, Good = ShopGood.Apple },
             new FoodDef { Kind = FoodKind.Milk, Name = "Sữa", Effect = "hết khát, vui, lưng lửng bụng", Vessel = Vessel.Saucer, Bites = 10, BiteSeconds = 2.8f,
-                          Emote = PetEmote.Lap, Satiety = 14f, Mood = 7f, Thirst = -0.65f, OnTray = true },
+                          Emote = PetEmote.Lap, Satiety = 14f, Mood = 7f, Thirst = -0.65f, OnTray = true, Good = ShopGood.Milk },
             new FoodDef { Kind = FoodKind.Porridge, Name = "Cháo", Effect = "ấm bụng, bé ốm ăn được", Vessel = Vessel.Bowl, Bites = 9, BiteSeconds = 2.8f,
-                          Emote = PetEmote.Lap, Thirst = -0.15f },
+                          Emote = PetEmote.Lap, Thirst = -0.15f, Good = ShopGood.Porridge },
             new FoodDef { Kind = FoodKind.Fruit, Name = "Quả vườn", Effect = "", Vessel = Vessel.Plate, Bites = 8, BiteSeconds = 2.2f,
                           Emote = PetEmote.Nibble, Thirst = -0.1f },
             new FoodDef { Kind = FoodKind.Dish, Name = "Món nấu", Effect = "", Vessel = Vessel.Bowl, Bites = 10, BiteSeconds = 2.2f,
                           Emote = PetEmote.Nibble, Thirst = 0.05f },
             new FoodDef { Kind = FoodKind.Snack, Name = "Bánh", Effect = "", Vessel = Vessel.Plate, Bites = 6, BiteSeconds = 2.4f,
                           Emote = PetEmote.Crunch, Thirst = 0.15f },
+            new FoodDef { Kind = FoodKind.Pate, Name = "Pate", Effect = "no nhất, vui nhất, hơi khát", Vessel = Vessel.Saucer, Bites = 10, BiteSeconds = 2.6f,
+                          Emote = PetEmote.Lap, Satiety = 40f, Mood = 14f, Thirst = 0.18f, OnTray = true, Good = ShopGood.Pate },
         };
 
         public static int Count => Defs.Length;
 
         public static FoodDef Of(FoodKind k) => (int)k >= 0 && (int)k < Defs.Length ? Defs[(int)k] : Defs[0];
 
-        /// <summary>4 món trên khay chòi ăn, theo thứ tự hiện trong bong bóng chọn món.</summary>
-        public static readonly FoodKind[] Tray = { FoodKind.Kibble, FoodKind.Fish, FoodKind.Apple, FoodKind.Milk };
+        /// <summary>5 món trên khay chòi ăn (mua ở quầy), theo thứ tự hiện trong bong bóng chọn món.</summary>
+        public static readonly FoodKind[] Tray = { FoodKind.Kibble, FoodKind.Fish, FoodKind.Apple, FoodKind.Milk, FoodKind.Pate };
+
+        /// <summary>Món khay ứng với 1 món của quầy (null = không phải đồ ăn khay).</summary>
+        public static FoodKind? OfGood(ShopGood g)
+        {
+            foreach (FoodDef d in Defs)
+                if (d.Good == g) return d.Kind;
+            return null;
+        }
     }
 
     /// <summary>1 nhịp trong bữa: cắn / liếm 1 miếng, hoặc ngừng nhai nhìn quanh, hoặc nghỉ cuối bữa.</summary>

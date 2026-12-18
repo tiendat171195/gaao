@@ -46,6 +46,9 @@ namespace PawAI.Pet
         /// <summary>Bữa ăn + khát nước (bản 15, Dat 16/12): khát tới đâu, đã ăn món gì bao nhiêu bữa. null = file cũ.</summary>
         public PawAI.Core.MealData Meals;
 
+        /// <summary>Quầy hàng 18/12: bé đã xem pháo hoa bao nhiêu lần (càng quen càng bớt sợ). File cũ = 0.</summary>
+        public int FireworksSeen;
+
         public double AgeDays(DateTime nowUtc) => (nowUtc - BornAtUtc).TotalDays;
     }
 
@@ -62,9 +65,11 @@ namespace PawAI.Pet
         /// 13 = Phase 27 (Brain v2: lịch của chủ, nhật ký 7 ngày, cách dạy đánh khi săn, não sơ sinh theo loài).
         /// 14 = "Dạo cùng bé" làm lại từ đầu (sổ đi dạo cũ: hoa ép, sương mù, điểm mốc, bỏ đi; sổ mới bắt đầu từ 0).
         /// 15 = bữa ăn từ từ + khát nước (PetData.Meals; file cũ đọc ra null, MealService tự tạo: bé chưa khát).
+        /// 16 = quầy hàng làm lại (18/12): túi đồ (GameSave.Bag) — thức ăn phải mua. File cũ đọc ra null: tạo túi kèm
+        /// gói quà chào mừng (EconomyConfig.WelcomeBag) để người chơi cũ không bị đói ngay.
         /// File bản cũ vẫn đọc được.
         /// </summary>
-        public const int CurrentVersion = 15;
+        public const int CurrentVersion = 16;
         public int Version = CurrentVersion;
 
         /// <summary>Thú đang sống. null khi thú đã mất và trứng chưa nở.</summary>
@@ -80,6 +85,9 @@ namespace PawAI.Pet
         /// đọc ra null, lúc đó mới cấp số Coin khởi đầu (xem <see cref="PetService.Wallet"/>).
         /// </summary>
         public WalletData Wallet;
+
+        /// <summary>Túi đồ mua ở quầy (bản 16): thức ăn, đồ chơi 1 lần, thuốc / vitamin. Cố ý không khởi tạo sẵn (xem PetService.Bag).</summary>
+        public BagData Bag;
 
         /// <summary>Phụ kiện + đồ trang trí đã mua (còn nguyên khi thú mất). File cũ chưa có thì tạo rỗng khi cần.</summary>
         public CosmeticsData Cosmetics;
@@ -199,6 +207,29 @@ namespace PawAI.Pet
             {
                 if (_game == null) return null;
                 return _game.Wallet ?? (_game.Wallet = new WalletData { Coins = _cfg.Economy.StartCoins });
+            }
+        }
+
+        /// <summary>
+        /// Túi đồ (bản 16). Người mới / file cũ chưa có túi: tạo túi kèm gói quà chào mừng (vài bữa ăn) để không đói ngay lúc đầu.
+        /// null khi chưa nạp game.
+        /// </summary>
+        public BagData Bag
+        {
+            get
+            {
+                if (_game == null) return null;
+                if (_game.Bag != null) return _game.Bag;
+                var b = new BagData();
+                int[] w = _cfg.Economy.WelcomeBag;
+                if (w != null)
+                    for (int i = 0; i + 1 < w.Length; i += 2)
+                    {
+                        int k = w[i];
+                        while (b.Counts.Count <= k) b.Counts.Add(0);
+                        b.Counts[k] += w[i + 1];
+                    }
+                return _game.Bag = b;
             }
         }
 

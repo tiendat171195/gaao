@@ -685,6 +685,37 @@ namespace PawAI.App
                 if (eco.Ads is MockAdService mock && GUILayout.Button(mock.NoFill ? "QC: có lại" : "QC: hết hàng", _button))
                     mock.NoFill = !mock.NoFill;
                 GUILayout.EndHorizontal();
+                if (S.TryGet(out ShopService shop))   // quầy làm lại 18/12: túi đồ + pháo hoa
+                {
+                    var bag = new System.Text.StringBuilder();
+                    foreach (ShopGoodDef d in shop.InBag()) bag.Append(d.Name).Append(' ').Append(shop.Count(d.Good)).Append(" · ");
+                    GUILayout.Label("Túi: " + (bag.Length > 0 ? bag.ToString() : "trống ") + $"bát cứu đói còn {shop.RationsLeftToday}", _small);
+                    GUILayout.BeginHorizontal();
+                    if (GUILayout.Button("+đồ ăn", _button))
+                        foreach (ShopGoodDef d in ShopCatalog.OnShelf(ShopShelf.Food)) shop.DebugGive(d.Good, d.Pack);
+                    if (GUILayout.Button("+thuốc/pháo", _button))
+                    {
+                        foreach (ShopGoodDef d in ShopCatalog.OnShelf(ShopShelf.Care)) shop.DebugGive(d.Good, 1);
+                        foreach (ShopGoodDef d in ShopCatalog.OnShelf(ShopShelf.Toy)) shop.DebugGive(d.Good, 1);
+                    }
+                    if (GUILayout.Button("Hết đồ ăn", _button))
+                        foreach (ShopGoodDef d in ShopCatalog.OnShelf(ShopShelf.Food)) shop.DebugGive(d.Good, -shop.Count(d.Good));
+                    if (GUILayout.Button("Túi đồ", _button)) SceneFlow.OpenBag();
+                    GUILayout.EndHorizontal();
+                    GUILayout.BeginHorizontal();   // ép phản ứng khi đốt pháo (null = theo tính cách bé)
+                    GUILayout.Label("Pháo: " + (shop.ReactionOverride?.ToString() ?? "theo tính"), _small);
+                    if (GUILayout.Button("Đổi phản ứng", _button))
+                        shop.ReactionOverride = shop.ReactionOverride == null ? ShowReaction.Admire
+                                              : shop.ReactionOverride == ShowReaction.HideCorner ? (ShowReaction?)null
+                                              : (ShowReaction)((int)shop.ReactionOverride.Value + 1);
+                    if (GUILayout.Button("Bắn pháo lớn", _button))
+                    {
+                        shop.DebugGive(ShopGood.FireworksBig, 1);
+                        UseRefusal r = shop.Use(ShopGood.FireworksBig);
+                        if (r != UseRefusal.None) GardenUi.Toast("Chưa bắn được: " + r);
+                    }
+                    GUILayout.EndHorizontal();
+                }
                 if (S.TryGet(out CosmeticsService cos) && S.Get<PetService>().Cosmetics is CosmeticsData c)
                 {
                     GUILayout.Label($"Phụ kiện: đang đeo {cos.Equipped} · có {c.Accessories.Count}/{CosmeticsService.Accessories.Length} · " +

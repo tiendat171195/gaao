@@ -678,15 +678,39 @@ namespace PawAI.Garden.View
         /// <summary>Cho ăn: được thì true; không thì dòng nhắc vì sao (ngủ / no / đang ăn dở).</summary>
         private bool Serve(FoodKind kind, Vector3 at)
         {
-            string why = _pet.InMeal ? null : _pet.Meals?.WhyNot();
+            MealService meals = _pet.Meals;
+            string why = _pet.InMeal ? null : meals?.WhyNot(kind);
             if (why == "đang ngủ")
             {
                 SleepHint();
                 return false;
             }
-            if (_pet.TryServe(kind, at)) return true;
+            if (why != null && why.StartsWith("hết ", StringComparison.Ordinal))   // 18/12: túi hết món này → gợi ý ra quầy mua
+            {
+                OutOfFood(why);
+                return false;
+            }
+            if (_pet.TryServe(kind, at))
+            {
+                if (meals != null && meals.LastWasRation)
+                    GardenUi.Toast("Túi hết đồ ăn: khay cho bé 1 bát cứu đói. Có Coin thì ra quầy mua đồ ăn cho bé nhé", 3.5f);
+                return true;
+            }
             if (why != null) GardenUi.Toast(why == "bé no rồi" ? "Bé no căng bụng rồi, lát nữa hẵng ăn nhé" : "Bé chưa ăn được: " + why, 2.2f);
             return false;
+        }
+
+        /// <summary>Món chọn đã hết trong túi: báo + nút ra quầy mua (quầy tắt thì chỉ báo).</summary>
+        private void OutOfFood(string why)
+        {
+            string text = "Khay " + why + ".";
+            if (ShopTapped == null)
+            {
+                GardenUi.Toast(text, 2.4f);
+                return;
+            }
+            GardenUi.ShowChoice("Hết đồ ăn", text + " Mua thêm ở quầy hàng (kệ Thức ăn) nhé.", new[] { "Ra quầy mua", "Để sau" },
+                                i => { if (i == 0) ShopTapped?.Invoke(); }, null, new[] { UiIcon.Coin, UiIcon.Close });
         }
 
         /// <summary>Bong bóng chọn món ở khay chòi ăn (không chặn màn): 4 món + cách ăn của bé + bé có khát không.</summary>
@@ -704,10 +728,13 @@ namespace PawAI.Garden.View
             bool thirsty = thirst >= meals.Config.ThirstyAt;
             if (thirsty) body += " Bé đang khát: cho uống sữa, hoặc để bé tự ra hồ uống nước.";
             else if (thirst >= 0.45f) body += " Bé hơi khát rồi.";
+            bool counted = meals.Pantry != null;   // 18/12: món khay lấy từ túi đồ (mua ở quầy)
+            if (counted && meals.RationReady) body += " Túi hết đồ ăn: khay còn bát cứu đói cho bé.";
             if (_pet.IsIll)
             {
                 FoodDef p = FoodBook.Of(FoodKind.Porridge);
-                GardenUi.ShowTiles("Khay đồ ăn", body + " Bé đang ốm nên khay chỉ có cháo.", new[] { p.Name }, new[] { p.Effect }, new[] { UiIcon.Bowl },
+                GardenUi.ShowTiles("Khay đồ ăn", body + " Bé đang ốm nên khay chỉ có cháo.", new[] { p.Name + StockTag(meals, FoodKind.Porridge) },
+                                   new[] { Capital(p.Effect) }, new[] { UiIcon.Bowl },
                                    i => { if (i == 0) ServeAtHut(FoodKind.Porridge); });
                 return;
             }
@@ -719,10 +746,10 @@ namespace PawAI.Garden.View
             for (int i = 0; i < tray.Length; i++)
             {
                 FoodDef d = FoodBook.Of(tray[i]);
-                names[i] = d.Name;
+                names[i] = d.Name + StockTag(meals, tray[i]);
                 subs[i] = Capital(d.Effect);
                 icons[i] = FoodIcon(tray[i]);
-                if (thirsty && tray[i] == FoodKind.Milk) hot = i;
+                if (thirsty && tray[i] == FoodKind.Milk && meals.InStock(FoodKind.Milk)) hot = i;
             }
             GardenUi.ShowTiles("Khay đồ ăn", body, names, subs, icons, i =>
             {
@@ -730,6 +757,13 @@ namespace PawAI.Garden.View
                 _picked = tray[i];
                 ServeAtHut(tray[i]);
             }, hot, hot >= 0 ? "Bé đang khát" : null);
+        }
+
+        /// <summary>" · còn 3" / " · hết" (khay miễn phí: rỗng).</summary>
+        private static string StockTag(MealService meals, FoodKind kind)
+        {
+            int n = meals.Stock(kind);
+            return n < 0 ? "" : n == 0 ? " · hết" : " · còn " + n;
         }
 
         /// <summary>Icon món trên thẻ chọn món ở khay.</summary>

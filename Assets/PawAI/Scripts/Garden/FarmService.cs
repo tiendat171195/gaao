@@ -47,22 +47,22 @@ namespace PawAI.Garden
         {
             new CropDef
             {
-                Kind = CropKind.Strawberry, Name = CropNames.Of(CropKind.Strawberry), GrowHours = 1.5f, Yield = 3, PackPrice = 15, PackSeeds = 3,
+                Kind = CropKind.Strawberry, Name = CropNames.Of(CropKind.Strawberry), GrowHours = 1.5f, Yield = 3, PackPrice = 25, PackSeeds = 3,
                 Satiety = 15f, Mood = 12f, Effect = "ngọt lịm: bé vui hẳn",
             },
             new CropDef
             {
-                Kind = CropKind.Carrot, Name = CropNames.Of(CropKind.Carrot), GrowHours = 3f, Yield = 3, PackPrice = 20, PackSeeds = 3,
+                Kind = CropKind.Carrot, Name = CropNames.Of(CropKind.Carrot), GrowHours = 3f, Yield = 3, PackPrice = 35, PackSeeds = 3,
                 Satiety = 25f, Energy = 12f, Mood = 3f, Effect = "giòn rụm: bé khỏe khoắn (+năng lượng)",
             },
             new CropDef
             {
-                Kind = CropKind.Blueberry, Name = CropNames.Of(CropKind.Blueberry), GrowHours = 6f, Yield = 4, PackPrice = 30, PackSeeds = 3,
+                Kind = CropKind.Blueberry, Name = CropNames.Of(CropKind.Blueberry), GrowHours = 6f, Yield = 4, PackPrice = 45, PackSeeds = 3,
                 Satiety = 12f, Mood = 6f, Train = TrainingAxis.Speed, TrainPoints = 2f, Effect = "bé nhanh nhẹn (tập Tốc độ)",
             },
             new CropDef
             {
-                Kind = CropKind.Pumpkin, Name = CropNames.Of(CropKind.Pumpkin), GrowHours = 10f, Yield = 2, PackPrice = 40, PackSeeds = 2,
+                Kind = CropKind.Pumpkin, Name = CropNames.Of(CropKind.Pumpkin), GrowHours = 10f, Yield = 2, PackPrice = 60, PackSeeds = 2,
                 Satiety = 40f, Mood = 5f, Train = TrainingAxis.Strength, TrainPoints = 3f, Effect = "no lâu, bé khỏe mạnh (tập Sức mạnh)",
             },
         };

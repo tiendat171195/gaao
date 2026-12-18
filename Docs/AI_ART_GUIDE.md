@@ -119,7 +119,7 @@ Có 2 cách, kết hợp được:
 | Quầy hàng | `Zone_Shop` | sạp nhỏ có mái che |
 | Bia mộ | `Gravestone` | ~0,6 m |
 | Đồ trang trí | `Decor_Lanterns`, `Decor_Bench`, `Decor_Windmill`, `Decor_FlowerArch` | dây đèn lồng, ghế gỗ, cối xay gió, vòm hoa |
-| Đồ nhỏ | `Prop_Apple`, `Prop_Porridge`, `Prop_Treat`, `Prop_Drink`, `Prop_Medicine`, `Prop_Egg`, `Prop_Blanket` | táo, bát cháo, bánh, nước, thuốc, trứng, chăn |
+| Đồ nhỏ | `Prop_Apple`, `Prop_Porridge`, `Prop_Egg`, `Prop_Blanket` | táo, bát cháo, trứng, chăn (hàng quầy `Shop_*`: `Docs/SHOP_MODELS_TODO.md`) |
 
 Kích thước lệch cũng không sao: tôi co giãn cho đúng lúc ghép. Mỗi món nên **≤ 3.000 tam giác** (chòi, quầy, hồ ≤ 6.000).
 

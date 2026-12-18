@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Bảng cân bằng kinh tế (quầy hàng 18/12, Docs/ECONOMY.md): mô phỏng 30 ngày cho 3 kiểu người chơi, đọc thẳng config của game.
+        cd Tools/EconomyBalance && dotnet run -c Release [số ngày, mặc định 30]
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Core/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Core/Unity/**" />
+    <Compile Include="../../Assets/PawAI/Scripts/Pet/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Pet/View/**" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Garden/View/**" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Battle/View/**" />
+    <Compile Include="../../Assets/PawAI/Scripts/Economy/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>

@@ -1,7 +1,7 @@
 {
     "name": "PawAI.Economy",
     "rootNamespace": "PawAI.Economy",
-    "references": ["PawAI.Core", "PawAI.Pet"],
+    "references": ["PawAI.Core", "PawAI.Pet", "PawAI.Battle", "PawAI.Garden"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

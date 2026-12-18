@@ -51,8 +51,8 @@ namespace PawAI.Pet
         /// <summary>Thú ốm không chịu xuống hồ tắm (GDD G4).</summary>
         public bool CanBathe => _pets.HasPet && !IsIll;
 
-        /// <summary>Giá thuốc theo giai đoạn (quầy hàng trong vườn bán theo giá này).</summary>
-        public int MedicineCost => Stage == HealthStage.Critical ? _cfg.Health.MedicineCostCritical : _cfg.Health.MedicineCostSick;
+        /// <summary>Giá thuốc chữa được bệnh lúc này (Ốm: thuốc cảm; Nguy kịch: chỉ thuốc đặc trị) — giá ở ShopCatalog.</summary>
+        public int MedicineCost => ShopCatalog.Of(Stage == HealthStage.Critical ? ShopGood.StrongMedicine : ShopGood.Medicine).Price;
 
         /// <summary>Ghi nhận 1 việc chăm kỹ khi thú đang ốm. Trả true nếu vừa đủ 1 lượt (cháo + chăn + lau).</summary>
         public bool MarkCarefulCare(CarefulCareKind kind)
@@ -67,7 +67,7 @@ namespace PawAI.Pet
             return change == HealthChange.RecoveryStarted || change == HealthChange.CarefulRoundDone;
         }
 
-        /// <summary>Cho uống thuốc (đang ốm mới có tác dụng). Mua ở quầy hàng: ShopService trừ <see cref="MedicineCost"/> Coin rồi mới gọi hàm này.</summary>
+        /// <summary>Cho uống thuốc (đang ốm mới có tác dụng). Thuốc mua ở quầy vào túi đồ; ShopService.Use lấy 1 lọ khỏi túi rồi mới gọi hàm này.</summary>
         public bool GiveMedicine()
         {
             if (!_pets.HasPet) return false;

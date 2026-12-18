@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G48)
+## 2. Số liệu & giả định (G1–G62)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -226,10 +226,10 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     - Máy chủ tính Elo + Coin thắng PvP, chặn chỉ số thú vượt trần của giai đoạn, tự tính lực chiến.
     - Coin / đồ / thú vẫn do máy tính, máy chủ chỉ sao lưu.
   - Không cấu hình máy chủ (file `Resources/PawAIServer.txt` trống): chơi offline như trước (mạng giả lập, Elo tính trên máy).
-- **G11 · Kinh tế:**
+- **G11 · Kinh tế:** *(18/12/2026 làm lại: thức ăn phải mua, số thu / chi mới ở **G62** + `Docs/ECONOMY.md`; dưới đây là bản gốc)*
   - Thức ăn cơ bản miễn phí, khởi đầu 200 Coin, thắng PvP +30, quảng cáo +20 Coin / +20 năng lượng.
   - Không có HUD: shop = quầy hàng trên map; đấu Bot = 3 hình nộm; PvP = cổng đấu trường; cài đặt = hòm thư ở cổng.
-- **G11b · Cách cài cụ thể (Phase 5.1, `EconomyConfig` + `EconomyService` + `ShopService`):**
+- **G11b · Cách cài cụ thể (Phase 5.1, `EconomyConfig` + `EconomyService` + `ShopService`):** *(bảng món + giá dưới đây là quầy cũ, 18/12 thay bằng G62)*
   - Ví nằm trong file lưu (bản 3) và là của người chơi: thú mất vẫn còn. File cũ chưa có ví thì được cấp 200 Coin. Ví tối đa 999.999 Coin.
   - Quầy hàng là khu `Shop` ở phía trước bên phải vườn, có lối đá dẫn tới. Mua xong thú dùng ngay, không có túi đồ:
 
@@ -994,6 +994,17 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Tắm do bộ não chọn**, mỗi lần 3 thứ: kiểu tắm (kiểu quen của loài, lội, bơi, **bơi xa ngụp cả người**), cảm giác lúc chạm nước (lạnh / tò mò / thích / vui), cách làm khô (tự chải / **chờ bạn lau khăn** / **chui bụi cọ người** / phơi nắng). Theo loài, tâm trạng, thích nước, tính cách, giờ, mưa nắng, độ bẩn, sức và lần tắm trước (ít lặp kiểu vừa tắm; vừa kêu lạnh thì lần sau ít kêu nữa).
   - **Lau khăn** chỉ khi bạn bảo bé đi tắm (bạn đang ở đó); xoa lên lưng bé tới khi khô = 1 việc chăm sóc (+vui, +tình thân, tập Chăm sóc); rắn / rùa không chờ lau. Chui bụi chỉ khi vườn có bụi và trời không mưa; loài vảy / chim / rồng không chui bụi.
   - **Chỗ đào kho báu**: ụ đất mới xới + góc rương chôn ló lên thay dấu X; đào thì rương trồi lên mở nắp.
+- **G62 · Quầy hàng làm lại + cân bằng Coin (18/12/2026, `Core/Economy/ShopGoods.cs`, `Economy/ShopService.cs`, `Economy/ToyShow.cs`, `Economy/EconomyForecast.cs`, `App/SceneFlowShop.cs`, `Garden/View/ToyShowView.cs`, `Garden/View/GardenHabits.Show.cs`, `Docs/ECONOMY.md`, `Docs/SHOP_MODELS_TODO.md`).** Dat: "Làm lại phần cửa hàng (không giữ các phần trước đó): Thức ăn (hạt, sữa, pate...) đều phải dùng tiền để mua; Mua thêm đồ chơi 1 lần cho bé: Pháo hoa (kèm hiệu ứng bắn pháo hoa) và bé chiêm ngưỡng pháo hoa hoặc sợ núp sau cây hoặc chui vào góc, bụi cây; Thuốc, Vitamin...: các vật phẩm cộng chỉ số năng lượng, chữa bệnh... kiểm tra và làm lại về tỉ lệ kiếm được tiền ... Tránh tình trạng thiếu tiền trầm trọng, hoặc dư tiền quá nhiều."
+  - **Quầy bật mặc định** (`Features.Shop`, không còn là tính năng gác lại) vì thức ăn phải mua. Thẻ chính: Thức ăn · Đồ chơi 1 lần · Thuốc & vitamin · Túi đồ · hạt giống / đồ chơi vườn / phụ kiện / trang trí (đồ lâu dài như cũ) · 2 kiểu quảng cáo.
+  - **Túi đồ** (`GameSave.Bag`, file lưu bản 16, của người chơi: bé mất vẫn còn). Mua theo gói, mỗi món có trần trong túi (chặn mua dồn). Mua thuốc / pháo xong hỏi "Dùng ngay / Cất vào túi".
+  - **Thức ăn** (1 phần = 1 bữa ở khay): Hạt 5 bát / 40 · Táo 4 / 24 · Sữa 4 / 28 · Cá 3 / 33 · **Pate** 3 hộp / 42 (món mới: no 40, vui 14, chén nông, bé liếm) · Cháo 3 / 27 (bé ốm chỉ ăn cháo). Khay chòi ăn lấy từ túi, thẻ chọn món ghi "còn N" / "hết"; hết thì "Ra quầy mua".
+  - **Lưới đỡ**: túi mở đầu 6 hạt + 2 sữa + 2 táo + 1 vitamin; **bát cứu đói** khi túi hết món ăn được + ví không đủ mua gói rẻ nhất + bé đói (no < 35), tối đa 2 bát / ngày; lần ốm đầu thuốc là quà.
+  - **Thuốc & vitamin**: Thuốc cảm 50 (chữa Ốm, không chữa Nguy kịch), Thuốc đặc trị 120 (chữa cả Nguy kịch), Vitamin 3 viên / 36 (+15 năng lượng +10 vui, 1 viên / ngày có tác dụng), Nước tăng lực 25 (+35 năng lượng). Không cho dùng khi không cần (đang khỏe, đầy sức ≥ 92, đã uống thuốc đợt này).
+  - **Đồ chơi 1 lần**: Pháo hoa nhỏ 40 (3 quả), Pháo hoa lớn 90 (8 quả), Đèn trời 30. Hộp pháo đặt trên cỏ cách bé ~3,4 m, ngòi tóe lửa 1,6 s rồi bắn từng quả: vệt sáng vút lên, nổ bung chùm tia nhiều màu + lõi màu khác + tàn lửa rơi + vòng sáng, tiếng nổ. Đèn trời phồng lên rồi bay chầm chậm lắc lư, tắt dần sau 15 s.
+  - **Bé phản ứng theo tính cách** (`ShowRules.Fear` = nhát (1 − gan dạ) + tính cách (Nhút nhát, Thất thường sợ hơn; Tò mò, Nóng nảy, Kiêu hãnh ít sợ) + pháo lớn ồn hơn − quen dần sau mỗi lần xem + chút ngẫu nhiên): sợ < 0,4 **ngồi ngắm** (mỗi tiếng nổ nhún lên reo, +22 vui); < 0,62 **núp sau gốc cây** ló đầu nhìn, nổ to thì rụt lại (+10 vui); cao hơn: **chui bụi** nằm im, bụi run theo tiếng nổ, hoặc (≥ 0,82 / không có bụi gần) **trốn vào góc ổ ngủ** quay lưng co rúm (−4 vui). Hết pháo thì chui ra liếm lông / vẫy đuôi. Đèn trời: luôn ngồi ngắm. Bé ngủ / ốm thì không đốt được.
+  - **Thu nhập giảm, đồ lâu dài ×1,5** (bảng đủ ở `Docs/ECONOMY.md`): quà chuỗi ngày 10…60, nhiệm vụ 6–12 + xong cả 3 là 15, kho báu 5–10, quà tình thân 4–8, điều ước 4, quảng cáo 10, hình nộm 2 / 4 / 6, PvP 20, Thám hiểm 6 + 2 × màn; phụ kiện 120–380, trang trí 180–450, đồ chơi vườn 90–200, gói hạt 25–60.
+  - **Mô phỏng 30 ngày** (`EconomyForecast`, `Tools/EconomyBalance`): chơi ít thu 54 / chi 15 mỗi ngày, ví thấp nhất 82; người chơi thường thu 123 / chi 66, sắm đủ đồ lâu dài ngày 20, ví ngày 30 ≈ 1.060; cày thu 205 / chi 146, đủ đồ ngày 14. Bản cũ: người chơi thường dư ≈ 250 / ngày, hết đồ để mua sau ~1 tuần. Test giữ trong khoảng an toàn.
+  - **Model**: 14 ô (`Zone_Shop` + 13 `Shop_*`) chừa sẵn, thả file vào `Resources/Garden/Props/` là dùng; chưa có file thì quầy / hộp pháo / đèn trời dựng bằng khối. Bỏ ô cũ `Prop_Treat`, `Prop_Drink`, `Prop_Medicine`.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

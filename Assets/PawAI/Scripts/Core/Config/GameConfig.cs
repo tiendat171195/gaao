@@ -60,8 +60,8 @@ namespace PawAI.Core
 
         /// <summary>Từ cấp này, mỗi ngày bé mang 1 món quà nhỏ tặng bạn: ít Coin, đôi khi kèm hạt giống. Tri kỷ: quà gấp đôi.</summary>
         public int GiftLevel = 2;
-        public int GiftCoinsMin = 8;
-        public int GiftCoinsMax = 16;
+        public int GiftCoinsMin = 4;
+        public int GiftCoinsMax = 8;
         public float GiftSeedChance = 0.35f;
         public int DoubleGiftLevel = 5;
 
@@ -190,10 +190,6 @@ namespace PawAI.Core
 
         /// <summary>Đang hồi phục mà quá bấy nhiêu giờ không ai chăm thì tái phát.</summary>
         public float RelapseAfterHours = 24f;
-
-        /// <summary>Giá thuốc (Coin) — bán ở quầy hàng trong vườn (ShopService, Phase 5.1).</summary>
-        public int MedicineCostSick = 60;
-        public int MedicineCostCritical = 150;
 
         // ---- G5: trứng ----
         /// <summary>Thú mất bấy nhiêu giờ sau thì trứng mới nở được.</summary>
@@ -385,7 +381,7 @@ namespace PawAI.Core
 
         // ---- quảng cáo tự nguyện ----
         public int MaxAdsPerDay = 5;
-        public int AdCoins = 20;
+        public int AdCoins = 10;
         public float AdEnergy = 20f;
 
         /// <summary>Năng lượng từ mức này trở lên thì không cho xem quảng cáo lấy năng lượng (tránh phí lượt).</summary>
@@ -394,32 +390,51 @@ namespace PawAI.Core
         /// <summary>Quảng cáo giả lập (MockAdService) dài bấy nhiêu giây.</summary>
         public float MockAdSeconds = 3f;
 
-        // ---- quầy hàng trong vườn (thức ăn thường ở chòi ăn vẫn miễn phí) ----
-        public int TreatPrice = 25;
-        public float TreatSatiety = 15f;
-        public float TreatMood = 25f;
-        public int EnergyDrinkPrice = 30;
-        public float EnergyDrinkEnergy = 30f;
+        // ---- quầy hàng làm lại (18/12): giá từng món ở ShopCatalog (Core/Economy/ShopGoods.cs), luật dùng ở đây ----
+        /// <summary>
+        /// Gói quà chào mừng trong túi đồ lúc mới có túi (người mới / file cũ bản &lt; 16): cặp (ShopGood, số phần).
+        /// 6 bát hạt + 2 chén sữa + 2 quả táo + 1 vitamin = đủ ăn ~2 ngày đầu trong lúc chưa quen quầy hàng.
+        /// </summary>
+        public int[] WelcomeBag = { (int)ShopGood.Kibble, 6, (int)ShopGood.Milk, 2, (int)ShopGood.Apple, 2, (int)ShopGood.Vitamin, 1 };
 
-        /// <summary>No (bánh thưởng) / năng lượng (nước tăng lực) từ mức này trở lên thì quầy không bán: bé không cần.</summary>
-        public float ShopFullAbove = 92f;
+        /// <summary>
+        /// Bát cứu đói (lưới đỡ, tránh "hết tiền → bé đói → ốm → chết"): bé đói dưới mức này, túi hết đồ bé ăn được, ví không đủ mua
+        /// gói rẻ nhất → khay vẫn đưa 1 bát hạt miễn phí, mỗi ngày tối đa RationsPerDay bát.
+        /// </summary>
+        public float RationBelow = 35f;
+        public int RationsPerDay = 2;
+
+        /// <summary>Vitamin: +năng lượng, +vui, hết Mệt (đồng hồ bỏ bê về 0 nếu đang Mệt). Mỗi ngày 1 viên có tác dụng.</summary>
+        public float VitaminEnergy = 15f;
+        public float VitaminMood = 10f;
+
+        /// <summary>Nước tăng lực: +năng lượng.</summary>
+        public float EnergyDrinkEnergy = 35f;
+
+        /// <summary>Năng lượng từ mức này trở lên thì không cho uống nước tăng lực / vitamin (phí).</summary>
+        public float CareFullAbove = 92f;
+
+        /// <summary>Đồ chơi 1 lần: vui thêm theo cách bé xem (ngắm say mê / núp ló đầu ngó / sợ trốn hẳn). Đèn trời: luôn ngắm.</summary>
+        public float ShowAdmireMood = 22f;
+        public float ShowPeekMood = 10f;
+        public float ShowHideMood = -4f;
 
         // ---- phần thưởng ----
         /// <summary>Thắng hình nộm Dễ / Thường / Khó được bấy nhiêu Coin.</summary>
-        public int[] BotWinCoins = { 5, 10, 15 };
+        public int[] BotWinCoins = { 2, 4, 6 };
 
         /// <summary>Thắng PvP (Phase 4.2).</summary>
-        public int PvpWinCoins = 30;
+        public int PvpWinCoins = 20;
 
         // ---- đồ trang trí / phụ kiện (Phase 5.2), chỉ để đẹp ----
         /// <summary>Giá phụ kiện theo thứ tự AccessoryKind: Nơ, Mũ len, Khăn quàng, Vương miện.</summary>
-        public int[] AccessoryPrices = { 80, 120, 100, 250 };
+        public int[] AccessoryPrices = { 120, 180, 150, 380 };   // 18/12 ×1,5 (Docs/ECONOMY.md)
 
         /// <summary>Giá trang trí vườn theo thứ tự DecorKind: Đèn lồng, Ghế gỗ, Cối xay gió, Vòm hoa.</summary>
-        public int[] DecorPrices = { 150, 120, 300, 200 };
+        public int[] DecorPrices = { 220, 180, 450, 300 };
 
         /// <summary>Giá đồ chơi theo thứ tự ToyKind: Bóng, Cần lông vũ, Máy bong bóng (Phase 8.3).</summary>
-        public int[] ToyPrices = { 60, 90, 140 };
+        public int[] ToyPrices = { 90, 140, 200 };
     }
 
     /// <summary>Rank Elo + bậc + mùa giải — GDD mục G10 (Phase 4.3).</summary>

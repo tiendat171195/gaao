@@ -109,6 +109,7 @@ namespace PawAI.App
                 FlushUnlockToast();
                 FlushCareNews();
             });
+            HookShop();   // quầy hàng 18/12: pháo hoa / đèn trời diễn trong vườn
             HookCare(services);   // tình thân, sổ tay, dạy trò, đi dạo (Phase 12)
             if (services.TryGet(out TipService tips))   // vào game sau 1 thời gian vắng: "trong lúc bạn vắng..."
             {
@@ -515,80 +516,6 @@ namespace PawAI.App
             string body = "Hạ đủ số con mỗi loài thì được thưởng Coin (lần đầu gặp cũng có quà).\n" + string.Join("\n", lines);
             GardenUi.ShowChoice("Sổ tay quái rừng · " + adv.MetCount + "/" + shown, body,
                                 new[] { "Quay lại", "Thôi" }, i => { if (i == 0) OpenHuntMap(); });
-        }
-
-        // ------------------------------------------------------------------
-        // Quầy hàng (Phase 5.1)
-        // ------------------------------------------------------------------
-
-        /// <summary>Chạm quầy hàng: thẻ có số Coin, 3 món dùng ngay (xám nếu chưa mua được), Phụ kiện, Trang trí, 2 kiểu quảng cáo, Thôi.</summary>
-        public static void OpenShop()
-        {
-            if (Garden == null || InFight) return;
-            TipDone(TipId.Shop);
-            TutorialDid(TutorialSignal.ShopOpened);
-            var shop = _services.Get<ShopService>();
-            var eco = _services.Get<EconomyService>();
-            EconomyConfig e = eco.Config;
-            var labels = new List<string>();
-            var enabled = new List<bool>();
-            var actions = new List<Action>();
-            foreach (ShopItem item in ShopService.Items)
-            {
-                ShopRefusal r = shop.Check(item);
-                labels.Add(ItemName(item) + " · " + shop.PriceOf(item) + " Coin" + (r == ShopRefusal.None ? "" : " (" + Why(r, item) + ")"));
-                enabled.Add(r == ShopRefusal.None);
-                actions.Add(() => Buy(item));
-            }
-            if (_services.TryGet(out FarmService _))   // vườn rau (Phase 10.2)
-            {
-                labels.Add("Hạt giống cho vườn rau...");
-                enabled.Add(true);
-                actions.Add(OpenSeeds);
-            }
-            labels.Add("Đồ chơi cho bé...");
-            enabled.Add(true);
-            actions.Add(OpenToys);
-            labels.Add("Phụ kiện cho bé...");
-            enabled.Add(true);
-            actions.Add(OpenAccessories);
-            labels.Add("Trang trí vườn...");
-            enabled.Add(true);
-            actions.Add(OpenDecor);
-            AdRefusal coinAd = eco.CanWatchAd(AdReward.Coins);
-            labels.Add("Xem quảng cáo: +" + e.AdCoins + " Coin" + AdNote(coinAd));
-            enabled.Add(coinAd == AdRefusal.None);
-            actions.Add(() => WatchAd(AdReward.Coins));
-            AdRefusal energyAd = eco.CanWatchAd(AdReward.Energy);
-            labels.Add("Xem quảng cáo: +" + e.AdEnergy.ToString("0") + " năng lượng" + AdNote(energyAd));
-            enabled.Add(energyAd == AdRefusal.None);
-            actions.Add(() => WatchAd(AdReward.Energy));
-            labels.Add("Thôi");
-            enabled.Add(true);
-            actions.Add(null);
-            string body = "Bạn có " + eco.Coins + " Coin · quảng cáo còn " + eco.AdsLeftToday + "/" + eco.MaxAdsPerDay + " lượt hôm nay\n" +
-                          "Đồ ăn thường ở chòi ăn vẫn miễn phí";
-            GardenUi.ShowChoice("Quầy hàng", body, labels.ToArray(), i => actions[i]?.Invoke(), enabled.ToArray());
-        }
-
-        private static void Buy(ShopItem item)
-        {
-            var shop = _services.Get<ShopService>();
-            int price = shop.PriceOf(item);
-            ShopRefusal r = shop.Buy(item);
-            if (r != ShopRefusal.None)
-            {
-                GardenUi.Toast("Chưa mua được: " + Why(r, item));
-                return;
-            }
-            PetController pet = Garden != null ? Garden.Pet : null;
-            if (pet != null && pet.Avatar != null) pet.Avatar.PlayEat();   // bé ăn bánh / uống nước / uống thuốc ngay
-            ShopStallView stall = pet != null ? UnityEngine.Object.FindAnyObjectByType<ShopStallView>() : null;
-            if (stall != null)   // có model ngoài Prop_Treat / Prop_Drink / Prop_Medicine: món bay từ quầy vào miệng bé
-                PawAI.Core.Unity.PropFly.Launch(item == ShopItem.Treat ? "Prop_Treat" : item == ShopItem.Medicine ? "Prop_Medicine" : "Prop_Drink",
-                                                Garden.transform, stall.transform.position + Vector3.up * 1.1f, () => pet != null ? pet.MouthPosition : Vector3.zero, 0.6f, 0f, 0.8f);
-            PawAI.Core.Unity.Sfx.PlayVaried(item == ShopItem.Treat ? PawAI.Core.Audio.SoundId.Munch : PawAI.Core.Audio.SoundId.Gulp, 0.5f);
-            GardenUi.Toast(ItemName(item) + ": -" + price + " Coin · còn " + _services.Get<EconomyService>().Coins + " Coin");
         }
 
         // ------------------------------------------------------------------
@@ -1631,23 +1558,6 @@ namespace PawAI.App
                                   () => "Bản dev chưa có quảng cáo thật.\nXem hết để nhận thưởng · còn " +
                                         Mathf.CeilToInt(Mathf.Max(0f, mock.SecondsLeft)) + " giây",
                                   "Bỏ qua (không nhận thưởng)", mock.Skip);
-        }
-
-        private static string ItemName(ShopItem item) =>
-            item == ShopItem.Medicine ? "Thuốc chữa bệnh" : item == ShopItem.Treat ? "Bánh thưởng (no + vui)" : "Nước tăng lực";
-
-        private static string Why(ShopRefusal r, ShopItem item)
-        {
-            switch (r)
-            {
-                case ShopRefusal.NoPet: return "chưa có thú";
-                case ShopRefusal.NotIll: return "bé đang khỏe";
-                case ShopRefusal.AlreadyMedicated: return "đã uống thuốc rồi";
-                case ShopRefusal.Sleeping: return "bé đang ngủ";
-                case ShopRefusal.NotNeeded: return item == ShopItem.Treat ? "bé no rồi" : "bé còn khỏe re";
-                case ShopRefusal.NotEnoughCoins: return "thiếu Coin";
-                default: return r.ToString();
-            }
         }
 
         private static string AdNote(AdRefusal r)

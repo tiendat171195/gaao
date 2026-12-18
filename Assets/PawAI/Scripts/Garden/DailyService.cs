@@ -11,13 +11,14 @@ namespace PawAI.Garden
     public sealed class DailyConfig
     {
         /// <summary>Xong cả 3 nhiệm vụ hôm nay thì được thêm bấy nhiêu Coin.</summary>
-        public int AllDoneBonusCoins = 40;
+        public int AllDoneBonusCoins = 15;
 
         /// <summary>
         /// Quà mở game ngày 1..7 của chuỗi (sang ngày 8 quay lại ngày 1). Phase 23: lỡ ngày thì không về ngày 1, mỗi ngày lỡ lùi
-        /// StreakStepBackPerMissedDay bậc (0 = về ngày 1 như cũ). Ngày 7 = 150 Coin.
+        /// StreakStepBackPerMissedDay bậc (0 = về ngày 1 như cũ). Ngày 7 = 60 Coin.
+        /// 18/12 (Docs/ECONOMY.md): hạ từ 20…150 xuống 10…60 — thức ăn giờ phải mua, nhưng thu cũ dư gấp ~3 lần chi.
         /// </summary>
-        public int[] StreakCoins = { 20, 25, 30, 35, 40, 50, 150 };
+        public int[] StreakCoins = { 10, 15, 15, 20, 20, 25, 60 };
         public int StreakStepBackPerMissedDay = 1;
 
         /// <summary>Mỗi ngày có bấy nhiêu điểm đào kho báu trong vườn; thú phải đứng cách điểm đào ≤ DigReach mét mới đào được.</summary>
@@ -25,14 +26,14 @@ namespace PawAI.Garden
         public float DigReach = 1.6f;
 
         /// <summary>Đào được: phần lớn là Coin; đôi khi là bánh (no + vui) hoặc nước tăng lực (năng lượng), kèm ít Coin.</summary>
-        public int DigCoinsMin = 10;
-        public int DigCoinsMax = 25;
+        public int DigCoinsMin = 5;
+        public int DigCoinsMax = 10;
         public float DigTreatChance = 0.15f;
         public float DigEnergyChance = 0.15f;
         public float DigTreatSatiety = 15f;
         public float DigTreatMood = 15f;
         public float DigEnergy = 15f;
-        public int DigSideCoins = 5;
+        public int DigSideCoins = 3;
 
         /// <summary>Nhiệm vụ vuốt ve: 2 lần vuốt cách nhau ít nhất bấy nhiêu giây mới tính (như lúc bé được cộng vui).</summary>
         public float CuddleGapSeconds = 4f;
@@ -106,28 +107,28 @@ namespace PawAI.Garden
 
         private static readonly QuestDef[] CareQuests =
         {
-            new QuestDef(QuestKind.Feed, 3, 15), new QuestDef(QuestKind.Bathe, 1, 15),
-            new QuestDef(QuestKind.Cuddle, 5, 10), new QuestDef(QuestKind.Workout, 1, 15),
+            new QuestDef(QuestKind.Feed, 3, 8), new QuestDef(QuestKind.Bathe, 1, 8),
+            new QuestDef(QuestKind.Cuddle, 5, 6), new QuestDef(QuestKind.Workout, 1, 8),
         };
 
         /// <summary>Có đồ chơi thì thêm vào nhóm việc chăm (Phase 8.3).</summary>
-        private static readonly QuestDef PlayQuest = new QuestDef(QuestKind.Play, 3, 15);
+        private static readonly QuestDef PlayQuest = new QuestDef(QuestKind.Play, 3, 8);
 
         /// <summary>Có vườn rau thì thêm "thu hoạch 1 luống" vào nhóm việc chăm (Phase 10.3).</summary>
-        private static readonly QuestDef HarvestQuest = new QuestDef(QuestKind.Harvest, 1, 15);
+        private static readonly QuestDef HarvestQuest = new QuestDef(QuestKind.Harvest, 1, 8);
 
         /// <summary>Dạy / bảo bé làm trò + dẫn bé đi dạo (Phase 12) vào nhóm việc chăm.</summary>
-        private static readonly QuestDef TrickQuest = new QuestDef(QuestKind.Trick, 3, 15);
-        private static readonly QuestDef WalkQuest = new QuestDef(QuestKind.Walk, 1, 20);
+        private static readonly QuestDef TrickQuest = new QuestDef(QuestKind.Trick, 3, 8);
+        private static readonly QuestDef WalkQuest = new QuestDef(QuestKind.Walk, 1, 10);
 
         /// <summary>Hiểu ý bé (Phase 13.1) vào nhóm việc chăm.</summary>
-        private static readonly QuestDef WishQuest = new QuestDef(QuestKind.Wish, 2, 20);
+        private static readonly QuestDef WishQuest = new QuestDef(QuestKind.Wish, 2, 10);
 
         private static readonly QuestDef[] BattleQuests =
         {
-            new QuestDef(QuestKind.WinAdventure, 2, 25), new QuestDef(QuestKind.AdventureStar, 1, 25),
-            new QuestDef(QuestKind.WinBattle, 2, 20), new QuestDef(QuestKind.PlayPvp, 1, 20),
-            new QuestDef(QuestKind.Hunt, 8, 20),   // Phase 10.3: hạ 8 quái rừng khi đi săn (thua vẫn tính số con đã hạ)
+            new QuestDef(QuestKind.WinAdventure, 2, 12), new QuestDef(QuestKind.AdventureStar, 1, 12),
+            new QuestDef(QuestKind.WinBattle, 2, 10), new QuestDef(QuestKind.PlayPvp, 1, 10),
+            new QuestDef(QuestKind.Hunt, 8, 10),   // Phase 10.3: hạ 8 quái rừng khi đi săn (thua vẫn tính số con đã hạ)
         };
 
         private readonly PetService _pets;
@@ -623,9 +624,32 @@ namespace PawAI.Garden
             if (_starsLeft != null && !_starsLeft()) battles.RemoveAll(q => q.Kind == QuestKind.AdventureStar);
             if (HasPvp != null && !HasPvp()) battles.RemoveAll(q => q.Kind == QuestKind.PlayPvp);
             list.Add(New(battles[rng.Next(battles.Count)]));
-            if (rng.NextDouble() < 0.6) list.Add(New(new QuestDef(QuestKind.Dig, Math.Max(1, _cfg.DigSpotsPerDay), 15)));
+            if (rng.NextDouble() < 0.6) list.Add(New(new QuestDef(QuestKind.Dig, Math.Max(1, _cfg.DigSpotsPerDay), DigQuestCoins)));
             else list.Add(New(cares[(care + 1 + rng.Next(cares.Count - 1)) % cares.Count]));
             return list;
+        }
+
+        private const int DigQuestCoins = 8;
+
+        /// <summary>
+        /// Coin trung bình 3 nhiệm vụ 1 ngày theo đúng cách bốc (1 việc chăm + 1 việc đấu + 60% đào / 40% thêm 1 việc chăm) — cho
+        /// EconomyForecast (Docs/ECONOMY.md). Nhóm việc chăm tính đủ món (có đồ chơi, vườn rau, trò, đi dạo, mong muốn).
+        /// </summary>
+        public static float ExpectedQuestCoins(bool pvp)
+        {
+            var cares = new List<QuestDef>(CareQuests) { PlayQuest, HarvestQuest, TrickQuest, WalkQuest, WishQuest };
+            float care = 0f, battle = 0f;
+            foreach (QuestDef q in cares) care += q.Coins;
+            care /= cares.Count;
+            int n = 0;
+            foreach (QuestDef q in BattleQuests)
+            {
+                if (!pvp && q.Kind == QuestKind.PlayPvp) continue;
+                battle += q.Coins;
+                n++;
+            }
+            battle /= Math.Max(1, n);
+            return care + battle + 0.6f * DigQuestCoins + 0.4f * care;
         }
 
         private static QuestState New(QuestDef d) => new QuestState { Kind = d.Kind, Target = d.Target, Coins = d.Coins };

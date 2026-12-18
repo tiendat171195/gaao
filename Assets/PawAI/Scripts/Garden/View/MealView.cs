@@ -58,6 +58,7 @@ namespace PawAI.Garden.View
                 case FoodKind.Milk: return Prim.Hex("#FFFDF4");
                 case FoodKind.Porridge: return Prim.Hex("#FFF3D6");
                 case FoodKind.Snack: return Prim.Hex("#D9A066");
+                case FoodKind.Pate: return Prim.Hex("#C98A6E");   // pate: hồng nâu trên chén nông
                 default: return Prim.Hex("#F2A65A");
             }
         }

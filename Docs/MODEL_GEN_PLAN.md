@@ -42,7 +42,7 @@ Nguồn: `Docs/GDD.md` (G15, G21b), `Docs/SPECIES_SPEC.md` mục 13, `Docs/GARDE
   cần soát chỗ bé nằm (đệm thấp, mái không che bé).
 - **Vào Phase 1:** `Tree_Apple`, `Rock_Medium`, `Plant_Reeds`, `Plant_Mushroom`, `Prop_Egg`, `Prop_EggNest`, 5 Ultimate. (`FarmBed`, `Prop_Strawberry`, `Prop_Carrot` thuộc vườn rau: Dat ẩn ở Phase 1, gen sau.)
 - **`Prop_Egg` chuyển từ Hunyuan sang Meshy:** trứng nở là cảnh mở đầu game, nhìn gần, nên cần đẹp như mèo. Chỗ của nó bên Hunyuan thay bằng ổ rơm `Prop_EggNest`.
-- **Ra khỏi Phase 1 (giữ bản code):** `Zone_Shop`, `Mailbox`, `Dummy_0`, `ArenaGate`, `Prop_DishBowl`, `Prop_Treat`, `Acc_Bow`, `Acc_Beanie`, `Toy_Ball`.
+- **Ra khỏi Phase 1 (giữ bản code):** `Mailbox`, `Dummy_0`, `ArenaGate`, `Prop_DishBowl`, `Acc_Bow`, `Acc_Beanie`, `Toy_Ball`. 18/12: quầy hàng bật lại, `Zone_Shop` + hàng quầy `Shop_*` đang gen (`Docs/SHOP_MODELS_TODO.md`).
 - Việc code cần làm (0 credit) ở mục 6.
 
 ---
@@ -386,7 +386,7 @@ Thêm `Tree_Birch`, `Tree_Cherry`, `Tree_Willow`, `Bush_Flower` riêng thì bỏ
 | Cây | `Tree_Birch`, `Tree_Cherry`, `Tree_Willow` | 3 × 30 = 90 |
 | Bụi, rào | `Bush_Flower`, `Fence_GatePost` | 2 × 20 = 40 |
 | Trái cây | `Prop_Blueberry`, `Prop_Pumpkin` | 40 |
-| Đồ bếp, thức ăn | `Prop_DishBowl`, `Prop_Treat`, `Prop_FruitBasket`, `Prop_CookPot`, `Prop_Porridge`, `Prop_Drink`, `Prop_Medicine` | 140 |
+| Đồ bếp, thức ăn | `Prop_DishBowl`, `Prop_FruitBasket`, `Prop_CookPot`, `Prop_Porridge` (18/12: hàng quầy `Shop_*` ở `Docs/SHOP_MODELS_TODO.md`) | 80 |
 | Đồ chơi | `Toy_Ball`, `Toy_FeatherWand`, `Toy_BubbleMachine` | 60 |
 | Phụ kiện | `Acc_Bow`, `Acc_Beanie`, `Acc_Scarf`, `Acc_Crown` | 80 |
 | Khu chơi | `Zone_Shop` (30), `Mailbox`, `Dummy_0`, `ArenaGate` (30), `AdventureSign`, `NotebookStump` | 140 |
@@ -399,7 +399,6 @@ Prompt phần riêng:
 - `Dummy_0`: `a straw training dummy on a wooden post, about 2 meters tall, cloth wrapped body, neutral beige`
 - `ArenaGate`: `a wooden arena gate with two pillars about 2.4 meters tall, a crossbeam with banners, seen from the front`
 - `Prop_DishBowl`: `a wooden bowl filled with a smooth colorful stew, no steam`
-- `Prop_Treat`: `a fish-shaped cookie pet treat`
 - `Acc_Bow`: `a pink satin hair bow`
 - `Acc_Beanie`: `a knitted beanie hat with a pompom on top, empty, no head inside`
 - `Toy_Ball`: `a bouncy rubber ball with two-color stripes`
@@ -414,8 +413,6 @@ Prompt phần riêng:
 - `Prop_FruitBasket`: `a woven wicker basket, empty, with a handle`
 - `Prop_CookPot`: `a small round clay cooking pot with a lid, on three little feet`
 - `Prop_Porridge`: `a ceramic bowl of white rice porridge with a wooden spoon`
-- `Prop_Drink`: `a small glass milk bottle with a blue cap`
-- `Prop_Medicine`: `a small round medicine bottle with a red cross label and a cork`
 - `Toy_FeatherWand`: `a cat teaser wand: wooden stick with a short string and a bunch of colorful feathers, the string hangs and touches the feathers`
 - `Toy_BubbleMachine`: `a small toy bubble machine box with a round wand opening and a fan, pastel colors`
 - `Acc_Scarf`: `a knitted scarf wrapped in a ring shape as if around a neck, empty, ends hanging down`

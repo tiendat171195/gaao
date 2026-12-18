@@ -5,7 +5,7 @@ using PawAI.Pet;
 
 namespace PawAI.Economy
 {
-    /// <summary>Thưởng khi xem hết 1 quảng cáo: +20 Coin, hoặc +20 năng lượng cho thú (GDD G11).</summary>
+    /// <summary>Thưởng khi xem hết 1 quảng cáo: +10 Coin (18/12, trước 20), hoặc +20 năng lượng cho thú (GDD G11).</summary>
     public enum AdReward { Coins = 0, Energy = 1 }
 
     /// <summary>Lý do không cho xem quảng cáo lúc này (khác None = không chiếu gì cả).</summary>

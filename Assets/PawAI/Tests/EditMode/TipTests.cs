@@ -47,7 +47,7 @@ namespace PawAI.Tests
             StringAssert.Contains("cháo", first);
             StringAssert.Contains("đắp chăn", first);
             StringAssert.Contains("lau người", first);
-            StringAssert.DoesNotContain("quầy hàng", first, "Phase 1 không có thuốc");
+            StringAssert.Contains("quầy hàng", first, "18/12: quầy bán thuốc cảm / thuốc đặc trị");
             Assert.Greater(_tips.Seconds(TipId.Sick), _tips.Seconds(TipId.Feed), "mẹo chữa bệnh hiện lâu hơn");
 
             _f.Health.MarkCarefulCare(CarefulCareKind.Porridge);
@@ -181,6 +181,7 @@ namespace PawAI.Tests
         public void Discovery_Phase1_NoShop_WalkAndArenaBack()
         {
             Features.Reset();   // bản Phase 1: mẹo bong bóng bật, bỏ mẹo của tính năng đang gác
+            Features.Shop = false;   // 18/12 quầy bật mặc định; ở đây soát lúc tắt quầy
             foreach (TipId id in new[] { TipId.Move, TipId.Pet, TipId.Lead, TipId.Feed, TipId.Bathe, TipId.Sleep }) _tips.Done(id);
             var shown = new List<TipId>();
             for (int i = 0; i < 1200; i++)

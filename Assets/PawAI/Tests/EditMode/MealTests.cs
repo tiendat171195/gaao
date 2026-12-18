@@ -284,7 +284,7 @@ namespace PawAI.Tests
         [Test]
         public void Save_V15_KeepsMeals_OldFileStartsNotThirsty()
         {
-            Assert.AreEqual(15, GameSave.CurrentVersion);
+            Assert.AreEqual(16, GameSave.CurrentVersion);
             var f = new GardenFixture();
             MealService m = Meals(f);
             m.Ate(FoodKind.Fish);

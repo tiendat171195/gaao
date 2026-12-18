@@ -27,7 +27,8 @@ namespace PawAI.Tests
             int coins = _eco.Coins;
             var added = new System.Collections.Generic.List<ToyAdded>();
             _bus.Subscribe<ToyAdded>(added.Add);
-            Features.Reset();   // Phase 1: chưa có quầy hàng
+            Features.Reset();
+            Features.Shop = false;   // quầy tắt (18/12 quầy bật mặc định): tặng bóng để bé có cái chơi
             Assert.IsTrue(_cos.GrantStarterToy());
             Assert.IsTrue(_cos.Owns(ToyKind.Ball));
             Assert.AreEqual(coins, _eco.Coins, "tặng, không trừ Coin");
@@ -44,6 +45,9 @@ namespace PawAI.Tests
             finally { Features.Reset(); }
             Assert.AreEqual(0, _pets.Cosmetics.Toys.Count);
         }
+
+        [TearDown]
+        public void ResetFeatures() => Features.Reset();
 
         [SetUp]
         public void SetUp()
@@ -69,21 +73,21 @@ namespace PawAI.Tests
         {
             var changes = new List<AccessoryChanged>();
             _bus.Subscribe<AccessoryChanged>(changes.Add);
-            Assert.AreEqual(80, _cos.PriceOf(AccessoryKind.Bow));
+            Assert.AreEqual(120, _cos.PriceOf(AccessoryKind.Bow));
             Assert.AreEqual(CosmeticRefusal.None, _cos.Buy(AccessoryKind.Bow));
-            Assert.AreEqual(120, _eco.Coins);
+            Assert.AreEqual(80, _eco.Coins);
             Assert.IsTrue(_cos.Owns(AccessoryKind.Bow));
             Assert.AreEqual(AccessoryKind.Bow, _cos.Equipped, "mua xong đeo luôn");
             Assert.AreEqual(1, changes.Count);
             Assert.AreEqual(AccessoryKind.Bow, changes[0].Equipped);
             Assert.AreEqual(CosmeticRefusal.AlreadyOwned, _cos.Buy(AccessoryKind.Bow), "có rồi thì không bán lại");
-            Assert.AreEqual(120, _eco.Coins);
+            Assert.AreEqual(80, _eco.Coins);
         }
 
         [Test]
         public void Accessory_NotEnoughCoins_KeepsEverything()
         {
-            Assert.AreEqual(250, _cos.PriceOf(AccessoryKind.Crown));
+            Assert.AreEqual(380, _cos.PriceOf(AccessoryKind.Crown));
             Assert.AreEqual(CosmeticRefusal.NotEnoughCoins, _cos.Buy(AccessoryKind.Crown));
             Assert.AreEqual(200, _eco.Coins);
             Assert.IsFalse(_cos.Owns(AccessoryKind.Crown));
@@ -113,21 +117,21 @@ namespace PawAI.Tests
             var added = new List<DecorAdded>();
             _bus.Subscribe<DecorAdded>(added.Add);
             Assert.AreEqual(CosmeticRefusal.None, _cos.Buy(DecorKind.Bench));
-            Assert.AreEqual(80, _eco.Coins);
+            Assert.AreEqual(20, _eco.Coins);
             Assert.IsTrue(_cos.Owns(DecorKind.Bench));
             Assert.AreEqual(1, added.Count);
             Assert.AreEqual(DecorKind.Bench, added[0].Kind);
             Assert.AreEqual(CosmeticRefusal.AlreadyOwned, _cos.Buy(DecorKind.Bench));
             Assert.AreEqual(CosmeticRefusal.NotEnoughCoins, _cos.Buy(DecorKind.Windmill));
             Assert.AreEqual(CosmeticRefusal.Invalid, _cos.CheckBuy(DecorKind.None));
-            Assert.AreEqual(80, _eco.Coins);
+            Assert.AreEqual(20, _eco.Coins);
             Assert.AreEqual(1, added.Count);
         }
 
         [Test]
         public void Cosmetics_SurviveRestartAndPetDeath()
         {
-            _eco.Add(300, "thử");
+            _eco.Add(420, "thử");
             _cos.Buy(AccessoryKind.Scarf);
             _cos.Buy(DecorKind.Lanterns);
             _pets.SetNeglectForDebug(_cfg.Health.DeathAfterHours + 1);
@@ -169,7 +173,7 @@ namespace PawAI.Tests
             foreach (AccessoryKind a in CosmeticsService.Accessories) Assert.IsTrue(_cos.Owns(a));
             foreach (DecorKind d in CosmeticsService.Decorations) Assert.IsTrue(_cos.Owns(d));
             Assert.AreEqual(4, added.Count, "mỗi món trang trí báo đúng 1 lần (ghế đã mua trước)");
-            Assert.AreEqual(80, _eco.Coins, "công cụ test không trừ Coin");
+            Assert.AreEqual(20, _eco.Coins, "công cụ test không trừ Coin");
             Assert.AreEqual(AccessoryKind.None, _cos.Equipped, "có đồ nhưng chưa tự đeo");
         }
 

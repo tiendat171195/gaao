@@ -425,6 +425,12 @@ namespace PawAI.Garden.View
                 case HabitKind.Drink:
                     BeginDrink(plan, pos);
                     break;
+                case HabitKind.ShowWatch:
+                case HabitKind.ShowPeekTree:
+                case HabitKind.ShowHideBush:
+                case HabitKind.ShowHideCorner:   // pháo hoa / đèn trời mua ở quầy (GardenHabits.Show.cs)
+                    BeginShow(plan, pos);
+                    break;
                 case HabitKind.Toilet:
                     if (_toilet == null) { plan.Kind = HabitKind.Explore; _goal = PointNear(pos, 2f, 4f); break; }
                     _toSand = false;
@@ -505,6 +511,10 @@ namespace PawAI.Garden.View
                 case HabitKind.CatchBug: CatchBug(pc, sa, pos, dt); break;
                 case HabitKind.Toilet: Toilet(pc, sa, pos, dt); break;
                 case HabitKind.Drink: Drink(pc, pos, dt); break;
+                case HabitKind.ShowWatch:
+                case HabitKind.ShowPeekTree:
+                case HabitKind.ShowHideBush:
+                case HabitKind.ShowHideCorner: ShowReact(pc, sa, pos, dt); break;
                 default: Explore(pc, sa, pos, dt); break;
             }
             if (late && _plan != null) Done(pc);

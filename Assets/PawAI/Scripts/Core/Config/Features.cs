@@ -36,8 +36,9 @@ namespace PawAI.Core
         public static bool Kitchen;
 
         /// <summary>
-        /// Quầy hàng + phụ kiện (quầy trong vườn, chạm Coin trên HUD = mở quầy, thuốc / bánh / nước / đồ chơi / phụ kiện / trang trí /
-        /// quảng cáo; quà Vương miện lúc lên Ultimate đổi thành Coin). Đồ chơi chỉ bán ở quầy nên ẩn quầy thì chưa có đồ chơi.
+        /// Quầy hàng (quầy trong vườn, chạm Coin trên HUD = mở quầy): kệ Thức ăn (hạt, sữa, pate... mọi món ở khay chòi ăn đều mua
+        /// bằng Coin), Đồ chơi 1 lần (pháo hoa, đèn trời), Thuốc &amp; vitamin, Túi đồ, cùng đồ lâu dài (đồ chơi vườn, phụ kiện,
+        /// trang trí) và quảng cáo. Dat 18/12 làm lại quầy: bật mặc định, không còn tính là "gác lại" (thức ăn phải mua ở đây).
         /// </summary>
         public static bool Shop;
 
@@ -98,7 +99,7 @@ namespace PawAI.Core
             Tower = true;   // Dat 16/12
             Tricks = false;
             Kitchen = false;
-            Shop = false;
+            Shop = true;   // Dat 18/12: quầy hàng làm lại, thức ăn mua bằng Coin
             SeedShop = false;
             Book = false;
             Quests = false;
@@ -124,11 +125,11 @@ namespace PawAI.Core
             TrainingGround = true;
         }
 
-        /// <summary>Mọi tính năng gác lại đều đang tắt (đúng bản Phase 1). Đi dạo, PvP, Leo tháp, sân tập không còn là gác lại.</summary>
-        public static bool IsPhase1 => !Tricks && !Kitchen && !Shop && !SeedShop && !Book && !Quests && !Memorial;
+        /// <summary>Mọi tính năng gác lại đều đang tắt (đúng bản Phase 1). Đi dạo, PvP, Leo tháp, sân tập, quầy hàng không còn là gác lại.</summary>
+        public static bool IsPhase1 => !Tricks && !Kitchen && !SeedShop && !Book && !Quests && !Memorial;
 
         /// <summary>Số tính năng gác lại đang bật (bảng DEV hiện).</summary>
-        public static int DeferredOn => (Tricks ? 1 : 0) + (Kitchen ? 1 : 0) + (Shop ? 1 : 0) + (SeedShop ? 1 : 0) + (Book ? 1 : 0) +
+        public static int DeferredOn => (Tricks ? 1 : 0) + (Kitchen ? 1 : 0) + (SeedShop ? 1 : 0) + (Book ? 1 : 0) +
                                        (Quests ? 1 : 0) + (Memorial ? 1 : 0);
     }
 }

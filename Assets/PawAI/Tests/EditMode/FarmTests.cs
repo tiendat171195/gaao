@@ -75,7 +75,7 @@ namespace PawAI.Tests
         public void Pumpkin_DryAndWetSchedule_RipeTimePredicted()
         {
             Assert.AreEqual(FarmResult.Ok, _farm.BuySeeds(CropKind.Pumpkin));
-            Assert.AreEqual(60, _wallet.Coins);
+            Assert.AreEqual(40, _wallet.Coins);
             Assert.AreEqual(2, _farm.Seeds(CropKind.Pumpkin));
             _farm.Plant(0, CropKind.Pumpkin);   // 10 giờ
             DateTime t0 = _f.Time.UtcNow;

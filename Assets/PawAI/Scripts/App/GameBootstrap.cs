@@ -117,7 +117,8 @@ namespace PawAI.App
             Services.Register(ads);
             Services.Register(economy);
             Services.Register<ICoinWallet>(economy);   // màn đấu cộng Coin khi thắng Bot qua interface này
-            Services.Register(new ShopService(_pets, health, economy, bus, cfg, log));
+            var shop = new ShopService(_pets, health, economy, time, bus, cfg, log);   // quầy hàng làm lại 18/12: mua vào túi đồ
+            Services.Register(shop);
             var cosmetics = new CosmeticsService(_pets, economy, bus, cfg, log);   // phụ kiện + trang trí (Phase 5.2)
             Services.Register(cosmetics);
             cosmetics.GrantStarterToy();   // Phase 1: chưa có quầy hàng → tặng sẵn trái bóng
@@ -254,7 +255,7 @@ namespace PawAI.App
             // Phase 20.5: tập tính vườn theo loài + bé tự khoe kỹ năng của dạng Loài × Hệ (theo tính nết bộ não, giờ, trời)
             var toilet = new ToiletService(_pets, time, bus);   // vườn 16/12: bé đi vệ sinh, tập ra góc cát, bạn dọn / cào cát
             Services.Register(toilet);
-            var meals = new MealService(_pets, care, time, bus) { Heat = () => weather.SunHeatNow };   // Dat 16/12: bữa ăn từ từ, menu, khát nước
+            var meals = new MealService(_pets, care, time, bus) { Heat = () => weather.SunHeatNow, Pantry = Features.Shop ? shop : null };   // 18/12: món khay lấy từ túi đồ (quầy tắt: khay miễn phí như cũ)   // Dat 16/12: bữa ăn từ từ, menu, khát nước
             Services.Register(meals);
             Services.Register(new HabitService(_pets)
             {

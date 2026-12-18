@@ -1,0 +1,494 @@
+{
+ "slots": [
+  {
+   "name": "Zone_Shop",
+   "title": "Quầy hàng",
+   "kind": "Prop",
+   "size": [
+    2.2,
+    2.6,
+    1.25
+   ],
+   "min": [
+    -1.1,
+    0.0,
+    -0.625
+   ],
+   "max": [
+    1.1,
+    2.6,
+    0.625
+   ],
+   "catalog": [
+    2.2,
+    2.6,
+    1.25
+   ],
+   "tris": 0,
+   "budget": 6000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_Kibble",
+   "title": "Túi hạt (5 bát)",
+   "kind": "Prop",
+   "size": [
+    0.22,
+    0.3,
+    0.12
+   ],
+   "min": [
+    -0.11,
+    -0.15,
+    -0.06
+   ],
+   "max": [
+    0.11,
+    0.15,
+    0.06
+   ],
+   "catalog": [
+    0.22,
+    0.3,
+    0.12
+   ],
+   "tris": 0,
+   "budget": 1200,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_Fish",
+   "title": "Gói cá (3 con)",
+   "kind": "Prop",
+   "size": [
+    0.3,
+    0.08,
+    0.14
+   ],
+   "min": [
+    -0.15,
+    -0.04,
+    -0.07
+   ],
+   "max": [
+    0.15,
+    0.04,
+    0.07
+   ],
+   "catalog": [
+    0.3,
+    0.08,
+    0.14
+   ],
+   "tris": 0,
+   "budget": 1200,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_Apple",
+   "title": "Túi táo (4 quả)",
+   "kind": "Prop",
+   "size": [
+    0.22,
+    0.24,
+    0.18
+   ],
+   "min": [
+    -0.11,
+    -0.12,
+    -0.09
+   ],
+   "max": [
+    0.11,
+    0.12,
+    0.09
+   ],
+   "catalog": [
+    0.22,
+    0.24,
+    0.18
+   ],
+   "tris": 0,
+   "budget": 1200,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_Milk",
+   "title": "Hộp sữa (4 chén)",
+   "kind": "Prop",
+   "size": [
+    0.1,
+    0.22,
+    0.1
+   ],
+   "min": [
+    -0.05,
+    -0.11,
+    -0.05
+   ],
+   "max": [
+    0.05,
+    0.11,
+    0.05
+   ],
+   "catalog": [
+    0.1,
+    0.22,
+    0.1
+   ],
+   "tris": 0,
+   "budget": 1000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_Pate",
+   "title": "Hộp pate (3 hộp)",
+   "kind": "Prop",
+   "size": [
+    0.14,
+    0.07,
+    0.14
+   ],
+   "min": [
+    -0.07,
+    -0.035,
+    -0.07
+   ],
+   "max": [
+    0.07,
+    0.035,
+    0.07
+   ],
+   "catalog": [
+    0.14,
+    0.07,
+    0.14
+   ],
+   "tris": 0,
+   "budget": 1000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_Porridge",
+   "title": "Gói cháo (3 bát, cho bé ốm)",
+   "kind": "Prop",
+   "size": [
+    0.16,
+    0.22,
+    0.08
+   ],
+   "min": [
+    -0.08,
+    -0.11,
+    -0.04
+   ],
+   "max": [
+    0.08,
+    0.11,
+    0.04
+   ],
+   "catalog": [
+    0.16,
+    0.22,
+    0.08
+   ],
+   "tris": 0,
+   "budget": 1000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_FireworksSmall",
+   "title": "Hộp pháo hoa nhỏ (3 quả)",
+   "kind": "Prop",
+   "size": [
+    0.3,
+    0.32,
+    0.3
+   ],
+   "min": [
+    -0.15,
+    0.0,
+    -0.15
+   ],
+   "max": [
+    0.15,
+    0.32,
+    0.15
+   ],
+   "catalog": [
+    0.3,
+    0.32,
+    0.3
+   ],
+   "tris": 0,
+   "budget": 2000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_FireworksBig",
+   "title": "Hộp pháo hoa lớn (8 quả)",
+   "kind": "Prop",
+   "size": [
+    0.5,
+    0.45,
+    0.4
+   ],
+   "min": [
+    -0.25,
+    0.0,
+    -0.2
+   ],
+   "max": [
+    0.25,
+    0.45,
+    0.2
+   ],
+   "catalog": [
+    0.5,
+    0.45,
+    0.4
+   ],
+   "tris": 0,
+   "budget": 2500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_SkyLantern",
+   "title": "Đèn trời",
+   "kind": "Prop",
+   "size": [
+    0.4,
+    0.55,
+    0.4
+   ],
+   "min": [
+    -0.2,
+    -0.275,
+    -0.2
+   ],
+   "max": [
+    0.2,
+    0.275,
+    0.2
+   ],
+   "catalog": [
+    0.4,
+    0.55,
+    0.4
+   ],
+   "tris": 0,
+   "budget": 1500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_Medicine",
+   "title": "Lọ thuốc cảm",
+   "kind": "Prop",
+   "size": [
+    0.1,
+    0.18,
+    0.1
+   ],
+   "min": [
+    -0.05,
+    -0.09,
+    -0.05
+   ],
+   "max": [
+    0.05,
+    0.09,
+    0.05
+   ],
+   "catalog": [
+    0.1,
+    0.18,
+    0.1
+   ],
+   "tris": 0,
+   "budget": 800,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_StrongMedicine",
+   "title": "Lọ thuốc đặc trị",
+   "kind": "Prop",
+   "size": [
+    0.11,
+    0.2,
+    0.11
+   ],
+   "min": [
+    -0.055,
+    -0.1,
+    -0.055
+   ],
+   "max": [
+    0.055,
+    0.1,
+    0.055
+   ],
+   "catalog": [
+    0.11,
+    0.2,
+    0.11
+   ],
+   "tris": 0,
+   "budget": 800,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_Vitamin",
+   "title": "Lọ vitamin",
+   "kind": "Prop",
+   "size": [
+    0.1,
+    0.16,
+    0.1
+   ],
+   "min": [
+    -0.05,
+    -0.08,
+    -0.05
+   ],
+   "max": [
+    0.05,
+    0.08,
+    0.05
+   ],
+   "catalog": [
+    0.1,
+    0.16,
+    0.1
+   ],
+   "tris": 0,
+   "budget": 800,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Shop_EnergyDrink",
+   "title": "Chai nước tăng lực",
+   "kind": "Prop",
+   "size": [
+    0.1,
+    0.24,
+    0.1
+   ],
+   "min": [
+    -0.05,
+    -0.12,
+    -0.05
+   ],
+   "max": [
+    0.05,
+    0.12,
+    0.05
+   ],
+   "catalog": [
+    0.1,
+    0.24,
+    0.1
+   ],
+   "tris": 0,
+   "budget": 800,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  }
+ ]
+}

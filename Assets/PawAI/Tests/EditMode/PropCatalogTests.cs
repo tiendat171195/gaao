@@ -16,11 +16,14 @@ namespace PawAI.Tests
         private static readonly string[] PlanNames =
         {
             "Zone_Bed", "FoodTray", "Prop_Apple", "Zone_Shop", "Mailbox", "Dummy_0", "ArenaGate", "Prop_Strawberry", "Prop_Carrot", "Prop_DishBowl",
-            "Prop_Treat", "Acc_Bow", "Acc_Beanie", "Toy_Ball",
+            "Acc_Bow", "Acc_Beanie", "Toy_Ball",
             // Phase 3 của plan (bộ nạp có sẵn, chưa gen)
-            "Prop_Blueberry", "Prop_Pumpkin", "Prop_FruitBasket", "Prop_CookPot", "Prop_Porridge", "Prop_Drink", "Prop_Medicine",
+            "Prop_Blueberry", "Prop_Pumpkin", "Prop_FruitBasket", "Prop_CookPot", "Prop_Porridge",
             "Toy_FeatherWand", "Toy_BubbleMachine", "Acc_Scarf", "Acc_Crown", "AdventureSign", "NotebookStump", "FarmBed",
             "Decor_Lanterns", "Decor_Bench", "Decor_Windmill", "Decor_FlowerArch", "Prop_EggNest",
+            // quầy hàng làm lại 18/12 (Docs/SHOP_MODELS_TODO.md)
+            "Shop_Kibble", "Shop_Fish", "Shop_Apple", "Shop_Milk", "Shop_Pate", "Shop_Porridge", "Shop_FireworksSmall", "Shop_FireworksBig",
+            "Shop_SkyLantern", "Shop_Medicine", "Shop_StrongMedicine", "Shop_Vitamin", "Shop_EnergyDrink",
         };
 
         [Test]

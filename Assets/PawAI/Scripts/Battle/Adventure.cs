@@ -70,13 +70,13 @@ namespace PawAI.Battle
         public float ThreeStarHp = 0.7f;
 
         /// <summary>Coin thắng lần đầu = CoinsBase + CoinsPerStage × số thứ tự màn; trùm ×BossCoinFactor.</summary>
-        public int CoinsBase = 10;
-        public int CoinsPerStage = 4;
+        public int CoinsBase = 6;
+        public int CoinsPerStage = 2;
         public float BossCoinFactor = 2f;
 
         /// <summary>Mỗi sao mới sau sao đầu được thêm bấy nhiêu phần Coin lần đầu; thắng lại (không thêm sao) được bấy nhiêu phần.</summary>
         public float NewStarCoinFactor = 0.5f;
-        public float RepeatCoinFactor = 0.2f;
+        public float RepeatCoinFactor = 0.15f;
 
         /// <summary>Năng lượng của bé dưới mức này thì không đi thám hiểm được (mỗi trận tốn năng lượng như đấu Bot).</summary>
         public float MinEnergy = 15f;

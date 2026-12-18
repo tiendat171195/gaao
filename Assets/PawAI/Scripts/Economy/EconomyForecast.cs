@@ -1,0 +1,270 @@
+using System;
+using System.Collections.Generic;
+using PawAI.Battle;
+using PawAI.Core;
+using PawAI.Garden;
+
+namespace PawAI.Economy
+{
+    /// <summary>1 kiểu người chơi để mô phỏng kinh tế (số lần làm mỗi việc trong 1 ngày).</summary>
+    public sealed class PlayerProfile
+    {
+        public string Name;
+
+        /// <summary>Số giờ mở app mỗi ngày (bé hao nhu cầu đủ tốc độ lúc bạn ở đây, còn lại hao một nửa vì bé ngủ nhiều).</summary>
+        public float PresentHours;
+
+        /// <summary>Phần nhiệm vụ ngày làm xong (0..1 của 3 việc) + xác suất xong cả 3 (thưởng thêm).</summary>
+        public float QuestRate, AllDoneRate;
+
+        public int DigSpots, Ads, BotWins, HuntRepeats, Fights;
+        public float Wishes;
+
+        /// <summary>Màn thám hiểm mới qua mỗi ngày (thưởng lần đầu), tới khi hết 18 màn.</summary>
+        public float NewStagesPerDay;
+
+        /// <summary>Tỉ lệ chọn món ở khay: hạt, cá, táo, sữa, pate (cộng lại = 1).</summary>
+        public float[] FoodMix;
+
+        /// <summary>Bữa thêm ngoài lượng no cần (cho ăn để làm nhiệm vụ "cho ăn 3 lần", lấy lòng bé, món khoái).</summary>
+        public float ExtraMeals;
+
+        /// <summary>Gói hạt giống vườn rau mỗi ngày (quả vườn thay bớt bữa khay).</summary>
+        public float SeedPacksPerDay;
+
+        /// <summary>Thuốc bổ / đồ chơi 1 lần: số lần dùng mỗi ngày.</summary>
+        public float VitaminsPerDay, DrinksPerDay, SmallFireworksPerDay, BigFireworksPerDay, LanternsPerDay;
+
+        /// <summary>Ngày bé lớn Child / Teen / Adult / Ultimate (giờ lớn có thưởng: chăm nhiều lớn sớm hơn).</summary>
+        public int[] EvolveDays;
+
+        /// <summary>Sắm đồ lâu dài (phụ kiện, trang trí, đồ chơi) khi ví còn dư ≥ giá + khoản này.</summary>
+        public int Reserve = 80;
+
+        public static PlayerProfile Casual => new PlayerProfile
+        {
+            Name = "Chơi ít (1 lần/ngày)", PresentHours = 0.15f, QuestRate = 0.5f, AllDoneRate = 0.1f, DigSpots = 1, Ads = 0, BotWins = 0,
+            HuntRepeats = 1, Fights = 1, Wishes = 0.3f, NewStagesPerDay = 0.25f, FoodMix = new[] { 0.8f, 0f, 0.1f, 0.1f, 0f },
+            SeedPacksPerDay = 0f, ExtraMeals = 0.2f, EvolveDays = new[] { 1, 3, 7, 15 },
+        };
+
+        public static PlayerProfile Normal => new PlayerProfile
+        {
+            Name = "Người chơi thường (3 lần/ngày)", PresentHours = 0.4f, QuestRate = 0.9f, AllDoneRate = 0.7f, DigSpots = 2, Ads = 2, BotWins = 2,
+            HuntRepeats = 3, Fights = 5, Wishes = 2f, NewStagesPerDay = 0.6f, FoodMix = new[] { 0.5f, 0.15f, 0.1f, 0.15f, 0.1f },
+            SeedPacksPerDay = 0.5f, ExtraMeals = 1f, VitaminsPerDay = 0.5f, DrinksPerDay = 0.3f, SmallFireworksPerDay = 0.3f, LanternsPerDay = 0.25f,
+            BigFireworksPerDay = 0.05f, EvolveDays = new[] { 1, 2, 5, 12 },
+        };
+
+        public static PlayerProfile Hardcore => new PlayerProfile
+        {
+            Name = "Cày (6 lần/ngày, xem đủ quảng cáo)", PresentHours = 1.2f, QuestRate = 1f, AllDoneRate = 1f, DigSpots = 2, Ads = 5, BotWins = 5,
+            HuntRepeats = 8, Fights = 12, Wishes = 3f, NewStagesPerDay = 1.2f, FoodMix = new[] { 0.3f, 0.2f, 0.1f, 0.1f, 0.3f },
+            SeedPacksPerDay = 1f, ExtraMeals = 2f, VitaminsPerDay = 1f, DrinksPerDay = 1f, SmallFireworksPerDay = 0.5f, LanternsPerDay = 0.5f,
+            BigFireworksPerDay = 0.2f, EvolveDays = new[] { 1, 2, 5, 11 }, Reserve = 150,
+        };
+
+        public static PlayerProfile[] All => new[] { Casual, Normal, Hardcore };
+    }
+
+    /// <summary>Kết quả 1 ngày mô phỏng.</summary>
+    public sealed class ForecastDay
+    {
+        public int Day;
+        public float Income, Spend, Balance;
+
+        /// <summary>Chỉ tính khoản đều đặn (bỏ thưởng 1 lần: lớn, tình thân, màn mới, sinh nhật, hướng dẫn).</summary>
+        public float DailyIncome;
+
+        public float Food, Care, Toys, Seeds, Cosmetics;
+        public int CosmeticsOwned;
+    }
+
+    /// <summary>Tổng kết 1 lần mô phỏng.</summary>
+    public sealed class ForecastResult
+    {
+        public PlayerProfile Profile;
+        public readonly List<ForecastDay> Days = new List<ForecastDay>();
+        public float MinBalance = float.MaxValue;
+
+        /// <summary>Ngày sắm đủ mọi đồ lâu dài (-1 = chưa đủ trong số ngày mô phỏng).</summary>
+        public int AllCosmeticsDay = -1;
+        public int CosmeticsTotal;
+
+        public float AvgDailyIncome(int from, int to) => Avg(from, to, d => d.DailyIncome);
+        public float AvgSpendNoCosmetics(int from, int to) => Avg(from, to, d => d.Spend - d.Cosmetics);
+        public float AvgFood(int from, int to) => Avg(from, to, d => d.Food);
+
+        private float Avg(int from, int to, Func<ForecastDay, float> f)
+        {
+            float s = 0f;
+            int n = 0;
+            foreach (ForecastDay d in Days)
+                if (d.Day >= from && d.Day <= to)
+                {
+                    s += f(d);
+                    n++;
+                }
+            return n == 0 ? 0f : s / n;
+        }
+    }
+
+    /// <summary>
+    /// Mô phỏng kinh tế theo ngày (18/12, Docs/ECONOMY.md): thu (quà ngày, nhiệm vụ, đào kho báu, quà bé tặng, mong muốn, quảng cáo,
+    /// đấu hình nộm, săn lại màn cũ + thưởng 1 lần) và chi (tiền ăn theo lượng no bé hao thật, thuốc bổ, đồ chơi 1 lần, hạt giống,
+    /// đồ lâu dài) của 1 kiểu người chơi, đọc thẳng số liệu config. Test giữ tỉ lệ thu / chi trong khung; Tools/EconomyBalance in bảng.
+    /// </summary>
+    public static class EconomyForecast
+    {
+        private const int Stages = 18;
+
+        public static ForecastResult Run(PlayerProfile p, int days = 30, GameConfig cfg = null, DailyConfig daily = null,
+                                         AdventureConfig adv = null, FarmConfig farm = null)
+        {
+            cfg = cfg ?? GameConfig.CreateDefault();
+            daily = daily ?? new DailyConfig();
+            adv = adv ?? new AdventureConfig();
+            farm = farm ?? new FarmConfig();
+            EconomyConfig e = cfg.Economy;
+            var r = new ForecastResult { Profile = p };
+
+            // đồ lâu dài: rẻ trước đắt sau
+            var wish = new List<int>();
+            wish.AddRange(e.AccessoryPrices);
+            wish.AddRange(e.DecorPrices);
+            wish.AddRange(e.ToyPrices);
+            wish.Sort();
+            foreach (int w in wish) r.CosmeticsTotal += w;
+            int owned = 0;
+
+            float balance = e.StartCoins;
+            float stageDone = 0f;
+            int bondLevel = 0;
+            int[] bondDays = { 0, 1, 3, 7, 11 };   // ngày lên từng cấp tình thân khi chăm đủ mỗi ngày (PACING_PROPOSAL)
+            float questDay = DailyService.ExpectedQuestCoins(true);
+            float digSpot = DigCoins(daily);
+            float giftDay = (cfg.Bond.GiftCoinsMin + cfg.Bond.GiftCoinsMax) * 0.5f;
+            float botWin = e.BotWinCoins.Length > 1 ? e.BotWinCoins[1] : 0f;
+            float fruitSat = FruitSatietyPerCoin(farm);
+            for (int day = 0; day < days; day++)
+            {
+                var d = new ForecastDay { Day = day };
+                // ---- thu đều đặn
+                float inc = daily.StreakCoins[day % daily.StreakCoins.Length];
+                inc += questDay * p.QuestRate + daily.AllDoneBonusCoins * p.AllDoneRate;
+                inc += Math.Min(p.DigSpots, daily.DigSpotsPerDay) * digSpot;
+                if (day >= 1) inc += giftDay;   // quà bé tặng từ cấp Thân thiết (~D1)
+                inc += p.Wishes * new WishConfig().Coins;
+                inc += Math.Min(p.Ads, e.MaxAdsPerDay) * e.AdCoins;
+                inc += p.BotWins * botWin;
+                inc += p.HuntRepeats * RepeatCoins(adv, stageDone);
+                d.DailyIncome = inc;
+                // ---- thưởng 1 lần
+                float once = 0f;
+                if (day == 0) once += 60;   // xong hướng dẫn (TutorialConfig.RewardCoins)
+                for (int i = 0; i < p.EvolveDays.Length && i < e.EvolveCoins.Length; i++)
+                    if (p.EvolveDays[i] == day) once += e.EvolveCoins[i];
+                for (int i = 1; i < bondDays.Length && i < cfg.Bond.LevelCoins.Length; i++)
+                    if (bondDays[i] == day && bondLevel < i)
+                    {
+                        once += cfg.Bond.LevelCoins[i];
+                        bondLevel = i;
+                    }
+                float before = stageDone;
+                stageDone = Math.Min(Stages, stageDone + p.NewStagesPerDay);
+                for (int s = (int)Math.Ceiling(before); s < stageDone; s++) once += FirstClearCoins(adv, s);
+                d.Income = inc + once;
+                balance += d.Income;
+
+                // ---- chi: tiền ăn theo lượng no bé hao thật trong ngày
+                float hours = 24f;
+                float decay = cfg.Needs.SatietyDecayPerHour * (day < 3 ? cfg.Needs.NewbieDecayFactor : 1f);
+                float need = decay * (p.PresentHours + (hours - p.PresentHours) * cfg.Needs.AwayDecayFactor) + p.Fights * 6f;
+                float seeds = p.SeedPacksPerDay * AvgSeedPack(farm);
+                need = Math.Max(0f, need - seeds * fruitSat);   // quả vườn ăn thay bớt bữa khay
+                (float satPerMeal, float pricePerMeal) = MealMix(p.FoodMix);
+                d.Food = (need / satPerMeal + p.ExtraMeals) * pricePerMeal;
+                d.Seeds = seeds;
+                d.Care = p.VitaminsPerDay * ShopCatalog.Of(ShopGood.Vitamin).UnitPrice + p.DrinksPerDay * ShopCatalog.Of(ShopGood.EnergyDrink).UnitPrice;
+                d.Toys = p.SmallFireworksPerDay * ShopCatalog.Of(ShopGood.FireworksSmall).Price
+                         + p.BigFireworksPerDay * ShopCatalog.Of(ShopGood.FireworksBig).Price
+                         + p.LanternsPerDay * ShopCatalog.Of(ShopGood.SkyLantern).Price;
+                balance -= d.Food + d.Seeds + d.Care;
+                // ---- sắm đồ lâu dài khi dư (ưu tiên trước đồ chơi 1 lần)
+                while (owned < wish.Count && balance >= wish[owned] + p.Reserve)
+                {
+                    balance -= wish[owned];
+                    d.Cosmetics += wish[owned];
+                    owned++;
+                }
+                // đồ chơi 1 lần là khoản "thích thì mua": ví mỏng thì bỏ
+                if (balance < d.Toys + p.Reserve) d.Toys = 0f;
+                balance -= d.Toys;
+                d.Spend = d.Food + d.Seeds + d.Care + d.Toys + d.Cosmetics;
+                if (owned == wish.Count && r.AllCosmeticsDay < 0) r.AllCosmeticsDay = day;
+                d.CosmeticsOwned = owned;
+                d.Balance = balance;
+                r.MinBalance = Math.Min(r.MinBalance, balance);
+                r.Days.Add(d);
+            }
+            return r;
+        }
+
+        /// <summary>Coin trung bình 1 điểm đào (phần lớn Coin, đôi khi bánh / nước kèm ít Coin).</summary>
+        public static float DigCoins(DailyConfig c)
+        {
+            float coinChance = Math.Max(0f, 1f - c.DigTreatChance - c.DigEnergyChance);
+            return coinChance * (c.DigCoinsMin + c.DigCoinsMax) * 0.5f + (1f - coinChance) * c.DigSideCoins;
+        }
+
+        /// <summary>Thưởng lần đầu qua màn thứ `index` (0..17): sao 1 đủ, 2 sao sau thêm NewStarCoinFactor mỗi sao; màn 6 mỗi chương là trùm.</summary>
+        public static float FirstClearCoins(AdventureConfig a, int index)
+        {
+            float c = a.CoinsBase + a.CoinsPerStage * index;
+            if (index % 6 == 5) c *= a.BossCoinFactor;
+            return c * (1f + 2f * a.NewStarCoinFactor);
+        }
+
+        /// <summary>Đánh lại 1 màn đã qua (màn khó nhất đã mở).</summary>
+        public static float RepeatCoins(AdventureConfig a, float stagesDone)
+        {
+            int top = Math.Max(0, (int)stagesDone - 1);
+            return Math.Max(1f, (a.CoinsBase + a.CoinsPerStage * top) * a.RepeatCoinFactor);
+        }
+
+        /// <summary>No / Coin của 1 gói hạt trung bình (gieo hết, mỗi hạt ra Yield quả).</summary>
+        public static float FruitSatietyPerCoin(FarmConfig f)
+        {
+            float sat = 0f, coin = 0f;
+            foreach (CropDef c in f.Crops)
+            {
+                sat += c.PackSeeds * c.Yield * c.Satiety;
+                coin += c.PackPrice;
+            }
+            return coin <= 0f ? 0f : sat / coin;
+        }
+
+        public static float AvgSeedPack(FarmConfig f)
+        {
+            float s = 0f;
+            foreach (CropDef c in f.Crops) s += c.PackPrice;
+            return f.Crops.Length == 0 ? 0f : s / f.Crops.Length;
+        }
+
+        /// <summary>No trung bình 1 bữa + giá 1 bữa theo tỉ lệ chọn món (khay: hạt, cá, táo, sữa, pate).</summary>
+        public static (float satiety, float price) MealMix(float[] mix)
+        {
+            FoodKind[] tray = FoodBook.Tray;
+            float sat = 0f, price = 0f, w = 0f;
+            for (int i = 0; i < tray.Length && mix != null && i < mix.Length; i++)
+            {
+                FoodDef f = FoodBook.Of(tray[i]);
+                sat += mix[i] * f.Satiety;
+                price += mix[i] * ShopCatalog.Of(f.Good.Value).UnitPrice;
+                w += mix[i];
+            }
+            if (w <= 0f) return (FoodBook.Of(FoodKind.Kibble).Satiety, ShopCatalog.Of(ShopGood.Kibble).UnitPrice);
+            return (sat / w, price / w);
+        }
+    }
+}

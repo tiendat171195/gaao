@@ -42,7 +42,7 @@ Game nuôi thú ảo 3D cho Android / iOS (Unity 6.3 LTS, URP, C#). Plan: `Docs/
 | Chạm **luống đất** ở vườn rau (trước chòi ăn) | Luống trống: chọn hạt để gieo · đang lớn + đất khô: tưới · có ngôi sao lấp lánh: hái quả vào giỏ |
 | Chạm **giỏ quả** (cạnh khay táo) | Chọn quả cho thú ăn: thú chạy ra giỏ ăn, mỗi loại quả 1 tác dụng · **Nấu món** (2 quả → 1 món) · **Hộp món** (cho bé ăn món đã nấu) (Phase 13) |
 | Chạm vào khay đồ ăn | Thú chạy tới chòi ăn |
-| Chạm vào **quầy hàng** (phía trước bên phải, có lối đá dẫn tới) | Mở quầy: mua thuốc / bánh / nước, xem quảng cáo lấy thưởng |
+| Chạm vào **quầy hàng** (phía trước bên phải, có lối đá dẫn tới) | Mở quầy: thức ăn, pháo hoa / đèn trời, thuốc / vitamin, túi đồ, đồ lâu dài, quảng cáo |
 | Chạm vào **hình nộm** ở sân tập | Vào sân tập: Huấn luyện hoặc Đấu Bot |
 | Chạm vào **hòm thư** (cạnh cổng đấu trường, sau sân tập) | Cài đặt: bật / tắt âm thanh, bật / tắt thông báo nhắc chăm bé (trên điện thoại), tài khoản (biệt danh, mã chuyển máy) khi có máy chủ, xem lại hướng dẫn, copy mã DNA, phiên bản game |
 | Chạm vào **cổng đấu trường** (sau sân tập) | Thẻ rank (bậc, Elo, thắng / thua, mùa còn mấy ngày) + nút **Tìm trận** PvP |
@@ -92,7 +92,7 @@ Số ngưỡng nằm ở `ExpressionConfig` (C# thuần), chỉnh được khôn
 - **Bước 2 — giữ hồi phục:** xong lượt đầu thì thú bắt đầu hồi phục, có dấu + xanh bay lên. Mỗi lượt chỉ giữ hồi phục thêm 12 giờ, nên cứ 12 giờ làm thêm 1 lượt.
 - **Khỏi:** Ốm khỏi sau 24 giờ hồi phục, Nguy kịch sau 48 giờ.
 - **Tái phát:** đang hồi phục mà quá 24 giờ không chăm gì thì tái phát.
-- **Thuốc:** mua ở **quầy hàng** (Ốm 60 Coin, Nguy kịch 150 Coin). Uống xong là bắt đầu hồi phục. Sau đó chỉ cần chăm thường (cho ăn, lau, vuốt ve...) để giữ hồi phục, không cần đủ 3 việc chăm kỹ.
+- **Thuốc:** mua ở **quầy hàng** (thuốc cảm 50 Coin chữa Ốm, thuốc đặc trị 120 Coin chữa cả Nguy kịch; lần ốm đầu được tặng). Uống xong là bắt đầu hồi phục. Sau đó chỉ cần chăm thường (cho ăn, lau, vuốt ve...) để giữ hồi phục, không cần đủ 3 việc chăm kỹ.
 
 **Khi thú mất:**
 - Bia mộ ở góc tưởng niệm ghi tên, số ngày đã sống, rank cao nhất (có từ Phase 4.3) và mã DNA. Chạm vào bia để đọc chữ to.
@@ -300,24 +300,25 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
 - **Kho báu:** mỗi ngày có 2 **ụ đất có dấu X lấp lánh** trong vườn. Chạm vào, bé chạy tới đào: được Coin, đôi khi bánh thưởng hoặc nước tăng lực.
 - **Cờ đỏ hòm thư** dựng lên (có dấu "!") là đang có quà chờ nhận.
 
-## Coin, quầy hàng, quảng cáo (Phase 5.1)
+## Coin, quầy hàng, quảng cáo (làm lại 18/12, GDD G62, cân bằng ở `Docs/ECONOMY.md`)
 
 - **Ví Coin:** khởi đầu 200 Coin. Ví là của người chơi nên thú mất vẫn còn. Không có nạp tiền.
-- **Kiếm Coin:** thắng hình nộm (+5 / +10 / +15), xem quảng cáo (+20), sau này thắng PvP (+30, Phase 4.2).
-- **Quầy hàng:** chạm quầy ở phía trước bên phải vườn. Mua xong thú dùng ngay, không có túi đồ. Món chưa mua được thì xám, lý do ghi trong ngoặc. Đồ ăn thường ở chòi ăn vẫn miễn phí.
+- **Kiếm Coin:** quà mở game theo chuỗi ngày (10–60), kho báu (5–10), quà tình thân (4–8), điều ước (4), thắng hình nộm (+2 / +4 / +6), Thám hiểm (6 + 2 × màn lần đầu), thắng PvP (+20), quảng cáo (+10). Người chơi thường ≈ 120 Coin / ngày.
+- **Quầy hàng** (chạm quầy phía trước bên phải vườn, hoặc chạm Coin trên HUD): mua theo gói, cất vào **túi đồ**. Món chưa mua được thì xám, lý do ghi trong ngoặc.
 
-  | Món | Giá | Tác dụng | Không bán khi |
-  |---|---|---|---|
-  | Thuốc chữa bệnh | 60 (Ốm) / 150 (Nguy kịch) | Bắt đầu hồi phục | Thú khỏe hoặc chỉ Mệt · đã uống trong đợt này |
-  | Bánh thưởng | 25 | No +15, vui +25 | Đang ngủ · no ≥ 92 |
-  | Nước tăng lực | 30 | Năng lượng +30 | Đang ngủ · năng lượng ≥ 92 |
+  | Kệ | Món (gói · giá) | Dùng |
+  |---|---|---|
+  | Thức ăn | Hạt 5 bát · 40 · Táo 4 quả · 24 · Sữa 4 chén · 28 · Cá 3 con · 33 · Pate 3 hộp · 42 · Cháo 3 bát · 27 | **Mọi món ở khay chòi ăn đều lấy từ túi**: thẻ chọn món ghi "còn 3" / "hết", hết thì nút "Ra quầy mua". Túi hết + không đủ tiền + bé đói: khay vẫn cho 1 **bát cứu đói** (2 bát / ngày). Bắt đầu chơi có sẵn 6 bát hạt, 2 chén sữa, 2 quả táo, 1 viên vitamin |
+  | Đồ chơi 1 lần | Pháo hoa nhỏ (3 quả) · 40 · Pháo hoa lớn (8 quả) · 90 · Đèn trời · 30 | Đốt trong vườn trước mặt bé: pháo bắn vút lên nổ bung nhiều màu. Bé gan thì ngồi ngắm reo (+vui); bé nhát thì núp sau gốc cây, chui bụi hoặc trốn vào góc (xem nhiều lần quen dần) |
+  | Thuốc & vitamin | Thuốc cảm · 50 · Thuốc đặc trị · 120 · Vitamin 3 viên · 36 · Nước tăng lực · 25 | Thuốc cảm chữa Ốm, thuốc đặc trị chữa cả Nguy kịch (lần ốm đầu được tặng 1 lọ). Vitamin +15 sức +10 vui (1 viên / ngày). Nước +35 sức |
 
+  Mua thuốc / pháo xong hỏi "Dùng ngay?" hoặc cất vào túi. Quầy ▸ **Túi đồ**: chạm món để dùng. Đồ lâu dài (hạt giống, đồ chơi vườn, phụ kiện, trang trí) vẫn ở quầy như trước.
 - **Quảng cáo tự nguyện** (nút trong quầy hàng):
-  - Chọn **+20 Coin** hoặc **+20 năng lượng** cho thú. Thú còn ≥ 90 năng lượng thì không mời xem loại năng lượng.
+  - Chọn **+10 Coin** hoặc **+20 năng lượng** cho thú. Thú còn ≥ 90 năng lượng thì không mời xem loại năng lượng.
   - Tối đa **5 lượt / ngày**, tính chung cả 2 loại. Qua 0 giờ (giờ trên máy) là có lại 5 lượt. Chỉnh đồng hồ lùi không được thêm lượt.
   - Phải xem hết mới có thưởng. Bỏ qua giữa chừng thì không có thưởng nhưng cũng không mất lượt.
   - Bản dev là **quảng cáo giả lập 3 giây** (màn tối có đếm ngược + nút Bỏ qua). Phase 5.3 thay bằng quảng cáo thật.
-- Số liệu nằm ở `EconomyConfig` trong `GameConfig.cs` (giá thuốc ở `HealthConfig`), chỉnh được không cần sửa luật.
+- Số liệu: giá món quầy ở `ShopCatalog` (`Core/Economy/ShopGoods.cs`), còn lại ở `EconomyConfig` trong `GameConfig.cs`. Model món quầy: `Docs/SHOP_MODELS_TODO.md`.
 
 ## Thông báo nhắc chăm bé (Phase 4.5, thông báo cục bộ)
 

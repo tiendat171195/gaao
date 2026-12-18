@@ -255,7 +255,7 @@ Tọa độ (X, Z) tính bằng mét; Y theo địa hình (mục 3.1, game tự 
 |---|---|---|
 | Quả táo (cho ăn) | `Prop_Apple.fbx` | ~0,15 m, người chơi kéo được |
 | Bát cháo (chữa ốm) | `Prop_Porridge.fbx` | |
-| Bánh, nước, thuốc (quầy hàng) | `Prop_Treat.fbx`, `Prop_Drink.fbx`, `Prop_Medicine.fbx` | bay vào miệng thú |
+| Hàng ở quầy (18/12: thức ăn, pháo hoa, đèn trời, thuốc, vitamin) | `Shop_*.fbx` (13 ô, bảng ở `Docs/SHOP_MODELS_TODO.md`) | bay từ quầy, pháo hoa / đèn trời đặt trên cỏ |
 | Quả trứng | `Prop_Egg.fbx` | ~0,5 m, tô màu được (mask như mục 2.6) |
 | Bia mộ | `Gravestone.fbx` | ~0,6 m |
 | Chăn (ổ ngủ lúc ốm) | `Prop_Blanket.fbx` | |

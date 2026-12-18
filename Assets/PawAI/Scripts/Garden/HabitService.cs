@@ -31,6 +31,11 @@ namespace PawAI.Garden
         Toilet = 20,          // đi vệ sinh: ra góc cát (hoặc bãi cỏ khi chưa quen), cào cát lấp
         Drink = 21,           // khát nước (Dat 16/12): ra bờ hồ / bờ suối khom người liếm nước chụt chụt, xong liếm mép
         BushDry = 22,         // tắm xong (Dat 17/12): lắc mình rồi chui vào 1 bụi cây sạch cọ người cho khô, chui ra lông xù bông (bộ não thỉnh thoảng chọn)
+        // ---- 18/12: phản ứng khi bạn đốt đồ chơi 1 lần ở quầy (pháo hoa / đèn trời); không tự chọn, chỉ quầy hàng gọi ----
+        ShowWatch = 23,       // ngồi ngẩng nhìn pháo hoa / đèn trời, mỗi tiếng nổ lại nhún nhảy reo
+        ShowPeekTree = 24,    // hơi sợ: chạy ra núp sau gốc cây, ló đầu ra nhìn, nổ to thì rụt lại
+        ShowHideBush = 25,    // sợ: lao vào bụi cây gần nhất nằm im, bụi run theo từng tiếng nổ
+        ShowHideCorner = 26,  // sợ lắm: chạy vào góc ổ ngủ / góc vườn co rúm, tai cụp, chờ hết nổ mới dám ra
     }
 
     /// <summary>Việc bé vừa tự làm trong vườn (16/12) — bộ não ghi nhớ thành nếp (giờ nào hay làm việc gì) + nhật ký.</summary>
@@ -347,6 +352,12 @@ namespace PawAI.Garden
             }
         }
 
+        /// <summary>Phản ứng với pháo hoa / đèn trời kéo dài tối đa bao lâu (màn bắn dài nhất ~16 s + lúc ra / vào chỗ núp).</summary>
+        public const float ShowSeconds = 24f;
+
+        /// <summary>Tập tính chỉ quầy hàng gọi (pháo hoa / đèn trời), bộ não không tự chọn.</summary>
+        public static bool IsShowReaction(HabitKind k) => k >= HabitKind.ShowWatch && k <= HabitKind.ShowHideCorner;
+
         public static float SecondsOf(HabitKind k)
         {
             switch (k)
@@ -371,6 +382,10 @@ namespace PawAI.Garden
                 case HabitKind.Toilet: return 16f;
                 case HabitKind.Drink: return 16f;
                 case HabitKind.BushDry: return BathMood.BushDrySeconds;
+                case HabitKind.ShowWatch:
+                case HabitKind.ShowPeekTree:
+                case HabitKind.ShowHideBush:
+                case HabitKind.ShowHideCorner: return ShowSeconds;
                 default: return 10f;
             }
         }
@@ -395,6 +410,10 @@ namespace PawAI.Garden
                 case HabitKind.Toilet: return VoiceMood.Ask;
                 case HabitKind.Drink: return VoiceMood.Ask;
                 case HabitKind.BushDry: return VoiceMood.Content;
+                case HabitKind.ShowWatch: return VoiceMood.Surprise;
+                case HabitKind.ShowPeekTree: return VoiceMood.Ask;
+                case HabitKind.ShowHideBush:
+                case HabitKind.ShowHideCorner: return VoiceMood.Sad;
                 case HabitKind.ClawTree:
                 case HabitKind.CircleTree:
                 case HabitKind.PerchTree:

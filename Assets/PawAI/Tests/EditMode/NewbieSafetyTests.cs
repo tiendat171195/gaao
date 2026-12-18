@@ -131,7 +131,8 @@ namespace PawAI.Tests
         [Test]
         public void Rewards_Phase1_CrownBecomesCoins()
         {
-            Features.Reset();   // Phase 1 gác quầy hàng + phụ kiện
+            Features.Reset();
+            Features.Shop = false;   // tắt quầy hàng + phụ kiện (18/12 quầy bật mặc định)
             var wallet = new TestWallet();
             var cos = new TestCosmetics();
             using (new GrowthService(_evo, _bus, _cfg, wallet, null, cos))

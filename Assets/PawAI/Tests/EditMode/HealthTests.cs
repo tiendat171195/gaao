@@ -165,7 +165,7 @@ namespace PawAI.Tests
         {
             At(NeglectStartsAt + 130);
             Assert.AreEqual(HealthStage.Critical, _health.Stage);
-            Assert.AreEqual(_cfg.Health.MedicineCostCritical, _health.MedicineCost);
+            Assert.AreEqual(ShopCatalog.Of(ShopGood.StrongMedicine).Price, _health.MedicineCost, "nguy kịch: chỉ thuốc đặc trị");
             double t = NeglectStartsAt + 130;
             Assert.IsTrue(_health.GiveMedicine());
             Assert.IsTrue(_health.IsRecovering);
