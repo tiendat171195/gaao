@@ -11,33 +11,34 @@ với file thật trong `Assets/PawAI/Resources`, và so nhánh `raw-glb` (khôn
 | Mèo (`Pets/Species`) | 12 | 12 | 0 |
 | Đồ vật (`Garden/Props`) | 72 | 56 | 16 (4 nên gen, 3 không bắt buộc, 9 đang ẩn) |
 | Cảnh vật (`Garden/Models`) | 27 | 13 | 14 (nên giữ bằng code, mục 4) |
-| Quái (`Battle/Monsters`) | 10 | 7 | 3 (chỉ gặp ở Leo tháp) |
+| Quái (`Battle/Monsters`) | 10 | 7 | 3 (chỉ gặp ở Leo tháp; 22/12 đã dựng lại thành lưới da liền, không bắt buộc gen) |
 
 ## 1. Nên gen đợt này (người chơi đang thấy khối code)
 
 | # | Món | Tên file | Thấy ở đâu | Cỡ (m, rộng × cao × sâu) | Tam giác | Phần cần tách | Phần riêng của prompt (`{MÓN}`) |
 |---|---|---|---|---|---|---|---|
-| 1 | Thủ Lĩnh Heo Rừng (boss) | `Mon_BoarChief` ⚠ | Leo tháp tầng 30 | cao 1,45, dài ~2,7 | ≤ 8.000 | 4 chân | `a big wild boar boss standing on four legs, dark brown fur, long curved tusks, a mane of flames along its back, angry eyes` |
-| 2 | Heo Rừng | `Mon_Boar` ⚠ | Leo tháp tầng 25, 28, 44, 62, 64, 65, 72, 78 | cao 0,77, dài ~1,4 | ≤ 2.500 | 4 chân | `a cute chubby wild boar monster standing on four short legs, small white tusks, pink snout, angry eyes, body in plain light grey so it can be recolored` |
-| 3 | Người Đá Pha Lê (boss) | `Mon_CrystalGolem` ⚠ | Leo tháp tầng 40 | cao 2,34 | ≤ 8.000 | `Arm0`, `Arm1` | `a giant crystal golem boss, body made of cyan and lilac crystal blocks, big arms held apart from the body, crystal spikes on the shoulders, glowing white eyes` |
-| 4 | Cối xay gió | `Decor_Windmill` | sân sau, quà khi mèo lên Adult hệ Nước | 1,6 × 3,6 × 1,2 | ≤ 3.000 | `Blades` (4 cánh, gốc ở trục) | `a small wooden garden windmill with four blades` |
-| 5 | Rương kho báu | `Prop_TreasureChest` ⚠ | 2 ụ đào kho báu mỗi ngày | 0,4 × 0,3 × 0,28 | ≤ 2.000 | `Lid` (nắp, gốc ở bản lề sau) | `a small oak treasure chest with iron bands, lid closed, empty lock plate` |
-| 6 | Bóng cao su | `Toy_Ball` | bóng tặng sẵn trong vườn | đường kính 0,16 | ≤ 600 | — | `a bouncy rubber ball with two-color stripes` |
-| 7 | Bát cháo | `Prop_Porridge` ⚠ | bé ốm ăn cháo (tô đã có model, mặt cháo + hành lá còn là khối) | 0,34 × 0,16 × 0,34 | ≤ 1.000 | mặt cháo (mình tách) | `a ceramic bowl filled with white rice porridge, chopped green onions on top, no spoon` |
-| 8 | Gốc cây có sổ | `NotebookStump` | cạnh chòi ngủ (đang mượn `Walk_MossStump`, cuốn sổ là khối code) | 0,65 × 0,52 × 0,65 | ≤ 1.500 | — | `a short tree stump with a closed leather notebook lying on top` |
+| 1 | Cối xay gió | `Decor_Windmill` | sân sau, quà khi mèo lên Adult hệ Nước | 1,6 × 3,6 × 1,2 | ≤ 3.000 | `Blades` (4 cánh, gốc ở trục) | `a small wooden garden windmill with four blades` |
+| 2 | Rương kho báu | `Prop_TreasureChest` ⚠ | 2 ụ đào kho báu mỗi ngày | 0,4 × 0,3 × 0,28 | ≤ 2.000 | `Lid` (nắp, gốc ở bản lề sau) | `a small oak treasure chest with iron bands, lid closed, empty lock plate` |
+| 3 | Bóng cao su | `Toy_Ball` | bóng tặng sẵn trong vườn | đường kính 0,16 | ≤ 600 | — | `a bouncy rubber ball with two-color stripes` |
+| 4 | Bát cháo | `Prop_Porridge` ⚠ | bé ốm ăn cháo (tô đã có model, mặt cháo + hành lá còn là khối) | 0,34 × 0,16 × 0,34 | ≤ 1.000 | mặt cháo (mình tách) | `a ceramic bowl filled with white rice porridge, chopped green onions on top, no spoon` |
+| 5 | Gốc cây có sổ | `NotebookStump` | cạnh chòi ngủ (đang mượn `Walk_MossStump`, cuốn sổ là khối code) | 0,65 × 0,52 × 0,65 | ≤ 1.500 | — | `a short tree stump with a closed leather notebook lying on top` |
 
 ⚠ = code **chưa có chỗ nạp** file này, nên thả file vào chưa hiện. Gửi GLB qua chat, mình nối code cùng lúc với tách phần:
 
-- `Mon_Boar`, `Mon_BoarChief`, `Mon_CrystalGolem`: thêm tên vào `MonsterModelCatalog` và cho chân heo chạy theo phần tách (`MonsterView`).
+- `Mon_Boar`, `Mon_BoarChief`, `Mon_CrystalGolem`, `Mon_LavaGolem` (mục 2): thêm tên vào `MonsterModelCatalog` và cho chân heo chạy theo phần tách (`MonsterView`).
 - `Prop_TreasureChest`: thêm ô vào `PropCatalog`, nối vào `TreasureSpotView` (rương nay dựng ở `DigSpotGen.Chest / ChestLid`).
 - `Prop_Porridge`: có ô trong `PropCatalog`, chưa nối vào `MealView`.
 
-Món 4, 6, 8 thả FBX đúng tên vào `Assets/PawAI/Resources/Garden/Props/` là game tự dùng.
+Món 1, 3, 5 thả FBX đúng tên vào `Assets/PawAI/Resources/Garden/Props/` là game tự dùng.
 
 ## 2. Có thì tốt, không bắt buộc
 
 | Món | Tên file | Hiện nay | Prompt |
 |---|---|---|---|
+| Thủ Lĩnh Heo Rừng (trùm tầng 30, cao 1,45 m, dài ~2,7 m, ≤ 8.000 tam giác, tách 4 chân) | `Mon_BoarChief` ⚠ | lưới da liền dựng bằng code (`MonsterSculpt`), có xương: chân chạy, bờm lửa, chớp khi trúng đòn | `a big wild boar boss standing on four legs, dark brown fur, long curved tusks, a mane of flames along its back, angry eyes` |
+| Heo Rừng (tầng 25, 28, 44, 62, 64, 65, 72, 78; cao 0,77 m, dài ~1,4 m, ≤ 2.500 tam giác, tách 4 chân) | `Mon_Boar` ⚠ | như trên, lông đổi màu theo vùng | `a cute chubby wild boar monster standing on four short legs, small white tusks, pink snout, angry eyes, body in plain light grey so it can be recolored` |
+| Người Đá Pha Lê (trùm tầng 40, cao 2,34 m, ≤ 8.000 tam giác, tách `Arm0`, `Arm1`) | `Mon_CrystalGolem` ⚠ | lưới tinh thể cắt cạnh dựng bằng code (`MonsterCrystal`), tay vung, gai phát sáng | `a giant crystal golem boss, body made of cyan and lilac crystal blocks, big arms held apart from the body, crystal spikes on the shoulders, glowing white eyes` |
+| Người Đá Dung Nham (trùm tầng 50) | `Mon_LavaGolem` ⚠ | dùng model `Mon_StoneGolem` với ảnh da tô lại (`Mon_LavaGolem_Albedo.jpg`): đá nứt dung nham, phần rực tự sáng | `a giant lava golem boss, dark basalt rock body with glowing orange lava cracks, big arms held apart from the body, small rock wings on its back` |
 | Hình nộm Thường / Khó riêng | `Dummy_1`, `Dummy_2` | dùng chung `Dummy_0`, game tô màu khác | như `Dummy_0`, thêm giáp gỗ (`Dummy_1`) hoặc giáp sắt (`Dummy_2`) |
 | Ghế gỗ của vườn | `Decor_Bench` | mượn `Walk_Bench` (đã là model thật); quà khi lên Adult hệ Thép | `a rustic wooden garden bench` |
 | Cái cào + đá viền góc cát | chưa có ô | khối code nhỏ (`GardenToilet.BuildCorner`) | `a small wooden garden rake` |
@@ -81,7 +82,7 @@ front three-quarter view, plain white background, soft even lighting, no baked l
 ```
 
 - Hunyuan 3D: Image to 3D từ ảnh Gemini nền trắng, có texture, khoảng 50k mặt, xuất GLB. Mình giảm tam giác khi gắn.
-- Quái (món 1–3): đứng thẳng, chân / tay **tách rời khỏi thân** cho dễ cắt phần; để tĩnh, không cần rig.
+- Quái (mục 2): đứng thẳng, chân / tay **tách rời khỏi thân** cho dễ cắt phần; để tĩnh, không cần rig.
 - Xoay xem 4 phía trước khi tải: không thủng, không dính cục thừa, không có đế.
 - Đặt tên GLB đúng cột "Tên file", đẩy lên `raw-glb` (`Art/RawGlb/`) hoặc gửi qua chat.
 - Gắn đồ vật: `blender -b --factory-startup -P Tools/Blender/garden_slots.py -- fit <glb> <Tên> <ra.fbx> Tools/Blender/garden_templates/prop_slots.json`

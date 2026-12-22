@@ -662,7 +662,7 @@ namespace UnityEngine.UI
         public bool resizeTextForBestFit { get; set; }
         public int resizeTextMinSize { get; set; }
         public int resizeTextMaxSize { get; set; }
-        public float preferredWidth => (text ?? "").Length * fontSize * 0.56f;   // ước chừng: chỗ thử không đo phông
+        public float preferredWidth => (text ?? "").Split('\n').Max(l => l.Length) * fontSize * 0.56f;   // ước chừng: chỗ thử không đo phông
     }
 
     public class Selectable : Behaviour

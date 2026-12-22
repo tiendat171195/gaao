@@ -31,6 +31,7 @@ namespace UiPreview
             Map("map_boss", 19, 0);
             Map("map_f34", 33, 0);
             Map("map_f45", 44, 0);
+            Map("map_f50", 49, 0);
             Map("map_f58", 57, 0);
             Map("map_f66", 65, 0);
             Map("map_f77", 76, 0);

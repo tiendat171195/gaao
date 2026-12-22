@@ -321,7 +321,7 @@ namespace PawAI.Battle.View
         /// <summary>Gesture vừa nhận: biểu tượng + tên chiêu bung ra ở chỗ nhấc tay (ok = ra chiêu, không ok = xám + lý do).</summary>
         public void PopGesture(Vector2 screen, int slot, string text, bool ok)
         {
-            float k = _canvas.scaleFactor > 0f ? 1f / _canvas.scaleFactor : 1f;
+            float k = CanvasScale;
             var p = new Pop { Root = Ui.Node(_canvas.transform, "GesturePop") };
             p.Root.anchorMin = p.Root.anchorMax = Vector2.zero;
             p.Root.anchoredPosition = screen * k + new Vector2(0f, 90f);

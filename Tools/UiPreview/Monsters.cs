@@ -19,6 +19,8 @@ namespace UiPreview
             Monster("mon_boar2", MonsterKind.Boar, 2);
             Monster("mon_chief", MonsterKind.BoarChief, 0);
             Monster("mon_golem", MonsterKind.CrystalGolem, 0);
+            Monster("mon_stone", MonsterKind.StoneGolem, 2);
+            Monster("mon_lava", MonsterKind.StoneGolem, 3);
             foreach (int f in new[] { 24, 34, 47, 60, 64, 67, 70, 80, 90, 100 }) Villain("mon_villain" + f, f);
         }
 

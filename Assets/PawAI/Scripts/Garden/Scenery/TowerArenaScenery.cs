@@ -666,14 +666,14 @@ namespace PawAI.Garden.Scenery
             private float Height(float x, float z)
             {
                 float r = (float)Math.Sqrt(x * x + z * z);
-                float o = Smooth(CurbOut, CurbOut + 2.4f, r);
+                float o = Smooth(CurbOut, CurbOut + 2.4f, r), flat = Smooth(CurbOut + 0.8f, CurbOut + 5f, r);   // flat: đất phẳng lâu hơn cạnh viền, khỏi nhô lên cắt mất vầng sáng nằm trên đất
                 float n = Fbm(x * 0.21f + _seed, z * 0.21f, 3, 681), fine = Fbm(x * 0.7f, z * 0.7f + _seed, 2, 682);
                 switch (Theme)
                 {
-                    case 0: return -0.05f + o * ((n - 0.42f) * 0.9f + (fine - 0.5f) * 0.16f) + Smooth(10f, 26f, r) * 1.6f * n;
+                    case 0: return -0.05f + flat * ((n - 0.42f) * 0.9f + (fine - 0.5f) * 0.16f) + Smooth(10f, 26f, r) * 1.6f * n;
                     case 1: return LakeBed(x, z, r, n);
                     case 2: return -0.04f + o * (n - 0.45f) * 0.5f - Smooth(9.5f, 24f, r) * 10f + Smooth(30f, 60f, r) * 7f * Fbm(x * 0.05f, z * 0.05f, 2, 683);
-                    case 3: return -0.08f + o * (n - 0.45f) * 0.9f - CliffK(x, z, r, 8.6f, 2.6f) * 8f + Smooth(24f, 40f, r) * 13f * (0.6f + 0.6f * n);
+                    case 3: return -0.08f + flat * (n - 0.45f) * 0.9f - CliffK(x, z, r, 8.6f, 2.6f) * 8f + Smooth(24f, 40f, r) * 13f * (0.6f + 0.6f * n);
                     case 4: return LavaBed(x, z, r, n);
                     case 5: return -0.5f + Smooth(0.36f, 0.66f, Fbm(x * 0.19f + _seed * 0.37f, z * 0.19f, 3, 684)) * 0.72f + (fine - 0.5f) * 0.1f - 0.1f * (1f - o);
                     case 6: return -0.03f + o * (0.16f + (n - 0.45f) * 1.1f) + (fine - 0.5f) * 0.05f * o + Smooth(11f, 30f, r) * 2.4f * n;

@@ -13,7 +13,7 @@ namespace PawAI.Battle.View
     public sealed partial class DuelFx
     {
         private readonly float[] _wall = new float[2];
-        private float _braceAcc, _thornT;
+        private float _braceAcc, _thornT, _moltenAcc;
         private bool _clawFlip, _hopping;
 
         /// <summary>Đang gồng phá vây: đã gồng được mấy phần 0..1, −1 = không gồng.</summary>
@@ -34,7 +34,11 @@ namespace PawAI.Battle.View
                 ParryRing(_sides[i]);
                 float k = Bracing(f);
                 if (k >= 0f) BraceFx(_sides[i], k, dt);
-                if (f.IsMonster) Airborne(_sides[i], f);
+                if (f.IsMonster)
+                {
+                    Airborne(_sides[i], f);
+                    if (_sides[i].Mon != null && _sides[i].Mon.Molten) Molten(_sides[i], dt);
+                }
             }
             for (int n = 0; n < 2; n++)
                 if (!Hidden[n]) EdgeWall(n, dt);
@@ -113,6 +117,23 @@ namespace PawAI.Battle.View
             _hopping = hop;
             _arena.Dust(feet, 0.8f, 9);
             _g.Ring(feet + Vector3.up * 0.04f, Dust, 0.3f, hop ? 1.8f : 1.3f, 0.3f, true);
+        }
+
+        /// <summary>Người Đá Dung Nham: tàn lửa rời khỏi thân bay lên, vầng nóng hắt xuống đất quanh chân.</summary>
+        private void Molten(Side s, float dt)
+        {
+            Vector3 c = CenterOf(s), feet = FeetOf(s);
+            float h = s.Mon.Height, beat = 0.85f + 0.15f * Mathf.Sin(_clock * 4f);
+            _g.Draw(new Glow { Pos = new Vector3(feet.x, _root.position.y + 0.035f, feet.z), Size = h * 1.9f, Color = new Color(1.1f, 0.3f, 0.05f) * (0.42f * beat), Facing = GlowFacing.Ground });
+            for (int n = MoveFx.Rate(ref _moltenAcc, 16f, dt); n > 0; n--)
+            {
+                float a = Random.value * 2f * Mathf.PI, r = Random.Range(0.25f, 0.42f) * h;
+                _g.Emit(new Glow
+                {
+                    Pos = c + new Vector3(Mathf.Cos(a) * r, Random.Range(-0.3f, 0.35f) * h, Mathf.Sin(a) * r), Vel = new Vector3(Random.Range(-0.3f, 0.3f), Random.Range(0.7f, 1.7f), Random.Range(-0.3f, 0.3f)),
+                    Color = new Color(3f, 1.35f, 0.35f), EndColor = new Color(0.7f, 0.12f, 0.02f), Size = Random.Range(0.05f, 0.09f), EndSize = 0.012f, Life = Random.Range(0.6f, 1.2f), Drag = 0.6f, Gravity = -0.25f, FadeIn = 0.15f,
+                });
+            }
         }
 
         private void BraceFx(Side s, float k, float dt)

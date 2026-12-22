@@ -81,6 +81,11 @@ namespace PawAI.Core.Unity
         }
     }
 
+    public static class ModelTextures
+    {
+        public static Texture2D For(string file) => file != null && File.Exists("Assets/PawAI/Resources/ModelTextures/" + file + "_Albedo.jpg") ? new Texture2D(1, 1, TextureFormat.RGBA32, false) { name = file + "_Albedo" } : null;
+    }
+
     public static class PropModels { public static Transform FindPart(Transform root, string name) => null; }
 }
 

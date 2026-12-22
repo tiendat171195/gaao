@@ -239,11 +239,46 @@ namespace PawAI.Tests
                     if (TowerDuelCam.Room(sim, me.X, me.Y, me.X, me.Y) < 0.3f) continue;   // luật không cho đứng trong cột
                     foe.Body.X = me.X + Pick(-1f, 1f) * 1.2f;
                     foe.Body.Y = me.Y + Pick(-1f, 1f) * 1.2f;
-                    float aspect = Aspects[k % Aspects.Length], facing = Pick(-3f, 3f), turn = TowerDuelCam.LoseTurn(sim, 0, facing, aspect);
-                    TowerDuelCam.Place(TowerDuelCam.Lose(TowerDuelCam.MoveSeconds(turn), TowerDuelCam.Fight(2f, aspect), aspect, turn), Vector2.Zero, new Vector2(me.X, me.Y), Gate(sim), facing, out Vector3 eye, out _);
-                    string where = "chủ đề " + t + ", bé ở " + me.X + " ; " + me.Y + ", màn " + aspect;
+                    float aspect = Aspects[k % Aspects.Length], facing = Pick(-3f, 3f), loom = k % 3 * 0.5f, turn = TowerDuelCam.LoseTurn(sim, 0, facing, aspect);
+                    TowerDuelCam.Place(TowerDuelCam.Lose(TowerDuelCam.MoveSeconds(turn), TowerDuelCam.Fight(2f, aspect), aspect, turn, loom), Vector2.Zero, new Vector2(me.X, me.Y), Gate(sim), facing, out Vector3 eye, out _);
+                    string where = "chủ đề " + t + ", bé ở " + me.X + " ; " + me.Y + ", màn " + aspect + ", hạ máy " + loom;
                     Assert.Less(Flat(eye), TowerArenaScenery.CurbOut + 0.2f, where);
                     Assert.IsNull(Blocking(arena, eye, new Vector3(me.X, 0.35f, me.Y), 0.1f), where + ": có vật che bé");
+                }
+            }
+        }
+
+        /// <summary>Thua trùm to (nấm khổng lồ, người đá): máy phải thấy cả đầu nó phía sau bé, bé vẫn nằm trên tấm kết quả.</summary>
+        [Test]
+        public void Lose_ShowsTheWholeBigFoe_AboveThePet()
+        {
+            foreach (int floor in new[] { 10, 40, 50 })
+            {
+                DuelSimulation sim = Fight(floor, 5);
+                DuelFighter me = sim.Fighters[0], foe = sim.Fighters[1];
+                float tall = MonsterModelCatalog.Height(foe.Monster.Kind, foe.Monster.Size), loom = TowerDuelCam.Loom(tall);
+                Assert.Greater(loom, 0.5f, "tầng " + floor + " trùm cao " + tall);
+                me.Body.X = 0f;
+                me.Body.Y = 0f;
+                for (int k = 0; k < 12; k++)
+                {
+                    float a = k * 0.52f, gap = 1.6f + foe.Size;
+                    foe.Body.X = gap * (float)Math.Cos(a);
+                    foe.Body.Y = gap * (float)Math.Sin(a);
+                    foreach (float aspect in Aspects)
+                    {
+                        float facing = a + 0.66f, turn = TowerDuelCam.LoseTurn(sim, 0, facing, aspect);
+                        DuelView v = TowerDuelCam.Lose(TowerDuelCam.MoveSeconds(turn), TowerDuelCam.Fight(2f, aspect), aspect, turn, loom);
+                        TowerDuelCam.Place(v, Vector2.Zero, Vector2.Zero, Gate(sim), facing, out Vector3 eye, out Vector3 look);
+                        float Up(Vector3 p)   // −1 = đáy khung, 1 = đỉnh khung
+                        {
+                            Vector3 f = Vector3.Normalize(look - eye), r = Vector3.Normalize(Vector3.Cross(f, Vector3.UnitY)), u = Vector3.Cross(r, f), d = p - eye;
+                            return Vector3.Dot(d, u) / Vector3.Dot(d, f) / (float)Math.Tan(v.Fov * Math.PI / 360.0);
+                        }
+                        string where = "tầng " + floor + ", hướng " + k + ", màn " + aspect;
+                        Assert.Less(Up(new Vector3(foe.X, tall, foe.Y)), 0.98f, where + ": thấy cả đầu trùm");
+                        Assert.Greater(Up(new Vector3(0f, 0f, 0f)), -0.42f, where + ": bé không chìm sau tấm kết quả");
+                    }
                 }
             }
         }

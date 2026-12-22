@@ -34,6 +34,7 @@
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/ElementPalette.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelHud*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelNumbers.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelBubble.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelReward.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/RuneGlyph.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelScene*.cs" />

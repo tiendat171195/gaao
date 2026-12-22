@@ -47,6 +47,8 @@ namespace PawAI.Battle.View
             _hud.Fade(GoldFlash, 1f);
         }
 
+        private float FoeLoom => _mon != null ? TowerDuelCam.Loom(_mon.Height + _mon.Monster.Def.Flying) : 0f;
+
         private Transform FoeRoot => _views[Foe] != null ? _views[Foe].transform : _mon != null ? _mon.transform : null;
 
         private void ShowFoe(bool on)
@@ -72,7 +74,11 @@ namespace PawAI.Battle.View
                 if (k > 0f) _fx.Brew(k, dt, ref _brewAcc);
                 if (k >= 1f) Reveal(true);
             }
-            if (!_woke && t >= WakeAt) Wake();
+            if (!_woke && t >= WakeAt)
+            {
+                Wake();
+                Speak(VillainCue.Enter, 2.6f, 0.1f);
+            }
             PopFoe(dt);
         }
 
@@ -132,6 +138,7 @@ namespace PawAI.Battle.View
             _hopT = 1.5f;
             _from = _shot;
             _hud.EndFight();
+            Speak(won ? VillainCue.Fallen : VillainCue.Won, won ? 1.45f : 3f, won ? 0.08f : 0.9f);
             Vector3 fwd = CamGroundForward();
             float aspect = Mathf.Max(0.3f, _cam.aspect), facing = Mathf.Atan2(fwd.z, fwd.x);
             if (!won)
@@ -198,6 +205,7 @@ namespace PawAI.Battle.View
             if (_leapt) return;
             _leapt = true;
             _fx.LandPodium();
+            if (_opt.Tower.Boss) _hud.Big("THẮNG!", 1.4f);   // hạ trùm: để trùm nói câu cuối xong đã
         }
 
         /// <summary>Bấm nút trên thẻ kết quả: diễn nốt rồi mới rời sân. up = đi lên tầng kế (chạy vào cổng).</summary>
@@ -254,7 +262,7 @@ namespace PawAI.Battle.View
             float aspect = Mathf.Max(0.3f, _cam.aspect);
             DuelView s = TowerDuelCam.Fight(gap, aspect);
             s.Dist = _dist;
-            if (_overT >= 0f) s = _session.Won ? TowerDuelCam.Win(_overT, _from, aspect, _endTurn) : TowerDuelCam.Lose(_overT, _from, aspect, _endTurn);
+            if (_overT >= 0f) s = _session.Won ? TowerDuelCam.Win(_overT, _from, aspect, _endTurn) : TowerDuelCam.Lose(_overT, _from, aspect, _endTurn, FoeLoom);
             else if (!_count.Done) s = TowerDuelCam.Intro(_count.Elapsed, _count.IntroSeconds, _count.TotalSeconds, s, aspect);
             _shot = s;
 
@@ -277,7 +285,12 @@ namespace PawAI.Battle.View
             _cam.transform.SetPositionAndRotation(eye + jitter, rot);
             _kick = Mathf.MoveTowards(_kick * Mathf.Exp(-dt * 5.5f), 0f, dt * 1.5f);
             _arena.Frame(dt);
-            _hud.Numbers?.Tick(dt, _cam);
+            if (_hud.Numbers == null) return;
+            Vector3 top = default, low = default;
+            bool marked = _mon != null && _mon.Marked(out top, out low);
+            if (marked) _hud.Numbers.KeepWorld(_cam, top, low, 30f);
+            TickSpeech(dt, marked ? top.y : 0f);
+            _hud.Numbers.Tick(dt, _cam);
         }
     }
 }

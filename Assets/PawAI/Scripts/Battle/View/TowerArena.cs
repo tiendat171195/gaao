@@ -305,6 +305,9 @@ namespace PawAI.Battle.View
             };
         }
 
+        /// <summary>Thân 2 bé chịu được bao nhiêu sáng chồng lên trước khi cháy trắng (<see cref="GlowFx.Protect"/>): nền sa mạc, tuyết vốn đã sáng nên chịu ít hơn.</summary>
+        public float GlowRoom => 0.8f + 2.6f * _look.Fight;
+
         /// <summary>Trả đèn, trời, sương, máy quay NGAY (bản đồ tháp / vườn mở liền sau đó sẽ nhớ trạng thái lúc này).</summary>
         public void Release()
         {

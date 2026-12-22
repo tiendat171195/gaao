@@ -9,7 +9,7 @@ namespace PawAI.Battle
     {
         public const string Folder = "Battle/Monsters/";
 
-        /// <summary>Tên file (không đuôi) của loại quái, null = loại chưa có model (heo, heo đầu đàn, người đá pha lê: ngoài Phase 1).</summary>
+        /// <summary>Tên file (không đuôi) của loại quái, null = loại không có file: heo, heo đầu đàn, người đá pha lê dựng lưới da liền bằng code (MonsterSculpt).</summary>
         public static string FileName(MonsterKind kind)
         {
             switch (kind)
@@ -46,6 +46,9 @@ namespace PawAI.Battle
                     return size * 2.6f;
             }
         }
+
+        /// <summary>Áo riêng theo vùng = tên ảnh trong Resources/ModelTextures (không đuôi _Albedo): Người Đá ở núi lửa mặc bazan + dung nham. null = ảnh gốc của model.</summary>
+        public static string Dress(MonsterKind kind, int region) => kind == MonsterKind.StoneGolem && region == 3 ? "Mon_LavaGolem" : null;
 
         /// <summary>Quái thường (thân xám) nhận màu vùng; trùm giữ nguyên màu texture.</summary>
         public static bool Tinted(MonsterKind kind) => kind == MonsterKind.Slime || kind == MonsterKind.Bat || kind == MonsterKind.Mushroom || kind == MonsterKind.Golem;

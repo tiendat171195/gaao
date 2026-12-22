@@ -102,6 +102,8 @@ namespace UiPreview
         {
             path = a.Path, height = a.Height, model = a.transform.World.Rows, tintLinear = C((a.Skin.sharedMaterial != null ? a.Skin.sharedMaterial.color : Color.white).linear),
             fur = a.Fur.HasValue ? C(a.Fur.Value.linear) : null, ghost = (float[])null, floor = 0f,
+            tex = a.Skin.sharedMaterial != null && a.Skin.sharedMaterial.Textures.TryGetValue("_BaseMap", out Texture t) && t != null ? t.name : null,   // mặc áo khác ảnh gốc của model
+            props = a.Skin.sharedMaterial != null && a.Skin.sharedMaterial.name == "Molten" ? a.Skin.sharedMaterial.Props : null,
         };
 
         /// <summary>Bóng mờ (TowerGhosts): cùng model, vẽ cộng sáng.</summary>

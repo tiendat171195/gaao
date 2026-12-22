@@ -969,7 +969,7 @@ namespace PawAI.App
                 int next = r.Next;
                 if (s.Won && next > 0 && tower.IsUnlocked(next))
                 {
-                    opt.AgainLabel = "Tầng " + next;
+                    opt.AgainLabel = "Tầng " + next + (TowerBook.Get(next).Boss ? " · TRÙM" : "");
                     opt.Again = () => EnterTowerFloor(next);
                     opt.AgainClimbs = true;
                 }
@@ -1004,7 +1004,6 @@ namespace PawAI.App
             if (r.BossChest > 0) d.Notes.Add("Rương trùm: +" + r.BossChest + " Coin · danh hiệu \"" + r.Title + "\"");
             if (r.StarChest > 0) d.Notes.Add("Rương sao của " + f.Theme.Name + ": +" + r.StarChest + " Coin");
             if (r.UnlockedBlock >= 0 && r.UnlockedBlock < TowerBook.Themes.Count) d.Notes.Add("Mở chủ đề mới: " + TowerBook.Themes[r.UnlockedBlock].Name + "!");
-            if (r.Stars < 3) d.Notes.Add(r.Stars == 1 ? "Còn nhiều máu hơn + thắng nhanh hơn để thêm sao" : "Thêm 1 sao nữa để đủ 3 sao");
             return d;
         }
 

@@ -829,9 +829,13 @@
 - **Dat thử Leo tháp mới trong Unity (22/12, nhánh claude/element-habits):**
   1. Pull, mở Unity: lần đầu nhập lại model thú (bật Read/Write) + biên dịch shader mới, hơi lâu. Console không có lỗi hồng tím.
   2. Vườn ▸ cổng Leo tháp: vuốt lên xuống tháp 3D, chạm vài tầng, chạm cột 10 nhóm tầng bên phải. Xem có giật khi vuốt nhanh không, chữ thẻ tầng có bị cắt không.
-  3. Đánh tầng 1 (rừng nấm) rồi 1 tầng trùm: màn ra trận, sân, hiệu ứng chiêu, số sát thương, lúc thắng bé nhảy về cổng, thẻ kết quả ở dưới, bấm "Tầng N" để leo tiếp.
-  4. Ghi fps trên máy tầm trung ở bản đồ tháp + trong trận (bảng DEV), nhất là sân dung nham và sân pha lê.
-  5. Đánh 1 trận 1vs1: vẫn như cũ, chỉ chữ "VS" và số Elo bật lần lượt.
+  3. Đánh tầng 1 (rừng nấm) rồi 1 tầng trùm: màn ra trận, trùm nói, sân, hiệu ứng chiêu, số sát thương, lúc thắng bé nhảy về cổng, thẻ kết quả ở dưới ghi rõ từng sao, bấm "Tầng N" để leo tiếp.
+  4. **Dí trùm vào sát viền ở vài tầng (10, 30, 60, 80):** trùm phải gồng (vòng đỏ, lóe vàng) rồi nổ sóng đẩy bé ra, không chạy tại chỗ. Thử đỡ lúc lóe vàng và lướt ra.
+  5. **Độ khó mới:** tháp khó hơn trước vì đối thủ đánh trả. Tầng nào thấy quá khó / quá dễ thì ghi số tầng + giai đoạn của bé.
+  6. Mèo trùm (tầng 60–100): hàng gai trên lưng thay 4 khối cũ, xem gai có lệch khỏi lưng khi chạy / vồ không. Trùm tầng 30, 40, 50 là hình mới.
+  7. Ghi fps trên máy tầm trung ở bản đồ tháp + trong trận (bảng DEV), nhất là sân dung nham và sân pha lê.
+  8. Đánh 1 trận 1vs1: vẫn như cũ, chỉ chữ "VS" và số Elo bật lần lượt.
+- **Dat cần quyết về trận đấu:** (a) hết 90 giây trong tháp thì đang so % máu, có đổi thành thua không (chạy vòng câu giờ với Nhờn / Dơi vẫn thắng); (b) sửa lỗi "xong chiêu riêng thì đứng không 5–7 giây" cho trùm Săn quái như đã sửa ở tháp (`HuntSimulation`); (c) cân lại 5 hệ 1vs1: hai bên cùng đánh rát thì Nước thắng 77–91%, Bóng tối chỉ 11–13% từ Adult; (d) trùm dung nham tầng 50 đang sợ Thép, kháng Nước (số của Người Đá), có đổi thành sợ Nước không.
 - **Dat thử trong Unity (22/12, nhánh claude/element-habits):**
   1. Pull, mở Unity: Console không lỗi đỏ, **Window ▸ General ▸ Test Runner ▸ EditMode** chạy được (lỗi CS0117 `DuelConfig.At` hết).
   2. Trong cửa sổ Project mở `Resources/Pets/Species/Cat_Ultimate_Steel` (hoặc kéo vào Scene), xoay quanh nhìn ngực, cổ, bụng: hết chấm đen. Bảng DEV chưa có nút ép dáng hệ Thép, nên xem trong game cần bé lên Ultimate hệ Thép.
@@ -841,7 +845,7 @@
   6. Trứng nằm giữa vườn trên cỏ (không trong nhà); mèo chạy mặt hướng về phía trước ở vườn, đi dạo, săn, 1vs1.
   7. Chơi vài ngày xem Coin: thưởng tháp / thám hiểm / sổ quái đã giảm (`Docs/ECONOMY.md`), thấy ít quá hay nhiều quá thì báo.
 - **Dat cần quyết:** quầy có bán lại hạt giống không (đang ẩn cùng đồ cũ); chỗ tiêu Coin lâu dài mới sau tháng đầu.
-- **Gen model đợt sau:** `Docs/MODELS_TODO.md` mục 1 (8 món, 3 quái Leo tháp trước).
+- **Gen model đợt sau:** `Docs/MODELS_TODO.md` mục 1 (5 món đồ vườn; 3 quái Leo tháp đã dựng lại bằng lưới liền nên không gấp).
 
 - **Thử quầy hàng làm lại (18/12):** file lưu cũ lên bản 16 được túi mở đầu (6 hạt, 2 sữa, 2 táo, 1 vitamin). Chạm khay chòi ăn xem "còn N"; bảng DEV ▸ Coin ▸ **Hết đồ ăn** rồi cho ăn để thấy nút "Ra quầy mua"; −100 Coin vài lần + để bé đói xem bát cứu đói. Quầy ▸ Đồ chơi 1 lần ▸ Pháo hoa lớn ▸ Đốt ngay (DEV ▸ **Đổi phản ứng** để xem lần lượt ngắm / núp cây / chui bụi / trốn góc). Gửi ảnh / video pháo hoa (nổ có lọt khung camera không) + thẻ quầy.
 
@@ -1203,3 +1207,22 @@
   - **Nhẹ máy:** không thêm đèn thật, sân ≤ 50.000 đỉnh, bản đồ ≤ 100.000 đỉnh trong khung (có test), lưới dựng ở luồng nền. Máy yếu bớt hạt + bỏ bóng đổ. Thiếu shader thì tự về cảnh cũ. Sân, luật và cách đánh 1vs1 không đổi.
   - **Công cụ xem trước ngoài Unity:** `Tools/UiPreview` (chạy đúng `TowerMap`, `DuelScene` với 2 bot rồi chụp), `Tools/TowerPreview` (tháp + sân), `Tools/ShaderPreview` (biên dịch thử mọi shader).
   - Test: 1332 logic + 10 server qua; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử ngoài Unity.
+
+- **22/12/2026 — Leo tháp: đối thủ luôn đánh trả, sửa gai lưng mèo trùm, trùm biết nói** (Dat: "Hình mèo boss có 4 cục gì trên lưng nhìn như lỗi", "thỉnh thoảng boss cứ chạy mà k đánh trả khiến qua màn khá dễ ... nhất là khi tôi dí boss tới gần viền", "chơi thử xem nên làm UI, animation thêm gì cho hay"; GDD G53, G63):
+  - **Vì sao boss chạy mà không đánh:** bé nhiễm bóng yếu máu thì chạy trốn tới hết trận, chạm viền vẫn chạy tại chỗ (đang chạy thì không cắn được); trùm quái đứng không giữa 2 đòn, gầm giai đoạn 2 xong nghỉ 5–7 giây; nấm đứng ngay ngoài tầm cắn của mình.
+  - **Cách sửa:** `VillainBot` thay bot 1vs1 cho bé nhiễm bóng; bị ghim sát viền thì trùm / tinh nhuệ phá vây, quái nhỏ lách ra (`DuelSimulation.Corner`); trùm tát trả khi bị ôm sát, quái chậm chồm tới; quái đang lấy đà không bị Vồ cắt ngang; bấm đỡ liên tục không ăn nữa.
+  - **Đo trước → sau** (`Tools/TowerBalance play`, 40 trận × 100 tầng, bot chơi thử luôn dí đối thủ vào viền). Chạy tại chỗ ở viền 3,8 giây mỗi trận → 0; quãng dài nhất không ra đòn 7,8 → 3,1 giây.
+
+    | Đối thủ | Bot chơi thử thắng | Thời gian đối thủ không ra đòn |
+    |---|---|---|
+    | Bé nhiễm bóng | 88% → 81% | 23% → 3–4% |
+    | Trùm bé nhiễm bóng | 58% → 47% | 13% → 1–2% |
+    | Quái | 98% → 90% | 8% → 2% |
+    | Trùm quái | 98% → 65% | 10–12% → 0% |
+
+  - **Gai lưng:** 4 khối hộp cũ lơ lửng trên lưng mèo trùm đổi thành hàng gai bóng mọc đúng đường sống lưng, bám xương, dựng đứng khi gồng (`SpineThorns`, `VillainSpikes`).
+  - **Quái dựng lại:** Heo Rừng, Thủ Lĩnh Heo Rừng, Người Đá Pha Lê từ khối ghép thành 1 lưới da liền có xương. Người Đá Dung Nham tầng 50 mặc đá nứt dung nham, rực lên lúc lấy đà.
+  - **Thêm khi chơi thử:** trùm có 5 câu thoại (bong bóng không chặn màn); thanh THẾ, vạch giai đoạn, nhãn trạng thái, bảng mục tiêu sao, vòng canh đỡ thu dần; cảnh báo 10 giây cuối; kết quả ghi rõ từng sao; máy quay lúc thua thấy cả trùm; nút "Tầng N · TRÙM"; quái có model chớp sáng khi trúng đòn (trước đây trùm trúng đòn không chớp).
+  - **Lỗi hình đã sửa:** chiêu Sáng + Lửa cháy trắng che mất bé gần 1 giây ở sa mạc (`GlowFx.Protect`); chữ nổi chui sau đồng hồ và đè dấu !; vầng đỏ bị mặt đất cắt ở rừng nấm + pha lê; trùm tầng 80 hiện là mèo mà vẫn tên "Đại Bàng"; bảng ấn mẫu còn lại sau trận.
+  - **Không đổi:** đếm 3 · 2 · 1, điều khiển tay, hệ của quái tầng 6–45, luật + bot 1vs1 (so 1vs1 với bản cũ ra đúng kết quả cũ), số liệu Săn quái. Săn quái chỉ đổi hình dấu ! và chớp khi trúng đòn.
+  - Test: 1366 logic + 10 server qua; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử ngoài Unity, trận đánh thử là bot chơi trong bộ mô phỏng.

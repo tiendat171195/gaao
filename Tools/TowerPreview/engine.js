@@ -129,7 +129,7 @@ async function actor(a, res) {
   if (!model) { const ang = a.yaw * Math.PI / 180, c = Math.cos(ang), s = Math.sin(ang); model = [c, 0, s, a.pos[0], 0, 1, 0, a.pos[1], -s, 0, c, a.pos[2], 0, 0, 0, 1]; }
   const name = a.path.split('/').pop(), m = { name, cast: !a.ghost, vb: buffer(gl.ARRAY_BUFFER, new Float32Array(V)), ib: buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(parts)), model };
   if (a.ghost) return { ...m, subs: [{ mat: 'Ghost', at: 0, count: parts.length }], props: { _Color: a.ghost, _FloorY: a.floor } };
-  return { ...m, subs: [{ mat: 'Skin', at: 0, count: parts.length }], tex: await imageTex('/res/ModelTextures/' + name + '_Albedo.jpg'), tint: a.tintLinear, fur: a.fur };
+  return { ...m, subs: [{ mat: 'Skin', at: 0, count: parts.length }], tex: await imageTex('/res/ModelTextures/' + (a.tex || name + '_Albedo') + '.jpg'), tint: a.tintLinear, fur: a.fur, props: a.props || undefined };
 }
 
 // ---------------------------------------------------------------- hậu kỳ

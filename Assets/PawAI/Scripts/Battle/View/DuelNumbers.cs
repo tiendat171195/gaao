@@ -8,7 +8,7 @@ namespace PawAI.Battle.View
     /// <summary>
     /// Số sát thương + chữ nổi của trận Leo tháp (GDD G63), vẽ trên HUD thay chữ 3D cũ: viền đậm nên đọc được trên nền sáng, bật to rồi thu về, toả ra
     /// 2 bên cho khỏi đè nhau. Chí mạng to + vàng, bé mình mất máu thì đỏ, chiêu trúng nhiều nhịp thì cộng dồn vào 1 số.
-    /// Nhãn ("Khắc hệ!", "Choáng!") có giờ nghỉ nên không lặp dồn dập, tự xếp chồng thành hàng và né chữ lớn giữa màn (<see cref="Keep"/>). Chữ dùng lại xoay vòng, nằm ở canvas con để HUD chính khỏi dựng lại mỗi khung hình.
+    /// Nhãn ("Khắc hệ!", "Choáng!") có giờ nghỉ nên không lặp dồn dập, tự xếp chồng thành hàng, né chữ lớn giữa màn + dấu ! của quái (<see cref="Keep"/>) và không chui sau cụm đồng hồ ở trên (<see cref="Ceiling"/>). Chữ dùng lại xoay vòng, nằm ở canvas con để HUD chính khỏi dựng lại mỗi khung hình.
     /// </summary>
     public sealed class DuelNumbers
     {
@@ -25,7 +25,7 @@ namespace PawAI.Battle.View
             public Vector3 World;    // bám chỗ trúng đòn ngoài sân: máy quay dời thì chữ dời theo
             public Vector2 Drift;
             public float From, Shift, Age, Life, Size, Punch, Born, Half;   // Half = nửa bề ngang chữ (chưa nhân cỡ); Shift = đang dời lên / xuống để khỏi đè nhãn khác
-            public bool On, Crit, Word;
+            public bool On, Crit, Word, Up;   // Up: đang dời lên trên để tránh (đổi chiều chỉ khi chiều kia gần hơn hẳn, khỏi nhảy qua nhảy lại)
         }
 
         private readonly Canvas _canvas;
@@ -39,8 +39,20 @@ namespace PawAI.Battle.View
         private float _clock;
         private int _fan;
 
-        /// <summary>Chỗ chữ lớn giữa màn đang chiếm (tâm x, tâm y, nửa ngang, nửa cao — đơn vị canvas, gốc ở góc trái dưới); nửa ngang 0 = không có.</summary>
-        public Vector4 Keep;
+        /// <summary>Chỗ đã có hình / chữ khác, mỗi khung hình ghi lại trước <see cref="Tick"/>: tâm x, tâm y, nửa ngang, nửa cao (đơn vị canvas, gốc ở góc trái dưới).</summary>
+        public readonly List<Vector4> Keep = new List<Vector4>();
+
+        /// <summary>Phần trên cùng của màn dành cho thẻ máu + đồng hồ (đơn vị canvas, tính từ mép trên): nhãn không lên tới đó.</summary>
+        public float Ceiling;
+
+        /// <summary>Chừa chỗ cho 1 vật ngoài sân cao từ `low` tới `top` (dấu ! của quái).</summary>
+        public void KeepWorld(Camera cam, Vector3 top, Vector3 low, float half)
+        {
+            Vector3 a = cam.WorldToScreenPoint(top), b = cam.WorldToScreenPoint(low);
+            if (a.z <= 0f || b.z <= 0f) return;
+            float k = _canvas.scaleFactor > 0f ? 1f / _canvas.scaleFactor : 1f;
+            Keep.Add(new Vector4((a.x + b.x) * 0.5f * k, (a.y + b.y) * 0.5f * k, half, Mathf.Abs(a.y - b.y) * 0.5f * k));
+        }
 
         public DuelNumbers(Canvas canvas)
         {
@@ -131,6 +143,7 @@ namespace PawAI.Battle.View
             it.Age = 0f;
             it.Born = _clock;
             it.Crit = it.Word = false;
+            it.Up = true;
             it.On = true;
             it.Group.alpha = 0f;   // chưa có chỗ: khung hình này Tick đặt rồi mới hiện
             it.Rect.gameObject.SetActive(true);
@@ -190,32 +203,43 @@ namespace PawAI.Battle.View
             Stack(dt);
         }
 
-        /// <summary>Xếp nhãn: cái hiện trước giữ chỗ, cái sau dời lên trên; nhãn nằm dưới chữ lớn giữa màn thì dời xuống cho khỏi đè nó.</summary>
+        /// <summary>Xếp nhãn: cái hiện trước giữ chỗ, cái sau dời lên hoặc xuống, bên nào gần hơn (bên trên chạm cụm đồng hồ thì phải xuống).</summary>
         private void Stack(float dt)
         {
             _taken.Clear();
-            bool keep = Keep.z > 0f;
-            if (keep) _taken.Add(Keep);
+            _taken.AddRange(Keep);
+            float top = _root.rect.height - Ceiling;
             foreach (Item it in _words)
             {
                 Vector2 at = it.Rect.anchoredPosition;
-                float half = it.Half * it.Size, tall = 40f * it.Size, way = keep && at.y < Keep.y ? -1f : 1f, move = 0f;
-                for (int turn = 0; turn < _taken.Count; turn++)
-                {
-                    bool clear = true;
-                    foreach (Vector4 o in _taken)
-                    {
-                        if (Mathf.Abs(at.x - o.x) >= half + o.z || Mathf.Abs(at.y + move - o.y) >= tall + o.w - 0.5f) continue;
-                        move = o.y + way * (tall + o.w) - at.y;
-                        clear = false;
-                    }
-                    if (clear) break;
-                }
-                it.Shift = float.IsNaN(it.Shift) ? move : Mathf.MoveTowards(it.Shift, move, dt * 900f);
+                float half = it.Half * it.Size, tall = 40f * it.Size;
+                float up = Free(at, half, tall, 1f, top), down = Free(at, half, tall, -1f, top);
+                bool fresh = float.IsNaN(it.Shift);
+                it.Up = Mathf.Abs(up) <= Mathf.Abs(down) + (fresh ? 0f : it.Up ? 50f : -50f);
+                float move = it.Up ? up : down;
+                it.Shift = fresh ? move : Mathf.MoveTowards(it.Shift, move, dt * Mathf.Max(900f, Mathf.Abs(move - it.Shift) * 18f));   // đang bị che thì chui ra thật nhanh
                 at.y += it.Shift;
                 it.Rect.anchoredPosition = at;
                 _taken.Add(new Vector4(at.x, at.y, half, tall));
             }
+        }
+
+        /// <summary>Dời theo 1 chiều bao nhiêu thì hết đè lên chỗ đã có; vô cực = chiều đó hết chỗ.</summary>
+        private float Free(Vector2 at, float half, float tall, float way, float top)
+        {
+            float move = Mathf.Min(0f, top - tall - at.y);
+            for (int turn = 0; turn < _taken.Count; turn++)
+            {
+                bool clear = true;
+                foreach (Vector4 o in _taken)
+                {
+                    if (Mathf.Abs(at.x - o.x) >= half + o.z || Mathf.Abs(at.y + move - o.y) >= tall + o.w - 0.5f) continue;
+                    move = o.y + way * (tall + o.w) - at.y;
+                    clear = false;
+                }
+                if (clear) break;
+            }
+            return way > 0f && at.y + move + tall > top + 1f ? float.PositiveInfinity : move;
         }
     }
 }

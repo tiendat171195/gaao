@@ -107,7 +107,12 @@ namespace PawAI.Battle.View
                 s.Moves.FloorY = _root.position.y;
                 s.Moves.Tick(dt);
             }
-            if (_arena != null) ArenaTick(dt);
+            if (_arena != null)
+            {
+                ArenaTick(dt);
+                Vector3 a = CenterOf(_sides[0]), b = CenterOf(_sides[1]);
+                _g.Protect(Hidden[0] ? b : a, Hidden[1] ? a : b, _arena.GlowRoom);
+            }
             DrawHazards(dt);
             DrawStrikes(dt);
             DrawShots(dt);

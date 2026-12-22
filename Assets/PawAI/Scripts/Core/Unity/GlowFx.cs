@@ -103,6 +103,12 @@ namespace PawAI.Core.Unity
         private float _blobs, _blobsNew, _blobGain = 1f;
         private bool _nanWarned;
 
+        /// <summary>Thân 2 bé (chỗ người chơi phải luôn nhìn thấy): khung hình này đang bị phủ bao nhiêu sáng, vượt `_room` thì lớp nào phủ lên đó phải dịu còn mấy phần.</summary>
+        private readonly Vector3[] _bodies = new Vector3[2];
+        private readonly float[] _heat = new float[2], _ease = new float[2];
+        private int _bodyCount;
+        private float _room;
+
         private Particle[] _p;
         private int _count;
         private readonly Ribbon[] _arcs = new Ribbon[64];
@@ -151,6 +157,18 @@ namespace PawAI.Core.Unity
             m.SetFloat("_Gain", gain);
             m.SetFloat("_Hot", hot);
             m.SetFloat("_FloorY", floorY);
+        }
+
+        /// <summary>
+        /// Gọi mỗi khung hình: giữ cho thân 2 bé không bị cháy trắng. Khiên + ấn + vệt chém + lửa thường nổ cùng lúc ngay trên thân; tổng sáng phủ lên thân vượt `room`
+        /// thì riêng những lớp đang phủ thân dịu bớt, tia văng ra ngoài + vòng dưới đất giữ nguyên. Không gọi thì vẽ như cũ.
+        /// </summary>
+        public void Protect(Vector3 a, Vector3 b, float room)
+        {
+            _bodies[0] = a;
+            _bodies[1] = b;
+            _bodyCount = 2;
+            _room = room;
         }
 
         public static GlowFx Create(Transform parent, int capacity = 1400)
@@ -333,6 +351,7 @@ namespace PawAI.Core.Unity
                 AddQuad(new Particle { G = new Glow { Pos = cam.transform.position + camFwd * 1f, Size = VeilSize, Color = vt, Opacity = _veil, Life = 1f, Shape = GlowShape.Dot } }, camRight, camUp, camFwd);
             }
             _veil = 0f;
+            Weigh(dt, camRight, camUp, camFwd);
             int alive = 0;
             for (int i = 0; i < _count; i++)
             {
@@ -354,7 +373,7 @@ namespace PawAI.Core.Unity
                 r.Age += dt;
                 if (r.Age >= r.A.Life) continue;
                 _arcs[arcs++] = r;
-                { int f = _verts.Count; AddRibbon(r); Guard(f); }
+                { int f = _verts.Count; AddRibbon(r, camFwd); Guard(f); }
             }
             _arcCount = arcs;
             foreach (ArcGlow a in _nowArcs)
@@ -364,11 +383,12 @@ namespace PawAI.Core.Unity
                 full.Life = 1e3f;
                 full.Grow = 0f;
                 if (full.EndColor.a <= 0f && full.EndColor.r <= 0f && full.EndColor.g <= 0f && full.EndColor.b <= 0f) full.EndColor = full.Color;
-                { int f = _verts.Count; AddRibbon(new Ribbon { A = full, Age = 2e-3f }); Guard(f); }
+                { int f = _verts.Count; AddRibbon(new Ribbon { A = full, Age = 2e-3f }, camFwd); Guard(f); }
             }
             _nowArcs.Clear();
             foreach (Glow g in _now) { int f = _verts.Count; AddQuad(new Particle { G = g }, camRight, camUp, camFwd); Guard(f); }
             _now.Clear();
+            _bodyCount = 0;
             _mesh.Clear();
             if (_verts.Count == 0) return;
             _mesh.SetVertices(_verts);
@@ -378,12 +398,12 @@ namespace PawAI.Core.Unity
             _mesh.SetTriangles(_tris, 0);   // tự tính lại khung bao
         }
 
-        private void AddQuad(in Particle p, Vector3 camRight, Vector3 camUp, Vector3 camFwd)
+        /// <summary>Cỡ + màu của hạt lúc này (đã tính hiện dần, mờ dần, dịu theo cỡ).</summary>
+        private static Color Now(in Particle p, out float size)
         {
             Glow g = p.G;
             float t = Mathf.Clamp01(p.Age / g.Life);
-            float size = Mathf.Lerp(g.Size, g.EndSize, t);
-            if (size <= 0.0005f && g.Facing != GlowFacing.Axis) return;
+            size = Mathf.Lerp(g.Size, g.EndSize, t);
             Color c = Color.Lerp(g.Color, g.EndColor, t);
             float fadeIn = g.FadeIn > 0f ? Mathf.Clamp01(t / g.FadeIn) : 1f;
             float fadeOut = 1f - Smooth(Mathf.Clamp01((t - 0.35f) / 0.65f));   // giữ sáng 1/3 đầu đời rồi mờ dần
@@ -393,6 +413,101 @@ namespace PawAI.Core.Unity
                 float room = _soften * RoomOf(g);
                 if (size > room) c.a *= room / size;
             }
+            return c;
+        }
+
+        /// <summary>Đo trước khi vẽ: mỗi thân đang bị phủ tổng bao nhiêu sáng, từ đó ra mức dịu của khung hình này.</summary>
+        private void Weigh(float dt, Vector3 camRight, Vector3 camUp, Vector3 camFwd)
+        {
+            for (int k = 0; k < _bodyCount; k++) _heat[k] = 0f;
+            if (_bodyCount == 0) return;
+            for (int i = 0; i < _count; i++)
+            {
+                Particle p = _p[i];
+                p.Age += dt;
+                if (p.Age < p.G.Life) WeighQuad(p, camRight, camUp, camFwd);
+            }
+            foreach (Glow g in _now) WeighQuad(new Particle { G = g }, camRight, camUp, camFwd);
+            for (int i = 0; i < _arcCount; i++) WeighArc(_arcs[i].A, 1f - Smooth(Mathf.Clamp01((_arcs[i].Age / _arcs[i].A.Life - 0.55f) / 0.45f)), camFwd);
+            foreach (ArcGlow a in _nowArcs) WeighArc(a, 1f, camFwd);
+            for (int k = 0; k < _bodyCount; k++) _ease[k] = _heat[k] > _room ? (_room + (_heat[k] - _room) * 0.12f) / _heat[k] : 1f;
+        }
+
+        private void WeighQuad(in Particle p, Vector3 camRight, Vector3 camUp, Vector3 camFwd)
+        {
+            if (p.G.Facing == GlowFacing.Ground || p.G.Size >= VeilSize) return;
+            Color c = Now(p, out float size);
+            float b = Bright(c);
+            if (b < 0.02f) return;
+            for (int k = 0; k < _bodyCount; k++) _heat[k] += b * Cover(p.G, size, k, camRight, camUp, camFwd);
+        }
+
+        private void WeighArc(in ArcGlow a, float fade, Vector3 camFwd)
+        {
+            float b = Bright(a.Color) * fade;
+            if (b < 0.02f) return;
+            for (int k = 0; k < _bodyCount; k++) _heat[k] += b * CoverArc(a, k, camFwd);
+        }
+
+        /// <summary>Tấm này phủ lên thân `k` bao nhiêu (0..1) nhìn từ máy quay: càng gần tâm tấm càng nhiều; tấm nằm sau lưng thì không phủ.</summary>
+        private float Cover(in Glow g, float size, int k, Vector3 camRight, Vector3 camUp, Vector3 camFwd)
+        {
+            Vector3 d = _bodies[k] - (g.Follow != null ? g.Follow.position + g.Pos : g.Pos);
+            if (Dot(d, camFwd) < -0.8f) return 0f;
+            float half = size * 0.5f;
+            if (g.Facing == GlowFacing.Velocity || g.Facing == GlowFacing.Axis)   // vệt dài
+            {
+                Vector3 dir = OnScreen(g.Facing == GlowFacing.Axis ? g.Axis : g.Vel, camFwd, out float len);
+                float reach = g.Facing == GlowFacing.Axis ? len * 0.5f : half * g.Stretch, u = (Mathf.Abs(Dot(d, dir)) - BodyRadius) / Mathf.Max(0.01f, reach);
+                float v = (Mathf.Abs(Dot(d, Cross(camFwd, dir))) - BodyRadius) / Mathf.Max(0.01f, half);
+                return Fall(u) * Fall(v) * 0.7f;
+            }
+            float x = Dot(d, camRight), y = Dot(d, camUp);
+            return Fall((Mathf.Sqrt(x * x + y * y) - BodyRadius) / Mathf.Max(0.01f, half)) * Fill(g.Shape);
+        }
+
+        private float CoverArc(in ArcGlow a, int k, Vector3 camFwd)
+        {
+            Vector3 d = _bodies[k] - (a.Follow != null ? a.Follow.position + a.Center : a.Center);
+            float u = Dot(d, a.U), v = Dot(d, a.V), off = Mathf.Abs(Mathf.Sqrt(u * u + v * v) - a.Radius);
+            Vector3 flat = d - a.U * u - a.V * v;
+            if (Dot(flat, flat) > 0.6f) return 0f;   // cung nằm ở mặt phẳng khác (vd vòng sát đất)
+            return Fall((off - BodyRadius) / Mathf.Max(0.05f, a.Width * 0.8f)) * 0.6f;
+        }
+
+        private const float BodyRadius = 0.22f;
+
+        private static float Fall(float r) => r <= 0f ? 1f : r >= 1f ? 0f : (1f - r * r) * (1f - r * r);
+
+        /// <summary>Hình nào đặc, hình nào rỗng: phần thật sự sáng ở giữa ô.</summary>
+        private static float Fill(GlowShape s)
+        {
+            switch (s)
+            {
+                case GlowShape.Dot:
+                case GlowShape.Flame:
+                case GlowShape.Star:
+                    return 0.9f;
+                case GlowShape.Smoke:
+                case GlowShape.Shard:
+                    return 0.7f;
+                case GlowShape.Ring:
+                case GlowShape.Rune:
+                case GlowShape.Shock:
+                    return 0.45f;
+                default:
+                    return 0.55f;
+            }
+        }
+
+        private void AddQuad(in Particle p, Vector3 camRight, Vector3 camUp, Vector3 camFwd)
+        {
+            Glow g = p.G;
+            Color c = Now(p, out float size);
+            if (size <= 0.0005f && g.Facing != GlowFacing.Axis) return;
+            if (g.Facing != GlowFacing.Ground && g.Size < VeilSize)
+                for (int k = 0; k < _bodyCount; k++)
+                    if (_ease[k] < 1f) c.a *= Mathf.Lerp(1f, _ease[k], Mathf.Clamp01(Cover(g, size, k, camRight, camUp, camFwd) * 2.5f));
             if (Blob(g))
             {
                 _blobs += size * size * Bright(c);
@@ -490,7 +605,7 @@ namespace PawAI.Core.Unity
         }
 
         /// <summary>Dải cung: ArcSegments đoạn từ đuôi tới đầu vệt, mép ngoài = mép sắc của ô (v0), mép trong = v1.</summary>
-        private void AddRibbon(in Ribbon r)
+        private void AddRibbon(in Ribbon r, Vector3 camFwd)
         {
             ArcGlow a = r.A;
             FxTextureMath.RibbonSpan(r.Age, a.Sweep, a.Life, out float tail, out float head);
@@ -498,6 +613,8 @@ namespace PawAI.Core.Unity
             float t = Mathf.Clamp01(r.Age / a.Life);
             Color c = Color.Lerp(a.Color, a.EndColor.a <= 0f && a.EndColor.r <= 0f && a.EndColor.g <= 0f && a.EndColor.b <= 0f ? a.Color : a.EndColor, t);
             c.a *= 1f - Smooth(Mathf.Clamp01((t - 0.55f) / 0.45f));
+            for (int k = 0; k < _bodyCount; k++)
+                if (_ease[k] < 1f) c.a *= Mathf.Lerp(1f, _ease[k], Mathf.Clamp01(CoverArc(a, k, camFwd) * 2.5f));
             if (c.a <= 0.002f) return;
             Vector3 center = a.Follow != null ? a.Follow.position + a.Center : a.Center;
             float radius = a.Radius + a.Grow * t;

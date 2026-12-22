@@ -30,7 +30,8 @@ namespace PawAI.Battle
     /// chỉ lúc chưa đánh hoặc đã xong mới diễn:
     ///  * ra trận: máy thấp thấy cổng + trời của nhóm tầng, lùi ra cho thấy 2 bên, tới 3 · 2 · 1 thì cất lên góc đánh (xong trước "ĐÁNH!");
     ///  * thắng: bé nhảy về trước cổng (<see cref="Podium"/>), máy hạ xuống trong vòng sân nhìn bé + cổng mở phía sau, bé ở nửa trên màn (thẻ kết quả nằm nửa dưới);
-    ///  * thua / hòa: tiến lại gần bé, xoay vòng nếu cần để máy vẫn đứng trong vòng sân (<see cref="LoseTurn"/>).
+    ///  * thua / hòa: tiến lại gần bé, xoay vòng nếu cần để máy vẫn đứng trong vòng sân và còn thấy đối thủ (<see cref="LoseTurn"/>);
+    ///    đối thủ cao lớn (<see cref="Loom"/>) thì máy hạ sát đất nhìn ngửa lên, thấy cả đầu nó phía sau bé.
     /// </summary>
     public static class TowerDuelCam
     {
@@ -153,31 +154,39 @@ namespace PawAI.Battle
 
         private static float Length(float x, float y) => (float)Math.Sqrt(x * x + y * y);
 
-        private const float LosePitch = 30f;
+        /// <summary>Đối thủ cao `height` m thì lúc thua máy hạ thấp bao nhiêu phần (0 = nhìn xuống như thường, 1 = ngửa lên hết mức).</summary>
+        public static float Loom(float height) => Clamp((height - 1.4f) / 1f, 0f, 1f);
 
-        private static float LoseDist(float aspect) => 5.7f * (1f + (Wide(aspect) - 1f) * 0.6f);
+        private static float LosePitch(float loom) => 30f - 20f * loom;
 
-        /// <summary>Thua / hòa `t` giây trước; `turn` = <see cref="LoseTurn"/> tính lúc vừa xong.</summary>
-        public static DuelView Lose(float t, in DuelView from, float aspect, float turn)
+        /// <summary>Lúc thua máy lùi sau bé bao xa trên mặt sân (m): hạ thấp mấy cũng đứng đúng chỗ đó, khỏi lọt ra ngoài vòng sân.</summary>
+        private static float LoseBack(float aspect) => 4.94f * (1f + (Wide(aspect) - 1f) * 0.6f);
+
+        /// <summary>Thua / hòa `t` giây trước; `turn` = <see cref="LoseTurn"/> tính lúc vừa xong, `loom` = <see cref="Loom"/> của đối thủ.</summary>
+        public static DuelView Lose(float t, in DuelView from, float aspect, float turn, float loom = 0f)
         {
             float move = MoveSeconds(turn);
-            var close = new DuelView { Pitch = LosePitch, Dist = LoseDist(aspect), Height = -0.62f, Fov = 46f, ToHero = 1f, Turn = turn + 3f * (float)Math.Sin(Math.Max(0f, t - move) * 0.25f) };
+            var close = new DuelView
+            {
+                Pitch = LosePitch(loom), Dist = LoseBack(aspect) / (float)Math.Cos(LosePitch(loom) * Math.PI / 180.0), Height = -0.62f + 1.3f * loom, Fov = 46f + 8f * loom, ToHero = 1f, Turn = turn + 3f * (float)Math.Sin(Math.Max(0f, t - move) * 0.25f),
+            };
             return DuelView.Lerp(from, close, Smooth(t / move));
         }
 
         /// <summary>
-        /// Thua: xoay máy quanh bé bao nhiêu độ (ít nhất có thể) để máy đứng trong vòng sân — ngoài đó là cây, đá, đèn — và đối thủ / cột không chắn giữa.
-        /// `facing` = hướng máy đang nhìn trên mặt sân (rad).
+        /// Thua: xoay máy quanh bé bao nhiêu độ (ít nhất có thể) để máy đứng trong vòng sân — ngoài đó là cây, đá, đèn —, đối thủ / cột không chắn giữa
+        /// và đối thủ còn nằm trong khung hình. `facing` = hướng máy đang nhìn trên mặt sân (rad).
         /// </summary>
         public static float LoseTurn(DuelSimulation sim, int me, float facing, float aspect)
         {
             DuelFighter hero = sim.Fighters[me], foe = sim.Fighters[1 - me];
-            float back = LoseDist(aspect) * (float)Math.Cos(LosePitch * Math.PI / 180.0), best = float.MaxValue, turn = 0f;
+            float back = LoseBack(aspect), best = float.MaxValue, turn = 0f;
             for (int i = 0; i < 36; i++)   // 0, ±10, ±20 … 180
             {
                 float d = (i + 1) / 2 * (i % 2 == 0 ? 10f : -10f), a = facing + d * (float)Math.PI / 180f;
                 float ex = hero.X - (float)Math.Cos(a) * back, ey = hero.Y - (float)Math.Sin(a) * back;
-                float cost = Math.Abs(d) / 90f + Math.Max(0f, Length(ex, ey) - EyeRoom - 0.9f) * 6f + Math.Max(0f, 0.8f - Room(sim, ex, ey, hero.X, hero.Y)) * 5f
+                float off = (float)Math.Abs(Wrap(Math.Atan2(foe.Y - ey, foe.X - ex) - a) * 180.0 / Math.PI);   // đối thủ lệch khỏi giữa khung mấy độ
+                float cost = Math.Abs(d) / 90f + Math.Min(1f, Math.Max(0f, off - 5f) / 18f) + Math.Max(0f, Length(ex, ey) - EyeRoom - 0.9f) * 6f + Math.Max(0f, 0.8f - Room(sim, ex, ey, hero.X, hero.Y)) * 5f
                              + Math.Max(0f, 0.9f - FromLine(foe.X, foe.Y, ex, ey, hero.X, hero.Y)) * 3f;
                 if (cost >= best - 1e-4f) continue;
                 best = cost;

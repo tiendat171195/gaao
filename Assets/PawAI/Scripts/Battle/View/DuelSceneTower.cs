@@ -64,11 +64,13 @@ namespace PawAI.Battle.View
                 case HuntEventKind.BossPhase:
                     _hud.Big("GIAI ĐOẠN 2!", 1.4f);
                     _hud.Hint((_opt.FoeName ?? "Trùm") + " mạnh lên — cẩn thận đòn mới!", 2.2f);
+                    Speak(VillainCue.PhaseTwo, 2.4f, 0.15f);
                     Sfx.Play(SoundId.RageFull, 0.5f, 0.6f);
                     _slow = Mathf.Max(_slow, 0.5f);
                     return true;
                 case HuntEventKind.Enrage:
                     _hud.Big((_opt.FoeName ?? "Trùm").ToUpperInvariant() + " NỔI GIẬN!", 1.4f);
+                    Speak(VillainCue.Enraged, 2.4f, 0.15f);
                     Sfx.Play(SoundId.RageFull, 0.45f, 0.75f);
                     return true;
                 case HuntEventKind.Shift:   // Chúa Tể Bóng Đêm đổi hệ
@@ -85,7 +87,44 @@ namespace PawAI.Battle.View
             return false;
         }
 
-        private int _burstHints;
+        private int _burstHints, _tick = 11;
+        private Vector3 _foeHead;
+
+        /// <summary>Trùm nói 1 câu (<see cref="VillainTalk"/>); tầng không có trùm hoặc máy không có sân 3D thì thôi.</summary>
+        private void Speak(VillainCue cue, float seconds, float wait) => _hud.Speech?.Say(VillainTalk.Line(_opt.Tower, cue), seconds, wait);
+
+        /// <summary>Bong bóng đi theo đỉnh đầu trùm (dấu ! đang hiện thì nằm trên dấu !); trùm tan rồi thì ở lại chỗ cũ cho đọc nốt câu cuối.</summary>
+        private void TickSpeech(float dt, float mark)
+        {
+            if (_hud.Speech == null) return;
+            if (!_foeGone)
+            {
+                if (_views[Foe] != null) _foeHead = _views[Foe].Avatar.HeadTop;
+                else if (_mon != null) _foeHead = _mon.transform.position + Vector3.up * (_mon.Height + 0.12f);
+                _foeHead.y = Mathf.Max(_foeHead.y, mark);
+            }
+            Vector3 p = _cam.WorldToScreenPoint(_foeHead);
+            float k = _hud.CanvasScale;
+            Vector4 at = _hud.Speech.Tick(dt, new Vector2(p.x, p.y) * k, p.z > 0f, Screen.width * k, _hud.SpeechTop, _hud.BigAt);
+            if (at.z > 0f) _hud.Numbers.Keep.Add(at);
+        }
+
+        /// <summary>10 giây cuối: 1 dòng lớn + nói rõ hết giờ thì ai thắng, rồi tiếng tích mỗi giây, 3 giây cuối vang hơn.</summary>
+        private void LastSeconds()
+        {
+            if (_session.Finished) return;
+            int s = Mathf.CeilToInt(Sim.TimeLeft);
+            if (s >= _tick || s > 10 || s <= 0) return;
+            if (_tick == 11)
+            {
+                float mine = Sim.Fighters[Me].Hp01, foe = Sim.Fighters[Foe].Hp01;
+                _hud.Big("CÒN 10 GIÂY!", 1.2f);
+                _hud.Hint("Hết giờ thì so máu — bé " + (mine > foe ? "đang hơn, giữ vững nhé!" : "đang kém, đánh dồn đi!"), 3f);
+            }
+            _tick = s;
+            if (s <= 3) Sfx.Play(SoundId.Chime, 0.35f, s == 1 ? 1.25f : 1f);
+            else Sfx.Play(SoundId.UiTap, 0.45f, s % 2 == 0 ? 0.9f : 0.75f);
+        }
 
         /// <summary>Dáng riêng của đối thủ tháp mà hình tự nó không biết (gồng phá vây, nhảy lùi, dấu ! vàng lúc đỡ được).</summary>
         private void FoePose()

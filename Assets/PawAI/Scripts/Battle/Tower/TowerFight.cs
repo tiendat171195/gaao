@@ -43,7 +43,7 @@ namespace PawAI.Battle
         {
             if (f == null || string.IsNullOrEmpty(f.FoeName) || f.Monster || allSpecies || f.Species == Species.Cat) return f?.FoeName;
             string sp = SpeciesCatalog.Get(f.Species).Name, cat = SpeciesCatalog.Get(Species.Cat).Name;
-            return f.FoeName.StartsWith(sp + " ", StringComparison.Ordinal) ? cat + f.FoeName.Substring(sp.Length) : f.FoeName;
+            return f.FoeName.StartsWith(sp + " ", StringComparison.OrdinalIgnoreCase) ? cat + f.FoeName.Substring(sp.Length) : f.FoeName;
         }
 
         /// <summary>Hệ đối thủ sẽ mang khi bé mình hệ `mine` (tầng khắc hệ chọn theo bé; Baby chưa có hệ; quái không hệ).</summary>

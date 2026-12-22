@@ -17,6 +17,7 @@ namespace PawAI.Battle.View
     public sealed partial class DuelHud
     {
         private const float IntroOut = 0.32f, SheetIn = 0.42f, SheetGap = 18f;
+        private const float TopHud = 316f, IntroHud = 412f;   // từ mép trên tới hết nhãn tầng dưới đồng hồ (DuelHud.Tag) / hết dòng luật bãi lúc giới thiệu
         private static readonly Color BossRed = Prim.Hex("#FF5C73"), LoseBlue = Prim.Hex("#A9B8FF"), Good = Prim.Hex("#7DE8A6"), Bad = Prim.Hex("#FF8E98");
 
         private struct Spark
@@ -30,6 +31,28 @@ namespace PawAI.Battle.View
 
         /// <summary>Số sát thương + chữ nổi (null = trận thường, dùng chữ 3D).</summary>
         public DuelNumbers Numbers { get; private set; }
+
+        /// <summary>Bong bóng lời thoại của trùm (null = tầng không có trùm).</summary>
+        public DuelBubble Speech { get; private set; }
+
+        /// <summary>Lời thoại không được cao hơn mức này: dưới tên tầng lúc giới thiệu, dưới cụm đồng hồ lúc đánh (đơn vị canvas, từ đáy màn).</summary>
+        public float SpeechTop => ((RectTransform)_canvas.transform).rect.height * _safe.anchorMax.y - (_introT >= 0f ? IntroHud : _fightTo > 0f ? TopHud : 40f);
+
+        /// <summary>Chỗ chữ lớn giữa màn đang chiếm (tâm x, tâm y, nửa ngang, nửa cao; đơn vị canvas từ góc trái dưới); nửa ngang 0 = không có chữ.</summary>
+        public Vector4 BigAt
+        {
+            get
+            {
+                if (_bigT <= 0f || string.IsNullOrEmpty(_big.text)) return Vector4.zero;
+                Rect all = ((RectTransform)_canvas.transform).rect;
+                float y = (_safe.anchorMin.y + _safe.anchorMax.y) * 0.5f * all.height + _big.rectTransform.anchoredPosition.y;
+                return new Vector4(all.width * 0.5f, y, Mathf.Min(520f, _big.preferredWidth * 0.5f) + 16f, 46f);
+            }
+        }
+
+        /// <summary>1 điểm ảnh màn hình = bao nhiêu đơn vị canvas.</summary>
+        public float CanvasScale => _canvas.scaleFactor > 0f ? 1f / _canvas.scaleFactor : 1f;
+
         private float _chipAlpha = 1f;
         private CanvasGroup _fight, _intro, _introBack, _sheetGroup;
         private float _fightTo = 1f, _introT = -1f, _sheetT = -1f, _hurt, _comboT, _comboPunch;
@@ -105,6 +128,7 @@ namespace PawAI.Battle.View
             _combo.rectTransform.pivot = new Vector2(1f, 0.5f);   // nảy to ra phía trái, không tràn mép màn
             _combo.rectTransform.anchoredPosition = new Vector2(-40f, 70f);
             BuildRead(all, f, poise, marks);
+            if (f.Boss) Speech = new DuelBubble(_canvas.transform, Color.Lerp(BossRed, Color.white, 0.12f));
         }
 
         // ------------------------------------------------------------------ màn giới thiệu
@@ -293,17 +317,18 @@ namespace PawAI.Battle.View
         // ------------------------------------------------------------------ kết quả
 
         /// <summary>
-        /// Kết quả tầng: tấm kính trượt lên từ đáy (không phủ tối, không chặn cảnh): 3 sao trên mép, thưởng, 4 số liệu, 2 nút. Thua thì thay sao bằng thanh máu còn lại
-        /// của đối thủ (biết mình còn thiếu bao nhiêu).
+        /// Kết quả tầng: tấm kính trượt lên từ đáy (không phủ tối, không chặn cảnh): 3 sao trên mép, dòng từng mục tiêu được / hụt (`goals`), thưởng, 4 số liệu, 2 nút.
+        /// Thua thì thay sao bằng thanh máu còn lại của đối thủ (biết mình còn thiếu bao nhiêu).
         /// </summary>
-        public void ShowTowerResult(string title, string how, DuelReward reward, IList<Stat> stats, IList<KeyValuePair<string, Action>> buttons, bool won, bool climbs, float foeLeft01)
+        public void ShowTowerResult(string title, string how, DuelReward reward, IList<Stat> stats, IList<KeyValuePair<string, Action>> buttons, bool won, bool climbs, float foeLeft01,
+                                    IList<KeyValuePair<string, bool>> goals = null)
         {
             if (_result != null) return;
             ClearInputLook();
             const float w = 1044f, pad = 30f, gap = 12f, inner = w - pad * 2f;
             int notes = reward != null && reward.Notes != null ? reward.Notes.Count : 0, coins = reward != null ? reward.Coins : 0;
             const float line = 42f, statH = 104f, buttonH = 114f;
-            float headH = won ? 178f : 186f, giftH = notes > 0 || coins > 0 ? Mathf.Max(coins > 0 ? 92f : 0f, 26f + notes * line) : 0f;
+            float headH = won ? goals != null && goals.Count > 0 ? 194f : 178f : 186f, giftH = notes > 0 || coins > 0 ? Mathf.Max(coins > 0 ? 92f : 0f, 26f + notes * line) : 0f;
             _sheetH = headH + giftH + (giftH > 0f ? gap : 0f) + statH + gap + 4f + buttonH + 24f;
 
             _sheet = Ui.Node(_safe, "TowerResult");
@@ -348,8 +373,12 @@ namespace PawAI.Battle.View
             }
             Text head = Ui.Fit(Ui.Label(_sheet, title.ToUpperInvariant(), 64, tone, TextAnchor.MiddleCenter, true), 34);
             Ui.Place(head.rectTransform, top, new Vector2(0f, won ? -98f : -52f), new Vector2(inner, 76f));
-            Text sub = Ui.Fit(Ui.Label(_sheet, how ?? "", 28, UiTheme.InkSoft, TextAnchor.MiddleCenter), 18);
-            Ui.Place(sub.rectTransform, top, new Vector2(0f, won ? -150f : -104f), new Vector2(inner, 40f));
+            if (won && goals != null && goals.Count > 0) GoalChips(goals, pad, inner, -156f);
+            else
+            {
+                Text sub = Ui.Fit(Ui.Label(_sheet, how ?? "", 28, UiTheme.InkSoft, TextAnchor.MiddleCenter), 18);
+                Ui.Place(sub.rectTransform, top, new Vector2(0f, won ? -150f : -104f), new Vector2(inner, 40f));
+            }
             if (!won)
             {
                 foeLeft01 = Mathf.Clamp01(foeLeft01);
@@ -430,6 +459,24 @@ namespace PawAI.Battle.View
             Sfx.Play(SoundId.UiOpen, 0.4f);
         }
 
+        /// <summary>1 hàng thẻ nhỏ dưới tên kết quả: mục tiêu nào được (vàng, dấu tích), mục tiêu nào hụt (xám, dấu chéo) — nhìn là biết lần sau cần gì để đủ sao.</summary>
+        private void GoalChips(IList<KeyValuePair<string, bool>> goals, float pad, float inner, float y)
+        {
+            const float gap = 10f, h = 50f;
+            float w = Mathf.Min(320f, (inner - gap * (goals.Count - 1)) / goals.Count), x = pad + (inner - w * goals.Count - gap * (goals.Count - 1)) * 0.5f;
+            for (int i = 0; i < goals.Count; i++, x += w + gap)
+            {
+                bool ok = goals[i].Value;
+                Image box = Ui.Rounded(_sheet, ok ? new Color(1f, 0.78f, 0.34f, 0.2f) : new Color(1f, 1f, 1f, 0.07f), 25f, "Goal" + i);
+                Ui.Place(box.rectTransform, new Vector2(0f, 1f), new Vector2(x + w * 0.5f, y), new Vector2(w, h));
+                Image ic = Ui.Icon(box.rectTransform, ok ? UiIcon.Check : UiIcon.Close, ok ? UiTheme.Accent : Bad, 26f);
+                Ui.Place(ic.rectTransform, new Vector2(0f, 0.5f), new Vector2(28f, 0f), new Vector2(26f, 26f));
+                Text t = Ui.Fit(Ui.Label(box.rectTransform, goals[i].Key, 25, ok ? Color.white : UiTheme.InkSoft, TextAnchor.MiddleLeft, ok), 14);
+                Ui.Stretch(t.rectTransform, 50f, 2f, 12f, 2f);
+                PopIn(box.gameObject, SheetIn + 0.05f + 0.24f * Mathf.Min(i, 3), 0.24f, 0.6f);
+            }
+        }
+
         /// <summary>Ô nổi trong tấm kết quả, đặt theo mép trái + mép trên.</summary>
         private RectTransform SheetCell(float x, float top, float w, float h, Color color, string name)
         {
@@ -450,17 +497,13 @@ namespace PawAI.Battle.View
 
         // ------------------------------------------------------------------ mỗi khung hình
 
-        /// <summary>Báo cho nhãn nổi biết chữ lớn giữa màn đang chiếm chỗ nào để né ra.</summary>
+        /// <summary>Báo cho nhãn nổi biết cụm đồng hồ và chữ lớn giữa màn đang chiếm chỗ nào để né ra.</summary>
         private void KeepClear()
         {
-            if (_bigT <= 0f || string.IsNullOrEmpty(_big.text))
-            {
-                Numbers.Keep = Vector4.zero;
-                return;
-            }
-            Rect all = ((RectTransform)_canvas.transform).rect;
-            float y = (_safe.anchorMin.y + _safe.anchorMax.y) * 0.5f * all.height + _big.rectTransform.anchoredPosition.y;
-            Numbers.Keep = new Vector4(all.width * 0.5f, y, Mathf.Min(520f, _big.preferredWidth * 0.5f) + 16f, 46f);
+            Numbers.Ceiling = (1f - _safe.anchorMax.y) * ((RectTransform)_canvas.transform).rect.height + TopHud;
+            Numbers.Keep.Clear();
+            Vector4 big = BigAt;
+            if (big.z > 0f) Numbers.Keep.Add(big);
         }
 
         private void TickTower(float dt)

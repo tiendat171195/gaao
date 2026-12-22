@@ -43,6 +43,14 @@ namespace PawAI.Tests
             Assert.AreEqual(v.FoeName, TowerFights.FoeNameFor(v, true), "đủ loài: giữ tên gốc");
             TowerFloor m = First(x => x.Monster);
             Assert.AreEqual(m.FoeName, TowerFights.FoeNameFor(m, false));
+            string dog = SpeciesCatalog.Get(Species.Dog).Name;
+            foreach (TowerFloor f in TowerBook.Floors)   // không tầng nào còn sót tên loài khác khi hình là Mèo ("Đại Bàng Bão Cát" từng lọt vì viết hoa khác)
+            {
+                if (f.Monster) continue;
+                string name = TowerFights.FoeNameFor(f, false), own = SpeciesCatalog.Get(f.Species).Name;
+                if (f.Species != Species.Cat) StringAssert.DoesNotStartWith(own.ToUpperInvariant() + " ", name.ToUpperInvariant(), f.Code);
+                StringAssert.DoesNotStartWith(dog + " ", name, f.Code);
+            }
         }
 
         [Test]

@@ -92,6 +92,10 @@ namespace UiPreview
             foreach (int n in new[] { 60, 70, 90 }) Fight("vay" + n, n, BattleElement.Light, 5, 90f, true, null, Break());
             foreach (int n in new[] { 10, 20, 30, 40, 50 }) Fight("vay" + n, n, BattleElement.Water, 5, 90f, true, null, Break());
             foreach (int n in new[] { 28, 25, 40, 30 }) Fight("om" + n, n, BattleElement.Water, 5, 60f, true, null, Once("lui1", 0.06f, s => s.Fighters[1].HopLeft > 0f), Once("lui2", 0.2f, s => s.Fighters[1].HopLeft > 0f), Once("lui3", 0.36f, s => s.Fighters[1].HopLeft > 0f));
+            foreach (int n in new[] { 10, 30, 50, 60, 100 }) Fight("noi" + n, n, BattleElement.Light, 5, 90f, At("vao1", 1.75f), At("vao2", 2.5f), At("vao3", 3.4f), On("pha2", HuntEventKind.BossPhase, 0.7f, null), On("gian", HuntEventKind.Enrage, 0.7f, null), On("guc", HuntEventKind.Won, 0.9f, true), On("guc2", HuntEventKind.Won, 1.7f, true));
+            foreach (int n in new[] { 10, 60 }) Fight("noithua" + n, n, BattleElement.Light, 5, 95f, true, null, On("thua1", HuntEventKind.Won, 1.4f, false), On("thua2", HuntEventKind.Won, 3f, false));
+            foreach (int n in new[] { 27, 40 }) Fight("gio" + n, n, BattleElement.Water, 5, 105f, true, null, Once("con10", 0.35f, s => s.TimeLeft <= 10f), Once("con3", 0.1f, s => s.TimeLeft <= 3f), On("het", HuntEventKind.Won, 0.6f, null), On("the", HuntEventKind.Won, 3.2f, null));
+            foreach (int n in new[] { 10, 50, 70, 80, 100 }) Fight("phim" + n, n, BattleElement.Light, 7, 60f, Enumerable.Range(0, 18).Select(i => At("s" + i.ToString("00"), 5.2f + i * (Environment.GetEnvironmentVariable("PHIM") is string st ? float.Parse(st, System.Globalization.CultureInfo.InvariantCulture) : 0.55f))).ToArray());   // cuộn phim: 10 giây đánh liền, xem nhịp trận
             Fight("dieu20", 20, BattleElement.Water, 5, 60f, true, null, Chase());
             Fight("dieu40", 40, BattleElement.Water, 5, 60f, true, null, Chase());
             Fight("dieu33", 33, BattleElement.Water, 5, 60f, true, null, Chase());
@@ -161,7 +165,7 @@ namespace UiPreview
         private static DuelScene Fight(string name, int floor, BattleElement mine, ulong seed, float limit, bool lose, Action<DuelScene, DuelSession> after, params Shot[] shots)
         {
             if (!Want(name)) return null;
-            bool pin = name.StartsWith("vay"), hug = name.StartsWith("om"), kite = name.StartsWith("dieu");   // `lose` lúc này = máu dày, đánh hoài không gục để đủ thì giờ chụp
+            bool pin = name.StartsWith("vay"), hug = name.StartsWith("om"), kite = name.StartsWith("dieu"), slow = name.StartsWith("gio");   // `lose` lúc này = máu dày, đánh hoài không gục để đủ thì giờ chụp
             if (Screen.width != 1080 || Screen.height != 1920) Screen.Set(1080, 1920);
             foreach (GameObject g in GameObject.Roots.ToArray())
                 if (g.name != "Main Camera" && g.name != "Sun") UnityEngine.Object.Destroy(g);
@@ -193,7 +197,7 @@ namespace UiPreview
                 DuelFighter me = x.Sim.Fighters[x.MySide];
                 TowerResult r = tower.Complete(floor, x.Won, me.Hp01, x.Sim.Time, me.UsedGuard);
                 opt.Again = () => { };
-                opt.AgainLabel = x.Won ? "Tầng " + (floor + 1) : "Đánh lại";
+                opt.AgainLabel = x.Won ? "Tầng " + (floor + 1) + (floor < TowerBook.Floors.Count && TowerBook.Get(floor + 1).Boss ? " · TRÙM" : "") : "Đánh lại";
                 opt.AgainClimbs = x.Won;
                 var d = new DuelReward { Stars = r.Won ? r.Stars : 0, NewStars = r.NewStars, Coins = r.Coins };
                 if (!r.Won)
@@ -206,12 +210,11 @@ namespace UiPreview
                 if (r.TrialNew) d.Notes.Add("Đạt thử thách (" + TowerBook.TrialText(f.Trial) + "): +" + r.TrialCoins + " Coin");
                 if (r.BossChest > 0) d.Notes.Add("Rương trùm: +" + r.BossChest + " Coin · danh hiệu \"" + r.Title + "\"");
                 if (r.UnlockedBlock >= 0 && r.UnlockedBlock < TowerBook.Themes.Count) d.Notes.Add("Mở chủ đề mới: " + TowerBook.Themes[r.UnlockedBlock].Name + "!");
-                if (r.Stars < 3) d.Notes.Add("Thêm 1 sao nữa để đủ 3 sao");
                 return d;
             };
             UnityEngine.Random.InitState((int)seed);
-            if (pin || kite || hug)   // máu dày cho đủ thì giờ chụp
-                foreach (DuelFighter x in fight.Sim.Fighters) x.Body.Hp = x.Body.MaxHp *= pin ? 3f : 2f;
+            if (pin || kite || hug || slow)   // máu dày cho đủ thì giờ chụp
+                foreach (DuelFighter x in fight.Sim.Fighters) x.Body.Hp = x.Body.MaxHp *= slow ? 14f : pin ? 3f : 2f;
             bool pushed = !pin;
             TowerArena.Prepare(f, fight.Sim);
             DuelScene scene = DuelScene.Enter(s, opt, () => { });

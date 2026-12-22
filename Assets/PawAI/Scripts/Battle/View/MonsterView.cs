@@ -23,7 +23,7 @@ namespace PawAI.Battle.View
         private Part _capPart;
         private SpeciesModel.Built _skin;   // lưới da liền (MonsterSculpt): xương quay đúng theo trục thân
         private Transform _head, _tail, _orbit, _earL, _earR;
-        private static readonly int FlashId = Shader.PropertyToID("_Flash"), GlowId = Shader.PropertyToID("_GlowScale"), FuzzId = Shader.PropertyToID("_FuzzScale"), PulseId = Shader.PropertyToID("_GlowPulse");
+        private static readonly int FlashId = Shader.PropertyToID("_Flash"), GlowId = Shader.PropertyToID("_GlowScale"), EmberId = Shader.PropertyToID("_GlowFromTex"), FuzzId = Shader.PropertyToID("_FuzzScale"), PulseId = Shader.PropertyToID("_GlowPulse");
         private readonly Vector3[] _armRest = new Vector3[2];
         private float _spin;
         private readonly List<Material> _mats = new List<Material>();
@@ -43,6 +43,20 @@ namespace PawAI.Battle.View
 
         /// <summary>Đấu tay đôi: chạm lúc này là đỡ được → dấu ! đổi vàng.</summary>
         public bool Golden { get; set; }
+
+        /// <summary>Dấu ! đang hiện: đầu trên + đầu dưới của nó ngoài sân (nhãn chữ né chỗ này).</summary>
+        public bool Marked(out Vector3 top, out Vector3 low)
+        {
+            top = low = default;
+            if (_alert == null || !_alert.gameObject.activeSelf) return false;
+            float k = _alert.localScale.y;
+            top = _alert.position + Vector3.up * (0.36f * k);
+            low = _alert.position - Vector3.up * (0.1f * k);
+            return true;
+        }
+
+        /// <summary>Đang mặc áo dung nham (Người Đá ở núi lửa): phần rực tự phát sáng, nơi vẽ hiệu ứng thả thêm tàn lửa.</summary>
+        public bool Molten { get; private set; }
 
         public static MonsterView Create(Transform parent, HuntMonster m, int region)
         {
@@ -110,17 +124,33 @@ namespace PawAI.Battle.View
             }
             BuildAlert();
             BuildHpBar();
+            Texture2D dress = model ? ModelTextures.For(MonsterModelCatalog.Dress(_m.Kind, region)) : null;
             // bản riêng của vật liệu: chớp trắng khi trúng đòn không làm đổi màu quái khác
             foreach (Renderer r in _body.GetComponentsInChildren<Renderer>())
             {
                 if (r.sharedMaterial == null) continue;
-                var m = new Material(r.sharedMaterial);
+                Material m = dress != null ? MoltenSkin(dress, r.sharedMaterial) : new Material(r.sharedMaterial);
                 r.sharedMaterial = m;
                 // model ngoài thân xám (quái thường): nhân màu vùng lên texture; trùm giữ màu texture
                 if (model && MonsterModelCatalog.Tinted(_m.Kind)) MatColor.Set(m, Color.Lerp(body, Color.white, 0.2f));
                 _mats.Add(m);
                 _base.Add(MatColor.Get(m));
             }
+        }
+
+        /// <summary>Áo dung nham: dùng shader da của bé vì nó cho phần rực của ảnh tự phát sáng, nhấp nháy; thiếu shader thì chỉ thay ảnh.</summary>
+        private Material MoltenSkin(Texture2D tex, Material old)
+        {
+            Shader s = Shader.Find("PawAI/ModelSkin");
+            var m = new Material(s != null ? s : old.shader) { name = "Molten" };
+            m.SetTexture("_BaseMap", tex);
+            MatColor.Set(m, Color.white);
+            Molten = true;
+            if (s == null) return m;
+            m.SetFloat("_TintAmount", 0f);
+            m.SetFloat("_Wrap", 0.35f);
+            m.SetFloat(FuzzId, 0.2f);
+            return m;
         }
 
         /// <summary>
@@ -549,14 +579,20 @@ namespace PawAI.Battle.View
             float rage = m.Enraged ? 0.25f + 0.1f * Mathf.Sin(_t * 8f) : 0f;
             // pha lê xanh nhân với đỏ thì hóa xám: nổi giận ngả tím hồng
             Color angry = _m.Kind == MonsterKind.CrystalGolem ? new Color(1f, 0.42f, 1f) : new Color(1f, 0.25f, 0.2f);
+            Color pop = MonsterModelCatalog.Tinted(_m.Kind) ? Color.white : new Color(1.25f, 1.25f, 1.25f);   // trùm giữ màu ảnh (vốn đã nhân trắng): phải sáng quá mức mới thấy chớp
             for (int i = 0; i < _mats.Count; i++)
             {
                 Color c = Color.Lerp(_base[i], angry, rage) * Tint;
-                MatColor.Set(_mats[i], Color.Lerp(c, Color.white, white));
-                if (_skin == null || !_mats[i].HasProperty(FlashId)) continue;
+                MatColor.Set(_mats[i], Color.Lerp(c, pop, white));
+                if (!_mats[i].HasProperty(FlashId)) continue;
                 // da liền: chớp trắng, chỗ phát sáng (bờm lửa, tinh thể) và viền lông tắt theo khi là bóng đen của tầng khóa
                 float lit = Mathf.Clamp01(Mathf.Max(Tint.r, Mathf.Max(Tint.g, Tint.b)));
                 _mats[i].SetFloat(FlashId, 0.12f * Mathf.Clamp01(_flash / 0.12f));   // chớp nhẹ rồi tắt: bé cắn liên tục, chớp mạnh là trùm trắng xóa cả trận
+                if (_skin == null)   // áo dung nham: lấy đà / nổi giận thì rực hơn
+                {
+                    _mats[i].SetFloat(EmberId, lit * (2.2f + 1.6f * w01 + 3f * rage));
+                    continue;
+                }
                 _mats[i].SetFloat(GlowId, 2.2f * lit * (1f + rage));
                 _mats[i].SetFloat(FuzzId, lit);
                 _mats[i].SetFloat(PulseId, 0.7f);
