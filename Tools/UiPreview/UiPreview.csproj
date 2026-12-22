@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Xem trước GIAO DIỆN + CẢNH 3D ngoài Unity (22/12): biên dịch đúng file trong Assets (UiKit, TowerMap, TowerMapWorld, GlowFx, DuelHud...) trên
        1 bản Unity thu gọn có tính toán thật (UnityUi.cs, Unity3D.cs), chạy hoạt cảnh tới lúc cần, rồi ghi: cây giao diện ra <tên>.json,
-       cả cảnh 3D (lưới, đèn, hạt sáng, nhân vật, máy quay) ra 3d/<tên>.json + .bin. Tô ảnh: 3D trước (Tools/TowerPreview/shot.js, camera "main"),
+       cả cảnh 3D (lưới, đèn, hạt sáng, nhân vật, máy quay) ra 3d/<tên>.json + .bin. Trận tháp: chạy nguyên DuelScene, 2 bên do bot điều khiển, chụp lúc có
+       sự kiện cần xem (Fights.cs). Tô ảnh: 3D trước (Tools/TowerPreview/shot.js, camera "main"),
        rồi shot.js ở đây đặt giao diện lên trên. KHÔNG phải ảnh chụp Unity: chữ có thể lệch vài điểm, model đứng yên 1 dáng.
          dotnet run -c Release (project Tools/UiPreview), tham số: thư mục ra [tên cảnh]   rồi   node Tools/UiPreview/shot.js thư-mục-ra -->
   <PropertyGroup>
@@ -30,8 +31,22 @@
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/MoveFx*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/ElementPalette.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelHud*.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelNumbers.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelReward.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/RuneGlyph.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelScene*.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelFx*.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/TowerArena*.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/TowerGhosts.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/SkillFx*.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/GestureLayer.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/HunterView.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/MonsterView.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/VillainLook.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/BattleFighters.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Pet/View/PetAvatar.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Pet/View/TrickMotion.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/View/PointerInput.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Economy/**/*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Garden/View/**" />
   </ItemGroup>

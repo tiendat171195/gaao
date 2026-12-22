@@ -1,0 +1,283 @@
+using System;
+using PawAI.Core.Audio;
+using PawAI.Core.Unity;
+using PawAI.Pet.View;
+using UnityEngine;
+using NVec2 = System.Numerics.Vector2;
+using NVec3 = System.Numerics.Vector3;
+
+namespace PawAI.Battle.View
+{
+    /// <summary>
+    /// Phần diễn của trận Leo tháp (GDD G63; Dat 22/12: "Cảnh trong trận leo tháp cũng phải đẹp và hiệu ứng nhiều"), chỉ chạy khi có sân 3D:
+    ///  * ra trận (trong lúc màn VS + đếm 3 · 2 · 1): bé đáp xuống, đối thủ hiện ra từ khói bóng, ấn giữa sân sáng lên, máy quay lùi từ cổng ra rồi cất lên góc đánh;
+    ///  * thắng: đối thủ tan thành bụi sáng chảy vào cổng, bé nhảy vồng về trước cổng, máy hạ xuống, cổng mở; thua / hòa: máy tiến lại gần, sân nguội màu;
+    ///  * lên tầng: bấm "Tầng N" thì bé chạy vào cổng, máy lao theo, chớp vàng nối sang tầng sau.
+    /// Luật, thời gian đếm và điều khiển của trận không đổi.
+    /// </summary>
+    public sealed partial class DuelScene
+    {
+        private const float DropFrom = 6.5f, DropAt = 0.12f, LandAt = 0.42f, BrewAt = 0.5f, AppearAt = 0.98f, WakeAt = 1.35f;
+
+        /// <summary>Thắng (giây kể từ lúc xong trận): đối thủ tan, bé bật nhảy về trước cổng, bay bao lâu.</summary>
+        private const float DissolveAt = 0.55f, LeapAt = 0.62f, LeapSeconds = 0.7f;
+
+        /// <summary>Thời gian rời sân: chạy vào cổng / tối màn thường.</summary>
+        private const float RushSeconds = 0.85f, FadeSeconds = 0.26f;
+
+        private static readonly Color GoldFlash = new Color(1f, 0.93f, 0.72f), DarkFade = new Color(0.05f, 0.035f, 0.08f);
+
+        private TowerArena _arena;   // null = trận thường / máy thiếu shader: mọi thứ như cũ
+        private DuelView _shot, _from;
+        private float _kick, _overT = -1f, _leaveT = -1f, _brewAcc, _endAcc, _hopT, _foePop = 1f, _endTurn;
+        private bool _landed, _appeared, _woke, _leaveUp, _leapt, _foeGone;
+        private Action _leaveThen;
+        private Vector3 _foeScale = Vector3.one, _podium, _runFrom;
+
+        /// <summary>Gọi khi 2 bên + HUD đã dựng: giấu cả 2, chờ <see cref="IntroTick"/> cho ra.</summary>
+        private void StageIntro()
+        {
+            _fx.UseArena(_arena);
+            _fx.Kick = k => _kick = Mathf.Abs(k) > Mathf.Abs(_kick) ? k : _kick;
+            _fx.Hidden[0] = _fx.Hidden[1] = true;
+            Transform foe = FoeRoot;
+            if (foe != null) _foeScale = foe.localScale;
+            ShowFoe(false);
+            if (_views[Me] != null) _views[Me].Offset = Vector3.up * DropFrom;
+            _hud.Fade(GoldFlash, 1f);
+        }
+
+        private Transform FoeRoot => _views[Foe] != null ? _views[Foe].transform : _mon != null ? _mon.transform : null;
+
+        private void ShowFoe(bool on)
+        {
+            if (_views[Foe] != null) _views[Foe].SetHidden(!on);
+            else if (_mon != null) _mon.gameObject.SetActive(on);
+        }
+
+        /// <summary>Mỗi khung hình trong lúc giới thiệu + đếm ngược (trước khi 2 bé cử động).</summary>
+        private void IntroTick(float dt)
+        {
+            float t = _count.Elapsed;
+            _hud.Fade(GoldFlash, 1f - t / 0.45f);
+            if (!_landed)
+            {
+                float k = Mathf.Clamp01((t - DropAt) / (LandAt - DropAt));
+                if (_views[Me] != null) _views[Me].Offset = Vector3.up * (DropFrom * (1f - k * k));
+                if (k >= 1f) Land(true);
+            }
+            if (!_appeared)
+            {
+                float k = Mathf.Clamp01((t - BrewAt) / (AppearAt - BrewAt));
+                if (k > 0f) _fx.Brew(k, dt, ref _brewAcc);
+                if (k >= 1f) Reveal(true);
+            }
+            if (!_woke && t >= WakeAt) Wake();
+            PopFoe(dt);
+        }
+
+        private void Land(bool show)
+        {
+            _landed = true;
+            _fx.Hidden[Me] = false;
+            if (_views[Me] == null) return;
+            _views[Me].Offset = Vector3.zero;
+            if (show) _fx.LandHero();
+        }
+
+        private void Reveal(bool show)
+        {
+            _appeared = true;
+            _fx.Hidden[Foe] = false;
+            ShowFoe(true);
+            _foePop = show ? 0f : 1f;
+            if (show) _fx.Appear();
+        }
+
+        private void Wake()
+        {
+            _woke = true;
+            _fx.Wake();
+        }
+
+        /// <summary>Đối thủ bung từ nhỏ ra đúng cỡ lúc hiện hình.</summary>
+        private void PopFoe(float dt)
+        {
+            Transform foe = FoeRoot;
+            if (_foePop >= 1f || foe == null) return;
+            _foePop = Mathf.Min(1f, _foePop + dt / 0.32f);
+            foe.localScale = _foeScale * Mathf.LerpUnclamped(0.25f, 1f, UiPop.EaseOutBack(_foePop));
+        }
+
+        /// <summary>Tới "ĐÁNH!" (hoặc bỏ cuộc giữa chừng): chắc chắn 2 bên đã đứng trên sân, đủ cỡ.</summary>
+        private void IntroOver()
+        {
+            if (!_landed) Land(false);
+            if (!_appeared) Reveal(false);
+            if (!_woke) Wake();
+            _foePop = 1f;
+            Transform foe = FoeRoot;
+            if (foe != null) foe.localScale = _foeScale;
+            _hud.Fade(GoldFlash, 0f);
+            _arena.Battle(true);
+        }
+
+        // ------------------------------------------------------------------ hết trận
+
+        /// <summary>Vừa hết trận (Pay): đổi máy quay, mở cổng / sân nguội màu.</summary>
+        private void StageEnd(bool won)
+        {
+            IntroOver();
+            _overT = 0f;
+            _hopT = 1.5f;
+            _from = _shot;
+            _hud.EndFight();
+            Vector3 fwd = CamGroundForward();
+            float aspect = Mathf.Max(0.3f, _cam.aspect), facing = Mathf.Atan2(fwd.z, fwd.x);
+            if (!won)
+            {
+                _endTurn = TowerDuelCam.LoseTurn(Sim, Me, facing, aspect);
+                _arena.Gloom(1f);
+                return;
+            }
+            Vector3 gate = _arena.GateAt - ArenaPos;
+            TowerDuelCam.Podium(Sim, gate.x, gate.z, aspect, out float x, out float y);
+            _podium = new Vector3(x, 0f, y);
+            _endTurn = TowerDuelCam.WinTurn(facing, new NVec2(x, y), new NVec2(gate.x, gate.z));
+            _fx.Victory(_opt.Tower.Boss);
+        }
+
+        private void EndTick(float dt)
+        {
+            if (_overT < 0f) return;
+            _overT += dt;
+            if (_overT > 0.8f) _arena.Battle(false);   // qua cú chớp hạ gục mới bật sáng lại cả sân
+            HunterView me = _views[Me];
+            if (_leaveT >= 0f)
+            {
+                LeaveTick(dt);
+                return;
+            }
+            bool won = _session.Won, hop = (_hopT -= dt) <= 0f;
+            if (hop) _hopT = UnityEngine.Random.Range(1.7f, 2.8f);
+            if (won)
+            {
+                if (!_foeGone && _overT > DissolveAt)
+                {
+                    _foeGone = true;
+                    _fx.Dissolve();
+                    _fx.Hidden[Foe] = true;
+                    ShowFoe(false);
+                }
+                if (me != null && _cam != null) Leap(me);
+                if (!_leapt) return;
+                if (hop && me != null && Sim.Fighters[Me].Alive) me.Avatar.PlayHop();
+                _fx.Celebrate(_overT, dt, ref _endAcc);
+                return;
+            }
+            if (hop && Sim.Fighters[Foe].Alive) _views[Foe]?.Avatar.PlayHop();
+            _fx.Mourn(_overT, dt, ref _endAcc);
+        }
+
+        /// <summary>Thắng: bé nhảy vồng từ chỗ vừa hạ đối thủ về trước cổng, đáp xuống thì quay lại nhìn người chơi.</summary>
+        private void Leap(HunterView me)
+        {
+            float k = Mathf.Clamp01((_overT - LeapAt) / LeapSeconds);
+            if (k <= 0f) return;
+            Vector3 way = _podium - (me.transform.localPosition - me.Offset), look = _cam.transform.position - me.transform.position;
+            way.y = look.y = 0f;
+            float far = way.magnitude, ease = k * k * (3f - 2f * k);
+            me.Offset = way * ease + Vector3.up * (4f * k * (1f - k) * (0.7f + 0.17f * far));
+            me.Look = k < 0.8f && far > 0.5f ? way : look;
+            if (k < 1f)
+            {
+                me.Avatar.SetMoveSpeed(7f);
+                me.Avatar.SetPose(AvatarPose.Run);
+                return;
+            }
+            if (_leapt) return;
+            _leapt = true;
+            _fx.LandPodium();
+        }
+
+        /// <summary>Bấm nút trên thẻ kết quả: diễn nốt rồi mới rời sân. up = đi lên tầng kế (chạy vào cổng).</summary>
+        private void Leave(bool up, Action then)
+        {
+            if (_leaveT >= 0f) return;
+            if (_arena == null || _overT < 0f)
+            {
+                Exit();
+                then?.Invoke();
+                return;
+            }
+            _leaveT = 0f;
+            _leaveUp = up;
+            _leaveThen = then;
+            _endAcc = 0f;
+            if (_views[Me] != null) _runFrom = _views[Me].Offset;
+            _hud.CloseResult();
+            if (up) Sfx.Play(SoundId.WhooshHeavy, 0.55f);
+        }
+
+        private void LeaveTick(float dt)
+        {
+            _leaveT += dt;
+            float k = Mathf.Clamp01(_leaveT / (_leaveUp ? RushSeconds : FadeSeconds));
+            if (_leaveUp)
+            {
+                HunterView me = _views[Me];
+                if (me != null)
+                {
+                    Vector3 door = _arena.GateAt - (me.transform.position - me.Offset);
+                    door.y = 0f;
+                    me.Look = door - _runFrom;
+                    me.Offset = Vector3.Lerp(_runFrom, door, k * k * (1.4f - 0.4f * k));
+                    me.Avatar.SetMoveSpeed(7f);
+                    me.Avatar.SetPose(AvatarPose.Run);
+                }
+                _fx.Rush(k, dt, ref _endAcc);
+                _hud.Fade(GoldFlash, (k - 0.55f) / 0.45f);
+            }
+            else _hud.Fade(DarkFade, k);
+            if (k < 1f) return;
+            Action go = _leaveThen;
+            _leaveThen = null;
+            Exit();
+            go?.Invoke();
+        }
+
+        // ------------------------------------------------------------------ máy quay
+
+        /// <summary>Đặt máy quay theo cảnh đang diễn (lúc đánh = góc 45° như trận thường), rồi chạy 1 khung hình của sân.</summary>
+        private void ArenaCamera(float gap, Vector3 jitter, float dt)
+        {
+            float aspect = Mathf.Max(0.3f, _cam.aspect);
+            DuelView s = TowerDuelCam.Fight(gap, aspect);
+            s.Dist = _dist;
+            if (_overT >= 0f) s = _session.Won ? TowerDuelCam.Win(_overT, _from, aspect, _endTurn) : TowerDuelCam.Lose(_overT, _from, aspect, _endTurn);
+            else if (!_count.Done) s = TowerDuelCam.Intro(_count.Elapsed, _count.IntroSeconds, _count.TotalSeconds, s, aspect);
+            _shot = s;
+
+            DuelFighter me = Sim.Fighters[Me];
+            Vector3 hero = _overT >= 0f && _session.Won ? _podium : new Vector3(me.X, 0f, me.Y), fwd = CamGroundForward(), gate = _arena.GateAt - ArenaPos;
+            TowerDuelCam.Place(s, new NVec2(_focus.x, _focus.z), new NVec2(hero.x, hero.z), new NVec2(gate.x, gate.z), Mathf.Atan2(fwd.z, fwd.x), out NVec3 at, out NVec3 to);
+            Vector3 eye = ArenaPos + new Vector3(at.X, at.Y, at.Z), focus = ArenaPos + new Vector3(to.X, to.Y, to.Z);
+            Quaternion rot = Quaternion.LookRotation(focus - eye);
+            float fov = s.Fov + _kick;
+            if (_leaveUp && _leaveT >= 0f)   // lao theo bé vào cổng
+            {
+                float r = TowerDuelCam.Rush(_leaveT / RushSeconds);
+                Vector3 door = _arena.GateAt + Vector3.up * 1.35f;
+                rot = Quaternion.Slerp(rot, Quaternion.LookRotation(door - eye), Mathf.Clamp01(r * 2.5f));
+                eye = Vector3.Lerp(eye, door - _arena.GateDir * 0.6f, r);
+                fov += 16f * r;
+            }
+            eye.y = Mathf.Max(eye.y, ArenaPos.y + 0.35f);
+            _cam.fieldOfView = fov;
+            _cam.transform.SetPositionAndRotation(eye + jitter, rot);
+            _kick = Mathf.MoveTowards(_kick * Mathf.Exp(-dt * 5.5f), 0f, dt * 1.5f);
+            _arena.Frame(dt);
+            _hud.Numbers?.Tick(dt, _cam);
+        }
+    }
+}

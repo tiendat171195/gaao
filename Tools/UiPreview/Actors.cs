@@ -1,9 +1,11 @@
+using System;
 using System.Collections.Generic;
-using PawAI.Battle;
+using System.IO;
+using PawAI.Battle.View;
+using PawAI.Core;
 using PawAI.Garden.Scenery;
 using PawAI.Pet;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 // Thay các lớp Unity nặng (nhân vật, vật liệu vườn) bằng bản chỉ giữ thông tin để ghi cảnh: model FBX nạp lúc tô ảnh.
 namespace PawAI.Garden.View
@@ -15,12 +17,12 @@ namespace PawAI.Garden.View
         public static Texture Surface { get; } = new Texture { name = "SurfaceDetail" };
         public static Texture WaterNoise { get; } = new Texture { name = "WaterNoise" };
         public static Material CloudMat => One("Cloud", "PawAI/Sky");
-        public static Material Mat(SceneryMat k) => One(k.ToString(), k == SceneryMat.Sky ? "PawAI/Sky" : k == SceneryMat.Water ? "PawAI/Water" : "PawAI/Scenery");
+        public static Material Mat(SceneryMat k) => One(k.ToString(), k == SceneryMat.Sky ? "PawAI/Sky" : k == SceneryMat.Water ? "PawAI/Water" : k == SceneryMat.Foliage ? "PawAI/Foliage" : k == SceneryMat.Grass ? "PawAI/Grass" : "PawAI/Scenery");
         private static Material One(string name, string shader) => Mats.TryGetValue(name, out Material m) ? m : Mats[name] = new Material(Shader.Find(shader)) { name = name };
 
         public static Mesh ToMesh(MeshData d, out Material[] mats)
         {
-            if (!d.IsValid(out string why)) throw new System.Exception(d.Name + ": " + why);
+            if (!d.IsValid(out string why)) throw new Exception(d.Name + ": " + why);
             var mesh = new Mesh { name = d.Name };
             for (int i = 0; i < d.VertexCount; i++)
             {
@@ -41,89 +43,183 @@ namespace PawAI.Garden.View
             return mesh;
         }
     }
+
+    public static class PetController { public static bool UsePlaceholder => false; }
+
+    /// <summary>Chữ 3D (số sát thương, "NÉ!"): cùng công thức cỡ như bản thật, ghi thành chữ trên lớp giao diện.</summary>
+    public static class MemorialView
+    {
+        public static TextMesh Text3D(Transform parent, Vector3 localPos, string text, float height, Color color, FontStyle style)
+        {
+            var go = new GameObject("Text");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            var tm = go.AddComponent<TextMesh>();
+            tm.text = text;
+            tm.fontSize = 64;
+            tm.characterSize = height * 0.16f;
+            tm.color = color;
+            return tm;
+        }
+    }
+}
+
+namespace PawAI.Core.Unity
+{
+    /// <summary>Model ngoài: file .fbx có trong Resources thì đặt 1 <see cref="ActorModel"/> (nạp lúc tô ảnh).</summary>
+    public static class ModelMount
+    {
+        public static bool Has(string path) => path != null && File.Exists("Assets/PawAI/Resources/" + path + ".fbx");
+
+        public static Transform Place(string path, Transform parent, Vector3 localPos, float height, float yaw, Quaternion turn, out Vector3 size)
+        {
+            size = Vector3.one * height;
+            ActorModel a = ActorModel.Add(parent, path, height);
+            a.transform.localPosition = localPos;
+            a.transform.localRotation = turn * Quaternion.Euler(0f, yaw, 0f);
+            return a.transform;
+        }
+    }
+
+    public static class PropModels { public static Transform FindPart(Transform root, string name) => null; }
+}
+
+namespace PawAI.Pet.View
+{
+    /// <summary>Thú trong ảnh xem trước: đúng model theo giai đoạn + hệ, đứng yên 1 dáng (HunterView vẫn xoay / nghiêng / nhấc cả người như thật).</summary>
+    public sealed class SpeciesAvatar : MonoBehaviour, IPetAvatar
+    {
+        /// <summary>Dáng của bé người chơi trong ảnh (bé trong save giả luôn mới nở): đặt giai đoạn + hệ muốn xem.</summary>
+        public static PetDna MineDna;
+        public static GrowthLook MineLook;
+
+        private ActorModel _model;
+        private PetDna _dna;
+
+        public Vector3 MouthPosition => transform.TransformPoint(new Vector3(0f, 0.62f, 0.42f));
+        public Vector3 HeadTop => transform.TransformPoint(new Vector3(0f, 1.05f, 0.2f));
+        public Transform HeadAnchor => transform;
+        public float HeadRadius => 0.25f;
+
+        public void Build(PetDna dna)
+        {
+            _dna = dna;
+            _model = ActorModel.Add(transform, "Pets/Species/Cat_Baby", 0.7f);
+            _model.Fur = DnaVisuals.Fur(dna);
+        }
+
+        public void SetGrowth(GrowthLook l)
+        {
+            if (MineDna != null && MineDna.Equals(_dna)) l = MineLook;
+            AdultForm form = AdultForm.None;
+            float best = 0.05f;
+            foreach (AdultForm f in new[] { AdultForm.Fire, AdultForm.Water, AdultForm.Light, AdultForm.Steel, AdultForm.Shadow })
+                if (l.Get(f) > best)
+                {
+                    best = l.Get(f);
+                    form = f;
+                }
+            int stage = l.StageHint - 1;
+            string species = Species.ToString(), el = "_" + (form == AdultForm.None ? "Fire" : form.ToString());
+            string age = stage <= 0 ? "_Baby" : stage == 1 ? "_Child" : stage == 2 ? "_Teen" : l.Ultimate ? "_Ultimate" + el : "_Adult" + el;
+            foreach (string n in new[] { species + age, "Cat" + age, stage <= 1 ? "Cat_Baby" : "Cat_Teen" })
+            {
+                if (!Core.Unity.ModelMount.Has("Pets/Species/" + n)) continue;
+                _model.Path = "Pets/Species/" + n;
+                break;
+            }
+            _model.Height = stage <= 0 ? 0.72f : stage == 1 ? 0.84f : stage == 2 ? 0.94f : 1.04f;
+            _model.Skin.ActorHeight = _model.Height;
+            _model.Fur = stage >= 3 ? (Color?)null : DnaVisuals.Fur(_dna);   // hình lớn mặc màu của hệ
+        }
+
+        public void SetPose(AvatarPose pose) { if (pose == AvatarPose.Sleep) _model.transform.localRotation = Quaternion.Euler(0f, 0f, 78f); }
+        public void SetMoveSpeed(float metersPerSecond) { }
+        public void PlayHop() { }
+        public void PlayEat() { }
+        public void PlayBathe() { }
+        public void PlayRefuse() { }
+        public void PlayCry() { }
+        public void PlayYawn() { }
+        public void PlayEmote(PetEmote emote) { }
+        public void PlayEmote(PetEmote emote, float seconds) { }
+        public void PlayTrain(float seconds) { }
+        public void PlayTrick(TrickKind kind) { }
+        public void SetPetted(float amount) { }
+        public void SetPerch(Vector3 localOffset) { }
+        public void SetWater(bool bathing, float submerged, float swim) { }
+        public void SetLook(AvatarLook look) { }
+        public void LookAt(Vector3? worldPoint) { }
+        public Species Species => (Species)_dna.Species;
+        public static Pet.AttackMotion MotionOf(params object[] a) => default;
+        public void PlayAttack(params object[] a) { }
+        public void CancelAttack(params object[] a) { }
+        public void SetGuard(params object[] a) { }
+        public void SetStatusTint(params object[] a) { }
+    }
+
+    public static class PetAvatarFactory
+    {
+        public static IPetAvatar Create(GameObject host, PetDna dna, bool forcePlaceholder = false)
+        {
+            var a = host.AddComponent<SpeciesAvatar>();
+            a.Build(dna);
+            return a;
+        }
+    }
+
+    public static class AccessoryView { public static Transform Attach(IPetAvatar avatar, AccessoryKind kind) => null; }
+
+    public sealed class PetMoodFx : MonoBehaviour
+    {
+        public void Init(IPetAvatar avatar) { }
+        public void Hearts(int n) { }
+    }
 }
 
 namespace PawAI.Battle.View
 {
+    /// <summary>Giáp bám theo xương của model thật: không có ở đây.</summary>
+    public sealed class SpeciesArmor : MonoBehaviour
+    {
+        public int Count => 0;
+        public float Shown => 0f;
+        public static SpeciesArmor Attach(Pet.View.SpeciesAvatar avatar, BattleKit kit) => null;
+        public Vector3 PieceAt(int i) => default;
+        public Vector3 RandomPiece() => default;
+        public void Pop() { }
+        public void SetTarget(float k) { }
+    }
+
+    /// <summary>Bãi cũ (máy thiếu shader): bản xem trước luôn có sân 3D.</summary>
+    public static class ArenaBuilder
+    {
+        public static readonly string[][] ThemeColors = { new[] { "#000000", "#000000", "#000000", "#000000" } };
+        public static ArenaScene BuildClearing(Transform transform, int theme, float radius, bool scenic = true) => throw new NotSupportedException();
+    }
+
+    public static class ArenaLobby { public static string MatchLine(BattleElement mine, BattleElement foe) => ""; }
+
     /// <summary>Nhân vật trong ảnh xem trước: đường dẫn model + bề cao thật; vị trí, hướng, cỡ, màu đọc từ cây vật thể.</summary>
     public sealed class ActorModel : MonoBehaviour
     {
         public string Path;
-        public float Height, Yaw;
-        public Color Tint = Color.white;
+        public float Height;
         public Color? Fur;
-        public Renderer Skin;
+        public SkinnedMeshRenderer Skin;
 
-        public static ActorModel Add(Transform parent, string path, float height, float yaw)
+        public static ActorModel Add(Transform parent, string path, float height)
         {
             var go = new GameObject("Model");
             go.transform.SetParent(parent, false);
             var a = go.AddComponent<ActorModel>();
             a.Path = path;
             a.Height = height;
-            a.Yaw = yaw;
-            a.Skin = go.AddComponent<Renderer>();
+            a.Skin = go.AddComponent<SkinnedMeshRenderer>();
             a.Skin.ActorHeight = height;
+            a.Skin.Actor = a;
             a.Skin.sharedMaterial = new Material(Shader.Find("PawAI/PetFur"));
             return a;
         }
-    }
-
-    public sealed class FakeAvatar
-    {
-        public void PlayHop() { }
-    }
-
-    public sealed class HunterView : MonoBehaviour
-    {
-        public ActorModel Model;
-        public FakeAvatar Avatar { get; } = new FakeAvatar();
-        public Transform Body => transform;
-        public void OnWin() { }
-
-        public static HunterView Make(Transform parent, string model, float height, Color? fur)
-        {
-            var go = new GameObject("Hunter");
-            go.transform.SetParent(parent, false);
-            var v = go.AddComponent<HunterView>();
-            v.Model = ActorModel.Add(go.transform, model, height, 0f);
-            v.Model.Fur = fur;
-            return v;
-        }
-    }
-
-    public static class VillainLook
-    {
-        public static void Apply(HunterView v, bool boss)
-        {
-            v.Model.Skin.sharedMaterial.color = Color.Lerp(Color.white, new Color(0.22f, 0.12f, 0.3f), 0.5f);
-            if (boss) v.transform.localScale = Vector3.one * 1.25f;
-        }
-    }
-
-    public sealed class MonsterView : MonoBehaviour
-    {
-        public float Height { get; private set; }
-        public Color Tint { get => _model.Tint; set => _model.Tint = value; }
-        private ActorModel _model;
-        private static readonly string[][] Body =
-        {
-            new[] { "#7DDB6B", "#9CC24D", "#6EC6FF", "#FF8C2E", "#C08CF2" }, new[] { "#7B5EA7", "#5B4636", "#8796B0", "#B8432E", "#E3A6F5" },
-            new[] { "#D9443B", "#D9443B", "#4FB3A9", "#E36A2E", "#7FE3F0" }, new[] { "#8A5A3C", "#7A5236", "#6F6A7E", "#8A4B3A", "#5A4E7D" },
-            new[] { "#9AA0A6", "#8C9A86", "#8C9A86", "#5C4A45", "#8E7BC0" },
-        };
-
-        public static MonsterView Create(Transform parent, HuntMonster m, int region)
-        {
-            var go = new GameObject("Monster");
-            go.transform.SetParent(parent, false);
-            var v = go.AddComponent<MonsterView>();
-            v.Height = MonsterModelCatalog.Height(m.Kind, m.Size);
-            v._model = ActorModel.Add(go.transform, MonsterModelCatalog.Path(m.Kind), v.Height, 0f);
-            if (MonsterModelCatalog.Tinted(m.Kind)) v._model.Skin.sharedMaterial.color = Color.Lerp(PawAI.Core.Unity.Prim.Hex(Body[Mathf.Clamp((int)m.Kind, 0, 4)][region]), Color.white, 0.2f);
-            return v;
-        }
-
-        public void Tick(float dt) { }
     }
 }

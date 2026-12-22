@@ -826,6 +826,12 @@
 
 ## Tiếp theo
 
+- **Dat thử Leo tháp mới trong Unity (22/12, nhánh claude/element-habits):**
+  1. Pull, mở Unity: lần đầu nhập lại model thú (bật Read/Write) + biên dịch shader mới, hơi lâu. Console không có lỗi hồng tím.
+  2. Vườn ▸ cổng Leo tháp: vuốt lên xuống tháp 3D, chạm vài tầng, chạm cột 10 nhóm tầng bên phải. Xem có giật khi vuốt nhanh không, chữ thẻ tầng có bị cắt không.
+  3. Đánh tầng 1 (rừng nấm) rồi 1 tầng trùm: màn ra trận, sân, hiệu ứng chiêu, số sát thương, lúc thắng bé nhảy về cổng, thẻ kết quả ở dưới, bấm "Tầng N" để leo tiếp.
+  4. Ghi fps trên máy tầm trung ở bản đồ tháp + trong trận (bảng DEV), nhất là sân dung nham và sân pha lê.
+  5. Đánh 1 trận 1vs1: vẫn như cũ, chỉ chữ "VS" và số Elo bật lần lượt.
 - **Dat thử trong Unity (22/12, nhánh claude/element-habits):**
   1. Pull, mở Unity: Console không lỗi đỏ, **Window ▸ General ▸ Test Runner ▸ EditMode** chạy được (lỗi CS0117 `DuelConfig.At` hết).
   2. Trong cửa sổ Project mở `Resources/Pets/Species/Cat_Ultimate_Steel` (hoặc kéo vào Scene), xoay quanh nhìn ngực, cổ, bụng: hết chấm đen. Bảng DEV chưa có nút ép dáng hệ Thép, nên xem trong game cần bé lên Ultimate hệ Thép.
@@ -1187,3 +1193,13 @@
   - **Đã sửa từ trước, xác nhận lại:** săn chỉ có 3 chương (sửa thêm chữ "mở chương sau" ở trùm cuối); ổ trứng ở (0,9; −0,9) giữa vườn, thêm test chặn nằm trong nhà / khu khác; mèo quay sai hướng sửa ở 9204056, cả 12 FBX mèo cùng nhìn một hướng.
   - **Model:** `Docs/MODELS_TODO.md` là danh sách duy nhất (8 món nên gen, trong đó Heo Rừng, Thủ Lĩnh Heo Rừng, Người Đá Pha Lê của Leo tháp chưa có chỗ nạp trong code). README, GDD G62 sửa theo.
   - Test: 1278 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường, Android, iOS, bản phát hành) 0 lỗi. `ServerTests` trước đó đỏ 1 test vì ghi cứng 30 Coin thắng 1vs1, nay đọc từ config. Chưa chạy trong Unity thật.
+
+- **22/12/2026 — Leo tháp làm lại phần nhìn: tháp 3D chọn tầng, 10 sân đấu, hiệu ứng trong trận** (Dat: "làm UI phần leo tháp đi, tôi cần UI menu chọn tầng tháp đẹp hơn. Cảnh trong trận leo tháp cũng phải đẹp và hiệu ứng nhiều", "làm kiểu 3D hơn nhé", "làm thêm hiệu ứng nữa nhé"; GDD G63):
+  - **Chọn tầng:** tháp 3D xoắn 100 tầng, vuốt để leo lên xuống, mỗi 10 tầng đổi kiến trúc + trời. Tầng đã qua sáng + có sao, tầng đang tới có cột sáng và bé đứng đó, tầng khóa tối + ổ khóa, tầng trùm là ban công lớn có trùm đứng thật. Thẻ tầng kính tối ở dưới ghi đối thủ, hệ + khắc hệ, luật bãi, điều kiện sao, thưởng, lực chiến. Mở bản đồ thì vườn tạm dừng, HUD vườn ẩn.
+  - **Sân đấu:** 10 kiểu theo nhóm tầng (rừng nấm, hồ sương, đồi gió, hang pha lê, hồ dung nham, đầm lầy, đồng tuyết, sa mạc, thành cổ, đỉnh sấm), mỗi kiểu có ấn sáng, cổng, trời, sương, hạt bay riêng. Tầng trùm thêm cờ + chậu lửa.
+  - **Trong trận:** bé rơi xuống sân, đối thủ hiện từ khói bóng, máy quay từ cổng cất lên góc đánh. Sóng sáng chạy trên sân, ấn bừng màu hệ khi ra chiêu, bóng mờ khi lướt, cột sáng khi Tuyệt chiêu, khựng hình khi chí mạng / đỡ / phản. Thắng: đối thủ tan, bé nhảy về cổng, pháo hoa. Bấm "Tầng N" thì bé chạy vào cổng rồi sang tầng sau.
+  - **Đổi cách hiện:** kết quả trận tháp nằm ở dưới thay vì giữa màn; số sát thương vẽ trên HUD, đòn nhiều nhịp cộng dồn; hút máu gom lại mới hiện. Đối thủ mỗi tầng cố định ngoại hình (bản đồ thấy sao, vào trận đúng vậy).
+  - **Sửa kèm:** `UiPop.Delay` trước giờ bị bỏ qua, nay chữ "VS", dòng khắc hệ, sao và số Elo của trận 1vs1 cũng bật lần lượt đúng nhịp. Vẽ trúng ấn thì hình ấn mẫu ẩn ngay, không đè lên tên chiêu. Model thú bật Read/Write (cho bóng mờ), nên lần mở Unity đầu sẽ nhập lại model.
+  - **Nhẹ máy:** không thêm đèn thật, sân ≤ 50.000 đỉnh, bản đồ ≤ 100.000 đỉnh trong khung (có test), lưới dựng ở luồng nền. Máy yếu bớt hạt + bỏ bóng đổ. Thiếu shader thì tự về cảnh cũ. Sân, luật và cách đánh 1vs1 không đổi.
+  - **Công cụ xem trước ngoài Unity:** `Tools/UiPreview` (chạy đúng `TowerMap`, `DuelScene` với 2 bot rồi chụp), `Tools/TowerPreview` (tháp + sân), `Tools/ShaderPreview` (biên dịch thử mọi shader).
+  - Test: 1332 logic + 10 server qua; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử ngoài Unity.

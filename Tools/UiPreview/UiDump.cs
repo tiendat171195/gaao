@@ -48,7 +48,7 @@ namespace UiPreview
                 if (!(c is MonoBehaviour m) || m.Dead) continue;
                 m.Sync();
                 if (!m.enabled) continue;
-                if (!m.Started) { m.Started = true; m.Call("Start"); }
+                if (!m.RanStart) { m.RanStart = true; m.Call("Start"); }
                 m.Call(method);
             }
             foreach (Transform t in g.transform.Kids.ToArray()) Tick(t.gameObject, method);
@@ -61,15 +61,36 @@ namespace UiPreview
             var items = new JArray();
             var canvases = new List<Canvas>();
             foreach (GameObject g in GameObject.Roots) Collect(g, canvases);
+            foreach (TextMesh t in UnityEngine.Object.FindObjectsByType<TextMesh>(FindObjectsSortMode.None)) Text3D(t, items);
             foreach (Canvas c in canvases.OrderBy(x => x.sortingOrder))
             {
                 var root = (RectTransform)c.transform;
                 var m = new M { A = 1f, D = 1f, E = Screen.CanvasW * 0.5f, F = Screen.CanvasH * 0.5f };
                 Draw(root, m, 1f, null, items, true);
             }
-            var o = new JObject { ["w"] = Screen.CanvasW, ["h"] = Screen.CanvasH, ["pxW"] = Screen.width, ["pxH"] = Screen.height, ["backdrop"] = backdrop, ["items"] = items };
+            var o = new JObject { ["w"] = Screen.CanvasW, ["h"] = Screen.CanvasH, ["pxW"] = (int)(Screen.width * Scale), ["pxH"] = (int)(Screen.height * Scale), ["backdrop"] = backdrop, ["items"] = items };
             File.WriteAllText(Path.Combine(dir, name + ".json"), o.ToString(Newtonsoft.Json.Formatting.None));
             Console.WriteLine(name + ": " + items.Count + " hình / chữ");
+        }
+
+        /// <summary>Ảnh nhỏ lại bao nhiêu lần so với màn thật (biến PREVIEW_SCALE): bố cục vẫn tính ở cỡ màn thật.</summary>
+        public static readonly float Scale = float.TryParse(Environment.GetEnvironmentVariable("PREVIEW_SCALE"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float k) ? k : 1f;
+
+        /// <summary>Chữ 3D trong cảnh (số sát thương...) → chữ trên màn, đúng chỗ + cỡ chiếu qua máy quay. TextMesh: 1 dòng cao fontSize × characterSize / 10.</summary>
+        private static void Text3D(TextMesh t, JArray items)
+        {
+            Camera cam = Camera.main;
+            Transform e = cam.transform;
+            Vector3 v = t.transform.position - e.position;
+            float z = Vector3.Dot(v, e.forward), h = MathF.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * z;
+            float size = t.fontSize * t.characterSize * 0.1f * t.transform.lossyScale.y / (2f * h) * Screen.CanvasH;
+            if (z < 0.3f || size < 2f || string.IsNullOrEmpty(t.text)) return;
+            items.Add(new JObject
+            {
+                ["m"] = new JArray(1f, 0f, 0f, 1f, (Vector3.Dot(v, e.right) / (h * cam.aspect) * 0.5f + 0.5f) * Screen.CanvasW, (Vector3.Dot(v, e.up) / h * 0.5f + 0.5f) * Screen.CanvasH),
+                ["r"] = new JArray(-500f, -100f, 1000f, 200f), ["c"] = Col(t.color), ["t"] = "txt", ["text"] = t.text, ["font"] = "Title", ["size"] = size, ["align"] = 4,
+                ["wrap"] = false, ["over"] = true, ["ls"] = 1f,
+            });
         }
 
         private static void Collect(GameObject g, List<Canvas> l)

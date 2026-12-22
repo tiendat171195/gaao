@@ -331,6 +331,7 @@ namespace PawAI.Battle.View
         private void Fight(int floor)
         {
             if (_enterT >= 0f || _warpTo > 0 || !_tower.CanStart(floor, out _)) return;
+            TowerArena.Prepare(TowerBook.Get(floor), _tower.BuildFight(floor, 1UL).Sim);   // dựng sân ở luồng nền trong lúc phóng vào cửa
             _enterFloor = floor;
             _enterT = 0f;
             _goal = float.NaN;

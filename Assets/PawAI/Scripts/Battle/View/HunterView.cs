@@ -21,6 +21,10 @@ namespace PawAI.Battle.View
         private float _yaw, _t, _lunge, _hurt, _cast;
         private bool _dead;
 
+        /// <summary>Cảnh diễn của Leo tháp (ra trận, thắng, chạy vào cổng): dời hình khỏi chỗ đứng trong trận / quay mặt về hướng này (mặt đất), null = theo trận.</summary>
+        public Vector3 Offset;
+        public Vector3? Look;
+
         public IPetAvatar Avatar => _avatar;
 
         /// <summary>Phần thân (giáp thép gắn vào đây).</summary>
@@ -141,7 +145,12 @@ namespace PawAI.Battle.View
             Vector2 prev = _pos;
             _pos = Vector2.Lerp(_pos, new Vector2(x, y), 1f - Mathf.Exp(-dt * 24f));
             float v = dt > 0f ? (_pos - prev).magnitude / dt : 0f;
-            transform.localPosition = new Vector3(_pos.x, 0f, _pos.y);
+            transform.localPosition = new Vector3(_pos.x, 0f, _pos.y) + Offset;
+            if (Look.HasValue)
+            {
+                faceX = Look.Value.x;
+                faceY = Look.Value.z;
+            }
             float want = Mathf.Atan2(faceX, faceY) * Mathf.Rad2Deg;   // hình thú nhìn về +z
             _yaw = Mathf.LerpAngle(_yaw, want, 1f - Mathf.Exp(-dt * (dash ? 30f : 14f)));
             _host.localRotation = Quaternion.Euler(0f, _yaw, 0f);

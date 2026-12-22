@@ -105,6 +105,7 @@ namespace PawAI.Battle.View
                 s.Moves.FloorY = _root.position.y;
                 s.Moves.Tick(dt);
             }
+            if (_arena != null) ArenaTick(dt);
             DrawHazards(dt);
             DrawStrikes(dt);
             DrawShots(dt);
@@ -168,6 +169,7 @@ namespace PawAI.Battle.View
                 if (!_last.TryGetValue(id, out DuelStrike s)) continue;
                 _last.Remove(id);
                 if (s.Kind != DuelStrikeKind.Skill || s.Owner < 0) continue;   // quái / luật bãi: hình nổ theo sự kiện Slam / Hazard
+                if (_arena != null) ArenaBlast(s);
                 Side side = _sides[s.Owner];
                 MoveStyle st = StyleOf(s.Skill);
                 if (st != MoveStyle.None && side.Moves.Resolve(st, ZoneOf(s))) continue;
@@ -239,7 +241,7 @@ namespace PawAI.Battle.View
             DuelFighter f = Sim.Fighters[i];
             Side s = _sides[i];
             Hunter h = f.Body;
-            if (!f.Alive) return;
+            if (!f.Alive || Hidden[i]) return;
             if (f.IsMonster)
             {
                 DrawMonster(f, s, dt);
@@ -270,6 +272,7 @@ namespace PawAI.Battle.View
 
         public void OnEvent(DuelEvent e)
         {
+            if (_arena != null) ArenaEvent(e);   // Leo tháp: lớp hiệu ứng thêm (DuelFxArena.cs)
             if (e.Side < 0)   // luật bãi (cả 2 bên)
             {
                 HazardEvent(e);

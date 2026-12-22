@@ -31,7 +31,11 @@ namespace UiPreview
                     if (!(a is null) && a.Path != null) actors.Add(Actor(a));
                     MeshFilter f = g.GetComponent<MeshFilter>();
                     MeshRenderer r = g.GetComponent<MeshRenderer>();
-                    if (!(f is null) && !(r is null) && r.enabled && f.sharedMesh != null && f.sharedMesh.vertexCount > 0) Mesh(g, f.sharedMesh, r);
+                    if (!(f is null) && !(r is null) && r.enabled && f.sharedMesh != null && f.sharedMesh.vertexCount > 0)
+                    {
+                        if (f.sharedMesh.Actor is null) Mesh(g, f.sharedMesh, r);
+                        else actors.Add(Ghost(g, f.sharedMesh, r));
+                    }
                     foreach (Transform t in g.transform.Kids) Walk(t.gameObject);
                 }
 
@@ -40,10 +44,11 @@ namespace UiPreview
                     long at = w.BaseStream.Position;
                     int n = m.vertexCount;
                     verts += n;
+                    Color own = r.sharedMaterial != null && r.sharedMaterial.shader.name.StartsWith("Universal") ? r.sharedMaterial.color.linear : Color.white;   // khối cơ bản: màu nằm ở vật liệu
                     for (int i = 0; i < n; i++)
                     {
                         Vector3 p = m.Verts[i], q = i < m.Normals.Count ? m.Normals[i] : Vector3.up;
-                        Color c = i < m.Cols.Count ? m.Cols[i] : Color.white;
+                        Color c = (i < m.Cols.Count ? m.Cols[i] : Color.white) * own;
                         Vector2 u = i < m.Uv0.Count ? m.Uv0[i] : default;
                         Vector4 e = i < m.Uv1.Count ? m.Uv1[i] : default;
                         foreach (float v in new[] { p.x, p.y, p.z, q.x, q.y, q.z, c.r, c.g, c.b, c.a, u.x, u.y, e.x, e.y, e.z, e.w }) w.Write(v);
@@ -84,16 +89,19 @@ namespace UiPreview
             Console.WriteLine(name + " (3D): " + verts + " đỉnh, " + tris + " tam giác, " + draws + " lượt vẽ, " + actors.Count + " nhân vật");
         }
 
-        private static object Actor(ActorModel a)
+        /// <summary>Nhân vật: model + cả ma trận (xoay, nghiêng, bẹp như HunterView / MonsterView đặt), màu nhân, màu lông.</summary>
+        private static object Actor(ActorModel a) => new
         {
-            Transform t = a.transform;
-            Vector3 f = t.forward;
-            Color c = (a.Skin.sharedMaterial != null ? a.Skin.sharedMaterial.color : Color.white) * a.Tint;
-            return new
-            {
-                path = a.Path, height = a.Height * t.lossyScale.y, pos = V(t.position), yaw = a.Yaw + Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg, tintLinear = C(c.linear), fur = a.Fur.HasValue ? C(a.Fur.Value.linear) : null,
-            };
-        }
+            path = a.Path, height = a.Height, model = a.transform.World.Rows, tintLinear = C((a.Skin.sharedMaterial != null ? a.Skin.sharedMaterial.color : Color.white).linear),
+            fur = a.Fur.HasValue ? C(a.Fur.Value.linear) : null, ghost = (float[])null, floor = 0f,
+        };
+
+        /// <summary>Bóng mờ (TowerGhosts): cùng model, vẽ cộng sáng.</summary>
+        private static object Ghost(GameObject g, Mesh m, MeshRenderer r) => new
+        {
+            path = m.Actor.Path, height = m.Actor.Height * m.ActorScale, model = g.transform.World.Rows, tintLinear = (float[])null, fur = (float[])null,
+            ghost = r.Block.Props[Shader.PropertyToID("_Color")], floor = r.sharedMaterial.Props["_FloorY"][0],
+        };
 
         private static string Key(Material m)
         {
@@ -101,7 +109,9 @@ namespace UiPreview
             switch (m.shader.name)
             {
                 case "PawAI/Arena": return m.Props.ContainsKey("_Cull") && P("_Cull") < 1f ? "ArenaCloth" : "Arena";
-                case "PawAI/ArenaFlow": return P("_Mode") < 2f ? "Flow" : P("_Mode") == 2f || P("_Mode") == 5f ? "Door" : "Halo";
+                case "PawAI/ArenaFlow": return P("_Mode") < 2f ? "Flow" : P("_Mode") == 2f || P("_Mode") == 5f ? "Door" : P("_Mode") == 4f ? "Runes" : "Halo";
+                case "PawAI/Foliage": return "Foliage";
+                case "PawAI/Grass": return "Grass";
                 case "PawAI/ArenaMotes": return "Motes";
                 case "PawAI/GlowAdd": return "Fx";
                 case "PawAI/Sky": return m.name == "Cloud" ? "Cloud" : "Sky";

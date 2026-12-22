@@ -954,7 +954,7 @@ namespace PawAI.App
                 Local = local,
                 FoeName = TowerFights.FoeNameFor(f, Features.AllSpecies),
                 FoePlayer = f.Code + " · " + f.Theme.Name,
-                FoeTitle = f.Monster ? null : f.FoeTitle,
+                FoeTitle = f.Boss && !f.Monster ? f.FoeTitle : null,   // tầng thường: tên nhóm tầng đã nằm ở dòng trên, hạng nằm ở nhãn "TẦNG 7 · THỬ THÁCH"
                 FoeDna = TowerFoeDna(f, fight.FoeSpecies),
                 FoeLook = TowerFoeLook(f, fight.FoeElement),
                 Tower = f,
@@ -971,12 +971,15 @@ namespace PawAI.App
                 {
                     opt.AgainLabel = "Tầng " + next;
                     opt.Again = () => EnterTowerFloor(next);
+                    opt.AgainClimbs = true;
                 }
                 else
                 {
                     opt.AgainLabel = "Đánh lại";
                     opt.Again = () => EnterTowerFloor(floor);
                 }
+                int ahead = opt.AgainClimbs ? next : floor;   // dựng trước sân của trận kế trong lúc đang xem kết quả
+                TowerArena.Prepare(TowerBook.Get(ahead), tower.BuildFight(ahead, 1UL).Sim);
                 return TowerReward(f, r);
             };
             GardenUi.Close();

@@ -11,7 +11,7 @@ using UnityEngine;
 namespace UiPreview
 {
     /// <summary>Các cảnh giao diện cần xem: bản đồ tháp ở nhiều mức tiến độ / nhiều cỡ màn.</summary>
-    public static class Program
+    public static partial class Program
     {
         private static string _out;
         private static string[] _only;
@@ -22,6 +22,8 @@ namespace UiPreview
             _only = args.Skip(1).ToArray();
             Directory.CreateDirectory(_out);
             foreach (string f in Directory.GetFiles(_out, "*.json")) File.Delete(f);
+            if (Directory.Exists(Path.Combine(_out, "3d")))
+                foreach (string f in Directory.GetFiles(Path.Combine(_out, "3d"), "*.json")) File.Delete(f);
             Stage();
             Map("map_new", 0, 0);
             Map("map_f4", 3, 0);
@@ -42,6 +44,7 @@ namespace UiPreview
             Climb("climb", 15);
             Climb("climbboss", 30);
             Enter("enter", 19);
+            Fights();
             Console.WriteLine("UI_OK " + _out);
             return 0;
         }
@@ -56,6 +59,8 @@ namespace UiPreview
         }
 
         /// <summary>Tháp đã qua `floors` tầng (sao xen kẽ 3 / 2 / 3 / 1), chọn sẵn tầng `focus` (0 = tầng kế).</summary>
+        private static PetService _pets;
+
         private static TowerService Tower(int floors, out EvolutionService evo)
         {
             var time = new ManualTimeProvider(new DateTime(2026, 12, 22, 8, 0, 0, DateTimeKind.Utc));
@@ -63,6 +68,7 @@ namespace UiPreview
             GameConfig cfg = GameConfig.CreateDefault();
             var pets = new PetService(time, new SeededRandom(31), new InMemorySaveService(new NewtonsoftSerializer()), bus, cfg);
             pets.LoadOrCreate("Kem");
+            _pets = pets;
             var health = new HealthService(pets, time, cfg);
             evo = new EvolutionService(pets, health, time, bus, cfg);
             var tower = new TowerService(pets, evo, health, new Wallet(), time, bus, utc => utc);
@@ -91,20 +97,22 @@ namespace UiPreview
             tower = Tower(floors, out EvolutionService evo);
             BattleElement mine = floors >= 20 ? BattleElement.Fire : BattleElement.None;
             float power = tower.RecommendedPower(Math.Min(100, floors + 1)) * (floors % 2 == 0 ? 1.1f : 0.93f);
-            string stage = floors < 5 ? "Baby" : floors < 20 ? "Child" : floors < 45 ? "Teen" : "Adult_Fire";
-            string Model(string species, string age, string el) => new[] { species + "_" + age + "_" + el, species + "_" + age, species + "_Adult_" + el, "Cat_Adult_Fire" }
-                .Select(n => "Pets/Species/" + n).First(p => File.Exists("Assets/PawAI/Resources/" + p + ".fbx"));
-            string[] furs = { "#F0A45C", "#8D93A8", "#D9C7AE", "#7D6A8C", "#C98A6B", "#6C7F9A" };
+            GrowthLook look = floors < 5 ? Look(EvolutionStage.Baby, AdultForm.None) : floors < 20 ? Look(EvolutionStage.Child, AdultForm.None)
+                            : floors < 45 ? Look(EvolutionStage.Teen, AdultForm.None) : Look(EvolutionStage.Adult, AdultForm.Fire);
             var cast = new TowerMapCast
             {
                 Name = "Kem",
-                Mine = t => HunterView.Make(t, Model("Cat", stage.Replace("_Fire", ""), stage.EndsWith("Fire") ? "Fire" : "None"), 1.02f, Prim("#F0A45C")),
-                Foe = (t, f) => HunterView.Make(t, Model(f.Species.ToString(), f.Stage.ToString(), f.Element.ToString()), 1.02f, Prim(furs[f.Number * 7 % furs.Length])),
+                Mine = t => HunterView.Create(t, MyDna, look, AccessoryKind.None),
+                Foe = (t, f) => HunterView.Create(t, FoeDna(f), Look(f.Stage, f.Stage >= EvolutionStage.Adult ? (AdultForm)(int)f.Element : AdultForm.None), AccessoryKind.None),
             };
             return TowerMap.Open(tower, power, mine, true, focus > 0 ? focus : -1, _ => { }, () => { }, cast);
         }
 
-        private static Color Prim(string hex) => PawAI.Core.Unity.Prim.Hex(hex);
+        private static readonly PetDna MyDna = DnaGenerator.Random(new SeededRandom(6UL, 23UL), 1, Species.Cat, 0);
+
+        /// <summary>Như SceneFlow.TowerFoeDna / TowerFoeLook.</summary>
+        private static PetDna FoeDna(TowerFloor f) => DnaGenerator.Random(new SeededRandom((ulong)f.Number * 7919UL + 17UL, 23UL), 1, Species.Cat, 0);
+        private static GrowthLook Look(EvolutionStage stage, AdultForm form) => EvolutionRules.LookOf(stage, form, GameConfig.CreateDefault().Evolution);
 
         /// <summary>Chạy `seconds` giây sau khi mọi khối tháp đã lên hình (lưới dựng ở luồng nền).</summary>
         private static void RunReady(float seconds)

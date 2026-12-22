@@ -183,6 +183,8 @@ namespace PawAI.Battle.View
             Ui.Place(f.Label.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, -30f), new Vector2(560f, 56f));
             f.Drift = new Vector2(0f, 90f);
             _flashes.Add(f);
+            if (!ok) return;
+            _guideT = _guideA = 0f;   // ấn vừa vẽ bừng sáng thay chỗ bảng mẫu: 2 dòng chữ khỏi đè nhau
         }
 
         /// <summary>Vuốt lướt: vài vệt gió ngắn từ chỗ nhấc tay theo hướng vuốt (pixel màn hình).</summary>

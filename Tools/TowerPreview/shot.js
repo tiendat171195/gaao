@@ -1,5 +1,5 @@
 // Chụp cảnh 3D: node Tools/TowerPreview/shot.js <thư mục cảnh> <thư mục GLSL> <tên cảnh>:<camera>[:rộng x cao] ... (ảnh ghi vào thư mục cảnh)
-// Cần biến THREE_DIR = thư mục gói three (npm i three) để đọc model FBX.
+// PAGES = số trang tô cùng lúc (mặc định 4). Cần biến THREE_DIR = thư mục gói three (npm i three) để đọc model FBX.
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const [scene, glsl, ...shots] = process.argv.slice(2);
@@ -18,7 +18,7 @@ const server = http.createServer((q, r) => {
   await new Promise(ok => server.listen(0, '127.0.0.1', ok));
   const br = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const queue = shots.slice(); let bad = 0;
-  await Promise.all(Array.from({ length: Math.min(4, queue.length) }, async () => {
+  await Promise.all(Array.from({ length: Math.min(+process.env.PAGES || 4, queue.length) }, async () => {
     const p = await br.newPage({ viewport: { width: 1080, height: 1920 } });
     p.on('pageerror', e => { bad++; console.log('LỖI', e.message); }); p.on('console', m => { if (m.type() === 'error') console.log('LỖI', m.text()); });
     await p.goto('http://127.0.0.1:' + server.address().port + '/');

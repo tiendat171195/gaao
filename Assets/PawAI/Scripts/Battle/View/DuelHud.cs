@@ -16,7 +16,7 @@ namespace PawAI.Battle.View
     ///  * màn VS lúc vào trận, chữ lớn / gợi ý, thẻ cách chơi lần đầu, thẻ kết quả.
     /// Chỉ hiển thị, không có luật.
     /// </summary>
-    public sealed class DuelHud : MonoBehaviour
+    public sealed partial class DuelHud : MonoBehaviour
     {
         private static readonly Color MyHp = Prim.Hex("#5BE08F");
         private static readonly Color FoeHp = Prim.Hex("#FF6B6B");
@@ -27,7 +27,7 @@ namespace PawAI.Battle.View
         private sealed class Chip
         {
             public RectTransform Root;
-            public Image Back, Icon, Cooldown, Glow;
+            public Image Back, Icon, Cooldown, Glow, Line;   // Line: vạch hồi chiêu của bản kính tối (Leo tháp)
             public Text Name, How, Lock;
             public UiIcon Glyph;
             public RuneGlyph Rune;
@@ -280,6 +280,8 @@ namespace PawAI.Battle.View
             p.color = new Color(0.2f, 0.45f, 0.75f, 0.85f);
             Text t = Ui.Fit(Ui.Label(p.rectTransform, text, 24, Color.white, TextAnchor.MiddleCenter, true), 12);
             Ui.Stretch(t.rectTransform, 10f, 0f, 10f, 0f);
+            _tagPill = p;
+            _tagText = t;
         }
 
         /// <summary>Bấm Bỏ cuộc: lần đầu đổi nút thành "Chắc chưa?" (2,5 giây), bấm lần nữa trong lúc đó = true (bỏ cuộc thật).</summary>
@@ -587,6 +589,7 @@ namespace PawAI.Battle.View
         private void Update()
         {
             float dt = Time.unscaledDeltaTime;
+            if (_tower) TickTower(dt);
             if (_hintT > 0f && (_hintT -= dt) <= 0f) _hintBox.gameObject.SetActive(false);
             if (_bigT > 0f && (_bigT -= dt) <= 0f) _big.text = "";
             _big.transform.localScale = Vector3.MoveTowards(_big.transform.localScale, Vector3.one, dt * (_big.transform.localScale.x > 1.3f ? 5f : 2f));
@@ -609,7 +612,8 @@ namespace PawAI.Battle.View
                 Ui.Restyle(b, UiStyle.Light);
             }
             float beat = Mathf.Pow(0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * (5f + 4f * _lowHpLevel)), 2f);
-            _lowHp.color = new Color(0.9f, 0.1f, 0.12f, _lowHpLevel > 0f ? (0.25f + 0.35f * beat) * Mathf.Clamp01(_lowHpLevel * 2f) : 0f);
+            float low = _lowHpLevel > 0f ? (0.25f + 0.35f * beat) * Mathf.Clamp01(_lowHpLevel * 2f) : 0f;
+            _lowHp.color = new Color(0.9f, 0.1f, 0.12f, Mathf.Max(low, 0.75f * _hurt));
             bool hurry = _timeLeft <= 10.5f && _timeLeft > 0f && _result == null;
             _timerPill.localScale = Vector3.one * (hurry ? 1f + 0.08f * Mathf.Pow(1f - Mathf.Repeat(_timeLeft, 1f), 3f) : 1f);
             if (_rageTag.gameObject.activeSelf)
@@ -625,7 +629,7 @@ namespace PawAI.Battle.View
                 c.Root.localScale = Vector3.one * (1f + 0.35f * c.Flash + ((i == 3 && _rageFull && !c.Locked) || parry ? 0.06f * glow : 0f));
                 if (i == 0) c.How.text = parry ? "ĐỠ!" : "Chạm";
                 c.Glow.color = new Color(1f, 0.7f, 0.25f, hot ? 0.5f * glow : 0f);
-                c.Back.color = new Color(c.Back.color.r, c.Back.color.g, c.Back.color.b, c.Locked ? 0.55f : 1f);
+                c.Back.color = new Color(c.Back.color.r, c.Back.color.g, c.Back.color.b, (c.Locked ? 0.55f : 1f) * _chipAlpha);
             }
             for (int i = _pops.Count - 1; i >= 0; i--)
             {

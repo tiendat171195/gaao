@@ -42,7 +42,7 @@ Món 4, 6, 8 thả FBX đúng tên vào `Assets/PawAI/Resources/Garden/Props/` l
 | Ghế gỗ của vườn | `Decor_Bench` | mượn `Walk_Bench` (đã là model thật); quà khi lên Adult hệ Thép | `a rustic wooden garden bench` |
 | Cái cào + đá viền góc cát | chưa có ô | khối code nhỏ (`GardenToilet.BuildCorner`) | `a small wooden garden rake` |
 | Công trình bãi săn chương 1–3 | chưa có ô | lưới code (`ArenaScenery.Structures`): cổng đá, cột gãy, nấm khổng lồ, khúc gỗ đổ, cầu ván | chờ bạn xem trong Unity rồi quyết: có món chặn đường nên cỡ phải khớp vật cản |
-| Bãi Leo tháp (núi lửa, pha lê, đầm lầy, tuyết, sa mạc, thành cổ, đỉnh sấm) | chưa có ô | khối code (`ArenaBuilder` kiểu 3–9) | nên làm thành 1 đợt riêng, mỗi bãi 3–4 món |
+| Bãi Leo tháp (10 kiểu theo nhóm tầng) + tháp 3D ở bản đồ | không cần | lưới code làm lại 22/12 (`TowerSpire`, `TowerArenaScenery`, GDD G63): sân đá có ấn sáng, cảnh quanh sân, trời riêng | không cần gen |
 
 ## 3. Đang ẩn, chưa cần gen
 

@@ -165,7 +165,7 @@ namespace PawAI.Core.Unity
 
         private void OnEnable()
         {
-            _t = -Delay;
+            _t = 0f;
             _g = GetComponent<CanvasGroup>();
             if (_g == null) _g = gameObject.AddComponent<CanvasGroup>();
             Apply(0f);
@@ -174,7 +174,7 @@ namespace PawAI.Core.Unity
         private void Update()
         {
             _t += Time.unscaledDeltaTime;
-            float k = Mathf.Clamp01(_t / Mathf.Max(0.01f, Duration));
+            float k = Mathf.Clamp01((_t - Delay) / Mathf.Max(0.01f, Duration));   // Delay thường được đặt sau AddComponent (OnEnable đã chạy rồi)
             Apply(k);
             if (k >= 1f) enabled = false;
         }
@@ -370,7 +370,7 @@ namespace PawAI.Core.Unity
     public sealed class UiCount : MonoBehaviour
     {
         public Text Label;
-        public string Suffix = "";
+        public string Prefix = "", Suffix = "";
         private float _shown = -1f;
         private int _target;
         private float _bump;
@@ -401,7 +401,7 @@ namespace PawAI.Core.Unity
 
         private void Show()
         {
-            if (Label != null) Label.text = Ui.Number(Mathf.RoundToInt(_shown)) + Suffix;
+            if (Label != null) Label.text = Prefix + Ui.Number(Mathf.RoundToInt(_shown)) + Suffix;
         }
     }
 

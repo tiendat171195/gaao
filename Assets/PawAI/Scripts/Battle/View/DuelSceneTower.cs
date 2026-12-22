@@ -35,7 +35,7 @@ namespace PawAI.Battle.View
                     Shake(0.1f);
                     return true;
                 case HuntEventKind.Interrupted:
-                    FxBurst.Popup(transform, at + Vector3.up * 0.4f, "Cắt đòn!", new Color(0.7f, 0.9f, 1f), 0.16f);
+                    Say(at + Vector3.up * 0.4f, "Cắt đòn!", new Color(0.7f, 0.9f, 1f), 0.16f, 1f);
                     return true;
                 case HuntEventKind.Summon:
                     _hud.Hint((_opt.FoeName ?? "Trùm") + " gọi thêm quái con!", 1.6f);
@@ -102,7 +102,7 @@ namespace PawAI.Battle.View
         {
             if (_hazardHinted || _opt.Tower == null || string.IsNullOrEmpty(_opt.Tower.Theme.HazardHint)) return;
             _hazardHinted = true;
-            _hud.Hint(_opt.Tower.Theme.HazardName + ": " + _opt.Tower.Theme.HazardHint, 3.2f);
+            _hud.Hint(_opt.Tower.Theme.HazardHint, 3.2f);
         }
 
         /// <summary>Quái con của trùm: dựng hình khi trận gọi ra, rã đi khi bị hạ / hết giờ.</summary>

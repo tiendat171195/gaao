@@ -96,6 +96,11 @@ namespace PawAI.Core.Unity
 
         private static Material _material;
         private static bool _warned;
+        private static float _soften;
+
+        /// <summary>Quầng + khói được chồng tới mức này (tổng m² × độ sáng) thì để nguyên; hơn nữa thì cả nhóm cùng dịu (chỉ khi `soften` bật).</summary>
+        private const float BlobRoom = 70f, VeilSize = 60f;
+        private float _blobs, _blobsNew, _blobGain = 1f;
         private bool _nanWarned;
 
         private Particle[] _p;
@@ -133,6 +138,21 @@ namespace PawAI.Core.Unity
 
         public int Count => _count;
 
+        /// <summary>
+        /// Độ sáng chung + lõi trắng của MỌI hạt (vật liệu dùng chung), mặt sân cao bao nhiêu để hạt mờ dần khi chạm đất, quầng / khói to hơn `soften` mét
+        /// (tia nổ, vòng phép: to hơn 2,4 lần số đó) thì dịu dần để vụ nổ lớn không phủ trắng cả 2 bé. Mặc định 1, 1, không có mặt sân, không dịu;
+        /// sân tháp dùng mức dịu hơn vì nền nhiều chi tiết, xong trận trả về mặc định.
+        /// </summary>
+        public static void Tone(float gain = 1f, float hot = 1f, float floorY = -1000f, float soften = 0f)
+        {
+            _soften = soften;
+            Material m = SharedMaterial();
+            if (m == null) return;
+            m.SetFloat("_Gain", gain);
+            m.SetFloat("_Hot", hot);
+            m.SetFloat("_FloorY", floorY);
+        }
+
         public static GlowFx Create(Transform parent, int capacity = 1400)
         {
             var go = new GameObject("GlowFx");
@@ -168,6 +188,7 @@ namespace PawAI.Core.Unity
         {
             if (!Ready || !(g.Life > 0f) || _count >= _p.Length || !Finite(g.Pos) || !Finite(g.Vel)) return;
             if (g.Stretch <= 0f) g.Stretch = 1f;
+            if (Blob(g)) _blobsNew += g.Size * g.Size * Bright(g.Color);
             _p[_count++] = new Particle { G = g };
         }
 
@@ -302,11 +323,14 @@ namespace PawAI.Core.Unity
             _uvs.Clear();
             _opacity.Clear();
             _tris.Clear();
+            float heat = _blobs + _blobsNew;   // khung hình trước + hạt vừa phát: nhiều quầng chồng 1 chỗ thì cùng dịu, không cháy trắng
+            _blobGain = heat > BlobRoom ? (BlobRoom + (heat - BlobRoom) * 0.2f) / heat : 1f;
+            _blobs = _blobsNew = 0f;
             if (_veil > 0.005f && cam != null)
             {
                 Color vt = _veilTint;
                 vt.a = 1f;
-                AddQuad(new Particle { G = new Glow { Pos = cam.transform.position + camFwd * 1f, Size = 60f, Color = vt, Opacity = _veil, Life = 1f, Shape = GlowShape.Dot } }, camRight, camUp, camFwd);
+                AddQuad(new Particle { G = new Glow { Pos = cam.transform.position + camFwd * 1f, Size = VeilSize, Color = vt, Opacity = _veil, Life = 1f, Shape = GlowShape.Dot } }, camRight, camUp, camFwd);
             }
             _veil = 0f;
             int alive = 0;
@@ -364,6 +388,16 @@ namespace PawAI.Core.Unity
             float fadeIn = g.FadeIn > 0f ? Mathf.Clamp01(t / g.FadeIn) : 1f;
             float fadeOut = 1f - Smooth(Mathf.Clamp01((t - 0.35f) / 0.65f));   // giữ sáng 1/3 đầu đời rồi mờ dần
             c.a *= fadeIn * fadeOut;
+            if (_soften > 0f && size > _soften)
+            {
+                float room = _soften * RoomOf(g);
+                if (size > room) c.a *= room / size;
+            }
+            if (Blob(g))
+            {
+                _blobs += size * size * Bright(c);
+                c.a *= _blobGain;
+            }
             if (c.a <= 0.002f) return;
             Vector3 center = g.Follow != null ? g.Follow.position + g.Pos : g.Pos;
             Vector3 ax, ay;   // nửa cạnh ngang / dọc của tấm
@@ -406,7 +440,7 @@ namespace PawAI.Core.Unity
             _uvs.Add(new Vector2(u0, v1));
             _uvs.Add(new Vector2(u1, v1));
             _uvs.Add(new Vector2(u1, v0));
-            var op = new Vector2(Mathf.Clamp01(g.Opacity), 0f);
+            var op = new Vector2(Mathf.Clamp01(g.Opacity), g.Facing == GlowFacing.Ground ? 0f : Mathf.Clamp(size * 0.3f, 0.04f, 0.6f));   // y: mờ dần khi chạm mặt sân
             for (int k = 0; k < 4; k++)
             {
                 _cols.Add(c);
@@ -418,6 +452,32 @@ namespace PawAI.Core.Unity
             _tris.Add(b);
             _tris.Add(b + 2);
             _tris.Add(b + 3);
+        }
+
+        /// <summary>Quầng tròn / khói quay về camera (thứ chồng nhiều lớp là cháy trắng); màn tối cả màn hình thì không tính.</summary>
+        private static bool Blob(in Glow g) => _soften > 0f && g.Facing == GlowFacing.Camera && (g.Shape == GlowShape.Dot || g.Shape == GlowShape.Smoke) && g.Size < VeilSize;
+
+        private static float Bright(Color c) => Mathf.Max(c.r, Mathf.Max(c.g, c.b)) * Mathf.Clamp01(c.a);
+
+        /// <summary>Hạt được to gấp mấy lần `soften` trước khi bị dịu. Vùng báo đòn dưới đất (đốm, vòng nằm phẳng), tia dài và màn tối không bao giờ bị dịu.</summary>
+        private static float RoomOf(in Glow g)
+        {
+            bool flat = g.Facing == GlowFacing.Ground;
+            if (g.Facing != GlowFacing.Camera && !flat || g.Size >= VeilSize) return 1e6f;
+            switch (g.Shape)
+            {
+                case GlowShape.Dot:
+                case GlowShape.Smoke:
+                    return flat ? 1e6f : 1f;
+                case GlowShape.Shock:
+                case GlowShape.Star:
+                case GlowShape.Splash:
+                    return flat ? 1e6f : 2.4f;
+                case GlowShape.Rune:
+                    return 2.4f;
+                default:
+                    return 1e6f;
+            }
         }
 
         private static void CellUv(GlowShape shape, out float u0, out float u1, out float v0, out float v1)

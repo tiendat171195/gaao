@@ -1,0 +1,210 @@
+using System;
+using System.Numerics;
+
+namespace PawAI.Battle
+{
+    /// <summary>1 tư thế máy quay của trận: nhìn vào 1 điểm trên trục giữa 2 bên, nghiêng xuống, lùi ra.</summary>
+    public struct DuelView
+    {
+        /// <summary>Nghiêng xuống (độ), cách điểm nhìn (m), điểm nhìn cao hơn mặt sân (m), góc mở dọc (độ).</summary>
+        public float Pitch, Dist, Height, Fov;
+
+        /// <summary>Xoay thêm quanh sân (độ, dương = ngược chiều kim đồng hồ nhìn từ trên) so với hướng máy.</summary>
+        public float Turn;
+
+        /// <summary>Điểm nhìn: 0 = giữa 2 bên, 1 = bé mình.</summary>
+        public float ToHero;
+
+        /// <summary>Hướng máy: 0 = theo trục 2 bên như lúc đánh, 1 = từ bé nhìn thẳng về cổng lên tầng.</summary>
+        public float ToGate;
+
+        public static DuelView Lerp(in DuelView a, in DuelView b, float t) => new DuelView
+        {
+            Pitch = a.Pitch + (b.Pitch - a.Pitch) * t, Dist = a.Dist + (b.Dist - a.Dist) * t, Height = a.Height + (b.Height - a.Height) * t, Fov = a.Fov + (b.Fov - a.Fov) * t,
+            Turn = a.Turn + (b.Turn - a.Turn) * t, ToHero = a.ToHero + (b.ToHero - a.ToHero) * t, ToGate = a.ToGate + (b.ToGate - a.ToGate) * t,
+        };
+    }
+
+    /// <summary>
+    /// Góc máy diễn của trận Leo tháp (GDD G63; C# thuần, DuelScene đọc mỗi khung hình). Lúc đánh y hệt góc 45° cũ (điều khiển tay không đổi);
+    /// chỉ lúc chưa đánh hoặc đã xong mới diễn:
+    ///  * ra trận: máy thấp thấy cổng + trời của nhóm tầng, lùi ra cho thấy 2 bên, tới 3 · 2 · 1 thì cất lên góc đánh (xong trước "ĐÁNH!");
+    ///  * thắng: bé nhảy về trước cổng (<see cref="Podium"/>), máy hạ xuống trong vòng sân nhìn bé + cổng mở phía sau, bé ở nửa trên màn (thẻ kết quả nằm nửa dưới);
+    ///  * thua / hòa: tiến lại gần bé, xoay vòng nếu cần để máy vẫn đứng trong vòng sân (<see cref="LoseTurn"/>).
+    /// </summary>
+    public static class TowerDuelCam
+    {
+        public const float FightPitch = 40f, FightHeight = 0.4f, FightFov = 46f;
+
+        /// <summary>Lúc đánh máy nhìn lệch từng này độ so với trục bé → đối thủ (đối thủ nằm phải-trên khung hình). Trận 1vs1 dùng chung.</summary>
+        public const float FightTurn = 38f;
+
+        /// <summary>Máy đứng yên ở góc đánh trước "ĐÁNH!" bao lâu (giây): kịp nhìn sân trước khi điều khiển.</summary>
+        public const float Settle = 0.2f;
+
+        /// <summary>Đi từ góc đánh tới góc thắng / thua (giây) khi không phải xoay.</summary>
+        public const float EndSeconds = 1.5f;
+
+        /// <summary>Phải xoay `turn` độ thì đi lâu hơn (giây) để người chơi không chóng mặt.</summary>
+        public static float MoveSeconds(float turn) => EndSeconds * (1f + Math.Min(180f, Math.Abs(turn)) / 260f);
+
+        /// <summary>Lúc thắng máy quay cách tâm sân từng này (m): còn trong vòng đá, đèn + cây quanh viền không che bé.</summary>
+        public const float EyeRoom = 4.8f;
+
+        /// <summary>Màn càng hẹp ngang thì lùi càng xa cho đủ 2 bên.</summary>
+        public static float Wide(float aspect) => 1f + Clamp(0.56f / Math.Max(0.3f, aspect) - 1f, 0f, 0.5f);
+
+        /// <summary>Hướng đặt cổng lên tầng (rad trên mặt sân): thẳng trước mặt máy quay lúc vào trận.</summary>
+        public static float GateAngle(DuelSimulation sim, int me)
+        {
+            DuelFighter a = sim.Fighters[me], b = sim.Fighters[1 - me];
+            return (float)(Math.Atan2(b.Y - a.Y, b.X - a.X) + FightTurn * Math.PI / 180.0);
+        }
+
+        /// <summary>
+        /// Tư thế → chỗ đặt máy + điểm nhìn, theo khung sân (x, z = mặt sân; y = cao). `mid` = giữa 2 bên, `hero` = bé mình, `gate` = chân cổng,
+        /// `facing` = hướng máy lúc đánh trên mặt sân (rad).
+        /// </summary>
+        public static void Place(in DuelView v, Vector2 mid, Vector2 hero, Vector2 gate, float facing, out Vector3 eye, out Vector3 look)
+        {
+            double turn = Wrap(Math.Atan2(gate.Y - hero.Y, gate.X - hero.X) - facing);   // xoay theo đường ngắn
+            double a = facing + turn * v.ToGate + v.Turn * Math.PI / 180.0, p = v.Pitch * Math.PI / 180.0;
+            Vector2 at = Vector2.Lerp(mid, hero, v.ToHero);
+            look = new Vector3(at.X, v.Height, at.Y);
+            float flat = (float)Math.Cos(p) * v.Dist;
+            eye = look + new Vector3(-(float)Math.Cos(a) * flat, (float)Math.Sin(p) * v.Dist, -(float)Math.Sin(a) * flat);
+            eye.Y = Math.Max(eye.Y, 0.35f);
+        }
+
+        /// <summary>Góc lúc đánh: 2 bên cách nhau `gap` m.</summary>
+        public static DuelView Fight(float gap, float aspect) =>
+            new DuelView { Pitch = FightPitch, Dist = Clamp(8.5f + gap * 1.15f, 9f, 16f) * Wide(aspect), Height = FightHeight, Fov = FightFov };
+
+        /// <summary>Ra trận ở giây `t`; `vs` = màn VS dài bao lâu, `total` = tới "ĐÁNH!".</summary>
+        public static DuelView Intro(float t, float vs, float total, in DuelView fight, float aspect)
+        {
+            float w = Wide(aspect);
+            var near = new DuelView { Pitch = 7f, Dist = 9f * w, Height = 3.1f, Fov = 54f, Turn = -15f };
+            var low = new DuelView { Pitch = 12f, Dist = 14.6f * w, Height = 2.3f, Fov = 51f };
+            if (t <= vs) return DuelView.Lerp(near, low, EaseOut(t / Math.Max(0.01f, vs)));
+            return DuelView.Lerp(low, fight, Smooth((t - vs) / Math.Max(0.01f, total - Settle - vs)));
+        }
+
+        /// <summary>Thắng `t` giây trước: `from` = góc lúc vừa xong, `turn` = <see cref="WinTurn"/>.</summary>
+        public static DuelView Win(float t, in DuelView from, float aspect, float turn)
+        {
+            float move = MoveSeconds(turn);
+            var hero = new DuelView { Pitch = WinPitch, Dist = WinDist(aspect), Height = -0.1f, Fov = 50f, ToHero = 1f, ToGate = 1f, Turn = 5f * (float)Math.Sin(Math.Max(0f, t - move) * 0.32f) };
+            return DuelView.Lerp(from, hero, Smooth(t / move));
+        }
+
+        /// <summary>Thắng: máy phải xoay bao nhiêu độ (−180..180) từ hướng đang nhìn `facing` (rad) sang hướng bé → cổng.</summary>
+        public static float WinTurn(float facing, Vector2 hero, Vector2 gate) => (float)(Wrap(Math.Atan2(gate.Y - hero.Y, gate.X - hero.X) - facing) * 180.0 / Math.PI);
+
+        private static double Wrap(double a) => a - Math.Floor((a + Math.PI) / (2.0 * Math.PI)) * 2.0 * Math.PI;
+
+        private const float WinPitch = 8f;
+
+        private static float WinDist(float aspect) => 6.4f * (1f + (Wide(aspect) - 1f) * 0.6f);
+
+        /// <summary>Lúc thắng máy quay lùi sau chỗ đứng ăn mừng bao xa trên mặt sân (m).</summary>
+        public static float WinBack(float aspect) => WinDist(aspect) * (float)Math.Cos(WinPitch * Math.PI / 180.0);
+
+        /// <summary>
+        /// Chỗ bé đứng ăn mừng (toạ độ sân; `gate` = chân cổng): trên đường ra cổng, sao cho máy quay nằm trong vòng sân.
+        /// Cột pha lê / cột đèn của luật bãi chắn đường nhìn thì dịch sang bên.
+        /// </summary>
+        public static void Podium(DuelSimulation sim, float gateX, float gateY, float aspect, out float x, out float y)
+        {
+            float far = Math.Max(0.1f, Length(gateX, gateY)), gx = gateX / far, gy = gateY / far, back = WinBack(aspect), start = back - EyeRoom, best = float.MaxValue;
+            x = gx * start;
+            y = gy * start;
+            for (int i = 0; i < 13; i++)      // lệch ngang 0, ±0,4 … ±2,4
+                for (int j = 0; j < 4; j++)   // gần cổng thêm 0 … 1,2
+                {
+                    float side = (i + 1) / 2 * (i % 2 == 0 ? 0.4f : -0.4f), up = start + j * 0.4f;
+                    float px = gx * up - gy * side, py = gy * up + gx * side, dx = gateX - px, dy = gateY - py, d = Math.Max(0.1f, Length(dx, dy));
+                    dx /= d;
+                    dy /= d;
+                    float ex = px - dx * back, ey = py - dy * back;
+                    float cost = Math.Abs(side) + j * 0.3f + Math.Max(0f, 0.9f - Room(sim, ex, ey, px + dx * 0.8f, py + dy * 0.8f)) * 6f + Math.Max(0f, Length(ex, ey) - EyeRoom - 0.15f) * 4f;
+                    if (cost >= best - 1e-4f) continue;
+                    best = cost;
+                    x = px;
+                    y = py;
+                }
+        }
+
+        /// <summary>Đoạn a → b cách vật dựng đứng gần nhất trên sân (cột pha lê, cột đèn) bao nhiêu mét (âm = chạm).</summary>
+        public static float Room(DuelSimulation sim, float ax, float ay, float bx, float by)
+        {
+            float room = 9f;
+            foreach (ArenaObstacle o in sim.Pillars) room = Math.Min(room, FromLine(o.X, o.Y, ax, ay, bx, by) - o.Radius);
+            foreach (DuelPatch p in sim.Patches)
+                if (p.Fixed && p.Kind == DuelHazard.Darkness) room = Math.Min(room, FromLine(p.X, p.Y, ax, ay, bx, by) - 0.25f);
+            return room;
+        }
+
+        private static float FromLine(float x, float y, float ax, float ay, float bx, float by)
+        {
+            float vx = bx - ax, vy = by - ay, t = Clamp(((x - ax) * vx + (y - ay) * vy) / Math.Max(1e-4f, vx * vx + vy * vy), 0f, 1f);
+            return Length(x - ax - vx * t, y - ay - vy * t);
+        }
+
+        private static float Length(float x, float y) => (float)Math.Sqrt(x * x + y * y);
+
+        private const float LosePitch = 30f;
+
+        private static float LoseDist(float aspect) => 5.7f * (1f + (Wide(aspect) - 1f) * 0.6f);
+
+        /// <summary>Thua / hòa `t` giây trước; `turn` = <see cref="LoseTurn"/> tính lúc vừa xong.</summary>
+        public static DuelView Lose(float t, in DuelView from, float aspect, float turn)
+        {
+            float move = MoveSeconds(turn);
+            var close = new DuelView { Pitch = LosePitch, Dist = LoseDist(aspect), Height = -0.62f, Fov = 46f, ToHero = 1f, Turn = turn + 3f * (float)Math.Sin(Math.Max(0f, t - move) * 0.25f) };
+            return DuelView.Lerp(from, close, Smooth(t / move));
+        }
+
+        /// <summary>
+        /// Thua: xoay máy quanh bé bao nhiêu độ (ít nhất có thể) để máy đứng trong vòng sân — ngoài đó là cây, đá, đèn — và đối thủ / cột không chắn giữa.
+        /// `facing` = hướng máy đang nhìn trên mặt sân (rad).
+        /// </summary>
+        public static float LoseTurn(DuelSimulation sim, int me, float facing, float aspect)
+        {
+            DuelFighter hero = sim.Fighters[me], foe = sim.Fighters[1 - me];
+            float back = LoseDist(aspect) * (float)Math.Cos(LosePitch * Math.PI / 180.0), best = float.MaxValue, turn = 0f;
+            for (int i = 0; i < 36; i++)   // 0, ±10, ±20 … 180
+            {
+                float d = (i + 1) / 2 * (i % 2 == 0 ? 10f : -10f), a = facing + d * (float)Math.PI / 180f;
+                float ex = hero.X - (float)Math.Cos(a) * back, ey = hero.Y - (float)Math.Sin(a) * back;
+                float cost = Math.Abs(d) / 90f + Math.Max(0f, Length(ex, ey) - EyeRoom - 0.9f) * 6f + Math.Max(0f, 0.8f - Room(sim, ex, ey, hero.X, hero.Y)) * 5f
+                             + Math.Max(0f, 0.9f - FromLine(foe.X, foe.Y, ex, ey, hero.X, hero.Y)) * 3f;
+                if (cost >= best - 1e-4f) continue;
+                best = cost;
+                turn = d;
+            }
+            return turn;
+        }
+
+        /// <summary>Hệ số lao vào cổng 0..1 (chậm rồi vọt).</summary>
+        public static float Rush(float t01)
+        {
+            float t = Clamp(t01, 0f, 1f);
+            return t * t * (0.35f + 0.65f * t);
+        }
+
+        private static float Clamp(float v, float lo, float hi) => v < lo ? lo : v > hi ? hi : v;
+
+        private static float Smooth(float t)
+        {
+            t = Clamp(t, 0f, 1f);
+            return t * t * t * (t * (t * 6f - 15f) + 10f);
+        }
+
+        private static float EaseOut(float t)
+        {
+            t = 1f - Clamp(t, 0f, 1f);
+            return 1f - t * t * t;
+        }
+    }
+}

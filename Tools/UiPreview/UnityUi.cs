@@ -56,13 +56,18 @@ namespace UnityEngine
         public T GetComponent<T>() => gameObject.GetComponent<T>();
         public T[] GetComponentsInChildren<T>() => gameObject.GetComponentsInChildren<T>(false);
         public T[] GetComponentsInChildren<T>(bool inactive) => gameObject.GetComponentsInChildren<T>(inactive);
+        public void GetComponentsInChildren<T>(bool inactive, List<T> into)
+        {
+            into.Clear();
+            into.AddRange(gameObject.GetComponentsInChildren<T>(inactive));
+        }
     }
 
     public class Behaviour : Component { public bool enabled { get; set; } = true; }
 
     public class MonoBehaviour : Behaviour
     {
-        internal bool Started, Enabled, Woke;
+        internal bool RanStart, Enabled, Woke;
 
         internal void Call(string method)
         {
@@ -175,7 +180,8 @@ namespace UnityEngine
         public static GameObject CreatePrimitive(PrimitiveType type)
         {
             var g = new GameObject(type.ToString());
-            g.AddComponent<Renderer>();
+            g.AddComponent<MeshFilter>().sharedMesh = Shapes.Of(type);
+            g.AddComponent<MeshRenderer>();
             g.AddComponent<Collider>();
             return g;
         }
@@ -224,6 +230,7 @@ namespace UnityEngine
         public Vector3 right => rotation * Vector3.right;
         public Vector3 up => rotation * Vector3.up;
         public Vector3 TransformPoint(Vector3 p) => World.Point(p);
+        public Vector3 InverseTransformPoint(Vector3 p) => World.Inverse().Point(p);
         public void SetPositionAndRotation(Vector3 p, Quaternion r)
         {
             position = p;
@@ -322,6 +329,8 @@ namespace UnityEngine
         public float magnitude => MathF.Sqrt(x * x + y * y);
         public float sqrMagnitude => x * x + y * y;
         public Vector2 normalized { get { float m = magnitude; return m > 1e-5f ? this / m : zero; } }
+        public void Normalize() => this = normalized;
+        public static float Dot(Vector2 a, Vector2 b) => a.x * b.x + a.y * b.y;
         public static Vector2 zero => default;
         public static Vector2 one => new Vector2(1f, 1f);
         public static Vector2 operator -(Vector2 a, Vector2 b) => new Vector2(a.x - b.x, a.y - b.y);
@@ -418,6 +427,13 @@ namespace UnityEngine
         public static int Clamp(int v, int lo, int hi) => v < lo ? lo : v > hi ? hi : v;
         public static float Clamp01(float v) => Clamp(v, 0f, 1f);
         public static float Lerp(float a, float b, float t) => a + (b - a) * Clamp01(t);
+        public static float LerpUnclamped(float a, float b, float t) => a + (b - a) * t;
+        public static float LerpAngle(float a, float b, float t)
+        {
+            float d = Repeat(b - a, 360f);
+            if (d > 180f) d -= 360f;
+            return a + d * Clamp01(t);
+        }
         public static float InverseLerp(float a, float b, float v) => a == b ? 0f : Clamp01((v - a) / (b - a));
         public static float MoveTowards(float c, float t, float d) => MathF.Abs(t - c) <= d ? t : c + MathF.Sign(t - c) * d;
         public static int RoundToInt(float f) => (int)MathF.Round(f);
@@ -453,6 +469,7 @@ namespace UnityEngine
     public static class Time
     {
         public static float deltaTime = 1f / 60f, unscaledDeltaTime = 1f / 60f, time, unscaledTime, timeScale = 1f;
+        public static double unscaledTimeAsDouble => unscaledTime;
     }
 
     public static class Debug
@@ -465,6 +482,7 @@ namespace UnityEngine
     public static class Screen
     {
         public static int width = 1080, height = 1920;
+        public static ScreenOrientation orientation;
         public static Rect safeArea = new Rect(0f, 0f, 1080f, 1920f);
 
         /// <summary>Cỡ canvas theo khung 1080 × 1920 (UiAspect: màn dài giữ chiều ngang, máy tính bảng giữ chiều cao).</summary>
@@ -480,13 +498,23 @@ namespace UnityEngine
         }
     }
 
-    public struct Touch { public Vector2 position { get; set; } }
+    public enum ScreenOrientation { Portrait = 1 }
+    public static class Application { public static bool isMobilePlatform => false; }
+    public enum TouchPhase { Began, Moved, Stationary, Ended, Canceled }
+    public struct Touch
+    {
+        public Vector2 position { get; set; }
+        public TouchPhase phase { get; set; }
+    }
 
     public static class Input
     {
         public static int touchCount => 0;
         public static bool GetMouseButton(int b) => false;
         public static bool GetMouseButtonDown(int b) => false;
+        public static bool GetMouseButtonUp(int b) => false;
+        public static Touch GetTouch(int i) => default;
+        public static Vector3 mousePosition => default;
         public static Vector2 mouseScrollDelta => default;
     }
 
@@ -633,6 +661,7 @@ namespace UnityEngine.UI
         public bool resizeTextForBestFit { get; set; }
         public int resizeTextMinSize { get; set; }
         public int resizeTextMaxSize { get; set; }
+        public float preferredWidth => (text ?? "").Length * fontSize * 0.56f;   // ước chừng: chỗ thử không đo phông
     }
 
     public class Selectable : Behaviour
@@ -682,5 +711,6 @@ namespace PawAI.Core.Unity
     {
         public static void Play(Audio.SoundId id, float volume = 1f, float pitch = 1f, float pan = 0f) { }
         public static void PlayVaried(Audio.SoundId id, float volume = 1f, float jitter = 0.07f) { }
+        public static void Music(Audio.MusicId id, float volume = 1f) { }
     }
 }

@@ -33,6 +33,7 @@ namespace UnityEngine
         public T GetComponentInChildren<T>() => default;
         public T[] GetComponentsInChildren<T>() => new T[0];
         public T[] GetComponentsInChildren<T>(bool includeInactive) => new T[0];
+        public void GetComponentsInChildren<T>(bool includeInactive, System.Collections.Generic.List<T> result) { }
     }
 
     public class Behaviour : Component { public bool enabled { get; set; } }
@@ -159,6 +160,7 @@ namespace UnityEngine
         public void SetAsLastSibling() { }
         public void SetAsFirstSibling() { }
         public void SetSiblingIndex(int index) { }
+        public int GetSiblingIndex() => 0;
         public Transform Find(string n) => null;
         public void SetPositionAndRotation(Vector3 position, Quaternion rotation) { }
         public Vector3 TransformPoint(Vector3 position) => position;
@@ -302,6 +304,7 @@ namespace UnityEngine
         public static float Lerp(float a, float b, float t) => a;
         public static float InverseLerp(float a, float b, float value) => 0f;
         public static float LerpAngle(float a, float b, float t) => a;
+        public static float LerpUnclamped(float a, float b, float t) => a + (b - a) * t;
         public static float DeltaAngle(float current, float target) => 0f;
         public static int RoundToInt(float f) => 0;
         public static float Round(float f) => 0f;
@@ -338,6 +341,7 @@ namespace UnityEngine
         public void Clear() { }
         public void SetFloat(string name, float value) { }
         public void SetVector(string name, Vector4 value) { }
+        public void SetVector(int nameID, Vector4 value) { }
         public void SetColor(string name, Color value) { }
         public bool isEmpty => true;
     }
@@ -990,6 +994,7 @@ namespace UnityEngine.UI
         public bool resizeTextForBestFit { get; set; }
         public int resizeTextMinSize { get; set; }
         public int resizeTextMaxSize { get; set; }
+        public float preferredWidth => 0f;
     }
 
     public class Selectable : Behaviour

@@ -13,7 +13,13 @@ namespace PawAI.EditorTools
     public sealed class PetModelPostprocessor : AssetPostprocessor
     {
         // 2 (Dat 17/12): dọn trọng số đuôi loang vào mông (PawAI.Pet.TailSkin) — đổi số để Unity nhập lại các model mèo
-        public override uint GetVersion() => 2;
+        // 3 (Dat 22/12): bật Read/Write — bóng mờ lúc lướt né / đỡ đòn trên tháp chụp lưới bé bằng BakeMesh, bản build đọc được lưới
+        public override uint GetVersion() => 3;
+
+        private void OnPreprocessModel()
+        {
+            if (assetPath.Replace('\\', '/').Contains("/Resources/Pets/Species/") && assetImporter is ModelImporter mi) mi.isReadable = true;
+        }
 
         private void OnPostprocessModel(GameObject root)
         {

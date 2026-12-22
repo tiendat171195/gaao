@@ -23,6 +23,11 @@ namespace UnityEngine
         public float magnitude => MathF.Sqrt(sqrMagnitude);
         public Vector3 normalized { get { float m = magnitude; return m > 1e-5f ? this / m : zero; } }
         public void Normalize() => this = normalized;
+        public float this[int i]
+        {
+            get => i == 0 ? x : i == 1 ? y : z;
+            set { if (i == 0) x = value; else if (i == 1) y = value; else z = value; }
+        }
         public static Vector3 operator +(Vector3 a, Vector3 b) => new Vector3(a.x + b.x, a.y + b.y, a.z + b.z);
         public static Vector3 operator -(Vector3 a, Vector3 b) => new Vector3(a.x - b.x, a.y - b.y, a.z - b.z);
         public static Vector3 operator -(Vector3 a) => new Vector3(-a.x, -a.y, -a.z);
@@ -158,7 +163,11 @@ namespace UnityEngine
         internal readonly List<Vector4> Uv1 = new List<Vector4>();
         internal readonly List<List<int>> Subs = new List<List<int>>();
         public Bounds bounds { get; set; }
-        public int vertexCount => Verts.Count;
+
+        /// <summary>Lưới chụp từ nhân vật (BakeMesh): chỉ nhớ là con nào, cỡ nào.</summary>
+        internal PawAI.Battle.View.ActorModel Actor;
+        internal float ActorScale = 1f;
+        public int vertexCount => Actor is null ? Verts.Count : 1;
         public int subMeshCount { get => Subs.Count; set { while (Subs.Count < value) Subs.Add(new List<int>()); while (Subs.Count > value) Subs.RemoveAt(Subs.Count - 1); } }
         public IndexFormat indexFormat { get; set; }
         public void MarkDynamic() { }
@@ -180,8 +189,61 @@ namespace UnityEngine
 
     public sealed class MeshFilter : Component { public Mesh sharedMesh { get; set; } }
 
+    /// <summary>Khối cơ bản đúng cỡ của Unity (cầu / hộp cạnh 1, trụ + viên thuốc cao 2).</summary>
+    internal static class Shapes
+    {
+        private static readonly Dictionary<PrimitiveType, Mesh> All = new Dictionary<PrimitiveType, Mesh>();
+
+        public static Mesh Of(PrimitiveType t)
+        {
+            if (All.TryGetValue(t, out Mesh m)) return m;
+            m = new Mesh { name = t.ToString() };
+            m.Subs.Add(new List<int>());
+            if (t == PrimitiveType.Cube)
+                foreach (Vector3 n in new[] { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back })
+                {
+                    Vector3 u = MathF.Abs(n.y) > 0.5f ? Vector3.forward : Vector3.up, r = Vector3.Cross(u, n);
+                    int k = m.Verts.Count;
+                    foreach (Vector2 c in new[] { new Vector2(-0.5f, -0.5f), new Vector2(-0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, -0.5f) }) Add(n * 0.5f - r * c.x + u * c.y, n);
+                    m.Subs[0].AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 3 });
+                }
+            else
+            {
+                bool tube = t == PrimitiveType.Cylinder;
+                int rows = tube ? 3 : 10, cols = 18;
+                for (int j = 0; j <= rows; j++)
+                    for (int i = 0; i <= cols; i++)
+                    {
+                        float a = i / (float)cols * 2f * MathF.PI, b = (j / (float)rows - 0.5f) * MathF.PI;
+                        Vector3 side = new Vector3(MathF.Cos(a), 0f, MathF.Sin(a));
+                        if (tube) Add(j == 0 ? Vector3.down : j == rows ? Vector3.up : side * 0.5f + Vector3.up * (j == 1 ? -1f : 1f), j == 0 ? Vector3.down : j == rows ? Vector3.up : side);
+                        else
+                        {
+                            Vector3 n = side * MathF.Cos(b) + Vector3.up * MathF.Sin(b);
+                            Add(n * 0.5f + (t == PrimitiveType.Capsule ? Vector3.up * (j * 2 < rows ? -0.5f : 0.5f) : Vector3.zero), n);
+                        }
+                    }
+                for (int j = 0; j < rows; j++)
+                    for (int i = 0; i < cols; i++)
+                    {
+                        int k = j * (cols + 1) + i, q = k + cols + 1;
+                        m.Subs[0].AddRange(new[] { k, q, q + 1, k, q + 1, k + 1 });
+                    }
+            }
+            return All[t] = m;
+
+            void Add(Vector3 p, Vector3 n)
+            {
+                m.Verts.Add(p);
+                m.Normals.Add(n);
+            }
+        }
+    }
+
     public class Renderer : Component
     {
+        internal MaterialPropertyBlock Block;
+        public void SetPropertyBlock(MaterialPropertyBlock b) => Block = b?.Copy();
         public Material[] sharedMaterials { get; set; } = { null };
         public Material sharedMaterial { get => sharedMaterials.Length > 0 ? sharedMaterials[0] : null; set => sharedMaterials = new[] { value }; }
         public ShadowCastingMode shadowCastingMode { get; set; } = ShadowCastingMode.On;
@@ -201,6 +263,42 @@ namespace UnityEngine
     }
 
     public sealed class MeshRenderer : Renderer { }
+
+    public sealed class SkinnedMeshRenderer : Renderer
+    {
+        internal PawAI.Battle.View.ActorModel Actor;
+        public Mesh sharedMesh { get; set; } = new Mesh { name = "Actor" };
+        public void BakeMesh(Mesh m, bool useScale)
+        {
+            m.Actor = Actor;
+            m.ActorScale = useScale ? transform.lossyScale.y : 1f;
+        }
+    }
+
+    public sealed class MaterialPropertyBlock
+    {
+        internal readonly Dictionary<int, float[]> Props = new Dictionary<int, float[]>();
+        public void SetVector(int id, Vector4 v) => Props[id] = new[] { v.x, v.y, v.z, v.w };
+        internal MaterialPropertyBlock Copy()
+        {
+            var b = new MaterialPropertyBlock();
+            foreach (KeyValuePair<int, float[]> kv in Props) b.Props[kv.Key] = kv.Value;
+            return b;
+        }
+    }
+
+    public enum TextAlignment { Left, Center, Right }
+    public sealed class TextMesh : Component
+    {
+        public string text { get; set; } = "";
+        public Font font { get; set; }
+        public int fontSize { get; set; }
+        public float characterSize { get; set; } = 1f;
+        public TextAnchor anchor { get; set; }
+        public TextAlignment alignment { get; set; }
+        public FontStyle fontStyle { get; set; }
+        public Color color { get; set; } = Color.white;
+    }
 
     public sealed class Shader : Object
     {
@@ -239,6 +337,12 @@ namespace UnityEngine
         public void SetVector(string n, Vector4 v) => Props[n] = new[] { v.x, v.y, v.z, v.w };
         public void SetTexture(string n, Texture t) => Textures[n] = t;
         public void SetColor(int n, Color c) => Base = c;
+        public void SetColor(string n, Color c)
+        {
+            if (n == "_BaseColor") { Base = c; return; }
+            Color l = c.linear;
+            Props[n] = new[] { l.r, l.g, l.b, l.a };
+        }
         public Color GetColor(int n) => Base;
         public void EnableKeyword(string n) { }
     }
@@ -270,6 +374,13 @@ namespace UnityEngine
         public float farClipPlane { get; set; } = 200f;
         public float aspect => Screen.width / (float)Screen.height;
         public Color backgroundColor { get; set; }
+
+        public Vector3 WorldToScreenPoint(Vector3 p)
+        {
+            Vector3 v = p - transform.position;
+            float z = Vector3.Dot(v, transform.forward), h = Mathf.Max(0.01f, z) * Mathf.Tan(fieldOfView * 0.5f * Mathf.Deg2Rad);
+            return new Vector3((Vector3.Dot(v, transform.right) / (h * aspect) * 0.5f + 0.5f) * Screen.width, (Vector3.Dot(v, transform.up) / h * 0.5f + 0.5f) * Screen.height, z);
+        }
     }
 
     public enum FindObjectsSortMode { None, InstanceID }

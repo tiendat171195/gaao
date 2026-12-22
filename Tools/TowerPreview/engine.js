@@ -122,17 +122,15 @@ async function actor(a, res) {
     for (let i = 0; i < idx.length; i += 3) I.push(start + idx[i], start + idx[i + 2], start + idx[i + 1]);
     parts.push(...I);
   });
-  const k = a.height / (hi[1] - lo[1]), cx = (lo[0] + hi[0]) / 2, cz = (lo[2] + hi[2]) / 2, ang = a.yaw * Math.PI / 180, c = Math.cos(ang), s = Math.sin(ang);
-  for (let i = 0; i < V.length; i += 16) {
-    const x = (V[i] - cx) * k, y = (V[i + 1] - lo[1]) * k, z = (V[i + 2] - cz) * k, nx = V[i + 3], nz = V[i + 5];
-    V[i] = a.pos[0] + x * c + z * s; V[i + 1] = a.pos[1] + y; V[i + 2] = a.pos[2] - x * s + z * c;   // Unity: xoay quanh Y theo chiều kim đồng hồ
-    V[i + 3] = nx * c + nz * s; V[i + 5] = -nx * s + nz * c;
-  }
-  const name = a.path.split('/').pop();
-  return { name, cast: true, vb: buffer(gl.ARRAY_BUFFER, new Float32Array(V)), ib: buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(parts)), model: ID,
-           subs: [{ mat: 'Skin', at: 0, count: parts.length }], tex: await imageTex('/res/ModelTextures/' + name + '_Albedo.jpg'), tint: a.tintLinear, fur: a.fur };
+  // về cỡ thật, chân ở gốc; chỗ đứng: cả ma trận (a.model, hàng trước) hoặc vị trí + góc quay (Unity: quanh Y theo chiều kim đồng hồ)
+  const k = a.height / (hi[1] - lo[1]), cx = (lo[0] + hi[0]) / 2, cz = (lo[2] + hi[2]) / 2;
+  for (let i = 0; i < V.length; i += 16) { V[i] = (V[i] - cx) * k; V[i + 1] = (V[i + 1] - lo[1]) * k; V[i + 2] = (V[i + 2] - cz) * k; }
+  let model = a.model;
+  if (!model) { const ang = a.yaw * Math.PI / 180, c = Math.cos(ang), s = Math.sin(ang); model = [c, 0, s, a.pos[0], 0, 1, 0, a.pos[1], -s, 0, c, a.pos[2], 0, 0, 0, 1]; }
+  const name = a.path.split('/').pop(), m = { name, cast: !a.ghost, vb: buffer(gl.ARRAY_BUFFER, new Float32Array(V)), ib: buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(parts)), model };
+  if (a.ghost) return { ...m, subs: [{ mat: 'Ghost', at: 0, count: parts.length }], props: { _Color: a.ghost, _FloorY: a.floor } };
+  return { ...m, subs: [{ mat: 'Skin', at: 0, count: parts.length }], tex: await imageTex('/res/ModelTextures/' + name + '_Albedo.jpg'), tint: a.tintLinear, fur: a.fur };
 }
-const ID = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
 // ---------------------------------------------------------------- hậu kỳ
 const QUAD = `#version 300 es
@@ -191,6 +189,7 @@ const MAT = {   // vật liệu → shader, số mặc định trong file .shade
   Sky: { sh: 'PawAISky', p: {}, t: { _CloudTex: 'Cloud' }, two: true, blend: 'alpha', q: -2 },
   Cloud: { sh: 'PawAISky', p: {}, t: { _CloudTex: 'Cloud' }, two: true, blend: 'alpha', q: -1 },
   Skin: { sh: 'ModelSkin', p: { _BaseMap_ST: [1, 1, 0, 0], _BaseColor: [1, 1, 1, 1], _FurColor: [1, 1, 1, 1], _FurRef: 0.8, _TintAmount: 0, _GlowFromTex: 0.8, _WetLine: -1000, _DirtColor: [0.1, 0.05, 0.02, 1], _Wrap: 0.45, _FuzzScale: 0.8 }, t: {} },
+  Ghost: { sh: 'PawAIGhost', p: { _Fill: 0.16, _Rim: 1.7 }, t: {}, blend: 'add', q: 7 },
   Fx: { sh: 'GlowAdd', p: { _Gain: 1, _Hot: 1 }, t: { _MainTex: 'GlowAtlas' }, two: true, blend: 'pre', q: 9 },
 };
 
@@ -246,7 +245,7 @@ window.shot = async function (name, camName, o = {}) {
       gl.uniform1i(loc, unit++);
     }
     if (d.two) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE);
-    if (d.blend) { gl.enable(gl.BLEND); gl.blendFunc(d.blend === 'alpha' ? gl.SRC_ALPHA : gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); } else { gl.disable(gl.BLEND); gl.depthMask(true); }
+    if (d.blend) { gl.enable(gl.BLEND); gl.blendFunc(d.blend === 'alpha' ? gl.SRC_ALPHA : gl.ONE, d.blend === 'add' ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); } else { gl.disable(gl.BLEND); gl.depthMask(true); }
     bind(sh, m);
     if (o.debug) { const r = {}; for (const [k, l] of Object.entries(sh.u)) r[k] = l.map(z => { const v = gl.getUniform(sh.p, z.loc); return v && v.length ? Array.from(v).map(x => +x.toFixed(2)).join(' ') : v; }); console.log(m.name, q.mat, q.count, JSON.stringify(sh.a), JSON.stringify(r)); }
     gl.drawElements(gl.TRIANGLES, q.count, gl.UNSIGNED_INT, q.at);
