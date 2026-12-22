@@ -125,6 +125,7 @@ namespace UnityEngine
         public float x, y, z, w;
         public Vector4(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; }
         public static Vector4 zero => default;
+        public static implicit operator Vector3(Vector4 v) => new Vector3(v.x, v.y, v.z);
     }
 
     public class Transform : Component, System.Collections.IEnumerable
@@ -253,6 +254,8 @@ namespace UnityEngine
         public static Color HSVToRGB(float h, float s, float v) => default;
         public static implicit operator Color32(Color c) => default;
         public static Color operator *(Color a, float b) => a;
+        public static Color operator *(Color a, Color b) => new Color(a.r * b.r, a.g * b.g, a.b * b.b, a.a * b.a);
+        public Color gamma => this;
     }
 
     public struct Color32
@@ -265,6 +268,7 @@ namespace UnityEngine
 
     public static class Mathf
     {
+        public static float SmoothDamp(float current, float target, ref float currentVelocity, float smoothTime, float maxSpeed, float deltaTime) => target;
         public const float PI = 3.14159265f;
         public const float Deg2Rad = PI / 180f;
         public const float Rad2Deg = 57.29578f;
@@ -345,6 +349,8 @@ namespace UnityEngine
         public bool isSupported => true;
         public static void SetGlobalFloat(string name, float value) { }
         public static void SetGlobalVector(string name, Vector4 value) { }
+        public static Vector4 GetGlobalVector(string name) => default;
+        public static float GetGlobalFloat(string name) => 0f;
         public static void SetGlobalColor(string name, Color value) { }
         public static void SetGlobalTexture(string name, Texture value) { }
     }
@@ -918,7 +924,10 @@ namespace UnityEngine.EventSystems
     {
         public PointerEventData(EventSystem eventSystem) { }
         public Vector2 position { get; set; }
+        public int pointerId { get; set; }
     }
+
+    public interface IDragHandler : IEventSystemHandler { void OnDrag(PointerEventData eventData); }
 
     public sealed class StandaloneInputModule : Behaviour { }
 }

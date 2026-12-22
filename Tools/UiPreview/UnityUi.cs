@@ -20,6 +20,12 @@ namespace UnityEngine
         public static void DestroyImmediate(Object o) => Kill(o);
         public static void DontDestroyOnLoad(Object o) { }
         public static T FindAnyObjectByType<T>() where T : Object => null;
+        public static T[] FindObjectsByType<T>(FindObjectsSortMode sort) where T : Object
+        {
+            var l = new List<T>();
+            foreach (GameObject g in GameObject.Roots) l.AddRange(g.GetComponentsInChildren<T>(false));
+            return l.ToArray();
+        }
 
         private static void Kill(Object o)
         {
@@ -158,6 +164,7 @@ namespace UnityEngine
         internal void Kill()
         {
             foreach (Transform k in transform.Kids.ToArray()) k.gameObject.Kill();
+            foreach (Component c in Parts.ToArray()) if (c is MonoBehaviour m && m.Woke) m.Call("OnDestroy");
             foreach (Component c in Parts) c.Dead = true;
             Dead = true;
             transform.Dead = true;
@@ -186,10 +193,42 @@ namespace UnityEngine
         public int childCount => Kids.Count;
         public Transform GetChild(int i) => Kids[i];
         public Vector3 localPosition { get; set; }
-        public Vector3 position { get => localPosition; set => localPosition = value; }
         public Quaternion localRotation { get; set; } = Quaternion.identity;
         public Vector3 localScale { get; set; } = Vector3.one;
         public Vector3 localEulerAngles { get => new Vector3(0f, 0f, localRotation.Z); set => localRotation = Quaternion.Euler(value.x, value.y, value.z); }
+
+        /// <summary>Ma trận chỗ này → thế giới (hàng dọc: p' = M p).</summary>
+        internal Mat34 World
+        {
+            get
+            {
+                Mat34 m = Mat34.TRS(localPosition, localRotation, localScale);
+                return _parent is null ? m : _parent.World * m;
+            }
+        }
+
+        public Vector3 position
+        {
+            get => _parent is null ? localPosition : _parent.World.Point(localPosition);
+            set => localPosition = _parent is null ? value : _parent.World.Inverse().Point(value);
+        }
+
+        public Quaternion rotation
+        {
+            get => _parent is null ? localRotation : _parent.rotation * localRotation;
+            set => localRotation = _parent is null ? value : Quaternion.Inverse(_parent.rotation) * value;
+        }
+
+        public Vector3 lossyScale => _parent is null ? localScale : Vector3.Scale(_parent.lossyScale, localScale);
+        public Vector3 forward => rotation * Vector3.forward;
+        public Vector3 right => rotation * Vector3.right;
+        public Vector3 up => rotation * Vector3.up;
+        public Vector3 TransformPoint(Vector3 p) => World.Point(p);
+        public void SetPositionAndRotation(Vector3 p, Quaternion r)
+        {
+            position = p;
+            rotation = r;
+        }
 
         public void SetParent(Transform p, bool keep)
         {
@@ -206,6 +245,7 @@ namespace UnityEngine
 
         public void SetAsLastSibling() => SetSiblingIndex(int.MaxValue);
         public void SetAsFirstSibling() => SetSiblingIndex(0);
+        public int GetSiblingIndex() => _parent is null ? 0 : _parent.Kids.IndexOf(this);
         public void SetSiblingIndex(int i)
         {
             if (_parent is null) return;
@@ -295,37 +335,8 @@ namespace UnityEngine
         public static implicit operator Vector3(Vector2 v) => new Vector3(v.x, v.y, 0f);
     }
 
-    public struct Vector3
-    {
-        public float x, y, z;
-        public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; }
-        public static Vector3 zero => default;
-        public static Vector3 one => new Vector3(1f, 1f, 1f);
-        public static Vector3 up => new Vector3(0f, 1f, 0f);
-        public float magnitude => MathF.Sqrt(x * x + y * y + z * z);
-        public static Vector3 operator +(Vector3 a, Vector3 b) => new Vector3(a.x + b.x, a.y + b.y, a.z + b.z);
-        public static Vector3 operator -(Vector3 a, Vector3 b) => new Vector3(a.x - b.x, a.y - b.y, a.z - b.z);
-        public static Vector3 operator *(Vector3 a, float d) => new Vector3(a.x * d, a.y * d, a.z * d);
-        public static Vector3 operator *(float d, Vector3 a) => a * d;
-        public static Vector3 operator /(Vector3 a, float d) => a * (1f / d);
-        public static Vector3 Lerp(Vector3 a, Vector3 b, float t) => a + (b - a) * Mathf.Clamp01(t);
-        public static Vector3 MoveTowards(Vector3 c, Vector3 t, float d) { Vector3 v = t - c; float m = v.magnitude; return m <= d || m < 1e-6f ? t : c + v / m * d; }
-    }
 
-    public struct Vector4
-    {
-        public float x, y, z, w;
-        public Vector4(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; }
-        public static Vector4 zero => default;
-    }
 
-    /// <summary>UI chỉ xoay quanh trục z.</summary>
-    public struct Quaternion
-    {
-        internal float Z;
-        public static Quaternion identity => default;
-        public static Quaternion Euler(float x, float y, float z) => new Quaternion { Z = z };
-    }
 
     public struct Rect
     {
@@ -349,6 +360,17 @@ namespace UnityEngine
         public static Color clear => default;
         public static Color Lerp(Color x, Color y, float t) { t = Mathf.Clamp01(t); return new Color(x.r + (y.r - x.r) * t, x.g + (y.g - x.g) * t, x.b + (y.b - x.b) * t, x.a + (y.a - x.a) * t); }
         public static Color operator *(Color c, float d) => new Color(c.r * d, c.g * d, c.b * d, c.a * d);
+        public static Color operator *(Color x, Color y) => new Color(x.r * y.r, x.g * y.g, x.b * y.b, x.a * y.a);
+        public static Color operator +(Color x, Color y) => new Color(x.r + y.r, x.g + y.g, x.b + y.b, x.a + y.a);
+        public Color gamma => new Color(G(r), G(g), G(b), a);
+        public Color linear => new Color(L(r), L(g), L(b), a);
+        private static float G(float v) => v <= 0.0031308f ? v * 12.92f : 1.055f * MathF.Pow(v, 1f / 2.4f) - 0.055f;
+        private static float L(float v) => v <= 0.04045f ? v / 12.92f : MathF.Pow((v + 0.055f) / 1.055f, 2.4f);
+        public static Color HSVToRGB(float h, float s, float v)
+        {
+            float F(float n) { float k = (n + h * 6f) % 6f; return v - v * s * MathF.Max(0f, MathF.Min(MathF.Min(k, 4f - k), 1f)); }
+            return new Color(F(5f), F(3f), F(1f));
+        }
         public static implicit operator Color32(Color c) => new Color32(B(c.r), B(c.g), B(c.b), B(c.a));
         private static byte B(float v) => (byte)MathF.Round(Mathf.Clamp01(v) * 255f);
     }
@@ -404,11 +426,25 @@ namespace UnityEngine
         public static float Repeat(float t, float l) => Clamp(t - MathF.Floor(t / l) * l, 0f, l);
         public static float SmoothStep(float a, float b, float t) { t = Clamp01(t); t = t * t * (3f - 2f * t); return a + (b - a) * t; }
         public static bool Approximately(float a, float b) => MathF.Abs(a - b) < 1e-5f;
+        public static float PingPong(float t, float l) { t = Repeat(t, l * 2f); return l - MathF.Abs(t - l); }
+        public static float SmoothDamp(float current, float target, ref float vel, float smooth, float maxSpeed, float dt)
+        {
+            smooth = MathF.Max(0.0001f, smooth);
+            float o = 2f / smooth, x = o * dt, exp = 1f / (1f + x + 0.48f * x * x + 0.235f * x * x * x), change = current - target, goal = target, max = maxSpeed * smooth;
+            change = Clamp(change, -max, max);
+            target = current - change;
+            float temp = (vel + o * change) * dt;
+            vel = (vel - o * temp) * exp;
+            float r = target + (change + temp) * exp;
+            if (goal - current > 0f == r > goal) { r = goal; vel = (r - goal) / dt; }
+            return r;
+        }
     }
 
     public static class Random
     {
         private static System.Random _r = new System.Random(7);
+        public static void InitState(int seed) => _r = new System.Random(seed);
         public static float value => (float)_r.NextDouble();
         public static float Range(float a, float b) => a + (b - a) * value;
         public static int Range(int a, int b) => b <= a ? a : _r.Next(a, b);
@@ -493,20 +529,6 @@ namespace UnityEngine
         public static T GetBuiltinResource<T>(string path) where T : Object => null;
     }
 
-    // ---- cho UnityHelpers (Prim, vật liệu): không vẽ gì ở đây
-    public sealed class Shader : Object { public static Shader Find(string n) => new Shader(); public static int PropertyToID(string n) => n.GetHashCode(); }
-    public class Material : Object
-    {
-        public Material(Shader s) { }
-        public Material(Material m) { }
-        public Color color { get; set; }
-        public bool HasProperty(string n) => false;
-        public bool HasProperty(int n) => false;
-        public void SetFloat(string n, float v) { }
-        public void SetColor(int n, Color c) { }
-        public Color GetColor(int n) => default;
-    }
-    public class Renderer : Component { public Material sharedMaterial { get; set; } }
     public class Collider : Component { }
 
     // ---- canvas
@@ -519,7 +541,6 @@ namespace UnityEngine
         public bool overrideSorting { get; set; }
     }
     public sealed class CanvasGroup : Behaviour { public float alpha { get; set; } = 1f; public bool blocksRaycasts { get; set; } = true; public bool interactable { get; set; } = true; }
-    public sealed class Camera : Behaviour { }
     public static class RectTransformUtility { public static bool RectangleContainsScreenPoint(RectTransform r, Vector2 p, Camera c) => false; }
     public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight, LowerLeft, LowerCenter, LowerRight }
     public enum FontStyle { Normal, Bold, Italic, BoldAndItalic }
@@ -554,7 +575,8 @@ namespace UnityEngine.EventSystems
     public interface IPointerDownHandler : IEventSystemHandler { void OnPointerDown(PointerEventData e); }
     public interface IPointerUpHandler : IEventSystemHandler { void OnPointerUp(PointerEventData e); }
     public interface IPointerExitHandler : IEventSystemHandler { void OnPointerExit(PointerEventData e); }
-    public class PointerEventData { public PointerEventData(EventSystem e) { } public Vector2 position { get; set; } }
+    public interface IDragHandler : IEventSystemHandler { void OnDrag(PointerEventData e); }
+    public class PointerEventData { public PointerEventData(EventSystem e) { } public Vector2 position { get; set; } public int pointerId { get; set; } }
     public sealed class StandaloneInputModule : Behaviour { }
 }
 

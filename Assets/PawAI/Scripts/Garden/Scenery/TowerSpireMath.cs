@@ -81,8 +81,8 @@ namespace PawAI.Garden.Scenery
         /// <summary>Tâm mặt bệ của tầng (chỗ quái / bé đứng); tầng 0 = trước cửa tháp dưới đất.</summary>
         public static Vector3 Spot(int floor)
         {
-            float r = floor <= 0 ? LedgeR + 1.1f : IsBoss(floor) ? BalconyR : LedgeR;
-            return Dir(Angle(Math.Max(0, floor))) * r + new Vector3(0f, HeightOf(floor), 0f);
+            if (floor <= 0) return Dir(Angle(0) + 0.1f) * (LedgeR + 1.1f);
+            return Dir(Angle(floor)) * (IsBoss(floor) ? BalconyR : LedgeR) + new Vector3(0f, HeightOf(floor), 0f);
         }
 
         /// <summary>Thân tháp của khối b nằm giữa 2 độ cao này (khối 0 từ mặt đất).</summary>

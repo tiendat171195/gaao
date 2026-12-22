@@ -95,7 +95,7 @@ namespace PawAI.App
         public static void TickHud(float dt)
         {
             if (_hud == null || _services == null) return;
-            bool show = Garden != null && !InFight;
+            bool show = AtGarden;
             _hud.SetVisible(show);
             if (!show) ActionMenu.Close();
             if (!show || (_hudT -= dt) > 0f) return;

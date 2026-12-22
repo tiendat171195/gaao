@@ -72,6 +72,55 @@ namespace PawAI.Garden.Scenery
     /// </summary>
     public static partial class TowerSpire
     {
+        /// <summary>Số lát đá của 1 khối 10 tầng: nhiều hơn thì bớt đỉnh thừa ngoài khung hình nhưng thêm lượt vẽ.</summary>
+        public const int Slices = 5;
+
+        /// <summary>
+        /// Cắt lưới thành `parts` lát theo độ cao (mỗi tam giác về lát chứa trọng tâm của nó): lát nằm ngoài khung hình thì máy khỏi vẽ.
+        /// Lát rỗng bị bỏ; 1 lát thì trả nguyên lưới.
+        /// </summary>
+        public static List<MeshData> Slice(MeshData m, int parts)
+        {
+            var o = new List<MeshData>();
+            if (m.IsEmpty) return o;
+            if (parts <= 1)
+            {
+                o.Add(m);
+                return o;
+            }
+            float lo = float.MaxValue, hi = float.MinValue;
+            foreach (Vector3 p in m.Pos)
+            {
+                lo = Math.Min(lo, p.Y);
+                hi = Math.Max(hi, p.Y);
+            }
+            float step = Math.Max(1e-4f, (hi - lo) / parts);
+            var map = new int[parts][];
+            for (int i = 0; i < parts; i++)
+            {
+                o.Add(new MeshData(m.Name + i));
+                map[i] = new int[m.VertexCount];
+                for (int k = 0; k < map[i].Length; k++) map[i][k] = -1;
+            }
+            for (int k = 0; k < m.Tris.Length; k++)
+            {
+                List<int> t = m.Tris[k];
+                for (int i = 0; i < t.Count; i += 3)
+                {
+                    float y = (m.Pos[t[i]].Y + m.Pos[t[i + 1]].Y + m.Pos[t[i + 2]].Y) / 3f;
+                    int s = Math.Max(0, Math.Min(parts - 1, (int)((y - lo) / step)));
+                    int Move(int v)
+                    {
+                        if (map[s][v] < 0) map[s][v] = o[s].AddVertex(m.Pos[v], m.Nrm[v], m.Col[v], m.Uv[v], m.Extra[v]);
+                        return map[s][v];
+                    }
+                    o[s].AddTri((SceneryMat)k, Move(t[i]), Move(t[i + 1]), Move(t[i + 2]));
+                }
+            }
+            o.RemoveAll(d => d.IsEmpty);
+            return o;
+        }
+
         public static TowerSpirePart Block(int block, Func<int, SpireFloor> floors)
         {
             if (floors == null) throw new ArgumentNullException(nameof(floors));
@@ -231,6 +280,7 @@ namespace PawAI.Garden.Scenery
                 }
                 if (_b > 0) _holes.Add(new Vector4(Angle(_b * PerBlock), Low - 0.1f, Low + GateSpring + GateHalf * 0.95f, GateHalf + 0.03f));   // cổng trùm của khối dưới dựa vào chân tường khối này
                 else _holes.Add(new Vector4(Angle(0), -0.2f, 1.82f, 0.76f));
+                Pour();
                 Dress();
                 Masonry(Low, High - 0.45f);
                 Belts();
@@ -488,11 +538,14 @@ namespace PawAI.Garden.Scenery
                 from = _m.VertexCount;
                 Moulding(y - 0.3f, new[] { new Vector2(WallR - 0.02f, 0f), new Vector2(WallR + 0.12f, 0.04f), new Vector2(WallR + 0.12f, 0.1f), new Vector2(WallR + 0.05f, 0.13f), new Vector2(WallR + 0.05f, 0.49f), new Vector2(WallR + 0.12f, 0.52f), new Vector2(WallR + 0.12f, 0.6f), new Vector2(WallR - 0.02f, 0.66f) }, 62);
                 const int runes = 22;
+                Vector4 ink = Pal.WithA(C(_look.GlowA), 0f);
                 for (int i = 0; i < runes; i++)
                 {
+                    float turn = i / (float)runes * 2f * Pi;
+                    if (Math.Abs(WrapAngle(turn - Angle(PerBlock))) < 0.85f) continue;   // sau lưng bệ trùm: chữ chỉ thò nửa nét, bỏ
                     var one = new MeshData();
-                    Rune(one, 1f, Pi * 0.5f, 1f, 0.11f, 0f, 830 + i + _b * 40, White, 1.15f, 0f);
-                    Frame f = Frame.Wall(i / (float)runes * 2f * Pi, y);
+                    Rune(one, 1f, Pi * 0.5f, 1f, 0.11f, 0f, 830 + i + _b * 40, ink, 0.95f, 0f);
+                    Frame f = Frame.Wall(turn, y);
                     _m.Append(one, Matrix4x4.CreateTranslation(0f, 0f, -1f) * f.OnFace(0f, 0.01f, 0.062f, 0.27f));
                 }
                 Tag(_m, from, PerBlock);
@@ -710,7 +763,7 @@ namespace PawAI.Garden.Scenery
                 Vector2 V(float x, float y) => new Vector2(x, y);
                 switch (d)
                 {
-                    case 0: yield return Curve(0.5f, 0.5f, 0.5f, 0.5f, 90f, -240f, 11); yield return Curve(0.5f, 0.5f, 0.5f, 0.5f, -240f, -270f, 1); break;
+                    case 0: yield return Curve(0.5f, 0.5f, 0.5f, 0.5f, 90f, -270f, 12); break;
                     case 1: yield return new[] { V(0f, 0.78f), V(0.62f, 1f), V(0.62f, 0f) }; break;
                     case 2:
                     {
@@ -718,7 +771,7 @@ namespace PawAI.Garden.Scenery
                         yield return l.ToArray();
                         break;
                     }
-                    case 3: yield return Curve(0.45f, 0.74f, 0.46f, 0.26f, 150f, -90f, 7); yield return Curve(0.45f, 0.26f, 0.52f, 0.27f, 90f, -155f, 8); break;
+                    case 3: yield return Curve(0.45f, 0.74f, 0.46f, 0.26f, 150f, -90f, 7); yield return Curve(0.45f, 0.26f, 0.52f, 0.27f, 90f, -155f, 8); yield return new[] { V(0.24f, 0.495f), V(0.6f, 0.495f) }; break;
                     case 4: yield return new[] { V(0.72f, 0f), V(0.72f, 1f), V(0f, 0.3f), V(1f, 0.3f) }; break;
                     case 5:
                     {
@@ -727,10 +780,10 @@ namespace PawAI.Garden.Scenery
                         yield return l.ToArray();
                         break;
                     }
-                    case 6: yield return new[] { V(0.8f, 1f), V(0.42f, 0.78f), V(0.12f, 0.48f), V(0.02f, 0.3f) }; yield return Curve(0.5f, 0.31f, 0.48f, 0.31f, 180f, -165f, 10); yield return Curve(0.5f, 0.31f, 0.48f, 0.31f, -165f, -180f, 1); break;
+                    case 6: yield return new[] { V(0.8f, 1f), V(0.42f, 0.78f), V(0.12f, 0.48f), V(0.02f, 0.3f) }; yield return Curve(0.5f, 0.31f, 0.48f, 0.31f, 180f, -180f, 11); break;
                     case 7: yield return new[] { V(0f, 0.97f), V(0.97f, 0.97f), V(0.34f, 0f) }; break;
                     case 8: yield return Curve(0.5f, 0.755f, 0.4f, 0.245f, 90f, -270f, 10); yield return Curve(0.5f, 0.26f, 0.5f, 0.26f, 90f, -270f, 11); break;
-                    default: yield return new[] { V(0.2f, 0f), V(0.58f, 0.22f), V(0.88f, 0.52f), V(0.98f, 0.7f) }; yield return Curve(0.5f, 0.69f, 0.48f, 0.31f, 0f, -345f, 10); yield return Curve(0.5f, 0.69f, 0.48f, 0.31f, 15f, 0f, 1); break;
+                    default: yield return new[] { V(0.2f, 0f), V(0.58f, 0.22f), V(0.88f, 0.52f), V(0.98f, 0.7f) }; yield return Curve(0.5f, 0.69f, 0.48f, 0.31f, 0f, -360f, 11); break;
                 }
             }
 

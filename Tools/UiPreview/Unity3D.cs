@@ -1,0 +1,285 @@
+using System;
+using System.Collections.Generic;
+
+// Phần 3D của UnityEngine thu gọn (CÓ TÍNH TOÁN THẬT): vị trí / xoay / co giãn trong thế giới, lưới, vật liệu, biến shader chung, đèn, sương, máy quay.
+// Đủ để chạy đúng mã TowerMapWorld + GlowFx ngoài Unity rồi ghi cả cảnh ra cho Tools/TowerPreview tô.
+namespace UnityEngine
+{
+    using UnityEngine.Rendering;
+
+    public struct Vector3
+    {
+        public float x, y, z;
+        public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; }
+        public static Vector3 zero => default;
+        public static Vector3 one => new Vector3(1f, 1f, 1f);
+        public static Vector3 up => new Vector3(0f, 1f, 0f);
+        public static Vector3 down => new Vector3(0f, -1f, 0f);
+        public static Vector3 right => new Vector3(1f, 0f, 0f);
+        public static Vector3 left => new Vector3(-1f, 0f, 0f);
+        public static Vector3 forward => new Vector3(0f, 0f, 1f);
+        public static Vector3 back => new Vector3(0f, 0f, -1f);
+        public float sqrMagnitude => x * x + y * y + z * z;
+        public float magnitude => MathF.Sqrt(sqrMagnitude);
+        public Vector3 normalized { get { float m = magnitude; return m > 1e-5f ? this / m : zero; } }
+        public void Normalize() => this = normalized;
+        public static Vector3 operator +(Vector3 a, Vector3 b) => new Vector3(a.x + b.x, a.y + b.y, a.z + b.z);
+        public static Vector3 operator -(Vector3 a, Vector3 b) => new Vector3(a.x - b.x, a.y - b.y, a.z - b.z);
+        public static Vector3 operator -(Vector3 a) => new Vector3(-a.x, -a.y, -a.z);
+        public static Vector3 operator *(Vector3 a, float d) => new Vector3(a.x * d, a.y * d, a.z * d);
+        public static Vector3 operator *(float d, Vector3 a) => a * d;
+        public static Vector3 operator /(Vector3 a, float d) => new Vector3(a.x / d, a.y / d, a.z / d);
+        public static float Dot(Vector3 a, Vector3 b) => a.x * b.x + a.y * b.y + a.z * b.z;
+        public static Vector3 Cross(Vector3 a, Vector3 b) => new Vector3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+        public static Vector3 Scale(Vector3 a, Vector3 b) => new Vector3(a.x * b.x, a.y * b.y, a.z * b.z);
+        public static Vector3 Lerp(Vector3 a, Vector3 b, float t) => a + (b - a) * Mathf.Clamp01(t);
+        public static Vector3 LerpUnclamped(Vector3 a, Vector3 b, float t) => a + (b - a) * t;
+        public static float Distance(Vector3 a, Vector3 b) => (a - b).magnitude;
+        public static Vector3 ProjectOnPlane(Vector3 v, Vector3 n) { float m = n.sqrMagnitude; return m < 1e-8f ? v : v - n * (Dot(v, n) / m); }
+        public static Vector3 MoveTowards(Vector3 c, Vector3 t, float d) { Vector3 v = t - c; float m = v.magnitude; return m <= d || m < 1e-6f ? t : c + v / m * d; }
+    }
+
+    public struct Vector4
+    {
+        public float x, y, z, w;
+        public Vector4(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; }
+        public static Vector4 zero => default;
+        public static implicit operator Vector3(Vector4 v) => new Vector3(v.x, v.y, v.z);
+    }
+
+    public struct Quaternion
+    {
+        public float x, y, z, w;
+        public Quaternion(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; }
+        public static Quaternion identity => new Quaternion(0f, 0f, 0f, 1f);
+
+        /// <summary>Góc quanh trục z (độ): UI chỉ xoay quanh trục này.</summary>
+        internal float Z => 2f * MathF.Atan2(z, w) * Mathf.Rad2Deg;
+
+        public static Quaternion AngleAxis(float deg, Vector3 axis)
+        {
+            axis = axis.normalized;
+            float h = deg * Mathf.Deg2Rad * 0.5f, s = MathF.Sin(h);
+            return new Quaternion(axis.x * s, axis.y * s, axis.z * s, MathF.Cos(h));
+        }
+
+        /// <summary>Thứ tự của Unity: xoay z, rồi x, rồi y.</summary>
+        public static Quaternion Euler(float x, float y, float z) => AngleAxis(y, Vector3.up) * AngleAxis(x, Vector3.right) * AngleAxis(z, Vector3.forward);
+
+        public static Quaternion Inverse(Quaternion q) => new Quaternion(-q.x, -q.y, -q.z, q.w);
+
+        public static Quaternion operator *(Quaternion a, Quaternion b) => new Quaternion(
+            a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+            a.w * b.y + a.y * b.w + a.z * b.x - a.x * b.z,
+            a.w * b.z + a.z * b.w + a.x * b.y - a.y * b.x,
+            a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z);
+
+        public static Vector3 operator *(Quaternion q, Vector3 v)
+        {
+            var u = new Vector3(q.x, q.y, q.z);
+            Vector3 t = 2f * Vector3.Cross(u, v);
+            return v + q.w * t + Vector3.Cross(u, t);
+        }
+
+        public static Quaternion Slerp(Quaternion a, Quaternion b, float t)
+        {
+            t = Mathf.Clamp01(t);
+            float d = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w, s = d < 0f ? -1f : 1f;
+            d = MathF.Min(1f, MathF.Abs(d));
+            float ka = 1f - t, kb = t;
+            if (d < 0.9995f)
+            {
+                float h = MathF.Acos(d), n = MathF.Sin(h);
+                ka = MathF.Sin(ka * h) / n;
+                kb = MathF.Sin(kb * h) / n;
+            }
+            kb *= s;
+            var q = new Quaternion(a.x * ka + b.x * kb, a.y * ka + b.y * kb, a.z * ka + b.z * kb, a.w * ka + b.w * kb);
+            float m = MathF.Sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+            return new Quaternion(q.x / m, q.y / m, q.z / m, q.w / m);
+        }
+
+        public static Quaternion LookRotation(Vector3 fwd) => LookRotation(fwd, Vector3.up);
+
+        public static Quaternion LookRotation(Vector3 fwd, Vector3 up)
+        {
+            Vector3 f = fwd.normalized, r = Vector3.Cross(up, f).normalized, u = Vector3.Cross(f, r);
+            float m00 = r.x, m01 = u.x, m02 = f.x, m10 = r.y, m11 = u.y, m12 = f.y, m20 = r.z, m21 = u.z, m22 = f.z;
+            float tr = m00 + m11 + m22;
+            if (tr > 0) { float s = MathF.Sqrt(tr + 1) * 2; return new Quaternion((m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s, 0.25f * s); }
+            if (m00 > m11 && m00 > m22) { float s = MathF.Sqrt(1 + m00 - m11 - m22) * 2; return new Quaternion(0.25f * s, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s); }
+            if (m11 > m22) { float s = MathF.Sqrt(1 + m11 - m00 - m22) * 2; return new Quaternion((m01 + m10) / s, 0.25f * s, (m12 + m21) / s, (m02 - m20) / s); }
+            { float s = MathF.Sqrt(1 + m22 - m00 - m11) * 2; return new Quaternion((m02 + m20) / s, (m12 + m21) / s, 0.25f * s, (m10 - m01) / s); }
+        }
+    }
+
+    /// <summary>Ma trận 3 × 4 (cột = trục đã co giãn, cột cuối = vị trí).</summary>
+    internal struct Mat34
+    {
+        public Vector3 X, Y, Z, T;
+
+        public static Mat34 TRS(Vector3 t, Quaternion r, Vector3 s) => new Mat34 { X = r * Vector3.right * s.x, Y = r * Vector3.up * s.y, Z = r * Vector3.forward * s.z, T = t };
+        public Vector3 Dir(Vector3 v) => X * v.x + Y * v.y + Z * v.z;
+        public Vector3 Point(Vector3 v) => Dir(v) + T;
+        public static Mat34 operator *(Mat34 a, Mat34 b) => new Mat34 { X = a.Dir(b.X), Y = a.Dir(b.Y), Z = a.Dir(b.Z), T = a.Point(b.T) };
+
+        public Mat34 Inverse()
+        {
+            Vector3 a = Vector3.Cross(Y, Z), b = Vector3.Cross(Z, X), c = Vector3.Cross(X, Y);
+            float d = Vector3.Dot(X, a);
+            d = MathF.Abs(d) < 1e-12f ? 0f : 1f / d;
+            a *= d;
+            b *= d;
+            c *= d;
+            return new Mat34
+            {
+                X = new Vector3(a.x, b.x, c.x), Y = new Vector3(a.y, b.y, c.y), Z = new Vector3(a.z, b.z, c.z),
+                T = new Vector3(-Vector3.Dot(a, T), -Vector3.Dot(b, T), -Vector3.Dot(c, T)),
+            };
+        }
+
+        /// <summary>16 số, hàng trước (engine.js nhân v * M theo cách của Unity: hàng 1 = X.x Y.x Z.x T.x).</summary>
+        public float[] Rows => new[] { X.x, Y.x, Z.x, T.x, X.y, Y.y, Z.y, T.y, X.z, Y.z, Z.z, T.z, 0f, 0f, 0f, 1f };
+    }
+
+    public struct Bounds
+    {
+        public Vector3 center, size;
+        public Bounds(Vector3 c, Vector3 s) { center = c; size = s; }
+        public Vector3 min => center - size * 0.5f;
+        public Vector3 max => center + size * 0.5f;
+    }
+
+    public sealed class Mesh : Object
+    {
+        internal readonly List<Vector3> Verts = new List<Vector3>(), Normals = new List<Vector3>();
+        internal readonly List<Color> Cols = new List<Color>();
+        internal readonly List<Vector2> Uv0 = new List<Vector2>();
+        internal readonly List<Vector4> Uv1 = new List<Vector4>();
+        internal readonly List<List<int>> Subs = new List<List<int>>();
+        public Bounds bounds { get; set; }
+        public int vertexCount => Verts.Count;
+        public int subMeshCount { get => Subs.Count; set { while (Subs.Count < value) Subs.Add(new List<int>()); while (Subs.Count > value) Subs.RemoveAt(Subs.Count - 1); } }
+        public IndexFormat indexFormat { get; set; }
+        public void MarkDynamic() { }
+        public void Clear() { Verts.Clear(); Normals.Clear(); Cols.Clear(); Uv0.Clear(); Uv1.Clear(); Subs.Clear(); }
+        public void SetVertices(List<Vector3> v) { Verts.Clear(); Verts.AddRange(v); }
+        public void SetNormals(List<Vector3> v) { Normals.Clear(); Normals.AddRange(v); }
+        public void SetColors(List<Color> c) { Cols.Clear(); Cols.AddRange(c); }
+        public void SetUVs(int ch, List<Vector2> u)
+        {
+            if (ch == 0) { Uv0.Clear(); Uv0.AddRange(u); return; }
+            Uv1.Clear();
+            foreach (Vector2 p in u) Uv1.Add(new Vector4(p.x, p.y, 0f, 0f));
+        }
+        public void SetUVs(int ch, List<Vector4> u) { Uv1.Clear(); Uv1.AddRange(u); }
+        public void SetTriangles(List<int> t, int sub) { if (Subs.Count <= sub) subMeshCount = sub + 1; Subs[sub].Clear(); Subs[sub].AddRange(t); }
+        public void RecalculateBounds() { }
+        public void RecalculateNormals() { }
+    }
+
+    public sealed class MeshFilter : Component { public Mesh sharedMesh { get; set; } }
+
+    public class Renderer : Component
+    {
+        public Material[] sharedMaterials { get; set; } = { null };
+        public Material sharedMaterial { get => sharedMaterials.Length > 0 ? sharedMaterials[0] : null; set => sharedMaterials = new[] { value }; }
+        public ShadowCastingMode shadowCastingMode { get; set; } = ShadowCastingMode.On;
+        public bool receiveShadows { get; set; }
+        public bool enabled { get; set; } = true;
+
+        /// <summary>Khung bao giả định của nhân vật (model FBX chỉ nạp lúc tô).</summary>
+        internal float ActorHeight;
+        public Bounds bounds
+        {
+            get
+            {
+                float h = ActorHeight * transform.lossyScale.y;
+                return new Bounds(transform.position + Vector3.up * (h * 0.5f), new Vector3(h * 0.7f, h, h * 0.7f));
+            }
+        }
+    }
+
+    public sealed class MeshRenderer : Renderer { }
+
+    public sealed class Shader : Object
+    {
+        internal static readonly Dictionary<string, float[]> Globals = new Dictionary<string, float[]>();
+        public bool isSupported => true;
+        public static Shader Find(string n) => new Shader { name = n };
+        public static int PropertyToID(string n) => n.GetHashCode();
+        public static void SetGlobalFloat(string n, float v) => Globals[n] = new[] { v };
+        public static void SetGlobalVector(string n, Vector4 v) => Globals[n] = new[] { v.x, v.y, v.z, v.w };
+        public static float GetGlobalFloat(string n) => Globals.TryGetValue(n, out float[] v) ? v[0] : 0f;
+        public static Vector4 GetGlobalVector(string n) => Globals.TryGetValue(n, out float[] v) && v.Length > 3 ? new Vector4(v[0], v[1], v[2], v[3]) : default;
+    }
+
+    public class Material : Object
+    {
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+        internal readonly Dictionary<string, float[]> Props = new Dictionary<string, float[]>();
+        internal readonly Dictionary<string, Texture> Textures = new Dictionary<string, Texture>();
+        internal Color Base = Color.white;
+        public Shader shader { get; set; }
+        public int renderQueue { get; set; } = 2000;
+        public Color color { get => Base; set => Base = value; }
+        public Material(Shader s) { shader = s; }
+        public Material(Material m)
+        {
+            shader = m.shader;
+            name = m.name;
+            Base = m.Base;
+            renderQueue = m.renderQueue;
+            foreach (KeyValuePair<string, float[]> kv in m.Props) Props[kv.Key] = kv.Value;
+            foreach (KeyValuePair<string, Texture> kv in m.Textures) Textures[kv.Key] = kv.Value;
+        }
+        public bool HasProperty(string n) => n == "_BaseColor";
+        public bool HasProperty(int n) => n == BaseColor;
+        public void SetFloat(string n, float v) => Props[n] = new[] { v };
+        public void SetVector(string n, Vector4 v) => Props[n] = new[] { v.x, v.y, v.z, v.w };
+        public void SetTexture(string n, Texture t) => Textures[n] = t;
+        public void SetColor(int n, Color c) => Base = c;
+        public Color GetColor(int n) => Base;
+        public void EnableKeyword(string n) { }
+    }
+
+    public enum LightType { Spot, Directional, Point }
+    public sealed class Light : Behaviour
+    {
+        public LightType type { get; set; } = LightType.Directional;
+        public Color color { get; set; } = Color.white;
+        public float intensity { get; set; } = 1f;
+        public float shadowStrength { get; set; } = 1f;
+    }
+
+    public enum FogMode { Linear = 1, Exponential, ExponentialSquared }
+    public static class RenderSettings
+    {
+        public static AmbientMode ambientMode;
+        public static Color ambientSkyColor = Color.white, ambientEquatorColor = Color.white, ambientGroundColor = Color.white, fogColor = Color.white;
+        public static bool fog;
+        public static FogMode fogMode;
+        public static float fogStartDistance = 20f, fogEndDistance = 60f;
+    }
+
+    public sealed class Camera : Behaviour
+    {
+        public static Camera main;
+        public float fieldOfView { get; set; } = 40f;
+        public float nearClipPlane { get; set; } = 0.3f;
+        public float farClipPlane { get; set; } = 200f;
+        public float aspect => Screen.width / (float)Screen.height;
+        public Color backgroundColor { get; set; }
+    }
+
+    public enum FindObjectsSortMode { None, InstanceID }
+    public static class QualitySettings { public static int GetQualityLevel() => 2; }
+    public static class SystemInfo { public static int systemMemorySize => 6000; }
+}
+
+namespace UnityEngine.Rendering
+{
+    public enum ShadowCastingMode { Off = 0, On = 1, TwoSided = 2, ShadowsOnly = 3 }
+    public enum IndexFormat { UInt16, UInt32 }
+    public enum AmbientMode { Skybox = 0, Trilight = 1, Flat = 3 }
+}

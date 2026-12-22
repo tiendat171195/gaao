@@ -231,7 +231,7 @@ namespace PawAI.App
             _mindHost.DownloadFinished += (ok, error) =>
             {
                 string pet = _pets.HasPet ? _pets.Current.Name : "Bé";
-                if (SceneFlow.Garden != null && !SceneFlow.InFight && !GardenUi.IsOpen)
+                if (SceneFlow.AtGarden && !GardenUi.IsOpen)
                     GardenUi.Toast(ok ? "Tải xong bộ não AI! " + pet + " bắt đầu tự nghĩ" : "Tải bộ não AI chưa xong: " + error, 3.5f);
                 Debug.Log("[PawAI] Tải model " + (ok ? "xong" : "lỗi: " + error));
             };
@@ -264,9 +264,9 @@ namespace PawAI.App
                 {
                     Learned = k => _instinct?.HabitPull(k) ?? 0f,
                     Raining = () => weather.Now.Raining,
-                    InGarden = () => SceneFlow.Garden != null && !SceneFlow.InFight,
-                    NeedsToilet = () => SceneFlow.Garden != null && !SceneFlow.InFight && toilet.Urgent,
-                    NeedsDrink = () => SceneFlow.Garden != null && !SceneFlow.InFight && meals.Thirsty,   // khát: ra bờ hồ uống nước
+                    InGarden = () => SceneFlow.AtGarden,
+                    NeedsToilet = () => SceneFlow.AtGarden && toilet.Urgent,
+                    NeedsDrink = () => SceneFlow.AtGarden && meals.Thirsty,   // khát: ra bờ hồ uống nước
                 },
                 Kit = () => PawAI.Battle.BattleSession.KitOf(evo),
                 Hour = () =>
@@ -309,7 +309,7 @@ namespace PawAI.App
                 RainAmount = () => weather.Now.Rain01,
                 SunHeat = () => weather.SunHeatNow,   // nắng gắt: bé tìm râm / nằm phơi / chạy chơi tùy bộ não
                 HasBench = () => brain.BenchStand.HasValue,
-                InGarden = () => SceneFlow.Garden != null && !SceneFlow.InFight,
+                InGarden = () => SceneFlow.AtGarden,
                 MindAvailable = () => _brain.MindReady,
                 Expecting = () => _brain.Expecting,   // Phase 27: sắp tới giờ quen của bạn, bé ra chờ sẵn
                 CanWalk = () => Features.Walks && walks.CanStart(out _),   // dạo cùng bé: gần giờ hay đi dạo thì ra cổng chờ
@@ -384,12 +384,12 @@ namespace PawAI.App
             _notifyOs?.Tick();   // chờ người chơi trả lời hộp thoại xin quyền thông báo
             _mindHost?.Tick(Time.unscaledDeltaTime);   // tải model, nạp model khi bé cần nghĩ, giải phóng khi nghỉ lâu
             SceneFlow.TickHud(Time.unscaledDeltaTime);   // thanh nhỏ trên cùng của vườn (Phase 18)
-            if (_notifications != null && SceneFlow.Garden != null && !SceneFlow.InFight && !GardenUi.IsOpen)
+            if (_notifications != null && SceneFlow.AtGarden && !GardenUi.IsOpen)
             {
                 _notifications.Update(Time.unscaledDeltaTime);
                 if (_notifications.ShouldAsk) SceneFlow.AskNotifications();   // 1 lần, sau khi chơi một lúc
             }
-            if (_tips != null && SceneFlow.Garden != null && !SceneFlow.InFight && !GardenUi.IsOpen && (_tutorial == null || !_tutorial.Active))
+            if (_tips != null && SceneFlow.AtGarden && !GardenUi.IsOpen && (_tutorial == null || !_tutorial.Active))
             {
                 TipId? tip = _tips.Update(Time.unscaledDeltaTime);
                 if (tip.HasValue) GardenUi.Tip(_tips.TextNow(tip.Value), _tips.Seconds(tip.Value));
@@ -398,7 +398,7 @@ namespace PawAI.App
             if (_tickTimer < 1f) return;
             _tickTimer = 0f;
             _pets.Tick();
-            if (SceneFlow.Garden != null && !SceneFlow.InFight) _brain?.Update();   // ở vườn: đến lúc thì nhờ AI ngẫm lại / nghĩ câu nói
+            if (SceneFlow.AtGarden) _brain?.Update();   // ở vườn: đến lúc thì nhờ AI ngẫm lại / nghĩ câu nói
         }
 
         private void OnApplicationPause(bool paused)

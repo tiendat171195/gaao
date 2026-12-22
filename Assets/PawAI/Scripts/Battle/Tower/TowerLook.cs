@@ -33,5 +33,19 @@ namespace PawAI.Battle
         public static int Count => All.Length;
 
         public static TowerLook Of(int block) => All[block < 0 ? 0 : block >= All.Length ? All.Length - 1 : block];
+
+        /// <summary>Màu sáng của 5 hệ trên bản đồ tháp (vòng ấn + ngọc ở bệ tầng, vòng chọn); null = không hệ.</summary>
+        public static string ElementHex(BattleElement e)
+        {
+            switch (e)
+            {
+                case BattleElement.Fire: return "#FF7A4A";
+                case BattleElement.Water: return "#4FA8FF";
+                case BattleElement.Light: return "#FFD95C";
+                case BattleElement.Shadow: return "#A07BFF";
+                case BattleElement.Steel: return "#BFD0E0";
+                default: return null;
+            }
+        }
     }
 }

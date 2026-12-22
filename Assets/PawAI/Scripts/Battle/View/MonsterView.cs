@@ -27,6 +27,9 @@ namespace PawAI.Battle.View
         public Vector3 Center => transform.position + Vector3.up * (Height * 0.55f);
         public float Height { get; private set; }
 
+        /// <summary>Nhân thêm lên màu thân: trắng = như thường, gần đen = bóng đen của tầng còn khóa trên bản đồ tháp.</summary>
+        public Color Tint { get; set; } = Color.white;
+
         public static MonsterView Create(Transform parent, HuntMonster m, int region)
         {
             var go = new GameObject("Monster_" + m.Kind + "_" + m.Id);
@@ -472,7 +475,7 @@ namespace PawAI.Battle.View
             float rage = m.Enraged ? 0.25f + 0.1f * Mathf.Sin(_t * 8f) : 0f;
             for (int i = 0; i < _mats.Count; i++)
             {
-                Color c = Color.Lerp(_base[i], new Color(1f, 0.25f, 0.2f), rage);
+                Color c = Color.Lerp(_base[i], new Color(1f, 0.25f, 0.2f), rage) * Tint;
                 MatColor.Set(_mats[i], Color.Lerp(c, Color.white, white));
             }
         }

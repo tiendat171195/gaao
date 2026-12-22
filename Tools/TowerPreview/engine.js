@@ -195,7 +195,7 @@ const MAT = {   // vật liệu → shader, số mặc định trong file .shade
 
 window.shot = async function (name, camName, o = {}) {
   const S = JSON.parse(await text('/scene/' + name + '.json')), bin = await bytes('/scene/' + name + '.bin'), L = S.look;
-  const W = o.w || 1080, H = o.h || 1920, T = o.time ?? 3.2;
+  const W = o.w || 1080, H = o.h || 1920, T = o.time ?? S.time ?? 3.2;
   canvas.width = W; canvas.height = H;
   const meshes = S.meshes.map(m => ({ ...m, vb: buffer(gl.ARRAY_BUFFER, new Uint8Array(bin, m.at, m.verts * 64)), ib: buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(bin, m.subs[0].at, m.subs.reduce((n, q) => n + q.count, 0) * 4)), subs: m.subs.map(q => ({ ...q, at: q.at - m.subs[0].at })) }));
   if (o.actors !== false) for (const a of S.actors || []) meshes.push(await actor(a));
@@ -203,7 +203,7 @@ window.shot = async function (name, camName, o = {}) {
   const V = view(cam.eye, cam.look), P = persp(cam.fov, W / H, 0.3, S.far || 120), VP = mul(P, V);
 
   // bóng đổ của mặt trời
-  const SM = 3072, sr = o.shadowRange || 15, c = o.shadowCenter || S.shadowCenter || [0, 0, 0], se = [c[0] + L.toSun[0] * 40, c[1] + L.toSun[1] * 40, c[2] + L.toSun[2] * 40];
+  const SM = 3072, sr = o.shadowRange || S.shadowRange || 15, c = o.shadowCenter || S.shadowCenter || [0, 0, 0], se = [c[0] + L.toSun[0] * 40, c[1] + L.toSun[1] * 40, c[2] + L.toSun[2] * 40];
   const SVP = mul(ortho(sr, 1, 90), view(se, c, Math.abs(L.toSun[1]) > 0.98 ? [0, 0, 1] : [0, 1, 0]));
   const st = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, st); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT32F, SM, SM, 0, gl.DEPTH_COMPONENT, gl.FLOAT, null);
   for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);

@@ -159,7 +159,7 @@ Shader "PawAI/ArenaFlow"
                 return half4(col * edgeA, alpha);
             }
 
-            half3 Card(float2 q, half3 color, float shape, float phase, float t, half fog)
+            half3 Card(float2 q, half3 color, float shape, float phase, float t, half fog, inout half cover)
             {
                 float r = length(q);
                 half soft = saturate(1.0 - r);
@@ -182,16 +182,18 @@ Shader "PawAI/ArenaFlow"
                     half star = soft * soft * soft + 0.5 * saturate(1.0 - abs(q.x) * 9.0) * soft * soft + 0.5 * saturate(1.0 - abs(q.y) * 9.0) * soft * soft;
                     return color * (star * (0.62 + 0.38 * sin(t * (0.7 + phase * 2.2) + phase * 47.0)));
                 }
-                if (shape < 4.5)   // ngọn lửa: giọt nhọn, ngọn lắc theo nhiễu, lõi gần trắng
+                if (shape < 4.5)   // ngọn lửa: giọt bụng phình, ngọn lắc + tách lưỡi theo nhiễu, lõi vàng
                 {
                     float y = q.y * 0.5 + 0.5;
-                    float sway = (Tex(float2(phase * 3.1, t * 0.32 - y * 0.22)).a - 0.5) * 1.5 * y;
-                    half lick = Tex(float2(q.x * 0.2 + phase, y * 0.3 - t * 0.62)).r;
-                    float w = (1.0 - y) * (0.3 + 0.95 * sqrt(y + 0.03));
-                    half body = saturate(1.0 - abs(q.x - sway) / max(0.05, w * 1.15));
-                    body = saturate(body * 1.9 - lick * (0.35 + 1.1 * y));
-                    half core = saturate(body * 1.7 - 0.75) * saturate(1.15 - y);
-                    return (color * body + (color * 0.45 + max(color.r, max(color.g, color.b)) * 0.6) * core) * fog;
+                    float sway = (Tex(float2(phase * 3.1, t * 0.4 - y * 0.3)).a - 0.5) * 2.2 * y * y;
+                    half lick = Tex(float2(q.x * 0.24 + phase, y * 0.34 - t * 0.8)).r;
+                    float w = sqrt(saturate(y * 3.2)) * pow(max(0.0, 1.0 - y), 0.75) * 0.92;
+                    half body = saturate((w - abs(q.x - sway)) * 3.0);
+                    body = saturate(body * 1.35 - lick * (0.25 + 1.5 * y)) * step(0.012, y);
+                    half core = saturate((w * 0.55 - abs(q.x - sway * 0.8)) * 4.0) * saturate(1.05 - y * 1.7);
+                    half top = max(color.r, max(color.g, color.b));
+                    cover = saturate(body * 1.6) * 0.92 * fog;   // lửa che nền sáng phía sau, khỏi bạc màu khi cộng sáng lên đá trắng
+                    return (color * (body * (0.75 + 0.35 * y)) + lerp(color, half3(top, top, top), 0.38) * (core * body * 0.8)) * fog;
                 }
                 if (shape < 5.5)   // tia sét: đường gấp khúc loé rồi tắt
                 {
@@ -253,8 +255,9 @@ Shader "PawAI/ArenaFlow"
                 }
                 if (_Mode > 2.5)
                 {
-                    half3 card = Card(i.uvFog.xy, i.color.rgb, i.card.x, i.card.y, t, ComputeFogIntensity(i.uvFog.z));
-                    return half4(card * (i.color.a * 8.0 * _Level), 0.0);
+                    half cover = 0.0;
+                    half3 card = Card(i.uvFog.xy, i.color.rgb, i.card.x, i.card.y, t, ComputeFogIntensity(i.uvFog.z), cover);
+                    return half4(card * (i.color.a * 8.0 * _Level), cover * saturate(_Level));
                 }
                 if (_Mode > 1.5)
                 {

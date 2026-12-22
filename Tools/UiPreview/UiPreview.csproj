@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Xem trước GIAO DIỆN ngoài Unity (22/12): biên dịch đúng file UI trong Assets (UiKit, TowerMap, DuelHud...) trên 1 bản uGUI thu gọn
-       có tính bố cục thật (UnityUi.cs), chạy hoạt cảnh tới lúc cần, rồi ghi cây hình ra JSON; shot.js (Playwright + Chromium) tô thành PNG
-       bằng đúng font của game. KHÔNG phải ảnh chụp Unity: chữ có thể lệch vài điểm, cảnh 3D phía sau không có.
+  <!-- Xem trước GIAO DIỆN + CẢNH 3D ngoài Unity (22/12): biên dịch đúng file trong Assets (UiKit, TowerMap, TowerMapWorld, GlowFx, DuelHud...) trên
+       1 bản Unity thu gọn có tính toán thật (UnityUi.cs, Unity3D.cs), chạy hoạt cảnh tới lúc cần, rồi ghi: cây giao diện ra <tên>.json,
+       cả cảnh 3D (lưới, đèn, hạt sáng, nhân vật, máy quay) ra 3d/<tên>.json + .bin. Tô ảnh: 3D trước (Tools/TowerPreview/shot.js, camera "main"),
+       rồi shot.js ở đây đặt giao diện lên trên. KHÔNG phải ảnh chụp Unity: chữ có thể lệch vài điểm, model đứng yên 1 dáng.
          dotnet run -c Release (project Tools/UiPreview), tham số: thư mục ra [tên cảnh]   rồi   node Tools/UiPreview/shot.js thư-mục-ra -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -19,11 +20,15 @@
     <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/UiSprites.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/UiIcons.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/UnityHelpers.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/GlowFx.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Pet/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Pet/View/**" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Battle/View/**" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/BattleUi.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/TowerMap*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/TowerArt*.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/TowerStage.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/MoveFx*.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/ElementPalette.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelHud*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelReward.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/RuneGlyph.cs" />

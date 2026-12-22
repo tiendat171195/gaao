@@ -81,7 +81,7 @@ namespace PawAI.Garden.Scenery
                     if (f.State != SpireState.Locked)
                     {
                         _s.Flames.Add(new Vector4(fire, 1f));
-                        Flame(fire - new Vector3(0f, 0.05f, 0f), 1.05f, C("#FF8A3C"), 2f);
+                        Flame(fire - new Vector3(0f, 0.05f, 0f), 0.78f, C("#FF7A2E"), 1.35f);
                         Glow(fire + new Vector3(0f, 0.2f, 0f), 2.3f, 0f, 1.2f);
                     }
                     Banner(a + s * 0.62f, h + 2.75f, 0.62f, 1.95f, red, 1f);
@@ -133,8 +133,6 @@ namespace PawAI.Garden.Scenery
                     Vector4 aura = C(now ? "#FF5A6E" : _look.GlowA);
                     Halo(w.P(0f, 1.15f, 0.05f), 3.1f, 3.1f, 6, aura, now ? 1.15f : 0.4f);
                     Halo(w.P(0f, 1f, 0.2f), 1.8f, 2f, 0, aura, now ? 0.85f : 0.45f);
-                    if (now)   // 2 cột sáng đỏ hai bên cổng
-                        for (int s = -1; s <= 1; s += 2) Halo(w.P(s * (GateHalf + GateBand + 0.16f), 2.7f, 0.1f), 0.34f, 1.9f, 2, C("#FF4860"), 1.6f);
                     Glow(w.P(0f, 0.9f, 0.7f), 2.6f, 1.1f, 0f);
                     return;
                 }
@@ -309,7 +307,7 @@ namespace PawAI.Garden.Scenery
                     Halo(lamp, 0.7f, 0.7f, 0, C("#FFC46A"), 0.8f);
                     Glow(lamp, 2.2f, 0f, 1f);
                 }
-                foreach (float s in new[] { -0.52f, 0.52f }) Pennant(_m, Dir(A0 + s) * 5.4f + new Vector3(0f, -0.1f, 0f), 2.3f, 1.1f, 100f, _wood, C("#7A4FD0"), _gold);
+                foreach (float s in new[] { -0.52f, 1f }) Pennant(_m, Dir(A0 + s) * 5.4f + new Vector3(0f, -0.1f, 0f), 2.3f, 1.1f, 100f, _wood, C("#7A4FD0"), _gold);
                 Bake(_m);
                 return _s;
             }
@@ -438,14 +436,17 @@ namespace PawAI.Garden.Scenery
             }
         }
 
-        /// <summary>Đường nhảy từ tầng trước lên tầng `floor`: các điểm đặt chân (mặt trên của hòn đá), vòng ra ngoài mép bệ.</summary>
+        /// <summary>
+        /// Đường nhảy từ tầng trước lên tầng `floor`: các điểm đặt chân (mặt trên của hòn đá), vòng ra ngoài mép bệ.
+        /// Lên tầng trùm thì đi vòng phía trái bệ dưới rồi lên sân thượng: đá không chắn trước mặt bé đang đứng chờ.
+        /// </summary>
         public static Vector3[] Path(int floor)
         {
             floor = Math.Max(1, Math.Min(Floors, floor));
             bool toBoss = IsBoss(floor), fromBoss = IsBoss(floor - 1), ground = floor == 1;
             float h0 = HeightOf(floor - 1), h1 = HeightOf(floor), dh = h1 - h0;
-            float a0 = Angle(floor - 1) + (fromBoss ? 0.36f : ground ? 0.12f : 0.21f), a1 = Angle(floor) - (toBoss ? 0.36f : 0.15f);
-            float r0 = fromBoss ? 4.25f : ground ? 4.2f : LedgeR + 0.62f, r1 = toBoss ? 4.4f : LedgeR + 0.62f, bulge = toBoss || fromBoss ? 0.12f : 0.42f;
+            float a0 = Angle(floor - 1) + (fromBoss ? 0.36f : ground ? 0.3f : toBoss ? -0.24f : 0.21f), a1 = toBoss ? Angle(floor - 1) - 0.44f : Angle(floor) - 0.15f;
+            float r0 = fromBoss ? 4.25f : ground ? 4.2f : LedgeR + 0.62f, r1 = toBoss ? 3.45f : LedgeR + 0.62f, bulge = toBoss || fromBoss ? 0.12f : 0.42f;
             int n = Math.Max(3, (int)Math.Round(dh / 0.4f) - 1);
             var o = new Vector3[n];
             for (int i = 0; i < n; i++)
@@ -454,6 +455,18 @@ namespace PawAI.Garden.Scenery
                 o[i] = Dir(Lerp(a0, a1, t)) * (Lerp(r0, r1, t) + bulge * (float)Math.Sin(t * Pi)) + new Vector3(0f, h0 + dh * t, 0f);
             }
             return o;
+        }
+
+        /// <summary>Cả đường bé đi lên tầng `floor`: chỗ đứng cũ, các hòn đá, (tầng trùm) 2 bước trên sân thượng, chỗ đứng mới.</summary>
+        public static Vector3[] Climb(int floor)
+        {
+            floor = Math.Max(1, Math.Min(Floors, floor));
+            var o = new List<Vector3> { Spot(floor - 1) };
+            o.AddRange(Path(floor));
+            if (IsBoss(floor))
+                foreach (float back in new[] { 0.92f, 0.48f }) o.Add(Dir(Angle(floor) - back) * (WallR + 0.45f) + new Vector3(0f, HeightOf(floor), 0f));
+            o.Add(Spot(floor));
+            return o.ToArray();
         }
 
         /// <summary>
@@ -529,7 +542,7 @@ namespace PawAI.Garden.Scenery
             {
                 case 1: hot = L("#F4FFFF", 0.9f); mid = L("#A9D6DC", 0.85f); dark = L("#5E98A6", 0.8f, 0.6f); break;
                 case 2: hot = L("#FFFFFF", 0.95f); mid = L("#BFEAF2", 0.95f); dark = L("#6BB8CC", 0.9f, 0.55f); break;
-                case 4: hot = L("#FFD98A", 2.6f); mid = L("#FF6A1C", 1.9f); dark = L("#8A2408", 1.1f, 1f); break;
+                case 4: hot = L("#FFC25A", 1.7f); mid = L("#FF5A14", 1.7f); dark = L("#8A2408", 1.1f, 1f); break;
                 case 5: hot = L("#EEFF9A", 1.3f); mid = L("#9BD63A", 1f); dark = L("#3F6A1E", 0.9f, 0.88f); break;
                 case 7: hot = L("#FFF0C4", 0.7f); mid = L("#E9BE7E", 0.95f); dark = L("#B98A50", 0.9f, 0.85f); break;
                 default: hot = L("#E3CCFF", 1.7f); mid = L("#8E5CF0", 1.3f); dark = L("#2E1A66", 0.9f, 0.5f); break;

@@ -22,26 +22,31 @@ namespace UiPreview
             _only = args.Skip(1).ToArray();
             Directory.CreateDirectory(_out);
             foreach (string f in Directory.GetFiles(_out, "*.json")) File.Delete(f);
+            Stage();
             Map("map_new", 0, 0);
+            Map("map_f4", 3, 0);
             Map("map_f13", 12, 0);
             Map("map_boss", 19, 0);
             Map("map_f34", 33, 0);
+            Map("map_f45", 44, 0);
             Map("map_f58", 57, 0);
+            Map("map_f66", 65, 0);
+            Map("map_f77", 76, 0);
+            Map("map_f86", 85, 0);
+            Map("map_f97", 96, 0);
             Map("map_f100", 99, 0);
             Map("map_cleared", 12, 5);
             Map("map_locked", 12, 17);
             Map("map_tall", 25, 0, 1080, 2400, 90, 40);
             Map("map_tablet", 25, 0, 1536, 2048);
+            Climb("climb", 15);
+            Climb("climbboss", 30);
+            Enter("enter", 19);
             Console.WriteLine("UI_OK " + _out);
             return 0;
         }
 
         private static bool Want(string name) => _only.Length == 0 || _only.Any(o => name.StartsWith(o));
-
-        private static void Clear()
-        {
-            foreach (GameObject g in GameObject.Roots.ToArray()) UnityEngine.Object.Destroy(g);
-        }
 
         private sealed class Wallet : ICoinWallet
         {
@@ -71,17 +76,92 @@ namespace UiPreview
             return tower;
         }
 
+        /// <summary>Đèn nắng + máy quay của vườn (bản đồ mượn rồi trả).</summary>
+        private static void Stage()
+        {
+            var cam = new GameObject("Main Camera").AddComponent<Camera>();
+            Camera.main = cam;
+            new GameObject("Sun").AddComponent<Light>();
+        }
+
+        private static TowerMap Open(int floors, int focus, out TowerService tower)
+        {
+            foreach (GameObject g in GameObject.Roots.ToArray())
+                if (g.name != "Main Camera" && g.name != "Sun") UnityEngine.Object.Destroy(g);
+            tower = Tower(floors, out EvolutionService evo);
+            BattleElement mine = floors >= 20 ? BattleElement.Fire : BattleElement.None;
+            float power = tower.RecommendedPower(Math.Min(100, floors + 1)) * (floors % 2 == 0 ? 1.1f : 0.93f);
+            string stage = floors < 5 ? "Baby" : floors < 20 ? "Child" : floors < 45 ? "Teen" : "Adult_Fire";
+            string Model(string species, string age, string el) => new[] { species + "_" + age + "_" + el, species + "_" + age, species + "_Adult_" + el, "Cat_Adult_Fire" }
+                .Select(n => "Pets/Species/" + n).First(p => File.Exists("Assets/PawAI/Resources/" + p + ".fbx"));
+            string[] furs = { "#F0A45C", "#8D93A8", "#D9C7AE", "#7D6A8C", "#C98A6B", "#6C7F9A" };
+            var cast = new TowerMapCast
+            {
+                Name = "Kem",
+                Mine = t => HunterView.Make(t, Model("Cat", stage.Replace("_Fire", ""), stage.EndsWith("Fire") ? "Fire" : "None"), 1.02f, Prim("#F0A45C")),
+                Foe = (t, f) => HunterView.Make(t, Model(f.Species.ToString(), f.Stage.ToString(), f.Element.ToString()), 1.02f, Prim(furs[f.Number * 7 % furs.Length])),
+            };
+            return TowerMap.Open(tower, power, mine, true, focus > 0 ? focus : -1, _ => { }, () => { }, cast);
+        }
+
+        private static Color Prim(string hex) => PawAI.Core.Unity.Prim.Hex(hex);
+
+        /// <summary>Chạy `seconds` giây sau khi mọi khối tháp đã lên hình (lưới dựng ở luồng nền).</summary>
+        private static void RunReady(float seconds)
+        {
+            for (int i = 0; i < 600 && TowerMapWorld.Pending; i++)
+            {
+                UiDump.Run(1f / 60f, 1f / 60f);
+                System.Threading.Thread.Sleep(10);
+            }
+            UiDump.Run(seconds);
+        }
+
+        private static void Write(string name, float at)
+        {
+            SceneDump.Write(Path.Combine(_out, "3d"), name, TowerMapWorld.Origin + Vector3.up * PawAI.Garden.Scenery.TowerSpireMath.Height(at));
+            UiDump.Write(_out, name, "3d/" + name + "_main.png");
+        }
+
         private static void Map(string name, int floors, int focus, int w = 1080, int h = 1920, int top = 0, int bottom = 0)
         {
             if (!Want(name)) return;
-            Clear();
             Screen.Set(w, h, top, bottom);
-            TowerService tower = Tower(floors, out EvolutionService evo);
-            BattleElement mine = floors >= 20 ? BattleElement.Fire : BattleElement.None;
-            float power = tower.RecommendedPower(Math.Min(100, floors + 1)) * (floors % 2 == 0 ? 1.1f : 0.93f);
-            TowerMap map = TowerMap.Open(tower, power, mine, true, focus > 0 ? focus : -1, _ => { }, () => { });
-            UiDump.Run(1.6f);
-            UiDump.Write(_out, name);
+            TowerMap map = Open(floors, focus, out TowerService tower);
+            RunReady(1.9f);
+            Write(name, focus > 0 ? focus : tower.NextFloor);
+            map.Close();
+        }
+
+        /// <summary>Vừa thắng tầng `won`: bé nhảy lên, pháo hoa, sóng sáng, tầng kế mở (chụp 4 lúc).</summary>
+        private static void Climb(string name, int won)
+        {
+            if (!Want(name)) return;
+            Screen.Set(1080, 1920);
+            Open(won - 1, 0, out _).Close();
+            TowerMap map = Open(won, 0, out _);
+            RunReady(0f);
+            float[] at = { 1.15f, 0.5f, 0.45f, 0.9f };
+            for (int i = 0; i < at.Length; i++)
+            {
+                UiDump.Run(at[i]);
+                Write(name + (i + 1), won + Math.Min(1f, i * 0.4f));
+            }
+            map.Close();
+        }
+
+        /// <summary>Bấm Đánh: máy quay phóng vào cửa.</summary>
+        private static void Enter(string name, int floors)
+        {
+            if (!Want(name)) return;
+            Screen.Set(1080, 1920);
+            TowerMap map = Open(floors, 0, out TowerService tower);
+            RunReady(1.5f);
+            foreach (GameObject g in GameObject.Roots.ToArray())
+                foreach (UnityEngine.UI.Button b in g.GetComponentsInChildren<UnityEngine.UI.Button>(false))
+                    if (b.gameObject.name == "Fight") b.onClick.Invoke();
+            UiDump.Run(0.36f);
+            Write(name, tower.NextFloor);
             map.Close();
         }
     }

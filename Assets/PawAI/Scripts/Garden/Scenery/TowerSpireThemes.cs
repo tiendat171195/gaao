@@ -132,22 +132,29 @@ namespace PawAI.Garden.Scenery
                 }
             }
 
+            /// <summary>Thác của 1 khối: (giữa 2 cột tầng nào, miệng thác cách bậc ở đó mấy mét, đổ dài bao nhiêu). Trên bậc và dưới bậc đều có nên nhìn tầng nào cũng gặp.</summary>
+            private static readonly Vector3[] Spouts =
+            {
+                new Vector3(0.5f, 9.6f, 6.6f), new Vector3(2.5f, 8.2f, 5.4f), new Vector3(4.5f, 6.4f, 4.2f), new Vector3(3.5f, -0.9f, 3.6f), new Vector3(5.5f, -0.9f, 5.4f), new Vector3(8.5f, -3.2f, 7.2f),
+            };
+
             /// <summary>Vài dòng thác đổ từ miệng đá giữa 2 cột tầng (nước, dung nham, nhựa độc, cát, lửa hồn tuỳ chủ đề).</summary>
             private void Pour()
             {
                 if (!HasFalls(_b)) return;
                 FallColors(_b, out Vector4 hot, out Vector4 mid, out _);
-                for (int i = 0; i < 4; i++)
+                bool lit = _b == 4 || _b == 8;
+                for (int i = 0; i < Spouts.Length; i++)
                 {
-                    float k = 1.5f + i * 2.5f + (i % 2 == 0 ? 0f : 0.5f), a = Angle(_b * PerBlock + k), y = Height(_b * PerBlock + k) + 3.1f - 0.9f * i, len = 5.2f + 1.4f * Rand(i, _seed, 961), w = 0.24f + 0.08f * Rand(i, _seed, 962);
-                    y = Math.Min(y, High - 1.75f);
+                    float k = _b * PerBlock + Spouts[i].X, a = Angle(k), y = Math.Min(Height(k) + Spouts[i].Y, High - 1.75f), len = Math.Min(Spouts[i].Z, y - Low - 0.5f), w = 0.26f + 0.1f * Rand(i, _seed, 962);
+                    if (len < 2f) continue;
                     int tag = TagAt(y - 1f), from = _m.VertexCount;
                     Frame f = Frame.Wall(a, y);
-                    // miệng đá: 2 má + máng
-                    Brick(_m, f, Rect(-0.4f, -0.16f, 0.4f, 0f), -0.02f, 0.44f, 0.04f, Pal.Mul(_st.Curb, 1.05f), _ex, 0.4f);
-                    for (int s = -1; s <= 1; s += 2) Brick(_m, f, Rect(s < 0 ? -0.42f : 0.27f, 0f, s < 0 ? -0.27f : 0.42f, 0.3f), -0.02f, 0.4f, 0.04f, _st.Curb, _ex, 0.6f);
-                    Brick(_m, f, Rect(-0.44f, 0.3f, 0.44f, 0.46f), -0.02f, 0.34f, 0.04f, Pal.Mul(_st.Curb, 1.1f), _ex, 0.8f);
-                    Pane(_m, f, Rect(-0.27f, 0f, 0.27f, 0.3f), new Vector2(0f, 0.15f), 0.02f, p => Pal.Mul(Pal.WithA(mid, 0f), 0.8f), p => _b == 4 || _b == 8 ? 1.2f : 0.35f);
+                    // miệng đá: 2 má + máng + mái
+                    Brick(_m, f, Rect(-0.46f, -0.16f, 0.46f, 0f), -0.02f, 0.44f, 0.04f, Pal.Mul(_st.Curb, 1.05f), _ex, 0.4f);
+                    for (int s = -1; s <= 1; s += 2) Brick(_m, f, Rect(s < 0 ? -0.48f : 0.32f, 0f, s < 0 ? -0.32f : 0.48f, 0.32f), -0.02f, 0.4f, 0.04f, _st.Curb, _ex, 0.6f);
+                    Brick(_m, f, Rect(-0.5f, 0.32f, 0.5f, 0.48f), -0.02f, 0.34f, 0.04f, Pal.Mul(_st.Curb, 1.1f), _ex, 0.8f);
+                    Pane(_m, f, Rect(-0.32f, 0f, 0.32f, 0.32f), new Vector2(0f, 0.15f), 0.02f, p => Pal.Mul(Pal.WithA(mid, 0f), 0.8f), p => lit ? 1.2f : 0.35f);
                     Tag(_m, from, tag);
                     const int seg = 7;
                     int start = _s.Falls.VertexCount;
@@ -163,9 +170,10 @@ namespace PawAI.Garden.Scenery
                         int q = start + j * 2;
                         _s.Falls.AddQuad(SceneryMat.Glow, q, q + 1, q + 3, q + 2);
                     }
-                    if (_b != 4 && _b != 8) continue;
-                    for (int j = 0; j < 3; j++) Glow(f.P(0f, -0.5f - 1.5f * j, 0.7f), 1.7f, 0.85f, 0f);
-                    Halo(f.P(0f, -1.1f, 0.35f), 0.9f, 1.9f, 0, C(_look.GlowA), 0.4f);
+                    Halo(f.P(0f, -len * 0.82f, 0.55f), 0.7f, 0.6f, 0, Pal.WithA(Vector4.Lerp(mid, White, lit ? 0f : 0.4f), 1f), lit ? 0.6f : 0.22f);   // chân thác toả hơi
+                    if (!lit) continue;
+                    for (int j = 0; j < 3; j++) Glow(f.P(0f, -0.4f - len * 0.27f * j, 0.7f), 1.7f, 0.85f, 0f);
+                    Halo(f.P(0f, -len * 0.3f, 0.35f), 0.8f, len * 0.34f, 0, C(_look.GlowA), 0.4f);
                 }
             }
 
@@ -316,7 +324,7 @@ namespace PawAI.Garden.Scenery
             {
                 Prism(_m, Shapes.Place(at), 6, 0.05f, 0.046f, h, 0f, Shapes.Flat(C("#E9DFC9")), Shapes.Flat(C("#FFF3D6")), new Vector4(0.15f, 0.12f, 0f, 0f));
                 Prism(_m, Shapes.Place(at + new Vector3(0f, h, 0f)), 5, 0.022f, 0.002f, 0.12f, 0f, Shapes.Flat(C("#FFD27A")), Shapes.Flat(White), new Vector4(0f, lit ? 2.6f : 0.1f, 0f, 0f));
-                if (lit) Flame(at + new Vector3(0f, h, 0f), 0.26f, C("#FFB65A"), 1.8f);
+                if (lit) Flame(at + new Vector3(0f, h, 0f), 0.24f, C("#FF9E45"), 1.5f);
             }
 
             /// <summary>Chong chóng 6 cánh màu gắn trên tường (đồi gió).</summary>

@@ -43,7 +43,7 @@ namespace PawAI.Garden.Scenery
         /// <summary>Trời của bản đồ (đỉnh, chân trời): đậm màu hơn trong trận để tháp nổi lên.</summary>
         private static readonly string[,] Skies =
         {
-            { "#1A1048", "#8A55CC" }, { "#3F7FA6", "#D3ECEC" }, { "#2F86E0", "#D9F4DE" }, { "#140A3C", "#7A4AD6" }, { "#2A0A14", "#E8602A" },
+            { "#1A1048", "#8A55CC" }, { "#1F6E98", "#B4DCE4" }, { "#2F86E0", "#D9F4DE" }, { "#140A3C", "#7A4AD6" }, { "#2A0A14", "#E8602A" },
             { "#123236", "#93B04E" }, { "#3F88DA", "#E2F1FB" }, { "#A84E7C", "#FFCF8C" }, { "#0A0722", "#5A48B0" }, { "#0B142E", "#7A9EDC" },
         };
 
@@ -51,10 +51,12 @@ namespace PawAI.Garden.Scenery
         {
             TowerArenaLook l = TowerArenaLook.Of(block);
             Vector4 low = TowerArenaLook.Linear(Skies[block, 1]), top = TowerArenaLook.Linear(Skies[block, 0]), fog = TowerArenaLook.Linear(l.Fog);
-            // cảnh bản đồ cần sáng, thoáng hơn trong trận: nâng ánh sáng môi trường, sương ngả về màu chân trời
+            // cảnh bản đồ cần sáng, thoáng hơn trong trận: nâng ánh sáng môi trường, sương ngả về màu chân trời.
+            // Hồ sương vốn sáng đều khắp nơi: bớt sáng nền, thêm nắng để đá có khối.
+            float air = block == 1 ? 0.84f : 1.12f, sun = block == 1 ? 1.5f : 1.12f;
             return new SpireLook
             {
-                Sun = TowerArenaLook.Linear(l.Sun, l.SunPower * 1.12f), AmbSky = TowerArenaLook.Linear(l.AmbSky, 1.12f), AmbSide = TowerArenaLook.Linear(l.AmbSide, 1.08f),
+                Sun = TowerArenaLook.Linear(l.Sun, l.SunPower * sun), AmbSky = TowerArenaLook.Linear(l.AmbSky, air), AmbSide = TowerArenaLook.Linear(l.AmbSide, air * 0.965f),
                 AmbGround = TowerArenaLook.Linear(l.AmbGround), Fog = Vector4.Lerp(Vector4.Lerp(low, top, 0.42f), fog, 0.25f), SkyTop = top, SkyLow = low,
                 Cloud = TowerArenaLook.Linear(l.Cloud), Mist = Vector4.Lerp(low, fog, 0.35f), SunPitch = Math.Min(48f, l.SunPitch), Shadow = l.Shadow, Night = l.Night, Wind = l.Wind,
             };

@@ -71,6 +71,9 @@ namespace PawAI.App
         /// <summary>Đang ở màn đấu / Săn quái / Đi dạo (vườn tạm dừng, các thẻ trong vườn không mở).</summary>
         public static bool InFight => Battle != null || Hunt != null || Walking || Duel != null;
 
+        /// <summary>Người chơi đang nhìn vườn: không ở màn đấu, không ở bản đồ tháp 3D (bản đồ mượn máy quay + đèn của vườn, vườn tạm dừng).</summary>
+        public static bool AtGarden => Garden != null && !InFight && _towerMap == null;
+
         public static void EnterGarden(ServiceLocator services)
         {
             if (Garden != null) return;
@@ -893,13 +896,32 @@ namespace PawAI.App
             CloseTower();
             _towerFromLobby = fromLobby;
             var evo = _services.Get<EvolutionService>();
-            _towerMap = TowerMap.Open(tower, evo.Power, BattleSession.KitOf(evo).Element, Features.AllSpecies, focus, EnterTowerFloor, () =>
+            var pets = _services.Get<PetService>();
+            BattleElement mine = BattleSession.KitOf(evo).Element;
+            var cast = new TowerMapCast
+            {
+                Foe = (at, f) => HunterView.Create(at, TowerFoeDna(f, Features.AllSpecies ? f.Species : Species.Cat), TowerFoeLook(f, TowerFights.FoeElementFor(f, mine)), AccessoryKind.None),
+            };
+            if (pets.HasPet)
+            {
+                cast.Name = pets.Current.Name;
+                cast.Mine = at => HunterView.Create(at, pets, evo);
+            }
+            Garden.SetPaused(true);   // tháp 3D mượn máy quay + đèn nắng của vườn
+            _towerMap = TowerMap.Open(tower, evo.Power, mine, Features.AllSpecies, focus, EnterTowerFloor, () =>
             {
                 bool back = _towerFromLobby;
                 CloseTower();
+                if (Garden != null) Garden.SetPaused(false);
                 if (back) OpenArena();
-            });
+            }, cast);
         }
+
+        /// <summary>Ngoại hình bé nhiễm bóng cố định theo số tầng: con đứng trên bệ ở bản đồ đúng là con gặp trong trận.</summary>
+        private static PetDna TowerFoeDna(TowerFloor f, Species species) => DnaGenerator.Random(new SeededRandom((ulong)f.Number * 7919UL + 17UL, 23UL), 1, species, 0);
+
+        private static GrowthLook TowerFoeLook(TowerFloor f, BattleElement element) =>
+            BotPlayers.LookFor(f.Stage, f.Stage >= EvolutionStage.Adult ? (AdultForm)(int)element : AdultForm.None, _services.Get<GameConfig>().Evolution);
 
         private static void CloseTower()
         {
@@ -919,16 +941,13 @@ namespace PawAI.App
                 GardenUi.Toast("Chưa đánh được tầng " + floor + ": " + why);
                 return;
             }
-            var cfg = _services.Get<GameConfig>();
-            ulong seed = (ulong)DateTime.UtcNow.Ticks;
-            TowerFight fight = tower.BuildFight(floor, seed);
+            TowerFight fight = tower.BuildFight(floor, (ulong)DateTime.UtcNow.Ticks);
             TowerFloor f = fight.Floor;
             CloseTower();
             if (_lobby != null) _lobby.Close();
             _lobby = null;
             var local = new LocalController();
             var session = new DuelSession(fight.Sim, local, fight.Foe);
-            var rng = new SeededRandom(seed, 23UL);
             var opt = new DuelOptions
             {
                 Session = session,
@@ -936,8 +955,8 @@ namespace PawAI.App
                 FoeName = TowerFights.FoeNameFor(f, Features.AllSpecies),
                 FoePlayer = f.Code + " · " + f.Theme.Name,
                 FoeTitle = f.Monster ? null : f.FoeTitle,
-                FoeDna = DnaGenerator.Random(rng, 1, fight.FoeSpecies, 0),
-                FoeLook = BotPlayers.LookFor(f.Stage, f.Stage >= EvolutionStage.Adult ? (AdultForm)(int)fight.FoeElement : AdultForm.None, cfg.Evolution),
+                FoeDna = TowerFoeDna(f, fight.FoeSpecies),
+                FoeLook = TowerFoeLook(f, fight.FoeElement),
                 Tower = f,
                 Free = true,
                 BackLabel = "Bản đồ tháp",

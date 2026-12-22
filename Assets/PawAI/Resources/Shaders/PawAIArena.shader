@@ -15,7 +15,7 @@ Shader "PawAI/Arena"
         [HDR] _GlowA ("Glow A", Color) = (0, 0, 0, 1)
         [HDR] _GlowB ("Glow B", Color) = (0, 0, 0, 1)
         _LitFloor ("Lit up to floor", Float) = 100
-        _LockTint ("Locked tint", Color) = (0.2, 0.2, 0.3, 1)
+        [HDR] _LockTint ("Locked tint", Color) = (0.2, 0.2, 0.3, 1)
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
     }
 
