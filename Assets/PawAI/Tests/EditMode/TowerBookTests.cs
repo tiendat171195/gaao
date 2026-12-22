@@ -156,7 +156,11 @@ namespace PawAI.Tests
                     Assert.IsFalse(f.Monster);
                 }
                 if (f.Stage == EvolutionStage.Baby && !f.Monster) Assert.AreEqual(BattleElement.None, f.Element);
-                if (f.Trial == TowerTrial.NoGuard) Assert.GreaterOrEqual((int)f.Stage, (int)EvolutionStage.Teen, "chưa có khiên thì không đòi bỏ khiên");
+                if (f.Trial == TowerTrial.NoGuard)   // bé người chơi có khiên hệ từ Adult (G58): đòi sớm hơn là thử thách tự đạt
+                {
+                    BattleKit pet = BattleKit.For((int)f.Stage, (int)AdultForm.Fire);
+                    Assert.IsTrue(pet.ElementGuard, "tầng " + n + ": chưa có khiên thì không đòi bỏ khiên");
+                }
             }
         }
     }

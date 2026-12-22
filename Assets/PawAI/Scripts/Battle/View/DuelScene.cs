@@ -179,8 +179,8 @@ namespace PawAI.Battle.View
             _hud.SetElements(me.Kit.Element, foe.Kit.Element);
             string foeLine = foe.IsMonster ? ("Quái · " + ElementSkills.StageName(foe.Kit.Stage) + (tw != null && tw.Boss ? " · Trùm" : foe.Monster.Elite ? " · Đầu đàn" : ""))
                                            : KitLine(foe.Kit);
-            int match = DuelElements.Match(me.Kit.Element, foe.Kit.Element);
-            _hud.SetMatchup(match);
+            int match = foe.IsMonster ? HuntElements.Match(me.Kit.Element, foe.Monster.Def) : DuelElements.Match(me.Kit.Element, foe.Kit.Element);
+            _hud.SetMatchup(match, foe.IsMonster);
             if (o.Practice) _hud.Tag("ĐẤU TẬP");
             if (tw != null) _hud.Tag(TowerTag(tw));
             if (_arena != null)
@@ -275,16 +275,18 @@ namespace PawAI.Battle.View
                 _fx.OnEvent(e);
             }
             if (_opt.Tower != null) FoePose();
-            bool fog = Sim.FogHides(Me);   // Hồ Sương Mù: đối thủ ở xa bị sương che
+            bool over = _session.Finished, fog = !over && Sim.FogHides(Me);   // Hồ Sương Mù: đối thủ ở xa bị sương che
             for (int i = 0; i < 2; i++)
             {
                 DuelFighter f = Sim.Fighters[i];
                 if (_views[i] == null) continue;
+                _views[i].Resting = over;
                 _views[i].Tick(f.Body, view);
-                if (i == Foe) _views[i].SetHidden(f.Body.Invisible || fog || _foeGone);   // đối thủ ẩn mình: mình mất dấu
+                if (i == Foe) _views[i].SetHidden((!over && f.Body.Invisible) || fog || _foeGone);   // đối thủ ẩn mình: mình mất dấu
             }
             if (_mon != null)
             {
+                _mon.Resting = over;
                 _mon.Tick(view);
                 bool show = (!fog || !Sim.Fighters[Foe].Alive) && !_mon.Gone && !_foeGone;   // chết xong thì dọn, không để xác bẹp trên sân
                 if (_mon.gameObject.activeSelf != show) _mon.gameObject.SetActive(show);
@@ -767,7 +769,8 @@ namespace PawAI.Battle.View
             if (won) _views[Me]?.OnWin();
             if (_arena != null) StageEnd(won);
             _hud.Numbers?.Fade();
-            if (!won || _arena == null || !_opt.Tower.Boss) _hud.Big(won ? "THẮNG!" : _session.MyOutcome == BattleOutcome.Draw ? "HÒA" : "THUA", 1.6f);
+            bool late = _opt.Tower != null && _session.Reason == "time";
+            if (!won || _arena == null || !_opt.Tower.Boss) _hud.Big(won ? "THẮNG!" : late ? "HẾT GIỜ!" : _session.MyOutcome == BattleOutcome.Draw ? "HÒA" : "THUA", 1.6f);
             Sfx.Music(MusicId.None);
             Sfx.Play(won ? SoundId.Win : SoundId.Lose, 0.7f);
             if (_pets.HasPet && !_opt.Free)
@@ -787,7 +790,7 @@ namespace PawAI.Battle.View
             DuelReward reward = _opt.Reward != null ? _opt.Reward(_session) : null;
             DuelFighter me = Sim.Fighters[Me], foe = Sim.Fighters[Foe];
             string how = _session.Reason == "left" ? (_session.Won ? "Đối thủ đã rời trận" : "Bỏ cuộc")
-                       : _session.Reason == "time" ? "Hết giờ: so máu còn lại"
+                       : _session.Reason == "time" ? (_opt.Tower != null ? "Hết giờ mà chưa hạ được " + (_opt.FoeName ?? "đối thủ") : "Hết giờ: so máu còn lại")
                        : _session.Won ? (_opt.Tower != null ? "Vượt " + _opt.Tower.Code + "!" : "Hạ gục " + (_opt.FoeName ?? "đối thủ") + "!") : _session.MyOutcome == BattleOutcome.Draw ? "Ngang tài ngang sức" : "Bé bị hạ gục";
             string title = _session.Won ? "Thắng!" : _session.MyOutcome == BattleOutcome.Draw ? "Hòa" : "Thua";
             var stats = new[]
@@ -795,7 +798,7 @@ namespace PawAI.Battle.View
                 new DuelHud.Stat(UiIcon.Sword, "Sát thương", Mathf.RoundToInt(me.Dealt).ToString(), Mathf.RoundToInt(foe.Dealt).ToString()),
                 new DuelHud.Stat(UiIcon.Paw, "Đòn trúng", me.Hits.ToString(), foe.Hits.ToString()),
                 new DuelHud.Stat(UiIcon.Bolt, "Né", me.Dodges.ToString(), foe.Dodges.ToString()),
-                new DuelHud.Stat(UiIcon.Heart, "Máu còn", Mathf.RoundToInt(me.Hp01 * 100f) + "%", Mathf.RoundToInt(foe.Hp01 * 100f) + "%"),
+                new DuelHud.Stat(UiIcon.Heart, "Máu còn", DuelHud.Percent(me.Hp01) + "%", DuelHud.Percent(foe.Hp01) + "%"),
             };
             Action back = _opt.Back;
             var buttons = new List<KeyValuePair<string, Action>>

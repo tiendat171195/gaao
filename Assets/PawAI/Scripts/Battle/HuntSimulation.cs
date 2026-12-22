@@ -1796,7 +1796,8 @@ namespace PawAI.Battle
                     if (m.PhaseT >= m.Attack.Recover)
                     {
                         m.Phase = MonsterPhase.Approach;
-                        m.Cooldown = m.Attack.Cooldown * (m.Enraged ? _cfg.EnrageCooldown : 1f);
+                        // chiêu riêng hồi lâu (SpecialCd) nhưng xong rồi vẫn đánh đòn thường: trước đây lấy luôn 5–7,5 giây hồi của chiêu riêng nên trùm đứng im chờ
+                        m.Cooldown = (m.Attack == m.Def.Special ? m.Def.Primary.Cooldown : m.Attack.Cooldown) * (m.Enraged ? _cfg.EnrageCooldown : 1f);
                     }
                     break;
             }

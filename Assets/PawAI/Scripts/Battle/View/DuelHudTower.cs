@@ -198,7 +198,7 @@ namespace PawAI.Battle.View
             if (match != 0)
             {
                 Image pill = BattleUi.Pill(layer, new Vector2(0.5f, 0f), new Vector2(0f, 262f), new Vector2(600f, 62f), "Match");
-                Text m = Ui.Fit(Ui.Label(pill.rectTransform, match > 0 ? "Bé khắc hệ: đòn hệ đau hơn" : "Bị khắc hệ: nhớ né đòn hệ", 29, match > 0 ? Good : Bad, TextAnchor.MiddleCenter, true), 16);
+                Text m = Ui.Fit(Ui.Label(pill.rectTransform, match > 0 ? "Bé khắc hệ: đòn hệ đau hơn" : f.Monster ? "Quái kháng hệ của bé: đòn hệ nhẹ đi" : "Bị khắc hệ: nhớ né đòn hệ", 29, match > 0 ? Good : Bad, TextAnchor.MiddleCenter, true), 16);
                 Ui.Stretch(m.rectTransform, 24f, 2f, 24f, 2f);
                 PopIn(pill.gameObject, 1.3f, 0.26f, 0.8f);
             }
@@ -382,7 +382,7 @@ namespace PawAI.Battle.View
             if (!won)
             {
                 foeLeft01 = Mathf.Clamp01(foeLeft01);
-                Text lt = Ui.Fit(Ui.Label(_sheet, "Đối thủ còn " + Mathf.CeilToInt(foeLeft01 * 100f) + "% máu", 26, Color.white, TextAnchor.MiddleLeft, true), 16);
+                Text lt = Ui.Fit(Ui.Label(_sheet, "Đối thủ còn " + Percent(foeLeft01) + "% máu", 26, Color.white, TextAnchor.MiddleLeft, true), 16);
                 Ui.Place(lt.rectTransform, new Vector2(0f, 1f), new Vector2(pad + 150f, -150f), new Vector2(300f, 38f));
                 float bw = inner - 320f;
                 UiBar bar = Ui.Bar(_sheet, new Vector2(bw, 24f), FoeHp, new Color(0f, 0f, 0f, 0.4f), false, "FoeLeft");

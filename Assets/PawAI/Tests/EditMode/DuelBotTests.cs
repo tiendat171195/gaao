@@ -1,6 +1,9 @@
+using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using PawAI.Battle;
+using PawAI.Core;
+using PawAI.Pet;
 
 namespace PawAI.Tests
 {
@@ -108,47 +111,90 @@ namespace PawAI.Tests
             Assert.Less(s.Gap, edge0 - 1f, "Lửa hăng: lao vào");
         }
 
+        /// <summary>Chỉ số đúng như trận thật: từ Adult mỗi dạng được cộng 1 chỉ số (Lửa ATK, Nước SPD, Sáng HP, Thép DEF, Bóng chí mạng).</summary>
+        private static HunterStats RealStats(BattleElement e, int stage) =>
+            HunterStats.From(StatsRules.Compute((EvolutionStage)stage, stage >= (int)EvolutionStage.Adult ? (AdultForm)(int)e : AdultForm.None, 1f, new StatsConfig()));
+
+        /// <summary>Vòng tròn 5 hệ, mỗi cặp `games` trận cho mỗi phía sân: [a, b] = tỉ lệ a thắng b.</summary>
+        private static float[,] RoundRobin(int stage, int games, Func<ulong, IDuelController> player)
+        {
+            var win = new float[5, 5];
+            for (int a = 0; a < 5; a++)
+                for (int b = 0; b < 5; b++)
+                {
+                    if (a == b) continue;
+                    for (int i = 0; i < games; i++)
+                    {
+                        ulong seed = (ulong)(stage * 100000 + a * 9000 + b * 900 + i + 1);
+                        var s = new DuelSimulation(RealStats(Elements[a], stage), RealStats(Elements[b], stage), DuelSimulationTests.Cat(Elements[a], stage),
+                                                   DuelSimulationTests.Cat(Elements[b], stage), seed);
+                        IDuelController p0 = player(seed * 3 + 1), p1 = player(seed * 5 + 2);
+                        while (!s.IsOver)
+                        {
+                            s.Apply(0, p0.Think(s, 0));
+                            s.Apply(1, p1.Think(s, 1));
+                            s.Step();
+                        }
+                        win[a, b] += s.Outcome == BattleOutcome.Win0 ? 1f : s.Outcome == BattleOutcome.Draw ? 0.5f : 0f;
+                    }
+                }
+            var rate = new float[5, 5];
+            for (int a = 0; a < 5; a++)
+                for (int b = 0; b < 5; b++)
+                    if (a != b) rate[a, b] = (win[a, b] + games - win[b, a]) / (2f * games);
+            return rate;
+        }
+
+        private static float Average(float[,] rate, int a)
+        {
+            float sum = 0f;
+            for (int b = 0; b < 5; b++) sum += a == b ? 0f : rate[a, b];
+            return sum / 4f;
+        }
+
         /// <summary>
-        /// Vòng tròn 5 hệ (bot ngang tay, ngang chỉ số) ở mọi giai đoạn có hệ: không hệ nào trội / đuối hẳn, và khắc hệ là lợi thế chứ
-        /// không phải thắng chắc (cân lại 15/12/2026; Tools/DuelBalance đo 200 trận / cặp ra 45–55% mỗi hệ, cặp khắc ~62–77%).
+        /// Hai NGƯỜI cùng đánh rát, chỉ số thật: không hệ nào trội / đuối hẳn và khắc hệ là lợi thế thật nhưng không phải thắng chắc (22/12/2026; trước đó
+        /// Nước thắng 88%, Bóng 12–15%, Bóng khắc Nước mà chỉ thắng 10%). Tools/DuelBalance đo 150 trận / cặp: mỗi hệ 43–63%, hệ khắc ~74%.
         /// </summary>
         [Test]
-        public void ElementRoundRobin_EveryStage_Balanced_CountersNotDecisive()
+        public void PressingPlayers_RealStats_EveryElementHasAChance([Values(3, 4)] int stage, [Values(0.3f, 0.6f, 0.9f)] float dodge)
         {
-            const int games = 16;
-            for (int stage = 1; stage <= 4; stage++)
+            float[,] rate = RoundRobin(stage, 14, x => new PressingPlayer(x, dodge));
+            float counters = 0f;
+            for (int a = 0; a < 5; a++)
             {
-                var wins = new Dictionary<BattleElement, float>();
-                var games0 = new Dictionary<BattleElement, int>();
-                var pair = new Dictionary<(BattleElement, BattleElement), float>();
-                ulong seed = 900UL + 1000UL * (ulong)stage;
-                foreach (BattleElement a in Elements)
-                    foreach (BattleElement b in Elements)
+                Assert.That(Average(rate, a), Is.InRange(0.32f, 0.68f), Elements[a] + " thắng " + Average(rate, a));
+                for (int b = 0; b < 5; b++)
+                    if (DuelElements.Beats(Elements[a]) == Elements[b])
                     {
-                        if (a == b) continue;
-                        for (int i = 0; i < games; i++)
-                        {
-                            DuelSimulation s = Play(a, b, stage, 0.5f, 0.5f, seed++);
-                            float wa = s.Outcome == BattleOutcome.Win0 ? 1f : s.Outcome == BattleOutcome.Draw ? 0.5f : 0f;
-                            wins[a] = (wins.TryGetValue(a, out float x) ? x : 0f) + wa;
-                            wins[b] = (wins.TryGetValue(b, out float y) ? y : 0f) + 1f - wa;
-                            games0[a] = (games0.TryGetValue(a, out int ga) ? ga : 0) + 1;
-                            games0[b] = (games0.TryGetValue(b, out int gb) ? gb : 0) + 1;
-                            pair[(a, b)] = (pair.TryGetValue((a, b), out float p) ? p : 0f) + wa;
-                        }
+                        counters += rate[a, b] / 5f;
+                        Assert.That(rate[a, b], Is.InRange(0.4f, 0.97f), Elements[a] + " khắc " + Elements[b] + " " + rate[a, b]);
                     }
-                foreach (BattleElement e in Elements)
-                {
-                    float rate = wins[e] / games0[e];
-                    Assert.That(rate, Is.InRange(0.38f, 0.62f), "giai đoạn " + stage + ": " + e + " thắng " + rate);
-                }
-                foreach (BattleElement a in Elements)
-                    foreach (BattleElement b in Elements)
-                    {
-                        if (a == b) continue;
-                        float ab = (pair[(a, b)] + games - pair[(b, a)]) / (2f * games);   // a đánh b, tính cả 2 phía sân
-                        Assert.LessOrEqual(ab, 0.85f, "giai đoạn " + stage + ": " + a + " thắng " + b + " " + ab);
-                    }
+            }
+            Assert.That(counters, Is.InRange(0.6f, 0.86f), "hệ khắc thắng " + counters);
+        }
+
+        /// <summary>Thói quen người mới (quên nút khiên) và bot: vẫn không hệ nào thua chắc.</summary>
+        [Test]
+        public void ForgettingTheShield_OrBots_NoElementIsHopeless([Values(3, 4)] int stage)
+        {
+            float[,] forget = RoundRobin(stage, 14, x => new PressingPlayer(x) { NoGuard = true }), bots = RoundRobin(stage, 14, x => new BotController(0.5f, x));
+            for (int a = 0; a < 5; a++)
+            {
+                Assert.That(Average(forget, a), Is.InRange(0.3f, 0.7f), "quên khiên: " + Elements[a] + " thắng " + Average(forget, a));
+                Assert.That(Average(bots, a), Is.InRange(0.22f, 0.72f), "bot: " + Elements[a] + " thắng " + Average(bots, a));
+            }
+        }
+
+        /// <summary>Child / Teen: chỉ bé nhiễm bóng trong tháp có hệ (G58) — bộ đòn cấp 1 vẫn phải ngang nhau để tầng nào cũng ra tầng nấy.</summary>
+        [Test]
+        public void ElementKits_ChildAndTeen_StayEven([Values(1, 2)] int stage)
+        {
+            float[,] rate = RoundRobin(stage, 16, x => new BotController(0.5f, x));
+            for (int a = 0; a < 5; a++)
+            {
+                Assert.That(Average(rate, a), Is.InRange(0.36f, 0.64f), "giai đoạn " + stage + ": " + Elements[a] + " thắng " + Average(rate, a));
+                for (int b = 0; b < 5; b++) Assert.LessOrEqual(rate[a, b], 0.88f, "giai đoạn " + stage + ": " + Elements[a] + " thắng " + Elements[b] + " " + rate[a, b]);
             }
         }
 

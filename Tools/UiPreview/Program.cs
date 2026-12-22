@@ -102,7 +102,7 @@ namespace UiPreview
             foreach (GameObject g in GameObject.Roots.ToArray())
                 if (g.name != "Main Camera" && g.name != "Sun") UnityEngine.Object.Destroy(g);
             tower = Tower(floors, out EvolutionService evo);
-            BattleElement mine = floors >= 20 ? BattleElement.Fire : BattleElement.None;
+            BattleElement mine = BattleSession.KitOf(evo).Element;   // như SceneFlow: Child / Teen chưa có hệ
             GrowthLook look = Look(evo.Stage, evo.Form);
             var cast = new TowerMapCast
             {

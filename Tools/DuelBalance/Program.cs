@@ -3,8 +3,12 @@ using System.Collections.Generic;
 using PawAI.Battle;
 using PawAI.Core;
 using PawAI.Pet;
+using PawAI.Tests;
 
-// Đo trận 1vs1 bằng bot (DuelSimulation + BotController): thời lượng, tỉ lệ thắng theo hệ (vòng tròn) và theo tay nghề.
+// Đo trận 1vs1 (DuelSimulation): thời lượng, tỉ lệ thắng theo hệ (vòng tròn) và theo tay nghề.
+// 22/12/2026: chỉ số lấy đúng như trận thật (StatsRules + bonus dạng từ Adult; trước đây cho 5 hệ chỉ số y nhau nên ra 45–55% mà trận thật lệch hẳn),
+// đo thêm mấy kiểu NGƯỜI chơi: hai bên cùng dí (né 60% / né giỏi / vụng), người quên khiên, người không bao giờ lướt.
+// Cách chạy: dotnet run -c Release --project Tools/DuelBalance -- [số trận / cặp] [matrix]
 int n = args.Length > 0 ? int.Parse(args[0]) : 60;
 bool matrix = args.Length > 1 && args[1] == "matrix";
 var stats = new StatsConfig();
@@ -19,6 +23,9 @@ DuelConfig NewConfig()
 {
     var c = new DuelConfig();
     c.MeleeMul = Env("DUEL_MELEE", c.MeleeMul);
+    c.AdultMeleeMul = Env("DUEL_MELEE3", c.AdultMeleeMul);
+    c.UltimateStageMeleeMul = Env("DUEL_MELEE4", c.UltimateStageMeleeMul);
+    c.StunMul = Env("DUEL_STUN", c.StunMul);
     c.SkillMul = Env("DUEL_SKILL", c.SkillMul);
     c.BigSkillMul = Env("DUEL_SKILL2", c.BigSkillMul);
     c.HpScale = Env("DUEL_HPSCALE", new[] { c.HpScale })[0];
@@ -37,78 +44,92 @@ DuelConfig NewConfig()
 var elements = new[] { BattleElement.Fire, BattleElement.Water, BattleElement.Light, BattleElement.Steel, BattleElement.Shadow };
 string[] stageNames = { "Baby", "Child", "Teen", "Adult", "Ultimate" };
 
-HunterStats StatsAt(int stage, BattleElement e)
-{
-    float k = stats.StageMultiplier[stage] * (stage >= 3 ? 1f + stats.FormBonus * 0.5f : 1f);
-    return new HunterStats
-    {
-        Hp = stats.BaseHp * k, Atk = stats.BaseAtk * k, Def = stats.BaseDef * k, Spd = stats.BaseSpd * k,
-        Crit = stats.BaseCrit + (e == BattleElement.Shadow && stage >= 3 ? stats.ShadowCritBonus : 0f),
-    };
-}
+HunterStats StatsAt(int stage, BattleElement e) =>
+    HunterStats.From(StatsRules.Compute((EvolutionStage)stage, stage >= 3 ? (AdultForm)(int)e : AdultForm.None, 1f, stats));
 
-(BattleOutcome outcome, float seconds, string reason) Play(int stage, BattleElement a, BattleElement b, float skillA, float skillB, ulong seed)
+(BattleOutcome outcome, float seconds, string reason) Play(int stage, BattleElement a, BattleElement b, ulong seed, Func<ulong, IDuelController> pa, Func<ulong, IDuelController> pb)
 {
     var ka = new BattleKit(stage == 0 ? BattleElement.None : a, stage, (int)Species.Cat, 0);
     var kb = new BattleKit(stage == 0 ? BattleElement.None : b, stage, (int)Species.Cat, 0);
     var s = new DuelSimulation(StatsAt(stage, a), StatsAt(stage, b), ka, kb, seed, NewConfig());
-    var bots = new IDuelController[] { new BotController(skillA, seed * 3 + 1), new BotController(skillB, seed * 5 + 2) };
+    var p = new[] { pa(seed * 3 + 1), pb(seed * 5 + 2) };
     while (!s.IsOver)
     {
-        for (int side = 0; side < 2; side++) s.Apply(side, bots[side].Think(s, side));
+        for (int side = 0; side < 2; side++) s.Apply(side, p[side].Think(s, side));
         s.Step();
     }
     return (s.Outcome, s.Time, s.Reason);
 }
 
+// Kiểu chơi. Child / Teen: bé người chơi chưa có hệ (G58), chỉ bé nhiễm bóng trong tháp có -> chỉ đo bot. Từ Adult: đo cả mấy kiểu người chơi.
+var styles = new (string Name, bool Human, Func<ulong, IDuelController> Make)[]
+{
+    ("bot 0,5", false, x => new BotController(0.5f, x)),
+    ("bot 0,8", true, x => new BotController(0.8f, x)),
+    ("dí, né 30%", true, x => new PressingPlayer(x, 0.3f)),
+    ("dí, né 60%", true, x => new PressingPlayer(x, 0.6f)),
+    ("dí, né 90%", true, x => new PressingPlayer(x, 0.9f)),
+    ("quên khiên", true, x => new PressingPlayer(x, 0.6f) { NoGuard = true }),
+    ("không lướt", true, x => new PressingPlayer(x, 0.6f) { NoRoll = true }),
+};
+
 string only = Environment.GetEnvironmentVariable("DUEL_STAGES");   // vd "1,3,4": chỉ đo các giai đoạn này
 for (int stage = 0; stage <= 4; stage++)
 {
     if (!string.IsNullOrEmpty(only) && Array.IndexOf(only.Split(','), stage.ToString()) < 0) continue;
-    var times = new List<float>();
-    int ko = 0, total = 0;
-    var wins = new Dictionary<BattleElement, float>();
-    var games = new Dictionary<BattleElement, int>();
-    var pair = new Dictionary<(BattleElement, BattleElement), float>();
-    ulong seed = 1000UL * (ulong)(stage + 1);
     BattleElement[] list = stage == 0 ? new[] { BattleElement.None } : elements;
-    foreach (BattleElement a in list)
-        foreach (BattleElement b in list)
-        {
-            if (stage > 0 && a == b) continue;
-            for (int i = 0; i < n; i++)
-            {
-                var r = Play(stage, a, b, 0.5f, 0.5f, seed++);
-                times.Add(r.seconds);
-                total++;
-                if (r.reason == "ko") ko++;
-                float wa = r.outcome == BattleOutcome.Win0 ? 1f : r.outcome == BattleOutcome.Draw ? 0.5f : 0f;
-                wins[a] = (wins.TryGetValue(a, out float x) ? x : 0f) + wa;
-                wins[b] = (wins.TryGetValue(b, out float y) ? y : 0f) + 1f - wa;
-                pair[(a, b)] = (pair.TryGetValue((a, b), out float pw) ? pw : 0f) + wa;
-                games[a] = (games.TryGetValue(a, out int ga) ? ga : 0) + 1;
-                games[b] = (games.TryGetValue(b, out int gb) ? gb : 0) + 1;
-            }
-        }
-    times.Sort();
-    float avg = 0f;
-    foreach (float t in times) avg += t;
-    avg /= times.Count;
-    Console.Write($"{stageNames[stage],-8} trận {total,4} · trung bình {avg,5:F1}s · giữa {times[times.Count / 2],5:F1}s · KO {100f * ko / total,5:F1}%");
-    if (stage > 0)
+    foreach (var style in styles)
     {
-        if (matrix) Console.WriteLine();
-        Console.Write(" · thắng theo hệ:");
-        foreach (BattleElement e in elements) Console.Write($" {e} {100f * wins[e] / games[e]:F0}%");
-    }
-    Console.WriteLine();
-    if (matrix && stage > 0)
-        foreach (BattleElement a in elements)
+        if (style.Human && stage < 3) continue;
+        var jobs = new List<(int a, int b, ulong seed)>();
+        ulong seed = 1000UL * (ulong)(stage + 1);
+        for (int a = 0; a < list.Length; a++)
+            for (int b = 0; b < list.Length; b++)
+                if (stage == 0 || a != b)
+                    for (int i = 0; i < n; i++) jobs.Add((a, b, seed++));
+        var got = new (BattleOutcome outcome, float seconds, string reason)[jobs.Count];
+        System.Threading.Tasks.Parallel.For(0, jobs.Count, k => got[k] = Play(stage, list[jobs[k].a], list[jobs[k].b], jobs[k].seed, style.Make, style.Make));
+        var pair = new float[5, 5];
+        var times = new List<float>();
+        int ko = 0;
+        for (int k = 0; k < jobs.Count; k++)
         {
-            Console.Write($"   {a,-7}");
-            foreach (BattleElement b in elements) Console.Write(a == b ? "    -" : $" {100f * pair[(a, b)] / n,4:F0}");
+            pair[jobs[k].a, jobs[k].b] += got[k].outcome == BattleOutcome.Win0 ? 1f : got[k].outcome == BattleOutcome.Draw ? 0.5f : 0f;
+            times.Add(got[k].seconds);
+            if (got[k].reason == "ko") ko++;
+        }
+        times.Sort();
+        float avg = 0f;
+        foreach (float t in times) avg += t;
+        Console.Write($"{stageNames[stage],-8} {style.Name,-10} trận {jobs.Count,4} · trung bình {avg / times.Count,5:F1}s · giữa {times[times.Count / 2],5:F1}s · KO {100f * ko / jobs.Count,5:F1}%");
+        if (stage == 0)
+        {
+            Console.WriteLine();
+            continue;
+        }
+        float Beat(int a, int b) => 100f * (pair[a, b] + n - pair[b, a]) / (2f * n);   // a thắng b, tính cả 2 phía sân
+        Console.Write(" · thắng theo hệ:");
+        float counter = 0f;
+        for (int a = 0; a < 5; a++)
+        {
+            float sum = 0f;
+            for (int b = 0; b < 5; b++)
+            {
+                if (a == b) continue;
+                sum += Beat(a, b);
+                if (DuelElements.Beats(elements[a]) == elements[b]) counter += Beat(a, b) / 5f;
+            }
+            Console.Write($" {elements[a]} {sum / 4f:F0}%");
+        }
+        Console.WriteLine($" · hệ khắc thắng {counter:F0}%");
+        if (!matrix) continue;
+        for (int a = 0; a < 5; a++)
+        {
+            Console.Write($"   {elements[a],-7}");
+            for (int b = 0; b < 5; b++) Console.Write(a == b ? "    -" : $" {Beat(a, b),4:F0}");
             Console.WriteLine();
         }
+    }
 }
 
 // tay nghề: giỏi (0,85) đấu dở (0,2), cùng hệ cùng chỉ số
@@ -120,8 +141,8 @@ foreach (int stage in new[] { 2, 4 })
     foreach (BattleElement e in elements)
         for (int i = 0; i < n; i++)
         {
-            var r = Play(stage, e, e, i % 2 == 0 ? 0.85f : 0.2f, i % 2 == 0 ? 0.2f : 0.85f, seed++);
-            int goodSide = i % 2 == 0 ? 0 : 1;
+            int goodSide = i % 2;
+            var r = Play(stage, e, e, seed++, x => new BotController(goodSide == 0 ? 0.85f : 0.2f, x), x => new BotController(goodSide == 0 ? 0.2f : 0.85f, x));
             if ((r.outcome == BattleOutcome.Win0 && goodSide == 0) || (r.outcome == BattleOutcome.Win1 && goodSide == 1)) good++;
             total++;
         }

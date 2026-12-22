@@ -239,13 +239,63 @@ namespace PawAI.Tests
                     if (TowerDuelCam.Room(sim, me.X, me.Y, me.X, me.Y) < 0.3f) continue;   // luật không cho đứng trong cột
                     foe.Body.X = me.X + Pick(-1f, 1f) * 1.2f;
                     foe.Body.Y = me.Y + Pick(-1f, 1f) * 1.2f;
-                    float aspect = Aspects[k % Aspects.Length], facing = Pick(-3f, 3f), loom = k % 3 * 0.5f, turn = TowerDuelCam.LoseTurn(sim, 0, facing, aspect);
+                    float aspect = Aspects[k % Aspects.Length], facing = Pick(-3f, 3f), loom = k % 3 * 0.5f, turn = TowerDuelCam.LoseTurn(sim, 0, facing, aspect, out _, out _);
                     TowerDuelCam.Place(TowerDuelCam.Lose(TowerDuelCam.MoveSeconds(turn), TowerDuelCam.Fight(2f, aspect), aspect, turn, loom), Vector2.Zero, new Vector2(me.X, me.Y), Gate(sim), facing, out Vector3 eye, out _);
                     string where = "chủ đề " + t + ", bé ở " + me.X + " ; " + me.Y + ", màn " + aspect + ", hạ máy " + loom;
                     Assert.Less(Flat(eye), TowerArenaScenery.CurbOut + 0.2f, where);
                     Assert.IsNull(Blocking(arena, eye, new Vector3(me.X, 0.35f, me.Y), 0.1f), where + ": có vật che bé");
                 }
             }
+        }
+
+        /// <summary>
+        /// Hết giờ cũng là thua nên cảnh này gặp nhiều: đánh thật từ đầu tới lúc thua, đối thủ bước tới đứng cạnh bé phải lọt khung hình (màn dọc nào cũng vậy),
+        /// không đứng đè / đi xuyên bé, không ra khỏi sân.
+        /// </summary>
+        [Test]
+        public void Lose_TheFoeWalksBesideThePet_AndFitsTheFrame()
+        {
+            int lost = 0, cut = 0;
+            for (int floor = 2; floor <= TowerBook.Floors.Count; floor += 3)
+                for (int k = 0; k < 6; k++)
+                {
+                    TowerFight t = TowerReference.Build(TowerBook.Get(floor), k, TowerReference.Seed(floor, k));
+                    DuelSimulation sim = t.Sim;
+                    float facing = TowerDuelCam.GateAngle(sim, 0);
+                    var me = new PressingPlayer((ulong)(floor * 31 + k), 0.3f) { Style = k % 3 == 0 ? PressStyle.Kite : PressStyle.Press };
+                    while (!sim.IsOver)
+                    {
+                        sim.Apply(0, me.Think(sim, 0));
+                        sim.Apply(1, t.Foe.Think(sim, 1));
+                        sim.Step();
+                    }
+                    if (sim.Outcome != BattleOutcome.Win1) continue;
+                    DuelFighter hero = sim.Fighters[0], foe = sim.Fighters[1];
+                    Vector2 pet = new Vector2(hero.X, hero.Y), from = new Vector2(foe.X, foe.Y);
+                    foreach (float aspect in Aspects)
+                    {
+                        string where = "tầng " + floor + " trận " + k + ", màn " + aspect;
+                        float turn = TowerDuelCam.LoseTurn(sim, 0, facing, aspect, out float x, out float y);
+                        var spot = new Vector2(x, y);
+                        float gap = Vector2.Distance(pet, from), way = Vector2.Distance(from, spot);
+                        Assert.Greater(Vector2.Distance(pet, spot), Math.Min(0.75f, gap - 0.01f), where + ": đứng đè lên bé");
+                        Assert.LessOrEqual(spot.Length(), Math.Max(sim.Config.ArenaRadius, from.Length()) + 0.05f, where + ": bước ra khỏi sân");
+                        if (way > 0.01f)
+                        {
+                            float at = Math.Max(0f, Math.Min(1f, Vector2.Dot(pet - from, spot - from) / (way * way)));
+                            Assert.Greater(Vector2.Distance(pet, Vector2.Lerp(from, spot, at)), Math.Min(0.45f, gap * 0.6f), where + ": đi xuyên qua bé");
+                        }
+                        DuelView v = TowerDuelCam.Lose(TowerDuelCam.MoveSeconds(turn), TowerDuelCam.Fight(2f, aspect), aspect, turn);
+                        TowerDuelCam.Place(v, Vector2.Zero, pet, Gate(sim), facing, out Vector3 eye, out Vector3 look);
+                        Vector3 f = Vector3.Normalize(look - eye), r = Vector3.Normalize(Vector3.Cross(f, Vector3.UnitY));
+                        float Side(Vector3 p) => Vector3.Dot(p - eye, r) / Math.Max(0.1f, Vector3.Dot(p - eye, f)) / (float)Math.Tan(v.Fov * Math.PI / 360.0) / aspect;   // −1 = mép trái, 1 = mép phải
+                        float half = Math.Max(0.55f, foe.Size), lo = Side(new Vector3(x, 0.4f, y) - r * half), hi = Side(new Vector3(x, 0.4f, y) + r * half);
+                        lost++;
+                        if (Math.Max(0f, Math.Min(1f, hi) - Math.Max(-1f, lo)) / Math.Max(0.01f, hi - lo) < 0.85f) cut++;
+                    }
+                }
+            Assert.Greater(lost, 100, "phải có đủ trận thua để đo");
+            Assert.Less(cut / (float)lost, 0.03f, cut + " / " + lost + " cảnh thua mất hơn 15% thân đối thủ");
         }
 
         /// <summary>Thua trùm to (nấm khổng lồ, người đá): máy phải thấy cả đầu nó phía sau bé, bé vẫn nằm trên tấm kết quả.</summary>
@@ -267,7 +317,7 @@ namespace PawAI.Tests
                     foe.Body.Y = gap * (float)Math.Sin(a);
                     foreach (float aspect in Aspects)
                     {
-                        float facing = a + 0.66f, turn = TowerDuelCam.LoseTurn(sim, 0, facing, aspect);
+                        float facing = a + 0.66f, turn = TowerDuelCam.LoseTurn(sim, 0, facing, aspect, out float x, out float y);
                         DuelView v = TowerDuelCam.Lose(TowerDuelCam.MoveSeconds(turn), TowerDuelCam.Fight(2f, aspect), aspect, turn, loom);
                         TowerDuelCam.Place(v, Vector2.Zero, Vector2.Zero, Gate(sim), facing, out Vector3 eye, out Vector3 look);
                         float Up(Vector3 p)   // −1 = đáy khung, 1 = đỉnh khung
@@ -276,7 +326,7 @@ namespace PawAI.Tests
                             return Vector3.Dot(d, u) / Vector3.Dot(d, f) / (float)Math.Tan(v.Fov * Math.PI / 360.0);
                         }
                         string where = "tầng " + floor + ", hướng " + k + ", màn " + aspect;
-                        Assert.Less(Up(new Vector3(foe.X, tall, foe.Y)), 0.98f, where + ": thấy cả đầu trùm");
+                        Assert.Less(Up(new Vector3(x, tall, y)), 0.98f, where + ": thấy cả đầu trùm");
                         Assert.Greater(Up(new Vector3(0f, 0f, 0f)), -0.42f, where + ": bé không chìm sau tấm kết quả");
                     }
                 }

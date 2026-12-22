@@ -109,7 +109,7 @@ namespace PawAI.Battle.View
             if (at.z > 0f) _hud.Numbers.Keep.Add(at);
         }
 
-        /// <summary>10 giây cuối: 1 dòng lớn + nói rõ hết giờ thì ai thắng, rồi tiếng tích mỗi giây, 3 giây cuối vang hơn.</summary>
+        /// <summary>10 giây cuối: 1 dòng lớn + nhắc luật hết giờ là thua, rồi tiếng tích mỗi giây, 3 giây cuối vang hơn.</summary>
         private void LastSeconds()
         {
             if (_session.Finished) return;
@@ -117,9 +117,8 @@ namespace PawAI.Battle.View
             if (s >= _tick || s > 10 || s <= 0) return;
             if (_tick == 11)
             {
-                float mine = Sim.Fighters[Me].Hp01, foe = Sim.Fighters[Foe].Hp01;
                 _hud.Big("CÒN 10 GIÂY!", 1.2f);
-                _hud.Hint("Hết giờ thì so máu — bé " + (mine > foe ? "đang hơn, giữ vững nhé!" : "đang kém, đánh dồn đi!"), 3f);
+                _hud.Hint(Sim.Fighters[Foe].Hp01 < 0.25f ? "Sắp hạ được rồi — hết giờ là thua đó!" : "Hết giờ là thua — đánh dồn đi!", 3f);
             }
             _tick = s;
             if (s <= 3) Sfx.Play(SoundId.Chime, 0.35f, s == 1 ? 1.25f : 1f);
@@ -205,6 +204,7 @@ namespace PawAI.Battle.View
                 foreach (HuntMonster m in Sim.Minions)
                     if (m.Id == kv.Key) alive = true;
                 if (!alive) mv.Die();
+                mv.Resting = _session.Finished;
                 mv.Tick(dt);
                 if (mv.Gone)
                 {

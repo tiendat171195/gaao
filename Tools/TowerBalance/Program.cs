@@ -4,8 +4,9 @@ using System.Globalization;
 using PawAI.Battle;
 using PawAI.Core;
 using PawAI.Pet;
+using PawAI.Tests;
 
-// Đo Leo tháp (GDD G53): bé chuẩn của đúng giai đoạn tầng (chỉ số đầy sức khỏe, 5 hệ xoay vòng) do bot tay nghề `skill` điều khiển
+// Đo Leo tháp (GDD G53): bé chuẩn của đúng giai đoạn tầng (TowerReference: đầy sức khỏe, từ Adult mới có hệ) do bot tay nghề `skill` điều khiển
 // đánh từng tầng `n` trận. Mong muốn: đầu giai đoạn dễ (~80–90 %), cuối giai đoạn khó dần, tinh anh / boss là bậc nhảy,
 // không tầng nào bất khả (bé chuẩn tay nghề vừa vẫn thắng được), và tầng sau không dễ hơn tầng trước quá nhiều.
 // Tham số: [n = 20] [skill = 0.6] [from = 1] [to = 100]; TOWER_MONHP / TOWER_MONATK = hệ số máu / công quái, TOWER_VATK = công bé nhiễm bóng.
@@ -54,7 +55,7 @@ if (vatk != 1f)
         if (!f.Monster) f.AtkFactor *= vatk;
 var elements = new[] { BattleElement.Fire, BattleElement.Water, BattleElement.Light, BattleElement.Steel, BattleElement.Shadow };
 
-if (grid)   // lưới: bé chuẩn (tay nghề `skill`) đấu bé nhiễm bóng chỉ số × f, tay nghề bot s — mỗi giai đoạn; quái: máu × / công ×
+if (grid)   // lưới: bé chuẩn (tay nghề `skill`, dưới Adult chưa có hệ như bé thật) đấu bé nhiễm bóng chỉ số × f, tay nghề bot s — mỗi giai đoạn; quái: máu × / công ×
 {
     float[] fs = { 0.9f, 0.95f, 1f, 1.05f, 1.1f }, ss = { 0.15f, 0.3f, 0.45f, 0.6f, 0.75f };
     for (int st = 0; st < 5; st++)
@@ -68,7 +69,7 @@ if (grid)   // lưới: bé chuẩn (tay nghề `skill`) đấu bé nhiễm bón
                 int w = 0;
                 for (int i = 0; i < n; i++)
                 {
-                    BattleElement e = st == 0 ? BattleElement.None : elements[i % 5], fe = st == 0 ? BattleElement.None : elements[(i / 5 + i) % 5];
+                    BattleElement e = st < 3 ? BattleElement.None : elements[i % 5], fe = st == 0 ? BattleElement.None : elements[(i / 5 + i) % 5];
                     AdultForm form = st >= 3 ? (AdultForm)(int)e : AdultForm.None, ff = st >= 3 ? (AdultForm)(int)fe : AdultForm.None;
                     HunterStats me = HunterStats.From(StatsRules.Compute((EvolutionStage)st, form, 1f, stats));
                     PetStats foe = StatsRules.Compute((EvolutionStage)st, ff, 1f, stats);
@@ -98,20 +99,7 @@ for (int floor = from; floor <= to; floor++)
     float secs = 0f, hpLeft = 0f;
     for (int i = 0; i < n; i++)
     {
-        BattleElement e = f.Stage == EvolutionStage.Baby ? BattleElement.None : elements[i % elements.Length];
-        AdultForm form = f.Stage >= EvolutionStage.Adult ? (AdultForm)(int)e : AdultForm.None;
-        HunterStats me = HunterStats.From(StatsRules.Compute(f.Stage, form, 1f, stats));
-        var kit = new BattleKit(e, (int)f.Stage, (int)Species.Cat, 0);
-        ulong seed = (ulong)(floor * 1000 + i + 1);
-        TowerFight t = TowerFights.Build(f, me, kit, TowerService.FoeStatsFor(f, stats), seed, null, tc);
-        var bot = new BotController(skill, seed * 3 + 1);
-        DuelSimulation s = t.Sim;
-        while (!s.IsOver)
-        {
-            s.Apply(0, bot.Think(s, 0));
-            s.Apply(1, t.Foe.Think(s, 1));
-            s.Step();
-        }
+        DuelSimulation s = TowerReference.Play(floor, i, skill, tc);
         bool won = s.Outcome == BattleOutcome.Win0;
         if (won)
         {

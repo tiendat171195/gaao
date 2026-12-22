@@ -145,7 +145,7 @@ namespace PawAI.Battle.View
         private SpireFloor Info(int floor)
         {
             TowerFloor f = TowerBook.Get(floor);
-            BattleElement e = f.Monster ? MonsterBook.Get(f.MonsterKind).Weak : TowerFights.FoeElementFor(f, _mine);
+            BattleElement e = f.Monster ? f.Weak : TowerFights.FoeElementFor(f, _mine);
             return new SpireFloor
             {
                 State = (SpireState)(int)TowerMapModel.StateOf(_tower, floor),

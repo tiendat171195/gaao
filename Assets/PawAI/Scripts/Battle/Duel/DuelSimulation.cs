@@ -412,6 +412,11 @@ namespace PawAI.Battle
                 return;
             }
             if (Time < _cfg.DurationSeconds - 1e-4f) return;
+            if (_cfg.TimeoutLoser >= 0)
+            {
+                Finish(_cfg.TimeoutLoser == 0 ? BattleOutcome.Win1 : BattleOutcome.Win0, "time");
+                return;
+            }
             float a = _f[0].Hp01, b = _f[1].Hp01;
             Finish(Math.Abs(a - b) < 1e-4f ? BattleOutcome.Draw : a > b ? BattleOutcome.Win0 : BattleOutcome.Win1, "time");
         }
@@ -1024,7 +1029,9 @@ namespace PawAI.Battle
                 return dmg;
             }
             BossHurt(o);
-            bool heavy = power >= _cfg.HeavyPower || kind == DuelHit.Pounce || counter;
+            // nhát tự cào của bé luôn là đòn nhẹ: không thì nhích MeleeMul 1% qua ngưỡng HeavyPower là mỗi nhát đều làm khựng + cắt đòn (khóa chết đối thủ)
+            bool scratch = kind == DuelHit.Melee && !f.IsMonster;
+            bool heavy = (power >= _cfg.HeavyPower && !scratch) || kind == DuelHit.Pounce || counter;
             t.HurtLeft = Math.Max(t.HurtLeft, heavy ? _cfg.HeavyHurtTime : _cfg.HurtTime);
             if (heavy)   // đòn nặng: mất nhát cào đang vung + miễn thương ngắn; đòn nhẹ chỉ khựng chút (2 bé cào nhau thì cả 2 cùng trúng)
             {
@@ -1213,7 +1220,8 @@ namespace PawAI.Battle
         private void Tune(DuelFighter f)
         {
             BattleElement e = f.Kit.Element;
-            f.Melee.PowerMul *= DuelConfig.At(_cfg.MeleeMul, e);
+            bool grown = f.Kit.Stage >= (int)EvolutionStage.Adult;
+            f.Melee.PowerMul *= DuelConfig.At(f.Kit.Stage >= (int)EvolutionStage.Ultimate ? _cfg.UltimateStageMeleeMul : grown ? _cfg.AdultMeleeMul : _cfg.MeleeMul, e);
             f.Melee.ArmorPierce *= _cfg.ArmorPierceMul;
             if (f.SkillDef != null)
             {
@@ -1225,6 +1233,7 @@ namespace PawAI.Battle
                 if (d == null) continue;
                 d.Heal *= _cfg.SkillHealMul;
                 d.SlowSeconds *= _cfg.SkillSlowMul;
+                d.StunSeconds *= DuelConfig.At(_cfg.StunMul, e);
             }
             if (f.UltimateDef != null)
             {
@@ -1235,7 +1244,7 @@ namespace PawAI.Battle
             if (g == null) return;
             g.ShieldFrac *= DuelConfig.At(_cfg.ShieldMul, e);
             g.HealFrac *= DuelConfig.At(_cfg.ShieldMul, e);
-            g.Cooldown *= DuelConfig.At(f.Kit.Stage >= (int)EvolutionStage.Adult ? _cfg.AdultGuardCooldownMul : _cfg.GuardCooldownMul, e);
+            g.Cooldown *= DuelConfig.At(grown ? _cfg.AdultGuardCooldownMul : _cfg.GuardCooldownMul, e);
             g.DamageTaken = 1f - (1f - g.DamageTaken) * DuelConfig.At(_cfg.GuardCut, e);
         }
 

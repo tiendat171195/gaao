@@ -20,7 +20,7 @@ namespace PawAI.Battle.View
         private const float DropFrom = 6.5f, DropAt = 0.12f, LandAt = 0.42f, BrewAt = 0.5f, AppearAt = 0.98f, WakeAt = 1.35f;
 
         /// <summary>Thắng (giây kể từ lúc xong trận): đối thủ tan, bé bật nhảy về trước cổng, bay bao lâu.</summary>
-        private const float DissolveAt = 0.55f, LeapAt = 0.62f, LeapSeconds = 0.7f;
+        private const float DissolveAt = 0.55f, LeapAt = 0.62f, LeapSeconds = 0.7f, StrollAt = 0.45f;
 
         /// <summary>Thời gian rời sân: chạy vào cổng / tối màn thường.</summary>
         private const float RushSeconds = 0.85f, FadeSeconds = 0.26f;
@@ -32,7 +32,7 @@ namespace PawAI.Battle.View
         private float _kick, _overT = -1f, _leaveT = -1f, _brewAcc, _endAcc, _hopT, _foePop = 1f, _endTurn;
         private bool _landed, _appeared, _woke, _leaveUp, _leapt, _foeGone;
         private Action _leaveThen;
-        private Vector3 _foeScale = Vector3.one, _podium, _runFrom;
+        private Vector3 _foeScale = Vector3.one, _podium, _runFrom, _spot;
 
         /// <summary>Gọi khi 2 bên + HUD đã dựng: giấu cả 2, chờ <see cref="IntroTick"/> cho ra.</summary>
         private void StageIntro()
@@ -143,7 +143,9 @@ namespace PawAI.Battle.View
             float aspect = Mathf.Max(0.3f, _cam.aspect), facing = Mathf.Atan2(fwd.z, fwd.x);
             if (!won)
             {
-                _endTurn = TowerDuelCam.LoseTurn(Sim, Me, facing, aspect);
+                if (Sim.Fighters[Me].Alive) _views[Me]?.OnDead();   // hết giờ: bé còn máu nhưng mệt lả, nằm xuống
+                _endTurn = TowerDuelCam.LoseTurn(Sim, Me, facing, aspect, out float sx, out float sy);
+                _spot = new Vector3(sx, 0f, sy);
                 _arena.Gloom(1f);
                 return;
             }
@@ -182,8 +184,29 @@ namespace PawAI.Battle.View
                 _fx.Celebrate(_overT, dt, ref _endAcc);
                 return;
             }
+            Stroll();
             if (hop && Sim.Fighters[Foe].Alive) _views[Foe]?.Avatar.PlayHop();
             _fx.Mourn(_overT, dt, ref _endAcc);
+        }
+
+        /// <summary>Thua: đối thủ bước tới đứng cạnh bé (màn dọc hẹp vẫn thấy trọn cả hai), tới nơi thì cúi nhìn bé.</summary>
+        private void Stroll()
+        {
+            DuelFighter foe = Sim.Fighters[Foe], me = Sim.Fighters[Me];
+            if (!foe.Alive) return;
+            Vector3 at = new Vector3(foe.X, 0f, foe.Y), way = _spot - at;
+            float far = way.magnitude, k = Mathf.Clamp01((_overT - StrollAt) / TowerDuelCam.StrollSeconds(far));
+            Vector3 off = way * (k * k * (3f - 2f * k)), look = k > 0f && k < 0.85f && far > 0.4f ? way : new Vector3(me.X, 0f, me.Y) - at - off;
+            if (_views[Foe] != null)
+            {
+                _views[Foe].Offset = off;
+                _views[Foe].Look = look;
+            }
+            else if (_mon != null)
+            {
+                _mon.Offset = off;
+                _mon.Look = look;
+            }
         }
 
         /// <summary>Thắng: bé nhảy vồng từ chỗ vừa hạ đối thủ về trước cổng, đáp xuống thì quay lại nhìn người chơi.</summary>

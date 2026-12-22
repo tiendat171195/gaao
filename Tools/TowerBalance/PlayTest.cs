@@ -4,6 +4,7 @@ using System.Linq;
 using PawAI.Battle;
 using PawAI.Core;
 using PawAI.Pet;
+using PawAI.Tests;
 
 /// <summary>Đo đối thủ có đánh trả không: khoảng dài nhất / phần thời gian không ra đòn dù thấy bé và làm gì cũng được.</summary>
 sealed class PassiveMeter
@@ -92,13 +93,11 @@ static class PlayTest
         int n = args.Length > 0 ? int.Parse(args[0]) : 10, from = args.Length > 1 ? int.Parse(args[1]) : 1, to = args.Length > 2 ? int.Parse(args[2]) : 100;
         float dodge = args.Length > 3 ? float.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture) : 0.6f;
         bool pin = args.Length > 4 && args[4] == "1", detail = args.Length > 5 && args[5] == "1";
-        var stats = new StatsConfig();
-        var elements = new[] { BattleElement.Fire, BattleElement.Water, BattleElement.Light, BattleElement.Steel, BattleElement.Shadow };
         var rows = new (string Name, int Floors, float Win, float Sec, PassiveMeter M, int Fights)[4];
         string[] groups = { "bé nhiễm bóng", "trùm bé nhiễm bóng", "quái", "trùm quái" };
         for (int g = 0; g < 4; g++) rows[g] = (groups[g], 0, 0f, 0f, new PassiveMeter(), 0);
         var lines = new string[to + 1];
-        int style = args.Length > 6 ? int.Parse(args[6]) : 0;   // kiểu người chơi (Rusher.Style)
+        int style = args.Length > 6 ? int.Parse(args[6]) : 0;   // kiểu người chơi (PressStyle)
         bool gaps = args.Length > 5 && args[5] == "2";   // 2 = in từng đoạn > 2,5 giây đối thủ không ra đòn
         var gapLines = new List<string>[to + 1];
         var got = new (int G, float Win, float Sec, PassiveMeter M)[to + 1];
@@ -112,12 +111,9 @@ static class PlayTest
             float win = 0f, sec = 0f;
             for (int i = 0; i < n; i++)
             {
-                BattleElement e = f.Stage == EvolutionStage.Baby ? BattleElement.None : elements[i % elements.Length];
-                AdultForm form = f.Stage >= EvolutionStage.Adult ? (AdultForm)(int)e : AdultForm.None;
-                HunterStats me = HunterStats.From(StatsRules.Compute(f.Stage, form, 1f, stats));
-                ulong seed = (ulong)(floor * 1000 + i + 1);
-                TowerFight t = TowerFights.Build(f, me, new BattleKit(e, (int)f.Stage, (int)Species.Cat, 0), TowerService.FoeStatsFor(f, stats), seed);
-                var player = new Rusher(seed * 11 + 5, dodge, pin) { Style = style };
+                ulong seed = TowerReference.Seed(floor, i);
+                TowerFight t = TowerReference.Build(f, i, seed);
+                var player = new PressingPlayer(seed * 11 + 5, dodge, pin) { Style = (PressStyle)style };
                 var m = new PassiveMeter { Gaps = gaps ? new List<string>() : null };
                 DuelSimulation s = t.Sim;
                 while (!s.IsOver)
@@ -178,14 +174,10 @@ static class PlayTest
         int floor = args.Length > 0 ? int.Parse(args[0]) : 10, i = args.Length > 1 ? int.Parse(args[1]) : 0;
         float dodge = args.Length > 2 ? float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) : 0.6f;
         bool pin = args.Length > 3 && args[3] == "1";
-        var stats = new StatsConfig();
-        var elements = new[] { BattleElement.Fire, BattleElement.Water, BattleElement.Light, BattleElement.Steel, BattleElement.Shadow };
         TowerFloor f = TowerBook.Get(floor);
-        BattleElement e = f.Stage == EvolutionStage.Baby ? BattleElement.None : elements[i % 5];
-        AdultForm form = f.Stage >= EvolutionStage.Adult ? (AdultForm)(int)e : AdultForm.None;
-        ulong seed = (ulong)(floor * 1000 + i + 1);
-        TowerFight t = TowerFights.Build(f, HunterStats.From(StatsRules.Compute(f.Stage, form, 1f, stats)), new BattleKit(e, (int)f.Stage, (int)Species.Cat, 0), TowerService.FoeStatsFor(f, stats), seed);
-        var player = new Rusher(seed * 11 + 5, dodge, pin);
+        ulong seed = TowerReference.Seed(floor, i);
+        TowerFight t = TowerReference.Build(f, i, seed);
+        var player = new PressingPlayer(seed * 11 + 5, dodge, pin);
         DuelSimulation s = t.Sim;
         float shown = 0f;
         while (!s.IsOver)
@@ -206,36 +198,13 @@ static class PlayTest
         Console.WriteLine(s.Outcome);
     }
 
-    /// <summary>rates [n = 400]: % trận bé chuẩn (khỏe, đúng giai đoạn, xoay 5 hệ, bot tay nghề 0,6) thắng ở 100 tầng, in sẵn dạng mảng C# cho TowerOdds.Rates.</summary>
+    /// <summary>rates [n = 400]: % trận bé chuẩn (TowerReference: khỏe, đúng giai đoạn, bot tay nghề 0,6) thắng ở 100 tầng, in sẵn dạng mảng C# cho TowerOdds.Rates.</summary>
     public static void Rates(string[] args)
     {
         int n = args.Length > 0 ? int.Parse(args[0]) : 400;
-        var stats = new StatsConfig();
         TowerBook.Rebuild();
         var rate = new int[TowerConfig.Floors];
-        System.Threading.Tasks.Parallel.For(0, TowerConfig.Floors, k =>
-        {
-            TowerFloor f = TowerBook.Get(k + 1);
-            int wins = 0;
-            for (int i = 0; i < n; i++)
-            {
-                BattleElement e = f.Stage == EvolutionStage.Baby ? BattleElement.None : (BattleElement)(i % 5 + 1);
-                AdultForm form = f.Stage >= EvolutionStage.Adult ? (AdultForm)(int)e : AdultForm.None;
-                ulong seed = (ulong)((k + 1) * 1000 + i + 1);
-                TowerFight t = TowerFights.Build(f, HunterStats.From(StatsRules.Compute(f.Stage, form, 1f, stats)), new BattleKit(e, (int)f.Stage, (int)Species.Cat, 0),
-                                                 TowerService.FoeStatsFor(f, stats), seed);
-                var bot = new BotController(0.6f, seed * 3 + 1);
-                DuelSimulation s = t.Sim;
-                while (!s.IsOver)
-                {
-                    s.Apply(0, bot.Think(s, 0));
-                    s.Apply(1, t.Foe.Think(s, 1));
-                    s.Step();
-                }
-                if (s.Outcome == BattleOutcome.Win0) wins++;
-            }
-            rate[k] = (int)MathF.Round(wins * 100f / n);
-        });
+        System.Threading.Tasks.Parallel.For(0, TowerConfig.Floors, k => rate[k] = (int)MathF.Round(TowerReference.Fight(k + 1, n) * 100f / n));
         for (int b = 0; b < 10; b++) Console.WriteLine("            " + string.Join(", ", rate.Skip(b * 10).Take(10)) + ",");
     }
 
@@ -261,7 +230,7 @@ static class PlayTest
                         ulong seed = (ulong)(stage * 100000 + a * 9000 + b * 900 + i + 1);
                         var s = new DuelSimulation(HunterStats.From(StatsRules.Compute((EvolutionStage)stage, fa, 1f, stats)), HunterStats.From(StatsRules.Compute((EvolutionStage)stage, fb, 1f, stats)),
                                                    new BattleKit(elements[a], stage, (int)Species.Cat, 0), new BattleKit(elements[b], stage, (int)Species.Cat, 0), seed);
-                        var p = new IDuelController[] { new Rusher(seed * 3 + 1, dodge, false), new Rusher(seed * 5 + 2, dodge, false) };
+                        var p = new IDuelController[] { new PressingPlayer(seed * 3 + 1, dodge), new PressingPlayer(seed * 5 + 2, dodge) };
                         while (!s.IsOver)
                         {
                             for (int side = 0; side < 2; side++) s.Apply(side, p[side].Think(s, side));
@@ -288,7 +257,7 @@ static class PlayTest
             for (int e = 0; e < 5; e++)
             {
                 float w = 0f, c = 0f;
-                for (int f = Math.Max(from, 6); f <= to; f++)
+                for (int f = Math.Max(from, 46); f <= to; f++)   // từ Adult bé mới có hệ
                 {
                     if (TowerBook.Get(f).Monster != (kind == 1)) continue;
                     w += by[f, e];

@@ -7,45 +7,6 @@ using PawAI.Pet;
 
 namespace PawAI.Tests
 {
-    /// <summary>Đánh thử bé chuẩn (khỏe, đúng giai đoạn, xoay 5 hệ, tay nghề vừa 0,6) ở các tầng tháp; mỗi tầng chỉ đánh 1 lần rồi nhớ cho các test khác.</summary>
-    internal static class TowerReference
-    {
-        public const int Fights = 40;
-        private static readonly Dictionary<int, int> Cache = new Dictionary<int, int>();
-
-        /// <summary>Số trận thắng trong 40 trận ở tầng `floor`. Seed cố định nên lần nào chạy cũng ra đúng số đó.</summary>
-        public static int Wins(int floor)
-        {
-            if (!Cache.TryGetValue(floor, out int w)) Cache[floor] = w = Fight(floor, Fights);
-            return w;
-        }
-
-        public static int Fight(int floor, int n)
-        {
-            var stats = new StatsConfig();
-            TowerFloor f = TowerBook.Get(floor);
-            int w = 0;
-            for (int i = 0; i < n; i++)
-            {
-                BattleElement e = f.Stage == EvolutionStage.Baby ? BattleElement.None : (BattleElement)(i % 5 + 1);
-                AdultForm form = f.Stage >= EvolutionStage.Adult ? (AdultForm)(int)e : AdultForm.None;
-                HunterStats me = HunterStats.From(StatsRules.Compute(f.Stage, form, 1f, stats));
-                ulong seed = (ulong)(floor * 1000 + i + 1);
-                TowerFight t = TowerFights.Build(f, me, new BattleKit(e, (int)f.Stage, (int)Species.Cat, 0), TowerService.FoeStatsFor(f, stats), seed);
-                var bot = new BotController(0.6f, seed * 3 + 1);
-                DuelSimulation s = t.Sim;
-                while (!s.IsOver)
-                {
-                    s.Apply(0, bot.Think(s, 0));
-                    s.Apply(1, t.Foe.Think(s, 1));
-                    s.Step();
-                }
-                if (s.Outcome == BattleOutcome.Win0) w++;
-            }
-            return w;
-        }
-    }
-
     /// <summary>Leo tháp (G53): nhãn Dễ / Vừa sức / Khó / Rất khó + lực chiến đề nghị trên thẻ tầng khớp tỉ lệ thắng thật.</summary>
     public class TowerOddsTests
     {

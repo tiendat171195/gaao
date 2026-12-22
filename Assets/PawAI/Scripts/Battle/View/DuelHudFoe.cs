@@ -175,6 +175,9 @@ namespace PawAI.Battle.View
             }
         }
 
+        /// <summary>Phần máu còn → số % để đọc: mọi chỗ trên thẻ kết quả làm tròn như nhau, còn sống thì ít nhất 1%.</summary>
+        public static int Percent(float hp01) => hp01 <= 0f ? 0 : Mathf.Max(1, Mathf.RoundToInt(hp01 * 100f));
+
         /// <summary>Máu còn dưới mức này: "sắp gục".</summary>
         public const float NearDeathAt = 0.15f;
     }

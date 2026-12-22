@@ -17,7 +17,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs" />
-    <Compile Include="../TowerBalance/Rusher.cs" />
+    <Compile Include="../../Assets/PawAI/Tests/EditMode/PressingPlayer.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Core/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Core/Unity/**" />
     <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/UiKit.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/UiSprites.cs" />

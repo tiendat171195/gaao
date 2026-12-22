@@ -242,9 +242,9 @@ namespace PawAI.Battle.View
         private void Goals(TowerFloor f, TowerNodeInfo n, float x, float top, float w, float h)
         {
             bool trial = f.Trial != TowerTrial.None;
-            var text = new List<string> { "Thắng", "Còn từ " + Mathf.RoundToInt(_tower.Config.TwoStarHp * 100f) + "% máu", "Trong " + Mathf.RoundToInt(f.TimeTarget) + " giây" };
+            var text = new List<string> { "Thắng trong " + Mathf.RoundToInt(_tower.Config.TimeLimit) + " giây", "Còn từ " + Mathf.RoundToInt(_tower.Config.TwoStarHp * 100f) + "% máu", "Trong " + Mathf.RoundToInt(f.TimeTarget) + " giây" };
             if (trial) text.Add(TowerBook.TrialText(f.Trial));
-            float[] share = trial ? new[] { 0.16f, 0.255f, 0.235f, 0.35f } : new[] { 0.28f, 0.37f, 0.35f };
+            float[] share = trial ? new[] { 0.225f, 0.235f, 0.205f, 0.335f } : new[] { 0.36f, 0.33f, 0.31f };
             const float gap = 12f;
             float usable = w - gap * (text.Count - 1);
             for (int i = 0; i < text.Count; i++)

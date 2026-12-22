@@ -27,6 +27,7 @@ namespace PawAI.Battle
         private DuelFighter CreateMonster(int side, DuelMonsterSpec spec)
         {
             MonsterDef def = MonsterBook.Get(spec.Kind);
+            if (spec.Weak != BattleElement.None || spec.Resist != BattleElement.None) def = def.With(spec.Weak, spec.Resist);
             float hp = Math.Max(1f, spec.Stats.Hp * _cfg.HpScale);
             float size = def.Size * (spec.Elite ? _cfg.EliteSize : 1f);
             var kit = new BattleKit(BattleElement.None, 0);

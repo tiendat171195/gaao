@@ -5,24 +5,24 @@ namespace PawAI.Battle
     /// <summary>
     /// Cửa thắng từng tầng tháp (22/12/2026): nhãn Dễ / Vừa sức / Khó / Rất khó và lực chiến đề nghị trên thẻ tầng phải nói đúng độ khó thật.
     /// Trước đây chỉ so lực chiến 2 bên nên trùm tầng 100 (bé chuẩn thắng 23 %) cũng hiện "Vừa sức", còn tầng 45 (91 %) lại hiện "Khó".
-    /// Bảng số đo bằng bot tay nghề vừa (0,6) với bé khỏe, đúng giai đoạn của tầng, xoay đủ 5 hệ. Đổi số của tháp hay luật trận thì chạy
-    /// `Tools/TowerBalance rates` rồi dán lại vào đây (TowerOddsTests báo khi bảng lệch xa trận thật).
+    /// Bảng số đo bằng bot tay nghề vừa (0,6) với bé khỏe, đúng giai đoạn của tầng (Baby / Child / Teen chưa có hệ, từ Adult xoay đủ 5 hệ).
+    /// Đổi số của tháp hay luật trận thì chạy `Tools/TowerBalance rates` rồi dán lại vào đây (TowerOddsTests báo khi bảng lệch xa trận thật).
     /// </summary>
     public static class TowerOdds
     {
         /// <summary>% trận bé chuẩn thắng, tầng 1..100 (mỗi dòng 1 khối).</summary>
         private static readonly byte[] Rates =
         {
-            99, 100, 90, 99, 97, 92, 89, 99, 83, 74,
-            86, 100, 78, 98, 50, 64, 74, 99, 52, 62,
-            83, 100, 80, 99, 83, 64, 65, 93, 56, 60,
-            78, 95, 68, 90, 54, 56, 59, 99, 42, 47,
-            82, 98, 73, 90, 91, 83, 88, 98, 76, 77,
-            87, 98, 78, 97, 69, 72, 69, 95, 66, 47,
-            74, 87, 64, 84, 62, 56, 48, 96, 49, 37,
-            66, 82, 69, 85, 52, 55, 58, 77, 41, 28,
-            91, 99, 83, 97, 70, 69, 67, 87, 61, 38,
-            74, 97, 77, 82, 60, 56, 68, 92, 43, 23,
+            99, 100, 90, 99, 96, 85, 81, 92, 77, 69,
+            78, 100, 63, 80, 42, 58, 65, 99, 41, 53,
+            87, 100, 82, 100, 68, 80, 60, 79, 54, 55,
+            77, 84, 68, 78, 52, 49, 48, 97, 36, 42,
+            76, 96, 64, 81, 84, 80, 92, 98, 72, 75,
+            71, 95, 82, 92, 53, 65, 49, 90, 60, 49,
+            79, 87, 66, 88, 69, 53, 52, 96, 43, 42,
+            74, 87, 79, 90, 69, 48, 68, 76, 39, 30,
+            94, 99, 87, 99, 71, 67, 74, 88, 53, 40,
+            50, 97, 79, 88, 72, 50, 69, 94, 42, 25,
         };
 
         /// <summary>Lực chiến × 1,05 đẩy cửa thắng 50 % lên khoảng 73 %, × 0,95 kéo xuống 26 % (đo bằng cách nhân chỉ số bé × 0,6 … 1,5).</summary>

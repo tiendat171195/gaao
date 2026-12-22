@@ -49,12 +49,14 @@ namespace PawAI.Battle.View
                 Color col = HazardColor(p.Kind);
                 if (!p.Active)   // vùng báo trước: viền nhấp nháy, phủ dần
                 {
+                    if (_still > 0f) continue;
                     float pulse = 0.7f + 0.3f * Mathf.Sin(_clock * 18f);
                     _g.Draw(new Glow { Pos = c, Size = p.Radius * 2f / 0.74f, Color = GlowFx.Hdr(p.Harmful ? Danger : col, 0.8f * pulse), Shape = GlowShape.Ring, Facing = GlowFacing.Ground, Opacity = 0.35f });
                     _g.Draw(new Glow { Pos = c, Size = p.Radius * 1.6f, Color = GlowFx.Hdr(col, 0.4f), Facing = GlowFacing.Ground, Opacity = 0.15f });
                     continue;
                 }
-                float fade = p.Fixed ? 1f : Mathf.Clamp01(p.Life / 0.6f);
+                float fade = p.Fixed ? 1f : Mathf.Clamp01((p.Life - _still) / 0.6f);
+                if (fade <= 0f) continue;
                 switch (p.Kind)
                 {
                     case DuelHazard.Spores:
@@ -174,14 +176,14 @@ namespace PawAI.Battle.View
             HuntMonster m = f.Monster;
             if (m == null || s.Mon == null) return;
             Vector3 c = CenterOf(s), feet = FeetOf(s) + Vector3.up * 0.03f;
-            if (m.StaggerLeft > 0f && Random.value < dt * 8f)
+            if (m.StaggerLeft > 0f && _still <= 0f && Random.value < dt * 8f)
                 _g.Twinkle(c + Vector3.up * (s.Mon.Height * 0.5f) + MoveFx.Jitter(0.3f), Gold, 0.45f, 0.3f);
-            if (m.StunLeft > 0f && Random.value < dt * 6f)
+            if (m.StunLeft > 0f && _still <= 0f && Random.value < dt * 6f)
                 _g.Twinkle(c + Vector3.up * 0.4f + MoveFx.Jitter(0.2f), Gold, 0.4f, 0.3f);
             if ((m.Enraged || f.Enraged) && Random.value < dt * 12f)
                 _g.Emit(new Glow { Pos = c + MoveFx.Jitter(m.Size), Vel = Vector3.up * 1.4f, Color = new Color(2.6f, 0.4f, 0.25f), Size = 0.14f, EndSize = 0f, Life = 0.5f });
             float roar = Mathf.Max(m.RoarLeft, f.RoarLeft);
-            if (roar > 0f)
+            if (roar > 0f && _still <= 0f)
                 _g.Draw(new Glow { Pos = feet, Size = 3.5f * (1f - roar / Mathf.Max(0.1f, Sim.Config.BossRoarSeconds)) + 0.6f, Color = new Color(2.6f, 0.3f, 0.3f), Shape = GlowShape.Ring, Facing = GlowFacing.Ground, Opacity = 0.45f });
             if (f.Boss != DuelBossKind.None || m.Elite)   // vòng đỏ dưới chân trùm / đầu đàn
                 _g.Draw(new Glow { Pos = feet, Size = m.Size * 3.2f, Color = GlowFx.Hdr(Danger, 0.5f), Shape = GlowShape.Ring, Facing = GlowFacing.Ground, Angle = _clock * 25f, Opacity = 0.18f });

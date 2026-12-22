@@ -25,6 +25,11 @@ namespace PawAI.Battle.View
         public Vector3 Offset;
         public Vector3? Look;
 
+        /// <summary>Trận đã xong, luật đứng yên: bỏ dáng đòn đang dở (khỏi treo lơ lửng giữa cú vồ, chạy tại chỗ), chỉ đứng / đi theo <see cref="Offset"/>.</summary>
+        public bool Resting;
+
+        private Vector2 _slide;   // Offset trên mặt đất ở khung hình trước: dời hình cũng tính là đi
+
         /// <summary>Leo tháp: bé nhiễm bóng đang gồng phá vây, gồng được mấy phần 0..1 (khom người, xù lên, rung); −1 = không.</summary>
         public float Brace = -1f;
 
@@ -151,9 +156,10 @@ namespace PawAI.Battle.View
         private float Follow(float x, float y, float faceX, float faceY, bool dash, float dt)
         {
             _t += dt;
-            Vector2 prev = _pos;
+            Vector2 prev = _pos + _slide;
             _pos = Vector2.Lerp(_pos, new Vector2(x, y), 1f - Mathf.Exp(-dt * 24f));
-            float v = dt > 0f ? (_pos - prev).magnitude / dt : 0f;
+            _slide = new Vector2(Offset.x, Offset.z);
+            float v = dt > 0f ? (_pos + _slide - prev).magnitude / dt : 0f;
             transform.localPosition = new Vector3(_pos.x, 0f, _pos.y) + Offset;
             if (Look.HasValue)
             {
@@ -169,8 +175,16 @@ namespace PawAI.Battle.View
         public void Tick(Hunter h, float dt)
         {
             bool roll = h.Action == HunterAction.Roll && h.RollLeft > 0f;
-            float v = Follow(h.X, h.Y, h.FaceX, h.FaceY, h.Action == HunterAction.Dash || roll, dt);
-            if (_dead) return;
+            float v = Follow(h.X, h.Y, h.FaceX, h.FaceY, !Resting && (h.Action == HunterAction.Dash || roll), dt);
+            if (_dead || Resting)
+            {
+                float k = 1f - Mathf.Exp(-dt * 12f);
+                _body.localPosition = Vector3.Lerp(_body.localPosition, Vector3.zero, k);
+                _body.localRotation = Quaternion.Slerp(_body.localRotation, Quaternion.identity, k);
+                _body.localScale = Vector3.Lerp(_body.localScale, Vector3.one, k);
+                if (!_dead) Stride(v);
+                return;
+            }
 
             // nhoài tới khi cắn, giật lùi khi bị đánh, nhún khi tung chiêu, ngả người khi lướt chém
             _lunge = Mathf.Max(0f, _lunge - dt);
@@ -225,7 +239,11 @@ namespace PawAI.Battle.View
             _body.localRotation = dash ? Quaternion.AngleAxis(20f, side) : pounce ? Quaternion.AngleAxis(tilt, side) : Quaternion.identity;
             _body.localScale = dash ? new Vector3(0.92f, 0.92f, 1.12f) : pounce && !h.PounceLanded ? new Vector3(0.9f, 0.95f, 1.18f) : Vector3.one;
 
-            float speed = dash || (pounce && !h.PounceLanded) ? 7f : v;
+            Stride(dash || (pounce && !h.PounceLanded) ? 7f : v);
+        }
+
+        private void Stride(float speed)
+        {
             _avatar.SetMoveSpeed(speed);
             _avatar.SetPose(speed > 2.4f ? AvatarPose.Run : speed > 0.15f ? AvatarPose.Walk : AvatarPose.Idle);
         }

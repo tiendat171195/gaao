@@ -40,6 +40,40 @@ namespace PawAI.Tests
             HuntMath.Face(b, x0 - x1, y0 - y1);
         }
 
+        /// <summary>
+        /// Nhát tự cào luôn là đòn nhẹ dù chỉnh mạnh cỡ nào: trước đây nhích hệ số cào 1% qua ngưỡng "đòn nặng" là mỗi nhát đều làm khựng + cắt đòn, khóa
+        /// chết đối thủ (Bóng 48% -> 94%, thấy khi cân 5 hệ 22/12/2026).
+        /// </summary>
+        [Test]
+        public void Scratch_StaysALightHit_HoweverStrong()
+        {
+            var cfg = new DuelConfig { HpScale = 400f };
+            for (int e = 0; e < cfg.AdultMeleeMul.Length; e++) cfg.AdultMeleeMul[e] = 3f;
+            DuelSimulation s = Sim(Cat(BattleElement.Shadow, 3), Cat(BattleElement.Fire, 3), 7UL, cfg);
+            Put(s, -0.5f, 0f, 0.5f, 0f);
+            int hurts = 0;
+            foreach (DuelEvent ev in Run(s, _ => false, 600))
+            {
+                if (ev.Kind != HuntEventKind.PetHurt) continue;
+                hurts++;
+                Assert.AreEqual(0, ev.Value, "nhát cào thành đòn nặng");
+            }
+            Assert.Greater(hurts, 5, "2 bé đứng sát thì phải cào nhau");
+        }
+
+        /// <summary>Hệ số cào: Child / Teen, Adult và Ultimate mỗi nơi 1 bảng.</summary>
+        [Test]
+        public void MeleeTuning_PicksTheTableOfTheStage()
+        {
+            var cfg = new DuelConfig();
+            foreach (BattleElement e in new[] { BattleElement.Fire, BattleElement.Water, BattleElement.Light, BattleElement.Steel, BattleElement.Shadow })
+                for (int stage = 1; stage <= 4; stage++)
+                {
+                    float[] table = stage == 4 ? cfg.UltimateStageMeleeMul : stage == 3 ? cfg.AdultMeleeMul : cfg.MeleeMul;
+                    Assert.AreEqual(HuntSpecies.Melee(Cat(e, stage)).PowerMul * table[(int)e], Sim(Cat(e, stage), Cat(e, stage)).Fighters[0].Melee.PowerMul, 1e-4f, e + " giai đoạn " + stage);
+                }
+        }
+
         [Test]
         public void Start_FightersFaceEachOtherDiagonally_WithPveKit()
         {

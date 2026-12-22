@@ -12,8 +12,11 @@ namespace PawAI.Battle
 
         public float TickSeconds => Hunt.TickSeconds;
 
-        /// <summary>Thời lượng trận (giây). Hết giờ: bên còn nhiều % máu hơn thắng.</summary>
+        /// <summary>Thời lượng trận (giây). Hết giờ: bên còn nhiều % máu hơn thắng (trừ khi có <see cref="TimeoutLoser"/>).</summary>
         public float DurationSeconds = 90f;
+
+        /// <summary>Hết giờ thì bên này thua dù còn nhiều máu hơn; -1 = so % máu như 1vs1. Leo tháp đặt 0: chạy vòng câu giờ không qua tầng được.</summary>
+        public int TimeoutLoser = -1;
 
         /// <summary>Máu trong trận = HP chỉ số × bấy nhiêu (trận 1-1 cần dài vừa đủ để thấy chiêu, né, phản đòn).</summary>
         public float HpScale = 4f;
@@ -59,29 +62,41 @@ namespace PawAI.Battle
         /// <summary>
         /// Chỉnh cân bằng riêng cho 1vs1 theo hệ (chỉ số mảng = BattleElement: None, Lửa, Nước, Sáng, Thép, Bóng). Bộ đòn vẫn là của PvE,
         /// nhưng có đòn mạnh khi đánh đám quái lại quá mạnh / yếu khi 2 bé đánh nhau (khiên nước hồi máu, xuyên giáp...). Số PvE không đổi.
-        /// Đo bằng Tools/DuelBalance (bot ngang tay, ngang chỉ số, vòng tròn 5 hệ): mỗi hệ thắng 45–55% ở cả Child / Teen / Adult / Ultimate
-        /// (cân lại 15/12/2026; trước đó Nước 30–36% ở Child, Nước / Sáng 61–63% và Lửa 40% ở Adult+).
+        /// <para>MeleeMul / SkillMul / GuardCooldownMul: Child + Teen. Bé người chơi chỉ có hệ từ Adult (G58) nên mấy số này giờ chỉ còn bé nhiễm bóng
+        /// trong tháp (tầng 6–45) dùng tới; đo 15/12/2026, bot ngang tay: 44–56% mỗi hệ.</para>
+        /// <para>AdultMeleeMul / UltimateStageMeleeMul / BigSkillMul / UltimateMul / AdultGuardCooldownMul / StunMul: từ Adult. Cân lại 22/12/2026 theo
+        /// CHỈ SỐ THẬT (bonus theo dạng) và theo NGƯỜI chơi, không chỉ bot: trước đó đo với 5 hệ cùng chỉ số nên ra 45–55%, còn trận thật thì hai bên cùng
+        /// đánh rát Nước thắng 88%, Bóng 12–15%. Giờ mỗi hệ 43–63% khi hai người cùng dí (né 30 / 60 / 90%), kể cả người quên khiên; hệ khắc thắng ~74%.
+        /// Người không bao giờ lướt né: Lửa / Sáng ~70%, Nước ~20% (chiêu diện rộng của Lửa / Sáng né được bằng lướt). Đo bằng Tools/DuelBalance.</para>
         /// </summary>
         /// <remarks>Sáng: 16/12/2026 tia sáng cấp 1 khi săn 2,3 → 3,2 và Cào Chớp ×1,25 → ×1,4 (Mèo Sáng yếu ở trùm 1-6 / 2-6);
         /// hệ số 1vs1 chia ngược lại đúng tỉ lệ đó nên trận 1vs1 / Leo tháp không đổi.</remarks>
         public float[] MeleeMul = { 1f, 1f, 1.35f, 1.15f * 1.25f / 1.4f, 0.8f, 1f };
         public float[] SkillMul = { 1f, 1.37f, 1.85f, 1.5f * 2.3f / 3.2f, 0.93f, 0.88f };
 
+        /// <summary>Tự cào từ Adult chỉnh riêng: từ Adult bé được cộng chỉ số theo dạng (Lửa ATK, Nước SPD, Sáng HP, Thép DEF, Bóng chí mạng) nên hệ số khác
+        /// Child / Teen; lên Ultimate thì giáp Thép + hồi máu của Nước / Sáng mạnh thêm nên lại khác Adult.</summary>
+        public float[] AdultMeleeMul = { 1f, 1.28f, 1.01f, 1.18f, 0.91f, 1.22f };
+        public float[] UltimateStageMeleeMul = { 1f, 1.34f, 0.93f, 1.09f, 0.83f, 1.25f };
+
         /// <summary>Chiêu hệ cấp 2 (từ Adult: đòn khác hẳn cấp 1 — vd Lửa phun lửa thay cầu lửa) chỉnh riêng.</summary>
-        public float[] BigSkillMul = { 1f, 1.7f, 0.74f, 0.88f, 0.74f, 1.17f };
-        /// <remarks>Thép: 16/12/2026 Thiết Miêu Bất Hoại khi săn 3,4 → 3,8 (cấp 2: 3,8 → 4,25) cho mạnh hơn hẳn Vồ Thiết Trảo; 1vs1 chia ngược lại.</remarks>
-        public float[] UltimateMul = { 1f, 2.05f, 0.54f, 0.68f, 1.08f * 3.4f / 3.8f, 1.06f };
+        public float[] BigSkillMul = { 1f, 1.18f, 0.88f, 0.85f, 0.69f, 1.47f };
+        /// <remarks>Đo thẳng trên sức chiêu hiện tại của Săn quái: đổi sức chiêu bên đó thì phải đo lại (hoặc chia ngược ở đây).</remarks>
+        public float[] UltimateMul = { 1f, 0.92f, 3.5f, 1.43f, 0.87f, 2.8f };
 
         /// <summary>Máu chiêu hồi (sóng thần hồi % máu) × bấy nhiêu, làm chậm của chiêu × bấy nhiêu.</summary>
-        public float SkillHealMul = 0.5f;
+        public float SkillHealMul = 0.6f;
         public float SkillSlowMul = 1f;
+
+        /// <summary>Choáng của chiêu hệ + Tuyệt chiêu × bấy nhiêu (1vs1 không có đám quái chia bớt: Sáng choáng trọn 1 giây mỗi chiêu là ăn trọn mấy nhát cào).</summary>
+        public float[] StunMul = { 1f, 1f, 1f, 0.35f, 1f, 1f };
 
         /// <summary>Khiên hệ: phần máu khiên nước + máu hồi × bấy nhiêu; hồi chiêu khiên × bấy nhiêu; giảm đòn còn (1 - (1 - DamageTaken) × GuardCut).</summary>
         public float[] ShieldMul = { 1f, 1f, 0.28f, 1f, 1f, 1f };
         public float[] GuardCooldownMul = { 1.5f, 1.8f, 1.5f, 1.5f, 1.5f, 0.85f };
 
         /// <summary>Hồi khiên từ Adult chỉnh riêng (Adult có Tuyệt chiêu + chiêu cấp 2: khiên mạnh ở Teen có thể quá mạnh ở Adult, vd ẩn mình của Bóng).</summary>
-        public float[] AdultGuardCooldownMul = { 1.5f, 1.8f, 1.5f, 1.5f, 1.5f, 1.5f };
+        public float[] AdultGuardCooldownMul = { 1.5f, 2.35f, 1.5f, 1.65f, 1.43f, 1.6f };
         public float[] GuardCut = { 1f, 0.98f, 1f, 0.61f, 0.75f, 1f };
 
         /// <summary>Xuyên giáp của đòn hệ × bấy nhiêu (xuyên giáp đánh bé có DEF ngang ATK quá đau).</summary>
@@ -358,6 +373,9 @@ namespace PawAI.Battle
         public MonsterKind Kind;
         public HunterStats Stats;
         public bool Elite;
+
+        /// <summary>Hệ nó sợ / kháng trong trận này; cả hai None = theo sách quái.</summary>
+        public BattleElement Weak, Resist;
     }
 
     /// <summary>Boss bé nhiễm bóng (Leo tháp): 2 giai đoạn + nổi giận; Shifter = đổi hệ mỗi khi mất 1/5 máu (Chúa Tể Bóng Đêm).</summary>

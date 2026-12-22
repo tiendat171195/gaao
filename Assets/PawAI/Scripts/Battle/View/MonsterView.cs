@@ -41,6 +41,15 @@ namespace PawAI.Battle.View
         /// <summary>Đấu tay đôi: đang nhảy lùi lấy đà được mấy phần 0..1; −1 = không nhảy.</summary>
         public float Hop { get; set; } = -1f;
 
+        /// <summary>Cảnh kết của Leo tháp: dời hình khỏi chỗ đứng trong trận / quay mặt về hướng này (mặt đất), null = theo trận.</summary>
+        public Vector3 Offset { get; set; }
+        public Vector3? Look { get; set; }
+
+        /// <summary>Trận đã xong, luật đứng yên: bỏ đòn đang dở (tay giơ, đang húc, dấu !), chỉ đứng / đi theo <see cref="Offset"/>.</summary>
+        public bool Resting { get; set; }
+
+        private Vector2 _slide;
+
         /// <summary>Đấu tay đôi: chạm lúc này là đỡ được → dấu ! đổi vàng.</summary>
         public bool Golden { get; set; }
 
@@ -420,18 +429,21 @@ namespace PawAI.Battle.View
                 return;
             }
             HuntMonster m = _m;
+            MonsterPhase phase = Resting ? MonsterPhase.Approach : m.Phase;
+            bool dizzy = !Resting && (m.Dizzy || phase == MonsterPhase.Stunned);
             float kx = 1f - Mathf.Exp(-dt * 20f);
-            Vector2 prev = _pos;
+            Vector2 prev = _pos + _slide;
             _pos = Vector2.Lerp(_pos, new Vector2(m.X, m.Y), dt <= 0f ? 1f : kx);
-            float speed = dt > 0f ? (_pos - prev).magnitude / dt : 0f;
-            transform.localPosition = new Vector3(_pos.x, 0f, _pos.y);
+            _slide = new Vector2(Offset.x, Offset.z);
+            float speed = dt > 0f ? (_pos + _slide - prev).magnitude / dt : 0f;
+            transform.localPosition = new Vector3(_pos.x, 0f, _pos.y) + Offset;
             // quay mặt theo hướng quái nhìn (hình dựng nhìn về +x); lao húc thì quay rất nhanh
-            float want = Mathf.Atan2(-m.FaceY, m.FaceX) * Mathf.Rad2Deg;
+            float want = (Look.HasValue ? Mathf.Atan2(-Look.Value.z, Look.Value.x) : Mathf.Atan2(-m.FaceY, m.FaceX)) * Mathf.Rad2Deg;
             _yaw = Mathf.LerpAngle(_yaw, want, dt <= 0f ? 1f : 1f - Mathf.Exp(-dt * 10f));
             transform.localRotation = Quaternion.Euler(0f, _yaw, 0f);
             _body.localRotation = Quaternion.identity;
 
-            bool windup = m.Phase == MonsterPhase.Windup;
+            bool windup = phase == MonsterPhase.Windup;
             float w01 = windup ? 1f - Mathf.Clamp01(m.WindupLeft01) : 0f;   // 0 → 1 trong lúc lấy đà
             float s = _scale;
             Vector3 pos = Vector3.zero;
@@ -444,7 +456,7 @@ namespace PawAI.Battle.View
                     float hop = speed > 0.1f ? Mathf.Abs(Mathf.Sin(_t * 7f)) * s * 0.5f : 0f;
                     float squash = windup ? 1f - 0.3f * w01 : 1f + 0.05f * Mathf.Sin(_t * 4f) - (hop < s * 0.05f && speed > 0.1f ? 0.12f : 0f);
                     pos.y = hop;
-                    if (m.Phase == MonsterPhase.Act || (m.Phase == MonsterPhase.Recover && m.PhaseT < 0.15f)) pos.x = 0.35f;   // nhoài tới trước
+                    if (phase == MonsterPhase.Act || (phase == MonsterPhase.Recover && m.PhaseT < 0.15f)) pos.x = 0.35f;   // nhoài tới trước
                     scl = new Vector3(1f / Mathf.Sqrt(squash), squash, 1f / Mathf.Sqrt(squash));
                     break;
                 }
@@ -461,14 +473,14 @@ namespace PawAI.Battle.View
                     }
                     float fly = m.Def.Flying + Mathf.Sin(_t * 3f + m.Id) * 0.12f;
                     if (windup) fly += 0.35f * w01;   // vút lên lấy đà
-                    if (m.Phase == MonsterPhase.Act || (m.Phase == MonsterPhase.Recover && m.PhaseT < 0.2f)) fly = 0.55f;   // bổ nhào
+                    if (phase == MonsterPhase.Act || (phase == MonsterPhase.Recover && m.PhaseT < 0.2f)) fly = 0.55f;   // bổ nhào
                     pos.y = fly;
                     break;
                 }
                 case MonsterKind.Mushroom:
                 case MonsterKind.MushroomKing:
                 {
-                    float puff = windup ? 1f + 0.28f * w01 : (m.Phase == MonsterPhase.Act ? 0.8f : 1f);
+                    float puff = windup ? 1f + 0.28f * w01 : (phase == MonsterPhase.Act ? 0.8f : 1f);
                     _cap.localScale = new Vector3(puff, 1f / puff, puff);
                     if (_capPart.T != null)   // mũ model: phồng dẹt theo trục đứng + lắc trễ nhịp sau thân
                     {
@@ -484,7 +496,7 @@ namespace PawAI.Battle.View
                 case MonsterKind.Boar:
                 case MonsterKind.BoarChief:
                 {
-                    bool charging = m.Phase == MonsterPhase.Act && m.Attack != null && m.Attack.Move == MonsterMove.Charge;
+                    bool charging = phase == MonsterPhase.Act && m.Attack != null && m.Attack.Move == MonsterMove.Charge;
                     float run = charging ? 26f : speed > 0.1f ? 12f : 0f;
                     for (int i = 0; i < _legs.Length; i++)
                         _legs[i].localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(_t * run + (i % 2) * Mathf.PI) * (run > 0f ? 35f : 0f));
@@ -495,14 +507,14 @@ namespace PawAI.Battle.View
                         _body.localRotation *= Quaternion.Euler(0f, 0f, -8f * w01);
                     }
                     if (charging) _body.localRotation *= Quaternion.Euler(0f, 0f, -10f);
-                    if (_skin != null) BoarLife(speed, windup ? w01 : 0f, charging, m.Dizzy || m.Phase == MonsterPhase.Stunned);
-                    _stars.gameObject.SetActive(m.Dizzy || m.Phase == MonsterPhase.Stunned);
+                    if (_skin != null) BoarLife(speed, windup ? w01 : 0f, charging, dizzy);
+                    _stars.gameObject.SetActive(dizzy);
                     _stars.localRotation = Quaternion.Euler(0f, _t * 300f, 0f);
                     break;
                 }
                 default:   // người đá: giơ 2 tay lên rồi đập xuống
                 {
-                    float raise = windup ? w01 : (m.Phase == MonsterPhase.Act || (m.Phase == MonsterPhase.Recover && m.PhaseT < 0.12f)) ? -0.25f : 0f;
+                    float raise = windup ? w01 : (phase == MonsterPhase.Act || (phase == MonsterPhase.Recover && m.PhaseT < 0.12f)) ? -0.25f : 0f;
                     float swing = Mathf.Sin(_t * 5f) * (speed > 0.1f ? 12f : 3f);
                     _arms[0].localRotation = Quaternion.Euler(-160f * raise + swing, 0f, 0f);
                     _arms[1].localRotation = Quaternion.Euler(-160f * raise - swing, 0f, 0f);
@@ -518,15 +530,15 @@ namespace PawAI.Battle.View
                     break;
                 }
             }
-            if (m.Phase == MonsterPhase.Stunned && m.Kind != MonsterKind.Boar && m.Kind != MonsterKind.BoarChief)
+            if (phase == MonsterPhase.Stunned && m.Kind != MonsterKind.Boar && m.Kind != MonsterKind.BoarChief)
                 _body.localRotation *= Quaternion.Euler(Mathf.Sin(_t * 18f) * 8f, 0f, 0f);   // choáng: lắc lư
-            if (m.Phase == MonsterPhase.Act && m.Attack != null && m.Attack.Move == MonsterMove.Leap)   // nhảy đè: bay vồng lên rồi rơi xuống
+            if (phase == MonsterPhase.Act && m.Attack != null && m.Attack.Move == MonsterMove.Leap)   // nhảy đè: bay vồng lên rồi rơi xuống
             {
                 float k = Mathf.Clamp01(m.LeapT / 0.42f);
                 pos.y += Mathf.Sin(k * Mathf.PI) * (1.4f + s);
                 scl = new Vector3(0.9f, 1.15f, 0.9f);
             }
-            bool strike = m.Phase == MonsterPhase.Act || (m.Phase == MonsterPhase.Recover && m.PhaseT < 0.16f);
+            bool strike = phase == MonsterPhase.Act || (phase == MonsterPhase.Recover && m.PhaseT < 0.16f);
             if (m.Attack != null && m.Attack.Move == MonsterMove.Burst && (windup || strike))   // phá vây: thu người lại rung bần bật rồi bung ra
             {
                 if (windup) pos.z += Mathf.Sin(_t * 70f) * 0.03f * s * w01;
@@ -537,18 +549,18 @@ namespace PawAI.Battle.View
                 pos.x += windup ? -0.24f * s * w01 : 0.42f * s;   // tát / húc gần: lấy đà ra sau, vặn người rồi chồm tới
                 _body.localRotation *= Quaternion.Euler(0f, windup ? -26f * w01 : 30f, windup ? 6f * w01 : -9f);
             }
-            if (Hop >= 0f)   // nhảy lùi lấy khoảng
+            if (Hop >= 0f && !Resting)   // nhảy lùi lấy khoảng
             {
                 float k = Mathf.Sin(Mathf.Clamp01(Hop) * Mathf.PI);
                 pos.y += 0.55f * k;
                 _body.localRotation *= Quaternion.Euler(0f, 0f, 15f * k);
             }
-            if (m.StaggerLeft > 0f)   // bị phá thế: sụp người xuống, lắc mạnh
+            if (m.StaggerLeft > 0f && !Resting)   // bị phá thế: sụp người xuống, lắc mạnh
             {
                 scl = new Vector3(scl.x * 1.12f, scl.y * 0.82f, scl.z * 1.12f);
                 _body.localRotation *= Quaternion.Euler(0f, 0f, Mathf.Sin(_t * 9f) * 10f);
             }
-            if (m.RoarLeft > 0f)   // trùm gầm sang giai đoạn 2: phình to rung
+            if (m.RoarLeft > 0f && !Resting)   // trùm gầm sang giai đoạn 2: phình to rung
                 scl *= 1f + 0.08f * Mathf.Abs(Mathf.Sin(_t * 22f));
             _body.localPosition = pos;
             _body.localScale = scl;

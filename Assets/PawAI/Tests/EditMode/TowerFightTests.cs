@@ -144,6 +144,61 @@ namespace PawAI.Tests
             Assert.AreEqual(Run(), Run());
         }
 
+        /// <summary>22/12/2026 (Dat chốt): trùm dung nham sợ Nước, kháng Lửa. Sách quái (dùng chung với Săn quái) giữ nguyên.</summary>
+        [Test]
+        public void LavaBoss_FearsWater_WithoutTouchingTheMonsterBook()
+        {
+            TowerFloor f = TowerBook.Get(50);
+            Assert.AreEqual(BattleElement.Water, f.Weak);
+            Assert.AreEqual(BattleElement.Fire, f.Resist);
+            HuntMonster m = TowerFights.Build(f, Me, Fire, Foe, 9).Sim.Fighters[1].Monster;
+            Assert.AreEqual(1, HuntElements.Match(BattleElement.Water, m.Def), "đòn Nước trong trận đau hơn");
+            Assert.AreEqual(-1, HuntElements.Match(BattleElement.Fire, m.Def), "đòn Lửa bị kháng");
+            Assert.AreEqual(0, HuntElements.Match(BattleElement.Steel, m.Def));
+            MonsterDef book = MonsterBook.Get(MonsterKind.StoneGolem);
+            Assert.AreEqual(BattleElement.Steel, book.Weak, "Người Đá Sương ở Săn quái vẫn như cũ");
+            Assert.AreEqual(BattleElement.Water, book.Resist);
+            Assert.AreSame(book.Special, m.Def.Special, "bộ đòn vẫn là của sách quái");
+
+            foreach (TowerFloor x in TowerBook.Floors)
+            {
+                if (!x.Monster)
+                {
+                    Assert.AreEqual(BattleElement.None, x.Weak, x.Code);
+                    continue;
+                }
+                MonsterDef d = TowerFights.Build(x, Me, Fire, Foe, 9).Sim.Fighters[1].Monster.Def;
+                Assert.AreEqual(x.Weak, d.Weak, x.Code + ": thẻ tầng ghi sao thì trận tính vậy");
+                Assert.AreEqual(x.Resist, d.Resist, x.Code);
+                if (x.Number != 50) Assert.AreSame(MonsterBook.Get(x.MonsterKind), d, x.Code);
+            }
+        }
+
+        /// <summary>22/12/2026 (Dat chốt): hết giờ trong tháp là thua — trước đó chạy vòng câu giờ rồi so % máu vẫn qua tầng.</summary>
+        [Test]
+        public void OutOfTime_IsALoss_EvenWithMoreHp()
+        {
+            Assert.AreEqual(-1, new DuelConfig().TimeoutLoser, "1vs1 vẫn so % máu");
+            foreach (int floor in new[] { 12, 60, 100 })
+            {
+                TowerFight t = TowerFights.Build(TowerBook.Get(floor), Me, Fire, Foe, 9);
+                DuelSimulation s = t.Sim;
+                Assert.AreEqual(TowerBook.Config.TimeLimit, s.Config.DurationSeconds, "thời lượng theo sách tháp");
+                Hunter me = s.Fighters[0].Body, foe = s.Fighters[1].Body;
+                while (!s.IsOver)
+                {
+                    me.Hp = me.MaxHp;   // không ai gục được: chỉ còn hết giờ
+                    foe.Hp = foe.MaxHp * 0.5f;
+                    s.Apply(0, DuelCommand.Move(-foe.X + 0.1f, -foe.Y));
+                    s.Apply(1, t.Foe.Think(s, 1));
+                    s.Step();
+                }
+                Assert.AreEqual("time", s.Reason);
+                Assert.Greater(s.Fighters[0].Hp01, s.Fighters[1].Hp01, "bé còn nhiều máu hơn hẳn");
+                Assert.AreEqual(BattleOutcome.Win1, s.Outcome, "mà hết giờ thì vẫn là thua");
+            }
+        }
+
         [Test]
         public void Service_BuildsFightWithCurrentPet()
         {

@@ -1,0 +1,67 @@
+using System.Collections.Generic;
+using PawAI.Battle;
+using PawAI.Core;
+using PawAI.Pet;
+
+namespace PawAI.Tests
+{
+    /// <summary>
+    /// Bé chuẩn để đo độ khó của tháp: khỏe, đúng giai đoạn của tầng, đúng luật bé thật — Baby / Child / Teen chưa có hệ (G58), từ Adult xoay 5 hệ kèm
+    /// chỉ số theo dạng. (22/12/2026: trước đó Child / Teen cũng xoay 5 hệ nên tầng 6–45 đo ra dễ hơn trận thật cả 30 điểm.)
+    /// Dùng chung cho test và Tools/TowerBalance; mỗi tầng chỉ đánh 1 lần rồi nhớ cho các test khác.
+    /// </summary>
+    public static class TowerReference
+    {
+        public const int Fights = 40;
+
+        /// <summary>Tay nghề của bot cầm bé chuẩn.</summary>
+        public const float Skill = 0.6f;
+
+        private static readonly StatsConfig Stats = new StatsConfig();
+        private static readonly Dictionary<int, int> Cache = new Dictionary<int, int>();
+
+        public static BattleElement ElementFor(TowerFloor f, int i) => f.Stage >= EvolutionStage.Adult ? (BattleElement)(i % 5 + 1) : BattleElement.None;
+
+        /// <summary>Trận thứ `i` của bé chuẩn ở tầng này.</summary>
+        public static TowerFight Build(TowerFloor f, int i, ulong seed, TowerConfig tc = null)
+        {
+            BattleElement e = ElementFor(f, i);
+            HunterStats me = HunterStats.From(StatsRules.Compute(f.Stage, (AdultForm)(int)e, 1f, Stats));
+            return TowerFights.Build(f, me, new BattleKit(e, (int)f.Stage, (int)Species.Cat, 0), TowerService.FoeStatsFor(f, Stats), seed, null, tc);
+        }
+
+        /// <summary>Hạt giống trận thứ `i` ở tầng `floor` (test và Tools dùng chung nên ra cùng con số).</summary>
+        public static ulong Seed(int floor, int i) => (ulong)(floor * 1000 + i + 1);
+
+        /// <summary>Bot tay nghề `skill` cầm bé chuẩn đánh trận thứ `i` ở tầng `floor`: đánh tới hết trận.</summary>
+        public static DuelSimulation Play(int floor, int i, float skill = Skill, TowerConfig tc = null)
+        {
+            ulong seed = Seed(floor, i);
+            TowerFight t = Build(TowerBook.Get(floor), i, seed, tc);
+            var bot = new BotController(skill, seed * 3 + 1);
+            DuelSimulation s = t.Sim;
+            while (!s.IsOver)
+            {
+                s.Apply(0, bot.Think(s, 0));
+                s.Apply(1, t.Foe.Think(s, 1));
+                s.Step();
+            }
+            return s;
+        }
+
+        /// <summary>Số trận thắng trong 40 trận ở tầng `floor`. Seed cố định nên lần nào chạy cũng ra đúng số đó.</summary>
+        public static int Wins(int floor)
+        {
+            if (!Cache.TryGetValue(floor, out int w)) Cache[floor] = w = Fight(floor, Fights);
+            return w;
+        }
+
+        public static int Fight(int floor, int n)
+        {
+            int w = 0;
+            for (int i = 0; i < n; i++)
+                if (Play(floor, i).Outcome == BattleOutcome.Win0) w++;
+            return w;
+        }
+    }
+}

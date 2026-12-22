@@ -95,7 +95,7 @@ namespace PawAI.Tests
                 TowerFloor f = TowerBook.Get(floor);
                 BattleElement e = els[floor % els.Length];
                 int stage = (int)f.Stage;
-                var kit = new BattleKit(stage == 0 ? BattleElement.None : e, stage, (int)Species.Cat, 0);
+                var kit = new BattleKit(stage >= 3 ? e : BattleElement.None, stage, (int)Species.Cat, 0);   // bé người chơi chỉ có hệ từ Adult (G58)
                 PetStats me = StatsRules.Compute(f.Stage, stage >= 3 ? (AdultForm)(int)e : AdultForm.None, 1f, cfg.Stats);
                 ulong seed = (ulong)(floor * 977 + (int)e);
                 TowerFight fight = TowerFights.Build(f, HunterStats.From(me), kit, TowerService.FoeStatsFor(f, cfg.Stats), seed);

@@ -168,29 +168,51 @@ namespace PawAI.Battle
             float move = MoveSeconds(turn);
             var close = new DuelView
             {
-                Pitch = LosePitch(loom), Dist = LoseBack(aspect) / (float)Math.Cos(LosePitch(loom) * Math.PI / 180.0), Height = -0.62f + 1.3f * loom, Fov = 46f + 8f * loom, ToHero = 1f, Turn = turn + 3f * (float)Math.Sin(Math.Max(0f, t - move) * 0.25f),
+                Pitch = LosePitch(loom), Dist = LoseBack(aspect) / (float)Math.Cos(LosePitch(loom) * Math.PI / 180.0), Height = -0.62f + 1.3f * loom, Fov = LoseFov + 8f * loom, ToHero = 1f, Turn = turn + 3f * (float)Math.Sin(Math.Max(0f, t - move) * 0.25f),
             };
             return DuelView.Lerp(from, close, Smooth(t / move));
         }
 
+        private const float LoseFov = 46f;
+
+        /// <summary>Thua: đối thủ đi bộ tới cạnh bé cách `far` m mất mấy giây.</summary>
+        public static float StrollSeconds(float far) => 0.6f + 0.26f * Math.Max(0f, far);
+
+        /// <summary>Thua: chỗ đối thủ đứng cạnh bé cách bé bao xa về phía sau (m), theo bề ngang nó.</summary>
+        private static float Beside(float body) => 0.55f + 1.1f * body;
+
         /// <summary>
-        /// Thua: xoay máy quanh bé bao nhiêu độ (ít nhất có thể) để máy đứng trong vòng sân — ngoài đó là cây, đá, đèn —, đối thủ / cột không chắn giữa
-        /// và đối thủ còn nằm trong khung hình. `facing` = hướng máy đang nhìn trên mặt sân (rad).
+        /// Thua: xoay máy quanh bé bao nhiêu độ + chỗ đối thủ bước tới đứng cạnh bé (`x`, `y`; đã đứng chỗ đẹp thì ở nguyên). Máy phải nằm trong vòng sân
+        /// — ngoài đó là cây, đá, đèn —, cột / đối thủ không chắn giữa, đối thủ lọt trọn khung hình và không đi xuyên bé / xuyên cột; góc nào cũng đạt
+        /// thì chọn góc phải xoay + đi ít nhất. `facing` = hướng máy đang nhìn trên mặt sân (rad).
         /// </summary>
-        public static float LoseTurn(DuelSimulation sim, int me, float facing, float aspect)
+        public static float LoseTurn(DuelSimulation sim, int me, float facing, float aspect, out float x, out float y)
         {
             DuelFighter hero = sim.Fighters[me], foe = sim.Fighters[1 - me];
-            float back = LoseBack(aspect), best = float.MaxValue, turn = 0f;
+            float back = LoseBack(aspect), body = Math.Max(0.55f, foe.Size), half = (float)Math.Tan(LoseFov * Math.PI / 360.0) * aspect, deep = Beside(body);
+            float aside = Clamp(half * (back + deep) - body - 0.05f, 0f, 0.5f), gap = Length(foe.X - hero.X, foe.Y - hero.Y), clear = Math.Min(0.85f, gap - 0.05f), best = float.MaxValue, turn = 0f;
+            x = foe.X;
+            y = foe.Y;
             for (int i = 0; i < 36; i++)   // 0, ±10, ±20 … 180
             {
-                float d = (i + 1) / 2 * (i % 2 == 0 ? 10f : -10f), a = facing + d * (float)Math.PI / 180f;
-                float ex = hero.X - (float)Math.Cos(a) * back, ey = hero.Y - (float)Math.Sin(a) * back;
-                float off = (float)Math.Abs(Wrap(Math.Atan2(foe.Y - ey, foe.X - ex) - a) * 180.0 / Math.PI);   // đối thủ lệch khỏi giữa khung mấy độ
-                float cost = Math.Abs(d) / 90f + Math.Min(1f, Math.Max(0f, off - 5f) / 18f) + Math.Max(0f, Length(ex, ey) - EyeRoom - 0.9f) * 6f + Math.Max(0f, 0.8f - Room(sim, ex, ey, hero.X, hero.Y)) * 5f
-                             + Math.Max(0f, 0.9f - FromLine(foe.X, foe.Y, ex, ey, hero.X, hero.Y)) * 3f;
-                if (cost >= best - 1e-4f) continue;
-                best = cost;
-                turn = d;
+                float d = (i + 1) / 2 * (i % 2 == 0 ? 10f : -10f), a = facing + d * (float)Math.PI / 180f, cx = (float)Math.Cos(a), cy = (float)Math.Sin(a);
+                float ex = hero.X - cx * back, ey = hero.Y - cy * back;
+                float cam = Math.Abs(d) / 120f + Math.Max(0f, Length(ex, ey) - EyeRoom - 0.9f) * 20f + Math.Max(0f, 0.8f - Room(sim, ex, ey, hero.X, hero.Y)) * 16f;
+                for (int j = 0; j < 3; j++)   // đứng nguyên / sau lưng bé lệch trái / lệch phải
+                {
+                    float side = j == 1 ? aside : -aside, px = j == 0 ? foe.X : hero.X + cx * deep - cy * side, py = j == 0 ? foe.Y : hero.Y + cy * deep + cx * side;
+                    float dx = px - ex, dy = py - ey, far = dx * cx + dy * cy, off = Math.Abs(dx * cy - dy * cx);   // cách máy bao xa về phía trước / sang bên
+                    float cut = far < 0.6f ? 1f : Clamp((off + body - half * far) / (2f * body), 0f, 1f);   // phần thân lọt ra ngoài mép khung hình
+                    float cost = cam + cut * 6f + (j == 0 ? Math.Max(0f, gap - deep - 0.6f) * 0.5f + Math.Max(0f, 0.95f - gap) * 6f : Length(px - foe.X, py - foe.Y) * 0.1f)
+                                 + (far < back ? Math.Max(0f, 0.9f - FromLine(px, py, ex, ey, hero.X, hero.Y)) * 8f : 0f)
+                                 + (j == 0 ? 0f : Math.Max(0f, Length(px, py) + 0.4f - sim.Config.ArenaRadius) * 8f + Math.Min(3f, Math.Max(0f, body * 0.7f - Room(sim, foe.X, foe.Y, px, py)) * 8f)
+                                                 + Math.Max(0f, clear - FromLine(hero.X, hero.Y, foe.X, foe.Y, px, py)) * 16f);
+                    if (cost >= best - 1e-4f) continue;
+                    best = cost;
+                    turn = d;
+                    x = px;
+                    y = py;
+                }
             }
             return turn;
         }

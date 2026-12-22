@@ -831,11 +831,12 @@
   2. Vườn ▸ cổng Leo tháp: vuốt lên xuống tháp 3D, chạm vài tầng, chạm cột 10 nhóm tầng bên phải. Xem có giật khi vuốt nhanh không, chữ thẻ tầng có bị cắt không.
   3. Đánh tầng 1 (rừng nấm) rồi 1 tầng trùm: màn ra trận, trùm nói, sân, hiệu ứng chiêu, số sát thương, lúc thắng bé nhảy về cổng, thẻ kết quả ở dưới ghi rõ từng sao, bấm "Tầng N" để leo tiếp.
   4. **Dí trùm vào sát viền ở vài tầng (10, 30, 60, 80):** trùm phải gồng (vòng đỏ, lóe vàng) rồi nổ sóng đẩy bé ra, không chạy tại chỗ. Thử đỡ lúc lóe vàng và lướt ra.
-  5. **Độ khó mới:** đối thủ đánh trả suốt trận, trùm quái (tầng 10–50) khó hơn trước rõ nhất. Tầng nào thấy quá khó / quá dễ, hoặc nhãn Dễ / Vừa sức / Khó trên thẻ tầng không giống cảm giác lúc đánh, thì ghi số tầng + giai đoạn của bé.
+  5. **Độ khó mới:** đối thủ đánh trả suốt trận, trùm quái (tầng 10–50) khó hơn trước rõ nhất; tầng 6–45 vừa cân lại lần 2 vì lần đầu đo nhầm (bé dưới Adult chưa có hệ). Tầng nào thấy quá khó / quá dễ, hoặc nhãn Dễ / Vừa sức / Khó trên thẻ tầng không giống cảm giác lúc đánh, thì ghi số tầng + giai đoạn của bé.
   6. Mèo trùm (tầng 60–100): hàng gai trên lưng thay 4 khối cũ, xem gai có lệch khỏi lưng khi chạy / vồ không. Trùm tầng 30, 40, 50 là hình mới.
   7. Ghi fps trên máy tầm trung ở bản đồ tháp + trong trận (bảng DEV), nhất là sân dung nham và sân pha lê.
-  8. Đánh 1 trận 1vs1: vẫn như cũ, chỉ chữ "VS" và số Elo bật lần lượt.
-- **Dat cần quyết về trận đấu:** (a) hết 90 giây trong tháp thì đang so % máu, có đổi thành thua không (chạy vòng câu giờ với Nhờn / Dơi vẫn thắng); (b) sửa lỗi "xong chiêu riêng thì đứng không 5–7 giây" cho trùm Săn quái như đã sửa ở tháp (`HuntSimulation`); (c) cân lại 5 hệ 1vs1: hai bên cùng đánh rát thì Nước thắng 77–91%, Bóng tối chỉ 11–13% từ Adult; (d) trùm dung nham tầng 50 đang sợ Thép, kháng Nước (số của Người Đá), có đổi thành sợ Nước không.
+  8. **Hết giờ là thua:** vào 1 tầng rồi cứ chạy vòng tới hết 90 giây. Phải có nhắc "Hết giờ là thua" lúc còn 10 giây, rồi bé nằm xuống, đối thủ bước tới đứng cạnh, thẻ ghi "Hết giờ mà chưa hạ được …". Xem đối thủ có đi xuyên bé / xuyên cột không.
+  9. **1vs1 với 5 hệ (bé từ Adult):** đánh vài trận đấu tập, để ý hệ Nước (hết quá mạnh chưa) và Bóng Tối (đã đánh được chưa). Khi chạy máy chủ: game và máy chủ phải lên cùng bản (giao thức 7), khác bản thì game báo cần cập nhật.
+  10. **Săn quái, trùm từng chương:** gầm xong sang giai đoạn 2, dùng đòn riêng xong phải đánh tiếp ngay, không đứng im.
 - **Dat thử trong Unity (22/12, nhánh claude/element-habits):**
   1. Pull, mở Unity: Console không lỗi đỏ, **Window ▸ General ▸ Test Runner ▸ EditMode** chạy được (lỗi CS0117 `DuelConfig.At` hết).
   2. Trong cửa sổ Project mở `Resources/Pets/Species/Cat_Ultimate_Steel` (hoặc kéo vào Scene), xoay quanh nhìn ngực, cổ, bụng: hết chấm đen. Bảng DEV chưa có nút ép dáng hệ Thép, nên xem trong game cần bé lên Ultimate hệ Thép.
@@ -1063,7 +1064,7 @@
   - Test: `DuelSimulationTests`, `DuelBotTests`, `DuelGestureTests`, `DuelNetTests` (lockstep 2 máy khớp bit), test máy chủ đánh qua `DuelSession`; `FeaturesTests` giữ PvP mặc định tắt. Đo: `cd Tools/DuelBalance && dotnet run -c Release -- 24`.
   - Sảnh đấu trường mới `ArenaLobby` (thay thẻ chữ cũ), đấu tập với bot (`SceneFlow.EnterDuelPractice`, nút DEV "Đấu tập 1vs1"), người chơi ảo mọi hệ, HUD + thẻ kết quả đẹp hơn (GDD G52).
   - Chưa thử trong Unity (container không có Unity): camera 45°, cảm giác cử chỉ, `DuelFx`, bố cục sảnh / HUD / thẻ kết quả. Bật `Features.Pvp` ở bảng DEV rồi vào cổng đấu trường. Ngưỡng cử chỉ ở `DuelGestureConfig`, góc camera ở `DuelScene.CamPitch/CamTurn/CamFov`.
-  - Cân lại 1vs1 (15/12): mỗi hệ 45–55% ở mọi giai đoạn, khắc hệ ×1,08 / ×0,93 (cặp khắc ~62–77%), tách hệ số chiêu cấp 2 (`BigSkillMul`) + hồi khiên từ Adult (`AdultGuardCooldownMul`). `Tools/DuelBalance` đọc số thử qua biến môi trường (`DUEL_SKILL`, `DUEL_SKILL2`, `DUEL_ULT`, `DUEL_MELEE`, `DUEL_SHIELD`, `DUEL_GUARDCD`, `DUEL_GUARDCD2`, `DUEL_GUARDCUT`, `DUEL_WEAK`, `DUEL_RESIST`, `DUEL_STAGES`). Test `ElementRoundRobin_EveryStage_Balanced_CountersNotDecisive` giữ mỗi hệ 38–62% và không cặp nào quá 85%.
+  - Cân lại 1vs1 (15/12): mỗi hệ 45–55% ở mọi giai đoạn, khắc hệ ×1,08 / ×0,93 (cặp khắc ~62–77%), tách hệ số chiêu cấp 2 (`BigSkillMul`) + hồi khiên từ Adult (`AdultGuardCooldownMul`). `Tools/DuelBalance` đọc số thử qua biến môi trường (`DUEL_SKILL`, `DUEL_SKILL2`, `DUEL_ULT`, `DUEL_MELEE`, `DUEL_SHIELD`, `DUEL_GUARDCD`, `DUEL_GUARDCD2`, `DUEL_GUARDCUT`, `DUEL_WEAK`, `DUEL_RESIST`, `DUEL_STAGES`). Test `ElementRoundRobin_EveryStage_Balanced_CountersNotDecisive` giữ mỗi hệ 38–62% và không cặp nào quá 85%. *(22/12/2026: số này đo lúc cho 5 hệ chỉ số y nhau nên không giống trận thật; đã cân lại bằng chỉ số thật và thay test, xem mục 22/12 cuối file.)*
 
 - **16/12/2026 — Leo tháp "Tháp Bóng Đêm" (nhánh `phase-1v1`, GDD G53)** (Dat: "làm thêm 1 mode tương tự 1v1 … chế độ leo tháp … 100 tầng … quái hoặc thú dữ tợn như phản diện … Boss mỗi 10 tầng … mỗi 10 tầng 1 chủ đề"; duyệt kế hoạch "làm hết như kế hoạch đi"):
   - Dữ liệu + tiến độ (`Battle/Tower/`): `TowerBook` (10 chủ đề, 100 tầng, hệ số độ khó ở `TowerConfig`), `TowerService` (sao, thử thách, rương, danh hiệu, Coin, giới hạn đánh lại / ngày; lưu trong file lưu của bé), `TowerFights.Build` (dựng trận theo tầng: quái hay bé nhiễm bóng, chọn hệ khắc, trùm, luật bãi).
@@ -1228,3 +1229,27 @@
   - **Lỗi hình đã sửa:** chiêu Sáng + Lửa cháy trắng che mất bé gần 1 giây ở sa mạc (`GlowFx.Protect`); chữ nổi chui sau đồng hồ và đè dấu !; vầng đỏ bị mặt đất cắt ở rừng nấm + pha lê; trùm tầng 80 hiện là mèo mà vẫn tên "Đại Bàng"; bảng ấn mẫu còn lại sau trận.
   - **Không đổi:** đếm 3 · 2 · 1, điều khiển tay, hệ của quái tầng 6–45, luật + bot 1vs1 (so 1vs1 với bản cũ ra đúng kết quả cũ), số liệu Săn quái. Săn quái chỉ đổi hình dấu ! và chớp khi trúng đòn.
   - Test: 1372 logic + 10 server qua; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử ngoài Unity, trận đánh thử là bot chơi trong bộ mô phỏng.
+
+- **22/12/2026 — Hết giờ trong tháp là thua, trùm Săn quái hết đứng im, cân lại 5 hệ 1vs1, trùm tầng 50 sợ Nước** (Dat: "Yes, làm cả 4 việc đó luôn nhé"; GDD G21b, G52, G53, G63):
+  - **Hết 90 giây trong tháp = thua**, dù bé còn nhiều máu hơn (`DuelConfig.TimeoutLoser`, 1vs1 vẫn so % máu). Thẻ tầng ghi "Thắng trong 90 giây", lời nhắc 10 giây cuối và thẻ kết quả ("Hết giờ mà chưa hạ được …") cũng nói rõ luật này. Người chơi giả chạy vòng câu giờ: trước thắng 35%, một nửa là nhờ hết giờ; giờ 14%, không trận nào nhờ hết giờ.
+  - **Cảnh thua:** đối thủ bước tới đứng cạnh bé, máy chọn góc thấy trọn cả hai (`TowerDuelCam.LoseTurn`). Đo 580 trận thua: trước 45% bị cắt mất hơn 1/5 người đối thủ, giờ chưa tới 1% trên màn 21:9, 19,5:9, 16:9 và 4:3.
+  - **Trận vừa dừng thì đòn đang dở thu về** (tháp + 1vs1): trước đây hết giờ đúng lúc đối thủ đang vồ thì nó treo giữa không trung, heo chạy tại chỗ, mèo đang tàng hình biến mất luôn, đạn + vùng đỏ + khiên đứng hình.
+  - **Trùm Săn quái** xong đòn riêng thì đánh tiếp ngay theo nhịp đòn thường (trước lấy luôn 5–7,5 giây hồi của đòn riêng): quãng đứng im dài nhất ở giai đoạn 2 từ ~10 giây còn ~5 giây. Tỉ lệ thắng gần như cũ (bot vừa tay: chương 1 84% → 81%, chương 2 96% → 92%, chương 3 99%).
+  - **5 hệ 1vs1** (Adult, hai bên cùng dí sát, né 60%; bảng đủ ở GDD G52):
+
+    | | Lửa | Nước | Sáng | Thép | Bóng Tối |
+    |---|---|---|---|---|---|
+    | Trước | 45% | 88% | 47% | 55% | 15% |
+    | Sau | 46% | 55% | 45% | 53% | 50% |
+
+    Nhát tự cào mạnh tới đâu cũng là đòn nhẹ (trước, chỉnh cào mạnh lên là bên kia khựng liên tục). Còn lệch: nuôi hệ Nước mà không bao giờ lướt né thì chỉ thắng ~20%; bot hệ Thép hơi yếu (32–38%).
+  - **Trùm tầng 50 Người Đá Dung Nham** sợ Nước, kháng Lửa. Bản đồ, thẻ tầng và nhãn trong trận đổi theo; Người Đá Sương ở Săn quái giữ nguyên.
+  - **Đính chính số tầng 6–45 của mục trên:** lúc đo mình cho bé Child / Teen có hệ, trong khi bé thật chỉ có hệ từ Adult (G58). Đo lại đúng thì các tầng này chỉ thắng 43% chứ không phải 77%, tầng 27, 35–37, 39 gần như không qua nổi (2–6%). Đã cân lại: bot tay nghề vừa thắng 72%, người chơi giả luôn dí sát ~91%. Test + `Tools/TowerBalance` giờ dùng chung 1 bé chuẩn (`TowerReference`), bảng nhãn Dễ / Khó (`TowerOdds`) đo lại hết.
+
+    | Trùm tầng | 10 | 20 | 30 | 40 | 50 | 60 | 70 | 80 | 90 | 100 |
+    |---|---|---|---|---|---|---|---|---|---|---|
+    | Bot tay nghề vừa thắng | 69% | 53% | 55% | 42% | 75% | 49% | 42% | 30% | 40% | 25% |
+
+  - **Nhỏ:** thử thách "không dùng khiên hệ" ở tầng 27 tự hoàn thành (bé Teen chưa có khiên) → đổi thành thắng nhanh; thẻ kết quả ghi % máu đối thủ khớp nhau ở 2 chỗ; trận gặp quái cũng hiện nhãn "Bạn khắc hệ" / "Quái kháng hệ".
+  - **Giao thức mạng 7:** số trận đổi nên game và máy chủ phải lên cùng bản (`NetProto.Version`).
+  - Test: 1387 logic + 10 server qua; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử ngoài Unity, tỉ lệ thắng là bot + người chơi giả đánh trong bộ mô phỏng.

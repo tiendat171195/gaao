@@ -67,14 +67,10 @@ namespace PawAI.Battle
                 Stars = tower.StarsOf(floor),
                 TrialDone = tower.TrialDone(floor),
                 Element = TowerFights.FoeElementFor(f, mine),
+                Weak = f.Weak,
+                Resist = f.Resist,
                 Match = MatchFor(f, mine),
             };
-            if (f.Monster)
-            {
-                MonsterDef m = MonsterBook.Get(f.MonsterKind);
-                n.Weak = m.Weak;
-                n.Resist = m.Resist;
-            }
             n.Coins = n.Cleared ? RepeatCoins(floor, tower.Config) : f.Coins;
             n.ChestCoins = f.Boss && !tower.BossChestTaken(f.Block) ? tower.BossChestCoins(f.Block) : 0;
             return n;
@@ -85,8 +81,7 @@ namespace PawAI.Battle
         {
             if (mine == BattleElement.None) return 0;
             if (!f.Monster) return DuelElements.Match(mine, TowerFights.FoeElementFor(f, mine));
-            MonsterDef m = MonsterBook.Get(f.MonsterKind);
-            return m.Weak == mine ? 1 : m.Resist == mine ? -1 : 0;
+            return f.Weak == mine ? 1 : f.Resist == mine ? -1 : 0;
         }
 
         public static int RepeatCoins(int floor, TowerConfig c) => 1 + floor / Math.Max(1, c.RepeatPer);

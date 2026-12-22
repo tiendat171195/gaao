@@ -54,15 +54,7 @@ namespace PawAI.Tests
             }
         }
 
-        private static TowerFight Reference(int floor, int i)
-        {
-            var stats = new StatsConfig();
-            TowerFloor f = TowerBook.Get(floor);
-            BattleElement e = f.Stage == EvolutionStage.Baby ? BattleElement.None : Elements[i % 5];
-            AdultForm form = f.Stage >= EvolutionStage.Adult ? (AdultForm)(int)e : AdultForm.None;
-            return TowerFights.Build(f, HunterStats.From(StatsRules.Compute(f.Stage, form, 1f, stats)), new BattleKit(e, (int)f.Stage, (int)Species.Cat, 0),
-                                     TowerService.FoeStatsFor(f, stats), (ulong)(floor * 100 + i + 1));
-        }
+        private static TowerFight Reference(int floor, int i) => TowerReference.Build(TowerBook.Get(floor), i, (ulong)(floor * 100 + i + 1));
 
         private static bool Struck(DuelSimulation s)
         {

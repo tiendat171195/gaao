@@ -82,6 +82,16 @@ namespace PawAI.Battle
 
         /// <summary>Khắc hệ (Phase 24): đòn hệ này đánh đau hơn (×WeakMultiplier) / hệ này đánh nhẹ đi (×ResistMultiplier). None = không.</summary>
         public BattleElement Weak, Resist;
+
+        /// <summary>Cùng con quái này nhưng sợ / kháng hệ khác (trùm tháp mặc áo khác), sách quái giữ nguyên. Không đổi gì thì trả chính nó.</summary>
+        public MonsterDef With(BattleElement weak, BattleElement resist)
+        {
+            if (weak == Weak && resist == Resist) return this;
+            var d = (MonsterDef)MemberwiseClone();
+            d.Weak = weak;
+            d.Resist = resist;
+            return d;
+        }
     }
 
     /// <summary>Sách quái: thông số cố định của từng loại (chỉnh ở đây). Tên tiếng Việt hiện trên HUD.</summary>

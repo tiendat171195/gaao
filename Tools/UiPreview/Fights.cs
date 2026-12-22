@@ -7,6 +7,7 @@ using PawAI.Battle;
 using PawAI.Battle.View;
 using PawAI.Core;
 using PawAI.Pet;
+using PawAI.Tests;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -173,7 +174,7 @@ namespace UiPreview
             TowerService tower = Tower(floor - 1, out EvolutionService evo);
             TowerFloor f = TowerBook.Get(floor);
             EvolutionStage stage = f.Stage;
-            BattleElement el = stage == EvolutionStage.Baby ? BattleElement.None : mine;
+            BattleElement el = stage >= EvolutionStage.Adult ? mine : BattleElement.None;   // bé người chơi chỉ có hệ từ Adult (G58)
             AdultForm form = stage >= EvolutionStage.Adult ? (AdultForm)(int)el : AdultForm.None;
             PetStats stats = StatsRules.Compute(stage, form, 1f, cfg.Stats);
             TowerFight fight = TowerFights.Build(f, HunterStats.From(stats), new BattleKit(el, (int)stage, (int)Species.Cat, 0), TowerService.FoeStatsFor(f, cfg.Stats), seed);
@@ -185,7 +186,7 @@ namespace UiPreview
             s.Register(evo);
             s.Register<ILog>(new NullLog());
             var local = new LocalController();
-            IDuelController player = pin || kite || hug ? new Rusher(seed + 1, kite ? 0.9f : 0.3f, true) { Style = kite ? 2 : 0 } : new Player(seed + 1) { Lose = lose };
+            IDuelController player = pin || kite || hug ? new PressingPlayer(seed + 1, kite ? 0.9f : 0.3f, true) { Style = kite ? PressStyle.Kite : PressStyle.Press } : new Player(seed + 1) { Lose = lose };
             var session = new DuelSession(fight.Sim, player, fight.Foe);
             var opt = new DuelOptions
             {

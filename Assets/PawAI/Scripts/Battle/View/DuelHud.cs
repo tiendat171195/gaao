@@ -265,12 +265,12 @@ namespace PawAI.Battle.View
         }
 
         /// <summary>Khắc hệ: +1 bé mình khắc đối thủ, -1 bị khắc, 0 không (ẩn).</summary>
-        public void SetMatchup(int match)
+        public void SetMatchup(int match, bool monster = false)
         {
             _matchTag.gameObject.SetActive(match != 0);
             if (match == 0) return;
             _matchTag.color = match > 0 ? new Color(0.16f, 0.55f, 0.3f, 0.92f) : new Color(0.7f, 0.2f, 0.22f, 0.92f);
-            _matchText.text = match > 0 ? "Bạn khắc hệ" : "Bị khắc hệ";
+            _matchText.text = match > 0 ? "Bạn khắc hệ" : monster ? "Quái kháng hệ" : "Bị khắc hệ";
         }
 
         /// <summary>Nhãn nhỏ dưới đồng hồ (vd "ĐẤU TẬP").</summary>

@@ -57,7 +57,8 @@ namespace PawAI.Battle
                                        DuelConfig cfg = null, TowerConfig tc = null, bool allSpecies = false)
         {
             tc = tc ?? TowerBook.Config;
-            cfg = cfg ?? new DuelConfig();
+            cfg = cfg ?? new DuelConfig { DurationSeconds = tc.TimeLimit };
+            cfg.TimeoutLoser = 0;
             cfg.Hazard = f.Theme != null ? f.Theme.Hazard : DuelHazard.None;
             HunterStats fs = HunterStats.From(foe);
             fs.Atk *= f.AtkFactor;   // chỉ đổi đòn trong trận, không đổi lực chiến ghi trên bản đồ
@@ -67,7 +68,7 @@ namespace PawAI.Battle
                 int st = Math.Max(0, Math.Min(tc.MonsterHpMul.Length - 1, (int)f.Stage));
                 fs.Hp *= tc.MonsterHpMul[st] * tc.MonsterHp;
                 fs.Atk *= tc.MonsterAtkMul[st] * tc.MonsterAtk;
-                fight.Sim = new DuelSimulation(me, myKit, new DuelMonsterSpec { Kind = f.MonsterKind, Stats = fs, Elite = f.Elite }, seed, cfg);
+                fight.Sim = new DuelSimulation(me, myKit, new DuelMonsterSpec { Kind = f.MonsterKind, Stats = fs, Elite = f.Elite, Weak = f.Weak, Resist = f.Resist }, seed, cfg);
                 fight.Foe = new LocalController();
                 fight.FoeKit = new BattleKit(BattleElement.None, (int)f.Stage);
                 fight.FoeSpecies = Species.Cat;

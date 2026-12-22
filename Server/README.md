@@ -35,7 +35,7 @@ Kiểm tra máy chủ:
 curl http://localhost:5080/
 ```
 
-Phải ra `PawAI server OK · proto 2`.
+Phải ra `PawAI server OK · proto 7` (số này là `NetProto.Version`; game và máy chủ phải cùng số).
 
 **Nối điện thoại vào máy Mac** (cùng Wi-Fi, chỉ áp dụng cho bản **Dev**):
 

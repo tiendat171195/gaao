@@ -240,6 +240,44 @@ namespace PawAI.Tests
             }
         }
 
+        /// <summary>22/12/2026: xong chiêu riêng trùm chỉ nghỉ như đòn thường. Trước đó nó chờ luôn 7 giây hồi chiêu rồi mới đánh tiếp, đứng im cho bé cào.</summary>
+        [Test]
+        public void Boss_AfterSpecial_AttacksAgainSoon()
+        {
+            int bosses = 0;
+            foreach (MonsterDef def in MonsterBook.All)
+            {
+                if (!def.Boss) continue;
+                bosses++;
+                var sim = new HuntSimulation(Plan(3000f, def.Kind), Pet, 11, null, CatBaby);
+                HuntMonster boss = PlaceFirst(sim, 2.5f, 0f, 0.5f);
+                boss.Hp = boss.MaxHp * sim.Config.PhaseTwoBelow + 1f;
+                Run(sim, z => boss.BossPhase == 1, 600);
+                float idle = -1f, longest = 0f;
+                int seen = 0;
+                bool special = false;
+                for (int i = 0; i < 6000 && sim.Outcome == HuntOutcome.None && seen < 3; i++)
+                {
+                    sim.Hunter.Hp = sim.Hunter.MaxHp;   // không ai gục, trùm không nổi giận, không bị phá thế
+                    boss.Hp = boss.MaxHp * 0.5f;
+                    boss.Poise = 0f;
+                    sim.Step();
+                    if (boss.Phase == MonsterPhase.Recover) special = boss.Attack == def.Special;
+                    else if (boss.Phase == MonsterPhase.Approach && special) idle = idle < 0f ? 0f : idle + sim.Config.TickSeconds;
+                    else if (boss.Phase == MonsterPhase.Windup && idle >= 0f)
+                    {
+                        longest = Math.Max(longest, idle);
+                        idle = -1f;
+                        special = false;
+                        seen++;
+                    }
+                }
+                Assert.AreEqual(3, seen, def.Name + ": dùng chiêu riêng rồi đánh tiếp");
+                Assert.Less(longest, def.Primary.Cooldown + 1f, def.Name + ": đứng im quá lâu sau chiêu riêng");
+            }
+            Assert.AreEqual(5, bosses);
+        }
+
         [Test]
         public void Stages_HaveVariedGoals()
         {

@@ -44,6 +44,7 @@ namespace PawAI.Battle.View
         private readonly Dictionary<int, DuelStrike> _last = new Dictionary<int, DuelStrike>();
         private readonly List<int> _gone = new List<int>();
         private float _clock;
+        private float _still;   // hết trận được mấy giây: luật đứng yên nên khiên, đạn, vùng báo đang dở phải tự tan
 
         public System.Action<float> Shake;
 
@@ -102,6 +103,7 @@ namespace PawAI.Battle.View
             if (_g == null || _session == null) return;
             float dt = Time.deltaTime;
             _clock += dt;
+            if (_session.Finished) _still += dt;
             foreach (Side s in _sides)
             {
                 s.Moves.FloorY = _root.position.y;
@@ -144,7 +146,7 @@ namespace PawAI.Battle.View
                     _strikes[s.Id] = t;
                 }
                 _last[s.Id] = s;
-                if (s.Done) continue;
+                if (s.Done || _still > 0.2f) continue;
                 float q = 1f - Mathf.Clamp01(s.Delay / t.Delay0);
                 if (s.Kind == DuelStrikeKind.Hazard)   // luật bãi (sét / dung nham): vòng báo màu luật bãi + viền đỏ
                 {
@@ -230,9 +232,9 @@ namespace PawAI.Battle.View
         {
             foreach (DuelShot p in Sim.Shots)
             {
-                if (!p.Alive) continue;
+                if (!p.Alive || _still > 0.5f) continue;
                 Side s = _sides[p.Owner];
-                Vector3 at = W(p.X, p.Y, 0.55f);
+                Vector3 at = W(p.X + p.VX * _still, p.Y + p.VY * _still, 0.55f);
                 Vector3 v = new Vector3(p.VX, 0f, p.VY);
                 MoveStyle st = StyleOf(p.Skill);
                 if (st != MoveStyle.None && s.Moves.Shot(st, at, v, dt)) continue;
@@ -254,29 +256,30 @@ namespace PawAI.Battle.View
                 DrawMonster(f, s, dt);
                 return;
             }
-            Vector3 c = CenterOf(s), feet = Ground(h.X, h.Y);
-            bool hidden = h.Invisible || (i != _me && Sim.FogHides(_me));
+            Vector3 c = CenterOf(s), feet = _still > 0f ? FeetOf(s) + Vector3.up * 0.03f : Ground(h.X, h.Y);   // cảnh kết: hình có thể đã đi khỏi chỗ đứng cũ
+            bool hidden = _still <= 0f && (h.Invisible || (i != _me && Sim.FogHides(_me)));
             if (s.Villain && !hidden)
             {
                 VillainLook.Draw(_g, s.View, s.Boss, _clock, dt, ref s.SmokeAcc);
                 Thorns(s, f, dt);
             }
-            if (f.Boss != DuelBossKind.None && f.RoarLeft > 0f)   // boss gầm sang giai đoạn 2: sóng đỏ
+            if (f.Boss != DuelBossKind.None && f.RoarLeft > 0f && _still <= 0f)   // boss gầm sang giai đoạn 2: sóng đỏ
                 _g.Draw(new Glow { Pos = feet, Size = 3f * (1f - f.RoarLeft / Sim.Config.BossRoarSeconds) + 0.5f, Color = new Color(2.6f, 0.3f, 0.3f), Shape = GlowShape.Ring, Facing = GlowFacing.Ground, Opacity = 0.4f });
             if (f.Enraged && Random.value < dt * 10f) _g.Emit(new Glow { Pos = c + MoveFx.Jitter(0.3f), Vel = Vector3.up * 1.2f, Color = new Color(2.6f, 0.4f, 0.25f), Size = 0.12f, EndSize = 0f, Life = 0.5f });
-            bool buff = h.Buff != null && h.BuffLeft > 0f;
-            if (buff) s.Moves.DrawGuard(c, feet, Mathf.Clamp01(h.BuffLeft / 0.3f), h.Buff.AuraRadius, dt);
-            if (h.Shield > 0f && !buff)
+            float guard = h.BuffLeft - _still;
+            bool buff = h.Buff != null && guard > 0f;
+            if (buff) s.Moves.DrawGuard(c, feet, Mathf.Clamp01(guard / 0.3f), h.Buff.AuraRadius, dt);
+            if (h.Shield > 0f && !buff && _still <= 0f)
                 _g.Draw(new Glow { Pos = c, Size = 1.4f, Color = GlowFx.Hdr(ElementPalette.Water.Main, 0.7f), Shape = GlowShape.Ring, Opacity = 0.3f });
-            if (s.Plates != null) s.Plates.SetTarget(h.ArmorLeft > 0f || (buff && f.Kit.Element == BattleElement.Steel) ? 1f : 0f);
-            if (h.Action == HunterAction.Lunge) s.Moves.DashTrail((int)f.Melee.Dash, c, feet, ForwardOf(s), dt);
+            if (s.Plates != null) s.Plates.SetTarget(h.ArmorLeft - _still > 0f || (buff && f.Kit.Element == BattleElement.Steel) ? 1f : 0f);
+            if (h.Action == HunterAction.Lunge && _still <= 0f) s.Moves.DashTrail((int)f.Melee.Dash, c, feet, ForwardOf(s), dt);
             if (f.UltimateDef != null && Sim.RageFull(i))
             {
                 ElementPalette rp = f.Kit.Element == BattleElement.None ? ElementPalette.Rage : s.Pal;
                 _g.Draw(new Glow { Pos = feet, Size = 1.8f * (1f + 0.06f * Mathf.Sin(_clock * 7f)), Color = GlowFx.Hdr(rp.Main, 0.8f), Shape = GlowShape.Ring, Facing = GlowFacing.Ground, Angle = -_clock * 30f, Opacity = 0.25f });
             }
-            if (h.Invisible && Random.value < dt * 12f) s.Moves.Smoke(c, ElementPalette.Shadow, 1, 0.6f);
-            if (f.Stunned && Random.value < dt * 6f) _g.Twinkle(c + Vector3.up * 0.5f + MoveFx.Jitter(0.2f), Gold, 0.4f, 0.3f);
+            if (h.Invisible && _still <= 0f && Random.value < dt * 12f) s.Moves.Smoke(c, ElementPalette.Shadow, 1, 0.6f);
+            if (f.Stunned && _still <= 0f && Random.value < dt * 6f) _g.Twinkle(c + Vector3.up * 0.5f + MoveFx.Jitter(0.2f), Gold, 0.4f, 0.3f);
         }
 
         // ================================================================== sự kiện
