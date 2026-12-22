@@ -18,12 +18,13 @@ namespace PawAI.Garden.Scenery
                 case PropKind.Tree: return (it.Model ?? TreeGen.Build(it.Tree, it.Seed, it.Scale)).Mesh;
                 case PropKind.FarTree: return TreeGen.Distant(it.Tree, it.Seed, it.Scale);
                 case PropKind.Bush: return TreeGen.Bush(it.Seed, it.Scale, it.Tint, it.Flag);
-                case PropKind.Rock: return RockGen.Rock(it.Seed, it.Size, it.Moss, it.Wet, it.Faceted, Math.Max(it.Size.X, it.Size.Z) < 0.45f || !it.Inside ? 1 : 2);
+                case PropKind.Rock: return RockGen.Rock(it.Seed, it.Size, it.Moss, it.Wet, it.Faceted, RockGen.DetailFor(Math.Max(it.Size.X, it.Size.Z), it.Inside), it.Tint);
                 case PropKind.SteppingStone: return RockGen.SteppingStone(it.Seed, it.Scale, it.Outline);
                 case PropKind.Flower: return FloraGen.Flower(it.Flower, it.Seed);
                 case PropKind.Reeds: return FloraGen.Reeds(it.Seed, 0.9f * it.Scale);
                 case PropKind.LilyPad: return FloraGen.LilyPad(it.Seed, it.Scale, it.Flag);
                 case PropKind.Lotus: return FloraGen.Lotus(it.Seed, it.Scale, it.Flag);   // Flag = bông dựng riêng, nở theo giờ
+                case PropKind.Clump: return FloraGen.Clump(it.Clump, it.Seed, 1f, it.Tint);
                 case PropKind.Mushroom: return FloraGen.Mushroom(it.Seed);
                 case PropKind.FencePost:
                 {
@@ -51,7 +52,7 @@ namespace PawAI.Garden.Scenery
         /// <summary>Đặt món vào thế giới: co giãn (hoa, nấm, đá lát đã tự tính cỡ thì 1) → xoay Yaw → dời tới Pos.</summary>
         public static Matrix4x4 Place(SceneryItem it)
         {
-            float s = it.Kind == PropKind.Flower || it.Kind == PropKind.Mushroom ? it.Scale : 1f;
+            float s = it.Kind == PropKind.Flower || it.Kind == PropKind.Mushroom || it.Kind == PropKind.Clump ? it.Scale : 1f;
             float yaw = it.Kind == PropKind.FenceRails ? 0f : it.Yaw;
             return Shapes.Place(it.Pos, yaw, s);
         }
@@ -67,7 +68,7 @@ namespace PawAI.Garden.Scenery
             foreach (SceneryItem it in items)
             {
                 if (include != null && !include(it)) continue;
-                string key = it.Kind + "|" + it.Seed + "|" + it.Scale.ToString("0.###") + "|" + it.Size + "|" + it.Flag + "|" + (it.Tint.HasValue ? it.Tint.Value.ToString() : "-");
+                string key = it.Kind + "|" + it.Seed + "|" + (it.Kind == PropKind.Clump ? "1" : it.Scale.ToString("0.###")) + "|" + it.Size + "|" + it.Flag + "|" + (it.Tint.HasValue ? it.Tint.Value.ToString() : "-");
                 if (it.Kind == PropKind.FenceRails || it.Model != null || !cache.TryGetValue(key, out MeshData src))
                 {
                     src = For(it);

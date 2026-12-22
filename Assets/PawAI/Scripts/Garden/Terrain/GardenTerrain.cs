@@ -159,7 +159,12 @@ namespace PawAI.Garden
         public readonly float CascadeAlong, PoolAlong;
         public const float PoolHalf = 0.45f, PoolWiden = 0.2f, PoolDeepen = 0.05f;
 
+        /// <summary>Độ dài suối (m, dọc dòng).</summary>
+        public readonly float StreamLength;
+
         private readonly float _streamMinX, _streamMaxX, _streamMinZ, _streamMaxZ;
+        private readonly float[] _streamLevel;   // độ cao mặt nước mỗi LevelStep m dọc suối (chỉ đi xuống)
+        private const float LevelStep = 0.1f;
 
         public GardenTerrain(GardenLayout layout)
         {
@@ -169,11 +174,14 @@ namespace PawAI.Garden
             GardenZone memorial = layout.Get(ZoneType.Memorial);
             KnollCenter = memorial != null ? memorial.Center + new Vector2(0.3f, 0.2f) : new Vector2(8.3f, 12.2f);
 
+            // 22/12: uốn khúc như suối thật (trước là 1 dải gần thẳng), chỗ thắt chỗ phình theo StreamHalf
             Stream = CatmullRom(new[]
             {
                 new Vector2(9.3f, 9.9f), new Vector2(8.9f, 8.9f), new Vector2(8.3f, 8.0f), new Vector2(8.08f, 7.6f),
-                new Vector2(7.85f, 6.4f), new Vector2(7.65f, 4.9f), new Vector2(7.45f, 3.6f), new Vector2(7.38f, 2.7f),
+                new Vector2(7.96f, 6.85f), new Vector2(7.4f, 6.1f), new Vector2(7.3f, 5.3f), new Vector2(7.82f, 4.5f),
+                new Vector2(7.78f, 3.65f), new Vector2(7.38f, 2.7f),
             }, 6);
+            StreamLength = PolylineLength(Stream);
             CascadeAt = new Vector2(8.12f, TerraceZ(8.12f));
             PolylineDistance(Stream, CascadeAt, out CascadeAlong);
             PoolAlong = CascadeAlong + 0.55f;
@@ -192,6 +200,12 @@ namespace PawAI.Garden
 
             BuildPaths(layout);
             BuildPads(layout);
+            _streamLevel = new float[(int)Math.Ceiling(StreamLength / LevelStep) + 1];
+            for (int i = 0; i < _streamLevel.Length; i++)
+            {
+                float y = HeightAt(PolylinePoint(Stream, Math.Min(StreamLength, i * LevelStep), out _)) + StreamWater;
+                _streamLevel[i] = i == 0 ? y : Math.Min(_streamLevel[i - 1], y);   // nước không chảy ngược lên
+            }
         }
 
         /// <summary>Địa hình của vườn mặc định.</summary>
@@ -290,7 +304,7 @@ namespace PawAI.Garden
             float d = PolylineDistance(Stream, new Vector2(x, z), out float along);
             float spring = Smooth(0.9f, 0f, along);   // mạch nước: vũng nhỏ rộng hơn ở đầu suối
             float pool = PoolWeight(along);
-            float half = StreamHalfWidth + 0.25f * spring + PoolWiden * pool;
+            float half = StreamHalf(along);
             if (d >= half + 0.25f) return h;
             // vũng dưới thác: sâu dần tới giữa vũng rồi giữ nguyên xuôi dòng (lòng suối không dốc ngược lên)
             float deepen = along < PoolAlong ? pool : 1f;
@@ -343,21 +357,50 @@ namespace PawAI.Garden
             return Math.Max(0f, Pond.Level - HeightAt(p));
         }
 
+        /// <summary>Nửa bề rộng lòng suối (m) ở quãng đường `along`: chỗ thắt chỗ phình, loe ở mạch nước, vũng chân thác và cửa hồ.</summary>
+        public float StreamHalf(float along) =>
+            StreamHalfWidth * Lerp(0.8f, 1.3f, Noise(along * 0.85f, 4.2f, 61)) + 0.25f * Smooth(0.9f, 0f, along) + PoolWiden * PoolWeight(along)
+            + 0.14f * Smooth(StreamLength - 1.6f, StreamLength - 0.5f, along);
+
+        /// <summary>Độ cao mặt nước suối ở quãng đường `along`.</summary>
+        public float StreamLevel(float along)
+        {
+            float k = Clamp(along / LevelStep, 0f, _streamLevel.Length - 1.001f);
+            int i = (int)k;
+            return Lerp(_streamLevel[i], _streamLevel[i + 1], k - i);
+        }
+
+        /// <summary>1 trong lòng suối + bờ suối (toàn sỏi cuội, không lộ đá tảng), 0 ở ngoài và ở vách thác.</summary>
+        public float StreamBed(Vector2 p)
+        {
+            if (p.X < _streamMinX || p.X > _streamMaxX || p.Y < _streamMinZ || p.Y > _streamMaxZ) return 0f;
+            float d = PolylineDistance(Stream, p, out float along);
+            return Smooth(StreamHalf(along) + 0.5f, StreamHalf(along) + 0.3f, d) * Smooth(0.75f, 1.15f, Vector2.Distance(p, CascadeAt));
+        }
+
+        /// <summary>Độ sâu nước suối tại p (m); 0 = khô / không phải suối.</summary>
+        public float StreamDepthAt(Vector2 p)
+        {
+            if (p.X < _streamMinX || p.X > _streamMaxX || p.Y < _streamMinZ || p.Y > _streamMaxZ) return 0f;
+            float d = PolylineDistance(Stream, p, out float along);
+            return d > StreamHalf(along) + 0.25f ? 0f : Math.Max(0f, StreamLevel(along) - HeightAt(p));
+        }
+
         /// <summary>Trong lòng suối (có nước chảy) không; `surface` = độ cao mặt nước suối.</summary>
         public bool InStream(Vector2 p, out float surface)
         {
             surface = 0f;
             if (p.X < _streamMinX || p.X > _streamMaxX || p.Y < _streamMinZ || p.Y > _streamMaxZ) return false;
             float d = PolylineDistance(Stream, p, out float along);
-            if (d > (StreamHalfWidth + PoolWiden * PoolWeight(along)) * 0.8f) return false;
-            surface = HeightAt(p) + StreamWater;
+            if (d > StreamHalf(along) * 0.8f) return false;
+            surface = StreamLevel(along);
             return true;
         }
 
         /// <summary>Chỗ suối chảy vào hồ (điểm đầu tiên trên suối nằm trong hồ) + hướng nước chảy vào (shader: gợn + bọt ở cửa suối).</summary>
         public Vector2 StreamMouth(out Vector2 dir)
         {
-            float len = PolylineLength(Stream);
+            float len = StreamLength;
             for (float a = 0f; a <= len; a += 0.05f)
             {
                 Vector2 p = PolylinePoint(Stream, a, out dir);
@@ -447,18 +490,21 @@ namespace PawAI.Garden
             }
             else
             {
-                float r = Vector2.Distance(p, Pond.Center);
-                float edge = Pond.ShoreRadius(angle) + Pond.BankWidth(angle);
-                m.Path *= Smooth(edge - 0.3f, edge + 0.5f, r);   // lối mòn dừng trước bãi cát
-                m.Sand = Math.Max(m.Sand, b * Smooth(edge + 0.5f, edge - 0.1f, r));
-                m.Rock = Math.Max(m.Rock, (1f - b) * 0.85f * Smooth(edge + 0.25f, edge - 0.15f, r));
+                float r = Vector2.Distance(p, Pond.Center), shore = Pond.ShoreRadius(angle), bank = Pond.BankWidth(angle);
+                m.Path *= Smooth(shore + bank - 0.3f, shore + bank + 0.5f, r);   // lối mòn dừng trước bãi cát
+                // bờ sỏi không còn là 1 vành đều (22/12): chỗ sỏi tràn rộng, chỗ cỏ mọc ra sát mép nước; bãi tắm luôn chừa đủ rộng
+                float wob = Smooth(0.3f, 0.7f, Fbm(x * 0.75f, z * 0.75f, 2, 87)) + 0.3f * (Fbm(x * 2.6f, z * 2.6f, 2, 88) - 0.5f);
+                float beach = shore + bank * Lerp(0.75f, 1.25f, wob), rocks = shore + bank * Lerp(0.1f, 1.15f, wob);
+                m.Sand = Math.Max(m.Sand, b * Smooth(beach + 0.3f, beach - 0.15f, r));
+                m.Rock = Math.Max(m.Rock, (1f - b) * 0.85f * Smooth(rocks + 0.22f, rocks - 0.14f, r));
             }
 
             // suối: lòng sỏi
             if (x >= _streamMinX && x <= _streamMaxX && z >= _streamMinZ && z <= _streamMaxZ)
             {
-                float ds = PolylineDistance(Stream, p, out _);
-                m.Rock = Math.Max(m.Rock, Smooth(StreamHalfWidth + 0.15f, StreamHalfWidth * 0.5f, ds));
+                float ds = PolylineDistance(Stream, p, out float along);
+                float hs = StreamHalf(along), spill = 0.42f * Smooth(0.35f, 0.75f, Fbm(x * 1.7f, z * 1.7f, 2, 89));   // sỏi tràn lên bờ từng chỗ
+                m.Rock = Math.Max(m.Rock, Smooth(hs + 0.06f + spill, hs * 0.75f + spill * 0.5f, ds));
             }
 
             // dốc gắt: lộ đá (vách thác) / đất (mép sân sau)

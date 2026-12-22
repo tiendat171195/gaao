@@ -63,7 +63,7 @@ namespace PawAI.Garden.Scenery
             var o = new List<WaterSpot>();
             if (t == null) return o;
             // bờ suối
-            float len = PolylineLength(t.Stream);
+            float len = t.StreamLength;
             for (float a = 0.8f; a < len - 0.3f; a += 0.6f)
             {
                 if (Math.Abs(a - t.CascadeAlong) < 0.7f) continue;   // ngay mép thác: dốc + nước xiết
@@ -72,7 +72,7 @@ namespace PawAI.Garden.Scenery
                 var n = new Vector2(-dir.Y, dir.X);
                 if (n.LengthSquared() < 1e-6f) continue;
                 n = Vector2.Normalize(n);
-                float half = GardenTerrain.StreamHalfWidth + GardenTerrain.PoolWiden * t.PoolWeight(a);
+                float half = t.StreamHalf(a);
                 for (int side = -1; side <= 1; side += 2)
                 {
                     Vector2 stand = p + n * (side * (half + 0.3f));
@@ -125,7 +125,7 @@ namespace PawAI.Garden.Scenery
         {
             enter = end = exit = default;
             if (t == null || s == null || !s.Stream) return false;
-            float len = PolylineLength(t.Stream);
+            float len = t.StreamLength;
             PolylineDistance(t.Stream, s.Water, out float at);
             for (int pass = 0; pass < 2; pass++)
             {
@@ -137,7 +137,7 @@ namespace PawAI.Garden.Scenery
                 var n = new Vector2(-dir.Y, dir.X);
                 if (n.LengthSquared() < 1e-6f) continue;
                 n = Vector2.Normalize(n);
-                float half = GardenTerrain.StreamHalfWidth + GardenTerrain.PoolWiden * t.PoolWeight(to);
+                float half = t.StreamHalf(to);
                 // lên bờ cùng phía với chỗ vừa vọc (bé quen đường), không được thì bờ bên kia
                 float sideOfSpot = Vector2.Dot(s.Stand - enter, n) >= 0f ? 1f : -1f;
                 foreach (float side in new[] { sideOfSpot, -sideOfSpot })

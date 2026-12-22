@@ -75,7 +75,7 @@ Nguồn: `Docs/GDD.md` (G15, G21b), `Docs/SPECIES_SPEC.md` mục 13, `Docs/GARDE
 | Nhóm | Game đã nạp model ngoài? | Chỗ đặt file |
 |---|---|---|
 | Thú (12 file / loài) | **Có** (`SpeciesModel.ExternalFolder`, `ModelCatalog`) | `Assets/PawAI/Resources/Pets/Species/Cat_<Giai đoạn>[_<Hệ>].fbx` |
-| 27 ô cảnh vật vườn | **Có** (`SceneryUnity`, `SceneryCatalog`) | `Assets/PawAI/Resources/Garden/Models/<Tên ô>.fbx` |
+| 34 ô cảnh vật vườn | **Có** (`SceneryUnity`, `SceneryCatalog`) | `Assets/PawAI/Resources/Garden/Models/<Tên ô>.fbx` |
 | 34 ô đồ vật: khu chơi, đồ ăn, đồ chơi, phụ kiện, trang trí | **Có** (`PropCatalog`, `PropModels`) | `Assets/PawAI/Resources/Garden/Props/<Tên ô>.fbx` |
 | Trứng + ổ rơm (Phase 1), bia mộ (sau) | **Chưa**: dựng bằng khối trong code (`LifecycleViews.EggView`) | đề xuất `Resources/Garden/Props/Prop_Egg.fbx`, `Prop_EggNest.fbx` |
 | Model skill, mảnh giáp | **Chưa**: khối hộp + hạt sáng trong `SkillFx`, `HuntFx`, `SpeciesArmor` | đề xuất `Resources/Battle/Fx/<Tên>.fbx` |

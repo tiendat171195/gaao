@@ -106,7 +106,9 @@ Shader "PawAI/Foliage"
                 clip(cover - 0.01);
                 half3 albedo = i.color.rgb * tex.rgb * 2.0;
                 float3 N = normalize(i.normalWS);
-                half3 color = PawAILight(albedo, i.positionWS, N, i.positionCS, _Wrap, 0.08, _Translucency);
+                // bóng lá chỉ lóe trên phần lá sáng của ảnh (22/12): cả tán bóng đều thì phủ 1 lớp sương trắng đục
+                half gloss = 0.07 * saturate(tex.g * 7.0 - 1.0);
+                half3 color = PawAILight(albedo, i.positionWS, N, i.positionCS, _Wrap, gloss, _Translucency);
                 color = MixFog(color, i.fogFactor);
                 return half4(color, cover);
             }

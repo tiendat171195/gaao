@@ -203,7 +203,7 @@ Mục tiêu 60 khung hình / giây trên máy Android tầm trung (URP).
 
 ## 3. Vườn
 
-> **Phase 21:** cảnh vật thiên nhiên + nhà gỗ (cây, rừng xa, bụi, đá, đá lát, hoa, lau, lá súng, sen, nấm, rào, cổng, nhà) giờ là **27 ô model**:
+> **Phase 21:** cảnh vật thiên nhiên + nhà gỗ (cây, rừng xa, bụi, đá, đá lát, hoa, lau, lá súng, sen, nấm, rào, cổng, nhà) giờ là **34 ô model**:
 > thả FBX đúng tên ô vào `Assets/PawAI/Resources/Garden/Models/` là game dùng ở mọi chỗ — chuẩn từng ô, khuôn FBX, lệnh Blender đưa model AI
 > về chuẩn: **[`Docs/GARDEN_SPEC.md`](GARDEN_SPEC.md)**. Mục 3 dưới đây còn dùng cho các khu chơi (ổ ngủ, khay ăn, hình nộm, quầy, hòm thư…) và đồ nhỏ.
 

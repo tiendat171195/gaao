@@ -453,27 +453,26 @@ def daisy(s, rng, c, nrm, R, n, c0, c1, eye, wid=0.2):
 
 
 def c_meadow(s, rng):
-    """Khóm hoa đồng nội: cúc trắng, cánh bướm hồng, thanh cúc xanh, mao lương vàng trên nền lá mảnh."""
-    cols = [lin(c) for c in ('#5F8138', '#6D8F40', '#547531')]
-    for k in range(80):
-        x = rng.normal(0, 0.13)
-        leaf(s, rng, [x, -0.495, rng.uniform(-0.1, 0.02)], [rng.normal(0, 0.4) + x * 1.8, 1, rng.normal(0, 0.12)], [rng.normal(0, 0.8), 0, 1], rng.uniform(0.2, 0.55), lambda t: 0.016 * (1 - t ** 2.2) + 0.001, vary(rng, cols[k % 3], 0.12, 0.07), curl=rng.uniform(0.1, 1.0), fold=0.3, veins=0, n=9, m=1, rib=1.1)
-    heads = stems(s, rng, 30, 0.07, 0.42, -0.12, 0.42, lin('#6F8E45'), 0.0028)
-    for i, (e, d, _) in enumerate(heads):
-        n = [d[0] * 0.8 + rng.normal(0, 0.3), rng.uniform(0.1, 0.7), 1]
-        k = (0, 1, 0, 2, 1, 0, 3, 1, 2, 0)[i % 10]
-        if k == 0:
-            daisy(s, rng, e, n, rng.uniform(0.052, 0.064), 17, lin('#E6E4DA'), lin('#FBFAF5'), lin('#E3AE2C'), 0.17)
-        elif k == 1:
-            c1 = mix(lin('#E79BBE'), lin('#F6D3E1'), rng.random())
-            daisy(s, rng, e, n, rng.uniform(0.066, 0.08), 8, c1 * 0.82, c1, lin('#DDA832'), 0.42)
-        elif k == 2:
-            daisy(s, rng, e, n, rng.uniform(0.045, 0.055), 11, lin('#4C5DB4'), lin('#7D90DE'), lin('#3A3B78'), 0.30)
+    """16 đầu hoa đồng nội nhìn thẳng (4 × 4 ô con, game đặt từng bông ngửa lên trời): hàng dưới cùng cánh bướm hồng, rồi cúc trắng, hoa xanh tím, hàng trên vàng / đỏ."""
+    white, eye = (lin('#E4E1D4'), lin('#FCFBF6')), lin('#E3AE2C')
+    pinks = [('#DE86AE', '#F5CADB'), ('#C75B92', '#E9A0C2'), ('#A83E77', '#D46FA3'), ('#EBC9D8', '#FBF0F4')]
+    for i in range(16):
+        c = [(i % 4 + 0.5) * 0.25 - 0.5, (i // 4 + 0.5) * 0.25 - 0.5, 0.05]
+        n = [rng.normal(0, 0.14), rng.normal(0, 0.14), 1]
+        row, col = i // 4, i % 4
+        if row == 0:
+            a, b = (lin(v) for v in pinks[col])
+            daisy(s, rng, c, n, 0.112, 8, a, b, lin('#DDA832'), 0.42)
+        elif row == 1:
+            daisy(s, rng, c, n, (0.108, 0.1, 0.11, 0.092)[col], (19, 16, 22, 14)[col], *white, eye, (0.16, 0.19, 0.14, 0.2)[col])
+        elif row == 2:
+            a, b, e = (('#3F55B0', '#7088E0', '#39397A'), ('#5A67C2', '#94A2EA', '#40407C'), ('#7A5AB4', '#B296DE', '#D8B048'), ('#8E77C4', '#CDBCEC', '#E0BC58'))[col]
+            daisy(s, rng, c, n, (0.1, 0.096, 0.1, 0.1)[col], (12, 11, 24, 20)[col], lin(a), lin(b), lin(e), (0.28, 0.3, 0.13, 0.15)[col])
+        elif col < 2:
+            blossom(s, rng, c, n, 0.095, 5, lin('#E0A41C'), lin('#F8D850'), lin('#C98E1A'), wid=0.66, notch=0.0, stamens=9)
         else:
-            blossom(s, rng, e, n, rng.uniform(0.035, 0.045), 5, lin('#E2A91F'), lin('#F6D34E'), lin('#D99A1E'), wid=0.66, notch=0.0, stamens=5)
-    for i in range(16):   # nụ
-        e = heads[(i * 7) % len(heads)][2][5] + np.array([rng.normal(0, 0.05), rng.uniform(-0.05, 0.05), 0.05])
-        ball(s, e, 0.011, lin(('#C98AAA', '#D9D7C8', '#5F70BE')[i % 3]), 1.2, 4)
+            a, b = (('#C4301F', '#EE5A3E'), ('#D9701E', '#F6A44A'))[col - 2]
+            blossom(s, rng, c, n, 0.1, 5, lin(a), lin(b), lin('#33281F') if col == 2 else lin('#D99A1E'), wid=0.78, notch=0.02, stamens=11)
 
 
 def c_lotusleaf(s, rng):

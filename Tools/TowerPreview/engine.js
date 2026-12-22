@@ -36,7 +36,9 @@ async function shader(n) {
   const vs = (await text('/glsl/' + n + '.vert')).replace(/\b_entryPointOutput_(\w+)/g, 'vary_$1').replace('#version 300 es', '#version 300 es\nprecision highp float;\nprecision highp int;');
   let fs = await text('/glsl/' + n + '.frag');
   for (const m of fs.matchAll(/^in \w+ \w+ ([A-Za-z0-9]+)_(\w+);/gm)) fs = fs.replace(new RegExp('\\b' + m[1] + '_' + m[2] + '\\b', 'g'), 'vary_' + m[2]);
-  return cache[n] = cache[n] || program(vs, fs, n);
+  const sh = cache[n] || program(vs, fs, n);
+  if (!sh.def) { const r = await fetch('/glsl/' + n + '.props.json'); sh.def = r.ok ? await r.json() : {}; }   // số mặc định trong khối Properties của shader
+  return cache[n] = sh;
 }
 
 function set(sh, name, v) {
@@ -265,7 +267,7 @@ window.shot = async function (name, camName, o = {}) {
     gl.useProgram(sh.p);
     for (const [k, v] of Object.entries(globals)) set(sh, k, v);
     set(sh, 'unity_ObjectToWorld', m.model); set(sh, 'unity_WorldToObject', m.inv || (m.inv = invert(m.model)));
-    for (const [k, v] of Object.entries({ ...d.p, ...((L.mats || {})[q.mat] || {}), ...(m.props || {}) })) set(sh, k, v);
+    for (const [k, v] of Object.entries({ ...sh.def, ...d.p, ...((L.mats || {})[q.mat] || {}), ...(m.props || {}) })) set(sh, k, v);
     if (m.tint) set(sh, '_BaseColor', m.tint);
     if (m.fur) { set(sh, '_FurColor', m.fur); set(sh, '_TintAmount', 1); }
     let unit = 0;

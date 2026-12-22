@@ -9,7 +9,7 @@ namespace PawAI.Garden.Scenery
     public enum PropKind : byte
     {
         Tree = 0, Bush = 1, Rock = 2, Flower = 3, Reeds = 4, LilyPad = 5, Mushroom = 6, SteppingStone = 7,
-        FencePost = 8, FenceRails = 9, GatePost = 10, House = 11, FarTree = 12, Lotus = 13,
+        FencePost = 8, FenceRails = 9, GatePost = 10, House = 11, FarTree = 12, Lotus = 13, Clump = 14,
     }
 
     /// <summary>
@@ -28,6 +28,7 @@ namespace PawAI.Garden.Scenery
         public Vector3 End;
         public TreeKind Tree;
         public FlowerKind Flower;
+        public ClumpKind Clump;
         public Vector4? Tint;
         /// <summary>Đá: độ ướt (sát nước), rêu, góc cạnh (false = cuội tròn). Lá súng: Flag = có bông súng. Sen: Flag = bông dựng riêng (nở / khép theo giờ).</summary>
         public float Wet, Moss;
@@ -117,6 +118,7 @@ namespace PawAI.Garden.Scenery
             p.PlaceHideBushes();
             p.PlaceBushes();
             p.PlaceFlowers();
+            p.PlaceClumps();
             p.PlaceMushrooms();
             p.PlaceFarTrees();
             return p;
@@ -141,7 +143,7 @@ namespace PawAI.Garden.Scenery
             if (inside != isIn) return false;
             if (!allowWater && (Terrain.Pond.Depth(q) > 0f || Vector2.Distance(q, Terrain.Pond.Center) < Terrain.Pond.ShoreRadius((float)Math.Atan2(q.Y - Terrain.Pond.Center.Y, q.X - Terrain.Pond.Center.X)) + 0.25f + r))
                 return false;
-            if (PolylineDistance(Terrain.Stream, q, out _) < GardenTerrain.StreamHalfWidth + 0.15f + r) return false;
+            if (PolylineDistance(Terrain.Stream, q, out float along) < Terrain.StreamHalf(along) + 0.15f + r) return false;
             if (PathDistance(q) < pathGap + r) return false;
             if (inside)
             {
@@ -342,37 +344,65 @@ namespace PawAI.Garden.Scenery
                     break;
                 }
             }
-            // lá súng ở chỗ sâu, tránh bãi tắm + khóm sen
-            int lilies = 0;
-            for (int tries = 0; tries < 300 && lilies < 7; tries++)
+            // lá súng (22/12): từng cụm 4–7 lá to nhỏ chen nhau ở chỗ sâu, tránh bãi tắm + khóm sen + khoảng giữa cho bé bơi
+            int lilies = 0, groups = 0;
+            for (int tries = 0; tries < 400 && groups < 5; tries++)
             {
-                Vector2 q = pond.Center + rnd.InDisc() * (pond.Radius0 * 0.95f);
-                float depth = pond.Depth(q, out float s, out float ang);
-                if (depth < 0.3f || s > 0.88f) continue;
+                Vector2 c = pond.Center + rnd.InDisc() * (pond.Radius0 * 0.92f);
+                float depth = pond.Depth(c, out float s, out float ang);
+                if (depth < 0.3f || s > 0.85f) continue;
                 if (Math.Abs(WrapAngle(ang - pond.BeachAngle)) < 1.0f && s > 0.25f) continue;
                 bool clash = false;
                 foreach (SceneryItem o in Items)
-                    if ((o.Kind == PropKind.LilyPad && Vector2.Distance(q, new Vector2(o.Pos.X, o.Pos.Z)) < 0.42f) ||
-                        (o.Kind == PropKind.Lotus && Vector2.Distance(q, new Vector2(o.Pos.X, o.Pos.Z)) < 0.8f)) { clash = true; break; }
+                    if ((o.Kind == PropKind.LilyPad && Vector2.Distance(c, new Vector2(o.Pos.X, o.Pos.Z)) < 0.85f) ||
+                        (o.Kind == PropKind.Lotus && Vector2.Distance(c, new Vector2(o.Pos.X, o.Pos.Z)) < 0.85f)) { clash = true; break; }
                 if (clash) continue;
-                Add(new SceneryItem
+                groups++;
+                int n = 4 + rnd.Int(4), bloom = rnd.Int(3);
+                float a0 = rnd.Range(0f, 2f * Pi);
+                for (int i = 0; i < n; i++)
                 {
-                    Kind = PropKind.LilyPad, Slot = "Plant_LilyPad", Seed = 60 + lilies, Pos = new Vector3(q.X, pond.Level, q.Y), Yaw = rnd.Range(0f, 360f),
-                    Scale = rnd.Range(0.16f, 0.26f), Flag = lilies % 4 == 1, Inside = true,
-                }, 0f);
-                lilies++;
+                    float a = a0 + i * 2.39996f, d = i == 0 ? 0f : 0.2f + 0.085f * i;
+                    Vector2 q = c + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * d;
+                    if (pond.Depth(q) < 0.2f) continue;
+                    Add(new SceneryItem
+                    {
+                        Kind = PropKind.LilyPad, Slot = "Plant_LilyPad", Seed = 60 + lilies, Pos = new Vector3(q.X, pond.Level, q.Y), Yaw = rnd.Range(0f, 360f),
+                        Scale = i == 0 ? rnd.Range(0.2f, 0.27f) : rnd.Range(0.11f, 0.2f), Flag = i == bloom, Inside = true,
+                    }, 0f);
+                    lilies++;
+                }
             }
         }
 
         private void AddRock(Vector2 q, Vector3 size, int seed, float wet, float moss, bool inside, float sink = 0.22f, bool faceted = true)
         {
             float cls = Math.Max(size.X, size.Z);
+            if (cls < 0.16f) { size *= 0.16f / cls; cls = 0.16f; }   // nhỏ hơn nữa thì lẫn vào sỏi của nền
+            float high = size.Y * (1f - sink);
             string slot = cls < 0.35f ? "Rock_Small" : cls < 0.75f ? "Rock_Medium" : "Rock_Large";
             Add(new SceneryItem
             {
                 Kind = PropKind.Rock, Slot = slot, Seed = seed, Pos = G(q, -size.Y * sink), Yaw = Rand(seed, 5, 301) * 360f, Size = size,
-                Scale = 1f, Inside = inside, Block = inside && cls > 0.45f ? cls * 0.4f : 0f, Wet = wet, Moss = moss, Faceted = faceted,
+                Scale = 1f, Inside = inside, Block = inside && cls > 0.36f && high > 0.16f ? cls * 0.42f : 0f, Wet = wet, Moss = moss, Faceted = faceted,
             }, cls * 0.45f);
+        }
+
+        /// <summary>Cỡ hòn đá bề ngang `w`: cao + sâu lệch tự nhiên.</summary>
+        private static Vector3 RockSize(SceneryRng rnd, float w, float low = 0.55f, float high = 0.78f) => new Vector3(w, w * rnd.Range(low, high), w * rnd.Range(0.74f, 0.98f));
+
+        /// <summary>Đá xếp thành cụm: 1 tảng to + vài hòn nhỏ nép quanh (22/12: đá tự nhiên không rải thành hàng đều).</summary>
+        private void RockCluster(SceneryRng rnd, ref int seed, Vector2 at, float big, int small, float wet, float moss, bool inside, float sink, bool check = false)
+        {
+            AddRock(at, RockSize(rnd, big), seed++, wet, moss, inside, sink);
+            float a0 = rnd.Range(0f, 2f * Pi);
+            for (int k = 0; k < small; k++)
+            {
+                float a = a0 + k * 2.1f + rnd.Range(-0.4f, 0.4f), w = big * rnd.Range(0.28f, 0.52f);
+                Vector2 q = at + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * (big * 0.46f + w * rnd.Range(0.3f, 0.6f));
+                if (check && !Free(q, w * 0.3f, inside, pathGap: 0.55f, respectPads: false)) continue;
+                AddRock(q, RockSize(rnd, w, 0.48f, 0.7f), seed++, wet, moss * 0.8f, inside, 0.3f, rnd.Chance(0.5f));
+            }
         }
 
         private void PlaceRocks()
@@ -380,76 +410,75 @@ namespace PawAI.Garden.Scenery
             PondShape pond = Terrain.Pond;
             var rnd = new SceneryRng(613);
             int seed = 1000;
-            // bờ đá hồ: đá to nhỏ xen kẽ, vài tảng nhô dưới nước
-            for (float a = -1.25f; a < 2.3f; a += rnd.Range(0.26f, 0.4f))
+            // bờ đá hồ: từng cụm, giữa các cụm chừa chỗ cho lau sậy + cỏ mọc ra sát nước. Phía camera (góc −1,2) đá thấp để không che mặt hồ
+            foreach ((float a0, float big, int small) in new[] { (-1.2f, 0.4f, 3), (-0.6f, 0.62f, 4), (0.05f, 0.82f, 4), (0.66f, 0.66f, 3), (1.7f, 0.95f, 4), (2.22f, 0.56f, 3) })
             {
-                if (pond.BeachFactor(a) > 0.3f) continue;
-                float off = rnd.Chance(0.3f) ? rnd.Range(-0.3f, -0.1f) : rnd.Range(0.05f, 0.3f);
-                float sz = rnd.Range(0.35f, 0.8f);
-                AddRock(pond.ShorePoint(a, off), new Vector3(sz, sz * rnd.Range(0.5f, 0.75f), sz * rnd.Range(0.75f, 1f)), seed++, 1f, 0.3f, true, 0.25f);
+                float a = a0 + rnd.Range(-0.06f, 0.06f);
+                RockCluster(rnd, ref seed, pond.ShorePoint(a, 0.06f), big, small, 1f, 0.5f, true, 0.3f);
+            }
+            for (int k = 0; k < 4; k++)   // vài tảng chìm dưới nước nông, thấy mờ mờ
+            {
+                float a = -0.9f + k * 0.8f;
+                AddRock(pond.ShorePoint(a, -rnd.Range(0.35f, 0.6f)), RockSize(rnd, rnd.Range(0.4f, 0.65f)), seed++, 1f, 0f, true, 0.35f, false);
             }
             // vài viên đá nhỏ ở 2 rìa bãi tắm
             foreach (float da in new[] { -0.75f, 0.8f })
-            {
-                Vector2 q = pond.ShorePoint(pond.BeachAngle + da, 0.15f);
-                AddRock(q, new Vector3(0.3f, 0.17f, 0.25f), seed++, 0.6f, 0.2f, true, 0.3f, false);
-            }
-            // thác: 2 tảng đá to 2 bên mép thác + 1 tảng dưới chân thác + 1 phiến làm mép đổ nước
-            Vector2 cas = Terrain.CascadeAt;
-            PolylineDistance(Terrain.Stream, cas, out float at);
-            PolylinePoint(Terrain.Stream, at, out Vector2 dir);
-            var side = new Vector2(-dir.Y, dir.X);
-            AddRock(cas + side * 0.62f, new Vector3(0.85f, 0.95f, 0.8f), seed++, 0.8f, 0.45f, true, 0.18f);
-            AddRock(cas - side * 0.65f, new Vector3(0.9f, 0.85f, 0.85f), seed++, 0.8f, 0.45f, true, 0.18f);
-            AddRock(cas - dir * 0.45f + side * 0.15f, new Vector3(0.75f, 0.3f, 0.5f), seed++, 0.9f, 0.5f, true, 0.35f);
-            AddRock(cas + dir * 0.7f - side * 0.45f, new Vector3(0.5f, 0.32f, 0.45f), seed++, 1f, 0.2f, true, 0.3f, false);
+                for (int k = 0; k < 3; k++)
+                {
+                    float w = rnd.Range(0.14f, 0.32f);
+                    AddRock(pond.ShorePoint(pond.BeachAngle + da + (k - 1) * 0.13f, rnd.Range(0f, 0.3f)), RockSize(rnd, w, 0.5f, 0.65f), seed++, 0.6f, 0.15f, true, 0.32f, false);
+                }
+            PlaceFallRocks(rnd, ref seed);
             // mạch nước: vòng đá quanh đầu suối
-            Vector2 spring = Terrain.Stream[0];
+            Vector2 spring = Terrain.Stream[0], cas = Terrain.CascadeAt;
             for (int i = 0; i < 6; i++)
             {
-                float a = i / 6f * 2f * Pi + 0.4f;
+                float a = i / 6f * 2f * Pi + 0.4f, w = rnd.Range(0.3f, 0.52f);
                 if (i == 3) continue;   // chỗ nước chảy ra
-                AddRock(spring + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * 0.62f, new Vector3(0.36f, 0.26f, 0.3f), seed++, 0.6f, 0.6f, true, 0.3f);
+                AddRock(spring + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * 0.66f, RockSize(rnd, w), seed++, 0.6f, 0.75f, true, 0.28f);
             }
-            // 2 bên suối: đá cuội nhỏ
-            float len = PolylineLength(Terrain.Stream);
-            for (float a = 0.9f; a < len - 0.6f; a += rnd.Range(0.6f, 1.0f))
+            // suối: đá cuội 2 bên bờ (dày ở chỗ uốn khúc) + vài hòn nhô giữa dòng cho nước lượn quanh
+            float len = Terrain.StreamLength;
+            for (float a = 0.9f; a < len - 0.5f; a += rnd.Range(0.34f, 0.62f))
             {
                 Vector2 c = PolylinePoint(Terrain.Stream, a, out Vector2 d2);
-                if (Vector2.Distance(c, cas) < 1.0f || pond.Depth(c) > 0f) continue;
+                if (Vector2.Distance(c, cas) < 1.15f || pond.Depth(c) > 0f) continue;
+                float half = Terrain.StreamHalf(a), w = rnd.Range(0.14f, 0.34f);
                 var sd = new Vector2(-d2.Y, d2.X) * (rnd.Chance(0.5f) ? 1f : -1f);
-                AddRock(c + sd * rnd.Range(0.36f, 0.5f), new Vector3(rnd.Range(0.16f, 0.3f), rnd.Range(0.1f, 0.16f), rnd.Range(0.14f, 0.25f)), seed++, 0.5f, 0.3f, true, 0.3f, false);
+                bool mid = rnd.Chance(0.22f);
+                AddRock(c + sd * (mid ? half * rnd.Range(0.1f, 0.5f) : half + rnd.Range(0.02f, 0.2f)), RockSize(rnd, mid ? w * 0.75f : w, 0.5f, 0.72f), seed++, mid ? 1f : 0.7f, mid ? 0.1f : 0.45f, true, 0.3f, false);
             }
-            // mép sân sau: hàng đá viền dọc đỉnh dốc (đá dẹt lún nửa) + vài tảng to giữa dốc — nhìn từ camera thấy rõ bậc cao, chừa lối lên
-            for (float x = Terrain.Layout.Min.X + 0.5f; x < Terrain.Layout.Max.X - 0.4f; x += rnd.Range(0.42f, 0.6f))
+            // mép sân sau: cụm đá lún nửa ở vai dốc, thưa dần (chỗ trống để cây thấp mọc) — nhìn từ camera thấy rõ bậc cao, chừa lối lên
+            for (float x = Terrain.Layout.Min.X + 0.7f; x < Terrain.Layout.Max.X - 0.5f; x += rnd.Range(1.0f, 1.9f))
             {
-                float z = GardenTerrain.TerraceZ(x) + GardenTerrain.TerraceHalf * 0.78f + rnd.Range(-0.1f, 0.1f);
-                var q = new Vector2(x, z);
-                if (Vector2.Distance(q, cas) < 1.7f) continue;
-                if (!Free(q, 0.18f, true, pathGap: 0.75f, respectPads: false)) continue;
+                var q = new Vector2(x, GardenTerrain.TerraceZ(x) + GardenTerrain.TerraceHalf * rnd.Range(0.35f, 0.8f));
+                if (Vector2.Distance(q, cas) < 1.9f) continue;
+                float big = rnd.Range(0.32f, 0.72f);
+                if (!Free(q, big * 0.45f, true, pathGap: 0.8f, respectPads: false)) continue;
                 bool padHit = false;
                 foreach (TerrainPad pad in Terrain.Pads)
-                    if (Vector2.Distance(q, pad.Center) < pad.Radius * 0.7f) { padHit = true; break; }
-                if (padHit) continue;
-                float sz = rnd.Range(0.24f, 0.42f);
-                AddRock(q, new Vector3(sz, sz * rnd.Range(0.45f, 0.6f), sz * rnd.Range(0.7f, 0.95f)), seed++, 0f, 0.65f, true, 0.38f, false);
+                    if (Vector2.Distance(q, pad.Center) < pad.Radius * 0.75f) { padHit = true; break; }
+                if (!padHit) RockCluster(rnd, ref seed, q, big, 1 + rnd.Int(3), 0f, 0.8f, true, 0.34f, true);
             }
-            for (float x = Terrain.Layout.Min.X + 1.2f; x < Terrain.Layout.Max.X - 0.8f; x += rnd.Range(1.8f, 3f))
+            // cạnh gốc cây: 1 tảng rêu nép vào rễ (cây + đá + dương xỉ thành 1 góc nhỏ)
+            foreach (TreeSpot t in Trees)
             {
-                float z = GardenTerrain.TerraceZ(x) + rnd.Range(-0.4f, 0.3f);
-                var q = new Vector2(x, z);
-                if (Vector2.Distance(q, cas) < 1.7f) continue;
-                if (!Free(q, 0.35f, true, pathGap: 0.9f)) continue;
-                float sz = rnd.Range(0.45f, 0.75f);
-                AddRock(q, new Vector3(sz, sz * rnd.Range(0.5f, 0.7f), sz * rnd.Range(0.7f, 1f)), seed++, 0f, 0.55f, true, 0.3f);
+                if (t.Kind == TreeKind.Cherry || t.Kind == TreeKind.Willow || rnd.Chance(0.35f)) continue;
+                for (int tries = 0; tries < 8; tries++)
+                {
+                    float a = rnd.Range(0f, 2f * Pi), big = rnd.Range(0.34f, 0.6f);
+                    Vector2 q = new Vector2(t.Base.X, t.Base.Z) + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * (t.TrunkRadius + big * 0.5f + 0.16f);
+                    if (!Terrain.Layout.Contains(q, 0.4f) || PathDistance(q) < 0.8f || Terrain.PadMask(q.X, q.Y) > 0.2f || Terrain.WaterSurface(q, out _)) continue;
+                    RockCluster(rnd, ref seed, q, big, 1 + rnd.Int(2), 0f, 0.95f, true, 0.3f, true);
+                    break;
+                }
             }
-            // rải rác trong vườn (cạnh gốc cây, góc rào) + ngoài rào
-            for (int tries = 0, n = 0; tries < 300 && n < 7; tries++)
+            // rải rác trong vườn (góc rào) + ngoài rào
+            for (int tries = 0, n = 0; tries < 300 && n < 5; tries++)
             {
                 var q = new Vector2(rnd.Range(Terrain.Layout.Min.X + 0.6f, Terrain.Layout.Max.X - 0.6f), rnd.Range(Terrain.Layout.Min.Y + 0.6f, Terrain.Layout.Max.Y - 0.6f));
-                if (!Free(q, 0.35f, true, pathGap: 0.9f)) continue;
-                float sz = rnd.Range(0.25f, 0.5f);
-                AddRock(q, new Vector3(sz, sz * 0.6f, sz * 0.8f), seed++, 0f, 0.5f, true, 0.3f);
+                if (!Free(q, 0.4f, true, pathGap: 0.9f)) continue;
+                RockCluster(rnd, ref seed, q, rnd.Range(0.28f, 0.5f), 1 + rnd.Int(2), 0f, 0.6f, true, 0.32f, true);
                 n++;
             }
             for (int tries = 0, n = 0; tries < 400 && n < 40; tries++)
@@ -457,10 +486,28 @@ namespace PawAI.Garden.Scenery
                 float a = rnd.Range(0f, 2f * Pi), d = rnd.Range(13f, 45f);
                 var q = new Vector2((float)Math.Cos(a) * d, (float)Math.Sin(a) * d * 1.1f);
                 if (!Free(q, 0.8f, false)) continue;
-                float sz = rnd.Range(0.5f, 1.6f);
-                AddRock(q, new Vector3(sz, sz * rnd.Range(0.45f, 0.75f), sz * rnd.Range(0.7f, 1f)), seed++, 0f, 0.6f, false, 0.3f);
+                AddRock(q, RockSize(rnd, rnd.Range(0.5f, 1.6f), 0.45f, 0.75f), seed++, 0f, 0.7f, false, 0.3f);
                 n++;
             }
+        }
+
+        /// <summary>
+        /// Đá quanh thác (22/12 xếp lại): 2 bên mép thác là chồng tảng to rêu phủ, giữa là gờ đá nước tràn qua, chân thác có hòn đá nước bắn vào.
+        /// Toạ độ theo dòng: `u` = lệch ngang (dương = bên phải khi nhìn xuôi dòng ra trước), `v` = xuôi dòng (m) tính từ mép thác.
+        /// </summary>
+        private void PlaceFallRocks(SceneryRng rnd, ref int seed)
+        {
+            Vector2 cas = Terrain.CascadeAt;
+            PolylinePoint(Terrain.Stream, Terrain.CascadeAlong, out Vector2 dir);
+            var side = new Vector2(-dir.Y, dir.X);
+            foreach ((float u, float v, float w, float h, float sink, float wet, float moss) in new[]
+            {
+                (0.78f, -0.02f, 0.95f, 0.9f, 0.2f, 0.7f, 0.9f), (0.72f, 0.5f, 0.66f, 0.5f, 0.25f, 1f, 0.6f), (1.38f, 0.12f, 0.72f, 0.62f, 0.25f, 0.3f, 0.9f), (1.12f, 0.66f, 0.38f, 0.26f, 0.3f, 0.6f, 0.5f),
+                (-0.8f, 0.0f, 0.92f, 1.0f, 0.2f, 0.7f, 0.9f), (-0.66f, 0.52f, 0.58f, 0.42f, 0.25f, 1f, 0.55f), (-1.36f, 0.14f, 0.8f, 0.66f, 0.25f, 0.3f, 0.95f), (-1.05f, 0.7f, 0.34f, 0.22f, 0.3f, 0.7f, 0.4f),
+                (0.62f, -0.62f, 0.42f, 0.3f, 0.35f, 0.9f, 0.7f), (-0.6f, -0.7f, 0.36f, 0.26f, 0.35f, 0.9f, 0.7f),
+                (0.17f, -0.16f, 0.5f, 0.24f, 0.72f, 1f, 0f), (-0.22f, -0.13f, 0.46f, 0.24f, 0.76f, 1f, 0f), (0.2f, 0.74f, 0.26f, 0.16f, 0.25f, 1f, 0f), (-0.24f, 0.62f, 0.3f, 0.19f, 0.25f, 1f, 0f),
+            })
+                AddRock(cas + side * u + dir * v, new Vector3(w, h, w * rnd.Range(0.78f, 0.96f)), seed++, wet, moss, true, sink, w > 0.45f);
         }
 
         private void PlaceStepStones()
@@ -722,6 +769,143 @@ namespace PawAI.Garden.Scenery
                 Add(new SceneryItem { Kind = PropKind.Flower, Slot = "Flower_" + k, Seed = seed++, Pos = G(q, -0.01f), Flower = k, Yaw = rnd.Range(0f, 360f), Scale = rnd.Range(0.9f, 1.3f) }, 0f);
                 n++;
             }
+        }
+
+        // ------------------------------------------------------------------ luống hoa, dương xỉ, cỏ bông (22/12)
+
+        /// <summary>Đặt 1 khóm cây thấp nếu chỗ còn trống (không chặn lối: bé đi xuyên qua được).</summary>
+        private bool AddClump(ClumpKind kind, Vector2 q, float scale, ref int seed, SceneryRng rnd, bool inside = true, float pathGap = 0.38f, float room = 0.12f)
+        {
+            if (!Free(q, room, inside, pathGap: pathGap)) return false;
+            GroundMix mix = Terrain.MixAt(q);
+            if (mix.Path + mix.Soil > 0.3f || (mix.Grass < 0.45f && kind < ClumpKind.Fern)) return false;   // không mọc trên lối đất, sân đá
+            Add(new SceneryItem
+            {
+                Kind = PropKind.Clump, Slot = "Clump_" + kind, Seed = 6000 + (int)kind * 100 + Variant(q) * 4 + seed++ % 4, Pos = G(q, -0.015f), Clump = kind,
+                Yaw = rnd.Range(0f, 360f), Scale = scale * rnd.Range(0.84f, 1.16f), Inside = inside,
+            }, 0f);
+            return true;
+        }
+
+        /// <summary>Kiểu đám (0–3) theo chỗ: các khóm gần nhau cùng tông hoa, đi xa mới đổi tông.</summary>
+        private static int Variant(Vector2 q) => (int)Clamp((Fbm(q.X * 0.17f + 31f, q.Y * 0.17f + 7f, 2, 1787) - 0.28f) * 9.1f, 0f, 3.99f);
+
+        /// <summary>Một dải khóm cùng loại chạy dọc `dir`, dày ở giữa, thưa và thấp dần ra 2 đầu — mọc thành đám như ngoài đời, không rải đều.</summary>
+        private void Drift(SceneryRng rnd, ref int seed, ClumpKind kind, Vector2 at, Vector2 dir, float length, float width, int count, float scale, float pathGap = 0.38f)
+        {
+            dir = Vector2.Normalize(dir);
+            var side = new Vector2(-dir.Y, dir.X);
+            for (int k = 0; k < count; k++)
+            {
+                float t = (rnd.Next() + rnd.Next()) - 1f, s = rnd.Range(-1f, 1f) * (1f - 0.55f * Math.Abs(t));
+                AddClump(kind, at + dir * (t * length * 0.5f) + side * (s * width * 0.5f), scale * (1.08f - 0.3f * Math.Abs(t)), ref seed, rnd, true, pathGap);
+            }
+        }
+
+        private void PlaceClumps()
+        {
+            GardenLayout l = Terrain.Layout;
+            var rnd = new SceneryRng(1733);
+            int seed = 0;
+            // luống hoa chân rào: 4 phía, từng đoạn cùng loại nối nhau (theo nhiễu mượt), chừa vài quãng trống cho thoáng
+            for (int e = 0; e < 4; e++)
+            {
+                bool alongX = e < 2;
+                float a0 = alongX ? l.Min.X : l.Min.Y, a1 = alongX ? l.Max.X : l.Max.Y;
+                for (float a = a0 + 0.5f; a < a1 - 0.4f; a += rnd.Range(0.26f, 0.44f))
+                {
+                    float n = Fbm(a * 0.42f + e * 17.3f, e * 5.1f, 2, 1741), kindN = Fbm(a * 0.3f + e * 9.7f, 40f + e * 3f, 2, 1747);
+                    if (n < 0.4f) continue;
+                    float off = rnd.Range(0.32f, 0.5f + 0.75f * (n - 0.4f) / 0.4f);
+                    Vector2 q = e == 0 ? new Vector2(a, l.Min.Y + off) : e == 1 ? new Vector2(a, l.Max.Y - off) : e == 2 ? new Vector2(l.Min.X + off, a) : new Vector2(l.Max.X - off, a);
+                    if (e == 3 && a > GardenSpots.GateZ0 - 0.8f && a < GardenSpots.GateZ1 + 0.8f) continue;   // cổng vườn
+                    ClumpKind k = Shade(q) > 0.35f ? (rnd.Chance(0.6f) ? ClumpKind.Fern : ClumpKind.Hosta)
+                                : kindN < 0.44f ? ClumpKind.Lavender : kindN < 0.56f ? ClumpKind.Meadow : rnd.Chance(0.6f) ? ClumpKind.Meadow : ClumpKind.Wild;
+                    AddClump(k, q, 1f, ref seed, rnd);
+                }
+            }
+            // 2 bên lối đi: vài dải oải hương / hoa đồng nội ở chỗ lối uốn cong, không viền kín
+            int pathNo = 0;
+            foreach (List<Vector2> path in Terrain.Paths)
+            {
+                float len = PolylineLength(path);
+                pathNo++;
+                for (float a = 1.1f + 0.4f * (pathNo % 3); a < len - 0.6f; a += rnd.Range(1.5f, 2.5f))
+                {
+                    Vector2 c = PolylinePoint(path, a, out Vector2 d);
+                    var sd = new Vector2(-d.Y, d.X) * (rnd.Chance(0.5f) ? 1f : -1f);
+                    Drift(rnd, ref seed, rnd.Chance(0.55f) ? ClumpKind.Lavender : ClumpKind.Meadow, c + sd * rnd.Range(0.76f, 0.95f), d, rnd.Range(1.1f, 2f), 0.5f, 6 + rnd.Int(5), 0.8f, 0.36f);
+                }
+            }
+            // gốc cây: dương xỉ + ngọc trâm trong bóng râm; anh đào rải cánh hoa, sồi / bạch dương rải lá
+            foreach (TreeSpot t in Trees)
+            {
+                var b = new Vector2(t.Base.X, t.Base.Z);
+                int n = 3 + rnd.Int(4);
+                float a0 = rnd.Range(0f, 2f * Pi);
+                for (int k = 0; k < n; k++)
+                {
+                    float a = a0 + k * rnd.Range(0.5f, 0.95f);   // dồn về 1 phía, phía kia trống
+                    Vector2 q = b + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * (t.TrunkRadius + rnd.Range(0.35f, 0.75f));
+                    AddClump(t.Kind == TreeKind.Pine ? ClumpKind.Fern : rnd.Chance(0.55f) ? ClumpKind.Fern : ClumpKind.Hosta, q, rnd.Range(0.8f, 1.05f), ref seed, rnd, true, 0.45f, 0.02f);
+                }
+                ClumpKind litter = t.Kind == TreeKind.Cherry ? ClumpKind.Petals : ClumpKind.Leaves;
+                if (t.Kind == TreeKind.Willow || t.Kind == TreeKind.Pine) continue;
+                int m = t.Kind == TreeKind.Cherry ? 15 : 4;
+                for (int k = 0; k < m; k++)
+                {
+                    Vector2 q = b + rnd.InDisc() * (t.CanopyRadius * (t.Kind == TreeKind.Cherry ? 1.35f : 1.05f));
+                    if (!l.Contains(q, 0.4f) || Terrain.WaterSurface(q, out _) || Terrain.SlopeDeg(q.X, q.Y) > 9f) continue;
+                    Add(new SceneryItem { Kind = PropKind.Clump, Slot = "Clump_" + litter, Seed = 6000 + (int)litter * 100 + rnd.Int(6), Pos = G(q, 0f), Clump = litter, Yaw = rnd.Range(0f, 360f), Scale = rnd.Range(0.85f, 1.2f), Inside = true }, 0f);
+                }
+            }
+            // khe đá bờ hồ, bờ suối, chân thác: dương xỉ, ngọc trâm, cỏ bông
+            PondShape pond = Terrain.Pond;
+            for (float a = 0f; a < 2f * Pi; a += rnd.Range(0.16f, 0.34f))
+            {
+                if (pond.BeachFactor(a) > 0.25f) continue;
+                Vector2 q = pond.ShorePoint(a, rnd.Range(0.36f, 0.85f));
+                AddClump(rnd.Chance(0.45f) ? ClumpKind.Hosta : rnd.Chance(0.5f) ? ClumpKind.Fern : ClumpKind.Wild, q, 0.92f, ref seed, rnd, true, 0.45f, 0.02f);
+            }
+            float sl = Terrain.StreamLength;
+            for (float a = 0.4f; a < sl - 0.3f; a += rnd.Range(0.3f, 0.65f))
+            {
+                Vector2 c = PolylinePoint(Terrain.Stream, a, out Vector2 d);
+                var sd = new Vector2(-d.Y, d.X) * (rnd.Chance(0.5f) ? 1f : -1f);
+                AddClump(rnd.Chance(0.5f) ? ClumpKind.Fern : rnd.Chance(0.5f) ? ClumpKind.Hosta : ClumpKind.Wild, c + sd * (Terrain.StreamHalf(a) + rnd.Range(0.24f, 0.6f)), 0.85f, ref seed, rnd, true, 0.45f, 0.02f);
+            }
+            // vai dốc sân sau: hoa đồng nội + cỏ bông xen đá
+            for (float x = l.Min.X + 0.8f; x < l.Max.X - 0.6f; x += rnd.Range(0.4f, 0.9f))
+            {
+                float n = Fbm(x * 0.4f, 71f, 2, 1759);
+                if (n < 0.42f) continue;
+                AddClump(n > 0.56f ? ClumpKind.Lavender : rnd.Chance(0.6f) ? ClumpKind.Meadow : ClumpKind.Wild, new Vector2(x, GardenTerrain.TerraceZ(x) + rnd.Range(-0.35f, 0.75f)), 0.95f, ref seed, rnd);
+            }
+            // khu tưởng niệm, trước nhà: dải hoa riêng
+            GardenZone mem = l.Get(ZoneType.Memorial);
+            if (mem != null)
+                for (int k = 0; k < 14; k++)
+                {
+                    float a = 2.4f + k * 0.26f;
+                    AddClump(k % 3 == 0 ? ClumpKind.Meadow : ClumpKind.Lavender, mem.Center + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * (mem.Radius + rnd.Range(0.25f, 0.6f)), 0.9f, ref seed, rnd);
+                }
+            // đồng cỏ ngoài rào: từng mảng hoa đồng nội + cỏ bông, thưa dần ra xa
+            for (int tries = 0, n = 0; tries < 2600 && n < 230; tries++)
+            {
+                float a = rnd.Range(0f, 2f * Pi), d = 11f + 21f * rnd.Next() * (0.35f + 0.65f * rnd.Next());
+                var q = new Vector2((float)Math.Cos(a) * d, (float)Math.Sin(a) * d * 1.12f);
+                float f = Fbm(q.X * 0.13f + 7f, q.Y * 0.13f, 2, 1777);
+                if (f < 0.5f) continue;
+                if (AddClump(f > 0.62f ? ClumpKind.Meadow : rnd.Chance(0.3f) ? ClumpKind.Meadow : ClumpKind.Wild, q, 1.2f, ref seed, rnd, false, 0.45f)) n++;
+            }
+        }
+
+        /// <summary>Độ râm 0..1 tại q (dưới tán cây trong vườn).</summary>
+        private float Shade(Vector2 q)
+        {
+            float s = 0f;
+            foreach (TreeSpot t in Trees) s = Math.Max(s, 1f - Smooth(t.CanopyRadius * 0.55f, t.CanopyRadius * 1.1f, Vector2.Distance(q, new Vector2(t.Base.X, t.Base.Z))));
+            return s;
         }
 
         private void PlaceMushrooms()

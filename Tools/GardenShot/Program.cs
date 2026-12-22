@@ -35,6 +35,8 @@ namespace GardenShot
             ["lowpond"] = (5.8f, 1.2f, 24f, 30f, 11f),
             ["near"] = (0.4f, -1.6f, 0f, 38f, 7f),
             ["nearpond"] = (5.4f, -0.6f, 10f, 40f, 7.5f),
+            ["stream"] = (7.5f, 5.0f, 0f, 46f, 8f),
+            ["fall"] = (7.9f, 7.0f, 62f, 34f, 5.5f),
             ["far"] = (0f, 0.5f, 0f, 50f, 20f),
         };
 

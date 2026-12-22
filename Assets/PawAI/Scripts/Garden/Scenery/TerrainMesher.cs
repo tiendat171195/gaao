@@ -56,8 +56,11 @@ namespace PawAI.Garden.Scenery
             // vùng nhìn gần nhất: trong rào + 1 m
             var gx = (t.Layout.Min.X - 1f, t.Layout.Max.X + 1f, FineStep);
             var gz = (t.Layout.Min.Y - 1f, t.Layout.Max.Y + 1f, FineStep);
-            Grid g = Sample(t, Lines(dmin.X, dmax.X, GardenTerrain.FarExtent, ColliderStep, new[] { gx }),
-                            Lines(dmin.Y, dmax.Y, GardenTerrain.FarExtent, ColliderStep, new[] { gz }), shade, true);
+            // suối: lòng suối rộng ~0,6 m uốn khúc nên cần lưới mịn gấp đôi, không thì bờ suối gãy góc
+            var sx = (t.CascadeAt.X - 1.15f, t.CascadeAt.X + 0.55f, FineStep * 0.5f);
+            var sz = (2.8f, t.CascadeAt.Y + 0.6f, FineStep * 0.5f);
+            Grid g = Sample(t, Lines(dmin.X, dmax.X, GardenTerrain.FarExtent, ColliderStep, new[] { gx, sx }),
+                            Lines(dmin.Y, dmax.Y, GardenTerrain.FarExtent, ColliderStep, new[] { gz, sz }), shade, true);
             for (int j0 = 0; j0 < g.Nz - 1; j0 += ChunkCells)
             for (int i0 = 0; i0 < g.Nx - 1; i0 += ChunkCells)
             {
@@ -189,6 +192,7 @@ namespace PawAI.Garden.Scenery
         /// </summary>
         public static void Shade(GardenTerrain t, float x, float z, float h, out Vector4 color, out Vector2 uv, out Vector4 extra)
         {
+            var at = new Vector2(x, z);
             GroundMix mix = t.MixAt(x, z);
             float inside = t.InsideWeight(x, z);
             float n1 = Fbm(x * 0.35f, z * 0.35f, 3, 101), n2 = Fbm(x * 1.7f, z * 1.7f, 2, 103);
@@ -200,9 +204,9 @@ namespace PawAI.Garden.Scenery
                 float patch = Fbm(x * 0.04f, z * 0.04f, 3, 107);
                 grass = Pal.Lerp(grass, Pal.Lerp(FarHill, DryGrass, patch), (1f - inside) * 0.6f);
             }
-            float water = t.Pond.Contains(new Vector2(x, z)) ? Math.Max(0f, t.WaterLevel - h) : 0f;
+            float water = t.Pond.Contains(at) ? Math.Max(0f, t.WaterLevel - h) : t.StreamDepthAt(at);
             // lối mòn: đất nện lẫn sỏi, đậm giữa lối; bãi tắm: cát lẫn sỏi; bờ đá / lòng suối: sỏi cuội, chỗ dốc gắt mới là đá tảng
-            float steep = Smooth(24f, 38f, t.SlopeDeg(x, z));
+            float steep = Smooth(24f, 38f, t.SlopeDeg(x, z)) * (1f - t.StreamBed(at));
             float rock = mix.Rock * steep, pebble = mix.Rock * (1f - steep);
             float gravel = 0.55f * Smooth(0.42f, 0.62f, n2);
             pebble += mix.Path * gravel * 0.5f + mix.Sand * (0.18f + 0.5f * Smooth(0.45f, 0.65f, n2));
@@ -265,27 +269,28 @@ namespace PawAI.Garden.Scenery
         }
 
         /// <summary>
-        /// Mặt nước suối (16/12 làm lại cho "chảy thật"): 5 cột đỉnh ngang dòng (giữa sâu, 2 mép nông có bọt viền), rộng ~0,44 m,
-        /// loe ra ở mạch nước + vũng dưới chân thác. UV0.x = quãng đường thật dọc mặt nước (tính cả độ rơi — đoạn thác dựng đứng
-        /// không bị nén vân), UV0.y = ngang dòng 0..1. Màu: R độ sâu, G bọt, B tốc độ chảy (thác &gt; 1,2), A = 1.
+        /// Mặt nước suối: 9 cột đỉnh ngang dòng, trải rộng quá mép nước một chút để bờ đất tự cắt ra đường mép tự nhiên (22/12: trước là dải nước
+        /// 2 mép song song). UV0.x = quãng đường thật dọc mặt nước (tính cả độ rơi — đoạn thác dựng đứng không bị nén vân), UV0.y = ngang dòng 0..1.
+        /// Màu: R độ sâu thật (0 ở mép .. 1 = 20 cm), G bọt, B tốc độ chảy (thác &gt; 1,2), A = 1, tan về 0 ở cửa hồ.
         /// </summary>
         private static MeshData StreamWater(GardenTerrain t)
         {
             var m = new MeshData("StreamWater");
-            float len = PolylineLength(t.Stream);
-            const float step = 0.1f, half = 0.22f;
-            const int cols = 5;
+            float len = t.StreamLength;
+            const float step = 0.1f;
+            const int cols = 9;
             int rows = 0;
-            float prevY = float.MaxValue, dist = 0f;
+            float dist = 0f, mouth = len;
             Vector3 prev = default;
-            for (float a = 0f; a <= len + 1e-3f; a += step)
+            for (float a = 0f; a <= len; a += step)
+                if (t.Pond.Contains(PolylinePoint(t.Stream, a, out _))) { mouth = a; break; }
+            for (float a = 0f; a <= Math.Min(len, mouth + 0.45f) + 1e-3f; a += step)
             {
                 Vector2 p = PolylinePoint(t.Stream, a, out Vector2 dir);
-                if (t.Pond.Depth(p) > 0.12f) break;   // đã vào hồ
                 var side = new Vector2(-dir.Y, dir.X);
-                float y = t.HeightAt(p) + GardenTerrain.StreamWater;
-                if (y > prevY) y = prevY;   // nước không chảy ngược lên
-                prevY = y;
+                // cửa hồ: mặt suối hạ êm xuống ngang mặt hồ rồi tan dần vào nước hồ (không còn 1 dải trắng cắt ngang)
+                float melt = Smooth(mouth + 0.45f, mouth + 0.05f, a), near = Smooth(mouth - 0.7f, mouth, a);
+                float y = Math.Max(t.WaterLevel + 0.006f, t.StreamLevel(a));
                 var here = new Vector3(p.X, y, p.Y);
                 if (rows > 0) dist += Vector3.Distance(here, prev);
                 prev = here;
@@ -297,18 +302,18 @@ namespace PawAI.Garden.Scenery
                 }
                 float pool = t.PoolWeight(a);
                 float lip = Smooth(0.35f, 0f, Math.Abs(a - (t.CascadeAlong - 0.18f)));   // mép đá trên đỉnh thác: nước vồng trắng
-                float fall = Smooth(18f, 40f, slope);
-                float foam = Clamp01(0.25f * Smooth(10f, 30f, slope) + 0.35f * Smooth(0.8f, 0f, a) + 0.55f * fall + 0.5f * lip + 0.75f * pool);
+                float fall = Smooth(18f, 40f, slope) * (1f - near);
+                float foam = Clamp01(0.3f * Smooth(8f, 26f, slope) * (1f - 0.6f * near) + 0.2f * Smooth(0.6f, 0f, a) + 0.55f * fall + 0.5f * lip + 0.7f * pool);
                 float speed = 0.45f + Smooth(3f, 20f, slope) * 0.5f + fall * 1.2f - pool * 0.15f;
-                float w = half * (1f + 0.6f * Smooth(0.9f, 0f, a)) + GardenTerrain.PoolWiden * 0.9f * pool;
-                float depth = 0.32f + 0.25f * pool - 0.15f * fall;
+                float w = t.StreamHalf(a) + Lerp(0.1f, 0f, fall);
                 for (int c = 0; c < cols; c++)
                 {
                     float u = c / (float)(cols - 1);
                     float edge = Math.Abs(u - 0.5f) * 2f;   // 0 giữa dòng → 1 sát bờ
                     Vector2 q = p + side * ((u - 0.5f) * 2f * w);
-                    var col = new Vector4(depth * (1f - 0.7f * edge * edge), Clamp01(foam + 0.45f * edge * edge * edge), speed * (1f - 0.25f * edge * edge), 1f);
-                    m.AddVertex(new Vector3(q.X, y - 0.012f * edge * edge, q.Y), Vector3.UnitY, col, new Vector2(dist, u), new Vector4(dir.X, dir.Y, 0f, 0f));   // Extra.xy = hướng chảy
+                    float depth = Math.Max(fall * 0.03f, y - t.HeightAt(q));   // thác: màn nước mỏng, không đo theo vách đá
+                    var col = new Vector4(Clamp01(depth / 0.2f), Clamp01(foam), speed * (1f - 0.35f * edge * edge), melt);
+                    m.AddVertex(new Vector3(q.X, y - 0.01f * edge * edge, q.Y), Vector3.UnitY, col, new Vector2(dist, u), new Vector4(dir.X, dir.Y, 0f, 0f));   // Extra.xy = hướng chảy
                 }
                 rows++;
             }

@@ -177,10 +177,12 @@ Shader "PawAI/Terrain"
                     albedo *= lerp(half3(1.0, 1.0, 1.0), _DeepTint.rgb, smoothstep(0.0, 0.8, depth));
                     // vân nắng dưới đáy: 2 lớp trôi lệch hướng, chỗ 2 sợi sáng gặp nhau thì rực lên (_CausticTex: garden_textures.py)
                     float time = _Time.y;
-                    float2 q1 = xz * 0.62 + float2(time * 0.021, time * 0.012), q2 = float2(xz.y, -xz.x) * 0.79 + float2(-time * 0.016, time * 0.019);
+                    // mặt nước gợn làm lưới nắng lượn cong, không còn đoạn thẳng
+                    float2 bend = float2(sin(xz.y * 5.3 + time * 0.8) + 0.6 * sin(xz.y * 11.0 - xz.x * 4.0 - time * 1.1), cos(xz.x * 5.9 - time * 0.7) + 0.6 * cos(xz.x * 12.0 + xz.y * 3.0 + time)) * 0.022;
+                    float2 q1 = (xz + bend) * 0.62 + float2(time * 0.021, time * 0.012), q2 = float2(xz.y - bend.x, bend.y - xz.x) * 0.79 + float2(-time * 0.016, time * 0.019);
                     half c1 = SAMPLE_TEXTURE2D_GRAD(_CausticTex, sampler_CausticTex, q1, ddxs * 0.62, ddys * 0.62).r;
                     half c2 = SAMPLE_TEXTURE2D_GRAD(_CausticTex, sampler_CausticTex, q2, float2(ddxs.y, -ddxs.x) * 0.79, float2(ddys.y, -ddys.x) * 0.79).r;
-                    half caustic = (c1 + c2) * 0.35 + min(c1, c2) * 1.6;
+                    half caustic = (c1 + c2) * 0.24 + min(c1, c2) * 1.7;
                     albedo *= 0.86 + caustic * _Caustics * smoothstep(0.0, 0.06, depth) * (1.0 - smoothstep(0.15, 0.8, depth));
                 }
                 float3 N = normalize(i.normalWS);

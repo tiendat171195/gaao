@@ -20,8 +20,10 @@ namespace PawAI.Garden.Scenery
         public static readonly Vector4 Willow = C(0, 1), Hydrangea = C(1, 1), Fern = C(2, 1), Rose = C(3, 1);
         /// <summary>2 lá ngọc trâm / dây thường xuân / lau + bông nến / cỏ dại có bông.</summary>
         public static readonly Vector4 Hosta = C(0, 2), Ivy = C(1, 2), Reeds = C(2, 2), Wild = C(3, 2);
-        /// <summary>Đỗ quyên / oải hương / khóm hoa đồng nội.</summary>
+        /// <summary>Đỗ quyên / oải hương / 16 đầu hoa đồng nội rời (<see cref="Head"/>).</summary>
         public static readonly Vector4 Azalea = C(0, 3), Lavender = C(1, 3), Meadow = C(2, 3);
+        /// <summary>Phần lá (không bông) của ô cỏ dại: nền lá mảnh cho khóm hoa.</summary>
+        public static readonly Vector4 Blades = new Vector4(0.75f, 0.5f, 1f, 0.642f);
         /// <summary>Nhìn từ trên: cánh hoa rụng, lá rụng, lá sen, lá súng.</summary>
         public static readonly Vector4 Petals = C(3, 3, 0.5f), Fallen = C(3.5f, 3, 0.5f), LotusLeaf = C(3, 3.5f, 0.5f), LilyPad = C(3.5f, 3.5f, 0.5f);
 
@@ -31,6 +33,12 @@ namespace PawAI.Garden.Scenery
             float mid = (cell.X + cell.Z) * 0.5f;
             return right ? new Vector4(mid, cell.Y, cell.Z, cell.W) : new Vector4(cell.X, cell.Y, mid, cell.W);
         }
+
+        /// <summary>
+        /// Đầu hoa thứ `i` trong ô Meadow (4 × 4 ô con, nhìn thẳng mặt hoa): 0–3 cánh bướm hồng nhạt / hồng / hồng sẫm / trắng hồng, 4–7 cúc trắng,
+        /// 8–9 thanh cúc xanh, 10–11 thạch thảo tím, 12–13 mao lương vàng, 14 anh túc đỏ, 15 anh túc cam.
+        /// </summary>
+        public static Vector4 Head(int i) => new Vector4(0.5f + (i % 4) * 0.0625f, 0.75f + (i / 4) * 0.0625f, 0.5f + (i % 4 + 1) * 0.0625f, 0.75f + (i / 4 + 1) * 0.0625f);
 
         public static Vector2 At(Vector4 cell, float u, float v) => new Vector2(cell.X + (cell.Z - cell.X) * u, cell.Y + (cell.W - cell.Y) * v);
 
@@ -159,6 +167,32 @@ namespace PawAI.Garden.Scenery
                 m.AddQuad(SceneryMat.Foliage, first, first + 2, first + 3, first + 1);
                 m.AddQuad(SceneryMat.Foliage, first + 2, first + 4, first + 5, first + 3);
             }
+        }
+
+        /// <summary>Bán kính thật của đầu hoa thứ `i` (m).</summary>
+        public static float HeadRadius(int i) => i < 4 ? 0.05f : i < 8 ? 0.038f : i < 10 ? 0.035f : i < 12 ? 0.037f : i < 14 ? 0.03f : 0.046f;
+
+        /// <summary>1 bông hoa thật: cọng mảnh từ `root` lên `top` + đầu hoa có ảnh ngửa theo `face` (nhìn từ trên xuống vẫn thấy trọn mặt hoa). 2–4 tam giác.</summary>
+        public static void Bloom(MeshData m, Vector3 root, Vector3 top, Vector3 face, int head, float size, Vector4 tint, float wind, float spin, bool stem = true)
+        {
+            face = Vector3.Normalize(face);
+            if (stem)
+            {
+                Vector3 w = Vector3.Normalize(Vector3.Cross(top - root, new Vector3((float)Math.Sin(spin * 3f), 0f, (float)Math.Cos(spin * 3f)))) * 0.0035f;
+                Vector2 uv = LeafCell.At(LeafCell.LotusLeaf, 0.5f, 0.28f);
+                Vector4 c0 = Pal.WithA(LeafCell.Tint(0.6f, 0.62f, 0.45f), 0f), c1 = Pal.WithA(LeafCell.Tint(0.95f, 1f, 0.7f), wind);
+                int s0 = m.AddVertex(root - w, Vector3.UnitY, c0, uv), s1 = m.AddVertex(root + w, Vector3.UnitY, c0, uv);
+                int s2 = m.AddVertex(top + w * 0.7f, Vector3.UnitY, c1, uv), s3 = m.AddVertex(top - w * 0.7f, Vector3.UnitY, c1, uv);
+                m.AddQuad(SceneryMat.Foliage, s0, s1, s2, s3);
+            }
+            float r = HeadRadius(head) * size * 1.12f;   // ảnh chừa mép trống quanh bông
+            Vector3 x = Vector3.Normalize(Vector3.Cross(Math.Abs(face.Z) < 0.95f ? Vector3.UnitZ : Vector3.UnitX, face)), y = Vector3.Cross(face, x);
+            float cs = (float)Math.Cos(spin) * r, sn = (float)Math.Sin(spin) * r;
+            Vector3 a = x * cs + y * sn, b = y * cs - x * sn, n = Vector3.Normalize(Vector3.UnitY * 0.8f + face * 0.5f);
+            Vector4 cell = LeafCell.Head(head), col = Pal.WithA(tint, wind);
+            int i0 = m.AddVertex(top - a - b, n, col, LeafCell.At(cell, 0f, 0f)), i1 = m.AddVertex(top - a + b, n, col, LeafCell.At(cell, 0f, 1f));
+            int i2 = m.AddVertex(top + a + b, n, col, LeafCell.At(cell, 1f, 1f)), i3 = m.AddVertex(top + a - b, n, col, LeafCell.At(cell, 1f, 0f));
+            m.AddQuad(SceneryMat.Foliage, i0, i1, i2, i3);
         }
 
         /// <summary>Khóm dương xỉ: `fronds` tàu lá tỏa quanh gốc, vồng lên rồi rủ xuống.</summary>

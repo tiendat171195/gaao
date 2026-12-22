@@ -1,6 +1,6 @@
 # PawAI — Model còn dựng bằng code (chưa có GLB)
 
-Soát ngày **22/12/2026** trên `claude/element-habits`: so từng ô trong code (`PropCatalog` 72 ô, `SceneryCatalog` 27 ô, `MonsterModelCatalog`)
+Soát ngày **22/12/2026** trên `claude/element-habits`: so từng ô trong code (`PropCatalog` 72 ô, `SceneryCatalog` 34 ô, `MonsterModelCatalog`)
 với file thật trong `Assets/PawAI/Resources`, và so nhánh `raw-glb` (không còn GLB nào nằm chờ chưa gắn).
 
 **Đây là danh sách duy nhất cần xem khi gen đợt sau.** Các file `GARDEN_MODELS_TODO`, `MEAL_MODELS_TODO`, `SHOP_MODELS_TODO`,

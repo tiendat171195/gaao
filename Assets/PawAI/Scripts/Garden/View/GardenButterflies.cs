@@ -59,7 +59,7 @@ namespace PawAI.Garden.View
             if (scenery.Plan != null)
                 foreach (SceneryItem it in scenery.Plan.Items)
                 {
-                    bool flower = it.Kind == PropKind.Flower || it.Slot == "Bush_Flower";
+                    bool flower = it.Kind == PropKind.Flower || it.Slot == "Bush_Flower" || (it.Kind == PropKind.Clump && (it.Clump == ClumpKind.Lavender || it.Clump == ClumpKind.Meadow));
                     if (!flower || !layout.Contains(new NVec2(it.Pos.X, it.Pos.Z), -1f)) continue;
                     SlotInfo info = SceneryCatalog.Get(it.Slot);
                     float h = info != null ? info.Max.Y * SceneryCatalog.ModelScale(it) : 0.3f;

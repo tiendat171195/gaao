@@ -1,6 +1,7 @@
 // Phase 21 — gỗ / đá / vỏ cây / mái nhà / lõi tán lá (lưới SceneryKit, vật liệu Solid; cả kính cửa sổ + đèn lồng = Glow dùng shader này với _GlowMode = 1).
 // Màu đỉnh RGB = màu, A = độ lay theo gió (cành 0 → ngọn 0,3). UV1 = (bóng, phát sáng, thớ dọc, lốm đốm).
 // Vân chi tiết 3 hướng (triplanar) từ _DetailTex: R = vân mịn, G = thớ dọc (vỏ cây, gỗ), B = lốm đốm đá.
+// Đá (lốm đốm = 1): kênh thớ dọc = độ phủ rêu 0..1.
 // Phát sáng: kính / đèn sáng dần khi tối (_PawAINight), ban ngày chỉ hơi ánh lên.
 Shader "PawAI/Scenery"
 {
@@ -97,6 +98,11 @@ Shader "PawAI/Scenery"
                 half gloss = i.surf.x, glow = i.surf.y, streakK = i.surf.z, speckK = i.surf.w;
                 half detail = lerp(lerp(fine, streak, streakK), speck, speckK);
                 half3 albedo = i.color.rgb * lerp(1.0, 0.4 + detail, _Detail);
+                // rêu trên đá (22/12): kênh thớ dọc của ĐÁ (lốm đốm = 1) là độ phủ rêu; mép rêu ăn theo chỗ lõm của vân đá nên lởm chởm như thật
+                half moss = smoothstep(0.4, 0.62, streakK * speckK + (0.5 - speck) * 0.45 + (fine - 0.5) * 0.6) * step(0.02, streakK * speckK);
+                albedo = lerp(albedo, lerp(half3(0.036, 0.056, 0.012), half3(0.142, 0.172, 0.04), saturate(fine * 1.6 - 0.3)) * lerp(0.75, 1.1, streakK), moss);
+                detail = lerp(detail, fine * 1.4, moss);
+                gloss *= 1.0 - moss;
                 N = PawAIBump(N, i.positionWS, detail, _Relief * (1.0 - glow));
                 half3 color = PawAILight(albedo, i.positionWS, N, i.positionCS, 0.3, gloss, 0.0);
                 // kính cửa sổ / đèn: tối thì sáng ấm lên (Bloom làm tỏa sáng)

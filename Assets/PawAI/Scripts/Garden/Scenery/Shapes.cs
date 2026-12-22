@@ -241,6 +241,49 @@ namespace PawAI.Garden.Scenery
             m.Append(local, xf);
         }
 
+        private static readonly Dictionary<int, KeyValuePair<List<Vector3>, List<int>>> GeoCache = new Dictionary<int, KeyValuePair<List<Vector3>, List<int>>>();
+
+        /// <summary>Mặt cầu đơn vị chia đều: mỗi cạnh khối 20 mặt chia `f` khúc (20·f² tam giác, 10·f² + 2 đỉnh) — chọn được số mặt mịn hơn icosphere (chỉ nhân 4).</summary>
+        public static void GeodesicBase(int f, out List<Vector3> verts, out List<int> tris)
+        {
+            lock (GeoCache)
+            {
+                if (GeoCache.TryGetValue(f, out KeyValuePair<List<Vector3>, List<int>> hit))
+                {
+                    verts = hit.Key;
+                    tris = hit.Value;
+                    return;
+                }
+            }
+            IcoBase(0, out List<Vector3> bv, out List<int> bt);
+            var v = new List<Vector3>();
+            var t = new List<int>();
+            var at = new Dictionary<(int, int, int), int>();
+            int Add(Vector3 p)
+            {
+                p = Vector3.Normalize(p);
+                var key = ((int)Math.Round(p.X * 4096f), (int)Math.Round(p.Y * 4096f), (int)Math.Round(p.Z * 4096f));
+                if (at.TryGetValue(key, out int i)) return i;
+                v.Add(p);
+                at[key] = v.Count - 1;
+                return v.Count - 1;
+            }
+            for (int k = 0; k < bt.Count; k += 3)
+            {
+                Vector3 a = bv[bt[k]], b = bv[bt[k + 1]], c = bv[bt[k + 2]];
+                int P(int i, int j) => Add(a + (b - a) * (i / (float)f) + (c - a) * (j / (float)f));
+                for (int i = 0; i < f; i++)
+                    for (int j = 0; j < f - i; j++)
+                    {
+                        t.Add(P(i, j)); t.Add(P(i + 1, j)); t.Add(P(i, j + 1));
+                        if (i + j < f - 1) { t.Add(P(i + 1, j)); t.Add(P(i + 1, j + 1)); t.Add(P(i, j + 1)); }
+                    }
+            }
+            verts = v;
+            tris = t;
+            lock (GeoCache) GeoCache[f] = new KeyValuePair<List<Vector3>, List<int>>(v, t);
+        }
+
         private static readonly Dictionary<int, KeyValuePair<List<Vector3>, List<int>>> IcoCache = new Dictionary<int, KeyValuePair<List<Vector3>, List<int>>>();
 
         /// <summary>Icosphere đơn vị (đã chia `subdiv` lần), tam giác theo quy ước mặt ngoài.</summary>

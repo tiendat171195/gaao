@@ -9,7 +9,7 @@ namespace PawAI.Garden.View
     ///  * mép thác: giọt nước lấp lánh rơi theo làn nước đổ xuống;
     ///  * chân thác: bụi nước bắn tung (giọt nhỏ văng lên rồi rơi) + vòng bọt loang trên vũng + làn hơi nước mờ bốc lên chậm;
     ///  * mạch nước đầu suối: vòng gợn sủi nhẹ;
-    ///  * cửa suối đổ vào hồ: vệt bọt trôi ra giữa hồ.
+    ///  * cửa suối đổ vào hồ: bọt li ti trôi ra giữa hồ.
     /// Ít hạt (≤ ~60 cùng lúc), máy yếu còn một nửa. Đêm thì hạt tối đi theo trời (không phát sáng như đèn).
     /// </summary>
     public sealed class GardenWaterfallFx : MonoBehaviour
@@ -114,7 +114,7 @@ namespace PawAI.Garden.View
                 Vector2 d = Random.insideUnitCircle * 0.12f;
                 _fx.Ring(_spring + new Vector3(d.x, 0f, d.y), foam, 0.02f, 0.22f, 1.4f, true);
             }
-            // cửa suối: vệt bọt trôi ra giữa hồ
+            // cửa suối: bọt li ti trôi ra giữa hồ (22/12: vệt dài cũ nhìn như thanh trắng)
             if ((_mouthIn -= dt) <= 0f)
             {
                 _mouthIn = 0.7f / rate;
@@ -122,8 +122,8 @@ namespace PawAI.Garden.View
                 _fx.Emit(new Glow
                 {
                     Pos = _mouth + sideM * Random.Range(-0.15f, 0.15f), Vel = (_mouthDir + sideM * Random.Range(-0.35f, 0.35f)) * Random.Range(0.12f, 0.2f),
-                    Color = foam, EndColor = new Color(foam.r, foam.g, foam.b, 0f), Size = 0.05f, EndSize = 0.14f, Life = 2.6f, Drag = 0.3f,
-                    Stretch = 1.8f, Shape = GlowShape.Streak, Facing = GlowFacing.Ground, Opacity = 0.4f, FadeIn = 0.15f,
+                    Color = foam, EndColor = new Color(foam.r, foam.g, foam.b, 0f), Size = Random.Range(0.02f, 0.035f), EndSize = 0.05f, Life = 2.6f, Drag = 0.3f,
+                    Shape = GlowShape.Dot, Facing = GlowFacing.Ground, Opacity = 0.35f, FadeIn = 0.15f,
                 });
             }
         }

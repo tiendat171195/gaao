@@ -1,6 +1,6 @@
 # PawAI — Chuẩn model cảnh vật vườn (Phase 21)
 
-Vườn Phase 21 do code dựng hết: địa hình cao thấp, hồ sâu, suối, cây, bụi, đá, hoa, rào, nhà. Mỗi món cảnh vật thuộc **1 trong 27 ô** (bảng §2).
+Vườn Phase 21 do code dựng hết: địa hình cao thấp, hồ sâu, suối, cây, bụi, đá, hoa, rào, nhà. Mỗi món cảnh vật thuộc **1 trong 34 ô** (bảng §2).
 Bạn làm model đẹp hơn cho ô nào (tool AI gen 3D hoặc tự dựng) thì **thả 1 file FBX đúng tên ô** vào `Assets/PawAI/Resources/Garden/Models/`.
 Game tự dùng model đó **ở mọi chỗ ô đó xuất hiện** (ví dụ 213 cây thông xa), tự đặt lên mặt đất, xoay, co giãn, gộp lô vẽ. Không phải sửa code,
 không phải đặt tay trong cảnh. Ô nào chưa có file thì game dùng bản dựng bằng code như hiện giờ.
@@ -66,7 +66,7 @@ chấm trắng = gốc file, chấm vàng = chỗ chim đậu, chấm hồng = m
 
 ---
 
-## 2. 27 ô cảnh vật
+## 2. 34 ô cảnh vật
 
 Cỡ chuẩn = khung bao của khuôn lúc Scale = 1 (rộng X × cao Y × sâu Z). "Trong vườn" = số món của ô trong bố trí mặc định.
 
@@ -78,23 +78,30 @@ Cỡ chuẩn = khung bao của khuôn lúc Scale = 1 (rộng X × cao Y × sâu 
 | `Tree_Pine` | Cây thông | 9 | 3,20 × 4,32 × 3,21 | −0,10 | hệ số cỡ cây (0,75–1,22 lần) | 1.170 | ≤ 4.000 |
 | `Tree_Cherry` | Cây anh đào | 1 | 3,49 × 3,27 × 4,02 | −0,09 | hệ số cỡ cây (1,10 lần) | 2.001 | ≤ 5.000 |
 | `Tree_Willow` | Cây liễu rủ | 1 | 3,77 × 3,64 × 4,06 | −0,08 | hệ số cỡ cây (1,00 lần) | 2.281 | ≤ 5.000 |
-| `FarTree_Broadleaf` | Cây xa lá rộng (rừng ngoài rào) | 47 | 2,51 × 5,09 × 2,74 | 0,00 | hệ số cỡ cây (1,10–1,89 lần) | 194 | ≤ 400 |
-| `FarTree_Pine` | Thông xa (rừng ngoài rào) | 213 | 3,25 × 5,94 × 3,55 | 0,00 | hệ số cỡ cây (1,10–1,90 lần) | 124 | ≤ 150 |
-| `Bush_Round` | Bụi lá tròn | 40 | 1,10 × 0,76 × 0,96 | −0,12 | bán kính bụi (0,76–1,87 lần) | 184 | ≤ 400 |
-| `Bush_Flower` | Bụi hoa cẩm tú cầu | 17 | 1,11 × 0,90 × 1,09 | −0,20 | bán kính bụi (0,76–1,86 lần) | 378 | ≤ 500 |
-| `Rock_Small` | Đá nhỏ (cuội) | 21 | 0,24 × 0,12 × 0,20 | −0,05 | cỡ hòn đá (0,75–1,14 lần) | 80 | ≤ 150 |
-| `Rock_Medium` | Đá vừa | 35 | 0,53 × 0,21 × 0,40 | −0,09 | cỡ hòn đá (0,59–1,24 lần) | 320 | ≤ 400 |
-| `Rock_Large` | Đá lớn (chìm 1 phần dưới đất) | 37 | 0,83 × 0,77 × 0,81 | −0,33 | cỡ hòn đá (0,75–1,59 lần) | 320 | ≤ 600 |
-| `Stone_Step` | Phiến đá lát lối mòn | 147 | 0,34 × 0,07 × 0,30 | −0,03 | cỡ phiến đá (0,84–1,11 lần) | 168 | ≤ 100 |
-| `Flower_Daisy` | Hoa cúc trắng | 47 | 0,09 × 0,19 × 0,09 | 0,00 | hệ số cỡ khóm (0,81–1,25 lần) | 51 | ≤ 120 |
-| `Flower_Poppy` | Hoa anh túc đỏ | 29 | 0,11 × 0,37 × 0,08 | 0,00 | hệ số cỡ khóm (1,00–1,28 lần) | 37 | ≤ 120 |
-| `Flower_Bluebell` | Hoa chuông xanh | 58 | 0,08 × 0,25 × 0,08 | 0,00 | hệ số cỡ khóm (0,86–1,29 lần) | 99 | ≤ 150 |
-| `Flower_Lavender` | Oải hương | 43 | 0,06 × 0,31 × 0,07 | 0,00 | hệ số cỡ khóm (0,86–1,30 lần) | 15 | ≤ 120 |
-| `Flower_Buttercup` | Hoa mao lương vàng | 40 | 0,07 × 0,20 × 0,04 | 0,00 | hệ số cỡ khóm (0,80–1,27 lần) | 39 | ≤ 120 |
-| `Plant_Reeds` | Khóm lau sậy bờ hồ | 7 | 0,38 × 0,98 × 0,34 | −0,00 | hệ số cỡ khóm (0,81–1,07 lần) | 138 | ≤ 300 |
-| `Plant_LilyPad` | Lá súng (nổi trên mặt nước) | 7 | 0,40 × 0,00 × 0,40 | 0,00 | cỡ lá (0,86–1,30 lần) | 14 | ≤ 80 |
-| `Plant_Lotus` | Khóm sen (lá tròn nổi + lá vươn cao + bông sen hồng) | 4 | 0,77 × 0,51 × 0,96 | −0,00 | hệ số cỡ khóm (0,91–1,07 lần) | 761 | ≤ 1.500 |
+| `FarTree_Broadleaf` | Cây xa lá rộng (rừng ngoài rào) | 50 | 2,51 × 5,09 × 2,74 | 0,00 | hệ số cỡ cây (1,10–1,89 lần) | 194 | ≤ 400 |
+| `FarTree_Pine` | Thông xa (rừng ngoài rào) | 210 | 3,25 × 5,94 × 3,55 | 0,00 | hệ số cỡ cây (1,10–1,90 lần) | 124 | ≤ 150 |
+| `Bush_Round` | Bụi lá tròn | 39 | 1,14 × 0,83 × 1,00 | −0,15 | bán kính bụi (0,76–1,87 lần) | 256 | ≤ 400 |
+| `Bush_Flower` | Bụi hoa cẩm tú cầu | 17 | 1,09 × 0,90 × 1,13 | −0,19 | bán kính bụi (0,76–1,86 lần) | 458 | ≤ 500 |
+| `Rock_Small` | Đá nhỏ (cuội) | 56 | 0,30 × 0,19 × 0,24 | 0,00 | cỡ hòn đá (0,75–1,14 lần) | 318 | ≤ 350 |
+| `Rock_Medium` | Đá vừa | 43 | 0,60 × 0,44 × 0,53 | 0,00 | cỡ hòn đá (0,59–1,24 lần) | 500 | ≤ 550 |
+| `Rock_Large` | Đá lớn (chìm 1 phần dưới đất) | 38 | 1,00 × 0,63 × 0,97 | 0,00 | cỡ hòn đá (0,75–1,59 lần) | 720 | ≤ 800 |
+| `Stone_Step` | Phiến đá lát lối mòn | 147 | 0,34 × 0,07 × 0,30 | −0,03 | cỡ phiến đá (0,84–1,11 lần) | 168 | ≤ 240 |
+| `Flower_Daisy` | Hoa cúc trắng | 44 | 0,13 × 0,20 × 0,12 | −0,00 | hệ số cỡ khóm (0,81–1,25 lần) | 13 | ≤ 120 |
+| `Flower_Poppy` | Hoa anh túc đỏ | 28 | 0,15 × 0,38 × 0,15 | −0,00 | hệ số cỡ khóm (1,00–1,28 lần) | 13 | ≤ 120 |
+| `Flower_Bluebell` | Hoa chuông xanh | 63 | 0,15 × 0,26 × 0,14 | −0,00 | hệ số cỡ khóm (0,86–1,29 lần) | 21 | ≤ 150 |
+| `Flower_Lavender` | Oải hương | 48 | 0,08 × 0,31 × 0,09 | 0,00 | hệ số cỡ khóm (0,86–1,30 lần) | 18 | ≤ 120 |
+| `Flower_Buttercup` | Hoa mao lương vàng | 39 | 0,09 × 0,20 × 0,09 | −0,00 | hệ số cỡ khóm (0,80–1,27 lần) | 13 | ≤ 120 |
+| `Plant_Reeds` | Khóm lau sậy bờ hồ | 7 | 1,00 × 0,92 × 1,01 | −0,00 | hệ số cỡ khóm (0,81–1,07 lần) | 86 | ≤ 300 |
+| `Plant_LilyPad` | Lá súng (nổi trên mặt nước) | 18 | 0,40 × 0,07 × 0,40 | 0,01 | cỡ lá (0,86–1,30 lần) | 136 | ≤ 160 |
+| `Plant_Lotus` | Khóm sen (lá tròn nổi + lá vươn cao + bông sen hồng) | 4 | 0,76 × 0,51 × 0,96 | −0,00 | hệ số cỡ khóm (0,91–1,07 lần) | 653 | ≤ 1.500 |
 | `Plant_Mushroom` | Cụm nấm nhỏ | 19 | 0,10 × 0,09 × 0,09 | 0,00 | hệ số cỡ cụm (0,84–1,18 lần) | 108 | ≤ 150 |
+| `Clump_Lavender` | Khóm oải hương | 101 | 0,70 × 0,42 × 0,66 | 0,00 | hệ số cỡ khóm | 20 | ≤ 200 |
+| `Clump_Meadow` | Khóm hoa đồng nội | 225 | 0,50 × 0,38 × 0,47 | −0,00 | hệ số cỡ khóm | 56 | ≤ 200 |
+| `Clump_Fern` | Khóm dương xỉ | 20 | 0,70 × 0,15 × 0,70 | 0,01 | hệ số cỡ khóm | 112 | ≤ 250 |
+| `Clump_Hosta` | Khóm ngọc trâm lá to | 14 | 0,66 × 0,14 × 0,54 | 0,00 | hệ số cỡ khóm | 144 | ≤ 250 |
+| `Clump_Wild` | Bụi cỏ bông | 98 | 0,69 × 0,56 × 0,69 | 0,00 | hệ số cỡ khóm | 16 | ≤ 200 |
+| `Clump_Petals` | Thảm cánh anh đào rụng | 4 | 1,03 × 0,01 × 1,00 | 0,03 | hệ số cỡ khóm | 6 | ≤ 20 |
+| `Clump_Leaves` | Thảm lá rụng | 18 | 1,21 × 0,01 × 1,20 | 0,03 | hệ số cỡ khóm | 6 | ≤ 20 |
 | `Fence_Post` | Cột rào gỗ | 47 | 0,12 × 1,04 × 0,12 | −0,12 | không co giãn | 28 | ≤ 60 |
 | `Fence_GatePost` | Cột cổng có đèn lồng (lối Thám hiểm) | 2 | 0,28 × 1,93 × 0,28 | −0,08 | không co giãn | 240 | ≤ 600 |
 | `Fence_Rails` | Đoạn thanh rào giữa 2 cột | 48 | 2,06 × 0,42 × 0,03 | 0,27 | giãn dọc X cho vừa 2 cột, nghiêng theo dốc | 24 | ≤ 60 |
@@ -115,10 +122,13 @@ Bảng này in lại được (khi đổi bố trí vườn): `dotnet run --proj
 
 **Bụi (`Bush_*`)**: khối tròn đầy, đáy hơi chìm (−0,08 / −0,10 m) cho khỏi hở chân. Bụi hoa: hoa to rõ, game tô thêm màu cẩm tú cầu theo từng bụi chỉ với bản code.
 
-**Đá (`Rock_*`, `Stone_Step`)**: gốc = tâm đáy. Đá chìm khoảng 40% bề cao dưới đất (để đáy ở 0 cũng được — game / `fit` tự dìm).
+**Đá (`Rock_*`, `Stone_Step`)**: gốc = tâm đáy, đáy ở y = 0; game tự lún 20–40% bề cao xuống đất theo chỗ đặt.
 Phiến đá lát: dẹt, mặt trên phẳng (bé đi qua), cao ≤ 5 cm trên đất.
 
 **Hoa (`Flower_*`)**: 1 khóm nhỏ (1–3 bông + lá), gốc ở chân. Rất nhiều bông trên màn hình → giữ đúng ngân sách.
+
+**Khóm cây thấp (`Clump_*`, 22/12)**: đứng thành luống dọc rào, lối đi, quanh gốc cây, khe đá; không chặn lối (bé đi xuyên qua). Gốc ở chân khóm, rất nhiều
+khóm trên màn hình nên giữ ≤ 200–250 tam giác. `Clump_Petals` / `Clump_Leaves` là thảm mỏng nằm trên ngọn cỏ (cao 3–4 cm).
 
 **Bờ hồ, mặt hồ**: lau sậy (`Plant_Reeds`) đứng mép nước, gốc ở chân khóm. Lá súng (`Plant_LilyPad`) **phẳng** (cao ~0), gốc ở tâm lá,
 game đặt đúng mặt nước (−0,22 m so với cỏ) — đừng làm thân chìm dưới nước. Khóm sen (`Plant_Lotus`, 16/12) gốc ở mặt nước (y = 0):
@@ -265,7 +275,7 @@ blender -b --factory-startup -P Tools/Blender/garden_slots.py -- templates out/g
 python3 Tools/Blender/garden_sheet.py out/garden_slots out/garden_slots_png Docs/art/16_phase21_khuon_canh_vat.jpg
 ```
 
-Lệnh `templates` nạp lại từng FBX vừa xuất (như Unity đọc) và soát khung bao / tam giác / mốc / ảnh lá: dòng `TEMPLATES_OK 27 ô` là đạt.
+Lệnh `templates` nạp lại từng FBX vừa xuất (như Unity đọc) và soát khung bao / tam giác / mốc / ảnh lá: dòng `TEMPLATES_OK 34 ô` là đạt.
 Tự kiểm lệnh `fit` bằng 3 model giả kiểu tool AI (cây ×37 tán lệch, nhà cửa nhìn ra trước, thanh rào theo cm sai trục) — `FIT_TEST_OK` là đạt:
 
 ```bash

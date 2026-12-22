@@ -2,12 +2,12 @@
 """Biên dịch file .shader của game (URP, HLSL) ngoài Unity: soát lỗi cú pháp / kiểu và đổi sang GLSL ES 3.0 cho trình xem trước WebGL.
 
   python3 Tools/ShaderPreview/compile.py                 soát mọi shader trong Assets/PawAI/Resources/Shaders
-  python3 Tools/ShaderPreview/compile.py --out <thư mục>  soát + ghi <tên>.vert / <tên>.frag (GLSL ES 3.0)
+  python3 Tools/ShaderPreview/compile.py --out <thư mục>  soát + ghi <tên>.vert / <tên>.frag (GLSL ES 3.0) + <tên>.props.json (số mặc định)
 
 Cần: apt install glslang-tools spirv-cross. Hàm URP dùng bản giả tối thiểu trong Tools/ShaderPreview/urp (tên + kiểu như URP),
 nên "đạt" ở đây = đúng cú pháp HLSL + gọi đúng các hàm đã có trong bản giả; Unity vẫn là nơi biên dịch cuối cùng.
 """
-import os, re, subprocess, sys, tempfile
+import json, os, re, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -75,6 +75,19 @@ def compile_pass(name, inc, body, defines, tmp, out=None):
     return errors
 
 
+def defaults(src):
+    """Số mặc định trong khối Properties (Color đổi sRGB → linear như Unity ở không gian màu Linear, trừ màu [HDR]), để ảnh xem trước dùng đúng số của shader."""
+    lin = lambda c: c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    o = {}
+    for attr, name, kind, val in re.findall(r'((?:\[[^\]\n]*\]\s*)*)(_\w+)\s*\("[^"\n]*",\s*(\w+(?:\([^)\n]*\))?)\s*\)\s*=\s*(\([^)\n]*\)|[-\d.]+)', src):
+        if val.startswith("("):
+            v = [float(x) for x in val.strip("()").split(",")]
+            o[name] = [round(lin(c), 6) for c in v[:3]] + v[3:4] if kind == "Color" and "HDR" not in attr else (v + [0, 0, 0, 0])[:4]
+        else:
+            o[name] = float(val)
+    return o
+
+
 def main():
     out = None
     args = sys.argv[1:]
@@ -94,6 +107,8 @@ def main():
             for i, (name, inc, body) in enumerate(ps):
                 target = os.path.join(out, f[:-7]) if out and i == 0 else None
                 errs += compile_pass(f[:-7] + "_" + name, inc, body, [], tmp, target)
+            if out:
+                json.dump(defaults(src), open(os.path.join(out, f[:-7] + ".props.json"), "w"))
             print(("ĐẠT  " if not errs else "LỖI  ") + f + " (%d pass)" % len(ps))
             for e in errs:
                 print("     " + e.replace("\n", "\n     "))

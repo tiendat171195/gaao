@@ -81,8 +81,9 @@ namespace PawAI.Garden.Scenery
         private const string TreeRule = "hệ số cỡ cây theo chỗ đặt";
         private const string RockRule = "cỡ hòn đá theo chỗ đặt";
         private const string FlowerRule = "hệ số cỡ khóm theo chỗ đặt";
+        private const string ClumpRule = "hệ số cỡ khóm theo chỗ đặt";
 
-        /// <summary>27 ô (khung bao = lưới khuôn FBX, đo bằng Tools/GardenPreview --slots; LogicTests kiểm còn khớp bộ dựng).</summary>
+        /// <summary>34 ô (khung bao = lưới khuôn FBX, đo bằng Tools/GardenPreview --slots; LogicTests kiểm còn khớp bộ dựng).</summary>
         public static readonly SlotInfo[] Slots =
         {
             new SlotInfo("Tree_Oak", PropKind.Tree, "Cây sồi", new Vector3(-2.265f, -0.071f, -1.805f), new Vector3(1.89f, 4.579f, 2.094f), 5000, TreeRule),
@@ -93,21 +94,28 @@ namespace PawAI.Garden.Scenery
             new SlotInfo("Tree_Willow", PropKind.Tree, "Cây liễu rủ", new Vector3(-1.885f, -0.079f, -2.124f), new Vector3(1.882f, 3.564f, 1.94f), 5000, TreeRule),
             new SlotInfo("FarTree_Broadleaf", PropKind.FarTree, "Cây xa lá rộng (rừng ngoài rào)", new Vector3(-1.217f, 0f, -1.277f), new Vector3(1.289f, 5.092f, 1.468f), 400, TreeRule),
             new SlotInfo("FarTree_Pine", PropKind.FarTree, "Thông xa (rừng ngoài rào)", new Vector3(-1.746f, 0f, -1.754f), new Vector3(1.501f, 5.936f, 1.799f), 150, TreeRule),
-            new SlotInfo("Bush_Round", PropKind.Bush, "Bụi lá tròn", new Vector3(-0.575f, -0.118f, -0.455f), new Vector3(0.526f, 0.643f, 0.507f), 400, "bán kính bụi theo chỗ đặt"),
-            new SlotInfo("Bush_Flower", PropKind.Bush, "Bụi hoa cẩm tú cầu", new Vector3(-0.512f, -0.197f, -0.555f), new Vector3(0.601f, 0.708f, 0.537f), 500, "bán kính bụi theo chỗ đặt"),
-            new SlotInfo("Rock_Small", PropKind.Rock, "Đá nhỏ (cuội)", new Vector3(-0.121f, -0.049f, -0.1f), new Vector3(0.12f, 0.069f, 0.097f), 150, RockRule),
-            new SlotInfo("Rock_Medium", PropKind.Rock, "Đá vừa", new Vector3(-0.284f, -0.091f, -0.199f), new Vector3(0.247f, 0.121f, 0.199f), 400, RockRule),
-            new SlotInfo("Rock_Large", PropKind.Rock, "Đá lớn (chìm 1 phần dưới đất)", new Vector3(-0.414f, -0.334f, -0.39f), new Vector3(0.414f, 0.441f, 0.418f), 600, RockRule),
+            new SlotInfo("Bush_Round", PropKind.Bush, "Bụi lá tròn", new Vector3(-0.547f, -0.145f, -0.5f), new Vector3(0.597f, 0.688f, 0.499f), 400, "bán kính bụi theo chỗ đặt"),
+            new SlotInfo("Bush_Flower", PropKind.Bush, "Bụi hoa cẩm tú cầu", new Vector3(-0.536f, -0.187f, -0.592f), new Vector3(0.55f, 0.711f, 0.542f), 500, "bán kính bụi theo chỗ đặt"),
+            new SlotInfo("Rock_Small", PropKind.Rock, "Đá nhỏ (cuội)", new Vector3(-0.15f, 0f, -0.12f), new Vector3(0.15f, 0.19f, 0.12f), 350, RockRule),
+            new SlotInfo("Rock_Medium", PropKind.Rock, "Đá vừa", new Vector3(-0.3f, 0f, -0.263f), new Vector3(0.3f, 0.443f, 0.263f), 550, RockRule),
+            new SlotInfo("Rock_Large", PropKind.Rock, "Đá lớn (chìm 1 phần dưới đất)", new Vector3(-0.5f, 0f, -0.487f), new Vector3(0.5f, 0.63f, 0.487f), 800, RockRule),
             new SlotInfo("Stone_Step", PropKind.SteppingStone, "Phiến đá lát lối mòn", new Vector3(-0.185f, -0.013f, -0.149f), new Vector3(0.182f, 0.039f, 0.148f), 240, "cỡ phiến đá theo chỗ đặt"),
             new SlotInfo("Flower_Daisy", PropKind.Flower, "Hoa cúc trắng", new Vector3(-0.035f, 0f, -0.059f), new Vector3(0.053f, 0.191f, 0.029f), 120, FlowerRule),
-            new SlotInfo("Flower_Poppy", PropKind.Flower, "Hoa anh túc đỏ", new Vector3(-0.053f, 0f, -0.063f), new Vector3(0.054f, 0.371f, 0.017f), 120, FlowerRule),
-            new SlotInfo("Flower_Bluebell", PropKind.Flower, "Hoa chuông xanh", new Vector3(-0.038f, 0f, -0.03f), new Vector3(0.045f, 0.25f, 0.053f), 150, FlowerRule),
+            new SlotInfo("Flower_Poppy", PropKind.Flower, "Hoa anh túc đỏ", new Vector3(-0.052f, 0f, -0.104f), new Vector3(0.098f, 0.376f, 0.05f), 120, FlowerRule),
+            new SlotInfo("Flower_Bluebell", PropKind.Flower, "Hoa chuông xanh", new Vector3(-0.075f, -0.001f, -0.043f), new Vector3(0.075f, 0.261f, 0.093f), 150, FlowerRule),
             new SlotInfo("Flower_Lavender", PropKind.Flower, "Oải hương", new Vector3(-0.029f, 0f, -0.035f), new Vector3(0.027f, 0.309f, 0.038f), 120, FlowerRule),
             new SlotInfo("Flower_Buttercup", PropKind.Flower, "Hoa mao lương vàng", new Vector3(-0.027f, 0f, -0.03f), new Vector3(0.041f, 0.196f, 0.017f), 120, FlowerRule),
-            new SlotInfo("Plant_Reeds", PropKind.Reeds, "Khóm lau sậy bờ hồ", new Vector3(-0.171f, 0f, -0.071f), new Vector3(0.209f, 0.976f, 0.267f), 300, "hệ số cỡ khóm theo chỗ đặt"),
-            new SlotInfo("Plant_LilyPad", PropKind.LilyPad, "Lá súng (nổi trên mặt nước)", new Vector3(-0.2f, 0.004f, -0.199f), new Vector3(0.195f, 0.004f, 0.199f), 80, "cỡ lá theo chỗ đặt"),
+            new SlotInfo("Plant_Reeds", PropKind.Reeds, "Khóm lau sậy bờ hồ", new Vector3(-0.505f, 0f, -0.492f), new Vector3(0.491f, 0.917f, 0.517f), 300, "hệ số cỡ khóm theo chỗ đặt"),
+            new SlotInfo("Plant_LilyPad", PropKind.LilyPad, "Lá súng (nổi trên mặt nước)", new Vector3(-0.2f, 0.014f, -0.2f), new Vector3(0.2f, 0.079f, 0.2f), 160, "cỡ lá theo chỗ đặt"),
             new SlotInfo("Plant_Lotus", PropKind.Lotus, "Khóm sen (lá tròn nổi + lá vươn cao + bông sen hồng, gốc ở mặt nước)", new Vector3(-0.358f, -0.001f, -0.505f), new Vector3(0.408f, 0.513f, 0.454f), 1500, "hệ số cỡ khóm theo chỗ đặt"),
             new SlotInfo("Plant_Mushroom", PropKind.Mushroom, "Cụm nấm nhỏ", new Vector3(-0.048f, 0f, -0.046f), new Vector3(0.048f, 0.094f, 0.046f), 150, "hệ số cỡ cụm theo chỗ đặt"),
+            new SlotInfo("Clump_Lavender", PropKind.Clump, "Khóm oải hương", new Vector3(-0.351f, 0f, -0.366f), new Vector3(0.346f, 0.422f, 0.295f), 200, ClumpRule),
+            new SlotInfo("Clump_Meadow", PropKind.Clump, "Khóm hoa đồng nội", new Vector3(-0.242f, -0.001f, -0.253f), new Vector3(0.254f, 0.383f, 0.217f), 200, ClumpRule),
+            new SlotInfo("Clump_Fern", PropKind.Clump, "Khóm dương xỉ", new Vector3(-0.311f, 0.006f, -0.327f), new Vector3(0.388f, 0.158f, 0.373f), 250, ClumpRule),
+            new SlotInfo("Clump_Hosta", PropKind.Clump, "Khóm ngọc trâm lá to", new Vector3(-0.346f, 0.005f, -0.264f), new Vector3(0.312f, 0.144f, 0.275f), 250, ClumpRule),
+            new SlotInfo("Clump_Wild", PropKind.Clump, "Bụi cỏ bông", new Vector3(-0.319f, 0f, -0.346f), new Vector3(0.37f, 0.557f, 0.339f), 200, ClumpRule),
+            new SlotInfo("Clump_Petals", PropKind.Clump, "Thảm cánh anh đào rụng", new Vector3(-0.381f, 0.03f, -0.572f), new Vector3(0.65f, 0.042f, 0.424f), 20, ClumpRule),
+            new SlotInfo("Clump_Leaves", PropKind.Clump, "Thảm lá rụng", new Vector3(-0.722f, 0.03f, -0.703f), new Vector3(0.486f, 0.042f, 0.496f), 20, ClumpRule),
             new SlotInfo("Fence_Post", PropKind.FencePost, "Cột rào gỗ", new Vector3(-0.06f, -0.12f, -0.06f), new Vector3(0.06f, 0.92f, 0.06f), 60, "không co giãn"),
             new SlotInfo("Fence_GatePost", PropKind.GatePost, "Cột cổng có đèn lồng (lối Thám hiểm)", new Vector3(-0.14f, -0.08f, -0.14f), new Vector3(0.14f, 1.845f, 0.14f), 600, "không co giãn"),
             new SlotInfo("Fence_Rails", PropKind.FenceRails, "Đoạn thanh rào giữa 2 cột", new Vector3(-0.03f, 0.272f, -0.017f), new Vector3(2.03f, 0.688f, 0.017f), 60, "giãn dọc X cho vừa 2 cột, nghiêng theo dốc"),
@@ -175,11 +183,11 @@ namespace PawAI.Garden.Scenery
         /// </summary>
         public static bool IsRooted(PropKind k) =>
             k == PropKind.Tree || k == PropKind.FarTree || k == PropKind.Bush || k == PropKind.Flower || k == PropKind.Reeds ||
-            k == PropKind.Mushroom || k == PropKind.FencePost || k == PropKind.GatePost;
+            k == PropKind.Mushroom || k == PropKind.Clump || k == PropKind.FencePost || k == PropKind.GatePost;
 
         /// <summary>Món nhỏ sát đất (hoa, nấm, lau, lá súng, khóm sen, đá lát): không đổ bóng, gộp lô riêng.</summary>
         public static bool IsSmall(PropKind k) =>
-            k == PropKind.Flower || k == PropKind.Mushroom || k == PropKind.Reeds || k == PropKind.LilyPad || k == PropKind.SteppingStone || k == PropKind.Lotus;
+            k == PropKind.Flower || k == PropKind.Mushroom || k == PropKind.Reeds || k == PropKind.LilyPad || k == PropKind.SteppingStone || k == PropKind.Lotus || k == PropKind.Clump;
 
         /// <summary>
         /// Món chuẩn của ô: gốc (0, 0, 0), không xoay, <see cref="ModelScale"/> = 1 — lấy theo món đầu tiên của ô trong bản bố trí
@@ -209,7 +217,7 @@ namespace PawAI.Garden.Scenery
             var s = new SceneryItem
             {
                 Kind = src.Kind, Slot = slot, Seed = src.Seed, Pos = Vector3.Zero, Yaw = 0f, Scale = 1f, Size = src.Size, Tree = src.Tree,
-                Flower = src.Flower, Tint = src.Tint, Wet = src.Wet, Moss = src.Moss, Faceted = src.Faceted, Flag = src.Flag, Inside = true,
+                Flower = src.Flower, Clump = src.Clump, Tint = src.Tint, Wet = src.Wet, Moss = src.Moss, Faceted = src.Faceted, Flag = src.Flag, Inside = true,
             };
             switch (src.Kind)
             {

@@ -301,8 +301,18 @@ namespace UnityEngine
 
         public void SetParent(Transform p, bool keep)
         {
+            keep &= !(this is RectTransform);   // đồ 3D: đổi cha mà giữ nguyên chỗ trong thế giới (như Unity)
+            Vector3 at = keep ? position : default, size = keep ? lossyScale : default;
+            Quaternion turn = keep ? rotation : default;
             _parent?.Kids.Remove(this);
             _parent = p;
+            if (keep)
+            {
+                position = at;
+                rotation = turn;
+                Vector3 k = p is null ? Vector3.one : p.lossyScale;
+                localScale = new Vector3(size.x / (k.x == 0f ? 1f : k.x), size.y / (k.y == 0f ? 1f : k.y), size.z / (k.z == 0f ? 1f : k.z));
+            }
             if (!(p is null))
             {
                 p.Kids.Add(this);

@@ -370,45 +370,73 @@ namespace PawAI.Garden.Scenery
             var m = new MeshData("Bush" + seed);
             var rnd = new SceneryRng(seed * 17 + 3);
             float r = radius;
-            var c = new Vector3(0f, r * 0.42f, 0f);
-            // cành gốc
-            for (int k = 0; k < 4; k++)
+            var c = new Vector3(0f, r * 0.4f, 0f);
+            // vài múi to nhỏ chen nhau (22/12: bụi thật không tròn vo như quả bóng): 1 múi giữa cao + 3–5 múi quanh, thấp cao lệch nhau
+            int sides = r > 0.5f ? 4 + rnd.Int(2) : 3 + rnd.Int(2);
+            var lobe = new Vector4[sides + 1];
+            float a0 = rnd.Range(0f, 6.28f), top = rnd.Range(0.6f, 0.7f);
+            lobe[0] = new Vector4(rnd.Range(-0.1f, 0.1f) * r, r * rnd.Range(0.5f, 0.62f), rnd.Range(-0.1f, 0.1f) * r, r * top);
+            for (int k = 0; k < sides; k++)
             {
-                float a = k * 1.7f + rnd.Range(0f, 1f);
-                Vector3 e = new Vector3((float)Math.Cos(a) * r * 0.45f, r * 0.7f, (float)Math.Sin(a) * r * 0.45f);
-                Shapes.Tube(m, SceneryMat.Solid, new[] { new Vector3(e.X * 0.15f, -0.03f, e.Z * 0.15f), new Vector3(e.X * 0.45f, r * 0.38f, e.Z * 0.45f), e }, new[] { 0.035f * r, 0.026f * r, 0.012f * r }, 4,
+                float a = a0 + (k + rnd.Range(-0.22f, 0.22f)) * 2f * Pi / sides, lr = r * rnd.Range(0.42f, 0.58f), d = r * 1.02f - lr;
+                lobe[k + 1] = new Vector4((float)Math.Cos(a) * d, lr * rnd.Range(0.62f, 0.95f), (float)Math.Sin(a) * d, lr);
+            }
+            // lõi sẫm che khe hở + cành gốc
+            Shapes.Ico(m, SceneryMat.Solid, Matrix4x4.CreateTranslation(0f, r * 0.42f, 0f), new Vector3(r * 0.5f, r * 0.38f, r * 0.5f), 1, null, Shapes.Flat(Pal.Hex("#364A1C")), extra: new Vector4(0f, 0f, 0f, 0.6f));
+            for (int k = 0; k < 3; k++)
+            {
+                float a = k * 2.1f + rnd.Range(0f, 1f);
+                Vector3 e = new Vector3((float)Math.Cos(a) * r * 0.45f, r * 0.6f, (float)Math.Sin(a) * r * 0.45f);
+                Shapes.Tube(m, SceneryMat.Solid, new[] { new Vector3(e.X * 0.15f, -0.03f, e.Z * 0.15f), e }, new[] { 0.035f * r, 0.016f * r }, 4,
                             Shapes.Flat(Pal.Hex("#4F4033")), capEnd: false, windTip: 0.3f, extra: new Vector4(0f, 0f, 0.9f, 0f));
             }
             Vector4 cell = azalea ? LeafCell.Azalea : LeafCell.Small;
             Vector4 lo = flowers.HasValue ? LeafCell.Tint(0.78f, 0.86f, 0.9f) : LeafCell.Tint(0.92f, 0.96f, 0.95f), hi = flowers.HasValue ? LeafCell.Tint(1.0f, 1.04f, 1.0f) : LeafCell.Tint(1.36f, 1.3f, 1.05f);
-            int cards = azalea ? 24 : flowers.HasValue ? 20 : 30;
-            float size = (flowers.HasValue ? 1.02f : 0.86f) * r, tone = rnd.Range(-1f, 1f);
-            for (int k = 0; k < cards; k++)
+            float size = (flowers.HasValue ? 0.86f : 0.76f) * r, tone = rnd.Range(-1f, 1f);
+            // điểm thứ k trên mặt ngoài các múi; false = nằm lọt trong múi khác
+            bool Skin(int li, int k, int n, float jitter, out Vector3 p, out Vector3 d)
             {
-                float fy = 1f - (k + 0.5f) / cards * 1.12f, fr = (float)Math.Sqrt(Math.Max(0f, 1f - fy * fy)), a = k * Golden + rnd.Range(-0.3f, 0.3f);
-                var d = new Vector3((float)Math.Cos(a) * fr, fy, (float)Math.Sin(a) * fr);
-                Vector3 p = c + new Vector3(d.X * r * 0.78f, d.Y * r * 0.62f, d.Z * r * 0.78f) * rnd.Range(0.86f, 1.06f);
-                Vector3 face = Vector3.Normalize(d + rnd.InSphere() * 0.4f + new Vector3(0f, 0.15f, 0f));
-                Frame(face, rnd.Range(0f, 6.28f), out Vector3 right, out Vector3 up);
-                float h = size * 0.5f * rnd.Range(0.88f, 1.14f);
-                bool leafy = azalea && k % 4 == 3;   // xen vài chùm lá cho đỡ kín hoa
-                Vector4 col = azalea && !leafy ? LeafCell.Tint(rnd.Range(0.9f, 1.05f)) : Pal.Vary(Pal.Lerp(lo, hi, rnd.Next()), tone * 0.6f + rnd.Range(-0.5f, 0.5f), 0.03f, 0.1f);
-                Leafage.Puff(m, p, right * h, up * h, leafy ? LeafCell.Small : cell, Pal.Mul(col, Lerp(0.55f, 1.05f, Smooth(-0.15f, 0.75f, d.Y))), c - new Vector3(0f, r * 0.3f, 0f), 0.25f + 0.5f * Math.Max(0f, d.Y), 0.32f);
+                Vector4 l = lobe[li];
+                float fy = 1f - (k + 0.5f) / n * 1.35f, fr = (float)Math.Sqrt(Math.Max(0f, 1f - fy * fy)), a = k * Golden + li * 1.7f + rnd.Range(-jitter, jitter);
+                d = new Vector3((float)Math.Cos(a) * fr, fy, (float)Math.Sin(a) * fr);
+                p = new Vector3(l.X, l.Y, l.Z) + d * (l.W * 0.82f);
+                for (int o = 0; o < lobe.Length; o++)
+                    if (o != li && Vector3.Distance(p, new Vector3(lobe[o].X, lobe[o].Y, lobe[o].Z)) < lobe[o].W * 0.52f) return false;
+                return p.Y > r * 0.08f;
+            }
+            for (int li = 0; li < lobe.Length; li++)
+            {
+                int n = li == 0 ? (flowers.HasValue ? 12 : 15) : flowers.HasValue ? 8 : 9;
+                float shade = rnd.Range(0.88f, 1.08f);   // múi này sáng, múi kia tối
+                for (int k = 0; k < n; k++)
+                {
+                    if (!Skin(li, k, n, 0.3f, out Vector3 p, out Vector3 d)) continue;
+                    Vector3 face = Vector3.Normalize(d + rnd.InSphere() * 0.35f + new Vector3(0f, 0.15f, 0f));
+                    Frame(face, rnd.Range(0f, 6.28f), out Vector3 right, out Vector3 up);
+                    float h = size * 0.5f * (0.82f + 0.42f * lobe[li].W / r) * rnd.Range(0.9f, 1.14f);
+                    bool leafy = azalea && (k + li) % 4 == 3;   // xen vài chùm lá cho đỡ kín hoa
+                    Vector4 col = azalea && !leafy ? LeafCell.Tint(rnd.Range(0.9f, 1.05f)) : Pal.Vary(Pal.Lerp(lo, hi, rnd.Next()), tone * 0.6f + rnd.Range(-0.5f, 0.5f), 0.03f, 0.1f);
+                    float high = Smooth(0.1f, 0.95f, p.Y / r) * 0.55f + Smooth(-0.3f, 0.8f, d.Y) * 0.45f;
+                    Leafage.Puff(m, p, right * h, up * h, leafy ? LeafCell.Small : cell, Pal.Mul(col, shade * Lerp(0.5f, 1.08f, high)),
+                                 Vector3.Lerp(new Vector3(lobe[li].X, lobe[li].Y, lobe[li].Z), c, 0.35f) - new Vector3(0f, r * 0.2f, 0f), 0.25f + 0.5f * Math.Max(0f, d.Y), 0.32f);
+                }
             }
             if (flowers.HasValue)
             {
                 Vector4 f = flowers.Value;
-                int heads = 13;
-                for (int k = 0; k < heads; k++)
+                for (int li = 0; li < lobe.Length; li++)
                 {
-                    float fy = 1f - (k + 0.35f) / heads * 0.86f, fr = (float)Math.Sqrt(Math.Max(0f, 1f - fy * fy)), a = k * Golden + rnd.Range(-0.25f, 0.25f) + 0.7f;
-                    var d = new Vector3((float)Math.Cos(a) * fr, fy, (float)Math.Sin(a) * fr);
-                    Vector3 p = c + new Vector3(d.X * r * 0.98f, d.Y * r * 0.84f, d.Z * r * 0.98f);
-                    float hr = r * rnd.Range(0.25f, 0.33f);
-                    // màu cẩm tú cầu loang trong cùng 1 bụi: xanh ↔ tím ↔ hồng
-                    Vector4 col = Pal.Vary(f, rnd.Range(-1f, 1f), 0.05f, 0.1f);
-                    col = Pal.Mul(new Vector4(col.X, col.Y, col.Z, 0f), Lerp(0.82f, 1.08f, Smooth(0f, 0.8f, d.Y)));
-                    Leafage.Dome(m, p, Vector3.Normalize(d + new Vector3(0f, 0.25f, 0f)), hr, hr * 0.62f, LeafCell.Hydrangea, col, 0.55f, rnd.Range(0f, 6f));
+                    int n = li == 0 ? 6 : 4;
+                    for (int k = 0; k < n; k++)
+                    {
+                        if (!Skin(li, k, n, 0.25f, out Vector3 p, out Vector3 d) || d.Y < -0.1f) continue;
+                        p += d * (lobe[li].W * 0.24f);
+                        float hr = r * rnd.Range(0.22f, 0.31f);
+                        // màu cẩm tú cầu loang trong cùng 1 bụi: xanh ↔ tím ↔ hồng
+                        Vector4 col = Pal.Vary(f, rnd.Range(-1f, 1f), 0.05f, 0.1f);
+                        col = Pal.Mul(new Vector4(col.X, col.Y, col.Z, 0f), Lerp(0.8f, 1.06f, Smooth(0.2f, 1f, p.Y / r)));
+                        Leafage.Dome(m, p, Vector3.Normalize(d + new Vector3(0f, 0.25f, 0f)), hr, hr * 0.62f, LeafCell.Hydrangea, col, 0.55f, rnd.Range(0f, 6f));
+                    }
                 }
             }
             return m;
