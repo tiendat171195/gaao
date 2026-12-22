@@ -196,28 +196,17 @@ namespace PawAI.Battle
             TowerFights.Build(TowerBook.Get(floor), HunterStats.From(_evo.Stats), BattleSession.KitOf(_evo), FoeStats(floor), seed, cfg,
                               TowerBook.Config, Features.AllSpecies);
 
-        /// <summary>Lực chiến đề nghị (hiện trên bản đồ tháp): chỉ số chuẩn không theo dạng hệ (so được giữa các tầng).</summary>
-        public float RecommendedPower(int floor)
-        {
-            TowerFloor f = TowerBook.Get(floor);
-            StatsConfig c = _pets.Config.Stats;
-            PetStats p = StatsRules.Compute(f.Stage, AdultForm.None, 1f, c);
-            p.Hp *= f.StatFactor * f.HpFactor;
-            p.Atk *= f.StatFactor;
-            p.Def *= f.StatFactor;
-            return StatsRules.Power(p, c);
-        }
+        /// <summary>Lực chiến của bé khỏe mạnh đúng giai đoạn của tầng, cùng dạng hệ với bé hiện tại (dạng hệ không làm nhãn nhảy).</summary>
+        private float StandardPower(TowerFloor f) => StatsRules.Compute(f.Stage, _evo.Form, 1f, _pets.Config.Stats).Power;
 
-        /// <summary>Độ khó so với bé hiện tại (như Thám hiểm).</summary>
-        public AdventureDifficulty DifficultyOf(int floor)
-        {
-            float mine = _evo.Stats.Power;
-            if (mine <= 0f) return AdventureDifficulty.VeryHard;
-            float ratio = RecommendedPower(floor) / mine * (0.85f + 0.3f * TowerBook.Get(floor).BotSkill);
-            if (ratio < 0.9f) return AdventureDifficulty.Easy;
-            if (ratio < 1.05f) return AdventureDifficulty.Fair;
-            return ratio < 1.25f ? AdventureDifficulty.Hard : AdventureDifficulty.VeryHard;
-        }
+        /// <summary>Lực chiến đề nghị (thẻ tầng): đủ mức này thì tầng ít nhất là "Vừa sức" với bé (<see cref="TowerOdds"/>).</summary>
+        public float RecommendedPower(int floor) => StandardPower(TowerBook.Get(floor)) * TowerOdds.RecommendedRatio(floor);
+
+        /// <summary>Cửa thắng ước tính của bé hiện tại ở tầng (0..1), tay nghề người chơi vừa phải.</summary>
+        public float WinChance(int floor) => TowerOdds.Chance(floor, _evo.Stats.Power / StandardPower(TowerBook.Get(floor)));
+
+        /// <summary>Độ khó so với bé hiện tại: theo cửa thắng đo được, không chỉ so lực chiến (trùm và tầng khắc hệ khó hơn số trên giấy).</summary>
+        public AdventureDifficulty DifficultyOf(int floor) => TowerOdds.Difficulty(WinChance(floor));
 
         // ------------------------------------------------------------------ hết trận
 

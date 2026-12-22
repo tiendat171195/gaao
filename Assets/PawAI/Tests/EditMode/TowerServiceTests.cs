@@ -199,7 +199,28 @@ namespace PawAI.Tests
             PetStats baby = StatsRules.Compute(EvolutionStage.Baby, AdultForm.None, 1f, _cfg.Stats);
             PetStats f1 = _tower.FoeStats(1);
             Assert.AreEqual(baby.Atk * TowerBook.Get(1).StatFactor, f1.Atk, 1e-3f);
-            Assert.Less(_tower.RecommendedPower(1), _tower.RecommendedPower(5));
+            Assert.Less(_tower.RecommendedPower(1), _tower.RecommendedPower(3));   // 1 và 5 (nấm đầu đàn) đều dễ như nhau với bé Baby
+            Assert.Less(_tower.RecommendedPower(5), _tower.RecommendedPower(10));
+        }
+
+        [Test]
+        public void Difficulty_FollowsTheRealOdds_NotJustPower()
+        {
+            Assert.AreEqual(AdventureDifficulty.Easy, _tower.DifficultyOf(1), "bé mới nở, tầng 1");
+            Assert.AreEqual(AdventureDifficulty.VeryHard, _tower.DifficultyOf(6), "bé mới nở, tầng cho bé Child");
+
+            _pets.Current.Growth.Stage = EvolutionStage.Ultimate;
+            _pets.Current.Growth.Form = AdultForm.Shadow;
+            float mine = _evo.Stats.Power;
+            Assert.AreEqual(AdventureDifficulty.Easy, _tower.DifficultyOf(50), "bé lớn hơn trùm 1 giai đoạn");
+            Assert.AreEqual(AdventureDifficulty.VeryHard, _tower.DifficultyOf(100), "trùm cuối, dù bé đã Ultimate");
+            Assert.Greater(_tower.RecommendedPower(100), mine, "trùm cuối đề nghị cao hơn bé thường");
+            for (int n = 81; n <= 100; n++)
+                Assert.AreEqual(mine >= _tower.RecommendedPower(n), _tower.DifficultyOf(n) <= AdventureDifficulty.Fair, $"tầng {n}: 2 thanh lực chiến và nhãn nói cùng 1 ý");
+
+            _pets.SetNeglectForDebug(_cfg.Health.SickAfterHours + 1);
+            Assert.Less(_evo.Stats.Power, mine, "bé ốm yếu đi");
+            Assert.AreEqual(AdventureDifficulty.VeryHard, _tower.DifficultyOf(95), "bé ốm thì tầng hợp sức cũng rất khó");
         }
 
         [Test]

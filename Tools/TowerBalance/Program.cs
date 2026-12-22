@@ -10,6 +10,7 @@ using PawAI.Pet;
 // không tầng nào bất khả (bé chuẩn tay nghề vừa vẫn thắng được), và tầng sau không dễ hơn tầng trước quá nhiều.
 // Tham số: [n = 20] [skill = 0.6] [from = 1] [to = 100]; TOWER_MONHP / TOWER_MONATK = hệ số máu / công quái, TOWER_VATK = công bé nhiễm bóng.
 // `play [n] [from] [to] [né] [ép viền 0/1] [từng tầng 0/1]`: người chơi "dí" đánh thử, đo lúc đối thủ không đánh trả (PlayTest.cs).
+// `rates [n = 400]`: in bảng tỉ lệ thắng 100 tầng để dán vào TowerOdds.Rates (nhãn Dễ / Vừa sức / Khó + lực chiến đề nghị trên thẻ tầng).
 if (args.Length > 0 && args[0] == "play")
 {
     PlayTest.Run(args[1..]);
@@ -23,6 +24,11 @@ if (args.Length > 0 && args[0] == "trace")
 if (args.Length > 0 && args[0] == "pvp")
 {
     PlayTest.Pvp(args[1..]);
+    return;
+}
+if (args.Length > 0 && args[0] == "rates")
+{
+    PlayTest.Rates(args[1..]);
     return;
 }
 bool grid = args.Length > 0 && args[0] == "grid";

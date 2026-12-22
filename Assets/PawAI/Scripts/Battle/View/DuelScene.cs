@@ -217,7 +217,7 @@ namespace PawAI.Battle.View
 
         /// <summary>Nhãn góc màn Leo tháp: "TẦNG 10 · TRÙM", "TẦNG 7 · THỬ THÁCH"...</summary>
         public static string TowerTag(TowerFloor f) =>
-            "TẦNG " + f.Number + (f.Boss ? " · TRÙM" : f.Elite ? " · TINH NHUỆ" : f.Kind == TowerFloorKind.Trial ? " · THỬ THÁCH" : "");
+            "TẦNG " + f.Number + (f.Boss ? " · TRÙM" : f.Elite ? " · TINH ANH" : f.Kind == TowerFloorKind.Trial ? " · THỬ THÁCH" : "");
 
         private Vector3 CenterOf(int side) =>
             _views[side] != null ? _views[side].Center : _mon != null ? _mon.Center : transform.position;

@@ -352,7 +352,7 @@ namespace PawAI.Battle
                     HazardHint = "Nấm độc mọc lên rồi nổ bào tử: tránh xa vòng tím!",
                     Monsters = new[] { MonsterKind.Mushroom, MonsterKind.Slime }, Villains = new[] { Species.Rabbit, Species.Cat, Species.Chicken },
                     Elements = new[] { Fire, Shadow, Light },
-                    Boss = new TowerBossDef { Name = "Chúa Nấm Bóng Đêm", Title = "Boss Rừng Nấm", Monster = true, Kind = MonsterKind.MushroomKing },
+                    Boss = new TowerBossDef { Name = "Chúa Nấm Bóng Đêm", Title = "Boss Rừng Nấm", Monster = true, Kind = MonsterKind.MushroomKing, AtkMul = 0.95f },
                 },
                 new TowerTheme
                 {
@@ -361,7 +361,7 @@ namespace PawAI.Battle
                     HazardHint = "Sương dày: đối thủ ở xa bị che khuất — áp sát mà đánh!",
                     Monsters = new[] { MonsterKind.Slime, MonsterKind.Bat }, Villains = new[] { Species.Turtle, Species.Fox, Species.Sparrow },
                     Elements = new[] { Water, Shadow, Light },
-                    Boss = new TowerBossDef { Name = "Vua Nhờn Sương", Title = "Boss Hồ Sương Mù", Monster = true, Kind = MonsterKind.KingSlime },
+                    Boss = new TowerBossDef { Name = "Vua Nhờn Sương", Title = "Boss Hồ Sương Mù", Monster = true, Kind = MonsterKind.KingSlime, AtkMul = 1.07f },
                 },
                 new TowerTheme
                 {
@@ -406,7 +406,7 @@ namespace PawAI.Battle
                     HazardHint = "Băng trơn: buông tay sớm để dừng đúng chỗ!",
                     Monsters = new[] { MonsterKind.Golem, MonsterKind.Boar }, Villains = new[] { Species.Bear, Species.Fox, Species.Rabbit },
                     Elements = new[] { Water, Light, Steel },
-                    Boss = new TowerBossDef { Name = "Gấu Băng Nhiễm Bóng", Title = "Boss Đồng Tuyết", Species = Species.Bear, Element = Water, AtkMul = 0.86f },
+                    Boss = new TowerBossDef { Name = "Gấu Băng Nhiễm Bóng", Title = "Boss Đồng Tuyết", Species = Species.Bear, Element = Water, AtkMul = 0.85f },
                 },
                 new TowerTheme
                 {
@@ -415,7 +415,7 @@ namespace PawAI.Battle
                     HazardHint = "Hố cát lún sắp mở chỗ vòng vàng: chạy ra trước khi bị hút!",
                     Monsters = new[] { MonsterKind.Boar, MonsterKind.Golem }, Villains = new[] { Species.Eagle, Species.Snake, Species.Dog },
                     Elements = new[] { Fire, Light, Steel },
-                    Boss = new TowerBossDef { Name = "Đại Bàng Bão Cát", Title = "Boss Sa Mạc Cát", Species = Species.Eagle, Element = Fire, AtkMul = 0.95f },
+                    Boss = new TowerBossDef { Name = "Đại Bàng Bão Cát", Title = "Boss Sa Mạc Cát", Species = Species.Eagle, Element = Fire, AtkMul = 0.94f },
                 },
                 new TowerTheme
                 {

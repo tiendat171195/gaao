@@ -73,6 +73,8 @@ namespace UiPreview
             _pets = pets;
             var health = new HealthService(pets, time, cfg);
             evo = new EvolutionService(pets, health, time, bus, cfg);
+            pets.Current.Growth.Stage = StageAt(floors);
+            pets.Current.Growth.Form = StageAt(floors) >= EvolutionStage.Adult ? AdultForm.Fire : AdultForm.None;
             var tower = new TowerService(pets, evo, health, new Wallet(), time, bus, utc => utc);
             int[] stars = { 3, 2, 3, 3, 1, 3, 2, 3, 3, 2 };
             for (int n = 1; n <= floors; n++)
@@ -83,6 +85,9 @@ namespace UiPreview
             }
             return tower;
         }
+
+        /// <summary>Bé vừa tới giai đoạn của tầng kế.</summary>
+        private static EvolutionStage StageAt(int floors) => TowerBook.Get(Math.Min(TowerConfig.Floors, floors + 1)).Stage;
 
         /// <summary>Đèn nắng + máy quay của vườn (bản đồ mượn rồi trả).</summary>
         private static void Stage()
@@ -98,16 +103,14 @@ namespace UiPreview
                 if (g.name != "Main Camera" && g.name != "Sun") UnityEngine.Object.Destroy(g);
             tower = Tower(floors, out EvolutionService evo);
             BattleElement mine = floors >= 20 ? BattleElement.Fire : BattleElement.None;
-            float power = tower.RecommendedPower(Math.Min(100, floors + 1)) * (floors % 2 == 0 ? 1.1f : 0.93f);
-            GrowthLook look = floors < 5 ? Look(EvolutionStage.Baby, AdultForm.None) : floors < 20 ? Look(EvolutionStage.Child, AdultForm.None)
-                            : floors < 45 ? Look(EvolutionStage.Teen, AdultForm.None) : Look(EvolutionStage.Adult, AdultForm.Fire);
+            GrowthLook look = Look(evo.Stage, evo.Form);
             var cast = new TowerMapCast
             {
                 Name = "Kem",
                 Mine = t => HunterView.Create(t, MyDna, look, AccessoryKind.None),
                 Foe = (t, f) => HunterView.Create(t, FoeDna(f), Look(f.Stage, f.Stage >= EvolutionStage.Adult ? (AdultForm)(int)f.Element : AdultForm.None), AccessoryKind.None),
             };
-            return TowerMap.Open(tower, power, mine, true, focus > 0 ? focus : -1, _ => { }, () => { }, cast);
+            return TowerMap.Open(tower, evo.Power, mine, true, focus > 0 ? focus : -1, _ => { }, () => { }, cast);
         }
 
         private static readonly PetDna MyDna = DnaGenerator.Random(new SeededRandom(6UL, 23UL), 1, Species.Cat, 0);

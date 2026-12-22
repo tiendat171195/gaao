@@ -640,7 +640,7 @@ namespace PawAI.Garden.Scenery
                 }
             }
 
-            /// <summary>Bảng số tầng: khiên kim loại treo trước bệ, số nổi vàng (khóa = xám). Tinh nhuệ tím, thử thách xanh ngọc, trùm đỏ rượu.</summary>
+            /// <summary>Bảng số tầng: khiên kim loại treo trước bệ, số nổi vàng (khóa = xám). Tinh anh tím, thử thách xanh ngọc, trùm đỏ rượu.</summary>
             private void Plaque(Vector3 at, float a, float s, int floor, SpireFloor f)
             {
                 bool boss = f.Kind == SpireKind.Boss;

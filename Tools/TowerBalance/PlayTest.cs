@@ -206,6 +206,39 @@ static class PlayTest
         Console.WriteLine(s.Outcome);
     }
 
+    /// <summary>rates [n = 400]: % trận bé chuẩn (khỏe, đúng giai đoạn, xoay 5 hệ, bot tay nghề 0,6) thắng ở 100 tầng, in sẵn dạng mảng C# cho TowerOdds.Rates.</summary>
+    public static void Rates(string[] args)
+    {
+        int n = args.Length > 0 ? int.Parse(args[0]) : 400;
+        var stats = new StatsConfig();
+        TowerBook.Rebuild();
+        var rate = new int[TowerConfig.Floors];
+        System.Threading.Tasks.Parallel.For(0, TowerConfig.Floors, k =>
+        {
+            TowerFloor f = TowerBook.Get(k + 1);
+            int wins = 0;
+            for (int i = 0; i < n; i++)
+            {
+                BattleElement e = f.Stage == EvolutionStage.Baby ? BattleElement.None : (BattleElement)(i % 5 + 1);
+                AdultForm form = f.Stage >= EvolutionStage.Adult ? (AdultForm)(int)e : AdultForm.None;
+                ulong seed = (ulong)((k + 1) * 1000 + i + 1);
+                TowerFight t = TowerFights.Build(f, HunterStats.From(StatsRules.Compute(f.Stage, form, 1f, stats)), new BattleKit(e, (int)f.Stage, (int)Species.Cat, 0),
+                                                 TowerService.FoeStatsFor(f, stats), seed);
+                var bot = new BotController(0.6f, seed * 3 + 1);
+                DuelSimulation s = t.Sim;
+                while (!s.IsOver)
+                {
+                    s.Apply(0, bot.Think(s, 0));
+                    s.Apply(1, t.Foe.Think(s, 1));
+                    s.Step();
+                }
+                if (s.Outcome == BattleOutcome.Win0) wins++;
+            }
+            rate[k] = (int)MathF.Round(wins * 100f / n);
+        });
+        for (int b = 0; b < 10; b++) Console.WriteLine("            " + string.Join(", ", rate.Skip(b * 10).Take(10)) + ",");
+    }
+
     /// <summary>pvp [n] [né]: 2 người chơi "dí" cùng chỉ số đấu nhau, thắng theo hệ — xem số 1vs1 còn cân khi 2 bên cùng lao vào đánh không.</summary>
     public static void Pvp(string[] args)
     {

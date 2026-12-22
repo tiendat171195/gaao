@@ -172,7 +172,7 @@ namespace PawAI.Battle.View
             Text no = Ui.Fit(BattleUi.Outlined(layer, "TẦNG " + f.Number, 132, main, TextAnchor.MiddleCenter, 5f), 60);
             Ui.Place(no.rectTransform, top, new Vector2(0f, -186f), new Vector2(980f, 160f));
             PopIn(no.gameObject, 0.22f, 0.34f, 1.9f);
-            string kind = f.Boss ? "TRÙM · " + (f.FoeTitle ?? f.Theme.Name) : f.Elite ? "TINH NHUỆ · " + f.Theme.Name : f.Kind == TowerFloorKind.Trial ? "THỬ THÁCH · " + f.Theme.Name : f.Theme.Name;
+            string kind = f.Boss ? "TRÙM · " + (f.FoeTitle ?? f.Theme.Name) : f.Elite ? "TINH ANH · " + f.Theme.Name : f.Kind == TowerFloorKind.Trial ? "THỬ THÁCH · " + f.Theme.Name : f.Theme.Name;
             Text name = Ui.Fit(BattleUi.Outlined(layer, kind, 46, Color.white, TextAnchor.MiddleCenter, 2.5f), 26);
             Ui.Place(name.rectTransform, top, new Vector2(0f, -290f), new Vector2(980f, 62f));
             PopIn(name.gameObject, 0.36f, 0.26f, 0.8f);

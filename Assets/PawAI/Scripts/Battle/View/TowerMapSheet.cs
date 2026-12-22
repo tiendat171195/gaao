@@ -116,7 +116,7 @@ namespace PawAI.Battle.View
             float x = tx;
             SheetTag("Tầng " + f.Number, n.Current ? UiTheme.Accent : new Color(1f, 1f, 1f, 0.16f), n.Current ? UiTheme.InkDark : Color.white, 124f, ref x);
             if (f.Boss) SheetTag("TRÙM", Prim.Hex("#B02A46"), Color.white, 104f, ref x);
-            else if (f.Elite) SheetTag("TINH NHUỆ", Tone(EliteColor, 0.55f), Color.white, 158f, ref x);
+            else if (f.Elite) SheetTag("TINH ANH", Tone(EliteColor, 0.55f), Color.white, 146f, ref x);
             else if (f.Kind == TowerFloorKind.Trial) SheetTag("THỬ THÁCH", Tone(TrialColor, 0.5f), Color.white, 162f, ref x);
             string kind = f.Monster ? "Quái · " + f.Theme.Name : "Bé nhiễm bóng · " + ElementSkills.StageName((int)f.Stage);
             string who = (f.Boss || f.Elite) && !string.IsNullOrEmpty(f.FoeTitle) ? f.FoeTitle : kind;
