@@ -66,9 +66,9 @@ namespace PawAI.Garden.Scenery
             // 1. Hồ Sương Mù: sáng bạc, đèn đá ấm
             new TowerArenaLook
             {
-                Sun = "#EAF4F6", SunPower = 0.95f, SunPitch = 48f, Shadow = 0.5f, AmbSky = "#A5C6D1", AmbSide = "#86A8B0", AmbGround = "#587672",
-                Fog = "#94B9C3", FogStart = 8f, FogEnd = 27f, SkyTop = "#5587A0", SkyLow = "#BCD9DD", Cloud = "#E3F0F2", Night = 0.2f,
-                GlowA = "#A8F4F2", GlowB = "#FFBE6E", PowerA = 1.25f, PowerB = 2f, WaterShallow = "#5F9193", WaterDeep = "#1C4654", WaterFoam = "#EAF8F7", WaterWave = 0.8f,
+                Sun = "#FFF3DC", SunPower = 1.08f, SunPitch = 46f, Shadow = 0.6f, AmbSky = "#8DB4C4", AmbSide = "#7398A2", AmbGround = "#4A6A6A",
+                Fog = "#7CAABB", FogStart = 15f, FogEnd = 46f, SkyTop = "#5587A0", SkyLow = "#BCD9DD", Cloud = "#E3F0F2", Night = 0.2f,
+                GlowA = "#A8F4F2", GlowB = "#FFBE6E", PowerA = 1.25f, PowerB = 2f, WaterShallow = "#3F8C92", WaterDeep = "#0F4356", WaterFoam = "#EAF8F7", WaterWave = 0.8f,
                 Wind = 0.2f, Mote = ArenaMote.Mist,
             },
             // 2. Đồi Cỏ Gió: ban ngày trong veo
@@ -89,37 +89,37 @@ namespace PawAI.Garden.Scenery
             new TowerArenaLook
             {
                 Sun = "#FFD6B0", SunPower = 1f, SunPitch = 50f, AmbSky = "#8E6260", AmbSide = "#8A5644", AmbGround = "#9A4C28",
-                Fog = "#54201A", FogStart = 12f, FogEnd = 44f, SkyTop = "#1E080A", SkyLow = "#B0431F", Cloud = "#6B2A20", Night = 0.55f,
+                Fog = "#54201A", FogStart = 12f, FogEnd = 44f, SkyTop = "#14060C", SkyLow = "#A83A1C", Cloud = "#6B2A20", Night = 0.55f,
                 GlowA = "#FF7C24", GlowB = "#FF4A1C", PowerA = 2.1f, PowerB = 1.6f, FlowA = "#FFD27A", FlowB = "#F2560F", FlowC = "#2A0F0C", FlowPower = 2.4f, FlowScale = 0.15f, FlowSpeed = 1f,
                 Wind = 0.2f, Mote = ArenaMote.Embers,
             },
             // 5. Đầm Lầy Độc: xanh vàng đục
             new TowerArenaLook
             {
-                Sun = "#EAF2C4", SunPower = 0.95f, SunPitch = 52f, Shadow = 0.6f, AmbSky = "#86A072", AmbSide = "#74895A", AmbGround = "#536236",
-                Fog = "#4E6432", FogStart = 9f, FogEnd = 32f, SkyTop = "#1A2A1E", SkyLow = "#86A348", Cloud = "#5E7A3A", Night = 0.45f,
-                GlowA = "#BDF24E", GlowB = "#62E2B4", PowerA = 1.5f, PowerB = 1.4f, WaterShallow = "#5A6A2C", WaterDeep = "#273216", WaterFoam = "#B4C766", WaterWave = 0.55f,
+                Sun = "#FFF0C8", SunPower = 1.05f, SunPitch = 50f, Shadow = 0.65f, AmbSky = "#8A9C92", AmbSide = "#7C8468", AmbGround = "#565E40",
+                Fog = "#4A5A3C", FogStart = 11f, FogEnd = 38f, SkyTop = "#16232A", SkyLow = "#8AA050", Cloud = "#5E7A3A", Night = 0.45f,
+                GlowA = "#BDF24E", GlowB = "#4FE8B4", PowerA = 1.5f, PowerB = 1.7f, WaterShallow = "#4F6E3A", WaterDeep = "#1C3022", WaterFoam = "#B4C766", WaterWave = 0.55f,
                 Wind = 0.2f, Mote = ArenaMote.Wisps,
             },
             // 6. Đồng Tuyết: nắng lạnh, đèn vàng ấm
             new TowerArenaLook
             {
                 Sun = "#FFF4E2", SunPower = 1.12f, SunPitch = 42f, SunYaw = -40f, AmbSky = "#A6C9EE", AmbSide = "#AEC6E0", AmbGround = "#97B2D0",
-                Fog = "#CCE1F1", FogStart = 16f, FogEnd = 64f, SkyTop = "#4A84C2", SkyLow = "#DCEDF8", Night = 0.05f,
+                Fog = "#CCE1F1", FogStart = 16f, FogEnd = 64f, SkyTop = "#1E4C92", SkyLow = "#D3E6F6", Night = 0.05f,
                 GlowA = "#B9F0FF", GlowB = "#FFB45C", PowerA = 1.15f, PowerB = 2f, Wind = 0.45f, Mote = ArenaMote.Snow,
             },
             // 7. Sa Mạc: hoàng hôn, bóng dài
             new TowerArenaLook
             {
                 Sun = "#FFD9A0", SunPower = 1.35f, SunPitch = 36f, SunYaw = -48f, AmbSky = "#D7AE92", AmbSide = "#CFA57E", AmbGround = "#A37A50",
-                Fog = "#EDBE88", FogStart = 18f, FogEnd = 70f, SkyTop = "#8E4F4A", SkyLow = "#F8CF92", Cloud = "#FFD9B0", Night = 0.1f,
+                Fog = "#EDBE88", FogStart = 18f, FogEnd = 70f, SkyTop = "#4A4A86", SkyLow = "#FFBE78", Cloud = "#FFC79A", WaterShallow = "#3FB8AC", WaterDeep = "#125A66", WaterFoam = "#F0FFF6", WaterWave = 0.6f, Night = 0.1f,
                 GlowA = "#FFC75C", GlowB = "#45E0CC", PowerA = 1.5f, PowerB = 1.4f, Wind = 0.55f, Mote = ArenaMote.Sand,
             },
             // 8. Thành Cổ Bóng Tối: lửa tím, đèn vàng
             new TowerArenaLook
             {
-                Sun = "#BAB2FF", SunPower = 0.72f, SunPitch = 55f, AmbSky = "#645AA2", AmbSide = "#4C4480", AmbGround = "#3A3264",
-                Fog = "#181230", FogStart = 10f, FogEnd = 36f, SkyTop = "#07060F", SkyLow = "#40327A", Cloud = "#2C2454", Night = 1f,
+                Sun = "#C6BCFF", SunPower = 0.9f, SunPitch = 52f, AmbSky = "#6A60A8", AmbSide = "#564C86", AmbGround = "#443A6C",
+                Fog = "#181230", FogStart = 10f, FogEnd = 36f, SkyTop = "#0C0A22", SkyLow = "#5A3C8C", Cloud = "#2C2454", Night = 1f,
                 GlowA = "#A072FF", GlowB = "#FFB65A", PowerA = 2f, PowerB = 2f, Mist = "#4B37A6", MistTop = -0.7f, MistDepth = 7f, MistMax = 0.95f, Wind = 0.25f, Mote = ArenaMote.SoulAsh,
             },
             // 9. Đỉnh Tháp Sấm: trên biển mây, chớp

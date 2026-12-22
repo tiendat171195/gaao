@@ -40,7 +40,7 @@ namespace PawAI.Garden.Scenery
             // 0. Rừng Nấm: bào tử bay lên + đom đóm lượn
             new[] { L(MoteShape.Glow, 0.8f, 0.03f, 0.085f, V(0.06f, 0.24f, 0.03f), 0.35f, "#7DF7D2", 1.9f, "#C79BFF", 1.9f, 0.55f), L(MoteShape.Glow, 0.3f, 0.07f, 0.16f, V(0.05f, 0.04f, 0.05f), 1.1f, "#D8FF8A", 2f, "#9BFFE0", 1.8f, 0.95f, 0.8f) },
             // 1. Hồ Sương Mù: sương trôi ngang + giọt sáng
-            new[] { L(MoteShape.Puff, 0.5f, 0.9f, 2.3f, V(0.35f, 0.02f, 0.12f), 0.5f, "#DCEFF2", 0.75f, "#B8D8DE", 0.7f, 0.3f, 0.3f, 0.15f), L(MoteShape.Glow, 0.55f, 0.025f, 0.07f, V(0.1f, 0.12f, 0.02f), 0.5f, "#C8FFFB", 1.5f, "#FFE2A8", 1.5f, 0.7f) },
+            new[] { L(MoteShape.Puff, 0.36f, 0.9f, 2.3f, V(0.35f, 0.02f, 0.12f), 0.5f, "#DCEFF2", 0.55f, "#B8D8DE", 0.5f, 0.3f, 0.3f, 0.15f), L(MoteShape.Glow, 0.55f, 0.025f, 0.07f, V(0.1f, 0.12f, 0.02f), 0.5f, "#C8FFFB", 1.5f, "#FFE2A8", 1.5f, 0.7f) },
             // 2. Đồi Cỏ Gió: cánh hoa cuốn gió + phấn hoa
             new[] { L(MoteShape.Petal, 0.75f, 0.05f, 0.11f, V(1.5f, -0.28f, 0.5f), 0.7f, "#FFB3CB", 0.95f, "#FFF3F6", 0.95f, 0f, 1f, 2.6f), L(MoteShape.Glow, 0.6f, 0.02f, 0.055f, V(0.7f, 0.12f, 0.2f), 0.5f, "#FFF6B0", 1.3f, "#E8FFB8", 1.2f, 0.6f) },
             // 3. Hang Pha Lê: sao lấp lánh + bụi tím

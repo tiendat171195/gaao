@@ -63,7 +63,7 @@ Shader "PawAI/Sky"
                 if (i.color.g > 0.5)
                 {
                     half4 c = SAMPLE_TEXTURE2D(_CloudTex, sampler_CloudTex, i.uv);
-                    return half4(c.rgb * _PawAICloudTint.rgb, c.a * 0.92);
+                    return half4(c.rgb * _PawAICloudTint.rgb, c.a * 0.92 * i.color.a);
                 }
                 half h = pow(saturate(i.color.r), 0.55);
                 return half4(lerp(_PawAISkyHorizon.rgb, _PawAISkyTop.rgb, h), 1.0);

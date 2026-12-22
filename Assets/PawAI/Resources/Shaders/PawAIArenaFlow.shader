@@ -3,8 +3,9 @@
 //   1 = biển mây dưới chân tháp: cuộn chậm, mặt phía sáng rõ hơn, chớp sét loé trong mây (_ArenaGlowB)
 //   2 = màng năng lượng trong cổng lên tầng: xoáy vào giữa, _Level 0 = khép (tối mờ) .. 1 = mở (sáng rực); UV0 = toạ độ trong cổng 0..1
 //   3 = thẻ sáng cộng dồn: màu đỉnh RGB = màu, A × 8 = độ mạnh, _Level = nhân chung; UV0 = góc thẻ -1..1; UV1 = (nửa rộng, nửa cao của thẻ luôn quay về camera — 0,0 = thẻ đứng yên,
-//       z = hình: 0 quầng sáng mềm, 1 trăng / mặt trời, 2 cột sáng, 3 sao lấp lánh, 4 ngọn lửa, 5 tia sét, 6 hào quang xoay, 7 sao băng; w = pha 0..1)
-//   4 = nét ấn trên mặt sân: màu đỉnh R / G = độ sáng theo nguồn A / B, B = tốc độ mạch sáng chạy; UV0 = (dọc nét, ngang nét -1..1); _Level = độ sáng chung
+//       z = hình: 0 quầng sáng mềm, 1 trăng / mặt trời, 2 cột sáng, 3 sao lấp lánh, 4 ngọn lửa, 5 tia sét, 6 hào quang xoay, 7 sao băng, 8 cực quang, 9 cầu vồng; w = pha 0..1)
+//   4 = nét ấn trên mặt sân: màu đỉnh R / G = độ sáng theo nguồn A / B, B = tốc độ mạch sáng chạy; UV0 = (dọc nét, ngang nét -1..1); _Level = độ sáng chung;
+//       _ColA = màu nhuộm khi ra chiêu / lên thắng (rgb HDR, a = nhuộm bao nhiêu)
 //   5 = thác đổ (nước, dung nham, nhựa độc, cát): UV0 = (ngang -1..1, mét dọc dòng), A đỉnh = mờ dần 2 đầu; _ColA sáng nhất, _ColB, _ColC; _ColC.a = độ đục
 // Trộn premultiplied (One, OneMinusSrcAlpha): kiểu 0, 1 đục hẳn + ghi chiều sâu; 2, 5 trong suốt; 3, 4 cộng sáng.
 Shader "PawAI/ArenaFlow"
@@ -19,6 +20,7 @@ Shader "PawAI/ArenaFlow"
         _Scale ("Tiling (1/m)", Float) = 0.12
         _Speed ("Speed", Float) = 1
         _Level ("Level", Range(0, 2)) = 1
+        _Fogless ("Ignore fog (sky cards)", Float) = 0
         [HideInInspector] _ZWrite ("ZWrite", Float) = 1
     }
 
@@ -52,6 +54,7 @@ Shader "PawAI/ArenaFlow"
                 half _Mode;
                 half _Level;
                 half _ZWrite;
+                half _Fogless;
             CBUFFER_END
 
             TEXTURE2D(_NoiseTex);
@@ -85,7 +88,7 @@ Shader "PawAI/ArenaFlow"
                 {
                     float3 toCam = normalize(_WorldSpaceCameraPos - positionWS);
                     float3 right = normalize(cross(float3(0.0, 1.0, 0.0), toCam) + float3(1e-4, 0.0, 0.0));
-                    if (v.uv1.z > 6.5)   // sao băng: thẻ dài lướt chéo xuống, mỗi chu kỳ hiện 1 lần
+                    if (v.uv1.z > 6.5 && v.uv1.z < 7.5)   // sao băng: thẻ dài lướt chéo xuống, mỗi chu kỳ hiện 1 lần
                     {
                         float3 up = cross(toCam, right), dir = normalize(right * 0.86 + up * 0.5);
                         float s = frac(t * 0.075 + v.uv1.w) * 11.0;
@@ -170,12 +173,12 @@ Shader "PawAI/ArenaFlow"
                     half spot = Tex(q * 0.31 + 0.2).a;
                     return color * (disc * (0.72 + 0.5 * smoothstep(0.35, 0.65, spot)) + soft * soft * soft * 0.42);
                 }
-                if (shape < 2.5)   // cột sáng: mềm 2 bên, đậm ở chân, tan dần lên trên
+                if (shape < 2.5)   // cột sáng: mềm 2 bên, đậm ở chân, tan dần lên trên (nửa cao âm = lộn ngược: tia rọi từ trên xuống)
                 {
                     half side = saturate(1.0 - abs(q.x));
                     half up = saturate(0.5 - q.y * 0.5);
                     half dust = 0.75 + 0.5 * Tex(float2(q.x * 0.12 + phase, q.y * 0.16 - t * 0.02)).a;
-                    return color * (side * side * up * up * dust * fog);
+                    return color * (side * side * up * up * smoothstep(-1.0, -0.6, q.y) * dust * fog);
                 }
                 if (shape < 3.5)
                 {
@@ -212,8 +215,25 @@ Shader "PawAI/ArenaFlow"
                     half rays = smoothstep(0.44, 0.66, r1) * 0.7 + smoothstep(0.46, 0.7, r2) * 0.45;
                     return color * ((rays * smoothstep(0.02, 0.22, r) + 0.25 * soft) * soft * soft * fog);
                 }
-                half head = saturate(q.x * 0.5 + 0.5);   // sao băng: đầu sáng, đuôi tan dần
-                return color * (saturate(1.0 - abs(q.y) / max(0.04, 1.0 - head * 0.2)) * (1.0 - head) * (1.0 - head) + saturate(1.0 - length(float2((q.x + 0.94) * 9.0, q.y))) * 2.0);
+                if (shape < 7.5)
+                {
+                    half head = saturate(q.x * 0.5 + 0.5);   // sao băng: đầu sáng, đuôi tan dần
+                    return color * (saturate(1.0 - abs(q.y) / max(0.04, 1.0 - head * 0.2)) * (1.0 - head) * (1.0 - head) + saturate(1.0 - length(float2((q.x + 0.94) * 9.0, q.y))) * 2.0);
+                }
+                if (shape < 8.5)   // cực quang: màn sáng uốn lượn, chân sắc, tan dần lên trên, sọc dọc chạy ngang
+                {
+                    float wave = (Tex(float2(q.x * 0.19 + phase + t * 0.012, 0.37)).a - 0.5) * 0.9 + (Tex(float2(q.x * 0.47 - t * 0.02 + phase * 3.0, 0.71)).r - 0.5) * 0.24;
+                    float up = (q.y + 0.42 - wave) / 1.15;
+                    half foot = smoothstep(0.0, 0.07, up), fade = saturate(1.0 - up);
+                    half ray = 0.55 + 0.75 * Tex(float2(q.x * 0.85 + wave * 0.6 - t * 0.03, 0.13 + phase)).r;
+                    half side = 1.0 - q.x * q.x;
+                    half3 tip = lerp(color, color.brg, 0.45);   // ngọn ngả sang màu khác
+                    return lerp(color, tip, saturate(up * 1.3)) * (foot * fade * fade * ray * side * side);
+                }
+                float arc = (length(float2(q.x, q.y + 0.15)) - 0.74) * 12.0;   // cầu vồng: đỏ ngoài → tím trong
+                half band = saturate(1.0 - arc * arc);
+                half3 rainbow = saturate(half3(1.0 - abs(arc - 0.62) * 1.5, 1.0 - abs(arc) * 1.45, 1.0 - abs(arc + 0.6) * 1.35));
+                return color * rainbow * (band * saturate(q.y * 2.2 + 0.2));
             }
 
             half4 Fall(float2 uv, half amount, float phase, float t)
@@ -235,7 +255,7 @@ Shader "PawAI/ArenaFlow"
                 half run = 0.5 + 0.5 * sin(uv.x * 1.7 - t * 2.3 * amount.b);   // mạch sáng chạy dọc nét
                 run *= run * run;
                 half k = (core + halo) * (0.78 + 0.6 * run) * _Level;
-                half3 lit = _ArenaGlowA.rgb * amount.r + _ArenaGlowB.rgb * amount.g;
+                half3 lit = lerp(_ArenaGlowA.rgb * amount.r + _ArenaGlowB.rgb * amount.g, _ColA.rgb * (amount.r + amount.g), _ColA.a);
                 return lit * k + ArenaWave(positionWS, half3(0.55, 0.55, 0.55)) * (core + halo);
             }
 
@@ -256,7 +276,7 @@ Shader "PawAI/ArenaFlow"
                 if (_Mode > 2.5)
                 {
                     half cover = 0.0;
-                    half3 card = Card(i.uvFog.xy, i.color.rgb, i.card.x, i.card.y, t, ComputeFogIntensity(i.uvFog.z), cover);
+                    half3 card = Card(i.uvFog.xy, i.color.rgb, i.card.x, i.card.y, t, lerp(ComputeFogIntensity(i.uvFog.z), 1.0, _Fogless), cover);
                     return half4(card * (i.color.a * 8.0 * _Level), cover * saturate(_Level));
                 }
                 if (_Mode > 1.5)

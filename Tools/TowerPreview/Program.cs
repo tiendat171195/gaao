@@ -312,6 +312,9 @@ namespace TowerPreview
             var spec = new TowerArenaSpec { Theme = theme, Floor = floor, Boss = boss, GateAngle = turn };
             Hazards(spec, tf.Theme.Hazard);
             TowerArenaScene s = TowerArenaScenery.Build(spec);
+            var part = new List<string>();
+            foreach (MeshData d in s.All()) if (!d.IsEmpty) part.Add(d.Name.Replace("Tower", "") + " " + d.VertexCount);
+            Console.WriteLine("   " + string.Join(", ", part));
             using (var w = new Writer(name))
             {
                 TowerArenaLook look = TowerArenaLook.Of(theme);
@@ -320,12 +323,14 @@ namespace TowerPreview
                 w.Info["flames"] = s.Flames.ConvertAll(V);
                 w.Info["sparks"] = s.Sparks.ConvertAll(V);
                 var solid = new Dictionary<string, string> { ["Solid"] = "Arena" };
-                w.Add(SkyGen.Dome(110f), "Sky", false);
-                w.Add(SkyGen.Clouds(23 + theme, 12, 95f), "Clouds", false, new Dictionary<string, string> { ["Sky"] = "Cloud" });
+                Vector3 fwd = new Vector3(MathF.Cos(turn), 0f, MathF.Sin(turn));
+                var sky = new Matrix4x4(fwd.Z, 0f, -fwd.X, 0f, 0f, 1f, 0f, 0f, fwd.X, 0f, fwd.Z, 0f, 0f, 4f, 0f, 1f);   // +Z = hướng cổng; trong game gốc trời đi theo camera
+                w.Info["far"] = 170f;
+                w.Add(TowerArenaScenery.Sky(theme), "Sky", false, new Dictionary<string, string> { ["Sky"] = "Cloud" }, sky);
+                w.Add(TowerArenaScenery.Heaven(theme), "Heaven", false, new Dictionary<string, string> { ["Glow"] = "Halo" }, sky, new Dictionary<string, object> { ["_Fogless"] = new[] { 1f } });
                 w.Add(s.Ground, "Ground", false, solid);
                 w.Add(s.Low, "Low", true, solid);
                 w.Add(s.Plants, "Plants", false, solid);
-                Vector3 fwd = new Vector3(MathF.Cos(turn), 0f, MathF.Sin(turn));
                 for (int k = 0; k < s.Sectors.Length; k++)
                 {
                     float a = (k + 0.5f) / s.Sectors.Length * 2f * MathF.PI;
@@ -334,6 +339,11 @@ namespace TowerPreview
                 }
                 w.Add(s.Far, "Far", false, solid);
                 w.Add(s.Gate, "Gate", true, solid);
+                w.Add(s.Runes, "Runes", false, new Dictionary<string, string> { ["Glow"] = "Runes" });
+                w.Add(s.Cards, "Cards", false, new Dictionary<string, string> { ["Glow"] = "Halo" });
+                TowerSpire.FallColors(theme, out Vector4 hot, out Vector4 mid, out Vector4 dark);
+                w.Add(s.Falls, "Falls", false, new Dictionary<string, string> { ["Glow"] = "Door" }, props: new Dictionary<string, object> { ["_Mode"] = new[] { 5f }, ["_Level"] = new[] { 1f }, ["_ColA"] = V(hot), ["_ColB"] = V(mid), ["_ColC"] = V(dark) });
+                Motes(w, theme, new Vector3(0f, 2.2f, 0f) + new Vector3(MathF.Cos(turn), 0f, MathF.Sin(turn)) * 2f, new Vector3(17f, 7f, 17f), 5f, 1f);
                 w.Add(s.Flow, "Flow", false, new Dictionary<string, string> { ["Glow"] = "Flow" }, props: new Dictionary<string, object> { ["_Mode"] = new[] { s.FlowKind == TowerFlowKind.Clouds ? 1f : 0f } });
                 w.Add(s.Water, "Water", false);
                 w.Add(s.GateDoor, "Door", false, new Dictionary<string, string> { ["Glow"] = "Door" }, props: new Dictionary<string, object> { ["_Mode"] = new[] { 2f }, ["_Level"] = new[] { 0.15f } });
@@ -369,9 +379,7 @@ namespace TowerPreview
             if (h == DuelHazard.Crystals)
                 foreach ((float x, float y) in new[] { (0f, 2.2f), (0f, -2.2f), (3.2f, 0f), (-3.2f, 0f) }) spec.Pillars.Add(new Vector3(x, y, 0.45f));
             if (h == DuelHazard.Swamp) spec.Pools.AddRange(new[] { new Vector3(-1.3f, 1.3f, 1.2f), new Vector3(1.3f, -1.3f, 1.2f), new Vector3(0f, 0f, 0.8f) });
-            if (h == DuelHazard.Darkness)
-                foreach (float a in new[] { -1.45f, 1.45f })
-                foreach (float b in new[] { -1.45f, 1.45f }) spec.Lamps.Add(new Vector3(a, b, 1.35f));
+            if (h == DuelHazard.Darkness) spec.Lamps.AddRange(new[] { new Vector3(-1.45f, 1.45f, 1.35f), new Vector3(1.45f, -1.45f, 1.35f) });
         }
     }
 }

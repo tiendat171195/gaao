@@ -67,7 +67,16 @@ namespace PawAI.Garden.Scenery
         public Vector3 GatePos;
         public float GateAngle;
 
-        /// <summary>Chỗ vẽ lửa bằng hạt (chậu lửa, đèn): vị trí ngọn lửa, W = cỡ.</summary>
+        /// <summary>Ấn sáng trên mặt sân (ArenaFlow kiểu 4: mạch sáng chạy dọc nét, bừng lên khi ra chiêu / thắng).</summary>
+        public readonly MeshData Runes = new MeshData("TowerRunes");
+
+        /// <summary>Thẻ cộng sáng luôn quay về camera (ArenaFlow kiểu 3): lửa, quầng đèn, cột sáng, tia chớp. Rỗng = không có.</summary>
+        public readonly MeshData Cards = new MeshData("TowerCards");
+
+        /// <summary>Thác nước / dung nham / nhựa độc / cát đổ quanh sân (ArenaFlow kiểu 5; màu ở TowerSpire.FallColors). Rỗng = không có.</summary>
+        public readonly MeshData Falls = new MeshData("TowerFalls");
+
+        /// <summary>Chỗ có lửa (chậu lửa, đèn): vị trí ngọn lửa, W = cỡ. Hiệu ứng trong trận bắn thêm tàn lửa từ đây.</summary>
         public readonly List<Vector4> Flames = new List<Vector4>();
 
         /// <summary>Vật quay (cánh cối xay gió): gốc lưới = trục, đặt ở <see cref="SpinPos"/>, xoay mặt <see cref="SpinYaw"/> độ. Rỗng = không có.</summary>
@@ -100,6 +109,9 @@ namespace PawAI.Garden.Scenery
             yield return Gate;
             yield return GateDoor;
             yield return Spin;
+            yield return Runes;
+            yield return Cards;
+            yield return Falls;
         }
 
         public int VertexCount
@@ -153,6 +165,9 @@ namespace PawAI.Garden.Scenery
         internal sealed class Style
         {
             public Vector4 StoneA, StoneB, Medal, Joint, Curb, Cover, Wall;
+
+            /// <summary>Phiến xen kẽ của vòng giữa, viên viền xen kẽ (1 trong 3), vòng kim loại khảm giữa 2 vòng phiến. null = không có.</summary>
+            public Vector4? Alt, CurbAlt, Metal;
             public float Cover0, Gloss = 0.12f, JointGlow, Inlay = 1f, Uneven = 0.012f, Missing;
         }
 
@@ -160,16 +175,16 @@ namespace PawAI.Garden.Scenery
         {
             switch (theme)
             {
-                case 0: return new Style { StoneA = C("#6E6790"), StoneB = C("#575078"), Medal = C("#4A4470"), Joint = C("#24402F"), Curb = C("#7C739C"), Cover = C("#3F7A4C"), Wall = C("#4A4366"), Cover0 = 0.42f, Missing = 0.06f };
-                case 1: return new Style { StoneA = C("#7E98A3"), StoneB = C("#668089"), Medal = C("#536E7C"), Joint = C("#28464A"), Curb = C("#8CA5AD"), Cover = C("#4F7F63"), Wall = C("#4F6A70"), Cover0 = 0.26f, Gloss = 0.5f, Missing = 0.04f };
-                case 2: return new Style { StoneA = C("#B9B69E"), StoneB = C("#A29F88"), Medal = C("#8E9C86"), Joint = C("#567A36"), Curb = C("#C2BEA6"), Cover = C("#6C9A42"), Wall = C("#8A8872"), Cover0 = 0.3f, Missing = 0.1f };
-                case 3: return new Style { StoneA = C("#5B4A8E"), StoneB = C("#493A78"), Medal = C("#3B2D6B"), Joint = C("#1C1238"), Curb = C("#6C5AA3"), Cover = C("#7A5FC0"), Wall = C("#382A63"), Cover0 = 0.08f, Gloss = 0.55f, JointGlow = 0.1f };
-                case 4: return new Style { StoneA = C("#54433F"), StoneB = C("#443532"), Medal = C("#382A29"), Joint = C("#5A1C08"), Curb = C("#5F4A44"), Cover = C("#2A2020"), Wall = C("#3A2A28"), Cover0 = 0.12f, JointGlow = 0.85f, Uneven = 0.02f };
-                case 5: return new Style { StoneA = C("#6B7050"), StoneB = C("#565C40"), Medal = C("#4A5238"), Joint = C("#26301A"), Curb = C("#74785A"), Cover = C("#5C7F2C"), Wall = C("#474B33"), Cover0 = 0.5f, Gloss = 0.4f, Uneven = 0.018f, Missing = 0.08f };
-                case 6: return new Style { StoneA = C("#A9C3D9"), StoneB = C("#8FAEC9"), Medal = C("#7F9FC0"), Joint = C("#D9E8F4"), Curb = C("#B5CCDF"), Cover = C("#F1F7FD"), Wall = C("#7F9AB5"), Cover0 = 0.36f, Gloss = 0.75f };
-                case 7: return new Style { StoneA = C("#D9B27C"), StoneB = C("#C59B66"), Medal = C("#B4854F"), Joint = C("#C9A36C"), Curb = C("#DFBB88"), Cover = C("#E8C893"), Wall = C("#AE8655"), Cover0 = 0.34f, Missing = 0.08f };
-                case 8: return new Style { StoneA = C("#4B4669"), StoneB = C("#3B3757"), Medal = C("#2E2A48"), Joint = C("#14112A"), Curb = C("#575178"), Cover = C("#322C52"), Wall = C("#2C2845"), Cover0 = 0.1f, Gloss = 0.45f, Uneven = 0.016f, Missing = 0.05f };
-                default: return new Style { StoneA = C("#66789F"), StoneB = C("#536489"), Medal = C("#43547A"), Joint = C("#1E2A47"), Curb = C("#7486AD"), Cover = C("#8FA3C8"), Wall = C("#46567C"), Cover0 = 0.08f, Gloss = 0.5f, JointGlow = 0.12f };
+                case 0: return new Style { Alt = C("#4C6A78"), StoneA = C("#6E6790"), StoneB = C("#575078"), Medal = C("#4A4470"), Joint = C("#24402F"), Curb = C("#7C739C"), Cover = C("#3F7A4C"), Wall = C("#4A4366"), Cover0 = 0.42f, Missing = 0.06f };
+                case 1: return new Style { Alt = C("#7F9A9A"), CurbAlt = C("#5F8390"), StoneA = C("#8295A0"), StoneB = C("#657F8C"), Medal = C("#3F5F72"), Joint = C("#1F3A44"), Curb = C("#93A8B0"), Cover = C("#4B7F62"), Wall = C("#4F6A70"), Cover0 = 0.26f, Gloss = 0.5f, Missing = 0.04f };
+                case 2: return new Style { Alt = C("#C4B48C"), CurbAlt = C("#A9A48A"), StoneA = C("#B9B69E"), StoneB = C("#A29F88"), Medal = C("#8E9C86"), Joint = C("#567A36"), Curb = C("#C2BEA6"), Cover = C("#6C9A42"), Wall = C("#8A8872"), Cover0 = 0.3f, Missing = 0.1f };
+                case 3: return new Style { Alt = C("#3E4E92"), Metal = C("#B98CFF"), StoneA = C("#5B4A8E"), StoneB = C("#493A78"), Medal = C("#3B2D6B"), Joint = C("#1C1238"), Curb = C("#6C5AA3"), Cover = C("#7A5FC0"), Wall = C("#382A63"), Cover0 = 0.08f, Gloss = 0.55f, JointGlow = 0.1f };
+                case 4: return new Style { Alt = C("#5E3A2E"), Metal = C("#9A6034"), StoneA = C("#54433F"), StoneB = C("#443532"), Medal = C("#382A29"), Joint = C("#5A1C08"), Curb = C("#5F4A44"), Cover = C("#2A2020"), Wall = C("#3A2A28"), Cover0 = 0.12f, JointGlow = 0.85f, Uneven = 0.02f };
+                case 5: return new Style { Alt = C("#5A6A52"), CurbAlt = C("#5F6B50"), StoneA = C("#827868"), StoneB = C("#6A6152"), Medal = C("#45524A"), Joint = C("#232B1A"), Curb = C("#8A7F6B"), Cover = C("#56742F"), Wall = C("#4A4536"), Cover0 = 0.24f, Gloss = 0.4f, Uneven = 0.018f, Missing = 0.08f };
+                case 6: return new Style { Alt = C("#7FA6CF"), Metal = C("#D8E4EE"), StoneA = C("#A9C3D9"), StoneB = C("#8FAEC9"), Medal = C("#7F9FC0"), Joint = C("#D9E8F4"), Curb = C("#B5CCDF"), Cover = C("#F1F7FD"), Wall = C("#7F9AB5"), Cover0 = 0.36f, Gloss = 0.75f };
+                case 7: return new Style { Alt = C("#B0593A"), CurbAlt = C("#2F8F88"), Metal = C("#E8B04A"), StoneA = C("#D3A870"), StoneB = C("#C08C58"), Medal = C("#24706E"), Joint = C("#8E6238"), Curb = C("#DDB683"), Cover = C("#E8C893"), Wall = C("#AE8655"), Cover0 = 0.2f, Gloss = 0.22f, Missing = 0.05f };
+                case 8: return new Style { Alt = C("#6A3148"), CurbAlt = C("#6A3148"), Metal = C("#C08A3C"), StoneA = C("#58527A"), StoneB = C("#454066"), Medal = C("#322D50"), Joint = C("#1A1634"), Curb = C("#625B86"), Cover = C("#322C52"), Wall = C("#322D4E"), Cover0 = 0.08f, Gloss = 0.5f, Uneven = 0.014f };
+                default: return new Style { Alt = C("#8896B8"), Metal = C("#D09A4C"), StoneA = C("#66789F"), StoneB = C("#536489"), Medal = C("#43547A"), Joint = C("#1E2A47"), Curb = C("#7486AD"), Cover = C("#8FA3C8"), Wall = C("#46567C"), Cover0 = 0.08f, Gloss = 0.5f, JointGlow = 0.12f };
             }
         }
 
@@ -225,6 +240,50 @@ namespace PawAI.Garden.Scenery
             private void Glow(Vector3 at, float radius, float a, float b) => _glows.Add(new ArenaGlow(at, radius, a, b));
 
             private MeshData Sector(Vector3 at) => _s.Sectors[TowerArenaScene.SectorOf(at.X, at.Z)];
+
+            /// <summary>1 thẻ cộng sáng: nửa rộng `w`, nửa cao `h` (m; `h` âm = lộn ngược, sáng từ trên xuống); hình 0 quầng, 2 cột sáng, 3 sao, 4 lửa, 5 sét, 6 hào quang.</summary>
+            private void Shine(Vector3 at, float w, float h, int shape, Vector4 rgb, float power) => TowerSpire.LightCard(_s.Cards, at, w, h, shape, rgb, power, Rand((int)(at.X * 97f), (int)(at.Z * 31f), 821));
+
+            /// <summary>Ngọn lửa động ở `at` (đáy lửa) cao cỡ `size` m + quầng ấm quanh lửa.</summary>
+            private void Fire(Vector3 at, float size, Vector4 rgb, float power = 1.7f)
+            {
+                _s.Flames.Add(new Vector4(at, size));
+                Shine(at + new Vector3(0f, size * 0.42f, 0f), size * 0.36f, size * 0.52f, 4, rgb, power);
+                Shine(at + new Vector3(0f, size * 0.4f, 0f), size * 1.5f, size * 1.6f, 0, rgb, 0.5f);
+            }
+
+            /// <summary>Quầng đèn tròn mềm (đèn lồng, nấm, pha lê).</summary>
+            private void Lamp(Vector3 at, float r, Vector4 rgb, float power = 0.6f) => Shine(at, r, r, 0, rgb, power);
+
+            /// <summary>Cột sáng rọi từ trên xuống (nắng lọt tán cây, trần hang).</summary>
+            private void Shaft(Vector3 foot, float w, float h, Vector4 rgb, float power) => Shine(foot + new Vector3(0f, h * 0.5f, 0f), w, -h * 0.5f, 2, rgb, power);
+
+            /// <summary>Thác rộng `w` đổ từ `top` xuống `y1`, mặt quay về phía tâm sân; chảy ra trước `lip` m rồi rơi thẳng.</summary>
+            private void Pour(Vector3 top, float y1, float w, float lip = 0.35f)
+            {
+                MeshData m = _s.Falls;
+                float a = (float)Math.Atan2(top.Z, top.X), phase = Rand((int)(top.X * 13f), (int)(top.Z * 7f), 822);
+                var into = new Vector3(-(float)Math.Cos(a), 0f, -(float)Math.Sin(a));
+                var side = new Vector3(-into.Z, 0f, into.X);
+                const int rows = 9;
+                int start = m.VertexCount;
+                float run = 0f;
+                Vector3 last = default;
+                for (int j = 0; j <= rows; j++)
+                {
+                    float t = j / (float)rows, d = lip * (float)Math.Sqrt(t);
+                    Vector3 c = top + into * d + new Vector3(0f, (y1 - top.Y) * t * t, 0f);
+                    if (j > 0) run += (c - last).Length();
+                    last = c;
+                    float ww = w * 0.5f * (1f + 0.35f * t), fade = Smooth(0f, 0.12f, t) * Smooth(1f, 0.82f, t);
+                    for (int s = -1; s <= 1; s += 2) m.AddVertex(c + side * (s * ww), into, new Vector4(1f, 1f, 1f, fade), new Vector2(s, run * 1.3f), new Vector4(0f, 0f, 0f, phase));
+                }
+                for (int j = 0; j < rows; j++)
+                {
+                    int q = start + j * 2;
+                    m.AddQuad(SceneryMat.Glow, q, q + 1, q + 3, q + 2);
+                }
+            }
 
             private void Occlude(Vector3 at, float r) => _occluders.Add(new Vector3(at.X, at.Z, r));
 
@@ -350,13 +409,24 @@ namespace PawAI.Garden.Scenery
                 Row(m, 1.34f, 2.02f, 12, 0.022f, 0.4f, Pal.Lerp(medal, _st.StoneB, 0.35f), extra, 30, 0.35f, 0.3f, 3, 1);
                 // 3 vòng phiến lát
                 Row(m, 2.02f, 3.0f, 14, 0.035f, 0.1f, _st.StoneA, extra, 50, 1f, 1f, 3, 2);
-                Row(m, 3.0f, 4.1f, 20, 0.04f, 0.55f, _st.StoneB, extra, 80, 1f, 1f, 3, 2);
+                Row(m, 3.0f, 4.1f, 20, 0.04f, 0.55f, _st.StoneB, extra, 80, 1f, 1f, 3, 2, 0f, _st.Alt);
                 Row(m, 4.1f, CurbIn - 0.02f, 26, 0.045f, 0.2f, _st.StoneA, extra, 120, 1f, 1f, 3, 2, _st.Missing);
+                if (_st.Metal.HasValue)   // vòng kim loại khảm: bắt nắng, viền quanh ấn và vòng giữa
+                    foreach ((float r, float w) in new[] { (2.02f, 0.075f), (3f, 0.05f), (4.1f, 0.075f) })
+                    {
+                        int k0 = m.VertexCount;
+                        Ring(m, r, w, 0.004f, 72, _st.Metal.Value, 0f, 0f);
+                        for (int i = k0; i < m.VertexCount; i++)
+                        {
+                            m.Extra[i] = new Vector4(0.95f, 0.05f, 0f, 0f);
+                            m.Uv[i] = default;   // nhận ánh sáng nướng như mặt sân
+                        }
+                    }
                 Curb();
                 Inlay();
             }
 
-            private void Row(MeshData m, float r0, float r1, int count, float gap, float phase, Vector4 stone, Vector4 extra, int id, float cover, float uneven, int na, int nr, float missing = 0f)
+            private void Row(MeshData m, float r0, float r1, int count, float gap, float phase, Vector4 stone, Vector4 extra, int id, float cover, float uneven, int na, int nr, float missing = 0f, Vector4? alt = null)
             {
                 for (int k = 0; k < count; k++)
                 {
@@ -371,7 +441,7 @@ namespace PawAI.Garden.Scenery
                     float u = _st.Uneven * uneven;
                     float y = -u * Rand(id + k, _seed, 622);
                     var tilt = new Vector2(Rand(id + k, _seed, 623) - 0.5f, Rand(id + k, _seed, 624) - 0.5f) * (u * 1.1f);
-                    Slab(m, r0, r1, a0, a1, gap, y - 0.002f, tilt, 0.022f, 0.06f, na, nr, SlabPaint(stone, id + k, cover), extra);
+                    Slab(m, r0, r1, a0, a1, gap, y - 0.002f, tilt, 0.022f, 0.06f, na, nr, SlabPaint(alt.HasValue && k % 2 == 0 ? alt.Value : stone, id + k, cover), extra);
                 }
             }
 
@@ -386,44 +456,43 @@ namespace PawAI.Garden.Scenery
                     float a0 = k / (float)blocks * 2f * Pi, a1 = (k + 1) / (float)blocks * 2f * Pi, h = CurbTop + 0.035f * (Rand(k, _seed, 631) - 0.5f);
                     float sink = Rand(k, _seed, 632) < _st.Missing * 1.2f ? 0.1f : 0f;
                     var tilt = new Vector2(Rand(k, _seed, 633) - 0.5f, Rand(k, _seed, 634) - 0.5f) * (0.03f + sink * 0.5f);
-                    Slab(m, CurbIn, CurbOut, a0, a1, 0.035f, h - sink, tilt, 0.045f, 0.42f, 3, 2, SlabPaint(_st.Curb, 200 + k), extra);
+                    Slab(m, CurbIn, CurbOut, a0, a1, 0.035f, h - sink, tilt, 0.045f, 0.42f, 3, 2, SlabPaint(_st.CurbAlt.HasValue && k % 3 == 0 ? _st.CurbAlt.Value : _st.Curb, 200 + k), extra);
                 }
             }
 
-            /// <summary>Ấn phát sáng: biểu tượng chủ đề giữa sân, vòng chữ cổ, 8 mạch sáng toả ra tới vòng báo mép bãi.</summary>
+            /// <summary>Ấn phát sáng: biểu tượng chủ đề giữa sân, vòng chữ cổ, 8 mạch sáng toả ra tới vòng báo mép bãi. Sáng chạy dọc nét (ArenaFlow kiểu 4).</summary>
             private void Inlay()
             {
-                MeshData m = _s.Ground;
+                MeshData m = _s.Runes;
                 float g = _st.Inlay;
-                Vector4 lit = new Vector4(0.92f, 0.94f, 0.96f, 0f);
-                const float y = 0.006f;
+                const float y = 0.012f;
                 foreach ((Vector2[] pts, bool closed, float w) in Emblem(Theme))
                 {
                     var p = new List<Vector2>();
                     float rot = _spec.GateAngle - Pi * 0.5f, c = (float)Math.Cos(rot), s = (float)Math.Sin(rot);
                     foreach (Vector2 q in pts) p.Add(new Vector2(q.X * c - q.Y * s, q.X * s + q.Y * c) * 1.02f);   // đỉnh biểu tượng hướng về cổng
-                    Strip(m, p, w, y, closed, lit, 1.15f * g, 0f);
+                    LightStrip(m, p, w, y, closed, 0.62f * g, 0f, 1f);
                 }
-                Ring(m, 1.29f, 0.03f, y, 56, lit, 0.9f * g, 0f);
-                Ring(m, 1.99f, 0.05f, y, 64, lit, 1.0f * g, 0f);
+                LightRing(m, 1.29f, 0.03f, y, 48, 0.45f * g, 0f, 0.7f);
+                LightRing(m, 1.99f, 0.05f, y, 56, 0.55f * g, 0f, -0.8f);
                 const int runes = 18;
-                for (int k = 0; k < runes; k++) Rune(m, 1.64f, k / (float)runes * 2f * Pi, 0.36f, 0.032f, y, 700 + k + Theme * 40, lit, 0.95f * g, 0f);
+                for (int k = 0; k < runes; k++) LightRune(m, 1.64f, k / (float)runes * 2f * Pi, 0.36f, 0.032f, y, 700 + k + Theme * 40, 0.5f * g, 0f);
                 // mạch sáng: 8 đường, giữa đường có nút thoi
                 for (int k = 0; k < 8; k++)
                 {
                     float a = _spec.GateAngle + (k + 0.5f) / 8f * 2f * Pi;
-                    Strip(m, new[] { Polar(2.06f, a), Polar(3.32f, a) }, 0.026f, y, false, lit, 0.42f * g, 0f);
-                    Strip(m, new[] { Polar(3.78f, a), Polar(5.2f, a) }, 0.026f, y, false, lit, 0.42f * g, 0f);
+                    LightStrip(m, new[] { Polar(2.06f, a), Polar(3.32f, a) }, 0.03f, y, false, 0.3f * g, 0f, 1.4f, k * 0.8f);
+                    LightStrip(m, new[] { Polar(3.78f, a), Polar(5.2f, a) }, 0.03f, y, false, 0.3f * g, 0f, 1.4f, 1.72f + k * 0.8f);
                     Vector2 q = Polar(3.55f, a), rd = Polar(1f, a), tg = new Vector2(-rd.Y, rd.X);
-                    Strip(m, new[] { q + rd * 0.17f, q + tg * 0.12f, q - rd * 0.17f, q - tg * 0.12f }, 0.028f, y, true, lit, 0.75f * g, 0f);
+                    LightStrip(m, new[] { q + rd * 0.17f, q + tg * 0.12f, q - rd * 0.17f, q - tg * 0.12f }, 0.032f, y, true, 0.5f * g, 0f, 0.8f, k);
                 }
                 // vòng báo mép bãi: 2 nét, nét trong đứt quãng
                 float edge = _spec.Radius + 0.08f;
-                Ring(m, edge, 0.045f, y, 96, lit, 0.85f * g, 0f);
+                LightRing(m, edge, 0.05f, y, 72, 0.5f * g, 0f, 0.5f);
                 for (int k = 0; k < 24; k++)
                 {
                     float a = k / 24f * 2f * Pi;
-                    Ring(m, edge - 0.13f, 0.022f, y, 3, lit, 0.5f * g, 0f, a + 0.03f, a + 0.2f);
+                    LightRing(m, edge - 0.15f, 0.024f, y, 3, 0.3f * g, 0f, 0.5f, a + 0.03f, a + 0.2f);
                 }
                 Glow(new Vector3(0f, 0.25f, 0f), 2.9f, 0.32f * g, 0f);
             }
@@ -502,6 +571,7 @@ namespace PawAI.Garden.Scenery
                 }
                 Vector2 fr = Polar(GateDistance - 1f, a);
                 Glow(new Vector3(fr.X, 1.2f, fr.Y), 3.6f, 0.75f, 0f);
+                Lamp(at + new Vector3(0f, 1.6f, 0f), 2.6f * k, C(TowerArenaLook.Of(Theme).GlowA), 0.4f);
                 _taken.Add(new Vector3(q.X, q.Y, 2.2f));
                 Occlude(at, 1.9f);
             }
@@ -551,7 +621,8 @@ namespace PawAI.Garden.Scenery
                     Prism(m, Shapes.Place(at + new Vector3(0f, 1.33f, 0f)), 6, 0.16f, 0.02f, 0.12f, 0f, Shapes.Flat(iron), Shapes.Flat(iron), ex);
                     Glow(at + new Vector3(0f, 1.1f, 0f), 2.1f, 0f, 1.25f);
                     Glow(at + new Vector3(0f, 0.3f, 0f), Math.Max(1.2f, p.Z), 0f, 0.5f);
-                    _s.Flames.Add(new Vector4(at.X, 1.2f, at.Z, 0.35f));
+                    Fire(at + new Vector3(0f, 1.1f, 0f), 0.26f, C("#FFB65A"), 1.5f);
+                    Lamp(at + new Vector3(0f, 1.18f, 0f), 0.85f, C("#FFB65A"), 0.55f);
                 }
             }
 
@@ -579,7 +650,7 @@ namespace PawAI.Garden.Scenery
                 for (int k = 0; k < stones; k++)
                 {
                     float a = (k + _rng.Range(-0.3f, 0.3f)) / stones * 2f * Pi, r = Edge(a) + 0.04f;
-                    Boulder(m, new Vector3(p.X + (float)Math.Cos(a) * r, -0.02f, p.Y + (float)Math.Sin(a) * r), new Vector3(_rng.Range(0.16f, 0.3f), _rng.Range(0.07f, 0.13f), _rng.Range(0.14f, 0.22f)), 670 + k, _st.StoneB, _st.Cover, 0.85f, a * 57f, 1);
+                    Boulder(m, new Vector3(p.X + (float)Math.Cos(a) * r, -0.02f, p.Y + (float)Math.Sin(a) * r), new Vector3(_rng.Range(0.16f, 0.3f), _rng.Range(0.07f, 0.13f), _rng.Range(0.14f, 0.22f)), 670 + k, _st.StoneB, _st.Cover, 0.85f, a * 57f, 0);
                 }
                 for (int k = 0; k < 4; k++)
                 {
@@ -606,7 +677,16 @@ namespace PawAI.Garden.Scenery
                     case 4: return LavaBed(x, z, r, n);
                     case 5: return -0.5f + Smooth(0.36f, 0.66f, Fbm(x * 0.19f + _seed * 0.37f, z * 0.19f, 3, 684)) * 0.72f + (fine - 0.5f) * 0.1f - 0.1f * (1f - o);
                     case 6: return -0.03f + o * (0.16f + (n - 0.45f) * 1.1f) + (fine - 0.5f) * 0.05f * o + Smooth(11f, 30f, r) * 2.4f * n;
-                    case 7: return -0.06f + o * Dunes(x, z) * Smooth(6f, 14f, r);
+                    case 7:
+                    {
+                        float h = -0.06f + o * Dunes(x, z) * Smooth(6f, 14f, r);
+                        foreach (Vector3 i in _islets)   // ốc đảo: lòng chảo nước
+                        {
+                            float d = (float)Math.Sqrt((x - i.X) * (x - i.X) + (z - i.Y) * (z - i.Y)) / i.Z;
+                            h = Lerp(h, -0.55f, Smooth(1.25f, 0.6f, d + (n - 0.5f) * 0.3f));
+                        }
+                        return h;
+                    }
                     case 8: return -0.12f - CliffK(x, z, r, 9.6f, 0.7f) * 12f;
                     default: return -0.12f - Smooth(7.62f, 7.7f, r) * 14f;
                 }
@@ -777,7 +857,7 @@ namespace PawAI.Garden.Scenery
             {
                 foreach (MeshData m in _s.All())
                 {
-                    if (m.IsEmpty || m == _s.GateDoor || m == _s.Water || m == _s.Flow || m == _s.Plants || m == _s.Spin) continue;
+                    if (m.IsEmpty || m == _s.GateDoor || m == _s.Water || m == _s.Flow || m == _s.Plants || m == _s.Spin || m == _s.Runes || m == _s.Cards || m == _s.Falls) continue;
                     var solid = new bool[m.VertexCount];
                     foreach (int i in m.Tris[(int)SceneryMat.Solid]) solid[i] = true;
                     for (int i = 0; i < m.VertexCount; i++)

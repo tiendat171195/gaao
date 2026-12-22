@@ -150,6 +150,45 @@ namespace PawAI.Garden.Scenery
             }
         }
 
+        /// <summary>Dải sáng của ấn (ArenaFlow kiểu 4): UV0 = (mét dọc nét, ngang -1..1), rộng gấp `Halo` lần nét để chứa quầng; `run` = tốc độ mạch sáng chạy.</summary>
+        public static void LightStrip(MeshData m, IReadOnlyList<Vector2> pts, float width, float y, bool closed, float a, float b, float run, float phase = 0f)
+        {
+            const float Halo = 2.7f;
+            int n = pts.Count;
+            if (n < 2) return;
+            int count = closed ? n + 1 : n, start = m.VertexCount;
+            var col = new Vector4(a, b, run, 1f);
+            float len = phase;
+            for (int i = 0; i < count; i++)
+            {
+                int k = i % n;
+                Vector2 at = pts[k];
+                Vector2 prev = k > 0 ? pts[k - 1] : closed ? pts[n - 1] : at * 2f - pts[k + 1];
+                Vector2 next = k < n - 1 ? pts[k + 1] : closed ? pts[0] : at * 2f - pts[k - 1];
+                Vector2 d0 = Norm(at - prev), d1 = Norm(next - at), t = Norm(d0 + d1);
+                if (t.LengthSquared() < 1e-6f) t = d1;
+                var side = new Vector2(-t.Y, t.X);
+                side *= width * 0.5f * Halo / Math.Max(0.5f, Vector2.Dot(side, new Vector2(-d1.Y, d1.X)));
+                if (i > 0) len += (at - pts[(k - 1 + n) % n]).Length();
+                m.AddVertex(new Vector3(at.X + side.X, y, at.Y + side.Y), Vector3.UnitY, col, new Vector2(len, 1f));
+                m.AddVertex(new Vector3(at.X - side.X, y, at.Y - side.Y), Vector3.UnitY, col, new Vector2(len, -1f));
+            }
+            for (int i = 0; i < count - 1; i++)
+            {
+                int q = start + i * 2;
+                UpQuad(m, SceneryMat.Glow, q, q + 2, q + 3, q + 1);
+            }
+        }
+
+        public static void LightRing(MeshData m, float r, float width, float y, int sides, float a, float b, float run, float a0 = 0f, float a1 = 2f * Pi)
+        {
+            bool full = a1 - a0 > 2f * Pi - 1e-3f;
+            var pts = new List<Vector2>();
+            int n = full ? sides : sides + 1;
+            for (int i = 0; i < n; i++) pts.Add(Polar(r, a0 + (a1 - a0) * i / sides));
+            LightStrip(m, pts, width, y, full, a, b, run, a0 * r);
+        }
+
         private static Vector2 Norm(Vector2 v)
         {
             float l = v.Length();
@@ -168,19 +207,31 @@ namespace PawAI.Garden.Scenery
         /// <summary>1 chữ ấn cổ: vài nét trên lưới 3×4 ngẫu nhiên theo `seed`, đứng ở bán kính `r`, góc `a`.</summary>
         public static void Rune(MeshData m, float r, float a, float size, float width, float y, int seed, Vector4 col, float glowA, float glowB)
         {
+            foreach (Vector2[] line in RuneLines(r, a, size, seed)) Strip(m, line, width, y, false, col, glowA, glowB);
+        }
+
+        /// <summary>Chữ ấn cổ vẽ bằng dải sáng (mạch sáng chạy qua từng chữ).</summary>
+        public static void LightRune(MeshData m, float r, float a, float size, float width, float y, int seed, float glowA, float glowB)
+        {
+            foreach (Vector2[] line in RuneLines(r, a, size, seed)) LightStrip(m, line, width, y, false, glowA, glowB, 0.6f, a * 3f);
+        }
+
+        private static List<Vector2[]> RuneLines(float r, float a, float size, int seed)
+        {
             var rnd = new SceneryRng(seed);
+            var o = new List<Vector2[]>();
             Vector2 c = Polar(r, a), radial = Polar(1f, a), tang = new Vector2(-radial.Y, radial.X);
             Vector2 At(float u, float v) => c + tang * (u * size * 0.62f) + radial * (v * size);
             // nét đứng chính + 2..3 nét phụ: trông như chữ, không rối
             float x0 = rnd.Range(-0.5f, 0.5f) > 0f ? -0.5f : 0f;
-            Strip(m, new[] { At(x0, -0.5f), At(x0, 0.5f) }, width, y, false, col, glowA, glowB);
+            o.Add(new[] { At(x0, -0.5f), At(x0, 0.5f) });
             int extra = 2 + rnd.Int(2);
             for (int i = 0; i < extra; i++)
             {
                 float v0 = -0.5f + rnd.Int(4) / 3f, v1 = Clamp(v0 + (rnd.Int(3) - 1) / 3f, -0.5f, 0.5f), u1 = x0 < 0f ? 0.5f : (rnd.Chance(0.5f) ? 0.5f : -0.5f);
-                if (rnd.Chance(0.3f)) Strip(m, new[] { At(x0, v0), At((x0 + u1) * 0.5f, v1), At(u1, v0) }, width, y, false, col, glowA, glowB);
-                else Strip(m, new[] { At(x0, v0), At(u1, v1) }, width, y, false, col, glowA, glowB);
+                o.Add(rnd.Chance(0.3f) ? new[] { At(x0, v0), At((x0 + u1) * 0.5f, v1), At(u1, v0) } : new[] { At(x0, v0), At(u1, v1) });
             }
+            return o;
         }
 
         // ------------------------------------------------------------------ đá
