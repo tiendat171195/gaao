@@ -1,11 +1,14 @@
 using System.Collections.Generic;
 using PawAI.Core.Unity;
+using PawAI.Pet;
+using PawAI.Pet.View;
 using UnityEngine;
 
 namespace PawAI.Battle.View
 {
     /// <summary>
-    /// Hình 1 con quái rừng (Phase 9.3; đi lại 2 chiều trên bãi rừng từ Phase 11.4), dựng bằng khối cơ bản + hoạt cảnh bằng code.
+    /// Hình 1 con quái rừng (Phase 9.3; đi lại 2 chiều trên bãi rừng từ Phase 11.4): model ngoài (<see cref="MonsterModelCatalog"/>); heo, heo đầu đàn,
+    /// người đá pha lê là lưới da liền dựng bằng code (<see cref="MonsterSculpt"/>); model thiếu file thì khối cơ bản. Hoạt cảnh bằng code.
     /// Chỉ đọc trạng thái từ HuntMonster (C# thuần): chất nhờn nảy tưng tưng, dơi vỗ cánh, nấm phồng mũ, heo cào đất rồi lao,
     /// người đá giơ tay đập. Lấy đà thì hiện dấu ! đỏ trên đầu; vùng đỏ dưới đất do HuntFx vẽ.
     /// </summary>
@@ -18,6 +21,11 @@ namespace PawAI.Battle.View
         // phần cử động thật của model ngoài (xương Wing0/1, Arm0/1, Cap do Tools/Blender/monster_parts.py thêm); null = không có
         private Part[] _wingParts, _armParts;
         private Part _capPart;
+        private SpeciesModel.Built _skin;   // lưới da liền (MonsterSculpt): xương quay đúng theo trục thân
+        private Transform _head, _tail, _orbit, _earL, _earR;
+        private static readonly int FlashId = Shader.PropertyToID("_Flash"), GlowId = Shader.PropertyToID("_GlowScale"), FuzzId = Shader.PropertyToID("_FuzzScale"), PulseId = Shader.PropertyToID("_GlowPulse");
+        private readonly Vector3[] _armRest = new Vector3[2];
+        private float _spin;
         private readonly List<Material> _mats = new List<Material>();
         private readonly List<Color> _base = new List<Color>();
         private Vector2 _pos;
@@ -29,6 +37,12 @@ namespace PawAI.Battle.View
 
         /// <summary>Nhân thêm lên màu thân: trắng = như thường, gần đen = bóng đen của tầng còn khóa trên bản đồ tháp.</summary>
         public Color Tint { get; set; } = Color.white;
+
+        /// <summary>Đấu tay đôi: đang nhảy lùi lấy đà được mấy phần 0..1; −1 = không nhảy.</summary>
+        public float Hop { get; set; } = -1f;
+
+        /// <summary>Đấu tay đôi: chạm lúc này là đỡ được → dấu ! đổi vàng.</summary>
+        public bool Golden { get; set; }
 
         public static MonsterView Create(Transform parent, HuntMonster m, int region)
         {
@@ -74,7 +88,7 @@ namespace PawAI.Battle.View
             _body = Prim.Group(transform, "Body");
             Color body = BodyColor(_m.Kind, region);
             bool model = BuildModel(s);
-            if (!model)
+            if (!model && !BuildSculpt(s, region))
             switch (_m.Kind)
             {
                 case MonsterKind.Slime:
@@ -90,13 +104,8 @@ namespace PawAI.Battle.View
                     BuildMushroom(s, body, _m.Kind == MonsterKind.MushroomKing ? C("#F2C84B") : Color.white);
                     if (_m.Kind == MonsterKind.MushroomKing) Crown(new Vector3(0f, s * 2.45f, 0f), s * 0.5f);
                     break;
-                case MonsterKind.Boar:
-                case MonsterKind.BoarChief:
-                    BuildBoar(s, body, _m.Kind == MonsterKind.BoarChief);
-                    break;
                 default:
-                    BuildGolem(s, body, _m.Kind == MonsterKind.CrystalGolem || (_m.Kind == MonsterKind.Golem && region == 4),
-                               _m.Kind == MonsterKind.StoneGolem ? C("#7FD3FF") : _m.Kind == MonsterKind.CrystalGolem ? C("#FFFFFF") : C("#FFD23F"));
+                    BuildGolem(s, body, _m.Kind == MonsterKind.Golem && region == 4, _m.Kind == MonsterKind.StoneGolem ? C("#7FD3FF") : C("#FFD23F"));
                     break;
             }
             BuildAlert();
@@ -133,6 +142,33 @@ namespace PawAI.Battle.View
             _wings = new[] { Prim.Group(_body, "Wing0"), Prim.Group(_body, "Wing1") };
             _arms = new[] { Prim.Group(_body, "Arm0"), Prim.Group(_body, "Arm1") };
             _cap = _capPart.T != null ? Prim.Group(_body, "Cap") : model;   // không xương mũ: phồng cả model (đáy ở chân nên phồng từ đất lên)
+            return true;
+        }
+
+        /// <summary>Heo, heo đầu đàn, người đá pha lê: 1 lưới da liền bám xương; bề cao như bản khối cũ để vạch máu, dấu !, tầm đánh không đổi.</summary>
+        private bool BuildSculpt(float s, int region)
+        {
+            SculptMesh mesh = MonsterSculpt.MeshFor(_m.Kind, region);
+            if (mesh == null) return false;
+            Transform root = Prim.Group(_body, "Sculpt");
+            root.localScale = Vector3.one * s;
+            _skin = SculptModel.Build(mesh, root);
+            Height = MonsterModelCatalog.Height(_m.Kind, s);
+            _head = _skin.Bone(SpeciesBones.Head);
+            _tail = _skin.Bone(MonsterSculpt.Tail);
+            _orbit = _skin.Bone(MonsterSculpt.Orbit);
+            _earL = _skin.Bone(SpeciesBones.EarL);
+            _earR = _skin.Bone(SpeciesBones.EarR);
+            if (_m.Kind == MonsterKind.CrystalGolem)
+            {
+                _arms = new[] { _skin.Bone(MonsterSculpt.Arm(0)), _skin.Bone(MonsterSculpt.Arm(1)) };
+                _legs = new[] { _skin.Bone(MonsterSculpt.Leg(0)), _skin.Bone(MonsterSculpt.Leg(1)) };
+                for (int i = 0; i < 2; i++) _armRest[i] = _arms[i].localPosition;
+                return true;
+            }
+            _legs = new Transform[4];
+            for (int i = 0; i < 4; i++) _legs[i] = _skin.Bone(MonsterSculpt.Leg(i));
+            Stars(s);
             return true;
         }
 
@@ -228,31 +264,9 @@ namespace PawAI.Battle.View
             }
         }
 
-        private void BuildBoar(float s, Color body, bool chief)
+        /// <summary>Sao quay trên đầu heo lúc choáng.</summary>
+        private void Stars(float s)
         {
-            Height = s * 1.7f;
-            Prim.Make(PrimitiveType.Sphere, _body, new Vector3(0f, s * 0.95f, 0f), new Vector3(s * 2.6f, s * 1.5f, s * 1.6f), body, smoothness: 0.15f);
-            Prim.Make(PrimitiveType.Sphere, _body, new Vector3(s * 1.25f, s * 1.05f, 0f), new Vector3(s * 1.1f, s * 1.05f, s * 1.1f), body, smoothness: 0.15f);
-            Prim.Make(PrimitiveType.Cylinder, _body, new Vector3(s * 1.78f, s * 0.95f, 0f), new Vector3(s * 0.5f, s * 0.12f, s * 0.5f), C("#E8A0A0"),
-                      rotation: Quaternion.Euler(0f, 0f, 90f));
-            foreach (float z in new[] { -0.22f, 0.22f })
-            {
-                Prim.Make(PrimitiveType.Cylinder, _body, new Vector3(s * 1.7f, s * 0.78f, z * s), new Vector3(s * 0.08f, s * 0.22f, s * 0.08f), C("#FFF4E6"),
-                          rotation: Quaternion.Euler(0f, 0f, -35f));
-                Prim.Make(PrimitiveType.Cube, _body, new Vector3(s * 1.1f, s * 1.55f, z * s * 1.6f), new Vector3(s * 0.3f, s * 0.35f, s * 0.1f), body * 0.8f,
-                          rotation: Quaternion.Euler(0f, 0f, -15f));
-            }
-            Eyes(new Vector3(s * 1.55f, s * 1.22f, 0f), s * 0.2f, s * 0.3f, C("#2B2B2B"));
-            _legs = new Transform[4];
-            for (int i = 0; i < 4; i++)
-            {
-                _legs[i] = Prim.Group(_body, "Leg" + i, new Vector3((i < 2 ? 0.7f : -0.7f) * s, s * 0.45f, (i % 2 == 0 ? -0.45f : 0.45f) * s));
-                Prim.Make(PrimitiveType.Cylinder, _legs[i], new Vector3(0f, -s * 0.22f, 0f), new Vector3(s * 0.3f, s * 0.25f, s * 0.3f), body * 0.7f);
-            }
-            if (chief)   // bờm lửa dọc lưng
-                for (int i = 0; i < 6; i++)
-                    Prim.Make(PrimitiveType.Sphere, _body, new Vector3((0.7f - i * 0.28f) * s, s * (1.7f + (i % 2) * 0.12f), 0f), Vector3.one * s * (0.45f - i * 0.03f),
-                              C(i % 2 == 0 ? "#FF7A2F" : "#FFD23F"), smoothness: 0.9f);
             _stars = Prim.Group(_body, "Stars", new Vector3(s * 1.2f, s * 2.1f, 0f));
             for (int i = 0; i < 3; i++)
                 Prim.Make(PrimitiveType.Sphere, _stars, new Vector3(Mathf.Cos(i * 2.1f) * s * 0.45f, 0f, Mathf.Sin(i * 2.1f) * s * 0.45f), Vector3.one * s * 0.18f,
@@ -291,11 +305,48 @@ namespace PawAI.Battle.View
         /// <summary>Dấu ! đỏ trên đầu + vòng đỏ trên đất (đập đất) + vạch đỏ (lao húc), chỉ hiện lúc lấy đà.</summary>
         private void BuildAlert()
         {
-            Color red = C("#FF3B30");
             _alert = Prim.Group(transform, "Alert", Vector3.up * (Height + 0.35f + _m.Def.Flying));
-            Prim.Make(PrimitiveType.Cube, _alert, new Vector3(0f, 0.14f, 0f), new Vector3(0.09f, 0.26f, 0.09f), red, smoothness: 0.6f);
-            Prim.Make(PrimitiveType.Sphere, _alert, new Vector3(0f, -0.07f, 0f), Vector3.one * 0.11f, red, smoothness: 0.6f);
+            _alertMat = new Material(MaterialFactory.Lit(AlertRed, 0.7f)) { name = "Alert" };
+            _alert.gameObject.AddComponent<MeshFilter>().sharedMesh = Bang();
+            _alert.gameObject.AddComponent<MeshRenderer>().sharedMaterial = _alertMat;
             _alert.gameObject.SetActive(false);
+        }
+
+        private static readonly Color AlertRed = new Color(2.2f, 0.16f, 0.1f), AlertGold = new Color(2.6f, 1.7f, 0.35f);
+        private static Mesh _bang;
+        private Material _alertMat;
+
+        /// <summary>Dấu ! tròn xoay: nét trên to đầu thon đuôi, chấm tròn ở dưới (1 lưới dùng chung cho mọi con).</summary>
+        private static Mesh Bang()
+        {
+            if (_bang != null) return _bang;
+            const int seg = 14;
+            var profile = new[]   // (bán kính, cao, pháp tuyến ngang, pháp tuyến đứng)
+            {
+                new Vector4(0f, 0.36f, 0f, 1f), new Vector4(0.05f, 0.348f, 0.5f, 0.86f), new Vector4(0.078f, 0.31f, 0.96f, 0.3f), new Vector4(0.074f, 0.25f, 0.99f, -0.12f),
+                new Vector4(0.04f, 0.075f, 0.97f, -0.22f), new Vector4(0.026f, 0.052f, 0.6f, -0.8f), new Vector4(0f, 0.045f, 0f, -1f),
+                new Vector4(0f, 0f, 0f, 1f), new Vector4(0.036f, -0.013f, 0.7f, 0.7f), new Vector4(0.052f, -0.05f, 1f, 0f), new Vector4(0.036f, -0.087f, 0.7f, -0.7f), new Vector4(0f, -0.1f, 0f, -1f),
+            };
+            var v = new List<Vector3>();
+            var n = new List<Vector3>();
+            var t = new List<int>();
+            for (int i = 0; i < profile.Length; i++)
+                for (int k = 0; k <= seg; k++)
+                {
+                    float a = k * 2f * Mathf.PI / seg, x = Mathf.Cos(a), z = Mathf.Sin(a);
+                    Vector4 p = profile[i];
+                    v.Add(new Vector3(x * p.x, p.y, z * p.x));
+                    n.Add(new Vector3(x * p.z, p.w, z * p.z).normalized);
+                    if (k == seg || i == profile.Length - 1 || i == 6) continue;   // 6 → 7: khoảng hở giữa nét và chấm
+                    int q = i * (seg + 1) + k;
+                    t.AddRange(new[] { q, q + 1, q + seg + 1, q + 1, q + seg + 2, q + seg + 1 });
+                }
+            _bang = new Mesh { name = "Bang" };
+            _bang.SetVertices(v);
+            _bang.SetNormals(n);
+            _bang.SetTriangles(t, 0);
+            _bang.RecalculateBounds();
+            return _bang;
         }
 
         private void BuildHpBar()
@@ -414,6 +465,7 @@ namespace PawAI.Battle.View
                         _body.localRotation *= Quaternion.Euler(0f, 0f, -8f * w01);
                     }
                     if (charging) _body.localRotation *= Quaternion.Euler(0f, 0f, -10f);
+                    if (_skin != null) BoarLife(speed, windup ? w01 : 0f, charging, m.Dizzy || m.Phase == MonsterPhase.Stunned);
                     _stars.gameObject.SetActive(m.Dizzy || m.Phase == MonsterPhase.Stunned);
                     _stars.localRotation = Quaternion.Euler(0f, _t * 300f, 0f);
                     break;
@@ -430,6 +482,7 @@ namespace PawAI.Battle.View
                         TurnPart(_armParts[0], Quaternion.Euler(0f, 0f, 120f * raise + sw));
                         TurnPart(_armParts[1], Quaternion.Euler(0f, 0f, 120f * raise - sw));
                     }
+                    if (_skin != null) GolemLife(dt, speed, raise);
                     pos.y = Mathf.Abs(Mathf.Sin(_t * 5f)) * (speed > 0.1f ? 0.05f : 0f);
                     if (windup) _body.localRotation *= Quaternion.Euler(0f, 0f, 8f * w01);
                     break;
@@ -443,6 +496,23 @@ namespace PawAI.Battle.View
                 pos.y += Mathf.Sin(k * Mathf.PI) * (1.4f + s);
                 scl = new Vector3(0.9f, 1.15f, 0.9f);
             }
+            bool strike = m.Phase == MonsterPhase.Act || (m.Phase == MonsterPhase.Recover && m.PhaseT < 0.16f);
+            if (m.Attack != null && m.Attack.Move == MonsterMove.Burst && (windup || strike))   // phá vây: thu người lại rung bần bật rồi bung ra
+            {
+                if (windup) pos.z += Mathf.Sin(_t * 70f) * 0.03f * s * w01;
+                scl = windup ? new Vector3(1f + 0.14f * w01, 1f - 0.24f * w01, 1f + 0.14f * w01) : new Vector3(0.88f, 1.26f, 0.88f);
+            }
+            else if (m.Attack != null && m.Attack.Move == MonsterMove.Melee && (windup || strike) && m.Def.Flying <= 0f && m.Kind != MonsterKind.Slime && m.Kind != MonsterKind.KingSlime)
+            {
+                pos.x += windup ? -0.24f * s * w01 : 0.42f * s;   // tát / húc gần: lấy đà ra sau, vặn người rồi chồm tới
+                _body.localRotation *= Quaternion.Euler(0f, windup ? -26f * w01 : 30f, windup ? 6f * w01 : -9f);
+            }
+            if (Hop >= 0f)   // nhảy lùi lấy khoảng
+            {
+                float k = Mathf.Sin(Mathf.Clamp01(Hop) * Mathf.PI);
+                pos.y += 0.55f * k;
+                _body.localRotation *= Quaternion.Euler(0f, 0f, 15f * k);
+            }
             if (m.StaggerLeft > 0f)   // bị phá thế: sụp người xuống, lắc mạnh
             {
                 scl = new Vector3(scl.x * 1.12f, scl.y * 0.82f, scl.z * 1.12f);
@@ -455,7 +525,11 @@ namespace PawAI.Battle.View
 
             // báo đòn: dấu ! nhấp nháy trên đầu (vùng đỏ dưới đất do HuntFx vẽ)
             _alert.gameObject.SetActive(windup);
-            if (windup) _alert.localScale = Vector3.one * (1f + 0.25f * Mathf.Abs(Mathf.Sin(_t * 14f)));
+            if (windup)
+            {
+                _alert.localScale = Vector3.one * ((Golden ? 1.55f : 1.15f) + 0.25f * Mathf.Abs(Mathf.Sin(_t * 14f)));
+                MatColor.Set(_alertMat, Golden ? AlertGold : AlertRed);
+            }
 
             // vạch máu: trùm luôn hiện (HUD có vạch to riêng), quái thường hiện 1 lúc sau khi trúng đòn
             _hpShow = Mathf.Max(0f, _hpShow - dt);
@@ -473,16 +547,61 @@ namespace PawAI.Battle.View
             _flash = Mathf.Max(0f, _flash - dt);
             float white = _flash > 0f ? 0.75f : 0f;
             float rage = m.Enraged ? 0.25f + 0.1f * Mathf.Sin(_t * 8f) : 0f;
+            // pha lê xanh nhân với đỏ thì hóa xám: nổi giận ngả tím hồng
+            Color angry = _m.Kind == MonsterKind.CrystalGolem ? new Color(1f, 0.42f, 1f) : new Color(1f, 0.25f, 0.2f);
             for (int i = 0; i < _mats.Count; i++)
             {
-                Color c = Color.Lerp(_base[i], new Color(1f, 0.25f, 0.2f), rage) * Tint;
+                Color c = Color.Lerp(_base[i], angry, rage) * Tint;
                 MatColor.Set(_mats[i], Color.Lerp(c, Color.white, white));
+                if (_skin == null || !_mats[i].HasProperty(FlashId)) continue;
+                // da liền: chớp trắng, chỗ phát sáng (bờm lửa, tinh thể) và viền lông tắt theo khi là bóng đen của tầng khóa
+                float lit = Mathf.Clamp01(Mathf.Max(Tint.r, Mathf.Max(Tint.g, Tint.b)));
+                _mats[i].SetFloat(FlashId, 0.12f * Mathf.Clamp01(_flash / 0.12f));   // chớp nhẹ rồi tắt: bé cắn liên tục, chớp mạnh là trùm trắng xóa cả trận
+                _mats[i].SetFloat(GlowId, 2.2f * lit * (1f + rage));
+                _mats[i].SetFloat(FuzzId, lit);
+                _mats[i].SetFloat(PulseId, 0.7f);
             }
+        }
+
+        /// <summary>Heo da liền: thở, gật đầu, vẫy tai, ngoe nguẩy đuôi; lấy đà thì cúi gằm ngà xuống, choáng thì lắc đầu.</summary>
+        private void BoarLife(float speed, float windup, bool charging, bool dizzy)
+        {
+            float run = charging ? 26f : 12f, nod = charging ? -14f : -20f * windup + Mathf.Sin(_t * (speed > 0.1f ? run : 1.9f)) * (speed > 0.1f ? 5f : 2.5f);
+            float look = dizzy ? Mathf.Sin(_t * 7f) * 16f : windup > 0f || speed > 0.1f ? 0f : Mathf.Sin(_t * 0.7f + _m.Id) * 9f;
+            _head.localRotation = Quaternion.Euler(dizzy ? Mathf.Sin(_t * 5f) * 12f : 0f, look, nod);
+            float ear = charging ? 26f : Mathf.Max(0f, Mathf.Sin(_t * 2.3f + _m.Id)) * Mathf.Sin(_t * 17f) * 9f;   // chạy thì tai ép ra sau, đứng thì thỉnh thoảng phẩy tai
+            _earL.localRotation = Quaternion.Euler(0f, 0f, ear);
+            _earR.localRotation = Quaternion.Euler(0f, 0f, ear * 0.8f);
+            _tail.localRotation = Quaternion.Euler(0f, Mathf.Sin(_t * (speed > 0.1f ? 16f : 6f)) * 28f, charging ? -20f : 0f);
+        }
+
+        /// <summary>Người đá pha lê: 2 tay lơ lửng giơ qua đầu rồi đập xuống, mảnh vụn bay vòng (lấy đà thì quay nhanh), chân bước nhấc cao.</summary>
+        private void GolemLife(float dt, float speed, float raise)
+        {
+            float step = Mathf.Sin(_t * 5f), sway = step * (speed > 0.1f ? 20f : 0f), hover = Mathf.Sin(_t * 1.8f) * 0.04f;
+            for (int i = 0; i < 2; i++)
+            {
+                float side = i == 0 ? 1f : -1f;
+                _arms[i].localRotation = Quaternion.Euler(0f, 0f, 150f * raise + sway * side) * Quaternion.Euler(side * (3f + 2f * Mathf.Sin(_t * 1.8f + i)), 0f, 0f);
+                Vector3 rest = _armRest[i];
+                rest.y += hover + 0.03f * side * Mathf.Cos(_t * 1.3f);
+                _arms[i].localPosition = rest;
+                _legs[i].localRotation = Quaternion.Euler(0f, 0f, speed > 0.1f ? -side * step * 22f : 0f);
+            }
+            _head.localRotation = Quaternion.Euler(0f, raise > 0f ? 0f : Mathf.Sin(_t * 0.6f + _m.Id) * 10f, 10f * raise);
+            _spin += dt * (raise > 0f ? 60f + 340f * raise : 38f);
+            _orbit.localRotation = Quaternion.Euler(4f * Mathf.Sin(_t * 0.9f), _spin, 0f);
         }
 
         private void OnDestroy()
         {
             foreach (Material m in _mats)
+                if (m != null) Destroy(m);
+            if (_alertMat != null) Destroy(_alertMat);
+            if (_skin == null) return;
+            foreach (Material m in _skin.Owned)
+                if (m != null) Destroy(m);
+            foreach (Mesh m in _skin.Meshes)   // lưới tạo lúc chạy không tự mất theo GameObject
                 if (m != null) Destroy(m);
         }
     }

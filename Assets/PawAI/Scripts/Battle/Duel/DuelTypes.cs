@@ -117,6 +117,43 @@ namespace PawAI.Battle
         public DuelHazard Hazard = DuelHazard.None;
         public DuelHazardConfig Hazards = new DuelHazardConfig();
 
+        /// <summary>
+        /// Leo tháp — đối thủ bị dồn sát viền (cách mép ≤ CornerDistance, bé đứng phía trong cách ≤ CornerGap) quá CornerPatience giây: trùm / tinh anh /
+        /// đầu đàn gồng BurstWindup giây rồi nổ sóng bán kính thân + BurstReach, trúng thì ăn đòn sức BurstPower + bị đẩy BurstPush mét; mỗi CornerEvery
+        /// giây 1 lần. Quái nhỏ thì lách men viền SlipSeconds giây.
+        /// </summary>
+        public float CornerDistance = 0.6f, CornerGap = 1.2f, CornerPatience = 1.6f, CornerEvery = 7f;
+        public float BurstWindup = 0.8f, BurstReach = 1.35f, BurstPower = 1.6f, BurstPush = 2.4f;
+        public float SlipSeconds = 0.55f, SlipSpeed = 3f;
+
+        /// <summary>Quái bị bé ôm sát (mép ≤ 1 m) thì hồi đòn nhanh hơn × bấy nhiêu: đứng ôm cào không được yên lâu.</summary>
+        public float MonsterHugPace = 1.35f;
+
+        /// <summary>
+        /// Trùm quái / đầu đàn đánh tay đôi (Săn quái không đổi): thế đứng dày × MonsterPoise, bị phá thế khựng MonsterStagger giây; choáng xong thì
+        /// StunGuard giây sau mới choáng được nữa; đang lấy đà thì gồng cứng — Vồ / chiêu không cắt được, chỉ đỡ đúng lúc lóe vàng hoặc phá thế.
+        /// (Trước đó trùm quái đứng khựng ~45% trận: người chơi cứ Vồ là trùm mất đòn.)
+        /// </summary>
+        public float MonsterPoise = 1.6f, MonsterStagger = 2f, StunGuard = 2.6f;
+
+        /// <summary>
+        /// Trùm quái / đầu đàn bị ôm sát giữa 2 đòn lớn thì tát trả 1 cái nhanh (vòng đỏ nhỏ, lóe vàng đỡ được): sức JabPower, lấy đà JabWindup giây,
+        /// cách nhau ≥ JabEvery giây (nổi giận nhanh hơn). Trước đó quái đứng chịu cào suốt lúc hồi đòn.
+        /// </summary>
+        public float JabPower = 1.7f, JabWindup = 0.45f, JabEvery = 1.5f;
+
+        /// <summary>
+        /// Quái chỉ biết đánh gần (Nhờn, Dơi, Đá Rêu...): bé đứng xa quá ChaseAfter giây thì chồm một phát tới chỗ bé (nhảy đè, vòng đỏ báo trước),
+        /// cách nhau ≥ ChaseEvery giây. Trước đó cứ chạy vòng cho hết giờ là thắng.
+        /// </summary>
+        public float ChaseAfter = 2f, ChaseEvery = 4.5f, ChaseRange = 6.5f, ChaseWindup = 0.7f, ChasePower = 2.6f, ChaseLead = 0.75f;
+
+        /// <summary>Đỡ đòn quái: chạm sớm bị khóa (Hunt.ParryLock) mà cứ bấm tiếp thì mỗi lần bấm khóa thêm tới bấy nhiêu giây.</summary>
+        public float ParryMash = 0.3f;
+
+        /// <summary>Quái lao húc / quái bắn bị ôm sát: HopChance phần lần tới lượt đánh thì nhảy lùi HopSeconds giây (tốc độ HopSpeed) lấy đà rồi ra đòn xa.</summary>
+        public float HopChance = 0.5f, HopSeconds = 0.34f, HopSpeed = 6.5f, HopEvery = 4.5f;
+
         public static float At(float[] a, BattleElement e) => a != null && (int)e >= 0 && (int)e < a.Length ? a[(int)e] : 1f;
     }
 
@@ -326,6 +363,9 @@ namespace PawAI.Battle
     /// <summary>Boss bé nhiễm bóng (Leo tháp): 2 giai đoạn + nổi giận; Shifter = đổi hệ mỗi khi mất 1/5 máu (Chúa Tể Bóng Đêm).</summary>
     public enum DuelBossKind : byte { None = 0, Villain = 1, Shifter = 2 }
 
+    /// <summary>Bị dồn sát viền thì làm gì (chỉ Leo tháp): không gì / quái nhỏ lách ra / trùm, tinh anh nổ sóng phá vây.</summary>
+    public enum DuelCorner : byte { None = 0, Slip = 1, Burst = 2 }
+
     /// <summary>1 bé trong trận 1vs1: thân + vị trí dùng lại <see cref="Hunter"/> của Săn quái, cùng bộ chiêu theo loài × hệ × giai đoạn.</summary>
     public sealed class DuelFighter
     {
@@ -348,6 +388,18 @@ namespace PawAI.Battle
 
         /// <summary>Boss đang gầm sang giai đoạn 2: đứng yên, không ăn đòn.</summary>
         public float RoarLeft;
+
+        /// <summary>Bị dồn sát viền: cách thoát, đã bị ép bao giây, đang gồng phá vây còn bao giây (&gt; 0 = đang gồng).</summary>
+        public DuelCorner Corner;
+        public float CornerT, BurstLeft;
+        internal float CornerCd, SlipLeft, SlipSide;
+
+        /// <summary>Quái: đang nhảy lùi lấy đà còn bao giây (View vẽ cú nhảy), hướng nhảy, bao lâu nữa mới nhảy lại; còn miễn choáng bao giây.</summary>
+        public float HopLeft;
+        internal float HopX, HopY, HopCd, StunGuard, JabCd;
+        internal MonsterAttackDef JabDef, ChaseDef;
+        internal float FarT, ChaseCd;
+        internal MonsterAttackDef BurstDef;
 
         /// <summary>Đã bật khiên hệ lần nào chưa (thử thách "không dùng khiên").</summary>
         public bool UsedGuard;

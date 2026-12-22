@@ -31,6 +31,7 @@ namespace UnityEngine
         public T GetComponent<T>() => default;
         public T GetComponentInParent<T>() => default;
         public T GetComponentInChildren<T>() => default;
+        public T GetComponentInChildren<T>(bool includeInactive) => default;
         public T[] GetComponentsInChildren<T>() => new T[0];
         public T[] GetComponentsInChildren<T>(bool includeInactive) => new T[0];
         public void GetComponentsInChildren<T>(bool includeInactive, System.Collections.Generic.List<T> result) { }
@@ -220,6 +221,7 @@ namespace UnityEngine
         public static float Distance(Vector3 a, Vector3 b) => 0f;
         public static float Dot(Vector3 lhs, Vector3 rhs) => 0f;
         public static Vector3 Cross(Vector3 lhs, Vector3 rhs) => lhs;
+        public static Vector3 ProjectOnPlane(Vector3 vector, Vector3 planeNormal) => vector;
         public static Vector3 operator +(Vector3 a, Vector3 b) => a;
         public static Vector3 operator -(Vector3 a, Vector3 b) => a;
         public static Vector3 operator *(Vector3 a, float d) => a;

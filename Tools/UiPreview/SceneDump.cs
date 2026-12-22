@@ -33,13 +33,21 @@ namespace UiPreview
                     MeshRenderer r = g.GetComponent<MeshRenderer>();
                     if (!(f is null) && !(r is null) && r.enabled && f.sharedMesh != null && f.sharedMesh.vertexCount > 0)
                     {
-                        if (f.sharedMesh.Actor is null) Mesh(g, f.sharedMesh, r);
+                        if (f.sharedMesh.Actor is null) Mesh(g, f.sharedMesh, r, f.sharedMesh.Verts, f.sharedMesh.Normals, g.transform.World.Rows);
                         else actors.Add(Ghost(g, f.sharedMesh, r));
+                    }
+                    SkinnedMeshRenderer skin = g.GetComponent<SkinnedMeshRenderer>();
+                    if (!(skin is null) && skin.Actor is null && skin.enabled && skin.bones != null)   // lưới da liền dựng bằng code: uốn theo xương rồi ghi thẳng toạ độ thế giới
+                    {
+                        var p = new List<Vector3>();
+                        var n = new List<Vector3>();
+                        Skinning.Pose(skin, p, n);
+                        Mesh(g, skin.sharedMesh, skin, p, n, Mat34.TRS(Vector3.zero, Quaternion.identity, Vector3.one).Rows);
                     }
                     foreach (Transform t in g.transform.Kids) Walk(t.gameObject);
                 }
 
-                void Mesh(GameObject g, Mesh m, MeshRenderer r)
+                void Mesh(GameObject g, Mesh m, Renderer r, List<Vector3> pos, List<Vector3> nrm, float[] model)
                 {
                     long at = w.BaseStream.Position;
                     int n = m.vertexCount;
@@ -47,7 +55,7 @@ namespace UiPreview
                     Color own = r.sharedMaterial != null && r.sharedMaterial.shader.name.StartsWith("Universal") ? r.sharedMaterial.color.linear : Color.white;   // khối cơ bản: màu nằm ở vật liệu
                     for (int i = 0; i < n; i++)
                     {
-                        Vector3 p = m.Verts[i], q = i < m.Normals.Count ? m.Normals[i] : Vector3.up;
+                        Vector3 p = pos[i], q = i < nrm.Count ? nrm[i] : Vector3.up;
                         Color c = (i < m.Cols.Count ? m.Cols[i] : Color.white) * own;
                         Vector2 u = i < m.Uv0.Count ? m.Uv0[i] : default;
                         Vector4 e = i < m.Uv1.Count ? m.Uv1[i] : default;
@@ -67,7 +75,7 @@ namespace UiPreview
                         meshes.Add(new
                         {
                             name = r.shadowCastingMode == ShadowCastingMode.ShadowsOnly ? "Hidden" + g.name : g.name, at, verts = n, cast = r.shadowCastingMode != ShadowCastingMode.Off,
-                            subs = new[] { new { mat = key, at = ia, count = m.Subs[k].Count } }, props = mat.Props, model = g.transform.World.Rows,
+                            subs = new[] { new { mat = key, at = ia, count = m.Subs[k].Count } }, props = Props(mat, key), model,
                         });
                     }
                 }
@@ -103,6 +111,13 @@ namespace UiPreview
             ghost = r.Block.Props[Shader.PropertyToID("_Color")], floor = r.sharedMaterial.Props["_FloorY"][0],
         };
 
+        private static Dictionary<string, float[]> Props(Material m, string key)
+        {
+            if (key != "Creature") return m.Props;
+            Color b = m.Base.linear;
+            return new Dictionary<string, float[]>(m.Props) { ["_BaseColor"] = new[] { b.r, b.g, b.b, 1f } };
+        }
+
         private static string Key(Material m)
         {
             float P(string n) => m.Props.TryGetValue(n, out float[] v) ? v[0] : 0f;
@@ -116,6 +131,8 @@ namespace UiPreview
                 case "PawAI/GlowAdd": return "Fx";
                 case "PawAI/Sky": return m.name == "Cloud" ? "Cloud" : "Sky";
                 case "PawAI/Water": return "Water";
+                case "PawAI/CreatureSkin": return "Creature";
+                case "PawAI/Gen1Eye": return "Eye";
                 default: return "Solid";
             }
         }

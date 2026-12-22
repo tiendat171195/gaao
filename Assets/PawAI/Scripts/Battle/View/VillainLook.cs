@@ -15,10 +15,10 @@ namespace PawAI.Battle.View
         private static readonly Color Eye = new Color(4f, 0.35f, 0.25f, 1f);
         private static readonly Color Smoke = new Color(0.55f, 0.2f, 0.85f, 1f);
 
-        /// <summary>Tô tối + thêm gai bóng; boss to hơn. Gọi 1 lần sau khi dựng HunterView của đối thủ.</summary>
-        public static void Apply(HunterView v, bool boss)
+        /// <summary>Tô tối + thêm gai bóng (trả về, null = model không đo được lưng); boss to hơn. Gọi 1 lần sau khi dựng HunterView của đối thủ.</summary>
+        public static VillainSpikes Apply(HunterView v, bool boss)
         {
-            if (v == null) return;
+            if (v == null) return null;
             var seen = new HashSet<Material>();
             foreach (Renderer r in v.Body.GetComponentsInChildren<Renderer>(true))
             {
@@ -37,12 +37,9 @@ namespace PawAI.Battle.View
                 }
                 r.sharedMaterials = mats;
             }
-            // gai bóng dọc lưng
-            Transform spikes = Prim.Group(v.Body, "ShadowSpikes", new Vector3(0f, 0.62f, -0.08f));
-            for (int i = 0; i < 4; i++)
-                Prim.Make(PrimitiveType.Cube, spikes, new Vector3(0f, 0.02f * i, -0.11f * i), new Vector3(0.06f, 0.16f - 0.025f * i, 0.06f),
-                          new Color(0.18f, 0.08f, 0.26f), smoothness: 0.6f, rotation: Quaternion.Euler(-25f, 45f, 0f));
+            VillainSpikes thorns = v.Avatar is Component pet ? VillainSpikes.Attach(pet.transform, boss) : null;   // gai bóng mọc sát sống lưng
             if (boss) v.transform.localScale = Vector3.one * 1.25f;
+            return thorns;
         }
 
         /// <summary>Mỗi frame: 2 mắt đỏ rực, khói tím dưới chân (boss thêm quầng đỏ nhấp nháy).</summary>

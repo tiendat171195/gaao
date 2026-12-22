@@ -277,9 +277,16 @@ namespace PawAI.Battle.View
                     return true;
                 case HuntEventKind.Attack:
                     if (e.Value == (int)MonsterMove.Smash) _g.Burst(Ground(e.X, e.Y) + Vector3.up * 0.1f, Dust, 8, 2.5f, 0.25f, 0.45f, Dust * 0.5f, -0.1f, 2.5f, opacity: 0.45f);
+                    else if (e.Value == (int)MonsterMove.Melee && f.Monster != null && s.Mon != null)
+                    {
+                        Vector3 d = CenterOf(_sides[1 - (e.Side == 1 ? 1 : 0)]) - CenterOf(s);
+                        d.y = 0f;
+                        MonsterSwing(s, f.Monster.Kind, d.sqrMagnitude > 0.01f ? d.normalized : ForwardOf(s));
+                    }
                     return true;
                 case HuntEventKind.Slam:
                 {
+                    if (e.Value == (int)MonsterMove.Burst && _arena != null) return true;   // sóng phá vây: BurstFx vẽ
                     Vector3 c = Ground(e.X, e.Y);
                     _g.Ring(c, GlowFx.Hdr(Danger, 0.8f), 0.2f, Mathf.Max(0.6f, e.Amount) * 2.4f, 0.35f, true);
                     _g.Burst(c + Vector3.up * 0.15f, Dust, e.Value == (int)MonsterMove.Leap ? 22 : 10, 3.5f, 0.3f, 0.55f, Dust * 0.5f, -0.1f, 2.5f, opacity: 0.5f);

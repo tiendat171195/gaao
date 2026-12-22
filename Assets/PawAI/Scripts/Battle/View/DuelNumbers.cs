@@ -8,7 +8,7 @@ namespace PawAI.Battle.View
     /// <summary>
     /// Số sát thương + chữ nổi của trận Leo tháp (GDD G63), vẽ trên HUD thay chữ 3D cũ: viền đậm nên đọc được trên nền sáng, bật to rồi thu về, toả ra
     /// 2 bên cho khỏi đè nhau. Chí mạng to + vàng, bé mình mất máu thì đỏ, chiêu trúng nhiều nhịp thì cộng dồn vào 1 số.
-    /// Nhãn ("Khắc hệ!", "Choáng!") có giờ nghỉ nên không lặp dồn dập. Chữ dùng lại xoay vòng, nằm ở canvas con để HUD chính khỏi dựng lại mỗi khung hình.
+    /// Nhãn ("Khắc hệ!", "Choáng!") có giờ nghỉ nên không lặp dồn dập, tự xếp chồng thành hàng và né chữ lớn giữa màn (<see cref="Keep"/>). Chữ dùng lại xoay vòng, nằm ở canvas con để HUD chính khỏi dựng lại mỗi khung hình.
     /// </summary>
     public sealed class DuelNumbers
     {
@@ -24,7 +24,7 @@ namespace PawAI.Battle.View
             public CanvasGroup Group;
             public Vector3 World;    // bám chỗ trúng đòn ngoài sân: máy quay dời thì chữ dời theo
             public Vector2 Drift;
-            public float Lift, Age, Life, Size, Punch, Born, Half;   // Half = nửa bề ngang chữ (chưa nhân cỡ)
+            public float From, Shift, Age, Life, Size, Punch, Born, Half;   // Half = nửa bề ngang chữ (chưa nhân cỡ); Shift = đang dời lên / xuống để khỏi đè nhãn khác
             public bool On, Crit, Word;
         }
 
@@ -34,9 +34,13 @@ namespace PawAI.Battle.View
         private readonly Item[] _last = new Item[2];
         private readonly float[] _sum = new float[2], _heal = new float[2];
         private readonly Dictionary<string, float> _rest = new Dictionary<string, float>();
+        private readonly List<Item> _words = new List<Item>();
+        private readonly List<Vector4> _taken = new List<Vector4>();   // chỗ đã có chữ: tâm x, tâm y, nửa ngang, nửa cao
         private float _clock;
         private int _fan;
-        private Camera _cam;
+
+        /// <summary>Chỗ chữ lớn giữa màn đang chiếm (tâm x, tâm y, nửa ngang, nửa cao — đơn vị canvas, gốc ở góc trái dưới); nửa ngang 0 = không có.</summary>
+        public Vector4 Keep;
 
         public DuelNumbers(Canvas canvas)
         {
@@ -62,8 +66,9 @@ namespace PawAI.Battle.View
             }
             _sum[victim] = amount;
             float side = Fan[_fan++ % Fan.Length];
-            it = Show(at, Number(amount), mine ? crit ? HurtHot : Hurt : crit ? Crit : Color.white, crit ? 1.12f : 0.74f, crit ? 0.95f : 0.7f, crit ? 1.9f : 1.45f, new Vector2(side * 110f, crit ? 74f : 58f), 0f);
+            it = Show(at, Number(amount), mine ? crit ? HurtHot : Hurt : crit ? Crit : Color.white, crit ? 1.12f : 0.74f, crit ? 0.95f : 0.7f, crit ? 1.9f : 1.45f, new Vector2(side * 110f, crit ? 74f : 58f));
             it.Crit = crit;
+            it.From = side * 70f;   // 2 đòn sát nhau: 2 số đứng 2 bên, khỏi đọc nhầm thành 1 số
             _last[victim] = it;
         }
 
@@ -73,7 +78,7 @@ namespace PawAI.Battle.View
             side = side == 1 ? 1 : 0;
             _heal[side] += amount;
             if (_heal[side] < Mathf.Max(1f, max * 0.03f)) return;
-            Show(at, "+" + Number(_heal[side]), Healed, 0.66f, 0.9f, 1.4f, new Vector2(Fan[_fan++ % Fan.Length] * 60f, 84f), 0f);
+            Show(at, "+" + Number(_heal[side]), Healed, 0.66f, 0.9f, 1.4f, new Vector2(Fan[_fan++ % Fan.Length] * 60f, 84f));
             _heal[side] = 0f;
         }
 
@@ -85,32 +90,33 @@ namespace PawAI.Battle.View
                 if (_rest.TryGetValue(text, out float until) && _clock < until) return;
                 _rest[text] = _clock + rest;
             }
-            float lift = 0f;
-            if (_cam != null)
-            {
-                Vector2 p = OnCanvas(at);
-                for (int turn = 0; turn < 3; turn++)   // đang có nhãn khác cùng chỗ: xếp lên trên
-                    foreach (Item o in _all)
-                    {
-                        if (!o.On || !o.Word) continue;
-                        Vector2 q = OnCanvas(o.World);
-                        if (Mathf.Abs(q.x - p.x) < 300f && Mathf.Abs(q.y + o.Lift - p.y - lift) < 54f) lift = q.y + o.Lift + 56f - p.y;
-                    }
-            }
-            Item it = Show(at, text, c, size, 1f, 1.3f, new Vector2(0f, 10f), lift);
+            Item it = Show(at, text, c, size, 1f, 1.3f, new Vector2(0f, 10f));
             it.Word = true;
         }
 
-        private Vector2 OnCanvas(Vector3 world)
+        /// <summary>Cất ngay 1 nhãn (có nhãn khác nói rõ hơn thay nó).</summary>
+        public void Drop(string text)
         {
-            float k = _canvas.scaleFactor > 0f ? 1f / _canvas.scaleFactor : 1f;
-            Vector3 s = _cam.WorldToScreenPoint(world);
-            return new Vector2(s.x * k, s.y * k);
+            foreach (Item it in _all)
+                if (it.On && it.Word && it.Label.text == text) Hide(it);
+        }
+
+        /// <summary>Trận xong: mọi chữ mờ nhanh, nhường chỗ cho chữ THẮNG / THUA.</summary>
+        public void Fade()
+        {
+            foreach (Item it in _all)
+                if (it.On) it.Age = Mathf.Max(it.Age, it.Life * 0.8f);
+        }
+
+        private static void Hide(Item it)
+        {
+            it.On = false;
+            it.Rect.gameObject.SetActive(false);
         }
 
         private static string Number(float v) => Mathf.Max(1, Mathf.RoundToInt(v)).ToString();
 
-        private Item Show(Vector3 at, string text, Color c, float size, float life, float punch, Vector2 drift, float lift)
+        private Item Show(Vector3 at, string text, Color c, float size, float life, float punch, Vector2 drift)
         {
             Item it = Take();
             it.Label.text = text;
@@ -121,7 +127,7 @@ namespace PawAI.Battle.View
             it.Life = life;
             it.Punch = punch;
             it.Drift = drift;
-            it.Lift = lift;
+            it.From = it.Shift = 0f;
             it.Age = 0f;
             it.Born = _clock;
             it.Crit = it.Word = false;
@@ -155,26 +161,60 @@ namespace PawAI.Battle.View
         /// <summary>Gọi sau khi đã đặt máy quay.</summary>
         public void Tick(float dt, Camera cam)
         {
-            _cam = cam;
             _clock += dt;
             float k = _canvas.scaleFactor > 0f ? 1f / _canvas.scaleFactor : 1f, wide = _root.rect.width;
+            _words.Clear();
             foreach (Item it in _all)
             {
                 if (!it.On) continue;
+                bool fresh = it.Age <= 0f;
                 it.Age += dt;
                 if (it.Age >= it.Life)
                 {
-                    it.On = false;
-                    it.Rect.gameObject.SetActive(false);
+                    Hide(it);
                     continue;
                 }
                 float t = it.Age / it.Life, ease = 1f - (1f - t) * (1f - t), p = Mathf.Clamp01(it.Age / 0.12f);
                 Vector3 s = cam.WorldToScreenPoint(it.World);
-                float z = it.Size * Mathf.Lerp(it.Punch, 1f, p * (2f - p)), x = s.x * k + it.Drift.x * ease, edge = it.Half * it.Size + 16f;
+                float z = it.Size * Mathf.Lerp(it.Punch, 1f, p * (2f - p)), x = s.x * k + it.From + it.Drift.x * ease, edge = it.Half * it.Size + 16f;
                 if (wide > edge * 2f) x = Mathf.Clamp(x, edge, wide - edge);   // bé sát mép màn: chữ vẫn nằm trọn trong màn
-                it.Rect.anchoredPosition = new Vector2(x, s.y * k + it.Lift + it.Drift.y * ease);
+                it.Rect.anchoredPosition = new Vector2(x, s.y * k + it.Drift.y * ease);
                 it.Rect.localScale = new Vector3(z, z, 1f);
                 it.Group.alpha = s.z > 0f ? Mathf.Clamp01((1f - t) / 0.3f) : 0f;
+                if (!it.Word || s.z <= 0f) continue;
+                if (fresh) it.Shift = float.NaN;   // vừa hiện: vào thẳng chỗ trống, không trượt
+                int n = _words.Count;
+                while (n > 0 && _words[n - 1].Born > it.Born) n--;
+                _words.Insert(n, it);
+            }
+            Stack(dt);
+        }
+
+        /// <summary>Xếp nhãn: cái hiện trước giữ chỗ, cái sau dời lên trên; nhãn nằm dưới chữ lớn giữa màn thì dời xuống cho khỏi đè nó.</summary>
+        private void Stack(float dt)
+        {
+            _taken.Clear();
+            bool keep = Keep.z > 0f;
+            if (keep) _taken.Add(Keep);
+            foreach (Item it in _words)
+            {
+                Vector2 at = it.Rect.anchoredPosition;
+                float half = it.Half * it.Size, tall = 40f * it.Size, way = keep && at.y < Keep.y ? -1f : 1f, move = 0f;
+                for (int turn = 0; turn < _taken.Count; turn++)
+                {
+                    bool clear = true;
+                    foreach (Vector4 o in _taken)
+                    {
+                        if (Mathf.Abs(at.x - o.x) >= half + o.z || Mathf.Abs(at.y + move - o.y) >= tall + o.w - 0.5f) continue;
+                        move = o.y + way * (tall + o.w) - at.y;
+                        clear = false;
+                    }
+                    if (clear) break;
+                }
+                it.Shift = float.IsNaN(it.Shift) ? move : Mathf.MoveTowards(it.Shift, move, dt * 900f);
+                at.y += it.Shift;
+                it.Rect.anchoredPosition = at;
+                _taken.Add(new Vector4(at.x, at.y, half, tall));
             }
         }
     }

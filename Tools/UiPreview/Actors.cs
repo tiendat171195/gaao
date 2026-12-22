@@ -158,6 +158,23 @@ namespace PawAI.Pet.View
         public void SetStatusTint(params object[] a) { }
     }
 
+    /// <summary>Kết quả dựng thân da liền (SculptModel thật ghi vào đây).</summary>
+    public static class SpeciesModel
+    {
+        public sealed class Built
+        {
+            public Transform Root;
+            public bool External;
+            public readonly Dictionary<string, Transform> Bones = new Dictionary<string, Transform>();
+            public readonly List<Material> Tint = new List<Material>(), Owned = new List<Material>(), Eyes = new List<Material>();
+            public readonly List<Color> TintBase = new List<Color>(), EyeBase = new List<Color>();
+            public readonly List<Mesh> Meshes = new List<Mesh>();
+            public float HeadRadius = 0.2f, LegTop = -1f;
+            public Vector3 HeadCenter;
+            public Transform Bone(string name) => name != null && Bones.TryGetValue(name, out Transform t) ? t : null;
+        }
+    }
+
     public static class PetAvatarFactory
     {
         public static IPetAvatar Create(GameObject host, PetDna dna, bool forcePlaceholder = false)
@@ -221,5 +238,46 @@ namespace PawAI.Battle.View
             a.Skin.sharedMaterial = new Material(Shader.Find("PawAI/PetFur"));
             return a;
         }
+
+        // ---- lưới + xương của model thật (Tools/TowerPreview/rig.js đọc FBX ra; biến PET_RIGS = thư mục đó): gai bóng đo lưng từ đây
+        private static readonly Dictionary<string, Newtonsoft.Json.Linq.JObject> Files = new Dictionary<string, Newtonsoft.Json.Linq.JObject>();
+        private string _key;
+        private Mesh _rig;
+        private Transform[] _bones;
+
+        public Mesh Rig()
+        {
+            string key = Path + "|" + Height;
+            if (_key == key) return _rig;
+            _key = key;
+            _rig = null;
+            _bones = null;
+            string name = System.IO.Path.GetFileName(Path);
+            if (!Files.TryGetValue(name, out Newtonsoft.Json.Linq.JObject j))
+            {
+                string file = System.IO.Path.Combine(Environment.GetEnvironmentVariable("PET_RIGS") ?? "", name + ".json");
+                Files[name] = j = File.Exists(file) ? Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(file)) : null;
+                if (j == null) Debug.LogWarning("chưa có khung của " + name + " (Tools/TowerPreview/rig.js, PET_RIGS): không có gai bóng");
+            }
+            if (j == null) return null;
+            float[] v = j["verts"].ToObject<float[]>();
+            int[] b = j["bone"].ToObject<int[]>();
+            _rig = new Mesh { name = name, boneWeights = new BoneWeight[b.Length] };
+            for (int i = 0; i < b.Length; i++)
+            {
+                _rig.Verts.Add(new Vector3(v[i * 3], v[i * 3 + 1], v[i * 3 + 2]) * Height);
+                _rig.boneWeights[i] = new BoneWeight { boneIndex0 = Math.Max(0, b[i]), weight0 = 1f };
+            }
+            var list = new List<Transform>();
+            foreach (Newtonsoft.Json.Linq.JToken t in j["bones"])
+            {
+                float[] at = t["pos"].ToObject<float[]>();
+                list.Add(Core.Unity.Prim.Group(transform, (string)t["name"], new Vector3(at[0], at[1], at[2]) * Height));
+            }
+            _bones = list.ToArray();
+            return _rig;
+        }
+
+        public Transform[] Bones() => Rig() is null ? null : _bones;
     }
 }

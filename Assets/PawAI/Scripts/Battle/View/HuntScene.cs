@@ -99,6 +99,7 @@ namespace PawAI.Battle.View
             _session = adv.StartHunt(o.Stage, (ulong)DateTime.UtcNow.Ticks);
             _session.Events = s.TryGet(out EventBus bus) ? bus : null;   // hết trận báo BattleEnded (nhiệm vụ ngày)
             transform.position = ArenaPos;
+            foreach (MonsterKind k in _session.Plan.Kinds) MonsterSculpt.Warm(k, _session.Plan.Region);
             _scenic = ArenaBuilder.BuildClearing(transform, _session.Plan.Region, _session.Sim.Config.ArenaRadius);
             _hunter = HunterView.Create(transform, _pets, s.Get<EvolutionService>());
             _hunter.Snap(_session.Sim.Hunter);

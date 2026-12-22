@@ -189,6 +189,8 @@ const MAT = {   // vật liệu → shader, số mặc định trong file .shade
   Sky: { sh: 'PawAISky', p: {}, t: { _CloudTex: 'Cloud' }, two: true, blend: 'alpha', q: -2 },
   Cloud: { sh: 'PawAISky', p: {}, t: { _CloudTex: 'Cloud' }, two: true, blend: 'alpha', q: -1 },
   Skin: { sh: 'ModelSkin', p: { _BaseMap_ST: [1, 1, 0, 0], _BaseColor: [1, 1, 1, 1], _FurColor: [1, 1, 1, 1], _FurRef: 0.8, _TintAmount: 0, _GlowFromTex: 0.8, _WetLine: -1000, _DirtColor: [0.1, 0.05, 0.02, 1], _Wrap: 0.45, _FuzzScale: 0.8 }, t: {} },
+  Creature: { sh: 'CreatureSkin', p: { _BaseColor: [1, 1, 1, 1], _DirtColor: [0.1, 0.05, 0.02, 1], _Dirt: 0, _Wet: 0, _WetLine: -1000, _RainWet: 0, _Wrap: 0.45, _FuzzScale: 1, _GlowScale: 2.2, _GlowPulse: 0, _Flash: 0 }, t: {} },
+  Eye: { sh: 'Gen1Eye', p: { _IrisColor: [0.03, 0.45, 0.54, 1], _Side: 1, _PupilSize: [0.2, 0.27, 0, 0], _Highlight: 2 }, t: {} },
   Ghost: { sh: 'PawAIGhost', p: { _Fill: 0.16, _Rim: 1.7 }, t: {}, blend: 'add', q: 7 },
   Fx: { sh: 'GlowAdd', p: { _Gain: 1, _Hot: 1 }, t: { _MainTex: 'GlowAtlas' }, two: true, blend: 'pre', q: 9 },
 };

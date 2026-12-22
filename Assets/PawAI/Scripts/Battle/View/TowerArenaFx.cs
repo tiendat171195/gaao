@@ -105,6 +105,7 @@ namespace PawAI.Battle.View
                 for (int n = MoveFx.Rate(ref _emberAcc, Mathf.Min(8, _flames.Count) * (0.8f + 11f * _flare) * few, dt); n > 0; n--)
                 {
                     Vector4 f = _flames[Random.Range(0, _flames.Count)];
+                    if (Hidden(f)) continue;
                     _g.Emit(new Glow
                     {
                         Pos = new Vector3(f.x, f.y + 0.1f, f.z) + MoveFx.Jitter(0.12f), Vel = new Vector3(Random.Range(-0.35f, 0.35f), Random.Range(0.8f, 1.9f) * (1f + 0.6f * _flare), Random.Range(-0.35f, 0.35f)),

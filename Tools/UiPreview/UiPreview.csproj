@@ -4,7 +4,8 @@
        cả cảnh 3D (lưới, đèn, hạt sáng, nhân vật, máy quay) ra 3d/<tên>.json + .bin. Trận tháp: chạy nguyên DuelScene, 2 bên do bot điều khiển, chụp lúc có
        sự kiện cần xem (Fights.cs). Tô ảnh: 3D trước (Tools/TowerPreview/shot.js, camera "main"),
        rồi shot.js ở đây đặt giao diện lên trên. KHÔNG phải ảnh chụp Unity: chữ có thể lệch vài điểm, model đứng yên 1 dáng.
-         dotnet run -c Release (project Tools/UiPreview), tham số: thư mục ra [tên cảnh]   rồi   node Tools/UiPreview/shot.js thư-mục-ra -->
+         dotnet run -c Release (project Tools/UiPreview), tham số: thư mục ra [tên cảnh]   rồi   node Tools/UiPreview/shot.js thư-mục-ra
+       Gai bóng của bé nhiễm bóng đo từ lưới model thật: chạy trước node Tools/TowerPreview/rig.js thư-mục tên-model..., đặt biến PET_RIGS = thư mục đó. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
@@ -16,6 +17,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs" />
+    <Compile Include="../TowerBalance/Rusher.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Core/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Core/Unity/**" />
     <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/UiKit.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/UiSprites.cs" />
@@ -42,10 +44,11 @@
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/GestureLayer.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/HunterView.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/MonsterView.cs" />
-    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/VillainLook.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/Villain*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/BattleFighters.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Pet/View/PetAvatar.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Pet/View/TrickMotion.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Pet/View/SculptModel.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/PointerInput.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Economy/**/*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Garden/View/**" />

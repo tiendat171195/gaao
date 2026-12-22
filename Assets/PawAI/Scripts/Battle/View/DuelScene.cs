@@ -185,7 +185,7 @@ namespace PawAI.Battle.View
             if (tw != null) _hud.Tag(TowerTag(tw));
             if (_arena != null)
             {
-                _hud.UseTower(tw);
+                _hud.UseTower(tw, Sim.Poise01(Foe) >= 0f, tw.Boss ? new[] { Sim.Config.Hunt.PhaseTwoBelow, Sim.Config.Hunt.EnrageBelow } : new float[0]);
                 _hud.ShowTowerVs(tw, _pets.Current.Name, me.Kit.Element, KitLine(me.Kit), o.FoeName ?? "Đối thủ", foe.Kit.Element, foeLine, match);
                 StageIntro();
             }
@@ -274,6 +274,7 @@ namespace PawAI.Battle.View
                 OnEvent(e);
                 _fx.OnEvent(e);
             }
+            if (_opt.Tower != null) FoePose();
             bool fog = Sim.FogHides(Me);   // Hồ Sương Mù: đối thủ ở xa bị sương che
             for (int i = 0; i < 2; i++)
             {
@@ -304,6 +305,7 @@ namespace PawAI.Battle.View
                 _waitHintT = 1f;
                 _hud.Hint("Chờ đối thủ vào trận...", 1.2f);
             }
+            if (_session.Finished) _layer.Guide(Shape.None, null, null);   // trận xong thì cất bảng ấn mẫu
             if (_session.Finished && _endT < 0f)
             {
                 _endT = _arena == null ? 1.4f : _session.Won ? 2.2f : 1.6f;   // sân 3D: xem cổng mở rồi mới hiện thẻ
@@ -458,9 +460,10 @@ namespace PawAI.Battle.View
                     ok = Sim.RollReady(Me);
                     break;
                 default:
-                    bool parry = Sim.Parryable(Me);
-                    name = parry ? "ĐỠ!" : Sim.PounceCooldown01(Me) > 0f ? "Đang lấy sức" : Sim.Gap > Sim.Config.Hunt.PounceRange + me.PounceDef.ExtraRange ? "Lại gần hơn" : me.PounceDef.Name;
+                    bool coming = Sim.Incoming(Me, out float left, out _), locked = me.Body.ParryLock > 0f, parry = coming && left <= hc.ParryWindow && !locked;
                     ok = parry || Sim.PounceReady(Me);
+                    name = parry ? "ĐỠ!" : ok ? me.PounceDef.Name : coming ? "Sớm quá!"   // chưa lóe vàng đã chạm (hoặc đang bị khóa đỡ vì chạm sớm)
+                         : Sim.PounceCooldown01(Me) > 0f ? "Đang lấy sức" : Sim.Gap > hc.PounceRange + me.PounceDef.ExtraRange ? "Lại gần hơn" : me.PounceDef.Name;
                     break;
             }
             _local.Press(act, Sim.Time, grade, _gestures.FlickX, _gestures.FlickY);   // chưa ra được ngay thì đệm 0,25 s (vừa hồi xong là ra)
@@ -587,6 +590,7 @@ namespace PawAI.Battle.View
                 case HuntEventKind.CounterReady:
                     if (!mine) break;
                     _slow = Mathf.Max(_slow, 0.25f);
+                    _hud.Numbers?.Drop("NÉ!");   // 1 cú né 1 nhãn thôi
                     Say(vc + Vector3.up * 0.9f, "Né đẹp! Phản đòn!", new Color(0.65f, 0.95f, 1f), 0.2f);
                     Sfx.Play(SoundId.Chime, 0.35f, 1.4f);
                     break;
@@ -634,7 +638,13 @@ namespace PawAI.Battle.View
             _hud.SetHp(me.Hp01, foe.Hp01);
             _hud.SetHpText(Mathf.CeilToInt(Mathf.Max(0f, me.Body.Hp)), Mathf.RoundToInt(me.Body.MaxHp),
                            Mathf.CeilToInt(Mathf.Max(0f, foe.Body.Hp)), Mathf.RoundToInt(foe.Body.MaxHp));
-            _hud.SetRage(Sim.Rage01(Me), Sim.Rage01(Foe), Sim.RageFull(Me) && me.UltimateDef != null && !_session.Finished);
+            float poise = Sim.Poise01(Foe), dazed = Sim.Dazed01(Foe);
+            _hud.SetRage(Sim.Rage01(Me), poise < 0f ? Sim.Rage01(Foe) : dazed > 0f ? dazed : poise, Sim.RageFull(Me) && me.UltimateDef != null && !_session.Finished);
+            if (_arena != null)
+            {
+                _hud.SetFoeState(FoeMoodNow(foe, dazed), dazed);
+                _hud.SetGoals(me.Hp01, Sim.Time, me.UsedGuard);
+            }
             _hud.SetTime(Sim.TimeLeft);
             Hunter h = me.Body;
             _hud.SetChip(0, me.PounceDef.Name, false, "", h.Action == HunterAction.Pounce ? 1f : Sim.PounceCooldown01(Me), Sim.PounceReady(Me));
@@ -755,6 +765,7 @@ namespace PawAI.Battle.View
             bool won = _session.Won;
             if (won) _views[Me]?.OnWin();
             if (_arena != null) StageEnd(won);
+            _hud.Numbers?.Fade();
             _hud.Big(won ? "THẮNG!" : _session.MyOutcome == BattleOutcome.Draw ? "HÒA" : "THUA", 1.6f);
             Sfx.Music(MusicId.None);
             Sfx.Play(won ? SoundId.Win : SoundId.Lose, 0.7f);

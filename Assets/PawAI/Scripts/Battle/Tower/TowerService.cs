@@ -226,7 +226,7 @@ namespace PawAI.Battle
         {
             if (!won) return 0;
             c = c ?? TowerBook.Config;
-            return 1 + (hpLeft01 >= c.TwoStarHp - 1e-4f ? 1 : 0) + (seconds <= f.TimeTarget + 1e-3f ? 1 : 0);
+            return 1 + (TowerGoals.Met(f, TowerGoalKind.KeepHp, hpLeft01, seconds, false, c) ? 1 : 0) + (TowerGoals.Met(f, TowerGoalKind.Fast, hpLeft01, seconds, false, c) ? 1 : 0);
         }
 
         public static bool TrialMet(TowerFloor f, bool won, float hpLeft01, float seconds, bool usedGuard, TowerConfig c = null)

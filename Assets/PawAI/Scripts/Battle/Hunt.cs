@@ -15,9 +15,9 @@ namespace PawAI.Battle
     /// <summary>
     /// Kiểu đòn của quái: cắn (vòng đỏ nhỏ trước mặt) / đập đất (vòng đỏ to quanh thân) / bắn từ xa (vệt đỏ) / lao húc (vệt đỏ rộng).
     /// Chiêu riêng của trùm (từ nửa máu thứ 2, Phase 24): nhảy đè (vòng đỏ ngay chỗ bé đứng, trùm nhảy tới đè) /
-    /// mưa đá - bào tử (nhiều vòng đỏ rải quanh bé, rơi cùng lúc).
+    /// mưa đá - bào tử (nhiều vòng đỏ rải quanh bé, rơi cùng lúc) / phá vây (chỉ Leo tháp: bị dồn sát viền thì nổ sóng đẩy bé ra).
     /// </summary>
-    public enum MonsterMove { Melee = 0, Smash = 1, Ranged = 2, Charge = 3, Leap = 4, Rain = 5 }
+    public enum MonsterMove { Melee = 0, Smash = 1, Ranged = 2, Charge = 3, Leap = 4, Rain = 5, Burst = 6 }
 
     /// <summary>1 kiểu đòn của quái. Trước khi đánh quái "lấy đà" Windup giây, vẽ vùng đỏ dưới đất để người chơi kịp chạy ra.</summary>
     public sealed class MonsterAttackDef

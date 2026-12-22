@@ -22,6 +22,9 @@ Shader "PawAI/ArenaFlow"
         _Level ("Level", Range(0, 2)) = 1
         _Fogless ("Ignore fog (sky cards)", Float) = 0
         [HideInInspector] _ZWrite ("ZWrite", Float) = 1
+        [HideInInspector] _SinkA ("Sunk sectors 0-3", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _SinkB ("Sunk sectors 4-7", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _SinkFrom ("Sunk from radius", Float) = 0
     }
 
     SubShader
@@ -55,6 +58,9 @@ Shader "PawAI/ArenaFlow"
                 half _Level;
                 half _ZWrite;
                 half _Fogless;
+                float4 _SinkA;   // 8 cung vật cảnh quanh sân đã lún bao nhiêu (0..1; A = cung 0-3, B = 4-7): lửa, quầng sáng của cung nào tắt theo cung đó
+                float4 _SinkB;
+                float _SinkFrom; // chỉ tính các thẻ cách tâm sân xa hơn chừng này (m)
             CBUFFER_END
 
             TEXTURE2D(_NoiseTex);
@@ -88,6 +94,10 @@ Shader "PawAI/ArenaFlow"
                 {
                     float3 toCam = normalize(_WorldSpaceCameraPos - positionWS);
                     float3 right = normalize(cross(float3(0.0, 1.0, 0.0), toCam) + float3(1e-4, 0.0, 0.0));
+                    float2 q = v.positionOS.xz;
+                    float turn = frac(atan2(q.y, q.x) / 6.2831853 + 1.0) * 8.0;
+                    float4 pick = 1.0 - saturate(abs(fmod(floor(turn), 4.0) - float4(0.0, 1.0, 2.0, 3.0)) * 8.0);
+                    v.uv1.xy *= 1.0 - dot(turn < 4.0 ? _SinkA : _SinkB, pick) * step(_SinkFrom, length(q));
                     if (v.uv1.z > 6.5 && v.uv1.z < 7.5)   // sao băng: thẻ dài lướt chéo xuống, mỗi chu kỳ hiện 1 lần
                     {
                         float3 up = cross(toCam, right), dir = normalize(right * 0.86 + up * 0.5);

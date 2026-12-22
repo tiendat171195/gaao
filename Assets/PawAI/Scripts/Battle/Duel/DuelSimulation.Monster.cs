@@ -41,6 +41,7 @@ namespace PawAI.Battle
                 },
                 Melee = HuntSpecies.Melee(kit),
                 PounceDef = HuntSpecies.Pounce(kit),
+                Corner = def.Boss || spec.Elite ? DuelCorner.Burst : DuelCorner.Slip,
             };
             f.Monster = new HuntMonster
             {
@@ -63,6 +64,10 @@ namespace PawAI.Battle
                 if (m.StaggerLeft > 0f) m.StaggerLeft -= dt;
                 else if (m.SinceHit >= _h.PoiseDecayAfter) m.Poise = Math.Max(0f, m.Poise - _h.PoiseDecay * dt);
             }
+            if (f.StunGuard > 0f) f.StunGuard -= dt;
+            if (f.HopCd > 0f) f.HopCd -= dt;
+            if (f.JabCd > 0f) f.JabCd -= dt;
+            if (f.ChaseCd > 0f) f.ChaseCd -= dt;
             if (m.StaggerLeft > 0f)   // bị phá thế: đứng khựng
             {
                 m.Phase = MonsterPhase.Stunned;
@@ -88,7 +93,8 @@ namespace PawAI.Battle
             if (m.SpecialCd > 0f) m.SpecialCd -= dt;
             float slow = f.SlowLeft > 0f ? _h.SlowFactor : 1f;
             float mdt = dt * slow;
-            m.Cooldown -= mdt;
+            bool hugged = o.Alive && !o.Body.Invisible && Edge(f, o) <= 1f;
+            m.Cooldown -= hugged ? mdt * _cfg.MonsterHugPace : mdt;
             if (m.Def.Boss && m.Def.SummonEvery > 0f && o.Alive)
             {
                 m.SummonLeft -= dt;
@@ -101,13 +107,30 @@ namespace PawAI.Battle
             float dx = o.X - b.X, dy = o.Y - b.Y, dist = (float)Math.Sqrt(dx * dx + dy * dy);
             float edge = dist - (f.Size + o.Size);
             bool seen = o.Alive && !o.Body.Invisible;
+            f.FarT = seen && edge > 1.6f ? f.FarT + mdt : Math.Max(0f, f.FarT - mdt * 2f);
             float windupScale = m.Enraged ? _h.EnrageWindup : 1f;
             switch (m.Phase)
             {
                 case MonsterPhase.Approach:
                 {
                     if (seen) HuntMath.Face(b, dx, dy);
-                    MonsterAttackDef a = seen && m.Cooldown <= 0f ? Choose(m, edge) : null;
+                    if (f.HopLeft > 0f)   // đang nhảy lùi lấy đà
+                    {
+                        f.HopLeft -= mdt;
+                        Walk(f, f.HopX, f.HopY, _cfg.HopSpeed, mdt);
+                        break;
+                    }
+                    if (seen && m.Cooldown <= 0f && f.SlipLeft <= 0f && Hops(f, dx, dy, dist, edge)) break;
+                    MonsterAttackDef a = null;
+                    if (seen && WantsBurst(f))   // bị dồn góc: phá vây trước đã
+                    {
+                        a = BurstOf(f);
+                        f.CornerT = 0f;
+                        f.CornerCd = _cfg.CornerEvery;
+                    }
+                    else if (seen && m.Cooldown <= 0f && f.SlipLeft <= 0f) a = Choose(m, edge);
+                    else if (seen && Jabs(f, edge)) a = JabOf(f);   // bị ôm sát giữa 2 đòn lớn: tát trả
+                    if (a == null && seen && Chases(f, edge)) a = ChaseOf(f);   // bé chạy vòng mãi: chồm tới
                     if (a != null)
                     {
                         StartWindup(f, o, a, dx, dy, dist, slow);
@@ -145,7 +168,10 @@ namespace PawAI.Battle
                     if (m.PhaseT >= m.Attack.Recover)
                     {
                         m.Phase = MonsterPhase.Approach;
-                        m.Cooldown = m.Attack.Cooldown * (m.Enraged ? _h.EnrageCooldown : 1f);
+                        if (m.Attack == f.JabDef) m.Cooldown = Math.Max(m.Cooldown, 0.3f);   // cái tát không làm đòn lớn chậm lại
+                        else   // chiêu riêng hồi lâu (SpecialCd) nhưng xong rồi vẫn đánh đòn thường: trước đây lấy luôn 7 giây của chiêu riêng → trùm đứng không
+                            m.Cooldown = (m.Attack == m.Def.Special ? m.Def.Primary.Cooldown : m.Attack.Cooldown) * (m.Enraged ? _h.EnrageCooldown : 1f);
+                        f.JabCd = Math.Max(f.JabCd, 0.45f);
                     }
                     break;
             }
@@ -173,6 +199,7 @@ namespace PawAI.Battle
                 case MonsterMove.Melee: return edge <= a.Range + 0.05f;
                 case MonsterMove.Smash: return edge <= a.Range + 0.1f;
                 case MonsterMove.Ranged: return edge <= a.Range && edge >= 1f;
+                case MonsterMove.Burst: return false;   // chỉ ra khi bị dồn góc (WantsBurst)
                 default: return edge <= a.Range && edge >= 1.4f;   // lao húc / nhảy đè: cần có đà
             }
         }
@@ -201,12 +228,16 @@ namespace PawAI.Battle
                 case MonsterMove.Smash:
                     m.Telegraph = HuntZone.Circle(b.X, b.Y, a.Radius * (m.Elite ? 1.15f : 1f));
                     break;
+                case MonsterMove.Burst:
+                    m.Telegraph = HuntZone.Circle(b.X, b.Y, a.Radius);
+                    break;
                 case MonsterMove.Ranged:
                     m.Telegraph = HuntZone.Line(b.X, b.Y, ux, uy, a.Range + 1f, a.LowShot ? 1.2f : _h.ShotWidth);
                     break;
                 case MonsterMove.Leap:   // nhảy đè: vòng đỏ ngay chỗ bé đứng lúc này
                 {
-                    float lx = o.X, ly = o.Y;
+                    float lead = a == f.ChaseDef ? _cfg.ChaseLead * _h.MoveSpeed * o.Speed : 0f;   // chồm đuổi: đón đầu hướng bé đang chạy (đổi hướng / lướt là né được)
+                    float lx = o.X + o.Body.MoveX * lead, ly = o.Y + o.Body.MoveY * lead;
                     Arena.Clamp(ref lx, ref ly, f.Size, false);
                     m.Telegraph = HuntZone.Circle(lx, ly, a.Radius);
                     extra = LeapTime;
@@ -292,6 +323,11 @@ namespace PawAI.Battle
                     ToRecover(f);
                     break;
                 }
+                case MonsterMove.Burst:   // phá vây: nổ sóng đẩy bé ra
+                    m.HasTelegraph = false;
+                    Explode(f, o, m.Telegraph, a);
+                    ToRecover(f);
+                    break;
                 case MonsterMove.Leap:
                     m.LeapFromX = b.X;
                     m.LeapFromY = b.Y;
@@ -419,13 +455,29 @@ namespace PawAI.Battle
                 Walk(f, -dy * m.Strafe, dx * m.Strafe, speed * 0.4f, dt);
                 return;
             }
+            if (Slipping(f, _f[1 - f.Side], dt, out float sx, out float sy))   // quái nhỏ bị dồn sát viền: lách men viền ra chỗ trống
+            {
+                Walk(f, sx, sy, Math.Max(_cfg.SlipSpeed, speed * 1.5f), dt);
+                return;
+            }
             float ux = dist > 1e-4f ? dx / dist : 0f, uy = dist > 1e-4f ? dy / dist : 0f;
             if (m.Def.KeepDistance > 0f)   // quái bắn: giữ khoảng cách, đi ngang cho khó đoán
             {
                 float want = m.Def.KeepDistance;
-                if (dist > want + 0.4f) Walk(f, ux, uy, speed, dt);
-                else if (dist < want - 0.6f) Walk(f, -ux, -uy, speed, dt);
-                else Walk(f, -uy * m.Strafe, ux * m.Strafe, speed * 0.4f, dt);
+                if (dist > want + 0.4f)
+                {
+                    Walk(f, ux, uy, speed, dt);
+                    return;
+                }
+                bool wall = WallLeft(f, (float)Math.Sqrt(f.X * f.X + f.Y * f.Y)) < 0.35f && f.X * ux + f.Y * uy < 0f;   // sau lưng là viền
+                if (edge < 0.9f && m.Def.Secondary != null && (wall || m.Cooldown < 0.5f))   // bị áp sát: quay lại đánh gần, không quay lưng chạy
+                {
+                    // vuốt của bé (0,55 m) dài hơn miệng nấm (0,4 m): nhích vào, không đứng im chịu cào ngoài tầm cắn của mình
+                    if (edge > m.Def.Secondary.Range) Walk(f, ux, uy, Math.Max(1.6f, speed), dt);
+                    return;
+                }
+                if (dist < want - 0.6f && !wall) Walk(f, -ux, -uy, speed, dt);
+                else Walk(f, -uy * m.Strafe, ux * m.Strafe, speed * (wall ? 1f : 0.4f), dt);
                 return;
             }
             MonsterAttackDef p = m.Def.Primary;
@@ -525,11 +577,11 @@ namespace PawAI.Battle
             if (m.HasPoise && m.StaggerLeft <= 0f && m.RoarLeft <= 0f)
             {
                 m.Poise += power * share * _h.PoisePerPower * (match > 0 ? 1.5f : 1f) * (counter ? 2f : 1f) * (pounce ? 2f : 1f);
-                if (m.Poise >= _h.PoiseMax)
+                if (m.Poise >= _h.PoiseMax * _cfg.MonsterPoise)
                 {
                     m.Poise = 0f;
                     CancelAttack(o, 0f);
-                    m.StaggerLeft = _h.StaggerSeconds;
+                    m.StaggerLeft = _cfg.MonsterStagger;
                     m.Phase = MonsterPhase.Stunned;
                     AddRage(f, _h.RageOnComboMilestone);
                     Emit(HuntEventKind.Staggered, o.Side, f.Side, 0f, false, o.X, o.Y, 0);

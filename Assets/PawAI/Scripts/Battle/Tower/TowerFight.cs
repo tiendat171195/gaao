@@ -10,7 +10,7 @@ namespace PawAI.Battle
         public TowerFloor Floor;
         public DuelSimulation Sim;
 
-        /// <summary>Điều khiển bên 1: BotController cho bé nhiễm bóng; quái tự ra đòn (lệnh bị bỏ qua).</summary>
+        /// <summary>Điều khiển bên 1: VillainBot cho bé nhiễm bóng; quái tự ra đòn (lệnh bị bỏ qua).</summary>
         public IDuelController Foe;
 
         /// <summary>Bé nhiễm bóng: bộ chiêu (hệ đã chọn — có thể là hệ khắc bé mình) + loài hiện hình. Quái: Kit trống.</summary>
@@ -60,6 +60,7 @@ namespace PawAI.Battle
             cfg = cfg ?? new DuelConfig();
             cfg.Hazard = f.Theme != null ? f.Theme.Hazard : DuelHazard.None;
             HunterStats fs = HunterStats.From(foe);
+            fs.Atk *= f.AtkFactor;   // chỉ đổi đòn trong trận, không đổi lực chiến ghi trên bản đồ
             var fight = new TowerFight { Floor = f };
             if (f.Monster)
             {
@@ -78,7 +79,8 @@ namespace PawAI.Battle
             fight.FoeKit = new BattleKit(e, (int)f.Stage, (int)sp, 0);
             fight.Sim = new DuelSimulation(me, fs, myKit, fight.FoeKit, seed, cfg);
             if (f.Boss) fight.Sim.SetBoss(1, f.Shifter ? DuelBossKind.Shifter : DuelBossKind.Villain);
-            fight.Foe = new BotController(f.BotSkill, seed * 7 + 3, f.Style);
+            if (f.Boss || f.Elite) fight.Sim.SetCornerBreak(1);
+            fight.Foe = new VillainBot(f.BotSkill, seed * 7 + 3, f.Style);
             return fight;
         }
     }

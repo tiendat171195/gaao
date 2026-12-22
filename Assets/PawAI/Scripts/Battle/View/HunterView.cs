@@ -25,6 +25,15 @@ namespace PawAI.Battle.View
         public Vector3 Offset;
         public Vector3? Look;
 
+        /// <summary>Leo tháp: bé nhiễm bóng đang gồng phá vây, gồng được mấy phần 0..1 (khom người, xù lên, rung); −1 = không.</summary>
+        public float Brace = -1f;
+
+        private const float BlownTime = 0.5f;
+        private float _blown;
+
+        /// <summary>Bị sóng phá vây hất: lộn ngược ra sau 1 vòng trong lúc trượt đi.</summary>
+        public void OnBlown() => _blown = BlownTime;
+
         public IPetAvatar Avatar => _avatar;
 
         /// <summary>Phần thân (giáp thép gắn vào đây).</summary>
@@ -190,6 +199,26 @@ namespace PawAI.Battle.View
                 _body.localScale = new Vector3(0.88f, 0.82f, 0.88f);
                 _avatar.SetMoveSpeed(8f);
                 _avatar.SetPose(AvatarPose.Run);
+                return;
+            }
+            _blown = Mathf.Max(0f, _blown - dt);
+            if (_blown > 0f)
+            {
+                float k = 1f - _blown / BlownTime, spin = 1f - (1f - k) * (1f - k);
+                _body.localPosition = Vector3.up * (Mathf.Sin(k * Mathf.PI) * 0.5f);
+                _body.localRotation = Quaternion.AngleAxis(-360f * spin, side);
+                _body.localScale = new Vector3(0.94f, 0.9f, 0.94f);
+                _avatar.SetMoveSpeed(6f);
+                _avatar.SetPose(AvatarPose.Run);
+                return;
+            }
+            if (Brace >= 0f)
+            {
+                _body.localPosition = side * (Mathf.Sin(_t * 74f) * 0.014f * (0.4f + Brace));
+                _body.localRotation = Quaternion.AngleAxis(12f * Brace, side);
+                _body.localScale = new Vector3(1f + 0.1f * Brace, 1f - 0.14f * Brace, 1f + 0.05f * Brace);
+                _avatar.SetMoveSpeed(0f);
+                _avatar.SetPose(AvatarPose.Idle);
                 return;
             }
             _body.localPosition = fwd * (lunge + knock) + Vector3.up * (hop + arc);

@@ -44,6 +44,7 @@ namespace UiPreview
             Climb("climb", 15);
             Climb("climbboss", 30);
             Enter("enter", 19);
+            Monsters();
             Fights();
             Console.WriteLine("UI_OK " + _out);
             return 0;

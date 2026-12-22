@@ -9,6 +9,22 @@ using PawAI.Pet;
 // đánh từng tầng `n` trận. Mong muốn: đầu giai đoạn dễ (~80–90 %), cuối giai đoạn khó dần, tinh anh / boss là bậc nhảy,
 // không tầng nào bất khả (bé chuẩn tay nghề vừa vẫn thắng được), và tầng sau không dễ hơn tầng trước quá nhiều.
 // Tham số: [n = 20] [skill = 0.6] [from = 1] [to = 100]; TOWER_MONHP / TOWER_MONATK = hệ số máu / công quái.
+// `play [n] [from] [to] [né] [ép viền 0/1] [từng tầng 0/1]`: người chơi "dí" đánh thử, đo lúc đối thủ không đánh trả (PlayTest.cs).
+if (args.Length > 0 && args[0] == "play")
+{
+    PlayTest.Run(args[1..]);
+    return;
+}
+if (args.Length > 0 && args[0] == "trace")
+{
+    PlayTest.Trace(args[1..]);
+    return;
+}
+if (args.Length > 0 && args[0] == "pvp")
+{
+    PlayTest.Pvp(args[1..]);
+    return;
+}
 bool grid = args.Length > 0 && args[0] == "grid";
 if (grid) args = args[1..];
 int n = args.Length > 0 ? int.Parse(args[0]) : 20;

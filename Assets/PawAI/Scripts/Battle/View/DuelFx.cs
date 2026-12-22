@@ -22,6 +22,7 @@ namespace PawAI.Battle.View
             public HunterView View;
             public MonsterView Mon;
             public bool Villain, Boss;
+            public VillainSpikes Thorns;   // gai bóng trên lưng bé nhiễm bóng (null = không có)
             public float SmokeAcc;
             public MoveFx Moves;
             public ElementPalette Pal;
@@ -64,6 +65,7 @@ namespace PawAI.Battle.View
             fx._sides[foe].Mon = monster;
             fx._sides[foe].Villain = villain && monster == null;
             fx._sides[foe].Boss = boss;
+            if (fx._sides[foe].Villain && fx._sides[foe].View != null) fx._sides[foe].Thorns = fx._sides[foe].View.GetComponentInChildren<VillainSpikes>(true);
             return fx;
         }
 
@@ -249,7 +251,11 @@ namespace PawAI.Battle.View
             }
             Vector3 c = CenterOf(s), feet = Ground(h.X, h.Y);
             bool hidden = h.Invisible || (i != _me && Sim.FogHides(_me));
-            if (s.Villain && !hidden) VillainLook.Draw(_g, s.View, s.Boss, _clock, dt, ref s.SmokeAcc);
+            if (s.Villain && !hidden)
+            {
+                VillainLook.Draw(_g, s.View, s.Boss, _clock, dt, ref s.SmokeAcc);
+                Thorns(s, f, dt);
+            }
             if (f.Boss != DuelBossKind.None && f.RoarLeft > 0f)   // boss gầm sang giai đoạn 2: sóng đỏ
                 _g.Draw(new Glow { Pos = feet, Size = 3f * (1f - f.RoarLeft / Sim.Config.BossRoarSeconds) + 0.5f, Color = new Color(2.6f, 0.3f, 0.3f), Shape = GlowShape.Ring, Facing = GlowFacing.Ground, Opacity = 0.4f });
             if (f.Enraged && Random.value < dt * 10f) _g.Emit(new Glow { Pos = c + MoveFx.Jitter(0.3f), Vel = Vector3.up * 1.2f, Color = new Color(2.6f, 0.4f, 0.25f), Size = 0.12f, EndSize = 0f, Life = 0.5f });
@@ -281,6 +287,7 @@ namespace PawAI.Battle.View
             int side = e.Side == 1 ? 1 : 0;
             Side s = _sides[side];
             DuelFighter f = Sim.Fighters[side];
+            if (e.Kind == HuntEventKind.Kill && e.Target >= 0 && _sides[e.Target == 1 ? 1 : 0].Thorns != null) _sides[e.Target == 1 ? 1 : 0].Thorns.Gone = true;   // bóng tối rời bé: gai rụng
             if (BossEvent(e, s, f)) return;
             if (f.IsMonster && MonsterEvent(e, s, f)) return;
             switch (e.Kind)

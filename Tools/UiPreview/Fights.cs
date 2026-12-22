@@ -25,12 +25,15 @@ namespace UiPreview
             public HuntEventKind? On;
             public bool? Mine;
             public Func<DuelEvent, bool> If;
+            public Func<DuelSimulation, bool> State;   // khác null: không chờ sự kiện mà chờ trận ở vào thế này
             public float After, At = -1f, Due = -1f;
             public bool Done;
         }
 
         private static Shot At(string tag, float t) => new Shot { Tag = tag, At = t };
         private static Shot On(string tag, HuntEventKind kind, float after, bool? mine = true, Func<DuelEvent, bool> when = null) => new Shot { Tag = tag, On = kind, After = after, Mine = mine, If = when };
+
+        private static Shot Once(string tag, float after, Func<DuelSimulation, bool> state) => new Shot { Tag = tag, State = state, After = after };
 
         /// <summary>Người chơi giả: bot giỏi, thêm đỡ đòn lúc loé vàng / lướt né sát giờ (xen kẽ) để có đủ thứ mà chụp. `Lose` = đứng yên chịu đòn.</summary>
         private sealed class Player : IDuelController
@@ -83,7 +86,15 @@ namespace UiPreview
             Fight("introC", 90, BattleElement.Light, 4, 5f, At("b_dap", 0.5f), At("d_hien", 1.06f), At("e_vs", 1.75f), At("g_dem1", 3.95f), At("h_danh", 4.62f));
             Fight("trumA", 50, BattleElement.Water, 9, 90f, Boss());
             Fight("trumB", 90, BattleElement.Light, 4, 90f, Boss());
-            foreach (int n in new[] { 23, 30, 35, 40 }) Fight("quai" + n, n, BattleElement.Water, 9, 12f, At("a", 1.9f), At("b", 6f), On("c", HuntEventKind.Hit, 0.1f, true));
+            Fight("trumC", 30, BattleElement.Water, 6, 60f, Boss());
+            Fight("trumD", 40, BattleElement.Shadow, 6, 60f, Boss());
+            foreach (int n in new[] { 23, 28, 30, 35, 40, 64 }) Fight("quai" + n, n, BattleElement.Water, 9, 12f, At("a", 1.9f), At("b", 6f), On("c", HuntEventKind.Hit, 0.1f, true));
+            foreach (int n in new[] { 60, 70, 90 }) Fight("vay" + n, n, BattleElement.Light, 5, 90f, true, null, Break());
+            foreach (int n in new[] { 10, 20, 30, 40, 50 }) Fight("vay" + n, n, BattleElement.Water, 5, 90f, true, null, Break());
+            foreach (int n in new[] { 28, 25, 40, 30 }) Fight("om" + n, n, BattleElement.Water, 5, 60f, true, null, Once("lui1", 0.06f, s => s.Fighters[1].HopLeft > 0f), Once("lui2", 0.2f, s => s.Fighters[1].HopLeft > 0f), Once("lui3", 0.36f, s => s.Fighters[1].HopLeft > 0f));
+            Fight("dieu20", 20, BattleElement.Water, 5, 60f, true, null, Chase());
+            Fight("dieu40", 40, BattleElement.Water, 5, 60f, true, null, Chase());
+            Fight("dieu33", 33, BattleElement.Water, 5, 60f, true, null, Chase());
             Fight("thangA", 12, BattleElement.Light, 6, 60f, false, null, End(true));
             Fight("thangB", 33, BattleElement.Light, 6, 60f, false, null, End(true));
             Fight("thangC", 83, BattleElement.Water, 6, 60f, false, null, End(true));
@@ -113,6 +124,23 @@ namespace UiPreview
             On("a_ko", HuntEventKind.Kill, 0.12f, null), On("b_ko", HuntEventKind.Kill, 0.6f, null), On("c_canh", HuntEventKind.Won, 0.98f, won), On("d_canh", HuntEventKind.Won, 1.62f, won), On("e_the", HuntEventKind.Won, 2.75f, won), On("f_the", HuntEventKind.Won, 4.4f, won),
         };
 
+        private static bool IsBurst(DuelEvent e) => e.Value == (int)MonsterMove.Burst;
+
+        /// <summary>Người chơi dí đối thủ ra viền tới lúc nó phá vây.</summary>
+        private static Shot[] Break() => new[]
+        {
+            Once("ep", 0.1f, s => s.Cornered(1)), On("gong1", HuntEventKind.Telegraph, 0.14f, false, IsBurst), On("gong2", HuntEventKind.Telegraph, 0.42f, false, IsBurst), On("gong3", HuntEventKind.Telegraph, 0.68f, false, IsBurst),
+            On("no1", HuntEventKind.Slam, 0.05f, false, IsBurst), On("no2", HuntEventKind.Slam, 0.16f, false, IsBurst), On("no3", HuntEventKind.Slam, 0.4f, false, IsBurst), On("no4", HuntEventKind.Slam, 0.8f, false, IsBurst),
+            On("tat1", HuntEventKind.Attack, 0.04f, false, e => e.Value == (int)MonsterMove.Melee), On("tat2", HuntEventKind.Attack, 0.12f, false, e => e.Value == (int)MonsterMove.Melee),
+        };
+
+        /// <summary>Người chơi thả diều: quái chồm tới / nhảy lùi / vòng canh đỡ.</summary>
+        private static Shot[] Chase() => new[]
+        {
+            On("chom1", HuntEventKind.Telegraph, 0.3f, false, e => e.Value == (int)MonsterMove.Leap), On("chom2", HuntEventKind.Attack, 0.2f, false, e => e.Value == (int)MonsterMove.Leap), On("chom3", HuntEventKind.Slam, 0.06f, false, e => e.Value == (int)MonsterMove.Leap),
+            Once("lui1", 0.12f, s => s.Fighters[1].HopLeft > 0f), Once("vong1", 0f, s => s.Incoming(0, out float l, out float t) && l < t * 0.8f), Once("vong2", 0f, s => s.Parryable(0)),
+        };
+
         private static Shot[] Boss() => new[]
         {
             On("lao", HuntEventKind.Telegraph, 0.3f, false), On("dap", HuntEventKind.Slam, 0.08f, null), On("pha2", HuntEventKind.BossPhase, 0.25f, null), On("pha2b", HuntEventKind.BossPhase, 0.8f, null),
@@ -133,6 +161,7 @@ namespace UiPreview
         private static DuelScene Fight(string name, int floor, BattleElement mine, ulong seed, float limit, bool lose, Action<DuelScene, DuelSession> after, params Shot[] shots)
         {
             if (!Want(name)) return null;
+            bool pin = name.StartsWith("vay"), hug = name.StartsWith("om"), kite = name.StartsWith("dieu");   // `lose` lúc này = máu dày, đánh hoài không gục để đủ thì giờ chụp
             if (Screen.width != 1080 || Screen.height != 1920) Screen.Set(1080, 1920);
             foreach (GameObject g in GameObject.Roots.ToArray())
                 if (g.name != "Main Camera" && g.name != "Sun") UnityEngine.Object.Destroy(g);
@@ -152,7 +181,8 @@ namespace UiPreview
             s.Register(evo);
             s.Register<ILog>(new NullLog());
             var local = new LocalController();
-            var session = new DuelSession(fight.Sim, new Player(seed + 1) { Lose = lose }, fight.Foe);
+            IDuelController player = pin || kite || hug ? new Rusher(seed + 1, kite ? 0.9f : 0.3f, true) { Style = kite ? 2 : 0 } : new Player(seed + 1) { Lose = lose };
+            var session = new DuelSession(fight.Sim, player, fight.Foe);
             var opt = new DuelOptions
             {
                 Session = session, Local = local, FoeName = TowerFights.FoeNameFor(f, false), FoePlayer = f.Code + " · " + f.Theme.Name, FoeTitle = f.Boss && !f.Monster ? f.FoeTitle : null,
@@ -180,6 +210,9 @@ namespace UiPreview
                 return d;
             };
             UnityEngine.Random.InitState((int)seed);
+            if (pin || kite || hug)   // máu dày cho đủ thì giờ chụp
+                foreach (DuelFighter x in fight.Sim.Fighters) x.Body.Hp = x.Body.MaxHp *= pin ? 3f : 2f;
+            bool pushed = !pin;
             TowerArena.Prepare(f, fight.Sim);
             DuelScene scene = DuelScene.Enter(s, opt, () => { });
             var seen = new Dictionary<string, int>();
@@ -187,6 +220,17 @@ namespace UiPreview
             const float dt = 1f / 60f;
             while (t < limit && shots.Any(x => !x.Done))
             {
+                if (!pushed && fight.Sim.Time > 0.6f)   // đặt sẵn đối thủ sát viền (bên phải màn), người chơi chặn phía trong
+                {
+                    pushed = true;
+                    DuelFighter a = fight.Sim.Fighters[0], b = fight.Sim.Fighters[1];
+                    float x = 0.94f, y = 0.34f, far = fight.Sim.Arena.EdgeAt(x, y) - b.Size - 0.15f, near = far - a.Size - b.Size - 0.3f;
+                    b.Body.X = x * far;
+                    b.Body.Y = y * far;
+                    a.Body.X = x * near;
+                    a.Body.Y = y * near;
+                    b.CornerT = 10f;   // coi như đã bị ép đủ lâu
+                }
                 UiDump.Run(dt, dt);
                 t += dt;
                 if (_plain && t > 4.5f) typeof(DuelFx).GetField("_arena", Inside).SetValue(Field<DuelFx>(scene, "_fx"), fight.Sim.Fighters[1].Hp01 > 0.25f ? null : Field<TowerArena>(scene, "_arena"));   // so với bộ hiệu ứng cũ
@@ -196,8 +240,10 @@ namespace UiPreview
                     string key = e.Side + ":" + e.Kind;
                     seen[key] = seen.TryGetValue(key, out int n) ? n + 1 : 1;
                     foreach (Shot x in shots)
-                        if (!x.Done && x.Due < 0f && x.On == e.Kind && (x.Mine == null || x.Mine == (e.Side == session.MySide)) && (x.If == null || x.If(e))) x.Due = t + x.After;
+                        if (!x.Done && x.Due < 0f && x.On != null && x.On == e.Kind && (x.Mine == null || x.Mine == (e.Side == session.MySide)) && (x.If == null || x.If(e))) x.Due = t + x.After;
                 }
+                foreach (Shot x in shots)
+                    if (!x.Done && x.Due < 0f && x.State != null && fight.Sim.Time > 0.2f && x.State(fight.Sim)) x.Due = t + x.After;
                 foreach (Shot x in shots)
                 {
                     if (x.Done || !(x.At >= 0f && t >= x.At || x.Due >= 0f && t >= x.Due)) continue;

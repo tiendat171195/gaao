@@ -54,6 +54,7 @@ namespace PawAI.Battle
                 h.InvulnLeft = Math.Max(h.InvulnLeft, _cfg.BossRoarSeconds);
                 h.Atk *= _cfg.BossPhaseTwoAtk;
                 o.StunLeft = 0f;
+                CancelBurst(o);
                 Emit(HuntEventKind.BossPhase, o.Side, -1, 0f, false, h.X, h.Y, 1);
             }
             if (!o.Enraged && hp01 <= _h.EnrageBelow)

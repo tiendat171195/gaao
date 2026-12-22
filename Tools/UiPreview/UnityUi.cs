@@ -56,6 +56,7 @@ namespace UnityEngine
         public T GetComponent<T>() => gameObject.GetComponent<T>();
         public T[] GetComponentsInChildren<T>() => gameObject.GetComponentsInChildren<T>(false);
         public T[] GetComponentsInChildren<T>(bool inactive) => gameObject.GetComponentsInChildren<T>(inactive);
+        public T GetComponentInChildren<T>(bool inactive = false) where T : class { T[] all = gameObject.GetComponentsInChildren<T>(inactive); return all.Length > 0 ? all[0] : null; }
         public void GetComponentsInChildren<T>(bool inactive, List<T> into)
         {
             into.Clear();

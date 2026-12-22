@@ -23,6 +23,7 @@ namespace PawAI.Battle.View
             public Transform Root;
             public HunterView Pet;
             public MonsterView Mon;
+            public VillainSpikes Thorns;
             public bool Boss;
             public float Scale = 1f, Dark = -1f, Pop = 1f;
             public readonly List<Material> Mats = new List<Material>();
@@ -100,6 +101,7 @@ namespace PawAI.Battle.View
             float lo = float.MaxValue, hi = float.MinValue;
             foreach (Renderer r in a.Root.GetComponentsInChildren<Renderer>())
             {
+                if (r.GetComponent<VillainSpikes>() != null) continue;   // hàng gai để khung bao rộng cho mọi dáng nhảy, tính vào thì bé bị thu nhỏ
                 lo = Mathf.Min(lo, r.bounds.min.y);
                 hi = Mathf.Max(hi, r.bounds.max.y);
             }
@@ -126,7 +128,7 @@ namespace PawAI.Battle.View
             else if (_cast.Foe != null)
             {
                 a.Pet = _cast.Foe(a.Root, f);
-                VillainLook.Apply(a.Pet, f.Boss);   // cũng là lúc mỗi con có bản vật liệu riêng → tô bóng đen được
+                a.Thorns = VillainLook.Apply(a.Pet, f.Boss);   // cũng là lúc mỗi con có bản vật liệu riêng → tô bóng đen được
                 Fit(a, f.Boss ? 1.95f : 0.85f + 0.1f * (int)f.Stage);
                 foreach (Renderer r in a.Pet.GetComponentsInChildren<Renderer>(true))
                     foreach (Material mat in r.sharedMaterials)
@@ -166,6 +168,8 @@ namespace PawAI.Battle.View
             foreach (int f in new[] { _picked, next, boss })
             {
                 if (f < 1 || made || _foes.ContainsKey(f) || Mathf.Abs(f - _at) > 6f || Standing(f) || Mathf.Abs(_speed) > 1.5f) continue;   // tháp gần đứng yên mới dựng model: khỏi giật lúc đang cuộn
+                TowerFloor tf = TowerBook.Get(f);
+                if (tf.Monster && !MonsterSculpt.Ready(tf.MonsterKind, tf.Theme.Arena)) continue;   // lưới quái đang dựng ở luồng nền: vài khung hình nữa
                 Actor a = MakeFoe(f);
                 a.Pop = 0f;
                 _foes[f] = a;
@@ -199,6 +203,7 @@ namespace PawAI.Battle.View
             for (int s = -1; s <= 1; s += 2)
                 _glow.Draw(new Glow { Pos = t.TransformPoint(new Vector3(0.08f * s, 0.73f, 0.3f)), Size = 0.13f * k, Color = new Color(4f, 0.35f, 0.25f) * flick, Opacity = 0.9f });
             if (a.Dark > 0.5f) return;
+            if (a.Thorns != null) a.Thorns.Draw(_glow, k);
             for (int n = MoveFx.Rate(ref a.Smoke, a.Boss ? 12f : 7f, dt); n > 0; n--)
                 _glow.Emit(new Glow
                 {

@@ -44,8 +44,8 @@ namespace PawAI.Battle.View
 
         // ------------------------------------------------------------------ kiểu kính tối
 
-        /// <summary>Đổi HUD trận sang bản Leo tháp: gom vào 1 nhóm để hiện / ẩn cùng lúc, thẻ thao tác thành kính tối.</summary>
-        public void UseTower(TowerFloor f)
+        /// <summary>Đổi HUD trận sang bản Leo tháp: gom vào 1 nhóm để hiện / ẩn cùng lúc, thẻ thao tác thành kính tối, thêm phần đọc trận (DuelHudFoe.cs).</summary>
+        public void UseTower(TowerFloor f, bool poise, float[] marks)
         {
             _tower = true;
             _chipAlpha = 0.76f;
@@ -104,6 +104,7 @@ namespace PawAI.Battle.View
             Ui.Place(_combo.rectTransform, new Vector2(1f, 0.5f), Vector2.zero, new Vector2(340f, 90f));
             _combo.rectTransform.pivot = new Vector2(1f, 0.5f);   // nảy to ra phía trái, không tràn mép màn
             _combo.rectTransform.anchoredPosition = new Vector2(-40f, 70f);
+            BuildRead(all, f, poise, marks);
         }
 
         // ------------------------------------------------------------------ màn giới thiệu
@@ -449,9 +450,24 @@ namespace PawAI.Battle.View
 
         // ------------------------------------------------------------------ mỗi khung hình
 
+        /// <summary>Báo cho nhãn nổi biết chữ lớn giữa màn đang chiếm chỗ nào để né ra.</summary>
+        private void KeepClear()
+        {
+            if (_bigT <= 0f || string.IsNullOrEmpty(_big.text))
+            {
+                Numbers.Keep = Vector4.zero;
+                return;
+            }
+            Rect all = ((RectTransform)_canvas.transform).rect;
+            float y = (_safe.anchorMin.y + _safe.anchorMax.y) * 0.5f * all.height + _big.rectTransform.anchoredPosition.y;
+            Numbers.Keep = new Vector4(all.width * 0.5f, y, Mathf.Min(520f, _big.preferredWidth * 0.5f) + 16f, 46f);
+        }
+
         private void TickTower(float dt)
         {
             TickIntro(dt);
+            TickRead(dt);
+            KeepClear();
             _fight.alpha = Mathf.MoveTowards(_fight.alpha, _fightTo, dt * 5f);
             _hurt = Mathf.MoveTowards(_hurt, 0f, dt * 2.8f);
             foreach (Chip c in _chips)

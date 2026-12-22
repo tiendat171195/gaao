@@ -39,10 +39,10 @@ namespace PawAI.Battle.View
             public MeshData Sky, Heaven;
         }
 
-        /// <summary>1 trong 8 cung vật cảnh quanh sân.</summary>
+        /// <summary>1 trong 8 cung vật cảnh quanh sân, hoặc cổng lên tầng (`Also` = màng sáng trong cổng).</summary>
         private sealed class Sector
         {
-            public MeshRenderer View;
+            public MeshRenderer View, Also;
             public Vector3 Dir;
             public float Down;
             public bool Away;
@@ -72,6 +72,7 @@ namespace PawAI.Battle.View
         private Transform _sky, _spin;
         private float _spinYaw, _spinAngle, _clock, _calm = 1f;
         private readonly Sector[] _sectors = new Sector[TowerArenaScene.SectorCount];
+        private Sector _gate;
         private readonly List<Material> _mats = new List<Material>();
         private readonly List<GameObject> _built = new List<GameObject>();
         private Material _door, _runes, _cards;
@@ -139,9 +140,10 @@ namespace PawAI.Battle.View
         private static Built Make(TowerArenaSpec spec) =>
             new Built { Scene = TowerArenaScenery.Build(spec), Sky = TowerArenaScenery.Sky(spec.Theme), Heaven = TowerArenaScenery.Heaven(spec.Theme) };
 
-        /// <summary>Dựng lưới sân của tầng ở luồng nền (gọi lúc bấm Đánh, lúc hiện thẻ kết quả). `sim` = trận mẫu của tầng: chỉ đọc chỗ đứng + đồ của luật bãi.</summary>
+        /// <summary>Dựng lưới sân + quái của tầng ở luồng nền (gọi lúc bấm Đánh, lúc hiện thẻ kết quả). `sim` = trận mẫu của tầng: chỉ đọc chỗ đứng + đồ của luật bãi.</summary>
         public static void Prepare(TowerFloor f, DuelSimulation sim)
         {
+            MonsterSculpt.Warm(f);
             if (f == null || sim == null || !TowerMats.Ready) return;
             TowerArenaSpec spec = SpecOf(f, sim, 0);
             string key = KeyOf(spec);
@@ -223,7 +225,7 @@ namespace PawAI.Battle.View
             Add(s.Low, transform, Solid, cast, true);
             Add(s.Plants, transform, Solid, ShadowCastingMode.Off, true);
             Add(s.Far, transform, Solid, ShadowCastingMode.Off, true);
-            Add(s.Gate, transform, Solid, cast, true);
+            _gate = new Sector { View = Add(s.Gate, transform, Solid, cast, true), Dir = GateDir };
             for (int i = 0; i < _sectors.Length; i++)
             {
                 float a = (i + 0.5f) / _sectors.Length * 2f * Mathf.PI;
@@ -251,7 +253,7 @@ namespace PawAI.Battle.View
             Add(s.Flow, transform, _ => flow);
             _door = Own(TowerMats.Flow(2, _doorNow));
             TowerMats.Colors(_door, TowerArenaLook.Linear(_look.GlowA, _look.PowerA * 1.1f), TowerArenaLook.Linear(_look.GlowA, 0.55f), TowerArenaLook.Linear(_look.SkyTop, 0.8f));
-            Add(s.GateDoor, transform, _ => _door);
+            _gate.Also = Add(s.GateDoor, transform, _ => _door);
             _runes = Own(TowerMats.Flow(4, _runeRest));
             _runes.SetVector("_ColA", Vector4.zero);
             Add(s.Runes, transform, _ => _runes);
@@ -260,6 +262,7 @@ namespace PawAI.Battle.View
             TowerMats.Colors(falls, hot, mid, dark);
             Add(s.Falls, transform, _ => falls);
             _cards = Own(TowerMats.Flow(3));
+            _cards.SetFloat("_SinkFrom", spec.Radius + 0.4f);
             Add(s.Cards, transform, _ => _cards);
 
             NVec3 at = TowerMats.N(Center + GateDir * 2f + Vector3.up * 2.2f);
@@ -419,24 +422,41 @@ namespace PawAI.Battle.View
             TickWaves(dt);
         }
 
-        /// <summary>Cung nằm phía máy quay thì lún xuống rồi chỉ còn đổ bóng; ra khỏi tầm che thì mọc lại.</summary>
+        /// <summary>Cung (và cổng) nằm phía máy quay thì lún xuống rồi chỉ còn đổ bóng; ra khỏi tầm che thì mọc lại. Lửa + quầng sáng tắt theo cung của nó.</summary>
         private void TickSectors(Vector3 look, float dt)
         {
-            foreach (Sector s in _sectors)
-            {
-                if (s == null) continue;
-                float front = -Vector3.Dot(s.Dir, look);
-                s.Away = front > (s.Away ? 0.24f : 0.36f);
-                float to = s.Away ? 1f : 0f;
-                if (_clock < 0.1f) s.Down = to;   // khung hình đầu: đặt ngay
-                else if (Mathf.Approximately(s.Down, to)) continue;
-                else s.Down = Mathf.MoveTowards(s.Down, to, dt * 3.2f);
-                bool gone = s.Down >= 1f;
-                s.View.transform.localPosition = new Vector3(0f, gone ? 0f : -6f * s.Down * s.Down, 0f);
-                if (_low) s.View.enabled = !gone;
-                else s.View.shadowCastingMode = gone ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
-            }
+            bool moved = false;
+            foreach (Sector s in _sectors) moved |= Sink(s, look, dt);
+            Sink(_gate, look, dt);
+            if (!moved) return;
+            float D(int i) => _sectors[i]?.Down ?? 0f;
+            _cards.SetVector("_SinkA", new Vector4(D(0), D(1), D(2), D(3)));
+            _cards.SetVector("_SinkB", new Vector4(D(4), D(5), D(6), D(7)));
         }
+
+        /// <summary>true = vừa nhích.</summary>
+        private bool Sink(Sector s, Vector3 look, float dt)
+        {
+            if (s == null || s.View == null) return false;
+            float front = -Vector3.Dot(s.Dir, look);
+            s.Away = front > (s.Away ? 0.24f : 0.36f);
+            float to = s.Away ? 1f : 0f;
+            if (_clock < 0.1f) s.Down = to;   // khung hình đầu: đặt ngay
+            else if (Mathf.Approximately(s.Down, to)) return false;
+            else s.Down = Mathf.MoveTowards(s.Down, to, dt * 3.2f);
+            bool gone = s.Down >= 1f;
+            var at = new Vector3(0f, gone ? 0f : -6f * s.Down * s.Down, 0f);
+            s.View.transform.localPosition = at;
+            if (_low) s.View.enabled = !gone;
+            else s.View.shadowCastingMode = gone ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+            if (s.Also == null) return true;
+            s.Also.transform.localPosition = at;
+            s.Also.enabled = !gone;
+            return true;
+        }
+
+        /// <summary>Chỗ này thuộc cung đang lún (không phun tàn lửa vào mặt máy quay).</summary>
+        private bool Hidden(Vector3 at) => _sectors[TowerArenaScene.SectorOf(at.x - Center.x, at.z - Center.z)]?.Away == true;
 
         private void TickAir(float dt)
         {

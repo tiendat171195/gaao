@@ -89,12 +89,13 @@ namespace PawAI.Battle
     ///  * <b>chỉ số</b>: SPD hơn đối thủ thì hay áp sát + vồ, ATK hơn thì tham đánh, DEF / máu kém thì lùi sớm hơn;
     ///  * <b>lối đánh</b> của người chơi ảo (Hăng / Thủ / Kỹ thuật / Cân bằng) + <b>tay nghề</b> 0..1: thấy vùng chiêu có né không, phản xạ
     ///    nhanh hay chậm, biết bật khiên đúng lúc, dùng chiêu đúng tầm.
+    /// Bé nhiễm bóng ở Leo tháp dùng nhịp đánh riêng: <see cref="VillainBot"/> (dùng lại phần đọc trận ở đây).
     /// </summary>
-    public sealed class BotController : IDuelController
+    public class BotController : IDuelController
     {
-        private readonly float _skill;
-        private readonly BotStyle _style;
-        private readonly IRandom _rng;
+        protected readonly float _skill;
+        protected readonly BotStyle _style;
+        protected readonly IRandom _rng;
         private float _nextThink, _reactAt = -1f;
         private int _threatId = -1;
         private int _strafe = 1;
@@ -115,7 +116,7 @@ namespace PawAI.Battle
         /// <summary>Bot giỏi hay dở theo mức hình nộm cũ (Dễ / Thường / Khó).</summary>
         public static float SkillFor(BotLevel level) => level == BotLevel.Easy ? 0.2f : level == BotLevel.Hard ? 0.85f : 0.5f;
 
-        public DuelCommand Think(DuelSimulation sim, int side)
+        public virtual DuelCommand Think(DuelSimulation sim, int side)
         {
             DuelFighter me = sim.Fighters[side], them = sim.Opponent(side);
             if (sim.IsOver || !me.Alive) return default;
@@ -246,7 +247,7 @@ namespace PawAI.Battle
         }
 
         /// <summary>Độ hăng 0..1: lối đánh + hệ + SPD / ATK so với đối thủ.</summary>
-        private float Aggression(DuelFighter me, DuelFighter them)
+        protected float Aggression(DuelFighter me, DuelFighter them)
         {
             float a = _style == BotStyle.Aggressive ? 0.75f : _style == BotStyle.Defensive ? 0.3f : 0.5f;
             if (me.Kit.Element == BattleElement.Fire || me.Kit.Element == BattleElement.Shadow) a += 0.12f;
@@ -265,7 +266,7 @@ namespace PawAI.Battle
         }
 
         /// <summary>Hệ này thích bật khiên cỡ nào (khi bị dồn, khi chiêu sắp trúng).</summary>
-        private static float GuardLove(DuelFighter me)
+        protected static float GuardLove(DuelFighter me)
         {
             switch (me.Kit.Element)
             {
@@ -277,7 +278,7 @@ namespace PawAI.Battle
             }
         }
 
-        private bool WantsGuard(DuelSimulation sim, DuelFighter me, DuelFighter them, float edge)
+        protected bool WantsGuard(DuelSimulation sim, DuelFighter me, DuelFighter them, float edge)
         {
             float close = sim.Config.Hunt.BiteReach + 0.4f;
             bool themBusy = them.Body.Action == HunterAction.Bite || them.Body.Action == HunterAction.Lunge || them.Body.Action == HunterAction.Pounce;
@@ -294,7 +295,7 @@ namespace PawAI.Battle
             }
         }
 
-        private static bool InRange(HuntSkillDef s, float centerDist)
+        protected static bool InRange(HuntSkillDef s, float centerDist)
         {
             if (s == null) return false;
             switch (s.Form)
@@ -310,7 +311,7 @@ namespace PawAI.Battle
         }
 
         /// <summary>Vùng chiêu / đạn của đối thủ sắp trúng mình: hướng chạy ra + id + còn bao lâu.</summary>
-        private static bool Threat(DuelSimulation sim, int side, out float fx, out float fy, out int id, out float timeLeft)
+        protected static bool Threat(DuelSimulation sim, int side, out float fx, out float fy, out int id, out float timeLeft)
         {
             fx = fy = 0f;
             id = -1;

@@ -147,8 +147,22 @@ namespace UnityEngine
         public float[] Rows => new[] { X.x, Y.x, Z.x, T.x, X.y, Y.y, Z.y, T.y, X.z, Y.z, Z.z, T.z, 0f, 0f, 0f, 1f };
     }
 
+    public struct BoneWeight
+    {
+        public int boneIndex0, boneIndex1, boneIndex2, boneIndex3;
+        public float weight0, weight1, weight2, weight3;
+    }
+
+    /// <summary>Chỉ dùng cho dáng nghỉ của xương (không xoay): đủ nhớ phép dời.</summary>
+    public struct Matrix4x4
+    {
+        internal Vector3 Move;
+        public static Matrix4x4 Translate(Vector3 v) => new Matrix4x4 { Move = v };
+    }
+
     public struct Bounds
     {
+        public void Expand(float d) => size += Vector3.one * d;
         public Vector3 center, size;
         public Bounds(Vector3 c, Vector3 s) { center = c; size = s; }
         public Vector3 min => center - size * 0.5f;
@@ -163,6 +177,8 @@ namespace UnityEngine
         internal readonly List<Vector4> Uv1 = new List<Vector4>();
         internal readonly List<List<int>> Subs = new List<List<int>>();
         public Bounds bounds { get; set; }
+        public BoneWeight[] boneWeights { get; set; }
+        public Matrix4x4[] bindposes { get; set; }
 
         /// <summary>Lưới chụp từ nhân vật (BakeMesh): chỉ nhớ là con nào, cỡ nào.</summary>
         internal PawAI.Battle.View.ActorModel Actor;
@@ -173,6 +189,21 @@ namespace UnityEngine
         public void MarkDynamic() { }
         public void Clear() { Verts.Clear(); Normals.Clear(); Cols.Clear(); Uv0.Clear(); Uv1.Clear(); Subs.Clear(); }
         public void SetVertices(List<Vector3> v) { Verts.Clear(); Verts.AddRange(v); }
+        public bool isReadable => true;
+
+        /// <summary>Lưới chụp từ nhân vật thì trả đỉnh của model thật (dáng nghỉ) đã nhân cỡ.</summary>
+        public void GetVertices(List<Vector3> v)
+        {
+            v.Clear();
+            if (Actor is null)
+            {
+                v.AddRange(Verts);
+                return;
+            }
+            Mesh rig = Actor.Rig();
+            if (rig is null) return;
+            foreach (Vector3 p in rig.Verts) v.Add(p * ActorScale);
+        }
         public void SetNormals(List<Vector3> v) { Normals.Clear(); Normals.AddRange(v); }
         public void SetColors(List<Color> c) { Cols.Clear(); Cols.AddRange(c); }
         public void SetUVs(int ch, List<Vector2> u)
@@ -185,6 +216,46 @@ namespace UnityEngine
         public void SetTriangles(List<int> t, int sub) { if (Subs.Count <= sub) subMeshCount = sub + 1; Subs[sub].Clear(); Subs[sub].AddRange(t); }
         public void RecalculateBounds() { }
         public void RecalculateNormals() { }
+
+        /// <summary>Lưới đọc từ FBX (rig.js) không đánh chỉ số: cứ 3 đỉnh liền nhau là 1 mặt.</summary>
+        public int[] triangles
+        {
+            get
+            {
+                var all = new List<int>();
+                foreach (List<int> t in Subs) all.AddRange(t);
+                for (int i = 0; Subs.Count == 0 && i < Verts.Count; i++) all.Add(i);
+                return all.ToArray();
+            }
+        }
+    }
+
+    /// <summary>Uốn lưới da theo xương ngay trên CPU (như GPU làm trong game): đỉnh + pháp tuyến ra toạ độ thế giới.</summary>
+    internal static class Skinning
+    {
+        public static void Pose(SkinnedMeshRenderer r, List<Vector3> pos, List<Vector3> nrm)
+        {
+            Mesh m = r.sharedMesh;
+            var world = new Mat34[r.bones.Length];
+            for (int i = 0; i < world.Length; i++) world[i] = r.bones[i].World;
+            for (int i = 0; i < m.Verts.Count; i++)
+            {
+                BoneWeight w = m.boneWeights[i];
+                Vector3 p = default, n = default;
+                void Add(int b, float k)
+                {
+                    if (k <= 0f) return;
+                    p += world[b].Point(m.Verts[i] + m.bindposes[b].Move) * k;
+                    n += world[b].Dir(m.Normals[i]) * k;
+                }
+                Add(w.boneIndex0, w.weight0);
+                Add(w.boneIndex1, w.weight1);
+                Add(w.boneIndex2, w.weight2);
+                Add(w.boneIndex3, w.weight3);
+                pos.Add(p);
+                nrm.Add(n.normalized);
+            }
+        }
     }
 
     public sealed class MeshFilter : Component { public Mesh sharedMesh { get; set; } }
@@ -267,7 +338,13 @@ namespace UnityEngine
     public sealed class SkinnedMeshRenderer : Renderer
     {
         internal PawAI.Battle.View.ActorModel Actor;
-        public Mesh sharedMesh { get; set; } = new Mesh { name = "Actor" };
+        private Mesh _mesh = new Mesh { name = "Actor" };
+        private Transform[] _bones;
+        public Mesh sharedMesh { get => (Actor is null ? null : Actor.Rig()) ?? _mesh; set => _mesh = value; }
+        public Transform[] bones { get => Actor is null ? _bones : Actor.Bones(); set => _bones = value; }
+        public Transform rootBone { get; set; }
+        public bool updateWhenOffscreen { get; set; }
+        public Bounds localBounds { get; set; }
         public void BakeMesh(Mesh m, bool useScale)
         {
             m.Actor = Actor;
@@ -303,9 +380,14 @@ namespace UnityEngine
     public sealed class Shader : Object
     {
         internal static readonly Dictionary<string, float[]> Globals = new Dictionary<string, float[]>();
+        internal static readonly Dictionary<int, string> Names = new Dictionary<int, string>();
         public bool isSupported => true;
         public static Shader Find(string n) => new Shader { name = n };
-        public static int PropertyToID(string n) => n.GetHashCode();
+        public static int PropertyToID(string n)
+        {
+            Names[n.GetHashCode()] = n;
+            return n.GetHashCode();
+        }
         public static void SetGlobalFloat(string n, float v) => Globals[n] = new[] { v };
         public static void SetGlobalVector(string n, Vector4 v) => Globals[n] = new[] { v.x, v.y, v.z, v.w };
         public static float GetGlobalFloat(string n) => Globals.TryGetValue(n, out float[] v) ? v[0] : 0f;
@@ -314,7 +396,6 @@ namespace UnityEngine
 
     public class Material : Object
     {
-        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         internal readonly Dictionary<string, float[]> Props = new Dictionary<string, float[]>();
         internal readonly Dictionary<string, Texture> Textures = new Dictionary<string, Texture>();
         internal Color Base = Color.white;
@@ -331,8 +412,9 @@ namespace UnityEngine
             foreach (KeyValuePair<string, float[]> kv in m.Props) Props[kv.Key] = kv.Value;
             foreach (KeyValuePair<string, Texture> kv in m.Textures) Textures[kv.Key] = kv.Value;
         }
-        public bool HasProperty(string n) => n == "_BaseColor";
-        public bool HasProperty(int n) => n == BaseColor;
+        public bool HasProperty(string n) => shader.name == "PawAI/Gen1Eye" ? n == "_IrisColor" : n == "_BaseColor" || (shader.name == "PawAI/CreatureSkin" && (n == "_Flash" || n == "_GlowScale" || n == "_FuzzScale" || n == "_GlowPulse"));
+        public bool HasProperty(int n) => Shader.Names.TryGetValue(n, out string s) && HasProperty(s);
+        public void SetFloat(int n, float v) => SetFloat(Shader.Names[n], v);
         public void SetFloat(string n, float v) => Props[n] = new[] { v };
         public void SetVector(string n, Vector4 v) => Props[n] = new[] { v.x, v.y, v.z, v.w };
         public void SetTexture(string n, Texture t) => Textures[n] = t;

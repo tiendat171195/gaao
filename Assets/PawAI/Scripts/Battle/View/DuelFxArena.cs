@@ -69,6 +69,7 @@ namespace PawAI.Battle.View
                     _g.Emit(new Glow { Pos = p, Vel = -fwd * Random.Range(1.5f, 3.5f), Color = GlowFx.Hdr(tone, 0.7f), EndColor = GlowFx.Hdr(tone, 0.2f), Size = 0.05f, EndSize = 0.01f, Life = 0.24f, Shape = GlowShape.Streak, Facing = GlowFacing.Velocity, Stretch = 9f });
                 }
             }
+            FoeTick(dt);
             bool parry = Sim.Parryable(_me);
             if (parry && !_wasParry) ParryGlint();
             _wasParry = parry;
@@ -79,8 +80,14 @@ namespace PawAI.Battle.View
         {
             Side foe = _sides[1 - _me];
             Vector3 c = CenterOf(foe);
-            float h = foe.Mon != null ? foe.Mon.Height * 0.6f : 0.6f;
-            _g.Emit(new Glow { Pos = c, Color = ParryGold, EndColor = GlowFx.Hdr(ParryGold, 1.4f), Size = 3.4f, EndSize = 0.9f, Life = 0.24f, Shape = GlowShape.Ring });
+            float h = foe.Mon != null ? foe.Mon.Height * 0.6f : 0.6f, r = ReticleOf(foe);
+            MoveFx.CamAxes(out Vector3 u, out Vector3 v, out Vector3 fwd);
+            for (int i = 0; i < 3; i++)
+                _g.Arc(new ArcGlow
+                {
+                    Center = c - fwd * (r + 0.25f), U = u, V = v, Radius = r * 1.9f, Grow = -r * 0.85f, From = i * 120f - 62f, To = i * 120f + 62f, Width = 0.1f, Sweep = 0.02f, Life = 0.22f,
+                    Color = GlowFx.Hdr(ParryGold, 1.7f), EndColor = GlowFx.Hdr(ParryGold, 0.8f), Opacity = 0.5f, Shape = GlowShape.Streak,
+                });
             _g.Emit(new Glow { Pos = c + Vector3.up * h, Color = GlowFx.Hdr(ParryGold, 1.5f), EndColor = ParryGold, Size = 0.4f, EndSize = 2f, Life = 0.24f, Shape = GlowShape.Star, Spin = 200f });
             _arena.Light(c, ParryGold, 5f, 0.35f, 1.2f);
             _arena.Runes(ParryGold, 0.8f, 0.7f, 0.4f);
@@ -222,10 +229,18 @@ namespace PawAI.Battle.View
                 case HuntEventKind.Spawn:
                     _arena.Pillar(Ground(e.X, e.Y), ElementPalette.Shadow.Edge, 2.4f, 0.6f, 0.5f);
                     break;
+                case HuntEventKind.Telegraph:
+                    if (e.Value == (int)MonsterMove.Burst) BraceStart(feet, c);
+                    break;
                 case HuntEventKind.Slam:
                 {
                     Vector3 at = Ground(e.X, e.Y);
                     float r = Mathf.Max(0.8f, e.Amount);
+                    if (e.Value == (int)MonsterMove.Burst)
+                    {
+                        BurstFx(at, r);
+                        break;
+                    }
                     bool leap = e.Value == (int)MonsterMove.Leap;
                     _arena.Wave(at, Crimson, r * 2.4f, 0.45f, leap ? 1.4f : 0.8f, 0.45f);
                     _arena.Light(at + Vector3.up * 0.5f, Crimson, 5f, 0.3f, leap ? 1.7f : 1f);
@@ -488,6 +503,7 @@ namespace PawAI.Battle.View
             Vector3 c = CenterOf(s), feet = FeetOf(s);
             feet.y = _root.position.y;
             bool boss = s.Boss;
+            _thornT = 1.1f;   // hiện hình với gai dựng đứng, rồi xếp xuống
             Color tone = boss ? Crimson : s.Mon != null ? _arena.Glow : ElementPalette.Shadow.Edge;
             for (int i = 0; i < (boss ? 30 : 18); i++)
             {
