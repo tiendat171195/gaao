@@ -240,7 +240,7 @@ namespace PawAI.App
         private static string BondSourcesText()
         {
             var parts = new List<string> { "cho ăn", "tắm", "vuốt ve", "ru ngủ" };
-            if (Features.Shop || (_services.TryGet(out PetService p) && p.Cosmetics != null && p.Cosmetics.Toys.Count > 0)) parts.Add("chơi");
+            if (Features.DurableGoods || (_services.TryGet(out PetService p) && p.Cosmetics != null && p.Cosmetics.Toys.Count > 0)) parts.Add("chơi");
             parts.Add("ăn quả vườn");
             if (Features.Kitchen) parts.Add("nấu món");
             if (Features.Tricks) parts.Add("dạy trò");
@@ -319,7 +319,7 @@ namespace PawAI.App
                     ? BookRow.Line(CropNames.Of(bond.FavoriteFruit) + " — " + p.Name + " mê lắm! (đã được ăn " + b.FavoriteFruitTimes + " lần)")
                     : BookRow.Line("??? — gợi ý: " + bond.FruitHint + ". Hái quả ở vườn rau rồi cho bé ăn ở giỏ quả cạnh chòi ăn để thử."),
             };
-            if (bond.ToyKnown || Features.Shop)   // Phase 1: chỉ có trái bóng (quầy hàng gác) → món khoái có thể là món chưa có, chỉ hiện khi đã biết
+            if (bond.ToyKnown || Features.DurableGoods)   // Phase 1: chỉ có trái bóng (quầy không bán đồ chơi vườn) → món khoái có thể là món chưa có, chỉ hiện khi đã biết
             {
                 rows.Add(BookRow.Head("Đồ chơi khoái"));
                 rows.Add(bond.ToyKnown

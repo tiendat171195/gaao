@@ -312,10 +312,10 @@ namespace PawAI.Garden
                     return Info(step, "Giờ đi ngủ", "Bé ngáp, mắt lờ đờ là buồn ngủ: chạm 2 lần vào ổ, bé sẽ vào ổ ngủ. Ban đêm bé tự đi ngủ sớm hơn. " +
                                 "Chạm vào bé đang ngủ là bé dậy chơi tiếp.", TutorialTarget.Bed, "Tiếp");
                 case TutorialStep.Coins:
-                    return Info(step, "Coin của bạn", "Coin có được khi chăm bé, làm nhiệm vụ, đi dạo, đấu tập. Chạm vào đây cũng mở được quầy hàng.",
+                    return Info(step, "Coin của bạn", "Coin có được từ quà mỗi ngày, kho báu, quà của bé, săn quái và các trận đấu. Chạm vào đây cũng mở được quầy hàng.",
                                 TutorialTarget.HudCoins, "Tiếp");
                 case TutorialStep.Shop:
-                    return Try(step, "Quầy hàng", "Chạm vào quầy hàng để xem: bánh, thuốc, đồ chơi, phụ kiện cho bé và đồ trang trí vườn.",
+                    return Try(step, "Quầy hàng", "Chạm vào quầy hàng để xem: đồ ăn cho bé, thuốc, vitamin, nước tăng lực, pháo hoa và đèn trời.",
                                TutorialTarget.Shop, TutorialGesture.Tap, TutorialSignal.ShopOpened);
                 case TutorialStep.Mail:
                     return Try(step, "Hòm thư", (Features.Quests ? "Nút chân mèo góc dưới ▸ Hòm thư: quà mỗi ngày, 3 nhiệm vụ và cài đặt." : "Nút chân mèo góc dưới ▸ Hòm thư: quà mỗi ngày và cài đặt.") +

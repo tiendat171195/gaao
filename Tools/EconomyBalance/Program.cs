@@ -10,15 +10,18 @@ static class Program
         int days = args.Length > 0 ? int.Parse(args[0]) : 30;
         foreach (PlayerProfile p in PlayerProfile.All)
         {
-            ForecastResult r = EconomyForecast.Run(p, days);
+            ForecastResult r = EconomyForecast.Run(p, days), hoard = EconomyForecast.Run(p, days, splurge: false);
             Console.WriteLine("== " + p.Name);
             Console.WriteLine(" ngày |  thu  (đều) |  ăn  thuốc  chơi  hạt |  đồ lâu dài | ví");
             foreach (ForecastDay d in r.Days)
                 if (d.Day < 8 || d.Day % 5 == 0 || d.Day == days - 1)
                     Console.WriteLine($" D{d.Day,-3} | {d.Income,5:0} ({d.DailyIncome,4:0}) | {d.Food,4:0} {d.Care,5:0} {d.Toys,5:0} {d.Seeds,4:0} | {d.Cosmetics,4:0} ({d.CosmeticsOwned,2}) | {d.Balance,6:0}");
-            Console.WriteLine($" → D3–D{days - 1}: thu đều {r.AvgDailyIncome(3, days - 1):0}/ngày, chi (không tính đồ lâu dài) {r.AvgSpendNoCosmetics(3, days - 1):0}/ngày " +
-                              $"(tiền ăn {r.AvgFood(3, days - 1):0}), ví thấp nhất {r.MinBalance:0}, sắm đủ {r.CosmeticsTotal} Coin đồ lâu dài: " +
-                              (r.AllCosmeticsDay >= 0 ? "D" + r.AllCosmeticsDay : "chưa đủ") + $", cuối kỳ còn {r.Days[r.Days.Count - 1].Balance:0}");
+            var (tower, stages, book, growth) = r.OneTimeTotals();
+            Console.WriteLine($" → thưởng 1 lần cả kỳ: tháp {tower:0}, màn thám hiểm mới {stages:0}, sổ quái {book:0}, lớn lên + tình thân + sinh nhật {growth:0}");
+            Console.WriteLine($" → D3–D{days - 1}: thu đều {r.AvgDailyIncome(3, days - 1):0}/ngày + thưởng 1 lần {r.AvgIncome(3, days - 1) - r.AvgDailyIncome(3, days - 1):0}/ngày, " +
+                              $"chi thường {r.AvgSpendNoCosmetics(3, days - 1):0}/ngày (tiền ăn {r.AvgFood(3, days - 1):0}), " +
+                              $"ví thấp nhất {r.MinBalance:0}, cuối kỳ còn {r.Days[r.Days.Count - 1].Balance:0} (không mua thêm gì: {hoard.Days[hoard.Days.Count - 1].Balance:0})" +
+                              (r.CosmeticsTotal > 0 ? $", sắm đủ {r.CosmeticsTotal} Coin đồ lâu dài: " + (r.AllCosmeticsDay >= 0 ? "D" + r.AllCosmeticsDay : "chưa đủ") : ""));
             Console.WriteLine();
         }
     }

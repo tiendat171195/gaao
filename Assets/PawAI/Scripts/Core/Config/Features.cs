@@ -37,13 +37,24 @@ namespace PawAI.Core
 
         /// <summary>
         /// Quầy hàng (quầy trong vườn, chạm Coin trên HUD = mở quầy): kệ Thức ăn (hạt, sữa, pate... mọi món ở khay chòi ăn đều mua
-        /// bằng Coin), Đồ chơi 1 lần (pháo hoa, đèn trời), Thuốc &amp; vitamin, Túi đồ, cùng đồ lâu dài (đồ chơi vườn, phụ kiện,
-        /// trang trí) và quảng cáo. Dat 18/12 làm lại quầy: bật mặc định, không còn tính là "gác lại" (thức ăn phải mua ở đây).
+        /// bằng Coin), Đồ chơi 1 lần (pháo hoa, đèn trời), Thuốc &amp; vitamin (kèm nước tăng lực), Túi đồ. Dat 18/12 làm lại quầy
+        /// ("không giữ các phần trước đó"): bật mặc định, không còn tính là "gác lại" (thức ăn phải mua ở đây). Các mục của quầy cũ
+        /// nằm ở <see cref="DurableGoods"/>, <see cref="SeedShop"/>, <see cref="ShopAds"/>: đều tắt.
         /// </summary>
         public static bool Shop;
 
         /// <summary>
-        /// Mua hạt giống ngay ở vườn rau (luống hết hạt ▸ "Mua hạt giống"), tách khỏi quầy hàng. Phase 1 cũng gác (Dat 11/12: "Ẩn hạt
+        /// Đồ lâu dài của quầy cũ: phụ kiện, trang trí, đồ chơi trong vườn (mua 1 lần, có mãi). Gác theo lời Dat 18/12 "Làm lại phần cửa
+        /// hàng (không giữ các phần trước đó)". Đồ đã có từ trước vẫn nằm trong vườn / trên người bé; bé chưa có đồ chơi thì được tặng
+        /// trái bóng; lên Ultimate tặng Coin thay vương miện; lên Adult vẫn được tặng 1 món trang trí theo hệ.
+        /// </summary>
+        public static bool DurableGoods;
+
+        /// <summary>2 nút "Xem quảng cáo" (+Coin, +năng lượng) của quầy cũ. Gác cùng đợt với <see cref="DurableGoods"/>.</summary>
+        public static bool ShopAds;
+
+        /// <summary>
+        /// Mua hạt giống (luống hết hạt ▸ "Mua hạt giống", và mục Hạt giống trong quầy). Phase 1 gác (Dat 11/12: "Ẩn hạt
         /// giống vườn trồng rau luôn"): hạt chỉ có từ gói khởi đầu, săn quái, quà tình thân, quà lên Teen; vườn rau vẫn gieo / tưới / hái.
         /// </summary>
         public static bool SeedShop;
@@ -100,6 +111,8 @@ namespace PawAI.Core
             Tricks = false;
             Kitchen = false;
             Shop = true;   // Dat 18/12: quầy hàng làm lại, thức ăn mua bằng Coin
+            DurableGoods = false;   // Dat 18/12: "không giữ các phần trước đó" (phụ kiện, trang trí, đồ chơi vườn)
+            ShopAds = false;
             SeedShop = false;
             Book = false;
             Quests = false;
@@ -118,6 +131,8 @@ namespace PawAI.Core
             Tricks = true;
             Kitchen = true;
             Shop = true;
+            DurableGoods = true;
+            ShopAds = true;
             SeedShop = true;
             Book = true;
             Quests = true;
@@ -126,10 +141,11 @@ namespace PawAI.Core
         }
 
         /// <summary>Mọi tính năng gác lại đều đang tắt (đúng bản Phase 1). Đi dạo, PvP, Leo tháp, sân tập, quầy hàng không còn là gác lại.</summary>
-        public static bool IsPhase1 => !Tricks && !Kitchen && !SeedShop && !Book && !Quests && !Memorial;
+        public static bool IsPhase1 => !Tricks && !Kitchen && !DurableGoods && !ShopAds && !SeedShop && !Book && !Quests && !Memorial;
 
         /// <summary>Số tính năng gác lại đang bật (bảng DEV hiện).</summary>
-        public static int DeferredOn => (Tricks ? 1 : 0) + (Kitchen ? 1 : 0) + (SeedShop ? 1 : 0) + (Book ? 1 : 0) +
+        public static int DeferredOn => (Tricks ? 1 : 0) + (Kitchen ? 1 : 0) + (DurableGoods ? 1 : 0) + (ShopAds ? 1 : 0) +
+                                       (SeedShop ? 1 : 0) + (Book ? 1 : 0) +
                                        (Quests ? 1 : 0) + (Memorial ? 1 : 0);
     }
 }

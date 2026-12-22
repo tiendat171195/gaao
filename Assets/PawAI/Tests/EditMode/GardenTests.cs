@@ -135,6 +135,29 @@ namespace PawAI.Tests
             Assert.IsTrue(d.Expired(3.5), "quá giờ chờ: báo 1 lần");
             Assert.IsFalse(d.Expired(3.6));
         }
+
+        [Test]
+        public void DoubleTap_RadiusFollowsScreenDensity()
+        {
+            // điện thoại 420 dpi: 2 lần chạm lệch 110 px (~6,6 mm) vẫn là chạm 2 lần; máy tính 96 dpi giữ 60 px
+            DoubleTapDetector phone = DoubleTapDetector.ForScreen(420f / 160f), pc = DoubleTapDetector.ForScreen(96f / 160f);
+            Assert.IsFalse(phone.Tap(new Vector2(500, 900), 0.0));
+            Assert.IsTrue(phone.WouldDouble(new Vector2(600, 945), 0.42), "xem trước, chưa ghi nhận");
+            Assert.IsTrue(phone.Tap(new Vector2(600, 945), 0.42));
+            Assert.IsFalse(phone.WouldDouble(new Vector2(600, 945), 0.5), "đã tính xong thì thôi chờ");
+            Assert.IsFalse(pc.Tap(new Vector2(500, 900), 0.0));
+            Assert.IsFalse(pc.Tap(new Vector2(600, 945), 0.3));
+        }
+
+        [Test]
+        public void EggNest_OnOpenGrass_NotInsideHouseOrAnyZone()
+        {
+            GardenLayout l = GardenLayout.CreateDefault();
+            Assert.AreEqual(ZoneType.None, l.ZoneAt(GardenSpots.EggNest), "ổ trứng nằm trên bãi cỏ, không trong khu nào");
+            foreach (GardenZone z in l.Zones)
+                Assert.Greater(Vector2.Distance(GardenSpots.EggNest, z.Center), z.Radius + 1f, "ổ trứng cách hẳn " + z.Type);
+            Assert.Greater(Vector2.Distance(GardenSpots.EggNest, GardenSpots.BedCenter), 5f, "Dat 12/12: ổ trứng từng nằm trong nhà");
+        }
     }
 
     internal sealed class GardenFixture

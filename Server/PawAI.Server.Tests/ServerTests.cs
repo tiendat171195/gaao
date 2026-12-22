@@ -427,7 +427,7 @@ namespace PawAI.Server.Tests
                     Player winner = a.Session.Won ? a : b, loser = winner == a ? b : a;
                     Assert.AreEqual(1016, winner.Match.Feed.End.Rank.Elo, "thắng người ngang Elo: +16 (K = 32)");
                     Assert.AreEqual(984, loser.Match.Feed.End.Rank.Elo);
-                    Assert.AreEqual(30, winner.Match.Feed.End.Coins, "thắng PvP +30 Coin");
+                    Assert.AreEqual(PawAI.Core.GameConfig.CreateDefault().Economy.PvpWinCoins, winner.Match.Feed.End.Coins, "Coin thắng PvP theo EconomyConfig.PvpWinCoins");
                     Assert.AreEqual(0, loser.Match.Feed.End.Coins);
                     Assert.AreEqual(1016, server.Store.GetRank(winner.Id, DateTime.UtcNow).Elo, "máy chủ đã ghi Elo");
                     Assert.AreEqual(1, server.Store.GetRank(loser.Id, DateTime.UtcNow).Losses);

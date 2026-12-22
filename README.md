@@ -42,7 +42,7 @@ Game nuôi thú ảo 3D cho Android / iOS (Unity 6.3 LTS, URP, C#). Plan: `Docs/
 | Chạm **luống đất** ở vườn rau (trước chòi ăn) | Luống trống: chọn hạt để gieo · đang lớn + đất khô: tưới · có ngôi sao lấp lánh: hái quả vào giỏ |
 | Chạm **giỏ quả** (cạnh khay táo) | Chọn quả cho thú ăn: thú chạy ra giỏ ăn, mỗi loại quả 1 tác dụng · **Nấu món** (2 quả → 1 món) · **Hộp món** (cho bé ăn món đã nấu) (Phase 13) |
 | Chạm vào khay đồ ăn | Thú chạy tới chòi ăn |
-| Chạm vào **quầy hàng** (phía trước bên phải, có lối đá dẫn tới) | Mở quầy: thức ăn, pháo hoa / đèn trời, thuốc / vitamin, túi đồ, đồ lâu dài, quảng cáo |
+| Chạm vào **quầy hàng** (góc trái phía trước vườn) | Mở quầy: thức ăn, pháo hoa / đèn trời, thuốc / vitamin / nước tăng lực, túi đồ |
 | Chạm vào **hình nộm** ở sân tập | Vào sân tập: Huấn luyện hoặc Đấu Bot |
 | Chạm vào **hòm thư** (cạnh cổng đấu trường, sau sân tập) | Cài đặt: bật / tắt âm thanh, bật / tắt thông báo nhắc chăm bé (trên điện thoại), tài khoản (biệt danh, mã chuyển máy) khi có máy chủ, xem lại hướng dẫn, copy mã DNA, phiên bản game |
 | Chạm vào **cổng đấu trường** (sau sân tập) | Thẻ rank (bậc, Elo, thắng / thua, mùa còn mấy ngày) + nút **Tìm trận** PvP |
@@ -166,7 +166,7 @@ Số ngưỡng nằm ở `ExpressionConfig` (C# thuần), chỉnh được khôn
   - **Bỏ cuộc** tính là thua.
 - **Điểm tập:**
   - Mỗi đòn trúng: ngang → Tốc độ; lên → Sức mạnh; V, Z → cả hai. Phản đòn → Tốc độ.
-  - Thắng Bot được thêm điểm + Coin (Dễ +5, Thường +10, Khó +15).
+  - Thắng Bot được thêm điểm + Coin (Dễ +2, Thường +4, Khó +6).
   - Mỗi buổi tốn năng lượng + no bụng.
 
 ## Ngày / đêm (Phase 10.1)
@@ -190,7 +190,7 @@ Số ngưỡng nằm ở `ExpressionConfig` (C# thuần), chỉnh được khôn
   | Bí ngô | 10 giờ (5 giờ) | rất no + tập Sức mạnh |
 
 - Quả hái được vào **giỏ quả** cạnh khay táo. Chạm giỏ, chọn quả: bé chạy ra ăn. Ăn quả tính là 1 lần cho ăn.
-- Hạt giống: quầy hàng ▸ **Hạt giống**, hoặc nhặt khi săn quái. Lần đầu được tặng 3 hạt dâu tây + 2 hạt cà rốt.
+- Hạt giống: nhặt khi săn quái, quà tình thân, quà lên Teen (quầy không bán, 22/12). Lần đầu được tặng 3 hạt dâu tây + 2 hạt cà rốt.
 - Bật thông báo thì có tin "Vườn rau có quả chín rồi!". Số liệu: GDD G24.
 
 ## Chăm bé không cần đánh nhau (Phase 12)
@@ -270,10 +270,10 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
 ## Thám hiểm = Săn quái rừng (Phase 7.2, kiểu đánh mới từ Phase 9.2)
 
 - **Vào:** chạm **biển gỗ "THÁM HIỂM"** ở góc sau bên trái vườn (cạnh lối đá dẫn ra khe hở hàng rào) ▸ **Săn quái (Thám hiểm)**.
-- **Bản đồ:** 5 vùng, mỗi vùng 5 màn, màn cuối là **trùm**:
-  1. Đồi Cỏ Gió (hợp bé Baby) · 2. Rừng Nấm (Child) · 3. Hồ Sương (Teen) · 4. Núi Lửa (Adult) · 5. Hang Pha Lê (Ultimate).
+- **Bản đồ:** 3 chương, mỗi chương 6 màn, màn cuối là **trùm**:
+  1. Đồi Cỏ Gió (hợp bé Baby + Child) · 2. Rừng Nấm (Teen) · 3. Hồ Sương (Adult). Chương 4 và 5 (Núi Lửa, Hang Pha Lê) ngoài Phase 1 nên không hiện.
   - Bé lớn lên mới đi xa được: quái mạnh ngang bé ở giai đoạn của vùng. Thẻ màn ghi độ khó so với bé (Dễ / Vừa / Khó / Rất khó), quái sẽ gặp, số đợt.
-  - Màn sau mở khi thắng màn trước; hạ trùm thì mở vùng sau.
+  - Màn sau mở khi thắng màn trước; hạ trùm thì mở chương sau.
 - **Cách đánh** (làm lại ở Phase 11.3–11.4, khác trận 1-1 PvP): màn dọc, bãi rừng tròn nhìn từ trên xuống, quái rừng kéo vào từ mép bãi theo đợt.
 
   | Thao tác | Bé làm gì |
@@ -295,16 +295,16 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
 
 ## Việc mỗi ngày (Phase 7.3)
 
-- **Quà mở game:** mở game mỗi ngày nhận quà ở **hòm thư**. Chuỗi 7 ngày liên tiếp: 20 → 25 → 30 → 35 → 40 → 50 → **80 Coin**. Bỏ 1 ngày thì chuỗi về ngày 1.
-- **3 nhiệm vụ mỗi ngày** (hòm thư ▸ Nhiệm vụ hôm nay): 1 việc chăm bé (có thể là "thu hoạch 1 luống rau", "làm trò", "đi dạo"), 1 việc đấu (có thể là "hạ 8 quái rừng"), 1 việc khám phá / chăm. Xong việc nào thì bấm nhận Coin việc đó; xong cả 3 thêm 40 Coin. Không thích đánh nhau: mỗi ngày đổi được 1 nhiệm vụ đấu sang việc chăm (Phase 12).
+- **Quà mở game:** mở game mỗi ngày nhận quà ở **hòm thư**. Chuỗi 7 ngày liên tiếp: 10 → 15 → 15 → 20 → 20 → 25 → **60 Coin**. Bỏ 1 ngày thì chuỗi về ngày 1.
+- **3 nhiệm vụ mỗi ngày** *(đang ẩn ở Phase 1)* (hòm thư ▸ Nhiệm vụ hôm nay): 1 việc chăm bé (có thể là "thu hoạch 1 luống rau", "làm trò", "đi dạo"), 1 việc đấu (có thể là "hạ 8 quái rừng"), 1 việc khám phá / chăm. Xong việc nào thì bấm nhận Coin việc đó; xong cả 3 thêm 40 Coin. Không thích đánh nhau: mỗi ngày đổi được 1 nhiệm vụ đấu sang việc chăm (Phase 12).
 - **Kho báu:** mỗi ngày có 2 **ụ đất có dấu X lấp lánh** trong vườn. Chạm vào, bé chạy tới đào: được Coin, đôi khi bánh thưởng hoặc nước tăng lực.
 - **Cờ đỏ hòm thư** dựng lên (có dấu "!") là đang có quà chờ nhận.
 
-## Coin, quầy hàng, quảng cáo (làm lại 18/12, GDD G62, cân bằng ở `Docs/ECONOMY.md`)
+## Coin, quầy hàng (làm lại 18/12, gọn lại 22/12, GDD G62, cân bằng ở `Docs/ECONOMY.md`)
 
 - **Ví Coin:** khởi đầu 200 Coin. Ví là của người chơi nên thú mất vẫn còn. Không có nạp tiền.
-- **Kiếm Coin:** quà mở game theo chuỗi ngày (10–60), kho báu (5–10), quà tình thân (4–8), điều ước (4), thắng hình nộm (+2 / +4 / +6), Thám hiểm (6 + 2 × màn lần đầu), thắng PvP (+20), quảng cáo (+10). Người chơi thường ≈ 120 Coin / ngày.
-- **Quầy hàng** (chạm quầy phía trước bên phải vườn, hoặc chạm Coin trên HUD): mua theo gói, cất vào **túi đồ**. Món chưa mua được thì xám, lý do ghi trong ngoặc.
+- **Kiếm Coin:** quà mở game theo chuỗi ngày (10–60), kho báu (5–10), quà tình thân (4–8), điều ước (4), thắng hình nộm (+2 / +4 / +6), Thám hiểm (4 + số màn, lần đầu), Leo tháp (3 + 0,2 × tầng, boss ×2,5, có rương), sổ tay quái, thắng 1vs1 (+20). Người chơi thường ≈ 85 Coin / ngày, thêm ≈ 70 / ngày thưởng 1 lần trong tháng đầu.
+- **Quầy hàng** (chạm quầy ở góc trái phía trước vườn, hoặc chạm Coin trên HUD): mua theo gói, cất vào **túi đồ**. Món chưa mua được thì xám, lý do ghi trong ngoặc.
 
   | Kệ | Món (gói · giá) | Dùng |
   |---|---|---|
@@ -312,13 +312,14 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
   | Đồ chơi 1 lần | Pháo hoa nhỏ (3 quả) · 40 · Pháo hoa lớn (8 quả) · 90 · Đèn trời · 30 | Đốt trong vườn trước mặt bé: pháo bắn vút lên nổ bung nhiều màu. Bé gan thì ngồi ngắm reo (+vui); bé nhát thì núp sau gốc cây, chui bụi hoặc trốn vào góc (xem nhiều lần quen dần) |
   | Thuốc & vitamin | Thuốc cảm · 50 · Thuốc đặc trị · 120 · Vitamin 3 viên · 36 · Nước tăng lực · 25 | Thuốc cảm chữa Ốm, thuốc đặc trị chữa cả Nguy kịch (lần ốm đầu được tặng 1 lọ). Vitamin +15 sức +10 vui (1 viên / ngày). Nước +35 sức |
 
-  Mua thuốc / pháo xong hỏi "Dùng ngay?" hoặc cất vào túi. Quầy ▸ **Túi đồ**: chạm món để dùng. Đồ lâu dài (hạt giống, đồ chơi vườn, phụ kiện, trang trí) vẫn ở quầy như trước.
-- **Quảng cáo tự nguyện** (nút trong quầy hàng):
+  Mua thuốc / pháo xong hỏi "Dùng ngay?" hoặc cất vào túi. Quầy ▸ **Túi đồ**: chạm món để dùng. 
+- **Không còn trong quầy (22/12):** hạt giống, đồ chơi vườn, phụ kiện, trang trí, quảng cáo. Món đã mua từ trước vẫn còn trong vườn / trên người bé. Bật lại: `Features.SeedShop`, `Features.DurableGoods`, `Features.ShopAds`.
+- **Quảng cáo tự nguyện** *(đang ẩn, `Features.ShopAds`)*:
   - Chọn **+10 Coin** hoặc **+20 năng lượng** cho thú. Thú còn ≥ 90 năng lượng thì không mời xem loại năng lượng.
   - Tối đa **5 lượt / ngày**, tính chung cả 2 loại. Qua 0 giờ (giờ trên máy) là có lại 5 lượt. Chỉnh đồng hồ lùi không được thêm lượt.
   - Phải xem hết mới có thưởng. Bỏ qua giữa chừng thì không có thưởng nhưng cũng không mất lượt.
   - Bản dev là **quảng cáo giả lập 3 giây** (màn tối có đếm ngược + nút Bỏ qua). Phase 5.3 thay bằng quảng cáo thật.
-- Số liệu: giá món quầy ở `ShopCatalog` (`Core/Economy/ShopGoods.cs`), còn lại ở `EconomyConfig` trong `GameConfig.cs`. Model món quầy: `Docs/SHOP_MODELS_TODO.md`.
+- Số liệu: giá món quầy ở `ShopCatalog` (`Core/Economy/ShopGoods.cs`), còn lại ở `EconomyConfig` trong `GameConfig.cs`. Model còn thiếu: `Docs/MODELS_TODO.md`.
 
 ## Thông báo nhắc chăm bé (Phase 4.5, thông báo cục bộ)
 
@@ -353,12 +354,12 @@ Có 2 chế độ, tự chọn theo file `Assets/PawAI/Resources/PawAIServer.txt
     - Khựng hình một nhịp khi trúng đòn.
     - Rung camera khi chí mạng / phản đòn / Ultimate.
     - Hạ gục thì chậm lại 1 giây.
-  - Thẻ kết quả hiện Elo trước → sau, lên / xuống bậc, thắng +30 Coin. **Bỏ cuộc** tính là thua.
+  - Thẻ kết quả hiện Elo trước → sau, lên / xuống bậc, thắng +20 Coin. **Bỏ cuộc** tính là thua.
 - Thú ốm / đang ngủ không đấu được. Bậc cao nhất của thú được ghi lên bia mộ khi thú mất.
 
 ## Đồ chơi (Phase 8.3)
 
-Quầy hàng ▸ **Đồ chơi cho bé...**, mua 1 lần là có mãi, nằm sẵn trong vườn:
+*Quầy không bán các món này nữa (22/12, `Features.DurableGoods`): bé chưa có đồ chơi thì được tặng sẵn **bóng cao su**, 2 món kia chỉ người đã mua từ trước mới có.*
 
 | Món | Giá | Chơi thế nào |
 |---|---|---|
@@ -371,7 +372,7 @@ Quầy hàng ▸ **Đồ chơi cho bé...**, mua 1 lần là có mãi, nằm s�
 
 ## Phụ kiện + trang trí vườn (Phase 5.2, có tác dụng từ Phase 8.4)
 
-Cả 2 đều mua ở quầy hàng, mua 1 lần là có mãi. Đồ là của người chơi nên thú mất vẫn còn, thú mới nở vẫn đeo được. Không đổi chỉ số trận (đấu công bằng), nhưng mỗi món giúp chăm thú và thú dùng được (bảng dưới, chi tiết GDD G20):
+*Đang ẩn khỏi quầy (22/12, `Features.DurableGoods`): món đã mua vẫn dùng được; lên Adult vẫn được tặng 1 món trang trí theo hệ, lên Ultimate tặng 120 Coin thay vương miện.* Mua 1 lần là có mãi. Đồ là của người chơi nên thú mất vẫn còn, thú mới nở vẫn đeo được. Không đổi chỉ số trận (đấu công bằng), nhưng mỗi món giúp chăm thú và thú dùng được (bảng dưới, chi tiết GDD G20):
 
 | Món | Tác dụng | Thú dùng thế nào |
 |---|---|---|
@@ -419,7 +420,7 @@ Tác dụng tính cả lúc tắt app. Quầy hàng ghi tác dụng ngay cạnh 
   - **Vườn**: ép giờ ngày / đêm, ép thời tiết, vườn rau **Chín hết** / **+5 hạt** / **+3 mỗi quả**, hồ tắm **Ra hồ tắm** / **Ướt sũng** / **Lau khô**, bộ não AI (tính nết, trạng thái AI trên máy, câu nghĩ, điều mong hôm nay) **Việc hôm nay** / **Ngẫm lại** / **Nghĩ câu nói** / **Tính nết mới** / **Bộ não AI**.
   - **Săn**: sao + màn kế, **Bản đồ** / **Mở hết (1 sao)** / **Xóa tiến độ** / **Sân tập**; Coin **+100** / **-100**; quà mỗi ngày + **Sang ngày mới**.
   - **Máy**: máy chủ (địa chỉ, trạng thái, nối lại), thông báo (lịch sẽ hẹn, **Thử sau 10 giây**), soát model 3D, fps, **Thú mới**.
-- Nút của tính năng đang gác (đi dạo, PvP / đấu bot / đấu trường / rank, dạy trò, bếp, quầy hàng / phụ kiện / quảng cáo, sổ tay đầy đủ / ảnh, nhiệm vụ ngày, đổi loài) tự hiện lại khi bật cờ ở `Core/Features.cs`. Công tắc cũ (vườn khối, thú tạm, thân da liền, tắt model ngoài, "tính năng gác lại") đã bỏ; giá trị cũ còn lưu trong máy bị xóa lúc mở app.
+- Nút của tính năng đang gác (đi dạo, PvP / đấu bot / đấu trường / rank, dạy trò, bếp, phụ kiện / trang trí / đồ chơi vườn, hạt giống trong quầy, quảng cáo, sổ tay đầy đủ / ảnh, nhiệm vụ ngày, đổi loài) tự hiện lại khi bật cờ ở `Core/Features.cs`. Công tắc cũ (vườn khối, thú tạm, thân da liền, tắt model ngoài, "tính năng gác lại") đã bỏ; giá trị cũ còn lưu trong máy bị xóa lúc mở app.
 - **Ô báo lỗi** (`App/ErrorConsole.cs`, thay ô console nhỏ của Unity trên bản Development): có lỗi thì góc trên phải hiện nút đỏ **LỖI (n)**, lần lỗi đầu trên điện thoại tự mở. Bảng nền tối chữ to, dòng đầu ghi bản game / máy / giờ; lỗi giống nhau gom 1 dòng (×số lần), mới nhất ở trên, kèm 5 dòng stack đã rút gọn. Nút **Sao chép** (chép cả báo cáo dạng chữ, dán vào chat được), **Xóa**, **Cả cảnh báo**, **Đóng**.
 - Đang chơi thì màn hình không tự tắt (`Screen.sleepTimeout`, mọi bản build); ẩn app thì trả lại cài đặt của máy.
 - Phím tắt: `1` tua +1 giờ · `2` +6 giờ · `3` +24 giờ · `N` in 4 nhu cầu ra Console.
@@ -458,3 +459,5 @@ dotnet build Tools/UnityCompileCheck
 | `Assets/PawAI/Editor` | Menu Setup Project · tự đặt thông số import FBX Gen 1 |
 | `Tools/Blender` | Bộ dựng thú Gen 1 bằng script + xuất / kiểm tra FBX |
 | `Tools/LogicTests` · `Tools/UnityCompileCheck` | Test logic / compile thử code Unity bằng dotnet |
+| `Tools/AsmdefCheck` | Compile từng asmdef riêng như Unity (bắt lỗi test dùng member `internal`, asmdef thiếu tham chiếu): `python3 Tools/AsmdefCheck/check.py` |
+| `Tools/EconomyBalance` | Mô phỏng thu / chi Coin 30 ngày (`Docs/ECONOMY.md`) |

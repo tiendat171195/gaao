@@ -99,3 +99,6 @@ __pycache__/
 !/Tools/TowerBalance/TowerBalance.csproj
 /Tools/TowerBalance/bin/
 /Tools/TowerBalance/obj/
+/Tools/EconomyBalance/bin/
+/Tools/EconomyBalance/obj/
+/Tools/AsmdefCheck/obj/

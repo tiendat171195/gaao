@@ -1,5 +1,7 @@
 # PawAI — Model quầy hàng (quầy làm lại 18/12/2026, GDD G62)
 
+> **22/12: danh sách model còn thiếu nay gộp ở `Docs/MODELS_TODO.md`.** File này giữ để tra cỡ và prompt hàng quầy (14 món đã có đủ).
+
 > **18/12:** đã có đủ `Zone_Shop` + 13 `Shop_*` trong `Resources/Garden/Props`. Xem `Docs/RAW_GLB.md` mục 18/12 tối.
 
 

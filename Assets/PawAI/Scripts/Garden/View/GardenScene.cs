@@ -341,7 +341,7 @@ namespace PawAI.Garden.View
 
             _log.Info("[PawAI] Vườn sẵn sàng · chạm đất = thú chạy tới · chạm 2 lần = thú tới đó làm việc (hồ = tắm, ổ = ngủ) · kéo đất = kéo camera · chạm thú = bé mừng · " +
                       "kéo trên người thú = vuốt ve · chạm khay trước nhà gỗ = chọn món (hạt / cá / táo / sữa), bé ra ăn · " +
-                      "chạm quầy hàng (trước bên phải) = mua đồ / xem quảng cáo · chạm hòm thư (cạnh cổng đấu trường) = cài đặt · " +
+                      "chạm quầy hàng (trước bên trái) = mua đồ ăn, thuốc, pháo hoa · chạm hòm thư (cạnh cổng đấu trường) = cài đặt · " +
                       "vuốt bóng = ném cho bé nhặt · kéo cần lông vũ = bé vồ · chạm máy bong bóng = thổi · " +
                       "chạm ghế = bé ra ngồi · chạm đèn lồng = lấp lánh · chạm cối xay gió = bé ăn bánh · chạm vòm hoa = gọi bướm · " +
                       "chạm luống rau = gieo / tưới / hái · chạm giỏ quả (cạnh chòi ăn) = cho bé ăn quả · " +

@@ -14,7 +14,8 @@ namespace PawAI.App
     /// <summary>
     /// Quầy hàng làm lại (Dat 18/12). Luật ở <see cref="ShopService"/> / <see cref="ShopCatalog"/>; đây chỉ nối UI:
     /// <list type="bullet">
-    /// <item>Thẻ chính: Thức ăn · Đồ chơi 1 lần · Thuốc &amp; vitamin · Túi đồ · đồ lâu dài (hạt giống, đồ chơi vườn, phụ kiện, trang trí) · quảng cáo.</item>
+    /// <item>Thẻ chính (<see cref="ShopMenu"/>): Thức ăn · Pháo hoa &amp; đèn trời · Thuốc &amp; vitamin · Túi đồ. Mục của quầy cũ (hạt giống, đồ chơi
+    /// vườn, phụ kiện, trang trí, quảng cáo) đang gác, chỉ hiện khi bật Features.SeedShop / DurableGoods / ShopAds.</item>
     /// <item>Kệ: từng món (gói mấy phần, giá, tác dụng, đang có mấy). Mua đồ chơi / thuốc xong hỏi "Dùng ngay?".</item>
     /// <item>Túi đồ: các món đang có; thức ăn cho ăn ở khay chòi ăn, còn lại chạm để cho bé dùng.</item>
     /// <item>Pháo hoa / đèn trời: ShopService chọn phản ứng theo tính cách → vườn diễn (ToyShowView + GardenHabits.Show).</item>
@@ -75,23 +76,31 @@ namespace PawAI.App
                 enabled.Add(on);
                 actions.Add(act);
             }
-            Add("Thức ăn · hạt, cá, táo, sữa, pate, cháo", UiIcon.Bowl, () => OpenShelf(ShopShelf.Food));
-            Add("Đồ chơi 1 lần · pháo hoa, đèn trời", UiIcon.Sparkle, () => OpenShelf(ShopShelf.Toy));
-            Add("Thuốc & vitamin · chữa bệnh, thêm sức", UiIcon.Plus, () => OpenShelf(ShopShelf.Care));
             int kinds = shop.InBag().Count;
-            Add("Túi đồ" + (kinds > 0 ? " · " + kinds + " loại món" : " · trống"), UiIcon.Bag, OpenBag);
-            if (_services.TryGet(out FarmService _)) Add("Hạt giống cho vườn rau...", UiIcon.Leaf, OpenSeeds);
-            Add("Đồ chơi trong vườn (mua 1 lần, có mãi)...", UiIcon.Ball, OpenToys);
-            Add("Phụ kiện cho bé...", UiIcon.Gift, OpenAccessories);
-            Add("Trang trí vườn...", UiIcon.Home, OpenDecor);
-            AdRefusal coinAd = eco.CanWatchAd(AdReward.Coins);
-            Add("Xem quảng cáo: +" + e.AdCoins + " Coin" + AdNote(coinAd), UiIcon.Play, () => WatchAd(AdReward.Coins), coinAd == AdRefusal.None);
-            AdRefusal energyAd = eco.CanWatchAd(AdReward.Energy);
-            Add("Xem quảng cáo: +" + e.AdEnergy.ToString("0") + " năng lượng" + AdNote(energyAd), UiIcon.Play, () => WatchAd(AdReward.Energy),
-                energyAd == AdRefusal.None);
+            foreach (ShopEntry entry in ShopMenu.Entries(_services.TryGet(out FarmService _)))
+                switch (entry)
+                {
+                    case ShopEntry.Food: Add("Thức ăn · hạt, cá, táo, sữa, pate, cháo", UiIcon.Bowl, () => OpenShelf(ShopShelf.Food)); break;
+                    case ShopEntry.OneTimeToys: Add("Pháo hoa & đèn trời · đốt 1 lần cho bé xem", UiIcon.Sparkle, () => OpenShelf(ShopShelf.Toy)); break;
+                    case ShopEntry.Care: Add("Thuốc & vitamin · chữa bệnh, thêm sức", UiIcon.Plus, () => OpenShelf(ShopShelf.Care)); break;
+                    case ShopEntry.Bag: Add("Túi đồ" + (kinds > 0 ? " · " + kinds + " loại món" : " · trống"), UiIcon.Bag, OpenBag); break;
+                    case ShopEntry.Seeds: Add("Hạt giống cho vườn rau...", UiIcon.Leaf, OpenSeeds); break;
+                    case ShopEntry.GardenToys: Add("Đồ chơi trong vườn (mua 1 lần, có mãi)...", UiIcon.Ball, OpenToys); break;
+                    case ShopEntry.Accessories: Add("Phụ kiện cho bé...", UiIcon.Gift, OpenAccessories); break;
+                    case ShopEntry.Decor: Add("Trang trí vườn...", UiIcon.Home, OpenDecor); break;
+                    case ShopEntry.AdCoins:
+                        AdRefusal coinAd = eco.CanWatchAd(AdReward.Coins);
+                        Add("Xem quảng cáo: +" + e.AdCoins + " Coin" + AdNote(coinAd), UiIcon.Play, () => WatchAd(AdReward.Coins), coinAd == AdRefusal.None);
+                        break;
+                    case ShopEntry.AdEnergy:
+                        AdRefusal energyAd = eco.CanWatchAd(AdReward.Energy);
+                        Add("Xem quảng cáo: +" + e.AdEnergy.ToString("0") + " năng lượng" + AdNote(energyAd), UiIcon.Play, () => WatchAd(AdReward.Energy),
+                            energyAd == AdRefusal.None);
+                        break;
+                }
             Add("Thôi", UiIcon.Close, null);
             string food = FoodSummary(shop);
-            string body = "Bạn có " + eco.Coins + " Coin · quảng cáo còn " + eco.AdsLeftToday + "/" + eco.MaxAdsPerDay + " lượt hôm nay\n" +
+            string body = "Bạn có " + eco.Coins + " Coin" + (Features.ShopAds ? " · quảng cáo còn " + eco.AdsLeftToday + "/" + eco.MaxAdsPerDay + " lượt hôm nay" : "") + "\n" +
                           (food.Length > 0 ? "Đồ ăn trong túi: " + food : "Túi hết đồ ăn: mua ở kệ Thức ăn để cho bé ăn ở khay chòi ăn");
             GardenUi.ShowChoice("Quầy hàng", body, labels.ToArray(), i => actions[i]?.Invoke(), enabled.ToArray(), icons.ToArray());
         }

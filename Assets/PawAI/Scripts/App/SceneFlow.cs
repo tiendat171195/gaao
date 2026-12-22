@@ -318,7 +318,7 @@ namespace PawAI.App
                                 });
         }
 
-        /// <summary>Bản đồ Săn quái: tổng sao, nút "Đánh tiếp" màn kế, 5 vùng (vùng chưa mở xám).</summary>
+        /// <summary>Bản đồ Săn quái: tổng sao, nút "Đánh tiếp" màn kế, 3 chương của Phase 1 (chương chưa mở xám).</summary>
         public static void OpenHuntMap()
         {
             if (Garden == null || InFight || !_services.TryGet(out AdventureService adv)) return;
@@ -351,7 +351,7 @@ namespace PawAI.App
             float energy = pets.HasPet ? pets.Current.Needs.Energy : 0f;
             string body = "Săn quái rừng theo từng đợt · tổng ★ " + adv.TotalStars + "/" + adv.MaxStars + " · năng lượng bé " + energy.ToString("0") + "/100" +
                           " (mỗi lần săn tốn " + new BattleSessionConfig().FightEnergyCost.ToString("0") + ")\n" +
-                          "Thắng = 1 sao · còn ≥ 40% máu = 2 sao · ≥ 70% = 3 sao. Hạ trùm để mở vùng sau.";
+                          "Thắng = 1 sao · còn ≥ 40% máu = 2 sao · ≥ 70% = 3 sao. Hạ trùm để mở chương sau.";
             GardenUi.ShowChoice("Thám hiểm", body, labels.ToArray(), i => actions[i]?.Invoke(), enabled.ToArray());
         }
 
@@ -389,7 +389,7 @@ namespace PawAI.App
             AdventureStage s = adv.Stages[stage];
             AdventureConfig c = adv.Config;
             int stars = adv.StarsOf(stage);
-            string reward = stars == 0 ? "Thắng lần đầu: +" + s.Coins + " Coin" + (s.Boss ? " + mở vùng sau" : "")
+            string reward = stars == 0 ? "Thắng lần đầu: +" + s.Coins + " Coin" + (s.Boss && s.Region + 1 < adv.Regions.Count ? " + mở chương sau" : "")
                           : stars < 3 ? "Mỗi sao mới: +" + Mathf.RoundToInt(s.Coins * c.NewStarCoinFactor) + " Coin"
                           : "Đủ 3 sao · thắng lại: +" + Mathf.Max(1, Mathf.RoundToInt(s.Coins * c.RepeatCoinFactor)) + " Coin";
             HuntPlan plan = adv.PlanFor(stage);

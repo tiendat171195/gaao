@@ -1,5 +1,7 @@
 # PawAI — Model bữa ăn cần gen (bữa ăn từ từ, 16/12/2026)
 
+> **22/12: danh sách model còn thiếu nay gộp ở `Docs/MODELS_TODO.md`.** File này giữ để tra tên phần tách và prompt của món ăn (món 1–7 đã có; `Prop_FoodTrayMenu` không cần nữa, menu nay là thẻ).
+
 > **18/12:** đã có model cho tô, đĩa, chén sữa, hạt, cá, táo cắt lát, bánh quy (ô khai báo trong `PropCatalog`, `MealView` gắn sẵn). Xem `Docs/RAW_GLB.md` mục 18/12 tối.
 
 

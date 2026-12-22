@@ -373,6 +373,9 @@ namespace PawAI.Core
         /// <summary>Lên Teen được bấy nhiêu hạt việt quất.</summary>
         public int TeenBlueberrySeeds = 3;
 
+        /// <summary>Lên Ultimate lúc phụ kiện đang gác (Features.DurableGoods tắt): tặng bấy nhiêu Coin thay cho vương miện.</summary>
+        public int UltimateGiftCoins = 120;
+
         /// <summary>Mỗi sao Ultimate mới được bấy nhiêu Coin.</summary>
         public int UltimateStarCoins = 50;
 

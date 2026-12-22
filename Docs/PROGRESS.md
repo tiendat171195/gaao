@@ -826,7 +826,18 @@
 
 ## Tiếp theo
 
-- **Thử quầy hàng làm lại (18/12, nhánh claude/element-habits):** file lưu cũ lên bản 16 được túi mở đầu (6 hạt, 2 sữa, 2 táo, 1 vitamin). Chạm khay chòi ăn xem "còn N"; bảng DEV ▸ Coin ▸ **Hết đồ ăn** rồi cho ăn để thấy nút "Ra quầy mua"; −100 Coin vài lần + để bé đói xem bát cứu đói. Quầy ▸ Đồ chơi 1 lần ▸ Pháo hoa lớn ▸ Đốt ngay (DEV ▸ **Đổi phản ứng** để xem lần lượt ngắm / núp cây / chui bụi / trốn góc). Gửi ảnh / video pháo hoa (nổ có lọt khung camera không) + thẻ quầy. Có GLB thì đổi sang FBX theo `Docs/SHOP_MODELS_TODO.md`.
+- **Dat thử trong Unity (22/12, nhánh claude/element-habits):**
+  1. Pull, mở Unity: Console không lỗi đỏ, **Window ▸ General ▸ Test Runner ▸ EditMode** chạy được (lỗi CS0117 `DuelConfig.At` hết).
+  2. Trong cửa sổ Project mở `Resources/Pets/Species/Cat_Ultimate_Steel` (hoặc kéo vào Scene), xoay quanh nhìn ngực, cổ, bụng: hết chấm đen. Bảng DEV chưa có nút ép dáng hệ Thép, nên xem trong game cần bé lên Ultimate hệ Thép.
+  3. Quầy hàng (góc trái phía trước): thẻ chỉ có Thức ăn · Đồ chơi 1 lần · Thuốc & vitamin · Túi đồ. File lưu mới: có sẵn quả bóng trong vườn.
+  4. Trên điện thoại, chạm đúp vào bãi cỏ, hồ, ổ ngủ, mái nhà gỗ, ghế: bé chạy tới đúng chỗ chạm đầu tiên.
+  5. Bản đồ săn chỉ có 3 chương; thắng trùm chương 3 không báo "mở chương sau".
+  6. Trứng nằm giữa vườn trên cỏ (không trong nhà); mèo chạy mặt hướng về phía trước ở vườn, đi dạo, săn, 1vs1.
+  7. Chơi vài ngày xem Coin: thưởng tháp / thám hiểm / sổ quái đã giảm (`Docs/ECONOMY.md`), thấy ít quá hay nhiều quá thì báo.
+- **Dat cần quyết:** quầy có bán lại hạt giống không (đang ẩn cùng đồ cũ); chỗ tiêu Coin lâu dài mới sau tháng đầu.
+- **Gen model đợt sau:** `Docs/MODELS_TODO.md` mục 1 (8 món, 3 quái Leo tháp trước).
+
+- **Thử quầy hàng làm lại (18/12):** file lưu cũ lên bản 16 được túi mở đầu (6 hạt, 2 sữa, 2 táo, 1 vitamin). Chạm khay chòi ăn xem "còn N"; bảng DEV ▸ Coin ▸ **Hết đồ ăn** rồi cho ăn để thấy nút "Ra quầy mua"; −100 Coin vài lần + để bé đói xem bát cứu đói. Quầy ▸ Đồ chơi 1 lần ▸ Pháo hoa lớn ▸ Đốt ngay (DEV ▸ **Đổi phản ứng** để xem lần lượt ngắm / núp cây / chui bụi / trốn góc). Gửi ảnh / video pháo hoa (nổ có lọt khung camera không) + thẻ quầy.
 
 - **Thử Phase 1 gộp (nhánh claude/phase1-merged):** pull nhánh, mở Unity, **PawAI ▸ Setup Project**, build Dev, cài lại app (gói `com.tiedee.pawai`). Chơi bằng file lưu mới: trứng nở → hướng dẫn 8 bước; bỏ đói / không chơi / không tắm để xem bé tự báo nhu cầu; ném bóng tặng sẵn xem bé khều; ngồi xem vườn (gió, mây, bướm, mưa ở DEV ▸ thời tiết), thả bé xuống hồ xem sóng bơi; mấy ngày liền giờ ăn xem bé tự ra chòi đợi; biển gỗ ▸ Săn quái chương 1 (mục tiêu, nút Vồ, trùm 2 giai đoạn). Gửi tôi lỗi Console + ảnh / video.
 
@@ -944,6 +955,7 @@
 - Test máy chủ: `dotnet test Server/PawAI.Server.Tests` (khoảng 10 giây, chạy máy chủ thật ở cổng ngẫu nhiên). Chạy thử máy chủ: `cd Server/PawAI.Server && dotnet run` (cổng 5080).
 - Kiểm tra code logic theo bộ thư viện của Unity: `dotnet build Tools/NetStandardCheck` (.NET Standard 2.1). Code logic dùng API mới của .NET 8 thì bước này báo lỗi.
   - Bước này biên dịch luôn test EditMode với **NUnit 3.5.0** (bản Unity Test Framework 1.5 dùng). LogicTests chạy NUnit 3.14 nên không thấy lỗi kiểu `Is.AnyOf` (Unity báo lỗi + vào Safe Mode, đã gặp 1 lần).
+- **Compile từng asmdef riêng như Unity:** `python3 Tools/AsmdefCheck/check.py` (thêm `--no-packages` = máy chưa cài package tùy chọn, `--player` = bản build không có Editor / test). LogicTests và UnityCompileCheck gộp mọi file vào 1 assembly nên **không thấy** lỗi test dùng member `internal` hay asmdef thiếu tham chiếu (CS0117 `DuelConfig.At` ngày 16/12). Chạy trước mỗi lần push có đổi test hoặc asmdef.
 - Compile check nhánh chạy trên điện thoại (thông báo): `dotnet build Tools/UnityCompileCheck "-p:DefineConstants=UNITY_ANDROID%3BPAWAI_NOTIFICATIONS" -o <thư mục tạm>`. Sau đó build lại thường bằng `--no-incremental`.
   - Phase 14: chạy thêm `UNITY_ANDROID%3BPAWAI_NOTIFICATIONS%3BPAWAI_LLM` và `UNITY_IOS%3BPAWAI_NOTIFICATIONS%3BPAWAI_LLM` (nhánh có plugin LLMUnity). Chế độ thường đã có `PAWAI_LLM`. Stub LLMUnity (`LlmUnityStubs.cs`) không phải API Unity nên công cụ soát API không soát; nâng cấp plugin thì soát tay theo mã nguồn LLMUnity.
 - Soát API (`python3 Tools/ApiAudit/api_audit.py Tools/UnityCompileCheck/UnityStubs.cs <UnityCsReference>`, chạy trong thư mục tạm vì script ghi `api_report.txt` ra thư mục đang đứng): mục "VẤN ĐỀ" có dòng `MODULE CHƯA BẬT` = phải thêm gói `com.unity.modules.<tên>` vào `Packages/manifest.json`.
@@ -956,7 +968,7 @@
 - Máy chủ biên dịch chung `Core / Pet / Battle / Online`: thêm file logic mới vào 4 thư mục này là máy chủ có luôn; dùng `using` tới Garden / Economy trong Online sẽ làm hỏng build máy chủ.
 - Compile thử code Unity: `dotnet build Tools/UnityCompileCheck` (stub ở `UnityStubs.cs`; dùng API Unity mới thì thêm stub).
 - Vật liệu tự sáng (đom đóm, đèn đêm) cần `Assets/PawAI/Resources/PawAI/GlowBase.mat` (URP Unlit). Menu Build tự tạo nếu thiếu; trong Editor thiếu file thì dùng tạm shader tìm trực tiếp.
-- File game đang là phiên bản 15 (16/12: bữa ăn + khát nước). Thêm dữ liệu mới vào `GameSave` thì tăng `GameSave.CurrentVersion` + để getter ở `PetService` tự tạo khi file cũ chưa có.
+- File game đang là phiên bản 16 (18/12: túi đồ). Thêm dữ liệu mới vào `GameSave` thì tăng `GameSave.CurrentVersion` + để getter ở `PetService` tự tạo khi file cũ chưa có.
 - Môi trường cloud riêng `gaao` có setup script cài sẵn Blender + .NET + restore NuGet (chưa kiểm chứng ở session mới).
 - `ProjectVersion.txt` đặt `6000.3.0f1`. Mở bằng bản 6.3 khác thì Unity tự cập nhật file này.
 - Bản Blender của Ubuntu không có OpenImageDenoise, nên script đã tắt denoise.
@@ -1165,3 +1177,13 @@
   - `GiftBoxView`: model hộp quà, nắp tách riêng bật lên khi mở. `GardenBuilder`: hòm thư có cờ model lật lên / xuống; khay ăn mặt sàn 0,37.
   - Đã có sẵn chỗ gắn từ trước nên chỉ cần file: quầy hàng `Zone_Shop` + 13 món `Shop_*`, `ArenaGate`, `Dummy_0`, `Decor_Lanterns`, `Prop_FruitBasket`, 4 quả trong giỏ, `Tree_Birch` mới.
   - Test: sửa `Fit_LongAxis_Turns90` (luống theo X), `FoodTray_IsTheEmptiedModel` (khay mới). 1273 logic qua, compile check qua. Chưa thử trong Unity / trên máy: cỡ luống + cây trên luống, nắp hộp quà, cờ hòm thư, món ăn trong tô / đĩa, sữa.
+
+- **22/12/2026 — Quầy gọn lại, soát compile từng assembly, soát lỗi cũ, danh sách model** (Dat: "Ẩn các mục cũ đó, quầy chỉ còn thức ăn, pháo hoa / đèn trời, thuốc, vitamin, nước tăng lực"; "Soát toàn bộ test assembly"; "Soát các lỗi cũ còn ghi mở"; "Cập nhật một danh sách trong Docs các model còn dựng bằng code"):
+  - **Quầy:** `Economy/ShopMenu.cs` quyết định mục nào hiện: Thức ăn · Đồ chơi 1 lần · Thuốc & vitamin · Túi đồ. Cờ mới `Features.DurableGoods` (phụ kiện, trang trí, đồ chơi vườn) và `Features.ShopAds` (quảng cáo) mặc định tắt; hạt giống theo `Features.SeedShop`. Món đã mua vẫn còn. Đổi theo: bé chưa có đồ chơi được tặng quả bóng, lên Ultimate tặng 120 Coin thay vương miện, sửa mẹo + hướng dẫn nhắc món cũ.
+  - **Coin:** dự báo 18/12 bỏ sót Coin Leo tháp, sổ quái, 1vs1, sinh nhật và tính nhầm nhiệm vụ đang ẩn. Tính đủ thì ví ngày 30 là 2.600 / 6.050 / 13.551 → giảm thưởng: tháp 3 + 0,2 × tầng, rương 15 + 5b / 10 + 5b, thám hiểm 4 + màn, sổ quái 3 / 8 / 15 / 40 và 8 / 12 / 20 / 40. Nay ví ngày 30: 897 / 1.335 / 1.761, thấp nhất > 270. `Docs/ECONOMY.md` viết lại.
+  - **Compile:** `Tools/AsmdefCheck` dựng 1 project cho mỗi asmdef với đúng tham chiếu khai báo, như Unity. Thử đổi `DuelConfig.At` về `internal` thì ra đúng CS0117 ở `CatKitTests`; trả lại thì cả 15 asmdef đạt ở 3 chế độ. Không còn chỗ nào test dùng member `internal` / `private` của assembly khác.
+  - **Cat_Ultimate_Steel chấm đen:** 2 nguyên nhân, đều đã sửa. Ảnh màu có 408 đốm tối (`Tools/Blender/clean_fur_spots.py` tô lại theo màu lông quanh đó); lưới có 87 lỗ nhỏ nhìn xuyên vào trong (`Tools/Blender/close_pinholes.py` vá bằng 89 tam giác, đỉnh / xương / trọng số giữ nguyên). Cổ bên trái còn vài tam giác nâu nhạt rất mờ.
+  - **Chạm đúp sai bé đi:** cửa sổ 0,45 s, bán kính theo mật độ màn hình (60 px × tỉ lệ, trước cố định nên màn nét cao hay trượt); đích là chỗ chạm đầu; chạm trúng mái nhà / ghế thì tính khu của vật đó thay vì mặt đất phía sau.
+  - **Đã sửa từ trước, xác nhận lại:** săn chỉ có 3 chương (sửa thêm chữ "mở chương sau" ở trùm cuối); ổ trứng ở (0,9; −0,9) giữa vườn, thêm test chặn nằm trong nhà / khu khác; mèo quay sai hướng sửa ở 9204056, cả 12 FBX mèo cùng nhìn một hướng.
+  - **Model:** `Docs/MODELS_TODO.md` là danh sách duy nhất (8 món nên gen, trong đó Heo Rừng, Thủ Lĩnh Heo Rừng, Người Đá Pha Lê của Leo tháp chưa có chỗ nạp trong code). README, GDD G62 sửa theo.
+  - Test: 1278 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường, Android, iOS, bản phát hành) 0 lỗi. `ServerTests` trước đó đỏ 1 test vì ghi cứng 30 Coin thắng 1vs1, nay đọc từ config. Chưa chạy trong Unity thật.

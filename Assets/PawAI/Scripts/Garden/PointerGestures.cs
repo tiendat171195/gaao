@@ -113,13 +113,23 @@ namespace PawAI.Garden
             RadiusPx = radiusPx;
         }
 
+        /// <summary>
+        /// Bộ đếm cho vườn theo mật độ điểm ảnh (`dpiScale` = dpi / 160): 60 px chỉ ~4 mm trên máy 400 dpi, 2 lần chạm của ngón tay
+        /// thường lệch hơn thế nên trước đây hay bị tính thành 2 lần chạm rời.
+        /// </summary>
+        public static DoubleTapDetector ForScreen(float dpiScale) => new DoubleTapDetector(0.45f, 60f * System.Math.Max(1f, dpiScale));
+
+        /// <summary>Chạm ở đây lúc này có thành lần thứ 2 không (chưa ghi nhận gì).</summary>
+        public bool WouldDouble(Vector2 position, double time) =>
+            _pending && time - _time <= WindowSeconds && Vector2.Distance(position, _pos) <= RadiusPx;
+
         /// <summary>Đang chờ lần chạm thứ 2.</summary>
         public bool Pending => _pending;
 
         /// <summary>1 lần chạm: true = đây là lần thứ 2 (đủ nhanh, đủ gần) → chạm 2 lần; false = lần đầu (chờ lần sau).</summary>
         public bool Tap(Vector2 position, double time)
         {
-            if (_pending && time - _time <= WindowSeconds && Vector2.Distance(position, _pos) <= RadiusPx)
+            if (WouldDouble(position, time))
             {
                 _pending = false;
                 return true;

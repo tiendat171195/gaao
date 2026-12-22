@@ -208,8 +208,8 @@ namespace PawAI.App
                 if (GUILayout.Button("+25", _button)) pets.SetNeedForDebug(Needs[i], n.Get(Needs[i]) + 25f);
                 GUILayout.EndHorizontal();
             }
-            CarePerks k = pets.Perks;   // tác dụng của đồ mua ở quầy hàng (Phase 8.4, gác ở Phase 1)
-            if (Features.Shop && k.Any)
+            CarePerks k = pets.Perks;   // tác dụng của phụ kiện / trang trí (Phase 8.4, gác ở Phase 1)
+            if (Features.DurableGoods && k.Any)
                 GUILayout.Label($"Đồ đã mua: hao chậm no {k.SatietyCut:P0} · sạch {k.HygieneCut:P0} · năng lượng {k.EnergyCut:P0} · " +
                                 $"vui {k.MoodCut:P0} · ngủ hồi nhanh {k.SleepBoost:P0}", _small);
         }
@@ -259,7 +259,7 @@ namespace PawAI.App
             GUILayout.Label($"{bond.Title} (cấp {bond.Level}) · {bond.Points:0}/{bond.NextAt:0} · hôm nay {bond.TodayPoints:0}/{bond.DailyCap:0}" +
                             (bond.GreetingPending ? " · chờ chào" : "") + (bond.GiftReady ? " · có quà" : ""), _label);
             GUILayout.Label($"Quả khoái: {CropNames.Of(bond.FavoriteFruit)}{(bond.FruitKnown ? "" : " (chưa lộ)")}" +
-                            (Features.Shop ? $" · đồ chơi khoái: {ToyNames.Of(bond.FavoriteToy)}{(bond.ToyKnown ? "" : " (chưa lộ)")}" : ""), _small);
+                            (Features.DurableGoods ? $" · đồ chơi khoái: {ToyNames.Of(bond.FavoriteToy)}{(bond.ToyKnown ? "" : " (chưa lộ)")}" : ""), _small);
             TrickService tricks = Features.Tricks && S.TryGet(out TrickService t) ? t : null;
             MemoryService mem = Features.Book && S.TryGet(out MemoryService m) ? m : null;
             WalkService walks = Features.Walks && S.TryGet(out WalkService w) ? w : null;
@@ -658,7 +658,7 @@ namespace PawAI.App
             Section("Coin · quà mỗi ngày");
             WalletData w = S.Get<PetService>().Wallet;
             string total = w != null ? $" · đã nhận {w.Earned} / đã tiêu {w.Spent}" : "";
-            GUILayout.Label($"Coin: {eco.Coins}{total}" + (Features.Shop ? $" · quảng cáo còn {eco.AdsLeftToday}/{eco.MaxAdsPerDay}" : ""), _label);
+            GUILayout.Label($"Coin: {eco.Coins}{total}" + (Features.ShopAds ? $" · quảng cáo còn {eco.AdsLeftToday}/{eco.MaxAdsPerDay}" : ""), _label);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("+100 Coin", _button)) eco.Add(100, "công cụ test");
             if (GUILayout.Button("-100 Coin", _button)) eco.TrySpend(Mathf.Min(100, eco.Coins), "công cụ test");
@@ -681,8 +681,8 @@ namespace PawAI.App
             {
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("Mở quầy hàng", _button)) SceneFlow.OpenShop();
-                if (GUILayout.Button("Trả lượt QC", _button)) eco.ResetAdsForDebug();
-                if (eco.Ads is MockAdService mock && GUILayout.Button(mock.NoFill ? "QC: có lại" : "QC: hết hàng", _button))
+                if (Features.ShopAds && GUILayout.Button("Trả lượt QC", _button)) eco.ResetAdsForDebug();
+                if (Features.ShopAds && eco.Ads is MockAdService mock && GUILayout.Button(mock.NoFill ? "QC: có lại" : "QC: hết hàng", _button))
                     mock.NoFill = !mock.NoFill;
                 GUILayout.EndHorizontal();
                 if (S.TryGet(out ShopService shop))   // quầy làm lại 18/12: túi đồ + pháo hoa

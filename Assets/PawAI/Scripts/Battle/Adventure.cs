@@ -70,8 +70,8 @@ namespace PawAI.Battle
         public float ThreeStarHp = 0.7f;
 
         /// <summary>Coin thắng lần đầu = CoinsBase + CoinsPerStage × số thứ tự màn; trùm ×BossCoinFactor.</summary>
-        public int CoinsBase = 6;
-        public int CoinsPerStage = 2;
+        public int CoinsBase = 4;
+        public int CoinsPerStage = 1;
         public float BossCoinFactor = 2f;
 
         /// <summary>Mỗi sao mới sau sao đầu được thêm bấy nhiêu phần Coin lần đầu; thắng lại (không thêm sao) được bấy nhiêu phần.</summary>
@@ -89,9 +89,9 @@ namespace PawAI.Battle
         /// Trùm ít gặp nên mốc thấp hơn.
         /// </summary>
         public int[] BookMilestones = { 1, 10, 30, 100 };
-        public int[] BookCoins = { 5, 20, 40, 100 };
+        public int[] BookCoins = { 3, 8, 15, 40 };   // 22/12 giảm (Docs/ECONOMY.md)
         public int[] BossBookMilestones = { 1, 3, 10, 25 };
-        public int[] BossBookCoins = { 15, 30, 60, 120 };
+        public int[] BossBookCoins = { 8, 12, 20, 40 };
     }
 
     /// <summary>1 phần thưởng sổ tay quái rừng: hạ đủ `Milestone` con loài `Kind` → +`Coins`.</summary>
@@ -132,9 +132,9 @@ namespace PawAI.Battle
     /// <summary>
     /// Thám hiểm (Phase 7.2, C# thuần): bản đồ 3 chương × 6 màn (Phase 24; trước đó 5 vùng × 5 màn — file lưu cũ tự đổi chỗ sao). Từ Phase 9.2 mỗi màn là 1 lần Săn quái rừng (đánh theo đợt,
     /// khác trận 1-1 PvP — HuntSession / HuntSimulation), màn cuối vùng có trùm.
-    /// Độ khó bám theo giai đoạn tiến hóa (vùng 1 cho Baby ... vùng 5 cho Ultimate): bé lớn lên mới đi xa được.
+    /// Độ khó bám theo giai đoạn tiến hóa (chương 1 cho Baby + Child, chương 2 Teen, chương 3 Adult): bé lớn lên mới đi xa được.
     /// Thắng = 1 sao, còn ≥ 40% / 70% HP = 2 / 3 sao. Coin khi thắng lần đầu, mỗi sao mới, ít hơn khi thắng lại.
-    /// Màn sau mở khi màn trước có sao; thắng trùm thì mở vùng sau. Mỗi trận tốn năng lượng + no như đấu Bot.
+    /// Màn sau mở khi màn trước có sao; thắng trùm thì mở chương sau. Mỗi trận tốn năng lượng + no như đấu Bot.
     /// </summary>
     public sealed class AdventureService
     {

@@ -767,13 +767,13 @@ namespace PawAI.Garden.View
         {
             if (_farm.SeedTotal <= 0)
             {
-                // Phase 1 gác quầy hàng: hạt mua ngay ở vườn rau (Features.SeedShop); tắt cả 2 thì chỉ còn nhặt hạt khi săn quái
-                if (!Features.Shop && !Features.SeedShop)
+                // Phase 1 không bán hạt (Features.SeedShop tắt): chỉ còn nhặt hạt khi săn quái + quà của bé
+                if (!Features.SeedShop)
                 {
                     GardenUi.ShowChoice("Hết hạt giống", "Đi săn quái rừng để nhặt hạt, hoặc chờ quà của bé.", new[] { "Được rồi" }, null);
                     return;
                 }
-                GardenUi.ShowChoice("Hết hạt giống", (Features.Shop ? "Mua hạt ở quầy hàng (trước bên phải)" : "Mua hạt ngay ở đây") +
+                GardenUi.ShowChoice("Hết hạt giống", "Mua hạt ngay ở đây" + (Features.Shop ? " hay ở quầy hàng" : "") +
                                                      ", hoặc đi săn quái rừng để nhặt hạt.",
                                     new[] { "Mua hạt giống", "Thôi" }, i => { if (i == 0) OpenSeedShop?.Invoke(); });
                 return;
@@ -790,7 +790,7 @@ namespace PawAI.Garden.View
                 enabled.Add(n > 0);
                 kinds.Add(k);
             }
-            bool canBuy = Features.Shop || Features.SeedShop;
+            bool canBuy = Features.SeedShop;
             if (canBuy)
             {
                 labels.Add("Mua thêm hạt giống...");

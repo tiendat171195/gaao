@@ -161,24 +161,25 @@ namespace PawAI.Tests
         [Test]
         public void Book_MilestonesPayOnce_BossMilestonesLower_Persist()
         {
+            int[] c = _adv.Config.BookCoins, bc = _adv.Config.BossBookCoins;   // 22/12: số Coin chỉnh trong AdventureConfig (Docs/ECONOMY.md)
             List<BookReward> r1 = _adv.RecordKills(Kills((MonsterKind.Slime, 1)));
             Assert.AreEqual(1, r1.Count);
             Assert.AreEqual(1, r1[0].Milestone);
-            Assert.AreEqual(5, r1[0].Coins);
-            Assert.AreEqual(5, _wallet.Coins);
-            Assert.AreEqual((10, 20), _adv.NextMilestone(MonsterKind.Slime));
+            Assert.AreEqual(c[0], r1[0].Coins);
+            Assert.AreEqual(c[0], _wallet.Coins);
+            Assert.AreEqual((10, c[1]), _adv.NextMilestone(MonsterKind.Slime));
             Assert.AreEqual(0, _adv.RecordKills(Kills((MonsterKind.Slime, 5))).Count, "chưa tới mốc 10");
             List<BookReward> r2 = _adv.RecordKills(Kills((MonsterKind.Slime, 7)));
             Assert.AreEqual(1, r2.Count);
             Assert.AreEqual(10, r2[0].Milestone);
-            Assert.AreEqual(25, _wallet.Coins);
+            Assert.AreEqual(c[0] + c[1], _wallet.Coins);
             List<BookReward> r3 = _adv.RecordKills(Kills((MonsterKind.Slime, 200)));
             Assert.AreEqual(2, r3.Count, "vượt 2 mốc 1 lúc: thưởng cả 2");
             Assert.AreEqual((-1, 0), _adv.NextMilestone(MonsterKind.Slime), "đủ mọi mốc");
-            Assert.AreEqual(165, _wallet.Coins);
+            Assert.AreEqual(c[0] + c[1] + c[2] + c[3], _wallet.Coins);
             List<BookReward> boss = _adv.RecordKills(Kills((MonsterKind.KingSlime, 3)));
             Assert.AreEqual(2, boss.Count, "trùm: mốc 1 và 3 con");
-            Assert.AreEqual(165 + 15 + 30, _wallet.Coins);
+            Assert.AreEqual(c[0] + c[1] + c[2] + c[3] + bc[0] + bc[1], _wallet.Coins);
             Assert.IsTrue(_adv.HasMet(MonsterKind.KingSlime));
             Assert.IsFalse(_adv.HasMet(MonsterKind.Golem));
             Assert.AreEqual(2, _adv.MetCount);

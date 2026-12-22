@@ -1,5 +1,7 @@
 # PawAI — Model vườn còn cần gen (vườn sống động, 11/12/2026)
 
+> **22/12: danh sách model còn thiếu nay gộp ở `Docs/MODELS_TODO.md`.** File này giữ để tra cỡ, prompt, cách gen cây và cảnh vật (11 món ở đây đã có đủ).
+
 > **18/12:** đã có model luống `FarmBed`, cây `Crop_*`, hộp quà `GiftBox`, hòm thư, cổng sân tập, hình nộm, dây đèn lồng, rổ + 4 quả, bạch dương mới. Xem `Docs/RAW_GLB.md` mục 18/12 tối.
 
 

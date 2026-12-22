@@ -132,14 +132,13 @@ namespace PawAI.Tests
         public void Rewards_Phase1_CrownBecomesCoins()
         {
             Features.Reset();
-            Features.Shop = false;   // tắt quầy hàng + phụ kiện (18/12 quầy bật mặc định)
             var wallet = new TestWallet();
             var cos = new TestCosmetics();
             using (new GrowthService(_evo, _bus, _cfg, wallet, null, cos))
             {
                 _bus.Publish(new PetEvolved(_pets.Current, EvolutionStage.Adult, EvolutionStage.Ultimate, AdultForm.Water));
                 Assert.AreEqual(0, cos.Acc.Count, "không tặng phụ kiện");
-                Assert.AreEqual(200 + 120, wallet.Coins, "Coin lên Ultimate + giá vương miện");
+                Assert.AreEqual(_cfg.Economy.EvolveCoins[3] + _cfg.Economy.UltimateGiftCoins, wallet.Coins, "Coin lên Ultimate + Coin thay vương miện");
             }
         }
 

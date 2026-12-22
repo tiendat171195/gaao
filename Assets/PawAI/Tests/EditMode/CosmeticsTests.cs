@@ -28,7 +28,7 @@ namespace PawAI.Tests
             var added = new System.Collections.Generic.List<ToyAdded>();
             _bus.Subscribe<ToyAdded>(added.Add);
             Features.Reset();
-            Features.Shop = false;   // quầy tắt (18/12 quầy bật mặc định): tặng bóng để bé có cái chơi
+            Assert.IsTrue(Features.Shop, "quầy mở nhưng không bán đồ chơi vườn: vẫn tặng bóng để bé có cái chơi");
             Assert.IsTrue(_cos.GrantStarterToy());
             Assert.IsTrue(_cos.Owns(ToyKind.Ball));
             Assert.AreEqual(coins, _eco.Coins, "tặng, không trừ Coin");

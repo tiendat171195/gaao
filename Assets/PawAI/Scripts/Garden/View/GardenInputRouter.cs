@@ -104,7 +104,9 @@ namespace PawAI.Garden.View
         private FarmHandle _downFarm;
         private TapHandle _downHandle;
         private PointerGestureClassifier _gestures;
-        private readonly DoubleTapDetector _doubleTap = new DoubleTapDetector();
+        private DoubleTapDetector _doubleTap = new DoubleTapDetector();
+        private Vector3 _firstTapAt;   // chỗ trong vườn của lần chạm đầu (camera theo bé nên lần 2 cùng điểm màn hình đã là chỗ khác)
+        private Vector3? _downPoint;   // điểm ngón tay trúng vật (mái chòi, thành ghế...)
         private float _zoneHintAt = -99f;
         private readonly StrokeTracker _stroke = new StrokeTracker(new StrokeConfig { AllowLead = false });   // kéo trên người bé = vuốt ve (Dat 12/12)
         private bool _leading, _strokingPet;
@@ -130,6 +132,7 @@ namespace PawAI.Garden.View
             _log = log;
             float dpiScale = Screen.dpi > 0 ? Screen.dpi / 160f : 1f;   // ngưỡng kéo tính theo mật độ điểm ảnh thật
             _gestures = new PointerGestureClassifier(cfg.TapMaxSeconds, cfg.DragThresholdPx * Mathf.Max(1f, dpiScale));
+            _doubleTap = DoubleTapDetector.ForScreen(dpiScale);
         }
 
         /// <summary>Đổi thú đang điều khiển (null khi thú đã mất, chờ trứng nở).</summary>
@@ -361,9 +364,11 @@ namespace PawAI.Garden.View
             _downDecor = null;
             _downFarm = null;
             _downHandle = null;
+            _downPoint = null;
             if (PetUnderFinger(screen)) return PointerTarget.Pet;   // 17/12: bé luôn được ưu tiên, kể cả khi nằm trong chòi sau vách
             if (Physics.Raycast(_cam.ScreenPointToRay(screen), out RaycastHit hit, 200f))
             {
+                _downPoint = hit.point;
                 if (_pet != null && hit.collider.GetComponentInParent<PetController>() != null) return PointerTarget.Pet;
                 if (hit.collider.GetComponentInParent<FoodSourceView>() != null) return PointerTarget.FoodSource;
                 _downEgg = hit.collider.GetComponentInParent<EggView>();
@@ -405,6 +410,11 @@ namespace PawAI.Garden.View
             GestureEvent e = ge.Value;
             Vector2 screen = e.Position.ToUnity();
             bool onGround = _camCtl.GroundPoint(screen, out Vector3 g);
+            if (e.Kind == GestureKind.Tap && e.Target != PointerTarget.Ground && _doubleTap.WouldDouble(e.Position, Time.unscaledTimeAsDouble))
+            {
+                HandleGround(e, screen, onGround, g);   // lần chạm thứ 2 trúng bé / vật vừa trôi tới dưới ngón tay: vẫn là chạm 2 lần
+                return;
+            }
             switch (e.Target)
             {
                 case PointerTarget.Pet: HandlePet(e, onGround, g); break;
@@ -525,11 +535,17 @@ namespace PawAI.Garden.View
             switch (e.Kind)
             {
                 case GestureKind.Tap:
-                    if (!onGround || _pet == null) break;
+                    if (_pet == null) break;
+                    // chạm trúng thân / mái chòi, ghế: điểm đất phía sau vật có thể thuộc khu khác (mái chòi ngủ → khu chòi ăn), lấy khu của vật
+                    if (_downPoint.HasValue && _pet.ZoneAt(_downPoint.Value) != ZoneType.None)
+                    {
+                        g = _downPoint.Value;
+                        onGround = true;
+                    }
                     if (_doubleTap.Tap(e.Position, Time.unscaledTimeAsDouble))
                     {
                         // chạm 2 lần (Dat 12/12, thay cho kéo bé thả vào hồ / ổ): bé tới đó và làm việc của chỗ đó
-                        if (_pet.GoTo(g, out ZoneType zone))
+                        if (_pet.GoTo(_firstTapAt, out ZoneType zone))
                         {
                             Tips?.Done(TipId.Move);
                             if (zone != ZoneType.None) Tips?.Done(TipId.Lead);
@@ -538,7 +554,8 @@ namespace PawAI.Garden.View
                         }
                         else SleepHint();
                     }
-                    else if (_pet.MoveTo(g))   // chạm 1 lần: bé chạy tới đó như cũ (lần 2 tới liền thì đổi thành đi làm việc)
+                    else if (!onGround) _doubleTap.Cancel();   // chạm lên trời
+                    else if (_pet.MoveTo(_firstTapAt = g))   // chạm 1 lần: bé chạy tới đó như cũ (lần 2 tới liền thì đổi thành đi làm việc)
                     {
                         Tips?.Done(TipId.Move);
                         ZoneHint(_pet.ZoneAt(g));

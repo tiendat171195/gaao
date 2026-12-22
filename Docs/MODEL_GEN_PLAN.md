@@ -1,5 +1,7 @@
 # PawAI — Plan model 3D cho Phase 1 (bản release đầu)
 
+> **22/12: danh sách model còn thiếu nay gộp ở `Docs/MODELS_TODO.md`.** File này giữ để tra prompt và cách gen.
+
 Phase 1 = bản release đầu, làm nét những phần chính (Dat chốt 11/12/2026):
 
 - **Thú:** chỉ loài Mèo.

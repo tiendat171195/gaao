@@ -379,30 +379,84 @@ namespace PawAI.Tests
             Assert.IsTrue(Features.Shop, "18/12: thức ăn phải mua → quầy luôn mở");
         }
 
+        [Test]
+        public void Menu_OnlyFoodFireworksMedicineBag_OldShopHidden()
+        {
+            Features.Reset();
+            CollectionAssert.AreEqual(new[] { ShopEntry.Food, ShopEntry.OneTimeToys, ShopEntry.Care, ShopEntry.Bag }, ShopMenu.Entries(),
+                                      "Dat 18/12: làm lại quầy, không giữ các phần trước đó (phụ kiện, trang trí, đồ chơi vườn, hạt giống, quảng cáo)");
+            // 3 kệ chỉ có thức ăn / pháo hoa + đèn trời / thuốc + vitamin + nước tăng lực
+            foreach (ShopGoodDef d in ShopCatalog.OnShelf(ShopShelf.Toy))
+                Assert.IsTrue(d.Good == ShopGood.FireworksSmall || d.Good == ShopGood.FireworksBig || d.Good == ShopGood.SkyLantern, d.Name);
+            foreach (ShopGoodDef d in ShopCatalog.OnShelf(ShopShelf.Care))
+                Assert.IsTrue(d.Good == ShopGood.Medicine || d.Good == ShopGood.StrongMedicine || d.Good == ShopGood.Vitamin || d.Good == ShopGood.EnergyDrink, d.Name);
+            foreach (ShopGoodDef d in ShopCatalog.OnShelf(ShopShelf.Food)) Assert.IsNotNull(FoodBook.OfGood(d.Good), d.Name);
+        }
+
+        [Test]
+        public void Menu_OldEntriesComeBackOnlyWithTheirSwitch()
+        {
+            try
+            {
+                Features.EnableAll();
+                Assert.AreEqual(10, ShopMenu.Entries().Count);
+                CollectionAssert.DoesNotContain(ShopMenu.Entries(false), ShopEntry.Seeds, "chưa có vườn rau thì không bán hạt");
+                Features.Reset();
+                Features.DurableGoods = true;
+                CollectionAssert.IsSubsetOf(new[] { ShopEntry.GardenToys, ShopEntry.Accessories, ShopEntry.Decor }, ShopMenu.Entries());
+                CollectionAssert.DoesNotContain(ShopMenu.Entries(), ShopEntry.AdCoins);
+            }
+            finally { Features.Reset(); }
+        }
+
         // ------------------------------------------------------------------ cân bằng thu / chi (Docs/ECONOMY.md)
 
         [Test]
         public void Forecast_EarnAndSpend_StayInBand()
         {
-            ForecastResult casual = EconomyForecast.Run(PlayerProfile.Casual);
-            ForecastResult normal = EconomyForecast.Run(PlayerProfile.Normal);
-            ForecastResult hard = EconomyForecast.Run(PlayerProfile.Hardcore);
-            foreach (ForecastResult r in new[] { casual, normal, hard })
+            Features.Reset();
+            foreach (PlayerProfile p in PlayerProfile.All)
             {
-                Assert.Greater(r.MinBalance, 0f, r.Profile.Name + ": không bao giờ cạn ví vì tiền ăn");
-                float net = r.AvgDailyIncome(3, 29) - r.AvgSpendNoCosmetics(3, 29);
-                Assert.That(net, Is.InRange(15f, 110f), r.Profile.Name + ": dư mỗi ngày (thu đều − chi thường)");
+                ForecastResult r = EconomyForecast.Run(p), hoard = EconomyForecast.Run(p, splurge: false);
+                Assert.Greater(r.MinBalance, 100f, p.Name + ": không bao giờ cạn ví vì tiền ăn");
+                float net = hoard.AvgDailyIncome(3, 29) - hoard.AvgSpendNoCosmetics(3, 29);
+                Assert.That(net, Is.InRange(15f, 60f), p.Name + ": dư mỗi ngày (thu đều − chi thường)");
+                Assert.Less(r.Days[29].Balance, 2000f, p.Name + ": không dư tiền quá nhiều sau 30 ngày");
+                Assert.Less(hoard.Days[29].Balance, 5000f, p.Name + ": kể cả khi không mua thêm gì");
+                Assert.AreEqual(0, r.CosmeticsTotal, "đồ lâu dài đang gác: không tính là chỗ tiêu");
+                Assert.AreEqual(0f, r.Days[10].Seeds, "hạt giống không bán: nhặt khi săn");
             }
+            ForecastResult casual = EconomyForecast.Run(PlayerProfile.Casual), normal = EconomyForecast.Run(PlayerProfile.Normal);
+            ForecastResult hard = EconomyForecast.Run(PlayerProfile.Hardcore);
             Assert.That(casual.AvgFood(3, 29), Is.InRange(8f, 30f), "chơi ít vẫn mua đủ ăn");
-            Assert.That(normal.AvgDailyIncome(3, 29), Is.InRange(90f, 170f));
-            Assert.That(normal.AllCosmeticsDay, Is.InRange(14, 29), "người chơi thường sắm đủ đồ lâu dài trong khoảng tuần 3–4, không phải tuần đầu");
-            Assert.Less(normal.Days[29].Balance, 2000f, "không dư tiền quá nhiều sau 30 ngày");
+            Assert.That(normal.AvgDailyIncome(3, 29), Is.InRange(60f, 120f));
             Assert.Greater(hard.AvgSpendNoCosmetics(3, 29), normal.AvgSpendNoCosmetics(3, 29), "chơi nhiều thì tiêu nhiều");
-            Assert.Less(hard.Days[29].Balance, 3000f);
+            // tháp là nguồn Coin 1 lần lớn nhất của người cày: không được vượt hẳn thu đều (bản 18/12 bỏ sót nguồn này)
+            Assert.Less(hard.AvgTower(3, 29), hard.AvgDailyIncome(3, 29) * 0.6f);
             Assert.Greater(EconomyForecast.FruitSatietyPerCoin(new FarmConfig()), 0f);
             // quả vườn không rẻ hơn hẳn đồ ăn mua (trồng rau không thay hẳn quầy)
             float kibble = FoodBook.Of(FoodKind.Kibble).Satiety / ShopCatalog.Of(ShopGood.Kibble).UnitPrice;
             Assert.Less(EconomyForecast.FruitSatietyPerCoin(new FarmConfig()), kibble * 1.3f);
+        }
+
+        [Test]
+        public void Forecast_FollowsFeatureSwitches()
+        {
+            try
+            {
+                Features.Reset();
+                ForecastResult now = EconomyForecast.Run(PlayerProfile.Normal);
+                Features.EnableAll();
+                ForecastResult all = EconomyForecast.Run(PlayerProfile.Normal);
+                Assert.Greater(all.AvgDailyIncome(3, 29), now.AvgDailyIncome(3, 29), "bật nhiệm vụ + quảng cáo thì thu nhiều hơn");
+                Assert.AreEqual(2410f, all.CosmeticsTotal, 0.5f, "đồ lâu dài bán lại: có chỗ tiêu 1 lần");
+                Assert.Greater(all.AllCosmeticsDay, 5, "không sắm hết trong vài ngày đầu");
+                Assert.Greater(all.Days[10].Seeds, 0f);
+                Features.Reset();
+                Features.Tower = false;
+                Assert.AreEqual(0f, EconomyForecast.Run(PlayerProfile.Normal).AvgTower(0, 29));
+            }
+            finally { Features.Reset(); }
         }
     }
 }

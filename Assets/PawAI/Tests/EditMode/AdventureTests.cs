@@ -73,6 +73,8 @@ namespace PawAI.Tests
         public void Map_ThreeChapters_SixStagesEach_BossLast_StageFollowsEvolution()
         {
             Assert.AreEqual(3, _adv.Regions.Count, "Phase 1: 3 chương");
+            foreach (AdventureRegion r in _adv.Regions)
+                Assert.IsFalse(r.Name.Contains("Núi Lửa") || r.Name.Contains("Pha Lê"), "chương 4, 5 để đợt sau: " + r.Name);
             Assert.AreEqual(18, _adv.Stages.Count);
             Assert.AreEqual(54, _adv.MaxStars);
             EvolutionStage[] first = { EvolutionStage.Baby, EvolutionStage.Teen, EvolutionStage.Adult };
