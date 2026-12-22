@@ -60,37 +60,57 @@ namespace PawAI.Tests
             }
         }
 
+        /// <summary>Số trận bé chuẩn (đúng giai đoạn, xoay 5 hệ), tay nghề vừa 0,6, thắng trong `n` trận. Seed cố định nên lần nào chạy cũng ra đúng số đó.</summary>
+        private static int Wins(int floor, int n)
+        {
+            var stats = new StatsConfig();
+            TowerFloor f = TowerBook.Get(floor);
+            int w = 0;
+            for (int i = 0; i < n; i++)
+            {
+                BattleElement e = f.Stage == EvolutionStage.Baby ? BattleElement.None : (BattleElement)(i % 5 + 1);
+                AdultForm form = f.Stage >= EvolutionStage.Adult ? (AdultForm)(int)e : AdultForm.None;
+                HunterStats me = HunterStats.From(StatsRules.Compute(f.Stage, form, 1f, stats));
+                ulong seed = (ulong)(floor * 1000 + i + 1);
+                TowerFight t = TowerFights.Build(f, me, new BattleKit(e, (int)f.Stage, (int)Species.Cat, 0), TowerService.FoeStatsFor(f, stats), seed);
+                var bot = new BotController(0.6f, seed * 3 + 1);
+                DuelSimulation s = t.Sim;
+                while (!s.IsOver)
+                {
+                    s.Apply(0, bot.Think(s, 0));
+                    s.Apply(1, t.Foe.Think(s, 1));
+                    s.Step();
+                }
+                if (s.Outcome == BattleOutcome.Win0) w++;
+            }
+            return w;
+        }
+
         [Test]
         public void ReferencePet_ClearsFirstFloor_StrugglesAtTheTop()
         {
-            var stats = new StatsConfig();
-            int Wins(int floor, int n)
-            {
-                TowerFloor f = TowerBook.Get(floor);
-                int w = 0;
-                for (int i = 0; i < n; i++)
-                {
-                    BattleElement e = f.Stage == EvolutionStage.Baby ? BattleElement.None : (BattleElement)(i % 5 + 1);
-                    AdultForm form = f.Stage >= EvolutionStage.Adult ? (AdultForm)(int)e : AdultForm.None;
-                    HunterStats me = HunterStats.From(StatsRules.Compute(f.Stage, form, 1f, stats));
-                    ulong seed = (ulong)(floor * 1000 + i + 1);
-                    TowerFight t = TowerFights.Build(f, me, new BattleKit(e, (int)f.Stage, (int)Species.Cat, 0), TowerService.FoeStatsFor(f, stats), seed);
-                    var bot = new BotController(0.6f, seed * 3 + 1);
-                    DuelSimulation s = t.Sim;
-                    while (!s.IsOver)
-                    {
-                        s.Apply(0, bot.Think(s, 0));
-                        s.Apply(1, t.Foe.Think(s, 1));
-                        s.Step();
-                    }
-                    if (s.Outcome == BattleOutcome.Win0) w++;
-                }
-                return w;
-            }
             int first = Wins(1, 10), top = Wins(100, 10);
             Assert.GreaterOrEqual(first, 8, "bé chuẩn tay nghề vừa qua tầng 1 dễ dàng");
             Assert.Less(top, first, "đỉnh tháp khó hơn chân tháp");
             Assert.Greater(top, 0, "boss cuối vẫn đánh được");
+        }
+
+        /// <summary>
+        /// Không tầng nào thành bức tường (22/12/2026: đối thủ biết đánh trả làm tầng 15, 16, 19, 39 tụt còn 11–23 % thắng).
+        /// Đo kỹ hơn bằng Tools/TowerBalance; ở đây chỉ canh ngưỡng: tầng thường từ 1/4 số trận, trùm từ 1/12.
+        /// </summary>
+        [Test]
+        public void NoFloorIsAWall_ForTheReferencePet()
+        {
+            const int n = 40;
+            var walls = new List<string>();
+            foreach (TowerFloor f in TowerBook.Floors)
+            {
+                if (f.Monster && !f.Boss && !f.Elite) continue;   // quái thường luôn dễ hơn
+                int w = Wins(f.Number, n), need = f.Boss ? n / 12 : n / 4;
+                if (w < need) walls.Add($"tầng {f.Number} ({f.FoeName}): thắng {w}/{n}, cần {need}");
+            }
+            Assert.IsEmpty(walls, string.Join("; ", walls));
         }
     }
 }

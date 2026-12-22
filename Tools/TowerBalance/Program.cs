@@ -8,7 +8,7 @@ using PawAI.Pet;
 // Đo Leo tháp (GDD G53): bé chuẩn của đúng giai đoạn tầng (chỉ số đầy sức khỏe, 5 hệ xoay vòng) do bot tay nghề `skill` điều khiển
 // đánh từng tầng `n` trận. Mong muốn: đầu giai đoạn dễ (~80–90 %), cuối giai đoạn khó dần, tinh anh / boss là bậc nhảy,
 // không tầng nào bất khả (bé chuẩn tay nghề vừa vẫn thắng được), và tầng sau không dễ hơn tầng trước quá nhiều.
-// Tham số: [n = 20] [skill = 0.6] [from = 1] [to = 100]; TOWER_MONHP / TOWER_MONATK = hệ số máu / công quái.
+// Tham số: [n = 20] [skill = 0.6] [from = 1] [to = 100]; TOWER_MONHP / TOWER_MONATK = hệ số máu / công quái, TOWER_VATK = công bé nhiễm bóng.
 // `play [n] [from] [to] [né] [ép viền 0/1] [từng tầng 0/1]`: người chơi "dí" đánh thử, đo lúc đối thủ không đánh trả (PlayTest.cs).
 if (args.Length > 0 && args[0] == "play")
 {
@@ -42,6 +42,10 @@ tc.MonsterAtk = Env("TOWER_MONATK", tc.MonsterAtk);
 TowerBook.Rebuild(tc);
 if (Environment.GetEnvironmentVariable("TOWER_NOHAZ") == "1")   // so sánh: bỏ luật bãi
     foreach (TowerTheme th in TowerBook.Themes) th.Hazard = DuelHazard.None;
+float vatk = Env("TOWER_VATK", 1f);   // thử nhanh: công × cho mọi bé nhiễm bóng
+if (vatk != 1f)
+    foreach (TowerFloor f in TowerBook.Floors)
+        if (!f.Monster) f.AtkFactor *= vatk;
 var elements = new[] { BattleElement.Fire, BattleElement.Water, BattleElement.Light, BattleElement.Steel, BattleElement.Shadow };
 
 if (grid)   // lưới: bé chuẩn (tay nghề `skill`) đấu bé nhiễm bóng chỉ số × f, tay nghề bot s — mỗi giai đoạn; quái: máu × / công ×
