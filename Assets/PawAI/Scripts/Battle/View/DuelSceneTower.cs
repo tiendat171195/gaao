@@ -118,7 +118,7 @@ namespace PawAI.Battle.View
             if (_tick == 11)
             {
                 _hud.Big("CÒN 10 GIÂY!", 1.2f);
-                _hud.Hint(Sim.Fighters[Foe].Hp01 < 0.25f ? "Sắp hạ được rồi — hết giờ là thua đó!" : "Hết giờ là thua — đánh dồn đi!", 3f);
+                _hud.Hint(Sim.Fighters[Foe].Hp01 < 0.25f ? "Sắp hạ được rồi — hết giờ là thua đó!" : "Hết giờ là thua — đánh dồn đi!", 3.5f, true);
             }
             _tick = s;
             if (s <= 3) Sfx.Play(SoundId.Chime, 0.35f, s == 1 ? 1.25f : 1f);

@@ -1251,5 +1251,6 @@
     | Bot tay nghề vừa thắng | 69% | 53% | 55% | 42% | 75% | 49% | 42% | 30% | 40% | 25% |
 
   - **Nhỏ:** thử thách "không dùng khiên hệ" ở tầng 27 tự hoàn thành (bé Teen chưa có khiên) → đổi thành thắng nhanh; thẻ kết quả ghi % máu đối thủ khớp nhau ở 2 chỗ; trận gặp quái cũng hiện nhãn "Bạn khắc hệ" / "Quái kháng hệ".
+  - **HUD trong trận:** 5 nút thao tác mỗi nút 1 hình (trước nút vẽ ấn chồng cả mũi tên / ngôi sao / ổ khóa lên hình ấn, hình ấn lấn sang chữ "Vẽ"); lúc đỡ được đòn nút Chạm sáng viền vàng; số sát thương không chui sau chữ "PHẢN ĐÒN!" / "Choáng!"; câu "Hết giờ là thua" không bị mẹo khác ghi đè.
   - **Giao thức mạng 7:** số trận đổi nên game và máy chủ phải lên cùng bản (`NetProto.Version`).
   - Test: 1387 logic + 10 server qua; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử ngoài Unity, tỉ lệ thắng là bot + người chơi giả đánh trong bộ mô phỏng.

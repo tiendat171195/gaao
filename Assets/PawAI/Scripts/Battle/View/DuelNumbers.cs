@@ -34,7 +34,7 @@ namespace PawAI.Battle.View
         private readonly Item[] _last = new Item[2];
         private readonly float[] _sum = new float[2], _heal = new float[2];
         private readonly Dictionary<string, float> _rest = new Dictionary<string, float>();
-        private readonly List<Item> _words = new List<Item>();
+        private readonly List<Item> _words = new List<Item>(), _digits = new List<Item>();
         private readonly List<Vector4> _taken = new List<Vector4>();   // chỗ đã có chữ: tâm x, tâm y, nửa ngang, nửa cao
         private float _clock;
         private int _fan;
@@ -177,6 +177,7 @@ namespace PawAI.Battle.View
             _clock += dt;
             float k = _canvas.scaleFactor > 0f ? 1f / _canvas.scaleFactor : 1f, wide = _root.rect.width;
             _words.Clear();
+            _digits.Clear();
             foreach (Item it in _all)
             {
                 if (!it.On) continue;
@@ -194,8 +195,13 @@ namespace PawAI.Battle.View
                 it.Rect.anchoredPosition = new Vector2(x, s.y * k + it.Drift.y * ease);
                 it.Rect.localScale = new Vector3(z, z, 1f);
                 it.Group.alpha = s.z > 0f ? Mathf.Clamp01((1f - t) / 0.3f) : 0f;
-                if (!it.Word || s.z <= 0f) continue;
+                if (s.z <= 0f) continue;
                 if (fresh) it.Shift = float.NaN;   // vừa hiện: vào thẳng chỗ trống, không trượt
+                if (!it.Word)
+                {
+                    _digits.Add(it);
+                    continue;
+                }
                 int n = _words.Count;
                 while (n > 0 && _words[n - 1].Born > it.Born) n--;
                 _words.Insert(n, it);
@@ -209,19 +215,24 @@ namespace PawAI.Battle.View
             _taken.Clear();
             _taken.AddRange(Keep);
             float top = _root.rect.height - Ceiling;
-            foreach (Item it in _words)
-            {
-                Vector2 at = it.Rect.anchoredPosition;
-                float half = it.Half * it.Size, tall = 40f * it.Size;
-                float up = Free(at, half, tall, 1f, top), down = Free(at, half, tall, -1f, top);
-                bool fresh = float.IsNaN(it.Shift);
-                it.Up = Mathf.Abs(up) <= Mathf.Abs(down) + (fresh ? 0f : it.Up ? 50f : -50f);
-                float move = it.Up ? up : down;
-                it.Shift = fresh ? move : Mathf.MoveTowards(it.Shift, move, dt * Mathf.Max(900f, Mathf.Abs(move - it.Shift) * 18f));   // đang bị che thì chui ra thật nhanh
-                at.y += it.Shift;
-                it.Rect.anchoredPosition = at;
-                _taken.Add(new Vector4(at.x, at.y, half, tall));
-            }
+            foreach (Item it in _words) _taken.Add(Settle(it, dt, 40f, top, float.PositiveInfinity));
+            foreach (Item it in _digits) Settle(it, dt, 30f, top, 130f);   // số nhường nhãn: bay lên gặp chữ thì dừng ngay dưới chữ
+        }
+
+        /// <summary>Dời 1 chữ tới chỗ trống gần nhất; phải dời quá `most` thì thôi, để nguyên. Trả về chỗ nó chiếm.</summary>
+        private Vector4 Settle(Item it, float dt, float height, float top, float most)
+        {
+            Vector2 at = it.Rect.anchoredPosition;
+            float half = it.Half * it.Size, tall = height * it.Size;
+            float up = Free(at, half, tall, 1f, top), down = Free(at, half, tall, -1f, top);
+            bool fresh = float.IsNaN(it.Shift);
+            it.Up = Mathf.Abs(up) <= Mathf.Abs(down) + (fresh ? 0f : it.Up ? 50f : -50f);
+            float move = it.Up ? up : down;
+            if (Mathf.Abs(move) > most) move = 0f;
+            it.Shift = fresh ? move : Mathf.MoveTowards(it.Shift, move, dt * Mathf.Max(900f, Mathf.Abs(move - it.Shift) * 18f));   // đang bị che thì chui ra thật nhanh
+            at.y += it.Shift;
+            it.Rect.anchoredPosition = at;
+            return new Vector4(at.x, at.y, half, tall);
         }
 
         /// <summary>Dời theo 1 chiều bao nhiêu thì hết đè lên chỗ đã có; vô cực = chiều đó hết chỗ.</summary>

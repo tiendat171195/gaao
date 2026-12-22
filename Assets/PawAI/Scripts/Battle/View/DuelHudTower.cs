@@ -92,11 +92,11 @@ namespace PawAI.Battle.View
             for (int i = 0; i < _chips.Length; i++)
             {
                 Chip c = _chips[i];
-                Image rim = Ui.Rounded(c.Root, new Color(1f, 1f, 1f, 0.15f), 36f, "Rim");
-                Ui.Stretch(rim.rectTransform, -2f, -2f, -2f, -2f);
-                rim.transform.SetSiblingIndex(c.Back.transform.GetSiblingIndex());
+                c.Rim = Ui.Rounded(c.Root, RimColor, 37f, "Rim");
+                Ui.Stretch(c.Rim.rectTransform, -3f, -3f, -3f, -3f);
+                c.Rim.transform.SetSiblingIndex(c.Back.transform.GetSiblingIndex());
                 c.Back.color = glass;
-                c.How.color = UiTheme.InkSoft;
+                c.How.color = c.HowColor = UiTheme.InkSoft;
                 c.Lock.color = UiTheme.InkSoft;
                 Image track = Ui.Rounded(c.Back.rectTransform, new Color(1f, 1f, 1f, 0.13f), 4f, "Track");
                 Ui.Place(track.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(132f, 7f));
