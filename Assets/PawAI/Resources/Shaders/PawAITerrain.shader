@@ -1,15 +1,25 @@
-// Phase 21 — mặt đất vườn (TerrainMesher): màu đỉnh RGB = màu trộn sẵn (cỏ / lối mòn / đất / cát ướt / đá / bùn),
-// UV0 = (trọng số cỏ, trọng số đá), UV1.x = đất + cát + lối mòn, UV1.y = độ sâu dưới nước (0..1).
-// Vân chi tiết lấy từ ảnh _GroundTex (R = cỏ, G = đất / cát / sỏi, B = đá nứt, A = mảng lớn) theo toạ độ thế giới XZ.
-// Dưới nước: vân sáng gợn (caustics) chạy chậm; cát ướt sát mép nước hơi bóng.
+// Mặt đất vườn / đường dạo / bãi săn (TerrainMesher.Shade; làm lại 22/12 cho giống thật).
+// 4 ảnh vân dựng từ khối thật bằng Blender (Tools/Blender/garden_textures.py): cỏ, đất, sỏi, đá — màu thật, alpha = độ cao.
+// Đỉnh: COLOR.rgb = màu cỏ, A = bóng râm sát vật; UV0 = (đất, đá); UV1 = (sỏi, độ sâu dưới nước, giọng đất −1 bùn .. +1 cát, mảng lớn).
+// Các lớp trộn theo độ cao: chỗ giao nhau ngọn cỏ trùm lên đất, viên sỏi nhô khỏi cát — không còn mép loang mờ.
+// Dưới nước: tối + ngả xanh ngọc theo độ sâu, vân nắng (caustics) trôi chậm trên đáy sỏi; sát mép nước ướt sẫm + bóng.
 Shader "PawAI/Terrain"
 {
     Properties
     {
-        _GroundTex ("Ground detail (R grass, G soil, B rock, A macro)", 2D) = "gray" {}
-        _GroundScale ("Detail tiling (1/m)", Float) = 0.625
-        _Detail ("Detail strength", Range(0, 1.5)) = 0.95
-        _Caustics ("Underwater caustics", Range(0, 1)) = 0.35
+        _GrassTex ("Grass (rgb, a = height)", 2D) = "gray" {}
+        _DirtTex ("Dirt (rgb, a = height)", 2D) = "gray" {}
+        _PebbleTex ("Pebbles (rgb, a = height)", 2D) = "gray" {}
+        _RockTex ("Rock (rgb, a = height)", 2D) = "gray" {}
+        _CausticTex ("Caustics (R, linear)", 2D) = "black" {}
+        _GrassMean ("Grass mean colour (linear)", Vector) = (0.0795, 0.17, 0.023, 0)
+        _Tiling ("1 / tile size: grass, dirt, pebble, rock", Vector) = (0.4167, 0.4167, 0.5, 0.3333)
+        _SandTint ("Dirt -> dry sand (multiply)", Vector) = (1.75, 2.2, 2.45, 0)
+        _MudTint ("Dirt -> pond mud (multiply)", Vector) = (0.3, 0.38, 0.42, 0)
+        _DeepTint ("Deep water (multiply)", Vector) = (0.16, 0.44, 0.34, 0)
+        _Relief ("Relief (dirt, pebble, rock, grass)", Vector) = (1.1, 1.5, 1.6, 0.5)
+        _Blend ("Height blend width", Range(0.02, 0.6)) = 0.16
+        _Caustics ("Underwater caustics", Range(0, 3)) = 1.5
     }
 
     SubShader
@@ -20,14 +30,27 @@ Shader "PawAI/Terrain"
         #include "PawAIScenery.hlsl"
 
         CBUFFER_START(UnityPerMaterial)
-            float4 _GroundTex_ST;
-            half _GroundScale;
-            half _Detail;
+            float4 _GrassTex_ST;
+            float4 _GrassMean;
+            float4 _Tiling;
+            float4 _SandTint;
+            float4 _MudTint;
+            float4 _DeepTint;
+            float4 _Relief;
+            half _Blend;
             half _Caustics;
         CBUFFER_END
 
-        TEXTURE2D(_GroundTex);
-        SAMPLER(sampler_GroundTex);
+        TEXTURE2D(_GrassTex);
+        SAMPLER(sampler_GrassTex);
+        TEXTURE2D(_DirtTex);
+        SAMPLER(sampler_DirtTex);
+        TEXTURE2D(_PebbleTex);
+        SAMPLER(sampler_PebbleTex);
+        TEXTURE2D(_RockTex);
+        SAMPLER(sampler_RockTex);
+        TEXTURE2D(_CausticTex);
+        SAMPLER(sampler_CausticTex);
         ENDHLSL
 
         Pass
@@ -61,8 +84,8 @@ Shader "PawAI/Terrain"
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
                 half4 color : COLOR;
-                float4 mix : TEXCOORD2;
-                half fogFactor : TEXCOORD3;
+                float4 mix : TEXCOORD2;    // đất, đá, sỏi, độ sâu dưới nước
+                float3 more : TEXCOORD3;   // giọng đất, mảng lớn, sương
             };
 
             Varyings Vert(Attributes v)
@@ -74,34 +97,95 @@ Shader "PawAI/Terrain"
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.color = v.color;
                 o.mix = float4(v.uv0, v.uv1.xy);
-                o.fogFactor = ComputeFogFactor(p.positionCS.z);
+                o.more = float3(v.uv1.zw, ComputeFogFactor(p.positionCS.z));
                 return o;
+            }
+
+            // 1 lớp vân: màu + độ cao, thêm khối nổi theo hướng nắng (so độ cao với điểm nhích về phía nắng). Lấy mẫu có đạo hàm sẵn vì nằm trong nhánh.
+            #define PAWAI_LAYER(tex, uvw, relief, col, hgt) \
+            { \
+                float2 uvL = uvw; \
+                float2 dx = ddxs * tile, dy = ddys * tile; \
+                half4 s0 = SAMPLE_TEXTURE2D_GRAD(tex, sampler##tex, uvL, dx, dy); \
+                half s1 = SAMPLE_TEXTURE2D_GRAD(tex, sampler##tex, uvL + sun * (0.011 * tile), dx, dy).a; \
+                col = s0.rgb * clamp(1.0 + (s0.a - s1) * relief, 0.45, 1.6); \
+                hgt = s0.a; \
             }
 
             half4 Frag(Varyings i) : SV_Target
             {
-                float2 uv = i.positionWS.xz * _GroundScale;
-                half4 d = SAMPLE_TEXTURE2D(_GroundTex, sampler_GroundTex, uv);
-                half4 big = SAMPLE_TEXTURE2D(_GroundTex, sampler_GroundTex, uv * 0.13 + float2(0.37, 0.71));
-                half grass = saturate(i.mix.x), rock = saturate(i.mix.y), soil = saturate(1.0 - grass - rock);
-                half detail = d.r * grass + d.b * rock + d.g * soil;
-                half3 albedo = i.color.rgb * lerp(1.0, 0.45 + 0.95 * detail, _Detail) * lerp(0.86, 1.14, big.a);
+                float2 xz = i.positionWS.xz;
+                float2 ddxs = ddx(xz), ddys = ddy(xz);
+                float3 toSun = GetMainLight().direction;
+                float2 sun = toSun.xz * rsqrt(max(1e-4, dot(toSun.xz, toSun.xz)));
 
-                // dưới nước: vân sáng gợn chạy chậm (nắng xuyên qua mặt nước)
+                // trọng số: phần không phải đất / đá / sỏi là cỏ
+                half4 w = saturate(half4(1.0 - i.mix.x - i.mix.y - i.mix.z, i.mix.x, i.mix.z, i.mix.y));   // cỏ, đất, sỏi, đá
+                half4 h = half4(0.0, 0.0, 0.0, 0.0);
+                half3 cg = half3(0.0, 0.0, 0.0), cd = cg, cp = cg, cr = cg;
+                float tile;
+
+                // cỏ: 2 lần lấy mẫu xoay lệch nhau, chỗ này dùng bản này chỗ kia dùng bản kia → không thấy ô lặp
+                if (w.x > 0.004)
+                {
+                    tile = _Tiling.x;
+                    float2 uvA = xz * tile;
+                    float2 uvB = float2(xz.x * 0.809 - xz.y * 0.588, xz.x * 0.588 + xz.y * 0.809) * (tile * 0.83) + float2(0.31, 0.67);
+                    half4 a = SAMPLE_TEXTURE2D_GRAD(_GrassTex, sampler_GrassTex, uvA, ddxs * tile, ddys * tile);
+                    half4 b = SAMPLE_TEXTURE2D_GRAD(_GrassTex, sampler_GrassTex, uvB, ddxs * (tile * 0.83), ddys * (tile * 0.83));
+                    half m = smoothstep(0.4, 0.6, i.more.y + (b.a - a.a) * 0.35);
+                    half4 g = lerp(a, b, m);
+                    cg = g.rgb * (i.color.rgb / _GrassMean.rgb);
+                    h.x = g.a;
+                }
+                if (w.y > 0.004)
+                {
+                    tile = _Tiling.y;
+                    PAWAI_LAYER(_DirtTex, xz * tile, _Relief.x, cd, h.y)
+                    half tone = i.more.x;
+                    cd *= lerp(half3(1.0, 1.0, 1.0), tone > 0.0 ? _SandTint.rgb : _MudTint.rgb, saturate(abs(tone)));
+                }
+                if (w.z > 0.004)
+                {
+                    tile = _Tiling.z;
+                    PAWAI_LAYER(_PebbleTex, xz * tile, _Relief.y, cp, h.z)
+                }
+                if (w.w > 0.004)
+                {
+                    tile = _Tiling.w;
+                    PAWAI_LAYER(_RockTex, xz * tile, _Relief.z, cr, h.w)
+                }
+
+                // trộn theo độ cao: lớp nào nhô cao hơn ở điểm này thì lộ ra
+                half4 t = w + h * saturate(w * 6.0) * 0.75;
+                half top = max(max(t.x, t.y), max(t.z, t.w)) - _Blend;
+                half4 k = max(t - top, 0.0) * step(0.004, w);
+                k /= max(dot(k, half4(1.0, 1.0, 1.0, 1.0)), 1e-3);
+                half3 albedo = cg * k.x + cd * k.y + cp * k.z + cr * k.w;
+                albedo *= 1.0 - i.color.a;
+
                 half depth = i.mix.w;
+                // ướt sẫm quanh mép nước (sỏi, cát, đất; cỏ thì không)
+                half shore = 0.0;
+                if (_PawAIWater.w > 0.0)
+                    shore = saturate(1.0 - (i.positionWS.y - _PawAIWater.x) / 0.1) * step(distance(xz, _PawAIWater.yz), _PawAIWater.w * 1.6);
+                half wet = max(shore, step(0.001, depth)) * (1.0 - k.x);
+                albedo *= 1.0 - 0.42 * wet;
                 if (depth > 0.001)
                 {
-                    float t = _Time.y;
-                    half c1 = SAMPLE_TEXTURE2D(_GroundTex, sampler_GroundTex, i.positionWS.xz * 0.9 + float2(t * 0.031, t * 0.017)).a;
-                    half c2 = SAMPLE_TEXTURE2D(_GroundTex, sampler_GroundTex, i.positionWS.xz * 1.13 - float2(t * 0.022, t * 0.029)).a;
-                    half caustic = saturate((1.0 - abs(c1 - c2) * 6.0)) * _Caustics * (1.0 - depth * 0.85);
-                    albedo += caustic * half3(0.55, 0.7, 0.62);
+                    // nước hấp thụ dần theo độ sâu: đỏ mất trước, còn lại xanh ngọc
+                    albedo *= lerp(half3(1.0, 1.0, 1.0), _DeepTint.rgb, smoothstep(0.0, 0.8, depth));
+                    // vân nắng dưới đáy: 2 lớp trôi lệch hướng, chỗ 2 sợi sáng gặp nhau thì rực lên (_CausticTex: garden_textures.py)
+                    float time = _Time.y;
+                    float2 q1 = xz * 0.62 + float2(time * 0.021, time * 0.012), q2 = float2(xz.y, -xz.x) * 0.79 + float2(-time * 0.016, time * 0.019);
+                    half c1 = SAMPLE_TEXTURE2D_GRAD(_CausticTex, sampler_CausticTex, q1, ddxs * 0.62, ddys * 0.62).r;
+                    half c2 = SAMPLE_TEXTURE2D_GRAD(_CausticTex, sampler_CausticTex, q2, float2(ddxs.y, -ddxs.x) * 0.79, float2(ddys.y, -ddys.x) * 0.79).r;
+                    half caustic = (c1 + c2) * 0.35 + min(c1, c2) * 1.6;
+                    albedo *= 0.86 + caustic * _Caustics * smoothstep(0.0, 0.06, depth) * (1.0 - smoothstep(0.15, 0.8, depth));
                 }
-                // cát ướt sát mép nước: bóng nhẹ
-                half wet = saturate(1.0 - (i.positionWS.y - _PawAIWater.x) / 0.12) * saturate(i.mix.z) * step(depth, 0.001);
                 float3 N = normalize(i.normalWS);
-                half3 color = PawAILight(albedo, i.positionWS, N, i.positionCS, 0.25, wet * 0.6, 0.0);
-                color = MixFog(color, i.fogFactor);
+                half3 color = PawAILight(albedo, i.positionWS, N, i.positionCS, 0.25, shore * (1.0 - k.x) * step(depth, 0.001) * 0.6, 0.0);
+                color = MixFog(color, i.more.z);
                 return half4(color, 1.0);
             }
             ENDHLSL

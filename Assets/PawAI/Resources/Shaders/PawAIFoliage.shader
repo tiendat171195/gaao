@@ -1,5 +1,5 @@
-// Phase 21 — thẻ lá / hoa / cụm cỏ (TreeGen, GrassField): ảnh lá _LeafTex (TextureGen.LeafAtlas) cắt theo alpha, 2 mặt, lay theo gió.
-// Màu đỉnh RGB = màu nhuộm lá, A = độ lay (gốc 0 → ngọn 1). Pháp tuyến đã bẻ ra ngoài tán (không lật mặt sau) nên tán / thảm cỏ sáng mềm như 1 khối;
+// Phase 21 — thẻ lá / hoa (TreeGen, Leafage): ảnh lá thật _LeafTex (FoliageAtlas.png, ô xem LeafCell) cắt theo alpha, 2 mặt, lay theo gió.
+// Màu đỉnh RGB = hệ số nhuộm (0,5 = nguyên màu ảnh, nhân 2 ở đây), A = độ lay (gốc 0 → ngọn 1). Pháp tuyến đã bẻ ra ngoài tán (không lật mặt sau) nên tán / thảm cỏ sáng mềm như 1 khối;
 // nắng xuyên qua lá khi nhìn ngược sáng. Cỏ thấp dạt ra quanh bé (_PawAIPet).
 Shader "PawAI/Foliage"
 {
@@ -32,6 +32,14 @@ Shader "PawAI/Foliage"
         TEXTURE2D(_LeafTex);
         SAMPLER(sampler_LeafTex);
 
+        // Ảnh thu nhỏ (mip) làm lá mảnh dần rồi biến mất ở xa: bù alpha theo mức mip cho tán lá giữ nguyên độ dày.
+        half LeafAlpha(float2 uv, half alpha)
+        {
+            float2 dx = ddx(uv * 2048.0), dy = ddy(uv * 2048.0);
+            float mip = 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 1.0));
+            return alpha * (1.0 + mip * 0.25);
+        }
+
         float3 FoliageOffset(float3 positionWS, half weight)
         {
             // cây dựng bằng code: tán ngả nhẹ theo độ cao (thân dùng shader khác nên ngả ít cho khỏi lệch tán / thân) + bụi rung khi bé chui vào
@@ -47,6 +55,7 @@ Shader "PawAI/Foliage"
             Tags { "LightMode" = "UniversalForward" }
             Cull Off
             ZWrite On
+            AlphaToMask On   // có MSAA: mép lá mịn; không MSAA: cắt cứng như cũ
 
             HLSLPROGRAM
             #pragma vertex Vert
@@ -92,12 +101,14 @@ Shader "PawAI/Foliage"
             half4 Frag(Varyings i) : SV_Target
             {
                 half4 tex = SAMPLE_TEXTURE2D(_LeafTex, sampler_LeafTex, i.uv);
-                clip(tex.a - _Cutoff);
-                half3 albedo = i.color.rgb * tex.rgb;
+                half cover = LeafAlpha(i.uv, tex.a);
+                cover = saturate((cover - _Cutoff) / max(fwidth(cover), 0.0001) + 0.5);
+                clip(cover - 0.01);
+                half3 albedo = i.color.rgb * tex.rgb * 2.0;
                 float3 N = normalize(i.normalWS);
                 half3 color = PawAILight(albedo, i.positionWS, N, i.positionCS, _Wrap, 0.08, _Translucency);
                 color = MixFog(color, i.fogFactor);
-                return half4(color, 1.0);
+                return half4(color, cover);
             }
             ENDHLSL
         }
@@ -157,7 +168,7 @@ Shader "PawAI/Foliage"
 
             half4 ShadowFrag(ShadowVaryings i) : SV_Target
             {
-                clip(SAMPLE_TEXTURE2D(_LeafTex, sampler_LeafTex, i.uv).a - _Cutoff);
+                clip(LeafAlpha(i.uv, SAMPLE_TEXTURE2D(_LeafTex, sampler_LeafTex, i.uv).a) - _Cutoff);
                 return 0;
             }
             ENDHLSL
@@ -200,7 +211,7 @@ Shader "PawAI/Foliage"
 
             half DepthFrag(DepthVaryings i) : SV_Target
             {
-                clip(SAMPLE_TEXTURE2D(_LeafTex, sampler_LeafTex, i.uv).a - _Cutoff);
+                clip(LeafAlpha(i.uv, SAMPLE_TEXTURE2D(_LeafTex, sampler_LeafTex, i.uv).a) - _Cutoff);
                 return i.positionCS.z;
             }
             ENDHLSL

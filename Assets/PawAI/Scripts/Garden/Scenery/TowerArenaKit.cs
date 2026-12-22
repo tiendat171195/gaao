@@ -17,11 +17,11 @@ namespace PawAI.Garden.Scenery
         /// <summary>Mã màu sRGB → tuyến tính (màu đỉnh không được Unity tự đổi).</summary>
         public static Vector4 C(string hex)
         {
-            Vector4 c = Pal.Hex(hex);
+            Vector4 c = Pal.Srgb(hex);
             return new Vector4(Lin(c.X), Lin(c.Y), Lin(c.Z), 0f);
         }
 
-        public static float Lin(float c) => c <= 0.04045f ? c / 12.92f : (float)Math.Pow((c + 0.055) / 1.055, 2.4);
+        public static float Lin(float c) => Pal.ToLinear(c);
 
         /// <summary>UV0 "tự đặt" độ hắt sáng (a = nguồn A, b = nguồn B); số âm để bước nướng nhận ra và giữ nguyên.</summary>
         public static Vector2 Own(float a, float b) => new Vector2(-1f - a, -1f - b);

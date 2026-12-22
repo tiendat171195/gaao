@@ -38,7 +38,7 @@ namespace TowerPreview
 
         private static void Textures()
         {
-            foreach (TexData t in new[] { TextureGen.SurfaceDetail(), TextureGen.WaterNoise(), TextureGen.LeafAtlas(), TextureGen.Cloud() })
+            foreach (TexData t in new[] { TextureGen.WaterNoise(), TextureGen.Cloud() })
             {
                 string f = Path.Combine(_out, "tex_" + t.Name + ".bin");
                 if (File.Exists(f)) continue;

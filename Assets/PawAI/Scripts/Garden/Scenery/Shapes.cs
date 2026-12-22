@@ -86,10 +86,10 @@ namespace PawAI.Garden.Scenery
         /// <summary>
         /// Ống cong theo đường `path` (thân cây, cành, cọng sậy, dây thừng): bán kính `radii[i]` ở từng điểm, `sides` cạnh.
         /// Khung xoay theo kiểu "chuyển song song" nên ống không bị xoắn. `paint(local, n)`: local.X = vòng quanh (0..1), local.Y = dọc ống (0..1).
-        /// `capEnd` = bịt đầu cuối (ngọn cụt), `capStart` = bịt gốc. Trả về chỉ số đỉnh đầu tiên.
+        /// `capEnd` = bịt đầu cuối (ngọn cụt), `capStart` = bịt gốc. `shape(vòng 0..1, dọc 0..1)` = hệ số bán kính (múi rễ, u bướu). Trả về chỉ số đỉnh đầu tiên.
         /// </summary>
         public static int Tube(MeshData m, SceneryMat mat, IReadOnlyList<Vector3> path, IReadOnlyList<float> radii, int sides, PaintFn paint,
-                               bool capStart = false, bool capEnd = true, float windBase = 0f, float windTip = 0f, Vector4 extra = default)
+                               bool capStart = false, bool capEnd = true, float windBase = 0f, float windTip = 0f, Vector4 extra = default, Func<float, float, float> shape = null)
         {
             int n = path.Count;
             if (n < 2) return m.VertexCount;
@@ -129,7 +129,7 @@ namespace PawAI.Garden.Scenery
                     Vector3 dir = nrm * (float)Math.Cos(a) + bin * (float)Math.Sin(a);
                     Vector4 c = paint(new Vector3(k / (float)sides, v, 0f), dir);
                     c.W = wind;
-                    m.AddVertex(path[i] + dir * radii[i], dir, c, new Vector2(k / (float)sides, v), extra);
+                    m.AddVertex(path[i] + dir * (radii[i] * (shape != null ? shape(k / (float)sides, v) : 1f)), dir, c, new Vector2(k / (float)sides, v), extra);
                 }
             }
             int ring = sides + 1;

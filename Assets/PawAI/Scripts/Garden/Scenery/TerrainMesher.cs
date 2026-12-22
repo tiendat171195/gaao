@@ -25,62 +25,92 @@ namespace PawAI.Garden.Scenery
     }
 
     /// <summary>
-    /// Dựng lưới mặt đất từ <see cref="GardenTerrain"/> (C# thuần): lưới chữ nhật không đều — mịn 0,4 m trong vườn, 0,2 m quanh hồ / suối / thác,
-    /// thưa dần (×1,5 mỗi bước) ra tới đồi xa. Màu đỉnh trộn cỏ (xanh / khô theo độ ẩm), lối mòn, đất nện, cát (ướt sẫm sát nước), đá, bùn đáy hồ.
+    /// 4 ảnh vân mặt đất (Resources/Garden/Textures/Ground_*.png, dựng bằng Tools/Blender/garden_textures.py). Màu trung bình tuyến tính của từng ảnh
+    /// do script in ra lúc dựng: dựng lại ảnh thì chép số mới vào đây để màu đỉnh nhuộm cỏ ra đúng mã màu.
+    /// </summary>
+    public static class GroundTex
+    {
+        public static readonly Vector4 GrassMean = new Vector4(0.0795f, 0.17f, 0.023f, 1f), DirtMean = new Vector4(0.258f, 0.165f, 0.0842f, 1f);
+        public static readonly Vector4 PebbleMean = new Vector4(0.299f, 0.26f, 0.2037f, 1f), RockMean = new Vector4(0.2452f, 0.22f, 0.1684f, 1f);
+    }
+
+    /// <summary>
+    /// Dựng lưới mặt đất từ <see cref="GardenTerrain"/> (C# thuần): lưới chữ nhật không đều — 0,2 m trong vườn, thưa dần (×1,5 mỗi bước) ra tới đồi xa.
+    /// Đỉnh mang màu cỏ (xanh / khô theo độ ẩm) + trọng số 4 lớp ảnh vân (cỏ, đất, sỏi, đá); shader PawAI/Terrain trộn theo độ cao từng lớp
+    /// nên ngọn cỏ trùm lên mép lối đi, viên sỏi nhô khỏi cát — không còn mép loang mờ (22/12).
     /// </summary>
     public static class TerrainMesher
     {
-        public static readonly Vector4 LushGrass = Pal.Hex("#447F2B"), DryGrass = Pal.Hex("#869C47"), Lawn = Pal.Hex("#3A6E26");
-        public static readonly Vector4 PathC = Pal.Hex("#8C7352"), SoilC = Pal.Hex("#9C7E57"), SandDry = Pal.Hex("#B6A47F"), SandWet = Pal.Hex("#857456");
-        public static readonly Vector4 RockC = Pal.Hex("#827E75"), MudC = Pal.Hex("#4F4737"), MudDeep = Pal.Hex("#2C2A22"), FarHill = Pal.Hex("#4E7A33");
+        public static readonly Vector4 LushGrass = Pal.Hex("#527430"), DryGrass = Pal.Hex("#8C9150"), Lawn = Pal.Hex("#4E6E2F"), FarHill = Pal.Hex("#4C6C30");
 
         public const int ChunkCells = 16;
 
-        public static TerrainMeshes Build(GardenTerrain t)
+        /// <summary>Bước lưới nhìn thấy trong vườn (m): đủ mịn cho mép lối mòn, bóng râm quanh gốc cây. Lưới va chạm giữ bước 0,4 m như cũ.</summary>
+        public const float FineStep = 0.2f, ColliderStep = 0.4f;
+
+        /// <param name="shade">Bóng râm sát vật (gốc cây, bụi, đá, nhà) 0..1 tại (x, z); null = không có.</param>
+        public static TerrainMeshes Build(GardenTerrain t, Func<float, float, float> shade = null)
         {
             var o = new TerrainMeshes();
             Vector2 dmin = GardenTerrain.DetailMin, dmax = GardenTerrain.DetailMax;
+            // vùng nhìn gần nhất: trong rào + 1 m
+            var gx = (t.Layout.Min.X - 1f, t.Layout.Max.X + 1f, FineStep);
+            var gz = (t.Layout.Min.Y - 1f, t.Layout.Max.Y + 1f, FineStep);
+            Grid g = Sample(t, Lines(dmin.X, dmax.X, GardenTerrain.FarExtent, ColliderStep, new[] { gx }),
+                            Lines(dmin.Y, dmax.Y, GardenTerrain.FarExtent, ColliderStep, new[] { gz }), shade, true);
+            for (int j0 = 0; j0 < g.Nz - 1; j0 += ChunkCells)
+            for (int i0 = 0; i0 < g.Nx - 1; i0 += ChunkCells)
+            {
+                int i1 = Math.Min(g.Nx - 1, i0 + ChunkCells), j1 = Math.Min(g.Nz - 1, j0 + ChunkCells);
+                var m = new MeshData("Terrain_" + i0 + "_" + j0);
+                AddGrid(m, SceneryMat.Terrain, i0, i1, j0, j1, g);
+                o.Chunks.Add(m);
+            }
+            // va chạm: trong vườn + 2,5 m quanh rào; 0,4 m, mịn 0,2 m quanh hồ / suối / thác (dựng NavMesh nhanh)
             Vector2 pc = t.Pond.Center;
             float pr = t.Pond.Radius0 * 1.25f + 1.2f;
-            List<float> xs = Lines(dmin.X, dmax.X, GardenTerrain.FarExtent, 0.4f,
+            List<float> xs = Lines(dmin.X, dmax.X, GardenTerrain.FarExtent, ColliderStep,
                                    new[] { (pc.X - pr, pc.X + pr, 0.2f), (t.CascadeAt.X - 1.4f, t.CascadeAt.X + 1.6f, 0.2f) });
-            List<float> zs = Lines(dmin.Y, dmax.Y, GardenTerrain.FarExtent, 0.4f,
+            List<float> zs = Lines(dmin.Y, dmax.Y, GardenTerrain.FarExtent, ColliderStep,
                                    new[] { (pc.Y - pr, pc.Y + pr, 0.2f), (t.CascadeAt.Y - 1.0f, t.CascadeAt.Y + 1.0f, 0.2f) });
-            int nx = xs.Count, nz = zs.Count;
-            var pos = new Vector3[nx * nz];
-            var nrm = new Vector3[nx * nz];
-            var col = new Vector4[nx * nz];
-            var uv = new Vector2[nx * nz];
-            var ex = new Vector4[nx * nz];
+            int ci0 = Index(xs, t.Layout.Min.X - 2.5f), ci1 = Index(xs, t.Layout.Max.X + 2.5f);
+            int cj0 = Index(zs, t.Layout.Min.Y - 2.5f), cj1 = Index(zs, t.Layout.Max.Y + 2.5f);
+            Grid c = Sample(t, xs.GetRange(ci0, ci1 - ci0 + 1), zs.GetRange(cj0, cj1 - cj0 + 1), null, false);
+            o.Collider = new MeshData("TerrainCollider");
+            AddGrid(o.Collider, SceneryMat.Terrain, 0, c.Nx - 1, 0, c.Nz - 1, c);
+            o.PondWater = PondWater(t);
+            o.StreamWater = StreamWater(t);
+            o.PondPlug = PondPlug(t);
+            return o;
+        }
+
+        /// <summary>Lưới đã lấy mẫu: vị trí, pháp tuyến, màu + trọng số vân từng đỉnh.</summary>
+        private sealed class Grid
+        {
+            public int Nx, Nz;
+            public Vector3[] Pos, Nrm;
+            public Vector4[] Col, Ex;
+            public Vector2[] Uv;
+        }
+
+        private static Grid Sample(GardenTerrain t, List<float> xs, List<float> zs, Func<float, float, float> shade, bool look)
+        {
+            int nx = xs.Count, nz = zs.Count, n = nx * nz;
+            var g = new Grid { Nx = nx, Nz = nz, Pos = new Vector3[n], Nrm = new Vector3[n], Col = new Vector4[n], Ex = new Vector4[n], Uv = new Vector2[n] };
             for (int j = 0; j < nz; j++)
             for (int i = 0; i < nx; i++)
             {
                 float x = xs[i], z = zs[j];
                 int k = j * nx + i;
                 float h = t.HeightAt(x, z);
-                pos[k] = new Vector3(x, h, z);
+                g.Pos[k] = new Vector3(x, h, z);
                 float sx = (i > 0 ? x - xs[i - 1] : xs[1] - xs[0]), sz = (j > 0 ? z - zs[j - 1] : zs[1] - zs[0]);
-                nrm[k] = t.NormalAt(x, z, Math.Max(0.05f, Math.Min(sx, sz) * 0.5f));
-                Shade(t, x, z, h, out col[k], out uv[k], out ex[k]);
+                g.Nrm[k] = t.NormalAt(x, z, Math.Max(0.05f, Math.Min(sx, sz) * 0.5f));
+                if (!look) continue;
+                Shade(t, x, z, h, out g.Col[k], out g.Uv[k], out g.Ex[k]);
+                if (shade != null) g.Col[k].W = 1f - (1f - g.Col[k].W) * (1f - shade(x, z));
             }
-            // khúc hiển thị
-            for (int j0 = 0; j0 < nz - 1; j0 += ChunkCells)
-            for (int i0 = 0; i0 < nx - 1; i0 += ChunkCells)
-            {
-                int i1 = Math.Min(nx - 1, i0 + ChunkCells), j1 = Math.Min(nz - 1, j0 + ChunkCells);
-                var m = new MeshData("Terrain_" + i0 + "_" + j0);
-                AddGrid(m, SceneryMat.Terrain, i0, i1, j0, j1, nx, pos, nrm, col, uv, ex);
-                o.Chunks.Add(m);
-            }
-            // va chạm: trong vườn + 2,5 m quanh rào
-            float cx0 = t.Layout.Min.X - 2.5f, cx1 = t.Layout.Max.X + 2.5f, cz0 = t.Layout.Min.Y - 2.5f, cz1 = t.Layout.Max.Y + 2.5f;
-            int ci0 = Index(xs, cx0), ci1 = Index(xs, cx1), cj0 = Index(zs, cz0), cj1 = Index(zs, cz1);
-            o.Collider = new MeshData("TerrainCollider");
-            AddGrid(o.Collider, SceneryMat.Terrain, ci0, ci1, cj0, cj1, nx, pos, nrm, col, uv, ex);
-            o.PondWater = PondWater(t);
-            o.StreamWater = StreamWater(t);
-            o.PondPlug = PondPlug(t);
-            return o;
+            return g;
         }
 
         private static int Index(List<float> lines, float v)
@@ -124,16 +154,15 @@ namespace PawAI.Garden.Scenery
             return list;
         }
 
-        private static void AddGrid(MeshData m, SceneryMat mat, int i0, int i1, int j0, int j1, int nx,
-                                    Vector3[] pos, Vector3[] nrm, Vector4[] col, Vector2[] uv, Vector4[] ex)
+        private static void AddGrid(MeshData m, SceneryMat mat, int i0, int i1, int j0, int j1, Grid g)
         {
             int w = i1 - i0 + 1;
             int start = m.VertexCount;
             for (int j = j0; j <= j1; j++)
             for (int i = i0; i <= i1; i++)
             {
-                int k = j * nx + i;
-                m.AddVertex(pos[k], nrm[k], col[k], uv[k], ex[k]);
+                int k = j * g.Nx + i;
+                m.AddVertex(g.Pos[k], g.Nrm[k], g.Col[k], g.Uv[k], g.Ex[k]);
             }
             for (int j = 0; j < j1 - j0; j++)
             for (int i = 0; i < i1 - i0; i++)
@@ -154,43 +183,45 @@ namespace PawAI.Garden.Scenery
             }
         }
 
-        /// <summary>Màu + trọng số vân của 1 đỉnh mặt đất.</summary>
+        /// <summary>
+        /// Màu cỏ + trọng số 4 lớp vân của 1 đỉnh mặt đất: `color` = màu cỏ, A = tối; `uv` = (đất, đá); `extra` = (sỏi, độ sâu dưới nước 0..1,
+        /// giọng đất −1 bùn .. 0 .. +1 cát, mảng lớn 0..1). Phần còn lại là cỏ.
+        /// </summary>
         public static void Shade(GardenTerrain t, float x, float z, float h, out Vector4 color, out Vector2 uv, out Vector4 extra)
         {
             GroundMix mix = t.MixAt(x, z);
             float inside = t.InsideWeight(x, z);
             float n1 = Fbm(x * 0.35f, z * 0.35f, 3, 101), n2 = Fbm(x * 1.7f, z * 1.7f, 2, 103);
             Vector4 grass = Pal.Lerp(DryGrass, LushGrass, mix.Lush);
-            grass = Pal.Lerp(grass, Lawn, 0.45f * inside);   // trong vườn: nền thảm cỏ sẫm hơn (dưới lá cỏ)
-            grass = Pal.Mul(grass, 0.9f + 0.2f * n1);
+            grass = Pal.Lerp(grass, Lawn, 0.45f * inside);
+            grass = Pal.Mul(grass, 0.8f + 0.4f * n1);
             if (inside < 1f)   // đồi xa: mảng xanh đậm / vàng lớn
             {
                 float patch = Fbm(x * 0.04f, z * 0.04f, 3, 107);
-                grass = Pal.Lerp(grass, Pal.Lerp(FarHill, Pal.Hex("#93A955"), patch), (1f - inside) * 0.6f);
+                grass = Pal.Lerp(grass, Pal.Lerp(FarHill, DryGrass, patch), (1f - inside) * 0.6f);
             }
             float water = t.Pond.Contains(new Vector2(x, z)) ? Math.Max(0f, t.WaterLevel - h) : 0f;
-            float wet = Smooth(t.WaterLevel + 0.14f, t.WaterLevel - 0.01f, h);
-            Vector4 sand = Pal.Lerp(SandDry, SandWet, wet);
-            Vector4 path = Pal.Mul(PathC, 0.9f + 0.2f * n2);
-            Vector4 soil = Pal.Mul(SoilC, 0.88f + 0.22f * n2);
-            Vector4 rock = Pal.Lerp(Pal.Mul(RockC, 0.85f + 0.25f * n2), Pal.Hex("#6E8A40"), 0.35f * Smooth(0.5f, 0.8f, n1) * (1f - wet));
-            Vector4 mud = Pal.Lerp(MudC, MudDeep, Smooth(0.3f, 1.2f, water));
-            float g = mix.Grass;
-            Vector4 c = grass * g + path * mix.Path + soil * mix.Soil + sand * mix.Sand + rock * mix.Rock + mud * mix.Mud;
-            float sum = g + mix.Path + mix.Soil + mix.Sand + mix.Rock + mix.Mud;
-            if (sum > 1e-4f) c /= sum;
-            // chân dốc sân sau hơi sẫm (như bóng đổ của bậc cao), đỉnh dốc sáng hơn chút → nhìn từ trên thấy rõ bậc
-            float tt = t.TerraceT(x, z);
-            float foot = Smooth(0.02f, 0.2f, tt) * Smooth(0.55f, 0.2f, tt), crest = Smooth(0.8f, 0.97f, tt) * Smooth(1.01f, 0.97f, tt);
-            c = Pal.Mul(c, 1f - 0.12f * foot + 0.05f * crest);
-            if (water > 0f)   // dưới nước: tối + ngả xanh theo độ sâu
+            // lối mòn: đất nện lẫn sỏi, đậm giữa lối; bãi tắm: cát lẫn sỏi; bờ đá / lòng suối: sỏi cuội, chỗ dốc gắt mới là đá tảng
+            float steep = Smooth(24f, 38f, t.SlopeDeg(x, z));
+            float rock = mix.Rock * steep, pebble = mix.Rock * (1f - steep);
+            float gravel = 0.55f * Smooth(0.42f, 0.62f, n2);
+            pebble += mix.Path * gravel * 0.5f + mix.Sand * (0.18f + 0.5f * Smooth(0.45f, 0.65f, n2));
+            float dirt = mix.Path * (1f - gravel * 0.5f) + mix.Soil + mix.Mud + mix.Sand * (0.82f - 0.5f * Smooth(0.45f, 0.65f, n2));
+            float sum = dirt + rock + pebble + mix.Grass;
+            if (sum > 1e-4f)
             {
-                float k = Smooth(0f, 1.0f, water);
-                c = new Vector4(c.X * Lerp(1f, 0.55f, k), c.Y * Lerp(1f, 0.7f, k), c.Z * Lerp(1f, 0.74f, k), c.W);
+                dirt /= sum;
+                rock /= sum;
+                pebble /= sum;
             }
-            color = new Vector4(c.X, c.Y, c.Z, 0f);
-            uv = new Vector2(g, mix.Rock);
-            extra = new Vector4(Clamp01(mix.Path + mix.Soil + mix.Sand + mix.Mud), Clamp01(water / Math.Max(0.1f, t.Pond.MaxDepth)), 0f, 0f);
+            float earth = mix.Path + mix.Soil + mix.Sand + mix.Mud;
+            float tone = earth > 1e-4f ? (mix.Sand - mix.Mud) / earth : 0f;
+            // chân dốc sân sau tối nhẹ (bóng của bậc cao); đất / cát sát mép nước ướt sẫm
+            float tt = t.TerraceT(x, z);
+            float dark = 0.12f * Smooth(0.02f, 0.2f, tt) * Smooth(0.55f, 0.2f, tt);
+            color = Pal.WithA(grass, dark);
+            uv = new Vector2(dirt, rock);
+            extra = new Vector4(pebble, Clamp01(water / Math.Max(0.1f, t.Pond.MaxDepth)), tone, Fbm(x * 0.8f + 5f, z * 0.8f, 2, 109));
         }
 
         // ------------------------------------------------------------------ nước

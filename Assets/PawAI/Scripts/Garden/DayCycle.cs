@@ -56,6 +56,16 @@ namespace PawAI.Garden
         /// <summary>Chim hót nhiều hay ít (0..1): rộn ràng nhất lúc bình minh, đêm im hẳn.</summary>
         public float Birds;
 
+        /// <summary>Màu đỉnh trời (đậm hơn chân trời <see cref="Fog"/>): vòm trời + mặt nước soi. Ban ngày trời sáng hơn hẳn ánh sáng môi trường.</summary>
+        public Rgb SkyTop
+        {
+            get
+            {
+                float k = 1.29f - 0.29f * Night;
+                return new Rgb(AmbientSky.R * 0.62f * k, AmbientSky.G * 0.78f * k, Math.Min(1f, AmbientSky.B * 0.98f * k + 0.04f));
+            }
+        }
+
         public DayLight Clone() => (DayLight)MemberwiseClone();
 
         /// <summary>Đổi dần mọi giá trị về phía `goal` (t = 0: giữ nguyên, 1: bằng goal). View gọi mỗi frame để trời chuyển mượt.</summary>
@@ -107,11 +117,14 @@ namespace PawAI.Garden
         /// <summary>Bảng mốc ánh sáng theo giờ (xếp tăng dần, 0 ≤ giờ &lt; 24); giữa 2 mốc trộn mượt, qua nửa đêm vòng lại.</summary>
         public readonly List<DayLight> Keys = DefaultKeys();
 
-        /// <summary>Mốc trưa = đúng ánh sáng vườn trước Phase 10.1 (đã chỉnh cho đẹp), các mốc khác dựa theo nó.</summary>
+        /// <summary>
+        /// Làm lại 22/12 (Dat: vườn "đẹp hơn, yên bình hơn, giống thật hơn"): nắng ấm mạnh hơn, ánh sáng trời dịu xuống → bóng lá in rõ trên cỏ,
+        /// vật có khối. Trước đây ánh sáng trời gần bằng nắng nên cả vườn sáng đều, nhìn bệt.
+        /// </summary>
         public static List<DayLight> DefaultKeys()
         {
-            DayLight night = Key(0f, new Rgb(0.62f, 0.70f, 1.00f), 0.42f, 58f, 15f, 0.45f,
-                                 new Rgb(0.24f, 0.30f, 0.50f), new Rgb(0.20f, 0.25f, 0.38f), new Rgb(0.10f, 0.11f, 0.16f),
+            DayLight night = Key(0f, new Rgb(0.62f, 0.70f, 1.00f), 0.46f, 58f, 15f, 0.50f,
+                                 new Rgb(0.23f, 0.29f, 0.48f), new Rgb(0.19f, 0.24f, 0.36f), new Rgb(0.10f, 0.11f, 0.16f),
                                  new Rgb(0.11f, 0.15f, 0.28f), 1f, 0f);
             DayLight lateNight = night.Clone();
             lateNight.Hour = 4.5f;
@@ -122,26 +135,26 @@ namespace PawAI.Garden
                 night,
                 lateNight,
                 // bình minh: nắng cam hồng chiếu xiên từ bên trái, chim hót rộn ràng
-                Key(6f, new Rgb(1.00f, 0.70f, 0.52f), 0.80f, 16f, -72f, 0.55f,
-                    new Rgb(0.62f, 0.64f, 0.82f), new Rgb(0.86f, 0.68f, 0.62f), new Rgb(0.36f, 0.31f, 0.30f),
-                    new Rgb(0.90f, 0.76f, 0.74f), 0.15f, 1f),
-                Key(8f, new Rgb(1.00f, 0.93f, 0.82f), 1.08f, 36f, -58f, 0.65f,
-                    new Rgb(0.70f, 0.80f, 0.92f), new Rgb(0.76f, 0.79f, 0.68f), new Rgb(0.41f, 0.39f, 0.33f),
-                    new Rgb(0.80f, 0.88f, 0.94f), 0f, 0.8f),
+                Key(6f, new Rgb(1.00f, 0.70f, 0.50f), 1.05f, 16f, -72f, 0.62f,
+                    new Rgb(0.50f, 0.53f, 0.70f), new Rgb(0.68f, 0.55f, 0.50f), new Rgb(0.28f, 0.24f, 0.23f),
+                    new Rgb(0.90f, 0.77f, 0.73f), 0.15f, 1f),
+                Key(8f, new Rgb(1.00f, 0.90f, 0.75f), 1.48f, 35f, -58f, 0.80f,
+                    new Rgb(0.54f, 0.63f, 0.75f), new Rgb(0.59f, 0.61f, 0.50f), new Rgb(0.33f, 0.31f, 0.25f),
+                    new Rgb(0.82f, 0.88f, 0.90f), 0f, 0.8f),
                 // trưa: ánh sáng gốc của vườn
-                Key(12f, new Rgb(1.00f, 0.95f, 0.86f), 1.15f, 50f, -35f, 0.70f,
-                    new Rgb(0.72f, 0.82f, 0.92f), new Rgb(0.74f, 0.80f, 0.68f), new Rgb(0.42f, 0.40f, 0.34f),
-                    new Rgb(0.78f, 0.88f, 0.94f), 0f, 0.5f),
-                Key(15.5f, new Rgb(1.00f, 0.92f, 0.80f), 1.12f, 42f, -15f, 0.70f,
-                    new Rgb(0.72f, 0.80f, 0.90f), new Rgb(0.78f, 0.79f, 0.66f), new Rgb(0.42f, 0.39f, 0.33f),
-                    new Rgb(0.82f, 0.87f, 0.92f), 0f, 0.5f),
+                Key(12f, new Rgb(1.00f, 0.94f, 0.82f), 1.60f, 50f, -38f, 0.86f,
+                    new Rgb(0.56f, 0.66f, 0.77f), new Rgb(0.57f, 0.62f, 0.50f), new Rgb(0.34f, 0.33f, 0.26f),
+                    new Rgb(0.80f, 0.88f, 0.91f), 0f, 0.5f),
+                Key(15.5f, new Rgb(1.00f, 0.90f, 0.74f), 1.55f, 41f, -15f, 0.84f,
+                    new Rgb(0.55f, 0.63f, 0.74f), new Rgb(0.60f, 0.61f, 0.48f), new Rgb(0.34f, 0.32f, 0.25f),
+                    new Rgb(0.84f, 0.87f, 0.87f), 0f, 0.5f),
                 // chiều tà: nắng vàng cam, bóng đổ dài
-                Key(17.75f, new Rgb(1.00f, 0.74f, 0.50f), 0.98f, 20f, 18f, 0.60f,
-                    new Rgb(0.70f, 0.66f, 0.76f), new Rgb(0.90f, 0.70f, 0.56f), new Rgb(0.40f, 0.33f, 0.28f),
-                    new Rgb(0.96f, 0.78f, 0.64f), 0.05f, 0.7f),
+                Key(17.75f, new Rgb(1.00f, 0.73f, 0.47f), 1.32f, 20f, 18f, 0.72f,
+                    new Rgb(0.56f, 0.54f, 0.65f), new Rgb(0.72f, 0.57f, 0.45f), new Rgb(0.31f, 0.26f, 0.21f),
+                    new Rgb(0.96f, 0.79f, 0.63f), 0.05f, 0.7f),
                 // chạng vạng: tím hồng, đom đóm bắt đầu ra
-                Key(19f, new Rgb(0.86f, 0.56f, 0.64f), 0.60f, 12f, 32f, 0.50f,
-                    new Rgb(0.40f, 0.38f, 0.60f), new Rgb(0.52f, 0.42f, 0.50f), new Rgb(0.20f, 0.18f, 0.22f),
+                Key(19f, new Rgb(0.88f, 0.57f, 0.62f), 0.66f, 12f, 32f, 0.52f,
+                    new Rgb(0.37f, 0.36f, 0.57f), new Rgb(0.48f, 0.39f, 0.47f), new Rgb(0.19f, 0.17f, 0.21f),
                     new Rgb(0.42f, 0.36f, 0.56f), 0.55f, 0.2f),
                 nightStart,
             };

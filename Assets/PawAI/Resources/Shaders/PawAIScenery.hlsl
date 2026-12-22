@@ -77,6 +77,18 @@ half PawAICloudShade(float3 positionWS)
     return 1.0 - k * _PawAICloudShadow.w;
 }
 
+// Gồ ghề theo độ nổi `h` (0..1) đọc từ ảnh vân, cao thấp `amp` mét: nghiêng pháp tuyến theo đạo hàm màn hình nên không cần ảnh normal riêng
+// (22/12: vỏ cây, đá, đá lát đổ bóng rãnh đúng hướng nắng từng giờ).
+float3 PawAIBump(float3 N, float3 positionWS, float h, float amp)
+{
+    float3 px = ddx(positionWS), py = ddy(positionWS);
+    float3 rx = cross(py, N), ry = cross(N, px);
+    float det = dot(px, rx);
+    float3 g = (ddx(h) * rx + ddy(h) * ry) * (amp * (det < 0.0 ? -1.0 : 1.0));
+    float3 n = abs(det) * N - clamp(g, -abs(det) * 1.6, abs(det) * 1.6);
+    return normalize(n + N * 1e-9);
+}
+
 // Mặt đất / đá / lá ướt mưa: sẫm màu, bóng lên (mặt hướng lên ướt nhiều nhất).
 void PawAIWetten(inout half3 albedo, inout half gloss, float3 N)
 {

@@ -10,7 +10,7 @@ namespace PawAI.EditorTools
 {
     /// <summary>
     /// Menu PawAI ▸ Setup Project (chạy lại bao nhiêu lần cũng được):
-    ///  1. Tạo + gán URP Asset (kèm dữ liệu hậu kỳ để Bloom / Vignette chạy).
+    ///  1. Tạo + gán URP Asset (kèm dữ liệu hậu kỳ để Bloom / Vignette chạy), bóng mềm + khử răng cưa, không gian màu Linear (PawAIQuality).
     ///  2. Tạo material gốc Resources/PawAI/LitBase (để bản build có shader URP Lit cho đồ vật dựng bằng code)
     ///     + Resources/PawAI/GlowBase (URP Unlit: đom đóm, đèn tự sáng ban đêm, Phase 10.1).
     ///  3. Đặt Active Input Handling = Input Manager (Old): điều khiển chạm / chuột dùng Input Manager, project KHÔNG cài
@@ -35,6 +35,8 @@ namespace PawAI.EditorTools
             EnsureFolder(Root, "Resources");
             EnsureFolder(Root + "/Resources", "PawAI");
             SetupUrp();
+            PawAIQuality.ApplyUrp(true);
+            PawAIQuality.UseLinearColor();
             SetupMaterials();
             SetupOrientation();
             bool needRestart = SetupInputHandling();

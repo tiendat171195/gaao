@@ -907,20 +907,22 @@ namespace PawAI.Garden.View
                 sun = new GameObject("Sun").AddComponent<Light>();
                 sun.type = LightType.Directional;
             }
-            sun.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
-            sun.color = new Color(1f, 0.95f, 0.86f);
-            sun.intensity = 1.15f;
+            DayLight noon = DayCycle.Sample(12f, new DayCycleConfig());   // DayNightView chỉnh lại theo giờ ngay sau đó
+            Color C(Rgb c) => new Color(c.R, c.G, c.B);
+            sun.transform.rotation = Quaternion.Euler(noon.SunPitch, noon.SunYaw, 0f);
+            sun.color = C(noon.SunColor);
+            sun.intensity = noon.SunIntensity;
             sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.7f;
+            sun.shadowStrength = noon.ShadowStrength;
 
             // ánh sáng môi trường 3 tầng (trời / chân trời / đất) cho bóng mềm
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.72f, 0.82f, 0.92f);
-            RenderSettings.ambientEquatorColor = new Color(0.74f, 0.80f, 0.68f);
-            RenderSettings.ambientGroundColor = new Color(0.42f, 0.40f, 0.34f);
+            RenderSettings.ambientSkyColor = C(noon.AmbientSky);
+            RenderSettings.ambientEquatorColor = C(noon.AmbientEquator);
+            RenderSettings.ambientGroundColor = C(noon.AmbientGround);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.78f, 0.88f, 0.94f);
+            RenderSettings.fogColor = C(noon.Fog);
             RenderSettings.fogStartDistance = 28f;
             RenderSettings.fogEndDistance = 70f;
             return sun;

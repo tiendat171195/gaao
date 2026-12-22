@@ -142,6 +142,8 @@ namespace PawAI.EditorTools
                 return false;
             }
             PlayerSettings.bundleVersion = Version;
+            PawAIQuality.ApplyUrp(false);
+            PawAIQuality.UseLinearColor();
             // Máy chủ riêng: bản Dev được nối http:// (máy Mac trong nhà, vd http://192.168.1.10:5080);
             // bản Release bắt buộc https:// (máy chủ thật sau Caddy). Android / iOS mặc định chặn http.
             PlayerSettings.insecureHttpOption = InsecureHttpOption.DevelopmentOnly;

@@ -1,0 +1,167 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using PawAI.Battle.View;
+using PawAI.Core;
+using PawAI.Core.Unity;
+using PawAI.Economy;
+using PawAI.Garden;
+using PawAI.Garden.View;
+using PawAI.Pet;
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+using NVec2 = System.Numerics.Vector2;
+
+namespace GardenShot
+{
+    /// <summary>Dựng vườn bằng mã thật của game (GardenBuilder...) rồi ghi từng góc máy × giờ trong ngày ra file cho engine.js.</summary>
+    public static class GardenProgram
+    {
+        public static float Saturation = 8f;
+
+        /// <summary>Góc máy: điểm nhìn, xoay, nghiêng, khoảng cách (như GardenCamera) — "game_*" là đúng góc người chơi thấy.</summary>
+        private static readonly Dictionary<string, (float x, float z, float yaw, float pitch, float dist)> Cams = new Dictionary<string, (float, float, float, float, float)>
+        {
+            ["spawn"] = (0f, -2.5f, 0f, 50f, 12.5f),
+            ["pond"] = (5.6f, 0.4f, 0f, 50f, 12.5f),
+            ["house"] = (-6.4f, -4.2f, 0f, 50f, 12.5f),
+            ["farm"] = (-4.6f, 5.2f, 0f, 50f, 12.5f),
+            ["terrace"] = (3.6f, 9.2f, 0f, 50f, 12.5f),
+            ["gate"] = (6.2f, -9.6f, 0f, 50f, 12.5f),
+            ["low"] = (0.6f, 0.6f, -14f, 30f, 12.5f),        // người chơi hạ máy thấp nhất: thấy trời, núi
+            ["lowpond"] = (5.8f, 1.2f, 24f, 30f, 11f),
+            ["near"] = (0.4f, -1.6f, 0f, 38f, 7f),
+            ["nearpond"] = (5.4f, -0.6f, 10f, 40f, 7.5f),
+            ["far"] = (0f, 0.5f, 0f, 50f, 20f),
+        };
+
+        public static int Main(string[] args)
+        {
+            if (args.Length < 3)
+            {
+                Console.WriteLine("dotnet run -c Release: <thư mục model của fbx.js> <thư mục ra> <góc máy>@<giờ> ...   góc máy: " + string.Join(" ", Cams.Keys) + " overview");
+                return 1;
+            }
+            string root = AppContext.BaseDirectory;
+            while (root != null && !Directory.Exists(Path.Combine(root, "Assets/PawAI"))) root = Path.GetDirectoryName(root);
+            Models.Use(args[0], Path.Combine(root, "Assets/PawAI/Resources"));
+
+            var layout = GardenLayout.CreateDefault();
+            var parent = new GameObject("Garden");
+            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.shadowStrength = 0.7f;
+            var cam = new GameObject("Main Camera").AddComponent<Camera>();
+            cam.fieldOfView = 40f;
+            Camera.main = cam;
+            GardenBuildResult built = GardenBuilder.Build(layout, parent.transform);
+            RenderSettings.fog = true;
+            RenderSettings.fogStartDistance = 32f;
+            RenderSettings.fogEndDistance = 210f;
+            cam.farClipPlane = 420f;
+
+            var cycle = new DayCycle(() => DateTime.Now) { DebugHour = 12f };
+            var color = new ColorAdjustments();
+            PetController pet = null;
+            var day = parent.AddComponent<DayNightView>();
+            day.Init(cycle, sun, cam, color, layout, built, () => pet);
+            bool Has(string f) => args.Contains(f);
+            var decor = new List<DecorKind> { DecorKind.Bench, DecorKind.Lanterns };
+            if (!Has("-windmill")) decor.Add(DecorKind.Windmill);
+            foreach (DecorKind d in decor) DecorBuilder.Build(d, built.Obstacles);
+            FarmView.Build(parent.transform, built.Obstacles, layout, Farm(), () => pet);
+            var weather = new GameObject("Weather").AddComponent<WeatherView>();
+            weather.Now = new WeatherNow { Day = WeatherKind.Sunny, Cloud01 = 0.2f };
+            GardenAtmosphere atmo = GardenAtmosphere.Create(parent.transform, built.Scenery, weather, day, () => pet);
+
+            // bé đứng giữa vườn để ước cỡ (không gắn PetController: bướm không giật mình)
+            var cat = new GameObject("Pet").AddComponent<ActorModel>();
+            cat.Path = "Pets/Species/Cat_Teen";
+            cat.Height = 0.62f;
+            cat.transform.position = new NVec2(0.35f, -2.6f).ToGarden();
+            cat.transform.rotation = Quaternion.Euler(0f, 158f, 0f);
+            built.Scenery.PetFeet = () => cat.transform.position;
+
+            foreach (string a in args.Skip(2))
+            {
+                if (a.StartsWith("-")) continue;
+                string[] p = a.Split('@');
+                float hour = p.Length > 1 ? float.Parse(p[1], CultureInfo.InvariantCulture) : 12f;
+                cycle.DebugHour = hour;
+                day.Paused = true;    // đổi giờ là đổi ngay, không chuyển dần
+                day.Paused = false;
+                Place(cam, p[0], layout, out Vector3 focus, out float push);
+                atmo.FogPush = () => push;
+                RenderSettings.fogStartDistance = 32f;
+                typeof(GardenAtmosphere).GetField("_fogPushed", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(atmo, false);
+                typeof(GardenAtmosphere).GetMethod("Sample", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(atmo, null);
+                typeof(GardenAtmosphere).GetMethod("Snap", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(atmo, null);
+                UnityEngine.Random.InitState(11);
+                for (int i = 0; i < 30 * 7; i++)   // chạy 7 giây cho lá rơi, bướm bay vào khung
+                {
+                    Time.deltaTime = 1f / 30f;
+                    Time.time += Time.deltaTime;
+                    foreach (MonoBehaviour m in parent.GetComponentsInChildren<MonoBehaviour>(false)) if (m.enabled) m.Tick();
+                }
+                Saturation = color.saturation.value;
+                GardenDump.Write(args[1], a, focus, p[0] == "overview" ? 24f : 17f, 0.35f);
+            }
+            return 0;
+        }
+
+        private static void Place(Camera cam, string name, GardenLayout layout, out Vector3 focus, out float push)
+        {
+            push = 0f;
+            if (name == "overview")   // cảnh mở đầu: CameraIntro tính khung cho màn dọc 1080 × 1920
+            {
+                (NVec2 c, float d, float pitch) = Overview(layout);
+                focus = new Vector3(c.X, 0f, c.Y);
+                Set(cam, focus, -CameraIntro.DriftDegrees, pitch, d);
+                push = d - 12.5f;
+                return;
+            }
+            (float x, float z, float yaw, float pitch, float dist) v = Cams[name];
+            focus = new Vector3(v.x, GardenGround.Height(v.x, v.z), v.z);
+            Set(cam, focus, v.yaw, v.pitch, v.dist);
+        }
+
+        private static (NVec2, float, float) Overview(GardenLayout layout)
+        {
+            float d = CameraIntro.FrameDistance(layout.Min, layout.Max, 40f, 1080f / 1920f, -CameraIntro.DriftDegrees, CameraIntro.Pitch);
+            return ((layout.Min + layout.Max) * 0.5f, d, CameraIntro.Pitch);
+        }
+
+        /// <summary>Như GardenCamera.Apply: nhìn vào điểm trên mặt đất + 0,5 m.</summary>
+        private static void Set(Camera cam, Vector3 focus, float yaw, float pitch, float dist)
+        {
+            Quaternion r = Quaternion.Euler(pitch, yaw, 0f);
+            cam.transform.rotation = r;
+            cam.transform.position = focus + Vector3.up * 0.5f - r * Vector3.forward * dist;
+        }
+
+        /// <summary>Vườn rau đang có cây: luống 1 chín, luống 2 đang lớn, luống 3 mầm.</summary>
+        private static FarmService Farm()
+        {
+            var t0 = new DateTime(2026, 12, 22, 8, 0, 0, DateTimeKind.Utc);
+            var time = new ManualTimeProvider(t0);
+            var bus = new EventBus();
+            GameConfig cfg = GameConfig.CreateDefault();
+            var pets = new PetService(time, new SeededRandom(1), new InMemorySaveService(new NewtonsoftSerializer()), bus, cfg);
+            pets.LoadOrCreate("Kem");
+            var health = new HealthService(pets, time, cfg);
+            var evo = new EvolutionService(pets, health, time, bus, cfg);
+            var care = new CareActionService(pets, health, evo, new GardenConfig(), time, bus);
+            var farm = new FarmService(pets, care, time, bus);
+            farm.Plant(0, CropKind.Strawberry);
+            time.Advance(TimeSpan.FromHours(1.6));
+            farm.Plant(1, CropKind.Carrot);
+            time.Advance(TimeSpan.FromHours(0.7));
+            farm.Plant(2, CropKind.Strawberry);
+            time.Advance(TimeSpan.FromHours(0.25));
+            return farm;
+        }
+    }
+}

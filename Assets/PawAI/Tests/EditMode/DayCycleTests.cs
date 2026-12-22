@@ -12,20 +12,28 @@ namespace PawAI.Tests
         private static DayCycle At(float hour) => new DayCycle(() => new DateTime(2026, 11, 28, 0, 0, 0).AddHours(hour));
 
         [Test]
-        public void Noon_KeepsTheOriginalGardenLook()
+        public void Noon_IsWarmSun_WithClearShadows()
         {
             DayCycle c = At(12f);
             DayLight l = c.Light;
             Assert.AreEqual(DayPhase.Day, c.Phase);
-            Assert.AreEqual(1.15f, l.SunIntensity, 1e-4f);
+            Assert.AreEqual(1.6f, l.SunIntensity, 1e-4f);
             Assert.AreEqual(50f, l.SunPitch, 1e-4f);
-            Assert.AreEqual(-35f, l.SunYaw, 1e-4f);
-            Assert.AreEqual(0.7f, l.ShadowStrength, 1e-4f);
-            Assert.AreEqual(0f, Rgb.Distance(l.Fog, new Rgb(0.78f, 0.88f, 0.94f)), 1e-4f, "sương + nền trưa như cũ");
-            Assert.AreEqual(0f, Rgb.Distance(l.AmbientSky, new Rgb(0.72f, 0.82f, 0.92f)), 1e-4f);
+            Assert.AreEqual(-38f, l.SunYaw, 1e-4f);
+            Assert.AreEqual(0.86f, l.ShadowStrength, 1e-4f);
+            Assert.Greater(l.SunColor.R, l.SunColor.B, "nắng ấm");
+            Assert.AreEqual(0f, Rgb.Distance(l.Fog, new Rgb(0.80f, 0.88f, 0.91f)), 1e-4f, "sương + nền trưa");
+            // bóng râm phải thấy rõ nhưng không đen: sáng khoảng 1/4 – 1/2 chỗ nắng (đổi sRGB → linear như Unity)
+            float amb = Linear(l.AmbientSky), sun = Linear(l.SunColor) * l.SunIntensity * (float)Math.Sin(l.SunPitch * Math.PI / 180.0);
+            float shade = (amb + sun * (1f - l.ShadowStrength)) / (amb + sun);
+            Assert.That(shade, Is.InRange(0.25f, 0.5f), "mặt đất trong bóng / ngoài nắng");
             Assert.AreEqual(0f, l.Night);
             Assert.IsFalse(c.IsNight);
         }
+
+        /// <summary>Độ sáng linear của màu sRGB (gần đúng, đủ cho so sánh).</summary>
+        private static float Linear(Rgb c) =>
+            0.2126f * (float)Math.Pow(c.R, 2.2) + 0.7152f * (float)Math.Pow(c.G, 2.2) + 0.0722f * (float)Math.Pow(c.B, 2.2);
 
         [Test]
         public void Midnight_IsDarkBlueMoonlight_WithoutBirds()
@@ -119,7 +127,7 @@ namespace PawAI.Tests
             DayLight s = a.Clone();
             s.MoveToward(b, 0.5f);
             Assert.AreEqual((a.SunIntensity + b.SunIntensity) / 2f, s.SunIntensity, 1e-4f);
-            Assert.AreEqual(1.15f, a.SunIntensity, 1e-4f, "Clone: bản gốc không đổi");
+            Assert.AreEqual(1.6f, a.SunIntensity, 1e-4f, "Clone: bản gốc không đổi");
             s.MoveToward(b, 1f);
             Assert.AreEqual(b.Night, s.Night, 1e-5f);
             Assert.AreEqual(0f, Rgb.Distance(s.Fog, b.Fog), 1e-5f);

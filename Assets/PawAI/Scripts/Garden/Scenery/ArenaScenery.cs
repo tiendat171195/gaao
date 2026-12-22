@@ -13,7 +13,7 @@ namespace PawAI.Garden.Scenery
         public float Radius;
         /// <summary>Món cảnh vật như vườn: có model ngoài cùng ô thì Unity đặt model, không thì dựng bằng code (cùng bộ dựng của vườn).</summary>
         public readonly List<SceneryItem> Items = new List<SceneryItem>();
-        /// <summary>Mặt đất (vật liệu Terrain: màu đỉnh + UV0 = trọng số cỏ / đá như vườn).</summary>
+        /// <summary>Mặt đất (vật liệu Terrain, khuôn đỉnh như vườn: màu cỏ + trọng số đất / đá / sỏi).</summary>
         public MeshData Ground;
         /// <summary>Mặt nước (vật liệu Water), null = không có nước.</summary>
         public MeshData Water;
@@ -180,16 +180,17 @@ namespace PawAI.Garden.Scenery
             switch (region)
             {
                 // camera đi săn cách bé ~23 m: sương bắt đầu sau bãi, đậm dần về rừng xa
-                case 0: s.FogStart = 36f; s.FogEnd = 150f; s.FogMix = 0f; s.FogTint = Pal.Hex("#CFE6F2"); break;
-                case 1: s.FogStart = 26f; s.FogEnd = 78f; s.FogMix = 0.5f; s.FogTint = Pal.Hex("#8E86A8"); break;
-                default: s.FogStart = 26f; s.FogEnd = 85f; s.FogMix = 0.45f; s.FogTint = Pal.Hex("#E4ECEF"); break;
+                case 0: s.FogStart = 36f; s.FogEnd = 150f; s.FogMix = 0f; s.FogTint = Pal.Srgb("#CFE6F2"); break;
+                case 1: s.FogStart = 26f; s.FogEnd = 78f; s.FogMix = 0.5f; s.FogTint = Pal.Srgb("#8E86A8"); break;
+                default: s.FogStart = 26f; s.FogEnd = 85f; s.FogMix = 0.45f; s.FogTint = Pal.Srgb("#E4ECEF"); break;
             }
             return s;
         }
 
         // ------------------------------------------------------------------ mặt đất
 
-        private static void GroundLook(ArenaScene s, float x, float z, float y, float slope, out Vector4 col, out Vector2 uv)
+        /// <summary>Màu cỏ / rêu + trọng số vân (khuôn đỉnh như <see cref="TerrainMesher.Shade"/>).</summary>
+        private static void GroundLook(ArenaScene s, float x, float z, float y, float slope, out Vector4 col, out Vector2 uv, out Vector4 extra)
         {
             float R = s.Radius, r = (float)Math.Sqrt(x * x + z * z);
             float n = Fbm(x * 0.21f, z * 0.21f, 3, 91 + s.Region);
@@ -197,55 +198,56 @@ namespace PawAI.Garden.Scenery
             float edge = EdgeAt(s.Region, R, x, z);
             float inArena = Smooth(edge - 0.2f, WalkArea(s.Region, R).EdgeAt(x, z) - 0.6f, r);   // nền bãi hoà dần ra ngoài theo mép không tròn
             float rock = Smooth(0.45f, 0.9f, slope);
-            float soil;
+            float dirt, pebble = 0f, depth = 0f, tone = 0f, dark = 0f;
             switch (s.Region)
             {
                 case 0:
                 {
-                    col = Pal.Lerp(Pal.Hex("#447F2B"), Pal.Hex("#7A9442"), Smooth(0.45f, 0.75f, big) * 0.8f);
-                    col = Pal.Lerp(col, Pal.Hex("#4E8530"), inArena * 0.5f);
-                    col = Pal.Lerp(col, Pal.Hex("#8A9A4E"), Smooth(0.55f, 0.72f, Fbm(x * 0.16f + 1f, z * 0.16f, 3, 94)) * 0.45f);   // đám cỏ úa
-                    Vector4 dirt = Pal.Hex("#8C7352");
+                    col = Pal.Lerp(Pal.Hex("#4B7F2D"), Pal.Hex("#7A9442"), Smooth(0.45f, 0.75f, big) * 0.8f);
+                    col = Pal.Lerp(col, Pal.Hex("#538532"), inArena * 0.5f);
+                    col = Pal.Lerp(col, Pal.Hex("#93A055"), Smooth(0.55f, 0.72f, Fbm(x * 0.16f + 1f, z * 0.16f, 3, 94)) * 0.45f);   // đám cỏ úa
                     float path = Smooth(0.95f, 0.45f, Math.Abs(z - PathZ(x)) + (n - 0.5f) * 0.5f) * Smooth(26f, 14f, Math.Abs(x));
-                    col = Pal.Lerp(col, Pal.Mul(dirt, 0.9f + 0.2f * n), path * 0.9f);
-                    soil = path * 0.8f;
+                    float gravel = 0.35f * Smooth(0.45f, 0.65f, Fbm(x * 1.6f, z * 1.6f, 2, 92));
+                    dirt = path * (1f - gravel);
+                    pebble = path * gravel;
                     col = Pal.Lerp(col, Pal.Hex("#4E7A33"), Smooth(-1f, -6f, y) * 0.6f);   // thung lũng dưới vực: cỏ đậm
                     break;
                 }
                 case 1:
                 {
-                    col = Pal.Lerp(Pal.Hex("#34502A"), Pal.Hex("#4C4560"), Smooth(0.45f, 0.75f, big) * 0.7f);
-                    col = Pal.Lerp(col, Pal.Hex("#46663A"), inArena * 0.6f);
-                    Vector4 dirt = Pal.Hex("#5A4836");
-                    float litter = Smooth(0.55f, 0.75f, Fbm(x * 0.45f + 2f, z * 0.45f, 2, 95));   // lá mục + đất trần giữa rêu
-                    col = Pal.Lerp(col, Pal.Mul(dirt, 0.9f + 0.2f * n), litter * 0.55f);
-                    soil = litter * 0.4f;
+                    col = Pal.Lerp(Pal.Hex("#3B5A2E"), Pal.Hex("#4C4560"), Smooth(0.45f, 0.75f, big) * 0.7f);
+                    col = Pal.Lerp(col, Pal.Hex("#4C6E3D"), inArena * 0.6f);
+                    float litter = Smooth(0.52f, 0.72f, Fbm(x * 0.45f + 2f, z * 0.45f, 2, 95));   // lá mục + đất trần giữa rêu
+                    dirt = litter * 0.75f;
+                    dark = 0.34f * litter;   // đất rừng ẩm, tối
                     float moss = Smooth(0.6f, 0.8f, Fbm(x * 0.3f, z * 0.3f + 4f, 2, 96));
                     col = Pal.Lerp(col, Pal.Hex("#5F8A3A"), moss * 0.45f);
                     break;
                 }
                 default:
                 {
-                    // đáy cát dưới nước cạn → bùn tối ở chỗ sâu; cồn / bờ: cát ướt rồi cỏ
+                    // đáy cát lẫn sỏi dưới nước cạn → bùn ở chỗ sâu; cồn / bờ: cát ướt rồi cỏ
                     float wet = LakeWater - y;
-                    Vector4 sand = Pal.Lerp(Pal.Hex("#A89C76"), Pal.Hex("#8E8664"), n);
-                    sand = Pal.Lerp(sand, Pal.Hex("#5E7448"), Smooth(0.58f, 0.75f, Fbm(x * 0.35f + 5f, z * 0.35f, 3, 98)) * 0.7f);   // đám rong / rêu dưới nước
-                    Vector4 pebble = Pal.Hex("#8E8A7C");
-                    Vector4 under = Pal.Lerp(Pal.Lerp(sand, pebble, Smooth(0.6f, 0.8f, Fbm(x * 0.9f, z * 0.9f, 2, 97)) * 0.6f), Pal.Hex("#5A6152"), Smooth(0.15f, 0.7f, wet));
-                    Vector4 grassC = Pal.Lerp(Pal.Hex("#4C7A45"), Pal.Hex("#6E8C5E"), big);
-                    col = Pal.Lerp(grassC, Pal.Hex("#B6A47F"), Smooth(0.25f, 0.05f, -wet));   // mép cồn: cát
-                    col = Pal.Lerp(col, under, Smooth(-0.02f, 0.03f, wet));
-                    float bar = SandbarAt(s.Region, R, x, z, 0.2f, -0.3f);   // doi cát khô: cát sáng, gợn sóng cát
-                    col = Pal.Lerp(col, Pal.Mul(Pal.Hex("#C9B98E"), 0.92f + 0.12f * Fbm(x * 2.2f, z * 0.8f, 2, 99)), bar * 0.85f);
-                    soil = Math.Max(Smooth(0.25f, 0f, -wet), bar * 0.7f);
+                    float bar = SandbarAt(s.Region, R, x, z, 0.2f, -0.3f);   // doi cát khô: cát sáng
+                    col = Pal.Lerp(Pal.Hex("#4C7A45"), Pal.Hex("#6E8C5E"), big);
+                    float sand = Math.Max(Smooth(0.25f, 0.05f, -wet), bar);
+                    pebble = sand * 0.55f * Smooth(0.5f, 0.72f, Fbm(x * 0.9f, z * 0.9f, 2, 97)) * (1f - bar);
+                    dirt = sand - pebble;
+                    float weed = Smooth(0.58f, 0.75f, Fbm(x * 0.35f + 5f, z * 0.35f, 3, 98)) * Smooth(-0.02f, 0.03f, wet) * (1f - bar);   // đám rong dưới nước
+                    dirt *= 1f - 0.6f * weed;
+                    tone = Lerp(0.85f, -0.5f, Smooth(0.2f, 0.75f, wet));
+                    depth = Clamp01(wet / 0.9f) * (1f - bar);
+                    dark = 0.3f * Smooth(-0.06f, 0.02f, wet) * (1f - bar);
                     rock = 0f;
                     break;
                 }
             }
             col = Pal.Mul(col, 0.9f + 0.2f * n);
-            if (s.Region != 2) col = Pal.Lerp(col, Pal.Hex("#827E75"), rock * 0.8f);
-            uv = new Vector2(Clamp01(1f - soil - rock), rock);
-            col.W = 1f;
+            dirt *= 1f - rock;
+            pebble *= 1f - rock;
+            col.W = dark;
+            uv = new Vector2(Clamp01(dirt), rock);
+            extra = new Vector4(Clamp01(pebble), depth, tone, Fbm(x * 0.8f + 5f, z * 0.8f, 2, 99));
         }
 
         private static MeshData GroundMesh(ArenaScene s)
@@ -267,8 +269,8 @@ namespace PawAI.Garden.Scenery
                 float gx = (Height(s.Region, R, x + e, z) - Height(s.Region, R, x - e, z)) / (2f * e);
                 float gz = (Height(s.Region, R, x, z + e) - Height(s.Region, R, x, z - e)) / (2f * e);
                 float slope = (float)Math.Sqrt(gx * gx + gz * gz);
-                GroundLook(s, x, z, y, slope, out Vector4 c, out Vector2 uv);
-                return m.AddVertex(new Vector3(x, y, z), Vector3.UnitY, c, uv, Vector4.Zero);
+                GroundLook(s, x, z, y, slope, out Vector4 c, out Vector2 uv, out Vector4 ex);
+                return m.AddVertex(new Vector3(x, y, z), Vector3.UnitY, c, uv, ex);
             }
             int center = Vtx(0f, 0f);
             int prev = -1;
@@ -833,8 +835,8 @@ namespace PawAI.Garden.Scenery
                 }
                 Foreground(q => { FlowerPatch(q, kinds[_rnd.Int(kinds.Length)], 10, 0.8f, false); }, 0.35f, true);
                 FarTrees(150, 0.4f);
-                _s.ModelTint["Rock_Large"] = Pal.Hex("#9C988C", 0.6f);   // đá phế tích xám (model gốc rêu vàng chói, lẫn vào cỏ)
-                _s.ModelTint["Rock_Medium"] = Pal.Hex("#9C988C", 0.6f);
+                _s.ModelTint["Rock_Large"] = Pal.Srgb("#9C988C", 0.6f);   // đá phế tích xám (model gốc rêu vàng chói, lẫn vào cỏ)
+                _s.ModelTint["Rock_Medium"] = Pal.Srgb("#9C988C", 0.6f);
                 _s.ModelSwap["Rock_Large"] = GreyRockLarge;   // đá xám riêng (Hunyuan 17/12): không cần tô
                 _s.ModelSwap["Rock_Medium"] = GreyRockMedium;
             }
@@ -902,11 +904,11 @@ namespace PawAI.Garden.Scenery
                     for (int i = 0; i < k; i++) Mushroom(q + new Vector2(_rnd.Range(-0.35f, 0.35f), _rnd.Range(-0.3f, 0.3f)), _rnd.Range(1.4f, 3.2f), false);
                 }, 1f, false);
                 FarTrees(140, 0.6f);
-                _s.ModelTint[DarkTree] = Pal.Hex("#55684A", 0.45f);
-                _s.ModelTint["Tree_Pine"] = Pal.Hex("#3F5A3A", 0.4f);
-                _s.ModelTint["Bush_Round"] = Pal.Hex("#4E6B45", 0.4f);
-                _s.ModelTint["Rock_Large"] = Pal.Hex("#6F7F5E", 0.5f);
-                _s.ModelTint["Rock_Medium"] = Pal.Hex("#6F7F5E", 0.5f);
+                _s.ModelTint[DarkTree] = Pal.Srgb("#55684A", 0.45f);
+                _s.ModelTint["Tree_Pine"] = Pal.Srgb("#3F5A3A", 0.4f);
+                _s.ModelTint["Bush_Round"] = Pal.Srgb("#4E6B45", 0.4f);
+                _s.ModelTint["Rock_Large"] = Pal.Srgb("#6F7F5E", 0.5f);
+                _s.ModelTint["Rock_Medium"] = Pal.Srgb("#6F7F5E", 0.5f);
             }
 
             // ------------------------------------------------------------------ chương 3: giữa hồ
@@ -990,12 +992,12 @@ namespace PawAI.Garden.Scenery
                     n++;
                 }
                 FarTrees(120, 0.5f);
-                _s.ModelTint["Rock_Large"] = Pal.Hex("#7E8C90", 0.6f);   // đá ướt xám xanh
-                _s.ModelTint["Rock_Medium"] = Pal.Hex("#7E8C90", 0.6f);
+                _s.ModelTint["Rock_Large"] = Pal.Srgb("#7E8C90", 0.6f);   // đá ướt xám xanh
+                _s.ModelTint["Rock_Medium"] = Pal.Srgb("#7E8C90", 0.6f);
                 _s.ModelSwap["Rock_Large"] = GreyRockLarge;   // đá xám riêng, tô nhẹ cho ướt xanh
                 _s.ModelSwap["Rock_Medium"] = GreyRockMedium;
-                _s.ModelTint[GreyRockLarge] = Pal.Hex("#7E8C90", 0.25f);
-                _s.ModelTint[GreyRockMedium] = Pal.Hex("#7E8C90", 0.25f);
+                _s.ModelTint[GreyRockLarge] = Pal.Srgb("#7E8C90", 0.25f);
+                _s.ModelTint[GreyRockMedium] = Pal.Srgb("#7E8C90", 0.25f);
             }
         }
     }

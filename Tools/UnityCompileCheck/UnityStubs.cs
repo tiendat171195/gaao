@@ -391,6 +391,8 @@ namespace UnityEngine
         public Vector2[] uv { get; set; }
         public int[] triangles { get; set; }
         public void SetColors(List<Color> inColors) { }
+        public void SetColors(List<Color32> inColors) { }
+        public void UploadMeshData(bool markNoLongerReadable) { }
         public void SetUVs(int channel, List<Vector2> uvs) { }
         public void SetUVs(int channel, List<Vector4> uvs) { }
         public void GetUVs(int channel, List<Vector2> uvs) { }
@@ -822,12 +824,15 @@ namespace UnityEngine
         public static int GetQualityLevel() => 0;
         public static void SetQualityLevel(int index, bool applyExpensiveChanges) { }
         public static Rendering.RenderPipelineAsset renderPipeline { get; set; }
+        public static ColorSpace activeColorSpace => ColorSpace.Linear;
     }
+
+    public enum ColorSpace { Uninitialized = -1, Gamma = 0, Linear = 1 }
 
     [AttributeUsage(AttributeTargets.Class)]
     public sealed class RequireComponent : Attribute { public RequireComponent(Type t) { } }
 
-    public enum RuntimeInitializeLoadType { AfterSceneLoad, BeforeSceneLoad }
+    public enum RuntimeInitializeLoadType { AfterSceneLoad = 0, BeforeSceneLoad = 1, AfterAssembliesLoaded = 2, BeforeSplashScreen = 3, SubsystemRegistration = 4 }
 
     public enum NetworkReachability { NotReachable = 0, ReachableViaCarrierDataNetwork = 1, ReachableViaLocalAreaNetwork = 2 }
 
@@ -1154,7 +1159,11 @@ namespace UnityEngine.Rendering
 
     public class RenderPipelineAsset : ScriptableObject { }
 
-    public static class GraphicsSettings { public static RenderPipelineAsset defaultRenderPipeline { get; set; } }
+    public static class GraphicsSettings
+    {
+        public static RenderPipelineAsset defaultRenderPipeline { get; set; }
+        public static RenderPipelineAsset currentRenderPipeline => null;
+    }
 
     public class VolumeParameter<T> { public void Override(T x) { } public virtual T value { get; set; } }
 
@@ -1200,6 +1209,7 @@ namespace UnityEngine.Rendering.Universal
     public sealed class UniversalRenderPipelineAsset : RenderPipelineAsset
     {
         public static UniversalRenderPipelineAsset Create(ScriptableRendererData rendererData = null) => null;
+        public float shadowDistance { get; set; }
     }
 }
 
@@ -1267,7 +1277,15 @@ namespace UnityEditor
 
     public enum InsecureHttpOption { NotAllowed = 0, DevelopmentOnly = 1, AlwaysAllowed = 2 }
 
-    public static class EditorApplication { public static bool isPlaying { get; set; } }
+    public static class EditorApplication
+    {
+        public static bool isPlaying { get; set; }
+        public delegate void CallbackFunction();
+        public static CallbackFunction delayCall;
+    }
+
+    [AttributeUsage(AttributeTargets.Method)]
+    public sealed class InitializeOnLoadMethodAttribute : Attribute { }
 
     public class EditorWindow : Object { }
 
@@ -1284,6 +1302,7 @@ namespace UnityEditor
         public static bool allowedAutorotateToLandscapeLeft { get; set; }
         public static bool allowedAutorotateToLandscapeRight { get; set; }
         public static string bundleVersion { get; set; }
+        public static ColorSpace colorSpace { get; set; }
         public static void SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget target, string identifier) { }
         public static void SetScriptingBackend(UnityEditor.Build.NamedBuildTarget target, ScriptingImplementation backend) { }
         public static void SetIcons(UnityEditor.Build.NamedBuildTarget target, Texture2D[] icons, IconKind kind) { }
@@ -1306,7 +1325,7 @@ namespace UnityEditor
         }
     }
 
-    public sealed class SerializedProperty { public int intValue { get; set; } }
+    public sealed class SerializedProperty { public int intValue { get; set; } public float floatValue { get; set; } public bool boolValue { get; set; } }
 
     public sealed class SerializedObject
     {
@@ -1320,13 +1339,33 @@ namespace UnityEditor
     public class AssetImporter : Object
     {
         public static AssetImporter GetAtPath(string path) => null;
+        public string userData { get; set; }
         public void SaveAndReimport() { }
     }
 
     public enum TextureImporterType { Default = 0, NormalMap = 1, GUI = 2, Sprite = 8, Cursor = 7, Cookie = 4, Lightmap = 6, SingleChannel = 10 }
 
+    public enum TextureImporterAlphaSource { None = 0, FromInput = 1, FromGrayScale = 2 }
+    public enum TextureImporterFormat { Automatic = -1, RGBA32 = 4, ASTC_4x4 = 48, ASTC_5x5 = 49, ASTC_6x6 = 50, ASTC_8x8 = 51 }
+
+    public sealed class TextureImporterPlatformSettings
+    {
+        public string name { get; set; }
+        public bool overridden { get; set; }
+        public int maxTextureSize { get; set; }
+        public TextureImporterFormat format { get; set; }
+    }
+
     public sealed class TextureImporter : AssetImporter
     {
+        public bool sRGBTexture { get; set; }
+        public TextureImporterAlphaSource alphaSource { get; set; }
+        public bool mipmapEnabled { get; set; }
+        public TextureWrapMode wrapMode { get; set; }
+        public FilterMode filterMode { get; set; }
+        public int anisoLevel { get; set; }
+        public int maxTextureSize { get; set; }
+        public void SetPlatformTextureSettings(TextureImporterPlatformSettings platformSettings) { }
         public TextureImporterType textureType { get; set; }
         public bool isReadable { get; set; }
         public bool alphaIsTransparency { get; set; }

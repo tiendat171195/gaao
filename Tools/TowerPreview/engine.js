@@ -6,6 +6,7 @@ import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 const canvas = document.getElementById('c');
 const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true, alpha: false });
 gl.getExtension('EXT_color_buffer_float'); gl.getExtension('OES_texture_float_linear');
+const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
 const text = async u => { const r = await fetch(u); if (!r.ok) throw new Error('thiếu ' + u); return r.text(); };
 const bytes = async u => { const r = await fetch(u); if (!r.ok) throw new Error('thiếu ' + u); return r.arrayBuffer(); };
 
@@ -31,6 +32,7 @@ const cache = {};
 /** spirv-cross đặt tên biến nối 2 tầng khác nhau (_entryPointOutput_x / i_x): đổi về cùng 1 tên theo đuôi. */
 async function shader(n) {
   if (cache[n]) return cache[n];
+  if (n === 'Unlit') return cache[n] = program(UNLIT_VS, UNLIT_FS, n);
   const vs = (await text('/glsl/' + n + '.vert')).replace(/\b_entryPointOutput_(\w+)/g, 'vary_$1').replace('#version 300 es', '#version 300 es\nprecision highp float;\nprecision highp int;');
   let fs = await text('/glsl/' + n + '.frag');
   for (const m of fs.matchAll(/^in \w+ \w+ ([A-Za-z0-9]+)_(\w+);/gm)) fs = fs.replace(new RegExp('\\b' + m[1] + '_' + m[2] + '\\b', 'g'), 'vary_' + m[2]);
@@ -66,12 +68,19 @@ async function gameTex(name, srgb, clamp) {   // Unity: hàng đầu mảng đi�
   const b = await bytes('/scene/tex_' + name + '.bin'), dv = new DataView(b), w = dv.getInt32(0, true), h = dv.getInt32(4, true);
   return texs[name] = texture(w, h, new Uint8Array(b, 8), { srgb, clamp });
 }
-async function imageTex(url) {
+async function imageTex(url) {   // giải mã giữ nguyên RGB dưới alpha thấp (ảnh nền: alpha = độ cao), lật cho hàng đầu = đáy ảnh như Unity
   if (texs[url]) return texs[url];
-  const i = new Image(); i.src = url; await i.decode();
-  const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.translate(0, i.height); g.scale(1, -1); g.drawImage(i, 0, 0);
-  return texs[url] = texture(c.width, c.height, new Uint8Array(g.getImageData(0, 0, c.width, c.height).data.buffer), { srgb: true });
+  const r = await fetch(url); if (!r.ok) throw new Error('thiếu ' + url);
+  const i = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'flipY' });
+  const t = texture(i.width, i.height, null, { srgb: !/Detail|Noise|Caustic/.test(url), clamp: /Atlas/.test(url) });
+  gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, /Detail|Noise|Caustic/.test(url) ? gl.RGBA8 : gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, i); gl.generateMipmap(gl.TEXTURE_2D);
+  if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+  return texs[url] = t;
 }
+
+/** Ảnh vật liệu tự mang: "file:ModelTextures/x.jpg" = file trong Resources, còn lại = ảnh dựng bằng code đã xuất ra tex_<tên>.bin. */
+const ownTex = n => n.startsWith('file:') ? imageTex('/res/' + n.slice(5)) : gameTex(n.replace('raw:', ''), !n.startsWith('raw:'), !/Ground|Detail|Noise|Shadow|Caustic/.test(n));
 
 // ---------------------------------------------------------------- toán (ma trận hàng trước)
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -87,7 +96,7 @@ function ortho(r, n, f) { return [1 / r, 0, 0, 0, 0, 1 / r, 0, 0, 0, 0, -2 / (f 
 function invert(m) { const M = new THREE.Matrix4().set(...m).invert().elements; const o = []; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) o.push(M[c * 4 + r]); return o; }
 
 // ---------------------------------------------------------------- lưới
-const ATTR = { positionOS: [3, 0], normalOS: [3, 3], color: [4, 6], uv0: [2, 10], uv: [2, 10], uv1: [4, 12], opacity: [2, 12] };
+const ATTR = { positionOS: [3, 0], normalOS: [3, 3], color: [4, 6], uv0: [2, 10], uv: [2, 10], uv1: [4, 12], uv3: [2, 12], opacity: [2, 12] };
 function bind(sh, m) {
   gl.bindBuffer(gl.ARRAY_BUFFER, m.vb);
   for (let i = 0; i < 12; i++) gl.disableVertexAttribArray(i);
@@ -172,15 +181,20 @@ const SHADOW_VS = `#version 300 es
 in vec4 positionOS; in vec2 uv0; uniform mat4 M, VP; out vec2 uv; void main(){ uv = uv0; gl_Position = (positionOS*M)*VP; }`;
 const SHADOW_FS = `#version 300 es
 precision highp float; in vec2 uv; uniform sampler2D leaf; uniform float cut; out vec4 o; void main(){ if (cut > 0. && texture(leaf,uv).a < cut) discard; o = vec4(1.); }`;
+const UNLIT_VS = `#version 300 es
+in vec4 positionOS; in vec4 color; uniform mat4 unity_ObjectToWorld, unity_MatrixVP; out vec4 c; void main(){ c = color; gl_Position = (positionOS*unity_ObjectToWorld)*unity_MatrixVP; }`;
+const UNLIT_FS = `#version 300 es
+precision highp float; in vec4 c; out vec4 o; void main(){ o = vec4(c.rgb,1.); }`;
 let shadowProg;
 
+const LEAF = 'file:Garden/Textures/FoliageAtlas.png';
 const MAT = {   // vật liệu → shader, số mặc định trong file .shader, texture
-  Arena: { sh: 'PawAIArena', p: { _DetailScale: 0.9, _Detail: 0.85, _OwnGlow: 0, _LitFloor: 100, _LockTint: [1, 1, 1, 1], _Cull: 2 }, t: { _DetailTex: 'SurfaceDetail' } },
-  ArenaCloth: { sh: 'PawAIArena', p: { _DetailScale: 0.9, _Detail: 0.5, _OwnGlow: 0, _LitFloor: 100, _LockTint: [1, 1, 1, 1], _Cull: 0 }, t: { _DetailTex: 'SurfaceDetail' }, two: true },
+  Arena: { sh: 'PawAIArena', p: { _DetailScale: 0.9, _Detail: 0.85, _OwnGlow: 0, _LitFloor: 100, _LockTint: [1, 1, 1, 1], _Cull: 2 }, t: { _DetailTex: 'file:Garden/Textures/SurfaceDetail.png' } },
+  ArenaCloth: { sh: 'PawAIArena', p: { _DetailScale: 0.9, _Detail: 0.5, _OwnGlow: 0, _LitFloor: 100, _LockTint: [1, 1, 1, 1], _Cull: 0 }, t: { _DetailTex: 'file:Garden/Textures/SurfaceDetail.png' }, two: true },
   Halo: { sh: 'PawAIArenaFlow', p: { _Mode: 3, _Level: 1, _Scale: 0.12, _Speed: 1 }, t: { _NoiseTex: 'WaterNoise' }, two: true, blend: 'pre', q: 8 },
   Runes: { sh: 'PawAIArenaFlow', p: { _Mode: 4, _Level: 1, _Scale: 0.12, _Speed: 1, _ColA: [0, 0, 0, 0] }, t: { _NoiseTex: 'WaterNoise' }, two: true, blend: 'pre', q: 4 },
-  Solid: { sh: 'PawAIScenery', p: { _DetailScale: 0.9, _Detail: 0.85, _GlowMode: 0 }, t: { _DetailTex: 'SurfaceDetail' } },
-  Foliage: { sh: 'PawAIFoliage', p: { _Cutoff: 0.45, _Translucency: 0.55, _Wrap: 0.5, _WindScale: 1, _Flutter: 0.5 }, t: { _LeafTex: 'LeafAtlas' }, two: true },
+  Solid: { sh: 'PawAIScenery', p: { _DetailScale: 0.9, _Detail: 0.85, _GlowMode: 0 }, t: { _DetailTex: 'file:Garden/Textures/SurfaceDetail.png' } },
+  Foliage: { sh: 'PawAIFoliage', p: { _Cutoff: 0.45, _Translucency: 0.55, _Wrap: 0.5, _WindScale: 1, _Flutter: 0.5 }, t: { _LeafTex: LEAF }, two: true, a2c: true },
   Grass: { sh: 'PawAIGrass', p: { _Translucency: 0.45, _Wrap: 0.6, _WindScale: 1 }, t: {}, two: true },
   Water: { sh: 'PawAIWater', p: { _WaveStrength: 0.7, _Sparkle: 1 }, t: { _NoiseTex: 'WaterNoise' }, blend: 'alpha', q: 5 },
   Flow: { sh: 'PawAIArenaFlow', p: { _Mode: 0, _Level: 1 }, t: { _NoiseTex: 'WaterNoise' }, two: true, q: 1 },
@@ -192,6 +206,15 @@ const MAT = {   // vật liệu → shader, số mặc định trong file .shade
   Creature: { sh: 'CreatureSkin', p: { _BaseColor: [1, 1, 1, 1], _DirtColor: [0.1, 0.05, 0.02, 1], _Dirt: 0, _Wet: 0, _WetLine: -1000, _RainWet: 0, _Wrap: 0.45, _FuzzScale: 1, _GlowScale: 2.2, _GlowPulse: 0, _Flash: 0 }, t: {} },
   Eye: { sh: 'Gen1Eye', p: { _IrisColor: [0.03, 0.45, 0.54, 1], _Side: 1, _PupilSize: [0.2, 0.27, 0, 0], _Highlight: 2 }, t: {} },
   Ghost: { sh: 'PawAIGhost', p: { _Fill: 0.16, _Rim: 1.7 }, t: {}, blend: 'add', q: 7 },
+  // --- vườn (Tools/GardenShot): cùng shader, số mặc định của vườn
+  Terrain: { sh: 'PawAITerrain', p: { _GrassMean: [0.0795, 0.17, 0.023, 0], _Tiling: [0.4167, 0.4167, 0.5, 0.3333], _SandTint: [1.75, 2.2, 2.45, 0], _MudTint: [0.3, 0.38, 0.42, 0], _DeepTint: [0.16, 0.44, 0.34, 0], _Relief: [1.1, 1.5, 1.6, 0.5], _Blend: 0.16, _Caustics: 1.5 },
+    t: { _GrassTex: 'file:Garden/Textures/Ground_Grass.png', _DirtTex: 'file:Garden/Textures/Ground_Dirt.png', _PebbleTex: 'file:Garden/Textures/Ground_Pebble.png', _RockTex: 'file:Garden/Textures/Ground_Rock.png', _CausticTex: 'file:Garden/Textures/Caustics.png' } },
+  Garden: { sh: 'PawAIScenery', p: { _DetailScale: 1, _Detail: 0.9, _Relief: 0.014, _GlowMode: 0, _GlowColor: [2.4, 1.9, 1.2, 1] }, t: { _DetailTex: 'file:Garden/Textures/SurfaceDetail.png' } },
+  Lit: { sh: 'PawAIScenery', p: { _DetailScale: 2, _Detail: 0, _GlowMode: 0 }, t: { _DetailTex: 'file:Garden/Textures/SurfaceDetail.png' } },   // khối cơ bản URP Lit: gần đúng
+  Unlit: { sh: 'Unlit', p: {}, t: {} },
+  Model: { sh: 'PawAIModel', p: { _BaseMap_ST: [1, 1, 0, 0], _BaseColor: [1, 1, 1, 1], _AlphaClip: 0, _Cutoff: 0.5, _Sway: 0, _Trunk: 0.25, _Flutter: 0, _PetPush: 0, _BakedWind: 0, _ModelMinY: 0, _ModelHeight: 1, _Translucency: 0, _Gloss: 0.1, _Wrap: 0.3 }, t: {} },
+  LitTex: { sh: 'PawAIModel', p: { _BaseMap_ST: [1, 1, 0, 0], _BaseColor: [1, 1, 1, 1], _AlphaClip: 0, _Cutoff: 0.5, _Sway: 0, _Trunk: 0.25, _Flutter: 0, _PetPush: 0, _BakedWind: 0, _ModelMinY: 0, _ModelHeight: 1, _Translucency: 0, _Gloss: 0.05, _Wrap: 0 }, t: {} },   // đồ vật URP Lit có ảnh: gần đúng
+  SunShaft: { sh: 'PawAISunShaft', p: { _Color: [1, 0.92, 0.72, 1], _Intensity: 0 }, t: {}, two: true, blend: 'pre1', q: 6 },
   Fx: { sh: 'GlowAdd', p: { _Gain: 1, _Hot: 1 }, t: { _MainTex: 'GlowAtlas' }, two: true, blend: 'pre', q: 9 },
 };
 
@@ -199,7 +222,8 @@ window.shot = async function (name, camName, o = {}) {
   const S = JSON.parse(await text('/scene/' + name + '.json')), bin = await bytes('/scene/' + name + '.bin'), L = S.look;
   const W = o.w || 1080, H = o.h || 1920, T = o.time ?? S.time ?? 3.2;
   canvas.width = W; canvas.height = H;
-  const meshes = S.meshes.map(m => ({ ...m, vb: buffer(gl.ARRAY_BUFFER, new Uint8Array(bin, m.at, m.verts * 64)), ib: buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(bin, m.subs[0].at, m.subs.reduce((n, q) => n + q.count, 0) * 4)), subs: m.subs.map(q => ({ ...q, at: q.at - m.subs[0].at })) }));
+  const shared = {}, share = (kind, at, len) => shared[at] || (shared[at] = buffer(kind, new Uint8Array(bin, at, len)));   // lưới dùng lại nhiều chỗ: 1 bộ đệm
+  const meshes = S.meshes.map(m => ({ ...m, vb: share(gl.ARRAY_BUFFER, m.at, m.verts * 64), ib: share(gl.ELEMENT_ARRAY_BUFFER, m.subs[0].at, m.subs.reduce((n, q) => n + q.count, 0) * 4), subs: m.subs.map(q => ({ ...q, at: q.at - m.subs[0].at })) }));
   if (o.actors !== false) for (const a of S.actors || []) meshes.push(await actor(a));
   const cam = typeof camName === 'string' ? S.cams[camName] : camName;
   const V = view(cam.eye, cam.look), P = persp(cam.fov, W / H, 0.3, S.far || 120), VP = mul(P, V);
@@ -212,8 +236,13 @@ window.shot = async function (name, camName, o = {}) {
   const sf = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, sf); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, st, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
   shadowProg = shadowProg || program(SHADOW_VS, SHADOW_FS, 'shadow');
   gl.viewport(0, 0, SM, SM); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
-  gl.useProgram(shadowProg.p); set(shadowProg, 'VP', SVP); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, await gameTex('LeafAtlas', true, true)); gl.uniform1i(shadowProg.tex.leaf, 0);
-  for (const m of meshes) if (m.cast) { bind(shadowProg, m); set(shadowProg, 'M', m.model); for (const q of m.subs) { set(shadowProg, 'cut', q.mat === 'Foliage' ? 0.45 : 0); gl.drawElements(gl.TRIANGLES, q.count, gl.UNSIGNED_INT, q.at); } }
+  const leafOf = m => (m.texs || {})._LeafTex ? ownTex(m.texs._LeafTex) : ownTex(LEAF);   // chỉ nạp ảnh lá khi cảnh có thẻ lá đổ bóng
+  gl.useProgram(shadowProg.p); set(shadowProg, 'VP', SVP); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(shadowProg.tex.leaf, 0);
+  gl.bindTexture(gl.TEXTURE_2D, texs.white = texs.white || texture(1, 1, new Uint8Array([255, 255, 255, 255])));
+  for (const m of meshes) if (m.cast) {
+    if (m.subs.some(q => q.mat === 'Foliage')) { const t = await leafOf(m); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); }
+    bind(shadowProg, m); set(shadowProg, 'M', m.model); for (const q of m.subs) { set(shadowProg, 'cut', q.mat === 'Foliage' ? 0.45 : 0); gl.drawElements(gl.TRIANGLES, q.count, gl.UNSIGNED_INT, q.at); }
+  }
   gl.disable(gl.POLYGON_OFFSET_FILL);
 
   // khung chính HDR + khử răng cưa 4×
@@ -242,17 +271,18 @@ window.shot = async function (name, camName, o = {}) {
     let unit = 0;
     for (const [k, loc] of Object.entries(sh.tex)) {
       gl.activeTexture(gl.TEXTURE0 + unit);
-      const n = d.t[k];
-      gl.bindTexture(gl.TEXTURE_2D, k === '_MainLightShadowmapTexture' ? st : k === '_BaseMap' ? m.tex : n === 'GlowAtlas' ? await gameTex('GlowAtlas', false, true) : n ? await gameTex(n, n === 'LeafAtlas' || n === 'Cloud', n === 'LeafAtlas' || n === 'Cloud') : await gameTex('Cloud', true, true));
+      const n = d.t[k], own = (m.texs || {})[k] || (L.texs || {})[k];
+      gl.bindTexture(gl.TEXTURE_2D, k === '_MainLightShadowmapTexture' ? st : own ? await ownTex(own) : k === '_BaseMap' ? m.tex : n && n.startsWith('file:') ? await ownTex(n) : n === 'GlowAtlas' ? await gameTex('GlowAtlas', false, true) : n ? await gameTex(n, n === 'Cloud', n === 'Cloud') : await gameTex('Cloud', true, true));
       gl.uniform1i(loc, unit++);
     }
     if (d.two) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE);
-    if (d.blend) { gl.enable(gl.BLEND); gl.blendFunc(d.blend === 'alpha' ? gl.SRC_ALPHA : gl.ONE, d.blend === 'add' ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); } else { gl.disable(gl.BLEND); gl.depthMask(true); }
+    if (d.a2c) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); else gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    if (d.blend) { gl.enable(gl.BLEND); gl.blendFunc(d.blend === 'alpha' ? gl.SRC_ALPHA : gl.ONE, d.blend === 'add' || d.blend === 'pre1' ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); } else { gl.disable(gl.BLEND); gl.depthMask(true); }
     bind(sh, m);
     if (o.debug) { const r = {}; for (const [k, l] of Object.entries(sh.u)) r[k] = l.map(z => { const v = gl.getUniform(sh.p, z.loc); return v && v.length ? Array.from(v).map(x => +x.toFixed(2)).join(' ') : v; }); console.log(m.name, q.mat, q.count, JSON.stringify(sh.a), JSON.stringify(r)); }
     gl.drawElements(gl.TRIANGLES, q.count, gl.UNSIGNED_INT, q.at);
   }
-  gl.depthMask(true);
+  gl.depthMask(true); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
 
   // hậu kỳ
   post = post || { pre: program(QUAD, PRE, 'pre'), down: program(QUAD, DOWN, 'down'), up: program(QUAD, UP, 'up'), fin: program(QUAD, FINAL, 'fin') };
@@ -263,9 +293,11 @@ window.shot = async function (name, camName, o = {}) {
   for (let i = 1; i < 7; i++) { const a = mips[i - 1]; w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); const b = target(w, h); pass(post.down, b, { t: a }, { px: [1 / a.w, 1 / a.h] }); mips.push(b); }
   let lo = mips[mips.length - 1];
   for (let i = mips.length - 2; i >= 0; i--) { const b = target(mips[i].w, mips[i].h); pass(post.up, b, { t: mips[i], lo }, { sc: 0.7 }); lo = b; }
-  pass(post.fin, null, { t: hdr, b: lo }, { bi: L.bloom ?? 0.6, ex: 0.1, sat: 1.08, vig: 0.18, asp: W / H });
+  pass(post.fin, null, { t: hdr, b: lo }, { bi: L.bloom ?? 0.6, ex: 0.1, sat: 1 + (L.saturation ?? 8) / 100, vig: 0.18, asp: W / H });
   const e = gl.getError(); if (e) console.error('GL lỗi ' + e + ' ở ' + name);
   for (const m of meshes) { gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); }
+  for (const t of [hdr, ...mips]) { gl.deleteTexture(t.t); gl.deleteFramebuffer(t.f); }
+  gl.deleteTexture(st);
   return VP;
 };
 window.ready = true;

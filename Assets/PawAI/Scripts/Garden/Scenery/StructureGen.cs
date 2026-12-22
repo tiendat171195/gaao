@@ -332,9 +332,9 @@ namespace PawAI.Garden.Scenery
                 Vector4 snow = Pal.Hex("#F3F5F7");
                 Vector4 cTop = peak > 46f ? snow : top;
                 Vector3 nrm = Vector3.Normalize(-dir + new Vector3(0f, 0.6f, 0f));
-                m.AddVertex(dir * r + new Vector3(0f, -6f, 0f), nrm, bottom, new Vector2(1f, 0f), new Vector4(0f, 0f, 0f, 0f));
-                m.AddVertex(dir * (r * 1.04f) + new Vector3(0f, peak * 0.55f, 0f), nrm, Pal.Lerp(bottom, top, 0.55f), new Vector2(1f, 0.2f), default);
-                m.AddVertex(dir * (r * 1.08f) + new Vector3(0f, peak, 0f), nrm, cTop, new Vector2(peak > 46f ? 0.2f : 0.6f, 0.4f), default);
+                m.AddVertex(dir * r + new Vector3(0f, -6f, 0f), nrm, bottom);
+                m.AddVertex(dir * (r * 1.04f) + new Vector3(0f, peak * 0.55f, 0f), nrm, Pal.Lerp(bottom, top, 0.55f));
+                m.AddVertex(dir * (r * 1.08f) + new Vector3(0f, peak, 0f), nrm, cTop);
             }
             for (int s = 0; s < segs; s++)
             for (int k = 0; k < 2; k++)

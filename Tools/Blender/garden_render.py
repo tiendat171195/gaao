@@ -31,7 +31,7 @@ def clear():
 def load_image(folder, name):
     path = os.path.join(folder, name + ".png")
     img = bpy.data.images.load(path)
-    img.colorspace_settings.name = 'sRGB' if name == "LeafAtlas" else 'Non-Color'
+    img.colorspace_settings.name = 'sRGB' if name == "FoliageAtlas" else 'Non-Color'
     return img
 
 
@@ -65,46 +65,12 @@ def up_normal(nt, bsdf, k=0.75):
     nt.links.new(nrm.outputs[0], bsdf.inputs["Normal"])
 
 def mat_terrain(folder):
+    """Màu đỉnh đã trộn sẵn 4 lớp đất (GardenPreview.FlatGround); vân thật xem bằng Tools/GardenShot."""
     m = bpy.data.materials.new("terrain")
     m.use_nodes = True
     nt = m.node_tree
     bsdf = nt.nodes["Principled BSDF"]
-    col = vcol(nt)
-    img = nt.nodes.new("ShaderNodeTexImage")
-    img.image = load_image(folder, "GroundDetail")
-    mp = world_xz_mapping(nt, 1.6)
-    nt.links.new(mp.outputs["Vector"], img.inputs["Vector"])
-    sep = nt.nodes.new("ShaderNodeSeparateColor")
-    nt.links.new(img.outputs["Color"], sep.inputs["Color"])
-    uv = nt.nodes.new("ShaderNodeUVMap")
-    suv = nt.nodes.new("ShaderNodeSeparateXYZ")
-    nt.links.new(uv.outputs["UV"], suv.inputs[0])
-    # chi tiết = cỏ * R + đá * B + (phần còn lại) * G
-    m1 = nt.nodes.new("ShaderNodeMath"); m1.operation = 'MULTIPLY'
-    nt.links.new(suv.outputs["X"], m1.inputs[0]); nt.links.new(sep.outputs["Red"], m1.inputs[1])
-    m2 = nt.nodes.new("ShaderNodeMath"); m2.operation = 'MULTIPLY'
-    nt.links.new(suv.outputs["Y"], m2.inputs[0]); nt.links.new(sep.outputs["Blue"], m2.inputs[1])
-    rest = nt.nodes.new("ShaderNodeMath"); rest.operation = 'SUBTRACT'; rest.inputs[0].default_value = 1.0
-    add0 = nt.nodes.new("ShaderNodeMath"); add0.operation = 'ADD'
-    nt.links.new(suv.outputs["X"], add0.inputs[0]); nt.links.new(suv.outputs["Y"], add0.inputs[1])
-    nt.links.new(add0.outputs[0], rest.inputs[1])
-    clampr = nt.nodes.new("ShaderNodeClamp")
-    nt.links.new(rest.outputs[0], clampr.inputs[0])
-    m3 = nt.nodes.new("ShaderNodeMath"); m3.operation = 'MULTIPLY'
-    nt.links.new(clampr.outputs[0], m3.inputs[0]); nt.links.new(sep.outputs["Green"], m3.inputs[1])
-    s1 = nt.nodes.new("ShaderNodeMath"); s1.operation = 'ADD'
-    nt.links.new(m1.outputs[0], s1.inputs[0]); nt.links.new(m2.outputs[0], s1.inputs[1])
-    s2 = nt.nodes.new("ShaderNodeMath"); s2.operation = 'ADD'
-    nt.links.new(s1.outputs[0], s2.inputs[0]); nt.links.new(m3.outputs[0], s2.inputs[1])
-    # màu = màu đỉnh * (0,45 + 0,95 * chi tiết)
-    k = nt.nodes.new("ShaderNodeMath"); k.operation = 'MULTIPLY_ADD'
-    k.inputs[1].default_value = 0.95; k.inputs[2].default_value = 0.45
-    nt.links.new(s2.outputs[0], k.inputs[0])
-    mul = nt.nodes.new("ShaderNodeMix"); mul.data_type = 'RGBA'; mul.blend_type = 'MULTIPLY'
-    mul.inputs[0].default_value = 1.0
-    nt.links.new(col.outputs["Color"], mul.inputs[6])
-    nt.links.new(k.outputs[0], mul.inputs[7])
-    nt.links.new(mul.outputs[2], bsdf.inputs["Base Color"])
+    nt.links.new(vcol(nt).outputs["Color"], bsdf.inputs["Base Color"])
     bsdf.inputs["Roughness"].default_value = 0.92
     return m
 
@@ -146,14 +112,16 @@ def mat_foliage(folder, two_sided_color=True):
     bsdf = nt.nodes["Principled BSDF"]
     col = vcol(nt)
     img = nt.nodes.new("ShaderNodeTexImage")
-    img.image = load_image(folder, "LeafAtlas")
+    img.image = load_image(folder, "FoliageAtlas")
     uv = nt.nodes.new("ShaderNodeUVMap")
     nt.links.new(uv.outputs["UV"], img.inputs["Vector"])
     mul = nt.nodes.new("ShaderNodeMix"); mul.data_type = 'RGBA'; mul.blend_type = 'MULTIPLY'
     mul.inputs[0].default_value = 1.0
     nt.links.new(col.outputs["Color"], mul.inputs[6])
     nt.links.new(img.outputs["Color"], mul.inputs[7])
-    nt.links.new(mul.outputs[2], bsdf.inputs["Base Color"])
+    dbl = nt.nodes.new("ShaderNodeVectorMath"); dbl.operation = 'SCALE'; dbl.inputs[3].default_value = 2.0   # hệ số nhuộm: 0,5 = nguyên màu ảnh
+    nt.links.new(mul.outputs[2], dbl.inputs[0])
+    nt.links.new(dbl.outputs[0], bsdf.inputs["Base Color"])
     # cắt theo alpha của ảnh lá
     gt = nt.nodes.new("ShaderNodeMath"); gt.operation = 'GREATER_THAN'; gt.inputs[1].default_value = 0.45
     nt.links.new(img.outputs["Alpha"], gt.inputs[0])

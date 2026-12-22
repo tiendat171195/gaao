@@ -7,8 +7,9 @@ Shader "PawAI/Scenery"
     Properties
     {
         _DetailTex ("Surface detail (R fine, G streak, B speckle)", 2D) = "gray" {}
-        _DetailScale ("Detail tiling (1/m)", Float) = 2.0
+        _DetailScale ("Detail tiling (1/m)", Float) = 1.0
         _Detail ("Detail strength", Range(0, 1.5)) = 0.9
+        _Relief ("Relief height (m)", Range(0, 0.05)) = 0.014
         _GlowMode ("Glow material (0/1)", Float) = 0
         [HDR] _GlowColor ("Night glow tint", Color) = (2.4, 1.9, 1.2, 1)
     }
@@ -24,6 +25,7 @@ Shader "PawAI/Scenery"
             float4 _DetailTex_ST;
             half _DetailScale;
             half _Detail;
+            half _Relief;
             half _GlowMode;
             half4 _GlowColor;
         CBUFFER_END
@@ -94,7 +96,8 @@ Shader "PawAI/Scenery"
                 half speck = dx.b * w.x + dy.b * w.y + dz.b * w.z;
                 half gloss = i.surf.x, glow = i.surf.y, streakK = i.surf.z, speckK = i.surf.w;
                 half detail = lerp(lerp(fine, streak, streakK), speck, speckK);
-                half3 albedo = i.color.rgb * lerp(1.0, 0.58 + 0.7 * detail, _Detail);
+                half3 albedo = i.color.rgb * lerp(1.0, 0.4 + detail, _Detail);
+                N = PawAIBump(N, i.positionWS, detail, _Relief * (1.0 - glow));
                 half3 color = PawAILight(albedo, i.positionWS, N, i.positionCS, 0.3, gloss, 0.0);
                 // kính cửa sổ / đèn: tối thì sáng ấm lên (Bloom làm tỏa sáng)
                 half night = saturate(_PawAINight);

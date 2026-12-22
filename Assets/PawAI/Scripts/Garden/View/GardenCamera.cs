@@ -281,6 +281,10 @@ namespace PawAI.Garden.View
         {
             Quaternion rot = Quaternion.Euler(_pitch, _yaw, 0f);
             _cam.transform.SetPositionAndRotation(_focus + Vector3.up * 0.5f + rot * new Vector3(0f, 0f, -_distance), rot);
+            ShadowRange.Fit(_cam, _focus.y);   // bóng đổ vừa khít khung nhìn: bóng lá trên cỏ nét
         }
+
+        /// <summary>Sang màn khác (đấu, đi dạo) hoặc rời vườn: trả tầm bóng về mặc định.</summary>
+        private void OnDisable() => ShadowRange.Reset();
     }
 }

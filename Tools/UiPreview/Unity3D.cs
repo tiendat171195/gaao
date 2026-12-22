@@ -41,6 +41,8 @@ namespace UnityEngine
         public static Vector3 LerpUnclamped(Vector3 a, Vector3 b, float t) => a + (b - a) * t;
         public static float Distance(Vector3 a, Vector3 b) => (a - b).magnitude;
         public static Vector3 ProjectOnPlane(Vector3 v, Vector3 n) { float m = n.sqrMagnitude; return m < 1e-8f ? v : v - n * (Dot(v, n) / m); }
+        public static Vector3 Min(Vector3 a, Vector3 b) => new Vector3(MathF.Min(a.x, b.x), MathF.Min(a.y, b.y), MathF.Min(a.z, b.z));
+        public static Vector3 Max(Vector3 a, Vector3 b) => new Vector3(MathF.Max(a.x, b.x), MathF.Max(a.y, b.y), MathF.Max(a.z, b.z));
         public static Vector3 MoveTowards(Vector3 c, Vector3 t, float d) { Vector3 v = t - c; float m = v.magnitude; return m <= d || m < 1e-6f ? t : c + v / m * d; }
     }
 
@@ -153,16 +155,29 @@ namespace UnityEngine
         public float weight0, weight1, weight2, weight3;
     }
 
-    /// <summary>Chỉ dùng cho dáng nghỉ của xương (không xoay): đủ nhớ phép dời.</summary>
+    /// <summary>Ma trận 4 × 4 không phối cảnh (hàng cuối luôn 0 0 0 1).</summary>
     public struct Matrix4x4
     {
-        internal Vector3 Move;
-        public static Matrix4x4 Translate(Vector3 v) => new Matrix4x4 { Move = v };
+        private Mat34 _m;
+        private bool _set;
+        internal Mat34 M { get => _set ? _m : Mat34.TRS(Vector3.zero, Quaternion.identity, Vector3.one); set { _m = value; _set = true; } }
+        internal Vector3 Move => M.T;
+        public static Matrix4x4 identity => default;
+        public static Matrix4x4 Translate(Vector3 v) => TRS(v, Quaternion.identity, Vector3.one);
+        public static Matrix4x4 TRS(Vector3 t, Quaternion r, Vector3 s) => new Matrix4x4 { M = Mat34.TRS(t, r, s) };
+        public Matrix4x4 inverse => new Matrix4x4 { M = M.Inverse() };
+        public Vector3 MultiplyPoint3x4(Vector3 p) => M.Point(p);
+        public Vector3 MultiplyVector(Vector3 v) => M.Dir(v);
+        public static Matrix4x4 operator *(Matrix4x4 a, Matrix4x4 b) => new Matrix4x4 { M = a.M * b.M };
     }
 
     public struct Bounds
     {
         public void Expand(float d) => size += Vector3.one * d;
+        public void SetMinMax(Vector3 lo, Vector3 hi) { center = (lo + hi) * 0.5f; size = hi - lo; }
+        public void Encapsulate(Vector3 p) => SetMinMax(Vector3.Min(min, p), Vector3.Max(max, p));
+        public void Encapsulate(Bounds b) => SetMinMax(Vector3.Min(min, b.min), Vector3.Max(max, b.max));
+        public Vector3 extents => size * 0.5f;
         public Vector3 center, size;
         public Bounds(Vector3 c, Vector3 s) { center = c; size = s; }
         public Vector3 min => center - size * 0.5f;
@@ -175,8 +190,30 @@ namespace UnityEngine
         internal readonly List<Color> Cols = new List<Color>();
         internal readonly List<Vector2> Uv0 = new List<Vector2>();
         internal readonly List<Vector4> Uv1 = new List<Vector4>();
+
+        /// <summary>Kênh 3 (UV3): độ lay gió nướng sẵn vào model ngoài.</summary>
+        internal readonly List<Vector4> Uv3 = new List<Vector4>();
         internal readonly List<List<int>> Subs = new List<List<int>>();
-        public Bounds bounds { get; set; }
+        private Bounds? _bounds;
+        public Bounds bounds
+        {
+            get
+            {
+                if (_bounds.HasValue) return _bounds.Value;
+                if (Verts.Count == 0) return default;
+                Vector3 lo = Verts[0], hi = Verts[0];
+                foreach (Vector3 p in Verts)
+                {
+                    lo = Vector3.Min(lo, p);
+                    hi = Vector3.Max(hi, p);
+                }
+                var b = new Bounds();
+                b.SetMinMax(lo, hi);
+                _bounds = b;
+                return b;
+            }
+            set => _bounds = value;
+        }
         public BoneWeight[] boneWeights { get; set; }
         public Matrix4x4[] bindposes { get; set; }
 
@@ -187,8 +224,41 @@ namespace UnityEngine
         public int subMeshCount { get => Subs.Count; set { while (Subs.Count < value) Subs.Add(new List<int>()); while (Subs.Count > value) Subs.RemoveAt(Subs.Count - 1); } }
         public IndexFormat indexFormat { get; set; }
         public void MarkDynamic() { }
-        public void Clear() { Verts.Clear(); Normals.Clear(); Cols.Clear(); Uv0.Clear(); Uv1.Clear(); Subs.Clear(); }
-        public void SetVertices(List<Vector3> v) { Verts.Clear(); Verts.AddRange(v); }
+        public void UploadMeshData(bool markNoLongerReadable) { }
+        internal Mesh Copy()
+        {
+            var c = new Mesh { name = name };
+            c.Verts.AddRange(Verts);
+            c.Normals.AddRange(Normals);
+            c.Cols.AddRange(Cols);
+            c.Uv0.AddRange(Uv0);
+            c.Uv1.AddRange(Uv1);
+            c.Uv3.AddRange(Uv3);
+            foreach (List<int> t in Subs) c.Subs.Add(new List<int>(t));
+            return c;
+        }
+        public void Clear() { Verts.Clear(); Normals.Clear(); Cols.Clear(); Uv0.Clear(); Uv1.Clear(); Uv3.Clear(); Subs.Clear(); _bounds = null; }
+        public void SetVertices(List<Vector3> v) { Verts.Clear(); Verts.AddRange(v); _bounds = null; }
+        public Vector3[] vertices { get => Verts.ToArray(); set { Verts.Clear(); Verts.AddRange(value); _bounds = null; } }
+        public Vector3[] normals { get => Normals.ToArray(); set { Normals.Clear(); Normals.AddRange(value); } }
+        public Vector2[] uv { get => Uv0.ToArray(); set { Uv0.Clear(); Uv0.AddRange(value); } }
+        public Color[] colors { get => Cols.ToArray(); set { Cols.Clear(); Cols.AddRange(value); } }
+        public void GetNormals(List<Vector3> to) { to.Clear(); to.AddRange(Normals); }
+        public void GetColors(List<Color> to) { to.Clear(); to.AddRange(Cols); }
+        public void GetUVs(int ch, List<Vector2> to)
+        {
+            to.Clear();
+            if (ch == 0) to.AddRange(Uv0);
+            else foreach (Vector4 v in ch == 3 ? Uv3 : Uv1) to.Add(new Vector2(v.x, v.y));
+        }
+        public void GetUVs(int ch, List<Vector4> to)
+        {
+            to.Clear();
+            if (ch == 0) foreach (Vector2 v in Uv0) to.Add(new Vector4(v.x, v.y, 0f, 0f));
+            else to.AddRange(ch == 3 ? Uv3 : Uv1);
+        }
+        public uint GetIndexCount(int sub) => (uint)Subs[sub].Count;
+        public int[] GetTriangles(int sub) => Subs[sub].ToArray();
         public bool isReadable => true;
 
         /// <summary>Lưới chụp từ nhân vật thì trả đỉnh của model thật (dáng nghỉ) đã nhân cỡ.</summary>
@@ -206,16 +276,32 @@ namespace UnityEngine
         }
         public void SetNormals(List<Vector3> v) { Normals.Clear(); Normals.AddRange(v); }
         public void SetColors(List<Color> c) { Cols.Clear(); Cols.AddRange(c); }
+        public void SetColors(List<Color32> c) { Cols.Clear(); foreach (Color32 x in c) Cols.Add(new Color(x.r / 255f, x.g / 255f, x.b / 255f, x.a / 255f)); }
         public void SetUVs(int ch, List<Vector2> u)
         {
             if (ch == 0) { Uv0.Clear(); Uv0.AddRange(u); return; }
-            Uv1.Clear();
-            foreach (Vector2 p in u) Uv1.Add(new Vector4(p.x, p.y, 0f, 0f));
+            List<Vector4> to = ch == 3 ? Uv3 : Uv1;
+            to.Clear();
+            foreach (Vector2 p in u) to.Add(new Vector4(p.x, p.y, 0f, 0f));
         }
-        public void SetUVs(int ch, List<Vector4> u) { Uv1.Clear(); Uv1.AddRange(u); }
+        public void SetUVs(int ch, List<Vector4> u) { List<Vector4> to = ch == 3 ? Uv3 : Uv1; to.Clear(); to.AddRange(u); }
+        public void SetUVs(int ch, Vector4[] u) { List<Vector4> to = ch == 3 ? Uv3 : Uv1; to.Clear(); to.AddRange(u); }
         public void SetTriangles(List<int> t, int sub) { if (Subs.Count <= sub) subMeshCount = sub + 1; Subs[sub].Clear(); Subs[sub].AddRange(t); }
-        public void RecalculateBounds() { }
-        public void RecalculateNormals() { }
+        public void RecalculateBounds() => _bounds = null;
+        public void RecalculateNormals()
+        {
+            var n = new Vector3[Verts.Count];
+            foreach (List<int> t in Subs)
+                for (int i = 0; i + 2 < t.Count; i += 3)
+                {
+                    Vector3 f = Vector3.Cross(Verts[t[i + 1]] - Verts[t[i]], Verts[t[i + 2]] - Verts[t[i]]);
+                    n[t[i]] += f;
+                    n[t[i + 1]] += f;
+                    n[t[i + 2]] += f;
+                }
+            Normals.Clear();
+            foreach (Vector3 v in n) Normals.Add(v.normalized);
+        }
 
         /// <summary>Lưới đọc từ FBX (rig.js) không đánh chỉ số: cứ 3 đỉnh liền nhau là 1 mặt.</summary>
         public int[] triangles
@@ -227,6 +313,7 @@ namespace UnityEngine
                 for (int i = 0; Subs.Count == 0 && i < Verts.Count; i++) all.Add(i);
                 return all.ToArray();
             }
+            set => SetTriangles(new List<int>(value), 0);
         }
     }
 
@@ -315,8 +402,15 @@ namespace UnityEngine
     {
         internal MaterialPropertyBlock Block;
         public void SetPropertyBlock(MaterialPropertyBlock b) => Block = b?.Copy();
+        public void GetPropertyBlock(MaterialPropertyBlock b)
+        {
+            b.Props.Clear();
+            if (Block != null) foreach (KeyValuePair<int, float[]> kv in Block.Props) b.Props[kv.Key] = kv.Value;
+        }
         public Material[] sharedMaterials { get; set; } = { null };
         public Material sharedMaterial { get => sharedMaterials.Length > 0 ? sharedMaterials[0] : null; set => sharedMaterials = new[] { value }; }
+        public Material material { get => sharedMaterial; set => sharedMaterial = value; }
+        public Material[] materials { get => sharedMaterials; set => sharedMaterials = value; }
         public ShadowCastingMode shadowCastingMode { get; set; } = ShadowCastingMode.On;
         public bool receiveShadows { get; set; }
         public bool enabled { get; set; } = true;
@@ -327,6 +421,18 @@ namespace UnityEngine
         {
             get
             {
+                Mesh m = ActorHeight > 0f ? null : GetComponent<MeshFilter>()?.sharedMesh;
+                if (!(m is null) && m.Verts.Count > 0)   // khung bao trong thế giới của khung bao lưới
+                {
+                    Bounds l = m.bounds, w = default;
+                    for (int i = 0; i < 8; i++)
+                    {
+                        Vector3 p = transform.TransformPoint(new Vector3((i & 1) == 0 ? l.min.x : l.max.x, (i & 2) == 0 ? l.min.y : l.max.y, (i & 4) == 0 ? l.min.z : l.max.z));
+                        if (i == 0) w = new Bounds(p, Vector3.zero);
+                        else w.Encapsulate(p);
+                    }
+                    return w;
+                }
                 float h = ActorHeight * transform.lossyScale.y;
                 return new Bounds(transform.position + Vector3.up * (h * 0.5f), new Vector3(h * 0.7f, h, h * 0.7f));
             }
@@ -356,6 +462,10 @@ namespace UnityEngine
     {
         internal readonly Dictionary<int, float[]> Props = new Dictionary<int, float[]>();
         public void SetVector(int id, Vector4 v) => Props[id] = new[] { v.x, v.y, v.z, v.w };
+        public void SetFloat(int id, float v) => Props[id] = new[] { v };
+        public void SetFloat(string n, float v) => SetFloat(Shader.PropertyToID(n), v);
+        public void SetColor(int id, Color c) { Color l = c.linear; Props[id] = new[] { l.r, l.g, l.b, l.a }; }
+        public void SetColor(string n, Color c) => SetColor(Shader.PropertyToID(n), c);
         internal MaterialPropertyBlock Copy()
         {
             var b = new MaterialPropertyBlock();
@@ -390,6 +500,15 @@ namespace UnityEngine
         }
         public static void SetGlobalFloat(string n, float v) => Globals[n] = new[] { v };
         public static void SetGlobalVector(string n, Vector4 v) => Globals[n] = new[] { v.x, v.y, v.z, v.w };
+        public static void SetGlobalVector(int n, Vector4 v) => SetGlobalVector(Names[n], v);
+        public static void SetGlobalFloat(int n, float v) => SetGlobalFloat(Names[n], v);
+        internal static readonly Dictionary<string, Texture> GlobalTex = new Dictionary<string, Texture>();
+        public static void SetGlobalTexture(string n, Texture t) => GlobalTex[n] = t;
+        public static void SetGlobalColor(string n, Color c)
+        {
+            Color l = c.linear;
+            Globals[n] = new[] { l.r, l.g, l.b, l.a };
+        }
         public static float GetGlobalFloat(string n) => Globals.TryGetValue(n, out float[] v) ? v[0] : 0f;
         public static Vector4 GetGlobalVector(string n) => Globals.TryGetValue(n, out float[] v) && v.Length > 3 ? new Vector4(v[0], v[1], v[2], v[3]) : default;
     }
@@ -402,6 +521,11 @@ namespace UnityEngine
         public Shader shader { get; set; }
         public int renderQueue { get; set; } = 2000;
         public Color color { get => Base; set => Base = value; }
+        private readonly Dictionary<string, Vector4> _st = new Dictionary<string, Vector4>();
+        public Vector2 GetTextureScale(string n) => _st.TryGetValue(n, out Vector4 v) ? new Vector2(v.x, v.y) : Vector2.one;
+        public Vector2 GetTextureOffset(string n) => _st.TryGetValue(n, out Vector4 v) ? new Vector2(v.z, v.w) : Vector2.zero;
+        public void SetTextureScale(string n, Vector2 s) { Vector2 o = GetTextureOffset(n); _st[n] = new Vector4(s.x, s.y, o.x, o.y); }
+        public void SetTextureOffset(string n, Vector2 o) { Vector2 s = GetTextureScale(n); _st[n] = new Vector4(s.x, s.y, o.x, o.y); }
         public Material(Shader s) { shader = s; }
         public Material(Material m)
         {
@@ -412,7 +536,12 @@ namespace UnityEngine
             foreach (KeyValuePair<string, float[]> kv in m.Props) Props[kv.Key] = kv.Value;
             foreach (KeyValuePair<string, Texture> kv in m.Textures) Textures[kv.Key] = kv.Value;
         }
-        public bool HasProperty(string n) => shader.name == "PawAI/Gen1Eye" ? n == "_IrisColor" : n == "_BaseColor" || (shader.name == "PawAI/CreatureSkin" && (n == "_Flash" || n == "_GlowScale" || n == "_FuzzScale" || n == "_GlowPulse"));
+        public bool HasProperty(string n)
+        {
+            if (shader.name == "Universal Render Pipeline/Lit" && (n == "_BaseMap" || n == "_Smoothness" || n == "_Metallic" || n == "_Cull" || n == "_Cutoff")) return true;
+            if (shader.name == "PawAI/Gen1Eye") return n == "_IrisColor";
+            return n == "_BaseColor" || (shader.name == "PawAI/CreatureSkin" && (n == "_Flash" || n == "_GlowScale" || n == "_FuzzScale" || n == "_GlowPulse"));
+        }
         public bool HasProperty(int n) => Shader.Names.TryGetValue(n, out string s) && HasProperty(s);
         public void SetFloat(int n, float v) => SetFloat(Shader.Names[n], v);
         public void SetFloat(string n, float v) => Props[n] = new[] { v };
@@ -426,7 +555,16 @@ namespace UnityEngine
             Props[n] = new[] { l.r, l.g, l.b, l.a };
         }
         public Color GetColor(int n) => Base;
-        public void EnableKeyword(string n) { }
+        public Color GetColor(string n) => Base;
+        internal readonly HashSet<string> Keywords = new HashSet<string>();
+        public void EnableKeyword(string n) => Keywords.Add(n);
+        public void DisableKeyword(string n) => Keywords.Remove(n);
+        public bool IsKeywordEnabled(string n) => Keywords.Contains(n);
+        public Texture GetTexture(string n) => Textures.TryGetValue(n, out Texture t) ? t : null;
+        public float GetFloat(string n) => Props.TryGetValue(n, out float[] v) ? v[0] : n == "_Cull" ? 2f : n == "_Cutoff" ? 0.5f : 0f;
+        public Texture mainTexture { get => GetTexture("_BaseMap"); set => SetTexture("_BaseMap", value); }
+        public void SetOverrideTag(string n, string v) { }
+        public bool enableInstancing { get; set; }
     }
 
     public enum LightType { Spot, Directional, Point }
@@ -436,7 +574,10 @@ namespace UnityEngine
         public Color color { get; set; } = Color.white;
         public float intensity { get; set; } = 1f;
         public float shadowStrength { get; set; } = 1f;
+        public LightShadows shadows { get; set; }
+        public float range { get; set; } = 10f;
     }
+    public enum LightShadows { None, Hard, Soft }
 
     public enum FogMode { Linear = 1, Exponential, ExponentialSquared }
     public static class RenderSettings
@@ -456,6 +597,7 @@ namespace UnityEngine
         public float farClipPlane { get; set; } = 200f;
         public float aspect => Screen.width / (float)Screen.height;
         public Color backgroundColor { get; set; }
+        public CameraClearFlags clearFlags { get; set; }
 
         public Vector3 WorldToScreenPoint(Vector3 p)
         {
@@ -465,8 +607,13 @@ namespace UnityEngine
         }
     }
 
+    public enum CameraClearFlags { Skybox = 1, SolidColor = 2, Depth = 3, Nothing = 4 }
     public enum FindObjectsSortMode { None, InstanceID }
-    public static class QualitySettings { public static int GetQualityLevel() => 2; }
+    public static class QualitySettings { public static int GetQualityLevel() => 2; public static ColorSpace activeColorSpace => ColorSpace.Linear; }
+    public enum ColorSpace { Uninitialized = -1, Gamma = 0, Linear = 1 }
+    public enum RuntimeInitializeLoadType { AfterSceneLoad = 0, BeforeSceneLoad = 1, AfterAssembliesLoaded = 2, BeforeSplashScreen = 3, SubsystemRegistration = 4 }
+    [AttributeUsage(AttributeTargets.Method)]
+    public sealed class RuntimeInitializeOnLoadMethodAttribute : Attribute { public RuntimeInitializeOnLoadMethodAttribute(RuntimeInitializeLoadType t) { } }
     public static class SystemInfo { public static int systemMemorySize => 6000; }
 }
 

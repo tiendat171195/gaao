@@ -37,23 +37,78 @@ namespace PawAI.Garden.Scenery
             return m;
         }
 
-        /// <summary>Đá lát lối đi: phiến dẹt bo tròn, hơi nghiêng ngả.</summary>
-        public static MeshData SteppingStone(int seed, float size)
+        private static readonly Vector4[] Slabs = { Pal.Hex("#8C8475"), Pal.Hex("#9A8F7C"), Pal.Hex("#7C7A73"), Pal.Hex("#A09680"), Pal.Hex("#848078") };
+        private static readonly Vector4 SlabMoss = Pal.Hex("#5C6E34");
+
+        /// <summary>
+        /// Đá lát (22/12 làm lại): phiến đá tự nhiên nhiều cạnh, mép sứt không đều, vát cạnh, mặt trên hơi vồng, rêu bám mép. `size` = bề ngang (m).
+        /// `outline` = đường viền cho sẵn (đá sân ghép khít), null = tự sinh đa giác lồi theo `seed`. Gốc ở mặt đất, mặt đá cao hơn 3–4 cm.
+        /// </summary>
+        public static MeshData SteppingStone(int seed, float size, Vector2[] outline = null)
         {
-            var off = new Vector3(seed * 0.7f, 1.3f, seed * 1.9f);
+            var rim = new List<Vector2>();
+            if (outline == null)
+            {
+                int n = 6 + (int)(Hash01(seed * 3 + 5) * 3f);
+                float a0 = Hash01(seed * 3 + 1) * 2f * Pi, squash = 0.76f + 0.16f * Hash01(seed * 3 + 2);
+                outline = new Vector2[n];
+                for (int k = 0; k < n; k++)
+                {
+                    float a = a0 + (k + (Rand(seed, k, 41) - 0.5f) * 0.55f) * 2f * Pi / n, r = size * 0.5f * (0.9f + 0.14f * Rand(seed, k, 42));
+                    outline[k] = new Vector2((float)Math.Cos(a) * r, (float)Math.Sin(a) * r * squash);
+                }
+            }
+            for (int k = 0; k < outline.Length; k++)   // góc mẻ tròn + cạnh hơi lồi lõm
+            {
+                Vector2 p = outline[(k + outline.Length - 1) % outline.Length], c = outline[k], q = outline[(k + 1) % outline.Length];
+                float cut = Math.Min(0.05f, 0.24f * Math.Min(Vector2.Distance(p, c), Vector2.Distance(c, q)));
+                Vector2 u = Vector2.Normalize(p - c), v = Vector2.Normalize(q - c);
+                rim.Add(c + u * cut);
+                rim.Add(c + (u + v) * (cut * 0.22f));
+                rim.Add(c + v * cut);
+                Vector2 e = (c + v * cut + q - v * cut) * 0.5f, nrm = new Vector2(v.Y, -v.X);
+                if (Vector2.Distance(c, q) > 0.16f) rim.Add(e + nrm * ((Rand(seed, k, 43) - 0.6f) * 0.022f));
+            }
             var m = new MeshData("Step" + seed);
-            Vector4 c0 = Pal.Lerp(Pal.Hex("#9C968B"), Pal.Hex("#837D72"), Hash01(seed * 7 + 1));
-            PaintFn paint = (p, n) =>
+            Vector4 stone = Pal.Mul(Pal.Lerp(Slabs[(int)(Hash01(seed * 7 + 1) * Slabs.Length) % Slabs.Length], Slabs[(int)(Hash01(seed * 7 + 2) * Slabs.Length) % Slabs.Length], Hash01(seed * 7 + 3)), 0.86f + 0.3f * Hash01(seed * 7 + 4));
+            float top = 0.03f + 0.012f * Hash01(seed * 7 + 5), tiltX = (Hash01(seed * 7 + 6) - 0.5f) * 0.035f, tiltZ = (Hash01(seed * 7 + 8) - 0.5f) * 0.035f;
+            var off = new Vector3(seed * 0.7f, 1.3f, seed * 1.9f);
+            var ex = new Vector4(0.08f, 0f, 0f, 1f);
+            int cnt = rim.Count;
+            // vòng 0 = chân (dưới đất), 1 = mép trên cạnh đứng, 2 = trong mép vát, 3 = giữa mặt; rồi tâm
+            for (int ring = 0; ring < 4; ring++)
+            for (int k = 0; k < cnt; k++)
+            {
+                Vector2 c = rim[k], t = rim[(k + 1) % cnt] - rim[(k + cnt - 1) % cnt], o = Vector2.Normalize(new Vector2(t.Y, -t.X));
+                Vector2 q = ring < 2 ? c : ring == 2 ? c - o * 0.02f : c * 0.5f;
+                float y = ring == 0 ? -0.03f : ring == 1 ? top - 0.013f : ring == 2 ? top : top + 0.004f;
+                float wave = Noise3.Fbm(new Vector3(q.X, 0f, q.Y) * 6f + off, 2) - 0.5f;
+                if (ring > 0) y += q.X * tiltX + q.Y * tiltZ + (ring == 3 ? wave * 0.01f : 0f);
+                Vector3 nrm = ring == 0 ? new Vector3(o.X, 0.1f, o.Y) : ring == 1 ? new Vector3(o.X, 0.75f, o.Y) : ring == 2 ? new Vector3(o.X * 0.25f, 1f, o.Y * 0.25f) : new Vector3(-tiltX, 1f, -tiltZ);
+                m.AddVertex(new Vector3(q.X, y, q.Y), Vector3.Normalize(nrm), Paint(new Vector3(q.X, y, q.Y), ring), default, ex);
+            }
+            int mid = m.AddVertex(new Vector3(0f, top + 0.005f, 0f), Vector3.Normalize(new Vector3(-tiltX, 1f, -tiltZ)), Paint(Vector3.Zero, 4), default, ex);
+            for (int k = 0; k < cnt; k++)
+            {
+                int n = (k + 1) % cnt;
+                for (int ring = 0; ring < 3; ring++)
+                {
+                    int a = ring * cnt + k, b = ring * cnt + n;
+                    m.AddTri(SceneryMat.Solid, a, a + cnt, b + cnt);
+                    m.AddTri(SceneryMat.Solid, a, b + cnt, b);
+                }
+                m.AddTri(SceneryMat.Solid, 3 * cnt + k, mid, 3 * cnt + n);
+            }
+            return m;
+
+            Vector4 Paint(Vector3 p, int ring)
             {
                 float k = Noise3.Fbm(p * 7f + off, 3);
-                Vector4 c = Pal.Lerp(Pal.Mul(c0, 0.82f), Pal.Mul(c0, 1.1f), k);
-                c = Pal.Lerp(c, Pal.Hex("#7E9446"), 0.35f * Smooth(0.9f, 0.4f, n.Y) * Smooth(0.5f, 0.7f, Noise3.Fbm(p * 5f + off + new Vector3(4f), 2)));
-                return Pal.WithA(c, 0f);
-            };
-            Func<Vector3, float> disp = d => 1f + 0.12f * (Noise3.Fbm(d * 1.8f + off, 2) - 0.5f) * 2f;
-            Shapes.Ico(m, SceneryMat.Solid, Matrix4x4.Identity, new Vector3(size * 0.5f, 0.04f, size * 0.42f), 1, disp, paint, smooth: true, flattenBottom: -0.2f,
-                       extra: new Vector4(0.1f, 0f, 0f, 1f));
-            return m;
+                Vector4 c = Pal.Mul(stone, 0.84f + 0.32f * k);
+                float edge = ring == 0 ? 1f : ring == 1 ? 0.75f : ring == 2 ? 0.45f : 0.08f;
+                c = Pal.Lerp(c, Pal.Mul(SlabMoss, 0.7f + 0.6f * k), edge * Smooth(0.42f, 0.62f, Noise3.Fbm(p * 5f + off + new Vector3(4f), 2)));
+                return Pal.WithA(Pal.Mul(c, ring == 0 ? 0.35f : ring == 1 ? 0.8f : 1f), 0f);
+            }
         }
 
         internal static float Hash01(int i) => Rand(i, 17, 991);
@@ -68,64 +123,6 @@ namespace PawAI.Garden.Scenery
     public static class FloraGen
     {
         public static readonly Vector4 GrassBase = Pal.Hex("#2F5A1F"), GrassTip = Pal.Hex("#86B84A"), GrassDry = Pal.Hex("#A9AA58");
-
-        /// <summary>
-        /// 1 khóm cỏ ở `root` (thế giới): `blades` lá cao `height` (m), `lush` 0 = khô vàng, 1 = xanh mướt.
-        /// Ghi thẳng vào `m` (gộp hàng nghìn khóm thành 1 lưới / khúc).
-        /// </summary>
-        public static void GrassTuft(MeshData m, Vector3 root, int seed, float height, float lush, int blades, float spread = 0.07f)
-        {
-            for (int b = 0; b < blades; b++)
-            {
-                float r1 = Rand(seed, b, 11), r2 = Rand(seed, b, 12), r3 = Rand(seed, b, 13), r4 = Rand(seed, b, 14);
-                float a = r1 * 2f * Pi;
-                var off = new Vector3((float)Math.Cos(a), 0f, (float)Math.Sin(a)) * (spread * (float)Math.Sqrt(r2));
-                float lean = a + (r3 - 0.5f) * 1.2f;
-                var dir = new Vector3((float)Math.Cos(lean), 0f, (float)Math.Sin(lean));
-                float h = height * (0.65f + 0.55f * r4);
-                float curve = 0.25f + 0.6f * r3;
-                float w = Math.Max(0.008f, height * 0.11f) * (0.8f + 0.4f * r2);
-                Vector4 tip = Pal.Lerp(GrassDry, GrassTip, lush);
-                tip = Pal.Vary(tip, (r1 - 0.5f) * 1.4f, 0.05f, 0.12f);
-                Vector4 bottom = Pal.Lerp(Pal.Mul(GrassBase, 1.1f), GrassBase, lush);
-                Blade(m, SceneryMat.Grass, root + off, dir, h, w, curve, bottom, tip);
-            }
-        }
-
-        /// <summary>
-        /// Khóm cỏ dạng thẻ (Phase 21): 2–3 thẻ đứng chéo nhau mang ảnh cụm cỏ (TextureGen.CellLawn / CellWild) — mỗi thẻ ~15 lá cỏ chỉ với 2 tam giác,
-        /// nên thảm cỏ dày hơn hẳn lá cỏ dựng bằng hình học. Gốc sẫm, ngọn sáng; gốc đứng yên, ngọn lay theo gió (A).
-        /// </summary>
-        public static void GrassCards(MeshData m, Vector3 root, int seed, float height, float width, float lush, bool wild, int cards = 2, Vector4? ground = null)
-        {
-            Vector4 cell = wild ? TextureGen.CellWild : TextureGen.CellLawn;
-            Vector2 uv0 = TextureGen.CellMin(cell), uv1 = TextureGen.CellMax(cell);
-            float a0 = Rand(seed, 1, 15) * Pi;
-            Vector4 tip = Pal.Vary(Pal.Lerp(GrassDry, GrassTip, lush), (Rand(seed, 2, 15) - 0.5f) * 1.4f, 0.05f, 0.1f);
-            Vector4 bottom = Pal.Mul(Pal.Lerp(Pal.Mul(GrassBase, 1.15f), GrassBase, lush), 0.95f);
-            if (ground.HasValue)   // cỏ thảm: lấy màu nền dưới gốc → khóm cỏ hòa vào thảm, chỉ ngọn sáng hơn
-            {
-                Vector4 g = ground.Value;
-                bottom = Pal.Mul(g, 1.0f);
-                tip = Pal.Lerp(Pal.Mul(g, wild ? 1.35f : 1.3f), tip, wild ? 0.45f : 0.2f);
-            }
-            float h = height * (0.8f + 0.4f * Rand(seed, 3, 15)), w = width * (0.85f + 0.3f * Rand(seed, 4, 15));
-            var lean = new Vector3((Rand(seed, 5, 15) - 0.5f) * 0.25f * h, 0f, (Rand(seed, 6, 15) - 0.5f) * 0.25f * h);
-            for (int k = 0; k < cards; k++)
-            {
-                float a = a0 + k * Pi / cards;
-                var right = new Vector3((float)Math.Cos(a), 0f, (float)Math.Sin(a)) * (w * 0.5f);
-                Vector3 n = Vector3.Normalize(new Vector3(0f, 0.8f, 0f) + Vector3.Normalize(Vector3.Cross(right, Vector3.UnitY)) * 0.2f);
-                // lật ảnh ngẫu nhiên cho đỡ lặp
-                bool flip = Rand(seed, 7 + k, 15) > 0.5f;
-                Vector2 u0 = flip ? new Vector2(uv1.X, uv0.Y) : uv0, u1 = flip ? new Vector2(uv0.X, uv1.Y) : uv1;
-                int i0 = m.AddVertex(root - right, n, Pal.WithA(bottom, 0f), new Vector2(u0.X, u0.Y));
-                int i1 = m.AddVertex(root - right + new Vector3(0f, h, 0f) + lean, n, Pal.WithA(tip, 1f), new Vector2(u0.X, u1.Y));
-                int i2 = m.AddVertex(root + right + new Vector3(0f, h, 0f) + lean, n, Pal.WithA(tip, 1f), new Vector2(u1.X, u1.Y));
-                int i3 = m.AddVertex(root + right, n, Pal.WithA(bottom, 0f), new Vector2(u1.X, u0.Y));
-                m.AddQuad(SceneryMat.Foliage, i0, i1, i2, i3);
-            }
-        }
 
         /// <summary>1 lá cỏ / lá sậy: thon dần lên ngọn, cong theo `dir`, 3 tam giác. Gốc lay 0, ngọn lay 1.</summary>
         public static void Blade(MeshData m, SceneryMat mat, Vector3 root, Vector3 dir, float h, float w, float curve, Vector4 bottom, Vector4 tip)

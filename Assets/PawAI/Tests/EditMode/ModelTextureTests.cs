@@ -95,7 +95,7 @@ namespace PawAI.Tests
             Assert.IsNotNull(res);
             string[] names =
             {
-                "Garden/Models/Tree_Birch", "Garden/Props/AdventureSign", "Garden/Models/Rock_Grey_Large", "Garden/Models/Rock_Grey_Medium",
+                "Garden/Props/AdventureSign", "Garden/Models/Rock_Grey_Large", "Garden/Models/Rock_Grey_Medium",
                 "Garden/Models/Critter_Deer", "Garden/Models/Critter_Duck", "Garden/Models/Critter_Duckling", "Garden/Models/Critter_Fish",
                 "Garden/Models/Critter_Frog", "Garden/Models/Critter_Rabbit", "Garden/Models/Critter_Squirrel",
                 "Garden/Props/Walk_Bench", "Garden/Props/Walk_Dandelion", "Garden/Props/Walk_Fence", "Garden/Props/Walk_Lantern",
@@ -107,6 +107,21 @@ namespace PawAI.Tests
                 Assert.IsTrue(File.Exists(fbx), n + ".fbx");
                 Assert.IsNotNull(AlbedoOf(res, fbx), n + ": thiếu ảnh màu riêng");
             }
+        }
+
+        /// <summary>
+        /// 22/12 (Dat: vườn "giống thật hơn"): cây, bụi, lau sậy dựng bằng code với ảnh lá thật thay cho model AI cũ (khối cục, ít lá).
+        /// File cũ còn sót lại là game lại đặt nó đè lên cây mới.
+        /// </summary>
+        [Test]
+        public void TreesAndBushes_AreTheNewLeafyOnes_NotOldModels()
+        {
+            string res = ResourcesFolder();
+            Assert.IsNotNull(res);
+            foreach (string n in new[] { "Tree_Oak", "Tree_Apple", "Tree_Birch", "Tree_Pine", "Tree_Cherry", "Tree_Willow", "Bush_Round", "Bush_Flower", "Plant_Reeds" })
+                Assert.IsFalse(File.Exists(Path.Combine(res, "Garden", "Models", n + ".fbx")), n + ".fbx cũ còn trong Garden/Models");
+            foreach (string n in new[] { "FoliageAtlas", "SurfaceDetail", "Ground_Grass", "Ground_Dirt", "Ground_Pebble", "Ground_Rock" })
+                Assert.IsTrue(File.Exists(Path.Combine(res, "Garden", "Textures", n + ".png")), "thiếu ảnh Garden/Textures/" + n + ".png");
         }
 
         [Test]

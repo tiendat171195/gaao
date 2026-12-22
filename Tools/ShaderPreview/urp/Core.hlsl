@@ -9,6 +9,7 @@
 #define SAMPLER(s) SamplerState s
 #define SAMPLE_TEXTURE2D(t, s, uv) t.Sample(s, uv)
 #define SAMPLE_TEXTURE2D_LOD(t, s, uv, lod) t.SampleLevel(s, uv, lod)
+#define SAMPLE_TEXTURE2D_GRAD(t, s, uv, dx, dy) t.SampleGrad(s, uv, dx, dy)
 #define TRANSFORM_TEX(uv, name) ((uv).xy * name##_ST.xy + name##_ST.zw)
 #define UNITY_NEAR_CLIP_VALUE -1.0
 

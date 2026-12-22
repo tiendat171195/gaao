@@ -104,7 +104,7 @@ namespace PawAI.Garden.View
             List<GrassField.Chunk> grass = null;
             List<MeshData> big = null, small = null;
             List<WaterSpot> spots = null;
-            TexData leaf = null, ground = null, surface = null, cloud = null, water = null;
+            TexData cloud = null, water = null;
             MeshData mountains = null, dome = null, clouds = null;
             bool Generated(SceneryItem it) => !available.Contains(it.Slot) && it.Kind != PropKind.House;
             bool Small(SceneryItem it) => SceneryCatalog.IsSmall(it.Kind);
@@ -112,12 +112,8 @@ namespace PawAI.Garden.View
             {
                 // phần C# thuần chạy song song (điện thoại nhiều nhân: vào vườn nhanh gấp đôi)
                 Task.WaitAll(
-                    Task.Run(() => tm = TerrainMesher.Build(terrain)),
                     Task.Run(() =>
                     {
-                        leaf = TextureGen.LeafAtlas();
-                        ground = TextureGen.GroundDetail();
-                        surface = TextureGen.SurfaceDetail();
                         cloud = TextureGen.Cloud();
                         water = TextureGen.WaterNoise();
                     }),
@@ -126,10 +122,16 @@ namespace PawAI.Garden.View
                         plan = SceneryPlan.Build(terrain);
                         foreach (SceneryItem it in plan.Items)   // sen dựng bằng code: bông dựng riêng để nở / khép theo giờ (GardenLotusBloom)
                             if (it.Kind == PropKind.Lotus && Generated(it)) it.Flag = true;
-                        spots = WaterPlay.Spots(terrain, plan.Items);
-                        grass = GrassField.Build(plan);
-                        big = SceneryMeshes.Batch(plan.Items, 8f, it => Generated(it) && !Small(it), "Props");
-                        small = SceneryMeshes.Batch(plan.Items, 6f, it => Generated(it) && Small(it), "Plants");
+                        GroundShade shade = GroundShade.From(plan);   // bóng râm quanh gốc cây, bụi, đá, nhà: mặt đất + cỏ cùng dùng
+                        Task.WaitAll(
+                            Task.Run(() => tm = TerrainMesher.Build(terrain, shade.At)),
+                            Task.Run(() => grass = GrassField.Build(plan, shade)),
+                            Task.Run(() =>
+                            {
+                                spots = WaterPlay.Spots(terrain, plan.Items);
+                                big = SceneryMeshes.Batch(plan.Items, 8f, it => Generated(it) && !Small(it), "Props");
+                                small = SceneryMeshes.Batch(plan.Items, 6f, it => Generated(it) && Small(it), "Plants");
+                            }));
                     }),
                     Task.Run(() =>
                     {
@@ -145,7 +147,7 @@ namespace PawAI.Garden.View
             }
             long tPure = sw.ElapsedMilliseconds;
 
-            SceneryUnity.UseTextures(leaf, ground, surface, cloud, water);
+            SceneryUnity.UseTextures(cloud, water);
             GardenGround.Terrain = terrain;
             var root = new GameObject("Scenery");
             root.transform.SetParent(parent, false);
@@ -205,8 +207,8 @@ namespace PawAI.Garden.View
                 var lod = new GrassLod
                 {
                     Center = new Vector3(c.Min.X + GrassField.ChunkSize * 0.5f, terrain.HeightAt(c.Min.X + 1.25f, c.Min.Y + 1.25f), c.Min.Y + GrassField.ChunkSize * 0.5f),
-                    Near = SceneryUnity.Spawn(c.Near, gRoot, null, ShadowCastingMode.Off),
-                    Far = SceneryUnity.Spawn(c.Far, gRoot, null, ShadowCastingMode.Off),
+                    Near = SceneryUnity.Spawn(c.Near, gRoot),
+                    Far = SceneryUnity.Spawn(c.Far, gRoot),
                 };
                 if (lod.Near == null && lod.Far == null) continue;
                 if (lod.Near != null) lod.Near.SetActive(false);

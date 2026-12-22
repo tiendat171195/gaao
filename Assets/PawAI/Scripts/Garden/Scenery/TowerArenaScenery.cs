@@ -331,24 +331,18 @@ namespace PawAI.Garden.Scenery
             /// <summary>Góc xoay (độ) để mặt vật quay vào tâm sân.</summary>
             private static float FaceIn(Vector3 at) => (float)(Math.Atan2(at.X, at.Z) * 180.0 / Math.PI);
 
-            /// <summary>Khóm cỏ / dương xỉ dạng thẻ ảnh, màu gốc → ngọn tuỳ chọn.</summary>
-            private void Tuft(Vector3 root, float h, float w, Vector4 low, Vector4 tip, bool fern, int cards = 2)
+            /// <summary>Khóm cỏ / dương xỉ dựng từng lá, màu gốc → ngọn tuỳ chủ đề tầng (dương xỉ: lá bản rộng, rủ hẳn ra ngoài).</summary>
+            private void Tuft(Vector3 root, float h, float w, Vector4 low, Vector4 tip, bool fern)
             {
-                Vector4 cell = fern ? TextureGen.CellFern : _rng.Chance(0.5f) ? TextureGen.CellWild : TextureGen.CellLawn;
-                Vector2 u0 = TextureGen.CellMin(cell), u1 = TextureGen.CellMax(cell);
-                float a0 = _rng.Range(0f, Pi);
-                var lean = new Vector3(_rng.Range(-0.15f, 0.15f) * h, 0f, _rng.Range(-0.15f, 0.15f) * h);
-                MeshData m = _s.Plants;
-                for (int k = 0; k < cards; k++)
+                float a0 = _rng.Range(0f, 2f * Pi);
+                int blades = fern ? 9 : 10;
+                for (int k = 0; k < blades; k++)
                 {
-                    float a = a0 + k * Pi / cards;
-                    var right = new Vector3((float)Math.Cos(a), 0f, (float)Math.Sin(a)) * (w * 0.5f);
-                    Vector3 n = Vector3.Normalize(new Vector3(0f, 0.9f, 0f) + Vector3.Normalize(Vector3.Cross(right, Vector3.UnitY)) * 0.2f);
-                    int i0 = m.AddVertex(root - right, n, Pal.WithA(low, 0f), new Vector2(u0.X, u0.Y));
-                    int i1 = m.AddVertex(root - right + new Vector3(0f, h, 0f) + lean, n, Pal.WithA(tip, 1f), new Vector2(u0.X, u1.Y));
-                    int i2 = m.AddVertex(root + right + new Vector3(0f, h, 0f) + lean, n, Pal.WithA(tip, 1f), new Vector2(u1.X, u1.Y));
-                    int i3 = m.AddVertex(root + right, n, Pal.WithA(low, 0f), new Vector2(u1.X, u0.Y));
-                    m.AddQuad(SceneryMat.Foliage, i0, i1, i2, i3);
+                    float a = a0 + k * 2.39996f + _rng.Range(-0.3f, 0.3f), t = (k + 0.5f) / blades;
+                    var d = new Vector3((float)Math.Cos(a), 0f, (float)Math.Sin(a));
+                    Vector4 c = Pal.Mul(tip, _rng.Range(0.85f, 1.15f));
+                    if (fern) FloraGen.Blade(_s.Plants, SceneryMat.Grass, root + d * (0.03f * w), d, h * _rng.Range(0.95f, 1.25f), h * 0.26f, _rng.Range(1.3f, 2.1f), low, c);
+                    else FloraGen.Blade(_s.Plants, SceneryMat.Grass, root + d * (0.24f * w * (float)Math.Sqrt(t)), d, h * _rng.Range(0.65f, 1.1f), Math.Max(0.014f, h * 0.075f), _rng.Range(0.3f, 1.2f), low, c);
                 }
             }
 

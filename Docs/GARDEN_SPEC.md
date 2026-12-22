@@ -72,32 +72,32 @@ Cỡ chuẩn = khung bao của khuôn lúc Scale = 1 (rộng X × cao Y × sâu 
 
 | Ô (tên file) | Món | Trong vườn | Cỡ chuẩn R × C × S (m) | Đáy (y) | Game co giãn theo | Tam giác bản code | Ngân sách |
 |---|---|---|---|---|---|---|---|
-| `Tree_Oak` | Cây sồi | 8 | 3,49 × 4,63 × 3,88 | −0,02 | hệ số cỡ cây theo chỗ đặt (0,72–1,10 lần) | 2.785 | ≤ 5.000 |
-| `Tree_Apple` | Cây táo (có quả) | 2 | 2,94 × 3,26 × 2,46 | −0,01 | hệ số cỡ cây (0,90–0,95 lần) | 6.229 | ≤ 6.500 |
-| `Tree_Birch` | Cây bạch dương | 4 | 2,25 × 4,45 × 1,91 | 0 | hệ số cỡ cây (0,85–1,00 lần) | 2.139 | ≤ 4.000 |
-| `Tree_Pine` | Cây thông | 9 | 3,58 × 4,22 × 3,48 | 0 | hệ số cỡ cây (0,75–1,22 lần) | 1.516 | ≤ 4.000 |
-| `Tree_Cherry` | Cây anh đào | 1 | 3,61 × 3,69 × 4,00 | −0,04 | hệ số cỡ cây (1,10 lần) | 2.785 | ≤ 5.000 |
-| `Tree_Willow` | Cây liễu rủ | 1 | 2,63 × 3,72 × 2,72 | −0,02 | hệ số cỡ cây (1,00 lần) | 1.888 | ≤ 5.000 |
-| `FarTree_Broadleaf` | Cây xa lá rộng (rừng ngoài rào) | 47 | 2,86 × 4,93 × 2,90 | 0 | hệ số cỡ cây (1,10–1,89 lần) | 330 | ≤ 400 |
-| `FarTree_Pine` | Thông xa (rừng ngoài rào) | 213 | 2,38 × 6,05 × 2,44 | 0 | hệ số cỡ cây (1,10–1,90 lần) | 94 | ≤ 150 |
-| `Bush_Round` | Bụi lá tròn | 43 | 1,03 × 0,95 × 0,99 | −0,08 | bán kính bụi (0,76–1,87 lần) | 106 | ≤ 400 |
-| `Bush_Flower` | Bụi hoa cẩm tú cầu | 14 | 1,02 × 0,96 × 0,94 | −0,10 | bán kính bụi (0,76–1,86 lần) | 122 | ≤ 500 |
-| `Rock_Small` | Đá nhỏ (cuội) | 16 | 0,24 × 0,12 × 0,20 | −0,05 | cỡ hòn đá (0,75–1,14 lần) | 80 | ≤ 150 |
+| `Tree_Oak` | Cây sồi | 9 | 4,16 × 4,65 × 3,90 | −0,07 | hệ số cỡ cây theo chỗ đặt (0,72–1,10 lần) | 2.077 | ≤ 5.000 |
+| `Tree_Apple` | Cây táo (có quả) | 2 | 3,11 × 3,03 × 3,01 | −0,06 | hệ số cỡ cây (0,90–0,95 lần) | 4.597 | ≤ 6.500 |
+| `Tree_Birch` | Cây bạch dương | 3 | 2,41 × 5,12 × 2,17 | −0,05 | hệ số cỡ cây (0,85–1,00 lần) | 2.476 | ≤ 4.000 |
+| `Tree_Pine` | Cây thông | 9 | 3,20 × 4,32 × 3,21 | −0,10 | hệ số cỡ cây (0,75–1,22 lần) | 1.170 | ≤ 4.000 |
+| `Tree_Cherry` | Cây anh đào | 1 | 3,49 × 3,27 × 4,02 | −0,09 | hệ số cỡ cây (1,10 lần) | 2.001 | ≤ 5.000 |
+| `Tree_Willow` | Cây liễu rủ | 1 | 3,77 × 3,64 × 4,06 | −0,08 | hệ số cỡ cây (1,00 lần) | 2.281 | ≤ 5.000 |
+| `FarTree_Broadleaf` | Cây xa lá rộng (rừng ngoài rào) | 47 | 2,51 × 5,09 × 2,74 | 0,00 | hệ số cỡ cây (1,10–1,89 lần) | 194 | ≤ 400 |
+| `FarTree_Pine` | Thông xa (rừng ngoài rào) | 213 | 3,25 × 5,94 × 3,55 | 0,00 | hệ số cỡ cây (1,10–1,90 lần) | 124 | ≤ 150 |
+| `Bush_Round` | Bụi lá tròn | 40 | 1,10 × 0,76 × 0,96 | −0,12 | bán kính bụi (0,76–1,87 lần) | 184 | ≤ 400 |
+| `Bush_Flower` | Bụi hoa cẩm tú cầu | 17 | 1,11 × 0,90 × 1,09 | −0,20 | bán kính bụi (0,76–1,86 lần) | 378 | ≤ 500 |
+| `Rock_Small` | Đá nhỏ (cuội) | 21 | 0,24 × 0,12 × 0,20 | −0,05 | cỡ hòn đá (0,75–1,14 lần) | 80 | ≤ 150 |
 | `Rock_Medium` | Đá vừa | 35 | 0,53 × 0,21 × 0,40 | −0,09 | cỡ hòn đá (0,59–1,24 lần) | 320 | ≤ 400 |
-| `Rock_Large` | Đá lớn (chìm 1 phần dưới đất) | 35 | 0,83 × 0,77 × 0,81 | −0,33 | cỡ hòn đá (0,75–1,59 lần) | 320 | ≤ 600 |
-| `Stone_Step` | Phiến đá lát lối mòn | 78 | 0,37 × 0,05 × 0,30 | −0,01 | cỡ phiến đá (0,84–1,11 lần) | 80 | ≤ 100 |
-| `Flower_Daisy` | Hoa cúc trắng | 37 | 0,09 × 0,19 × 0,09 | 0 | hệ số cỡ khóm (0,81–1,25 lần) | 51 | ≤ 120 |
-| `Flower_Poppy` | Hoa anh túc đỏ | 28 | 0,11 × 0,37 × 0,08 | 0 | hệ số cỡ khóm (1,00–1,28 lần) | 37 | ≤ 120 |
-| `Flower_Bluebell` | Hoa chuông xanh | 75 | 0,08 × 0,25 × 0,08 | 0 | hệ số cỡ khóm (0,86–1,29 lần) | 99 | ≤ 150 |
-| `Flower_Lavender` | Oải hương | 54 | 0,06 × 0,31 × 0,07 | 0 | hệ số cỡ khóm (0,86–1,30 lần) | 15 | ≤ 120 |
-| `Flower_Buttercup` | Hoa mao lương vàng | 54 | 0,07 × 0,20 × 0,05 | 0 | hệ số cỡ khóm (0,80–1,27 lần) | 39 | ≤ 120 |
-| `Plant_Reeds` | Khóm lau sậy bờ hồ | 7 | 0,38 × 0,98 × 0,34 | 0 | hệ số cỡ khóm (0,81–1,07 lần) | 138 | ≤ 300 |
-| `Plant_LilyPad` | Lá súng (nổi trên mặt nước) | 7 | 0,40 × 0,00 × 0,40 | 0 | cỡ lá (0,86–1,30 lần) | 14 | ≤ 80 |
-| `Plant_Lotus` | Khóm sen (lá tròn nổi + lá vươn cao + bông sen hồng) | 4 | 0,77 × 0,51 × 0,96 | 0 | hệ số cỡ khóm (0,91–1,07 lần) | 761 | ≤ 1500 |
-| `Plant_Mushroom` | Cụm nấm nhỏ | 19 | 0,10 × 0,09 × 0,09 | 0 | hệ số cỡ cụm (0,84–1,18 lần) | 108 | ≤ 150 |
+| `Rock_Large` | Đá lớn (chìm 1 phần dưới đất) | 37 | 0,83 × 0,77 × 0,81 | −0,33 | cỡ hòn đá (0,75–1,59 lần) | 320 | ≤ 600 |
+| `Stone_Step` | Phiến đá lát lối mòn | 147 | 0,34 × 0,07 × 0,30 | −0,03 | cỡ phiến đá (0,84–1,11 lần) | 168 | ≤ 100 |
+| `Flower_Daisy` | Hoa cúc trắng | 47 | 0,09 × 0,19 × 0,09 | 0,00 | hệ số cỡ khóm (0,81–1,25 lần) | 51 | ≤ 120 |
+| `Flower_Poppy` | Hoa anh túc đỏ | 29 | 0,11 × 0,37 × 0,08 | 0,00 | hệ số cỡ khóm (1,00–1,28 lần) | 37 | ≤ 120 |
+| `Flower_Bluebell` | Hoa chuông xanh | 58 | 0,08 × 0,25 × 0,08 | 0,00 | hệ số cỡ khóm (0,86–1,29 lần) | 99 | ≤ 150 |
+| `Flower_Lavender` | Oải hương | 43 | 0,06 × 0,31 × 0,07 | 0,00 | hệ số cỡ khóm (0,86–1,30 lần) | 15 | ≤ 120 |
+| `Flower_Buttercup` | Hoa mao lương vàng | 40 | 0,07 × 0,20 × 0,04 | 0,00 | hệ số cỡ khóm (0,80–1,27 lần) | 39 | ≤ 120 |
+| `Plant_Reeds` | Khóm lau sậy bờ hồ | 7 | 0,38 × 0,98 × 0,34 | −0,00 | hệ số cỡ khóm (0,81–1,07 lần) | 138 | ≤ 300 |
+| `Plant_LilyPad` | Lá súng (nổi trên mặt nước) | 7 | 0,40 × 0,00 × 0,40 | 0,00 | cỡ lá (0,86–1,30 lần) | 14 | ≤ 80 |
+| `Plant_Lotus` | Khóm sen (lá tròn nổi + lá vươn cao + bông sen hồng) | 4 | 0,77 × 0,51 × 0,96 | −0,00 | hệ số cỡ khóm (0,91–1,07 lần) | 761 | ≤ 1.500 |
+| `Plant_Mushroom` | Cụm nấm nhỏ | 19 | 0,10 × 0,09 × 0,09 | 0,00 | hệ số cỡ cụm (0,84–1,18 lần) | 108 | ≤ 150 |
 | `Fence_Post` | Cột rào gỗ | 47 | 0,12 × 1,04 × 0,12 | −0,12 | không co giãn | 28 | ≤ 60 |
 | `Fence_GatePost` | Cột cổng có đèn lồng (lối Thám hiểm) | 2 | 0,28 × 1,93 × 0,28 | −0,08 | không co giãn | 240 | ≤ 600 |
-| `Fence_Rails` | Đoạn thanh rào giữa 2 cột | 48 | 2,06 × 0,42 × 0,03 | +0,27 | giãn dọc X cho vừa 2 cột, nghiêng theo dốc | 24 | ≤ 60 |
+| `Fence_Rails` | Đoạn thanh rào giữa 2 cột | 48 | 2,06 × 0,42 × 0,03 | 0,27 | giãn dọc X cho vừa 2 cột, nghiêng theo dốc | 24 | ≤ 60 |
 | `House_FoodHut` | Nhà gỗ (khu chòi ăn) | 1 | 3,11 × 3,33 × 2,73 | −0,12 | không co giãn | 2.512 | ≤ 6.000 |
 
 Bảng này in lại được (khi đổi bố trí vườn): `dotnet run --project Tools/GardenPreview -c Release -- --slots out/garden_slots` → `out/garden_slots/slots.md`.

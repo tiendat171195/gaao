@@ -144,7 +144,7 @@ namespace PawAI.Garden.Scenery
 
         // ------------------------------------------------------------------ màu đất
 
-        /// <summary>Màu + trọng số vân của 1 điểm mặt đất (cỏ / đất đường mòn / cát sỏi bờ suối / lá kim rừng thông / đá dốc).</summary>
+        /// <summary>Màu cỏ + trọng số vân của 1 điểm mặt đất (cỏ / đất đường mòn / sỏi bờ suối / lá kim rừng thông / đá dốc): khuôn đỉnh như <see cref="TerrainMesher.Shade"/>.</summary>
         public static void GroundLook(WalkMap m, float x, float z, float h, float slope, out Vector4 col, out Vector2 uv, out Vector4 extra)
         {
             float n = Fbm(x * 0.3f, z * 0.3f, 3, 811), n2 = Fbm(x * 1.6f, z * 1.6f, 2, 813);
@@ -160,57 +160,50 @@ namespace PawAI.Garden.Scenery
             float bx = Math.Max(Math.Max(InX0 + 8f - x, x - InX1 + 8f), 0f), bz = Math.Max(Math.Max(InZ0 + 8f - z, z - InZ1 + 8f), 0f);
             grass = Pal.Lerp(grass, Pal.Lerp(Pal.Hex("#3F6E2C"), Pal.Hex("#7C944A"), big), Smooth(0f, 60f, (float)Math.Sqrt(bx * bx + bz * bz)) * 0.6f);
             Vector4 c = Pal.Mul(grass, 0.9f + 0.2f * n);
-            float g = 1f, rock = 0f, wetSand = 0f, depth = 0f;
+            float dirt = pine * 0.35f * n2, pebble = 0f, depth = 0f, tone = 0f, dark = 0f;   // rừng thông: đất + lá kim lộ ra giữa cỏ
 
-            // đường mòn: đất nện, mép loang vào cỏ
+            // đường mòn: đất nện lẫn sỏi, mép cỏ trùm vào
             float dp = m.PathDistance(x, z, 3f);
             float path = Smooth(1.15f, 0.55f, dp + (n2 - 0.5f) * 0.35f);
             if (path > 0f)
             {
-                Vector4 dirt = Pal.Mul(Pal.Lerp(Pal.Hex("#9A7E58"), Pal.Hex("#856A48"), n2), 0.92f + 0.16f * n);
-                dirt = Pal.Lerp(dirt, Pal.Hex("#6E5A40"), pine * 0.4f);
-                c = Pal.Lerp(c, dirt, path * 0.92f);
-                g = Math.Min(g, 1f - path * 0.9f);
+                float gravel = Smooth(0.45f, 0.65f, n2) * 0.35f;
+                dirt = Math.Max(dirt, path * (1f - gravel));
+                pebble = path * gravel;
+                dark = 0.25f * pine * path;
             }
 
-            // bờ suối: sỏi cát, ướt sẫm sát nước; lòng suối: sỏi tối
+            // bờ suối: sỏi cuội, ướt sẫm sát nước; lòng suối: sỏi ngập nước
             float ds = m.StreamDistance(x, z, WalkMap.StreamSpan, out float along);
             if (ds < WalkMap.StreamSpan)
             {
                 float hw = m.StreamHalfAt(along), lvl = m.StreamLevelAt(along);
                 float bank = Smooth(hw + 1.6f + n * 0.8f, hw + 0.2f, ds);
-                Vector4 pebble = Pal.Lerp(Pal.Hex("#A89A7E"), Pal.Hex("#8C8576"), Smooth(0.4f, 0.7f, Fbm(x * 1.1f, z * 1.1f, 2, 819)));
-                pebble = Pal.Lerp(pebble, Pal.Hex("#6B6455"), Smooth(lvl + 0.12f, lvl - 0.02f, h));
-                c = Pal.Lerp(c, pebble, bank);
-                g = Math.Min(g, 1f - bank);
-                wetSand = Math.Max(wetSand, bank);
-                if (h < lvl)
-                {
-                    depth = Clamp01((lvl - h) / 0.5f);
-                    c = Pal.Lerp(c, Pal.Lerp(Pal.Hex("#6E6A55"), Pal.Hex("#3E4A38"), depth), 0.8f);
-                }
+                dirt *= 1f - bank;
+                pebble = Math.Max(pebble, bank);
+                dark = Math.Max(dark, 0.42f * bank * Smooth(lvl + 0.12f, lvl - 0.02f, h));
+                if (h < lvl) depth = Clamp01((lvl - h) / 0.5f);
             }
-            // bờ ao: bùn + cát
+            // bờ ao: cát ẩm rồi bùn
             float dpo = Vector2.Distance(new Vector2(x, z), m.PondCenter);
             if (dpo < m.PondRadius + 2.5f)
             {
                 float bank = Smooth(m.PondRadius + 1.4f + n * 0.6f, m.PondRadius - 0.2f, dpo);
-                c = Pal.Lerp(c, Pal.Lerp(Pal.Hex("#8E7F60"), Pal.Hex("#5A5040"), Smooth(m.PondLevel + 0.1f, m.PondLevel - 0.05f, h)), bank);
-                g = Math.Min(g, 1f - bank);
-                if (h < m.PondLevel)
-                {
-                    depth = Math.Max(depth, Clamp01((m.PondLevel - h) / 0.8f));
-                    c = Pal.Lerp(c, Pal.Hex("#3C4636"), depth * 0.7f);
-                }
+                pebble *= 1f - bank;
+                dirt = Math.Max(dirt, bank);
+                tone = bank * Lerp(0.7f, -0.8f, Smooth(m.PondLevel + 0.1f, m.PondLevel - 0.35f, h));
+                dark = Math.Max(dark, 0.35f * bank * Smooth(m.PondLevel + 0.12f, m.PondLevel - 0.02f, h));
+                if (h < m.PondLevel) depth = Math.Max(depth, Clamp01((m.PondLevel - h) / 0.8f));
             }
 
             // dốc gắt: đá lộ
-            rock = Smooth(0.55f, 0.95f, slope) * (1f - path);
-            c = Pal.Lerp(c, Pal.Mul(Pal.Hex("#867F72"), 0.85f + 0.25f * n2), rock * 0.8f);
-            g = Math.Min(g, 1f - rock);
-            col = Pal.WithA(c, 0f);
-            uv = new Vector2(Clamp01(g), rock);
-            extra = new Vector4(0f, depth, 0f, 0f);
+            float rock = Smooth(0.55f, 0.95f, slope) * (1f - path);
+            dirt *= 1f - rock;
+            pebble *= 1f - rock;
+            float sum = Math.Max(1f, dirt + pebble + rock);
+            col = Pal.WithA(c, dark);
+            uv = new Vector2(dirt / sum, rock / sum);
+            extra = new Vector4(pebble / sum, depth, tone, Fbm(x * 0.8f + 5f, z * 0.8f, 2, 821));
         }
 
         private static float Slope(WalkMap m, float x, float z)
@@ -265,8 +258,8 @@ namespace PawAI.Garden.Scenery
                     float x = -R + i * cell + 0f, z = -R + j * cell + 50f;
                     bool inner = x > InX0 + cell && x < InX1 - cell && z > InZ0 + cell && z < InZ1 - cell;
                     float y = m.Raw(x, z) - (inner || (x >= InX0 - 0.1f && x <= InX1 + 0.1f && z >= InZ0 - 0.1f && z <= InZ1 + 0.1f) ? 0.25f : 0f);
-                    GroundLook(m, x, z, y, 0.2f, out Vector4 c, out Vector2 uv, out _);
-                    idx[i, j] = mesh.AddVertex(new Vector3(x, y, z), Vector3.UnitY, c, uv);
+                    GroundLook(m, x, z, y, 0.2f, out Vector4 c, out Vector2 uv, out Vector4 ex);
+                    idx[i, j] = mesh.AddVertex(new Vector3(x, y, z), Vector3.UnitY, c, uv, ex);
                 }
             for (int j = 0; j < n; j++)
                 for (int i = 0; i < n; i++)
@@ -376,8 +369,8 @@ namespace PawAI.Garden.Scenery
                     if (m.OnCrossing(q) || s.Blocked(q, 0.05f)) continue;
                     float h = m.Height(q.X, q.Y);
                     float slope = Slope(m, q.X, q.Y);
-                    GroundLook(m, q.X, q.Y, h, slope, out Vector4 ground, out Vector2 uv, out _);
-                    float g = uv.X;
+                    GroundLook(m, q.X, q.Y, h, slope, out Vector4 ground, out Vector2 uv, out Vector4 gx);
+                    float g = 1f - uv.X - uv.Y - gx.X;
                     if (g < 0.45f || Rand(ix, iz, 823) > Smooth(0.45f, 0.85f, g)) continue;
                     float pine = Smooth(112f, 124f, q.Y);
                     if (Rand(ix, iz, 824) < pine * 0.7f) continue;   // rừng thông: cỏ thưa
@@ -386,23 +379,14 @@ namespace PawAI.Garden.Scenery
                     float windy = (float)Math.Exp(-2.0 * ((q.X - 30f) * (q.X - 30f) + (q.Y - 76f) * (q.Y - 76f)) / (22f * 22f));
                     float ht = Lerp(0.12f, 0.36f, wild) * (0.85f + 0.35f * Fbm(q.X * 0.7f, q.Y * 0.7f, 2, 825)) + 0.18f * windy * wild;
                     if (!inNear) ht = Lerp(0.32f, 0.55f, Fbm(q.X * 0.25f, q.Y * 0.25f, 2, 826));
-                    var key = ((int)Math.Floor(q.X / WalkScene.GrassChunk), (int)Math.Floor(q.Y / WalkScene.GrassChunk));
-                    if (!chunks.TryGetValue(key, out GrassField.Chunk c))
-                    {
-                        c = new GrassField.Chunk
-                        {
-                            Min = new Vector2(key.Item1 * WalkScene.GrassChunk, key.Item2 * WalkScene.GrassChunk),
-                            Near = new MeshData("WalkGrass_" + key.Item1 + "_" + key.Item2), Far = new MeshData("WalkGrassFar_" + key.Item1 + "_" + key.Item2),
-                        };
-                        chunks[key] = c;
-                    }
+                    GrassField.Chunk c = GrassField.At(chunks, q, WalkScene.GrassChunk, "WalkGrass");
                     int seed = ix * 7919 + iz;
-                    var root = new Vector3(q.X, h - 0.015f, q.Y);
+                    var root = new Vector3(q.X, h - 0.012f, q.Y);
                     bool tall = wild > 0.5f || !inNear;
-                    float width = tall ? (inNear ? 0.34f : 0.5f) : 0.22f;
-                    float lush = 1f - Smooth(4.5f, 8f, h) * 0.5f;
-                    FloraGen.GrassCards(c.Near, root, seed, ht, width, lush, tall, tall ? 3 : 2, ground);
-                    if (seed % 3 == 0) FloraGen.GrassCards(c.Far, root, seed, ht * 1.1f, width * 1.6f, lush, tall, 2, ground);
+                    float lush = 1f - Smooth(4.5f, 8f, h) * 0.5f, dry = 0.05f + 0.25f * (1f - lush);
+                    GrassBlades.Tuft(c.Near, root, Vector3.UnitY, seed, ht * 0.9f, tall ? 0.16f : 0.13f, tall ? 9 : 8, tall ? (inNear ? 0.014f : 0.022f) : 0.0125f, ground, 0f, dry, tall);
+                    if (seed % 3 == 0) GrassBlades.Tuft(c.Far, root, Vector3.UnitY, seed, ht, 0.24f, 6, tall ? 0.03f : 0.024f, ground, 0f, dry);
+                    if (!tall) GrassField.Flowers(c, q, root, seed, ht, 1f);
                 }
             }
             s.Grass.AddRange(chunks.Values);

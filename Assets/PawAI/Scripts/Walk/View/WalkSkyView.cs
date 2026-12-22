@@ -240,7 +240,7 @@ namespace PawAI.Walk.View
             if (_mist > 0.01f) fog = Color.Lerp(fog, new Color(0.93f, 0.9f, 0.92f), 0.35f * _mist * (1f - l.Night));   // sương sớm trắng sữa
             RenderSettings.fogColor = fog;
             if (_cam != null) _cam.backgroundColor = fog;
-            var top = new Color(l.AmbientSky.R * 0.62f, l.AmbientSky.G * 0.78f, Mathf.Min(1f, l.AmbientSky.B * 0.98f + 0.04f));
+            Color top = C(l.SkyTop);
             Shader.SetGlobalColor("_PawAISkyHorizon", fog);
             Shader.SetGlobalColor("_PawAISkyTop", top);
             Shader.SetGlobalColor("_PawAISkyColor", Color.Lerp(fog, top, 0.55f));

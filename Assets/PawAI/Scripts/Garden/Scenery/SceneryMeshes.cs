@@ -17,9 +17,9 @@ namespace PawAI.Garden.Scenery
             {
                 case PropKind.Tree: return (it.Model ?? TreeGen.Build(it.Tree, it.Seed, it.Scale)).Mesh;
                 case PropKind.FarTree: return TreeGen.Distant(it.Tree, it.Seed, it.Scale);
-                case PropKind.Bush: return TreeGen.Bush(it.Seed, it.Scale, it.Tint);
+                case PropKind.Bush: return TreeGen.Bush(it.Seed, it.Scale, it.Tint, it.Flag);
                 case PropKind.Rock: return RockGen.Rock(it.Seed, it.Size, it.Moss, it.Wet, it.Faceted, Math.Max(it.Size.X, it.Size.Z) < 0.45f || !it.Inside ? 1 : 2);
-                case PropKind.SteppingStone: return RockGen.SteppingStone(it.Seed, it.Scale);
+                case PropKind.SteppingStone: return RockGen.SteppingStone(it.Seed, it.Scale, it.Outline);
                 case PropKind.Flower: return FloraGen.Flower(it.Flower, it.Seed);
                 case PropKind.Reeds: return FloraGen.Reeds(it.Seed, 0.9f * it.Scale);
                 case PropKind.LilyPad: return FloraGen.LilyPad(it.Seed, it.Scale, it.Flag);

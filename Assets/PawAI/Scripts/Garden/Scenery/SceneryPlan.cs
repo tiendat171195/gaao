@@ -37,6 +37,8 @@ namespace PawAI.Garden.Scenery
         public bool Inside;
         /// <summary>Cây trong vườn: lưới + chỗ chim đậu (dựng sẵn để game biết cành ở đâu).</summary>
         public TreeModel Model;
+        /// <summary>Đá lát sân: đường viền riêng của phiến (m, quanh Pos) để các phiến ghép khít nhau; null = phiến lẻ hình ngẫu nhiên theo Seed.</summary>
+        public Vector2[] Outline;
     }
 
     /// <summary>Cây trong vườn cho tập tính (chim đậu cành, mèo cào cây, rắn nằm bóng mát, rồng bay vòng).</summary>
@@ -466,26 +468,113 @@ namespace PawAI.Garden.Scenery
             var rnd = new SceneryRng(719);
             int seed = 2000;
             GardenLayout l = Terrain.Layout;
+            // sân đá tròn giữa vườn: các phiến ghép khít (ô Voronoi của điểm rải đều), khe 3–4 cm có rêu / cỏ
+            const float reach = GardenTerrain.PlazaRadius;
+            List<Vector2> sites = PavingSites(rnd, reach - 0.08f, 0.4f);
+            for (int i = 0; i < sites.Count; i++)
+            {
+                if (sites[i].Length() > reach - 0.1f) continue;   // vòng điểm ngoài chỉ để cắt mép
+                Vector2[] cell = PavingCell(sites, i, 0.02f, reach + 0.06f);
+                if (cell == null) continue;
+                Vector2 q = l.PetSpawn + sites[i];
+                float size = 0f;
+                foreach (Vector2 v in cell) size = Math.Max(size, v.Length() * 2f);
+                Add(new SceneryItem { Kind = PropKind.SteppingStone, Slot = "Stone_Step", Seed = seed++, Pos = G(q, -0.012f), Scale = Clamp(size, 0.2f, 0.7f), Outline = cell, Inside = true }, 0f);
+            }
+            // lối mòn: phiến lớn đặt so le theo bước chân, đá nhỏ chèn 2 bên
+            var placed = new List<KeyValuePair<Vector2, float>>();
             foreach (List<Vector2> path in Terrain.Paths)
             {
                 float len = PolylineLength(path);
                 int k = 0;
-                for (float a = 0.25f; a < len - 0.15f; a += rnd.Range(0.52f, 0.66f), k++)
+                for (float a = 0.25f; a < len - 0.15f; k++)
                 {
+                    float scale = rnd.Range(0.4f, 0.54f);
                     Vector2 c = PolylinePoint(path, a, out Vector2 dir);
+                    a += scale * 0.5f + rnd.Range(0.32f, 0.4f);
                     bool inside = l.Contains(c, 0.2f);
-                    if (!inside && rnd.Chance(0.7f)) continue;   // lối đất ngoài rào: thưa đá
-                    if (inside && l.ZoneAt(c) != ZoneType.None) continue;
-                    if (Terrain.Pond.Depth(c) > 0f || Terrain.MixAt(c).Sand > 0.5f) continue;
-                    var side = new Vector2(-dir.Y, dir.X) * ((k % 2 == 0 ? 1f : -1f) * rnd.Range(0.06f, 0.16f));
-                    Vector2 q = c + side;
-                    Add(new SceneryItem
-                    {
-                        Kind = PropKind.SteppingStone, Slot = "Stone_Step", Seed = seed++, Pos = G(q, -0.025f), Yaw = rnd.Range(0f, 360f),
-                        Scale = rnd.Range(0.3f, 0.4f), Inside = inside,
-                    }, 0f);
+                    if (!inside && rnd.Chance(0.55f)) continue;   // lối đất ngoài rào: thưa đá
+                    var side = new Vector2(-dir.Y, dir.X);
+                    float off = (k % 2 == 0 ? 1f : -1f) * rnd.Range(0.05f, 0.13f);
+                    if (Stone(c + side * off, scale, 0.88f, inside) && rnd.Chance(0.75f))
+                        Stone(c - side * (Math.Sign(off) * (scale * 0.5f + rnd.Range(0.05f, 0.12f))) + dir * rnd.Range(-0.12f, 0.12f), rnd.Range(0.2f, 0.27f), 0.95f, inside);
                 }
             }
+
+            bool Stone(Vector2 q, float scale, float gap, bool inside)
+            {
+                if (inside && l.ZoneAt(q) != ZoneType.None) return false;
+                if (Vector2.Distance(q, l.PetSpawn) < reach + scale * 0.5f + 0.02f) return false;
+                if (Terrain.Pond.Depth(q) > 0f || Terrain.MixAt(q).Sand > 0.5f || Terrain.WaterSurface(q, out _)) return false;
+                foreach (KeyValuePair<Vector2, float> s in placed)   // 2 lối gặp nhau: không chồng phiến
+                    if (Vector2.Distance(q, s.Key) < (s.Value + scale) * 0.5f * gap) return false;
+                placed.Add(new KeyValuePair<Vector2, float>(q, scale));
+                Add(new SceneryItem { Kind = PropKind.SteppingStone, Slot = "Stone_Step", Seed = seed++, Pos = G(q, -0.012f), Yaw = rnd.Range(0f, 360f), Scale = scale, Inside = inside }, 0f);
+                return true;
+            }
+        }
+
+        /// <summary>Điểm rải đều trong đĩa bán kính `r` (cách nhau ~`gap` m) + 1 vòng điểm ngoài mép để ô ngoài cùng khép kín.</summary>
+        private static List<Vector2> PavingSites(SceneryRng rnd, float r, float gap)
+        {
+            var o = new List<Vector2>();
+            for (int tries = 0; tries < 900; tries++)
+            {
+                float a = rnd.Range(0f, 2f * Pi), d = (float)Math.Sqrt(rnd.Range(0f, 1f)) * r;
+                var q = new Vector2((float)Math.Cos(a) * d, (float)Math.Sin(a) * d);
+                bool ok = true;
+                foreach (Vector2 p in o) ok &= Vector2.Distance(p, q) > gap;
+                if (ok) o.Add(q);
+            }
+            const int rim = 22;
+            for (int k = 0; k < rim; k++)
+            {
+                float a = (k + rnd.Range(-0.25f, 0.25f)) * 2f * Pi / rim, d = r + gap * rnd.Range(0.72f, 0.95f);
+                o.Add(new Vector2((float)Math.Cos(a) * d, (float)Math.Sin(a) * d));
+            }
+            return o;
+        }
+
+        /// <summary>Ô Voronoi của điểm thứ `i`, thụt vào `joint` m mỗi phía (khe đá), không ra quá `limit` m; toạ độ quanh điểm đó. null = quá bé.</summary>
+        private static Vector2[] PavingCell(List<Vector2> sites, int i, float joint, float limit)
+        {
+            Vector2 c = sites[i];
+            var poly = new List<Vector2> { new Vector2(-2f, -2f), new Vector2(2f, -2f), new Vector2(2f, 2f), new Vector2(-2f, 2f) };
+            for (int j = 0; j < sites.Count && poly.Count > 2; j++)
+            {
+                if (j == i) continue;
+                Vector2 d = sites[j] - c;
+                float len = d.Length();
+                if (len < 1.6f) Clip(poly, d / len, len * 0.5f - joint);
+            }
+            for (int k = 0; k < 24 && poly.Count > 2; k++)   // mép sân tròn
+            {
+                float a = k * 2f * Pi / 24f;
+                var n = new Vector2((float)Math.Cos(a), (float)Math.Sin(a));
+                Clip(poly, n, limit - Vector2.Dot(c, n));
+            }
+            float area = 0f;
+            for (int k = 0; k < poly.Count; k++)
+            {
+                Vector2 p = poly[k], q = poly[(k + 1) % poly.Count];
+                area += (p.X * q.Y - q.X * p.Y) * 0.5f;
+            }
+            return poly.Count < 3 || area < 0.02f ? null : poly.ToArray();
+        }
+
+        /// <summary>Cắt đa giác lồi bằng nửa mặt phẳng dot(p, n) ≤ d.</summary>
+        private static void Clip(List<Vector2> poly, Vector2 n, float d)
+        {
+            var o = new List<Vector2>();
+            for (int k = 0; k < poly.Count; k++)
+            {
+                Vector2 p = poly[k], q = poly[(k + 1) % poly.Count];
+                float a = Vector2.Dot(p, n) - d, b = Vector2.Dot(q, n) - d;
+                if (a <= 0f) o.Add(p);
+                if (a < 0f != b < 0f && Math.Abs(a - b) > 1e-6f) o.Add(p + (q - p) * (a / (a - b)));
+            }
+            poly.Clear();
+            poly.AddRange(o);
         }
 
         // ------------------------------------------------------------------ bụi, hoa, nấm
@@ -675,78 +764,6 @@ namespace PawAI.Garden.Scenery
             }
             if (HousePos != default && q.X - HousePos.X > -1.5f && q.X - HousePos.X < 1.75f && Math.Abs(q.Y - HousePos.Z) < 1.42f) return true;   // nhà HouseYaw 0: cửa nhìn +X
             return false;
-        }
-    }
-
-    /// <summary>
-    /// Thảm cỏ (Phase 21): khóm cỏ rải theo lưới lệch ngẫu nhiên, gom theo khúc 2,5 m (mỗi khúc 1 lưới, Unity tự bỏ khúc ngoài camera,
-    /// khúc xa dùng bản thưa). Trong vườn: cỏ thảm ngắn, dày; ven rào / gốc cây / quanh đá cao hơn; ngoài rào: cỏ dại cao.
-    /// </summary>
-    public static class GrassField
-    {
-        public const float ChunkSize = 2.5f;
-
-        public sealed class Chunk
-        {
-            public Vector2 Min;
-            public MeshData Near;   // đủ khóm
-            public MeshData Far;    // 1/3 số khóm (xa camera)
-        }
-
-        public static List<Chunk> Build(SceneryPlan plan, float outsideBand = 4f)
-        {
-            GardenTerrain t = plan.Terrain;
-            GardenLayout l = t.Layout;
-            var chunks = new Dictionary<(int, int), Chunk>();
-            float x0 = l.Min.X - outsideBand, x1 = l.Max.X + outsideBand, z0 = l.Min.Y - outsideBand, z1 = l.Max.Y + outsideBand;
-            int ix = 0;
-            const float cellIn = 0.2f, cellOut = 0.4f;
-            for (float x = x0; x < x1; x += cellIn, ix++)
-            {
-                int iz = 0;
-                for (float z = z0; z < z1; z += cellIn, iz++)
-                {
-                    var cellPos = new Vector2(x, z);
-                    bool inside = l.Contains(cellPos, 0f);
-                    if (!inside && (ix % 2 != 0 || iz % 2 != 0)) continue;   // ngoài rào: lưới thưa 0,48 m
-                    float cell = inside ? cellIn : cellOut;
-                    float jx = Rand(ix, iz, 1201), jz = Rand(ix, iz, 1202);
-                    var q = new Vector2(x + jx * cell, z + jz * cell);
-                    if (t.WaterSurface(q, out _)) continue;
-                    GroundMix mix = t.MixAt(q);
-                    float g = mix.Grass;
-                    if (g < 0.5f || Rand(ix, iz, 1204) > Smooth(0.5f, 0.85f, g)) continue;
-                    if (plan.Covered(q)) continue;
-                    GardenZone zone = null;
-                    foreach (GardenZone zz in l.Zones)
-                        if (Vector2.Distance(q, zz.Center) < zz.Radius) { zone = zz; break; }
-                    if (zone != null && (zone.Type == ZoneType.Bed || zone.Type == ZoneType.Shop || zone.Type == ZoneType.Farm || zone.Type == ZoneType.Adventure || zone.Type == ZoneType.Litter)) continue;
-                    // thảm cỏ ngắn giữa vườn, cao dần ra ven rào; ngoài rào cỏ dại cao có bông
-                    float edge = Math.Min(Math.Min(q.X - l.Min.X, l.Max.X - q.X), Math.Min(q.Y - l.Min.Y, l.Max.Y - q.Y));
-                    float wild = inside ? Smooth(1.4f, 0.25f, edge) : 1f;
-                    float h = Lerp(0.11f, 0.3f, wild) * (0.85f + 0.35f * Fbm(q.X * 0.8f, q.Y * 0.8f, 2, 1205));
-                    if (!inside) h = Lerp(0.3f, 0.52f, Fbm(q.X * 0.3f, q.Y * 0.3f, 2, 1206));
-                    if (zone != null && zone.Type == ZoneType.Memorial) h *= 0.85f;
-                    var key = ((int)Math.Floor((q.X + 200f) / ChunkSize), (int)Math.Floor((q.Y + 200f) / ChunkSize));
-                    if (!chunks.TryGetValue(key, out Chunk c))
-                    {
-                        c = new Chunk
-                        {
-                            Min = new Vector2(key.Item1 * ChunkSize - 200f, key.Item2 * ChunkSize - 200f),
-                            Near = new MeshData("Grass_" + key.Item1 + "_" + key.Item2), Far = new MeshData("GrassFar_" + key.Item1 + "_" + key.Item2),
-                        };
-                        chunks[key] = c;
-                    }
-                    int seed = ix * 7919 + iz;
-                    var root = new Vector3(q.X, t.HeightAt(q) - 0.015f, q.Y);
-                    bool tall = wild > 0.5f;
-                    float width = tall ? 0.34f : 0.22f;
-                    TerrainMesher.Shade(t, q.X, q.Y, root.Y, out Vector4 ground, out _, out _);
-                    FloraGen.GrassCards(c.Near, root, seed, h, width, mix.Lush, tall, tall ? 3 : 2, ground);
-                    if (seed % 3 == 0) FloraGen.GrassCards(c.Far, root, seed, h * 1.1f, width * 1.6f, mix.Lush, tall, 2, ground);
-                }
-            }
-            return new List<Chunk>(chunks.Values);
         }
     }
 }

@@ -15,7 +15,7 @@ namespace PawAI.Tools.GardenPreview
     /// <summary>
     /// Xuất cảnh vật vườn Phase 21 cho Blender (ảnh xem trước = đúng lưới game dựng lúc chạy, chỉ khác shader):
     ///   - &lt;thư mục&gt;/terrain.ply, solid.ply, foliage.ply, grass.ply, water.ply, glow.ply, pet.ply (1 bé mèo làm thước đo)
-    ///   - LeafAtlas.png, GroundDetail.png, SurfaceDetail.png
+    ///   - FoliageAtlas.png, SurfaceDetail.png (chép từ Resources/Garden/Textures)
     ///   - scene.json: góc camera giống game (nhìn chéo 50°, cách 12,5 m, góc nhìn dọc 40°, màn dọc) + vài góc toàn cảnh, hướng nắng, sương
     /// Tọa độ giữ kiểu Unity (x phải, y lên, z vào trong); garden_render.py tự đổi sang Blender.
     /// </summary>
@@ -61,15 +61,22 @@ namespace PawAI.Tools.GardenPreview
                     AppendSub(dst, m, mat);
                 }
             }
-            foreach (MeshData c in tm.Chunks) Take(c);
+            foreach (MeshData c in tm.Chunks) Take(FlatGround(c));
             Take(tm.PondWater);
             Take(tm.StreamWater);
             Take(SkyGen.Mountains(41));
             foreach (MeshData p in props) Take(p);
             var lawn = new MeshData("lawn");   // thảm cỏ riêng 1 tệp: game tắt đổ bóng cho cỏ (nhẹ máy) → Blender cũng tắt
             foreach (GrassField.Chunk g in grass)
-                foreach (SceneryMat mat in Enum.GetValues(typeof(SceneryMat)))
-                    if (g.Near.Has(mat)) AppendSub(lawn, g.Near, mat);
+            {
+                int at = lawn.VertexCount;
+                for (int i = 0; i < g.Near.VertexCount; i++)
+                {
+                    uint c = g.Near.Col[i];
+                    lawn.AddVertex(g.Near.Pos[i], g.Near.Nrm[i], new Vector4((c & 255) / 255f, ((c >> 8) & 255) / 255f, ((c >> 16) & 255) / 255f, 1f));
+                }
+                for (int i = 0; i < g.Near.Tris.Count; i += 3) lawn.AddTri(SceneryMat.Grass, at + g.Near.Tris[i], at + g.Near.Tris[i + 1], at + g.Near.Tris[i + 2]);
+            }
             WritePly(Path.Combine(outDir, "lawn.ply"), lawn);
 
             var stats = new Dictionary<string, object>();
@@ -105,7 +112,8 @@ namespace PawAI.Tools.GardenPreview
             pets.Add(new { pos = V(new Vector3(beach.X, terrain.HeightAt(beach), beach.Y)), yaw = 210f });
             pets.Add(new { pos = V(new Vector3(layout.PetSpawn.X, terrain.HeightAt(layout.PetSpawn), layout.PetSpawn.Y)), yaw = 180f });
 
-            foreach (TexData t in new[] { TextureGen.LeafAtlas(), TextureGen.GroundDetail(), TextureGen.SurfaceDetail(), TextureGen.Cloud(), AtmosphereTextures.CloudShadow(), AtmosphereTextures.ButterflyAtlas(), AtmosphereTextures.DriftLeaf() })
+            GameTextures(outDir);
+            foreach (TexData t in new[] { TextureGen.Cloud(), AtmosphereTextures.CloudShadow(), AtmosphereTextures.ButterflyAtlas(), AtmosphereTextures.DriftLeaf() })
                 WritePng(Path.Combine(outDir, t.Name + ".png"), t);
 
             // góc camera: giống GardenCamera (focus + 0,5 m, Euler(pitch, yaw, 0) × (0, 0, −dist)), góc nhìn dọc 40°, màn dọc 9:19,5
@@ -219,7 +227,7 @@ namespace PawAI.Tools.GardenPreview
                 string range = sMax - sMin > 0.005f ? " (" + Vn(sMin) + "–" + Vn(sMax) + " lần)" : "";
                 md.AppendLine($"| `{info.Name}` | {info.Title} | {n} | {Vn(size.X)} × {Vn(size.Y)} × {Vn(size.Z)} | {info.ScaleRule}{range} | {VnInt(mesh.TriangleCount)} | ≤ {VnInt(info.TriBudget)} |");
             }
-            WritePng(Path.Combine(outDir, "LeafAtlas.png"), TextureGen.LeafAtlas());   // ảnh lá cho vật liệu PawAI_Foliage của khuôn (xem trong Blender)
+            GameTextures(outDir);   // ảnh lá cho vật liệu PawAI_Foliage của khuôn (xem trong Blender)
             File.WriteAllText(Path.Combine(outDir, "slots.json"), JsonConvert.SerializeObject(new { slots }, Formatting.Indented));
             File.WriteAllText(Path.Combine(outDir, "slots.md"), md.ToString());
             Console.WriteLine(bad == 0 ? "SLOTS_OK " + slots.Count + " ô" : "SLOTS_FAIL " + bad + " ô lệch / thiếu");
@@ -332,7 +340,7 @@ namespace PawAI.Tools.GardenPreview
                         models.Add(new { slot = it.Slot, file = f, pos = V(it.Pos), yaw = it.Yaw, scale = SceneryCatalog.ModelScale(it), tint });
                 }
                 foreach (MeshData m in SceneryMeshes.Batch(scene.Items, 8f, it => FileOf(it) == null, "Props")) Take(m);
-                Take(scene.Ground);
+                Take(FlatGround(scene.Ground));
                 Take(scene.Water);
                 Take(scene.Structures);
                 Take(SkyGen.Mountains(53 + region, 105f));
@@ -352,8 +360,8 @@ namespace PawAI.Tools.GardenPreview
                 if (!kv.Value.IsValid(out string why)) Console.WriteLine("LỖI lưới " + kv.Key + ": " + why);
                 WritePly(Path.Combine(outDir, kv.Key.ToString().ToLowerInvariant() + ".ply"), kv.Value);
             }
-            foreach (TexData t in new[] { TextureGen.LeafAtlas(), TextureGen.GroundDetail(), TextureGen.SurfaceDetail(), TextureGen.Cloud() })
-                WritePng(Path.Combine(outDir, t.Name + ".png"), t);
+            WritePng(Path.Combine(outDir, "Cloud.png"), TextureGen.Cloud());
+            GameTextures(outDir);
 
             // bé mèo giữa bãi (lệch xuống gần camera) + 3 quái của chương
             string cat = ModelFile("Pets/Species", "Cat_Adult_Fire");
@@ -474,6 +482,31 @@ namespace PawAI.Tools.GardenPreview
         }
 
         private static float[] V(Vector3 v) => new[] { v.X, v.Y, v.Z };
+
+        /// <summary>Ảnh lá + vân bề mặt của game (file trong Resources) cho Blender đọc.</summary>
+        private static void GameTextures(string outDir)
+        {
+            string dir = AppContext.BaseDirectory;
+            while (dir != null && !Directory.Exists(Path.Combine(dir, "Assets", "PawAI"))) dir = Path.GetDirectoryName(dir.TrimEnd(Path.DirectorySeparatorChar));
+            if (dir == null) dir = Directory.GetCurrentDirectory();
+            foreach (string n in new[] { "FoliageAtlas.png", "SurfaceDetail.png" })
+                File.Copy(Path.Combine(dir, "Assets/PawAI/Resources/Garden/Textures", n), Path.Combine(outDir, n), true);
+        }
+
+        /// <summary>Mặt đất cho Blender: trộn sẵn 4 lớp vân thành 1 màu đỉnh (ảnh vân chỉ có trong shader game — xem đúng bằng Tools/GardenShot).</summary>
+        private static MeshData FlatGround(MeshData m)
+        {
+            for (int i = 0; i < m.VertexCount; i++)
+            {
+                Vector4 c = m.Col[i], x = m.Extra[i];
+                float dirt = m.Uv[i].X, rock = m.Uv[i].Y, pebble = x.X;
+                Vector4 k = c * Math.Max(0f, 1f - dirt - rock - pebble) + GroundTex.DirtMean * dirt + GroundTex.RockMean * rock + GroundTex.PebbleMean * pebble;
+                k *= 1f - c.W;
+                k.W = 1f;
+                m.Col[i] = k;
+            }
+            return m;
+        }
 
         private static void AppendSub(MeshData dst, MeshData src, SceneryMat mat)
         {

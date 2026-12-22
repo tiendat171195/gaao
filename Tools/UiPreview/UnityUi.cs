@@ -19,6 +19,38 @@ namespace UnityEngine
         public static void Destroy(Object o, float t) => Kill(o);
         public static void DestroyImmediate(Object o) => Kill(o);
         public static void DontDestroyOnLoad(Object o) { }
+
+        /// <summary>Nhân bản cả cây vật (lưới / vật liệu dùng chung như Unity); chỉ chép các phần dựng hình.</summary>
+        public static T Instantiate<T>(T src, Transform parent = null, bool worldStays = false) where T : Object
+        {
+            if (src is Mesh m) return (T)(object)m.Copy();
+            if (src is Material mat) return (T)(object)new Material(mat);
+            if (!(src is GameObject g)) throw new NotSupportedException("Instantiate " + typeof(T).Name);
+            GameObject c = Clone(g);
+            c.name = g.name + "(Clone)";
+            if (!(parent is null)) c.transform.SetParent(parent, worldStays);
+            return (T)(object)c;
+        }
+
+        private static GameObject Clone(GameObject g)
+        {
+            var c = new GameObject(g.name) { layer = g.layer, tag = g.tag };
+            c.transform.localPosition = g.transform.localPosition;
+            c.transform.localRotation = g.transform.localRotation;
+            c.transform.localScale = g.transform.localScale;
+            foreach (Component p in g.Parts)
+                if (p is MeshFilter f) c.AddComponent<MeshFilter>().sharedMesh = f.sharedMesh;
+                else if (p is MeshRenderer r)
+                {
+                    MeshRenderer n = c.AddComponent<MeshRenderer>();
+                    n.sharedMaterials = (Material[])r.sharedMaterials.Clone();
+                    n.shadowCastingMode = r.shadowCastingMode;
+                    n.receiveShadows = r.receiveShadows;
+                    n.enabled = r.enabled;
+                }
+            foreach (Transform k in g.transform.Kids) Clone(k.gameObject).transform.SetParent(c.transform, false);
+            return c;
+        }
         public static T FindAnyObjectByType<T>() where T : Object => null;
         public static T[] FindObjectsByType<T>(FindObjectsSortMode sort) where T : Object
         {
@@ -80,6 +112,14 @@ namespace UnityEngine
                 catch (TargetInvocationException e) { throw new Exception(GetType().Name + "." + method + ": " + e.InnerException, e.InnerException); }
                 return;
             }
+        }
+
+        /// <summary>1 khung hình: Start (lần đầu) → Update → LateUpdate.</summary>
+        internal void Tick()
+        {
+            if (!RanStart) { RanStart = true; Call("Start"); }
+            Call("Update");
+            Call("LateUpdate");
         }
 
         internal void Sync()
@@ -188,6 +228,7 @@ namespace UnityEngine
         }
     }
 
+    public enum Space { World, Self }
     public enum PrimitiveType { Sphere, Capsule, Cylinder, Cube, Plane, Quad }
 
     public class Transform : Component, System.Collections.IEnumerable
@@ -230,6 +271,26 @@ namespace UnityEngine
         public Vector3 forward => rotation * Vector3.forward;
         public Vector3 right => rotation * Vector3.right;
         public Vector3 up => rotation * Vector3.up;
+        public Matrix4x4 localToWorldMatrix => new Matrix4x4 { M = World };
+        public Matrix4x4 worldToLocalMatrix => new Matrix4x4 { M = World.Inverse() };
+        public Vector3 TransformDirection(Vector3 v) => rotation * v;
+        public Vector3 InverseTransformDirection(Vector3 v) => Quaternion.Inverse(rotation) * v;
+        public Vector3 TransformVector(Vector3 v) => World.Dir(v);
+        public void Rotate(float x, float y, float z, Space s = Space.Self) => Rotate(new Vector3(x, y, z), s);
+        public void Rotate(Vector3 euler, Space s = Space.Self)
+        {
+            Quaternion q = Quaternion.Euler(euler.x, euler.y, euler.z);
+            if (s == Space.Self) localRotation = localRotation * q;
+            else rotation = q * rotation;
+        }
+        public void Rotate(Vector3 axis, float deg, Space s = Space.Self)
+        {
+            Quaternion q = Quaternion.AngleAxis(deg, axis);
+            if (s == Space.Self) localRotation = localRotation * q;
+            else rotation = q * rotation;
+        }
+        public Vector3 eulerAngles { get => localEulerAngles; set => rotation = Quaternion.Euler(value.x, value.y, value.z); }
+        public Transform root => _parent is null ? this : _parent.root;
         public Vector3 TransformPoint(Vector3 p) => World.Point(p);
         public Vector3 InverseTransformPoint(Vector3 p) => World.Inverse().Point(p);
         public void SetPositionAndRotation(Vector3 p, Quaternion r)
@@ -411,6 +472,10 @@ namespace UnityEngine
         public static float Cos(float f) => MathF.Cos(f);
         public static float Tan(float f) => MathF.Tan(f);
         public static float Atan2(float y, float x) => MathF.Atan2(y, x);
+        public static float Asin(float f) => MathF.Asin(f);
+        public static float Acos(float f) => MathF.Acos(f);
+        public static float Atan(float f) => MathF.Atan(f);
+        public static float Log(float f) => MathF.Log(f);
         public static float Sqrt(float f) => MathF.Sqrt(f);
         public static float Abs(float f) => MathF.Abs(f);
         public static int Abs(int f) => Math.Abs(f);
@@ -463,6 +528,7 @@ namespace UnityEngine
         private static System.Random _r = new System.Random(7);
         public static void InitState(int seed) => _r = new System.Random(seed);
         public static float value => (float)_r.NextDouble();
+        public static Vector2 insideUnitCircle { get { float a = value * 2f * MathF.PI, r = MathF.Sqrt(value); return new Vector2(MathF.Cos(a) * r, MathF.Sin(a) * r); } }
         public static float Range(float a, float b) => a + (b - a) * value;
         public static int Range(int a, int b) => b <= a ? a : _r.Next(a, b);
     }
@@ -521,15 +587,20 @@ namespace UnityEngine
 
     public class Texture : Object
     {
+        public int width { get; internal set; }
+        public int height { get; internal set; }
+        public int anisoLevel { get; set; }
         public TextureWrapMode wrapMode { get; set; }
         public FilterMode filterMode { get; set; }
     }
 
     public sealed class Texture2D : Texture
     {
-        public readonly int width, height;
         internal Color32[] Pixels;
-        public Texture2D(int w, int h, TextureFormat f, bool mip) { width = w; height = h; }
+
+        /// <summary>Ảnh số liệu (vân, nhiễu): không giải mã sRGB lúc đọc.</summary>
+        internal readonly bool Linear;
+        public Texture2D(int w, int h, TextureFormat f, bool mip, bool linear = false) { width = w; height = h; Linear = linear; }
         public void SetPixels32(Color32[] p) => Pixels = p;
         public void Apply() { }
         public void Apply(bool mip, bool readOnly) { }
@@ -537,7 +608,7 @@ namespace UnityEngine
 
     public enum TextureFormat { Alpha8 = 1, RGBA32 = 4 }
     public enum TextureWrapMode { Repeat = 0, Clamp = 1 }
-    public enum FilterMode { Point = 0, Bilinear = 1 }
+    public enum FilterMode { Point = 0, Bilinear = 1, Trilinear = 2 }
     public enum SpriteMeshType { FullRect = 0, Tight = 1 }
 
     public sealed class Sprite : Object
@@ -554,11 +625,17 @@ namespace UnityEngine
 
     public static class Resources
     {
-        public static T Load<T>(string path) where T : Object => typeof(T) == typeof(Font) ? (T)(object)new Font { name = path } : null;
+        /// <summary>Nơi khác cắm vào để nạp model / ảnh thật (Tools/GardenShot); không có thì coi như thiếu file.</summary>
+        internal static Func<string, Type, Object> Loader;
+        public static T Load<T>(string path) where T : Object => typeof(T) == typeof(Font) ? (T)(object)new Font { name = path } : (T)Loader?.Invoke(path, typeof(T));
         public static T GetBuiltinResource<T>(string path) where T : Object => null;
     }
 
-    public class Collider : Component { }
+    public class Collider : Component
+    {
+        public bool enabled { get; set; } = true;
+        public bool isTrigger { get; set; }
+    }
 
     // ---- canvas
     public enum RenderMode { ScreenSpaceOverlay, ScreenSpaceCamera, WorldSpace }
@@ -713,5 +790,7 @@ namespace PawAI.Core.Unity
         public static void Play(Audio.SoundId id, float volume = 1f, float pitch = 1f, float pan = 0f) { }
         public static void PlayVaried(Audio.SoundId id, float volume = 1f, float jitter = 0.07f) { }
         public static void Music(Audio.MusicId id, float volume = 1f) { }
+        public static void Loop(Audio.LoopId id, bool on, float volume = 1f) { }
+        public static void Night(float night, float birds) { }
     }
 }

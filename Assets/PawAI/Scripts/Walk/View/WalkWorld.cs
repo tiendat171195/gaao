@@ -190,8 +190,8 @@ namespace PawAI.Walk.View
             float half = WalkScene.GrassChunk * 0.5f;
             foreach (GrassField.Chunk c in s.Grass)
             {
-                GameObject near = SceneryUnity.Spawn(c.Near, grass, null, ShadowCastingMode.Off);
-                GameObject far = SceneryUnity.Spawn(c.Far, grass, null, ShadowCastingMode.Off);
+                GameObject near = SceneryUnity.Spawn(c.Near, grass);
+                GameObject far = SceneryUnity.Spawn(c.Far, grass);
                 if (near == null && far == null) continue;
                 float cx = c.Min.X + half, cz = c.Min.Y + half;
                 _lods.Add(new Lod

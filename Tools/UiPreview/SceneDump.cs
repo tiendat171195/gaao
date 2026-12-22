@@ -146,7 +146,7 @@ namespace UiPreview
         {
             string done = Path.Combine(dir, "tex_Cloud.bin");
             if (File.Exists(done)) return;
-            foreach (TexData t in new[] { TextureGen.SurfaceDetail(), TextureGen.WaterNoise(), TextureGen.LeafAtlas(), TextureGen.Cloud() })
+            foreach (TexData t in new[] { TextureGen.WaterNoise(), TextureGen.Cloud() })
                 Tex(Path.Combine(dir, "tex_" + t.Name + ".bin"), t.Width, t.Height, t.Rgba);
         }
 

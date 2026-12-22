@@ -406,7 +406,11 @@ namespace PawAI.Garden
             // lối mòn
             float dp = float.MaxValue;
             foreach (List<Vector2> path in Paths) dp = Math.Min(dp, PolylineDistance(path, p, out _));
-            m.Path = Smooth(0.55f, 0.28f, dp);
+            // mép không đều (22/12): chỗ rộng chỗ hẹp, cỏ lấn vào từng lưỡi; vài đám cỏ thấp mọc giữa lối ít người đi
+            float half = 0.4f + 0.2f * (Fbm(x * 0.6f + 11f, z * 0.6f, 2, 93) - 0.5f) + 0.26f * (Fbm(x * 2.3f, z * 2.3f, 2, 95) - 0.5f);
+            m.Path = Smooth(half + 0.13f, half - 0.13f, dp) * (1f - 0.75f * Smooth(0.6f, 0.72f, Fbm(x * 1.1f + 4f, z * 1.1f, 2, 97)));
+            float plaza = Vector2.Distance(p, Layout.PetSpawn);
+            if (plaza < PlazaRadius + 0.6f) m.Path = Math.Max(m.Path, Smooth(PlazaRadius + 0.2f, PlazaRadius - 0.05f, plaza + 0.24f * (Fbm(x * 1.9f, z * 1.9f, 2, 99) - 0.5f)));
 
             // sân tập: đất nện
             GardenZone train = Layout.Get(ZoneType.TrainingGround);
@@ -519,7 +523,31 @@ namespace PawAI.Garden
             }
         }
 
-        private void AddPath(params Vector2[] ctrl) => Paths.Add(CatmullRom(ctrl, 8));
+        /// <summary>Sân đá nhỏ hình tròn ở giữa vườn (chỗ các lối mòn gặp nhau, bé hay đứng): đá lát phủ trong bán kính này (m).</summary>
+        public const float PlazaRadius = 1.35f;
+
+        /// <summary>Lối mòn qua các điểm, lượn nhẹ ±15 cm như lối đi mòn chân thật (2 đầu giữ nguyên chỗ).</summary>
+        private void AddPath(params Vector2[] ctrl)
+        {
+            List<Vector2> line = CatmullRom(ctrl, 8);
+            float len = PolylineLength(line), at = 0f;
+            var o = new List<Vector2>(line.Count) { line[0] };
+            for (int i = 1; i < line.Count - 1; i++)
+            {
+                at += Vector2.Distance(line[i - 1], line[i]);
+                Vector2 d = Vector2.Normalize(line[i + 1] - line[i - 1]);
+                float ends = Smooth(0f, 1.2f, Math.Min(at, len - at));
+                Vector2 p = line[i] + new Vector2(-d.Y, d.X) * (0.36f * (Fbm(at * 0.55f + Paths.Count * 7.3f, 3.1f, 2, 91) - 0.5f) * ends);
+                foreach (ToyKind k in new[] { ToyKind.Ball, ToyKind.Feather, ToyKind.Bubbles })   // không lượn vào chỗ đồ chơi
+                {
+                    Vector2 toy = GardenSpots.Toy(k);
+                    if (Vector2.Distance(p, toy) < 0.9f && Vector2.Distance(line[i], toy) > 0.8f) p = toy + Vector2.Normalize(p - toy) * 0.9f;
+                }
+                o.Add(p);
+            }
+            o.Add(line[line.Count - 1]);
+            Paths.Add(o);
+        }
 
         private void BuildPads(GardenLayout l)
         {

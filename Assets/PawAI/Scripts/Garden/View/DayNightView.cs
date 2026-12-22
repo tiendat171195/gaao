@@ -180,7 +180,7 @@ namespace PawAI.Garden.View
             if (_color != null) _color.saturation.value = Mathf.Lerp(8f, -4f, l.Night);   // đêm: màu dịu như dưới trăng
             // Phase 21: vòm trời (đỉnh xanh đậm hơn chân trời), mặt nước phản chiếu trời, mây nhuộm nắng, kính / đèn sáng khi tối
             Color fog = C(l.Fog);
-            var top = new Color(l.AmbientSky.R * 0.62f, l.AmbientSky.G * 0.78f, Mathf.Min(1f, l.AmbientSky.B * 0.98f + 0.04f));
+            Color top = C(l.SkyTop);
             Shader.SetGlobalColor("_PawAISkyHorizon", fog);
             Shader.SetGlobalColor("_PawAISkyTop", top);
             Shader.SetGlobalColor("_PawAISkyColor", Color.Lerp(fog, top, 0.55f));

@@ -15,9 +15,10 @@ namespace PawAI.Garden.Scenery
     /// <summary>
     /// Lưới cảnh vật C# thuần (Phase 21): vị trí, pháp tuyến, màu đỉnh, UV, tam giác chia theo vật liệu.
     /// Màu đỉnh: RGB = màu, A = độ lay theo gió (0 = gốc / đứng yên, 1 = ngọn cỏ / mép lá).
-    /// UV0: thẻ lá dùng ô trong ảnh lá (TextureGen.LeafAtlas); mặt nước: U = quãng đường dọc suối (nước chảy), V = 0.
+    /// UV0: thẻ lá dùng ô trong ảnh lá (LeafCell; màu đỉnh khi đó là hệ số nhuộm, 0,5 = nguyên màu ảnh); mặt nước: U = quãng đường dọc suối (nước chảy), V = 0.
     /// Extra (UV1, 4 số): x = độ bóng (0..1), y = phát sáng (0..1), z = thớ dọc (vỏ cây / gỗ dựng), w = lốm đốm (đá).
-    /// Mặt đất dùng UV0 = (trọng số cỏ, trọng số đá), Extra.x = đất / cát / lối mòn, Extra.y = độ sâu dưới nước (0..1).
+    /// Mặt đất (22/12): RGB = màu cỏ, A = bóng râm sát vật (0 = thoáng, 1 = đen), UV0 = (đất, đá), Extra = (sỏi, độ sâu dưới nước 0..1,
+    /// giọng đất −1 bùn .. 0 đất .. +1 cát, mảng lớn 0..1 cho đỡ lặp vân); phần còn lại là cỏ. Ảnh vân: Resources/Garden/Textures/Ground_*.
     /// Unity đổi ra Mesh; công cụ xem trước đổi ra PLY cho Blender.
     /// </summary>
     public sealed class MeshData
@@ -191,10 +192,24 @@ namespace PawAI.Garden.Scenery
         }
     }
 
-    /// <summary>Màu (RGB 0..1 + A) cho màu đỉnh cảnh vật.</summary>
+    /// <summary>
+    /// Màu (RGB 0..1 + A) cho màu đỉnh cảnh vật. Mã màu "#RRGGBB" là màu mắt nhìn thấy (sRGB); Unity không tự đổi màu đỉnh sang tuyến tính
+    /// như ảnh / vật liệu, nên <see cref="Hex"/> đổi sẵn (22/12: trước đây quên bước này → cỏ, đất, gỗ, đá trong vườn bạc trắng hơn mã màu đã chọn).
+    /// </summary>
     public static class Pal
     {
+        /// <summary>Dự án dựng hình tuyến tính (mặc định). SceneryUnity đặt lại theo QualitySettings.activeColorSpace trước khi dựng cảnh đầu tiên.</summary>
+        public static bool Linear = true;
+
+        /// <summary>Mã màu → màu để ghi vào đỉnh lưới.</summary>
         public static Vector4 Hex(string hex, float a = 0f)
+        {
+            Vector4 c = Srgb(hex, a);
+            return Linear ? new Vector4(ToLinear(c.X), ToLinear(c.Y), ToLinear(c.Z), a) : c;
+        }
+
+        /// <summary>Mã màu → đúng số của mã (chưa đổi tuyến tính): cho Color của Unity / phép so màu.</summary>
+        public static Vector4 Srgb(string hex, float a = 0f)
         {
             string h = hex.TrimStart('#');
             float r = Convert.ToInt32(h.Substring(0, 2), 16) / 255f;
@@ -203,6 +218,8 @@ namespace PawAI.Garden.Scenery
             return new Vector4(r, g, b, a);
         }
 
+        public static float ToLinear(float c) => c <= 0.04045f ? c / 12.92f : (float)Math.Pow((c + 0.055) / 1.055, 2.4);
+
         public static Vector4 Lerp(Vector4 a, Vector4 b, float t) => Vector4.Lerp(a, b, TerrainMath.Clamp01(t));
 
         /// <summary>Đổi sáng / tối (k &gt; 1 sáng hơn), giữ alpha.</summary>
@@ -210,11 +227,11 @@ namespace PawAI.Garden.Scenery
 
         public static Vector4 WithA(Vector4 c, float a) => new Vector4(c.X, c.Y, c.Z, a);
 
-        /// <summary>Lệch màu nhẹ cho tự nhiên: t ∈ [-1, 1] dịch về ấm (vàng) hoặc lạnh (xanh), độ sáng ± `light`.</summary>
+        /// <summary>Lệch màu nhẹ cho tự nhiên: t ∈ [-1, 1] dịch về ấm (vàng) hoặc lạnh (xanh), độ sáng ± `light`. Dịch theo tỉ lệ nên màu tối không bị lệch hẳn.</summary>
         public static Vector4 Vary(Vector4 c, float t, float warm = 0.06f, float light = 0.1f)
         {
             float k = 1f + t * light;
-            return new Vector4(Clamp(c.X * k + t * warm), Clamp(c.Y * k + t * warm * 0.4f), Clamp(c.Z * k - t * warm * 0.6f), c.W);
+            return new Vector4(Clamp(c.X * k * (1f + t * warm * 4f)), Clamp(c.Y * k * (1f + t * warm)), Clamp(c.Z * k * (1f - t * warm * 3f)), c.W);
         }
 
         private static float Clamp(float v) => v < 0f ? 0f : (v > 1f ? 1f : v);

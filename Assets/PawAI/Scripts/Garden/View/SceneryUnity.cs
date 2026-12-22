@@ -11,13 +11,18 @@ namespace PawAI.Garden.View
     /// <summary>
     /// Cầu nối SceneryKit (C# thuần) → Unity (Phase 21): MeshData → Mesh (mỗi vật liệu 1 phần lưới), TexData → Texture2D,
     /// vật liệu dùng chung cho cả vườn (PawAI/Terrain, Scenery, Foliage, Grass, Water, Sky trong Resources/Shaders).
-    /// Ảnh đẹp hơn do bạn làm: đặt Resources/Garden/Textures/&lt;Tên&gt;.png (LeafAtlas, GroundDetail, SurfaceDetail, Cloud, WaterNoise) → game dùng ảnh đó.
+    /// Ảnh vân nằm ở Resources/Garden/Textures: Ground_Grass / Dirt / Pebble / Rock (mặt đất), FoliageAtlas (lá + hoa), SurfaceDetail (vân gỗ, đá, vữa).
+    /// 3 ảnh sau không có file thì dựng bằng code.
     /// </summary>
     public static class SceneryUnity
     {
         private static readonly Dictionary<SceneryMat, Material> Mats = new Dictionary<SceneryMat, Material>();
         private static Material _clouds;
-        private static Texture2D _leaf, _ground, _surface, _cloud, _water;
+        private static Texture2D _leaf, _surface, _cloud, _water, _caustics;
+
+        /// <summary>Màu đỉnh theo đúng không gian màu của dự án (xem <see cref="Pal"/>) — phải đặt trước khi bất kỳ bảng màu cảnh vật nào được dùng.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void UseProjectColorSpace() => Pal.Linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
 
         /// <summary>Đủ shader cảnh vật không (thiếu / lỗi biên dịch → GardenBuilder dùng lại vườn khối cũ cho khỏi hồng tím).</summary>
         public static bool ShadersReady
@@ -38,12 +43,9 @@ namespace PawAI.Garden.View
         }
 
         /// <summary>Đặt sẵn các ảnh dựng bằng code (dựng ở luồng phụ để vào vườn nhanh hơn). null = tự dựng khi cần.</summary>
-        public static void UseTextures(TexData leaf, TexData ground, TexData surface, TexData cloud, TexData water = null)
+        public static void UseTextures(TexData cloud, TexData water)
         {
             if (_water == null && water != null) _water = Slot("WaterNoise") ?? ToTexture(water, true, TextureWrapMode.Repeat);
-            if (_leaf == null && leaf != null) _leaf = Slot("LeafAtlas") ?? ToTexture(leaf, true, TextureWrapMode.Clamp);
-            if (_ground == null && ground != null) _ground = Slot("GroundDetail") ?? ToTexture(ground, true, TextureWrapMode.Repeat);
-            if (_surface == null && surface != null) _surface = Slot("SurfaceDetail") ?? ToTexture(surface, true, TextureWrapMode.Repeat);
             if (_cloud == null && cloud != null) _cloud = Slot("Cloud") ?? ToTexture(cloud, true, TextureWrapMode.Clamp);
         }
 
@@ -55,11 +57,38 @@ namespace PawAI.Garden.View
             return t;
         }
 
-        public static Texture2D Leaf => _leaf ?? (_leaf = Slot("LeafAtlas") ?? ToTexture(TextureGen.LeafAtlas(), true, TextureWrapMode.Clamp));
-        public static Texture2D Ground => _ground ?? (_ground = Slot("GroundDetail") ?? ToTexture(TextureGen.GroundDetail(), true, TextureWrapMode.Repeat));
-        public static Texture2D Surface => _surface ?? (_surface = Slot("SurfaceDetail") ?? ToTexture(TextureGen.SurfaceDetail(), true, TextureWrapMode.Repeat));
+        /// <summary>Ảnh lá + hoa thật (ô xem <see cref="LeafCell"/>). Thiếu file thì thẻ lá thành ô vuông xanh: thấy ngay là thiếu ảnh.</summary>
+        public static Texture2D Leaf => _leaf ?? (_leaf = Resources.Load<Texture2D>("Garden/Textures/FoliageAtlas") ?? Flat("FoliageAtlas", new Color(0.36f, 0.48f, 0.24f, 1f)));
+
+        /// <summary>Vân bề mặt (dữ liệu, không phải màu): R vữa, G vỏ cây, B đá, A thớ gỗ.</summary>
+        public static Texture2D Surface => _surface ?? (_surface = Resources.Load<Texture2D>("Garden/Textures/SurfaceDetail") ?? Flat("SurfaceDetail", new Color(0.6f, 0.6f, 0.6f, 0.6f)));
+        /// <summary>Vân nắng dưới đáy nước (tính bằng khúc xạ thật, Tools/Blender/garden_textures.py caustics).</summary>
+        public static Texture2D Caustics => _caustics ?? (_caustics = Resources.Load<Texture2D>("Garden/Textures/Caustics") ?? Flat("Caustics", Color.black));
+
         public static Texture2D WaterNoise => _water ?? (_water = Slot("WaterNoise") ?? ToTexture(TextureGen.WaterNoise(), true, TextureWrapMode.Repeat));
         public static Texture2D CloudTex => _cloud ?? (_cloud = Slot("Cloud") ?? ToTexture(TextureGen.Cloud(), true, TextureWrapMode.Clamp));
+
+        /// <summary>Ảnh vân 1 lớp mặt đất (alpha = độ cao). Thiếu file thì trả ảnh phẳng cùng màu trung bình: đất vẫn đúng màu, chỉ mất vân.</summary>
+        private static Texture2D GroundLayer(string name, NVec4 mean)
+        {
+            var t = Resources.Load<Texture2D>("Garden/Textures/" + name);
+            if (t != null) return t;
+            Color c = new Color(mean.X, mean.Y, mean.Z, 0.5f).gamma;
+            c.a = 0.5f;
+            return Flat(name, c);
+        }
+
+        /// <summary>Ảnh 1 màu thay cho file bị thiếu trong Resources/Garden/Textures (có dòng cảnh báo trong Console).</summary>
+        private static Texture2D Flat(string name, Color c)
+        {
+            Debug.LogWarning("[PawAI] Thiếu ảnh Resources/Garden/Textures/" + name + ".png — tạm dùng màu phẳng, cảnh vườn sẽ mất vân.");
+            var px = new Color32[16];
+            for (int i = 0; i < px.Length; i++) px[i] = c;
+            var t = new Texture2D(4, 4, TextureFormat.RGBA32, false) { name = name, wrapMode = TextureWrapMode.Repeat };
+            t.SetPixels32(px);
+            t.Apply(false, true);
+            return t;
+        }
 
         public static Texture2D ToTexture(TexData d, bool mips, TextureWrapMode wrap)
         {
@@ -79,7 +108,12 @@ namespace PawAI.Garden.View
             {
                 case SceneryMat.Terrain:
                     m = new Material(Shader.Find("PawAI/Terrain")) { name = "Garden_Terrain" };
-                    m.SetTexture("_GroundTex", Ground);
+                    m.SetTexture("_GrassTex", GroundLayer("Ground_Grass", GroundTex.GrassMean));
+                    m.SetTexture("_DirtTex", GroundLayer("Ground_Dirt", GroundTex.DirtMean));
+                    m.SetTexture("_PebbleTex", GroundLayer("Ground_Pebble", GroundTex.PebbleMean));
+                    m.SetTexture("_RockTex", GroundLayer("Ground_Rock", GroundTex.RockMean));
+                    m.SetTexture("_CausticTex", Caustics);
+                    m.SetVector("_GrassMean", new Vector4(GroundTex.GrassMean.X, GroundTex.GrassMean.Y, GroundTex.GrassMean.Z, 0f));
                     break;
                 case SceneryMat.Solid:
                 case SceneryMat.Glow:
@@ -178,6 +212,40 @@ namespace PawAI.Garden.View
             mesh.SetTriangles(tris, 0);
             mesh.RecalculateBounds();
             return mesh;
+        }
+
+        /// <summary>Lưới lá cỏ (màu 8 bit, không UV) → GameObject dùng vật liệu PawAI/Grass, không đổ bóng.</summary>
+        public static GameObject Spawn(BladeMesh d, Transform parent)
+        {
+            if (d == null || d.IsEmpty) return null;
+            int n = d.VertexCount;
+            var pos = new List<Vector3>(n);
+            var nrm = new List<Vector3>(n);
+            var col = new List<Color32>(n);
+            for (int i = 0; i < n; i++)
+            {
+                NVec3 p = d.Pos[i], q = d.Nrm[i];
+                uint c = d.Col[i];
+                pos.Add(new Vector3(p.X, p.Y, p.Z));
+                nrm.Add(new Vector3(q.X, q.Y, q.Z));
+                col.Add(new Color32((byte)c, (byte)(c >> 8), (byte)(c >> 16), (byte)(c >> 24)));
+            }
+            var mesh = new Mesh { name = d.Name };
+            if (n > 65000) mesh.indexFormat = IndexFormat.UInt32;
+            mesh.SetVertices(pos);
+            mesh.SetNormals(nrm);
+            mesh.SetColors(col);
+            mesh.SetTriangles(d.Tris, 0);
+            mesh.RecalculateBounds();
+            mesh.UploadMeshData(true);   // bỏ bản sao trong RAM
+            var go = new GameObject(d.Name);
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = Mat(SceneryMat.Grass);
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = true;
+            return go;
         }
 
         /// <summary>Tạo GameObject vẽ lưới (MeshFilter + MeshRenderer).</summary>

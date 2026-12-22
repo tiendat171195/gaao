@@ -112,3 +112,8 @@ __pycache__/
 !/Tools/TowerPreview/TowerPreview.csproj
 /Tools/TowerPreview/bin/
 /Tools/TowerPreview/obj/
+
+# ---- Ảnh xem trước vườn (Tools/GardenShot) ----
+!/Tools/GardenShot/GardenShot.csproj
+/Tools/GardenShot/bin/
+/Tools/GardenShot/obj/
