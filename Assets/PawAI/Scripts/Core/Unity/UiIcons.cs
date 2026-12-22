@@ -9,12 +9,14 @@ namespace PawAI.Core.Unity
         Coin = 0, Heart, Star, Home, Close, Back, Next, Pin, Eye, Mail, Gear, Paw, Bolt, Clock, Lock, Check, Book, Bag, Leaf, Drop,
         Moon, Sun, Play, Pause, Sparkle, Trophy, Sword, Shield, Flame, Plus, Info, Gift, Chat, Compass, Apple, Ball, Map, Up, Down, Camera,
         Fish, Bowl, Milk, Chevron,   // 17/12: khay đồ ăn chọn món (cá, tô hạt / cháo, sữa) + mũi tên hàng lựa chọn
+        Skull, Crown, Chest, Tower,   // 22/12: bản đồ tháp (trùm, danh hiệu, rương, tầng cao nhất)
     }
 
     /// <summary>
     /// Bộ icon dựng bằng hàm khoảng cách có dấu (SDF) trên khung 128 × 128 (mép mịn, phóng to vẫn nét): Coin, tim, sao, nhà, đóng,
     /// quay lại, ghim bản đồ, mắt, thư, bánh răng, dấu chân, tia sét, đồng hồ, ổ khóa, dấu tích, sổ, túi, lá, giọt nước, trăng, mặt trời,
-    /// phát / dừng, lấp lánh (AI), cúp, kiếm, khiên, lửa, cộng, thông tin, quà, bong bóng chat, la bàn, quả táo, bóng, bản đồ, lên / xuống, máy ảnh.
+    /// phát / dừng, lấp lánh (AI), cúp, kiếm, khiên, lửa, cộng, thông tin, quà, bong bóng chat, la bàn, quả táo, bóng, bản đồ, lên / xuống, máy ảnh,
+    /// sọ có sừng (trùm), vương miện, rương, tháp.
     /// Dựng lần đầu dùng rồi giữ lại.
     /// </summary>
     public static class UiIcons
@@ -224,6 +226,44 @@ namespace PawAI.Core.Unity
                     return Max(bottle, -Max(Mathf.Abs(y + 0.12f) - 0.07f, Mathf.Abs(x) - 0.3f));
                 }
                 case UiIcon.Chevron: return Min(Seg(x, y, -0.22f, 0.55f, 0.3f, 0f, 0.13f), Seg(x, y, 0.3f, 0f, -0.22f, -0.55f, 0.13f));
+                case UiIcon.Skull:   // sọ có sừng: vòm sọ + hàm, 2 hốc mắt xếch, mũi, khe răng
+                {
+                    float head = SMin(Circle(x, y, 0f, 0.1f, 0.56f), Box(x, y, 0f, -0.44f, 0.34f, 0.24f, 0.1f), 0.12f);
+                    float ax = Mathf.Abs(x);
+                    float horn = Max(Circle(ax, y, 0.5f, 0.62f, 0.42f), -Circle(ax, y, 0.32f, 0.78f, 0.42f));
+                    float eye = Rhombus(ax - 0.25f - (y - 0.02f) * 0.35f, y - 0.02f, 0.2f, 0.17f) - 0.03f;
+                    float nose = Tri(ax, y, 0f, -0.16f, 0.09f, -0.32f, -0.09f, -0.32f);
+                    float teeth = Min(Seg(ax, y, 0f, -0.52f, 0f, -0.7f, 0.025f), Seg(ax, y, 0.16f, -0.52f, 0.16f, -0.7f, 0.025f));
+                    return Max(Min(head, horn), -Min(Min(eye, nose), teeth));
+                }
+                case UiIcon.Crown:
+                {
+                    float ax = Mathf.Abs(x);
+                    float body = Box(x, y, 0f, -0.42f, 0.66f, 0.2f, 0.06f);
+                    float spikes = Min(Tri(ax, y, -0.36f, -0.3f, 0.36f, -0.3f, 0f, 0.62f), Tri(ax, y, 0.18f, -0.3f, 0.66f, -0.3f, 0.76f, 0.42f));
+                    float gems = Min(Circle(x, y, 0f, 0.68f, 0.12f), Circle(ax, y, 0.78f, 0.48f, 0.11f));
+                    return Max(Min(Min(body, spikes), gems), -(Mathf.Abs(y + 0.28f) - 0.03f + Max(0f, ax - 0.56f)));
+                }
+                case UiIcon.Chest:   // rương: nắp vòm + thân, khe nắp, ổ khóa
+                {
+                    float lid = Max(Circle(x, y * 1.25f, 0f, 0.02f, 0.82f), -(y - 0.06f));
+                    float body = Box(x, y, 0f, -0.36f, 0.8f, 0.34f, 0.08f);
+                    float strap = Mathf.Abs(Mathf.Abs(x) - 0.5f) - 0.035f;
+                    float latch = Box(x, y, 0f, -0.06f, 0.15f, 0.2f, 0.05f);
+                    float gap = Mathf.Abs(y - 0.02f) - 0.045f;
+                    float d = Max(Max(Min(lid, body), -gap), -strap);
+                    return Min(Max(d, -(latch - 0.06f)), Max(latch, -Circle(x, y, 0f, -0.08f, 0.06f)));
+                }
+                case UiIcon.Tower:   // tháp: thân thuôn, lỗ châu mai, cửa vòm, 2 cửa sổ
+                {
+                    float w = 0.36f + (0.3f - y) * 0.1f;
+                    float body = Max(Mathf.Abs(x) - w, Mathf.Abs(y + 0.26f) - 0.62f);
+                    float top = Box(x, y, 0f, 0.46f, 0.56f, 0.17f, 0.04f);
+                    float notch = Min(Box(x, y, -0.2f, 0.64f, 0.09f, 0.14f, 0f), Box(x, y, 0.2f, 0.64f, 0.09f, 0.14f, 0f));
+                    float door = Min(Circle(x, y, 0f, -0.52f, 0.15f), Box(x, y, 0f, -0.74f, 0.15f, 0.22f, 0f));
+                    float win = Box(x, y, 0f, 0f, 0.075f, 0.15f, 0.07f);
+                    return Max(Max(Min(body, top), -notch), -Min(door, win));
+                }
                 default: return Circle(x, y, 0f, 0f, 0.8f);
             }
         }

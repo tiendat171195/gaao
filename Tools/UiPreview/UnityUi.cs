@@ -1,0 +1,664 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+
+// uGUI thu gọn CÓ TÍNH BỐ CỤC THẬT (khác stub của UnityCompileCheck): cây RectTransform, anchor / pivot / offset như Unity, vòng đời
+// Awake → OnEnable → Start → Update để chạy hoạt cảnh UI. Chỉ đủ cho UiKit + TowerMap + DuelHud chạy ngoài Unity rồi ghi ra ảnh.
+namespace UnityEngine
+{
+    public class Object
+    {
+        private static int _next;
+        private readonly int _id = ++_next;
+        internal bool Dead;
+        public virtual string name { get; set; } = "";
+        public int GetInstanceID() => _id;
+
+        public static void Destroy(Object o) => Kill(o);
+        public static void Destroy(Object o, float t) => Kill(o);
+        public static void DestroyImmediate(Object o) => Kill(o);
+        public static void DontDestroyOnLoad(Object o) { }
+        public static T FindAnyObjectByType<T>() where T : Object => null;
+
+        private static void Kill(Object o)
+        {
+            if (o is null) return;
+            if (o is GameObject g)
+            {
+                g.Kill();
+                return;
+            }
+            o.Dead = true;
+            if (o is Component c && !(o is Transform) && !(c.gameObject is null)) c.gameObject.Drop(c);
+        }
+
+        public static bool operator ==(Object a, Object b)
+        {
+            bool na = a is null || a.Dead, nb = b is null || b.Dead;
+            return na || nb ? na && nb : ReferenceEquals(a, b);
+        }
+
+        public static bool operator !=(Object a, Object b) => !(a == b);
+        public static implicit operator bool(Object o) => !(o is null) && !o.Dead;
+    }
+
+    public class Component : Object
+    {
+        public GameObject gameObject { get; internal set; }
+        public Transform transform => gameObject.transform;
+        public T GetComponent<T>() => gameObject.GetComponent<T>();
+        public T[] GetComponentsInChildren<T>() => gameObject.GetComponentsInChildren<T>(false);
+        public T[] GetComponentsInChildren<T>(bool inactive) => gameObject.GetComponentsInChildren<T>(inactive);
+    }
+
+    public class Behaviour : Component { public bool enabled { get; set; } = true; }
+
+    public class MonoBehaviour : Behaviour
+    {
+        internal bool Started, Enabled, Woke;
+
+        internal void Call(string method)
+        {
+            for (Type t = GetType(); t != null && t != typeof(MonoBehaviour); t = t.BaseType)
+            {
+                MethodInfo m = t.GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly, null, Type.EmptyTypes, null);
+                if (m == null) continue;
+                try { m.Invoke(this, null); }
+                catch (TargetInvocationException e) { throw new Exception(GetType().Name + "." + method + ": " + e.InnerException, e.InnerException); }
+                return;
+            }
+        }
+
+        internal void Sync()
+        {
+            if (!gameObject.activeInHierarchy) { if (Enabled) { Enabled = false; Call("OnDisable"); } return; }
+            if (!Woke) { Woke = true; Call("Awake"); }
+            if (enabled && !Enabled) { Enabled = true; Call("OnEnable"); }
+            else if (!enabled && Enabled) { Enabled = false; Call("OnDisable"); }
+        }
+    }
+
+    public sealed class GameObject : Object
+    {
+        internal static readonly List<GameObject> Roots = new List<GameObject>();
+        internal readonly List<Component> Parts = new List<Component>();
+        private bool _active = true;
+        public Transform transform { get; private set; }
+        public int layer { get; set; }
+        public string tag { get; set; }
+        public bool activeSelf => _active;
+        public bool activeInHierarchy { get { for (Transform t = transform; !(t is null); t = t.parent) if (!t.gameObject._active) return false; return true; } }
+
+        public GameObject(string name, params Type[] components)
+        {
+            this.name = name;
+            transform = components.Contains(typeof(RectTransform)) ? new RectTransform() : new Transform();
+            transform.gameObject = this;
+            transform.name = name;
+            Roots.Add(this);
+        }
+
+        public void SetActive(bool v)
+        {
+            if (_active == v) return;
+            _active = v;
+            SyncAll();
+        }
+
+        internal void SyncAll()
+        {
+            foreach (Component c in Parts.ToArray()) if (c is MonoBehaviour m) m.Sync();
+            foreach (Transform t in transform.Kids.ToArray()) t.gameObject.SyncAll();
+        }
+
+        public T AddComponent<T>() where T : Component, new()
+        {
+            var c = new T { gameObject = this, name = name };
+            if (c is UI.Graphic || c is Canvas) EnsureRect();
+            Parts.Add(c);
+            if (c is MonoBehaviour m) m.Sync();
+            return c;
+        }
+
+        private void EnsureRect()
+        {
+            if (transform is RectTransform) return;
+            var r = new RectTransform { gameObject = this, name = name };
+            Transform p = transform.parent;
+            foreach (Transform k in transform.Kids.ToArray()) k.SetParent(r, false);
+            transform.SetParent(null, false);
+            transform = r;
+            if (!(p is null)) r.SetParent(p, false);
+        }
+
+        public T GetComponent<T>()
+        {
+            if (transform is T t) return t;
+            foreach (Component c in Parts) if (c is T x) return x;
+            return default;
+        }
+
+        public T[] GetComponentsInChildren<T>(bool inactive)
+        {
+            var l = new List<T>();
+            Walk(this);
+            return l.ToArray();
+            void Walk(GameObject g)
+            {
+                if (!inactive && !g._active) return;
+                if (g.transform is T tr) l.Add(tr);
+                foreach (Component c in g.Parts) if (c is T x) l.Add(x);
+                foreach (Transform k in g.transform.Kids) Walk(k.gameObject);
+            }
+        }
+
+        internal void Drop(Component c) => Parts.Remove(c);
+
+        internal void Kill()
+        {
+            foreach (Transform k in transform.Kids.ToArray()) k.gameObject.Kill();
+            foreach (Component c in Parts) c.Dead = true;
+            Dead = true;
+            transform.Dead = true;
+            transform.SetParent(null, false);
+            Roots.Remove(this);
+        }
+
+        public static GameObject CreatePrimitive(PrimitiveType type)
+        {
+            var g = new GameObject(type.ToString());
+            g.AddComponent<Renderer>();
+            g.AddComponent<Collider>();
+            return g;
+        }
+    }
+
+    public enum PrimitiveType { Sphere, Capsule, Cylinder, Cube, Plane, Quad }
+
+    public class Transform : Component, System.Collections.IEnumerable
+    {
+        internal readonly List<Transform> Kids = new List<Transform>();
+        private Transform _parent;
+        public System.Collections.IEnumerator GetEnumerator() => Kids.ToArray().GetEnumerator();
+        public new Transform transform => this;
+        public Transform parent { get => _parent; set => SetParent(value, true); }
+        public int childCount => Kids.Count;
+        public Transform GetChild(int i) => Kids[i];
+        public Vector3 localPosition { get; set; }
+        public Vector3 position { get => localPosition; set => localPosition = value; }
+        public Quaternion localRotation { get; set; } = Quaternion.identity;
+        public Vector3 localScale { get; set; } = Vector3.one;
+        public Vector3 localEulerAngles { get => new Vector3(0f, 0f, localRotation.Z); set => localRotation = Quaternion.Euler(value.x, value.y, value.z); }
+
+        public void SetParent(Transform p, bool keep)
+        {
+            _parent?.Kids.Remove(this);
+            _parent = p;
+            if (!(p is null))
+            {
+                p.Kids.Add(this);
+                GameObject.Roots.Remove(gameObject);
+            }
+            else if (!(gameObject is null) && !gameObject.Dead && !GameObject.Roots.Contains(gameObject)) GameObject.Roots.Add(gameObject);
+            if (!(gameObject is null) && !gameObject.Dead) gameObject.SyncAll();
+        }
+
+        public void SetAsLastSibling() => SetSiblingIndex(int.MaxValue);
+        public void SetAsFirstSibling() => SetSiblingIndex(0);
+        public void SetSiblingIndex(int i)
+        {
+            if (_parent is null) return;
+            _parent.Kids.Remove(this);
+            _parent.Kids.Insert(Math.Max(0, Math.Min(i, _parent.Kids.Count)), this);
+        }
+
+        public Transform Find(string n)
+        {
+            foreach (Transform k in Kids) if (k.gameObject.name == n) return k;
+            return null;
+        }
+    }
+
+    public sealed class RectTransform : Transform
+    {
+        public Vector2 anchorMin { get; set; } = new Vector2(0.5f, 0.5f);
+        public Vector2 anchorMax { get; set; } = new Vector2(0.5f, 0.5f);
+        public Vector2 pivot { get; set; } = new Vector2(0.5f, 0.5f);
+        public Vector2 anchoredPosition { get; set; }
+        public Vector2 sizeDelta { get; set; } = new Vector2(100f, 100f);
+
+        public Vector2 offsetMin
+        {
+            get => anchoredPosition - Mul(sizeDelta, pivot);
+            set
+            {
+                Vector2 o = value - (anchoredPosition - Mul(sizeDelta, pivot));
+                sizeDelta -= o;
+                anchoredPosition += Mul(o, Vector2.one - pivot);
+            }
+        }
+
+        public Vector2 offsetMax
+        {
+            get => anchoredPosition + Mul(sizeDelta, Vector2.one - pivot);
+            set
+            {
+                Vector2 o = value - (anchoredPosition + Mul(sizeDelta, Vector2.one - pivot));
+                sizeDelta += o;
+                anchoredPosition += Mul(o, pivot);
+            }
+        }
+
+        private static Vector2 Mul(Vector2 a, Vector2 b) => new Vector2(a.x * b.x, a.y * b.y);
+
+        /// <summary>Khung của chính nó, gốc ở pivot (như Unity). Gốc canvas = cỡ màn hình.</summary>
+        public Rect rect
+        {
+            get
+            {
+                if (!(parent is RectTransform p)) return new Rect(-Screen.CanvasW * pivot.x, -Screen.CanvasH * pivot.y, Screen.CanvasW, Screen.CanvasH);
+                Rect r = p.rect;
+                float w = r.width * (anchorMax.x - anchorMin.x) + sizeDelta.x, h = r.height * (anchorMax.y - anchorMin.y) + sizeDelta.y;
+                return new Rect(-w * pivot.x, -h * pivot.y, w, h);
+            }
+        }
+
+        /// <summary>Chỗ của pivot trong khung cha.</summary>
+        internal Vector2 PivotInParent()
+        {
+            if (!(parent is RectTransform p)) return new Vector2(Screen.CanvasW * 0.5f, Screen.CanvasH * 0.5f);
+            Rect r = p.rect;
+            float ax = r.x + r.width * anchorMin.x, ay = r.y + r.height * anchorMin.y;
+            float bx = r.x + r.width * anchorMax.x, by = r.y + r.height * anchorMax.y;
+            return new Vector2(ax + (bx - ax) * pivot.x + anchoredPosition.x, ay + (by - ay) * pivot.y + anchoredPosition.y);
+        }
+    }
+
+    public struct Vector2
+    {
+        public float x, y;
+        public Vector2(float x, float y) { this.x = x; this.y = y; }
+        public float magnitude => MathF.Sqrt(x * x + y * y);
+        public float sqrMagnitude => x * x + y * y;
+        public Vector2 normalized { get { float m = magnitude; return m > 1e-5f ? this / m : zero; } }
+        public static Vector2 zero => default;
+        public static Vector2 one => new Vector2(1f, 1f);
+        public static Vector2 operator -(Vector2 a, Vector2 b) => new Vector2(a.x - b.x, a.y - b.y);
+        public static Vector2 operator +(Vector2 a, Vector2 b) => new Vector2(a.x + b.x, a.y + b.y);
+        public static Vector2 operator *(Vector2 a, float d) => new Vector2(a.x * d, a.y * d);
+        public static Vector2 operator /(Vector2 a, float d) => new Vector2(a.x / d, a.y / d);
+        public static float Distance(Vector2 a, Vector2 b) => (a - b).magnitude;
+        public static Vector2 Lerp(Vector2 a, Vector2 b, float t) => LerpUnclamped(a, b, Mathf.Clamp01(t));
+        public static Vector2 LerpUnclamped(Vector2 a, Vector2 b, float t) => a + (b - a) * t;
+        public static implicit operator Vector2(Vector3 v) => new Vector2(v.x, v.y);
+        public static implicit operator Vector3(Vector2 v) => new Vector3(v.x, v.y, 0f);
+    }
+
+    public struct Vector3
+    {
+        public float x, y, z;
+        public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; }
+        public static Vector3 zero => default;
+        public static Vector3 one => new Vector3(1f, 1f, 1f);
+        public static Vector3 up => new Vector3(0f, 1f, 0f);
+        public float magnitude => MathF.Sqrt(x * x + y * y + z * z);
+        public static Vector3 operator +(Vector3 a, Vector3 b) => new Vector3(a.x + b.x, a.y + b.y, a.z + b.z);
+        public static Vector3 operator -(Vector3 a, Vector3 b) => new Vector3(a.x - b.x, a.y - b.y, a.z - b.z);
+        public static Vector3 operator *(Vector3 a, float d) => new Vector3(a.x * d, a.y * d, a.z * d);
+        public static Vector3 operator *(float d, Vector3 a) => a * d;
+        public static Vector3 operator /(Vector3 a, float d) => a * (1f / d);
+        public static Vector3 Lerp(Vector3 a, Vector3 b, float t) => a + (b - a) * Mathf.Clamp01(t);
+        public static Vector3 MoveTowards(Vector3 c, Vector3 t, float d) { Vector3 v = t - c; float m = v.magnitude; return m <= d || m < 1e-6f ? t : c + v / m * d; }
+    }
+
+    public struct Vector4
+    {
+        public float x, y, z, w;
+        public Vector4(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; }
+        public static Vector4 zero => default;
+    }
+
+    /// <summary>UI chỉ xoay quanh trục z.</summary>
+    public struct Quaternion
+    {
+        internal float Z;
+        public static Quaternion identity => default;
+        public static Quaternion Euler(float x, float y, float z) => new Quaternion { Z = z };
+    }
+
+    public struct Rect
+    {
+        public float x, y, width, height;
+        public Rect(float x, float y, float w, float h) { this.x = x; this.y = y; width = w; height = h; }
+        public float xMin => x;
+        public float yMin => y;
+        public float xMax => x + width;
+        public float yMax => y + height;
+        public Vector2 size => new Vector2(width, height);
+        public bool Contains(Vector2 p) => p.x >= x && p.x <= xMax && p.y >= y && p.y <= yMax;
+    }
+
+    public struct Color
+    {
+        public float r, g, b, a;
+        public Color(float r, float g, float b, float a = 1f) { this.r = r; this.g = g; this.b = b; this.a = a; }
+        public static Color white => new Color(1f, 1f, 1f);
+        public static Color black => new Color(0f, 0f, 0f);
+        public static Color magenta => new Color(1f, 0f, 1f);
+        public static Color clear => default;
+        public static Color Lerp(Color x, Color y, float t) { t = Mathf.Clamp01(t); return new Color(x.r + (y.r - x.r) * t, x.g + (y.g - x.g) * t, x.b + (y.b - x.b) * t, x.a + (y.a - x.a) * t); }
+        public static Color operator *(Color c, float d) => new Color(c.r * d, c.g * d, c.b * d, c.a * d);
+        public static implicit operator Color32(Color c) => new Color32(B(c.r), B(c.g), B(c.b), B(c.a));
+        private static byte B(float v) => (byte)MathF.Round(Mathf.Clamp01(v) * 255f);
+    }
+
+    public struct Color32
+    {
+        public byte r, g, b, a;
+        public Color32(byte r, byte g, byte b, byte a) { this.r = r; this.g = g; this.b = b; this.a = a; }
+    }
+
+    public static class ColorUtility
+    {
+        public static bool TryParseHtmlString(string s, out Color c)
+        {
+            c = Color.magenta;
+            if (string.IsNullOrEmpty(s) || s[0] != '#' || (s.Length != 7 && s.Length != 9)) return false;
+            uint v = Convert.ToUInt32(s.Substring(1), 16);
+            if (s.Length == 7) v = (v << 8) | 0xFF;
+            c = new Color((v >> 24) / 255f, ((v >> 16) & 255) / 255f, ((v >> 8) & 255) / 255f, (v & 255) / 255f);
+            return true;
+        }
+    }
+
+    public static class Mathf
+    {
+        public const float PI = MathF.PI, Deg2Rad = PI / 180f, Rad2Deg = 180f / PI;
+        public static float Sin(float f) => MathF.Sin(f);
+        public static float Cos(float f) => MathF.Cos(f);
+        public static float Tan(float f) => MathF.Tan(f);
+        public static float Atan2(float y, float x) => MathF.Atan2(y, x);
+        public static float Sqrt(float f) => MathF.Sqrt(f);
+        public static float Abs(float f) => MathF.Abs(f);
+        public static int Abs(int f) => Math.Abs(f);
+        public static float Sign(float f) => f >= 0f ? 1f : -1f;
+        public static float Exp(float f) => MathF.Exp(f);
+        public static float Pow(float f, float p) => MathF.Pow(f, p);
+        public static float Floor(float f) => MathF.Floor(f);
+        public static float Ceil(float f) => MathF.Ceiling(f);
+        public static float Round(float f) => MathF.Round(f);
+        public static float Max(float a, float b) => a > b ? a : b;
+        public static float Min(float a, float b) => a < b ? a : b;
+        public static int Max(int a, int b) => a > b ? a : b;
+        public static int Min(int a, int b) => a < b ? a : b;
+        public static float Clamp(float v, float lo, float hi) => v < lo ? lo : v > hi ? hi : v;
+        public static int Clamp(int v, int lo, int hi) => v < lo ? lo : v > hi ? hi : v;
+        public static float Clamp01(float v) => Clamp(v, 0f, 1f);
+        public static float Lerp(float a, float b, float t) => a + (b - a) * Clamp01(t);
+        public static float InverseLerp(float a, float b, float v) => a == b ? 0f : Clamp01((v - a) / (b - a));
+        public static float MoveTowards(float c, float t, float d) => MathF.Abs(t - c) <= d ? t : c + MathF.Sign(t - c) * d;
+        public static int RoundToInt(float f) => (int)MathF.Round(f);
+        public static int FloorToInt(float f) => (int)MathF.Floor(f);
+        public static int CeilToInt(float f) => (int)MathF.Ceiling(f);
+        public static float Repeat(float t, float l) => Clamp(t - MathF.Floor(t / l) * l, 0f, l);
+        public static float SmoothStep(float a, float b, float t) { t = Clamp01(t); t = t * t * (3f - 2f * t); return a + (b - a) * t; }
+        public static bool Approximately(float a, float b) => MathF.Abs(a - b) < 1e-5f;
+    }
+
+    public static class Random
+    {
+        private static System.Random _r = new System.Random(7);
+        public static float value => (float)_r.NextDouble();
+        public static float Range(float a, float b) => a + (b - a) * value;
+        public static int Range(int a, int b) => b <= a ? a : _r.Next(a, b);
+    }
+
+    public static class Time
+    {
+        public static float deltaTime = 1f / 60f, unscaledDeltaTime = 1f / 60f, time, unscaledTime, timeScale = 1f;
+    }
+
+    public static class Debug
+    {
+        public static void Log(object m) => Console.WriteLine(m);
+        public static void LogWarning(object m) => Console.WriteLine("WARN " + m);
+        public static void LogError(object m) => Console.WriteLine("ERR " + m);
+    }
+
+    public static class Screen
+    {
+        public static int width = 1080, height = 1920;
+        public static Rect safeArea = new Rect(0f, 0f, 1080f, 1920f);
+
+        /// <summary>Cỡ canvas theo khung 1080 × 1920 (UiAspect: màn dài giữ chiều ngang, máy tính bảng giữ chiều cao).</summary>
+        internal static float Scale => width / (float)height > 0.6f ? height / 1920f : width / 1080f;
+        internal static float CanvasW => width / Scale;
+        internal static float CanvasH => height / Scale;
+
+        public static void Set(int w, int h, int top = 0, int bottom = 0)
+        {
+            width = w;
+            height = h;
+            safeArea = new Rect(0f, bottom, w, h - top - bottom);
+        }
+    }
+
+    public struct Touch { public Vector2 position { get; set; } }
+
+    public static class Input
+    {
+        public static int touchCount => 0;
+        public static bool GetMouseButton(int b) => false;
+        public static bool GetMouseButtonDown(int b) => false;
+        public static Vector2 mouseScrollDelta => default;
+    }
+
+    public class Texture : Object
+    {
+        public TextureWrapMode wrapMode { get; set; }
+        public FilterMode filterMode { get; set; }
+    }
+
+    public sealed class Texture2D : Texture
+    {
+        public readonly int width, height;
+        internal Color32[] Pixels;
+        public Texture2D(int w, int h, TextureFormat f, bool mip) { width = w; height = h; }
+        public void SetPixels32(Color32[] p) => Pixels = p;
+        public void Apply() { }
+        public void Apply(bool mip, bool readOnly) { }
+    }
+
+    public enum TextureFormat { Alpha8 = 1, RGBA32 = 4 }
+    public enum TextureWrapMode { Repeat = 0, Clamp = 1 }
+    public enum FilterMode { Point = 0, Bilinear = 1 }
+    public enum SpriteMeshType { FullRect = 0, Tight = 1 }
+
+    public sealed class Sprite : Object
+    {
+        internal Texture2D Tex;
+        internal Vector4 Border;
+
+        public static Sprite Create(Texture2D t, Rect rect, Vector2 pivot, float ppu, uint extrude, SpriteMeshType type, Vector4 border) =>
+            new Sprite { Tex = t, Border = border };
+        public static Sprite Create(Texture2D t, Rect rect, Vector2 pivot) => new Sprite { Tex = t };
+    }
+
+    public sealed class Font : Object { }
+
+    public static class Resources
+    {
+        public static T Load<T>(string path) where T : Object => typeof(T) == typeof(Font) ? (T)(object)new Font { name = path } : null;
+        public static T GetBuiltinResource<T>(string path) where T : Object => null;
+    }
+
+    // ---- cho UnityHelpers (Prim, vật liệu): không vẽ gì ở đây
+    public sealed class Shader : Object { public static Shader Find(string n) => new Shader(); public static int PropertyToID(string n) => n.GetHashCode(); }
+    public class Material : Object
+    {
+        public Material(Shader s) { }
+        public Material(Material m) { }
+        public Color color { get; set; }
+        public bool HasProperty(string n) => false;
+        public bool HasProperty(int n) => false;
+        public void SetFloat(string n, float v) { }
+        public void SetColor(int n, Color c) { }
+        public Color GetColor(int n) => default;
+    }
+    public class Renderer : Component { public Material sharedMaterial { get; set; } }
+    public class Collider : Component { }
+
+    // ---- canvas
+    public enum RenderMode { ScreenSpaceOverlay, ScreenSpaceCamera, WorldSpace }
+    public sealed class Canvas : Behaviour
+    {
+        public RenderMode renderMode { get; set; }
+        public int sortingOrder { get; set; }
+        public float scaleFactor { get; set; } = 1f;
+        public bool overrideSorting { get; set; }
+    }
+    public sealed class CanvasGroup : Behaviour { public float alpha { get; set; } = 1f; public bool blocksRaycasts { get; set; } = true; public bool interactable { get; set; } = true; }
+    public sealed class Camera : Behaviour { }
+    public static class RectTransformUtility { public static bool RectangleContainsScreenPoint(RectTransform r, Vector2 p, Camera c) => false; }
+    public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight, LowerLeft, LowerCenter, LowerRight }
+    public enum FontStyle { Normal, Bold, Italic, BoldAndItalic }
+}
+
+namespace UnityEngine.Events
+{
+    public delegate void UnityAction();
+    public delegate void UnityAction<T0>(T0 a);
+    public class UnityEvent
+    {
+        private readonly List<UnityAction> _l = new List<UnityAction>();
+        public void AddListener(UnityAction a) => _l.Add(a);
+        public void Invoke() { foreach (UnityAction a in _l.ToArray()) a(); }
+    }
+    public class UnityEvent<T0>
+    {
+        private readonly List<UnityAction<T0>> _l = new List<UnityAction<T0>>();
+        public void AddListener(UnityAction<T0> a) => _l.Add(a);
+    }
+}
+
+namespace UnityEngine.EventSystems
+{
+    public sealed class EventSystem : Behaviour
+    {
+        public static EventSystem current => null;
+        public void RaycastAll(PointerEventData e, List<RaycastResult> r) { }
+    }
+    public struct RaycastResult { public GameObject gameObject { get; set; } }
+    public interface IEventSystemHandler { }
+    public interface IPointerDownHandler : IEventSystemHandler { void OnPointerDown(PointerEventData e); }
+    public interface IPointerUpHandler : IEventSystemHandler { void OnPointerUp(PointerEventData e); }
+    public interface IPointerExitHandler : IEventSystemHandler { void OnPointerExit(PointerEventData e); }
+    public class PointerEventData { public PointerEventData(EventSystem e) { } public Vector2 position { get; set; } }
+    public sealed class StandaloneInputModule : Behaviour { }
+}
+
+namespace UnityEngine.UI
+{
+    using UnityEngine.Events;
+
+    public class Graphic : Behaviour
+    {
+        public Color color { get; set; } = Color.white;
+        public bool raycastTarget { get; set; } = true;
+        public RectTransform rectTransform => (RectTransform)transform;
+    }
+
+    public class MaskableGraphic : Graphic { }
+
+    public sealed class Image : MaskableGraphic
+    {
+        public enum Type { Simple = 0, Sliced = 1, Tiled = 2, Filled = 3 }
+        public enum FillMethod { Horizontal = 0, Vertical = 1, Radial90 = 2, Radial180 = 3, Radial360 = 4 }
+        public Sprite sprite { get; set; }
+        public Type type { get; set; }
+        public float pixelsPerUnitMultiplier { get; set; } = 1f;
+        public bool preserveAspect { get; set; }
+        public FillMethod fillMethod { get; set; } = FillMethod.Radial360;
+        public float fillAmount { get; set; } = 1f;
+        public int fillOrigin { get; set; }
+        public bool fillClockwise { get; set; } = true;
+    }
+
+    public class BaseMeshEffect : Behaviour { }
+    public class Shadow : BaseMeshEffect
+    {
+        public Color effectColor { get; set; } = new Color(0f, 0f, 0f, 0.5f);
+        public Vector2 effectDistance { get; set; } = new Vector2(1f, -1f);
+        public bool useGraphicAlpha { get; set; } = true;
+    }
+    public class Outline : Shadow { }
+
+    public enum HorizontalWrapMode { Wrap, Overflow }
+    public enum VerticalWrapMode { Truncate, Overflow }
+
+    public sealed class Text : MaskableGraphic
+    {
+        public Font font { get; set; }
+        public string text { get; set; } = "";
+        public int fontSize { get; set; } = 14;
+        public FontStyle fontStyle { get; set; }
+        public TextAnchor alignment { get; set; }
+        public HorizontalWrapMode horizontalOverflow { get; set; }
+        public VerticalWrapMode verticalOverflow { get; set; }
+        public bool supportRichText { get; set; } = true;
+        public float lineSpacing { get; set; } = 1f;
+        public bool resizeTextForBestFit { get; set; }
+        public int resizeTextMinSize { get; set; }
+        public int resizeTextMaxSize { get; set; }
+    }
+
+    public class Selectable : Behaviour
+    {
+        public enum Transition { None = 0, ColorTint = 1 }
+        public Graphic targetGraphic { get; set; }
+        public bool interactable { get; set; } = true;
+        public Transition transition { get; set; }
+    }
+
+    public sealed class Button : Selectable
+    {
+        public sealed class ButtonClickedEvent : UnityEvent { }
+        public ButtonClickedEvent onClick { get; set; } = new ButtonClickedEvent();
+    }
+
+    public sealed class CanvasScaler : Behaviour
+    {
+        public enum ScaleMode { ConstantPixelSize, ScaleWithScreenSize, ConstantPhysicalSize }
+        public ScaleMode uiScaleMode { get; set; }
+        public Vector2 referenceResolution { get; set; }
+        public float matchWidthOrHeight { get; set; }
+    }
+
+    public sealed class GraphicRaycaster : Behaviour { }
+    public sealed class RectMask2D : Behaviour { }
+
+    public sealed class ScrollRect : Behaviour
+    {
+        public enum MovementType { Unrestricted, Elastic, Clamped }
+        public RectTransform content { get; set; }
+        public RectTransform viewport { get; set; }
+        public bool horizontal { get; set; } = true;
+        public bool vertical { get; set; } = true;
+        public MovementType movementType { get; set; }
+        public float scrollSensitivity { get; set; }
+        public Vector2 velocity { get; set; }
+        public float decelerationRate { get; set; }
+        public float elasticity { get; set; }
+    }
+}
+
+namespace PawAI.Core.Unity
+{
+    /// <summary>Không có tiếng ngoài Unity.</summary>
+    public static class Sfx
+    {
+        public static void Play(Audio.SoundId id, float volume = 1f, float pitch = 1f, float pan = 0f) { }
+        public static void PlayVaried(Audio.SoundId id, float volume = 1f, float jitter = 0.07f) { }
+    }
+}

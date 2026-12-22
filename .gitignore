@@ -102,3 +102,13 @@ __pycache__/
 /Tools/EconomyBalance/bin/
 /Tools/EconomyBalance/obj/
 /Tools/AsmdefCheck/obj/
+
+# ---- Ảnh xem trước giao diện (Tools/UiPreview) ----
+!/Tools/UiPreview/UiPreview.csproj
+/Tools/UiPreview/bin/
+/Tools/UiPreview/obj/
+
+# ---- Ảnh xem trước tháp 3D + sân đấu tháp (Tools/TowerPreview) ----
+!/Tools/TowerPreview/TowerPreview.csproj
+/Tools/TowerPreview/bin/
+/Tools/TowerPreview/obj/

@@ -306,7 +306,7 @@ namespace PawAI.Battle
             switch (t)
             {
                 case TowerTrial.Fast: return "Thắng trong " + (int)c.TrialFastSeconds + " giây";
-                case TowerTrial.KeepHp: return "Thắng còn ≥ " + (int)Math.Round(c.TrialKeepHp * 100f) + "% máu";
+                case TowerTrial.KeepHp: return "Thắng còn từ " + (int)Math.Round(c.TrialKeepHp * 100f) + "% máu";
                 case TowerTrial.NoGuard: return "Thắng không dùng khiên hệ";
                 default: return "";
             }

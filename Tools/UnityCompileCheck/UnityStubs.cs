@@ -1035,6 +1035,7 @@ namespace UnityEngine.UI
         public MovementType movementType { get; set; }
         public float scrollSensitivity { get; set; }
         public float verticalNormalizedPosition { get; set; }
+        public Vector2 velocity { get; set; }
     }
 }
 

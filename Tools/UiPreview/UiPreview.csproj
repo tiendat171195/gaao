@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Xem trước GIAO DIỆN ngoài Unity (22/12): biên dịch đúng file UI trong Assets (UiKit, TowerMap, DuelHud...) trên 1 bản uGUI thu gọn
+       có tính bố cục thật (UnityUi.cs), chạy hoạt cảnh tới lúc cần, rồi ghi cây hình ra JSON; shot.js (Playwright + Chromium) tô thành PNG
+       bằng đúng font của game. KHÔNG phải ảnh chụp Unity: chữ có thể lệch vài điểm, cảnh 3D phía sau không có.
+         dotnet run -c Release (project Tools/UiPreview), tham số: thư mục ra [tên cảnh]   rồi   node Tools/UiPreview/shot.js thư-mục-ra -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>CS0028;CS0436;CS0649;CS0414;CS0067;CS0660;CS0661</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Core/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Core/Unity/**" />
+    <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/UiKit.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/UiSprites.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/UiIcons.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/UnityHelpers.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Pet/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Pet/View/**" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Battle/View/**" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/BattleUi.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/TowerMap*.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/TowerArt*.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelHud*.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelReward.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/RuneGlyph.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Economy/**/*.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Garden/View/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>
