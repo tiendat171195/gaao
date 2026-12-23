@@ -394,16 +394,20 @@ namespace PawAI.Garden.View
 
         private static readonly string[] WakeIds = { "_PawAIWake0", "_PawAIWake1", "_PawAIWake2" };
 
+        /// <summary>Hệ số tầm cỏ (máy yếu thì cỏ dày co gần lại, <see cref="FrameGuard"/>).</summary>
+        public static float GrassReach = 1f;
+
         /// <summary>Khúc cỏ gần camera dùng bản dày, xa dùng bản thưa, rất xa thì tắt hẳn.</summary>
         private void UpdateGrass(bool force)
         {
             if (_cam == null) _cam = Camera.main;
             if (_cam == null) return;
             Vector3 eye = _cam.transform.position;
+            float near = 19f * GrassReach, far = 34f * GrassReach;
             foreach (GrassLod g in _grass)
             {
                 float d = Vector3.Distance(eye, g.Center);
-                int state = d < 19f ? 0 : d < 34f ? 1 : 2;
+                int state = d < near ? 0 : d < far ? 1 : 2;
                 if (!force && state == g.State) continue;
                 g.State = state;
                 if (g.Near != null) g.Near.SetActive(state == 0);

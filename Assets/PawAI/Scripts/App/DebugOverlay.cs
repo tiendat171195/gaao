@@ -815,6 +815,17 @@ namespace PawAI.App
             string kind = pc == null ? "—"
                 : pc.Avatar is SpeciesAvatar sp && sp.Blueprint != null ? $"{sp.Blueprint.Name} · {sp.Blueprint.Bones.Count} xương" : "thú tạm (khối)";
             GUILayout.Label($"Hình: {kind} · {_fps:0} fps · màn hình luôn sáng", _small);
+            FrameGuard guard = FrameGuard.Current;
+            if (guard != null)   // so bằng mắt + so fps từng nấc độ nét cảnh 3D
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label("Độ nét cảnh: nấc " + guard.Level + (guard.Auto ? " (tự chỉnh)" : " (ép)"), _small, GUILayout.Width(170f));
+                if (GUILayout.Button("Tự", _button)) guard.Force(-1);
+                if (GUILayout.Button("Nét", _button)) guard.Force(0);
+                if (GUILayout.Button("Vừa", _button)) guard.Force(1);
+                if (GUILayout.Button("Nhẹ", _button)) guard.Force(2);
+                GUILayout.EndHorizontal();
+            }
             if (GUILayout.Button("Thú mới (DNA ngẫu nhiên)", _button)) S.Get<PetService>().CreateNewPet("Bé " + UnityEngine.Random.Range(1, 99));
         }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using NUnit.Framework;
 using PawAI.Garden;
@@ -226,17 +227,50 @@ namespace PawAI.Tests
             foreach (bool ripe in new[] { false, true })
                 for (int seed = 0; seed < 4; seed++)
                 {
-                    MeshData m = CropGen.Blueberry(seed, ripe);
-                    m.Bounds(out Vector3 min, out Vector3 max);
-                    Assert.That(max.Y, Is.InRange(0.3f, 0.5f), "bụi việt quất cao");
-                    Assert.Less(max.X - min.X, 0.6f, "bụi không lấn sang ô bên cạnh");
-                    Assert.LessOrEqual(m.TriangleCount, 2500, ripe ? "bụi chín" : "bụi đang lớn");
+                    Fits(CropGen.Blueberry(seed, ripe), 0.3f, 0.5f, 0.6f, 2500);
+                    Fits(CropGen.Strawberry(seed, ripe), 0.2f, 0.34f, 0.52f, 2000);
+                    Fits(CropGen.Carrot(seed, ripe), 0.22f, 0.42f, 0.72f, 500);
                 }
-            MeshData hole = CropGen.SeedHole(3);
+
+            void Fits(MeshData m, float low, float high, float wide, int tris)
+            {
+                Assert.IsTrue(m.IsValid(out string why), m.Name + ": " + why);
+                m.Bounds(out Vector3 min, out Vector3 max);
+                Assert.That(max.Y, Is.InRange(low, high), m.Name + " cao");
+                Assert.Less(Math.Max(max.X - min.X, max.Z - min.Z), wide, m.Name + " không lấn sang cây bên cạnh");
+                Assert.LessOrEqual(m.TriangleCount, tris, m.Name);
+            }
+            MeshData hole = SoilGen.SeedHole(3);
             hole.Bounds(out Vector3 lo, out Vector3 hi);
             Assert.Less(hi.Y, 0.12f, "ụ gieo hạt nằm sát luống");
             Assert.Less(hi.X - lo.X, 0.4f);
-            Assert.LessOrEqual(hole.TriangleCount, 1800);
+            Assert.LessOrEqual(hole.TriangleCount, 500);
+        }
+
+        [Test]
+        public void SoilBeds_AreHeapedEarth_AndCropsStandOnThem()
+        {
+            const float length = 3.34f, bow = 0.22f;
+            for (int seed = 0; seed < 3; seed++)
+            {
+                MeshData m = SoilGen.Bed(seed, length, bow);
+                Assert.IsTrue(m.IsValid(out string why), why);
+                Assert.IsTrue(m.Has(SceneryMat.Terrain), "vẽ bằng shader mặt đất để liền màu với nền");
+                Assert.LessOrEqual(m.TriangleCount, 4200);
+                m.Bounds(out Vector3 min, out Vector3 max);
+                Assert.That(max.Y, Is.InRange(0.12f, 0.24f), "luống cao vừa phải");
+                Assert.Less(min.Y, 0f, "mép luống chìm xuống nền, không hở");
+                Assert.Less(max.X - min.X, length + 0.1f);
+                Assert.Less(max.Z - min.Z, 0.8f + bow, "không trùm sang luống bên cạnh");
+                // gốc cây đặt theo SoilGen.Top: phải khớp mặt đất thật, không lơ lửng cũng không ngập
+                for (int k = 0; k < 6; k++)
+                {
+                    float u = (k + 0.5f) / 6f;
+                    Vector3 root = SoilGen.Spine(u, length, bow) + new Vector3(0f, SoilGen.Top(u), 0f);
+                    float ground = m.Pos.Where(p => Math.Abs(p.X - root.X) < 0.05f && Math.Abs(p.Z - root.Z) < 0.05f).Average(p => p.Y);
+                    Assert.AreEqual(ground, root.Y, 0.03f, "luống " + seed + " cây " + k);
+                }
+            }
         }
 
         [Test]

@@ -678,6 +678,7 @@ namespace UnityEngine
         public static string persistentDataPath => "";
         public static string dataPath => "";
         public static bool isMobilePlatform => false;
+        public static bool isEditor => false;
         public static NetworkReachability internetReachability => NetworkReachability.ReachableViaLocalAreaNetwork;
         public static int targetFrameRate { get; set; }
         public static string version => "";
@@ -1211,6 +1212,8 @@ namespace UnityEngine.Rendering.Universal
     {
         public static UniversalRenderPipelineAsset Create(ScriptableRendererData rendererData = null) => null;
         public float shadowDistance { get; set; }
+        public float renderScale { get; set; }
+        public int msaaSampleCount { get; set; }
     }
 }
 

@@ -20,6 +20,8 @@ Shader "PawAI/Terrain"
         _Relief ("Relief (dirt, pebble, rock, grass)", Vector) = (1.1, 1.5, 1.6, 0.5)
         _Blend ("Height blend width", Range(0.02, 0.6)) = 0.16
         _Caustics ("Underwater caustics", Range(0, 3)) = 1.5
+        _Soak ("Watered soil (farm beds)", Range(0, 1)) = 0
+        _Grain ("Soil grain, higher = finer (farm beds)", Range(1, 4)) = 1
     }
 
     SubShader
@@ -39,6 +41,8 @@ Shader "PawAI/Terrain"
             float4 _Relief;
             half _Blend;
             half _Caustics;
+            half _Soak;
+            half _Grain;
         CBUFFER_END
 
         TEXTURE2D(_GrassTex);
@@ -146,8 +150,9 @@ Shader "PawAI/Terrain"
                 }
                 if (w.y > 0.004)
                 {
-                    tile = _Tiling.y;
-                    PAWAI_LAYER(_DirtTex, xz * tile, _Relief.x, cd, h.y)
+                    tile = _Tiling.y * _Grain;
+                    PAWAI_LAYER(_DirtTex, xz * tile, _Relief.x * _Grain, cd, h.y)
+                    cd *= lerp(half3(1.0, 1.0, 1.0), half3(0.6, 0.47, 0.37), saturate((h.y - 0.4) * 4.0) * saturate(_Grain - 1.0));   // đất xới: viên sỏi thành cục đất nâu
                     half tone = i.more.x;
                     cd *= lerp(half3(1.0, 1.0, 1.0), tone > 0.0 ? _SandTint.rgb : _MudTint.rgb, saturate(abs(tone)));
                 }
@@ -176,8 +181,9 @@ Shader "PawAI/Terrain"
                 if (_PawAIWater.w > 0.0)
                     shore = saturate(1.0 - (i.positionWS.y - _PawAIWater.x) / 0.1) * step(distance(xz, _PawAIWater.yz), _PawAIWater.w * 1.6);
                 half under = saturate(depth * 28.0);   // ngập dần từ mép nước: bật tắt theo depth > 0 thì mép bám theo ô lưới thành răng cưa
-                half wet = max(shore, under) * (1.0 - k.x);
-                albedo *= 1.0 - 0.42 * wet;
+                // luống vừa tưới (_Soak): chỗ trũng đọng nước sẫm trước, hạt đất nhô lên khô hơn chút
+                half soak = _Soak * k.y * saturate(1.25 - 0.5 * h.y);
+                albedo *= 1.0 - max(0.42 * max(shore, under), 0.56 * soak) * (1.0 - k.x);
                 if (depth > 0.001)
                 {
                     // nước hấp thụ dần theo độ sâu: đỏ mất trước, còn lại xanh ngọc
@@ -193,7 +199,7 @@ Shader "PawAI/Terrain"
                     albedo *= lerp(1.0, 0.86 + caustic * _Caustics * smoothstep(0.0, 0.06, depth) * (1.0 - smoothstep(0.15, 0.8, depth)), under);
                 }
                 float3 N = normalize(i.normalWS);
-                half3 color = PawAILight(albedo, i.positionWS, N, i.positionCS, 0.25, shore * (1.0 - k.x) * (1.0 - under) * 0.6, 0.0);
+                half3 color = PawAILight(albedo, i.positionWS, N, i.positionCS, 0.25, max(shore * (1.0 - under), soak * 0.4 * smoothstep(0.33, 0.2, h.y)) * (1.0 - k.x) * 0.6, 0.0);   // đất tưới: chỉ khe trũng loáng nước
                 color = MixFog(color, i.more.z);
                 return half4(color, 1.0);
             }

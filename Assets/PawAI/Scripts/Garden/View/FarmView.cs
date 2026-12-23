@@ -32,7 +32,8 @@ namespace PawAI.Garden.View
         private sealed class PlotView
         {
             public Transform Root, Crop, Pest;
-            public readonly List<Renderer> Soil = new List<Renderer>();
+            public Material Soak;    // đất của luống này: _Soak 0 khô .. 1 vừa tưới đẫm
+            public float SoakNow;
             public GameObject Bed;   // model luống (FarmBed) nếu có: ướt / khô tô màu thay vì đổi vật liệu
             public readonly List<Transform> Plants = new List<Transform>();
             public readonly List<float> Phase = new List<float>();
@@ -49,8 +50,6 @@ namespace PawAI.Garden.View
         private static bool BedModel => PropModels.Has("FarmBed");
         private static float Bow => BedModel ? 0f : RowBow;
 
-        private static readonly Color DrySoil = Prim.Hex("#8A5A3A");
-        private static readonly Color WetSoil = Prim.Hex("#5B3A27");
         private static readonly Color WetTint = new Color(0.62f, 0.52f, 0.46f);
         private static readonly Color Wood = Prim.Hex("#B9865A");
         private static readonly Color Leaf = Prim.Hex("#5FA84F");
@@ -116,7 +115,6 @@ namespace PawAI.Garden.View
             v._layout = layout;
             v._pet = pet;
             // luống đất không chặn đường (16/12): bé đi giữa các luống, cây rau ngả ra khi bé đi qua
-            if (layout.FarmPlots.Count > 0) v.BuildTilledGround(layout);
             for (int i = 0; i < layout.FarmPlots.Count && i < farm.PlotCount; i++) v._plots.Add(v.BuildPlot(go.transform, i, layout.FarmPlots[i].ToGarden()));
             v.BuildBasket(obstacles, layout.FarmBasket.ToGarden());
             v.Refresh(true);
@@ -146,34 +144,6 @@ namespace PawAI.Garden.View
         {
             if (i < 0 || i >= _plots.Count || !_plots[i].HasPest || _plots[i].Pest == null) return null;
             return _plots[i].Pest.position;
-        }
-
-        /// <summary>
-        /// Quanh luống (17/12, Dat: "vườn cây hơi xấu, không giống thật"): nền đất do địa hình tô (GroundKind.Soil), ở đây chỉ rải vài cục đất
-        /// vỡ + sỏi nhỏ ở rãnh giữa các luống, không còn 2 đĩa đất phẳng.
-        /// </summary>
-        private void BuildTilledGround(GardenLayout layout)
-        {
-            var clods = new Scenery.MeshData("TilledGround");   // 23/12: gộp 1 lưới (trước là 21 quả cầu 360 tam giác, 21 lượt vẽ)
-            for (int i = 0; i < layout.FarmPlots.Count; i++)
-            {
-                Vector3 row = layout.FarmPlots[i].ToGarden();
-                for (int k = 0; k < 7; k++)
-                {
-                    float h = Hash(i * 31 + k);
-                    float u = (k + 0.5f + (h - 0.5f) * 0.6f) / 7f;
-                    Vector3 at = row + RowLocal(u) + new Vector3(0f, 0.01f, (k % 2 == 0 ? -1f : 1f) * (RowWidth * 0.5f + 0.16f + h * 0.08f));
-                    at.y = row.y + 0.012f;
-                    Scenery.DressingGen.Clod(clods, new System.Numerics.Vector3(at.x, at.y, at.z), i * 31 + k, 0.8f + 0.5f * h, k % 3 == 2);
-                }
-            }
-            SceneryUnity.Spawn(clods, transform, "TilledGround", UnityEngine.Rendering.ShadowCastingMode.Off);
-        }
-
-        private static float Hash(int n)
-        {
-            float x = Mathf.Sin(n * 12.9898f + 78.233f) * 43758.5453f;
-            return x - Mathf.Floor(x);
         }
 
         /// <summary>Luống to, dễ chạm (17/12): vùng chạm phủ cả rãnh hai bên luống, cao hơn ngọn cây.</summary>
@@ -218,13 +188,11 @@ namespace PawAI.Garden.View
         /// <summary>Chiều cao gốc cây (nhóm Crop) so với chân luống.</summary>
         private const float CropY = 0.14f;
 
-        /// <summary>Luống cao bấy nhiêu ở giữa, 2 đầu thoải dần về đất.</summary>
+        /// <summary>Model luống (FarmBed): mặt đất giữa luống cao bấy nhiêu.</summary>
         private const float MoundHeight = 0.16f;
 
         /// <summary>Model luống: mặt đất ở giữa bằng bấy nhiêu phần chiều cao model; bề ngang luống (m).</summary>
         private const float BedTop = 0.655f, BedWidth = 0.8f;
-
-        private static float EndTaper(float u) => Mathf.Pow(Mathf.Clamp01(Mathf.Sin(u * Mathf.PI) * 1.6f), 0.55f);
 
         /// <summary>Độ cao mặt luống tại u (dọc luống) và s (-1 mép gần .. 1 mép xa), có rãnh gieo nông giữa sống luống.</summary>
         public static float MoundTop(float u, float s = 0f)
@@ -234,15 +202,11 @@ namespace PawAI.Garden.View
                 float k = 2f * u - 1f;
                 return MoundHeight * (1f - 0.07f * k * k);
             }
-            float a = Mathf.Abs(s);
-            float side = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.42f, 1f, a));   // mặt luống phẳng, 2 sườn dốc
-            float groove = 0.012f * Mathf.Exp(-a * a * 60f);
-            return MoundHeight * EndTaper(u) * side - groove * EndTaper(u);
+            return SoilGen.Top(u, s);
         }
 
         /// <summary>
-        /// Sống luống (17/12): một khối đất liền mặt phẳng, sườn dốc, 2 đầu bo tròn, mép chìm xuống đất — thay 11 cục đất tròn nối nhau.
-        /// Mặt đất có cục đất nhỏ lổn nhổn; màu khô / ướt đổi qua pv.Soil như cũ.
+        /// Sống luống: đất tơi đắp bằng code (<see cref="SoilGen"/>, 23/12), cùng vân đất với nền; có file FarmBed thì gắn model đó.
         /// </summary>
         private static void BuildRowMound(Transform root, PlotView pv, int index)
         {
@@ -256,57 +220,26 @@ namespace PawAI.Garden.View
                 return;
             }
             Destroy(bed.gameObject);
-            const int Along = 40, Across = 14;
-            float half = RowWidth * 0.5f + 0.13f;
-            var verts = new Vector3[(Along + 1) * (Across + 1)];
-            var uvs = new Vector2[verts.Length];
-            var tris = new int[Along * Across * 6];
-            for (int i = 0; i <= Along; i++)
-            {
-                float u = i / (float)Along;
-                Vector3 c = RowLocal(u);
-                Vector3 t = RowLocal(Mathf.Min(1f, u + 0.01f)) - RowLocal(Mathf.Max(0f, u - 0.01f));
-                Vector3 n = new Vector3(-t.z, 0f, t.x).normalized;   // vuông góc dọc luống, hướng ra xa camera
-                float w = half * (0.55f + 0.45f * EndTaper(u));
-                for (int j = 0; j <= Across; j++)
-                {
-                    float s = j / (float)Across * 2f - 1f;
-                    float clod = (Hash(index * 977 + i * 31 + j) - 0.5f) * 0.018f * (1f - Mathf.Abs(s)) * EndTaper(u);
-                    float y = MoundTop(u, s) + clod;
-                    if (Mathf.Abs(s) > 0.97f || i == 0 || i == Along) y = -0.02f;   // mép chìm xuống đất cho liền với nền
-                    float edge = 1f + 0.06f * (Hash(index * 131 + i) - 0.5f);
-                    verts[i * (Across + 1) + j] = c + n * (s * w * edge) + Vector3.up * y;
-                    uvs[i * (Across + 1) + j] = new Vector2(u * 6f, (s + 1f) * 0.5f);
-                }
-            }
-            int q = 0;
-            for (int i = 0; i < Along; i++)
-                for (int j = 0; j < Across; j++)
-                {
-                    int a = i * (Across + 1) + j, b = a + Across + 1;
-                    tris[q++] = a; tris[q++] = a + 1; tris[q++] = b;
-                    tris[q++] = b; tris[q++] = a + 1; tris[q++] = b + 1;
-                }
-            var mesh = new Mesh { name = "FarmRowMound" + index, vertices = verts, uv = uvs, triangles = tris };
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            var go = new GameObject("Soil");
-            go.transform.SetParent(root, false);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = MaterialFactory.Lit(DrySoil, 0.05f);
-            pv.Soil.Add(r);
-            // vài cục đất to hơn nằm trên sườn luống (cùng màu đất, đổi ướt / khô theo luống)
-            for (int k = 0; k < 6; k++)
-            {
-                float h = Hash(index * 53 + k);
-                float u = 0.1f + 0.8f * (k + h * 0.7f) / 6f;
-                float s = (k % 2 == 0 ? -1f : 1f) * (0.62f + 0.15f * h);
-                Vector3 c = RowLocal(u);
-                Vector3 at = c + new Vector3(0f, MoundTop(u, s) * 0.85f, s * half * 0.9f);
-                pv.Soil.Add(Prim.Make(PrimitiveType.Sphere, root, at, new Vector3(0.07f, 0.04f, 0.06f) * (0.8f + 0.5f * h), DrySoil, smoothness: 0.05f,
-                                      rotation: Quaternion.Euler(0f, k * 61f, s * 20f), name: "Clod").GetComponent<Renderer>());
-            }
+            pv.Soak = new Material(SceneryUnity.Mat(SceneryMat.Terrain)) { name = "Farm_Soil" + index };
+            pv.Soak.SetFloat(GrainId, 2.3f);   // đất xới: hạt nhỏ, không có sỏi to như lối đi
+            pv.Soak.SetVector("_MudTint", new Vector4(0.5f, 0.375f, 0.28f, 0f));   // mùn nâu ấm (bùn bờ nước thì xám lạnh)
+            UseSoak(pv, SceneryUnity.Spawn(SoilGen.Bed(index, RowLength + 0.24f, Bow), root, "Soil"));
+        }
+
+        /// <summary>Đất trên luống này dùng vật liệu riêng của luống: tưới luống nào thì chỉ luống đó sẫm.</summary>
+        private static void UseSoak(PlotView pv, GameObject go)
+        {
+            if (go == null || pv.Soak == null) return;
+            var r = go.GetComponent<Renderer>();
+            Material ground = SceneryUnity.Mat(SceneryMat.Terrain);
+            Material[] mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++) if (mats[i] == ground) mats[i] = pv.Soak;
+            r.sharedMaterials = mats;
+        }
+
+        private void OnDestroy()
+        {
+            foreach (PlotView pv in _plots) if (pv.Soak != null) Destroy(pv.Soak);
         }
 
         /// <summary>Con sâu xanh: 5 đốt tròn + đầu có 2 râu, nằm trên lá (bò dọc luống, uốn mình).</summary>
@@ -385,10 +318,10 @@ namespace PawAI.Garden.View
                     p.localPosition += new Vector3(0f, -0.02f, 0f);   // chân cây lún nhẹ vào đất
                     continue;
                 }
-                MeshData grown = stage == PlotStage.Seeded ? CropGen.SeedHole(j) : kind == CropKind.Blueberry && stage != PlotStage.Sprout ? CropGen.Blueberry(j % 3, stage == PlotStage.Ripe) : null;
-                if (grown != null)   // 23/12: ụ gieo hạt + bụi việt quất lá thật
+                MeshData grown = Grown(kind, stage, j);   // 23/12: ụ gieo hạt + cây lá thật
+                if (grown != null)
                 {
-                    SceneryUnity.Spawn(grown, p, "Plant");
+                    UseSoak(pv, SceneryUnity.Spawn(grown, p, "Plant"));
                     continue;
                 }
                 switch (stage)
@@ -405,6 +338,21 @@ namespace PawAI.Garden.View
                         if (stage == PlotStage.Ripe) BuildFruit(p, kind);
                         break;
                 }
+            }
+        }
+
+        /// <summary>Cây dựng bằng code từ ảnh lá thật. null = loại / giai đoạn này chưa có, dùng khối đơn giản.</summary>
+        private static MeshData Grown(CropKind kind, PlotStage stage, int j)
+        {
+            if (stage == PlotStage.Seeded) return SoilGen.SeedHole(j);
+            if (stage != PlotStage.Growing && stage != PlotStage.Ripe) return null;
+            bool ripe = stage == PlotStage.Ripe;
+            switch (kind)
+            {
+                case CropKind.Strawberry: return CropGen.Strawberry(j % 3, ripe);
+                case CropKind.Carrot: return CropGen.Carrot(j % 3, ripe);
+                case CropKind.Blueberry: return CropGen.Blueberry(j % 3, ripe);
+                default: return null;
             }
         }
 
@@ -519,10 +467,20 @@ namespace PawAI.Garden.View
             Sway(t, dt);
             foreach (PlotView pv in _plots)
             {
+                float soak = Mathf.MoveTowards(pv.SoakNow, pv.Wet ? 1f : 0f, dt / (pv.Wet ? 1.6f : 6f));   // ngấm nhanh, khô chậm
+                if (soak != pv.SoakNow) SetSoak(pv, soak);
                 if (pv.HasPest) Crawl(pv, t, dt);
                 if (pv.Stage == PlotStage.Ripe && !Paused) Glint(pv, dt);
             }
             UpdateTrip(dt);
+        }
+
+        private static readonly int SoakId = Shader.PropertyToID("_Soak"), GrainId = Shader.PropertyToID("_Grain");
+
+        private static void SetSoak(PlotView pv, float k)
+        {
+            pv.SoakNow = k;
+            if (pv.Soak != null) pv.Soak.SetFloat(SoakId, k);
         }
 
         /// <summary>Luống chín: ánh lấp lánh nhỏ lóe lần lượt trên từng cây (23/12: thay khối vuông vàng xoay lơ lửng giữa luống).</summary>
@@ -670,12 +628,12 @@ namespace PawAI.Garden.View
                         if (stage == PlotStage.Sprout) LeafPuff(i, 6, LeafLight);   // mầm nhú: lá non lấp lánh
                     }
                 }
-                if (stage == PlotStage.Growing && pv.Crop.GetComponent<PopIn>() == null)   // đang lớn: to dần theo tiến độ
+                if (pv.Crop.GetComponent<PopIn>() == null) pv.Crop.localScale = Vector3.one;
+                if (stage == PlotStage.Growing)   // đang lớn: từng cây to dần tại chỗ (trước co cả hàng nên cây dồn về giữa luống)
                 {
                     float s = Mathf.Lerp(0.55f, 1f, Mathf.InverseLerp(0.5f, 1f, _farm.Progress01(i)));
-                    pv.Crop.localScale = Vector3.one * s;
+                    foreach (Transform p in pv.Plants) p.localScale = Vector3.one * s;
                 }
-                else if (stage != PlotStage.Growing && pv.Crop.GetComponent<PopIn>() == null) pv.Crop.localScale = Vector3.one;
                 bool pest = _farm.HasPest(i);
                 if (pest != pv.HasPest)
                 {
@@ -687,8 +645,7 @@ namespace PawAI.Garden.View
                 if (wet != pv.Wet || first)
                 {
                     pv.Wet = wet;
-                    Material m = MaterialFactory.Lit(wet ? WetSoil : DrySoil, wet ? 0.35f : 0.05f);
-                    foreach (Renderer r in pv.Soil) r.sharedMaterial = m;
+                    if (first) SetSoak(pv, wet ? 1f : 0f);   // đang chơi thì đất ngấm nước dần (Update)
                     if (pv.Bed != null) PropModels.Tint(pv.Bed, WetTint, whole: wet ? 1f : 0f);   // model luống: đất ướt sẫm lại
                 }
             }

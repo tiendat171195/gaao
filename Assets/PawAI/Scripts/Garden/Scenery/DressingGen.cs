@@ -16,17 +16,6 @@ namespace PawAI.Garden.Scenery
         // khung vòm: 2 cột ở x = ±0,93, cao 2,0; mái cung bán trục 0,93 × 0,80
         private const float ArchHalf = 0.93f, ArchSide = 2f, ArchRise = 0.8f, ArchDepth = 0.21f;
 
-        /// <summary>Cục đất vỡ / viên sỏi nhỏ ở rãnh giữa các luống rau (~4 cm, 20 tam giác, lún một phần xuống đất).</summary>
-        public static void Clod(MeshData m, Vector3 at, int seed, float size, bool pebble)
-        {
-            Vector3 r = (pebble ? new Vector3(0.035f, 0.02f, 0.028f) : new Vector3(0.045f, 0.028f, 0.038f)) * size;
-            Vector4 c = Pal.Vary(pebble ? Pal.Hex("#8F897D") : Pal.Hex("#5C4029"), Rand(seed, 1, 611) * 2f - 1f, 0.03f, 0.16f);
-            var off = new Vector3(seed * 1.7f);
-            Matrix4x4 xf = Matrix4x4.CreateFromYawPitchRoll(Rand(seed, 2, 611) * 6.28f, Rand(seed, 3, 611) * 0.4f, 0f) * Matrix4x4.CreateTranslation(at);
-            Shapes.Ico(m, SceneryMat.Solid, xf, r, 0, d => 0.75f + 0.5f * Noise3.Value(d * 1.7f + off), (p, n) => Pal.WithA(Pal.Mul(c, 0.72f + 0.28f * Math.Max(0f, n.Y)), 0f), smooth: pebble,
-                       extra: new Vector4(pebble ? 0.2f : 0.03f, 0f, 0f, 0.2f));
-        }
-
         /// <summary>Điểm trên khung vòm theo quãng đường `s` từ chân trái qua mái sang chân phải, + hướng ra ngoài vòm.</summary>
         private static Vector3 OnArch(float s, out Vector3 outward, out float length)
         {

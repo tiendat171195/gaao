@@ -319,9 +319,57 @@ def c_hydrangea(s, rng):
         blossom(s, rng, c, n + rng.normal(0, 0.16, 3), rng.uniform(0.052, 0.064), 4, lin('#DDE0D8') * g, lin('#F6F6F2') * g, lin('#CFD6B4'), wid=0.72, notch=0.05, stamens=0)
 
 
+def w_lobe(t):
+    return 0.13 * np.sin(np.pi * np.clip(t, 0, 1) ** 0.62) ** 0.55 + 0.012
+
+
+def carrot_leaf(s, rng, x0):
+    """1 tàu lá cà rốt nửa ô: cuống dài, 7 đôi nhánh xẻ hai lần thành thùy nhỏ hở nhau (thùy ≥ 5 điểm ảnh, thu nhỏ vẫn thấy lưa thưa)."""
+    cols = [lin(c) for c in ('#5B8C3B', '#659642', '#6E9F48')]
+    spine = np.array([[x0 + 0.01 * math.sin(4 * t), -0.49 + 0.93 * t, 0.0] for t in np.linspace(0, 1, 13)])
+    twig(s, spine, 0.0068, 0.0022, lin('#8FA65A'), 5)
+
+    def lobe(p, d, ln, c):
+        leaf(s, rng, p, d, [rng.normal(0, 0.25), rng.normal(0, 0.25), 1], ln, w_lobe, c, veins=0, n=6, m=1, curl=0.25, rib=1.15, wave=0.0)
+
+    def turn(d, a):
+        c, q = math.cos(a), math.sin(a)
+        return np.array([d[0] * c - d[1] * q, d[0] * q + d[1] * c, d[2]])
+
+    def frond(p, d, ln, c):   # 1 nhánh lá chét: cọng + từng đôi thùy ba
+        end = p + d * ln
+        twig(s, [p, (p + end) / 2, end], 0.0034, 0.0014, c * 0.95, 4)
+        pairs = max(1, int(round(ln / 0.044)))
+        for j in range(pairs):
+            u = 0.2 + 0.72 * j / pairs
+            L = 0.225 * ln ** 0.62 * (1.2 - 0.6 * u)
+            for sg in (-1, 1):
+                q = p + d * (ln * (u + 0.05 * sg))
+                e = turn(d, sg * rng.uniform(0.72, 0.9)) + [0, 0, rng.uniform(-0.05, 0.12)]
+                lobe(q, e, L, c * rng.uniform(0.9, 1.08))
+                if L > 0.034:
+                    for sg2 in (-1, 1):
+                        lobe(q + unit(e) * L * 0.42, turn(e, sg2 * 0.72), L * 0.52, c * rng.uniform(0.95, 1.14))
+        for a in (-0.62, 0.0, 0.62):
+            lobe(end - d * 0.012, turn(d, a), (0.058 if a == 0 else 0.044) * (0.72 + ln * 2), c * 1.1)
+
+    for i in range(7):
+        t = i / 6
+        y = 0.33 + 0.54 * t ** 0.9
+        k = y * 12
+        a = min(11, int(k))
+        p = spine[a] + (spine[a + 1] - spine[a]) * (k - a)
+        c = vary(rng, cols[rng.integers(0, 3)], 0.05, 0.015) * (0.88 + 0.2 * t)
+        for sg in (-1, 1):
+            d = unit([sg * math.sin(1.02 - 0.3 * t), math.cos(1.02 - 0.3 * t), rng.normal(0.03, 0.05)])
+            frond(p + [0, 0.006 * sg, 0], d, (0.205 if i else 0.18) * (1 - 0.66 * t) + 0.01, c * rng.uniform(0.94, 1.06))
+    frond(spine[-3], unit(spine[-1] - spine[-3]), 0.13, vary(rng, cols[2], 0.05, 0.03))
+
+
 def c_fern(s, rng):
-    """2 tàu dương xỉ đứng cạnh nhau, mỗi tàu nửa ô (gốc dưới, ngọn trên): game uốn cong từng tàu thành khóm."""
-    for f, (x0, hue) in enumerate(((-0.25, '#5F8A40'), (0.25, '#54803A'))):
+    """Nửa trái: tàu dương xỉ (gốc dưới, ngọn trên; game uốn cong từng tàu thành khóm). Nửa phải (23/12): tàu lá cà rốt."""
+    carrot_leaf(s, rng, 0.25)
+    for f, (x0, hue) in enumerate(((-0.25, '#5F8A40'),)):
         N = 34
         pts = [np.array([x0 + 0.012 * math.sin(3 * t + f), -0.49 + 0.965 * t, 0.0]) for t in np.linspace(0, 1, N + 1)]
         twig(s, pts, 0.006, 0.0012, lin('#8A8E4E'), 5)

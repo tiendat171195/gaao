@@ -201,6 +201,7 @@ namespace PawAI.App
                 Debug.Log("[PawAI] Chưa cấu hình máy chủ: chơi offline, PvP với người chơi ảo trên máy");
             }
             Services.Register(_net);
+            gameObject.AddComponent<FrameGuard>();       // máy tụt khung hình thì tự giảm độ nét cảnh 3D
             gameObject.AddComponent<UiSounds>().Init(bus);   // tiếng "ting" khi nhận / tiêu Coin
 
             // Cài đặt ở hòm thư: lưu file riêng của máy này. Tiếng và nhạc nền bật / tắt riêng (Phase 8.1).

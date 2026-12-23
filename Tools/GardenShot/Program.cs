@@ -30,6 +30,7 @@ namespace GardenShot
             ["house"] = (-6.4f, -4.2f, 0f, 50f, 12.5f),
             ["farm"] = (-4.6f, 5.2f, 0f, 50f, 12.5f),
             ["rows"] = (-4.0f, 4.0f, 0f, 46f, 4.6f),         // soi luống rau
+            ["rowclose"] = (-4.4f, 3.45f, 0f, 38f, 1.9f),    // sát cây rau luống trước
             ["dummy"] = (0.2f, 11.4f, 0f, 32f, 6.5f),        // soi hình nộm
             ["terrace"] = (3.6f, 9.2f, 0f, 50f, 12.5f),
             ["gate"] = (6.2f, -9.6f, 0f, 50f, 12.5f),
@@ -112,7 +113,7 @@ namespace GardenShot
             if (!Has("-windmill")) decor.Add(DecorKind.Windmill);
             if (!Has("-arch")) decor.Add(DecorKind.FlowerArch);
             foreach (DecorKind d in decor) DecorBuilder.Build(d, built.Obstacles);
-            FarmView.Build(parent.transform, built.Obstacles, layout, Farm(args.Contains("-berry")), () => pet);
+            FarmView.Build(parent.transform, built.Obstacles, layout, Farm(args.FirstOrDefault(a => a.StartsWith("-crop="))?.Substring(6) ?? (args.Contains("-berry") ? "Blueberry" : null)), () => pet);
             var weather = new GameObject("Weather").AddComponent<WeatherView>();
             weather.Now = new WeatherNow { Day = WeatherKind.Sunny, Cloud01 = 0.2f };
             if (args.Contains("-rain")) weather.Now = new WeatherNow { Day = WeatherKind.Showers, Raining = true, Rain01 = 0.8f, Cloud01 = 0.9f };
@@ -346,8 +347,8 @@ namespace GardenShot
             cam.transform.position = focus + Vector3.up * 0.5f - r * Vector3.forward * dist;
         }
 
-        /// <summary>Vườn rau đang có cây: luống 1 chín, luống 2 đang lớn, luống 3 mầm. `berry` = việt quất chín / đang lớn / vừa gieo.</summary>
-        private static FarmService Farm(bool berry)
+        /// <summary>Vườn rau đang có cây: luống 1 chín, luống 2 đang lớn, luống 3 mầm. `crop` (-crop=Pumpkin) = cả 3 luống loại đó: chín / đang lớn / vừa gieo.</summary>
+        private static FarmService Farm(string crop)
         {
             var t0 = new DateTime(2026, 12, 22, 8, 0, 0, DateTimeKind.Utc);
             var time = new ManualTimeProvider(t0);
@@ -359,17 +360,18 @@ namespace GardenShot
             var evo = new EvolutionService(pets, health, time, bus, cfg);
             var care = new CareActionService(pets, health, evo, new GardenConfig(), time, bus);
             var farm = new FarmService(pets, care, time, bus);
-            if (berry)
+            if (crop != null)
             {
+                var kind = (CropKind)Enum.Parse(typeof(CropKind), crop);
                 farm.Stage(0);   // tạo dữ liệu vườn rau
-                while (pets.Farm.Seeds.Count <= (int)CropKind.Blueberry) pets.Farm.Seeds.Add(0);
-                pets.Farm.Seeds[(int)CropKind.Blueberry] = 3;
-                farm.Plant(0, CropKind.Blueberry);
-                time.Advance(TimeSpan.FromHours(2.6));
-                farm.Plant(1, CropKind.Blueberry);
-                time.Advance(TimeSpan.FromHours(2.4));
-                farm.Plant(2, CropKind.Blueberry);
-                Console.WriteLine("việt quất: " + farm.Stage(0) + " / " + farm.Stage(1) + " / " + farm.Stage(2));
+                while (pets.Farm.Seeds.Count <= (int)kind) pets.Farm.Seeds.Add(0);
+                pets.Farm.Seeds[(int)kind] = 3;
+                double grow = farm.Def(kind).GrowHours;
+                for (int i = 0; i < 3; i++) farm.Plant(i, kind);
+                pets.Farm.Plots[0].GrownHours = grow;
+                pets.Farm.Plots[1].GrownHours = grow * 0.75;
+                pets.Farm.Plots[2].GrownHours = grow * 0.05;
+                Console.WriteLine(crop + ": " + farm.Stage(0) + " / " + farm.Stage(1) + " / " + farm.Stage(2));
                 return farm;
             }
             farm.Plant(0, CropKind.Strawberry);

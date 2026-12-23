@@ -16,7 +16,7 @@ namespace PawAI.Garden.Scenery
 
         /// <summary>Chùm lá sồi / lá trái xoan nhỏ / chùm hoa anh đào / nhánh thông (gốc giữa mép dưới, ngọn trên).</summary>
         public static readonly Vector4 Oak = C(0, 0), Small = C(1, 0), Cherry = C(2, 0), Pine = C(3, 0);
-        /// <summary>Sợi liễu (treo từ mép trên) / bông cẩm tú cầu trắng (nhuộm màu) / 2 tàu dương xỉ / khóm hồng leo.</summary>
+        /// <summary>Sợi liễu (treo từ mép trên) / bông cẩm tú cầu trắng (nhuộm màu) / tàu dương xỉ + tàu lá cà rốt (mỗi tàu nửa ô) / khóm hồng leo.</summary>
         public static readonly Vector4 Willow = C(0, 1), Hydrangea = C(1, 1), Fern = C(2, 1), Rose = C(3, 1);
         /// <summary>2 lá ngọc trâm / dây thường xuân / lau + bông nến / cỏ dại có bông.</summary>
         public static readonly Vector4 Hosta = C(0, 2), Ivy = C(1, 2), Reeds = C(2, 2), Wild = C(3, 2);
@@ -26,6 +26,12 @@ namespace PawAI.Garden.Scenery
         public static readonly Vector4 Blades = new Vector4(0.75f, 0.5f, 1f, 0.642f);
         /// <summary>Nhìn từ trên: cánh hoa rụng, lá rụng, lá sen, lá súng.</summary>
         public static readonly Vector4 Petals = C(3, 3, 0.5f), Fallen = C(3.5f, 3, 0.5f), LotusLeaf = C(3, 3.5f, 0.5f), LilyPad = C(3.5f, 3.5f, 0.5f);
+
+        /// <summary>1 tàu dương xỉ (nửa trái ô Fern), `mirror` = lật trái phải cho đỡ giống nhau.</summary>
+        public static Vector4 Frond(bool mirror) => mirror ? new Vector4(0.625f, 0.25f, 0.5f, 0.5f) : new Vector4(0.5f, 0.25f, 0.625f, 0.5f);
+
+        /// <summary>1 tàu lá cà rốt xẻ nhỏ (nửa phải ô Fern): cuống từ mép dưới lên ~1/3, phần lá ở trên.</summary>
+        public static Vector4 CarrotLeaf(bool mirror) => mirror ? new Vector4(0.75f, 0.25f, 0.625f, 0.5f) : new Vector4(0.625f, 0.25f, 0.75f, 0.5f);
 
         /// <summary>Nửa trái / phải của ô có 2 lá đứng cạnh nhau (Fern, Hosta).</summary>
         public static Vector4 Half(Vector4 cell, bool right)
@@ -212,7 +218,7 @@ namespace PawAI.Garden.Scenery
                     path[i] = root + o * (len * (0.03f + 0.86f * t)) + new Vector3(0f, len * (rise * (1.5f * t - 1.35f * t * t) + 0.02f), 0f);
                 }
                 Vector4 c = Pal.Mul(Pal.Vary(tint, rnd.Range(-1f, 1f), 0.03f, 0.1f), 0.86f + 0.2f * inner);
-                Ribbon(m, path, new Vector3(-o.Z, 0f, o.X), len * 0.46f, LeafCell.Half(LeafCell.Fern, k % 2 == 1), Pal.Mul(c, 0.55f), c, 0f, 0.7f, new Vector3(0f, 1f, 0f), 0.22f);
+                Ribbon(m, path, new Vector3(-o.Z, 0f, o.X), len * 0.46f, LeafCell.Frond(k % 2 == 1), Pal.Mul(c, 0.55f), c, 0f, 0.7f, new Vector3(0f, 1f, 0f), 0.22f);
             }
         }
 
