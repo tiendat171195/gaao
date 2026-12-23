@@ -42,7 +42,7 @@ Dựng lại 1 món: `blender -b --factory-startup -P Tools/Blender/garden_build
 | Người Đá Pha Lê (trùm tầng 40, cao 2,34 m, ≤ 8.000 tam giác, tách `Arm0`, `Arm1`) | `Mon_CrystalGolem` ⚠ | lưới tinh thể cắt cạnh dựng bằng code (`MonsterCrystal`), tay vung, gai phát sáng | `a giant crystal golem boss, body made of cyan and lilac crystal blocks, big arms held apart from the body, crystal spikes on the shoulders, glowing white eyes` |
 | Người Đá Dung Nham (trùm tầng 50) | `Mon_LavaGolem` ⚠ | dùng model `Mon_StoneGolem` với ảnh da tô lại (`Mon_LavaGolem_Albedo.jpg`): đá nứt dung nham, phần rực tự sáng | `a giant lava golem boss, dark basalt rock body with glowing orange lava cracks, big arms held apart from the body, small rock wings on its back` |
 | Hình nộm Thường / Khó riêng | `Dummy_1`, `Dummy_2` | dùng chung `Dummy_0`, khác nhau ở màu khăn quàng | như `Dummy_0`, thêm giáp gỗ (`Dummy_1`) hoặc giáp sắt (`Dummy_2`) |
-| Ghế gỗ của vườn | `Decor_Bench` | mượn `Walk_Bench` (đã là model thật); quà khi lên Adult hệ Thép | `a rustic wooden garden bench` |
+| Ghế gỗ của vườn | `Decor_Bench` | mượn `Walk_Bench` (đã là model thật); vườn nào cũng có sẵn | `a rustic wooden garden bench` |
 | Bãi săn chương 4–5 | chưa có ô | còn là sân khối đơn giản (`ArenaBuilder`), Phase 1 chỉ mở 3 chương nên chưa ai thấy; chương 1–3 đã làm lại 23/12 | mình dựng được bằng code + Blender như chương 1–3, chưa làm |
 | Sân 1vs1 (sới hội làng, ngày / chiều / tối) | không cần | lưới code làm lại 23/12 (`DuelCourt`, `DuelCourtBuild`, GDD G65) | không cần gen |
 | Bãi Leo tháp (10 kiểu theo nhóm tầng) + tháp 3D ở bản đồ | không cần | lưới code làm lại 22/12 (`TowerSpire`, `TowerArenaScenery`, GDD G63): sân đá có ấn sáng, cảnh quanh sân, trời riêng | không cần gen |
