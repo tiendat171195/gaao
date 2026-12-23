@@ -88,10 +88,11 @@ namespace PawAI.Garden
                     {
                         if (!d.Friends.Contains(e.Entry.Extra)) d.Friends.Add(e.Entry.Extra);
                     });
-                if (e.Entry.Kind == MemoryKind.WalkMoment && !string.IsNullOrEmpty(e.Entry.Extra))
+                if ((e.Entry.Kind == MemoryKind.WalkMoment || e.Entry.Kind == MemoryKind.NewLandmark) && !string.IsNullOrEmpty(e.Entry.Extra))
                     Count(d =>
                     {
-                        if (!d.Landmarks.Contains(e.Entry.Extra)) d.Landmarks.Add(e.Entry.Extra);   // "ngắm sao băng"
+                        string what = e.Entry.Kind == MemoryKind.NewLandmark ? "tìm ra " + e.Entry.Extra : e.Entry.Extra;   // "tìm ra Miếu mèo đá" / "ngắm sao băng"
+                        if (!d.Landmarks.Contains(what)) d.Landmarks.Add(what);
                     });
             }));
             _subs.Add(bus.Subscribe<WeatherChanged>(e => Count(d =>

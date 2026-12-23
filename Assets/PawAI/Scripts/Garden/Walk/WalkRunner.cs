@@ -46,6 +46,24 @@ namespace PawAI.Garden
 
         /// <summary>Khoảnh khắc có kỷ vật: khả năng bé ngậm về (chuyến chưa có kỷ vật). Khoảnh khắc hiếm luôn có.</summary>
         public float KeepChance = 0.45f;
+
+        /// <summary>Chốn nhỏ (23/12): mỗi chuyến bé dừng lại rủ tối đa từng này lần, vào nhiều nhất từng này chỗ.</summary>
+        public int NookCalls = 3, NookMax = 2;
+
+        /// <summary>Bé đứng đánh hơi, ngoái nhìn chờ bạn (giây); 2 lần rủ cách nhau ít nhất (giây).</summary>
+        public float NookWait = 9f, NookGap = 35f;
+
+        /// <summary>Khả năng rủ vào chỗ mới thứ 2 trong chuyến / rủ quay lại chỗ quen khi không còn chỗ mới.</summary>
+        public float NookSecond = 0.75f, NookAgain = 0.45f;
+
+        /// <summary>Chạm lối vào khi bé cách lối đó (dọc đường) trong từng này mét.</summary>
+        public float NookRange = 12f;
+
+        /// <summary>Ở chốn nhỏ: ở lại ít nhất / thôi chạm bấy lâu thì đi tiếp / việc còn dở cũng chỉ đợi tới chừng này (giây).</summary>
+        public float NookLeast = 14f, NookQuiet = 24f, NookIdle = 75f;
+
+        /// <summary>1 lần ghé chốn nhỏ thay cho từng này lần dừng ngắm dọc đường (chuyến vẫn 4–8 phút).</summary>
+        public int NookStops = 3;
     }
 
     public enum WalkPhase
@@ -64,10 +82,18 @@ namespace PawAI.Garden
         Resting,
         /// <summary>Về tới cổng vườn / người chơi bấm Về nhà.</summary>
         Home,
+        /// <summary>Đứng ở lối rẽ vào chốn nhỏ, đánh hơi, ngoái nhìn bạn.</summary>
+        Sniff,
+        /// <summary>Đi theo lối cỏ rạp vào chốn nhỏ.</summary>
+        TrailIn,
+        /// <summary>Ngồi ở chốn nhỏ.</summary>
+        AtNook,
+        /// <summary>Đi ra lại đường mòn.</summary>
+        TrailOut,
     }
 
     /// <summary>Đang ngắm vì sao (màn chơi chọn động tác, camera).</summary>
-    public enum WalkLinger { Spot, Inspect, Detour, Rest }
+    public enum WalkLinger { Spot, Inspect, Detour, Rest, Nook }
 
     public enum WalkEventKind
     {
@@ -101,6 +127,18 @@ namespace PawAI.Garden
         Moment,
         /// <summary>Bé nhặt kỷ vật (Spot, Value = WalkKeepsake).</summary>
         Keepsake,
+        /// <summary>Bé dừng lại đánh hơi, rủ vào chốn nhỏ (Value = Id chốn nhỏ, như mọi sự kiện Nook…).</summary>
+        NookCall,
+        /// <summary>Bạn không theo, bé đi tiếp.</summary>
+        NookPass,
+        /// <summary>Rẽ vào lối cỏ (Auto = bé tò mò tự rẽ).</summary>
+        NookEnter,
+        /// <summary>Tới chốn nhỏ (Auto = lần đầu tiên tìm ra).</summary>
+        NookArrive,
+        /// <summary>Đứng dậy đi ra.</summary>
+        NookLeave,
+        /// <summary>Đã ra lại đường mòn.</summary>
+        NookBack,
     }
 
     public struct WalkEvent
@@ -121,7 +159,7 @@ namespace PawAI.Garden
     /// quay lại, ngồi nghỉ ở ghế, giữ tay để xoa bé. Không có cách nào thua; Về nhà lúc nào cũng được.
     /// Màn chơi (Garden/View/Walk) đọc Pos/Facing/Phase để dựng bé + camera và lấy Events để phát động tác, âm thanh.
     /// </summary>
-    public sealed class WalkRunner
+    public sealed partial class WalkRunner
     {
         public readonly WalkMap Map;
         public readonly WalkRunnerConfig Config;
@@ -235,8 +273,10 @@ namespace PawAI.Garden
         {
             Vector2 p = E.Point(s, out dir);
             float weave = 0.22f * (float)Math.Sin(s * 0.09f + _weavePhase) + 0.1f * (float)Math.Sin(s * 0.23f + _weavePhase * 2.1f);
-            weave *= CrossingCalm(p);
-            return p + new Vector2(-dir.Y, dir.X) * weave;
+            weave *= CrossingCalm(p) * Smooth(0f, 3f, s) * Smooth(0f, 3f, E.Length - s);   // thẳng lại ở 2 đầu: sang đoạn kế không bị giật ngang
+            Vector2 along = E.Point(Math.Min(E.Length, s + 0.7f), out _) - E.Point(Math.Max(0f, s - 0.7f), out _);   // hướng lấy trung bình: qua khúc gãy không bị giật
+            along = along.LengthSquared() > 1e-6f ? Vector2.Normalize(along) : dir;
+            return p + new Vector2(-along.Y, along.X) * weave;
         }
 
         private float CrossingCalm(Vector2 p)
@@ -271,11 +311,12 @@ namespace PawAI.Garden
         public bool Inspect(int spotId)
         {
             if (spotId < 0 || spotId >= Map.Spots.Count || Held) return false;
-            if (Phase != WalkPhase.Walking && Phase != WalkPhase.Linger && Phase != WalkPhase.Return) return false;
+            if (Phase != WalkPhase.Walking && Phase != WalkPhase.Linger && Phase != WalkPhase.Return && Phase != WalkPhase.Sniff) return false;
             WalkSpot spot = Map.Spots[spotId];
             if (spot.Edge != Edge || CurrentSpot == spot) return false;
             if (Vector2.Distance(Pos, spot.At) > Config.InspectRange) return false;
             if (Map.CrossesWater(Pos, spot.At)) return false;
+            PassNook();   // đang rủ vào chốn nhỏ mà bạn chạm chỗ khác
             bool fresh = !Visited.Contains(spot.Id);
             if (fresh)
             {
@@ -294,7 +335,7 @@ namespace PawAI.Garden
         /// <summary>Chạm đúp ra cỏ: bé rẽ ra ngó (tối đa DetourMax m tính từ đường, không lội nước, không xuyên vật cản) rồi quay lại.</summary>
         public bool GoTo(Vector2 where)
         {
-            if (Held || (Phase != WalkPhase.Walking && Phase != WalkPhase.Linger && Phase != WalkPhase.Return)) return false;
+            if (Held || (Phase != WalkPhase.Walking && Phase != WalkPhase.Linger && Phase != WalkPhase.Return && Phase != WalkPhase.Sniff)) return false;
             Vector2 from = Pos, to = where;
             float len = Vector2.Distance(from, to);
             if (len < 1.2f) return false;
@@ -311,6 +352,7 @@ namespace PawAI.Garden
             // dừng trước chỗ vướng một chút
             if (Vector2.Distance(from, last) < 1.2f) return false;
             if (last != to) last -= dir * Math.Min(0.6f, Vector2.Distance(from, last) - 1f);
+            PassNook();
             CurrentSpot = null;
             PolylineDistance(E.Points, last, out float s);
             _returnS = Math.Max(S, Math.Min(s, S + Config.DetourMax));
@@ -355,6 +397,7 @@ namespace PawAI.Garden
         public void StandUp()
         {
             if (Phase == WalkPhase.Resting || Phase == WalkPhase.Linger) EndLinger();
+            else LeaveNook();
         }
 
         /// <summary>Đang ngồi nghỉ mà bạn còn bận (vd đang trò chuyện với bé): ngồi thêm, chưa tự đứng dậy.</summary>
@@ -402,6 +445,7 @@ namespace PawAI.Garden
                 return;
             }
             _sinceStop += dt;
+            _sinceNook += dt;
             _jitterTimer -= dt;
             if (_jitterTimer <= 0f)
             {
@@ -428,6 +472,10 @@ namespace PawAI.Garden
                     LookAt = Map.Edges[f.Edges[look]].Point(Math.Min(8f, Map.Edges[f.Edges[look]].Length));
                     if (_timer >= Config.ForkWait) TakeBranch(f, AutoBranch(f), true);
                     break;
+                case WalkPhase.Sniff: TickSniff(dt); break;
+                case WalkPhase.TrailIn: TickTrail(dt, true); break;
+                case WalkPhase.AtNook: TickNook(dt); break;
+                case WalkPhase.TrailOut: TickTrail(dt, false); break;
             }
         }
 
@@ -457,6 +505,8 @@ namespace PawAI.Garden
                 UpcomingFork = ahead;
                 Emit(WalkEventKind.NearFork, fork: ahead.Id);
             }
+
+            if (CallNook(prev)) return;
 
             // góc nhỏ phía trước: tự dừng?
             foreach (WalkSpot p in Map.Spots)
@@ -529,7 +579,7 @@ namespace PawAI.Garden
         {
             if (p.Rest && Interest == null) return false;   // ghế: chờ người chơi bấm Ngồi nghỉ (Brain có thể cho bé tự ngồi)
             float ahead = Math.Max(1f, Map.SpotsAhead(Edge, p.S - 0.01f));
-            float chance = Clamp((TargetStops - Stops) / ahead, 0.08f, 1f);
+            float chance = Clamp((TargetStops - Stops - Nooks.Count * Config.NookStops) / ahead, 0.08f, 1f);
             if (_sinceStop < 12f) chance *= 0.45f;
             if (Interest != null) chance *= Math.Max(0f, Interest(p));
             if (p.Rest) chance *= 0.5f;
@@ -547,8 +597,8 @@ namespace PawAI.Garden
         /// <summary>Khoảnh khắc trong kế hoạch còn chờ ở góc nhỏ kiểu này (-1 = không có): màn chơi nhờ bé nghĩ câu trước khi tới.</summary>
         public int PeekMoment(WalkSpot spot) => spot == null || spot.Rest ? -1 : PlannedFits(spot.Kind);
 
-        /// <summary>Số khoảnh khắc trong kế hoạch đang chờ ở lối bắt đầu bằng đoạn `edge` (Brain chọn lối).</summary>
-        public int PlannedOn(int edge) => PlannedDown(edge);
+        /// <summary>Số chuyện hay đang chờ ở lối bắt đầu bằng đoạn `edge`: khoảnh khắc trong kế hoạch + chốn nhỏ chưa tìm ra (Brain chọn lối).</summary>
+        public int PlannedOn(int edge) => PlannedDown(edge) + FreshOn(edge);
 
         private void BeginApproach(Vector2 target, WalkLinger kind, float linger)
         {
@@ -581,6 +631,11 @@ namespace PawAI.Garden
         private void ArriveAtTarget()
         {
             _timer = 0f;
+            if (LingerKind == WalkLinger.Nook)
+            {
+                StartTrail(Nook, false);
+                return;
+            }
             if (LingerKind == WalkLinger.Rest)
             {
                 Phase = WalkPhase.Resting;
@@ -677,6 +732,9 @@ namespace PawAI.Garden
             Phase = WalkPhase.Return;
             _sinceStop = 0f;
             _returnS = Math.Min(_returnS, E.Length);
+            // lối vào chốn nhỏ nằm ngay giữa chỗ rời đường và chỗ quay lại: quay lại sớm hơn chút để còn đi ngang lối đó
+            foreach (WalkNook k in Map.Nooks)
+                if (k.Edge == Edge && k.S > S && k.S <= _returnS && _returnS - k.S < 4f) _returnS = Math.Max(S, k.S - 0.4f);
         }
 
         private void BackOnPath()
@@ -698,7 +756,7 @@ namespace PawAI.Garden
                 // bé tự chọn thì nghiêng về lối còn chuyện hay đang chờ (mỗi khoảnh khắc chờ ở lối đó nặng thêm 1,5)
                 var w = new double[f.Edges.Length];
                 double sum = 0;
-                for (int i = 0; i < w.Length; i++) sum += w[i] = 1.0 + 1.5 * PlannedDown(f.Edges[i]);
+                for (int i = 0; i < w.Length; i++) sum += w[i] = 1.0 + 1.5 * PlannedOn(f.Edges[i]);
                 double r = _rng.NextDouble() * sum;
                 for (int i = 0; i < w.Length; i++)
                     if ((r -= w[i]) <= 0) return i;
@@ -735,6 +793,7 @@ namespace PawAI.Garden
             t.MomentSpots.AddRange(MomentSpots);
             t.Inspected.AddRange(Inspected);
             t.ForkPicks.AddRange(ForkPicks);
+            t.Nooks.AddRange(Nooks);
             if (Plan != null)
             {
                 t.Hour = (int)Math.Floor(Plan.Conditions.Hour);

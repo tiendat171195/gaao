@@ -51,6 +51,9 @@ namespace PawAI.Core
 
         /// <summary>Giờ (0..23, giờ trên máy) bé đã đi dạo bao nhiêu lần: Brain học giờ bạn hay dắt đi.</summary>
         public List<int> Hours = new List<int>();
+
+        /// <summary>Số lần đã ghé từng "chốn nhỏ" (chỉ số = Id trong WalkMap.Nooks). 0 = chưa tìm ra.</summary>
+        public List<int> Nooks = new List<int>();
     }
 
     /// <summary>1 tấm bưu thiếp cuối chuyến: khoảnh khắc đẹp nhất, câu bé viết, kỷ vật, giờ + trời lúc đi.</summary>
@@ -79,6 +82,9 @@ namespace PawAI.Core
         public bool Rain;
 
         public float Minutes;
+
+        /// <summary>Chốn nhỏ trong ảnh / đáng nhớ nhất của chuyến (Id trong WalkMap.Nooks), -1 = không ghé.</summary>
+        public int Nook = -1;
     }
 
     /// <summary>Bé vừa đi dạo xong 1 chuyến (nhật ký, nhiệm vụ ngày, mong muốn, lớn lên, Brain nghe sự kiện này).</summary>
@@ -108,8 +114,11 @@ namespace PawAI.Core
         /// <summary>Bé ghé chỗ mình thích nhất trên tuyến.</summary>
         public readonly bool Favourite;
 
+        /// <summary>Chốn nhỏ đã vào trong chuyến (Id). null = không ghé chỗ nào.</summary>
+        public readonly int[] NookList;
+
         public WalkDone(int route, float minutes, int moments, int newMoments, int keepsake, bool counted,
-                        int[] momentList = null, int[] critterList = null, int startles = 0, int braved = 0, bool favourite = false)
+                        int[] momentList = null, int[] critterList = null, int startles = 0, int braved = 0, bool favourite = false, int[] nookList = null)
         {
             Route = route;
             Minutes = minutes;
@@ -122,6 +131,7 @@ namespace PawAI.Core
             Startles = startles;
             Braved = braved;
             Favourite = favourite;
+            NookList = nookList;
         }
     }
 }

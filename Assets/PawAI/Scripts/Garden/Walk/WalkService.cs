@@ -60,6 +60,12 @@ namespace PawAI.Garden
         /// <summary>Lối đã đi ở các ngã rẽ (fork * 2 + nhánh).</summary>
         public readonly List<int> ForkPicks = new List<int>();
 
+        /// <summary>Chốn nhỏ đã vào (Id trong WalkMap.Nooks, theo thứ tự).</summary>
+        public readonly List<int> Nooks = new List<int>();
+
+        /// <summary>Chốn nhỏ trong ảnh lên bưu thiếp (-1 = ảnh chỗ khác, để sổ tự chọn).</summary>
+        public int BestNook = -1;
+
         /// <summary>Bé giật mình (bạn thú làm bé hết hồn) / dạn dĩ đứng nhìn được mấy lần trong chuyến.</summary>
         public int Startles;
         public int Braved;
@@ -92,6 +98,10 @@ namespace PawAI.Garden
         public float MoodGained;
         public readonly List<int> NewMoments = new List<int>();
         public readonly List<int> NewCritters = new List<int>();
+
+        /// <summary>Chốn nhỏ lần đầu tìm ra trong chuyến / mọi chốn đã ghé trong chuyến.</summary>
+        public readonly List<int> NewNooks = new List<int>();
+        public readonly List<int> Nooks = new List<int>();
         public bool NewKeepsake;
         public WalkPostcard Postcard;
 
@@ -204,6 +214,24 @@ namespace PawAI.Garden
         public int Met(WalkCritter c) => Count(Data?.Critters, (int)c);
         public int Kept(WalkKeepsake k) => Count(Data?.Keepsakes, (int)k);
 
+        /// <summary>Đã ghé chốn nhỏ này mấy lần (0 = chưa tìm ra).</summary>
+        public int NookVisits(int id) => Count(Data?.Nooks, id);
+
+        /// <summary>Số chốn nhỏ đã tìm ra.</summary>
+        public int NooksFound
+        {
+            get
+            {
+                int n = 0;
+                for (int i = 0; i < NookBook.Count; i++)
+                    if (NookVisits(i) > 0) n++;
+                return n;
+            }
+        }
+
+        /// <summary>Bạn chưa kịp trả lời lúc bé rủ: chưa biết chốn nào thì bé tự dẫn vào luôn (để bạn biết có chỗ hay), sau đó tuỳ tính tò mò.</summary>
+        public float NookEager(WalkNook nook) => NooksFound == 0 ? 1f : 0.5f * Trait(TraitKind.Curious);
+
         /// <summary>Số loại kỷ vật đã có (trên WalkCatalog.KeepsakeCount).</summary>
         public int KeepsakeKinds
         {
@@ -277,12 +305,28 @@ namespace PawAI.Garden
                 Bump(w.Critters, c);
             }
 
+            // chốn nhỏ (lần đầu tìm ra thì vào sổ kỷ niệm)
+            var nooksThisTrip = new List<int>();
+            foreach (int k in trip.Nooks)
+            {
+                if (k < 0 || k >= NookBook.Count || nooksThisTrip.Contains(k)) continue;
+                nooksThisTrip.Add(k);
+                if (w.Nooks == null) w.Nooks = new List<int>();
+                if (Count(w.Nooks, k) == 0)
+                {
+                    r.NewNooks.Add(k);
+                    MemoryLog.Record(_pets, _bus, now, MemoryKind.NewLandmark, WalkRules.NookMemoryValue(k), NookBook.Name(k), once: true);
+                }
+                Bump(w.Nooks, k);
+            }
+
             // Brain: góc nhỏ bé thích, lối hay đi, quen dần tiếng động, giờ hay đi dạo
             int favBefore = WalkMind.Favourite(w, Mind);
             bool newFav = WalkMind.Learn(w, trip, trip.Hour >= 0 ? trip.Hour : local.Hour, Mind);
             BrainData brain = _pets.Brain;
             if (brain != null)
             {
+                foreach (int k in r.NewNooks) BrainRules.Remember(brain, "Mình với bạn tìm ra " + NookBook.Scene((NookAct)k), today, 2);
                 foreach (int c in metThisTrip)
                     if (Count(w.Critters, c) == Mind.FriendAt)
                         BrainRules.Remember(brain, "Mình với bạn " + WalkCatalog.CritterName(c) + " ở " + route + " thành bạn quen rồi", today, 2);
@@ -309,23 +353,25 @@ namespace PawAI.Garden
             }
 
             // bưu thiếp
-            int best = trip.BestMoment >= 0 ? trip.BestMoment : WalkRules.BestMoment(seenThisTrip);
+            int best = trip.BestMoment >= 0 || trip.BestNook >= 0 ? trip.BestMoment : WalkRules.BestMoment(seenThisTrip);
+            int place = trip.BestNook >= 0 ? trip.BestNook : trip.BestMoment >= 0 || nooksThisTrip.Count == 0 ? -1 : r.NewNooks.Count > 0 ? r.NewNooks[0] : nooksThisTrip[0];
             var card = new WalkPostcard
             {
                 Day = today, Hour = trip.Hour >= 0 ? trip.Hour : local.Hour, Route = trip.Route, Moment = best, Keepsake = keep,
-                Caption = trip.Caption, Photo = trip.Photo, Weather = trip.Weather, Rain = trip.Rain, Minutes = minutes,
+                Caption = trip.Caption, Photo = trip.Photo, Weather = trip.Weather, Rain = trip.Rain, Minutes = minutes, Nook = place,
             };
             w.Postcards.Add(card);
             while (w.Postcards.Count > Math.Max(1, _cfg.MaxPostcards)) w.Postcards.RemoveAt(0);
             r.Postcard = card;
             r.Moments.AddRange(seenThisTrip);
             r.Critters.AddRange(metThisTrip);
+            r.Nooks.AddRange(nooksThisTrip);
             r.Rested = trip.Rested;
 
             // bé: vui, tốn chút sức, vận động nhẹ
             float before = _pets.Current.Needs.Mood;
             float mood = minutes < _cfg.CountedMinutes ? _cfg.ShortTripMood : r.Counted ? _cfg.FirstTripMood : _cfg.LaterTripMood;
-            mood += Math.Min(_cfg.MaxMomentMood, seenThisTrip.Count * _cfg.MomentMood);
+            mood += Math.Min(_cfg.MaxMomentMood, (seenThisTrip.Count + nooksThisTrip.Count) * _cfg.MomentMood);
             _pets.Spend(NeedType.Energy, Math.Min(_cfg.MaxEnergyCost, minutes * _cfg.EnergyPerMinute));
             if (_pets.HasPet) _pets.Spend(NeedType.Satiety, Math.Min(_cfg.MaxSatietyCost, minutes * _cfg.SatietyPerMinute));
             if (_pets.HasPet && mood > 0f) _pets.Care(NeedType.Mood, mood);
@@ -334,10 +380,10 @@ namespace PawAI.Garden
             _pets.Save();
 
             _log?.Info("[PawAI] Đi dạo " + route + ": " + minutes.ToString("0.0", CultureInfo.InvariantCulture) + " phút, " +
-                       seenThisTrip.Count + " khoảnh khắc, kỷ vật " + (WalkCatalog.KeepsakeName(keep) ?? "không") + (r.Counted ? ", chuyến đầu ngày" : ""));
+                       seenThisTrip.Count + " khoảnh khắc, " + nooksThisTrip.Count + " chốn nhỏ (" + r.NewNooks.Count + " mới), kỷ vật " + (WalkCatalog.KeepsakeName(keep) ?? "không") + (r.Counted ? ", chuyến đầu ngày" : ""));
             if (r.Counted) _bus.Publish(new BondMoment(BondSource.Walk, "đi dạo " + route));
             _bus.Publish(new WalkDone(trip.Route, minutes, seenThisTrip.Count, r.NewMoments.Count, keep, r.Counted, seenThisTrip.ToArray(),
-                                      metThisTrip.ToArray(), trip.Startles, trip.Braved, trip.Favourite));
+                                      metThisTrip.ToArray(), trip.Startles, trip.Braved, trip.Favourite, nooksThisTrip.ToArray()));
             return r;
         }
 
@@ -345,7 +391,7 @@ namespace PawAI.Garden
 
         /// <summary>Chuyện đưa LLM viết câu trên bưu thiếp vừa nhận (null = không có bưu thiếp).</summary>
         public string PostcardFacts(WalkResult r) =>
-            r?.Postcard == null ? null : WalkMind.PostcardFacts(r.Postcard, r.Moments, r.Critters, r.Rested);
+            r?.Postcard == null ? null : WalkMind.PostcardFacts(r.Postcard, r.Moments, r.Critters, r.Rested, r.Nooks);
 
         /// <summary>
         /// Câu bé viết (LLM, tới sau vài giây) ghi vào bưu thiếp + lưu. Chỉ ghi 1 lần (bưu thiếp đã có câu thì giữ), bưu thiếp phải
@@ -395,6 +441,9 @@ namespace PawAI.Garden
     {
         /// <summary>Kỷ niệm "kết bạn" của bạn thú đi dạo lưu Value = 100 + bạn thú (tách khỏi bạn nhỏ của bản đi dạo cũ, Value 0..4).</summary>
         public static int CritterMemoryValue(int critter) => 100 + critter;
+
+        /// <summary>Kỷ niệm "tìm thấy" của chốn nhỏ lưu Value = 500 + Id (tách khỏi các nơi của bản đi dạo cũ).</summary>
+        public static int NookMemoryValue(int nook) => 500 + nook;
 
         /// <summary>Khoảnh khắc đẹp nhất để lên bưu thiếp: hiếm trước, rồi khoảnh khắc lớn, rồi khoảnh khắc đầu tiên. -1 = không có.</summary>
         public static int BestMoment(IList<int> moments)

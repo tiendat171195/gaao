@@ -30,7 +30,7 @@ namespace PawAI.Garden
     }
 
     /// <summary>Vì sao bé nói 1 câu trong chuyến đi (thứ tự = độ ưu tiên khi đã gần hết lượt).</summary>
-    public enum WalkTalk { Rare = 0, FirstMoment = 1, Friend = 2, Favourite = 3, Braved = 4, Startled = 5, Rest = 6 }
+    public enum WalkTalk { Rare = 0, FirstMoment = 1, Friend = 2, Favourite = 3, Braved = 4, Startled = 5, Rest = 6, Nook = 7 }
 
     /// <summary>
     /// Brain của "Dạo cùng bé" (C# thuần, không trạng thái ngoài WalkData): code quyết định bé dừng đâu, rẽ lối nào, thích chỗ nào,
@@ -336,6 +336,9 @@ namespace PawAI.Garden
                 case WalkTalk.Braved:
                     return where + "Bé đang " + WalkCatalog.MomentName(value) + ", lần này " + StartleCause(value) +
                            " mà bé không giật mình nữa, bé thấy mình dạn hơn rồi.";
+                case WalkTalk.Nook:
+                    return where + (count <= 1 ? "Bé vừa đánh hơi tìm ra " + NookBook.Scene((NookAct)value) + ", lần đầu tới đây, bé thấy yên bình và muốn ở lại một lát với bạn."
+                                               : "Bé cùng bạn trở lại " + NookBook.Scene((NookAct)value) + " (lần thứ " + count + "), chốn quen của hai bạn.");
                 case WalkTalk.Rest: return where + "Bé đang ngồi nghỉ ở " + SpotName((WalkSpotKind)value) + " cạnh bạn, ngắm cảnh, muốn hỏi thăm bạn một câu nhẹ nhàng.";
             }
             return where;
@@ -365,7 +368,7 @@ namespace PawAI.Garden
         /// Chuyện đưa LLM viết câu trên bưu thiếp: đi đâu, lúc nào, trời ra sao, gặp gì (khoảnh khắc đẹp nhất trước), bạn thú, kỷ vật,
         /// đã ngồi nghỉ chưa. Chỉ có chuyện trong game.
         /// </summary>
-        public static string PostcardFacts(WalkPostcard card, IList<int> moments, IList<int> critters, bool rested = false)
+        public static string PostcardFacts(WalkPostcard card, IList<int> moments, IList<int> critters, bool rested = false, IList<int> nooks = null)
         {
             if (card == null) return null;
             var sb = new System.Text.StringBuilder();
@@ -382,6 +385,9 @@ namespace PawAI.Garden
                     if (m >= 0 && m < WalkCatalog.MomentCount && !seen.Contains(n) && seen.Count < 3) seen.Add(n);
                 }
             if (seen.Count > 0) sb.Append("Trên đường bé được ").Append(string.Join(", ", seen)).Append(". ");
+            if (nooks != null)
+                foreach (int k in nooks)
+                    if (k == card.Nook && k >= 0 && k < NookBook.Count) sb.Append("Hai bạn ghé ").Append(NookBook.Scene((NookAct)k)).Append(". ");
             if (critters != null && critters.Count > 0)
             {
                 var names = new List<string>();
@@ -403,7 +409,8 @@ namespace PawAI.Garden
             var b = new StringBuilder();
             string day = card.Day ?? "";
             if (day.Length == 10) b.Append(day.Substring(8, 2)).Append('/').Append(day.Substring(5, 2)).Append(" · ");
-            b.Append(TimeName(WalkCatalog.TimeOf(card.Hour + 0.5f))).Append(" · ").Append(WalkCatalog.RouteName(card.Route));
+            string place = card.Nook >= 0 ? NookBook.Name(card.Nook) : null;   // ghé chốn nhỏ thì ghi tên chốn đó cho đáng nhớ
+            b.Append(TimeName(WalkCatalog.TimeOf(card.Hour + 0.5f))).Append(" · ").Append(place ?? WalkCatalog.RouteName(card.Route));
             string sky = card.Rain ? "mưa lất phất"
                        : card.Weather == (int)WeatherKind.Sunny ? "trời nắng"
                        : card.Weather == (int)WeatherKind.Cloudy ? "trời mây" : "trời ẩm";
@@ -470,12 +477,12 @@ namespace PawAI.Garden
         public int Used { get; private set; }
         public int Left => Math.Max(0, _max - Used);
 
-        /// <summary>Chuyện này chưa nói + còn lượt: true và trừ lượt. Còn 1 lượt thì chỉ dành cho chuyện quan trọng (hiếm, lần đầu, bạn quen).</summary>
+        /// <summary>Chuyện này chưa nói + còn lượt: true và trừ lượt. Còn 1 lượt thì chỉ dành cho chuyện quan trọng (hiếm, lần đầu, bạn quen, chốn nhỏ).</summary>
         public bool Take(WalkTalk why, int value)
         {
             string key = (int)why + ":" + value;
             if (Left <= 0 || _said.Contains(key)) return false;
-            if (Left == 1 && why > WalkTalk.Friend) return false;
+            if (Left == 1 && why > WalkTalk.Friend && why != WalkTalk.Nook) return false;
             _said.Add(key);
             Used++;
             return true;
