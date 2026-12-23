@@ -223,6 +223,8 @@ namespace PawAI.Garden.View
         public void GustNow() => _gusts.Trigger();
 
         /// <summary>Tiếng lá xào xạc: to theo gió + đợt gió + chỗ bé đứng gần cây (cây trong 7 m).</summary>
+        private bool _rustling;
+
         private void UpdateRustle(float dt, bool paused, float swell)
         {
             if ((_rustleIn -= dt) <= 0f)
@@ -239,8 +241,15 @@ namespace PawAI.Garden.View
                 }
                 _nearTrees = Mathf.Clamp01(1f - best / 7f);
             }
-            float v = paused ? 0f : WindGusts.RustleVolume(_wind, swell, _nearTrees) * 0.5f;
-            Sfx.Loop(LoopId.Leaves, v > 0.01f, v);
+            if (paused)   // tắt 1 lần rồi thôi: màn đi dạo có tiếng lá riêng
+            {
+                if (_rustling) Sfx.Loop(LoopId.Leaves, false);
+                _rustling = false;
+                return;
+            }
+            float v = WindGusts.RustleVolume(_wind, swell, _nearTrees) * 0.5f;
+            _rustling = v > 0.01f;
+            Sfx.Loop(LoopId.Leaves, _rustling, v);
         }
 
         private void OnDisable()
@@ -422,6 +431,14 @@ namespace PawAI.Garden.View
         }
 
         public int Count => _v.Count / 4;
+
+        /// <summary>Toạ độ các tấm tính trong khung cha (mặc định là toạ độ thế giới, hợp với vườn nằm ở gốc).</summary>
+        public QuadBatch Local()
+        {
+            _renderer.transform.localPosition = Vector3.zero;
+            _renderer.transform.localRotation = Quaternion.identity;
+            return this;
+        }
 
         public void Begin()
         {

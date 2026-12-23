@@ -89,22 +89,24 @@ namespace PawAI.Garden.View
             {
                 Fly f = _flies[i];
                 f.Flight.Step(dt, _flowers, petN, i < wanted);
-                if (f.Flight.State == ButterflyFlight.Mode.Gone) continue;
-                Draw(f);
+                if (f.Flight.State != ButterflyFlight.Mode.Gone) Draw(_mesh, f.Flight, f.Kind, f.Size);
             }
             _mesh.End();
             _mesh.Visible = _mesh.Count > 0;
         }
 
-        private void Draw(Fly f)
+        /// <summary>Số tấm của 1 con.</summary>
+        public const int Quads = 3;
+
+        /// <summary>Vẽ 1 con vào lô (dùng chung với màn đi dạo).</summary>
+        public static void Draw(QuadBatch mesh, ButterflyFlight b, int kind, float size)
         {
-            ButterflyFlight b = f.Flight;
             var pos = new Vector3(b.Pos.X, b.Pos.Y, b.Pos.Z);
             float pitch = b.State == ButterflyFlight.Mode.Perched ? 0f : Mathf.Clamp(-b.Vel.Y * 25f, -25f, 25f);
             Quaternion rot = Quaternion.Euler(pitch, b.Heading * Mathf.Rad2Deg, 0f);
             float ang = Mathf.Lerp(6f, 82f, b.Wing) * Mathf.Deg2Rad;   // cánh: xòe phẳng → khép dựng
-            float span = WingSpan * f.Size, len = WingLen * f.Size;
-            System.Numerics.Vector4 cell = AtmosphereTextures.ButterflyCell(f.Kind);
+            float span = WingSpan * size, len = WingLen * size;
+            System.Numerics.Vector4 cell = AtmosphereTextures.ButterflyCell(kind);
             var uv = new Rect(cell.X, cell.Y, cell.Z - cell.X, cell.W - cell.Y);
             Color white = new Color(1f, 1f, 1f, 0f);   // A = 0: không lay theo gió
             // cánh phải (+X) và trái (-X, lật hình): gốc dính thân, mép trước hướng đầu (+Z)
@@ -117,15 +119,15 @@ namespace PawAI.Garden.View
                 Vector3 t1 = pos + rot * (tip + new Vector3(0f, 0f, len * 0.5f));
                 Vector3 n = rot * new Vector3(-side * Mathf.Sin(ang), Mathf.Cos(ang), 0f);
                 // ô ảnh: u 0 = gốc cánh → 1 = chóp, v 0 = đuôi → 1 = đầu
-                _mesh.Add(r0, t0, t1, r1, uv, white, n);
+                mesh.Add(r0, t0, t1, r1, uv, white, n);
             }
             // thân: 1 dải mảnh màu thân (lấy ô ảnh chỗ gốc cánh đặc, nhuộm màu thân)
-            System.Numerics.Vector3 bc = AtmosphereTextures.ButterflyBody(f.Kind);
+            System.Numerics.Vector3 bc = AtmosphereTextures.ButterflyBody(kind);
             var body = new Color(bc.X * 2.2f, bc.Y * 2.2f, bc.Z * 2.2f, 0f);
-            float bw = 0.006f * f.Size;
+            float bw = 0.006f * size;
             var bodyUv = new Rect(cell.X + (cell.Z - cell.X) * 0.12f, cell.Y + (cell.W - cell.Y) * 0.48f, (cell.Z - cell.X) * 0.04f, (cell.W - cell.Y) * 0.04f);
             Vector3 up = rot * Vector3.up;
-            _mesh.Add(pos + rot * new Vector3(-bw, 0.004f, -len * 0.45f), pos + rot * new Vector3(bw, 0.004f, -len * 0.45f),
+            mesh.Add(pos + rot * new Vector3(-bw, 0.004f, -len * 0.45f), pos + rot * new Vector3(bw, 0.004f, -len * 0.45f),
                       pos + rot * new Vector3(bw, 0.004f, len * 0.5f), pos + rot * new Vector3(-bw, 0.004f, len * 0.5f), bodyUv, body, up);
         }
     }

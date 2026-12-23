@@ -64,6 +64,9 @@
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkNookView.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/NookPlays.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkLeaves.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkRipples.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkLife.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkTouch.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />

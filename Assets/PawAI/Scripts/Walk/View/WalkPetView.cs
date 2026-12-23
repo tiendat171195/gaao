@@ -19,14 +19,20 @@ namespace PawAI.Walk.View
         private PetMoodFx _fx;
         private Transform _host;
         private Vector3 _pos;
-        private float _yaw, _petted;
+        private float _yaw, _petted, _rideK;
         private bool _perched;
+        private Vector3? _ride;
+        private Vector3 _rideAt;
+        private Quaternion _rideFacing = Quaternion.identity;
 
         public IPetAvatar Avatar => _avatar;
         public PetMoodFx Fx => _fx;
 
         /// <summary>Chân bé (toạ độ thế giới).</summary>
         public Vector3 Feet => transform.position;
+
+        /// <summary>Chỗ đứng trên đất, toạ độ trong cảnh (camera bám theo đây: bé đu xích đu thì máy quay không đu theo).</summary>
+        public Vector3 Stand => _pos;
 
         /// <summary>Giữa thân (chạm vào bé, camera nhìn vào đây).</summary>
         public Vector3 Center => transform.position + Vector3.up * 0.45f;
@@ -36,6 +42,21 @@ namespace PawAI.Walk.View
 
         /// <summary>Chỗ bé nhìn chăm chú (thế giới) khi đang có khoảnh khắc: con bướm, bạn vịt, sao băng... null = nhìn theo đường đi.</summary>
         public Vector3? LookOverride { get; set; }
+
+        /// <summary>Ngồi gọn 0..1 (nghỉ trên ghế, ngắm cảnh ở chốn nhỏ).</summary>
+        public float Sit { get; set; }
+
+        /// <summary>Lim dim 0..1 không cần tay vuốt (thở cùng bạn, ước trước đèn).</summary>
+        public float Soothe { get; set; }
+
+        /// <summary>Cưỡi món đang cử động (ván xích đu): chân đặt ở `at`, thân quay theo `facing` (toạ độ trong cảnh). null = nhảy xuống đất.</summary>
+        public void Ride(Vector3? at, Quaternion facing)
+        {
+            _ride = at;
+            if (!at.HasValue) return;
+            _rideAt = at.Value;
+            _rideFacing = facing;
+        }
 
         public static WalkPetView Create(Transform parent, PetService pets, EvolutionService evo)
         {
@@ -79,7 +100,15 @@ namespace PawAI.Walk.View
             _yaw = Mathf.LerpAngle(_yaw, wantYaw, 1f - Mathf.Exp(-dt * 7f));
             _host.localRotation = Quaternion.Euler(0f, _yaw, 0f);
 
-            bool moving = r.Phase == WalkPhase.Walking || r.Phase == WalkPhase.Approach || r.Phase == WalkPhase.Return;
+            _rideK = Mathf.MoveTowards(_rideK, _ride.HasValue ? 1f : 0f, dt / 0.6f);
+            if (_rideK > 0f)   // nhảy lên / nhảy xuống thành 1 vòng cung nhỏ
+            {
+                float k = Mathf.SmoothStep(0f, 1f, _rideK);
+                transform.localPosition = Vector3.Lerp(_pos, _rideAt, k) + Vector3.up * (0.24f * Mathf.Sin(Mathf.PI * _rideK));
+                _host.localRotation = Quaternion.Slerp(Quaternion.Euler(0f, _yaw, 0f), _rideFacing, k);
+            }
+
+            bool moving = r.Phase == WalkPhase.Walking || r.Phase == WalkPhase.Approach || r.Phase == WalkPhase.Return || r.Phase == WalkPhase.TrailIn || r.Phase == WalkPhase.TrailOut;
             float speed = moving && !r.Held ? Mathf.Max(v, r.Speed * 0.9f) : 0f;
             _avatar.SetMoveSpeed(speed);
             _avatar.SetPose(speed > 2.4f ? AvatarPose.Run : speed > 0.12f ? AvatarPose.Walk : AvatarPose.Idle);
@@ -103,7 +132,8 @@ namespace PawAI.Walk.View
                 else _avatar.SetPerch(Vector3.zero);
             }
 
-            _petted = Mathf.MoveTowards(_petted, r.Held ? 1f : 0f, dt * 3f);
+            if (_avatar is SpeciesAvatar own) own.SetHeld(speed > 0.12f ? 0f : Mathf.Max(Sit, perch ? 1f : 0f));
+            _petted = Mathf.MoveTowards(_petted, r.Held ? 1f : 0.7f * Soothe, dt * (r.Held ? 3f : 1.2f));
             _avatar.SetPetted(_petted);
         }
 

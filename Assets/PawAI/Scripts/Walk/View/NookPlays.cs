@@ -96,7 +96,8 @@ namespace PawAI.Walk.View
         private bool _started;
 
         public override string Invite => "Ngồi xuống thở cùng " + H.Name + " một chút nhé";
-        public override bool Settled => _g.Breaths >= BreathGuide.Enough && Since > 8f;
+        public override float InviteAfter => 1.2f;   // mời xong mới bắt nhịp thở
+        public override bool Settled => _g.Breaths >= BreathGuide.Enough && Since > 12f;
         public override Vector3? Gaze => World(_at);
         public override float Floor => _water.y;
 
@@ -119,7 +120,7 @@ namespace PawAI.Walk.View
             float night = H.Night();
             _bow = Mathf.MoveTowards(_bow, Here && _g.Breaths >= BreathGuide.Enough ? 1f : 0f, dt / 6f);
             if (_bow > 0.01f) Rainbow(_bow * (1f - 0.65f * night) * (1f - 0.5f * H.Rain()));
-            _show = Mathf.MoveTowards(_show, Here && Since > 2.5f ? 1f : 0f, dt / 1.5f);
+            _show = Mathf.MoveTowards(_show, Here && Since > 5f ? 1f : 0f, dt / 1.5f);
             if (_show <= 0.01f) return;
             if (!_started)
             {
@@ -318,6 +319,14 @@ namespace PawAI.Walk.View
                 for (int k = 0; k < 4; k++) _later.Add(new KeyValuePair<float, int>(Time.time + 0.5f + k * 0.28f, Mathf.Min(N - 1, from + k + Random.Range(0, 2))));
             }
             return true;
+        }
+
+        public override bool Grabs(Vector2 screen)
+        {
+            for (int i = 0; i < N; i++)
+                if (Screen(_tube[i].position, out Vector2 a) && Screen(_tube[i].TransformPoint(new Vector3(0f, -0.13f - WalkNookProps.ChimeLength(i), 0f)), out Vector2 b) &&
+                    ToSegment(screen, a, b) < Finger * 3f) return true;
+            return false;
         }
 
         protected override bool OnDrag(Vector2 from, Vector2 to)
@@ -554,6 +563,8 @@ namespace PawAI.Walk.View
             _nap = 11f;
             return true;
         }
+
+        public override bool Grabs(Vector2 screen) => At(screen) >= 0;
 
         protected override bool OnDrag(Vector2 from, Vector2 to)
         {
@@ -804,10 +815,14 @@ namespace PawAI.Walk.View
             }
         }
 
+        private bool OnPond(Vector2 screen, out Vector3 at) =>
+            OnPlane(screen, _level, out at) && new Vector2(at.x - H.Map.PondCenter.X, at.z - H.Map.PondCenter.Y).magnitude <= H.Map.PondRadius;
+
+        public override bool Grabs(Vector2 screen) => OnPond(screen, out _);
+
         private bool Touch(Vector2 screen, float power, bool loud)
         {
-            if (!OnPlane(screen, _level, out Vector3 at)) return false;
-            if (new Vector2(at.x - H.Map.PondCenter.X, at.z - H.Map.PondCenter.Y).magnitude > H.Map.PondRadius) return false;
+            if (!OnPond(screen, out Vector3 at)) return false;
             _boat.Ripple(new NVec2(at.x, at.z), power);
             Vector3 w = World(at);
             H.Splash(w, 0.25f + 0.35f * power);
@@ -837,6 +852,7 @@ namespace PawAI.Walk.View
 
         public override string Invite => "Kéo tay cho cánh hoa bay theo";
         public override bool Settled => Touched && Since > 14f;
+        public override bool Grabs(Vector2 screen) => true;
         public override Vector3? Gaze => _power > 0.1f ? World(_hand) : (Vector3?)null;
 
         protected override void Build() { }

@@ -164,6 +164,12 @@ namespace PawAI.Walk.View
         /// <summary>Lời mời khi bé vừa tới.</summary>
         public abstract string Invite { get; }
 
+        /// <summary>Tới nơi bao lâu thì hiện lời mời (giây): ngắm cảnh, đọc tên chốn trước đã.</summary>
+        public virtual float InviteAfter => 4.4f;
+
+        /// <summary>Đặt tay xuống đây rồi kéo là chơi với món ở đó (chuông, nấm, mặt nước, cánh hoa); false = kéo để nhìn quanh như thường.</summary>
+        public virtual bool Grabs(Vector2 screen) => false;
+
         /// <summary>Mặt đất (hoặc mặt nước) ở đây cao bao nhiêu, toạ độ trong cảnh.</summary>
         public virtual float Floor => H.Map.Height(Nook.At.X, Nook.At.Y);
 

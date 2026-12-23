@@ -110,6 +110,16 @@ namespace PawAI.Garden
         public Vector2 BeachPoint(float offset) => ShorePoint(BeachAngle, offset);
     }
 
+    /// <summary>Mặt nước nuôi được cá koi, vịt: hồ sen trong vườn (<see cref="GardenTerrain"/>), ao sen trên đường đi dạo (WalkPondWater).</summary>
+    public interface IPondWater
+    {
+        PondShape Shape { get; }
+        float Level { get; }
+
+        /// <summary>Độ sâu nước tại p (m), 0 = trên bờ.</summary>
+        float DepthAt(Vector2 p);
+    }
+
     /// <summary>Loại cây chính của 1 lùm ngoài rào.</summary>
     public enum GroveKind : byte { Oak = 0, Birch = 1, Pine = 2, Cherry = 3 }
 
@@ -141,7 +151,7 @@ namespace PawAI.Garden
     /// - Hồ tắm sâu 1,3 m, mặt nước thấp hơn cỏ 22 cm: bãi cát thoai thoải phía giữa vườn, bờ đá dốc phía sau.
     /// - Ngoài rào: đồi thấp 2 bên, đồi cao dần phía sau (tới ~18 m ở xa), phía trước thoải xuống rồi lên đồi xa.
     /// </summary>
-    public sealed class GardenTerrain
+    public sealed class GardenTerrain : IPondWater
     {
         public const float TerraceHeight = 0.7f;
         public const float TerraceHalf = 1.5f;
@@ -383,6 +393,10 @@ namespace PawAI.Garden
         // ------------------------------------------------------------------ nước
 
         public float WaterLevel => Pond.Level;
+
+        PondShape IPondWater.Shape => Pond;
+        float IPondWater.Level => Pond.Level;
+        float IPondWater.DepthAt(Vector2 p) => WaterDepth(p);
 
         /// <summary>Độ sâu nước hồ tại p (m) đo từ mặt nước tới đáy thật (kể cả gợn đáy). 0 = trên bờ.</summary>
         public float WaterDepth(Vector2 p)

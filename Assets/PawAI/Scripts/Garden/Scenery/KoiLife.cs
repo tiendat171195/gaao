@@ -44,7 +44,7 @@ namespace PawAI.Garden.Scenery
         /// <summary>Bé đứng yên bao lâu (giây) bên bờ thì cá mới dám lại gần.</summary>
         public const float CalmSeconds = 3f;
 
-        private readonly GardenTerrain _terrain;
+        private readonly IPondWater _water;
         private readonly SceneryRng _rnd;
         private readonly List<Koi> _fish = new List<Koi>();
         private readonly List<Vector3> _stones = new List<Vector3>();   // x, z, bán kính vật chìm phải tránh
@@ -56,11 +56,11 @@ namespace PawAI.Garden.Scenery
         /// <summary>Chỗ cá vừa đớp mặt nước trong bước này (bên vẽ làm gợn tròn).</summary>
         public readonly List<Vector2> Gulps = new List<Vector2>();
 
-        public KoiPond(GardenTerrain terrain, IReadOnlyList<SceneryItem> items, int count, int seed = 77)
+        public KoiPond(IPondWater water, IReadOnlyList<SceneryItem> items, int count, int seed = 77)
         {
-            _terrain = terrain;
+            _water = water;
             _rnd = new SceneryRng(seed);
-            PondShape pond = terrain.Pond;
+            PondShape pond = water.Shape;
             if (items != null)
                 foreach (SceneryItem it in items)
                 {
@@ -92,10 +92,10 @@ namespace PawAI.Garden.Scenery
         /// <summary>Còn cách chỗ không bơi được bao xa (ước chừng, m): âm = nước quá nông / ngoài hồ / trong đá.</summary>
         public float Room(Vector2 p)
         {
-            Vector2 d = p - _terrain.Pond.Center;
+            Vector2 d = p - _water.Shape.Center;
             float r = d.Length();
-            float shore = _terrain.Pond.ShoreRadius((float)Math.Atan2(d.Y, d.X)) - r - 0.22f;
-            float room = Math.Min(shore, (_terrain.WaterDepth(p) - MinWater) * 1.4f);
+            float shore = _water.Shape.ShoreRadius((float)Math.Atan2(d.Y, d.X)) - r - 0.22f;
+            float room = Math.Min(shore, (_water.DepthAt(p) - MinWater) * 1.4f);
             foreach (Vector3 s in _stones) room = Math.Min(room, Vector2.Distance(p, new Vector2(s.X, s.Y)) - s.Z - 0.1f);
             return room;
         }
@@ -114,32 +114,39 @@ namespace PawAI.Garden.Scenery
 
         private Vector2 Away(Vector2 from)
         {
-            Vector2 c = _terrain.Pond.Center, d = c - from;
+            Vector2 c = _water.Shape.Center, d = c - from;
             d = d.LengthSquared() > 1e-4f ? Vector2.Normalize(d) : Vector2.UnitX;
             float a = _rnd.Range(-0.7f, 0.7f), cs = (float)Math.Cos(a), sn = (float)Math.Sin(a);
-            return c + new Vector2(d.X * cs - d.Y * sn, d.X * sn + d.Y * cs) * (_terrain.Pond.Radius0 * 0.62f);
+            return c + new Vector2(d.X * cs - d.Y * sn, d.X * sn + d.Y * cs) * (_water.Shape.Radius0 * 0.62f);
         }
 
         /// <param name="pet">Chỗ bé (x, z), null = không có bé.</param>
         /// <param name="night">0 = ngày, 1 = đêm.</param>
         /// <param name="rain">Mưa 0..1: cá hay ngoi lên đớp hơn.</param>
-        public void Step(float dt, Vector2? pet, float night = 0f, float rain = 0f)
+        /// <param name="dry">Bé đang ở trên cầu gỗ giữa mặt nước chứ không bơi: cá không sợ, bé ngồi yên thì cá tụ lại dưới chân cầu.</param>
+        public void Step(float dt, Vector2? pet, float night = 0f, float rain = 0f, bool dry = false)
         {
             Gulps.Clear();
             if (dt <= 0f) return;
             dt = Math.Min(dt, 0.1f);
-            PondShape pond = _terrain.Pond;
+            PondShape pond = _water.Shape;
             bool swim = false, calm = false;
             Vector2 near = default;
             if (pet.HasValue)
             {
                 float moved = _petWas.HasValue ? Vector2.Distance(_petWas.Value, pet.Value) / dt : 0f;
                 _petStill = moved < 0.12f ? _petStill + dt : 0f;
-                swim = pond.Contains(pet.Value);
+                swim = !dry && pond.Contains(pet.Value);
                 Vector2 d = pet.Value - pond.Center;
                 float ang = (float)Math.Atan2(d.Y, d.X), gap = d.Length() - pond.ShoreRadius(ang);
                 calm = !swim && gap < 1.1f && _petStill > CalmSeconds;
-                if (calm)   // chỗ nước đủ sâu gần bé nhất
+                if (calm && dry && gap < 0f)   // quanh chân cầu, chếch ra phía giữa ao
+                {
+                    Vector2 inward = d.LengthSquared() > 1e-4f ? -Vector2.Normalize(d) : Vector2.UnitX;
+                    for (float r = 0.75f; r < 2f; r += 0.15f)
+                        if (Room(near = pet.Value + inward * r) > 0.12f) break;
+                }
+                else if (calm)   // chỗ nước đủ sâu gần bé nhất
                     for (float inward = 0.2f; inward < pond.Radius0; inward += 0.1f)
                     {
                         near = pond.ShorePoint(ang, -inward);
@@ -154,7 +161,7 @@ namespace PawAI.Garden.Scenery
 
         private void StepOne(Koi k, int index, float dt, Vector2? pet, bool swim, bool calm, Vector2 near, float night, float rain)
         {
-            PondShape pond = _terrain.Pond;
+            PondShape pond = _water.Shape;
             k.Until -= dt;
             k.NextRise -= dt * (1f + 1.5f * rain) * (1f - 0.7f * night);
             // đổi ý
@@ -269,7 +276,7 @@ namespace PawAI.Garden.Scenery
                 if (Room(next) < Math.Min(0f, here)) next = k.Pos;
             }
             k.Pos = next;
-            float bottom = Math.Max(0.06f, _terrain.WaterDepth(k.Pos) - 0.14f);
+            float bottom = Math.Max(0.06f, _water.DepthAt(k.Pos) - 0.14f);
             k.Depth += (Math.Min(depth, bottom) - k.Depth) * Math.Min(1f, dt * (k.State == Koi.Mode.Flee ? 3f : 1.3f));
         }
 

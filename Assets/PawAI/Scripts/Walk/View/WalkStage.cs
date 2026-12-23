@@ -21,7 +21,7 @@ namespace PawAI.Walk.View
     /// chạm đúp ra cỏ để bé chạy ra chơi, giữ tay lên bé để vuốt ve, kéo ngang để nhìn quanh, chọn lối ở ngã rẽ (không chọn thì bé tự chọn).
     /// Không thua, không đếm giờ. Về tới cổng vườn (hoặc bấm Về nhà) thì màn mờ, trả chuyến đi cho App ghi vào WalkService.
     /// </summary>
-    public sealed class WalkStage : MonoBehaviour
+    public sealed partial class WalkStage : MonoBehaviour
     {
         private static readonly Vector3 WorldPos = new Vector3(3000f, 0f, 0f);   // thật xa vườn: camera / sương không thấy vườn
 
@@ -153,7 +153,7 @@ namespace PawAI.Walk.View
                 }
             }
             _pet.Snap(_runner);
-            _glow = GlowFx.Create(transform, 700);
+            _glow = GlowFx.Create(transform, 900);
             _moments = WalkMomentView.Create(transform, _glow, _pet, prep.Scene.Map);
             _moments.Picked = k => _hud.Hint(_petName + " nhặt được " + WalkCatalog.KeepsakeName(k) + ", ngậm về làm kỷ niệm", 3.2f);
             BuildMarkers();
@@ -161,13 +161,14 @@ namespace PawAI.Walk.View
             // trời đúng giờ + đúng thời tiết của vườn (mốc 4)
             _sky = WalkSkyView.Create(transform, prep.Scene, _cam, _services.TryGet(out DayCycle cycle) ? cycle : null,
                                       _services.TryGet(out WeatherService weather) ? weather : null, () => _pet.Feet, () => _runner.Speed);
+            BuildNooks(prep.Scene);
             _rig = new WalkCamera((x, z) => prep.Scene.Map.Height(x, z), p => prep.Scene.Blocked(new NVec2(p.x, p.y), 0.12f));
             _rig.Snap(_pet.transform.localPosition, ToU(_runner.Facing));
             ApplyCamera();
             _world.Refresh(_cam);
             _input = new LegacyPointerInput();
             _dpi = Screen.dpi > 0 ? Mathf.Max(1f, Screen.dpi / 160f) : 1f;
-            Sfx.Music(MusicId.Walk, 0.26f);   // nhạc riêng: chậm, thư thả
+            Sfx.Music(MusicId.Walk, MusicWalk);   // nhạc riêng: chậm, thư thả
             Sfx.Ambience(true);   // chim / dế / gió theo giờ (WalkSkyView báo đêm ngày)
             PetVoicePlayer.Play(VoiceMood.Happy, 0.45f);
             yield return null;   // 1 khung cho cảnh lên rồi mới tan màn mờ
@@ -262,6 +263,7 @@ namespace PawAI.Walk.View
             if (_runner.Phase == WalkPhase.Resting && _runner.CurrentSpot != null &&
                 _world.Scene.Seats.TryGetValue(_runner.CurrentSpot.Id, out System.Numerics.Vector3 st))
                 seat = new Vector3(st.X, st.Y, st.Z);
+            UpdateNooks(dt);
             _pet.Tick(_runner, seat, dt);
             UpdateFork();
             UpdateMarkers(dt);
@@ -269,16 +271,19 @@ namespace PawAI.Walk.View
             if (_snapAt > 0f && Time.unscaledTime >= _snapAt && !_photoBusy)
             {
                 _snapAt = -1f;
-                StartCoroutine(Shoot(false, _snapScore, _snapMoment));
+                StartCoroutine(Shoot(false, _snapScore, _snapMoment, _snapNook));
             }
 
-            WalkShot shot = _runner.Phase == WalkPhase.AtFork ? WalkShot.Fork
-                : _runner.Phase == WalkPhase.Resting ? WalkShot.Rest
-                : _runner.Phase == WalkPhase.Linger && _runner.CurrentSpot != null ? WalkShot.Spot
+            WalkPhase ph = _runner.Phase;
+            WalkShot shot = ph == WalkPhase.AtFork ? WalkShot.Fork
+                : ph == WalkPhase.Resting ? WalkShot.Rest
+                : ph == WalkPhase.AtNook ? WalkShot.Nook
+                : ph == WalkPhase.TrailIn || ph == WalkPhase.TrailOut ? WalkShot.Trail
+                : ph == WalkPhase.Sniff || (ph == WalkPhase.Linger && _runner.CurrentSpot != null) ? WalkShot.Spot
                 : WalkShot.Follow;
             NVec2 la = _runner.LookAt;
             var focus = new Vector3(la.X, map.FootY(la.X, la.Y), la.Y);
-            _rig.Tick(_pet.transform.localPosition, ToU(_runner.Facing), shot, focus, dt);
+            _rig.Tick(_pet.Stand, ToU(_runner.Facing), shot, focus, dt);
             ApplyCamera();
             if (_runner.Done) Leave();
         }
@@ -386,6 +391,9 @@ namespace PawAI.Walk.View
                     break;
                 case WalkEventKind.Home:
                     Leave();
+                    break;
+                default:
+                    if (e.Kind >= WalkEventKind.NookCall) OnNook(e);
                     break;
             }
         }
@@ -558,11 +566,17 @@ namespace PawAI.Walk.View
                     _downPos = _lastPos = s.Position;
                     _downTime = s.Time;
                     _onPet = OnPet(s.Position);
+                    _grab = !_onPet && _runner.Phase == WalkPhase.AtNook && _nooks.Current != null && _nooks.Current.Grabs(s.Position);
                     break;
                 case PointerPhase.Moved:
                     if (!_down) return;
                     if (!_dragging && !_petting && (s.Position - _downPos).magnitude > TapMove * _dpi) _dragging = true;
-                    if (_dragging)
+                    if (_dragging && _grab)   // đang vuốt chuông, nấm, mặt nước, cánh hoa ở chốn nhỏ
+                    {
+                        _nooks.Current?.Drag(_lastPos, s.Position);
+                        _runner.TouchNook();
+                    }
+                    else if (_dragging)
                     {
                         Vector2 d = (s.Position - _lastPos) / _dpi;
                         _rig.Drag(d.x, d.y);
@@ -573,6 +587,8 @@ namespace PawAI.Walk.View
                 case PointerPhase.Ended:
                     if (!_down) return;
                     _down = false;
+                    if (_grab) _nooks.Current?.Release();
+                    _grab = false;
                     if (_petting)
                     {
                         _petting = false;
@@ -599,17 +615,23 @@ namespace PawAI.Walk.View
             bool twice = time - _lastTapTime < DoubleTap && (screen - _lastTapPos).magnitude < DoubleDist * _dpi;
             _lastTapTime = twice ? -10.0 : time;
             _lastTapPos = screen;
-            if (_runner.Phase == WalkPhase.Resting && !_onPet)   // ngồi nghỉ: chạm màn hình là đứng dậy đi tiếp (đang mở khung chat thì đóng chat)
+            if (_runner.Phase == WalkPhase.Resting && !_onPet)   // ngồi nghỉ: chạm màn hình là đứng dậy đi tiếp (đang mở khung chat thì đóng chat, chạm sao thì nối sao)
             {
+                if (!_chatOpen && _sky.Night > 0.6f && Poke(screen) == Touched.Star) return;
                 if (_chatOpen && GardenUi.IsOpen) GardenUi.Close();
                 else _runner.StandUp();
                 return;
             }
+            if (_runner.Phase == WalkPhase.AtNook)
+            {
+                TapNook(screen);
+                return;
+            }
+            if (_runner.Phase == WalkPhase.TrailIn) _hud.Calm(false);   // chạm lúc đang luồn cỏ: gọi nút ra lại (muốn về nhà chẳng hạn)
             if (_onPet)
             {
-                _pet.Avatar.PlayHop();
-                _pet.Fx.Hearts(1);
-                PetVoicePlayer.Play(VoiceMood.Happy, 0.4f);
+                if (_runner.Phase == WalkPhase.Sniff && _runner.Nook != null) Follow(_runner.Nook.Id);   // bé đang rủ: chạm bé là đi thôi
+                else PetTap();
                 return;
             }
             int spot = SpotAt(screen);
@@ -618,9 +640,16 @@ namespace PawAI.Walk.View
                 if (_runner.Inspect(spot)) HideMarker(spot);
                 return;
             }
+            int nook = NookAt(screen);
+            if (nook >= 0)
+            {
+                Follow(nook);
+                return;
+            }
             if (!twice)
             {
-                if (!_taughtDouble)
+                Touched touched = Poke(screen);
+                if (!_taughtDouble && touched == Touched.Grass && ++_pokes >= 3)
                 {
                     _taughtDouble = true;
                     _hud.Hint("Chạm đúp ra cỏ để " + _petName + " chạy ra đó chơi", 3f);
@@ -628,6 +657,13 @@ namespace PawAI.Walk.View
                 return;
             }
             if (Pick(screen, out NVec2 at) && !_runner.GoTo(at)) _hud.Hint("Chỗ đó xa quá hoặc có nước, bé không ra được", 2.2f);
+        }
+
+        private void PetTap()
+        {
+            _pet.Avatar.PlayHop();
+            _pet.Fx.Hearts(1);
+            PetVoicePlayer.Play(VoiceMood.Happy, 0.4f);
         }
 
         /// <summary>Điểm chạm có trúng bé không (vòng quanh thân, tối thiểu ~1 cm trên màn).</summary>
@@ -698,10 +734,10 @@ namespace PawAI.Walk.View
         private void UpdateFork()
         {
             WalkFork f = _runner.UpcomingFork;
-            int id = f != null && !_runner.Held ? f.Id : -1;
+            int id = f != null && !_runner.Held && !_runner.InNook && _runner.Phase != WalkPhase.Sniff ? f.Id : -1;
             if (id == _forkShown) return;
             _forkShown = id;
-            if (f == null)
+            if (id < 0)
             {
                 _hud.Fork(false);
                 return;
@@ -780,7 +816,7 @@ namespace PawAI.Walk.View
 
         private void UpdateRest()
         {
-            bool near = !_resting && _runner.NearRest != null && _runner.UpcomingFork == null && !_runner.Held && _runner.CurrentMoment < 0;
+            bool near = !_resting && !_joining && _runner.NearRest != null && _runner.UpcomingFork == null && !_runner.Held && _runner.CurrentMoment < 0;
             _hud.RestButton(near);
             if (near && !_taughtRest)
             {
@@ -824,7 +860,7 @@ namespace PawAI.Walk.View
             _restAsk = false;
             _hud.Calm(false);
             _hud.ReplyButton(false);
-            Sfx.Music(MusicId.Walk, 0.26f);
+            Sfx.Music(MusicId.Walk, MusicWalk);
             if (_chatOpen && GardenUi.IsOpen) GardenUi.Close();
             _chatOpen = false;
         }
@@ -862,19 +898,20 @@ namespace PawAI.Walk.View
             Sfx.Play(SoundId.Shutter, 0.7f);
             _hud.Flash();
             _snapAt = -1f;
-            StartCoroutine(Shoot(true, WalkMind.ManualPhoto, _runner.CurrentMoment));
+            StartCoroutine(Shoot(true, WalkMind.ManualPhoto, _runner.CurrentMoment, _runner.Phase == WalkPhase.AtNook && _runner.Nook != null ? _runner.Nook.Id : -1));
         }
 
         /// <summary>Hẹn tự chụp 1 ảnh sau `delay` giây (camera kịp vòng sang cạnh bé) nếu ảnh này đáng hơn ảnh đang có.</summary>
-        private void QueueSnap(int score, int moment, float delay)
+        private void QueueSnap(int score, int moment, float delay, int nook = -1)
         {
             if (score <= 0 || score <= _photoScore || (_snapAt > 0f && score <= _snapScore)) return;
             _snapScore = score;
             _snapMoment = moment;
+            _snapNook = nook;
             _snapAt = Time.unscaledTime + delay;
         }
 
-        private IEnumerator Shoot(bool manual, int score, int moment)
+        private IEnumerator Shoot(bool manual, int score, int moment, int nook)
         {
             _photoBusy = true;
             byte[] jpg = null;
@@ -896,6 +933,7 @@ namespace PawAI.Walk.View
             _photoName = name;
             _photoScore = score;
             _photoMoment = moment;
+            _photoNook = nook;
             if (!manual)
             {
                 Destroy(tex);
@@ -928,6 +966,8 @@ namespace PawAI.Walk.View
             if (_chatOpen && GardenUi.IsOpen) GardenUi.Close();
             _chatOpen = false;
             _moments?.End();
+            _hud.Join(null);
+            LeaveNook();
             if (_petting) _runner.Hold(false);
             Sfx.Loop(LoopId.Purr, false);
             StartCoroutine(Close(0f));
@@ -947,6 +987,7 @@ namespace PawAI.Walk.View
                 trip.Rested = _rested;
                 trip.Photo = _photoName;
                 if (_photoName != null && _photoMoment >= 0) trip.BestMoment = _photoMoment;   // bưu thiếp kể đúng khoảnh khắc trong ảnh
+                if (_photoName != null) trip.BestNook = _photoNook;
             }
             else if (_photoName != null) WalkPhotoStore.Delete(_petId, _photoName);   // chuyến không ghi: bỏ ảnh
             _answerSub?.Dispose();

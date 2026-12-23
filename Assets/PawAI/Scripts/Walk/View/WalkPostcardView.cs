@@ -115,7 +115,8 @@ namespace PawAI.Walk.View
 
             string moment = card != null && card.Moment >= 0 ? WalkCatalog.MomentName(card.Moment) : null;
             string kept = card != null && card.Keepsake >= 0 ? WalkCatalog.KeepsakeName(card.Keepsake) : null;
-            string line = kept != null ? "Ngậm về " + kept : moment != null ? "Được " + moment : petName + " đi dạo về";
+            string place = card != null ? NookBook.Name(card.Nook) : null;
+            string line = kept != null ? "Ngậm về " + kept : place != null ? place : moment != null ? "Được " + moment : petName + " đi dạo về";
             Text keep = Ui.Fit(Ui.Label(_card, line, 26, UiTheme.Ink, TextAnchor.MiddleCenter, true), 18);
             keep.raycastTarget = false;
             Ui.Place(keep.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 92f), new Vector2(430f, 40f));

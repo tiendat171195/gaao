@@ -14,13 +14,7 @@ namespace PawAI.Garden.View
     /// </summary>
     public sealed class GardenBirds : MonoBehaviour
     {
-        private sealed class Body
-        {
-            public Transform Root, WingL, WingR;
-            public GameObject Stand, Fly;
-        }
-
-        private readonly List<Body> _bodies = new List<Body>();
+        private readonly List<BirdBody> _bodies = new List<BirdBody>();
         private BirdFlock _flock;
         private Func<Vector3?> _pet;
 
@@ -35,32 +29,55 @@ namespace PawAI.Garden.View
             var g = go.AddComponent<GardenBirds>();
             g._pet = pet;
             // lông mịn: cùng shader cảnh vật nhưng vân bề mặt nhạt hẳn (vân đá / gỗ làm bụng trắng lấm tấm)
-            Material feather = Feather;
+            Material feather = BirdBody.Feather();
             g._flock = new BirdFlock(scenery.Terrain, scenery.Plan, count);
-            foreach (GardenBird b in g._flock.Birds)
-            {
-                var body = new Body { Root = Prim.Group(go.transform, "Bird_" + b.Kind) };
-                body.Stand = Part(BirdGen.Standing(b.Kind), body.Root, "Stand", feather);
-                body.Fly = Prim.Group(body.Root, "Fly").gameObject;
-                Part(BirdGen.Flying(b.Kind), body.Fly.transform, "Body", feather);
-                body.WingR = Wing(b.Kind, 1, body.Fly.transform, feather);
-                body.WingL = Wing(b.Kind, -1, body.Fly.transform, feather);
-                body.Root.gameObject.SetActive(false);
-                g._bodies.Add(body);
-            }
+            foreach (GardenBird b in g._flock.Birds) g._bodies.Add(new BirdBody(b.Kind, go.transform, feather));
             return g;
         }
 
-        private static Material Feather
+        /// <param name="wanted">Số chim nên có lúc này (0 = tối / mưa: bay đi).</param>
+        public void Step(float dt, int wanted, bool paused)
         {
-            get
+            Vector3? pet = _pet != null ? _pet() : null;
+            if (!paused) _flock.Step(dt, pet.HasValue ? new System.Numerics.Vector2(pet.Value.x, pet.Value.z) : (System.Numerics.Vector2?)null, wanted);
+            if (!paused && _flock.Startled.Count > 0) Sfx.PlayVaried(SoundId.Flutter, 0.32f, 0.12f);
+            for (int i = 0; i < _bodies.Count; i++)
             {
-                var m = new Material(SceneryUnity.Mat(SceneryMat.Solid)) { name = "Garden_Birds" };
-                m.SetFloat("_Detail", 0.2f);
-                m.SetFloat("_DetailScale", 3f);
-                m.SetFloat("_Relief", 0.002f);
-                return m;
+                GardenBird b = _flock.Birds[i];
+                if (paused || b.State == GardenBird.Mode.Gone) _bodies[i].Hide();
+                else _bodies[i].Show(new Vector3(b.Pos.X, b.Pos.Y, b.Pos.Z), b.Heading, b.Pitch, b.Standing, b.Flap, b.Fold);
             }
+        }
+    }
+
+    /// <summary>Hình 1 con chim nhỏ (vườn + đi dạo dùng chung): đứng = 1 lưới cánh xếp, bay = thân + 2 cánh đập.</summary>
+    public sealed class BirdBody
+    {
+        private readonly Transform _root, _wingL, _wingR;
+        private readonly GameObject _stand, _fly;
+
+        public readonly BirdKind Kind;
+
+        public BirdBody(BirdKind kind, Transform parent, Material feather)
+        {
+            Kind = kind;
+            _root = Prim.Group(parent, "Bird_" + kind);
+            _stand = Part(BirdGen.Standing(kind), _root, "Stand", feather);
+            _fly = Prim.Group(_root, "Fly").gameObject;
+            Part(BirdGen.Flying(kind), _fly.transform, "Body", feather);
+            _wingR = Wing(kind, 1, _fly.transform, feather);
+            _wingL = Wing(kind, -1, _fly.transform, feather);
+            _root.gameObject.SetActive(false);
+        }
+
+        /// <summary>Lông mịn: cùng shader cảnh vật nhưng vân bề mặt nhạt hẳn (vân đá / gỗ làm bụng trắng lấm tấm).</summary>
+        public static Material Feather()
+        {
+            var m = new Material(SceneryUnity.Mat(SceneryMat.Solid)) { name = "Garden_Birds" };
+            m.SetFloat("_Detail", 0.2f);
+            m.SetFloat("_DetailScale", 3f);
+            m.SetFloat("_Relief", 0.002f);
+            return m;
         }
 
         private static GameObject Part(MeshData mesh, Transform parent, string name, Material mat)
@@ -78,30 +95,24 @@ namespace PawAI.Garden.View
             return w;
         }
 
-        /// <param name="wanted">Số chim nên có lúc này (0 = tối / mưa: bay đi).</param>
-        public void Step(float dt, int wanted, bool paused)
+        public void Hide()
         {
-            Vector3? pet = _pet != null ? _pet() : null;
-            if (!paused) _flock.Step(dt, pet.HasValue ? new System.Numerics.Vector2(pet.Value.x, pet.Value.z) : (System.Numerics.Vector2?)null, wanted);
-            if (!paused && _flock.Startled.Count > 0) Sfx.PlayVaried(SoundId.Flutter, 0.32f, 0.12f);
-            for (int i = 0; i < _bodies.Count; i++)
-            {
-                GardenBird b = _flock.Birds[i];
-                Body o = _bodies[i];
-                bool show = !paused && b.State != GardenBird.Mode.Gone;
-                if (o.Root.gameObject.activeSelf != show) o.Root.gameObject.SetActive(show);
-                if (!show) continue;
-                bool standing = b.Standing;
-                if (o.Stand.activeSelf != standing) o.Stand.SetActive(standing);
-                if (o.Fly.activeSelf == standing) o.Fly.SetActive(!standing);
-                o.Root.localPosition = new Vector3(b.Pos.X, b.Pos.Y, b.Pos.Z);
-                o.Root.localRotation = Quaternion.Euler(b.Pitch * Mathf.Rad2Deg, b.Heading * Mathf.Rad2Deg, 0f);
-                if (standing) continue;
-                // khép cánh lướt: cánh ngả ra sau, ép sát thân
-                float up = b.Flap * Mathf.Rad2Deg, back = b.Fold * 68f;
-                o.WingR.localRotation = Quaternion.Euler(0f, back, up);
-                o.WingL.localRotation = Quaternion.Euler(0f, -back, -up);
-            }
+            if (_root.gameObject.activeSelf) _root.gameObject.SetActive(false);
+        }
+
+        /// <param name="heading">Hướng đầu, độ chúc đầu, góc cánh: radian (xem <see cref="GardenBird"/>).</param>
+        public void Show(Vector3 at, float heading, float pitch, bool standing, float flap, float fold)
+        {
+            if (!_root.gameObject.activeSelf) _root.gameObject.SetActive(true);
+            if (_stand.activeSelf != standing) _stand.SetActive(standing);
+            if (_fly.activeSelf == standing) _fly.SetActive(!standing);
+            _root.localPosition = at;
+            _root.localRotation = Quaternion.Euler(pitch * Mathf.Rad2Deg, heading * Mathf.Rad2Deg, 0f);
+            if (standing) return;
+            // khép cánh lướt: cánh ngả ra sau, ép sát thân
+            float up = flap * Mathf.Rad2Deg, back = fold * 68f;
+            _wingR.localRotation = Quaternion.Euler(0f, back, up);
+            _wingL.localRotation = Quaternion.Euler(0f, -back, -up);
         }
     }
 }

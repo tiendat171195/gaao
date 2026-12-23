@@ -53,9 +53,13 @@ namespace PawAI.Walk.View
         private float _sampleIn, _mistGoal;
         private float _rainScale = 1f;   // máy yếu: nửa số hạt mưa (đặt lúc tạo: Unity cấm gọi API trong hàm dựng MonoBehaviour)
         private float _rain, _wet, _cloud, _gust, _wind, _shadow, _mist, _shafts, _fogEnd = FogEnd, _fogStart = FogStart, _motes, _cloudSpeed;
+        private readonly List<int> _drawn = new List<int>();   // các ngôi sao người chơi vừa chạm, nối nhau thành 1 chòm
+        private float _drawnT;
+        private float _puff, _puffGoal, _puffHold;   // đợt gió do người chơi gọi (chạm cỏ, chạm giữa chốn nhỏ)
         private Vector2 _cloudOffset;
         private Vector3 _windDir = new Vector3(0.8f, 0f, 0.6f);
-        private float _emit, _splash, _moteEmit, _stepT, _rainVol = -1f, _waterVol = -1f;
+        private float _emit, _splash, _moteEmit, _stepT, _rainVol = -1f, _streamVol = -1f, _pondVol = -1f, _leafVol = -1f, _callIn = 12f;
+        private WalkTones _tones;
         private int _step;
 
         private readonly Vector3[] _stars = new Vector3[StarCount];
@@ -72,11 +76,19 @@ namespace PawAI.Walk.View
         /// <summary>Vệt nắng xuyên tán cây 0..1 (nắng xiên sáng / chiều, trời quang).</summary>
         public float Shafts => _shafts;
 
+        /// <summary>Số bướm / chuồn chuồn / chim nhỏ nên có lúc này (0 = tối, mưa).</summary>
+        public int Butterflies => _look != null ? _look.Butterflies : 0;
+        public int Dragonflies => _look != null ? _look.Dragonflies : 0;
+        public int Birds => _look != null ? _look.Birds : 0;
+
+        /// <summary>Cảnh đang đi qua (tiếng lá, gió, chim đổi theo).</summary>
+        public WalkZone Zone { get; set; }
+
         /// <summary>Sương sớm đọng trên nước 0..1.</summary>
         public float DawnMist => Atmosphere.PondMist(Hour, _rain, _wind);
 
-        public float Wind => _wind;
-        public float Gust => _gust;
+        public float Wind => Mathf.Clamp01(_wind + 0.5f * _puff);
+        public float Gust => Mathf.Clamp01(_gust + _puff);
         public Vector3 WindDirection => _windDir;
         public Light Sun => _sun;
 
@@ -142,6 +154,13 @@ namespace PawAI.Walk.View
             Apply(_shown);
         }
 
+        /// <summary>Gọi 1 đợt gió lùa qua cỏ cây (0..1): nổi lên nhanh, lặng dần sau vài giây.</summary>
+        public void AddGust(float k)
+        {
+            _puffGoal = Mathf.Max(_puffGoal, Mathf.Clamp01(k));
+            _puffHold = 0.9f;
+        }
+
         // ------------------------------------------------------------------ đọc trời
 
         private void Sample()
@@ -158,7 +177,7 @@ namespace PawAI.Walk.View
             _goal.AmbientSky = Mul(_goal.AmbientSky, lift);
             _goal.AmbientEquator = Mul(_goal.AmbientEquator, lift);
             _goal.AmbientGround = Mul(_goal.AmbientGround, lift);
-            _look = Atmosphere.Compute(now, _weather != null ? _weather.WetnessNow : 0f, _goal.Night, _goal.SunPitch, 0);
+            _look = Atmosphere.Compute(now, _weather != null ? _weather.WetnessNow : 0f, _goal.Night, _goal.SunPitch, WalkLife.MaxButterflies);
             // sương sớm: dày nhất lúc rạng đông, tan dần khi nắng lên
             _mistGoal = Smooth(4.6f, 6f, hour) * (1f - Smooth(7f, 9f, hour));
         }
@@ -214,12 +233,16 @@ namespace PawAI.Walk.View
             _fogStart = Mathf.Lerp(_fogStart, fs, kw);
             _fogEnd = Mathf.Lerp(_fogEnd, fe, kw);
 
+            _puffHold -= dt;
+            if (_puffHold <= 0f) _puffGoal = 0f;
+            _puff = Mathf.MoveTowards(_puff, _puffGoal, dt / (_puffGoal > _puff ? 0.55f : 2.8f));
+
             float t = Time.time;
             _windDir = new Vector3(Mathf.Cos(0.6f + Mathf.Sin(t * 0.03f) * 0.4f), 0f, Mathf.Sin(0.6f + Mathf.Sin(t * 0.03f) * 0.4f));
             _cloudOffset -= new Vector2(_windDir.x, _windDir.z) * (_cloudSpeed * dt);
             if (_cloudOffset.sqrMagnitude > 1e8f) _cloudOffset = Vector2.zero;
 
-            Sfx.Night(_shown.Night, _shown.Birds);
+            Sfx.Night(_shown.Night, _shown.Birds * Mathf.Lerp(1f, _tones.Birds, 0.8f));
             if (_cam == null) return;
             if (_rain > 0.01f) EmitRain(dt);
             DrawSky(t);
@@ -232,8 +255,8 @@ namespace PawAI.Walk.View
         private void LateUpdate()
         {
             // vườn đang dừng vẫn đẩy các giá trị chung này trong Update: đè lại theo trời của chuyến đi
-            Shader.SetGlobalVector("_PawAIWeather", new Vector4(_rain, _wet, _cloud, _gust));
-            Shader.SetGlobalVector("_PawAIWind", new Vector4(_windDir.x, 0f, _windDir.z, _wind));
+            Shader.SetGlobalVector("_PawAIWeather", new Vector4(_rain, _wet, _cloud, Gust));
+            Shader.SetGlobalVector("_PawAIWind", new Vector4(_windDir.x, 0f, _windDir.z, Wind));
             Shader.SetGlobalVector("_PawAICloudShadow", new Vector4(_cloudOffset.x, _cloudOffset.y, CloudScale, _shadow));
             RenderSettings.fogStartDistance = _fogStart;
             RenderSettings.fogEndDistance = _fogEnd;
@@ -332,6 +355,7 @@ namespace PawAI.Walk.View
             float fade = Smooth(0.35f, 0.85f, Night) * clear;
             if (fade <= 0.01f) return;
             Vector3 eye = _cam.transform.position;
+            DrawConstellation(eye, fade, t);
             for (int i = 0; i < StarCount; i++)
             {
                 float tw = 0.55f + 0.45f * Mathf.Sin(t * (1.3f + (i % 7) * 0.35f) + _starPhase[i]);
@@ -357,6 +381,57 @@ namespace PawAI.Walk.View
             float ma = Smooth(0.4f, 0.85f, Night) * (1f - 0.7f * Smooth(0.6f, 1f, _cloud)) * (1f - 0.8f * _rain);
             _fx.Draw(new Glow { Pos = mp, Size = 34f, Color = new Color(0.45f, 0.52f, 0.7f, 0.35f * ma), Shape = GlowShape.Dot });
             _fx.Draw(new Glow { Pos = mp, Size = 9f, Color = new Color(1.25f, 1.22f, 1.1f, 0.95f * ma), Opacity = 0.6f, Shape = GlowShape.Dot });
+        }
+
+        /// <summary>
+        /// Chạm 1 ngôi sao trên trời đêm: ngôi gần hướng `dir` nhất sáng bừng, nối với ngôi vừa chạm trước đó thành chòm sao riêng của người chơi (tan sau ~16 giây).
+        /// `high` = sao ở thấp 0 .. cao 1. false = ban ngày, mây mưa, hoặc chỗ đó không có sao.
+        /// </summary>
+        public bool TouchStar(Vector3 dir, out Vector3 at, out float high)
+        {
+            at = default;
+            high = 0f;
+            if (_cam == null || Night < 0.6f || _rain > 0.2f || _cloud > 0.85f) return false;
+            int best = -1;
+            float close = Mathf.Cos(7f * Mathf.Deg2Rad);
+            for (int i = 0; i < StarCount; i++)
+            {
+                float d = Vector3.Dot(dir.normalized, _stars[i]);
+                if (d <= close || _stars[i].y < 0.12f || (_drawn.Count > 0 && _drawn[_drawn.Count - 1] == i)) continue;
+                close = d;
+                best = i;
+            }
+            if (best < 0) return false;
+            if (_drawnT > 16f) _drawn.Clear();
+            if (_drawn.Count >= 9) _drawn.RemoveAt(0);
+            _drawn.Add(best);
+            _drawnT = 0f;
+            at = _cam.transform.position + _stars[best] * StarDist;
+            high = Mathf.Clamp01((_stars[best].y - 0.1f) / 0.75f);
+            _fx.Twinkle(at, new Color(1.3f, 1.35f, 1.7f, 1f), 11f, 0.9f, 60f);
+            return true;
+        }
+
+        private void DrawConstellation(Vector3 eye, float fade, float t)
+        {
+            if (_drawn.Count == 0) return;
+            _drawnT += Time.deltaTime;
+            float a = fade * Smooth(18f, 13f, _drawnT);
+            if (a <= 0.01f)
+            {
+                if (_drawnT > 18f) _drawn.Clear();
+                return;
+            }
+            for (int i = 0; i < _drawn.Count; i++)
+            {
+                Vector3 p = eye + _stars[_drawn[i]] * StarDist;
+                _fx.Draw(new Glow { Pos = p, Size = 5.2f, Color = new Color(1.2f, 1.25f, 1.6f, 0.9f * a), Shape = GlowShape.Star, Angle = t * 12f + i * 30f });
+                _fx.Draw(new Glow { Pos = p, Size = 9f, Color = new Color(0.5f, 0.6f, 1f, 0.35f * a), Shape = GlowShape.Dot });
+                if (i == 0) continue;
+                Vector3 q = eye + _stars[_drawn[i - 1]] * StarDist, d = p - q;
+                float grow = i == _drawn.Count - 1 ? Smooth(0f, 0.5f, _drawnT) : 1f;   // nét mới kéo dần ra từ ngôi trước
+                _fx.Draw(new Glow { Pos = q + d * (0.5f * grow), Axis = d * Mathf.Max(0.02f, grow), Size = 0.75f, Color = new Color(0.75f, 0.85f, 1.3f, 0.5f * a), Shape = GlowShape.Streak, Facing = GlowFacing.Axis });
+            }
         }
 
         // ------------------------------------------------------------------ đèn lồng
@@ -442,24 +517,27 @@ namespace PawAI.Walk.View
 
         private void Sounds(float dt)
         {
-            float rainVol = _rain > 0.01f ? 0.12f + 0.33f * _rain : 0f;
-            if (Mathf.Abs(rainVol - _rainVol) > 0.02f || (rainVol <= 0f) != (_rainVol <= 0f))
-            {
-                _rainVol = rainVol;
-                Sfx.Loop(LoopId.Rain, rainVol > 0f, rainVol);
-            }
+            Loop(LoopId.Rain, ref _rainVol, _rain > 0.01f ? 0.12f + 0.33f * _rain : 0f);
             if (_petFeet == null) return;
             Vector3 pet = _stage.InverseTransformPoint(_petFeet());
-            // suối róc rách: to dần khi bé tới gần (14 m thì im), ao lặng hơn
-            float ds = _map.Stream != null ? _map.StreamDistance(pet.x, pet.z, 16f, out _) : 99f;
-            float stream = 0.32f * (1f - Smooth(1.5f, 14f, ds));
-            float dp = _map.PondRadius > 0f ? new NVec2(pet.x - _map.PondCenter.X, pet.z - _map.PondCenter.Y).Length() - _map.PondRadius : 99f;
-            float pond = 0.18f * (1f - Smooth(0f, 9f, dp));
-            float water = Mathf.Max(stream, pond) * (1f - 0.4f * _rain);
-            if (Mathf.Abs(water - _waterVol) > 0.015f || (water <= 0.01f) != (_waterVol <= 0.01f))
+            // tiếng của từng chỗ: suối, thác, ao theo khoảng cách; lá, gió, chim theo cảnh (WalkSoundscape). Sang cảnh khác thì đổi dần trong ~2 giây
+            WalkTones to = WalkSoundscape.At(_map, new NVec2(pet.x, pet.z), Zone, Wind, _puff, Night, _rain);
+            float ease = _tones.Wind <= 0f ? 1f : 1f - Mathf.Exp(-dt * 1.4f);
+            _tones.Stream = to.Stream;
+            _tones.Pond = to.Pond;
+            _tones.Leaves = Mathf.Lerp(_tones.Leaves, to.Leaves, ease);
+            _tones.Wind = Mathf.Lerp(_tones.Wind, to.Wind, ease);
+            _tones.Birds = Mathf.Lerp(_tones.Birds, to.Birds, ease);
+            Loop(LoopId.Stream, ref _streamVol, _tones.Stream);
+            Loop(LoopId.Pond, ref _pondVol, _tones.Pond);
+            Loop(LoopId.Leaves, ref _leafVol, _tones.Leaves);
+            Sfx.WindScale(_tones.Wind);
+            if ((_callIn -= dt) <= 0f)   // lâu lâu có tiếng cu gáy, gõ kiến vọng từ xa
             {
-                _waterVol = water;
-                Sfx.Loop(LoopId.Pond, water > 0.01f, water);
+                _callIn = Random.Range(13f, 34f);
+                float pan = Random.Range(-0.75f, 0.75f), roll = Random.value * Mathf.Max(1f, to.Dove + to.Pecker);
+                if (roll < to.Dove) Sfx.Play(SoundId.Dove, Random.Range(0.09f, 0.16f), Random.Range(0.94f, 1.05f), pan);
+                else if (roll < to.Dove + to.Pecker) Sfx.Play(SoundId.Pecker, Random.Range(0.08f, 0.14f), Random.Range(0.92f, 1.08f), pan);
             }
             // bước chân: nhẹ trên cỏ, rõ hơn khi qua cầu gỗ / đá bước
             float speed = _petSpeed != null ? _petSpeed() : 0f;
@@ -477,6 +555,14 @@ namespace PawAI.Walk.View
             Sfx.Play(s, vol, hard ? Random.Range(0.75f, 0.85f) : Random.Range(0.92f, 1.08f));
         }
 
+        /// <summary>Đổi độ to tiếng lặp khi khác hẳn lần trước (khỏi ghi mỗi khung hình).</summary>
+        private static void Loop(LoopId id, ref float shown, float v)
+        {
+            if (Mathf.Abs(v - shown) <= 0.012f && (v <= 0.01f) == (shown <= 0.01f)) return;
+            shown = v;
+            Sfx.Loop(id, v > 0.01f, v);
+        }
+
         // ------------------------------------------------------------------ về vườn
 
         /// <summary>Tắt tiếng riêng của chuyến đi (mưa, suối) và trả đèn mặt trời + ánh sáng môi trường cho vườn.</summary>
@@ -486,6 +572,9 @@ namespace PawAI.Walk.View
             _saved = false;
             Sfx.Loop(LoopId.Rain, false);
             Sfx.Loop(LoopId.Pond, false);
+            Sfx.Loop(LoopId.Stream, false);
+            Sfx.Loop(LoopId.Leaves, false);
+            Sfx.WindScale(1f);
             if (_sun != null)
             {
                 _sun.transform.rotation = _sunRot0;

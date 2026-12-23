@@ -55,6 +55,9 @@ namespace PawAI.Core.Unity
         /// <summary>Nền vườn: gió + lá + chim (tắt khi vào màn đấu).</summary>
         public static void Ambience(bool on) => Runner.Ambience = on;
 
+        /// <summary>Gió nền to hơn (đỉnh đồi trống) hay nhỏ hơn (giữa rừng) bình thường; 1 = như vườn. Đi dạo về phải trả lại 1.</summary>
+        public static void WindScale(float k) => Runner.WindScale = k;
+
         /// <summary>
         /// Ngày / đêm của nền vườn (Phase 10.1, vườn gọi mỗi frame): `night` 0..1 (1 = đêm hẳn: dế kêu, gió nhỏ, cú mèo),
         /// `birds` 0..1 = chim hót nhiều hay ít (bình minh rộn ràng, đêm im).
@@ -94,6 +97,7 @@ namespace PawAI.Core.Unity
         private bool _soundOn = true, _musicOn = true;
 
         public bool Ambience { get; set; }
+        public float WindScale { get; set; } = 1f;
 
         public bool SoundOn
         {
@@ -265,7 +269,7 @@ namespace PawAI.Core.Unity
 
         private void UpdateLoops(float dt)
         {
-            float ambienceWind = Ambience ? 0.22f * (1f - 0.45f * _night) : 0f;   // đêm gió lặng hơn
+            float ambienceWind = Ambience ? Mathf.Min(0.5f, 0.22f * (1f - 0.45f * _night) * WindScale) : 0f;   // đêm gió lặng hơn
             _loopTarget[LoopId.Wind] = ambienceWind;
             if (ambienceWind > 0f && !_loops.ContainsKey(LoopId.Wind) && _clips.ContainsKey(LoopKey + (int)LoopId.Wind))
                 SetLoop(LoopId.Wind, true, ambienceWind);

@@ -142,12 +142,14 @@ namespace PawAI.Garden.Scenery
 
         private readonly Random _rng;
         private readonly Vector2 _min, _max;
+        private readonly float _ground;
         private Vector3 _goal;
         private float _timer, _flap, _wob, _speed;
 
-        /// <summary>`min` / `max` = vùng bay (mặt phẳng XZ, trong rào vườn).</summary>
-        public ButterflyFlight(int seed, Vector2 min, Vector2 max)
+        /// <summary>`min` / `max` = vùng bay (mặt phẳng XZ, trong rào vườn), `ground` = độ cao mặt đất ở đó (vườn = 0).</summary>
+        public ButterflyFlight(int seed, Vector2 min, Vector2 max, float ground = 0f)
         {
+            _ground = ground;
             _rng = new Random(seed);
             _min = min;
             _max = max;
@@ -260,7 +262,7 @@ namespace PawAI.Garden.Scenery
         private void Enter(IReadOnlyList<Vector3> flowers)
         {
             State = Mode.Flying;
-            Pos = new Vector3(R(_min.X, _max.X), 3.5f, R(_min.Y, _max.Y));
+            Pos = new Vector3(R(_min.X, _max.X), _ground + 3.5f, R(_min.Y, _max.Y));
             Vel = new Vector3(0f, -0.3f, 0f);
             if (flowers != null && flowers.Count > 0) PickFlower(flowers, -1);
             else Wander();
@@ -304,7 +306,7 @@ namespace PawAI.Garden.Scenery
         private void Wander()
         {
             Target = -1;
-            _goal = new Vector3(R(_min.X, _max.X), R(0.5f, 1.4f), R(_min.Y, _max.Y));
+            _goal = new Vector3(R(_min.X, _max.X), _ground + R(0.5f, 1.4f), R(_min.Y, _max.Y));
         }
     }
 

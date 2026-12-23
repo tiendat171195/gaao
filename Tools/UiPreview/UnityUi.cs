@@ -809,6 +809,7 @@ namespace PawAI.Core.Unity
     /// <summary>Không có tiếng ngoài Unity.</summary>
     public static class Sfx
     {
+        public static void WindScale(float k) { }
         public static void Play(Audio.SoundId id, float volume = 1f, float pitch = 1f, float pan = 0f) { }
         public static void PlayVaried(Audio.SoundId id, float volume = 1f, float jitter = 0.07f) { }
         public static void Again(Audio.SoundId id, float volume, float pitch = 1f, float pan = 0f) { }

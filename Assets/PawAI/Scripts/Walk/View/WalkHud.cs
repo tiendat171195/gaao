@@ -9,22 +9,25 @@ namespace PawAI.Walk.View
     /// <summary>
     /// Giao diện đi dạo: thật ít để nhìn cảnh. Viên tên tuyến trên cùng, nút Về nhà góc phải, dòng gợi ý mờ dần ở dưới,
     /// 2 nút chọn lối khi sắp tới ngã rẽ (chữ theo biển chỉ đường), màn mờ chuyển cảnh lúc ra / về. Không thẻ chặn màn hình.
+    /// 23/12: ô nút giữa màn hiện "Ngồi nghỉ" hoặc "Theo bé" (không bao giờ cả hai), tới chốn nhỏ thì tên chốn hiện lên vài giây rồi tan, còn 1 nút Đi tiếp.
     /// Chỉ hiển thị, không có luật.
     /// </summary>
     public sealed class WalkHud : MonoBehaviour
     {
         private Canvas _canvas;
-        private RectTransform _safe, _forkRoot, _chrome, _snap;
-        private Text _title, _hint, _fadeText;
-        private CanvasGroup _hintGroup, _forkGroup, _chromeGroup, _restGroup, _replyGroup, _snapGroup;
+        private RectTransform _safe, _forkRoot, _chrome, _snap, _place, _placeLine;
+        private Text _title, _hint, _fadeText, _placeName, _placeNote;
+        private CanvasGroup _hintGroup, _forkGroup, _chromeGroup, _restGroup, _replyGroup, _snapGroup, _joinGroup, _onwardGroup, _placeGroup, _titleGroup;
         private Image _fade, _flash;
         private RawImage _snapPhoto;
-        private Button _home, _photo, _rest, _reply;
+        private Button _home, _photo, _rest, _reply, _join, _onward;
+        private Action _onJoin, _onOnward;
+        private string _titleNext, _joinLabel;
         private readonly Button[] _fork = new Button[2];
         private readonly Action<int>[] _forkPick = new Action<int>[2];
         private float _hintT, _hintA, _forkA, _fadeA, _fadeTarget, _fadeSpeed = 2f;
-        private float _chromeA = 1f, _restA, _replyA, _flashA, _snapT;
-        private bool _forkOn, _calm, _restOn, _replyOn;
+        private float _chromeA = 1f, _restA, _replyA, _flashA, _snapT, _joinA, _onwardA, _placeT = -1f, _titleA = 1f;
+        private bool _forkOn, _calm, _restOn, _replyOn, _joinOn, _onwardOn;
 
         /// <summary>Màn mờ đang phủ kín (đang chuyển cảnh).</summary>
         public bool Covered => _fadeA > 0.98f;
@@ -56,6 +59,7 @@ namespace PawAI.Walk.View
             Ui.Place(leaf.rectTransform, new Vector2(0f, 0.5f), new Vector2(46f, 0f), new Vector2(40f, 40f));
             _title = Ui.Fit(BattleUi.Outlined(pill.rectTransform, title, 32, Color.white, TextAnchor.MiddleLeft, 2f), 18);
             Ui.Stretch(_title.rectTransform, 84f, 4f, 24f, 4f);
+            _titleGroup = _title.gameObject.AddComponent<CanvasGroup>();
 
             _home = Ui.Button(_chrome, "Về nhà", UiStyle.Light, new Vector2(220f, 84f), UiIcon.Home, 28);
             Ui.Place((RectTransform)_home.transform, new Vector2(1f, 1f), new Vector2(-130f, -70f), new Vector2(220f, 84f));
@@ -73,6 +77,24 @@ namespace PawAI.Walk.View
             _restGroup.alpha = 0f;
             _rest.onClick.AddListener(() => onRest?.Invoke());
             _rest.gameObject.SetActive(false);
+
+            // bé đánh hơi ra lối cỏ rạp: rủ bạn đi theo (cùng ô với Ngồi nghỉ)
+            _join = Ui.Button(_chrome, "Theo bé", UiStyle.Mint, new Vector2(560f, 124f), UiIcon.Paw, 34, -1f, "Join");
+            Ui.Place((RectTransform)_join.transform, new Vector2(0.5f, 0f), new Vector2(0f, 660f), new Vector2(560f, 124f));
+            _joinGroup = _join.gameObject.AddComponent<CanvasGroup>();
+            _joinGroup.alpha = 0f;
+            _join.onClick.AddListener(() => _onJoin?.Invoke());
+            _join.gameObject.SetActive(false);
+
+            // ở chốn nhỏ: 1 nút nhỏ sát mép dưới để đi tiếp, không che cảnh và chỗ chạm
+            _onward = Ui.Button(_safe, "Đi tiếp", UiStyle.Light, new Vector2(300f, 96f), UiIcon.Next, 30, -1f, "Onward");
+            Ui.Place((RectTransform)_onward.transform, new Vector2(0.5f, 0f), new Vector2(0f, 110f), new Vector2(300f, 96f));
+            _onwardGroup = _onward.gameObject.AddComponent<CanvasGroup>();
+            _onwardGroup.alpha = 0f;
+            _onward.onClick.AddListener(() => _onOnward?.Invoke());
+            _onward.gameObject.SetActive(false);
+
+            BuildPlace();
 
             // trả lời bé (lúc ngồi nghỉ bé hỏi thăm bạn): nằm ngoài lớp nút nên vẫn hiện khi mọi thứ mờ đi
             _reply = Ui.Button(_safe, "Trả lời bé", UiStyle.Coral, new Vector2(400f, 116f), UiIcon.Chat, 32, -1f, "Reply");
@@ -135,7 +157,44 @@ namespace PawAI.Walk.View
             SetFade(0f, 0f, null);
         }
 
-        public void SetTitle(string text) => _title.text = text;
+        /// <summary>Tên chốn nhỏ: 1 dải tối mờ mép, tên to, nét mảnh kéo ra 2 bên, 1 dòng nhỏ bên dưới. Chỉ để đọc, không chặn chạm.</summary>
+        private void BuildPlace()
+        {
+            _place = Ui.Node(_safe, "Place");
+            Ui.Place(_place, new Vector2(0.5f, 1f), new Vector2(0f, -400f), new Vector2(1000f, 260f));
+            _placeGroup = _place.gameObject.AddComponent<CanvasGroup>();
+            _placeGroup.alpha = 0f;
+            _placeGroup.blocksRaycasts = false;
+            _placeGroup.interactable = false;
+            Image shade = Ui.Img(_place, UiSprites.SoftGlow(), new Color(0.05f, 0.03f, 0.09f, 0.62f), "Shade");
+            Ui.Place(shade.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1320f, 430f));
+            shade.raycastTarget = false;
+            _placeName = Ui.Fit(BattleUi.Outlined(_place, "", 66, Color.white, TextAnchor.MiddleCenter, 2.5f), 36);
+            Ui.Place(_placeName.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(920f, 96f));
+            Image line = Ui.Rounded(_place, UiTheme.Gold, 2f, "Line");
+            _placeLine = line.rectTransform;
+            Ui.Place(_placeLine, new Vector2(0.5f, 0.5f), new Vector2(0f, -22f), new Vector2(300f, 4f));
+            line.raycastTarget = false;
+            _placeNote = Ui.Fit(BattleUi.Outlined(_place, "", 32, new Color(1f, 0.96f, 0.86f, 1f), TextAnchor.MiddleCenter, 1.5f), 22);
+            Ui.Place(_placeNote.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -62f), new Vector2(900f, 52f));
+            _place.gameObject.SetActive(false);
+        }
+
+        /// <summary>Hiện tên chốn nhỏ vừa tới (tan sau ~5 giây).</summary>
+        public void Place(string name, string note)
+        {
+            _placeName.text = name ?? "";
+            _placeNote.text = note ?? "";
+            _placeT = 0f;
+            _place.gameObject.SetActive(true);
+        }
+
+        /// <summary>Tên hiện ở viên trên cùng: mờ đi rồi hiện chữ mới (đi qua cảnh khác thì tên đổi theo).</summary>
+        public void SetTitle(string text)
+        {
+            if (string.IsNullOrEmpty(text) || text == (_titleNext ?? _title.text)) return;
+            _titleNext = text;
+        }
 
         /// <summary>Hiện 1 dòng gợi ý (tự mờ đi sau `seconds`).</summary>
         public void Hint(string text, float seconds = 4f)
@@ -176,6 +235,28 @@ namespace PawAI.Walk.View
             if (on == _restOn) return;
             _restOn = on;
             if (on) _rest.gameObject.SetActive(true);
+        }
+
+        /// <summary>Hiện nút rủ vào chốn nhỏ (chữ + việc khi bấm); label null = ẩn.</summary>
+        public void Join(string label, Action onClick = null)
+        {
+            bool on = !string.IsNullOrEmpty(label);
+            if (on)
+            {
+                if (label != _joinLabel) Ui.SetLabel(_join, _joinLabel = label);
+                _onJoin = onClick;
+                if (!_join.gameObject.activeSelf) _join.gameObject.SetActive(true);
+            }
+            _joinOn = on;
+        }
+
+        /// <summary>Hiện nút Đi tiếp lúc bé ngồi ở chốn nhỏ; null = ẩn.</summary>
+        public void Onward(Action onClick)
+        {
+            _onwardOn = onClick != null;
+            if (!_onwardOn) return;
+            _onOnward = onClick;
+            _onward.gameObject.SetActive(true);
         }
 
         /// <summary>Hiện / ẩn nút Trả lời bé (bé vừa hỏi thăm bạn lúc ngồi nghỉ).</summary>
@@ -234,6 +315,20 @@ namespace PawAI.Walk.View
             _restGroup.alpha = _restA;
             _restGroup.interactable = _restGroup.blocksRaycasts = _restOn;
             if (!_restOn && _restA <= 0f && _rest.gameObject.activeSelf) _rest.gameObject.SetActive(false);
+            Fade(_join, _joinGroup, ref _joinA, _joinOn, dt * 3f);
+            Fade(_onward, _onwardGroup, ref _onwardA, _onwardOn, dt * 2f);
+            if (_titleNext != null)
+            {
+                _titleA = Mathf.MoveTowards(_titleA, 0f, dt * 2.5f);
+                if (_titleA <= 0f)
+                {
+                    _title.text = _titleNext;
+                    _titleNext = null;
+                }
+            }
+            else _titleA = Mathf.MoveTowards(_titleA, 1f, dt * 1.6f);
+            _titleGroup.alpha = _titleA;
+            if (_placeT >= 0f) TickPlace(dt);
             _replyA = Mathf.MoveTowards(_replyA, _replyOn ? 1f : 0f, dt * 2.5f);
             _replyGroup.alpha = _replyA;
             _replyGroup.interactable = _replyGroup.blocksRaycasts = _replyOn;
@@ -256,6 +351,29 @@ namespace PawAI.Walk.View
                 _snap.localRotation = Quaternion.Euler(0f, 0f, 4f);
                 if (_snapT <= 0f) _snap.gameObject.SetActive(false);
             }
+        }
+
+        private static void Fade(Button b, CanvasGroup g, ref float a, bool on, float step)
+        {
+            a = Mathf.MoveTowards(a, on ? 1f : 0f, step);
+            g.alpha = a;
+            g.interactable = g.blocksRaycasts = on;
+            if (!on && a <= 0f && b.gameObject.activeSelf) b.gameObject.SetActive(false);
+        }
+
+        /// <summary>Tên chốn nhỏ: hiện dần + trồi nhẹ lên, nét vàng kéo từ giữa ra, giữ vài giây rồi tan.</summary>
+        private void TickPlace(float dt)
+        {
+            const float In = 1f, Hold = 3.4f, Out = 1.3f;
+            _placeT += dt;
+            float a = Mathf.SmoothStep(0f, 1f, _placeT / In) * (1f - Mathf.SmoothStep(0f, 1f, (_placeT - In - Hold) / Out));
+            _placeGroup.alpha = a;
+            float k = Mathf.SmoothStep(0f, 1f, _placeT / 1.4f);
+            _placeName.rectTransform.anchoredPosition = new Vector2(0f, Mathf.Lerp(18f, 40f, k));
+            _placeLine.sizeDelta = new Vector2(Mathf.Lerp(20f, 340f, k), 4f);
+            if (_placeT < In + Hold + Out) return;
+            _placeT = -1f;
+            _place.gameObject.SetActive(false);
         }
 
         private void OnDestroy()

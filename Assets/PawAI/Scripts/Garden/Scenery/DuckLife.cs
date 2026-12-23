@@ -50,7 +50,7 @@ namespace PawAI.Garden.Scenery
         private const float TrailStep = 0.05f, DipSeconds = 3.4f;
         private const int TrailLength = 60;
 
-        private readonly GardenTerrain _terrain;
+        private readonly IPondWater _water;
         private readonly SceneryRng _rnd;
         private readonly List<Duck> _ducks = new List<Duck>();
         private readonly List<Vector3> _things = new List<Vector3>();   // x, z, bán kính vật nổi / nhô phải tránh
@@ -72,17 +72,17 @@ namespace PawAI.Garden.Scenery
         /// <summary>Các chỗ thoáng vịt mẹ ghé qua (test xem).</summary>
         public IReadOnlyList<Vector2> OpenSpots => _open;
 
-        public DuckFamily(GardenTerrain terrain, IReadOnlyList<SceneryItem> items, int chicks, int seed = 51)
+        public DuckFamily(IPondWater water, IReadOnlyList<SceneryItem> items, int chicks, int seed = 51)
         {
-            _terrain = terrain;
+            _water = water;
             _rnd = new SceneryRng(seed);
-            PondShape pond = terrain.Pond;
+            PondShape pond = water.Shape;
             if (items != null)
                 foreach (SceneryItem it in items)
                 {
                     var q = new Vector2(it.Pos.X, it.Pos.Z);
                     if (Vector2.Distance(q, pond.Center) > pond.Radius0 + 1f) continue;
-                    if (it.Kind == PropKind.Rock && it.Pos.Y + it.Size.Y > terrain.WaterLevel - 0.09f) _things.Add(new Vector3(q.X, q.Y, Math.Max(it.Size.X, it.Size.Z) * 0.5f));
+                    if (it.Kind == PropKind.Rock && it.Pos.Y + it.Size.Y > water.Level - 0.09f) _things.Add(new Vector3(q.X, q.Y, Math.Max(it.Size.X, it.Size.Z) * 0.5f));
                     else if (it.Kind == PropKind.Lotus) _things.Add(new Vector3(q.X, q.Y, 0.26f * it.Scale));
                     else if (it.Kind == PropKind.Reeds) _things.Add(new Vector3(q.X, q.Y, 0.28f * it.Scale));
                     else if (it.Kind == PropKind.LilyPad) _things.Add(new Vector3(q.X, q.Y, it.Scale * 0.92f));
@@ -110,8 +110,8 @@ namespace PawAI.Garden.Scenery
         /// <summary>Còn cách bờ / nước quá nông / vật nổi gần nhất bao xa (m); âm = không nổi được ở đó.</summary>
         public float Room(Vector2 p)
         {
-            Vector2 d = p - _terrain.Pond.Center;
-            float room = Math.Min(_terrain.Pond.ShoreRadius((float)Math.Atan2(d.Y, d.X)) - d.Length() - 0.1f, (_terrain.WaterDepth(p) - 0.14f) * 1.2f);
+            Vector2 d = p - _water.Shape.Center;
+            float room = Math.Min(_water.Shape.ShoreRadius((float)Math.Atan2(d.Y, d.X)) - d.Length() - 0.1f, (_water.DepthAt(p) - 0.14f) * 1.2f);
             foreach (Vector3 s in _things) room = Math.Min(room, Vector2.Distance(p, new Vector2(s.X, s.Y)) - s.Z);
             return room;
         }
@@ -150,7 +150,7 @@ namespace PawAI.Garden.Scenery
         /// <summary>Chỗ ngủ: gần bụi sen / lau nhất mà vẫn thoáng.</summary>
         private Vector2 Quietest()
         {
-            Vector2 best = _terrain.Pond.Center;
+            Vector2 best = _water.Shape.Center;
             float near = float.MaxValue;
             foreach (Vector2 q in _open)
             {
@@ -182,7 +182,8 @@ namespace PawAI.Garden.Scenery
 
         /// <param name="pet">Chỗ bé (x, z), null = không có bé.</param>
         /// <param name="night">0 = ngày, 1 = đêm.</param>
-        public void Step(float dt, Vector2? pet, float night = 0f)
+        /// <param name="dry">Bé đang ở trên cầu gỗ giữa mặt nước chứ không bơi.</param>
+        public void Step(float dt, Vector2? pet, float night = 0f, bool dry = false)
         {
             Dips.Clear();
             if (dt <= 0f || _ducks.Count == 0) return;
@@ -192,7 +193,7 @@ namespace PawAI.Garden.Scenery
             float gap = pet.HasValue ? Vector2.Distance(pet.Value, m.Pos) : 99f;
             foreach (Duck d in _ducks)
                 if (pet.HasValue) gap = Math.Min(gap, Vector2.Distance(pet.Value, d.Pos) + (d.Mother ? 0f : 0.15f));
-            bool crowd = pet.HasValue && (gap < ShyOf || (_terrain.Pond.Contains(pet.Value) && gap < ShyOf + 0.7f));
+            bool crowd = pet.HasValue && (gap < ShyOf || (!dry && _water.Shape.Contains(pet.Value) && gap < ShyOf + 0.7f));
             if (crowd && (State != Mode.Flee || _left <= 0f)) Flee(pet.Value);
             else if (State == Mode.Flee && !crowd && (_route.Count == 0 || _left <= -2f)) Rest(_rnd.Range(3f, 7f));
             else if (State != Mode.Flee && night > 0.6f && State != Mode.Sleep) Head(_bed, Mode.Sleep);

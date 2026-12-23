@@ -48,6 +48,9 @@ namespace PawAI.Core.Audio
 
         // ---- đi dạo 23/12: chốn nhỏ (SoundSynth.Walk.cs) ----
         ChimeTube, GlowNote, Bowl, LampLight, StoneSet, Creak, WaterDrop, Sniff, Discover, Frog, Breeze,
+
+        // ---- đi dạo 23/12: tiếng vọng từ xa trong rừng ----
+        Dove, Pecker,
     }
 
     /// <summary>Tiếng lặp: gió + lá (nền vườn), nước hồ, tắm, thở khi ngủ, gừ gừ khi được vuốt ve, dế kêu ban đêm (Phase 10.1), suối róc rách + thác đổ (16/12).</summary>
@@ -165,6 +168,8 @@ namespace PawAI.Core.Audio
                 case SoundId.Discover: return Discover();
                 case SoundId.Frog: return Frog();
                 case SoundId.Breeze: return Breeze();
+                case SoundId.Dove: return Dove();
+                case SoundId.Pecker: return Pecker();
                 default: return Gong();
             }
         }

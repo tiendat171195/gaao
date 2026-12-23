@@ -26,7 +26,7 @@ namespace PawAI.Garden.View
         private readonly List<Fly> _flies = new List<Fly>();
         private readonly List<NVec3> _perches = new List<NVec3>();
         private QuadBatch _mesh;
-        private GardenScenery _scenery;
+        private Action<Vector3, float> _splash;
         private GardenLotusBloom _lotus;
         private Func<Vector3?> _pet;
         private int _staticPerches;
@@ -43,18 +43,12 @@ namespace PawAI.Garden.View
 
         public static GardenDragonflies Create(Transform parent, GardenScenery scenery, Func<Vector3?> pet, GardenLotusBloom lotus, int max)
         {
-            if (scenery == null || scenery.Terrain == null || max <= 0) return null;
-            Material mat = AtmosphereTex.Card("Garden_Dragonflies", AtmosphereTex.Dragonfly, 0.4f);
-            if (mat == null) return null;
-            var go = new GameObject("Dragonflies");
-            go.transform.SetParent(parent, false);
-            go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-            var d = go.AddComponent<GardenDragonflies>();
-            d._scenery = scenery;
-            d._lotus = lotus;
-            d._pet = pet;
+            if (scenery == null || scenery.Terrain == null) return null;
             GardenTerrain t = scenery.Terrain;
-            float radius = t.Pond.Radius0 * 0.85f;
+            GardenDragonflies d = Create(parent, t.Pond.Center, t.Pond.Radius0 * 0.85f, t.WaterLevel, pet, scenery.Splash, max);
+            if (d == null) return null;
+            d.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            d._lotus = lotus;
             // chỗ đậu: ngọn cỏ nến / lau quanh ao (bông sen lấy từ GardenLotusBloom mỗi lần bước: bông nở / khép)
             if (scenery.Plan != null)
                 foreach (SceneryItem it in scenery.Plan.Items)
@@ -65,15 +59,36 @@ namespace PawAI.Garden.View
                     d._perches.Add(it.Pos + new NVec3(0f, 0.72f * it.Scale, 0f));
                 }
             d._staticPerches = d._perches.Count;
+            return d;
+        }
+
+        /// <summary>Đàn chuồn chuồn trên 1 mặt nước bất kỳ; mọi toạ độ tính trong khung `parent`.</summary>
+        public static GardenDragonflies Create(Transform parent, System.Numerics.Vector2 center, float radius, float level, Func<Vector3?> pet, Action<Vector3, float> splash, int max)
+        {
+            if (max <= 0) return null;
+            Material mat = AtmosphereTex.Card("Garden_Dragonflies", AtmosphereTex.Dragonfly, 0.4f);
+            if (mat == null) return null;
+            var go = new GameObject("Dragonflies");
+            go.transform.SetParent(parent, false);
+            var d = go.AddComponent<GardenDragonflies>();
+            d._splash = splash;
+            d._pet = pet;
             for (int i = 0; i < max; i++)
                 d._flies.Add(new Fly
                 {
-                    Flight = new DragonflyFlight(2000 + i * 53, t.Pond.Center, radius, t.WaterLevel),
+                    Flight = new DragonflyFlight(2000 + i * 53, center, radius, level),
                     Kind = i % 3,
                     Size = 0.9f + 0.25f * Mathf.Repeat(i * 0.618f, 1f),
                 });
-            d._mesh = QuadBatch.Create(go.transform, "DragonflyMesh", mat, max * 5);
+            d._mesh = QuadBatch.Create(go.transform, "DragonflyMesh", mat, max * 5).Local();
             return d;
+        }
+
+        /// <summary>Thêm chỗ đậu (ngọn cỏ nến, đài sen).</summary>
+        public void AddPerch(NVec3 at)
+        {
+            _perches.Insert(_staticPerches, at);
+            _staticPerches++;
         }
 
         /// <param name="wanted">Số chuồn chuồn nên có lúc này (0 = tối / mưa: bay đi hết).</param>
@@ -89,7 +104,7 @@ namespace PawAI.Garden.View
             {
                 Fly f = _flies[i];
                 f.Flight.Step(dt, _perches, petN, i < wanted);
-                if (f.Flight.Dipped) _scenery.Splash(new Vector3(f.Flight.Pos.X, f.Flight.Pos.Y, f.Flight.Pos.Z), 0.35f);
+                if (f.Flight.Dipped) _splash?.Invoke(new Vector3(f.Flight.Pos.X, f.Flight.Pos.Y, f.Flight.Pos.Z), 0.35f);
                 if (f.Flight.State == DragonflyFlight.Mode.Gone) continue;
                 Draw(f);
             }

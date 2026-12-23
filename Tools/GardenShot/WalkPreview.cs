@@ -16,6 +16,7 @@ namespace GardenShot
 /// Chụp cảnh ĐI DẠO (23/12): đúng WalkWorld + WalkSkyView + WalkCamera của game. Tên cảnh: w&lt;đoạn đường&gt;_&lt;mét&gt;[l|r]@&lt;giờ&gt;, vd w0_12@9,
 /// w1_30l@17 (l / r = người chơi kéo nhìn sang trái / phải 75 độ); n&lt;số&gt;@&lt;giờ&gt; = chốn nhỏ (bé đứng đúng chỗ, camera chốn nhỏ);
 /// t&lt;số&gt;_&lt;mét&gt; = trên lối cỏ rạp vào chốn nhỏ; e&lt;số&gt; = từ đường mòn nhìn vào lối rẽ. Gọi: tham số -walk.
+/// d&lt;đoạn đường&gt;_&lt;mét&gt; = bé đi tới đúng mét đó (chim giữa đường thấy bé tới, bướm bay theo hoa phía trước), "-poke=x,y" = vài giây cuối chạm liên tục vào chỗ x,y (phần màn hình, y từ dưới lên).
 /// Thêm "-act" để vài giây cuối có người chạm vào giữa cảnh (đẩy xích đu, gõ chuông, thắp đèn...), "-visits=3" = đã ghé 3 lần, "-sec=8" = chờ bao lâu mới chụp.
 /// </summary>
 internal static class WalkPreview
@@ -92,6 +93,8 @@ internal static class WalkPreview
             WalkSkyView sky = WalkSkyView.Create(stage.transform, prep.Scene, cam, cycle, null, () => cat.transform.position, () => 0.6f);
             foreach (WalkAir v in stage.GetComponentsInChildren<WalkAir>(true)) v.gameObject.SetActive(false);
             foreach (WalkNookView v in stage.GetComponentsInChildren<WalkNookView>(true)) v.gameObject.SetActive(false);
+            foreach (WalkLife v in stage.GetComponentsInChildren<WalkLife>(true)) v.gameObject.SetActive(false);
+            foreach (WalkRipples v in stage.GetComponentsInChildren<WalkRipples>(true)) v.gameObject.SetActive(false);
             foreach (WalkLeaves v in stage.GetComponentsInChildren<WalkLeaves>(true)) v.gameObject.SetActive(false);
             foreach (PawAI.Core.Unity.GlowFx v in stage.GetComponentsInChildren<PawAI.Core.Unity.GlowFx>(true)) if (v.transform.parent == stage.transform) v.gameObject.SetActive(false);
             PawAI.Core.Unity.GlowFx glow = PawAI.Core.Unity.GlowFx.Create(stage.transform, 900);
@@ -110,6 +113,9 @@ internal static class WalkPreview
             cam.transform.rotation = Quaternion.LookRotation(stage.transform.TransformPoint(rig.LookPoint) - cam.transform.position);
             world.Refresh(cam);
             WalkAir.Create(stage.transform, prep.Scene, sky, cam);
+            WalkRipples ripples = WalkRipples.Create(stage.transform);
+            WalkLife life = WalkLife.Create(stage.transform, prep.Scene, sky, ripples);
+            var touch = new WalkTouch(stage.transform, prep.Scene, cam, glow, leaves, ripples, sky, life);
             Shader.SetGlobalVector("_PawAIPet", new Vector4(feet.x + 3000f, feet.y, feet.z, 0.55f));
             Shader.SetGlobalVector("_PawAISee", new Vector4(feet.x + 3000f, feet.y + 0.3f, feet.z, GardenScenery.SeeRadius));
             Shader.SetGlobalVector("_PawAIRipple", Vector4.zero);
@@ -117,10 +123,29 @@ internal static class WalkPreview
             UnityEngine.Random.InitState(11);
             if (what == 'n') nooks.Enter(int.Parse(es[0]));
             int frames = Mathf.RoundToInt(30f * seconds);
+            int edge = what == 'w' || what == 'd' ? int.Parse(es[0]) : what == 'n' || what == 't' || what == 'e' ? map.Nooks[int.Parse(es[0])].Edge : 0;
+            float along = what == 'w' || what == 'd' ? float.Parse(es[1], CultureInfo.InvariantCulture) : map.Nooks[int.Parse(es[0])].S, came = what == 'd' ? Mathf.Min(along, 0.9f * seconds) : 0f;
+            string poke = args.FirstOrDefault(v => v.StartsWith("-poke="));
             for (int i = 0; i < frames; i++)
             {
                 Time.deltaTime = 1f / 30f;
                 Time.time += Time.deltaTime;
+                Vector3 stand = feet;
+                if (what == 'd')   // bé đi bộ tới nơi cho kịp thấy chim, bướm, cảnh phía trước
+                {
+                    float s = along - came + came * (i + 1f) / frames;
+                    NVec2 q = map.Edges[edge].Point(s, out NVec2 way);
+                    stand = new Vector3(q.X, map.FootY(q.X, q.Y), q.Y);
+                    cat.transform.localPosition = stand;
+                    cat.transform.localRotation = Quaternion.LookRotation(new Vector3(way.X, 0f, way.Y));
+                }
+                life.Step(Time.deltaTime, edge, along - came + came * (i + 1f) / frames, stand, new Vector2(dir.X, dir.Y));
+                if (poke != null && i > frames - 60 && i % 20 == 10)
+                {
+                    string[] xy = poke.Substring(6).Split(',');
+                    Touched hit = touch.Poke(new Vector2(float.Parse(xy[0], CultureInfo.InvariantCulture) * Screen.width, float.Parse(xy[1], CultureInfo.InvariantCulture) * Screen.height), out Vector3 where);
+                    Console.WriteLine("chạm " + hit + " " + (where.x - 3000f).ToString("0.0") + "," + where.y.ToString("0.0") + "," + where.z.ToString("0.0"));
+                }
                 foreach (MonoBehaviour m in stage.GetComponentsInChildren<MonoBehaviour>(false)) if (m.enabled) m.Tick();
                 leaves.Step(Time.deltaTime, feet + new Vector3(dir.X, 0f, dir.Y) * 4f, new Vector3(0.8f, 0f, 0.6f), 0.35f, 0.3f);
                 if (nooks.Current == null) continue;

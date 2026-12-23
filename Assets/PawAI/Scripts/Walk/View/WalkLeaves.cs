@@ -51,7 +51,6 @@ namespace PawAI.Walk.View
             {
                 if (it.Kind != PropKind.Tree) continue;
                 Crown c = CrownOf(it);
-                if (c.Rate <= 0f) continue;
                 long key = Key(c.At.x, c.At.z);
                 if (!l._trees.TryGetValue(key, out List<Crown> list)) l._trees[key] = list = new List<Crown>();
                 list.Add(c);
@@ -79,7 +78,8 @@ namespace PawAI.Walk.View
                 case TreeKind.Willow: h = 2.6f; r = 1.6f; rate = 0.16f; break;
                 case TreeKind.GreatOak: h = 3.4f; r = 3.6f; rate = 0.4f; break;
                 case TreeKind.Oak: h = 2.6f; r = 1.4f; rate = 0.12f; break;
-                default: h = 5f; r = 1.2f; rate = 0f; break;
+                case TreeKind.Pine: h = 1.7f; r = 1f; rate = 0f; break;
+                default: h = 6.6f; r = 1.7f; rate = 0f; break;
             }
             return new Crown { At = new Vector3(it.Pos.X, it.Pos.Y + h * it.Scale, it.Pos.Z), R = r * it.Scale, Rate = rate, Kind = it.Tree };
         }
@@ -130,6 +130,32 @@ namespace PawAI.Walk.View
             }
         }
 
+        /// <summary>Tán cây đầu tiên tia nhìn đi qua trong `far` mét (toạ độ trong cảnh); `at` = chỗ chạm vào tán.</summary>
+        public bool Hit(Vector3 from, Vector3 dir, float far, out Vector3 at, out TreeKind kind)
+        {
+            at = default;
+            kind = default;
+            float best = far;
+            int reach = Mathf.CeilToInt(Mathf.Max(0f, far) / Cell);
+            for (int x = -reach; x <= reach; x++)
+                for (int z = -reach; z <= reach; z++)
+                {
+                    if (!_trees.TryGetValue(Key(from.x + x * Cell, from.z + z * Cell), out List<Crown> list)) continue;
+                    foreach (Crown c in list)
+                    {
+                        Vector3 o = c.At - from;
+                        float along = Vector3.Dot(o, dir), off = (o - dir * along).magnitude;
+                        if (off > c.R) continue;
+                        float t = Mathf.Max(0.8f, along - Mathf.Sqrt(c.R * c.R - off * off) * 0.8f);
+                        if (along <= 0f || t >= best) continue;
+                        best = t;
+                        at = from + dir * t;
+                        kind = c.Kind;
+                    }
+                }
+            return best < far;
+        }
+
         /// <param name="focus">Chỗ đang nhìn (trong cảnh): cây quanh đây mới rụng lá.</param>
         public void Step(float dt, Vector3 focus, Vector3 windDir, float wind, float gust)
         {
@@ -142,7 +168,7 @@ namespace PawAI.Walk.View
                     for (float z = -Cell; z <= Cell; z += Cell)
                         if (_trees.TryGetValue(Key(focus.x + x, focus.z + z), out List<Crown> list))
                             foreach (Crown c in list)
-                                if ((c.At.x - focus.x) * (c.At.x - focus.x) + (c.At.z - focus.z) * (c.At.z - focus.z) < Reach * Reach) _near.Add(c);
+                                if (c.Rate > 0f && (c.At.x - focus.x) * (c.At.x - focus.x) + (c.At.z - focus.z) * (c.At.z - focus.z) < Reach * Reach) _near.Add(c);
             }
             float t = Time.time, blow = 1f + gust * Mathf.Max(0f, Mathf.Sin(t * 0.9f)) * 1.5f;
             if (_near.Count > 0)

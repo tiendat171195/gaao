@@ -159,6 +159,51 @@ namespace PawAI.Core.Audio
             return Normalize(b, 0.62f);
         }
 
+        /// <summary>Cu gáy xa xa giữa trưa đồng quê: "cúc cu… cu, cu". Giọng tròn, nhiều hơi, tiếng thứ hai rung nhẹ trong cổ.</summary>
+        private static float[] Dove()
+        {
+            float[] b = Buf(1.75f);
+            var n = new Noise(661u);
+            (float at, float len, float hz, float level)[] notes = { (0f, 0.17f, 520f, 0.6f), (0.24f, 0.42f, 486f, 1f), (0.82f, 0.27f, 474f, 0.75f), (1.2f, 0.24f, 466f, 0.55f) };
+            for (int k = 0; k < notes.Length; k++)
+            {
+                (float at, float len, float hz, float level) = notes[k];
+                int s0 = N(at), count = N(len);
+                var lp = new OnePole(800f);
+                double ph = 0;
+                for (int i = 0; i < count && s0 + i < b.Length; i++)
+                {
+                    float t = T(i), u = i / (float)count;
+                    ph += TwoPi * hz * (1.0 + 0.05 * Exp(u, 9f) - 0.025 * u) / Rate;
+                    float env = (float)Math.Pow(Math.Sin(Math.PI * Math.Min(1.0, u * 1.02)), 0.75), purr = k == 1 ? 0.8f + 0.2f * (float)Math.Sin(TwoPi * 24.0 * t) : 1f;
+                    b[s0 + i] += ((float)(Math.Sin(ph) + 0.12 * Math.Sin(2 * ph) + 0.05 * Math.Sin(3 * ph)) + 0.3f * lp.Run(n.Next())) * env * purr * level;
+                }
+            }
+            FadeTail(b, 0.12f);
+            return Normalize(b, 0.55f);
+        }
+
+        /// <summary>Gõ kiến gõ thân cây vọng trong rừng: một tràng ~14 tiếng nhanh dần, nhỏ dần, có tiếng dội.</summary>
+        private static float[] Pecker()
+        {
+            float[] b = Buf(1.3f);
+            var n = new Noise(673u);
+            float at = 0f;
+            for (int k = 0; k < 14; k++)
+            {
+                float u = k / 13f, level = (0.55f + 0.45f * (float)Math.Sin(Math.PI * Math.Min(1f, u * 1.7f))) * (1f - 0.55f * u);
+                foreach ((float late, float soft) in new[] { (0f, 1f), (0.12f, 0.22f), (0.21f, 0.1f) })   // tiếng dội từ mấy thân cây quanh đó
+                {
+                    Ring(b, at + late, 910f + 26f * n.Next(), new[] { 1f, 1.74f, 2.9f }, new[] { 0.8f, 0.42f, 0.2f }, new[] { 62f, 95f, 150f }, level * soft, 0.0008f);
+                }
+                at += 0.056f - 0.017f * u;
+            }
+            var lp = new OnePole(2300f);   // xa nên mất tiếng cao
+            for (int i = 0; i < b.Length; i++) b[i] = lp.Run(b[i]);
+            FadeTail(b, 0.2f);
+            return Normalize(b, 0.55f);
+        }
+
         /// <summary>Ếch kêu xa xa ban đêm: "ộp… ộp ộp".</summary>
         private static float[] Frog()
         {

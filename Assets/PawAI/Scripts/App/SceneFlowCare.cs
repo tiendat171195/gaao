@@ -492,6 +492,22 @@ namespace PawAI.App
                 Text = cards > 0 ? "Bưu thiếp bé gửi bạn: " + cards + " tấm" : "Bưu thiếp: đi dạo về bé sẽ gửi bạn 1 tấm",
                 Dim = cards == 0, Button = cards > 0 ? "Xem" : null, Pressed = () => OpenPostcards(0),
             });
+            rows.Add(BookRow.Head("Chốn nhỏ hai đứa tìm ra · " + walks.NooksFound + "/" + NookBook.Count));
+            List<WalkPostcard> album = walks.Album();
+            foreach (WalkNook k in WalkMap.For(WalkRoute.HillsAndStream).Nooks)   // chưa tìm ra: ??? + 1 câu gợi ý nhẹ
+            {
+                int n = walks.NookVisits(k.Id);
+                if (n <= 0)
+                {
+                    rows.Add(BookRow.Line("???\n" + NookBook.Clue(k.Act), true));
+                    continue;
+                }
+                int card = album.FindIndex(c => c.Nook == k.Id);   // có bưu thiếp chụp ở đó thì mở ra xem lại được
+                rows.Add(new BookRow
+                {
+                    Text = k.Name + (n > 1 ? "  ·  ghé " + n + " lần" : "") + "\n" + NookBook.Story(k.Act), Button = card >= 0 ? "Xem ảnh" : null, Pressed = () => OpenPostcards(card),
+                });
+            }
             rows.Add(BookRow.Head("Kỷ vật bé ngậm về · " + walks.KeepsakeKinds + "/" + WalkCatalog.KeepsakeCount));
             for (int k = 0; k < WalkCatalog.KeepsakeCount; k++)   // chưa tìm được thì để ??? mờ (tò mò lần sau)
             {
@@ -665,7 +681,9 @@ namespace PawAI.App
         private static string WalkHomeLine(WalkResult r)
         {
             string line = PetName + " đi dạo về rồi";
-            if (r.NewKeepsake && r.Postcard != null && r.Postcard.Keepsake >= 0)
+            if (r.NewNooks.Count > 0)
+                line += ", tìm ra " + NookBook.Name(r.NewNooks[0]) + (r.NewNooks.Count > 1 ? " và " + (r.NewNooks.Count - 1) + " chốn nữa" : "");
+            else if (r.NewKeepsake && r.Postcard != null && r.Postcard.Keepsake >= 0)
                 line += ", ngậm về " + WalkCatalog.KeepsakeName(r.Postcard.Keepsake);
             else if (r.MoodGained >= 1f) line += ", vui hẳn lên";
             return line;

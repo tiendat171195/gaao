@@ -97,7 +97,9 @@ namespace PawAI.Garden.View
                 paws.gameObject.SetActive(!written);
                 string moment = c.Moment >= 0 ? WalkCatalog.MomentName(c.Moment) : null;
                 string kept = c.Keepsake >= 0 ? WalkCatalog.KeepsakeName(c.Keepsake) : null;
-                keep.text = kept != null ? petName + " ngậm về " + kept + (moment != null ? " · " + moment : "")
+                string place = NookBook.Name(c.Nook);
+                keep.text = kept != null ? petName + " ngậm về " + kept + (place != null ? " · " + place : moment != null ? " · " + moment : "")
+                          : place != null ? "Hôm ấy hai đứa ghé " + place
                           : moment != null ? "Hôm ấy " + petName + " được " + moment : petName + " đi dạo cùng bạn";
                 stamp.text = WalkMind.PostcardStamp(c);
                 page.text = (index + 1) + " / " + cards.Count;
