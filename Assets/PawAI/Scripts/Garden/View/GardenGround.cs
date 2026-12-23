@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using PawAI.Core.Unity;
 using UnityEngine;
 using NVec2 = System.Numerics.Vector2;
@@ -19,6 +20,21 @@ namespace PawAI.Garden.View
 
         /// <summary>Điểm `p` đặt lên mặt đất (giữ x, z), cao thêm `up` m.</summary>
         public static Vector3 Snap(Vector3 p, float up = 0f) => new Vector3(p.x, Height(p.x, p.z) + up, p.z);
+
+        /// <summary>Phiến đá lát sân / lối mòn: x, z, bán kính, độ cao mặt đá (GardenScenery ghi lúc dựng vườn).</summary>
+        public static List<Vector4> Stones { get; } = new List<Vector4>();
+
+        /// <summary>Đặt món đáy rộng `radius` m xuống `p`: có phiến đá lát bên dưới thì nằm trên mặt đá (không bị đá đâm xuyên đáy đĩa).</summary>
+        public static Vector3 Rest(Vector3 p, float radius)
+        {
+            float y = p.y;
+            foreach (Vector4 s in Stones)
+            {
+                float dx = s.x - p.x, dz = s.y - p.z, r = s.z + radius;
+                if (dx * dx + dz * dz < r * r && s.w - p.y < 0.12f) y = Mathf.Max(y, s.w);
+            }
+            return new Vector3(p.x, y, p.z);
+        }
 
         /// <summary>Đổi toạ độ logic (x, z) sang thế giới, nằm trên mặt đất vườn (thay cho ToWorld(y) của vườn phẳng cũ).</summary>
         public static Vector3 ToGarden(this NVec2 p, float up = 0f) => new Vector3(p.X, Height(p.X, p.Y) + up, p.Y);

@@ -129,7 +129,7 @@ namespace PawAI.Garden.Scenery
             }
             var m = new MeshData("Step" + seed);
             Vector4 stone = Pal.Mul(Pal.Lerp(Slabs[(int)(Hash01(seed * 7 + 1) * Slabs.Length) % Slabs.Length], Slabs[(int)(Hash01(seed * 7 + 2) * Slabs.Length) % Slabs.Length], Hash01(seed * 7 + 3)), 0.86f + 0.3f * Hash01(seed * 7 + 4));
-            float top = 0.03f + 0.012f * Hash01(seed * 7 + 5), tiltX = (Hash01(seed * 7 + 6) - 0.5f) * 0.035f, tiltZ = (Hash01(seed * 7 + 8) - 0.5f) * 0.035f;
+            float top = StepTop(seed) - 0.005f, tiltX = (Hash01(seed * 7 + 6) - 0.5f) * 0.035f, tiltZ = (Hash01(seed * 7 + 8) - 0.5f) * 0.035f;
             var off = new Vector3(seed * 0.7f, 1.3f, seed * 1.9f);
             var ex = new Vector4(0.08f, 0f, 0f, 1f);
             int cnt = rim.Count;
@@ -168,6 +168,9 @@ namespace PawAI.Garden.Scenery
                 return Pal.WithA(Pal.Mul(c, ring == 0 ? 0.35f : ring == 1 ? 0.8f : 1f), 0f);
             }
         }
+
+        /// <summary>Mặt phiến đá lát `seed` cao hơn gốc phiến bao nhiêu (m, giữa phiến).</summary>
+        public static float StepTop(int seed) => 0.035f + 0.012f * Hash01(seed * 7 + 5);
 
         internal static float Hash01(int i) => Rand(i, 17, 991);
     }

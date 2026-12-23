@@ -17,10 +17,11 @@ namespace PawAI.Garden.View
     {
         private FoodKind _food;
         private Color _tint;
+        private string _fruit;
         private readonly List<Transform> _pieces = new List<Transform>();   // phần ăn được, mất dần từ cuối danh sách
         private Transform _heap, _milk, _bones, _core, _ripple, _shrink;
         private Vector3 _milkScale, _milkPos, _shrinkScale;
-        private bool _milkModel;
+        private bool _milkModel, _sinks;   // _sinks: món mềm trong lòng tô (cháo, pate) vơi dần từ trên xuống
         private float _portion = 1f, _rippleT = -1f, _fade, _fadeDelay, _nudgeT = -1f;
         private bool _fading;
         private Vector3 _nudgeFrom, _nudgeTo;
@@ -36,15 +37,17 @@ namespace PawAI.Garden.View
         /// <summary>Phần còn lại 0..1.</summary>
         public float Portion => _portion;
 
-        public static MealView Create(Transform parent, FoodKind food, Vector3 ground, Color? tint = null)
+        /// <param name="fruit">Quả vườn: ô model của quả (PropCatalog.CropSlot) để bày quả thật lên đĩa; null = miếng cắt bằng khối tô màu `tint`.</param>
+        public static MealView Create(Transform parent, FoodKind food, Vector3 ground, Color? tint = null, string fruit = null)
         {
             var go = new GameObject("Meal_" + food);
             go.transform.SetParent(parent, true);
-            go.transform.position = ground;
+            go.transform.position = GardenGround.Rest(ground, 0.16f);
             go.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
             MealView v = go.AddComponent<MealView>();
             v._food = food;
             v._tint = tint ?? DefaultTint(food);
+            v._fruit = fruit;
             v.Build();
             v.SetPortion(1f);
             return v;
@@ -78,10 +81,11 @@ namespace PawAI.Garden.View
                 case Vessel.Bowl when PropModels.Mount("Prop_FoodBowl", t) is PropMount bm:   // tô model ngoài (lòng tô ở 18% bề cao)
                     Radius = Mathf.Max(bm.Size.x, bm.Size.z) * 0.5f;
                     if (_food == FoodKind.Kibble || _food == FoodKind.Snack) BuildKibble(t, bm.Height * BowlFloor);
-                    else BuildHeap(t);
+                    else if (!SoftFood(t, bm.Height * BowlFloor)) BuildHeap(t);
                     break;
                 case Vessel.Saucer when PropModels.Mount("Prop_MilkSaucer", t) is PropMount sm:
                     Radius = Mathf.Max(sm.Size.x, sm.Size.z) * 0.5f;
+                    if (SoftFood(t, sm.Height * 0.52f)) break;   // pate đặt trên lòng chén trắng (mặt "Milk" của model), không phải chén sữa
                     if (sm.Part("Milk") is Transform milk)
                     {
                         _milk = milk;   // mặt sữa của model: hạ + co tương đối (không ẩn: dưới mặt sữa là lỗ của chén)
@@ -176,6 +180,15 @@ namespace PawAI.Garden.View
             _pieces.Sort((x, y) => x.localPosition.y.CompareTo(y.localPosition.y));   // thấp trước, cao sau (cuối danh sách mất trước)
         }
 
+        /// <summary>Cháo / pate bằng model trong lòng tô: vơi dần (mặt hạ xuống, thu vào theo lòng tô).</summary>
+        private bool SoftFood(Transform t, float floor)
+        {
+            string slot = _food == FoodKind.Porridge ? "Prop_Porridge" : _food == FoodKind.Pate ? "Prop_Pate" : null;
+            if (slot == null || MountFood(t, slot, floor, 0) == null) return false;
+            _sinks = true;
+            return true;
+        }
+
         private void BuildHeap(Transform t)
         {
             _heap = Prim.Make(PrimitiveType.Sphere, t, new Vector3(0f, 0.1f, 0f), new Vector3(0.34f, 0.09f, 0.34f), _tint, smoothness: 0.45f, name: "Heap").transform;
@@ -230,8 +243,30 @@ namespace PawAI.Garden.View
             Prim.Make(PrimitiveType.Cube, _bones, new Vector3(-0.19f, 0f, 0f), new Vector3(0.05f, 0.006f, 0.07f), bone, rotation: Quaternion.Euler(0f, 45f, 0f));
         }
 
+        /// <summary>Quả vườn bày trên đĩa bằng model quả thật: dâu / việt quất xếp vòng, cà rốt nằm cạnh nhau, bí nhỏ chụm lại; ăn hết quả nào mất quả đó.</summary>
+        private bool BuildFruit(Transform t, float floor)
+        {
+            if (_fruit == null || !PropModels.Has(_fruit)) return false;
+            bool carrot = _fruit == "Prop_Carrot", pumpkin = _fruit == "Prop_Pumpkin";
+            int n = pumpkin ? 3 : carrot ? 4 : 5;
+            var rng = new System.Random(11);
+            for (int i = 0; i < n; i++)
+            {
+                float a = i / (float)n * Mathf.PI * 2f + 0.5f, r = pumpkin ? 0.075f : 0.092f, wild = (float)rng.NextDouble();
+                Vector3 at = carrot ? new Vector3((i - 1.5f) * 0.062f, floor + 0.026f, (wild - 0.5f) * 0.04f)
+                    : new Vector3(Mathf.Cos(a) * r, floor + (pumpkin ? 0.05f : 0.044f), Mathf.Sin(a) * r);
+                Transform s = Prim.Group(t, "Fruit" + i, at);
+                s.localRotation = carrot ? Quaternion.Euler(90f, 0f, (wild - 0.5f) * 26f) : pumpkin ? Quaternion.Euler(0f, wild * 360f, 0f) : Quaternion.Euler(72f + 30f * wild, a * Mathf.Rad2Deg, 0f);
+                s.localScale = Vector3.one * (pumpkin ? 0.66f : 0.92f);
+                PropModels.Mount(_fruit, s, i);
+                _pieces.Add(s);
+            }
+            return true;
+        }
+
         private void BuildSlices(Transform t, float floor)
         {
+            if (_food == FoodKind.Fruit && BuildFruit(t, floor)) return;
             if (_food == FoodKind.Apple && MountFood(t, "Prop_AppleSlices", floor, 4) is PropMount am)   // táo model: 4 miếng + lõi
             {
                 _core = am.Part("Core");
@@ -294,7 +329,8 @@ namespace PawAI.Garden.View
             }
             if (_shrink != null)
             {
-                _shrink.localScale = _shrinkScale * Mathf.Lerp(0.35f, 1f, _portion);
+                _shrink.localScale = _sinks ? Vector3.Scale(_shrinkScale, new Vector3(Mathf.Lerp(0.8f, 1f, _portion), Mathf.Lerp(0.18f, 1f, _portion), Mathf.Lerp(0.8f, 1f, _portion)))
+                                            : _shrinkScale * Mathf.Lerp(0.35f, 1f, _portion);
                 _shrink.gameObject.SetActive(_portion > 0.02f);
             }
             if (_milk != null && _milkModel)

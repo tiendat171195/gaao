@@ -132,7 +132,11 @@ namespace PawAI.Core
             new PropSlot("Dummy_2", "Hình nộm Khó (riêng, không bắt buộc)", PropGroup.Zone, PropFit.Height, PropPivot.Bottom, V(0.6f, 2.05f, 0.6f), 3000),
             new PropSlot("ArenaGate", "Cổng đấu trường", PropGroup.Zone, PropFit.Height, PropPivot.Bottom, V(3.2f, 2.6f, 0.4f), 3000, 'X'),
             new PropSlot("AdventureSign", "Biển Thám hiểm", PropGroup.Zone, PropFit.Height, PropPivot.Bottom, V(1.6f, 1.9f, 0.5f), 2000),
-            new PropSlot("NotebookStump", "Gốc cây đặt sổ tay", PropGroup.Zone, PropFit.Width, PropPivot.Bottom, V(0.65f, 0.52f, 0.65f), 1500),
+            new PropSlot("NotebookStump", "Gốc cây đặt sổ tay", PropGroup.Zone, PropFit.Width, PropPivot.Bottom, V(0.68f, 0.48f, 0.67f), 1500).InMeters(),
+            new PropSlot("Garden_SandCorner", "Góc cát đi vệ sinh kiểu vườn cát cào (đá, cào tre; ụ cát bé vùi tách Lump0..Lump5)", PropGroup.Zone, PropFit.Width, PropPivot.Bottom,
+                         V(2.3f, 0.39f, 2.02f), 3600, null, "Lump0", "Lump1", "Lump2", "Lump3", "Lump4", "Lump5").InMeters(),
+            new PropSlot("Prop_TreasureChest", "Rương kho báu (nắp tách Lid, gốc ở bản lề)", PropGroup.Zone, PropFit.Width, PropPivot.Bottom, V(0.46f, 0.31f, 0.31f), 2500,
+                         null, "Lid").InMeters(),
             new PropSlot("FarmBed", "Luống rau (sống luống dài, 3 luống dùng chung; game giãn về đúng cỡ luống)", PropGroup.Zone, PropFit.Width, PropPivot.Bottom,
                          V(3.3f, 0.18f, 0.8f), 1500, 'X'),
             new PropSlot("GiftBox", "Hộp quà bạn bè (phần nắp + nơ tách tên Lid, bật lên khi mở)", PropGroup.Zone, PropFit.Height, PropPivot.Bottom,
@@ -165,7 +169,8 @@ namespace PawAI.Core
             new PropSlot("Prop_Pumpkin", "Bí ngô", PropGroup.Food, PropFit.Longest, PropPivot.Center, V(0.2f, 0.16f, 0.2f), 1000),
             new PropSlot("Prop_DishBowl", "Bát món nấu (10 món dùng chung)", PropGroup.Food, PropFit.Width, PropPivot.Center, V(0.32f, 0.16f, 0.32f), 1000,
                          null, "Tint"),
-            new PropSlot("Prop_Porridge", "Bát cháo (chữa ốm)", PropGroup.Food, PropFit.Width, PropPivot.Center, V(0.34f, 0.16f, 0.34f), 1000),
+            new PropSlot("Prop_Porridge", "Cháo trong tô (mặt cháo có hành + cà rốt, đặt vào lòng tô)", PropGroup.Food, PropFit.Width, PropPivot.Bottom, V(0.31f, 0.07f, 0.31f), 1500).InMeters(),
+            new PropSlot("Prop_Pate", "Pate trong tô", PropGroup.Food, PropFit.Width, PropPivot.Bottom, V(0.27f, 0.09f, 0.27f), 800).InMeters(),
 
             // ---- bữa ăn đặt dưới đất (MealView, Docs/MEAL_MODELS_TODO.md): đồ đựng + món tách phần ăn dần (Bite_0.. mất từ số lớn về số nhỏ)
             new PropSlot("Prop_FoodBowl", "Tô ăn (hạt, cháo, món nấu, pate)", PropGroup.Food, PropFit.Width, PropPivot.Bottom, V(0.42f, 0.11f, 0.42f), 900),

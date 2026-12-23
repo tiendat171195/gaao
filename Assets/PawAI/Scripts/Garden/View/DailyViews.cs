@@ -80,14 +80,18 @@ namespace PawAI.Garden.View
             _restPos = new Vector3(0.04f, top + 0.05f - c.y, 0f);   // góc nắp ló 5 cm trên mặt ụ, phần còn lại vùi dưới đất
             _chest.localPosition = _restPos;
             _chest.localRotation = _restRot;
-            SceneryUnity.Spawn(DigSpotGen.Chest(_seed), _chest, "Body");
+            Transform frame = Prim.Group(_chest, "Frame");
+            frame.localRotation = Quaternion.Euler(0f, 180f, 0f);   // ô model đồ vật quay mặt trước về -Z, rương ở đây quay về +Z
+            PropMount model = PropModels.Mount("Prop_TreasureChest", frame);
+            if (model == null) SceneryUnity.Spawn(DigSpotGen.Chest(_seed), _chest, "Body");
             GameObject loot = SceneryUnity.Spawn(DigSpotGen.Loot(_seed), _chest, "Loot", ShadowCastingMode.Off);
             _loot = loot != null ? loot.transform : null;
             if (_loot != null) _loot.gameObject.SetActive(false);
             _lid = new GameObject("LidHinge").transform;
             _lid.SetParent(_chest, false);
             _lid.localPosition = new Vector3(0f, DigSpotGen.ChestH, -DigSpotGen.ChestD * 0.5f);
-            SceneryUnity.Spawn(DigSpotGen.ChestLid(_seed), _lid, "Lid");
+            if (model == null) SceneryUnity.Spawn(DigSpotGen.ChestLid(_seed), _lid, "Lid");
+            else if (model.Part("Lid") is Transform lid) lid.SetParent(_lid, true);   // nắp của model xoay theo bản lề
             _fx = GlowFx.Create(transform, 160);
             _clodMesh = SceneryUnity.ToMesh(DigSpotGen.Clod(_seed, 0.032f), out _clodMats);
             _coinMesh = SceneryUnity.ToMesh(DigSpotGen.Coin(), out _coinMats);

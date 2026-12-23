@@ -99,6 +99,7 @@ Shader "PawAI/Scenery"
                 half speck = dx.b * w.x + dy.b * w.y + dz.b * w.z;
                 half gloss = i.surf.x, glow = i.surf.y, streakK = i.surf.z * (1.0 - birch), speckK = i.surf.w;
                 half detail = lerp(lerp(fine, streak, streakK), speck, speckK);
+                detail = lerp(detail, 0.6, smoothstep(0.55, 0.75, gloss));   // mặt bóng (đồng, kính, men, trái tim) nhẵn: không vân sần
                 // đá: vân rõ gấp rưỡi (đốm khoáng, vết nứt) — trước nhìn nhẵn như củ khoai
                 half3 albedo = i.color.rgb * lerp(1.0, lerp(0.4 + detail, 0.1 + detail * 1.5, speckK), _Detail);
                 albedo = lerp(albedo, half3(0.034, 0.029, 0.024), birch * (1.0 - w.y) * smoothstep(0.4, 0.2, dy.g + (dy.b - 0.6) * 0.35) * 0.88);

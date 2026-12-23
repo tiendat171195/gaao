@@ -4,6 +4,7 @@ using PawAI.Battle;
 using PawAI.Core;
 using PawAI.Core.Audio;
 using PawAI.Core.Unity;
+using PawAI.Garden.Scenery;
 using PawAI.Pet;
 using PawAI.Pet.View;
 using UnityEngine;
@@ -1468,14 +1469,11 @@ namespace PawAI.Garden.View
             if (_lotus != null) return;
             _lotus = new GameObject("LotusLeaf").transform;
             _lotus.SetParent(transform, false);
-            Prim.Make(PrimitiveType.Sphere, _lotus, new Vector3(0f, -0.005f, 0f), new Vector3(0.3f, 0.035f, 0.3f), Prim.Hex("#3F8F46"), smoothness: 0.45f);
-            Prim.Make(PrimitiveType.Sphere, _lotus, new Vector3(0f, 0.004f, 0f), new Vector3(0.27f, 0.025f, 0.27f), Prim.Hex("#5DB15A"), smoothness: 0.55f);
-            for (int k = 0; k < 6; k++)
-                Prim.Make(PrimitiveType.Cube, _lotus, new Vector3(0f, 0.018f, 0f), new Vector3(0.24f, 0.004f, 0.006f), Prim.Hex("#7CC872"),
-                          rotation: Quaternion.Euler(0f, k * 30f, 0f));
-            _lotusWater = Prim.Make(PrimitiveType.Sphere, _lotus, new Vector3(0f, 0.02f, 0f), new Vector3(0.17f, 0.018f, 0.17f), new Color(0.62f, 0.85f, 1f),
-                                    smoothness: 0.95f).transform;
-            foreach (Collider c in _lotus.GetComponentsInChildren<Collider>()) Destroy(c);
+            SceneryUnity.Spawn(TrinketGen.HeldLeaf(0.16f), _lotus, "Leaf");   // 23/12: lá sen thật như lá trên hồ (lõm lòng, mép gợn) thay 2 đĩa xanh
+            GameObject water = SceneryUnity.Spawn(TrinketGen.LeafWater(0.1f), _lotus, "Water", UnityEngine.Rendering.ShadowCastingMode.Off);
+            water.GetComponent<MeshRenderer>().sharedMaterial = SceneryUnity.PuddleMat;
+            _lotusWater = water.transform;
+            _lotusWater.localPosition = new Vector3(0f, -0.008f, 0f);
             _lotus.gameObject.SetActive(false);
         }
 

@@ -21,6 +21,7 @@
 // 22/12 (Dat: vườn "yên bình hơn, giống thật hơn"): hồ hết màu xanh đen. Nước trong: mép nông mờ dần vào sỏi (không còn viền cắt),
 // xuống sâu ngả xanh ngọc; trời soi nhạt hơn và hàng cây quanh bờ soi bóng xanh dịu ở nửa xa; vân nắng dưới đáy hồ chuyển sang PawAI/Terrain
 // (vẽ ngay trên sỏi), shader này chỉ còn vẽ vân nắng cho suối.
+// 23/12: _Mirror = phần soi trời cố định; vũng nước mưa (SceneryUnity.PuddleMat) nông, đáy đất nâu nên soi trời mạnh hơn ao, sát mép (độ sâu 0) chỉ là đất ướt sẫm.
 // Nước bắn (bé vọc nước, chuồn chuồn chấm đuôi): _PawAISplash0..2 = (x, độ mạnh, z, tuổi giây) → gợn vòng loang ra + vòng bọt lúc mới bắn.
 
 Shader "PawAI/Water"
@@ -33,6 +34,7 @@ Shader "PawAI/Water"
         _FoamColor ("Foam", Color) = (0.93, 0.97, 0.97, 1)
         _WaveStrength ("Wave normal strength", Range(0, 3)) = 0.7
         _Sparkle ("Sun sparkle", Range(0, 4)) = 1.0
+        _Mirror ("Sky mirror (pond 0.09, rain puddle higher)", Range(0, 1)) = 0.09
     }
 
     SubShader
@@ -49,6 +51,7 @@ Shader "PawAI/Water"
             half4 _FoamColor;
             half _WaveStrength;
             half _Sparkle;
+            half _Mirror;
         CBUFFER_END
 
         TEXTURE2D(_NoiseTex);
@@ -372,7 +375,7 @@ Shader "PawAI/Water"
                 half3 cloudCol = _PawAICloudTint.a > 0.0 ? _PawAICloudTint.rgb : half3(0.92, 0.93, 0.95);
                 sky = lerp(sky, cloudCol * 0.9, cover * 0.35);   // trời nhiều mây: mặt nước nhạt đều, không loang lổ
                 sky *= 1.0 - rain * 0.25;
-                half3 color = lerp(baseCol, sky, saturate(fres * 0.9 + (stream ? 0.05 : 0.09)));
+                half3 color = lerp(baseCol, sky, saturate(fres * 0.9 + (stream ? 0.05 : _Mirror * lerp(1.0, saturate(depth * 8.0), step(0.2, _Mirror)))));
                 // sóng vịt rẽ: sườn hứng trời sáng lên, sườn khuất sẫm lại; sát bụng vịt nước tối đi
                 color *= 1.0 + min(duck, 0.0) * 0.35 - duckUnder * 0.3;
                 color += (skyHor * 0.2 + light.color * shadow * 0.07) * max(duck, 0.0);

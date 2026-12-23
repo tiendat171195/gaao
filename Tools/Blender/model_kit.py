@@ -524,11 +524,17 @@ def _bary(m):
     return _BARY[m]
 
 
+def _level(ground):
+    """`ground` = True: mặt đất ở 0; số thực: mặt đất ở độ cao đó (thảm cát chìm mép dưới đất, đất thật có thể trũng hơn)."""
+    return ground if isinstance(ground, float) else 0.0
+
+
 def _visible(V, N, B, tri, sel, ground, rays=22, far=6.0):
     """Tam giác nào nhìn thấy được từ ngoài: bắn tia từ lưới điểm trên mặt, còn 1 tia thoát là còn thấy."""
     vb, fb = B.tolist(), tri[sel].tolist()
+    lv = _level(ground)
     if ground:
-        k = len(vb); vb += [(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)]; fb += [[k, k + 1, k + 2], [k, k + 2, k + 3]]
+        k = len(vb); vb += [(-9, -9, lv), (9, -9, lv), (9, 9, lv), (-9, 9, lv)]; fb += [[k, k + 1, k + 2], [k, k + 2, k + 3]]
     bvh = BVHTree.FromPolygons(vb, fb)
     k = (np.arange(rays) + 0.5) / rays
     phi = np.arange(rays) * 2.399963
@@ -543,7 +549,7 @@ def _visible(V, N, B, tri, sel, ground, rays=22, far=6.0):
         m = int(np.clip(max(np.linalg.norm(p[1] - p[0]), np.linalg.norm(p[2] - p[1]), np.linalg.norm(p[0] - p[2])) / 0.035, 2, 12))
         for w in _bary(m):
             o = p[0] * w[0] + p[1] * w[1] + p[2] * w[2]
-            if ground and o[2] < -0.001:
+            if ground and o[2] < lv - 0.001:
                 continue
             o = Vector(o + n * 0.0015)
             if any(bvh.ray_cast(o, Vector(d), far)[3] is None for d in D):
@@ -606,7 +612,7 @@ def finish(kit, name, shaders, tex=1024, work='/tmp', ground=True, ao=0.85, reac
     seen = np.ones(len(tri), bool)
     for pi, pn in enumerate(names):          # mặt không tia nào thoát ra ngoài = không bao giờ nhìn thấy
         sel = np.where(tp == pi)[0]
-        seen[sel] = _visible(V, N, B, tri, sel, ground and pn == '')
+        seen[sel] = _visible(V, N, B, tri, sel, ground if pn == '' else False)
     tri, tm, te, tp = tri[seen], tm[seen], te[seen], tp[seen]
     nt = len(tri)
     me = bpy.data.meshes.new(name)
@@ -633,7 +639,7 @@ def finish(kit, name, shaders, tex=1024, work='/tmp', ground=True, ao=0.85, reac
     for pi in range(len(names)):
         vb, fb = B.tolist(), tri[tp == pi].tolist()
         if ground and names[pi] == '':
-            k = len(vb); vb += [(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)]; fb += [[k, k + 1, k + 2], [k, k + 2, k + 3]]
+            k, lv = len(vb), _level(ground); vb += [(-9, -9, lv), (9, -9, lv), (9, 9, lv), (-9, 9, lv)]; fb += [[k, k + 1, k + 2], [k, k + 2, k + 3]]
         bvh = BVHTree.FromPolygons(vb, fb)
         sel = np.where((pt == pi) & (X % 3 == 1) & (Y % 3 == 1))[0]
         val = ambient(out(t.P[sel]), out(t.N[sel]), bvh, reach=reach)

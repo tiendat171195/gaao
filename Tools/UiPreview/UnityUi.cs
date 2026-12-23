@@ -293,6 +293,7 @@ namespace UnityEngine
         public Transform root => _parent is null ? this : _parent.root;
         public Vector3 TransformPoint(Vector3 p) => World.Point(p);
         public Vector3 InverseTransformPoint(Vector3 p) => World.Inverse().Point(p);
+        public Vector3 InverseTransformVector(Vector3 v) => InverseTransformPoint(position + v);
         public void SetPositionAndRotation(Vector3 p, Quaternion r)
         {
             position = p;
@@ -542,6 +543,9 @@ namespace UnityEngine
         public static Vector2 insideUnitCircle { get { float a = value * 2f * MathF.PI, r = MathF.Sqrt(value); return new Vector2(MathF.Cos(a) * r, MathF.Sin(a) * r); } }
         public static float Range(float a, float b) => a + (b - a) * value;
         public static int Range(int a, int b) => b <= a ? a : _r.Next(a, b);
+        public static Vector3 onUnitSphere { get { float z = value * 2f - 1f, t = value * 2f * MathF.PI, r = MathF.Sqrt(1f - z * z); return new Vector3(MathF.Cos(t) * r, MathF.Sin(t) * r, z); } }
+        public static Vector3 insideUnitSphere => onUnitSphere * MathF.Pow(value, 1f / 3f);
+        public static Quaternion rotation => Quaternion.Euler(value * 360f, value * 360f, value * 360f);
     }
 
     public static class Time

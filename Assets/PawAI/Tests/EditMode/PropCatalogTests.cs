@@ -26,6 +26,8 @@ namespace PawAI.Tests
             "Shop_SkyLantern", "Shop_Medicine", "Shop_StrongMedicine", "Shop_Vitamin", "Shop_EnergyDrink",
             // đồ cảnh cố định trong vườn (22/12, Tools/Blender/garden_build.py)
             "Garden_Bridge", "Garden_StoneLantern", "Garden_NightLamp", "Garden_HutLamp", "Garden_Barrel", "Garden_WoodPile", "Garden_Pots", "Garden_BirdHouse",
+            // món nhỏ thay khối ghép (23/12)
+            "Garden_SandCorner", "Prop_TreasureChest", "Prop_Pate",
         };
 
         [Test]

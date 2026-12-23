@@ -45,6 +45,13 @@ namespace GardenShot
             ["right"] = (6.5f, -6.0f, 72f, 30f, 12.5f),
             ["far"] = (0f, 0.5f, 0f, 50f, 20f),
             ["mill"] = (-7.6f, 9.6f, 0f, 38f, 7.5f),
+            ["book"] = (-5.3f, -1.9f, 0f, 44f, 3.2f),        // gốc cây có sổ tay
+            ["dig"] = (2.5f, -10.5f, 0f, 46f, 3.2f),         // ụ đất kho báu
+            ["sand"] = (-6.5f, 6.4f, 0f, 46f, 5f),           // góc cát
+            ["ball"] = (1.45f, 1.15f, 0f, 44f, 2.6f),
+            ["meal"] = (0.2f, -3.15f, 0f, 52f, 3.1f),
+            ["puddle"] = (-1.9f, -2.0f, 0f, 46f, 4.2f),      // vũng nước mưa trên lối đất (cần -wet=1)
+            ["puddle2"] = (2.3f, -4.7f, 0f, 42f, 5.5f),
             ["arch"] = (-1.4f, -5.2f, 0f, 38f, 6f),
             ["memorial"] = (7.8f, 11.4f, 0f, 40f, 6.5f),
             ["bench"] = (5.4f, 4.6f, 0f, 40f, 7.5f),
@@ -108,7 +115,12 @@ namespace GardenShot
             FarmView.Build(parent.transform, built.Obstacles, layout, Farm(args.Contains("-berry")), () => pet);
             var weather = new GameObject("Weather").AddComponent<WeatherView>();
             weather.Now = new WeatherNow { Day = WeatherKind.Sunny, Cloud01 = 0.2f };
+            if (args.Contains("-rain")) weather.Now = new WeatherNow { Day = WeatherKind.Showers, Raining = true, Rain01 = 0.8f, Cloud01 = 0.9f };
+            string soaked = args.FirstOrDefault(x => x.StartsWith("-wet="));   // -wet=0..1: đất ướt + vũng nước (sau mưa)
+            if (soaked != null) weather.Wet = float.Parse(soaked.Substring(5), CultureInfo.InvariantCulture);
             GardenAtmosphere atmo = GardenAtmosphere.Create(parent.transform, built.Scenery, weather, day, () => pet);
+
+            Extras(parent.transform, built, layout, args);
 
             // bé đứng giữa vườn để ước cỡ (không gắn PetController: bướm không giật mình)
             var cat = new GameObject("Pet").AddComponent<ActorModel>();
@@ -175,6 +187,70 @@ namespace GardenShot
                 GardenDump.Write(args[1], a, focus, p[0] == "overview" ? 24f : 17f, 0.35f);
             }
             return 0;
+        }
+
+        /// <summary>Món GardenScene thêm lúc chạy (ngoài GardenBuilder): gốc cây có sổ, 2 ụ kho báu, góc cát, bóng, hộp quà (-gift), tô ăn (-meal=Porridge).</summary>
+        private static void Extras(Transform parent, GardenBuildResult built, GardenLayout layout, string[] args)
+        {
+            PetBookStand.Build(built.Obstacles, () => { }).HasNews = () => true;
+            TreasureSpotView first = TreasureSpotView.Create(parent, layout.DigSpots[1].ToGarden(), 0);
+            TreasureSpotView.Create(parent, layout.DigSpots[5].ToGarden(), 1);
+            if (args.Contains("-dig")) first.Pop();
+            var time = new ManualTimeProvider(new DateTime(2026, 12, 22, 8, 0, 0, DateTimeKind.Utc));
+            var pets = new PetService(time, new SeededRandom(1), new InMemorySaveService(new NewtonsoftSerializer()), new EventBus(), GameConfig.CreateDefault());
+            pets.LoadOrCreate("Kem");
+            var toilet = new ToiletService(pets, time, new EventBus());
+            GardenToilet corner = GardenToilet.Create(parent, toilet, null);
+            if (args.Contains("-dirty"))
+            {
+                toilet.Data.Dirt = 4;
+                toilet.Data.Mess.Add(new ToiletMess { X = GardenSpots.LitterBox.X + 1.5f, Y = GardenSpots.LitterBox.Y - 0.8f });
+                typeof(GardenToilet).GetMethod("Sync", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(corner, null);
+            }
+            var ball = new GameObject("Ball");
+            ball.transform.SetParent(parent, false);
+            ball.transform.position = GardenSpots.Toy(ToyKind.Ball).ToGarden() + Vector3.up * 0.08f;
+            PropModels.Mount("Toy_Ball", ball.transform);
+            if (args.Contains("-gift")) GiftBoxView.Create(parent, () => { });
+            string meal = args.FirstOrDefault(a => a.StartsWith("-meal="));
+            if (meal != null)
+            {
+                MealView dish = MealView.Create(parent, (FoodKind)Enum.Parse(typeof(FoodKind), meal.Substring(6)), new NVec2(0.2f, -3.1f).ToGarden());
+                dish.SetPortion(args.Contains("-half") ? 0.5f : 1f);
+            }
+            if (args.Contains("-foods"))   // đủ món xếp hàng (so cỡ, màu)
+            {
+                var kinds = new[] { FoodKind.Kibble, FoodKind.Fish, FoodKind.Apple, FoodKind.Milk, FoodKind.Porridge, FoodKind.Pate, FoodKind.Fruit, FoodKind.Snack };
+                for (int i = 0; i < kinds.Length; i++)
+                    MealView.Create(parent, kinds[i], new NVec2(-0.75f + i % 4 * 0.62f, -2.85f - i / 4 * 0.6f).ToGarden(), null, args.Contains("-carrot") ? "Prop_Carrot" : args.Contains("-pumpkin") ? "Prop_Pumpkin" : args.Contains("-blue") ? "Prop_Blueberry" : "Prop_Strawberry").SetPortion(args.Contains("-half") ? 0.5f : 1f);
+            }
+            string wet = args.FirstOrDefault(a => a.StartsWith("-wet="));
+            if (wet != null)
+            {
+                GardenPuddles.Create(parent).Step(float.Parse(wet.Substring(5), System.Globalization.CultureInfo.InvariantCulture));
+                foreach (System.Numerics.Vector4 s in PawAI.Garden.Scenery.TrinketGen.PuddleSpots(GardenGround.Terrain)) Console.WriteLine("vũng nước " + s);
+            }
+            if (args.Contains("-trinkets"))   // giỏ bánh cối xay, lá sen bé ngậm, trái tim, bãi bậy
+            {
+                Vector3 At(float x, float z) => new NVec2(x, z).ToGarden();
+                Transform basket = Prim.Group(parent, "Basket", At(0.9f, 0.75f));
+                SceneryUnity.Spawn(PawAI.Garden.Scenery.TrinketGen.WickerBasket(), basket, "Wicker");
+                for (int i = 0; i < 2; i++)
+                {
+                    Transform pile = Prim.Group(basket, "Cookies", new Vector3(i == 0 ? -0.045f : 0.05f, PawAI.Garden.Scenery.TrinketGen.BasketFloor + 0.005f, i == 0 ? 0.02f : -0.03f));
+                    pile.localRotation = Quaternion.Euler(i == 0 ? 6f : -5f, i * 140f, 0f);
+                    pile.localScale = Vector3.one * 0.62f;
+                    PropModels.Mount("Prop_Cookies", pile);
+                }
+                Transform leaf = Prim.Group(parent, "Leaf", At(1.4f, 0.65f) + Vector3.up * 0.12f);
+                leaf.localRotation = Quaternion.Euler(-8f, 0f, 4f);
+                SceneryUnity.Spawn(PawAI.Garden.Scenery.TrinketGen.HeldLeaf(0.16f), leaf, "Leaf");
+                GameObject drop = SceneryUnity.Spawn(PawAI.Garden.Scenery.TrinketGen.LeafWater(0.1f), leaf, "Water");
+                drop.transform.localPosition = new Vector3(0f, -0.008f, 0f);
+                drop.GetComponent<MeshRenderer>().sharedMaterial = SceneryUnity.PuddleMat;
+                SceneryUnity.Spawn(PawAI.Garden.Scenery.TrinketGen.Curl(2), Prim.Group(parent, "Curl", At(1.85f, 0.75f)), "Curl");
+                SceneryUnity.Spawn(PawAI.Garden.Scenery.TrinketGen.Heart(0.24f, PawAI.Garden.Scenery.Pal.Hex("#EE6684")), Prim.Group(parent, "Heart", At(1.95f, 1.15f) + Vector3.up * 0.25f), "Heart");
+            }
         }
 
         /// <summary>Hàng mẫu chim nhỏ: 3 loài đứng trên cỏ, 3 loài đang bay phía sau.</summary>

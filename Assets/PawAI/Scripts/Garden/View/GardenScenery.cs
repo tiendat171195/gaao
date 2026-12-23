@@ -158,6 +158,9 @@ namespace PawAI.Garden.View
 
             SceneryUnity.UseTextures(cloud, water);
             GardenGround.Terrain = terrain;
+            GardenGround.Stones.Clear();
+            foreach (SceneryItem it in plan.Items)
+                if (it.Kind == PropKind.SteppingStone) GardenGround.Stones.Add(new Vector4(it.Pos.X, it.Pos.Z, it.Scale * 0.5f, it.Pos.Y + RockGen.StepTop(it.Seed)));
             var root = new GameObject("Scenery");
             root.transform.SetParent(parent, false);
             var s = root.AddComponent<GardenScenery>();
@@ -419,7 +422,9 @@ namespace PawAI.Garden.View
 
         private void OnDestroy()
         {
-            if (GardenGround.Terrain == Terrain) GardenGround.Terrain = null;
+            if (GardenGround.Terrain != Terrain) return;
+            GardenGround.Terrain = null;
+            GardenGround.Stones.Clear();
         }
     }
 }

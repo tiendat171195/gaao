@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using PawAI.Core;
 using PawAI.Core.Audio;
 using PawAI.Core.Unity;
+using PawAI.Garden.Scenery;
 using UnityEngine;
 
 namespace PawAI.Garden.View
@@ -52,7 +53,8 @@ namespace PawAI.Garden.View
 
         // cối xay gió
         private GameObject _basket;
-        private Transform _sparkle;
+        private GlowFx _treatFx;
+        private float _twinkleIn;
         private Vector3 _basketStand;
         private bool _treatTrip, _treatHinted;
         private float _treatLeft, _hintIn = 6f;
@@ -247,22 +249,22 @@ namespace PawAI.Garden.View
 
         // ------------------------------------------------------------------ cối xay gió
 
-        /// <summary>Túi bánh mây tre ở chân cối + ngôi sao nhỏ lấp lánh phía trên (có bánh thì mới hiện).</summary>
+        /// <summary>Giỏ mây đựng bánh ở chân cối + sao nhỏ lóe phía trên (có bánh thì mới hiện).</summary>
         private void BuildBasket(Transform root)
         {
             Transform b = Prim.Group(root, "TreatBasket", new Vector3(0.85f, 0f, -0.75f));
-            Prim.Make(PrimitiveType.Cylinder, b, new Vector3(0f, 0.09f, 0f), new Vector3(0.36f, 0.09f, 0.36f), Prim.Hex("#B07A3E"), smoothness: 0.1f);
-            Prim.Make(PrimitiveType.Cylinder, b, new Vector3(0f, 0.185f, 0f), new Vector3(0.38f, 0.015f, 0.38f), Prim.Hex("#8A5A2B"));
-            for (int i = 0; i < 3; i++)
+            SceneryUnity.Spawn(TrinketGen.WickerBasket(), b, "Wicker");   // 23/12: giỏ mây đan lót khăn kẻ ô, bánh thật xếp bên trong
+            for (int i = 0; i < 2; i++)
             {
-                float a = i * 2.1f;
-                Prim.Make(PrimitiveType.Cylinder, b, new Vector3(Mathf.Cos(a) * 0.07f, 0.2f + i * 0.025f, Mathf.Sin(a) * 0.07f),
-                          new Vector3(0.13f, 0.015f, 0.13f), Prim.Hex("#E0A458"), smoothness: 0.15f, rotation: Quaternion.Euler(12f, a * 40f, 0f));
+                Transform pile = Prim.Group(b, "Cookies", new Vector3(i == 0 ? -0.045f : 0.05f, TrinketGen.BasketFloor + 0.005f, i == 0 ? 0.02f : -0.03f));
+                pile.localRotation = Quaternion.Euler(i == 0 ? 6f : -5f, i * 140f, 0f);
+                pile.localScale = Vector3.one * 0.62f;
+                if (PropModels.Mount("Prop_Cookies", pile) != null) continue;
+                for (int k = 0; k < 3; k++)
+                    Prim.Make(PrimitiveType.Cylinder, pile, new Vector3(Mathf.Cos(k * 2.1f) * 0.07f, 0.02f + k * 0.03f, Mathf.Sin(k * 2.1f) * 0.07f), new Vector3(0.16f, 0.015f, 0.16f), Prim.Hex("#E0A458"),
+                              smoothness: 0.15f, rotation: Quaternion.Euler(12f, k * 84f, 0f));
             }
-            _sparkle = Prim.Group(b, "Sparkle", new Vector3(0f, 0.55f, 0f));
-            Prim.Make(PrimitiveType.Cube, _sparkle, Vector3.zero, new Vector3(0.09f, 0.09f, 0.02f), Prim.Hex("#FFE066"), smoothness: 0.8f,
-                      rotation: Quaternion.Euler(0f, 0f, 45f));
-            Prim.Make(PrimitiveType.Cube, _sparkle, Vector3.zero, new Vector3(0.05f, 0.05f, 0.025f), Color.white, smoothness: 0.9f);
+            _treatFx = GlowFx.Create(b, 40);
             _basket = b.gameObject;
             _basket.SetActive(_daily != null && _daily.WindmillReady);
         }
@@ -290,10 +292,11 @@ namespace PawAI.Garden.View
             if (_basket == null || _daily == null) return;
             bool ready = _daily.WindmillReady;
             if (_basket.activeSelf != ready) _basket.SetActive(ready);
-            if (ready && _sparkle != null)
+            if (ready && _treatFx != null && (_twinkleIn -= dt) <= 0f)   // có bánh: thỉnh thoảng lóe 1 ngôi sao trên giỏ
             {
-                _sparkle.localRotation = Quaternion.Euler(0f, Time.time * 90f, 0f);
-                _sparkle.localPosition = new Vector3(0f, 0.55f + Mathf.Sin(Time.time * 2.4f) * 0.05f, 0f);
+                float R(float a, float b) => UnityEngine.Random.Range(a, b);
+                _twinkleIn = R(0.5f, 1.1f);
+                _treatFx.Twinkle(_basket.transform.position + new Vector3(R(-0.16f, 0.16f), R(0.2f, 0.42f), R(-0.1f, 0.1f)), GlowFx.Hdr(new Color(1f, 0.86f, 0.45f), 2.2f), R(0.12f, 0.2f), 0.7f, 60f);
             }
             if (ready && !_treatHinted && pet != null && !Paused)   // mới vào vườn: nhắc 1 lần
             {

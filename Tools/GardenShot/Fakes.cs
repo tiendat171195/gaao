@@ -33,7 +33,7 @@ namespace PawAI.Garden.View
         public void Refuse() { }
         public void MoveTo(Vector3 at) { }
         public bool IsGoingTo(Vector3 at, float r) => false;
-        public void ServeMeal(FoodKind k, Vector3 at, Color c) { }
+        public void ServeMeal(FoodKind k, Vector3 at, Color? tint = null, bool record = true, string fruit = null) { }
     }
 
     public sealed class WeatherView : MonoBehaviour
@@ -56,6 +56,13 @@ namespace PawAI.Garden.View
     }
 
     public static class PetTalkView { public static string DishColor(int i) => "#FFFFFF"; }
+
+    /// <summary>Tập tính của bé: ảnh vườn chỉ cần tên cho góc cát (GardenToilet).</summary>
+    public sealed class GardenHabits : MonoBehaviour
+    {
+        public event Action<PawAI.Core.ToiletMess> MessMade { add { } remove { } }
+        public bool ToiletSignal => false;
+    }
 
     /// <summary>Chữ 3D trên biển: không vẽ (engine.js không có phông), chỉ giữ chỗ.</summary>
     public static class MemorialView

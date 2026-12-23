@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using PawAI.Core.Audio;
 using PawAI.Core.Unity;
 using UnityEngine;
@@ -19,13 +18,6 @@ namespace PawAI.Garden.View
     /// </summary>
     public sealed class WeatherView : MonoBehaviour
     {
-        /// <summary>Chỗ đọng vũng nước (bãi cỏ trống, lối đi; tránh ụ kho báu, khu chức năng).</summary>
-        private static readonly Vector2[] PuddleSpots =
-        {
-            new Vector2(-1.5f, -4.5f), new Vector2(3.6f, -8.8f), new Vector2(7.8f, -6.0f),   // Phase 21: tránh dốc sân sau + gốc bạch dương
-            new Vector2(-2.4f, 3.2f), new Vector2(4.3f, 4.2f), new Vector2(-2.6f, -8.0f),
-        };
-
         /// <summary>7 màu cầu vồng từ ngoài vào trong.</summary>
         private static readonly Color[] Bands =
         {
@@ -42,8 +34,7 @@ namespace PawAI.Garden.View
         private WeatherNow _now;
         private float _sampleIn, _rain, _bow, _wet, _wetGoal, _emit, _splash, _twinkleIn;
         private bool _paused, _ready, _soundOn;
-        private readonly List<Transform> _puddles = new List<Transform>();
-        private readonly List<float> _puddleSize = new List<float>();
+        private GardenPuddles _puddles;
 
         /// <summary>Trời đang hiện (lấy mẫu mỗi nửa giây).</summary>
         public WeatherNow Now => _now;
@@ -88,7 +79,7 @@ namespace PawAI.Garden.View
             _weather = weather ?? throw new ArgumentNullException(nameof(weather));
             _night = night;
             _fx = GlowFx.Create(transform, 900);
-            BuildPuddles();
+            _puddles = GardenPuddles.Create(transform);
             _ready = true;
             Snap();
         }
@@ -101,7 +92,7 @@ namespace PawAI.Garden.View
             _rain = _now.Raining ? Mathf.Max(0.2f, _now.Rain01) : 0f;
             _bow = _now.Rainbow ? 1f : 0f;
             _wet = _wetGoal;
-            UpdatePuddles();
+            _puddles.Step(_wet);
         }
 
         private void Sample()
@@ -120,7 +111,7 @@ namespace PawAI.Garden.View
             _rain = Mathf.MoveTowards(_rain, rainGoal, dt / 3f);   // nặng hạt / ngớt dần trong vài giây
             _bow = Mathf.MoveTowards(_bow, !_paused && _now.Rainbow ? 1f : 0f, dt / 4f);
             _wet = Mathf.MoveTowards(_wet, _wetGoal, dt / 25f);    // vũng nước loang / khô dần
-            UpdatePuddles();
+            _puddles.Step(_wet);
             if (_paused) return;
             SetRainSound(_rain > 0.01f, 0.12f + 0.33f * _rain);
             if (_cam == null) _cam = Camera.main;
@@ -277,55 +268,8 @@ namespace PawAI.Garden.View
 
         // ------------------------------------------------------------------ vũng nước
 
-        private void BuildPuddles()
-        {
-            Transform root = Prim.Group(transform, "Puddles");
-            var rng = new System.Random(77);
-            Color water = Prim.Hex("#5B7A8C"), deep = Prim.Hex("#4C6B7E");
-            foreach (Vector2 s in PuddleSpots)
-            {
-                Transform t = Prim.Group(root, "Puddle", GardenGround.Snap(new Vector3(s.x, 0f, s.y), 0.012f));
-                // 2-3 hình bầu dục chồng lên nhau: mép vũng nước không tròn vo
-                Prim.Make(PrimitiveType.Cylinder, t, Vector3.zero, new Vector3(1f, 0.004f, 0.78f), water, smoothness: 0.94f);
-                Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0.36f, 0.0005f, 0.2f), new Vector3(0.62f, 0.004f, 0.5f), water, smoothness: 0.94f);
-                if (rng.NextDouble() < 0.6)
-                    Prim.Make(PrimitiveType.Cylinder, t, new Vector3(-0.3f, 0.001f, -0.18f), new Vector3(0.5f, 0.004f, 0.42f), deep, smoothness: 0.95f);
-                t.localRotation = Quaternion.Euler(0f, (float)rng.NextDouble() * 180f, 0f);
-                t.gameObject.SetActive(false);
-                _puddles.Add(t);
-                _puddleSize.Add(0.75f + (float)rng.NextDouble() * 0.6f);
-            }
-        }
-
-        private void UpdatePuddles()
-        {
-            float w = Mathf.Clamp01(_wet);
-            for (int i = 0; i < _puddles.Count; i++)
-            {
-                // vũng to đọng trước, vũng nhỏ khô trước
-                float own = Mathf.Clamp01((w - 0.08f * i) / (1f - 0.08f * i));
-                float s = own * own * (3f - 2f * own) * _puddleSize[i];
-                Transform t = _puddles[i];
-                bool show = s > 0.02f;
-                if (t.gameObject.activeSelf != show) t.gameObject.SetActive(show);
-                if (show) t.localScale = new Vector3(s, 1f, s);
-            }
-        }
-
         /// <summary>Có vũng nước gần điểm này không (bé lội qua thì tóe nước, bước chân lép nhép).</summary>
-        public bool PuddleAt(NVec2 ground, float margin = 0.2f)
-        {
-            for (int i = 0; i < _puddles.Count; i++)
-            {
-                Transform t = _puddles[i];
-                if (!t.gameObject.activeSelf) continue;
-                float r = t.localScale.x * 0.5f + margin;
-                Vector3 p = t.position;
-                float dx = p.x - ground.X, dz = p.z - ground.Y;
-                if (dx * dx + dz * dz <= r * r) return true;
-            }
-            return false;
-        }
+        public bool PuddleAt(NVec2 ground, float margin = 0.2f) => _puddles != null && _puddles.At(ground, margin);
 
         /// <summary>Bé lội qua vũng: nước tóe lên quanh chân.</summary>
         public void Splash(Vector3 at)

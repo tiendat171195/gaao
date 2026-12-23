@@ -1060,7 +1060,7 @@ namespace PawAI.Garden.View
             if (r == CareResult.Ok)
             {
                 // Dat 16/12: quả cắt miếng bày ra đĩa dưới đất, bé cắn từng miếng (bữa ăn từ từ)
-                pet.ServeMeal(FoodKind.Fruit, MealSpot(pet), FruitColors[(int)_tripCrop]);
+                pet.ServeMeal(FoodKind.Fruit, MealSpot(pet), FruitColors[(int)_tripCrop], fruit: PropCatalog.CropSlot(_tripCrop));
                 Refresh(false);
                 GardenUi.Toast("Bé ăn " + def.Name + ": " + def.Effect + "!", 2.5f);
             }

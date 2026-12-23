@@ -2,13 +2,15 @@ using System.Collections.Generic;
 using PawAI.Core;
 using PawAI.Core.Audio;
 using PawAI.Core.Unity;
+using PawAI.Garden.Scenery;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace PawAI.Garden.View
 {
     /// <summary>
     /// Đi vệ sinh trong vườn (16/12, Dat) — chỉ hình + chạm, luật ở <see cref="ToiletService"/>:
-    ///  * góc cát góc trái phía sau (xa chỗ ăn): cát tô trên mặt đất mép lượn, vài hòn đá lún viền sau, cái cào gỗ nhỏ; bẩn thì có ụ cát vón + ruồi bay; chạm = cào sạch;
+    ///  * góc cát góc trái phía sau (xa chỗ ăn): bãi cát cào kiểu Nhật, đá rêu ôm phía sau, cào tre gác trên đá; bẩn thì có ụ cát vón + ruồi bay; chạm = cào sạch;
     ///  * bé tỏ ý muốn đi (chưa quen góc cát): góc cát nhấp nháy, chạm góc cát = chỉ bé ra đó;
     ///  * bãi bé bậy trên cỏ: chạm để dọn (lấp lánh sạch); để lâu có ruồi bay vo ve.
     /// </summary>
@@ -23,11 +25,11 @@ namespace PawAI.Garden.View
 
         private static readonly Color Sand = Prim.Hex("#E9D6A8");
         private static readonly Color SandDark = Prim.Hex("#CDB17A");
-        private static readonly Color Poo = Prim.Hex("#7A4E2D");
 
         private ToiletService _toilet;
         private GardenHabits _habits;
         private Transform _corner, _lumps, _hint;
+        private PropMount _model;   // null = dựng bằng khối
         private readonly List<Transform> _sandFlies = new List<Transform>();
         private readonly List<MessView> _mess = new List<MessView>();
         private int _dirtShown = -1;
@@ -60,8 +62,26 @@ namespace PawAI.Garden.View
         {
             var at = new Vector3(GardenSpots.LitterBox.X, 0f, GardenSpots.LitterBox.Y);
             _corner = Prim.Group(transform, "SandCorner", at);
-            // 17/12 (Dat: "bãi cát xấu ko giống thật"): mặt cát do địa hình tô (GardenTerrain.MixAt, mép lượn tự nhiên) thay 2 đĩa cát phẳng.
-            // Viền: vài hòn đá to nhỏ khác nhau, lún nửa dưới cát, chỉ ôm phía sau + 2 bên (phía trước để trống cho bé bước vào)
+            // 23/12: vườn cát cào kiểu Nhật (model Garden_SandCorner: thảm cát có vệt cào, đá rêu ôm phía sau, cào tre, 6 ụ cát bé vùi tách sẵn).
+            // Đất quanh bãi vẫn là cát địa hình tô (GardenTerrain.MixAt) nên mép thảm tan vào cỏ
+            _model = PropModels.Mount("Garden_SandCorner", _corner);
+            if (_model == null) BuildStones();
+            _lumps = Prim.Group(_corner, "Lumps", Vector3.zero);
+            _hint = Prim.Group(_corner, "Hint", new Vector3(0f, 0.04f, 0f));
+            Prim.Make(PrimitiveType.Cylinder, _hint, Vector3.zero, new Vector3(1.7f, 0.004f, 1.5f), new Color(1f, 0.95f, 0.6f), smoothness: 0.9f);
+            _hint.gameObject.SetActive(false);
+            for (int k = 0; k < 3; k++) _sandFlies.Add(Fly(_corner));
+            var col = _corner.gameObject.AddComponent<SphereCollider>();
+            col.isTrigger = true;
+            col.radius = 1.15f;   // 17/12: vùng chạm rộng hơn bãi cát một chút, dễ chạm
+            col.center = new Vector3(0f, 0.2f, 0f);
+            _corner.gameObject.AddComponent<TapHandle>().Tapped = TapCorner;
+        }
+
+        /// <summary>Viền đá + sỏi + cào bằng khối (dự phòng khi thiếu model; mặt cát do địa hình tô).</summary>
+        private void BuildStones()
+        {
+            // vài hòn đá to nhỏ khác nhau, lún nửa dưới cát, chỉ ôm phía sau + 2 bên (phía trước để trống cho bé bước vào)
             float[] angles = { 0.15f, 0.55f, 0.95f, 1.35f, 1.62f, 2.05f, 2.5f, 2.95f, 3.3f };
             Color[] stone = { Prim.Hex("#A9A398"), Prim.Hex("#918B80"), Prim.Hex("#B9AF9C") };
             for (int k = 0; k < angles.Length; k++)
@@ -87,16 +107,6 @@ namespace PawAI.Garden.View
             Prim.Make(PrimitiveType.Cube, rake, new Vector3(0f, 0.03f, 0f), new Vector3(0.22f, 0.04f, 0.04f), Prim.Hex("#9A6B42"));
             for (int k = 0; k < 4; k++)
                 Prim.Make(PrimitiveType.Cube, rake, new Vector3(-0.08f + k * 0.055f, -0.01f, 0f), new Vector3(0.012f, 0.05f, 0.012f), Prim.Hex("#9A6B42"));
-            _lumps = Prim.Group(_corner, "Lumps", Vector3.zero);
-            _hint = Prim.Group(_corner, "Hint", new Vector3(0f, 0.04f, 0f));
-            Prim.Make(PrimitiveType.Cylinder, _hint, Vector3.zero, new Vector3(1.7f, 0.004f, 1.5f), new Color(1f, 0.95f, 0.6f), smoothness: 0.9f);
-            _hint.gameObject.SetActive(false);
-            for (int k = 0; k < 3; k++) _sandFlies.Add(Fly(_corner));
-            var col = _corner.gameObject.AddComponent<SphereCollider>();
-            col.isTrigger = true;
-            col.radius = 1.15f;   // 17/12: vùng chạm rộng hơn bãi cát một chút, dễ chạm
-            col.center = new Vector3(0f, 0.2f, 0f);
-            _corner.gameObject.AddComponent<TapHandle>().Tapped = TapCorner;
         }
 
         private static Transform Fly(Transform parent)
@@ -110,6 +120,12 @@ namespace PawAI.Garden.View
 
         private void BuildLumps(int dirt)
         {
+            if (_model != null)
+            {
+                for (int k = 0; k < 6; k++)
+                    if (_model.Part("Lump" + k) is Transform lump) lump.gameObject.SetActive(k < dirt);
+                return;
+            }
             for (int i = _lumps.childCount - 1; i >= 0; i--) Destroy(_lumps.GetChild(i).gameObject);
             for (int k = 0; k < Mathf.Min(dirt, 6); k++)   // ụ cát vón (đã lấp)
             {
@@ -125,9 +141,7 @@ namespace PawAI.Garden.View
             var mv = new MessView { Data = m };
             mv.Root = Prim.Group(transform, "Mess", new Vector3(m.X, 0f, m.Y));
             mv.Root.localRotation = Quaternion.Euler(0f, (m.X * 37f + m.Y * 53f) % 360f, 0f);
-            for (int k = 0; k < 3; k++)   // ụ xoắn nhỏ
-                Prim.Make(PrimitiveType.Sphere, mv.Root, new Vector3(0f, 0.03f + k * 0.035f, 0f), new Vector3(0.13f - k * 0.035f, 0.05f, 0.13f - k * 0.035f), Poo,
-                          smoothness: 0.35f);
+            SceneryUnity.Spawn(TrinketGen.Curl(1 + Mathf.Abs(Mathf.RoundToInt(m.X * 7f + m.Y * 3f)) % 5), mv.Root, "Curl", ShadowCastingMode.Off);
             for (int k = 0; k < 2; k++) mv.Flies.Add(Fly(mv.Root));
             var col = mv.Root.gameObject.AddComponent<SphereCollider>();
             col.isTrigger = true;

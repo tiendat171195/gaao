@@ -1,6 +1,8 @@
 using System;
 using PawAI.Core.Unity;
+using PawAI.Garden.Scenery;
 using UnityEngine;
+using UnityEngine.Rendering;
 using NVec2 = System.Numerics.Vector2;
 
 namespace PawAI.Garden.View
@@ -27,13 +29,8 @@ namespace PawAI.Garden.View
             if (sm == null) BuildStump(t);
             else if (sm.StandIn) BuildBook(t, sm.Height);   // mượn gốc cây rêu Walk_MossStump: đặt sổ tay mở lên mặt gốc
             var stand = t.gameObject.AddComponent<PetBookStand>();
-            stand._heart = Prim.Group(t, "Heart", new Vector3(0f, 0.95f, 0f));
-            Color pink = Prim.Hex("#F06A8A");
-            Material glow = MaterialFactory.Glow(pink * 1.4f);
-            foreach (float s in new[] { -1f, 1f })
-                Prim.Make(PrimitiveType.Sphere, stand._heart, new Vector3(0.07f * s, 0.03f, 0f), Vector3.one * 0.16f, pink).GetComponent<Renderer>().sharedMaterial = glow;
-            Prim.Make(PrimitiveType.Cube, stand._heart, new Vector3(0f, -0.05f, 0f), new Vector3(0.16f, 0.16f, 0.1f), pink,
-                      rotation: Quaternion.Euler(0f, 0f, 45f)).GetComponent<Renderer>().sharedMaterial = glow;
+            stand._heart = Prim.Group(t, "Heart", new Vector3(0f, 0.78f, 0f));
+            SceneryUnity.Spawn(TrinketGen.Heart(0.24f, Pal.Hex("#EE6684")), stand._heart, "Shape", ShadowCastingMode.Off);
             var col = t.gameObject.AddComponent<BoxCollider>();   // chạm dễ hơn: cả gốc cây + trái tim
             col.size = new Vector3(0.9f, 1.25f, 0.9f);
             col.center = new Vector3(0f, 0.6f, 0f);
@@ -41,7 +38,7 @@ namespace PawAI.Garden.View
             return stand;
         }
 
-        /// <summary>Gốc cây + sổ tay mở bằng khối (khi không có model ngoài).</summary>
+        /// <summary>Gốc cây + sổ tay mở bằng khối (dự phòng khi thiếu model NotebookStump).</summary>
         private static void BuildStump(Transform t)
         {
             Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, 0.22f, 0f), new Vector3(0.62f, 0.22f, 0.62f), Prim.Hex("#8A6243"), keepCollider: true);
@@ -76,8 +73,8 @@ namespace PawAI.Garden.View
             bool news = _hasNews;
             _news = Mathf.MoveTowards(_news, news ? 1f : 0f, dt * 2f);
             float beat = news ? Mathf.Pow(Mathf.Abs(Mathf.Sin(_t * 3.2f)), 6f) * 0.25f : 0f;
-            _heart.localPosition = new Vector3(0f, 0.95f + Mathf.Sin(_t * 1.8f) * 0.05f, 0f);
-            _heart.localRotation = Quaternion.Euler(0f, _t * 50f, 0f);
+            _heart.localPosition = new Vector3(0f, 0.78f + Mathf.Sin(_t * 1.8f) * 0.04f, 0f);
+            _heart.localRotation = Quaternion.Euler(0f, Mathf.Sin(_t * 0.9f) * 38f, 0f);   // lắc qua lại, luôn thấy mặt tim (xoay tròn thì nửa thời gian chỉ thấy cạnh)
             _heart.localScale = Vector3.one * (Mathf.Lerp(0.6f, 1f, _news) + beat);
         }
     }

@@ -17,7 +17,7 @@ namespace PawAI.Garden.View
     public static class SceneryUnity
     {
         private static readonly Dictionary<SceneryMat, Material> Mats = new Dictionary<SceneryMat, Material>();
-        private static Material _clouds, _mountains;
+        private static Material _clouds, _mountains, _puddle;
         private static Texture2D _leaf, _surface, _cloud, _water, _caustics;
 
         /// <summary>Màu đỉnh theo đúng không gian màu của dự án (xem <see cref="Pal"/>) — phải đặt trước khi bất kỳ bảng màu cảnh vật nào được dùng.</summary>
@@ -139,6 +139,21 @@ namespace PawAI.Garden.View
             }
             Mats[kind] = m;
             return m;
+        }
+
+        /// <summary>Vũng nước mưa: nước của ao nhưng đáy là đất nâu, mặt lặng và soi trời rõ (vũng nông không có màu xanh ngọc).</summary>
+        public static Material PuddleMat
+        {
+            get
+            {
+                if (_puddle != null) return _puddle;
+                _puddle = new Material(Mat(SceneryMat.Water)) { name = "Garden_Puddle" };
+                _puddle.SetColor("_ShallowColor", new Color(0.36f, 0.32f, 0.27f));
+                _puddle.SetColor("_DeepColor", new Color(0.24f, 0.22f, 0.2f));
+                _puddle.SetFloat("_WaveStrength", 0.22f);
+                _puddle.SetFloat("_Mirror", 0.55f);
+                return _puddle;
+            }
         }
 
         /// <summary>Mây vẽ sau vòm trời (cùng shader Sky, hàng đợi vẽ sau 1 bậc).</summary>

@@ -66,16 +66,16 @@ namespace PawAI.Garden.View
 
         /// <summary>
         /// Đặt 1 bữa đã tính luật xong (quả vườn, món nấu, bánh cối xay...) xuống `dishAt`: bé tới ăn từ từ.
-        /// `record` = ghi bữa + khát vào MealService (TryServe đã ghi rồi thì false).
+        /// `record` = ghi bữa + khát vào MealService (TryServe đã ghi rồi thì false). `fruit` = ô model của quả (quả vườn).
         /// </summary>
-        public void ServeMeal(FoodKind kind, Vector3 dishAt, Color? tint = null, bool record = true)
+        public void ServeMeal(FoodKind kind, Vector3 dishAt, Color? tint = null, bool record = true, string fruit = null)
         {
             if (_dead || _avatar == null) return;
             if (record) Meals?.Ate(kind);
             if (_mealPhase != MealPhase.None) EndMeal(0f);   // còn tô cũ (bỏ dở): dọn
             if (record) NoteMeal();
             dishAt = Ground(dishAt);
-            _dish = MealView.Create(transform.parent, kind, dishAt, tint);
+            _dish = MealView.Create(transform.parent, kind, dishAt, tint, fruit);
             _plan = Meals != null ? Meals.PlanFor(kind, _mealRng) : MealRules.Plan(FoodBook.Of(kind), EatManner.Steady, _mealRng, new MealConfig());
             _mealT = 0f;
             _stepIdx = -1;
