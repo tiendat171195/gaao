@@ -24,6 +24,8 @@ namespace PawAI.Battle.View
         private Transform _body;
         private Vector3 _bodyScale = Vector3.one;
         private Transform[] _arms;
+        private bool _dummyTurn;   // hình nộm model: tay gắn liền thân, vung tay = xoay người
+        private Quaternion _rest = Quaternion.identity;
         private IPetAvatar _avatar;
         private Vector3 _home;
         private float _facing;
@@ -97,6 +99,8 @@ namespace PawAI.Battle.View
             _facing = facing;
             _avatar = avatar;
             _arms = arms;
+            _dummyTurn = avatar == null && arms == null;
+            if (_dummyTurn) _rest = body.localRotation;   // giữ hướng đặt sẵn (mặt quay về bé)
             _home = transform.localPosition;
         }
 
@@ -451,14 +455,18 @@ namespace PawAI.Battle.View
             if (_atkT >= 0f && _atkT > 0.3f) _squash = Mathf.Min(_squash, -0.06f);   // đang lao: vươn dài ra
             _body.localScale = Vector3.Scale(_bodyScale, new Vector3(1f + _squash * 0.5f, 1f - _squash, 1f + _squash * 0.5f));
             transform.localPosition = _home + offset;
-            _body.localRotation = Quaternion.Euler(wobble + roll, yaw, lean * _facing * -1f);
+            if (_dummyTurn) yaw += Mathf.Max(0f, lean) * 3.2f;   // hình nộm vung tay: xoay người theo đòn
+            _body.localRotation = Quaternion.Euler(wobble + roll, yaw, lean * _facing * -1f) * _rest;
             if (_arms != null)   // hình nộm vung tay khi đánh
                 for (int i = 0; i < _arms.Length; i++)
                     _arms[i].localRotation = Quaternion.Euler(0f, 0f, (i == 0 ? 1f : -1f) * (30f + Mathf.Max(0f, lean) * 3f));
         }
     }
 
-    /// <summary>Hình nộm bằng gỗ + rơm: màu theo mức (Dễ xanh, Thường vàng, Khó đỏ) giống 3 hình nộm ở sân tập.</summary>
+    /// <summary>
+    /// Hình nộm trong trận tập: đúng con ở sân tập ngoài vườn (model vải bố + khăn theo mức, 23/12); tay gắn liền thân nên lúc đánh xoay cả người vung tay.
+    /// Thiếu file model thì dựng khối gỗ + vải như cũ.
+    /// </summary>
     public static class DummyBuilder
     {
         private static readonly string[] Colors = { "#7BC67B", "#F2C84B", "#E06A5A" };
@@ -466,6 +474,8 @@ namespace PawAI.Battle.View
         public static Transform Build(Transform parent, BotLevel level, out Transform[] arms)
         {
             Transform body = Prim.Group(parent, "DummyBody");
+            arms = null;
+            if (Garden.View.GardenBuilder.DummyModel(body, Mathf.Clamp((int)level, 0, 2)) != null) return body;
             Color wood = Prim.Hex("#B9865A");
             Color cloth = Prim.Hex(Colors[Mathf.Clamp((int)level, 0, 2)]);
             Prim.Make(PrimitiveType.Cylinder, body, new Vector3(0f, 0.08f, 0f), new Vector3(0.5f, 0.08f, 0.5f), Prim.Hex("#7A5236"));

@@ -39,6 +39,8 @@ namespace PawAI.Garden.View
         private GardenKoi _koi;
         private GardenMist _mist;
         private GardenBirds _birds;
+        private GardenDucks _ducks;
+        private GardenWildlife _wild;
         private GlowFx _fx;
         private AtmosphereLook _look;
         private float _lookIn, _wind, _gust, _rain, _wet, _cloud, _shadow, _shafts, _motes, _fog = 210f, _cloudSpeed = 2f, _moteIn;
@@ -97,6 +99,8 @@ namespace PawAI.Garden.View
             _koi = GardenKoi.Create(transform, scenery, () => PetFeet(), _low ? 3 : 5);   // cá koi lượn dưới ao (23/12)
             _mist = GardenMist.Create(transform, scenery);   // khói bếp, sương sớm trên hồ (23/12)
             _birds = GardenBirds.Create(transform, scenery, () => PetFeet(), _low ? 2 : Atmosphere.MaxBirds);   // chim nhỏ đậu rào, nhảy mổ trên cỏ (23/12)
+            _ducks = GardenDucks.Create(transform, scenery, () => PetFeet(), _low ? 2 : GardenDucks.MaxChicks);   // vịt mẹ dắt con bơi trên hồ (23/12)
+            _wild = GardenWildlife.Create(transform, scenery, () => PetFeet(), _low ? 1 : 2, _low ? 1 : 2);   // thỏ vào gặm cỏ, nai con ngoài rào (23/12)
             if (!_low) BuildShafts();
             Sample();
             Snap();
@@ -205,6 +209,8 @@ namespace PawAI.Garden.View
             if (_dragonflies != null) _dragonflies.Step(dt, paused ? 0 : l.Dragonflies);
             if (_koi != null) _koi.Step(dt, _dayNight != null ? _dayNight.Night : 0f, _rain, paused);
             if (_birds != null) _birds.Step(dt, l.Birds, paused);
+            if (_ducks != null) _ducks.Step(dt, _dayNight != null ? _dayNight.Night : 0f, paused);
+            if (_wild != null) _wild.Step(dt, _dayNight != null ? _dayNight.Hour : 12f, _rain, _dayNight != null ? _dayNight.Night : 0f, paused);
             if (_mist != null) _mist.Step(dt, _dayNight != null ? _dayNight.Hour : 12f, _rain, windNow, paused);
             if (!_low) UpdateShafts(dt, paused);
             if (!paused) EmitMotes(dt);

@@ -70,6 +70,31 @@ Shader "PawAI/Water"
         float4 _PawAISplash0;
         float4 _PawAISplash1;
         float4 _PawAISplash2;
+        // đàn vịt (GardenDucks đặt): Box = tâm (x, z), bán kính vùng có sóng, số con (0 = không có); từng con: xy = chỗ, zw = hướng × độ mạnh (0,2 = nổi yên .. 1 = bơi nhanh)
+        float4 _PawAIDuckBox;
+        float4 _PawAIDuck0;
+        float4 _PawAIDuck1;
+        float4 _PawAIDuck2;
+        float4 _PawAIDuck3;
+
+        // sóng quanh 1 con vịt: vòng gợn sát thân + 2 cánh sóng chữ V sau lưng. Trả về sóng (âm dương, để sáng / sẫm), cộng độ dốc vào `grad`, `under` = bóng thân soi xuống nước
+        half DuckWake(float2 wp, float4 k, float2 body, float t, inout float2 grad, inout half under)
+        {
+            float2 d = wp - k.xy;
+            float s = max(length(k.zw), 0.05);
+            float2 f = k.zw / s, r = float2(f.y, -f.x);
+            float a = dot(d, f), b = dot(d, r);
+            float e = length(float2(a / body.x, b / body.y));
+            float gap = max((e - 1.0) * body.y, 0.0);                       // cách mép thân (m)
+            half near = cos(gap * 95.0 - t * (3.0 + s * 4.0)) * exp(-gap * 20.0) * (0.45 + 0.55 * s) * step(0.9, e);
+            float back = body.x * 0.7 - a;                                   // > 0 = sau ngực
+            float arm = abs(b) - body.y * 0.7 - back * 0.3;
+            half v = cos(arm * 85.0) * exp(-arm * arm * 520.0) * saturate(back * 9.0) * exp(-max(back, 0.0) * 2.4) * saturate(s * 1.6 - 0.36);
+            float2 out2 = normalize(r * (b >= 0.0 ? 1.0 : -1.0) + f * 0.3);
+            grad += (dot(d, d) > 1e-6 ? normalize(d) : f) * near * 3.0 + out2 * v * 6.0;
+            under = max(under, saturate(1.7 - e * 0.85));
+            return near * 0.6 + v;
+        }
 
         float WaterHash(float2 p)
         {
@@ -274,6 +299,16 @@ Shader "PawAI/Water"
                     wake += abs(wring);
                     grad += (wr > 1e-3 ? wd / wr : float2(0, 0)) * wring * 4.0;
                 }
+                // vịt bơi: sóng rẽ chữ V, gợn sát thân
+                half duck = 0, duckUnder = 0;
+                if (!stream && _PawAIDuckBox.w > 0.5 && distance(wp, _PawAIDuckBox.xy) < _PawAIDuckBox.z)
+                {
+                    const float2 big = float2(0.17, 0.085), small = float2(0.062, 0.038);
+                    duck = DuckWake(wp, _PawAIDuck0, big, t, grad, duckUnder);
+                    if (_PawAIDuckBox.w > 1.5) duck += DuckWake(wp, _PawAIDuck1, small, t, grad, duckUnder) * 0.7;
+                    if (_PawAIDuckBox.w > 2.5) duck += DuckWake(wp, _PawAIDuck2, small, t, grad, duckUnder) * 0.7;
+                    if (_PawAIDuckBox.w > 3.5) duck += DuckWake(wp, _PawAIDuck3, small, t, grad, duckUnder) * 0.7;
+                }
                 // cửa suối: gợn loang ra + bọt trôi ra giữa hồ theo hướng nước chảy vào
                 half inflowFoam = 0;
                 float inflowK = length(_PawAIInflow.zw);
@@ -338,6 +373,9 @@ Shader "PawAI/Water"
                 sky = lerp(sky, cloudCol * 0.9, cover * 0.35);   // trời nhiều mây: mặt nước nhạt đều, không loang lổ
                 sky *= 1.0 - rain * 0.25;
                 half3 color = lerp(baseCol, sky, saturate(fres * 0.9 + (stream ? 0.05 : 0.09)));
+                // sóng vịt rẽ: sườn hứng trời sáng lên, sườn khuất sẫm lại; sát bụng vịt nước tối đi
+                color *= 1.0 + min(duck, 0.0) * 0.35 - duckUnder * 0.3;
+                color += (skyHor * 0.2 + light.color * shadow * 0.07) * max(duck, 0.0);
                 // suối: gờ nước bắt sáng trời + nắng, trôi xuôi dòng
                 color += (sky * 0.3 + light.color * shadow * 0.16) * crest;
                 color += (sky * 0.22 + light.color * shadow * 0.14 + SampleSH(float3(0, 1, 0)) * 0.14 + half3(0.03, 0.045, 0.05) * night) * lanes;
@@ -396,7 +434,7 @@ Shader "PawAI/Water"
                 alpha = max(alpha, 0.92 * fallK * strand);
                 half wet = smoothstep(0.0, stream ? 0.12 : 0.03, max(depth, fallK));   // mép nước tan vào sỏi, không có viền cắt
                 alpha = max(alpha, foam * 0.95 * (stream ? wet * strand : 1.0)) * i.color.a;
-                alpha = saturate(alpha + (fres * 0.5 + lampGlint) * wet * i.color.a);
+                alpha = saturate(alpha + (fres * 0.5 + lampGlint + abs(duck) * 0.4 + duckUnder * 0.55) * wet * i.color.a);
                 color = MixFog(color, i.fogFactor);
                 return half4(color, alpha);
             }

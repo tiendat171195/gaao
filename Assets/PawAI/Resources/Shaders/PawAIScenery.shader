@@ -1,7 +1,7 @@
 // Phase 21 — gỗ / đá / vỏ cây / mái nhà / lõi tán lá (lưới SceneryKit, vật liệu Solid; cả kính cửa sổ + đèn lồng = Glow dùng shader này với _GlowMode = 1).
 // Màu đỉnh RGB = màu, A = độ lay theo gió (cành 0 → ngọn 0,3). UV1 = (bóng, phát sáng, thớ dọc, lốm đốm).
 // Vân chi tiết 3 hướng (triplanar) từ _DetailTex: R = vân mịn, G = thớ dọc (vỏ cây, gỗ), B = lốm đốm đá.
-// Đá (lốm đốm = 1): kênh thớ dọc = độ phủ rêu 0..1.
+// Đá (lốm đốm = 1): kênh thớ dọc = độ phủ rêu 0..1. Thớ dọc = 2: vỏ bạch dương (trắng, vệt đen nằm ngang).
 // Phát sáng: kính / đèn sáng dần khi tối (_PawAINight), ban ngày chỉ hơi ánh lên.
 Shader "PawAI/Scenery"
 {
@@ -90,15 +90,18 @@ Shader "PawAI/Scenery"
                 w = w / max(1e-4, w.x + w.y + w.z);
                 float3 p = i.positionWS * _DetailScale;
                 half4 dx = SAMPLE_TEXTURE2D(_DetailTex, sampler_DetailTex, p.zy);
-                half4 dy = SAMPLE_TEXTURE2D(_DetailTex, sampler_DetailTex, p.xz);
+                // vỏ bạch dương: mặt ngang gần như không có trên thân nên mượn lượt đọc đó, xoay thớ nằm ngang quanh thân (không tốn thêm lượt đọc)
+                half birch = step(1.5, i.surf.z);
+                half4 dy = SAMPLE_TEXTURE2D(_DetailTex, sampler_DetailTex, lerp(p.xz, float2(p.y * 1.7, (p.x + p.z) * 1.5), birch));
                 half4 dz = SAMPLE_TEXTURE2D(_DetailTex, sampler_DetailTex, p.xy);
                 half fine = dx.r * w.x + dy.r * w.y + dz.r * w.z;
                 half streak = dx.g * w.x + dy.r * w.y + dz.g * w.z;   // thớ dọc chỉ trên mặt đứng
                 half speck = dx.b * w.x + dy.b * w.y + dz.b * w.z;
-                half gloss = i.surf.x, glow = i.surf.y, streakK = i.surf.z, speckK = i.surf.w;
+                half gloss = i.surf.x, glow = i.surf.y, streakK = i.surf.z * (1.0 - birch), speckK = i.surf.w;
                 half detail = lerp(lerp(fine, streak, streakK), speck, speckK);
                 // đá: vân rõ gấp rưỡi (đốm khoáng, vết nứt) — trước nhìn nhẵn như củ khoai
                 half3 albedo = i.color.rgb * lerp(1.0, lerp(0.4 + detail, 0.1 + detail * 1.5, speckK), _Detail);
+                albedo = lerp(albedo, half3(0.034, 0.029, 0.024), birch * (1.0 - w.y) * smoothstep(0.4, 0.2, dy.g + (dy.b - 0.6) * 0.35) * 0.88);
                 // rêu trên đá: kênh thớ dọc của ĐÁ (lốm đốm = 1) là độ phủ rêu. 23/12: mép rêu tan dần thành chấm theo vân đá, quanh đó đá ám xanh
                 // (trước là mảng xanh cắt gọn như miếng vải dán)
                 half cover = streakK * speckK, rag = (0.6 - speck) * 0.9 + (fine - 0.6) * 1.3;

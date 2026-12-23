@@ -29,6 +29,8 @@ namespace GardenShot
             ["pond"] = (5.6f, 0.4f, 0f, 50f, 12.5f),
             ["house"] = (-6.4f, -4.2f, 0f, 50f, 12.5f),
             ["farm"] = (-4.6f, 5.2f, 0f, 50f, 12.5f),
+            ["rows"] = (-4.0f, 4.0f, 0f, 46f, 4.6f),         // soi luống rau
+            ["dummy"] = (0.2f, 11.4f, 0f, 32f, 6.5f),        // soi hình nộm
             ["terrace"] = (3.6f, 9.2f, 0f, 50f, 12.5f),
             ["gate"] = (6.2f, -9.6f, 0f, 50f, 12.5f),
             ["low"] = (0.6f, 0.6f, -14f, 30f, 12.5f),        // người chơi hạ máy thấp nhất: thấy trời, núi
@@ -51,6 +53,13 @@ namespace GardenShot
             ["hut"] = (-7.4f, 1.4f, -28f, 34f, 9f),
             ["hutback"] = (-7.4f, 1.8f, -150f, 38f, 9f),
             ["smoke"] = (-8.2f, 4.2f, 0f, 40f, 12.5f),
+            ["ducks"] = (6.2f, 0.2f, 0f, 34f, 2.6f),        // máy bám theo vịt mẹ (Follow)
+            ["ducksgame"] = (6.2f, 0.2f, 0f, 50f, 7f),
+            ["poses"] = (2.4f, -6.6f, 0f, 16f, 3.9f),       // soi dáng nai, thỏ, vịt xếp hàng trên cỏ (ShowPoses)
+            ["rabbit"] = (0f, 0f, 0f, 44f, 6f),              // máy bám theo con thỏ / con nai đang ghé vườn, hướng máy mặc định
+            ["deer"] = (0f, 0f, 0f, 40f, 9.5f),
+            ["birch"] = (9.2f, -4.6f, 0f, 24f, 6f),          // nhóm bạch dương bên phải: soi vỏ cây
+            ["birchfar"] = (-5.2f, 17.4f, 0f, 26f, 8f),      // bạch dương ngoài rào sau vườn
             ["birds"] = (1.6f, -4.6f, 0f, 24f, 2.1f),   // soi từng loài: xếp 3 dáng đứng + 3 dáng bay ngay trước máy (ShowBirds)
         };
 
@@ -91,7 +100,7 @@ namespace GardenShot
             if (!Has("-windmill")) decor.Add(DecorKind.Windmill);
             if (!Has("-arch")) decor.Add(DecorKind.FlowerArch);
             foreach (DecorKind d in decor) DecorBuilder.Build(d, built.Obstacles);
-            FarmView.Build(parent.transform, built.Obstacles, layout, Farm(), () => pet);
+            FarmView.Build(parent.transform, built.Obstacles, layout, Farm(args.Contains("-berry")), () => pet);
             var weather = new GameObject("Weather").AddComponent<WeatherView>();
             weather.Now = new WeatherNow { Day = WeatherKind.Sunny, Cloud01 = 0.2f };
             GardenAtmosphere atmo = GardenAtmosphere.Create(parent.transform, built.Scenery, weather, day, () => pet);
@@ -121,13 +130,32 @@ namespace GardenShot
                 typeof(GardenAtmosphere).GetMethod("Sample", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(atmo, null);
                 typeof(GardenAtmosphere).GetMethod("Snap", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(atmo, null);
                 UnityEngine.Random.InitState(11);
-                for (int i = 0; i < 30 * 7; i++)   // chạy 7 giây cho lá rơi, bướm bay vào khung
+                string sec = args.FirstOrDefault(q => q.StartsWith("-sec="));
+                int seconds = sec != null ? int.Parse(sec.Substring(5)) : 7;   // chạy 7 giây cho lá rơi, bướm bay vào khung
+                for (int i = 0; i < 30 * seconds; i++)
                 {
                     Time.deltaTime = 1f / 30f;
                     Time.time += Time.deltaTime;
                     foreach (MonoBehaviour m in parent.GetComponentsInChildren<MonoBehaviour>(false)) if (m.enabled) m.Tick();
                 }
                 if (p[0] == "birds") ShowBirds(cam, focus);
+                if (p[0] == "poses") ShowPoses(focus);
+                if ((p[0] == "rabbit" || p[0] == "deer") && parent.GetComponentsInChildren<GardenWildlife>(true).FirstOrDefault() is GardenWildlife wild)
+                    foreach (PawAI.Garden.Scenery.WildAnimal w in wild.Life.Animals)
+                    {
+                        Console.WriteLine("thú: " + w.Kind + " " + w.State + " " + w.Pos + " cúi " + w.Graze.ToString("0.00"));
+                        if (w.State == PawAI.Garden.Scenery.WildAnimal.Mode.Gone || w.Kind.ToString().ToLowerInvariant() != p[0]) continue;
+                        focus = w.Pos.ToGarden();
+                        Set(cam, focus, Cams[p[0]].Item3, Cams[p[0]].Item4, Cams[p[0]].Item5);
+                        break;
+                    }
+                if (p[0].StartsWith("ducks") && parent.GetComponentsInChildren<GardenDucks>(true).FirstOrDefault() is GardenDucks ducks)
+                {
+                    PawAI.Garden.Scenery.Duck m = ducks.Family.Ducks[0];
+                    Console.WriteLine("vịt: " + ducks.Family.State + ", mẹ " + m.Pos + " hướng " + (m.Heading * 57.3f).ToString("0") + "° tốc độ " + m.Speed.ToString("0.00") + " chúi " + m.Pitch.ToString("0.00"));
+                    focus = new Vector3(m.Pos.X, built.Scenery.Terrain.WaterLevel - 0.4f, m.Pos.Y);
+                    Set(cam, focus, Cams[p[0]].Item3, Cams[p[0]].Item4, Cams[p[0]].Item5);
+                }
                 Saturation = color.saturation.value;
                 GardenDump.Write(args[1], a, focus, p[0] == "overview" ? 24f : 17f, 0.35f);
             }
@@ -157,6 +185,29 @@ namespace GardenShot
                 foreach (MeshRenderer r in stand.GetComponentsInChildren<MeshRenderer>(true)) r.sharedMaterial = feather;
                 foreach (MeshRenderer r in fly.GetComponentsInChildren<MeshRenderer>(true)) r.sharedMaterial = feather;
             }
+        }
+
+        /// <summary>Hàng mẫu dáng thú: nai đứng / gặm cỏ / bước / chạy, thỏ ngồi / gặm / bật nhảy, vịt.</summary>
+        private static void ShowPoses(Vector3 focus)
+        {
+            void One(PawAI.Garden.Scenery.WildAnimal a, float x, float z)
+            {
+                bool deer = a.Kind == PawAI.Garden.Scenery.WildKind.Deer;
+                GardenCritter c = GardenCritter.Create(deer ? CritterRig.Deer : CritterRig.Rabbit, null, "Pose", 0f, true);
+                a.Pos = new NVec2(focus.x + x, focus.z + z);
+                a.Heading = 1.9f;
+                GardenWildlife.Pose(c, a, 0.4f);
+            }
+            var deerKind = PawAI.Garden.Scenery.WildKind.Deer;
+            One(new PawAI.Garden.Scenery.WildAnimal { Kind = deerKind, Graze = 0.5f }, -1.6f, 0.9f);
+            One(new PawAI.Garden.Scenery.WildAnimal { Kind = deerKind, Graze = 1f }, -0.3f, 0.9f);
+            One(new PawAI.Garden.Scenery.WildAnimal { Kind = deerKind, Stride = 0.5f, Gait = 0.9f, Look = 0.5f }, 0.9f, 0.9f);
+            One(new PawAI.Garden.Scenery.WildAnimal { Kind = deerKind, Stride = 1f, Gait = 1.6f, Speed = 3f }, 2.2f, 1.0f);
+            One(new PawAI.Garden.Scenery.WildAnimal(), -1.3f, -0.55f);
+            One(new PawAI.Garden.Scenery.WildAnimal { Crouch = 1f, Graze = 1f }, -0.75f, -0.55f);
+            One(new PawAI.Garden.Scenery.WildAnimal { Crouch = 1f }, -0.2f, -0.55f);
+            One(new PawAI.Garden.Scenery.WildAnimal { Crouch = 1f, Hop = 0.1f, Pitch = -0.3f, Speed = 2f }, 0.35f, -0.55f);
+            One(new PawAI.Garden.Scenery.WildAnimal { Crouch = 0.35f, Look = -0.8f }, 0.9f, -0.55f);
         }
 
         private static void Place(Camera cam, string name, GardenLayout layout, out Vector3 focus, out float push)
@@ -189,8 +240,8 @@ namespace GardenShot
             cam.transform.position = focus + Vector3.up * 0.5f - r * Vector3.forward * dist;
         }
 
-        /// <summary>Vườn rau đang có cây: luống 1 chín, luống 2 đang lớn, luống 3 mầm.</summary>
-        private static FarmService Farm()
+        /// <summary>Vườn rau đang có cây: luống 1 chín, luống 2 đang lớn, luống 3 mầm. `berry` = việt quất chín / đang lớn / vừa gieo.</summary>
+        private static FarmService Farm(bool berry)
         {
             var t0 = new DateTime(2026, 12, 22, 8, 0, 0, DateTimeKind.Utc);
             var time = new ManualTimeProvider(t0);
@@ -202,6 +253,19 @@ namespace GardenShot
             var evo = new EvolutionService(pets, health, time, bus, cfg);
             var care = new CareActionService(pets, health, evo, new GardenConfig(), time, bus);
             var farm = new FarmService(pets, care, time, bus);
+            if (berry)
+            {
+                farm.Stage(0);   // tạo dữ liệu vườn rau
+                while (pets.Farm.Seeds.Count <= (int)CropKind.Blueberry) pets.Farm.Seeds.Add(0);
+                pets.Farm.Seeds[(int)CropKind.Blueberry] = 3;
+                farm.Plant(0, CropKind.Blueberry);
+                time.Advance(TimeSpan.FromHours(2.6));
+                farm.Plant(1, CropKind.Blueberry);
+                time.Advance(TimeSpan.FromHours(2.4));
+                farm.Plant(2, CropKind.Blueberry);
+                Console.WriteLine("việt quất: " + farm.Stage(0) + " / " + farm.Stage(1) + " / " + farm.Stage(2));
+                return farm;
+            }
             farm.Plant(0, CropKind.Strawberry);
             time.Advance(TimeSpan.FromHours(1.6));
             farm.Plant(1, CropKind.Carrot);

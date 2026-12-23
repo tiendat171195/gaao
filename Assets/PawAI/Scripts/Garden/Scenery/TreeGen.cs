@@ -33,6 +33,9 @@ namespace PawAI.Garden.Scenery
     {
         private const float Golden = 2.39996f;
 
+        /// <summary>Kênh thớ dọc của vỏ bạch dương: PawAIScenery đổi thớ thành vệt đen nằm ngang trên nền trắng.</summary>
+        private const float BirchBark = 2f;
+
         private sealed class Spec
         {
             public float TrunkH, TrunkR, Lean, BranchLen, Elev, UpCurve, SubLen, ClumpR, ClumpFlat = 0.8f, CardSize, Flare = 0.7f, From = 0.68f;
@@ -60,7 +63,7 @@ namespace PawAI.Garden.Scenery
                     {
                         TrunkH = 4.0f, TrunkR = 0.1f, Lean = 4f, Main = 13, BranchLen = 1.0f, Elev = 50f, UpCurve = 0.1f, Sub = 1, SubLen = 0.4f, From = 0.36f,
                         ClumpR = 0.42f, ClumpFlat = 1f, Cards = 6, CardSize = 0.56f, Leaf = new[] { LeafCell.Tint(1.35f, 1.12f, 0.9f), LeafCell.Tint(1.6f, 1.25f, 1.0f), LeafCell.Tint(1.8f, 1.36f, 1.05f) },
-                        Bark0 = Pal.Hex("#CFCBC0"), Bark1 = Pal.Hex("#E9E6DD"), Streak = 0.15f, Flare = 0.3f, Wiggle = 0.08f,
+                        Bark0 = Pal.Hex("#CFCBC0"), Bark1 = Pal.Hex("#E9E6DD"), Streak = BirchBark, Flare = 0.3f, Wiggle = 0.08f,
                     };
                 case TreeKind.Cherry:
                     return new Spec
@@ -448,8 +451,10 @@ namespace PawAI.Garden.Scenery
             var m = new MeshData("Far_" + kind);
             var rnd = new SceneryRng(seed * 13 + 1);
             float h = (kind == TreeKind.Pine ? 5.2f : 4.4f) * scale * rnd.Range(0.85f, 1.2f);
-            Vector4 bark = kind == TreeKind.Birch ? Pal.Hex("#BDB8AC") : Pal.Hex("#54463A");
-            Shapes.Tube(m, SceneryMat.Solid, new[] { Vector3.Zero, new Vector3(0f, h * 0.55f, 0f) }, new[] { 0.15f * scale, 0.07f * scale }, 5, Shapes.Flat(bark), capEnd: false);
+            // thân: gốc loe chôn xuống đất, càng sát đất càng sẫm và xanh rêu (cây sát rào nhìn khá gần)
+            Vector4 bark = kind == TreeKind.Birch ? Pal.Hex("#CBC7BC") : kind == TreeKind.Cherry ? Pal.Hex("#4E3B34") : Pal.Hex("#5E4F41"), foot = kind == TreeKind.Birch ? Pal.Hex("#57504A") : Pal.Hex("#3F3D28");
+            Shapes.Tube(m, SceneryMat.Solid, new[] { new Vector3(0f, -0.08f, 0f), new Vector3(0f, 0.2f * scale, 0f), new Vector3(0f, h * 0.55f, 0f) }, new[] { 0.225f * scale, 0.14f * scale, 0.065f * scale }, 6,
+                        (p, q) => Pal.WithA(Pal.Lerp(foot, bark, p.Y < 0.01f ? 0f : 1f), 0f), capEnd: false, extra: new Vector4(0.03f, 0f, kind == TreeKind.Birch ? BirchBark : 0.95f, 0.05f));
             if (kind == TreeKind.Pine)
             {
                 const int tiers = 6;

@@ -52,6 +52,7 @@ namespace UnityEngine
         public Vector4(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; }
         public static Vector4 zero => default;
         public static implicit operator Vector3(Vector4 v) => new Vector3(v.x, v.y, v.z);
+        public static Vector4 operator *(Vector4 v, float k) => new Vector4(v.x * k, v.y * k, v.z * k, v.w * k);
     }
 
     public struct Quaternion

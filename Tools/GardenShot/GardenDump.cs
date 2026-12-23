@@ -121,6 +121,7 @@ namespace GardenShot
                 case "PawAI/SunShaft": return "SunShaft";
                 case "PawAI/Koi": return "Koi";
                 case "PawAI/Mist": return "Mist";
+                case "PawAI/Critter": return "Critter";
                 case "PawAI/GlowAdd": return "Fx";
                 case "PawAI/Sky": return m == PawAI.Garden.View.SceneryUnity.CloudMat ? "Cloud" : "Sky";
                 case "PawAI/Scenery": return "Garden";

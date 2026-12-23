@@ -37,30 +37,8 @@ namespace PawAI.Walk.View
             return root;
         }
 
-        /// <summary>Model ngoài: đặt ở gốc toạ độ, đo khung bao, co về đúng cỡ, dời cho chân chạm đất (cá: tâm ở gốc).</summary>
-        private static bool Mount(CritterLook c, GameObject prefab, Transform body)
-        {
-            var fit = new GameObject("Fit").transform;
-            GameObject go = Object.Instantiate(prefab, fit);
-            go.name = prefab.name;
-            ModelTextures.Fill(go, prefab.name);
-            SceneryModels.Prepare(go, true);
-            Renderer[] rs = go.GetComponentsInChildren<Renderer>(true);
-            if (rs.Length == 0)
-            {
-                Object.Destroy(fit.gameObject);
-                return false;
-            }
-            Bounds b = rs[0].bounds;
-            for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
-            float measured = c == CritterLook.Fish ? Mathf.Max(b.size.x, b.size.z) : b.size.y;
-            float k = measured > 1e-4f ? Size(c) / measured : 1f;
-            Vector3 anchor = c == CritterLook.Fish ? b.center : new Vector3(b.center.x, b.min.y, b.center.z);
-            go.transform.position -= anchor;
-            fit.localScale = Vector3.one * k;
-            fit.SetParent(body, false);
-            return true;
-        }
+        /// <summary>Model ngoài co về đúng cỡ, chân chạm đất (cá: tâm ở gốc).</summary>
+        private static bool Mount(CritterLook c, GameObject prefab, Transform body) => GardenCritter.Fit(prefab, Size(c), c == CritterLook.Fish, body) != null;
 
         // ------------------------------------------------------------------ khối tạm
 

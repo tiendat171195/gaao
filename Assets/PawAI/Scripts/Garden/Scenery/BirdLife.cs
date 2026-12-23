@@ -114,25 +114,8 @@ namespace PawAI.Garden.Scenery
 
         private static Vector2 Flat(Vector3 p) => new Vector2(p.X, p.Z);
 
-        /// <summary>Chỗ đất trống chim đứng được: trong vườn, khô, thoai thoải, không dưới gầm đồ vật / trong bụi / trên cầu / trong khu có đồ.</summary>
-        public bool Open(Vector2 q)
-        {
-            GardenTerrain t = _terrain;
-            if (!t.Layout.Contains(q, 0.6f) || t.WaterSurface(q, out _) || t.InStream(q, out _) || t.Pond.Contains(q)) return false;
-            if (GardenTerrain.OnBridge(q, 0.3f) || t.SlopeDeg(q) > 20f || _plan.Covered(q)) return false;
-            foreach (GardenZone z in t.Layout.Zones)
-                if (z.Type != ZoneType.Pond && Vector2.Distance(q, z.Center) < z.Radius * (z.Type == ZoneType.TrainingGround ? 0.95f : 1.05f)) return false;
-            for (DecorKind d = DecorKind.Lanterns; d <= DecorKind.FlowerArch; d++)
-                if (Vector2.Distance(q, GardenSpots.Decor(d)) < 1.3f) return false;
-            foreach (DressingSpot s in GardenSpots.Dressing)
-                if (s.Contains(q, 0.18f)) return false;
-            foreach (SceneryItem it in _plan.Items)
-            {
-                float r = it.Kind == PropKind.Bush ? it.Scale * 0.6f + 0.2f : it.Block > 0f ? it.Block + 0.2f : 0f;
-                if (r > 0f && Vector2.DistanceSquared(q, new Vector2(it.Pos.X, it.Pos.Z)) < r * r) return false;
-            }
-            return true;
-        }
+        /// <summary>Chỗ đất trống chim đứng được.</summary>
+        public bool Open(Vector2 q) => _plan.OpenGround(q);
 
         /// <param name="pet">Chỗ bé (x, z); null = không có.</param>
         /// <param name="wanted">Số chim nên có trong vườn lúc này.</param>

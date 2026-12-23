@@ -1,4 +1,5 @@
 using PawAI.Core.Unity;
+using PawAI.Garden.Scenery;
 using UnityEngine;
 using NVec2 = System.Numerics.Vector2;
 
@@ -457,7 +458,7 @@ namespace PawAI.Garden.View
             {
                 Transform dummy = Prim.Group(obstacles, "Dummy" + i, W(z.Center + spots[i]));
                 dummy.gameObject.AddComponent<TrainingDummyView>().Level = i;
-                if (MountDummy(dummy, i, Prim.Hex(colors[i]))) continue;
+                if (MountDummy(dummy, i)) continue;
                 Prim.Make(PrimitiveType.Cylinder, dummy, new Vector3(0f, 0.6f, 0f), new Vector3(0.14f, 0.6f, 0.14f), Wood, keepCollider: true);
                 Prim.Make(PrimitiveType.Capsule, dummy, new Vector3(0f, 1.25f, 0f), new Vector3(0.55f, 0.42f, 0.55f), Prim.Hex(colors[i]),
                           keepCollider: true);   // giữ collider để chạm trúng hình nộm
@@ -522,18 +523,25 @@ namespace PawAI.Garden.View
         }
 
         /// <summary>
-        /// Hình nộm model ngoài: Dummy_1 / Dummy_2 riêng nếu có (và đủ cả 2), không thì cả 3 dùng chung Dummy_0, game tô 3 màu Dễ / Thường / Khó
-        /// (phần tên "Tint" nhận đúng màu, model không tách phần đó thì cả hình nộm ngả màu nhẹ). false = không có model, dựng bằng code.
+        /// Hình nộm model ngoài: Dummy_1 / Dummy_2 riêng nếu có (và đủ cả 2), không thì cả 3 dùng chung Dummy_0, quàng khăn 3 màu Dễ / Thường / Khó
+        /// (23/12: trước phủ màu cả người nên vải bố nhìn như đất sét hồng). false = không có model, dựng bằng code.
         /// </summary>
-        private static bool MountDummy(Transform dummy, int level, Color tint)
+        private static bool MountDummy(Transform dummy, int level)
         {
-            bool own = PropModels.Has("Dummy_1") && PropModels.Has("Dummy_2");
-            PropMount m = PropModels.Mount(own ? "Dummy_" + level : "Dummy_0", dummy);
+            PropMount m = DummyModel(dummy, level);
             if (m == null) return false;
-            if (!own) PropModels.Tint(m.Model, tint);
             var col = dummy.gameObject.AddComponent<BoxCollider>();   // chạm trúng + vật cản NavMesh
             FitBox(col, m, 0.6f, 0.6f);
             return true;
+        }
+
+        /// <summary>Model hình nộm + khăn theo mức (sân tập và trận tập dùng chung). null = không có file model.</summary>
+        public static PropMount DummyModel(Transform dummy, int level)
+        {
+            bool own = PropModels.Has("Dummy_1") && PropModels.Has("Dummy_2");
+            PropMount m = PropModels.Mount(own ? "Dummy_" + level : "Dummy_0", dummy);
+            if (m != null && !own) SceneryUnity.Spawn(DressingGen.Scarf(level, m.Height), dummy, "Scarf");
+            return m;
         }
 
         /// <summary>Collider hộp ôm model đã khớp (đáy ở 0), bề ngang / sâu không nhỏ hơn mức tối thiểu cho dễ chạm.</summary>

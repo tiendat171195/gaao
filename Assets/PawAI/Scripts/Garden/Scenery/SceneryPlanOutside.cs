@@ -33,7 +33,7 @@ namespace PawAI.Garden.Scenery
         public bool IsFar(SceneryItem it) => !it.Inside && OutsideBy(new Vector2(it.Pos.X, it.Pos.Z)) > FarBatchFrom;
 
         /// <summary>Cách rào bao nhiêu mét (0 = sát rào / trong vườn).</summary>
-        private float OutsideBy(Vector2 q)
+        public float OutsideBy(Vector2 q)
         {
             GardenLayout l = Terrain.Layout;
             float dx = Math.Max(Math.Max(l.Min.X - q.X, q.X - l.Max.X), 0f), dz = Math.Max(Math.Max(l.Min.Y - q.Y, q.Y - l.Max.Y), 0f);
@@ -41,7 +41,7 @@ namespace PawAI.Garden.Scenery
         }
 
         /// <summary>Phía trước vườn: camera hay đứng trên khoảng này nên không trồng cây cao.</summary>
-        private bool FrontCorridor(Vector2 q)
+        public bool FrontCorridor(Vector2 q)
         {
             GardenLayout l = Terrain.Layout;
             return q.Y < l.Min.Y && q.Y > l.Min.Y - 30f && Math.Abs(q.X) < 16f;

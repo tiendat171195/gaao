@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using PawAI.Core;
 using PawAI.Core.Audio;
 using PawAI.Core.Unity;
+using PawAI.Garden.Scenery;
 using UnityEngine;
 
 namespace PawAI.Garden.View
@@ -30,7 +31,7 @@ namespace PawAI.Garden.View
 
         private sealed class PlotView
         {
-            public Transform Root, Crop, Sparkle, Pest;
+            public Transform Root, Crop, Pest;
             public readonly List<Renderer> Soil = new List<Renderer>();
             public GameObject Bed;   // model luống (FarmBed) nếu có: ướt / khô tô màu thay vì đổi vật liệu
             public readonly List<Transform> Plants = new List<Transform>();
@@ -38,7 +39,7 @@ namespace PawAI.Garden.View
             public PlotStage Stage = (PlotStage)(-1);
             public CropKind Kind;
             public bool Wet, HasPest;
-            public float PestU, PestDir = 1f, Squash;
+            public float PestU, PestDir = 1f, Squash, GlintIn;
         }
 
         /// <summary>Luống đất (16/12): dài bấy nhiêu mét theo X, cong võng giữa bấy nhiêu mét về phía camera.</summary>
@@ -72,6 +73,7 @@ namespace PawAI.Garden.View
         private float _tripLeft;
         private KitchenService _kitchen;
         private Transform _pot;
+        private GlowFx _glow;
 
         /// <summary>Gió lúc này 0..1 (GardenScene gắn từ GardenScenery.Wind): cây rau lắc lư theo gió.</summary>
         public Func<float> Wind { get; set; }
@@ -188,11 +190,6 @@ namespace PawAI.Garden.View
             var pv = new PlotView { Root = root };
             BuildRowMound(root, pv, index);
             pv.Crop = Prim.Group(root, "Crop", new Vector3(0f, CropY, 0f));
-            pv.Sparkle = Prim.Group(root, "Sparkle", new Vector3(0f, 0.95f, -Bow));
-            Prim.Make(PrimitiveType.Cube, pv.Sparkle, Vector3.zero, new Vector3(0.12f, 0.12f, 0.025f), Prim.Hex("#FFE066"), smoothness: 0.8f,
-                      rotation: Quaternion.Euler(0f, 0f, 45f));
-            Prim.Make(PrimitiveType.Cube, pv.Sparkle, Vector3.zero, new Vector3(0.07f, 0.07f, 0.03f), Color.white, smoothness: 0.9f);
-            pv.Sparkle.gameObject.SetActive(false);
             pv.Pest = BuildPest(root);
             pv.Pest.gameObject.SetActive(false);
             return pv;
@@ -388,13 +385,14 @@ namespace PawAI.Garden.View
                     p.localPosition += new Vector3(0f, -0.02f, 0f);   // chân cây lún nhẹ vào đất
                     continue;
                 }
+                MeshData grown = stage == PlotStage.Seeded ? CropGen.SeedHole(j) : kind == CropKind.Blueberry && stage != PlotStage.Sprout ? CropGen.Blueberry(j % 3, stage == PlotStage.Ripe) : null;
+                if (grown != null)   // 23/12: ụ gieo hạt + bụi việt quất lá thật
+                {
+                    SceneryUnity.Spawn(grown, p, "Plant");
+                    continue;
+                }
                 switch (stage)
                 {
-                    case PlotStage.Seeded:   // hốc vừa gieo: vệt đất ẩm sẫm màu + 2 hạt nhú trên mặt
-                        Prim.Make(PrimitiveType.Sphere, p, Vector3.zero, new Vector3(0.16f, 0.022f, 0.13f), Prim.Hex("#5E3B28"), smoothness: 0.25f);
-                        Prim.Make(PrimitiveType.Sphere, p, new Vector3(0.025f, 0.012f, 0.01f), new Vector3(0.025f, 0.015f, 0.018f), Prim.Hex("#D9C79A"), smoothness: 0.4f);
-                        Prim.Make(PrimitiveType.Sphere, p, new Vector3(-0.02f, 0.01f, -0.015f), new Vector3(0.022f, 0.013f, 0.016f), Prim.Hex("#D9C79A"), smoothness: 0.4f);
-                        break;
                     case PlotStage.Sprout:   // mầm 2 lá
                         Prim.Make(PrimitiveType.Cylinder, p, new Vector3(0f, 0.05f, 0f), new Vector3(0.02f, 0.05f, 0.02f), LeafLight);
                         Prim.Make(PrimitiveType.Sphere, p, new Vector3(-0.05f, 0.1f, 0f), new Vector3(0.1f, 0.025f, 0.06f), LeafLight,
@@ -439,16 +437,6 @@ namespace PawAI.Garden.View
                                   smoothness: 0.15f, rotation: rot);
                     }
                     break;
-                case CropKind.Blueberry:   // bụi nhỏ: 5 chùm lá chồng nhau, thân gỗ ngắn
-                    Prim.Make(PrimitiveType.Cylinder, p, new Vector3(0f, 0.05f, 0f), new Vector3(0.025f, 0.05f, 0.025f), Prim.Hex("#6B4A32"));
-                    for (int k = 0; k < 5; k++)
-                    {
-                        float a = k * 1.26f;
-                        float r = k == 4 ? 0f : 0.08f;
-                        Prim.Make(PrimitiveType.Sphere, p, new Vector3(Mathf.Cos(a) * r, 0.15f + (k == 4 ? 0.06f : 0f), Mathf.Sin(a) * r), new Vector3(0.15f, 0.12f, 0.14f),
-                                  k % 2 == 0 ? Prim.Hex("#3F7F3A") : Prim.Hex("#55964A"), smoothness: 0.12f, rotation: Quaternion.Euler(0f, k * 47f, 0f));
-                    }
-                    break;
                 case CropKind.Pumpkin:   // dây bí: lá to bè ra sát đất + đoạn dây bò
                     for (int k = 0; k < 4; k++)
                     {
@@ -477,14 +465,6 @@ namespace PawAI.Garden.View
             {
                 case CropKind.Carrot:   // đầu cà rốt cam nhô khỏi đất
                     Prim.Make(PrimitiveType.Cylinder, p, new Vector3(0f, 0.03f, 0f), new Vector3(0.1f, 0.04f, 0.1f), c, smoothness: 0.3f);
-                    break;
-                case CropKind.Blueberry:   // chùm quả xanh tím trên bụi
-                    for (int k = 0; k < 6; k++)
-                    {
-                        float a = k * 1.05f;
-                        Prim.Make(PrimitiveType.Sphere, p, new Vector3(Mathf.Cos(a) * 0.155f, 0.14f + (k % 2) * 0.07f, Mathf.Sin(a) * 0.15f), Vector3.one * 0.048f,
-                                  c, smoothness: 0.5f);
-                    }
                     break;
                 case CropKind.Pumpkin:   // quả bí to có múi
                     Prim.Make(PrimitiveType.Sphere, p, new Vector3(0f, 0.13f, 0f), new Vector3(0.36f, 0.26f, 0.36f), c, smoothness: 0.35f);
@@ -540,11 +520,24 @@ namespace PawAI.Garden.View
             foreach (PlotView pv in _plots)
             {
                 if (pv.HasPest) Crawl(pv, t, dt);
-                if (!pv.Sparkle.gameObject.activeSelf) continue;
-                pv.Sparkle.localRotation = Quaternion.Euler(0f, t * 90f, 0f);
-                pv.Sparkle.localPosition = new Vector3(0f, 0.95f + Mathf.Sin(t * 2.4f) * 0.05f, -Bow);
+                if (pv.Stage == PlotStage.Ripe && !Paused) Glint(pv, dt);
             }
             UpdateTrip(dt);
+        }
+
+        /// <summary>Luống chín: ánh lấp lánh nhỏ lóe lần lượt trên từng cây (23/12: thay khối vuông vàng xoay lơ lửng giữa luống).</summary>
+        private void Glint(PlotView pv, float dt)
+        {
+            if ((pv.GlintIn -= dt) > 0f || pv.Plants.Count == 0) return;
+            pv.GlintIn = UnityEngine.Random.Range(0.28f, 0.6f);
+            if (_glow == null) _glow = GlowFx.Create(transform, 40);
+            Vector3 at = pv.Plants[UnityEngine.Random.Range(0, pv.Plants.Count)].position;
+            Vector2 r = UnityEngine.Random.insideUnitCircle * 0.17f;
+            _glow.Emit(new Glow
+            {
+                Pos = at + new Vector3(r.x, UnityEngine.Random.Range(0.16f, 0.34f), r.y - 0.08f), Vel = new Vector3(0f, 0.09f, 0f), Color = new Color(1f, 0.9f, 0.55f), EndColor = new Color(1f, 0.72f, 0.3f),
+                Size = 0.2f, EndSize = 0.05f, Life = 0.85f, FadeIn = 0.3f, Spin = 40f, Opacity = 1f, Shape = GlowShape.Star,
+            });
         }
 
         /// <summary>Cây rau lắc lư theo gió (gió mạnh lắc nhiều), bé đi ngang qua thì cây ngả ra hai bên rồi bật lại.</summary>
@@ -676,7 +669,6 @@ namespace PawAI.Garden.View
                         if (stage != PlotStage.Seeded) Sfx.PlayVaried(stage == PlotStage.Ripe ? SoundId.Pop : SoundId.Sprout, 0.35f);
                         if (stage == PlotStage.Sprout) LeafPuff(i, 6, LeafLight);   // mầm nhú: lá non lấp lánh
                     }
-                    pv.Sparkle.gameObject.SetActive(stage == PlotStage.Ripe);
                 }
                 if (stage == PlotStage.Growing && pv.Crop.GetComponent<PopIn>() == null)   // đang lớn: to dần theo tiến độ
                 {

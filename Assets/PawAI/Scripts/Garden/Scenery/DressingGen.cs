@@ -167,6 +167,70 @@ namespace PawAI.Garden.Scenery
             return m;
         }
 
+        /// <summary>Màu khăn của 3 hình nộm: Dễ xanh rêu, Thường vàng nghệ, Khó đỏ gạch (màu nhuộm vải tự nhiên).</summary>
+        public static readonly string[] ScarfColors = { "#5C7F48", "#C2923F", "#9C3F30" };
+
+        /// <summary>
+        /// Khăn len quàng cổ hình nộm (23/12: phân 3 mức bằng khăn thay vì phủ màu cả người như đất sét). Khung hình nộm: gốc ở chân, cao `height`
+        /// (số đo trên bản 2,05 m), mặt trước nhìn -Z: 2 vòng quấn cổ + nút + 2 đuôi khăn buông trước ngực, có sọc và tua. ~450 tam giác.
+        /// </summary>
+        public static MeshData Scarf(int level, float height = 2.05f)
+        {
+            var m = new MeshData("Scarf" + level);
+            Vector4 main = Pal.Hex(ScarfColors[Math.Max(0, Math.Min(ScarfColors.Length - 1, level))]), band = Pal.Lerp(main, Pal.Hex("#EDE3CC"), 0.72f);
+            var ex = new Vector4(0f, 0f, 0.55f, 0f);   // thớ sợi len
+            float k = height / 2.05f;
+            const int n = 14;
+            for (int ring = 0; ring < 2; ring++)
+            {
+                var path = new Vector3[n + 1];
+                var radii = new float[n + 1];
+                float y = ring == 0 ? 1.462f : 1.535f, r = ring == 0 ? 0.245f : 0.222f, tilt = ring == 0 ? 0.03f : -0.022f;
+                for (int i = 0; i <= n; i++)
+                {
+                    float a = i * 2f * Pi / n;
+                    path[i] = new Vector3((float)Math.Cos(a) * r, y + tilt * (float)Math.Cos(a + 0.6f) + 0.008f * (float)Math.Sin(a * 3f + ring), (float)Math.Sin(a) * r) * k;
+                    radii[i] = (0.05f + 0.006f * (float)Math.Sin(a * 4f + ring * 2f)) * k;
+                }
+                Shapes.Tube(m, SceneryMat.Solid, path, radii, 7, (p, q) => Pal.Mul(main, 0.72f + 0.34f * Math.Max(0f, q.Y) + 0.1f * (float)Math.Sin(p.Y * 60f)), capEnd: false, extra: ex);
+            }
+            Shapes.Ico(m, SceneryMat.Solid, Matrix4x4.CreateTranslation(new Vector3(0.07f, 1.45f, -0.275f) * k), new Vector3(0.062f, 0.055f, 0.045f) * k, 1, null, (p, q) => Pal.Mul(main, 0.8f + 0.25f * q.Y), smooth: true, extra: ex);
+            for (int t = 0; t < 2; t++)
+            {
+                float len = t == 0 ? 0.42f : 0.33f, x0 = t == 0 ? 0.045f : 0.1f, x1 = t == 0 ? -0.035f : 0.185f, w = 0.056f;
+                const int rows = 6;
+                int first = m.VertexCount;
+                for (int side = 0; side < 2; side++)   // mặt trước + mặt sau
+                for (int i = 0; i <= rows; i++)
+                {
+                    float v = i / (float)rows, y = 1.44f - len * v, chest = 0.25f + 0.085f * Smooth(1.5f, 1.2f, y);
+                    var c = new Vector3(Lerp(x0, x1, v), y, -chest - 0.02f - (side == 0 ? 0.012f : 0f) - 0.012f * (float)Math.Sin(v * 5f + t));
+                    bool stripe = i == rows - 1 || i == rows - 2;
+                    Vector4 col = Pal.WithA(Pal.Mul(stripe ? band : main, (side == 0 ? 0.95f : 0.5f) * (0.88f + 0.18f * v)), 0.22f * v * v);
+                    Vector3 nrm = side == 0 ? new Vector3(0f, 0.12f, -0.99f) : new Vector3(0f, 0f, 1f);
+                    float ww = w * (1f + 0.18f * v);
+                    m.AddVertex((c - new Vector3(ww, 0f, -0.006f)) * k, Vector3.Normalize(nrm + new Vector3(-0.35f, 0f, 0f)), col, default, ex);
+                    m.AddVertex((c + new Vector3(ww, 0f, 0.006f)) * k, Vector3.Normalize(nrm + new Vector3(0.35f, 0f, 0f)), col, default, ex);
+                }
+                for (int i = 0; i < rows; i++)
+                {
+                    int a = first + i * 2, b = a + (rows + 1) * 2;
+                    m.AddQuad(SceneryMat.Solid, a, a + 1, a + 3, a + 2);
+                    m.AddQuad(SceneryMat.Solid, b + 1, b, b + 2, b + 3);
+                }
+                for (int f = 0; f < 5; f++)   // tua
+                {
+                    float x = x1 + (f - 2) * w * 0.52f, y = 1.44f - len, z = -(0.25f + 0.085f * Smooth(1.5f, 1.2f, y)) - 0.034f;
+                    Vector4 c = Pal.WithA(Pal.Mul(band, 0.85f), 0.24f);
+                    int q = m.AddVertex(new Vector3(x - 0.009f, y + 0.004f, z) * k, -Vector3.UnitZ, c, default, ex);
+                    m.AddVertex(new Vector3(x + 0.009f, y + 0.004f, z) * k, -Vector3.UnitZ, c, default, ex);
+                    m.AddVertex(new Vector3(x + 0.004f * (f - 2), y - 0.05f, z + 0.004f) * k, -Vector3.UnitZ, Pal.Mul(c, 0.9f), default, ex);
+                    m.AddTri(SceneryMat.Solid, q, q + 1, q + 2);
+                }
+            }
+            return m;
+        }
+
         /// <summary>Mặt cầu cho collider + NavMesh: dải cong đúng công thức mặt ván (<see cref="GardenSpots.BridgeDeck"/>), dày 6 cm, gốc = chân cầu.</summary>
         public static MeshData BridgeCollider()
         {
@@ -200,7 +264,7 @@ namespace PawAI.Garden.Scenery
         }
 
         /// <summary>1 thẻ lá phồng nhìn về `face`, xoay `spin` quanh hướng đó.</summary>
-        private static void Card(MeshData m, Vector3 c, Vector3 face, float half, Vector4 cell, Vector4 tint, Vector3 core, float spin, float wind)
+        internal static void Card(MeshData m, Vector3 c, Vector3 face, float half, Vector4 cell, Vector4 tint, Vector3 core, float spin, float wind)
         {
             Vector3 x = Vector3.Normalize(Vector3.Cross(Math.Abs(face.Y) < 0.95f ? Vector3.UnitY : Vector3.UnitX, face)), y = Vector3.Cross(face, x);
             float cs = (float)Math.Cos(spin) * half, sn = (float)Math.Sin(spin) * half;

@@ -875,6 +875,28 @@ namespace PawAI.Garden.Scenery
             }
         }
 
+        // ------------------------------------------------------------------ chỗ trống cho thú nhỏ
+
+        /// <summary>Khoảng đất trống trong vườn cho chim, thỏ đứng: khô, thoai thoải, không dưới gầm đồ vật / trong bụi / trên cầu / trong khu có đồ.</summary>
+        public bool OpenGround(Vector2 q)
+        {
+            GardenTerrain t = Terrain;
+            if (!t.Layout.Contains(q, 0.6f) || t.WaterSurface(q, out _) || t.InStream(q, out _) || t.Pond.Contains(q)) return false;
+            if (GardenTerrain.OnBridge(q, 0.3f) || t.SlopeDeg(q) > 20f || Covered(q)) return false;
+            foreach (GardenZone z in t.Layout.Zones)
+                if (z.Type != ZoneType.Pond && Vector2.Distance(q, z.Center) < z.Radius * (z.Type == ZoneType.TrainingGround ? 0.95f : 1.05f)) return false;
+            for (Core.DecorKind d = Core.DecorKind.Lanterns; d <= Core.DecorKind.FlowerArch; d++)
+                if (Vector2.Distance(q, GardenSpots.Decor(d)) < 1.3f) return false;
+            foreach (DressingSpot s in GardenSpots.Dressing)
+                if (s.Contains(q, 0.18f)) return false;
+            foreach (SceneryItem it in Items)
+            {
+                float r = it.Kind == PropKind.Bush ? it.Scale * 0.6f + 0.2f : it.Block > 0f ? it.Block + 0.2f : 0f;
+                if (r > 0f && Vector2.DistanceSquared(q, new Vector2(it.Pos.X, it.Pos.Z)) < r * r) return false;
+            }
+            return true;
+        }
+
         // ------------------------------------------------------------------ chỗ không mọc cỏ
 
         /// <summary>Có vật che (gốc cây, đá, nhà, bụi) ở q không — cỏ không mọc xuyên qua.</summary>
