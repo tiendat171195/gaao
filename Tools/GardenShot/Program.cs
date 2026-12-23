@@ -47,6 +47,7 @@ namespace GardenShot
             ["hut"] = (-7.4f, 1.4f, -28f, 34f, 9f),
             ["hutback"] = (-7.4f, 1.8f, -150f, 38f, 9f),
             ["smoke"] = (-8.2f, 4.2f, 0f, 40f, 12.5f),
+            ["birds"] = (1.6f, -4.6f, 0f, 24f, 2.1f),   // soi từng loài: xếp 3 dáng đứng + 3 dáng bay ngay trước máy (ShowBirds)
         };
 
         public static int Main(string[] args)
@@ -120,10 +121,36 @@ namespace GardenShot
                     Time.time += Time.deltaTime;
                     foreach (MonoBehaviour m in parent.GetComponentsInChildren<MonoBehaviour>(false)) if (m.enabled) m.Tick();
                 }
+                if (p[0] == "birds") ShowBirds(cam, focus);
                 Saturation = color.saturation.value;
                 GardenDump.Write(args[1], a, focus, p[0] == "overview" ? 24f : 17f, 0.35f);
             }
             return 0;
+        }
+
+        /// <summary>Hàng mẫu chim nhỏ: 3 loài đứng trên cỏ, 3 loài đang bay phía sau.</summary>
+        private static void ShowBirds(Camera cam, Vector3 focus)
+        {
+            var feather = (Material)typeof(GardenBirds).GetProperty("Feather", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+            for (int k = 0; k < 3; k++)
+            {
+                var kind = (PawAI.Garden.Scenery.BirdKind)k;
+                Transform stand = SceneryUnity.Spawn(PawAI.Garden.Scenery.BirdGen.Standing(kind), null, "SampleStand" + k).transform;
+                stand.position = new Vector3(focus.x + (k - 1) * 0.3f, GardenGround.Height(focus.x + (k - 1) * 0.3f, focus.z - 0.1f), focus.z - 0.1f);
+                stand.rotation = Quaternion.Euler(k == 1 ? 40f : 0f, 118f + k * 52f, 0f);
+                Transform fly = Prim.Group(null, "SampleFly" + k);
+                SceneryUnity.Spawn(PawAI.Garden.Scenery.BirdGen.Flying(kind), fly, "Body");
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    Transform w = SceneryUnity.Spawn(PawAI.Garden.Scenery.BirdGen.Wing(kind, s), fly, "Wing").transform;
+                    w.localPosition = new Vector3(PawAI.Garden.Scenery.BirdGen.Shoulder.X * s, PawAI.Garden.Scenery.BirdGen.Shoulder.Y, PawAI.Garden.Scenery.BirdGen.Shoulder.Z);
+                    w.localRotation = Quaternion.Euler(0f, 0f, s * (k == 0 ? 35f : k == 1 ? 5f : -28f));
+                }
+                fly.position = new Vector3(focus.x + (k - 1) * 0.36f, focus.y + 0.42f, focus.z + 0.25f);
+                fly.rotation = Quaternion.Euler(-8f, 60f + k * 55f, 0f);
+                foreach (MeshRenderer r in stand.GetComponentsInChildren<MeshRenderer>(true)) r.sharedMaterial = feather;
+                foreach (MeshRenderer r in fly.GetComponentsInChildren<MeshRenderer>(true)) r.sharedMaterial = feather;
+            }
         }
 
         private static void Place(Camera cam, string name, GardenLayout layout, out Vector3 focus, out float push)

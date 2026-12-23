@@ -34,6 +34,9 @@ namespace PawAI.Core.Audio
         // ---- vườn 16/12: bụi cây, vườn rau, góc cát ----
         BushRustle, WaterPour, Rake, Sprout,
 
+        // ---- vườn 23/12: chim nhỏ giật mình bay lên ----
+        Flutter,
+
         // ---- bữa ăn từ từ (Dat 16/12): nhai hạt rộp rộp, liếm sữa / nước chụt chụt ----
         Crunch, Lap,
 
@@ -131,6 +134,7 @@ namespace PawAI.Core.Audio
                 case SoundId.CatGrumble: return CatGrumble(v);
                 case SoundId.Shutter: return Shutter();
                 case SoundId.BushRustle: return BushRustle();
+                case SoundId.Flutter: return Flutter();
                 case SoundId.WaterPour: return WaterPour();
                 case SoundId.Rake: return Rake();
                 case SoundId.Sprout: return Sprout();
@@ -788,6 +792,23 @@ namespace PawAI.Core.Audio
             }
             for (int k = 0; k < 3; k++) Chirp(b, 0.05f + n.Unit() * 0.4f, 0.01f, 1800f + n.Unit() * 1200f, 0.7f, 0.35f, 120f, true);
             return Normalize(b, 0.6f);
+        }
+
+        /// <summary>Chim nhỏ vỗ cánh bay vụt lên (0,55 giây): chuỗi tiếng gió ngắn "phrr", thưa và nhỏ dần khi bay xa.</summary>
+        private static float[] Flutter()
+        {
+            const float len = 0.55f;
+            float[] b = Buf(len);
+            var n = new Noise(523u);
+            var hp = new OnePole(420f);
+            var lp = new OnePole(2600f);
+            for (int i = 0; i < b.Length; i++)
+            {
+                float t = T(i), beat = (t * 24f - 9f * t * t) % 1f;   // nhịp cánh ~24 lần / giây, chậm dần
+                float x = n.Next();
+                b[i] = lp.Run(x - hp.Run(x)) * Attack(beat, 0.12f) * Exp(beat, 5f) * Attack(t, 0.01f) * Exp(t, 5f);
+            }
+            return Normalize(b, 0.5f);
         }
 
         /// <summary>Nước rót từ lá sen xuống luống đất (1,4 giây): tiếng nước chảy róc rách nhỏ + lộp độp trên đất.</summary>

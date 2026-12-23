@@ -44,6 +44,9 @@ namespace PawAI.Garden.Scenery
         /// <summary>Số bướm đang bay (0 = ban đêm / mưa: bướm trốn đi).</summary>
         public int Butterflies;
 
+        /// <summary>Số chim nhỏ ghé vườn (23/12): ban ngày trời không mưa; tối / mưa thì bay về tổ.</summary>
+        public int Birds;
+
         /// <summary>Lá rơi (chiếc / giây cả vườn).</summary>
         public float LeafFall;
     }
@@ -62,6 +65,9 @@ namespace PawAI.Garden.Scenery
         /// <param name="sunPitch">Độ cao mặt trời (độ): thấp = nắng xiên (vệt nắng rõ).</param>
         /// <summary>Chuồn chuồn tối đa trên mặt ao.</summary>
         public const int MaxDragonflies = 3;
+
+        /// <summary>Chim nhỏ tối đa trong vườn.</summary>
+        public const int MaxBirds = 4;
 
         public static AtmosphereLook Compute(WeatherNow w, float wetness, float night, float sunPitch, int maxButterflies = MaxButterflies)
         {
@@ -92,6 +98,7 @@ namespace PawAI.Garden.Scenery
             a.Butterflies = butterflyTime ? (int)Math.Round(Lerp(maxButterflies, maxButterflies * 0.5f, cloud)) : 0;
             a.LeafFall = 0.12f + a.Wind * 0.5f + a.Gust * 0.5f;
             a.Dragonflies = butterflyTime && day > 0.7f ? (cloud > 0.85f ? 1 : MaxDragonflies) : 0;
+            a.Birds = butterflyTime ? (cloud > 0.85f ? MaxBirds / 2 : MaxBirds) : 0;
             return a;
         }
 
