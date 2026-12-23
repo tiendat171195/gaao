@@ -128,6 +128,7 @@ namespace UiPreview
                 case "PawAI/Arena": return m.Props.ContainsKey("_Cull") && P("_Cull") < 1f ? "ArenaCloth" : "Arena";
                 case "PawAI/ArenaFlow": return P("_Mode") < 2f ? "Flow" : P("_Mode") == 2f || P("_Mode") == 5f ? "Door" : P("_Mode") == 4f ? "Runes" : "Halo";
                 case "PawAI/Foliage": return "Foliage";
+                case "PawAI/Terrain": return "Terrain";
                 case "PawAI/Grass": return "Grass";
                 case "PawAI/ArenaMotes": return "Motes";
                 case "PawAI/GlowAdd": return "Fx";

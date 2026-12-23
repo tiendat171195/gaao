@@ -128,10 +128,9 @@ namespace PawAI.Garden.Scenery
             return 1f - Math.Abs(v - 0.5f) * 3.2f;
         }
 
-        /// <summary>Vòm trời + bóng xa của chủ đề.</summary>
-        public static MeshData Sky(int theme)
+        /// <summary>Vòm trời: màu theo độ cao (0 = chân trời, 1 = đỉnh).</summary>
+        private static void Dome(MeshData m)
         {
-            var m = new MeshData("ArenaSky");
             const int segs = 28, rings = 9;
             for (int r = 0; r <= rings; r++)
             for (int s = 0; s <= segs; s++)
@@ -145,6 +144,13 @@ namespace PawAI.Garden.Scenery
                 int a = r * (segs + 1) + s;
                 m.AddQuad(SceneryMat.Sky, a, a + segs + 1, a + segs + 2, a + 1);
             }
+        }
+
+        /// <summary>Vòm trời + bóng xa của chủ đề.</summary>
+        public static MeshData Sky(int theme)
+        {
+            var m = new MeshData("ArenaSky");
+            Dome(m);
             var rnd = new SceneryRng(61 + theme);
             float R(float a, float b) => rnd.Range(a, b);
             switch (theme)

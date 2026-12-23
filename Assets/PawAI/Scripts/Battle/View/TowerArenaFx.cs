@@ -76,6 +76,11 @@ namespace PawAI.Battle.View
                 new Bit { Shape = GlowShape.Bolt, Color = new Color(1.5f, 2.3f, 3.2f), End = new Color(0.5f, 1f, 2.2f), Gravity = 0f, Drag = 3.4f, Size = 0.34f, Grow = 0.7f, Life = 0.28f, Spin = 500f },
                 new Bit { Shape = GlowShape.Spark, Color = new Color(2.2f, 2.6f, 3.2f), End = new Color(0.5f, 0.9f, 2f), Gravity = 6f, Drag = 1f, Size = 0.06f, Grow = 0.3f, Life = 0.6f, Stretch = 4f },
             },
+            new[]   // Sân 1vs1: đất vụn, cánh đào
+            {
+                new Bit { Shape = GlowShape.Dot, Color = new Color(0.27f, 0.17f, 0.095f), End = new Color(0.2f, 0.13f, 0.075f), Gravity = 9f, Drag = 0.8f, Size = 0.075f, Grow = 0.6f, Life = 0.8f, Opacity = 0.96f, Stretch = 1.6f },
+                new Bit { Shape = GlowShape.Feather, Color = new Color(1.15f, 0.62f, 0.76f), End = new Color(0.95f, 0.55f, 0.68f), Gravity = 1.4f, Drag = 2.6f, Size = 0.16f, Grow = 0.8f, Life = 1.4f, Opacity = 0.95f, Spin = 220f },
+            },
         };
 
         private readonly List<Vector4> _flames = new List<Vector4>();   // xyz = chỗ lửa, w = cỡ
@@ -249,6 +254,7 @@ namespace PawAI.Battle.View
                 case 7: return new Color(0.8f, 0.56f, 0.32f);
                 case 8: return new Color(0.2f, 0.16f, 0.34f);
                 case 9: return new Color(0.34f, 0.4f, 0.54f);
+                case DuelCourt.Theme: return new Color(0.5f, 0.37f, 0.24f);
                 default: return new Color(0.62f, 0.58f, 0.44f);
             }
         }

@@ -13,9 +13,15 @@ namespace PawAI.Garden.Scenery
     /// <summary>Đề bài dựng 1 sân đấu tháp. Vị trí theo khung sân: x phải, z vào trong, tâm sân = gốc.</summary>
     public sealed class TowerArenaSpec
     {
-        /// <summary>Chủ đề 0..9 (cùng thứ tự TowerBook.Themes) và số tầng 1..100 (đổi chỗ vật cảnh cho mỗi tầng 1 khác).</summary>
+        /// <summary>
+        /// Chủ đề 0..9 (cùng thứ tự TowerBook.Themes) và số tầng 1..100 (đổi chỗ vật cảnh cho mỗi tầng 1 khác).
+        /// <see cref="DuelCourt.Theme"/> = sân 1vs1, khi đó Floor là buổi (<see cref="CourtLight"/>).
+        /// </summary>
         public int Theme, Floor = 1;
         public bool Boss;
+        public bool IsCourt => Theme == DuelCourt.Theme;
+        /// <summary>Sân 1vs1: màu ô giữa cờ hội bên trái cổng (hệ của bé mình) và bên phải (hệ đối thủ).</summary>
+        public Vector4 FlagMine = ArenaKit.C("#C8332A"), FlagFoe = ArenaKit.C("#2F66A8");
         /// <summary>Bán kính bãi đánh (m): trong vòng này mặt sân phẳng, chỉ có đồ của luật bãi.</summary>
         public float Radius = 5.2f;
         /// <summary>Góc (rad, 0 = +X, π/2 = +Z) đặt cổng lên tầng: thẳng hướng camera nhìn lúc vào trận.</summary>
@@ -90,6 +96,22 @@ namespace PawAI.Garden.Scenery
         /// <summary>Mặt nước / mặt chảy cao bao nhiêu (hạt bong bóng, tàn lửa mọc từ đây).</summary>
         public float SurfaceY;
 
+        /// <summary>Sân 1vs1: trống hội (1 lưới, đặt ở mỗi chỗ trong DrumAt: xyz + góc xoay độ; nảy theo nhịp đếm) và thú nhỏ ngồi xem.</summary>
+        public readonly MeshData Drum = new MeshData("CourtDrum");
+        public readonly List<Vector4> DrumAt = new List<Vector4>();
+        public readonly List<CourtGuest> Guests = new List<CourtGuest>();
+
+        /// <summary>Sân 1vs1: ô vải giữa các lá cờ hội, tô theo hệ 2 bên (<see cref="Dye"/>).</summary>
+        public readonly List<CourtCloth> Cloths = new List<CourtCloth>();
+
+        /// <summary>Tô ô giữa cờ hội: `mine` = cờ bên bé mình, `foe` = cờ bên đối thủ. Gọi lại được, nên sân dựng sẵn từ lúc mở sảnh dùng được cho mọi đối thủ.</summary>
+        public void Dye(Vector4 mine, Vector4 foe)
+        {
+            foreach (CourtCloth c in Cloths)
+                for (int i = 0; i < c.At.Count; i++)
+                    c.Mesh.Col[c.At[i]] = Pal.WithA(Pal.Mul(c.Mine ? mine : foe, c.Shade[i]), c.Mesh.Col[c.At[i]].W);
+        }
+
         public static int SectorOf(float x, float z)
         {
             float a = (float)Math.Atan2(z, x);
@@ -108,6 +130,7 @@ namespace PawAI.Garden.Scenery
             yield return Flow;
             yield return Gate;
             yield return GateDoor;
+            yield return Drum;
             yield return Spin;
             yield return Runes;
             yield return Cards;
@@ -213,6 +236,11 @@ namespace PawAI.Garden.Scenery
 
             public TowerArenaScene Run()
             {
+                if (_spec.IsCourt)
+                {
+                    CourtScene();
+                    return _s;
+                }
                 Platform();
                 Gate();
                 switch (Theme)
@@ -659,6 +687,7 @@ namespace PawAI.Garden.Scenery
             /// <summary>Đất quanh sân theo chủ đề (độ cao, m). Trong viền = 0.</summary>
             private float Height(float x, float z)
             {
+                if (_spec.IsCourt) return CourtHeight(x, z);
                 float r = (float)Math.Sqrt(x * x + z * z);
                 float o = Smooth(CurbOut, CurbOut + 2.4f, r), flat = Smooth(CurbOut + 0.8f, CurbOut + 5f, r);   // flat: đất phẳng lâu hơn cạnh viền, khỏi nhô lên cắt mất vầng sáng nằm trên đất
                 float n = Fbm(x * 0.21f + _seed, z * 0.21f, 3, 681), fine = Fbm(x * 0.7f, z * 0.7f + _seed, 2, 682);
@@ -851,7 +880,7 @@ namespace PawAI.Garden.Scenery
             {
                 foreach (MeshData m in _s.All())
                 {
-                    if (m.IsEmpty || m == _s.GateDoor || m == _s.Water || m == _s.Flow || m == _s.Plants || m == _s.Spin || m == _s.Runes || m == _s.Cards || m == _s.Falls) continue;
+                    if (m.IsEmpty || m == _s.GateDoor || m == _s.Water || m == _s.Flow || m == _s.Plants || m == _s.Drum || m == _s.Spin || m == _s.Runes || m == _s.Cards || m == _s.Falls) continue;
                     var solid = new bool[m.VertexCount];
                     foreach (int i in m.Tris[(int)SceneryMat.Solid]) solid[i] = true;
                     for (int i = 0; i < m.VertexCount; i++)

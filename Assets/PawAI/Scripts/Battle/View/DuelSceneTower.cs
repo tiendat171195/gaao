@@ -109,7 +109,7 @@ namespace PawAI.Battle.View
             if (at.z > 0f) _hud.Numbers.Keep.Add(at);
         }
 
-        /// <summary>10 giây cuối: 1 dòng lớn + nhắc luật hết giờ là thua, rồi tiếng tích mỗi giây, 3 giây cuối vang hơn.</summary>
+        /// <summary>10 giây cuối: 1 dòng lớn + nhắc luật hết giờ (tháp: thua; 1vs1: so máu nên nói luôn đang hơn hay kém), rồi tiếng tích mỗi giây, 3 giây cuối vang hơn.</summary>
         private void LastSeconds()
         {
             if (_session.Finished) return;
@@ -118,11 +118,14 @@ namespace PawAI.Battle.View
             if (_tick == 11)
             {
                 _hud.Big("CÒN 10 GIÂY!", 1.2f);
-                _hud.Hint(Sim.Fighters[Foe].Hp01 < 0.25f ? "Sắp hạ được rồi — hết giờ là thua đó!" : "Hết giờ là thua — đánh dồn đi!", 3.5f, true);
+                float mine = Sim.Fighters[Me].Hp01, his = Sim.Fighters[Foe].Hp01;
+                _hud.Hint(_opt.Tower == null ? DuelHud.Percent(mine) > DuelHud.Percent(his) ? "Bé đang hơn máu — giữ chắc nhé!" : DuelHud.Percent(mine) < DuelHud.Percent(his) ? "Bé đang kém máu — đánh dồn đi!" : "Đang ngang máu — ai trúng đòn trước là thua!"
+                          : his < 0.25f ? "Sắp hạ được rồi — hết giờ là thua đó!" : "Hết giờ là thua — đánh dồn đi!", 3.5f, true);
             }
             _tick = s;
-            if (s <= 3) Sfx.Play(SoundId.Chime, 0.35f, s == 1 ? 1.25f : 1f);
-            else Sfx.Play(SoundId.UiTap, 0.45f, s % 2 == 0 ? 0.9f : 0.75f);
+            if (s <= 3) Sfx.Play(Court ? SoundId.Drum : SoundId.Chime, Court ? 0.45f : 0.35f, s == 1 ? 1.25f : 1f);
+            if (s <= 3) _arena?.Drum();
+            if (s > 3) Sfx.Play(SoundId.UiTap, 0.45f, s % 2 == 0 ? 0.9f : 0.75f);
         }
 
         /// <summary>Dáng riêng của đối thủ tháp mà hình tự nó không biết (gồng phá vây, nhảy lùi, dấu ! vàng lúc đỡ được).</summary>

@@ -2,6 +2,8 @@
 // 4 ảnh vân dựng từ khối thật bằng Blender (Tools/Blender/garden_textures.py): cỏ, đất, sỏi, đá — màu thật, alpha = độ cao.
 // Đỉnh: COLOR.rgb = màu cỏ, A = bóng râm sát vật; UV0 = (đất, đá); UV1 = (sỏi, độ sâu dưới nước, giọng đất −1 bùn .. +1 cát, mảng lớn).
 // Các lớp trộn theo độ cao: chỗ giao nhau ngọn cỏ trùm lên đất, viên sỏi nhô khỏi cát — không còn mép loang mờ.
+// Sân 1vs1 (DuelCourt, 23/12): độ sâu ÂM (0..−1) = đèn lồng hắt xuống đất, nhân màu nguồn sáng A của sân; sóng sáng + đèn rọi của trận
+// (PawAIArena.hlsl) chạy được trên đất. Ngoài trận các biến đó bằng 0 nên vườn không đổi.
 // Dưới nước: tối + ngả xanh ngọc theo độ sâu, vân nắng (caustics) trôi chậm trên đáy sỏi; sát mép nước ướt sẫm + bóng.
 Shader "PawAI/Terrain"
 {
@@ -30,6 +32,7 @@ Shader "PawAI/Terrain"
 
         HLSLINCLUDE
         #include "PawAIScenery.hlsl"
+        #include "PawAIArena.hlsl"
 
         CBUFFER_START(UnityPerMaterial)
             float4 _GrassTex_ST;
@@ -200,6 +203,8 @@ Shader "PawAI/Terrain"
                 }
                 float3 N = normalize(i.normalWS);
                 half3 color = PawAILight(albedo, i.positionWS, N, i.positionCS, 0.25, max(shore * (1.0 - under), soak * 0.4 * smoothstep(0.33, 0.2, h.y)) * (1.0 - k.x) * 0.6, 0.0);   // đất tưới: chỉ khe trũng loáng nước
+                color += albedo * _ArenaGlowA.rgb * saturate(-i.mix.w);
+                color += ArenaSpot(i.positionWS, N, albedo) + ArenaWave(i.positionWS, albedo);
                 color = MixFog(color, i.more.z);
                 return half4(color, 1.0);
             }

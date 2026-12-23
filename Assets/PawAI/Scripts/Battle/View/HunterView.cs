@@ -152,6 +152,13 @@ namespace PawAI.Battle.View
             _avatar.SetMoveSpeed(0f);
         }
 
+        /// <summary>Thua mà còn đứng (hết giờ, bỏ cuộc): cụp tai, cúi đầu, đuôi buông.</summary>
+        public void OnSad()
+        {
+            _avatar.SetLook(new AvatarLook { EyeOpen = 0.62f, Droop = 1f, Slump = 0.9f });
+            _avatar.PlayCry();
+        }
+
         /// <summary>Trượt mượt tới (x, y) + quay mặt. Trả tốc độ (m/s) để chọn dáng đi / chạy.</summary>
         private float Follow(float x, float y, float faceX, float faceY, bool dash, float dt)
         {

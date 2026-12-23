@@ -47,6 +47,8 @@ namespace UiPreview
             Enter("enter", 19);
             Monsters();
             Fights();
+            Courts();
+            Bouts();
             Console.WriteLine("UI_OK " + _out);
             return 0;
         }

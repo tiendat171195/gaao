@@ -540,6 +540,7 @@ namespace PawAI.App
             if (_lobby != null) _lobby.Close();
             _lobby = ArenaLobby.Open(LobbyInfo(), StartSearch, EnterDuelPractice, CloseLobby, Features.Tower ? () => OpenTower(-1, true) : (Action)null,
                                      Features.TrainingGround ? StartDummy : (Action<int, bool>)null, () => { CloseLobby(); OpenSkillBook(0); }, page);
+            if (page != LobbyPage.Training) TowerArena.PrepareCourt();   // dựng sẵn sới 1vs1 ở luồng nền: bấm đấu là vào liền
         }
 
         private static void CloseLobby()
@@ -766,6 +767,7 @@ namespace PawAI.App
             var net = _services.Get<INetworkManager>();
             net.MatchFound -= OnMatchFound;
             if (!CanEnterDuel(net)) return;
+            TowerArena.PrepareCourt(match.Feed != null ? match.Feed.ServerSide : 0);
             OpponentInfo o = match.Opponent;
             if (_lobby == null)
             {
@@ -860,7 +862,11 @@ namespace PawAI.App
                 FoeLook = BotPlayers.LookFor(o.Stage, o.Form, cfg.Evolution),
                 FoeAccessory = o.Accessory,
                 Practice = practice,
-                Reward = s => practice ? PracticeReward() : feed != null ? ServerReward(feed) : Reward(_services.Get<RankService>().ApplyMatch(o.Elo, s.MyOutcome)),
+                Reward = s =>
+                {
+                    if (practice) TowerArena.PrepareCourt();   // trận tập kế dựng sẵn trong lúc xem kết quả
+                    return practice ? PracticeReward() : feed != null ? ServerReward(feed) : Reward(_services.Get<RankService>().ApplyMatch(o.Elo, s.MyOutcome));
+                },
                 Again = practice ? (Action)EnterDuelPractice : () =>
                 {
                     OpenArena();

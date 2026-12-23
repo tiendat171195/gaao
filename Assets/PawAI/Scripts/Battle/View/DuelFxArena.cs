@@ -147,6 +147,7 @@ namespace PawAI.Battle.View
                     int victim = e.Target < 0 ? -1 : e.Target == 1 ? 1 : 0;
                     if ((e.Crit || open) && victim >= 0 && _bigT[victim] <= 0.2f) _ghosts?.Stamp(BodyOf(_sides[victim]), GlowFx.Hdr(Color.white, 0.6f), 0.13f);
                     Impact(victim, at - toOther * 0.2f, toOther, hot, !light || open, e.Crit);
+                    if (e.Crit || open) _arena.Cheer(0.8f);
                     break;
                 }
                 case HuntEventKind.PetHurt:
@@ -173,6 +174,7 @@ namespace PawAI.Battle.View
                     _arena.Flare(1.2f);
                     _arena.Dust(feet, 2.4f, 16);
                     Rising(feet, tone, 18);
+                    _arena.Cheer(1.2f);
                     Kick?.Invoke(-6f);
                     break;
                 case HuntEventKind.Defend:
@@ -192,12 +194,14 @@ namespace PawAI.Battle.View
                     break;
                 case HuntEventKind.PerfectDodge:
                     PerfectDodgeFx(s, side == _me, feet, c);
+                    _arena.Cheer(0.9f);
                     break;
                 case HuntEventKind.Dodged:
                     _ghosts?.Stamp(BodyOf(s), GlowFx.Hdr(Azure, 0.5f), 0.4f, default, -toOther * 1.2f);
                     break;
                 case HuntEventKind.Parry:
                     ParryFx(s, c, feet, toOther);
+                    _arena.Cheer();
                     break;
                 case HuntEventKind.Staggered:   // phá thế
                     _arena.Wave(feet, Gold, 7f, 0.7f, 1.4f, 0.7f);
@@ -446,6 +450,8 @@ namespace PawAI.Battle.View
             _arena.Bits(feet, Vector3.zero, 22, 1.3f);
             _arena.Dust(feet, 2.8f, 18);
             _arena.Flash(0.2f);
+            _arena.Cheer(1.3f);
+            _arena.Drum(1.3f);
             Kick?.Invoke(-5f);
             if (loser == _me) return;
             _arena.Calm();
@@ -462,10 +468,10 @@ namespace PawAI.Battle.View
 
         // ================================================================== ra trận / thắng / thua (DuelSceneArena gọi)
 
-        /// <summary>Bé mình đáp xuống sân: cột sáng màu hệ, vành bụi, sóng.</summary>
-        public void LandHero()
+        /// <summary>Bé bên `side` đáp xuống sân: cột sáng màu hệ, vành bụi, sóng.</summary>
+        public void LandHero(int side)
         {
-            Side s = _sides[_me];
+            Side s = _sides[side];
             Vector3 feet = FeetOf(s);
             feet.y = _root.position.y;
             Color tone = GlowOf(s);
@@ -618,6 +624,39 @@ namespace PawAI.Battle.View
             });
             int n = boss ? 9 : 5;
             for (int i = 0; i < n; i++) _arena.Firework(1.5f + i * 0.34f, i);
+        }
+
+        /// <summary>Thắng ở sân 1vs1 (sới hội làng): trống dồn 3 tiếng, thú nhỏ reo, giấy màu tung từ 2 cột cổng, pháo hoa trên mái.</summary>
+        public void CourtVictory()
+        {
+            Side me = _sides[_me];
+            for (int i = 0; i < 3; i++)
+            {
+                int n = i;
+                _arena.After(0.72f + 0.23f * i, () =>
+                {
+                    _arena.Drum(1f + 0.2f * n);
+                    Sfx.Play(SoundId.Drum, 0.5f, 1f + 0.07f * n);
+                });
+            }
+            _arena.After(1.4f, () =>
+            {
+                Vector3 feet = FeetOf(me), across = new Vector3(-_arena.GateDir.z, 0f, _arena.GateDir.x);
+                feet.y = _root.position.y;
+                _arena.Cheer(1.4f);
+                _arena.Wave(feet, Gold, 11f, 1.1f, 1.2f, 0.9f);
+                _arena.Runes(Gold, 0.75f, 1.2f, 2.4f);
+                for (int k = -1; k <= 1; k += 2)
+                {
+                    Vector3 at = _arena.GateAt + across * (k * 1.5f) + Vector3.up * 2.4f;
+                    _arena.Confetti(at, 40, 0.9f);
+                    _g.Burst(at, Gold, 16, 5f, 0.09f, 0.8f, new Color(1.6f, 0.8f, 0.2f), 2f, 2.5f, true);
+                }
+                Rising(feet, Gold, 16);
+                _arena.Confetti(CenterOf(me) + Vector3.up * 2.4f, 60, 2.4f);
+                Sfx.Play(SoundId.Treasure, 0.45f);
+            });
+            for (int i = 0; i < 6; i++) _arena.Firework(1.6f + i * 0.32f, i);
         }
 
         /// <summary>Đang đứng ăn mừng: bụi vàng rơi quanh bé, giấy màu thưa dần (gọi mỗi khung hình, `t` giây sau khi thắng).</summary>

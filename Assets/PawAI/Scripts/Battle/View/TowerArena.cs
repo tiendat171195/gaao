@@ -20,7 +20,7 @@ namespace PawAI.Battle.View
     ///  * "Đèn" của hiệu ứng là số trong shader, không phải đèn thật: 1 sóng sáng chạy trên mặt sân (<see cref="Wave"/>), 1 đèn điểm rẻ (<see cref="Light"/>),
     ///    ấn giữa sân bừng theo màu hệ (<see cref="Runes"/>), cả sân tối + nhuộm màu (<see cref="Mood"/>), trùm nổi giận / thua (<see cref="Rage"/>, <see cref="Gloom"/>).
     ///  * Vật cao nằm giữa máy quay và sân tự lún xuống để không che bé.
-    /// Hạt, tia, pháo hoa ở TowerArenaFx.cs. Chỉ là hình, không đọc / ghi luật trận.
+    /// Hạt, tia, pháo hoa ở TowerArenaFx.cs; sân 1vs1 (sới hội làng, không phải tầng tháp) ở TowerArenaCourt.cs. Chỉ là hình, không đọc / ghi luật trận.
     /// </summary>
     public sealed partial class TowerArena : MonoBehaviour
     {
@@ -78,12 +78,12 @@ namespace PawAI.Battle.View
         private Material _door, _runes, _cards;
         private readonly List<Pulse> _waves = new List<Pulse>(), _spots = new List<Pulse>();
 
-        private float _runeRest = 0.1f, _runeT, _runeLife = 1f, _runePower, _runeTint, _doorNow = 0.15f, _doorTo = 0.15f, _flare, _flash;
+        private float _runeFull = 1f, _runeRest = 0.1f, _runeT, _runeLife = 1f, _runePower, _runeTint, _doorNow = 0.15f, _doorTo = 0.15f, _flare, _flash;
         private Color _runeColor = Color.white;
         private NVec4 _moodHue = NVec4.One;
         private float _moodDim, _moodTint, _moodLeft, _moodK, _rage, _rageTo, _gloom, _gloomTo, _fight, _fightTo;
 
-        /// <summary>Nhóm tầng 0..9.</summary>
+        /// <summary>Nhóm tầng 0..9 (sân 1vs1: <see cref="DuelCourt.Theme"/>).</summary>
         public int Theme => _theme;
 
         /// <summary>Máy yếu: bớt hạt, bỏ bóng đổ.</summary>
@@ -123,7 +123,7 @@ namespace PawAI.Battle.View
             Add(s.Floor);
             Add(s.Boss ? 1f : 0f);
             Add(s.Radius);
-            Add(s.GateAngle);
+            Add(s.GateAngle);   // màu cờ hội tô sau khi dựng nên không tính vào đây
             foreach (List<NVec3> l in new[] { s.Pillars, s.Pools, s.Lamps })
             {
                 b.Append('|');
@@ -137,15 +137,20 @@ namespace PawAI.Battle.View
             return b.ToString();
         }
 
-        private static Built Make(TowerArenaSpec spec) =>
-            new Built { Scene = TowerArenaScenery.Build(spec), Sky = TowerArenaScenery.Sky(spec.Theme), Heaven = TowerArenaScenery.Heaven(spec.Theme) };
+        private static Built Make(TowerArenaSpec spec) => spec.IsCourt
+            ? new Built { Scene = TowerArenaScenery.Build(spec), Sky = TowerArenaScenery.CourtSky(), Heaven = TowerArenaScenery.CourtHeaven((CourtLight)spec.Floor) }
+            : new Built { Scene = TowerArenaScenery.Build(spec), Sky = TowerArenaScenery.Sky(spec.Theme), Heaven = TowerArenaScenery.Heaven(spec.Theme) };
 
         /// <summary>Dựng lưới sân + quái của tầng ở luồng nền (gọi lúc bấm Đánh, lúc hiện thẻ kết quả). `sim` = trận mẫu của tầng: chỉ đọc chỗ đứng + đồ của luật bãi.</summary>
         public static void Prepare(TowerFloor f, DuelSimulation sim)
         {
             MonsterSculpt.Warm(f);
             if (f == null || sim == null || !TowerMats.Ready) return;
-            TowerArenaSpec spec = SpecOf(f, sim, 0);
+            Ahead(SpecOf(f, sim, 0));
+        }
+
+        private static void Ahead(TowerArenaSpec spec)
+        {
             string key = KeyOf(spec);
             if (_ahead != null && key == _aheadKey) return;
             _aheadKey = key;
@@ -170,7 +175,9 @@ namespace PawAI.Battle.View
         }
 
         /// <summary>Dựng sân; thiếu shader / lỗi → null (DuelScene dùng bãi cũ).</summary>
-        public static TowerArena Create(Transform parent, Camera cam, TowerFloor f, DuelSimulation sim, int me, GlowFx glow)
+        public static TowerArena Create(Transform parent, Camera cam, TowerFloor f, DuelSimulation sim, int me, GlowFx glow) => Create(parent, cam, SpecOf(f, sim, me), glow);
+
+        private static TowerArena Create(Transform parent, Camera cam, TowerArenaSpec spec, GlowFx glow)
         {
             if (cam == null || !TowerMats.Ready) return null;
             var go = new GameObject("TowerArena");
@@ -179,7 +186,7 @@ namespace PawAI.Battle.View
             a._g = glow;
             try
             {
-                a.Build(cam, SpecOf(f, sim, me));
+                a.Build(cam, spec);
                 return a;
             }
             catch (Exception e)
@@ -195,10 +202,12 @@ namespace PawAI.Battle.View
         {
             Built made = Take(spec);
             TowerArenaScene s = made.Scene;
+            s.Dye(spec.FlagMine, spec.FlagFoe);
             _cam = cam;
-            _theme = Mathf.Clamp(spec.Theme, 0, TowerArenaLook.Count - 1);
+            _court = spec.IsCourt;
+            _theme = _court ? DuelCourt.Theme : Mathf.Clamp(spec.Theme, 0, TowerArenaLook.Count - 1);
             _low = TowerMats.LowEnd;
-            _look = TowerArenaLook.Of(_theme);
+            _look = _court ? DuelCourt.Look((CourtLight)spec.Floor) : TowerArenaLook.Of(_theme);
             _calm = _look.Fight * _look.Fight;   // đá sáng màu thì cùng 1 đèn đã chói hơn
             _base = AirOf(_look, spec.GateAngle);
             GateAt = Center + TowerMats.V(s.GatePos);
@@ -239,6 +248,7 @@ namespace PawAI.Battle.View
                 _spin.localPosition = TowerMats.V(s.SpinPos);
                 _spinYaw = s.SpinYaw;
             }
+            if (_court) BuildCourt(s, Solid, cast);
 
             Material water = Own(new Material(SceneryUnity.Mat(SceneryMat.Water)) { name = "Tower_Water" });
             water.SetColor("_ShallowColor", Prim.Hex(_look.WaterShallow));
@@ -266,7 +276,7 @@ namespace PawAI.Battle.View
             Add(s.Cards, transform, _ => _cards);
 
             NVec3 at = TowerMats.N(Center + GateDir * 2f + Vector3.up * 2.2f);
-            MoteLayer[] layers = TowerMotes.Of(_theme);
+            MoteLayer[] layers = _court ? DuelCourt.MotesOf((CourtLight)spec.Floor) : TowerMotes.Of(_theme);
             for (int i = 0; i < layers.Length; i++)
             {
                 Material m = Own(TowerMats.Motes());
@@ -320,6 +330,7 @@ namespace PawAI.Battle.View
         private void OnDestroy()
         {
             Release();
+            FreeCourt();
             foreach (GameObject g in _built) TowerMats.FreeMeshes(g);
             foreach (Material m in _mats)
                 if (m != null) Destroy(m);
@@ -366,7 +377,7 @@ namespace PawAI.Battle.View
         public void Battle(bool on) => _fightTo = on ? 1f : 0f;
 
         /// <summary>Ấn giữa sân sáng lên hẳn (đầu trận sân còn "ngủ").</summary>
-        public void Ignite() => _runeRest = 1f;
+        public void Ignite() => _runeRest = _runeFull;
 
         /// <summary>Cả sân tối đi `dim` và ngả màu `hdr` trong `hold` giây (Tuyệt chiêu, né chuẩn).</summary>
         public void Mood(Color hdr, float dim, float tint, float hold)
@@ -386,7 +397,7 @@ namespace PawAI.Battle.View
         {
             _gloomTo = amount;
             _rageTo = 0f;
-            _runeRest = Mathf.Lerp(1f, 0.25f, amount);
+            _runeRest = _runeFull * Mathf.Lerp(1f, 0.25f, amount);
         }
 
         /// <summary>Hết giận (trùm gục).</summary>
@@ -420,6 +431,7 @@ namespace PawAI.Battle.View
                 _spinAngle = Mathf.Repeat(_spinAngle + dt * 42f * (0.5f + _look.Wind), 360f);
                 _spin.localRotation = Quaternion.Euler(0f, _spinYaw, 0f) * Quaternion.Euler(0f, 0f, _spinAngle);
             }
+            if (_court) TickCourt(dt);
             TickFx(dt);
             TickAir(dt);
             TickWaves(dt);

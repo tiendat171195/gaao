@@ -147,7 +147,7 @@ namespace PawAI.Battle.View
                 _camFov = _cam.fieldOfView;
             }
             _glow = GlowFx.Create(transform);
-            _arena = tw != null ? TowerArena.Create(transform, _cam, tw, Sim, Me, _glow) : null;   // Leo tháp: sân 3D theo nhóm tầng (G63)
+            _arena = tw != null ? TowerArena.Create(transform, _cam, tw, Sim, Me, _glow) : TowerArena.CreateCourt(transform, _cam, Sim, Me, _glow);   // Leo tháp: sân 3D theo nhóm tầng (G63); 1vs1: sới hội làng
             if (_arena == null)
             {
                 _scenic = tw != null ? ArenaBuilder.BuildClearing(transform, tw.Theme.Arena, Sim.Config.ArenaRadius, false)
@@ -185,8 +185,8 @@ namespace PawAI.Battle.View
             if (tw != null) _hud.Tag(TowerTag(tw));
             if (_arena != null)
             {
-                _hud.UseTower(tw, Sim.Poise01(Foe) >= 0f, tw.Boss ? new[] { Sim.Config.Hunt.PhaseTwoBelow, Sim.Config.Hunt.EnrageBelow } : new float[0]);
-                _hud.ShowTowerVs(tw, _pets.Current.Name, me.Kit.Element, KitLine(me.Kit), o.FoeName ?? "Đối thủ", foe.Kit.Element, foeLine, match);
+                _hud.UseGlass(tw, Sim.Poise01(Foe) >= 0f, tw != null && tw.Boss ? new[] { Sim.Config.Hunt.PhaseTwoBelow, Sim.Config.Hunt.EnrageBelow } : new float[0]);
+                _hud.ShowIntro(tw, o.Practice ? "ĐẤU TẬP" : "ĐẤU HẠNG", _pets.Current.Name, me.Kit.Element, KitLine(me.Kit), o.FoeName ?? "Đối thủ", foe.Kit.Element, tw == null && !string.IsNullOrEmpty(foeSub) ? foeSub + "\n" + foeLine : foeLine, match);
                 StageIntro();
             }
             else
@@ -295,7 +295,7 @@ namespace PawAI.Battle.View
             if (_arena != null) EndTick(dt);
             if (_session == null) return;   // vừa rời sân
             if (_opt.Tower != null && Sim.Time > 4f) HazardHint();
-            if (_opt.Tower != null) LastSeconds();
+            if (_arena != null || _opt.Tower != null) LastSeconds();
             if (_howToQueue.Count > 0 && !_session.Finished && (_howToT -= dt) <= 0f)
             {
                 _howToT = HowToSeconds;
@@ -328,10 +328,12 @@ namespace PawAI.Battle.View
             if (beat > 0)
             {
                 _hud.Count(beat, _count.BeatSeconds * 0.95f);
-                Sfx.Play(SoundId.Chime, 0.35f, beat == 1 ? 1.25f : 1f);
+                if (Court) Sfx.Play(SoundId.Drum, 0.6f, beat == 1 ? 1.12f : 1f);
+                else Sfx.Play(SoundId.Chime, 0.35f, beat == 1 ? 1.25f : 1f);
                 if (_arena != null)
                 {
                     _fx.Beat(beat);
+                    _arena.Drum(1f + 0.2f * (3 - beat));
                     if (beat == 3 && _howToQueue.Count == 0) _hud.Hint(ControlsHint, 3f);
                 }
             }
@@ -343,6 +345,7 @@ namespace PawAI.Battle.View
                 {
                     IntroOver();
                     _fx.Begin();
+                    if (Court) Sfx.Play(SoundId.Drum, 0.7f, 0.82f);
                 }
                 return false;
             }
@@ -770,7 +773,7 @@ namespace PawAI.Battle.View
             if (_arena != null) StageEnd(won);
             _hud.Numbers?.Fade();
             bool late = _opt.Tower != null && _session.Reason == "time";
-            if (!won || _arena == null || !_opt.Tower.Boss) _hud.Big(won ? "THẮNG!" : late ? "HẾT GIỜ!" : _session.MyOutcome == BattleOutcome.Draw ? "HÒA" : "THUA", 1.6f);
+            if (!won || _arena == null || !BossFloor) _hud.Big(won ? "THẮNG!" : late ? "HẾT GIỜ!" : _session.MyOutcome == BattleOutcome.Draw ? "HÒA" : "THUA", 1.6f);
             Sfx.Music(MusicId.None);
             Sfx.Play(won ? SoundId.Win : SoundId.Lose, 0.7f);
             if (_pets.HasPet && !_opt.Free)
@@ -813,9 +816,13 @@ namespace PawAI.Battle.View
             }
             if (_arena != null)
             {
-                var goals = new List<KeyValuePair<string, bool>> { new KeyValuePair<string, bool>("Vượt tầng", true) };   // đúng công thức tính sao (TowerGoals)
-                foreach (TowerGoal g in TowerGoals.Of(_opt.Tower)) goals.Add(new KeyValuePair<string, bool>(g.Text, TowerGoals.Met(_opt.Tower, g.Kind, me.Hp01, Sim.Time, me.UsedGuard)));
-                _hud.ShowTowerResult(title, how, reward, stats, buttons, _session.Won, _opt.AgainClimbs, foe.Hp01, goals);
+                List<KeyValuePair<string, bool>> goals = null;
+                if (_opt.Tower != null)   // đúng công thức tính sao (TowerGoals)
+                {
+                    goals = new List<KeyValuePair<string, bool>> { new KeyValuePair<string, bool>("Vượt tầng", true) };
+                    foreach (TowerGoal g in TowerGoals.Of(_opt.Tower)) goals.Add(new KeyValuePair<string, bool>(g.Text, TowerGoals.Met(_opt.Tower, g.Kind, me.Hp01, Sim.Time, me.UsedGuard)));
+                }
+                _hud.ShowSheet(title, how, reward, stats, buttons, _session.Won, _opt.AgainClimbs, foe.Hp01, goals, Drawn);
             }
             else _hud.ShowDuelResult(title, how, reward, stats, buttons);
         }

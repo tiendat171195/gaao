@@ -37,6 +37,9 @@ namespace PawAI.Core.Audio
         // ---- vườn 23/12: chim nhỏ giật mình bay lên ----
         Flutter,
 
+        // ---- sân 1vs1 23/12: trống hội đếm nhịp ----
+        Drum,
+
         // ---- bữa ăn từ từ (Dat 16/12): nhai hạt rộp rộp, liếm sữa / nước chụt chụt ----
         Crunch, Lap,
 
@@ -135,6 +138,7 @@ namespace PawAI.Core.Audio
                 case SoundId.Shutter: return Shutter();
                 case SoundId.BushRustle: return BushRustle();
                 case SoundId.Flutter: return Flutter();
+                case SoundId.Drum: return Drum();
                 case SoundId.WaterPour: return WaterPour();
                 case SoundId.Rake: return Rake();
                 case SoundId.Sprout: return Sprout();
@@ -809,6 +813,30 @@ namespace PawAI.Core.Audio
                 b[i] = lp.Run(x - hp.Run(x)) * Attack(beat, 0.12f) * Exp(beat, 5f) * Attack(t, 0.01f) * Exp(t, 5f);
             }
             return Normalize(b, 0.5f);
+        }
+
+        /// <summary>
+        /// Trống hội mặt da to, "tùng" (23/12): dùi chạm da nghe "bộp" ngắn, mặt da rung trầm rồi chùng xuống, thân gỗ ngân theo.
+        /// Có đủ âm 150–500 Hz vì loa điện thoại không phát nổi tiếng trầm dưới 150 Hz.
+        /// </summary>
+        private static float[] Drum()
+        {
+            const float len = 1.1f;
+            float[] b = Buf(len);
+            var n = new Noise(541u);
+            var lp = new OnePole(1500f);
+            Sweep(b, 0f, 0.95f, 128f, 84f, 1f, 0.35f, false);
+            // các kiểu rung của mặt da tròn (không phải bội số nhau, nên nghe ra trống chứ không ra đàn): tắt càng nhanh khi càng cao
+            float[] ratio = { 1.59f, 2.14f, 2.65f, 3.16f, 4.06f }, gain = { 0.62f, 0.42f, 0.3f, 0.2f, 0.12f };
+            for (int i = 0; i < b.Length; i++)
+            {
+                float t = T(i), bend = 92f * (1f + 0.3f * Exp(t, 26f)), v = b[i] * Exp(t, 4.4f);
+                for (int k = 0; k < ratio.Length; k++) v += gain[k] * (float)Math.Sin(TwoPi * bend * ratio[k] * t) * Exp(t, 6.5f + 3.4f * k);
+                v += lp.Run(n.Next()) * Exp(t, 48f) * 1.5f;                                             // dùi gỗ chạm da
+                v += 0.16f * (float)Math.Sin(TwoPi * 238f * t) * Exp(t, 9f);                            // thân trống ngân
+                b[i] = v * Attack(t, 0.0015f) * Math.Min(1f, (len - t) / 0.12f);
+            }
+            return Normalize(b, 0.88f);
         }
 
         /// <summary>Nước rót từ lá sen xuống luống đất (1,4 giây): tiếng nước chảy róc rách nhỏ + lộp độp trên đất.</summary>

@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace PawAI.Battle.View
 {
     /// <summary>
-    /// HUD Leo tháp, phần giúp đọc trận (22/12): thanh nhỏ dưới máu đối thủ có tên (trùm quái = THẾ, đánh dồn tới đầy là phá thế; bé nhiễm bóng = NỘ;
+    /// HUD kính tối, phần giúp đọc trận (22/12): thanh nhỏ dưới máu đối thủ có tên (trùm quái = THẾ, đánh dồn tới đầy là phá thế; bé nhiễm bóng = NỘ;
     /// quái nhỏ không có thì ẩn), vạch chia giai đoạn trên máu trùm, nhãn trạng thái (gồng phá vây / choáng / nổi giận / sắp gục / giai đoạn 2),
     /// và các mục tiêu sao + thử thách ngay trong trận — đang giữ được thì vàng, trượt thì xám.
     /// </summary>
@@ -31,7 +31,7 @@ namespace PawAI.Battle.View
         private readonly List<GoalRow> _goals = new List<GoalRow>();
         private readonly List<Image> _marks = new List<Image>();
         private readonly List<float> _markAt = new List<float>();
-        private TowerFloor _floor;
+        private TowerFloor _floor;   // null = sân 1vs1: không có mục tiêu sao
         private Image _moodPill;
         private Text _moodText;
         private Color _moodColor;
@@ -42,7 +42,7 @@ namespace PawAI.Battle.View
         private void BuildRead(RectTransform all, TowerFloor f, bool poise, float[] marks)
         {
             _floor = f;
-            NameBar(_foeRage, poise ? "THẾ" : "NỘ", poise || !f.Monster);
+            NameBar(_foeRage, poise ? "THẾ" : "NỘ", poise || f == null || !f.Monster);
             NameBar(_myRage, "NỘ", true);
             if (poise) _foeRage.SetColor(PoiseColor);
 
@@ -66,6 +66,7 @@ namespace PawAI.Battle.View
             Ui.Stretch(_moodText.rectTransform, 10f, 0f, 10f, 0f);
             _moodPill.gameObject.SetActive(false);
 
+            if (f == null) return;
             const float w = 326f, line = 38f;
             List<TowerGoal> goals = TowerGoals.Of(f);
             float h = goals.Count * line + 16f;
@@ -99,7 +100,7 @@ namespace PawAI.Battle.View
         public void SetFoeState(FoeMood mood, float dazed01)
         {
             if (_moodPill == null) return;
-            if (_foeRage.gameObject.activeSelf && _floor.Monster) _foeRage.SetColor(dazed01 > 0f ? DazedColor : PoiseColor);
+            if (_foeRage.gameObject.activeSelf && _floor != null && _floor.Monster) _foeRage.SetColor(dazed01 > 0f ? DazedColor : PoiseColor);
             if (mood == _mood) return;
             _mood = mood;
             _moodT = 0f;

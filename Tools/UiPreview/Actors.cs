@@ -23,7 +23,7 @@ namespace PawAI.Garden.View
         public static Texture Surface { get; } = new Texture { name = "SurfaceDetail" };
         public static Texture WaterNoise { get; } = new Texture { name = "WaterNoise" };
         public static Material CloudMat => One("Cloud", "PawAI/Sky");
-        public static Material Mat(SceneryMat k) => One(k.ToString(), k == SceneryMat.Sky ? "PawAI/Sky" : k == SceneryMat.Water ? "PawAI/Water" : k == SceneryMat.Foliage ? "PawAI/Foliage" : k == SceneryMat.Grass ? "PawAI/Grass" : "PawAI/Scenery");
+        public static Material Mat(SceneryMat k) => One(k.ToString(), k == SceneryMat.Sky ? "PawAI/Sky" : k == SceneryMat.Water ? "PawAI/Water" : k == SceneryMat.Foliage ? "PawAI/Foliage" : k == SceneryMat.Grass ? "PawAI/Grass" : k == SceneryMat.Terrain ? "PawAI/Terrain" : "PawAI/Scenery");
         private static Material One(string name, string shader) => Mats.TryGetValue(name, out Material m) ? m : Mats[name] = new Material(Shader.Find(shader)) { name = name };
 
         public static Mesh ToMesh(MeshData d, out Material[] mats)
@@ -51,6 +51,33 @@ namespace PawAI.Garden.View
     }
 
     public static class PetController { public static bool UsePlaceholder => false; }
+
+    /// <summary>Thú ngồi xem: bản xem thử chỉ đặt model, không gập khớp.</summary>
+    public sealed class CritterRig
+    {
+        public string Slot;
+        public float Size;
+        public static readonly CritterRig Duck = new CritterRig { Slot = "Critter_Duck", Size = 0.34f }, Duckling = new CritterRig { Slot = "Critter_Duckling", Size = 0.15f }, Rabbit = new CritterRig { Slot = "Critter_Rabbit", Size = 0.32f };
+    }
+
+    public sealed class GardenCritter
+    {
+        public Transform Root { get; private set; }
+        public Transform Body { get; private set; }
+
+        public static GardenCritter Create(CritterRig rig, Transform parent, string name, float lift, bool shadow)
+        {
+            var root = new GameObject(name).transform;
+            root.SetParent(parent, false);
+            var body = new GameObject("Body").transform;
+            body.SetParent(root, false);
+            ActorModel.Add(body, "Garden/Models/" + rig.Slot, rig.Size);
+            return new GardenCritter { Root = root, Body = body };
+        }
+
+        public void Bend(float a, float b, float c, float turn) { }
+        public void Destroy() { }
+    }
 
     /// <summary>Chữ 3D (số sát thương, "NÉ!"): cùng công thức cỡ như bản thật, ghi thành chữ trên lớp giao diện.</summary>
     public static class MemorialView

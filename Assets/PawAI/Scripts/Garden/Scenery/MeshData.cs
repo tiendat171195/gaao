@@ -17,7 +17,7 @@ namespace PawAI.Garden.Scenery
     /// Màu đỉnh: RGB = màu, A = độ lay theo gió (0 = gốc / đứng yên, 1 = ngọn cỏ / mép lá).
     /// UV0: thẻ lá dùng ô trong ảnh lá (LeafCell; màu đỉnh khi đó là hệ số nhuộm, 0,5 = nguyên màu ảnh); mặt nước: U = quãng đường dọc suối (nước chảy), V = 0.
     /// Extra (UV1, 4 số): x = độ bóng (0..1), y = phát sáng (0..1), z = thớ dọc (vỏ cây / gỗ dựng), w = lốm đốm (đá).
-    /// Mặt đất (22/12): RGB = màu cỏ, A = bóng râm sát vật (0 = thoáng, 1 = đen), UV0 = (đất, đá), Extra = (sỏi, độ sâu dưới nước 0..1,
+    /// Mặt đất (22/12): RGB = màu cỏ, A = bóng râm sát vật (0 = thoáng, 1 = đen), UV0 = (đất, đá), Extra = (sỏi, độ sâu dưới nước 0..1 — âm = đèn lồng hắt ở sân 1vs1,
     /// giọng đất −1 bùn .. 0 đất .. +1 cát, mảng lớn 0..1 cho đỡ lặp vân); phần còn lại là cỏ. Ảnh vân: Resources/Garden/Textures/Ground_*.
     /// Unity đổi ra Mesh; công cụ xem trước đổi ra PLY cho Blender.
     /// </summary>

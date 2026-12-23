@@ -517,6 +517,12 @@ namespace UnityEngine
         public static int RoundToInt(float f) => (int)MathF.Round(f);
         public static int FloorToInt(float f) => (int)MathF.Floor(f);
         public static int CeilToInt(float f) => (int)MathF.Ceiling(f);
+        public static float DeltaAngle(float a, float b)
+        {
+            float d = Repeat(b - a, 360f);
+            return d > 180f ? d - 360f : d;
+        }
+
         public static float Repeat(float t, float l) => Clamp(t - MathF.Floor(t / l) * l, 0f, l);
         public static float SmoothStep(float a, float b, float t) { t = Clamp01(t); t = t * t * (3f - 2f * t); return a + (b - a) * t; }
         public static bool Approximately(float a, float b) => MathF.Abs(a - b) < 1e-5f;

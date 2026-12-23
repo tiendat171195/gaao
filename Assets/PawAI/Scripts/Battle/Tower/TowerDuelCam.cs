@@ -113,9 +113,9 @@ namespace PawAI.Battle
 
         /// <summary>
         /// Chỗ bé đứng ăn mừng (toạ độ sân; `gate` = chân cổng): trên đường ra cổng, sao cho máy quay nằm trong vòng sân.
-        /// Cột pha lê / cột đèn của luật bãi chắn đường nhìn thì dịch sang bên.
+        /// Cột pha lê / cột đèn của luật bãi chắn đường nhìn thì dịch sang bên; `down` = chỗ đối thủ đang nằm (sân 1vs1: nằm lại chứ không tan) cũng tránh ra.
         /// </summary>
-        public static void Podium(DuelSimulation sim, float gateX, float gateY, float aspect, out float x, out float y)
+        public static void Podium(DuelSimulation sim, float gateX, float gateY, float aspect, out float x, out float y, Vector2? down = null)
         {
             float far = Math.Max(0.1f, Length(gateX, gateY)), gx = gateX / far, gy = gateY / far, back = WinBack(aspect), start = back - EyeRoom, best = float.MaxValue;
             x = gx * start;
@@ -129,6 +129,7 @@ namespace PawAI.Battle
                     dy /= d;
                     float ex = px - dx * back, ey = py - dy * back;
                     float cost = Math.Abs(side) + j * 0.3f + Math.Max(0f, 0.9f - Room(sim, ex, ey, px + dx * 0.8f, py + dy * 0.8f)) * 6f + Math.Max(0f, Length(ex, ey) - EyeRoom - 0.15f) * 4f;
+                    if (down.HasValue) cost += Math.Max(0f, 1.15f - FromLine(down.Value.X, down.Value.Y, px, py, ex, ey)) * 3f;
                     if (cost >= best - 1e-4f) continue;
                     best = cost;
                     x = px;
@@ -175,6 +176,12 @@ namespace PawAI.Battle
 
         private const float LoseFov = 46f;
 
+        /// <summary>Đầu bé cách tâm thân bao xa (m); đối thủ đứng cạnh chừa đầu bé ra thêm bấy nhiêu ngoài nửa thân nó.</summary>
+        private const float HeadOut = 0.5f, HeadRoom = 0.35f;
+
+        /// <summary>Hòa: 2 bé đứng cạnh nhau trước cổng, mỗi bé lệch tâm khung hình bấy nhiêu mét.</summary>
+        public const float PairSide = 0.5f;
+
         /// <summary>Thua: đối thủ đi bộ tới cạnh bé cách `far` m mất mấy giây.</summary>
         public static float StrollSeconds(float far) => 0.6f + 0.26f * Math.Max(0f, far);
 
@@ -191,6 +198,7 @@ namespace PawAI.Battle
             DuelFighter hero = sim.Fighters[me], foe = sim.Fighters[1 - me];
             float back = LoseBack(aspect), body = Math.Max(0.55f, foe.Size), half = (float)Math.Tan(LoseFov * Math.PI / 360.0) * aspect, deep = Beside(body);
             float aside = Clamp(half * (back + deep) - body - 0.05f, 0f, 0.5f), gap = Length(foe.X - hero.X, foe.Y - hero.Y), clear = Math.Min(0.85f, gap - 0.05f), best = float.MaxValue, turn = 0f;
+            float headX = hero.X + hero.Body.FaceX * HeadOut, headY = hero.Y + hero.Body.FaceY * HeadOut;   // bé nằm / đứng quay mặt về đâu thì đầu ở đó: đối thủ không giẫm lên
             x = foe.X;
             y = foe.Y;
             for (int i = 0; i < 36; i++)   // 0, ±10, ±20 … 180
@@ -205,6 +213,7 @@ namespace PawAI.Battle
                     float cut = far < 0.6f ? 1f : Clamp((off + body - half * far) / (2f * body), 0f, 1f);   // phần thân lọt ra ngoài mép khung hình
                     float cost = cam + cut * 6f + (j == 0 ? Math.Max(0f, gap - deep - 0.6f) * 0.5f + Math.Max(0f, 0.95f - gap) * 6f : Length(px - foe.X, py - foe.Y) * 0.1f)
                                  + (far < back ? Math.Max(0f, 0.9f - FromLine(px, py, ex, ey, hero.X, hero.Y)) * 8f : 0f)
+                                 + Math.Max(0f, HeadRoom + body - Length(px - headX, py - headY)) * 2.4f
                                  + (j == 0 ? 0f : Math.Max(0f, Length(px, py) + 0.4f - sim.Config.ArenaRadius) * 8f + Math.Min(3f, Math.Max(0f, body * 0.7f - Room(sim, foe.X, foe.Y, px, py)) * 8f)
                                                  + Math.Max(0f, clear - FromLine(hero.X, hero.Y, foe.X, foe.Y, px, py)) * 16f);
                     if (cost >= best - 1e-4f) continue;
