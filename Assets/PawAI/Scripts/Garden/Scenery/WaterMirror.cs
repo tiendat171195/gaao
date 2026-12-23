@@ -24,7 +24,7 @@ namespace PawAI.Garden.Scenery
         private const float TwoPi = 6.2831853f;
 
         public readonly Vector2 Center;
-        public readonly float Level, Near, Reach;
+        public readonly float Level, Near, Reach, TopTan, Haze;
 
         private readonly float[] _dist = new float[W * H];
         private readonly Vector3[] _col = new Vector3[W * H];
@@ -32,8 +32,12 @@ namespace PawAI.Garden.Scenery
 
         /// <param name="near">Bỏ những gì gần tâm hơn chừng này (sen, cầu ao nằm trong ao).</param>
         /// <param name="reach">Bỏ những gì xa hơn chừng này.</param>
-        public WaterMirror(Vector2 center, float level, float near, float reach)
+        /// <param name="top">tan góc ngước ở mép trên ảnh: hồ rộng, cảnh ở xa thì hạ xuống cho nét (báo cho shader qua _RingAt.w).</param>
+        /// <param name="haze">Quãng (m) để bóng nhạt đi 1/e vì sương: hồ rộng nhìn từ trên cao thì trong hơn.</param>
+        public WaterMirror(Vector2 center, float level, float near, float reach, float top = Top, float haze = 70f)
         {
+            TopTan = top;
+            Haze = haze;
             Center = center;
             Level = level;
             Near = near;
@@ -105,7 +109,7 @@ namespace PawAI.Garden.Scenery
         {
             float x = p.X - Center.X, z = p.Z - Center.Y, d = (float)Math.Sqrt(x * x + z * z);
             float u = (float)Math.Atan2(z, x) / TwoPi;
-            return new Vector3((u < 0f ? u + 1f : u) * W, (p.Y - Level) / Math.Max(d, 0.01f) / Top * H, d);
+            return new Vector3((u < 0f ? u + 1f : u) * W, (p.Y - Level) / Math.Max(d, 0.01f) / TopTan * H, d);
         }
 
         private void Triangle(Vector3 pa, Vector3 pb, Vector3 pc, Vector3 col, float cover)
@@ -149,7 +153,7 @@ namespace PawAI.Garden.Scenery
         }
 
         /// <summary>Phần còn thấy qua sương ở khoảng cách `d` (m).</summary>
-        public static float Clear(float d) => (float)Math.Exp(-Math.Max(0f, d - 10f) / 70f);
+        private float Clear(float d) => (float)Math.Exp(-Math.Max(0f, d - 10f) / Haze);
 
         /// <summary>Thu nhỏ thành ảnh cao gấp đôi <see cref="High"/>: nửa dưới RGB (sRGB) = màu, A = độ phủ × phần thấy qua sương; nửa trên = khoảng cách / Far (cũng mã sRGB).
         /// Chỗ trống lấy màu, khoảng cách của ô ngay dưới để lọc ảnh không lem đen, tia lướt qua ngọn cây vẫn so với đúng cây đó.</summary>

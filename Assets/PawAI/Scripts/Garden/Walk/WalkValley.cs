@@ -37,6 +37,13 @@ namespace PawAI.Garden
             return a * a + b * b + (Fbm(u * 0.11f + 2f, w * 0.11f, 2, 7451) - 0.5f) * 0.9f;
         }
 
+        /// <summary>Như <see cref="Lake(float, float)"/> nhưng nhận toạ độ trong cảnh.</summary>
+        public static float LakeAt(float x, float z)
+        {
+            Vector2 v = Of(x, z);
+            return Lake(v.X, v.Y);
+        }
+
         /// <summary>Khoét lòng hồ + đắp sườn đối diện vào độ cao gốc `h`.</summary>
         public static float Shape(float x, float z, float h)
         {
@@ -47,7 +54,7 @@ namespace PawAI.Garden
             float lobe = 6f * (float)Math.Sin(v.Y * 0.135f + 0.9f) + 2.6f * (float)Math.Sin(v.Y * 0.31f + 2f);
             h += 9f * Smooth(SlopeU0 - 1f, SlopeU1 + 4f, v.X + lobe * Smooth(SlopeU0 - 4f, SlopeU0 + 10f, v.X)) * side * Smooth(180f, 120f, v.X);
             float e = Lake(v.X, v.Y);
-            if (e < 3.2f) h = Lerp(h, LakeLevel + (e < 1f ? -1.3f * (1f - e) : 0.22f * (e - 1f)), Smooth(3.2f, 1.5f, e));
+            if (e < 3.2f) h = Lerp(h, LakeLevel + (e < 1f ? -1.8f * (float)Math.Pow(1f - e, 0.62) : 0.22f * (e - 1f)), Smooth(3.2f, 1.5f, e));
             return h;
         }
     }

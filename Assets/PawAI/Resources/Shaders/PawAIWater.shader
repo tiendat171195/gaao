@@ -38,6 +38,7 @@ Shader "PawAI/Water"
         _Mirror ("Sky mirror (pond 0.09, rain puddle higher)", Range(0, 1)) = 0.09
         _RingTex ("Panorama of the shore seen from the pond (lower half: colour, A cover; upper half: distance / 64 m)", 2D) = "black" {}
         _RingAt ("Panorama centre x, z, first guess of the shore distance (0 = none), top tan", Vector) = (0, 0, 0, 1)
+        _RingBlur ("Panorama blur (mip; big lake seen from far = softer)", Range(0, 3)) = 0.6
     }
 
     SubShader
@@ -56,6 +57,7 @@ Shader "PawAI/Water"
             half _Sparkle;
             half _Mirror;
             float4 _RingAt;
+            half _RingBlur;
         CBUFFER_END
 
         TEXTURE2D(_NoiseTex);
@@ -417,10 +419,12 @@ Shader "PawAI/Water"
                     float run = max(length(Rf.xz), 1e-3);
                     float2 dir = Rf.xz / run;
                     float rise = max(Rf.y, 0.0) / run;
-                    float2 ruv = RingUv(q, dir, rise, _RingAt.z);
-                    ruv = RingUv(q, dir, rise, RingFar(ruv));
-                    ruv = RingUv(q, dir, rise, RingFar(ruv));
-                    half4 shore = SAMPLE_TEXTURE2D_LOD(_RingTex, sampler_RingTex, float2(ruv.x, ruv.y * 0.5), 0.6);
+                    // hồ dài: điểm ở đầu hồ thì vật bị soi luôn nằm xa tâm hơn chính nó; dò khoảng cách ở đó hay nhảy qua lại (răng cưa) nên chuyển dần sang 1 quãng cố định
+                    float past = length(q) + 0.5, endK = smoothstep(0.55, 0.85, past / _RingAt.z), flat = _RingAt.z * 2.4;
+                    float2 ruv = RingUv(q, dir, rise, max(lerp(_RingAt.z, flat, endK), past));
+                    ruv = RingUv(q, dir, rise, max(lerp(RingFar(ruv), flat, endK), past));
+                    ruv = RingUv(q, dir, rise, max(lerp(RingFar(ruv), flat, endK), past));
+                    half4 shore = SAMPLE_TEXTURE2D_LOD(_RingTex, sampler_RingTex, float2(ruv.x, ruv.y * 0.5), _RingBlur);
                     shoreK = shore.a;
                     // trời soi đúng dải màu của vòm trời, chỉ lay rất nhẹ theo gợn (không thành mảng loang như bóng mây)
                     sky = lerp(skyHor, skyTop, pow(saturate(lerp(V.y, up, 0.25)), 0.55));

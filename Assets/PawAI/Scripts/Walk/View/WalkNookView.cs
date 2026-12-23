@@ -125,7 +125,8 @@ namespace PawAI.Walk.View
                 float d = new Vector2(eye.x - p.Nook.At.X, eye.z - p.Nook.At.Y).magnitude;
                 p.Show(d < Near);
                 if (d < Near) p.Tick(dt, d);
-                if (d < 11f) floor = _host.Stage.TransformPoint(new Vector3(0f, p.Floor, 0f)).y;   // nền chốn nhỏ phẳng: quầng sáng mờ dần khi chạm đất, không bị cắt ngang
+                if (d < 11f && p.Nook.Act != NookAct.Cairn) floor = _host.Stage.TransformPoint(new Vector3(0f, p.Floor, 0f)).y;   // nền chốn nhỏ phẳng: quầng sáng mờ dần khi chạm đất, không bị cắt ngang
+                // (mỏm đá mây thì không: đèn cửa sổ dưới thung lũng nằm thấp hơn nền này)
             }
             if (Mathf.Abs(floor - _floor) < 0.001f) return;
             _floor = floor;

@@ -1,6 +1,6 @@
 # PawAI — Model còn dựng bằng code (chưa có GLB)
 
-Soát ngày **23/12/2026** trên `claude/element-habits`, sau khi làm lại vườn: so từng ô trong code (`PropCatalog` 82 ô, `SceneryCatalog` 34 ô,
+Soát ngày **23/12/2026** trên `claude/element-habits`, sau khi làm lại vườn và đường đi dạo: so từng ô trong code (`PropCatalog` 85 ô, `SceneryCatalog` 34 ô,
 `MonsterModelCatalog`) với file thật trong `Assets/PawAI/Resources`. **Không còn món nào người chơi nhìn thấy là khối tạm trong vườn, đi dạo, bãi săn 1–3.**
 
 **Đây là danh sách duy nhất cần xem khi gen đợt sau.** Các file `GARDEN_MODELS_TODO`, `MEAL_MODELS_TODO`, `SHOP_MODELS_TODO`,
@@ -9,13 +9,13 @@ Soát ngày **23/12/2026** trên `claude/element-habits`, sau khi làm lại vư
 | Nhóm | Tổng ô | Đã có model | Còn dựng bằng code |
 |---|---|---|---|
 | Mèo (`Pets/Species`) | 12 | 12 | 0 |
-| Đồ vật (`Garden/Props`) | 82 | 63 | 19: 8 món vườn rau (bản code có lá thật, mục 4), 3 dùng chung model khác (mục 2), 8 đang ẩn (mục 3) |
+| Đồ vật (`Garden/Props`) | 85 | 66 | 19: 8 món vườn rau (bản code có lá thật, mục 4), 3 dùng chung model khác (mục 2), 8 đang ẩn (mục 3) |
 | Cảnh vật (`Garden/Models`) | 34 | 2 (`House_FoodHut`, `Plant_Mushroom`) | 32: bản code làm lại 23/12, đẹp hơn model gen đợt trước (mục 4) |
 | Quái (`Battle/Monsters`) | 10 | 7 | 3 (chỉ gặp ở Leo tháp; 22/12 đã dựng lại thành lưới da liền, không bắt buộc gen) |
 
 ## 1. Đã xong đợt 23/12 (không cần gen nữa)
 
-17 món dựng bằng Blender theo đúng ánh sáng + bảng màu vườn (`Tools/Blender/model_kit.py`, `garden_build.py`), đều là FBX có ảnh màu trong `Garden/Props`:
+20 món dựng bằng Blender theo đúng ánh sáng + bảng màu vườn (`Tools/Blender/model_kit.py`, `garden_build.py`), đều là FBX có ảnh màu trong `Garden/Props`:
 
 | Món | Tên file | Phần tách |
 |---|---|---|
@@ -28,6 +28,7 @@ Soát ngày **23/12/2026** trên `claude/element-habits`, sau khi làm lại vư
 | Dây lồng đèn lụa (thay bản 18/12) | `Decor_Lanterns` | 3 lồng đung đưa, sáng khi tối |
 | Góc cát có cào + đá viền | `Garden_SandCorner` | — |
 | Cầu gỗ, đèn đá, đèn bão, đèn hiên, thùng nước mưa, kệ củi, chậu hoa, nhà chim | `Garden_Bridge`, `Garden_StoneLantern`, `Garden_NightLamp`, `Garden_HutLamp`, `Garden_Barrel`, `Garden_WoodPile`, `Garden_Pots`, `Garden_BirdHouse` | đèn sáng khi tối |
+| Miếu mèo đá, gốc cây rỗng, giàn hoa tím (chốn nhỏ trên đường đi dạo) | `Walk_CatShrine`, `Walk_HollowTree`, `Walk_Pergola` | đèn trong miếu, nấm sáng, chùm hoa do game vẽ thêm |
 
 Dựng lại 1 món: `blender -b --factory-startup -P Tools/Blender/garden_build.py -- Assets/PawAI/Resources/Garden/Props <Tên> --tex 1024`.
 

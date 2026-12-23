@@ -226,6 +226,9 @@ namespace PawAI.Garden.Scenery
                 Shapes.RoundedBox(m, SceneryMat.Solid, Shapes.Place(at), topSize, Wood(c, seed + 3), 0.01f, WoodExtra);
         }
 
+        /// <summary>Giữa 2 ô kính cửa sổ của <see cref="Cottage"/> (mặt +X cạnh cửa, mặt -Z).</summary>
+        public static readonly Vector3[] CottageWindows = { new Vector3(1.17f, 1.085f, -0.575f), new Vector3(-0.125f, 1.075f, -1.07f) };
+
         private static void Window(MeshData m, Vector3 bottomCenter, float w, float h, bool onX, int seed)
         {
             Vector3 along = onX ? Vector3.UnitZ : Vector3.UnitX;

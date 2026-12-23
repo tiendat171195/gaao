@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G63)
+## 2. Số liệu & giả định (G1–G66)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -907,7 +907,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     | Bóng Tối | Vuốt Bóng Đêm | Cửu Ảnh Miêu | Vĩnh Dạ |
   - **4 loài kia:** khung `MoveStyle` có sẵn, chiêu riêng làm sau khi duyệt bản mèo (tạm dùng hiệu ứng chung theo dáng đòn).
 
-- **G51 · Dạo cùng bé, làm lại từ đầu (15/12/2026, `Garden/Walk/`, `Core/Walk/WalkData.cs`; thay G30 + G43).** Dat: "làm tính năng này chill và chữa lành nhất có thể... không quá nặng nề như là game... core feature cho người không thích đánh nhau"; "làm mới hoàn toàn, xoá phần code đi dạo đã có"; chốt cả 4 đề xuất: camera sau lưng bé, bé tự đi (bạn chạm để xem + chọn ngã rẽ), không Coin, 1 tuyến "Đồi Cỏ và Suối" trước. Plan đầy đủ: Claude Doc "PawAI · Plan Đi dạo chill".
+- **G51 · Dạo cùng bé, làm lại từ đầu (15/12/2026, `Garden/Walk/`, `Core/Walk/WalkData.cs`; thay G30 + G43).** *(23/12/2026: cảnh làm lại, thêm chốn nhỏ để khám phá, xem **G66**.)* Dat: "làm tính năng này chill và chữa lành nhất có thể... không quá nặng nề như là game... core feature cho người không thích đánh nhau"; "làm mới hoàn toàn, xoá phần code đi dạo đã có"; chốt cả 4 đề xuất: camera sau lưng bé, bé tự đi (bạn chạm để xem + chọn ngã rẽ), không Coin, 1 tuyến "Đồi Cỏ và Suối" trước. Plan đầy đủ: Claude Doc "PawAI · Plan Đi dạo chill".
   - Mỗi chuyến 4–8 phút, bé dẫn đường, không thua, không đếm giờ, không bản đồ nhỏ / %; cuối chuyến bé gửi 1 bưu thiếp (ảnh khoảnh khắc đẹp nhất + câu LLM + kỷ vật).
   - 17 khoảnh khắc (3 hiếm: sao băng, cầu vồng, nai), 8 bạn thú (bé nhớ từng con), 12 kỷ vật chỉ để ngắm. Album giữ 60 bưu thiếp.
   - Không giới hạn số chuyến. Chuyến đầu mỗi ngày đi từ 2 phút: bé vui +25, tình thân, giờ lớn, nhiệm vụ ngày "Dẫn bé đi dạo". Chuyến sau +8 vui. Thêm +2 vui mỗi khoảnh khắc (tối đa +8). Không Coin, không đồ bán. Tốn ít sức (1,2 năng lượng / phút, tối đa 10).
@@ -1066,6 +1066,30 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Hết trận:** thắng thì bé nhảy về trước cổng làng, trống dồn, pháo hoa, khán giả reo; hòa thì 2 bé đứng cạnh nhau trước cổng; thua thì đối thủ bước tới đứng cạnh, không giẫm lên bé.
   - **HUD** kính tối dùng chung với tháp (thanh máu 2 bên, đồng hồ, nhãn khắc hệ, 5 ô thao tác, cảnh báo 10 giây cuối). Thẻ kết quả nằm dưới, không che cảnh: Elo đếm chạy, bậc, Coin, bảng số đo 2 bên, nút đấu tiếp.
   - **Nhẹ máy:** khoảng 71.000 đỉnh cả sân, không thêm đèn thật; lưới dựng ở luồng nền từ lúc mở sảnh hoặc ghép được đối thủ. Thiếu shader hoặc lỗi thì tự về sân cũ.
+- **G66 · Đi dạo làm lại: cảnh thật hơn, có chốn nhỏ để khám phá, việc nhỏ chữa lành (23/12/2026, `Garden/Walk/`, `Garden/Scenery/{Walk*,WaterMirror,TrinketGen}.cs`, `Walk/View/`, shader `PawAI{Sky,Water,Grass,Foliage,Mist,SunShaft}`).** Dat: "làm nét đến phần đi dạo đi, tôi cần việc đi dạo thú vị hơn, cảnh đẹp hơn. Thật hơn, mang tính khám phá chữa lành".
+  - **Giữ nguyên luật G51:** bé dẫn đường, 1 tuyến "Đồi Cỏ và Suối", chuyến 4–8 phút, không thua, không đếm giờ, không bản đồ nhỏ / %, không Coin, 3 nút trên đường (Về nhà, Chụp ảnh, nút thứ ba đổi theo chỗ), cuối chuyến 1 bưu thiếp, tối đa 3 câu LLM.
+  - **Cảnh:** camera hạ ngang tầm bé, đường mòn hẹp, cỏ hoa mọc sát đường. Mỗi khúc đường một cảnh: hầm anh đào, đồng hoa sao nhái, khúc dương xỉ, suối + thác, rừng bạch dương, đồi cỏ hồng, lối phong, rừng thông, dốc oải hương, đồi dã quỳ, lối cẩm tú cầu, ao sen. Có vệt nắng xuyên tán, sương sớm trên nước, hơi nước ở thác, khói bếp.
+  - **8 chốn nhỏ** nằm khuất cách đường mòn 6–15 m, lối vào là vệt cỏ rạp (`WalkMap.Nooks`, `NookBook`):
+
+    | Chốn | Việc nhỏ ở đó |
+    |---|---|
+    | Xích đu gốc sồi | chạm để đẩy bé đu, đẩy đúng lúc xích đu quay về thì cao hơn |
+    | Thác thì thầm | thở chậm cùng bé theo đóa sáng nở khép (hít 4 s, giữ 1,5 s, thở ra 5,5 s), vài nhịp thì có cầu vồng |
+    | Cây cô đơn | 7 ống chuông gió, chạm hay vuốt ngang đều thành nhạc |
+    | Miếu mèo đá | mỗi lần ghé thắp thêm 1 ngọn đèn, tối đa 7, đèn cũ vẫn cháy |
+    | Gốc cây rỗng | 11 cây nấm sáng, mỗi cây 1 nốt; để yên thì bé cuộn tròn, đom đóm bay ra |
+    | Mỏm đá mây | mỗi lần ghé xếp thêm 1 viên đá (tối đa 7), ngắm hồ và ruộng bậc thang, chạm bé thì bé gọi, thung lũng vọng lại |
+    | Cầu ao sen | thả thuyền lá, chạm nước đẩy thuyền, thuyền tới đâu sen nở tới đó |
+    | Giàn hoa tím | kéo tay thì cánh hoa cuộn theo |
+
+  - **Cách tìm ra:** đi ngang lối vào, bé dừng lại đánh hơi, nhìn vào trong rồi ngoái nhìn bạn, chờ 9 giây. Bấm "Theo …" thì cùng rẽ vào, không trả lời thì bé đi tiếp. Khi chưa tìm ra chốn nào thì bé tự dẫn vào; về sau bé tò mò mới tự rẽ (nửa mức tò mò). Mỗi chuyến bé rủ tối đa 3 lần, dẫn vào tối đa 2 chốn; chốn đã biết thì đi ngang chạm lối vào là ghé lại được. Biển ngã rẽ báo phía nào còn chốn chưa ghé. Bot cần 4–7 chuyến để tìm đủ 8 chốn.
+  - **Ở chốn nhỏ:** nút lui đi, nhạc nhỏ lại, tên chốn hiện rồi tan. Không điểm, không làm sai được. Ở lại ít nhất 14 giây, ngừng chạm 24 giây thì bé tự đứng dậy, bấm Đi tiếp lúc nào cũng được.
+  - **Sổ:** trang Đi dạo ghi chốn đã tìm + số lần ghé, chốn chưa tìm là ??? kèm 1 câu gợi ý. Tìm ra lần đầu thành kỷ niệm, bưu thiếp ghi tên chốn.
+  - **Chạm cảnh dọc đường** (`WalkTouch`): nước gợn vòng, cây rụng lá đúng loại (đôi khi có chim vụt ra), hoa bay cánh, cỏ dậy gió, đêm chạm sao nối thành chòm sao. Chỉ đáp lại, không thưởng.
+  - **Sự sống + tiếng theo chỗ:** chim nhỏ mổ hạt giữa đường (bé tới gần thì bay), bướm quanh hoa, cá koi + nhà vịt + chuồn chuồn ở ao, cò trắng trên hồ thung lũng. Tiếng suối, thác, lá, gió, chim to nhỏ theo chỗ đứng; cu gáy, gõ kiến vọng từ xa, tối và mưa có ếch.
+  - **Đêm:** sao, ngân hà, trăng; đèn đường rọi sáng thật; xóm nhà dưới thung lũng lên đèn, in vệt vàng xuống hồ. **Mưa:** mây xám kéo kín, đường và gỗ ướt, bé ngậm 1 lá sen che đầu, giọt mưa nảy trên lá.
+  - **Mặt nước soi cảnh thật** (`WaterMirror`): ghi 1 ảnh vòng bờ lúc dựng cảnh rồi shader dò tia phản chiếu trong ảnh đó, không cần camera phụ. Dùng cho ao sen và hồ thung lũng.
+  - **Nhẹ máy:** cỏ dựng dần quanh bé ở luồng nền, đi qua thì huỷ (`WalkGrassView`); rời chuyến đi hay trận đấu thì trả bộ nhớ (`MemorySweep`). Đếm ngoài Unity: khúc nặng nhất (hầm anh đào) ~314.000 tam giác / 171 lượt vẽ, đa số khúc khác dưới 250.000 / 140. Máy yếu: 1 đèn đường thay vì 2, cỏ hoa tắt gần hơn, mưa thưa hơn, độ nét cảnh tự hạ (G64).
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

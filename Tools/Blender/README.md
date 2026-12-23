@@ -114,6 +114,8 @@ blender -b --factory-startup -P Tools/Blender/garden_fit_test.py -- Tools/Blende
 | `garden_templates/` | 34 FBX khuôn + `FoliageAtlas.png` (ảnh lá thu nhỏ, khuôn trỏ tới) + `slots.json` (bảng ô cho `fit` / `export`) |
 | `model_kit.py`, `garden_build.py` | 23/12: dựng đồ vật vườn bằng code Blender (gỗ, đá, sắt, vải, dây leo) → FBX + ảnh màu nướng sẵn. `garden_build.py -- <thư mục Props> <Tên> --tex 1024 [--png <dir>]` |
 | `garden_leaves.py` | 23/12: dựng lá / hoa 3D rồi chụp thành `FoliageAtlas.png` 16 ô |
+| `walk_leaves.py` | 23/12: cây cỏ hoang của đường đi dạo (thông, phong, cỏ hồng, sao nhái, tử đằng…) → `FoliageWild.png` 16 ô |
+| `leaf_tints.py` | 23/12: đo màu trung bình từng ô của 2 ảnh lá → `LeafTints.cs` (ảnh soi bóng quanh ao). Chạy lại sau khi nung lại ảnh lá |
 | `garden_textures.py`, `koi_texture.py` | 22–23/12: ảnh vân đất / cỏ / sỏi / đá, vân gỗ đá chung; ảnh vảy cá koi |
 
 Muốn thêm 1 con mới: copy 1 dict DNA trong `render_demo.py` rồi đổi gene (màu `fur`, `eye_shape`, `ear`, `tail`, `horns`…).

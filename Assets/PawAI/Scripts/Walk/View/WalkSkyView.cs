@@ -66,7 +66,7 @@ namespace PawAI.Walk.View
         private readonly Vector3[] _stars = new Vector3[StarCount];
         private readonly float[] _starSize = new float[StarCount], _starPhase = new float[StarCount];
         private readonly List<Fly> _flies = new List<Fly>();
-        private readonly List<Vector3> _lamps = new List<Vector3>();
+        private readonly List<Vector3> _lamps = new List<Vector3>(), _windows = new List<Vector3>();
         private readonly Light[] _light = new Light[2];   // 2 đèn điểm thật, nhảy theo 2 cột đèn gần bé nhất: ánh ấm hắt lên cỏ, hoa, lưng bé
         private readonly int[] _lightAt = { -1, -1 };
         private readonly float[] _lightK = new float[2];
@@ -115,6 +115,7 @@ namespace PawAI.Walk.View
             v._rainScale = WalkWorld.LowEnd ? 0.5f : 1f;
             v._fx = GlowFx.Create(go.transform, 900);   // riêng: mưa + sao không giành chỗ của khoảnh khắc
             foreach (NVec3 l in scene.Lamps) v._lamps.Add(new Vector3(l.X, l.Y, l.Z));
+            foreach (NVec3 l in scene.Windows) v._windows.Add(new Vector3(l.X, l.Y, l.Z));
             v.Init();
             return v;
         }
@@ -435,6 +436,7 @@ namespace PawAI.Walk.View
             LightLamps(fade, dt);
             if (fade <= 0.01f || _lamps.Count == 0) return;
             Vector3 eye = _stage.InverseTransformPoint(_cam.transform.position);
+            DrawVillage(eye, fade);
             for (int i = 0; i < _lamps.Count; i++)
             {
                 Vector3 l = _lamps[i];
@@ -445,6 +447,36 @@ namespace PawAI.Walk.View
                 w += (_cam.transform.position - w).normalized * 0.3f;   // ra trước khung lồng đèn: ô kính sáng ấm, không bị nan gỗ che
                 _fx.Draw(new Glow { Pos = w, Size = 1.1f, Color = new Color(1.1f, 0.72f, 0.32f, 0.42f * fade * near * Flicker(i)), Shape = GlowShape.Dot });
                 _fx.Draw(new Glow { Pos = w, Size = 0.34f, Color = new Color(2f, 1.25f, 0.5f, 0.8f * fade * near), Shape = GlowShape.Dot });
+            }
+        }
+
+        /// <summary>Xóm nhà dưới thung lũng lúc tối (nhìn từ mỏm đá mây): cửa sổ tỏa sáng vàng, vệt sáng in xuống mặt hồ rung theo gợn nước.</summary>
+        private void DrawVillage(Vector3 eye, float fade)
+        {
+            for (int i = 0; i < _windows.Count; i++)
+            {
+                Vector3 l = _windows[i], flat = new Vector3(l.x - eye.x, 0f, l.z - eye.z);
+                float d = flat.magnitude;
+                if (d > 90f || d < 1f) continue;
+                float near = fade * (1f - Smooth(66f, 90f, d)), up = eye.y - WalkValley.LakeLevel, high = l.y - WalkValley.LakeLevel;
+                Vector3 toEye = (eye - l).normalized;
+                _fx.Draw(new Glow { Pos = _stage.TransformPoint(l + toEye * 0.6f), Size = 3.4f, Color = new Color(1.1f, 0.6f, 0.2f, 0.34f * near * Flicker(i)), Shape = GlowShape.Dot });
+                if (up < 1f || high < 0.1f) continue;
+                // đốm sáng nằm trên mặt nước nối nhau về phía mình: nhìn xiên thành vệt dài, gợn nước làm từng đốm lay ngang
+                Vector3 dir = flat / d, side = new Vector3(-dir.z, 0f, dir.x), hit = eye + dir * (d * up / (up + high));
+                for (int k = 0; k < 9; k++)
+                {
+                    float sway = 0.035f * (k + 1) * Mathf.Sin(Time.time * (1.5f + 0.13f * k) + i * 1.7f + k * 2.1f);
+                    Vector3 c = hit - dir * (0.5f + k * 0.95f) + side * sway;
+                    c.y = WalkValley.LakeLevel + 0.06f;
+                    if (WalkValley.LakeAt(c.x, c.z) > 0.94f) continue;
+                    float wave = 0.72f + 0.28f * Mathf.Sin(Time.time * 2.6f + k * 1.9f + i);
+                    _fx.Draw(new Glow
+                    {
+                        Pos = _stage.TransformPoint(c), Size = 1.15f + 0.09f * k, Shape = GlowShape.Dot, Facing = GlowFacing.Ground,
+                        Color = new Color(1.7f, 0.66f, 0.13f, (0.6f - 0.055f * k) * near * wave),
+                    });
+                }
             }
         }
 

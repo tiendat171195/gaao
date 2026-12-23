@@ -28,6 +28,9 @@ namespace PawAI.Walk.View
             public MeshData Dome, Clouds, Mountains;
             /// <summary>Ảnh vòng bờ quanh ao sen cho mặt nước soi.</summary>
             public TexData PondRing;
+
+            /// <summary>Ảnh vòng bờ quanh hồ dưới thung lũng (nhìn từ mỏm đá mây): ruộng bậc thang, xóm nhà in xuống nước.</summary>
+            public TexData LakeRing;
             public HashSet<string> Models;
             public string Key;
             public long Ms;
@@ -59,8 +62,8 @@ namespace PawAI.Walk.View
         private float _lodIn;
         private WalkGrassView _grass;
         private readonly List<Mesh> _own = new List<Mesh>();
-        private Texture2D _pondRing;
-        private Material _pondMat;
+        private Texture2D _pondRing, _lakeRing;
+        private Material _pondMat, _lakeMat, _glassMat;
 
         public WalkScene Scene { get; private set; }
 
@@ -100,36 +103,41 @@ namespace PawAI.Walk.View
                 Clouds = SkyGen.Clouds(61, 16, CloudRadius),
                 Mountains = SkyGen.Mountains(67, MountainRadius),
             };
-            p.PondRing = PondRing(p);
+            WalkMap map = scene.Map;
+            p.PondRing = Ring(p, "PondRing", map.PondCenter, map.PondLevel, map.PondRadius * 0.97f, WaterMirror.Top, 70f);
+            p.LakeRing = Ring(p, "LakeRing", WalkValley.At(WalkValley.LakeU, 0f), WalkValley.LakeLevel, WalkValley.LakeD * 0.95f, LakeTop, 320f);
             p.Ms = sw.ElapsedMilliseconds;
             lock (CacheLock) Cache.SetTarget(p);
             return p;
         }
 
-        /// <summary>Đứng giữa ao sen ghi lại cây, hoa, bờ cỏ, đồi quanh bờ (xem <see cref="WaterMirror"/>).</summary>
-        private static TexData PondRing(Prepared p)
+        /// <summary>Sườn ruộng bậc thang cao nhất trông từ giữa hồ chừng 0,45: ảnh thấp hơn ao sen cho nét từng bậc.</summary>
+        private const float LakeTop = 0.8f;
+
+        /// <summary>Đứng giữa ao (hồ) ghi lại cây, hoa, bờ cỏ, đồi quanh bờ (xem <see cref="WaterMirror"/>).</summary>
+        private static TexData Ring(Prepared p, string name, System.Numerics.Vector2 center, float level, float near, float top, float haze)
         {
-            WalkMap m = p.Scene.Map;
-            var r = new WaterMirror(m.PondCenter, m.PondLevel, m.PondRadius * 0.97f, 90f);
+            var r = new WaterMirror(center, level, near, 90f, top, haze);
             foreach (MeshData t in p.Scene.Ground) r.Add(t);
             r.Add(p.Scene.FarGround);
+            foreach (MeshData t in p.Scene.Vista) r.Add(t);
             foreach (MeshData t in p.Scene.Structures) r.Add(t);
             foreach (SceneryMeshes.CellLots c in p.Big)
             {
-                float far = System.Numerics.Vector2.Distance(new System.Numerics.Vector2((c.Cell.X + 0.5f) * BigCell, (c.Cell.Z + 0.5f) * BigCell), m.PondCenter);
+                float far = System.Numerics.Vector2.Distance(new System.Numerics.Vector2((c.Cell.X + 0.5f) * BigCell, (c.Cell.Z + 0.5f) * BigCell), center);
                 foreach (MeshData t in far > 24f && c.Far.Count > 0 ? c.Far : c.Near) r.Add(t);
             }
             foreach (MeshData t in p.Small) r.Add(t);
             foreach (MeshData t in p.Far) r.Add(t);
-            var blades = new BladeMesh("PondRing");
+            var blades = new BladeMesh(name);
             foreach (WalkGrassPatch g in p.Scene.Grass)
             {
-                if (System.Numerics.Vector2.Distance(g.Center, m.PondCenter) > 26f) continue;   // cỏ xa hơn đã lẫn vào màu đất
+                if (System.Numerics.Vector2.Distance(g.Center, center) > 26f) continue;   // cỏ xa hơn đã lẫn vào màu đất
                 g.Grow(blades, false);
                 r.Add(blades);
                 blades.Clear();
             }
-            return r.Bake("PondRing");
+            return r.Bake(name);
         }
 
         private static List<string> Sorted(HashSet<string> s)
@@ -174,7 +182,12 @@ namespace PawAI.Walk.View
             SpawnPond(p, ground);
             foreach (MeshData m in s.Vista)   // cách đáy thung lũng ~60 m là tới mỏm đá; đi chỗ khác thì khỏi vẽ
                 if (m.Name == "WalkValley") SceneryUnity.Spawn(m, ground, m.Name, ShadowCastingMode.Off);
-                else AddLod(SceneryUnity.Spawn(m, ground, m.Name, ShadowCastingMode.Off), null, 112f, 112f);
+                else
+                {
+                    GameObject v = SceneryUnity.Spawn(m, ground, m.Name, ShadowCastingMode.Off);
+                    DressVista(p, v);
+                    AddLod(v, null, 112f, 112f);
+                }
             Transform built = Prim.Group(transform, "Structures");
             foreach (MeshData m in s.Structures) AddLod(SceneryUnity.Spawn(m, built, m.Name, ShadowCastingMode.On), null, 120f, 120f);
 
@@ -247,6 +260,46 @@ namespace PawAI.Walk.View
             _own.Clear();
             if (_pondRing != null) Destroy(_pondRing);
             if (_pondMat != null) Destroy(_pondMat);
+            if (_lakeRing != null) Destroy(_lakeRing);
+            if (_lakeMat != null) Destroy(_lakeMat);
+            if (_glassMat != null) Destroy(_glassMat);
+        }
+
+        /// <summary>Thung lũng: mặt hồ soi ruộng bậc thang + xóm nhà; cửa sổ trong xóm đêm sáng vàng ấm (nhìn từ xa màu kính chung bị trắng lóa).</summary>
+        private void DressVista(Prepared p, GameObject go)
+        {
+            if (go == null) return;
+            var r = go.GetComponent<MeshRenderer>();
+            if (go.name == "WalkLake" && p.LakeRing != null)
+            {
+                System.Numerics.Vector2 c = WalkValley.At(WalkValley.LakeU, 0f);
+                Vector3 at = transform.TransformPoint(new Vector3(c.X, WalkValley.LakeLevel, c.Y));
+                _lakeRing = SceneryUnity.ToTexture(p.LakeRing, true, TextureWrapMode.Repeat);
+                _lakeMat = new Material(SceneryUnity.Mat(SceneryMat.Water)) { name = "Walk_Lake" };
+                _lakeMat.SetTexture("_RingTex", _lakeRing);
+                _lakeMat.SetVector("_RingAt", new Vector4(at.x, at.z, WalkValley.LakeD * 1.6f, LakeTop));
+                _lakeMat.SetColor("_DeepColor", new Color(0.09f, 0.29f, 0.27f));
+                _lakeMat.SetFloat("_Mirror", 0.04f);
+                _lakeMat.SetFloat("_RingBlur", 1.6f);
+                _lakeMat.SetFloat("_WaveStrength", 0.35f);
+                r.sharedMaterial = _lakeMat;
+            }
+            else if (go.name == "WalkVillage")
+            {
+                Material glass = SceneryUnity.Mat(SceneryMat.Glow);
+                Material[] mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] != glass) continue;
+                    if (_glassMat == null)
+                    {
+                        _glassMat = new Material(glass) { name = "Walk_VillageGlass" };
+                        _glassMat.SetColor("_GlowColor", new Color(3.6f, 1.75f, 0.5f));
+                    }
+                    mats[i] = _glassMat;
+                }
+                r.sharedMaterials = mats;
+            }
         }
 
         /// <summary>Mặt ao sen: vật liệu nước riêng soi ảnh vòng bờ.</summary>

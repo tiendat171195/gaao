@@ -6,6 +6,8 @@
 
 > **23/12:** cây, bụi, đá, lau sậy trên đường dùng bản code mới của vườn; `Walk_Wildflowers` đã bỏ (thay bằng khóm hoa `Clump_Meadow`).
 
+> **23/12 (tiếp):** đi dạo làm lại (GDD G66) thêm 3 model dựng bằng Blender, không cần gen: `Walk_CatShrine` (miếu mèo đá), `Walk_HollowTree` (gốc cây rỗng), `Walk_Pergola` (giàn hoa tím). Xích đu, chuông gió, chồng đá, thuyền lá, đèn đất, nấm sáng dựng bằng code (`WalkNookProps`).
+
 Tuyến đầu "Đồi Cỏ và Suối" (GDD G51). Cây, bụi, đá, nấm, lau sậy dùng lại model vườn (`Tree_*`, `Bush_*`, `Rock_*`,
 `Plant_Mushroom`, `Plant_Reeds`). Chưa có model nào dưới đây thì game dùng khối tạm dễ thương, nên gen song song lúc code được.
 

@@ -826,6 +826,15 @@
 
 ## Tiếp theo
 
+- **Dat thử Đi dạo mới trong Unity (23/12, nhánh claude/element-habits):**
+  1. Pull, mở Unity, chạy **PawAI ▸ Setup Project** nếu chưa chạy từ lần làm vườn. Lần đầu nhập thêm ảnh lá `FoliageWild` + 3 model mới + 11 tiếng nên hơi lâu. Cảnh hồng tím thì gửi dòng lỗi shader trong Console.
+  2. **Đi hết 1 chuyến ban ngày:** biển gỗ ▸ Đi dạo. Xem camera sau lưng bé, cỏ có hiện ra trễ hay nhấp nháy không, 2 nút ngã rẽ có tên lối.
+  3. **Chốn nhỏ:** bé dừng lại đánh hơi thì bấm "Theo …". Chuyến đầu tiên không bấm gì bé cũng tự dẫn vào. Thử việc ở từng chốn, xem có khó hiểu hay chán không. Chạm bé ở mỏm đá để nghe thung lũng vọng lại.
+  4. **Chạm cảnh trên đường:** nước, cây, bụi hoa, cỏ; tối thì chạm vài ngôi sao cho nối thành chòm.
+  5. **Buổi tối (20–21h, DEV ▸ Vườn ▸ Giờ vườn):** sao, trăng, đèn đường, xóm nhà lên đèn nhìn từ mỏm đá. Chỗ nào tối quá không thấy bé thì chụp lại.
+  6. **Trời mưa (DEV ▸ Mưa rào rồi vào đi dạo):** bé ngậm lá sen che đầu. Xem lá có che mắt, đâm vào mặt bé không, thử ở bé Baby và bé lớn vì đầu to nhỏ khác nhau.
+  7. **Ghi fps trên máy tầm trung** ở hầm anh đào (ngay đầu đường, nặng nhất), khúc suối và ao sen. Đi 3–4 chuyến liền xen vài trận đánh, xem máy có chậm dần hay văng game không.
+  8. Nhật ký của bé ▸ thẻ **Đi dạo**: chốn đã tìm, chốn ??? kèm gợi ý. Về nhà bưu thiếp có ghi tên chốn.
 - **Dat thử sân 1vs1 mới + vòm hồng trong Unity (23/12, nhánh claude/element-habits):**
   1. **Vào sân 1vs1 lần đầu:** cổng đấu trường ▸ Đấu tập với bot. Xem có khựng lúc vào trận không; sân hồng tím thì gửi dòng lỗi shader trong Console.
   2. **Ba buổi:** DEV ▸ Vườn ▸ Giờ vườn đặt 9h, 17h, 20h rồi vào trận. Sới, 2 bé và số máu phải nhìn rõ ở cả ba, chỗ nào chói hay tối thì chụp lại kèm giờ.
@@ -1293,3 +1302,15 @@
   - **Xóa** `Rock_Grey_Large`, `Rock_Grey_Medium` + ảnh màu (không chỗ nào dùng). Bản gốc còn ở commit `b0c14d9` và nhánh `raw-glb`.
   - **Sửa kèm:** thỏ, nai bị bé chặn đường thì lách sang bên, trước có lúc chạy xuyên qua bé (20 trong 320 lần đuổi thử, nay 1); chim nhảy lò cò không còn sượt vào đá lát; đường mòn ngoài rào không bị đứt khúc ở cảnh mở đầu.
   - Test: 1448 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, chưa đo fps trên điện thoại.
+- **23/12/2026 (tiếp) — Đi dạo làm lại: cảnh thật hơn, 8 chốn nhỏ để khám phá, việc nhỏ chữa lành** (Dat: "làm nét đến phần đi dạo đi, tôi cần việc đi dạo thú vị hơn, cảnh đẹp hơn. Thật hơn, mang tính khám phá chữa lành"; GDD G66):
+  - **Giữ luật G51:** bé dẫn đường, chuyến 4–8 phút, không Coin, không đếm giờ, không bản đồ nhỏ, không thua.
+  - **Cảnh:** camera ngang tầm bé, đường mòn hẹp, 12 khúc mỗi khúc một cảnh (`WalkFlora`, `WalkScenery`); vách đá + thác đầu nguồn; hồ thung lũng, ruộng bậc thang, xóm nhỏ nhìn từ mỏm đá (`WalkVista`, `WalkValley`). Ảnh lá thứ hai `FoliageWild.png` 16 ô (`Tools/Blender/walk_leaves.py`).
+  - **Khám phá** (`WalkRunner.Nooks.cs`, `NookBook`, `NookActs`, `WalkStage.Nooks.cs`, `NookPlays.cs`): bé đánh hơi ra lối cỏ rạp, rủ bạn rẽ vào 1 trong 8 chốn nhỏ, mỗi chốn 1 việc nhỏ (đu, thở, chuông gió, thắp đèn, nấm phát sáng, xếp đá, thuyền lá, cánh hoa). Lưu số lần ghé trong `WalkData`, kỷ niệm "tìm ra", bưu thiếp + sổ ghi tên chốn. 3 model mới dựng bằng Blender: `Walk_CatShrine`, `Walk_HollowTree`, `Walk_Pergola`.
+  - **Chạm cảnh** (`WalkTouch`), **sự sống** (`WalkLife`: chim, bướm, koi, vịt, chuồn chuồn, cò), **không khí** (`WalkAir`: vệt nắng, sương, hơi nước, khói bếp), **tiếng theo chỗ** + 11 tiếng mới.
+  - **Trời** (`PawAISky`, vườn dùng chung): sao, ngân hà, trăng, mây xám khi mưa. Đèn đường rọi thật (2 đèn điểm nhảy theo bé). Mưa: bé ngậm lá sen che đầu (`WalkRainLeaf`).
+  - **Mặt nước soi cảnh thật** (`WaterMirror`): ao sen in bóng liễu, dải hoa; hồ thung lũng in ruộng bậc thang, tối in vệt đèn cửa sổ. Không dùng camera phụ.
+  - **Bộ nhớ:** cỏ cả tuyến ~3 triệu đỉnh, trước dựng hết một lần, giờ dựng dần quanh bé (`WalkGrassView`). Trước đây mỗi chuyến đi, mỗi trận săn quái để lại nguyên cả cảnh trong bộ nhớ, giờ rời đi là trả (`MemorySweep`). Phần C# của cảnh đi dạo đo ngoài Unity: 208 MB còn 96 MB.
+  - **Sửa kèm:** nút ngã rẽ bị trống chữ nay hiện tên 2 lối; bé nhích ngang tới 0,47 m khi qua chỗ nối 2 đoạn đường; cỏ sát ống kính bị xé thành mảng xanh nằm bẹp quanh bé; cỏ quanh lối nhỏ thưa và to.
+  - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
+  - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
+  - Test: 1491 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.

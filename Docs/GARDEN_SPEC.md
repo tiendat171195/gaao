@@ -197,6 +197,7 @@ Thả nguyên file khuôn `Tools/Blender/garden_templates/Tree_Oak.fbx` vào th�
 | Tên file | Cỡ | Dùng cho | Kênh |
 |---|---|---|---|
 | `FoliageAtlas.png` | 2048², 4 × 4 ô (ô góc trên phải chia 4 ô nhỏ) | mọi lá cây, hoa, khóm cây thấp, lá sen, cánh hoa rụng | RGB = màu thật của lá, A = hình lá (cắt ở 0,45). Màu đỉnh là hệ số nhuộm: 0,5 = giữ nguyên màu ảnh |
+| `FoliageWild.png` | 2048², 4 × 4 ô (ô cuối chia 4) | cây cỏ hoang trên đường đi dạo: thông, phong, cỏ hồng, cỏ lau, sao nhái, tử đằng… | như `FoliageAtlas.png`. Đổi 1 trong 2 ảnh lá thì chạy lại `python3 Tools/Blender/leaf_tints.py` để bóng cây in xuống nước đúng màu |
 | `Ground_Grass.png`, `Ground_Dirt.png`, `Ground_Pebble.png`, `Ground_Rock.png` | 1024² lặp liền | 4 lớp mặt đất, lối mòn, bãi sỏi, vách đá | RGB = màu, A = độ cao (lớp nào nhô cao thì trùm lên lớp kia ở chỗ giáp nhau) |
 | `SurfaceDetail.png` | 1024² lặp liền | gỗ, vỏ cây, đá, vải | R = vân mịn, G = thớ dọc, B = lốm đốm, A = vân gỗ |
 | `Caustics.png` | 512² lặp liền | vân nắng dưới đáy hồ, suối | RGB (xám) |

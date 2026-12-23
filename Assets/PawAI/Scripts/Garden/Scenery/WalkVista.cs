@@ -37,10 +37,10 @@ namespace PawAI.Garden.Scenery
                     GroundLook(m, x, z, y, 0.2f, out Vector4 c, out Vector2 uv, out Vector4 ex);
                     Vector2 v = WalkValley.Of(x, z);
                     float e = WalkValley.Lake(v.X, v.Y);
-                    if (e < 1.7f)   // bãi sỏi hẹp ven hồ
+                    if (e < 1.5f)   // bãi sỏi hẹp ven hồ
                     {
-                        uv.X = Math.Max(uv.X, Smooth(1.45f, 1.1f, e) * 0.85f);
-                        ex.X = Math.Max(ex.X, Smooth(1.3f, 1f, e) * 0.85f);
+                        uv.X = Math.Max(uv.X, Smooth(1.24f, 1.02f, e) * 0.7f);
+                        ex.X = Math.Max(ex.X, Smooth(1.26f, 1f, e));
                     }
                     mesh.AddVertex(new Vector3(x, y, z), Vector3.UnitY, c, uv, ex);
                 }
@@ -58,7 +58,9 @@ namespace PawAI.Garden.Scenery
         private static MeshData LakeMesh(WalkMap m)
         {
             var mesh = new MeshData("WalkLake");
-            const int rings = 6, segs = 40;
+            const int segs = 48;
+            float[] ring = { 0f, 0.35f, 0.6f, 0.74f, 0.84f, 0.92f, 1f, 1.08f, 1.16f, 1.24f, 1.32f };   // dày ở quanh mép nước: dải nước nông hẹp, bờ uốn mềm
+            int rings = ring.Length - 1;
             var open = new Vector4(0f, 0f, 1f, 0f);
             Vector4 Col(Vector2 q)
             {
@@ -70,7 +72,7 @@ namespace PawAI.Garden.Scenery
                 for (int k = 0; k < segs; k++)
                 {
                     if (r == 0 && k > 0) break;
-                    float a = k / (float)segs * 2f * Pi, t = r / (float)rings * 1.32f;
+                    float a = k / (float)segs * 2f * Pi, t = ring[r];
                     float w = (float)Math.Cos(a) * t * WalkValley.LakeW, u = WalkValley.LakeU + 0.006f * w * w + (float)Math.Sin(a) * t * WalkValley.LakeD;
                     Vector2 q = WalkValley.At(u, w);
                     int id = mesh.AddVertex(new Vector3(q.X, WalkValley.LakeLevel, q.Y), Vector3.UnitY, Col(q), q, open);
@@ -206,7 +208,9 @@ namespace PawAI.Garden.Scenery
             {
                 Vector2 q = WalkValley.At(u, w);
                 var at = new Vector3(q.X, m.Raw(q.X, q.Y) - 0.1f, q.Y);
-                mesh.Append(hut, Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(face + turn) * Matrix4x4.CreateTranslation(at));
+                Matrix4x4 xf = Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(face + turn) * Matrix4x4.CreateTranslation(at);
+                mesh.Append(hut, xf);
+                foreach (Vector3 glass in StructureGen.CottageWindows) s.Windows.Add(Vector3.Transform(glass, xf));
                 s.Smoke.Add(at + new Vector3(0f, 3.3f * scale, 0f));
             }
             // bến gỗ chìa ra hồ

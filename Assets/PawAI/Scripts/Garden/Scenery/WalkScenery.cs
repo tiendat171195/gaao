@@ -28,6 +28,9 @@ namespace PawAI.Garden.Scenery
         /// <summary>Miệng ống khói mấy mái nhà bên hồ.</summary>
         public readonly List<Vector3> Smoke = new List<Vector3>();
 
+        /// <summary>Giữa ô kính cửa sổ của xóm nhà ven hồ: đêm tỏa sáng ấm + in vệt vàng xuống mặt hồ.</summary>
+        public readonly List<Vector3> Windows = new List<Vector3>();
+
         /// <summary>Cầu gỗ, ghế, biển chỉ đường, đèn lồng, cổng + rào vườn, nhà gỗ, cầu ao (vật liệu Solid / Glow): mỗi món 1 lưới, khuất camera thì khỏi vẽ.</summary>
         public readonly List<MeshData> Structures = new List<MeshData>();
 

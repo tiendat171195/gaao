@@ -83,7 +83,7 @@ async function imageTex(url) {   // giải mã giữ nguyên RGB dưới alpha t
 }
 
 /** Ảnh vật liệu tự mang: "file:ModelTextures/x.jpg" = file trong Resources, còn lại = ảnh dựng bằng code đã xuất ra tex_<tên>.bin. */
-const ownTex = n => n.startsWith('file:') ? imageTex('/res/' + n.slice(5)) : gameTex(n.replace('raw:', ''), !n.startsWith('raw:'), !/Ground|Detail|Noise|Shadow|Caustic/.test(n));
+const ownTex = n => n.startsWith('file:') ? imageTex('/res/' + n.slice(5)) : gameTex(n.replace('raw:', ''), !n.startsWith('raw:'), !/Ground|Detail|Noise|Shadow|Caustic|Ring/.test(n));
 
 // ---------------------------------------------------------------- toán (ma trận hàng trước)
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -199,7 +199,7 @@ const MAT = {   // vật liệu → shader, số mặc định trong file .shade
   Solid: { sh: 'PawAIScenery', p: { _DetailScale: 0.9, _Detail: 0.85, _GlowMode: 0 }, t: { _DetailTex: 'file:Garden/Textures/SurfaceDetail.png' } },
   Foliage: { sh: 'PawAIFoliage', p: { _Cutoff: 0.45, _Translucency: 0.55, _Wrap: 0.5, _WindScale: 1, _Flutter: 0.5, _See: 1, _Thin: 1 }, t: { _LeafTex: LEAF }, two: true, a2c: true },
   Grass: { sh: 'PawAIGrass', p: { _Translucency: 0.45, _Wrap: 0.6, _WindScale: 1 }, t: {}, two: true },
-  Water: { sh: 'PawAIWater', p: { _WaveStrength: 0.7, _Sparkle: 1, _RingAt: [0, 0, 0, 1] }, t: { _NoiseTex: 'WaterNoise' }, blend: 'alpha', q: 5 },
+  Water: { sh: 'PawAIWater', p: { _WaveStrength: 0.7, _Sparkle: 1, _RingAt: [0, 0, 0, 1], _RingBlur: 0.6 }, t: { _NoiseTex: 'WaterNoise' }, blend: 'alpha', q: 5 },
   Flow: { sh: 'PawAIArenaFlow', p: { _Mode: 0, _Level: 1 }, t: { _NoiseTex: 'WaterNoise' }, two: true, q: 1 },
   Door: { sh: 'PawAIArenaFlow', p: { _Mode: 2, _Level: 0.2, _Scale: 0.12, _Speed: 1 }, t: { _NoiseTex: 'WaterNoise' }, two: true, blend: 'pre', q: 6 },
   Motes: { sh: 'PawAIArenaMotes', p: {}, t: {}, two: true, blend: 'pre', q: 10 },
