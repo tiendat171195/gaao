@@ -133,6 +133,7 @@ namespace PawAI.Garden.Scenery
 
             // ---- cành chính (góc vàng) + cành phụ, chùm lá ở đầu cành
             var clumps = new List<KeyValuePair<Vector3, float>>();
+            var tips = new List<Vector3>();   // đầu các cành chính xòe ngang
             float a0 = rnd.Range(0f, 6.28f);
             for (int b = 0; b < s.Main; b++)
             {
@@ -153,6 +154,7 @@ namespace PawAI.Garden.Scenery
                 Shapes.Tube(m, SceneryMat.Solid, path, radii, lowDetail ? 5 : 6, bark, capEnd: false, windBase: 0.03f, windTip: 0.18f, extra: barkExtra);
                 Vector3 tip = path[path.Count - 1];
                 if (kind != TreeKind.Willow) clumps.Add(new KeyValuePair<Vector3, float>(tip + new Vector3(0f, 0.06f * scale, 0f), s.ClumpR * scale * rnd.Range(0.88f, 1.18f)));
+                if (!leader) tips.Add(tip);
                 // chim đậu: giữa cành, cành không quá dựng đứng
                 if (!leader && Math.Abs(dir.Y) < 0.85f) tm.Perches.Add(PointOn(path, 0.55f) + new Vector3(0f, radii[Math.Min(3, radii.Count - 1)] + 0.02f, 0f));
                 for (int k = 0; k < s.Sub; k++)
@@ -178,6 +180,17 @@ namespace PawAI.Garden.Scenery
                 foreach (var cl in clumps) c += cl.Key;
                 c /= clumps.Count;
                 clumps.Add(new KeyValuePair<Vector3, float>(c + new Vector3(0f, s.ClumpR * scale * 0.5f, 0f), s.ClumpR * scale * 1.2f));
+                // khe rộng giữa 2 cành cạnh nhau: thêm 1 chùm lấp vào, tán liền một khối thay vì mỗi cành một quả bóng (23/12)
+                tips.Sort((p, q) => Math.Atan2(p.Z - top.Z, p.X - top.X).CompareTo(Math.Atan2(q.Z - top.Z, q.X - top.X)));
+                for (int i = 0; i < tips.Count; i++)
+                {
+                    Vector3 p = tips[i], q = tips[(i + 1) % tips.Count];
+                    if (Vector3.Distance(p, q) < s.ClumpR * scale * 1.9f) continue;
+                    var mid = new Vector3((p.X + q.X) * 0.5f - top.X, 0f, (p.Z + q.Z) * 0.5f - top.Z);
+                    float reach = 0.42f * (Vector2.Distance(new Vector2(p.X, p.Z), new Vector2(top.X, top.Z)) + Vector2.Distance(new Vector2(q.X, q.Z), new Vector2(top.X, top.Z)));
+                    mid = mid.Length() > 0.2f * scale ? Vector3.Normalize(mid) * reach : Vector3.Normalize(new Vector3(p.Z - q.Z, 0f, q.X - p.X)) * reach;
+                    clumps.Add(new KeyValuePair<Vector3, float>(new Vector3(top.X + mid.X, (p.Y + q.Y) * 0.5f + rnd.Range(-0.05f, 0.18f) * scale, top.Z + mid.Z), s.ClumpR * scale * rnd.Range(0.95f, 1.1f)));
+                }
             }
 
             // ---- tán lá
@@ -197,7 +210,7 @@ namespace PawAI.Garden.Scenery
             var crown = new Vector4(canopy, cr);
             int ci = 0;
             foreach (var cl in clumps) Clump(m, cl.Key, cl.Value, crown, (height - low) * 0.5f, s, seed * 31 + ci++, scale, kind == TreeKind.Apple ? tm.Fruits : null);
-            if (kind == TreeKind.Apple) Fruits(m, tm.Fruits);
+            if (kind == TreeKind.Apple) Fruits(m, tm.Fruits, lowDetail);
             return tm;
         }
 
@@ -244,19 +257,19 @@ namespace PawAI.Garden.Scenery
         }
 
         /// <summary>Táo chín: cỡ táo thật (~11 cm, không phình theo cỡ cây), quả đỏ sẫm quả còn ngả vàng xanh ở cuống, có quả mọc cặp.</summary>
-        private static void Fruits(MeshData m, List<Vector3> spots)
+        private static void Fruits(MeshData m, List<Vector3> spots, bool lowDetail)
         {
             Vector4 red = Pal.Hex("#8E1518"), blush = Pal.Hex("#C24A35"), green = Pal.Hex("#A3A544");
             for (int i = 0; i < spots.Count; i++)
             {
-                int twin = Rand(i, 5, 617) < 0.35f ? 2 : 1;
+                int twin = !lowDetail && Rand(i, 5, 617) < 0.35f ? 2 : 1;
                 for (int j = 0; j < twin; j++)
                 {
                     float size = 0.054f * (0.86f + 0.28f * Rand(i, 3 + j, 611)), raw = Rand(i, 7 + j, 613), turn = 6.28f * Rand(i, 9 + j, 619);
                     Vector3 at = spots[i] + j * new Vector3(0.085f * (float)Math.Cos(turn), -0.035f, 0.085f * (float)Math.Sin(turn));
                     Vector4 skin = Pal.Lerp(red, blush, raw > 0.75f ? 0.6f : raw * 0.3f);
                     var side = new Vector3((float)Math.Cos(turn), 0f, (float)Math.Sin(turn));
-                    Shapes.Ico(m, SceneryMat.Solid, Matrix4x4.CreateTranslation(at), new Vector3(size, size * 0.9f, size), 1, null,
+                    Shapes.Ico(m, SceneryMat.Solid, Matrix4x4.CreateTranslation(at), new Vector3(size, size * 0.9f, size), lowDetail ? 0 : 1, null,
                                (p, n) => Pal.WithA(Pal.Lerp(Pal.Lerp(skin, blush, 0.5f * Smooth(0.1f, 0.9f, Vector3.Dot(n, side))), green, (raw > 0.75f ? 0.9f : 0.55f) * Smooth(0.6f, 1f, n.Y)), 0.35f),
                                smooth: true, extra: new Vector4(0.45f, 0f, 0f, 0f));
                 }
@@ -461,22 +474,27 @@ namespace PawAI.Garden.Scenery
             float h = (kind == TreeKind.Pine ? 5.2f : 4.4f) * scale * rnd.Range(0.85f, 1.2f);
             // thân: gốc loe chôn xuống đất, càng sát đất càng sẫm và xanh rêu (cây sát rào nhìn khá gần)
             Vector4 bark = kind == TreeKind.Birch ? Pal.Hex("#CBC7BC") : kind == TreeKind.Cherry ? Pal.Hex("#4E3B34") : Pal.Hex("#5E4F41"), foot = kind == TreeKind.Birch ? Pal.Hex("#57504A") : Pal.Hex("#3F3D28");
-            Shapes.Tube(m, SceneryMat.Solid, new[] { new Vector3(0f, -0.08f, 0f), new Vector3(0f, 0.2f * scale, 0f), new Vector3(0f, h * 0.55f, 0f) }, new[] { 0.225f * scale, 0.14f * scale, 0.065f * scale }, 6,
+            Shapes.Tube(m, SceneryMat.Solid, new[] { new Vector3(0f, -0.08f, 0f), new Vector3(0f, 0.2f * scale, 0f), new Vector3(0f, h * 0.55f, 0f) }, new[] { 0.225f * scale, 0.14f * scale, 0.065f * scale }, kind == TreeKind.Pine ? 5 : 6,
                         (p, q) => Pal.WithA(Pal.Lerp(foot, bark, p.Y < 0.01f ? 0f : 1f), 0f), capEnd: false, extra: new Vector4(0.03f, 0f, kind == TreeKind.Birch ? BirchBark : 0.95f, 0.05f));
             if (kind == TreeKind.Pine)
             {
-                const int tiers = 6;
-                for (int i = 0; i < tiers; i++)
+                // 23/12: ở cảnh đi dạo nhìn ngang tầm mắt, trước thấy trơ thân như cột nhiều tầng. Tầng càng lên cao càng ngắn thì càng sát nhau, cành rủ trùm lên
+                // tầng dưới; lõi nón xanh sẫm che nốt kẽ hở.
+                Shapes.Tube(m, SceneryMat.Solid, new[] { new Vector3(0f, h * 0.15f, 0f), new Vector3(0f, h * 0.22f, 0f), new Vector3(0f, h * 0.86f, 0f) }, new[] { 0.2f * scale, 0.46f * scale, 0.04f * scale }, 5,
+                            Shapes.Flat(Pal.Hex("#2F4427")), capEnd: false, extra: new Vector4(0f, 0f, 0f, 0.5f));
+                float y0 = h * 0.24f, y1 = h * 0.93f, y = y0;
+                for (int i = 0; i < 11 && y < y1; i++)
                 {
-                    float t = i / (float)(tiers - 1), L = Lerp(1.5f, 0.42f, t) * scale, y = h * Lerp(0.17f, 0.86f, t);
-                    int count = i < 4 ? 5 : 4;
+                    float t = (y - y0) / (y1 - y0), L = Lerp(1.5f, 0.34f, (float)Math.Pow(t, 0.92)) * scale;
+                    int count = t < 0.3f ? 5 : 4;
                     for (int b = 0; b < count; b++)
                     {
-                        float a = i * 0.8f + (b + rnd.Range(-0.15f, 0.15f)) * 2f * Pi / count, l = L * rnd.Range(0.85f, 1.1f), k = rnd.Range(0.85f, 1.15f) * Lerp(1.2f, 1.6f, t);
+                        float a = i * 0.8f + (b + rnd.Range(-0.15f, 0.15f)) * 2f * Pi / count, l = L * rnd.Range(0.85f, 1.12f), k = rnd.Range(0.85f, 1.15f) * Lerp(1.15f, 1.6f, t);
                         var o = new Vector3((float)Math.Cos(a), 0f, (float)Math.Sin(a));
-                        var path = new[] { new Vector3(0f, y, 0f), new Vector3(0f, y - l * 0.08f, 0f) + o * (l * 0.55f), new Vector3(0f, y - l * 0.34f, 0f) + o * l };
-                        Leafage.Ribbon(m, path, new Vector3(-o.Z, 0f, o.X), l * 1.35f, LeafCell.Pine, LeafCell.Tint(0.55f * k), LeafCell.Tint(k, k, 0.9f * k), 0.1f, 0.4f, Vector3.Normalize(o + new Vector3(0f, 1.2f, 0f)));
+                        var path = new[] { new Vector3(0f, y, 0f), new Vector3(0f, y - l * 0.16f, 0f) + o * (l * 0.55f), new Vector3(0f, y - l * 0.5f, 0f) + o * (l * 0.98f) };
+                        Leafage.Ribbon(m, path, new Vector3(-o.Z, 0f, o.X), l * 1.5f, LeafCell.Pine, LeafCell.Tint(0.6f * k), LeafCell.Tint(k, k, 0.9f * k), 0.1f, 0.4f, Vector3.Normalize(o + new Vector3(0f, 1.2f, 0f)));
                     }
+                    y += L * 0.41f;
                 }
                 Leafage.Ribbon(m, new[] { new Vector3(0f, h * 0.8f, 0f), new Vector3(0f, h * 1.02f, 0f) }, Vector3.UnitX, 0.6f * scale, LeafCell.Pine, LeafCell.Tint(1.2f), LeafCell.Tint(1.7f), 0.3f, 0.5f, Vector3.UnitY);
                 return m;

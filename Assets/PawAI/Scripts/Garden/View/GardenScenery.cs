@@ -184,17 +184,7 @@ namespace PawAI.Garden.View
             SceneryUnity.Spawn(tm.PondWater, wRoot, "PondWater", ShadowCastingMode.Off);
             SceneryUnity.Spawn(tm.StreamWater, wRoot, "StreamWater", ShadowCastingMode.Off);
             Transform sky = Prim.Group(root.transform, "Sky");
-            GameObject domeGo = SceneryUnity.Spawn(dome, sky, "SkyDome", ShadowCastingMode.Off);
-            if (domeGo != null) domeGo.GetComponent<MeshRenderer>().receiveShadows = false;
-            GameObject cloudGo = SceneryUnity.Spawn(clouds, sky, "Clouds", ShadowCastingMode.Off);
-            if (cloudGo != null)
-            {
-                s.Clouds = cloudGo.transform;
-                var r = cloudGo.GetComponent<MeshRenderer>();
-                r.sharedMaterials = new[] { SceneryUnity.CloudMat };
-                r.receiveShadows = false;
-            }
-            SceneryUnity.Spawn(mountains, sky, "Mountains", ShadowCastingMode.Off);
+            s.Clouds = SceneryUnity.SpawnSky(dome, clouds, mountains, sky);
 
             // món dựng bằng code (gộp lô) + món có model ngoài
             Transform pRoot = Prim.Group(root.transform, "Props");

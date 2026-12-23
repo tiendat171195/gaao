@@ -99,7 +99,7 @@ namespace PawAI.Tests
                 "Garden/Models/Critter_Deer", "Garden/Models/Critter_Duck", "Garden/Models/Critter_Duckling", "Garden/Models/Critter_Fish",
                 "Garden/Models/Critter_Frog", "Garden/Models/Critter_Rabbit", "Garden/Models/Critter_Squirrel",
                 "Garden/Props/Walk_Bench", "Garden/Props/Walk_Dandelion", "Garden/Props/Walk_Fence", "Garden/Props/Walk_Lantern",
-                "Garden/Props/Walk_Lotus", "Garden/Props/Walk_MossStump", "Garden/Props/Walk_Signpost", "Garden/Props/Walk_Wildflowers",
+                "Garden/Props/Walk_Lotus", "Garden/Props/Walk_MossStump", "Garden/Props/Walk_Signpost",
             };
             foreach (string n in names)
             {

@@ -23,7 +23,7 @@ namespace PawAI.Walk.View
     public sealed class WalkSkyView : MonoBehaviour
     {
         private const float CloudScale = 1f / 46f;
-        private const float FogStart = 45f, FogEnd = 230f;
+        private const float FogStart = 45f, FogEnd = 300f;
         private const int StarCount = 90, FlyCount = 18;
         private const float StarDist = 200f;
 

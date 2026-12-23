@@ -52,17 +52,8 @@ namespace PawAI.Battle.View
             if (scene.Water != null) SceneryUnity.Spawn(scene.Water, root, "Lake", ShadowCastingMode.Off);
             if (scene.Structures != null) SceneryUnity.Spawn(scene.Structures, root, "Structures", ShadowCastingMode.On);
             Transform sky = Prim.Group(root, "Sky");
-            GameObject domeGo = SceneryUnity.Spawn(dome, sky, "SkyDome", ShadowCastingMode.Off);
-            if (domeGo != null) domeGo.GetComponent<MeshRenderer>().receiveShadows = false;
-            GameObject cloudGo = SceneryUnity.Spawn(clouds, sky, "Clouds", ShadowCastingMode.Off);
-            if (cloudGo != null)
-            {
-                var r = cloudGo.GetComponent<MeshRenderer>();
-                r.sharedMaterials = new[] { SceneryUnity.CloudMat };
-                r.receiveShadows = false;
-                cloudGo.AddComponent<ArenaCloudDrift>();
-            }
-            SceneryUnity.Spawn(mountains, sky, "Mountains", ShadowCastingMode.Off);
+            Transform drift = SceneryUnity.SpawnSky(dome, clouds, mountains, sky);
+            if (drift != null) drift.gameObject.AddComponent<ArenaCloudDrift>();
 
             Transform pRoot = Prim.Group(root, "Props");
             foreach (MeshData b in big) SceneryUnity.Spawn(b, pRoot, null, ShadowCastingMode.On);

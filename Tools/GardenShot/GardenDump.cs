@@ -123,7 +123,7 @@ namespace GardenShot
                 case "PawAI/Mist": return "Mist";
                 case "PawAI/Critter": return "Critter";
                 case "PawAI/GlowAdd": return "Fx";
-                case "PawAI/Sky": return m == PawAI.Garden.View.SceneryUnity.CloudMat ? "Cloud" : "Sky";
+                case "PawAI/Sky": return m == PawAI.Garden.View.SceneryUnity.CloudMat ? "Cloud" : m == PawAI.Garden.View.SceneryUnity.MountainMat ? "Ridge" : "Sky";
                 case "PawAI/Scenery": return "Garden";
                 case "Universal Render Pipeline/Unlit": return "Unlit";
                 default: return m.shader.name.StartsWith("PawAI/") ? throw new NotSupportedException("chưa biết vẽ " + m.shader.name) : m.GetTexture("_BaseMap") != null ? "LitTex" : "Lit";

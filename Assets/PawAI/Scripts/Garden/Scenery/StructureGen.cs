@@ -313,36 +313,39 @@ namespace PawAI.Garden.Scenery
         }
 
         /// <summary>
-        /// Dãy núi xa (vòng quanh vườn, cách ~165 m): đỉnh lởm chởm theo nhiễu, phía sau vườn cao hơn, đỉnh cao có tuyết.
-        /// Dùng vật liệu Terrain (có sương) nên núi nhạt dần xanh lam như thật.
+        /// Núi xa quanh tâm (23/12 làm lại): 4 lớp đồi núi chồng nhau, lớp sau cao và nhạt, lớp trước thấp và đậm; sườn chia múi nên nắng xiên thấy khối.
+        /// Núi nằm ngoài tầm sương nên trước chỉ là 1 mảng màu phẳng; giờ shader Sky tự pha từ màu trời theo giờ (bình minh ửng hồng, đêm xanh sẫm), chân núi
+        /// chìm trong hơi nước. Màu đỉnh: R = độ cao trong lớp (0 chân .. 1 sống núi), B = độ đậm của lớp (> 0 = núi). Vẽ bằng SceneryUnity.MountainMat.
         /// </summary>
         public static MeshData Mountains(int seed, float radius = 165f)
         {
             var m = new MeshData("Mountains");
-            const int segs = 120;
-            for (int s = 0; s <= segs; s++)
+            const int layers = 4, segs = 256, rows = 5;
+            for (int l = 0; l < layers; l++)   // xa trước, gần sau (không ghi độ sâu: lớp vẽ sau che lớp trước)
             {
-                float az = s / (float)segs * 2f * Pi;
-                float back = 0.5f + 0.5f * (float)Math.Sin(az);   // +Z (sau vườn) cao hơn
-                float n = Fbm((float)Math.Cos(az) * 3f + 10f, (float)Math.Sin(az) * 3f + 10f, 4, seed);
-                float peak = 16f + 34f * n * n * (0.6f + 0.6f * back) + 10f * back;
-                float r = radius * (0.92f + 0.16f * Fbm(az * 2f, 4.4f, 2, seed + 5));
-                var dir = new Vector3((float)Math.Cos(az), 0f, (float)Math.Sin(az));
-                Vector4 bottom = Pal.Hex("#5F7F64"), top = Pal.Hex("#8DA1A0");
-                Vector4 snow = Pal.Hex("#F3F5F7");
-                Vector4 cTop = peak > 46f ? snow : top;
-                Vector3 nrm = Vector3.Normalize(-dir + new Vector3(0f, 0.6f, 0f));
-                m.AddVertex(dir * r + new Vector3(0f, -6f, 0f), nrm, bottom);
-                m.AddVertex(dir * (r * 1.04f) + new Vector3(0f, peak * 0.55f, 0f), nrm, Pal.Lerp(bottom, top, 0.55f));
-                m.AddVertex(dir * (r * 1.08f) + new Vector3(0f, peak, 0f), nrm, cTop);
-            }
-            for (int s = 0; s < segs; s++)
-            for (int k = 0; k < 2; k++)
-            {
-                int a = s * 3 + k, b = a + 1, c = a + 4, d = a + 3;
-                // mặt quay vào trong (về phía vườn)
-                m.AddTri(SceneryMat.Terrain, a, c, b);
-                m.AddTri(SceneryMat.Terrain, a, d, c);
+                float near = l / (layers - 1f), R = radius * Lerp(1.14f, 0.92f, near), tall = radius * Lerp(0.23f, 0.075f, near), freq = Lerp(1.5f, 4.2f, near);
+                float ink = Lerp(0.26f, 0.52f, near);
+                int start = m.VertexCount;
+                for (int s = 0; s <= segs; s++)
+                {
+                    float az = s / (float)segs * 2f * Pi, cx = (float)Math.Cos(az), cz = (float)Math.Sin(az);
+                    float soft = Fbm(cx * freq + 10f + l * 7f, cz * freq + 10f, 4, seed + l), sharp = 1f - Math.Abs(2f * Fbm(cx * freq * 1.6f + 3f, cz * freq * 1.6f + l * 5f, 4, seed + 11 + l) - 1f);
+                    // lớp xa: đỉnh nhọn chen nhau, phía sau vườn (+Z) cao hơn; lớp gần: đồi rừng tròn
+                    float peak = tall * Lerp((0.18f + 0.95f * sharp * sharp * (0.45f + soft)) * (0.85f + 0.2f * cz), 0.35f + 1.1f * soft * soft, near);
+                    float fold = Fbm(cx * freq * 5f, cz * freq * 5f + 2f, 3, seed + 21 + l);   // múi sườn: chân núi chỗ nhô chỗ lõm
+                    for (int k = 0; k <= rows; k++)
+                    {
+                        float t = k / (float)rows, r = R - (1f - t) * tall * (0.5f + 2.2f * fold);
+                        m.AddVertex(new Vector3(cx * r, Lerp(-7f, peak, t), cz * r), Vector3.UnitY, new Vector4(t, 0f, ink, 1f));
+                    }
+                }
+                for (int s = 0; s < segs; s++)
+                    for (int k = 0; k < rows; k++)
+                    {
+                        int a = start + s * (rows + 1) + k, b = a + 1, c = b + rows + 1, d = c - 1;
+                        m.AddTri(SceneryMat.Sky, a, b, c);   // mặt quay vào trong (về phía vườn)
+                        m.AddTri(SceneryMat.Sky, a, c, d);
+                    }
             }
             m.RecalculateNormals(false);
             return m;

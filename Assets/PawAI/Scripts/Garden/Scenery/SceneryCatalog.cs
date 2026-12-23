@@ -87,13 +87,13 @@ namespace PawAI.Garden.Scenery
         public static readonly SlotInfo[] Slots =
         {
             new SlotInfo("Tree_Oak", PropKind.Tree, "Cây sồi", new Vector3(-2.265f, -0.071f, -1.805f), new Vector3(1.89f, 4.579f, 2.094f), 5000, TreeRule),
-            new SlotInfo("Tree_Apple", PropKind.Tree, "Cây táo (có quả)", new Vector3(-1.559f, -0.061f, -1.067f), new Vector3(1.553f, 2.964f, 1.939f), 6500, TreeRule),
+            new SlotInfo("Tree_Apple", PropKind.Tree, "Cây táo (có quả)", new Vector3(-1.559f, -0.061f, -1.305f), new Vector3(1.553f, 2.964f, 1.939f), 6500, TreeRule),
             new SlotInfo("Tree_Birch", PropKind.Tree, "Cây bạch dương", new Vector3(-1.02f, -0.054f, -1.215f), new Vector3(1.391f, 5.064f, 0.956f), 4000, TreeRule),
             new SlotInfo("Tree_Pine", PropKind.Tree, "Cây thông", new Vector3(-1.624f, -0.1f, -1.55f), new Vector3(1.581f, 4.222f, 1.662f), 4000, TreeRule),
-            new SlotInfo("Tree_Cherry", PropKind.Tree, "Cây anh đào", new Vector3(-1.603f, -0.09f, -1.888f), new Vector3(1.891f, 3.18f, 2.129f), 5000, TreeRule),
+            new SlotInfo("Tree_Cherry", PropKind.Tree, "Cây anh đào", new Vector3(-1.603f, -0.09f, -1.888f), new Vector3(2.005f, 3.18f, 2.129f), 5000, TreeRule),
             new SlotInfo("Tree_Willow", PropKind.Tree, "Cây liễu rủ", new Vector3(-1.885f, -0.079f, -2.124f), new Vector3(1.882f, 3.564f, 1.94f), 5000, TreeRule),
             new SlotInfo("FarTree_Broadleaf", PropKind.FarTree, "Cây xa lá rộng (rừng ngoài rào)", new Vector3(-1.892f, 0f, -1.959f), new Vector3(1.985f, 5.196f, 1.942f), 400, TreeRule),
-            new SlotInfo("FarTree_Pine", PropKind.FarTree, "Thông xa (rừng ngoài rào)", new Vector3(-1.746f, 0f, -1.754f), new Vector3(1.501f, 5.936f, 1.799f), 150, TreeRule),
+            new SlotInfo("FarTree_Pine", PropKind.FarTree, "Thông xa (rừng ngoài rào)", new Vector3(-1.746f, 0f, -1.754f), new Vector3(1.501f, 5.936f, 1.799f), 240, TreeRule),
             new SlotInfo("Bush_Round", PropKind.Bush, "Bụi lá tròn", new Vector3(-0.547f, -0.145f, -0.5f), new Vector3(0.597f, 0.688f, 0.499f), 400, "bán kính bụi theo chỗ đặt"),
             new SlotInfo("Bush_Flower", PropKind.Bush, "Bụi hoa cẩm tú cầu", new Vector3(-0.536f, -0.187f, -0.592f), new Vector3(0.55f, 0.711f, 0.542f), 500, "bán kính bụi theo chỗ đặt"),
             new SlotInfo("Rock_Small", PropKind.Rock, "Đá nhỏ (cuội)", new Vector3(-0.15f, 0f, -0.12f), new Vector3(0.15f, 0.19f, 0.12f), 350, RockRule),

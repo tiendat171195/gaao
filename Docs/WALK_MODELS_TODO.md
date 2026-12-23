@@ -49,7 +49,7 @@ front three-quarter view, plain white background, soft even lighting, no baked l
 | 13 | Nai | `Critter_Deer` | `a gentle young deer standing calmly, light brown fur with soft white spots, slim legs, small ears, full and finished on all sides` |
 | 14 | Lá sen + hoa sen | `Walk_Lotus` | `a cluster of three round floating lotus leaves with one pink lotus flower, flat leaves, full and finished on all sides` |
 | 15 | Gốc cây phủ rêu | `Walk_MossStump` | `an old cut tree stump covered in soft green moss, visible rings on top, small roots, full and finished on all sides` |
-| 16 | Cụm hoa dại | `Walk_Wildflowers` | `a dense clump of mixed wildflowers, small white, yellow and purple blossoms on green stems, solid clumped shape, full and finished on all sides` |
+| 16 | Cụm hoa dại | — (bỏ ô 23/12) | hoa dại giờ mọc thành dải bằng code (`WalkScenery.Drift`, cùng khóm lá có ảnh với vườn), không cần model |
 | 17 | Bồ công anh | `Walk_Dandelion` | `a small clump of dandelions, two fluffy white seed heads and one yellow flower on thin stems with jagged leaves, full and finished on all sides` |
 
 Ghi chú: hoa / bồ công anh ra thưa thì dùng ảnh cụm dày (như kinh nghiệm tán cây 12/12). Bướm, đom đóm, lá rơi, sao băng

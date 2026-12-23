@@ -17,7 +17,7 @@ namespace PawAI.Garden.View
     public static class SceneryUnity
     {
         private static readonly Dictionary<SceneryMat, Material> Mats = new Dictionary<SceneryMat, Material>();
-        private static Material _clouds;
+        private static Material _clouds, _mountains;
         private static Texture2D _leaf, _surface, _cloud, _water, _caustics;
 
         /// <summary>Màu đỉnh theo đúng không gian màu của dự án (xem <see cref="Pal"/>) — phải đặt trước khi bất kỳ bảng màu cảnh vật nào được dùng.</summary>
@@ -150,6 +150,35 @@ namespace PawAI.Garden.View
                 _clouds = new Material(Mat(SceneryMat.Sky)) { name = "Garden_Clouds", renderQueue = 1001 };
                 return _clouds;
             }
+        }
+
+        /// <summary>Núi xa vẽ sau mây (mây nằm sau núi).</summary>
+        public static Material MountainMat
+        {
+            get
+            {
+                if (_mountains != null) return _mountains;
+                _mountains = new Material(Mat(SceneryMat.Sky)) { name = "Garden_Mountains", renderQueue = 1002 };
+                return _mountains;
+            }
+        }
+
+        /// <summary>Vòm trời + mây + núi xa thành 3 con của `sky`, đúng thứ tự vẽ (trời → mây → núi), không nhận bóng. Trả về mây để cho trôi (null = không có mây).</summary>
+        public static Transform SpawnSky(MeshData dome, MeshData clouds, MeshData mountains, Transform sky)
+        {
+            GameObject Layer(MeshData d, string name, Material mat)
+            {
+                GameObject go = Spawn(d, sky, name, ShadowCastingMode.Off);
+                if (go == null) return null;
+                var r = go.GetComponent<MeshRenderer>();
+                if (mat != null) r.sharedMaterials = new[] { mat };
+                r.receiveShadows = false;
+                return go;
+            }
+            Layer(dome, "SkyDome", null);
+            GameObject cloud = Layer(clouds, "Clouds", CloudMat);
+            Layer(mountains, "Mountains", MountainMat);
+            return cloud != null ? cloud.transform : null;
         }
 
         /// <summary>

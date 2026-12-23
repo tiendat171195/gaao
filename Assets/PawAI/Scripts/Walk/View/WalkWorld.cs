@@ -140,18 +140,7 @@ namespace PawAI.Walk.View
 
             // trời: vòm + mây + núi đi theo camera (luôn ở chân trời)
             _sky = Prim.Group(transform, "Sky");
-            GameObject dome = SceneryUnity.Spawn(p.Dome, _sky, "SkyDome", ShadowCastingMode.Off);
-            if (dome != null) dome.GetComponent<MeshRenderer>().receiveShadows = false;
-            GameObject clouds = SceneryUnity.Spawn(p.Clouds, _sky, "Clouds", ShadowCastingMode.Off);
-            if (clouds != null)
-            {
-                var r = clouds.GetComponent<MeshRenderer>();
-                r.sharedMaterials = new[] { SceneryUnity.CloudMat };
-                r.receiveShadows = false;
-                Clouds = clouds.transform;
-            }
-            GameObject mountains = SceneryUnity.Spawn(p.Mountains, _sky, "Mountains", ShadowCastingMode.Off);
-            if (mountains != null) mountains.GetComponent<MeshRenderer>().receiveShadows = false;
+            Clouds = SceneryUnity.SpawnSky(p.Dome, p.Clouds, p.Mountains, _sky);
 
             // cây bụi dựng bằng code: lô lớn tắt khi rất xa (sương đã che), lô nhỏ (hoa, nấm, đá cuội) tắt sớm hơn
             Transform props = Prim.Group(transform, "Props");

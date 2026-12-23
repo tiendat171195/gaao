@@ -48,7 +48,7 @@ internal static class WalkPreview
             string[] es = name.TrimEnd('l', 'r').Split('_');
             WalkEdge edge = map.Edges[int.Parse(es[0])];
             NVec2 at = edge.Point(float.Parse(es[1], CultureInfo.InvariantCulture), out NVec2 dir);
-            var feet = new Vector3(at.X, map.Height(at.X, at.Y), at.Y);
+            var feet = new Vector3(at.X, map.FootY(at.X, at.Y), at.Y);
             cat.transform.localPosition = feet;
             cat.transform.localRotation = Quaternion.LookRotation(new Vector3(dir.X, 0f, dir.Y));
             var cycle = new DayCycle(() => DateTime.Now) { DebugHour = p.Length > 1 ? float.Parse(p[1], CultureInfo.InvariantCulture) : 12f };

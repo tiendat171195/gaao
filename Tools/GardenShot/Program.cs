@@ -58,6 +58,7 @@ namespace GardenShot
             ["ducks"] = (6.2f, 0.2f, 0f, 34f, 2.6f),        // máy bám theo vịt mẹ (Follow)
             ["ducksgame"] = (6.2f, 0.2f, 0f, 50f, 7f),
             ["poses"] = (2.4f, -6.6f, 0f, 16f, 3.9f),       // soi dáng nai, thỏ, vịt xếp hàng trên cỏ (ShowPoses)
+            ["trees"] = (0f, -4f, 0f, 9f, 17f),              // hàng cây mẫu nhìn ngang (ShowTrees): sồi, táo, anh đào, bạch dương, liễu, thông
             ["rabbit"] = (0f, 0f, 0f, 44f, 6f),              // máy bám theo con thỏ / con nai đang ghé vườn, hướng máy mặc định
             ["deer"] = (0f, 0f, 0f, 40f, 9.5f),
             ["birch"] = (9.2f, -4.6f, 0f, 24f, 6f),          // nhóm bạch dương bên phải: soi vỏ cây
@@ -143,6 +144,7 @@ namespace GardenShot
                 }
                 if (p[0] == "birds") ShowBirds(cam, focus);
                 if (p[0] == "poses") ShowPoses(focus);
+                if (p[0] == "trees") ShowTrees(focus);
                 if ((p[0] == "rabbit" || p[0] == "deer") && parent.GetComponentsInChildren<GardenWildlife>(true).FirstOrDefault() is GardenWildlife wild)
                     foreach (PawAI.Garden.Scenery.WildAnimal w in wild.Life.Animals)
                     {
@@ -196,6 +198,21 @@ namespace GardenShot
                 fly.rotation = Quaternion.Euler(-8f, 60f + k * 55f, 0f);
                 foreach (MeshRenderer r in stand.GetComponentsInChildren<MeshRenderer>(true)) r.sharedMaterial = feather;
                 foreach (MeshRenderer r in fly.GetComponentsInChildren<MeshRenderer>(true)) r.sharedMaterial = feather;
+            }
+        }
+
+        /// <summary>Hàng cây mẫu nhìn ngang tầm mắt (cảnh đi dạo nhìn cây kiểu này): bản đủ chi tiết ở trước, bản ít chi tiết ở sau.</summary>
+        private static void ShowTrees(Vector3 focus)
+        {
+            var kinds = new[] { PawAI.Garden.Scenery.TreeKind.Oak, PawAI.Garden.Scenery.TreeKind.Apple, PawAI.Garden.Scenery.TreeKind.Cherry };
+            for (int i = 0; i < 6; i++)
+            {
+                bool low = i >= 3;
+                PawAI.Garden.Scenery.TreeModel t = PawAI.Garden.Scenery.TreeGen.Build(kinds[i % 3], 9300 + (int)kinds[i % 3] * 10 + i, 1f, low);
+                Transform at = SceneryUnity.Spawn(t.Mesh, null, "Tree" + i).transform;
+                at.position = new Vector3(focus.x + (i % 3 - 1) * 3.1f, GardenGround.Height(focus.x, focus.z + (low ? 6f : 0f)), focus.z + (low ? 6f : 0f));
+                if (low) at.position += new Vector3(1.4f, 0f, 0f);
+                Console.WriteLine("cây " + t.Kind + (low ? " ít chi tiết" : "") + ": " + t.Mesh.TriangleCount + " tam giác, cao " + t.Height.ToString("0.0") + " m, tán " + t.CanopyRadius.ToString("0.0") + " m");
             }
         }
 

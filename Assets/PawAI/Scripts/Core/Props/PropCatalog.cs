@@ -236,7 +236,6 @@ namespace PawAI.Core
             new PropSlot("Walk_Fence", "Đoạn rào gỗ (2 m, game giãn theo đoạn)", PropGroup.Walk, PropFit.Width, PropPivot.Bottom, V(2f, 0.85f, 0.16f), 2000, 'X'),
             new PropSlot("Walk_Lotus", "Lá sen + hoa sen", PropGroup.Walk, PropFit.Width, PropPivot.Bottom, V(1.2f, 0.3f, 1.2f), 4000),
             new PropSlot("Walk_MossStump", "Gốc cây phủ rêu", PropGroup.Walk, PropFit.Width, PropPivot.Bottom, V(0.75f, 0.5f, 0.75f), 4000),
-            new PropSlot("Walk_Wildflowers", "Cụm hoa dại", PropGroup.Walk, PropFit.Width, PropPivot.Bottom, V(0.65f, 0.45f, 0.65f), 4000),
             new PropSlot("Walk_Dandelion", "Cụm bồ công anh", PropGroup.Walk, PropFit.Width, PropPivot.Bottom, V(0.4f, 0.38f, 0.4f), 3000),
         };
 

@@ -15,7 +15,7 @@ namespace PawAI.Garden.Scenery
         {
             switch (it.Kind)
             {
-                case PropKind.Tree: return (it.Model ?? TreeGen.Build(it.Tree, it.Seed, it.Scale)).Mesh;
+                case PropKind.Tree: return (it.Model ?? TreeGen.Build(it.Tree, it.Seed, it.Scale, !it.Inside)).Mesh;
                 case PropKind.FarTree: return TreeGen.Distant(it.Tree, it.Seed, it.Scale);
                 case PropKind.Bush: return TreeGen.Bush(it.Seed, it.Scale, it.Tint, it.Flag);
                 case PropKind.Rock: return RockGen.Rock(it.Seed, it.Size, it.Moss, it.Wet, it.Faceted, RockGen.DetailFor(Math.Max(it.Size.X, it.Size.Z), it.Inside), it.Tint);
@@ -68,7 +68,7 @@ namespace PawAI.Garden.Scenery
             foreach (SceneryItem it in items)
             {
                 if (include != null && !include(it)) continue;
-                string key = it.Kind + "|" + it.Seed + "|" + (it.Kind == PropKind.Clump ? "1" : it.Scale.ToString("0.###")) + "|" + it.Size + "|" + it.Flag + "|" + (it.Tint.HasValue ? it.Tint.Value.ToString() : "-");
+                string key = it.Kind + "|" + it.Seed + "|" + (it.Kind == PropKind.Clump ? "1" : it.Scale.ToString("0.###")) + "|" + it.Size + "|" + it.Flag + "|" + it.Inside + "|" + (it.Tint.HasValue ? it.Tint.Value.ToString() : "-");
                 if (it.Kind == PropKind.FenceRails || it.Model != null || !cache.TryGetValue(key, out MeshData src))
                 {
                     src = For(it);

@@ -528,7 +528,9 @@ namespace PawAI.Garden
             float inside = InsideWeight(x, z), woods = inside < 1f ? Woods(x, z) * (1f - inside) : 0f;
             if (inside < 1f)   // đường mòn ngoài rào: hẹp hơn lối trong vườn, nhiều chỗ cỏ mọc kín lại
             {
-                float trail = Smooth(half + 0.26f, half - 0.34f, TrailDistance(p)) * (1f - 0.7f * Smooth(0.6f, 0.78f, Fbm(x * 0.55f, z * 0.55f + 9f, 2, 97)));
+                // dải bìa rừng lưới thưa hơn nên mép thoải hơn; xa nữa cỏ mọc kín (23/12: trước lên đồi sau vườn đường bị đứt thành từng mảng nâu)
+                float beyond = Math.Max(Math.Max(DetailMin.X - x, x - DetailMax.X), Math.Max(DetailMin.Y - z, z - DetailMax.Y)), soft = 0.3f * Smooth(0f, 2f, beyond);
+                float trail = Smooth(half + 0.26f + soft, half - 0.34f - soft, TrailDistance(p)) * (1f - Smooth(4f, 9f, beyond)) * (1f - 0.7f * Smooth(0.6f, 0.78f, Fbm(x * 0.55f, z * 0.55f + 9f, 2, 97)));
                 m.Path = Math.Max(m.Path, trail * (1f - inside));
             }
             float plaza = Vector2.Distance(p, Layout.PetSpawn);

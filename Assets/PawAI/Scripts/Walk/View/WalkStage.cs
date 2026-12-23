@@ -223,7 +223,7 @@ namespace PawAI.Walk.View
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogStartDistance = 45f;
-            RenderSettings.fogEndDistance = 230f;
+            RenderSettings.fogEndDistance = 300f;
         }
 
         private void RestoreCamera()

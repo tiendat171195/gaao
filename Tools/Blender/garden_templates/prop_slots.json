@@ -2451,41 +2451,6 @@
    "block": null
   },
   {
-   "name": "Walk_Wildflowers",
-   "title": "Cụm hoa dại",
-   "kind": "Prop",
-   "size": [
-    0.65,
-    0.45,
-    0.65
-   ],
-   "min": [
-    -0.325,
-    0.0,
-    -0.325
-   ],
-   "max": [
-    0.325,
-    0.45,
-    0.325
-   ],
-   "catalog": [
-    0.65,
-    0.45,
-    0.65
-   ],
-   "tris": 0,
-   "budget": 4000,
-   "count": 1,
-   "inside": 1,
-   "scaleMin": 1,
-   "scaleMax": 1,
-   "rule": "",
-   "anchors": {},
-   "perches": [],
-   "block": null
-  },
-  {
    "name": "Walk_Dandelion",
    "title": "Cụm bồ công anh",
    "kind": "Prop",

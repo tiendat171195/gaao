@@ -366,7 +366,7 @@ Shader "PawAI/Water"
                 if (dot(skyHor, skyHor) + dot(skyTop, skyTop) < 1e-5) { skyHor = _PawAISkyColor.rgb; skyTop = _PawAISkyColor.rgb; }   // chưa có vòm trời
                 half3 sky = lerp(skyHor, skyTop, smoothstep(0.05, 1.0, up) * 0.55);   // mặt ao gợn nên soi cả mảng trời, nhạt hơn đúng đỉnh trời
                 // tia phản chiếu gần sát mặt nước = soi hàng cây / bờ cỏ quanh ao (xanh sẫm), không phải chân trời trống
-                half treeLine = stream ? smoothstep(0.16, 0.02, up) * 0.35 : smoothstep(0.8, 0.25, up + (Height(wp * 0.23 + 0.4) - 0.5) * 0.5) * 0.85;
+                half treeLine = stream ? smoothstep(0.42, 0.04, up + (Height(wp * 0.31) - 0.5) * 0.4) * 0.62 : smoothstep(0.8, 0.25, up + (Height(wp * 0.23 + 0.4) - 0.5) * 0.5) * 0.85;
                 half3 trees = half3(0.13, 0.22, 0.09) * (SampleSH(float3(0, 1, 0)) * 0.7 + light.color * 0.35);
                 sky = lerp(sky, trees, treeLine * (1.0 - night * 0.6));
                 half3 cloudCol = _PawAICloudTint.a > 0.0 ? _PawAICloudTint.rgb : half3(0.92, 0.93, 0.95);

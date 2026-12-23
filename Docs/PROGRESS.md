@@ -1049,7 +1049,7 @@
   - Test mới `WalkPostcardRulesTests` (5) + `WalkPostcardServiceTests` (5): 1086 / 1086 qua. Chưa chạy thử trong Unity: vị trí nút, ảnh chụp ra đúng cảnh (URP + camera phụ), tấm thiếp ở vườn.
 
 - **15/12/2026 — Dạo cùng bé, mốc 7: ráp model, hiệu năng** (GDD G51):
-  - 8 ô model mới nhóm `PropGroup.Walk` trong `PropCatalog`: `Walk_Bench`, `Walk_Lantern`, `Walk_Signpost`, `Walk_Fence`, `Walk_Lotus`, `Walk_MossStump`, `Walk_Wildflowers`, `Walk_Dandelion` (file vào `Resources/Garden/Props`). Thú trên đường (`Critter_*`) đã nối từ mốc 3 (`Resources/Garden/Models`).
+  - 8 ô model mới nhóm `PropGroup.Walk` trong `PropCatalog`: `Walk_Bench`, `Walk_Lantern`, `Walk_Signpost`, `Walk_Fence`, `Walk_Lotus`, `Walk_MossStump`, `Walk_Wildflowers` (bỏ 23/12, hoa mọc thành dải bằng code), `Walk_Dandelion` (file vào `Resources/Garden/Props`). Thú trên đường (`Critter_*`) đã nối từ mốc 3 (`Resources/Garden/Models`).
   - `WalkScenery.Build(map, models)`: ô nào có file thì cảnh chỉ ghi chỗ đặt (`WalkScene.Placements`: vị trí, hướng, chiều dài đoạn rào) và bỏ bản code; chỗ ngồi, biển ngã rẽ, đèn sáng ban đêm, vật cản giữ nguyên nên bé vẫn ngồi / ngó / tránh như cũ. Ghế nhìn ra cảnh, biển nhìn về ngã rẽ, đèn nhìn ra lối, đoạn rào giãn khít từng khúc, sen nổi trên ao, gốc rêu ở góc nấm, cụm hoa model xen hoa code.
   - `WalkWorld` gắn model qua `PropModels.Mount` (tự co cỡ, đặt gốc, quay mặt) rồi gộp lô chung với cây / đá. Món thấp sát đất không đổ bóng.
   - Cầu gỗ và đá bước giữ bản code (chân bé bám đúng mặt cầu cong và từng viên đá), bỏ khỏi danh sách cần gen.
