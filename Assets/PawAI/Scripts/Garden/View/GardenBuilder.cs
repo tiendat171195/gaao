@@ -86,9 +86,9 @@ namespace PawAI.Garden.View
         /// <summary>Cảnh vật 3D Phase 21 (địa hình, nước, cây, nhà...). null = vườn khối cũ (thiếu shader / bảng DEV chọn).</summary>
         public GardenScenery Scenery;
 
-        /// <summary>Đèn ngủ hình nấm cạnh ổ (con "Cap", "Dot0..4") + đèn lồng nhỏ ở cửa chòi ăn (con "Core"): tối tự sáng (Phase 10.1).</summary>
-        public Transform NightLamp;
-        public Transform HutLamp;
+        /// <summary>Đèn bão cạnh ổ ngủ, đèn treo cửa nhà, đèn đá bên hồ: tối tự sáng (Phase 10.1). Phần sáng = con "Glow" của model
+        /// (bản dựng bằng code: "Cap" + "Dot0..4" của đèn nấm, "Core" của đèn lồng).</summary>
+        public Transform NightLamp, HutLamp, StoneLamp;
     }
 
     /// <summary>
@@ -136,13 +136,14 @@ namespace PawAI.Garden.View
             if (PawAI.Core.Features.Shop) BuildShop(layout.Get(ZoneType.Shop), r.Obstacles);   // Phase 1 gác quầy hàng
             BuildAdventure(layout, r.Obstacles, decor, flat);
             BuildNightLights(layout, r);
+            if (!flat) GardenDressing.Build(r);
             return r;
         }
 
         /// <summary>
-        /// Đèn ngủ hình nấm cạnh ổ + đèn lồng nhỏ treo ở cửa chòi ăn (Phase 10.1): ban ngày là đồ trang trí,
-        /// tối thì DayNightView cho tự sáng + bật đèn điểm (bé ngủ có ánh đèn ấm, khay táo vẫn thấy rõ).
-        /// Thân nấm giữ collider (trong nhóm vật cản) để bé đi vòng qua chứ không đi xuyên.
+        /// Đèn bão treo cành gỗ cạnh ổ (Garden_NightLamp) + đèn treo ở cửa nhà (Garden_HutLamp): ban ngày là đồ trang trí,
+        /// tối thì DayNightView cho tự sáng + bật đèn điểm (bé ngủ có ánh đèn ấm, khay táo vẫn thấy rõ). Thiếu model: đèn nấm + đèn lồng khối cũ.
+        /// Chân đèn giữ collider (trong nhóm vật cản) để bé đi vòng qua chứ không đi xuyên.
         /// </summary>
         private static void BuildNightLights(GardenLayout l, GardenBuildResult r)
         {
@@ -150,17 +151,14 @@ namespace PawAI.Garden.View
             if (bed != null)
             {
                 Transform lamp = Prim.Group(r.Obstacles, "NightLamp", W(bed.Center + GardenSpots.NightLampOffset));
-                Prim.Make(PrimitiveType.Cylinder, lamp, new Vector3(0f, 0.16f, 0f), new Vector3(0.12f, 0.16f, 0.12f), Prim.Hex("#F3E9D2"),
-                          keepCollider: true, name: "Stem");
-                Prim.Make(PrimitiveType.Sphere, lamp, new Vector3(0f, 0.36f, 0f), new Vector3(0.42f, 0.22f, 0.42f), Prim.Hex("#E86A5C"),
-                          smoothness: 0.35f, name: "Cap");
-                for (int i = 0; i < 5; i++)   // chấm trắng trên mũ nấm
-                {
-                    float a = i * Mathf.PI * 2f / 5f + 0.4f;
-                    Prim.Make(PrimitiveType.Sphere, lamp, new Vector3(Mathf.Cos(a) * 0.12f, 0.44f, Mathf.Sin(a) * 0.12f), new Vector3(0.07f, 0.035f, 0.07f),
-                              Color.white, smoothness: 0.3f, name: "Dot" + i);
-                }
                 r.NightLamp = lamp;
+                if (PropModels.Mount("Garden_NightLamp", lamp) != null)
+                {
+                    var col = lamp.gameObject.AddComponent<BoxCollider>();
+                    col.center = new Vector3(0f, 0.5f, 0f);
+                    col.size = new Vector3(0.24f, 1f, 0.24f);
+                }
+                else BuildMushroomLamp(lamp);
             }
             Transform hut = r.Obstacles.Find("FoodHut");
             if (hut != null)
@@ -168,12 +166,26 @@ namespace PawAI.Garden.View
                 // nhà gỗ mới (Phase 21): treo ở điểm gắn Anchor_Lamp của nhà (model ngoài có điểm gắn riêng); chòi khối cũ: chỗ cũ
                 Vector3 at = r.Scenery != null && r.Scenery.HouseAnchor("Anchor_Lamp").HasValue ? r.Scenery.HouseAnchor("Anchor_Lamp").Value : new Vector3(1.3f, 1.5f, -0.78f);
                 Transform lantern = Prim.Group(hut, "HutLamp", at);
+                r.HutLamp = lantern;
+                if (PropModels.Mount("Garden_HutLamp", lantern) != null) return;
                 Prim.Make(PrimitiveType.Cube, hut, at + new Vector3(-0.08f, 0.28f, 0f), new Vector3(0.24f, 0.03f, 0.03f), WoodDark);   // cần treo
                 Prim.Make(PrimitiveType.Cylinder, lantern, new Vector3(0f, 0.2f, 0f), new Vector3(0.01f, 0.08f, 0.01f), WoodDark);   // dây
                 Prim.Make(PrimitiveType.Cube, lantern, new Vector3(0f, 0.11f, 0f), new Vector3(0.2f, 0.03f, 0.2f), WoodDark);
                 Prim.Make(PrimitiveType.Cube, lantern, new Vector3(0f, -0.11f, 0f), new Vector3(0.2f, 0.03f, 0.2f), WoodDark);
                 Prim.Make(PrimitiveType.Cube, lantern, Vector3.zero, new Vector3(0.15f, 0.19f, 0.15f), Prim.Hex("#F6E7B8"), smoothness: 0.6f, name: "Core");
-                r.HutLamp = lantern;
+            }
+        }
+
+        /// <summary>Đèn ngủ hình nấm dựng bằng khối (khi thiếu model đèn bão).</summary>
+        private static void BuildMushroomLamp(Transform lamp)
+        {
+            Prim.Make(PrimitiveType.Cylinder, lamp, new Vector3(0f, 0.16f, 0f), new Vector3(0.12f, 0.16f, 0.12f), Prim.Hex("#F3E9D2"), keepCollider: true, name: "Stem");
+            Prim.Make(PrimitiveType.Sphere, lamp, new Vector3(0f, 0.36f, 0f), new Vector3(0.42f, 0.22f, 0.42f), Prim.Hex("#E86A5C"), smoothness: 0.35f, name: "Cap");
+            for (int i = 0; i < 5; i++)   // chấm trắng trên mũ nấm
+            {
+                float a = i * Mathf.PI * 2f / 5f + 0.4f;
+                Prim.Make(PrimitiveType.Sphere, lamp, new Vector3(Mathf.Cos(a) * 0.12f, 0.44f, Mathf.Sin(a) * 0.12f), new Vector3(0.07f, 0.035f, 0.07f),
+                          Color.white, smoothness: 0.3f, name: "Dot" + i);
             }
         }
 

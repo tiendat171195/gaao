@@ -131,6 +131,8 @@ namespace PawAI.Garden.Scenery
                     case PropKind.FarTree: if (Math.Abs(it.Pos.X) < 40f && Math.Abs(it.Pos.Z) < 45f) g.Disc(c, 0.4f, 1.9f * it.Scale, 0.4f); break;
                 }
             }
+            foreach (DressingSpot d in GardenSpots.Dressing) g.Box(d.At, d.Half * 0.9f, d.Yaw, 0.3f, 0.5f);
+            foreach (float s in new[] { -1f, 1f }) g.Box(GardenSpots.Bridge + new Vector2(s * GardenSpots.BridgeLength * 0.42f, 0f), new Vector2(0.25f, GardenSpots.BridgeWidth * 0.5f), 0f, 0.35f, 0.5f);
             return g;
         }
     }

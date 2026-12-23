@@ -4,6 +4,35 @@ using PawAI.Core;
 
 namespace PawAI.Garden
 {
+    /// <summary>1 món đồ cảnh cố định: ô model, chỗ (x, z), góc xoay, nửa khối chặn (trong khung món) và chiều cao.</summary>
+    public readonly struct DressingSpot
+    {
+        public readonly string Slot;
+        public readonly Vector2 At, Half;
+        public readonly float Yaw, Height;
+
+        public DressingSpot(string slot, Vector2 at, float yaw, Vector2 half, float height)
+        {
+            Slot = slot;
+            At = at;
+            Yaw = yaw;
+            Half = half;
+            Height = height;
+        }
+
+        /// <summary>q nằm trong khối món (nới thêm `margin`).</summary>
+        public bool Contains(Vector2 q, float margin = 0f)
+        {
+            Vector2 d = q - At;
+            double a = Yaw * Math.PI / 180.0;
+            float c = (float)Math.Cos(a), s = (float)Math.Sin(a);
+            return Math.Abs(d.X * c - d.Y * s) < Half.X + margin && Math.Abs(d.X * s + d.Y * c) < Half.Y + margin;
+        }
+
+        /// <summary>Bán kính trùm khối món.</summary>
+        public float Reach => Half.Length();
+    }
+
     /// <summary>
     /// Chỗ đặt các món trong vườn mặc định (Phase 21: gom về 1 nơi C# thuần). Trước đây số nằm rải trong View
     /// (DecorBuilder, ToyPlayground, sổ tay, hộp quà...); nay View đọc ở đây và địa hình (GardenTerrain) san phẳng
@@ -118,6 +147,30 @@ namespace PawAI.Garden
 
         /// <summary>Khay đồ ăn: trên cỏ ngay trước cửa nhà gỗ (cửa nhìn +X, ra giữa vườn). Dat 17/12: "khay ăn trước nhà gỗ chứ k phải bên hông".</summary>
         public static Vector2 FoodTray(GardenZone hut) => hut.Center + new Vector2(2.3f, -0.2f);
+
+        /// <summary>
+        /// Đồ cảnh cố định (22/12, làm lại cảnh vườn): có sẵn, không mua. Model Resources/Garden/Props/&lt;Slot&gt; dựng đúng mét, gốc = chân món,
+        /// mặt trước nhìn -Z (camera) khi Yaw = 0. Địa hình san phẳng, cây cỏ tránh, bé đi vòng (Half = nửa khối chặn, 0 = đi xuyên được).
+        /// </summary>
+        public static readonly DressingSpot[] Dressing =
+        {
+            new DressingSpot("Garden_StoneLantern", new Vector2(5.36f, 3.24f), 12f, new Vector2(0.26f, 0.26f), 0.9f),    // bờ bắc hồ, giữa ghế gỗ và cửa suối: tối soi xuống mặt nước
+            new DressingSpot("Garden_Barrel", new Vector2(-6.92f, -0.14f), 0f, new Vector2(0.32f, 0.32f), 0.78f),        // góc nhà hứng nước mưa (không che khay đồ ăn)
+            new DressingSpot("Garden_Pots", new Vector2(-6.2f, 2.5f), 0f, new Vector2(0.3f, 0.3f), 0.34f),               // cạnh cửa nhà
+            new DressingSpot("Garden_WoodPile", new Vector2(-9.4f, -3.5f), -90f, new Vector2(0.72f, 0.3f), 1.15f),       // sát rào trái, quay mặt ra vườn
+            new DressingSpot("Garden_BirdHouse", new Vector2(5.7f, -4.7f), 24f, new Vector2(0.1f, 0.1f), 1.9f),          // giữa bãi cỏ phía Nam hồ, xa chỗ bé đào
+        };
+
+        /// <summary>Cầu gỗ vồng bắc ngang suối (dọc trục X). Số trùng BRIDGE trong Tools/Blender/garden_build.py: mặt cầu bé đi khớp đúng ván.</summary>
+        public static readonly Vector2 Bridge = new Vector2(7.38f, 5.95f);
+        public const float BridgeLength = 2.7f, BridgeWidth = 1.16f, BridgeRise = 0.27f, BridgeLip = 0.07f;
+
+        /// <summary>Độ cao mặt ván so với chân cầu, `along` = lệch dọc cầu so với giữa cầu (m).</summary>
+        public static float BridgeDeck(float along)
+        {
+            float t = 2f * along / BridgeLength;
+            return BridgeLip + BridgeRise * (1f - t * t);
+        }
 
         /// <summary>Khe hở ở hàng rào PHẢI (16/12: cổng vườn góc phải phía trước) cho lối đi dạo / săn quái ra ngoài vườn (Z từ GateZ0 tới GateZ1).</summary>
         public const float GateZ0 = -11.4f, GateZ1 = -9.4f;

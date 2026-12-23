@@ -67,6 +67,9 @@ namespace PawAI.Garden.View
 
         public Func<Vector3?> PetFeet { get; set; }
 
+        /// <summary>Bán kính (m) lỗ nhìn xuyên tán lá quanh bé khi cây che mất bé (23/12).</summary>
+        public const float SeeRadius = 1.25f;
+
         private readonly Dictionary<string, Vector3> _houseAnchors = new Dictionary<string, Vector3>();
         private readonly List<GrassLod> _grass = new List<GrassLod>();
         private Camera _cam;
@@ -355,6 +358,7 @@ namespace PawAI.Garden.View
             Vector3? feet = PetFeet != null ? PetFeet() : null;
             Vector3 f = feet ?? new Vector3(0f, -100f, 0f);
             Shader.SetGlobalVector("_PawAIPet", new Vector4(f.x, f.y, f.z, 0.55f));
+            Shader.SetGlobalVector("_PawAISee", new Vector4(f.x, f.y + 0.3f, f.z, feet.HasValue ? SeeRadius : 0f));
             float t = Time.time;
             var dir = new Vector3(Mathf.Cos(0.6f + Mathf.Sin(t * 0.03f) * 0.4f), 0f, Mathf.Sin(0.6f + Mathf.Sin(t * 0.03f) * 0.4f));
             Shader.SetGlobalVector("_PawAIWind", new Vector4(dir.x, 0f, dir.z, Wind));
@@ -405,6 +409,7 @@ namespace PawAI.Garden.View
             // đi dạo / đấu trường dùng chung shader nước: tắt gợn cửa suối + chân thác của vườn (Update bật lại khi về vườn)
             Shader.SetGlobalVector("_PawAIInflow", Vector4.zero);
             Shader.SetGlobalVector("_PawAIFall", Vector4.zero);
+            Shader.SetGlobalVector("_PawAISee", Vector4.zero);
             foreach (string id in SplashIds) Shader.SetGlobalVector(id, new Vector4(0f, 0f, 0f, 99f));
         }
 

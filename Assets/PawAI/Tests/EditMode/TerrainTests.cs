@@ -118,6 +118,59 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void Bridge_SpansTheStream_AndIsWalkable()
+        {
+            // 22/12: cầu gỗ vồng bắc ngang suối. Bé bước từ bờ này sang bờ kia, không hụt chân, ván cao hơn mặt nước
+            GardenTerrain t = Make(out _);
+            Vector2 c = GardenSpots.Bridge;
+            float half = GardenSpots.BridgeLength * 0.5f, prev = t.StandHeight(c.X - half - 0.3f, c.Y);
+            int wet = 0;
+            for (float x = -half - 0.3f; x <= half + 0.3f; x += 0.05f)
+            {
+                float h = t.StandHeight(c.X + x, c.Y);
+                Assert.Less(Math.Abs(h - prev), 0.12f, "bậc ở x = " + x.ToString("0.00"));
+                prev = h;
+                if (!t.WaterSurface(new Vector2(c.X + x, c.Y), out float surface)) continue;
+                wet++;
+                Assert.Greater(h - surface, 0.2f, "ván cao hơn mặt nước ở x = " + x.ToString("0.00"));
+                Assert.Less(Math.Abs(x), half - 0.3f, "đầu cầu gác lên bờ khô");
+            }
+            Assert.Greater(wet, 5, "có suối chảy dưới cầu");
+            Assert.AreEqual(t.HeightAt(c.X, c.Y + 2f), t.StandHeight(c.X, c.Y + 2f), 1e-5f, "ngoài cầu là mặt đất");
+            foreach (float side in new[] { -1f, 1f })
+                Assert.Less(NearestPath(t, c + new Vector2(side * (half + 0.2f), 0f)), 0.45f, "có lối mòn tới đầu cầu");
+        }
+
+        [Test]
+        public void Dressing_StandsClear_OfPathsAndPlacesThePetUses()
+        {
+            GardenTerrain t = Make(out GardenLayout l);
+            Assert.GreaterOrEqual(GardenSpots.Dressing.Length, 5);
+            foreach (DressingSpot d in GardenSpots.Dressing)
+            {
+                Assert.IsTrue(l.Contains(d.At, 0.2f), d.Slot + " trong vườn");
+                Assert.IsFalse(t.WaterSurface(d.At, out _), d.Slot + " trên cạn");
+                Assert.Greater(NearestPath(t, d.At), Math.Min(d.Half.X, d.Half.Y) + 0.2f, d.Slot + " không chắn lối mòn");
+                Assert.IsFalse(GardenTerrain.OnBridge(d.At, d.Reach + 0.2f), d.Slot + " không chắn cầu");
+                foreach (GardenZone z in l.Zones) Assert.IsFalse(d.Contains(z.UsePoint, 0.35f), d.Slot + " chắn chỗ bé đứng ở " + z.Type);
+                foreach (Vector2 p in l.FarmStands) Assert.IsFalse(d.Contains(p, 0.3f), d.Slot + " chắn chỗ tưới rau");
+                foreach (Vector2 p in l.DigSpots) Assert.IsFalse(d.Contains(p, 0.3f), d.Slot + " chắn chỗ đào");
+                foreach (DecorKind k in new[] { DecorKind.Lanterns, DecorKind.Bench, DecorKind.Windmill, DecorKind.FlowerArch })
+                    Assert.Greater(Vector2.Distance(GardenSpots.Decor(k), d.At), 0.9f, d.Slot + " đụng " + k);
+                Assert.IsFalse(d.Contains(l.PetSpawn, 0.5f), d.Slot);
+                Assert.IsFalse(d.Contains(GardenSpots.BedCushion, 0.35f), d.Slot);
+                Assert.IsFalse(d.Contains(GardenSpots.BookStand, 0.35f), d.Slot);
+            }
+        }
+
+        private static float NearestPath(GardenTerrain t, Vector2 p)
+        {
+            float best = float.MaxValue;
+            foreach (List<Vector2> path in t.Paths) best = Math.Min(best, TerrainMath.PolylineDistance(path, p, out _));
+            return best;
+        }
+
+        [Test]
         public void SpotsAndStandPoints_AreDryLand()
         {
             GardenTerrain t = Make(out GardenLayout l);

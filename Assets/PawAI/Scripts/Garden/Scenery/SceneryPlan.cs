@@ -144,6 +144,7 @@ namespace PawAI.Garden.Scenery
             if (!allowWater && (Terrain.Pond.Depth(q) > 0f || Vector2.Distance(q, Terrain.Pond.Center) < Terrain.Pond.ShoreRadius((float)Math.Atan2(q.Y - Terrain.Pond.Center.Y, q.X - Terrain.Pond.Center.X)) + 0.25f + r))
                 return false;
             if (PolylineDistance(Terrain.Stream, q, out float along) < Terrain.StreamHalf(along) + 0.15f + r) return false;
+            if (GardenTerrain.OnBridge(q, r + 0.12f)) return false;
             if (PathDistance(q) < pathGap + r) return false;
             if (inside)
             {
@@ -379,6 +380,9 @@ namespace PawAI.Garden.Scenery
         {
             float cls = Math.Max(size.X, size.Z);
             if (cls < 0.16f) { size *= 0.16f / cls; cls = 0.16f; }   // nhỏ hơn nữa thì lẫn vào sỏi của nền
+            if (GardenTerrain.OnBridge(q, cls * 0.5f + 0.05f)) return;   // không đội ván cầu
+            foreach (DressingSpot d in GardenSpots.Dressing)
+                if (d.Contains(q, cls * 0.46f)) return;                   // không đè lên đèn đá, thùng nước...
             float high = size.Y * (1f - sink);
             string slot = cls < 0.35f ? "Rock_Small" : cls < 0.75f ? "Rock_Medium" : "Rock_Large";
             Add(new SceneryItem
@@ -411,7 +415,7 @@ namespace PawAI.Garden.Scenery
             var rnd = new SceneryRng(613);
             int seed = 1000;
             // bờ đá hồ: từng cụm, giữa các cụm chừa chỗ cho lau sậy + cỏ mọc ra sát nước. Phía camera (góc −1,2) đá thấp để không che mặt hồ
-            foreach ((float a0, float big, int small) in new[] { (-1.2f, 0.4f, 3), (-0.6f, 0.62f, 4), (0.05f, 0.82f, 4), (0.66f, 0.66f, 3), (1.7f, 0.95f, 4), (2.22f, 0.56f, 3) })
+            foreach ((float a0, float big, int small) in new[] { (-1.2f, 0.4f, 3), (-0.6f, 0.62f, 4), (0.05f, 0.82f, 4), (0.66f, 0.66f, 3), (1.7f, 0.95f, 4), (2.22f, 0.5f, 3) })
             {
                 float a = a0 + rnd.Range(-0.06f, 0.06f);
                 RockCluster(rnd, ref seed, pond.ShorePoint(a, 0.06f), big, small, 1f, 0.5f, true, 0.3f);
@@ -631,7 +635,7 @@ namespace PawAI.Garden.Scenery
         // chỗ đặt bụi trốn (rìa vườn + 2 bụi gần giữa), lệch quanh đó tới khi trống
         private static readonly Vector2[] HideBushPlaces =
         {
-            new Vector2(-9.0f, -5.2f), new Vector2(-3.0f, -11.6f), new Vector2(9.0f, -2.6f), new Vector2(-6.0f, 12.2f),
+            new Vector2(-9.0f, -5.2f), new Vector2(-3.0f, -11.6f), new Vector2(7.9f, -6.5f), new Vector2(-6.0f, 12.2f),
             new Vector2(5.6f, 12.0f), new Vector2(3.6f, 5.2f), new Vector2(-8.9f, 10.4f), new Vector2(8.9f, 5.0f), new Vector2(-1.2f, 12.4f),
         };
 
@@ -787,6 +791,20 @@ namespace PawAI.Garden.Scenery
             return true;
         }
 
+        /// <summary>Khóm nép sát chân món đồ: chỉ tránh nước, lối đi, trong khối món và mặt cầu (bỏ qua vùng san phẳng quanh món).</summary>
+        private void AddClumpNear(ClumpKind kind, Vector2 q, float scale, ref int seed, SceneryRng rnd)
+        {
+            if (!Terrain.Layout.Contains(q, 0.25f) || Terrain.WaterSurface(q, out _) || GardenTerrain.OnBridge(q, 0.1f) || PathDistance(q) < 0.42f) return;
+            foreach (DressingSpot d in GardenSpots.Dressing)
+                if (d.Contains(q, 0.04f)) return;
+            if (Terrain.SlopeDeg(q.X, q.Y) > 30f) return;
+            Add(new SceneryItem
+            {
+                Kind = PropKind.Clump, Slot = "Clump_" + kind, Seed = 6000 + (int)kind * 100 + Variant(q) * 4 + seed++ % 4, Pos = G(q, -0.015f), Clump = kind,
+                Yaw = rnd.Range(0f, 360f), Scale = scale * rnd.Range(0.9f, 1.1f), Inside = true,
+            }, 0f);
+        }
+
         /// <summary>Kiểu đám (0–3) theo chỗ: các khóm gần nhau cùng tông hoa, đi xa mới đổi tông.</summary>
         private static int Variant(Vector2 q) => (int)Clamp((Fbm(q.X * 0.17f + 31f, q.Y * 0.17f + 7f, 2, 1787) - 0.28f) * 9.1f, 0f, 3.99f);
 
@@ -881,6 +899,23 @@ namespace PawAI.Garden.Scenery
                 if (n < 0.42f) continue;
                 AddClump(n > 0.56f ? ClumpKind.Lavender : rnd.Chance(0.6f) ? ClumpKind.Meadow : ClumpKind.Wild, new Vector2(x, GardenTerrain.TerraceZ(x) + rnd.Range(-0.35f, 0.75f)), 0.95f, ref seed, rnd);
             }
+            // chân đồ cảnh (đèn đá, thùng nước, chậu, kệ củi, nhà chim) + 4 góc cầu gỗ: vài khóm nép vào cho món như mọc lên từ vườn
+            foreach (DressingSpot d in GardenSpots.Dressing)
+            {
+                bool shade = d.Slot == "Garden_StoneLantern" || d.Slot == "Garden_Barrel" || d.Slot == "Garden_WoodPile";
+                int n = d.Slot == "Garden_Pots" ? 3 : 5;
+                float a0 = rnd.Range(0f, 2f * Pi);
+                for (int k = 0; k < n; k++)
+                {
+                    float a = a0 + k * rnd.Range(0.6f, 1.1f);
+                    var o = new Vector2((float)Math.Cos(a), (float)Math.Sin(a));
+                    float r = d.Half.X + 0.1f;
+                    while (r < 1.2f && d.Contains(d.At + o * r, 0.1f)) r += 0.05f;
+                    AddClumpNear(shade ? (rnd.Chance(0.5f) ? ClumpKind.Fern : ClumpKind.Hosta) : k % 2 == 0 ? ClumpKind.Lavender : ClumpKind.Meadow, d.At + o * (r + rnd.Range(0.02f, 0.14f)), rnd.Range(0.62f, 0.85f), ref seed, rnd);
+                }
+            }
+            foreach ((float u, float v, ClumpKind k) in new[] { (-1.32f, 0.86f, ClumpKind.Hosta), (-1.02f, 1.0f, ClumpKind.Fern), (-1.3f, -0.88f, ClumpKind.Wild), (1.22f, 0.9f, ClumpKind.Fern), (1.42f, 0.82f, ClumpKind.Hosta), (1.18f, -0.92f, ClumpKind.Hosta), (0.92f, -0.98f, ClumpKind.Fern) })
+                AddClumpNear(k, GardenSpots.Bridge + new Vector2(u, v), 0.8f, ref seed, rnd);
             // khu tưởng niệm, trước nhà: dải hoa riêng
             GardenZone mem = l.Get(ZoneType.Memorial);
             if (mem != null)
@@ -946,6 +981,9 @@ namespace PawAI.Garden.Scenery
                 if (Math.Abs(q.X - it.Pos.X) > r || Math.Abs(q.Y - it.Pos.Z) > r) continue;
                 if (Vector2.Distance(q, new Vector2(it.Pos.X, it.Pos.Z)) < r) return true;
             }
+            if (GardenTerrain.OnBridge(q, 0.06f)) return true;
+            foreach (DressingSpot d in GardenSpots.Dressing)
+                if (d.Contains(q, 0.02f)) return true;
             if (HousePos != default && q.X - HousePos.X > -1.5f && q.X - HousePos.X < 1.75f && Math.Abs(q.Y - HousePos.Z) < 1.42f) return true;   // nhà HouseYaw 0: cửa nhìn +X
             return false;
         }

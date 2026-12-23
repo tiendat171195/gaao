@@ -82,8 +82,9 @@ namespace PawAI.Garden.Scenery
             a.CloudShadow = day * Lerp(0.42f, 0.12f, Smooth(0.7f, 1f, Math.Max(cloud, rain)));
             a.CloudSpeed = 1.2f + 3.5f * a.Wind;
             a.FogEnd = Lerp(210f, 115f, Math.Max(rain, Smooth(0.75f, 1f, cloud) * 0.3f));
-            // vệt nắng: nắng xiên (5–40°) rõ nhất, trưa (≥ 65°) còn chút, mặt trời dưới chân trời thì tắt
-            float slant = sunPitch <= 2f ? 0f : sunPitch < 8f ? Smooth(2f, 8f, sunPitch) : 1f - 0.65f * Smooth(40f, 65f, sunPitch);
+            // vệt nắng: nắng xiên (25–45°) rõ nhất, trưa (≥ 65°) còn chút. Mặt trời thấp hơn nữa thì vệt nắng gần nằm ngang,
+            // camera nhìn từ trên xuống chỉ thấy 1 dải mờ vắt qua vườn: tắt dần (22/12)
+            float slant = Smooth(14f, 25f, sunPitch) * (1f - 0.65f * Smooth(45f, 68f, sunPitch));
             float clear = 1f - Smooth(0.35f, 0.8f, cloud);
             a.Shafts = Clamp01(day * clear * slant * (1f - rain) * (w.Rainbow ? 1.2f : 1f));
             a.Motes = Clamp01(day * (1f - rain) * (0.35f + 0.65f * a.Shafts));

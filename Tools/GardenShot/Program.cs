@@ -38,6 +38,12 @@ namespace GardenShot
             ["stream"] = (7.5f, 5.0f, 0f, 46f, 8f),
             ["fall"] = (7.9f, 7.0f, 62f, 34f, 5.5f),
             ["far"] = (0f, 0.5f, 0f, 50f, 20f),
+            ["mill"] = (-7.6f, 9.6f, 0f, 38f, 7.5f),
+            ["arch"] = (-1.4f, -5.2f, 0f, 38f, 6f),
+            ["memorial"] = (7.8f, 11.4f, 0f, 40f, 6.5f),
+            ["bench"] = (5.4f, 4.6f, 0f, 40f, 7.5f),
+            ["bed"] = (-8.2f, -1.4f, 0f, 42f, 7f),
+            ["bridge"] = (7.4f, 5.2f, 8f, 36f, 6f),
         };
 
         public static int Main(string[] args)
@@ -73,6 +79,7 @@ namespace GardenShot
             bool Has(string f) => args.Contains(f);
             var decor = new List<DecorKind> { DecorKind.Bench, DecorKind.Lanterns };
             if (!Has("-windmill")) decor.Add(DecorKind.Windmill);
+            if (!Has("-arch")) decor.Add(DecorKind.FlowerArch);
             foreach (DecorKind d in decor) DecorBuilder.Build(d, built.Obstacles);
             FarmView.Build(parent.transform, built.Obstacles, layout, Farm(), () => pet);
             var weather = new GameObject("Weather").AddComponent<WeatherView>();
@@ -83,7 +90,9 @@ namespace GardenShot
             var cat = new GameObject("Pet").AddComponent<ActorModel>();
             cat.Path = "Pets/Species/Cat_Teen";
             cat.Height = 0.62f;
-            cat.transform.position = new NVec2(0.35f, -2.6f).ToGarden();
+            string at = args.FirstOrDefault(a => a.StartsWith("-pet="));   // -pet=7.4,5.95: chỗ bé đứng (mặt cầu, sau gốc cây...)
+            float[] xz = at?.Substring(5).Split(',').Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+            cat.transform.position = (xz != null ? new NVec2(xz[0], xz[1]) : new NVec2(0.35f, -2.6f)).ToGarden();
             cat.transform.rotation = Quaternion.Euler(0f, 158f, 0f);
             built.Scenery.PetFeet = () => cat.transform.position;
 

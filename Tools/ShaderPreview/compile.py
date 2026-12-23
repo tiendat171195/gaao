@@ -106,7 +106,10 @@ def main():
             ps = passes(src)
             for i, (name, inc, body) in enumerate(ps):
                 target = os.path.join(out, f[:-7]) if out and i == 0 else None
-                errs += compile_pass(f[:-7] + "_" + name, inc, body, [], tmp, target)
+                lights = ["_ADDITIONAL_LIGHTS"] if "_ADDITIONAL_LIGHTS" in body else []   # bản có đèn điểm: bản xem trước dùng bản này
+                errs += compile_pass(f[:-7] + "_" + name, inc, body, lights, tmp, target)
+                if lights and not out:
+                    errs += compile_pass(f[:-7] + "_" + name, inc, body, [], tmp)
             if out:
                 json.dump(defaults(src), open(os.path.join(out, f[:-7] + ".props.json"), "w"))
             print(("ĐẠT  " if not errs else "LỖI  ") + f + " (%d pass)" % len(ps))

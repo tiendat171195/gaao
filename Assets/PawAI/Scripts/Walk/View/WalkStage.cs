@@ -288,6 +288,7 @@ namespace PawAI.Walk.View
             // vườn (đang dừng) vẫn đẩy giá trị chung cho shader mỗi khung hình: đè lại theo cảnh đi dạo
             Vector3 f = _pet.Feet;
             Shader.SetGlobalVector("_PawAIPet", new Vector4(f.x, f.y, f.z, 0.55f));
+            Shader.SetGlobalVector("_PawAISee", new Vector4(f.x, f.y + 0.3f, f.z, GardenScenery.SeeRadius));
             Shader.SetGlobalVector("_PawAIRipple", Vector4.zero);
         }
 

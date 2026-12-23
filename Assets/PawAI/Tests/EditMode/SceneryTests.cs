@@ -46,6 +46,57 @@ namespace PawAI.Tests
             return SceneryMeshes.For(std);
         }
 
+        // ------------------------------------------------------------------ cầu gỗ + đồ cảnh cố định (22/12)
+
+        [Test]
+        public void Dressing_NothingGrowsInside_BridgeStaysClear()
+        {
+            SceneryPlan p = Plan();
+            foreach (SceneryItem it in p.Items)
+            {
+                if (!it.Inside || it.Kind == PropKind.FenceRails) continue;
+                Vector2 q = XZ(it.Pos);
+                foreach (DressingSpot d in GardenSpots.Dressing) Assert.IsFalse(d.Contains(q), it.Slot + " mọc trong " + d.Slot + " ở " + it.Pos);
+                if (it.Kind != PropKind.House) Assert.IsFalse(GardenTerrain.OnBridge(q), it.Slot + " đội ván cầu ở " + it.Pos);
+                if (it.Block > 0f) Assert.IsFalse(GardenTerrain.OnBridge(q, it.Block * 0.8f), it.Slot + " chắn cầu ở " + it.Pos);
+            }
+            Assert.AreEqual(SceneryPlan.HideBushCount, p.HideBushes.Count, "đủ bụi cho bé trốn");
+        }
+
+        [Test]
+        public void DressingPlants_ClimbTheirFrames_AndStayLight()
+        {
+            // cây leo dựng bằng code phải ôm đúng khung model (vòm 2,1 × 2,9 m, cối xay 2,2 × 3,7 m)
+            foreach ((string slot, MeshData m, int budget) in new[]
+            {
+                ("Decor_FlowerArch", DressingGen.ArchRoses(5), 3500), ("Decor_Windmill", DressingGen.MillIvy(5), 1800), ("Garden_Pots", DressingGen.PotPlants(5), 900),
+            })
+            {
+                Assert.IsFalse(m.IsEmpty, slot);
+                Assert.LessOrEqual(m.TriangleCount, budget, slot);
+                Bounds(m, out Vector3 min, out Vector3 max);
+                Vector3 size = PawAI.Core.PropCatalog.Get(slot).Size;
+                Assert.Greater(min.Y, -0.3f, slot + " (gốc cắm xuống đất)");
+                Assert.Less(max.Y, size.Y + 0.75f, slot);
+                Assert.Less(Math.Max(Math.Abs(min.X), Math.Abs(max.X)), size.X * 0.5f + 0.45f, slot);
+                Assert.Less(Math.Max(Math.Abs(min.Z), Math.Abs(max.Z)), size.Z * 0.5f + 0.45f, slot);
+            }
+        }
+
+        [Test]
+        public void BridgeCollider_MatchesTheDeckHeight()
+        {
+            MeshData m = DressingGen.BridgeCollider();
+            int top = 0;
+            for (int i = 0; i < m.Pos.Count; i++)
+            {
+                if (i % 4 >= 2) continue;   // mỗi hàng 4 đỉnh: 2 trên, 2 dưới
+                top++;
+                Assert.AreEqual(GardenSpots.BridgeDeck(m.Pos[i].X), m.Pos[i].Y, 0.03f, "ván ở x = " + m.Pos[i].X);
+            }
+            Assert.Greater(top, 8);
+        }
+
         // ------------------------------------------------------------------ bản bố trí
 
         [Test]

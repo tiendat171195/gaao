@@ -23,7 +23,7 @@ function program(vs, fs, name) {
   for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) {
     const q = gl.getActiveUniform(p, i), loc = gl.getUniformLocation(p, q.name);
     if (q.type === gl.SAMPLER_2D) { const m = /^SPIRV_Cross_Combined(_\w+?)sampler/.exec(q.name); tex[m ? m[1] : q.name] = loc; }
-    else (u[q.name.split('.').pop()] = u[q.name.split('.').pop()] || []).push({ loc, type: q.type });   // cùng biến nằm ở cả 2 tầng shader
+    else { const k = q.name.split('.').pop().replace('[0]', ''); (u[k] = u[k] || []).push({ loc, type: q.type, n: q.size }); }   // cùng biến nằm ở cả 2 tầng shader
   }
   for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i++) { const q = gl.getActiveAttrib(p, i); a[q.name.replace(/^v_/, '')] = gl.getAttribLocation(p, q.name); }
   return { p, u, tex, a, name };
@@ -44,7 +44,7 @@ async function shader(n) {
 function set(sh, name, v) {
   if (!sh.u[name] || v === undefined || v === null) return;
   const a = Array.isArray(v) || v instanceof Float32Array ? v : [v];
-  for (const q of sh.u[name]) switch (q.type) {
+  for (const q of sh.u[name]) if (q.n > 1) gl.uniform4fv(q.loc, a); else switch (q.type) {   // mảng: chỉ có mảng đèn điểm (float4)
     case gl.FLOAT: gl.uniform1f(q.loc, a[0]); break;
     case gl.FLOAT_VEC2: gl.uniform2f(q.loc, a[0], a[1]); break;
     case gl.FLOAT_VEC3: gl.uniform3f(q.loc, a[0], a[1], a[2]); break;
@@ -256,7 +256,9 @@ window.shot = async function (name, camName, o = {}) {
   gl.viewport(0, 0, W, H); gl.clearColor(L.fog[0], L.fog[1], L.fog[2], 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.frontFace(gl.CW); gl.cullFace(gl.BACK);
 
-  const globals = { _Time: [T / 20, T, T * 2, T * 3], unity_MatrixVP: VP, _WorldSpaceCameraPos: cam.eye, unity_FogParams: [L.fogStart, L.fogEnd, 1, 0], unity_FogColor: L.fog, _ProjZ: [-P[10], P[11], 0, 0],
+  const near = (L.lights || []).map(l => ({ ...l, d: Math.hypot(l.at[0] - cam.look[0], l.at[2] - cam.look[2]) })).sort((a, b) => a.d - b.d).slice(0, 8), pos = new Float32Array(32), col = new Float32Array(32);
+  near.forEach((l, i) => { pos.set([...l.at, 1 / (l.range * l.range)], i * 4); col.set([...l.color.slice(0, 3), 1], i * 4); });
+  const globals = { _PvLightPos: pos, _PvLightCol: col, _PvLightCount: near.length, _Time: [T / 20, T, T * 2, T * 3], unity_MatrixVP: VP, _WorldSpaceCameraPos: cam.eye, unity_FogParams: [L.fogStart, L.fogEnd, 1, 0], unity_FogColor: L.fog, _ProjZ: [-P[10], P[11], 0, 0],
     _MainLightPosition: [...L.toSun, 0], _MainLightColor: L.sun, _MainLightWorldToShadow: SVP, _MainLightShadowParams: [L.shadow, 1 / SM, 0.0012, 0],
     _AmbSky: L.ambSky, _AmbEquator: L.ambSide, _AmbGround: L.ambGround, ...L.globals, ...(o.globals || {}) };
   const draws = [];

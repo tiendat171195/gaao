@@ -1,6 +1,8 @@
 using PawAI.Core;
 using PawAI.Core.Unity;
+using PawAI.Garden.Scenery;
 using UnityEngine;
+using UnityEngine.Rendering;
 using NVec2 = System.Numerics.Vector2;
 
 namespace PawAI.Garden.View
@@ -51,6 +53,12 @@ namespace PawAI.Garden.View
         private static void ModelParts(DecorKind kind, Transform t, PropMount m)
         {
             Vector3 c = (m.Min + m.Max) * 0.5f;
+            // khung gỗ / thân cối là model, cây leo mọc bằng code (dùng chung ảnh lá + gió của vườn); model khác cỡ chuẩn thì bỏ phần cây
+            if (m.Slot.Exact && Mathf.Abs(m.Fit.localScale.x - 1f) < 1e-3f && SceneryUnity.ShadersReady)
+            {
+                if (kind == DecorKind.FlowerArch) SceneryUnity.Spawn(DressingGen.ArchRoses(3), t, "Roses", ShadowCastingMode.On);
+                else if (kind == DecorKind.Windmill) SceneryUnity.Spawn(DressingGen.MillIvy(5), t, "Ivy", ShadowCastingMode.On);
+            }
             switch (kind)
             {
                 case DecorKind.Lanterns:

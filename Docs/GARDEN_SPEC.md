@@ -78,30 +78,30 @@ Cỡ chuẩn = khung bao của khuôn lúc Scale = 1 (rộng X × cao Y × sâu 
 | `Tree_Pine` | Cây thông | 9 | 3,20 × 4,32 × 3,21 | −0,10 | hệ số cỡ cây (0,75–1,22 lần) | 1.170 | ≤ 4.000 |
 | `Tree_Cherry` | Cây anh đào | 1 | 3,49 × 3,27 × 4,02 | −0,09 | hệ số cỡ cây (1,10 lần) | 2.001 | ≤ 5.000 |
 | `Tree_Willow` | Cây liễu rủ | 1 | 3,77 × 3,64 × 4,06 | −0,08 | hệ số cỡ cây (1,00 lần) | 2.281 | ≤ 5.000 |
-| `FarTree_Broadleaf` | Cây xa lá rộng (rừng ngoài rào) | 50 | 2,51 × 5,09 × 2,74 | 0,00 | hệ số cỡ cây (1,10–1,89 lần) | 194 | ≤ 400 |
-| `FarTree_Pine` | Thông xa (rừng ngoài rào) | 210 | 3,25 × 5,94 × 3,55 | 0,00 | hệ số cỡ cây (1,10–1,90 lần) | 124 | ≤ 150 |
+| `FarTree_Broadleaf` | Cây xa lá rộng (rừng ngoài rào) | 49 | 2,51 × 5,09 × 2,74 | 0,00 | hệ số cỡ cây (1,10–1,89 lần) | 194 | ≤ 400 |
+| `FarTree_Pine` | Thông xa (rừng ngoài rào) | 211 | 3,25 × 5,94 × 3,55 | 0,00 | hệ số cỡ cây (1,10–1,90 lần) | 124 | ≤ 150 |
 | `Bush_Round` | Bụi lá tròn | 39 | 1,14 × 0,83 × 1,00 | −0,15 | bán kính bụi (0,76–1,87 lần) | 256 | ≤ 400 |
-| `Bush_Flower` | Bụi hoa cẩm tú cầu | 17 | 1,09 × 0,90 × 1,13 | −0,19 | bán kính bụi (0,76–1,86 lần) | 458 | ≤ 500 |
-| `Rock_Small` | Đá nhỏ (cuội) | 56 | 0,30 × 0,19 × 0,24 | 0,00 | cỡ hòn đá (0,75–1,14 lần) | 318 | ≤ 350 |
-| `Rock_Medium` | Đá vừa | 43 | 0,60 × 0,44 × 0,53 | 0,00 | cỡ hòn đá (0,59–1,24 lần) | 500 | ≤ 550 |
+| `Bush_Flower` | Bụi hoa cẩm tú cầu | 18 | 1,09 × 0,90 × 1,13 | −0,19 | bán kính bụi (0,76–1,86 lần) | 458 | ≤ 500 |
+| `Rock_Small` | Đá nhỏ (cuội) | 51 | 0,30 × 0,19 × 0,24 | 0,00 | cỡ hòn đá (0,75–1,14 lần) | 318 | ≤ 350 |
+| `Rock_Medium` | Đá vừa | 41 | 0,60 × 0,44 × 0,53 | 0,00 | cỡ hòn đá (0,59–1,24 lần) | 500 | ≤ 550 |
 | `Rock_Large` | Đá lớn (chìm 1 phần dưới đất) | 38 | 1,00 × 0,63 × 0,97 | 0,00 | cỡ hòn đá (0,75–1,59 lần) | 720 | ≤ 800 |
-| `Stone_Step` | Phiến đá lát lối mòn | 147 | 0,34 × 0,07 × 0,30 | −0,03 | cỡ phiến đá (0,84–1,11 lần) | 168 | ≤ 240 |
-| `Flower_Daisy` | Hoa cúc trắng | 44 | 0,13 × 0,20 × 0,12 | −0,00 | hệ số cỡ khóm (0,81–1,25 lần) | 13 | ≤ 120 |
-| `Flower_Poppy` | Hoa anh túc đỏ | 28 | 0,15 × 0,38 × 0,15 | −0,00 | hệ số cỡ khóm (1,00–1,28 lần) | 13 | ≤ 120 |
-| `Flower_Bluebell` | Hoa chuông xanh | 63 | 0,15 × 0,26 × 0,14 | −0,00 | hệ số cỡ khóm (0,86–1,29 lần) | 21 | ≤ 150 |
-| `Flower_Lavender` | Oải hương | 48 | 0,08 × 0,31 × 0,09 | 0,00 | hệ số cỡ khóm (0,86–1,30 lần) | 18 | ≤ 120 |
-| `Flower_Buttercup` | Hoa mao lương vàng | 39 | 0,09 × 0,20 × 0,09 | −0,00 | hệ số cỡ khóm (0,80–1,27 lần) | 13 | ≤ 120 |
-| `Plant_Reeds` | Khóm lau sậy bờ hồ | 7 | 1,00 × 0,92 × 1,01 | −0,00 | hệ số cỡ khóm (0,81–1,07 lần) | 86 | ≤ 300 |
+| `Stone_Step` | Phiến đá lát lối mòn | 192 | 0,34 × 0,07 × 0,30 | −0,03 | cỡ phiến đá (0,84–1,11 lần) | 168 | ≤ 240 |
+| `Flower_Daisy` | Hoa cúc trắng | 45 | 0,13 × 0,20 × 0,12 | −0,00 | hệ số cỡ khóm (0,81–1,25 lần) | 13 | ≤ 120 |
+| `Flower_Poppy` | Hoa anh túc đỏ | 29 | 0,15 × 0,38 × 0,15 | −0,00 | hệ số cỡ khóm (1,00–1,28 lần) | 13 | ≤ 120 |
+| `Flower_Bluebell` | Hoa chuông xanh | 58 | 0,15 × 0,26 × 0,14 | −0,00 | hệ số cỡ khóm (0,86–1,29 lần) | 21 | ≤ 150 |
+| `Flower_Lavender` | Oải hương | 41 | 0,08 × 0,31 × 0,09 | 0,00 | hệ số cỡ khóm (0,86–1,30 lần) | 18 | ≤ 120 |
+| `Flower_Buttercup` | Hoa mao lương vàng | 34 | 0,09 × 0,20 × 0,09 | −0,00 | hệ số cỡ khóm (0,80–1,27 lần) | 13 | ≤ 120 |
+| `Plant_Reeds` | Khóm lau sậy bờ hồ | 7 | 0,85 × 0,96 × 0,93 | −0,00 | hệ số cỡ khóm (0,81–1,07 lần) | 86 | ≤ 300 |
 | `Plant_LilyPad` | Lá súng (nổi trên mặt nước) | 18 | 0,40 × 0,07 × 0,40 | 0,01 | cỡ lá (0,86–1,30 lần) | 136 | ≤ 160 |
-| `Plant_Lotus` | Khóm sen (lá tròn nổi + lá vươn cao + bông sen hồng) | 4 | 0,76 × 0,51 × 0,96 | −0,00 | hệ số cỡ khóm (0,91–1,07 lần) | 653 | ≤ 1.500 |
+| `Plant_Lotus` | Khóm sen (lá tròn nổi + lá vươn cao + bông sen hồng) | 4 | 0,93 × 0,54 × 0,83 | −0,00 | hệ số cỡ khóm (0,91–1,07 lần) | 546 | ≤ 1.500 |
 | `Plant_Mushroom` | Cụm nấm nhỏ | 19 | 0,10 × 0,09 × 0,09 | 0,00 | hệ số cỡ cụm (0,84–1,18 lần) | 108 | ≤ 150 |
-| `Clump_Lavender` | Khóm oải hương | 101 | 0,70 × 0,42 × 0,66 | 0,00 | hệ số cỡ khóm | 20 | ≤ 200 |
-| `Clump_Meadow` | Khóm hoa đồng nội | 225 | 0,50 × 0,38 × 0,47 | −0,00 | hệ số cỡ khóm | 56 | ≤ 200 |
-| `Clump_Fern` | Khóm dương xỉ | 20 | 0,70 × 0,15 × 0,70 | 0,01 | hệ số cỡ khóm | 112 | ≤ 250 |
-| `Clump_Hosta` | Khóm ngọc trâm lá to | 14 | 0,66 × 0,14 × 0,54 | 0,00 | hệ số cỡ khóm | 144 | ≤ 250 |
-| `Clump_Wild` | Bụi cỏ bông | 98 | 0,69 × 0,56 × 0,69 | 0,00 | hệ số cỡ khóm | 16 | ≤ 200 |
-| `Clump_Petals` | Thảm cánh anh đào rụng | 4 | 1,03 × 0,01 × 1,00 | 0,03 | hệ số cỡ khóm | 6 | ≤ 20 |
-| `Clump_Leaves` | Thảm lá rụng | 18 | 1,21 × 0,01 × 1,20 | 0,03 | hệ số cỡ khóm | 6 | ≤ 20 |
+| `Clump_Lavender` | Khóm oải hương | 108 | 0,68 × 0,44 × 0,64 | 0,00 | hệ số cỡ khóm | 20 | ≤ 200 |
+| `Clump_Meadow` | Khóm hoa đồng nội | 239 | 0,50 × 0,39 × 0,51 | −0,00 | hệ số cỡ khóm | 60 | ≤ 200 |
+| `Clump_Fern` | Khóm dương xỉ | 39 | 0,72 × 0,15 × 0,79 | 0,01 | hệ số cỡ khóm | 112 | ≤ 250 |
+| `Clump_Hosta` | Khóm ngọc trâm lá to | 16 | 0,58 × 0,13 × 0,61 | 0,00 | hệ số cỡ khóm | 144 | ≤ 250 |
+| `Clump_Wild` | Bụi cỏ bông | 93 | 0,68 × 0,58 × 0,68 | 0,00 | hệ số cỡ khóm | 16 | ≤ 200 |
+| `Clump_Petals` | Thảm cánh anh đào rụng | 4 | 1,10 × 0,01 × 1,42 | 0,03 | hệ số cỡ khóm | 6 | ≤ 20 |
+| `Clump_Leaves` | Thảm lá rụng | 23 | 1,23 × 0,01 × 1,22 | 0,03 | hệ số cỡ khóm | 6 | ≤ 20 |
 | `Fence_Post` | Cột rào gỗ | 47 | 0,12 × 1,04 × 0,12 | −0,12 | không co giãn | 28 | ≤ 60 |
 | `Fence_GatePost` | Cột cổng có đèn lồng (lối Thám hiểm) | 2 | 0,28 × 1,93 × 0,28 | −0,08 | không co giãn | 240 | ≤ 600 |
 | `Fence_Rails` | Đoạn thanh rào giữa 2 cột | 48 | 2,06 × 0,42 × 0,03 | 0,27 | giãn dọc X cho vừa 2 cột, nghiêng theo dốc | 24 | ≤ 60 |

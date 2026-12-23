@@ -34,6 +34,7 @@
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenGround.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenBuilder.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/DecorBuilder.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenDressing.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/FarmView.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/DayNightView.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenAtmosphere.cs" />

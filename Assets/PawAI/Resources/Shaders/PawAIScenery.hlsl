@@ -2,6 +2,7 @@
 // Biến toàn cục do C# đặt bằng Shader.SetGlobal* (GardenScenery / DayNightView / PondBathView):
 //   _PawAIWind       xyz = hướng gió (đơn vị, mặt phẳng ngang), w = sức gió 0..1 (trời mưa gió mạnh hơn)
 //   _PawAIPet        xyz = chân bé (thế giới), w = bán kính cỏ rạp quanh bé (m)
+//   _PawAISee        xyz = giữa thân bé, w = bán kính lỗ nhìn xuyên tán lá (m, 0 = tắt): lá che mất bé thì thưa đi quanh bé
 //   _PawAINight      0 = ban ngày .. 1 = đêm (kính cửa sổ, đèn lồng tự sáng)
 //   _PawAIWater      x = độ cao mặt nước hồ, y z = tâm hồ (x, z), w = bán kính hồ
 //   _PawAIRipple     xyz = chỗ gợn sóng (bé dưới nước), w = độ mạnh 0..1
@@ -19,6 +20,7 @@
 
 float4 _PawAIWind;
 float4 _PawAIPet;
+float4 _PawAISee;
 float _PawAINight;
 float4 _PawAIWater;
 float4 _PawAIRipple;
@@ -97,6 +99,26 @@ void PawAIWetten(inout half3 albedo, inout half gloss, float3 N)
     gloss = max(gloss, wet * 0.55);
 }
 
+// Tán lá che mất bé (23/12: rặng liễu phủ lên cầu gỗ): lá nằm giữa camera và bé thưa dần thành chấm quanh bé, ngoài lỗ nhìn vẫn nguyên tán.
+// Tính ở đỉnh lưới. Trả về phần lá giữ lại: 1 = nguyên, 0 = bỏ hẳn (ngay trước mặt bé).
+half PawAISeeThrough(float3 positionWS)
+{
+    if (_PawAISee.w <= 0.01) return 1.0;
+    float3 toPet = _PawAISee.xyz - _WorldSpaceCameraPos;
+    float len = length(toPet);
+    if (len < 1.0 || len > 40.0) return 1.0;
+    float3 dir = toPet / len, d = positionWS - _WorldSpaceCameraPos;
+    float along = dot(d, dir);
+    float off = length(d - dir * along) * len / max(along, 0.5);   // lệch khỏi tia nhìn, quy về chỗ bé đứng
+    return 1.0 - smoothstep(0.55, 1.3, len - along) * smoothstep(_PawAISee.w, _PawAISee.w * 0.45, off);
+}
+
+// Chấm nhiễu đều theo điểm ảnh, so với phần giữ lại để bỏ bớt điểm lá.
+half PawAISeeDither(float4 positionCS)
+{
+    return frac(52.9829189 * frac(dot(positionCS.xy, float2(0.06711056, 0.00583715))));
+}
+
 // Cỏ / lá thấp rạp ra quanh bé (bé đi tới đâu cỏ dạt tới đó).
 float3 PawAIPetPush(float3 positionWS, float weight)
 {
@@ -171,7 +193,7 @@ half3 PawAILight(half3 albedo, float3 positionWS, float3 N, float4 positionCS, h
     uint pixelLightCount = GetAdditionalLightsCount();
     LIGHT_LOOP_BEGIN(pixelLightCount)
         Light al = GetAdditionalLight(lightIndex, positionWS);
-        half a = al.distanceAttenuation * al.shadowAttenuation;
+        half a = min(al.distanceAttenuation, 2.5) * al.shadowAttenuation;   // sát bóng đèn: chặn lại cho vỏ đèn khỏi cháy trắng
         col += albedo * al.color * (saturate((dot(N, al.direction) + wrap) / (1.0 + wrap)) * a);
     LIGHT_LOOP_END
 #endif

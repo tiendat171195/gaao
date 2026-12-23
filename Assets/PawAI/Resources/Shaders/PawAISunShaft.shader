@@ -1,5 +1,6 @@
 // Vườn sống động — vệt nắng xuyên tán cây (god ray giả, nhẹ máy): tấm dải cộng sáng, mềm 2 mép (UV0.x 0..1 ngang),
-// đậm ở trên (UV0.y = 1, sát tán cây) nhạt dần xuống đất (UV0.y = 0), lăn tăn bụi phấn trôi trong vệt nắng.
+// đậm ở trên (UV0.y = 1, sát tán cây) tan dần xuống đất (UV0.y = 0). Trong 1 tấm là nhiều tia mảnh đậm nhạt xen nhau, trôi chậm theo lá lay
+// (22/12: trước là 1 tấm trắng đục đều + chấm to, nhìn như lớp sương dán lên cỏ). Bụi phấn trong nắng: GardenAtmosphere.EmitMotes.
 // Mờ đi khi camera nhìn dọc theo tấm (không lộ cạnh), khi tới gần camera, và tắt hẳn khi _Intensity = 0 (đêm, mưa, u ám).
 // Màu đỉnh RGB = màu nắng, A = độ đậm riêng từng vệt. GardenAtmosphere đặt _Intensity / _Color theo giờ + thời tiết.
 Shader "PawAI/SunShaft"
@@ -68,26 +69,24 @@ Shader "PawAI/SunShaft"
                 return o;
             }
 
-            float ShaftHash(float2 p)
+            float ShaftNoise(float x)
             {
-                return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
+                float i = floor(x), f = frac(x);
+                f = f * f * (3.0 - 2.0 * f);
+                return lerp(frac(sin(i * 127.1) * 43758.5453), frac(sin((i + 1.0) * 127.1) * 43758.5453), f);
             }
 
             half4 Frag(Varyings i) : SV_Target
             {
                 if (_Intensity <= 0.001) return 0;
                 float t = _Time.y;
-                half across = smoothstep(0.0, 0.35, i.uv.x) * smoothstep(1.0, 0.65, i.uv.x);
-                half down = smoothstep(0.0, 0.55, i.uv.y) * smoothstep(1.0, 0.92, i.uv.y);
-                // vệt sáng chập chờn nhẹ (lá đung đưa che bớt nắng)
-                half flicker = 0.82 + 0.18 * sin(t * 1.3 + i.positionWS.x * 2.0 + i.uv.x * 5.0);
-                // bụi phấn: chấm nhỏ trôi chậm xuống trong vệt nắng
-                float2 g = float2(i.uv.x * 14.0, i.uv.y * 22.0 + t * 0.35);
-                float2 c = floor(g);
-                float2 f = frac(g) - 0.5;
-                half mote = ShaftHash(c) > 0.86 ? saturate(1.0 - length(f) * 3.2) : 0.0;
-                half a = across * down * flicker * i.color.a * i.fade * _Intensity;
-                half3 col = _Color.rgb * i.color.rgb * (a * 0.22 + mote * a * 0.9);
+                half across = smoothstep(0.0, 0.3, i.uv.x) * smoothstep(1.0, 0.7, i.uv.x);
+                half down = smoothstep(0.0, 0.8, i.uv.y) * smoothstep(1.0, 0.8, i.uv.y);
+                // tia mảnh lọt qua kẽ lá: 2 lớp vân ngang trôi ngược nhau (lá đung đưa che bớt nắng)
+                float seed = i.color.a * 37.0;
+                half rays = smoothstep(0.42, 0.85, ShaftNoise(i.uv.x * 6.0 + seed + t * 0.07)) + 0.6 * smoothstep(0.45, 0.9, ShaftNoise(i.uv.x * 15.0 + seed * 3.0 - t * 0.11));
+                half a = across * down * rays * i.color.a * i.fade * _Intensity;
+                half3 col = _Color.rgb * half3(1.0, 0.86, 0.5) * i.color.rgb * (a * 0.1);   // vàng ấm, rất nhẹ: cộng trắng lên lá thành ra khói
                 col = MixFogColor(col, half3(0, 0, 0), i.fogFactor);
                 return half4(col, 0);
             }

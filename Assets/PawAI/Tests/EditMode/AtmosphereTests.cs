@@ -65,15 +65,16 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void SunShafts_StrongestWhenSunIsLow()
+        public void SunShafts_StrongestWhenSunIsSlanted()
         {
-            var morning = Atmosphere.Compute(Sunny, 0f, 0f, 18f);
+            var morning = Atmosphere.Compute(Sunny, 0f, 0f, 30f);
+            Assert.That(Atmosphere.Compute(Sunny, 0f, 0f, 10f).Shafts, Is.EqualTo(0f), "mặt trời sát chân trời: vệt nắng nằm ngang thành dải mờ vắt qua vườn, tắt");
             var noon = Atmosphere.Compute(Sunny, 0f, 0f, 75f);
             var set = Atmosphere.Compute(Sunny, 0f, 0f, 0f);
             Assert.That(morning.Shafts, Is.GreaterThan(noon.Shafts));
             Assert.That(noon.Shafts, Is.GreaterThan(0f), "trưa vẫn còn chút vệt nắng");
             Assert.That(set.Shafts, Is.EqualTo(0f), "mặt trời dưới chân trời thì tắt");
-            var overcast = Atmosphere.Compute(new WeatherNow { Day = WeatherKind.Cloudy, Cloud01 = 0.95f }, 0f, 0f, 18f);
+            var overcast = Atmosphere.Compute(new WeatherNow { Day = WeatherKind.Cloudy, Cloud01 = 0.95f }, 0f, 0f, 30f);
             Assert.That(overcast.Shafts, Is.LessThan(morning.Shafts * 0.3f), "u ám thì gần như không có vệt nắng");
         }
 

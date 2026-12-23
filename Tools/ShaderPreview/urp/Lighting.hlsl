@@ -60,6 +60,29 @@ Light GetMainLight(float4 shadowCoord)
     return l;
 }
 
+// Đèn điểm (đèn bão, đèn đá, đèn lồng ban đêm): tối đa 8, suy giảm như URP (1/d² × cửa sổ mờ ở mép tầm chiếu)
+float4 _PvLightPos[8];         // xyz = chỗ, w = 1 / tầm²
+float4 _PvLightCol[8];
+float _PvLightCount;
+
+int GetAdditionalLightsCount() { return (int)_PvLightCount; }
+
+Light GetAdditionalLight(uint i, float3 positionWS)
+{
+    float3 d = _PvLightPos[i].xyz - positionWS;
+    float d2 = max(dot(d, d), 1e-5);
+    float f = d2 * _PvLightPos[i].w, k = saturate(1.0 - f * f);
+    Light l;
+    l.direction = d / sqrt(d2);
+    l.color = _PvLightCol[i].rgb;
+    l.distanceAttenuation = k * k / d2;
+    l.shadowAttenuation = 1.0;
+    return l;
+}
+
+#define LIGHT_LOOP_BEGIN(n) for (uint lightIndex = 0u; lightIndex < (uint)n; lightIndex++) {
+#define LIGHT_LOOP_END }
+
 // Môi trường kiểu Trilight của Unity (gần đúng SH bậc 2)
 half3 SampleSH(float3 n)
 {

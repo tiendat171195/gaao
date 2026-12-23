@@ -103,7 +103,11 @@ namespace PawAI.Garden.View
             BuildFireflies(layout);
             if (built != null)
             {
-                if (built.NightLamp != null)   // đèn nấm: mũ hồng ấm + chấm trắng tự sáng, đèn điểm soi ổ ngủ
+                var warm = new Color(1f, 0.76f, 0.46f);
+                bool night = GlowModel(built.NightLamp, new Vector3(0.215f, 0.7f, 0f), warm, 3.6f, 1.3f);   // đèn bão cạnh ổ ngủ
+                bool hut = GlowModel(built.HutLamp, Vector3.zero, warm, 4.2f, 1.2f);                          // đèn treo cửa nhà: soi khay đồ ăn
+                GlowModel(built.StoneLamp, new Vector3(0f, 0.68f, 0f), new Color(1f, 0.72f, 0.42f), 3.8f, 1.1f);   // đèn đá bên hồ
+                if (built.NightLamp != null && !night)   // bản khối: đèn nấm mũ hồng ấm + chấm trắng tự sáng
                 {
                     var parts = new List<Renderer>();
                     var glow = new List<Material>();
@@ -116,7 +120,7 @@ namespace PawAI.Garden.View
                     }
                     AddLamp(built.NightLamp, parts, glow, new Vector3(0f, 0.65f, 0f), new Color(1f, 0.74f, 0.62f), 3.4f, 1.3f);
                 }
-                if (built.HutLamp != null)   // đèn lồng chòi ăn: soi khay táo để tối vẫn kéo táo cho bé ăn được
+                if (built.HutLamp != null && !hut)   // bản khối: đèn lồng nhỏ
                 {
                     Transform core = built.HutLamp.Find("Core");
                     Renderer r = core != null ? core.GetComponent<Renderer>() : null;
@@ -314,6 +318,19 @@ namespace PawAI.Garden.View
         }
 
         // ------------------------------------------------------------------ đèn tự sáng (nấm cạnh ổ, đèn lồng chòi ăn)
+
+        /// <summary>Đèn là model có phần "Glow" (bóng thủy tinh / ô giấy): tối thì phần đó tự sáng màu lửa ấm + đèn điểm. false = không có phần đó.</summary>
+        private bool GlowModel(Transform lamp, Vector3 at, Color light, float range, float intensity)
+        {
+            Transform part = PropModels.FindPart(lamp, "Glow");
+            if (part == null) return false;
+            var parts = new List<Renderer>(part.GetComponentsInChildren<Renderer>(true));
+            if (parts.Count == 0) return false;
+            var glow = new List<Material>();
+            for (int i = 0; i < parts.Count; i++) glow.Add(MaterialFactory.Glow(new Color(1.75f, 1.12f, 0.5f)));
+            AddLamp(lamp, parts, glow, at, light, range, intensity);
+            return true;
+        }
 
         private void AddLamp(Transform root, List<Renderer> parts, List<Material> glow, Vector3 lightOffset, Color color, float range, float intensity)
         {

@@ -159,6 +159,7 @@ namespace PawAI.Garden.Scenery
                 Vector2 p = PolylinePoint(t.Stream, a, out _);
                 if (t.Pond.Contains(p)) return false;                     // cửa suối: đã là hồ
                 if (!t.InStream(p, out _)) return false;
+                if (GardenTerrain.OnBridge(p, 0.3f)) return false;        // gầm cầu gỗ: thấp, bé không chui
                 float h = t.HeightAt(p);
                 if (!float.IsNaN(prev) && Math.Abs(h - prev) > 0.06f) return false;   // bậc đá / dốc gắt trong lòng suối
                 prev = h;
@@ -170,6 +171,7 @@ namespace PawAI.Garden.Scenery
         {
             if (!t.Layout.Contains(stand, 0.4f)) return false;
             if (t.WaterSurface(stand, out _)) return false;
+            if (GardenTerrain.OnBridge(stand, 0.35f)) return false;       // chân cầu
             float h = t.HeightAt(stand);
             if (h - surface > Reach || h - surface < -0.05f) return false;
             if (t.SlopeDeg(stand) > 24f) return false;

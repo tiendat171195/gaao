@@ -24,6 +24,8 @@ namespace PawAI.Tests
             // quầy hàng làm lại 18/12 (Docs/SHOP_MODELS_TODO.md)
             "Shop_Kibble", "Shop_Fish", "Shop_Apple", "Shop_Milk", "Shop_Pate", "Shop_Porridge", "Shop_FireworksSmall", "Shop_FireworksBig",
             "Shop_SkyLantern", "Shop_Medicine", "Shop_StrongMedicine", "Shop_Vitamin", "Shop_EnergyDrink",
+            // đồ cảnh cố định trong vườn (22/12, Tools/Blender/garden_build.py)
+            "Garden_Bridge", "Garden_StoneLantern", "Garden_NightLamp", "Garden_HutLamp", "Garden_Barrel", "Garden_WoodPile", "Garden_Pots", "Garden_BirdHouse",
         };
 
         [Test]
@@ -92,6 +94,23 @@ namespace PawAI.Tests
             Assert.AreEqual(0.75f, r.Size.Z, 1e-4f);
             Assert.IsTrue(r.Ok);
             Assert.IsFalse(r.UnitSuspect);
+        }
+
+        [Test]
+        public void Fit_ModelBuiltInMeters_KeepsItsOrigin_OtherSizesStillFit()
+        {
+            // cầu gỗ dựng đúng mét: chân cầu nằm dưới mặt đất, giữ nguyên gốc để mặt ván khớp chỗ bé đi
+            PropSlot slot = PropCatalog.Get("Garden_Bridge");
+            Assert.IsTrue(slot.Exact);
+            Vector3 half = slot.Size * 0.5f, min = new Vector3(-half.X, -0.3f, -half.Z), max = new Vector3(half.X, slot.Size.Y - 0.3f, half.Z);
+            PropFitResult f = PropCatalog.Fit(slot, min, max, 2600);
+            Assert.AreEqual(1f, f.Scale, 1e-5f);
+            Assert.AreEqual(180f, f.Yaw, 1e-3f, "mặt trước quay về camera");
+            Assert.Less(f.Offset.Length(), 1e-4f, "gốc của file là chân món, không kê đáy lên mặt đất");
+            // model khác cỡ (AI gen): vẫn co theo ô + đặt đáy lên mặt đất như mọi món
+            PropFitResult g = PropCatalog.Fit(slot, min * 0.4f, max * 0.4f, 2600);
+            Assert.AreEqual(2.5f, g.Scale, 0.02f);
+            Assert.Greater(g.Offset.Y, 0.2f);
         }
 
         [Test]

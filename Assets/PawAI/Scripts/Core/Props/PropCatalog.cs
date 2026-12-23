@@ -24,7 +24,7 @@ namespace PawAI.Core
     public enum PropGroup { Zone = 0, Care = 1, Food = 2, Toy = 3, Accessory = 4, Decor = 5, Walk = 6, Shop = 7 }
 
     /// <summary>
-    /// 1 ô model ngoài cho đồ vật (không phải thú, không phải 26 ô cảnh vật): có file Resources/Garden/Props/&lt;Name&gt; (FBX / GLB / prefab)
+    /// 1 ô model ngoài cho đồ vật (không phải thú, không phải ô cảnh vật của SceneryCatalog): có file Resources/Garden/Props/&lt;Name&gt; (FBX / GLB / prefab)
     /// thì game đặt model đó thay cho bản dựng bằng code. Game tự co cỡ, đặt gốc, (nếu cần) xoay 90° cho đúng chiều dài, nên model từ tool AI
     /// thả vào là dùng được. Quy ước file: trục Y lên, mặt trước nhìn +Z của Unity (như Meshy / glTF xuất ra; Blender: −Y) —
     /// game tự quay đồ trong vườn 180° cho mặt trước nhìn về camera (−Z), phụ kiện giữ nguyên (+Z = hướng mặt bé).
@@ -47,6 +47,18 @@ namespace PawAI.Core
 
         /// <summary>Phần chuyển động / tô màu model nên tách thành object con có đúng tên này (không có thì game bỏ qua, dùng bản code nếu có).</summary>
         public readonly string[] Parts;
+
+        /// <summary>
+        /// Model dựng đúng mét, đúng gốc trong Blender (Tools/Blender/garden_build.py): file có khung bao khớp cỡ chuẩn thì game giữ nguyên gốc của file
+        /// (phần chôn dưới đất nằm dưới đất, cây leo / chậu cây dựng bằng code khớp đúng khung). File khác cỡ (model AI thả vào thay) vẫn tự khớp như mọi ô.
+        /// </summary>
+        public bool Exact { get; private set; }
+
+        public PropSlot InMeters()
+        {
+            Exact = true;
+            return this;
+        }
 
         public PropSlot(string name, string title, PropGroup group, PropFit fit, PropPivot pivot, Vector3 size, int triBudget,
                         char? longAxis = null, params string[] parts)
@@ -201,8 +213,20 @@ namespace PawAI.Core
             new PropSlot("Decor_Lanterns", "Dây đèn lồng", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(2.8f, 2.4f, 0.4f), 3000, 'X',
                          "Lantern0", "Lantern1", "Lantern2"),
             new PropSlot("Decor_Bench", "Ghế gỗ", PropGroup.Decor, PropFit.Width, PropPivot.Bottom, V(1.6f, 1f, 0.5f), 3000, 'X'),
-            new PropSlot("Decor_Windmill", "Cối xay gió", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(1.6f, 3.6f, 1.2f), 3000, null, "Blades"),
-            new PropSlot("Decor_FlowerArch", "Vòm hoa", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(2.2f, 2.9f, 0.5f), 3000, 'X'),
+            new PropSlot("Decor_Windmill", "Cối xay gió", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(2.2f, 3.68f, 1.75f), 5000, null, "Blades").InMeters(),
+            new PropSlot("Decor_FlowerArch", "Vòm hoa (khung gỗ, hồng leo mọc bằng code)", PropGroup.Decor, PropFit.Height, PropPivot.Bottom,
+                         V(2.1f, 2.9f, 0.66f), 3000, 'X').InMeters(),
+
+            // ---- đồ cảnh có sẵn của vườn (22/12; chỗ đặt GardenSpots.Dressing / Bridge). Dựng đúng mét bằng Tools/Blender/garden_build.py
+            new PropSlot("Garden_Bridge", "Cầu gỗ vồng qua suối", PropGroup.Decor, PropFit.Width, PropPivot.Bottom, V(3.27f, 0.95f, 1.72f), 3000, 'X').InMeters(),
+            new PropSlot("Garden_StoneLantern", "Đèn đá bên hồ", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(0.7f, 1.04f, 0.61f), 1500, null, "Glow").InMeters(),
+            new PropSlot("Garden_NightLamp", "Đèn bão treo cành gỗ cạnh ổ ngủ", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(0.46f, 1.1f, 0.32f), 2000, null, "Glow").InMeters(),
+            new PropSlot("Garden_HutLamp", "Đèn bão treo cửa nhà (giá gỗ gắn tường phía -X)", PropGroup.Decor, PropFit.Height, PropPivot.Center,
+                         V(0.31f, 0.54f, 0.16f), 1200, null, "Glow").InMeters(),
+            new PropSlot("Garden_Barrel", "Thùng hứng nước mưa", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(0.63f, 0.78f, 0.63f), 1000).InMeters(),
+            new PropSlot("Garden_WoodPile", "Kệ củi có mái", PropGroup.Decor, PropFit.Width, PropPivot.Bottom, V(1.53f, 1.27f, 0.67f), 2500, 'X').InMeters(),
+            new PropSlot("Garden_Pots", "3 chậu đất (cây trong chậu mọc bằng code)", PropGroup.Decor, PropFit.Width, PropPivot.Bottom, V(0.73f, 0.34f, 0.66f), 1500).InMeters(),
+            new PropSlot("Garden_BirdHouse", "Nhà chim trên cột", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(0.38f, 1.88f, 0.38f), 1500).InMeters(),
 
             // ---- đồ trên đường đi dạo (Docs/WALK_MODELS_TODO.md; mặt trước nhìn về phía bé đi tới). Cầu + đá bước giữ bản code:
             // mặt cầu / đá phải khớp đúng chỗ bé bước.
@@ -315,6 +339,14 @@ namespace PawAI.Core
         {
             var r = new PropFitResult { Scale = 1f, TrisOk = tris <= slot.TriBudget * 3 / 2 };
             Vector3 size = max - min;
+            if (slot.Exact && Near(size.X, slot.Size.X) && Near(size.Y, slot.Size.Y) && Near(size.Z, slot.Size.Z))
+            {
+                r.Yaw = slot.FaceCamera ? 180 : 0;
+                RotateBox(r.Yaw, ref min, ref max);
+                r.Min = min;
+                r.Max = max;
+                return r;
+            }
             if (slot.LongAxis.HasValue)
             {
                 bool wantX = slot.LongAxis.Value == 'X';
@@ -335,6 +367,8 @@ namespace PawAI.Core
             r.LyingSuspect = slot.Fit == PropFit.Height && std.Y > 0.6f * Math.Max(std.X, std.Z) && Math.Max(s.X, s.Z) > 3f * Math.Max(std.X, std.Z);
             return r;
         }
+
+        private static bool Near(float a, float b) => Math.Abs(a - b) <= Math.Max(0.03f, b * 0.06f);
 
         /// <summary>Khung bao sau khi quay `yaw` độ quanh Y (Unity: +90° đưa x → −z, z → x).</summary>
         public static void RotateBox(int yaw, ref Vector3 min, ref Vector3 max)

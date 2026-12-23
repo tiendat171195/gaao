@@ -13,7 +13,7 @@ namespace PawAI.Garden.View
         /// <summary>Địa hình vườn đang dùng (null = phẳng).</summary>
         public static GardenTerrain Terrain { get; set; }
 
-        public static float Height(float x, float z) => Terrain != null ? Terrain.HeightAt(x, z) : 0f;
+        public static float Height(float x, float z) => Terrain != null ? Terrain.StandHeight(x, z) : 0f;   // trên cầu gỗ = mặt ván
 
         public static float Height(Vector3 p) => Height(p.x, p.z);
 

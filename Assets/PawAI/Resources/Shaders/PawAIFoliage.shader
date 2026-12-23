@@ -81,7 +81,7 @@ Shader "PawAI/Foliage"
                 float3 normalWS : TEXCOORD1;
                 half4 color : COLOR;
                 float2 uv : TEXCOORD2;
-                half fogFactor : TEXCOORD3;
+                half2 fogSee : TEXCOORD3;   // x = sương, y = phần lá giữ lại khi che bé
             };
 
             Varyings Vert(Attributes v)
@@ -94,7 +94,7 @@ Shader "PawAI/Foliage"
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.color = v.color;
                 o.uv = v.uv0;
-                o.fogFactor = ComputeFogFactor(o.positionCS.z);
+                o.fogSee = half2(ComputeFogFactor(o.positionCS.z), PawAISeeThrough(positionWS));
                 return o;
             }
 
@@ -103,13 +103,13 @@ Shader "PawAI/Foliage"
                 half4 tex = SAMPLE_TEXTURE2D(_LeafTex, sampler_LeafTex, i.uv);
                 half cover = LeafAlpha(i.uv, tex.a);
                 cover = saturate((cover - _Cutoff) / max(fwidth(cover), 0.0001) + 0.5);
-                clip(cover - 0.01);
+                clip(min(cover - 0.01, i.fogSee.y - PawAISeeDither(i.positionCS) * 0.99));
                 half3 albedo = i.color.rgb * tex.rgb * 2.0;
                 float3 N = normalize(i.normalWS);
                 // bóng lá chỉ lóe trên phần lá sáng của ảnh (22/12): cả tán bóng đều thì phủ 1 lớp sương trắng đục
                 half gloss = 0.07 * saturate(tex.g * 7.0 - 1.0);
                 half3 color = PawAILight(albedo, i.positionWS, N, i.positionCS, _Wrap, gloss, _Translucency);
-                color = MixFog(color, i.fogFactor);
+                color = MixFog(color, i.fogSee.x);
                 return half4(color, cover);
             }
             ENDHLSL
@@ -199,6 +199,7 @@ Shader "PawAI/Foliage"
             {
                 float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
+                half see : TEXCOORD1;
             };
 
             DepthVaryings DepthVert(DepthAttributes v)
@@ -208,12 +209,13 @@ Shader "PawAI/Foliage"
                 positionWS += FoliageOffset(positionWS, v.color.a);
                 o.positionCS = TransformWorldToHClip(positionWS);
                 o.uv = v.uv0;
+                o.see = PawAISeeThrough(positionWS);
                 return o;
             }
 
             half DepthFrag(DepthVaryings i) : SV_Target
             {
-                clip(LeafAlpha(i.uv, SAMPLE_TEXTURE2D(_LeafTex, sampler_LeafTex, i.uv).a) - _Cutoff);
+                clip(min(LeafAlpha(i.uv, SAMPLE_TEXTURE2D(_LeafTex, sampler_LeafTex, i.uv).a) - _Cutoff, i.see - PawAISeeDither(i.positionCS) * 0.99));
                 return i.positionCS.z;
             }
             ENDHLSL

@@ -122,6 +122,8 @@ Shader "PawAI/Water"
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _FORWARD_PLUS _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fog
 
             struct Attributes
@@ -210,7 +212,9 @@ Shader "PawAI/Water"
                     half l1 = Tex(float2(across * 0.55 + 0.17, along * 0.2 * k - t * speed * 0.24)).r;
                     half l2 = Tex(float2(across * 0.8 + 0.53, along * 0.3 * k - t * speed * 0.4)).r;
                     lanes = smoothstep(0.58, 0.74, l1 * 0.55 + l2 * 0.45) * (1.0 - fallK) * (1.0 - edge * 0.6);
-                    flowFoam = saturate(cells * 1.3 - 0.25) * saturate(foamV * 1.4 + 0.04);
+                    // vân ô nhân với nhiễu mịn: lưới đứt thành đốm bọt rời, không thành "kính nứt"
+                    half froth = Tex(float2(across * 2.3 + 0.11, along * 1.6 * k - t * speed * 0.62)).b;
+                    flowFoam = saturate(cells * 1.5 * smoothstep(0.35, 0.75, froth) - 0.2) * saturate(foamV * 1.4 + 0.02);
                     // thác: vệt trắng dài đổ xuống, chảy nhanh, xen chút nước trong
                     if (fallK > 0.01)
                     {
@@ -281,8 +285,9 @@ Shader "PawAI/Water"
                     half iring = sin(ir * 22.0 - t * 4.2) * exp(-ir * 1.5) * inflowK;
                     grad += (ir > 1e-3 ? ip / ir : float2(0, 0)) * iring * 4.0;
                     half fan = saturate(dot(ir > 1e-3 ? ip / ir : idir, idir) * 0.6 + 0.55);
-                    half bub = Tex((ip - idir * t * 0.16) * 0.9).g;
-                    inflowFoam = saturate(bub * 1.4 - 0.3) * exp(-ir * 2.2) * fan * inflowK;
+                    float2 bp = ip - idir * t * 0.16;
+                    half bub = Tex(bp * 2.7).g * smoothstep(0.4, 0.75, Tex(bp.yx * 1.9 + 0.37).b);   // đốm bọt nhỏ rời nhau, tan nhanh
+                    inflowFoam = saturate(bub * 1.5 - 0.35) * exp(-ir * 2.8) * fan * inflowK;
                 }
                 // vũng dưới chân thác: gợn tròn dồn dập + bọt sủi
                 half poolFoam = 0;
@@ -356,6 +361,22 @@ Shader "PawAI/Water"
                 color += light.color * min(glint * (stream ? 1.4 : 1.0), stream ? 0.7 : 0.55);
                 // ánh nắng loang mềm quanh chấm lấp lánh (mặt nước bóng, không chỉ vài chấm sáng)
                 color += light.color * pow(saturate(dot(N, H)), 48.0) * 0.12 * shadow * (1.0 - rain * 0.7) * (1.0 - cover * 0.7) * (1.0 - night);
+                // đêm: đèn đá, đèn lồng quanh hồ soi bóng vàng xuống mặt nước, vệt sáng lung linh theo sóng
+                half lampGlint = 0;
+#if defined(_ADDITIONAL_LIGHTS) || defined(_FORWARD_PLUS) || defined(_CLUSTER_LIGHT_LOOP)
+                InputData inputData = (InputData)0;
+                inputData.positionWS = i.positionWS;
+                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
+                uint pixelLightCount = GetAdditionalLightsCount();
+                LIGHT_LOOP_BEGIN(pixelLightCount)
+                    Light al = GetAdditionalLight(lightIndex, i.positionWS);
+                    half la = min(al.distanceAttenuation, 1.0);
+                    half ls = saturate(dot(N, SafeNormalize(al.direction + V)));
+                    half lg = pow(ls, 260.0) * 1.6 + pow(ls, 40.0) * 0.22;
+                    color += al.color * (la * 0.03 + lg * min(la * 3.0, 1.0));
+                    lampGlint += lg * min(la * 3.0, 1.0);
+                LIGHT_LOOP_END
+#endif
                 // bọt: sát bờ chập chờn theo nhiễu, suối bọt trôi theo dòng, thác trắng xóa, vũng chân thác sủi bọt, cửa suối, vòng sóng quanh bé
                 half n = Height(wp * 1.7 + float2(t * 0.05, -t * 0.04));
                 half foam = saturate((foamV + (n - 0.5) * 0.5 - 0.35) * 2.5) * (stream ? 0.5 : 1.0);
@@ -375,7 +396,7 @@ Shader "PawAI/Water"
                 alpha = max(alpha, 0.92 * fallK * strand);
                 half wet = smoothstep(0.0, stream ? 0.12 : 0.03, max(depth, fallK));   // mép nước tan vào sỏi, không có viền cắt
                 alpha = max(alpha, foam * 0.95 * (stream ? wet * strand : 1.0)) * i.color.a;
-                alpha = saturate(alpha + fres * 0.5 * wet * i.color.a);
+                alpha = saturate(alpha + (fres * 0.5 + lampGlint) * wet * i.color.a);
                 color = MixFog(color, i.fogFactor);
                 return half4(color, alpha);
             }

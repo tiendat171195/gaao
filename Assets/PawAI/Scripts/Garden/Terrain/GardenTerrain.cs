@@ -206,6 +206,8 @@ namespace PawAI.Garden
                 float y = HeightAt(PolylinePoint(Stream, Math.Min(StreamLength, i * LevelStep), out _)) + StreamWater;
                 _streamLevel[i] = i == 0 ? y : Math.Min(_streamLevel[i - 1], y);   // nước không chảy ngược lên
             }
+            float end = GardenSpots.BridgeLength * 0.5f;
+            BridgeBase = (HeightAt(GardenSpots.Bridge.X - end, GardenSpots.Bridge.Y) + HeightAt(GardenSpots.Bridge.X + end, GardenSpots.Bridge.Y)) * 0.5f;
         }
 
         /// <summary>Địa hình của vườn mặc định.</summary>
@@ -541,6 +543,22 @@ namespace PawAI.Garden
             return m.Grass;
         }
 
+        // ------------------------------------------------------------------ cầu gỗ qua suối (22/12)
+
+        /// <summary>Độ cao chân cầu: mặt đất trung bình ở 2 đầu cầu.</summary>
+        public float BridgeBase { get; private set; }
+
+        /// <summary>q nằm dưới / trên mặt cầu (nới thêm `margin`).</summary>
+        public static bool OnBridge(Vector2 q, float margin = 0f) =>
+            Math.Abs(q.X - GardenSpots.Bridge.X) < GardenSpots.BridgeLength * 0.5f + margin && Math.Abs(q.Y - GardenSpots.Bridge.Y) < GardenSpots.BridgeWidth * 0.5f + margin;
+
+        /// <summary>Độ cao chỗ đứng tại (x, z): mặt ván nếu đang ở trên cầu, không thì mặt đất.</summary>
+        public float StandHeight(float x, float z)
+        {
+            float h = HeightAt(x, z);
+            return OnBridge(new Vector2(x, z)) ? Math.Max(h, BridgeBase + GardenSpots.BridgeDeck(x - GardenSpots.Bridge.X)) : h;
+        }
+
         // ------------------------------------------------------------------ dựng lối mòn + chỗ san phẳng
 
         private void BuildPaths(GardenLayout l)
@@ -557,6 +575,12 @@ namespace PawAI.Garden
                 AddPath(spawn, new Vector2(-0.5f, -0.4f), new Vector2(-0.7f, 2.2f), new Vector2(-0.5f, 4.4f), train.UsePoint);
             if (farm != null) AddPath(new Vector2(-0.6f, 1.6f), new Vector2(-0.85f, 2.8f), farm.UsePoint);   // 17/12: rẽ từ lối lên sân tập sang vườn rau
             if (shop != null) AddPath(spawn, new Vector2(-2.4f, -4.6f), new Vector2(-4.6f, -6.0f), shop.UsePoint);
+            // lối dạo quanh hồ (22/12): từ bãi tắm men bờ tây, qua trước ghế, chui dưới dây đèn lồng rồi lên cầu gỗ; bên kia là góc liễu yên tĩnh
+            float bx = GardenSpots.BridgeLength * 0.5f;
+            Vector2 bridge = GardenSpots.Bridge;
+            AddPath(new Vector2(2.7f, -1.55f), new Vector2(2.75f, 0.1f), new Vector2(3.05f, 1.8f), new Vector2(4.05f, 2.95f), new Vector2(5.0f, 3.75f),
+                    new Vector2(5.15f, 5.1f), bridge - new Vector2(bx + 0.3f, 0f));
+            AddPath(bridge + new Vector2(bx + 0.25f, 0f), new Vector2(9.1f, 5.3f), new Vector2(8.75f, 4.35f), new Vector2(8.72f, 3.75f));
             if (train != null && memorial != null)
                 AddPath(train.UsePoint, new Vector2(3.5f, 7.9f), new Vector2(5.6f, 9.6f), memorial.UsePoint);
             if (adventure != null)   // cổng vườn góc phải phía trước: ra khe hàng rào phải, rồi lối đất đi xa ra ngoài vườn
@@ -617,6 +641,8 @@ namespace PawAI.Garden
             Pads.Add(new TerrainPad("BedCushion", GardenSpots.BedCushion, 0.7f));
             Pads.Add(new TerrainPad("EggNest", GardenSpots.EggNest, 0.6f));
             Pads.Add(new TerrainPad("Mailbox", GardenSpots.Mailbox, 0.9f));
+            foreach (DressingSpot d in GardenSpots.Dressing) Pads.Add(new TerrainPad(d.Slot, d.At, d.Reach + 0.3f));
+            foreach (float s in new[] { -1f, 1f }) Pads.Add(new TerrainPad("Bridge", GardenSpots.Bridge + new Vector2(s * (GardenSpots.BridgeLength * 0.5f + 0.1f), 0f), 0.7f));
             GardenZone train = l.Get(ZoneType.TrainingGround);
             if (train != null) Pads.Add(new TerrainPad("ArenaGate", train.Center + GardenSpots.ArenaGateOffset, 2.0f));
         }
