@@ -92,7 +92,7 @@ namespace PawAI.Garden
             {
                 new Vector2(-1.4f, -4.4f), new Vector2(2.5f, -10.5f), new Vector2(-3.4f, -9.6f), new Vector2(7.5f, -4.5f),
                 new Vector2(1.2f, 2.8f), new Vector2(3.2f, 3.5f), new Vector2(-1.5f, -9.8f), new Vector2(6.5f, 8f),
-                new Vector2(-4f, 8f), new Vector2(4.8f, -7.0f), new Vector2(1.8f, 1.8f), new Vector2(-3.6f, -6.6f),
+                new Vector2(-4f, 8f), new Vector2(4.8f, -7.0f), new Vector2(3.9f, -3.3f), new Vector2(-3.6f, -6.6f),   // (3,9; −3,3): trước là (1,8; 1,8), nay chân vòm hồng đứng đó
             });
             return l;
         }

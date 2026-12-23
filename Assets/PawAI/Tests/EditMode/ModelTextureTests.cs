@@ -95,7 +95,7 @@ namespace PawAI.Tests
             Assert.IsNotNull(res);
             string[] names =
             {
-                "Garden/Props/AdventureSign", "Garden/Models/Rock_Grey_Large", "Garden/Models/Rock_Grey_Medium",
+                "Garden/Props/AdventureSign",
                 "Garden/Models/Critter_Deer", "Garden/Models/Critter_Duck", "Garden/Models/Critter_Duckling", "Garden/Models/Critter_Fish",
                 "Garden/Models/Critter_Frog", "Garden/Models/Critter_Rabbit", "Garden/Models/Critter_Squirrel",
                 "Garden/Props/Walk_Bench", "Garden/Props/Walk_Dandelion", "Garden/Props/Walk_Fence", "Garden/Props/Walk_Lantern",

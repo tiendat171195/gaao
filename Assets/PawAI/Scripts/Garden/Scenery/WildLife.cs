@@ -36,8 +36,9 @@ namespace PawAI.Garden.Scenery
 
         internal readonly List<Vector2> Route = new List<Vector2>(), Way = new List<Vector2>();
         internal Vector2 Spot, HopFrom, HopTo;
-        internal float Wait, Stay, ActFor, LookTo, HopT = -1f, HopFor, Rest, HopHigh, FaceTo;
+        internal float Wait, Stay, ActFor, LookTo, HopT = -1f, HopFor, Rest, HopHigh, FaceTo, Rethink;
         internal int Act;
+        internal bool Dodging;   // đang chạy: đoạn này mới chỉ là né sang bên, tới nơi phải tìm lối về tiếp
 
         public Vector2 Forward => new Vector2((float)Math.Sin(Heading), (float)Math.Cos(Heading));
     }
@@ -143,8 +144,9 @@ namespace PawAI.Garden.Scenery
                     if (z.Type != ZoneType.Pond && Vector2.Distance(q, z.Center) < z.Radius * 0.95f) return false;
                 foreach (DressingSpot s in GardenSpots.Dressing)
                     if (s.Contains(q, 0.1f)) return false;
-                for (Core.DecorKind d = Core.DecorKind.Lanterns; d <= Core.DecorKind.FlowerArch; d++)
+                for (Core.DecorKind d = Core.DecorKind.Lanterns; d < Core.DecorKind.FlowerArch; d++)
                     if (Vector2.Distance(q, GardenSpots.Decor(d)) < 1f) return false;
+                if (GardenSpots.ArchPost(q, 0.08f + room * 0.5f)) return false;   // vòm hồng: chỉ vướng 2 chân, thỏ chui qua giữa được
                 if (Vector2.Distance(q, GardenSpots.BedCenter) < 1.3f) return false;
                 Vector3 h = _plan.HousePos;
                 if (h != default && Math.Abs(q.X - h.X) < 1.9f && Math.Abs(q.Y - h.Z) < 1.6f) return false;
@@ -315,7 +317,13 @@ namespace PawAI.Garden.Scenery
                         else if (a.Route.Count == 0 && a.HopT < 0f) Vanish(a, 1f);
                         break;
                     case WildAnimal.Mode.Flee:
-                        if (a.Route.Count == 0 && a.HopT < 0f) Vanish(a, 1.6f);
+                        a.Rethink -= dt;
+                        if (a.Route.Count == 0 && a.HopT < 0f)
+                        {
+                            if (a.Dodging) Flee(a, pet);
+                            else Vanish(a, 1.6f);
+                        }
+                        else if (a.Rethink <= 0f && gap < shy && a.Route.Count > 0 && !Far(a.Pos, a.Route[0], pet)) Flee(a, pet);   // bé vừa chắn ngang lối
                         break;
                 }
                 if (a.State == WildAnimal.Mode.Gone) continue;
@@ -373,11 +381,13 @@ namespace PawAI.Garden.Scenery
             for (int i = a.Way.Count - 1; i >= 0; i--) a.Route.Add(a.Way[i]);
         }
 
-        /// <summary>Chạy biến: tới nơi ẩn không phải băng qua chỗ bé; không có thì quay lại lối cũ.</summary>
+        /// <summary>Chạy biến: tới nơi ẩn không phải băng qua chỗ bé; chưa có lối thì né ra xa bé đã rồi tìm tiếp; cùng đường mới quay lại lối cũ.</summary>
         private void Flee(WildAnimal a, Vector2? pet)
         {
             a.State = WildAnimal.Mode.Flee;
             a.Rest = 0f;
+            a.Rethink = 0.35f;
+            a.Dodging = false;
             bool deer = a.Kind == WildKind.Deer;
             for (int k = 0; k < 6; k++)
                 if (Home(a.Pos, deer, pet, out Vector2 home, out Vector2 door) && Path(a.Pos, door, deer, a.Route, pet))
@@ -385,8 +395,56 @@ namespace PawAI.Garden.Scenery
                     if (home != door) a.Route.Add(home);
                     return;
                 }
+            if (pet.HasValue && Dodge(a, pet.Value, deer)) return;
             a.Route.Clear();
             Back(a);
+        }
+
+        /// <summary>
+        /// Né (23/12: trước là quay về lối cũ, 6% số lần đâm thẳng vào bé đang chắn lối): chạy vòng qua 1 chỗ trống rồi về nơi ẩn;
+        /// chưa thấy đường về thì cứ chạy tới chỗ trống xa bé nhất, tới đó tìm tiếp.
+        /// </summary>
+        private bool Dodge(WildAnimal a, Vector2 pet, bool deer)
+        {
+            Vector2 away = a.Pos - pet, go = default;
+            float gap = away.Length(), ahead = (float)Math.Atan2(away.X, away.Y), best = 0f;
+            int plans = 0;
+            for (int k = 0; k < 32; k++)
+            {
+                bool tight = k >= 18;   // cùng đường: lách khe hẹp, bước ngắn cũng được
+                if (tight && best > 0f) break;
+                float ang = ahead + _rnd.Range(-2f, 2f), far = _rnd.Range(tight ? 0.6f : 1.1f, deer ? 5f : 3.2f);
+                Vector2 to = a.Pos + new Vector2((float)Math.Sin(ang), (float)Math.Cos(ang)) * far;
+                float d = Vector2.Distance(to, pet);
+                if (d < gap + (tight ? 0f : 0.3f) || !Far(a.Pos, to, pet) || !WayOut(a.Pos, to, tight ? 0.02f : deer ? 0.32f : 0.1f, deer)) continue;
+                if (plans < 5)
+                {
+                    plans++;
+                    if (Home(to, deer, pet, out Vector2 home, out Vector2 door) && Path(to, door, deer, a.Route, pet))
+                    {
+                        a.Route.Insert(0, to);
+                        if (home != door) a.Route.Add(home);
+                        return true;
+                    }
+                }
+                if (d <= best) continue;
+                best = d;
+                go = to;
+            }
+            if (best <= 0f) return false;
+            a.Route.Clear();
+            a.Route.Add(go);
+            a.Dodging = true;
+            return true;
+        }
+
+        /// <summary>Như <see cref="Clear"/> nhưng nửa mét đầu không xét: đang đứng sát vật cản vẫn bước ra được.</summary>
+        private bool WayOut(Vector2 a, Vector2 b, float room, bool deer)
+        {
+            float len = Vector2.Distance(a, b);
+            for (float s = 0.5f; s < len; s += 0.22f)
+                if (!Passable(Vector2.Lerp(a, b, s / len), room, deer)) return false;
+            return Passable(b, room, deer);
         }
 
         /// <summary>Đang ăn: cúi gặm → ngẩng ngó → dịch vài bước → gặm tiếp.</summary>

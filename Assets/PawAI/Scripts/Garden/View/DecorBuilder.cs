@@ -56,7 +56,8 @@ namespace PawAI.Garden.View
             // khung gỗ / thân cối là model, cây leo mọc bằng code (dùng chung ảnh lá + gió của vườn); model khác cỡ chuẩn thì bỏ phần cây
             if (m.Slot.Exact && Mathf.Abs(m.Fit.localScale.x - 1f) < 1e-3f && SceneryUnity.ShadersReady)
             {
-                if (kind == DecorKind.FlowerArch) SceneryUnity.Spawn(DressingGen.ArchRoses(3), t, "Roses", ShadowCastingMode.On);
+                if (kind == DecorKind.FlowerArch)
+                    SceneryUnity.Spawn(DressingGen.ArchRoses(3, (x, z) => GardenGround.Height(t.TransformPoint(new Vector3(x, 0f, z))) - t.position.y), t, "Roses", ShadowCastingMode.On);
                 else if (kind == DecorKind.Windmill) SceneryUnity.Spawn(DressingGen.MillIvy(5), t, "Ivy", ShadowCastingMode.On);
             }
             switch (kind)
@@ -64,7 +65,7 @@ namespace PawAI.Garden.View
                 case DecorKind.Lanterns:
                 case DecorKind.FlowerArch:
                     foreach (float x in new[] { m.Min.x + 0.15f, m.Max.x - 0.15f })
-                        Box(t, new Vector3(x, m.Height * 0.5f, c.z), new Vector3(0.25f, m.Height, 0.25f));
+                        Box(t, new Vector3(x, c.y, c.z), new Vector3(0.25f, m.Height, 0.25f));
                     break;
                 case DecorKind.Bench:
                     Box(t, new Vector3(c.x, 0.45f, c.z), new Vector3(m.Size.x, 0.08f, Mathf.Min(0.45f, m.Size.z)));

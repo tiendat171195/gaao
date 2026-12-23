@@ -171,6 +171,41 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void RoseArch_SpansTheLakesidePath_AndStandsOnTheGround()
+        {
+            // 23/12 (Dat: "vòm hồng tìm chỗ nào đặt cho hợp lý hơn"): bắc ngang đầu lối dạo ven hồ, bé đi từ sân giữa ra ghế là chui qua
+            GardenTerrain t = Make(out GardenLayout l);
+            Vector2 c = GardenSpots.Decor(DecorKind.FlowerArch);
+            double yaw = GardenSpots.DecorYaw(DecorKind.FlowerArch) * Math.PI / 180.0;
+            var along = new Vector2((float)Math.Sin(yaw), (float)Math.Cos(yaw));
+            var side = new Vector2(along.Y, -along.X);
+            float best = float.MaxValue, facing = 0f;
+            foreach (List<Vector2> path in t.Paths)
+                for (int i = 1; i < path.Count; i++)
+                {
+                    float d = TerrainMath.PolylineDistance(new List<Vector2> { path[i - 1], path[i] }, c, out _);
+                    if (d >= best) continue;
+                    best = d;
+                    facing = Math.Abs(Vector2.Dot(Vector2.Normalize(path[i] - path[i - 1]), along));
+                }
+            Assert.Less(best, 0.15f, "lối đi chạy giữa vòm");
+            Assert.Greater(facing, 0.97f, "vòm xoay theo hướng lối đi");
+            foreach (float s in new[] { -1f, 1f })
+                foreach (float z in new[] { -0.21f, 0.21f })
+                {
+                    Vector2 foot = c + side * (s * GardenSpots.ArchHalf) + along * z;
+                    Assert.IsTrue(GardenSpots.ArchPost(foot), "chân vòm ở " + foot);
+                    Assert.IsFalse(t.WaterSurface(foot, out _), "chân vòm trên cạn");
+                    Assert.That(t.HeightAt(foot) - t.HeightAt(c), Is.InRange(-0.22f, 0.08f), "đá kê chôn 0,26 m phải chạm đất ở " + foot);
+                }
+            for (float s = -1.2f; s <= 1.2f; s += 0.1f)   // bé (bán kính 0,3 m) đi lọt
+                foreach (float x in new[] { -0.45f, 0f, 0.45f }) Assert.IsFalse(GardenSpots.ArchPost(c + along * s + side * x, 0.3f), "khoảng giữa phải trống");
+            foreach (Vector2 d in l.DigSpots) Assert.IsFalse(GardenSpots.ArchPost(d, 0.6f), "chân vòm đè chỗ đào " + d);
+            foreach (GardenZone z in l.Zones) Assert.IsFalse(GardenSpots.ArchPost(z.UsePoint, 0.5f), "chân vòm chắn chỗ bé đứng ở " + z.Type);
+            foreach (ToyKind k in new[] { ToyKind.Ball, ToyKind.Feather, ToyKind.Bubbles }) Assert.IsFalse(GardenSpots.ArchPost(GardenSpots.Toy(k), 0.4f), "chân vòm sát " + k);
+        }
+
+        [Test]
         public void SpotsAndStandPoints_AreDryLand()
         {
             GardenTerrain t = Make(out GardenLayout l);

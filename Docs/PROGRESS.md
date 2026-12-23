@@ -826,6 +826,13 @@
 
 ## Tiếp theo
 
+- **Dat thử sân 1vs1 mới + vòm hồng trong Unity (23/12, nhánh claude/element-habits):**
+  1. **Vào sân 1vs1 lần đầu:** cổng đấu trường ▸ Đấu tập với bot. Xem có khựng lúc vào trận không; sân hồng tím thì gửi dòng lỗi shader trong Console.
+  2. **Ba buổi:** DEV ▸ Vườn ▸ Giờ vườn đặt 9h, 17h, 20h rồi vào trận. Sới, 2 bé và số máu phải nhìn rõ ở cả ba, chỗ nào chói hay tối thì chụp lại kèm giờ.
+  3. **Trống đếm 3 · 2 · 1:** tiếng trống có khớp số không, to hay nhỏ quá.
+  4. **Kết trận:** thắng (bé nhảy về trước cổng, pháo hoa), thua (đối thủ đứng cạnh, không giẫm lên bé), hòa nếu gặp. Thẻ kết quả có che mất bé không.
+  5. **Vòm hồng:** chạm ghế ven hồ, bé phải chui qua vòm mà không kẹt chân vòm. Chạm phần hoa thì bướm bay ra; chạm khoảng trống giữa vòm phải trúng ghế / ụ đào / đất phía sau.
+  6. Ghi fps trong trận 1vs1 và ở chỗ vòm hồng trên máy tầm trung.
 - **Dat thử vườn mới trong Unity (23/12, nhánh claude/element-habits):**
   1. Pull, mở Unity, chạy menu **PawAI ▸ Setup Project** (bật màu Linear, khử răng cưa 4×, bóng mềm). Lần đầu nhập lại ảnh + biên dịch shader mới nên lâu. Vườn hồng tím hoặc thành khối cũ thì gửi dòng lỗi shader trong Console.
   2. **Nhìn chung:** DEV ▸ Vườn ▸ Giờ vườn, xem 6h, 9h, 17h, 20h. Kéo ra xa nhất rồi lại gần nhất. Chỗ nào chói, tối, lệch màu thì chụp lại kèm giờ.
@@ -835,7 +842,7 @@
   6. **Đêm + sáng sớm:** 20h cửa sổ nhà, đèn bão, đèn đá sáng và in bóng xuống hồ, đom đóm; 6h sương trôi trên hồ, khói bếp.
   7. **Mưa:** DEV ▸ Mưa rào, đất và đồ gỗ sẫm ướt, vũng nước soi trời.
   8. **Luống rau:** gieo cả 4 loại, tưới (đất sẫm dần), Chín hết. Cây có xuyên đất không, luống khô / ướt phân biệt được từ xa không.
-  9. **Đồ vật mới:** góc cát, gốc cây có sổ, ụ đào kho báu (rương bật nắp), quả bóng, tô cháo khi bé ốm, đĩa pate, hình nộm có khăn quàng. Cối xay và lồng đèn chỉ hiện khi đã có; vòm hoa hồng đang tắt (`Features.FlowerArch`).
+  9. **Đồ vật mới:** góc cát, gốc cây có sổ, ụ đào kho báu (rương bật nắp), quả bóng, tô cháo khi bé ốm, đĩa pate, hình nộm có khăn quàng. Cối xay và lồng đèn chỉ hiện khi đã có; ghế và vòm hồng vườn nào cũng có.
   10. **Đi dạo và Săn quái chương 1–3:** cảnh đổi theo vườn mới, đi hết 1 vòng xem có chỗ nào đất hở, cây lơ lửng.
   11. **Máy tầm trung:** ghi fps ở góc mặc định và góc xa nhất, cộng dòng Console "Cảnh vườn 3D dựng xong trong … ms". DEV ▸ Máy ▸ Độ nét cảnh: thử Nét / Vừa / Nhẹ, để lại Tự.
 - **Dat thử Leo tháp mới trong Unity (22/12, nhánh claude/element-habits):**
@@ -1279,3 +1286,10 @@
   - **Nhẹ máy** (đo ngoài Unity): góc mặc định ~122.000 tam giác / 91 lượt vẽ, góc xa nhất ~192.000 / 164. Máy rớt khung hình lâu thì tự hạ độ nét cảnh từng nấc (`FrameGovernor`, DEV ▸ Máy). Phần dựng vườn bằng code nhanh gấp đôi vườn cũ (91 so với 203 ms trên máy 4 nhân), đi dạo 428 so với 791 ms.
   - **Công cụ xem thử ngoài Unity:** `Tools/GardenShot` (vườn, `-walk`, `-arena`) vẽ bằng đúng shader + lưới của game.
   - Test: 1435 logic + 10 server. Chưa chạy trong Unity thật: hình đã gửi đều là vẽ thử từ code, chưa đo fps trên điện thoại.
+- **23/12/2026 (tiếp) — Sân 1vs1 mới, vòm hồng ở chỗ mới, xóa 2 đá xám** (Dat: "Yes, làm cả 3 việc đó luôn nhé. Vòm hồng tìm chỗ nào đặt cho hợp lý hơn nhé"; GDD G64, G65):
+  - **Sân 1vs1 = sới hội làng** (`DuelCourt`, `DuelCourtBuild`, `TowerArenaCourt`): sới đất nện viền rơm, cổng làng mái ngói, 2 trống hội, cờ mang màu hệ từng bé, đèn lồng, cây đào, thú nhỏ ngồi xem. Ánh sáng theo giờ trong vườn (ngày / chiều / tối). 2 bé nhảy vào sới, trống đếm 3 · 2 · 1; thắng có pháo hoa trước cổng, hòa đứng cạnh nhau, thua thì đối thủ đứng cạnh. HUD kính tối + thẻ kết quả dùng chung với tháp. Luật trận không đổi.
+  - **Vòm hồng** bật lại (`Features.FlowerArch`), dời từ (−1,6; −5,4) sang (2,65; 1,55): bắc qua đầu lối dạo ven hồ, bé đi ra ghế là chui qua. Vườn nào cũng có. Lối mòn nắn lại cho đi giữa 2 chân; chỗ đào (1,8; 1,8) dời sang (3,9; −3,3), quả bóng về (1,2; 0,75). Dựng lại khung trong Blender: chân kê đá chôn sâu cho đất dốc, bỏ đầu thanh ngang chìa ra ngoài lá. Vùng chạm chừa khoảng trống giữa vòm.
+  - **Quà Adult hệ Ánh Sáng** nay là dây đèn lồng (vòm đã có sẵn). Quà của hệ Thép vẫn là ghế gỗ, mà ghế cũng có sẵn từ 16/12 nên lên Adult không thấy món gì mới, chỉ được tác dụng "năng lượng hao chậm". Chưa đổi, chờ Dat quyết.
+  - **Xóa** `Rock_Grey_Large`, `Rock_Grey_Medium` + ảnh màu (không chỗ nào dùng). Bản gốc còn ở commit `b0c14d9` và nhánh `raw-glb`.
+  - **Sửa kèm:** thỏ, nai bị bé chặn đường thì lách sang bên, trước có lúc chạy xuyên qua bé (20 trong 320 lần đuổi thử, nay 1); chim nhảy lò cò không còn sượt vào đá lát; đường mòn ngoài rào không bị đứt khúc ở cảnh mở đầu.
+  - Test: 1448 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, chưa đo fps trên điện thoại.

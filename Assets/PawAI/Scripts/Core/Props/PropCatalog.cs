@@ -219,8 +219,8 @@ namespace PawAI.Core
                          "Lantern0", "Lantern1", "Lantern2").InMeters(),
             new PropSlot("Decor_Bench", "Ghế gỗ", PropGroup.Decor, PropFit.Width, PropPivot.Bottom, V(1.6f, 1f, 0.5f), 3000, 'X'),
             new PropSlot("Decor_Windmill", "Cối xay gió", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(2.2f, 3.68f, 1.75f), 5000, null, "Blades").InMeters(),
-            new PropSlot("Decor_FlowerArch", "Vòm hoa (khung gỗ, hồng leo mọc bằng code)", PropGroup.Decor, PropFit.Height, PropPivot.Bottom,
-                         V(2.1f, 2.9f, 0.66f), 3000, 'X').InMeters(),
+            new PropSlot("Decor_FlowerArch", "Vòm hồng (khung gỗ cao 2,9 m + đá kê chôn 0,26 m, hồng leo mọc bằng code)", PropGroup.Decor, PropFit.Height, PropPivot.Bottom,
+                         V(2.1f, 3.14f, 0.66f), 3000, 'X').InMeters(),
 
             // ---- đồ cảnh có sẵn của vườn (22/12; chỗ đặt GardenSpots.Dressing / Bridge). Dựng đúng mét bằng Tools/Blender/garden_build.py
             new PropSlot("Garden_Bridge", "Cầu gỗ vồng qua suối", PropGroup.Decor, PropFit.Width, PropPivot.Bottom, V(3.27f, 0.95f, 1.72f), 3000, 'X').InMeters(),

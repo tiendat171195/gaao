@@ -82,13 +82,12 @@ namespace PawAI.Garden
             return e.EvolveCoins != null && i >= 0 && i < e.EvolveCoins.Length ? e.EvolveCoins[i] : 0;
         }
 
-        /// <summary>Đồ trang trí tặng khi lên Adult theo hệ: Lửa đèn lồng, Nước cối xay gió, Ánh Sáng cổng hoa, Thép ghế gỗ, Bóng Tối đèn lồng.</summary>
+        /// <summary>Đồ trang trí tặng khi lên Adult theo hệ: Nước cối xay gió, Thép ghế gỗ, các hệ khác đèn lồng (vòm hồng vườn nào cũng có sẵn nên không tặng nữa).</summary>
         public static DecorKind DecorFor(AdultForm form)
         {
             switch (form)
             {
                 case AdultForm.Water: return DecorKind.Windmill;
-                case AdultForm.Light: return Features.FlowerArch ? DecorKind.FlowerArch : DecorKind.Lanterns;   // 17/12: cổng hoa đang tắt
                 case AdultForm.Steel: return DecorKind.Bench;
                 default: return DecorKind.Lanterns;
             }

@@ -212,6 +212,41 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void Rabbit_DodgesThePet_WhicheverSideItComesFrom()
+        {
+            // 23/12: bé chắn đúng lối về thì thỏ vòng né rồi mới về bụi, không chạy đâm vào bé (trước: 6% số lần)
+            int hit = 0, runs = 0;
+            foreach (int seed in new[] { 61, 75, 96, 145, 250 })
+                for (int side = 0; side < 8; side++)
+                {
+                    WildVisitors w = Wild(2, 0, seed);
+                    WildAnimal rabbit = null;
+                    for (int step = 0; step < 30 * 400 && rabbit == null; step++)
+                    {
+                        w.Step(Dt, null, 2, 0);
+                        foreach (WildAnimal a in w.Animals)
+                            if (a.State == WildAnimal.Mode.Graze && _terrain.Layout.Contains(a.Pos)) rabbit = a;
+                    }
+                    Assert.IsNotNull(rabbit);
+                    double ang = side * Math.PI / 4;
+                    Vector2 pet = rabbit.Pos + new Vector2((float)Math.Cos(ang), (float)Math.Sin(ang)) * 4f;
+                    float near = 99f;
+                    for (int step = 0; step < 30 * 25 && rabbit.State != WildAnimal.Mode.Gone; step++)
+                    {
+                        Vector2 to = rabbit.Pos - pet;
+                        if (to.Length() > 0.05f) pet += Vector2.Normalize(to) * Math.Min(to.Length(), 0.9f * Dt);
+                        w.Step(Dt, pet, 2, 0);
+                        if (rabbit.State != WildAnimal.Mode.Gone) near = Math.Min(near, Vector2.Distance(rabbit.Pos, pet));
+                    }
+                    Assert.AreEqual(WildAnimal.Mode.Gone, rabbit.State, "bé đuổi 25 giây thì thỏ phải trốn được");
+                    runs++;
+                    if (near < 0.6f) hit++;
+                }
+            Assert.AreEqual(40, runs);
+            Assert.LessOrEqual(hit, 1, "thỏ chạy đâm vào bé");
+        }
+
+        [Test]
         public void Wild_GrazeWhereTheCameraCanSee()
         {
             WildVisitors w = Wild();

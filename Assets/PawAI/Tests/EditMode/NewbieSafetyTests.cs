@@ -129,6 +129,14 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void AdultGift_IsNeverTheRoseArch_BecauseEveryGardenHasIt()
+        {
+            foreach (AdultForm f in (AdultForm[])Enum.GetValues(typeof(AdultForm)))
+                Assert.AreNotEqual(DecorKind.FlowerArch, GrowthService.DecorFor(f), f + ": vòm hồng đã đứng sẵn trong vườn, tặng nữa thì không thấy gì mới");
+            Assert.AreEqual(DecorKind.Lanterns, GrowthService.DecorFor(AdultForm.Light));
+        }
+
+        [Test]
         public void Rewards_Phase1_CrownBecomesCoins()
         {
             Features.Reset();

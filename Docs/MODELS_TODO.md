@@ -24,7 +24,7 @@ Soát ngày **23/12/2026** trên `claude/element-habits`, sau khi làm lại vư
 | Bóng cao su | `Toy_Ball` | — |
 | Tô cháo, đĩa pate | `Prop_Porridge`, `Prop_Pate` | mặt cháo / miếng pate vơi dần khi bé ăn |
 | Gốc cây có sổ da | `NotebookStump` | — |
-| Vòm hồng | `Decor_FlowerArch` | — (đang ẩn: `Features.FlowerArch`) |
+| Vòm hồng | `Decor_FlowerArch` | — (vườn nào cũng có, bắc qua đầu lối dạo ven hồ) |
 | Dây lồng đèn lụa (thay bản 18/12) | `Decor_Lanterns` | 3 lồng đung đưa, sáng khi tối |
 | Góc cát có cào + đá viền | `Garden_SandCorner` | — |
 | Cầu gỗ, đèn đá, đèn bão, đèn hiên, thùng nước mưa, kệ củi, chậu hoa, nhà chim | `Garden_Bridge`, `Garden_StoneLantern`, `Garden_NightLamp`, `Garden_HutLamp`, `Garden_Barrel`, `Garden_WoodPile`, `Garden_Pots`, `Garden_BirdHouse` | đèn sáng khi tối |
@@ -43,7 +43,8 @@ Dựng lại 1 món: `blender -b --factory-startup -P Tools/Blender/garden_build
 | Người Đá Dung Nham (trùm tầng 50) | `Mon_LavaGolem` ⚠ | dùng model `Mon_StoneGolem` với ảnh da tô lại (`Mon_LavaGolem_Albedo.jpg`): đá nứt dung nham, phần rực tự sáng | `a giant lava golem boss, dark basalt rock body with glowing orange lava cracks, big arms held apart from the body, small rock wings on its back` |
 | Hình nộm Thường / Khó riêng | `Dummy_1`, `Dummy_2` | dùng chung `Dummy_0`, khác nhau ở màu khăn quàng | như `Dummy_0`, thêm giáp gỗ (`Dummy_1`) hoặc giáp sắt (`Dummy_2`) |
 | Ghế gỗ của vườn | `Decor_Bench` | mượn `Walk_Bench` (đã là model thật); quà khi lên Adult hệ Thép | `a rustic wooden garden bench` |
-| Bãi săn chương 4–5 + sân 1vs1 | chưa có ô | còn là sân khối đơn giản (`ArenaBuilder`); chương 1–3 đã làm lại 23/12 | mình dựng được bằng code + Blender như chương 1–3, chưa làm |
+| Bãi săn chương 4–5 | chưa có ô | còn là sân khối đơn giản (`ArenaBuilder`), Phase 1 chỉ mở 3 chương nên chưa ai thấy; chương 1–3 đã làm lại 23/12 | mình dựng được bằng code + Blender như chương 1–3, chưa làm |
+| Sân 1vs1 (sới hội làng, ngày / chiều / tối) | không cần | lưới code làm lại 23/12 (`DuelCourt`, `DuelCourtBuild`, GDD G65) | không cần gen |
 | Bãi Leo tháp (10 kiểu theo nhóm tầng) + tháp 3D ở bản đồ | không cần | lưới code làm lại 22/12 (`TowerSpire`, `TowerArenaScenery`, GDD G63): sân đá có ấn sáng, cảnh quanh sân, trời riêng | không cần gen |
 
 ## 3. Đang ẩn, chưa cần gen
@@ -54,7 +55,6 @@ Tính năng của các món này đang tắt, gen bây giờ cũng không ai th�
 |---|---|---|
 | `Acc_Bow`, `Acc_Beanie`, `Acc_Scarf`, `Acc_Crown` | nơ, mũ len, khăn quàng, vương miện | quầy không bán phụ kiện (`Features.DurableGoods`) |
 | `Toy_FeatherWand`, `Toy_BubbleMachine` | cần lông vũ, máy thổi bong bóng | quầy không bán đồ chơi vườn (`Features.DurableGoods`) |
-| `Decor_FlowerArch` | vòm hồng (đã có model 23/12) | `Features.FlowerArch` |
 | `Prop_CookPot`, `Prop_DishBowl` | nồi nấu, bát món nấu | bếp nhỏ (`Features.Kitchen`) |
 | (chưa có ô) | bia đá khu tưởng niệm | `Features.Memorial` |
 | 11 loài khác × 12 model | Chó, Thỏ, Cáo... | Phase 1 chỉ có Mèo (`Features.AllSpecies`); đối thủ trong tháp cũng dùng model Mèo |

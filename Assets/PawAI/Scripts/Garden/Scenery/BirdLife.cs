@@ -346,13 +346,21 @@ namespace PawAI.Garden.Scenery
                     {
                         float a = b.Heading + _rnd.Range(-0.5f, 0.5f) * (1f + k * 1.5f);
                         Vector2 q = Flat(b.Pos) + new Vector2((float)Math.Sin(a), (float)Math.Cos(a)) * (HopLength * _rnd.Range(0.7f, 1.25f));
-                        if (!Open(q) || !Open((Flat(b.Pos) + q) * 0.5f) || Crowded(b, q)) continue;   // cả nửa đường nhảy cũng phải trống
+                        if (Crowded(b, q) || !OpenHop(Flat(b.Pos), q)) continue;
                         b.HopTo = On(q);
                         b.Turn = a;
                         break;
                     }
                     break;
             }
+        }
+
+        /// <summary>Cả đường nhảy lò cò phải trống, không chỉ 2 đầu (23/12: soát mỗi điểm giữa thì còn sượt qua mép đá lát).</summary>
+        private bool OpenHop(Vector2 from, Vector2 to)
+        {
+            for (int i = 6; i > 0; i--)   // chỗ đáp trước: hay vướng nhất nên loại sớm
+                if (!Open(Vector2.Lerp(from, to, i / 6f))) return false;
+            return true;
         }
 
         private bool Crowded(GardenBird b, Vector2 q)

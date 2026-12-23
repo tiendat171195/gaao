@@ -48,14 +48,25 @@ namespace PawAI.Garden
                 case DecorKind.Lanterns: return new Vector2(4.7f, 5.0f);     // sau hồ, dưới chân dốc sân tập
                 case DecorKind.Bench: return new Vector2(4.2f, 4.0f);        // 17/12 (Dat): gần bờ hồ, giữa sân tập và hồ, ngay dưới dãy 3 lồng đèn; quay ra ngắm ao sen
                 case DecorKind.Windmill: return new Vector2(-8.0f, 10.6f);   // 17/12: trên sân sau góc trái (chỗ cũ nhường cho vườn rau cạnh góc cát)
-                case DecorKind.FlowerArch: return new Vector2(-1.6f, -5.4f); // cổng hoa dẫn vào vườn rau
+                case DecorKind.FlowerArch: return new Vector2(2.65f, 1.55f);  // 23/12 (Dat: "tìm chỗ nào đặt cho hợp lý hơn"): bắc qua đầu lối dạo ven hồ, qua vòm là tới ghế, dây đèn lồng, cầu gỗ
                 default: return Vector2.Zero;
             }
         }
 
         /// <summary>Góc xoay (độ, quanh trục đứng) của đồ trang trí.</summary>
         public static float DecorYaw(DecorKind kind) =>
-            kind == DecorKind.Bench ? BenchYaw : kind == DecorKind.Windmill ? -15f : kind == DecorKind.FlowerArch ? 60f : 0f;
+            kind == DecorKind.Bench ? BenchYaw : kind == DecorKind.Windmill ? -15f : kind == DecorKind.FlowerArch ? 16f : 0f;   // vòm xoay theo hướng lối đi chui qua nó
+
+        /// <summary>Điểm này có vướng 1 trong 2 chân vòm hồng không (`margin` = chừa thêm quanh chân, m). Khoảng giữa 2 chân là lối đi, chui qua được.</summary>
+        public static bool ArchPost(Vector2 p, float margin = 0f)
+        {
+            float a = DecorYaw(DecorKind.FlowerArch) * (float)Math.PI / 180f, c = (float)Math.Cos(a), s = (float)Math.Sin(a);
+            Vector2 d = p - Decor(DecorKind.FlowerArch);
+            return Math.Abs(Math.Abs(d.X * c - d.Y * s) - ArchHalf) < 0.13f + margin && Math.Abs(d.X * s + d.Y * c) < 0.33f + margin;
+        }
+
+        /// <summary>Nửa khoảng cách 2 chân vòm hồng (m, tính tới giữa chân; khớp model trong garden_build.py).</summary>
+        public const float ArchHalf = 0.93f;
 
         /// <summary>Ghế quay lưng về camera, mặt nhìn về tâm ao sen (Dat 16/12: "ghế nên hướng ra ao sen để ngắm").
         /// Mặt trước món (yaw 0) nhìn về -Z; xoay θ thì mặt trước = (-sin θ, -cos θ).</summary>
@@ -76,7 +87,7 @@ namespace PawAI.Garden
         {
             switch (kind)
             {
-                case ToyKind.Ball: return new Vector2(1.45f, 1.15f);   // Phase 21: cạnh ổ ngủ, xa bờ hồ (bóng không tự lăn xuống nước); 13/12: lùi khỏi vách chòi
+                case ToyKind.Ball: return new Vector2(1.2f, 0.75f);   // giữa bãi cỏ, xa bờ hồ (bóng không tự lăn xuống nước); 23/12: lùi khỏi chân vòm hồng
                 case ToyKind.Feather: return new Vector2(-1.6f, 2.3f);   // 17/12: nhường chỗ trước cửa nhà gỗ
                 case ToyKind.Bubbles: return new Vector2(0.4f, 3.2f);   // dưới chân dốc sân sau, cạnh lối lên sân tập
                 default: return Vector2.Zero;

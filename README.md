@@ -404,7 +404,7 @@ Tác dụng tính cả lúc tắt app. Quầy hàng ghi tác dụng ngay cạnh 
   | Dây đèn lồng (3 lồng đung đưa) | 150 | Giữa hồ và sân tập |
   | Ghế gỗ | 120 | Trước hồ |
   | Cối xay gió (cánh quay) | 300 | Sau chòi ăn |
-  | Vòm hoa | 200 | Phía trước bên trái |
+  | Vòm hoa | 200 | Đầu lối dạo ven hồ (vườn nào cũng có sẵn) |
 
   - Mua xong camera lia tới, món đó bật lên từ mặt đất, rồi camera quay về thú.
   - Thú đi vòng qua đồ trang trí, không đi xuyên.

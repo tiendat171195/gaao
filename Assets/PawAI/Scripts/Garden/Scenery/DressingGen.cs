@@ -28,18 +28,21 @@ namespace PawAI.Garden.Scenery
             return new Vector3(c * ArchHalf, ArchSide + n * ArchRise, 0f);
         }
 
-        /// <summary>Hồng leo: mọc dày bên trái, vắt qua mái, thưa dần sang phải (chừa chỗ thấy khung gỗ); chân phải có bụi nhỏ mới leo. ~1.600 tam giác.</summary>
-        public static MeshData ArchRoses(int seed)
+        /// <summary>Hồng leo: mọc dày bên trái, vắt qua mái, thưa dần sang phải (chừa chỗ thấy khung gỗ); chân phải có bụi nhỏ mới leo. ~1.600 tam giác.
+        /// `ground(x, z)` = mặt đất thật (m, so với gốc vòm) để gốc hồng + khóm hoa ở chân mọc đúng mặt đất khi một bên vòm đứng trên bờ hồ thấp hơn.</summary>
+        public static MeshData ArchRoses(int seed, Func<float, float, float> ground = null)
         {
             var m = new MeshData("ArchRoses");
             var rnd = new SceneryRng(seed * 71 + 13);
+            float Ground(float x, float z) => ground != null ? Clamp(ground(x, z), -0.24f, 0.1f) : 0f;   // sâu hơn nữa thì đá kê của model (chôn 0,26 m) hụt chân
             Vector4 bark = Pal.Hex("#5B4632"), barkTip = Pal.Hex("#6E6A3C");
             // thân leo: quấn quanh khung, thân già to ở gốc
             foreach ((float z, float to, float r, bool right) in new[] { (-0.2f, 5.0f, 0.02f, false), (0.2f, 4.2f, 0.017f, false), (0.05f, 2.6f, 0.013f, false), (-0.18f, 2.4f, 0.014f, true) })
             {
                 var path = new List<Vector3>();
                 var radii = new List<float>();
-                float phase = rnd.Range(0f, 6f);
+                float phase = rnd.Range(0f, 6f), rootX = (right ? 1f : -1f) * (ArchHalf + 0.06f), low = Ground(rootX, z);
+                if (low < -0.02f) { path.Add(new Vector3(rootX, low - 0.05f, z)); radii.Add(r * 1.15f); }
                 for (float s = 0f; s <= to; s += 0.2f)
                 {
                     OnArch(0f, out _, out float len);
@@ -96,8 +99,8 @@ namespace PawAI.Garden.Scenery
             foreach (float x in new[] { -1.06f, 1.05f })
                 foreach (float z in new[] { -0.34f, 0.32f })
                 {
-                    if (rnd.Chance(0.6f)) Leafage.Fan(m, new Vector3(x + rnd.Range(-0.05f, 0.05f), 0f, z), rnd, LeafCell.Lavender, 0.42f, rnd.Range(0.36f, 0.44f), 3, 0.4f, LeafCell.Tint(1f), 1f, 0.05f);
-                    else Leafage.Hosta(m, new Vector3(x, 0f, z), rnd, 0.24f, 9, rnd.Chance(0.5f), LeafCell.Tint(0.95f));
+                    if (rnd.Chance(0.6f)) Leafage.Fan(m, new Vector3(x + rnd.Range(-0.05f, 0.05f), Ground(x, z), z), rnd, LeafCell.Lavender, 0.42f, rnd.Range(0.36f, 0.44f), 3, 0.4f, LeafCell.Tint(1f), 1f, 0.05f);
+                    else Leafage.Hosta(m, new Vector3(x, Ground(x, z), z), rnd, 0.24f, 9, rnd.Chance(0.5f), LeafCell.Tint(0.95f));
                 }
             return m;
         }

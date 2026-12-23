@@ -203,6 +203,8 @@ namespace PawAI.Garden.View
                     if (d != DecorKind.FlowerArch || Features.FlowerArch) startDecor.Add(new KeyValuePair<DecorKind, Transform>(d, DecorBuilder.Build(d, built.Obstacles)));
             if (owned == null || !owned.Decor.Contains(DecorKind.Bench))   // 16/12: vườn nào cũng có ghế gỗ trước ao, quay ra ngắm ao sen
                 startDecor.Add(new KeyValuePair<DecorKind, Transform>(DecorKind.Bench, DecorBuilder.Build(DecorKind.Bench, built.Obstacles)));
+            if (Features.FlowerArch && (owned == null || !owned.Decor.Contains(DecorKind.FlowerArch)))   // 23/12: vườn nào cũng có vòm hồng ở đầu lối dạo ven hồ
+                startDecor.Add(new KeyValuePair<DecorKind, Transform>(DecorKind.FlowerArch, DecorBuilder.Build(DecorKind.FlowerArch, built.Obstacles)));
             if (s.TryGet(out FarmService farm))   // vườn rau (Phase 10.2): luống + giỏ có collider nên dựng trước khi nướng NavMesh
             {
                 _farm = FarmView.Build(transform, built.Obstacles, _layout, farm, () => Pet);
@@ -727,8 +729,8 @@ namespace PawAI.Garden.View
         /// <summary>Vừa mua đồ trang trí: camera lia tới, món đó bật lên, nướng lại NavMesh, rồi camera về lại thú.</summary>
         private IEnumerator ShowNewDecor(DecorKind kind)
         {
-            if (_decor != null && _decor.ContainsKey(kind)) yield break;
-            if (kind == DecorKind.FlowerArch && !Features.FlowerArch) yield break;   // 17/12: cổng vườn bướm tạm tắt   // ghế có sẵn từ đầu (16/12): mua / được tặng không dựng thêm cái nữa
+            if (_decor != null && _decor.ContainsKey(kind)) yield break;   // ghế (16/12) + vòm hồng (23/12) có sẵn từ đầu: mua / được tặng không dựng thêm cái nữa
+            if (kind == DecorKind.FlowerArch && !Features.FlowerArch) yield break;
             Transform decor = DecorBuilder.Build(kind, _built.Obstacles, pop: true);
             if (decor == null) yield break;
             if (_decor != null) _decor.Add(kind, decor);

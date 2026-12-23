@@ -84,6 +84,24 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void ArchRoses_GrowFromTheRealGround_OnTheLakeSide()
+        {
+            // chân phải của vòm đứng trên bờ hồ thấp hơn: gốc hồng + khóm hoa mọc từ mặt đất ở đó, phía trái giữ nguyên
+            MeshData flat = DressingGen.ArchRoses(3), shore = DressingGen.ArchRoses(3, (x, z) => x > 0f ? -0.14f : 0f);
+            float Low(MeshData m, bool right)
+            {
+                float y = 9f;
+                foreach (Vector3 p in m.Pos)
+                    if (p.X > 0.6f == right && Math.Abs(p.X) > 0.6f) y = Math.Min(y, p.Y);
+                return y;
+            }
+            Assert.AreEqual(Low(flat, false), Low(shore, false), 1e-4f, "bên trái không đổi");
+            Assert.Less(Low(shore, true), -0.15f, "bên phải chạm tới đất thấp");
+            Assert.Greater(Low(shore, true), -0.35f);
+            Assert.LessOrEqual(shore.TriangleCount, 3500);
+        }
+
+        [Test]
         public void BridgeCollider_MatchesTheDeckHeight()
         {
             MeshData m = DressingGen.BridgeCollider();

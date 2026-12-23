@@ -8,7 +8,7 @@
 ## Kết quả
 
 - **35 file tên giờ tạo (12/12): cả 35 đã gắn vào game, mỗi file đúng 1 model, không file thừa / trùng.** 11 mèo + 7 quái + 12 cảnh vật + 5 đồ vật.
-- 20 file đặt tên theo nội dung (`AdventureSign`, `Cat_Baby`, `Critter_*` ×7, `Rock_Grey` → `Rock_Grey_Large` + `Rock_Grey_Medium`,
+- 20 file đặt tên theo nội dung (`AdventureSign`, `Cat_Baby`, `Critter_*` ×7, `Rock_Grey` → `Rock_Grey_Large` + `Rock_Grey_Medium` (đã gỡ 23/12),
   `Tree_Birch`, `Tree_Oak`, `Walk_*` ×8) trùng tên FBX trong game.
 - Mọi GLB có 3 ảnh (màu, kim loại / nhám, pháp tuyến), 4096² (riêng `Bush_Round` 2048²). Game chỉ dùng ảnh màu, nướng lại 1024² theo UV mới
   khi giảm lưới (`Tools/Blender/garden_slots.py fit ... --bake`), nên ảnh GLB không dùng thẳng lên FBX được.
@@ -27,7 +27,7 @@ lịch sử git (trước commit `7322796`). Muốn dùng lại: thả FBX đún
 - Vườn rau (`Garden/Props`): `FarmBed`, `Crop_Seeds`, `Crop_Strawberry`, `Crop_Strawberry_Ripe`, `Crop_Carrot`, `Crop_Carrot_Ripe`, `Crop_Blueberry`, `Crop_Blueberry_Ripe`.
 - Đi dạo (`Garden/Props`): `Walk_Wildflowers` (ô này đã bỏ, hoa dại ven đường nay là khóm `Clump_Meadow`).
 - `Decor_Lanterns` thay bằng model dựng trong Blender (giữ 3 phần `Lantern0..2`).
-- `Rock_Grey_Large`, `Rock_Grey_Medium` còn file nhưng không chỗ nào dùng nữa.
+- `Rock_Grey_Large`, `Rock_Grey_Medium` (đá xám bãi săn chương 1 và 3): bãi săn làm lại không còn dùng, Dat duyệt xóa 23/12. FBX còn trong lịch sử git (commit `b0c14d9`), GLB gốc `Rock_Grey` còn trên `raw-glb`.
 
 ## Bảng 35 file tên giờ tạo
 

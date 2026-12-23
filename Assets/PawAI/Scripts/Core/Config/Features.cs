@@ -95,8 +95,9 @@ namespace PawAI.Core
         public static bool AllSpecies;
 
         /// <summary>
-        /// Cổng hoa / vườn bướm (đồ trang trí FlowerArch). Dat 17/12: "cổng vườn bướm tạm off, bướm thì vẫn giữ" — tắt thì vườn không dựng
-        /// cổng, quầy không bán, lên Adult hệ Ánh Sáng tặng đèn lồng thay. Bướm bay trong vườn vẫn có. Không thuộc nhóm "gác lại" của bảng DEV.
+        /// Vòm hồng / vườn bướm (đồ trang trí FlowerArch). Dat 17/12 tạm tắt ("cổng vườn bướm tạm off, bướm thì vẫn giữ"), 23/12 bật lại ở chỗ mới:
+        /// vườn nào cũng có sẵn, bắc qua đầu lối dạo ven hồ (GardenSpots.Decor). Tắt thì vườn không dựng vòm, bướm bay trong vườn vẫn có.
+        /// Không thuộc nhóm "gác lại" của bảng DEV.
         /// </summary>
         public static bool FlowerArch;
 
@@ -119,7 +120,7 @@ namespace PawAI.Core
             Memorial = false;
             TrainingGround = true;   // Dat 16/12: sân tập + đấu trường gộp ở sân sau
             AllSpecies = false;
-            FlowerArch = false;   // Dat 17/12: tạm tắt cổng vườn bướm
+            FlowerArch = true;   // Dat 23/12: bật lại vòm hồng, dời ra lối dạo ven hồ
         }
 
         /// <summary>Bật hết (bảng DEV / test của các tính năng đã gác).</summary>

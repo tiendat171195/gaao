@@ -49,11 +49,13 @@ namespace GardenShot
             ["book"] = (-5.3f, -1.9f, 0f, 44f, 3.2f),        // gốc cây có sổ tay
             ["dig"] = (2.5f, -10.5f, 0f, 46f, 3.2f),         // ụ đất kho báu
             ["sand"] = (-6.5f, 6.4f, 0f, 46f, 5f),           // góc cát
-            ["ball"] = (1.45f, 1.15f, 0f, 44f, 2.6f),
+            ["ball"] = (1.2f, 0.75f, 0f, 44f, 2.6f),
             ["meal"] = (0.2f, -3.15f, 0f, 52f, 3.1f),
             ["puddle"] = (-1.9f, -2.0f, 0f, 46f, 4.2f),      // vũng nước mưa trên lối đất (cần -wet=1)
             ["puddle2"] = (2.3f, -4.7f, 0f, 42f, 5.5f),
-            ["arch"] = (-1.4f, -5.2f, 0f, 38f, 6f),
+            ["arch"] = (3.0f, 1.9f, 0f, 36f, 7.5f),          // vòm hồng đầu lối dạo ven hồ
+            ["archgame"] = (2.9f, 0.6f, 0f, 50f, 12.5f),     // như người chơi thấy lúc bé đi dạo tới vòm
+            ["archlow"] = (2.75f, 1.9f, 10f, 20f, 8.4f),       // đứng ở bãi cỏ nhìn qua vòm ra ghế, đèn lồng, cầu
             ["memorial"] = (7.8f, 11.4f, 0f, 40f, 6.5f),
             ["bench"] = (5.4f, 4.6f, 0f, 40f, 7.5f),
             ["bed"] = (-8.2f, -1.4f, 0f, 42f, 7f),
@@ -107,8 +109,8 @@ namespace GardenShot
             var day = parent.AddComponent<DayNightView>();
             day.Init(cycle, sun, cam, color, layout, built, () => pet);
             bool Has(string f) => args.Contains(f);
-            var decor = new List<DecorKind> { DecorKind.Bench };   // -plain: vườn người chơi mới (chỉ có ghế gỗ)
-            if (Has("-plain")) args = args.Concat(new[] { "-lanterns", "-windmill", "-arch" }).ToArray();
+            var decor = new List<DecorKind> { DecorKind.Bench };   // -plain: vườn người chơi mới (có sẵn ghế gỗ + vòm hồng)
+            if (Has("-plain")) args = args.Concat(new[] { "-lanterns", "-windmill" }).ToArray();
             if (!Has("-lanterns")) decor.Add(DecorKind.Lanterns);
             if (!Has("-windmill")) decor.Add(DecorKind.Windmill);
             if (!Has("-arch")) decor.Add(DecorKind.FlowerArch);

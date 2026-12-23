@@ -541,7 +541,9 @@ namespace PawAI.Garden
             {
                 // dải bìa rừng lưới thưa hơn nên mép thoải hơn; xa nữa cỏ mọc kín (23/12: trước lên đồi sau vườn đường bị đứt thành từng mảng nâu)
                 float beyond = Math.Max(Math.Max(DetailMin.X - x, x - DetailMax.X), Math.Max(DetailMin.Y - z, z - DetailMax.Y)), soft = 0.3f * Smooth(0f, 2f, beyond);
-                float trail = Smooth(half + 0.26f + soft, half - 0.34f - soft, Nearest(_trailRoutes, p, 1.3f)) * (1f - Smooth(4f, 9f, beyond)) * (1f - 0.7f * Smooth(0.6f, 0.78f, Fbm(x * 0.55f, z * 0.55f + 9f, 2, 97)));
+                // gần rào cỏ chỉ lấn từ mép vào (0,3), không cắt đứt đường ngay trước mắt lúc cảnh mở đầu nhìn toàn vườn; ra xa mới mọc kín (0,7)
+                float grown = Lerp(0.3f, 0.7f, Smooth(0.5f, 4f, beyond)) * Smooth(0.6f, 0.78f, Fbm(x * 0.55f, z * 0.55f + 9f, 2, 97));
+                float trail = Smooth(half + 0.26f + soft, half - 0.34f - soft, Nearest(_trailRoutes, p, 1.3f)) * (1f - Smooth(4f, 9f, beyond)) * (1f - grown);
                 m.Path = Math.Max(m.Path, trail * (1f - inside));
             }
             float plaza = Vector2.Distance(p, Layout.PetSpawn);
@@ -684,10 +686,10 @@ namespace PawAI.Garden
                 AddPath(spawn, new Vector2(-0.5f, -0.4f), new Vector2(-0.7f, 2.2f), new Vector2(-0.5f, 4.4f), train.UsePoint);
             if (farm != null) AddPath(new Vector2(-0.6f, 1.6f), new Vector2(-0.85f, 2.8f), farm.UsePoint);   // 17/12: rẽ từ lối lên sân tập sang vườn rau
             if (shop != null) AddPath(spawn, new Vector2(-2.4f, -4.6f), new Vector2(-4.6f, -6.0f), shop.UsePoint);
-            // lối dạo quanh hồ (22/12): từ bãi tắm men bờ tây, qua trước ghế, chui dưới dây đèn lồng rồi lên cầu gỗ; bên kia là góc liễu yên tĩnh
+            // lối dạo quanh hồ (22/12): từ bãi tắm men bờ tây, qua vòm hồng (23/12), qua trước ghế, chui dưới dây đèn lồng rồi lên cầu gỗ; bên kia là góc liễu yên tĩnh
             float bx = GardenSpots.BridgeLength * 0.5f;
             Vector2 bridge = GardenSpots.Bridge;
-            AddPath(new Vector2(2.7f, -1.55f), new Vector2(2.75f, 0.1f), new Vector2(3.05f, 1.8f), new Vector2(4.05f, 2.95f), new Vector2(5.0f, 3.75f),
+            AddPath(new Vector2(2.7f, -1.55f), new Vector2(2.52f, 0.0f), GardenSpots.Decor(DecorKind.FlowerArch), new Vector2(3.25f, 2.6f), new Vector2(4.15f, 3.08f), new Vector2(5.0f, 3.78f),
                     new Vector2(5.15f, 5.1f), bridge - new Vector2(bx + 0.3f, 0f));
             AddPath(bridge + new Vector2(bx + 0.25f, 0f), new Vector2(9.1f, 5.3f), new Vector2(8.75f, 4.35f), new Vector2(8.72f, 3.75f));
             if (train != null && memorial != null)

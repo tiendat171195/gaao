@@ -142,7 +142,9 @@ namespace PawAI.Garden.View
                     _basketStand = At(root, new Vector3(0.85f, 0f, -1.35f));
                     break;
                 case DecorKind.FlowerArch:
-                    AddTouch(kind, root, new Vector3(0f, 1.4f, 0f), new Vector3(2.4f, 3f, 0.9f));
+                    // 23/12: vòm bắc ngang lối đi nên chỉ mái + 2 chân bắt chạm; khoảng trống ở giữa để chạm lọt qua tới ụ kho báu, ghế gỗ, mặt đất phía sau
+                    AddTouch(kind, root, new Vector3(0f, 2.45f, 0f), new Vector3(2.4f, 1.1f, 0.9f));
+                    foreach (float x in new[] { -0.95f, 0.95f }) AddTouchBox(_touch[kind].gameObject, new Vector3(x, 0.95f, 0f), new Vector3(0.6f, 1.9f, 0.8f));
                     _archCenter = At(root, new Vector3(0f, 1.3f, 0f));
                     string[] colors = { "#FFB3D1", "#FFE066", "#9AD8FF" };
                     for (int i = 0; i < 3; i++) _flies.Add(MakeButterfly(Prim.Hex(colors[i]), i));
@@ -468,12 +470,17 @@ namespace PawAI.Garden.View
             var go = new GameObject("Touch_" + kind);
             go.transform.SetParent(transform, false);
             go.transform.SetPositionAndRotation(root.position, root.rotation);
+            go.AddComponent<DecorHandle>().Kind = kind;
+            _touch[kind] = AddTouchBox(go, center, size);
+        }
+
+        private static BoxCollider AddTouchBox(GameObject go, Vector3 center, Vector3 size)
+        {
             var box = go.AddComponent<BoxCollider>();
             box.center = center;
             box.size = size;
             box.isTrigger = true;
-            go.AddComponent<DecorHandle>().Kind = kind;
-            _touch[kind] = box;
+            return box;
         }
 
         /// <summary>Điểm local của món → thế giới (chỉ xoay + dời; món vừa mua đang phóng to dần nên không nhân tỉ lệ).</summary>

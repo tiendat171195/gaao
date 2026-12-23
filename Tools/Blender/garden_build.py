@@ -150,7 +150,7 @@ def flower_arch():
     for sx in (-1, 1):
         for sz in (-1, 1):
             k.box((0.085, H - 0.06, 0.085), 'white', (sx * W, 0.06 + (H - 0.06) / 2, sz * D), bevel=0.01, grain=1)
-            k.box((0.21, 0.16, 0.21), 'stone', (sx * W, 0.055, sz * D), rot('y', k.rnd.uniform(-9, 9)), bevel=0.022, jit=0.008)
+            k.box((0.21, 0.40, 0.21), 'stone', (sx * W, -0.065, sz * D), rot('y', k.rnd.uniform(-9, 9)), bevel=0.022, jit=0.008)   # chôn sâu 26 cm: chân phía hồ đứng trên bờ dốc vẫn chạm đất
         for y, h in ((0.27, 0.06), (1.9, 0.07)):
             k.box((0.05, h, D * 2 - 0.08), 'white', (sx * W, y, 0), bevel=0.006, grain=2)
         for z in (-0.07, 0.07):
@@ -164,7 +164,7 @@ def flower_arch():
     for i in range(1, 2 * n, 2):                       # thanh ngang trên mái vòm
         a = math.pi * i / (2 * n)
         p = np.array([(W + 0.055) * math.cos(a), H - 0.02 + 0.855 * math.sin(a), 0])
-        k.beam(p + (0, 0, -0.31), p + (0, 0, 0.31), 0.045, 0.035, 'white', up=norm(np.array([math.cos(a), math.sin(a), 0])), bevel=0.005)
+        k.beam(p + (0, 0, -0.245), p + (0, 0, 0.245), 0.045, 0.035, 'white', up=norm(np.array([math.cos(a), math.sin(a), 0])), bevel=0.005)   # đầu thanh bằng mép khung: thò ra là lòi khỏi lá như mấy cục trắng
     for sx in (-1, 1):
         k.box((0.13, 0.03, D * 2 + 0.13), 'white', (sx * (W + 0.005), H + 0.0, 0), bevel=0.006, grain=2)
     return k, dict(white=lambda t: mk.paint(t, base='#EDE6D6', under='#8B7C66', peel=0.28), stone=lambda t: mk.stone(t, moss=0.5))
