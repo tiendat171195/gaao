@@ -22,6 +22,34 @@ namespace GardenShot
 /// </summary>
 internal static class WalkPreview
 {
+    /// <summary>"-grass": đi hết tuyến với tốc độ thật (2 m/giây, 60 hình/giây), đếm lúc nào khúc cỏ cần thấy mà chưa dựng kịp + số lưới giữ cùng lúc.</summary>
+    private static int Grass(WalkScene scene, Transform root)
+    {
+        var view = new WalkGrassView(root, scene.Grass, 20f, 40f);
+        int frames = 0, late = 0, most = 0;
+        double worst = 0;
+        bool first = true;
+        foreach (WalkEdge e in scene.Map.Edges)
+            for (float s = 0f; s < e.Length; s += 2f / 60f)
+            {
+                NVec2 p = e.Point(s);
+                var eye = new Vector3(p.X, 1.8f, p.Y);
+                if (first || frames > 0 && s == 0f) view.Fill(eye);   // đầu mỗi đoạn: coi như vừa vào cảnh
+                first = false;
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                view.Step(eye, 1f / 60f);
+                worst = Math.Max(worst, sw.Elapsed.TotalMilliseconds);
+                frames++;
+                late += view.Missing(eye);
+                most = Math.Max(most, view.Built);
+                if (frames % 4 == 0) System.Threading.Thread.Sleep(1);
+            }
+        Console.WriteLine("cỏ: " + frames + " khung hình, " + late + " lần thiếu khúc cần thấy, giữ nhiều nhất " + most + " lưới, bước lâu nhất " + worst.ToString("0.0") + " ms");
+        view.Free();
+        Console.WriteLine("cỏ: sau khi rời cảnh còn " + view.Built + " lưới");
+        return late > 0 ? 1 : 0;
+    }
+
     public static int Run(string[] args)
     {
         var stage = new GameObject("WalkStage");
@@ -39,6 +67,7 @@ internal static class WalkPreview
         WalkWorld.Prepared prep = WalkWorld.Prepare(WalkRoute.HillsAndStream, WalkWorld.AvailableModels());
         WalkWorld world = WalkWorld.Spawn(stage.transform, prep);
         WalkMap map = prep.Scene.Map;
+        if (args.Contains("-grass")) return Grass(prep.Scene, stage.transform);
         float seconds = Opt(args, "-sec=", 5f);
         int visits = (int)Opt(args, "-visits=", 3f);
         bool act = args.Contains("-act");

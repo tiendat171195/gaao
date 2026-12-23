@@ -124,8 +124,9 @@ namespace PawAI.Walk.View
                 Fail();
                 yield break;
             }
-            WalkWorld.Prepared prep = job.Result;
-            _world = WalkWorld.Spawn(transform, prep);
+            WalkScene scene = job.Result.Scene;
+            _world = WalkWorld.Spawn(transform, job.Result);
+            job = null;   // phần C# thuần (~80 MB) hết việc: đừng giữ suốt chuyến
             if (_world == null)
             {
                 Fail();
@@ -133,19 +134,19 @@ namespace PawAI.Walk.View
             }
             _pet = WalkPetView.Create(transform, pets, _services.TryGet(out EvolutionService evo) ? evo : null);
             int seed = (int)(DateTime.UtcNow.Ticks & 0x7FFFFFFF);
-            _runner = new WalkRunner(prep.Scene.Map, new WalkRunnerConfig { Seed = seed })
+            _runner = new WalkRunner(scene.Map, new WalkRunnerConfig { Seed = seed })
             {
-                Blocked = p => prep.Scene.Blocked(p),
+                Blocked = p => scene.Blocked(p),
             };
             _mindRng = new System.Random(seed ^ 0x2C1B3C6D);
             // khoảnh khắc hôm nay: theo giờ trên máy, trời trong vườn, tính nết của bé, không lặp chuyến trước
             if (_services.TryGet(out WalkService walks))
             {
                 _walks = walks;
-                SetupMind(prep.Scene.Map);
+                SetupMind(scene.Map);
                 try
                 {
-                    _runner.Plan = walks.PlanMoments(prep.Scene.Map, new System.Random(seed ^ 0x5BD1E995));
+                    _runner.Plan = walks.PlanMoments(scene.Map, new System.Random(seed ^ 0x5BD1E995));
                 }
                 catch (Exception e)
                 {
@@ -154,15 +155,15 @@ namespace PawAI.Walk.View
             }
             _pet.Snap(_runner);
             _glow = GlowFx.Create(transform, 900);
-            _moments = WalkMomentView.Create(transform, _glow, _pet, prep.Scene.Map);
+            _moments = WalkMomentView.Create(transform, _glow, _pet, scene.Map);
             _moments.Picked = k => _hud.Hint(_petName + " nhặt được " + WalkCatalog.KeepsakeName(k) + ", ngậm về làm kỷ niệm", 3.2f);
             BuildMarkers();
             SetupCamera();
             // trời đúng giờ + đúng thời tiết của vườn (mốc 4)
-            _sky = WalkSkyView.Create(transform, prep.Scene, _cam, _services.TryGet(out DayCycle cycle) ? cycle : null,
+            _sky = WalkSkyView.Create(transform, scene, _cam, _services.TryGet(out DayCycle cycle) ? cycle : null,
                                       _services.TryGet(out WeatherService weather) ? weather : null, () => _pet.Feet, () => _runner.Speed);
-            BuildNooks(prep.Scene);
-            _rig = new WalkCamera((x, z) => prep.Scene.Map.Height(x, z), p => prep.Scene.Blocked(new NVec2(p.x, p.y), 0.12f));
+            BuildNooks(scene);
+            _rig = new WalkCamera((x, z) => scene.Map.Height(x, z), p => scene.Blocked(new NVec2(p.x, p.y), 0.12f));
             _rig.Snap(_pet.transform.localPosition, ToU(_runner.Facing));
             ApplyCamera();
             _world.Refresh(_cam);
@@ -759,7 +760,8 @@ namespace PawAI.Walk.View
             _hud.Fork(true, f.Labels[_forkSide[0]], f.Labels[Mathf.Min(_forkSide[1], f.Labels.Length - 1)], side =>
             {
                 if (_runner.Choose(_forkSide[side])) Sfx.Play(SoundId.UiTap, 0.4f);
-            });
+            }, Fresh(0), Fresh(1));
+            bool Fresh(int side) => _forkSide[side] < f.Edges.Length && _runner.FreshOn(f.Edges[_forkSide[side]]) > 0;
         }
 
         // ------------------------------------------------------------------ dấu lấp lánh ở góc nhỏ

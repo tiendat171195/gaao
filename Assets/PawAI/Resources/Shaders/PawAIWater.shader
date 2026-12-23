@@ -22,6 +22,7 @@
 // xuống sâu ngả xanh ngọc; trời soi nhạt hơn và hàng cây quanh bờ soi bóng xanh dịu ở nửa xa; vân nắng dưới đáy hồ chuyển sang PawAI/Terrain
 // (vẽ ngay trên sỏi), shader này chỉ còn vẽ vân nắng cho suối.
 // 23/12: _Mirror = phần soi trời cố định; vũng nước mưa (SceneryUnity.PuddleMat) nông, đáy đất nâu nên soi trời mạnh hơn ao, sát mép (độ sâu 0) chỉ là đất ướt sẫm.
+// 23/12 lần 2: ao sen trên đường đi dạo soi ảnh vòng bờ thật (_RingTex, WaterMirror.cs ghi 1 lần lúc dựng cảnh): cây, dải hoa bên kia bờ in xuống nước, rung theo gợn.
 // Nước bắn (bé vọc nước, chuồn chuồn chấm đuôi): _PawAISplash0..2 = (x, độ mạnh, z, tuổi giây) → gợn vòng loang ra + vòng bọt lúc mới bắn.
 
 Shader "PawAI/Water"
@@ -35,6 +36,8 @@ Shader "PawAI/Water"
         _WaveStrength ("Wave normal strength", Range(0, 3)) = 0.7
         _Sparkle ("Sun sparkle", Range(0, 4)) = 1.0
         _Mirror ("Sky mirror (pond 0.09, rain puddle higher)", Range(0, 1)) = 0.09
+        _RingTex ("Panorama of the shore seen from the pond (lower half: colour, A cover; upper half: distance / 64 m)", 2D) = "black" {}
+        _RingAt ("Panorama centre x, z, first guess of the shore distance (0 = none), top tan", Vector) = (0, 0, 0, 1)
     }
 
     SubShader
@@ -52,10 +55,13 @@ Shader "PawAI/Water"
             half _WaveStrength;
             half _Sparkle;
             half _Mirror;
+            float4 _RingAt;
         CBUFFER_END
 
         TEXTURE2D(_NoiseTex);
         SAMPLER(sampler_NoiseTex);
+        TEXTURE2D(_RingTex);
+        SAMPLER(sampler_RingTex);
 
         // vệt sóng sau lưng bé (xyz = chỗ, w = độ gợn 0..1), GardenScenery đặt
         float4 _PawAIWake0;
@@ -97,6 +103,21 @@ Shader "PawAI/Water"
             grad += (dot(d, d) > 1e-6 ? normalize(d) : f) * near * 3.0 + out2 * v * 6.0;
             under = max(under, saturate(1.7 - e * 0.85));
             return near * 0.6 + v;
+        }
+
+        #define RING_FAR 64.0
+        // tia phản chiếu từ điểm q (tính từ tâm ao) theo hướng dir, tan góc ngước `rise`, gặp vật cách tâm ao `away` m: chỗ đó nằm đâu trong ảnh vòng bờ (x = hướng 0..1, y = độ cao 0..1)
+        float2 RingUv(float2 q, float2 dir, float rise, float away)
+        {
+            float b = dot(q, dir);
+            float reach = sqrt(max(b * b - dot(q, q) + away * away, 0.0)) - b;
+            float2 at = q + dir * reach;
+            return float2(atan2(at.y, at.x) / 6.2831853, clamp(rise * reach / (away * _RingAt.w), 0.01, 0.97));
+        }
+
+        float RingFar(float2 uv)
+        {
+            return max(SAMPLE_TEXTURE2D_LOD(_RingTex, sampler_RingTex, float2(uv.x, 0.5 + 0.5 * uv.y), 0).r * RING_FAR, 7.0);
         }
 
         float WaterHash(float2 p)
@@ -385,12 +406,32 @@ Shader "PawAI/Water"
                 half treeLine = stream ? smoothstep(0.42, 0.04, up + (Height(wp * 0.31) - 0.5) * 0.4) * 0.62 : smoothstep(0.8, 0.25, up + (Height(wp * 0.23 + 0.4) - 0.5) * 0.5) * 0.85;
                 half openK = stream ? 0.0 : wide;   // ao thoáng: hàng cây chỉ soi ở vệt sát bờ xa
                 treeLine = lerp(treeLine, stream ? smoothstep(0.78, 0.22, up + (Height(wp * 0.27) - 0.5) * 0.6) * 0.88 : smoothstep(0.34, 0.1, up + (Height(wp * 0.23 + 0.4) - 0.5) * 0.3) * 0.6, wide);
-                half3 trees = half3(0.13, 0.22, 0.09) * (SampleSH(float3(0, 1, 0)) * 0.7 + light.color * 0.35);
-                sky = lerp(sky, trees, treeLine * (1.0 - night * 0.6));
+                half3 treeLight = SampleSH(float3(0, 1, 0)) * 0.7 + light.color * 0.35;
+                half ringOn = stream ? 0.0 : step(0.01, _RingAt.z);
+                sky = lerp(sky, half3(0.13, 0.22, 0.09) * treeLight, treeLine * (1.0 - night * 0.6) * (1.0 - ringOn));
+                half shoreK = 0;
+                if (ringOn > 0.5)
+                {
+                    // ao có ảnh vòng bờ (WaterMirror): dò 2 lần xem tia phản chiếu chạm cây cách bao xa, rồi soi đúng cây, dải hoa, bờ cỏ ở đó
+                    float2 q = wp - _RingAt.xy;
+                    float run = max(length(Rf.xz), 1e-3);
+                    float2 dir = Rf.xz / run;
+                    float rise = max(Rf.y, 0.0) / run;
+                    float2 ruv = RingUv(q, dir, rise, _RingAt.z);
+                    ruv = RingUv(q, dir, rise, RingFar(ruv));
+                    ruv = RingUv(q, dir, rise, RingFar(ruv));
+                    half4 shore = SAMPLE_TEXTURE2D_LOD(_RingTex, sampler_RingTex, float2(ruv.x, ruv.y * 0.5), 0.6);
+                    shoreK = shore.a;
+                    // trời soi đúng dải màu của vòm trời, chỉ lay rất nhẹ theo gợn (không thành mảng loang như bóng mây)
+                    sky = lerp(skyHor, skyTop, pow(saturate(lerp(V.y, up, 0.25)), 0.55));
+                    sky = lerp(sky, shore.rgb * treeLight * 0.9, shoreK * (1.0 - night * 0.35));
+                }
                 half3 cloudCol = _PawAICloudTint.a > 0.0 ? _PawAICloudTint.rgb : half3(0.92, 0.93, 0.95);
                 sky = lerp(sky, cloudCol * 0.9, cover * 0.35);   // trời nhiều mây: mặt nước nhạt đều, không loang lổ
                 sky *= 1.0 - rain * 0.25;
-                half3 color = lerp(baseCol, sky, saturate(fres * 0.9 + openK * 0.3 + (stream ? 0.05 : _Mirror * lerp(1.0, saturate(depth * 8.0), step(0.2, _Mirror)))));
+                half mirror = fres * 0.9 + openK * 0.3 * (1.0 - ringOn) + (stream ? 0.05 : _Mirror * lerp(1.0, saturate(depth * 8.0), step(0.2, _Mirror)));
+                mirror = lerp(mirror, _Mirror + 0.8 * smoothstep(0.74, 0.18, V.y), ringOn);   // ao lặng: nửa xa in rõ bóng cây với trời, dưới chân thì trong thấy cá
+                half3 color = lerp(baseCol, sky, saturate(mirror));
                 // sóng vịt rẽ: sườn hứng trời sáng lên, sườn khuất sẫm lại; sát bụng vịt nước tối đi
                 color *= 1.0 + min(duck, 0.0) * 0.35 - duckUnder * 0.3;
                 color += (skyHor * 0.2 + light.color * shadow * 0.07) * max(duck, 0.0);

@@ -36,7 +36,8 @@ namespace UiPreview
                 h.Onward(() => { });
                 h.Hint("Chạm để thả chiếc thuyền lá, chạm nước để đẩy nó đi", 5f);
             });
-            Hud("walk_fork", WalkZones.Title(WalkZone.Meadow), 1.5f, h => h.Fork(true, "Lối ven suối", "Lối lên đồi", s => { }));
+            WalkFork fork = WalkMap.For(WalkRoute.HillsAndStream).Forks[0];
+            Hud("walk_fork", WalkZones.Title(WalkZone.Meadow), 1.5f, h => h.Fork(true, fork.Labels[0], fork.Labels[1], s => { }, false, true));
         }
 
         private static WalkMap _walkMap;

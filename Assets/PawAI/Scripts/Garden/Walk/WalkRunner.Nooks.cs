@@ -150,7 +150,7 @@ namespace PawAI.Garden
         }
 
         /// <summary>Số chốn nhỏ chưa tìm ra trên lối bắt đầu bằng đoạn `edge` (tới ngã rẽ / cổng kế tiếp).</summary>
-        private int FreshOn(int edge)
+        public int FreshOn(int edge)
         {
             if (NookVisits == null) return 0;
             int n = 0, guard = 0;

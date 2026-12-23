@@ -34,8 +34,8 @@ namespace PawAI.Garden.Scenery
         /// <summary>Cây, bụi, đá, hoa, nấm, lau, lá súng, đá bước (model ngoài cùng ô nếu có, không thì dựng bằng code).</summary>
         public readonly List<SceneryItem> Items = new List<SceneryItem>();
 
-        /// <summary>Cỏ theo khúc GrassChunk m (gần / xa).</summary>
-        public readonly List<GrassField.Chunk> Grass = new List<GrassField.Chunk>();
+        /// <summary>Cỏ theo khúc GrassChunk m: mới chọn chỗ từng khóm, lá dựng khi camera tới gần.</summary>
+        public readonly List<WalkGrassPatch> Grass = new List<WalkGrassPatch>();
 
         /// <summary>Vật cản tròn (x, z, bán kính): gốc cây, đá, biển, cột đèn → bé không đi xuyên khi rẽ ra cỏ.</summary>
         public readonly List<Vector3> Blockers = new List<Vector3>();

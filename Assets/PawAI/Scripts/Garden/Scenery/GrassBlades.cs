@@ -41,6 +41,15 @@ namespace PawAI.Garden.Scenery
             Tris.Capacity = Math.Max(Tris.Capacity, tris * 3);
         }
 
+        /// <summary>Xoá sạch để dựng khúc khác (giữ chỗ chứa, khỏi cấp phát lại).</summary>
+        public void Clear()
+        {
+            Pos.Clear();
+            Nrm.Clear();
+            Col.Clear();
+            Tris.Clear();
+        }
+
         public void Tri(int a, int b, int c)
         {
             Tris.Add(a);
@@ -365,7 +374,7 @@ namespace PawAI.Garden.Scenery
                 GrassBlades.Tuft(c.Near, u.Root, u.Up, u.Seed, u.Height, tall ? 0.1f : 0.075f, tall ? 8 : 6, tall ? 0.012f : 0.0105f, u.Ground, u.Dark, u.Dry, tall);
                 if (u.Seed % 3 == 0) GrassBlades.Tuft(c.Far, u.Root, u.Up, u.Seed, u.Height * 1.15f, tall ? 0.16f : 0.13f, tall ? 6 : 5, tall ? 0.022f : 0.02f, u.Ground, u.Dark, u.Dry);
                 // cúc trắng / mao lương / hoa tím mọc thành đám trong thảm cỏ
-                if (u.Flowers) Flowers(c, u.At, u.Root, u.Seed, u.Height, 1f - u.Dark);
+                if (u.Flowers) Flowers(c.Near, c.Far, u.At, u.Root, u.Seed, u.Height, 1f - u.Dark);
             }
         }
 
@@ -380,7 +389,8 @@ namespace PawAI.Garden.Scenery
             };
         }
 
-        internal static void Flowers(Chunk c, Vector2 q, Vector3 root, int seed, float h, float light)
+        /// <summary>Hoa li ti lẫn trong cỏ: ghi vào bản gần, bản xa (null = khỏi ghi bản đó).</summary>
+        internal static void Flowers(BladeMesh near, BladeMesh far, Vector2 q, Vector3 root, int seed, float h, float light)
         {
             float patch = Fbm(q.X * 0.42f + 3f, q.Y * 0.42f, 2, 1211);
             float chance = 0.012f + 0.2f * Smooth(0.56f, 0.72f, patch);
@@ -389,8 +399,8 @@ namespace PawAI.Garden.Scenery
             float pick = Fbm(q.X * 0.25f + 9f, q.Y * 0.25f, 2, 1213) + (Rand(seed, 5, 1212) - 0.5f) * 0.35f;
             int kind = pick < 0.62f ? 0 : pick < 0.72f ? 1 : 2;
             float size = (kind == 0 ? 0.019f : kind == 1 ? 0.014f : 0.011f) * (0.85f + 0.35f * Rand(seed, 6, 1212)), up = h * (0.95f + 0.35f * Rand(seed, 7, 1212));
-            GrassBlades.LawnFlower(c.Near, root, seed, kind, up, size, light);
-            if (r < chance * 0.5f) GrassBlades.LawnFlower(c.Far, root, seed, kind, up, size * 1.5f, light);
+            if (near != null) GrassBlades.LawnFlower(near, root, seed, kind, up, size, light);
+            if (far != null && r < chance * 0.5f) GrassBlades.LawnFlower(far, root, seed, kind, up, size * 1.5f, light);
         }
     }
 }

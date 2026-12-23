@@ -167,6 +167,7 @@ namespace PawAI.App
             Walking = false;
             Duel = null;
             if (Garden != null) Garden.SetPaused(false);
+            PawAI.Core.Unity.MemorySweep.Later();   // lưới + ảnh của sân đấu / cảnh đi dạo vừa rời
             FlushQuestToast();
             FlushUnlockToast();
             FlushCareNews();

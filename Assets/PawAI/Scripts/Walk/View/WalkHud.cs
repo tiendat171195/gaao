@@ -24,6 +24,7 @@ namespace PawAI.Walk.View
         private Action _onJoin, _onOnward;
         private string _titleNext, _joinLabel;
         private readonly Button[] _fork = new Button[2];
+        private readonly GameObject[] _forkFresh = new GameObject[2];
         private readonly Action<int>[] _forkPick = new Action<int>[2];
         private float _hintT, _hintA, _forkA, _fadeA, _fadeTarget, _fadeSpeed = 2f;
         private float _chromeA = 1f, _restA, _replyA, _flashA, _snapT, _joinA, _onwardA, _placeT = -1f, _titleA = 1f;
@@ -120,11 +121,28 @@ namespace PawAI.Walk.View
             for (int i = 0; i < 2; i++)
             {
                 int side = i;
-                Button b = Ui.Button(_forkRoot, "", i == 0 ? UiStyle.Sky : UiStyle.Mint, new Vector2(460f, 124f), i == 0 ? UiIcon.Back : UiIcon.Next, 30,
+                // chữ tạm phải khác rỗng: Ui.Button không tạo ô chữ cho nút không nhãn (lỗi cũ: 2 nút ngã rẽ chỉ có mũi tên)
+                Button b = Ui.Button(_forkRoot, "Lối đi", UiStyle.Sky, new Vector2(480f, 136f), i == 0 ? UiIcon.Back : UiIcon.Next, 32,
                                      -1f, i == 0 ? "Left" : "Right");
-                Ui.Place((RectTransform)b.transform, new Vector2(i == 0 ? 0f : 1f, 0.5f), new Vector2(i == 0 ? 240f : -240f, 0f), new Vector2(460f, 124f));
+                Ui.Place((RectTransform)b.transform, new Vector2(i == 0 ? 0f : 1f, 0.5f), new Vector2(i == 0 ? 246f : -246f, 0f), new Vector2(480f, 136f));
                 b.onClick.AddListener(() => _forkPick[side]?.Invoke(side));
                 _fork[i] = b;
+                var look = b.GetComponent<UiButtonLook>();
+                if (i == 1)   // lối phải: mũi tên nằm mép phải
+                {
+                    RectTransform ir = look.Icon.rectTransform;
+                    Vector2 at = ir.anchoredPosition;
+                    ir.anchorMin = ir.anchorMax = new Vector2(1f, 0.5f);
+                    ir.anchoredPosition = new Vector2(-at.x, at.y);
+                }
+                // dòng nhỏ dưới tên lối: phía đó còn chốn bé chưa tìm ra
+                RectTransform fresh = Ui.Node(look.Face.rectTransform, "Fresh");
+                Ui.Place(fresh, new Vector2(0.5f, 0f), new Vector2(i == 0 ? 43f : -43f, 34f), new Vector2(190f, 34f));
+                Image spark = Ui.Icon(fresh, UiIcon.Sparkle, UiTheme.Gold, 28f);
+                Ui.Place(spark.rectTransform, new Vector2(0f, 0.5f), new Vector2(16f, 0f), new Vector2(28f, 28f));
+                Text note = Ui.Fit(Ui.Label(fresh, "còn chốn lạ", 26, UiTheme.Gold, TextAnchor.MiddleLeft, true), 18);
+                Ui.Stretch(note.rectTransform, 40f, 0f, 0f, 0f);
+                _forkFresh[i] = fresh.gameObject;
             }
             _forkRoot.gameObject.SetActive(false);
 
@@ -204,13 +222,13 @@ namespace PawAI.Walk.View
             _hintT = seconds;
         }
 
-        /// <summary>Hiện / ẩn 2 nút chọn lối. Nhãn trái / phải theo hướng lối so với camera; `pick(side)` khi bấm.</summary>
-        public void Fork(bool on, string left = null, string right = null, Action<int> pick = null)
+        /// <summary>Hiện / ẩn 2 nút chọn lối. Nhãn trái / phải theo hướng lối so với camera; `pick(side)` khi bấm; `freshLeft / freshRight`: phía đó còn chốn nhỏ chưa tìm ra.</summary>
+        public void Fork(bool on, string left = null, string right = null, Action<int> pick = null, bool freshLeft = false, bool freshRight = false)
         {
             if (on)
             {
-                Ui.SetLabel(_fork[0], left ?? "");
-                Ui.SetLabel(_fork[1], right ?? "");
+                ForkLabel(0, left, freshLeft);
+                ForkLabel(1, right, freshRight);
                 _forkPick[0] = pick;
                 _forkPick[1] = pick;
                 _forkRoot.gameObject.SetActive(true);
@@ -218,6 +236,15 @@ namespace PawAI.Walk.View
             _forkOn = on;
             _forkGroup.interactable = on;
             _forkGroup.blocksRaycasts = on;
+        }
+
+        private void ForkLabel(int side, string text, bool fresh)
+        {
+            Ui.SetLabel(_fork[side], text ?? "");
+            _forkFresh[side].SetActive(fresh);
+            const float Arrow = 104f, Edge = 18f;   // chừa chỗ cho mũi tên
+            Text label = _fork[side].GetComponent<UiButtonLook>().Label;
+            Ui.Stretch(label.rectTransform, side == 0 ? Arrow : Edge, fresh ? 44f : 2f, side == 0 ? Edge : Arrow, fresh ? 10f : 2f);
         }
 
         public void HomeEnabled(bool on)

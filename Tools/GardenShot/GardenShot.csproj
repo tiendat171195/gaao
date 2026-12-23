@@ -58,6 +58,7 @@
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/ArenaBuilder.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/ArenaScenic.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkWorld.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkGrassView.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkAir.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkSkyView.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkCamera.cs" />

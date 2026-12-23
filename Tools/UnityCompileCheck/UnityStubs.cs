@@ -435,6 +435,7 @@ namespace UnityEngine
     {
         public static T Load<T>(string path) where T : Object => null;
         public static T GetBuiltinResource<T>(string path) where T : Object => null;
+        public static AsyncOperation UnloadUnusedAssets() => null;
     }
 
     public sealed class Font : Object { public Material material => null; }

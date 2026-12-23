@@ -31,13 +31,12 @@ namespace PawAI.Tests
         public void BuildsWithinBudget()
         {
             WalkScene s = Scene;
-            int ground = s.Ground.Sum(g => g.VertexCount), grassNear = s.Grass.Sum(g => g.Near.VertexCount), grassFar = s.Grass.Sum(g => g.Far.VertexCount);
+            int ground = s.Ground.Sum(g => g.VertexCount), grass = s.Grass.Sum(g => g.Count);
             int trees = s.Items.Count(i => i.Kind == PropKind.Tree), far = s.Items.Count(i => i.Kind == PropKind.FarTree);
             TestContext.Out.WriteLine($"dựng {_ms} ms; đất {s.Ground.Count} ô {ground} đỉnh + xa {s.FarGround.VertexCount}; suối {s.Stream.VertexCount}, ao {s.Pond.VertexCount}; " +
-                                      $"công trình {s.Structures.Sum(m => m.VertexCount)}; món {s.Items.Count} (cây {trees}, cây xa {far}); cỏ {s.Grass.Count} khúc {grassNear}/{grassFar} đỉnh; vật cản {s.Blockers.Count}");
+                                      $"công trình {s.Structures.Sum(m => m.VertexCount)}; món {s.Items.Count} (cây {trees}, cây xa {far}); cỏ {s.Grass.Count} khúc {grass} khóm; vật cản {s.Blockers.Count}");
             Assert.That(_ms, Is.LessThan(20000));
             foreach (MeshData g in s.Ground) Assert.That(g.VertexCount, Is.LessThan(60000));
-            foreach (GrassField.Chunk c in s.Grass) Assert.That(c.Near.VertexCount, Is.LessThan(60000));
             Assert.That(trees, Is.InRange(200, 420));
             Assert.That(far, Is.GreaterThan(150));
             Assert.That(s.Seats.Count, Is.EqualTo(2));

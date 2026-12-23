@@ -9,12 +9,14 @@ namespace PawAI.Garden.Scenery
     /// <summary>
     /// Cỏ tuyến đi dạo (23/12 làm lại): mọc sát mép đường và ngả ra che bớt mép, ngắn ở mép rồi cao dần tới ngang ngực bé trong ~1,5 m; càng xa đường càng thưa.
     /// Mỗi cảnh một kiểu cỏ (cỏ thấp mướt dưới anh đào, thưa trong rừng thông, dày cao ngoài đồng). Lối nhỏ vào chốn ẩn: cỏ rạp thấp hẳn.
+    /// 23/12 lần 2: lúc dựng cảnh chỉ chọn chỗ từng khóm; lá của cả bản đồ là ~3 triệu đỉnh (hơn 100 MB) trong khi mỗi lúc chỉ thấy vài khúc quanh bé,
+    /// nên từng khúc (<see cref="WalkGrassPatch"/>) tự dựng lá khi được hỏi. Màn đi dạo hỏi dần theo đường đi (WalkGrassView).
     /// </summary>
     public static partial class WalkScenery
     {
         private const float GrassStep = 0.27f, GrassReach = 22f;
 
-        private struct Tuft
+        internal struct Tuft
         {
             public Vector2 At;
             public Vector3 Root;
@@ -55,7 +57,7 @@ namespace PawAI.Garden.Scenery
             }
         }
 
-        /// <summary>Rải cỏ: chọn chỗ từng cột song song, chia về khúc theo đúng thứ tự, dựng lá từng khúc song song (như <see cref="GrassField"/>).</summary>
+        /// <summary>Rải cỏ: chọn chỗ từng cột song song, chia về khúc theo đúng thứ tự (chưa dựng lá).</summary>
         private static void BuildGrass(WalkScene s)
         {
             WalkMap m = s.Map;
@@ -63,22 +65,19 @@ namespace PawAI.Garden.Scenery
             for (float x = m.Min.X - GrassReach; x < m.Max.X + GrassReach; x += GrassStep) xs.Add(x);
             var columns = new List<Tuft>[xs.Count];
             Parallel.For(0, xs.Count, ix => columns[ix] = GrassColumn(s, ix, xs[ix]));
-            var chunks = new Dictionary<(int, int), GrassField.Chunk>();
-            var content = new Dictionary<GrassField.Chunk, List<Tuft>>();
-            var order = new List<GrassField.Chunk>();
+            var patches = new Dictionary<(int, int), WalkGrassPatch>();
             foreach (List<Tuft> column in columns)
                 foreach (Tuft u in column)
                 {
-                    GrassField.Chunk c = GrassField.At(chunks, u.At, WalkScene.GrassChunk, "WalkGrass");
-                    if (!content.TryGetValue(c, out List<Tuft> list))
+                    var key = ((int)Math.Floor(u.At.X / WalkScene.GrassChunk), (int)Math.Floor(u.At.Y / WalkScene.GrassChunk));
+                    if (!patches.TryGetValue(key, out WalkGrassPatch c))
                     {
-                        content[c] = list = new List<Tuft>();
-                        order.Add(c);
+                        patches[key] = c = new WalkGrassPatch(new Vector2(key.Item1, key.Item2) * WalkScene.GrassChunk);
+                        s.Grass.Add(c);
                     }
-                    list.Add(u);
+                    c.Tufts.Add(u);
                 }
-            Parallel.For(0, order.Count, i => GrowGrass(order[i], content[order[i]]));
-            s.Grass.AddRange(order);
+            foreach (WalkGrassPatch c in s.Grass) c.Tufts.TrimExcess();
         }
 
         private static List<Tuft> GrassColumn(WalkScene s, int ix, float x)
@@ -131,25 +130,52 @@ namespace PawAI.Garden.Scenery
             return o;
         }
 
-        private static void GrowGrass(GrassField.Chunk c, List<Tuft> tufts)
+        internal static void GrowGrass(BladeMesh to, List<Tuft> tufts, bool near)
         {
-            int near = 0, nearTris = 0, far = 0;
+            int verts = 0, tris = 0;
             foreach (Tuft u in tufts)
             {
-                near += u.Tall ? 8 * 5 : 7 * 4;
-                nearTris += u.Tall ? 8 * 3 : 7 * 2;
-                if ((u.Seed >> 2) % 3 == 0 || !u.Near) far += 6;
+                if (near)
+                {
+                    verts += u.Tall ? 8 * 5 : 7 * 4;
+                    tris += u.Tall ? 8 * 3 : 7 * 2;
+                }
+                else if (InFar(u))
+                {
+                    verts += 6 * 4;
+                    tris += 6 * 2;
+                }
             }
-            c.Near.Reserve(near + near / 8, nearTris + nearTris / 8);
-            c.Far.Reserve(far * 4 + far / 2, far * 2 + far / 4);
+            to.Reserve(verts + verts / 8, tris + tris / 8);
             foreach (Tuft u in tufts)
             {
                 bool tall = u.Tall;
                 int seed = u.Seed >> 2;
-                GrassBlades.Tuft(c.Near, u.Root, Vector3.UnitY, seed, u.Height * 0.92f, u.Near ? (tall ? 0.15f : 0.11f) : 0.26f, tall ? 8 : 7, u.Near ? (tall ? 0.0125f : 0.0105f) : 0.024f, u.Ground, u.Dark, u.Dry, tall);
-                if (seed % 3 == 0 || !u.Near) GrassBlades.Tuft(c.Far, u.Root, Vector3.UnitY, seed, u.Height, 0.24f, 6, tall ? 0.03f : 0.024f, u.Ground, u.Dark, u.Dry);
-                if (!tall && (u.Seed & 3) == 1) GrassField.Flowers(c, u.At, u.Root, seed, u.Height, 1f - u.Dark);
+                if (near) GrassBlades.Tuft(to, u.Root, Vector3.UnitY, seed, u.Height * 0.92f, u.Near ? (tall ? 0.15f : 0.11f) : 0.26f, tall ? 8 : 7, u.Near ? (tall ? 0.0125f : 0.0105f) : 0.024f, u.Ground, u.Dark, u.Dry, tall);
+                else if (InFar(u)) GrassBlades.Tuft(to, u.Root, Vector3.UnitY, seed, u.Height, 0.24f, 6, tall ? 0.03f : 0.024f, u.Ground, u.Dark, u.Dry);
+                if (!tall && (u.Seed & 3) == 1) GrassField.Flowers(near ? to : null, near ? null : to, u.At, u.Root, seed, u.Height, 1f - u.Dark);
             }
         }
+
+        /// <summary>Khóm có mặt trong bản nhìn xa: 1/3 số khóm sát đường, đủ khóm ở xa đường (vốn đã thưa).</summary>
+        private static bool InFar(Tuft u) => (u.Seed >> 2) % 3 == 0 || !u.Near;
+    }
+
+    /// <summary>1 khúc cỏ 8 × 8 m của cảnh đi dạo: giữ danh sách khóm (nhẹ hơn lưới lá khoảng 20 lần), dựng lá khi cần. Dựng ở luồng phụ được, lần nào cũng ra y hệt.</summary>
+    public sealed class WalkGrassPatch
+    {
+        /// <summary>Góc nhỏ nhất của khúc (x, z).</summary>
+        public readonly Vector2 Min;
+
+        internal readonly List<WalkScenery.Tuft> Tufts = new List<WalkScenery.Tuft>();
+
+        internal WalkGrassPatch(Vector2 min) => Min = min;
+
+        public int Count => Tufts.Count;
+
+        public Vector2 Center => Min + new Vector2(WalkScene.GrassChunk * 0.5f);
+
+        /// <summary>Dựng lá cỏ của khúc vào `to`: `near` = đủ khóm (nhìn gần), không thì bản thưa (nhìn xa).</summary>
+        public void Grow(BladeMesh to, bool near) => WalkScenery.GrowGrass(to, Tufts, near);
     }
 }

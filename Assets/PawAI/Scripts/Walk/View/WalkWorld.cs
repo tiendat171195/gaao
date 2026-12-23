@@ -14,7 +14,8 @@ namespace PawAI.Walk.View
     /// <summary>
     /// Cảnh tuyến đi dạo trong Unity (Dạo cùng bé, mốc 2): mặt đất từng ô, đồi xa, suối, ao, cầu / ghế / biển / đèn, cây cỏ hoa đá
     /// (model ngoài nếu có file như ở vườn, không thì dựng bằng code), trời + mây + núi đi theo camera. Phần C# thuần (<see cref="WalkScenery"/>)
-    /// dựng ở luồng phụ và giữ lại cho các chuyến sau (tuyến cố định). Khúc cỏ gần / xa và lô cây bụi bật tắt theo khoảng cách camera.
+    /// dựng ở luồng phụ. Lô cây bụi bật tắt theo khoảng cách camera, cỏ dựng dần quanh camera (<see cref="WalkGrassView"/>).
+    /// 23/12: rời cảnh thì huỷ hết lưới (trước đây mỗi chuyến rò hơn 100 MB); phần C# thuần không giữ chặt nữa, máy thiếu bộ nhớ thì tự thu hồi, chuyến sau dựng lại ~1 giây sau màn mờ.
     /// </summary>
     public sealed class WalkWorld : MonoBehaviour
     {
@@ -25,6 +26,8 @@ namespace PawAI.Walk.View
             public List<SceneryMeshes.CellLots> Big;
             public List<MeshData> Small, Far;
             public MeshData Dome, Clouds, Mountains;
+            /// <summary>Ảnh vòng bờ quanh ao sen cho mặt nước soi.</summary>
+            public TexData PondRing;
             public HashSet<string> Models;
             public string Key;
             public long Ms;
@@ -41,7 +44,7 @@ namespace PawAI.Walk.View
         public const float SkyRadius = 290f, CloudRadius = 230f, MountainRadius = 250f;
         private const float BigCell = 16f, SmallCell = 12f, FarCell = 64f;
 
-        private static Prepared _cache;
+        private static readonly WeakReference<Prepared> Cache = new WeakReference<Prepared>(null);
 
         /// <summary>Chiều dài chuẩn của ô Walk_Fence (PropCatalog): đoạn rào thật dài / ngắn hơn thì giãn theo trục X.</summary>
         private const float FenceModelLength = 2f;
@@ -54,6 +57,10 @@ namespace PawAI.Walk.View
         private Transform _sky;
         private Camera _cam;
         private float _lodIn;
+        private WalkGrassView _grass;
+        private readonly List<Mesh> _own = new List<Mesh>();
+        private Texture2D _pondRing;
+        private Material _pondMat;
 
         public WalkScene Scene { get; private set; }
 
@@ -77,7 +84,7 @@ namespace PawAI.Walk.View
         {
             string key = (int)route + "|" + string.Join(",", Sorted(models));
             lock (CacheLock)
-                if (_cache != null && _cache.Key == key) return _cache;
+                if (Cache.TryGetTarget(out Prepared old) && old.Key == key) return old;
             var sw = Stopwatch.StartNew();
             WalkScene scene = WalkScenery.Build(WalkMap.For(route), models);
             bool Generated(SceneryItem it) => it.Kind == PropKind.FarTree || !models.Contains(it.Slot);
@@ -93,9 +100,36 @@ namespace PawAI.Walk.View
                 Clouds = SkyGen.Clouds(61, 16, CloudRadius),
                 Mountains = SkyGen.Mountains(67, MountainRadius),
             };
+            p.PondRing = PondRing(p);
             p.Ms = sw.ElapsedMilliseconds;
-            lock (CacheLock) _cache = p;
+            lock (CacheLock) Cache.SetTarget(p);
             return p;
+        }
+
+        /// <summary>Đứng giữa ao sen ghi lại cây, hoa, bờ cỏ, đồi quanh bờ (xem <see cref="WaterMirror"/>).</summary>
+        private static TexData PondRing(Prepared p)
+        {
+            WalkMap m = p.Scene.Map;
+            var r = new WaterMirror(m.PondCenter, m.PondLevel, m.PondRadius * 0.97f, 90f);
+            foreach (MeshData t in p.Scene.Ground) r.Add(t);
+            r.Add(p.Scene.FarGround);
+            foreach (MeshData t in p.Scene.Structures) r.Add(t);
+            foreach (SceneryMeshes.CellLots c in p.Big)
+            {
+                float far = System.Numerics.Vector2.Distance(new System.Numerics.Vector2((c.Cell.X + 0.5f) * BigCell, (c.Cell.Z + 0.5f) * BigCell), m.PondCenter);
+                foreach (MeshData t in far > 24f && c.Far.Count > 0 ? c.Far : c.Near) r.Add(t);
+            }
+            foreach (MeshData t in p.Small) r.Add(t);
+            foreach (MeshData t in p.Far) r.Add(t);
+            var blades = new BladeMesh("PondRing");
+            foreach (WalkGrassPatch g in p.Scene.Grass)
+            {
+                if (System.Numerics.Vector2.Distance(g.Center, m.PondCenter) > 26f) continue;   // cỏ xa hơn đã lẫn vào màu đất
+                g.Grow(blades, false);
+                r.Add(blades);
+                blades.Clear();
+            }
+            return r.Bake("PondRing");
         }
 
         private static List<string> Sorted(HashSet<string> s)
@@ -137,7 +171,7 @@ namespace PawAI.Walk.View
             SceneryUnity.Spawn(s.FarGround, ground, "FarHills", ShadowCastingMode.Off);
             SceneryUnity.Spawn(s.Stream, ground, "Stream", ShadowCastingMode.Off);
             SceneryUnity.Spawn(s.Falls, ground, "Falls", ShadowCastingMode.Off);
-            SceneryUnity.Spawn(s.Pond, ground, "Pond", ShadowCastingMode.Off);
+            SpawnPond(p, ground);
             foreach (MeshData m in s.Vista)   // cách đáy thung lũng ~60 m là tới mỏm đá; đi chỗ khác thì khỏi vẽ
                 if (m.Name == "WalkValley") SceneryUnity.Spawn(m, ground, m.Name, ShadowCastingMode.Off);
                 else AddLod(SceneryUnity.Spawn(m, ground, m.Name, ShadowCastingMode.Off), null, 112f, 112f);
@@ -185,29 +219,51 @@ namespace PawAI.Walk.View
             }
             if (placed > 0) SceneryModels.Batch(models);
 
-            // cỏ: khúc 8 m, gần dày / xa thưa / rất xa tắt
-            Transform grass = Prim.Group(transform, "Grass");
-            float half = WalkScene.GrassChunk * 0.5f;
-            foreach (GrassField.Chunk c in s.Grass)
-            {
-                GameObject near = SceneryUnity.Spawn(c.Near, grass);
-                GameObject far = SceneryUnity.Spawn(c.Far, grass);
-                if (near == null && far == null) continue;
-                float cx = c.Min.X + half, cz = c.Min.Y + half;
-                _lods.Add(new Lod
-                {
-                    Center = new Vector3(cx, s.HeightAt(cx, cz), cz),
-                    Near = near,
-                    Far = far,
-                    NearMax = low ? 14f : 20f,
-                    FarMax = low ? 30f : 40f,
-                });
-            }
+            // cỏ: khúc 8 m, gần dày / xa thưa / rất xa không có, dựng dần theo đường đi
+            _grass = new WalkGrassView(Prim.Group(transform, "Grass"), s.Grass, low ? 14f : 20f, low ? 30f : 40f);
+            Own(ground);
+            Own(built);
+            Own(_sky);
+            Own(props);
             foreach (Lod l in _lods)
             {
                 if (l.Near != null) l.Near.SetActive(false);
                 if (l.Far != null) l.Far.SetActive(false);
             }
+        }
+
+        /// <summary>Ghi sổ các lưới do cảnh này dựng (lưới của model FBX là tài nguyên chung, không ghi).</summary>
+        private void Own(Transform group)
+        {
+            foreach (MeshFilter f in group.GetComponentsInChildren<MeshFilter>(true))
+                if (f.sharedMesh != null) _own.Add(f.sharedMesh);
+        }
+
+        private void OnDestroy()
+        {
+            _grass?.Free();
+            foreach (Mesh m in _own)
+                if (m != null) Destroy(m);
+            _own.Clear();
+            if (_pondRing != null) Destroy(_pondRing);
+            if (_pondMat != null) Destroy(_pondMat);
+        }
+
+        /// <summary>Mặt ao sen: vật liệu nước riêng soi ảnh vòng bờ.</summary>
+        private void SpawnPond(Prepared p, Transform ground)
+        {
+            GameObject go = SceneryUnity.Spawn(p.Scene.Pond, ground, "Pond", ShadowCastingMode.Off);
+            if (go == null || p.PondRing == null) return;
+            WalkMap m = p.Scene.Map;
+            _pondRing = SceneryUnity.ToTexture(p.PondRing, true, TextureWrapMode.Repeat);
+            Vector3 at = transform.TransformPoint(new Vector3(m.PondCenter.X, m.PondLevel, m.PondCenter.Y));
+            _pondMat = new Material(SceneryUnity.Mat(SceneryMat.Water)) { name = "Walk_Pond" };
+            _pondMat.SetTexture("_RingTex", _pondRing);
+            _pondMat.SetVector("_RingAt", new Vector4(at.x, at.z, m.PondRadius * 2.3f, WaterMirror.Top));
+            _pondMat.SetColor("_DeepColor", new Color(0.08f, 0.31f, 0.24f));   // ao sen: nước xanh ngọc, mặt lặng in rõ bóng cây
+            _pondMat.SetFloat("_Mirror", 0.04f);
+            _pondMat.SetFloat("_WaveStrength", 0.4f);
+            go.GetComponent<MeshRenderer>().sharedMaterial = _pondMat;
         }
 
         /// <summary>Model lẻ (đèn, ghế, rào, nấm...) tắt khi camera ở xa: món nhỏ tắt sớm.</summary>
@@ -255,6 +311,7 @@ namespace PawAI.Walk.View
         {
             _cam = cam;
             UpdateLods(true);
+            _grass?.Fill(transform.InverseTransformPoint(cam.transform.position));
             FollowSky();
         }
 
@@ -262,6 +319,7 @@ namespace PawAI.Walk.View
         {
             FollowSky();
             if (Clouds != null) Clouds.Rotate(0f, Time.deltaTime * 0.35f, 0f, Space.Self);
+            if (_grass != null && _cam != null) _grass.Step(transform.InverseTransformPoint(_cam.transform.position), Time.deltaTime);
             _lodIn -= Time.deltaTime;
             if (_lodIn > 0f) return;
             _lodIn = 0.25f;
