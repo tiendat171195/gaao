@@ -24,7 +24,8 @@ Shader "PawAI/Grass"
 
         float3 GrassOffset(float3 positionWS, half weight)
         {
-            return PawAIWind(positionWS, weight, _WindScale) + PawAIPetPush(positionWS, weight) + PawAINearPush(positionWS, weight);
+            // rẽ cỏ khỏi đường nhìn: chỉ ngọn lá cỏ dại cao. Lá thấp chỉ có 2 tam giác, ngọn đi xa mà lưng lá đứng yên thì lá bè ra thành mảng.
+            return PawAIWind(positionWS, weight, _WindScale) + PawAIPetPush(positionWS, weight) + PawAINearPush(positionWS, saturate(weight * 4.0 - 2.0));
         }
         ENDHLSL
 

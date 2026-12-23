@@ -91,8 +91,10 @@ namespace PawAI.Garden.Scenery
                 float pick = Rand(ix, iz, 823);
                 float dp = m.PathDistance(q.X, q.Y, GrassReach + 1f, out int edge, out float es);
                 if (dp > GrassReach || edge < 0) continue;
+                // quanh lối nhỏ và chốn ẩn bé cũng tới tận nơi: cỏ dày, lá mảnh như sát đường, chứ không phải khóm thưa lá to của cỏ ở xa
+                float dt = m.TrailDistance(q.X, q.Y, 7f, out int nook, out float ts), far = nook >= 0 ? Math.Min(dp, dt + 1.4f) : dp;
                 // dày sát đường, thưa dần ra xa (xa thì khóm to hơn bù lại)
-                float keep = dp < 2.4f ? 1f : dp < 5f ? 0.5f : dp < 9f ? 0.26f : 0.075f;
+                float keep = far < 2.4f ? 1f : far < 5f ? 0.5f : far < 9f ? 0.26f : 0.075f;
                 if (pick > keep) continue;
                 GrassOf(WalkZones.At(edge, es + (Rand(ix, iz, 829) - 0.5f) * 5f), out float tall, out float dense, out float dry, out float bloom);
                 if (pick > keep * dense) continue;
@@ -113,18 +115,17 @@ namespace PawAI.Garden.Scenery
                 // sát mép đường cỏ ngắn, vào trong cao dần tới cỏ dại lay gió
                 float wild = Smooth(0.02f, 0.95f, off), clump = Fbm(q.X * 0.45f, q.Y * 0.45f, 2, 825);
                 float ht = Lerp(0.12f, 0.42f, wild) * (0.6f + 0.85f * clump) * Lerp(1f, tall, 0.35f + 0.65f * wild);
-                if (dp > 9f) ht = Lerp(0.34f, 0.58f, clump) * Lerp(1f, tall, 0.5f);
-                // lối nhỏ: cỏ rạp
-                float dt = m.TrailDistance(q.X, q.Y, 1.5f, out int nook, out float ts);
-                if (nook >= 0 && dt < 0.75f)
+                if (far > 9f) ht = Lerp(0.34f, 0.58f, clump) * Lerp(1f, tall, 0.5f);
+                // lối nhỏ: cỏ rạp trên lối, thấp như thảm quanh đó rồi mới cao dần
+                if (nook >= 0)
                 {
                     if (dt < 0.2f && Rand(ix, iz, 830) < 0.62f) continue;
-                    ht *= Lerp(0.42f, 1f, Smooth(0.12f, 0.75f, dt));
+                    ht *= Lerp(0.36f, 0.62f, Smooth(0.12f, 0.75f, dt)) + 0.38f * Smooth(0.9f, 3.6f, dt);
                 }
                 o.Add(new Tuft
                 {
                     At = q, Root = new Vector3(q.X, h - 0.012f, q.Y), Ground = Pal.WithA(ground, 0f), Height = ht, Dark = s.Shade(q), Dry = Clamp01(dry * (0.5f + clump)),
-                    Seed = (ix * 7919 + iz) * 4 + (bloom > Rand(ix, iz, 831) ? 1 : 0), Tall = ht > 0.24f, Near = dp < 9f,
+                    Seed = (ix * 7919 + iz) * 4 + (bloom > Rand(ix, iz, 831) ? 1 : 0), Tall = ht > 0.24f, Near = far < 9f,
                 });
             }
             return o;

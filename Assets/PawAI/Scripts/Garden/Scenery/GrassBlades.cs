@@ -179,7 +179,7 @@ namespace PawAI.Garden.Scenery
                 Vector4 c = r1 < dry ? Pal.Lerp(ground, Dry, 0.7f) : Pal.Vary(ground, hue + (r3 - 0.5f) * 0.7f, 0.05f, 0.16f);
                 Vector4 cb = Pal.Mul(c, 0.5f * light), cm = Pal.Mul(c, 0.95f * light), ct = Pal.Mul(c, 1.45f * light);
                 Vector3 n = Vector3.Normalize(up + lean * 0.22f + side * (r4 > 0.5f ? 14f : -14f));
-                float sway = Math.Min(1f, h * 2.6f);
+                float sway = Math.Min(tall ? 1f : 0.5f, h * 2.6f);   // lá cỏ thấp không quá 0,5: shader chỉ rẽ lá quá 0,5 ra khỏi đường nhìn của camera đi dạo
                 Vector3 tip = p + Vector3.UnitY * (h * (1f - 0.22f * curve)) + lean * (h * 0.62f * curve);
                 if (tall)
                 {

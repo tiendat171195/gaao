@@ -145,9 +145,12 @@ float3 PawAINearPush(float3 positionWS, float weight)
     float2 d = positionWS.xz - (a + ab * t);
     float dist = length(d);
     float k = saturate(1.0 - dist / (_PawAINear.w * lerp(1.0, 0.42, t))) * saturate(1.0 - (positionWS.y - _PawAINear.y - 0.2) / 0.9);
-    k = k * (2.0 - k) * saturate(weight * 1.4);
-    float2 dir = dist > 0.01 ? d / dist : normalize(float2(-ab.y, ab.x) + 1e-4);
-    return float3(dir.x * 0.5, -0.24, dir.y * 0.5) * k;
+    // chỉ rẽ phần nhô lên gần đường nhìn từ camera tới bé: cỏ thấp dưới chân giữ nguyên (đẩy cả nó thì thành mảng xanh nằm bẹp quanh bé)
+    float sight = lerp(_PawAINear.y - 0.5, _PawAIPet.y + 0.2, t);
+    k = k * (2.0 - k) * saturate(weight * 1.4) * smoothstep(-0.08, 0.2, positionWS.y - sight);
+    // ngọn cỏ nằm ngay giữa đường nhìn: 2 mép lá mà rẽ về 2 phía thì lá bị kéo toác ra, nên chỉ cúi rạp xuống đất
+    float side = smoothstep(0.05, 0.32, dist);
+    return float3(d.x, 0.0, d.y) / max(dist, 1e-3) * (0.5 * side * k) - float3(0.0, lerp(0.75, 0.24, side) * k, 0.0);
 }
 
 // Bụi hoa, lá sát ống kính (người chơi kéo camera ra giữa khóm hoa): trong khoảng 1,2 m quanh camera thì tan hẳn, không để vài bông phủ nửa màn hình.
