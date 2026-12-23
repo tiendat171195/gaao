@@ -35,7 +35,10 @@ namespace PawAI.Garden.Scenery
             }
         }
 
-        /// <summary>Bóng mây lặp liền (mặc định 256²): R = mật độ mây 0..1 (đám to, viền mềm), G = nhiễu nhỏ (viền mây lăn tăn).</summary>
+        /// <summary>
+        /// Bóng mây lặp liền (mặc định 256²): R = mật độ mây 0..1 (đám to, viền mềm), G = nhiễu nhỏ (viền mây lăn tăn),
+        /// B = đám cỏ dày / mỏng (23/12: PawAI/Terrain trải 1 ảnh ~22 m → đốm cỡ 0,3–3 m, trung bình 0,5).
+        /// </summary>
         public static TexData CloudShadow(int size = 256)
         {
             var t = new TexData("CloudShadow", size, size);
@@ -47,7 +50,8 @@ namespace PawAI.Garden.Scenery
                 float warp = TextureGen.PFbm(u, v, 6, 3, 409);
                 float d = Clamp01((big - 0.5f) * 1.9f + 0.5f + (warp - 0.5f) * 0.35f);
                 float fine = TextureGen.PFbm(u, v, 16, 2, 419);
-                t.Set(x, y, d, fine, 0f, 1f);
+                float clump = TextureGen.PFbm(u + (warp - 0.5f) * 0.03f, v + (fine - 0.5f) * 0.02f, 9, 4, 431), tuft = TextureGen.PFbm(u, v, 48, 2, 433);
+                t.Set(x, y, d, fine, Clamp01(0.5f + (clump - 0.5f) * 1.7f + (tuft - 0.5f) * 0.8f), 1f);
             }
             return t;
         }

@@ -286,7 +286,7 @@ namespace PawAI.Garden.Scenery
                     float dark = shade.At(q.X, q.Y), wild = inside ? Smooth(1.3f, 0.2f, edge) : 1f;
                     float rough = Math.Max(Smooth(0.95f, 0.6f, g) * 0.35f, Smooth(0.2f, 0.45f, dark) * 0.4f);
                     float h = Lerp(0.075f, 0.24f, Math.Max(wild, rough)) * (0.8f + 0.5f * Fbm(q.X * 0.8f, q.Y * 0.8f, 2, 1205));
-                    if (!inside) h = Lerp(0.24f, 0.46f, Fbm(q.X * 0.3f, q.Y * 0.3f, 2, 1206));
+                    if (!inside) h = Lerp(0.2f, 0.46f, 0.65f * GardenTerrain.Hay(q.X, q.Y) + 0.35f * Fbm(q.X * 0.3f, q.Y * 0.3f, 2, 1206));   // 23/12: cao thấp theo vạt cỏ
                     if (zone != null && zone.Type == ZoneType.Memorial) h *= 0.85f;
                     Chunk c = At(chunks, q, ChunkSize, "Grass");
                     int seed = ix * 7919 + iz;

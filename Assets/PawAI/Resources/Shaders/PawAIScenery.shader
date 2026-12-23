@@ -97,10 +97,14 @@ Shader "PawAI/Scenery"
                 half speck = dx.b * w.x + dy.b * w.y + dz.b * w.z;
                 half gloss = i.surf.x, glow = i.surf.y, streakK = i.surf.z, speckK = i.surf.w;
                 half detail = lerp(lerp(fine, streak, streakK), speck, speckK);
-                half3 albedo = i.color.rgb * lerp(1.0, 0.4 + detail, _Detail);
-                // rêu trên đá (22/12): kênh thớ dọc của ĐÁ (lốm đốm = 1) là độ phủ rêu; mép rêu ăn theo chỗ lõm của vân đá nên lởm chởm như thật
-                half moss = smoothstep(0.4, 0.62, streakK * speckK + (0.5 - speck) * 0.45 + (fine - 0.5) * 0.6) * step(0.02, streakK * speckK);
-                albedo = lerp(albedo, lerp(half3(0.036, 0.056, 0.012), half3(0.142, 0.172, 0.04), saturate(fine * 1.6 - 0.3)) * lerp(0.75, 1.1, streakK), moss);
+                // đá: vân rõ gấp rưỡi (đốm khoáng, vết nứt) — trước nhìn nhẵn như củ khoai
+                half3 albedo = i.color.rgb * lerp(1.0, lerp(0.4 + detail, 0.1 + detail * 1.5, speckK), _Detail);
+                // rêu trên đá: kênh thớ dọc của ĐÁ (lốm đốm = 1) là độ phủ rêu. 23/12: mép rêu tan dần thành chấm theo vân đá, quanh đó đá ám xanh
+                // (trước là mảng xanh cắt gọn như miếng vải dán)
+                half cover = streakK * speckK, rag = (0.6 - speck) * 0.9 + (fine - 0.6) * 1.3;
+                half moss = smoothstep(0.36, 0.78, cover + rag) * step(0.02, cover);
+                albedo *= lerp(half3(1.0, 1.0, 1.0), half3(0.6, 0.7, 0.42), smoothstep(0.1, 0.6, cover + rag * 0.5) * step(0.02, cover) * 0.75);
+                albedo = lerp(albedo, lerp(half3(0.03, 0.046, 0.011), half3(0.125, 0.152, 0.036), saturate(fine * 2.0 - 0.6)) * lerp(0.75, 1.1, streakK), moss);
                 detail = lerp(detail, fine * 1.4, moss);
                 gloss *= 1.0 - moss;
                 N = PawAIBump(N, i.positionWS, detail, _Relief * (1.0 - glow));

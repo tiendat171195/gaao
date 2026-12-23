@@ -136,6 +136,12 @@ Shader "PawAI/Terrain"
                     half m = smoothstep(0.4, 0.6, i.more.y + (b.a - a.a) * 0.35);
                     half4 g = lerp(a, b, m);
                     cg = g.rgb * (i.color.rgb / _GrassMean.rgb);
+                    // đám cỏ dày / mỏng cỡ 0,3–3 m (kênh B ảnh mây): nhìn từ trên cao đồng cỏ lốm đốm đậm nhạt như thật, không phẳng như tấm nỉ
+                    if (_PawAICloudShadow.z > 0.0)
+                    {
+                        half clump = SAMPLE_TEXTURE2D_GRAD(_PawAICloudTex, sampler_PawAICloudTex, xz * 0.0455, ddxs * 0.0455, ddys * 0.0455).b;
+                        cg *= lerp(half3(0.72, 0.8, 0.7), half3(1.28, 1.18, 1.22), clump);
+                    }
                     h.x = g.a;
                 }
                 if (w.y > 0.004)

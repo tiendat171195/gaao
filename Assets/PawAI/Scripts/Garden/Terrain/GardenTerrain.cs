@@ -110,6 +110,24 @@ namespace PawAI.Garden
         public Vector2 BeachPoint(float offset) => ShorePoint(BeachAngle, offset);
     }
 
+    /// <summary>Loại cây chính của 1 lùm ngoài rào.</summary>
+    public enum GroveKind : byte { Oak = 0, Birch = 1, Pine = 2, Cherry = 3 }
+
+    /// <summary>Một lùm cây ngoài hàng rào: tâm, bán kính (m), loại cây chính.</summary>
+    public readonly struct Grove
+    {
+        public readonly GroveKind Kind;
+        public readonly Vector2 At;
+        public readonly float Radius;
+
+        public Grove(GroveKind kind, float x, float z, float radius)
+        {
+            Kind = kind;
+            At = new Vector2(x, z);
+            Radius = radius;
+        }
+    }
+
     /// <summary>
     /// Địa hình vườn (Phase 21, C# thuần): độ cao mặt đất mọi chỗ (trong vườn + đồi núi ngoài rào), hồ tắm sâu,
     /// suối nhỏ từ đồi tưởng niệm đổ thác xuống hồ, lối mòn, chỗ san phẳng để đặt đồ. Unity dựng lưới + collider + NavMesh
@@ -131,8 +149,11 @@ namespace PawAI.Garden
         public const float StreamHalfWidth = 0.3f, StreamDepth = 0.15f, StreamWater = 0.06f;
         public const float RippleAmp = 0.07f;
 
-        /// <summary>Lưới mịn trong vườn (lưới địa hình + collider), ngoài vùng này là lưới thưa của đồi núi.</summary>
+        /// <summary>Lưới mịn trong vườn (lưới địa hình + collider), ngoài vùng này là lưới thưa của đồi núi (dải bìa rừng: xem <see cref="EdgeBand"/>).</summary>
         public static readonly Vector2 DetailMin = new Vector2(-14f, -17f), DetailMax = new Vector2(14f, 18f);
+
+        /// <summary>Quanh vùng lưới mịn thêm một dải bấy nhiêu mét lưới vừa (23/12): đường mòn + mảng màu đồng cỏ sát rào không gãy góc.</summary>
+        public const float EdgeBand = 6f;
 
         /// <summary>Địa hình kéo ra tới đây (sương dày hẳn ở 70 m nên mép không bao giờ thấy).</summary>
         public const float FarExtent = 115f;
@@ -144,6 +165,11 @@ namespace PawAI.Garden
 
         /// <summary>Lối mòn đã làm mịn (rải đá lát, không mọc cỏ).</summary>
         public readonly List<List<Vector2>> Paths = new List<List<Vector2>>();
+
+        /// <summary>
+        /// Đường mòn ngoài hàng rào (23/12): chỉ để nhìn, bé không đi ra đó. Để riêng, không gộp vào <see cref="Paths"/>, nên cách xếp đồ trong vườn giữ nguyên.
+        /// </summary>
+        public readonly List<List<Vector2>> Trails = new List<List<Vector2>>();
 
         /// <summary>Suối nhỏ đã làm mịn: điểm đầu = mạch nước ở sườn đồi tưởng niệm, điểm cuối = đổ vào hồ.</summary>
         public readonly List<Vector2> Stream;
@@ -199,6 +225,7 @@ namespace PawAI.Garden
             }
 
             BuildPaths(layout);
+            BuildTrails();
             BuildPads(layout);
             _streamLevel = new float[(int)Math.Ceiling(StreamLength / LevelStep) + 1];
             for (int i = 0; i < _streamLevel.Length; i++)
@@ -440,6 +467,50 @@ namespace PawAI.Garden
             return Pond.ShorePoint(angle, margin);
         }
 
+        // ------------------------------------------------------------------ bìa rừng + đồng cỏ ngoài hàng rào (23/12)
+
+        /// <summary>
+        /// Lùm cây ngay ngoài rào, đặt tay: chừa quãng trống giữa các lùm để nhìn ra đồng cỏ và đồi xa; phía trước (camera) không có lùm nào chắn.
+        /// </summary>
+        public static readonly IReadOnlyList<Grove> Groves = new[]
+        {
+            new Grove(GroveKind.Oak, -13.6f, 18.6f, 4.3f), new Grove(GroveKind.Birch, -5.6f, 20.0f, 3.2f),   // sau rào, bên trái đường mòn lên đồi
+            new Grove(GroveKind.Pine, 7.4f, 20.2f, 3.9f), new Grove(GroveKind.Cherry, 15.2f, 17.8f, 3.6f),    // sau rào, bên phải
+            new Grove(GroveKind.Oak, -15.6f, 7.0f, 3.5f), new Grove(GroveKind.Birch, -14.6f, -4.8f, 3.0f), new Grove(GroveKind.Pine, -18.6f, -16.5f, 3.4f),
+            new Grove(GroveKind.Oak, 15.4f, 4.2f, 3.5f), new Grove(GroveKind.Birch, 15.8f, -5.2f, 2.5f), new Grove(GroveKind.Oak, 19.0f, -15.5f, 3.2f),
+        };
+
+        /// <summary>Rừng xa bắt đầu từ bấy nhiêu mét tính từ giữa vườn; gần hơn chỉ có các lùm đặt tay.</summary>
+        public const float ForestFrom = 25f;
+
+        /// <summary>Độ rậm cây 0 (đồng cỏ trống) .. 1 (giữa lùm / giữa rừng): dùng chung cho chỗ trồng cây, màu cỏ, lá rụng dưới gốc.</summary>
+        public float Woods(float x, float z)
+        {
+            float best = 0f, wob = (Fbm(x * 0.31f + 5f, z * 0.31f, 2, 61) - 0.5f) * 0.7f;
+            foreach (Grove g in Groves)
+            {
+                float dx = x - g.At.X, dz = z - g.At.Y, far = g.Radius * 1.6f;
+                if (Math.Abs(dx) > far || Math.Abs(dz) > far) continue;
+                best = Math.Max(best, Smooth(1.18f, 0.55f, (float)Math.Sqrt(dx * dx + dz * dz) / g.Radius + wob));
+            }
+            Vector2 mid = (Layout.Min + Layout.Max) * 0.5f;
+            float away = Smooth(ForestFrom, ForestFrom + 7f, Vector2.Distance(new Vector2(x, z), mid));
+            if (away > 0f) best = Math.Max(best, away * Smooth(0.47f, 0.57f, Fbm(x * 0.034f, z * 0.034f, 3, 909)));
+            return best;
+        }
+
+        /// <summary>Đồng cỏ ngoài rào: 0 = cỏ thấp xanh mướt .. 1 = vạt cỏ cao đang trổ bông, ngả vàng (mảng lớn 6–15 m, mép loang tự nhiên).</summary>
+        public static float Hay(float x, float z) =>
+            Smooth(0.42f, 0.64f, 0.72f * Fbm(x * 0.075f + 3f, z * 0.075f, 2, 63) + 0.28f * Fbm(x * 0.33f, z * 0.33f, 2, 65));
+
+        /// <summary>Khoảng cách tới đường mòn ngoài rào gần nhất (m).</summary>
+        public float TrailDistance(Vector2 p)
+        {
+            float d = float.MaxValue;
+            foreach (List<Vector2> t in Trails) d = Math.Min(d, PolylineDistance(t, p, out _));
+            return d;
+        }
+
         // ------------------------------------------------------------------ vật liệu mặt đất
 
         /// <summary>Trọng số vật liệu mặt đất tại p (cỏ / lối mòn / đất nện / cát / đá / bùn) + độ xanh của cỏ.</summary>
@@ -454,12 +525,29 @@ namespace PawAI.Garden
             // mép không đều (22/12): chỗ rộng chỗ hẹp, cỏ lấn vào từng lưỡi; vài đám cỏ thấp mọc giữa lối ít người đi
             float half = 0.4f + 0.2f * (Fbm(x * 0.6f + 11f, z * 0.6f, 2, 93) - 0.5f) + 0.26f * (Fbm(x * 2.3f, z * 2.3f, 2, 95) - 0.5f);
             m.Path = Smooth(half + 0.13f, half - 0.13f, dp) * (1f - 0.75f * Smooth(0.6f, 0.72f, Fbm(x * 1.1f + 4f, z * 1.1f, 2, 97)));
+            float inside = InsideWeight(x, z), woods = inside < 1f ? Woods(x, z) * (1f - inside) : 0f;
+            if (inside < 1f)   // đường mòn ngoài rào: hẹp hơn lối trong vườn, nhiều chỗ cỏ mọc kín lại
+            {
+                float trail = Smooth(half + 0.26f, half - 0.34f, TrailDistance(p)) * (1f - 0.7f * Smooth(0.6f, 0.78f, Fbm(x * 0.55f, z * 0.55f + 9f, 2, 97)));
+                m.Path = Math.Max(m.Path, trail * (1f - inside));
+            }
             float plaza = Vector2.Distance(p, Layout.PetSpawn);
             if (plaza < PlazaRadius + 0.6f) m.Path = Math.Max(m.Path, Smooth(PlazaRadius + 0.2f, PlazaRadius - 0.05f, plaza + 0.24f * (Fbm(x * 1.9f, z * 1.9f, 2, 99) - 0.5f)));
 
-            // sân tập: đất nện
+            // sân tập: đất nện. 23/12: mép lượn không đều, cỏ lấn vào từng lưỡi, ven sân còn sót đám cỏ; giữa sân (chỗ hay đứng đánh) mòn trơ, đất nhạt màu
             GardenZone train = Layout.Get(ZoneType.TrainingGround);
-            if (train != null && Features.TrainingGround) m.Soil = Smooth(train.Radius + 0.15f, train.Radius - 0.6f, Vector2.Distance(p, train.Center));
+            float worn = 0f;
+            if (train != null && Features.TrainingGround)
+            {
+                float dt = Vector2.Distance(p, train.Center);
+                if (dt < train.Radius + 1f)
+                {
+                    float rim = train.Radius - 0.12f + 0.95f * (Fbm(x * 0.55f + 8f, z * 0.55f, 2, 81) - 0.5f) + 0.4f * (Fbm(x * 1.9f, z * 1.9f, 2, 83) - 0.5f);
+                    float tufts = Smooth(0.56f, 0.7f, Fbm(x * 1.25f, z * 1.25f + 5f, 2, 85)) * Smooth(train.Radius * 0.35f, train.Radius * 0.8f, dt);
+                    m.Soil = Smooth(rim + 0.3f, rim - 0.35f, dt) * (1f - 0.75f * tufts);
+                    worn = Smooth(train.Radius * 0.8f, train.Radius * 0.2f, dt + 0.8f * (Fbm(x * 0.8f, z * 0.8f + 3f, 2, 86) - 0.5f));
+                }
+            }
             foreach (Vector2 plot in Layout.FarmPlots)   // 16/12: luống dài chạy ngang (FarmView.RowLength 3,1 m): đất dọc cả luống
             {
                 float dx = Math.Max(0f, Math.Abs(p.X - plot.X) - 1.45f);
@@ -511,14 +599,22 @@ namespace PawAI.Garden
 
             // dốc gắt: lộ đá (vách thác) / đất (mép sân sau)
             float slope = SlopeDeg(x, z);
-            m.Rock = Math.Max(m.Rock, Smooth(27f, 42f, slope));
+            m.Rock = Math.Max(m.Rock, Smooth(27f, 42f, slope) * Lerp(0.55f, 1f, inside));   // đồi ngoài rào: chỉ lộ đá lác đác
             m.Soil = Math.Max(m.Soil, Smooth(14f, 26f, slope) * 0.3f);
+            // dưới tán rừng: cỏ thưa, lộ đất lẫn lá mục từng đám
+            if (woods > 0f) m.Soil = Math.Max(m.Soil, woods * 0.5f * Smooth(0.35f, 0.65f, Fbm(x * 0.7f + 2f, z * 0.7f, 2, 67)));
 
             // cỏ xanh mướt gần nước, khô nhạt hơn ở sân cao + ngoài rào xa
             float nearWater = Smooth(Pond.Radius0 + 4.5f, Pond.Radius0, Vector2.Distance(p, Pond.Center));
-            float inside = InsideWeight(x, z);
-            m.Lush = Clamp01(0.55f + 0.35f * nearWater - 0.12f * TerraceT(x, z) - 0.25f * (1f - inside)
+            m.Lush = Clamp01(0.55f + 0.35f * nearWater - 0.12f * TerraceT(x, z)
                              + (Fbm(x * 0.13f, z * 0.13f, 2, 77) - 0.5f) * 0.5f);
+            if (inside < 1f) m.Lush = Lerp(0.6f - 0.5f * Hay(x, z), m.Lush, inside);   // ngoài rào theo vạt cỏ (vạt cỏ cao khô vàng)
+
+            if (worn > 0f)   // đất nhạt màu = pha chút cát
+            {
+                m.Sand = Math.Max(m.Sand, 0.3f * worn * m.Soil);
+                m.Soil *= 1f - 0.3f * worn;
+            }
 
             // chuẩn hóa: tổng các vật liệu không quá 1
             float sum = m.Path + m.Soil + m.Sand + m.Rock + m.Mud;
@@ -591,6 +687,23 @@ namespace PawAI.Garden
                         new Vector2(l.Max.X + 2.5f, gz + 0.5f), new Vector2(l.Max.X + 5f, gz - 0.4f), new Vector2(l.Max.X + 9f, gz + 0.6f),
                         new Vector2(l.Max.X + 14f, gz - 0.2f), new Vector2(l.Max.X + 22f, gz + 0.6f));
             }
+        }
+
+        /// <summary>
+        /// Đường mòn ngoài rào: 1 lối tách từ đường ra cổng vườn, vòng qua đồng hoa phía trước; 1 lối sau cổng sân đấu lượn giữa 2 lùm cây lên đồi.
+        /// </summary>
+        private void BuildTrails()
+        {
+            Trails.Add(CatmullRom(new[]
+            {
+                new Vector2(12.6f, -10.1f), new Vector2(13.3f, -12.6f), new Vector2(11.4f, -15.4f), new Vector2(6.6f, -16.9f), new Vector2(0.8f, -16.3f),
+                new Vector2(-5.2f, -17.0f), new Vector2(-10.6f, -19.6f), new Vector2(-16.5f, -22.4f), new Vector2(-26f, -23.5f), new Vector2(-38f, -29f),
+            }, 8));
+            Trails.Add(CatmullRom(new[]
+            {
+                new Vector2(0.1f, 14.5f), new Vector2(0.5f, 16.6f), new Vector2(-0.9f, 19.6f), new Vector2(-0.3f, 23.0f), new Vector2(2.6f, 26.6f),
+                new Vector2(3.0f, 31f), new Vector2(-0.6f, 36f), new Vector2(-1.4f, 43f), new Vector2(3f, 52f),
+            }, 8));
         }
 
         /// <summary>Sân đá nhỏ hình tròn ở giữa vườn (chỗ các lối mòn gặp nhau, bé hay đứng): đá lát phủ trong bán kính này (m).</summary>

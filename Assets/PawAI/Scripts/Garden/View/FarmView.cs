@@ -152,7 +152,7 @@ namespace PawAI.Garden.View
         /// </summary>
         private void BuildTilledGround(GardenLayout layout)
         {
-            Transform g = Prim.Group(transform, "TilledGround", Vector3.zero);
+            var clods = new Scenery.MeshData("TilledGround");   // 23/12: gộp 1 lưới (trước là 21 quả cầu 360 tam giác, 21 lượt vẽ)
             for (int i = 0; i < layout.FarmPlots.Count; i++)
             {
                 Vector3 row = layout.FarmPlots[i].ToGarden();
@@ -162,11 +162,10 @@ namespace PawAI.Garden.View
                     float u = (k + 0.5f + (h - 0.5f) * 0.6f) / 7f;
                     Vector3 at = row + RowLocal(u) + new Vector3(0f, 0.01f, (k % 2 == 0 ? -1f : 1f) * (RowWidth * 0.5f + 0.16f + h * 0.08f));
                     at.y = row.y + 0.012f;
-                    bool pebble = k % 3 == 2;
-                    Prim.Make(PrimitiveType.Sphere, g, at, (pebble ? new Vector3(0.07f, 0.035f, 0.055f) : new Vector3(0.09f, 0.045f, 0.075f)) * (0.8f + 0.5f * h),
-                              pebble ? Prim.Hex("#A39C90") : Prim.Hex("#6E4A31"), smoothness: pebble ? 0.2f : 0.04f, rotation: Quaternion.Euler(h * 20f, k * 53f, 0f));
+                    Scenery.DressingGen.Clod(clods, new System.Numerics.Vector3(at.x, at.y, at.z), i * 31 + k, 0.8f + 0.5f * h, k % 3 == 2);
                 }
             }
+            SceneryUnity.Spawn(clods, transform, "TilledGround", UnityEngine.Rendering.ShadowCastingMode.Off);
         }
 
         private static float Hash(int n)

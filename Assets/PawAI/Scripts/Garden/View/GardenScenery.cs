@@ -136,8 +136,10 @@ namespace PawAI.Garden.View
                             Task.Run(() =>
                             {
                                 spots = WaterPlay.Spots(terrain, plan.Items);
-                                big = SceneryMeshes.Batch(plan.Items, 8f, it => Generated(it) && !Small(it), "Props");
-                                small = SceneryMeshes.Batch(plan.Items, 6f, it => Generated(it) && Small(it), "Plants");
+                                big = SceneryMeshes.Batch(plan.Items, 8f, it => Generated(it) && !Small(it) && !plan.IsFar(it), "Props");
+                                small = SceneryMeshes.Batch(plan.Items, 6f, it => Generated(it) && Small(it) && !plan.IsFar(it), "Plants");
+                                big.AddRange(SceneryMeshes.Batch(plan.Items, SceneryPlan.FarBatchCell, it => Generated(it) && !Small(it) && plan.IsFar(it), "FarProps"));
+                                small.AddRange(SceneryMeshes.Batch(plan.Items, SceneryPlan.FarBatchCell, it => Generated(it) && Small(it) && plan.IsFar(it), "FarPlants"));
                             }));
                     }),
                     Task.Run(() =>

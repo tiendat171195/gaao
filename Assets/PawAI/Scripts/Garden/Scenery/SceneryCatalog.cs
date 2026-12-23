@@ -92,7 +92,7 @@ namespace PawAI.Garden.Scenery
             new SlotInfo("Tree_Pine", PropKind.Tree, "Cây thông", new Vector3(-1.624f, -0.1f, -1.55f), new Vector3(1.581f, 4.222f, 1.662f), 4000, TreeRule),
             new SlotInfo("Tree_Cherry", PropKind.Tree, "Cây anh đào", new Vector3(-1.603f, -0.09f, -1.888f), new Vector3(1.891f, 3.18f, 2.129f), 5000, TreeRule),
             new SlotInfo("Tree_Willow", PropKind.Tree, "Cây liễu rủ", new Vector3(-1.885f, -0.079f, -2.124f), new Vector3(1.882f, 3.564f, 1.94f), 5000, TreeRule),
-            new SlotInfo("FarTree_Broadleaf", PropKind.FarTree, "Cây xa lá rộng (rừng ngoài rào)", new Vector3(-1.217f, 0f, -1.277f), new Vector3(1.289f, 5.092f, 1.468f), 400, TreeRule),
+            new SlotInfo("FarTree_Broadleaf", PropKind.FarTree, "Cây xa lá rộng (rừng ngoài rào)", new Vector3(-1.892f, 0f, -1.959f), new Vector3(1.985f, 5.196f, 1.942f), 400, TreeRule),
             new SlotInfo("FarTree_Pine", PropKind.FarTree, "Thông xa (rừng ngoài rào)", new Vector3(-1.746f, 0f, -1.754f), new Vector3(1.501f, 5.936f, 1.799f), 150, TreeRule),
             new SlotInfo("Bush_Round", PropKind.Bush, "Bụi lá tròn", new Vector3(-0.547f, -0.145f, -0.5f), new Vector3(0.597f, 0.688f, 0.499f), 400, "bán kính bụi theo chỗ đặt"),
             new SlotInfo("Bush_Flower", PropKind.Bush, "Bụi hoa cẩm tú cầu", new Vector3(-0.536f, -0.187f, -0.592f), new Vector3(0.55f, 0.711f, 0.542f), 500, "bán kính bụi theo chỗ đặt"),
@@ -113,7 +113,7 @@ namespace PawAI.Garden.Scenery
             new SlotInfo("Clump_Meadow", PropKind.Clump, "Khóm hoa đồng nội", new Vector3(-0.224f, -0.002f, -0.258f), new Vector3(0.28f, 0.392f, 0.25f), 200, ClumpRule),
             new SlotInfo("Clump_Fern", PropKind.Clump, "Khóm dương xỉ", new Vector3(-0.374f, 0.006f, -0.382f), new Vector3(0.347f, 0.159f, 0.407f), 250, ClumpRule),
             new SlotInfo("Clump_Hosta", PropKind.Clump, "Khóm ngọc trâm lá to", new Vector3(-0.279f, 0.005f, -0.325f), new Vector3(0.296f, 0.132f, 0.289f), 250, ClumpRule),
-            new SlotInfo("Clump_Wild", PropKind.Clump, "Bụi cỏ bông", new Vector3(-0.365f, 0f, -0.362f), new Vector3(0.316f, 0.576f, 0.316f), 200, ClumpRule),
+            new SlotInfo("Clump_Wild", PropKind.Clump, "Bụi cỏ bông", new Vector3(-0.313f, 0f, -0.362f), new Vector3(0.336f, 0.576f, 0.316f), 200, ClumpRule),
             new SlotInfo("Clump_Petals", PropKind.Clump, "Thảm cánh anh đào rụng", new Vector3(-0.578f, 0.03f, -0.645f), new Vector3(0.519f, 0.042f, 0.778f), 20, ClumpRule),
             new SlotInfo("Clump_Leaves", PropKind.Clump, "Thảm lá rụng", new Vector3(-0.704f, 0.03f, -0.53f), new Vector3(0.53f, 0.042f, 0.686f), 20, ClumpRule),
             new SlotInfo("Fence_Post", PropKind.FencePost, "Cột rào gỗ", new Vector3(-0.06f, -0.12f, -0.06f), new Vector3(0.06f, 0.92f, 0.06f), 60, "không co giãn"),
@@ -230,6 +230,7 @@ namespace PawAI.Garden.Scenery
                 case PropKind.LilyPad: s.Scale = LilyPadScale; break;
                 case PropKind.Flower: s.Seed = FlowerSeed(src.Flower); break;   // 16/12: khuôn hoa không đổi theo bố cục vườn
                 case PropKind.Clump: s.Seed = 6000 + (int)src.Clump * 100; break;   // 23/12: khóm cây, lau, sen, nấm cũng vậy
+                case PropKind.FarTree: s.Seed = 700; s.Tree = slot == "FarTree_Pine" ? TreeKind.Pine : TreeKind.Oak; break;
                 case PropKind.Reeds: s.Seed = 2100; break;
                 case PropKind.Lotus: s.Seed = 2300; break;
                 case PropKind.Mushroom: s.Seed = 5000; break;

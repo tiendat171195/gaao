@@ -468,12 +468,12 @@ namespace PawAI.Garden.Scenery
                 Leafage.Ribbon(m, new[] { new Vector3(0f, h * 0.8f, 0f), new Vector3(0f, h * 1.02f, 0f) }, Vector3.UnitX, 0.6f * scale, LeafCell.Pine, LeafCell.Tint(1.2f), LeafCell.Tint(1.7f), 0.3f, 0.5f, Vector3.UnitY);
                 return m;
             }
-            bool birch = kind == TreeKind.Birch;
-            Vector4 leaf = birch ? LeafCell.Tint(1.6f, 1.25f, 1.0f) : LeafCell.Tint(1.3f, 1.22f, 1.05f);
-            leaf = Pal.Vary(leaf, rnd.Range(-1f, 1f), 0.05f, 0.14f);
-            Vector4 dark = birch ? Pal.Hex("#3B4F22") : Pal.Hex("#2A4020");
+            bool birch = kind == TreeKind.Birch, cherry = kind == TreeKind.Cherry;   // 23/12: thêm anh đào xa (đốm hồng lác đác trên đồi)
+            Vector4 leaf = birch ? LeafCell.Tint(1.6f, 1.25f, 1.0f) : cherry ? LeafCell.Tint(1.02f) : LeafCell.Tint(1.3f, 1.22f, 1.05f);
+            leaf = Pal.Vary(leaf, rnd.Range(-1f, 1f), cherry ? 0.02f : 0.05f, cherry ? 0.06f : 0.14f);
+            Vector4 dark = birch ? Pal.Hex("#3B4F22") : cherry ? Pal.Hex("#A9677F") : Pal.Hex("#2A4020");
             var c = new Vector3(0f, h * 0.68f, 0f);
-            float rx = (birch ? 0.95f : 1.4f) * scale, ry = h * 0.32f;
+            float rx = (birch ? 0.95f : 1.4f) * scale, ry = h * (cherry ? 0.27f : 0.32f);
             var off = new Vector3(seed * 0.7f);
             Shapes.Ico(m, SceneryMat.Solid, Matrix4x4.CreateTranslation(c), new Vector3(rx * 0.8f, ry * 0.85f, rx * 0.8f), 1, d => 0.8f + 0.4f * Noise3.Value(d * 2f + off),
                        (p, n) => Pal.WithA(Pal.Mul(dark, 0.75f + 0.35f * Math.Max(0f, n.Y)), 0.1f), smooth: true);
@@ -486,7 +486,7 @@ namespace PawAI.Garden.Scenery
                 Vector3 p = c + new Vector3(d.X * rx, d.Y * ry, d.Z * rx) * bump;
                 Frame(Vector3.Normalize(d + rnd.InSphere() * 0.45f + new Vector3(0f, 0.2f, 0f)), rnd.Range(0f, 6.28f), out Vector3 right, out Vector3 up);
                 float s2 = rx * rnd.Range(0.5f, 0.66f);
-                Leafage.Puff(m, p, right * s2, up * s2, birch ? LeafCell.Small : LeafCell.Oak, Pal.Mul(Pal.Vary(leaf, rnd.Range(-1f, 1f), 0.03f, 0.1f), Lerp(0.55f, 1.05f, Smooth(-0.7f, 0.7f, d.Y))), c, 0.35f, 0.28f);
+                Leafage.Puff(m, p, right * s2, up * s2, birch ? LeafCell.Small : cherry ? LeafCell.Cherry : LeafCell.Oak, Pal.Mul(Pal.Vary(leaf, rnd.Range(-1f, 1f), cherry ? 0.01f : 0.03f, 0.1f), Lerp(0.55f, 1.05f, Smooth(-0.7f, 0.7f, d.Y))), c, 0.35f, 0.28f);
             }
             return m;
         }

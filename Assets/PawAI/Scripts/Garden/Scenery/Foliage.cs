@@ -152,6 +152,7 @@ namespace PawAI.Garden.Scenery
                 Vector3 side = new Vector3(-o.Z, 0f, o.X) * (rnd.Chance(0.5f) ? 1f : -1f);
                 float h = height * rnd.Range(0.86f, 1.1f), l = lean * (k % 2 == 0 ? 1.15f : 0.55f) * rnd.Range(0.8f, 1.2f), w = width * rnd.Range(0.9f, 1.1f);
                 Vector3 p0 = root + o * (spread * rnd.Range(0.5f, 1.2f));
+                if (k % 2 == 1) p0 -= o * (spread * 1.7f + h * l * 0.5f);   // 23/12: thẻ lẻ mọc từ phía kia, ngả qua giữa khóm → nhìn từ trên xuống ruột khóm không rỗng
                 float v = rnd.Range(0.92f, 1.08f);
                 var c0 = Pal.Mul(tint, 0.5f * v);
                 int first = m.VertexCount;

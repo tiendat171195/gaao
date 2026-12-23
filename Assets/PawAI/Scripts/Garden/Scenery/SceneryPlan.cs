@@ -71,7 +71,7 @@ namespace PawAI.Garden.Scenery
     /// Bố trí cảnh vật vườn (Phase 21, C# thuần, tất định): cây, bụi, đá, hoa, lau sậy, lá súng, nấm, đá lát lối mòn, hàng rào, nhà gỗ, rừng ngoài rào.
     /// Mọi món tránh lối mòn, khu chức năng, chỗ đặt đồ, lòng hồ (trừ cây thủy sinh) và tránh nhau; cây cao không đứng chắn trước camera.
     /// </summary>
-    public sealed class SceneryPlan
+    public sealed partial class SceneryPlan
     {
         public readonly GardenTerrain Terrain;
         public readonly List<SceneryItem> Items = new List<SceneryItem>();
@@ -120,7 +120,7 @@ namespace PawAI.Garden.Scenery
             p.PlaceFlowers();
             p.PlaceClumps();
             p.PlaceMushrooms();
-            p.PlaceFarTrees();
+            p.PlaceOutside(treeModels);
             return p;
         }
 
@@ -246,25 +246,6 @@ namespace PawAI.Garden.Scenery
                     Trees.Add(Spot(it));
                 }
             }
-            // hàng cây ngay ngoài rào (cây đủ chi tiết vì nhìn khá gần): 2 bên + phía sau
-            var rnd = new SceneryRng(311);
-            int placed = 0;
-            for (int tries = 0; tries < 400 && placed < 12; tries++)
-            {
-                GardenLayout l = Terrain.Layout;
-                float side = rnd.Next();
-                Vector2 q;
-                if (side < 0.35f) q = new Vector2(l.Min.X - rnd.Range(1.6f, 6f), rnd.Range(l.Min.Y + 1f, l.Max.Y + 4f));
-                else if (side < 0.7f) q = new Vector2(l.Max.X + rnd.Range(1.6f, 6f), rnd.Range(l.Min.Y + 1f, l.Max.Y + 4f));
-                else q = new Vector2(rnd.Range(l.Min.X - 4f, l.Max.X + 4f), l.Max.Y + rnd.Range(1.6f, 6f));
-                if (!Free(q, 1.6f, false)) continue;
-                TreeKind k = q.Y > l.Max.Y ? (rnd.Chance(0.45f) ? TreeKind.Pine : TreeKind.Oak) : (rnd.Chance(0.3f) ? TreeKind.Birch : rnd.Chance(0.5f) ? TreeKind.Oak : TreeKind.Pine);
-                float sc = rnd.Range(0.9f, 1.25f);
-                var it = new SceneryItem { Kind = PropKind.Tree, Slot = "Tree_" + k, Seed = 400 + placed, Pos = G(q), Scale = sc, Tree = k, Yaw = rnd.Range(0f, 360f), Block = 0f };
-                Add(it, 1.6f);
-                if (models) it.Model = TreeGen.Build(k, it.Seed, sc, lowDetail: true);
-                placed++;
-            }
         }
 
         private static TreeSpot Spot(SceneryItem it)
@@ -284,31 +265,6 @@ namespace PawAI.Garden.Scenery
         {
             float a = yaw * Pi / 180f, c = (float)Math.Cos(a), s = (float)Math.Sin(a);
             return new Vector3(p.X * c + p.Z * s, p.Y, -p.X * s + p.Z * c);
-        }
-
-        private void PlaceFarTrees()
-        {
-            GardenLayout l = Terrain.Layout;
-            var rnd = new SceneryRng(907);
-            int n = 0;
-            for (int tries = 0; tries < 9000 && n < 260; tries++)
-            {
-                float a = rnd.Range(0f, 2f * Pi), d = rnd.Range(12f, 92f);
-                Vector2 c = (l.Min + l.Max) * 0.5f;
-                var q = c + new Vector2((float)Math.Cos(a) * d * 1.05f, (float)Math.Sin(a) * d);
-                if (l.Contains(q, -7.5f)) continue;
-                if (q.Y < l.Min.Y && q.Y > l.Min.Y - 30f && Math.Abs(q.X) < 16f) continue;   // phía trước camera: để trống
-                // càng xa càng thưa; mảng rừng theo nhiễu
-                float forest = Fbm(q.X * 0.03f, q.Y * 0.03f, 3, 909);
-                if (rnd.Next() > Smooth(0.35f, 0.6f, forest) * (1f - Smooth(40f, 95f, d) * 0.5f)) continue;
-                bool clash = false;
-                foreach (KeyValuePair<Vector2, float> b in _blocked)
-                    if (Vector2.Distance(q, b.Key) < b.Value + 2.2f) { clash = true; break; }
-                if (clash) continue;
-                TreeKind k = Terrain.HeightAt(q) > 6f || rnd.Chance(0.35f) ? TreeKind.Pine : (rnd.Chance(0.25f) ? TreeKind.Birch : TreeKind.Oak);
-                Add(new SceneryItem { Kind = PropKind.FarTree, Slot = k == TreeKind.Pine ? "FarTree_Pine" : "FarTree_Broadleaf", Seed = 700 + n, Pos = G(q, -0.1f), Scale = rnd.Range(1.1f, 1.9f), Tree = k, Yaw = rnd.Range(0f, 360f) }, 1.6f);
-                n++;
-            }
         }
 
         // ------------------------------------------------------------------ hồ, đá, đá lát
@@ -477,20 +433,12 @@ namespace PawAI.Garden.Scenery
                     break;
                 }
             }
-            // rải rác trong vườn (góc rào) + ngoài rào
+            // rải rác trong vườn (góc rào)
             for (int tries = 0, n = 0; tries < 300 && n < 5; tries++)
             {
                 var q = new Vector2(rnd.Range(Terrain.Layout.Min.X + 0.6f, Terrain.Layout.Max.X - 0.6f), rnd.Range(Terrain.Layout.Min.Y + 0.6f, Terrain.Layout.Max.Y - 0.6f));
                 if (!Free(q, 0.4f, true, pathGap: 0.9f)) continue;
                 RockCluster(rnd, ref seed, q, rnd.Range(0.28f, 0.5f), 1 + rnd.Int(2), 0f, 0.6f, true, 0.32f, true);
-                n++;
-            }
-            for (int tries = 0, n = 0; tries < 400 && n < 40; tries++)
-            {
-                float a = rnd.Range(0f, 2f * Pi), d = rnd.Range(13f, 45f);
-                var q = new Vector2((float)Math.Cos(a) * d, (float)Math.Sin(a) * d * 1.1f);
-                if (!Free(q, 0.8f, false)) continue;
-                AddRock(q, RockSize(rnd, rnd.Range(0.5f, 1.6f), 0.45f, 0.75f), seed++, 0f, 0.7f, false, 0.3f);
                 n++;
             }
         }
@@ -695,21 +643,6 @@ namespace PawAI.Garden.Scenery
                     Tint = flower ? Hydrangea[rnd.Int(Hydrangea.Length)] : (Vector4?)null, Yaw = rnd.Range(0f, 360f), Block = r * 0.75f,
                 }, r);
             }
-            // ngoài rào: bụi lác đác
-            for (int tries = 0, n = 0; tries < 600 && n < 45; tries++)
-            {
-                float a = rnd.Range(0f, 2f * Pi), d = rnd.Range(11.5f, 30f);
-                var q = new Vector2((float)Math.Cos(a) * d * 1.0f, (float)Math.Sin(a) * d * 1.15f);
-                float r = rnd.Range(0.5f, 0.95f);
-                if (!Free(q, r, false)) continue;
-                bool flower = rnd.Chance(0.2f);
-                Add(new SceneryItem
-                {
-                    Kind = PropKind.Bush, Slot = flower ? "Bush_Flower" : "Bush_Round", Seed = seed++, Pos = G(q, -0.05f), Scale = r,
-                    Tint = flower ? Hydrangea[rnd.Int(Hydrangea.Length)] : (Vector4?)null, Yaw = rnd.Range(0f, 360f),
-                }, r);
-                n++;
-            }
         }
 
         private void PlaceFlowers()
@@ -754,23 +687,13 @@ namespace PawAI.Garden.Scenery
                     Add(new SceneryItem { Kind = PropKind.Flower, Slot = "Flower_" + k, Seed = seed++, Pos = G(q, -0.01f), Flower = k, Yaw = rnd.Range(0f, 360f), Scale = rnd.Range(0.85f, 1.2f), Inside = true }, 0f);
                 }
             }
-            // hoa dại lẻ trong vườn + đồng hoa ngoài rào
+            // hoa dại lẻ trong vườn
             for (int tries = 0, n = 0; tries < 900 && n < 45; tries++)
             {
                 var q = new Vector2(rnd.Range(l.Min.X + 0.5f, l.Max.X - 0.5f), rnd.Range(l.Min.Y + 0.5f, l.Max.Y - 0.5f));
                 if (!Free(q, 0.05f, true, pathGap: 0.5f)) continue;
                 FlowerKind k = rnd.Chance(0.5f) ? FlowerKind.Daisy : (rnd.Chance(0.5f) ? FlowerKind.Buttercup : FlowerKind.Bluebell);
                 Add(new SceneryItem { Kind = PropKind.Flower, Slot = "Flower_" + k, Seed = seed++, Pos = G(q, -0.01f), Flower = k, Yaw = rnd.Range(0f, 360f), Scale = rnd.Range(0.8f, 1.1f), Inside = true }, 0f);
-                n++;
-            }
-            for (int tries = 0, n = 0; tries < 1200 && n < 100; tries++)
-            {
-                float a = rnd.Range(0f, 2f * Pi), d = rnd.Range(11f, 24f);
-                var q = new Vector2((float)Math.Cos(a) * d, (float)Math.Sin(a) * d * 1.1f);
-                if (!Free(q, 0.05f, false, pathGap: 0.4f)) continue;
-                if (Fbm(q.X * 0.15f, q.Y * 0.15f, 2, 931) < 0.5f) continue;   // đồng hoa thành mảng
-                FlowerKind k = (FlowerKind)rnd.Int(5);
-                Add(new SceneryItem { Kind = PropKind.Flower, Slot = "Flower_" + k, Seed = seed++, Pos = G(q, -0.01f), Flower = k, Yaw = rnd.Range(0f, 360f), Scale = rnd.Range(0.9f, 1.3f) }, 0f);
                 n++;
             }
         }
@@ -924,15 +847,6 @@ namespace PawAI.Garden.Scenery
                     float a = 2.4f + k * 0.26f;
                     AddClump(k % 3 == 0 ? ClumpKind.Meadow : ClumpKind.Lavender, mem.Center + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * (mem.Radius + rnd.Range(0.25f, 0.6f)), 0.9f, ref seed, rnd);
                 }
-            // đồng cỏ ngoài rào: từng mảng hoa đồng nội + cỏ bông, thưa dần ra xa
-            for (int tries = 0, n = 0; tries < 2600 && n < 230; tries++)
-            {
-                float a = rnd.Range(0f, 2f * Pi), d = 11f + 21f * rnd.Next() * (0.35f + 0.65f * rnd.Next());
-                var q = new Vector2((float)Math.Cos(a) * d, (float)Math.Sin(a) * d * 1.12f);
-                float f = Fbm(q.X * 0.13f + 7f, q.Y * 0.13f, 2, 1777);
-                if (f < 0.5f) continue;
-                if (AddClump(f > 0.62f ? ClumpKind.Meadow : rnd.Chance(0.3f) ? ClumpKind.Meadow : ClumpKind.Wild, q, 1.2f, ref seed, rnd, false, 0.45f)) n++;
-            }
         }
 
         /// <summary>Độ râm 0..1 tại q (dưới tán cây trong vườn).</summary>

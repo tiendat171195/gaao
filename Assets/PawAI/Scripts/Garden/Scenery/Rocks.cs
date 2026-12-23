@@ -37,7 +37,7 @@ namespace PawAI.Garden.Scenery
                 dir[i] = Vector3.Normalize(new Vector3((float)Math.Cos(a) * r, y, (float)Math.Sin(a) * r) + rnd.InSphere() * 0.45f);
                 dist[i] = faceted ? rnd.Range(0.58f, 0.98f) : rnd.Range(0.8f, 1f);
             }
-            float sharp = faceted ? 13f : 6f, bump = faceted ? 0.09f : 0.05f;
+            float sharp = faceted ? 19f : 6f, bump = faceted ? 0.1f : 0.05f;   // 23/12: 13 → 19, mặt vỡ rõ cạnh hơn
             float Radius(Vector3 u)
             {
                 float sum = 0f;
@@ -69,7 +69,7 @@ namespace PawAI.Garden.Scenery
             Vector3 k = new Vector3(size.X / (hi.X - lo.X), size.Y / (hi.Y - lo.Y), size.Z / (hi.Z - lo.Z));
             Vector3 mid = new Vector3((lo.X + hi.X) * 0.5f, lo.Y, (lo.Z + hi.Z) * 0.5f);
             Vector4 stone = tint ?? Pal.Lerp(Stones[rnd.Int(Stones.Length)], Stones[rnd.Int(Stones.Length)], rnd.Next());
-            stone = Pal.Mul(stone, rnd.Range(0.86f, 1.1f));
+            stone = Pal.Mul(stone, rnd.Range(0.74f, 0.98f));
             float eps = 0.5f / detail;
             for (int i = 0; i < n; i++)
             {

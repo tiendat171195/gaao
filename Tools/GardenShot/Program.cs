@@ -37,6 +37,10 @@ namespace GardenShot
             ["nearpond"] = (5.4f, -0.6f, 10f, 40f, 7.5f),
             ["stream"] = (7.5f, 5.0f, 0f, 46f, 8f),
             ["fall"] = (7.9f, 7.0f, 62f, 34f, 5.5f),
+            ["rock"] = (-4.3f, 9.0f, 0f, 42f, 4.2f),         // tảng đá khô cạnh sân tập
+            ["back"] = (2.5f, 12.0f, 0f, 30f, 12.5f),        // hạ máy thấp ở sân sau: thấy rừng ngoài rào
+            ["left"] = (-6.5f, 4.5f, -68f, 30f, 12.5f),      // xoay máy nhìn ra 2 bên
+            ["right"] = (6.5f, -6.0f, 72f, 30f, 12.5f),
             ["far"] = (0f, 0.5f, 0f, 50f, 20f),
             ["mill"] = (-7.6f, 9.6f, 0f, 38f, 7.5f),
             ["arch"] = (-1.4f, -5.2f, 0f, 38f, 6f),
@@ -81,7 +85,9 @@ namespace GardenShot
             var day = parent.AddComponent<DayNightView>();
             day.Init(cycle, sun, cam, color, layout, built, () => pet);
             bool Has(string f) => args.Contains(f);
-            var decor = new List<DecorKind> { DecorKind.Bench, DecorKind.Lanterns };
+            var decor = new List<DecorKind> { DecorKind.Bench };   // -plain: vườn người chơi mới (chỉ có ghế gỗ)
+            if (Has("-plain")) args = args.Concat(new[] { "-lanterns", "-windmill", "-arch" }).ToArray();
+            if (!Has("-lanterns")) decor.Add(DecorKind.Lanterns);
             if (!Has("-windmill")) decor.Add(DecorKind.Windmill);
             if (!Has("-arch")) decor.Add(DecorKind.FlowerArch);
             foreach (DecorKind d in decor) DecorBuilder.Build(d, built.Obstacles);

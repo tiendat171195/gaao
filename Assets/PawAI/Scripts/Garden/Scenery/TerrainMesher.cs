@@ -43,10 +43,14 @@ namespace PawAI.Garden.Scenery
     {
         public static readonly Vector4 LushGrass = Pal.Hex("#527430"), DryGrass = Pal.Hex("#8C9150"), Lawn = Pal.Hex("#4E6E2F"), FarHill = Pal.Hex("#4C6C30");
 
-        public const int ChunkCells = 16;
+        /// <summary>Màu đồng cỏ ngoài rào: cỏ thấp xanh, cỏ cao ngả vàng, nền rừng.</summary>
+        public static readonly Vector4 MeadowGreen = Pal.Hex("#5B7836"), HayGold = Pal.Hex("#A0955A"), ForestFloor = Pal.Hex("#42512A");
+
+        /// <summary>Mỗi khúc mặt đất rộng bấy nhiêu ô lưới (23/12: 16 → 24, bớt một nửa số lượt vẽ).</summary>
+        public const int ChunkCells = 24;
 
         /// <summary>Bước lưới nhìn thấy trong vườn (m): đủ mịn cho mép lối mòn, bóng râm quanh gốc cây. Lưới va chạm giữ bước 0,4 m như cũ.</summary>
-        public const float FineStep = 0.2f, ColliderStep = 0.4f;
+        public const float FineStep = 0.2f, ColliderStep = 0.4f, EdgeStep = 0.75f;
 
         /// <param name="shade">Bóng râm sát vật (gốc cây, bụi, đá, nhà) 0..1 tại (x, z); null = không có.</param>
         public static TerrainMeshes Build(GardenTerrain t, Func<float, float, float> shade = null)
@@ -59,8 +63,9 @@ namespace PawAI.Garden.Scenery
             // suối: lòng suối rộng ~0,6 m uốn khúc nên cần lưới mịn gấp đôi, không thì bờ suối gãy góc
             var sx = (t.CascadeAt.X - 1.15f, t.CascadeAt.X + 0.55f, FineStep * 0.5f);
             var sz = (2.8f, t.CascadeAt.Y + 0.6f, FineStep * 0.5f);
-            Grid g = Sample(t, Lines(dmin.X, dmax.X, GardenTerrain.FarExtent, ColliderStep, new[] { gx, sx }),
-                            Lines(dmin.Y, dmax.Y, GardenTerrain.FarExtent, ColliderStep, new[] { gz, sz }), shade, true);
+            const float band = GardenTerrain.EdgeBand;   // dải bìa rừng quanh vùng mịn
+            Grid g = Sample(t, Lines(dmin.X - band, dmax.X + band, GardenTerrain.FarExtent, EdgeStep, new[] { (dmin.X, dmax.X, ColliderStep), gx, sx }),
+                            Lines(dmin.Y - band, dmax.Y + band, GardenTerrain.FarExtent, EdgeStep, new[] { (dmin.Y, dmax.Y, ColliderStep), (dmin.Y - 4f, dmin.Y + 3f, 0.35f), gz, sz }), shade, true);   // dải trước rào: có đường mòn chạy ngang
             for (int j0 = 0; j0 < g.Nz - 1; j0 += ChunkCells)
             for (int i0 = 0; i0 < g.Nx - 1; i0 += ChunkCells)
             {
@@ -199,10 +204,12 @@ namespace PawAI.Garden.Scenery
             Vector4 grass = Pal.Lerp(DryGrass, LushGrass, mix.Lush);
             grass = Pal.Lerp(grass, Lawn, 0.45f * inside);
             grass = Pal.Mul(grass, 0.8f + 0.4f * n1);
-            if (inside < 1f)   // đồi xa: mảng xanh đậm / vàng lớn
+            if (inside < 1f)   // ngoài rào: cỏ thấp xanh / vạt cỏ cao ngả vàng / nền rừng sẫm, đồi xa đổi giọng theo mảng lớn
             {
-                float patch = Fbm(x * 0.04f, z * 0.04f, 3, 107);
-                grass = Pal.Lerp(grass, Pal.Lerp(FarHill, DryGrass, patch), (1f - inside) * 0.6f);
+                Vector4 wild = Pal.Lerp(MeadowGreen, HayGold, 0.85f * GardenTerrain.Hay(x, z));
+                wild = Pal.Lerp(wild, FarHill, 0.45f * Fbm(x * 0.04f, z * 0.04f, 3, 107));
+                wild = Pal.Lerp(wild, ForestFloor, 0.8f * t.Woods(x, z));
+                grass = Pal.Lerp(Pal.Mul(wild, 0.78f + 0.44f * n1), grass, inside);
             }
             float water = t.Pond.Contains(at) ? Math.Max(0f, t.WaterLevel - h) : t.StreamDepthAt(at);
             // lối mòn: đất nện lẫn sỏi, đậm giữa lối; bãi tắm: cát lẫn sỏi; bờ đá / lòng suối: sỏi cuội, chỗ dốc gắt mới là đá tảng

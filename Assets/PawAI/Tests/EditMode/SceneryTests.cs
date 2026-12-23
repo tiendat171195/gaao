@@ -218,6 +218,47 @@ namespace PawAI.Tests
             Assert.AreEqual(inside, p.Trees.Count);
         }
 
+        // ------------------------------------------------------------------ ngoài hàng rào (23/12)
+
+        [Test]
+        public void Outside_FrontStaysOpen_TreesGrowInWoods()
+        {
+            SceneryPlan p = Plan();
+            GardenLayout l = p.Terrain.Layout;
+            int nearTrees = 0;
+            foreach (SceneryItem it in p.Items)
+            {
+                if (it.Inside || (it.Kind != PropKind.Tree && it.Kind != PropKind.FarTree)) continue;
+                Vector2 q = XZ(it.Pos);
+                Assert.IsFalse(q.Y < l.Min.Y && q.Y > l.Min.Y - 30f && Math.Abs(q.X) < 16f, it.Slot + " ở " + it.Pos + " chắn camera phía trước vườn");
+                Assert.IsFalse(l.Contains(q, -1.5f), it.Slot + " ở " + it.Pos + " sát rào quá, tán đè vào vườn");
+                Assert.Greater(p.Terrain.TrailDistance(q), 0.9f, it.Slot + " ở " + it.Pos + " mọc giữa đường mòn");
+                if (it.Kind == PropKind.FarTree) Assert.Greater(p.Terrain.Woods(q.X, q.Y), 0.05f, "cây xa ở " + it.Pos + " đứng lẻ giữa đồng cỏ");
+                if (l.Contains(q, -14f)) nearTrees++;
+            }
+            Assert.GreaterOrEqual(nearTrees, 40, "quanh vườn có đủ lùm cây");
+        }
+
+        [Test]
+        public void Outside_FlowersGrowInDrifts_NotScattered()
+        {
+            SceneryPlan p = Plan();
+            var spots = new List<Vector2>();
+            foreach (SceneryItem it in p.Of(PropKind.Clump))
+                if (!it.Inside && (it.Clump == ClumpKind.Meadow || it.Clump == ClumpKind.Lavender)) spots.Add(XZ(it.Pos));
+            Assert.That(spots.Count, Is.InRange(80, 420), "số khóm hoa ngoài rào (nhiều quá thì nặng máy)");
+            float sum = 0f;
+            foreach (Vector2 a in spots)
+            {
+                float best = float.MaxValue;
+                foreach (Vector2 b in spots) if (a != b) best = Math.Min(best, Vector2.Distance(a, b));
+                sum += best;
+            }
+            // rải đều trên ~2.200 m² quanh rào thì khóm gần nhất cách trung bình 0,5·√(S/n); mọc thành dải thì gần hơn hẳn
+            float even = 0.5f * (float)Math.Sqrt(2200.0 / spots.Count);
+            Assert.Less(sum / spots.Count, even * 0.62f, "hoa dại phải mọc thành dải, không rải đều");
+        }
+
         // ------------------------------------------------------------------ danh mục ô model ngoài
 
         [Test]
