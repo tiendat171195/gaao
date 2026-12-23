@@ -168,6 +168,48 @@ namespace PawAI.Garden.Scenery
             return m;
         }
 
+        /// <summary>
+        /// Lá sen bé đội che mưa lúc đi dạo (23/12): tán lá úp tròn, mép rủ gợn sóng, cọng cong xuống trước mặt cho bé ngậm.
+        /// Đơn vị = bán kính đầu bé (người gọi co theo đầu thật), gốc = đỉnh đầu, +Z = hướng mặt. Cao hơn đỉnh đầu 0,8–1,4 nên không đè lên tai.
+        /// `mouthY`, `mouthZ` = miệng so với tâm đầu (thấp hơn thì âm, ra trước thì dương): cọng lá kết thúc ở <see cref="RainLeafMouth"/>.
+        /// </summary>
+        public static MeshData RainLeaf(float mouthY, float mouthZ)
+        {
+            const int sides = 26, rings = 4;
+            const float wide = 2.25f, top = 1.42f;
+            var m = new MeshData("RainLeaf");
+            Vector4 tint = LeafCell.Tint(1.04f);
+            int first = m.AddVertex(new Vector3(0f, top, 0f), Vector3.UnitY, Pal.WithA(tint, 0f), LeafCell.At(LeafCell.LotusLeaf, 0.5f, 0.5f));
+            for (int ring = 1; ring <= rings; ring++)
+                for (int k = 0; k < sides; k++)
+                {
+                    float t = ring / (float)rings, a = k * 2f * Pi / sides, x = (float)Math.Sin(a) * t, z = -(float)Math.Cos(a) * t;
+                    float wave = t * t * (0.1f * (float)Math.Sin(3f * a + 1f) + 0.055f * (float)Math.Sin(5f * a + 2.3f));
+                    Vector3 n = Vector3.Normalize(new Vector3(x * 0.62f, 1f, z * 0.62f));
+                    m.AddVertex(new Vector3(x * wide, top - 0.5f * t * t - 0.14f * t * t * t * t + wave, z * wide), n, Pal.WithA(Pal.Mul(tint, 1.05f - 0.13f * t), 0f),   // a = 0: shader lá không làm thưa mặt lá nhìn nghiêng
+                                LeafCell.At(LeafCell.LotusLeaf, 0.5f + x * 0.49f, 0.5f + z * 0.49f));
+                }
+            for (int ring = 0; ring < rings; ring++)
+                for (int k = 0; k < sides; k++)
+                {
+                    int j = (k + 1) % sides, c = first + 1 + ring * sides, b = c - sides;
+                    if (ring == 0) m.AddTri(m.LeafMat, first, c + k, c + j);
+                    else m.AddQuad(m.LeafMat, b + k, c + k, c + j, b + j);
+                }
+            // cọng vòng ra trước mặt rồi cong về đúng miệng (mõm dài ngắn tùy loài)
+            float my = Math.Min(-0.9f, mouthY - 1f), mz = Math.Max(0.5f, mouthZ);
+            var path = new List<Vector3>
+            {
+                new Vector3(0f, top - 0.04f, 0f), new Vector3(0f, 1.24f, 0.45f * mz), new Vector3(0f, 0.8f, 0.95f * mz + 0.1f), new Vector3(0f, 0.1f, mz + 0.52f),
+                new Vector3(0f, 0.55f * my, mz + 0.6f), new Vector3(0f, 0.86f * my, mz + 0.4f), new Vector3(0f, my, mz - 0.04f),
+            };
+            FloraGen.Stalk(m, path, 0.055f, 0.045f, 0f, 0f, 0.8f);
+            return m;
+        }
+
+        /// <summary>Đầu cọng lá (chỗ bé ngậm) trong toạ độ của <see cref="RainLeaf"/>.</summary>
+        public static Vector3 RainLeafMouth(float mouthY, float mouthZ) => new Vector3(0f, Math.Min(-0.9f, mouthY - 1f), Math.Max(0.5f, mouthZ) - 0.04f);
+
         /// <summary>Bãi bé bậy trên cỏ: 1 dải mềm cuộn 2 vòng rưỡi nhỏ dần lên đỉnh. Rộng ~13 cm, cao ~9 cm.</summary>
         public static MeshData Curl(int seed)
         {

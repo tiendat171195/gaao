@@ -119,6 +119,31 @@ namespace PawAI.Tests
             Assert.Greater(water.Tris[(int)SceneryMat.Water].Count, 0, "dùng mặt nước của ao");
         }
 
+        /// <summary>Lá sen che mưa lúc đi dạo: tán lá cao hơn chóp tai, rộng hơn đầu, cọng dừng đúng miệng dù mõm ngắn hay dài.</summary>
+        [TestCase(-0.64f, 0.85f)]
+        [TestCase(-0.2f, 2.2f)]
+        [TestCase(-1.2f, 0.4f)]
+        public void RainLeaf_CoversTheHeadAndEndsAtTheMouth(float mouthY, float mouthZ)
+        {
+            MeshData leaf = TrinketGen.RainLeaf(mouthY, mouthZ);
+            Vector3 grip = TrinketGen.RainLeafMouth(mouthY, mouthZ);
+            Clean(leaf, "lá sen che mưa", 400);
+            float wide = 0f, low = 9f, near = 9f;
+            foreach (Vector3 p in leaf.Pos)
+            {
+                float r = new Vector2(p.X, p.Z).Length();
+                if (Math.Abs(p.X) > 0.2f)   // tán lá (cọng nằm giữa, x gần 0)
+                {
+                    wide = Math.Max(wide, r);
+                    low = Math.Min(low, p.Y);
+                }
+                near = Math.Min(near, (p - grip).Length());
+            }
+            Assert.Greater(wide, 1.9f, "che được cả đầu");
+            Assert.Greater(low, 0.55f, "không đè lên tai (chóp tai cao hơn đỉnh đầu chừng 0,5 bán kính)");
+            Assert.Less(near, 0.08f, "cọng dừng ở miệng");
+        }
+
         [Test]
         public void WickerBasketAndCurl_AreCleanAndSmall()
         {

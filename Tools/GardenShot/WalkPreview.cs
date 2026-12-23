@@ -78,6 +78,9 @@ internal static class WalkPreview
         cat.Path = "Pets/Species/Cat_Teen";
         cat.Height = 0.62f;
         cat.transform.SetParent(stage.transform, false);
+        var head = new GameObject("Head");   // tâm đầu của mèo mẫu: chỗ gắn lá sen che mưa
+        head.transform.SetParent(cat.transform, false);
+        head.transform.localPosition = new Vector3(0f, 0.486f, 0.205f);
         foreach (string a in args.Skip(2))
         {
             if (a.StartsWith("-")) continue;
@@ -149,6 +152,8 @@ internal static class WalkPreview
             WalkRipples ripples = WalkRipples.Create(stage.transform);
             WalkLife life = WalkLife.Create(stage.transform, prep.Scene, sky, ripples);
             var scent = new WalkScent(stage.transform, map, glow);
+            foreach (WalkRainLeaf v in stage.GetComponentsInChildren<WalkRainLeaf>(true)) v.gameObject.SetActive(false);
+            WalkRainLeaf cover = WalkRainLeaf.Create(stage.transform, head.transform, HeadR, () => head.transform.TransformPoint(new Vector3(0f, -0.64f, 0.85f) * HeadR), glow);
             var touch = new WalkTouch(stage.transform, prep.Scene, cam, glow, leaves, ripples, sky, life);
             Shader.SetGlobalVector("_PawAIPet", new Vector4(feet.x + 3000f, feet.y, feet.z, 0.55f));
             Shader.SetGlobalVector("_PawAISee", new Vector4(feet.x + 3000f, feet.y + 0.3f, feet.z, GardenScenery.SeeRadius));
@@ -182,6 +187,7 @@ internal static class WalkPreview
                     Touched hit = touch.Poke(new Vector2(float.Parse(xy[0], CultureInfo.InvariantCulture) * Screen.width, float.Parse(xy[1], CultureInfo.InvariantCulture) * Screen.height), out Vector3 where);
                     Console.WriteLine("chạm " + hit + " " + (where.x - 3000f).ToString("0.0") + "," + where.y.ToString("0.0") + "," + where.z.ToString("0.0"));
                 }
+                cover.Tick(sky.Rain, Time.deltaTime);
                 foreach (MonoBehaviour m in stage.GetComponentsInChildren<MonoBehaviour>(false)) if (m.enabled) m.Tick();
                 leaves.Step(Time.deltaTime, feet + new Vector3(dir.X, 0f, dir.Y) * 4f, new Vector3(0.8f, 0f, 0.6f), 0.35f, 0.3f);
                 if (what == 'e') scent.Draw(map.Nooks[int.Parse(es[0])], Time.deltaTime, 1f);
@@ -193,11 +199,22 @@ internal static class WalkPreview
                     cat.transform.localRotation = facing;
                 }
             }
+            float orbit = Opt(args, "-orbit=", -999f);   // soi món bé đang mang: máy quay đứng cách bé 1,5 m, góc 0 = trước mặt, 90 = bên phải
+            if (orbit > -998f)
+            {
+                Vector3 mid = cat.transform.position + Vector3.up * 0.5f;
+                cam.transform.position = mid + cat.transform.rotation * Quaternion.Euler(0f, orbit, 0f) * new Vector3(0f, 0.12f, 1.5f);
+                cam.transform.rotation = Quaternion.LookRotation(mid - cam.transform.position);
+                Shader.SetGlobalVector("_PawAINear", new Vector4(cam.transform.position.x, cam.transform.position.y, cam.transform.position.z, WalkCamera.Part));
+            }
             GardenProgram.Saturation = Mathf.Lerp(8f, -4f, sky.Night);
             GardenDump.Write(args[1], a, cat.transform.position + stage.transform.forward * 0f, 24f, 0.35f);
         }
         return 0;
     }
+
+    /// <summary>Bán kính đầu của mèo mẫu (Cat_Teen cao 0,62 m).</summary>
+    private const float HeadR = 0.11f;
 
     private static float Opt(string[] args, string key, float def)
     {

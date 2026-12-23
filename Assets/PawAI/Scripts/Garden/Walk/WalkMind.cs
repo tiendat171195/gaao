@@ -322,7 +322,7 @@ namespace PawAI.Garden
         public static string Facts(WalkTalk why, int value, int count, WalkConditions c, string route = null)
         {
             string where = "Đang đi dạo cùng bạn ở " + (route ?? WalkCatalog.RouteName(0)) + ", " + TimeName(c.Time) +
-                           (c.Rain ? ", trời mưa lất phất" : c.Sunny ? ", nắng đẹp" : "") + ". ";
+                           (c.Rain ? ", trời mưa lất phất, bé ngậm lá sen che đầu" : c.Sunny ? ", nắng đẹp" : "") + ". ";
             switch (why)
             {
                 case WalkTalk.Rare: return where + "Đang " + WalkCatalog.MomentName(value) + ", hiếm lắm mới gặp, bé thấy kỳ diệu và muốn khoe với bạn.";

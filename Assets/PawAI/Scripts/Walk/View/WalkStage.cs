@@ -61,6 +61,7 @@ namespace PawAI.Walk.View
         // món lấp lánh ở góc nhỏ phía trước
         private readonly Dictionary<int, Transform> _markers = new Dictionary<int, Transform>();
         private GlowFx _glow;
+        private WalkRainLeaf _rainLeaf;
         private WalkMomentView _moments;
         private WalkSkyView _sky;
 
@@ -188,7 +189,7 @@ namespace PawAI.Walk.View
             yield return new WaitForSecondsRealtime(6.5f);
             if (_leaving || _sky == null) yield break;
             float h = _sky.Hour;
-            string line = _sky.Rain > 0.3f ? "Trời mưa lất phất, cả đồi cỏ thơm mùi đất ướt"
+            string line = _sky.Rain > 0.3f ? "Trời mưa lất phất, " + _petName + " ngậm lá sen che mưa"
                 : _sky.Night > 0.6f ? "Trời tối rồi, đèn lồng dọc đường đã sáng, đom đóm bay quanh " + _petName
                 : h >= 4.6f && h < 8f ? "Sáng sớm, sương còn giăng mỏng trên đồi"
                 : h >= 16.3f && h < 19f ? "Nắng chiều vàng ươm trên đồi cỏ"
@@ -266,6 +267,9 @@ namespace PawAI.Walk.View
                 seat = new Vector3(st.X, st.Y, st.Z);
             UpdateNooks(dt);
             _pet.Tick(_runner, seat, dt);
+            if (_rainLeaf == null && _sky.Rain > 0.25f)   // mưa thì bé ngậm lá sen che đầu
+                _rainLeaf = WalkRainLeaf.Create(transform, _pet.Avatar.HeadAnchor, _pet.Avatar.HeadRadius, () => _pet.Avatar.MouthPosition, _glow);
+            if (_rainLeaf != null) _rainLeaf.Tick(_sky.Rain, dt);
             UpdateFork();
             UpdateMarkers(dt);
             UpdateRest();

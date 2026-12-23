@@ -114,7 +114,7 @@ namespace PawAI.Garden.Scenery
         }
 
         /// <summary>Cọng cây thủy sinh: ống 3 cạnh lấy màu từ giữa lá sen trong ảnh lá, lay cùng nhịp với lá (chung vật liệu Foliage).</summary>
-        private static void Stalk(MeshData m, List<Vector3> path, float r0, float r1, float wind0, float wind1, float tint)
+        internal static void Stalk(MeshData m, List<Vector3> path, float r0, float r1, float wind0, float wind1, float tint)
         {
             var radii = new float[path.Count];
             for (int i = 0; i < radii.Length; i++) radii[i] = Lerp(r0, r1, i / (float)(radii.Length - 1));
