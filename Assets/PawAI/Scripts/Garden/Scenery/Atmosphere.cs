@@ -94,6 +94,20 @@ namespace PawAI.Garden.Scenery
             a.Dragonflies = butterflyTime && day > 0.7f ? (cloud > 0.85f ? 1 : MaxDragonflies) : 0;
             return a;
         }
+
+        /// <summary>Khói bếp nhà gỗ 0..1 theo giờ (23/12): sáng nấu ăn, trưa thoáng qua, chiều tối đỏ lửa nhất; mưa thì khói thưa.</summary>
+        public static float ChimneySmoke(float hour, float rain = 0f)
+        {
+            float k = Math.Max(Window(hour, 5.4f, 6.3f, 7.8f, 9f), Math.Max(0.6f * Window(hour, 10.6f, 11.2f, 12.2f, 12.9f), Window(hour, 16.3f, 17.2f, 19.4f, 20.8f)));
+            return Clamp01(k * (1f - 0.6f * Clamp01(rain)));
+        }
+
+        /// <summary>Sương trên mặt hồ 0..1 theo giờ: dày lúc tờ mờ sáng, nắng lên thì tan; mưa hoặc gió to thì không đọng được.</summary>
+        public static float PondMist(float hour, float rain = 0f, float wind = 0.3f) =>
+            Clamp01(Window(hour, 3.8f, 5.3f, 6.9f, 8.7f) * (1f - Clamp01(rain * 1.5f)) * (1f - 0.6f * Smooth(0.45f, 0.9f, wind)));
+
+        /// <summary>0 ngoài khoảng, lên dần a→b, giữ 1 tới c, xuống dần tới d.</summary>
+        private static float Window(float h, float a, float b, float c, float d) => Smooth(a, b, h) * (1f - Smooth(c, d, h));
     }
 
     /// <summary>

@@ -44,6 +44,9 @@ namespace GardenShot
             ["bench"] = (5.4f, 4.6f, 0f, 40f, 7.5f),
             ["bed"] = (-8.2f, -1.4f, 0f, 42f, 7f),
             ["bridge"] = (7.4f, 5.2f, 8f, 36f, 6f),
+            ["hut"] = (-7.4f, 1.4f, -28f, 34f, 9f),
+            ["hutback"] = (-7.4f, 1.8f, -150f, 38f, 9f),
+            ["smoke"] = (-8.2f, 4.2f, 0f, 40f, 12.5f),
         };
 
         public static int Main(string[] args)

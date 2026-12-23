@@ -100,7 +100,8 @@ void PawAIWetten(inout half3 albedo, inout half gloss, float3 N)
 }
 
 // Tán lá che mất bé (23/12: rặng liễu phủ lên cầu gỗ): lá nằm giữa camera và bé thưa dần thành chấm quanh bé, ngoài lỗ nhìn vẫn nguyên tán.
-// Tính ở đỉnh lưới. Trả về phần lá giữ lại: 1 = nguyên, 0 = bỏ hẳn (ngay trước mặt bé).
+// Chỉ tán cao quá đầu bé: bụi, khóm hoa thấp giữ nguyên (bé trốn trong bụi thì vẫn kín). Tính ở đỉnh lưới.
+// Trả về phần lá giữ lại: 1 = nguyên, 0 = bỏ hẳn (ngay trước mặt bé).
 half PawAISeeThrough(float3 positionWS)
 {
     if (_PawAISee.w <= 0.01) return 1.0;
@@ -110,7 +111,8 @@ half PawAISeeThrough(float3 positionWS)
     float3 dir = toPet / len, d = positionWS - _WorldSpaceCameraPos;
     float along = dot(d, dir);
     float off = length(d - dir * along) * len / max(along, 0.5);   // lệch khỏi tia nhìn, quy về chỗ bé đứng
-    return 1.0 - smoothstep(0.55, 1.3, len - along) * smoothstep(_PawAISee.w, _PawAISee.w * 0.45, off);
+    float tall = smoothstep(0.75, 1.15, positionWS.y - _PawAISee.y);
+    return 1.0 - tall * smoothstep(0.55, 1.3, len - along) * smoothstep(_PawAISee.w, _PawAISee.w * 0.45, off);
 }
 
 // Chấm nhiễu đều theo điểm ảnh, so với phần giữ lại để bỏ bớt điểm lá.

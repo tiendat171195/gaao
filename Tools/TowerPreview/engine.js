@@ -216,6 +216,8 @@ const MAT = {   // vật liệu → shader, số mặc định trong file .shade
   Unlit: { sh: 'Unlit', p: {}, t: {} },
   Model: { sh: 'PawAIModel', p: { _BaseMap_ST: [1, 1, 0, 0], _BaseColor: [1, 1, 1, 1], _AlphaClip: 0, _Cutoff: 0.5, _Sway: 0, _Trunk: 0.25, _Flutter: 0, _PetPush: 0, _BakedWind: 0, _ModelMinY: 0, _ModelHeight: 1, _Translucency: 0, _Gloss: 0.1, _Wrap: 0.3 }, t: {} },
   LitTex: { sh: 'PawAIModel', p: { _BaseMap_ST: [1, 1, 0, 0], _BaseColor: [1, 1, 1, 1], _AlphaClip: 0, _Cutoff: 0.5, _Sway: 0, _Trunk: 0.25, _Flutter: 0, _PetPush: 0, _BakedWind: 0, _ModelMinY: 0, _ModelHeight: 1, _Translucency: 0, _Gloss: 0.05, _Wrap: 0 }, t: {} },   // đồ vật URP Lit có ảnh: gần đúng
+  Koi: { sh: 'PawAIKoi', p: {}, t: { _MainTex: 'Koi' }, two: true, blend: 'alpha', q: 5.5 },
+  Mist: { sh: 'PawAIMist', p: {}, t: { _NoiseTex: 'WaterNoise' }, two: true, blend: 'alpha', q: 5.8 },
   SunShaft: { sh: 'PawAISunShaft', p: { _Color: [1, 0.92, 0.72, 1], _Intensity: 0 }, t: {}, two: true, blend: 'pre1', q: 6 },
   Fx: { sh: 'GlowAdd', p: { _Gain: 1, _Hot: 1 }, t: { _MainTex: 'GlowAtlas' }, two: true, blend: 'pre', q: 9 },
 };

@@ -36,6 +36,8 @@ namespace PawAI.Garden.View
         private GardenWaterfallFx _falls;
         private GardenDragonflies _dragonflies;
         private GardenLotusBloom _lotus;
+        private GardenKoi _koi;
+        private GardenMist _mist;
         private GlowFx _fx;
         private AtmosphereLook _look;
         private float _lookIn, _wind, _gust, _rain, _wet, _cloud, _shadow, _shafts, _motes, _fog = 210f, _cloudSpeed = 2f, _moteIn;
@@ -91,6 +93,8 @@ namespace PawAI.Garden.View
             _falls = GardenWaterfallFx.Create(transform, scenery, _low);   // thác + suối: bụi nước, bọt, hơi nước (16/12)
             _lotus = GardenLotusBloom.Create(transform, scenery);   // sen nở sáng, khép chiều tối (16/12)
             _dragonflies = GardenDragonflies.Create(transform, scenery, () => PetFeet(), _lotus, _low ? 2 : Atmosphere.MaxDragonflies);   // chuồn chuồn trên mặt ao
+            _koi = GardenKoi.Create(transform, scenery, () => PetFeet(), _low ? 3 : 5);   // cá koi lượn dưới ao (23/12)
+            _mist = GardenMist.Create(transform, scenery);   // khói bếp, sương sớm trên hồ (23/12)
             if (!_low) BuildShafts();
             Sample();
             Snap();
@@ -197,6 +201,8 @@ namespace PawAI.Garden.View
             _falls.Step(dt, paused, _dayNight != null ? _dayNight.Night : 0f);
             if (_lotus != null) _lotus.Step(_dayNight != null ? _dayNight.Hour : 12f, _rain);
             if (_dragonflies != null) _dragonflies.Step(dt, paused ? 0 : l.Dragonflies);
+            if (_koi != null) _koi.Step(dt, _dayNight != null ? _dayNight.Night : 0f, _rain, paused);
+            if (_mist != null) _mist.Step(dt, _dayNight != null ? _dayNight.Hour : 12f, _rain, windNow, paused);
             if (!_low) UpdateShafts(dt, paused);
             if (!paused) EmitMotes(dt);
         }
@@ -359,6 +365,7 @@ namespace PawAI.Garden.View
             m.SetFloat("_Cutoff", cutoff);
             m.SetFloat("_WindScale", 0f);
             m.SetFloat("_Flutter", 0f);
+            m.SetFloat("_See", 0f);   // bướm, lá rơi bay trước mặt bé vẫn hiện
             m.SetFloat("_Translucency", 0.55f);
             m.SetFloat("_Wrap", 0.6f);
             return m;

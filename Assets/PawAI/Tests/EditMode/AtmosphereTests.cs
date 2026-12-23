@@ -65,6 +65,27 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void ChimneySmoke_AtMealTimes_PondMist_AtDawn()
+        {
+            Assert.Greater(Atmosphere.ChimneySmoke(18.3f), 0.9f, "chiều tối đỏ lửa");
+            Assert.Greater(Atmosphere.ChimneySmoke(7f), 0.9f, "sáng nấu ăn");
+            Assert.That(Atmosphere.ChimneySmoke(11.7f), Is.InRange(0.4f, 0.7f), "trưa khói thưa hơn");
+            Assert.AreEqual(0f, Atmosphere.ChimneySmoke(14.5f), 1e-4f);
+            Assert.AreEqual(0f, Atmosphere.ChimneySmoke(1f), 1e-4f, "khuya tắt bếp");
+            Assert.Less(Atmosphere.ChimneySmoke(18.3f, 1f), 0.5f, "mưa: khói thưa");
+            Assert.Greater(Atmosphere.PondMist(6f), 0.9f);
+            Assert.Greater(Atmosphere.PondMist(6f), Atmosphere.PondMist(8f), "nắng lên sương tan dần");
+            Assert.AreEqual(0f, Atmosphere.PondMist(10f), 1e-4f);
+            Assert.AreEqual(0f, Atmosphere.PondMist(6f, 1f), 1e-4f, "mưa: không có sương");
+            Assert.Less(Atmosphere.PondMist(6f, 0f, 1f), 0.5f, "gió to: sương không đọng");
+            for (float h = 0f; h < 24f; h += 0.05f)   // không nhảy cóc
+            {
+                Assert.Less(Math.Abs(Atmosphere.ChimneySmoke(h + 0.05f) - Atmosphere.ChimneySmoke(h)), 0.15f);
+                Assert.Less(Math.Abs(Atmosphere.PondMist(h + 0.05f) - Atmosphere.PondMist(h)), 0.15f);
+            }
+        }
+
+        [Test]
         public void SunShafts_StrongestWhenSunIsSlanted()
         {
             var morning = Atmosphere.Compute(Sunny, 0f, 0f, 30f);

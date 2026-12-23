@@ -86,7 +86,11 @@ namespace PawAI.Garden.View
         {
             _splash[_splashNext] = new Vector4(at.x, Mathf.Clamp01(strength), at.z, 0f);
             _splashNext = (_splashNext + 1) % _splash.Length;
+            Splashed?.Invoke(at, strength);
         }
+
+        /// <summary>Mặt nước vừa bị khuấy ở đâu, mạnh chừng nào (cá koi giật mình).</summary>
+        public event Action<Vector3, float> Splashed;
 
         /// <summary>
         /// Dựng cảnh vật vào `parent`. Collider mặt đất vào `walkable`, collider cây / đá / rào / nhà vào `obstacles` (NavMesh đánh dấu không đi được).

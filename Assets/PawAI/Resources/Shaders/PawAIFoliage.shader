@@ -11,6 +11,7 @@ Shader "PawAI/Foliage"
         _Wrap ("Wrap lighting", Range(0, 1)) = 0.5
         _WindScale ("Wind scale", Range(0, 2)) = 1
         _Flutter ("Leaf flutter", Range(0, 1)) = 0.5
+        _See ("Clear around the pet when the canopy hides it", Range(0, 1)) = 1
     }
 
     SubShader
@@ -27,6 +28,7 @@ Shader "PawAI/Foliage"
             half _Wrap;
             half _WindScale;
             half _Flutter;
+            half _See;
         CBUFFER_END
 
         TEXTURE2D(_LeafTex);
@@ -94,7 +96,7 @@ Shader "PawAI/Foliage"
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.color = v.color;
                 o.uv = v.uv0;
-                o.fogSee = half2(ComputeFogFactor(o.positionCS.z), PawAISeeThrough(positionWS));
+                o.fogSee = half2(ComputeFogFactor(o.positionCS.z), lerp(1.0, PawAISeeThrough(positionWS), _See));
                 return o;
             }
 
@@ -209,7 +211,7 @@ Shader "PawAI/Foliage"
                 positionWS += FoliageOffset(positionWS, v.color.a);
                 o.positionCS = TransformWorldToHClip(positionWS);
                 o.uv = v.uv0;
-                o.see = PawAISeeThrough(positionWS);
+                o.see = lerp(1.0, PawAISeeThrough(positionWS), _See);
                 return o;
             }
 
