@@ -18,6 +18,17 @@
 - Cảnh vật nhỏ ít tam giác theo ngân sách ô (`SceneryCatalog`): bụi tròn 375 / 400, bụi hoa 500 / 500, nấm 225 / 150 (cho phép ×1,5), đá vừa 380 / 400,
   đá lớn 570 / 600 — nhìn gần thấy góc cạnh hơn bản GLB (40–50 nghìn tam giác). Muốn mịn hơn thì nâng ngân sách ô rồi fit lại.
 
+## 23/12: model đã gỡ khỏi game (vườn làm lại)
+
+Bản dựng bằng code của các ô này nay đẹp hơn model đã giảm tam giác, nên FBX + ảnh màu đã xóa khỏi `Resources`. **GLB gốc vẫn còn trên `raw-glb`**, FBX còn trong
+lịch sử git (trước commit `7322796`). Muốn dùng lại: thả FBX đúng tên ô vào thư mục cũ là game tự nhận.
+
+- Cảnh vật (`Garden/Models`): `Tree_Oak`, `Tree_Apple`, `Tree_Birch`, `Tree_Pine`, `Tree_Cherry`, `Tree_Willow`, `Bush_Round`, `Bush_Flower`, `Plant_Reeds`, `Rock_Large`, `Rock_Medium`.
+- Vườn rau (`Garden/Props`): `FarmBed`, `Crop_Seeds`, `Crop_Strawberry`, `Crop_Strawberry_Ripe`, `Crop_Carrot`, `Crop_Carrot_Ripe`, `Crop_Blueberry`, `Crop_Blueberry_Ripe`.
+- Đi dạo (`Garden/Props`): `Walk_Wildflowers` (ô này đã bỏ, hoa dại ven đường nay là khóm `Clump_Meadow`).
+- `Decor_Lanterns` thay bằng model dựng trong Blender (giữ 3 phần `Lantern0..2`).
+- `Rock_Grey_Large`, `Rock_Grey_Medium` còn file nhưng không chỗ nào dùng nữa.
+
 ## Bảng 35 file tên giờ tạo
 
 | # | File GLB | Tam giác GLB | Ảnh | FBX trong game (`Resources/...`) | Tam giác FBX | Dùng ở |

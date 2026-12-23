@@ -1,12 +1,15 @@
-# PawAI — Chuẩn model cảnh vật vườn (Phase 21)
+# PawAI — Chuẩn model cảnh vật vườn (Phase 21, vườn làm lại 23/12/2026)
 
 Vườn Phase 21 do code dựng hết: địa hình cao thấp, hồ sâu, suối, cây, bụi, đá, hoa, rào, nhà. Mỗi món cảnh vật thuộc **1 trong 34 ô** (bảng §2).
 Bạn làm model đẹp hơn cho ô nào (tool AI gen 3D hoặc tự dựng) thì **thả 1 file FBX đúng tên ô** vào `Assets/PawAI/Resources/Garden/Models/`.
-Game tự dùng model đó **ở mọi chỗ ô đó xuất hiện** (ví dụ 213 cây thông xa), tự đặt lên mặt đất, xoay, co giãn, gộp lô vẽ. Không phải sửa code,
+Game tự dùng model đó **ở mọi chỗ ô đó xuất hiện** (ví dụ 154 cây thông xa), tự đặt lên mặt đất, xoay, co giãn, gộp lô vẽ. Không phải sửa code,
 không phải đặt tay trong cảnh. Ô nào chưa có file thì game dùng bản dựng bằng code như hiện giờ.
 
-Ảnh tham chiếu 26 khuôn (cỡ chuẩn, gốc, trục, mốc): [`Docs/art/16_phase21_khuon_canh_vat.jpg`](art/16_phase21_khuon_canh_vat.jpg).
-Vườn hiện giờ dựng bằng code (ảnh Blender từ đúng lưới game, gần giống trong game): [`Docs/art/17_phase21_vuon_3d.jpg`](art/17_phase21_vuon_3d.jpg).
+**23/12/2026:** bản code của cây, bụi, đá, hoa, lau sậy đã làm lại (ảnh lá thật, thân cong tự nhiên) và đẹp hơn các model gen đợt trước, nên các model cũ của
+những ô đó đã gỡ. Hiện chỉ còn `House_FoodHut` và `Plant_Mushroom` có file. Danh sách món đã gỡ: cuối `Docs/PROGRESS.md`.
+
+Ảnh tham chiếu 34 khuôn (cỡ chuẩn, gốc, trục, mốc): [`Docs/art/16_phase21_khuon_canh_vat.jpg`](art/16_phase21_khuon_canh_vat.jpg).
+Vườn Phase 21 lúc đầu (để so): [`Docs/art/17_phase21_vuon_3d.jpg`](art/17_phase21_vuon_3d.jpg). Xem vườn hiện giờ không cần Unity: `Tools/GardenShot` (§8).
 File khuôn FBX (đúng lưới bản code, mở bằng Blender hoặc kéo vào tool để so cỡ): `Tools/Blender/garden_templates/<Tên ô>.fbx`.
 
 ---
@@ -72,36 +75,36 @@ Cỡ chuẩn = khung bao của khuôn lúc Scale = 1 (rộng X × cao Y × sâu 
 
 | Ô (tên file) | Món | Trong vườn | Cỡ chuẩn R × C × S (m) | Đáy (y) | Game co giãn theo | Tam giác bản code | Ngân sách |
 |---|---|---|---|---|---|---|---|
-| `Tree_Oak` | Cây sồi | 8 | 4,16 × 4,65 × 3,90 | −0,07 | hệ số cỡ cây theo chỗ đặt (0,72–1,10 lần) | 2.221 | ≤ 5.000 |
+| `Tree_Oak` | Cây sồi | 8 | 4,16 × 4,65 × 3,90 | −0,07 | hệ số cỡ cây (0,72–1,25 lần) | 2.221 | ≤ 5.000 |
 | `Tree_Apple` | Cây táo (có quả) | 2 | 3,11 × 3,03 × 3,24 | −0,06 | hệ số cỡ cây (0,90–0,95 lần) | 6.089 | ≤ 6.500 |
-| `Tree_Birch` | Cây bạch dương | 8 | 2,41 × 5,12 × 2,17 | −0,05 | hệ số cỡ cây (0,85–1,00 lần) | 2.476 | ≤ 4.000 |
-| `Tree_Pine` | Cây thông | 6 | 3,20 × 4,32 × 3,21 | −0,10 | hệ số cỡ cây (0,75–1,22 lần) | 1.170 | ≤ 4.000 |
-| `Tree_Cherry` | Cây anh đào | 2 | 3,61 × 3,27 × 4,02 | −0,09 | hệ số cỡ cây (1,10 lần) | 2.177 | ≤ 5.000 |
-| `Tree_Willow` | Cây liễu rủ | 1 | 3,77 × 3,64 × 4,06 | −0,08 | hệ số cỡ cây (1,00 lần) | 2.281 | ≤ 5.000 |
-| `FarTree_Broadleaf` | Cây xa lá rộng (rừng ngoài rào) | 125 | 3,88 × 5,28 × 3,90 | −0,08 | hệ số cỡ cây (1,10–1,89 lần) | 208 | ≤ 400 |
-| `FarTree_Pine` | Thông xa (rừng ngoài rào) | 154 | 3,33 × 6,02 × 3,65 | −0,08 | hệ số cỡ cây (1,10–1,90 lần) | 230 | ≤ 240 |
-| `Bush_Round` | Bụi lá tròn | 62 | 1,14 × 0,83 × 1,00 | −0,15 | bán kính bụi (0,76–1,87 lần) | 256 | ≤ 400 |
-| `Bush_Flower` | Bụi hoa cẩm tú cầu | 17 | 1,09 × 0,90 × 1,13 | −0,19 | bán kính bụi (0,76–1,86 lần) | 458 | ≤ 500 |
-| `Rock_Small` | Đá nhỏ (cuội) | 58 | 0,30 × 0,19 × 0,24 | 0,00 | cỡ hòn đá (0,75–1,14 lần) | 318 | ≤ 350 |
-| `Rock_Medium` | Đá vừa | 48 | 0,60 × 0,44 × 0,53 | 0,00 | cỡ hòn đá (0,59–1,24 lần) | 500 | ≤ 550 |
-| `Rock_Large` | Đá lớn (chìm 1 phần dưới đất) | 29 | 1,00 × 0,63 × 0,97 | 0,00 | cỡ hòn đá (0,75–1,59 lần) | 720 | ≤ 800 |
-| `Stone_Step` | Phiến đá lát lối mòn | 192 | 0,34 × 0,07 × 0,30 | −0,03 | cỡ phiến đá (0,84–1,11 lần) | 168 | ≤ 240 |
-| `Flower_Daisy` | Hoa cúc trắng | 66 | 0,13 × 0,20 × 0,12 | −0,00 | hệ số cỡ khóm (0,81–1,25 lần) | 13 | ≤ 120 |
-| `Flower_Poppy` | Hoa anh túc đỏ | 45 | 0,15 × 0,38 × 0,15 | −0,00 | hệ số cỡ khóm (1,00–1,28 lần) | 13 | ≤ 120 |
-| `Flower_Bluebell` | Hoa chuông xanh | 43 | 0,15 × 0,26 × 0,14 | −0,00 | hệ số cỡ khóm (0,86–1,29 lần) | 21 | ≤ 150 |
-| `Flower_Lavender` | Oải hương | 12 | 0,08 × 0,31 × 0,09 | 0,00 | hệ số cỡ khóm (0,86–1,30 lần) | 18 | ≤ 120 |
-| `Flower_Buttercup` | Hoa mao lương vàng | 38 | 0,09 × 0,20 × 0,09 | −0,00 | hệ số cỡ khóm (0,80–1,27 lần) | 13 | ≤ 120 |
+| `Tree_Birch` | Cây bạch dương | 8 | 2,41 × 5,12 × 2,17 | −0,05 | hệ số cỡ cây (0,85–1,20 lần) | 2.476 | ≤ 4.000 |
+| `Tree_Pine` | Cây thông | 6 | 3,20 × 4,32 × 3,21 | −0,10 | hệ số cỡ cây (0,75–1,20 lần) | 1.170 | ≤ 4.000 |
+| `Tree_Cherry` | Cây anh đào | 2 | 3,61 × 3,27 × 4,02 | −0,09 | hệ số cỡ cây (1,10–1,12 lần) | 2.177 | ≤ 5.000 |
+| `Tree_Willow` | Cây liễu rủ | 1 | 3,77 × 3,64 × 4,06 | −0,08 | hệ số cỡ cây | 2.281 | ≤ 5.000 |
+| `FarTree_Broadleaf` | Cây xa lá rộng (rừng ngoài rào) | 125 | 3,88 × 5,28 × 3,90 | −0,08 | hệ số cỡ cây (1,01–1,87 lần) | 208 | ≤ 400 |
+| `FarTree_Pine` | Thông xa (rừng ngoài rào) | 154 | 3,33 × 6,02 × 3,65 | −0,08 | hệ số cỡ cây (1,04–1,89 lần) | 230 | ≤ 240 |
+| `Bush_Round` | Bụi lá tròn | 62 | 1,14 × 0,83 × 1,00 | −0,15 | bán kính bụi (0,76–1,97 lần) | 256 | ≤ 400 |
+| `Bush_Flower` | Bụi hoa cẩm tú cầu | 17 | 1,09 × 0,90 × 1,13 | −0,19 | bán kính bụi (0,81–1,21 lần) | 458 | ≤ 500 |
+| `Rock_Small` | Đá nhỏ (cuội) | 58 | 0,30 × 0,19 × 0,24 | 0,00 | cỡ hòn đá (0,53–1,13 lần) | 318 | ≤ 350 |
+| `Rock_Medium` | Đá vừa | 48 | 0,60 × 0,44 × 0,53 | 0,00 | cỡ hòn đá (0,59–1,20 lần) | 500 | ≤ 550 |
+| `Rock_Large` | Đá lớn (chìm 1 phần dưới đất) | 29 | 1,00 × 0,63 × 0,97 | 0,00 | cỡ hòn đá (0,75–1,79 lần) | 720 | ≤ 800 |
+| `Stone_Step` | Phiến đá lát lối mòn | 192 | 0,34 × 0,07 × 0,30 | −0,03 | cỡ phiến đá (0,56–1,94 lần) | 168 | ≤ 240 |
+| `Flower_Daisy` | Hoa cúc trắng | 66 | 0,13 × 0,20 × 0,12 | −0,00 | hệ số cỡ khóm (0,81–1,34 lần) | 13 | ≤ 120 |
+| `Flower_Poppy` | Hoa anh túc đỏ | 45 | 0,15 × 0,38 × 0,15 | −0,00 | hệ số cỡ khóm (0,89–1,35 lần) | 13 | ≤ 120 |
+| `Flower_Bluebell` | Hoa chuông xanh | 43 | 0,15 × 0,26 × 0,14 | −0,00 | hệ số cỡ khóm (0,81–1,34 lần) | 21 | ≤ 150 |
+| `Flower_Lavender` | Oải hương | 12 | 0,08 × 0,31 × 0,09 | 0,00 | hệ số cỡ khóm (0,86–1,20 lần) | 18 | ≤ 120 |
+| `Flower_Buttercup` | Hoa mao lương vàng | 38 | 0,09 × 0,20 × 0,09 | −0,00 | hệ số cỡ khóm (0,82–1,34 lần) | 13 | ≤ 120 |
 | `Plant_Reeds` | Khóm lau sậy bờ hồ | 7 | 0,85 × 0,96 × 0,93 | −0,00 | hệ số cỡ khóm (0,81–1,07 lần) | 86 | ≤ 300 |
-| `Plant_LilyPad` | Lá súng (nổi trên mặt nước) | 18 | 0,40 × 0,07 × 0,40 | 0,01 | cỡ lá (0,86–1,30 lần) | 136 | ≤ 160 |
+| `Plant_LilyPad` | Lá súng (nổi trên mặt nước) | 18 | 0,40 × 0,07 × 0,40 | 0,01 | cỡ lá (0,61–1,27 lần) | 136 | ≤ 160 |
 | `Plant_Lotus` | Khóm sen (lá tròn nổi + lá vươn cao + bông sen hồng) | 4 | 0,93 × 0,54 × 0,83 | −0,00 | hệ số cỡ khóm (0,91–1,07 lần) | 546 | ≤ 1.500 |
 | `Plant_Mushroom` | Cụm nấm nhỏ | 19 | 0,10 × 0,09 × 0,09 | 0,00 | hệ số cỡ cụm (0,84–1,18 lần) | 108 | ≤ 150 |
-| `Clump_Lavender` | Khóm oải hương | 176 | 0,68 × 0,44 × 0,64 | 0,00 | hệ số cỡ khóm | 20 | ≤ 200 |
-| `Clump_Meadow` | Khóm hoa đồng nội | 217 | 0,50 × 0,39 × 0,51 | −0,00 | hệ số cỡ khóm | 60 | ≤ 200 |
-| `Clump_Fern` | Khóm dương xỉ | 53 | 0,72 × 0,15 × 0,79 | 0,01 | hệ số cỡ khóm | 112 | ≤ 250 |
-| `Clump_Hosta` | Khóm ngọc trâm lá to | 16 | 0,58 × 0,13 × 0,61 | 0,00 | hệ số cỡ khóm | 144 | ≤ 250 |
-| `Clump_Wild` | Bụi cỏ bông | 269 | 0,65 × 0,58 × 0,68 | 0,00 | hệ số cỡ khóm | 16 | ≤ 200 |
-| `Clump_Petals` | Thảm cánh anh đào rụng | 4 | 1,10 × 0,01 × 1,42 | 0,03 | hệ số cỡ khóm | 6 | ≤ 20 |
-| `Clump_Leaves` | Thảm lá rụng | 23 | 1,23 × 0,01 × 1,22 | 0,03 | hệ số cỡ khóm | 6 | ≤ 20 |
+| `Clump_Lavender` | Khóm oải hương | 176 | 0,68 × 0,44 × 0,64 | 0,00 | hệ số cỡ khóm (0,58–1,49 lần) | 20 | ≤ 200 |
+| `Clump_Meadow` | Khóm hoa đồng nội | 217 | 0,50 × 0,39 × 0,51 | −0,00 | hệ số cỡ khóm (0,63–1,49 lần) | 60 | ≤ 200 |
+| `Clump_Fern` | Khóm dương xỉ | 53 | 0,72 × 0,15 × 0,79 | 0,01 | hệ số cỡ khóm (0,66–1,45 lần) | 112 | ≤ 250 |
+| `Clump_Hosta` | Khóm ngọc trâm lá to | 16 | 0,58 × 0,13 × 0,61 | 0,00 | hệ số cỡ khóm (0,74–1,12 lần) | 144 | ≤ 250 |
+| `Clump_Wild` | Bụi cỏ bông | 269 | 0,65 × 0,58 × 0,68 | 0,00 | hệ số cỡ khóm (0,73–1,62 lần) | 16 | ≤ 200 |
+| `Clump_Petals` | Thảm cánh anh đào rụng | 4 | 1,10 × 0,01 × 1,42 | 0,03 | hệ số cỡ khóm (0,85–1,07 lần) | 6 | ≤ 20 |
+| `Clump_Leaves` | Thảm lá rụng | 23 | 1,23 × 0,01 × 1,22 | 0,03 | hệ số cỡ khóm (0,86–1,19 lần) | 6 | ≤ 20 |
 | `Fence_Post` | Cột rào gỗ | 47 | 0,12 × 1,04 × 0,12 | −0,12 | không co giãn | 28 | ≤ 60 |
 | `Fence_GatePost` | Cột cổng có đèn lồng (lối Thám hiểm) | 2 | 0,28 × 1,93 × 0,28 | −0,08 | không co giãn | 240 | ≤ 600 |
 | `Fence_Rails` | Đoạn thanh rào giữa 2 cột | 48 | 2,06 × 0,42 × 0,03 | 0,27 | giãn dọc X cho vừa 2 cột, nghiêng theo dốc | 24 | ≤ 60 |
@@ -118,7 +121,7 @@ Bảng này in lại được (khi đổi bố trí vườn): `dotnet run --proj
 - Mèo / hổ cào gốc, rắn nằm bóng mát ăn theo **gốc + cao + tán** đo từ model → thân cây nên rõ ràng ở 0,5 m dưới cùng.
 - Cây táo nên có quả (đỏ) nhìn rõ từ camera vườn (nhìn chéo xuống ~50°, cách 12,5 m).
 
-**Rừng xa (`FarTree_*`)**: chỉ thấy từ xa sau sương → **càng ít tam giác càng tốt** (≤ 400 / ≤ 150), không cần lá thủng (alpha), 1 vật liệu, texture ≤ 256².
+**Rừng xa (`FarTree_*`)**: chỉ thấy từ xa sau sương → **càng ít tam giác càng tốt** (≤ 400 / ≤ 240), không cần lá thủng (alpha), 1 vật liệu, texture ≤ 256².
 
 **Bụi (`Bush_*`)**: khối tròn đầy, đáy hơi chìm (−0,08 / −0,10 m) cho khỏi hở chân. Bụi hoa: hoa to rõ, game tô thêm màu cẩm tú cầu theo từng bụi chỉ với bản code.
 
@@ -147,7 +150,7 @@ Lưu ý: sen dựng bằng code có bông nở sáng / khép chiều tối theo 
 - **Cửa nhìn +X Unity (−X Blender)** (phía khay đồ ăn / giữa vườn). Không xoay, không co giãn → làm đúng cỡ.
 - Vật cản của nhà (bé không đi xuyên) là khối **2,5 × 2 × 2,3 m** quanh gốc → thân nhà nên nằm gọn trong khối đó (mái, hiên được chìa ra).
 - Mốc (Empty con của lưới): `Anchor_Lamp` = chỗ treo **đèn lồng ban đêm** (khuôn: (1,31; 1,52; −1,0) — sát tường trước, cao 1,5 m),
-  `Anchor_Door` = bậc cửa, `Anchor_Chimney` = đỉnh ống khói (khói bếp, chưa dùng). Thiếu mốc → `fit` tự đặt; file không qua `fit` thì game dùng mốc khuôn.
+  `Anchor_Door` = bậc cửa, `Anchor_Chimney` = đỉnh ống khói (khói bếp bay lên từ đây lúc sáng sớm, trưa, chiều). Thiếu mốc → `fit` tự đặt; file không qua `fit` thì game dùng mốc khuôn.
 
 ---
 
@@ -156,6 +159,12 @@ Lưu ý: sen dựng bằng code có bông nở sáng / khép chiều tối theo 
 Địa hình (cỏ giữa vườn ~0 m, sân sau cao **0,7 m** hình chữ U, đồi nhỏ góc tưởng niệm +0,4 m, đồi núi ngoài rào tới ~18 m), **hồ tắm sâu 1,3 m**
 (tâm (6,55; 0,6), bán kính ~2,55 m, mặt nước thấp hơn cỏ 22 cm, bãi cát thoai thoải phía giữa vườn để bé lội xuống, bờ đá dốc phía sau),
 suối nhỏ đổ thác ~0,7 m xuống hồ, lối mòn, thảm cỏ, mặt nước, bầu trời / mây. NavMesh, chỗ tắm, chỗ đặt đồ đều tính từ các thứ này.
+
+Thêm từ 23/12 (cũng do code dựng, không có ô):
+- **Ngoài hàng rào**: đồng cỏ, 10 lùm cây, 2 đường mòn dẫn vào rừng, núi xa 4 lớp. Phía trước vườn (z < −9 m, giữa) để trống cho camera.
+- **Luống rau + cây trồng** (`CropGen`): luống đất tơi, ụ gieo hạt, dâu, cà rốt, việt quất. Bí ngô và mầm vẫn dùng model `Crop_Pumpkin*`, `Crop_Sprout`.
+- **Món nhỏ** (`TrinketGen`): dép, gậy, chậu cỏ mèo, tranh khung gỗ, chăn, chuông gió, lá sen tưới rau, cát văng, vũng nước mưa.
+- **Thú hoang**: cá koi, vịt, thỏ, nai, chim sẻ / oanh / bạc má, bướm, chuồn chuồn, đom đóm. Vịt, thỏ, nai lấy model `Critter_*`.
 
 Muốn đổi **vẻ ngoài** của chúng: thay ảnh (§5).
 
@@ -187,12 +196,16 @@ Thả nguyên file khuôn `Tools/Blender/garden_templates/Tree_Oak.fbx` vào th�
 
 | Tên file | Cỡ | Dùng cho | Kênh |
 |---|---|---|---|
-| `LeafAtlas.png` | 1024 × 512, 4 × 2 ô 256² | lá cây, cánh hoa, cụm cỏ (Wrap `Clamp`, Alpha Is Transparency ✓) | RGB = màu sáng (game nhân màu đỉnh), A = hình lá (cắt ở 0,45). Hàng dưới: lá rộng, lá kim, hoa anh đào, sợi liễu; hàng trên: cỏ, cỏ dại, cỏ ba lá, dương xỉ |
-| `GroundDetail.png` | 256² lặp liền (~1,6 m / lần lặp) | mặt đất, lối mòn, bờ hồ (Wrap `Repeat`) | R = vệt cỏ, G = hạt đất / cát, B = vết nứt + rêu, A = vân lớn |
-| `SurfaceDetail.png` | 256² lặp liền | gỗ, vỏ cây, đá, vải (Wrap `Repeat`) | R = vân mịn, G = thớ dọc, B = lốm đốm, A = vân gỗ |
-| `Cloud.png` | 128² | mây | A = hình mây |
+| `FoliageAtlas.png` | 2048², 4 × 4 ô (ô góc trên phải chia 4 ô nhỏ) | mọi lá cây, hoa, khóm cây thấp, lá sen, cánh hoa rụng | RGB = màu thật của lá, A = hình lá (cắt ở 0,45). Màu đỉnh là hệ số nhuộm: 0,5 = giữ nguyên màu ảnh |
+| `Ground_Grass.png`, `Ground_Dirt.png`, `Ground_Pebble.png`, `Ground_Rock.png` | 1024² lặp liền | 4 lớp mặt đất, lối mòn, bãi sỏi, vách đá | RGB = màu, A = độ cao (lớp nào nhô cao thì trùm lên lớp kia ở chỗ giáp nhau) |
+| `SurfaceDetail.png` | 1024² lặp liền | gỗ, vỏ cây, đá, vải | R = vân mịn, G = thớ dọc, B = lốm đốm, A = vân gỗ |
+| `Caustics.png` | 512² lặp liền | vân nắng dưới đáy hồ, suối | RGB (xám) |
+| `Koi.png` | 1024 × 512 | vảy + màu 5 con cá koi | RGB |
+| `Cloud.png`, `WaterNoise.png` (tùy chọn) | 128² / 256² | mây, gợn nước. Không có file thì game tự tạo | A / RGBA |
 
-Mẫu hiện tại: `Tools/Blender/garden_templates/LeafAtlas.png` (ảnh lá đang dùng, mở ra vẽ đè cho đúng ô). Tắt "Model ngoài cảnh" ở DEV thì game bỏ qua cả ảnh ngoài.
+Kiểu nhập (nén ASTC, lặp hay cắt mép, mip) do `Editor/GardenTexturePostprocessor.cs` tự đặt, không cần chỉnh trong Inspector.
+Dựng lại: `Tools/Blender/garden_leaves.py` (ảnh lá, render từ lá 3D), `garden_textures.py` (mặt đất + vân bề mặt), `koi_texture.py` (cá koi).
+Muốn vẽ đè ảnh lá: giữ đúng vị trí 16 ô (thứ tự ô ở `LeafCell`, đầu file `Scripts/Garden/Scenery/Foliage.cs`).
 
 ---
 
@@ -284,7 +297,13 @@ blender -b --factory-startup -P Tools/Blender/garden_fit_test.py -- Tools/Blende
 
 ---
 
-## 8. Kiểm tra trong game
+## 8. Kiểm tra
+
+**Không cần Unity** (vẽ bằng đúng lưới + shader của game qua WebGL, ra ảnh PNG): `Tools/GardenShot` xuất cảnh vườn (`-walk`: đi dạo, `-arena`: bãi săn),
+`Tools/TowerPreview/engine.js` vẽ. Tên góc nhìn (`spawn`, `pond`, `house`, `rows`, `overview`…) và tùy chọn giờ / mưa ghi ở đầu `Tools/GardenShot/Program.cs`.
+
+**Trong game:**
+
 
 - **DEV ▸ "Vườn 3D + tắm hồ"**: `Model ngoài cảnh: BẬT/TẮT` (so với bản code), `Vườn khối cũ: BẬT/TẮT`. Đổi xong game lưu lại — **đóng hẳn app
   (hoặc dừng Play) rồi mở lại** để dựng lại vườn.

@@ -822,10 +822,22 @@
 - Trước Phase 3.2, điểm Sức mạnh chỉ có từ sân tập trong vườn. Phase 3.2 thêm điểm từ Mode Huấn luyện.
 - Giả định GDD G1–G11: tạm dùng, bạn sửa khi cần.
 - Bộ não AI (Phase 14): **LLM nhỏ chạy ngay trên máy** (bạn chốt, không dùng Claude API / máy chủ). Không fine-tune từng bé: mọi bé dùng chung 1 model, "bộ não riêng" là hồ sơ của từng bé gửi kèm mỗi lần nhờ. LLM không điều khiển trận theo thời gian thực: `AutoPilot` (luật + điều đã học) đánh, LLM chỉ nghĩ chiến thuật. Bé tự đánh chỉ ở đấu hình nộm (không PvP, không Huấn luyện), thắng được một nửa Coin.
-- Vườn 3D (Phase 21): địa hình + mặt nước (hồ, suối, thác) luôn do code dựng (NavMesh, chỗ bé tắm, chỗ đặt đồ đều tính từ đó). Bạn thay đẹp bằng model ngoài cho **26 ô cảnh vật** (cây, bụi, đá, hoa, rào, nhà) + 4 ảnh texture; không đặt tay món nào trong cảnh. Game xoay ngẫu nhiên mọi món (trừ nhà, rào) nên model phải đẹp mọi phía.
+- Vườn 3D (Phase 21): địa hình + mặt nước (hồ, suối, thác) luôn do code dựng (NavMesh, chỗ bé tắm, chỗ đặt đồ đều tính từ đó). Bạn thay đẹp bằng model ngoài cho **34 ô cảnh vật** (cây, bụi, đá, hoa, khóm cây thấp, rào, nhà) + ảnh vân trong `Resources/Garden/Textures`; không đặt tay món nào trong cảnh. Game xoay ngẫu nhiên mọi món (trừ nhà, rào) nên model phải đẹp mọi phía.
 
 ## Tiếp theo
 
+- **Dat thử vườn mới trong Unity (23/12, nhánh claude/element-habits):**
+  1. Pull, mở Unity, chạy menu **PawAI ▸ Setup Project** (bật màu Linear, khử răng cưa 4×, bóng mềm). Lần đầu nhập lại ảnh + biên dịch shader mới nên lâu. Vườn hồng tím hoặc thành khối cũ thì gửi dòng lỗi shader trong Console.
+  2. **Nhìn chung:** DEV ▸ Vườn ▸ Giờ vườn, xem 6h, 9h, 17h, 20h. Kéo ra xa nhất rồi lại gần nhất. Chỗ nào chói, tối, lệch màu thì chụp lại kèm giờ.
+  3. **Đường đi của bé:** chạm bên kia suối cho bé qua cầu gỗ; chạm quanh hồ, ghế, đèn đá, đèn bão, kệ củi, chậu hoa. Bé không đi xuyên đồ, không kẹt, chân bám ván cầu.
+  4. **Tán cây:** cho bé chạy ra sau cây, lá trước mặt bé phải thưa ra để thấy bé.
+  5. **Thú hoang:** cá koi lại gần khi bé ngồi yên bên bờ; vịt mẹ dắt con; chim đậu rào (bé tới gần thì bay); thỏ, nai ra ăn khoảng 6–9h và 16–18h30.
+  6. **Đêm + sáng sớm:** 20h cửa sổ nhà, đèn bão, đèn đá sáng và in bóng xuống hồ, đom đóm; 6h sương trôi trên hồ, khói bếp.
+  7. **Mưa:** DEV ▸ Mưa rào, đất và đồ gỗ sẫm ướt, vũng nước soi trời.
+  8. **Luống rau:** gieo cả 4 loại, tưới (đất sẫm dần), Chín hết. Cây có xuyên đất không, luống khô / ướt phân biệt được từ xa không.
+  9. **Đồ vật mới:** góc cát, gốc cây có sổ, ụ đào kho báu (rương bật nắp), quả bóng, tô cháo khi bé ốm, đĩa pate, hình nộm có khăn quàng. Cối xay và lồng đèn chỉ hiện khi đã có; vòm hoa hồng đang tắt (`Features.FlowerArch`).
+  10. **Đi dạo và Săn quái chương 1–3:** cảnh đổi theo vườn mới, đi hết 1 vòng xem có chỗ nào đất hở, cây lơ lửng.
+  11. **Máy tầm trung:** ghi fps ở góc mặc định và góc xa nhất, cộng dòng Console "Cảnh vườn 3D dựng xong trong … ms". DEV ▸ Máy ▸ Độ nét cảnh: thử Nét / Vừa / Nhẹ, để lại Tự.
 - **Dat thử Leo tháp mới trong Unity (22/12, nhánh claude/element-habits):**
   1. Pull, mở Unity: lần đầu nhập lại model thú (bật Read/Write) + biên dịch shader mới, hơi lâu. Console không có lỗi hồng tím.
   2. Vườn ▸ cổng Leo tháp: vuốt lên xuống tháp 3D, chạm vài tầng, chạm cột 10 nhóm tầng bên phải. Xem có giật khi vuốt nhanh không, chữ thẻ tầng có bị cắt không.
@@ -846,7 +858,7 @@
   6. Trứng nằm giữa vườn trên cỏ (không trong nhà); mèo chạy mặt hướng về phía trước ở vườn, đi dạo, săn, 1vs1.
   7. Chơi vài ngày xem Coin: thưởng tháp / thám hiểm / sổ quái đã giảm (`Docs/ECONOMY.md`), thấy ít quá hay nhiều quá thì báo.
 - **Dat cần quyết:** quầy có bán lại hạt giống không (đang ẩn cùng đồ cũ); chỗ tiêu Coin lâu dài mới sau tháng đầu.
-- **Gen model đợt sau:** `Docs/MODELS_TODO.md` mục 1 (5 món đồ vườn; 3 quái Leo tháp đã dựng lại bằng lưới liền nên không gấp).
+- **Gen model đợt sau:** không còn món nào gấp (5 món đồ vườn đã dựng xong 23/12). Món có thì tốt: `Docs/MODELS_TODO.md` mục 2.
 
 - **Thử quầy hàng làm lại (18/12):** file lưu cũ lên bản 16 được túi mở đầu (6 hạt, 2 sữa, 2 táo, 1 vitamin). Chạm khay chòi ăn xem "còn N"; bảng DEV ▸ Coin ▸ **Hết đồ ăn** rồi cho ăn để thấy nút "Ra quầy mua"; −100 Coin vài lần + để bé đói xem bát cứu đói. Quầy ▸ Đồ chơi 1 lần ▸ Pháo hoa lớn ▸ Đốt ngay (DEV ▸ **Đổi phản ứng** để xem lần lượt ngắm / núp cây / chui bụi / trốn góc). Gửi ảnh / video pháo hoa (nổ có lọt khung camera không) + thẻ quầy.
 
@@ -1254,3 +1266,16 @@
   - **HUD trong trận:** 5 nút thao tác mỗi nút 1 hình (trước nút vẽ ấn chồng cả mũi tên / ngôi sao / ổ khóa lên hình ấn, hình ấn lấn sang chữ "Vẽ"); lúc đỡ được đòn nút Chạm sáng viền vàng; số sát thương không chui sau chữ "PHẢN ĐÒN!" / "Choáng!"; câu "Hết giờ là thua" không bị mẹo khác ghi đè.
   - **Giao thức mạng 7:** số trận đổi nên game và máy chủ phải lên cùng bản (`NetProto.Version`).
   - Test: 1387 logic + 10 server qua; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử ngoài Unity, tỉ lệ thắng là bot + người chơi giả đánh trong bộ mô phỏng.
+- **23/12/2026 — Vườn làm lại cho đẹp, yên bình, giống thật hơn** (Dat: "làm lại cảnh quan vườn cho đẹp và hay hơn… phần nào cần thêm model 3d thì gen thay thế, model nào cần làm lại cho đẹp thì làm lại luôn… đẹp hơn và yên bình hơn. Giống thật hơn"; GDD G64, `Docs/GARDEN_SPEC.md`):
+  - **Đất, cỏ:** 4 ảnh vân cỏ / đất / sỏi / đá trộn theo độ cao từng lớp (ngọn cỏ trùm mép lối, sỏi nhô khỏi cát), lối đá so le + sân đá giữa vườn, cỏ là từng lá thật lay theo gió, bóng râm nướng sẵn quanh gốc cây và chân đồ.
+  - **Cây, bụi, hoa:** dựng bằng code với ảnh lá thật (`FoliageAtlas.png`, 16 ô render từ Blender): 6 loài cây, bụi nhiều múi, cẩm tú cầu, oải hương, dương xỉ, ngọc trâm, hoa đồng nội trồng thành luống. Tán che mất bé thì lá trước mặt bé tự thưa.
+  - **Nước:** hồ có màu theo độ sâu, vân nắng dưới đáy, soi trời, in bóng đèn đêm; suối uốn khúc trên sỏi; thác thành sợi; vũng nước mưa soi trời.
+  - **16 model mới dựng bằng Blender** (`Tools/Blender/model_kit.py`, `garden_build.py`): cầu gỗ, đèn đá, đèn bão, đèn hiên, thùng nước mưa, kệ củi, chậu hoa, nhà chim, cối xay gió, vòm hồng, góc cát cào, gốc cây có sổ da, rương kho báu, bóng, tô cháo, đĩa pate; dựng lại dây lồng đèn lụa.
+  - **Yên bình:** 5 cá koi, vịt mẹ dắt 3 con, chim sẻ / oanh / bạc má, thỏ và nai con ghé lúc mát trời, khói bếp, sương sớm trôi thành dải, đom đóm, nhà gỗ lên đèn. Thú tránh ra khi bé lại gần, đêm và mưa thì về.
+  - **Ngoài hàng rào:** đồng cỏ, 10 lùm cây, rừng xa từng mảng, 2 đường mòn, núi 4 lớp đổi màu theo giờ. Phía trước vườn để trống cho camera.
+  - **Luống rau:** đất tơi đắp cong nhẹ, tưới thì ngấm sẫm dần; dâu, cà rốt, việt quất có lá thật; từng cây lớn tại chỗ (trước co cả hàng nên dồn về giữa).
+  - **Đi dạo và bãi săn chương 1–3** chỉnh theo cùng bảng màu, bờ suối tự nhiên, nấm khổng lồ và khúc gỗ rêu dựng lại.
+  - **Model cũ đã gỡ** (bản gốc còn trong lịch sử git và nhánh `raw-glb`): cảnh vật `Tree_{Oak,Apple,Birch,Pine,Cherry,Willow}`, `Bush_{Round,Flower}`, `Plant_Reeds`, `Rock_{Large,Medium}`; đồ vật `FarmBed`, `Crop_{Strawberry,Carrot,Blueberry}` (non + chín), `Crop_Seeds`, `Walk_Wildflowers`. Thả lại FBX đúng tên thì game dùng lại (riêng `Walk_Wildflowers` đã bỏ ô).
+  - **Nhẹ máy** (đo ngoài Unity): góc mặc định ~122.000 tam giác / 91 lượt vẽ, góc xa nhất ~192.000 / 164. Máy rớt khung hình lâu thì tự hạ độ nét cảnh từng nấc (`FrameGovernor`, DEV ▸ Máy). Phần dựng vườn bằng code nhanh gấp đôi vườn cũ (91 so với 203 ms trên máy 4 nhân), đi dạo 428 so với 791 ms.
+  - **Công cụ xem thử ngoài Unity:** `Tools/GardenShot` (vườn, `-walk`, `-arena`) vẽ bằng đúng shader + lưới của game.
+  - Test: 1435 logic + 10 server. Chưa chạy trong Unity thật: hình đã gửi đều là vẽ thử từ code, chưa đo fps trên điện thoại.

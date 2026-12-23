@@ -63,8 +63,8 @@ dotnet run --project Tools/GardenPreview -c Release -- out/garden_preview
 blender -b -P Tools/Blender/garden_render.py -- out/garden_preview all out/garden_png
 ```
 
-26 khuôn FBX ô cảnh vật (`garden_templates/`, đã có sẵn trong repo) + ảnh tham chiếu `Docs/art/16_phase21_khuon_canh_vat.jpg`.
-Dòng `TEMPLATES_OK 26 ô` là đạt (mỗi FBX được nạp lại và soát khung bao / tam giác / mốc / ảnh lá):
+34 khuôn FBX ô cảnh vật (`garden_templates/`, đã có sẵn trong repo) + ảnh tham chiếu `Docs/art/16_phase21_khuon_canh_vat.jpg`.
+Dòng `TEMPLATES_OK 34 ô` là đạt (mỗi FBX được nạp lại và soát khung bao / tam giác / mốc / ảnh lá):
 
 ```bash
 dotnet run --project Tools/GardenPreview -c Release -- --slots out/garden_slots
@@ -107,11 +107,14 @@ blender -b --factory-startup -P Tools/Blender/garden_fit_test.py -- Tools/Blende
 | `make_sheet.py` | Gắn chữ lên ảnh demo |
 | `species_kit.py` | Phase 19–20: dựng thú từ bản vẽ kỹ thuật (JSON của `Tools/SpeciesPreview`), ảnh xem trước + FBX khuôn (`species_templates/`) |
 | `garden_render.py` | Phase 21: ảnh xem trước vườn từ lưới game (địa hình, hồ, cảnh vật) |
-| `garden_slots.py` | Phase 21: khuôn FBX 26 ô cảnh vật (`templates`), đưa model ngoài về chuẩn ô (`fit`), xuất model tự dựng (`export`) |
+| `garden_slots.py` | Phase 21: khuôn FBX 34 ô cảnh vật (`templates`), đưa model ngoài về chuẩn ô (`fit`), xuất model tự dựng (`export`) |
 | `monster_parts.py` | Phase 1: thêm xương phần cho model quái đã khớp cỡ (dơi `bat`: Wing0/1, người đá `golem`: Arm0/1 + tách tay khỏi hông, nấm `mushroom`: Cap), trọng số mượt quanh khớp, ảnh rest / pose / trọng số |
-| `garden_sheet.py` | Phase 21: ghép ảnh 26 khuôn thành tấm tham chiếu có chú thích |
+| `garden_sheet.py` | Phase 21: ghép ảnh 34 khuôn thành tấm tham chiếu có chú thích |
 | `garden_fit_test.py` | Phase 21: tự kiểm lệnh `fit` (cây tán lệch ×37, nhà cửa nhìn ra trước, thanh rào theo cm sai trục, cây dày kiểu Hunyuan có ảnh) |
-| `garden_templates/` | 26 FBX khuôn + `LeafAtlas.png` (ảnh lá khuôn trỏ tới) + `slots.json` (bảng ô cho `fit` / `export`) |
+| `garden_templates/` | 34 FBX khuôn + `FoliageAtlas.png` (ảnh lá thu nhỏ, khuôn trỏ tới) + `slots.json` (bảng ô cho `fit` / `export`) |
+| `model_kit.py`, `garden_build.py` | 23/12: dựng đồ vật vườn bằng code Blender (gỗ, đá, sắt, vải, dây leo) → FBX + ảnh màu nướng sẵn. `garden_build.py -- <thư mục Props> <Tên> --tex 1024 [--png <dir>]` |
+| `garden_leaves.py` | 23/12: dựng lá / hoa 3D rồi chụp thành `FoliageAtlas.png` 16 ô |
+| `garden_textures.py`, `koi_texture.py` | 22–23/12: ảnh vân đất / cỏ / sỏi / đá, vân gỗ đá chung; ảnh vảy cá koi |
 
 Muốn thêm 1 con mới: copy 1 dict DNA trong `render_demo.py` rồi đổi gene (màu `fur`, `eye_shape`, `ear`, `tail`, `horns`…).
 

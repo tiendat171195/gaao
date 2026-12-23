@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-garden_slots.py — Khuôn FBX cho 26 ô model cảnh vật vườn (Phase 21.6) + đưa model của bạn (tool AI, tự làm) về đúng chuẩn game.
+garden_slots.py — Khuôn FBX cho 34 ô model cảnh vật vườn (Phase 21.6) + đưa model của bạn (tool AI, tự làm) về đúng chuẩn game.
 Chuẩn từng ô: Docs/GARDEN_SPEC.md. Đứng ở gốc repo:
 
 1) Dựng khuôn (đúng lưới bản code: cỡ, gốc, trục, mốc nhà, chỗ chim đậu) + kiểm lại FBX + ảnh xem trước từng ô:
@@ -62,6 +62,22 @@ def attr_node(nt, name="Col"):
     return n
 
 
+def keep_normal(nt, *shaders):
+    """Cycles lật pháp tuyến ở mặt sau tam giác; shader lá / cỏ của game thì không (thẻ lá 2 mặt dùng chung pháp tuyến tán) → lật trả lại."""
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    neg = nt.nodes.new("ShaderNodeVectorMath")
+    neg.operation = 'SCALE'
+    neg.inputs["Scale"].default_value = -1.0
+    nt.links.new(geo.outputs["Normal"], neg.inputs[0])
+    keep = nt.nodes.new("ShaderNodeMix")
+    keep.data_type = 'VECTOR'
+    nt.links.new(geo.outputs["Backfacing"], keep.inputs[0])
+    nt.links.new(geo.outputs["Normal"], keep.inputs[4])
+    nt.links.new(neg.outputs[0], keep.inputs[5])
+    for sh in shaders:
+        nt.links.new(keep.outputs[1], sh.inputs["Normal"])
+
+
 def material(kind, leaf_img, preview=False):
     """Vật liệu khuôn: tên PawAI_<loại> (game đổi sang vật liệu của vườn khi nạp), trong Blender xem gần giống game.
     preview=True (chỉ để render ảnh): lá cho ánh sáng xuyên qua như shader lá 2 mặt của game, khỏi đen mặt sau."""
@@ -96,6 +112,13 @@ def material(kind, leaf_img, preview=False):
         mix.inputs[0].default_value = 1.0
         nt.links.new(col.outputs["Color"], mix.inputs[6])
         nt.links.new(tex.outputs["Color"], mix.inputs[7])
+        tint = nt.nodes.new("ShaderNodeMix")   # màu đỉnh của lá là hệ số nhuộm: 0,5 = giữ nguyên màu ảnh (như shader game: ảnh × màu đỉnh × 2)
+        tint.data_type = 'RGBA'
+        tint.blend_type = 'MULTIPLY'
+        tint.inputs[0].default_value = 1.0
+        tint.inputs[7].default_value = (2.0, 2.0, 2.0, 1.0)
+        nt.links.new(mix.outputs[2], tint.inputs[6])
+        mix = tint
         nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
         cut = nt.nodes.new("ShaderNodeMath")   # cắt alpha 0,45 như shader lá của game (Cycles không có chế độ CLIP)
         cut.operation = 'GREATER_THAN'
@@ -106,6 +129,7 @@ def material(kind, leaf_img, preview=False):
             out = nt.nodes.get("Material Output")
             tr = nt.nodes.new("ShaderNodeBsdfTranslucent")
             nt.links.new(mix.outputs[2], tr.inputs["Color"])
+            keep_normal(nt, bsdf, tr)
             both = nt.nodes.new("ShaderNodeMixShader")
             both.inputs[0].default_value = 0.4
             nt.links.new(bsdf.outputs[0], both.inputs[1])
@@ -121,14 +145,29 @@ def material(kind, leaf_img, preview=False):
         m.shadow_method = 'CLIP'
     else:
         nt.links.new(col.outputs["Color"], bsdf.inputs["Base Color"])
+        if kind == "Grass" and preview:
+            keep_normal(nt, bsdf)
         if kind == "Glow":
             nt.links.new(col.outputs["Color"], bsdf.inputs["Emission Color"])
             bsdf.inputs["Emission Strength"].default_value = 1.2
     return m
 
 
+LEAF = "FoliageAtlas.png"   # ảnh lá của game (Resources/Garden/Textures), khuôn dùng bản thu nhỏ 1024 px
+
+
+def small_leaf(src, dst, px=1024):
+    """Chép ảnh lá thu nhỏ vào thư mục khuôn (bản 2048 px của game nặng 4 MB, khuôn chỉ cần thấy hình lá)."""
+    img = bpy.data.images.load(src)
+    img.scale(px, px)
+    img.filepath_raw = dst
+    img.file_format = 'PNG'
+    img.save()
+    bpy.data.images.remove(img)
+
+
 def load_leaf(folder):
-    path = os.path.join(folder, "LeafAtlas.png")
+    path = os.path.join(folder, LEAF)
     if not os.path.exists(path):
         return None
     img = bpy.data.images.load(path)
@@ -209,7 +248,7 @@ def make_empty(name, loc, parent, size):
 
 def export_fbx(path, objs, embed=False):
     """embed=True: nhét texture vào trong FBX (1 file, Unity tự đọc) — dùng cho model ngoài;
-    False: chỉ ghi tên ảnh, không đường dẫn máy dựng (khuôn: LeafAtlas.png nằm cạnh FBX)."""
+    False: chỉ ghi tên ảnh, không đường dẫn máy dựng (khuôn: FoliageAtlas.png nằm cạnh FBX)."""
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs:
@@ -335,8 +374,8 @@ def reimport_check(path, data, skipped=0):
     want_names = set(data.get("anchors", {}).keys()) | {"Perch_%d" % (i + 1) for i in range(len(data.get("perches", [])))}
     missing = sorted(want_names - names)
     mats = sorted({s.material.name.split(".")[0] for o in objs if o.type == 'MESH' for s in o.material_slots if s.material})
-    if "PawAI_Foliage" in mats and not any(im.name.startswith("LeafAtlas") and im.has_data for im in bpy.data.images):
-        missing.append("ảnh LeafAtlas.png cạnh FBX")
+    if "PawAI_Foliage" in mats and not any(im.name.startswith("FoliageAtlas") and im.has_data for im in bpy.data.images):
+        missing.append("ảnh %s cạnh FBX" % LEAF)
     ok = err < 0.004 and tris == want_tris and not missing
     print("%s %-18s khung %.2f × %.2f × %.2f m (lệch %.4f m), %d tam giác%s, %d mốc, vật liệu %s%s" % (
         "FBX_OK  " if ok else "FBX_FAIL", data["slot"], mx.x - mn.x, mx.y - mn.y, mx.z - mn.z, err, tris,
@@ -456,9 +495,11 @@ def render_preview(ob, empties, data, path):
 def mode_templates(src, out_dir, png_dir):
     names = [f[:-5] for f in sorted(os.listdir(src)) if f.endswith(".json") and f != "slots.json"]
     os.makedirs(out_dir, exist_ok=True)
-    for f in ("LeafAtlas.png", "slots.json"):   # ảnh lá (FBX khuôn trỏ tới, mở Blender thấy lá) + bảng ô (cho chế độ fit / export)
-        if os.path.exists(os.path.join(src, f)):
-            shutil.copyfile(os.path.join(src, f), os.path.join(out_dir, f))
+    # ảnh lá (FBX khuôn trỏ tới, mở Blender thấy lá) + bảng ô (cho chế độ fit / export)
+    if os.path.exists(os.path.join(src, LEAF)):
+        small_leaf(os.path.join(src, LEAF), os.path.join(out_dir, LEAF))
+    if os.path.exists(os.path.join(src, "slots.json")):
+        shutil.copyfile(os.path.join(src, "slots.json"), os.path.join(out_dir, "slots.json"))
     bad = 0
     for n in names:
         with open(os.path.join(src, n + ".json"), encoding="utf-8") as fh:

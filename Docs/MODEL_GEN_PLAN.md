@@ -1,6 +1,7 @@
 # PawAI — Plan model 3D cho Phase 1 (bản release đầu)
 
 > **22/12: danh sách model còn thiếu nay gộp ở `Docs/MODELS_TODO.md`.** File này giữ để tra prompt và cách gen.
+> 23/12: vườn làm lại, cây / bụi / đá / lau sậy / cây trồng nay là bản code, model gen cũ của các ô đó đã gỡ (`Docs/RAW_GLB.md`).
 
 Phase 1 = bản release đầu, làm nét những phần chính (Dat chốt 11/12/2026):
 

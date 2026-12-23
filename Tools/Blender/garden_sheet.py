@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-garden_sheet.py — Ghép ảnh xem trước 26 ô model cảnh vật (garden_slots.py templates) thành 1 tấm tham chiếu có chú thích tiếng Việt:
+garden_sheet.py — Ghép ảnh xem trước 34 ô model cảnh vật (garden_slots.py templates) thành 1 tấm tham chiếu có chú thích tiếng Việt:
 tên món, tên file của ô, cỡ chuẩn R × C × S (m), ngân sách tam giác. Chạy bằng python3 thường (cần Pillow):
 
     python3 Tools/Blender/garden_sheet.py out/garden_slots out/garden_slots_png Docs/art/16_phase21_khuon_canh_vat.jpg
@@ -19,7 +19,7 @@ CARD = (255, 255, 255)
 INK = (40, 38, 44)
 SUB = (110, 104, 112)
 LINE = (226, 222, 216)
-GROUP = {"Tree": "Cây trong vườn", "FarTree": "Rừng xa", "Bush": "Bụi", "Rock": "Đá", "SteppingStone": "Đá lát",
+GROUP = {"Tree": "Cây trong vườn", "FarTree": "Rừng xa", "Bush": "Bụi", "Rock": "Đá", "SteppingStone": "Đá lát", "Lotus": "Mặt hồ", "Clump": "Khóm cây thấp",
          "Flower": "Hoa", "Reeds": "Bờ hồ", "LilyPad": "Mặt hồ", "Mushroom": "Nấm", "FencePost": "Rào",
          "FenceRails": "Rào", "GatePost": "Cổng", "House": "Nhà"}
 
@@ -64,7 +64,7 @@ def make(slots_dir, png_dir, out):
     H = head + rows * ch + PAD + 40
     sheet = Image.new('RGB', (W, H), BG)
     d = ImageDraw.Draw(sheet)
-    d.text((PAD + 4, 22), "PawAI · Phase 21 — 26 ô model cảnh vật vườn (khuôn FBX)", font=f_title, fill=INK)
+    d.text((PAD + 4, 22), "PawAI — %d ô model cảnh vật vườn (khuôn FBX)" % len(slots), font=f_title, fill=INK)
     d.text((PAD + 6, 80), "Mỗi ô = 1 file trong Assets/PawAI/Resources/Garden/Models/ (thêm biến thể _2.._4). Cỡ ở đây là cỡ chuẩn lúc "
                           "Scale = 1; game tự co giãn theo chỗ đặt.", font=f_sub, fill=SUB)
     d.text((PAD + 6, 110), "Mũi tên: đỏ = +X Unity (cửa nhà, thanh rào chạy theo) · xanh lá = lên · xanh dương = +Z Unity · "

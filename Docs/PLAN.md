@@ -91,7 +91,7 @@ gaao/                            ← gốc repo = gốc project Unity
 │   │   │                                     BathRules (tắm hồ theo loài + lông ướt)
 │   │   │   ├── Terrain/ [C# thuần]           GardenTerrain (địa hình, hồ sâu, suối), GardenSpots (chỗ đặt đồ), TerrainMath
 │   │   │   ├── Scenery/ [C# thuần]           SceneryKit: cây / bụi / đá / hoa / rào / nhà / núi / mây dựng bằng code,
-│   │   │   │                                 SceneryPlan (bố trí tất định), SceneryCatalog (26 ô model ngoài + tự soát cỡ)
+│   │   │   │                                 SceneryPlan (bố trí tất định), SceneryCatalog (34 ô model ngoài + tự soát cỡ)
 │   │   │   └── View/ [Unity]                 GardenScene, GardenBuilder, GardenCamera, GardenInputRouter, PetController,
 │   │   │                                     MemorialView, EggView, PetDeathFx, GardenUi (bảng đặt tên / thẻ / toast),
 │   │   │                                     ShopStallView (quầy hàng), DecorBuilder (đồ trang trí), DecorLife (bé dùng đồ trang trí),
@@ -120,7 +120,8 @@ gaao/                            ← gốc repo = gốc project Unity
 ├── Tools/BattleBalance/ · Tools/HuntBalance/   bot đo nhịp trận 1-1 / đo cân bằng Săn quái
 ├── Tools/NetStandardCheck/                    biên dịch code logic theo .NET Standard 2.1 (bộ thư viện Unity dùng)
 ├── Tools/UnityCompileCheck/                   compile thử code Unity bằng stub (ngoài Unity)
-├── Tools/GardenPreview/                       xuất lưới vườn / 26 ô cảnh vật ra JSON cho Blender (ảnh xem trước, FBX khuôn)
+├── Tools/GardenPreview/                       xuất lưới vườn / 34 ô cảnh vật ra JSON cho Blender (ảnh xem trước, FBX khuôn)
+├── Tools/GardenShot/ · Tools/TowerPreview/     vẽ thử vườn, đi dạo, bãi săn, tháp bằng đúng lưới + shader của game (không cần Unity)
 ├── Tools/Blender/                             bộ dựng thú Gen 1, ảnh xem trước + FBX khuôn (loài thú, cảnh vật vườn)
 ├── Docs/                                      PLAN, GDD, PROGRESS, art/
 ├── Packages/manifest.json

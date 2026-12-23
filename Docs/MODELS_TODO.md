@@ -1,7 +1,7 @@
 # PawAI — Model còn dựng bằng code (chưa có GLB)
 
-Soát ngày **22/12/2026** trên `claude/element-habits`: so từng ô trong code (`PropCatalog` 72 ô, `SceneryCatalog` 34 ô, `MonsterModelCatalog`)
-với file thật trong `Assets/PawAI/Resources`, và so nhánh `raw-glb` (không còn GLB nào nằm chờ chưa gắn).
+Soát ngày **23/12/2026** trên `claude/element-habits`, sau khi làm lại vườn: so từng ô trong code (`PropCatalog` 82 ô, `SceneryCatalog` 34 ô,
+`MonsterModelCatalog`) với file thật trong `Assets/PawAI/Resources`. **Không còn món nào người chơi nhìn thấy là khối tạm trong vườn, đi dạo, bãi săn 1–3.**
 
 **Đây là danh sách duy nhất cần xem khi gen đợt sau.** Các file `GARDEN_MODELS_TODO`, `MEAL_MODELS_TODO`, `SHOP_MODELS_TODO`,
 `WALK_MODELS_TODO`, `MODEL_GEN_PLAN` giữ lại để tra cỡ, prompt và cách gen của các đợt trước.
@@ -9,29 +9,31 @@ với file thật trong `Assets/PawAI/Resources`, và so nhánh `raw-glb` (khôn
 | Nhóm | Tổng ô | Đã có model | Còn dựng bằng code |
 |---|---|---|---|
 | Mèo (`Pets/Species`) | 12 | 12 | 0 |
-| Đồ vật (`Garden/Props`) | 72 | 56 | 16 (4 nên gen, 3 không bắt buộc, 9 đang ẩn) |
-| Cảnh vật (`Garden/Models`) | 27 | 13 | 14 (nên giữ bằng code, mục 4) |
+| Đồ vật (`Garden/Props`) | 82 | 63 | 19: 8 món vườn rau (bản code có lá thật, mục 4), 3 dùng chung model khác (mục 2), 8 đang ẩn (mục 3) |
+| Cảnh vật (`Garden/Models`) | 34 | 2 (`House_FoodHut`, `Plant_Mushroom`) | 32: bản code làm lại 23/12, đẹp hơn model gen đợt trước (mục 4) |
 | Quái (`Battle/Monsters`) | 10 | 7 | 3 (chỉ gặp ở Leo tháp; 22/12 đã dựng lại thành lưới da liền, không bắt buộc gen) |
 
-## 1. Nên gen đợt này (người chơi đang thấy khối code)
+## 1. Đã xong đợt 23/12 (không cần gen nữa)
 
-| # | Món | Tên file | Thấy ở đâu | Cỡ (m, rộng × cao × sâu) | Tam giác | Phần cần tách | Phần riêng của prompt (`{MÓN}`) |
-|---|---|---|---|---|---|---|---|
-| 1 | Cối xay gió | `Decor_Windmill` | sân sau, quà khi mèo lên Adult hệ Nước | 1,6 × 3,6 × 1,2 | ≤ 3.000 | `Blades` (4 cánh, gốc ở trục) | `a small wooden garden windmill with four blades` |
-| 2 | Rương kho báu | `Prop_TreasureChest` ⚠ | 2 ụ đào kho báu mỗi ngày | 0,4 × 0,3 × 0,28 | ≤ 2.000 | `Lid` (nắp, gốc ở bản lề sau) | `a small oak treasure chest with iron bands, lid closed, empty lock plate` |
-| 3 | Bóng cao su | `Toy_Ball` | bóng tặng sẵn trong vườn | đường kính 0,16 | ≤ 600 | — | `a bouncy rubber ball with two-color stripes` |
-| 4 | Bát cháo | `Prop_Porridge` ⚠ | bé ốm ăn cháo (tô đã có model, mặt cháo + hành lá còn là khối) | 0,34 × 0,16 × 0,34 | ≤ 1.000 | mặt cháo (mình tách) | `a ceramic bowl filled with white rice porridge, chopped green onions on top, no spoon` |
-| 5 | Gốc cây có sổ | `NotebookStump` | cạnh chòi ngủ (đang mượn `Walk_MossStump`, cuốn sổ là khối code) | 0,65 × 0,52 × 0,65 | ≤ 1.500 | — | `a short tree stump with a closed leather notebook lying on top` |
+17 món dựng bằng Blender theo đúng ánh sáng + bảng màu vườn (`Tools/Blender/model_kit.py`, `garden_build.py`), đều là FBX có ảnh màu trong `Garden/Props`:
 
-⚠ = code **chưa có chỗ nạp** file này, nên thả file vào chưa hiện. Gửi GLB qua chat, mình nối code cùng lúc với tách phần:
+| Món | Tên file | Phần tách |
+|---|---|---|
+| Cối xay gió | `Decor_Windmill` | `Blades` quay theo gió |
+| Rương kho báu | `Prop_TreasureChest` | `Lid` bật nắp khi đào trúng |
+| Bóng cao su | `Toy_Ball` | — |
+| Tô cháo, đĩa pate | `Prop_Porridge`, `Prop_Pate` | mặt cháo / miếng pate vơi dần khi bé ăn |
+| Gốc cây có sổ da | `NotebookStump` | — |
+| Vòm hồng | `Decor_FlowerArch` | — (đang ẩn: `Features.FlowerArch`) |
+| Dây lồng đèn lụa (thay bản 18/12) | `Decor_Lanterns` | 3 lồng đung đưa, sáng khi tối |
+| Góc cát có cào + đá viền | `Garden_SandCorner` | — |
+| Cầu gỗ, đèn đá, đèn bão, đèn hiên, thùng nước mưa, kệ củi, chậu hoa, nhà chim | `Garden_Bridge`, `Garden_StoneLantern`, `Garden_NightLamp`, `Garden_HutLamp`, `Garden_Barrel`, `Garden_WoodPile`, `Garden_Pots`, `Garden_BirdHouse` | đèn sáng khi tối |
 
-- `Mon_Boar`, `Mon_BoarChief`, `Mon_CrystalGolem`, `Mon_LavaGolem` (mục 2): thêm tên vào `MonsterModelCatalog` và cho chân heo chạy theo phần tách (`MonsterView`).
-- `Prop_TreasureChest`: thêm ô vào `PropCatalog`, nối vào `TreasureSpotView` (rương nay dựng ở `DigSpotGen.Chest / ChestLid`).
-- `Prop_Porridge`: có ô trong `PropCatalog`, chưa nối vào `MealView`.
-
-Món 1, 3, 5 thả FBX đúng tên vào `Assets/PawAI/Resources/Garden/Props/` là game tự dùng.
+Dựng lại 1 món: `blender -b --factory-startup -P Tools/Blender/garden_build.py -- Assets/PawAI/Resources/Garden/Props <Tên> --tex 1024`.
 
 ## 2. Có thì tốt, không bắt buộc
+
+⚠ = code **chưa có chỗ nạp** file này, thả file vào chưa hiện. Gửi GLB qua chat, mình nối code (`MonsterModelCatalog`, `MonsterView`) cùng lúc với tách phần.
 
 | Món | Tên file | Hiện nay | Prompt |
 |---|---|---|---|
@@ -39,10 +41,9 @@ Món 1, 3, 5 thả FBX đúng tên vào `Assets/PawAI/Resources/Garden/Props/` l
 | Heo Rừng (tầng 25, 28, 44, 62, 64, 65, 72, 78; cao 0,77 m, dài ~1,4 m, ≤ 2.500 tam giác, tách 4 chân) | `Mon_Boar` ⚠ | như trên, lông đổi màu theo vùng | `a cute chubby wild boar monster standing on four short legs, small white tusks, pink snout, angry eyes, body in plain light grey so it can be recolored` |
 | Người Đá Pha Lê (trùm tầng 40, cao 2,34 m, ≤ 8.000 tam giác, tách `Arm0`, `Arm1`) | `Mon_CrystalGolem` ⚠ | lưới tinh thể cắt cạnh dựng bằng code (`MonsterCrystal`), tay vung, gai phát sáng | `a giant crystal golem boss, body made of cyan and lilac crystal blocks, big arms held apart from the body, crystal spikes on the shoulders, glowing white eyes` |
 | Người Đá Dung Nham (trùm tầng 50) | `Mon_LavaGolem` ⚠ | dùng model `Mon_StoneGolem` với ảnh da tô lại (`Mon_LavaGolem_Albedo.jpg`): đá nứt dung nham, phần rực tự sáng | `a giant lava golem boss, dark basalt rock body with glowing orange lava cracks, big arms held apart from the body, small rock wings on its back` |
-| Hình nộm Thường / Khó riêng | `Dummy_1`, `Dummy_2` | dùng chung `Dummy_0`, game tô màu khác | như `Dummy_0`, thêm giáp gỗ (`Dummy_1`) hoặc giáp sắt (`Dummy_2`) |
+| Hình nộm Thường / Khó riêng | `Dummy_1`, `Dummy_2` | dùng chung `Dummy_0`, khác nhau ở màu khăn quàng | như `Dummy_0`, thêm giáp gỗ (`Dummy_1`) hoặc giáp sắt (`Dummy_2`) |
 | Ghế gỗ của vườn | `Decor_Bench` | mượn `Walk_Bench` (đã là model thật); quà khi lên Adult hệ Thép | `a rustic wooden garden bench` |
-| Cái cào + đá viền góc cát | chưa có ô | khối code nhỏ (`GardenToilet.BuildCorner`) | `a small wooden garden rake` |
-| Công trình bãi săn chương 1–3 | chưa có ô | lưới code (`ArenaScenery.Structures`): cổng đá, cột gãy, nấm khổng lồ, khúc gỗ đổ, cầu ván | chờ bạn xem trong Unity rồi quyết: có món chặn đường nên cỡ phải khớp vật cản |
+| Bãi săn chương 4–5 + sân 1vs1 | chưa có ô | còn là sân khối đơn giản (`ArenaBuilder`); chương 1–3 đã làm lại 23/12 | mình dựng được bằng code + Blender như chương 1–3, chưa làm |
 | Bãi Leo tháp (10 kiểu theo nhóm tầng) + tháp 3D ở bản đồ | không cần | lưới code làm lại 22/12 (`TowerSpire`, `TowerArenaScenery`, GDD G63): sân đá có ấn sáng, cảnh quanh sân, trời riêng | không cần gen |
 
 ## 3. Đang ẩn, chưa cần gen
@@ -53,7 +54,7 @@ Tính năng của các món này đang tắt, gen bây giờ cũng không ai th�
 |---|---|---|
 | `Acc_Bow`, `Acc_Beanie`, `Acc_Scarf`, `Acc_Crown` | nơ, mũ len, khăn quàng, vương miện | quầy không bán phụ kiện (`Features.DurableGoods`) |
 | `Toy_FeatherWand`, `Toy_BubbleMachine` | cần lông vũ, máy thổi bong bóng | quầy không bán đồ chơi vườn (`Features.DurableGoods`) |
-| `Decor_FlowerArch` | cổng hoa | `Features.FlowerArch` |
+| `Decor_FlowerArch` | vòm hồng (đã có model 23/12) | `Features.FlowerArch` |
 | `Prop_CookPot`, `Prop_DishBowl` | nồi nấu, bát món nấu | bếp nhỏ (`Features.Kitchen`) |
 | (chưa có ô) | bia đá khu tưởng niệm | `Features.Memorial` |
 | 11 loài khác × 12 model | Chó, Thỏ, Cáo... | Phase 1 chỉ có Mèo (`Features.AllSpecies`); đối thủ trong tháp cũng dùng model Mèo |
@@ -65,10 +66,12 @@ Người chơi cũ đã mua phụ kiện / đồ chơi từ trước vẫn thấ
 | Ô | Lý do |
 |---|---|
 | `Flower_Daisy / Poppy / Bluebell / Lavender / Buttercup` | gần 250 khóm, mỗi khóm ≤ 150 tam giác: model AI giảm tới mức đó sẽ vỡ hình |
-| `FarTree_Broadleaf`, `FarTree_Pine` | ~260 cây rừng xa, 150–400 tam giác mỗi cây |
+| `Tree_*`, `Bush_*`, `Rock_*`, `Plant_Reeds`, `Clump_*` | 23/12 làm lại bằng ảnh lá thật (`FoliageAtlas.png`): từng lá rung theo gió, tán thưa ra khi che bé. Model gen đợt trước giảm còn vài nghìn tam giác thì lá dính thành cục, nên đã gỡ |
+| `FarmBed`, `Crop_Seeds`, `Crop_Strawberry*`, `Crop_Carrot*`, `Crop_Blueberry*` | 23/12 làm lại bằng code (`CropGen`): đất ngấm nước theo từng luống, cây lớn dần tại chỗ, quả đếm được |
+| `FarTree_Broadleaf`, `FarTree_Pine` | ~280 cây rừng xa, 200–240 tam giác mỗi cây |
 | `Fence_Post`, `Fence_Rails`, `Fence_GatePost` | phải thẳng hàng theo lối và dốc đất |
 | `Plant_LilyPad`, `Plant_Lotus` | nằm trên mặt nước; sen nở / khép theo giờ chỉ chạy với bản code |
-| `Rock_Small`, `Stone_Step` | cuội và phiến đá lối mòn ≤ 150 tam giác, rất nhiều hòn |
+| `Rock_Small`, `Stone_Step` | cuội và phiến đá lối mòn ≤ 350 tam giác, rất nhiều hòn |
 | Khăn lau, ụ đất + hố đào, cỏ, địa hình, nước, trời, bướm, chuồn chuồn, lá rơi | đổi hình theo thân bé / mặt đất / giờ giấc |
 
 ## 5. Cách gen (như các đợt trước)
