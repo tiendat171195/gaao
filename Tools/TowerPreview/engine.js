@@ -214,8 +214,8 @@ const MAT = {   // vật liệu → shader, số mặc định trong file .shade
   Garden: { sh: 'PawAIScenery', p: { _DetailScale: 1, _Detail: 0.9, _Relief: 0.014, _GlowMode: 0, _GlowColor: [2.4, 1.9, 1.2, 1] }, t: { _DetailTex: 'file:Garden/Textures/SurfaceDetail.png' } },
   Lit: { sh: 'PawAIScenery', p: { _DetailScale: 2, _Detail: 0, _GlowMode: 0 }, t: { _DetailTex: 'file:Garden/Textures/SurfaceDetail.png' } },   // khối cơ bản URP Lit: gần đúng
   Unlit: { sh: 'Unlit', p: {}, t: {} },
-  Model: { sh: 'PawAIModel', p: { _BaseMap_ST: [1, 1, 0, 0], _BaseColor: [1, 1, 1, 1], _AlphaClip: 0, _Cutoff: 0.5, _Sway: 0, _Trunk: 0.25, _Flutter: 0, _PetPush: 0, _BakedWind: 0, _ModelMinY: 0, _ModelHeight: 1, _Translucency: 0, _Gloss: 0.1, _Wrap: 0.3 }, t: {} },
-  LitTex: { sh: 'PawAIModel', p: { _BaseMap_ST: [1, 1, 0, 0], _BaseColor: [1, 1, 1, 1], _AlphaClip: 0, _Cutoff: 0.5, _Sway: 0, _Trunk: 0.25, _Flutter: 0, _PetPush: 0, _BakedWind: 0, _ModelMinY: 0, _ModelHeight: 1, _Translucency: 0, _Gloss: 0.05, _Wrap: 0 }, t: {} },   // đồ vật URP Lit có ảnh: gần đúng
+  Model: { sh: 'PawAIModel', p: { _BaseMap_ST: [1, 1, 0, 0], _BaseColor: [1, 1, 1, 1], _AlphaClip: 0, _Cutoff: 0.5, _Sway: 0, _Trunk: 0.25, _Flutter: 0, _PetPush: 0, _BakedWind: 0, _ModelMinY: 0, _ModelHeight: 1, _Translucency: 0, _Gloss: 0.1, _Wrap: 0.3, _Glow: 0 }, t: {} },
+  LitTex: { sh: 'PawAIModel', p: { _BaseMap_ST: [1, 1, 0, 0], _BaseColor: [1, 1, 1, 1], _AlphaClip: 0, _Cutoff: 0.5, _Sway: 0, _Trunk: 0.25, _Flutter: 0, _PetPush: 0, _BakedWind: 0, _ModelMinY: 0, _ModelHeight: 1, _Translucency: 0, _Gloss: 0.05, _Wrap: 0, _Glow: 0 }, t: {} },   // đồ vật URP Lit có ảnh: gần đúng
   Koi: { sh: 'PawAIKoi', p: {}, t: { _MainTex: 'Koi' }, two: true, blend: 'alpha', q: 5.5 },
   Critter: { sh: 'PawAICritter', p: { _BaseMap_ST: [1, 1, 0, 0], _BaseColor: [1, 1, 1, 1], _Bend: [0, 0, 0, 0], _Swing: [0, 0, 0, 0], _Knee: [0, 0, 0, 0], _Wrap: 0.35, _Gloss: 0.05 }, t: {} },
   Mist: { sh: 'PawAIMist', p: {}, t: { _NoiseTex: 'WaterNoise' }, two: true, blend: 'alpha', q: 5.8 },

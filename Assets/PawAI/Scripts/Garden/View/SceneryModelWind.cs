@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PawAI.Core.Unity;
 using PawAI.Garden.Scenery;
 using UnityEngine;
 using NVec3 = System.Numerics.Vector3;
@@ -17,24 +18,9 @@ namespace PawAI.Garden.View
         /// <summary>Tắt được từ bảng DEV (đổi xong vào lại vườn).</summary>
         public static bool Enabled = true;
 
-        private static Shader _shader;
-        private static bool _checked;
         private static readonly Dictionary<string, Material> MatCache = new Dictionary<string, Material>();
         private static readonly Dictionary<string, Mesh> MeshCache = new Dictionary<string, Mesh>();
         private static MaterialPropertyBlock _mpb;
-
-        private static Shader ModelShader
-        {
-            get
-            {
-                if (_checked) return _shader;
-                _checked = true;
-                Shader s = Shader.Find("PawAI/Model");
-                _shader = s != null && s.isSupported ? s : null;
-                if (_shader == null) Debug.LogWarning("[PawAI] Thiếu shader PawAI/Model — model AI giữ vật liệu gốc (không lay theo gió).");
-                return _shader;
-            }
-        }
 
         /// <summary>Xóa bộ nhớ đệm (vào lại vườn sau khi đổi model).</summary>
         public static void ClearCache()
@@ -49,7 +35,7 @@ namespace PawAI.Garden.View
         public static void Apply(string slot, string file, GameObject go, Transform holder)
         {
             if (!Enabled || go == null || holder == null) return;
-            Shader shader = ModelShader;
+            Shader shader = SoftModel.Shader;
             if (shader == null) return;
             SlotInfo info = SceneryCatalog.Get(slot);
             WindProfile prof = info != null ? WindProfiles.For(info.Kind, slot) : WindProfile.Still;
@@ -110,29 +96,8 @@ namespace PawAI.Garden.View
         {
             string key = src.GetInstanceID() + "|" + slot + "|" + (baked ? "b" : "h");
             if (MatCache.TryGetValue(key, out Material cached) && cached != null) return cached;
-            var m = new Material(shader) { name = "Garden_Model_" + src.name };
-            Texture tex = src.HasProperty("_BaseMap") ? src.GetTexture("_BaseMap") : null;
-            if (tex == null && src.HasProperty("_MainTex")) tex = src.GetTexture("_MainTex");
-            if (tex == null && src.HasProperty("baseColorTexture")) tex = src.GetTexture("baseColorTexture");
-            if (tex != null)
-            {
-                m.SetTexture("_BaseMap", tex);
-                string prop = src.HasProperty("_BaseMap") && src.GetTexture("_BaseMap") == tex ? "_BaseMap" : "_MainTex";
-                if (src.HasProperty(prop))
-                {
-                    m.SetTextureScale("_BaseMap", src.GetTextureScale(prop));
-                    m.SetTextureOffset("_BaseMap", src.GetTextureOffset(prop));
-                }
-            }
-            Color col = src.HasProperty("_BaseColor") ? src.GetColor("_BaseColor") : src.HasProperty("_Color") ? src.GetColor("_Color") : Color.white;
-            m.SetColor("_BaseColor", col);
-            bool clip = src.IsKeywordEnabled("_ALPHATEST_ON") || (src.HasProperty("_AlphaClip") && src.GetFloat("_AlphaClip") > 0.5f) ||
-                        (src.HasProperty("_Surface") && src.GetFloat("_Surface") > 0.5f) || src.renderQueue == 2450;
-            m.SetFloat("_AlphaClip", clip ? 1f : 0f);
-            m.SetFloat("_Cutoff", src.HasProperty("_Cutoff") ? Mathf.Clamp(src.GetFloat("_Cutoff"), 0.2f, 0.8f) : 0.5f);
-            float cull = src.HasProperty("_Cull") ? src.GetFloat("_Cull") : 2f;
-            if (clip) cull = 0f;   // lá / cánh hoa thẻ: 2 mặt
-            m.SetFloat("_Cull", cull);
+            Material m = SoftModel.From(src, shader);
+            m.name = "Garden_Model_" + src.name;
             m.SetFloat("_Sway", prof.Sway);
             m.SetFloat("_Trunk", prof.Trunk);
             m.SetFloat("_Flutter", prof.Flutter);
@@ -141,7 +106,6 @@ namespace PawAI.Garden.View
             m.SetFloat("_Translucency", prof.Translucency);
             m.SetFloat("_Gloss", prof.Gloss);
             m.SetFloat("_Wrap", prof.Moves ? 0.45f : 0.3f);
-            m.renderQueue = clip ? 2450 : 2000;
             MatCache[key] = m;
             return m;
         }

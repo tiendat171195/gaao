@@ -25,6 +25,7 @@
     <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/ModelMount.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/ModelTextures.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/PropModels.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/SoftModel.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Pet/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Pet/View/**" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Battle/View/**" />
     <Compile Include="../../Assets/PawAI/Scripts/Economy/**/*.cs" />
@@ -49,6 +50,9 @@
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenDucks.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenWildlife.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenLotusBloom.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkWorld.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkSkyView.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkCamera.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />

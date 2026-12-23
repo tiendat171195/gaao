@@ -197,7 +197,7 @@ namespace PawAI.Garden.Scenery
             var crown = new Vector4(canopy, cr);
             int ci = 0;
             foreach (var cl in clumps) Clump(m, cl.Key, cl.Value, crown, (height - low) * 0.5f, s, seed * 31 + ci++, scale, kind == TreeKind.Apple ? tm.Fruits : null);
-            if (kind == TreeKind.Apple) Fruits(m, tm.Fruits, scale);
+            if (kind == TreeKind.Apple) Fruits(m, tm.Fruits);
             return tm;
         }
 
@@ -231,7 +231,7 @@ namespace PawAI.Garden.Scenery
                 Vector4 col = Pal.Vary(s.Leaf[Math.Min(s.Leaf.Length - 1, (int)(rnd.Next() * s.Leaf.Length))], tone * 0.5f + rnd.Range(-0.6f, 0.6f), 0.035f, 0.1f);
                 col = Pal.Mul(col, Lerp(0.5f, 1f, deep) * Lerp(0.68f, 1.06f, sky) * (dir.Y < -0.25f ? 0.82f : 1f));
                 Leafage.Puff(m, p, right * h, up * h, s.Cell, col, core, 0.35f + 0.5f * rnd.Next());
-                if (fruitSpots != null && dir.Y < 0.55f && dir.Y > -0.5f && rnd.Chance(0.3f)) fruitSpots.Add(c + new Vector3(dir.X, dir.Y * s.ClumpFlat - 0.12f, dir.Z) * (r * 1.02f));
+                if (fruitSpots != null && dir.Y < 0.55f && dir.Y > -0.5f && rnd.Chance(0.3f)) fruitSpots.Add(c + new Vector3(dir.X, dir.Y * s.ClumpFlat - 0.12f, dir.Z) * (r * 0.87f));
             }
         }
 
@@ -243,15 +243,23 @@ namespace PawAI.Garden.Scenery
             up = Vector3.Cross(face, right);
         }
 
-        private static void Fruits(MeshData m, List<Vector3> spots, float scale)
+        /// <summary>Táo chín: cỡ táo thật (~11 cm, không phình theo cỡ cây), quả đỏ sẫm quả còn ngả vàng xanh ở cuống, có quả mọc cặp.</summary>
+        private static void Fruits(MeshData m, List<Vector3> spots)
         {
-            Vector4 red = Pal.Hex("#B02A20"), blush = Pal.Hex("#D8793A");
+            Vector4 red = Pal.Hex("#8E1518"), blush = Pal.Hex("#C24A35"), green = Pal.Hex("#A3A544");
             for (int i = 0; i < spots.Count; i++)
             {
-                float k = 0.9f + 0.25f * Rand(i, 3, 611);
-                Shapes.Ico(m, SceneryMat.Solid, Matrix4x4.CreateTranslation(spots[i]), new Vector3(0.068f, 0.06f, 0.068f) * (scale * k), 1, null,
-                           (p, n) => Pal.WithA(Pal.Lerp(red, blush, 0.5f * Smooth(0.1f, 0.9f, n.Y) + 0.35f * Smooth(0.2f, 0.9f, n.X)), 0.35f), smooth: true,
-                           extra: new Vector4(0.5f, 0f, 0f, 0f));
+                int twin = Rand(i, 5, 617) < 0.35f ? 2 : 1;
+                for (int j = 0; j < twin; j++)
+                {
+                    float size = 0.054f * (0.86f + 0.28f * Rand(i, 3 + j, 611)), raw = Rand(i, 7 + j, 613), turn = 6.28f * Rand(i, 9 + j, 619);
+                    Vector3 at = spots[i] + j * new Vector3(0.085f * (float)Math.Cos(turn), -0.035f, 0.085f * (float)Math.Sin(turn));
+                    Vector4 skin = Pal.Lerp(red, blush, raw > 0.75f ? 0.6f : raw * 0.3f);
+                    var side = new Vector3((float)Math.Cos(turn), 0f, (float)Math.Sin(turn));
+                    Shapes.Ico(m, SceneryMat.Solid, Matrix4x4.CreateTranslation(at), new Vector3(size, size * 0.9f, size), 1, null,
+                               (p, n) => Pal.WithA(Pal.Lerp(Pal.Lerp(skin, blush, 0.5f * Smooth(0.1f, 0.9f, Vector3.Dot(n, side))), green, (raw > 0.75f ? 0.9f : 0.55f) * Smooth(0.6f, 1f, n.Y)), 0.35f),
+                               smooth: true, extra: new Vector4(0.45f, 0f, 0f, 0f));
+                }
             }
         }
 

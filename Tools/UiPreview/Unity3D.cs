@@ -541,6 +541,7 @@ namespace UnityEngine
         {
             if (shader.name == "Universal Render Pipeline/Lit" && (n == "_BaseMap" || n == "_Smoothness" || n == "_Metallic" || n == "_Cull" || n == "_Cutoff")) return true;
             if (shader.name == "PawAI/Gen1Eye") return n == "_IrisColor";
+            if (shader.name == "PawAI/Model" && (n == "_BaseMap" || n == "_Glow" || n == "_Gloss" || n == "_Cutoff" || n == "_Cull" || n == "_AlphaClip")) return true;
             return n == "_BaseColor" || (shader.name == "PawAI/CreatureSkin" && (n == "_Flash" || n == "_GlowScale" || n == "_FuzzScale" || n == "_GlowPulse"));
         }
         public bool HasProperty(int n) => Shader.Names.TryGetValue(n, out string s) && HasProperty(s);

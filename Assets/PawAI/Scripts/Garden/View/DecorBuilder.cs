@@ -92,6 +92,14 @@ namespace PawAI.Garden.View
             }
         }
 
+        /// <summary>Thắp 1 lồng đèn: model giấy sáng từ trong ra (_Glow của PawAI/Model); lồng dựng bằng khối thì ngả dần sang màu ánh lửa.</summary>
+        public static void LightLantern(Material m, Color day, float glow)
+        {
+            glow = Mathf.Clamp01(glow);
+            if (m.HasProperty("_Glow")) m.SetFloat("_Glow", glow * 1.25f);
+            else MatColor.Set(m, Color.Lerp(day, new Color(1f, 0.93f, 0.7f), glow));
+        }
+
         private static void Box(Transform t, Vector3 center, Vector3 size)
         {
             var col = t.gameObject.AddComponent<BoxCollider>();

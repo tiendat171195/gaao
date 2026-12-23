@@ -51,6 +51,8 @@ namespace GardenShot
             ["bed"] = (-8.2f, -1.4f, 0f, 42f, 7f),
             ["bridge"] = (7.4f, 5.2f, 8f, 36f, 6f),
             ["hut"] = (-7.4f, 1.4f, -28f, 34f, 9f),
+            ["window"] = (-6.4f, 1.9f, -72f, 24f, 5.2f),
+            ["apple"] = (-8.2f, -5.2f, 0f, 40f, 7f),
             ["hutback"] = (-7.4f, 1.8f, -150f, 38f, 9f),
             ["smoke"] = (-8.2f, 4.2f, 0f, 40f, 12.5f),
             ["ducks"] = (6.2f, 0.2f, 0f, 34f, 2.6f),        // máy bám theo vịt mẹ (Follow)
@@ -73,6 +75,7 @@ namespace GardenShot
             string root = AppContext.BaseDirectory;
             while (root != null && !Directory.Exists(Path.Combine(root, "Assets/PawAI"))) root = Path.GetDirectoryName(root);
             Models.Use(args[0], Path.Combine(root, "Assets/PawAI/Resources"));
+            if (args.Contains("-walk")) return WalkPreview.Run(args);
 
             var layout = GardenLayout.CreateDefault();
             var parent = new GameObject("Garden");
@@ -156,6 +159,15 @@ namespace GardenShot
                     focus = new Vector3(m.Pos.X, built.Scenery.Terrain.WaterLevel - 0.4f, m.Pos.Y);
                     Set(cam, focus, Cams[p[0]].Item3, Cams[p[0]].Item4, Cams[p[0]].Item5);
                 }
+                for (int i = 0; i < 3; i++)   // DecorLife (không chạy ở đây) thắp lồng đèn theo giờ
+                    foreach (Transform t in built.Obstacles.GetComponentsInChildren<Transform>(true))
+                        if (t.name == "Lantern" + i)
+                            foreach (MeshRenderer r in t.GetComponentsInChildren<MeshRenderer>(true))
+                            {
+                                var m = new Material(r.sharedMaterial);
+                                DecorBuilder.LightLantern(m, m.color, Mathf.Clamp01(day.Night * 1.8f) * 0.62f);
+                                r.sharedMaterial = m;
+                            }
                 Saturation = color.saturation.value;
                 GardenDump.Write(args[1], a, focus, p[0] == "overview" ? 24f : 17f, 0.35f);
             }

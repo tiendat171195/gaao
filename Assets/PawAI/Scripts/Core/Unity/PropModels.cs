@@ -58,6 +58,7 @@ namespace PawAI.Core.Unity
         {
             Cache.Clear();
             ReportList.Clear();
+            SoftModel.ClearCache();
         }
 
         /// <summary>Các kiểu model của ô (rỗng = không có, dùng bản code).</summary>
@@ -107,6 +108,7 @@ namespace PawAI.Core.Unity
             GameObject go = UnityEngine.Object.Instantiate(prefab, fit);
             go.name = prefab.name;
             ModelTextures.Fill(go, prefab.name);   // ảnh màu riêng khi Unity không gắn ảnh nhúng của FBX
+            SoftModel.Apply(go, info.Group == PropGroup.Food ? 0.16f : 0.05f);   // chiếu sáng cùng kiểu với cả vườn
             Prepare(go, info.Group == PropGroup.Food || (info.Group == PropGroup.Shop && info.Pivot == PropPivot.Center) || (info.Group == PropGroup.Walk && info.Size.Y < 0.48f));   // món nhỏ sát đất: không đổ bóng
             Measure(fit, go, out Vector3 mn, out Vector3 mx, out int tris);
             PropFitResult r = PropCatalog.Fit(info, new NVec3(mn.x, mn.y, mn.z), new NVec3(mx.x, mx.y, mx.z), tris);

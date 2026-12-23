@@ -210,8 +210,8 @@ namespace PawAI.Core
             new PropSlot("Acc_Crown", "Vương miện", PropGroup.Accessory, PropFit.Width, PropPivot.Bottom, V(1.05f, 0.6f, 1.05f), 1500),
 
             // ---- đồ trang trí mua ở quầy
-            new PropSlot("Decor_Lanterns", "Dây đèn lồng", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(2.8f, 2.4f, 0.4f), 3000, 'X',
-                         "Lantern0", "Lantern1", "Lantern2"),
+            new PropSlot("Decor_Lanterns", "Dây lồng đèn lụa (gốc phần = điểm treo trên dây)", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(2.93f, 2.41f, 0.45f), 3000, 'X',
+                         "Lantern0", "Lantern1", "Lantern2").InMeters(),
             new PropSlot("Decor_Bench", "Ghế gỗ", PropGroup.Decor, PropFit.Width, PropPivot.Bottom, V(1.6f, 1f, 0.5f), 3000, 'X'),
             new PropSlot("Decor_Windmill", "Cối xay gió", PropGroup.Decor, PropFit.Height, PropPivot.Bottom, V(2.2f, 3.68f, 1.75f), 5000, null, "Blades").InMeters(),
             new PropSlot("Decor_FlowerArch", "Vòm hoa (khung gỗ, hồng leo mọc bằng code)", PropGroup.Decor, PropFit.Height, PropPivot.Bottom,

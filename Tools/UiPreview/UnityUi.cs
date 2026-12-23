@@ -496,6 +496,7 @@ namespace UnityEngine
         public static float Ceil(float f) => MathF.Ceiling(f);
         public static float Round(float f) => MathF.Round(f);
         public static float Max(float a, float b) => a > b ? a : b;
+        public static float Max(params float[] v) { float m = v[0]; foreach (float x in v) if (x > m) m = x; return m; }
         public static float Min(float a, float b) => a < b ? a : b;
         public static int Max(int a, int b) => a > b ? a : b;
         public static int Min(int a, int b) => a < b ? a : b;

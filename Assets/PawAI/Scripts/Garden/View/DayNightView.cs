@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using PawAI.Core.Unity;
+using PawAI.Garden.Scenery;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using NVec2 = System.Numerics.Vector2;
@@ -18,12 +19,11 @@ namespace PawAI.Garden.View
     /// </summary>
     public sealed class DayNightView : MonoBehaviour
     {
-        private const int FireflyCount = 16;
-        private const float FireflySize = 0.06f;
+        private const int FireflyCount = 26;
+        private static readonly Color FlyLight = new Color(0.86f, 1f, 0.3f);
 
         private sealed class Firefly
         {
-            public Transform T;
             public Vector3 Home, Pos;
             public float Phase, Speed, Radius, BlinkRate;
         }
@@ -46,7 +46,9 @@ namespace PawAI.Garden.View
         private float _sampleIn, _visitIn = 25f, _visitLeft;
         private int _visitor = -1;
         private bool _paused, _admired;
-        private Transform _fliesRoot;
+        private GlowFx _fliesFx;
+        private bool _cabin;
+        private Vector3 _spill, _wallLamp;
         private readonly List<Firefly> _flies = new List<Firefly>();
         private readonly List<Lamp> _lamps = new List<Lamp>();
         private Func<WeatherNow> _weather;
@@ -103,6 +105,14 @@ namespace PawAI.Garden.View
             BuildFireflies(layout);
             if (built != null)
             {
+                if (built.Scenery != null && built.Scenery.CabinModel)   // model nhà gỗ: cửa sổ + đèn tường
+                {
+                    Transform h = built.Scenery.House;
+                    _cabin = true;
+                    _wallLamp = h.TransformPoint(V(DressingGen.CabinWallLamp));
+                    _spill = h.TransformPoint(V(DressingGen.CabinWindow)) + h.right * 0.75f;
+                    _spill.y = GardenGround.Height(_spill) + 0.05f;
+                }
                 var warm = new Color(1f, 0.76f, 0.46f);
                 bool night = GlowModel(built.NightLamp, new Vector3(0.215f, 0.7f, 0f), warm, 3.6f, 1.3f);   // đèn bão cạnh ổ ngủ
                 bool hut = GlowModel(built.HutLamp, Vector3.zero, warm, 4.2f, 1.2f);                          // đèn treo cửa nhà: soi khay đồ ăn
@@ -196,6 +206,8 @@ namespace PawAI.Garden.View
 
         private static Color C(Rgb c) => new Color(c.R, c.G, c.B);
 
+        private static Vector3 V(System.Numerics.Vector3 v) => new Vector3(v.X, v.Y, v.Z);
+
         /// <summary>Đom đóm, sao trên hồ, đèn tự sáng: hiện dần theo độ tối (ban ngày ẩn hẳn, không tốn gì).</summary>
         private void UpdateNightBits(float dt)
         {
@@ -204,6 +216,18 @@ namespace PawAI.Garden.View
             UpdateFireflies(fade, dt);
             float lampFade = Smooth(0.25f, 0.6f, night);
             foreach (Lamp l in _lamps) SetLamp(l, lampFade);
+            CabinLights(lampFade);
+        }
+
+        /// <summary>Nhà lên đèn: vệt sáng từ cửa sổ hắt xuống cỏ, đèn tường cạnh cửa (kính sáng do shader, xem DressingGen.CabinGlass).</summary>
+        private void CabinLights(float fade)
+        {
+            if (!_cabin || fade < 0.01f) return;
+            var warm = new Color(1f, 0.7f, 0.38f);
+            float k = fade * (0.95f + 0.05f * Mathf.Sin(Time.time * 2.7f));
+            _fliesFx.Draw(new Glow { Pos = _spill, Size = 2.1f, Color = GlowFx.Hdr(warm, 0.2f * k), Shape = GlowShape.Dot, Facing = GlowFacing.Ground });
+            _fliesFx.Draw(new Glow { Pos = _wallLamp, Size = 0.26f, Color = GlowFx.Hdr(warm, 1.5f * k), Shape = GlowShape.Dot });
+            _fliesFx.Draw(new Glow { Pos = _wallLamp, Size = 0.62f, Color = GlowFx.Hdr(warm, 0.3f * k), Shape = GlowShape.Dot });
         }
 
         private static float Smooth(float a, float b, float x)
@@ -216,16 +240,15 @@ namespace PawAI.Garden.View
 
         private void BuildFireflies(GardenLayout layout)
         {
-            _fliesRoot = Prim.Group(transform, "Fireflies");
-            Material mat = MaterialFactory.Glow(new Color(1.5f, 1.75f, 0.45f));
+            _fliesFx = GlowFx.Create(transform, FireflyCount * 3 + 8);   // 23/12: chấm sáng + quầng mềm + vệt sáng hắt xuống cỏ, cả đàn 1 lượt vẽ (trước là 16 quả cầu tí hon)
             var rng = new System.Random(31);
             var homes = new List<Vector3>();
             GardenZone pond = layout.Get(ZoneType.Pond);
             if (pond != null)   // quanh hồ nhiều nhất
-                for (int i = 0; i < 5; i++)
+                for (int i = 0; i < 10; i++)
                 {
-                    float a = i * Mathf.PI * 2f / 5f + 0.3f;
-                    homes.Add(pond.Center.ToWorld() + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (pond.Radius + 0.8f));
+                    float a = i * Mathf.PI * 2f / 10f + 0.3f;
+                    homes.Add(pond.Center.ToWorld() + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (pond.Radius + (i % 2 == 0 ? 0.8f : -0.7f)));
                 }
             foreach (ZoneType z in new[] { ZoneType.Memorial, ZoneType.Memorial, ZoneType.FoodHut, ZoneType.Bed, ZoneType.Bed,
                                            ZoneType.TrainingGround, ZoneType.TrainingGround, ZoneType.Adventure })
@@ -240,18 +263,15 @@ namespace PawAI.Garden.View
             }
             for (int i = 0; i < FireflyCount; i++)
             {
-                GameObject go = Prim.Make(PrimitiveType.Sphere, _fliesRoot, Vector3.zero, Vector3.one * FireflySize, Color.white, name: "Firefly" + i);
-                go.GetComponent<Renderer>().sharedMaterial = mat;
                 Vector3 home = homes[i];
                 home.y = Mathf.Max(GardenGround.Height(home), GardenGround.WaterLevel) + Rand(rng, 0.35f, 1.5f);   // Phase 21: bay trên mặt đất / mặt hồ thật
                 var f = new Firefly
                 {
-                    T = go.transform, Home = home, Pos = home, Phase = Rand(rng, 0f, 10f), Speed = Rand(rng, 0.7f, 1.3f),
+                    Home = home, Pos = home, Phase = Rand(rng, 0f, 10f), Speed = Rand(rng, 0.7f, 1.3f),
                     Radius = Rand(rng, 0.6f, 1.4f), BlinkRate = Rand(rng, 1.1f, 2.2f),
                 };
                 _flies.Add(f);
             }
-            _fliesRoot.gameObject.SetActive(false);
         }
 
         private static float Rand(System.Random rng, float a, float b) => a + (float)rng.NextDouble() * (b - a);
@@ -259,7 +279,6 @@ namespace PawAI.Garden.View
         private void UpdateFireflies(float fade, float dt)
         {
             bool show = fade > 0.01f && !_paused;
-            if (_fliesRoot.gameObject.activeSelf != show) _fliesRoot.gameObject.SetActive(show);
             if (!show)
             {
                 _visitor = -1;
@@ -291,10 +310,14 @@ namespace PawAI.Garden.View
                                                 Mathf.Cos(t * 0.23f * s + f.Phase * 3f) * f.Radius);
                     f.Pos = Vector3.MoveTowards(f.Pos, goal, dt * 1.2f);
                 }
-                f.T.localPosition = f.Pos;
                 // lập lòe: phần lớn thời gian mờ, thỉnh thoảng lóe sáng
                 float blink = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(t * f.BlinkRate + f.Phase)), 3f);
-                f.T.localScale = Vector3.one * (FireflySize * fade * (0.35f + 0.65f * blink));
+                float k = fade * (0.16f + 0.84f * blink);
+                _fliesFx.Draw(new Glow { Pos = f.Pos, Size = 0.1f + 0.05f * blink, Color = GlowFx.Hdr(FlyLight, 2.6f * k), Shape = GlowShape.Dot });
+                _fliesFx.Draw(new Glow { Pos = f.Pos, Size = 0.75f, Color = GlowFx.Hdr(FlyLight, 0.2f * k), Shape = GlowShape.Dot });
+                float floor = Mathf.Max(GardenGround.Height(f.Pos), GardenGround.WaterLevel), up = f.Pos.y - floor;
+                if (up < 1.1f)   // bay thấp: cỏ / mặt hồ bên dưới hắt sáng
+                    _fliesFx.Draw(new Glow { Pos = new Vector3(f.Pos.x, floor + 0.05f, f.Pos.z), Size = 1.2f + up * 0.6f, Color = GlowFx.Hdr(FlyLight, 0.17f * k * (1.1f - up)), Shape = GlowShape.Dot, Facing = GlowFacing.Ground });
             }
         }
 

@@ -170,6 +170,50 @@ namespace PawAI.Garden.Scenery
         /// <summary>Màu khăn của 3 hình nộm: Dễ xanh rêu, Thường vàng nghệ, Khó đỏ gạch (màu nhuộm vải tự nhiên).</summary>
         public static readonly string[] ScarfColors = { "#5C7F48", "#C2923F", "#9C3F30" };
 
+        /// <summary>4 ô kính cửa sổ của model nhà gỗ House_FoodHut trong khung nhà (gốc = chân nhà): (z trái, z phải, y dưới, y trên), đo trên lưới model.</summary>
+        private static readonly Vector4[] CabinPanes =
+        {
+            new Vector4(0.615f, 0.740f, 0.808f, 1.042f), new Vector4(0.435f, 0.577f, 0.808f, 1.042f),
+            new Vector4(0.593f, 0.752f, 0.552f, 0.767f), new Vector4(0.400f, 0.560f, 0.552f, 0.767f),
+        };
+
+        /// <summary>Giữa cửa sổ + bóng đèn tường của model nhà gỗ (khung nhà).</summary>
+        public static readonly Vector3 CabinWindow = new Vector3(1.19f, 0.8f, 0.575f), CabinWallLamp = new Vector3(1.35f, 0.935f, 0.06f);
+
+        /// <summary>
+        /// Kính cửa sổ gắn lên model nhà gỗ (23/12; kính trong ảnh màu của model là mảng xanh tối, không bao giờ sáng): ban ngày kính bóng ánh trời,
+        /// tối trong nhà lên đèn — sáng ấm nhất ở giữa dưới, 2 mép là nếp rèm.
+        /// </summary>
+        public static MeshData CabinGlass()
+        {
+            var m = new MeshData("CabinGlass");
+            const int nz = 6, ny = 4;
+            foreach (Vector4 p in CabinPanes)
+            {
+                int b = m.VertexCount;
+                for (int j = 0; j <= ny; j++)
+                for (int i = 0; i <= nz; i++)
+                {
+                    float z = TerrainMath.Lerp(p.X, p.Y, i / (float)nz), y = TerrainMath.Lerp(p.Z, p.W, j / (float)ny);
+                    float side = Math.Abs(z - CabinWindow.Z) / 0.18f, up = (y - 0.55f) / 0.49f;
+                    float curtain = Smooth(0.5f, 0.75f, side + 0.25f * up);
+                    float fold = 0.5f + 0.5f * (float)Math.Sin(z * 210f + up * 1.5f);
+                    float glow = TerrainMath.Lerp(0.36f - 0.17f * up, 0.17f + 0.08f * fold, curtain);
+                    Vector4 c = Vector4.Lerp(Pal.Hex("#33434D", 0f), Pal.Hex("#7F98A6", 0f), 0.2f + 0.6f * up * up);     // ban ngày: phía trên ánh màu trời
+                    c = Vector4.Lerp(c, Pal.Hex("#B9AC92", 0f), curtain * (0.35f + 0.25f * fold));
+                    m.AddVertex(new Vector3(1.184f, y, z), Vector3.UnitX, c, new Vector2(i / (float)nz, j / (float)ny), new Vector4(0.85f, glow, 0f, 0f));
+                }
+                for (int j = 0; j < ny; j++)
+                for (int i = 0; i < nz; i++)
+                {
+                    int a = b + j * (nz + 1) + i, d = a + nz + 1;
+                    m.AddTri(SceneryMat.Glow, a, d, a + 1);
+                    m.AddTri(SceneryMat.Glow, a + 1, d, d + 1);
+                }
+            }
+            return m;
+        }
+
         /// <summary>
         /// Khăn len quàng cổ hình nộm (23/12: phân 3 mức bằng khăn thay vì phủ màu cả người như đất sét). Khung hình nộm: gốc ở chân, cao `height`
         /// (số đo trên bản 2,05 m), mặt trước nhìn -Z: 2 vòng quấn cổ + nút + 2 đuôi khăn buông trước ngực, có sọc và tua. ~450 tam giác.

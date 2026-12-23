@@ -237,8 +237,8 @@ namespace PawAI.Garden.View
             {
                 float flash = _twinkleT >= 0f ? Mathf.Clamp01(1f - Mathf.Abs(_twinkleT * 3f - i * 0.7f - 0.4f) * 2f) : 0f;
                 flashSum += flash;
-                float glow = _night * (0.5f + 0.08f * Mathf.Sin(Time.time * 2.3f + i * 1.7f)) + flash * 0.65f;
-                MatColor.Set(_bulbMats[i], Color.Lerp(_bulbBase[i], new Color(1f, 0.93f, 0.7f), Mathf.Clamp01(glow)));
+                float glow = _night * (0.62f + 0.08f * Mathf.Sin(Time.time * 2.3f + i * 1.7f)) + flash * 0.65f;
+                DecorBuilder.LightLantern(_bulbMats[i], _bulbBase[i], glow);
             }
             float intensity = _night * 1.5f + flashSum * 0.8f;
             _lanternLight.intensity = intensity;

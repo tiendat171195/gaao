@@ -5,6 +5,7 @@
 //   - _BakedWind = 0 (lưới không Read/Write): độ lay theo độ cao trong khung lưới (_ModelMinY, _ModelHeight do game đặt), _Trunk = phần thân cứng.
 // _Sway = sức lay chung (cây 0,5, hoa 1, đá 0), _Flutter = lá rung lăn tăn, _PetPush = hoa / cỏ dạt ra khi bé đi qua.
 // Cánh bướm cũng dùng shader này (_Sway = 0, 2 mặt).
+// _Glow (23/12): lồng đèn giấy thắp sáng từ bên trong — chỗ nhìn thẳng sáng nhất, mép tối dần, nan tre + tua sẫm màu thì gần như không sáng.
 Shader "PawAI/Model"
 {
     Properties
@@ -24,6 +25,7 @@ Shader "PawAI/Model"
         _Wrap ("Wrap lighting", Range(0, 1)) = 0.3
         _Translucency ("Translucency", Range(0, 1)) = 0
         _Gloss ("Gloss", Range(0, 1)) = 0.06
+        _Glow ("Lit from inside", Range(0, 2)) = 0
     }
 
     SubShader
@@ -48,6 +50,7 @@ Shader "PawAI/Model"
             half _Wrap;
             half _Translucency;
             half _Gloss;
+            half _Glow;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap);
@@ -131,6 +134,8 @@ Shader "PawAI/Model"
                 float3 N = normalize(i.normalWS);
                 N = front ? N : -N;   // 2 mặt (lá thẻ, cánh bướm)
                 half3 color = PawAILight(tex.rgb, i.positionWS, N, i.positionCS, _Wrap, _Gloss, _Translucency);
+                half face = saturate(dot(N, normalize(GetCameraPositionWS() - i.positionWS)));
+                color += tex.rgb * (0.25 + tex.rgb) * half3(1.9, 1.35, 0.8) * (_Glow * (0.35 + 0.95 * face * face));
                 color = MixFog(color, i.fogFactor);
                 return half4(color, 1.0);
             }

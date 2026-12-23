@@ -454,6 +454,31 @@ def clay(t, base='#B5673F', salt=0.4):
     return add_moss(t, c * (1 + t.E * 0.12)[:, None], 0.22)
 
 
+def rope(t, base='#A98B5E', pitch=0.05):
+    """Thừng bện 3 tao: vệt xoắn chéo quanh dây + sợi xơ. L của ống = (dọc dây, cos, sin)."""
+    a = np.arctan2(t.L[:, 2], t.L[:, 1])
+    k = 0.5 + 0.5 * np.sin(a * 3 + t.L[:, 0] * 2 * np.pi / pitch * 3)
+    f = noise(t.P * 260, 101)
+    return hexc(base) * (0.42 + 0.62 * k ** 0.7 + 0.22 * (f - 0.5))[:, None]
+
+
+def silk(t, base, center, ribs, tint='#FFE7B8'):
+    """Lụa căng trên nan tre (lồng đèn): nan sẫm chạy dọc, hoa văn gấm chìm, giữa bụng sáng hơn 2 đầu. `center` = (x, đáy, đỉnh, z) của bầu lồng."""
+    a = np.arctan2(t.P[:, 2] - center[3], t.P[:, 0] - center[0])
+    v = np.clip((t.P[:, 1] - center[1]) / (center[2] - center[1]), 0, 1)
+    c = hexc(base) * (0.94 + 0.1 * noise(t.P * [420, 90, 420], 111))[:, None]
+    c = mix(c, hexc(tint) * 0.9, np.exp(-((v - 0.45) / 0.3) ** 2) * 0.22)
+    # gấm: bông tròn so le, chỉ nhạt hơn nền một chút
+    u, w = a / (2 * np.pi) * ribs, v * 7
+    row = np.floor(w)
+    d = np.hypot((u + 0.5 * (row % 2)) % 1 - 0.5, (w - row - 0.5) * 0.9)
+    petal = 0.2 + 0.055 * np.cos(np.arctan2((w - row - 0.5) * 0.9, (u + 0.5 * (row % 2)) % 1 - 0.5) * 5)
+    c = mix(c, mix(hexc(base), hexc(tint), np.full(len(d), 0.45)), step(petal + 0.02, petal - 0.02, d) * 0.4)
+    rib = np.abs(((a / (2 * np.pi) * ribs + 0.5) % 1) - 0.5) / ribs * 2 * np.pi * np.hypot(t.P[:, 0] - center[0], t.P[:, 2] - center[3])   # khoảng cách tới nan (m)
+    c = c * (1 - 0.5 * step(0.0045, 0.0015, rib) - 0.12 * step(0.018, 0.0, rib))[:, None]
+    return c * (0.72 + 0.28 * step(0.0, 0.12, np.minimum(v, 1 - v)))[:, None]
+
+
 def flat(t, hexs, vary=0.08):
     return hexc(hexs) * (1 + (fbm(t.P * 12, 2, 71) - 0.5) * 2 * vary)[:, None]
 

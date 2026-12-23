@@ -110,7 +110,7 @@ namespace PawAI.Garden.View
             // lớp thấp ôm trong lòng hồ (không cắt vào bờ), lớp cao loang rộng và mỏng hơn
             for (int i = 0; i < 3; i++)
             {
-                float half = r0 * (1.02f + 0.3f * i), y = 0.12f + 0.26f * i, a = _mist * (0.27f - 0.07f * i);
+                float half = r0 * (1.02f + 0.3f * i), y = 0.12f + 0.26f * i, a = _mist * (0.3f - 0.07f * i);
                 Vector3 m = c + new Vector3(0f, y, 0f), x = new Vector3(half, 0f, 0f), z = new Vector3(0f, 0f, half);
                 _mesh.Add(m - x - z, m + x - z, m + x + z, m - x + z, new Rect(0f, 0f, 1f, 1f), new Color(0.96f, 0.98f, 1f, a), new Vector3(i * 0.37f, 1f, 0f));
             }

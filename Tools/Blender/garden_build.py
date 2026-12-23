@@ -396,7 +396,58 @@ def bird_house():
                    shingle=lambda t: mk.wood(t, '#5A4030', '#8C6A4C', '#B4936F', gray=0.3, vary=0.3, wear=0, moss=0.3))
 
 
-MODELS = {'Decor_Windmill': windmill, 'Decor_FlowerArch': flower_arch, 'Garden_Bridge': bridge, 'Garden_StoneLantern': stone_lantern, 'Garden_NightLamp': night_lamp, 'Garden_HutLamp': hut_lamp,
+# -------------------------------------------------------------------------------------- dây lồng đèn
+def lantern_string():
+    """Dây lồng đèn lụa kiểu Hội An: 2 cọc gỗ mộc chạc chữ Y, thừng võng tự nhiên, 3 lồng khác dáng (tròn / củ tỏi / thuôn) có nan tre + tua rua.
+    Phần "Lantern0".."Lantern2" gốc ở điểm treo trên dây (game đung đưa + thắp sáng ban đêm). Cao 2,4 m."""
+    k = Kit(71)
+    H, X = 2.06, 1.3
+    rope = lambda x: H - 0.16 * (1 - (x / X) ** 2) + 0.03 * math.sin(x * 2.2)
+    for s in (-1, 1):
+        lean = 0.03 * s
+        k.tube([(s * X + lean * 0.6, -0.06, 0), (s * X + lean * 0.2 + 0.012, 0.5, 0.012), (s * X - 0.008, 1.05, -0.01), (s * X + 0.006, 1.6, 0.006), (s * X, 2.03, 0)],
+               [0.072, 0.062, 0.056, 0.051, 0.049], 9, 'bark', cap=False)
+        for d, r, h in ((-1, 0.036, 2.33), (1, 0.041, 2.40)):          # chạc chữ Y đỡ dây
+            k.tube([(s * X, 1.985, 0), (s * X + d * 0.035, 2.12, 0.0), (s * X + d * 0.085, h, 0.012 * d)], [r + 0.006, r, r * 0.82], 7, 'bark', capmat='cut')
+        k.tube([(s * X - 0.03, 0.92 + 0.2 * s, -0.03), (s * X - 0.075, 0.965 + 0.2 * s, -0.075)], [0.019, 0.016], 6, 'bark', capmat='cut')   # mấu cành cắt cụt
+        for j in range(3):                                   # thừng quấn cọc + đuôi dây buông
+            y = 1.955 - j * 0.026
+            k.tube([(s * X + 0.056 * math.cos(a), y + 0.007 * math.sin(a * 1.0 + j), 0.056 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 10)], 0.0135, 5, 'rope', cap=False)
+        k.tube([(s * X + 0.02 * s, 1.93, -0.062), (s * X + 0.034 * s, 1.85, -0.078), (s * X + 0.026 * s, 1.74, -0.07)], [0.012, 0.012, 0.015], 5, 'rope')
+        for a, w in ((0.5, 0.2), (2.5, 0.16), (4.4, 0.18)):
+            k.rock((w, w * 0.72, w * 0.82), 'stone', (s * X + math.cos(a) * 0.12, w * 0.2, math.sin(a) * 0.12), rot('y', k.rnd.uniform(0, 180)), 7)
+    xs = np.linspace(-X, X, 21)
+    k.tube([(x, rope(x), 0) for x in xs], 0.0145, 6, 'rope', cap=False)
+    # dáng bầu lồng: (bán kính, cao tính từ đáy bầu)
+    shapes = [([(0.075, 0), (0.135, 0.035), (0.178, 0.095), (0.19, 0.155), (0.178, 0.215), (0.135, 0.275), (0.075, 0.31)], '#C5241F'),
+              ([(0.062, 0), (0.115, 0.03), (0.172, 0.085), (0.196, 0.15), (0.182, 0.215), (0.13, 0.285), (0.088, 0.345), (0.07, 0.395)], '#E2741C'),
+              ([(0.07, 0), (0.115, 0.04), (0.146, 0.11), (0.156, 0.19), (0.148, 0.27), (0.116, 0.35), (0.07, 0.395)], '#E9B233')]
+    mats = {}
+    for i, (prof, col) in enumerate(shapes):
+        x = -0.75 + 0.75 * i
+        prof = [(r * 1.2, v * 1.2) for r, v in prof]
+        top, h = rope(x), prof[-1][1]
+        y = top - 0.15 - h                                   # đáy bầu
+        k.part = 'Lantern%d' % i
+        k.pivot[k.part] = np.array([x, top, 0.0])
+        k.tube([(x + 0.017 * math.cos(a), top + 0.004 + 0.02 * math.sin(a), 0) for a in np.linspace(0, 2 * math.pi, 9)], 0.0045, 4, 'rope', cap=False)   # vòng móc qua dây
+        k.tube([(x, top - 0.018, 0), (x, top - 0.115, 0)], 0.0045, 4, 'rope', cap=False)
+        ribs = (14, 14, 12)[i]
+        lobes = lambda a, j, n=ribs: 1 - 0.055 * abs(math.sin(a * n / 2)) ** 1.5       # lụa võng nhẹ giữa 2 nan
+        k.lathe([(r, y + v) for r, v in prof], ribs * 2, 'silk%d' % i, (x, 0, 0), cap=(False, False), shape=lobes)
+        r0, r1 = prof[0][0], prof[-1][0]
+        k.lathe([(r1 + 0.004, y + h - 0.012), (r1 + 0.012, y + h + 0.002), (r1 + 0.008, y + h + 0.02), (r1 * 0.6, y + h + 0.03), (0.016, y + h + 0.045), (0.008, y + h + 0.062)], 12, 'lac', (x, 0, 0), cap=(False, False))
+        k.lathe([(0.012, y - 0.03), (r0 * 0.62, y - 0.024), (r0 + 0.009, y - 0.014), (r0 + 0.012, y), (r0 + 0.003, y + 0.012)], 12, 'lac', (x, 0, 0), cap=(True, False))
+        k.lathe([(0.0, y - 0.066), (0.015, y - 0.055), (0.015, y - 0.04), (0.004, y - 0.028)], 8, 'bead', (x, 0, 0), cap=(False, False))      # hạt gỗ
+        k.lathe([(0.025, y - 0.205), (0.021, y - 0.13), (0.015, y - 0.085), (0.017, y - 0.075), (0.007, y - 0.062)], 9, 'tuft%d' % i, (x, 0, 0), cap=(True, False))
+        mats['silk%d' % i] = lambda t, c=col, q=(x, y, y + h, 0.0), n=ribs: mk.silk(t, c, q, n)
+        mats['tuft%d' % i] = lambda t, c=col: hexc(c) * (0.55 + 0.75 * noise(t.P * [230, 9, 230], 121))[:, None]
+    k.part = ''
+    return k, dict(mats, rope=mk.rope, bark=lambda t: mk.bark(t, '#4A392B', '#7D6650', '#A68E72', moss=0.12), cut=OAK, stone=lambda t: mk.stone(t, moss=0.5),
+                   lac=lambda t: mk.wood(t, '#2E1A10', '#4B2C1B', '#6B432A', gray=0.0, vary=0.04, wear=0.5), bead=lambda t: mk.flat(t, '#D9A441', 0.06))
+
+
+MODELS = {'Decor_Lanterns': lantern_string, 'Decor_Windmill': windmill, 'Decor_FlowerArch': flower_arch, 'Garden_Bridge': bridge, 'Garden_StoneLantern': stone_lantern, 'Garden_NightLamp': night_lamp, 'Garden_HutLamp': hut_lamp,
           'Garden_Barrel': barrel, 'Garden_WoodPile': wood_pile, 'Garden_Pots': pots, 'Garden_BirdHouse': bird_house}
 
 

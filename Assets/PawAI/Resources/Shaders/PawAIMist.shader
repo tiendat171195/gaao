@@ -5,7 +5,7 @@ Shader "PawAI/Mist"
 {
     Properties
     {
-        _NoiseTex ("Noise (A swell)", 2D) = "gray" {}
+        _NoiseTex ("Noise (R wisps, A swell)", 2D) = "gray" {}
     }
 
     SubShader
@@ -57,13 +57,13 @@ Shader "PawAI/Mist"
                 bool sheet = v.normalOS.y > 0.5;
                 float t = _Time.y;
                 o.positionCS = TransformWorldToHClip(p);
-                // sương: vân kéo dài theo chiều gió thành dải; khói: vân riêng từng cụm, cuộn chậm lên trên
+                // sương: vân hơi dài theo chiều gió, trôi chậm; khói: vân riêng từng cụm, cuộn chậm lên trên
                 float2 w = normalize(_PawAIWind.xz + float2(1e-4, 0.0));
-                float2 n = sheet ? float2(dot(p.xz, w) * 0.09 - t * 0.008, dot(p.xz, float2(-w.y, w.x)) * 0.22) + v.normalOS.x
+                float2 n = sheet ? float2(dot(p.xz, w) * 0.11 - t * 0.009, dot(p.xz, float2(-w.y, w.x)) * 0.16) + v.normalOS.x
                                  : v.uv0 * 0.42 + float2(v.normalOS.x, v.normalOS.x * 0.37 - t * 0.022);
                 o.uvNoise = float4(v.uv0, n);
                 Light sun = GetMainLight();
-                o.light = (SampleSH(float3(0.0, 1.0, 0.0)) * 0.85 + sun.color * 0.42) * (sheet ? 1.3 : 1.0);   // sương mỏng nên hứng nắng sáng hơn khói
+                o.light = (SampleSH(float3(0.0, 1.0, 0.0)) * 0.85 + sun.color * 0.42) * (sheet ? 1.55 : 1.0);   // sương mỏng nên hứng nắng sáng hơn khói
                 o.kind = half2(sheet ? 1.0 : 0.0, ComputeFogFactor(o.positionCS.z));
                 o.color = v.color;
                 return o;
@@ -73,10 +73,12 @@ Shader "PawAI/Mist"
             {
                 float2 d = i.uvNoise.xy * 2.0 - 1.0;
                 half round = saturate(1.0 - dot(d, d));
-                // chỉ dùng vân lớn, mềm (A): vân mịn làm sương lợn cợn như bọt
-                half n = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, i.uvNoise.zw).a * 0.6 + SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, i.uvNoise.zw * 1.7 + 0.31).a * 0.4;
-                half puff = round * smoothstep(0.62, 1.25, n + round * 0.85);           // khói: rìa xù theo vân, giữa đặc
-                half sheet = round * smoothstep(0.47, 0.7, n);                          // sương: từng dải loãng có khoảng hở, tan dần ra bờ
+                half big = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, i.uvNoise.zw).a;
+                // khói: chỉ vân lớn, mềm (vân mịn làm khói lợn cợn như bọt). Sương: cuộn ~1 m (R) bẻ cong theo vân lớn, có khoảng hở nhìn thấy mặt nước
+                float2 q = lerp(i.uvNoise.zw * 1.7 + 0.31, i.uvNoise.zw + half2(big - 0.5, 0.5 - big) * 0.3, i.kind.x);
+                half4 s = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, q);
+                half puff = round * smoothstep(0.62, 1.25, big * 0.6 + s.a * 0.4 + round * 0.85);      // khói: rìa xù theo vân, giữa đặc
+                half sheet = round * smoothstep(0.4, 0.72, s.r * 0.62 + big * 0.38);                   // sương: từng cuộn loãng, tan dần ra bờ
                 half alpha = lerp(puff, sheet, i.kind.x) * i.color.a;
                 half3 c = i.color.rgb * i.light;
                 return half4(MixFog(c, i.kind.y), alpha);

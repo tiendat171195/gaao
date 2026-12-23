@@ -257,9 +257,17 @@ namespace PawAI.Garden.View
                 GameObject go = SceneryModels.Mount(item.Slot, SceneryModels.Pick(item), House, false);   // gốc file = chân nhà, cửa nhìn +X
                 foreach (Transform t in go.transform.GetComponentsInChildren<Transform>())   // điểm gắn của model ngoài (Anchor_Lamp...) đè điểm gắn mặc định
                     if (t.name.StartsWith("Anchor_")) _houseAnchors[t.name] = House.InverseTransformPoint(t.position);
+                CabinModel = true;
+                Renderer glass = SceneryUnity.Spawn(DressingGen.CabinGlass(), House, "CabinGlass", ShadowCastingMode.Off).GetComponent<Renderer>();   // kính sáng đèn khi tối
+                var amber = new Material(glass.sharedMaterial) { name = "Garden_CabinGlass" };
+                amber.SetVector("_GlowColor", new Vector4(2.6f, 1.3f, 0.4f, 1f));   // màu đèn dầu (màu chung là trắng kem)
+                glass.sharedMaterial = amber;
             }
             else SceneryUnity.Spawn(sm.Mesh, House, "House_FoodHut", ShadowCastingMode.On);
         }
+
+        /// <summary>Nhà đang dùng model ngoài House_FoodHut (cửa sổ + đèn tường đo sẵn trong DressingGen).</summary>
+        public bool CabinModel { get; private set; }
 
         /// <summary>Điểm gắn của nhà (trong khung nhà, gốc = chân nhà): Anchor_Lamp, Anchor_Door, Anchor_Chimney.</summary>
         public Vector3? HouseAnchor(string name) => _houseAnchors.TryGetValue(name, out Vector3 v) ? v : (Vector3?)null;
