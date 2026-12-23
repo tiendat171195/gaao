@@ -388,7 +388,7 @@ namespace PawAI.Garden
             float bx = Math.Max(Math.Max(-100f - x, x - 62f), 0f), bz = Math.Max(Math.Max(-30f - z, z - 140f), 0f);
             float outside = (float)Math.Sqrt(bx * bx + bz * bz);
             h += Smooth(6f, 90f, outside) * (7f + 11f * Fbm(x * 0.011f + 5f, z * 0.011f, 3, 7005));   // đồi xa bao quanh thung lũng
-            return h;
+            return x < -92f ? WalkValley.Shape(x, z, h) : h;   // hồ + sườn ruộng bậc thang trước mỏm đá mây
         }
 
         /// <summary>Độ cao mặt đất (đã khoét lòng suối + bờ, lòng ao, đắp vách thác).</summary>
@@ -409,7 +409,7 @@ namespace PawAI.Garden
                 float target = dp < r ? PondLevel - 0.75f * (1f - (dp / r) * (dp / r)) - 0.06f : PondLevel + 0.08f + (dp - r) * 0.14f;
                 h = Lerp(h, target, Smooth(r + 8f, r + 1.2f, dp));
             }
-            return h + Cliff(x, z) + Shoulder(x, z, ds < StreamSpan ? ds - StreamHalfAt(along) : 99f, dp - PondRadius);
+            return Flatten(x, z, h + Cliff(x, z) + Shoulder(x, z, ds < StreamSpan ? ds - StreamHalfAt(along) : 99f, dp - PondRadius));
         }
 
         /// <summary>

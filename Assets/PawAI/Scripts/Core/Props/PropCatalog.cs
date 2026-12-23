@@ -242,6 +242,10 @@ namespace PawAI.Core
             new PropSlot("Walk_Lotus", "Lá sen + hoa sen", PropGroup.Walk, PropFit.Width, PropPivot.Bottom, V(1.2f, 0.3f, 1.2f), 4000),
             new PropSlot("Walk_MossStump", "Gốc cây phủ rêu", PropGroup.Walk, PropFit.Width, PropPivot.Bottom, V(0.75f, 0.5f, 0.75f), 4000),
             new PropSlot("Walk_Dandelion", "Cụm bồ công anh", PropGroup.Walk, PropFit.Width, PropPivot.Bottom, V(0.4f, 0.38f, 0.4f), 3000),
+            // chốn nhỏ trên đường đi dạo (23/12, dựng bằng Tools/Blender/garden_build.py)
+            new PropSlot("Walk_CatShrine", "Miếu mèo đá trong rừng thông", PropGroup.Walk, PropFit.Height, PropPivot.Bottom, V(1.11f, 1.39f, 0.97f), 2500).InMeters(),
+            new PropSlot("Walk_HollowTree", "Gốc cổ thụ rỗng ruột", PropGroup.Walk, PropFit.Width, PropPivot.Bottom, V(2.46f, 2.45f, 1.95f), 4500, 'X').InMeters(),
+            new PropSlot("Walk_Pergola", "Giàn gỗ tử đằng", PropGroup.Walk, PropFit.Height, PropPivot.Bottom, V(3.08f, 2.65f, 3.65f), 3000).InMeters(),
         };
 
         private static readonly Dictionary<string, PropSlot> ByName = BuildIndex();

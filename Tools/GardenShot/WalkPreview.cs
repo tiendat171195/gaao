@@ -16,6 +16,7 @@ namespace GardenShot
 /// Chụp cảnh ĐI DẠO (23/12): đúng WalkWorld + WalkSkyView + WalkCamera của game. Tên cảnh: w&lt;đoạn đường&gt;_&lt;mét&gt;[l|r]@&lt;giờ&gt;, vd w0_12@9,
 /// w1_30l@17 (l / r = người chơi kéo nhìn sang trái / phải 75 độ); n&lt;số&gt;@&lt;giờ&gt; = chốn nhỏ (bé đứng đúng chỗ, camera chốn nhỏ);
 /// t&lt;số&gt;_&lt;mét&gt; = trên lối cỏ rạp vào chốn nhỏ; e&lt;số&gt; = từ đường mòn nhìn vào lối rẽ. Gọi: tham số -walk.
+/// Thêm "-act" để vài giây cuối có người chạm vào giữa cảnh (đẩy xích đu, gõ chuông, thắp đèn...), "-visits=3" = đã ghé 3 lần, "-sec=8" = chờ bao lâu mới chụp.
 /// </summary>
 internal static class WalkPreview
 {
@@ -36,6 +37,9 @@ internal static class WalkPreview
         WalkWorld.Prepared prep = WalkWorld.Prepare(WalkRoute.HillsAndStream, WalkWorld.AvailableModels());
         WalkWorld world = WalkWorld.Spawn(stage.transform, prep);
         WalkMap map = prep.Scene.Map;
+        float seconds = Opt(args, "-sec=", 5f);
+        int visits = (int)Opt(args, "-visits=", 3f);
+        bool act = args.Contains("-act");
         var cat = new GameObject("Pet").AddComponent<ActorModel>();
         cat.Path = "Pets/Species/Cat_Teen";
         cat.Height = 0.62f;
@@ -86,7 +90,18 @@ internal static class WalkPreview
             var old = stage.GetComponentsInChildren<WalkSkyView>(true).FirstOrDefault();
             if (old != null) old.gameObject.SetActive(false);
             WalkSkyView sky = WalkSkyView.Create(stage.transform, prep.Scene, cam, cycle, null, () => cat.transform.position, () => 0.6f);
+            foreach (WalkAir v in stage.GetComponentsInChildren<WalkAir>(true)) v.gameObject.SetActive(false);
+            foreach (WalkNookView v in stage.GetComponentsInChildren<WalkNookView>(true)) v.gameObject.SetActive(false);
+            foreach (WalkLeaves v in stage.GetComponentsInChildren<WalkLeaves>(true)) v.gameObject.SetActive(false);
+            foreach (PawAI.Core.Unity.GlowFx v in stage.GetComponentsInChildren<PawAI.Core.Unity.GlowFx>(true)) if (v.transform.parent == stage.transform) v.gameObject.SetActive(false);
+            PawAI.Core.Unity.GlowFx glow = PawAI.Core.Unity.GlowFx.Create(stage.transform, 900);
+            WalkLeaves leaves = WalkLeaves.Create(stage.transform, prep.Scene, 150);
+            WalkNookView nooks = WalkNookView.Create(new NookHost
+            {
+                Stage = stage.transform, Map = map, Cam = cam, Fx = glow, Leaves = leaves, PetFeet = () => cat.transform.position, Night = () => sky.Night, Rain = () => sky.Rain, Name = "Mochi",
+            }, i => visits);
             var rig = new WalkCamera((x, z) => map.Height(x, z), q => prep.Scene.Blocked(new NVec2(q.x, q.y), 0.12f));
+            if (what == 'n') rig.Nook = WalkNookProps.Frame(map.Nooks[int.Parse(es[0])].Act);
             rig.Snap(feet, new Vector2(dir.X, dir.Y));
             if (drag != 0f) rig.Drag(drag / 0.32f, 0f);
             if (drag != 0f || shot != WalkShot.Follow)
@@ -94,21 +109,53 @@ internal static class WalkPreview
             cam.transform.position = stage.transform.TransformPoint(rig.Position);
             cam.transform.rotation = Quaternion.LookRotation(stage.transform.TransformPoint(rig.LookPoint) - cam.transform.position);
             world.Refresh(cam);
+            WalkAir.Create(stage.transform, prep.Scene, sky, cam);
             Shader.SetGlobalVector("_PawAIPet", new Vector4(feet.x + 3000f, feet.y, feet.z, 0.55f));
             Shader.SetGlobalVector("_PawAISee", new Vector4(feet.x + 3000f, feet.y + 0.3f, feet.z, GardenScenery.SeeRadius));
             Shader.SetGlobalVector("_PawAIRipple", Vector4.zero);
             Shader.SetGlobalVector("_PawAINear", new Vector4(cam.transform.position.x, cam.transform.position.y, cam.transform.position.z, WalkCamera.Part));
             UnityEngine.Random.InitState(11);
-            for (int i = 0; i < 30 * 5; i++)
+            if (what == 'n') nooks.Enter(int.Parse(es[0]));
+            int frames = Mathf.RoundToInt(30f * seconds);
+            for (int i = 0; i < frames; i++)
             {
                 Time.deltaTime = 1f / 30f;
                 Time.time += Time.deltaTime;
                 foreach (MonoBehaviour m in stage.GetComponentsInChildren<MonoBehaviour>(false)) if (m.enabled) m.Tick();
+                leaves.Step(Time.deltaTime, feet + new Vector3(dir.X, 0f, dir.Y) * 4f, new Vector3(0.8f, 0f, 0.6f), 0.35f, 0.3f);
+                if (nooks.Current == null) continue;
+                if (act) Touch(nooks.Current, i, frames);
+                if (nooks.Current.Seat(out Vector3 sit, out Quaternion facing))
+                {
+                    cat.transform.localPosition = sit;
+                    cat.transform.localRotation = facing;
+                }
             }
             GardenProgram.Saturation = Mathf.Lerp(8f, -4f, sky.Night);
             GardenDump.Write(args[1], a, cat.transform.position + stage.transform.forward * 0f, 24f, 0.35f);
         }
         return 0;
+    }
+
+    private static float Opt(string[] args, string key, float def)
+    {
+        string v = args.FirstOrDefault(a => a.StartsWith(key));
+        return v == null ? def : float.Parse(v.Substring(key.Length), CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Ngón tay giả: chạm đều mỗi 1,2 giây quanh giữa màn, chuông gió + giàn hoa thì vuốt ngang.</summary>
+    private static void Touch(NookPlay p, int frame, int frames)
+    {
+        var mid = new Vector2(Screen.width * 0.5f, Screen.height * 0.55f);
+        if (p.Nook.Act == NookAct.Chimes || p.Nook.Act == NookAct.Petals)
+        {
+            float a = frame / 30f * 2.2f, b = (frame + 1) / 30f * 2.2f, y = Screen.height * (p.Nook.Act == NookAct.Chimes ? 0.68f : 0.6f);
+            p.Drag(new Vector2(mid.x + Mathf.Sin(a) * Screen.width * 0.34f, y), new Vector2(mid.x + Mathf.Sin(b) * Screen.width * 0.34f, y + Mathf.Cos(b) * 20f));
+            return;
+        }
+        if (frame % 36 != 18) return;
+        float t = frame * 0.61f;
+        p.Tap(p.Nook.Act == NookAct.Swing ? mid : mid + new Vector2(Mathf.Sin(t) * Screen.width * 0.3f, Mathf.Cos(t * 1.7f) * Screen.height * 0.16f - Screen.height * 0.1f));
     }
 }
 }

@@ -607,6 +607,21 @@ namespace UnityEngine
             float z = Vector3.Dot(v, transform.forward), h = Mathf.Max(0.01f, z) * Mathf.Tan(fieldOfView * 0.5f * Mathf.Deg2Rad);
             return new Vector3((Vector3.Dot(v, transform.right) / (h * aspect) * 0.5f + 0.5f) * Screen.width, (Vector3.Dot(v, transform.up) / h * 0.5f + 0.5f) * Screen.height, z);
         }
+
+        public Ray ScreenPointToRay(Vector3 s)
+        {
+            float t = Mathf.Tan(fieldOfView * 0.5f * Mathf.Deg2Rad);
+            Vector3 d = transform.forward + transform.right * ((s.x / Screen.width * 2f - 1f) * t * aspect) + transform.up * ((s.y / Screen.height * 2f - 1f) * t);
+            return new Ray(transform.position, d.normalized);
+        }
+    }
+
+    public struct Ray
+    {
+        public Vector3 origin { get; set; }
+        public Vector3 direction { get; set; }
+        public Ray(Vector3 o, Vector3 d) { origin = o; direction = d; }
+        public Vector3 GetPoint(float distance) => origin + direction * distance;
     }
 
     public enum CameraClearFlags { Skybox = 1, SolidColor = 2, Depth = 3, Nothing = 4 }

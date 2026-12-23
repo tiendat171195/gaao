@@ -22,6 +22,12 @@ namespace PawAI.Garden.Scenery
         /// <summary>Mặt suối (dải theo lòng suối: R = độ sâu, G = bọt, B = tốc độ chảy, UV.x = quãng dọc suối) + thác ở nguồn suối + mặt ao.</summary>
         public MeshData Stream, Falls, Pond;
 
+        /// <summary>Cảnh nhìn xa từ mỏm đá mây (hồ, ruộng bậc thang, xóm nhỏ): chỉ vẽ khi camera ở quanh đỉnh đồi.</summary>
+        public readonly List<MeshData> Vista = new List<MeshData>();
+
+        /// <summary>Miệng ống khói mấy mái nhà bên hồ.</summary>
+        public readonly List<Vector3> Smoke = new List<Vector3>();
+
         /// <summary>Cầu gỗ, ghế, biển chỉ đường, đèn lồng, cổng + rào vườn, nhà gỗ, cầu ao (vật liệu Solid / Glow): mỗi món 1 lưới, khuất camera thì khỏi vẽ.</summary>
         public readonly List<MeshData> Structures = new List<MeshData>();
 
@@ -137,12 +143,13 @@ namespace PawAI.Garden.Scenery
         public static readonly string[] ModelSlots =
         {
             "Walk_Bench", "Walk_Lantern", "Walk_Signpost", "Walk_Fence", "Walk_Lotus", "Walk_MossStump", "Walk_Dandelion",
+            "Walk_CatShrine", "Walk_HollowTree", "Walk_Pergola",
         };
 
         /// <summary>Vùng mặt đất mịn (ngoài vùng này là đồi xa lưới thưa).</summary>
         public const float InX0 = -104f, InX1 = 94.4f, InZ0 = -36f, InZ1 = 149.6f;
 
-        private static readonly Vector4 WoodExtra = new Vector4(0.08f, 0f, 0.75f, 0f);
+        private static readonly Vector4 WoodExtra = new Vector4(0.08f, 0f, 0.75f, Shapes.Grain);
 
         /// <summary>Dựng cảnh. `models` = các ô đang có file model (ô trong <see cref="ModelSlots"/> có file thì chỉ ghi chỗ đặt, không dựng code).</summary>
         public static WalkScene Build(WalkMap map, ICollection<string> models = null)
@@ -157,6 +164,7 @@ namespace PawAI.Garden.Scenery
                 s.Stream = StreamMesh(map);
                 s.Falls = FallsMesh(map);
                 s.Pond = PondMesh(map);
+                BuildVista(s);
             }, () => BuildGrass(s));
             s.Structures.RemoveAll(m => m.IsEmpty);
             foreach (MeshData m in s.Structures) m.RecalculateNormals(false);
@@ -246,6 +254,7 @@ namespace PawAI.Garden.Scenery
                     if (p.Rest) Bench(p);
                 foreach (WalkFork f in _m.Forks) Sign(f);
                 foreach (WalkDeck d in _m.Decks) Pier(d);
+                NookStructures();
                 Lanterns();
                 MeadowFence();
             }

@@ -52,7 +52,7 @@ namespace PawAI.Walk.View
         private AtmosphereLook _look;
         private float _sampleIn, _mistGoal;
         private float _rainScale = 1f;   // máy yếu: nửa số hạt mưa (đặt lúc tạo: Unity cấm gọi API trong hàm dựng MonoBehaviour)
-        private float _rain, _wet, _cloud, _gust, _wind, _shadow, _mist, _fogEnd = FogEnd, _fogStart = FogStart, _motes, _cloudSpeed;
+        private float _rain, _wet, _cloud, _gust, _wind, _shadow, _mist, _shafts, _fogEnd = FogEnd, _fogStart = FogStart, _motes, _cloudSpeed;
         private Vector2 _cloudOffset;
         private Vector3 _windDir = new Vector3(0.8f, 0f, 0.6f);
         private float _emit, _splash, _moteEmit, _stepT, _rainVol = -1f, _waterVol = -1f;
@@ -68,6 +68,17 @@ namespace PawAI.Walk.View
 
         /// <summary>Độ mưa đang hiển thị 0..1.</summary>
         public float Rain => _rain;
+
+        /// <summary>Vệt nắng xuyên tán cây 0..1 (nắng xiên sáng / chiều, trời quang).</summary>
+        public float Shafts => _shafts;
+
+        /// <summary>Sương sớm đọng trên nước 0..1.</summary>
+        public float DawnMist => Atmosphere.PondMist(Hour, _rain, _wind);
+
+        public float Wind => _wind;
+        public float Gust => _gust;
+        public Vector3 WindDirection => _windDir;
+        public Light Sun => _sun;
 
         /// <summary>Giờ đang hiển thị (0..24).</summary>
         public float Hour { get; private set; } = 12f;
@@ -161,6 +172,7 @@ namespace PawAI.Walk.View
             _wind = _look.Wind;
             _shadow = _look.CloudShadow;
             _motes = _look.Motes;
+            _shafts = _look.Shafts;
             _cloudSpeed = _look.CloudSpeed;
             _mist = _mistGoal;
             ComputeFog(out _fogStart, out _fogEnd);
@@ -170,8 +182,10 @@ namespace PawAI.Walk.View
 
         private void ComputeFog(out float start, out float end)
         {
-            float thick = Mathf.Max(_mist * 0.75f, _rain * 0.8f);
-            end = FogEnd * (_look != null ? _look.FogEnd / 210f : 1f) * (1f - 0.5f * _mist) * Mathf.Lerp(1f, 0.85f, Night);
+            // lên cao (đỉnh đồi, mỏm đá) thì đứng trên lớp sương: nhìn thoáng ra xa, sương nằm dưới thung lũng (WalkAir vẽ)
+            float mist = _mist * (_cam != null ? 1f - 0.8f * Smooth(5f, 8.5f, _cam.transform.position.y) : 1f);
+            float thick = Mathf.Max(mist * 0.75f, _rain * 0.8f);
+            end = FogEnd * (_look != null ? _look.FogEnd / 210f : 1f) * (1f - 0.5f * mist) * Mathf.Lerp(1f, 0.85f, Night);
             start = Mathf.Lerp(FogStart, 10f, thick);
             end = Mathf.Max(end, start + 40f);
         }
@@ -193,6 +207,7 @@ namespace PawAI.Walk.View
             _wind = Mathf.Lerp(_wind, _look.Wind, kw);
             _shadow = Mathf.Lerp(_shadow, _look.CloudShadow, kw);
             _motes = Mathf.Lerp(_motes, _look.Motes, kw);
+            _shafts = Mathf.Lerp(_shafts, _look.Shafts, kw);
             _cloudSpeed = Mathf.Lerp(_cloudSpeed, _look.CloudSpeed, kw);
             _mist = Mathf.Lerp(_mist, _mistGoal, kw);
             ComputeFog(out float fs, out float fe);

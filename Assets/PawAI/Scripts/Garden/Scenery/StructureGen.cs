@@ -24,7 +24,7 @@ namespace PawAI.Garden.Scenery
     public static class StructureGen
     {
         public static readonly Vector4 WoodPost = Pal.Hex("#7B5C40"), WoodRail = Pal.Hex("#A07C56"), WoodLight = Pal.Hex("#B98E60");
-        private static readonly Vector4 WoodExtra = new Vector4(0.08f, 0f, 0.75f, 0f), StoneExtra = new Vector4(0.06f, 0f, 0f, 1f);
+        private static readonly Vector4 WoodExtra = new Vector4(0.08f, 0f, 0.75f, Shapes.Grain), StoneExtra = new Vector4(0.06f, 0f, 0f, 1f);
 
         private static PaintFn Wood(Vector4 c, int seed) => (p, n) =>
         {

@@ -33,6 +33,12 @@ namespace PawAI.Garden.Scenery
         /// </summary>
         public static void RoundedBox(MeshData m, SceneryMat mat, Matrix4x4 xf, Vector3 size, PaintFn paint, float round = 0.02f, Vector4 extra = default)
         {
+            Vector2? grain = null;
+            if (extra.W == Grain)
+            {
+                extra.W = 0f;
+                grain = GrainUv(Vector3.TransformNormal(size.X >= size.Y && size.X >= size.Z ? Vector3.UnitX : size.Y >= size.Z ? Vector3.UnitY : Vector3.UnitZ, xf));
+            }
             Vector3 h = size * 0.5f;
             float r = Math.Max(0f, Math.Min(round, Math.Min(h.X, Math.Min(h.Y, h.Z)) * 0.45f));
             if (r < 0.019f) r = 0f;   // bo cạnh dưới 2 cm: ở khoảng cách camera vườn không thấy → hộp thường 12 tam giác (thay vì 108)
@@ -61,7 +67,7 @@ namespace PawAI.Garden.Scenery
                     Vector3 surf = q + n * r;
                     if (r <= 1e-5f) surf = p;
                     Vector3 wn = Vector3.Normalize(Vector3.TransformNormal(n, nm));
-                    m.AddVertex(Vector3.Transform(surf, xf), wn, paint(surf, n), new Vector2(i / (float)(nu - 1), j / (float)(nv - 1)), extra);
+                    m.AddVertex(Vector3.Transform(surf, xf), wn, paint(surf, n), grain ?? new Vector2(i / (float)(nu - 1), j / (float)(nv - 1)), extra);
                 }
                 for (int j = 0; j + 1 < nv; j++)
                 for (int i = 0; i + 1 < nu; i++)
@@ -71,6 +77,19 @@ namespace PawAI.Garden.Scenery
                     m.AddQuad(mat, a, a + 1, a + nu + 1, a + nu);
                 }
             }
+        }
+
+        /// <summary>
+        /// Đặt vào Extra.W của gỗ để hộp / ống tự ghi hướng thớ: thanh nằm ngang (ván cầu, tay vịn, cành cây) thì thớ chạy dọc thanh, không còn lốm đốm như thảm.
+        /// Chỉ dùng cho lưới vẽ bằng shader PawAI/Scenery; tháp + sới dùng UV0 vào việc khác nên giữ W ≥ 0.
+        /// </summary>
+        public const float Grain = -1f;
+
+        /// <summary>UV0 của gỗ nằm = 10 + hướng thanh (x, z). Thanh đứng: null (thớ dọc sẵn trong shader).</summary>
+        private static Vector2? GrainUv(Vector3 dir)
+        {
+            float l = (float)Math.Sqrt(dir.X * dir.X + dir.Z * dir.Z);
+            return l < 0.7f * dir.Length() || l < 1e-6f ? (Vector2?)null : new Vector2(10f + dir.X / l, 10f + dir.Z / l);
         }
 
         private static float Get(Vector3 v, int i) => i == 0 ? v.X : (i == 1 ? v.Y : v.Z);
@@ -93,6 +112,8 @@ namespace PawAI.Garden.Scenery
         {
             int n = path.Count;
             if (n < 2) return m.VertexCount;
+            bool grain = extra.W == Grain;
+            if (grain) extra.W = 0f;
             int start = m.VertexCount;
             // hướng tiếp tuyến + khung chuyển song song
             var tang = new Vector3[n];
@@ -122,6 +143,7 @@ namespace PawAI.Garden.Scenery
                 }
                 Vector3 bin = Vector3.Cross(tang[i], nrm);
                 float v = along[i] / total;
+                Vector2? lying = grain ? GrainUv(tang[i]) : null;
                 float wind = Lerp(windBase, windTip, v * v);
                 for (int k = 0; k <= sides; k++)
                 {
@@ -129,7 +151,7 @@ namespace PawAI.Garden.Scenery
                     Vector3 dir = nrm * (float)Math.Cos(a) + bin * (float)Math.Sin(a);
                     Vector4 c = paint(new Vector3(k / (float)sides, v, 0f), dir);
                     c.W = wind;
-                    m.AddVertex(path[i] + dir * (radii[i] * (shape != null ? shape(k / (float)sides, v) : 1f)), dir, c, new Vector2(k / (float)sides, v), extra);
+                    m.AddVertex(path[i] + dir * (radii[i] * (shape != null ? shape(k / (float)sides, v) : 1f)), dir, c, lying ?? new Vector2(k / (float)sides, v), extra);
                 }
             }
             int ring = sides + 1;

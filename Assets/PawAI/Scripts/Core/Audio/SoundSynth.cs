@@ -45,6 +45,9 @@ namespace PawAI.Core.Audio
 
         // ---- nhai theo nhịp hàm (Dat 16/12 tối: "âm thanh đang ăn nghe không ăn nhập"): mỗi tiếng = 1 lần hàm khép, phát đúng lúc hàm khép ----
         ChewDry, BiteDry, ChewSoft, BiteCrisp, TearSoft, LapOne, Swallow,
+
+        // ---- đi dạo 23/12: chốn nhỏ (SoundSynth.Walk.cs) ----
+        ChimeTube, GlowNote, Bowl, LampLight, StoneSet, Creak, WaterDrop, Sniff, Discover, Frog, Breeze,
     }
 
     /// <summary>Tiếng lặp: gió + lá (nền vườn), nước hồ, tắm, thở khi ngủ, gừ gừ khi được vuốt ve, dế kêu ban đêm (Phase 10.1), suối róc rách + thác đổ (16/12).</summary>
@@ -151,6 +154,17 @@ namespace PawAI.Core.Audio
                 case SoundId.TearSoft: return TearSoft(v);
                 case SoundId.LapOne: return LapOne(v);
                 case SoundId.Swallow: return Swallow(v);
+                case SoundId.ChimeTube: return ChimeTube();
+                case SoundId.GlowNote: return GlowNote();
+                case SoundId.Bowl: return Bowl();
+                case SoundId.LampLight: return LampLight();
+                case SoundId.StoneSet: return StoneSet();
+                case SoundId.Creak: return Creak();
+                case SoundId.WaterDrop: return WaterDrop();
+                case SoundId.Sniff: return Sniff();
+                case SoundId.Discover: return Discover();
+                case SoundId.Frog: return Frog();
+                case SoundId.Breeze: return Breeze();
                 default: return Gong();
             }
         }

@@ -138,6 +138,15 @@ namespace PawAI.Garden.Scenery
                 dark = 0.16f * pine * path + 0.16f * path * Smooth(half - 0.3f, half + 0.1f, dp);   // sát mép cỏ: bóng cỏ đổ xuống
             }
 
+            // khoảnh đất trống ở chốn nhỏ (sân sỏi trước miếu, đất mòn dưới xích đu, nền giàn hoa)
+            float bare = m.NookFloor(x, z, n2 - 0.5f + (fine - 0.5f) * 0.5f, out float fp);
+            if (bare > 0f)
+            {
+                float gv = Clamp01(fp * (0.6f + 0.8f * n));
+                dirt = Math.Max(dirt * (1f - bare), bare * (1f - gv));
+                pebble = Math.Max(pebble, bare * gv);
+            }
+
             // bờ suối: khúc bãi sỏi rộng, khúc bờ đất hẹp cỏ mọc sát nước; lòng suối: sỏi ngập nước
             float ds = m.StreamDistance(x, z, WalkMap.StreamSpan, out float along);
             if (ds < WalkMap.StreamSpan)
@@ -352,7 +361,9 @@ namespace PawAI.Garden.Scenery
         private const float FarR = 320f, FarCell = 8f;
 
         /// <summary>Độ cao của lưới đồi xa ở (x, z) — nội suy đúng như mặt lưới thưa, cây xa cắm theo số này mới không lơ lửng.</summary>
-        private static float FarSurface(WalkMap m, float x, float z)
+        private static float FarSurface(WalkMap m, float x, float z) => InValley(x, z) ? m.Raw(x, z) : CoarseFar(m, x, z);
+
+        private static float CoarseFar(WalkMap m, float x, float z)
         {
             float u = (x + FarR) / FarCell, v = (z - 50f + FarR) / FarCell;
             float x0 = -FarR + (float)Math.Floor(u) * FarCell, z0 = -FarR + (float)Math.Floor(v) * FarCell + 50f, fu = u - (float)Math.Floor(u), fv = v - (float)Math.Floor(v);
@@ -382,6 +393,7 @@ namespace PawAI.Garden.Scenery
                     float x0 = -R + i * cell, z0 = -R + j * cell + 50f;
                     // bỏ ô nằm trọn trong vùng mịn (chừa 1 ô chồng mép)
                     if (x0 >= InX0 + cell && x0 + cell <= InX1 - cell && z0 >= InZ0 + cell && z0 + cell <= InZ1 - cell) continue;
+                    if (InValley(x0, z0) && InValley(x0 + cell, z0 + cell)) continue;   // thung lũng hồ: có lưới dày riêng
                     mesh.AddQuad(SceneryMat.Terrain, idx[i, j], idx[i, j + 1], idx[i + 1, j + 1], idx[i + 1, j]);
                 }
             mesh.RecalculateNormals(false);

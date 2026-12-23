@@ -129,7 +129,7 @@ namespace PawAI.Garden.Scenery
             var tm = new TreeModel { Kind = TreeKind.GreatOak, Mesh = new MeshData("Tree_GreatOak"), TrunkRadius = 0.5f * scale };
             MeshData m = tm.Mesh;
             var rnd = new SceneryRng(seed * 6151 + 5);
-            var barkExtra = new Vector4(0.03f, 0f, 0.95f, 0.06f);
+            var barkExtra = new Vector4(0.03f, 0f, 0.95f, Shapes.Grain);
             PaintFn oak = BarkPaint(TreeKind.Oak, s, seed);
             Vector4 moss = Pal.Hex("#5F7A35");
             PaintFn trunkPaint = (p, n) =>   // rêu bám nửa dưới thân, mặt trên rễ

@@ -60,6 +60,23 @@ namespace PawAI.Garden
         /// <summary>Cây sồi già ở đồng cỏ (xích đu treo dưới cành), cây cô đơn trên gò cỏ hồng (chuông gió).</summary>
         public Vector2 OldOak, LoneTree;
 
+        /// <summary>Chỗ đất san phẳng để đặt đồ (miếu, gốc cây rỗng, giàn hoa, chồng đá): trong R0 bằng hẳn, thoai thoải ra tới R1.</summary>
+        private struct Pad
+        {
+            public Vector2 At;
+            public float R0, R1, Y;
+        }
+
+        /// <summary>Khoảnh đất trống ở chốn nhỏ (sân sỏi trước miếu, đất mòn dưới xích đu): cỏ không mọc.</summary>
+        private struct Floor
+        {
+            public Vector2 At;
+            public float R, Bare, Pebble;
+        }
+
+        private readonly List<Pad> _pads = new List<Pad>();
+        private readonly List<Floor> _floors = new List<Floor>();
+
         private Grid _trail;
 
         private void AddNooks()
@@ -100,6 +117,51 @@ namespace PawAI.Garden
             foreach (WalkDeck d in Decks) d.Y = PondLevel + 0.3f;
             Vector2 lip = FallsFoot - FallsOut * 0.7f;
             FallsTop = Height(lip.X, lip.Y) + 0.1f;
+            Vector2 Ahead(NookAct act, float d) { WalkNook k = Nooks[(int)act]; return k.At + Vector2.Normalize(k.Look - k.At) * d; }
+            float Far(NookAct act) { WalkNook k = Nooks[(int)act]; return Vector2.Distance(k.At, k.Look); }
+            // thứ tự san đất: chỗ sau nằm đè lên mép chỗ trước nếu có chạm nhau (hiện không chỗ nào chạm)
+            Level(Ahead(NookAct.Swing, 0.2f), 1.1f, 3f);
+            Level(Ahead(NookAct.Lamps, Far(NookAct.Lamps) - 0.4f), 1.7f, 4f);
+            Level(Ahead(NookAct.Glow, Far(NookAct.Glow) - 0.6f), 1.9f, 4.2f);
+            Level(Ahead(NookAct.Cairn, 1f), 1.5f, 3.2f);
+            Level(Ahead(NookAct.Petals, 1.1f), 2.3f, 4.6f);
+            Bare(Ahead(NookAct.Swing, 0.1f), 0.8f, 0.85f, 0.06f);
+            Bare(Ahead(NookAct.Chimes, 0.2f), 0.7f, 0.5f, 0.2f);
+            Bare(Ahead(NookAct.Lamps, Far(NookAct.Lamps) - 0.9f), 1.5f, 0.85f, 0.75f);
+            Bare(Ahead(NookAct.Glow, Far(NookAct.Glow) - 1.1f), 1f, 0.45f, 0.05f);
+            Bare(Ahead(NookAct.Cairn, 1.2f), 1.2f, 0.7f, 0.65f);
+            Bare(Ahead(NookAct.Petals, 1.1f), 1.5f, 0.72f, 0.35f);
+        }
+
+        private void Level(Vector2 at, float r0, float r1) => _pads.Add(new Pad { At = at, R0 = r0, R1 = r1, Y = Height(at.X, at.Y) });
+
+        private void Bare(Vector2 at, float r, float bare, float pebble) => _floors.Add(new Floor { At = at, R = r, Bare = bare, Pebble = pebble });
+
+        private float Flatten(float x, float z, float h)
+        {
+            var q = new Vector2(x, z);
+            foreach (Pad p in _pads)
+            {
+                float d = Vector2.Distance(q, p.At);
+                if (d < p.R1) h = Lerp(h, p.Y, Smooth(p.R1, p.R0, d));
+            }
+            return h;
+        }
+
+        /// <summary>Đất trống ở chốn nhỏ: 0..1 tại (x, z), `pebble` = phần sỏi, `rough` = độ loang mép (−0,5..0,5).</summary>
+        public float NookFloor(float x, float z, float rough, out float pebble)
+        {
+            pebble = 0f;
+            float best = 0f;
+            var q = new Vector2(x, z);
+            foreach (Floor f in _floors)
+            {
+                float k = f.Bare * Smooth(f.R + 0.45f, f.R - 0.35f, Vector2.Distance(q, f.At) + rough * 0.8f);
+                if (k <= best) continue;
+                best = k;
+                pebble = f.Pebble;
+            }
+            return best;
         }
 
         /// <summary>Khoảng cách tới lối nhỏ gần nhất (tìm trong `max` m; xa hơn trả `max`), `nook` = chốn nhỏ nào, `s` = m dọc lối tính từ mép đường.</summary>

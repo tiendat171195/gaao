@@ -150,7 +150,7 @@ namespace PawAI.Tests
             Assert.That(n("Walk_Signpost"), Is.EqualTo(code.Signs.Count), "mỗi ngã rẽ 1 biển model");
             Assert.That(n("Walk_Lantern"), Is.GreaterThan(0));
             Assert.That(n("Walk_Fence"), Is.GreaterThan(0));
-            Assert.That(n("Walk_Lotus"), Is.EqualTo(3));
+            Assert.That(n("Walk_Lotus"), Is.EqualTo(WalkNookProps.LotusCount));
             // điểm ngồi, biển, đèn vẫn còn (bé ngồi / ngó / đèn sáng như bản code)
             Assert.That(m.Seats.Count, Is.EqualTo(code.Seats.Count));
             Assert.That(m.Signs.Count, Is.EqualTo(code.Signs.Count));

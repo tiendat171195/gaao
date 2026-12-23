@@ -407,6 +407,7 @@ namespace UnityEngine
         public static Vector2 zero => default;
         public static Vector2 one => new Vector2(1f, 1f);
         public static Vector2 operator -(Vector2 a, Vector2 b) => new Vector2(a.x - b.x, a.y - b.y);
+        public static Vector2 operator -(Vector2 a) => new Vector2(-a.x, -a.y);
         public static Vector2 operator +(Vector2 a, Vector2 b) => new Vector2(a.x + b.x, a.y + b.y);
         public static Vector2 operator *(Vector2 a, float d) => new Vector2(a.x * d, a.y * d);
         public static Vector2 operator /(Vector2 a, float d) => new Vector2(a.x / d, a.y / d);
@@ -810,6 +811,7 @@ namespace PawAI.Core.Unity
     {
         public static void Play(Audio.SoundId id, float volume = 1f, float pitch = 1f, float pan = 0f) { }
         public static void PlayVaried(Audio.SoundId id, float volume = 1f, float jitter = 0.07f) { }
+        public static void Again(Audio.SoundId id, float volume, float pitch = 1f, float pan = 0f) { }
         public static void Music(Audio.MusicId id, float volume = 1f) { }
         public static void Loop(Audio.LoopId id, bool on, float volume = 1f) { }
         public static void Night(float night, float birds) { }

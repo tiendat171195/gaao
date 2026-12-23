@@ -58,8 +58,12 @@
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/ArenaBuilder.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/ArenaScenic.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkWorld.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkAir.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkSkyView.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkCamera.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkNookView.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Walk/View/NookPlays.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkLeaves.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />

@@ -2,6 +2,7 @@
 // Màu đỉnh RGB = màu, A = độ lay theo gió (cành 0 → ngọn 0,3). UV1 = (bóng, phát sáng, thớ dọc, lốm đốm).
 // Vân chi tiết 3 hướng (triplanar) từ _DetailTex: R = vân mịn, G = thớ dọc (vỏ cây, gỗ), B = lốm đốm đá.
 // Đá (lốm đốm = 1): kênh thớ dọc = độ phủ rêu 0..1. Thớ dọc = 2: vỏ bạch dương (trắng, vệt đen nằm ngang).
+// UV0 = 10 + hướng (x, z): gỗ nằm ngang (ván cầu, tay vịn, cành lớn), thớ chạy dọc theo hướng đó; giá trị khác = gỗ đứng.
 // Phát sáng: kính / đèn sáng dần khi tối (_PawAINight), ban ngày chỉ hơi ánh lên.
 Shader "PawAI/Scenery"
 {
@@ -56,6 +57,7 @@ Shader "PawAI/Scenery"
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 half4 color : COLOR;
+                float2 uv0 : TEXCOORD0;
                 float4 uv1 : TEXCOORD1;
             };
 
@@ -67,6 +69,7 @@ Shader "PawAI/Scenery"
                 half4 color : COLOR;
                 float4 surf : TEXCOORD2;
                 half fogFactor : TEXCOORD3;
+                float3 grain : TEXCOORD4;   // xy = hướng thớ gỗ nằm (x, z), z = 1 nếu là gỗ nằm
             };
 
             Varyings Vert(Attributes v)
@@ -79,6 +82,9 @@ Shader "PawAI/Scenery"
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.color = v.color;
                 o.surf = v.uv1;
+                float2 g = v.uv0 - 10.0;
+                float lying = step(max(abs(g.x), abs(g.y)), 1.1);
+                o.grain = float3(TransformObjectToWorldDir(float3(g.x, 0.0, g.y) * lying + float3(0.0, 1.0 - lying, 0.0)).xz, lying);
                 o.fogFactor = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
@@ -89,13 +95,15 @@ Shader "PawAI/Scenery"
                 float3 w = abs(N);
                 w = w / max(1e-4, w.x + w.y + w.z);
                 float3 p = i.positionWS * _DetailScale;
-                half4 dx = SAMPLE_TEXTURE2D(_DetailTex, sampler_DetailTex, p.zy);
+                half lying = step(0.5, i.grain.z);
+                half2 g = normalize(i.grain.xy + float2(1e-4, 0.0));
+                half4 dx = SAMPLE_TEXTURE2D(_DetailTex, sampler_DetailTex, lerp(p.zy, p.yz, lying));
                 // vỏ bạch dương: mặt ngang gần như không có trên thân nên mượn lượt đọc đó, xoay thớ nằm ngang quanh thân (không tốn thêm lượt đọc)
                 half birch = step(1.5, i.surf.z);
-                half4 dy = SAMPLE_TEXTURE2D(_DetailTex, sampler_DetailTex, lerp(p.xz, float2(p.y * 1.7, (p.x + p.z) * 1.5), birch));
-                half4 dz = SAMPLE_TEXTURE2D(_DetailTex, sampler_DetailTex, p.xy);
+                half4 dy = SAMPLE_TEXTURE2D(_DetailTex, sampler_DetailTex, lerp(lerp(p.xz, float2(p.z * g.x - p.x * g.y, dot(p.xz, g)), lying), float2(p.y * 1.7, (p.x + p.z) * 1.5), birch));
+                half4 dz = SAMPLE_TEXTURE2D(_DetailTex, sampler_DetailTex, lerp(p.xy, p.yx, lying));
                 half fine = dx.r * w.x + dy.r * w.y + dz.r * w.z;
-                half streak = dx.g * w.x + dy.r * w.y + dz.g * w.z;   // thớ dọc chỉ trên mặt đứng
+                half streak = dx.g * w.x + lerp(dy.r, dy.g, lying) * w.y + dz.g * w.z;   // gỗ đứng: thớ dọc chỉ trên mặt đứng
                 half speck = dx.b * w.x + dy.b * w.y + dz.b * w.z;
                 half gloss = i.surf.x, glow = i.surf.y, streakK = i.surf.z * (1.0 - birch), speckK = i.surf.w;
                 half detail = lerp(lerp(fine, streak, streakK), speck, speckK);

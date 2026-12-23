@@ -171,7 +171,7 @@ Shader "PawAI/Water"
                 float2 uv : TEXCOORD1;
                 float3 normalWS : TEXCOORD2;
                 half fogFactor : TEXCOORD3;
-                float3 flow : TEXCOORD4;   // xy = hướng chảy, z = suối / thác lớn của tuyến đi dạo (0 = suối nhỏ trong vườn; 1 = nước sẫm, soi cây; thác: thêm sợi nước)
+                float3 flow : TEXCOORD4;   // xy = hướng chảy, z = suối / thác / ao lớn của tuyến đi dạo (0 = nước trong vườn; 1 = suối sẫm soi cây; thác thêm sợi nước; ao thoáng soi trời)
             };
 
             Varyings Vert(Attributes v)
@@ -383,13 +383,14 @@ Shader "PawAI/Water"
                 half3 sky = lerp(skyHor, skyTop, smoothstep(0.05, 1.0, up) * 0.55);   // mặt ao gợn nên soi cả mảng trời, nhạt hơn đúng đỉnh trời
                 // tia phản chiếu gần sát mặt nước = soi hàng cây / bờ cỏ quanh ao (xanh sẫm), không phải chân trời trống
                 half treeLine = stream ? smoothstep(0.42, 0.04, up + (Height(wp * 0.31) - 0.5) * 0.4) * 0.62 : smoothstep(0.8, 0.25, up + (Height(wp * 0.23 + 0.4) - 0.5) * 0.5) * 0.85;
-                if (stream) treeLine = lerp(treeLine, smoothstep(0.78, 0.22, up + (Height(wp * 0.27) - 0.5) * 0.6) * 0.88, wide);
+                half openK = stream ? 0.0 : wide;   // ao thoáng: hàng cây chỉ soi ở vệt sát bờ xa
+                treeLine = lerp(treeLine, stream ? smoothstep(0.78, 0.22, up + (Height(wp * 0.27) - 0.5) * 0.6) * 0.88 : smoothstep(0.34, 0.1, up + (Height(wp * 0.23 + 0.4) - 0.5) * 0.3) * 0.6, wide);
                 half3 trees = half3(0.13, 0.22, 0.09) * (SampleSH(float3(0, 1, 0)) * 0.7 + light.color * 0.35);
                 sky = lerp(sky, trees, treeLine * (1.0 - night * 0.6));
                 half3 cloudCol = _PawAICloudTint.a > 0.0 ? _PawAICloudTint.rgb : half3(0.92, 0.93, 0.95);
                 sky = lerp(sky, cloudCol * 0.9, cover * 0.35);   // trời nhiều mây: mặt nước nhạt đều, không loang lổ
                 sky *= 1.0 - rain * 0.25;
-                half3 color = lerp(baseCol, sky, saturate(fres * 0.9 + (stream ? 0.05 : _Mirror * lerp(1.0, saturate(depth * 8.0), step(0.2, _Mirror)))));
+                half3 color = lerp(baseCol, sky, saturate(fres * 0.9 + openK * 0.3 + (stream ? 0.05 : _Mirror * lerp(1.0, saturate(depth * 8.0), step(0.2, _Mirror)))));
                 // sóng vịt rẽ: sườn hứng trời sáng lên, sườn khuất sẫm lại; sát bụng vịt nước tối đi
                 color *= 1.0 + min(duck, 0.0) * 0.35 - duckUnder * 0.3;
                 color += (skyHor * 0.2 + light.color * shadow * 0.07) * max(duck, 0.0);

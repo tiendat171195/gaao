@@ -117,7 +117,14 @@ namespace PawAI.Garden.Scenery
                 float len = n.Length();
                 Vector4 c = o.Col[i];
                 if (tint.HasValue) c = new Vector4(c.X * tint.Value.X, c.Y * tint.Value.Y, c.Z * tint.Value.Z, c.W);
-                AddVertex(Vector3.Transform(o.Pos[i], m), len > 1e-6f ? n / len : Vector3.UnitY, c, o.Uv[i], o.Extra[i]);
+                Vector2 uv = o.Uv[i];
+                if (uv.X > 8.9f && uv.X < 11.1f && uv.Y > 8.9f && uv.Y < 11.1f)   // hướng thớ gỗ nằm (Shapes.Grain) xoay theo món
+                {
+                    Vector3 g = Vector3.TransformNormal(new Vector3(uv.X - 10f, 0f, uv.Y - 10f), m);
+                    float l = (float)Math.Sqrt(g.X * g.X + g.Z * g.Z);
+                    if (l > 1e-6f) uv = new Vector2(10f + g.X / l, 10f + g.Z / l);
+                }
+                AddVertex(Vector3.Transform(o.Pos[i], m), len > 1e-6f ? n / len : Vector3.UnitY, c, uv, o.Extra[i]);
             }
             bool flip = m.GetDeterminant() < 0f;
             for (int k = 0; k < Tris.Length; k++)

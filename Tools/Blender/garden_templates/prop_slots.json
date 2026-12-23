@@ -2869,6 +2869,111 @@
    "anchors": {},
    "perches": [],
    "block": null
+  },
+  {
+   "name": "Walk_CatShrine",
+   "title": "Miếu mèo đá trong rừng thông",
+   "kind": "Prop",
+   "size": [
+    1.11,
+    1.39,
+    0.97
+   ],
+   "min": [
+    -0.555,
+    0.0,
+    -0.485
+   ],
+   "max": [
+    0.555,
+    1.39,
+    0.485
+   ],
+   "catalog": [
+    1.11,
+    1.39,
+    0.97
+   ],
+   "tris": 0,
+   "budget": 2500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Walk_HollowTree",
+   "title": "Gốc cổ thụ rỗng ruột",
+   "kind": "Prop",
+   "size": [
+    2.46,
+    2.45,
+    1.95
+   ],
+   "min": [
+    -1.23,
+    0.0,
+    -0.975
+   ],
+   "max": [
+    1.23,
+    2.45,
+    0.975
+   ],
+   "catalog": [
+    2.46,
+    2.45,
+    1.95
+   ],
+   "tris": 0,
+   "budget": 4500,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
+  },
+  {
+   "name": "Walk_Pergola",
+   "title": "Giàn gỗ tử đằng",
+   "kind": "Prop",
+   "size": [
+    3.08,
+    2.65,
+    3.65
+   ],
+   "min": [
+    -1.54,
+    0.0,
+    -1.825
+   ],
+   "max": [
+    1.54,
+    2.65,
+    1.825
+   ],
+   "catalog": [
+    3.08,
+    2.65,
+    3.65
+   ],
+   "tris": 0,
+   "budget": 3000,
+   "count": 1,
+   "inside": 1,
+   "scaleMin": 1,
+   "scaleMax": 1,
+   "rule": "",
+   "anchors": {},
+   "perches": [],
+   "block": null
   }
  ]
 }

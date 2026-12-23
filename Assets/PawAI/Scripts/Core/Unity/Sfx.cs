@@ -43,6 +43,9 @@ namespace PawAI.Core.Unity
         public static void PlayVaried(SoundId id, float volume = 1f, float jitter = 0.07f) =>
             Runner.Play(id, volume, 1f + UnityEngine.Random.Range(-jitter, jitter), 0f);
 
+        /// <summary>Phát lại đúng bản vừa nghe của tiếng này (tiếng vọng: phải giống hệt tiếng gọi).</summary>
+        public static void Again(SoundId id, float volume, float pitch = 1f, float pan = 0f) => Runner.Play(id, volume, pitch, pan, true);
+
         /// <summary>Đổi nhạc nền (chuyển mượt). None = tắt nhạc.</summary>
         public static void Music(MusicId id, float volume = 0.32f) => Runner.SetMusic(id, volume);
 
@@ -167,10 +170,10 @@ namespace PawAI.Core.Unity
             return s;
         }
 
-        public void Play(SoundId id, float volume, float pitch, float pan)
+        public void Play(SoundId id, float volume, float pitch, float pan, bool again = false)
         {
             if (!_soundOn || volume <= 0.001f) return;
-            int variant = PickVariant(id);
+            int variant = again && _lastVariant.TryGetValue(id, out int heard) ? heard : PickVariant(id);
             AudioClip clip = Get(ShotKey(id, variant), () => SoundSynth.Sound(id, variant), id + "_" + variant);
             AudioSource s = _shots[_next];
             _next = (_next + 1) % _shots.Length;

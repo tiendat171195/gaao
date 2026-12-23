@@ -177,6 +177,7 @@ namespace UnityEngine
         public static Vector2 zero => default;
         public static Vector2 one => new Vector2(1, 1);
         public static Vector2 operator -(Vector2 a, Vector2 b) => a;
+        public static Vector2 operator -(Vector2 a) => a;
         public static Vector2 operator +(Vector2 a, Vector2 b) => a;
         public static Vector2 operator *(Vector2 a, float d) => a;
         public static Vector2 operator /(Vector2 a, float d) => a;

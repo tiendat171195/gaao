@@ -1,4 +1,5 @@
 using System;
+using PawAI.Garden.Scenery;
 using UnityEngine;
 
 namespace PawAI.Walk.View
@@ -42,6 +43,9 @@ namespace PawAI.Walk.View
         private float _dist = 3f, _height = 1.25f, _side, _ahead = 2.2f, _lookUp = 0.7f;
         private Vector3 _pos, _look;
         private bool _snapped;
+
+        /// <summary>Góc máy của chốn nhỏ bé đang ngồi (kiểu <see cref="WalkShot.Nook"/>).</summary>
+        public NookFrame Nook { get; set; } = new NookFrame(3.1f, 0.9f, 16f, 0.55f, 0.9f);
 
         public Vector3 Position => _pos;
         public Vector3 LookPoint => _look;
@@ -111,7 +115,7 @@ namespace PawAI.Walk.View
                 case WalkShot.Fork: dist = 4.4f; height = 2.2f; side = 0f; ahead = 4f; break;
                 case WalkShot.Rest: dist = 2.6f; height = 1.2f; side = 0f; ahead = 6f; break;
                 case WalkShot.Trail: dist = 2.4f; height = 0.95f; side = 0f; ahead = 2f; break;
-                case WalkShot.Nook: dist = 3.1f; height = 0.9f; side = 16f; ahead = 1f; break;
+                case WalkShot.Nook: dist = Nook.Dist; height = Nook.Height; side = Nook.Side; ahead = 1f; break;
                 default: dist = 3f; height = 1.25f; side = 0f; ahead = 2.2f; break;
             }
             float m = dt <= 0f ? 1f : 1f - Mathf.Exp(-dt * (shot == WalkShot.Nook ? 0.7f : 1.4f));   // chốn nhỏ: hé cảnh thật chậm
@@ -135,7 +139,7 @@ namespace PawAI.Walk.View
             var fwd = new Vector3(Mathf.Sin(hy), 0f, Mathf.Cos(hy));
             Vector3 look = pet + Vector3.up * _lookUp + fwd * _ahead;
             if (shot == WalkShot.Spot) look = Vector3.Lerp(pet + Vector3.up * 0.45f, focus + Vector3.up * 0.3f, 0.4f);
-            else if (shot == WalkShot.Nook) look = Vector3.Lerp(pet + Vector3.up * 0.6f, focus + Vector3.up * 0.9f, 0.55f);
+            else if (shot == WalkShot.Nook) look = Vector3.Lerp(pet + Vector3.up * 0.6f, focus + Vector3.up * Nook.Up, Nook.Blend);
 
             if (!_snapped || dt <= 0f)
             {

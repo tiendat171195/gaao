@@ -105,13 +105,14 @@ namespace PawAI.Garden.Scenery
                 float d = m.PondLevel - m.Height(q.X, q.Y);
                 return new Vector4(Clamp01(d / 0.8f), Smooth(0.05f, 0f, d) * 0.6f, 0f, 1f);
             }
-            int center = mesh.AddVertex(new Vector3(m.PondCenter.X, m.PondLevel, m.PondCenter.Y), Vector3.UnitY, Col(m.PondCenter), m.PondCenter);
+            var open = new Vector4(0f, 0f, 1f, 0f);   // ao thoáng giữa đồng: soi trời nhiều, chỉ sát bờ mới soi hàng cây
+            int center = mesh.AddVertex(new Vector3(m.PondCenter.X, m.PondLevel, m.PondCenter.Y), Vector3.UnitY, Col(m.PondCenter), m.PondCenter, open);
             for (int r = 1; r <= rings; r++)
                 for (int k = 0; k < segs; k++)
                 {
                     float a = k / (float)segs * 2f * Pi, rr = R * (float)Math.Pow(r / (float)rings, 0.8);
                     Vector2 q = m.PondCenter + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * rr;
-                    mesh.AddVertex(new Vector3(q.X, m.PondLevel, q.Y), Vector3.UnitY, Col(q), q);
+                    mesh.AddVertex(new Vector3(q.X, m.PondLevel, q.Y), Vector3.UnitY, Col(q), q, open);
                 }
             for (int k = 0; k < segs; k++) mesh.AddTri(SceneryMat.Water, center, 1 + (k + 1) % segs, 1 + k);
             for (int r = 1; r < rings; r++)

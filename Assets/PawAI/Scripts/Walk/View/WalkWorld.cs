@@ -138,6 +138,9 @@ namespace PawAI.Walk.View
             SceneryUnity.Spawn(s.Stream, ground, "Stream", ShadowCastingMode.Off);
             SceneryUnity.Spawn(s.Falls, ground, "Falls", ShadowCastingMode.Off);
             SceneryUnity.Spawn(s.Pond, ground, "Pond", ShadowCastingMode.Off);
+            foreach (MeshData m in s.Vista)   // cách đáy thung lũng ~60 m là tới mỏm đá; đi chỗ khác thì khỏi vẽ
+                if (m.Name == "WalkValley") SceneryUnity.Spawn(m, ground, m.Name, ShadowCastingMode.Off);
+                else AddLod(SceneryUnity.Spawn(m, ground, m.Name, ShadowCastingMode.Off), null, 112f, 112f);
             Transform built = Prim.Group(transform, "Structures");
             foreach (MeshData m in s.Structures) AddLod(SceneryUnity.Spawn(m, built, m.Name, ShadowCastingMode.On), null, 120f, 120f);
 

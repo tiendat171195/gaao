@@ -754,9 +754,185 @@ def pate():
     return k, dict(meat=meat, leaf=lambda t: mix(hexc('#2F6B2A'), hexc('#7DB256'), fbm(t.P * 80, 2, 205)))
 
 
+# -------------------------------------------------------------------------------------- chốn nhỏ trên đường đi dạo (23/12)
+def _square(a):
+    """Hệ số bán kính để khối tiện thành hình vuông (cạnh = 2 x bán kính)."""
+    q = math.radians(90)
+    return 1 / math.cos((a + math.radians(45)) % q - math.radians(45))
+
+
+def cat_shrine():
+    """Miếu mèo đá trong rừng thông: 2 bậc đá, miếu nhỏ mái cong góc phủ rêu, bên trong là tượng mèo đá đeo yếm đỏ. 1,10 x 1,36 x 0,95 m, mặt trước nhìn -Z."""
+    k = Kit(211)
+    k.box((1.10, 0.13, 0.95), 'stone', (0, 0.045, 0.02), bevel=0.02, grain=0, jit=0.012)
+    k.box((0.86, 0.11, 0.74), 'stone', (0, 0.16, 0.05), bevel=0.018, grain=0, jit=0.01)
+    y0, y1, w, d = 0.215, 0.80, 0.62, 0.52
+    k.box((w, y1 - y0, 0.075), 'stone', (0, (y0 + y1) / 2, 0.05 + d / 2), bevel=0.01, grain=1, jit=0.004)
+    for s in (-1, 1):
+        k.box((0.075, y1 - y0, d - 0.06), 'stone', (s * (w / 2 - 0.035), (y0 + y1) / 2, 0.055), bevel=0.01, grain=1, jit=0.004)
+        k.box((0.10, y1 - y0 + 0.01, 0.10), 'stone', (s * (w / 2 - 0.02), (y0 + y1) / 2, 0.05 - d / 2), bevel=0.014, grain=1, jit=0.004)   # 2 trụ trước
+        k.box((0.14, 0.05, 0.14), 'stone', (s * (w / 2 - 0.02), y0 + 0.02, 0.05 - d / 2), bevel=0.012, grain=0)
+        k.beam((s * (w / 2 - 0.05), y1 - 0.10, 0.05 - d / 2), (s * (w / 2 - 0.17), y1 - 0.012, 0.05 - d / 2), 0.07, 0.035, 'stone', bevel=0.008)   # góc cửa vát
+    k.box((w + 0.10, 0.075, 0.11), 'stone', (0, y1 - 0.005, 0.05 - d / 2), bevel=0.012, grain=0, jit=0.003)
+    k.box((w + 0.12, 0.05, d + 0.14), 'stone', (0, y1 + 0.045, 0.05), bevel=0.012, grain=0)
+    R = 0.50
+    def curl(V):                                       # 4 góc mái cong vểnh lên
+        r = np.maximum(np.abs(V[:, 0]) / 1.0, np.abs(V[:, 2] - 0.05) / 0.9)
+        c = np.minimum(np.abs(V[:, 0]) / 1.0, np.abs(V[:, 2] - 0.05) / 0.9) / np.maximum(r, 1e-4)
+        V = V.copy(); V[:, 1] += 0.085 * np.clip(r / R, 0, 1.1) ** 3 * c ** 3; return V
+    k.lathe([(0.30, 0.86), (R * 0.97, 0.862), (R, 0.89), (R * 0.965, 0.915), (0.36, 0.975), (0.24, 1.055), (0.15, 1.15), (0.115, 1.20)], 32, 'roof', T=(0, 0, 0.05), cap=(True, True), scale=(1.0, 0.9), warp=curl,
+            shape=lambda a, i: _square(a))
+    k.box((0.27, 0.05, 0.22), 'stone', (0, 1.205, 0.05), bevel=0.014)
+    k.lathe([(0.055, 1.225), (0.085, 1.25), (0.092, 1.275), (0.07, 1.31), (0.03, 1.345), (0.0, 1.362)], 14, 'stone', T=(0, 0, 0.05), cap=(False, False))
+    # tượng mèo ngồi: thân quả lê, đầu tròn, tai, đuôi vòng trước chân
+    z, yb = -0.015, 0.215
+    k.lathe([(0.118, yb), (0.135, yb + 0.03), (0.135, yb + 0.085), (0.112, yb + 0.15), (0.086, yb + 0.2), (0.07, yb + 0.225)], 18, 'cat', T=(0, 0, z), cap=(False, False), scale=(0.92, 1.0))
+    k.lathe([(0.0, -0.088), (0.05, -0.075), (0.086, -0.03), (0.092, 0.005), (0.08, 0.045), (0.045, 0.076), (0.0, 0.086)], 18, 'cat', T=(0, yb + 0.29, z - 0.012), cap=(False, False), scale=(1.08, 0.94))
+    for s in (-1, 1):
+        k.lathe([(0.036, 0), (0.024, 0.036), (0.004, 0.072)], 4, 'cat', T=(s * 0.056, yb + 0.35, z - 0.006), R=rot('z', -s * 14), cap=(False, True), scale=(1, 0.62), smooth=False)
+        k.tube([(s * 0.044, yb + 0.13, z - 0.075), (s * 0.044, yb + 0.06, z - 0.108), (s * 0.044, yb + 0.018, z - 0.122)], [0.034, 0.029, 0.031], 8, 'cat')
+        k.lathe([(0.0, -0.022), (0.03, -0.012), (0.034, 0.004), (0.0, 0.02)], 8, 'cat', T=(s * 0.044, yb + 0.018, z - 0.138), cap=(False, False), scale=(1, 1.25))
+        k.lathe([(0.0, -0.01), (0.011, 0.0), (0.0, 0.01)], 6, 'ink', T=(s * 0.034, yb + 0.298, z - 0.094), cap=(False, False), scale=(0.9, 0.5))   # mắt
+    k.lathe([(0.0, -0.012), (0.026, -0.004), (0.022, 0.012), (0.0, 0.018)], 8, 'cat', T=(0, yb + 0.268, z - 0.09), cap=(False, False), scale=(1.1, 0.7))
+    k.lathe([(0.0, -0.006), (0.009, 0.0), (0.0, 0.006)], 5, 'ink', T=(0, yb + 0.277, z - 0.109), cap=(False, False))
+    k.tube([(0.105, yb + 0.03, z + 0.06), (0.15, yb + 0.03, z - 0.02), (0.125, yb + 0.028, z - 0.105), (0.06, yb + 0.026, z - 0.145)], [0.03, 0.03, 0.026, 0.018], 8, 'cat')
+    # yếm đỏ + chuông đồng
+    k.tube([(0.078 * math.cos(a), yb + 0.222 + 0.008 * math.sin(a), z + 0.078 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 17)], 0.0105, 6, 'cloth', cap=False)
+    P = [[(x * (0.055 + 0.02 * v), yb + 0.215 - 0.085 * v + 0.012 * abs(x) ** 2 * v, z - 0.083 - 0.036 * v + 0.016 * x * x) for x in np.linspace(-1, 1, 7)] for v in np.linspace(0, 1, 5)]
+    k.sheet(P, 'cloth', thick=0.006)
+    k.lathe([(0.0, -0.013), (0.0125, -0.004), (0.0125, 0.004), (0.0, 0.013)], 8, 'brass', T=(0, yb + 0.212, z - 0.098), cap=(False, False))
+    # chén nước + mấy viên sỏi khách qua đường đặt
+    k.lathe([(0.022, 0.0), (0.045, 0.022), (0.05, 0.036), (0.044, 0.036), (0.03, 0.018), (0.0, 0.014)], 12, 'glaze', T=(0.17, 0.215, -0.24), cap=(True, False))
+    for x, q, r in ((-0.2, -0.25, 0.05), (-0.255, -0.21, 0.036), (-0.185, -0.205, 0.03)):
+        k.rock((r * 1.5, r, r * 1.3), 'stone', (x, 0.215 + r * 0.42, q), rot('y', x * 900))
+    k.finish_args = dict(reach=0.4)
+    return k, dict(stone=lambda t: mk.stone(t, '#98948A', '#625F56', '#BFBBAE', moss=0.62, vary=0.06, lichen=0.8), roof=lambda t: mk.stone(t, '#8A877E', '#56544C', '#B2AEA2', moss=0.95, vary=0.02, lichen=0.7),
+                   cat=lambda t: mk.stone(t, '#ABA79C', '#7A766C', '#CECABE', moss=0.12, vary=0.0, lichen=0.35), ink=lambda t: mk.flat(t, '#3A3833', 0.05), brass=lambda t: mk.flat(t, '#C99A3E', 0.1),
+                   cloth=lambda t: hexc('#B7322F') * (0.8 + 0.3 * fbm(t.P * 40, 3, 211))[:, None], glaze=lambda t: mk.flat(t, '#D8E2DC', 0.06))
+
+
+def hollow_tree():
+    """Gốc cổ thụ rỗng ruột: thân gãy ngọn lởm chởm, cửa hốc hình vòm phía -Z, vách trong tối, rễ bò, nấm quạt bám vỏ. Rộng ~2,2 m, cao ~2,3 m."""
+    k = Kit(223)
+    H, W, N, M = 1.12, 0.74, 40, 18
+    roots = [(0.25, 0.30, 0.9), (1.25, 0.26, 0.7), (2.15, 0.30, 1.0), (3.15, 0.28, 0.8), (3.95, 0.2, 0.75), (5.5, 0.2, 0.75)]
+    a0 = -math.pi / 2                                    # giữa cửa hốc nhìn -Z
+    top = lambda a: 1.92 + 0.26 * math.sin(a * 2 + 0.7) + 0.13 * math.sin(a * 5 + 2.1) + 0.06 * math.sin(a * 11)
+    def radius(a, y):
+        flare = 0.55 * math.exp(-y / 0.26) * sum(g * math.exp(-(((a - q + math.pi) % (2 * math.pi) - math.pi) / w) ** 2) for q, w, g in roots)
+        return (0.70 - 0.07 * y + 0.05 * math.exp(-y / 0.4)) * (1 + flare) * (1 + 0.035 * math.sin(a * 9 + y * 0.8) + 0.025 * math.sin(a * 4 + 1) + 0.012 * math.sin(a * 17 - y * 2))
+    def grid(inner):
+        P = np.zeros((M + 1, N + 1, 3))
+        for i in range(M + 1):
+            v = i / M
+            for j in range(N + 1):
+                u = j / N
+                y = v * 1.92
+                half = W * math.sqrt(max(0.0, 1 - (min(y, H) / H) ** 2.4)) if y < H else 0.0
+                a = a0 + half + (2 * math.pi - 2 * half) * u
+                y = -0.06 + (top(a) + 0.06) * v
+                r = radius(a, max(y, 0.0)) * (1.0 if not inner else 0.84) - (0.0 if not inner else 0.03)
+                P[i, j] = (math.cos(a) * r, y - (0.05 * v if inner else 0), math.sin(a) * r)
+        return P
+    out, inn = grid(False), grid(True)
+    def shell(P, sign, mat):
+        du, dv = np.gradient(P, axis=1), np.gradient(P, axis=0)
+        n = norm(np.cross(dv, du)) * 1.0
+        c = P * [1, 0, 1]
+        n = np.where(((n * c).sum(-1) * sign)[..., None] < 0, -n, n)
+        run = np.concatenate([np.zeros((M + 1, 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=-1), axis=1)], 1)
+        L = np.stack([P[..., 1], run, np.zeros_like(run)], -1)
+        F = [[i * (N + 1) + j, i * (N + 1) + j + 1, (i + 1) * (N + 1) + j + 1, (i + 1) * (N + 1) + j] for i in range(M) for j in range(N)]
+        k.add(P.reshape(-1, 3), n.reshape(-1, 3), F, mat, L.reshape(-1, 3), None, 0.37 if sign > 0 else 0.61)
+    shell(out, 1, 'trunk'); shell(inn, -1, 'inside')
+    def strip(A, B, mat):                                 # nối vách ngoài với vách trong
+        V, Nn, L, F = [], [], [], []
+        for i in range(len(A)):
+            t = A[min(i + 1, len(A) - 1)] - A[max(i - 1, 0)]
+            n = norm(np.cross(t, B[i] - A[i]))
+            V += [A[i], B[i]]; Nn += [n, n]; L += [(i * 0.06, 0.0, 0), (i * 0.06, 0.12, 0)]
+            if i:
+                F.append([2 * i - 2, 2 * i - 1, 2 * i + 1, 2 * i])
+        Nn = np.array(Nn)
+        return V, Nn, L, F
+    hrow = [i for i in range(M + 1) if i / M * 1.92 <= H + 0.12]
+    for j, sx in ((0, -1), (N, 1)):
+        V, Nn, L, F = strip(out[hrow, j], inn[hrow, j], 'wood')
+        c = np.array([0, 0.5, -0.75])
+        if ((c - np.mean(V, 0)) * Nn.mean(0)).sum() < 0:
+            Nn = -Nn
+        k.add(V, Nn, F, 'wood', L)
+    V, Nn, L, F = strip(out[M], inn[M], 'wood')
+    if Nn[:, 1].mean() < 0:
+        Nn = -Nn
+    k.add(V, Nn, F, 'wood', L)
+    a = np.linspace(0, 2 * math.pi, 21)[:-1]                # nền trong hốc: mùn + lá mục
+    V = [(0, 0.03, 0)] + [(math.cos(q) * 0.62, 0.012, math.sin(q) * 0.62) for q in a] + [(math.cos(q) * 0.92, -0.03, math.sin(q) * 0.92) for q in a if True]
+    F = [[0, 1 + i, 1 + (i + 1) % 20] for i in range(20)]
+    k.add(V[:21], [(0, 1, 0)] * 21, F, 'soil', [(v[0], v[2], 0) for v in V[:21]])
+    for q, w, g in roots:                                  # rễ
+        x, z = math.cos(q), math.sin(q)
+        b = k.rnd.uniform(-0.14, 0.14)
+        k.tube([(x * 0.62, 0.30, z * 0.62), (x * 0.84, 0.15, z * 0.84), (x * 1.02 - z * b, 0.045, z * 1.02 + x * b), (x * 1.2 - z * b * 2, -0.07, z * 1.2 + x * b * 2)], [0.17 * g + 0.03, 0.13 * g + 0.02, 0.085 * g, 0.03], 9, 'bark')
+    for q, y, r in ((0.35, 1.25, 0.13), (0.5, 1.02, 0.17), (0.2, 0.82, 0.12), (2.5, 1.45, 0.15), (2.72, 1.22, 0.11), (-0.75, 1.52, 0.1), (-2.3, 1.42, 0.12)):   # nấm quạt
+        R0 = radius(q, y) - 0.03
+        c = np.array([math.cos(q) * R0, y, math.sin(q) * R0])
+        k.lathe([(0.0, -0.03), (r * 0.55, -0.03), (r * 0.96, 0.0), (r, 0.012), (r * 0.8, 0.034), (0.0, 0.05)], 14, 'fungus', T=c, R=rot('x', k.rnd.uniform(-6, 6)), cap=(False, False))
+    for q, y0, y1, l in ((1.9, 1.55, 1.95, 0.34), (-0.3, 1.3, 1.62, 0.3)):   # 2 cành gãy còn sót
+        x, z, r = math.cos(q), math.sin(q), 0.58
+        k.tube([(x * r, y0, z * r), (x * (r + l * 0.6), (y0 + y1) / 2 - 0.02, z * (r + l * 0.6)), (x * (r + l), y1, z * (r + l))], [0.1, 0.07, 0.05], 8, 'bark', capmat='wood')
+    def trunk(t):
+        q = np.arctan2(t.P[:, 2], t.P[:, 0])
+        t.L = np.stack([t.P[:, 1] * 0.55, np.cos(q) * 0.45, np.sin(q) * 0.45], 1)
+        return mk.bark(t, '#372C23', '#665443', '#93806B', moss=0.52)
+    k.finish_args = dict(reach=0.6, dirt=0.45)
+    return k, dict(bark=lambda t: mk.bark(t, '#372C23', '#665443', '#93806B', moss=0.55), trunk=trunk, inside=lambda t: mk.wood(t, '#1D1510', '#3B2A1E', '#5B4431', rings=30, gray=0.1, vary=0.1) * np.clip(0.55 + 0.35 * t.P[:, 1], 0.5, 1.1)[:, None],
+                   wood=lambda t: mk.wood(t, '#4A3626', '#80603F', '#B08C62', rings=60, gray=0.25), soil=lambda t: hexc('#3A2B1C') * (0.7 + 0.6 * fbm(t.P * 26, 3, 223))[:, None],
+                   fungus=lambda t: mix(hexc('#8A5A33'), hexc('#E7CFA0'), step(0.4, 1.0, np.modf(np.hypot(t.L[:, 0], t.L[:, 1] * 0) * 18)[0] * 0.5 + step(0.2, -0.4, t.N[:, 1]) * 0.8)))
+
+
+def pergola():
+    """Giàn gỗ cho tử đằng leo: 4 cột vuông có đế đá, 2 đà dọc đầu vát, 7 thanh ngang, 8 thanh chống chéo. 2,9 x 2,52 x 3,5 m (lối đi dọc trục Z)."""
+    k = Kit(239)
+    X, Z, H = 1.12, 1.25, 2.2
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            k.box((0.13, H, 0.13), 'post', (sx * X, H / 2 + 0.02, sz * Z), rot('y', k.rnd.uniform(-2, 2)), bevel=0.012, grain=1, jit=0.004)
+            k.box((0.24, 0.16, 0.24), 'stone', (sx * X, 0.05, sz * Z), rot('y', k.rnd.uniform(-5, 5)), bevel=0.02, jit=0.008)
+            for dz in (-1, 1):
+                if dz == sz:
+                    continue
+                k.beam((sx * X, H - 0.42, sz * Z + dz * 0.03), (sx * X, H - 0.02, sz * Z + dz * 0.42), 0.07, 0.07, 'post', up=(1, 0, 0), bevel=0.008)
+            k.beam((sx * (X - 0.03), H - 0.38, sz * Z), (sx * (X - 0.4), H + 0.03, sz * Z), 0.07, 0.07, 'post', up=(0, 0, 1), bevel=0.008)
+        k.beam((sx * X, H + 0.075, -1.72), (sx * X, H + 0.075, 1.72), 0.09, 0.15, 'beam', bevel=0.01, jit=0.003)
+        for sz in (-1, 1):                                    # đầu đà vát
+            k.box((0.085, 0.06, 0.14), 'beam', (sx * X, H + 0.12, sz * 1.755), rot('x', sz * -28), bevel=0.008, grain=2)
+    for i in range(7):
+        z = -1.5 + i * 0.5 + k.rnd.uniform(-0.02, 0.02)
+        k.beam((-1.45, H + 0.2, z), (1.45, H + 0.2, z), 0.065, 0.12, 'beam', bevel=0.009, jit=0.004)
+        for s in (-1, 1):
+            k.box((0.13, 0.05, 0.06), 'beam', (s * 1.475, H + 0.235, z), rot('z', s * 24), bevel=0.008, grain=0)
+    for x in (-0.55, 0.0, 0.55):
+        k.beam((x, H + 0.285, -1.62), (x, H + 0.285, 1.62), 0.045, 0.05, 'beam', bevel=0.006)
+    # 2 gốc tử đằng già quấn lên cột sau
+    for sx, sz, ph in ((-1, 1, 0.4), (1, -1, 2.2)):
+        path = []
+        for i in range(15):
+            v = i / 14
+            a = ph + v * 2 * math.pi * 1.7
+            r = 0.13 + 0.06 * (1 - v)
+            path.append((sx * X + math.cos(a) * r, -0.05 + v * (H + 0.32), sz * Z + math.sin(a) * r))
+        path += [(sx * (X - 0.35), H + 0.33, sz * (Z - 0.25)), (sx * (X - 0.8), H + 0.34, sz * (Z - 0.7))]
+        k.tube(path, [0.062 - 0.036 * i / (len(path) - 1) for i in range(len(path))], 7, 'bark')
+    k.finish_args = dict(reach=0.4)
+    wd = lambda dark, mid, light, gray: (lambda t: mk.wood(t, dark, mid, light, gray=gray, vary=0.2, moss=0.22))
+    return k, dict(post=wd('#4A3A2B', '#7C6248', '#AA8C6A', 0.42), beam=wd('#4F3E2E', '#866A4E', '#B39674', 0.38), stone=lambda t: mk.stone(t, '#98948A', '#625F56', '#BFBBAE', moss=0.6), bark=lambda t: mk.bark(t, '#3D3228', '#75624F', '#9F8B75', moss=0.2))
+
+
 MODELS = {'Decor_Lanterns': lantern_string, 'Decor_Windmill': windmill, 'Decor_FlowerArch': flower_arch, 'Garden_Bridge': bridge, 'Garden_StoneLantern': stone_lantern, 'Garden_NightLamp': night_lamp, 'Garden_HutLamp': hut_lamp,
           'Garden_Barrel': barrel, 'Garden_WoodPile': wood_pile, 'Garden_Pots': pots, 'Garden_BirdHouse': bird_house, 'Garden_SandCorner': sand_corner,
-          'NotebookStump': notebook_stump, 'Toy_Ball': rubber_ball, 'Prop_TreasureChest': treasure_chest, 'Prop_Porridge': porridge, 'Prop_Pate': pate}
+          'NotebookStump': notebook_stump, 'Toy_Ball': rubber_ball, 'Prop_TreasureChest': treasure_chest, 'Prop_Porridge': porridge, 'Prop_Pate': pate,
+          'Walk_CatShrine': cat_shrine, 'Walk_HollowTree': hollow_tree, 'Walk_Pergola': pergola}
 
 
 

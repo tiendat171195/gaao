@@ -26,6 +26,7 @@ namespace PawAI.Garden.Scenery
                 Willows();
                 HillFlank();
                 Groves();
+                NookPlants();
                 TrailMouths();
                 HydrangeaLane();
                 DaQuyThickets();
@@ -69,10 +70,22 @@ namespace PawAI.Garden.Scenery
                 foreach (WalkSpot p in _m.Spots)
                     if (SegmentDistance(q, p.At, p.Look, out _) < (p.Rest ? 1.9f : 1.0f)) return true;
                 foreach (WalkNook k in _m.Nooks)
-                    if (SegmentDistance(q, k.At, k.Look, out _) < 1.7f) return true;
+                {
+                    if (SegmentDistance(q, k.At, k.Look, out _) < 1.7f || SegmentDistance(q, k.At, WalkNookProps.CameraAt(k), out _) < 1f) return true;
+                    // mỏm đá mây, xích đu: cả khoảng trời phía trước để trống
+                    float far = k.Act == NookAct.Cairn ? 36f : k.Act == NookAct.Swing ? 17f : 0f, l = Vector2.Distance(q, k.At);
+                    if (l < far && l > 0.1f && Vector2.Dot((q - k.At) / l, WalkNookProps.Dir(k)) > (k.Act == NookAct.Cairn ? 0.82f : 0.9f)) return true;
+                }
                 Vector2 v = q - _m.Nodes[3].At;
                 float d = v.Length();
                 return d < 24f && d > 0.1f && Vector2.Dot(v / d, new Vector2(0.717f, -0.697f)) > 0.8f;
+            }
+
+            /// <summary>Nằm trong khoảng nhìn xa `far` m từ `from` theo hướng `dir` (cos góc &gt; `wide`).</summary>
+            private static bool InVista(Vector2 q, Vector2 from, Vector2 dir, float far, float wide)
+            {
+                float l = Vector2.Distance(q, from);
+                return l < far && l > 0.1f && Vector2.Dot((q - from) / l, dir) > wide;
             }
 
             /// <summary>Rải quanh 1 cảnh: chỗ ngẫu nhiên dọc khúc đường, cách mép đường off0..off1 (dày phía gần theo `power`), cách nhau `space` m.</summary>
@@ -254,11 +267,30 @@ namespace PawAI.Garden.Scenery
                 }
             }
 
+            /// <summary>Khóm cao quá lưng bé: bán kính phải chừa ra quanh sân khấu của chốn nhỏ (0 = khóm thấp, mọc sát được).</summary>
+            private static float Tall(ClumpKind k)
+            {
+                switch (k)
+                {
+                    case ClumpKind.Silver:
+                    case ClumpKind.DaQuy: return 0.6f;
+                    case ClumpKind.Muhly: return 0.5f;
+                    case ClumpKind.Bracken:
+                    case ClumpKind.Cosmos: return 0.32f;
+                    case ClumpKind.Lupine:
+                    case ClumpKind.Iris:
+                    case ClumpKind.Poppy: return 0.2f;
+                    default: return 0f;
+                }
+            }
+
             /// <summary>1 khóm nếu chỗ còn trống: không mọc giữa đường, giữa lối nhỏ, dưới nước, đè gốc cây, chỗ bé đứng ngắm.</summary>
             private bool Clump(ClumpKind kind, Vector2 q, float scale, float dry = 0.3f)
             {
                 bool flat = Flat(kind);
                 if (!Dry(q, dry) || _m.OnCrossing(q) || Off(q) < Margin(kind) * scale) return false;
+                float tall = Tall(kind) * scale;
+                if (tall > 0f && OnStage(q, tall)) return false;
                 if (flat ? Slope(_m, q.X, q.Y) > 0.15f : TrailD(q) < 0.36f || !Clear(q, 0.08f) || NearSpotLook(q, 0.7f) || NearNook(q, 0.8f)) return false;
                 int tone = (int)Clamp((Fbm(q.X * 0.06f + 31f, q.Y * 0.06f + 7f, 2, 1787) - 0.28f) * 9.1f, 0f, 3.99f);   // đám gần nhau cùng tông hoa
                 Add(new SceneryItem
@@ -771,10 +803,10 @@ namespace PawAI.Garden.Scenery
                     Add(new SceneryItem { Kind = PropKind.Clump, Slot = "Clump_Duckweed", Clump = ClumpKind.Duckweed, Seed = 6000 + (int)ClumpKind.Duckweed * 100 + _rnd.Int(4), Pos = new Vector3(q.X, _m.PondLevel - 0.022f, q.Y), Yaw = _rnd.Range(0f, 360f), Scale = _rnd.Range(0.8f, 1.3f), Inside = true }, 0f);
                 }
                 if (!Has("Walk_Lotus")) return;
-                foreach ((float a, float k) in new[] { (0.7f, 0.42f), (2.1f, 0.55f), (4.4f, 0.5f) })   // 3 khóm sen nở trên ao (có file)
+                for (int i = 0; i < WalkNookProps.LotusCount; i++)   // 3 khóm sen nở trên ao (có file)
                 {
-                    Vector2 q = _m.PondCenter + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * (_m.PondRadius * k);
-                    Place("Walk_Lotus", new Vector3(q.X, _m.PondLevel - 0.02f, q.Y), a * 131f % 360f);
+                    Vector2 q = WalkNookProps.LotusAt(_m, i);
+                    Place("Walk_Lotus", new Vector3(q.X, _m.PondLevel - 0.02f, q.Y), 90f + i * 137f);
                 }
             }
 
@@ -790,6 +822,20 @@ namespace PawAI.Garden.Scenery
             /// <summary>Rừng xa trên đồi bao quanh (cây xa rẻ máy): thông phía bắc và phía sau rừng thông, lùm lá rộng xen anh đào các phía khác.</summary>
             private void FarTrees()
             {
+                foreach ((float u, float w, TreeKind k, float sc) in new[]
+                {
+                    (52f, -13.5f, TreeKind.Oak, 1.5f), (54f, -11f, TreeKind.Oak, 1.3f), (49f, -17f, TreeKind.Willow, 1.2f), (53f, 2f, TreeKind.Birch, 1.4f), (52.5f, 17.5f, TreeKind.Cherry, 1.6f), (50f, 20.5f, TreeKind.Cherry, 1.4f),
+                    (46f, 27f, TreeKind.Oak, 1.6f), (58f, -33f, TreeKind.Pine, 1.7f), (66f, -34f, TreeKind.Pine, 1.9f), (76f, -36f, TreeKind.Pine, 1.8f), (60f, 33f, TreeKind.Oak, 1.7f), (70f, 35f, TreeKind.Pine, 1.9f),
+                    (103f, -14f, TreeKind.Pine, 1.8f), (105f, -4f, TreeKind.Oak, 1.8f), (104f, 9f, TreeKind.Pine, 2f), (106f, 19f, TreeKind.Oak, 1.7f), (30f, -27f, TreeKind.Oak, 1.5f), (27f, 27f, TreeKind.Birch, 1.5f),
+                })
+                {
+                    Vector2 q = WalkValley.At(u, w);
+                    Add(new SceneryItem
+                    {
+                        Kind = PropKind.FarTree, Slot = k == TreeKind.Pine ? "FarTree_Pine" : "FarTree_Broadleaf", Seed = 700 + _rnd.Int(40) + (int)(k == TreeKind.Willow ? TreeKind.Oak : k) * 60,
+                        Pos = new Vector3(q.X, FarSurface(_m, q.X, q.Y) - 0.3f, q.Y), Scale = sc, Tree = k == TreeKind.Willow ? TreeKind.Oak : k, Yaw = _rnd.Range(0f, 360f),
+                    }, 0f);
+                }
                 for (int tries = 0, n = 0; tries < 14000 && n < 360; tries++)
                 {
                     var q = new Vector2(_rnd.Range(-200f, 180f), _rnd.Range(-90f, 260f));
@@ -798,6 +844,7 @@ namespace PawAI.Garden.Scenery
                     if (inBox && !(pine > 0.4f && dp > 19f) && q.Y < 132f) continue;
                     if (dp < 14f || !Clear(q, 2f)) continue;
                     if (q.Y < 0f && Math.Abs(q.X) < 30f) continue;   // sau cổng vườn: trống
+                    if (InVista(q, _m.Nooks[(int)NookAct.Cairn].At, WalkNookProps.Dir(_m.Nooks[(int)NookAct.Cairn]), 74f, 0.76f) || InVista(q, _m.Nodes[3].At, new Vector2(0.717f, -0.697f), 40f, 0.8f)) continue;
                     float forest = Fbm(q.X * 0.02f, q.Y * 0.02f, 2, 837) + Smooth(120f, 170f, q.Y) * 0.4f + (inBox ? 0.35f : 0f);
                     if (_rnd.Next() > Smooth(0.35f, 0.75f, forest)) continue;
                     if (!Dry(q, 2f)) continue;
