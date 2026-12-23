@@ -214,5 +214,19 @@ namespace PawAI.Tests
             f.Simulate(20f);
             Assert.IsFalse(f.Pets.Current.IsSleeping);
         }
+
+        /// <summary>Mây đêm là màu trời sáng hơn chút (xanh lam), không phải xám trung tính: đặt trên trời xanh thẫm xám nhìn ra vệt nâu bẩn (23/12).</summary>
+        [Test]
+        public void NightCloudsStayBlue()
+        {
+            var cfg = new DayCycleConfig();
+            DayLight noon = DayCycle.Sample(12f, cfg), night = DayCycle.Sample(23f, cfg);
+            Assert.Greater(noon.CloudTint.Luma, 0.8f);
+            Rgb c = night.CloudTint;
+            Assert.Greater(c.B, c.R * 1.3f);
+            Assert.Greater(c.B, c.G * 1.1f);
+            Assert.Greater(c.Luma, night.SkyTop.Luma, "mây hứng trăng sáng hơn trời");
+            Assert.Less(c.Luma, 0.45f);
+        }
     }
 }

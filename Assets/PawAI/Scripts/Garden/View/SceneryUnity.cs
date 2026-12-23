@@ -139,10 +139,26 @@ namespace PawAI.Garden.View
                 default:
                     m = new Material(Shader.Find("PawAI/Sky")) { name = "Garden_Sky" };
                     m.SetTexture("_CloudTex", CloudTex);
+                    m.SetTexture("_NoiseTex", WaterNoise);   // bụi ngân hà, vệt xám trên trăng
                     break;
             }
             Mats[kind] = m;
             return m;
+        }
+
+        /// <summary>
+        /// Sao, ngân hà, trăng trên vòm trời (PawAI/Sky) theo độ tối `night` 0..1. Ban đêm đèn nắng chính là ánh trăng nên trăng nằm phía ánh sáng tới,
+        /// hạ thấp xuống ~16° cho máy quay sau lưng bé thấy được (khung hình chỉ tới ~23° trên chân trời). Mây, mưa che bớt: shader tự đọc _PawAIWeather.
+        /// </summary>
+        public static void NightSky(float night, Light sun)
+        {
+            float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.35f, 0.85f, night));
+            Vector3 src = sun != null ? -sun.transform.forward : Vector3.down;
+            var flat = new Vector3(src.x, 0f, src.z);
+            if (flat.sqrMagnitude < 1e-4f) flat = Vector3.forward;
+            Vector3 moon = (flat.normalized * 0.96f + Vector3.up * 0.28f).normalized;
+            Shader.SetGlobalVector("_PawAIStars", new Vector4(k, 0f, 0f, 0f));
+            Shader.SetGlobalVector("_PawAIMoon", new Vector4(moon.x, moon.y, moon.z, src.y > 0.12f ? k : 0f));
         }
 
         /// <summary>Vũng nước mưa: nước của ao nhưng đáy là đất nâu, mặt lặng và soi trời rõ (vũng nông không có màu xanh ngọc).</summary>

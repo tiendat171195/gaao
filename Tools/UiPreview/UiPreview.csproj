@@ -13,7 +13,7 @@
     <Nullable>disable</Nullable>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <NoWarn>CS0028;CS0436;CS0649;CS0414;CS0067;CS0660;CS0661</NoWarn>
+    <NoWarn>CS0028;CS0108;CS0436;CS0649;CS0414;CS0067;CS0660;CS0661</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs" />
@@ -52,6 +52,7 @@
     <Compile Include="../../Assets/PawAI/Scripts/Pet/View/SculptModel.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/PointerInput.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkHud.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenUi*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Economy/**/*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Garden/View/**" />
   </ItemGroup>

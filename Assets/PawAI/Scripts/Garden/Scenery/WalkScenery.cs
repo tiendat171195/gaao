@@ -517,7 +517,7 @@ namespace PawAI.Garden.Scenery
                             Begin("WalkLantern");
                             StructureGen.GatePost(_st, G(q, -0.05f), _seed++);
                         }
-                        _s.Lamps.Add(G(q, -0.05f + 1.68f));
+                        _s.Lamps.Add(G(q, Has("Walk_Lantern") ? 1.42f : 1.63f));   // ngay giữa ô kính
                         Block(q, 0.16f);
                     }
             }

@@ -1,5 +1,6 @@
 using System.Linq;
 using PawAI.Garden;
+using PawAI.Garden.View;
 using PawAI.Walk.View;
 using UnityEngine;
 
@@ -7,6 +8,7 @@ namespace UiPreview
 {
     /// <summary>
     /// Giao diện màn đi dạo (23/12) đặt lên ảnh cảnh có sẵn: chép ảnh do Tools/GardenShot chụp vào &lt;ra&gt;/3d/&lt;tên&gt;_main.png rồi chạy Tools/UiPreview/shot.js.
+    /// walk_book / walk_book2 = trang Đi dạo của sổ tay (lúc mở / kéo xuống phần chốn nhỏ).
     /// walk_road (đi đường), walk_sniff (bé rủ), walk_known (chốn đã biết), walk_place (tới nơi), walk_play (đang chơi ở chốn nhỏ), walk_fork (ngã rẽ).
     /// </summary>
     public static partial class Program
@@ -14,6 +16,8 @@ namespace UiPreview
         private static void WalkHuds()
         {
             const string pet = "Mochi";
+            WalkBook("walk_book", 0f);
+            WalkBook("walk_book2", 560f);
             Hud("walk_road", WalkZones.Title(WalkZone.Meadow), 1.5f, h => { });
             foreach (NookAct act in new[] { NookAct.Swing, NookAct.Glow, NookAct.LeafBoat })
                 Hud("walk_sniff" + (int)act, Road(act), 1.5f, h =>
@@ -38,6 +42,34 @@ namespace UiPreview
             });
             WalkFork fork = WalkMap.For(WalkRoute.HillsAndStream).Forks[0];
             Hud("walk_fork", WalkZones.Title(WalkZone.Meadow), 1.5f, h => h.Fork(true, fork.Labels[0], fork.Labels[1], s => { }, false, true));
+        }
+
+        /// <summary>Trang Đi dạo của sổ tay: cùng cách ghép dòng với SceneFlowCare.BookWalks (App không nằm trong công cụ này).</summary>
+        private static void WalkBook(string name, float scroll)
+        {
+            if (!Want(name)) return;
+            foreach (GameObject g in GameObject.Roots.ToArray())
+                if (g.name != "Main Camera" && g.name != "Sun") Object.Destroy(g);
+            Screen.Set(1080, 1920, 0, 0);
+            int[] visits = { 3, 1, 0, 2, 0, 0, 1, 0 };
+            var rows = new System.Collections.Generic.List<BookRow>
+            {
+                BookRow.Head("Dạo cùng bé · 6 chuyến"),
+                BookRow.Line("Bạn thú đã gặp: " + WalkCatalog.CritterName(0) + " ×2, " + WalkCatalog.CritterName(2) + " ×1"),
+                new BookRow { Text = "Đi dạo một vòng " + WalkCatalog.RouteName(0), Button = "Đi dạo", Pressed = () => { }, Enabled = true },
+                new BookRow { Text = "Bưu thiếp bé gửi bạn: 6 tấm", Button = "Xem", Pressed = () => { } },
+                BookRow.Head("Chốn nhỏ hai đứa tìm ra · " + visits.Count(v => v > 0) + "/" + NookBook.Count),
+            };
+            foreach (WalkNook k in WalkMap.For(WalkRoute.HillsAndStream).Nooks)
+                rows.Add(visits[k.Id] == 0 ? BookRow.Line("???\n" + NookBook.Clue(k.Act), true)
+                    : new BookRow { Text = k.Name + (visits[k.Id] > 1 ? "  ·  ghé " + visits[k.Id] + " lần" : "") + "\n" + NookBook.Story(k.Act), Button = k.Id != 6 ? "Xem ảnh" : null, Pressed = () => { } });
+            rows.Add(BookRow.Head("Kỷ vật bé ngậm về · 3/" + WalkCatalog.KeepsakeCount));
+            for (int i = 0; i < WalkCatalog.KeepsakeCount; i++) rows.Add(BookRow.Line(i % 4 == 0 ? WalkCatalog.KeepsakeName(i) : "??? (chưa tìm thấy)", i % 4 != 0));
+            GardenUi.ShowBook("Nhật ký của Mochi", "♥ Thân thiết · 120/200 điểm · hôm nay +12/30", 0.6f, new[] { "Tình thân", "Nhật ký", "Đi dạo" }, 2, rows, i => { });
+            UiDump.Run(1f);
+            foreach (UnityEngine.UI.ScrollRect r in Object.FindObjectsByType<UnityEngine.UI.ScrollRect>(FindObjectsSortMode.None)) r.content.anchoredPosition = new Vector2(0f, scroll);
+            UiDump.Write(_out, name, "3d/" + name + "_main.png");
+            GardenUi.Close();
         }
 
         private static WalkMap _walkMap;

@@ -109,7 +109,7 @@ Shader "PawAI/Foliage"
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.color = v.color;
                 o.uv = v.uv0;
-                o.fogSee = half2(ComputeFogFactor(o.positionCS.z), lerp(1.0, PawAISeeThrough(positionWS), _See));
+                o.fogSee = half2(ComputeFogFactor(o.positionCS.z), lerp(1.0, PawAISeeThrough(positionWS), _See) * PawAINearKeep(positionWS));
                 return o;
             }
 
@@ -226,7 +226,7 @@ Shader "PawAI/Foliage"
                 positionWS += FoliageOffset(positionWS, v.color.a, v.uv1.x);
                 o.positionCS = TransformWorldToHClip(positionWS);
                 o.uv = v.uv0;
-                o.see = half2(lerp(1.0, PawAISeeThrough(positionWS), _See), v.color.a);
+                o.see = half2(lerp(1.0, PawAISeeThrough(positionWS), _See) * PawAINearKeep(positionWS), v.color.a);
                 return o;
             }
 

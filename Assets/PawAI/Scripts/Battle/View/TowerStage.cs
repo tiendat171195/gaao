@@ -30,7 +30,7 @@ namespace PawAI.Battle.View
     /// </summary>
     internal sealed class TowerRig
     {
-        private static readonly string[] Sky = { "_PawAISkyHorizon", "_PawAISkyTop", "_PawAISkyColor", "_PawAICloudTint", "_PawAIWind", "_PawAIWeather", "_PawAICloudShadow" };
+        private static readonly string[] Sky = { "_PawAISkyHorizon", "_PawAISkyTop", "_PawAISkyColor", "_PawAICloudTint", "_PawAIWind", "_PawAIWeather", "_PawAICloudShadow", "_PawAIStars", "_PawAIMoon" };
         private static readonly string[] Own = { "_ArenaGlowA", "_ArenaGlowB", "_ArenaWave", "_ArenaWaveColor", "_ArenaMist", "_ArenaMistColor", "_ArenaSpot", "_ArenaSpotColor" };
 
         private readonly Camera _cam;
@@ -113,6 +113,8 @@ namespace PawAI.Battle.View
             Shader.SetGlobalVector("_PawAIWeather", new Vector4(0f, 0f, 0f, a.Wind * 0.4f));
             Shader.SetGlobalVector("_PawAICloudShadow", new Vector4(0f, 0f, 0.02f, 0f));
             Shader.SetGlobalFloat("_PawAINight", a.Night);
+            Shader.SetGlobalVector("_PawAIStars", Vector4.zero);   // cảnh tháp có sao, trăng riêng
+            Shader.SetGlobalVector("_PawAIMoon", Vector4.zero);
             Shader.SetGlobalVector("_ArenaGlowA", TowerMats.V(a.GlowA));
             Shader.SetGlobalVector("_ArenaGlowB", TowerMats.V(a.GlowB));
             Shader.SetGlobalVector("_ArenaMist", new Vector4(a.MistRange.X, a.MistRange.Y, a.MistRange.Z, 0f));

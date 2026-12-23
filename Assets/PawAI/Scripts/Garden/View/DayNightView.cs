@@ -198,10 +198,9 @@ namespace PawAI.Garden.View
             Shader.SetGlobalColor("_PawAISkyHorizon", fog);
             Shader.SetGlobalColor("_PawAISkyTop", top);
             Shader.SetGlobalColor("_PawAISkyColor", Color.Lerp(fog, top, 0.55f));
-            Color cloud = Color.Lerp(Color.white, C(l.SunColor), 0.3f) * Mathf.Lerp(1f, 0.28f, l.Night);
-            cloud.a = 1f;
-            Shader.SetGlobalColor("_PawAICloudTint", cloud);
+            Shader.SetGlobalColor("_PawAICloudTint", C(l.CloudTint));
             Shader.SetGlobalFloat("_PawAINight", l.Night);
+            SceneryUnity.NightSky(l.Night, _sun);
         }
 
         private static Color C(Rgb c) => new Color(c.R, c.G, c.B);

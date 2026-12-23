@@ -571,6 +571,7 @@ namespace UnityEngine
     public static class Screen
     {
         public static int width = 1080, height = 1920;
+        public static float dpi => 400f;
         public static ScreenOrientation orientation;
         public static Rect safeArea = new Rect(0f, 0f, 1080f, 1920f);
 
@@ -605,6 +606,15 @@ namespace UnityEngine
         public static Touch GetTouch(int i) => default;
         public static Vector3 mousePosition => default;
         public static Vector2 mouseScrollDelta => default;
+        public static bool GetKeyDown(KeyCode k) => false;
+    }
+
+    public enum KeyCode { None, Return, KeypadEnter, Escape }
+
+    public sealed class TouchScreenKeyboard
+    {
+        public enum Status { Visible, Done, Canceled, LostFocus }
+        public Status status => Status.Visible;
     }
 
     public class Texture : Object
@@ -794,6 +804,21 @@ namespace UnityEngine.UI
 
     public sealed class GraphicRaycaster : Behaviour { }
     public sealed class RectMask2D : Behaviour { }
+
+    public sealed class InputField : Selectable
+    {
+        public enum LineType { SingleLine, MultiLineSubmit, MultiLineNewline }
+        public sealed class TextEvent { public void AddListener(System.Action<string> a) { } }
+        public string text { get; set; } = "";
+        public Text textComponent { get; set; }
+        public Graphic placeholder { get; set; }
+        public int characterLimit { get; set; }
+        public LineType lineType { get; set; }
+        public TextEvent onEndEdit { get; } = new TextEvent();
+        public TextEvent onValueChanged { get; } = new TextEvent();
+        public void ActivateInputField() { }
+        public TouchScreenKeyboard touchScreenKeyboard => null;
+    }
 
     public sealed class ScrollRect : Behaviour
     {

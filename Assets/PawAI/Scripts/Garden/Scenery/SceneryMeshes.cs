@@ -17,7 +17,7 @@ namespace PawAI.Garden.Scenery
             bool fine = it.Inside && !far;   // bản nhìn gần (nhiều cạnh, nhiều lá)
             switch (it.Kind)
             {
-                case PropKind.Tree: return it.Model != null ? it.Model.Mesh : Tinted(TreeGen.Build(it.Tree, it.Seed, it.Scale, !fine).Mesh, it.Tint);
+                case PropKind.Tree: return it.Model != null ? it.Model.Mesh : Tinted(TreeGen.Build(it.Tree, it.Seed, it.Scale, !fine, far).Mesh, it.Tint);
                 case PropKind.FarTree: return Tinted(TreeGen.Distant(it.Tree, it.Seed, it.Scale), it.Tint);
                 case PropKind.Bush: return TreeGen.Bush(it.Seed, it.Scale, it.Tint, it.Flag);
                 case PropKind.Rock: return RockGen.Rock(it.Seed, it.Size, it.Moss, it.Wet, it.Faceted, RockGen.DetailFor(Math.Max(it.Size.X, it.Size.Z), fine), it.Tint);

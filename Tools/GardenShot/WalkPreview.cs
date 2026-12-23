@@ -16,8 +16,9 @@ namespace GardenShot
 /// Chụp cảnh ĐI DẠO (23/12): đúng WalkWorld + WalkSkyView + WalkCamera của game. Tên cảnh: w&lt;đoạn đường&gt;_&lt;mét&gt;[l|r]@&lt;giờ&gt;, vd w0_12@9,
 /// w1_30l@17 (l / r = người chơi kéo nhìn sang trái / phải 75 độ); n&lt;số&gt;@&lt;giờ&gt; = chốn nhỏ (bé đứng đúng chỗ, camera chốn nhỏ);
 /// t&lt;số&gt;_&lt;mét&gt; = trên lối cỏ rạp vào chốn nhỏ; e&lt;số&gt; = từ đường mòn nhìn vào lối rẽ. Gọi: tham số -walk.
-/// d&lt;đoạn đường&gt;_&lt;mét&gt; = bé đi tới đúng mét đó (chim giữa đường thấy bé tới, bướm bay theo hoa phía trước), "-poke=x,y" = vài giây cuối chạm liên tục vào chỗ x,y (phần màn hình, y từ dưới lên).
+/// d&lt;đoạn đường&gt;_&lt;mét&gt; = bé đi tới đúng mét đó (chim giữa đường thấy bé tới, bướm bay theo hoa phía trước), "-poke=x,y" = vài giây cuối chạm liên tục vào chỗ x,y (phần màn hình, y từ dưới lên); nhiều chỗ thì ngăn bằng dấu ;
 /// "-flock=6" = có sẵn đàn chim nhỏ đậu cách đó 6 m (bé tới gần hơn 3 m thì chúng bay lên).
+/// "-rain" = đang mưa rào, "-drizzle" = mưa phùn; "-turn=30" / "-tilt=-0.5" = người chơi kéo nhìn sang phải 30 độ / ngước lên.
 /// Thêm "-act" để vài giây cuối có người chạm vào giữa cảnh (đẩy xích đu, gõ chuông, thắp đèn...), "-visits=3" = đã ghé 3 lần, "-sec=8" = chờ bao lâu mới chụp.
 /// </summary>
 internal static class WalkPreview
@@ -71,6 +72,8 @@ internal static class WalkPreview
         float seconds = Opt(args, "-sec=", 5f);
         int visits = (int)Opt(args, "-visits=", 3f);
         bool act = args.Contains("-act");
+        WeatherService rain = !args.Contains("-rain") && !args.Contains("-drizzle") ? null
+            : new WeatherService(new PawAI.Core.SystemTimeProvider()) { ForcedForDebug = args.Contains("-rain") ? WeatherKind.Showers : WeatherKind.Drizzle };
         var cat = new GameObject("Pet").AddComponent<ActorModel>();
         cat.Path = "Pets/Species/Cat_Teen";
         cat.Height = 0.62f;
@@ -80,7 +83,7 @@ internal static class WalkPreview
             if (a.StartsWith("-")) continue;
             string[] p = a.Split('@');
             string name = p[0].Substring(1);
-            float drag = name.EndsWith("l") ? -75f : name.EndsWith("r") ? 75f : 0f;
+            float drag = name.EndsWith("l") ? -75f : name.EndsWith("r") ? 75f : Opt(args, "-turn=", 0f), tilt = Opt(args, "-tilt=", 0f);
             string[] es = name.TrimEnd('l', 'r').Split('_');
             char what = a[0];
             NVec2 at, dir, focus;
@@ -120,7 +123,7 @@ internal static class WalkPreview
             var cycle = new DayCycle(() => DateTime.Now) { DebugHour = p.Length > 1 ? float.Parse(p[1], CultureInfo.InvariantCulture) : 12f };
             var old = stage.GetComponentsInChildren<WalkSkyView>(true).FirstOrDefault();
             if (old != null) old.gameObject.SetActive(false);
-            WalkSkyView sky = WalkSkyView.Create(stage.transform, prep.Scene, cam, cycle, null, () => cat.transform.position, () => 0.6f);
+            WalkSkyView sky = WalkSkyView.Create(stage.transform, prep.Scene, cam, cycle, rain, () => cat.transform.position, () => 0.6f);
             foreach (WalkAir v in stage.GetComponentsInChildren<WalkAir>(true)) v.gameObject.SetActive(false);
             foreach (WalkNookView v in stage.GetComponentsInChildren<WalkNookView>(true)) v.gameObject.SetActive(false);
             foreach (WalkLife v in stage.GetComponentsInChildren<WalkLife>(true)) v.gameObject.SetActive(false);
@@ -136,9 +139,9 @@ internal static class WalkPreview
             var rig = new WalkCamera((x, z) => map.Height(x, z), q => prep.Scene.Blocked(new NVec2(q.x, q.y), 0.12f));
             if (what == 'n') rig.Nook = WalkNookProps.Frame(map.Nooks[int.Parse(es[0])].Act);
             rig.Snap(feet, new Vector2(dir.X, dir.Y));
-            if (drag != 0f) rig.Drag(drag / 0.32f, 0f);
-            if (drag != 0f || shot != WalkShot.Follow)
-                for (int i = 0; i < (drag != 0f ? 80 : 300); i++) rig.Tick(feet, new Vector2(dir.X, dir.Y), shot, look, 1f / 30f);
+            if (drag != 0f || tilt != 0f) rig.Drag(drag / 0.32f, -tilt / 0.006f);
+            if (drag != 0f || tilt != 0f || shot != WalkShot.Follow)
+                for (int i = 0; i < (drag != 0f || tilt != 0f ? 80 : 300); i++) rig.Tick(feet, new Vector2(dir.X, dir.Y), shot, look, 1f / 30f);
             cam.transform.position = stage.transform.TransformPoint(rig.Position);
             cam.transform.rotation = Quaternion.LookRotation(stage.transform.TransformPoint(rig.LookPoint) - cam.transform.position);
             world.Refresh(cam);
@@ -175,7 +178,7 @@ internal static class WalkPreview
                 life.Step(Time.deltaTime, edge, along - came + came * (i + 1f) / frames, stand, new Vector2(dir.X, dir.Y));
                 if (poke != null && i > frames - 60 && i % 20 == 10)
                 {
-                    string[] xy = poke.Substring(6).Split(',');
+                    string[] spots = poke.Substring(6).Split(';'), xy = spots[(i - frames + 60) / 20 % spots.Length].Split(',');
                     Touched hit = touch.Poke(new Vector2(float.Parse(xy[0], CultureInfo.InvariantCulture) * Screen.width, float.Parse(xy[1], CultureInfo.InvariantCulture) * Screen.height), out Vector3 where);
                     Console.WriteLine("chạm " + hit + " " + (where.x - 3000f).ToString("0.0") + "," + where.y.ToString("0.0") + "," + where.z.ToString("0.0"));
                 }

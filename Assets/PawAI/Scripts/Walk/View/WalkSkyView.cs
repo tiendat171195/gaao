@@ -4,6 +4,7 @@ using PawAI.Core.Audio;
 using PawAI.Core.Unity;
 using PawAI.Garden;
 using PawAI.Garden.Scenery;
+using PawAI.Garden.View;
 using UnityEngine;
 using NVec2 = System.Numerics.Vector2;
 using NVec3 = System.Numerics.Vector3;
@@ -24,7 +25,7 @@ namespace PawAI.Walk.View
     {
         private const float CloudScale = 1f / 46f;
         private const float FogStart = 45f, FogEnd = 300f;
-        private const int StarCount = 90, FlyCount = 18;
+        private const int StarCount = 96, FlyCount = 18;   // sao sáng chạm được; sao li ti + ngân hà + trăng do shader trời vẽ (PawAI/Sky)
         private const float StarDist = 200f;
 
         private sealed class Fly
@@ -66,6 +67,9 @@ namespace PawAI.Walk.View
         private readonly float[] _starSize = new float[StarCount], _starPhase = new float[StarCount];
         private readonly List<Fly> _flies = new List<Fly>();
         private readonly List<Vector3> _lamps = new List<Vector3>();
+        private readonly Light[] _light = new Light[2];   // 2 đèn điểm thật, nhảy theo 2 cột đèn gần bé nhất: ánh ấm hắt lên cỏ, hoa, lưng bé
+        private readonly int[] _lightAt = { -1, -1 };
+        private readonly float[] _lightK = new float[2];
 
         /// <summary>0 = ngày .. 1 = đêm hẳn (đang hiển thị).</summary>
         public float Night => _shown != null ? _shown.Night : 0f;
@@ -135,11 +139,10 @@ namespace PawAI.Walk.View
             for (int i = 0; i < StarCount; i++)   // sao rải nửa trên bầu trời, chân trời thưa (sương che)
             {
                 float yaw = (float)rng.NextDouble() * Mathf.PI * 2f;
-                float r = (float)rng.NextDouble();
-                float el = Mathf.Lerp(7f, 80f, r * r) * Mathf.Deg2Rad;   // dày ở tầm mắt (camera sau lưng bé ít khi ngước cao)
+                float el = Mathf.Lerp(5f, 78f, Mathf.Pow((float)rng.NextDouble(), 1.8f)) * Mathf.Deg2Rad;   // dày ở tầm mắt (camera sau lưng bé ít khi ngước cao)
                 _stars[i] = new Vector3(Mathf.Cos(yaw) * Mathf.Cos(el), Mathf.Sin(el), Mathf.Sin(yaw) * Mathf.Cos(el));
                 float big = (float)rng.NextDouble();
-                _starSize[i] = big > 0.93f ? 2.1f : big > 0.7f ? 1.35f : 0.85f;
+                _starSize[i] = big > 0.9f ? 2.4f : big > 0.6f ? 1.6f : 1.15f;
                 _starPhase[i] = (float)rng.NextDouble() * 20f;
             }
             for (int i = 0; i < FlyCount; i++)
@@ -246,7 +249,7 @@ namespace PawAI.Walk.View
             if (_cam == null) return;
             if (_rain > 0.01f) EmitRain(dt);
             DrawSky(t);
-            DrawLamps();
+            DrawLamps(dt);
             UpdateFlies(dt, t);
             EmitMotes(dt);
             Sounds(dt);
@@ -282,10 +285,9 @@ namespace PawAI.Walk.View
             Shader.SetGlobalColor("_PawAISkyHorizon", fog);
             Shader.SetGlobalColor("_PawAISkyTop", top);
             Shader.SetGlobalColor("_PawAISkyColor", Color.Lerp(fog, top, 0.55f));
-            Color cloud = Color.Lerp(Color.white, C(l.SunColor), 0.3f) * Mathf.Lerp(1f, 0.28f, l.Night);
-            cloud.a = 1f;
-            Shader.SetGlobalColor("_PawAICloudTint", cloud);
+            Shader.SetGlobalColor("_PawAICloudTint", C(l.CloudTint));
             Shader.SetGlobalFloat("_PawAINight", l.Night);
+            SceneryUnity.NightSky(l.Night, _sun);
         }
 
         // ------------------------------------------------------------------ mưa
@@ -355,11 +357,13 @@ namespace PawAI.Walk.View
             float fade = Smooth(0.35f, 0.85f, Night) * clear;
             if (fade <= 0.01f) return;
             Vector3 eye = _cam.transform.position;
+            Vector3 look = _cam.transform.forward;
             DrawConstellation(eye, fade, t);
             for (int i = 0; i < StarCount; i++)
             {
+                if (Vector3.Dot(_stars[i], look) < 0.7f) continue;   // ngoài khung hình
                 float tw = 0.55f + 0.45f * Mathf.Sin(t * (1.3f + (i % 7) * 0.35f) + _starPhase[i]);
-                float low = Smooth(0.1f, 0.3f, _stars[i].y);   // gần chân trời mờ trong sương
+                float low = Smooth(0.05f, 0.16f, _stars[i].y);   // sát chân trời mờ trong sương
                 float a = fade * low * tw;
                 if (a < 0.03f) continue;
                 bool big = _starSize[i] > 2f;
@@ -370,17 +374,6 @@ namespace PawAI.Walk.View
                     Angle = big ? t * 8f + i * 40f : 0f,
                 });
             }
-            if (_sun == null) return;
-            // ban đêm đèn mặt trời là ánh trăng: trăng nằm phía ánh sáng tới, hạ thấp xuống ~26° cho camera sau lưng bé thấy được
-            Vector3 src = -_sun.transform.forward;
-            if (src.y < 0.12f) return;
-            var flat = new Vector3(src.x, 0f, src.z);
-            if (flat.sqrMagnitude < 1e-4f) flat = Vector3.forward;
-            Vector3 moon = flat.normalized * 0.9f + Vector3.up * 0.44f;
-            Vector3 mp = eye + moon * StarDist;
-            float ma = Smooth(0.4f, 0.85f, Night) * (1f - 0.7f * Smooth(0.6f, 1f, _cloud)) * (1f - 0.8f * _rain);
-            _fx.Draw(new Glow { Pos = mp, Size = 34f, Color = new Color(0.45f, 0.52f, 0.7f, 0.35f * ma), Shape = GlowShape.Dot });
-            _fx.Draw(new Glow { Pos = mp, Size = 9f, Color = new Color(1.25f, 1.22f, 1.1f, 0.95f * ma), Opacity = 0.6f, Shape = GlowShape.Dot });
         }
 
         /// <summary>
@@ -397,7 +390,7 @@ namespace PawAI.Walk.View
             for (int i = 0; i < StarCount; i++)
             {
                 float d = Vector3.Dot(dir.normalized, _stars[i]);
-                if (d <= close || _stars[i].y < 0.12f || (_drawn.Count > 0 && _drawn[_drawn.Count - 1] == i)) continue;
+                if (d <= close || _stars[i].y < 0.09f || (_drawn.Count > 0 && _drawn[_drawn.Count - 1] == i)) continue;
                 close = d;
                 best = i;
             }
@@ -436,9 +429,10 @@ namespace PawAI.Walk.View
 
         // ------------------------------------------------------------------ đèn lồng
 
-        private void DrawLamps()
+        private void DrawLamps(float dt)
         {
             float fade = Smooth(0.22f, 0.6f, Night);
+            LightLamps(fade, dt);
             if (fade <= 0.01f || _lamps.Count == 0) return;
             Vector3 eye = _stage.InverseTransformPoint(_cam.transform.position);
             for (int i = 0; i < _lamps.Count; i++)
@@ -447,15 +441,56 @@ namespace PawAI.Walk.View
                 float d = (l - eye).sqrMagnitude;
                 if (d > 75f * 75f) continue;
                 float near = 1f - Smooth(45f, 75f, Mathf.Sqrt(d));
-                float flicker = 0.92f + 0.08f * Mathf.Sin(Time.time * 7f + i * 2.3f) * Mathf.Sin(Time.time * 3.1f + i);
                 Vector3 w = _stage.TransformPoint(l);
-                _fx.Draw(new Glow { Pos = w, Size = 1.1f, Color = new Color(1.1f, 0.72f, 0.32f, 0.55f * fade * near * flicker), Shape = GlowShape.Dot });
-                _fx.Draw(new Glow { Pos = w, Size = 0.26f, Color = new Color(2.2f, 1.6f, 0.8f, 0.9f * fade * near), Shape = GlowShape.Dot });
-                Vector3 g = _stage.TransformPoint(new Vector3(l.x, _map.Height(l.x, l.z) + 0.04f, l.z));
-                _fx.Draw(new Glow
+                w += (_cam.transform.position - w).normalized * 0.3f;   // ra trước khung lồng đèn: ô kính sáng ấm, không bị nan gỗ che
+                _fx.Draw(new Glow { Pos = w, Size = 1.1f, Color = new Color(1.1f, 0.72f, 0.32f, 0.42f * fade * near * Flicker(i)), Shape = GlowShape.Dot });
+                _fx.Draw(new Glow { Pos = w, Size = 0.34f, Color = new Color(2f, 1.25f, 0.5f, 0.8f * fade * near), Shape = GlowShape.Dot });
+            }
+        }
+
+        private static float Flicker(int i) => 0.92f + 0.08f * Mathf.Sin(Time.time * 7f + i * 2.3f) * Mathf.Sin(Time.time * 3.1f + i);
+
+        /// <summary>
+        /// 23/12: trước là vòng sáng vẽ phẳng trên đất, chỗ dốc bị đất cắt thành vệt vàng. Giờ 2 đèn điểm rọi 2 cột đèn gần chỗ bé sắp tới nhất
+        /// (máy yếu: 1); đổi cột thì tắt dần ở cột cũ rồi mới sáng dần ở cột mới, không chớp.
+        /// </summary>
+        private void LightLamps(float fade, float dt)
+        {
+            int used = WalkWorld.LowEnd ? 1 : 2, first = -1, second = -1;
+            if (fade > 0.01f && _petFeet != null)
+            {
+                Vector3 at = _stage.InverseTransformPoint(_petFeet() + Vector3.ProjectOnPlane(_cam.transform.forward, Vector3.up).normalized * 3.5f);
+                float d1 = 30f * 30f, d2 = 30f * 30f;
+                for (int i = 0; i < _lamps.Count; i++)
                 {
-                    Pos = g, Size = 3.2f, Color = new Color(0.55f, 0.36f, 0.14f, 0.5f * fade * near * flicker), Shape = GlowShape.Dot, Facing = GlowFacing.Ground,
-                });
+                    float d = (_lamps[i] - at).sqrMagnitude;
+                    if (d < d1) { d2 = d1; second = first; d1 = d; first = i; }
+                    else if (d < d2) { d2 = d; second = i; }
+                }
+            }
+            if (used < 2) second = -1;
+            for (int s = 0; s < used; s++)
+            {
+                int other = used > 1 ? _lightAt[1 - s] : -1;
+                bool keep = _lightAt[s] >= 0 && (_lightAt[s] == first || _lightAt[s] == second);
+                _lightK[s] = Mathf.MoveTowards(_lightK[s], keep ? 1f : 0f, dt / 0.9f);
+                if (!keep && _lightK[s] <= 0f) _lightAt[s] = first >= 0 && first != other ? first : second >= 0 && second != other ? second : -1;
+                float power = _lightAt[s] >= 0 ? 2.1f * fade * _lightK[s] * Flicker(_lightAt[s]) : 0f;
+                if (_light[s] == null)
+                {
+                    if (power <= 0.02f) continue;
+                    var go = new GameObject("LampLight");
+                    go.transform.SetParent(transform, false);
+                    Light l = go.AddComponent<Light>();
+                    l.type = LightType.Point;
+                    l.color = new Color(1f, 0.72f, 0.4f);
+                    l.range = 6.5f;
+                    l.shadows = LightShadows.None;
+                    _light[s] = l;
+                }
+                _light[s].intensity = power;
+                _light[s].enabled = power > 0.02f;
+                if (_lightAt[s] >= 0) _light[s].transform.position = _stage.TransformPoint(_lamps[_lightAt[s]]);
             }
         }
 

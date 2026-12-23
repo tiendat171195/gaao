@@ -66,6 +66,20 @@ namespace PawAI.Garden
             }
         }
 
+        /// <summary>
+        /// Màu mây: ban ngày trắng ửng theo nắng, đêm là màu trời sáng hơn một chút (mây hứng ánh trăng). 23/12: trước đây đêm là trắng nhân 0,28 thành xám trung tính,
+        /// đặt trên trời xanh thẫm nhìn ra vệt nâu bẩn.
+        /// </summary>
+        public Rgb CloudTint
+        {
+            get
+            {
+                Rgb day = Rgb.Lerp(new Rgb(1f, 1f, 1f), SunColor, 0.3f), sky = Rgb.Lerp(Fog, SkyTop, 0.5f);
+                var night = new Rgb(Math.Min(1f, sky.R * 1.3f + 0.035f), Math.Min(1f, sky.G * 1.3f + 0.04f), Math.Min(1f, sky.B * 1.22f + 0.05f));
+                return Rgb.Lerp(day, night, Night);
+            }
+        }
+
         public DayLight Clone() => (DayLight)MemberwiseClone();
 
         /// <summary>Đổi dần mọi giá trị về phía `goal` (t = 0: giữ nguyên, 1: bằng goal). View gọi mỗi frame để trời chuyển mượt.</summary>

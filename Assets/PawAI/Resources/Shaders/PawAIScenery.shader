@@ -119,8 +119,9 @@ Shader "PawAI/Scenery"
                 albedo = lerp(albedo, lerp(half3(0.03, 0.046, 0.011), half3(0.125, 0.152, 0.036), saturate(fine * 2.0 - 0.6)) * lerp(0.75, 1.1, streakK), moss);
                 detail = lerp(detail, fine * 1.4, moss);
                 gloss *= 1.0 - moss;
+                float3 flat3 = N;
                 N = PawAIBump(N, i.positionWS, detail, _Relief * (1.0 - glow));
-                half3 color = PawAILight(albedo, i.positionWS, N, i.positionCS, 0.3, gloss, 0.0);
+                half3 color = PawAILightWet(albedo, i.positionWS, N, flat3, i.positionCS, 0.3, gloss);
                 // kính cửa sổ / đèn: tối thì sáng ấm lên (Bloom làm tỏa sáng)
                 half night = saturate(_PawAINight);
                 color += albedo * glow * (0.15 + night * 1.2) + _GlowColor.rgb * glow * night * _GlowMode;

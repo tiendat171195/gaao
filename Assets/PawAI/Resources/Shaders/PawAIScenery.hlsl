@@ -147,7 +147,15 @@ float3 PawAINearPush(float3 positionWS, float weight)
     float k = saturate(1.0 - dist / (_PawAINear.w * lerp(1.0, 0.42, t))) * saturate(1.0 - (positionWS.y - _PawAINear.y - 0.2) / 0.9);
     k = k * (2.0 - k) * saturate(weight * 1.4);
     float2 dir = dist > 0.01 ? d / dist : normalize(float2(-ab.y, ab.x) + 1e-4);
-    return float3(dir.x * 0.5, -0.42, dir.y * 0.5) * k;
+    return float3(dir.x * 0.5, -0.24, dir.y * 0.5) * k;
+}
+
+// Bụi hoa, lá sát ống kính (người chơi kéo camera ra giữa khóm hoa): trong khoảng 1,2 m quanh camera thì tan hẳn, không để vài bông phủ nửa màn hình.
+// Trả về phần giữ lại 0..1.
+half PawAINearKeep(float3 positionWS)
+{
+    if (_PawAINear.w <= 0.01) return 1.0;
+    return smoothstep(1.08, 1.24, length(positionWS - _PawAINear.xyz));
 }
 
 // Cả cây ngả theo gió (16/12, Dat: "cây đung đưa theo gió"): đỉnh cây cao ngả xa hơn hẳn gốc (như cành dầm uốn cong),
@@ -190,6 +198,24 @@ float3 PawAIBushShake(float3 positionWS, float weight)
 
 // Chiếu sáng mềm cho cảnh vật: nắng (bọc mềm `wrap`, có bóng), trời (SH), xuyên sáng cho lá / cỏ, bóng loáng `gloss`,
 // đèn điểm ban đêm (đèn lồng, đèn nấm, đèn chòi) — chạy được cả Forward lẫn Forward+.
+half3 PawAILight(half3 albedo, float3 positionWS, float3 N, float4 positionCS, half wrap, half gloss, half translucency);
+
+// Như dưới, cho bề mặt có vân nổi: `S` = pháp tuyến lưới chưa cộng vân. Trời mưa thì màng nước phẳng theo mặt lớn, soi trời ở góc xiên;
+// để màng nước ăn theo vân sần thì gỗ, đá ướt lấm tấm chấm trắng (23/12).
+half3 PawAILightWet(half3 albedo, float3 positionWS, float3 N, float3 S, float4 positionCS, half wrap, half gloss)
+{
+    half film = saturate(_PawAIWeather.y) * saturate(S.y * 1.5 + 0.3);
+    if (film < 0.01) return PawAILight(albedo, positionWS, N, positionCS, wrap, gloss, 0.0);
+    float3 V = GetWorldSpaceNormalizeViewDir(positionWS);
+    Light light = GetMainLight(TransformWorldToShadowCoord(positionWS));
+    half atten = light.shadowAttenuation * light.distanceAttenuation * PawAICloudShade(positionWS);
+    half3 col = albedo * (1.0 - 0.36 * film) * (light.color * (saturate((dot(N, light.direction) + wrap) / (1.0 + wrap)) * atten) + SampleSH(N));
+    half rim = 1.0 - saturate(dot(S, V));
+    rim *= rim;
+    col += light.color * (pow(saturate(dot(S, SafeNormalize(light.direction + V))), 60.0) * film * atten * 0.3);
+    return col + _PawAISkyColor.rgb * (film * (0.02 + 0.3 * rim * rim));
+}
+
 half3 PawAILight(half3 albedo, float3 positionWS, float3 N, float4 positionCS, half wrap, half gloss, half translucency)
 {
     float3 V = GetWorldSpaceNormalizeViewDir(positionWS);

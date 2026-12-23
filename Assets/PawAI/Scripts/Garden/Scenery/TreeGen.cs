@@ -100,7 +100,8 @@ namespace PawAI.Garden.Scenery
         }
 
         /// <summary>Dựng 1 cây. `scale` = cỡ (1 = cỡ chuẩn: sồi ~4,5 m, táo ~3 m, bạch dương ~5 m, thông ~4,3 m, anh đào ~3,6 m, liễu ~3,8 m).</summary>
-        public static TreeModel Build(TreeKind kind, int seed, float scale = 1f, bool lowDetail = false)
+        /// <param name="far">Bản nhìn từ hơn 20 m (đi dạo): bỏ ống cành phụ (lá che hết), cành chính 3 cạnh; tán lá y như bản lowDetail.</param>
+        public static TreeModel Build(TreeKind kind, int seed, float scale = 1f, bool lowDetail = false, bool far = false)
         {
             if (kind == TreeKind.Pine) return BuildPine(seed, scale, lowDetail);
             if (kind == TreeKind.TallPine) return BuildTallPine(seed, scale, lowDetail);
@@ -162,7 +163,7 @@ namespace PawAI.Garden.Scenery
                 if (kind == TreeKind.Birch) for (int i = 0; i < path.Count; i++) { float t = i / (float)(path.Count - 1); path[i] -= new Vector3(0f, len * 0.42f * t * t * t, 0f); }   // đầu cành rủ
                 var radii = new List<float>();
                 for (int i = 0; i < path.Count; i++) radii.Add(Lerp(startR, 0.022f * scale, (float)Math.Pow(i / (float)(path.Count - 1), 0.8)));
-                Shapes.Tube(m, SceneryMat.Solid, path, radii, lowDetail ? 4 : 6, bark, capEnd: false, windBase: 0.03f, windTip: 0.18f, extra: barkExtra);
+                Shapes.Tube(m, SceneryMat.Solid, path, radii, far ? 3 : lowDetail ? 4 : 6, bark, capEnd: false, windBase: 0.03f, windTip: 0.18f, extra: barkExtra);
                 Vector3 tip = path[path.Count - 1];
                 if (kind != TreeKind.Willow) clumps.Add(new KeyValuePair<Vector3, float>(tip + new Vector3(0f, 0.06f * scale, 0f), s.ClumpR * scale * rnd.Range(0.88f, 1.18f)));
                 if (!leader) tips.Add(tip);
@@ -179,7 +180,7 @@ namespace PawAI.Garden.Scenery
                     float sr = Lerp(startR, 0.022f * scale, st) * 0.6f;
                     var srad = new List<float>();
                     for (int i = 0; i < spath.Count; i++) srad.Add(Lerp(sr, 0.012f * scale, i / (float)(spath.Count - 1)));
-                    Shapes.Tube(m, SceneryMat.Solid, spath, srad, lowDetail ? 3 : 5, bark, capEnd: false, windBase: 0.1f, windTip: 0.3f, extra: barkExtra);
+                    if (!far) Shapes.Tube(m, SceneryMat.Solid, spath, srad, lowDetail ? 3 : 5, bark, capEnd: false, windBase: 0.1f, windTip: 0.3f, extra: barkExtra);
                     clumps.Add(new KeyValuePair<Vector3, float>(spath[spath.Count - 1] + new Vector3(0f, 0.04f * scale, 0f), s.ClumpR * scale * rnd.Range(0.74f, 0.98f)));
                 }
             }
