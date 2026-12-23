@@ -189,6 +189,8 @@ namespace PawAI.Garden.Scenery
         public static bool IsSmall(PropKind k) =>
             k == PropKind.Flower || k == PropKind.Mushroom || k == PropKind.Reeds || k == PropKind.LilyPad || k == PropKind.SteppingStone || k == PropKind.Lotus || k == PropKind.Clump;
 
+        public static bool IsSmall(SceneryItem it) => it.Kind == PropKind.Custom ? it.Flag : IsSmall(it.Kind);
+
         /// <summary>
         /// Món chuẩn của ô: gốc (0, 0, 0), không xoay, <see cref="ModelScale"/> = 1 — lấy theo món đầu tiên của ô trong bản bố trí
         /// (cùng hạt giống, màu). Dùng xuất khuôn FBX + kiểm cỡ chuẩn. null nếu bố trí không có món nào của ô.

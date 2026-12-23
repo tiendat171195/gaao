@@ -682,18 +682,19 @@ def save_png(path, rgba):
     im.save()
 
 
-if __name__ == '__main__':
+def atlas(cells_, file, seed):
+    """Chụp từng ô rồi ghép thành <thư mục ra>/<file>.png (dùng chung với walk_leaves.py)."""
     out = ARGV[0]
     cells = os.path.join(out, 'cells')
     os.makedirs(cells, exist_ok=True)
-    names = [n for n, _ in CELLS]
+    names = [n for n, _ in cells_]
     pick = [a for a in ARGV[1:] if a in names]
-    for i, (name, fn) in enumerate(CELLS):
+    for i, (name, fn) in enumerate(cells_):
         if pick and name not in pick or '--join' in ARGV:
             continue
         t0 = time.time()
         s = Soup()
-        fn(s, np.random.default_rng(100 + i))
+        fn(s, np.random.default_rng(seed + i))
         a, faces = render(s, CELL)
         o = np.concatenate([srgb(bleed(a)), a[..., 3:4]], -1)
         np.save(os.path.join(cells, name + '.npy'), o.astype(np.float32))
@@ -713,5 +714,9 @@ if __name__ == '__main__':
             o[:, :2, 3] = o[:, -2:, 3] = 0
             x, y, m = int(cx * CELL), int(cy * CELL), o.shape[0]
             W[y:y + m, x:x + m] = o
-        save_png(os.path.join(out, 'FoliageAtlas.png'), W)
-        print('GHI', os.path.join(out, 'FoliageAtlas.png'), W.shape, flush=True)
+        save_png(os.path.join(out, file + '.png'), W)
+        print('GHI', os.path.join(out, file + '.png'), W.shape, flush=True)
+
+
+if __name__ == '__main__':
+    atlas(CELLS, 'FoliageAtlas', 100)

@@ -12,20 +12,21 @@ namespace PawAI.Garden.Scenery
     public static class SceneryMeshes
     {
         /// <summary>Lưới của 1 món trong khung riêng (gốc ở mặt đất, chưa xoay / dời). Cây trong vườn dùng lưới đã dựng sẵn trong bản bố trí.</summary>
-        public static MeshData For(SceneryItem it)
+        public static MeshData For(SceneryItem it, bool far = false)
         {
+            bool fine = it.Inside && !far;   // bản nhìn gần (nhiều cạnh, nhiều lá)
             switch (it.Kind)
             {
-                case PropKind.Tree: return it.Model != null ? it.Model.Mesh : Tinted(TreeGen.Build(it.Tree, it.Seed, it.Scale, !it.Inside).Mesh, it.Tint);
+                case PropKind.Tree: return it.Model != null ? it.Model.Mesh : Tinted(TreeGen.Build(it.Tree, it.Seed, it.Scale, !fine).Mesh, it.Tint);
                 case PropKind.FarTree: return Tinted(TreeGen.Distant(it.Tree, it.Seed, it.Scale), it.Tint);
                 case PropKind.Bush: return TreeGen.Bush(it.Seed, it.Scale, it.Tint, it.Flag);
-                case PropKind.Rock: return RockGen.Rock(it.Seed, it.Size, it.Moss, it.Wet, it.Faceted, RockGen.DetailFor(Math.Max(it.Size.X, it.Size.Z), it.Inside), it.Tint);
+                case PropKind.Rock: return RockGen.Rock(it.Seed, it.Size, it.Moss, it.Wet, it.Faceted, RockGen.DetailFor(Math.Max(it.Size.X, it.Size.Z), fine), it.Tint);
                 case PropKind.SteppingStone: return RockGen.SteppingStone(it.Seed, it.Scale, it.Outline);
                 case PropKind.Flower: return FloraGen.Flower(it.Flower, it.Seed);
                 case PropKind.Reeds: return FloraGen.Reeds(it.Seed, 0.9f * it.Scale);
                 case PropKind.LilyPad: return FloraGen.LilyPad(it.Seed, it.Scale, it.Flag);
                 case PropKind.Lotus: return FloraGen.Lotus(it.Seed, it.Scale, it.Flag);   // Flag = bông dựng riêng, nở theo giờ
-                case PropKind.Clump: return FloraGen.Clump(it.Clump, it.Seed, 1f, it.Tint);
+                case PropKind.Clump: return FloraGen.Clump(it.Clump, it.Seed, 1f, it.Tint, far || it.Flag);   // Flag = khóm xa đường, ít tam giác
                 case PropKind.Mushroom: return it.Scale >= MushroomGen.LargeFrom ? MushroomGen.Cluster(it.Seed, it.Scale) : FloraGen.Mushroom(it.Seed);
                 case PropKind.FencePost:
                 {
@@ -46,6 +47,7 @@ namespace PawAI.Garden.Scenery
                     return m;
                 }
                 case PropKind.House: return StructureGen.Cottage(it.Seed).Mesh;
+                case PropKind.Custom: return it.Mesh;
                 default: return new MeshData();
             }
         }
@@ -76,6 +78,30 @@ namespace PawAI.Garden.Scenery
         /// </summary>
         public static List<MeshData> Batch(IEnumerable<SceneryItem> items, float cell, Func<SceneryItem, bool> include, string prefix)
         {
+            var o = new List<MeshData>();
+            foreach (CellLots c in Gather(items, cell, include, prefix, false)) o.AddRange(c.Near);
+            return o;
+        }
+
+        /// <summary>1 ô đất: lô nhìn gần + lô nhìn xa (cùng món, ít tam giác hơn).</summary>
+        public sealed class CellLots
+        {
+            public (int X, int Z) Cell;
+            public List<MeshData> Near = new List<MeshData>(), Far = new List<MeshData>();
+        }
+
+        /// <summary>Như <see cref="Batch"/> nhưng mỗi ô có thêm bản nhìn xa (cây, đá ít tam giác hơn): camera ở xa thì vẽ bản đó, nhẹ khoảng một nửa.</summary>
+        public static List<CellLots> BatchLod(IEnumerable<SceneryItem> items, float cell, Func<SceneryItem, bool> include, string prefix)
+        {
+            List<CellLots> near = Gather(items, cell, include, prefix, false);
+            var at = new Dictionary<(int, int), CellLots>();
+            foreach (CellLots c in near) at[c.Cell] = c;
+            foreach (CellLots c in Gather(items, cell, include, prefix + "Far", true)) at[c.Cell].Far = c.Near;
+            return near;
+        }
+
+        private static List<CellLots> Gather(IEnumerable<SceneryItem> items, float cell, Func<SceneryItem, bool> include, string prefix, bool far)
+        {
             // 23/12: (1) chọn món, (2) dựng lưới từng món khác nhau song song, (3) chia về ô theo đúng thứ tự, (4) gộp từng ô song song với chỗ chứa vừa khít
             // (không nới mảng dần dần: bớt hơn nửa bộ nhớ tạm). Kết quả y như làm tuần tự.
             var picked = new List<KeyValuePair<SceneryItem, int>>();
@@ -84,7 +110,7 @@ namespace PawAI.Garden.Scenery
             foreach (SceneryItem it in items)
             {
                 if (include != null && !include(it)) continue;
-                bool own = it.Kind == PropKind.FenceRails || it.Model != null;
+                bool own = it.Kind == PropKind.FenceRails || it.Model != null || it.Mesh != null;
                 string key = own ? null : it.Kind + "|" + it.Seed + "|" + (it.Kind == PropKind.Clump ? "1" : it.Scale.ToString("0.###")) + "|" + it.Size + "|" + it.Flag + "|" + it.Inside + "|" + (it.Tint.HasValue ? it.Tint.Value.ToString() : "-");
                 if (own || !known.TryGetValue(key, out int at))
                 {
@@ -95,7 +121,7 @@ namespace PawAI.Garden.Scenery
                 picked.Add(new KeyValuePair<SceneryItem, int>(it, at));
             }
             var src = new MeshData[distinct.Count];
-            Parallel.For(0, src.Length, i => src[i] = For(distinct[i]));
+            Parallel.For(0, src.Length, i => src[i] = For(distinct[i], far));
 
             var cells = new Dictionary<(int, int), List<Lot>>();
             foreach (KeyValuePair<SceneryItem, int> it in picked)
@@ -117,8 +143,16 @@ namespace PawAI.Garden.Scenery
             }
             var lots = new List<Lot>();
             foreach (List<Lot> list in cells.Values) lots.AddRange(list);
-            var o = new List<MeshData>(new MeshData[lots.Count]);
-            Parallel.For(0, lots.Count, i => o[i] = lots[i].Merge());
+            var merged = new MeshData[lots.Count];
+            Parallel.For(0, lots.Count, i => merged[i] = lots[i].Merge());
+            var o = new List<CellLots>();
+            int n = 0;
+            foreach (KeyValuePair<(int, int), List<Lot>> c in cells)
+            {
+                var one = new CellLots { Cell = c.Key };
+                for (int i = 0; i < c.Value.Count; i++) one.Near.Add(merged[n++]);
+                o.Add(one);
+            }
             return o;
         }
 
@@ -137,11 +171,25 @@ namespace PawAI.Garden.Scenery
                 Verts += mesh.VertexCount;
             }
 
+            private static void Root(MeshData m, SceneryMat mat, int from, float y)
+            {
+                List<int> t = m.Tris[(int)mat];
+                var root = new Vector4(y, 0f, 0f, 0f);
+                for (int i = from; i < t.Count; i++) m.Extra[t[i]] = root;
+            }
+
             public MeshData Merge()
             {
                 var m = new MeshData(_name);
                 m.Reserve(_parts.ConvertAll(p => p.Key));
-                foreach (KeyValuePair<MeshData, SceneryItem> p in _parts) m.Append(p.Key, Place(p.Value));
+                foreach (KeyValuePair<MeshData, SceneryItem> p in _parts)
+                {
+                    int from = m.Tris[(int)SceneryMat.Foliage].Count, wild = m.Tris[(int)SceneryMat.Wild].Count;
+                    m.Append(p.Key, Place(p.Value));
+                    // lá: nhớ độ cao gốc cây để shader cho ngả gió theo chiều cao của cây, không theo độ cao quả đồi
+                    Root(m, SceneryMat.Foliage, from, p.Value.Pos.Y);
+                    Root(m, SceneryMat.Wild, wild, p.Value.Pos.Y);
+                }
                 return m;
             }
         }

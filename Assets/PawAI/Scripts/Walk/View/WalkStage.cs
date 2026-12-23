@@ -161,7 +161,7 @@ namespace PawAI.Walk.View
             // trời đúng giờ + đúng thời tiết của vườn (mốc 4)
             _sky = WalkSkyView.Create(transform, prep.Scene, _cam, _services.TryGet(out DayCycle cycle) ? cycle : null,
                                       _services.TryGet(out WeatherService weather) ? weather : null, () => _pet.Feet, () => _runner.Speed);
-            _rig = new WalkCamera((x, z) => prep.Scene.Map.Height(x, z));
+            _rig = new WalkCamera((x, z) => prep.Scene.Map.Height(x, z), p => prep.Scene.Blocked(new NVec2(p.x, p.y), 0.12f));
             _rig.Snap(_pet.transform.localPosition, ToU(_runner.Facing));
             ApplyCamera();
             _world.Refresh(_cam);
@@ -217,7 +217,7 @@ namespace PawAI.Walk.View
             _fogStart0 = RenderSettings.fogStartDistance;
             _fogEnd0 = RenderSettings.fogEndDistance;
             _fogColor0 = RenderSettings.fogColor;
-            _cam.fieldOfView = 52f;
+            _cam.fieldOfView = WalkCamera.Fov;
             _cam.farClipPlane = 420f;
             _cam.nearClipPlane = 0.1f;
             RenderSettings.fog = true;
@@ -228,6 +228,7 @@ namespace PawAI.Walk.View
 
         private void RestoreCamera()
         {
+            Shader.SetGlobalVector("_PawAINear", Vector4.zero);
             if (!_camSaved) return;
             _camSaved = false;
             RenderSettings.fog = _fog0;
@@ -290,6 +291,9 @@ namespace PawAI.Walk.View
             Shader.SetGlobalVector("_PawAIPet", new Vector4(f.x, f.y, f.z, 0.55f));
             Shader.SetGlobalVector("_PawAISee", new Vector4(f.x, f.y + 0.3f, f.z, GardenScenery.SeeRadius));
             Shader.SetGlobalVector("_PawAIRipple", Vector4.zero);
+            if (_cam == null) return;
+            Vector3 c = _cam.transform.position;
+            Shader.SetGlobalVector("_PawAINear", new Vector4(c.x, c.y, c.z, WalkCamera.Part));   // cỏ, hoa sát ống kính rẽ sang 2 bên
         }
 
         private void ApplyCamera()

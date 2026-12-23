@@ -18,7 +18,7 @@ namespace PawAI.Garden.View
     {
         private static readonly Dictionary<SceneryMat, Material> Mats = new Dictionary<SceneryMat, Material>();
         private static Material _clouds, _mountains, _puddle;
-        private static Texture2D _leaf, _surface, _cloud, _water, _caustics;
+        private static Texture2D _leaf, _wild, _surface, _cloud, _water, _caustics;
 
         /// <summary>Màu đỉnh theo đúng không gian màu của dự án (xem <see cref="Pal"/>) — phải đặt trước khi bất kỳ bảng màu cảnh vật nào được dùng.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -59,6 +59,9 @@ namespace PawAI.Garden.View
 
         /// <summary>Ảnh lá + hoa thật (ô xem <see cref="LeafCell"/>). Thiếu file thì thẻ lá thành ô vuông xanh: thấy ngay là thiếu ảnh.</summary>
         public static Texture2D Leaf => _leaf ?? (_leaf = Resources.Load<Texture2D>("Garden/Textures/FoliageAtlas") ?? Flat("FoliageAtlas", new Color(0.36f, 0.48f, 0.24f, 1f)));
+
+        /// <summary>Ảnh cây cỏ hoang của tuyến đi dạo (ô xem <see cref="WildCell"/>): chỉ nạp khi có cảnh dùng tới.</summary>
+        public static Texture2D WildLeaf => _wild ?? (_wild = Resources.Load<Texture2D>("Garden/Textures/FoliageWild") ?? Flat("FoliageWild", new Color(0.36f, 0.48f, 0.24f, 1f)));
 
         /// <summary>Vân bề mặt (dữ liệu, không phải màu): R vữa, G vỏ cây, B đá, A thớ gỗ.</summary>
         public static Texture2D Surface => _surface ?? (_surface = Resources.Load<Texture2D>("Garden/Textures/SurfaceDetail") ?? Flat("SurfaceDetail", new Color(0.6f, 0.6f, 0.6f, 0.6f)));
@@ -122,8 +125,9 @@ namespace PawAI.Garden.View
                     m.SetFloat("_GlowMode", kind == SceneryMat.Glow ? 1f : 0f);
                     break;
                 case SceneryMat.Foliage:
-                    m = new Material(Shader.Find("PawAI/Foliage")) { name = "Garden_Foliage" };
-                    m.SetTexture("_LeafTex", Leaf);
+                case SceneryMat.Wild:
+                    m = new Material(Shader.Find("PawAI/Foliage")) { name = "Garden_" + kind };
+                    m.SetTexture("_LeafTex", kind == SceneryMat.Wild ? WildLeaf : Leaf);
                     break;
                 case SceneryMat.Grass:
                     m = new Material(Shader.Find("PawAI/Grass")) { name = "Garden_Grass" };

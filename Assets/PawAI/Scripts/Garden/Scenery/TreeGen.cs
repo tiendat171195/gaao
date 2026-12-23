@@ -7,7 +7,12 @@ using static PawAI.Garden.TerrainMath;
 namespace PawAI.Garden.Scenery
 {
     /// <summary>Loại cây trong vườn (Phase 21). Mỗi loại 1 ô model ngoài: Tree_Oak, Tree_Apple, ... (Docs/GARDEN_SPEC.md).</summary>
-    public enum TreeKind : byte { Oak = 0, Apple = 1, Birch = 2, Pine = 3, Cherry = 4, Willow = 5 }
+    public enum TreeKind : byte
+    {
+        Oak = 0, Apple = 1, Birch = 2, Pine = 3, Cherry = 4, Willow = 5,
+        /// <summary>Tuyến đi dạo (23/12): thông ba lá cao 10 m thân trơn, sồi già tán rộng có cành ngang treo xích đu, phong lá đỏ (TreeGenWild.cs).</summary>
+        TallPine = 6, GreatOak = 7, Maple = 8,
+    }
 
     /// <summary>Cây đã dựng: lưới (vỏ cây = Solid, lá = Foliage) + thông tin cho game (chim đậu cành, quả táo, bóng mát, collider thân).</summary>
     public sealed class TreeModel
@@ -29,7 +34,7 @@ namespace PawAI.Garden.Scenery
     /// tán ghép từ nhiều chùm thẻ lá phồng mang ảnh cành lá thật (LeafCell), chùm trong và dưới sẫm dần nên tán có chiều sâu, nắng lọt qua kẽ lá xuống cỏ.
     /// Thông: tầng cành xòe quanh thân. Liễu: dải lá vồng ra rồi rủ xuống. Cây xa: cùng ảnh lá, ít mảnh.
     /// </summary>
-    public static class TreeGen
+    public static partial class TreeGen
     {
         private const float Golden = 2.39996f;
 
@@ -45,6 +50,8 @@ namespace PawAI.Garden.Scenery
             public Vector4 Bark0, Bark1;
             public float Streak = 0.95f, Wiggle = 0.12f;
             public bool Leader = true;
+            /// <summary>Ảnh lá lấy ở bảng <see cref="WildCell"/>.</summary>
+            public bool Wild;
         }
 
         private static Spec SpecOf(TreeKind k)
@@ -80,6 +87,7 @@ namespace PawAI.Garden.Scenery
                         ClumpR = 0.5f, Cards = 0, CardSize = 0.7f, Leaf = new[] { LeafCell.Tint(0.62f, 0.68f, 0.6f), LeafCell.Tint(0.74f, 0.78f, 0.66f), LeafCell.Tint(0.88f, 0.88f, 0.72f) },
                         Bark0 = Pal.Hex("#4C4137"), Bark1 = Pal.Hex("#6F6253"), Wiggle = 0.16f,
                     };
+                case TreeKind.Maple: return MapleSpec();
                 default:   // Oak: sồi tán tròn to, bóng mát
                     return new Spec
                     {
@@ -95,6 +103,8 @@ namespace PawAI.Garden.Scenery
         public static TreeModel Build(TreeKind kind, int seed, float scale = 1f, bool lowDetail = false)
         {
             if (kind == TreeKind.Pine) return BuildPine(seed, scale, lowDetail);
+            if (kind == TreeKind.TallPine) return BuildTallPine(seed, scale, lowDetail);
+            if (kind == TreeKind.GreatOak) return BuildGreatOak(seed, scale);
             Spec s = SpecOf(kind);
             if (lowDetail)   // cây ngoài rào: ít cành phụ, ít thẻ lá, thẻ to hơn (nhìn xa, phần lớn nằm ngoài camera)
             {
@@ -105,6 +115,7 @@ namespace PawAI.Garden.Scenery
             }
             var tm = new TreeModel { Kind = kind, Mesh = new MeshData("Tree_" + kind), TrunkRadius = s.TrunkR * scale };
             MeshData m = tm.Mesh;
+            if (s.Wild) m.LeafMat = SceneryMat.Wild;
             var rnd = new SceneryRng(seed * 7919 + (int)kind * 104729);
             Vector4 barkExtra = new Vector4(0.04f, 0f, s.Streak, 0.05f);
             PaintFn bark = BarkPaint(kind, s, seed);
@@ -114,7 +125,7 @@ namespace PawAI.Garden.Scenery
             var leanDir = new Vector3((float)Math.Cos(leanA), 0f, (float)Math.Sin(leanA));
             var trunk = new List<Vector3>();
             var trunkR = new List<float>();
-            int tn = lowDetail ? 7 : kind == TreeKind.Birch ? 18 : 11;
+            int tn = lowDetail ? 5 : kind == TreeKind.Birch ? 18 : 11;
             for (int i = 0; i <= tn; i++)
             {
                 float t = (float)Math.Pow(i / (float)tn, kind == TreeKind.Birch ? 1.0 : 1.35);   // dày vòng ở gốc cho rễ bạnh mượt
@@ -126,7 +137,7 @@ namespace PawAI.Garden.Scenery
             }
             float root0 = rnd.Range(0f, 6.28f);
             float roots = s.Flare * 0.42f;
-            Shapes.Tube(m, SceneryMat.Solid, trunk, trunkR, lowDetail ? 7 : 11, bark, capEnd: kind != TreeKind.Birch, extra: barkExtra,
+            Shapes.Tube(m, SceneryMat.Solid, trunk, trunkR, lowDetail ? 6 : 11, bark, capEnd: kind != TreeKind.Birch, extra: barkExtra,
                         shape: (u, v) => 1f + roots * (float)Math.Cos(u * 5f * 2f * Pi + root0) * (float)Math.Exp(-v * s.TrunkH / 0.14f) + 0.06f * (float)Math.Cos(u * 3f * 2f * Pi + v * 5f + root0));
             Vector3 top = trunk[tn];
             float topR = trunkR[tn];
@@ -147,11 +158,11 @@ namespace PawAI.Garden.Scenery
                 var dir = new Vector3((float)(Math.Cos(el) * Math.Cos(az)), (float)Math.Sin(el), (float)(Math.Cos(el) * Math.Sin(az)));
                 float len = s.BranchLen * scale * (leader ? (kind == TreeKind.Birch ? 0.35f : 0.72f) : rnd.Range(0.82f, 1.12f));
                 if (kind == TreeKind.Birch && !leader) len *= 0.45f + 0.75f * (1f - Math.Abs(order - 0.62f) * 1.3f);   // tán thon: dài nhất ở lưng chừng dưới
-                List<Vector3> path = Curve(start, dir, len, s.UpCurve, lowDetail ? 4 : 6, seed + b * 13, s.Wiggle * scale);
+                List<Vector3> path = Curve(start, dir, len, s.UpCurve, lowDetail ? 3 : 6, seed + b * 13, s.Wiggle * scale);
                 if (kind == TreeKind.Birch) for (int i = 0; i < path.Count; i++) { float t = i / (float)(path.Count - 1); path[i] -= new Vector3(0f, len * 0.42f * t * t * t, 0f); }   // đầu cành rủ
                 var radii = new List<float>();
                 for (int i = 0; i < path.Count; i++) radii.Add(Lerp(startR, 0.022f * scale, (float)Math.Pow(i / (float)(path.Count - 1), 0.8)));
-                Shapes.Tube(m, SceneryMat.Solid, path, radii, lowDetail ? 5 : 6, bark, capEnd: false, windBase: 0.03f, windTip: 0.18f, extra: barkExtra);
+                Shapes.Tube(m, SceneryMat.Solid, path, radii, lowDetail ? 4 : 6, bark, capEnd: false, windBase: 0.03f, windTip: 0.18f, extra: barkExtra);
                 Vector3 tip = path[path.Count - 1];
                 if (kind != TreeKind.Willow) clumps.Add(new KeyValuePair<Vector3, float>(tip + new Vector3(0f, 0.06f * scale, 0f), s.ClumpR * scale * rnd.Range(0.88f, 1.18f)));
                 if (!leader) tips.Add(tip);
@@ -168,7 +179,7 @@ namespace PawAI.Garden.Scenery
                     float sr = Lerp(startR, 0.022f * scale, st) * 0.6f;
                     var srad = new List<float>();
                     for (int i = 0; i < spath.Count; i++) srad.Add(Lerp(sr, 0.012f * scale, i / (float)(spath.Count - 1)));
-                    Shapes.Tube(m, SceneryMat.Solid, spath, srad, 5, bark, capEnd: false, windBase: 0.1f, windTip: 0.3f, extra: barkExtra);
+                    Shapes.Tube(m, SceneryMat.Solid, spath, srad, lowDetail ? 3 : 5, bark, capEnd: false, windBase: 0.1f, windTip: 0.3f, extra: barkExtra);
                     clumps.Add(new KeyValuePair<Vector3, float>(spath[spath.Count - 1] + new Vector3(0f, 0.04f * scale, 0f), s.ClumpR * scale * rnd.Range(0.74f, 0.98f)));
                 }
             }

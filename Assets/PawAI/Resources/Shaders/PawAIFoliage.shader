@@ -42,12 +42,13 @@ Shader "PawAI/Foliage"
             return alpha * (1.0 + mip * 0.25);
         }
 
-        float3 FoliageOffset(float3 positionWS, half weight)
+        // rootY = độ cao gốc cây trong lô lưới (UV1.x, SceneryMeshes.Lot ghi): cây trên đồi chỉ ngả theo chiều cao của chính nó, không theo độ cao quả đồi
+        float3 FoliageOffset(float3 positionWS, half weight, float rootY)
         {
             // cây dựng bằng code: tán ngả nhẹ theo độ cao (thân dùng shader khác nên ngả ít cho khỏi lệch tán / thân) + bụi rung khi bé chui vào
-            float height = positionWS.y - unity_ObjectToWorld._m13;
+            float height = positionWS.y - unity_ObjectToWorld._m13 - rootY;
             return PawAIWindEx(positionWS, weight, _WindScale, 0.0, _Flutter) + PawAIBend(positionWS, height, _WindScale * 0.35, 0.0) * weight +
-                   PawAIPetPush(positionWS, weight) + PawAIBushShake(positionWS, weight);
+                   PawAIPetPush(positionWS, weight) + PawAINearPush(positionWS, weight) + PawAIBushShake(positionWS, weight);
         }
         ENDHLSL
 
@@ -74,6 +75,7 @@ Shader "PawAI/Foliage"
                 float3 normalOS : NORMAL;
                 half4 color : COLOR;
                 float2 uv0 : TEXCOORD0;
+                float4 uv1 : TEXCOORD1;
             };
 
             struct Varyings
@@ -90,7 +92,7 @@ Shader "PawAI/Foliage"
             {
                 Varyings o = (Varyings)0;
                 float3 positionWS = TransformObjectToWorld(v.positionOS.xyz);
-                positionWS += FoliageOffset(positionWS, v.color.a);
+                positionWS += FoliageOffset(positionWS, v.color.a, v.uv1.x);
                 o.positionWS = positionWS;
                 o.positionCS = TransformWorldToHClip(positionWS);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
@@ -140,6 +142,7 @@ Shader "PawAI/Foliage"
                 float3 normalOS : NORMAL;
                 half4 color : COLOR;
                 float2 uv0 : TEXCOORD0;
+                float4 uv1 : TEXCOORD1;
             };
 
             struct ShadowVaryings
@@ -152,7 +155,7 @@ Shader "PawAI/Foliage"
             {
                 ShadowVaryings o;
                 float3 positionWS = TransformObjectToWorld(v.positionOS.xyz);
-                positionWS += FoliageOffset(positionWS, v.color.a);
+                positionWS += FoliageOffset(positionWS, v.color.a, v.uv1.x);
                 float3 normalWS = TransformObjectToWorldNormal(v.normalOS);
             #if defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
                 float3 lightDirectionWS = normalize(_LightPosition - positionWS);
@@ -195,6 +198,7 @@ Shader "PawAI/Foliage"
                 float4 positionOS : POSITION;
                 half4 color : COLOR;
                 float2 uv0 : TEXCOORD0;
+                float4 uv1 : TEXCOORD1;
             };
 
             struct DepthVaryings
@@ -208,7 +212,7 @@ Shader "PawAI/Foliage"
             {
                 DepthVaryings o;
                 float3 positionWS = TransformObjectToWorld(v.positionOS.xyz);
-                positionWS += FoliageOffset(positionWS, v.color.a);
+                positionWS += FoliageOffset(positionWS, v.color.a, v.uv1.x);
                 o.positionCS = TransformWorldToHClip(positionWS);
                 o.uv = v.uv0;
                 o.see = lerp(1.0, PawAISeeThrough(positionWS), _See);

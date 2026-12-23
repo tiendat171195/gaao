@@ -139,7 +139,7 @@ namespace PawAI.Tests
         {
             SceneryPlan p = Plan();
             foreach (PropKind k in Enum.GetValues(typeof(PropKind)))
-                Assert.Greater(p.Count(k), 0, "thiếu " + k);
+                if (k != PropKind.Custom) Assert.Greater(p.Count(k), 0, "thiếu " + k);
             Assert.AreEqual(1, p.Count(PropKind.House));
             Assert.AreEqual(2, p.Count(PropKind.GatePost), "cổng Thám hiểm có 2 cột");
             Assert.GreaterOrEqual(p.Count(PropKind.FarTree), 150, "rừng ngoài rào đủ dày");

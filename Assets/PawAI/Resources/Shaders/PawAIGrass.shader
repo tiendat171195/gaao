@@ -24,7 +24,7 @@ Shader "PawAI/Grass"
 
         float3 GrassOffset(float3 positionWS, half weight)
         {
-            return PawAIWind(positionWS, weight, _WindScale) + PawAIPetPush(positionWS, weight);
+            return PawAIWind(positionWS, weight, _WindScale) + PawAIPetPush(positionWS, weight) + PawAINearPush(positionWS, weight);
         }
         ENDHLSL
 

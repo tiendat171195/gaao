@@ -8,9 +8,10 @@ namespace PawAI.Garden.Scenery
     /// Vật liệu của 1 phần lưới cảnh vật (Unity: mỗi loại 1 material dùng chung cho cả vườn).
     /// Solid = gỗ / đá / vỏ cây / mái nhà (màu đỉnh + vân chi tiết), Foliage = lá / hoa dạng thẻ có lỗ (cắt theo alpha của ảnh lá, 2 mặt, lay theo gió),
     /// Grass = lá cỏ (2 mặt, lay theo gió, rạp xuống khi bé đi qua), Water = mặt nước trong suốt, Glow = tự sáng (đèn, kính cửa sổ ban đêm),
-    /// Terrain = mặt đất (màu đỉnh trộn cỏ / đất / cát / đá + vân chi tiết + tối dần dưới nước), Sky = vòm trời (không sương, không bóng).
+    /// Terrain = mặt đất (màu đỉnh trộn cỏ / đất / cát / đá + vân chi tiết + tối dần dưới nước), Sky = vòm trời (không sương, không bóng),
+    /// Wild = như Foliage nhưng dùng bảng ảnh cây cỏ hoang của tuyến đi dạo (WildCell, FoliageWild.png).
     /// </summary>
-    public enum SceneryMat : byte { Solid = 0, Foliage = 1, Grass = 2, Water = 3, Glow = 4, Terrain = 5, Sky = 6 }
+    public enum SceneryMat : byte { Solid = 0, Foliage = 1, Grass = 2, Water = 3, Glow = 4, Terrain = 5, Sky = 6, Wild = 7 }
 
     /// <summary>
     /// Lưới cảnh vật C# thuần (Phase 21): vị trí, pháp tuyến, màu đỉnh, UV, tam giác chia theo vật liệu.
@@ -31,6 +32,9 @@ namespace PawAI.Garden.Scenery
         public readonly List<int>[] Tris;
 
         public string Name;
+
+        /// <summary>Bảng ảnh lá đang dùng cho các mảnh ghép <see cref="Leafage"/>: Foliage (vườn) hoặc Wild (cây cỏ hoang).</summary>
+        public SceneryMat LeafMat = SceneryMat.Foliage;
 
         public MeshData(string name = null)
         {

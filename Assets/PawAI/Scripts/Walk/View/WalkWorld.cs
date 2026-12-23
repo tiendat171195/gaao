@@ -22,7 +22,8 @@ namespace PawAI.Walk.View
         public sealed class Prepared
         {
             public WalkScene Scene;
-            public List<MeshData> Big, Small, Far;
+            public List<SceneryMeshes.CellLots> Big;
+            public List<MeshData> Small, Far;
             public MeshData Dome, Clouds, Mountains;
             public HashSet<string> Models;
             public string Key;
@@ -85,8 +86,8 @@ namespace PawAI.Walk.View
                 Scene = scene,
                 Models = models,
                 Key = key,
-                Big = SceneryMeshes.Batch(scene.Items, BigCell, it => it.Kind != PropKind.FarTree && Generated(it) && !SceneryCatalog.IsSmall(it.Kind), "WalkProps"),
-                Small = SceneryMeshes.Batch(scene.Items, SmallCell, it => Generated(it) && SceneryCatalog.IsSmall(it.Kind), "WalkPlants"),
+                Big = SceneryMeshes.BatchLod(scene.Items, BigCell, it => it.Kind != PropKind.FarTree && Generated(it) && !SceneryCatalog.IsSmall(it), "WalkProps"),
+                Small = SceneryMeshes.Batch(scene.Items, SmallCell, it => Generated(it) && SceneryCatalog.IsSmall(it), "WalkPlants"),
                 Far = SceneryMeshes.Batch(scene.Items, FarCell, it => it.Kind == PropKind.FarTree, "WalkFarTrees"),
                 Dome = SkyGen.Dome(SkyRadius),
                 Clouds = SkyGen.Clouds(61, 16, CloudRadius),
@@ -135,8 +136,10 @@ namespace PawAI.Walk.View
             foreach (MeshData tile in s.Ground) SceneryUnity.Spawn(tile, ground, null, ShadowCastingMode.Off);
             SceneryUnity.Spawn(s.FarGround, ground, "FarHills", ShadowCastingMode.Off);
             SceneryUnity.Spawn(s.Stream, ground, "Stream", ShadowCastingMode.Off);
+            SceneryUnity.Spawn(s.Falls, ground, "Falls", ShadowCastingMode.Off);
             SceneryUnity.Spawn(s.Pond, ground, "Pond", ShadowCastingMode.Off);
-            SceneryUnity.Spawn(s.Structures, transform, "Structures", ShadowCastingMode.On);
+            Transform built = Prim.Group(transform, "Structures");
+            foreach (MeshData m in s.Structures) AddLod(SceneryUnity.Spawn(m, built, m.Name, ShadowCastingMode.On), null, 120f, 120f);
 
             // trời: vòm + mây + núi đi theo camera (luôn ở chân trời)
             _sky = Prim.Group(transform, "Sky");
@@ -144,8 +147,8 @@ namespace PawAI.Walk.View
 
             // cây bụi dựng bằng code: lô lớn tắt khi rất xa (sương đã che), lô nhỏ (hoa, nấm, đá cuội) tắt sớm hơn
             Transform props = Prim.Group(transform, "Props");
-            foreach (MeshData b in p.Big) AddLod(SceneryUnity.Spawn(b, props, null, ShadowCastingMode.On), null, 150f, 150f);
             bool low = LowEnd;
+            foreach (SceneryMeshes.CellLots c in p.Big) AddLots(c, props, low ? 14f : 22f, 150f);
             float smallMax = low ? 38f : 52f;
             foreach (MeshData b in p.Small) AddLod(SceneryUnity.Spawn(b, props, null, ShadowCastingMode.Off), null, smallMax, smallMax);
             foreach (MeshData b in p.Far) SceneryUnity.Spawn(b, props, null, ShadowCastingMode.Off);
@@ -158,6 +161,7 @@ namespace PawAI.Walk.View
                 if (it.Kind == PropKind.FarTree || !p.Models.Contains(it.Slot)) continue;
                 Transform holder = SceneryModels.Place(it, SceneryModels.Pick(it), models);
                 holder.localPosition = new Vector3(it.Pos.X, it.Pos.Y, it.Pos.Z);
+                Hide(holder, it.Slot, low);
                 placed++;
             }
             // đồ trên đường có model (ghế, đèn, biển, rào, sen, gốc rêu, hoa dại): game tự khớp cỡ, mặt trước nhìn theo Yaw
@@ -169,7 +173,11 @@ namespace PawAI.Walk.View
                 holder.localRotation = Quaternion.Euler(0f, pl.Yaw, 0f);
                 if (pl.Length > 0f)   // đoạn rào: giãn trục X cho khít 2 đầu (cỡ chuẩn 2 m)
                     holder.localScale = new Vector3(pl.Length / FenceModelLength, 1f, 1f);
-                if (PropModels.Mount(pl.Slot, holder, pl.Seed) != null) placed++;
+                if (PropModels.Mount(pl.Slot, holder, pl.Seed) != null)
+                {
+                    placed++;
+                    Hide(holder, pl.Slot, low);
+                }
                 else Destroy(holder.gameObject);
             }
             if (placed > 0) SceneryModels.Batch(models);
@@ -197,6 +205,37 @@ namespace PawAI.Walk.View
                 if (l.Near != null) l.Near.SetActive(false);
                 if (l.Far != null) l.Far.SetActive(false);
             }
+        }
+
+        /// <summary>Model lẻ (đèn, ghế, rào, nấm...) tắt khi camera ở xa: món nhỏ tắt sớm.</summary>
+        private void Hide(Transform holder, string slot, bool low)
+        {
+            float max = slot == "Plant_Mushroom" || slot == "Walk_Dandelion" ? 26f : slot == "Walk_Lotus" || slot == "Walk_MossStump" || slot == "Walk_Fence" ? 45f : 62f;
+            if (low) max *= 0.75f;
+            _lods.Add(new Lod { Center = holder.localPosition, Near = holder.gameObject, NearMax = max, FarMax = max });
+        }
+
+        /// <summary>1 ô cây + đá: camera gần (`nearMax`) vẽ bản nhiều chi tiết, xa vẽ bản nhẹ, xa hơn nữa thì tắt.</summary>
+        private void AddLots(SceneryMeshes.CellLots c, Transform parent, float nearMax, float farMax)
+        {
+            var b = new Bounds();
+            GameObject Group(List<MeshData> lots, string name)
+            {
+                var g = new GameObject(name);
+                g.transform.SetParent(parent, false);
+                foreach (MeshData m in lots)
+                {
+                    GameObject go = SceneryUnity.Spawn(m, g.transform, null, ShadowCastingMode.On);
+                    if (go == null) continue;
+                    Bounds one = go.GetComponent<MeshFilter>().sharedMesh.bounds;
+                    if (b.size.sqrMagnitude < 1e-6f) b = one;
+                    else b.Encapsulate(one);
+                }
+                g.SetActive(false);
+                return g;
+            }
+            GameObject near = Group(c.Near, "Near"), far = Group(c.Far, "Far");
+            _lods.Add(new Lod { Center = b.center, Near = near, Far = far, NearMax = nearMax, FarMax = farMax });
         }
 
         /// <summary>Lô lưới tắt khi camera xa hơn `max` (tâm lấy theo khung bao, toạ độ trong cảnh).</summary>

@@ -80,8 +80,10 @@ namespace PawAI.Garden
     /// chỗ qua suối, độ cao mặt đất. Tuyến đầu "Đồi Cỏ và Suối" (GDD G51): đồng cỏ hoa → ngã rẽ 1 (ven suối qua đá bước / đồi cỏ gió
     /// qua cầu gỗ) → bìa rừng thông → đỉnh đồi có ghế (nhìn xuống thấy vườn nhà) → ngã rẽ 2 (dốc về vườn / vòng qua ao) → cổng vườn.
     /// Toạ độ: cổng vườn ở gốc, +Z = hướng bắt đầu đi (bắc), vườn nhà ở phía −Z.
+    /// 23/12 (Dat: "mang tính khám phá chữa lành"): đường mòn hẹp lại, đi sát bờ suối + bờ ao hơn; rẽ ra 8 "chốn nhỏ" ẩn, vách đá + thác ở nguồn suối
+    /// (WalkNooks.cs).
     /// </summary>
-    public sealed class WalkMap
+    public sealed partial class WalkMap
     {
         public const float StreamSpan = 12f;
 
@@ -132,15 +134,15 @@ namespace PawAI.Garden
             m.Gate = 0;
 
             m.Edge(0, 1, "Đồng cỏ hoa", V(0f, 0f), V(-3f, 12f), V(3f, 25f), V(-2f, 38f), V(3f, 50f), V(2f, 62f));
-            m.Edge(1, 2, "Ven suối", V(2f, 62f), V(-6f, 72f), V(-14f, 80f), V(-22f, 84f), V(-32f, 86.5f), V(-40f, 87f), V(-46f, 87.2f),
-                   V(-46f, 92.8f), V(-40f, 96.5f), V(-28f, 99f), V(-14f, 104f), V(0f, 110f));
+            m.Edge(1, 2, "Ven suối", V(2f, 62f), V(-6f, 72f), V(-14f, 81f), V(-22f, 85.6f), V(-31f, 88f), V(-38f, 87.2f), V(-43f, 85.7f), V(-45.6f, 86f),
+                   V(-46f, 87.6f), V(-46f, 90f), V(-46f, 92.4f), V(-44.8f, 94.4f), V(-39.5f, 96.6f), V(-28f, 99f), V(-14f, 104f), V(0f, 110f));
             m.Edge(1, 2, "Đồi cỏ gió", V(2f, 62f), V(14f, 66f), V(26f, 70f), V(34f, 75f), V(32f, 81f), V(26.5f, 83.5f), V(25.5f, 92.5f),
                    V(18f, 99f), V(8f, 105f), V(0f, 110f));
-            m.Edge(2, 3, "Bìa rừng thông", V(0f, 110f), V(-12f, 117f), V(-28f, 121f), V(-44f, 118f), V(-56f, 111f), V(-66f, 104f),
-                   V(-72f, 94f), V(-75f, 84f), V(-72f, 72f));
+            m.Edge(2, 3, "Bìa rừng thông", V(0f, 110f), V(-12f, 117f), V(-28f, 121f), V(-44f, 118f), V(-57f, 113.5f), V(-70f, 108.5f),
+                   V(-80f, 98.5f), V(-79.5f, 86f), V(-72f, 72f));
             m.Edge(3, 4, "Đỉnh đồi", V(-72f, 72f), V(-70f, 66f), V(-66f, 60f));
             m.Edge(4, 0, "Dốc về vườn", V(-66f, 60f), V(-54f, 47f), V(-40f, 33f), V(-26f, 20f), V(-13f, 9f), V(0f, 0f));
-            m.Edge(4, 0, "Vòng qua ao", V(-66f, 60f), V(-73f, 47f), V(-71f, 34f), V(-68f, 24f), V(-60f, 16f), V(-48f, 14f), V(-35f, 11f),
+            m.Edge(4, 0, "Vòng qua ao", V(-66f, 60f), V(-73f, 47f), V(-71f, 35f), V(-67f, 25f), V(-60f, 17.6f), V(-48f, 14f), V(-35f, 11f),
                    V(-20f, 6f), V(0f, 0f));
             m.Start = 0;
 
@@ -161,26 +163,27 @@ namespace PawAI.Garden
             m.Spot(0, WalkSpotKind.Flowers, V(2.6f, 10f), V(4.6f, 11f));
             m.Spot(0, WalkSpotKind.Butterflies, V(1.6f, 30f), V(5f, 31.5f));
             m.Spot(0, WalkSpotKind.Dandelions, V(-1.4f, 46f), V(-4.4f, 47f));
-            m.Spot(1, WalkSpotKind.StreamBank, V(-22f, 86f), V(-22f, 89.5f));
-            m.Spot(1, WalkSpotKind.StreamDrink, V(-32f, 88.4f), V(-32f, 91.2f));
-            m.Spot(1, WalkSpotKind.Reeds, V(-40.5f, 88.4f), V(-42f, 89.6f));
-            m.Spot(1, WalkSpotKind.SteppingStones, V(-43f, 95.6f), V(-47f, 90f));
+            m.Spot(1, WalkSpotKind.StreamBank, V(-22.6f, 87.2f), V(-23f, 90f));
+            m.Spot(1, WalkSpotKind.StreamDrink, V(-31.4f, 89.6f), V(-31.8f, 91.6f));
+            m.Spot(1, WalkSpotKind.Reeds, V(-39.6f, 88.9f), V(-41f, 90.2f));
+            m.Spot(1, WalkSpotKind.SteppingStones, V(-41f, 97f), V(-44.6f, 92.4f));
             m.Spot(2, WalkSpotKind.TallGrass, V(19f, 69.4f), V(21f, 72.5f));
-            m.Spot(2, WalkSpotKind.BigRock, V(35.6f, 73.4f), V(38.4f, 72.6f));
+            m.Spot(2, WalkSpotKind.BigRock, V(27f, 72.2f), V(26f, 74.8f));
             m.Spot(2, WalkSpotKind.Bridge, V(26f, 88.2f), V(31f, 89f));
             m.Spot(2, WalkSpotKind.Wildflowers, V(12.6f, 103.6f), V(14.8f, 101.5f));
             m.Spot(3, WalkSpotKind.PineTrunk, V(-12f, 118.6f), V(-11.4f, 121f));
             m.Spot(3, WalkSpotKind.Mushrooms, V(-28f, 122.6f), V(-29.2f, 124.6f));
             m.Spot(3, WalkSpotKind.Pinecones, V(-49.8f, 116.4f), V(-51f, 119f));
-            m.Spot(3, WalkSpotKind.Clearing, V(-73.6f, 91f), V(-78.5f, 93f));
-            m.Spot(3, WalkSpotKind.Willow, V(-75.6f, 79f), V(-78f, 78.4f));
+            m.Spot(3, WalkSpotKind.Clearing, V(-81.8f, 92.6f), V(-86f, 94f));
+            m.Spot(3, WalkSpotKind.Willow, V(-79.6f, 82f), V(-82.2f, 81.2f));
             m.Spot(4, WalkSpotKind.Bench, V(-70.4f, 69f), V(-58f, 58f), true);
             m.Spot(5, WalkSpotKind.Wildflowers, V(-45.6f, 40.4f), V(-43.6f, 42.6f));
             m.Spot(5, WalkSpotKind.Meadow, V(-19.4f, 15.6f), V(-17f, 18f));
-            m.Spot(6, WalkSpotKind.Pond, V(-64.6f, 20.4f), V(-60.5f, 24.5f));
+            m.Spot(6, WalkSpotKind.Pond, V(-63.2f, 21.8f), V(-59.8f, 25f));
             m.Spot(6, WalkSpotKind.Bench, V(-52f, 16.2f), V(-56f, 23f), true);
             m.Spot(6, WalkSpotKind.Flowers, V(-34.6f, 12.6f), V(-33f, 15f));
 
+            m.AddNooks();
             m.Finish();
             return m;
         }
@@ -240,13 +243,14 @@ namespace PawAI.Garden
                 float a = StreamCum[i];
                 level = Math.Min(level, Raw(Stream[i].X, Stream[i].Y) - 0.32f);
                 StreamLevel[i] = level;
-                StreamHalf[i] = Lerp(0.55f, 1.15f, Smooth(0f, 8f, a)) + 0.55f * Smooth(60f, 150f, a) + 0.18f * (Fbm(a * 0.08f, 3f, 2, 7411) - 0.5f);
+                StreamHalf[i] = Lerp(1.15f, 1.9f, Smooth(6f, 1.6f, a)) + 0.55f * Smooth(60f, 150f, a) + 0.18f * (Fbm(a * 0.08f, 3f, 2, 7411) - 0.5f);   // 23/12: nguồn = vũng nước rộng dưới chân thác
                 if (i + 1 < n) _stream.Add(Stream[i], Stream[i + 1], 0, StreamCum[i]);
             }
             for (int pass = 0; pass < 3; pass++)   // làm mượt mực nước (vẫn không tăng)
                 for (int i = 1; i + 1 < n; i++)
                     StreamLevel[i] = Math.Min(StreamLevel[i - 1], (StreamLevel[i - 1] + StreamLevel[i] + StreamLevel[i + 1]) / 3f);
             PondLevel = Raw(PondCenter.X, PondCenter.Y) - 0.28f;
+            FinishNooks();
         }
 
         // ------------------------------------------------------------------ đồ thị
@@ -379,7 +383,7 @@ namespace PawAI.Garden
             float gate = Smooth(4f, 26f, (float)Math.Sqrt(x * x + (z + 8f) * (z + 8f)));   // vườn nhà + cổng: phẳng
             float h = (Fbm(x * 0.025f + 3f, z * 0.025f - 1f, 3, 7001) - 0.5f) * 2.6f * gate;
             h += 8f * Bump(x, z, -76f, 74f, 38f);   // đồi tây (đỉnh đồi có ghế)
-            h += 3.2f * Bump(x, z, 37f, 75f, 15f);    // gò cỏ đông (đồi cỏ gió)
+            h += 3.6f * Bump(x, z, 43f, 71f, 17f);    // gò cỏ đông (đồi cỏ hồng, cây cô đơn trên đỉnh)
             h += 3.6f * Smooth(112f, 150f, z) * (0.8f + 0.4f * Fbm(x * 0.03f, 4f, 2, 7003));   // sườn rừng thông
             float bx = Math.Max(Math.Max(-100f - x, x - 62f), 0f), bz = Math.Max(Math.Max(-30f - z, z - 140f), 0f);
             float outside = (float)Math.Sqrt(bx * bx + bz * bz);
@@ -387,7 +391,7 @@ namespace PawAI.Garden
             return h;
         }
 
-        /// <summary>Độ cao mặt đất (đã khoét lòng suối + bờ, lòng ao).</summary>
+        /// <summary>Độ cao mặt đất (đã khoét lòng suối + bờ, lòng ao, đắp vách thác).</summary>
         public float Height(float x, float z)
         {
             float h = Raw(x, z);
@@ -405,7 +409,24 @@ namespace PawAI.Garden
                 float target = dp < r ? PondLevel - 0.75f * (1f - (dp / r) * (dp / r)) - 0.06f : PondLevel + 0.08f + (dp - r) * 0.14f;
                 h = Lerp(h, target, Smooth(r + 8f, r + 1.2f, dp));
             }
-            return h;
+            return h + Cliff(x, z) + Shoulder(x, z, ds < StreamSpan ? ds - StreamHalfAt(along) : 99f, dp - PondRadius);
+        }
+
+        /// <summary>
+        /// Gờ cỏ 2 bên đường mòn (23/12): đường nhiều chân đi nên lõm xuống, hai bên nhô 6–18 cm rồi thoải dần ra đồng. Sát nước, cổng vườn, chốn nhỏ thì không có gờ.
+        /// </summary>
+        private float Shoulder(float x, float z, float toStream, float toPond)
+        {
+            if (_path == null || z < 1f) return 0f;
+            float d = PathDistance(x, z, 6.5f, out int edge, out float s);
+            if (edge < 0 || d > 6.5f) return 0f;
+            float half = PathHalf(edge, s), up = Smooth(half + 0.02f, half + 0.75f, d) * Smooth(6.5f, 2.2f, d);
+            if (up <= 0f) return 0f;
+            float gap = 9f;   // cách cầu, bậc đá, cầu ao: sát đó đất bằng
+            var q = new Vector2(x, z);
+            foreach (WalkCrossing c in Crossings) gap = Math.Min(gap, SegmentDistance(q, c.A, c.B, out _) - c.Width * 0.5f);
+            foreach (WalkDeck k in Decks) gap = Math.Min(gap, SegmentDistance(q, k.A, k.B, out _) - k.Width * 0.5f);
+            return (0.06f + 0.24f * Smooth(0.32f, 0.72f, Fbm(x * 0.13f + 11f, z * 0.13f, 2, 7011))) * up * Smooth(0.6f, 2.6f, Math.Min(toStream, toPond)) * Smooth(1f, 7f, z) * Smooth(0.2f, 1.6f, gap);
         }
 
         /// <summary>Có nước ở (x, z) không (suối / ao); `surface` = mặt nước.</summary>
@@ -442,6 +463,8 @@ namespace PawAI.Garden
                     h = Math.Max(h, StreamLevelAt(along) + 0.07f);
                 }
             }
+            foreach (WalkDeck d in Decks)
+                if (SegmentDistance(p, d.A, d.B, out _) < d.Width * 0.5f + 0.1f) h = Math.Max(h, d.Y);
             return h;
         }
 
@@ -470,6 +493,8 @@ namespace PawAI.Garden
         {
             foreach (WalkCrossing c in Crossings)
                 if (SegmentDistance(q, c.A, c.B, out _) < c.Width * 0.5f + 0.2f) return true;
+            foreach (WalkDeck d in Decks)
+                if (SegmentDistance(q, d.A, d.B, out _) < d.Width * 0.5f + 0.1f) return true;
             return false;
         }
 

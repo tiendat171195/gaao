@@ -55,6 +55,30 @@ namespace PawAI.Garden.Scenery
     }
 
     /// <summary>
+    /// Ô trong bảng ảnh cây cỏ hoang Resources/Garden/Textures/FoliageWild.png (23/12, tuyến đi dạo), chụp bằng Tools/Blender/walk_leaves.py — cùng khuôn với
+    /// <see cref="LeafCell"/>. Lưới dùng ô này phải đặt `MeshData.LeafMat = SceneryMat.Wild`.
+    /// </summary>
+    public static class WildCell
+    {
+        private static Vector4 C(float x, float y, float s = 1f) => new Vector4(x * 0.25f, y * 0.25f, (x + s) * 0.25f, (y + s) * 0.25f);
+
+        /// <summary>Túm lá thông ba lá (nhìn từ đầu cành) / chùm lá phong đỏ / cỏ hồng / cỏ lau (mọc từ mép dưới).</summary>
+        public static readonly Vector4 PineTuft = C(0, 0), Maple = C(1, 0), Muhly = C(2, 0), Silver = C(3, 0);
+        /// <summary>Hoa cánh bướm / lupin / dã quỳ (mọc từ mép dưới) / tử đằng (rủ từ mép trên).</summary>
+        public static readonly Vector4 Cosmos = C(0, 1), Lupine = C(1, 1), DaQuy = C(2, 1), Wisteria = C(3, 1);
+        /// <summary>Thảm cỏ ba lá, lá kim rụng + quả thông (nhìn từ trên) / dây leo rủ từ mép trên / cỏ hoa đồng nội lẫn lộn.</summary>
+        public static readonly Vector4 Clover = C(0, 2), Needles = C(1, 2), Vine = C(2, 2), Mix = C(3, 2);
+        /// <summary>Anh túc / diên vĩ / bồ công anh.</summary>
+        public static readonly Vector4 Poppy = C(0, 3), Iris = C(1, 3), Dandelion = C(2, 3);
+        /// <summary>Nhìn từ trên: lá phong rụng, đệm rêu, bèo tấm, cánh tử đằng rụng.</summary>
+        public static readonly Vector4 MapleFallen = C(3, 3, 0.5f), Moss = C(3.5f, 3, 0.5f), Duckweed = C(3, 3.5f, 0.5f), VioletPetals = C(3.5f, 3.5f, 0.5f);
+        /// <summary>Phần lá mảnh (không bông) ở gốc ô cỏ lau.</summary>
+        public static readonly Vector4 Blades = new Vector4(0.75f, 0f, 1f, 0.125f);
+        /// <summary>1 quả thông / 1 chùm bồ công anh lẻ cắt từ ô lớn (nhìn từ trên).</summary>
+        public static readonly Vector4 Cone = new Vector4(0.3945f, 0.6328f, 0.4336f, 0.6719f);
+    }
+
+    /// <summary>
     /// Mảnh ghép tán lá (22/12, C# thuần): thẻ lá phồng, dải lá uốn cong, bông tròn, khóm mọc từ gốc. Dùng cho cây, bụi, dương xỉ, khóm hoa, cây thủy sinh.
     /// </summary>
     public static class Leafage
@@ -75,7 +99,7 @@ namespace PawAI.Garden.Scenery
             Vert(m, low + right + up, 1f, 1f);
             Vert(m, low + right - up, 1f, 0f);
             Vert(m, c + face * (half * bulge * 0.45f), 0.5f, 0.5f);
-            for (int k = 0; k < 4; k++) m.AddTri(SceneryMat.Foliage, first + k, first + (k + 1) % 4, first + 4);
+            for (int k = 0; k < 4; k++) m.AddTri(m.LeafMat, first + k, first + (k + 1) % 4, first + 4);
 
             void Vert(MeshData mm, Vector3 p, float u, float v)
             {
@@ -113,7 +137,7 @@ namespace PawAI.Garden.Scenery
                 for (int k = 0; k + 1 < cols; k++)
                 {
                     int a = first + i * cols + k, b = a + cols;
-                    m.AddQuad(SceneryMat.Foliage, a, b, b + 1, a + 1);
+                    m.AddQuad(m.LeafMat, a, b, b + 1, a + 1);
                 }
         }
 
@@ -138,9 +162,9 @@ namespace PawAI.Garden.Scenery
             for (int k = 0; k < sides; k++)
             {
                 int a = first + 1 + k, b = first + 1 + (k + 1) % sides, d = first + 1 + sides + k, e = first + 1 + sides + (k + 1) % sides;
-                m.AddTri(SceneryMat.Foliage, first, a, b);
-                m.AddTri(SceneryMat.Foliage, a, d, b);
-                m.AddTri(SceneryMat.Foliage, b, d, e);
+                m.AddTri(m.LeafMat, first, a, b);
+                m.AddTri(m.LeafMat, a, d, b);
+                m.AddTri(m.LeafMat, b, d, e);
             }
         }
 
@@ -171,8 +195,8 @@ namespace PawAI.Garden.Scenery
                     m.AddVertex(p - side * (w * 0.5f), n, col, LeafCell.At(cell, 0f, t));
                     m.AddVertex(p + side * (w * 0.5f), n, col, LeafCell.At(cell, 1f, t));
                 }
-                m.AddQuad(SceneryMat.Foliage, first, first + 2, first + 3, first + 1);
-                m.AddQuad(SceneryMat.Foliage, first + 2, first + 4, first + 5, first + 3);
+                m.AddQuad(m.LeafMat, first, first + 2, first + 3, first + 1);
+                m.AddQuad(m.LeafMat, first + 2, first + 4, first + 5, first + 3);
             }
         }
 
@@ -190,7 +214,7 @@ namespace PawAI.Garden.Scenery
                 Vector4 c0 = Pal.WithA(LeafCell.Tint(0.6f, 0.62f, 0.45f), 0f), c1 = Pal.WithA(LeafCell.Tint(0.95f, 1f, 0.7f), wind);
                 int s0 = m.AddVertex(root - w, Vector3.UnitY, c0, uv), s1 = m.AddVertex(root + w, Vector3.UnitY, c0, uv);
                 int s2 = m.AddVertex(top + w * 0.7f, Vector3.UnitY, c1, uv), s3 = m.AddVertex(top - w * 0.7f, Vector3.UnitY, c1, uv);
-                m.AddQuad(SceneryMat.Foliage, s0, s1, s2, s3);
+                m.AddQuad(m.LeafMat, s0, s1, s2, s3);
             }
             float r = HeadRadius(head) * size * 1.12f;   // ảnh chừa mép trống quanh bông
             Vector3 x = Vector3.Normalize(Vector3.Cross(Math.Abs(face.Z) < 0.95f ? Vector3.UnitZ : Vector3.UnitX, face)), y = Vector3.Cross(face, x);
@@ -199,46 +223,49 @@ namespace PawAI.Garden.Scenery
             Vector4 cell = LeafCell.Head(head), col = Pal.WithA(tint, wind);
             int i0 = m.AddVertex(top - a - b, n, col, LeafCell.At(cell, 0f, 0f)), i1 = m.AddVertex(top - a + b, n, col, LeafCell.At(cell, 0f, 1f));
             int i2 = m.AddVertex(top + a + b, n, col, LeafCell.At(cell, 1f, 1f)), i3 = m.AddVertex(top + a - b, n, col, LeafCell.At(cell, 1f, 0f));
-            m.AddQuad(SceneryMat.Foliage, i0, i1, i2, i3);
+            m.AddQuad(m.LeafMat, i0, i1, i2, i3);
         }
 
         /// <summary>Khóm dương xỉ: `fronds` tàu lá tỏa quanh gốc, vồng lên rồi rủ xuống.</summary>
-        public static void Fern(MeshData m, Vector3 root, SceneryRng rnd, float size, int fronds, Vector4 tint)
+        /// <remarks>`low` = tàu lá phẳng ít đốt (khóm ở xa); `upright` > 1 = tàu lá vươn cao.</remarks>
+        public static void Fern(MeshData m, Vector3 root, SceneryRng rnd, float size, int fronds, Vector4 tint, bool low = false, float upright = 1f)
         {
+            int n = low ? 4 : 5;
             float a0 = rnd.Range(0f, 2f * Pi);
             for (int k = 0; k < fronds; k++)
             {
                 float a = a0 + k * 2.39996f + rnd.Range(-0.2f, 0.2f), inner = k / (float)fronds;
-                float len = size * rnd.Range(0.85f, 1.1f) * (1.05f - 0.35f * inner), rise = 0.55f + 0.5f * inner;
+                float len = size * rnd.Range(0.85f, 1.1f) * (1.05f - 0.35f * inner), rise = (0.55f + 0.5f * inner) * upright;
                 var o = new Vector3((float)Math.Cos(a), 0f, (float)Math.Sin(a));
-                var path = new Vector3[5];
-                for (int i = 0; i < 5; i++)
+                var path = new Vector3[n];
+                for (int i = 0; i < n; i++)
                 {
-                    float t = i * 0.25f;
+                    float t = i / (float)(n - 1);
                     path[i] = root + o * (len * (0.03f + 0.86f * t)) + new Vector3(0f, len * (rise * (1.5f * t - 1.35f * t * t) + 0.02f), 0f);
                 }
                 Vector4 c = Pal.Mul(Pal.Vary(tint, rnd.Range(-1f, 1f), 0.03f, 0.1f), 0.86f + 0.2f * inner);
-                Ribbon(m, path, new Vector3(-o.Z, 0f, o.X), len * 0.46f, LeafCell.Frond(k % 2 == 1), Pal.Mul(c, 0.55f), c, 0f, 0.7f, new Vector3(0f, 1f, 0f), 0.22f);
+                Ribbon(m, path, new Vector3(-o.Z, 0f, o.X), len * 0.46f, LeafCell.Frond(k % 2 == 1), Pal.Mul(c, 0.55f), c, 0f, 0.7f, new Vector3(0f, 1f, 0f), low ? 0f : 0.22f);
             }
         }
 
         /// <summary>Khóm ngọc trâm (lá to viền kem / xanh lam) mọc chỗ râm.</summary>
-        public static void Hosta(MeshData m, Vector3 root, SceneryRng rnd, float size, int leaves, bool blue, Vector4 tint)
+        public static void Hosta(MeshData m, Vector3 root, SceneryRng rnd, float size, int leaves, bool blue, Vector4 tint, bool low = false)
         {
+            int n = low ? 4 : 5;
             float a0 = rnd.Range(0f, 2f * Pi);
             for (int k = 0; k < leaves; k++)
             {
                 float a = a0 + k * 2.39996f + rnd.Range(-0.2f, 0.2f), inner = k / (float)leaves;
                 float len = size * rnd.Range(0.88f, 1.1f) * (1f - 0.25f * inner), rise = 0.42f + 0.75f * inner;
                 var o = new Vector3((float)Math.Cos(a), 0f, (float)Math.Sin(a));
-                var path = new Vector3[5];
-                for (int i = 0; i < 5; i++)
+                var path = new Vector3[n];
+                for (int i = 0; i < n; i++)
                 {
-                    float t = i * 0.25f;
+                    float t = i / (float)(n - 1);
                     path[i] = root + o * (len * (0.04f + (0.95f - 0.4f * inner) * t)) + new Vector3(0f, len * (rise * (1.45f * t - 1.15f * t * t) + 0.02f), 0f);
                 }
                 Vector4 c = Pal.Mul(Pal.Vary(tint, rnd.Range(-1f, 1f), 0.02f, 0.08f), 0.84f + 0.22f * inner);
-                Ribbon(m, path, new Vector3(-o.Z, 0f, o.X), len * 0.62f, LeafCell.Half(LeafCell.Hosta, blue), Pal.Mul(c, 0.5f), c, 0f, 0.35f, new Vector3(0f, 1f, 0f), 0.28f);
+                Ribbon(m, path, new Vector3(-o.Z, 0f, o.X), len * 0.62f, LeafCell.Half(LeafCell.Hosta, blue), Pal.Mul(c, 0.5f), c, 0f, 0.35f, new Vector3(0f, 1f, 0f), low ? 0f : 0.28f);
             }
         }
 
@@ -259,8 +286,8 @@ namespace PawAI.Garden.Scenery
             for (int k = 0; k < sides; k++)
             {
                 int a = first + 1 + k, b = first + 1 + (k + 1) % sides, d = a + sides, e = b + sides;
-                m.AddTri(SceneryMat.Foliage, first, a, b);
-                m.AddQuad(SceneryMat.Foliage, a, d, e, b);
+                m.AddTri(m.LeafMat, first, a, b);
+                m.AddQuad(m.LeafMat, a, d, e, b);
             }
         }
     }

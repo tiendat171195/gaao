@@ -10,6 +10,8 @@ namespace PawAI.Garden.Scenery
     {
         Tree = 0, Bush = 1, Rock = 2, Flower = 3, Reeds = 4, LilyPad = 5, Mushroom = 6, SteppingStone = 7,
         FencePost = 8, FenceRails = 9, GatePost = 10, House = 11, FarTree = 12, Lotus = 13, Clump = 14,
+        /// <summary>Món tự mang lưới (<see cref="SceneryItem.Mesh"/>, toạ độ quanh Pos): vách đá, thảm cánh hoa bám dốc, khúc gỗ... Flag = món sát đất, không đổ bóng.</summary>
+        Custom = 15,
     }
 
     /// <summary>
@@ -38,6 +40,8 @@ namespace PawAI.Garden.Scenery
         public bool Inside;
         /// <summary>Cây trong vườn: lưới + chỗ chim đậu (dựng sẵn để game biết cành ở đâu).</summary>
         public TreeModel Model;
+        /// <summary>Lưới riêng của món <see cref="PropKind.Custom"/>.</summary>
+        public MeshData Mesh;
         /// <summary>Đá lát sân: đường viền riêng của phiến (m, quanh Pos) để các phiến ghép khít nhau; null = phiến lẻ hình ngẫu nhiên theo Seed.</summary>
         public Vector2[] Outline;
     }

@@ -29,6 +29,7 @@ float4 _PawAIWeather;
 float4 _PawAICloudShadow;
 float4 _PawAIBush0;
 float4 _PawAIBush1;
+float4 _PawAINear;
 TEXTURE2D(_PawAICloudTex);
 SAMPLER(sampler_PawAICloudTex);
 
@@ -132,6 +133,21 @@ float3 PawAIPetPush(float3 positionWS, float weight)
     k *= k;
     float3 dirH = dist > 1e-3 ? d / dist : float3(0.0, 0.0, 0.0);
     return (dirH * 0.16 + float3(0.0, -0.06, 0.0)) * k * weight;
+}
+
+// Camera đi dạo thấp ngang tầm bé (23/12): cỏ lau, hoa cao giữa ống kính và bé rẽ sang 2 bên + cúi xuống, như người đi sau lưng bé gạt cỏ.
+// _PawAINear: xyz = chỗ camera, w = bán kính rẽ (0 = tắt, mọi cảnh khác). `weight` = độ lay của đỉnh (gốc 0 đứng yên).
+float3 PawAINearPush(float3 positionWS, float weight)
+{
+    if (_PawAINear.w <= 0.01) return float3(0.0, 0.0, 0.0);
+    float2 a = _PawAINear.xz, ab = _PawAIPet.xz - a;
+    float t = saturate(dot(positionWS.xz - a, ab) / max(dot(ab, ab), 0.01));
+    float2 d = positionWS.xz - (a + ab * t);
+    float dist = length(d);
+    float k = saturate(1.0 - dist / (_PawAINear.w * lerp(1.0, 0.42, t))) * saturate(1.0 - (positionWS.y - _PawAINear.y - 0.2) / 0.9);
+    k = k * (2.0 - k) * saturate(weight * 1.4);
+    float2 dir = dist > 0.01 ? d / dist : normalize(float2(-ab.y, ab.x) + 1e-4);
+    return float3(dir.x * 0.5, -0.42, dir.y * 0.5) * k;
 }
 
 // Cả cây ngả theo gió (16/12, Dat: "cây đung đưa theo gió"): đỉnh cây cao ngả xa hơn hẳn gốc (như cành dầm uốn cong),

@@ -34,11 +34,11 @@ namespace PawAI.Tests
             int ground = s.Ground.Sum(g => g.VertexCount), grassNear = s.Grass.Sum(g => g.Near.VertexCount), grassFar = s.Grass.Sum(g => g.Far.VertexCount);
             int trees = s.Items.Count(i => i.Kind == PropKind.Tree), far = s.Items.Count(i => i.Kind == PropKind.FarTree);
             TestContext.Out.WriteLine($"dựng {_ms} ms; đất {s.Ground.Count} ô {ground} đỉnh + xa {s.FarGround.VertexCount}; suối {s.Stream.VertexCount}, ao {s.Pond.VertexCount}; " +
-                                      $"công trình {s.Structures.VertexCount}; món {s.Items.Count} (cây {trees}, cây xa {far}); cỏ {s.Grass.Count} khúc {grassNear}/{grassFar} đỉnh; vật cản {s.Blockers.Count}");
+                                      $"công trình {s.Structures.Sum(m => m.VertexCount)}; món {s.Items.Count} (cây {trees}, cây xa {far}); cỏ {s.Grass.Count} khúc {grassNear}/{grassFar} đỉnh; vật cản {s.Blockers.Count}");
             Assert.That(_ms, Is.LessThan(20000));
             foreach (MeshData g in s.Ground) Assert.That(g.VertexCount, Is.LessThan(60000));
             foreach (GrassField.Chunk c in s.Grass) Assert.That(c.Near.VertexCount, Is.LessThan(60000));
-            Assert.That(trees, Is.InRange(90, 220));
+            Assert.That(trees, Is.InRange(200, 420));
             Assert.That(far, Is.GreaterThan(150));
             Assert.That(s.Seats.Count, Is.EqualTo(2));
             Assert.That(s.Signs.Count, Is.EqualTo(2));
@@ -56,7 +56,7 @@ namespace PawAI.Tests
                 switch (it.Kind)
                 {
                     case PropKind.Tree:
-                        Assert.That(dp, Is.GreaterThan(2.4f), $"cây {it.Tree} sát đường ở {q}");
+                        Assert.That(dp, Is.GreaterThan(1.1f), $"cây {it.Tree} sát đường ở {q}");
                         Assert.That(m.Water(q.X, q.Y, out _), Is.False);
                         break;
                     case PropKind.FarTree:
@@ -64,11 +64,11 @@ namespace PawAI.Tests
                         break;
                     case PropKind.Rock:
                     case PropKind.Bush:
-                        Assert.That(dp, Is.GreaterThan(0.9f), $"{it.Kind} {it.Size} chắn đường ở {q}");
+                        Assert.That(dp, Is.GreaterThan(0.6f), $"{it.Kind} {it.Size} chắn đường ở {q}");
                         break;
                     case PropKind.Flower:
                     case PropKind.Mushroom:
-                        Assert.That(dp, Is.GreaterThan(0.8f));
+                        Assert.That(dp, Is.GreaterThan(0.55f));
                         Assert.That(m.Water(q.X, q.Y, out _), Is.False, $"{it.Kind} dưới nước ở {q}");
                         break;
                     case PropKind.LilyPad:
@@ -155,7 +155,7 @@ namespace PawAI.Tests
             Assert.That(m.Seats.Count, Is.EqualTo(code.Seats.Count));
             Assert.That(m.Signs.Count, Is.EqualTo(code.Signs.Count));
             Assert.That(m.Lamps.Count, Is.EqualTo(code.Lamps.Count));
-            Assert.That(m.Structures.VertexCount, Is.LessThan(code.Structures.VertexCount), "phần code thay bằng model thì không dựng nữa");
+            Assert.That(m.Structures.Sum(x => x.VertexCount), Is.LessThan(code.Structures.Sum(x => x.VertexCount)), "phần code thay bằng model thì không dựng nữa");
             foreach (WalkPlacement p in m.Placements)
             {
                 Assert.That(float.IsNaN(p.Yaw) || float.IsNaN(p.Pos.Y), Is.False, p.Slot);

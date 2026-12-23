@@ -8,14 +8,24 @@ namespace PawAI.Garden.Scenery
 {
     public enum FlowerKind : byte { Daisy = 0, Poppy = 1, Bluebell = 2, Lavender = 3, Buttercup = 4 }
 
-    /// <summary>Khóm cây thấp (22/12): oải hương, hoa đồng nội, dương xỉ, ngọc trâm, cỏ bông; 2 loại cuối là thảm cánh hoa / lá rụng dưới gốc cây.</summary>
-    public enum ClumpKind : byte { Lavender = 0, Meadow = 1, Fern = 2, Hosta = 3, Wild = 4, Petals = 5, Leaves = 6 }
+    /// <summary>
+    /// Khóm cây thấp (22/12): oải hương, hoa đồng nội, dương xỉ, ngọc trâm, cỏ bông; Petals / Leaves = thảm cánh hoa / lá rụng dưới gốc cây.
+    /// Từ Muhly (23/12) = cây cỏ hoang của tuyến đi dạo, ảnh ở bảng <see cref="WildCell"/>: cỏ hồng, cỏ lau, cánh bướm, lupin, dã quỳ, cỏ hoa lẫn, anh túc, diên vĩ,
+    /// bồ công anh; Clover..VioletPetals = thảm phẳng nhìn từ trên (cỏ ba lá, lá kim, lá phong, rêu, bèo, cánh tử đằng); Bracken = dương xỉ rừng cao ngang ngực bé.
+    /// </summary>
+    public enum ClumpKind : byte
+    {
+        Lavender = 0, Meadow = 1, Fern = 2, Hosta = 3, Wild = 4, Petals = 5, Leaves = 6,
+        Muhly = 7, Silver = 8, Cosmos = 9, Lupine = 10, DaQuy = 11, Mix = 12, Poppy = 13, Iris = 14, Dandelion = 15,
+        Clover = 16, Needles = 17, MapleLeaves = 18, Moss = 19, Duckweed = 20, VioletPetals = 21,
+        Bracken = 22,
+    }
 
     /// <summary>
     /// Cỏ, hoa, lau sậy, lá súng, nấm (Phase 21, C# thuần). Lá cỏ / cánh hoa dùng vật liệu Grass (2 mặt, lay gió, màu đỉnh).
     /// Pháp tuyến lá cỏ gần như hướng lên để cả thảm cỏ sáng mềm, không lốm đốm mặt tối.
     /// </summary>
-    public static class FloraGen
+    public static partial class FloraGen
     {
         /// <summary>1 lá cỏ / lá sậy: thon dần lên ngọn, cong theo `dir`, 3 tam giác. Gốc lay 0, ngọn lay 1.</summary>
         public static void Blade(MeshData m, SceneryMat mat, Vector3 root, Vector3 dir, float h, float w, float curve, Vector4 bottom, Vector4 tip)
@@ -311,7 +321,7 @@ namespace PawAI.Garden.Scenery
         /// 1 khóm cây thấp dựng bằng thẻ lá có ảnh (16–60 tam giác): đứng thành luống dọc rào, lối đi, quanh gốc cây, khe đá. Gốc ở mặt đất.
         /// Cỡ 1: oải hương cao ~0,42 m, hoa đồng nội ~0,4 m, cỏ bông ~0,55 m, dương xỉ / ngọc trâm rộng ~0,7 m, thảm cánh hoa / lá rụng rộng 1,1 m.
         /// </summary>
-        public static MeshData Clump(ClumpKind kind, int seed, float scale = 1f, Vector4? tint = null)
+        public static MeshData Clump(ClumpKind kind, int seed, float scale = 1f, Vector4? tint = null, bool low = false)
         {
             var m = new MeshData("Clump_" + kind + seed);
             var rnd = new SceneryRng(seed * 71 + 5 + (int)kind * 13);
@@ -321,9 +331,11 @@ namespace PawAI.Garden.Scenery
                 case ClumpKind.Lavender: Leafage.Fan(m, Vector3.Zero, rnd, LeafCell.Lavender, 0.46f * scale, 0.42f * scale, 5, 0.42f, t, 0.8f, 0.06f * scale); break;
                 case ClumpKind.Meadow: Meadow(m, rnd, seed / 4 % 4, scale, t); break;
                 case ClumpKind.Wild: Leafage.Fan(m, Vector3.Zero, rnd, LeafCell.Wild, 0.62f * scale, 0.55f * scale, 4, 0.36f, t, 1f, 0.06f * scale); break;
-                case ClumpKind.Fern: Leafage.Fern(m, Vector3.Zero, rnd, 0.42f * scale, 7, t); break;
-                case ClumpKind.Hosta: Leafage.Hosta(m, Vector3.Zero, rnd, 0.32f * scale, 9, rnd.Chance(0.4f), t); break;
-                default: Litter(m, rnd, kind == ClumpKind.Petals ? LeafCell.Petals : LeafCell.Fallen, 0.55f * scale, kind == ClumpKind.Petals ? t : Pal.Mul(LeafCell.Tint(0.78f, 0.74f, 0.7f), rnd.Range(0.85f, 1.05f))); break;
+                case ClumpKind.Fern: Leafage.Fern(m, Vector3.Zero, rnd, 0.42f * scale, low ? 6 : 7, t, low); break;
+                case ClumpKind.Hosta: Leafage.Hosta(m, Vector3.Zero, rnd, 0.32f * scale, low ? 7 : 9, rnd.Chance(0.4f), t, low); break;
+                case ClumpKind.Petals:
+                case ClumpKind.Leaves: Litter(m, rnd, kind == ClumpKind.Petals ? LeafCell.Petals : LeafCell.Fallen, 0.55f * scale, kind == ClumpKind.Petals ? t : Pal.Mul(LeafCell.Tint(0.78f, 0.74f, 0.7f), rnd.Range(0.85f, 1.05f))); break;
+                default: Wild(m, kind, rnd, seed / 4 % 4, scale, t, low); break;
             }
             return m;
         }
@@ -363,7 +375,7 @@ namespace PawAI.Garden.Scenery
                 int i1 = m.AddVertex(c - x + z, Vector3.UnitY, col, LeafCell.At(cell, 0f, 1f));
                 int i2 = m.AddVertex(c + x + z, Vector3.UnitY, col, LeafCell.At(cell, 1f, 1f));
                 int i3 = m.AddVertex(c + x - z, Vector3.UnitY, col, LeafCell.At(cell, 1f, 0f));
-                m.AddQuad(SceneryMat.Foliage, i0, i1, i2, i3);
+                m.AddQuad(m.LeafMat, i0, i1, i2, i3);
             }
         }
 

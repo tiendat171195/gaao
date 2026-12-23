@@ -120,7 +120,7 @@ namespace PawAI.Tests
             Assert.IsNotNull(res);
             foreach (string n in new[] { "Tree_Oak", "Tree_Apple", "Tree_Birch", "Tree_Pine", "Tree_Cherry", "Tree_Willow", "Bush_Round", "Bush_Flower", "Plant_Reeds" })
                 Assert.IsFalse(File.Exists(Path.Combine(res, "Garden", "Models", n + ".fbx")), n + ".fbx cũ còn trong Garden/Models");
-            foreach (string n in new[] { "FoliageAtlas", "SurfaceDetail", "Ground_Grass", "Ground_Dirt", "Ground_Pebble", "Ground_Rock" })
+            foreach (string n in new[] { "FoliageAtlas", "FoliageWild", "SurfaceDetail", "Ground_Grass", "Ground_Dirt", "Ground_Pebble", "Ground_Rock" })
                 Assert.IsTrue(File.Exists(Path.Combine(res, "Garden", "Textures", n + ".png")), "thiếu ảnh Garden/Textures/" + n + ".png");
         }
 
