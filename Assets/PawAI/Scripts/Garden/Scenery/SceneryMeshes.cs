@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Threading.Tasks;
 
 namespace PawAI.Garden.Scenery
 {
@@ -75,34 +76,74 @@ namespace PawAI.Garden.Scenery
         /// </summary>
         public static List<MeshData> Batch(IEnumerable<SceneryItem> items, float cell, Func<SceneryItem, bool> include, string prefix)
         {
-            var cache = new Dictionary<string, MeshData>();
-            var cells = new Dictionary<(int, int), List<MeshData>>();
+            // 23/12: (1) chọn món, (2) dựng lưới từng món khác nhau song song, (3) chia về ô theo đúng thứ tự, (4) gộp từng ô song song với chỗ chứa vừa khít
+            // (không nới mảng dần dần: bớt hơn nửa bộ nhớ tạm). Kết quả y như làm tuần tự.
+            var picked = new List<KeyValuePair<SceneryItem, int>>();
+            var distinct = new List<SceneryItem>();
+            var known = new Dictionary<string, int>();
             foreach (SceneryItem it in items)
             {
                 if (include != null && !include(it)) continue;
-                string key = it.Kind + "|" + it.Seed + "|" + (it.Kind == PropKind.Clump ? "1" : it.Scale.ToString("0.###")) + "|" + it.Size + "|" + it.Flag + "|" + it.Inside + "|" + (it.Tint.HasValue ? it.Tint.Value.ToString() : "-");
-                if (it.Kind == PropKind.FenceRails || it.Model != null || !cache.TryGetValue(key, out MeshData src))
+                bool own = it.Kind == PropKind.FenceRails || it.Model != null;
+                string key = own ? null : it.Kind + "|" + it.Seed + "|" + (it.Kind == PropKind.Clump ? "1" : it.Scale.ToString("0.###")) + "|" + it.Size + "|" + it.Flag + "|" + it.Inside + "|" + (it.Tint.HasValue ? it.Tint.Value.ToString() : "-");
+                if (own || !known.TryGetValue(key, out int at))
                 {
-                    src = For(it);
-                    if (it.Kind != PropKind.FenceRails && it.Model == null) cache[key] = src;
+                    at = distinct.Count;
+                    distinct.Add(it);
+                    if (!own) known[key] = at;
                 }
-                var c = ((int)Math.Floor(it.Pos.X / cell), (int)Math.Floor(it.Pos.Z / cell));
-                if (!cells.TryGetValue(c, out List<MeshData> list))
+                picked.Add(new KeyValuePair<SceneryItem, int>(it, at));
+            }
+            var src = new MeshData[distinct.Count];
+            Parallel.For(0, src.Length, i => src[i] = For(distinct[i]));
+
+            var cells = new Dictionary<(int, int), List<Lot>>();
+            foreach (KeyValuePair<SceneryItem, int> it in picked)
+            {
+                var c = ((int)Math.Floor(it.Key.Pos.X / cell), (int)Math.Floor(it.Key.Pos.Z / cell));
+                if (!cells.TryGetValue(c, out List<Lot> list))
                 {
-                    list = new List<MeshData> { new MeshData(prefix + "_" + c.Item1 + "_" + c.Item2) };
+                    list = new List<Lot> { new Lot(prefix + "_" + c.Item1 + "_" + c.Item2) };
                     cells[c] = list;
                 }
-                MeshData dst = list[list.Count - 1];
-                if (dst.VertexCount + src.VertexCount > 60000)
+                Lot dst = list[list.Count - 1];
+                MeshData one = src[it.Value];
+                if (dst.Verts + one.VertexCount > 60000)
                 {
-                    dst = new MeshData(prefix + "_" + c.Item1 + "_" + c.Item2 + "_" + list.Count);
+                    dst = new Lot(prefix + "_" + c.Item1 + "_" + c.Item2 + "_" + list.Count);
                     list.Add(dst);
                 }
-                dst.Append(src, Place(it));
+                dst.Add(one, it.Key);
             }
-            var o = new List<MeshData>();
-            foreach (List<MeshData> list in cells.Values) o.AddRange(list);
+            var lots = new List<Lot>();
+            foreach (List<Lot> list in cells.Values) lots.AddRange(list);
+            var o = new List<MeshData>(new MeshData[lots.Count]);
+            Parallel.For(0, lots.Count, i => o[i] = lots[i].Merge());
             return o;
+        }
+
+        /// <summary>1 lô vẽ đang gom: danh sách món + tổng số đỉnh, tam giác từng vật liệu.</summary>
+        private sealed class Lot
+        {
+            private readonly string _name;
+            private readonly List<KeyValuePair<MeshData, SceneryItem>> _parts = new List<KeyValuePair<MeshData, SceneryItem>>();
+            public int Verts { get; private set; }
+
+            public Lot(string name) => _name = name;
+
+            public void Add(MeshData mesh, SceneryItem at)
+            {
+                _parts.Add(new KeyValuePair<MeshData, SceneryItem>(mesh, at));
+                Verts += mesh.VertexCount;
+            }
+
+            public MeshData Merge()
+            {
+                var m = new MeshData(_name);
+                m.Reserve(_parts.ConvertAll(p => p.Key));
+                foreach (KeyValuePair<MeshData, SceneryItem> p in _parts) m.Append(p.Key, Place(p.Value));
+                return m;
+            }
         }
     }
 }

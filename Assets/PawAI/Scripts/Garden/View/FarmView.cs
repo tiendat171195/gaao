@@ -541,7 +541,7 @@ namespace PawAI.Garden.View
             pv.PestU += pv.PestDir * dt * 0.025f * inch;
             if (pv.PestU > 0.9f) pv.PestDir = -1f;
             else if (pv.PestU < 0.1f) pv.PestDir = 1f;
-            Vector3 at = RowLocal(pv.PestU) + new Vector3(0f, 0.17f, 0.04f);
+            Vector3 at = RowLocal(pv.PestU) + new Vector3(0f, MoundTop(pv.PestU, 0.12f) + 0.012f, 0.04f);   // bám theo mặt luống lồi lõm
             pv.Pest.localPosition = at;
             pv.Pest.localRotation = Quaternion.Euler(0f, pv.PestDir > 0f ? 0f : 180f, 0f);
             for (int k = 0; k < pv.Pest.childCount && k < 5; k++)

@@ -189,6 +189,8 @@ namespace PawAI.Garden
         public readonly float StreamLength;
 
         private readonly float _streamMinX, _streamMaxX, _streamMinZ, _streamMaxZ;
+        private readonly Route _streamRoute;
+        private readonly Route[] _pathRoutes, _trailRoutes;   // bản tính sẵn của Paths / Trails để đo khoảng cách nhanh
         private readonly float[] _streamLevel;   // độ cao mặt nước mỗi LevelStep m dọc suối (chỉ đi xuống)
         private const float LevelStep = 0.1f;
 
@@ -208,6 +210,7 @@ namespace PawAI.Garden
                 new Vector2(7.78f, 3.65f), new Vector2(7.38f, 2.7f),
             }, 6);
             StreamLength = PolylineLength(Stream);
+            _streamRoute = new Route(Stream);
             CascadeAt = new Vector2(8.12f, TerraceZ(8.12f));
             PolylineDistance(Stream, CascadeAt, out CascadeAlong);
             PoolAlong = CascadeAlong + 0.55f;
@@ -226,6 +229,8 @@ namespace PawAI.Garden
 
             BuildPaths(layout);
             BuildTrails();
+            _pathRoutes = Paths.ConvertAll(l => new Route(l)).ToArray();
+            _trailRoutes = Trails.ConvertAll(l => new Route(l)).ToArray();
             BuildPads(layout);
             _streamLevel = new float[(int)Math.Ceiling(StreamLength / LevelStep) + 1];
             for (int i = 0; i < _streamLevel.Length; i++)
@@ -330,7 +335,7 @@ namespace PawAI.Garden
         private float ApplyStream(float x, float z, float h)
         {
             if (x < _streamMinX || x > _streamMaxX || z < _streamMinZ || z > _streamMaxZ) return h;
-            float d = PolylineDistance(Stream, new Vector2(x, z), out float along);
+            float d = _streamRoute.Distance(new Vector2(x, z), out float along);
             float spring = Smooth(0.9f, 0f, along);   // mạch nước: vũng nhỏ rộng hơn ở đầu suối
             float pool = PoolWeight(along);
             float half = StreamHalf(along);
@@ -403,7 +408,7 @@ namespace PawAI.Garden
         public float StreamBed(Vector2 p)
         {
             if (p.X < _streamMinX || p.X > _streamMaxX || p.Y < _streamMinZ || p.Y > _streamMaxZ) return 0f;
-            float d = PolylineDistance(Stream, p, out float along);
+            float d = _streamRoute.Distance(p, out float along);
             return Smooth(StreamHalf(along) + 0.5f, StreamHalf(along) + 0.3f, d) * Smooth(0.75f, 1.15f, Vector2.Distance(p, CascadeAt));
         }
 
@@ -411,7 +416,7 @@ namespace PawAI.Garden
         public float StreamDepthAt(Vector2 p)
         {
             if (p.X < _streamMinX || p.X > _streamMaxX || p.Y < _streamMinZ || p.Y > _streamMaxZ) return 0f;
-            float d = PolylineDistance(Stream, p, out float along);
+            float d = _streamRoute.Distance(p, out float along);
             return d > StreamHalf(along) + 0.25f ? 0f : Math.Max(0f, StreamLevel(along) - HeightAt(p));
         }
 
@@ -420,7 +425,7 @@ namespace PawAI.Garden
         {
             surface = 0f;
             if (p.X < _streamMinX || p.X > _streamMaxX || p.Y < _streamMinZ || p.Y > _streamMaxZ) return false;
-            float d = PolylineDistance(Stream, p, out float along);
+            float d = _streamRoute.Distance(p, out float along);
             if (d > StreamHalf(along) * 0.8f) return false;
             surface = StreamLevel(along);
             return true;
@@ -504,24 +509,30 @@ namespace PawAI.Garden
             Smooth(0.42f, 0.64f, 0.72f * Fbm(x * 0.075f + 3f, z * 0.075f, 2, 63) + 0.28f * Fbm(x * 0.33f, z * 0.33f, 2, 65));
 
         /// <summary>Khoảng cách tới đường mòn ngoài rào gần nhất (m).</summary>
-        public float TrailDistance(Vector2 p)
+        public float TrailDistance(Vector2 p) => Nearest(_trailRoutes, p, float.MaxValue);
+
+        /// <summary>Khoảng cách tới đường gần nhất; xa quá `within` mét thì trả số rất lớn (bỏ qua nhanh nhờ khung bao).</summary>
+        private static float Nearest(Route[] routes, Vector2 p, float within)
         {
             float d = float.MaxValue;
-            foreach (List<Vector2> t in Trails) d = Math.Min(d, PolylineDistance(t, p, out _));
+            foreach (Route r in routes)
+                if (r.Near(p, within)) d = Math.Min(d, r.Distance(p, out _));
             return d;
         }
 
         // ------------------------------------------------------------------ vật liệu mặt đất
 
         /// <summary>Trọng số vật liệu mặt đất tại p (cỏ / lối mòn / đất nện / cát / đá / bùn) + độ xanh của cỏ.</summary>
-        public GroundMix MixAt(float x, float z)
+        public GroundMix MixAt(float x, float z) => MixAt(x, z, out _);
+
+        /// <summary>Như trên, trả thêm độ dốc (độ) đã tính bên trong để nơi gọi khỏi tính lại.</summary>
+        public GroundMix MixAt(float x, float z, out float slope)
         {
             var p = new Vector2(x, z);
             var m = new GroundMix();
 
-            // lối mòn
-            float dp = float.MaxValue;
-            foreach (List<Vector2> path in Paths) dp = Math.Min(dp, PolylineDistance(path, p, out _));
+            // lối mòn (nửa bề rộng lớn nhất ~0,8 m nên xa quá 1 m là chắc chắn không phải lối)
+            float dp = Nearest(_pathRoutes, p, 1f);
             // mép không đều (22/12): chỗ rộng chỗ hẹp, cỏ lấn vào từng lưỡi; vài đám cỏ thấp mọc giữa lối ít người đi
             float half = 0.4f + 0.2f * (Fbm(x * 0.6f + 11f, z * 0.6f, 2, 93) - 0.5f) + 0.26f * (Fbm(x * 2.3f, z * 2.3f, 2, 95) - 0.5f);
             m.Path = Smooth(half + 0.13f, half - 0.13f, dp) * (1f - 0.75f * Smooth(0.6f, 0.72f, Fbm(x * 1.1f + 4f, z * 1.1f, 2, 97)));
@@ -530,7 +541,7 @@ namespace PawAI.Garden
             {
                 // dải bìa rừng lưới thưa hơn nên mép thoải hơn; xa nữa cỏ mọc kín (23/12: trước lên đồi sau vườn đường bị đứt thành từng mảng nâu)
                 float beyond = Math.Max(Math.Max(DetailMin.X - x, x - DetailMax.X), Math.Max(DetailMin.Y - z, z - DetailMax.Y)), soft = 0.3f * Smooth(0f, 2f, beyond);
-                float trail = Smooth(half + 0.26f + soft, half - 0.34f - soft, TrailDistance(p)) * (1f - Smooth(4f, 9f, beyond)) * (1f - 0.7f * Smooth(0.6f, 0.78f, Fbm(x * 0.55f, z * 0.55f + 9f, 2, 97)));
+                float trail = Smooth(half + 0.26f + soft, half - 0.34f - soft, Nearest(_trailRoutes, p, 1.3f)) * (1f - Smooth(4f, 9f, beyond)) * (1f - 0.7f * Smooth(0.6f, 0.78f, Fbm(x * 0.55f, z * 0.55f + 9f, 2, 97)));
                 m.Path = Math.Max(m.Path, trail * (1f - inside));
             }
             float plaza = Vector2.Distance(p, Layout.PetSpawn);
@@ -594,13 +605,13 @@ namespace PawAI.Garden
             // suối: lòng sỏi
             if (x >= _streamMinX && x <= _streamMaxX && z >= _streamMinZ && z <= _streamMaxZ)
             {
-                float ds = PolylineDistance(Stream, p, out float along);
+                float ds = _streamRoute.Distance(p, out float along);
                 float hs = StreamHalf(along), spill = 0.42f * Smooth(0.35f, 0.75f, Fbm(x * 1.7f, z * 1.7f, 2, 89));   // sỏi tràn lên bờ từng chỗ
                 m.Rock = Math.Max(m.Rock, Smooth(hs + 0.06f + spill, hs * 0.75f + spill * 0.5f, ds));
             }
 
             // dốc gắt: lộ đá (vách thác) / đất (mép sân sau)
-            float slope = SlopeDeg(x, z);
+            slope = SlopeDeg(x, z);
             m.Rock = Math.Max(m.Rock, Smooth(27f, 42f, slope) * Lerp(0.55f, 1f, inside));   // đồi ngoài rào: chỉ lộ đá lác đác
             m.Soil = Math.Max(m.Soil, Smooth(14f, 26f, slope) * 0.3f);
             // dưới tán rừng: cỏ thưa, lộ đất lẫn lá mục từng đám

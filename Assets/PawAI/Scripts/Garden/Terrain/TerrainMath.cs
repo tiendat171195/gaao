@@ -151,4 +151,66 @@ namespace PawAI.Garden
             return o;
         }
     }
+
+    /// <summary>
+    /// Đường gấp khúc đã tính sẵn chiều dài từng đoạn + khung bao (23/12). Đo khoảng cách ra đúng số của <see cref="TerrainMath.PolylineDistance"/>
+    /// nhưng nhanh hơn nhiều: dựng vườn hỏi hàng trăm nghìn lần, mỗi lần qua mọi lối mòn.
+    /// </summary>
+    internal sealed class Route
+    {
+        private readonly Vector2[] _a, _ab;
+        private readonly float[] _len2, _len, _from;
+        private readonly float _minX = float.MaxValue, _minZ = float.MaxValue, _maxX = float.MinValue, _maxZ = float.MinValue;
+
+        public Route(IReadOnlyList<Vector2> pts)
+        {
+            int n = Math.Max(0, pts.Count - 1);
+            _a = new Vector2[n];
+            _ab = new Vector2[n];
+            _len2 = new float[n];
+            _len = new float[n];
+            _from = new float[n];
+            float acc = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                _a[i] = pts[i];
+                _ab[i] = pts[i + 1] - pts[i];
+                _len2[i] = _ab[i].LengthSquared();
+                _len[i] = Vector2.Distance(pts[i], pts[i + 1]);
+                _from[i] = acc;
+                acc += _len[i];
+            }
+            foreach (Vector2 p in pts)
+            {
+                _minX = Math.Min(_minX, p.X);
+                _maxX = Math.Max(_maxX, p.X);
+                _minZ = Math.Min(_minZ, p.Y);
+                _maxZ = Math.Max(_maxZ, p.Y);
+            }
+        }
+
+        /// <summary>p có thể cách đường này dưới `within` mét không (so với khung bao nới rộng).</summary>
+        public bool Near(Vector2 p, float within) =>
+            p.X >= _minX - within && p.X <= _maxX + within && p.Y >= _minZ - within && p.Y <= _maxZ + within;
+
+        /// <summary>Khoảng cách từ p tới đường; `along` = quãng đường (m) từ điểm đầu tới điểm gần nhất.</summary>
+        public float Distance(Vector2 p, out float along)
+        {
+            float best = float.MaxValue;
+            int at = -1;
+            float atT = 0f;
+            for (int i = 0; i < _a.Length; i++)
+            {
+                float px = p.X - _a[i].X, py = p.Y - _a[i].Y, bx = _ab[i].X, by = _ab[i].Y;
+                float t = _len2[i] < 1e-8f ? 0f : TerrainMath.Clamp01((px * bx + py * by) / _len2[i]);
+                float dx = p.X - (_a[i].X + bx * t), dy = p.Y - (_a[i].Y + by * t), d = dx * dx + dy * dy;
+                if (d >= best) continue;
+                best = d;
+                at = i;
+                atT = t;
+            }
+            along = at < 0 ? 0f : _from[at] + _len[at] * atT;
+            return at < 0 ? float.MaxValue : (float)Math.Sqrt(best);
+        }
+    }
 }

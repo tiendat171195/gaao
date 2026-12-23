@@ -203,29 +203,25 @@ namespace PawAI.Garden.View
         public static Mesh ToMesh(MeshData d, out Material[] mats)
         {
             int n = d.VertexCount;
-            var pos = new List<Vector3>(n);
-            var nrm = new List<Vector3>(n);
-            var col = new List<Color>(n);
-            var uv0 = new List<Vector2>(n);
-            var uv1 = new List<Vector4>(n);
+            ClearScratch(n);
             for (int i = 0; i < n; i++)
             {
                 NVec3 p = d.Pos[i], q = d.Nrm[i];
                 NVec4 c = d.Col[i], e = d.Extra[i];
                 NVec2 u = d.Uv[i];
-                pos.Add(new Vector3(p.X, p.Y, p.Z));
-                nrm.Add(new Vector3(q.X, q.Y, q.Z));
-                col.Add(new Color(c.X, c.Y, c.Z, c.W));
-                uv0.Add(new Vector2(u.X, u.Y));
-                uv1.Add(new Vector4(e.X, e.Y, e.Z, e.W));
+                TmpPos.Add(new Vector3(p.X, p.Y, p.Z));
+                TmpNrm.Add(new Vector3(q.X, q.Y, q.Z));
+                TmpCol.Add(new Color(c.X, c.Y, c.Z, c.W));
+                TmpUv0.Add(new Vector2(u.X, u.Y));
+                TmpUv1.Add(new Vector4(e.X, e.Y, e.Z, e.W));
             }
             var mesh = new Mesh { name = d.Name ?? "Scenery" };
             if (n > 65000) mesh.indexFormat = IndexFormat.UInt32;
-            mesh.SetVertices(pos);
-            mesh.SetNormals(nrm);
-            mesh.SetColors(col);
-            mesh.SetUVs(0, uv0);
-            mesh.SetUVs(1, uv1);
+            mesh.SetVertices(TmpPos);
+            mesh.SetNormals(TmpNrm);
+            mesh.SetColors(TmpCol);
+            mesh.SetUVs(0, TmpUv0);
+            mesh.SetUVs(1, TmpUv1);
             var used = new List<Material>();
             int sub = 0;
             for (int k = 0; k < d.Tris.Length; k++)
@@ -241,6 +237,26 @@ namespace PawAI.Garden.View
             mesh.RecalculateBounds();
             mats = used.ToArray();
             return mesh;
+        }
+
+        // Mảng dùng lại khi chuyển lưới sang Unity (chỉ luồng chính gọi): một lần vào vườn chuyển hàng trăm lưới, không tạo mảng mới cho từng cái.
+        private static readonly List<Vector3> TmpPos = new List<Vector3>(), TmpNrm = new List<Vector3>();
+        private static readonly List<Color> TmpCol = new List<Color>();
+        private static readonly List<Color32> TmpCol32 = new List<Color32>();
+        private static readonly List<Vector2> TmpUv0 = new List<Vector2>();
+        private static readonly List<Vector4> TmpUv1 = new List<Vector4>();
+
+        private static void ClearScratch(int n)
+        {
+            TmpPos.Clear();
+            TmpNrm.Clear();
+            TmpCol.Clear();
+            TmpCol32.Clear();
+            TmpUv0.Clear();
+            TmpUv1.Clear();
+            if (TmpPos.Capacity >= n) return;
+            TmpPos.Capacity = n;
+            TmpNrm.Capacity = n;
         }
 
         /// <summary>Lưới chỉ có vị trí + tam giác (collider, nguồn NavMesh).</summary>
@@ -263,22 +279,20 @@ namespace PawAI.Garden.View
         {
             if (d == null || d.IsEmpty) return null;
             int n = d.VertexCount;
-            var pos = new List<Vector3>(n);
-            var nrm = new List<Vector3>(n);
-            var col = new List<Color32>(n);
+            ClearScratch(n);
             for (int i = 0; i < n; i++)
             {
                 NVec3 p = d.Pos[i], q = d.Nrm[i];
                 uint c = d.Col[i];
-                pos.Add(new Vector3(p.X, p.Y, p.Z));
-                nrm.Add(new Vector3(q.X, q.Y, q.Z));
-                col.Add(new Color32((byte)c, (byte)(c >> 8), (byte)(c >> 16), (byte)(c >> 24)));
+                TmpPos.Add(new Vector3(p.X, p.Y, p.Z));
+                TmpNrm.Add(new Vector3(q.X, q.Y, q.Z));
+                TmpCol32.Add(new Color32((byte)c, (byte)(c >> 8), (byte)(c >> 16), (byte)(c >> 24)));
             }
             var mesh = new Mesh { name = d.Name };
             if (n > 65000) mesh.indexFormat = IndexFormat.UInt32;
-            mesh.SetVertices(pos);
-            mesh.SetNormals(nrm);
-            mesh.SetColors(col);
+            mesh.SetVertices(TmpPos);
+            mesh.SetNormals(TmpNrm);
+            mesh.SetColors(TmpCol32);
             mesh.SetTriangles(d.Tris, 0);
             mesh.RecalculateBounds();
             mesh.UploadMeshData(true);   // bỏ bản sao trong RAM
@@ -297,6 +311,7 @@ namespace PawAI.Garden.View
         {
             if (d == null || d.IsEmpty) return null;
             Mesh mesh = ToMesh(d, out Material[] mats);
+            mesh.UploadMeshData(true);   // cảnh đứng yên, không ai đọc lại lưới: bỏ bản sao trong RAM (~25 MB cho cả vườn)
             var go = new GameObject(name ?? d.Name);
             go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Threading.Tasks;
 using static PawAI.Garden.TerrainMath;
 
 namespace PawAI.Garden.Scenery
@@ -31,6 +32,13 @@ namespace PawAI.Garden.Scenery
             Nrm.Add(n);
             Col.Add(Byte(c.X) | (Byte(c.Y) << 8) | (Byte(c.Z) << 16) | (Byte(sway) << 24));
             return Pos.Count - 1;
+        }
+
+        /// <summary>Chừa sẵn chỗ cho `verts` đỉnh + `tris` tam giác.</summary>
+        public void Reserve(int verts, int tris)
+        {
+            Pos.Capacity = Nrm.Capacity = Col.Capacity = Math.Max(Pos.Capacity, verts);
+            Tris.Capacity = Math.Max(Tris.Capacity, tris * 3);
         }
 
         public void Tri(int a, int b, int c)
@@ -254,55 +262,111 @@ namespace PawAI.Garden.Scenery
             public BladeMesh Far;    // 1/3 số khóm, lá to hơn (xa camera)
         }
 
+        /// <summary>1 khóm cỏ đã chọn chỗ + tính đủ số liệu, chờ dựng lá.</summary>
+        private struct Tuft
+        {
+            public Vector2 At;
+            public Vector3 Root, Up;
+            public Vector4 Ground;
+            public float Height, Dark, Dry;
+            public int Seed;
+            public bool Tall, Flowers;
+        }
+
         public static List<Chunk> Build(SceneryPlan plan, GroundShade shade = null, float outsideBand = 5f)
         {
             GardenTerrain t = plan.Terrain;
             GardenLayout l = t.Layout;
             shade = shade ?? GroundShade.From(plan);
+            float x0 = l.Min.X - outsideBand, x1 = l.Max.X + outsideBand;
+            var xs = new List<float>();
+            for (float x = x0; x < x1; x += CellIn) xs.Add(x);
+            // 23/12: chọn chỗ từng cột song song, chia về khúc theo đúng thứ tự cột, rồi dựng lá từng khúc song song: lần nào cũng ra y hệt
+            var columns = new List<Tuft>[xs.Count];
+            Func<Vector2, bool> covered = plan.CoverMap();
+            Parallel.For(0, xs.Count, ix => columns[ix] = Column(plan, shade, covered, ix, xs[ix], outsideBand));
             var chunks = new Dictionary<(int, int), Chunk>();
-            float x0 = l.Min.X - outsideBand, x1 = l.Max.X + outsideBand, z0 = l.Min.Y - outsideBand, z1 = l.Max.Y + outsideBand;
-            int ix = 0;
-            const float cellIn = 0.2f, cellOut = 0.4f;
-            for (float x = x0; x < x1; x += cellIn, ix++)
-            {
-                int iz = 0;
-                for (float z = z0; z < z1; z += cellIn, iz++)
+            var content = new Dictionary<Chunk, List<Tuft>>();
+            var order = new List<Chunk>();
+            foreach (List<Tuft> column in columns)
+                foreach (Tuft u in column)
                 {
-                    bool inside = l.Contains(new Vector2(x, z), 0f);
-                    if (!inside && (ix % 2 != 0 || iz % 2 != 0)) continue;   // ngoài rào: lưới thưa 0,4 m
-                    float cell = inside ? cellIn : cellOut;
-                    var q = new Vector2(x + Rand(ix, iz, 1201) * cell, z + Rand(ix, iz, 1202) * cell);
-                    if (t.WaterSurface(q, out _)) continue;
-                    GroundMix mix = t.MixAt(q);
-                    float g = mix.Grass;
-                    if (g < 0.35f || Rand(ix, iz, 1204) > Smooth(0.3f, 0.7f, g)) continue;
-                    if (plan.Covered(q)) continue;
-                    GardenZone zone = null;
-                    foreach (GardenZone zz in l.Zones)
-                        if (Vector2.Distance(q, zz.Center) < zz.Radius) { zone = zz; break; }
-                    if (zone != null && (zone.Type == ZoneType.Bed || zone.Type == ZoneType.Shop || zone.Type == ZoneType.Farm || zone.Type == ZoneType.Adventure || zone.Type == ZoneType.Litter)) continue;
-                    // cỏ thảm ngắn giữa vườn; cao dần ra ven rào, mép lối đi / bờ hồ (chỗ máy cắt không tới), gốc cây
-                    float edge = Math.Min(Math.Min(q.X - l.Min.X, l.Max.X - q.X), Math.Min(q.Y - l.Min.Y, l.Max.Y - q.Y));
-                    float dark = shade.At(q.X, q.Y), wild = inside ? Smooth(1.3f, 0.2f, edge) : 1f;
-                    float rough = Math.Max(Smooth(0.95f, 0.6f, g) * 0.35f, Smooth(0.2f, 0.45f, dark) * 0.4f);
-                    float h = Lerp(0.075f, 0.24f, Math.Max(wild, rough)) * (0.8f + 0.5f * Fbm(q.X * 0.8f, q.Y * 0.8f, 2, 1205));
-                    if (!inside) h = Lerp(0.2f, 0.46f, 0.65f * GardenTerrain.Hay(q.X, q.Y) + 0.35f * Fbm(q.X * 0.3f, q.Y * 0.3f, 2, 1206));   // 23/12: cao thấp theo vạt cỏ
-                    if (zone != null && zone.Type == ZoneType.Memorial) h *= 0.85f;
-                    Chunk c = At(chunks, q, ChunkSize, "Grass");
-                    int seed = ix * 7919 + iz;
-                    var root = new Vector3(q.X, t.HeightAt(q) - 0.012f, q.Y);
-                    Vector3 up = t.NormalAt(q.X, q.Y, 0.1f);
-                    TerrainMesher.Shade(t, q.X, q.Y, root.Y, out Vector4 ground, out _, out _);
-                    bool tall = wild > 0.45f;
-                    float dry = 0.05f + 0.12f * (1f - mix.Lush);
-                    int blades = tall ? 8 : 6;
-                    GrassBlades.Tuft(c.Near, root, up, seed, h, tall ? 0.1f : 0.075f, blades, tall ? 0.012f : 0.0105f, ground, dark, dry, tall);
-                    if (seed % 3 == 0) GrassBlades.Tuft(c.Far, root, up, seed, h * 1.15f, tall ? 0.16f : 0.13f, tall ? 6 : 5, tall ? 0.022f : 0.02f, ground, dark, dry);
-                    // cúc trắng / mao lương / hoa tím mọc thành đám trong thảm cỏ
-                    if (!tall && zone?.Type != ZoneType.TrainingGround) Flowers(c, q, root, seed, h, 1f - dark);
+                    Chunk c = At(chunks, u.At, ChunkSize, "Grass");
+                    if (!content.TryGetValue(c, out List<Tuft> list))
+                    {
+                        content[c] = list = new List<Tuft>();
+                        order.Add(c);
+                    }
+                    list.Add(u);
                 }
+            Parallel.For(0, order.Count, i => Grow(order[i], content[order[i]]));
+            return order;
+        }
+
+        private const float CellIn = 0.2f, CellOut = 0.4f;
+
+        private static List<Tuft> Column(SceneryPlan plan, GroundShade shade, Func<Vector2, bool> covered, int ix, float x, float outsideBand)
+        {
+            var o = new List<Tuft>();
+            GardenTerrain t = plan.Terrain;
+            GardenLayout l = t.Layout;
+            float z0 = l.Min.Y - outsideBand, z1 = l.Max.Y + outsideBand;
+            int iz = 0;
+            for (float z = z0; z < z1; z += CellIn, iz++)
+            {
+                bool inside = l.Contains(new Vector2(x, z), 0f);
+                if (!inside && (ix % 2 != 0 || iz % 2 != 0)) continue;   // ngoài rào: lưới thưa 0,4 m
+                float cell = inside ? CellIn : CellOut;
+                var q = new Vector2(x + Rand(ix, iz, 1201) * cell, z + Rand(ix, iz, 1202) * cell);
+                if (t.WaterSurface(q, out _)) continue;
+                GroundMix mix = t.MixAt(q.X, q.Y, out float slope);
+                float g = mix.Grass;
+                if (g < 0.35f || Rand(ix, iz, 1204) > Smooth(0.3f, 0.7f, g)) continue;
+                if (covered(q)) continue;
+                GardenZone zone = null;
+                foreach (GardenZone zz in l.Zones)
+                    if (Vector2.Distance(q, zz.Center) < zz.Radius) { zone = zz; break; }
+                if (zone != null && (zone.Type == ZoneType.Bed || zone.Type == ZoneType.Shop || zone.Type == ZoneType.Farm || zone.Type == ZoneType.Adventure || zone.Type == ZoneType.Litter)) continue;
+                // cỏ thảm ngắn giữa vườn; cao dần ra ven rào, mép lối đi / bờ hồ (chỗ máy cắt không tới), gốc cây
+                float edge = Math.Min(Math.Min(q.X - l.Min.X, l.Max.X - q.X), Math.Min(q.Y - l.Min.Y, l.Max.Y - q.Y));
+                float dark = shade.At(q.X, q.Y), wild = inside ? Smooth(1.3f, 0.2f, edge) : 1f;
+                float rough = Math.Max(Smooth(0.95f, 0.6f, g) * 0.35f, Smooth(0.2f, 0.45f, dark) * 0.4f);
+                float h = Lerp(0.075f, 0.24f, Math.Max(wild, rough)) * (0.8f + 0.5f * Fbm(q.X * 0.8f, q.Y * 0.8f, 2, 1205));
+                if (!inside) h = Lerp(0.2f, 0.46f, 0.65f * GardenTerrain.Hay(q.X, q.Y) + 0.35f * Fbm(q.X * 0.3f, q.Y * 0.3f, 2, 1206));   // 23/12: cao thấp theo vạt cỏ
+                if (zone != null && zone.Type == ZoneType.Memorial) h *= 0.85f;
+                var root = new Vector3(q.X, t.HeightAt(q) - 0.012f, q.Y);
+                TerrainMesher.Shade(t, q.X, q.Y, root.Y, mix, slope, out Vector4 ground, out _, out _);
+                bool tall = wild > 0.45f;
+                o.Add(new Tuft
+                {
+                    At = q, Root = root, Up = t.NormalAt(q.X, q.Y, 0.1f), Ground = ground, Height = h, Dark = dark, Dry = 0.05f + 0.12f * (1f - mix.Lush),
+                    Seed = ix * 7919 + iz, Tall = tall, Flowers = !tall && zone?.Type != ZoneType.TrainingGround,
+                });
             }
-            return new List<Chunk>(chunks.Values);
+            return o;
+        }
+
+        private static void Grow(Chunk c, List<Tuft> tufts)
+        {
+            int near = 0, nearTris = 0, far = 0, farTris = 0;   // lá thấp 4 đỉnh 2 tam giác, lá cao 5 đỉnh 3 tam giác; chừa thêm chút cho hoa + bông cỏ
+            foreach (Tuft u in tufts)
+            {
+                near += u.Tall ? 8 * 5 : 6 * 4;
+                nearTris += u.Tall ? 8 * 3 : 6 * 2;
+                if (u.Seed % 3 != 0) continue;
+                far += (u.Tall ? 6 : 5) * 4;
+                farTris += (u.Tall ? 6 : 5) * 2;
+            }
+            c.Near.Reserve(near + near / 8, nearTris + nearTris / 8);
+            c.Far.Reserve(far + far / 8, farTris + farTris / 8);
+            foreach (Tuft u in tufts)
+            {
+                bool tall = u.Tall;
+                GrassBlades.Tuft(c.Near, u.Root, u.Up, u.Seed, u.Height, tall ? 0.1f : 0.075f, tall ? 8 : 6, tall ? 0.012f : 0.0105f, u.Ground, u.Dark, u.Dry, tall);
+                if (u.Seed % 3 == 0) GrassBlades.Tuft(c.Far, u.Root, u.Up, u.Seed, u.Height * 1.15f, tall ? 0.16f : 0.13f, tall ? 6 : 5, tall ? 0.022f : 0.02f, u.Ground, u.Dark, u.Dry);
+                // cúc trắng / mao lương / hoa tím mọc thành đám trong thảm cỏ
+                if (u.Flowers) Flowers(c, u.At, u.Root, u.Seed, u.Height, 1f - u.Dark);
+            }
         }
 
         internal static Chunk At(Dictionary<(int, int), Chunk> chunks, Vector2 q, float size, string prefix)

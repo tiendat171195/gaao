@@ -53,6 +53,27 @@ namespace PawAI.Garden.Scenery
 
         public bool IsEmpty => Pos.Count == 0;
 
+        /// <summary>Chừa sẵn chỗ cho `verts` đỉnh + `tris` tam giác của 1 vật liệu.</summary>
+        public void Reserve(int verts, SceneryMat mat, int tris)
+        {
+            Pos.Capacity = Nrm.Capacity = Col.Capacity = Uv.Capacity = Extra.Capacity = Math.Max(Pos.Count + verts, Pos.Capacity);
+            Tris[(int)mat].Capacity = Math.Max(Tris[(int)mat].Count + tris * 3, Tris[(int)mat].Capacity);
+        }
+
+        /// <summary>Chừa sẵn chỗ vừa khít cho các lưới sắp gộp vào (khỏi nới mảng nhiều lần, đỡ rác bộ nhớ).</summary>
+        public void Reserve(IReadOnlyList<MeshData> parts)
+        {
+            int n = Pos.Count;
+            foreach (MeshData p in parts) n += p.VertexCount;
+            Pos.Capacity = Nrm.Capacity = Col.Capacity = Uv.Capacity = Extra.Capacity = Math.Max(n, Pos.Capacity);
+            for (int k = 0; k < Tris.Length; k++)
+            {
+                int t = Tris[k].Count;
+                foreach (MeshData p in parts) t += p.Tris[k].Count;
+                if (t > Tris[k].Capacity) Tris[k].Capacity = t;
+            }
+        }
+
         public bool Has(SceneryMat mat) => Tris[(int)mat].Count > 0;
 
         public int AddVertex(Vector3 p, Vector3 n, Vector4 c, Vector2 uv = default, Vector4 extra = default)

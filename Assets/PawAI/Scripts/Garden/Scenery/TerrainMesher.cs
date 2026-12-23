@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Threading.Tasks;
 using static PawAI.Garden.TerrainMath;
 
 namespace PawAI.Garden.Scenery
@@ -105,19 +106,21 @@ namespace PawAI.Garden.Scenery
         {
             int nx = xs.Count, nz = zs.Count, n = nx * nz;
             var g = new Grid { Nx = nx, Nz = nz, Pos = new Vector3[n], Nrm = new Vector3[n], Col = new Vector4[n], Ex = new Vector4[n], Uv = new Vector2[n] };
-            for (int j = 0; j < nz; j++)
-            for (int i = 0; i < nx; i++)
+            Parallel.For(0, nz, j =>   // từng hàng độc lập với nhau: chia cho mọi nhân máy (23/12, phần lâu nhất lúc vào vườn)
             {
-                float x = xs[i], z = zs[j];
-                int k = j * nx + i;
-                float h = t.HeightAt(x, z);
-                g.Pos[k] = new Vector3(x, h, z);
-                float sx = (i > 0 ? x - xs[i - 1] : xs[1] - xs[0]), sz = (j > 0 ? z - zs[j - 1] : zs[1] - zs[0]);
-                g.Nrm[k] = t.NormalAt(x, z, Math.Max(0.05f, Math.Min(sx, sz) * 0.5f));
-                if (!look) continue;
-                Shade(t, x, z, h, out g.Col[k], out g.Uv[k], out g.Ex[k]);
-                if (shade != null) g.Col[k].W = 1f - (1f - g.Col[k].W) * (1f - shade(x, z));
-            }
+                for (int i = 0; i < nx; i++)
+                {
+                    float x = xs[i], z = zs[j];
+                    int k = j * nx + i;
+                    float h = t.HeightAt(x, z);
+                    g.Pos[k] = new Vector3(x, h, z);
+                    float sx = (i > 0 ? x - xs[i - 1] : xs[1] - xs[0]), sz = (j > 0 ? z - zs[j - 1] : zs[1] - zs[0]);
+                    g.Nrm[k] = t.NormalAt(x, z, Math.Max(0.05f, Math.Min(sx, sz) * 0.5f));
+                    if (!look) continue;
+                    Shade(t, x, z, h, out g.Col[k], out g.Uv[k], out g.Ex[k]);
+                    if (shade != null) g.Col[k].W = 1f - (1f - g.Col[k].W) * (1f - shade(x, z));
+                }
+            });
             return g;
         }
 
@@ -166,6 +169,7 @@ namespace PawAI.Garden.Scenery
         {
             int w = i1 - i0 + 1;
             int start = m.VertexCount;
+            m.Reserve(w * (j1 - j0 + 1), mat, (i1 - i0) * (j1 - j0) * 2);
             for (int j = j0; j <= j1; j++)
             for (int i = i0; i <= i1; i++)
             {
@@ -197,8 +201,14 @@ namespace PawAI.Garden.Scenery
         /// </summary>
         public static void Shade(GardenTerrain t, float x, float z, float h, out Vector4 color, out Vector2 uv, out Vector4 extra)
         {
+            GroundMix mix = t.MixAt(x, z, out float slope);
+            Shade(t, x, z, h, mix, slope, out color, out uv, out extra);
+        }
+
+        /// <summary>Như trên khi đã có sẵn tỉ lệ vật liệu + độ dốc tại (x, z) (<see cref="GardenTerrain.MixAt(float, float, out float)"/>).</summary>
+        public static void Shade(GardenTerrain t, float x, float z, float h, GroundMix mix, float slope, out Vector4 color, out Vector2 uv, out Vector4 extra)
+        {
             var at = new Vector2(x, z);
-            GroundMix mix = t.MixAt(x, z);
             float inside = t.InsideWeight(x, z);
             float n1 = Fbm(x * 0.35f, z * 0.35f, 3, 101), n2 = Fbm(x * 1.7f, z * 1.7f, 2, 103);
             Vector4 grass = Pal.Lerp(DryGrass, LushGrass, mix.Lush);
@@ -213,7 +223,7 @@ namespace PawAI.Garden.Scenery
             }
             float water = t.Pond.Contains(at) ? Math.Max(0f, t.WaterLevel - h) : t.StreamDepthAt(at);
             // lối mòn: đất nện lẫn sỏi, đậm giữa lối; bãi tắm: cát lẫn sỏi; bờ đá / lòng suối: sỏi cuội, chỗ dốc gắt mới là đá tảng
-            float steep = Smooth(24f, 38f, t.SlopeDeg(x, z)) * (1f - t.StreamBed(at));
+            float steep = Smooth(24f, 38f, slope) * (1f - t.StreamBed(at));
             float rock = mix.Rock * steep, pebble = mix.Rock * (1f - steep);
             float gravel = 0.55f * Smooth(0.42f, 0.62f, n2);
             pebble += mix.Path * gravel * 0.5f + mix.Sand * (0.18f + 0.5f * Smooth(0.45f, 0.65f, n2));

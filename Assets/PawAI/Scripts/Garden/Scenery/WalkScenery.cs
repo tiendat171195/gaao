@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Threading.Tasks;
 using static PawAI.Garden.TerrainMath;
 
 namespace PawAI.Garden.Scenery
@@ -228,34 +229,41 @@ namespace PawAI.Garden.Scenery
         private static void BuildGround(WalkScene s)
         {
             WalkMap m = s.Map;
+            var corners = new List<Vector2>();
             for (float tx = InX0; tx < InX1 - 0.01f; tx += WalkScene.TileSize)
-                for (float tz = InZ0; tz < InZ1 - 0.01f; tz += WalkScene.TileSize)
+                for (float tz = InZ0; tz < InZ1 - 0.01f; tz += WalkScene.TileSize) corners.Add(new Vector2(tx, tz));
+            var tiles = new MeshData[corners.Count];
+            Parallel.For(0, tiles.Length, k => tiles[k] = GroundTile(m, corners[k].X, corners[k].Y));   // từng ô đất độc lập: chia cho mọi nhân máy
+            s.Ground.AddRange(tiles);
+        }
+
+        private static MeshData GroundTile(WalkMap m, float tx, float tz)
+        {
+            float x1 = Math.Min(InX1, tx + WalkScene.TileSize), z1 = Math.Min(InZ1, tz + WalkScene.TileSize);
+            // ô có suối / ao: lưới mịn gấp đôi, đỉnh gần bờ dời đúng lên mép nước → bờ lượn theo dòng, không gãy góc (23/12)
+            bool fine = HasWater(m, tx, tz, x1, z1);
+            int nx = (int)Math.Round((x1 - tx) / Step) * (fine ? 2 : 1), nz = (int)Math.Round((z1 - tz) / Step) * (fine ? 2 : 1);
+            var mesh = new MeshData("WalkGround_" + (int)tx + "_" + (int)tz);
+            mesh.Reserve((nx + 1) * (nz + 1), SceneryMat.Terrain, nx * nz * 2);
+            for (int j = 0; j <= nz; j++)
+                for (int i = 0; i <= nx; i++)
                 {
-                    float x1 = Math.Min(InX1, tx + WalkScene.TileSize), z1 = Math.Min(InZ1, tz + WalkScene.TileSize);
-                    // ô có suối / ao: lưới mịn gấp đôi, đỉnh gần bờ dời đúng lên mép nước → bờ lượn theo dòng, không gãy góc (23/12)
-                    bool fine = HasWater(m, tx, tz, x1, z1);
-                    int nx = (int)Math.Round((x1 - tx) / Step) * (fine ? 2 : 1), nz = (int)Math.Round((z1 - tz) / Step) * (fine ? 2 : 1);
-                    var mesh = new MeshData("WalkGround_" + (int)tx + "_" + (int)tz);
-                    for (int j = 0; j <= nz; j++)
-                        for (int i = 0; i <= nx; i++)
-                        {
-                            var q = new Vector2(tx + (x1 - tx) * i / nx, tz + (z1 - tz) * j / nz);
-                            float shore = float.NaN;
-                            if (fine && i > 0 && j > 0 && i < nx && j < nz) q = SnapToShore(m, q, Step * 0.27f, out shore);
-                            float y = float.IsNaN(shore) ? m.Height(q.X, q.Y) : shore;
-                            Vector3 nrm = Normal(m, q.X, q.Y);
-                            GroundLook(m, q.X, q.Y, y, (float)Math.Sqrt(nrm.X * nrm.X + nrm.Z * nrm.Z) / nrm.Y, out Vector4 c, out Vector2 uv, out Vector4 ex);
-                            mesh.AddVertex(new Vector3(q.X, y, q.Y), nrm, c, uv, ex);
-                        }
-                    if (fine) WeldEdges(mesh, nx, nz);
-                    for (int j = 0; j < nz; j++)
-                        for (int i = 0; i < nx; i++)
-                        {
-                            int a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
-                            mesh.AddQuad(SceneryMat.Terrain, a, c, d, b);
-                        }
-                    s.Ground.Add(mesh);
+                    var q = new Vector2(tx + (x1 - tx) * i / nx, tz + (z1 - tz) * j / nz);
+                    float shore = float.NaN;
+                    if (fine && i > 0 && j > 0 && i < nx && j < nz) q = SnapToShore(m, q, Step * 0.27f, out shore);
+                    float y = float.IsNaN(shore) ? m.Height(q.X, q.Y) : shore;
+                    Vector3 nrm = Normal(m, q.X, q.Y);
+                    GroundLook(m, q.X, q.Y, y, (float)Math.Sqrt(nrm.X * nrm.X + nrm.Z * nrm.Z) / nrm.Y, out Vector4 c, out Vector2 uv, out Vector4 ex);
+                    mesh.AddVertex(new Vector3(q.X, y, q.Y), nrm, c, uv, ex);
                 }
+            if (fine) WeldEdges(mesh, nx, nz);
+            for (int j = 0; j < nz; j++)
+                for (int i = 0; i < nx; i++)
+                {
+                    int a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
+                    mesh.AddQuad(SceneryMat.Terrain, a, c, d, b);
+                }
+            return mesh;
         }
 
         private static bool HasWater(WalkMap m, float x0, float z0, float x1, float z1)
@@ -420,52 +428,102 @@ namespace PawAI.Garden.Scenery
 
         // ------------------------------------------------------------------ cỏ
 
+        private const float GrassStep = 0.42f, GrassReach = 22f, NearBand = 9f;   // xa đường (ngoài NearBand) lưới thưa gấp đôi
+
+        private struct Tuft
+        {
+            public Vector2 At;
+            public Vector3 Root;
+            public Vector4 Ground;
+            public float Height, Dry;
+            public int Seed;
+            public bool Tall, Near;
+        }
+
+        /// <summary>Rải cỏ: chọn chỗ từng cột song song, chia về khúc theo đúng thứ tự, dựng lá từng khúc song song (như <see cref="GrassField"/>).</summary>
         private static void BuildGrass(WalkScene s)
         {
             WalkMap m = s.Map;
+            var xs = new List<float>();
+            for (float x = m.Min.X - GrassReach; x < m.Max.X + GrassReach; x += GrassStep) xs.Add(x);
+            var columns = new List<Tuft>[xs.Count];
+            Parallel.For(0, xs.Count, ix => columns[ix] = GrassColumn(s, ix, xs[ix]));
             var chunks = new Dictionary<(int, int), GrassField.Chunk>();
-            const float near = 0.42f, reach = 22f, nearBand = 9f;   // xa đường (ngoài nearBand) lưới thưa gấp đôi
-            float x0 = m.Min.X - reach, x1 = m.Max.X + reach, z0 = m.Min.Y - reach, z1 = m.Max.Y + reach;
-            int ix = 0;
-            for (float x = x0; x < x1; x += near, ix++)
-            {
-                int iz = 0;
-                for (float z = z0; z < z1; z += near, iz++)
+            var content = new Dictionary<GrassField.Chunk, List<Tuft>>();
+            var order = new List<GrassField.Chunk>();
+            foreach (List<Tuft> column in columns)
+                foreach (Tuft u in column)
                 {
-                    float jx = Rand(ix, iz, 821), jz = Rand(ix, iz, 822);
-                    var q = new Vector2(x + jx * near, z + jz * near);
-                    float dp = m.PathDistance(q.X, q.Y, reach + 1f);
-                    if (dp > reach || dp < 0.95f) continue;
-                    bool inNear = dp < nearBand;
-                    if (!inNear && (ix % 2 != 0 || iz % 2 != 0)) continue;   // xa đường: lưới thưa
-                    if (m.Water(q.X, q.Y, out _)) continue;
-                    float ds = m.StreamDistance(q.X, q.Y, 4f, out float along);
-                    if (ds < 4f && ds < m.StreamHalfAt(along) + 0.2f) continue;
-                    if (Vector2.Distance(q, m.PondCenter) < m.PondRadius + 0.5f) continue;
-                    if (m.OnCrossing(q) || s.Blocked(q, 0.05f)) continue;
-                    float h = m.Height(q.X, q.Y);
-                    float slope = Slope(m, q.X, q.Y);
-                    GroundLook(m, q.X, q.Y, h, slope, out Vector4 ground, out Vector2 uv, out Vector4 gx);
-                    float g = 1f - uv.X - uv.Y - gx.X;
-                    if (g < 0.45f || Rand(ix, iz, 823) > Smooth(0.45f, 0.85f, g)) continue;
-                    float pine = Smooth(112f, 124f, q.Y);
-                    if (Rand(ix, iz, 824) < pine * 0.7f) continue;   // rừng thông: cỏ thưa
-                    // sát đường cỏ ngắn, xa ra cỏ dại cao lay gió; gò đông "đồi cỏ gió" cỏ cao hơn
-                    float wild = Smooth(1.6f, 5f, dp);
-                    float windy = (float)Math.Exp(-2.0 * ((q.X - 30f) * (q.X - 30f) + (q.Y - 76f) * (q.Y - 76f)) / (22f * 22f));
-                    float ht = Lerp(0.12f, 0.36f, wild) * (0.85f + 0.35f * Fbm(q.X * 0.7f, q.Y * 0.7f, 2, 825)) + 0.18f * windy * wild;
-                    if (!inNear) ht = Lerp(0.32f, 0.55f, Fbm(q.X * 0.25f, q.Y * 0.25f, 2, 826));
-                    GrassField.Chunk c = GrassField.At(chunks, q, WalkScene.GrassChunk, "WalkGrass");
-                    int seed = ix * 7919 + iz;
-                    var root = new Vector3(q.X, h - 0.012f, q.Y);
-                    bool tall = wild > 0.5f || !inNear;
-                    float lush = 1f - Smooth(4.5f, 8f, h) * 0.5f, dry = 0.05f + 0.25f * (1f - lush);
-                    GrassBlades.Tuft(c.Near, root, Vector3.UnitY, seed, ht * 0.9f, tall ? 0.16f : 0.13f, tall ? 9 : 8, tall ? (inNear ? 0.014f : 0.022f) : 0.0125f, ground, 0f, dry, tall);
-                    if (seed % 3 == 0) GrassBlades.Tuft(c.Far, root, Vector3.UnitY, seed, ht, 0.24f, 6, tall ? 0.03f : 0.024f, ground, 0f, dry);
-                    if (!tall) GrassField.Flowers(c, q, root, seed, ht, 1f);
+                    GrassField.Chunk c = GrassField.At(chunks, u.At, WalkScene.GrassChunk, "WalkGrass");
+                    if (!content.TryGetValue(c, out List<Tuft> list))
+                    {
+                        content[c] = list = new List<Tuft>();
+                        order.Add(c);
+                    }
+                    list.Add(u);
                 }
+            Parallel.For(0, order.Count, i => GrowGrass(order[i], content[order[i]]));
+            s.Grass.AddRange(order);
+        }
+
+        private static List<Tuft> GrassColumn(WalkScene s, int ix, float x)
+        {
+            WalkMap m = s.Map;
+            var o = new List<Tuft>();
+            int iz = 0;
+            for (float z = m.Min.Y - GrassReach; z < m.Max.Y + GrassReach; z += GrassStep, iz++)
+            {
+                float jx = Rand(ix, iz, 821), jz = Rand(ix, iz, 822);
+                var q = new Vector2(x + jx * GrassStep, z + jz * GrassStep);
+                float dp = m.PathDistance(q.X, q.Y, GrassReach + 1f);
+                if (dp > GrassReach || dp < 0.95f) continue;
+                bool inNear = dp < NearBand;
+                if (!inNear && (ix % 2 != 0 || iz % 2 != 0)) continue;   // xa đường: lưới thưa
+                if (m.Water(q.X, q.Y, out _)) continue;
+                float ds = m.StreamDistance(q.X, q.Y, 4f, out float along);
+                if (ds < 4f && ds < m.StreamHalfAt(along) + 0.2f) continue;
+                if (Vector2.Distance(q, m.PondCenter) < m.PondRadius + 0.5f) continue;
+                if (m.OnCrossing(q) || s.Blocked(q, 0.05f)) continue;
+                float h = m.Height(q.X, q.Y);
+                float slope = Slope(m, q.X, q.Y);
+                GroundLook(m, q.X, q.Y, h, slope, out Vector4 ground, out Vector2 uv, out Vector4 gx);
+                float g = 1f - uv.X - uv.Y - gx.X;
+                if (g < 0.45f || Rand(ix, iz, 823) > Smooth(0.45f, 0.85f, g)) continue;
+                float pine = Smooth(112f, 124f, q.Y);
+                if (Rand(ix, iz, 824) < pine * 0.7f) continue;   // rừng thông: cỏ thưa
+                // sát đường cỏ ngắn, xa ra cỏ dại cao lay gió; gò đông "đồi cỏ gió" cỏ cao hơn
+                float wild = Smooth(1.6f, 5f, dp);
+                float windy = (float)Math.Exp(-2.0 * ((q.X - 30f) * (q.X - 30f) + (q.Y - 76f) * (q.Y - 76f)) / (22f * 22f));
+                float ht = Lerp(0.12f, 0.36f, wild) * (0.85f + 0.35f * Fbm(q.X * 0.7f, q.Y * 0.7f, 2, 825)) + 0.18f * windy * wild;
+                if (!inNear) ht = Lerp(0.32f, 0.55f, Fbm(q.X * 0.25f, q.Y * 0.25f, 2, 826));
+                float lush = 1f - Smooth(4.5f, 8f, h) * 0.5f;
+                o.Add(new Tuft
+                {
+                    At = q, Root = new Vector3(q.X, h - 0.012f, q.Y), Ground = ground, Height = ht, Dry = 0.05f + 0.25f * (1f - lush),
+                    Seed = ix * 7919 + iz, Tall = wild > 0.5f || !inNear, Near = inNear,
+                });
             }
-            s.Grass.AddRange(chunks.Values);
+            return o;
+        }
+
+        private static void GrowGrass(GrassField.Chunk c, List<Tuft> tufts)
+        {
+            int near = 0, nearTris = 0, far = 0;
+            foreach (Tuft u in tufts)
+            {
+                near += u.Tall ? 9 * 5 : 8 * 4;
+                nearTris += u.Tall ? 9 * 3 : 8 * 2;
+                if (u.Seed % 3 == 0) far += 6;
+            }
+            c.Near.Reserve(near + near / 8, nearTris + nearTris / 8);
+            c.Far.Reserve(far * 4 + far / 2, far * 2 + far / 4);
+            foreach (Tuft u in tufts)
+            {
+                bool tall = u.Tall;
+                GrassBlades.Tuft(c.Near, u.Root, Vector3.UnitY, u.Seed, u.Height * 0.9f, tall ? 0.16f : 0.13f, tall ? 9 : 8, tall ? (u.Near ? 0.014f : 0.022f) : 0.0125f, u.Ground, 0f, u.Dry, tall);
+                if (u.Seed % 3 == 0) GrassBlades.Tuft(c.Far, u.Root, Vector3.UnitY, u.Seed, u.Height, 0.24f, 6, tall ? 0.03f : 0.024f, u.Ground, 0f, u.Dry);
+                if (!tall) GrassField.Flowers(c, u.At, u.Root, u.Seed, u.Height, 1f);
+            }
         }
 
         // ------------------------------------------------------------------ bố trí

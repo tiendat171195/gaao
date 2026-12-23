@@ -904,24 +904,59 @@ namespace PawAI.Garden.Scenery
         {
             foreach (SceneryItem it in Items)
             {
-                float r;
-                switch (it.Kind)
-                {
-                    case PropKind.Tree: r = (it.Model != null ? it.Model.TrunkRadius : 0.2f) + 0.12f; break;
-                    case PropKind.Rock: r = Math.Max(it.Size.X, it.Size.Z) * 0.42f; break;
-                    case PropKind.SteppingStone: r = it.Scale * 0.42f; break;
-                    case PropKind.House: r = 0f; break;
-                    case PropKind.Bush: r = it.Scale * 0.55f; break;
-                    default: continue;
-                }
-                if (Math.Abs(q.X - it.Pos.X) > r || Math.Abs(q.Y - it.Pos.Z) > r) continue;
+                float r = CoverRadius(it);
+                if (r <= 0f || Math.Abs(q.X - it.Pos.X) > r || Math.Abs(q.Y - it.Pos.Z) > r) continue;
                 if (Vector2.Distance(q, new Vector2(it.Pos.X, it.Pos.Z)) < r) return true;
             }
+            return UnderBuildings(q);
+        }
+
+        /// <summary>Bán kính (m) quanh gốc món đồ mà cỏ không mọc; 0 = không che.</summary>
+        private static float CoverRadius(SceneryItem it)
+        {
+            switch (it.Kind)
+            {
+                case PropKind.Tree: return (it.Model != null ? it.Model.TrunkRadius : 0.2f) + 0.12f;
+                case PropKind.Rock: return Math.Max(it.Size.X, it.Size.Z) * 0.42f;
+                case PropKind.SteppingStone: return it.Scale * 0.42f;
+                case PropKind.Bush: return it.Scale * 0.55f;
+                default: return 0f;
+            }
+        }
+
+        private bool UnderBuildings(Vector2 q)
+        {
             if (GardenTerrain.OnBridge(q, 0.06f)) return true;
             foreach (DressingSpot d in GardenSpots.Dressing)
                 if (d.Contains(q, 0.02f)) return true;
-            if (HousePos != default && q.X - HousePos.X > -1.5f && q.X - HousePos.X < 1.75f && Math.Abs(q.Y - HousePos.Z) < 1.42f) return true;   // nhà HouseYaw 0: cửa nhìn +X
-            return false;
+            return HousePos != default && q.X - HousePos.X > -1.5f && q.X - HousePos.X < 1.75f && Math.Abs(q.Y - HousePos.Z) < 1.42f;   // nhà HouseYaw 0: cửa nhìn +X
+        }
+
+        /// <summary>
+        /// Bản chụp <see cref="Covered"/> sau khi bày xong vườn (23/12): vật che xếp sẵn theo ô 1 m, hỏi hàng chục nghìn khóm cỏ không phải dò hết ~1.800 món mỗi lần.
+        /// </summary>
+        public Func<Vector2, bool> CoverMap()
+        {
+            var grid = new Dictionary<(int, int), List<Vector3>>();
+            foreach (SceneryItem it in Items)
+            {
+                float r = CoverRadius(it);
+                if (r <= 0f) continue;
+                int x0 = (int)Math.Floor(it.Pos.X - r), x1 = (int)Math.Floor(it.Pos.X + r), z0 = (int)Math.Floor(it.Pos.Z - r), z1 = (int)Math.Floor(it.Pos.Z + r);
+                for (int x = x0; x <= x1; x++)
+                for (int z = z0; z <= z1; z++)
+                {
+                    if (!grid.TryGetValue((x, z), out List<Vector3> cell)) grid[(x, z)] = cell = new List<Vector3>();
+                    cell.Add(new Vector3(it.Pos.X, r, it.Pos.Z));
+                }
+            }
+            return q =>
+            {
+                if (grid.TryGetValue(((int)Math.Floor(q.X), (int)Math.Floor(q.Y)), out List<Vector3> cell))
+                    foreach (Vector3 b in cell)
+                        if (Vector2.Distance(q, new Vector2(b.X, b.Z)) < b.Y) return true;
+                return UnderBuildings(q);
+            };
         }
     }
 }
