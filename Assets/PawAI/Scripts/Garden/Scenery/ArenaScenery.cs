@@ -25,13 +25,6 @@ namespace PawAI.Garden.Scenery
         /// <summary>Sương theo vùng: bắt đầu / hết (m), màu pha vào màu sương giờ hiện tại của vườn theo `FogMix`.</summary>
         public float FogStart, FogEnd, FogMix;
         public Vector4 FogTint;
-        /// <summary>Tô model ngoài của 1 ô theo vùng (rừng nấm tối hơn): ô → (màu, W = mức tô cả model). Ô không có thì giữ màu file.</summary>
-        public readonly Dictionary<string, Vector4> ModelTint = new Dictionary<string, Vector4>();
-        /// <summary>
-        /// Dùng file model khác cho 1 ô theo vùng: ô → tên file trong Resources/Garden/Models (cùng cỡ chuẩn với ô). Có file thì dùng
-        /// file đó (tô theo <see cref="ModelTint"/> của tên file, không theo ô); thiếu file thì dùng model của ô như cũ.
-        /// </summary>
-        public readonly Dictionary<string, string> ModelSwap = new Dictionary<string, string>();
 
         public float HeightAt(float x, float z) => ArenaScenery.Height(Region, Radius, x, z);
     }
@@ -51,20 +44,22 @@ namespace PawAI.Garden.Scenery
     /// </summary>
     public static class ArenaScenery
     {
-        public const string DarkTree = "Arena_DarkTree";
+        /// <summary>Cụm nấm lớn / khổng lồ dựng bằng code (<see cref="MushroomGen"/>), không dùng model của ô nấm nhỏ.</summary>
+        public const string LargeMushroom = "Arena_Mushroom";
 
-        /// <summary>Đá xám (Hunyuan, 1 file gốc khớp 2 cỡ ô Rock_Large / Rock_Medium) cho Đồi Cỏ Gió + Hồ Sương thay đá rêu vàng của vườn.</summary>
-        public const string GreyRockLarge = "Rock_Grey_Large", GreyRockMedium = "Rock_Grey_Medium";
         public const float Extent = 72f;
         /// <summary>Hồ Sương: mặt nước, đáy bãi cát (bé / quái đứng ở y = 0 → nước ngập chân), đáy hồ sâu.</summary>
         public const float LakeWater = 0.07f, LakeFloor = -0.12f, LakeDeep = -0.9f;
+        /// <summary>Rừng Nấm: cây trầm và ngả lạnh hơn cây trong vườn.</summary>
+        private static readonly Vector4 DeepWood = new Vector4(0.6f, 0.72f, 0.68f, 1f);
         private static readonly Vector4[] Hydrangea = { Pal.Hex("#7EA4E0"), Pal.Hex("#F2A6C2"), Pal.Hex("#F4F1EA"), Pal.Hex("#B48ADA") };
 
         public static bool Supports(int region) => region >= 0 && region <= 2;
 
         /// <summary>Món sát đất được đặt trong bãi (bé / quái đi xuyên qua, không che).</summary>
         public static bool IsFloorItem(SceneryItem it) =>
-            it.Kind == PropKind.Flower || it.Kind == PropKind.LilyPad || it.Kind == PropKind.SteppingStone || (it.Kind == PropKind.Mushroom && it.Scale <= 2.6f);
+            it.Kind == PropKind.Flower || it.Kind == PropKind.LilyPad || it.Kind == PropKind.SteppingStone ||
+            (it.Kind == PropKind.Mushroom && it.Scale <= 2.6f) || (it.Kind == PropKind.Clump && it.Clump == ClumpKind.Leaves);
 
         // ------------------------------------------------------------------ hình dạng
 
@@ -203,25 +198,27 @@ namespace PawAI.Garden.Scenery
             {
                 case 0:
                 {
-                    col = Pal.Lerp(Pal.Hex("#4B7F2D"), Pal.Hex("#7A9442"), Smooth(0.45f, 0.75f, big) * 0.8f);
-                    col = Pal.Lerp(col, Pal.Hex("#538532"), inArena * 0.5f);
-                    col = Pal.Lerp(col, Pal.Hex("#93A055"), Smooth(0.55f, 0.72f, Fbm(x * 0.16f + 1f, z * 0.16f, 3, 94)) * 0.45f);   // đám cỏ úa
-                    float path = Smooth(0.95f, 0.45f, Math.Abs(z - PathZ(x)) + (n - 0.5f) * 0.5f) * Smooth(26f, 14f, Math.Abs(x));
-                    float gravel = 0.35f * Smooth(0.45f, 0.65f, Fbm(x * 1.6f, z * 1.6f, 2, 92));
+                    // cùng bảng màu đồng cỏ với vườn + đường dạo (23/12: màu cũ pha cho shader đất cũ, sang shader mới thành xanh chói)
+                    col = Pal.Lerp(TerrainMesher.LushGrass, TerrainMesher.MeadowGreen, Math.Max(Smooth(0.4f, 0.65f, big), inArena * 0.5f));
+                    col = Pal.Lerp(col, TerrainMesher.HayGold, Smooth(0.42f, 0.7f, Fbm(x * 0.11f + 1f, z * 0.11f, 3, 94)) * 0.5f);   // vạt cỏ khô trên đỉnh gió
+                    float path = Clamp01(0.5f + (0.72f - Math.Abs(z - PathZ(x)) + (n - 0.5f) * 0.6f) / 1.3f) * Smooth(26f, 14f, Math.Abs(x));   // mép thoải: shader tự cắt theo ngọn cỏ
+                    float gravel = 0.35f * Smooth(0.45f, 0.65f, Fbm(x * 0.8f, z * 0.8f, 2, 92));
                     dirt = path * (1f - gravel);
                     pebble = path * gravel;
-                    col = Pal.Lerp(col, Pal.Hex("#4E7A33"), Smooth(-1f, -6f, y) * 0.6f);   // thung lũng dưới vực: cỏ đậm
+                    col = Pal.Lerp(col, TerrainMesher.FarHill, Smooth(-1f, -6f, y) * 0.75f);   // thung lũng dưới vực: cỏ đậm
                     break;
                 }
                 case 1:
                 {
-                    col = Pal.Lerp(Pal.Hex("#3B5A2E"), Pal.Hex("#4C4560"), Smooth(0.45f, 0.75f, big) * 0.7f);
-                    col = Pal.Lerp(col, Pal.Hex("#4C6E3D"), inArena * 0.6f);
-                    float litter = Smooth(0.52f, 0.72f, Fbm(x * 0.45f + 2f, z * 0.45f, 2, 95));   // lá mục + đất trần giữa rêu
-                    dirt = litter * 0.75f;
-                    dark = 0.34f * litter;   // đất rừng ẩm, tối
-                    float moss = Smooth(0.6f, 0.8f, Fbm(x * 0.3f, z * 0.3f + 4f, 2, 96));
-                    col = Pal.Lerp(col, Pal.Hex("#5F8A3A"), moss * 0.45f);
+                    // nền rừng: rêu trầm loang đậm nhạt, đất mùn lộ dần giữa rêu (mép thoải, không thành mảng nâu viền gọn)
+                    col = Pal.Lerp(TerrainMesher.ForestFloor, Pal.Hex("#4A5440"), Smooth(0.4f, 0.7f, big));
+                    col = Pal.Lerp(col, Pal.Hex("#54682F"), inArena * 0.45f);
+                    float moss = Smooth(0.48f, 0.72f, Fbm(x * 0.24f, z * 0.24f + 4f, 3, 96));
+                    col = Pal.Lerp(col, Pal.Hex("#6B8238"), moss * 0.55f);
+                    float litter = Smooth(0.4f, 0.78f, Fbm(x * 0.3f + 2f, z * 0.3f, 3, 95)) * (1f - 0.7f * moss);
+                    dirt = 0.12f + litter * 0.66f;
+                    tone = -0.35f;
+                    dark = 0.22f * litter;   // đất rừng ẩm, tối
                     break;
                 }
                 default:
@@ -229,7 +226,7 @@ namespace PawAI.Garden.Scenery
                     // đáy cát lẫn sỏi dưới nước cạn → bùn ở chỗ sâu; cồn / bờ: cát ướt rồi cỏ
                     float wet = LakeWater - y;
                     float bar = SandbarAt(s.Region, R, x, z, 0.2f, -0.3f);   // doi cát khô: cát sáng
-                    col = Pal.Lerp(Pal.Hex("#4C7A45"), Pal.Hex("#6E8C5E"), big);
+                    col = Pal.Lerp(TerrainMesher.LushGrass, Pal.Hex("#667F4A"), big);
                     float sand = Math.Max(Smooth(0.25f, 0.05f, -wet), bar);
                     pebble = sand * 0.55f * Smooth(0.5f, 0.72f, Fbm(x * 0.9f, z * 0.9f, 2, 97)) * (1f - bar);
                     dirt = sand - pebble;
@@ -427,13 +424,17 @@ namespace PawAI.Garden.Scenery
         }
 
         /// <summary>Thân gỗ tròn (khúc gỗ đổ, rễ, cọc) theo đường `path`.</summary>
-        private static void Log(MeshData m, IReadOnlyList<Vector3> path, IReadOnlyList<float> radii, Vector4 bark, int seed, int sides = 12, bool caps = true)
+        private static void Log(MeshData m, IReadOnlyList<Vector3> path, IReadOnlyList<float> radii, Vector4 bark, int seed, int sides = 12, bool caps = true, float moss = 0f)
         {
             Shapes.Tube(m, SceneryMat.Solid, path, radii, sides, (p, n) =>
             {
                 float ring = (float)Math.Sin(p.X * 2f * Pi * 5f + Fbm(p.Y * 30f, seed, 2, seed) * 6f);
-                return Pal.WithA(Pal.Mul(bark, 0.82f + 0.12f * ring + 0.12f * Fbm(p.X * 8f, p.Y * 40f, 2, seed + 1)), 0f);
-            }, caps, caps, 0f, 0f, BarkExtra);
+                Vector4 c = Pal.Mul(bark, 0.82f + 0.12f * ring + 0.12f * Fbm(p.X * 8f, p.Y * 40f, 2, seed + 1));
+                if (moss <= 0f || p.Z > 0.5f) return Pal.WithA(p.Z > 0.5f && moss > 0f ? Pal.Hex("#A98A5E") : c, 0f);   // khúc gỗ đổ: lõi gỗ sáng ở đầu gãy
+                float v = Fbm((float)Math.Cos(p.X * 2f * Pi) * 1.4f + 7f, p.Y * 16f, 3, seed + 2);
+                c = Pal.Mul(c, Lerp(0.55f, 1f, Smooth(-0.95f, 0.1f, n.Y)));   // bụng gỗ sát đất tối
+                return Pal.WithA(Pal.Lerp(c, Pal.Lerp(Pal.Hex("#3F5224"), Pal.Hex("#66773A"), Smooth(0.3f, 0.7f, v)), moss * Smooth(0.25f, 0.85f, n.Y + (v - 0.5f) * 2f)), 0f);
+            }, caps, caps, 0f, 0f, BarkExtra, moss > 0f ? (u, v) => 1f + 0.05f * (float)Math.Cos(u * 6f * Pi + v * 7f) + 0.16f * (Fbm((float)Math.Cos(u * 2f * Pi) * 1.1f + 3f, v * 9f + (float)Math.Sin(u * 2f * Pi) * 1.1f, 2, seed + 4) - 0.5f) : (Func<float, float, float>)null);
         }
 
         /// <summary>Cầu ván / sàn gỗ từ `a` tới `b` (x, z) ở độ cao `y`, rộng `w`, cọc chống xuống đáy `floorY`; `gaps` = tỉ lệ ván gãy.</summary>
@@ -539,8 +540,10 @@ namespace PawAI.Garden.Scenery
                 return dir * (EdgeAt(_s.Region, _r, dir.X, dir.Y) + _rnd.Range(d0, d1));
             }
 
+            private Vector4? Wood => _s.Region == 1 ? DeepWood : (Vector4?)null;
+
             private void Tree(Vector2 q, string slot, TreeKind kind, float scale, float block = 1.3f) =>
-                Add(new SceneryItem { Kind = PropKind.Tree, Slot = slot, Seed = _seed++, Pos = G(q, -0.05f), Scale = scale, Tree = kind, Yaw = _rnd.Range(0f, 360f) }, block);
+                Add(new SceneryItem { Kind = PropKind.Tree, Slot = slot, Seed = _seed++, Pos = G(q, -0.05f), Scale = scale, Tree = kind, Yaw = _rnd.Range(0f, 360f), Tint = Wood }, block);
 
             private void Trees(int count, float d0, float d1, Func<SceneryRng, (string slot, TreeKind kind)> pick, float s0, float s1, Func<Vector2, bool> ok = null)
             {
@@ -568,7 +571,7 @@ namespace PawAI.Garden.Scenery
                     Add(new SceneryItem
                     {
                         Kind = PropKind.FarTree, Slot = k == TreeKind.Pine ? "FarTree_Pine" : "FarTree_Broadleaf", Seed = 700 + (_seed++ % 400),
-                        Pos = G(q, -0.1f), Scale = _rnd.Range(1.1f, 1.8f), Tree = k, Yaw = _rnd.Range(0f, 360f),
+                        Pos = G(q, -0.1f), Scale = _rnd.Range(1.1f, 1.8f), Tree = k, Yaw = _rnd.Range(0f, 360f), Tint = Wood,
                     }, 1.1f);
                     n++;
                 }
@@ -632,17 +635,37 @@ namespace PawAI.Garden.Scenery
                 }
             }
 
+            private void Shroom(Vector3 at, float scale, float block) =>
+                Add(new SceneryItem
+                {
+                    Kind = PropKind.Mushroom, Slot = scale >= MushroomGen.LargeFrom ? LargeMushroom : "Plant_Mushroom", Seed = _seed++, Pos = at,
+                    Yaw = _rnd.Range(0f, 360f), Scale = scale, Inside = true,
+                }, block);
+
             private void Mushroom(Vector2 q, float scale, bool inside)
             {
                 float rad = 0.05f * scale;
                 if (!Free(q, rad, inside)) return;
-                Add(new SceneryItem { Kind = PropKind.Mushroom, Slot = "Plant_Mushroom", Seed = _seed++, Pos = G(q, -0.005f), Yaw = _rnd.Range(0f, 360f), Scale = scale, Inside = true }, rad);
+                Shroom(G(q, -0.005f), scale, rad);
             }
 
             private void Reeds(Vector2 q, float scale)
             {
                 if (Front(q) || Hidden(q) || !Free(q, 0.3f)) return;
                 Add(new SceneryItem { Kind = PropKind.Reeds, Slot = "Plant_Reeds", Seed = _seed++, Pos = G(q, -0.02f), Yaw = _rnd.Range(0f, 360f), Scale = scale, Inside = true }, 0.3f);
+            }
+
+            /// <summary>Khóm cây thấp quanh bãi (hoa đồng nội, dương xỉ, lá rụng...): cùng khóm với vườn và đường dạo.</summary>
+            private bool Clump(ClumpKind kind, Vector2 q, float scale)
+            {
+                bool flat = kind == ClumpKind.Leaves;
+                if (Hidden(q) || !Free(q, flat ? 0.05f : 0.2f * scale, flat && _a.Inside(q.X, q.Y, 0.2f)) || (_s.Region == 2 && !OnLand(q))) return false;
+                Add(new SceneryItem
+                {
+                    Kind = PropKind.Clump, Slot = "Clump_" + kind, Seed = 6000 + (int)kind * 100 + _rnd.Int(16), Pos = G(q, flat ? 0.01f : -0.015f), Clump = kind,
+                    Yaw = _rnd.Range(0f, 360f), Scale = scale, Inside = true,
+                }, flat ? 0f : 0.2f * scale);
+                return true;
             }
 
             private void Fence(Vector3 a, Vector3 b, int seed)
@@ -749,12 +772,12 @@ namespace PawAI.Garden.Scenery
                             break;
                         case ArenaObstacleKind.Mushroom:
                         {
-                            Add(new SceneryItem { Kind = PropKind.Mushroom, Slot = "Plant_Mushroom", Seed = _seed++, Pos = G(q, -0.01f), Yaw = _rnd.Range(0f, 360f), Scale = o.Radius * 18f, Inside = true }, 0f);
+                            Shroom(G(q, -0.01f), o.Radius * 18f, 0f);
                             for (int k = 0; k < 3; k++)
                             {
                                 float a = k * 2.1f + _rnd.Range(-0.3f, 0.3f);
                                 Vector2 p = q + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * o.Radius * 0.7f;
-                                Add(new SceneryItem { Kind = PropKind.Mushroom, Slot = "Plant_Mushroom", Seed = _seed++, Pos = G(p, -0.01f), Yaw = _rnd.Range(0f, 360f), Scale = _rnd.Range(3.5f, 5.5f), Inside = true }, 0f);
+                                Shroom(G(p, -0.01f), _rnd.Range(3.5f, 5.5f), 0f);
                             }
                             break;
                         }
@@ -762,7 +785,7 @@ namespace PawAI.Garden.Scenery
                         {
                             Stump(st, G(q, 0f), o.Radius * 0.85f, 141 + i);
                             for (int k = 0; k < 2; k++)
-                                Add(new SceneryItem { Kind = PropKind.Mushroom, Slot = "Plant_Mushroom", Seed = _seed++, Pos = G(q, 0.47f) + new Vector3(_rnd.Range(-0.15f, 0.15f), 0f, _rnd.Range(-0.15f, 0.15f)), Yaw = _rnd.Range(0f, 360f), Scale = _rnd.Range(1.6f, 2.4f), Inside = true }, 0f);
+                                Shroom(G(q, 0.47f) + new Vector3(_rnd.Range(-0.15f, 0.15f), 0f, _rnd.Range(-0.15f, 0.15f)), _rnd.Range(1.6f, 2.4f), 0f);
                             break;
                         }
                     }
@@ -833,12 +856,14 @@ namespace PawAI.Garden.Scenery
                     if (Hidden(c) || c.Y > _r + 2.6f) continue;
                     FlowerPatch(c, kinds[_rnd.Int(kinds.Length)], 9, 0.8f, false);
                 }
+                for (int tries = 0, k = 0; tries < 700 && k < 74; tries++)   // khóm hoa đồng nội / cỏ hoa tím mọc thành dải quanh mép bãi
+                {
+                    Vector2 c = Rim(0.3f, 5.5f);
+                    if (c.Y > _r + 3.2f || Math.Abs(c.Y - PathZ(c.X)) < 1.1f || Fbm(c.X * 0.3f, c.Y * 0.3f, 2, 317) < 0.46f) continue;
+                    if (Clump(_rnd.Chance(0.6f) ? ClumpKind.Meadow : _rnd.Chance(0.55f) ? ClumpKind.Wild : ClumpKind.Lavender, c, _rnd.Range(0.85f, 1.25f))) k++;
+                }
                 Foreground(q => { FlowerPatch(q, kinds[_rnd.Int(kinds.Length)], 10, 0.8f, false); }, 0.35f, true);
                 FarTrees(150, 0.4f);
-                _s.ModelTint["Rock_Large"] = Pal.Srgb("#9C988C", 0.6f);   // đá phế tích xám (model gốc rêu vàng chói, lẫn vào cỏ)
-                _s.ModelTint["Rock_Medium"] = Pal.Srgb("#9C988C", 0.6f);
-                _s.ModelSwap["Rock_Large"] = GreyRockLarge;   // đá xám riêng (Hunyuan 17/12): không cần tô
-                _s.ModelSwap["Rock_Medium"] = GreyRockMedium;
             }
 
             // ------------------------------------------------------------------ chương 2: dưới tán nấm
@@ -853,20 +878,21 @@ namespace PawAI.Garden.Scenery
                 Obstacles(0.15f, 1f);
                 var logPath = new List<Vector3>();
                 var logR = new List<float>();
-                for (int i = 0; i <= 10; i++)
+                const int logN = 40;
+                for (int i = 0; i <= logN; i++)
                 {
-                    float t = i / 10f, x = Lerp(-12f, 11f, t), z = _r + 3.4f + 1.2f * (float)Math.Sin(t * 3.1f) + t * 1.5f;
+                    float t = i / (float)logN, x = Lerp(-12f, 11f, t), z = _r + 3.4f + 1.2f * (float)Math.Sin(t * 3.1f) + t * 1.5f;
                     float ground = Height(1, _r, x, z);
                     logPath.Add(new Vector3(x, Math.Max(ground + 0.6f, 0.75f + 0.5f * (float)Math.Sin(t * Pi)), z));
                     logR.Add(0.85f - 0.25f * t);
                 }
-                Log(st, logPath, logR, Pal.Hex("#5B4636"), 11, 16);
-                for (int i = 0; i <= 10; i++)
+                Log(st, logPath, logR, Pal.Hex("#5B4636"), 11, 20, true, 0.95f);
+                for (int i = 0; i <= logN; i += 4)
                 {
                     Block(new Vector2(logPath[i].X, logPath[i].Z), logR[i] + 0.3f);
-                    if (i == 0 || i == 10 || !_rnd.Chance(0.75f)) continue;
+                    if (i == 0 || i == logN || !_rnd.Chance(0.75f)) continue;
                     Vector3 top = logPath[i] + new Vector3(_rnd.Range(-0.2f, 0.2f), logR[i] * 0.9f, _rnd.Range(-0.2f, 0.2f));
-                    Add(new SceneryItem { Kind = PropKind.Mushroom, Slot = "Plant_Mushroom", Seed = _seed++, Pos = top, Yaw = _rnd.Range(0f, 360f), Scale = _rnd.Range(3f, 7f), Inside = true }, 0f);
+                    Shroom(top, _rnd.Range(3f, 7f), 0f);
                 }
                 for (int k = 0; k < 6; k++)   // rễ cây xoắn bò sát nền từ mép (2 bên + phía sau) vào bãi, lún nửa vào đất
                 {
@@ -877,7 +903,7 @@ namespace PawAI.Garden.Scenery
                 {
                     Vector2 q = Rim(0.1f, 1.4f, -0.3f, Pi + 0.3f);
                     if (q.Y < -1f || !Free(q, 0.9f)) continue;
-                    Add(new SceneryItem { Kind = PropKind.Mushroom, Slot = "Plant_Mushroom", Seed = _seed++, Pos = G(q, -0.02f), Yaw = _rnd.Range(0f, 360f), Scale = _rnd.Range(30f, 42f), Inside = true }, 1.4f);
+                    Shroom(G(q, -0.02f), _rnd.Range(30f, 42f), 1.4f);
                     giants++;
                 }
                 for (int tries = 0, n = 0; tries < 400 && n < 12; tries++)   // nấm vừa quanh mép (phía trước: thấp)
@@ -895,7 +921,10 @@ namespace PawAI.Garden.Scenery
                     int k = _rnd.Int(4) + 2;
                     for (int i = 0; i < k; i++) Mushroom(center + new Vector2(_rnd.Range(-0.3f, 0.3f), _rnd.Range(-0.25f, 0.25f)), _rnd.Range(1.2f, 2.4f), true);
                 }
-                Trees(9, 2.5f, 9f, rnd => rnd.Chance(0.7f) ? (DarkTree, TreeKind.Oak) : ("Tree_Pine", TreeKind.Pine), 0.95f, 1.35f);
+                for (int i = 0; i < 26; i++) Clump(ClumpKind.Leaves, Ring(0.5f, _a.MaxEdge + 2.5f), _rnd.Range(0.9f, 1.5f));   // lá rụng nằm bẹp trên rêu
+                for (int tries = 0, k = 0; tries < 500 && k < 46; tries++)   // dương xỉ + ngọc trâm quanh mép, dưới tán nấm
+                    if (Clump(_rnd.Chance(0.8f) ? ClumpKind.Fern : ClumpKind.Hosta, Rim(0.1f, 5f), _rnd.Range(1f, 1.7f))) k++;
+                Trees(9, 2.5f, 9f, rnd => rnd.Chance(0.6f) ? ("Tree_Oak", TreeKind.Oak) : ("Tree_Pine", TreeKind.Pine), 0.95f, 1.35f);
                 Rocks(14, 0f, 6f, 0.35f, 1.0f, 0.15f, 1f);
                 Bushes(10, 0.6f, 5f, 0f, 0.5f, 0.9f);
                 Foreground(q =>
@@ -904,11 +933,6 @@ namespace PawAI.Garden.Scenery
                     for (int i = 0; i < k; i++) Mushroom(q + new Vector2(_rnd.Range(-0.35f, 0.35f), _rnd.Range(-0.3f, 0.3f)), _rnd.Range(1.4f, 3.2f), false);
                 }, 1f, false);
                 FarTrees(140, 0.6f);
-                _s.ModelTint[DarkTree] = Pal.Srgb("#55684A", 0.45f);
-                _s.ModelTint["Tree_Pine"] = Pal.Srgb("#3F5A3A", 0.4f);
-                _s.ModelTint["Bush_Round"] = Pal.Srgb("#4E6B45", 0.4f);
-                _s.ModelTint["Rock_Large"] = Pal.Srgb("#6F7F5E", 0.5f);
-                _s.ModelTint["Rock_Medium"] = Pal.Srgb("#6F7F5E", 0.5f);
             }
 
             // ------------------------------------------------------------------ chương 3: giữa hồ
@@ -960,6 +984,12 @@ namespace PawAI.Garden.Scenery
                     Reeds(q, _rnd.Range(0.9f, 1.25f));
                     n++;
                 }
+                for (int tries = 0, k = 0; tries < 500 && k < 34; tries++)   // hoa dại, dương xỉ trên cồn
+                {
+                    Vector3 isl = Islands[_rnd.Int(4)];
+                    Vector2 q = new Vector2(isl.X, isl.Y) + _rnd.InDisc() * isl.Z;
+                    if (Clump(_rnd.Chance(0.4f) ? ClumpKind.Meadow : _rnd.Chance(0.5f) ? ClumpKind.Wild : ClumpKind.Fern, q, _rnd.Range(0.85f, 1.2f))) k++;
+                }
                 Rocks(8, 0f, 2.5f, 0.3f, 0.9f, 0.9f, 0.3f);
                 Foreground(q =>
                 {
@@ -992,12 +1022,6 @@ namespace PawAI.Garden.Scenery
                     n++;
                 }
                 FarTrees(120, 0.5f);
-                _s.ModelTint["Rock_Large"] = Pal.Srgb("#7E8C90", 0.6f);   // đá ướt xám xanh
-                _s.ModelTint["Rock_Medium"] = Pal.Srgb("#7E8C90", 0.6f);
-                _s.ModelSwap["Rock_Large"] = GreyRockLarge;   // đá xám riêng, tô nhẹ cho ướt xanh
-                _s.ModelSwap["Rock_Medium"] = GreyRockMedium;
-                _s.ModelTint[GreyRockLarge] = Pal.Srgb("#7E8C90", 0.25f);
-                _s.ModelTint[GreyRockMedium] = Pal.Srgb("#7E8C90", 0.25f);
             }
         }
     }

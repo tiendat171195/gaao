@@ -67,7 +67,8 @@ function texture(w, h, data, opt = {}) {
 const texs = {};
 async function gameTex(name, srgb, clamp) {   // Unity: hàng đầu mảng điểm ảnh = đáy ảnh = v 0 → giống GL khi không lật
   if (texs[name]) return texs[name];
-  const b = await bytes('/scene/tex_' + name + '.bin'), dv = new DataView(b), w = dv.getInt32(0, true), h = dv.getInt32(4, true);
+  let b; try { b = await bytes('/scene/tex_' + name + '.bin'); } catch (e) { return texs[name] = texture(1, 1, new Uint8Array([255, 255, 255, 255]), {}); }   // cảnh không có ảnh này (vd sân không có trời mây)
+  const dv = new DataView(b), w = dv.getInt32(0, true), h = dv.getInt32(4, true);
   return texs[name] = texture(w, h, new Uint8Array(b, 8), { srgb, clamp });
 }
 async function imageTex(url) {   // giải mã giữ nguyên RGB dưới alpha thấp (ảnh nền: alpha = độ cao), lật cho hàng đầu = đáy ảnh như Unity

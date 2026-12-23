@@ -50,6 +50,8 @@
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenDucks.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenWildlife.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenLotusBloom.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/ArenaBuilder.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/ArenaScenic.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkWorld.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkSkyView.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkCamera.cs" />

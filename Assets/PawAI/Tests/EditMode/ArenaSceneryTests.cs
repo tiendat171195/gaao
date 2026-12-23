@@ -199,6 +199,67 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void LargeMushroom_IsSmoothOutwardAndSizedLikeTheSmallSlot([Values(8f, 36f)] float scale)
+        {
+            for (int seed = 0; seed < 12; seed++)
+            {
+                MeshData m = MushroomGen.Cluster(5000 + seed, scale);
+                Assert.IsTrue(m.IsValid(out string why), why);
+                Assert.Less(m.TriangleCount, scale < 20f ? 1700 : 3000, "nhẹ đủ cho cả chục cụm trong khung");
+                float top = 0f, reach = 0f;
+                foreach (Vector3 p in m.Pos)
+                {
+                    top = Math.Max(top, p.Y);
+                    reach = Math.Max(reach, Dist(p.X, p.Z, 0f, 0f));
+                }
+                Assert.That(top, Is.InRange(0.08f, 0.1f), "cao như ô Plant_Mushroom: đổi cụm không đổi cỡ nấm trong bãi");
+                Assert.Less(reach, 0.062f, "không xòe quá chỗ đã chừa quanh cụm");
+                int wrong = 0;
+                System.Collections.Generic.List<int> t = m.Tris[(int)SceneryMat.Solid];
+                for (int i = 0; i < t.Count; i += 3)
+                {
+                    Vector3 f = Vector3.Cross(m.Pos[t[i + 1]] - m.Pos[t[i]], m.Pos[t[i + 2]] - m.Pos[t[i]]);
+                    if (Vector3.Dot(f, m.Nrm[t[i]] + m.Nrm[t[i + 1]] + m.Nrm[t[i + 2]]) < 0f) wrong++;
+                }
+                Assert.LessOrEqual(wrong, m.TriangleCount / 50, "mặt quay ra ngoài, không bị thủng khi bỏ mặt sau");
+            }
+        }
+
+        [Test]
+        public void MushroomWood_BigOnesUseTheLargeCluster()
+        {
+            int large = 0, small = 0;
+            foreach (SceneryItem it in ArenaScenery.Build(1, R).Items)
+            {
+                if (it.Kind != PropKind.Mushroom) continue;
+                bool big = it.Scale >= MushroomGen.LargeFrom;
+                Assert.AreEqual(big ? ArenaScenery.LargeMushroom : "Plant_Mushroom", it.Slot, "nấm nhỏ phóng to lộ góc cạnh");
+                if (big) large++;
+                else small++;
+            }
+            Assert.Greater(large, 10);
+            Assert.Greater(small, 20);
+        }
+
+        [Test]
+        public void MistLake_SandAndWaterBlendWithoutSteps()
+        {
+            // trọng số ngập nước phải tăng dần qua mép doi cát: nhảy bậc là mép bám theo ô lưới thành răng cưa
+            ArenaScene s = ArenaScenery.Build(2, R);
+            foreach (ArenaSandbar b in HuntArena.For(2, R).Sandbars)
+            {
+                bool dry = false, wet = false;
+                for (int i = 0; i < s.Ground.VertexCount; i++)
+                {
+                    float d = Dist(s.Ground.Pos[i].X, s.Ground.Pos[i].Z, b.X, b.Y), under = s.Ground.Extra[i].Y;
+                    if (d < b.Radius - 0.4f) { dry = true; Assert.Less(under, 0.01f, "giữa doi cát khô"); }
+                    if (d > b.Radius + 0.35f && d < b.Radius + 0.5f) { wet = true; Assert.Greater(under, 0.03f, "ra khỏi doi là ngập"); }
+                }
+                Assert.IsTrue(dry && wet, "lưới đất đủ dày quanh doi cát");
+            }
+        }
+
+        [Test]
         public void FogStartsBehindArena([Values(0, 1, 2)] int region)
         {
             ArenaScene s = ArenaScenery.Build(region, R);

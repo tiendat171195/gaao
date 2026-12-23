@@ -15,8 +15,8 @@ namespace PawAI.Garden.Scenery
         {
             switch (it.Kind)
             {
-                case PropKind.Tree: return (it.Model ?? TreeGen.Build(it.Tree, it.Seed, it.Scale, !it.Inside)).Mesh;
-                case PropKind.FarTree: return TreeGen.Distant(it.Tree, it.Seed, it.Scale);
+                case PropKind.Tree: return it.Model != null ? it.Model.Mesh : Tinted(TreeGen.Build(it.Tree, it.Seed, it.Scale, !it.Inside).Mesh, it.Tint);
+                case PropKind.FarTree: return Tinted(TreeGen.Distant(it.Tree, it.Seed, it.Scale), it.Tint);
                 case PropKind.Bush: return TreeGen.Bush(it.Seed, it.Scale, it.Tint, it.Flag);
                 case PropKind.Rock: return RockGen.Rock(it.Seed, it.Size, it.Moss, it.Wet, it.Faceted, RockGen.DetailFor(Math.Max(it.Size.X, it.Size.Z), it.Inside), it.Tint);
                 case PropKind.SteppingStone: return RockGen.SteppingStone(it.Seed, it.Scale, it.Outline);
@@ -25,7 +25,7 @@ namespace PawAI.Garden.Scenery
                 case PropKind.LilyPad: return FloraGen.LilyPad(it.Seed, it.Scale, it.Flag);
                 case PropKind.Lotus: return FloraGen.Lotus(it.Seed, it.Scale, it.Flag);   // Flag = bông dựng riêng, nở theo giờ
                 case PropKind.Clump: return FloraGen.Clump(it.Clump, it.Seed, 1f, it.Tint);
-                case PropKind.Mushroom: return FloraGen.Mushroom(it.Seed);
+                case PropKind.Mushroom: return it.Scale >= MushroomGen.LargeFrom ? MushroomGen.Cluster(it.Seed, it.Scale) : FloraGen.Mushroom(it.Seed);
                 case PropKind.FencePost:
                 {
                     var m = new MeshData("Fence_Post");
@@ -47,6 +47,18 @@ namespace PawAI.Garden.Scenery
                 case PropKind.House: return StructureGen.Cottage(it.Seed).Mesh;
                 default: return new MeshData();
             }
+        }
+
+        /// <summary>Nhân cả cây với 1 màu (rừng nấm trầm hơn rừng ngoài vườn).</summary>
+        private static MeshData Tinted(MeshData m, Vector4? tint)
+        {
+            if (!(tint is Vector4 t)) return m;
+            for (int i = 0; i < m.VertexCount; i++)
+            {
+                Vector4 c = m.Col[i];
+                m.Col[i] = new Vector4(c.X * t.X, c.Y * t.Y, c.Z * t.Z, c.W);
+            }
+            return m;
         }
 
         /// <summary>Đặt món vào thế giới: co giãn (hoa, nấm, đá lát đã tự tính cỡ thì 1) → xoay Yaw → dời tới Pos.</summary>

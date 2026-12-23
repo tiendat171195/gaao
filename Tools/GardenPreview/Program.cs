@@ -333,11 +333,7 @@ namespace PawAI.Tools.GardenPreview
                 {
                     string f = FileOf(it);
                     if (f == null) continue;
-                    float[] tint = scene.ModelTint.TryGetValue(it.Slot, out Vector4 t) ? new[] { t.X, t.Y, t.Z, t.W } : null;
-                    if (it.Slot == ArenaScenery.DarkTree)
-                        models.Add(new { slot = it.Slot, file = f, pos = V(it.Pos), yaw = it.Yaw, scale = 1f, height = 3.7f * it.Scale, tint });
-                    else
-                        models.Add(new { slot = it.Slot, file = f, pos = V(it.Pos), yaw = it.Yaw, scale = SceneryCatalog.ModelScale(it), tint });
+                    models.Add(new { slot = it.Slot, file = f, pos = V(it.Pos), yaw = it.Yaw, scale = SceneryCatalog.ModelScale(it), tint = (float[])null });
                 }
                 foreach (MeshData m in SceneryMeshes.Batch(scene.Items, 8f, it => FileOf(it) == null, "Props")) Take(m);
                 Take(FlatGround(scene.Ground));

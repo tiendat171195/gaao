@@ -175,7 +175,8 @@ Shader "PawAI/Terrain"
                 half shore = 0.0;
                 if (_PawAIWater.w > 0.0)
                     shore = saturate(1.0 - (i.positionWS.y - _PawAIWater.x) / 0.1) * step(distance(xz, _PawAIWater.yz), _PawAIWater.w * 1.6);
-                half wet = max(shore, step(0.001, depth)) * (1.0 - k.x);
+                half under = saturate(depth * 28.0);   // ngập dần từ mép nước: bật tắt theo depth > 0 thì mép bám theo ô lưới thành răng cưa
+                half wet = max(shore, under) * (1.0 - k.x);
                 albedo *= 1.0 - 0.42 * wet;
                 if (depth > 0.001)
                 {
@@ -189,10 +190,10 @@ Shader "PawAI/Terrain"
                     half c1 = SAMPLE_TEXTURE2D_GRAD(_CausticTex, sampler_CausticTex, q1, ddxs * 0.62, ddys * 0.62).r;
                     half c2 = SAMPLE_TEXTURE2D_GRAD(_CausticTex, sampler_CausticTex, q2, float2(ddxs.y, -ddxs.x) * 0.79, float2(ddys.y, -ddys.x) * 0.79).r;
                     half caustic = (c1 + c2) * 0.24 + min(c1, c2) * 1.7;
-                    albedo *= 0.86 + caustic * _Caustics * smoothstep(0.0, 0.06, depth) * (1.0 - smoothstep(0.15, 0.8, depth));
+                    albedo *= lerp(1.0, 0.86 + caustic * _Caustics * smoothstep(0.0, 0.06, depth) * (1.0 - smoothstep(0.15, 0.8, depth)), under);
                 }
                 float3 N = normalize(i.normalWS);
-                half3 color = PawAILight(albedo, i.positionWS, N, i.positionCS, 0.25, shore * (1.0 - k.x) * step(depth, 0.001) * 0.6, 0.0);
+                half3 color = PawAILight(albedo, i.positionWS, N, i.positionCS, 0.25, shore * (1.0 - k.x) * (1.0 - under) * 0.6, 0.0);
                 color = MixFog(color, i.more.z);
                 return half4(color, 1.0);
             }

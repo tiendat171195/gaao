@@ -10,6 +10,12 @@ using UnityEngine;
 // Thay các lớp Unity nặng (nhân vật, vật liệu vườn) bằng bản chỉ giữ thông tin để ghi cảnh: model FBX nạp lúc tô ảnh.
 namespace PawAI.Garden.View
 {
+    /// <summary>Hình nộm tập đánh: bản xem thử không nạp model nên dùng khối dự phòng.</summary>
+    public static class GardenBuilder
+    {
+        public static GameObject DummyModel(Transform body, int level) => null;
+    }
+
     public static class SceneryUnity
     {
         private static readonly Dictionary<string, Material> Mats = new Dictionary<string, Material>();
