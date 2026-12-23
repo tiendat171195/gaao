@@ -721,6 +721,12 @@ namespace UnityEngine.UI
 
     public class MaskableGraphic : Graphic { }
 
+    /// <summary>Ảnh thô (chưa có texture thì không vẽ gì).</summary>
+    public class RawImage : Graphic
+    {
+        public Texture texture { get; set; }
+    }
+
     public sealed class Image : MaskableGraphic
     {
         public enum Type { Simple = 0, Sliced = 1, Tiled = 2, Filled = 3 }

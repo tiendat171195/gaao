@@ -51,6 +51,7 @@
     <Compile Include="../../Assets/PawAI/Scripts/Pet/View/TrickMotion.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Pet/View/SculptModel.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/PointerInput.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkHud.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Economy/**/*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Garden/View/**" />
   </ItemGroup>

@@ -12,6 +12,7 @@ Shader "PawAI/Foliage"
         _WindScale ("Wind scale", Range(0, 2)) = 1
         _Flutter ("Leaf flutter", Range(0, 1)) = 0.5
         _See ("Clear around the pet when the canopy hides it", Range(0, 1)) = 1
+        _Thin ("Fade cards seen edge-on", Range(0, 1)) = 1
     }
 
     SubShader
@@ -29,6 +30,7 @@ Shader "PawAI/Foliage"
             half _WindScale;
             half _Flutter;
             half _See;
+            half _Thin;
         CBUFFER_END
 
         TEXTURE2D(_LeafTex);
@@ -40,6 +42,15 @@ Shader "PawAI/Foliage"
             float2 dx = ddx(uv * 2048.0), dy = ddy(uv * 2048.0);
             float mip = 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 1.0));
             return alpha * (1.0 + mip * 0.25);
+        }
+
+        // Thẻ lá / hoa nhìn gần như dọc theo mặt thẻ thì ảnh bị ép thành vệt dài sọc màu (23/12, thấy rõ ở khóm hoa sát camera đi dạo): càng nghiêng càng thưa rồi mất.
+        // Đo bằng tỉ lệ 2 trục co giãn của uv trên màn hình (1 = nhìn thẳng, 0 = nhìn dọc cạnh thẻ). Chỉ phần ngọn biết lay (`sway` > 0): lá súng, lá rụng nằm bẹp thì giữ nguyên.
+        half LeafFacing(float2 uv, half sway)
+        {
+            float2 dx = ddx(uv), dy = ddy(uv);
+            float square = 2.0 * abs(dx.x * dy.y - dx.y * dy.x) / max(dot(dx, dx) + dot(dy, dy), 1e-12);
+            return lerp(1.0, smoothstep(0.24, 0.42, square), _Thin * saturate(sway * 6.0));
         }
 
         // rootY = độ cao gốc cây trong lô lưới (UV1.x, SceneryMeshes.Lot ghi): cây trên đồi chỉ ngả theo chiều cao của chính nó, không theo độ cao quả đồi
@@ -107,7 +118,7 @@ Shader "PawAI/Foliage"
                 half4 tex = SAMPLE_TEXTURE2D(_LeafTex, sampler_LeafTex, i.uv);
                 half cover = LeafAlpha(i.uv, tex.a);
                 cover = saturate((cover - _Cutoff) / max(fwidth(cover), 0.0001) + 0.5);
-                clip(min(cover - 0.01, i.fogSee.y - PawAISeeDither(i.positionCS) * 0.99));
+                clip(min(cover - 0.01, min(i.fogSee.y, LeafFacing(i.uv, i.color.a)) - PawAISeeDither(i.positionCS) * 0.99));
                 half3 albedo = i.color.rgb * tex.rgb * 2.0;
                 float3 N = normalize(i.normalWS);
                 // bóng lá chỉ lóe trên phần lá sáng của ảnh (22/12): cả tán bóng đều thì phủ 1 lớp sương trắng đục
@@ -205,7 +216,7 @@ Shader "PawAI/Foliage"
             {
                 float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
-                half see : TEXCOORD1;
+                half2 see : TEXCOORD1;   // x = phần lá giữ lại khi che bé, y = độ lay
             };
 
             DepthVaryings DepthVert(DepthAttributes v)
@@ -215,13 +226,13 @@ Shader "PawAI/Foliage"
                 positionWS += FoliageOffset(positionWS, v.color.a, v.uv1.x);
                 o.positionCS = TransformWorldToHClip(positionWS);
                 o.uv = v.uv0;
-                o.see = lerp(1.0, PawAISeeThrough(positionWS), _See);
+                o.see = half2(lerp(1.0, PawAISeeThrough(positionWS), _See), v.color.a);
                 return o;
             }
 
             half DepthFrag(DepthVaryings i) : SV_Target
             {
-                clip(min(LeafAlpha(i.uv, SAMPLE_TEXTURE2D(_LeafTex, sampler_LeafTex, i.uv).a) - _Cutoff, i.see - PawAISeeDither(i.positionCS) * 0.99));
+                clip(min(LeafAlpha(i.uv, SAMPLE_TEXTURE2D(_LeafTex, sampler_LeafTex, i.uv).a) - _Cutoff, min(i.see.x, LeafFacing(i.uv, i.see.y)) - PawAISeeDither(i.positionCS) * 0.99));
                 return i.positionCS.z;
             }
             ENDHLSL

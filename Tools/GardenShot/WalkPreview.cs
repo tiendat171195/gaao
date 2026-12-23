@@ -17,6 +17,7 @@ namespace GardenShot
 /// w1_30l@17 (l / r = người chơi kéo nhìn sang trái / phải 75 độ); n&lt;số&gt;@&lt;giờ&gt; = chốn nhỏ (bé đứng đúng chỗ, camera chốn nhỏ);
 /// t&lt;số&gt;_&lt;mét&gt; = trên lối cỏ rạp vào chốn nhỏ; e&lt;số&gt; = từ đường mòn nhìn vào lối rẽ. Gọi: tham số -walk.
 /// d&lt;đoạn đường&gt;_&lt;mét&gt; = bé đi tới đúng mét đó (chim giữa đường thấy bé tới, bướm bay theo hoa phía trước), "-poke=x,y" = vài giây cuối chạm liên tục vào chỗ x,y (phần màn hình, y từ dưới lên).
+/// "-flock=6" = có sẵn đàn chim nhỏ đậu cách đó 6 m (bé tới gần hơn 3 m thì chúng bay lên).
 /// Thêm "-act" để vài giây cuối có người chạm vào giữa cảnh (đẩy xích đu, gõ chuông, thắp đèn...), "-visits=3" = đã ghé 3 lần, "-sec=8" = chờ bao lâu mới chụp.
 /// </summary>
 internal static class WalkPreview
@@ -115,6 +116,7 @@ internal static class WalkPreview
             WalkAir.Create(stage.transform, prep.Scene, sky, cam);
             WalkRipples ripples = WalkRipples.Create(stage.transform);
             WalkLife life = WalkLife.Create(stage.transform, prep.Scene, sky, ripples);
+            var scent = new WalkScent(stage.transform, map, glow);
             var touch = new WalkTouch(stage.transform, prep.Scene, cam, glow, leaves, ripples, sky, life);
             Shader.SetGlobalVector("_PawAIPet", new Vector4(feet.x + 3000f, feet.y, feet.z, 0.55f));
             Shader.SetGlobalVector("_PawAISee", new Vector4(feet.x + 3000f, feet.y + 0.3f, feet.z, GardenScenery.SeeRadius));
@@ -126,6 +128,8 @@ internal static class WalkPreview
             int edge = what == 'w' || what == 'd' ? int.Parse(es[0]) : what == 'n' || what == 't' || what == 'e' ? map.Nooks[int.Parse(es[0])].Edge : 0;
             float along = what == 'w' || what == 'd' ? float.Parse(es[1], CultureInfo.InvariantCulture) : map.Nooks[int.Parse(es[0])].S, came = what == 'd' ? Mathf.Min(along, 0.9f * seconds) : 0f;
             string poke = args.FirstOrDefault(v => v.StartsWith("-poke="));
+            float flock = Opt(args, "-flock=", -1f);
+            if (flock > 0f) typeof(WalkLife).GetMethod("Settle", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(life, new object[] { edge, along + flock });
             for (int i = 0; i < frames; i++)
             {
                 Time.deltaTime = 1f / 30f;
@@ -148,6 +152,7 @@ internal static class WalkPreview
                 }
                 foreach (MonoBehaviour m in stage.GetComponentsInChildren<MonoBehaviour>(false)) if (m.enabled) m.Tick();
                 leaves.Step(Time.deltaTime, feet + new Vector3(dir.X, 0f, dir.Y) * 4f, new Vector3(0.8f, 0f, 0.6f), 0.35f, 0.3f);
+                if (what == 'e') scent.Draw(map.Nooks[int.Parse(es[0])], Time.deltaTime, 1f);
                 if (nooks.Current == null) continue;
                 if (act) Touch(nooks.Current, i, frames);
                 if (nooks.Current.Seat(out Vector3 sit, out Quaternion facing))

@@ -70,9 +70,9 @@ namespace PawAI.Walk.View
             Ui.Place((RectTransform)_photo.transform, new Vector2(1f, 0f), new Vector2(-120f, 660f), new Vector2(140f, 146f));
             _photo.onClick.AddListener(() => onPhoto?.Invoke());
 
-            // ngồi nghỉ: chỉ hiện khi gần ghế / chỗ ngắm cảnh
+            // ngồi nghỉ: chỉ hiện khi gần ghế / chỗ ngắm cảnh (không bao giờ cùng lúc với ngã rẽ nên dùng chung khoảng dưới chân bé, không che bé)
             _rest = Ui.Button(_chrome, "Ngồi nghỉ", UiStyle.Sun, new Vector2(430f, 124f), UiIcon.Pause, 34, -1f, "Rest");
-            Ui.Place((RectTransform)_rest.transform, new Vector2(0.5f, 0f), new Vector2(0f, 660f), new Vector2(430f, 124f));
+            Ui.Place((RectTransform)_rest.transform, new Vector2(0.5f, 0f), new Vector2(0f, 425f), new Vector2(430f, 124f));
             _restGroup = _rest.gameObject.AddComponent<CanvasGroup>();
             _restGroup.alpha = 0f;
             _rest.onClick.AddListener(() => onRest?.Invoke());
@@ -80,7 +80,7 @@ namespace PawAI.Walk.View
 
             // bé đánh hơi ra lối cỏ rạp: rủ bạn đi theo (cùng ô với Ngồi nghỉ)
             _join = Ui.Button(_chrome, "Theo bé", UiStyle.Mint, new Vector2(560f, 124f), UiIcon.Paw, 34, -1f, "Join");
-            Ui.Place((RectTransform)_join.transform, new Vector2(0.5f, 0f), new Vector2(0f, 660f), new Vector2(560f, 124f));
+            Ui.Place((RectTransform)_join.transform, new Vector2(0.5f, 0f), new Vector2(0f, 425f), new Vector2(560f, 124f));
             _joinGroup = _join.gameObject.AddComponent<CanvasGroup>();
             _joinGroup.alpha = 0f;
             _join.onClick.AddListener(() => _onJoin?.Invoke());

@@ -393,7 +393,7 @@ namespace PawAI.Walk.View
             high = 0f;
             if (_cam == null || Night < 0.6f || _rain > 0.2f || _cloud > 0.85f) return false;
             int best = -1;
-            float close = Mathf.Cos(7f * Mathf.Deg2Rad);
+            float close = Mathf.Cos(12f * Mathf.Deg2Rad);
             for (int i = 0; i < StarCount; i++)
             {
                 float d = Vector3.Dot(dir.normalized, _stars[i]);

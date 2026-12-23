@@ -374,7 +374,7 @@ def puffball(s, rng, c, R):
         h, q = 1 - 2 * (k + 0.5) / 150, k * 2.39996
         d = np.array([math.cos(q) * math.sqrt(1 - h * h), math.sin(q) * math.sqrt(1 - h * h), h])
         sd = unit(np.cross(d, [0.1, 0.2, 1])) * 0.0011
-        w = lin('#EDEBE4')
+        w = lin('#F1EFE8') * (0.62 + 0.48 * (0.5 + 0.5 * d[1]))   # khối cầu: trên sáng, dưới xám (ở xa ảnh lọc theo alpha thành hình tròn đặc, không có khối thì trông như cái đĩa)
         s.add([c + d * R * 0.1 - sd, c + d * R * 0.1 + sd, c + d * R * 0.8 + sd, c + d * R * 0.8 - sd], [[0, 1, 2, 3]], [w * 0.75] * 4)
         a = unit(np.cross(d, [0.3, 0.8, 0.2]))
         b = np.cross(d, a)
@@ -384,7 +384,7 @@ def puffball(s, rng, c, R):
             z = unit(np.cross(e, d)) * 0.0013
             p = c + d * R * 0.8
             s.add([p - z, p + z, p + e + z * 0.6, p + e - z * 0.6], [[0, 1, 2, 3]], [w * 0.95, w * 0.95, w * 1.05, w * 1.05])
-    ball(s, c, R * 0.14, lin('#A58F63'), 1, 4)
+    ball(s, c, R * 0.2, lin('#8A7448'), 1, 4)
 
 
 def c_dandelion(s, rng):
@@ -393,13 +393,13 @@ def c_dandelion(s, rng):
         x = rng.normal(0, 0.14)
         leaf(s, rng, [x, -0.495, rng.uniform(-0.08, 0.06)], [rng.normal(0, 0.8) + x * 2.4, 0.75, rng.normal(0, 0.2)], [rng.normal(0, 0.5), 0.3, 1], rng.uniform(0.2, 0.38),
              lambda t: 0.10 * np.sin(np.pi * np.clip(t, 0, 1) ** 1.1) ** 0.7 * (0.72 + 0.34 * (1 - 2 * np.abs((t * 5.5) % 1 - 0.5))) + 0.006, vary(rng, cols[k % 3], 0.1, 0.05), curl=rng.uniform(0.6, 1.5), veins=0, n=22, m=2, rib=1.4)
-    for i, (e, d, pts) in enumerate(stems(s, rng, 17, 0.1, 0.4, -0.1, 0.36, lin('#A5A867'), 0.0034)):
-        if i % 5 in (1, 3):
-            puffball(s, rng, e + [0, 0.03, 0.05], rng.uniform(0.078, 0.092))
+    for i, (e, d, pts) in enumerate(stems(s, rng, 19, 0.1, 0.42, -0.16, 0.34, lin('#8F9A55'), 0.0048)):
+        if i % 7 == 3:
+            puffball(s, rng, e + [0, 0.03, 0.05], rng.uniform(0.056, 0.066))
             continue
         nrm = unit([rng.normal(0, 0.3) + e[0], rng.uniform(0.3, 1.1), 0.9])
         for ring in range(4):
-            daisy(s, rng, e + nrm * 0.006 * ring, nrm, 0.055 * (1 - 0.18 * ring), 20 - 3 * ring, lin('#E2A313'), lin('#F9D544'), lin('#E0A41C'), 0.13)
+            daisy(s, rng, e + nrm * 0.006 * ring, nrm, 0.066 * (1 - 0.18 * ring), 20 - 3 * ring, lin('#E2A313'), lin('#F9D544'), lin('#E0A41C'), 0.13)
 
 
 # ô nhỏ nhìn từ trên

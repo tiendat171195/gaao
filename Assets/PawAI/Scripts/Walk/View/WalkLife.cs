@@ -340,7 +340,7 @@ namespace PawAI.Walk.View
 
         // ------------------------------------------------------------------ đàn cò trên thung lũng
 
-        private const int EgretQuads = 18;
+        private const int EgretQuads = 40;
 
         private void StepEgrets(Vector2 eye)
         {
@@ -366,47 +366,72 @@ namespace PawAI.Walk.View
             return new Color(v.X, v.Y, v.Z, v.W);
         }
 
-        /// <summary>1 con cò dang cánh: thân thoi, cổ rụt, mỏ vàng, 2 chân duỗi sau, cánh 2 khúc (khúc ngoài đập trễ hơn khúc trong).</summary>
+        // thân: vị trí dọc, nửa bề ngang, nửa bề cao, độ cao tim thân (cổ rụt thành bướu trước ngực)
+        private static readonly Vector4[] EgretBody =
+        {
+            new Vector4(-0.36f, 0.012f, 0.01f, 0.012f), new Vector4(-0.14f, 0.052f, 0.05f, 0.006f), new Vector4(0.1f, 0.066f, 0.068f, 0f), new Vector4(0.27f, 0.044f, 0.06f, -0.004f),
+            new Vector4(0.38f, 0.026f, 0.032f, 0.026f), new Vector4(0.46f, 0.01f, 0.01f, 0.026f),
+        };
+
+        // cánh từ gốc ra ngọn: phần sải, mép trước, mép sau (m)
+        private static readonly Vector3[] EgretWing =
+        {
+            new Vector3(0f, 0.14f, -0.15f), new Vector3(0.24f, 0.19f, -0.15f), new Vector3(0.5f, 0.22f, -0.11f), new Vector3(0.78f, 0.12f, -0.1f), new Vector3(1f, -0.03f, -0.09f),
+        };
+
+        /// <summary>1 con cò dang cánh: thân thon, cổ rụt, mỏ vàng, 2 chân duỗi sau; cánh cong 2 khúc (khúc ngoài đập trễ hơn khúc trong), đầu cánh thon.</summary>
         private void Egret(Vector3 at, Quaternion rot, float flap)
         {
-            const float k = 1.45f;
-            Vector3 P(float x, float y, float z) => at + rot * (new Vector3(x, y, z) * k);
-            // thân: 4 mặt thoi, thon về đuôi
-            Vector3 nose = P(0f, 0.035f, 0.4f), tail = P(0f, 0f, -0.34f), up = P(0f, 0.085f, 0.08f), down = P(0f, -0.08f, 0.06f), left = P(-0.075f, 0f, 0.07f), right = P(0.075f, 0f, 0.07f);
-            Side(nose, up, tail, right, EgretWhite);
-            Side(nose, left, tail, up, EgretWhite);
-            Side(nose, right, tail, down, EgretShade);
-            Side(nose, down, tail, left, EgretShade);
-            Both(P(-0.014f, 0.04f, 0.38f), P(0.014f, 0.04f, 0.38f), P(0.003f, 0.025f, 0.56f), P(-0.003f, 0.025f, 0.56f), EgretBeak);
-            Both(P(-0.022f, -0.01f, -0.3f), P(0.022f, -0.01f, -0.3f), P(0.014f, -0.02f, -0.66f), P(-0.014f, -0.02f, -0.66f), EgretLeg);
-            float a = flap, b = flap * 0.55f - 0.12f;
+            Vector3 P(float x, float y, float z) => at + rot * new Vector3(x, y, z);
+            for (int i = 0; i + 1 < EgretBody.Length; i++)
+            {
+                Vector4 u = EgretBody[i], v = EgretBody[i + 1];
+                Vector3 au = P(0f, u.w + u.z, u.x), ar = P(u.y, u.w, u.x), ad = P(0f, u.w - u.z, u.x), al = P(-u.y, u.w, u.x);
+                Vector3 bu = P(0f, v.w + v.z, v.x), br = P(v.y, v.w, v.x), bd = P(0f, v.w - v.z, v.x), bl = P(-v.y, v.w, v.x);
+                Vector3 mid = P(0f, (u.w + v.w) * 0.5f, (u.x + v.x) * 0.5f);
+                Side(au, bu, br, ar, mid, EgretWhite);
+                Side(al, bl, bu, au, mid, EgretWhite);
+                Side(ar, br, bd, ad, mid, EgretShade);
+                Side(ad, bd, bl, al, mid, EgretShade);
+            }
+            Both(P(-0.011f, 0.03f, 0.45f), P(0.011f, 0.03f, 0.45f), P(0.002f, 0.018f, 0.59f), P(-0.002f, 0.018f, 0.59f), EgretBeak, EgretBeak);
+            Both(P(-0.018f, 0f, -0.32f), P(0.018f, 0f, -0.32f), P(0.009f, -0.015f, -0.62f), P(-0.009f, -0.015f, -0.62f), EgretLeg, EgretLeg);
+            float a = flap, b = flap * 0.5f - 0.16f;
+            const float arm = 0.4f, hand = 0.42f;
             for (int s = -1; s <= 1; s += 2)
             {
-                float x1 = 0.05f + 0.36f * Mathf.Cos(a), y1 = 0.04f + 0.36f * Mathf.Sin(a), x2 = x1 + 0.4f * Mathf.Cos(b), y2 = y1 + 0.4f * Mathf.Sin(b);
-                Both(P(0.05f * s, 0.04f, 0.2f), P(0.05f * s, 0.035f, -0.12f), P(x1 * s, y1, -0.1f), P(x1 * s, y1, 0.22f), EgretWhite);
-                Both(P(x1 * s, y1, 0.22f), P(x1 * s, y1, -0.1f), P(x2 * s, y2, -0.1f), P(x2 * s, y2, 0.02f), EgretWhite);
+                Vector3 front = Vector3.zero, back = Vector3.zero;
+                for (int i = 0; i < EgretWing.Length; i++)
+                {
+                    Vector3 w = EgretWing[i];
+                    float inner = Mathf.Min(1f, w.x * 2f) * arm, outer = Mathf.Max(0f, w.x * 2f - 1f) * hand;
+                    float x = 0.04f + inner * Mathf.Cos(a) + outer * Mathf.Cos(b), y = 0.045f + inner * Mathf.Sin(a) + outer * Mathf.Sin(b);
+                    Vector3 f = P(x * s, y, w.y), k = P(x * s, y - 0.012f, w.z);
+                    if (i > 0) Both(back, front, f, k, EgretWhite, EgretShade);
+                    front = f;
+                    back = k;
+                }
             }
         }
 
         private static readonly Rect NoUv = new Rect(0f, 0f, 1f, 1f);
 
-        /// <summary>1 mặt nhìn từ ngoài (a, b, c, d theo chiều bất kỳ): pháp tuyến hướng ra xa giữa thân.</summary>
-        private void Side(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color col)
+        /// <summary>1 mặt thân nhìn từ ngoài (a, b, c, d theo chiều bất kỳ): pháp tuyến hướng ra xa `mid`.</summary>
+        private void Side(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 mid, Color col)
         {
-            Vector3 n = Vector3.Cross(d - b, c - a).normalized, mid = (a + c) * 0.5f;
-            if (Vector3.Dot(n, (b + d) * 0.5f - mid) < 0f)
-            {
-                n = -n;
-                _egrets.Add(a, d, c, b, NoUv, col, n);
-            }
-            else _egrets.Add(a, b, c, d, NoUv, col, n);
+            Vector3 n = Vector3.Cross(c - a, d - b).normalized;
+            if (Vector3.Dot(n, (a + c) * 0.5f - mid) < 0f) n = -n;
+            if (Vector3.Dot(Vector3.Cross(b - a, c - a), n) < 0f) _egrets.Add(a, b, c, d, NoUv, col, n);   // chiều quay mặt của QuadBatch: tích có hướng ngược pháp tuyến
+            else _egrets.Add(a, d, c, b, NoUv, col, n);
         }
 
-        private void Both(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color col)
+        /// <summary>Tấm mỏng 2 mặt: mặt trên màu `top`, mặt dưới màu `under`.</summary>
+        private void Both(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color top, Color under)
         {
-            Vector3 n = Vector3.Cross(d - a, b - a).normalized;
-            _egrets.Add(a, b, c, d, NoUv, col, n);
-            _egrets.Add(a, d, c, b, NoUv, col, -n);
+            Vector3 n = Vector3.Cross(c - a, b - a).normalized;
+            bool up = n.y >= 0f;
+            _egrets.Add(a, b, c, d, NoUv, up ? top : under, n);
+            _egrets.Add(a, d, c, b, NoUv, up ? under : top, -n);
         }
 
         // ------------------------------------------------------------------ ếch

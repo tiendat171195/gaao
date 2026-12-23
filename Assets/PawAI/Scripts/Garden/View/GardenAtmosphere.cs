@@ -384,6 +384,7 @@ namespace PawAI.Garden.View
             m.SetFloat("_WindScale", 0f);
             m.SetFloat("_Flutter", 0f);
             m.SetFloat("_See", 0f);   // bướm, lá rơi bay trước mặt bé vẫn hiện
+            m.SetFloat("_Thin", 0f);   // cánh chuồn chuồn, lá rơi vốn mảnh: nghiêng vẫn vẽ
             m.SetFloat("_Translucency", 0.55f);
             m.SetFloat("_Wrap", 0.6f);
             return m;

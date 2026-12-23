@@ -23,9 +23,10 @@ namespace PawAI.Walk.View
         private WalkRipples _ripples;
         private WalkNookView _nooks;
         private WalkLife _life;
+        private WalkScent _scent;
         private WalkZone _zone;
         private bool _zoned, _grab, _invited, _joining;
-        private float _sniffT, _scent, _soothe, _nookT, _rustle;
+        private float _sniffT, _soothe, _nookT, _rustle;
         private int _beat, _photoNook = -1, _snapNook = -1;
 
         /// <summary>Dựng 8 chốn nhỏ + lá rơi + gợn nước + sương nắng. Gọi khi đã có bé, camera, trời.</summary>
@@ -33,6 +34,7 @@ namespace PawAI.Walk.View
         {
             _leaves = WalkLeaves.Create(transform, scene, WalkWorld.LowEnd ? 90 : 170);
             _ripples = WalkRipples.Create(transform);
+            _scent = new WalkScent(transform, scene.Map, _glow);
             WalkAir.Create(transform, scene, _sky, _cam);
             _life = WalkLife.Create(transform, scene, _sky, _ripples);
             _touch = new WalkTouch(transform, scene, _cam, _glow, _leaves, _ripples, _sky, _life);
@@ -140,13 +142,13 @@ namespace PawAI.Walk.View
                 _joining = true;
                 _hud.Join("Theo " + _petName, () => Follow(near.Id));
                 Sniff(near, dt);
-                Scent(near, dt, 1f);
+                _scent?.Draw(near, dt, 1f);
             }
             else if (near != null && ph == WalkPhase.Walking && !_runner.Held && _runner.UpcomingFork == null)   // chốn đã biết: đi ngang thì hiện tên, muốn ghé thì bấm
             {
                 _joining = true;
                 _hud.Join("Ghé " + near.Name, () => Follow(near.Id));
-                Scent(near, dt, 0.45f);
+                _scent?.Draw(near, dt, 0.45f);
             }
             if (!_joining) _hud.Join(null);
             if ((ph == WalkPhase.TrailIn || ph == WalkPhase.TrailOut) && (_rustle -= dt) <= 0f)   // len giữa cỏ cao
@@ -220,58 +222,6 @@ namespace PawAI.Walk.View
                 default:
                     PetVoicePlayer.Play(VoiceMood.Ask, 0.28f);
                     break;
-            }
-        }
-
-        /// <summary>Màu dải hương dẫn vào từng chốn.</summary>
-        private static Color ScentOf(NookAct act)
-        {
-            switch (act)
-            {
-                case NookAct.Swing: return new Color(1f, 0.86f, 0.5f);
-                case NookAct.Breathe: return new Color(0.65f, 0.95f, 1f);
-                case NookAct.Chimes: return new Color(1f, 0.75f, 0.85f);
-                case NookAct.Lamps: return new Color(1f, 0.7f, 0.35f);
-                case NookAct.Glow: return new Color(0.5f, 1f, 0.8f);
-                case NookAct.Cairn: return new Color(0.95f, 0.95f, 1f);
-                case NookAct.LeafBoat: return new Color(1f, 0.8f, 0.85f);
-                default: return new Color(0.82f, 0.7f, 1f);
-            }
-        }
-
-        /// <summary>Hương bay dọc lối cỏ rạp: 3 dải mờ trôi chậm vào trong + bụi sáng li ti.</summary>
-        private void Scent(WalkNook k, float dt, float power)
-        {
-            if (_glow == null) return;
-            WalkMap m = _runner.Map;
-            Color c = ScentOf(k.Act);
-            float reach = Mathf.Min(7f, k.Length * 0.8f), t = Time.time;
-            for (int i = 0; i < 3; i++)
-            {
-                float u = Mathf.Repeat(t * 0.17f + i / 3f, 1f), fade = Mathf.Sin(Mathf.PI * u);
-                for (int j = 0; j < 7; j++)   // 1 dải = 7 chấm nối đuôi, uốn lượn
-                {
-                    float s = u * reach - j * 0.13f;
-                    if (s < 0f) continue;
-                    NVec2 p = k.Point(s, out NVec2 d);
-                    float sway = 0.16f * Mathf.Sin(s * 1.9f + t * 1.3f + i * 2.1f);
-                    Vector3 at = transform.TransformPoint(new Vector3(p.X - d.Y * sway, m.Height(p.X, p.Y) + 0.34f + 0.1f * Mathf.Sin(s * 1.3f + i), p.Y + d.X * sway));
-                    float tail = 1f - j / 7f;
-                    _glow.Draw(new Glow { Pos = at, Size = 0.2f + 0.16f * tail, Color = new Color(c.r, c.g, c.b, 0.3f * power * fade * tail), Shape = GlowShape.Dot });
-                }
-            }
-            _scent += dt * 9f * power;
-            while (_scent >= 1f)
-            {
-                _scent -= 1f;
-                NVec2 p = k.Point(Random.Range(0.2f, reach), out NVec2 d);
-                float side = Random.Range(-0.3f, 0.3f);
-                _glow.Emit(new Glow
-                {
-                    Pos = transform.TransformPoint(new Vector3(p.X - d.Y * side, m.Height(p.X, p.Y) + Random.Range(0.12f, 0.6f), p.Y + d.X * side)),
-                    Vel = new Vector3(d.X, 0f, d.Y) * Random.Range(0.25f, 0.6f) + Vector3.up * Random.Range(0.02f, 0.12f), Color = new Color(c.r * 1.2f, c.g * 1.2f, c.b * 1.2f, 0.85f),
-                    EndColor = new Color(c.r, c.g, c.b, 0f), Size = 0.045f, EndSize = 0.02f, Life = Random.Range(1.6f, 2.6f), FadeIn = 0.35f, Shape = GlowShape.Dot,
-                });
             }
         }
 
