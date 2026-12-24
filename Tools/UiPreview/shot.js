@@ -107,7 +107,7 @@ window.render = async function (scene, base) {
 </script>`;
 
 (async () => {
-  const html = path.join(dir, '_page.html');
+  const html = path.join(dir, '_page' + process.pid + '.html');
   fs.writeFileSync(html, page);
   const names = fs.readdirSync(dir).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).filter(n => !only.length || only.includes(n));
   const br = await chromium.launch({ args: ['--allow-file-access-from-files'] });

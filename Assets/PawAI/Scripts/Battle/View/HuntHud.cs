@@ -15,7 +15,7 @@ namespace PawAI.Battle.View
     /// dòng mục tiêu màn dưới thẻ trên cùng (hái quả x/N, máu tổ chim...), thanh thế đứng dưới máu trùm / quái đầu đàn.
     /// Chỉ hiển thị, không có luật.
     /// </summary>
-    public sealed class HuntHud : MonoBehaviour
+    public sealed partial class HuntHud : MonoBehaviour
     {
         private static readonly Color RageColor = Prim.Hex("#FF9F43");
         private static readonly Color MyHp = Prim.Hex("#5BE08F");
@@ -49,6 +49,7 @@ namespace PawAI.Battle.View
         private BattleUi.Stick _stick;
         private bool _parry;
         private Image[] _rollPips;
+        private Text _rollTag;
         private readonly SkillButton[] _buttons = new SkillButton[4];
         private GameObject _result;
         private float _hintT, _bigT;
@@ -204,7 +205,7 @@ namespace PawAI.Battle.View
                 _rollPips[i].raycastTarget = false;
                 Ui.Place(_rollPips[i].rectTransform, new Vector2(1f, 0f), new Vector2(-160f + (i - 0.5f) * 34f, 316f), new Vector2(22f, 22f));
             }
-            Text rollTag = Ui.Label(_safe, "Vuốt = lướt", 22, new Color(1f, 1f, 1f, 0.7f), TextAnchor.MiddleCenter);
+            Text rollTag = _rollTag = Ui.Label(_safe, "Vuốt = lướt", 22, new Color(1f, 1f, 1f, 0.7f), TextAnchor.MiddleCenter);
             rollTag.raycastTarget = false;
             Ui.Place(rollTag.rectTransform, new Vector2(1f, 0f), new Vector2(-160f, 342f), new Vector2(200f, 28f));
             ult.RageGlow = Ui.Img(ult.Root, UiSprites.SoftGlow(), new Color(1f, 0.6f, 0.2f, 0f), "Glow");
@@ -361,6 +362,7 @@ namespace PawAI.Battle.View
         {
             if (_result != null || _howTo != null) return true;
             if (_quit != null && RectTransformUtility.RectangleContainsScreenPoint(_quit, screen, null)) return true;
+            if (_pathOn) return false;   // kiểu vẽ đường không có nút nào khác
             if (_autoRoot != null && RectTransformUtility.RectangleContainsScreenPoint(_autoRoot, screen, null)) return true;
             foreach (SkillButton b in _buttons)
                 if (b != null && RectTransformUtility.RectangleContainsScreenPoint(b.Root, screen, null)) return true;
@@ -455,6 +457,7 @@ namespace PawAI.Battle.View
         private void Update()
         {
             float dt = Time.unscaledDeltaTime;
+            TickPath(dt);
             if (_hintT > 0f && (_hintT -= dt) <= 0f) _hintBox.gameObject.SetActive(false);
             if (_tipPop > 0f)
             {
@@ -477,6 +480,7 @@ namespace PawAI.Battle.View
             if (_poiseFlash > 0f) _poiseFlash -= dt;
             if (_bigT > 0f && (_bigT -= dt) <= 0f) _big.text = "";
             _big.transform.localScale = Vector3.MoveTowards(_big.transform.localScale, Vector3.one, dt * (_big.transform.localScale.x > 1.3f ? 5f : 2f));
+            if (_pathOn) return;
             float glow = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 9f);
             for (int i = 0; i < _buttons.Length; i++)
             {

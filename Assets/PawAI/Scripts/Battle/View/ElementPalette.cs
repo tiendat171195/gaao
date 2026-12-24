@@ -25,6 +25,8 @@ namespace PawAI.Battle.View
         public static readonly ElementPalette Steel = new ElementPalette(new Color(2.4f, 2.6f, 3f), new Color(1.05f, 1.25f, 1.7f), new Color(2.8f, 1.25f, 0.35f), 0.25f);
         public static readonly ElementPalette Shadow = new ElementPalette(new Color(1.5f, 0.7f, 2.8f), new Color(0.5f, 0.09f, 1.15f), new Color(1.5f, 0.18f, 1.05f), 0.65f);
         public static readonly ElementPalette Plain = new ElementPalette(new Color(2.2f, 2.2f, 2.2f), new Color(0.5f, 1.1f, 2f), new Color(2.2f, 1.5f, 0.4f), 0.25f);
+        /// <summary>Bé chưa có hệ ở kiểu "Vẽ đường săn": hồng mèo con, nổi trên cỏ xanh và không lẫn với vùng đỏ cam của quái.</summary>
+        public static readonly ElementPalette Kitten = new ElementPalette(new Color(3f, 2.1f, 2.6f), new Color(2.1f, 0.5f, 1.25f), new Color(1.05f, 0.14f, 0.85f), 0.4f);
         public static readonly ElementPalette Rage = new ElementPalette(new Color(3f, 2f, 0.8f), new Color(2.5f, 1.05f, 0.22f), new Color(1.3f, 0.35f, 0.07f), 0.4f);
         public static readonly ElementPalette Heal = new ElementPalette(new Color(1.6f, 2.8f, 1.7f), new Color(0.45f, 2f, 0.9f), new Color(0.2f, 1f, 0.55f), 0.2f);
 

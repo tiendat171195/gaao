@@ -1,6 +1,7 @@
 // Đo cân bằng Săn quái (Phase 11.3, bản đồ 3 chương × 6 màn từ Phase 24): bot chơi từng màn ở 3 mức tay nghề (vụng 0,3 / khá 0,5 / giỏi 0,8).
 // Bé dùng bộ chiêu đúng giai đoạn (Baby: chỉ tự cắn; Child: + đạn hệ + chiêu hệ; Teen: + thủ; Adult: + Tuyệt chiêu), hệ Lửa.
 // Mỗi ô: % thắng / % máu còn lại khi thắng / số giây trung bình 1 lần săn.
+// Kiểu vẽ đường (G70, chương 1): thêm chữ "ve" ở đầu → bảng riêng (thắng / máu / giây / số nét mỗi 10 giây / con mỗi nét quét / giây trống dài nhất...).
 //   cd Tools/HuntBalance && dotnet run -c Release -- [số lần mỗi màn, mặc định 40] [bé lớn hơn / nhỏ hơn giai đoạn vùng: 1 / -1] [hệ: Fire/Water/Light/Steel/Shadow]
 using System;
 using PawAI.Battle;
@@ -11,6 +12,11 @@ static class Program
 {
     static void Main(string[] args)
     {
+        if (args.Length > 0 && args[0] == "ve")
+        {
+            PathTable.Run(args);
+            return;
+        }
         var cfg = GameConfig.CreateDefault();
         var adv = new AdventureConfig();
         float[] skills = { 0.3f, 0.5f, 0.8f };

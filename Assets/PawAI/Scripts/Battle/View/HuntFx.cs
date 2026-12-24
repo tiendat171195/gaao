@@ -91,6 +91,7 @@ namespace PawAI.Battle.View
             DrawMonsterStatus(dt);
             DrawHunter(dt);
             DrawPhase24(dt);
+            DrawPath(dt);
             for (int i = _props.Count - 1; i >= 0; i--)
                 if (!_props[i].Tick(dt))
                 {
@@ -559,7 +560,13 @@ namespace PawAI.Battle.View
             switch (e.Kind)
             {
                 case HuntEventKind.Hit:
-                    HitFx(at, (HuntLook)e.Value, e.Crit);
+                    if ((e.Tag & HuntHitTag.Finisher) != 0) FinisherFx(at, e.Crit);
+                    else HitFx(at, (HuntLook)e.Value, e.Crit);
+                    break;
+                case HuntEventKind.Kill when Sim.PathMode:   // cả đám nổ cùng lúc: khói mỏng + sao, không che nhát kết
+                    _g.Burst(at, MovePal.Core, 8, 3.2f, 0.09f, 0.5f, GlowFx.Hdr(MovePal.Main, 0.6f), 3f, 2f, opacity: 0.2f);
+                    Smoke(at, new ElementPalette(new Color(1.5f, 1.4f, 1.45f), new Color(1.1f, 1f, 1.05f), new Color(1.3f, 1.2f, 1.25f), 0.22f), 3, 0.7f);
+                    _g.Twinkle(at + Vector3.up * 0.3f, Gold, 1f, 0.45f);
                     break;
                 case HuntEventKind.Kill:
                     _g.Burst(at, new Color(1.6f, 1.6f, 1.5f), 10, 2.5f, 0.25f, 0.5f, new Color(0.6f, 0.6f, 0.6f), -0.5f, 3f, opacity: 0.4f);

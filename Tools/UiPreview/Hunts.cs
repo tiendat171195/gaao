@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using PawAI.Battle;
+using PawAI.Battle.View;
+using PawAI.Core;
+using PawAI.Core.Unity;
+using PawAI.Garden.View;
+using PawAI.Pet;
+using UnityEngine;
+
+namespace UiPreview
+{
+    /// <summary>
+    /// Màn Săn quái kiểu "Vẽ đường săn" (G70): chạy nguyên HuntScene, ngón tay giả vẽ theo nét <see cref="HuntPathBot"/> nghĩ ra (có mặt đủ nét sáng, dấu dưới
+    /// chân quái, thẻ, mực như lúc chơi thật). Cảnh: duong&lt;màn 1..6&gt; (chụp theo sự kiện), soiduong&lt;màn&gt; (từng nhịp của 1 cú quét + 1 lần khoanh), quayduong&lt;màn&gt; (từng khung để ghép phim: FILM_FROM, FILM_FRAMES, FILM_FPS).
+    /// </summary>
+    public static partial class Program
+    {
+        private sealed class HuntShot
+        {
+            public string Tag;
+            public HuntEventKind? On;
+            public Func<HuntEvent, HuntSimulation, bool> If;
+            public Func<HuntScene, Finger, bool> State;
+            public float After, At = -1f, Due = -1f;
+            public bool Done;
+        }
+
+        /// <summary>Ngón tay giả: đi dọc nét của bot đúng tốc độ tay người.</summary>
+        private sealed class Finger : IPointerInput
+        {
+            private readonly HuntPathBot _bot;
+            private readonly List<PathPoint> _path = new List<PathPoint>();
+            private float _t = -1f, _time, _wait = 0.4f;
+            private Vector2 _last;
+            private int _n;
+            public HuntSimulation Sim;
+            public Transform Ground;
+            public float Slower = 1f;   // phim xem thử: tay đi chậm hơn bot để thấy nét
+            public bool Down => _t >= 0f;
+            public float Part => _t < 0f ? 0f : Mathf.Clamp01(_t / _time);
+            public int Points => _path.Count;
+
+            public Finger(float skill, ulong seed) => _bot = new HuntPathBot(skill, seed);
+
+            public PointerSample Read()
+            {
+                float dt = Time.unscaledDeltaTime;
+                if (_t < 0f)
+                {
+                    if ((_wait -= dt) > 0f || Sim.Outcome != HuntOutcome.None || !_bot.Think(Sim, dt, out float s)) return default;
+                    _path.Clear();
+                    _path.AddRange(_bot.Plan);
+                    _time = s < 0.21f ? s : Mathf.Max(0.3f, s * Slower);
+                    if (s >= 0.21f && ++_n % 3 == 0) Circle();
+                    _t = 0f;
+                    return new PointerSample { Phase = PointerPhase.Began, Position = _last = Screen(0f), Count = 1, Time = Time.unscaledTime };
+                }
+                _t += dt;
+                if (_t < _time) return new PointerSample { Phase = PointerPhase.Moved, Position = _last = Screen(_t / _time), Count = 1, Time = Time.unscaledTime };
+                _t = -1f;
+                _bot.Rest();
+                return new PointerSample { Phase = PointerPhase.Ended, Position = Screen(1f), Count = 1, Time = Time.unscaledTime };
+            }
+
+            /// <summary>Cứ 3 nét lại khoanh 1 lần quanh chỗ đông nhất, cho phim có đủ cả 2 kiểu.</summary>
+            private void Circle()
+            {
+                const float R = 1.6f;
+                HuntMonster hub = null;
+                int most = 1;
+                foreach (HuntMonster a in Sim.Monsters)
+                {
+                    if (!a.IsAlive || !a.Entered || a.X * a.X + a.Y * a.Y > 20f) continue;
+                    int n = Sim.Monsters.Count(b => b.IsAlive && HuntMath.Dist(a.X, a.Y, b.X, b.Y) < R - 0.2f);
+                    if (n <= most) continue;
+                    most = n;
+                    hub = a;
+                }
+                if (hub == null || Sim.InkReach < R * 3.4f) return;
+                _path.Clear();
+                float a0 = MathF.Atan2(Sim.Hunter.Y - hub.Y, Sim.Hunter.X - hub.X);
+                for (int i = 0; i <= 24; i++) _path.Add(new PathPoint(hub.X + MathF.Cos(a0 + i / 24f * 6.5f) * R, hub.Y + MathF.Sin(a0 + i / 24f * 6.5f) * R));
+                _time = 0.6f * Slower;
+            }
+
+            private Vector2 Screen(float k)
+            {
+                float len = 0f;
+                for (int i = 1; i < _path.Count; i++) len += Far(i);
+                float go = len * k;
+                for (int i = 1; i < _path.Count; i++)
+                {
+                    float d = Far(i);
+                    if (go <= d || i == _path.Count - 1)
+                    {
+                        float q = d < 1e-4f ? 1f : Mathf.Clamp01(go / d);
+                        PathPoint a = _path[i - 1], b = _path[i];
+                        return Camera.main.WorldToScreenPoint(Ground.position + new Vector3(a.X + (b.X - a.X) * q, 0f, a.Y + (b.Y - a.Y) * q));
+                    }
+                    go -= d;
+                }
+                return _last;
+            }
+
+            private float Far(int i) => HuntMath.Dist(_path[i - 1].X, _path[i - 1].Y, _path[i].X, _path[i].Y);
+        }
+
+        private static HuntShot HAt(string tag, float t) => new HuntShot { Tag = tag, At = t };
+        private static HuntShot HOn(string tag, HuntEventKind kind, float after, Func<HuntEvent, HuntSimulation, bool> when = null) => new HuntShot { Tag = tag, On = kind, After = after, If = when };
+        private static HuntShot HWhen(string tag, float after, Func<HuntScene, Finger, bool> state) => new HuntShot { Tag = tag, State = state, After = after };
+
+        private static HuntShot[] Hunting() => new[]
+        {
+            HAt("vao", 1f), HAt("meo", 5.4f),
+            HWhen("ve", 0f, (s, f) => f.Part > 0.75f && f.Points > 3 && Field<HuntFx>(s, "_fx").PlotCut.Count >= 3),
+            HWhen("khoanh", 0f, (s, f) => f.Part > 0.9f && Field<HuntFx>(s, "_fx").PlotRoped.Count >= 2),
+            HOn("lao", HuntEventKind.PathRun, 0.12f, (e, s) => e.Value == 0),
+            HOn("chem", HuntEventKind.Slash, 0.04f, (e, s) => e.Value >= 3),
+            HOn("quet", HuntEventKind.Sweep, 0.12f, (e, s) => e.Value >= 3),
+            HOn("ket", HuntEventKind.Sweep, 0.42f, (e, s) => e.Value >= 3),
+            HOn("gom", HuntEventKind.Loop, 0.2f, (e, s) => s.LastRoped >= 2),
+            HOn("gom2", HuntEventKind.Loop, 0.55f, (e, s) => s.LastRoped >= 2),
+            HOn("luot", HuntEventKind.PathRun, 0.1f, (e, s) => e.Value == 1),
+            HOn("daudan", HuntEventKind.PetHurt, 0.1f),
+        };
+
+        private static void HuntsPath()
+        {
+            BattleElement el = Enum.TryParse(Environment.GetEnvironmentVariable("HUNT_EL") ?? "Fire", out BattleElement e) ? e : BattleElement.Fire;
+            for (int n = 1; n <= 6; n++)
+            {
+                HuntPath("duong" + n, n - 1, el, Hunting(), 80f, 1.3f);
+                HuntPath("soiduong" + n, n - 1, el, Enumerable.Range(0, 10).Select(i => HOn("q" + i, HuntEventKind.Sweep, i * 0.06f, (x, m) => x.Value >= 4))
+                    .Concat(Enumerable.Range(0, 10).Select(i => HOn("k" + i, HuntEventKind.Loop, i * 0.08f, (x, m) => m.LastRoped >= 3))).ToArray(), 60f, 1.3f);
+                HuntPath("meoduong" + n, n - 1, el, new[] { HAt("a", 5f), HAt("b", 7.5f), HAt("c", 10f), HAt("d", 13f), HAt("e", 17f), HAt("f", 21f) }, 22f, 1.3f);
+                HuntPath("duonghet" + n, n - 1, el, new[] { HWhen("the", 1.6f, (s, f) => Field<HuntHud>(s, "_hud").ResultShown) }, 120f, 1f);
+                HuntPath("quayduong" + n, n - 1, el, Enumerable.Range(0, FilmFrames).Select(i => HAt("f" + i.ToString("000"), FilmFrom + i / FilmFps)).ToArray(), FilmFrom + FilmFrames / FilmFps + 1f, 1.5f);
+            }
+        }
+
+        private static void HuntPath(string name, int stage, BattleElement mine, HuntShot[] shots, float limit, float slower)
+        {
+            if (!Want(name)) return;
+            if (Screen.width != 1080 || Screen.height != 1920) Screen.Set(1080, 1920);
+            foreach (GameObject g in GameObject.Roots.ToArray())
+                if (g.name != "Main Camera" && g.name != "Sun") UnityEngine.Object.Destroy(g);
+            Tower(1, out EvolutionService evo);
+            PetService pets = _pets;
+            EvolutionStage age = stage < 3 ? EvolutionStage.Baby : EvolutionStage.Child;
+            pets.Current.Growth.Stage = age;
+            pets.Current.Growth.Form = stage < 3 ? AdultForm.None : (AdultForm)(int)mine;
+            Shader.SetGlobalFloat("_PawAINight", 0f);
+            var s = new ServiceLocator();
+            var bus = new EventBus();
+            var adv = new AdventureService(pets, evo, new HealthService(pets, new ManualTimeProvider(new DateTime(2026, 12, 24, 8, 0, 0, DateTimeKind.Utc)), GameConfig.CreateDefault()), new Wallet(), bus);
+            adv.SetAllForDebug(3);
+            s.Register(pets);
+            s.Register(evo);
+            s.Register(adv);
+            s.Register(bus);
+            s.Register<ILog>(new NullLog());
+            if (name.StartsWith("meoduong")) s.Register(new SettingsService(new InMemorySaveService(new NewtonsoftSerializer()), bus));   // lần đầu chơi: có bong bóng Mẹo
+            SpeciesLook(pets, age, pets.Current.Growth.Form);
+            AdventureStage st = adv.Stages[stage];
+            var opt = new HuntOptions
+            {
+                Stage = stage, Path = true, Code = st.Code, Title = st.Creature, RegionName = adv.Regions[st.Region].Name, Seed = 11UL,
+                Lines = h => new List<string> { "+12 Coin", "Mở màn 1-" + (stage + 2) }, Again = () => { },
+                Next = h => new KeyValuePair<string, Action>("Đánh tiếp", () => { }),
+            };
+            UnityEngine.Random.InitState(5);
+            HuntScene scene = HuntScene.Enter(s, opt, () => { });
+            var session = Field<HuntSession>(scene, "_session");
+            var finger = new Finger(0.7f, 21UL) { Sim = session.Sim, Ground = scene.transform, Slower = slower };
+            typeof(HuntScene).GetField("_input", Inside).SetValue(scene, finger);
+            float t = 0f;
+            const float dt = 1f / 60f;
+            var seen = new Dictionary<string, int>();
+            while (t < limit && shots.Any(x => !x.Done))
+            {
+                UiDump.Run(dt, dt);
+                t += dt;
+                foreach (HuntEvent e in Field<List<HuntEvent>>(scene, "_events"))
+                {
+                    seen[e.Kind.ToString()] = seen.TryGetValue(e.Kind.ToString(), out int n) ? n + 1 : 1;
+                    foreach (HuntShot x in shots)
+                        if (!x.Done && x.Due < 0f && x.On == e.Kind && (x.If == null || x.If(e, session.Sim))) x.Due = t + x.After;
+                }
+                foreach (HuntShot x in shots)
+                    if (!x.Done && x.Due < 0f && x.State != null && x.State(scene, finger)) x.Due = t + x.After;
+                foreach (HuntShot x in shots)
+                {
+                    if (x.Done || !(x.At >= 0f && t >= x.At || x.Due >= 0f && t >= x.Due)) continue;
+                    x.Done = true;
+                    Snap(name + "_" + x.Tag);
+                }
+            }
+            Console.WriteLine(name + ": " + t.ToString("0.0") + " s, trận " + session.Sim.Time.ToString("0.0") + " s, " + session.Sim.Outcome + ", máu " + session.Sim.Hunter.Hp01.ToString("0%")
+                              + (shots.Any(x => !x.Done) ? ", KHÔNG chụp được: " + string.Join(" ", shots.Where(x => !x.Done).Select(x => x.Tag)) : "") + " | " + string.Join(" ", seen.Select(kv => kv.Key + "×" + kv.Value)));
+        }
+
+        private static void SpeciesLook(PetService pets, EvolutionStage age, AdultForm form)
+        {
+            PawAI.Pet.View.SpeciesAvatar.MineDna = pets.Current.Dna;
+            PawAI.Pet.View.SpeciesAvatar.MineLook = Look(age, form);
+        }
+    }
+}

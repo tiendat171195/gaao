@@ -671,6 +671,11 @@ namespace PawAI.App
                 if (GUILayout.Button("Mở hết (1 sao)", _button)) adv.SetAllForDebug(1);
                 if (GUILayout.Button("Xóa tiến độ", _button)) adv.SetAllForDebug(0);
                 GUILayout.EndHorizontal();
+                GUILayout.Label("Vẽ đường săn (thử), vào thẳng màn:", _small);
+                GUILayout.BeginHorizontal();
+                for (int i = 0; adv.HasPath(i); i++)
+                    if (GUILayout.Button(adv.Stages[i].Code, _button)) SceneFlow.EnterAdventure(i, true);
+                GUILayout.EndHorizontal();
             }
             GUILayout.BeginHorizontal();   // vào sân tập nhanh (giống chạm hình nộm)
             if (S.Get<PetService>().HasPet && GUILayout.Button("Sân tập", _button))

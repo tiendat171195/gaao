@@ -83,6 +83,15 @@ namespace PawAI.Battle
         /// <summary>Khắc hệ (Phase 24): đòn hệ này đánh đau hơn (×WeakMultiplier) / hệ này đánh nhẹ đi (×ResistMultiplier). None = không.</summary>
         public BattleElement Weak, Resist;
 
+        /// <summary>Cùng con quái này nhưng có thêm đòn với xa; đòn gần cũ thành đòn phụ (G70 vẽ đường săn).</summary>
+        public MonsterDef WithReach(MonsterAttackDef reach)
+        {
+            var d = (MonsterDef)MemberwiseClone();
+            d.Secondary = Primary;
+            d.Primary = reach;
+            return d;
+        }
+
         /// <summary>Cùng con quái này nhưng sợ / kháng hệ khác (trùm tháp mặc áo khác), sách quái giữ nguyên. Không đổi gì thì trả chính nó.</summary>
         public MonsterDef With(BattleElement weak, BattleElement resist)
         {
@@ -364,6 +373,9 @@ namespace PawAI.Battle
         public float WardHp = 3.2f;
         public float WardDef = 0.6f;
         public float WardSize = 0.5f;
+
+        /// <summary>G70 "Vẽ đường săn": khác null = săn kiểu vẽ đường (bản thử); null = kiểu cũ (kéo chạy).</summary>
+        public HuntPathConfig Path;
     }
 
     /// <summary>1 con quái xuất hiện: loại, phía nào của bãi (+1 bên phải, -1 bên trái), chờ bao giây sau con trước.</summary>
@@ -375,6 +387,13 @@ namespace PawAI.Battle
 
         /// <summary>Quái đầu đàn (to, trâu, có thế đứng như trùm) / quái cướp tổ (nhắm vào tổ chim thay vì bé).</summary>
         public bool Elite, Raider;
+
+        /// <summary>G70 (vẽ đường): đứng đúng chỗ trong đội hình — góc trên vành bãi (rad) + lùi ra ngoài mép thêm bao nhiêu mét.</summary>
+        public bool Placed;
+        public float Angle, Back;
+
+        /// <summary>G70: con thêm cho đông, không tính sổ tay / hạt giống / nhiệm vụ.</summary>
+        public bool Extra;
     }
 
     /// <summary>

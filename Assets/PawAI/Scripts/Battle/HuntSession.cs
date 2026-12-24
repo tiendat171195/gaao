@@ -42,12 +42,12 @@ namespace PawAI.Battle
             _adv = adv ?? throw new ArgumentNullException(nameof(adv));
             _costs = costs ?? new BattleSessionConfig();
             Stage = stage;
-            Plan = adv.PlanFor(stage);
+            Plan = adv.PlanFor(stage, cfg?.Path != null);
             Sim = new HuntSimulation(Plan, HunterStats.From(evo.Stats), seed, cfg, BattleSession.KitOf(evo));   // chiêu theo hệ + giai đoạn của bé
             _seeds = seeds;
             _loot = loot ?? new HuntLootConfig();
             _lootRng = new SeededRandom(seed ^ 0x5EED5EEDUL, 23UL);   // quay số rơi hạt riêng: không đổi diễn biến trận
-            if (pets.HasPet)
+            if (pets.HasPet && !Sim.PathMode)   // kiểu vẽ đường (G70, bản thử): bé chưa học để tự đánh
             {
                 _style = pets.Brain?.Hunt;
                 _species = PetService.SpeciesOf(pets.Current);
@@ -71,7 +71,7 @@ namespace PawAI.Battle
         public int FightsToLearn => HuntLearn.FightsToLearn(_species);
 
         /// <summary>Trận này tính là chủ dạy (chủ tự đánh lâu hơn bé tự đánh).</summary>
-        public bool TaughtThisFight => !(_autoSeconds > _ownerSeconds) && (_ownerSeconds >= HuntLearn.MinTeachSeconds || Won);
+        public bool TaughtThisFight => !Sim.PathMode && !(_autoSeconds > _ownerSeconds) && (_ownerSeconds >= HuntLearn.MinTeachSeconds || Won);
 
         /// <summary>Bé tự đánh / chủ lấy lại tay. false = chưa dạy đủ (hoặc trận đã xong).</summary>
         public bool SetAuto(bool on)
@@ -146,7 +146,7 @@ namespace PawAI.Battle
         {
             if (_seeds == null) return;
             HuntMonster m = Sim.Find(kill.Monster);
-            if (m == null) return;
+            if (m == null || m.Extra) return;
             SeedDrop? drop = HuntLoot.Roll(m.Kind, Plan.Region, _commonDrops, _lootRng, _loot);
             if (!drop.HasValue) return;
             if (!MonsterBook.Get(m.Kind).Boss) _commonDrops++;
@@ -182,6 +182,15 @@ namespace PawAI.Battle
 
         /// <summary>Chủ vừa lấy lại tay giữa lúc bé tự đánh (View đọc rồi xóa để hiện gợi ý).</summary>
         public bool TookBack { get; set; }
+
+        /// <summary>G70 vẽ đường: ngón tay bắt đầu vẽ / bỏ nét (quái chậm lại lúc đang vẽ).</summary>
+        public void Draw(bool on)
+        {
+            if (!Finished) Sim.SetDrawing(on);
+        }
+
+        /// <summary>G70 vẽ đường: nhấc tay, bé lao theo nét. seconds = vẽ mất bao lâu. false = nét quá ngắn / gần hết mực.</summary>
+        public bool Stroke(HuntStroke s, float seconds) => !Finished && Sim.Stroke(s, seconds);
 
         /// <summary>Nút chiêu hệ / thủ hệ / Tuyệt chiêu. false = chưa mở (Sim báo Locked) hoặc chưa dùng được. Bấm lúc Auto = lấy lại tay.</summary>
         /// <summary>grade = hạng nét vẽ ấn (0 Tạm, 1 thường, 2 Hoàn hảo; -1 = bấm nút, như thường), G60.</summary>
@@ -242,7 +251,7 @@ namespace PawAI.Battle
             bool won = Won;
             HuntConfig c = Sim.Config;
             // Phase 24: chuỗi đòn dài thêm Sức mạnh, phản đòn sau né đẹp thêm Tốc độ (vẫn trong trần mỗi lần săn)
-            float strength = Sim.Kills * c.KillStrength + (Sim.Hunter.MaxCombo >= c.ComboStrengthAt ? c.ComboStrength : 0f);
+            float strength = Sim.CountedKills * c.KillStrength + (c.Path != null ? Sim.BigSweeps * c.Path.SweepStrength : 0f) + (Sim.Hunter.MaxCombo >= c.ComboStrengthAt ? c.ComboStrength : 0f);
             float speed = Sim.Dodges * c.DodgeSpeed + Sim.Counters * c.CounterSpeed;
             StrengthGained = _evo.AddTraining(TrainingAxis.Strength, Math.Min(c.MaxStrengthPoints, strength));
             SpeedGained = _evo.AddTraining(TrainingAxis.Speed, Math.Min(c.MaxSpeedPoints, speed));
@@ -265,7 +274,7 @@ namespace PawAI.Battle
             Result = _adv.Complete(Stage, won, won ? Sim.ScoreHp01 : 0f);
             foreach (SeedDrop d in _drops) _seeds?.AddSeeds(d.Kind, d.Count);   // thua / bỏ cuộc vẫn giữ hạt đã nhặt
             BookRewards = _adv.RecordKills(Sim.KillsByKind);
-            if (Sim.Kills > 0) Events?.Publish(new MonstersHunted(Sim.Kills));
+            if (Sim.CountedKills > 0) Events?.Publish(new MonstersHunted(Sim.CountedKills));
             Events?.Publish(new HuntFinished(won, auto, taught && !auto, unlocked));
             Events?.Publish(new BattleEnded((int)BattleMode.Adventure, won));
         }

@@ -1,0 +1,259 @@
+using System;
+using System.Collections.Generic;
+using PawAI.Core;
+
+namespace PawAI.Battle
+{
+    /// <summary>
+    /// Người chơi máy cho kiểu săn vẽ đường (G70, C# thuần): test + đo cân bằng. Tay nghề 0..1 quyết định để ý vùng đỏ, phản xạ, tay vẽ nhanh /
+    /// chuẩn, biết nối nhiều con vào 1 nét và khoanh đàn. Vẽ mất thời gian thật như ngón tay người (≈ 6–12 m bãi mỗi giây).
+    /// </summary>
+    public sealed class HuntPathBot
+    {
+        private readonly float _skill;
+        private readonly IRandom _rng;
+        private readonly HuntStroke _stroke = new HuntStroke();
+        private readonly List<PathPoint> _plan = new List<PathPoint>();
+        private readonly Dictionary<int, float> _react = new Dictionary<int, float>();
+        private readonly Dictionary<int, float> _seen = new Dictionary<int, float>();
+        private float _think, _drawLeft, _drawTime;
+        private bool _drawing;
+
+        public HuntPathBot(float skill, ulong seed)
+        {
+            _skill = Math.Max(0f, Math.Min(1f, skill));
+            _rng = new SeededRandom(seed, 78UL);
+            _think = 0.5f;
+        }
+
+        /// <summary>Quái cách tâm ≤ bấy nhiêu mét thì gom được vào 1 vòng khoanh.</summary>
+        private const float Ring = 1.45f;
+
+        private float Rnd => (float)_rng.NextDouble();
+
+        public void Act(HuntSimulation sim, float dt)
+        {
+            Hunter h = sim.Hunter;
+            if (sim.Outcome != HuntOutcome.None || h.Action == HunterAction.Dead) return;
+            if (_drawing)
+            {
+                if ((_drawLeft -= dt) > 0f) return;
+                _drawing = false;
+                _stroke.Clear();
+                foreach (PathPoint p in _plan) _stroke.Add(p.X, p.Y, sim.InkReach, sim.Config.Path.StrokeMax);
+                sim.Stroke(_stroke, _drawTime);
+                Rest();
+                return;
+            }
+            if (!Think(sim, dt, out float seconds)) return;
+            _drawing = true;
+            _drawTime = _drawLeft = seconds;
+            sim.SetDrawing(true);
+        }
+
+        /// <summary>Nét vừa nghĩ ra (toạ độ bãi). Công cụ xem trước cho ngón tay giả đi theo nét này.</summary>
+        public IReadOnlyList<PathPoint> Plan => _plan;
+
+        /// <summary>Vẽ xong 1 nét: nghỉ tay, tay yếu nghỉ lâu hơn.</summary>
+        public void Rest() => _think = 0.25f + (1.5f - 1.25f * _skill) * (0.4f + Rnd * 0.9f);
+
+        /// <summary>Nghĩ 1 nhịp lúc tay đang rảnh: true = có nét mới trong <see cref="Plan"/>, vẽ mất `seconds` giây.</summary>
+        public bool Think(HuntSimulation sim, float dt, out float seconds)
+        {
+            Hunter h = sim.Hunter;
+            seconds = 0f;
+            _think -= dt;
+            HuntMonster threat = Threat(sim);
+            if (threat != null && sim.Ink >= sim.Config.Path.InkMinCost && !h.OnPath)
+            {
+                Escape(sim, threat);
+                seconds = 0.1f + 0.1f * (1f - _skill);
+                return true;
+            }
+            if (_think > 0f || h.OnPath || sim.Ink < 2.5f + 2f * _skill) return false;
+            if (!Choose(sim)) return false;
+            float len = 0f;
+            for (int i = 1; i < _plan.Count; i++) len += HuntMath.Dist(_plan[i - 1].X, _plan[i - 1].Y, _plan[i].X, _plan[i].Y);
+            seconds = 0.12f + len / (6f + 6f * _skill);
+            return _plan.Count >= 2;
+        }
+
+        private HuntMonster Threat(HuntSimulation sim)
+        {
+            HuntMonster best = null;
+            float urgent = float.MaxValue;
+            foreach (HuntMonster m in sim.Monsters)
+            {
+                if (!m.IsAlive || !m.HasTelegraph || m.Phase != MonsterPhase.Windup)
+                {
+                    _react.Remove(m.Id);
+                    continue;
+                }
+                if (!_react.TryGetValue(m.Id, out float delay))
+                {
+                    delay = Rnd < 0.25f + 0.65f * _skill ? 0.15f + (0.15f + Rnd * 0.35f) * (1f - _skill) : -1f;
+                    _react[m.Id] = delay;
+                    _seen[m.Id] = sim.Time;
+                }
+                if (delay < 0f || sim.Time - _seen[m.Id] < delay) continue;
+                float near = m.Telegraph.Distance(sim.Hunter.X, sim.Hunter.Y);
+                foreach (HuntZone z in m.ExtraZones) near = Math.Min(near, z.Distance(sim.Hunter.X, sim.Hunter.Y));
+                if (near > sim.Config.HunterSize * 0.6f + 0.05f) continue;
+                float left = HandPlay.WindupLeftSeconds(m);
+                if (left < urgent)
+                {
+                    urgent = left;
+                    best = m;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>Vuốt ra khỏi vùng đỏ: thử 12 hướng, chọn hướng ra được, chém thêm được con nào thì hơn.</summary>
+        private void Escape(HuntSimulation sim, HuntMonster t)
+        {
+            Hunter h = sim.Hunter;
+            float best = float.MinValue, bx = 1f, by = 0f;
+            for (int i = 0; i < 12; i++)
+            {
+                float a = i / 12f * (float)Math.PI * 2f + Rnd * 0.3f, dx = (float)Math.Cos(a), dy = (float)Math.Sin(a);
+                float x = h.X + dx * 2.6f, y = h.Y + dy * 2.6f;
+                sim.Arena.Clamp(ref x, ref y, sim.Config.HunterSize);
+                float score = HuntMath.Dist(x, y, h.X, h.Y) * 0.4f + Rnd * 0.5f * (1f - _skill);
+                foreach (HuntMonster m in sim.Monsters)
+                    if (m.IsAlive && m.HasTelegraph && m.Telegraph.Touches(x, y, sim.Config.HunterSize * 0.6f)) score -= 4f;
+                foreach (HuntZone z in t.ExtraZones)
+                    if (z.Touches(x, y, sim.Config.HunterSize * 0.6f)) score -= 4f;
+                if (score <= best) continue;
+                best = score;
+                bx = dx;
+                by = dy;
+            }
+            _plan.Clear();
+            _plan.Add(new PathPoint(h.X, h.Y));
+            _plan.Add(new PathPoint(h.X + bx * 2.6f, h.Y + by * 2.6f));
+        }
+
+        private bool Choose(HuntSimulation sim)
+        {
+            Hunter h = sim.Hunter;
+            HuntConfig c = sim.Config;
+            _plan.Clear();
+            float jitter = 0.05f + 0.35f * (1f - _skill);
+            var alive = new List<HuntMonster>();
+            foreach (HuntMonster m in sim.Monsters)
+                if (m.IsAlive && m.Entered) alive.Add(m);
+
+            // khoanh: chỗ đông nhất (tay giỏi hay thấy hơn); có trùm thì khoanh trùm khi sẵn chiêu
+            float hx = 0f, hy = 0f, hub = -1f;   // hub = bán kính con ở tâm (-1 = chưa có chỗ đáng khoanh)
+            int most = 0;
+            foreach (HuntMonster b in alive)   // bị vây: khoanh ngay quanh mình
+                if (HuntMath.Dist(h.X, h.Y, b.X, b.Y) <= Ring) most++;
+            if (most > 0)
+            {
+                hx = h.X;
+                hy = h.Y;
+                hub = 0f;
+            }
+            foreach (HuntMonster a in alive)
+            {
+                int n = 0;
+                foreach (HuntMonster b in alive)
+                    if (HuntMath.Dist(a.X, a.Y, b.X, b.Y) <= Ring) n++;
+                if (a.Def.Boss && sim.LoopMove > 0) n += 3;
+                if (n > most)
+                {
+                    most = n;
+                    hub = a.Size;
+                    hx = a.X;
+                    hy = a.Y;
+                }
+            }
+            if (hub >= 0f && most >= 3 && Rnd < 0.3f + 0.45f * _skill)
+            {
+                float r = Math.Max(0.9f, hub + 0.7f);
+                foreach (HuntMonster b in alive)
+                {
+                    float d = HuntMath.Dist(hx, hy, b.X, b.Y);
+                    if (d <= Ring) r = Math.Max(r, d + 0.35f);
+                }
+                if (r * 3.4f <= sim.InkReach && r * 6.6f <= sim.Config.Path.StrokeMax)
+                {
+                    float a0 = (float)Math.Atan2(h.Y - hy, h.X - hx);
+                    float ox = (Rnd - 0.5f) * jitter, oy = (Rnd - 0.5f) * jitter;
+                    for (int i = 0; i <= 20; i++)
+                    {
+                        float a = a0 + i / 20f * 6.4f;
+                        _plan.Add(new PathPoint(hx + ox + (float)Math.Cos(a) * r, hy + oy + (float)Math.Sin(a) * r));
+                    }
+                    return true;
+                }
+            }
+
+            // dãy quả: vẽ từ đầu gần nhất
+            if (sim.Pickups.Count > 0 && Rnd < 0.55f + 0.3f * _skill)
+            {
+                HuntPickup first = sim.Pickups[0], last = sim.Pickups[sim.Pickups.Count - 1];
+                bool flip = HuntMath.Dist(last.X, last.Y, h.X, h.Y) < HuntMath.Dist(first.X, first.Y, h.X, h.Y);
+                for (int i = 0; i < sim.Pickups.Count; i++)
+                {
+                    HuntPickup p = sim.Pickups[flip ? sim.Pickups.Count - 1 - i : i];
+                    _plan.Add(new PathPoint(p.X + (Rnd - 0.5f) * jitter, p.Y + (Rnd - 0.5f) * jitter));
+                }
+                if (_plan.Count == 1) _plan.Insert(0, new PathPoint(h.X, h.Y));
+                return true;
+            }
+            if (alive.Count == 0) return false;
+
+            // nối quái: con cướp tổ trước, rồi con gần nhất kế tiếp, tới khi hết mực (tay yếu nối ít con)
+            float x = h.X, y = h.Y, ink = sim.InkReach;
+            int max = 2 + (int)Math.Round(5f * _skill);
+            _plan.Add(new PathPoint(x, y));
+            HuntMonster single = null;
+            for (int k = 0; k < max && alive.Count > 0; k++)
+            {
+                HuntMonster next = null;
+                float bd = float.MaxValue;
+                foreach (HuntMonster m in alive)
+                {
+                    float d = HuntMath.Dist(m.X, m.Y, x, y) - (m.Raider ? 2.5f : 0f);
+                    if (d < bd)
+                    {
+                        bd = d;
+                        next = m;
+                    }
+                }
+                float real = HuntMath.Dist(next.X, next.Y, x, y);
+                if (k > 0 && real > 3.2f) break;
+                alive.Remove(next);
+                single = k == 0 ? next : null;
+                x = next.X + (Rnd - 0.5f) * 2f * jitter;
+                y = next.Y + (Rnd - 0.5f) * 2f * jitter;
+                _plan.Add(new PathPoint(x, y));
+                ink -= real;
+                if (ink < 1.5f) break;
+            }
+            // kéo dài qua con cuối; còn 1 con to thì vẽ qua lại
+            PathPoint p1 = _plan[_plan.Count - 1], p0 = _plan[_plan.Count - 2];
+            float ex = p1.X - p0.X, ey = p1.Y - p0.Y, el = Math.Max(0.01f, (float)Math.Sqrt(ex * ex + ey * ey));
+            float over = single != null && single.HasPoise ? single.Size + 1.1f : 0.7f;
+            _plan.Add(new PathPoint(p1.X + ex / el * over, p1.Y + ey / el * over));
+            if (single != null && single.HasPoise && Rnd < 0.3f + 0.7f * _skill)
+                _plan.Add(new PathPoint(p1.X - ex / el * over + ey / el * 0.5f, p1.Y - ey / el * over - ex / el * 0.5f));
+            return true;
+        }
+
+        /// <summary>Đánh trọn 1 màn.</summary>
+        public static HuntOutcome Play(HuntSimulation sim, HuntPathBot bot, out float hpLeft01)
+        {
+            float dt = sim.Config.TickSeconds;
+            while (sim.Outcome == HuntOutcome.None)
+            {
+                bot?.Act(sim, dt);
+                sim.Step();
+            }
+            hpLeft01 = sim.Hunter.Hp01;
+            return sim.Outcome;
+        }
+    }
+}

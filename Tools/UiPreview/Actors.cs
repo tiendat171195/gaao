@@ -23,6 +23,29 @@ namespace PawAI.Garden.View
         public static Texture Surface { get; } = new Texture { name = "SurfaceDetail" };
         public static Texture WaterNoise { get; } = new Texture { name = "WaterNoise" };
         public static Material CloudMat => One("Cloud", "PawAI/Sky");
+        public static Material MountainMat => One("Mountains", "PawAI/Sky");
+
+        public static GameObject Spawn(MeshData d, Transform parent, string name, UnityEngine.Rendering.ShadowCastingMode shadows = UnityEngine.Rendering.ShadowCastingMode.On)
+        {
+            if (d == null || d.IsEmpty) return null;
+            var go = new GameObject(name ?? d.Name);
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = ToMesh(d, out Material[] mats);
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterials = mats;
+            r.shadowCastingMode = shadows;
+            return go;
+        }
+
+        public static Transform SpawnSky(MeshData dome, MeshData clouds, MeshData mountains, Transform sky)
+        {
+            const UnityEngine.Rendering.ShadowCastingMode Off = UnityEngine.Rendering.ShadowCastingMode.Off;
+            Spawn(dome, sky, "SkyDome", Off);
+            GameObject c = Spawn(clouds, sky, "Clouds", Off);
+            c.GetComponent<MeshRenderer>().sharedMaterials = new[] { CloudMat };
+            Spawn(mountains, sky, "Mountains", Off).GetComponent<MeshRenderer>().sharedMaterials = new[] { MountainMat };
+            return c.transform;
+        }
         public static Material Mat(SceneryMat k) => One(k.ToString(), k == SceneryMat.Sky ? "PawAI/Sky" : k == SceneryMat.Water ? "PawAI/Water" : k == SceneryMat.Foliage ? "PawAI/Foliage" : k == SceneryMat.Grass ? "PawAI/Grass" : k == SceneryMat.Terrain ? "PawAI/Terrain" : "PawAI/Scenery");
         private static Material One(string name, string shader) => Mats.TryGetValue(name, out Material m) ? m : Mats[name] = new Material(Shader.Find(shader)) { name = name };
 
@@ -48,6 +71,14 @@ namespace PawAI.Garden.View
             mats = l.ToArray();
             return mesh;
         }
+    }
+
+    /// <summary>Model ngoài của cây / đá: bản xem trước vẽ cây dựng bằng code hết.</summary>
+    public static class SceneryModels
+    {
+        public static GameObject Pick(SceneryItem it) => null;
+        public static Transform Place(SceneryItem it, GameObject prefab, Transform parent) => throw new NotSupportedException();
+        public static int Batch(Transform root) => 0;
     }
 
     public static class PetController { public static bool UsePlaceholder => false; }
@@ -119,7 +150,11 @@ namespace PawAI.Core.Unity
         public static Texture2D For(string file) => file != null && File.Exists("Assets/PawAI/Resources/ModelTextures/" + file + "_Albedo.jpg") ? new Texture2D(1, 1, TextureFormat.RGBA32, false) { name = file + "_Albedo" } : null;
     }
 
-    public static class PropModels { public static Transform FindPart(Transform root, string name) => null; }
+    public static class PropModels
+    {
+        public static Transform FindPart(Transform root, string name) => null;
+        public static void Tint(GameObject go, Color c, float amount, float dark) { }
+    }
 }
 
 namespace PawAI.Pet.View
@@ -245,13 +280,6 @@ namespace PawAI.Battle.View
         public Vector3 RandomPiece() => default;
         public void Pop() { }
         public void SetTarget(float k) { }
-    }
-
-    /// <summary>Bãi cũ (máy thiếu shader): bản xem trước luôn có sân 3D.</summary>
-    public static class ArenaBuilder
-    {
-        public static readonly string[][] ThemeColors = { new[] { "#000000", "#000000", "#000000", "#000000" } };
-        public static ArenaScene BuildClearing(Transform transform, int theme, float radius, bool scenic = true) => throw new NotSupportedException();
     }
 
     public static class ArenaLobby { public static string MatchLine(BattleElement mine, BattleElement foe) => ""; }

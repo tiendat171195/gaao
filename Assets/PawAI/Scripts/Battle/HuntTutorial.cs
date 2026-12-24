@@ -9,7 +9,7 @@ namespace PawAI.Battle
     /// </summary>
     public sealed class HuntTutorial
     {
-        public enum Step { Move = 0, Release = 1, Dodge = 2, Pounce = 3, Skill = 4, Done = 5 }
+        public enum Step { Move = 0, Release = 1, Dodge = 2, Pounce = 3, Skill = 4, Done = 5, Cut = 6, Escape = 7, Rope = 8 }
 
         /// <summary>Mỗi bong bóng hiện ít nhất bấy nhiêu giây (đọc kịp) dù bạn đã làm xong.</summary>
         public const float MinSeconds = 1.6f;
@@ -36,6 +36,17 @@ namespace PawAI.Battle
             if (!string.IsNullOrEmpty(skillName)) _steps.Add(Step.Skill);
         }
 
+        private HuntTutorial(string loopName)
+        {
+            _skillName = loopName;
+            _steps.Add(Step.Cut);
+            _steps.Add(Step.Escape);
+            _steps.Add(Step.Rope);
+        }
+
+        /// <summary>Các bước của kiểu "Vẽ đường săn" (G70). loopName = khoanh thì ra gì (vd "Xoáy cào").</summary>
+        public static HuntTutorial ForPath(string loopName) => new HuntTutorial(loopName);
+
         public Step Current => _index < _steps.Count ? _steps[_index] : Step.Done;
         public bool Done => Current == Step.Done;
 
@@ -56,6 +67,9 @@ namespace PawAI.Battle
                     case Step.Dodge: return "Vùng đỏ: vuốt nhanh để lướt né · lóe vàng: chạm để đỡ";
                     case Step.Pounce: return "Quái đang hở: chạm màn hoặc nút " + _pounceName + "!";
                     case Step.Skill: return _skillName + ": vẽ ấn ngay chỗ quái, vẽ đẹp càng mạnh";
+                    case Step.Cut: return "Vẽ một đường xuyên qua đàn quái rồi nhấc tay!";
+                    case Step.Escape: return "Vùng đỏ dưới chân: vẽ ra ngoài hoặc vuốt nhanh để né";
+                    case Step.Rope: return "Khoanh tròn quanh đàn: gom hết rồi " + _skillName + "!";
                     default: return null;
                 }
             }
@@ -83,6 +97,15 @@ namespace PawAI.Battle
                     break;
                 case Step.Skill:
                     if (kind == HuntEventKind.Skill) _met = true;
+                    break;
+                case Step.Cut:
+                    if (kind == HuntEventKind.Sweep) _met = true;
+                    break;
+                case Step.Escape:
+                    if (kind == HuntEventKind.PerfectDodge || kind == HuntEventKind.Dodged) _met = true;
+                    break;
+                case Step.Rope:
+                    if (kind == HuntEventKind.Loop) _met = true;
                     break;
             }
         }

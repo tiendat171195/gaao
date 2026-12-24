@@ -48,6 +48,7 @@ namespace UiPreview
             Monsters();
             Fights();
             Courts();
+            HuntsPath();
             Bouts();
             WalkHuds();
             Console.WriteLine("UI_OK " + _out);

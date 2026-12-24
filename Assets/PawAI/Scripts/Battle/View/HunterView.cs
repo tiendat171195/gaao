@@ -39,6 +39,13 @@ namespace PawAI.Battle.View
         /// <summary>Bị sóng phá vây hất: lộn ngược ra sau 1 vòng trong lúc trượt đi.</summary>
         public void OnBlown() => _blown = BlownTime;
 
+        /// <summary>Vẽ đường săn (G70): người chơi đang vẽ, bé rạp mình lắc mông chờ lao.</summary>
+        public bool Aiming;
+
+        private const float SkidTime = 0.24f;
+        private float _skid, _aim;
+        private bool _onPath;
+
         public IPetAvatar Avatar => _avatar;
 
         /// <summary>Phần thân (giáp thép gắn vào đây).</summary>
@@ -177,11 +184,11 @@ namespace PawAI.Battle.View
         }
 
         /// <summary>Trượt mượt tới (x, y) + quay mặt. Trả tốc độ (m/s) để chọn dáng đi / chạy.</summary>
-        private float Follow(float x, float y, float faceX, float faceY, bool dash, float dt)
+        private float Follow(float x, float y, float faceX, float faceY, bool dash, float dt, float glue = 24f)
         {
             _t += dt;
             Vector2 prev = _pos + _slide;
-            _pos = Vector2.Lerp(_pos, new Vector2(x, y), 1f - Mathf.Exp(-dt * 24f));
+            _pos = Vector2.Lerp(_pos, new Vector2(x, y), 1f - Mathf.Exp(-dt * glue));
             _slide = new Vector2(Offset.x, Offset.z);
             float v = dt > 0f ? (_pos + _slide - prev).magnitude / dt : 0f;
             transform.localPosition = new Vector3(_pos.x, 0f, _pos.y) + Offset;
@@ -199,7 +206,8 @@ namespace PawAI.Battle.View
         public void Tick(Hunter h, float dt)
         {
             bool roll = h.Action == HunterAction.Roll && h.RollLeft > 0f;
-            float v = Follow(h.X, h.Y, h.FaceX, h.FaceY, !Resting && (h.Action == HunterAction.Dash || roll), dt);
+            bool path = h.Action == HunterAction.Path;
+            float v = Follow(h.X, h.Y, h.FaceX, h.FaceY, !Resting && (h.Action == HunterAction.Dash || roll || path), dt, path || _skid > 0f ? 55f : 24f);
             if (_dead || Resting)
             {
                 float k = 1f - Mathf.Exp(-dt * 12f);
@@ -237,6 +245,38 @@ namespace PawAI.Battle.View
                 _body.localScale = new Vector3(0.88f, 0.82f, 0.88f);
                 _avatar.SetMoveSpeed(8f);
                 _avatar.SetPose(AvatarPose.Run);
+                return;
+            }
+            if (_onPath && !path) _skid = SkidTime;   // vừa hết đường: phanh kít
+            _onPath = path;
+            _skid = path ? 0f : Mathf.Max(0f, _skid - dt);
+            _aim = Mathf.MoveTowards(_aim, Aiming && !path ? 1f : 0f, dt * 8f);
+            if (path)   // lao theo nét vẽ: người dài ra, rạp sát đất, nhấp nhô theo sải chân
+            {
+                float gallop = Mathf.Sin(_t * 38f);
+                _body.localPosition = Vector3.up * (0.05f + 0.05f * gallop);
+                _body.localRotation = Quaternion.AngleAxis(10f + 7f * gallop, side);
+                _body.localScale = new Vector3(0.9f, 0.88f, 1.2f);
+                _avatar.SetMoveSpeed(9f);
+                _avatar.SetPose(AvatarPose.Run);
+                return;
+            }
+            if (_skid > 0f && _lunge <= 0f && _hurt <= 0f)   // phanh: ngả ra sau, ghì thấp
+            {
+                float k = _skid / SkidTime;
+                _body.localPosition = fwd * (0.1f * k);
+                _body.localRotation = Quaternion.AngleAxis(-15f * k, side);
+                _body.localScale = new Vector3(1f + 0.06f * k, 1f - 0.12f * k, 1f - 0.04f * k);
+                Stride(0f);
+                return;
+            }
+            if (_aim > 0f && _lunge <= 0f && _hurt <= 0f && _cast <= 0f)
+            {
+                float wag = Mathf.Sin(_t * 17f) * _aim;
+                _body.localPosition = side * (0.03f * wag);
+                _body.localRotation = Quaternion.AngleAxis(6f * wag, Vector3.up) * Quaternion.AngleAxis(9f * _aim, side);
+                _body.localScale = new Vector3(1f + 0.05f * _aim, 1f - 0.11f * _aim, 1f + 0.02f * _aim);
+                Stride(v);
                 return;
             }
             _blown = Mathf.Max(0f, _blown - dt);

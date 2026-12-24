@@ -15,6 +15,12 @@ namespace PawAI.Battle.View
     {
         public int Stage;
 
+        /// <summary>true = kiểu "Vẽ đường săn" (G70, bản thử chương 1); false = kiểu cũ (kéo để chạy).</summary>
+        public bool Path;
+
+        /// <summary>Hạt giống của trận; 0 = theo giờ máy (bình thường). Khác 0: công cụ xem trước dựng lại đúng 1 trận.</summary>
+        public ulong Seed;
+
         /// <summary>Mã màn ("1-3"), tên màn, tên vùng (hiện lúc vào trận).</summary>
         public string Code;
         public string Title;
@@ -39,7 +45,7 @@ namespace PawAI.Battle.View
     /// Phase 24: nút Vồ (đòn nặng của loài), né đẹp thì chậm lại 1 nhịp + "PHẢN ĐÒN!", khựng hình khi vồ / chí mạng / phá thế,
     /// chữ "Khắc hệ!" / "Kháng", chuỗi đòn, mục tiêu màn (hái quả, giữ tổ chim, hạ đầu đàn), trùm sang giai đoạn 2.
     /// </summary>
-    public sealed class HuntScene : MonoBehaviour
+    public sealed partial class HuntScene : MonoBehaviour
     {
         private static readonly Vector3 ArenaPos = new Vector3(300f, 0f, 0f);   // xa vườn, camera không thấy vườn
 
@@ -96,7 +102,8 @@ namespace PawAI.Battle.View
             _log = s.Get<ILog>();
             _onExit = onExit;
             var adv = s.Get<AdventureService>();
-            _session = adv.StartHunt(o.Stage, (ulong)DateTime.UtcNow.Ticks);
+            _path = o.Path && adv.HasPath(o.Stage);
+            _session = adv.StartHunt(o.Stage, o.Seed != 0UL ? o.Seed : (ulong)DateTime.UtcNow.Ticks, _path ? HuntPathConfig.Create() : null);
             _session.Events = s.TryGet(out EventBus bus) ? bus : null;   // hết trận báo BattleEnded (nhiệm vụ ngày)
             transform.position = ArenaPos;
             foreach (MonsterKind k in _session.Plan.Kinds) MonsterSculpt.Warm(k, _session.Plan.Region);
@@ -117,27 +124,28 @@ namespace PawAI.Battle.View
                 _cam.fieldOfView = CamFov;
                 ApplyFog();
             }
-            _hud = HuntHud.Create(transform, _pets.Current.Name, OnQuit, () => Press(0), () => Press(1), () => Press(2), () => Press(3), OnAuto);
+            _hud = HuntHud.Create(transform, _pets.Current.Name, OnQuit, () => Press(0), () => Press(1), () => Press(2), () => Press(3), _path ? null : (Action)OnAuto);
             _hud.SetElement(_session.Sim.Kit.Element);
             // lần đầu đi săn: vài bong bóng Mẹo ngắn, KHÔNG chặn màn (thay thẻ cách chơi cũ). Xong hết mới đánh dấu đã xem — bỏ giữa chừng thì lần sau hiện lại.
-            if (s.TryGet(out _settings) && !_settings.HasSeenHowTo("hunt"))
-                _tut = new HuntTutorial(_session.Sim.PounceDef.Name, _session.Sim.SkillDef?.Name);
+            if (s.TryGet(out _settings) && !_settings.HasSeenHowTo(HowToKey))
+                _tut = _path ? HuntTutorial.ForPath(LoopName(1)) : new HuntTutorial(_session.Sim.PounceDef.Name, _session.Sim.SkillDef?.Name);
             _input = new LegacyPointerInput();
             _gestures = new DuelGestures();
             _gestures.SetView(0f, 1f);   // camera săn nhìn dọc +Y của bãi: "lên" trên màn = tiến vào bãi
             _gestures.SetRunes(_session.Sim.Kit.Element);
             _coach = new RuneCoach();
-            Color runeColor = DuelScene.TrailColor(_session.Sim.Kit.Element);
+            Color runeColor = _path && _session.Sim.Kit.Element == BattleElement.None ? KittenColor : DuelScene.TrailColor(_session.Sim.Kit.Element);
             _layer = GestureLayer.Create(transform);
             _layer.SetColor(runeColor);
+            if (_path) _hud.UsePath(_session.Sim.Kit.Element, runeColor);
             _hud.SetSkillRune(0, _gestures.SkillRune, runeColor);
             _hud.SetSkillRune(2, _gestures.UltimateRune, new Color(1f, 0.62f, 0.26f));
             _hud.Big(o.Code + " · " + o.Title, TitleSeconds);
             _count = new FightCountdown(TitleSeconds);
-            if (_tut != null) _introT = 0f;   // nhắc nút Vồ / chiêu đã nằm trong các bước Mẹo
+            if (_tut != null || _path) _introT = 0f;   // nhắc nút Vồ / chiêu đã nằm trong các bước Mẹo
             if (_tut == null || (_session.Plan.Goal != HuntGoal.Clear && _session.Plan.Goal != HuntGoal.Boss))
                 _hud.Hint(_session.Plan.Goal == HuntGoal.Clear || _session.Plan.Goal == HuntGoal.Boss
-                    ? "Kéo để chạy · vuốt nhanh = lướt né · vẽ ấn ở chỗ quái = chiêu"
+                    ? _path ? "Vẽ xuyên qua đàn quái để lao chém · khoanh tròn để gom" : "Kéo để chạy · vuốt nhanh = lướt né · vẽ ấn ở chỗ quái = chiêu"
                     : "Mục tiêu: " + _session.Plan.GoalText, 5f);
             UpdateHud();
             Sfx.Music(MusicId.Battle, 0.36f);
@@ -203,8 +211,12 @@ namespace PawAI.Battle.View
                 _slow -= dt;
                 dt *= _slowScale;
             }
-            ReadInput();
-            _session.Move(_gestures.MoveX, _gestures.MoveY);
+            if (_path) ReadPath();
+            else
+            {
+                ReadInput();
+                _session.Move(_gestures.MoveX, _gestures.MoveY);
+            }
             _session.Update(dt);
             _events.Clear();
             _session.TakeEvents(_events);
@@ -416,6 +428,12 @@ namespace PawAI.Battle.View
                     bool weak = (e.Tag & HuntHitTag.Weak) != 0, resist = (e.Tag & HuntHitTag.Resist) != 0;
                     Color num = e.Crit ? new Color(1f, 0.85f, 0.3f) : weak ? new Color(1f, 0.62f, 0.4f) : resist ? new Color(0.7f, 0.72f, 0.78f) : Color.white;
                     float big = e.Crit || (e.Tag & (HuntHitTag.Open | HuntHitTag.Counter)) != 0 ? 0.25f : weak ? 0.2f : resist ? 0.14f : 0.17f;
+                    if ((e.Tag & HuntHitTag.Finisher) != 0)
+                    {
+                        OnFinisher(e, at);
+                        break;
+                    }
+                    if (_path && PathNumber(e, at, mv, num, big)) break;
                     FxBurst.Popup(transform, at + Vector3.up * 0.4f, Mathf.Max(1, Mathf.RoundToInt(e.Amount)).ToString(), num, big);
                     if ((e.Tag & HuntHitTag.Counter) != 0) FxBurst.Popup(transform, at + Vector3.up * 0.85f, "PHẢN ĐÒN!", new Color(0.65f, 0.95f, 1f), 0.22f);
                     else if ((e.Tag & HuntHitTag.Open) != 0) FxBurst.Popup(transform, at + Vector3.up * 0.85f, "Trúng chỗ hở!", new Color(1f, 0.85f, 0.35f), 0.2f);
@@ -465,6 +483,7 @@ namespace PawAI.Battle.View
                     Sfx.Play(SoundId.Chime, 0.35f, 1.4f);
                     break;
                 case HuntEventKind.Combo:
+                    if (_path) break;   // chữ "QUÉT x5!" đã đủ to, số chuỗi vẫn hiện bên phải
                     if (e.Value > 0)
                     {
                         _hud.Big("Chuỗi " + e.Value + "!", 0.8f);
@@ -476,7 +495,7 @@ namespace PawAI.Battle.View
                 {
                     HuntMonster st = sim.Find(e.Monster);
                     _hud.Big("PHÁ THẾ!", 1.1f);
-                    _hud.Hint((st != null ? st.Def.Name : "Quái") + " choáng váng — bấm " + sim.PounceDef.Name + " ngay!", 2f);
+                    _hud.Hint((st != null ? st.Def.Name : "Quái") + " choáng váng — " + (_path ? "vẽ xuyên qua nó" : "bấm " + sim.PounceDef.Name) + " ngay!", 2f);
                     Sfx.Play(SoundId.Anvil, 0.5f, 0.8f);
                     _freeze = Mathf.Max(_freeze, 0.1f);
                     Shake(0.1f);
@@ -514,7 +533,7 @@ namespace PawAI.Battle.View
                     Sfx.PlayVaried(SoundId.Pop, 0.5f, 0.1f);
                     break;
                 case HuntEventKind.Interrupted:
-                    FxBurst.Popup(transform, at + Vector3.up * 0.4f, "Cắt đòn!", new Color(0.7f, 0.9f, 1f), 0.16f);
+                    if (!_path || PathWord()) FxBurst.Popup(transform, at + Vector3.up * 0.4f, "Cắt đòn!", new Color(0.7f, 0.9f, 1f), 0.16f);
                     break;
                 case HuntEventKind.Drop:   // quái rơi hạt giống cho vườn rau (Phase 10.3): túi hạt bật lên rồi bay vào bé
                 {
@@ -531,7 +550,8 @@ namespace PawAI.Battle.View
                     Sfx.PlayVaried(SoundId.HitHeavy, 0.6f, 0.05f);
                     FxBurst.Popup(transform, _hunter.Center + Vector3.up * 0.5f, "-" + Mathf.RoundToInt(e.Amount), new Color(1f, 0.4f, 0.35f), 0.2f);
                     Shake(0.06f);
-                    if (!_movedOnce) _hud.Hint("Thấy vùng đỏ dưới chân thì kéo để chạy ra!", 2.5f);
+                    if (_path) PathHurt();
+                    else if (!_movedOnce) _hud.Hint("Thấy vùng đỏ dưới chân thì kéo để chạy ra!", 2.5f);
                     break;
                 case HuntEventKind.Dodged:
                     Sfx.PlayVaried(SoundId.Swish, 0.35f, 0.1f);
@@ -588,7 +608,8 @@ namespace PawAI.Battle.View
                     Sfx.Play(SoundId.RageFull, 0.45f, 0.75f);
                     break;
                 case HuntEventKind.RageFull:
-                    if (sim.UltimateDef != null) _hud.Hint("Đầy Nộ! Vẽ " + ShapeBook.Name(_gestures.UltimateRune) + " (hoặc bấm nút) để tung " + sim.UltimateDef.Name, 2.2f);
+                    if (sim.UltimateDef != null && _path) _hud.Hint("Đầy Nộ! Khoanh tròn quanh đàn quái để tung " + sim.UltimateDef.Name, 2.2f);
+                    else if (sim.UltimateDef != null) _hud.Hint("Đầy Nộ! Vẽ " + ShapeBook.Name(_gestures.UltimateRune) + " (hoặc bấm nút) để tung " + sim.UltimateDef.Name, 2.2f);
                     Sfx.Play(SoundId.RageFull, 0.4f);
                     break;
                 case HuntEventKind.Won:
@@ -602,6 +623,9 @@ namespace PawAI.Battle.View
                     _hud.Big("Bé kiệt sức rồi...", 1.5f);
                     Sfx.Music(MusicId.None);
                     Sfx.Play(SoundId.Lose, 0.7f);
+                    break;
+                default:
+                    if (_path) OnPathEvent(e, at);
                     break;
             }
         }
@@ -651,6 +675,7 @@ namespace PawAI.Battle.View
         private void SyncViews(float dt)
         {
             HuntSimulation sim = _session.Sim;
+            _hunter.Aiming = _path && sim.Drawing;
             _hunter.Tick(sim.Hunter, dt);
             _alive.Clear();
             foreach (HuntMonster m in sim.Monsters)
@@ -700,6 +725,25 @@ namespace PawAI.Battle.View
                 if (m.IsAlive && (m.Def.Boss || (m.Elite && (boss == null || !boss.Def.Boss)))) boss = m;   // trùm trước, không có thì quái đầu đàn
             string bossName = boss == null ? null : boss.Def.Boss ? boss.Def.Name + (boss.BossPhase > 0 ? " · giai đoạn 2" : "") : boss.Def.Name + " đầu đàn";
             _hud.SetBoss(bossName, boss != null ? boss.Hp01 : 0f, boss != null ? boss.Poise / Mathf.Max(1f, sim.Config.PoiseMax) : 0f, boss != null && boss.StaggerLeft > 0f);
+            if (_path) PathHud();
+            else SkillHud();
+            _hud.SetCombo(h.Combo);
+            _weakHintT -= Time.deltaTime;
+            GoalHud();
+            if (!_count.Done && !_session.Finished) return;   // đang đếm ngược: Mẹo / nhắc nút đợi tới lúc "ĐÁNH!"
+            UpdateTutorial();
+            if (_introT > 0f && (_introT -= Time.deltaTime) <= 0f && !_session.Finished)
+            {
+                if (!_pounceTaught) _hud.Hint("Nút " + sim.PounceDef.Name + ": đòn nặng của bé — sáng vàng là quái đang hở, vồ ngay!", 3.2f);
+                else if (sim.SkillDef != null) _hud.Hint("Nút " + sim.SkillDef.Name + ": chiêu hệ, có hồi chiêu — dùng khi quái đông", 3f);
+            }
+        }
+
+        /// <summary>4 nút chiêu, vạch lướt, nút Tự đánh (kiểu cũ).</summary>
+        private void SkillHud()
+        {
+            HuntSimulation sim = _session.Sim;
+            Hunter h = sim.Hunter;
             _hud.SetSkill(0, sim.SkillDef != null ? sim.SkillDef.Name : "Chiêu riêng", sim.SkillDef == null, "mở khi lên Child", sim.SkillCooldown01, sim.SkillReady);
             _hud.SetSkill(1, sim.DefenseDef != null ? sim.DefenseDef.Name : "Thủ hệ", sim.DefenseDef == null, "mở khi lên Adult",
                           h.BuffLeft > 0f ? 1f : sim.DefendCooldown01, sim.DefendReady);
@@ -718,14 +762,17 @@ namespace PawAI.Battle.View
                 if (sim.Parryable(m)) parry = true;
             _hud.SetParry(parry);
             _hud.SetRolls(sim.RollsLeft, sim.Config.RollCharges, sim.RollRecharge01);
-            _hud.SetCombo(h.Combo);
             _hud.SetAuto(_session.CanAuto, _session.Auto, _session.Taught, _session.FightsToLearn);
             if (_session.TookBack)
             {
                 _session.TookBack = false;
                 _hud.Hint("Bạn đánh tiếp, bé xem và học thêm", 1.4f);
             }
-            _weakHintT -= Time.deltaTime;
+        }
+
+        private void GoalHud()
+        {
+            HuntSimulation sim = _session.Sim;
             switch (_session.Plan.Goal)
             {
                 case HuntGoal.Collect:
@@ -741,13 +788,6 @@ namespace PawAI.Battle.View
                     _hud.SetGoal(null);
                     break;
             }
-            if (!_count.Done && !_session.Finished) return;   // đang đếm ngược: Mẹo / nhắc nút đợi tới lúc "ĐÁNH!"
-            UpdateTutorial();
-            if (_introT > 0f && (_introT -= Time.deltaTime) <= 0f && !_session.Finished)
-            {
-                if (!_pounceTaught) _hud.Hint("Nút " + sim.PounceDef.Name + ": đòn nặng của bé — sáng vàng là quái đang hở, vồ ngay!", 3.2f);
-                else if (sim.SkillDef != null) _hud.Hint("Nút " + sim.SkillDef.Name + ": chiêu hệ, có hồi chiêu — dùng khi quái đông", 3f);
-            }
         }
 
         /// <summary>Bong bóng Mẹo lần đầu: đổi câu khi sang bước; hết trận thì cất. Xong hết bước = đánh dấu đã xem.</summary>
@@ -760,7 +800,7 @@ namespace PawAI.Battle.View
             _tut.AckChanged();
             _hud.Tip(_tut.Text);
             if (!_tut.Done) return;
-            if (!_session.Finished) _settings?.MarkHowToSeen("hunt");
+            if (!_session.Finished) _settings?.MarkHowToSeen(HowToKey);
             _tut = null;
         }
 
@@ -814,17 +854,23 @@ namespace PawAI.Battle.View
             if (_cam == null || _session == null) return;
             float dt = Time.deltaTime;
             Hunter h = _session.Sim.Hunter;
-            Vector3 want = new Vector3(h.X, 0f, h.Y);
+            Vector3 want = _path ? PathFocus() : new Vector3(h.X, 0f, h.Y);
             float limit = _session.Sim.Config.ArenaRadius * 0.45f;   // không trôi quá xa tâm: vẫn thấy quái ở phía bên kia
-            if (want.magnitude > limit) want = want.normalized * limit;
-            _camFollow = Vector3.Lerp(_camFollow, want, 1f - Mathf.Exp(-dt * 3.5f));
+            if (_path)   // màn dọc: bề cao đã thấy gần trọn bãi nên chỉ trôi ngang là chính (tới sát mép bãi vẫn còn chỗ quanh bé)
+            {
+                want.x = Mathf.Clamp(Mathf.Clamp(want.x, h.X - 2.3f, h.X + 2.3f), -limit * 1.4f, limit * 1.4f);
+                want.z = Mathf.Clamp(want.z, -limit * 0.45f, limit * 0.45f);
+            }
+            else if (want.magnitude > limit) want = want.normalized * limit;
+            if (_drawing) want = _camFollow;   // đang vẽ: camera đứng yên cho nét không trôi khỏi ngón tay
+            _camFollow = Vector3.Lerp(_camFollow, want, 1f - Mathf.Exp(-dt * (_path ? 4.5f : 3.5f)));
             float aspect = Mathf.Max(0.3f, _cam.aspect);
             float dist = 1f + Mathf.Clamp(0.56f / aspect - 1f, 0f, 0.6f);   // màn càng hẹp thì lùi xa hơn chút
             _shake = Mathf.Max(0f, _shake - dt * 1.8f);
             Vector3 jitter = _shake > 0f ? new Vector3(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.Range(-1f, 1f), 0f) * _shake * 0.3f : Vector3.zero;
             Vector3 focus = ArenaPos + _camFollow + new Vector3(0f, 0.3f, 0.9f);
-            float pitch = CamPitch * Mathf.Deg2Rad;
-            Vector3 eye = focus + new Vector3(0f, Mathf.Sin(pitch), -Mathf.Cos(pitch)) * (CamDistance * dist) + jitter;   // màn dọc: thấy ~8 m bề ngang quanh bé
+            float pitch = (_path ? PathPitch : CamPitch) * Mathf.Deg2Rad;
+            Vector3 eye = focus + new Vector3(0f, Mathf.Sin(pitch), -Mathf.Cos(pitch)) * ((_path ? PathDistance : CamDistance) * dist) + jitter;   // màn dọc: thấy ~8 m bề ngang quanh bé
             _cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(focus - eye));
         }
 
@@ -838,6 +884,7 @@ namespace PawAI.Battle.View
             if (_opt.Lines != null) lines.AddRange(_opt.Lines(_session));
             if (_session.StrengthGained > 0.01f) lines.Add("+" + _session.StrengthGained.ToString("0.#") + " Sức mạnh");
             if (_session.SpeedGained > 0.01f) lines.Add("+" + _session.SpeedGained.ToString("0.#") + " Tốc độ (né sát " + _session.Sim.Dodges + " lần, phản đòn " + _session.Sim.Counters + " lần)");
+            if (_path) PathLines(lines);
             if (_session.UnlockedThisFight) lines.Add("Bé đã học đủ cách bạn đánh, lần sau bấm Tự đánh được rồi!");
             else if (_session.TaughtThisFight && !_session.CanAuto)
                 lines.Add("Bé học thêm 1 trận cách bạn đánh (" + _session.Taught + "/" + _session.FightsToLearn + ")");

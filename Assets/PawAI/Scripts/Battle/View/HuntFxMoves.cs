@@ -30,7 +30,7 @@ namespace PawAI.Battle.View
         private float _accP, _accQ, _accR, _nestHurt;
 
         /// <summary>Màu đòn của bé: theo hệ, Baby (chưa có hệ) trắng kem như lông.</summary>
-        private ElementPalette MovePal => _el == BattleElement.None ? Fur : _pal;
+        private ElementPalette MovePal => _el != BattleElement.None ? _pal : Sim.PathMode ? ElementPalette.Kitten : Fur;
 
         private static ElementPalette DotPalette(DotKind k)
         {
@@ -396,6 +396,7 @@ namespace PawAI.Battle.View
             switch (e.Kind)
             {
                 case HuntEventKind.Strike when IsMoveLook((HuntLook)e.Value):
+                    if (Sim.PathMode) WhirlFx(Ground(e.X, e.Y), e.Amount);
                     PounceLandFx(Ground(e.X, e.Y), (HuntLook)e.Value, e.Amount);
                     break;
                 case HuntEventKind.Pounce:   // bật nhảy: chớp + bụi dưới chân
@@ -454,6 +455,9 @@ namespace PawAI.Battle.View
                     _g.Burst(c, Dust, 20, 3f, 0.25f, 0.6f, Dust * 0.5f, 3f, 2f, opacity: 0.5f);
                     break;
                 }
+                default:
+                    OnPathEvent(e, at);
+                    break;
             }
         }
 
