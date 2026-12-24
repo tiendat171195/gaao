@@ -52,10 +52,11 @@ namespace PawAI.Battle.View
                 Color c = m.SealShown ? ShapeLook.Of(m.Seal) : new Color(1f, 0.36f, 0.26f);
                 _g.Draw(new Glow { Pos = Ground(m.X, m.Y), Size = (m.Size + 0.3f) * 2.7f, Color = GlowFx.Hdr(c, m.SealShown ? 0.55f : 0.36f), Shape = GlowShape.Dot, Facing = GlowFacing.Ground, Opacity = 0.5f });
             }
-            if (_dim > 0.01f) _g.Veil((Sim.Storming ? 0.42f : 0.26f) * _dim, Sim.Storming ? new Color(0.07f, 0.01f, 0.12f) : new Color(0.02f, 0.02f, 0.09f));
+            if (_dim > 0.01f) _g.Veil((Sim.Storming ? 0.6f : 0.3f) * _dim, Sim.Storming ? new Color(0.014f, 0.001f, 0.05f) : new Color(0.004f, 0.005f, 0.03f));   // tối hẳn thì hạt sáng mới rực; pha màu nhạt vào là cả bãi xám như sương
             if (sketch && !Sim.Storming) DrawSketch(MovePal);
             DrawRun(MovePal, dt);
             DrawTwisters(dt);
+            DrawStorm(dt);
             foreach (HuntMonster m in Sim.Monsters)   // vừa bị chém, đang chờ nhát kết: vết cào còn cháy trên người
             {
                 if (!m.IsAlive || m.CutLeft <= 0f) continue;

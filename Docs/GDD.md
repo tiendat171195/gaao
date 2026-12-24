@@ -1171,6 +1171,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Tuyệt chiêu, 2,1 giây:** (1) máy vào sát mặt, bé nhìn thẳng vào ống kính, mắt lóe sáng; (2) cắt sang góc thấp, bé bung chiêu, tên chiêu đập vào màn; (3) máy lao vào mắt bé, chớp trắng, về bãi. **Bão nét, 1 giây:** mắt lóe rồi 3 vết cào xé ngang màn.
   - **Mỗi hệ 1 phông + 1 dáng:** Lửa (màn lửa, chồm lên vung 2 chân), Nước (xoáy nước, ngửa cổ rồi thổi), Ánh Sáng (hào quang vàng trên nền chàm, bật vút lên), Thép (tổ ong thép, nhảy lên giậm xuống), Bóng Tối (nhật thực tím, rạp mình rồi phóng).
   - **Lúc về bãi:** trận chậm lại 0,6 giây, sóng của hệ lan khắp bãi kèm trụ lửa / cột nước / tia nắng / gai thép / khói tím, rồi hạt hệ rơi thêm 1,5 giây.
+  - **Trong lúc Bão nét:** cả bãi tối hẳn, vòng phép hai lớp quay dưới chân bé, sao bốn màu (hồng, tím, lam, vàng) cuộn quanh, mỗi nhát quẹt ra 1 vệt cào sáng đổi màu; hết giờ thì 4 vòng sáng nối nhau lan ra và cả bãi vỡ thành sao.
   - **Không ngắt nhịp:** mỗi trận chỉ lần đầu quay trọn, từ lần sau quay bản ngắn (1,1 giây; Bão nét 0,6 giây). Gõ nhẹ 1 cái là bỏ qua; tay đang vẽ dở thì không bị tính là bỏ qua.
   - **Đẩy máy** ngắn cho đòn đẹp (quét từ 5 con, vỡ ấn trùm, hạ đầu đàn / trùm), và máy tiến lại gần bé lúc thắng.
   - **Xem thử:** bảng DEV ▸ Săn, đang trong trận thì có hàng "Xem hoạt cảnh cận mặt" với 5 hệ + Bão nét. Chương 1 bé còn nhỏ nên tự nhiên chỉ gặp cảnh Bão nét.

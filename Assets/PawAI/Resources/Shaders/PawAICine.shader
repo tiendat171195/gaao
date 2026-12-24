@@ -136,14 +136,21 @@ Shader "PawAI/Cine"
                 return c + _Core.rgb * (half)((crest * 0.55 + crest2 * 0.22) * fade * (0.8 + 0.8 * _Burst) + 0.16 * net * fade);
             }
 
+            /// Bụi sao rải rác: mỗi ô vài phần trăm có 1 đốm tròn lóe 4 cánh, nằm lệch trong ô.
+            float Motes(float2 q, float cut)
+            {
+                float2 i = floor(q), f = frac(q) - 0.5 - (float2(Hash(i + 17.0), Hash(i + 43.0)) - 0.5) * 0.4, e = abs(f);
+                return step(cut, Hash(i)) * (exp(-dot(f, f) * 90.0) + 0.7 * exp(-e.x * e.y * 700.0 - (e.x + e.y) * 9.0) * smoothstep(0.3, 0.1, max(e.x, e.y)));
+            }
+
             half3 Halo(float2 p, float2 d, float r)
             {
                 float a = atan2(d.y, d.x), t = _T * 0.35;
                 float ray = Noise(float2(cos(a + t), sin(a + t)) * 5.0) * Noise(float2(cos(a - t * 1.7), sin(a - t * 1.7)) * 9.0 + 4.0);
                 ray = smoothstep(0.12, 0.62, ray) * smoothstep(2.0, 0.1, r);
                 float ring = exp(-abs(r - 0.6 - 0.05 * _Burst) * 46.0), ring2 = exp(-abs(r - 0.7) * 90.0) * step(0.35, frac((a + t * 2.0) * 5.7295779));
-                float dust = step(0.985, Hash(floor((p + float2(0.0, -_T * 0.12)) * 34.0))) * smoothstep(1.5, 0.2, r);
-                return Ramp(0.2 + 0.32 * smoothstep(1.5, 0.0, r) + 0.42 * ray + 0.2 * _Burst) + _Core.rgb * (half)(ring * 0.75 + ring2 * 0.5 + dust * 0.6);
+                float dust = Motes((p + float2(0.0, -_T * 0.12)) * 22.0, 0.975) * smoothstep(1.7, 0.2, r);
+                return Ramp(0.2 + 0.32 * smoothstep(1.5, 0.0, r) + 0.42 * ray + 0.2 * _Burst) + _Core.rgb * (half)(ring * 0.75 + ring2 * 0.5 + dust * 0.9);
             }
 
             half3 Steel(float2 p, float2 d, float r)
@@ -166,10 +173,10 @@ Shader "PawAI/Cine"
                 float smoke = Fbm(float2(cos(tw), sin(tw)) * (1.5 + r * 1.3) + float2(r * 2.4 - _T * 0.7, 0.0));
                 float ring = exp(-abs(r - 0.62) * 24.0) * (0.55 + 0.9 * Noise(float2(cos(a - _T), sin(a - _T)) * 4.0));
                 float flare = exp(-abs(r - 0.62) * 7.0) * smoothstep(0.4, 0.8, Noise(float2(cos(a + _T * 0.4), sin(a + _T * 0.4)) * 8.0));
-                float star = step(0.988, Hash(floor(p * 40.0))) * (0.5 + 0.5 * sin(_T * 6.0 + p.x * 40.0));
+                float star = Motes(p * 24.0, 0.975) * (0.5 + 0.5 * sin(_T * 6.0 + p.x * 40.0));
                 half3 c = Ramp((smoke - 0.16) * 0.95 * smoothstep(0.35, 0.95, r) + 0.08);
                 c *= (half)lerp(0.25, 1.0, smoothstep(0.42, 0.66, r));                               // lòng nhật thực đen
-                return c + _Core.rgb * (half)(ring * (0.9 + _Burst) + flare * 0.32 + star * 0.4);
+                return c + _Core.rgb * (half)(ring * (0.9 + _Burst) + flare * 0.32 + star * 0.8);
             }
 
             half3 Dash(float2 p, float2 d, float r)

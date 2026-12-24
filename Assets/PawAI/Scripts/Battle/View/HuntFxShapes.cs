@@ -12,7 +12,11 @@ namespace PawAI.Battle.View
     public sealed partial class HuntFx
     {
         private static readonly Color StormHot = new Color(3.2f, 2.9f, 2.2f), StormGlow = new Color(2.2f, 1.1f, 2.6f);
+        private static readonly Color[] StormHues = { new Color(2.8f, 0.5f, 1.5f), new Color(1.2f, 0.55f, 3f), new Color(0.35f, 1.8f, 3f), new Color(3f, 1.6f, 0.4f) };   // hồng, tím, lam, vàng
         private Vector3 _zapFrom;
+        private int _hue;
+        private float _accStorm, _accSlash;
+        private Vector3? _stormAt;
         private float _accTwist;
 
         /// <summary>Màu hiệu ứng của hình (tím của lốc đậm hơn huy hiệu: cộng sáng lên nền cỏ mà nhạt thì ra xám).</summary>
@@ -57,11 +61,14 @@ namespace PawAI.Battle.View
                 }
                 case HuntEventKind.StormCut:   // mỗi nhát 1 vệt chéo khác góc
                 {
-                    float a = Random.Range(-70f, 70f) * Mathf.Deg2Rad;
-                    Vector3 d = (CamRight * Mathf.Cos(a) + Vector3.up * Mathf.Sin(a)) * Random.Range(0.8f, 1.25f);
-                    _g.Beam(at - d, at + d, StormHot, 0.12f, 0.16f);
-                    _g.Beam(at - d, at + d, StormGlow, 0.42f, 0.2f);
-                    _g.Burst(at, StormHot, 4, 5f, 0.05f, 0.25f, StormGlow, 3f, 1.5f, true);
+                    float a = Random.Range(-70f, 70f);
+                    Vector3 d = (CamRight * Mathf.Cos(a * Mathf.Deg2Rad) + Vector3.up * Mathf.Sin(a * Mathf.Deg2Rad)) * Random.Range(1.3f, 2.1f);
+                    Color c = StormHues[_hue = (_hue + 1) % StormHues.Length];
+                    _g.Beam(at - d, at + d, StormHot, 0.11f, 0.16f, 0.02f);
+                    _g.Beam(at - d, at + d, c, 0.5f, 0.26f, 0.05f);
+                    _g.Arc(new ArcGlow { Center = at, U = CamRight, V = Vector3.up, Radius = Random.Range(0.75f, 1.05f), From = a - 80f, To = a + 80f, Width = 0.42f, Sweep = 0.07f, Life = 0.24f, Color = StormHot, EndColor = c, Grow = 0.5f });
+                    _g.Emit(new Glow { Pos = at, Size = 1.1f, EndSize = 0.2f, Life = 0.2f, Color = c, EndColor = GlowFx.Hdr(c, 0.4f), Shape = GlowShape.Star, Angle = a, Spin = 160f });
+                    _g.Burst(at, c, 5, 6.5f, 0.06f, 0.35f, GlowFx.Hdr(c, 0.5f), 3f, 1.4f, true);
                     break;
                 }
                 case HuntEventKind.StormEnd:
@@ -72,10 +79,16 @@ namespace PawAI.Battle.View
                         float a = (i * 41f + Random.Range(-12f, 12f)) * Mathf.Deg2Rad;
                         Vector3 d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)), off = new Vector3(-d.z, 0f, d.x) * Random.Range(-2.6f, 2.6f);
                         _g.Beam(c + off - d * 7f, c + off + d * 7f, StormHot, 0.14f, 0.3f + 0.03f * i);
-                        _g.Beam(c + off - d * 7f, c + off + d * 7f, StormGlow, 0.5f, 0.4f + 0.03f * i);
+                        _g.Beam(c + off - d * 7f, c + off + d * 7f, StormHues[i % StormHues.Length], 0.6f, 0.45f + 0.04f * i);
                     }
                     _g.Flash(c, StormHot, 3f, 0.16f);
-                    _g.Ring(Ground(e.X, e.Y), StormHot, 0.5f, 13f, 0.55f, true);
+                    for (int i = 0; i < StormHues.Length; i++) _g.Ring(Ground(e.X, e.Y) + Vector3.up * 0.15f, GlowFx.Hdr(StormHues[i], 0.8f), 0.5f, 8f + 3f * i, 0.4f + 0.1f * i, true);
+                    for (int i = 0; i < 46; i++)   // cả bãi vỡ ra thành sao màu
+                    {
+                        Vector2 p = Random.insideUnitCircle * 5f;
+                        Color hue = StormHues[i % StormHues.Length];
+                        _g.Emit(new Glow { Pos = c + new Vector3(p.x, 0f, p.y), Vel = new Vector3(p.x, Random.Range(3f, 8f), p.y), Size = Random.Range(0.14f, 0.34f), EndSize = 0.03f, Life = Random.Range(0.5f, 1.1f), Gravity = 5f, Drag = 1f, Color = hue, EndColor = GlowFx.Hdr(hue, 0.4f), Shape = GlowShape.Star, Angle = Random.Range(0f, 90f), Spin = Random.Range(-220f, 220f) });
+                    }
                     _g.Burst(c, StormHot, 30, 8f, 0.09f, 0.7f, StormGlow, 4f, 1.2f, true);
                     break;
                 }
@@ -140,6 +153,39 @@ namespace PawAI.Battle.View
             _g.Flash(b, Tone(Shape.Z, 1.4f), 1.2f, 0.12f);
             _g.Emit(new Glow { Pos = b, Size = 1.3f, EndSize = 1.5f, Life = 0.22f, Color = Tone(Shape.Z, 2f), EndColor = Tone(Shape.Z, 0.7f), Shape = GlowShape.Bolt, Angle = Random.Range(0f, 360f) });
             _g.Burst(b, Tone(Shape.Z, 2.4f), 7, 5.5f, 0.05f, 0.3f, Tone(Shape.Z, 1f), 5f, 1.2f, true);
+        }
+
+        /// <summary>Đang Bão nét: vòng phép lớn quay dưới đất, sao màu cuộn quanh bãi, vệt gió chém vụt qua. Bãi tối hẳn nên màu nổi lên hết.</summary>
+        private void DrawStorm(float dt)
+        {
+            if (!Sim.Storming)
+            {
+                _stormAt = null;
+                return;
+            }
+            float real = Time.unscaledDeltaTime;
+            Vector3 c = Vector3.Lerp(_stormAt ?? _hunter.transform.position, _hunter.transform.position, 1f - Mathf.Exp(-real * 2.5f));   // bé vụt qua vụt lại, vòng phép chỉ trôi theo từ từ
+            _stormAt = c;
+            float beat = 0.85f + 0.15f * Mathf.Sin(_clock * 14f);
+            _g.Draw(new Glow { Pos = c + Vector3.up * 0.12f, Size = 8f, Color = GlowFx.Hdr(StormHues[1], 0.17f * beat), Shape = GlowShape.Rune, Facing = GlowFacing.Ground, Angle = _clock * 40f });
+            _g.Draw(new Glow { Pos = c + Vector3.up * 0.13f, Size = 3.6f, Color = GlowFx.Hdr(StormHues[0], 0.16f * beat), Shape = GlowShape.Rune, Facing = GlowFacing.Ground, Angle = -_clock * 65f });
+            for (int n = Rate(ref _accStorm, 60f, real); n > 0; n--)
+            {
+                float a = Random.value * Mathf.PI * 2f, r = Random.Range(1.2f, 6f);
+                var d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                Color hue = StormHues[Random.Range(0, StormHues.Length)];
+                _g.Emit(new Glow
+                {
+                    Pos = c + d * r + Vector3.up * Random.Range(0f, 1.4f), Vel = new Vector3(d.z, 0f, -d.x) * Random.Range(3f, 6f) - d * 1.2f + Vector3.up * Random.Range(0.6f, 2.4f), Size = Random.Range(0.18f, 0.46f), EndSize = 0.05f,
+                    Life = Random.Range(0.5f, 0.9f), FadeIn = 0.15f, Color = GlowFx.Hdr(hue, 1.3f), EndColor = GlowFx.Hdr(hue, 0.6f), Shape = Random.value < 0.6f ? GlowShape.Star : GlowShape.Dot, Spin = 180f,
+                });
+            }
+            for (int n = Rate(ref _accSlash, 7f, real); n > 0; n--)
+            {
+                float a = Random.Range(-35f, 35f) * Mathf.Deg2Rad;
+                Vector3 d = (CamRight * Mathf.Cos(a) + Vector3.up * Mathf.Sin(a)) * 5.5f, at = c + new Vector3(Random.Range(-1.5f, 1.5f), Random.Range(0.3f, 1.8f), Random.Range(-3f, 3f));
+                _g.Beam(at - d, at + d, GlowFx.Hdr(StormHues[Random.Range(0, StormHues.Length)], 0.8f), 0.24f, 0.3f, 0.02f);
+            }
         }
 
         /// <summary>Mỗi khung hình: các cơn lốc đang quay.</summary>

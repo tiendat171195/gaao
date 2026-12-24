@@ -234,7 +234,8 @@ namespace PawAI.Battle
         public bool SealShown => Seals.Count > 0 && SealIn <= 0f;
         public Shape Seal => SealShown ? Seals[0] : Shape.None;
         internal int SealStage, StormHits;
-        internal float StormCd, SealIn;
+        public float SealIn;   // còn bao lâu thì ấn hiện
+        internal float StormCd;
 
         public bool HasPoise => Def.Boss || Elite;
 
