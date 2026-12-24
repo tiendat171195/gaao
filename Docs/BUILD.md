@@ -28,7 +28,7 @@ Nên để project ở thư mục **không đồng bộ iCloud**, ví dụ `~/Un
 1. Tải tại desktop.github.com, mở lên và đăng nhập GitHub.
 2. **File ▸ Clone Repository** ▸ tab **GitHub.com** ▸ chọn `tiendat171195/gaao`.
 3. **Local Path** chọn `~/UnityProjects/gaao` ▸ **Clone**.
-4. Bấm ô **Current Branch** ở trên ▸ chọn `claude/hopeful-shannon-3602l1` (nằm trong mục *Other branches* / *origin*).
+4. Bấm ô **Current Branch** ở trên ▸ chọn `claude/main` (nằm trong mục *Other branches* / *origin*).
 
 **Cách B — Terminal:**
 
@@ -37,7 +37,7 @@ mkdir -p ~/UnityProjects && cd ~/UnityProjects
 ```
 
 ```bash
-git clone -b claude/hopeful-shannon-3602l1 https://github.com/tiendat171195/gaao.git
+git clone -b claude/main https://github.com/tiendat171195/gaao.git
 ```
 
 - Nếu Terminal hỏi Username / Password: Username là tên GitHub. Password **không phải** mật khẩu GitHub mà là *Personal Access Token*: GitHub ▸ Settings ▸ Developer settings ▸ Personal access tokens, tạo token có quyền đọc repo `gaao`.

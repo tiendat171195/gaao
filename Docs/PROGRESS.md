@@ -826,14 +826,14 @@
 
 ## Tiếp theo
 
-- **Dat thử mèo cử động mới trong Unity (24/12, nhánh claude/awesome-brown-sb8zd0):**
+- **Dat thử mèo cử động mới trong Unity (24/12, nhánh claude/main):**
   1. Pull, mở Unity: 12 model mèo nhập lại 1 lần (xương chân, trọng số da được sửa lúc nhập).
   2. **Ghi fps trước tiên** trên điện thoại tầm trung: vườn, trận tháp (2 mèo), săn. Tụt nhiều thì DEV ▸ **Lớp lông ▶** thử 5 hoặc 0 rồi báo lại số nào mượt.
   3. Cho bé đi vòng quanh cây, đá, ổ, sát tường: đầu, mông, đuôi có xuyên vào không. Chỗ nào xuyên thì chụp lại kèm tên khu.
   4. DEV ▸ **Kiểu nằm ▶** xem đủ 5 kiểu, **Kiểu nhảy ▶** đủ 5 kiểu, **Cào** bấm 3 lần xem 3 đường khác nhau.
   5. Vuốt cho bé quay qua lại liên tục, chạy rồi dừng gấp: chân có trượt, thân có giật không.
   6. Xem lông lúc gió mạnh, lúc tắm xong, và khi camera lại gần / ra xa (số lớp đổi có lộ không).
-- **Dat thử mèo có DNA trong Unity (24/12, nhánh claude/awesome-brown-sb8zd0):**
+- **Dat thử mèo có DNA trong Unity (24/12, nhánh claude/main):**
   1. Pull, mở Unity: lần đầu nhập lại 12 model mèo + 24 ảnh vùng lông + biên dịch shader `ModelSkin`, hơi lâu. Mèo hồng tím thì gửi dòng lỗi shader trong Console.
   2. **Bé đang nuôi sẽ đổi màu** vì DNA giờ mới hiện ra (mã DNA và chỉ số không đổi).
   3. DEV ▸ **DNA ngẫu nhiên** bấm 10–20 lần, **Giống ▶** xem đủ 6 giống, **Trả DNA thật** để về bé cũ. Bé nào nhìn vẫn trắng trơn hoặc loang lổ thì chụp kèm mã DNA.

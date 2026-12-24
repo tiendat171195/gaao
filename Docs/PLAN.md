@@ -136,5 +136,5 @@ gaao/                            ← gốc repo = gốc project Unity
 
 1. Bạn gõ `Làm Phase X`, tôi chỉ làm đúng Phase đó.
 2. Logic C# có unit test, tôi chạy `dotnet test` trong container trước khi giao (máy chủ: `dotnet test Server/PawAI.Server.Tests`).
-3. Commit + push lên nhánh `claude/hopeful-shannon-3602l1`, cập nhật `Docs/PROGRESS.md`.
+3. Commit + push lên nhánh `claude/main`, cập nhật `Docs/PROGRESS.md`.
 4. Bạn pull, mở Unity, test theo checklist, gửi lại lỗi Console / ảnh chụp.
