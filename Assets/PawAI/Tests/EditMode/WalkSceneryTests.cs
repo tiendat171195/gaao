@@ -45,6 +45,59 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void ShoresSlopeGentlyIntoTheWater()
+        {
+            WalkMap m = Scene.Map;
+            // suối + ao: đất đi xuống nước liền một mạch, không có bậc; đúng mép thì đất ngang mặt nước
+            float len = m.StreamCum[m.StreamCum.Length - 1];
+            int checkedAt = 0;
+            for (float a = 12f; a < len - 12f; a += 1.7f)
+            {
+                Vector2 c = TerrainMath.PolylinePoint(m.Stream, a, out Vector2 dir), side = new Vector2(-dir.Y, dir.X);
+                foreach (float sg in new[] { -1f, 1f })
+                {
+                    Vector2 q = c + side * sg * m.StreamHalfAt(a);
+                    if (m.StreamDistance(q.X, q.Y, 5f, out float along) < m.StreamHalfAt(along) - 0.05f || Math.Abs(along - a) > 0.4f) continue;   // khúc cong: điểm này gần khúc khác hơn
+                    for (int i = 0; i < 3; i++) q = c + side * sg * m.StreamEdge(q.X, q.Y, along);
+                    if (m.Cliff(q.X, q.Y) > 0.02f) continue;
+                    Assert.That(m.Height(q.X, q.Y), Is.EqualTo(m.StreamLevelAt(along)).Within(0.05f), $"mép suối ở {q}");
+                    Vector2 shallow = q - side * sg * 0.1f;
+                    Assert.That(m.StreamLevelAt(along) - m.Height(shallow.X, shallow.Y), Is.LessThan(0.1f), $"bậc sát mép suối ở {q}");
+                    checkedAt++;
+                }
+            }
+            Assert.That(checkedAt, Is.GreaterThan(60));
+            for (int k = 0; k < 72; k++)
+            {
+                var d = new Vector2((float)Math.Cos(k * Math.PI / 36), (float)Math.Sin(k * Math.PI / 36));
+                Vector2 near = m.PondCenter + d;
+                float edge = m.PondEdge(near.X, near.Y);
+                Assert.That(edge, Is.InRange(m.PondRadius, m.PondRadius + WalkMap.PondBay + 0.15f));
+                Vector2 q = m.PondCenter + d * edge;
+                Assert.That(m.Height(q.X, q.Y), Is.EqualTo(m.PondLevel).Within(0.03f), $"mép ao ở {q}");
+            }
+        }
+
+        [Test]
+        public void StreamSheetReachesBothBanksAndNeverTurnsIntoAFall()
+        {
+            WalkMap m = Scene.Map;
+            foreach (Vector4 c in Scene.Stream.Col) Assert.That(c.Z, Is.InRange(0.05f, 1.15f), "nhanh quá thì shader vẽ cả khúc suối thành màn nước trắng đục");
+            // 2 cột ngoài cùng của lưới nước phải nằm trên bờ, không thì lộ mép lưới giữa dòng
+            int dry = 0, rim = 0;
+            for (int i = 0; i < Scene.Stream.VertexCount; i++)
+            {
+                float across = Scene.Stream.Uv[i].Y;
+                if (across > 0.001f && across < 0.999f) continue;
+                rim++;
+                Vector3 p = Scene.Stream.Pos[i];
+                if (m.Height(p.X, p.Z) > p.Y) dry++;
+            }
+            Assert.That(rim, Is.GreaterThan(200));
+            Assert.That(dry, Is.GreaterThan(rim * 0.97f));
+        }
+
+        [Test]
         public void NothingStandsOnThePathOrInTheWater()
         {
             WalkMap m = Scene.Map;

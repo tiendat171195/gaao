@@ -13,23 +13,24 @@ namespace PawAI.Garden.Scenery
             var mesh = new MeshData("WalkStream");
             float len = m.StreamCum[m.StreamCum.Length - 1];
             const float step = 0.45f;
-            const int cols = 5;
-            int rows = 0;
+            // cột dày ở 2 mép: độ sâu sát bờ phải đúng thì nước mới tan dần vào sỏi (cột thưa thì mép cắt ngang như tấm kính)
+            float[] at = { -1f, -0.92f, -0.76f, -0.45f, 0f, 0.45f, 0.76f, 0.92f, 1f };
+            int cols = at.Length, rows = 0;
             for (float a = 0f; a <= len; a += step)
             {
                 Vector2 p = PolylinePoint(m.Stream, a, out Vector2 dir);
                 if (p.X > InX1 - 1f) break;
                 var side = new Vector2(-dir.Y, dir.X);
-                float y = m.StreamLevelAt(a), hw = m.StreamHalfAt(a) + 0.3f;
+                float y = m.StreamLevelAt(a), hw = m.StreamHalfAt(a) + 0.32f;
                 float yNext = m.StreamLevelAt(Math.Min(len, a + 2f));
-                float speed = 0.4f + Clamp01((y - yNext) / 0.25f) * 1.2f;
+                float rush = Clamp01((y - yNext) / 0.25f), speed = 0.4f + rush * 0.7f;   // dưới 1,15: shader coi từ đó trở lên là màn nước đổ, phủ trắng đục cả khúc suối dốc
                 for (int c = 0; c < cols; c++)
                 {
-                    float u = c / (float)(cols - 1);
-                    Vector2 q = p + side * ((u - 0.5f) * 2f * hw);
+                    float k = at[c], u = 0.5f + 0.5f * k;
+                    Vector2 q = p + side * (k * hw);
                     float ground = m.Height(q.X, q.Y);
                     float depth = Clamp01((y - ground) / 0.45f);
-                    float foam = Smooth(0.06f, 0f, y - ground) * 0.7f + 0.75f * Smooth(2.4f, 0f, a) * (1f - 0.5f * Math.Abs(u - 0.5f));
+                    float foam = 0.75f * Smooth(2.4f, 0f, a) * (1f - 0.5f * Math.Abs(u - 0.5f)) + 0.28f * rush * Smooth(0.02f, 0.2f, y - ground);
                     foreach (WalkCrossing cr in m.Crossings)
                         if (!cr.Bridge) foam += 0.45f * Smooth(1.6f, 0.3f, SegmentDistance(q, cr.A, cr.B, out _));
                     mesh.AddVertex(new Vector3(q.X, y, q.Y), Vector3.UnitY, new Vector4(depth, Clamp01(foam), speed, 1f), new Vector2(a, u), new Vector4(dir.X, dir.Y, 1f, 0f));   // Extra.xy = hướng chảy, z = suối lớn (shader nước)
@@ -98,8 +99,9 @@ namespace PawAI.Garden.Scenery
         private static MeshData PondMesh(WalkMap m)
         {
             var mesh = new MeshData("WalkPond");
-            const int rings = 10, segs = 56;
-            float R = m.PondRadius + 0.6f;
+            const int segs = 72;
+            float[] at = { 0.2f, 0.4f, 0.58f, 0.74f, 0.86f, 0.94f, 0.985f, 1.03f, 1.09f };   // theo mép nước thật; dày sát bờ để nước nông tan dần
+            int rings = at.Length;
             Vector4 Col(Vector2 q)
             {
                 float d = m.PondLevel - m.Height(q.X, q.Y);
@@ -110,8 +112,9 @@ namespace PawAI.Garden.Scenery
             for (int r = 1; r <= rings; r++)
                 for (int k = 0; k < segs; k++)
                 {
-                    float a = k / (float)segs * 2f * Pi, rr = R * (float)Math.Pow(r / (float)rings, 0.8);
-                    Vector2 q = m.PondCenter + new Vector2((float)Math.Cos(a), (float)Math.Sin(a)) * rr;
+                    float a = k / (float)segs * 2f * Pi;
+                    Vector2 d = new Vector2((float)Math.Cos(a), (float)Math.Sin(a)), q = m.PondCenter + d;
+                    q = m.PondCenter + d * (m.PondEdge(q.X, q.Y) * at[r - 1]);
                     mesh.AddVertex(new Vector3(q.X, m.PondLevel, q.Y), Vector3.UnitY, Col(q), q, open);
                 }
             for (int k = 0; k < segs; k++) mesh.AddTri(SceneryMat.Water, center, 1 + (k + 1) % segs, 1 + k);

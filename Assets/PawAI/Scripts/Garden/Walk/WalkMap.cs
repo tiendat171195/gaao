@@ -369,6 +369,23 @@ namespace PawAI.Garden
         public float StreamLevelAt(float along) => StreamSample(StreamLevel, along);
         public float StreamHalfAt(float along) => StreamSample(StreamHalf, along);
 
+        /// <summary>Mép nước thật của suối ở (x, z): lượn lồi lõm quanh bề rộng trung bình, không thẳng như kẻ thước.</summary>
+        public float StreamEdge(float x, float z, float along) =>
+            StreamHalfAt(along) + (0.34f * (Fbm(x * 0.42f + 13f, z * 0.42f, 2, 7417) - 0.5f) + 0.3f * (Fbm(x * 1.15f, z * 1.15f + 7f, 2, 7419) - 0.5f)) * Smooth(3f, 7f, along);
+
+        /// <summary>Khoảng cách từ tâm ao tới mép nước theo hướng (x, z): bờ lượn tự nhiên, chỗ nào cũng rộng ít nhất <see cref="PondRadius"/>.</summary>
+        public float PondEdge(float x, float z)
+        {
+            float dx = x - PondCenter.X, dz = z - PondCenter.Y, d = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (d < 1e-3f) return PondRadius;
+            dx /= d;
+            dz /= d;
+            return PondRadius + PondBay * Clamp01(1.5f * (Fbm(dx * 1.5f + 21f, dz * 1.5f + 4f, 2, 7421) - 0.28f)) + 0.14f * Fbm(dx * 5f + 2f, dz * 5f, 2, 7423);
+        }
+
+        /// <summary>Bờ ao ăn ra ngoài nhiều nhất chừng này (m), chưa kể lượn nhỏ.</summary>
+        public const float PondBay = 0.75f;
+
         // ------------------------------------------------------------------ độ cao
 
         private static float Bump(float x, float z, float cx, float cz, float r)
@@ -398,15 +415,15 @@ namespace PawAI.Garden
             float ds = StreamDistance(x, z, StreamSpan, out float along);
             if (ds < StreamSpan)
             {
-                float yw = StreamLevelAt(along), hw = StreamHalfAt(along);
-                float target = ds < hw ? yw - 0.42f * (1f - (ds / hw) * (ds / hw)) - 0.05f : yw + 0.07f + (ds - hw) * 0.16f;
+                float yw = StreamLevelAt(along), hw = StreamEdge(x, z, along);
+                float target = ds < hw ? yw - 0.47f * (float)Math.Pow(1f - (ds / hw) * (ds / hw), 1.5) : yw + 0.07f * Smooth(0f, 0.3f, ds - hw) + (ds - hw) * 0.16f;   // bờ thoải dần xuống nước, không có bậc
                 h = Lerp(h, target, Smooth(hw + 7f, hw + 1.2f, ds));
             }
             float dp = Vector2.Distance(new Vector2(x, z), PondCenter);
-            if (dp < PondRadius + 8f)
+            if (dp < PondRadius + 8f + PondBay)
             {
-                float r = PondRadius;
-                float target = dp < r ? PondLevel - 0.75f * (1f - (dp / r) * (dp / r)) - 0.06f : PondLevel + 0.08f + (dp - r) * 0.14f;
+                float r = PondEdge(x, z);
+                float target = dp < r ? PondLevel - 0.81f * (float)Math.Pow(1f - (dp / r) * (dp / r), 1.25) : PondLevel + 0.08f * Smooth(0f, 0.3f, dp - r) + (dp - r) * 0.14f;
                 h = Lerp(h, target, Smooth(r + 8f, r + 1.2f, dp));
             }
             return Flatten(x, z, h + Cliff(x, z) + Shoulder(x, z, ds < StreamSpan ? ds - StreamHalfAt(along) : 99f, dp - PondRadius));
@@ -434,12 +451,12 @@ namespace PawAI.Garden
         {
             surface = -100f;
             float ds = StreamDistance(x, z, 3f, out float along);
-            if (ds < 3f && ds < StreamHalfAt(along))
+            if (ds < 3f && ds < StreamEdge(x, z, along))
             {
                 surface = StreamLevelAt(along);
                 return Height(x, z) < surface;
             }
-            if (Vector2.Distance(new Vector2(x, z), PondCenter) < PondRadius)
+            if (Vector2.Distance(new Vector2(x, z), PondCenter) < PondEdge(x, z))
             {
                 surface = PondLevel;
                 return Height(x, z) < surface;

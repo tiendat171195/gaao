@@ -442,6 +442,12 @@ Shader "PawAI/Water"
                 // suối: gờ nước bắt sáng trời + nắng, trôi xuôi dòng
                 half calm = 1.0 - wide * 0.55;
                 color += (sky * 0.3 + light.color * shadow * 0.16) * crest * calm;
+                if (stream && wide > 0.5 && fallK < 0.99)
+                {
+                    half slope = dot(grad, normalize(V.xz + 1e-4)) * 0.11 * (1.0 - fallK);
+                    color += (sky * 0.5 + light.color * shadow * 0.08) * saturate(slope - 0.12);
+                    color *= 1.0 - 0.35 * saturate(-slope - 0.1);
+                }
                 color += calm * (sky * 0.22 + light.color * shadow * 0.14 + SampleSH(float3(0, 1, 0)) * 0.14 + half3(0.03, 0.045, 0.05) * night) * lanes;
                 // đêm: sao lấp lánh soi trên mặt hồ (theo hướng phản chiếu: sao đứng yên trên trời, gợn theo sóng)
                 if (night > 0.05 && rain < 0.5 && !stream)
@@ -485,6 +491,7 @@ Shader "PawAI/Water"
                 foam = max(foam, saturate(ring * 1.5) * 0.6);
                 foam = max(foam, saturate(wake * 1.2 - 0.2) * 0.45);
                 foam *= 0.55;   // bọt mép hồ chỉ là viền mỏng mờ, không phủ trắng cả vùng nước nông
+                if (stream) foam *= 1.0 - wide * (1.0 - fallK);   // suối đi dạo: mép nước trong, chỉ có bọt trôi theo dòng
                 foam = max(foam, flowFoam * lerp(0.75, 0.95, fallK));
                 foam = max(foam, poolFoam * 0.85);
                 foam = max(foam, inflowFoam * 0.7);
@@ -497,10 +504,18 @@ Shader "PawAI/Water"
                 // nước nông vẫn ra màu nước (không trong suốt tới mức thấy rõ cát nhạt bên dưới thành mảng trắng đục)
                 half alpha = stream ? saturate(lerp(0.14, 0.75, depth) + (crest + lanes) * 0.25) * smoothstep(0.0, 0.12, depth)
                                     : lerp(0.2, 0.9, smoothstep(0.02, 0.75, depth)) * smoothstep(0.0, 0.03, depth);   // nông: trong veo, thấy đáy sỏi
+                // đi dạo (23/12): nước rừng trong, mép loang lổ theo sỏi rồi tan hẳn, không thành đường kẻ
+                half shoal = depth;
+                if (stream && wide > 0.01)
+                {
+                    shoal += (Tex(wp * 0.9).r - 0.5) * 0.16;
+                    alpha = lerp(alpha, saturate(lerp(0.03, 0.62, smoothstep(0.0, 1.0, shoal)) + (crest + lanes) * 0.22) * smoothstep(0.0, 0.2, shoal), wide * (1.0 - fallK));
+                }
                 half film = lerp(1.0, strand, fallK * wide);   // mép màn nước rách theo sợi, không lộ cạnh lưới
                 alpha *= film;
                 alpha = max(alpha, 0.92 * fallK * strand);
                 half wet = smoothstep(0.0, stream ? 0.12 : 0.03, max(depth, fallK));   // mép nước tan vào sỏi, không có viền cắt
+                if (stream) wet = lerp(wet, smoothstep(0.02, 0.26, max(shoal, fallK)), wide);
                 alpha = max(alpha, foam * 0.95 * (stream ? wet * strand : 1.0)) * i.color.a;
                 alpha = saturate(alpha + (fres * 0.5 * film + lampGlint + abs(duck) * 0.4 + duckUnder * 0.55) * wet * i.color.a);
                 color = MixFog(color, i.fogFactor);

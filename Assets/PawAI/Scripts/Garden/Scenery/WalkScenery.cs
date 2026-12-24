@@ -220,7 +220,7 @@ namespace PawAI.Garden.Scenery
                 if (_m.Water(q.X, q.Y, out _)) return false;
                 float ds = _m.StreamDistance(q.X, q.Y, 6f, out float along);
                 if (ds < 6f && ds < _m.StreamHalfAt(along) + margin) return false;
-                return Vector2.Distance(q, _m.PondCenter) > _m.PondRadius + margin;
+                return Vector2.Distance(q, _m.PondCenter) > _m.PondEdge(q.X, q.Y) + margin;
             }
 
             private bool NearSpotLook(Vector2 q, float r)

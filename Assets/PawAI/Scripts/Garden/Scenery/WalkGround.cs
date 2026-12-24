@@ -151,7 +151,7 @@ namespace PawAI.Garden.Scenery
             float ds = m.StreamDistance(x, z, WalkMap.StreamSpan, out float along);
             if (ds < WalkMap.StreamSpan)
             {
-                float hw = m.StreamHalfAt(along), lvl = m.StreamLevelAt(along);
+                float hw = m.StreamEdge(x, z, along), lvl = m.StreamLevelAt(along);
                 float bar = Smooth(0.4f, 0.62f, Fbm(x * 0.14f + 9f, z * 0.14f, 2, 817));
                 float bank = Smooth(hw + Lerp(0.7f, 1.6f, bar) + (n - 0.5f) * 0.6f, hw + 0.1f, ds), stone = Math.Max(Lerp(0.3f, 1f, bar), Smooth(hw + 0.1f, hw - 0.25f, ds));
                 dirt = Math.Max(dirt * (1f - bank), bank * (1f - stone));
@@ -163,14 +163,14 @@ namespace PawAI.Garden.Scenery
             }
             // bờ ao: cát ẩm rồi bùn
             float dpo = Vector2.Distance(new Vector2(x, z), m.PondCenter);
-            if (dpo < m.PondRadius + 2.5f)
+            if (dpo < m.PondRadius + WalkMap.PondBay + 2.5f)
             {
-                float bank = Smooth(m.PondRadius + 0.9f + n * 0.7f, m.PondRadius - 0.2f, dpo);
+                float pr = m.PondEdge(x, z), bank = Smooth(pr + 0.9f + n * 0.7f, pr - 0.2f, dpo);
                 pebble *= 1f - bank;
                 dirt = Math.Max(dirt, bank);
                 pathTone = Lerp(pathTone, Lerp(0.3f, -0.8f, Smooth(m.PondLevel + 0.1f, m.PondLevel - 0.35f, h)), bank);
-                if (h < m.PondLevel) depth = Math.Max(depth, Clamp01((m.PondLevel - h) / 0.8f) * Smooth(m.PondRadius + 0.35f, m.PondRadius + 0.05f, dpo));
-                else dark = Math.Max(dark, 0.35f * Smooth(m.PondRadius + 0.6f, m.PondRadius, dpo));
+                if (h < m.PondLevel) depth = Math.Max(depth, Clamp01((m.PondLevel - h) / 0.8f) * Smooth(pr + 0.35f, pr + 0.05f, dpo));
+                else dark = Math.Max(dark, 0.35f * Smooth(pr + 0.6f, pr, dpo));
             }
 
             // dốc gắt: đá lộ
@@ -215,11 +215,11 @@ namespace PawAI.Garden.Scenery
             float ds = m.StreamDistance(x, z, 9f, out float along);
             if (ds < 9f)
             {
-                float edge = Math.Abs(ds - m.StreamHalfAt(along)) - r;
+                float edge = Math.Abs(ds - m.StreamEdge(x, z, along)) - r;
                 bool seen = dp < 24f - r;   // khúc suối xa tuyến: không cần mịn
                 need = Math.Min(need, edge < 0.4f ? (seen ? 0.4f : 0.8f) : edge < 1.8f ? (seen ? 0.8f : 1.6f) : edge < 5f ? 1.6f : 3.2f);
             }
-            float po = Math.Abs(Vector2.Distance(q, m.PondCenter) - m.PondRadius) - r;
+            float po = Math.Abs(Vector2.Distance(q, m.PondCenter) - m.PondEdge(x, z)) - r;
             need = Math.Min(need, po < 0.4f ? 0.4f : po < 1.8f ? 0.8f : po < 4.5f ? 1.6f : 3.2f);
             Vector2 f = q - m.FallsFoot;
             if ((f + m.FallsOut * 4f).Length() - r < 9.5f)
@@ -328,6 +328,7 @@ namespace PawAI.Garden.Scenery
             Vector3 nrm = Normal(m, q.X, q.Y);
             GroundLook(m, q.X, q.Y, y, (float)Math.Sqrt(nrm.X * nrm.X + nrm.Z * nrm.Z) / nrm.Y, out Vector4 c, out Vector2 uv, out Vector4 ex);
             c.W = 1f - (1f - c.W) * (1f - s.Shade(q));
+            if (ex.Y > 0f) nrm = Vector3.Normalize(Vector3.Lerp(nrm, Vector3.UnitY, 0.65f * Clamp01(ex.Y * 6f)));   // dưới nước nắng tán đều: sườn lòng suối khuất nắng không đen kịt sát mép
             return mesh.AddVertex(new Vector3(q.X, y, q.Y), nrm, c, uv, ex);
         }
 
@@ -339,19 +340,24 @@ namespace PawAI.Garden.Scenery
             float ds = m.StreamDistance(q.X, q.Y, 5f, out float along);
             if (ds < 5f && ds > 1e-3f && along > 0.5f)
             {
-                float off = m.StreamHalfAt(along) - ds;
+                float off = m.StreamEdge(q.X, q.Y, along) - ds;
                 if (Math.Abs(off) < reach)
                 {
-                    Vector2 c = PolylinePoint(m.Stream, along, out _);
+                    Vector2 c = PolylinePoint(m.Stream, along, out _), dir = (q - c) / ds, to = q + dir * off;
+                    to = q + dir * (m.StreamEdge(to.X, to.Y, along) - ds);   // mép lượn: đo lại ở chỗ vừa dời tới
                     level = m.StreamLevelAt(along) + 0.004f;
-                    return q + (q - c) / ds * off;
+                    return to;
                 }
             }
             float dp = Vector2.Distance(q, m.PondCenter);
-            if (dp > 1e-3f && Math.Abs(m.PondRadius - dp) < reach)
+            if (dp > 1e-3f && dp < m.PondRadius + 2f)
             {
-                level = m.PondLevel + 0.004f;
-                return q + (q - m.PondCenter) / dp * (m.PondRadius - dp);
+                float off = m.PondEdge(q.X, q.Y) - dp;
+                if (Math.Abs(off) < reach)
+                {
+                    level = m.PondLevel + 0.004f;
+                    return q + (q - m.PondCenter) / dp * off;
+                }
             }
             return q;
         }

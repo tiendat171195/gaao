@@ -104,7 +104,7 @@ namespace PawAI.Garden.Scenery
                 if (m.Water(q.X, q.Y, out _)) continue;
                 float ds = m.StreamDistance(q.X, q.Y, 4f, out float along);
                 if (ds < 4f && ds < m.StreamHalfAt(along) + 0.12f) continue;
-                if (Vector2.Distance(q, m.PondCenter) < m.PondRadius + 0.25f) continue;
+                if (Vector2.Distance(q, m.PondCenter) < m.PondEdge(q.X, q.Y) + 0.25f) continue;
                 if (m.OnCrossing(q) || s.Blocked(q, 0.03f)) continue;
                 float h = m.Height(q.X, q.Y);
                 float slope = Slope(m, q.X, q.Y);
