@@ -147,7 +147,7 @@ Rồi quay lại Unity, đợi nó tự compile và build lại (bước 6).
 
 **Font của game (Phase 18):** 2 file `Assets/PawAI/Resources/Fonts/PawAI-Body.ttf` + `PawAI-Title.ttf` đi kèm code (không cần cài gì). Muốn đổi / dựng lại font (thêm ký tự): xem `Tools/Fonts/build_fonts.py` (cần Python + `fonttools`), giấy phép ở `Docs/FONT_LICENSES.md`. Nếu Console báo "Chưa có font Fonts/PawAI-Body" thì kiểm 2 file đó có trong Unity chưa (Assets ▸ Reimport).
 
-Nên commit + push các file Unity tự sinh sau lần mở đầu (các file `.meta`, `ProjectSettings/`, `Assets/PawAI/Settings/`, scene `Main.unity`, `LitBase.mat`). Lần sau mở nhanh hơn, và tôi xem được cài đặt project của bạn. GitHub Desktop: gõ tóm tắt ▸ **Commit to claude/hopeful-shannon-3602l1** ▸ **Push origin**.
+Nên commit + push các file Unity tự sinh sau lần mở đầu (các file `.meta`, `ProjectSettings/`, `Assets/PawAI/Settings/`, scene `Main.unity`, `LitBase.mat`). Lần sau mở nhanh hơn, và tôi xem được cài đặt project của bạn. GitHub Desktop: gõ tóm tắt ▸ **Commit to claude/main** ▸ **Push origin**.
 
 ## 10. Lỗi hay gặp
 
