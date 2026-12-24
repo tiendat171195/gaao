@@ -44,6 +44,9 @@ namespace PawAI.Pet
 
         public Vector3 HeadCenter;
 
+        /// <summary>Đỉnh da thật kèm trọng số: đo chỗ chạm đất đúng tới từng mm ở dáng đang hiện.</summary>
+        public GroundSkin Skin;
+
         /// <summary>26 hướng đều quanh khối cầu: mỗi xương thân lấy điểm xa nhất theo từng hướng.</summary>
         private static readonly Vector3[] Dirs = MakeDirs();
 
@@ -155,6 +158,7 @@ namespace PawAI.Pet
                     if (kv.Value.d[d] > float.MinValue && seen.Add(kv.Value.p[d])) to.Add(new Point(kv.Key == RumpKey ? SpeciesBones.Body : kv.Key, kv.Value.p[d]));
             }
             if (fit.Torso.Count == 0) return null;
+            fit.Skin = GroundSkin.Build(pos, bones, weights, names);
             if (hi.X > lo.X)
             {
                 fit.HeadCenter = (lo + hi) * 0.5f;

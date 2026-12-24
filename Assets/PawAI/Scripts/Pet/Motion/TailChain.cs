@@ -16,7 +16,7 @@ namespace PawAI.Pet
         private readonly CreatureRig _rig;
         private readonly int[] _bones;     // các đốt gốc → chóp
         private readonly int _tip;         // điểm chóp đuôi (con của đốt cuối), −1 = tự kéo dài
-        private readonly Vector3[] _x, _v, _goal, _was;
+        private readonly Vector3[] _x, _v, _goal, _was, _slow, _lay;
         private readonly float[] _len;
         private bool _ready;
 
@@ -30,6 +30,8 @@ namespace PawAI.Pet
             _v = new Vector3[n];
             _goal = new Vector3[n];
             _was = new Vector3[n];
+            _slow = new Vector3[n];
+            _lay = new Vector3[n];
             _len = new float[bones.Length];
         }
 
@@ -69,6 +71,7 @@ namespace PawAI.Pet
                 _len[i] = Math.Max(1e-4f, r.Length()) * scale;
                 if (i == n - 1) _goal[n] = toWorld(_rig.WorldPos[_bones[i]] + Rotate(_rig.WorldRot[_bones[i]], r));
             }
+            LayGoal(ground, scale, dt);
             if (!_ready || (_goal[0] - _was[0]).Length() > 0.6f)
             {
                 _ready = true;
@@ -120,6 +123,37 @@ namespace PawAI.Pet
                 _rig.SetWorldRot(_bones[i], Quaternion.Normalize(FromTo(now, to) * _rig.WorldRot[_bones[i]]));
             }
             if (_tip >= 0) _rig.FkBone(_tip);
+        }
+
+        /// <summary>
+        /// Dáng đuôi muốn tới mà đâm xuống đất (nằm, cuộn tròn) thì trải nó lên mặt đất trước: để nguyên thì lò xo kéo xuống, mặt đất đẩy lên,
+        /// đốt đuôi dựng đứng rồi lật hướng trong 1 khung.
+        /// </summary>
+        private void LayGoal(float ground, float scale, float dt)
+        {
+            Vector3 from = _goal[0], old = _goal[0], along = Vector3.Zero;
+            float deep = 0f, k = _ready ? 1f - MathF.Exp(-45f * dt) : 1f;
+            for (int i = 1; i < _goal.Length; i++)
+            {
+                Vector3 g = _goal[i], d = g - old, p = from + d;
+                old = g;
+                float len = _len[i - 1], lay = ground + Thick(i) * scale * 0.8f;
+                deep = Math.Max(deep, lay - g.Y);
+                float on = Smooth(0f, 0.3f * len, deep);   // 0 = chưa đốt nào chạm đất: giữ nguyên dáng gốc
+                if (on > 0f)   // từ đốt chạm đất trở đi: độ cao theo dáng gốc (hoặc vừa nằm trên đất), phần còn lại của chiều dài trải ngang
+                {
+                    float rise = Clamp(Math.Max(g.Y, lay) - from.Y, -0.94f * len, 0.94f * len);
+                    Vector3 flat = new Vector3(d.X, 0f, d.Z) + along * (0.35f * len * on);   // đốt chúc thẳng xuống: nối theo hướng đốt trước, không quay lung tung
+                    if (flat.LengthSquared() < 1e-8f) flat = -Vector3.UnitZ;
+                    p = Vector3.Lerp(p, from + Vector3.Normalize(flat) * MathF.Sqrt(Math.Max(0f, len * len - rise * rise)) + Vector3.UnitY * rise, on);
+                }
+                Vector3 run = new Vector3(p.X - from.X, 0f, p.Z - from.Z);
+                if (run.LengthSquared() > 1e-8f) along = Vector3.Normalize(run);
+                from = p;
+                _slow[i] = Vector3.Lerp(_slow[i], p - g, k);   // 2 lớp trễ: thân vừa hạ tới đất thì đuôi trải ra êm
+                _lay[i] = Vector3.Lerp(_lay[i], _slow[i], k);
+                _goal[i] = g + _lay[i];
+            }
         }
 
         /// <summary>

@@ -19,7 +19,10 @@ namespace PawAI.Tests
         private const float Deg = MathF.PI / 180f;
 
         /// <summary>Mèo có số đo da: mỗi khối thân là 1 vỏ cầu / ống quanh khớp (đủ để đo như lưới thật).</summary>
-        private static FelineMotion Cat(int seed = 5)
+        private static FelineMotion Cat(int seed = 5) => Cat(seed, false, out _, out _);
+
+        /// <summary>`legs` = bọc cả da chân; `skin`, `owner` = mọi đỉnh da + xương của nó (để đo da thật chạm đất).</summary>
+        private static FelineMotion Cat(int seed, bool legs, out List<Vector3> skin, out List<int> owner)
         {
             SculptSpec spec = SpeciesSculpt.For(DnaGenerator.Random(new SeededRandom(21), 1, Species.Cat, 0), EvolutionStage.Adult, AdultForm.Fire);
             var cm = (FelineMotion)CreatureMotion.Create(spec, SpeciesCatalog.Get(Species.Cat), seed);
@@ -50,6 +53,16 @@ namespace PawAI.Tests
                 tail.Add(r.Rest[r[SpeciesBones.TailN(i)]]);
                 Ball(SpeciesBones.TailN(i), tail[i], new Vector3(0.025f));
             }
+            if (legs)
+                foreach (string leg in new[] { SpeciesBones.LegFL, SpeciesBones.LegFR, SpeciesBones.LegBL, SpeciesBones.LegBR })
+                    for (int i = 0; i < r.Count; i++)
+                        if (r.Names[i].StartsWith(leg, StringComparison.Ordinal))
+                        {
+                            float thick = Math.Min(0.03f, Math.Max(0.008f, r.Rest[i].Y));
+                            Ball(r.Names[i], r.Rest[i], new Vector3(thick));
+                        }
+            skin = pos;
+            owner = bones;
             var w4 = new float[4 * pos.Count];
             var b4 = new int[4 * pos.Count];
             for (int i = 0; i < pos.Count; i++)
@@ -411,6 +424,225 @@ namespace PawAI.Tests
             cm.Sleep = false;
             Run(cm, 2f, Look);
             Assert.Less(worst, 30f, "nằm xuống / đứng dậy không khớp nào bật: " + at);
+        }
+
+        // ---------------------------------------------------------------- da chạm đất (24/12, Dat: "sửa nốt chỗ giật lúc tiếp đất và thân lún khi nằm")
+
+        /// <summary>Chỗ da thấp nhất so với mặt đất (m), và nó thuộc xương nào.</summary>
+        private static float LowestSkin(FelineMotion cm, List<Vector3> skin, List<int> owner, out string bone)
+        {
+            float low = float.MaxValue;
+            int who = 0;
+            for (int i = 0; i < skin.Count; i++)
+            {
+                int b = owner[i];
+                float y = cm.ToWorld(cm.Rig.WorldPos[b] + MotionMath.Rotate(cm.Rig.WorldRot[b], skin[i] - cm.Rig.Rest[b])).Y;
+                if (y >= low) continue;
+                low = y;
+                who = b;
+            }
+            bone = cm.Rig.Names[who];
+            return low;
+        }
+
+        /// <summary>Dáng đuôi muốn tới nằm dưới mặt đất (nằm, cuộn tròn trên nền phẳng): đuôi trải theo mặt đất, không đốt nào dựng đứng rồi lật hướng trong 1 khung.</summary>
+        [Test]
+        public void Tail_GoalUnderGround_LaysFlat_NeverFlips()
+        {
+            FelineMotion cm = Cat();
+            CreatureRig rig = cm.Rig;
+            var tail = new List<int>();
+            for (int i = 0; rig[SpeciesBones.TailN(i)] >= 0; i++) tail.Add(rig[SpeciesBones.TailN(i)]);
+            int tip = rig[SpeciesBones.SocketTailTip], last = tail[tail.Count - 1];
+            Vector3 root = rig.Rest[tail[0]];
+            float size = 0f;
+            for (int i = 1; i < tail.Count; i++) size += (rig.Rest[tail[i]] - rig.Rest[tail[i - 1]]).Length();
+            var goal = new float[tail.Count];
+            float worst = 0f, deep = 0f, bulge = 0f;
+            string at = "";
+            var rng = new Random(7);
+            float Pick(float lo, float hi) => lo + (hi - lo) * (float)rng.NextDouble();
+            for (int run = 0; run < 300; run++)
+            {
+                var chain = new TailChain(rig, tail.ToArray(), tip) { Radius = Pick(0.05f, 0.14f) * size, BodyRadius = 0.35f * size };
+                chain.BodyA = root + new Vector3(0f, -0.05f, 0.25f * size);   // hông, thân nằm ngay trước gốc đuôi
+                chain.BodyB = chain.BodyA + new Vector3(0.2f, 0.2f, 1f) * size;
+                float high = Pick(0.4f, 1f) * size, low = Pick(0.05f, 0.2f) * size, before = 0f, first = -Pick(0f, 90f), next = Pick(-30f, 30f), turn = Pick(0f, 40f), speed = Pick(0.6f, 2.5f);
+                Vector3 was = Vector3.Zero;
+                for (int k = 0; k < 120; k++)
+                {
+                    rig.Reset();
+                    float t = k / 60f, ground = root.Y - MotionMath.Lerp(high, low, MotionMath.Smooth(0.2f, 1.2f, t));   // thân hạ dần xuống mặt đất
+                    for (int i = 0; i < tail.Count; i++)   // đuôi chúc xuống, vừa chúc vừa cuộn sang bên
+                        rig.Local[tail[i]] = MotionMath.Euler((i == 0 ? first : next) * Math.Min(1f, t), turn * MathF.Sin(speed * t), 0f);
+                    rig.Fk();
+                    for (int i = 0; i < tail.Count; i++) goal[i] = rig.WorldPos[tail[i]].Y;
+                    chain.Step(1f / 60f, 1f, ground, Vector3.Zero, 0f, null, p => p, d => d);
+                    Vector3 now = rig.WorldPos[last];
+                    deep = Math.Max(deep, ground - now.Y);
+                    for (int i = 1; i < tail.Count; i++) bulge = Math.Max(bulge, rig.WorldPos[tail[i]].Y - Math.Max(goal[i], ground + chain.Radius));
+                    float step = (now - was).Length();
+                    if (k > 5 && step - 3f * before > worst)
+                    {
+                        worst = step - 3f * before;
+                        at = $"lần {run} khung {k}";
+                    }
+                    before = Math.Max(step, 0.002f);
+                    was = now;
+                }
+            }
+            Assert.Less(deep, 0.002f, "đuôi không chui xuống đất");
+            Assert.Less(bulge, 0.035f, "đuôi nằm theo mặt đất, không đốt nào bị dựng lên");
+            Assert.Less(worst, 0.012f, "đuôi không lật hướng trong 1 khung: " + at);
+        }
+
+        [Test]
+        public void LyingDown_SkinTouchesGround_NeitherSinksNorFloats([Values(0, 1, 2, 3, 4)] int rest)
+        {
+            FelineMotion cm = Cat(5, true, out List<Vector3> skin, out List<int> owner);
+            cm.RestWish = rest;
+            Run(cm, 0.3f);
+            float deep = 0f;
+            string at = "";
+            void Look(float t)
+            {
+                float y = LowestSkin(cm, skin, owner, out string bone);
+                if (y >= deep) return;
+                deep = y;
+                at = bone + " lúc " + t.ToString("0.00");
+            }
+            cm.Sleep = true;
+            Run(cm, 3.5f, Look);
+            float still = LowestSkin(cm, skin, owner, out string touch);
+            Assert.Greater(still, -0.016f, "nằm yên không lún: " + touch);
+            Assert.Less(still, 0.006f, "nằm yên không lơ lửng: " + touch);
+            float trunk = float.MaxValue;
+            for (int i = 0; i < skin.Count; i++)
+            {
+                int b = owner[i];
+                if (cm.Rig.Names[b] != SpeciesBones.Body && cm.Rig.Names[b] != SpeciesBones.Chest) continue;
+                trunk = Math.Min(trunk, cm.ToWorld(cm.Rig.WorldPos[b] + MotionMath.Rotate(cm.Rig.WorldRot[b], skin[i] - cm.Rig.Rest[b])).Y);
+            }
+            Assert.Less(trunk, 0.02f,   // khuỷu ở đây là quả cầu cứng 3 cm nên còn chống chút ít
+                 "bụng / ngực phải tựa đất, không chống khuỷu đội thân lên; đang chống bằng " + touch + " " + (still * 1000f).ToString("0"));
+            Assert.Greater(trunk, -0.012f, "bụng / ngực không lún");
+            cm.Sleep = false;
+            Run(cm, 2f, Look);
+            Assert.Greater(deep, -0.03f, "nằm xuống, lật người, bò dậy cũng không lún: " + at);
+        }
+
+        [Test]
+        public void Jump_TouchDown_NoJerk([Values(CreatureMotion.JumpKind.Pronk, CreatureMotion.JumpKind.Twist, CreatureMotion.JumpKind.Bounce, CreatureMotion.JumpKind.Up, CreatureMotion.JumpKind.Down)] CreatureMotion.JumpKind kind)
+        {
+            FelineMotion cm = Cat(5, true, out _, out _);
+            Run(cm, 0.4f);
+            cm.PlayHop(kind);
+            var path = new List<Vector3[]>();
+            int touch = -1;
+            bool flew = false;
+            Run(cm, 1.4f, t =>
+            {
+                path.Add(cm.Rig.WorldPos.Select(cm.ToWorld).ToArray());
+                flew |= cm.RootPos.Y > 0.1f;
+                if (flew && touch < 0 && cm.RootPos.Y < 0.004f) touch = path.Count - 1;
+            });
+            Assert.Greater(touch, 0);
+            foreach (string leg in new[] { SpeciesBones.LegFL, SpeciesBones.LegFR })
+            {
+                Vector3 land = path[touch][cm.Rig[SpeciesBones.Foot(leg)]], end = path[path.Count - 1][cm.Rig[SpeciesBones.Foot(leg)]];
+                Assert.Less(Vector3.Distance(land, end), 0.03f, "bàn chân trước chạm đất ở đâu thì đứng yên ở đó");
+            }
+            float worst = 0f;
+            string at = "";
+            for (int b = 0; b < cm.Rig.Count; b++)
+                for (int f = 3; f < path.Count; f++)
+                {
+                    float a = Vector3.Distance(path[f - 2][b], path[f - 3][b]), m = Vector3.Distance(path[f - 1][b], path[f - 2][b]), z = Vector3.Distance(path[f][b], path[f - 1][b]);
+                    float pop = m - 3f * Math.Max(a, z);   // 1 khung nhảy hẳn ra khỏi đà của khung trước và khung sau
+                    if (pop <= worst) continue;
+                    worst = pop;
+                    at = cm.Rig.Names[b] + " lúc " + ((f - 1) * Dt).ToString("0.00");
+                }
+            Assert.Less(worst, 0.015f, "chân / thân không bật: " + at);
+            // ngực: chạm đất rồi hãm dần, không từ đang rơi mà đứng khựng trong 1 khung
+            int bust = cm.Rig[SpeciesBones.Chest];
+            float stop = 0f;
+            for (int f = 20; f < path.Count; f++) stop = Math.Max(stop, MathF.Abs(path[f][bust].Y - 2f * path[f - 1][bust].Y + path[f - 2][bust].Y));
+            Assert.Less(stop, 0.028f, "ngực không khựng lúc tiếp đất");
+        }
+
+        [Test]
+        public void GroundSkin_FindsLowestSkin_OfBlendedMesh()
+        {
+            var spec = new SculptSpec { Name = "thử" };
+            spec.AddBone(SpeciesBones.Body, null, new Vector3(0f, 0.3f, 0f));
+            spec.AddBone("waist", SpeciesBones.Body, new Vector3(0f, 0.3f, 0.15f));
+            spec.AddBone(SpeciesBones.Chest, "waist", new Vector3(0f, 0.3f, 0.3f));
+            var rig = new CreatureRig(spec);
+            var pos = new List<Vector3>();
+            var b4 = new List<int>();
+            var w4 = new List<float>();
+            for (int z = 0; z <= 40; z++)
+                for (int a = 0; a < 24; a++)
+                {
+                    float h = a * MathF.PI * 2f / 24f, k = MotionMath.Clamp01(z / 40f) * 2f;
+                    pos.Add(new Vector3(0.12f * MathF.Cos(h), 0.3f + 0.1f * MathF.Sin(h), -0.05f + 0.4f * z / 40f));
+                    int i = k < 1f ? 0 : 1;
+                    b4.AddRange(new[] { i, i + 1, 0, 0 });
+                    w4.AddRange(new[] { 1f - (k - i), k - i, 0f, 0f });
+                }
+            BodyFit fit = BodyFit.Measure(pos, b4.ToArray(), w4.ToArray(), rig.Names);
+            Assert.IsNotNull(fit?.Skin);
+            Assert.Less(fit.Skin.Count, 700, "chỉ giữ vài trăm đỉnh");
+            var rnd = new Random(3);
+            for (int n = 0; n < 40; n++)
+            {
+                for (int b = 0; b < rig.Count; b++) rig.Local[b] = MotionMath.Euler((float)rnd.NextDouble() * 60f - 30f, (float)rnd.NextDouble() * 50f - 25f, b == 0 ? (float)rnd.NextDouble() * 360f : (float)rnd.NextDouble() * 30f);
+                rig.Fk();
+                Matrix4x4[] m = rig.SkinMatrices(Matrix4x4.Identity);
+                float real = float.MaxValue, said = float.MaxValue;
+                for (int v = 0; v < pos.Count; v++)
+                    real = Math.Min(real, w4[4 * v] * Vector3.Transform(pos[v], m[b4[4 * v]]).Y + w4[4 * v + 1] * Vector3.Transform(pos[v], m[b4[4 * v + 1]]).Y);
+                foreach (string b in new[] { SpeciesBones.Body, "waist", SpeciesBones.Chest })
+                {
+                    float y = fit.Skin.Lowest(rig, b, Vector3.UnitY, 0f, out Vector3 at);
+                    if (y < float.MaxValue) Assert.AreEqual(at.Y, y, 1e-4f, "chỗ thấp nhất đúng là đỉnh đó");
+                    said = Math.Min(said, y);
+                }
+                Assert.AreEqual(real, said, 0.004f, "đúng với da bọc thật (dáng " + n + ")");
+            }
+        }
+
+        [Test]
+        public void LiftFlow_SuddenLift_StartsSoft_ArrivesFully()
+        {
+            var spec = new SculptSpec { Name = "thử" };
+            spec.AddBone("a", null, Vector3.Zero);
+            var rig = new CreatureRig(spec);
+            var flow = new LiftFlow(rig, 34f);
+            float was = 0f, most = 0f;
+            for (int i = 0; i < 40; i++)
+            {
+                rig.Reset();
+                flow.Begin();
+                rig.Local[0] = MotionMath.Euler(40f, 0f, 0f);
+                flow.End(Dt);
+                float now = Angle(Quaternion.Identity, rig.Local[0]);
+                if (i == 0) Assert.Less(now, 9f, "khung đầu chỉ nhích nhẹ");
+                most = Math.Max(most, now - was);
+                was = now;
+            }
+            Assert.Less(most, 14f, "40° rải ra nhiều khung");
+            Assert.AreEqual(40f, was, 0.5f);
+            Assert.IsFalse(flow.Idle);
+            for (int i = 0; i < 60; i++)
+            {
+                rig.Reset();
+                flow.Begin();
+                flow.End(Dt);
+            }
+            Assert.IsTrue(flow.Idle, "hết phải nâng thì về đúng dáng gốc");
+            Assert.AreEqual(0f, Angle(Quaternion.Identity, rig.Local[0]), 0.2f);
         }
 
         // ---------------------------------------------------------------- da

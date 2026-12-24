@@ -365,11 +365,15 @@ namespace PawAI.Pet
             public JumpKind Kind;
             public float T, Ant, Air, Land, Height, Side;
             public Vector3 From;
+            public float Fall;     // tốc độ rơi lúc chạm đất (m/s)
+            public Vector2 Glide;  // tốc độ lao ngang lúc chạm đất (m/s, toạ độ avatar)
 
             /// <summary>0..1 lấy đà; 0..1 trên không; 0..1 đáp (mỗi pha chạy riêng).</summary>
             public float A => Clamp01(T / Ant);
             public float S => Clamp01((T - Ant) / Air);
             public float L => Clamp01((T - Ant - Air) / Land);
+            /// <summary>Như S nhưng chạy tiếp quá 1 sau khi chạm đất.</summary>
+            public float U => Math.Max(0f, (T - Ant) / Air);
             public bool Flying => On && T > Ant && T < Ant + Air;
         }
 
@@ -406,6 +410,8 @@ namespace PawAI.Pet
                     break;
                 case JumpKind.Over: _jump.Height = 0f; _jump.Land = 0.22f; break;
             }
+            _jump.Fall = kind == JumpKind.Over ? 1.6f : Math.Max(0f, (kind == JumpKind.Bounce ? 0.8f * Tau : 4f) * _jump.Height - d.Y) / _jump.Air;
+            _jump.Glide = new Vector2(d.X, d.Z) * (flat > 1.5f * _jump.Air ? 1.5f / flat : 1f / _jump.Air);
         }
 
         /// <summary>Chạy 1 khung của cú nhảy; trả độ cao nhấc thêm (m thế giới).</summary>
@@ -418,7 +424,11 @@ namespace PawAI.Pet
             }
             _jump.T += dt;
             float s = _jump.S, lift;
-            if (_jump.Kind == JumpKind.Bounce) lift = _jump.Height * MathF.Abs(MathF.Sin(s * Tau)) * (s < 0.5f ? 1f : 0.8f);
+            if (_jump.Kind == JumpKind.Bounce)   // giữa 2 nhịp chân chạm đất: thân lượn qua đáy, không gãy góc
+            {
+                float e = 0.34f * (1f - Smooth(0.62f, 0.85f, s)), x = MathF.Sin(s * Tau);
+                lift = _jump.Height * (MathF.Sqrt(x * x + e * e) - e) / (MathF.Sqrt(1f + e * e) - e) * Lerp(1f, 0.8f, Smooth(0.35f, 0.65f, s));
+            }
             else lift = _jump.Height * 4f * s * (1f - s);
             _perch = Vector3.Lerp(_jump.From, _perchGoal, s);
             JumpPose(_jump, ref p);
@@ -521,7 +531,7 @@ namespace PawAI.Pet
                 _ease ??= new PoseEase(Rig.Names);
                 if (Track.Jumped) _ease.Reset();
                 if (_ease.Step(Rig, dt, !Attacking && !Jump.Flying && MoveBlend < 0.05f && (p.Lie > 0.01f || p.Sit > 0.01f || p.Belly > 0.01f || MathF.Abs(p.RollSide) > 2f))) Rig.Fk();
-                Rise(ref p);
+                Rise(dt, ref p);
                 Avoid(dt);
                 Flesh(dt, ref p);
             }
@@ -604,7 +614,7 @@ namespace PawAI.Pet
         // ---------------------------------------------------------------- thịt mềm
 
         /// <summary>Sau khi khớp đã trôi êm: chỗ nào của đầu còn chìm dưới đất thì nhấc cả thân lên bấy nhiêu.</summary>
-        protected virtual void Rise(ref MotionPose p) { }
+        protected virtual void Rise(float dt, ref MotionPose p) { }
 
         private PoseEase _ease;
 

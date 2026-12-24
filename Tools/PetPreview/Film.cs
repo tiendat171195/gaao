@@ -27,7 +27,7 @@ namespace PetPreview
             public string File;
             public float Scale = 1f;
             public Vector3 Pos;
-            public float Yaw, Speed, Turn;
+            public float Yaw, Speed, Turn, Hold = 1e9f;
             public readonly List<Solid> Solids = new List<Solid>();
             public readonly FurSway Sway = new FurSway();
         }
@@ -112,6 +112,7 @@ namespace PetPreview
             if (a.Cm is FelineMotion cat && f["rest"] != null) cat.RestWish = (int)Enum.Parse<FelineMotion.RestStyle>((string)f["rest"]);
             a.Pos = f["pos"] is JArray at0 ? new Vector3((float)at0[0], 0f, (float)at0[1]) : default;
             a.Yaw = (float?)f["yaw"] ?? 0f;
+            a.Hold = (float?)f["hold"] ?? 1e9f;
             return a;
         }
 
@@ -249,7 +250,7 @@ namespace PetPreview
                     }
             if (Environment.GetEnvironmentVariable("TRACE") is string tr && tr.Length > 0)   // quãng đi mỗi khung của 1 điểm da thuộc xương `tr` quanh lúc bật
             {
-                int v = Enumerable.Range(0, world[0].Length).First(i => a.M.Order[a.M.Bone[4 * i]] == tr && a.M.Weight[4 * i] > 0.8f);
+                int v = Enumerable.Range(0, world[0].Length).Where(i => a.M.Order[a.M.Bone[4 * i]] == tr).OrderByDescending(i => a.M.Weight[4 * i]).First();
                 Console.WriteLine("  " + name + " " + tr + ": " + string.Join(" ", Enumerable.Range(1, world.Count - 1).Where(k => MathF.Abs(shots[k].T - when) < 0.1f)
                     .Select(k => shots[k].T.ToString("0.00") + "=" + ((world[k][v] - world[k - 1][v]) * 1000f).ToString("0"))));
             }
@@ -267,7 +268,58 @@ namespace PetPreview
                 Console.WriteLine("  cạnh giãn > 2,5 lần: " + bad.Count(b => b.r > 2.5f) + " / " + bad.Count);
                 foreach ((float r, int i, int j) in bad.OrderByDescending(b => b.r).Take(8)) Console.WriteLine($"  x{r:0.0}  {a.D.Pos[i]:0.000} {Skin(i)}  |  {a.D.Pos[j]:0.000} {Skin(j)}");
             }
+            Sink(name, a, shots, world);
             Console.WriteLine("POP " + name + "|" + (worst * 1000f).ToString("0") + "|" + when.ToString("0.00") + "|" + bone + "|" + stretch.ToString("0.0") + "|" + stretchAt.ToString("0.00") + "|" + skin);
+        }
+
+        /// <summary>Kèm "pops": da chìm dưới mặt đất sâu nhất ở từng phần (mm @ giây), và ở giây "hold" (âm = hở khỏi đất).</summary>
+        private static void Sink(string name, Actor a, List<Shot> shots, List<Vector3[]> world)
+        {
+            string[] parts = { "thân", "đầu", "chân", "đuôi" };
+            int n = a.D.Pos.Length;
+            var part = new int[n];
+            for (int v = 0; v < n; v++)
+            {
+                string b = a.M.Order[a.M.Bone[4 * v]];
+                part[v] = b.StartsWith("leg_") ? 2 : b.StartsWith("tail_") ? 3 : b.StartsWith("ear_") || b == "head" || b == "jaw" || b.StartsWith("soft_cheek") ? 1 : 0;
+            }
+            var deep = new float[4];
+            var when = new float[4];
+            var who = new string[4];
+            var last = new float[4];
+            int hold = shots.FindLastIndex(x => x.T <= a.Hold);
+            for (int k = 0; k < world.Count; k++)
+            {
+                if (k == hold) for (int i = 0; i < 4; i++) last[i] = float.MinValue;
+                for (int v = 0; v < n; v++)
+                {
+                    float d = -world[k][v].Y;
+                    int i = part[v];
+                    if (k == hold) last[i] = MathF.Max(last[i], d);
+                    if (d <= deep[i]) continue;
+                    deep[i] = d;
+                    when[i] = shots[k].T;
+                    who[i] = a.M.Order[a.M.Bone[4 * v]];
+                }
+            }
+            if (Environment.GetEnvironmentVariable("DEEP") == "1" && hold >= 0)   // 10 đỉnh chìm sâu nhất lúc giữ dáng: chỗ nghỉ + trọng số
+                foreach (int v in Enumerable.Range(0, n).OrderBy(i => world[hold][i].Y).Take(10))
+                    Console.WriteLine($"  sâu {-world[hold][v].Y * 1000f:0} nghỉ {a.D.Pos[v] * 1000f:0} " + string.Join("+", Enumerable.Range(0, 4).Where(k => a.M.Weight[4 * v + k] > 0.02f).Select(k => a.M.Order[a.M.Bone[4 * v + k]] + a.M.Weight[4 * v + k].ToString("0.00"))));
+            if (hold >= 0)   // từng phần cách đất bao nhiêu lúc giữ dáng (mm, âm = lún); da pha với chân (nách, háng) tách riêng
+            {
+                var gap = new SortedDictionary<string, float>();
+                for (int v = 0; v < n; v++)
+                {
+                    string b = a.M.Order[a.M.Bone[4 * v]];
+                    float leg = Enumerable.Range(0, 4).Where(k => a.M.Order[a.M.Bone[4 * v + k]].StartsWith("leg_")).Sum(k => a.M.Weight[4 * v + k]);
+                    float torso = Enumerable.Range(0, 4).Where(k => a.M.Order[a.M.Bone[4 * v + k]] is "body" or "waist" or "chest" or "neck" or "soft_belly" or "soft_bust" or "soft_rump").Sum(k => a.M.Weight[4 * v + k]);
+                    string key = leg > 0.12f && torso > 0.12f ? "nếp" : b.StartsWith("leg_") ? (b.EndsWith("_foot") || b.EndsWith("_hock") ? "bàn " : "đùi ") + b.Substring(4, 2) : part[v] != 0 ? null : b == "chest" || b == "soft_bust" ? "ngực" : b == "neck" ? null : "bụng";
+                    if (key == null) continue;
+                    gap[key] = MathF.Min(gap.TryGetValue(key, out float g) ? g : 9f, world[hold][v].Y);
+                }
+                Console.WriteLine("GAP " + name + "|" + string.Join("|", gap.Select(g => g.Key + " " + (g.Value * 1000f).ToString("0"))));
+            }
+            Console.WriteLine("SINK " + name + "|" + string.Join("|", Enumerable.Range(0, 4).Select(i => parts[i] + " " + (deep[i] * 1000f).ToString("0") + "@" + when[i].ToString("0.00") + " " + who[i] + " cuối " + (last[i] * 1000f).ToString("0"))));
         }
 
         // ---------------------------------------------------------------- xuất cảnh
