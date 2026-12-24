@@ -51,7 +51,6 @@ namespace GardenShot
             ["sand"] = (-6.5f, 6.4f, 0f, 46f, 5f),           // góc cát
             ["bubble"] = (GardenSpots.Toy(ToyKind.Bubbles).X, GardenSpots.Toy(ToyKind.Bubbles).Y, 0f, 40f, 3.4f),   // máy thổi bong bóng
             ["basket"] = (-1.8f, 3.2f, 0f, 46f, 2.2f),       // giỏ quả
-            ["sign"] = (-2.2f, 9.4f, 0f, 50f, 8f),           // biển sân tập + đấu trường
             ["ball"] = (1.2f, 0.75f, 0f, 44f, 2.6f),
             ["meal"] = (0.2f, -3.15f, 0f, 52f, 3.1f),
             ["puddle"] = (-1.9f, -2.0f, 0f, 46f, 4.2f),      // vũng nước mưa trên lối đất (cần -wet=1)

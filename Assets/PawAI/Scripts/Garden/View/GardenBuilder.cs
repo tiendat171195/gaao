@@ -467,64 +467,7 @@ namespace PawAI.Garden.View
                           keepCollider: true);   // giữ collider để chạm trúng hình nộm
                 Prim.Make(PrimitiveType.Sphere, dummy, new Vector3(0f, 1.85f, 0f), Vector3.one * 0.38f, Prim.Hex("#E8D9C4"));
             }
-            BuildArenaGate(z, obstacles);
-            BuildTrainingSign(z, obstacles);
-        }
-
-        // Walk_Signpost (đo trong Blender 24/12): cột giữa ±0,09 m, 2 cánh biển hai bên cao 1,26 → 1,52 m, chỗ viết được mỗi cánh rộng ~0,44 m quanh x = ±0,34,
-        // mặt trước cánh ở z = -0,041 (cột nhô ra tới -0,095). Model cao 1,65 m
-        private const float SignpostHeight = 1.65f, SignArmX = 0.34f, SignArmY = 1.39f, SignArmFace = 0.041f, SignScale = 1.4f;
-
-        /// <summary>
-        /// Biển gỗ đầu sân: "SÂN TẬP" ở cánh trái, "ĐẤU TRƯỜNG" ở cánh phải — chạm hình nộm / cổng / biển đều mở sảnh Tập luyện · 1vs1 · Leo tháp.
-        /// 24/12 (Dat: "bảng chỉ đường ở đấu trường hiện text sai layout"): trước viết 2 dòng đè lên cây cột ở giữa.
-        /// </summary>
-        private static void BuildTrainingSign(GardenZone z, Transform obstacles)
-        {
-            Transform s = Prim.Group(obstacles, "TrainingSign", W(z.UsePoint + new NVec2(-1.9f, 0.5f)));
-            s.localRotation = Quaternion.Euler(0f, 12f, 0f);
-            s.gameObject.AddComponent<ArenaGateView>();   // chạm biển = mở sảnh như chạm cổng
-            if (PropModels.Mount("Walk_Signpost", s) is PropMount sp)
-            {
-                s.localScale = Vector3.one * SignScale;   // to hơn biển ở đường dạo: đọc được từ camera vườn
-                var col = s.gameObject.AddComponent<BoxCollider>();
-                FitBox(col, sp, 1.4f, 0.4f);
-                float k = sp.Height / SignpostHeight;
-                SignText(s, new Vector3(-SignArmX * k, SignArmY * k, -(SignArmFace + 0.008f) * k), "SÂN\nTẬP", 0.105f * k, 0.44f * k);
-                SignText(s, new Vector3(SignArmX * k, SignArmY * k, -(SignArmFace + 0.008f) * k), "ĐẤU\nTRƯỜNG", 0.105f * k, 0.44f * k);
-                return;
-            }
-            foreach (float x in new[] { -0.75f, 0.75f })
-                Prim.Make(PrimitiveType.Cylinder, s, new Vector3(x, 0.55f, 0f), new Vector3(0.1f, 0.55f, 0.1f), WoodDark, keepCollider: true);
-            Prim.Make(PrimitiveType.Cube, s, new Vector3(0f, 1.0f, -0.05f), new Vector3(1.9f, 0.5f, 0.07f), Prim.Hex("#7A5230"), keepCollider: true);
-            SignText(s, new Vector3(-0.47f, 1.0f, -0.1f), "SÂN\nTẬP", 0.2f, 0.85f);
-            SignText(s, new Vector3(0.42f, 1.0f, -0.1f), "ĐẤU\nTRƯỜNG", 0.2f, 0.85f);
-        }
-
-        /// <summary>
-        /// Chữ trên biển gỗ: 2 dòng khít, màu kem có bóng tối phía sau cho nổi trên vân gỗ. Đo khung chữ thật (đã có dấu) rồi canh đúng giữa cánh biển,
-        /// dài hơn `maxWidth` thì tự nhỏ lại.
-        /// </summary>
-        private static void SignText(Transform sign, Vector3 at, string text, float height, float maxWidth)
-        {
-            TextMesh shade = MemorialView.Text3D(sign, at, text, height, Prim.Hex("#24140A"), FontStyle.Normal);
-            TextMesh face = MemorialView.Text3D(sign, at + new Vector3(0f, 0f, -0.002f), text, height, Prim.Hex("#FFF1D0"), FontStyle.Normal);
-            shade.lineSpacing = face.lineSpacing = 0.62f;   // Baloo 2 chừa khoảng dòng rất rộng (1,6 lần cỡ chữ)
-            var r = face.GetComponent<MeshRenderer>();
-            if (r != null)
-            {
-                r.sortingOrder = 1;   // luôn vẽ sau bóng chữ
-                Bounds b = r.bounds;
-                float unit = Mathf.Max(1e-3f, sign.lossyScale.y);
-                if (b.size.y > 1e-3f)
-                {
-                    float fit = Mathf.Min(1f, maxWidth * unit / Mathf.Max(1e-3f, b.size.x));
-                    shade.transform.localScale = face.transform.localScale = Vector3.one * fit;
-                    at.y += (sign.TransformPoint(at).y - b.center.y) / unit * fit;
-                }
-            }
-            face.transform.localPosition = at + new Vector3(0f, 0f, -0.002f);
-            shade.transform.localPosition = at + new Vector3(0.05f, -0.06f, 0f) * height;
+            BuildArenaGate(z, obstacles);   // 24/12 (Dat): bỏ biển gỗ đầu sân, chạm cổng / hình nộm là vào sảnh
         }
 
         /// <summary>
