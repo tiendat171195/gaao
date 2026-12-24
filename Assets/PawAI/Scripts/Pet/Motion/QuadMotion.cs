@@ -611,6 +611,13 @@ namespace PawAI.Pet
             Rig.Fk();
         }
 
+        protected override void Rise(ref MotionPose p)
+        {
+            if (Fit == null || Fit.Head.Count == 0 || _roll <= 0f) return;
+            float low = LowHead();
+            if (low < 0f) RootPos += new Vector3(0f, Math.Min(-low, 0.3f * NeckLen + 0.1f) * Scale, 0f);
+        }
+
         /// <summary>Đầu không chìm xuống đất; ngủ thì cằm tựa hẳn lên đất / lên chân.</summary>
         private void RestHead(ref MotionPose p)
         {

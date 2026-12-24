@@ -1,0 +1,24 @@
+{
+  "name": "gio_manh",
+  "film": {
+    "model": "Cat_Teen",
+    "seed": 5,
+    "cute": 0.6,
+    "dna": {
+      "Variant": 4,
+      "FurHue": 30
+    },
+    "at": [
+      1.0
+    ],
+    "wind": [
+      0,
+      0,
+      -1,
+      1
+    ]
+  },
+  "cols": 1,
+  "face": 125,
+  "up": 1.0
+}

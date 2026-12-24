@@ -7,13 +7,13 @@ namespace PawAI.Pet
     /// <summary>
     /// Lưới an toàn chống giật (24/12, Dat: "không lỗi"): các phép giải (gập gối 2 khớp, tựa cằm xuống đất, đổi động tác) đôi khi cho 2 nghiệm cách xa nhau
     /// ở 2 khung liền kề nên khớp bật 1 cái. Ở đây khớp nào đổi góc nhanh ĐỘT NGỘT so với khung trước thì giữ dáng đang hiện rồi trôi êm về dáng mới
-    /// trong ~0,12 giây. Cử động nhanh mà có đà (vung tay cào, chạy) không bị đụng tới. C# thuần, không cấp phát lúc chạy.
+    /// trong ~0,2 giây (bắt đầu từ vận tốc 0, hãm dần). Cử động nhanh mà có đà (vung tay cào, chạy) không bị đụng tới. C# thuần, không cấp phát lúc chạy.
     /// </summary>
     public sealed class PoseEase
     {
         private readonly Quaternion[] _shown, _fix;
         private readonly Vector3[] _shownAt, _fixAt;
-        private readonly float[] _turn, _move;
+        private readonly float[] _turn, _move, _age;
         private readonly int[] _group;   // 1 chân = 1 nhóm: đỡ cả chân cùng lúc thì bàn chân mới đi thẳng đường
         private readonly bool[] _hit = new bool[4];
         private bool _ready;
@@ -33,6 +33,7 @@ namespace PawAI.Pet
             _fixAt = new Vector3[bones];
             _turn = new float[bones];
             _move = new float[bones];
+            _age = new float[bones];
         }
 
         /// <summary>Số lần đã phải đỡ (test / bảng DEV đọc).</summary>
@@ -47,11 +48,11 @@ namespace PawAI.Pet
         public bool Step(CreatureRig rig, float dt, bool watch, float sharp = 7f, float far = 0.012f)
         {
             int n = _shown.Length;
-            float k = Clamp(dt * 60f, 0.5f, 4f), fade = 1f - MathF.Exp(-19f * dt);
+            float k = Clamp(dt * 60f, 0.5f, 4f);
             bool any = false;
             Array.Clear(_hit, 0, 4);
             for (int b = 0; b < n && watch && _ready; b++)
-                if (_group[b] >= 0 && Between(_shown[b], _fix[b] * rig.Local[b]) - 1.6f * _turn[b] > sharp * k) _hit[_group[b]] = true;
+                if (_group[b] >= 0 && Sudden(Between(_shown[b], _fix[b] * rig.Local[b]), _turn[b], sharp * k)) _hit[_group[b]] = true;
             for (int b = 0; b < n; b++)
             {
                 Quaternion q = rig.Local[b];
@@ -66,19 +67,23 @@ namespace PawAI.Pet
                     continue;
                 }
                 float turn = Between(_shown[b], _fix[b] * q), move = (o + _fixAt[b] - _shownAt[b]).Length();   // so với dáng ĐANG HIỆN: nghiệm nhảy qua nhảy lại từng khung cũng đỡ được
-                if (watch && (_group[b] >= 0 ? _hit[_group[b]] : turn - 1.6f * _turn[b] > sharp * k))
+                if (watch && (_group[b] >= 0 ? _hit[_group[b]] : Sudden(turn, _turn[b], sharp * k)))
                 {
                     _fix[b] = Quaternion.Normalize(_shown[b] * Inv(q));
+                    _age[b] = 0f;
                     Caught++;
                 }
                 if (watch && (move - 1.6f * _move[b] > far * k || (_group[b] >= 0 && _hit[_group[b]])))
                 {
                     _fixAt[b] = _shownAt[b] - o;
+                    _age[b] = 0f;
                     Caught++;
                 }
                 bool idle = MathF.Abs(_fix[b].W) > 0.99999f && _fixAt[b].LengthSquared() < 1e-8f;
                 if (!idle)
                 {
+                    float fade = 1f - Left(_age[b] + dt) / Left(_age[b]);
+                    _age[b] += dt;
                     _fix[b] = Slerp(_fix[b], Quaternion.Identity, fade);
                     _fixAt[b] *= 1f - fade;
                     rig.Local[b] = Quaternion.Normalize(_fix[b] * q);
@@ -98,6 +103,12 @@ namespace PawAI.Pet
             _ready = true;
             return any;
         }
+
+        /// <summary>Quay nhanh hơn hẳn khung trước, hoặc nhanh quá mức một khớp thật quay nổi (~1200°/giây).</summary>
+        private static bool Sudden(float turn, float before, float sharp) => turn - 1.6f * before > sharp || turn > 2.8f * sharp;
+
+        /// <summary>Phần lệch còn lại sau t giây (tắt dần tới hạn).</summary>
+        private static float Left(float t) => (1f + 22f * t) * MathF.Exp(-22f * t);
 
         private static float Between(Quaternion a, Quaternion b) => 2f * MathF.Acos(Math.Min(1f, MathF.Abs(Quaternion.Dot(a, b)))) / Deg;
     }

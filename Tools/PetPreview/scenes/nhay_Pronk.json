@@ -1,0 +1,27 @@
+{
+  "name": "nhay_Pronk",
+  "film": {
+    "model": "Cat_Teen",
+    "seed": 8,
+    "at": [
+      0.08,
+      0.2,
+      0.32,
+      0.48,
+      0.62
+    ],
+    "dna": {
+      "Variant": 1
+    },
+    "steps": [
+      {
+        "t": 0,
+        "jump": "Pronk"
+      }
+    ]
+  },
+  "cols": 5,
+  "row": 1.9,
+  "face": 120,
+  "up": 1.4
+}

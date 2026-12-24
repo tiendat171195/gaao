@@ -1,0 +1,33 @@
+{
+  "name": "phim_3",
+  "film": {
+    "fps": 20,
+    "to": 4.6,
+    "model": "Cat_Adult_Water",
+    "seed": 3,
+    "yaw": 240,
+    "rest": "Curl",
+    "dna": {
+      "Variant": 5
+    },
+    "steps": [
+      {
+        "t": 0.1,
+        "sleep": true
+      },
+      {
+        "t": 3.0,
+        "sleep": false
+      },
+      {
+        "t": 3.9,
+        "jump": "Pronk"
+      }
+    ]
+  },
+  "cam": [
+    0,
+    2.6
+  ],
+  "tall": 1.35
+}

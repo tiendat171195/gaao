@@ -1,0 +1,23 @@
+{
+  "name": "nam_Loaf",
+  "film": {
+    "model": "Cat_Baby",
+    "seed": 3,
+    "rest": "Loaf",
+    "at": [
+      3.2
+    ],
+    "dna": {
+      "Variant": 0
+    },
+    "steps": [
+      {
+        "t": 0,
+        "sleep": true
+      }
+    ]
+  },
+  "cols": 1,
+  "face": 150,
+  "up": 2.6
+}

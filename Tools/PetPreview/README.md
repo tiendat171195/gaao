@@ -1,7 +1,8 @@
 # Xem trước thú ngoài Unity
 
 Vẽ mèo bằng đúng luật DNA + phong cách + nắn hình của game (`Scripts/Pet/Look`), đúng lưới FBX, đúng ảnh vùng lông và shader `PawAI/ModelSkin`
-(dịch sang GLSL, tô bằng WebGL). **Không phải ảnh chụp Unity:** ánh sáng, bóng và hậu kỳ chỉ gần giống; bé đứng yên ở dáng nghỉ của model.
+(dịch sang GLSL, tô bằng WebGL). **Không phải ảnh chụp Unity:** ánh sáng, bóng và hậu kỳ chỉ gần giống. Cảnh có khoá `film` thì chạy bộ chuyển động thật của game (`Scripts/Pet/Motion`)
+và bọc da theo xương + trọng số đã sửa như lúc Unity nhập model.
 
 ## Chạy
 
@@ -33,9 +34,32 @@ THREE_DIR=<nơi cài three> NODE_PATH=$(npm root -g) node Tools/TowerPreview/sho
 | `yaw` | xoay bé (độ) |
 | `old` | vẽ theo cách cũ trước 24/12 (chỉ nhuộm 1 màu), để so sánh |
 
+## Cảnh chuyển động (`film`)
+
+`{ "name": "cao", "cols": 6, "face": 150, "film": { "model": "Cat_Teen", "at": [0.05, 0.2, 0.3], "steps": [ { "t": 0, "attack": "ClawSwipe", "windup": 0.31 } ] } }`
+
+| Khoá trong `film` | Nghĩa |
+|---|---|
+| `model`, `seed`, `dna`, `cute`, `cool`, `fat`, `fit` | bé nào |
+| `at` / `from`, `to`, `n` | các thời điểm (giây) xếp cạnh nhau trong 1 ảnh |
+| `fps` + `to` | xuất từng khung `tên_0000` để ghép phim; `cam: [quanh, cao]`, `tall`, `follow` đặt ở ngoài `film` |
+| `steps` | lệnh theo giờ: `speed`, `face` (đổi hướng đích ngay), `turn` (độ/giây), `sleep`, `sit`, `belly`, `guard`, `attack` + `windup` + `hold`, `jump`, `leap`, `perch` |
+| `rest` | ép kiểu nằm: `Sphinx`, `Loaf`, `Curl`, `Side`, `Belly` |
+| `wind` | gió `[x, 0, z, sức]` |
+| `solids` | vật cứng: `at`, `size`, `yaw` |
+| `log` | in chỗ da lún sâu nhất vào vật / mặt đất ở từng thời điểm (mm) |
+| `pops` | chỉ đo, không xuất cảnh: khớp bật mạnh nhất trong 1 khung (mm) và cạnh lưới bị kéo giãn nhất |
+
+Biến môi trường khi đo: `EDGES=1` in các cạnh giãn nhất kèm trọng số, `TRACE=<xương>` in quãng đi từng khung quanh lúc bật, `JOINTS=1` in khớp đuôi và chân.
+Sửa `Scripts/Pet/Motion` xong nên đo lại `log` và `pops` trên cả 12 model: mắt thường không thấy khớp bật trong 1 khung hình trên ảnh tĩnh.
+
 | Cảnh | Xem gì | Ảnh trong `Docs/art` |
 |---|---|---|
 | `ngau_nhien`, `ngau_nhien_cu` | 16 mã DNA, bản mới và bản cũ (bản cũ phải chụp bằng GLSL của shader trước 24/12) | `19_dna_truoc_sau.jpg` |
 | `phong_cach`, `phong_cach_mat` | tự nhiên / dễ thương / ngầu / cả hai | `20_phong_cach_ngau_de_thuong.jpg` |
 | `12_model` | cả 12 model mặc DNA | `21_12_model_meo_mac_dna.jpg` |
 | `dang` | kiểu tai, kiểu đuôi, đầu / chân / độ mập | `22_gene_dang.jpg` |
+| `phim_1` … `phim_4` | phim: đi và xoay trong gió, cào + vồ, cuộn tròn ngủ, ngửa bụng | `23_meo_cu_dong.mp4` |
+| `gio_lang`, `gio_manh`, `gio_chay` | lông lúc lặng gió, gió mạnh, chạy | `24_long_bay.jpg` |
+| `nam_*` | 5 kiểu nằm | `25_kieu_nam.jpg` |
+| `cao_1` … `cao_3`, `nhay_*` | 3 đường cào, 2 kiểu nhảy | `26_cao_nhay.jpg` |

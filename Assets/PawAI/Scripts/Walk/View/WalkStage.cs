@@ -99,6 +99,19 @@ namespace PawAI.Walk.View
             return stage;
         }
 
+        /// <summary>Gốc cây, đá, biển, cột đèn dọc đường: báo cho bộ chuyển động để đầu, đuôi bé không thò qua (cảnh đi dạo không có collider).</summary>
+        private void RegisterSolids(WalkScene scene)
+        {
+            const float height = 1.6f;
+            var list = new List<Solid>(scene.Blockers.Count);
+            foreach (System.Numerics.Vector3 b in scene.Blockers)
+            {
+                Vector3 at = transform.TransformPoint(new Vector3(b.X, scene.Map.Height(b.X, b.Y) + 0.5f * height, b.Y));
+                list.Add(Solid.Post(new System.Numerics.Vector3(at.x, at.y, at.z), b.Z, 0.5f * height));
+            }
+            MotionSolids.Set(list);
+        }
+
         // ------------------------------------------------------------------ ra cổng
 
         private IEnumerator Begin()
@@ -134,6 +147,7 @@ namespace PawAI.Walk.View
                 yield break;
             }
             _pet = WalkPetView.Create(transform, pets, _services.TryGet(out EvolutionService evo) ? evo : null);
+            RegisterSolids(scene);
             int seed = (int)(DateTime.UtcNow.Ticks & 0x7FFFFFFF);
             _runner = new WalkRunner(scene.Map, new WalkRunnerConfig { Seed = seed })
             {
@@ -1009,6 +1023,7 @@ namespace PawAI.Walk.View
 
         private void OnDestroy()
         {
+            MotionSolids.Clear();
             _answerSub?.Dispose();
             _answerSub = null;
             RestoreCamera();

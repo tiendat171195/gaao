@@ -3,8 +3,8 @@
 // các lớp vẽ lại cùng lưới đã bọc (Unity vẽ thêm subMesh cuối cho mỗi vật liệu dư). Số lớp theo máy + khoảng cách: Pet/View/FurShell.cs.
 //   * TANGENT.xyz = chiều chải lông (bọc xương cùng da nên lông xuôi theo thân lúc bé cử động), TEXCOORD2.x = dài sợi (m) — Pet/Look/FurCoat.cs;
 //   * gió: cùng _PawAIWind với cây cỏ, sóng gió chạy dọc thân; quán tính: _FurSway (chạy thì lông bạt ra sau, dừng thì đổ tới);
-//   * KHÔNG LỖI XUYÊN DA: gió + quán tính + chiều chải chỉ lấy phần trượt trên mặt da và bị chặn ở 1,35 lần phần dựng đứng, nên sợi lông
-//     luôn nghiêng tối đa ~53° khỏi pháp tuyến — không bao giờ cắm vào da, gió mạnh cỡ nào cũng vậy;
+//   * KHÔNG LỖI XUYÊN DA: gió + quán tính + chiều chải chỉ lấy phần trượt trên mặt da và bị chặn (1,35 lần phần dựng đứng, ngọn sợi lúc gió to 1,7), nên sợi lông
+//     luôn nghiêng tối đa ~60° khỏi pháp tuyến — không bao giờ cắm vào da, gió mạnh cỡ nào cũng vậy;
 //   * vùng không phải lông (mắt, mũi, vây, sừng, giáp: _CoatMap.r = 0), quanh mắt, chỗ ướt thì không mọc / bết ngắn.
 // Vẽ sau cảnh đặc (hàng đợi trong suốt đầu tiên) có ghi độ sâu: mép lông mềm, không cần khử răng cưa. Không đổ bóng riêng (da đã đổ).
 Shader "PawAI/ModelFur"
@@ -129,15 +129,15 @@ Shader "PawAI/ModelFur"
                 lean += float3(_PawAIWind.z, 0.0, -_PawAIWind.x) * (power * 0.3 * ripple);
                 lean += _FurSway.xyz * (1.0 + 0.12 * ripple);
 
-                // chỉ trượt trên mặt da, chặn 1,35: xem đầu file
+                // chỉ trượt trên mặt da, chặn độ nghiêng: xem đầu file
                 lean -= N * dot(lean, N);
                 // gió thổi ngược chiều chải thì lông xù dựng lên, xuôi chiều thì rạp sát: đầu sóng gió luôn có lông phồng
                 float against = saturate(-dot(C, lean)), crest = power * saturate(0.55 * wave + 0.45 * ripple);
-                float3 slide = C * (0.95 - 0.6 * saturate(against + 0.5 * crest)) + lean * (0.45 + 1.15 * h);
+                float3 slide = C * (0.95 - 0.7 * saturate(against + 0.6 * crest)) + lean * (0.5 + 1.7 * h);
                 float m = length(slide);
-                slide *= min(1.0, 1.35 / max(m, 1e-4));
+                slide *= min(1.0, (1.35 + 0.35 * h * saturate(power)) / max(m, 1e-4));
                 float3 dir = normalize(N + slide * (0.45 + 0.55 * h));
-                float len = v.fur.x * _FurLen * (1.0 + 0.28 * saturate(crest + 0.6 * against));
+                float len = v.fur.x * _FurLen * (1.0 + 0.42 * saturate(crest + 0.7 * against));
                 P += dir * (len * h);
 
                 o.positionCS = TransformWorldToHClip(P);
@@ -155,7 +155,7 @@ Shader "PawAI/ModelFur"
                 half3 strand = SAMPLE_TEXTURE2D(_FurNoise, sampler_FurNoise, i.uv * _FurTile).rgb;
                 half h = _Shell;
                 // sợi cao thấp khác nhau, chụm thành chòm: càng lên cao càng thưa và mảnh
-                half tall = strand.r * 0.78h + strand.g * 0.34h;
+                half tall = strand.r * 0.78h + strand.g * 0.34h + 0.1h * saturate((half)_PawAIWind.w) * (1.0h - 0.6h * h);   // gió bạt các lớp ra xa nhau: thân sợi dày thêm cho khít, khỏi lộ chấm
                 half a = saturate((tall - h * 0.86h) * (2.6h + 1.2h * h)) * (1.0h - 0.4h * h * h);
                 a *= i.fogGrow.y * smoothstep(0.35h, 0.75h, coat.r);
                 // nhìn sượt qua mép: các lớp tách ra thành vân sọc, nên lớp ngoài mờ dần ở đó, chỉ còn ngọn sợi cao lởm chởm
@@ -188,7 +188,7 @@ Shader "PawAI/ModelFur"
 
                 // chân lông tối, ngọn sáng: khối lông có chiều sâu; mỗi sợi đậm nhạt khác nhau 1 chút
                 // sóng gió: lông lật nghiêng nên bắt sáng khác, thấy rõ từng đợt chạy dọc thân (như gió lướt đồng cỏ)
-                albedo *= lerp(0.7h, 1.13h, h) * (0.93h + 0.14h * strand.b) * (1.0h + 0.17h * i.fogGrow.z * h);
+                albedo *= lerp(0.7h, 1.13h, h) * (0.93h + 0.14h * strand.b) * (1.0h + 0.22h * i.fogGrow.z * h);
 
                 Light light = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
                 half atten = light.shadowAttenuation * light.distanceAttenuation;

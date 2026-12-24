@@ -1,0 +1,30 @@
+{
+  "name": "phim_4",
+  "film": {
+    "fps": 20,
+    "to": 4.0,
+    "model": "Cat_Teen",
+    "seed": 8,
+    "yaw": 140,
+    "rest": "Belly",
+    "cute": 0.6,
+    "dna": {
+      "Variant": 1
+    },
+    "steps": [
+      {
+        "t": 0.1,
+        "sleep": true
+      },
+      {
+        "t": 2.8,
+        "sleep": false
+      }
+    ]
+  },
+  "cam": [
+    0,
+    2.6
+  ],
+  "tall": 1.1
+}

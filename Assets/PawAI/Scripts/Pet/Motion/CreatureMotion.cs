@@ -521,6 +521,7 @@ namespace PawAI.Pet
                 _ease ??= new PoseEase(Rig.Names);
                 if (Track.Jumped) _ease.Reset();
                 if (_ease.Step(Rig, dt, !Attacking && !Jump.Flying && MoveBlend < 0.05f && (p.Lie > 0.01f || p.Sit > 0.01f || p.Belly > 0.01f || MathF.Abs(p.RollSide) > 2f))) Rig.Fk();
+                Rise(ref p);
                 Avoid(dt);
                 Flesh(dt, ref p);
             }
@@ -601,6 +602,9 @@ namespace PawAI.Pet
         }
 
         // ---------------------------------------------------------------- thịt mềm
+
+        /// <summary>Sau khi khớp đã trôi êm: chỗ nào của đầu còn chìm dưới đất thì nhấc cả thân lên bấy nhiêu.</summary>
+        protected virtual void Rise(ref MotionPose p) { }
 
         private PoseEase _ease;
 

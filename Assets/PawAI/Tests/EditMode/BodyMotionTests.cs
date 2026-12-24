@@ -1,0 +1,618 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using NUnit.Framework;
+using PawAI.Core;
+using PawAI.Pet;
+
+namespace PawAI.Tests
+{
+    /// <summary>
+    /// 24/12 (Dat: "làm nét model và xương, cách di chuyển, cử động, lông da bay trong gió không lỗi; không đi xuyên vật thể cứng"):
+    /// bàn chân bám đất, xoay có đà, đầu / mông / đuôi không vào tường, thịt rung rồi đứng, lông ngả theo đà, 5 kiểu nằm, các kiểu nhảy và cào khác nhau thật,
+    /// da giữa 2 chân không bị kéo toạc, khớp không bật.
+    /// </summary>
+    public class BodyMotionTests
+    {
+        private const float Dt = 1f / 60f;
+        private const float Deg = MathF.PI / 180f;
+
+        /// <summary>Mèo có số đo da: mỗi khối thân là 1 vỏ cầu / ống quanh khớp (đủ để đo như lưới thật).</summary>
+        private static FelineMotion Cat(int seed = 5)
+        {
+            SculptSpec spec = SpeciesSculpt.For(DnaGenerator.Random(new SeededRandom(21), 1, Species.Cat, 0), EvolutionStage.Adult, AdultForm.Fire);
+            var cm = (FelineMotion)CreatureMotion.Create(spec, SpeciesCatalog.Get(Species.Cat), seed);
+            CreatureRig r = cm.Rig;
+            var pos = new List<Vector3>();
+            var bones = new List<int>();
+            void Ball(string bone, Vector3 c, Vector3 radii)
+            {
+                int b = r[bone];
+                if (b < 0) return;
+                for (int i = 0; i <= 8; i++)
+                    for (int j = 0; j < 12; j++)
+                    {
+                        float a = i / 8f * MathF.PI, h = j / 12f * MathF.PI * 2f;
+                        pos.Add(c + new Vector3(MathF.Sin(a) * MathF.Cos(h) * radii.X, MathF.Cos(a) * radii.Y, MathF.Sin(a) * MathF.Sin(h) * radii.Z));
+                        bones.Add(b);
+                    }
+            }
+            Vector3 body = r.Rest[r[SpeciesBones.Body]], chest = r.Rest[r[SpeciesBones.Chest]], head = r.Rest[r[SpeciesBones.Head]];
+            float belly = 0.45f * body.Y;
+            Ball(SpeciesBones.Body, body, new Vector3(belly, belly, belly));
+            Ball(SpeciesBones.Chest, chest, new Vector3(belly * 0.9f, belly * 0.9f, belly * 0.9f));
+            float skull = Math.Max(0.06f, spec.HeadRadius);
+            Ball(SpeciesBones.Head, new Vector3(0f, head.Y + 0.4f * skull, head.Z + 0.2f * skull), new Vector3(skull));
+            var tail = new List<Vector3>();
+            for (int i = 0; r[SpeciesBones.TailN(i)] >= 0; i++)
+            {
+                tail.Add(r.Rest[r[SpeciesBones.TailN(i)]]);
+                Ball(SpeciesBones.TailN(i), tail[i], new Vector3(0.025f));
+            }
+            var w4 = new float[4 * pos.Count];
+            var b4 = new int[4 * pos.Count];
+            for (int i = 0; i < pos.Count; i++)
+            {
+                w4[4 * i] = 1f;
+                b4[4 * i] = bones[i];
+            }
+            cm.Fit = BodyFit.Measure(pos, b4, w4, r.Names, tail);
+            Assert.IsNotNull(cm.Fit);
+            Assert.Greater(cm.Fit.HeadRadius, 0f);
+            Assert.Greater(cm.Fit.Head.Count, 5);
+            return cm;
+        }
+
+        private static void Run(CreatureMotion cm, float seconds, Action<float> each = null)
+        {
+            int n = (int)Math.Round(seconds / Dt);
+            for (int i = 0; i < n; i++)
+            {
+                cm.Update(Dt);
+                each?.Invoke((i + 1) * Dt);
+            }
+        }
+
+        private static float Angle(Quaternion a, Quaternion b) => 2f * MathF.Acos(Math.Min(1f, MathF.Abs(Quaternion.Dot(Quaternion.Normalize(a), Quaternion.Normalize(b))))) / Deg;
+
+        private static float PoseGap(Quaternion[] a, Quaternion[] b) => a.Zip(b, Angle).Max();
+
+        // ---------------------------------------------------------------- xoay người, bước chân
+
+        [Test]
+        public void Turn_HasWeight_NeverSnapsNorOvershoots()
+        {
+            var t = new BodyTrack();
+            t.Place(Vector3.Zero, 0f);
+            t.Update(Dt, 0f, 420f);
+            float last = t.Yaw, most = 0f;
+            for (int i = 0; i < 90; i++)
+            {
+                t.Place(Vector3.Zero, 140f);
+                t.Update(Dt, 0f, 420f);
+                float step = MathF.Abs(BodyTrack.Wrap(t.Yaw - last));
+                Assert.LessOrEqual(step, 420f * Dt + 0.01f, "không giật góc");
+                most = Math.Max(most, t.Yaw);
+                last = t.Yaw;
+                if (i == 3) Assert.Less(t.Yaw, 20f, "bắt đầu êm");
+            }
+            Assert.AreEqual(140f, t.Yaw, 1f);
+            Assert.Less(most, 146f, "tới nơi hãm lại, không văng quá");
+        }
+
+        [Test]
+        public void Turn_GoalReversedMidTurn_SpineFlowsNoJump()
+        {
+            FelineMotion cm = Cat();
+            cm.Place(Vector3.Zero, 0f);
+            Run(cm, 0.5f);
+            Quaternion[] was = null;
+            float worst = 0f;
+            for (int i = 0; i < 100; i++)
+            {
+                cm.Place(Vector3.Zero, i < 40 ? 150f : -60f);
+                cm.Update(Dt);
+                Quaternion[] now = { cm.Rig.Local[cm.Rig[SpeciesBones.Chest]], cm.Rig.Local[cm.Rig[SpeciesBones.Body]] };
+                if (was != null) worst = Math.Max(worst, PoseGap(was, now));
+                was = now;
+            }
+            Assert.Less(worst, 7f, "ngực / hông không bật khi đổi hướng đột ngột");
+        }
+
+        private static (PawSteps s, Vector3[] home, float[] phase) Steps() =>
+            (new PawSteps(), new[] { new Vector3(-0.08f, 0f, 0.2f), new Vector3(0.08f, 0f, 0.2f), new Vector3(-0.08f, 0f, -0.2f), new Vector3(0.08f, 0f, -0.2f) }, new float[4]);
+
+        [Test]
+        public void Walk_PlantedPawsStayPut_ThenSettleUnderBody()
+        {
+            var (s, home, phase) = Steps();
+            Vector3 pos = Vector3.Zero, vel = new Vector3(0f, 0f, 0.8f);
+            float[] off = { 0.25f, 0.75f, 0f, 0.5f };
+            float gait = 0f;
+            var last = new Vector3[4];
+            var planted = new bool[4];
+            int lifted = 0;
+            for (int f = 0; f < 240; f++)
+            {
+                bool go = f < 150;
+                if (go) pos += vel * Dt;
+                gait += Dt * 1.8f;
+                for (int i = 0; i < 4; i++) phase[i] = MotionMath.Frac(gait + off[i]);
+                s.Step(Dt, pos, 0f, go ? vel : Vector3.Zero, 0f, home, phase, go, 0.62f, 1.8f, 0.4f, 0.06f, false, null, 0.02f);
+                for (int i = 0; i < 4; i++)
+                {
+                    PawSteps.Out o = s.Result[i];
+                    bool down = o.Swing <= 0f && o.At.Y < 0.004f;
+                    float move = f > 0 ? Vector3.Distance(o.At, last[i]) : 0f;
+                    Assert.Less(move, 0.09f, "bàn chân không nhảy cóc (khung " + f + ")");
+                    if (down && planted[i] && f > 30 && go) Assert.Less(move, 0.012f, "đã đặt xuống thì không trượt (khung " + f + ")");
+                    if (!down) lifted++;
+                    planted[i] = down;
+                    last[i] = o.At;
+                }
+            }
+            Assert.Greater(lifted, 60, "có nhấc chân");
+            for (int i = 0; i < 4; i++) Assert.Less(Vector3.Distance(s.Result[i].At, pos + home[i]), 0.08f, "đứng lại thì chân về dưới thân");
+            Assert.AreEqual(0, s.Swinging);
+        }
+
+        [Test]
+        public void TurnInPlace_StepsAround_NeverMoreThanTwoPawsUp()
+        {
+            var (s, home, phase) = Steps();
+            int steps = 0;
+            for (int f = 0; f < 200; f++)
+            {
+                float yaw = Math.Min(120f, f * 1.6f);
+                s.Step(Dt, Vector3.Zero, yaw, Vector3.Zero, f * 1.6f < 120f ? 96f : 0f, home, phase, false, 0.62f, 1.8f, 0.3f, 0.06f, false, null, 0.02f);
+                Assert.LessOrEqual(s.Swinging, 2);
+                if (s.Swinging > 0) steps++;
+            }
+            Assert.Greater(steps, 20, "xoay tại chỗ thì phải bước chân");
+            for (int i = 0; i < 4; i++) Assert.Less(MathF.Abs(BodyTrack.Wrap(s.Result[i].Yaw - 120f)), 25f, "bàn chân xoay theo thân");
+        }
+
+        // ---------------------------------------------------------------- vật cứng
+
+        [Test]
+        public void Solid_PushesPointAllTheWayOut()
+        {
+            var shapes = new[]
+            {
+                Solid.Box(new Vector3(1f, 0.5f, 0f), new Vector3(0.3f, 0.5f, 0.6f), MotionMath.Euler(0f, 35f, 0f)),
+                Solid.Ball(new Vector3(1f, 0.5f, 0f), 0.5f),
+                Solid.Post(new Vector3(1f, 0.5f, 0f), 0.2f, 0.5f),
+            };
+            var rnd = new Random(4);
+            foreach (Solid s in shapes)
+                for (int i = 0; i < 300; i++)
+                {
+                    var p = new Vector3(1f + (float)rnd.NextDouble() - 0.5f, (float)rnd.NextDouble(), (float)rnd.NextDouble() - 0.5f);
+                    if (s.Push(p, 0.05f, out Vector3 a))
+                    {
+                        Assert.IsTrue(MotionMath.Finite(a));
+                        Assert.IsFalse(s.Push(p + a * 1.002f, 0.049f, out Vector3 again) && again.Length() > 0.004f, s.Shape + " đẩy 1 lần là ra hẳn");
+                    }
+                    if (s.PushFlat(p, 0.05f, out Vector3 b)) Assert.AreEqual(0f, b.Y, 1e-5f, "đẩy ngang: bé không bị nhấc lên");
+                }
+            Assert.IsFalse(shapes[0].Push(new Vector3(3f, 0.5f, 0f), 0.05f, out _));
+        }
+
+        [TestCase(0f, 0.3f)]
+        [TestCase(90f, 0.1f)]
+        [TestCase(180f, 0.2f)]
+        public void HeadRumpAndTail_StayOutOfWall(float yaw, float wall)
+        {
+            FelineMotion cm = Cat();
+            // tường ở z ≥ wall: bé quay mặt, quay hông, quay mông vào tường
+            cm.Solids = new List<Solid> { Solid.Box(new Vector3(0f, 1f, wall + 0.5f), new Vector3(3f, 1f, 0.5f), Quaternion.Identity) };
+            for (int f = 0; f < 150; f++)
+            {
+                cm.Place(Vector3.Zero, yaw);
+                cm.Update(Dt);
+                if (f < 40) continue;
+                CreatureRig r = cm.Rig;
+                foreach (BodyFit.Point p in cm.Fit.Head)
+                {
+                    int b = r[p.Bone];
+                    float z = cm.ToWorld(r.WorldPos[b] + MotionMath.Rotate(r.WorldRot[b], p.At - r.Rest[b])).Z;
+                    Assert.Less(z, wall + 0.02f, "đầu không vào tường");
+                }
+                for (int i = 0; r[SpeciesBones.TailN(i)] >= 0; i++) Assert.Less(cm.ToWorld(r.WorldPos[r[SpeciesBones.TailN(i)]]).Z, wall + 0.02f, "đuôi không vào tường");
+            }
+            Assert.Greater(cm.Pushed, 0.01f, "thân tự lùi ra");
+            cm.Solids.Clear();
+            for (int f = 0; f < 120; f++)
+            {
+                cm.Place(Vector3.Zero, yaw);
+                cm.Update(Dt);
+            }
+            Assert.Less(cm.Pushed, 0.005f, "hết tường thì về chỗ");
+        }
+
+        [Test]
+        public void Tail_NeverUnderGround([Values(0, 1, 2, 3, 4)] int rest)
+        {
+            FelineMotion cm = Cat();
+            cm.RestWish = rest;
+            cm.Sleep = true;
+            Run(cm, 4f, t =>
+            {
+                for (int i = 0; cm.Rig[SpeciesBones.TailN(i)] >= 0; i++) Assert.Greater(cm.ToWorld(cm.Rig.WorldPos[cm.Rig[SpeciesBones.TailN(i)]]).Y, -0.03f, "đuôi đốt " + i + " lúc " + t);
+            });
+        }
+
+        [Test]
+        public void SceneSolids_OnlyNearOnes_QuietWhileRiding()
+        {
+            try
+            {
+                MotionSolids.Set(new[] { Solid.Post(new Vector3(3000f, 0.8f, 0f), 0.3f, 0.8f), Solid.Post(new Vector3(3010f, 0.8f, 0f), 0.3f, 0.8f) });
+                var near = new List<Solid>();
+                MotionSolids.Near(new Vector3(3001f, 0f, 0f), 1.3f, near);
+                Assert.AreEqual(1, near.Count);
+                MotionSolids.Quiet = true;   // đang ngồi trên ván xích đu
+                near.Clear();
+                MotionSolids.Near(new Vector3(3001f, 0f, 0f), 1.3f, near);
+                Assert.AreEqual(0, near.Count);
+                MotionSolids.Set(null);
+                Assert.IsFalse(MotionSolids.Quiet, "sang cảnh khác thì tránh vật lại như thường");
+            }
+            finally
+            {
+                MotionSolids.Clear();
+            }
+        }
+
+        // ---------------------------------------------------------------- nằm, nhảy, cào
+
+        private static Quaternion[] RestPose(int rest, out FelineMotion cm)
+        {
+            cm = Cat();
+            cm.RestWish = rest;
+            cm.Sleep = true;
+            Run(cm, 3f);
+            return (Quaternion[])cm.Rig.WorldRot.Clone();
+        }
+
+        [Test]
+        public void RestStyles_FiveDifferentPoses_AllDownOnGround()
+        {
+            var poses = new List<Quaternion[]>();
+            foreach (FelineMotion.RestStyle s in Enum.GetValues(typeof(FelineMotion.RestStyle)))
+            {
+                poses.Add(RestPose((int)s, out FelineMotion cm).Select(q => MotionMath.Rotate(cm.RootRot, Vector3.Zero) == Vector3.Zero ? Quaternion.Normalize(cm.RootRot * q) : q).ToArray());
+                Assert.AreEqual((int)s, cm.Rest);
+                Vector3 hip = cm.ToWorld(cm.Rig.WorldPos[cm.Rig[SpeciesBones.Body]]);
+                Assert.Less(hip.Y, 0.95f * cm.Rig.Rest[cm.Rig[SpeciesBones.Body]].Y, s + ": thân hạ xuống");
+            }
+            for (int i = 0; i < poses.Count; i++)
+                for (int j = i + 1; j < poses.Count; j++) Assert.Greater(PoseGap(poses[i], poses[j]), 18f, "kiểu nằm " + i + " và " + j + " phải khác nhau rõ");
+        }
+
+        [Test]
+        public void HardBack_NeverPicksBellyUp_ByItself()
+        {
+            for (int seed = 0; seed < 25; seed++)
+            {
+                FelineMotion cm = Cat(seed);
+                cm.HardBack = true;
+                cm.Cute = 1f;
+                cm.Sleep = true;
+                Run(cm, 0.2f);
+                Assert.AreNotEqual((int)FelineMotion.RestStyle.Belly, cm.Rest, "lưng có gai / vây thì không nằm ngửa");
+            }
+        }
+
+        [Test]
+        public void JumpKinds_LookDifferentInAir_AndLandBack()
+        {
+            var mid = new List<(CreatureMotion.JumpKind k, Quaternion[] q)>();
+            foreach (CreatureMotion.JumpKind k in new[] { CreatureMotion.JumpKind.Pronk, CreatureMotion.JumpKind.Twist, CreatureMotion.JumpKind.Bounce, CreatureMotion.JumpKind.Up, CreatureMotion.JumpKind.Down })
+            {
+                FelineMotion cm = Cat();
+                Run(cm, 0.3f);
+                cm.PlayHop(k);
+                Assert.AreEqual(k, cm.CurrentJump);
+                float high = 0f;
+                Quaternion[] at = null;
+                Run(cm, 1.4f, t =>
+                {
+                    high = Math.Max(high, cm.RootPos.Y);
+                    if (at == null && t >= 0.27f) at = (Quaternion[])cm.Rig.WorldRot.Clone();
+                });
+                mid.Add((k, at));
+                Assert.Greater(high, 0.08f, k + ": rời đất thật");
+                Assert.IsNull(cm.CurrentJump);
+                Assert.AreEqual(0f, cm.RootPos.Y, 0.03f, k + ": về lại mặt đất");
+            }
+            for (int i = 0; i < mid.Count; i++)
+                for (int j = i + 1; j < mid.Count; j++) Assert.Greater(PoseGap(mid[i].q, mid[j].q), 10f, mid[i].k + " / " + mid[j].k);
+        }
+
+        [Test]
+        public void Claws_ThreeStrokesInARow_DifferentPaths_AlternatePaws()
+        {
+            FelineMotion cm = Cat();
+            Run(cm, 0.3f);
+            int[] paws = { cm.Rig[SpeciesBones.Foot(SpeciesBones.LegFL)], cm.Rig[SpeciesBones.Foot(SpeciesBones.LegFR)] };
+            var paths = new List<Vector3[]>();
+            for (int n = 0; n < 3; n++)
+            {
+                cm.PlayAttack(AttackMotion.ClawSwipe, 0.31f);
+                var track = new List<(Vector3 l, Vector3 r)>();
+                Run(cm, 1f, t => track.Add((cm.Rig.WorldPos[paws[0]], cm.Rig.WorldPos[paws[1]])));
+                float ml = track.Max(p => Vector3.Distance(p.l, track[0].l)), mr = track.Max(p => Vector3.Distance(p.r, track[0].r));
+                float reach = Math.Max(ml, mr);
+                Assert.Greater(reach, 0.12f, "nhát " + n + " vung chân thật");
+                paths.Add(track.Select(p => { Vector3 v = mr > ml ? p.r : p.l; return new Vector3(MathF.Abs(v.X), v.Y, v.Z); }).ToArray());
+            }
+            for (int i = 0; i < 3; i++)
+                for (int j = i + 1; j < 3; j++) Assert.Greater(paths[i].Zip(paths[j], Vector3.Distance).Max(), 0.05f, "nhát " + i + " và " + j + " vẽ đường khác nhau");
+        }
+
+        // ---------------------------------------------------------------- khớp không bật
+
+        [Test]
+        public void PoseEase_SpreadsAJump_LeavesSmoothMotionAlone()
+        {
+            var spec = new SculptSpec { Name = "thử" };
+            spec.AddBone("a", null, Vector3.Zero);
+            spec.AddBone("b", "a", new Vector3(0f, 0.2f, 0f));
+            var rig = new CreatureRig(spec);
+            var ease = new PoseEase(rig.Names);
+            int b = rig["b"];
+            float deg = 0f;
+            for (int i = 0; i < 40; i++)   // quay đều 4°/khung: không đụng
+            {
+                rig.Local[b] = MotionMath.Euler(deg = i * 4f, 0f, 0f);
+                Assert.IsFalse(ease.Step(rig, Dt, true));
+            }
+            Assert.AreEqual(0, ease.Caught);
+            Quaternion last = rig.Local[b], goal = MotionMath.Euler(deg + 70f, 0f, 0f);
+            for (int i = 0; i < 40; i++)
+            {
+                rig.Local[b] = goal;
+                ease.Step(rig, Dt, true);
+                Assert.Less(Angle(last, rig.Local[b]), 25f, "bật 70° phải được rải ra nhiều khung");
+                last = rig.Local[b];
+            }
+            Assert.Greater(ease.Caught, 0);
+            Assert.Less(Angle(goal, last), 1f, "rồi vẫn tới đúng dáng");
+        }
+
+        [Test]
+        public void LieDownAndGetUp_JointsFlow([Values(0, 1, 2, 3, 4)] int rest)
+        {
+            FelineMotion cm = Cat();
+            cm.RestWish = rest;
+            Run(cm, 0.3f);
+            Quaternion[] was = (Quaternion[])cm.Rig.Local.Clone();
+            float worst = 0f;
+            string at = "";
+            void Look(float t)
+            {
+                for (int i = 0; i < was.Length; i++)
+                {
+                    bool tail = cm.Rig.Names[i].StartsWith("tail_", StringComparison.Ordinal);   // đuôi tròn: xoắn quanh trục không thấy được, chỉ so hướng
+                    float a = tail ? MathF.Acos(MotionMath.Clamp(Vector3.Dot(MotionMath.Rotate(was[i], -Vector3.UnitZ), MotionMath.Rotate(cm.Rig.Local[i], -Vector3.UnitZ)), -1f, 1f)) / Deg : Angle(was[i], cm.Rig.Local[i]);
+                    if (tail) a *= 0.66f;   // đuôi mô phỏng thật: thân lăn đè lên thì nó trượt nhanh ra ngoài, cho phép tới 45°
+                    if (a > worst)
+                    {
+                        worst = a;
+                        at = cm.Rig.Names[i] + " lúc " + t.ToString("0.00");
+                    }
+                    was[i] = cm.Rig.Local[i];
+                }
+            }
+            cm.Sleep = true;
+            Run(cm, 3f, Look);
+            cm.Sleep = false;
+            Run(cm, 2f, Look);
+            Assert.Less(worst, 30f, "nằm xuống / đứng dậy không khớp nào bật: " + at);
+        }
+
+        // ---------------------------------------------------------------- da
+
+        [Test]
+        public void SkinSmooth_WebBetweenFrontLegs_FollowsChest()
+        {
+            string[] names = { SpeciesBones.Body, "waist", SpeciesBones.Chest, "leg_fl", "leg_fr" };
+            const int nx = 33, nz = 9;
+            var pos = new List<Vector3>();
+            var bones = new int[4 * nx * nz];
+            var w = new float[4 * nx * nz];
+            for (int z = 0; z < nz; z++)
+                for (int x = 0; x < nx; x++)
+                {
+                    int v = pos.Count;
+                    float px = (x - (nx - 1) / 2) * 0.01f;
+                    pos.Add(new Vector3(px, 0.2f + 0.3f * MathF.Abs(px), z * 0.01f));
+                    float l = MotionMath.Clamp01(0.5f - px / 0.04f);   // giữa ức: 2 chân kéo mỗi bên 1 nửa
+                    bones[4 * v] = 3;
+                    bones[4 * v + 1] = 4;
+                    bones[4 * v + 2] = 2;
+                    w[4 * v] = 0.9f * l;
+                    w[4 * v + 1] = 0.9f * (1f - l);
+                    w[4 * v + 2] = 0.1f;
+                }
+            var tris = new List<int>();
+            for (int z = 0; z + 1 < nz; z++)
+                for (int x = 0; x + 1 < nx; x++)
+                {
+                    int a = z * nx + x;
+                    tris.AddRange(new[] { a, a + 1, a + nx, a + 1, a + nx + 1, a + nx });
+                }
+            Assert.Greater(SkinSmooth.Relax(pos, tris, bones, w, names), 0);
+            float Of(int v, int b)
+            {
+                float s = 0f;
+                for (int k = 0; k < 4; k++)
+                    if (bones[4 * v + k] == b) s += w[4 * v + k];
+                return s;
+            }
+            for (int v = 0; v < pos.Count; v++)
+            {
+                float sum = w[4 * v] + w[4 * v + 1] + w[4 * v + 2] + w[4 * v + 3];
+                Assert.AreEqual(1f, sum, 1e-3f);
+                if (MathF.Abs(pos[v].X) < 0.006f) Assert.Less(Of(v, 3) + Of(v, 4), 0.25f, "giữa ức theo ngực");
+                if (v + 1 < pos.Count && v % nx != nx - 1) Assert.Less(MathF.Abs(Of(v, 3) - Of(v + 1, 3)), 0.3f, "không có đường gãy giữa 2 đỉnh kề");
+            }
+            int mid = nz / 2 * nx;
+            Assert.Greater(Of(mid, 3), 0.7f, "ngoài xa vẫn theo chân trái");
+            Assert.Greater(Of(mid + nx - 1, 4), 0.7f, "ngoài xa vẫn theo chân phải");
+        }
+
+        [Test]
+        public void TailFin_MovesAsOnePiece()
+        {
+            // ống đuôi 6 đốt dọc −Z + 1 vây dựng đứng trên đốt 4, mỗi góc vây bị gán 1 đốt khác nhau
+            int[] tail = { 1, 2, 3, 4, 5, 6 };
+            var chain = new List<Vector3>();
+            for (int i = 0; i <= 6; i++) chain.Add(new Vector3(0f, 0.3f, -0.08f * i));
+            var pos = new List<Vector3>();
+            var bones = new List<int>();
+            var w = new List<float>();
+            var tris = new List<int>();
+            void Add(Vector3 p, int b)
+            {
+                pos.Add(p);
+                bones.AddRange(new[] { b, 0, 0, 0 });
+                w.AddRange(new[] { 1f, 0f, 0f, 0f });
+            }
+            const int rings = 49, around = 10;
+            for (int r = 0; r < rings; r++)
+                for (int a = 0; a < around; a++)
+                {
+                    float h = a * MathF.PI * 2f / around, z = -0.01f * r;
+                    Add(new Vector3(MathF.Cos(h) * 0.03f, 0.3f + MathF.Sin(h) * 0.03f, z), tail[Math.Min(5, r / 8)]);
+                }
+            for (int r = 0; r + 1 < rings; r++)
+                for (int a = 0; a < around; a++)
+                {
+                    int p = r * around + a, q = r * around + (a + 1) % around;
+                    tris.AddRange(new[] { p, q, p + around, q, q + around, p + around });
+                }
+            int fin = pos.Count, foot = 33 * around + 2;   // 2 = gần đỉnh ống
+            for (int i = 0; i < 6; i++) Add(new Vector3(0f, 0.38f + 0.02f * i, -0.33f - 0.015f * i), tail[i % 6]);
+            tris.AddRange(new[] { foot, foot + around, fin });
+            for (int i = 0; i + 2 < 6; i++) tris.AddRange(new[] { fin + i, fin + i + 1, fin + i + 2 });
+            int[] ba = bones.ToArray();
+            float[] wa = w.ToArray();
+            Assert.Greater(TailSkin.Fins(pos, tris, ba, wa, tail, chain), 0);
+            string Skin(int v) => string.Join("|", Enumerable.Range(0, 4).Where(k => wa[4 * v + k] > 0.02f).OrderBy(k => ba[4 * v + k]).Select(k => ba[4 * v + k] + ":" + wa[4 * v + k].ToString("0.0")));
+            for (int i = 1; i < 6; i++) Assert.AreEqual(Skin(fin), Skin(fin + i), "cả vây đi theo cùng 1 chỗ trên đuôi");
+        }
+
+        // ---------------------------------------------------------------- rung thịt, lông
+
+        [Test]
+        public void Flesh_JigglesAfterStop_ThenRests_FatMoreThanFit()
+        {
+            float Peak(float flab, out float rest)
+            {
+                var spec = new SculptSpec { Name = "thử" };
+                spec.AddBone(SpeciesBones.Body, null, new Vector3(0f, 0.3f, 0f));
+                spec.AddBone("waist", SpeciesBones.Body, new Vector3(0f, 0.3f, 0.1f));
+                spec.AddBone(SoftFlesh.Belly, "waist", new Vector3(0f, 0.2f, 0.1f));
+                var rig = new CreatureRig(spec);
+                rig.Fk();
+                var flesh = new FleshSprings(rig, 1f);
+                Assert.IsTrue(flesh.Any);
+                Vector3 at = Vector3.Zero;
+                float peak = 0f;
+                for (int i = 0; i < 240; i++)
+                {
+                    float v = i < 30 ? 0f : i < 60 ? 1.5f : 0f;   // đứng, lao tới, phanh gấp
+                    at.Z += v * Dt;
+                    Vector3 now = at;
+                    flesh.Step(Dt, flab, 1f, p => p + now, d => d);
+                    if (i == 25) Assert.Less(flesh.Largest, 1e-4f, "đứng yên thì không rung");
+                    if (i > 60) peak = Math.Max(peak, flesh.Largest);
+                    Assert.Less(flesh.Largest, 0.08f);
+                }
+                rest = flesh.Largest;
+                return peak;
+            }
+            float fat = Peak(1f, out float r1), fit = Peak(0f, out float r2);
+            Assert.Greater(fat, 0.008f, "mập: bụng đung đưa thấy được");
+            Assert.Greater(fat, 1.3f * fit, "săn chắc rung ít hơn");
+            Assert.Less(r1, 0.003f);
+            Assert.Less(r2, 0.003f);
+        }
+
+        [Test]
+        public void FurSway_LagsBehindMotion_ThenSettles()
+        {
+            var s = new FurSway();
+            Vector3 at = Vector3.Zero;
+            s.Step(at, Dt);
+            for (int i = 0; i < 60; i++) s.Step(at += new Vector3(0f, 0f, 2f * Dt), Dt);
+            Assert.Less(s.Lean.Z, -0.4f, "lao tới thì lông bạt ra sau");
+            float front = 0f;
+            for (int i = 0; i < 180; i++)
+            {
+                s.Step(at, Dt);
+                front = Math.Max(front, s.Lean.Z);
+                Assert.LessOrEqual(s.Lean.Length(), FurSway.Most + 1e-3f);
+            }
+            Assert.Greater(front, 0.03f, "phanh gấp thì đổ tới trước");
+            Assert.Less(s.Lean.Length(), 0.02f, "rồi đứng yên");
+            s.Step(at + new Vector3(30f, 0f, 0f), Dt);
+            Assert.Less(s.Lean.Length(), 0.02f, "dịch chuyển tức thời không giật lông");
+        }
+
+        [Test]
+        public void FurStrands_TileSeamlessly_SameEveryTime()
+        {
+            const int size = 64;
+            byte[] a = FurCoat.Strands(size, 12), b = FurCoat.Strands(size, 12);
+            CollectionAssert.AreEqual(a, b);
+            float edge = 0f, inside = 0f;
+            for (int y = 0; y < size; y++)
+            {
+                edge += Math.Abs(a[4 * (y * size)] - a[4 * (y * size + size - 1)]);
+                inside += Math.Abs(a[4 * (y * size + size / 2)] - a[4 * (y * size + size / 2 - 1)]);
+            }
+            Assert.Less(edge, 2.2f * inside + 200f, "mép trái nối liền mép phải");
+        }
+
+        [Test]
+        public void Fluff_FollowsBreedAndStyle()
+        {
+            float Of(int variant, float cute = 0f, float cool = 0f) =>
+                FurCoat.FluffOf(new PetDna { Species = (int)Species.Cat, Variant = variant }, EvolutionStage.Teen, new PetStyle(cute, cool));
+            Assert.Less(Of(2), Of(0), "Xiêm lông sát");
+            Assert.Greater(Of(4), Of(0), "Tuyết lông dài");
+            Assert.Greater(Of(0, 1f), Of(0, 0f, 1f), "dễ thương bông hơn ngầu");
+            for (int v = 0; v < 6; v++)
+            {
+                Assert.GreaterOrEqual(Of(v), 0.5f);
+                Assert.LessOrEqual(Of(v, 1f), 1.45f);
+            }
+        }
+
+        [Test]
+        public void Wind_BendsTail_Downwind()
+        {
+            float Tip(float wind)
+            {
+                FelineMotion cm = Cat();
+                cm.Wind = new Vector3(wind, 0f, 0f);
+                float sum = 0f;
+                int n = 0;
+                Run(cm, 3f, t =>
+                {
+                    if (t < 1f) return;
+                    int last = 0;
+                    while (cm.Rig[SpeciesBones.TailN(last + 1)] >= 0) last++;
+                    sum += cm.ToWorld(cm.Rig.WorldPos[cm.Rig[SpeciesBones.TailN(last)]]).X;
+                    n++;
+                });
+                return sum / n;
+            }
+            Assert.Greater(Tip(6f), Tip(-6f) + 0.01f, "gió thổi sang phải thì đuôi ngả sang phải");
+        }
+    }
+}

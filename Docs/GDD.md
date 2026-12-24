@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G67)
+## 2. Số liệu & giả định (G1–G68)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -1100,6 +1100,14 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     - Đối thủ trong đấu trường: hơi ngả về ngầu.
   - **Mắt và mũi vẽ bằng shader** đè lên mắt vẽ sẵn: đổi được màu, dáng, chớp mắt; đồng tử to nhỏ theo tâm trạng.
   - **Model riêng cho từng hướng** (`Cat_Teen_Cute`, `Cat_Adult_Fire_Cool`…) không bắt buộc: có file thì game tự dùng khi bé nghiêng từ 0,5. Prompt ở `Docs/MODELS_TODO.md` mục 6.
+- **G68 · Mèo cử động có trọng lượng, lông bay, không xuyên vật (24/12/2026, `Pet/Motion/`, `Pet/View/FurShell.cs`, shader `PawAI/ModelFur`).** Dat: "làm nét model và xương, cách di chuyển, cử động, lông da bay trong gió không lỗi. Không đi xuyên vật thể cứng. Khi nằm xuống cũng khác, lúc đi rung rinh da, nhảy lên cũng khác. Cào tấn công cũng khác, xoay người cũng rõ".
+  - **Xoay người:** thân xoay có đà, đầu và ngực ngoái vào trước, hông theo sau, đuôi quét ngược. Đứng tại chỗ mà xoay thì bước từng cặp chân chéo nhau. Bàn chân đã đặt xuống thì đứng yên trên đất.
+  - **5 kiểu nằm:** nhân sư, ổ bánh mì, cuộn tròn, nằm nghiêng, phơi bụng. Bé dễ thương hay phơi bụng, bé ngầu hay nằm nhân sư. Trên ổ / ghế chỉ nằm gọn. Lưng có gai, vây, cánh (mọi Ultimate, Adult hệ Nước) thì không nằm ngửa. Ngủ lâu thì trở mình.
+  - **6 kiểu nhảy:** bật 4 chân, xoáy người, nhún 2 nhịp, phóng lên chỗ cao, nhảy xuống, vọt qua (trong trận). Đều có lấy đà, co chân, vươn chân trước đón đất, nhún.
+  - **3 đường cào** đổi nhau: móc ngang, bổ dọc, móc ngược, luân phiên 2 chân. Thời điểm chạm của đòn không đổi nên cân bằng trận giữ nguyên.
+  - **Thịt rung:** bụng, ngực, mông, 2 má. Mập rung nhiều, săn chắc rung ít.
+  - **Lông:** 5 / 8 / 12 lớp theo cỡ bé trên màn hình, xa thì tắt; máy yếu tối đa 5 lớp. Lông ngả theo gió của vườn, bạt ra sau lúc chạy, bết khi ướt. Dài ngắn theo giống: Xiêm sát da, Tuyết và Linh Miêu dài nhất.
+  - **Vật cứng:** đầu, ngực, mông, đuôi, bàn chân đều tránh tường, cây, đá, cột. Thân tự lùi tối đa 45 cm. Riêng lúc ăn, tắm, đậu trên ghế thì không tránh.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

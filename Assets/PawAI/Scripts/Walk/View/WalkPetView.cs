@@ -101,6 +101,7 @@ namespace PawAI.Walk.View
             _host.localRotation = Quaternion.Euler(0f, _yaw, 0f);
 
             _rideK = Mathf.MoveTowards(_rideK, _ride.HasValue ? 1f : 0f, dt / 0.6f);
+            MotionSolids.Quiet = _rideK > 0f;
             if (_rideK > 0f)   // nhảy lên / nhảy xuống thành 1 vòng cung nhỏ
             {
                 float k = Mathf.SmoothStep(0f, 1f, _rideK);

@@ -1,0 +1,23 @@
+{
+  "name": "nam_Sphinx",
+  "film": {
+    "model": "Cat_Adult_Steel",
+    "seed": 3,
+    "rest": "Sphinx",
+    "at": [
+      3.2
+    ],
+    "dna": {
+      "Variant": 3
+    },
+    "steps": [
+      {
+        "t": 0,
+        "sleep": true
+      }
+    ]
+  },
+  "cols": 1,
+  "face": 150,
+  "up": 2.6
+}

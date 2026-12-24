@@ -1,0 +1,23 @@
+{
+  "name": "nam_Side",
+  "film": {
+    "model": "Cat_Adult_Fire",
+    "seed": 3,
+    "rest": "Side",
+    "at": [
+      3.2
+    ],
+    "dna": {
+      "Variant": 5
+    },
+    "steps": [
+      {
+        "t": 0,
+        "sleep": true
+      }
+    ]
+  },
+  "cols": 1,
+  "face": 165,
+  "up": 2.6
+}

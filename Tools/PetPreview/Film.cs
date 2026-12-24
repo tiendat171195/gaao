@@ -73,7 +73,7 @@ namespace PetPreview
 
         private sealed class Shot
         {
-            public float T, Yaw;
+            public float T, Yaw, Shut;
             public Vector3 Pos, Sway;
             public Vector3[] P, N, C;
         }
@@ -165,7 +165,7 @@ namespace PetPreview
             ModelPose.Copy(a.Cm.Rig, a.Shown, a.Cm.NeckShareLeft);
             Matrix4x4[] skin = a.Shown.SkinMatrices(MotionSkin.RootMatrix(a.Cm));
             int n = a.D.Pos.Length;
-            var s = new Shot { T = t, Pos = a.Pos, Yaw = a.Yaw, P = new Vector3[n], N = new Vector3[n], C = a.D.Fur != null ? new Vector3[n] : null, Sway = a.Sway.Lean };
+            var s = new Shot { T = t, Shut = MotionMath.Clamp01(1f - a.Cm.EyeOpen), Pos = a.Pos, Yaw = a.Yaw, P = new Vector3[n], N = new Vector3[n], C = a.D.Fur != null ? new Vector3[n] : null, Sway = a.Sway.Lean };
             for (int v = 0; v < n; v++)
             {
                 Vector3 p = Vector3.Zero, q = Vector3.Zero, c = Vector3.Zero;
@@ -278,8 +278,11 @@ namespace PetPreview
         }
 
         /// <summary>`turn` = cả cảnh xoay thêm bao nhiêu độ (dải ảnh): lông ngả tính trong thế giới nên xoay theo.</summary>
-        private static IEnumerable<object> PetMesh(BinaryWriter w, Actor a, Shot s, float[] model, float turn = 0f) =>
-            PetPreviewProgram.Write(w, a.File, a.M, a.D, s.P, s.N, s.C, MotionMath.Rotate(MotionMath.Euler(0f, turn, 0f), s.Sway), model);
+        private static IEnumerable<object> PetMesh(BinaryWriter w, Actor a, Shot s, float[] model, float turn = 0f)
+        {
+            a.D.Props = new Dictionary<string, float[]>(a.D.Props) { ["_Close"] = new[] { s.Shut } };   // chớp mắt, ngủ nhắm mắt như ModelLids
+            return PetPreviewProgram.Write(w, a.File, a.M, a.D, s.P, s.N, s.C, MotionMath.Rotate(MotionMath.Euler(0f, turn, 0f), s.Sway), model);
+        }
 
         /// <summary>Hộp màu (nền ô bàn cờ, vật cản).</summary>
         private sealed class Blocks
@@ -287,10 +290,10 @@ namespace PetPreview
             private readonly List<float> _v = new List<float>();
             private readonly List<int> _i = new List<int>();
 
-            public void Box(Vector3 c, Vector3 size, Vector3 color, float yaw = 0f)
+            public void Box(Vector3 c, Vector3 size, Vector3 color, float yaw = 0f, bool flat = false)
             {
                 Quaternion q = MotionMath.Euler(0f, yaw, 0f);
-                foreach (Vector3 n in new[] { Vector3.UnitX, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitY, Vector3.UnitZ, -Vector3.UnitZ })
+                foreach (Vector3 n in flat ? new[] { Vector3.UnitY } : new[] { Vector3.UnitX, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitY, Vector3.UnitZ, -Vector3.UnitZ })
                 {
                     Vector3 u = MathF.Abs(n.Y) > 0.5f ? Vector3.UnitX : Vector3.UnitY, r = Vector3.Cross(u, n);
                     int b = _v.Count / 16;
@@ -299,7 +302,7 @@ namespace PetPreview
                         Vector3 p = c + MotionMath.Rotate(q, (n + r * x + u * y) * size * 0.5f), nn = MotionMath.Rotate(q, n);
                         _v.AddRange(new[] { p.X, p.Y, p.Z, nn.X, nn.Y, nn.Z, color.X, color.Y, color.Z, 1f, 0f, 0f, 0f, 0f, 0f, 0f });
                     }
-                    _i.AddRange(new[] { b, b + 1, b + 2, b, b + 2, b + 3 });
+                    _i.AddRange(new[] { b, b + 2, b + 1, b, b + 3, b + 2 });
                 }
             }
 
@@ -390,7 +393,7 @@ namespace PetPreview
                     const float tile = 0.25f;
                     for (int x = (int)MathF.Floor((lo.X - 2f) / tile); x < (hi.X + 2f) / tile; x++)
                         for (int z = (int)MathF.Floor((lo.Z - 2.5f) / tile); z < (hi.Z + 2.5f) / tile; z++)
-                            blocks.Box(new Vector3((x + 0.5f) * tile, -0.02f, (z + 0.5f) * tile), new Vector3(tile, 0.04f, tile), ((x + z) & 1) == 0 ? TileA : TileB);
+                            blocks.Box(new Vector3((x + 0.5f) * tile, -0.02f, (z + 0.5f) * tile), new Vector3(tile, 0.04f, tile), ((x + z) & 1) == 0 ? TileA : TileB, 0f, true);   // chỉ mặt trên: thành gạch không đổ bóng sọc
                     foreach (JToken o in f["solids"] as JArray ?? new JArray()) SolidBox(blocks, o, Vector3.Zero, 0f);
                     list.Add(blocks.Write(w));
                 }

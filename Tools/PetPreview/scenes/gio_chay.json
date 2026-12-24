@@ -1,0 +1,30 @@
+{
+  "name": "gio_chay",
+  "film": {
+    "model": "Cat_Teen",
+    "seed": 5,
+    "cute": 0.6,
+    "dna": {
+      "Variant": 4,
+      "FurHue": 30
+    },
+    "at": [
+      1.0
+    ],
+    "wind": [
+      1,
+      0,
+      0.2,
+      0.3
+    ],
+    "steps": [
+      {
+        "t": 0,
+        "speed": 3.2
+      }
+    ]
+  },
+  "cols": 1,
+  "face": 95,
+  "up": 1.0
+}

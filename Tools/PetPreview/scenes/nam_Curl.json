@@ -1,0 +1,23 @@
+{
+  "name": "nam_Curl",
+  "film": {
+    "model": "Cat_Teen",
+    "seed": 3,
+    "rest": "Curl",
+    "at": [
+      3.2
+    ],
+    "dna": {
+      "Variant": 1
+    },
+    "steps": [
+      {
+        "t": 0,
+        "sleep": true
+      }
+    ]
+  },
+  "cols": 1,
+  "face": 300,
+  "up": 2.6
+}

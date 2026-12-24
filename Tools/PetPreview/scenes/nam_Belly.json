@@ -1,0 +1,23 @@
+{
+  "name": "nam_Belly",
+  "film": {
+    "model": "Cat_Teen",
+    "seed": 3,
+    "rest": "Belly",
+    "at": [
+      3.2
+    ],
+    "dna": {
+      "Variant": 4
+    },
+    "steps": [
+      {
+        "t": 0,
+        "sleep": true
+      }
+    ]
+  },
+  "cols": 1,
+  "face": 140,
+  "up": 2.6
+}

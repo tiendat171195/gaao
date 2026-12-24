@@ -1,0 +1,39 @@
+{
+  "name": "cao_2",
+  "film": {
+    "model": "Cat_Adult_Shadow",
+    "seed": 3,
+    "cool": 0.9,
+    "at": [
+      0.94,
+      1.04,
+      1.1,
+      1.15,
+      1.25
+    ],
+    "dna": {
+      "Variant": 0
+    },
+    "steps": [
+      {
+        "t": 0.0,
+        "attack": "ClawSwipe",
+        "windup": 0.31
+      },
+      {
+        "t": 0.8,
+        "attack": "ClawSwipe",
+        "windup": 0.31
+      },
+      {
+        "t": 1.6,
+        "attack": "ClawSwipe",
+        "windup": 0.31
+      }
+    ]
+  },
+  "cols": 5,
+  "row": 1.9,
+  "face": 150,
+  "up": 1.4
+}

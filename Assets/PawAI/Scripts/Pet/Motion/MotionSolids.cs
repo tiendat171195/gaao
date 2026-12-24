@@ -138,17 +138,26 @@ namespace PawAI.Pet
 
         public static int Count => World.Count;
 
+        /// <summary>Tạm không tránh vật nào: bé đang đứng TRÊN món đồ do cảnh tự đặt chỗ (ván xích đu...), không thì bị đẩy rơi khỏi đó.</summary>
+        public static bool Quiet;
+
         public static void Set(IEnumerable<Solid> solids)
         {
             World.Clear();
+            Quiet = false;
             if (solids != null) World.AddRange(solids);
         }
 
-        public static void Clear() => World.Clear();
+        public static void Clear()
+        {
+            World.Clear();
+            Quiet = false;
+        }
 
         /// <summary>Thêm vào `into` các vật nằm trong bán kính `r` quanh điểm `p` (đo ngang).</summary>
         public static void Near(Vector3 p, float r, List<Solid> into)
         {
+            if (Quiet) return;
             for (int i = 0; i < World.Count; i++)
             {
                 Solid s = World[i];

@@ -288,6 +288,13 @@ Bé (Baby / Child) luôn dễ thương: đầu to hơn 30%, chân ngắn hơn, m
   chân co dưới bụng, chồm thì 2 chân trước co trước ngực. Đầu giữ thăng bằng (thân nhún mà mắt vẫn nhìn thẳng).
 - **Mèo / Hổ** (`FelineMotion`): đi chéo 4 nhịp → chạy nảy cong lưng; rình bò sát đất; lắc mông rồi vồ bổ nhào 4 chân duỗi; cào 1 / 2 tay; gầm; mắt thần; xoay đuôi;
   ngồi liếm chân rửa mặt; vươn vai cúi chào; lăn ra; ngủ kiểu ổ bánh mì đuôi quấn; cào cây. Hổ nặng hơn, đầu thấp, đuôi buông.
+  - **Bản 24/12/2026 (GDD G68), chỉ thú 4 chân:**
+    - `BodyTrack` nhận chỗ đứng thật mỗi khung (`CreatureMotion.Place`) → hướng thân có đà, vận tốc, gia tốc. Không gọi thì coi như chạy thẳng.
+    - `PawSteps` giữ bàn chân đứng yên trong thế giới; `TailChain` là chuỗi đuôi có quán tính, va đất / tường / thân; `FleshSprings` là lò xo thịt mềm.
+    - `BodyFit` đo da thật của model (điểm xa nhất mỗi xương) để hạ người vừa chạm đất và để biết đầu, mông thò ra bao xa.
+    - `MotionSolids` giữ vật cứng của cảnh. Cảnh mới có vật cản thì gọi `MotionSolids.Set` lúc dựng và `Clear` lúc huỷ (mẫu: `ArenaSolids`).
+    - `PoseEase` đỡ khớp nào đổi góc đột ngột lúc ngồi, nằm, lăn; bảng DEV đọc `PopsCaught`.
+    - Kiểu nằm `FelineMotion.RestStyle`, kiểu nhảy `CreatureMotion.JumpKind`.
 - **Chim** (`BirdMotion`): nhảy cóc 2 chân; đầu giật từng nhịp; vỗ cánh bay (đập xuống nhanh, nâng lên chậm, đầu cánh trễ nhịp); mổ; đập cánh; phóng lông; bão cánh;
   lao móng; hót; xòe cánh chắn; rỉa lông; ngủ xù lông.
 - **Rắn** (`SnakeMotion`): trườn = sóng chạy dọc đốt sống (duỗi bớt chữ S lúc nghỉ); ngẩng hổ mang; rụt chữ S rồi phóng; siết; phun; nhìn hóa đá; cuộn tròn thủ / ngủ.
@@ -321,6 +328,8 @@ Bé (Baby / Child) luôn dễ thương: đầu to hơn 30%, chân ngắn hơn, m
 - Thiếu file thì lấy model gần nhất (`ModelCatalog.Candidates`): đúng tên → cùng hệ ở giai đoạn có hệ kia → giai đoạn chưa có hệ gần nhất (bằng nhau thì lấy giai đoạn lớn hơn) → hệ khác. Loài chưa có model nào thì mượn model Mèo (`ModelDress.BorrowCatWhenMissing`), cuối cùng mới dùng khối blueprint.
 - DNA cố định áp lên mọi model: màu lông (shader `PawAI/ModelSkin` tô lại vùng lông ít bão hòa của texture, model có hệ chỉ pha 35%), cỡ đầu, độ dài chân (giữ chân chạm đất), độ tròn thân. Vùng sáng rực của texture (vệt lửa) tự phát sáng ở hệ Lửa, Ánh sáng. Màu mắt chưa đổi được: cần mắt là mesh riêng.
 - **Bộ lông DNA (24/12/2026, GDD G67):** model có đủ `ModelTextures/<tên>_Coat.png`, `<tên>_Mark.png` (nướng bằng `Tools/Blender/coat_masks.py`) và `Pets/Lids/<tên>.txt` thì mặc đủ gene qua `CoatDress`: `CoatLook` ra màu + hoa văn + mắt, `MorphLook` + `ModelMorph` nắn tai, đuôi, má, mõm. Thiếu file thì về cách nhuộm 1 màu ở dòng trên.
+- **Xương và da được sửa lúc nhập** (`PetModelPostprocessor`, 24/12/2026, không đụng file FBX): `LegRig` dời khớp chân về giữa ống chân, `SkinSmooth` làm mịn trọng số và trả da ức / háng về ngực / hông, `TailSkin.Fins` cho vây / lửa đuôi đi liền 1 mảnh, `SoftFlesh` thêm 5 xương thịt mềm `soft_*`. Đổi luật thì tăng `GetVersion` để Unity nhập lại.
+- **Lông** (`FurCoat`, `FurShell`): chiều chải và độ dài sợi tính từ lưới, ghi vào bản sao lưới của từng bé; mắt, mũi, sừng, giáp không mọc lông.
 - **2 hướng hình ảnh:** `PetStyle` (Dễ thương, Ngầu, mỗi thang 0..1) tính từ cách nuôi. Từ 0,5 thì thử file `<tên>_Cute` / `<tên>_Cool` trước file chung.
 - Dáng theo cách nuôi (`LifestyleRules`): ăn = 1 điểm/bữa, vận động = 1/lượt chơi hoặc 100 m đi dạo, tập = 1/buổi tập hoặc săn. Mức gần đây giảm một nửa sau 3 ngày. Mập = ăn nhiều hơn vận động + tập; săn chắc = tập nhiều (ngực nở hơn); cỡ thân 0,9 → 1,15 theo tổng cả đời, không bao giờ nhỏ lại.
 - Model ngoài cần xương tên chuẩn như mục 9 (body, waist, chest, neck, head, jaw, ear_l/r, leg_*, tail_n) + socket; gắn xương trong Blender vì auto-rig của Meshy chỉ cho người.

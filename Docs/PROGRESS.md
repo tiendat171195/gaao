@@ -826,6 +826,13 @@
 
 ## Tiếp theo
 
+- **Dat thử mèo cử động mới trong Unity (24/12, nhánh claude/awesome-brown-sb8zd0):**
+  1. Pull, mở Unity: 12 model mèo nhập lại 1 lần (xương chân, trọng số da được sửa lúc nhập).
+  2. **Ghi fps trước tiên** trên điện thoại tầm trung: vườn, trận tháp (2 mèo), săn. Tụt nhiều thì DEV ▸ **Lớp lông ▶** thử 5 hoặc 0 rồi báo lại số nào mượt.
+  3. Cho bé đi vòng quanh cây, đá, ổ, sát tường: đầu, mông, đuôi có xuyên vào không. Chỗ nào xuyên thì chụp lại kèm tên khu.
+  4. DEV ▸ **Kiểu nằm ▶** xem đủ 5 kiểu, **Kiểu nhảy ▶** đủ 5 kiểu, **Cào** bấm 3 lần xem 3 đường khác nhau.
+  5. Vuốt cho bé quay qua lại liên tục, chạy rồi dừng gấp: chân có trượt, thân có giật không.
+  6. Xem lông lúc gió mạnh, lúc tắm xong, và khi camera lại gần / ra xa (số lớp đổi có lộ không).
 - **Dat thử mèo có DNA trong Unity (24/12, nhánh claude/awesome-brown-sb8zd0):**
   1. Pull, mở Unity: lần đầu nhập lại 12 model mèo + 24 ảnh vùng lông + biên dịch shader `ModelSkin`, hơi lâu. Mèo hồng tím thì gửi dòng lỗi shader trong Console.
   2. **Bé đang nuôi sẽ đổi màu** vì DNA giờ mới hiện ra (mã DNA và chỉ số không đổi).
@@ -1322,6 +1329,15 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **24/12/2026 — Mèo cử động có trọng lượng, lông bay theo gió, không xuyên vật cứng** (Dat: "làm nét model và xương, cách di chuyển, cử động, lông da bay trong gió không lỗi. Không đi xuyên vật thể cứng…"; GDD G68, phim `Docs/art/23_meo_cu_dong.mp4`, ảnh `Docs/art/24`–`26`):
+  - **Xương, da:** sửa lúc Unity nhập model, không gen lại. Khớp chân về giữa ống chân, trọng số mịn, thêm 5 xương thịt mềm. Da giữa 2 chân trước trước đây giãn tới 13 lần khi vung chân, giờ nặng nhất khoảng 8 lần ở `Cat_Ultimate_Fire` (cạnh lưới dưới 2 cm, nằm trong lông), đa số dưới 5.
+  - **Chuyển động:** xoay có đà, chân bám đất, 5 kiểu nằm, 6 kiểu nhảy, 3 đường cào, đuôi / tai / thịt có quán tính (GDD G68).
+  - **Lông:** shader `ModelFur` vẽ 5–12 lớp vỏ, sợi ngả theo gió + theo đà.
+  - **Vật cứng:** vườn hỏi collider quanh bé; đi dạo (gốc cây, đá, biển, cột đèn), săn, tháp thì cảnh tự đăng ký vật cản (`MotionSolids`). Chỗ đứng của bé vẫn do luật cũ quyết định, phần này chỉ giữ đầu, đuôi, chân khỏi thò qua. Đang ngồi xích đu thì tạm bỏ qua.
+  - **Đo bằng số trên 12 model** (`Tools/PetPreview`, khoá `log` và `pops`): vào tường 0 mm ở gần hết các dáng (nhiều nhất 8 mm); đi, chạy, nhảy lún đất dưới 1 cm; nằm lún 1–5 cm vào thảm cỏ. Khớp bật trong 1 khung từ tối đa 210 mm còn dưới 30 mm lúc nằm / xoay / đi; lúc tiếp đất ở `Cat_Ultimate_Steel` và `Cat_Ultimate_Water` vẫn còn chỗ 40–90 mm.
+  - **Muốn hơn nữa phải có model mới:** lưới hiện là 1 khối liền nên cánh của Ultimate Ánh Sáng chưa vỗ được, ngón chân và vuốt chưa xoè riêng, hàm chỉ há 1/3.
+  - Test: 1540 logic (31 test mới trong `BodyMotionTests`) + 10 server qua; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt.
+  - Chưa chạy trong Unity thật, chưa đo fps. Phim và ảnh là vẽ thử bằng WebGL với đúng mã chuyển động + shader của game.
 - **24/12/2026 — Hết "thú trắng", DNA hiện rõ trên cả 12 model mèo, 2 hướng Dễ thương / Ngầu** (Dat: "Hiện tôi chỉ thấy mỗi thú trắng, chưa thấy dna… làm nét phần model cho thú. Có 2 hướng… ngầu… và dễ thương… vẫn có thể có cả 2"; GDD G67, ảnh `Docs/art/19`–`22`):
   - **Vì sao trắng:** (1) shader nhận ra vùng lông bằng ngưỡng đo trên ảnh sRGB nhưng game đọc ảnh ở không gian Linear, nên phần lớn lông không được nhuộm; (2) 4 trong 6 màu lông của mèo gần như trắng; (3) model gen không có hoa văn, đa số gene không nối vào đâu.
   - **Bộ lông:** `coat_masks.py` nướng cho mỗi model 2 ảnh vùng (lông, bụng, chóp, vằn, đốm, mặt nạ, vệt trắng) theo xương nên hoa văn không đứt ở đường nối ảnh. `CoatLook` đổi DNA thành màu, shader `ModelSkin` tô, vẽ lại mắt + mũi, má hồng, vệt chiến binh.
