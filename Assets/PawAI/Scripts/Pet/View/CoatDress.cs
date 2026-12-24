@@ -23,6 +23,8 @@ namespace PawAI.Pet.View
         public float FurTile;
 
         private Texture2D _coat, _mark;
+        private Quaternion _eyeRest;
+        private Transform _head;
         private CoatProps _props;
 
         private static readonly Dictionary<string, Texture2D> Cache = new Dictionary<string, Texture2D>();
@@ -82,6 +84,8 @@ namespace PawAI.Pet.View
             {
                 _coat = coat,
                 _mark = mark,
+                _head = head,
+                _eyeRest = Quaternion.Inverse(head.rotation) * new Quaternion(fit.Rotation.X, fit.Rotation.Y, fit.Rotation.Z, fit.Rotation.W),
                 Look = CoatLook.For(dna, stage, form, style),
                 Morph = MorphLook.For(dna, stage, form, new PetStyle(style.Cute * shape, style.Cool * shape)),
             };
@@ -140,6 +144,9 @@ namespace PawAI.Pet.View
             b.PaintedEyes.Add(m);
             b.EyeLook = new Vector4(Look.Pupil, Look.Iris, Look.Liner, Look.Catchlight);
             b.EyeGlow = Look.EyeGlow;
+            b.EyeHead = _head;
+            b.EyeRest = _eyeRest;
+            ModelLids.Aim(b);
         }
 
         private static Texture2D Map(string file, string suffix)

@@ -23,19 +23,22 @@ namespace PawAI.Pet
         public float BlushAmt, PaintAmt, Depth = 1f, Fuzz = 0.8f;
 
         // ---- mắt: mí trên / dưới (1 = tròn như model gốc), nghiêng (khoé ngoài hất lên), mày cau, đồng tử (0,1 khe hẹp … 0,8 tròn to), cỡ mống mắt, kẻ mắt, đốm sáng, tự sáng
-        public float EyeTop = 1f, EyeBottom = 1f, EyeTilt, EyeBrow, Pupil = 0.5f, Iris = 1f, Liner = 0.1f, Catchlight = 1f, EyeGlow;
+        public float EyeTop = 1f, EyeBottom = 1f, EyeTilt, EyeBrow, Pupil = 0.5f, Iris = 1f, Liner = 0.06f, Catchlight = 1f, EyeGlow;
+
+        /// <summary>Cỡ khe mắt so với chuẩn của mèo thật (<see cref="CoatProps.EyeWidth"/>).</summary>
+        public float EyeSize = 1f;
 
         /// <summary>Nửa bề ngang mũi so với khoảng cách 2 mắt.</summary>
         public float NoseSize = 0.13f;
 
-        /// <summary>12 màu mắt của gene EyeColor.</summary>
+        /// <summary>12 màu mắt của gene EyeColor: màu mắt mèo có thật (đồng, hổ phách, vàng, lục, lam), 2 màu hiếm ngả tím và ngả hồng.</summary>
         public static readonly string[] EyeHex =
         {
-            "#2FB3C2", "#E9B23B", "#58A6E6", "#8A5A2E", "#4CC38A", "#A66BFF", "#F28C28", "#F06AA8", "#2E6BD8", "#F4C430", "#8FD3C0", "#B07B4A",
+            "#63B3B0", "#D9A03A", "#74A9DA", "#9A6430", "#74B565", "#8F8BD6", "#DC7A2A", "#C97766", "#4678C4", "#DDBE45", "#A2C48C", "#A98C4A",
         };
 
-        private static readonly string[] SiameseEyes = { "#5AB4F0", "#3F8BE8", "#7CCBF2", "#6FA0F5" };
-        private static readonly string[] GoldEyes = { "#FFC83D", "#FFB02E", "#F7D046", "#C9D84A" };
+        private static readonly string[] SiameseEyes = { "#6FB2E4", "#4F8ED6", "#8AC4E2", "#7C9FE0" };
+        private static readonly string[] GoldEyes = { "#E8B53A", "#DE9630", "#E0C24A", "#BCC552" };
 
         public static CoatLook For(PetDna dna, EvolutionStage stage, AdultForm form, PetStyle style)
         {
@@ -182,12 +185,12 @@ namespace PawAI.Pet
         {
             switch (s)
             {
-                case EyeShape.Round: l.EyeTop = 1.12f; l.EyeBottom = 1.05f; l.Pupil = 0.62f; break;
-                case EyeShape.Almond: l.EyeTop = 0.92f; l.EyeBottom = 0.86f; l.EyeTilt = 0.1f; l.Pupil = 0.46f; break;
-                case EyeShape.Cat: l.EyeTop = 0.98f; l.EyeBottom = 0.92f; l.EyeTilt = 0.18f; l.Pupil = 0.32f; l.Liner = 0.13f; break;
-                case EyeShape.Sleepy: l.EyeTop = 0.62f; l.EyeBottom = 0.98f; l.EyeTilt = -0.03f; l.Pupil = 0.56f; break;
-                case EyeShape.Puppy: l.EyeTop = 1.12f; l.EyeBottom = 1.05f; l.EyeTilt = -0.12f; l.Pupil = 0.7f; break;
-                default: l.EyeTop = 0.8f; l.EyeBottom = 0.78f; l.EyeTilt = 0.24f; l.EyeBrow = 0.25f; l.Pupil = 0.24f; l.Liner = 0.14f; break;
+                case EyeShape.Round: l.EyeTop = 1.06f; l.EyeBottom = 1.04f; l.Pupil = 0.5f; break;
+                case EyeShape.Almond: l.EyeTop = 0.92f; l.EyeBottom = 0.9f; l.EyeTilt = 0.05f; l.Pupil = 0.36f; break;
+                case EyeShape.Cat: l.EyeTop = 0.98f; l.EyeBottom = 0.92f; l.EyeTilt = 0.14f; l.Pupil = 0.24f; l.Liner = 0.075f; break;
+                case EyeShape.Sleepy: l.EyeTop = 0.6f; l.EyeBottom = 0.98f; l.EyeTilt = -0.02f; l.Pupil = 0.42f; break;
+                case EyeShape.Puppy: l.EyeTop = 1.06f; l.EyeBottom = 1.02f; l.EyeTilt = -0.09f; l.Pupil = 0.6f; break;
+                default: l.EyeTop = 0.82f; l.EyeBottom = 0.8f; l.EyeTilt = 0.19f; l.EyeBrow = 0.22f; l.Pupil = 0.18f; l.Liner = 0.08f; break;
             }
         }
 
@@ -196,19 +199,20 @@ namespace PawAI.Pet
             float cute = st.Cute, cool = st.Cool;
 
             // mắt: dễ thương = mở to, đồng tử + đốm sáng to; ngầu = mày cau, đồng tử khe, kẻ mắt dày, mống mắt sáng
-            l.EyeTop *= 1f + 0.16f * cute - 0.06f * cool;
-            l.EyeBottom *= 1f + 0.12f * cute - 0.1f * cool;
+            l.EyeTop *= 1f + 0.08f * cute - 0.06f * cool;
+            l.EyeBottom *= 1f + 0.06f * cute - 0.1f * cool;
             l.EyeBrow = Math.Min(0.75f, l.EyeBrow + 0.55f * Smooth(0.15f, 0.95f, cool) * (1f - 0.35f * cute));
-            l.EyeTilt += 0.1f * cool - 0.05f * cute;
-            l.Pupil = Clamp(l.Pupil * (1f + 0.35f * cute - 0.55f * cool), 0.14f, 0.82f);
+            l.EyeTilt += 0.08f * cool - 0.03f * cute;
+            l.Pupil = Clamp(l.Pupil * (1f + 0.45f * cute - 0.5f * cool), 0.1f, 0.78f);
+            l.EyeSize *= 1f + 0.1f * cute - 0.02f * cool;
             l.Iris *= 1f + 0.1f * cute;
-            l.Liner += 0.02f * cute + 0.1f * cool;
-            l.Catchlight = 0.85f + 0.45f * cute - 0.2f * cool;
+            l.Liner += 0.045f * cool;
+            l.Catchlight = 0.95f + 0.25f * cute - 0.1f * cool;
             l.EyeGlow += 0.45f * cool;
 
             // mặt: má hồng / vệt chiến binh màu hệ (chưa có hệ thì màu nhấn DNA)
             l.Blush = PetColor.Hex("#FF7F7A");
-            l.BlushAmt = Clamp(l.BlushAmt + 0.75f * Smooth(0.35f, 1f, cute) * (1f - 0.6f * cool), 0f, 0.9f);
+            l.BlushAmt = Clamp(l.BlushAmt + 0.55f * Smooth(0.35f, 1f, cute) * (1f - 0.6f * cool), 0f, 0.9f);
             PetColor accent = PetColor.Hex(SpeciesCatalog.AccentColors[Idx(dna.Accent, SpeciesCatalog.AccentColors.Length)]);
             l.WarPaint = stage >= EvolutionStage.Adult && form != AdultForm.None ? PetColor.Hex(BlueprintBuilder.GlowOf(form, "#FFFFFF")) : accent;
             if (Math.Abs(FurPalette.Luma(l.WarPaint) - FurPalette.Luma(l.Fur)) < 0.14f) l.WarPaint = FurPalette.Luma(l.Fur) > 0.5f ? l.WarPaint.Scale(0.45f) : PetColor.Lerp(l.WarPaint, PetColor.White, 0.55f);

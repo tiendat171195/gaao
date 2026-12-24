@@ -39,6 +39,7 @@ CBUFFER_START(UnityPerMaterial)
     half4 _Iris0, _Iris1;
     half4 _EyeShape;
     half4 _EyeLook;
+    float4 _EyeTurn;     // hướng đầu lúc này: quaternion toạ độ nghỉ → thế giới (SpeciesAvatar đặt mỗi khung)
     half _EyeGlow;
     half _Close;
     float4 _NosePos;
@@ -167,12 +168,26 @@ float4 EyeFrame(float3 R, float4 pos, float4 up, float4 nrm)
     return float4(r * up.w, dot(d, up.xyz) * pos.w, dot(d, nrm.xyz) * pos.w, r);
 }
 
+float3 TurnBy(float4 q, float3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+
+// Lông sát mắt của mèo thật: quầng nhạt quanh mí (rõ ở phía trên + dưới), mèo vằn có thêm đường "kẻ mắt" từ khoé ngoài ra má.
+half3 EyeFur(half3 albedo, float3 ck, float open, half fine, half furMask)
+{
+    half band = (half)(smoothstep(-0.62, -0.16, open + (fine - 0.5) * 0.12) * step(abs(ck.z), 1.9)) * furMask;
+    albedo = lerp(albedo, albedo * 1.22h + 0.03h, band * 0.75h);
+    float2 d = ck.xy - float2(1.0, 0.04 + _EyeShape.z), dir = float2(0.96, -0.28);
+    float along = clamp(dot(d, dir), 0.0, 1.05);
+    half line1 = (half)(smoothstep(0.1, 0.0, length(d - dir * along) - 0.1 * (1.0 - along / 1.05) + (fine - 0.5) * 0.08) * step(abs(ck.z), 1.9));
+    return lerp(albedo, _MarkColor.rgb, line1 * furMask * saturate(_CoatAmt.y * 1.4h) * 0.7h);
+}
+
 // Má hồng: dưới - ngoài mỗi mắt; vệt chiến binh: 2 nét vát dưới mắt. ck = khung của mắt gần nhất.
 half3 FaceMarks(half3 albedo, float3 ck, half fine, half furMask)
 {
+    ck *= 0.8;   // toạ độ theo bề ngang mắt; mắt thật nhỏ hơn mắt vẽ cũ nên nới ra cho má hồng + vệt giữ nguyên cỡ
     float2 bl = (ck.xy - float2(0.55, -1.5)) / float2(1.05, 0.72);
     half blush = (half)smoothstep(1.0, 0.0, dot(bl, bl)) * (half)step(abs(ck.z), 2.4) * _Blush.a;
-    albedo = lerp(albedo, albedo * _Blush.rgb * 1.25h + _Blush.rgb * 0.05h, blush * furMask);
+    albedo = lerp(albedo, lerp(albedo * _Blush.rgb * 1.35h, _Blush.rgb * 0.85h, 0.3h), blush * furMask);   // lông sậm vẫn ra hồng chứ không đỏ gắt
     float along = ck.x * 0.94 - ck.y * 0.34, across = ck.y * 0.94 + ck.x * 0.34;
     float slash = min(abs(across + 1.16), abs(across + 1.76)) + (fine - 0.5) * 0.12;
     float len = across < -1.46 ? 0.7 : 0.98;

@@ -1080,6 +1080,7 @@ namespace PawAI.Pet.View
             var eye = new Vector3(1f, Mathf.Lerp(0.12f, 1f, _cm.EyeOpen), 1f);
             foreach (J e in _eyes) e.T.localScale = eye;
             ModelLids.Apply(_built, 1f - _cm.EyeOpen, ref _lidShown);   // model 3D: mí lông khép theo độ mở mắt (chớp, lim dim, ngủ)
+            ModelLids.Aim(_built);
             float glow = _cm.EyeGlow;
             if (Mathf.Abs(glow - _glowShown) > 0.02f)
             {

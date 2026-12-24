@@ -272,6 +272,8 @@ namespace PetPreview
                     }
                     // đứng xoay 3/4 về phía máy (máy nhìn từ −Z)
                     float yaw = ((float?)p["yaw"] ?? (view == "side" ? 90f : view == "face" ? 180f : 145f)) * MathF.PI / 180f, cs = MathF.Cos(yaw), sn = MathF.Sin(yaw);
+                    Quaternion turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw) * back;
+                    z.Props["_EyeTurn"] = new[] { turn.X, turn.Y, turn.Z, turn.W };
                     int col = k % cols, row = k / cols;
                     float px = (col - (cols - 1) / 2f) * gapX, py = (rows - 1 - row) * gapY - (view == "face" ? hb.Y + 0.09f : 0f);
                     float ox = 0f, oz = 0f;

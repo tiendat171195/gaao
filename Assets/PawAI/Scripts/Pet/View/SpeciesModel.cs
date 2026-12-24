@@ -57,6 +57,10 @@ namespace PawAI.Pet.View
             public Vector4 EyeLook;
             public float EyeGlow;
 
+            /// <summary>Quay từ toạ độ nghỉ của lưới sang xương đầu: nhân với hướng xương đầu lúc này ra _EyeTurn (bóng mắt theo góc nhìn).</summary>
+            public Quaternion EyeRest = Quaternion.identity;
+            public Transform EyeHead;
+
             /// <summary>Model 3D: hướng mặt lúc nghỉ đo từ 2 mắt (<see cref="HeadAim"/>) — chuyển động xoay bù cho bé nhìn thẳng.</summary>
             public System.Numerics.Quaternion FaceRest = System.Numerics.Quaternion.Identity;
 

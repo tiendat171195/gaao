@@ -53,6 +53,7 @@ Shader "PawAI/ModelFur"
         _Iris1 ("Iris 1", Color) = (0.9, 0.65, 0.2, 1)
         _EyeShape ("top, bottom, tilt, brow", Vector) = (1, 1, 0, 0)
         _EyeLook ("pupil, iris, liner, catchlight", Vector) = (0.5, 0.8, 0.12, 1)
+        _EyeTurn ("head turn", Vector) = (0, 0, 0, 1)
         _EyeGlow ("Iris glow", Range(0, 3)) = 0
         _NosePos ("Nose rest pos, 1/size", Vector) = (0, 0, 0, 0)
         _NoseColor ("Nose", Color) = (0.86, 0.5, 0.48, 1)

@@ -76,6 +76,7 @@ namespace PetPreview
             public float T, Yaw, Shut;
             public Vector3 Pos, Sway;
             public Vector3[] P, N, C;
+            public Quaternion Head;   // hướng xương đầu (cho bóng mắt)
         }
 
         private static Actor Cast(string meshDir, JObject f)
@@ -167,6 +168,7 @@ namespace PetPreview
             Matrix4x4[] skin = a.Shown.SkinMatrices(MotionSkin.RootMatrix(a.Cm));
             int n = a.D.Pos.Length;
             var s = new Shot { T = t, Shut = MotionMath.Clamp01(1f - a.Cm.EyeOpen), Pos = a.Pos, Yaw = a.Yaw, P = new Vector3[n], N = new Vector3[n], C = a.D.Fur != null ? new Vector3[n] : null, Sway = a.Sway.Lean };
+            Matrix4x4.Decompose(skin[Array.IndexOf(a.M.Order, "head")], out _, out s.Head, out _);
             for (int v = 0; v < n; v++)
             {
                 Vector3 p = Vector3.Zero, q = Vector3.Zero, c = Vector3.Zero;
@@ -332,7 +334,9 @@ namespace PetPreview
         /// <summary>`turn` = cả cảnh xoay thêm bao nhiêu độ (dải ảnh): lông ngả tính trong thế giới nên xoay theo.</summary>
         private static IEnumerable<object> PetMesh(BinaryWriter w, Actor a, Shot s, float[] model, float turn = 0f)
         {
-            a.D.Props = new Dictionary<string, float[]>(a.D.Props) { ["_Close"] = new[] { s.Shut } };   // chớp mắt, ngủ nhắm mắt như ModelLids
+            var spin = new Matrix4x4(model[0], model[4], model[8], 0f, model[1], model[5], model[9], 0f, model[2], model[6], model[10], 0f, 0f, 0f, 0f, 1f);
+            Quaternion h = Quaternion.CreateFromRotationMatrix(spin) * s.Head;
+            a.D.Props = new Dictionary<string, float[]>(a.D.Props) { ["_Close"] = new[] { s.Shut }, ["_EyeTurn"] = new[] { h.X, h.Y, h.Z, h.W } };   // chớp mắt, ngủ nhắm mắt như ModelLids
             return PetPreviewProgram.Write(w, a.File, a.M, a.D, s.P, s.N, s.C, MotionMath.Rotate(MotionMath.Euler(0f, turn, 0f), s.Sway), model);
         }
 

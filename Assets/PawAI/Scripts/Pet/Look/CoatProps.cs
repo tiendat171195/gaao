@@ -86,7 +86,7 @@ namespace PawAI.Pet
                 Vector3 n = Vector3.Normalize(eye.Normal);
                 Vector3 up = Vector3.Normalize(eye.Up - n * Vector3.Dot(eye.Up, n));
                 Vector4 c = rest.Of(eye.Center);
-                p.Vec("_EyePos" + e, c.X, c.Y, c.Z, rest.Half / Math.Max(1e-5f, eye.A));
+                p.Vec("_EyePos" + e, c.X, c.Y, c.Z, rest.Half / Math.Max(1e-5f, WidthOf(eye, a.EyeGap) * l.EyeSize));
                 p.Vec("_EyeUp" + e, up.X, up.Y, up.Z, e == 0 ? -1f : 1f);
                 p.Vec("_EyeNrm" + e, n.X, n.Y, n.Z, AspectOf(eye));
             }
@@ -101,8 +101,14 @@ namespace PawAI.Pet
             return p;
         }
 
-        /// <summary>Cao / rộng của mắt vẽ: theo model nhưng không dẹt quá (mắt gen của vài model chỉ hé).</summary>
-        public static float AspectOf(MorphAnchors.Eye e) => Math.Max(0.62f, Math.Min(0.95f, e.B / Math.Max(1e-5f, e.A)));
+        /// <summary>Nửa bề ngang khe mắt / khoảng cách 2 mắt của mèo thật. Model gen mỗi con một cỡ mắt (0,25 – 0,37), nên kéo hết về gần số này.</summary>
+        public const float EyeWidth = 0.222f;
+
+        /// <summary>Nửa bề ngang khe mắt vẽ: chủ yếu theo chuẩn, giữ lại chút khác nhau của model.</summary>
+        public static float WidthOf(MorphAnchors.Eye e, float gap) => 0.85f * EyeWidth * gap + 0.15f * Math.Min(e.A, 0.3f * gap);
+
+        /// <summary>Cao / rộng của mắt vẽ: gần chuẩn mèo thật, không dẹt theo mắt hé của vài model.</summary>
+        public static float AspectOf(MorphAnchors.Eye e) => 0.5f * 0.78f + 0.5f * Math.Max(0.62f, Math.Min(0.9f, e.B / Math.Max(1e-5f, e.A)));
 
         private void Num(string name, float v) => Items.Add(new Item { Name = name, Value = new Vector4(v, 0f, 0f, 0f), IsFloat = true });
         private void Vec(string name, float x, float y, float z, float w) => Items.Add(new Item { Name = name, Value = new Vector4(x, y, z, w) });

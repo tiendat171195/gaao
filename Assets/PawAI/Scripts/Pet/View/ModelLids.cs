@@ -14,6 +14,7 @@ namespace PawAI.Pet.View
     {
         private static readonly Dictionary<string, EyeLidData> Cache = new Dictionary<string, EyeLidData>();
         private static readonly int CloseId = Shader.PropertyToID("_Close");
+        private static readonly int TurnId = Shader.PropertyToID("_EyeTurn");
         private static Shader _shader;
 
         /// <summary>Đọc (có nhớ đệm) dữ liệu mí của model; null = model này chưa có mí hoặc file hỏng (đã báo log).</summary>
@@ -104,6 +105,16 @@ namespace PawAI.Pet.View
                 if (b.Lids[i].enabled != on) b.Lids[i].enabled = on;
                 if (on) b.LidMats[i].SetFloat(CloseId, close);
             }
+        }
+
+        /// <summary>Báo hướng đầu cho mắt vẽ bằng shader: giác mạc phản chiếu và mống mắt trượt đúng theo góc nhìn. Gọi mỗi khung, sau khi xương đã đặt.</summary>
+        public static void Aim(SpeciesModel.Built b)
+        {
+            if (b == null || b.EyeHead == null || b.PaintedEyes.Count == 0) return;
+            Quaternion q = b.EyeHead.rotation * b.EyeRest;
+            var v = new Vector4(q.x, q.y, q.z, q.w);
+            foreach (Material m in b.PaintedEyes)
+                if (m != null) m.SetVector(TurnId, v);
         }
 
         private static N3 N(Vector3 v) => new N3(v.x, v.y, v.z);

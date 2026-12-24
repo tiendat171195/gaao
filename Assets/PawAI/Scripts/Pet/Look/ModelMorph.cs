@@ -38,8 +38,8 @@ namespace PawAI.Pet
             }
             switch (dna.EyeShape)
             {
-                case EyeShape.Round: m.Eye = 1.06f; break;
-                case EyeShape.Puppy: m.Eye = 1.08f; break;
+                case EyeShape.Round: m.Eye = 1.03f; break;
+                case EyeShape.Puppy: m.Eye = 1.04f; break;
                 case EyeShape.Sharp: m.Eye = 0.97f; break;
             }
             m.Head = 0.89f + dna.HeadSize / 15f * 0.22f;
@@ -57,7 +57,7 @@ namespace PawAI.Pet
             }
 
             // dễ thương: mắt + đầu to, má phính, mõm ngắn, chân lùn; ngầu: gờ mày, tai dài, ngực nở, bờm cổ, chân dài
-            m.Eye *= 1f + 0.2f * cute + 0.02f * cool;
+            m.Eye *= 1f + 0.07f * cute;
             m.Cheek += 0.7f * cute - 0.35f * cool;
             m.Muzzle += 0.55f * cute - 0.2f * cool;
             m.Head *= 1f + 0.07f * cute - 0.03f * cool;

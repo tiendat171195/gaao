@@ -422,5 +422,25 @@ namespace PawAI.Tests
                 StringAssert.Contains(i.Name, cbuffer, i.Name + " thiếu trong CBUFFER");
             }
         }
+
+        [Test]
+        public void EyesStayCatSizedOnEveryModel()
+        {
+            // model gen có mắt to nhỏ lệch nhau (nửa bề ngang 0,25 – 0,37 khoảng cách 2 mắt): mắt vẽ kéo hết về cỡ mèo thật
+            float Width(float a) => CoatProps.WidthOf(new MorphAnchors.Eye { A = a, B = a * 0.6f }, 0.16f) / 0.16f;
+            Assert.Less(Width(0.373f * 0.16f) / Width(0.253f * 0.16f), 1.05f);
+            Assert.That(Width(0.29f * 0.16f), Is.InRange(0.2f, 0.25f));
+            Assert.That(CoatProps.AspectOf(new MorphAnchors.Eye { A = 1f, B = 0.41f }), Is.GreaterThan(0.65f));
+            for (int shape = 0; shape < 6; shape++)
+                foreach (float cute in new[] { 0f, 1f })
+                {
+                    PetDna d = Tabby();
+                    d.EyeShape = (EyeShape)shape;
+                    CoatLook l = CoatLook.For(d, EvolutionStage.Teen, AdultForm.None, new PetStyle(cute, 1f - cute));
+                    Assert.That(l.EyeSize, Is.InRange(0.95f, 1.12f), "dễ thương nhất mắt cũng không phình thành hình dán");
+                    Assert.That(l.Pupil, Is.InRange(0.1f, 0.78f));
+                    Assert.Less(l.Liner, 0.14f, "mí là viền da mảnh");
+                }
+        }
     }
 }
