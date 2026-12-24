@@ -48,9 +48,10 @@ THREE_DIR=<nơi cài three> NODE_PATH=$(npm root -g) node Tools/TowerPreview/sho
 | `wind` | gió `[x, 0, z, sức]` |
 | `solids` | vật cứng: `at`, `size`, `yaw` |
 | `log` | in chỗ da lún sâu nhất vào vật / mặt đất ở từng thời điểm (mm) |
-| `pops` | chỉ đo, không xuất cảnh: khớp bật mạnh nhất trong 1 khung (mm) và cạnh lưới bị kéo giãn nhất |
+| `pops` | chỉ đo, không xuất cảnh: `POP` = khớp bật mạnh nhất trong 1 khung (mm) và cạnh lưới bị kéo giãn nhất; `SINK` = thân, đầu, chân, đuôi chìm sâu nhất dưới mặt đất và lúc cuối (âm = hở) |
+| `hold` | dùng với `pops`: giây nằm yên để đo `GAP` = từng phần cách mặt đất bao nhiêu mm (`nếp` = da pha giữa chân và thân) |
 
-Biến môi trường khi đo: `EDGES=1` in các cạnh giãn nhất kèm trọng số, `TRACE=<xương>` in quãng đi từng khung quanh lúc bật, `JOINTS=1` in khớp đuôi và chân.
+Biến môi trường khi đo: `EDGES=1` in các cạnh giãn nhất kèm trọng số, `TRACE=<xương>` in quãng đi từng khung quanh lúc bật, `JOINTS=1` in khớp đuôi và chân, `DEEP=1` in 10 đỉnh da chìm sâu nhất lúc `hold`.
 Sửa `Scripts/Pet/Motion` xong nên đo lại `log` và `pops` trên cả 12 model: mắt thường không thấy khớp bật trong 1 khung hình trên ảnh tĩnh.
 
 | Cảnh | Xem gì | Ảnh trong `Docs/art` |

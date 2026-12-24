@@ -292,6 +292,8 @@ Bé (Baby / Child) luôn dễ thương: đầu to hơn 30%, chân ngắn hơn, m
     - `BodyTrack` nhận chỗ đứng thật mỗi khung (`CreatureMotion.Place`) → hướng thân có đà, vận tốc, gia tốc. Không gọi thì coi như chạy thẳng.
     - `PawSteps` giữ bàn chân đứng yên trong thế giới; `TailChain` là chuỗi đuôi có quán tính, va đất / tường / thân; `FleshSprings` là lò xo thịt mềm.
     - `BodyFit` đo da thật của model (điểm xa nhất mỗi xương) để hạ người vừa chạm đất và để biết đầu, mông thò ra bao xa.
+    - `GroundSkin` giữ vài chục đỉnh da ngoài cùng của mỗi xương kèm đủ 4 trọng số, hỏi được chỗ thấp nhất lúc đang gập. Da pha giữa chân và thân (nách, háng) nằm ở nhóm `fold_*`, được bẹp nhiều hơn.
+    - `QuadContact` (phần của `QuadMotion`) chạy sau `PoseEase`: nghiêng thân cho ngực và hông cùng chạm (`Level`), nhấc thân / đầu / chân / tai / đuôi đang chìm, trượt bả vai (`Shrug`). `LiftFlow` làm êm phần nâng.
     - `MotionSolids` giữ vật cứng của cảnh. Cảnh mới có vật cản thì gọi `MotionSolids.Set` lúc dựng và `Clear` lúc huỷ (mẫu: `ArenaSolids`).
     - `PoseEase` đỡ khớp nào đổi góc đột ngột lúc ngồi, nằm, lăn; bảng DEV đọc `PopsCaught`.
     - Kiểu nằm `FelineMotion.RestStyle`, kiểu nhảy `CreatureMotion.JumpKind`.
