@@ -346,7 +346,8 @@ namespace PawAI.Garden.View
         }
     }
 
-    /// <summary>Máy thổi bong bóng (Phase 8.3): hộp xanh bạc hà có vòi hồng + tay quay. Chạm = thổi 1 loạt bong bóng (chờ 4 giây).</summary>
+    /// <summary>Máy thổi bong bóng: thùng gỗ sơn bạc hà đai đồng, loa kèn đồng, tay quay (model Toy_BubbleMachine 24/12, garden_build.py). Chạm = quay tay thổi 1 loạt
+    /// bong bóng nối nhau bay ra từ miệng loa (chờ 4 giây).</summary>
     public sealed class BubbleMachineView : MonoBehaviour
     {
         private Transform _crank;
@@ -354,7 +355,10 @@ namespace PawAI.Garden.View
         private float _spin, _cooldown;
 
         public bool Ready => _cooldown <= 0f;
-        public Vector3 Nozzle => transform.position + new Vector3(0f, 0.85f, -0.1f);
+
+        /// <summary>Miệng loa kèn (khớp model) và hướng loa thổi ra: chếch lên, về phía camera.</summary>
+        public Vector3 Nozzle => transform.position + new Vector3(0f, 0.84f, -0.2f);
+        public static readonly Vector3 Blow = new Vector3(0f, 0.55f, -0.83f);
 
         public static BubbleMachineView Create(Transform parent, Vector3 home)
         {
@@ -396,7 +400,7 @@ namespace PawAI.Garden.View
         public void Puff()
         {
             _cooldown = 4f;
-            _spin = 1f;
+            _spin = 1.5f;
         }
 
         private void Update()
@@ -405,22 +409,31 @@ namespace PawAI.Garden.View
             _cooldown -= dt;
             if (_spin <= 0f) return;
             _spin -= dt;
-            _crank.localRotation *= Quaternion.AngleAxis(720f * dt, _crankAxis);
+            _crank.localRotation *= Quaternion.AngleAxis(560f * Mathf.Clamp01(_spin * 2.5f) * dt, _crankAxis);   // chậm dần rồi dừng
         }
     }
 
-    /// <summary>1 bong bóng: vọt lên khỏi vòi rồi lững lờ chìm dần (như bong bóng xà phòng thật), trôi lắc lư, phồng xẹp;
-    /// chạm hoặc bé đớp thì vỡ "póc". Tự vỡ sau 8 giây.</summary>
+    /// <summary>1 bong bóng xà phòng (24/12: vỏ trong loang màu cầu vồng, shader PawAI/Bubble): phồng dần ở miệng loa rồi bay ra, vọt lên, lững lờ chìm dần,
+    /// trôi lắc lư, phồng xẹp; chạm hoặc bé đớp thì vỡ "póc" thành vòng nước nhỏ. Tự vỡ sau 8 giây.</summary>
     public sealed class BubbleView : MonoBehaviour
     {
+        private const float GrowSeconds = 0.4f;
+
+        private static readonly int SeedId = Shader.PropertyToID("_Seed");
+        private static Material _film;
+        private static GlowFx _fx;
+
         private Vector3 _vel;
-        private float _age, _size, _seed, _popT = -1f;
+        private float _age, _size, _seed, _wait, _popT = -1f;
+        private Material _mat;
+        private SphereCollider _col;
 
         public bool Popped => _popT >= 0f;
         public float Height => transform.position.y;
         public Vector3 Ground => new Vector3(transform.position.x, 0f, transform.position.z);
 
-        public static BubbleView Create(Transform parent, Vector3 at, Vector3 velocity, float size, float seed)
+        /// <summary>`delay` = chờ bấy nhiêu giây mới phồng ra ở miệng loa (từng quả nối nhau).</summary>
+        public static BubbleView Create(Transform parent, Vector3 at, Vector3 velocity, float size, float seed, float delay = 0f)
         {
             var go = new GameObject("Bubble");
             go.transform.SetParent(parent, false);
@@ -429,46 +442,91 @@ namespace PawAI.Garden.View
             v._vel = velocity;
             v._size = size;
             v._seed = seed;
-            Prim.Make(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * size, Prim.Hex("#BFEFFF"), smoothness: 0.95f);
-            Prim.Make(PrimitiveType.Sphere, go.transform, new Vector3(0.22f, 0.22f, -0.3f) * size, Vector3.one * size * 0.22f, Color.white, smoothness: 1f);
-            var col = go.AddComponent<SphereCollider>();
-            col.radius = size * 0.8f;   // to hơn hình cho dễ chạm
-            col.isTrigger = true;       // bóng ném bay xuyên qua, chỉ để chạm
+            v._wait = delay;
+            GameObject ball = Prim.Make(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * size, Prim.Hex("#BFEFFF"), smoothness: 0.95f);
+            if (Film() is Material film)
+            {
+                v._mat = new Material(film);
+                v._mat.SetFloat(SeedId, seed);
+                var r = ball.GetComponent<Renderer>();
+                r.sharedMaterial = v._mat;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+            }
+            else Prim.Make(PrimitiveType.Sphere, go.transform, new Vector3(0.22f, 0.22f, -0.3f) * size, Vector3.one * size * 0.22f, Color.white, smoothness: 1f);
+            v._col = go.AddComponent<SphereCollider>();
+            v._col.radius = size * 0.8f;   // to hơn hình cho dễ chạm
+            v._col.isTrigger = true;       // bóng ném bay xuyên qua, chỉ để chạm
+            v._col.enabled = delay <= 0f;
             ToyHandle h = go.AddComponent<ToyHandle>();
             h.Kind = ToyKind.Bubbles;
             h.Bubble = v;
+            go.transform.localScale = Vector3.zero;
             return v;
+        }
+
+        /// <summary>Vỏ bong bóng trong suốt; null = máy không chạy được shader (dùng quả cầu xanh nhạt như trước).</summary>
+        private static Material Film()
+        {
+            if (_film != null) return _film;
+            Shader sh = Shader.Find("PawAI/Bubble");
+            if (sh != null && sh.isSupported) _film = new Material(sh) { name = "Bubble" };
+            return _film;
+        }
+
+        private void OnDestroy()
+        {
+            if (_mat != null) Destroy(_mat);
         }
 
         public void Pop()
         {
             if (Popped) return;
             _popT = 0f;
-            Collider c = GetComponent<Collider>();
-            if (c != null) c.enabled = false;
+            if (_col != null) _col.enabled = false;
+            if (_wait > 0f) return;   // chưa kịp ra khỏi loa
             Sfx.PlayVaried(SoundId.Pop, 0.45f, 0.15f);
+            if (_fx == null) _fx = GlowFx.Create(transform.parent, 80);
+            Vector3 c = transform.position;
+            var film = new Color(0.8f, 0.95f, 1f);
+            _fx.Emit(new Glow { Pos = c, Color = film, EndColor = new Color(0.75f, 0.7f, 1f), Size = _size * 0.95f, EndSize = _size * 1.7f, Life = 0.2f, Shape = GlowShape.Ring, Opacity = 0.15f });
+            for (int i = 0; i < 9; i++)   // giọt xà phòng li ti văng ra rồi rơi
+            {
+                Vector3 d = new Vector3(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.Range(-1f, 1f)).normalized;
+                _fx.Emit(new Glow
+                {
+                    Pos = c + d * _size * 0.5f, Vel = d * UnityEngine.Random.Range(0.3f, 0.9f), Color = film, EndColor = film, Size = UnityEngine.Random.Range(0.016f, 0.032f), EndSize = 0.008f,
+                    Life = UnityEngine.Random.Range(0.25f, 0.45f), Gravity = 3.5f, Drag = 1.5f, Shape = GlowShape.Dot, Opacity = 0.5f,
+                });
+            }
         }
 
         private void Update()
         {
             float dt = Time.deltaTime;
-            if (_popT >= 0f)   // vỡ: phồng to rồi biến mất
+            if (_popT >= 0f)   // vỡ: màng co biến mất ngay, còn vòng nước
             {
-                _popT += dt / 0.12f;
-                transform.localScale = Vector3.one * (1f + _popT * 0.6f) * (1f - Mathf.Clamp01(_popT));
-                if (_popT >= 1f) Destroy(gameObject);
+                Destroy(gameObject);
                 return;
             }
+            if (_wait > 0f)
+            {
+                _wait -= dt;
+                if (_wait > 0f) return;
+                if (_col != null) _col.enabled = true;
+            }
             _age += dt;
+            float grow = Mathf.Clamp01(_age / GrowSeconds);
+            grow = 1f - (1f - grow) * (1f - grow);
             _vel.y = Mathf.MoveTowards(_vel.y, -0.25f, dt * 0.6f);   // vọt lên rồi chìm dần
             _vel.x *= 1f - dt * 0.3f;
             _vel.z *= 1f - dt * 0.3f;
-            Vector3 drift = new Vector3(Mathf.Sin(_age * 1.3f + _seed) * 0.25f, 0f, Mathf.Cos(_age * 1.1f + _seed) * 0.15f);
-            Vector3 p = transform.position + (_vel + drift) * dt;
+            Vector3 drift = new Vector3(Mathf.Sin(_age * 1.3f + _seed) * 0.25f, 0f, Mathf.Cos(_age * 1.1f + _seed) * 0.15f) * grow;
+            Vector3 p = transform.position + (_vel * Mathf.Lerp(0.35f, 1f, grow) + drift) * dt;
             p.y = Mathf.Max(Mathf.Max(GardenGround.Height(p), GardenGround.WaterLevel) + 0.3f, p.y);   // Phase 21: không chìm xuống đất / nước
             transform.position = p;
-            float wob = 1f + Mathf.Sin(_age * 5f + _seed) * 0.06f;
-            transform.localScale = new Vector3(wob, 2f - wob, wob);
+            float wob = 1f + Mathf.Sin(_age * 5f + _seed) * (0.045f + 0.12f * Mathf.Exp(-_age * 2f));   // vừa rời loa rung nhiều, rồi êm dần
+            transform.localScale = new Vector3(wob, 2f - wob, wob) * Mathf.Lerp(0.15f, 1f, grow);
             if (_age > 8f) Pop();
         }
     }
@@ -601,9 +659,8 @@ namespace PawAI.Garden.View
             Sfx.Play(SoundId.Swish, 0.35f, 0.8f);
             for (int i = 0; i < 8; i++)
             {
-                float a = i / 8f * Mathf.PI * 2f;
-                var vel = new Vector3(Mathf.Cos(a) * UnityEngine.Random.Range(0.3f, 0.8f), UnityEngine.Random.Range(0.2f, 0.6f), Mathf.Sin(a) * UnityEngine.Random.Range(0.3f, 0.8f) - 0.3f);
-                _bubbles.Add(BubbleView.Create(transform, _machine.Nozzle + Vector3.up * 0.1f, vel, UnityEngine.Random.Range(0.18f, 0.3f), i * 1.7f));
+                Vector3 vel = BubbleMachineView.Blow * UnityEngine.Random.Range(0.55f, 0.95f) + new Vector3(UnityEngine.Random.Range(-0.5f, 0.5f), UnityEngine.Random.Range(0f, 0.25f), UnityEngine.Random.Range(-0.15f, 0.25f));
+                _bubbles.Add(BubbleView.Create(transform, _machine.Nozzle, vel, i % 3 == 2 ? UnityEngine.Random.Range(0.11f, 0.16f) : UnityEngine.Random.Range(0.19f, 0.32f), i * 1.7f, i * 0.16f));
             }
             _bubbleChase = CanPlay(true);
         }

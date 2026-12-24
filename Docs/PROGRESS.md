@@ -1315,3 +1315,12 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **24/12/2026 — Vườn rau, bãi cát, bong bóng, bảng chỉ đường** (Dat: "vườn rau khó click… thời gian thu hoạch sớm quá… bắt sâu (bằng bé thú)… giỏ đựng trái… trái nhỏ quá… bãi cát chưa giống thật, click vào vẫn có hiệu ứng giả, làm hiệu ứng bé cào cát lắp lại đi… đồ chơi bong bóng xấu… bảng chỉ đường ở đấu trường hiện text sai layout"; GDD G24, G54):
+  - **Khó click:** khối chạm cao 0,8 m của luống trước che luống sau khi nhìn từ camera. Bỏ khối, lấy luống gần điểm chạm trên mặt đất nhất; luống giãn từ 0,8 m lên 1,25 m. Chạm luống thì cây rung, không còn cả luống nảy.
+  - **Trồng lâu hơn:** dâu 8, cà rốt 14, việt quất 24, bí ngô 36 giờ (tưới đều thì một nửa), đất ẩm 1,5 giờ, sâu tới 1 / 2 / 3 / 4 lần mỗi vụ kể cả lúc tắt app. Số quả giữ nguyên nên Coin không đổi. File cũ giữ phần trăm đã lớn (`FarmData.GrowRules`).
+  - **Bé bắt sâu:** chạm luống có sâu là bé ra rình, vồ, có lúc hụt phải rình lại. Sâu vẽ to 1,6 lần.
+  - **Giỏ quả:** `BasketPile` xếp quả từ đáy lên, quả to 1,5–1,7 lần, tối đa 24 quả.
+  - **Bãi cát:** `SandBed` + `SandView` (lưới độ cao, vân `Ground_Sand` dựng bằng `garden_textures.py sand`), model `Garden_SandCorner` chỉ còn đá + cào (`Rake`). Bỏ nảy cả bãi khi chạm. Bé cào từng nhát, lấp hố lại (`GardenHabits.Sand.cs`); bẩn thì cào tre kéo qua cào sạch.
+  - **Bong bóng:** model `Toy_BubbleMachine` (`garden_build.py`), shader `PawAI/Bubble` trong suốt loang màu, bong bóng nối nhau bay ra từ miệng loa.
+  - **Bảng chỉ đường:** "SÂN TẬP" ở cánh trái, "ĐẤU TRƯỜNG" ở cánh phải, biển to 1,4 lần.
+  - Test: 1505 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck 0 lỗi. Chưa chạy trong Unity thật; shader `PawAIBubble` chưa biên dịch thử (không có trình biên dịch shader ở máy làm việc), lỗi thì game tự dùng quả cầu xanh như cũ.

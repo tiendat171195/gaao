@@ -39,7 +39,7 @@ Game nuôi thú ảo 3D cho Android / iOS (Unity 6.3 LTS, URP, C#). Plan: `Docs/
 | Chạm **máy bong bóng** / chạm bong bóng | Thổi 8 bong bóng, thú nhảy đớp / bong bóng vỡ |
 | Chạm **ghế gỗ** · **đèn lồng** · **cối xay gió** · **vòm hoa** | Thú ra ghế ngồi · đèn lấp lánh, thú ngước nhìn · thú ra ăn túi bánh (mỗi ngày 1 túi) · bướm bay tới rủ thú đuổi |
 | Kéo quả táo từ **khay ở chòi ăn** (bên trái) thả lên thú | Cho ăn. No rồi thì thú lắc đầu |
-| Chạm **luống đất** ở vườn rau (trước chòi ăn) | Luống trống: chọn hạt để gieo · đang lớn + đất khô: tưới · có ngôi sao lấp lánh: hái quả vào giỏ |
+| Chạm **luống đất** ở vườn rau (trước chòi ăn) | Luống trống: chọn hạt để gieo · có sâu: gọi bé ra bắt · đang lớn + đất khô: tưới · có ánh lấp lánh: hái quả vào giỏ |
 | Chạm **giỏ quả** (cạnh khay táo) | Chọn quả cho thú ăn: thú chạy ra giỏ ăn, mỗi loại quả 1 tác dụng · **Nấu món** (2 quả → 1 món) · **Hộp món** (cho bé ăn món đã nấu) (Phase 13) |
 | Chạm vào khay đồ ăn | Thú chạy tới chòi ăn |
 | Chạm vào **quầy hàng** (góc trái phía trước vườn) | Mở quầy: thức ăn, pháo hoa / đèn trời, thuốc / vitamin / nước tăng lực, túi đồ |
@@ -179,15 +179,15 @@ Số ngưỡng nằm ở `ExpressionConfig` (C# thuần), chỉnh được khôn
 
 ## Vườn rau (Phase 10.2)
 
-- **3 luống đất** trước chòi ăn (góc trái phía trước). Chạm luống trống để gieo hạt, đất khô thì chạm để tưới, có ngôi sao lấp lánh là chín: chạm để hái.
-- Cây lớn theo giờ thật, kể cả lúc tắt app. Đất ẩm (sẫm màu) thì lớn nhanh gấp đôi trong 2 giờ. Gieo xong là tưới luôn. Cây không héo: chín rồi thì chờ bạn hái.
+- **3 luống đất** cạnh góc cát, cách nhau 1,25 m. Chạm luống trống để gieo hạt, đất khô thì chạm để tưới, có sâu thì chạm để bé ra bắt, có ánh lấp lánh là chín: chạm để hái.
+- Cây lớn theo giờ thật, kể cả lúc tắt app. Đất ẩm (sẫm màu) thì lớn nhanh gấp đôi trong 1,5 giờ. Gieo xong là tưới luôn. Giữa chừng sâu bò tới vài lần, có sâu thì cây lớn chậm một nửa tới khi bé bắt. Cây không héo: chín rồi thì chờ bạn hái.
 
-  | Cây | Chín sau (tưới đều) | Bé ăn 1 quả |
-  |---|---|---|
-  | Dâu tây | 1,5 giờ (45 phút) | no + vui hẳn |
-  | Cà rốt | 3 giờ (1,5 giờ) | no + năng lượng |
-  | Việt quất | 6 giờ (3 giờ) | no + vui + tập Tốc độ |
-  | Bí ngô | 10 giờ (5 giờ) | rất no + tập Sức mạnh |
+  | Cây | Chín sau (tưới đều) | Số lần sâu tới | Bé ăn 1 quả |
+  |---|---|---|---|
+  | Dâu tây | 8 giờ (4 giờ) | 1 | no + vui hẳn |
+  | Cà rốt | 14 giờ (7 giờ) | 2 | no + năng lượng |
+  | Việt quất | 24 giờ (12 giờ) | 3 | no + vui + tập Tốc độ |
+  | Bí ngô | 36 giờ (18 giờ) | 4 | rất no + tập Sức mạnh |
 
 - Quả hái được vào **giỏ quả** cạnh khay táo. Chạm giỏ, chọn quả: bé chạy ra ăn. Ăn quả tính là 1 lần cho ăn.
 - Hạt giống: nhặt khi săn quái, quà tình thân, quà lên Teen (quầy không bán, 22/12). Lần đầu được tặng 3 hạt dâu tây + 2 hạt cà rốt.

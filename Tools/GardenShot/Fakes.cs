@@ -62,6 +62,9 @@ namespace PawAI.Garden.View
     {
         public event Action<PawAI.Core.ToiletMess> MessMade { add { } remove { } }
         public bool ToiletSignal => false;
+        public Func<SandView> Sand { get; set; }
+        public Vector3? PetAt => null;
+        public bool PlaySand() => false;
     }
 
     /// <summary>Chữ 3D trên biển: không vẽ (engine.js không có phông), chỉ giữ chỗ.</summary>

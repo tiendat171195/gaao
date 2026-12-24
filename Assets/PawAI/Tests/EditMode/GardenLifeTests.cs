@@ -145,19 +145,20 @@ namespace PawAI.Tests
             var f = new GardenFixture();
             FarmService farm = Farm(f);
             farm.Plant(0, CropKind.Carrot);
-            Assert.AreEqual(0, farm.RollPests(5.0, () => 0.0), "vừa gieo: sâu chưa bò tới");
-            f.Time.Advance(TimeSpan.FromHours(0.5));   // ẩm: 1 giờ lớn / 3 giờ = mầm
+            Assert.IsFalse(farm.CanGetPest(0), "vừa gieo: sâu chưa bò tới");
+            f.Time.Advance(TimeSpan.FromHours(1.5));   // ẩm: 3 giờ lớn / 14 giờ = mầm
             Assert.AreEqual(PlotStage.Sprout, farm.Stage(0));
-            Assert.AreEqual(0, farm.RollPests(1.0, () => 0.99), "xui thì không có");
-            Assert.AreEqual(1, farm.RollPests(1.0, () => 0.0), "mầm nhú: sâu bò tới, luống trống thì không");
+            Assert.IsFalse(farm.HasPest(0), "mầm vừa nhú: chưa tới lượt sâu");
+            Assert.IsTrue(farm.AddPest(0));
+            Assert.IsFalse(farm.AddPest(1), "luống trống thì không có sâu");
             Assert.IsTrue(farm.HasPest(0));
             Assert.AreEqual(0, farm.PestPlot);
-            Assert.AreEqual(0, farm.RollPests(1.0, () => 0.0), "1 luống 1 con thôi");
+            Assert.IsFalse(farm.AddPest(0), "1 luống 1 con thôi");
 
             var clean = new GardenFixture();
             FarmService other = Farm(clean);
             other.Plant(0, CropKind.Carrot);
-            clean.Time.Advance(TimeSpan.FromHours(0.5));
+            clean.Time.Advance(TimeSpan.FromHours(1.5));
             f.Time.Advance(TimeSpan.FromHours(1));
             clean.Time.Advance(TimeSpan.FromHours(1));
             Assert.Less(farm.Progress01(0), other.Progress01(0), "sâu gặm lá: cây lớn chậm hơn");
@@ -191,7 +192,7 @@ namespace PawAI.Tests
             f.Pets.SetNeedForDebug(NeedType.Energy, 90f);
             f.Pets.SetNeedForDebug(NeedType.Satiety, 90f);
             FarmService farm = Farm(f);
-            var c = new GardenChores(farm, f.Pets) { InGarden = () => true, Roll = () => 0.99 };
+            var c = new GardenChores(farm, f.Pets);
             return (f, farm, c);
         }
 
@@ -227,9 +228,8 @@ namespace PawAI.Tests
         {
             var (f, farm, c) = Chores();
             farm.Plant(0, CropKind.Carrot);
-            f.Time.Advance(TimeSpan.FromHours(0.5));
-            c.Roll = () => 0.0;
-            c.Tick(GardenChores.PestRollSeconds + 1f);   // sâu bò tới
+            f.Time.Advance(TimeSpan.FromHours(1.5));
+            farm.AddPest(0);
             Assert.IsTrue(farm.HasPest(0));
             c.Tick(c.Config.BugNoticeSeconds + 1f);
             bool toilet = true;
@@ -240,6 +240,19 @@ namespace PawAI.Tests
             Assert.AreEqual(HabitKind.None, c.Next(), "mệt lả: không làm việc vườn");
             f.Pets.SetNeedForDebug(NeedType.Energy, 90f);
             Assert.AreEqual(HabitKind.CatchBug, c.Next(), "có sâu: bé ra bắt");
+        }
+
+        [Test]
+        public void Chores_AskBug_GoesRightAfterCurrentTask()
+        {
+            var (f, farm, c) = Chores();
+            farm.Plant(0, CropKind.Carrot);
+            f.Time.Advance(TimeSpan.FromHours(1.5));
+            farm.AddPest(0);
+            c.Tick(1f);
+            Assert.AreEqual(HabitKind.None, c.Next(), "sâu vừa tới: bé chưa để ý");
+            c.AskBug();
+            Assert.AreEqual(HabitKind.CatchBug, c.Next(), "bạn chỉ con sâu lúc bé bận: rảnh cái là ra bắt");
         }
 
         // ------------------------------------------------------------------ đi vệ sinh

@@ -12,6 +12,9 @@ namespace PawAI.Garden
 
         /// <summary>Số giờ lớn tới lúc chín (đất khô). Đất ướt lớn nhanh hơn (FarmConfig.WaterSpeed).</summary>
         public float GrowHours;
+
+        /// <summary>Mỗi vụ sâu bò tới bấy nhiêu lần (rải đều lúc cây từ mầm tới gần chín).</summary>
+        public int Pests;
         public int Yield;
         public int PackPrice;
         public int PackSeeds;
@@ -29,9 +32,10 @@ namespace PawAI.Garden
     {
         public int PlotCount = 3;
 
-        /// <summary>Đất còn ẩm thì cây lớn nhanh gấp bấy nhiêu lần; mỗi lần tưới ẩm bấy nhiêu giờ (gieo xong là tưới luôn).</summary>
+        /// <summary>Đất còn ẩm thì cây lớn nhanh gấp bấy nhiêu lần; mỗi lần tưới ẩm bấy nhiêu giờ (gieo xong là tưới luôn).
+        /// 24/12 (Dat: "thu hoạch sớm quá, kéo dài hơn cho người chơi tưới nước, bắt sâu"): cây lớn 8–36 giờ, đất ẩm 1,5 giờ.</summary>
         public float WaterSpeed = 2f;
-        public float WaterHours = 2f;
+        public float WaterHours = 1.5f;
 
         /// <summary>Mở vườn rau lần đầu được tặng (chỉ số = CropKind): 3 hạt dâu tây + 2 hạt cà rốt để gieo thử ngay.</summary>
         public int[] StarterSeeds = { 3, 2, 0, 0 };
@@ -39,30 +43,33 @@ namespace PawAI.Garden
         /// <summary>Giỏ quả chứa tối đa bấy nhiêu quả mỗi loại (đầy thì hái tiếp không vào giỏ được).</summary>
         public int BasketMaxPerKind = 20;
 
-        /// <summary>Sâu (16/12): mỗi luống đang lớn có bấy nhiêu lần sâu bò tới mỗi giờ (trời mưa sâu trốn). Có sâu thì cây lớn chậm lại.</summary>
-        public float PestPerHour = 0.35f;
+        /// <summary>Có sâu thì cây lớn chậm còn bấy nhiêu, tới khi bé bắt. Sâu tới lần đầu / lần cuối trong khoảng này của đời cây (0..1).</summary>
         public float PestSlow = 0.5f;
+        public float PestFrom = 0.2f, PestTo = 0.88f;
+
+        /// <summary>Số giờ lớn của từng loại trước 24/12 (chỉ số = CropKind): đổi luống đang lớn trong file lưu cũ sang luật mới, giữ nguyên phần đã lớn.</summary>
+        public float[] OldGrowHours = { 1.5f, 3f, 6f, 10f };
 
         public readonly CropDef[] Crops =
         {
             new CropDef
             {
-                Kind = CropKind.Strawberry, Name = CropNames.Of(CropKind.Strawberry), GrowHours = 1.5f, Yield = 3, PackPrice = 25, PackSeeds = 3,
+                Kind = CropKind.Strawberry, Name = CropNames.Of(CropKind.Strawberry), GrowHours = 8f, Pests = 1, Yield = 3, PackPrice = 25, PackSeeds = 3,
                 Satiety = 15f, Mood = 12f, Effect = "ngọt lịm: bé vui hẳn",
             },
             new CropDef
             {
-                Kind = CropKind.Carrot, Name = CropNames.Of(CropKind.Carrot), GrowHours = 3f, Yield = 3, PackPrice = 35, PackSeeds = 3,
+                Kind = CropKind.Carrot, Name = CropNames.Of(CropKind.Carrot), GrowHours = 14f, Pests = 2, Yield = 3, PackPrice = 35, PackSeeds = 3,
                 Satiety = 25f, Energy = 12f, Mood = 3f, Effect = "giòn rụm: bé khỏe khoắn (+năng lượng)",
             },
             new CropDef
             {
-                Kind = CropKind.Blueberry, Name = CropNames.Of(CropKind.Blueberry), GrowHours = 6f, Yield = 4, PackPrice = 45, PackSeeds = 3,
+                Kind = CropKind.Blueberry, Name = CropNames.Of(CropKind.Blueberry), GrowHours = 24f, Pests = 3, Yield = 4, PackPrice = 45, PackSeeds = 3,
                 Satiety = 12f, Mood = 6f, Train = TrainingAxis.Speed, TrainPoints = 2f, Effect = "bé nhanh nhẹn (tập Tốc độ)",
             },
             new CropDef
             {
-                Kind = CropKind.Pumpkin, Name = CropNames.Of(CropKind.Pumpkin), GrowHours = 10f, Yield = 2, PackPrice = 60, PackSeeds = 2,
+                Kind = CropKind.Pumpkin, Name = CropNames.Of(CropKind.Pumpkin), GrowHours = 36f, Pests = 4, Yield = 2, PackPrice = 60, PackSeeds = 2,
                 Satiety = 40f, Mood = 5f, Train = TrainingAxis.Strength, TrainPoints = 3f, Effect = "no lâu, bé khỏe mạnh (tập Sức mạnh)",
             },
         };
@@ -70,6 +77,9 @@ namespace PawAI.Garden
 
     /// <summary>Luống đất đang ở giai đoạn nào (View dựng hình theo đây).</summary>
     public enum PlotStage { Empty = 0, Seeded = 1, Sprout = 2, Growing = 3, Ripe = 4 }
+
+    /// <summary>Nhờ bé làm việc vườn: đang ra làm / đang bận, xong sẽ ra / đang ngủ / không nhờ được (chưa có bé, bé ốm).</summary>
+    public enum PetHelp { Nobody = 0, Going = 1, Later = 2, Asleep = 3 }
 
     public enum FarmResult { Ok = 0, BadPlot = 1, NotEmpty = 2, NoSeed = 3, Empty = 4, NotRipe = 5, AlreadyWet = 6, Ripe = 7, NotEnoughCoins = 8, BasketFull = 9 }
 
@@ -115,7 +125,7 @@ namespace PawAI.Garden
 
     /// <summary>
     /// Vườn rau (Phase 10.2, C# thuần): gieo hạt vào luống, cây lớn theo giờ thật (cả lúc tắt app), tưới thì lớn nhanh gấp đôi
-    /// trong 2 giờ, chín thì hái vào giỏ quả cạnh chòi ăn; bé ăn quả thì được no + tác dụng riêng của từng loại
+    /// trong 1,5 giờ, giữa chừng sâu bò tới vài lần (bé rình rồi vồ), chín thì hái vào giỏ quả cạnh chòi ăn; bé ăn quả thì được no + tác dụng riêng của từng loại
     /// (dâu tây: vui, cà rốt: năng lượng, việt quất: tập Tốc độ, bí ngô: no lâu + tập Sức mạnh). Hạt mua ở quầy hàng,
     /// săn quái cũng rơi hạt (Phase 10.3). Không có héo / chết cây: để lâu quả vẫn chờ bạn hái.
     /// Lớn = tính lại từ mốc thời gian đã lưu nên không cần lưu mỗi giây; giờ máy lùi thì cây đứng yên (không tụt).
@@ -170,8 +180,29 @@ namespace PawAI.Garden
                     for (int i = 0; i < kinds && i < _cfg.StarterSeeds.Length; i++) f.Seeds[i] += Math.Max(0, _cfg.StarterSeeds[i]);
                     _pets.Save();
                 }
+                if (f.GrowRules < 1) Upgrade(f);
                 return f;
             }
+        }
+
+        /// <summary>File lưu trước 24/12: tính nốt phần lớn theo số giờ cũ rồi đổi sang số giờ mới (cây chín vẫn chín, lớn nửa chừng vẫn nửa chừng).</summary>
+        private void Upgrade(FarmData f)
+        {
+            f.GrowRules = 1;
+            DateTime now = _time.UtcNow;
+            foreach (PlotState p in f.Plots)
+            {
+                if (!p.Planted || (int)p.Crop >= _cfg.OldGrowHours.Length) continue;
+                double old = _cfg.OldGrowHours[(int)p.Crop], dt = Math.Max(0.0, (now - p.UpdatedUtc).TotalHours);
+                double wet = Math.Max(0.0, Math.Min(dt, (p.WetUntilUtc - p.UpdatedUtc).TotalHours));
+                double k = Math.Min(1.0, (p.GrownHours + (dt + wet) * (p.Pest ? _cfg.PestSlow : 1.0)) / old);
+                CropDef d = Def(p.Crop);
+                p.GrownHours = k * d.GrowHours;
+                if (now > p.UpdatedUtc) p.UpdatedUtc = now;
+                p.PestsCome = 0;
+                while (p.PestsCome < d.Pests && PestPoint(p, d, p.PestsCome) <= k) p.PestsCome++;   // các lần sâu đã qua thì thôi
+            }
+            _pets.Save();
         }
 
         public int Seeds(CropKind kind) => Data?.Seeds[(int)kind] ?? 0;
@@ -248,19 +279,17 @@ namespace PawAI.Garden
             }
         }
 
-        /// <summary>Lúc luống này chín (UTC) nếu không tưới thêm: đất còn ẩm thì lớn nhanh tới lúc khô. null = luống trống.</summary>
-        public DateTime? RipeAtUtc(int i)
+        /// <summary>
+        /// Lúc luống này chín (UTC) nếu không tưới thêm: đất còn ẩm thì lớn nhanh tới lúc khô, đang có sâu thì lớn chậm. null = luống trống.
+        /// `newPests` = tính cả các lần sâu sắp tới mà không ai bắt (đúng lúc chín thật khi tắt app: dùng hẹn thông báo).
+        /// </summary>
+        public DateTime? RipeAtUtc(int i, bool newPests = false)
         {
             PlotState p = Plot(i);
             if (p == null || !p.Planted) return null;
             DateTime now = _time.UtcNow;
-            double left = Def(p.Crop).GrowHours - p.GrownHours;
-            if (left <= 1e-9) return now;
-            double wet = Math.Max(0.0, (p.WetUntilUtc - now).TotalHours);
-            double slow = p.Pest ? _cfg.PestSlow : 1.0;   // có sâu: lớn chậm tới khi bắt
-            double speed = Math.Max(1.0, _cfg.WaterSpeed) * slow;
-            if (left <= wet * speed) return now.AddHours(left / speed);
-            return now.AddHours(wet + (left - wet * speed) / slow);
+            var s = new Growth { Grown = p.GrownHours, Pest = p.Pest, Come = p.PestsCome };
+            return now.AddHours(Run(p, ref s, now, double.PositiveInfinity, newPests));
         }
 
         /// <summary>Còn bao lâu nữa luống này chín (theo giờ của game). null = luống trống.</summary>
@@ -281,7 +310,7 @@ namespace PawAI.Garden
                 for (int i = 0; i < _cfg.PlotCount; i++)
                 {
                     if (IsRipe(i)) continue;
-                    DateTime? t = RipeAtUtc(i);
+                    DateTime? t = RipeAtUtc(i, true);
                     if (t.HasValue && (!best.HasValue || t.Value < best.Value)) best = t;
                 }
                 return best;
@@ -300,6 +329,8 @@ namespace PawAI.Garden
             f.Seeds[(int)kind]--;
             p.Planted = true;
             p.Pest = false;
+            p.PestsCome = 0;
+            p.PestSeed = (int)(now.Ticks / TimeSpan.TicksPerSecond % 100000) * 7 + i;
             p.Crop = kind;
             p.GrownHours = 0;
             p.UpdatedUtc = now;
@@ -359,6 +390,7 @@ namespace PawAI.Garden
             f.Harvests++;
             p.Planted = false;
             p.Pest = false;
+            p.PestsCome = 0;
             p.GrownHours = 0;
             Changed(i, "hái " + count + " " + def.Name + " ở luống " + (i + 1));
             _bus.Publish(new CropHarvested(def.Kind, count));
@@ -384,6 +416,14 @@ namespace PawAI.Garden
             }
         }
 
+        /// <summary>Lần sâu thứ k (0..) bò tới lúc cây lớn được bấy nhiêu phần (0..1): rải đều từ PestFrom tới PestTo, mỗi vụ lệch 1 chút.</summary>
+        private double PestPoint(PlotState p, CropDef d, int k)
+        {
+            double step = (_cfg.PestTo - _cfg.PestFrom) / Math.Max(1, d.Pests);
+            uint h = (uint)(p.PestSeed * 31 + k * 7919 + 17) * 2654435761u;
+            return _cfg.PestFrom + step * (k + 0.5 + 0.6 * ((h >> 8) / 16777216.0 - 0.5));
+        }
+
         /// <summary>Sâu chỉ bò tới cây đã nhú mầm, chưa chín.</summary>
         public bool CanGetPest(int i)
         {
@@ -398,23 +438,6 @@ namespace PawAI.Garden
             Data.Plots[i].Pest = true;   // Plot(i) đã tính lớn tới bây giờ: từ đây cây lớn chậm
             Changed(i, "sâu bò tới luống " + (i + 1));
             return true;
-        }
-
-        /// <summary>
-        /// Đã qua `hours` giờ (đang mở vườn, trời không mưa): mỗi luống đang lớn có thể có sâu bò tới. `roll` = số ngẫu nhiên 0..1 cho từng luống.
-        /// Trả số luống vừa có sâu.
-        /// </summary>
-        public int RollPests(double hours, Func<double> roll)
-        {
-            if (Data == null || hours <= 0.0 || roll == null) return 0;
-            double chance = 1.0 - Math.Exp(-_cfg.PestPerHour * hours);
-            int n = 0;
-            for (int i = 0; i < _cfg.PlotCount; i++)
-            {
-                if (!CanGetPest(i)) continue;
-                if (roll() < chance && AddPest(i)) n++;
-            }
-            return n;
         }
 
         /// <summary>Bắt sâu ở luống i (bé vồ hoặc bạn nhặt): cây lớn lại bình thường.</summary>
@@ -523,16 +546,57 @@ namespace PawAI.Garden
 
         // ------------------------------------------------------------------
 
-        /// <summary>Tính lớn từ lần cuối tới `now`: phần thời gian đất còn ẩm lớn nhanh gấp WaterSpeed lần.</summary>
+        private struct Growth
+        {
+            public double Grown;
+            public bool Pest;
+            public int Come;
+        }
+
+        /// <summary>Tính lớn từ lần cuối tới `now` (cả lúc tắt app): đất ẩm lớn nhanh, có sâu lớn chậm, tới mốc thì sâu bò tới.</summary>
         private void Grow(PlotState p, DateTime now)
         {
             if (!p.Planted || now <= p.UpdatedUtc) return;   // giờ máy lùi: cây đứng yên, không tụt
-            double dt = (now - p.UpdatedUtc).TotalHours;
-            double wet = Math.Max(0.0, Math.Min(dt, (p.WetUntilUtc - p.UpdatedUtc).TotalHours));
-            double grow = (dt - wet) + wet * Math.Max(1.0, _cfg.WaterSpeed);
-            if (p.Pest) grow *= _cfg.PestSlow;   // sâu gặm lá: lớn chậm
-            p.GrownHours = Math.Min(Def(p.Crop).GrowHours, p.GrownHours + grow);
+            var s = new Growth { Grown = p.GrownHours, Pest = p.Pest, Come = p.PestsCome };
+            Run(p, ref s, p.UpdatedUtc, (now - p.UpdatedUtc).TotalHours, true);
+            p.GrownHours = s.Grown;
+            p.Pest = s.Pest;
+            p.PestsCome = s.Come;
             p.UpdatedUtc = now;
+        }
+
+        /// <summary>
+        /// Cho cây lớn từ `from` tối đa `hours` giờ, chia đoạn ở lúc đất khô và lúc sâu tới (`newPests`). Trả số giờ đã chạy: dừng sớm khi chín.
+        /// Con trước chưa bắt mà tới mốc sau thì vẫn 1 con (1 luống 1 con).
+        /// </summary>
+        private double Run(PlotState p, ref Growth s, DateTime from, double hours, bool newPests)
+        {
+            CropDef d = Def(p.Crop);
+            double need = d.GrowHours, wet = (p.WetUntilUtc - from).TotalHours, t = 0.0;
+            while (t < hours && s.Grown < need - 1e-9)
+            {
+                bool bug = newPests && s.Come < d.Pests;
+                double goal = bug ? Math.Max(s.Grown, Math.Min(need, PestPoint(p, d, s.Come) * need)) : need;
+                double speed = (t < wet ? Math.Max(1.0, _cfg.WaterSpeed) : 1.0) * (s.Pest ? _cfg.PestSlow : 1.0);
+                double end = t < wet ? Math.Min(wet, hours) : hours, reach = t + (goal - s.Grown) / speed;
+                if (reach > end)
+                {
+                    s.Grown += (end - t) * speed;
+                    t = end;
+                    continue;
+                }
+                s.Grown = goal;
+                t = reach;
+                if (!bug) break;
+                s.Come++;
+                if (goal < need) s.Pest = true;
+            }
+            if (s.Grown >= need - 1e-9)
+            {
+                s.Grown = need;
+                s.Pest = false;   // chín rồi thì sâu bỏ đi
+            }
+            return t;
         }
 
         private void Changed(int plot, string what)

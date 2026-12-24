@@ -2,7 +2,7 @@
 Ảnh nền lặp liền (mỗi vật sát mép được chép sang mép đối diện), alpha = độ cao để shader trộn mép tự nhiên (sỏi nhô lên trước, cỏ trùm mép lối đi).
 Không dùng ảnh ngoài nên không vướng bản quyền.
 
-  blender -b --factory-startup -P Tools/Blender/garden_textures.py -- <thư mục ra> [grass] [dirt] [pebble] [rock] [surface] [caustics] [--size 1024] [--samples 48]
+  blender -b --factory-startup -P Tools/Blender/garden_textures.py -- <thư mục ra> [grass] [dirt] [pebble] [rock] [surface] [caustics] [sand] [--size 1024] [--samples 48]
 """
 import bpy, sys, math, os, time
 import numpy as np
@@ -579,7 +579,35 @@ def caustics(out):
     print('GHI', im.filepath_raw, 'trung bình', round(float(v.mean()), 3), flush=True)
 
 
-JOBS = {'grass': grass, 'dirt': dirt, 'pebble': pebble, 'rock': rock, 'surface': surface, 'caustics': caustics}
+def sand(out):
+    """Cát góc vệ sinh (24/12), ô 0,65 m: từng hạt 1–2 mm (thạch anh trong, vàng, nâu, vài hạt đen), đám ẩm đậm nhạt cỡ vài cm, sạn + vụn vỏ sò thưa. Alpha = độ cao."""
+    rng, n = np.random.default_rng(240), SIZE
+    idx, f1, _, dx, dy = cells(rng, n, n // 4, warp=(fnoise(rng, n, n // 16, n // 5, 0.5) * 0.12, fnoise(rng, n, n // 16, n // 5, 0.5) * 0.12))
+    k = (n // 4) ** 2
+    pal = np.stack([lin(c) for c in ('#E2CB9C', '#D2B27C', '#F3E6C6', '#BE9A66', '#A87F52', '#FBF5E6', '#6E5A47')])
+    kind = rng.choice(len(pal), k, p=[0.33, 0.26, 0.17, 0.12, 0.06, 0.035, 0.025])
+    col = pal[kind] * rng.uniform(0.86, 1.12, (k, 1))
+    top = rng.uniform(0.35, 1.0, k)                          # hạt nằm cao / thấp khác nhau
+    dome = np.clip(1 - (f1 / 0.72) ** 2, 0, 1)
+    h = dome * 0.5 + top[idx] * 0.5
+    rgb = col[idx] * (0.62 + 0.5 * h)[..., None]
+    rgb *= (1 + 0.14 * np.clip(-dx * 0.7 + dy * 0.7, -1, 1))[..., None]                   # mỗi hạt sáng 1 phía
+    big, mid = fnoise(rng, n, 1, 6, 1.0), fnoise(rng, n, 7, 40, 0.8)
+    rgb *= (1 + 0.055 * big + 0.05 * mid)[..., None] * np.stack([1 + 0.008 * big, np.ones_like(big), 1 - 0.018 * big], -1)
+    height = 0.42 + 0.16 * h + 0.045 * big + 0.075 * mid
+    idx, f1, _, dx, dy = cells(rng, n, 26, stretch=1.25)     # sạn + vụn vỏ sò
+    k = 26 * 26
+    r, on = rng.uniform(0.05, 0.13, k), rng.random(k) < 0.42
+    m = np.clip((r[idx] - f1) * 22, 0, 1) * on[idx]
+    bit = np.stack([lin(c) for c in ('#F6EEDC', '#8F806C', '#C99B78', '#5F564C')])[rng.integers(0, 4, k)]
+    lit = np.clip(1 - (f1 / r[idx]) ** 2, 0, 1)
+    rgb = rgb * (1 - m[..., None]) + bit[idx] * ((0.72 + 0.4 * lit) * (1 + 1.5 * (dy - dx)))[..., None] * m[..., None]
+    rgb *= (1 - 0.3 * np.clip((r[idx] * 1.7 - f1) * 14, 0, 1) * on[idx] * (1 - m))[..., None]     # viền tối quanh sạn
+    height += m * (0.14 + 0.2 * lit)
+    pack(out, 'Ground_Sand', rgb, height, 0.43)
+
+
+JOBS = {'sand': sand, 'grass': grass, 'dirt': dirt, 'pebble': pebble, 'rock': rock, 'surface': surface, 'caustics': caustics}
 
 if __name__ == '__main__':
     out = ARGV[0]

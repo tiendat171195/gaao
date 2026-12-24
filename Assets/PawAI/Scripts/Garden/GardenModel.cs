@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 
@@ -49,11 +50,33 @@ namespace PawAI.Garden
         public readonly List<Vector2> FarmPlots = new List<Vector2>();
         public readonly List<Vector2> FarmStands = new List<Vector2>();
         public Vector2 FarmBasket;
+
+        /// <summary>Khoảng cách giữa 2 luống rau (m) và nửa bề dài luống (khớp FarmView.RowLength).</summary>
+        public const float FarmPitch = 1.25f, FarmHalfRow = 1.55f;
+
+        /// <summary>
+        /// Chạm mặt đất ở `p` thì trúng luống nào, -1 = ngoài vườn rau. Lấy luống GẦN NHẤT nên không có khe chết giữa 2 luống; ngón tay thường nhắm
+        /// vào thân cây (cao hơn đất) nên điểm chạm rơi ra sau luống 1 chút: trừ lại `lean`.
+        /// </summary>
+        public int FarmRowAt(Vector2 p, float lean = 0.12f)
+        {
+            int best = -1;
+            float bestD = FarmPitch * 0.6f;
+            for (int i = 0; i < FarmPlots.Count; i++)
+            {
+                if (Math.Abs(p.X - FarmPlots[i].X) > FarmHalfRow + 0.4f) continue;
+                float d = Math.Abs(p.Y - lean - FarmPlots[i].Y);
+                if (d >= bestD) continue;
+                bestD = d;
+                best = i;
+            }
+            return best;
+        }
         public Vector2 FarmBasketStand;
 
         /// <summary>Vườn mặc định (bố cục 16/12, Dat duyệt): góc nhà bên trái (nhà gỗ chỗ ăn + chòi ngủ ghép sát, chung hiên),
-        /// ao sen bên phải giữa vườn (suối từ đồi tưởng niệm đổ vào), sân tập + đấu trường ở sân sau, vườn rau 3 luống đất cong phía
-        /// trước bên trái, góc cát đi vệ sinh ở góc trái phía sau, cổng vườn (đi dạo + săn quái) ở góc phải phía trước.
+        /// ao sen bên phải giữa vườn (suối từ đồi tưởng niệm đổ vào), sân tập + đấu trường ở sân sau, vườn rau 3 luống đất cong sau
+        /// nhà gỗ, góc cát đi vệ sinh ở góc trái phía sau, cổng vườn (đi dạo + săn quái) ở góc phải phía trước.
         /// Giữa vườn để trống làm bãi cỏ chơi.</summary>
         public static GardenLayout CreateDefault()
         {
@@ -76,15 +99,16 @@ namespace PawAI.Garden
             // cổng vườn (16/12): góc phải phía trước, khe ở hàng rào phải (Z GateZ0..GateZ1). Biển Đi dạo + Săn quái đứng trong cổng
             l.Zones.Add(new GardenZone(ZoneType.Adventure, GardenSpots.GardenGate, 1f, GardenSpots.GardenGate + new Vector2(-1.1f, 0.2f)));
             // vườn rau: 3 luống đất cong sau lưng nhà gỗ, cạnh góc cát (17/12: "luống rau dời về gần bãi cát"; góc trước bên trái để trống làm sân chơi sau này)
-            l.Zones.Add(new GardenZone(ZoneType.Farm, new Vector2(-4.0f, 4.3f), 2.2f, new Vector2(-2.0f, 3.3f)));
+            l.Zones.Add(new GardenZone(ZoneType.Farm, new Vector2(-4.0f, 4.2f), 2.2f, new Vector2(-2.0f, 3.3f)));
             for (int i = 0; i < 3; i++)
             {
                 // luống chạy ngang, cong nhẹ; luống gần camera hơn ở dưới. Chỗ bé đứng chăm = phía sau luống (bé quay mặt về camera)
-                float z = 3.5f + i * 0.8f;
+                // 24/12 (Dat: "khó click do 3 luống sát nhau"): cách nhau FarmPitch, bé đi lọt giữa 2 luống
+                float z = 2.95f + i * FarmPitch;
                 l.FarmPlots.Add(new Vector2(-4.0f, z));
-                l.FarmStands.Add(new Vector2(-4.0f + (i - 1) * 0.6f, z + 0.44f));
+                l.FarmStands.Add(new Vector2(-4.0f + (i - 1) * 0.6f, z + 0.57f));
             }
-            l.FarmBasket = new Vector2(-1.9f, 3.2f);        // giỏ quả đầu luống phía lối lên sân tập
+            l.FarmBasket = new Vector2(-1.8f, 3.2f);        // giỏ quả đầu luống phía lối lên sân tập
             l.FarmBasketStand = new Vector2(-1.45f, 2.65f);
             // góc cát đi vệ sinh: góc trái phía sau, xa chỗ ăn (16/12)
             l.Zones.Add(new GardenZone(ZoneType.Litter, GardenSpots.LitterBox, 0.95f, GardenSpots.LitterBox + new Vector2(0.3f, -1.0f)));

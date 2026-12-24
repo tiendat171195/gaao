@@ -450,13 +450,14 @@ namespace UnityEngine
         public Font font { get; set; }
         public int fontSize { get; set; }
         public float characterSize { get; set; }
+        public float lineSpacing { get; set; }
         public TextAnchor anchor { get; set; }
         public TextAlignment alignment { get; set; }
         public FontStyle fontStyle { get; set; }
         public Color color { get; set; }
     }
 
-    public class MeshRenderer : Renderer { }
+    public class MeshRenderer : Renderer { public int sortingOrder { get; set; } }
     public sealed class MeshFilter : Component { public Mesh sharedMesh { get; set; } }
 
     public struct LOD { public float screenRelativeTransitionHeight; public float fadeTransitionWidth; public Renderer[] renderers; }

@@ -10,7 +10,8 @@ namespace PawAI.Garden.View
 {
     /// <summary>
     /// Đi vệ sinh trong vườn (16/12, Dat) — chỉ hình + chạm, luật ở <see cref="ToiletService"/>:
-    ///  * góc cát góc trái phía sau (xa chỗ ăn): bãi cát cào kiểu Nhật, đá rêu ôm phía sau, cào tre gác trên đá; bẩn thì có ụ cát vón + ruồi bay; chạm = cào sạch;
+    ///  * góc cát góc trái phía sau (xa chỗ ăn): mặt cát có khối thật (<see cref="SandView"/> 24/12), đá rêu ôm phía sau, cào tre gác trên đá; bẩn thì có ụ cát bé vùi +
+    ///    ruồi bay, chạm = cào tre kéo qua cào sạch; cát sạch thì chạm = bé chạy ra cào cát chơi rồi lấp lại;
     ///  * bé tỏ ý muốn đi (chưa quen góc cát): góc cát nhấp nháy, chạm góc cát = chỉ bé ra đó;
     ///  * bãi bé bậy trên cỏ: chạm để dọn (lấp lánh sạch); để lâu có ruồi bay vo ve.
     /// </summary>
@@ -23,13 +24,16 @@ namespace PawAI.Garden.View
             public readonly List<Transform> Flies = new List<Transform>();
         }
 
-        private static readonly Color Sand = Prim.Hex("#E9D6A8");
-        private static readonly Color SandDark = Prim.Hex("#CDB17A");
-
         private ToiletService _toilet;
         private GardenHabits _habits;
-        private Transform _corner, _lumps, _hint;
-        private PropMount _model;   // null = dựng bằng khối
+        private Transform _corner, _rake;
+        private SandView _sand;
+        private GlowFx _fx;
+        private Vector3 _rakeRest, _rakeFrom, _rakeScale = Vector3.one, _lastPrint;
+        private Quaternion _rakeRestRot, _rakePull;
+        private float _sweepT = -1f, _sweepX, _ringIn, _settleIn;
+        private int _sweepRow;
+        private bool _leftPaw;
         private readonly List<Transform> _sandFlies = new List<Transform>();
         private readonly List<MessView> _mess = new List<MessView>();
         private int _dirtShown = -1;
@@ -46,7 +50,11 @@ namespace PawAI.Garden.View
             t._toilet = toilet;
             t._habits = habits;
             t.BuildCorner();
-            if (habits != null) habits.MessMade += t.OnMess;
+            if (habits != null)
+            {
+                habits.MessMade += t.OnMess;
+                habits.Sand = () => t._sand;
+            }
             t.Sync();
             return t;
         }
@@ -62,20 +70,26 @@ namespace PawAI.Garden.View
         {
             var at = new Vector3(GardenSpots.LitterBox.X, 0f, GardenSpots.LitterBox.Y);
             _corner = Prim.Group(transform, "SandCorner", at);
-            // 23/12: vườn cát cào kiểu Nhật (model Garden_SandCorner: thảm cát có vệt cào, đá rêu ôm phía sau, cào tre, 6 ụ cát bé vùi tách sẵn).
-            // Đất quanh bãi vẫn là cát địa hình tô (GardenTerrain.MixAt) nên mép thảm tan vào cỏ
-            _model = PropModels.Mount("Garden_SandCorner", _corner);
-            if (_model == null) BuildStones();
-            _lumps = Prim.Group(_corner, "Lumps", Vector3.zero);
-            _hint = Prim.Group(_corner, "Hint", new Vector3(0f, 0.04f, 0f));
-            Prim.Make(PrimitiveType.Cylinder, _hint, Vector3.zero, new Vector3(1.7f, 0.004f, 1.5f), new Color(1f, 0.95f, 0.6f), smoothness: 0.9f);
-            _hint.gameObject.SetActive(false);
+            // 24/12: mặt cát là lưới sống (SandBed); model Garden_SandCorner chỉ còn đá rêu + cào tre (phần "Rake", gốc ở đầu cào).
+            // Đất quanh bãi vẫn là cát địa hình tô (GardenTerrain.MixAt) nên mép bãi tan vào cỏ
+            _sand = SandView.Create(_corner);
+            if (PropModels.Mount("Garden_SandCorner", _corner) is PropMount m) _rake = m.Part("Rake");
+            else BuildStones();
+            if (_rake != null)
+            {
+                _rakeRest = _rake.position;
+                _rakeRestRot = _rake.rotation;
+                _rakeScale = _rake.localScale;
+                _rakePull = Quaternion.AngleAxis(61f, Vector3.up) * _rakeRestRot;   // cán đang chếch 29° so với trục Z: xoay về hướng kéo (sang phải)
+            }
             for (int k = 0; k < 3; k++) _sandFlies.Add(Fly(_corner));
             var col = _corner.gameObject.AddComponent<SphereCollider>();
             col.isTrigger = true;
             col.radius = 1.15f;   // 17/12: vùng chạm rộng hơn bãi cát một chút, dễ chạm
             col.center = new Vector3(0f, 0.2f, 0f);
-            _corner.gameObject.AddComponent<TapHandle>().Tapped = TapCorner;
+            var tap = _corner.gameObject.AddComponent<TapHandle>();
+            tap.Tapped = TapCorner;
+            tap.Still = true;   // cả bãi nảy lên trông như đồ giả (Dat 24/12)
         }
 
         /// <summary>Viền đá + sỏi + cào bằng khối (dự phòng khi thiếu model; mặt cát do địa hình tô).</summary>
@@ -118,22 +132,101 @@ namespace PawAI.Garden.View
             return f;
         }
 
-        private void BuildLumps(int dirt)
+        /// <summary>Số ụ bé đã vùi đổi. Ụ bé vừa tự lấp xong (đã nằm sẵn trên cát) thì giữ nguyên hình; bạn đang cào thì để cái cào xóa dần.</summary>
+        private void ShowDirt(int dirt)
         {
-            if (_model != null)
+            int was = _dirtShown;
+            _dirtShown = dirt;
+            if (_sweepT >= 0f) return;
+            if (dirt == was + 1 && _sand.Bed.Relief(SandBed.LumpSpot(Mathf.Min(dirt, SandBed.MaxLumps) - 1)) > 0.02f) return;
+            _sand.Bed.Reset(dirt);
+        }
+
+        // ------------------------------------------------------------------ cào tre
+
+        private const float PassSeconds = 0.4f, HopSeconds = 0.18f, BackSeconds = 0.5f, SweepScale = 1.3f, HeadUp = 0.048f;
+        private static readonly float[] Rows = { 0.72f, 0.36f, 0f, -0.36f, -0.72f };
+
+        /// <summary>Cào sạch: cái cào tre kéo từng đường từ trái sang phải, tới đâu ụ cát xẹp + rãnh mới hiện ra tới đó, xong gác lại lên hòn đá.</summary>
+        private void StartSweep()
+        {
+            _sweepT = 0f;
+            _sweepRow = -1;
+        }
+
+        private void Sweep(float dt)
+        {
+            float step = PassSeconds + HopSeconds, end = Rows.Length * step;
+            _sweepT += dt;
+            int row = Mathf.FloorToInt(_sweepT / step);
+            if (row >= Rows.Length)   // gác cào về chỗ cũ
             {
-                for (int k = 0; k < 6; k++)
-                    if (_model.Part("Lump" + k) is Transform lump) lump.gameObject.SetActive(k < dirt);
+                if (_sweepRow < Rows.Length)
+                {
+                    _sweepRow = Rows.Length;
+                    _sand.Bed.Rake(-SandBed.HalfX, SandBed.HalfX);
+                }
+                float k = Mathf.Clamp01((_sweepT - end) / BackSeconds);
+                k = k * k * (3f - 2f * k);
+                if (_rake != null)
+                {
+                    _rake.position = Vector3.Lerp(_rakeFrom, _rakeRest, k) + Vector3.up * (0.25f * Mathf.Sin(k * Mathf.PI));
+                    _rake.rotation = Quaternion.Slerp(_rakePull, _rakeRestRot, k);
+                    _rake.localScale = _rakeScale * Mathf.Lerp(SweepScale, 1f, k);
+                }
+                if (k >= 1f) _sweepT = -1f;
                 return;
             }
-            for (int i = _lumps.childCount - 1; i >= 0; i--) Destroy(_lumps.GetChild(i).gameObject);
-            for (int k = 0; k < Mathf.Min(dirt, 6); k++)   // ụ cát vón (đã lấp)
+            float z = Rows[row], half = 0.92f * Mathf.Sqrt(Mathf.Max(0.05f, 1f - z * z / 0.9f));
+            float u = Mathf.Clamp01((_sweepT - row * step - HopSeconds) / PassSeconds);
+            if (row != _sweepRow)
             {
-                float a = k * 2.3f + 0.4f, r = 0.2f + 0.12f * (k % 3);
-                var at = new Vector3(Mathf.Cos(a) * r, 0.025f, Mathf.Sin(a) * r * 0.85f);
-                Prim.Make(PrimitiveType.Sphere, _lumps, at, new Vector3(0.17f, 0.06f, 0.14f), SandDark, smoothness: 0.05f, rotation: Quaternion.Euler(0f, k * 70f, 0f));
-                Prim.Make(PrimitiveType.Sphere, _lumps, at + new Vector3(0.05f, 0.02f, 0.02f), new Vector3(0.08f, 0.05f, 0.07f), Sand, smoothness: 0.05f);   // cát vun lấp
+                _sweepRow = row;
+                _sweepX = -half;
+                _rakeFrom = _rake != null ? _rake.position : Vector3.zero;
             }
+            float x = Mathf.Lerp(-half, half, u);
+            Vector3 at = _sand.World(new System.Numerics.Vector2(x, z)) + Vector3.up * HeadUp;
+            float stone = (new Vector2(x, z) - new Vector2(SandBed.Stones.X, SandBed.Stones.Y)).magnitude;
+            at.y += 0.3f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.42f, 0.2f, stone));   // nhấc qua cụm đá
+            if (u <= 0f)   // nhấc cào sang đầu đường mới
+            {
+                float h = Mathf.Clamp01((_sweepT - row * step) / HopSeconds);
+                at = Vector3.Lerp(_rakeFrom, at, h) + Vector3.up * (0.2f * Mathf.Sin(h * Mathf.PI));
+            }
+            else
+            {
+                if (_sweepX <= -half) Sfx.PlayVaried(SoundId.Rake, 0.42f);
+                _sand.Bed.Rake(_sweepX, x, z - 0.21f, z + 0.21f);
+                _sweepX = x;
+            }
+            if (_rake == null) return;
+            _rake.position = at;
+            _rake.rotation = Quaternion.Slerp(_rake.rotation, _rakePull, 1f - Mathf.Exp(-dt * 14f));
+            _rake.localScale = _rakeScale * SweepScale;
+            if (u > 0f && u < 1f) _rakeFrom = at;
+        }
+
+        // ------------------------------------------------------------------ dấu chân
+
+        /// <summary>Bé đi qua bãi: từng dấu chân lún xuống, lệch trái phải. Bé đi rồi thì cát tự trôi, dấu mờ dần.</summary>
+        private void Prints(float dt)
+        {
+            Vector3? pet = _habits != null ? _habits.PetAt : null;
+            if (pet.HasValue && _sand.Contains(pet.Value, 0.06f))
+            {
+                Vector3 step = pet.Value - _lastPrint;
+                step.y = 0f;
+                if (step.sqrMagnitude < 0.0121f) return;
+                Vector3 side = Vector3.Cross(Vector3.up, step.normalized) * (_leftPaw ? 0.055f : -0.055f);
+                _leftPaw = !_leftPaw;
+                if (step.sqrMagnitude < 0.25f) _sand.Press(pet.Value + side);
+                _lastPrint = pet.Value;
+                _settleIn = 8f;
+                return;
+            }
+            if ((_settleIn -= dt) > 0f) return;
+            _settleIn = _sand.Bed.Settle(0.07f, _dirtShown) ? 1.5f : 20f;
         }
 
         private MessView BuildMess(ToiletMess m)
@@ -178,11 +271,7 @@ namespace PawAI.Garden.View
                 foreach (MessView mv in _mess) shown |= mv.Data == m;
                 if (!shown) _mess.Add(BuildMess(m));
             }
-            if (d.Dirt != _dirtShown)
-            {
-                _dirtShown = d.Dirt;
-                BuildLumps(d.Dirt);
-            }
+            if (d.Dirt != _dirtShown) ShowDirt(d.Dirt);
         }
 
         private void Update()
@@ -197,16 +286,26 @@ namespace PawAI.Garden.View
                 Sync();
             }
             bool signal = _habits != null && _habits.ToiletSignal && _toilet.Learned < 1f;
-            _hint.gameObject.SetActive(signal);
             if (signal)
             {
-                _hint.localScale = Vector3.one * (0.92f + 0.08f * Mathf.Sin(t * 5f));
+                if ((_ringIn -= dt) <= 0f)   // vòng sáng loang trên mặt cát
+                {
+                    _ringIn = 0.9f;
+                    if (_fx == null) _fx = GlowFx.Create(transform, 12);
+                    _fx.Emit(new Glow
+                    {
+                        Pos = _corner.position + Vector3.up * 0.1f, Color = new Color(1f, 0.86f, 0.45f), EndColor = new Color(1f, 0.75f, 0.35f), Size = 0.7f, EndSize = 2.3f, Life = 1.3f,
+                        FadeIn = 0.2f, Shape = GlowShape.Ring, Facing = GlowFacing.Ground, Opacity = 0.25f,
+                    });
+                }
                 if (t - _hintedAt > 60f && _toilet.Learned < 0.6f)
                 {
                     _hintedAt = t;
                     GardenUi.Toast("Bé muốn đi vệ sinh: chạm góc cát để chỉ bé ra đó", 3f);
                 }
             }
+            if (_sweepT >= 0f) Sweep(dt);
+            else Prints(dt);
             bool dirty = _toilet.SandDirty;
             for (int k = 0; k < _sandFlies.Count; k++) Buzz(_sandFlies[k], dirty, t, k);
             foreach (MessView mv in _mess)
@@ -229,8 +328,7 @@ namespace PawAI.Garden.View
 
         private void TapCorner()
         {
-            if (Paused) return;
-            TapBounce.Play(_corner);
+            if (Paused || _sweepT >= 0f) return;
             if (_habits != null && _habits.ToiletSignal)   // bé đang muốn đi: chỉ bé ra góc cát
             {
                 _toilet.Guide();
@@ -240,11 +338,13 @@ namespace PawAI.Garden.View
             }
             if (_toilet.Rake())
             {
-                Sfx.PlayVaried(SoundId.Rake, 0.5f);
+                StartSweep();
                 Sync();
-                GardenUi.Toast("Đã cào sạch góc cát", 2f);
+                GardenUi.Toast("Đang cào sạch góc cát", 2f);
                 return;
             }
+            Sfx.Play(SoundId.UiTap, 0.3f);
+            if (_habits != null && _habits.PlaySand()) return;   // cát sạch: bé chạy ra cào chơi, khỏi cần chữ
             float learned = _toilet.Learned;
             GardenUi.Toast(learned >= 1f ? "Góc cát sạch sẽ, bé đã quen tự ra đây đi vệ sinh" :
                            "Góc cát sạch sẽ · bé đang tập ra đây đi vệ sinh (" + Mathf.RoundToInt(learned * 100f) + "%)", 2.5f);

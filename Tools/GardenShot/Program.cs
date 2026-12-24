@@ -49,6 +49,9 @@ namespace GardenShot
             ["book"] = (-5.3f, -1.9f, 0f, 44f, 3.2f),        // gốc cây có sổ tay
             ["dig"] = (2.5f, -10.5f, 0f, 46f, 3.2f),         // ụ đất kho báu
             ["sand"] = (-6.5f, 6.4f, 0f, 46f, 5f),           // góc cát
+            ["bubble"] = (GardenSpots.Toy(ToyKind.Bubbles).X, GardenSpots.Toy(ToyKind.Bubbles).Y, 0f, 40f, 3.4f),   // máy thổi bong bóng
+            ["basket"] = (-1.8f, 3.2f, 0f, 46f, 2.2f),       // giỏ quả
+            ["sign"] = (-2.2f, 9.4f, 0f, 50f, 8f),           // biển sân tập + đấu trường
             ["ball"] = (1.2f, 0.75f, 0f, 44f, 2.6f),
             ["meal"] = (0.2f, -3.15f, 0f, 52f, 3.1f),
             ["puddle"] = (-1.9f, -2.0f, 0f, 46f, 4.2f),      // vũng nước mưa trên lối đất (cần -wet=1)
@@ -210,6 +213,18 @@ namespace GardenShot
                 toilet.Data.Mess.Add(new ToiletMess { X = GardenSpots.LitterBox.X + 1.5f, Y = GardenSpots.LitterBox.Y - 0.8f });
                 typeof(GardenToilet).GetMethod("Sync", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(corner, null);
             }
+            if (args.Contains("-dug"))   // bé vừa cào 1 hố, lấp 1 hố, đi vài bước trên cát
+            {
+                SandView sand = corner.GetComponentsInChildren<SandView>(true)[0];
+                var spots = new[] { new NVec2(0.26f, -0.38f), new NVec2(-0.3f, -0.5f) };
+                for (int i = 0; i < 6; i++) foreach (NVec2 q in spots) sand.Bed.Scoop(q + new NVec2(i % 2 == 0 ? 0.035f : -0.035f, 0f), new NVec2(i % 2 == 0 ? 0.35f : -0.35f, 1f));
+                for (int i = 0; i < 7; i++) sand.Bed.Fill(spots[1], 0.012f, 1.25f);
+                for (int i = 0; i < 9; i++) sand.Bed.Press(new NVec2(0.75f - i * 0.11f, 0.35f + (i % 2) * 0.1f - i * 0.03f));
+            }
+            var bubbles = new GameObject("BubbleMachine");
+            bubbles.transform.SetParent(parent, false);
+            bubbles.transform.position = GardenSpots.Toy(ToyKind.Bubbles).ToGarden();
+            PropModels.Mount("Toy_BubbleMachine", bubbles.transform);
             var ball = new GameObject("Ball");
             ball.transform.SetParent(parent, false);
             ball.transform.position = GardenSpots.Toy(ToyKind.Ball).ToGarden() + Vector3.up * 0.08f;
@@ -377,11 +392,14 @@ namespace GardenShot
                 return farm;
             }
             farm.Plant(0, CropKind.Strawberry);
-            time.Advance(TimeSpan.FromHours(1.6));
+            time.Advance(TimeSpan.FromHours(1));
             farm.Plant(1, CropKind.Carrot);
-            time.Advance(TimeSpan.FromHours(0.7));
+            time.Advance(TimeSpan.FromHours(9));
             farm.Plant(2, CropKind.Strawberry);
-            time.Advance(TimeSpan.FromHours(0.25));
+            time.Advance(TimeSpan.FromHours(0.8));
+            pets.Farm.Basket[0] = 5;
+            pets.Farm.Basket[1] = 6;
+            pets.Farm.Basket[2] = 4;
             return farm;
         }
     }

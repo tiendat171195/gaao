@@ -56,19 +56,106 @@ namespace PawAI.Tests
         [Test]
         public void Plant_GrowsWithRealTime_WetSoilTwiceAsFast()
         {
-            Assert.AreEqual(FarmResult.Ok, _farm.Plant(0, CropKind.Strawberry));   // 1,5 giờ; gieo xong tưới luôn (ẩm 2 giờ)
+            Assert.AreEqual(FarmResult.Ok, _farm.Plant(0, CropKind.Strawberry));   // 8 giờ; gieo xong tưới luôn (ẩm 1,5 giờ)
             Assert.AreEqual(2, _farm.Seeds(CropKind.Strawberry));
             Assert.AreEqual(PlotStage.Seeded, _farm.Stage(0));
             Assert.IsTrue(_farm.IsWet(0));
             Assert.AreEqual(FarmResult.NotEmpty, _farm.Plant(0, CropKind.Carrot));
             Advance(0.5);   // ướt: 30 phút = 1 giờ lớn
-            Assert.AreEqual(2f / 3f, _farm.Progress01(0), 1e-3f);
-            Assert.AreEqual(PlotStage.Growing, _farm.Stage(0));
-            Advance(0.25);
+            Assert.AreEqual(1f / 8f, _farm.Progress01(0), 1e-3f);
+            Advance(1);
+            Assert.AreEqual(3f / 8f, _farm.Progress01(0), 1e-3f);
+            Assert.AreEqual(PlotStage.Sprout, _farm.Stage(0));
+            Assert.IsFalse(_farm.IsWet(0), "khô sau 1,5 giờ");
+            Advance(12);   // khô + sâu gặm: chậm hơn nhưng vẫn chín
             Assert.AreEqual(PlotStage.Ripe, _farm.Stage(0));
             Assert.IsTrue(_farm.IsRipe(0));
             Assert.IsTrue(_farm.AnyRipe);
             Assert.IsFalse(_farm.IsWet(0), "chín rồi thì không cần tưới");
+            Assert.IsFalse(_farm.HasPest(0), "chín rồi thì sâu bỏ đi");
+        }
+
+        /// <summary>Chăm 1 vụ: cứ `every` giờ ghé 1 lần, đất khô thì tưới, có sâu thì bắt. Trả (số giờ tới lúc chín, số lần tưới, số sâu).</summary>
+        private (double hours, int waters, int pests) Tended(CropKind kind, double every)
+        {
+            _farm.AddSeeds(kind, 1);
+            Assert.AreEqual(FarmResult.Ok, _farm.Plant(0, kind));
+            double h = 0;
+            int waters = 0, pests = 0;
+            while (!_farm.IsRipe(0) && h < 200)
+            {
+                if (_farm.HasPest(0) && _farm.CatchPest(0) == FarmResult.Ok) pests++;
+                if (!_farm.IsWet(0) && _farm.Water(0) == FarmResult.Ok) waters++;
+                Advance(every);
+                h += every;
+            }
+            _farm.Harvest(0, out _);
+            return (h, waters, pests);
+        }
+
+        [Test]
+        public void Crops_TakeHalfADayAndMore_WithWateringAndPests()
+        {
+            // 24/12 (Dat: "thời gian thu hoạch sớm quá, kéo dài lâu hơn cho người chơi tưới nước, bắt sâu")
+            var expect = new[] { (CropKind.Strawberry, 4.0, 1), (CropKind.Carrot, 7.0, 2), (CropKind.Blueberry, 12.0, 3), (CropKind.Pumpkin, 18.0, 4) };
+            foreach ((CropKind kind, double best, int pests) in expect)
+            {
+                (double h, int waters, int caught) = Tended(kind, 0.05);
+                Assert.AreEqual(best, h, 0.6, kind + ": tưới đều, bắt sâu ngay thì nhanh gấp đôi");
+                Assert.AreEqual(pests, caught, kind + ": số lần sâu bò tới");
+                Assert.GreaterOrEqual(waters, (int)(best / 1.5) - 1, kind + ": phải tưới nhiều lần");
+            }
+        }
+
+        [Test]
+        public void Pests_ComeWhileAppIsClosed_AndSlowTheCrop()
+        {
+            _farm.Plant(0, CropKind.Carrot);
+            Advance(13);   // tắt app cả buổi, không tưới, không bắt sâu
+            Assert.IsTrue(_farm.HasPest(0), "sâu tới lúc bạn đi vắng");
+            Assert.IsFalse(_farm.IsRipe(0), "sâu gặm: 14 giờ kéo dài thêm");
+            float before = _farm.Progress01(0);
+            Advance(1);
+            Assert.AreEqual(0.5f / 14f, _farm.Progress01(0) - before, 1e-3f, "có sâu lớn chậm một nửa");
+            _farm.CatchPest(0);
+            before = _farm.Progress01(0);
+            Advance(0.2);
+            Assert.AreEqual(0.2f / 14f, _farm.Progress01(0) - before, 1e-3f, "bắt sâu xong lớn lại bình thường");
+        }
+
+        [Test]
+        public void SameGrowth_WhetherCheckedOftenOrOnce()
+        {
+            _farm.Plant(0, CropKind.Carrot);
+            _farm.Plant(1, CropKind.Carrot);
+            PlotState a = _f.Pets.Farm.Plots[0], b = _f.Pets.Farm.Plots[1];
+            b.PestSeed = a.PestSeed;
+            DateTime planted = a.UpdatedUtc;
+            for (int i = 0; i < 90; i++)
+            {
+                Advance(0.1);
+                _farm.Stage(0);   // luống 0 đọc liên tục, luống 1 chỉ đọc 1 lần cuối
+            }
+            Assert.AreEqual(planted, b.UpdatedUtc);
+            Assert.AreEqual(_farm.Progress01(0), _farm.Progress01(1), 1e-3f);
+            Assert.AreEqual(_farm.HasPest(0), _farm.HasPest(1));
+        }
+
+        [Test]
+        public void OldSave_KeepsProgress_NotRestarted()
+        {
+            _farm.AddSeeds(CropKind.Pumpkin, 1);
+            Assert.AreEqual(FarmResult.Ok, _farm.Plant(0, CropKind.Pumpkin));
+            FarmData d = _f.Pets.Farm;
+            d.GrowRules = 0;   // file lưu trước 24/12: bí ngô 10 giờ, đã lớn 6 giờ, đất khô
+            d.Plots[0].GrownHours = 6;
+            d.Plots[0].WetUntilUtc = _f.Time.UtcNow;
+            d.Plots[0].UpdatedUtc = _f.Time.UtcNow;
+            var again = new FarmService(_f.Pets, _f.Care, _f.Time, _f.Bus, _wallet);
+            Assert.AreEqual(0.6f, again.Progress01(0), 1e-3f, "đang lớn 60% thì vẫn 60%");
+            Assert.AreEqual(1, d.GrowRules);
+            var third = new FarmService(_f.Pets, _f.Care, _f.Time, _f.Bus, _wallet);
+            Assert.AreEqual(0.6f, third.Progress01(0), 1e-3f, "chỉ đổi 1 lần");
         }
 
         [Test]
@@ -77,19 +164,20 @@ namespace PawAI.Tests
             Assert.AreEqual(FarmResult.Ok, _farm.BuySeeds(CropKind.Pumpkin));
             Assert.AreEqual(40, _wallet.Coins);
             Assert.AreEqual(2, _farm.Seeds(CropKind.Pumpkin));
-            _farm.Plant(0, CropKind.Pumpkin);   // 10 giờ
+            _farm.Plant(0, CropKind.Pumpkin);   // 36 giờ
             DateTime t0 = _f.Time.UtcNow;
-            Assert.AreEqual(t0.AddHours(8), _farm.RipeAtUtc(0).Value, "tưới 1 lần lúc gieo: 2 giờ ẩm (= 4 giờ lớn) + 6 giờ khô");
+            Assert.AreEqual(t0.AddHours(34.5), _farm.RipeAtUtc(0).Value, "tưới 1 lần lúc gieo: 1,5 giờ ẩm (= 3 giờ lớn) + 33 giờ khô");
             Advance(3);
-            Assert.AreEqual(0.5f, _farm.Progress01(0), 1e-4f);
-            Assert.IsFalse(_farm.IsWet(0), "đất khô sau 2 giờ");
+            Assert.AreEqual(0.125f, _farm.Progress01(0), 1e-4f);
+            Assert.IsFalse(_farm.IsWet(0), "đất khô sau 1,5 giờ");
             Assert.AreEqual(FarmResult.Ok, _farm.Water(0));
             Assert.AreEqual(FarmResult.AlreadyWet, _farm.Water(0));
-            Assert.AreEqual(_f.Time.UtcNow.AddHours(3), _farm.RipeAtUtc(0).Value, "5 giờ còn lại: 2 giờ ẩm (= 4) + 1 giờ khô");
-            Assert.AreEqual(_f.Time.UtcNow.AddHours(3), _farm.NextRipeUtc.Value);
-            Assert.AreEqual(TimeSpan.FromHours(3), _farm.TimeToRipe(0).Value);
-            Advance(1);
-            Assert.AreEqual(0.7f, _farm.Progress01(0), 1e-4f);
+            Assert.AreEqual(_f.Time.UtcNow.AddHours(30), _farm.RipeAtUtc(0).Value, "31,5 giờ còn lại: 1,5 giờ ẩm (= 3) + 28,5 giờ khô");
+            Assert.AreEqual(TimeSpan.FromHours(30), _farm.TimeToRipe(0).Value);
+            Assert.Greater(_farm.NextRipeUtc.Value, _farm.RipeAtUtc(0).Value, "giờ hẹn báo tính cả sâu sắp tới: không báo chín khi cây chưa chín");
+            DateTime ring = _farm.NextRipeUtc.Value;
+            _f.Time.UtcNow = ring.AddMinutes(1);
+            Assert.IsTrue(_farm.IsRipe(0), "không ghé lần nào nữa thì chín đúng giờ hẹn");
             Advance(20);
             Assert.IsTrue(_farm.IsRipe(0), "để lâu vẫn chín đó chờ bạn, không héo");
             Assert.AreEqual(FarmResult.Ripe, _farm.Water(0));
@@ -103,7 +191,7 @@ namespace PawAI.Tests
             Assert.AreEqual(FarmResult.NotRipe, _farm.Harvest(2, out _));
             var got = new List<CropHarvested>();
             _f.Bus.Subscribe<CropHarvested>(e => got.Add(e));
-            Advance(2);
+            Advance(14);
             Assert.AreEqual(FarmResult.Ok, _farm.Harvest(2, out int n));
             Assert.AreEqual(3, n);
             Assert.AreEqual(3, _farm.InBasket(CropKind.Strawberry));
@@ -121,7 +209,7 @@ namespace PawAI.Tests
             farm.Plant(0, CropKind.Strawberry);
             farm.Plant(1, CropKind.Strawberry);
             farm.Plant(2, CropKind.Strawberry);
-            Advance(2);
+            Advance(14);
             Assert.AreEqual(FarmResult.Ok, farm.Harvest(0, out int a));
             Assert.AreEqual(FarmResult.Ok, farm.Harvest(1, out int b));
             Assert.AreEqual(3, a);
@@ -134,7 +222,7 @@ namespace PawAI.Tests
         public void EatFruit_AppliesEffects_CountsAsFeeding_RefusedKeepsFruit()
         {
             _farm.Plant(0, CropKind.Carrot);
-            Advance(3);
+            Advance(28);
             _farm.Harvest(0, out _);
             _f.Pets.SetNeedForDebug(NeedType.Satiety, 40f);
             _f.Pets.SetNeedForDebug(NeedType.Energy, 50f);
@@ -163,7 +251,7 @@ namespace PawAI.Tests
             _farm.AddSeeds(CropKind.Blueberry, 2);
             _farm.Plant(0, CropKind.Blueberry);
             _farm.Plant(1, CropKind.Blueberry);
-            Advance(6);
+            Advance(48);
             _farm.Harvest(0, out _);
             _farm.Harvest(1, out _);
             Assert.AreEqual(8, _farm.InBasket(CropKind.Blueberry));
@@ -218,7 +306,7 @@ namespace PawAI.Tests
             time.Advance(TimeSpan.FromHours(1));
             FarmService reopened = Open(out _);
             Assert.AreEqual(1, reopened.Seeds(CropKind.Carrot), "đã gieo 1 trong 2 hạt");
-            Assert.AreEqual(2f / 3f, reopened.Progress01(1), 1e-3f, "tắt app cây vẫn lớn (1 giờ ẩm = 2 giờ lớn)");
+            Assert.AreEqual(2f / 14f, reopened.Progress01(1), 1e-3f, "tắt app cây vẫn lớn (1 giờ ẩm = 2 giờ lớn)");
             Assert.IsTrue(save.TryLoad(PetService.SaveKey, out GameSave g));
             Assert.AreEqual(GameSave.CurrentVersion, g.Version);
             Assert.IsNotNull(g.Farm);

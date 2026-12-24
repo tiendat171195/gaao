@@ -133,8 +133,8 @@ namespace PawAI.Core
             new PropSlot("ArenaGate", "Cổng đấu trường", PropGroup.Zone, PropFit.Height, PropPivot.Bottom, V(3.2f, 2.6f, 0.4f), 3000, 'X'),
             new PropSlot("AdventureSign", "Biển Thám hiểm", PropGroup.Zone, PropFit.Height, PropPivot.Bottom, V(1.6f, 1.9f, 0.5f), 2000),
             new PropSlot("NotebookStump", "Gốc cây đặt sổ tay", PropGroup.Zone, PropFit.Width, PropPivot.Bottom, V(0.68f, 0.48f, 0.67f), 1500).InMeters(),
-            new PropSlot("Garden_SandCorner", "Góc cát đi vệ sinh kiểu vườn cát cào (đá, cào tre; ụ cát bé vùi tách Lump0..Lump5)", PropGroup.Zone, PropFit.Width, PropPivot.Bottom,
-                         V(2.3f, 0.39f, 2.02f), 3600, null, "Lump0", "Lump1", "Lump2", "Lump3", "Lump4", "Lump5").InMeters(),
+            new PropSlot("Garden_SandCorner", "Đá + cào tre của góc cát đi vệ sinh (cào tách Rake; mặt cát do SandBed dựng trong game)", PropGroup.Zone, PropFit.Width, PropPivot.Bottom,
+                         V(2.3f, 0.39f, 1.49f), 3600, null, "Rake").InMeters(),
             new PropSlot("Prop_TreasureChest", "Rương kho báu (nắp tách Lid, gốc ở bản lề)", PropGroup.Zone, PropFit.Width, PropPivot.Bottom, V(0.46f, 0.31f, 0.31f), 2500,
                          null, "Lid").InMeters(),
             new PropSlot("FarmBed", "Luống rau (sống luống dài, 3 luống dùng chung; game giãn về đúng cỡ luống)", PropGroup.Zone, PropFit.Width, PropPivot.Bottom,
@@ -206,7 +206,7 @@ namespace PawAI.Core
             // ---- đồ chơi
             new PropSlot("Toy_Ball", "Bóng cao su", PropGroup.Toy, PropFit.Longest, PropPivot.Center, V(0.16f, 0.16f, 0.16f), 600),
             new PropSlot("Toy_FeatherWand", "Cần lông vũ", PropGroup.Toy, PropFit.Longest, PropPivot.Bottom, V(0.4f, 1f, 0.4f), 1000, null, "Lure"),
-            new PropSlot("Toy_BubbleMachine", "Máy thổi bong bóng", PropGroup.Toy, PropFit.Height, PropPivot.Bottom, V(0.6f, 0.9f, 0.5f), 1500, null, "Crank"),
+            new PropSlot("Toy_BubbleMachine", "Máy thổi bong bóng (thùng gỗ, loa kèn đồng; tay quay tách Crank)", PropGroup.Toy, PropFit.Height, PropPivot.Bottom, V(0.56f, 0.94f, 0.48f), 2600, null, "Crank").InMeters(),
 
             // ---- phụ kiện (khung đầu bán kính 1 m, game co theo đầu thật)
             new PropSlot("Acc_Bow", "Nơ", PropGroup.Accessory, PropFit.Longest, PropPivot.Center, V(1.1f, 0.6f, 0.3f), 1500),

@@ -113,7 +113,7 @@ namespace PawAI.Garden.Scenery
                     float x = xs[i], z = zs[j];
                     int k = j * nx + i;
                     float h = t.HeightAt(x, z);
-                    g.Pos[k] = new Vector3(x, h, z);
+                    g.Pos[k] = new Vector3(x, look ? h - SandDip(t, x, z) : h, z);
                     float sx = (i > 0 ? x - xs[i - 1] : xs[1] - xs[0]), sz = (j > 0 ? z - zs[j - 1] : zs[1] - zs[0]);
                     g.Nrm[k] = t.NormalAt(x, z, Math.Max(0.05f, Math.Min(sx, sz) * 0.5f));
                     if (!look) continue;
@@ -122,6 +122,15 @@ namespace PawAI.Garden.Scenery
                 }
             });
             return g;
+        }
+
+        /// <summary>Đất NHÌN THẤY dưới góc cát hạ xuống (24/12): bé cào hố thì thấy lòng cát, không lòi đất. Va chạm + độ cao bé đứng giữ nguyên.</summary>
+        private static float SandDip(GardenTerrain t, float x, float z)
+        {
+            GardenZone litter = t.Layout.Get(ZoneType.Litter);
+            if (litter == null) return 0f;
+            float dx = x - litter.Center.X, dz = z - litter.Center.Y;
+            return dx * dx + dz * dz > 1.7f ? 0f : 0.14f * Smooth(0.03f, 0.28f, SandBed.Rim(dx, dz));
         }
 
         private static int Index(List<float> lines, float v)
