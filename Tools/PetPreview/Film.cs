@@ -18,14 +18,14 @@ namespace PetPreview
     internal static class Film
     {
         /// <summary>1 bé đã nắn hình theo DNA + khung xương đã dời theo dáng, sẵn sàng bọc da.</summary>
-        private sealed class Actor
+        internal sealed class Actor
         {
             public PetPreviewProgram.Model M;
             public PetPreviewProgram.Dressed D;
             public CreatureMotion Cm;
             public CreatureRig Shown;
             public string File;
-            public float Scale = 1f;
+            public float Scale = 1f, EyeGlow0;   // mắt sáng sẵn bao nhiêu (theo hệ / phong cách)
             public Vector3 Pos;
             public float Yaw, Speed, Turn, Hold = 1e9f;
             public readonly List<Solid> Solids = new List<Solid>();
@@ -71,7 +71,7 @@ namespace PetPreview
             else Strip(outDir, name, scene, a, shots);
         }
 
-        private sealed class Shot
+        internal sealed class Shot
         {
             public float T, Yaw, Shut;
             public Vector3 Pos, Sway;
@@ -79,11 +79,12 @@ namespace PetPreview
             public Quaternion Head;   // hướng xương đầu (cho bóng mắt)
         }
 
-        private static Actor Cast(string meshDir, JObject f)
+        internal static Actor Cast(string meshDir, JObject f)
         {
             string file = (string)f["model"] ?? "Cat_Teen";
             var a = new Actor { File = file, M = PetPreviewProgram.Load(meshDir, file) };
             a.D = PetPreviewProgram.Dress(a.M, file, f);
+            a.EyeGlow0 = a.D.Props.TryGetValue("_EyeGlow", out float[] glow) ? glow[0] : 0f;
             SculptSpec spec = new SculptSpec { Name = file };
             foreach (string b in a.M.Order) spec.AddBone(b, a.M.Parents[b], a.D.Bones[b]);
             Vector3 head = a.D.Bones["head"], top = a.D.Bones["socket_head_top"];
@@ -161,7 +162,7 @@ namespace PetPreview
         }
 
         /// <summary>Bọc da ở tư thế hiện tại (toạ độ của avatar: gốc dưới chân, chưa nhân vị trí / hướng trong vườn).</summary>
-        private static Shot Take(Actor a, float t)
+        internal static Shot Take(Actor a, float t)
         {
             if (Environment.GetEnvironmentVariable("JOINTS") == "1") Joints(a, t);
             ModelPose.Copy(a.Cm.Rig, a.Shown, a.Cm.NeckShareLeft);

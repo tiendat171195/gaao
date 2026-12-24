@@ -119,6 +119,27 @@ namespace PawAI.Pet.View
         /// <summary>Xương theo tên chuẩn (giáp bám người, hiệu ứng trên thân, đòn đánh có tay chân — Phase 19.5).</summary>
         public Transform Bone(string name) => _built?.Bone(name);
 
+        /// <summary>
+        /// Tâm 2 mắt trong thế giới lúc này (hoạt cảnh cận mặt nhắm máy vào đây). Model không có mắt vẽ bằng shader thì lấy theo đầu; false = chưa dựng xong.
+        /// </summary>
+        public bool Eyes(out Vector3 left, out Vector3 right)
+        {
+            left = right = HeadTop;
+            if (_built == null) return false;
+            if (_built.EyeHead != null && _built.EyeSpots != null && _built.EyeSpots.Length >= 2)
+            {
+                left = _built.EyeHead.TransformPoint(_built.EyeSpots[0]);
+                right = _built.EyeHead.TransformPoint(_built.EyeSpots[1]);
+                return true;
+            }
+            Transform a = HeadAnchor;
+            if (a == null) return false;
+            float r = HeadRadius;
+            left = a.TransformPoint(new Vector3(-0.4f * r, 0.1f * r, 0.85f * r));
+            right = a.TransformPoint(new Vector3(0.4f * r, 0.1f * r, 0.85f * r));
+            return true;
+        }
+
         public SpeciesDef Species => _def;
 
         public Vector3 MouthPosition

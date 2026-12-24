@@ -159,7 +159,45 @@ namespace UiPreview
             }
         }
 
-        private static void HuntPath(string name, int stage, BattleElement mine, HuntShot[] shots, float limit, float slower)
+        /// <summary>Hoạt cảnh cận mặt G72: dienanh&lt;Hệ&gt; (bé Adult tung Tuyệt chiêu), sieucap&lt;Hệ&gt; (Ultimate), baonet&lt;Hệ|None&gt; (Bão nét); tag = c + phần trăm giây kể từ lúc mở cảnh.</summary>
+        private static void HuntsCine()
+        {
+            int[] at = (Environment.GetEnvironmentVariable("CINE_AT") ?? "5,30,45,70,95,115,130,150,185,200,215,240,280").Split(',').Select(int.Parse).ToArray();
+            foreach (BattleElement el in new[] { BattleElement.Fire, BattleElement.Water, BattleElement.Light, BattleElement.Steel, BattleElement.Shadow, BattleElement.None })
+            {
+                HuntShot[] Shots()
+                {
+                    float open = -1f;
+                    string film = Environment.GetEnvironmentVariable("CINE_FILM");   // "giây trận bắt đầu quay,số khung,khung/giây" → f000, f001...
+                    if (film != null)
+                    {
+                        float[] f3 = film.Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                        return Enumerable.Range(0, (int)f3[1]).Select(i => HWhen("f" + i.ToString("000"), 0f, (s, f) =>
+                        {
+                            if (open < 0f && Field<HuntSession>(s, "_session").Sim.Time >= f3[0]) open = Time.time;
+                            return open >= 0f && Time.time - open >= i / f3[2] - 0.001f;
+                        })).ToArray();
+                    }
+                    return at.Select(c => HWhen("c" + c.ToString("000"), 0f, (s, f) =>
+                    {
+                        if (open < 0f && Field<HuntCine>(s, "_cine") != null)
+                        {
+                            open = Time.time;
+                            Console.WriteLine("mở cảnh lúc giây trận " + Field<HuntSession>(s, "_session").Sim.Time);
+                        }
+                        return open >= 0f && Time.time - open >= c * 0.01f - 0.001f;
+                    })).ToArray();
+                }
+                if (el != BattleElement.None)
+                {
+                    HuntPath("dienanh" + el, 3, el, Shots(), 60f, 1.2f, EvolutionStage.Adult);
+                    HuntPath("sieucap" + el, 3, el, Shots(), 60f, 1.2f, EvolutionStage.Ultimate);
+                }
+                HuntPath("baonet" + el, el == BattleElement.None ? 0 : 3, el, Shots(), 60f, 1.2f);
+            }
+        }
+
+        private static void HuntPath(string name, int stage, BattleElement mine, HuntShot[] shots, float limit, float slower, EvolutionStage? older = null)
         {
             if (!Want(name)) return;
             if (Screen.width != 1080 || Screen.height != 1920) Screen.Set(1080, 1920);
@@ -167,7 +205,7 @@ namespace UiPreview
                 if (g.name != "Main Camera" && g.name != "Sun") UnityEngine.Object.Destroy(g);
             Tower(1, out EvolutionService evo);
             PetService pets = _pets;
-            EvolutionStage age = stage < 3 ? EvolutionStage.Baby : EvolutionStage.Child;
+            EvolutionStage age = older ?? (stage < 3 ? EvolutionStage.Baby : EvolutionStage.Child);
             pets.Current.Growth.Stage = age;
             pets.Current.Growth.Form = stage < 3 ? AdultForm.None : (AdultForm)(int)mine;
             Shader.SetGlobalFloat("_PawAINight", 0f);
@@ -195,12 +233,24 @@ namespace UiPreview
             var finger = new Finger(0.7f, 21UL) { Sim = session.Sim, Ground = scene.transform, Slower = slower };
             typeof(HuntScene).GetField("_input", Inside).SetValue(scene, finger);
             float t = 0f;
+            bool fired = false, acted = false;
             const float dt = 1f / 60f;
             var seen = new Dictionary<string, int>();
             while (t < limit && shots.Any(x => !x.Done))
             {
+                if (older != null && !fired && session.Sim.Time > 2.2f && session.Sim.UltimateDef != null)   // đầy Nộ sẵn, tung ngay giữa đàn
+                {
+                    session.Sim.Hunter.Rage = session.Sim.Config.RageMax;
+                    if (session.Sim.Monsters.Count(m => m.IsAlive && m.Entered) >= 4) fired = session.Ultimate();
+                }
                 UiDump.Run(dt, dt);
                 t += dt;
+                HuntCine cine = Field<HuntCine>(scene, "_cine");   // thử dáng khác cho cú máy "bung": CINE_ACT=BodySlam
+                if (cine != null && !acted && !cine.OnEyes && Enum.TryParse(Environment.GetEnvironmentVariable("CINE_ACT"), out AttackMotion act))
+                {
+                    acted = true;
+                    Field<HunterView>(scene, "_hunter").Act(act, cine.BurstAt - cine.Cut, cine.Release - cine.BurstAt);
+                }
                 foreach (HuntEvent e in Field<List<HuntEvent>>(scene, "_events"))
                 {
                     seen[e.Kind.ToString()] = seen.TryGetValue(e.Kind.ToString(), out int n) ? n + 1 : 1;

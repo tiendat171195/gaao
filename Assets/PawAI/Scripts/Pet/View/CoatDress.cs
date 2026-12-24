@@ -24,6 +24,7 @@ namespace PawAI.Pet.View
 
         private Texture2D _coat, _mark;
         private Quaternion _eyeRest;
+        private Vector3[] _eyeSpots;
         private Transform _head;
         private CoatProps _props;
 
@@ -90,6 +91,8 @@ namespace PawAI.Pet.View
                 Morph = MorphLook.For(dna, stage, form, new PetStyle(style.Cute * shape, style.Cool * shape)),
             };
             d._props = CoatProps.For(d.Look, a, rest);
+            d._eyeSpots = new Vector3[a.Eyes.Length];
+            for (int i = 0; i < d._eyeSpots.Length; i++) d._eyeSpots[i] = head.InverseTransformPoint(U(fit.Point(a.Eyes[i].Center)));
             ModelMorph.Apply(pos, nrm.Length > 0 ? nrm : null, Zones(bw, bones), a, d.Morph);
 
             Matrix4x4 toMesh = toWorld.inverse;
@@ -146,6 +149,7 @@ namespace PawAI.Pet.View
             b.EyeGlow = Look.EyeGlow;
             b.EyeHead = _head;
             b.EyeRest = _eyeRest;
+            b.EyeSpots = _eyeSpots;
             ModelLids.Aim(b);
         }
 

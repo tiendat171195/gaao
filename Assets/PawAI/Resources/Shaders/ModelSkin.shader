@@ -330,7 +330,7 @@ Shader "PawAI/ModelSkin"
                 half3 lamp = light.color * (0.35h + 0.65h * atten) + SampleSH(N);
                 glow += eyeGloss + eyeIris * albedo * (0.1h + _EyeGlow) + noseShine * lamp * 0.85h + noseWet * pow(nh, 40.0) * atten * light.color * 0.12h;
 
-                half3 color = diffuse + ambient + fuzz + spec * light.color + dropGlint + glow;
+                half3 color = CineLight(diffuse + ambient + fuzz + spec * light.color + dropGlint, albedo, N, V) + glow;
                 color = lerp(color, half3(2.4h, 2.35h, 2.2h), _Flash);   // lễ tiến hóa: bé trắng sáng rực
                 color = MixFog(color, i.fogFactor);
                 return half4(color, 1.0);

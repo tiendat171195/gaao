@@ -159,20 +159,58 @@ namespace PawAI.Core.Unity
 
 namespace PawAI.Pet.View
 {
-    /// <summary>Thú trong ảnh xem trước: đúng model theo giai đoạn + hệ, đứng yên 1 dáng (HunterView vẫn xoay / nghiêng / nhấc cả người như thật).</summary>
+    /// <summary>
+    /// Thú trong ảnh xem trước. Có biến PET_MESH (thư mục lưới của Tools/PetPreview/dump.py): mèo THẬT — lông theo DNA, nắn hình, bộ chuyển động
+    /// của game, bọc da theo xương. Không có: đúng model theo giai đoạn + hệ nhưng đứng yên 1 dáng.
+    /// </summary>
     public sealed class SpeciesAvatar : MonoBehaviour, IPetAvatar
     {
         /// <summary>Dáng của bé người chơi trong ảnh (bé trong save giả luôn mới nở): đặt giai đoạn + hệ muốn xem.</summary>
         public static PetDna MineDna;
         public static GrowthLook MineLook;
+        public static readonly string MeshDir = Environment.GetEnvironmentVariable("PET_MESH");
 
         private ActorModel _model;
         private PetDna _dna;
+        private float _speed;
+        private AvatarPose _pose;
+        private Vector3? _lookAt;
+        internal PetPreview.Film.Actor Live { get; private set; }
 
-        public Vector3 MouthPosition => transform.TransformPoint(new Vector3(0f, 0.62f, 0.42f));
-        public Vector3 HeadTop => transform.TransformPoint(new Vector3(0f, 1.05f, 0.2f));
+        private static System.Numerics.Vector3 N(Vector3 v) => new System.Numerics.Vector3(v.x, v.y, v.z);
+        private Vector3 BoneAt(string name, Vector3 otherwise)
+        {
+            if (Live == null) return transform.TransformPoint(otherwise);
+            System.Numerics.Vector3 p = System.Numerics.Vector3.Transform(Live.Cm.Rig.WorldPos[Live.Cm.Rig[name]], MotionSkin.RootMatrix(Live.Cm));
+            return transform.TransformPoint(new Vector3(p.X, p.Y, p.Z));
+        }
+
+        public Vector3 MouthPosition => BoneAt("socket_mouth", new Vector3(0f, 0.62f, 0.42f));
+        public Vector3 HeadTop => BoneAt("socket_head_top", new Vector3(0f, 1.05f, 0.2f));
+        public Transform Bone(string name) => null;
         public Transform HeadAnchor => transform;
         public float HeadRadius => 0.25f;
+
+        /// <summary>2 mắt ở đâu trong thế giới (như SpeciesAvatar thật).</summary>
+        public bool Eyes(out Vector3 left, out Vector3 right)
+        {
+            left = right = HeadTop;
+            if (Live == null) return false;
+            MorphAnchors.Eye[] e = Live.M.Anchors.Eyes;
+            Vector3 At(int i)
+            {
+                // tâm mắt theo xương đầu: lệch so với đỉnh đầu lúc nghỉ, xoay theo đầu
+                ModelPose.Copy(Live.Cm.Rig, Live.Shown, Live.Cm.NeckShareLeft);   // xương của khung hình này, không đợi tới lúc chụp
+                int head = Live.Cm.Rig["head"];
+                System.Numerics.Vector3 off = e[i].Center - Live.M.Bones["head"];
+                System.Numerics.Matrix4x4 m = Live.Shown.SkinMatrices(MotionSkin.RootMatrix(Live.Cm))[Array.IndexOf(Live.M.Order, "head")];
+                System.Numerics.Vector3 p = System.Numerics.Vector3.Transform(Live.D.Bones["head"] + off, m);
+                return transform.TransformPoint(new Vector3(p.X, p.Y, p.Z));
+            }
+            left = At(0);
+            right = At(1);
+            return true;
+        }
 
         public void Build(PetDna dna)
         {
@@ -204,31 +242,63 @@ namespace PawAI.Pet.View
             _model.Height = stage <= 0 ? 0.72f : stage == 1 ? 0.84f : stage == 2 ? 0.94f : 1.04f;
             _model.Skin.ActorHeight = _model.Height;
             _model.Fur = stage >= 3 ? (Color?)null : DnaVisuals.Fur(_dna);   // hình lớn mặc màu của hệ
+            if (MeshDir == null || Live != null) return;
+            var o = new Newtonsoft.Json.Linq.JObject
+            {
+                ["model"] = System.IO.Path.GetFileName(_model.Path), ["dna"] = Environment.GetEnvironmentVariable("PET_DNA") ?? DnaCodec.Encode(_dna), ["cute"] = l.Style.Cute, ["cool"] = l.Style.Cool,
+            };
+            if (stage == 1) o["child"] = 1;
+            Live = PetPreview.Film.Cast(MeshDir, o);
+            _model.gameObject.SetActive(false);
         }
 
-        public void SetPose(AvatarPose pose) { if (pose == AvatarPose.Sleep) _model.transform.localRotation = Quaternion.Euler(0f, 0f, 78f); }
-        public void SetMoveSpeed(float metersPerSecond) { }
-        public void PlayHop() { }
-        public void PlayLeap(float seconds) { }
+        private void Update()
+        {
+            if (Live == null) return;
+            CreatureMotion cm = Live.Cm;
+            float yaw = Mathf.Atan2(transform.forward.x, transform.forward.z) * Mathf.Rad2Deg;
+            cm.Speed = _speed;
+            cm.Sleep = _pose == AvatarPose.Sleep;
+            if (_lookAt.HasValue) cm.LookAt = N(transform.InverseTransformPoint(_lookAt.Value));
+            else cm.LookAt = null;
+            cm.Place(N(transform.position), yaw);
+            Vector4 w = Shader.GetGlobalVector("_PawAIWind");
+            cm.Wind = new System.Numerics.Vector3(w.x, 0f, w.z) * (w.w * 2.5f);
+            cm.Update(Time.deltaTime);
+            Live.Pos = N(transform.position);
+            Live.Yaw = yaw;
+            Sway = Live.Sway.Step(Live.Pos + MotionMath.Rotate(MotionMath.Euler(0f, yaw, 0f), cm.RootPos), Time.deltaTime);
+        }
+
+        internal System.Numerics.Vector3 Sway;
+
+        public void SetPose(AvatarPose pose)
+        {
+            _pose = pose;
+            if (Live == null && pose == AvatarPose.Sleep) _model.transform.localRotation = Quaternion.Euler(0f, 0f, 78f);
+        }
+        public void SetMoveSpeed(float metersPerSecond) => _speed = metersPerSecond;
+        public void PlayHop() => Live?.Cm.PlayHop();
+        public void PlayLeap(float seconds) => Live?.Cm.PlayLeap(seconds);
         public void PlayEat() { }
         public void PlayBathe() { }
         public void PlayRefuse() { }
-        public void PlayCry() { }
+        public void PlayCry() => Live?.Cm.PlayCry();
         public void PlayYawn() { }
-        public void PlayEmote(PetEmote emote) { }
-        public void PlayEmote(PetEmote emote, float seconds) { }
+        public void PlayEmote(PetEmote emote) => Live?.Cm.PlayEmote(emote);
+        public void PlayEmote(PetEmote emote, float seconds) => Live?.Cm.PlayEmote(emote, seconds);
         public void PlayTrain(float seconds) { }
         public void PlayTrick(TrickKind kind) { }
         public void SetPetted(float amount) { }
         public void SetPerch(Vector3 localOffset) { }
         public void SetWater(bool bathing, float submerged, float swim) { }
         public void SetLook(AvatarLook look) { }
-        public void LookAt(Vector3? worldPoint) { }
+        public void LookAt(Vector3? worldPoint) => _lookAt = worldPoint;
         public Species Species => (Species)_dna.Species;
         public static Pet.AttackMotion MotionOf(params object[] a) => default;
-        public void PlayAttack(params object[] a) { }
-        public void CancelAttack(params object[] a) { }
-        public void SetGuard(params object[] a) { }
+        public void PlayAttack(Pet.AttackMotion motion, float windup, float hold = 0f) => Live?.Cm.PlayAttack(motion, windup, hold);
+        public void CancelAttack() => Live?.Cm.CancelAttack();
+        public void SetGuard(float amount) => Live?.Cm.SetGuard(amount);
         public void SetStatusTint(params object[] a) { }
     }
 

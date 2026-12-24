@@ -109,6 +109,19 @@ namespace PawAI.Battle.View
         /// <summary>Màu hệ của bé (vệt tay, quầng ấn).</summary>
         public void SetColor(Color c) => _color = c;
 
+        private CanvasGroup _group;
+
+        /// <summary>Mờ cả lớp vẽ khi quay cận mặt (G72).</summary>
+        public void Fade(float alpha)
+        {
+            if (_group == null)
+            {
+                _group = _canvas.gameObject.AddComponent<CanvasGroup>();
+                _group.blocksRaycasts = _group.interactable = false;
+            }
+            _group.alpha = alpha;
+        }
+
         // ------------------------------------------------------------------ vệt ngón tay
 
         public void Begin(Vector2 screen)

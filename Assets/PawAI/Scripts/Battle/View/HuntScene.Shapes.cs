@@ -117,6 +117,7 @@ namespace PawAI.Battle.View
                     Sfx.PlayVaried(SoundId.Counter, 0.5f, 0.08f);
                     Sfx.PlayVaried(e.Crit ? SoundId.HitCrit : SoundId.HitHeavy, 0.5f, 0.06f);
                     _freeze = Mathf.Max(_freeze, e.Crit ? 0.07f : 0.04f);
+                    if (e.Crit && mv != null && mv.Monster.Def.Boss) Punch(0.9f);
                     Shake(e.Crit ? 0.09f : 0.05f);
                     break;
                 }
@@ -155,10 +156,7 @@ namespace PawAI.Battle.View
                     Sfx.Play(SoundId.RageFull, 0.5f, 1.2f);
                     break;
                 case HuntEventKind.StormStart:
-                    _hud.Big("BÃO NÉT!", 1f);
-                    Sfx.Play(SoundId.UltCharge, 0.45f, 1.3f);
-                    Sfx.Play(SoundId.WhooshSpecial, 0.6f);
-                    _freeze = Mathf.Max(_freeze, 0.1f);
+                    Sfx.Play(SoundId.WhooshSpecial, 0.6f);   // chữ "BÃO NÉT!" + tiếng tụ lực nằm trong hoạt cảnh cận mặt (G72)
                     Shake(0.12f);
                     break;
                 case HuntEventKind.StormCut:
@@ -167,6 +165,7 @@ namespace PawAI.Battle.View
                     break;
                 case HuntEventKind.StormEnd:
                     if (e.Value > 0) _hud.Big("x" + e.Value + " NHÁT!", 1.1f);
+                    Punch(1f);
                     Sfx.Play(SoundId.Boom, 0.6f);
                     Sfx.Play(SoundId.HitCrit, 0.6f, 0.85f);
                     _freeze = Mathf.Max(_freeze, 0.14f);

@@ -61,7 +61,8 @@ namespace UiPreview
             var items = new JArray();
             var canvases = new List<Canvas>();
             foreach (GameObject g in GameObject.Roots) Collect(g, canvases);
-            foreach (TextMesh t in UnityEngine.Object.FindObjectsByType<TextMesh>(FindObjectsSortMode.None)) Text3D(t, items);
+            foreach (TextMesh t in UnityEngine.Object.FindObjectsByType<TextMesh>(FindObjectsSortMode.None))
+                if (Camera.main == null || (Camera.main.cullingMask >> t.gameObject.layer & 1) != 0) Text3D(t, items);
             foreach (Canvas c in canvases.OrderBy(x => x.sortingOrder))
             {
                 var root = (RectTransform)c.transform;

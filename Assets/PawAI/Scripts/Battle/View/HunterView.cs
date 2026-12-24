@@ -162,6 +162,43 @@ namespace PawAI.Battle.View
             _fx.Hearts(2);
         }
 
+        /// <summary>Lên / xuống sân khấu của hoạt cảnh cận mặt (G72): đứng thẳng lại ngay, bỏ dáng đòn đang dở, để avatar tự diễn.</summary>
+        public void OnStage(bool on)
+        {
+            Resting = on;
+            _leapT = -1f;
+            Look = on ? Forward : (Vector3?)null;   // đang quay cận mặt: đứng nguyên hướng đang nhìn, đừng xoay theo quái giữa khung hình
+            if (!on)
+            {
+                Gaze(null);
+                (_avatar as SpeciesAvatar)?.CancelAttack();
+                return;
+            }
+            _lunge = _hurt = _cast = _skid = _aim = _blown = 0f;
+            _onPath = false;
+            _body.localPosition = Vector3.zero;
+            _body.localRotation = Quaternion.identity;
+            _body.localScale = Vector3.one;
+            _avatar.SetMoveSpeed(0f);
+            _avatar.SetPose(AvatarPose.Idle);
+        }
+
+        /// <summary>Quay đầu nhìn vào 1 điểm (máy quay cận mặt), null = nhìn thẳng.</summary>
+        public void Gaze(Vector3? at) => (_avatar as SpeciesAvatar)?.LookAt(at);
+
+        /// <summary>Diễn 1 dáng đòn (hoạt cảnh cận mặt): lấy đà `windup` giây, giữ `hold` giây.</summary>
+        public void Act(AttackMotion motion, float windup, float hold) => (_avatar as SpeciesAvatar)?.PlayAttack(motion, windup, hold);
+
+        /// <summary>Nhảy vút lên rồi đáp xuống đúng sau `seconds` giây (hoạt cảnh cận mặt hệ Thép: chạm đất là bung).</summary>
+        public void Leap(float seconds)
+        {
+            (_avatar as SpeciesAvatar)?.PlayLeap(seconds);
+            _leapT = 0f;
+            _leapFor = seconds;
+        }
+
+        private float _leapT = -1f, _leapFor;
+
         public void OnWin()
         {
             _avatar.PlayHop();
@@ -214,6 +251,13 @@ namespace PawAI.Battle.View
                 _body.localPosition = Vector3.Lerp(_body.localPosition, Vector3.zero, k);
                 _body.localRotation = Quaternion.Slerp(_body.localRotation, Quaternion.identity, k);
                 _body.localScale = Vector3.Lerp(_body.localScale, Vector3.one, k);
+                if (_leapT >= 0f)
+                {
+                    _leapT += dt;
+                    float up = Mathf.Clamp01((_leapT - 0.05f) / Mathf.Max(0.05f, _leapFor - 0.05f));
+                    _body.localPosition = Vector3.up * (4f * up * (1f - up) * 0.38f);
+                    if (_leapT >= _leapFor) _leapT = -1f;
+                }
                 if (!_dead) Stride(v);
                 return;
             }

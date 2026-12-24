@@ -239,6 +239,7 @@ namespace PawAI.Battle.View
                     Sfx.Play(n >= 6 ? SoundId.Combo5 : n >= 5 ? SoundId.Combo4 : n >= 3 ? SoundId.Combo3 : SoundId.Combo2, 0.45f);
                     if (n >= 3)
                     {
+                        if (n >= 5) Punch(0.5f + 0.08f * Mathf.Min(6, n - 4));
                         _slow = Mathf.Max(_slow, Mathf.Min(0.28f, 0.1f + 0.03f * n));   // nín 1 nhịp trước nhát kết
                         _slowScale = 0.5f;
                     }

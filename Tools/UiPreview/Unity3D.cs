@@ -512,6 +512,7 @@ namespace UnityEngine
             Globals[n] = new[] { l.r, l.g, l.b, l.a };
         }
         public static float GetGlobalFloat(string n) => Globals.TryGetValue(n, out float[] v) ? v[0] : 0f;
+        public static Vector4 GetGlobalVector(int n) => GetGlobalVector(Names[n]);
         public static Vector4 GetGlobalVector(string n) => Globals.TryGetValue(n, out float[] v) && v.Length > 3 ? new Vector4(v[0], v[1], v[2], v[3]) : default;
     }
 
@@ -548,6 +549,7 @@ namespace UnityEngine
         public bool HasProperty(int n) => Shader.Names.TryGetValue(n, out string s) && HasProperty(s);
         public void SetFloat(int n, float v) => SetFloat(Shader.Names[n], v);
         public void SetFloat(string n, float v) => Props[n] = new[] { v };
+        public void SetVector(int n, Vector4 v) => SetVector(Shader.Names[n], v);
         public void SetVector(string n, Vector4 v) => Props[n] = new[] { v.x, v.y, v.z, v.w };
         public void SetTexture(string n, Texture t) => Textures[n] = t;
         public void SetColor(int n, Color c) => Base = c;
@@ -598,6 +600,7 @@ namespace UnityEngine
         public float fieldOfView { get; set; } = 40f;
         public float nearClipPlane { get; set; } = 0.3f;
         public float farClipPlane { get; set; } = 200f;
+        public int cullingMask { get; set; } = -1;
         public float aspect => Screen.width / (float)Screen.height;
         public Color backgroundColor { get; set; }
         public CameraClearFlags clearFlags { get; set; }
@@ -639,5 +642,6 @@ namespace UnityEngine.Rendering
 {
     public enum ShadowCastingMode { Off = 0, On = 1, TwoSided = 2, ShadowsOnly = 3 }
     public enum IndexFormat { UInt16, UInt32 }
+    public enum BlendMode { Zero = 0, One = 1, SrcAlpha = 5, OneMinusSrcAlpha = 10 }
     public enum AmbientMode { Skybox = 0, Trilight = 1, Flat = 3 }
 }

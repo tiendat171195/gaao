@@ -201,6 +201,7 @@ namespace PawAI.Battle.View
             if (_session == null || _hud.HowToOpen) return;   // đang đọc thẻ cách chơi: chờ
             float dt = Time.deltaTime;
             if (!_count.Done && !_session.Finished && Countdown(dt)) return;
+            if (_cine != null && RunCine(dt)) return;   // G72: đang cận mặt, trận đứng yên
             if (_freeze > 0f)   // khựng hình rất ngắn khi vồ trúng / chí mạng / phá thế: đòn có "lực"
             {
                 _freeze -= dt;
@@ -220,10 +221,25 @@ namespace PawAI.Battle.View
             _session.Update(dt);
             _events.Clear();
             _session.TakeEvents(_events);
+            HuntEvent? opener = null;
             foreach (HuntEvent e in _events)
             {
+                if (opener == null && OpensCine(e)) opener = e;   // từ đây trở đi giữ lại, phát lúc cảnh xong
+                if (opener != null)
+                {
+                    _held.Add(e);
+                    continue;
+                }
                 OnEvent(e);
                 _fx.OnEvent(e);
+            }
+            if (opener != null)
+            {
+                CineKind kind = opener.Value.Kind == HuntEventKind.Ultimate ? CineKind.Ultimate : CineKind.Storm;
+                int bit = 1 << (int)kind;
+                OpenCine(kind, (_cineSeen & bit) != 0, _session.Sim.Kit.Element, kind == CineKind.Storm ? "Bão nét!" : _session.Sim.UltimateDef != null ? _session.Sim.UltimateDef.Name : "Tuyệt chiêu");
+                _cineSeen |= bit;
+                return;   // hình trên bãi (quái gục, số máu, thắng trận) chờ tới lúc về mới đổi, cùng nhịp với các sự kiện đã giữ
             }
             SyncViews(dt);
             UpdateHud();
@@ -235,7 +251,6 @@ namespace PawAI.Battle.View
             }
         }
 
-        /// <summary>Chạm ngoài các nút = cần điều khiển nổi (gốc ở chỗ chạm), nhấc tay = đứng yên.</summary>
         /// <summary>Đầu ải: tên ải → 3 · 2 · 1 → "ĐÁNH!". Trong lúc đếm trận chưa chạy, bé / quái thở tại chỗ. true = còn đang đếm.</summary>
         private bool Countdown(float dt)
         {
@@ -257,6 +272,7 @@ namespace PawAI.Battle.View
             return true;
         }
 
+        /// <summary>Chạm ngoài các nút = cần điều khiển nổi (gốc ở chỗ chạm), nhấc tay = đứng yên.</summary>
         private void ReadInput()
         {
             PointerSample p = _input.Read();
@@ -531,6 +547,12 @@ namespace PawAI.Battle.View
                     break;
                 case HuntEventKind.Kill:
                     Sfx.PlayVaried(SoundId.Pop, 0.5f, 0.1f);
+                    if (mv != null && (mv.Monster.Def.Boss || mv.Monster.Elite))
+                    {
+                        Punch(mv.Monster.Def.Boss ? 1f : 0.6f);
+                        _slow = Mathf.Max(_slow, mv.Monster.Def.Boss ? 0.6f : 0.25f);
+                        _slowScale = 0.3f;
+                    }
                     break;
                 case HuntEventKind.Interrupted:
                     if (!_path || PathWord()) FxBurst.Popup(transform, at + Vector3.up * 0.4f, "Cắt đòn!", new Color(0.7f, 0.9f, 1f), 0.16f);
@@ -583,12 +605,8 @@ namespace PawAI.Battle.View
                     Sfx.Play(SoundId.Guard, 0.5f);
                     break;
                 case HuntEventKind.Ultimate:
-                    _slowScale = 0.4f;
                     _hunter.OnUltimate();
-                    _hud.Big(sim.UltimateDef != null ? sim.UltimateDef.Name.ToUpperInvariant() + "!" : "TUYỆT CHIÊU!", 1.2f);
-                    Sfx.Play(SoundId.UltCharge, 0.55f);
-                    PlayCast((HuntLook)e.Value);
-                    _slow = 0.35f;
+                    PlayCast((HuntLook)e.Value);   // tên chiêu + tiếng tụ lực đã có trong hoạt cảnh cận mặt (G72)
                     Shake(0.08f);
                     break;
                 case HuntEventKind.Locked:
@@ -613,6 +631,9 @@ namespace PawAI.Battle.View
                     Sfx.Play(SoundId.RageFull, 0.4f);
                     break;
                 case HuntEventKind.Won:
+                    _winT = 0f;
+                    _slow = Mathf.Max(_slow, 0.7f);   // con cuối ngã chậm lại, máy tiến về phía bé
+                    _slowScale = 0.35f;
                     _hunter.OnWin();
                     _hud.Big("THẮNG!", 1.5f);
                     Sfx.Music(MusicId.None);
@@ -845,16 +866,17 @@ namespace PawAI.Battle.View
 
         private void OnDestroy()
         {
+            _stage?.Dispose();
             RestoreFog();
             PawAI.Pet.MotionSolids.Clear();
         }
 
         /// <summary>Camera nghiêng thấp đi theo bé (giữ phần lớn bãi trong khung), rung khi đòn mạnh.</summary>
-        private void LateUpdate()
+        /// <summary>Máy muốn nhìn vào đâu trên bãi (góc chơi).</summary>
+        private Vector3 WantFocus()
         {
-            if (_cam == null || _session == null) return;
-            float dt = Time.deltaTime;
             Hunter h = _session.Sim.Hunter;
+            if (_hold > 0f) return new Vector3(h.X, 0f, Mathf.Clamp(h.Y, -1.5f, 1.5f));
             Vector3 want = _path ? PathFocus() : new Vector3(h.X, 0f, h.Y);
             float limit = _session.Sim.Config.ArenaRadius * 0.45f;   // không trôi quá xa tâm: vẫn thấy quái ở phía bên kia
             if (_path)   // màn dọc: bề cao đã thấy gần trọn bãi nên chỉ trôi ngang là chính (tới sát mép bãi vẫn còn chỗ quanh bé)
@@ -863,14 +885,32 @@ namespace PawAI.Battle.View
                 want.z = Mathf.Clamp(want.z, -limit * 0.45f, limit * 0.45f);
             }
             else if (want.magnitude > limit) want = want.normalized * limit;
+            return want;
+        }
+
+        private void LateUpdate()
+        {
+            if (_cam == null || _session == null) return;
+            float dt = Time.deltaTime;
+            if (_cine != null && _cine.Frozen)
+            {
+                _stage.Shoot(dt);
+                return;
+            }
+            _hold = Mathf.Max(0f, _hold - Time.unscaledDeltaTime);
+            Vector3 want = WantFocus();
             if (_drawing) want = _camFollow;   // đang vẽ: camera đứng yên cho nét không trôi khỏi ngón tay
             _camFollow = Vector3.Lerp(_camFollow, want, 1f - Mathf.Exp(-dt * (_path ? 4.5f : 3.5f)));
             float aspect = Mathf.Max(0.3f, _cam.aspect);
             float dist = 1f + Mathf.Clamp(0.56f / aspect - 1f, 0f, 0.6f);   // màn càng hẹp thì lùi xa hơn chút
             _shake = Mathf.Max(0f, _shake - dt * 1.8f);
             Vector3 jitter = _shake > 0f && !_drawing ? new Vector3(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.Range(-1f, 1f), 0f) * _shake * 0.3f : Vector3.zero;
-            Vector3 focus = ArenaPos + _camFollow + new Vector3(0f, 0.3f, 0.9f);
-            float pitch = (_path ? PathPitch : CamPitch) * Mathf.Deg2Rad;
+            if (_winT >= 0f) _winT += dt;
+            _punch = Mathf.MoveTowards(_punch, 0f, dt * (_drawing ? 12f : 3f));
+            float home = CineHome();
+            dist *= Mathf.Lerp(0.42f, 1f, home) * (1f - 0.1f * _punch * _punch);
+            Vector3 focus = Vector3.Lerp(_hunter.transform.position + Vector3.up * 0.4f, ArenaPos + _camFollow + new Vector3(0f, 0.3f, 0.9f), home);
+            float pitch = Mathf.Lerp(24f, _path ? PathPitch : CamPitch, home) * Mathf.Deg2Rad;
             Vector3 eye = focus + new Vector3(0f, Mathf.Sin(pitch), -Mathf.Cos(pitch)) * ((_path ? PathDistance : CamDistance) * dist) + jitter;   // màn dọc: thấy ~8 m bề ngang quanh bé
             _cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(focus - eye));
         }
@@ -919,6 +959,7 @@ namespace PawAI.Battle.View
 
         private void Exit()
         {
+            _stage?.Hide();
             if (_cam != null)
             {
                 _cam.transform.SetPositionAndRotation(_camPos, _camRot);

@@ -361,6 +361,7 @@ namespace UnityEngine
         public bool isSupported => true;
         public static void SetGlobalFloat(string name, float value) { }
         public static void SetGlobalVector(string name, Vector4 value) { }
+        public static void SetGlobalVector(int nameID, Vector4 value) { }
         public static Vector4 GetGlobalVector(string name) => default;
         public static Vector4 GetGlobalVector(int nameID) => default;
         public static float GetGlobalFloat(string name) => 0f;
@@ -719,6 +720,7 @@ namespace UnityEngine
         public Color backgroundColor { get; set; }
         public RenderTexture targetTexture { get; set; }
         public float depth { get; set; }
+        public int cullingMask { get; set; }
         public void CopyFrom(Camera other) { }
         public void ResetAspect() { }
         public Ray ScreenPointToRay(Vector3 pos) => default;
@@ -1169,6 +1171,7 @@ namespace UnityEngine.AI
 
 namespace UnityEngine.Rendering
 {
+    public enum BlendMode { Zero = 0, One = 1, DstColor = 2, SrcColor = 3, OneMinusDstColor = 4, SrcAlpha = 5, OneMinusSrcColor = 6, DstAlpha = 7, OneMinusDstAlpha = 8, SrcAlphaSaturate = 9, OneMinusSrcAlpha = 10 }
     public enum AmbientMode { Skybox, Trilight, Flat, Custom }
 
     public enum ShadowCastingMode { Off, On, TwoSided, ShadowsOnly }

@@ -27,17 +27,29 @@ namespace UiPreview
                 void Walk(GameObject g)
                 {
                     if (!g.activeSelf) return;
+                    bool seen = (Camera.main.cullingMask >> g.layer & 1) != 0;   // hoạt cảnh cận mặt: máy chỉ vẽ 1 layer
                     ActorModel a = g.GetComponent<ActorModel>();
-                    if (!(a is null) && a.Path != null) actors.Add(Actor(a));
+                    if (seen && !(a is null) && a.Path != null) actors.Add(Actor(a));
+                    PawAI.Pet.View.SpeciesAvatar live = g.GetComponent<PawAI.Pet.View.SpeciesAvatar>();
+                    if (seen && !(live is null) && live.Live != null)   // mèo thật: da + các lớp lông theo dáng lúc này
+                    {
+                        PetPreview.Film.Actor cat = live.Live;
+                        PetPreview.Film.Shot s = PetPreview.Film.Take(cat, Time.time);
+                        Quaternion q = g.transform.rotation;
+                        System.Numerics.Quaternion h = new System.Numerics.Quaternion(q.x, q.y, q.z, q.w) * s.Head;
+                        cat.D.Props = new Dictionary<string, float[]>(cat.D.Props) { ["_Close"] = new[] { s.Shut }, ["_EyeTurn"] = new[] { h.X, h.Y, h.Z, h.W }, ["_EyeGlow"] = new[] { cat.EyeGlow0 + 2.2f * cat.Cm.EyeGlow } };
+                        if (!File.Exists(Path.Combine(dir, "tex_FurNoise.bin"))) PetPreview.PetPreviewProgram.WriteStrands(dir);
+                        foreach (object part in PetPreview.PetPreviewProgram.Write(w, cat.File, cat.M, cat.D, s.P, s.N, s.C, live.Sway, g.transform.World.Rows)) meshes.Add(part);
+                    }
                     MeshFilter f = g.GetComponent<MeshFilter>();
                     MeshRenderer r = g.GetComponent<MeshRenderer>();
-                    if (!(f is null) && !(r is null) && r.enabled && f.sharedMesh != null && f.sharedMesh.vertexCount > 0)
+                    if (seen && !(f is null) && !(r is null) && r.enabled && f.sharedMesh != null && f.sharedMesh.vertexCount > 0)
                     {
                         if (f.sharedMesh.Actor is null) Mesh(g, f.sharedMesh, r, f.sharedMesh.Verts, f.sharedMesh.Normals, g.transform.World.Rows);
                         else actors.Add(Ghost(g, f.sharedMesh, r));
                     }
                     SkinnedMeshRenderer skin = g.GetComponent<SkinnedMeshRenderer>();
-                    if (!(skin is null) && skin.Actor is null && skin.enabled && skin.bones != null)   // lưới da liền dựng bằng code: uốn theo xương rồi ghi thẳng toạ độ thế giới
+                    if (seen && !(skin is null) && skin.Actor is null && skin.enabled && skin.bones != null)   // lưới da liền dựng bằng code: uốn theo xương rồi ghi thẳng toạ độ thế giới
                     {
                         var p = new List<Vector3>();
                         var n = new List<Vector3>();
@@ -91,7 +103,7 @@ namespace UiPreview
                     fogStart = RenderSettings.fogStartDistance, fogEnd = RenderSettings.fogEndDistance, bloom = 0.6f, globals = Shader.Globals, mats = new Dictionary<string, object>(),
                 },
                 ["far"] = cam.farClipPlane, ["time"] = Time.time, ["shadowCenter"] = V(shadowCenter), ["shadowRange"] = shadowRange, ["actors"] = actors, ["meshes"] = meshes,
-                ["cams"] = new Dictionary<string, object> { ["main"] = new { eye = V(cam.transform.position), look = V(cam.transform.position + cam.transform.forward * 10f), fov = cam.fieldOfView } },
+                ["cams"] = new Dictionary<string, object> { ["main"] = new { eye = V(cam.transform.position), look = V(cam.transform.position + cam.transform.forward * 10f), up = V(cam.transform.up), fov = cam.fieldOfView } },
             };
             File.WriteAllText(Path.Combine(dir, name + ".json"), JsonConvert.SerializeObject(o));
             Console.WriteLine(name + " (3D): " + verts + " đỉnh, " + tris + " tam giác, " + draws + " lượt vẽ, " + actors.Count + " nhân vật");
@@ -136,6 +148,7 @@ namespace UiPreview
                 case "PawAI/Water": return "Water";
                 case "PawAI/CreatureSkin": return "Creature";
                 case "PawAI/Gen1Eye": return "Eye";
+                case "PawAI/Cine": return P("_Floor") > 0.5f ? "CineFloor" : "Cine";
                 default: return "Solid";
             }
         }

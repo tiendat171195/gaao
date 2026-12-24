@@ -52,6 +52,22 @@ CBUFFER_START(UnityPerMaterial)
 #endif
 CBUFFER_END
 
+// G72 — đèn sân khấu của hoạt cảnh cận mặt (HuntScene.Cine đặt chung cho mọi vật liệu; ngoài hoạt cảnh a = 0 thì như không có):
+// nắng thường tối xuống, 1 đèn chính rọi mặt + viền sáng màu hệ hắt từ phía sau.
+half4 _PawAICineKey;    // rgb đèn chính, a = mức 0..1
+half4 _PawAICineRim;    // rgb viền sáng
+float4 _PawAICineDir;   // hướng tới đèn chính (thế giới)
+
+half3 CineLight(half3 color, half3 albedo, float3 N, float3 V)
+{
+    half k = _PawAICineKey.a;
+    if (k < 0.004h) return color;
+    half nk = (half)dot(N, _PawAICineDir.xyz), wrap = saturate((nk + 0.4h) / 1.4h);
+    half edge = pow(1.0h - saturate((half)dot(N, V)), 2.6h);
+    color = lerp(color, color * 0.3h + albedo * _PawAICineKey.rgb * (wrap * wrap), k);
+    return color + _PawAICineRim.rgb * ((0.35h + 0.65h * albedo) * (edge * saturate(0.75h - 0.6h * nk) * k));
+}
+
 TEXTURE2D(_BaseMap);
 SAMPLER(sampler_BaseMap);
 TEXTURE2D(_CoatMap);

@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G70)
+## 2. Số liệu & giả định (G1–G72)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -1099,6 +1099,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     - Tập khoảng 80 điểm 1 hướng (chừng 3 ngày) là đi được 63% quãng đường. Nuôi cả 2 thì có cả 2: mắt to nhưng mày sắc, má tròn có vệt chiến binh.
     - Đối thủ trong đấu trường: hơi ngả về ngầu.
   - **Mắt và mũi vẽ bằng shader** đè lên mắt vẽ sẵn: đổi được màu, dáng, chớp mắt; đồng tử to nhỏ theo tâm trạng.
+  - **Mắt thật hơn (24/12, Dat: "Mắt hơi to, nhìn hơi giả"):** khe mắt nhỏ lại, dáng hạnh nhân có khóe trong và khóe ngoài; mống mắt có thớ tỏa từ con ngươi, viền ngoài sẫm; con ngươi hình thoi như mèo thật; mí trên đổ bóng xuống lòng mắt; giác mạc ướt phản chiếu trời. Cỡ mắt nay đều nhau ở 12 model (ảnh `Docs/art/32`).
   - **Model riêng cho từng hướng** (`Cat_Teen_Cute`, `Cat_Adult_Fire_Cool`…) không bắt buộc: có file thì game tự dùng khi bé nghiêng từ 0,5. Prompt ở `Docs/MODELS_TODO.md` mục 6.
 - **G68 · Mèo cử động có trọng lượng, lông bay, không xuyên vật (24/12/2026, `Pet/Motion/`, `Pet/View/FurShell.cs`, shader `PawAI/ModelFur`).** Dat: "làm nét model và xương, cách di chuyển, cử động, lông da bay trong gió không lỗi. Không đi xuyên vật thể cứng. Khi nằm xuống cũng khác, lúc đi rung rinh da, nhảy lên cũng khác. Cào tấn công cũng khác, xoay người cũng rõ".
   - **Xoay người:** thân xoay có đà, đầu và ngực ngoái vào trước, hông theo sau, đuôi quét ngược. Đứng tại chỗ mà xoay thì bước từng cặp chân chéo nhau. Bàn chân đã đặt xuống thì đứng yên trên đất.
@@ -1145,6 +1146,34 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     | 1-6 trùm | 62% | 95% | 100% | 51–62 s |
 
   - **Chưa biết:** vẽ có sướng tay không, ngón tay có che mất đàn quái không. Phải thử trên điện thoại. Thích thì làm tiếp chương 2, 3 rồi mới bỏ kiểu cũ.
+- **G71 · "Vẽ đường săn" dồn dập hơn (24/12/2026, `Battle/{HuntSimulation.Shapes,HuntPathConfig}.cs`, `Battle/View/{HuntScene.Shapes,HuntFxShapes,HuntHudSeals,ShapeLook}.cs`).** Dat chơi thử: "Kiểu pve vẽ cũng hay. Nhưng… hơi dễ do giết quái quá nhanh, làm nhiều quái hơn đánh cho sướng, vẽ hình nhiều hơn, thao tác vẽ cần làm nhiều hơn nữa". Số liệu ở G70 mà khác dưới đây thì theo dưới đây.
+  - **Đông gấp đôi:** 68–87 quái mỗi màn (trước 25–36), ập ra liên tục, trên bãi tối đa 14 con. Quái trâu hơn, nên một nét không quét sạch nữa.
+  - **Ấn trên đầu quái:** nhiều tốp 3–6 con, đầu đàn và trùm đeo 1–4 hình trên đầu. Còn ấn thì đòn thường chỉ ăn 12%; vẽ đúng hình lên nó là vỡ một lớp, vỡ lớp cuối thì nổ lây cả đám và choáng. Trùm bật ấn ở 80%, 52%, 25% máu, phá hết thì sụp 3 giây.
+  - **5 hình, hình nào cũng là đòn** (vẽ lúc nào cũng được, không cần có ấn): **V** nện xuống nứt đất; **∧** hất cả đám lên; **Z** sét nhảy qua 6 con; **vòng tròn** gom đàn rồi tung chiêu; **xoắn ốc** gọi lốc hút quái 2,8 giây.
+  - **Vẽ nối:** bé đang chạy vẫn vẽ tiếp được, tối đa 3 nét chờ. Mực hồi 6,5 mỗi giây, đang chạy vẫn hồi 60%. Điểm Sức mạnh thêm của nét quét: từ 5 con, 0,2 mỗi nét.
+  - **Nhịp:** vẽ liền tay (dưới 2,2 giây một nét) thì mỗi nét mạnh thêm 4,5%, tối đa 12 bậc; trúng đòn tụt 4 bậc.
+  - **Bão nét:** hạ quái, phá ấn thì đầy thanh Bão nét. Đầy rồi chạm màn: 4,5 giây quái gần như đứng yên, quẹt loạn xạ khắp đàn, nhát nào cũng trúng, cuối cùng nổ một phát.
+  - **Đo bằng người chơi máy** (24 trận mỗi mức; khoảng thấp – cao là theo hệ của bé):
+
+    | Màn | Tay mới | Tay vừa, tay giỏi | Dài |
+    |---|---|---|---|
+    | 1-1 | 58–79% | 100% | 35–65 s |
+    | 1-2 | 62–79% | 100% | |
+    | 1-3 | 83–95% | 100% | |
+    | 1-4 | 75–100% | 100% | |
+    | 1-5 | 62–100% | 100% | |
+    | 1-6 trùm | 50–100% | 100% | |
+
+    Không vẽ gì thì thua cả 6 màn. Tay mới thua nhiều hơn G70 là cố ý (màn 1-1…1-5 trước đây ai cũng thắng).
+  - Bé lớn quay lại chương 1 cũng gặp quái mạnh lên theo bé, không còn quét một nét là sạch.
+- **G72 · Hoạt cảnh cận mặt ở Săn quái (24/12/2026, `Battle/HuntCine.cs`, `Battle/View/{HuntCineStage,HuntCineLook,HuntScene.Cine,HuntFxUlt}.cs`, shader `PawAI/Cine`).** Dat: "Làm thêm các hoạt cảnh zoom cận mặt khi ra skill ultimate ở săn quái nhé. Làm cho nó điện ảnh lên, xem cho thích mắt. Hiệu ứng đẹp nhiều vào". Có ở cả kiểu săn cũ lẫn "Vẽ đường săn".
+  - **Khi nào:** tung Tuyệt chiêu (Adult trở lên, đủ Nộ) và mở Bão nét (mọi tuổi). Trận **đứng yên** trong lúc xem, mọi sát thương của khung hình đó được giữ lại và nổ đúng lúc về bãi, nên luật và cân bằng không đổi.
+  - **Tuyệt chiêu, 2,1 giây:** (1) máy vào sát mặt, bé nhìn thẳng vào ống kính, mắt lóe sáng; (2) cắt sang góc thấp, bé bung chiêu, tên chiêu đập vào màn; (3) máy lao vào mắt bé, chớp trắng, về bãi. **Bão nét, 1 giây:** mắt lóe rồi 3 vết cào xé ngang màn.
+  - **Mỗi hệ 1 phông + 1 dáng:** Lửa (màn lửa, chồm lên vung 2 chân), Nước (xoáy nước, ngửa cổ rồi thổi), Ánh Sáng (hào quang vàng trên nền chàm, bật vút lên), Thép (tổ ong thép, nhảy lên giậm xuống), Bóng Tối (nhật thực tím, rạp mình rồi phóng).
+  - **Lúc về bãi:** trận chậm lại 0,6 giây, sóng của hệ lan khắp bãi kèm trụ lửa / cột nước / tia nắng / gai thép / khói tím, rồi hạt hệ rơi thêm 1,5 giây.
+  - **Không ngắt nhịp:** mỗi trận chỉ lần đầu quay trọn, từ lần sau quay bản ngắn (1,1 giây; Bão nét 0,6 giây). Gõ nhẹ 1 cái là bỏ qua; tay đang vẽ dở thì không bị tính là bỏ qua.
+  - **Đẩy máy** ngắn cho đòn đẹp (quét từ 5 con, vỡ ấn trùm, hạ đầu đàn / trùm), và máy tiến lại gần bé lúc thắng.
+  - **Xem thử:** bảng DEV ▸ Săn, đang trong trận thì có hàng "Xem hoạt cảnh cận mặt" với 5 hệ + Bão nét. Chương 1 bé còn nhỏ nên tự nhiên chỉ gặp cảnh Bão nét.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

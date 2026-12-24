@@ -44,6 +44,9 @@ namespace PawAI.Battle.View
         /// <summary>Chiêu / đòn mạnh: màn săn rung camera bấy nhiêu.</summary>
         public Action<float> Shake;
 
+        /// <summary>Đang quay cận mặt (G72): hiệu ứng trên bãi đứng yên cùng trận.</summary>
+        public bool Paused;
+
         private sealed class Tracked
         {
             public float Delay0;
@@ -80,7 +83,7 @@ namespace PawAI.Battle.View
 
         private void Update()
         {
-            if (_g == null || _session == null) return;
+            if (_g == null || _session == null || Paused) return;
             float dt = Time.deltaTime;
             _clock += dt;
             _moves.FloorY = _root.position.y;
@@ -90,6 +93,7 @@ namespace PawAI.Battle.View
             DrawShots(dt);
             DrawMonsterStatus(dt);
             DrawHunter(dt);
+            DrawWave(dt);
             DrawPhase24(dt);
             DrawPath(dt);
             for (int i = _props.Count - 1; i >= 0; i--)
@@ -603,6 +607,7 @@ namespace PawAI.Battle.View
                     _g.Flash(_hunter.Center, GlowFx.Hdr(_pal.Core, 0.7f), e.Kind == HuntEventKind.Ultimate ? 1.6f : 0.8f, 0.15f);
                     _g.Ring(_hunter.Center, _pal.Main, 0.3f, e.Kind == HuntEventKind.Ultimate ? 2.4f : 1.4f, 0.3f);
                     CastCircle(e.Kind == HuntEventKind.Ultimate);
+                    if (e.Kind == HuntEventKind.Ultimate) StartWave(_hunter.transform.position);
                     {
                         HuntSkillDef def = e.Kind == HuntEventKind.Ultimate ? Sim.UltimateDef : Sim.SkillDef;
                         MoveStyle st = def != null ? def.Style : MoveStyle.None;

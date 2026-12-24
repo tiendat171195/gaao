@@ -162,7 +162,8 @@ Shader "PawAI/ModelFur"
                 // nhìn sượt qua mép: các lớp tách ra thành vân sọc, nên lớp ngoài mờ dần ở đó, chỉ còn ngọn sợi cao lởm chởm
                 float3 V = GetWorldSpaceNormalizeViewDir(i.positionWS);
                 half graze = saturate(dot(normalize(i.normalWS), V));
-                a *= lerp(1.0h, saturate(graze * 2.6h + strand.r * 0.9h - 0.35h), h);
+                half close = _PawAICineKey.a;   // cận mặt (G72): các lớp tách xa nhau trên màn hình, mép phải tan nhanh hơn kẻo lộ răng cưa
+                a *= lerp(1.0h, saturate(graze * (2.6h - 0.7h * close) + strand.r * 0.9h - 0.35h - 0.25h * close), h);
                 clip(a - 0.04h);
 
                 half4 mark = SAMPLE_TEXTURE2D(_MarkMap, sampler_CoatMap, i.uv);
@@ -200,6 +201,7 @@ Shader "PawAI/ModelFur"
                 half through = pow(saturate(dot(-V, light.direction)), 3.0) * h;
                 color += fres * _FuzzScale * (1.0 - 0.8 * wet) * (1.0 - 0.7 * mud) * lerp(albedo, half3(1.0, 1.0, 1.0), 0.2)
                          * (SampleSH(N) * 0.8 + light.color * (atten * (0.35 + 1.4 * through)));
+                color = CineLight(color, albedo, N, V);
                 color = lerp(color, half3(2.4h, 2.35h, 2.2h), _Flash);
                 color = MixFog(color, i.fogGrow.x);
                 return half4(color, a);

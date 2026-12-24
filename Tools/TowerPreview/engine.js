@@ -223,6 +223,8 @@ const MAT = {   // vật liệu → shader, số mặc định trong file .shade
   Critter: { sh: 'PawAICritter', p: { _BaseMap_ST: [1, 1, 0, 0], _BaseColor: [1, 1, 1, 1], _Bend: [0, 0, 0, 0], _Swing: [0, 0, 0, 0], _Knee: [0, 0, 0, 0], _Wrap: 0.35, _Gloss: 0.05 }, t: {} },
   Mist: { sh: 'PawAIMist', p: {}, t: { _NoiseTex: 'WaterNoise' }, two: true, blend: 'alpha', q: 5.8 },
   SunShaft: { sh: 'PawAISunShaft', p: { _Color: [1, 0.92, 0.72, 1], _Intensity: 0 }, t: {}, two: true, blend: 'pre1', q: 6 },
+  Cine: { sh: 'PawAICine', p: {}, t: {}, two: true, blend: 'alpha', q: 2 },
+  CineFloor: { sh: 'PawAICine', p: {}, t: {}, two: true, blend: 'alpha', q: 2.1 },
   Fx: { sh: 'GlowAdd', p: { _Gain: 1, _Hot: 1 }, t: { _MainTex: 'GlowAtlas' }, two: true, blend: 'pre', q: 9 },
 };
 
@@ -234,7 +236,7 @@ window.shot = async function (name, camName, o = {}) {
   const meshes = S.meshes.map(m => ({ ...m, vb: share(gl.ARRAY_BUFFER, m.at, m.verts * 64), ib: share(gl.ELEMENT_ARRAY_BUFFER, m.subs[0].at, m.subs.reduce((n, q) => n + q.count, 0) * 4), subs: m.subs.map(q => ({ ...q, at: q.at - m.subs[0].at })) }));
   if (o.actors !== false) for (const a of S.actors || []) meshes.push(await actor(a));
   const cam = typeof camName === 'string' ? S.cams[camName] : camName;
-  const V = view(cam.eye, cam.look), P = persp(cam.fov, W / H, 0.3, S.far || 120), VP = mul(P, V);
+  const V = view(cam.eye, cam.look, cam.up), P = persp(cam.fov, W / H, 0.3, S.far || 120), VP = mul(P, V);
 
   // bóng đổ của mặt trời
   const SM = 3072, sr = o.shadowRange || S.shadowRange || 15, c = o.shadowCenter || S.shadowCenter || [0, 0, 0], se = [c[0] + L.toSun[0] * 40, c[1] + L.toSun[1] * 40, c[2] + L.toSun[2] * 40];

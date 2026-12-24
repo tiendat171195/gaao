@@ -63,6 +63,16 @@ namespace PawAI.Battle.View
 
         public bool ResultShown => _result != null;
 
+        private CanvasGroup _group;
+
+        /// <summary>Mờ cả HUD khi quay cận mặt (G72); 1 = hiện đủ. Đang mờ thì các nút không nhận chạm.</summary>
+        public void Fade(float alpha)
+        {
+            if (_group == null) _group = _canvas.gameObject.AddComponent<CanvasGroup>();
+            _group.alpha = alpha;
+            _group.blocksRaycasts = _group.interactable = alpha > 0.6f;
+        }
+
         // bong bóng "Mẹo" hướng dẫn lần đầu (HuntTutorial): không chặn chạm, trận vẫn chạy
         private RectTransform _tipRoot;
         private Text _tip;

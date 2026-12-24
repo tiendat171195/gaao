@@ -676,6 +676,16 @@ namespace PawAI.App
                 for (int i = 0; adv.HasPath(i); i++)
                     if (GUILayout.Button(adv.Stages[i].Code, _button)) SceneFlow.EnterAdventure(i, true);
                 GUILayout.EndHorizontal();
+                var hunt = FindAnyObjectByType<PawAI.Battle.View.HuntScene>();
+                if (hunt != null)   // G72: xem hoạt cảnh cận mặt của từng hệ ngay, khỏi nuôi tới Adult
+                {
+                    GUILayout.Label("Xem hoạt cảnh cận mặt:", _small);
+                    GUILayout.BeginHorizontal();
+                    foreach (PawAI.Battle.BattleElement el in PawAI.Battle.ElementSkills.Elements)
+                        if (GUILayout.Button(PawAI.Battle.ElementSkills.ElementName(el), _button)) hunt.PlayCineForDebug(PawAI.Battle.CineKind.Ultimate, el);
+                    if (GUILayout.Button("Bão nét", _button)) hunt.PlayCineForDebug(PawAI.Battle.CineKind.Storm, PawAI.Battle.BattleElement.None);
+                    GUILayout.EndHorizontal();
+                }
             }
             GUILayout.BeginHorizontal();   // vào sân tập nhanh (giống chạm hình nộm)
             if (S.Get<PetService>().HasPet && GUILayout.Button("Sân tập", _button))
