@@ -108,6 +108,7 @@ namespace PawAI.Battle.View
         private readonly List<DuelEvent> _events = new List<DuelEvent>();
 
         // lần đầu đấu: các dòng cách đánh chờ hiện (mỗi dòng HowToSeconds giây, dòng đầu sau màn VS)
+        private float _perfectAt = -9f;
         private const float HowToFirstDelay = 0.4f, HowToSeconds = 3f;
         private readonly Queue<string> _howToQueue = new Queue<string>();
         private float _howToT;
@@ -435,7 +436,7 @@ namespace PawAI.Battle.View
             _runeReady[1] = Sim.SkillReady(Me);
             _runeReady[2] = Sim.UltimateReady(Me);
             _runeReady[3] = Sim.DefendReady(Me) && Sim.Time > 6f;
-            int i = _coach.Want(_runes, _runeReady, Time.unscaledDeltaTime);
+            int i = _layer.RuneShown ? -1 : _coach.Want(_runes, _runeReady, Time.unscaledDeltaTime);
             if (i < 0)
             {
                 _layer.Guide(Shape.None, null, null);
@@ -609,6 +610,7 @@ namespace PawAI.Battle.View
                     if (mine)
                     {
                         _hud.Big("NÉ CHUẨN!", 0.8f);
+                        _perfectAt = Time.unscaledTime;
                         _slow = Mathf.Max(_slow, 0.32f);
                         Shake(0.03f);
                         _hud.Rush(new Color(0.6f, 0.92f, 1f), 0.9f);
@@ -629,7 +631,7 @@ namespace PawAI.Battle.View
                     if (!mine) break;
                     _slow = Mathf.Max(_slow, 0.25f);
                     _hud.Numbers?.Drop("NÉ!");   // 1 cú né 1 nhãn thôi
-                    Say(vc + Vector3.up * 0.9f, "Né đẹp! Phản đòn!", new Color(0.65f, 0.95f, 1f), 0.2f);
+                    if (Time.unscaledTime - _perfectAt > 1f) Say(vc + Vector3.up * 0.9f, "NÉ ĐẸP!", new Color(0.65f, 0.95f, 1f), 0.2f);   // "PHẢN ĐÒN!" để dành cho lúc đòn trả trúng
                     Sfx.Play(SoundId.Chime, 0.35f, 1.4f);
                     break;
                 case HuntEventKind.Combo:

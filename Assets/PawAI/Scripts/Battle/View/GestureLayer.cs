@@ -42,6 +42,10 @@ namespace PawAI.Battle.View
         private Image _guideBack;
         private float _guideT, _guideA, _guideScale = 1f;
         private readonly List<Flash> _flashes = new List<Flash>();
+        private float _runeUntil;
+
+        /// <summary>Ấn vừa vẽ còn đang bừng sáng giữa màn (đừng hiện bảng mẫu chồng lên).</summary>
+        public bool RuneShown => Time.unscaledTime < _runeUntil;
 
         public static GestureLayer Create(Transform parent, int order = 39)
         {
@@ -191,6 +195,7 @@ namespace PawAI.Battle.View
             Ui.Place(f.Label.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, -30f), new Vector2(560f, 56f));
             f.Drift = new Vector2(0f, 90f);
             _flashes.Add(f);
+            _runeUntil = Time.unscaledTime + f.Life;
             if (!ok) return;
             _guideT = _guideA = 0f;   // ấn vừa vẽ bừng sáng thay chỗ bảng mẫu: 2 dòng chữ khỏi đè nhau
         }
