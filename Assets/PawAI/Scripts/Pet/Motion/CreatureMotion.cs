@@ -87,6 +87,48 @@ namespace PawAI.Pet
 
         protected float SitK, BendK, BellyK, KneadK;
 
+        // ---- 24/12: thân có trọng lượng (chỗ đứng thật, thịt mềm, đuôi trễ, vật cứng)
+
+        /// <summary>Chỗ đứng + hướng + đà của thân trong thế giới; avatar báo bằng <see cref="Place"/>.</summary>
+        public readonly BodyTrack Track = new BodyTrack();
+
+        /// <summary>Số đo da thật của model 3D (null = thân da liền: dùng số đo theo xương).</summary>
+        public BodyFit Fit
+        {
+            get => _fit;
+            set
+            {
+                _fit = value;
+                OnFit();
+            }
+        }
+
+        private BodyFit _fit;
+
+        /// <summary>Độ mềm của thịt 0..1 (mập thì cao, săn chắc thì thấp).</summary>
+        public float Flab = 0.3f;
+
+        /// <summary>Gió tại chỗ bé (m/s², thế giới) thổi vào đuôi, tai.</summary>
+        public Vector3 Wind;
+
+        /// <summary>Vật cứng quanh bé (toạ độ thế giới), avatar cập nhật; null / rỗng = không có gì để tránh.</summary>
+        public System.Collections.Generic.List<Solid> Solids;
+
+        /// <summary>Tính cách theo cách nuôi (0..1): dễ thương hay nằm phơi bụng, cuộn tròn; ngầu hay nằm nhân sư canh gác.</summary>
+        public float Cute = 0.3f, Cool = 0.2f;
+
+        /// <summary>Báo chỗ đứng của avatar trong thế giới (gọi mỗi frame trước Update). Không gọi thì coi như chạy thẳng.</summary>
+        public void Place(Vector3 world, float yaw) => Track.Place(world, yaw);
+
+        /// <summary>Vừa có số đo da: tính lại độ hạ người khi nằm / ngồi.</summary>
+        protected virtual void OnFit() { }
+
+        /// <summary>Thân 4 chân có trọng lượng: xoay có đà, nhảy có lấy đà — đáp, chân bám đất thế giới.</summary>
+        protected virtual bool HasWeight => false;
+
+        /// <summary>Tốc độ xoay tối đa (độ/giây): chạy, đánh nhau thì phải nhanh.</summary>
+        protected virtual float TurnSpeed => 420f;
+
         /// <summary>Điểm cần nhìn (toạ độ local của avatar), null = nhìn thẳng.</summary>
         public Vector3? LookAt;
 
@@ -187,7 +229,44 @@ namespace PawAI.Pet
 
         // ================================================================ lệnh
 
-        public void PlayHop() => HopT = 0f;
+        /// <summary>Nhảy lên mừng: mỗi lần 1 kiểu (bật thẳng, xoáy người, nhún 2 nhịp).</summary>
+        public void PlayHop()
+        {
+            if (!HasWeight)
+            {
+                HopT = 0f;
+                return;
+            }
+            if (SleepBlend > 0.3f)   // vừa bị gọi dậy: vươn vai thay cho bật nhảy từ dáng nằm
+            {
+                PlayIdle(IdleAct.Stretch, 1.9f);
+                return;
+            }
+            if (Leaping) return;   // đang lấy đà / trên không: nhảy cho xong đã
+            _hops = (_hops + 1 + Rnd.Next(2)) % 3;
+            StartJump((JumpKind)_hops);
+        }
+
+        /// <summary>Nhảy tại chỗ đúng 1 kiểu (bảng DEV, công cụ xem trước).</summary>
+        public void PlayHop(JumpKind kind)
+        {
+            if (!HasWeight) PlayHop();
+            else StartJump(kind);
+        }
+
+        /// <summary>Bật nhảy trong trận: cảnh tự nâng thân lên, ở đây chỉ làm dáng (lấy đà, vươn, co chân, duỗi chân đáp) khớp `seconds` giây.</summary>
+        public void PlayLeap(float seconds)
+        {
+            if (!HasWeight)
+            {
+                HopT = 0f;
+                return;
+            }
+            StartJump(JumpKind.Over);
+            float t = Math.Max(0.2f, seconds);
+            _jump.Ant = 0.05f;
+            _jump.Air = t - 0.05f;
+        }
         public void PlayEat() => EatT = 0f;
         public void PlayBathe() => BatheT = 0f;
         public void PlayRefuse() => RefuseT = 0f;
@@ -221,6 +300,7 @@ namespace PawAI.Pet
             AtkWindup = Math.Max(0.06f, windup);
             AtkHold = Math.Max(0f, hold);
             AtkT = 0f;
+            Claws++;
         }
 
         public void CancelAttack()
@@ -242,10 +322,20 @@ namespace PawAI.Pet
             if (emote == PetEmote.None) return;
             EmoteSeconds = seconds > 0.1f ? seconds : 0f;
             if (emote == PetEmote.PawBat) PawLeft = !PawLeft;   // vờn bóng: đổi chân mỗi lần khều
-            else if (SwipeMotion.Is(emote)) PawLeft = SwipeMotion.Left(emote);   // cào: chân do trận săn chọn (đổi mỗi nhát)
+            else if (SwipeMotion.Is(emote))   // cào: chân do trận săn chọn (đổi mỗi nhát)
+            {
+                PawLeft = SwipeMotion.Left(emote);
+                Claws++;
+            }
             Emote = emote;
             EmoteT = 0f;
         }
+
+        /// <summary>Số nhát đã ra: mỗi nhát cào kế tiếp đổi 1 kiểu (móc ngang, bổ dọc, móc ngược).</summary>
+        protected int Claws { get; private set; }
+
+        /// <summary>Phần góc đầu mà model 3D phải tự chia sang cổ (0 = bộ chuyển động đã chia sẵn trong Rig).</summary>
+        public virtual float NeckShareLeft => ModelPose.NeckShare;
 
         /// <summary>Lần vờn bóng này dùng chân trước trái (false = phải).</summary>
         protected bool PawLeft { get; private set; }
@@ -253,12 +343,91 @@ namespace PawAI.Pet
         /// <summary>Cử chỉ đang diễn (None = không).</summary>
         public PetEmote CurrentEmote => EmoteT >= 0f ? Emote : PetEmote.None;
 
-        /// <summary>Đậu lên vật (local của avatar): đổi chỗ đậu thì nhảy 1 cái.</summary>
+        /// <summary>Đậu lên vật (local của avatar): đổi chỗ đậu thì nhảy 1 cái theo vòng cung qua khỏi mép vật.</summary>
         public void SetPerch(Vector3 localOffset)
         {
-            if ((localOffset - _perchGoal).LengthSquared() > 0.01f) HopT = 0f;
+            bool move = (localOffset - _perchGoal).LengthSquared() > 0.01f;
+            float up = localOffset.Y - _perch.Y;
             _perchGoal = localOffset;
+            if (!move) return;
+            if (HasWeight) StartJump(up < -0.08f ? JumpKind.Down : JumpKind.Up);
+            else HopT = 0f;
         }
+
+        // ================================================================ nhảy (24/12)
+
+        /// <summary>Kiểu nhảy: bật thẳng 4 chân, xoáy người trên không, nhún 2 nhịp, phóng lên chỗ cao, nhảy xuống, vọt qua (trong trận).</summary>
+        public enum JumpKind { Pronk = 0, Twist = 1, Bounce = 2, Up = 3, Down = 4, Over = 5 }
+
+        protected struct JumpMove
+        {
+            public bool On;
+            public JumpKind Kind;
+            public float T, Ant, Air, Land, Height, Side;
+            public Vector3 From;
+
+            /// <summary>0..1 lấy đà; 0..1 trên không; 0..1 đáp (mỗi pha chạy riêng).</summary>
+            public float A => Clamp01(T / Ant);
+            public float S => Clamp01((T - Ant) / Air);
+            public float L => Clamp01((T - Ant - Air) / Land);
+            public bool Flying => On && T > Ant && T < Ant + Air;
+        }
+
+        protected JumpMove Jump => _jump;
+        private JumpMove _jump;
+        private int _hops;
+
+        /// <summary>Đang lấy đà / trên không.</summary>
+        public bool Leaping => _jump.On && _jump.T < _jump.Ant + _jump.Air;
+
+        /// <summary>Kiểu nhảy đang diễn (null = không nhảy) — bảng DEV / test đọc.</summary>
+        public JumpKind? CurrentJump => _jump.On ? _jump.Kind : (JumpKind?)null;
+
+        private void StartJump(JumpKind kind)
+        {
+            Vector3 d = _perchGoal - _perch;
+            float flat = new Vector2(d.X, d.Z).Length();
+            _jump = new JumpMove { On = true, Kind = kind, From = _perch, Side = Rnd.Next(2) == 0 ? -1f : 1f, Ant = 0.13f, Air = 0.42f, Land = 0.24f, Height = 0.28f };
+            switch (kind)
+            {
+                case JumpKind.Twist: _jump.Height = 0.3f; _jump.Air = 0.46f; break;
+                case JumpKind.Bounce: _jump.Height = 0.15f; _jump.Air = 0.56f; break;
+                case JumpKind.Up:   // vọt cao hơn mép vật rồi mới đáp xuống mặt
+                    _jump.Ant = 0.22f;
+                    _jump.Air = Clamp(0.34f + 0.12f * flat + 0.1f * Math.Abs(d.Y), 0.34f, 0.7f);
+                    _jump.Height = 0.2f + 0.42f * Math.Max(0f, d.Y);
+                    _jump.Land = 0.28f;
+                    break;
+                case JumpKind.Down:
+                    _jump.Ant = 0.2f;
+                    _jump.Air = Clamp(0.3f + 0.12f * flat + 0.08f * Math.Abs(d.Y), 0.3f, 0.65f);
+                    _jump.Height = 0.13f + 0.05f * flat;
+                    _jump.Land = 0.32f;
+                    break;
+                case JumpKind.Over: _jump.Height = 0f; _jump.Land = 0.22f; break;
+            }
+        }
+
+        /// <summary>Chạy 1 khung của cú nhảy; trả độ cao nhấc thêm (m thế giới).</summary>
+        private float StepJump(float dt, ref MotionPose p)
+        {
+            if (!_jump.On)
+            {
+                _perch = Vector3.Lerp(_perch, _perchGoal, 1f - MathF.Exp(-dt * 6f));   // chỗ đậu nhích nhẹ (ghế, đu quay): đi theo
+                return 0f;
+            }
+            _jump.T += dt;
+            float s = _jump.S, lift;
+            if (_jump.Kind == JumpKind.Bounce) lift = _jump.Height * MathF.Abs(MathF.Sin(s * Tau)) * (s < 0.5f ? 1f : 0.8f);
+            else lift = _jump.Height * 4f * s * (1f - s);
+            _perch = Vector3.Lerp(_jump.From, _perchGoal, s);
+            JumpPose(_jump, ref p);
+            if (_jump.L >= 1f) _jump.On = false;
+            return lift;
+        }
+
+        /// <summary>Dáng nhảy theo pha (thú 4 chân ghi đè).</summary>
+        protected virtual void JumpPose(JumpMove j, ref MotionPose p) { }
 
         /// <summary>Đang bận việc gì (không tự làm tập tính).</summary>
         public bool Busy => EatT >= 0f || TrickT >= 0f || TrainT >= 0f || BatheT >= 0f || CryT >= 0f || YawnT >= 0f || AtkT >= 0f || GuardK > 0.01f || EmoteT >= 0f;
@@ -272,12 +441,14 @@ namespace PawAI.Pet
             if (dt <= 0f) dt = 1e-4f;
             if (dt > 0.1f) dt = 0.1f;
             Clock += dt;
-            SleepBlend = Toward(SleepBlend, Sleep ? 1f : 0f, dt * 1.4f);
+            Track.Update(dt, Speed, HasWeight ? TurnSpeed : 1e5f);
+            // nằm xuống từ từ (hạ mông, rồi hạ ngực), đứng dậy nhanh hơn; đang nhảy vào ổ thì đáp xong mới nằm
+            float lieRate = !HasWeight ? 1.4f : Sleep ? (Leaping ? 0f : 0.8f) : Speed > 0.3f ? 2.6f : 1.3f;
+            SleepBlend = Toward(SleepBlend, Sleep ? 1f : 0f, dt * lieRate);
             MoveBlend = Toward(MoveBlend, Clamp01(Speed / MoveRef), dt * 4f);
             Petted = Toward(Petted, Clamp01(PettedGoal), dt * 3f);
             SwimBlend = Toward(SwimBlend, Bathing ? Clamp01(Swim) : 0f, dt * 2.5f);
             GuardK = Toward(GuardK, GuardGoal, dt * (GuardGoal > GuardK ? 9f : 4f));
-            _perch = Vector3.Lerp(_perch, _perchGoal, 1f - MathF.Exp(-dt * 6f));
             SitK = Toward(SitK, Clamp01(SitGoal), dt * 2.2f);
             BendK = Damp(BendK, Clamp(BendGoal, -80f, 80f), 5f, dt);
             BellyK = Toward(BellyK, Clamp01(BellyGoal), dt * 0.9f);
@@ -305,7 +476,7 @@ namespace PawAI.Pet
             EyeGlow = Clamp01(p.Glare);
 
             // cả thân: nhảy, lượn, đậu, xoay, lăn, run khi ốm
-            float hop = 0f;
+            float hop = StepJump(dt, ref p);
             Vector3 squash = Vector3.One;
             if (HopT >= 0f)
             {
@@ -323,6 +494,9 @@ namespace PawAI.Pet
                 p.RollSide = Clamp(p.RollSide, -RigidRollMax, RigidRollMax);
                 if (p.Lie > 0.05f) p.Tuck *= 1f - Clamp01(p.Lie);
             }
+            if (MathF.Abs(p.Side) > 0.01f)   // nằm nghiêng: hông đổ hẳn sang 1 bên, ngực đổ ít hơn (cột sống xoắn trong Solve), chân duỗi
+                p.RollSide = Lerp(p.RollSide, -SideRoll * MathF.Sign(p.Side), Smooth(0.15f, 1f, MathF.Abs(p.Side)));
+            if (MathF.Abs(p.Curl) > 0.01f) p.RollSide += 14f * Clamp(p.Curl, -1f, 1f);
             float belly = Clamp01(p.Belly);
             if (belly > 0f)   // nằm ngửa (kênh riêng, model cứng vẫn lăn): nghiêng dần qua 1 bên rồi ngửa hẳn, ưỡn qua ưỡn lại
             {
@@ -330,9 +504,11 @@ namespace PawAI.Pet
                 p.RollSide = Lerp(p.RollSide, BellyRoll + wriggle * Smooth(0.6f, 1f, belly), Smooth(0f, 1f, belly));
                 p.Tuck = Math.Max(p.Tuck, BellyTuck * Smooth(0.5f, 1f, belly));
             }
-            Quaternion rot = Euler(0f, p.Spin, shiver + p.RollSide);
+            float lag = HasWeight ? Track.Lag : 0f;   // hướng thân hiện còn trễ so với hướng avatar
+            Quaternion rot = Euler(0f, p.Spin - lag, shiver + p.RollSide);
             Vector3 pivot = new Vector3(0f, PivotHeight(ref p) * Scale, 0f);
-            RootPos = new Vector3(0f, hop + Hover + p.Leap * Scale, 0f) + _perch + (pivot - Rotate(rot, pivot));
+            Loft = Math.Max(0f, hop + p.Leap * Scale) + Hover;
+            RootPos = new Vector3(0f, hop + Hover + p.Leap * Scale, 0f) + _perch + _push + (pivot - Rotate(rot, pivot));
             RootRot = rot;
             float breathe = MathF.Sin(Clock * (Sleep ? 1.8f : 2.6f)) * (Sleep ? 0.016f : 0.007f);
             RootScale = squash * new Vector3(1f, 1f + p.Squash + breathe, 1f);
@@ -340,11 +516,115 @@ namespace PawAI.Pet
             Rig.Reset();
             Solve(dt, m, ref p);
             Rig.Fk();
+            if (HasWeight)
+            {
+                Avoid(dt);
+                Flesh(dt, ref p);
+            }
             Last = p;
         }
 
+        /// <summary>Nằm nghiêng: hông đổ bấy nhiêu độ.</summary>
+        protected const float SideRoll = 74f;
+
+        /// <summary>Thân đang nhấc khỏi mặt đất bấy nhiêu (m thế giới): nhảy, vồ, bay.</summary>
+        protected float Loft { get; private set; }
+
+        /// <summary>Mặt đất / mặt ghế dưới chân bé (y trong toạ độ avatar) và gốc của bộ xương trên mặt đó (toạ độ avatar, mặt phẳng ngang).</summary>
+        protected float FloorY => _perch.Y;
+        protected Vector3 Stand => _perch + _push;
+
+        /// <summary>Đang đậu trên ghế / trong ổ hoặc đang nhảy lên đó.</summary>
+        protected bool Perched => _perchGoal.LengthSquared() > 0.0025f || _perch.LengthSquared() > 0.0025f;
+
+        // ---------------------------------------------------------------- toạ độ model ↔ thế giới
+
+        /// <summary>Điểm của model (sau khi tính xương) → vị trí thế giới.</summary>
+        public Vector3 ToWorld(Vector3 model) => Track.Pos + Rotate(Euler(0f, Track.Goal, 0f), RootPos + Rotate(RootRot, model * RootScale * Scale));
+
+        /// <summary>Vectơ thế giới (m) → vectơ trong toạ độ model.</summary>
+        protected Vector3 ToModelDir(Vector3 world) => Rotate(Inv(RootRot), Rotate(Inv(Euler(0f, Track.Goal, 0f)), world)) / Math.Max(1e-4f, Scale);
+
+        // ---------------------------------------------------------------- không đi xuyên vật cứng
+
+        private Vector3 _push;   // lùi hình bé ra khỏi vật cứng (toạ độ avatar, mặt phẳng ngang)
+
+        /// <summary>Hình bé đang phải nhích ra bao xa để không đâm vào vật (m) — test / bảng DEV đọc.</summary>
+        public float Pushed => _push.Length();
+
+        /// <summary>Lúc này có tránh vật cứng không: đang ăn thì mặt phải vào tô, đang ngồi trên vật / tắm / nhảy thì thôi.</summary>
+        protected bool AvoidsSolids => Solids != null && Solids.Count > 0 && !Perched && !Bathing && EatT < 0f && !(EmoteT >= 0f && PetEmotes.IsMeal(Emote));
+
+        /// <summary>Đầu, ngực, hông là 3 quả cầu: đẩy ngang cả hình bé cho tới khi không quả nào nằm trong vật cứng (tối đa 0,45 m).</summary>
+        private void Avoid(float dt)
+        {
+            Vector3 need = Vector3.Zero;
+            if (AvoidsSolids && !Track.Jumped)
+            {
+                Quaternion face = Euler(0f, Track.Goal, 0f);
+                Vector3 now = Rotate(face, _push);
+                for (int pass = 0; pass < 4; pass++)
+                {
+                    bool hit = false;
+                    for (int k = 0; BodyBall(k, out Vector3 c, out float r); k++)
+                    {
+                        if (r <= 0f) continue;
+                        c = ToWorld(c) - now + need;
+                        for (int i = 0; i < Solids.Count; i++)
+                        {
+                            if (Solids[i].Top < Track.Pos.Y + 0.1f) continue;   // bậc thấp, vỉa đá: bước lên được
+                            if (!Solids[i].PushFlat(c, r * Scale, out Vector3 push)) continue;
+                            need += push;
+                            c += push;
+                            hit = true;
+                        }
+                    }
+                    if (!hit) break;
+                }
+                float l = need.Length();
+                if (l > 0.45f) need *= 0.45f / l;
+                need = Rotate(Inv(face), need);
+            }
+            _push = Damp(_push, need, need.LengthSquared() > _push.LengthSquared() ? 45f : 7f, dt);
+            if (need == Vector3.Zero && _push.LengthSquared() < 1e-7f) _push = Vector3.Zero;
+        }
+
+        /// <summary>Quả cầu thứ k đo thân bé (toạ độ model): đầu, ngực, hông, rồi các điểm da nhô ra nhất (mõm, tai, mông...). false = hết; bán kính 0 = bỏ qua.</summary>
+        protected virtual bool BodyBall(int k, out Vector3 center, out float radius)
+        {
+            center = Vector3.Zero;
+            radius = 0f;
+            return false;
+        }
+
+        // ---------------------------------------------------------------- thịt mềm
+
+        private FleshSprings _flesh;
+        protected Func<Vector3, Vector3> World, Model;
+
+        /// <summary>Độ lệch lớn nhất của thịt mềm (m) — test / bảng DEV đọc.</summary>
+        public float FleshOffset => _flesh?.Largest ?? 0f;
+
+        private void Flesh(float dt, ref MotionPose p)
+        {
+            _flesh ??= new FleshSprings(Rig, Math.Max(0.3f, Spec.HeadTopY > 0.1f ? Spec.HeadTopY / 0.8f : 1f));
+            World ??= ToWorld;   // giữ sẵn 2 hàm để không cấp phát mỗi frame
+            Model ??= ToModelDir;
+            if (Track.Jumped) _flesh.Reset();
+            if (_flesh.Any) _flesh.Step(dt, Flab, Scale, World, Model);
+            Swing(dt, ref p);
+        }
+
+        /// <summary>Đuôi, tai chạy trễ theo đà (thú 4 chân ghi đè).</summary>
+        protected virtual void Swing(float dt, ref MotionPose p) { }
+
+        protected FleshSprings Springs => _flesh;
+
         /// <summary>Nằm ngửa: lăn thân bấy nhiêu độ (gần ngửa hẳn, hơi nghiêng cho camera thấy mặt).</summary>
-        protected virtual float BellyRoll => 165f;
+        protected virtual float BellyRoll => HardBack ? 98f : 165f;
+
+        /// <summary>Lưng / đầu có vây, vương miện: không lăn ngửa hẳn (ModelCatalog.HardBack).</summary>
+        public bool HardBack;
 
         /// <summary>Nằm ngửa: 4 chân co lên cỡ này (model cứng co ít cho khỏi méo).</summary>
         protected virtual float BellyTuck => RigidMesh ? 0.45f : 0.8f;
@@ -492,7 +772,12 @@ namespace PawAI.Pet
                 targetYaw = Clamp(MathF.Atan2(local.X, local.Z) / Deg, -70f, 70f);
                 targetPitch = Clamp(-MathF.Atan2(local.Y - headY, new Vector2(local.X, local.Z).Length()) / Deg, -30f, 30f);
             }
-            float rate = HeadSnap ? 14f : 6f;
+            if (HasWeight && SleepBlend < 0.5f)   // đang xoay người: đầu quay tới trước, thân theo sau
+            {
+                float lag = Track.Lag;
+                targetYaw = LookAt.HasValue ? Clamp(targetYaw + lag, -78f, 78f) : Clamp(lag * 1.1f, -62f, 62f);
+            }
+            float rate = HeadSnap ? 14f : HasWeight && Math.Abs(Track.Lag) > 8f ? 13f : 6f;
             LookYaw = Damp(LookYaw, targetYaw, rate, dt);
             LookPitch = Damp(LookPitch, targetPitch, rate, dt);
             p.HeadYaw += LookYaw;

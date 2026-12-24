@@ -71,76 +71,7 @@ Shader "PawAI/ModelSkin"
         Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry" }
 
         HLSLINCLUDE
-        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-
-        CBUFFER_START(UnityPerMaterial)
-            float4 _BaseMap_ST;
-            half4 _BaseColor;
-            half4 _FurColor;
-            half _FurRef;
-            half _TintAmount;
-            half _GlowFromTex;
-            half _Wet;
-            float _WetLine;
-            half _RainWet;
-            half _Dirt;
-            half4 _DirtColor;
-            half _Wrap;
-            half _FuzzScale;
-            half _Flash;
-            half _HasCoat;
-            half4 _LightColor;
-            half4 _MarkColor;
-            half4 _PointColor;
-            half4 _PatchA;
-            half4 _PatchB;
-            half4 _CoatAmt;
-            half4 _PointAmt;
-            float4 _PatchAmt;
-            half4 _Blush;
-            half4 _WarPaint;
-            half _Depth;
-            half _EyeOn;
-            float4 _EyePos0, _EyeUp0, _EyeNrm0;
-            float4 _EyePos1, _EyeUp1, _EyeNrm1;
-            half4 _Iris0, _Iris1;
-            half4 _EyeShape;
-            half4 _EyeLook;
-            half _EyeGlow;
-            half _Close;
-            float4 _NosePos;
-            half4 _NoseColor;
-        CBUFFER_END
-
-        TEXTURE2D(_BaseMap);
-        SAMPLER(sampler_BaseMap);
-        TEXTURE2D(_CoatMap);
-        TEXTURE2D(_MarkMap);
-
-        // nhiễu giá trị 3D (không cần texture): cho vết bùn, túm lông ướt, giọt nước
-        float PawHash13(float3 p)
-        {
-            p = frac(p * 0.1031);
-            p += dot(p, p.zyx + 31.32);
-            return frac((p.x + p.y) * p.z);
-        }
-
-        float PawNoise3(float3 p)
-        {
-            float3 i = floor(p), f = frac(p);
-            float3 u = f * f * (3.0 - 2.0 * f);
-            float a = PawHash13(i), b = PawHash13(i + float3(1, 0, 0));
-            float c = PawHash13(i + float3(0, 1, 0)), d = PawHash13(i + float3(1, 1, 0));
-            float e = PawHash13(i + float3(0, 0, 1)), g = PawHash13(i + float3(1, 0, 1));
-            float h = PawHash13(i + float3(0, 1, 1)), k = PawHash13(i + float3(1, 1, 1));
-            return lerp(lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y), lerp(lerp(e, g, u.x), lerp(h, k, u.x), u.y), u.z);
-        }
-
-        float PawFbm(float3 p)
-        {
-            return PawNoise3(p) * 0.55 + PawNoise3(p * 2.13 + 7.1) * 0.3 + PawNoise3(p * 4.7 + 3.3) * 0.15;
-        }
+        #include "PawAIModelCoat.hlsl"
         ENDHLSL
 
         Pass
@@ -190,60 +121,12 @@ Shader "PawAI/ModelSkin"
                 return o;
             }
 
-            // ngưỡng mềm quanh "t" (hoa văn nướng sẵn dạng độ cao: 0,5 = mép)
-            half Cut(half v, half t, half soft) { return smoothstep(t - soft, t + soft, v); }
-
-            // Giá trị sRGB của màu đọc từ texture (dự án Linear đọc ra số tuyến tính)
-            half3 ToSrgb(half3 c)
-            {
-            #if defined(UNITY_COLORSPACE_GAMMA)
-                return c;
-            #else
-                return pow(max(c, half3(0.0, 0.0, 0.0)), half3(0.4545, 0.4545, 0.4545));
-            #endif
-            }
-
-            // Lông theo DNA. `fine` = nhiễu hạt mịn: mép hoa văn lởm chởm như lông, không phải nét cắt.
-            half3 CoatColor(half4 coat, half4 mark, float3 R, half height, half fine)
-            {
-                half jag = (fine - 0.5h) * 0.16h;
-                half light = Cut(coat.b + jag * 0.7h, 1.02h - _CoatAmt.x, 0.13h) * saturate(_CoatAmt.x * 8.0h) * smoothstep(0.03h, 0.2h, coat.b);
-                half3 c = _FurColor.rgb * (1.0h + (coat.b - 0.35h) * 0.16h);          // sống lưng đậm hơn sườn 1 chút
-
-                half marks = Cut(mark.r + jag, 0.62h - _CoatAmt.y * 0.2h, 0.075h) * saturate(_CoatAmt.y * 1.6h);
-                marks = max(marks, Cut(mark.g + jag, 0.66h - _CoatAmt.z * 0.16h, 0.06h) * saturate(_CoatAmt.z * 1.6h));
-                c = lerp(c, _MarkColor.rgb, marks * (1.0h - 0.8h * light));
-
-                if (_PatchAmt.x + _PatchAmt.y > 0.0)                                   // tam thể: mảng to, bờ rõ
-                {
-                    float3 q = R * _PatchAmt.w + float3(_PatchAmt.z, _PatchAmt.z * 1.7, _PatchAmt.z * 0.6);
-                    half a = Cut((half)PawFbm(q) + jag * 0.35h, 0.72h - 0.34h * (half)_PatchAmt.x, 0.018h);
-                    half b = Cut((half)PawFbm(q.zxy + 9.3) + jag * 0.35h, 0.72h - 0.34h * (half)_PatchAmt.y, 0.018h);
-                    c = lerp(c, _PatchA.rgb, a);
-                    c = lerp(c, _PatchB.rgb, b);
-                }
-                c = lerp(c, _LightColor.rgb, light);
-
-                // chóp: bàn chân (thấp), tai (cao + phía trước), đuôi (phía sau)
-                half paw = smoothstep(0.42h, 0.3h, height);
-                half rear = smoothstep(-0.2h, -0.32h, (half)R.z) * (1.0h - paw);
-                half ear = saturate(1.0h - paw - rear);
-                half amt = paw * _PointAmt.x + rear * _PointAmt.z + ear * _PointAmt.y;
-                half tipAmt = smoothstep(1.0h - amt, 1.45h - amt, coat.a + jag) * saturate(amt * 4.0h);
-                half mask = smoothstep(1.0h - _CoatAmt.w, 1.5h - _CoatAmt.w, mark.b + jag) * saturate(_CoatAmt.w * 4.0h);
-                c = lerp(c, _PointColor.rgb, saturate(max(tipAmt, mask)) * 0.94h);
-
-                half blaze = Cut(mark.a + jag, 0.62h - 0.2h * _PointAmt.w, 0.1h) * saturate(_PointAmt.w * 3.0h);
-                return lerp(c, _LightColor.rgb, blaze);
-            }
-
             // 1 mắt trong toạ độ nghỉ: trả màu (rgb) + độ phủ (a); `shine` = đốm sáng; `cheek` = toạ độ quanh mắt cho má hồng / vệt chiến binh
             half4 PaintEye(float3 R, float4 pos, float4 up, float4 nrm, half3 iris, out half shine, out half glow, out float3 cheek)
             {
-                float3 d = R - pos.xyz;
-                float r = dot(d, cross(up.xyz, nrm.xyz)) * pos.w, s = dot(d, up.xyz) * pos.w, z = dot(d, nrm.xyz) * pos.w;
-                float x = r * up.w, ar = nrm.w;                                        // x > 0 = phía ngoài (thái dương)
-                cheek = float3(x, s, z);
+                float4 fr = EyeFrame(R, pos, up, nrm);
+                float x = fr.x, s = fr.y, z = fr.z, r = fr.w, ar = nrm.w;              // x > 0 = phía ngoài (thái dương)
+                cheek = fr.xyz;
                 shine = 0.0h;
                 glow = 0.0h;
                 if (abs(z) > 1.7 || abs(x) > 2.2 || abs(s) > 2.0) return half4(0.0, 0.0, 0.0, 0.0);
@@ -330,17 +213,7 @@ Shader "PawAI/ModelSkin"
                     eye = second ? e1 : e0;
                     shine = max(s0, s1);
                     eyeGlow = max(g0, g1);
-                    // má hồng: dưới - ngoài mỗi mắt; vệt chiến binh: 2 nét vát dưới mắt
-                    float3 ck = dot(c0, c0) < dot(c1, c1) ? c0 : c1;
-                    float2 bl = (ck.xy - float2(0.55, -1.5)) / float2(1.05, 0.72);
-                    half blush = (half)smoothstep(1.0, 0.0, dot(bl, bl)) * (half)step(abs(ck.z), 2.4) * _Blush.a;
-                    albedo = lerp(albedo, albedo * _Blush.rgb * 1.25h + _Blush.rgb * 0.05h, blush * furMask);
-                    float along = ck.x * 0.94 - ck.y * 0.34, across = ck.y * 0.94 + ck.x * 0.34;
-                    float slash = min(abs(across + 1.16), abs(across + 1.76)) + (fine - 0.5) * 0.12;
-                    float len = across < -1.46 ? 0.7 : 0.98;
-                    half paint = (half)(smoothstep(0.22, 0.15, slash + 0.18 * saturate(abs(along - 0.75) / len)) * smoothstep(len, len - 0.12, abs(along - 0.75)))
-                                 * (half)step(abs(ck.z), 2.6) * _WarPaint.a;
-                    albedo = lerp(albedo, _WarPaint.rgb, paint * furMask);
+                    albedo = FaceMarks(albedo, dot(c0, c0) < dot(c1, c1) ? c0 : c1, fine, furMask);
                     albedo = lerp(albedo, eye.rgb, eye.a);
 
                     // mũi: tam giác bo góc úp ngược, sống giữa + đốm ướt
@@ -360,25 +233,8 @@ Shader "PawAI/ModelSkin"
                 }
                 albedo *= _BaseColor.rgb;
 
-                // --- bẩn: bùn từ bàn chân + bụng leo lên theo độ bẩn, vài vệt bắn, bụi làm xỉn cả bộ lông ---
-                half dirt = _Dirt;
-                half under = saturate(-N.y * 0.9 + 0.1) * smoothstep(0.65h, 0.25h, height);    // bụng, mặt dưới
-                half climb = (1.0h - height) * 1.15h + under * 0.45h + (blob - 0.5h) * 0.9h + (fine - 0.5h) * 0.15h;  // chân ~1, lưng ~0
-                half mud = smoothstep(1.18h - dirt * 0.7h, 1.32h - dirt * 0.7h, climb) * step(0.02h, dirt);
-                half splat = smoothstep(0.93h - dirt * 0.13h, 0.96h - dirt * 0.13h, PawNoise3(R * 9.0 + 11.0))
-                             * smoothstep(0.25h, 0.6h, dirt);
-                mud = saturate(max(mud, splat * 0.85h));
-                half3 mudCol = _DirtColor.rgb * (0.75h + 0.5h * fine) * lerp(0.7h, 1.0h, smoothstep(0.04h, 0.35h, height));   // sát đất bùn đậm hơn
-                half dust = dirt * 0.38h * (0.6h + 0.8h * blob);
-                half3 dusty = lerp(albedo, dot(albedo, half3(0.3h, 0.55h, 0.15h)) * half3(0.86h, 0.8h, 0.72h), 0.5h) * 0.9h;
-                albedo = lerp(albedo, dusty, dust);
-                albedo = lerp(albedo, mudCol, mud * (0.68h + 0.27h * fine));
-
-                // --- ướt: tắm (dưới mực nước) hoặc mưa (từ trên xuống: lưng, đầu ướt trước) ---
-                half wetLine = _Wet * saturate((_WetLine - (float)i.positionWS.y) * 20.0 + 0.5);
-                half rainCover = saturate(N.y * 0.55h + 0.62h + (blob - 0.5h) * 0.6h + height * 0.25h);
-                half wetRain = saturate(_RainWet * 1.25h * rainCover - (1.0h - _RainWet) * 0.15h);
-                half wet = max(wetLine, wetRain);
+                half mud = PawMud(albedo, R, N, height, blob, fine);
+                half wetRain, wet = PawWetness(i.positionWS, N, height, blob, wetRain);
                 // lông bết: vệt túm lông chạy dọc thân (kéo dài theo trục đứng), rãnh giữa các túm tối hơn
                 half clump = (half)PawNoise3(float3(R.x * 70.0, R.y * 14.0, R.z * 70.0));
                 half groove = smoothstep(0.4h, 0.75h, clump);

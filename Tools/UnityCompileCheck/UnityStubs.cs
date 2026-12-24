@@ -52,6 +52,7 @@ namespace UnityEngine
         public Texture2D(int width, int height) { }
         public static Texture2D whiteTexture => null;
         public Texture2D(int width, int height, TextureFormat textureFormat, bool mipChain) { }
+        public Texture2D(int width, int height, TextureFormat textureFormat, bool mipChain, bool linear) { }
         public void SetPixels32(Color32[] colors) { }
         public void ReadPixels(Rect source, int destX, int destY) { }
         public void Apply() { }
@@ -137,6 +138,7 @@ namespace UnityEngine
         public Transform parent { get; set; }
         public int childCount => 0;
         public Transform GetChild(int index) => null;
+        public bool IsChildOf(Transform parent) => false;
         public Vector3 right => default;
         public Vector3 up => default;
         public Vector3 forward => default;
@@ -316,6 +318,8 @@ namespace UnityEngine
 
     public class Material : Object
     {
+        public void CopyPropertiesFromMaterial(Material mat) { }
+        public void SetVector(int nameID, Vector4 value) { }
         public Material(Shader shader) { }
         public Material(Material source) { }
         public Color color { get; set; }
@@ -358,6 +362,7 @@ namespace UnityEngine
         public static void SetGlobalFloat(string name, float value) { }
         public static void SetGlobalVector(string name, Vector4 value) { }
         public static Vector4 GetGlobalVector(string name) => default;
+        public static Vector4 GetGlobalVector(int nameID) => default;
         public static float GetGlobalFloat(string name) => 0f;
         public static void SetGlobalColor(string name, Color value) { }
         public static void SetGlobalTexture(string name, Texture value) { }
@@ -405,6 +410,7 @@ namespace UnityEngine
         public uint GetIndexCount(int submesh) => 0;
         public void SetTriangles(List<int> triangles, int submesh) { }
         public BoneWeight[] boneWeights { get; set; }
+        public Vector4[] tangents { get; set; }
         public Matrix4x4[] bindposes { get; set; }
         public int blendShapeCount => 0;
         public int vertexCount => 0;
@@ -558,7 +564,7 @@ namespace UnityEngine
         public Vector2 size => default;
     }
 
-    public struct Matrix4x4 { public static Matrix4x4 Scale(Vector3 vector) => default; public static Matrix4x4 Translate(Vector3 vector) => default; public static Matrix4x4 TRS(Vector3 pos, Quaternion q, Vector3 s) => default; public Vector3 MultiplyPoint3x4(Vector3 point) => point; public Vector3 MultiplyVector(Vector3 vector) => vector; public Matrix4x4 inverse => this; public static Matrix4x4 operator *(Matrix4x4 a, Matrix4x4 b) => a; }
+    public struct Matrix4x4 { public static Matrix4x4 identity => default; public static Matrix4x4 Scale(Vector3 vector) => default; public static Matrix4x4 Translate(Vector3 vector) => default; public static Matrix4x4 TRS(Vector3 pos, Quaternion q, Vector3 s) => default; public Vector3 MultiplyPoint3x4(Vector3 point) => point; public Vector3 MultiplyVector(Vector3 vector) => vector; public Matrix4x4 inverse => this; public static Matrix4x4 operator *(Matrix4x4 a, Matrix4x4 b) => a; }
 
     public enum FontStyle { Normal, Bold, Italic, BoldAndItalic }
 
@@ -733,7 +739,10 @@ namespace UnityEngine
         public static bool Raycast(Ray ray, out RaycastHit hitInfo, float maxDistance) { hitInfo = default; return false; }
         public static int RaycastNonAlloc(Ray ray, RaycastHit[] results, float maxDistance) => 0;
         public static void IgnoreCollision(Collider collider1, Collider collider2, bool ignore = true) { }
+        public static int OverlapSphereNonAlloc(Vector3 position, float radius, Collider[] results, int layerMask, QueryTriggerInteraction queryTriggerInteraction) => 0;
     }
+
+    public enum QueryTriggerInteraction { UseGlobal = 0, Ignore = 1, Collide = 2 }
 
     public struct Bounds
     {
@@ -748,7 +757,7 @@ namespace UnityEngine
         public Vector3 max => default;
     }
 
-    public class Collider : Component { public bool enabled { get; set; } public bool isTrigger { get; set; } public PhysicsMaterial sharedMaterial { get; set; } }
+    public class Collider : Component { public Rigidbody attachedRigidbody => null; public bool enabled { get; set; } public bool isTrigger { get; set; } public PhysicsMaterial sharedMaterial { get; set; } }
     public sealed class MeshCollider : Collider { public Mesh sharedMesh { get; set; } public bool convex { get; set; } }
 
     public enum ForceMode { Force = 0, Acceleration = 5, Impulse = 1, VelocityChange = 2 }

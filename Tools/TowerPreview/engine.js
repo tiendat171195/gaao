@@ -99,7 +99,7 @@ function ortho(r, n, f) { return [1 / r, 0, 0, 0, 0, 1 / r, 0, 0, 0, 0, -2 / (f 
 function invert(m) { const M = new THREE.Matrix4().set(...m).invert().elements; const o = []; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) o.push(M[c * 4 + r]); return o; }
 
 // ---------------------------------------------------------------- lưới
-const ATTR = { positionOS: [3, 0], normalOS: [3, 3], color: [4, 6], uv0: [2, 10], uv: [2, 10], uv1: [4, 12], uv3: [2, 12], opacity: [2, 12], rest: [4, 12] };
+const ATTR = { positionOS: [3, 0], normalOS: [3, 3], color: [4, 6], uv0: [2, 10], uv: [2, 10], uv1: [4, 12], uv3: [2, 12], opacity: [2, 12], rest: [4, 12], comb: [3, 6], fur: [1, 9] };
 function bind(sh, m) {
   gl.bindBuffer(gl.ARRAY_BUFFER, m.vb);
   for (let i = 0; i < 12; i++) gl.disableVertexAttribArray(i);
@@ -207,6 +207,7 @@ const MAT = {   // vật liệu → shader, số mặc định trong file .shade
   Cloud: { sh: 'PawAISky', p: {}, t: { _CloudTex: 'Cloud', _NoiseTex: 'WaterNoise' }, two: true, blend: 'alpha', q: -1 },
   Ridge: { sh: 'PawAISky', p: {}, t: { _CloudTex: 'Cloud', _NoiseTex: 'WaterNoise' }, two: true, blend: 'alpha', q: -0.5 },
   Skin: { sh: 'ModelSkin', p: { _BaseMap_ST: [1, 1, 0, 0], _BaseColor: [1, 1, 1, 1], _FurColor: [1, 1, 1, 1], _FurRef: 0.8, _TintAmount: 0, _GlowFromTex: 0.8, _WetLine: -1000, _DirtColor: [0.1, 0.05, 0.02, 1], _Wrap: 0.45, _FuzzScale: 0.8 }, t: {} },
+  Fur: { sh: 'ModelFur', p: { _BaseMap_ST: [1, 1, 0, 0], _BaseColor: [1, 1, 1, 1], _FurColor: [1, 1, 1, 1], _WetLine: -1000, _DirtColor: [0.1, 0.05, 0.02, 1], _Wrap: 0.45, _FuzzScale: 0.8, _FurLen: 1 }, t: { _FurNoise: 'raw:FurNoise' }, blend: 'alpha', depth: true, q: 3 },   // lớp vỏ lông (Tools/PetPreview ghi tex_FurNoise.bin)
   Creature: { sh: 'CreatureSkin', p: { _BaseColor: [1, 1, 1, 1], _DirtColor: [0.1, 0.05, 0.02, 1], _Dirt: 0, _Wet: 0, _WetLine: -1000, _RainWet: 0, _Wrap: 0.45, _FuzzScale: 1, _GlowScale: 2.2, _GlowPulse: 0, _Flash: 0 }, t: {} },
   Eye: { sh: 'Gen1Eye', p: { _IrisColor: [0.03, 0.45, 0.54, 1], _Side: 1, _PupilSize: [0.2, 0.27, 0, 0], _Highlight: 2 }, t: {} },
   Ghost: { sh: 'PawAIGhost', p: { _Fill: 0.16, _Rim: 1.7 }, t: {}, blend: 'add', q: 7 },
@@ -281,12 +282,12 @@ window.shot = async function (name, camName, o = {}) {
     for (const [k, loc] of Object.entries(sh.tex)) {
       gl.activeTexture(gl.TEXTURE0 + unit);
       const n = d.t[k], own = (m.texs || {})[k] || (L.texs || {})[k];
-      gl.bindTexture(gl.TEXTURE_2D, k === '_MainLightShadowmapTexture' ? st : own ? await ownTex(own) : k === '_BaseMap' ? m.tex : n && n.startsWith('file:') ? await ownTex(n) : n === 'GlowAtlas' ? await gameTex('GlowAtlas', false, true) : n ? await gameTex(n, n === 'Cloud', n === 'Cloud') : await gameTex('Cloud', true, true));
+      gl.bindTexture(gl.TEXTURE_2D, k === '_MainLightShadowmapTexture' ? st : own ? await ownTex(own) : k === '_BaseMap' ? m.tex : n && n.startsWith('file:') ? await ownTex(n) : n === 'GlowAtlas' ? await gameTex('GlowAtlas', false, true) : n && n.startsWith('raw:') ? await gameTex(n.slice(4)) : n ? await gameTex(n, n === 'Cloud', n === 'Cloud') : await gameTex('Cloud', true, true));
       gl.uniform1i(loc, unit++);
     }
     if (d.two) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE);
     if (d.a2c) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); else gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-    if (d.blend) { gl.enable(gl.BLEND); gl.blendFunc(d.blend === 'alpha' ? gl.SRC_ALPHA : gl.ONE, d.blend === 'add' || d.blend === 'pre1' ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); } else { gl.disable(gl.BLEND); gl.depthMask(true); }
+    if (d.blend) { gl.enable(gl.BLEND); gl.blendFunc(d.blend === 'alpha' ? gl.SRC_ALPHA : gl.ONE, d.blend === 'add' || d.blend === 'pre1' ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(!!d.depth); } else { gl.disable(gl.BLEND); gl.depthMask(true); }
     bind(sh, m);
     if (o.debug) { const r = {}; for (const [k, l] of Object.entries(sh.u)) r[k] = l.map(z => { const v = gl.getUniform(sh.p, z.loc); return v && v.length ? Array.from(v).map(x => +x.toFixed(2)).join(' ') : v; }); console.log(m.name, q.mat, q.count, JSON.stringify(sh.a), JSON.stringify(r)); }
     gl.drawElements(gl.TRIANGLES, q.count, gl.UNSIGNED_INT, q.at);

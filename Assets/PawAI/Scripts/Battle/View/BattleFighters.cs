@@ -140,7 +140,8 @@ namespace PawAI.Battle.View
             _fallT = -1f;
             _squash = 0.2f;   // nhún lấy đà
             _charge = 0f;
-            _avatar?.PlayHop();
+            if (_avatar is SpeciesAvatar sa) sa.PlayLeap(_jumpDur);   // cảnh đã nâng thân: avatar chỉ diễn dáng (đạp, co chân, vươn chân đáp)
+            else _avatar?.PlayHop();
         }
 
         /// <summary>Chạm đất (Landed). hard = bổ xuống tới đất / bị húc kéo xuống: bẹp mạnh hơn. Còn trên cao thì rơi nhanh xuống.</summary>

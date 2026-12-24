@@ -55,7 +55,7 @@ namespace PawAI.Battle.View
             Destroy(baked);
             if (verts.Count == 0 || weights == null || weights.Length != verts.Count) return null;
             var torso = new bool[bones.Length];
-            for (int i = 0; i < bones.Length; i++) torso[i] = bones[i] != null && IsTorso(bones[i].name);
+            for (int i = 0; i < bones.Length; i++) torso[i] = bones[i] != null && IsTorso(PawAI.Pet.SoftFlesh.HostOf(bones[i].name) ?? bones[i].name);
             Vector3 at = skin.transform.position;
             Quaternion turn = skin.transform.rotation;
             var pts = new NVec3[verts.Count];

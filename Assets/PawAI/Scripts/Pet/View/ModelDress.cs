@@ -46,7 +46,7 @@ namespace PawAI.Pet.View
             ModelTextures.Fill(go, file);   // ảnh lông của model (Unity có khi không gắn ảnh nhúng FBX → mèo trắng trơn)
             EvolutionStage fileStage = ModelCatalog.StageOf(file, stage);
             go.transform.localScale *= ModelCatalog.Rescale(stage, fileStage);   // vd Child dùng model Baby: to lên theo giai đoạn
-            var b = new SpeciesModel.Built { External = true };
+            var b = new SpeciesModel.Built { External = true, File = file };
             Collect(go.transform, b.Bones);
             b.Root = b.Bone(SpeciesBones.Root) ?? go.transform;
             if (b.Bone(SpeciesBones.Head) == null)
@@ -61,6 +61,7 @@ namespace PawAI.Pet.View
                                                          : bp?.Color(ColorSlot.Main);
             CoatDress coat = CoatDress.Prepare(go, file, dna, stage, form, style, b);   // lúc xương còn dáng gốc, trước khi DNA co giãn xương
             Color fur = Paint(go, file, dnaFur, formModel, stage, form, b, coat);
+            if (coat?.Body != null) b.Fur = FurShell.Attach(coat.Body, coat.FurTile, b);   // sau khi da đã có đủ màu: lông chép số từ da
             if (coat == null) ModelLids.Attach(b, file, fur);   // không có bộ lông DNA: mắt vẽ sẵn trong ảnh, chớp bằng tấm mí rời
             b.FaceRest = HeadAim.FaceRest(ModelLids.DataFor(file));   // Dat 17/12: model Teen+ gen sẵn đầu ngoái trái — đo từ 2 mắt để bù
             Shape(b, body, parent, ModelCatalog.ExtraGirth(stage, fileStage), coat?.Morph ?? MorphLook.For(dna, stage, form, style));
@@ -148,7 +149,7 @@ namespace PawAI.Pet.View
                 foreach (Transform c in t)
                 {
                     if (System.Array.IndexOf(Girth, c.name) >= 0) continue;
-                    if (System.Array.IndexOf(Legs, c.name) >= 0) continue;   // chân mập theo thân; cổ / đuôi / điểm gắn thì giữ nguyên
+                    if (System.Array.IndexOf(Legs, c.name) >= 0 || SoftFlesh.Is(c.name)) continue;   // chân, thịt mềm mập theo thân; cổ / đuôi / điểm gắn thì giữ nguyên
                     c.localScale = Vector3.Scale(c.localScale, ToLocal(RestRot(c, space), Div(Vector3.one, abs)));
                 }
             }
@@ -234,6 +235,54 @@ namespace PawAI.Pet.View
             bones = list.ToArray();
             restRot = rots.ToArray();
             return spec;
+        }
+
+        /// <summary>
+        /// Số đo da thật của bé (24/12) sau khi đã mặc DNA + cách nuôi: bụng cách đất bao nhiêu, đầu to cỡ nào, đuôi dày cỡ nào — để nằm chạm đất,
+        /// đầu và đuôi không chìm / không xuyên. Bọc da bằng CPU 1 lần lúc dựng, lấy 1/3 số đỉnh là đủ (sai số dưới 1 cm). null = lưới không đọc được.
+        /// </summary>
+        public static BodyFit Measure(SpeciesModel.Built b, Transform space)
+        {
+            SkinnedMeshRenderer smr = null;
+            if (b?.Root == null) return null;
+            foreach (SkinnedMeshRenderer r in space.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                if (r.sharedMesh != null && (smr == null || r.sharedMesh.vertexCount > smr.sharedMesh.vertexCount)) smr = r;
+            if (smr == null || !smr.sharedMesh.isReadable) return null;
+            Transform[] bones = smr.bones;
+            Matrix4x4[] bind = smr.sharedMesh.bindposes;
+            Vector3[] v = smr.sharedMesh.vertices;
+            BoneWeight[] bw = smr.sharedMesh.boneWeights;
+            if (bones == null || bind == null || bind.Length != bones.Length || bw == null || bw.Length != v.Length) return null;
+            var skin = new Matrix4x4[bones.Length];
+            var names = new string[bones.Length];
+            Matrix4x4 inv = space.worldToLocalMatrix;
+            for (int i = 0; i < bones.Length; i++)
+            {
+                skin[i] = bones[i] != null ? inv * bones[i].localToWorldMatrix * bind[i] : Matrix4x4.identity;
+                names[i] = bones[i] != null ? bones[i].name : "";
+            }
+            const int every = 3;
+            int n = (v.Length + every - 1) / every;
+            var pos = new System.Numerics.Vector3[n];
+            var idx = new int[4 * n];
+            var w = new float[4 * n];
+            for (int k = 0; k < n; k++)
+            {
+                BoneWeight q = bw[k * every];
+                Vector3 p = v[k * every];
+                Vector3 s = skin[q.boneIndex0].MultiplyPoint3x4(p) * q.weight0 + skin[q.boneIndex1].MultiplyPoint3x4(p) * q.weight1
+                          + skin[q.boneIndex2].MultiplyPoint3x4(p) * q.weight2 + skin[q.boneIndex3].MultiplyPoint3x4(p) * q.weight3;
+                pos[k] = N(s);
+                idx[4 * k] = q.boneIndex0; w[4 * k] = q.weight0;
+                idx[4 * k + 1] = q.boneIndex1; w[4 * k + 1] = q.weight1;
+                idx[4 * k + 2] = q.boneIndex2; w[4 * k + 2] = q.weight2;
+                idx[4 * k + 3] = q.boneIndex3; w[4 * k + 3] = q.weight3;
+            }
+            var tail = new List<System.Numerics.Vector3>();
+            for (int i = 0; b.Bone(SpeciesBones.TailN(i)) != null; i++) tail.Add(N(space.InverseTransformPoint(b.Bone(SpeciesBones.TailN(i)).position)));
+            Transform tip = b.Bone(SpeciesBones.SocketTailTip);
+            if (tip != null) tail.Add(N(space.InverseTransformPoint(tip.position)));
+            return BodyFit.Measure(pos, idx, w, names, tail);
         }
 
         private static System.Numerics.Vector3 N(Vector3 v) => new System.Numerics.Vector3(v.x, v.y, v.z);

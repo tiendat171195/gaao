@@ -60,6 +60,10 @@ namespace PawAI.Pet
             return AdultForm.None;
         }
 
+        /// <summary>Model có vây lưng / vương miện / bờm cứng: nằm ngửa hẳn thì cắm xuống đất, nên chỉ nằm nghiêng phơi bụng.</summary>
+        public static bool HardBack(string file) =>
+            file != null && (file.IndexOf("_Ultimate_", System.StringComparison.Ordinal) >= 0 || file.IndexOf("_Adult_Water", System.StringComparison.Ordinal) >= 0);
+
         /// <summary>Đuôi tên của model làm riêng cho 1 hướng hình ảnh (không bắt buộc có): Cat_Teen_Cute, Cat_Adult_Fire_Cool...</summary>
         public const string CuteSuffix = "_Cute", CoolSuffix = "_Cool";
 

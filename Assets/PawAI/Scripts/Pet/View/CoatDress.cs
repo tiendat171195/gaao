@@ -18,6 +18,10 @@ namespace PawAI.Pet.View
         public MorphLook Morph;
         public CoatLook Look;
 
+        /// <summary>Lưới thân của bé (đã mang chiều chải + độ dài sợi) và số lần lặp ảnh sợi: ModelDress mọc lông bay theo đây (<see cref="FurShell"/>).</summary>
+        public SkinnedMeshRenderer Body;
+        public float FurTile;
+
         private Texture2D _coat, _mark;
         private CoatProps _props;
 
@@ -85,6 +89,7 @@ namespace PawAI.Pet.View
             ModelMorph.Apply(pos, nrm.Length > 0 ? nrm : null, Zones(bw, bones), a, d.Morph);
 
             Matrix4x4 toMesh = toWorld.inverse;
+            FurCoat fur = nrm.Length > 0 ? Fur(mesh, pos, nrm, bw, bones, a, d.Morph, FurCoat.FluffOf(dna, stage, style)) : null;
             for (int i = 0; i < pos.Length; i++)
             {
                 v[i] = toMesh.MultiplyPoint3x4(U(fit.Point(pos[i])));
@@ -93,6 +98,23 @@ namespace PawAI.Pet.View
             mesh.vertices = v;
             if (nrm.Length > 0) mesh.normals = n;
             mesh.SetUVs(3, uv3);
+            if (fur != null)
+            {
+                // chiều chải nằm ở TANGENT (được bọc xương cùng pháp tuyến), độ dài sợi (m, bé cỡ gốc) ở UV2
+                float metre = fit.Scale / Mathf.Max(1e-4f, go.transform.parent != null ? go.transform.parent.lossyScale.y : 1f);
+                var comb = new Vector4[pos.Length];
+                var len = new List<Vector2>(pos.Length);
+                for (int i = 0; i < comb.Length; i++)
+                {
+                    Vector3 c = toMesh.MultiplyVector(U(fit.Direction(fur.Comb[i]))).normalized * fur.Comb[i].Length();
+                    comb[i] = new Vector4(c.x, c.y, c.z, 1f);
+                    len.Add(new Vector2(fur.Length[i] * metre, 0f));
+                }
+                mesh.tangents = comb;
+                mesh.SetUVs(2, len);
+                d.Body = smr;
+                d.FurTile = fur.Tile;
+            }
             mesh.RecalculateBounds();
             Bounds box = smr.localBounds;
             box.Expand(box.size * 0.25f);   // tai dài / đuôi xù ra ngoài hộp cũ: nới để không bị cắt ở mép màn hình
@@ -153,6 +175,25 @@ namespace PawAI.Pet.View
             };
         }
 
+        private static FurCoat Fur(Mesh mesh, N3[] pos, N3[] nrm, BoneWeight[] bw, Transform[] bones, MorphAnchors a, MorphLook morph, float fluff)
+        {
+            var idx = new int[4 * bw.Length];
+            var w = new float[4 * bw.Length];
+            for (int i = 0; i < bw.Length; i++)
+            {
+                idx[4 * i] = bw[i].boneIndex0; w[4 * i] = bw[i].weight0;
+                idx[4 * i + 1] = bw[i].boneIndex1; w[4 * i + 1] = bw[i].weight1;
+                idx[4 * i + 2] = bw[i].boneIndex2; w[4 * i + 2] = bw[i].weight2;
+                idx[4 * i + 3] = bw[i].boneIndex3; w[4 * i + 3] = bw[i].weight3;
+            }
+            var names = new string[bones.Length];
+            for (int i = 0; i < names.Length; i++) names[i] = bones[i] != null ? bones[i].name : "";
+            Vector2[] uv = mesh.uv;
+            var uvs = new System.Numerics.Vector2[uv.Length];
+            for (int i = 0; i < uvs.Length; i++) uvs[i] = new System.Numerics.Vector2(uv[i].x, uv[i].y);
+            return FurCoat.Grow(pos, nrm, uvs, mesh.triangles, idx, w, names, a, morph, fluff);
+        }
+
         private static ModelMorph.Zone[] Zones(BoneWeight[] bw, Transform[] bones)
         {
             var kind = new int[bones.Length];   // 1 đầu, 2 tai trái, 3 tai phải, 4 đuôi
@@ -160,7 +201,7 @@ namespace PawAI.Pet.View
             {
                 string s = bones[i] != null ? bones[i].name : "";
                 kind[i] = s.StartsWith("ear_l", System.StringComparison.Ordinal) ? 2 : s.StartsWith("ear_r", System.StringComparison.Ordinal) ? 3
-                        : s.StartsWith("tail_", System.StringComparison.Ordinal) ? 4 : s == SpeciesBones.Head || s == "jaw" ? 1 : 0;
+                        : s.StartsWith("tail_", System.StringComparison.Ordinal) ? 4 : s == SpeciesBones.Head || s == "jaw" || SoftFlesh.HostOf(s) == SpeciesBones.Head ? 1 : 0;
             }
             var z = new ModelMorph.Zone[bw.Length];
             for (int i = 0; i < z.Length; i++)

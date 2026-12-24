@@ -87,14 +87,6 @@ namespace PawAI.Pet.View
         private int _neckI = -1, _headI = -1, _jawI = -1;
 
         /// <summary>
-        /// Model 3D (bản chạy thử 12/12): da tự tính trọng số nên hàm ăn cả mõm trên (Teen há miệng là mõm bị kéo dãn) → hàm chỉ há bằng chừng này.
-        /// </summary>
-        public const float ModelJawKeep = 0.35f;
-
-        /// <summary>Model 3D: phần xoay của đầu chia sang cổ (cổ cong theo, không còn "cổ cứng" chỉ có đầu quay).</summary>
-        public const float ModelNeckShare = 0.4f;
-
-        /// <summary>
         /// Model 3D (Dat 17/12: "đuôi và mông không liền mạch với thân"): khớp gốc đuôi chỉ giữ bấy nhiêu phần góc xoay đuôi, phần còn lại
         /// dồn sang đốt thứ 2 — gốc đuôi ăn cả da mông, hạ / vẫy mạnh ở đó thì mông méo vuông + có nếp gấp.
         /// </summary>
@@ -204,6 +196,11 @@ namespace PawAI.Pet.View
                     _cm.RigidMesh = true;
                     _cm.FaceRest = _built.FaceRest;   // đầu model gen sẵn ngoái lệch: bù cho nhìn thẳng (Dat 17/12)
                     _cm.TailRootShare = ModelTailRootShare;   // gốc đuôi ăn da mông: gập ít ở đó cho mông không méo
+                    _cm.Fit = ModelDress.Measure(_built, _visual);   // da thật nằm ở đâu: nằm chạm đất, đầu / đuôi không xuyên
+                    _cm.Flab = Mathf.Clamp01(0.3f + 0.6f * _bodyLook.Fat - 0.25f * _bodyLook.Fit + (stage <= EvolutionStage.Child ? 0.15f : 0f));
+                    _cm.HardBack = ModelCatalog.HardBack(_built.File);
+                    _cm.Cute = _style.Cute;
+                    _cm.Cool = _style.Cool;
                     _glowShown = -1f;
                 }
             }
@@ -344,6 +341,13 @@ namespace PawAI.Pet.View
             _cm?.PlayHop();
         }
 
+        /// <summary>Cảnh tự nâng thân bé theo vòng cung `seconds` giây (nhảy trong trận): chỉ diễn dáng nhảy, không nhấc thêm.</summary>
+        public void PlayLeap(float seconds)
+        {
+            if (_cm != null) _cm.PlayLeap(seconds);
+            else PlayHop();
+        }
+
         public void PlayEat()
         {
             _eatT = 0f;
@@ -412,8 +416,7 @@ namespace PawAI.Pet.View
         private bool LooksAtOwner()
         {
             if (!_lookAt.HasValue) return false;
-            if (_ownerCam == null || !_ownerCam.enabled) _ownerCam = Camera.main;   // đổi cảnh (vườn / đi dạo) thì lấy camera mới
-            return _ownerCam != null && (_lookAt.Value - _ownerCam.transform.position).sqrMagnitude < 0.25f;
+            return MainCam() != null && (_lookAt.Value - _ownerCam.transform.position).sqrMagnitude < 0.25f;
         }
 
         private Camera _ownerCam;
@@ -1034,6 +1037,7 @@ namespace PawAI.Pet.View
             }
             else _cm.LookAt = null;
             _cm.OwnerGaze = LooksAtOwner();
+            Surroundings(dt);
             _cm.Update(dt);
 
             CreatureRig rig = _cm.Rig;
@@ -1047,13 +1051,8 @@ namespace PawAI.Pet.View
                 var lo = new Vector3(o.X, o.Y, o.Z);
                 if (_rigA != null)
                 {
-                    if (i == _jawI) lq = Quaternion.Slerp(Quaternion.identity, lq, ModelJawKeep);
-                    else if (i == _headI && _neckI >= 0) lq = Quaternion.Slerp(Quaternion.identity, lq, 1f - ModelNeckShare);
-                    else if (i == _neckI && _headI >= 0)
-                    {
-                        System.Numerics.Quaternion hq = rig.Local[_headI];
-                        lq = lq * Quaternion.Slerp(Quaternion.identity, new Quaternion(hq.X, hq.Y, hq.Z, hq.W), ModelNeckShare);
-                    }
+                    System.Numerics.Quaternion mq = ModelPose.Local(rig, i, _neckI, _headI, _jawI, _cm.NeckShareLeft);   // hàm há bớt, cổ gánh 1 phần góc đầu
+                    lq = new Quaternion(mq.X, mq.Y, mq.Z, mq.W);
                     // model 3D (Phase 22): xương có hướng nghỉ A riêng. Xoay của bộ xương động (cha nghỉ = trục model) đổi sang hướng của xương thật:
                     // local = A_cha⁻¹ · xoay · A_con, dời tính theo trục model rồi đổi sang trục cha thật (chia cỡ cha).
                     // cha nghỉ lấy theo cha THẬT trong cây xương (xương gốc: "Armature" đứng yên, đã xoay -90° quanh X khi nhập FBX Blender).
@@ -1093,7 +1092,108 @@ namespace PawAI.Pet.View
             ApplyPupils();
             ApplyTint();
             ApplyWet();
+            if (_built.Fur != null)
+            {
+                Vector3 mid = _visual.position + Vector3.up * (0.4f * _scaleShown);
+                System.Numerics.Vector3 lean = _furSway.Step(Num(mid), Time.deltaTime);   // trong thế giới: chạy, nhảy, bị hất đều làm lông bạt đi
+                _built.Fur.Tick(MainCam(), mid, _visual.lossyScale.y, Mathf.Max(_look.Wet, _look.RainWet), lean, Time.deltaTime);
+            }
         }
+
+        private readonly FurSway _furSway = new FurSway();
+
+        /// <summary>Lớp lông bay đang vẽ mấy lớp (bảng DEV); 0 = không có / đang tắt vì ở xa.</summary>
+        public int FurLayers => _built?.Fur?.Shown ?? 0;
+
+        private Camera MainCam()
+        {
+            if (_ownerCam == null || !_ownerCam.enabled) _ownerCam = Camera.main;   // đổi cảnh (vườn / đi dạo) thì lấy camera mới
+            return _ownerCam;
+        }
+
+        // ------------------------------------------------------------------ chỗ đứng, gió, vật cứng quanh bé (24/12)
+
+        private static readonly int WindId = Shader.PropertyToID("_PawAIWind");
+        private static readonly Collider[] Near = new Collider[24];
+        private readonly List<Solid> _solids = new List<Solid>();
+        private float _solidTimer;
+        private Vector3 _solidAt;
+
+        /// <summary>Layer chỉ để bắt chạm (GardenBuilder.TapOnlyLayer): không phải vật cứng.</summary>
+        private const int TapOnlyLayer = 30;
+
+        /// <summary>Báo cho bộ chuyển động: bé đang ở đâu, quay hướng nào, gió thổi ra sao, quanh bé có vật cứng gì.</summary>
+        private void Surroundings(float dt)
+        {
+            float scale = Mathf.Max(1e-4f, transform.lossyScale.y);   // cảnh thu nhỏ (bản đồ tháp...): tính theo cỡ của avatar
+            Vector3 at = transform.position / scale, f = transform.forward;
+            float yaw = f.x * f.x + f.z * f.z > 1e-6f ? Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg : transform.eulerAngles.y;
+            _cm.Place(new System.Numerics.Vector3(at.x, at.y, at.z), yaw);
+
+            Vector4 w = Shader.GetGlobalVector(WindId);   // cùng luồng gió với cây cỏ (GardenScenery, WalkSkyView, TowerStage đặt)
+            float t = Time.time, gust = w.w * (1.6f + 0.9f * Mathf.Sin(t * 1.3f + at.x) + 0.6f * Mathf.Sin(t * 3.1f + at.z * 2f));
+            _cm.Wind = new System.Numerics.Vector3(w.x * gust, 0f, w.z * gust);
+
+            if (Mathf.Abs(scale - 1f) > 0.05f)
+            {
+                _cm.Solids = null;
+                return;
+            }
+            _cm.Solids = _solids;
+            _solidTimer -= dt;
+            if (_solidTimer > 0f && (transform.position - _solidAt).sqrMagnitude < 0.03f) return;
+            _solidTimer = 0.2f;
+            _solidAt = transform.position;
+            _solids.Clear();
+            MotionSolids.Near(new System.Numerics.Vector3(at.x, at.y, at.z), 1.3f, _solids);
+            int n = Physics.OverlapSphereNonAlloc(transform.position + Vector3.up * 0.3f, 1.2f, Near, ~(1 << TapOnlyLayer), QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                if (ToSolid(Near[i], out Solid s)) _solids.Add(s);
+                Near[i] = null;
+            }
+        }
+
+        /// <summary>Collider → khối cứng. Bỏ qua: chính bé, đồ chơi đang lăn (có Rigidbody động), mặt đất dạng lưới.</summary>
+        private bool ToSolid(Collider c, out Solid s)
+        {
+            s = default;
+            if (c == null || transform.IsChildOf(c.transform) || c.transform.IsChildOf(transform)) return false;
+            if (c.attachedRigidbody != null && !c.attachedRigidbody.isKinematic) return false;
+            if (c.GetComponentInParent<SpeciesAvatar>() != null) return false;
+            Transform t = c.transform;
+            Vector3 k = t.lossyScale;
+            k = new Vector3(Mathf.Abs(k.x), Mathf.Abs(k.y), Mathf.Abs(k.z));
+            switch (c)
+            {
+                case BoxCollider b:
+                {
+                    Vector3 h = Vector3.Scale(b.size, k) * 0.5f;
+                    if (h.x > 4f || h.z > 4f) return false;   // nền sân, sàn lớn
+                    s = Solid.Box(Num(t.TransformPoint(b.center)), Num(h), new System.Numerics.Quaternion(t.rotation.x, t.rotation.y, t.rotation.z, t.rotation.w));
+                    return true;
+                }
+                case SphereCollider b:
+                    s = Solid.Ball(Num(t.TransformPoint(b.center)), b.radius * Mathf.Max(k.x, Mathf.Max(k.y, k.z)));
+                    return true;
+                case CapsuleCollider b:
+                {
+                    if (b.direction != 1 || t.up.y < 0.9f)   // trụ nằm (thân gỗ ngã): lấy hộp bao theo trục của nó
+                    {
+                        float r = b.radius * Mathf.Max(k.x, k.z), half = b.height * 0.5f;
+                        Vector3 h = b.direction == 0 ? new Vector3(half * k.x, r, r) : b.direction == 1 ? new Vector3(r, half * k.y, r) : new Vector3(r, r, half * k.z);
+                        s = Solid.Box(Num(t.TransformPoint(b.center)), Num(h), new System.Numerics.Quaternion(t.rotation.x, t.rotation.y, t.rotation.z, t.rotation.w));
+                        return true;
+                    }
+                    s = Solid.Post(Num(t.TransformPoint(b.center)), b.radius * Mathf.Max(k.x, k.z), b.height * 0.5f * k.y);
+                    return true;
+                }
+                default:
+                    return false;
+            }
+        }
+
+        private static System.Numerics.Vector3 Num(Vector3 v) => new System.Numerics.Vector3(v.x, v.y, v.z);
 
         /// <summary>Đồng tử theo tâm trạng (mắt vẽ bằng shader): được vuốt ve thì giãn tròn long lanh, thủ thế / ra đòn thì co thành khe.</summary>
         private void ApplyPupils()

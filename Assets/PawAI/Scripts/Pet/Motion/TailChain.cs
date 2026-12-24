@@ -1,0 +1,204 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using static PawAI.Pet.MotionMath;
+
+namespace PawAI.Pet
+{
+    /// <summary>
+    /// Đuôi có trọng lượng (24/12): dáng đuôi muốn có (sóng, vẫy, quấn...) là đích, từng khớp là 1 vật nặng chạy theo đích bằng lò xo, gốc chặt
+    /// chóp lỏng, nên bé quay thì chóp đuôi văng trễ, dừng thì dội lại, gió thổi thì lay. Chiều dài từng đốt giữ nguyên (không giãn da),
+    /// góc lệch so với dáng gốc có chặn. Khớp nào chạm mặt đất, vật cứng hay thân bé thì bị đẩy ra ngoài: đuôi không chìm đất, không xuyên người.
+    /// Tính trong toạ độ thế giới, mét thật. C# thuần.
+    /// </summary>
+    public sealed class TailChain
+    {
+        private readonly CreatureRig _rig;
+        private readonly int[] _bones;     // các đốt gốc → chóp
+        private readonly int _tip;         // điểm chóp đuôi (con của đốt cuối), −1 = tự kéo dài
+        private readonly Vector3[] _x, _v, _goal, _was;
+        private readonly float[] _len;
+        private bool _ready;
+
+        public TailChain(CreatureRig rig, int[] bones, int tip)
+        {
+            _rig = rig;
+            _bones = bones;
+            _tip = tip;
+            int n = bones.Length + 1;
+            _x = new Vector3[n];
+            _v = new Vector3[n];
+            _goal = new Vector3[n];
+            _was = new Vector3[n];
+            _len = new float[bones.Length];
+        }
+
+        /// <summary>Bán kính ống đuôi (m, cỡ gốc).</summary>
+        public float Radius = 0.03f;
+
+        /// <summary>Độ dày riêng từng khớp (gốc → chóp); null = dùng <see cref="Radius"/>, thon dần.</summary>
+        public float[] Radii;
+
+        private float Thick(int i) => Radii != null && i < Radii.Length ? Radii[i] : Radius * (1f - 0.35f * i / _bones.Length);
+
+        /// <summary>Khối thân để đuôi khỏi xuyên qua: 2 đầu + bán kính (thế giới); bán kính 0 = không dùng.</summary>
+        public Vector3 BodyA, BodyB;
+        public float BodyRadius;
+
+        public void Reset() => _ready = false;
+
+        private Vector3 RestTip(int i)
+        {
+            if (i + 1 < _bones.Length) return _rig.Rest[_bones[i + 1]] - _rig.Rest[_bones[i]];
+            if (_tip >= 0) return _rig.Rest[_tip] - _rig.Rest[_bones[i]];
+            return i > 0 ? _rig.Rest[_bones[i]] - _rig.Rest[_bones[i - 1]] : new Vector3(0f, 0f, -0.05f);
+        }
+
+        /// <summary>
+        /// Rig đã tính thuận với dáng đuôi muốn có. `ground` = mặt đất (y thế giới), `wind` = gia tốc gió (m/s²), `loose` 0..1 = thả lỏng (ngủ, trên không).
+        /// </summary>
+        public void Step(float dt, float scale, float ground, Vector3 wind, float loose, List<Solid> solids,
+                         Func<Vector3, Vector3> toWorld, Func<Vector3, Vector3> toModelDir)
+        {
+            int n = _bones.Length;
+            if (n < 2 || dt <= 0f) return;
+            for (int i = 0; i < n; i++)
+            {
+                _goal[i] = toWorld(_rig.WorldPos[_bones[i]]);
+                Vector3 r = RestTip(i);
+                _len[i] = Math.Max(1e-4f, r.Length()) * scale;
+                if (i == n - 1) _goal[n] = toWorld(_rig.WorldPos[_bones[i]] + Rotate(_rig.WorldRot[_bones[i]], r));
+            }
+            if (!_ready || (_goal[0] - _was[0]).Length() > 0.6f)
+            {
+                _ready = true;
+                for (int i = 0; i <= n; i++)
+                {
+                    _x[i] = _was[i] = _goal[i];
+                    _v[i] = Vector3.Zero;
+                }
+            }
+            int steps = Math.Max(1, (int)MathF.Ceiling(dt * 100f));
+            float h = dt / steps;
+            for (int s = 1; s <= steps; s++)
+            {
+                float t = s / (float)steps;
+                _x[0] = Vector3.Lerp(_was[0], _goal[0], t);
+                for (int i = 1; i <= n; i++)
+                {
+                    float k = i / (float)n;
+                    Vector3 g = Vector3.Lerp(_was[i], _goal[i], t), gv = (_goal[i] - _was[i]) / dt;
+                    float w = Lerp(26f, 9.5f, MathF.Sqrt(k)) * (1f - 0.35f * loose), z = Lerp(0.8f, 0.42f, k);
+                    Vector3 a = (g - _x[i]) * (w * w) - (_v[i] - gv * Lerp(1f, 0.55f, k)) * (2f * z * w) + (wind + new Vector3(0f, -16f * loose, 0f)) * (k * (0.4f + 0.6f * k));
+                    _v[i] += a * h;
+                    float sp = _v[i].Length();
+                    if (sp > 9f) _v[i] *= 9f / sp;
+                    Vector3 p = _x[i] + _v[i] * h;
+                    // chiều dài đốt không đổi + không gập quá mức so với dáng gốc
+                    Vector3 want = g - Vector3.Lerp(_was[i - 1], _goal[i - 1], t);
+                    want = want.LengthSquared() > 1e-10f ? Vector3.Normalize(want) : -Vector3.UnitZ;
+                    p = _x[i - 1] + Limit(Direction(p - _x[i - 1], want), want, i == 1 ? 14f : 34f + 16f * k) * _len[i - 1];
+                    p = Collide(_x[i - 1], p, _len[i - 1], i, Thick(i) * scale, ground, solids);
+                    _v[i] = Vector3.Lerp(_v[i], (p - _x[i]) / h, 0.5f);
+                    _x[i] = p;
+                }
+            }
+            for (int i = 0; i <= n; i++)
+            {
+                if (!Finite(_x[i]) || !Finite(_v[i]))
+                {
+                    _ready = false;
+                    return;
+                }
+                _was[i] = _goal[i];
+            }
+            // đổi lại ra xoay của từng đốt
+            for (int i = 0; i < n; i++)
+            {
+                _rig.FkBone(_bones[i]);
+                Vector3 now = Rotate(_rig.WorldRot[_bones[i]], RestTip(i)), to = toModelDir(_x[i + 1] - _x[i]);
+                _rig.SetWorldRot(_bones[i], Quaternion.Normalize(FromTo(now, to) * _rig.WorldRot[_bones[i]]));
+            }
+            if (_tip >= 0) _rig.FkBone(_tip);
+        }
+
+        /// <summary>
+        /// Đưa khớp `p` (cách khớp trước `from` đúng `len`) ra khỏi thân bé, vật cứng, mặt đất mà không đổi chiều dài đốt: trượt theo mặt vật tới chỗ vừa chạm.
+        /// Vài lượt vì đẩy khỏi vật này có thể chạm vật kia. Kiểm cả điểm giữa đốt: ống đuôi thẳng không cắt ngang góc tủ.
+        /// </summary>
+        private Vector3 Collide(Vector3 from, Vector3 p, float len, int i, float r, float ground, List<Solid> solids)
+        {
+            for (int pass = 0; pass < 3; pass++)
+            {
+                bool hit = false;
+                if (i >= 2 && BodyRadius > 0f)
+                {
+                    Vector3 ab = BodyB - BodyA;
+                    float t = Clamp01(Vector3.Dot(p - BodyA, ab) / Math.Max(1e-8f, ab.LengthSquared()));
+                    Vector3 d = p - (BodyA + ab * t);
+                    float l = d.Length(), need = BodyRadius + r * 0.8f - l;
+                    if (need > 1e-4f)
+                    {
+                        p = Slide(from, p, len, (l > 1e-4f ? d / l : Vector3.UnitY) * need);
+                        hit = true;
+                    }
+                }
+                if (solids != null)
+                    for (int k = 0; k < solids.Count; k++)
+                    {
+                        if (solids[k].Push(p, r, out Vector3 push) && push.LengthSquared() > 1e-8f)
+                        {
+                            p = Slide(from, p, len, push);
+                            hit = true;
+                        }
+                        if (solids[k].Push((from + p) * 0.5f, r, out push) && push.LengthSquared() > 1e-8f)
+                        {
+                            p = Slide(from, p, len, push * 1.6f);
+                            hit = true;
+                        }
+                    }
+                float lay = ground + r * 0.8f;   // nằm trên đất: lông xẹp 1 chút
+                if (p.Y < lay - 1e-4f)
+                {
+                    p = Slide(from, p, len, new Vector3(0f, lay - p.Y, 0f));
+                    hit = true;
+                }
+                if (!hit) break;
+            }
+            return p;
+        }
+
+        /// <summary>Đẩy p theo `push` rồi xoay đốt quanh `from` cho đủ chiều dài: phần theo phương đẩy giữ đúng mức vừa ra khỏi vật, phần còn lại trượt dọc mặt vật.</summary>
+        private static Vector3 Slide(Vector3 from, Vector3 p, float len, Vector3 push)
+        {
+            float m = push.Length();
+            if (m < 1e-6f || len < 1e-6f) return p;
+            Vector3 n = push / m, d = p - from;
+            float c = Clamp((Vector3.Dot(d, n) + m) / len, -1f, 1f);
+            Vector3 side = d - n * Vector3.Dot(d, n);
+            if (side.LengthSquared() < 1e-6f * len * len)   // đâm thẳng vào mặt vật: vắt lên trên (mặt đất / trần thì vắt ngang)
+            {
+                Vector3 up = Math.Abs(n.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX;
+                side = up - n * Vector3.Dot(up, n);
+            }
+            return from + (n * c + Vector3.Normalize(side) * MathF.Sqrt(Math.Max(0f, 1f - c * c))) * len;
+        }
+
+        private static Vector3 Direction(Vector3 d, Vector3 or)
+        {
+            float l = d.Length();
+            return l > 1e-6f ? d / l : or;
+        }
+
+        /// <summary>Hướng d lệch so với `want` tối đa `deg` độ.</summary>
+        private static Vector3 Limit(Vector3 d, Vector3 want, float deg)
+        {
+            float c = Vector3.Dot(d, want), lim = MathF.Cos(deg * Deg);
+            if (c >= lim) return d;
+            Vector3 side = d - want * c;
+            float l = side.Length();
+            if (l < 1e-5f) return want;
+            return want * lim + side / l * MathF.Sqrt(Math.Max(0f, 1f - lim * lim));
+        }
+    }
+}

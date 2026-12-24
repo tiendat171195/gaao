@@ -22,12 +22,18 @@ namespace PawAI.Pet.View
         {
             public Transform Root;
             public bool External;
+
+            /// <summary>Tên file model 3D (null = thân dựng bằng code).</summary>
+            public string File;
             public readonly Dictionary<string, Transform> Bones = new Dictionary<string, Transform>();
             public readonly List<Material> Tint = new List<Material>();
             public readonly List<Color> TintBase = new List<Color>();
             public readonly List<Material> Owned = new List<Material>();
             public readonly List<Transform> Fx = new List<Transform>();
             public readonly List<Mesh> Meshes = new List<Mesh>();
+
+            /// <summary>Lớp lông bay của model 3D (<see cref="FurShell"/>); null = model không mọc lông.</summary>
+            public FurShell Fur;
 
             /// <summary>Bán kính sọ (m, theo bản vẽ) + tâm sọ local theo xương đầu — gắn phụ kiện vừa đầu.</summary>
             public float HeadRadius = 0.2f;

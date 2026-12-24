@@ -22,6 +22,7 @@ namespace PawAI.Pet
             public bool Front;
             public float Side;                  // −1 trái, +1 phải
             public Vector3 Home;                // chỗ bàn chân lúc đứng (toạ độ model)
+            public float Reach;                 // bàn chân thò ra khỏi khớp (0 = chưa đo)
             public Vector3 EndToFoot;           // cổ chân → bàn chân lúc nghỉ
             public float Len;                   // tổng chiều dài chân
         }
@@ -33,7 +34,8 @@ namespace PawAI.Pet
         protected readonly int[] Tail;
         private readonly Vector3[] _tailLat;
         protected readonly float HipH, LegH, FrontLen, BackLen, NeckLen, TorsoLen;
-        protected readonly float CrouchDrop, SitDrop, LieDrop;
+        protected readonly float CrouchDrop;
+        protected float LieDrop, SitDrop;
         protected float SitPitch;
 
         // ---- nhịp bước
@@ -48,6 +50,16 @@ namespace PawAI.Pet
         protected float[] RunOff = { 0f, 0.06f, 0.5f, 0.56f };    // chạy nảy (mèo): 2 chân trước gần cùng lúc, 2 chân sau nửa nhịp sau
         protected float TailRate = 2.4f, TailAmp = 6f, TailBaseLift, TailSpread = 0.35f, TailCurlDeg = 34f, TailTipCurl;
         protected float NeckShare = 0.4f;
+
+        // ---- 24/12: chân bám đất thật, đuôi có trọng lượng
+        private readonly PawSteps _steps = new PawSteps();
+        private readonly Vector3[] _home = new Vector3[4];
+        private readonly float[] _phase = new float[4];
+        private readonly TailChain _chain;
+        private readonly int _tailTip;
+        private float _duty = 0.64f, _air, _roll, _earYaw, _earPitch, _earYawV, _earPitchV;
+        private Vector3 _headWas, _headVel;
+        private bool _headReady;
 
         protected QuadMotion(SculptSpec spec, SpeciesDef def, int seed) : base(spec, def, seed)
         {
@@ -114,6 +126,9 @@ namespace PawAI.Pet
                 _tailLat[i] = lat.LengthSquared() > 1e-8f ? Vector3.Normalize(lat) : Vector3.UnitY;
             }
 
+            _tailTip = tip;
+            if (Tail.Length >= 3) _chain = new TailChain(Rig, Tail, tip);
+
             // số đo thân lúc nghỉ
             HipH = Body >= 0 ? Rig.Rest[Body].Y : 0.25f;
             float backPaw = Legs[BL].Upper >= 0 ? Legs[BL].Home.Y : 0.03f;
@@ -125,7 +140,83 @@ namespace PawAI.Pet
             CrouchDrop = 0.3f * LegH;
             SitDrop = 0.5f * LegH;
             LieDrop = 0.7f * LegH;
+            for (int i = 0; i < 4; i++) Legs[i].Reach = 0f;
             SitPitch = SolveSitPitch();
+            if (Fit != null) SeatHaunch();
+        }
+
+        protected override bool HasWeight => true;
+
+        /// <summary>Đã chia góc đầu sang cổ ngay trong SolveHead (để đo được chỗ đầu thật sự nằm mà không cho chìm đất).</summary>
+        public override float NeckShareLeft => 0f;
+
+        /// <summary>Đi dạo xoay vừa phải (thấy rõ đầu dẫn, thân cong theo); chạy / ra đòn thì xoay gấp.</summary>
+        protected override float TurnSpeed => Attacking || GuardK > 0.1f ? 900f : Lerp(330f, 620f, Clamp01(Speed / 3f));
+
+        protected override void OnFit()
+        {
+            if (Fit != null)
+            {
+                LieDrop = Clamp(Fit.BellyY, 0.4f * LegH, 1.1f * LegH);
+                if (_chain != null && Fit.TailRadius > 0.004f)
+                {
+                    _chain.Radius = Fit.TailRadius;
+                    _chain.Radii = Fit.TailRadii;
+                }
+            }
+            SitPitch = SolveSitPitch();
+        }
+
+        /// <summary>
+        /// Ngồi: hông hạ tới đúng lúc da đùi / mông chạm đất (mỗi model đùi dày 1 khác), rồi tính lại góc ngửa thân. Đo 1 lần lúc có da, trên dáng ngồi thật.
+        /// </summary>
+        private void SeatHaunch()
+        {
+            Leg l = Legs[BL];
+            if (Body < 0 || l.Upper < 0 || !Fit.Legs.ContainsKey(Rig.Names[l.Upper])) return;
+            (Vector3 pos, Quaternion rot, Vector3 scale) = (RootPos, RootRot, RootScale);
+            RootPos = new Vector3(0f, FloorY, 0f);
+            RootRot = Quaternion.Identity;
+            RootScale = Vector3.One;
+            float lo = 0.2f * LegH, hi = 0.66f * LegH;
+            for (int k = 0; k < 9; k++)
+            {
+                SitDrop = 0.5f * (lo + hi);
+                SitPitch = SolveSitPitch();
+                Rig.Reset();
+                Rig.Offset[Body] = new Vector3(0f, -SitDrop, 0f);
+                Rig.Local[Body] = Euler(-SitPitch, 0f, 0f);
+                Rig.Fk();
+                float slope = l.Foot >= 0 ? MathF.Atan2(-l.EndToFoot.Y, Math.Max(1e-4f, l.EndToFoot.Z)) / Deg : 0f;
+                Quaternion heel = Euler(-(slope - 9f) * 0.9f, 0f, 0f);
+                Vector3 pole = new Vector3(l.Side * 0.16f, 0.35f, 1f), foot = l.Home + new Vector3(0f, 0f, HindSit * l.Len);
+                Rig.Ik2(l.Upper, l.Mid, l.End, foot - Rotate(heel, l.EndToFoot), pole, heel);
+                LiftKnee(l, pole);
+                bool sunk = Math.Max(-LowestSkin(l.Upper), -LowestSkin(l.Mid)) > 0.014f || Lowest(Fit.Torso, 2) < -0.014f;
+                if (sunk) hi = SitDrop;
+                else lo = SitDrop;
+            }
+            Rig.Reset();
+            Rig.Fk();
+            (RootPos, RootRot, RootScale) = (pos, rot, scale);
+        }
+
+        /// <summary>Ngồi: bàn chân sau đưa lên trước, chân trước thu về sau bấy nhiêu lần chiều dài chân; bả vai tụt xuống cho ngực dựng cao.</summary>
+        private const float HindSit = 0.28f, FrontSit = -0.2f, SitGlide = 0.16f;
+
+        /// <summary>Đùi / cẳng chân còn lún xuống đất: xoay gối (khuỷu) lên cao dần, bàn chân giữ nguyên chỗ.</summary>
+        private void LiftKnee(Leg l, Vector3 pole)
+        {
+            Vector3 end = Rig.WorldPos[l.End], up = Up;
+            Quaternion endAt = Rig.WorldRot[l.End], footAt = l.Foot >= 0 ? Rig.WorldRot[l.Foot] : Quaternion.Identity;
+            for (int pass = 0; pass < 5 && Math.Max(-LowestSkin(l.Upper), -LowestSkin(l.Mid)) > 0.012f; pass++)
+            {
+                pole = Vector3.Normalize(pole) + up * 0.4f;
+                Rig.Ik2(l.Upper, l.Mid, l.End, end, pole, endAt);
+                if (l.Foot < 0) continue;
+                Rig.FkBone(l.Foot);
+                Rig.SetWorldRot(l.Foot, footAt);
+            }
         }
 
         protected override float BodyCenter => HipH * 0.9f;
@@ -139,7 +230,7 @@ namespace PawAI.Pet
             if (Body < 0 || Legs[FL].Upper < 0) return 30f;
             Vector3 h = Rig.Rest[Body], s = Rig.Rest[Legs[FL].Upper];
             Vector3 rel = s - h;
-            float want = s.Y, best = 30f, err = float.MaxValue;
+            float want = s.Y + SitGlide * Legs[FL].Len * 0.95f, best = 30f, err = float.MaxValue;
             for (float a = 0f; a <= 70f; a += 0.5f)
             {
                 Vector3 r = Rotate(Euler(-a, 0f, 0f), rel);
@@ -202,22 +293,11 @@ namespace PawAI.Pet
                     break;
                 }
                 case PetEmote.SwipeRight:
-                case PetEmote.SwipeLeft:   // cào: chân trước giơ cao ra trước + xòe ra ngoài, rồi chém chéo xuống vào trong
+                case PetEmote.SwipeLeft:   // cào nhanh lúc săn: móng quét qua quái đúng mốc SwipeMotion.Contact
                 {
-                    SwipeMotion.At(t, out float raise, out float strike, out float settle);
-                    float k = 1f - settle, side = PawLeft ? -1f : 1f;
-                    Vector3 paw = new Vector3(side * (0.25f * raise - 0.55f * strike), 1.25f * raise - 1.05f * strike, 0.45f * raise + 0.35f * strike) * (L * k);
-                    if (PawLeft)
-                    {
-                        p.PawFL += paw;
-                        p.LiftFL = Math.Max(p.LiftFL, raise * k);
-                    }
-                    else
-                    {
-                        p.PawFR += paw;
-                        p.LiftFR = Math.Max(p.LiftFR, raise * k);
-                    }
-                    p.Rear += 0.3f * raise * k;
+                    const float hit = SwipeMotion.Contact;
+                    float q = t < hit ? 0.62f * Smooth(0.14f, hit, t) : 0.62f + 0.38f * Smooth(hit, hit + 0.18f, t);
+                    Claw(PawLeft ? -1f : 1f, Claws % 3, Smooth(0f, 0.18f, t), q, 1f - Smooth(0.52f, 1f, t), 0.85f, ref p);
                     break;
                 }
                 case PetEmote.Crunch:   // hạt: cúi vào tô ngoạm 1 ngụm, ngẩng nửa chừng nhai rộp rộp
@@ -301,13 +381,9 @@ namespace PawAI.Pet
                     p.TailCurl += 0.3f * sit;
                     break;
                 }
-                case PetEmote.Flop:   // nằm duỗi: 2 chân trước thò ra trước
-                {
-                    float lie = Hold(t, 0.1f, 0.88f);
-                    p.PawFL += new Vector3(0f, 0f, 0.35f) * L * lie;
-                    p.PawFR += new Vector3(0f, 0f, 0.35f) * L * lie;
+                case PetEmote.Flop:   // nằm vật ra: đổ hẳn sang 1 bên, duỗi 4 chân
+                    p.Side -= Smooth(0.35f, 1f, Hold(t, 0.14f, 0.86f));
                     break;
-                }
             }
         }
 
@@ -317,6 +393,10 @@ namespace PawAI.Pet
             float runGoal = m > 0.05f ? Smooth(RunFrom, RunTo, _v) : 0f;
             Run = Damp(Run, runGoal, 3f, dt);
             _hz = Lerp(WalkHz, RunHz, Run) * (0.6f + 0.4f * m) * (1f - 0.3f * Clamp01(Prowl));
+            // chân ngắn mà đi nhanh: chạm đất ngắn hơn + nhịp dày hơn, để sải chân vừa tầm mà bàn chân vẫn không trượt
+            float legLen = Math.Max(0.05f, 0.5f * (FrontLen + BackLen));
+            _duty = Lerp(Lerp(0.64f, 0.5f, Smooth(2.5f, 6f, _v / legLen)), 0.38f, Run);
+            _hz = Math.Max(_hz, _v * _duty / (Lerp(1.15f, 1.55f, Run) * legLen));
             if (m > 0.01f) Gait += dt * _hz;
             float ph = Gait * Tau;
             float walk = m * (1f - Run), run = m * Run;
@@ -328,6 +408,7 @@ namespace PawAI.Pet
             GYaw = 4f * walk * MathF.Sin(ph);
             p.Leap += GLeap;
             p.TailWag += 0.25f * m;
+            Momentum(m, ref p);
             float prowl = Clamp01(Prowl);
             if (prowl > 0f)   // đi rình: hạ thấp người, đầu vươn thấp, tai dựng, đuôi buông duỗi
             {
@@ -339,21 +420,110 @@ namespace PawAI.Pet
             }
         }
 
-        /// <summary>Vị trí bàn chân theo nhịp: đứng (bám đất, lùi dần so với thân) / nhấc (vòng cung ra trước).</summary>
-        protected static void FootCycle(float f, float duty, float stride, float lift, out float z, out float y, out float swing)
+        /// <summary>
+        /// 1 nhát cào (24/12): móng đi theo cung tròn quanh khớp vai ở PHÍA TRƯỚC ngực, cả thân vào đòn — lấy đà thì vặn mình mở vai, dồn trọng lượng
+        /// về chân sau; bung ra thì vai lao tới, lưng vặn ngược lại, chân kia ghì đất, móng quét quá đà rồi mới thu về.
+        /// side −1 trái / +1 phải; style 0 móc ngang, 1 bổ từ trên xuống, 2 móc ngược từ dưới lên; wind 0..1 mức lấy đà; q 0..1 vị trí trên đường cào
+        /// (0,62 = chạm đích); on 0..1 còn trong đòn (về 0 lúc thu); power = độ mạnh của cả thân.
+        /// </summary>
+        protected void Claw(float side, int style, float wind, float q, float on, float power, ref MotionPose p)
         {
-            if (f < duty)
+            on = Clamp01(on);
+            float k = Clamp01(wind) * Smooth(on);
+            if (k <= 0f) return;
+            Vector3 w, c, e, tw, tc;   // chỗ giơ lên, chỗ chạm, chỗ hết đà (vai = gốc, X ra ngoài, đơn vị = chiều dài chân); hướng bàn chân lúc giơ / lúc chạm
+            switch (style)
             {
-                float s = f / duty;
-                z = stride * (0.5f - s);
-                y = 0f;
-                swing = 0f;
-                return;
+                case 1:   // bổ dọc: giơ quá đầu rồi giáng xuống
+                    w = new Vector3(0.42f, 0.86f, 0.3f);
+                    c = new Vector3(0.12f, 0.16f, 0.98f);
+                    e = new Vector3(-0.12f, -0.72f, 0.66f);
+                    tw = new Vector3(-75f, 0f, -14f);
+                    tc = new Vector3(18f, -8f, -10f);
+                    break;
+                case 2:   // móc ngược: hạ tay thấp ra sau rồi hất vòng lên
+                    w = new Vector3(0.5f, -0.72f, -0.2f);
+                    c = new Vector3(0.2f, -0.1f, 0.97f);
+                    e = new Vector3(-0.3f, 0.74f, 0.62f);
+                    tw = new Vector3(48f, 10f, -40f);
+                    tc = new Vector3(-42f, -20f, -60f);
+                    break;
+                default:  // móc ngang: vung từ ngoài vào trong
+                    w = new Vector3(0.86f, 0.34f, 0.3f);
+                    c = new Vector3(0.16f, 0.1f, 0.98f);
+                    e = new Vector3(-0.72f, -0.28f, 0.62f);
+                    tw = new Vector3(-42f, 40f, -46f);
+                    tc = new Vector3(4f, -30f, -58f);
+                    break;
             }
-            float w = (f - duty) / (1f - duty);
-            z = stride * (-0.5f + Smooth(w));
-            y = lift * Bell(w);
-            swing = Bell(w);
+            float a = Clamp01(q / 0.62f), b = Clamp01((q - 0.62f) / 0.38f);
+            Vector3 paw = b > 0f ? Arc(c, e, b) : Arc(w, c, a);
+            Vector3 turn = Vector3.Lerp(tw, tc, Smooth(a));
+            paw = new Vector3(paw.X * side, paw.Y, paw.Z) * L;
+            turn = new Vector3(turn.X, turn.Y * side, turn.Z * side);
+            if (side > 0f)
+            {
+                p.AimFR = paw;
+                p.PawTurnFR = turn;
+                p.AimFRk = Math.Max(p.AimFRk, k);
+                p.LiftFR = Math.Max(p.LiftFR, k);
+                p.PawFL += new Vector3(-0.14f, 0f, 0.1f) * L * k;   // chân kia choãi ra ghì đất
+            }
+            else
+            {
+                p.AimFL = paw;
+                p.PawTurnFL = turn;
+                p.AimFLk = Math.Max(p.AimFLk, k);
+                p.LiftFL = Math.Max(p.LiftFL, k);
+                p.PawFR += new Vector3(0.14f, 0f, 0.1f) * L * k;
+            }
+            float open = k * (1f - Smooth(0f, 0.55f, q)) * power, hit = k * Smooth(0.12f, 0.62f, q) * power, past = k * b * power;
+            float rise = style == 1 ? 0.6f : style == 2 ? 0f : 0.1f;
+            p.Bend += side * (-24f * open + 26f * hit + 10f * past) * (style == 1 ? 0.55f : 1f);
+            p.BodyRoll += side * (9f * open - 7f * hit - 4f * past);
+            p.BodyPitch += (style == 2 ? 9f : style == 1 ? -3f : -9f) * open + (style == 1 ? 11f : style == 2 ? -6f : 3f) * hit;
+            p.Rear += rise * open + (style == 1 ? 0.16f : style == 2 ? 0.4f : 0f) * hit;
+            p.Crouch += (style == 2 ? 0.42f : 0.16f) * open + (style == 1 ? 0.24f : 0.05f) * past;
+            p.Shift += new Vector3(-side * 0.1f * (open + 0.5f * hit), 0f, -0.16f * open + 0.26f * hit) * L;
+            p.HeadYaw += side * (6f * open - 14f * hit - 6f * past);
+            p.HeadRoll += side * (-6f * open + 9f * hit);
+            p.HeadPitch += (style == 1 ? -14f : 4f) * open + (style == 2 ? -8f : 8f) * hit;
+            p.NeckReach += -0.2f * open + 0.3f * hit;
+            p.EarBack += 0.55f * open + 0.85f * hit;
+            p.Jaw += 8f * open + 22f * hit * (1f - 0.6f * b);
+            p.TailSwing += side * (22f * open - 34f * hit);   // đuôi văng ngược để giữ thăng bằng
+            p.TailLift += 12f * hit;
+            p.PawBL += new Vector3(0f, 0f, -0.1f) * BackLen * hit;
+            p.PawBR += new Vector3(0f, 0f, -0.1f) * BackLen * hit;
+        }
+
+        /// <summary>Đi từ a tới b theo cung quanh gốc (khớp vai): hướng quay đều, chiều dài đổi dần — móng không cắt ngang qua vai.</summary>
+        private static Vector3 Arc(Vector3 a, Vector3 b, float t)
+        {
+            float la = a.Length(), lb = b.Length();
+            Vector3 d = Rotate(Slerp(Quaternion.Identity, FromTo(a, b), t), a / la);
+            return d * Lerp(la, lb, t);
+        }
+
+        /// <summary>
+        /// Đà của thân: xoay thì ngực quay vào trước, hông theo sau (lưng cong chữ C), đuôi quét ngược để giữ thăng bằng; chạy vào cua thì nghiêng
+        /// người vào trong; tăng tốc thì chúi hông đạp, phanh gấp thì chổng mông, 2 chân trước ghì lại.
+        /// </summary>
+        private void Momentum(float m, ref MotionPose p)
+        {
+            float awake = 1f - SleepBlend;
+            float lead = Clamp(Track.Lag * 0.5f + Track.YawRate * 0.055f, -46f, 46f) * awake;
+            p.Bend -= lead;
+            p.TailSwing += Clamp(Track.YawRate * 0.03f, -16f, 16f) * awake;
+            float speed = Track.LocalVelocity.Z;
+            if (!Track.Placed) return;
+            float lean = Clamp(MathF.Atan(speed * Track.YawRate * Deg / 9.8f) / Deg * 0.9f, -15f, 15f);
+            p.BodyRoll -= lean * awake;
+            float acc = Clamp(Track.LocalAccel.Z, -14f, 14f);
+            p.BodyPitch -= acc * 0.55f * awake;
+            p.Shift += new Vector3(0f, 0f, Clamp(acc * 0.002f, -0.03f, 0.03f)) * awake;
+            p.Crouch += 0.02f * MathF.Abs(acc) * awake;
+            p.EarBack += Clamp01((Track.Velocity.Length() - 2.2f) / 2f) * 0.55f * m;   // chạy nhanh: tai ép ra sau vì gió
         }
 
         // ================================================================ dựng xương
@@ -361,68 +531,540 @@ namespace PawAI.Pet
         protected override void Solve(float dt, float m, ref MotionPose p)
         {
             float rear = Clamp01(p.Rear), sit = Clamp01(p.Sit) * (1f - Clamp01(p.Lie)), lie = Clamp01(p.Lie), crouch = Clamp01(p.Crouch);
-            float bend = Clamp(p.Bend, -80f, 80f);
+            float curl = Clamp(p.Curl, -1f, 1f), side = Clamp(p.Side, -1f, 1f);
+            float bend = Clamp(p.Bend - 92f * curl, -118f, 118f);   // cuộn tròn: cong về phía curl
+            _air = Smooth(0.008f, 0.05f, Loft / Math.Max(0.2f, Scale));
+            if (Jump.Flying && Jump.Kind == JumpKind.Over) _air = Math.Max(_air, Smooth(0f, 0.15f, Jump.S) * (1f - Smooth(0.92f, 1f, Jump.S)));   // cảnh tự nâng thân
+            _roll = Smooth(14f, 45f, MathF.Abs(p.RollSide));
             if (Body >= 0)
             {
                 float drop = p.Drop + GBob - crouch * CrouchDrop - sit * SitDrop - lie * LieDrop;
                 float pitch = p.BodyPitch + GPitch - rear * RearPitch - sit * SitPitch + crouch * 3f;
-                Rig.Offset[Body] = new Vector3(0f, drop, 0f);
+                Rig.Offset[Body] = new Vector3(p.Shift.X, drop + p.Shift.Y, p.Shift.Z);
                 Rig.Local[Body] = Euler(pitch, p.BodyYaw + p.Wiggle + GYaw * 0.4f + bend * 0.35f, p.BodyRoll + GRoll);
             }
             float arch = Clamp(p.Arch, -1f, 1f) * ArchDeg;
             // cong chữ C (đuổi đuôi): hông quay ra (đuôi văng về phía bụng cong), eo + ngực quay vào — đầu và đuôi chụm về 1 bên
-            if (Waist >= 0) Rig.Local[Waist] = Euler(-arch - GFlex * 0.5f, GYaw * 0.6f - bend * 0.5f, 0f);
-            if (Chest >= 0) Rig.Local[Chest] = Euler(arch * 1.3f - GFlex * 0.5f + crouch * 4f + sit * SitPitch * 0.25f, -GYaw * 0.5f - bend * 0.5f, -GRoll * 0.5f);
+            // nằm nghiêng: ngực đổ ít hơn hông, đầu gần như ngóc lên
+            if (Waist >= 0) Rig.Local[Waist] = Euler(-arch - GFlex * 0.5f, GYaw * 0.6f - bend * 0.5f, 10f * side);
+            if (Chest >= 0) Rig.Local[Chest] = Euler(arch * 1.3f - GFlex * 0.5f + crouch * 4f + sit * SitPitch * 0.25f + 13f * Clamp01(p.Chin) * (1f - MathF.Abs(side)), -GYaw * 0.5f - bend * 0.5f, -GRoll * 0.5f + 12f * side);
             Rig.Fk();
-            for (int i = 0; i < 4; i++) SolveLeg(i, m, ref p);
+            Ground(lie, sit, ref p);
+            Feet(dt, m, bend, ref p);
+            for (int i = 0; i < 4; i++) SolveLeg(i, lie, sit, ref p);
             SolveHead(ref p);
+            if (Fit != null) RestHead(ref p);
             SolveFace(dt, ref p);
             SolveTail(m, ref p);
             SolveExtra(dt, m, ref p);
         }
 
+        // ---------------------------------------------------------------- da chạm đất
+
+        /// <summary>Hướng lên trời trong toạ độ model (cả thân có thể đang lăn).</summary>
+        private Vector3 Up => Rotate(Inv(RootRot), Vector3.UnitY);
+
+        /// <summary>Điểm của model cao hơn mặt đất dưới chân bao nhiêu (m cỡ gốc).</summary>
+        private float Height(Vector3 model) => (RootPos.Y - FloorY + Rotate(RootRot, model * RootScale * Scale).Y) / Math.Max(1e-4f, Scale);
+
+        /// <summary>Điểm thấp nhất; part 1 = chỉ ngực, 2 = chỉ hông + eo, 0 = tất cả.</summary>
+        private float Lowest(List<BodyFit.Point> points, int part = 0)
+        {
+            float low = float.MaxValue;
+            for (int i = 0; i < points.Count; i++)
+            {
+                int b = Rig[points[i].Bone];
+                if (b < 0 || (part == 1 && b != Chest) || (part == 2 && b != Body && b != Waist)) continue;
+                low = Math.Min(low, Height(Rig.WorldPos[b] + Rotate(Rig.WorldRot[b], points[i].At - Rig.Rest[b])));
+            }
+            return low;
+        }
+
+        /// <summary>
+        /// Có số đo da thật: đang nằm / ngồi thì hạ thân tới đúng lúc da chạm đất (ép nhẹ cho thịt bẹp), dáng nào cũng không lún xuống đất.
+        /// </summary>
+        private void Ground(float lie, float sit, ref MotionPose p)
+        {
+            if (Fit == null || Body < 0) return;
+            if (lie > 0f && Chest >= 0 && _roll < 0.5f)   // ngực và mông cùng chạm đất (bé con mông xệ, ngực cao): chúi thân cho phẳng
+            {
+                float tilt = MathF.Atan((Lowest(Fit.Torso, 1) - Lowest(Fit.Torso, 2)) / Math.Max(0.05f, TorsoLen)) / Deg;
+                Rig.Local[Body] = Quaternion.Normalize(Rig.Local[Body] * Euler(Clamp(tilt, -14f, 24f) * lie * (1f - _roll), 0f, 0f));
+                Rig.Fk();
+            }
+            float low = Lowest(Fit.Torso);
+            if (low > 1e6f) return;
+            float press = 0.012f + 0.02f * Flab, want = -press * Math.Max(lie, sit);
+            float rest = lie * (1f - _air);   // ngồi thì SeatHaunch đã đo sẵn độ hạ, kéo thêm là đùi lún
+            float d = want - low;
+            if (d < 0f) d *= rest;   // còn hở: chỉ hạ khi đang nằm
+            if (Math.Abs(d) < 1e-5f) return;
+            Rig.Offset[Body] += Up * d;
+            Rig.Fk();
+        }
+
+        /// <summary>Đầu không chìm xuống đất; ngủ thì cằm tựa hẳn lên đất / lên chân.</summary>
+        private void RestHead(ref MotionPose p)
+        {
+            if (Neck < 0 || Head < 0 || Fit.Head.Count == 0) return;
+            float chin = Clamp01(p.Chin), floor = Lerp(0.006f, 0.004f + 0.55f * PawThick * (1f - Math.Abs(Clamp(p.Side, -1f, 1f))), chin);
+            float low = Lowest(Fit.Head), d = floor - low;
+            if (d < 0f && chin <= 0f) return;
+            if (Math.Abs(d) < 0.002f) return;
+            // gập cổ theo hướng ngực (cúi xuống / ngẩng lên) cho tới khi cằm vừa chạm; đầu giữ gần nguyên hướng nhìn
+            Vector3 up = Up, fwd = Rotate(Rig.ParentRot(Neck), Vector3.UnitZ);   // "lên" thật, không phải lưng: nằm ngửa thì cằm mới là phía trên
+            fwd -= up * Vector3.Dot(fwd, up);
+            if (fwd.LengthSquared() < 1e-6f) return;
+            Vector3 axis = Vector3.Normalize(Vector3.Cross(up, fwd));
+            Quaternion neck0 = Rig.WorldRot[Neck], head0 = Rig.WorldRot[Head];
+            float a = d < 0f ? 0f : Lerp(-40f, -100f, _roll), b = d < 0f ? 74f : 0f;   // góc cúi thêm; nằm ngửa thì cổ gập hẳn về phía bụng
+            for (int k = 0; k < 8; k++)
+            {
+                float mid = 0.5f * (a + b);
+                BendNeck(axis, mid, neck0, head0);
+                if (Lowest(Fit.Head) > floor) a = mid;   // còn cao: cúi thêm
+                else b = mid;
+            }
+            BendNeck(axis, 0.5f * (a + b) * (d < 0f ? chin : 1f), neck0, head0);
+            d = (floor - Lowest(Fit.Head)) * (d < 0f ? chin : 1f);
+            if (Math.Abs(d) < 0.002f) return;
+            Rig.Offset[Neck] += Rotate(Inv(Rig.ParentRot(Neck)), Up * Clamp(d, -0.4f * NeckLen, 0.5f * NeckLen));
+            Rig.FkFrom(Neck);
+        }
+
+        private void BendNeck(Vector3 axis, float deg, Quaternion neck0, Quaternion head0)
+        {
+            Quaternion q = Axis(axis, deg);
+            Rig.SetWorldRot(Neck, Quaternion.Normalize(q * neck0));
+            Rig.FkFrom(Neck);
+            Rig.SetWorldRot(Head, Quaternion.Normalize(Slerp(Quaternion.Identity, q, Lerp(0.22f, 0.7f, _roll)) * head0));
+            Rig.FkFrom(Head);
+        }
+
+        /// <summary>Bề dày bàn chân (m).</summary>
+        private float PawThick => Math.Max(0.02f, 2f * Legs[FL].Home.Y);
+
+        // ---------------------------------------------------------------- chân
+
+        /// <summary>Đặt 4 bàn chân: nhịp bước, bước nhỏ khi xoay tại chỗ (kết quả đổi về toạ độ model trong SolveLeg).</summary>
+        private void Feet(float dt, float m, float bend, ref MotionPose p)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                if (Legs[i].Upper < 0) continue;
+                // thân cong: ngực kéo 2 chân trước theo hướng ngực, hông kéo 2 chân sau
+                bool front = Legs[i].Front;
+                Vector3 at = Rig.Rest[front && Chest >= 0 ? Chest : Body], h = Legs[i].Home;
+                float yaw = front ? -0.42f * bend : 0.3f * bend;
+                Vector3 pivot = Body >= 0 ? new Vector3(0f, 0f, 0.5f * (Rig.Rest[Body].Z + at.Z)) : Vector3.Zero;
+                if (!front) pivot = new Vector3(0f, 0f, at.Z);
+                Vector3 r = pivot + Rotate(Euler(0f, yaw, 0f), new Vector3(h.X, 0f, h.Z) - pivot);
+                _home[i] = r * Scale;
+                _phase[i] = Frac(Gait + Lerp(WalkOff[i], RunOff[i], Run));
+            }
+            bool go = m > 0.12f && Speed > 0.05f;
+            bool free = _air > 0.5f || _roll > 0.3f || SwimBlend > 0.2f || Hover > 0.02f || Clamp01(p.Lie) > 0.85f || MathF.Abs(p.Spin) > 4f || Track.Jumped;
+            float len = 0.5f * (FrontLen + BackLen) * Scale;
+            Vector3 stand = Track.Ground + Rotate(Euler(0f, Track.Goal, 0f), Stand);
+            _steps.Step(dt, stand, Track.Yaw, Track.GroundVelocity, Track.YawRate, _home, _phase, go, _duty, _hz,
+                        (0.75f + 0.35f * Run) * len, (0.2f + 0.24f * Run) * len * Lerp(0.8f, 1f, m), free, AvoidsSolids ? Solids : null, PawThick * 0.5f * Scale);
+            _standAt = stand;
+        }
+
+        private Vector3 _standAt;
+
+        private bool HasTailWeight => _chain != null;
+
         private Vector3 PawOf(int i, ref MotionPose p) => i == FL ? p.PawFL : i == FR ? p.PawFR : i == BL ? p.PawBL : p.PawBR;
 
         private float LiftOf(int i, ref MotionPose p) => i == FL ? p.LiftFL : i == FR ? p.LiftFR : i == BL ? p.LiftBL : p.LiftBR;
 
-        private void SolveLeg(int i, float m, ref MotionPose p)
+        private void SolveLeg(int i, float lie, float sit, ref MotionPose p)
         {
             Leg l = Legs[i];
             if (l.Upper < 0) return;
-            float f = Frac(Gait + Lerp(WalkOff[i], RunOff[i], Run));
-            float duty = Lerp(0.64f, 0.38f, Run);
-            float stride = Math.Min(_v * duty / Math.Max(0.5f, _hz), MaxStride * l.Len) * m;
-            float lift = (0.18f + 0.22f * Run) * l.Len * m * (l.Front ? 1.1f : 1f);
-            FootCycle(f, duty, stride, lift, out float gz, out float gy, out float swing);
             Vector3 paw = PawOf(i, ref p);
             float lifted = Clamp01(Math.Max(LiftOf(i, ref p), Math.Max(p.Tuck, p.Reach)));
             if (l.Front) lifted = Math.Max(lifted, Clamp01(p.Rear * 1.15f));
+            float side = Clamp(p.Side, -1f, 1f), curl = MathF.Abs(Clamp(p.Curl, -1f, 1f)), loaf = Clamp01(p.Loaf);
+            lifted = Math.Max(lifted, Math.Max(_air, _roll));
 
-            // bám đất
-            Vector3 ground = l.Home + new Vector3(paw.X, gy + paw.Y, gz + paw.Z);
-            ground.Z += (l.Front ? -0.08f * p.Sit + 0.5f * p.Lie : 0.28f * p.Sit + 0.32f * p.Lie) * l.Len;
+            // bám đất: chỗ đặt chân trong thế giới → toạ độ model
+            PawSteps.Out step = _steps.Result[i];
+            Vector3 w = Rotate(Inv(Euler(0f, Track.Yaw, 0f)), step.At - _standAt) / Math.Max(1e-4f, Scale);
+            float pawYaw = Clamp(BodyTrack.Wrap(step.Yaw - Track.Yaw), -40f, 40f), swing = step.Swing;
+            Vector3 ground = new Vector3(w.X + paw.X, l.Home.Y + w.Y + paw.Y, w.Z + paw.Z);
+            ground.Z += (l.Front ? FrontSit : HindSit) * sit * l.Len;
+
+            int par = Rig.Parent[l.Upper];
+            Quaternion pw = par >= 0 ? Rig.WorldRot[par] : Quaternion.Identity;
+            // bả vai / hông trượt theo bàn chân: vai mèo nhấp nhô lúc bước
+            Vector3 glide = l.Home - Rig.Rest[l.Upper];
+            Rig.FkBone(l.Upper);
+            float ahead = Rig.WorldPos[l.Upper].Z + glide.Z;
+            float shift = Clamp((ground.Z - ahead) * (l.Front ? 0.16f : 0.08f), -0.09f * l.Len, 0.09f * l.Len) * (1f - lifted) * (1f - lie);
+            Rig.Offset[l.Upper] = new Vector3(0f, (l.Front ? 0.05f : 0.02f) * l.Len * (1f - swing) * Clamp01(MathF.Abs(shift) / (0.05f * l.Len)) * (1f - lie) - (l.Front ? SitGlide * l.Len * sit * (1f - lifted) : 0f), shift);
+            Rig.FkBone(l.Upper);
+            Vector3 joint = Rig.WorldPos[l.Upper];
+
+            float flat = 0f;   // bàn chân sau đặt cả gót xuống đất (ngồi, nằm)
+            if (lie > 0f)
+            {
+                Vector3 yawed = Yawed(pw);
+                Vector3 fwd = yawed, right = new Vector3(yawed.Z, 0f, -yawed.X);
+                Vector3 at;
+                if (l.Front)
+                {
+                    float reach = Lerp(0.6f, -0.12f, Math.Max(loaf, 0.9f * curl)), wide = Lerp(0.02f, -0.35f, loaf);
+                    at = joint + fwd * (reach * l.Len) + right * (l.Side * wide * MathF.Abs(l.Home.X));
+                }
+                else at = joint + fwd * (0.34f * l.Len) + right * (l.Side * 0.1f * l.Len);
+                at.Y = l.Home.Y * 0.85f;
+                ground = Vector3.Lerp(ground, at + paw, Smooth(lie));
+                pawYaw = Lerp(pawYaw, MathF.Atan2(fwd.X, fwd.Z) / Deg, lie);
+            }
+            if (!l.Front) flat = Math.Max(lie, 0.9f * sit);
             ground.Y = Math.Max(ground.Y, l.Home.Y * 0.8f);
 
             // theo thân (đã nhấc khỏi đất)
-            int par = Rig.Parent[l.Upper];
-            Quaternion pw = par >= 0 ? Rig.WorldRot[par] : Quaternion.Identity;
             Vector3 local = l.Home - Rig.Rest[l.Upper] + paw;
             if (p.Tuck > 0f) local += (l.Front ? new Vector3(0f, 0.42f, -0.1f) : new Vector3(0f, 0.42f, 0.14f)) * l.Len * p.Tuck;
             if (p.Reach > 0f) local += (l.Front ? new Vector3(0f, 0.1f, 0.8f) : new Vector3(0f, 0.15f, -0.65f)) * l.Len * p.Reach;
             if (l.Front && p.Rear > 0f) local += new Vector3(0f, 0.34f, 0.24f) * l.Len * Clamp01(p.Rear);
-            Rig.FkBone(l.Upper);
-            Vector3 carried = Rig.WorldPos[l.Upper] + Rotate(pw, local);
+            if (side != 0f)   // nằm nghiêng: 4 chân duỗi ra trước bụng, 2 chân phía trên so le với 2 chân dưới
+            {
+                bool under = l.Side * side < 0f;   // lưng bên trái (−) → phía dưới là bên phải
+                local = Vector3.Lerp(local, new Vector3(under ? -l.Side * 0.1f * l.Len : -l.Side * 0.3f * l.Len, -(under ? 0.86f : 0.72f) * l.Len,
+                                                        (l.Front ? 0.42f : -0.3f) * l.Len * (under ? 0.7f : 1.15f)) + paw, MathF.Abs(side));
+            }
+            Vector3 carried = joint + Rotate(pw, local);
             Vector3 target = Vector3.Lerp(ground, carried, lifted);
 
-            float pawPitch = l.Front ? 32f * swing : -16f * swing;   // bước: bàn trước cụp lại, bàn sau đạp đất
-            Quaternion endRot = Slerp(Euler(pawPitch, 0f, 0f), pw, lifted);
-            Vector3 pole = Rotate(pw, l.Front ? -Vector3.UnitZ : Vector3.UnitZ);
+            // vươn chân theo đường đã vẽ (cào, bám mép): tính từ khớp vai, không cho xuyên ngực / mặt
+            float aim = l.Front ? Clamp01(i == FL ? p.AimFLk : p.AimFRk) : 0f;
+            Vector3 turn = i == FL ? p.PawTurnFL : p.PawTurnFR;
+            if (aim > 0f)
+            {
+                Vector3 to = joint + Rotate(Euler(0f, MathF.Atan2(Yawed(pw).X, Yawed(pw).Z) / Deg, 0f), i == FL ? p.AimFL : p.AimFR);
+                target = Vector3.Lerp(target, to, aim);
+            }
+            if (lifted > 0.05f || aim > 0f) target = KeepOut(target, l, Math.Max(lifted, aim));
+            if (_roll > 0f || lifted > 0f)   // chân đang giơ / đang bay cũng không chọc xuống đất, không xuyên ghế
+            {
+                float h = Height(target) - l.Home.Y * 0.8f;
+                if (h < 0f) target += Up * -h;
+                if (Solids != null && Solids.Count > 0 && !Bathing)
+                {
+                    Vector3 at = ToWorld(target);
+                    float r = PawReach(l) * Scale;
+                    for (int k = 0; k < Solids.Count; k++)
+                        if (Solids[k].Push(at, r, out Vector3 push))
+                        {
+                            float d = push.Length(), most = 0.5f * l.Len * Scale;
+                            if (d > most) push *= most / d;
+                            target += ToModelDir(push);
+                            at += push;
+                        }
+                }
+            }
+
+            float pawPitch = l.Front ? 38f * swing : -22f * swing;   // bước: bàn trước cụp lại, bàn sau đạp đất
+            Quaternion flatRot = Euler(pawPitch, pawYaw, 0f);
+            Quaternion endRot = Slerp(flatRot, pw, Math.Max(lifted, aim));
+            if (aim > 0f) endRot = Slerp(endRot, Quaternion.Normalize(Euler(0f, MathF.Atan2(Yawed(pw).X, Yawed(pw).Z) / Deg, 0f) * Euler(turn.X, turn.Y, turn.Z)), aim);
+            bool rest = lie > 0.02f || sit > 0.02f || lifted > 0.05f || aim > 0f || MathF.Abs(_roll) > 0.02f, check = rest || swing > 0.02f;
+            Vector3 pole = Rotate(pw, l.Front ? new Vector3(l.Side * 0.22f, 0.12f * lie, -1f) : new Vector3(l.Side * 0.16f, 0.35f * Math.Max(lie, sit), 1f));
             if (l.Foot >= 0)
             {
-                Rig.Ik2(l.Upper, l.Mid, l.End, target - Rotate(endRot, l.EndToFoot), pole, endRot);
+                Quaternion heel = endRot;
+                float slope = MathF.Atan2(-l.EndToFoot.Y, Math.Max(1e-4f, l.EndToFoot.Z)) / Deg;
+                if (flat > 0f)   // hạ gót: xương bàn chân từ chỗ dốc đứng nằm rạp xuống đất
+                {
+                    heel = Quaternion.Normalize(endRot * Euler(-(slope - 9f) * flat * (1f - lifted), 0f, 0f));
+                }
+                Rig.Ik2(l.Upper, l.Mid, l.End, target - Rotate(heel, l.EndToFoot), pole, heel);
                 Rig.FkBone(l.Foot);
+                if (flat > 0f) Rig.SetWorldRot(l.Foot, endRot);
+                if (check)
+                    for (int pass = 0; pass < 2; pass++)   // da gót / bàn còn dưới đất: nâng gót lên trước, rồi nâng cả bàn
+                    {
+                        float sunk = -LowestSkin(l.End), toe = -LowestSkin(l.Foot);
+                        if (sunk < 0.003f && toe < 0.003f) break;
+                        if (toe > 0.003f) target += Up * toe;
+                        else heel = Quaternion.Normalize(heel * Euler(MathF.Asin(Clamp(sunk / Math.Max(1e-4f, l.EndToFoot.Length()), 0f, 0.7f)) / Deg, 0f, 0f));
+                        Rig.Ik2(l.Upper, l.Mid, l.End, target - Rotate(heel, l.EndToFoot), pole, heel);
+                        Rig.FkBone(l.Foot);
+                        Rig.SetWorldRot(l.Foot, endRot);
+                    }
             }
-            else Rig.Ik2(l.Upper, l.Mid, l.End, target, pole, endRot);
+            else
+            {
+                Rig.Ik2(l.Upper, l.Mid, l.End, target, pole, endRot);
+                float sunk = check ? -LowestSkin(l.End) : 0f;
+                if (sunk > 0.003f) Rig.Ik2(l.Upper, l.Mid, l.End, target += Up * sunk, pole, endRot);
+            }
+            if (!rest) return;
+            LiftKnee(l, pole);
+        }
+
+        /// <summary>Bàn chân thò ra khỏi khớp bao xa (m): đẩy khỏi tường đủ cho cả ngón, vuốt.</summary>
+        private float PawReach(Leg l)
+        {
+            if (l.Reach > 0f) return l.Reach;
+            int b = l.Foot >= 0 ? l.Foot : l.End;
+            float far = PawThick * 0.4f;
+            if (Fit != null && Fit.Legs.TryGetValue(Rig.Names[b], out List<BodyFit.Point> pts))
+                for (int i = 0; i < pts.Count; i++) far = Math.Max(far, 0.9f * (pts[i].At - Rig.Rest[b]).Length());
+            return l.Reach = Math.Min(far, 1.4f * PawThick);
+        }
+
+        /// <summary>Da của 1 đốt chân thấp nhất cách đất bao nhiêu (m model, âm = lún), so với lúc đứng yên.</summary>
+        private float LowestSkin(int bone)
+        {
+            if (Fit == null || bone < 0 || !Fit.Legs.TryGetValue(Rig.Names[bone], out List<BodyFit.Point> pts)) return 0f;
+            float low = float.MaxValue, still = 0f;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                low = Math.Min(low, Height(Rig.WorldPos[bone] + Rotate(Rig.WorldRot[bone], pts[i].At - Rig.Rest[bone])));
+                still = Math.Min(still, pts[i].At.Y);
+            }
+            return low - still;
+        }
+
+        /// <summary>Hướng trước của 1 khung xương chiếu xuống mặt phẳng ngang.</summary>
+        private static Vector3 Yawed(Quaternion q)
+        {
+            Vector3 f = Rotate(q, Vector3.UnitZ);
+            f.Y = 0f;
+            float l = f.Length();
+            return l > 1e-3f ? f / l : Vector3.UnitZ;
+        }
+
+        /// <summary>Bàn chân trước đang giơ: đẩy ra khỏi khối ngực và khối đầu (không cào xuyên cổ họng, không thọc vào mặt).</summary>
+        private Vector3 KeepOut(Vector3 paw, Leg l, float k)
+        {
+            if (Fit == null || !l.Front || Chest < 0) return paw;
+            Vector3 was = paw;
+            float r = PawThick * 0.55f;
+            // ngực: trụ nằm dọc thân, bán kính nửa bề ngang
+            Quaternion cw = Rig.WorldRot[Chest];
+            Vector3 q = Rotate(Inv(cw), paw - Rig.WorldPos[Chest]);
+            float w = Fit.HalfWidth * 0.8f + r, front = 0.34f * TorsoLen;
+            if (q.Z < front && q.Z > -TorsoLen)
+            {
+                var d = new Vector2(q.X, q.Y);
+                float len = d.Length();
+                if (len < w)
+                {
+                    if (front + r - q.Z < w - len) q.Z = front + r;   // gần mặt trước hơn: ra trước ngực
+                    else
+                    {
+                        d = len > 1e-4f ? d / len : new Vector2(l.Side, 0f);
+                        q = new Vector3(d.X * w, d.Y * w, q.Z);
+                    }
+                    paw = Rig.WorldPos[Chest] + Rotate(cw, q);
+                }
+            }
+            if (Head >= 0 && Fit.HeadRadius > 0f)
+            {
+                int top = Neck >= 0 ? Neck : Head;   // đầu chưa giải: lấy vị trí theo cổ của khung này
+                Vector3 c = Rig.WorldPos[top] + Rotate(Rig.WorldRot[top], Fit.HeadCenter - Rig.Rest[top]);
+                Vector3 d = paw - c;
+                float len = d.Length(), need = Fit.HeadRadius * 0.82f + r;
+                if (len < need && len > 1e-4f) paw = c + d * (need / len);
+            }
+            return Vector3.Lerp(was, paw, Clamp01(k * 1.5f));
+        }
+
+        protected override bool BodyBall(int k, out Vector3 center, out float radius)
+        {
+            center = Vector3.Zero;
+            radius = 0f;
+            if (k == 3)   // mõm: vật nhỏ (cột, chân ghế) lọt giữa các điểm da vẫn không đâm vào mặt
+            {
+                int mouth = Rig["socket_mouth"];
+                if (mouth < 0 || Fit == null || Fit.HeadRadius <= 0f) return true;
+                center = Rig.WorldPos[mouth] - Rotate(Rig.WorldRot[mouth], new Vector3(0f, 0f, 0.3f * Fit.HeadRadius));
+                radius = Fit.HeadRadius * 0.5f;
+                return true;
+            }
+            if (k > 3)   // da nhô ra: mõm, tai, mông lúc ngồi, bụng...
+            {
+                int i = k - 4;
+                if (Fit == null || i >= Fit.Head.Count + Fit.Torso.Count + Fit.Rump.Count) return false;
+                int j = i - Fit.Head.Count;
+                BodyFit.Point p = j < 0 ? Fit.Head[i] : j < Fit.Torso.Count ? Fit.Torso[j] : Fit.Rump[j - Fit.Torso.Count];
+                int on = Rig[p.Bone];
+                if (on < 0) return true;
+                center = Rig.WorldPos[on] + Rotate(Rig.WorldRot[on], p.At - Rig.Rest[on]);
+                radius = 0.02f;   // chừa lớp lông
+                return true;
+            }
+            int b = k == 0 ? Head : k == 1 ? Chest : Body;
+            if (b < 0) return true;
+            float half = Fit != null ? Fit.HalfWidth : 0.5f * Math.Abs(Legs[FL].Home.X - Legs[FR].Home.X) + 0.02f;
+            if (k == 0)
+            {
+                Vector3 at = Fit != null && Fit.HeadRadius > 0f ? Fit.HeadCenter : Spec.HeadCenter;
+                center = Rig.WorldPos[b] + Rotate(Rig.WorldRot[b], at - Rig.Rest[b]);
+                radius = Fit != null && Fit.HeadRadius > 0f ? Fit.HeadRadius * 0.95f : half * 1.1f;
+                return true;
+            }
+            center = Rig.WorldPos[b];
+            radius = half;
+            return true;
+        }
+
+        // ---------------------------------------------------------------- đuôi, tai chạy trễ
+
+        protected override void Swing(float dt, ref MotionPose p)
+        {
+            if (Springs != null && Springs.Any)
+            {
+                // nằm: bụng, ngực, mông bẹp lên; thở: bụng phập phồng (ngủ thì sâu và chậm)
+                float down = Math.Max(Clamp01(p.Lie), 0.4f * Clamp01(p.Sit)) * (1f - _air), flat = 0.012f + 0.02f * Flab;
+                float breath = MathF.Sin(Clock * (Sleep ? 1.8f : 2.6f + 2f * Run)) * (Sleep ? 0.010f : 0.005f);
+                Vector3 up = Up;
+                Springs.Press(SoftFlesh.Belly, up * (flat * down) - Vector3.UnitY * breath * (1f - 0.6f * down) + Vector3.UnitY * breath * down);
+                Springs.Press(SoftFlesh.Bust, up * (0.7f * flat * Clamp01(p.Lie)));
+                Springs.Press(SoftFlesh.Rump, up * (0.5f * flat * down));
+            }
+            Ears(dt);
+            if (_chain == null) return;
+            if (Track.Jumped) _chain.Reset();
+            int from = Body >= 0 ? Body : 0, to = Chest >= 0 ? Chest : from;
+            _chain.BodyA = World(Rig.WorldPos[from]);
+            _chain.BodyB = World(Rig.WorldPos[to]);
+            _chain.BodyRadius = Fit != null ? Fit.HalfWidth * 0.86f * Scale : 0f;
+            float loose = Math.Max(Clamp01(p.Lie), 0.6f * _air);
+            _chain.Step(dt, Scale, Track.Pos.Y + FloorY, Wind * 2.2f, loose, Bathing ? null : Solids, World, Model);
+        }
+
+        /// <summary>Tai là 1 lò xo nhẹ gắn lên đầu: đầu quay / nhún thì tai ngả trễ rồi bật lại, gió thổi thì rung.</summary>
+        private void Ears(float dt)
+        {
+            if (Head < 0 || (EarL < 0 && EarR < 0)) return;
+            Vector3 at = World(EarL >= 0 ? Rig.WorldPos[EarL] : Rig.WorldPos[EarR]);
+            if (!_headReady || Track.Jumped)
+            {
+                _headReady = true;
+                _headWas = at;
+                _headVel = Vector3.Zero;
+            }
+            Vector3 vel = (at - _headWas) / dt, acc = (vel - _headVel) / dt;
+            _headWas = at;
+            _headVel = vel;
+            float al = acc.Length();
+            if (al > 40f) acc *= 40f / al;
+            Vector3 push = Rotate(Inv(Rig.WorldRot[Head]), Model(Wind * 3f - acc * 1.4f)) * Scale;   // khung đầu, m/s²
+            const float w = 34f, z = 0.28f;
+            float h = dt / 2f;
+            for (int k = 0; k < 2; k++)
+            {
+                _earPitchV += (-w * w * _earPitch - 2f * z * w * _earPitchV + push.Z * 230f) * h;
+                _earPitch += _earPitchV * h;
+                _earYawV += (-w * w * _earYaw - 2f * z * w * _earYawV - push.X * 230f) * h;
+                _earYaw += _earYawV * h;
+            }
+            _earPitch = Clamp(_earPitch, -14f, 14f);
+            _earYaw = Clamp(_earYaw, -12f, 12f);
+            if (!float.IsFinite(_earPitch + _earYaw + _earPitchV + _earYawV)) _earPitch = _earYaw = _earPitchV = _earYawV = 0f;
+            Quaternion q = Euler(_earPitch, 0f, _earYaw);
+            for (int e = 0; e < 2; e++)
+            {
+                int b = e == 0 ? EarL : EarR;
+                if (b < 0) continue;
+                Rig.Turn(b, q);
+                Rig.FkFrom(b);
+            }
+        }
+
+        // ---------------------------------------------------------------- nhảy
+
+        /// <summary>
+        /// Cú nhảy có đủ nhịp: rụt người lấy đà (mông hạ, đuôi quật xuống) → 2 chân sau đạp duỗi thẳng, mũi hướng lên → giữa chừng co 4 chân →
+        /// chúi xuống, 2 chân trước vươn đón đất → chạm đất bằng chân trước, thân nhún lún rồi bật lại. Mỗi kiểu nhấn 1 đoạn khác nhau.
+        /// </summary>
+        protected override void JumpPose(JumpMove j, ref MotionPose p)
+        {
+            float up = j.Kind == JumpKind.Up ? 1f : 0f, down = j.Kind == JumpKind.Down ? 1f : 0f;
+            float air = j.S, fly = j.Flying ? 1f : 0f;
+            float ant = j.T < j.Ant ? Smooth(j.A) : 1f - Smooth(0f, 0.18f, air);
+            float push = fly * Smooth(0f, 0.12f, air) * (1f - Smooth(0.18f, 0.5f, air));
+            float tuck = fly * Smooth(0.15f, 0.42f, air) * (1f - Smooth(0.55f, 0.85f, air));
+            float reach = fly * Smooth(0.52f, 0.85f, air);
+            float land = j.L > 0f && j.On ? MathF.Sin(Pi * MathF.Pow(j.L, 0.6f)) : 0f;
+
+            p.Crouch += (0.75f + 0.25f * up) * ant + 0.62f * land;
+            p.BodyPitch += (-7f - 9f * up + 12f * down) * ant - (20f + 14f * up - 26f * down) * push + (13f + 10f * down) * reach + (8f + 6f * down) * land;
+            p.HeadPitch += (-12f - 16f * up + 24f * down) * ant - 6f * push + 8f * reach + 5f * land;
+            p.Shift += new Vector3(0f, 0f, -0.1f * ant) * BackLen;
+            p.TailLift += -16f * ant + 18f * push - 10f * reach + 10f * land;
+            p.EarBack += 0.5f * push + 0.35f * land;
+            p.Squash += -0.05f * ant + 0.05f * push - 0.05f * land;
+
+            // chân (chỉ có tác dụng khi rời đất): sau đạp thẳng ra sau, giữa co lại, trước vươn xuống đón đất
+            Vector3 back = new Vector3(0f, 0.04f, -0.42f) * BackLen * push + new Vector3(0f, 0.36f, 0.16f) * BackLen * tuck + new Vector3(0f, 0.16f, -0.05f) * BackLen * reach;
+            Vector3 front = new Vector3(0f, 0.42f, 0.12f) * FrontLen * push + new Vector3(0f, 0.4f, 0.02f) * FrontLen * tuck + new Vector3(0f, 0.06f, 0.3f) * FrontLen * reach;
+            if (fly > 0f)
+            {
+                p.PawFL += front;
+                p.PawFR += front;
+                p.PawBL += back;
+                p.PawBR += back;
+            }
+            float mid = fly * Bell(air);
+            switch (j.Kind)
+            {
+                case JumpKind.Pronk:   // bật thẳng bằng cả 4 chân, lưng cong vồng, chân buông cứng như lò xo
+                    p.Arch += 0.8f * mid;
+                    p.PawFL -= new Vector3(0f, 0.22f, 0f) * FrontLen * mid;
+                    p.PawFR -= new Vector3(0f, 0.22f, 0f) * FrontLen * mid;
+                    p.PawBL -= new Vector3(0f, 0.2f, 0f) * BackLen * mid;
+                    p.PawBR -= new Vector3(0f, 0.2f, 0f) * BackLen * mid;
+                    p.TailLift += 26f * mid;
+                    p.HeadPitch += 10f * mid;
+                    break;
+                case JumpKind.Twist:   // xoáy người: ngực văng sang 1 bên, 2 chân sau đá hất sang bên kia
+                    p.Bend += j.Side * 52f * MathF.Sin(air * Tau) * fly;
+                    p.BodyRoll += j.Side * 24f * mid;
+                    p.PawBL += new Vector3(-j.Side * 0.3f, 0.1f, -0.25f) * BackLen * mid;
+                    p.PawBR += new Vector3(-j.Side * 0.3f, 0.1f, -0.25f) * BackLen * mid;
+                    p.HeadYaw += -j.Side * 26f * mid;
+                    p.Jaw += 12f * mid;
+                    break;
+                case JumpKind.Bounce:   // 2 nhịp nhún: chồm chân trước lên rồi đá mông lên
+                {
+                    float a = Bell(Clamp01(air * 2f)) * fly, b = Bell(Clamp01(air * 2f - 1f)) * fly;
+                    p.BodyPitch += -15f * a + 21f * b;
+                    p.TailLift += 22f * b;
+                    p.TailWag += 0.8f * fly;
+                    p.HeadPitch += -6f * a - 14f * b;
+                    p.PawBL += new Vector3(0f, 0.05f, -0.4f) * BackLen * b;
+                    p.PawBR += new Vector3(0f, 0.05f, -0.4f) * BackLen * b;
+                    break;
+                }
+                case JumpKind.Up:   // phóng lên: 2 chân trước với lên mép trước, thân dài ra, 2 chân sau thu lên sau cùng
+                {
+                    float hook = fly * Smooth(0.1f, 0.45f, air) * (1f - Smooth(0.7f, 1f, air));
+                    p.PawFL += new Vector3(0f, 0.28f, 0.42f) * FrontLen * hook;
+                    p.PawFR += new Vector3(0f, 0.28f, 0.42f) * FrontLen * hook;
+                    p.PawBL += new Vector3(0f, 0f, -0.18f) * BackLen * hook;
+                    p.PawBR += new Vector3(0f, 0f, -0.18f) * BackLen * hook;
+                    p.Arch -= 0.45f * hook;
+                    p.NeckReach += 0.4f * hook;
+                    break;
+                }
+                case JumpKind.Down:   // nhảy xuống: thò đầu nhìn, 2 chân trước duỗi thẳng xuống đón đất, mông lên cao
+                    p.PawFL += new Vector3(0f, -0.3f, 0.12f) * FrontLen * tuck;
+                    p.PawFR += new Vector3(0f, -0.3f, 0.12f) * FrontLen * tuck;
+                    p.NeckReach += 0.35f * ant;
+                    p.TailLift += 20f * tuck;
+                    Vector3 up2 = new Vector3(0f, 0.34f, -0.08f) * (BackLen * fly * Smooth(0.35f, 0.6f, air) * (1f - Smooth(0.88f, 1f, air)));   // chân sau thu cao qua khỏi mép
+                    p.PawBL += up2;
+                    p.PawBR += up2;
+                    break;
+            }
         }
 
         /// <summary>Cổ + đầu: hướng đầu = khung ổn định (trộn giữa hướng ngực và thẳng đứng) × góc đầu; chia đều cho các đốt cổ.</summary>
@@ -452,6 +1094,11 @@ namespace PawAI.Pet
                         Rig.Local[mid] = n2;
                         rest = Inv(n2) * rest;
                     }
+                    if (RigidMesh)   // model 3D: đầu nặng gắn thẳng vào ngực qua 1 đốt cổ, để cổ gánh bớt cho da khỏi gãy
+                    {
+                        Rig.Local[neck] = Quaternion.Normalize(n1 * Slerp(Quaternion.Identity, rest, ModelPose.NeckShare));
+                        rest = Slerp(Quaternion.Identity, rest, 1f - ModelPose.NeckShare);
+                    }
                     Rig.Local[head] = rest;
                 }
                 else Rig.Local[head] = rel;
@@ -478,14 +1125,14 @@ namespace PawAI.Pet
             float happy = 1f - Droop;
             float rate = TailRate + 6f * Petted + p.TailWag * 4f;
             float amp = (TailAmp + 12f * Petted + 5f * m + p.TailWag * 16f) * (0.4f + 0.6f * happy) * (1f - 0.8f * SleepBlend);
-            float lift0 = TailBaseLift + p.TailLift - Droop * 18f - SleepBlend * 8f;
+            float lift0 = TailBaseLift + p.TailLift - Droop * 18f - SleepBlend * 8f - 26f * Clamp01(p.Lie) * (HasTailWeight ? 1f : 0f);
             float gaitWave = Gait * Tau;
             for (int i = 0; i < n; i++)
             {
                 float k = n > 1 ? i / (float)(n - 1) : 0f;
                 float wave = MathF.Sin(Clock * rate - i * 0.7f) * amp * (0.45f + k * 0.8f) + MathF.Sin(gaitWave - i * 0.6f) * 5f * m;
                 float swing = (p.TailSwing + p.Bend * TailBendSign * 1.3f) * (i == 0 ? 0.55f : 0.2f);
-                float curl = p.TailCurl * TailCurlDeg * (0.35f + k);
+                float curl = p.TailCurl * TailCurlDeg * (0.35f + k) * (p.Curl < 0f ? -1f : 1f);
                 float lift = lift0 * (i == 0 ? 1f : TailSpread) + TailTipCurl * k * k - p.TailCurl * (i == 0 ? 30f : 16f);   // quấn: hạ đuôi sát đất rồi vòng sang bên
                 Rig.Local[Tail[i]] = Axis(_tailLat[i], wave + swing + curl) * Axis(Vector3.UnitX, lift);
             }

@@ -1,0 +1,352 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using PawAI.Core;
+using PawAI.Pet;
+
+namespace PetPreview
+{
+    /// <summary>
+    /// Quay phim chuyển động: chạy bộ chuyển động THẬT của game (CreatureMotion) theo kịch bản, bọc da theo đúng xương + trọng số của FBX
+    /// (cùng phép đổi xương như SpeciesAvatar), rồi xuất dải ảnh ("strip": nhiều thời điểm trong 1 ảnh) hoặc từng khung hình ("movie").
+    /// Kịch bản xem Tools/PetPreview/README.md.
+    /// </summary>
+    internal static class Film
+    {
+        /// <summary>1 bé đã nắn hình theo DNA + khung xương đã dời theo dáng, sẵn sàng bọc da.</summary>
+        private sealed class Actor
+        {
+            public PetPreviewProgram.Model M;
+            public PetPreviewProgram.Dressed D;
+            public CreatureMotion Cm;
+            public CreatureRig Shown;
+            public string File;
+            public float Scale = 1f;
+            public Vector3 Pos;
+            public float Yaw, Speed, Turn;
+            public readonly List<Solid> Solids = new List<Solid>();
+            public readonly FurSway Sway = new FurSway();
+        }
+
+        public static void Shoot(string meshDir, string outDir, JObject scene)
+        {
+            JObject f = (JObject)scene["film"];
+            string name = (string)scene["name"];
+            Actor a = Cast(meshDir, f);
+            var steps = ((JArray)f["steps"] ?? new JArray()).Cast<JObject>().OrderBy(s => (float?)s["t"] ?? 0f).ToList();
+            float dt = 1f / 60f, end = (float?)f["to"] ?? 2f, from = (float?)f["from"] ?? 0f;
+            float fps = (float?)f["fps"] ?? 0f;
+            var at = new List<float>();
+            if (f["at"] is JArray times) at.AddRange(times.Select(x => (float)x));
+            else if (fps > 0f) for (float t = from; t < end - 1e-4f; t += 1f / fps) at.Add(t);
+            else
+            {
+                int n = (int?)f["n"] ?? 8;
+                for (int i = 0; i < n; i++) at.Add(from + (end - from) * i / Math.Max(1, n - 1));
+            }
+            var shots = new List<Shot>();
+            int next = 0, step = 0;
+            float clock = -((float?)f["warm"] ?? 1f);   // chạy nháp cho các lò xo, nhịp thở ổn định
+            for (; next < at.Count; clock += dt)
+            {
+                while (step < steps.Count && ((float?)steps[step]["t"] ?? 0f) <= clock + 1e-5f) Do(a, steps[step++]);
+                Tick(a, dt);
+                while (next < at.Count && clock + dt >= at[next] - 1e-5f)
+                {
+                    shots.Add(Take(a, at[next]));
+                    next++;
+                }
+            }
+            if ((bool?)f["log"] ?? false) Depths(a, shots);
+            if (fps > 0f) Movie(outDir, name, scene, a, shots);
+            else Strip(outDir, name, scene, a, shots);
+        }
+
+        private sealed class Shot
+        {
+            public float T, Yaw;
+            public Vector3 Pos, Sway;
+            public Vector3[] P, N, C;
+        }
+
+        private static Actor Cast(string meshDir, JObject f)
+        {
+            string file = (string)f["model"] ?? "Cat_Teen";
+            var a = new Actor { File = file, M = PetPreviewProgram.Load(meshDir, file) };
+            a.D = PetPreviewProgram.Dress(a.M, file, f);
+            SculptSpec spec = new SculptSpec { Name = file };
+            foreach (string b in a.M.Order) spec.AddBone(b, a.M.Parents[b], a.D.Bones[b]);
+            Vector3 head = a.D.Bones["head"], top = a.D.Bones["socket_head_top"];
+            spec.HeadRadius = MathF.Max(0.03f, (top - head).Length() * 0.75f);   // như ModelDress.Head
+            spec.HeadCenter = head + (top - head) * 0.35f;
+            spec.HeadTopY = top.Y;
+            a.Cm = CreatureMotion.Create(spec, SpeciesCatalog.Get(Species.Cat), (int?)f["seed"] ?? 7);
+            a.Cm.RigidMesh = true;
+            a.Cm.FaceRest = a.M.FaceRest;
+            a.Cm.TailRootShare = 0.3f;
+            a.Shown = new CreatureRig(spec);
+            a.Cm.Fit = BodyFit.Measure(a.D.Pos, a.M.Bone, a.M.Weight, a.M.Order, Enumerable.Range(0, 6).Select(i => a.D.Bones["tail_" + i]).Append(a.D.Bones["socket_tail_tip"]).ToArray());
+            a.Cm.Flab = MotionMath.Clamp01(0.3f + 0.6f * ((float?)f["fat"] ?? 0f) - 0.25f * ((float?)f["fit"] ?? 0f));
+            a.Cm.HardBack = ModelCatalog.HardBack(file);
+            a.Cm.Cute = (float?)f["cute"] ?? 0.3f;
+            a.Cm.Cool = (float?)f["cool"] ?? 0.2f;
+            if (f["wind"] is JArray w)
+            {
+                float k = (float)w[3];
+                float face = (float?)f["fps"] > 0f ? 0f : (float?)f["face"] ?? 90f;   // dải ảnh xoay cả cảnh: gió ghi theo hướng nhìn của ảnh
+                a.Cm.Wind = MotionMath.Rotate(MotionMath.Euler(0f, -face, 0f), new Vector3((float)w[0], 0f, (float)w[2]) * (k * 2.5f));
+            }
+            foreach (JToken o in f["solids"] as JArray ?? new JArray())
+                a.Solids.Add(PawAI.Pet.Solid.Box(new Vector3((float)o["at"][0], (float)o["at"][1], (float)o["at"][2]),
+                             new Vector3((float)o["size"][0], (float)o["size"][1], (float)o["size"][2]) * 0.5f, MotionMath.Euler(0f, (float?)o["yaw"] ?? 0f, 0f)));
+            a.Cm.Solids = a.Solids;
+            if (a.Cm is FelineMotion cat && f["rest"] != null) cat.RestWish = (int)Enum.Parse<FelineMotion.RestStyle>((string)f["rest"]);
+            a.Pos = f["pos"] is JArray at0 ? new Vector3((float)at0[0], 0f, (float)at0[1]) : default;
+            a.Yaw = (float?)f["yaw"] ?? 0f;
+            return a;
+        }
+
+        private static void Joints(Actor a, float t)
+        {
+            string o = "    đuôi r " + a.Cm.Fit.TailRadius.ToString("0.000");
+            for (int i = 0; i < 6; i++) { Vector3 p = a.Cm.ToWorld(a.Cm.Rig.WorldPos[a.Cm.Rig["tail_" + i]]); o += "  (" + p.X.ToString("0.00") + " " + p.Y.ToString("0.00") + " " + p.Z.ToString("0.00") + ")"; }
+            Console.WriteLine(o);
+            o = "    chân";
+            foreach (string b in new[] { "leg_bl_lower", "leg_bl_hock", "leg_bl_foot", "leg_br_lower", "leg_br_hock", "leg_br_foot", "leg_fl_lower", "leg_fl_foot" }) o += "  " + b.Substring(4) + " " + a.Cm.ToWorld(a.Cm.Rig.WorldPos[a.Cm.Rig[b]]).Y.ToString("0.000") + "/" + a.Cm.Rig.Rest[a.Cm.Rig[b]].Y.ToString("0.000");
+            Console.WriteLine(o);
+        }
+
+        private static void Do(Actor a, JObject s)
+        {
+            if (s["speed"] != null) a.Speed = (float)s["speed"];
+            if (s["turn"] != null) a.Turn = (float)s["turn"];
+            if (s["face"] != null) a.Yaw = (float)s["face"];   // như PetController.FaceTowards / NavMeshAgent: hướng đích đổi ngay
+            if (s["sleep"] != null) a.Cm.Sleep = (bool)s["sleep"];
+            if (s["sit"] != null) a.Cm.SitGoal = (float)s["sit"];
+            if (s["belly"] != null) a.Cm.BellyGoal = (float)s["belly"];
+            if (s["guard"] != null) a.Cm.SetGuard((float)s["guard"]);
+            if (s["prowl"] != null) a.Cm.Prowl = (float)s["prowl"];
+            if (s["petted"] != null) a.Cm.PettedGoal = (float)s["petted"];
+            if (s["perch"] is JArray pe) a.Cm.SetPerch(new Vector3((float)pe[0], (float)pe[1], (float)pe[2]));
+            if (s["emote"] != null) a.Cm.PlayEmote(Enum.Parse<PetEmote>((string)s["emote"]));
+            if (s["idle"] != null) a.Cm.PlayIdle(Enum.Parse<IdleAct>((string)s["idle"]), (float?)s["sec"] ?? 2.6f);
+            if (s["attack"] != null) a.Cm.PlayAttack(Enum.Parse<AttackMotion>((string)s["attack"]), (float?)s["windup"] ?? 0.35f, (float?)s["hold"] ?? 0f);
+            if ((string)s["do"] == "hop") a.Cm.PlayHop();
+            if ((string)s["do"] == "bathe") a.Cm.PlayBathe();
+            if (s["jump"] != null) a.Cm.PlayHop(Enum.Parse<CreatureMotion.JumpKind>((string)s["jump"]));
+            if (s["leap"] != null) a.Cm.PlayLeap((float)s["leap"]);
+        }
+
+        private static void Tick(Actor a, float dt)
+        {
+            a.Yaw += a.Turn * dt;
+            float r = a.Yaw * MathF.PI / 180f;
+            a.Pos += new Vector3(MathF.Sin(r), 0f, MathF.Cos(r)) * (a.Speed * dt);
+            a.Cm.Speed = a.Speed;
+            a.Cm.Place(a.Pos, a.Yaw);
+            a.Cm.Update(dt);
+            a.Sway.Step(a.Pos + MotionMath.Rotate(MotionMath.Euler(0f, a.Yaw, 0f), a.Cm.RootPos), dt);
+        }
+
+        /// <summary>Bọc da ở tư thế hiện tại (toạ độ của avatar: gốc dưới chân, chưa nhân vị trí / hướng trong vườn).</summary>
+        private static Shot Take(Actor a, float t)
+        {
+            if (Environment.GetEnvironmentVariable("JOINTS") == "1") Joints(a, t);
+            ModelPose.Copy(a.Cm.Rig, a.Shown, a.Cm.NeckShareLeft);
+            Matrix4x4[] skin = a.Shown.SkinMatrices(MotionSkin.RootMatrix(a.Cm));
+            int n = a.D.Pos.Length;
+            var s = new Shot { T = t, Pos = a.Pos, Yaw = a.Yaw, P = new Vector3[n], N = new Vector3[n], C = a.D.Fur != null ? new Vector3[n] : null, Sway = a.Sway.Lean };
+            for (int v = 0; v < n; v++)
+            {
+                Vector3 p = Vector3.Zero, q = Vector3.Zero, c = Vector3.Zero;
+                for (int k = 0; k < 4; k++)
+                {
+                    float w = a.M.Weight[4 * v + k];
+                    if (w <= 0f) continue;
+                    Matrix4x4 m = skin[a.M.Bone[4 * v + k]];
+                    p += Vector3.Transform(a.D.Pos[v], m) * w;
+                    q += Vector3.TransformNormal(a.D.Nrm[v], m) * w;
+                    if (s.C != null) c += Vector3.TransformNormal(a.D.Fur.Comb[v], m) * w;
+                }
+                s.P[v] = p;
+                s.N[v] = q.LengthSquared() > 1e-12f ? Vector3.Normalize(q) : a.D.Nrm[v];
+                if (s.C != null) s.C[v] = c;
+            }
+            return s;
+        }
+
+        /// <summary>"log": true = in chỗ da lún sâu nhất vào vật cứng / dưới mặt đất ở từng thời điểm (mm) + xương của đỉnh đó.</summary>
+        private static void Depths(Actor a, List<Shot> shots)
+        {
+            foreach (Shot s in shots)
+            {
+                float worst = 0f, low = 0f;
+                string at = "-", lowAt = "-";
+                Quaternion q = MotionMath.Euler(0f, s.Yaw, 0f);
+                for (int v = 0; v < s.P.Length; v++)
+                {
+                    Vector3 p = s.Pos + MotionMath.Rotate(q, s.P[v]);
+                    if (-p.Y > low)
+                    {
+                        low = -p.Y;
+                        lowAt = a.M.Order[a.M.Bone[4 * v]];
+                    }
+                    foreach (Solid b in a.Solids)
+                    {
+                        Vector3 l = MotionMath.Rotate(MotionMath.Inv(b.Rot), p - b.Center);
+                        float d = MathF.Min(b.Half.X - MathF.Abs(l.X), MathF.Min(b.Half.Y - MathF.Abs(l.Y), b.Half.Z - MathF.Abs(l.Z)));
+                        if (d <= worst) continue;
+                        worst = d;
+                        at = a.M.Order[a.M.Bone[4 * v]];
+                    }
+                }
+                Console.WriteLine("  t " + s.T.ToString("0.00") + "  vật cứng " + (worst * 1000f).ToString("0") + " mm (" + at + ")   đất " + (low * 1000f).ToString("0") + " mm (" + lowAt + ")");
+            }
+        }
+
+        // ---------------------------------------------------------------- xuất cảnh
+
+        private static void Write(BinaryWriter w, params float[] v)
+        {
+            foreach (float x in v) w.Write(x);
+        }
+
+        /// <summary>`turn` = cả cảnh xoay thêm bao nhiêu độ (dải ảnh): lông ngả tính trong thế giới nên xoay theo.</summary>
+        private static IEnumerable<object> PetMesh(BinaryWriter w, Actor a, Shot s, float[] model, float turn = 0f) =>
+            PetPreviewProgram.Write(w, a.File, a.M, a.D, s.P, s.N, s.C, MotionMath.Rotate(MotionMath.Euler(0f, turn, 0f), s.Sway), model);
+
+        /// <summary>Hộp màu (nền ô bàn cờ, vật cản).</summary>
+        private sealed class Blocks
+        {
+            private readonly List<float> _v = new List<float>();
+            private readonly List<int> _i = new List<int>();
+
+            public void Box(Vector3 c, Vector3 size, Vector3 color, float yaw = 0f)
+            {
+                Quaternion q = MotionMath.Euler(0f, yaw, 0f);
+                foreach (Vector3 n in new[] { Vector3.UnitX, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitY, Vector3.UnitZ, -Vector3.UnitZ })
+                {
+                    Vector3 u = MathF.Abs(n.Y) > 0.5f ? Vector3.UnitX : Vector3.UnitY, r = Vector3.Cross(u, n);
+                    int b = _v.Count / 16;
+                    foreach ((float x, float y) in new[] { (-1f, -1f), (-1f, 1f), (1f, 1f), (1f, -1f) })
+                    {
+                        Vector3 p = c + MotionMath.Rotate(q, (n + r * x + u * y) * size * 0.5f), nn = MotionMath.Rotate(q, n);
+                        _v.AddRange(new[] { p.X, p.Y, p.Z, nn.X, nn.Y, nn.Z, color.X, color.Y, color.Z, 1f, 0f, 0f, 0f, 0f, 0f, 0f });
+                    }
+                    _i.AddRange(new[] { b, b + 1, b + 2, b, b + 2, b + 3 });
+                }
+            }
+
+            public object Write(BinaryWriter w)
+            {
+                long at = w.BaseStream.Position;
+                foreach (float x in _v) w.Write(x);
+                long ia = w.BaseStream.Position;
+                foreach (int x in _i) w.Write(x);
+                return new { name = "Blocks", at, verts = _v.Count / 16, cast = true, subs = new[] { new { mat = "Lit", at = ia, count = _i.Count } }, model = Identity };
+            }
+        }
+
+        private static readonly float[] Identity = { 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f };
+
+        private static float[] Place(Vector3 p, float yawDeg)
+        {
+            float y = yawDeg * MathF.PI / 180f, c = MathF.Cos(y), s = MathF.Sin(y);
+            return new[] { c, 0f, s, p.X, 0f, 1f, 0f, p.Y, -s, 0f, c, p.Z, 0f, 0f, 0f, 1f };
+        }
+
+        private static object Look(float shadowRange, JObject f)
+        {
+            var globals = new Dictionary<string, float[]>();
+            if (f["wind"] is JArray w) globals["_PawAIWind"] = w.Select(x => (float)x).ToArray();
+            return new
+            {
+                toSun = new[] { -0.42f, 0.72f, -0.55f }, sun = new[] { 1.55f, 1.42f, 1.18f }, shadow = 0.6f, ambSky = new[] { 0.36f, 0.44f, 0.56f }, ambSide = new[] { 0.32f, 0.34f, 0.33f }, ambGround = new[] { 0.17f, 0.18f, 0.12f },
+                fog = new[] { 0.36f, 0.47f, 0.42f }, fogStart = 100f, fogEnd = 200f, bloom = 0.35f, saturation = 8f, globals, mats = new { },
+            };
+        }
+
+        private static readonly Vector3 TileA = new Vector3(0.17f, 0.24f, 0.13f), TileB = new Vector3(0.12f, 0.18f, 0.1f);
+
+        /// <summary>Dải ảnh: mỗi thời điểm 1 ô, máy quay nhìn ngang hơi chúi; bé giữ nguyên hướng thật so với lúc đầu ("face" = góc quay thêm).</summary>
+        private static void Strip(string outDir, string name, JObject scene, Actor a, List<Shot> shots)
+        {
+            JObject f = (JObject)scene["film"];
+            int cols = (int?)scene["cols"] ?? shots.Count, rows = (shots.Count + cols - 1) / cols;
+            float gx = (float?)scene["gap"] ?? 1.05f, gy = (float?)scene["row"] ?? 1.15f, face = (float?)scene["face"] ?? (float?)f["face"] ?? 90f;
+            bool ground = (bool?)scene["ground"] ?? true;
+            var list = new List<object>();
+            using (var w = new BinaryWriter(File.Create(Path.Combine(outDir, name + ".bin"))))
+            {
+                var blocks = new Blocks();
+                for (int k = 0; k < shots.Count; k++)
+                {
+                    int c = k % cols, r = k / cols;
+                    var at = new Vector3((c - (cols - 1) / 2f) * gx, (rows - 1 - r) * gy, 0f);
+                    list.AddRange(PetMesh(w, a, shots[k], Place(at, face + shots[k].Yaw), face));
+                    if (ground) blocks.Box(at + new Vector3(0f, -0.02f, 0f), new Vector3(gx * 0.96f, 0.04f, 0.9f), k % 2 == 0 ? TileA : TileB);
+                    foreach (JToken s in f["solids"] as JArray ?? new JArray()) SolidBox(blocks, s, at, face);
+                }
+                list.Add(blocks.Write(w));
+            }
+            float wide = cols * gx, tall = rows * gy, dist = 14f, midY = (rows - 1) * gy * 0.5f + 0.42f;
+            Save(outDir, name, list, Look(0f, f), new[] { 0f, midY, 0f }, MathF.Max(wide, tall) * 0.7f,
+                 new[] { 0f, midY + ((float?)scene["up"] ?? 2.6f), -dist }, new[] { 0f, midY, 0f }, 2f * MathF.Atan(tall * 0.5f / dist) * 180f / MathF.PI);
+            Console.WriteLine(name + ": " + shots.Count + " thời điểm, khung " + (wide / tall).ToString("0.00"));
+        }
+
+        private static void SolidBox(Blocks b, JToken s, Vector3 at, float yaw)
+        {
+            var c = new Vector3((float)s["at"][0], (float)s["at"][1], (float)s["at"][2]);
+            var z = new Vector3((float)s["size"][0], (float)s["size"][1], (float)s["size"][2]);
+            b.Box(at + MotionMath.Rotate(MotionMath.Euler(0f, yaw, 0f), c), z, new Vector3(0.45f, 0.3f, 0.18f), yaw + ((float?)s["yaw"] ?? 0f));
+        }
+
+        /// <summary>Phim: mỗi khung 1 cảnh tên_0000; nền bàn cờ đứng yên (thấy rõ chân trượt hay không), máy quay trượt theo bé.</summary>
+        private static void Movie(string outDir, string name, JObject scene, Actor a, List<Shot> shots)
+        {
+            JObject f = (JObject)scene["film"];
+            Vector3 lo = shots.Aggregate(shots[0].Pos, (m, s) => Vector3.Min(m, s.Pos)), hi = shots.Aggregate(shots[0].Pos, (m, s) => Vector3.Max(m, s.Pos));
+            float tall = (float?)scene["tall"] ?? 1.3f, dist = 9f;
+            JArray cam = scene["cam"] as JArray;   // hướng máy: [quanh Y, cao]
+            float az = cam != null ? (float)cam[0] * MathF.PI / 180f : 0f, el = cam != null ? (float)cam[1] : 2.4f;
+            Vector3 eye0 = new Vector3(MathF.Sin(az), 0f, -MathF.Cos(az)) * dist + new Vector3(0f, el, 0f);
+            bool follow = (bool?)scene["follow"] ?? true;
+            for (int k = 0; k < shots.Count; k++)
+            {
+                Shot s = shots[k];
+                string part = name + "_" + k.ToString("0000");
+                var list = new List<object>();
+                using (var w = new BinaryWriter(File.Create(Path.Combine(outDir, part + ".bin"))))
+                {
+                    list.AddRange(PetMesh(w, a, s, Place(s.Pos, s.Yaw)));
+                    var blocks = new Blocks();
+                    const float tile = 0.25f;
+                    for (int x = (int)MathF.Floor((lo.X - 2f) / tile); x < (hi.X + 2f) / tile; x++)
+                        for (int z = (int)MathF.Floor((lo.Z - 2.5f) / tile); z < (hi.Z + 2.5f) / tile; z++)
+                            blocks.Box(new Vector3((x + 0.5f) * tile, -0.02f, (z + 0.5f) * tile), new Vector3(tile, 0.04f, tile), ((x + z) & 1) == 0 ? TileA : TileB);
+                    foreach (JToken o in f["solids"] as JArray ?? new JArray()) SolidBox(blocks, o, Vector3.Zero, 0f);
+                    list.Add(blocks.Write(w));
+                }
+                Vector3 mid = follow ? s.Pos : (lo + hi) * 0.5f;
+                Save(outDir, part, list, Look(0f, f), new[] { mid.X, 0.4f, mid.Z }, 2.2f, new[] { mid.X + eye0.X, 0.42f + eye0.Y, mid.Z + eye0.Z }, new[] { mid.X, 0.42f, mid.Z },
+                     2f * MathF.Atan(tall * 0.5f / dist) * 180f / MathF.PI, s.T);
+            }
+            Console.WriteLine(name + ": " + shots.Count + " khung hình");
+        }
+
+        private static void Save(string outDir, string name, List<object> meshes, object look, float[] shadowCenter, float shadowRange, float[] eye, float[] target, float fov, float time = 1f)
+        {
+            var json = new Dictionary<string, object>
+            {
+                ["look"] = look, ["far"] = 60f, ["time"] = time, ["shadowCenter"] = shadowCenter, ["shadowRange"] = shadowRange, ["actors"] = new object[0], ["meshes"] = meshes,
+                ["cams"] = new Dictionary<string, object> { ["main"] = new { eye, look = target, fov } },
+            };
+            File.WriteAllText(Path.Combine(outDir, name + ".json"), JsonConvert.SerializeObject(json));
+        }
+    }
+}

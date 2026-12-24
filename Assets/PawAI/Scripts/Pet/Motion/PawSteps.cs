@@ -1,0 +1,180 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using static PawAI.Pet.MotionMath;
+
+namespace PawAI.Pet
+{
+    /// <summary>
+    /// 4 bàn chân bám đất THẬT (24/12): bàn chân đã đặt xuống thì đứng yên một chỗ trong thế giới, thân đi / xoay / nhún qua bên trên nó;
+    /// tới nhịp mới nhấc lên, vẽ vòng cung sang chỗ đặt kế tiếp đoán theo đà đi + đà xoay. Đứng tại chỗ mà thân xoay hay bị đẩy lệch thì
+    /// tự bước nhỏ từng chân (chéo nhau) cho tới khi về đúng tư thế: xoay người thấy rõ từng bước, không trượt như búp bê trên đĩa.
+    /// Đơn vị mét thế giới. C# thuần.
+    /// </summary>
+    public sealed class PawSteps
+    {
+        private struct Paw
+        {
+            public Vector3 At, From;   // chỗ đang đặt / chỗ vừa nhấc lên
+            public float Yaw, FromYaw; // hướng bàn chân (độ, thế giới)
+            public float W, W0;        // −1 đang đặt; 0..1 đang nhấc; W0 = nhịp lúc bắt đầu nhấc
+            public bool Ready;
+        }
+
+        /// <summary>Kết quả 1 chân: chỗ bàn chân (thế giới, y = độ cao nhấc), hướng, độ nhấc 0..1.</summary>
+        public struct Out
+        {
+            public Vector3 At;
+            public float Yaw, Swing;
+        }
+
+        private readonly Paw[] _p = new Paw[4];
+        public readonly Out[] Result = new Out[4];
+
+        /// <summary>Số chân đang nhấc.</summary>
+        public int Swinging
+        {
+            get
+            {
+                int n = 0;
+                for (int i = 0; i < 4; i++)
+                    if (_p[i].W >= 0f) n++;
+                return n;
+            }
+        }
+
+        public void Reset()
+        {
+            for (int i = 0; i < 4; i++) _p[i].Ready = false;
+        }
+
+        /// <summary>
+        /// 1 khung hình. `home(i)` = chỗ đặt chân lúc đứng thẳng nếu thân ở `pos` hướng `yaw`; `go` = đang theo nhịp bước (chân i ở pha phase[i],
+        /// `duty` = phần thời gian chạm đất, `hz` nhịp mỗi giây); `reach` = lệch tối đa khỏi chỗ đứng (m); `lift` = cao nhấc (m); `free` = chân không bám đất
+        /// (đang nhảy, bay, nằm): đi theo thân, đặt lại từ đầu khi chạm đất.
+        /// </summary>
+        public void Step(float dt, Vector3 pos, float yaw, Vector3 vel, float yawRate, Vector3[] home, float[] phase, bool go, float duty, float hz,
+                         float reach, float lift, bool free, List<Solid> solids, float pawRadius)
+        {
+            hz = Math.Max(0.4f, hz);
+            float stance = duty / hz, swing = (1f - duty) / hz;
+            for (int i = 0; i < 4; i++)
+            {
+                ref Paw p = ref _p[i];
+                Vector3 now = Place(home[i], pos, yaw);
+                if (!p.Ready || free)
+                {
+                    p = new Paw { At = now, From = now, Yaw = yaw, FromYaw = yaw, W = -1f, Ready = true };
+                    Result[i] = new Out { At = now, Yaw = yaw };
+                    continue;
+                }
+                if (go)
+                {
+                    float f = phase[i];
+                    if (f < duty)
+                    {
+                        if (p.W >= 0f) Land(ref p, home[i], pos, yaw, vel, yawRate, 0f, stance * (1f - f / duty) * 0.5f, solids, pawRadius);
+                    }
+                    else
+                    {
+                        float w = (f - duty) / (1f - duty);
+                        if (p.W < 0f && w < 0.6f) Raise(ref p, w);   // vào nhịp giữa chừng (vừa bắt đầu đi): cuối nhịp thì chờ nhịp sau
+                        if (p.W >= 0f) p.W = Math.Max(p.W, w);
+                    }
+                }
+                else if (p.W >= 0f)
+                {
+                    p.W += dt / StepSeconds;
+                    if (p.W >= 1f) Land(ref p, home[i], pos, yaw, vel, yawRate, 0f, 0f, solids, pawRadius);
+                }
+                // không để chân bị kéo xa quá tầm với (bị đẩy / lướt đi): chân trượt theo
+                Vector3 off = p.At - now;
+                float l = new Vector2(off.X, off.Z).Length();
+                if (p.W < 0f && l > reach) p.At = now + off * (reach / l);
+            }
+            if (!go && !free) Settle(home, pos, yaw, yawRate, reach);
+
+            for (int i = 0; i < 4 && !free; i++)
+            {
+                ref Paw p = ref _p[i];
+                if (p.W < 0f)
+                {
+                    Result[i] = new Out { At = new Vector3(p.At.X, pos.Y, p.At.Z), Yaw = p.Yaw };
+                    continue;
+                }
+                float u = Clamp01((p.W - p.W0) / Math.Max(0.05f, 1f - p.W0));
+                float left = go ? (1f - p.W) * swing : (1f - p.W) * StepSeconds;
+                Vector3 to = Target(home[i], pos, yaw, vel, yawRate, left, go ? stance * 0.5f : 0f, solids, pawRadius);
+                float s = Smooth(u);
+                Vector3 at = Vector3.Lerp(p.From, to, s);
+                at.Y = pos.Y + lift * MathF.Sin(Pi * MathF.Pow(u, 0.85f)) * (go ? 1f : 0.75f);
+                Result[i] = new Out { At = at, Yaw = p.FromYaw + BodyTrack.Wrap(yaw + yawRate * left - p.FromYaw) * s, Swing = Bell(u) };
+            }
+        }
+
+        /// <summary>1 bước nhỏ khi đứng tại chỗ (giây).</summary>
+        private const float StepSeconds = 0.17f;
+
+        private static readonly int[] Diagonal = { 3, 2, 1, 0 };   // FL–BR, FR–BL
+
+        /// <summary>Đứng tại chỗ: chân nào lệch nhiều nhất thì nhấc bước về, mỗi lúc chỉ 1 cặp chân chéo nhau rời đất.</summary>
+        private void Settle(Vector3[] home, Vector3 pos, float yaw, float yawRate, float reach)
+        {
+            int up = -1, n = 0;
+            for (int i = 0; i < 4; i++)
+                if (_p[i].W >= 0f)
+                {
+                    up = i;
+                    n++;
+                }
+            if (n >= 2) return;
+            bool turning = Math.Abs(yawRate) > 25f;
+            float need = reach * (turning ? 0.2f : 0.14f), best = 0f;
+            int pick = -1;
+            for (int i = 0; i < 4; i++)
+            {
+                if (_p[i].W >= 0f || (up >= 0 && Diagonal[up] != i)) continue;
+                Vector3 d = Place(home[i], pos, yaw) - _p[i].At;
+                float e = new Vector2(d.X, d.Z).Length() + Math.Abs(BodyTrack.Wrap(yaw - _p[i].Yaw)) / 30f * reach * 0.14f;
+                if (e > need && e > best)
+                {
+                    best = e;
+                    pick = i;
+                }
+            }
+            if (pick >= 0 && (up < 0 || _p[up].W < 0.45f)) Raise(ref _p[pick], 0f);
+        }
+
+        private static void Raise(ref Paw p, float w)
+        {
+            p.From = p.At;
+            p.FromYaw = p.Yaw;
+            p.W = p.W0 = w;
+        }
+
+        private static void Land(ref Paw p, Vector3 home, Vector3 pos, float yaw, Vector3 vel, float yawRate, float after, float ahead, List<Solid> solids, float r)
+        {
+            p.At = Target(home, pos, yaw, vel, yawRate, after, ahead, solids, r);
+            p.Yaw = yaw;
+            p.W = -1f;
+        }
+
+        /// <summary>Chỗ đặt chân: chỗ đứng của lúc chạm đất (`after` giây nữa), nhích trước nửa bước để giữa thì chống thân ở ngay trên bàn chân.</summary>
+        private static Vector3 Target(Vector3 home, Vector3 pos, float yaw, Vector3 vel, float yawRate, float after, float ahead, List<Solid> solids, float r)
+        {
+            float t = after + ahead;
+            Vector3 at = Place(home, pos + vel * t, yaw + Clamp(yawRate * t, -40f, 40f));
+            if (solids != null)
+                for (int i = 0; i < solids.Count; i++)
+                    if (solids[i].Top > pos.Y + 0.1f && solids[i].PushFlat(at + new Vector3(0f, r, 0f), r, out Vector3 push)) at += push;
+            return at;
+        }
+
+        private static Vector3 Place(Vector3 home, Vector3 pos, float yaw)
+        {
+            Vector3 w = pos + Rotate(Euler(0f, yaw, 0f), home);
+            w.Y = pos.Y;
+            return w;
+        }
+    }
+}

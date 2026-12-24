@@ -69,6 +69,29 @@ namespace PawAI.Pet
         /// <summary>0..1: duỗi 2 chân trước ra trước, 2 chân sau ra sau (đang vồ giữa không trung).</summary>
         public float Reach;
 
+        /// <summary>Dời cả thân so với 4 bàn chân đang bám đất (m): dồn người tới khi cào, lùi lấy đà.</summary>
+        public Vector3 Shift;
+
+        /// <summary>
+        /// Vươn chân trước tới 1 điểm tính từ KHỚP VAI (m, trục thân: X phải, Y lên, Z trước) với độ mạnh 0..1 — đường móng khi cào, bám mép ghế.
+        /// PawTurn = hướng bàn chân (độ: cúi, quay ngang, nghiêng).
+        /// </summary>
+        public Vector3 AimFL, AimFR, PawTurnFL, PawTurnFR;
+        public float AimFLk, AimFRk;
+
+        // ---------------------------------------------------------------- nằm (đi kèm Lie; cả 3 = 0: nằm nhân sư, 2 chân trước duỗi)
+        /// <summary>0..1 nằm gập chân dưới ngực (ổ bánh mì).</summary>
+        public float Loaf;
+
+        /// <summary>−1..1 cuộn tròn người ngủ (dấu = cuộn về bên trái − / phải +).</summary>
+        public float Curl;
+
+        /// <summary>−1..1 nằm nghiêng duỗi 4 chân (dấu = lưng quay về bên trái − / phải +).</summary>
+        public float Side;
+
+        /// <summary>0..1: gục đầu tới khi cằm tựa lên mặt đất / lên 2 chân trước (ngủ).</summary>
+        public float Chin;
+
         // ---------------------------------------------------------------- cánh
         /// <summary>0..1 xòe cánh; vỗ (độ, + = cánh lên); khép ra trước ngực (độ); quét cánh về trước (0..1); khép sát thân (0..1).</summary>
         public float Wing, Flap, WingFwd, WingSweep, WingFold;

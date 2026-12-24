@@ -18,7 +18,7 @@ namespace PetPreview
     /// </summary>
     public static class PetPreviewProgram
     {
-        private sealed class Model
+        internal sealed class Model
         {
             public Vector3[] Pos, Nrm;
             public Vector2[] Uv;
@@ -28,7 +28,27 @@ namespace PetPreview
             public Dictionary<string, Vector3> Bones;
             public MorphAnchors Anchors;
             public Quaternion FaceRest;
+            public string[] Order;                       // xương, cha trước con
+            public Dictionary<string, string> Parents;
+            public int[] Bone;                           // 4 xương + 4 trọng số mỗi đỉnh
+            public float[] Weight;
         }
+
+        /// <summary>Lưới đã nắn theo DNA + phong cách (dáng nghỉ), xương đã dời theo, thông số shader.</summary>
+        internal sealed class Dressed
+        {
+            public Vector3[] Pos, Nrm;
+            public Dictionary<string, Vector3> Bones;
+            public Dictionary<string, float[]> Props;
+            public Dictionary<string, string> Texs;
+            public CoatProps.RestFrame Rest;
+            public float Hip;
+            public FurCoat Fur;                          // null = không mọc lông ("fur": 0)
+            public int Shells;
+        }
+
+        /// <summary>Biến môi trường OLD_RIG=1: giữ khớp chân cũ của FBX (trước 24/12) để so trước / sau.</summary>
+        private static readonly bool OldRig = Environment.GetEnvironmentVariable("OLD_RIG") == "1";
 
         private static readonly Dictionary<string, Model> Cache = new Dictionary<string, Model>();
 
@@ -37,11 +57,17 @@ namespace PetPreview
             CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
             string meshes = args[0], outDir = args[1];
             Directory.CreateDirectory(outDir);
-            foreach (string file in args.Skip(2)) Scene(meshes, outDir, JObject.Parse(File.ReadAllText(file)));
+            WriteStrands(outDir);
+            foreach (string file in args.Skip(2))
+            {
+                JObject scene = JObject.Parse(File.ReadAllText(file));
+                if (scene["film"] != null) Film.Shoot(meshes, outDir, scene);
+                else Scene(meshes, outDir, scene);
+            }
             return 0;
         }
 
-        private static Model Load(string dir, string name)
+        internal static Model Load(string dir, string name)
         {
             if (Cache.TryGetValue(name, out Model m)) return m;
             JObject o = JObject.Parse(File.ReadAllText(Path.Combine(dir, name + ".json")));
@@ -77,6 +103,42 @@ namespace PetPreview
             };
             m.Anchors.FindNose(m.Pos);
             m.FaceRest = HeadAim.FaceRest(d);
+            m.Order = o["order"].ToObject<string[]>();
+            m.Parents = o["parents"].ToObject<Dictionary<string, string>>();
+            float[][] skin = o["skin"].ToObject<float[][]>();
+            m.Bone = skin.SelectMany(a => a.Take(4).Select(x => (int)x)).ToArray();
+            m.Weight = skin.SelectMany(a => a.Skip(4)).ToArray();
+            // dọn trọng số đuôi như lúc Unity nhập model (Editor/PetModelPostprocessor)
+            int At(string b) => Array.IndexOf(m.Order, b);
+            TailSkin.Tidy(m.Pos, m.Bone, m.Weight, Enumerable.Range(0, 6).Select(i => At("tail_" + i)).ToArray(), m.Anchors.Tail, At("body"));
+            if (!OldRig)
+            {
+                var legs = new List<LegRig.Leg>();
+                foreach (string l in new[] { "leg_fl", "leg_fr", "leg_bl", "leg_br" })
+                    legs.Add(new LegRig.Leg
+                    {
+                        Front = l[4] == 'f', Upper = At(l), Lower = At(l + "_lower"), Hock = At(l + "_hock"), Foot = At(l + "_foot"),
+                        UpperAt = B(l), LowerAt = B(l + "_lower"), HockAt = l[4] == 'f' ? default : B(l + "_hock"), FootAt = B(l + "_foot"),
+                    });
+                LegRig.Refit(m.Pos, m.Bone, m.Weight, legs);
+                if (Environment.GetEnvironmentVariable("NO_SMOOTH") != "1") SkinSmooth.Relax(m.Pos, m.Tris, m.Bone, m.Weight, m.Order);
+                foreach (LegRig.Leg l in legs)
+                {
+                    m.Bones[m.Order[l.Lower]] = l.LowerAt;
+                    m.Bones[m.Order[l.Foot]] = l.FootAt;
+                    if (l.Hock >= 0) m.Bones[m.Order[l.Hock]] = l.HockAt;
+                }
+            }
+            if (!OldRig)   // da thịt mềm: thêm xương như lúc game dựng bé (CoatDress)
+            {
+                int[] bone = m.Bone;
+                foreach (SoftFlesh.Bone b in SoftFlesh.Add(m.Pos, bone, m.Weight, m.Order, n => m.Bones.TryGetValue(n, out Vector3 v3) ? v3 : (Vector3?)null))
+                {
+                    m.Order = m.Order.Append(b.Name).ToArray();
+                    m.Parents[b.Name] = b.Host;
+                    m.Bones[b.Name] = b.At;
+                }
+            }
             return Cache[name] = m;
         }
 
@@ -96,6 +158,90 @@ namespace PetPreview
 
         private static float Lin(float c) => c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
 
+        /// <summary>Nắn lưới + dời xương theo DNA, giai đoạn, phong cách (khoá "dna", "seed", "child", "cute", "cool", "fat", "fit", "old", "close" của `p`).</summary>
+        internal static Dressed Dress(Model m, string file, JObject p, int seed = 1)
+        {
+            PetDna dna = DnaOf(p["dna"], (int?)p["seed"] ?? seed);
+            EvolutionStage stage = p["child"] != null ? EvolutionStage.Child : ModelCatalog.StageOf(file, EvolutionStage.Teen);
+            AdultForm form = ModelCatalog.Forms.FirstOrDefault(f => file.EndsWith("_" + f, StringComparison.Ordinal));
+            var style = new PetStyle((float?)p["cute"] ?? 0.3f, (float?)p["cool"] ?? 0.2f);
+            float fat = (float?)p["fat"] ?? 0f, fit = (float?)p["fit"] ?? 0f;
+            bool old = (bool?)p["old"] ?? false;
+            CoatLook look = CoatLook.For(dna, stage, form, style);
+            MorphLook morph = MorphLook.For(dna, stage, form, style);
+            var z = new Dressed { Pos = (Vector3[])m.Pos.Clone(), Nrm = (Vector3[])m.Nrm.Clone(), Rest = CoatProps.RestFrame.Measure(m.Pos) };
+            if (!old) ModelMorph.Apply(z.Pos, z.Nrm, m.Zones, m.Anchors, morph);
+            z.Shells = old ? 0 : (int?)p["fur"] ?? 8;
+            if (z.Shells > 0)
+                z.Fur = FurCoat.Grow(z.Pos, z.Nrm, m.Uv, m.Tris, m.Bone, m.Weight, m.Order, m.Anchors, morph, (float?)p["fluff"] ?? FurCoat.FluffOf(dna, stage, style));
+            // cỡ đầu / chân / ngực / mập = co giãn xương của ModelDress.Shape
+            float head = old ? 1f : morph.Head, leg = old ? 1f : morph.Leg;
+            float girth = old ? 1f : morph.Girth * (1f + 0.22f * fat - 0.05f * fit) + (stage == EvolutionStage.Child ? 0.06f : 0f);
+            float chest = old ? 1f : morph.Chest * (1f + 0.08f * fit);
+            Vector3 hb = m.Bones["head"];
+            float hip = z.Hip = (m.Bones["leg_fl"].Y + m.Bones["leg_bl"].Y) * 0.5f;
+            Vector3 Shape(Vector3 b, float legW, float chestW, float tailW, float headW)
+            {
+                Vector3 q = hb + (b - hb) * head;
+                float g = girth * (1f + (chest - 1f) * chestW * (1f - legW));
+                b.X *= 1f + (g - 1f) * (1f - tailW);
+                b.Y = b.Y < hip ? b.Y * leg : b.Y + hip * (leg - 1f);
+                q.Y += hip * (leg - 1f);
+                return Vector3.Lerp(b, q, headW);
+            }
+            for (int i = 0; i < z.Pos.Length; i++) z.Pos[i] = Shape(z.Pos[i], m.Leg[i], m.ChestW[i], m.Zones[i].Tail, m.Zones[i].Head);
+            z.Bones = m.Bones.ToDictionary(k => k.Key, k =>
+            {
+                string n = k.Key;
+                bool h = n == "head" || n == "jaw" || n.StartsWith("ear_", StringComparison.Ordinal) || n == "socket_mouth" || n == "socket_head_top" || SoftFlesh.HostOf(n) == "head";
+                return Shape(k.Value, n.StartsWith("leg_", StringComparison.Ordinal) ? 1f : 0f, n == "chest" ? 1f : 0f, n.StartsWith("tail_", StringComparison.Ordinal) ? 1f : 0f, h ? 1f : 0f);
+            });
+            z.Props = new Dictionary<string, float[]> { ["_TintAmount"] = new[] { 1f }, ["_GlowFromTex"] = new[] { form != AdultForm.None && form != AdultForm.Steel ? 1.6f : 0f }, ["_Close"] = new[] { (float?)p["close"] ?? 0f } };
+            if (old)
+            {
+                PetColor c = PetColor.Hex(BlueprintBuilder.For(dna, EvolutionStage.Teen, AdultForm.None).Color(ColorSlot.Main));
+                float mix = ModelCatalog.ElementFurMix(stage, form);
+                if (mix > 0f) c = PetColor.Lerp(c, PetColor.Hex(BlueprintBuilder.GlowOf(form, "#FFFFFF")), mix);
+                z.Props["_FurColor"] = new[] { Lin(c.R), Lin(c.G), Lin(c.B), 1f };
+            }
+            else
+                foreach (CoatProps.Item it in CoatProps.For(look, m.Anchors, z.Rest).Items)
+                    z.Props[it.Name] = it.IsFloat ? new[] { it.Value.X } : it.IsColor ? new[] { Lin(it.Value.X), Lin(it.Value.Y), Lin(it.Value.Z), it.Value.W } : new[] { it.Value.X, it.Value.Y, it.Value.Z, it.Value.W };
+            z.Texs = new Dictionary<string, string> { ["_BaseMap"] = "file:ModelTextures/" + file + "_Albedo.jpg", ["_CoatMap"] = "file:ModelTextures/" + file + "_Coat.png", ["_MarkMap"] = "file:ModelTextures/" + file + "_Mark.png" };
+            return z;
+        }
+
+        /// <summary>Ghi lưới 1 bé (vị trí, pháp tuyến, chiều chải + dài lông, uv, toạ độ nghỉ) rồi trả mục "meshes": da + các lớp vỏ lông.</summary>
+        internal static IEnumerable<object> Write(BinaryWriter w, string file, Model m, Dressed z, Vector3[] pos, Vector3[] nrm, Vector3[] comb, Vector3 sway, float[] model)
+        {
+            long at = w.BaseStream.Position;
+            for (int i = 0; i < pos.Length; i++)
+            {
+                Vector4 r = z.Rest.Of(m.Pos[i]);
+                Vector3 c = comb != null ? comb[i] : default;
+                foreach (float x in new[] { pos[i].X, pos[i].Y, pos[i].Z, nrm[i].X, nrm[i].Y, nrm[i].Z, c.X, c.Y, c.Z, z.Fur?.Length[i] ?? 0f, m.Uv[i].X, m.Uv[i].Y, r.X, r.Y, r.Z, r.W }) w.Write(x);
+            }
+            long ia = w.BaseStream.Position;
+            foreach (int t in m.Tris) w.Write(t);
+            yield return new { name = file, at, verts = pos.Length, cast = true, subs = new[] { new { mat = "Skin", at = ia, count = m.Tris.Length } }, props = z.Props, texs = z.Texs, model };
+            for (int k = 1; z.Fur != null && k <= z.Shells; k++)
+            {
+                var props = new Dictionary<string, float[]>(z.Props) { ["_Shell"] = new[] { k / (float)z.Shells }, ["_FurTile"] = new[] { z.Fur.Tile }, ["_FurSway"] = new[] { sway.X, sway.Y, sway.Z, 0f } };
+                yield return new { name = file, at, verts = pos.Length, cast = false, subs = new[] { new { mat = "Fur", at = ia, count = m.Tris.Length } }, props, texs = z.Texs, model };
+            }
+        }
+
+        /// <summary>Ảnh sợi lông dựng bằng code (FurCoat.Strands) cho engine.js.</summary>
+        internal static void WriteStrands(string outDir)
+        {
+            using (var w = new BinaryWriter(File.Create(Path.Combine(outDir, "tex_FurNoise.bin"))))
+            {
+                w.Write(256);
+                w.Write(256);
+                w.Write(FurCoat.Strands());
+            }
+        }
+
         private static void Scene(string meshDir, string outDir, JObject scene)
         {
             string name = (string)scene["name"];
@@ -111,67 +257,29 @@ namespace PetPreview
                     JObject p = (JObject)pets[k];
                     string file = (string)p["model"] ?? "Cat_Teen";
                     Model m = Load(meshDir, file);
-                    PetDna dna = DnaOf(p["dna"], (int?)p["seed"] ?? k + 1);
-                    EvolutionStage stage = p["child"] != null ? EvolutionStage.Child : ModelCatalog.StageOf(file, EvolutionStage.Teen);
-                    AdultForm form = ModelCatalog.Forms.FirstOrDefault(f => file.EndsWith("_" + f, StringComparison.Ordinal));
-                    var style = new PetStyle((float?)p["cute"] ?? 0.3f, (float?)p["cool"] ?? 0.2f);
-                    bool old = (bool?)p["old"] ?? false;
-                    CoatLook look = CoatLook.For(dna, stage, form, style);
-                    MorphLook morph = MorphLook.For(dna, stage, form, style);
-                    var pos = (Vector3[])m.Pos.Clone();
-                    var nrm = (Vector3[])m.Nrm.Clone();
-                    CoatProps.RestFrame rest = CoatProps.RestFrame.Measure(m.Pos);
-                    if (!old) ModelMorph.Apply(pos, nrm, m.Zones, m.Anchors, morph);
-                    // tư thế: đầu quay thẳng lại như game (FaceRest), cỡ đầu / chân / ngực = co giãn xương của ModelDress
-                    float head = old ? 1f : morph.Head, leg = old ? 1f : morph.Leg;
-                    float girth = old ? 1f : morph.Girth + (stage == EvolutionStage.Child ? 0.06f : 0f);
+                    Dressed z = Dress(m, file, p, k + 1);
+                    Vector3[] pos = z.Pos, nrm = z.Nrm, comb = z.Fur?.Comb;
+                    // đứng yên: đầu quay thẳng lại như game (FaceRest)
                     Quaternion back = Quaternion.Inverse(m.FaceRest);
-                    Vector3 hb = m.Bones["head"], sh = m.Bones["chest"];
-                    float hip = (m.Bones["leg_fl"].Y + m.Bones["leg_bl"].Y) * 0.5f;
+                    Vector3 hb = m.Bones["head"], hz = z.Bones["head"];
                     for (int i = 0; i < pos.Length; i++)
                     {
                         float h = m.Zones[i].Head;
-                        Vector3 q = hb + Vector3.Transform((pos[i] - hb) * head, back);
-                        Vector3 b = pos[i];
-                        float g = girth * (1f + (morph.Chest - 1f) * (old ? 0f : m.ChestW[i] * (1f - m.Leg[i])));
-                        b.X *= 1f + (g - 1f) * (1f - m.Zones[i].Tail);
-                        b.Y = b.Y < hip ? b.Y * leg : b.Y + hip * (leg - 1f);
-                        q.Y += hip * (leg - 1f);
-                        pos[i] = Vector3.Lerp(b, q, h);
+                        pos[i] = Vector3.Lerp(pos[i], hz + Vector3.Transform(pos[i] - hz, back), h);
                         nrm[i] = Vector3.Normalize(Vector3.Lerp(nrm[i], Vector3.Transform(nrm[i], back), h));
+                        if (comb != null) comb[i] = Vector3.Lerp(comb[i], Vector3.Transform(comb[i], back), h);
                     }
-                    long at = w.BaseStream.Position;
-                    for (int i = 0; i < pos.Length; i++)
-                    {
-                        Vector4 r = rest.Of(m.Pos[i]);
-                        foreach (float x in new[] { pos[i].X, pos[i].Y, pos[i].Z, nrm[i].X, nrm[i].Y, nrm[i].Z, 1f, 1f, 1f, 1f, m.Uv[i].X, m.Uv[i].Y, r.X, r.Y, r.Z, r.W }) w.Write(x);
-                    }
-                    long ia = w.BaseStream.Position;
-                    foreach (int t in m.Tris) w.Write(t);
-                    var props = new Dictionary<string, float[]> { ["_TintAmount"] = new[] { 1f }, ["_GlowFromTex"] = new[] { form != AdultForm.None && form != AdultForm.Steel ? 1.6f : 0f }, ["_Close"] = new[] { (float?)p["close"] ?? 0f } };
-                    if (old)
-                    {
-                        PetColor c = PetColor.Hex(BlueprintBuilder.For(dna, EvolutionStage.Teen, AdultForm.None).Color(ColorSlot.Main));
-                        float mix = ModelCatalog.ElementFurMix(stage, form);
-                        if (mix > 0f) c = PetColor.Lerp(c, PetColor.Hex(BlueprintBuilder.GlowOf(form, "#FFFFFF")), mix);
-                        props["_FurColor"] = new[] { Lin(c.R), Lin(c.G), Lin(c.B), 1f };
-                    }
-                    else
-                        foreach (CoatProps.Item it in CoatProps.For(look, m.Anchors, rest).Items)
-                            props[it.Name] = it.IsFloat ? new[] { it.Value.X } : it.IsColor ? new[] { Lin(it.Value.X), Lin(it.Value.Y), Lin(it.Value.Z), it.Value.W } : new[] { it.Value.X, it.Value.Y, it.Value.Z, it.Value.W };
                     // đứng xoay 3/4 về phía máy (máy nhìn từ −Z)
                     float yaw = ((float?)p["yaw"] ?? (view == "side" ? 90f : view == "face" ? 180f : 145f)) * MathF.PI / 180f, cs = MathF.Cos(yaw), sn = MathF.Sin(yaw);
                     int col = k % cols, row = k / cols;
                     float px = (col - (cols - 1) / 2f) * gapX, py = (rows - 1 - row) * gapY - (view == "face" ? hb.Y + 0.09f : 0f);
                     float ox = 0f, oz = 0f;
                     if (view == "face") { ox = -(cs * hb.X + sn * hb.Z); oz = -(-sn * hb.X + cs * hb.Z); }
-                    list.Add(new
-                    {
-                        name = file, at, verts = pos.Length, cast = true, subs = new[] { new { mat = "Skin", at = ia, count = m.Tris.Length } }, props,
-                        texs = new Dictionary<string, string> { ["_BaseMap"] = "file:ModelTextures/" + file + "_Albedo.jpg", ["_CoatMap"] = "file:ModelTextures/" + file + "_Coat.png", ["_MarkMap"] = "file:ModelTextures/" + file + "_Mark.png" },
-                        model = new[] { cs, 0f, sn, px + ox, 0f, 1f, 0f, py, -sn, 0f, cs, oz, 0f, 0f, 0f, 1f },
-                    });
-                    if ((bool?)scene["log"] ?? false) Console.WriteLine(k + " " + DnaCodec.Encode(dna) + " " + dna + " · " + style);
+                    list.AddRange(Write(w, file, m, z, pos, nrm, comb, default, new[] { cs, 0f, sn, px + ox, 0f, 1f, 0f, py, -sn, 0f, cs, oz, 0f, 0f, 0f, 1f }));
+                    if ((bool?)scene["log"] ?? false) {
+                        PetDna dna = DnaOf(p["dna"], (int?)p["seed"] ?? k + 1);
+                        Console.WriteLine(k + " " + DnaCodec.Encode(dna) + " " + dna);
+                    }
                 }
             float wide = cols * gapX, tall = rows * gapY, dist = 14f;
             float fov = 2f * MathF.Atan(tall * 0.5f / dist) * 180f / MathF.PI, midY = (rows - 1) * gapY * 0.5f + (view == "face" ? 0.02f : 0.47f);
@@ -181,7 +289,7 @@ namespace PetPreview
                 ["look"] = new
                 {
                     toSun = new[] { -0.42f, 0.72f, -0.55f }, sun = new[] { 1.55f, 1.42f, 1.18f }, shadow = 0.6f, ambSky = new[] { 0.36f, 0.44f, 0.56f }, ambSide = new[] { 0.32f, 0.34f, 0.33f }, ambGround = new[] { 0.17f, 0.18f, 0.12f },
-                    fog = new[] { 0.36f, 0.47f, 0.42f }, fogStart = 100f, fogEnd = 200f, bloom = 0.35f, saturation = 8f, globals = new { }, mats = new { },
+                    fog = new[] { 0.36f, 0.47f, 0.42f }, fogStart = 100f, fogEnd = 200f, bloom = 0.35f, saturation = 8f, globals = new Dictionary<string, object> { ["_PawAIWind"] = scene["wind"] ?? new JArray(0f, 0f, 0f, 0f) }, mats = new { },
                 },
                 ["far"] = 60f, ["time"] = 1f, ["shadowCenter"] = new[] { 0f, midY, 0f }, ["shadowRange"] = MathF.Max(wide, tall) * 0.7f, ["actors"] = new object[0], ["meshes"] = list,
                 ["cams"] = new Dictionary<string, object> { ["main"] = new { eye = new[] { 0f, midY + (view == "face" ? 0.4f : 3.2f), -dist }, look = new[] { 0f, midY, 0f }, fov } },

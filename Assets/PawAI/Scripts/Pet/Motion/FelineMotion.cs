@@ -7,10 +7,10 @@ namespace PawAI.Pet
     /// <summary>
     /// Chuyển động họ mèo (Phase 20.4) trên bộ xương thân da liền: Mèo lanh lẹ (đuôi dựng cong dấu hỏi, đầu ngẩng, chạy nảy cong lưng),
     /// Hổ nặng nề (đầu thấp, vai lắc, đuôi buông đung đưa, bước dài chậm).
-    /// Đòn: cào (nhổm người, giơ cao 1 chân rồi chém chéo xuống), cào 2 tay, vồ (hạ thấp + lắc mông rồi bật bổ nhào, 4 chân duỗi),
+    /// Đòn: cào (3 kiểu: móc ngang, bổ dọc, móc ngược — cả thân vặn theo), cào liên hoàn 2 tay, vồ (hạ thấp + lắc mông rồi bật bổ nhào, 4 chân duỗi),
     /// rình (hổ: bò sát đất lâu hơn rồi bật lao), gầm (ngửa hít hơi rồi chồm há thật to, tai cụp), nhìn (cúi mắt chằm chằm, mắt lóe sáng),
     /// xoay đuôi (thu mình rồi xoay tròn), húc, cắn. Thủ: hạ thấp, cong lưng xù lông (mèo), tai cụp. Tập tính: ngồi liếm chân rửa mặt,
-    /// vươn vai cúi chào, vẫy đuôi, lăn ra đất, ngồi, đi đi lại lại ngó quanh (hổ). Ngủ: nằm kiểu ổ bánh mì, đầu gục lên chân, đuôi quấn.
+    /// vươn vai cúi chào, vẫy đuôi, lăn ra đất, ngồi, đi đi lại lại ngó quanh (hổ). Ngủ (24/12): 5 kiểu nằm, ngủ lâu thì trở mình, dậy thì vươn vai.
     /// </summary>
     public sealed class FelineMotion : QuadMotion
     {
@@ -60,15 +60,16 @@ namespace PawAI.Pet
             float tau = c.T / Math.Max(0.05f, c.Windup);
             switch (motion)
             {
-                case AttackMotion.ClawSwipe:
-                    Swipe(1f, ant, hit, ref p);
+                case AttackMotion.ClawSwipe:   // mỗi nhát 1 kiểu, đổi tay
+                    Claw(Claws % 2 == 0 ? -1f : 1f, Claws % 3, Smooth(0f, 0.55f, c.U), Slash(c, 0.64f, 0f), 1f - c.Rec, 1f, ref p);
                     break;
-                case AttackMotion.DoubleClaw:   // cào tay trái trong lúc lấy đà, tay phải bung đúng lúc chạm
+                case AttackMotion.DoubleClaw:   // liên hoàn: tay trái móc trong lúc lấy đà, tay phải bổ xuống đúng lúc chạm
                 {
-                    float left = c.Before ? Bell(Clamp01(c.U / 0.62f)) : 0f;
-                    float right = c.Before ? Smooth(0.45f, 0.8f, c.U) : 0f;
-                    Swipe(-1f, left * (1f - Smooth(0.35f, 0.62f, c.U)), Smooth(0.35f, 0.6f, c.U) * left, ref p);
-                    Swipe(1f, right * (1f - hit), hit, ref p);
+                    float u = c.U;
+                    float first = Clamp01(u / 0.56f);
+                    Claw(-1f, 0, Smooth(0f, 0.3f, first), first < 0.72f ? 0.62f * Smooth(0.34f, 0.72f, first) : 0.62f + 0.38f * Smooth(0.72f, 1f, first),
+                         1f - Smooth(0.5f, 0.78f, u), 0.8f, ref p);
+                    Claw(1f, 1, Smooth(0.36f, 0.7f, u), Slash(c, 0.74f, 0f), 1f - c.Rec, 1f, ref p);
                     break;
                 }
                 case AttackMotion.Pounce:
@@ -137,32 +138,9 @@ namespace PawAI.Pet
             }
         }
 
-        /// <summary>Cào bằng 1 chân trước (side −1 trái / +1 phải): nhổm lên, giơ cao, chém chéo xuống ngang ngực.</summary>
-        private void Swipe(float side, float ant, float hit, ref MotionPose p)
-        {
-            float on = Math.Max(ant, hit);
-            if (on <= 0f) return;
-            Vector3 up = new Vector3(0.05f * side, 1.1f, 0.36f) * L, down = new Vector3(-0.42f * side, 0.12f, 0.9f) * L;
-            Vector3 paw = up * ant + down * hit;
-            if (side > 0f)
-            {
-                p.PawFR += paw;
-                p.LiftFR = Math.Max(p.LiftFR, on);
-            }
-            else
-            {
-                p.PawFL += paw;
-                p.LiftFL = Math.Max(p.LiftFL, on);
-            }
-            p.Rear += 0.38f * ant + 0.12f * hit;
-            p.BodyRoll += side * (6f * ant - 8f * hit);
-            p.HeadPitch += 8f * hit;
-            p.HeadYaw += -10f * side * hit;
-            p.EarBack += 0.7f * on;
-            p.Jaw += 16f * hit;
-            p.TailLift += 8f * ant;
-            p.TailSwing += -24f * side * hit;
-        }
+        /// <summary>Vị trí trên đường cào: bung từ mốc `from` của lúc lấy đà, chạm (0,62) đúng lúc hết lấy đà, quét quá đà trong 0,12 giây sau.</summary>
+        private static float Slash(AttackClock c, float from, float delay) =>
+            c.Before ? 0.62f * Smooth(from, 1f, c.U) : 0.62f + 0.38f * Smooth(delay, delay + 0.12f, c.After);
 
         /// <summary>Vồ: hạ thấp người (mèo lắc mông), bật bổ nhào 4 chân duỗi, chạm đích, đáp nhún. Rình (hổ): bò sát đất lâu hơn, đầu vươn thấp.</summary>
         private void Pounce(AttackClock c, float tau, bool stalk, ref MotionPose p)
@@ -249,8 +227,7 @@ namespace PawAI.Pet
                 {
                     float roll = Hold(t, 0.3f, 0.75f);
                     p.Lie += Hold(t, 0.15f, 0.88f);
-                    p.RollSide += 150f * roll;
-                    p.Tuck = Math.Max(p.Tuck, 0.8f * roll);
+                    p.Belly += roll;
                     p.HeadRoll -= 25f * roll;
                     p.TailCurl += 0.5f * roll;
                     p.Jaw += 10f * roll;
@@ -281,8 +258,12 @@ namespace PawAI.Pet
                     p.Arch -= 0.35f * rear;   // vươn dài lưng như mèo mài móng thật
                     p.LiftFL = Math.Max(p.LiftFL, rear);
                     p.LiftFR = Math.Max(p.LiftFR, rear);
-                    p.PawFL += new Vector3(0.05f, 0.42f + 0.38f * yl, 0.52f - 0.1f * (1f - yl)) * L * rear;
-                    p.PawFR += new Vector3(-0.05f, 0.42f + 0.38f * yr, 0.52f - 0.1f * (1f - yr)) * L * rear;
+                    p.AimFL = new Vector3(-0.08f, 0.1f + 0.5f * yl, 0.84f - 0.12f * yl) * L;   // bám thẳng trước mặt, kéo dọc thân cây
+                    p.AimFR = new Vector3(0.08f, 0.1f + 0.5f * yr, 0.84f - 0.12f * yr) * L;
+                    p.PawTurnFL = new Vector3(-58f + 26f * (1f - yl), 0f, 0f);
+                    p.PawTurnFR = new Vector3(-58f + 26f * (1f - yr), 0f, 0f);
+                    p.AimFLk = Math.Max(p.AimFLk, rear);
+                    p.AimFRk = Math.Max(p.AimFRk, rear);
                     p.PawBL += new Vector3(0f, 0f, -0.12f) * L * rear;   // 2 chân sau đạp lùi ra sau
                     p.PawBR += new Vector3(0f, 0f, -0.12f) * L * rear;
                     p.Wiggle += MathF.Sin(strokes * Tau) * 3f * rear;   // hông lắc theo nhịp kéo
@@ -337,15 +318,87 @@ namespace PawAI.Pet
             p.EarBack += 0.2f * bell;
         }
 
+        // ---------------------------------------------------------------- ngủ: nhiều kiểu nằm
+
+        /// <summary>Kiểu nằm ngủ: nhân sư (gác đầu lên chân), ổ bánh mì (giấu chân), cuộn tròn, nằm nghiêng duỗi chân, ngửa phơi bụng.</summary>
+        public enum RestStyle { Sphinx = 0, Loaf = 1, Curl = 2, Side = 3, Belly = 4 }
+
+        /// <summary>Kiểu nằm đang dùng (−1 = chưa nằm). RestWish ≥ 0: bảng DEV / công cụ ép 1 kiểu.</summary>
+        public int Rest { get; private set; } = -1;
+        public int RestWish = -1;
+
+        private readonly float[] _rest = new float[5];
+        private float _restSide = 1f, _restLeft, _slept;
+
+        protected override void Locomotion(float dt, float m, ref MotionPose p)
+        {
+            base.Locomotion(dt, m, ref p);
+            if (SleepBlend <= 0f)
+            {
+                if (Rest >= 0 && _slept > 5f && m < 0.05f && !Busy) PlayIdle(IdleAct.Stretch, 2.2f);   // ngủ dậy thì vươn vai
+                Rest = -1;
+                _slept = 0f;
+                return;
+            }
+            if (Sleep) _slept += dt;
+            if (Rest < 0)   // vừa nằm xuống: chọn kiểu
+            {
+                Rest = PickRest(-1);
+                _restSide = Rnd.Next(2) == 0 ? -1f : 1f;
+                _restLeft = Rand(24f, 45f);
+                for (int i = 0; i < _rest.Length; i++) _rest[i] = i == Rest ? 1f : 0f;
+            }
+            else if (Sleep && ((_restLeft -= dt) <= 0f || (RestWish >= 0 && RestWish != Rest)))   // ngủ lâu: trở mình đổi kiểu
+            {
+                Rest = PickRest(Rest);
+                _restLeft = Rand(24f, 45f);
+            }
+            for (int i = 0; i < _rest.Length; i++) _rest[i] = Toward(_rest[i], i == Rest ? 1f : 0f, dt * 0.7f);
+        }
+
+        /// <summary>Bé dễ thương hay phơi bụng, nằm vật; bé ngầu hay nằm nhân sư; trên ổ / ghế thì nằm gọn (không thò ra ngoài).</summary>
+        private int PickRest(int not)
+        {
+            if (RestWish >= 0 && RestWish < _rest.Length) return RestWish;
+            float[] w = { 0.8f + 1.8f * Cool, 1.4f, 1.5f + 0.4f * Cute, 0.7f + 0.9f * Cute, 0.1f + 0.9f * Cute };
+            if (_tiger) w[1] = 0.3f;
+            if (HardBack) w[4] = 0f;
+            if (Perched) w = new[] { 0.3f, 1.5f, 1.8f, 0f, 0f };
+            if (not >= 0) w[not] = 0f;
+            float sum = 0f;
+            foreach (float x in w) sum += x;
+            float r = (float)Rnd.NextDouble() * sum;
+            for (int i = 0; i < w.Length; i++)
+                if ((r -= w[i]) <= 0f && w[i] > 0f) return i;
+            return 1;
+        }
+
         protected override void SleepPose(float k, ref MotionPose p)
         {
-            p.Lie += k;
-            p.HeadPitch += 26f * k;
-            p.NeckRaise -= 0.55f * k;
-            p.NeckReach += 0.15f * k;
-            p.HeadRoll += 10f * k;
-            p.TailCurl += k;
+            // hạ mông ngồi xuống trước, rồi trườn ngực ra nằm; dậy thì ngược lại
+            p.Sit += 0.6f * Bell(Clamp01(k / 0.75f));
+            p.Lie += Smooth(0.12f, 0.9f, k);
+            float s = Smooth(0.3f, 1f, k);
+            float sphinx = Smooth(_rest[0]) * s, loaf = Smooth(_rest[1]) * s, curl = Smooth(_rest[2]) * s, side = Smooth(_rest[3]) * s, belly = Smooth(_rest[4]) * s;
             p.EarBack += 0.2f * k;
+            p.NeckRaise -= 0.3f * k;
+            p.Chin = Math.Max(p.Chin, Smooth(0.45f, 1f, k) * (1f - 0.35f * loaf - belly));
+
+            p.HeadPitch += 7f * sphinx + 12f * loaf + 8f * curl;
+            p.NeckReach += 0.35f * sphinx;
+            p.TailCurl += 0.45f * sphinx + 0.95f * loaf + 1.05f * curl + 0.25f * side;
+            p.Loaf = Math.Max(p.Loaf, loaf);
+
+            p.Curl += _restSide * curl;   // đầu gối về phía đuôi, mặt vùi vào đùi
+            p.HeadYaw += _restSide * 96f * curl;
+            p.HeadRoll += -_restSide * 16f * curl;
+
+            p.Side += _restSide * side;
+            p.HeadRoll += _restSide * 26f * side;
+            p.NeckReach += 0.2f * side;
+
+            p.Belly += belly;
+            p.HeadRoll -= 26f * belly;
         }
 
         protected override void CryPose(float s, ref MotionPose p)

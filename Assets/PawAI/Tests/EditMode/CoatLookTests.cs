@@ -409,11 +409,16 @@ namespace PawAI.Tests
         [Test]
         public void ShaderHasEveryProperty()
         {
-            string src = File.ReadAllText(Path.Combine(Resources(), "Shaders", "ModelSkin.shader"));
-            string cbuffer = src.Substring(src.IndexOf("CBUFFER_START", StringComparison.Ordinal), src.IndexOf("CBUFFER_END", StringComparison.Ordinal) - src.IndexOf("CBUFFER_START", StringComparison.Ordinal));
+            // da và các lớp lông dùng chung khối hằng số trong PawAIModelCoat.hlsl
+            string dir = Path.Combine(Resources(), "Shaders"), skin = File.ReadAllText(Path.Combine(dir, "ModelSkin.shader")), fur = File.ReadAllText(Path.Combine(dir, "ModelFur.shader"));
+            string coat = File.ReadAllText(Path.Combine(dir, "PawAIModelCoat.hlsl"));
+            string cbuffer = coat.Substring(coat.IndexOf("CBUFFER_START", StringComparison.Ordinal), coat.IndexOf("CBUFFER_END", StringComparison.Ordinal) - coat.IndexOf("CBUFFER_START", StringComparison.Ordinal));
+            StringAssert.Contains("PawAIModelCoat.hlsl", skin);
+            StringAssert.Contains("PawAIModelCoat.hlsl", fur);
             foreach (CoatProps.Item i in CoatProps.For(CoatLook.For(Tabby(), EvolutionStage.Teen, AdultForm.None, Mid), Anchors(), Rest()).Items)
             {
-                StringAssert.Contains(i.Name + " (\"", src, i.Name + " thiếu trong Properties (SRP Batcher cần đủ)");
+                StringAssert.Contains(i.Name + " (\"", skin, i.Name + " thiếu trong Properties của ModelSkin (SRP Batcher cần đủ)");
+                StringAssert.Contains(i.Name + " (\"", fur, i.Name + " thiếu trong Properties của ModelFur");
                 StringAssert.Contains(i.Name, cbuffer, i.Name + " thiếu trong CBUFFER");
             }
         }
