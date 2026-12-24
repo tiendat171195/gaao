@@ -867,7 +867,7 @@ namespace PawAI.Battle.View
             float aspect = Mathf.Max(0.3f, _cam.aspect);
             float dist = 1f + Mathf.Clamp(0.56f / aspect - 1f, 0f, 0.6f);   // màn càng hẹp thì lùi xa hơn chút
             _shake = Mathf.Max(0f, _shake - dt * 1.8f);
-            Vector3 jitter = _shake > 0f ? new Vector3(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.Range(-1f, 1f), 0f) * _shake * 0.3f : Vector3.zero;
+            Vector3 jitter = _shake > 0f && !_drawing ? new Vector3(UnityEngine.Random.Range(-1f, 1f), UnityEngine.Random.Range(-1f, 1f), 0f) * _shake * 0.3f : Vector3.zero;
             Vector3 focus = ArenaPos + _camFollow + new Vector3(0f, 0.3f, 0.9f);
             float pitch = (_path ? PathPitch : CamPitch) * Mathf.Deg2Rad;
             Vector3 eye = focus + new Vector3(0f, Mathf.Sin(pitch), -Mathf.Cos(pitch)) * ((_path ? PathDistance : CamDistance) * dist) + jitter;   // màn dọc: thấy ~8 m bề ngang quanh bé

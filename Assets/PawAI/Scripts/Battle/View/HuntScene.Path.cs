@@ -76,6 +76,9 @@ namespace PawAI.Battle.View
                     if (ok) _idleT = 0f;
                     else if (length < 0.35f) _layer.Say(p.Position, "Vẽ một đường nhé!", new Color(0.85f, 0.85f, 0.9f));
                     break;
+                default:   // mất ngón tay mà không có tin nhấc tay (cuộc gọi tới, chuyển app): bỏ nét, không để bé đứng ngắm mãi
+                    StopDrawing();
+                    break;
             }
             if (_drawing) Preview(now);
             else if (sim.Route == null) IdleHint();

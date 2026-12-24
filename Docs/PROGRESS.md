@@ -1329,6 +1329,13 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **24/12/2026 — Săn quái "Vẽ đường săn", bản thử chương 1** (Dat: "Oke làm thử Vẽ đường săn cho chương 1 đi"; GDD G70, phim `Docs/art/30`, ảnh `31`):
+  - **Luật:** `HuntStroke` (nét vẽ, mực, nhận vòng khoanh), `HuntSimulation.Path.cs` (lao chém, nhát kết, vuốt né, gom đàn, hái quả), `HuntPathConfig` + `HuntPathPlans` (số liệu + 6 màn). `HuntConfig.Path == null` thì mọi thứ chạy như cũ.
+  - **Màn hình:** `HuntScene.Path.cs` (vẽ bằng ngón tay lên mặt bãi, máy quay cao hơn, đi theo đàn), `HuntHudPath` (3 thẻ + thanh mực), `HuntFxPath` (nét sáng, vệt chém, nhát kết, vòng gom). Bé chưa có hệ dùng màu hồng riêng `ElementPalette.Kitten`.
+  - **Vào chơi:** Săn quái ▸ chạm màn chương 1 ▸ "Vẽ đường săn (thử)". Bảng DEV ▸ Săn quái có nút vào thẳng 1-1…1-6.
+  - **Người chơi máy** `HuntPathBot` chỉ dùng đúng những gì ngón tay làm được; đo độ khó bằng `Tools/HuntBalance -- ve [số trận] [hệ] [lệch tuổi] [Trường=số]`, dựng phim bằng `Tools/UiPreview` cảnh `duong<n>`, `soiduong<n>`, `meoduong<n>`, `duonghet<n>`, `quayduong<n>`.
+  - Test: 1601 logic (29 test mới trong `HuntPathTests`) + 10 server qua; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi. Chưa chạy trong Unity thật, chưa đo fps, chưa có ai vẽ thử bằng ngón tay.
+  - **Nếu Dat thích:** thêm kịch bản chương 2, 3 vào `HuntPathPlans`, mở `HuntPathConfig.Has`, dạy bé tự vẽ, rồi mới bỏ kiểu cũ.
 - **24/12/2026 — Trận 1vs1 + Leo tháp: chỉ vuốt né + vẽ hình, nhịp nhanh, hiệu ứng mới** (Dat: "ko làm phần di chuyển nữa. Chỉ giữ cách vuốt để né… Và vẽ hình để ra đòn. Chạm cũng ko cần… nhịp độ phải nhanh và cuốn. Hiệu ứng đánh nhau nhiều và đẹp"; GDD G69, phim `Docs/art/27`, `28`, ảnh `29`):
   - **Luật:** `DuelSimulation.Auto.cs` (bé tự chạy, chuỗi cào 3 nhịp, bước chân, liên chiêu, gồng). Bỏ kéo, chạm, giữ khiên, đỡ đòn khỏi trận; `HuntSimulation` (Săn quái) không đổi luật.
   - **Màn hình:** `DuelHudMoves` (4 thẻ hình, chữ VUỐT!, đồng hồ liên chiêu, cắt cảnh Tuyệt chiêu), `DuelFxCombat` (hiệu ứng cào, gồng, né, liên chiêu). Bảng mẫu hình không còn đè lên hình vừa vẽ.

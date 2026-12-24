@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G69)
+## 2. Số liệu & giả định (G1–G70)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -1128,6 +1128,23 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Cân bằng** (`-- 60 matrix`, 1200 trận mỗi kiểu chơi): Adult / Ultimate mỗi hệ thắng 41–58%, hệ khắc thắng 53–66%; người quên hình khiên 35–59%. Hai bot né giỏi đánh nhau thì Nước còn ~31–33%.
   - **Leo tháp:** sức đánh từng tầng dò lại (`Tools/TowerBalance chinh`), cửa thắng của bé đúng chuẩn giảm dần từ ~96% (tầng 1) xuống ~29% (tầng 100). Mốc sao "trong … giây": thường 38, tinh anh 46, trùm 55.
   - **Mạng v8:** luật đổi nên game và máy chủ phải lên cùng lúc; bản cũ được báo cập nhật.
+- **G70 · Săn quái "Vẽ đường săn" — bản thử, chỉ chương 1 (24/12/2026, `Battle/{HuntStroke,HuntPathConfig,HuntPathBot,HuntSimulation.Path}.cs`, `Battle/View/{HuntScene.Path,HuntHudPath,HuntFxPath}.cs`).** Dat hỏi "có nên đổi luôn Săn quái theo cách đánh mới ko? Hay tạo 1 mode riêng cho mới lạ" → chốt "làm thử Vẽ đường săn cho chương 1 đi". Ý: PvP + tháp là đấu tay đôi canh nhịp, còn Săn quái là quét cả đàn bằng một nét vẽ. Kiểu cũ (G60) **giữ nguyên**: chạm màn 1-1…1-6 thì chọn "Vẽ đường săn (thử)" hoặc "Săn kiểu cũ". Trong code, `HuntConfig.Path == null` là kiểu cũ.
+  - **Vẽ một đường:** nhấc tay là bé lao theo đúng đường (17 m/s, không trúng đòn), chém từng con trên đường; chạy xong thì nhát kết nổ cùng lúc trên mọi con vừa chém (từ 2 con). Càng nhiều con trong một nét thì nhát kết càng mạnh (+18% mỗi con, tối đa 2,2 lần).
+  - **Vuốt nhanh** (dưới 0,26 giây, gần thẳng, không trúng con nào) = lướt né theo hướng vuốt, tính từ chỗ bé đứng. Vẽ ra khỏi vùng đỏ cũng là né; ra lúc đòn còn dưới 0,55 giây là né chuẩn.
+  - **Khoanh tròn quanh đàn:** gom cả đàn vào giữa rồi Baby xoáy cào, Child trở lên tung chiêu, đủ Nộ thì Tuyệt chiêu. Khoanh vào chỗ trống không mất chiêu.
+  - **Vẽ xuyên qua quả:** hái cả dãy, đầy lại mực (màn 1-3).
+  - **Mực:** đầy 12, mỗi giây hồi 5,5. 4 m đầu tốn 1 mực mỗi mét, phần sau nửa giá, một nét dài nhất 14 m. Đang vẽ dở một vòng tròn thì được vẽ nốt dù hết mực.
+  - **Lúc đang vẽ** quái chậm còn 25% trong 1,1 giây đầu rồi nhanh dần lại, nên giữ ngón tay mãi không ngưng giờ được. Không vẽ thì bé tự cào con gần nhất trong 4,5 m, nhưng chỉ vậy thì không qua được màn nào.
+  - **Quái:** cùng mục tiêu, cùng loài với màn cũ, thêm quái phụ (`Extra`) cho đông. Quái phụ không tính nhiệm vụ, không cho thêm quà, nên phần thưởng bằng kiểu cũ. Chơi kiểu này chưa dạy bé tự đánh (`HuntMemory` học cách kéo để chạy).
+  - **Đo bằng người chơi máy** (bé đúng tuổi của màn, 24 trận mỗi mức, `Tools/HuntBalance -- ve`):
+
+    | Màn | Tay mới | Tay vừa | Tay giỏi | Dài |
+    |---|---|---|---|---|
+    | 1-1, 1-2, 1-3 | 100% | 100% | 100% | 22–34 s |
+    | 1-4, 1-5 | 100% (còn 65–79% máu) | 100% | 100% | 24–39 s |
+    | 1-6 trùm | 62% | 95% | 100% | 51–62 s |
+
+  - **Chưa biết:** vẽ có sướng tay không, ngón tay có che mất đàn quái không. Phải thử trên điện thoại. Thích thì làm tiếp chương 2, 3 rồi mới bỏ kiểu cũ.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

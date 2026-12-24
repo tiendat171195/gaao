@@ -45,7 +45,7 @@ window.render = async function (scene, base) {
   cv.width = scene.pxW; cv.height = scene.pxH;
   const g = cv.getContext('2d'); g.textBaseline = 'alphabetic';
   g.fillStyle = '#5b6a86'; g.fillRect(0, 0, cv.width, cv.height);
-  if (scene.backdrop) { const b = await img(base + scene.backdrop); g.drawImage(b, 0, 0, cv.width, cv.height); }
+  if (scene.backdrop) { const b = await img(base + scene.backdrop); cache.delete(base + scene.backdrop); g.drawImage(b, 0, 0, cv.width, cv.height); }
   for (const o of scene.items) {
     g.save();
     if (o.clip) { g.beginPath(); g.rect(o.clip[0] * S, (H - o.clip[3]) * S, (o.clip[2] - o.clip[0]) * S, (o.clip[3] - o.clip[1]) * S); g.clip(); }
