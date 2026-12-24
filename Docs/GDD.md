@@ -1135,7 +1135,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Vẽ xuyên qua quả:** hái cả dãy, đầy lại mực (màn 1-3).
   - **Mực:** đầy 12, mỗi giây hồi 5,5. 4 m đầu tốn 1 mực mỗi mét, phần sau nửa giá, một nét dài nhất 14 m. Đang vẽ dở một vòng tròn thì được vẽ nốt dù hết mực.
   - **Lúc đang vẽ** quái chậm còn 25% trong 1,1 giây đầu rồi nhanh dần lại, nên giữ ngón tay mãi không ngưng giờ được. Không vẽ thì bé tự cào con gần nhất trong 4,5 m, nhưng chỉ vậy thì không qua được màn nào.
-  - **Quái:** cùng mục tiêu, cùng loài với màn cũ, thêm quái phụ (`Extra`) cho đông. Quái phụ không tính nhiệm vụ, không cho thêm quà, nên phần thưởng bằng kiểu cũ. Chơi kiểu này chưa dạy bé tự đánh (`HuntMemory` học cách kéo để chạy).
+  - **Quái:** cùng mục tiêu, cùng loài với màn cũ, thêm quái phụ (`Extra`) cho đông. Quái phụ không tính nhiệm vụ, không cho thêm quà, nên phần thưởng bằng kiểu cũ; chỉ hơn ở chỗ mỗi nét quét từ 4 con cho thêm 0,3 Sức mạnh. Chơi kiểu này chưa dạy bé tự đánh (`HuntMemory` học cách kéo để chạy).
   - **Đo bằng người chơi máy** (bé đúng tuổi của màn, 24 trận mỗi mức, `Tools/HuntBalance -- ve`):
 
     | Màn | Tay mới | Tay vừa | Tay giỏi | Dài |
