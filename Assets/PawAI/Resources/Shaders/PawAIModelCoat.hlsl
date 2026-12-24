@@ -58,6 +58,7 @@ TEXTURE2D(_MarkMap);
 #if defined(PAWAI_FUR)
 TEXTURE2D(_FurNoise);
 SAMPLER(sampler_FurNoise);
+SAMPLER(sampler_CoatMap);   // lớp lông không đọc _BaseMap nên không mượn được sampler_BaseMap (Metal / GLES / Vulkan báo "Unrecognized sampler")
 #endif
 
 // nhiễu giá trị 3D (không cần texture): cho vết bùn, túm lông ướt, giọt nước

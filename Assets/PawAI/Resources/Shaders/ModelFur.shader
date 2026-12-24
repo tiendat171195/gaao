@@ -151,7 +151,7 @@ Shader "PawAI/ModelFur"
 
             half4 Frag(Varyings i) : SV_Target
             {
-                half4 coat = SAMPLE_TEXTURE2D(_CoatMap, sampler_BaseMap, i.uv);
+                half4 coat = SAMPLE_TEXTURE2D(_CoatMap, sampler_CoatMap, i.uv);
                 half3 strand = SAMPLE_TEXTURE2D(_FurNoise, sampler_FurNoise, i.uv * _FurTile).rgb;
                 half h = _Shell;
                 // sợi cao thấp khác nhau, chụm thành chòm: càng lên cao càng thưa và mảnh
@@ -164,7 +164,7 @@ Shader "PawAI/ModelFur"
                 a *= lerp(1.0h, saturate(graze * 2.6h + strand.r * 0.9h - 0.35h), h);
                 clip(a - 0.04h);
 
-                half4 mark = SAMPLE_TEXTURE2D(_MarkMap, sampler_BaseMap, i.uv);
+                half4 mark = SAMPLE_TEXTURE2D(_MarkMap, sampler_CoatMap, i.uv);
                 float3 N = normalize(i.normalWS), R = i.rest.xyz;
                 half height = (half)i.rest.w;
                 half3 albedo = CoatColor(coat, mark, R, height, strand.b);

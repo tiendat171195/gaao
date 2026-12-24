@@ -48,6 +48,15 @@ def run(cmd):
     return r.returncode, r.stdout + r.stderr
 
 
+def orphan_samplers(glsl):
+    """Bộ lọc sampler_X dùng cho ảnh khác mà cùng khâu đó không đọc ảnh X: Metal / GLES / Vulkan của Unity báo "Unrecognized sampler"
+    (HLSLcc tìm bộ lọc theo tên ảnh). Tên kiểu sampler_LinearRepeat là bộ lọc có sẵn của Unity, không cần ảnh."""
+    pairs = set(re.findall(r"SPIRV_Cross_Combined(\w+?)(sampler_\w+)", glsl))
+    used = {tex for tex, _ in pairs}
+    inline = lambda s: re.search(r"point|linear|trilinear", s, re.I) and re.search(r"clamp|repeat|mirror", s, re.I)
+    return sorted({"%s (dùng cho %s)" % (s, t) for t, s in pairs if s[len("sampler"):] not in used and not inline(s)})
+
+
 def compile_pass(name, inc, body, defines, tmp, out=None):
     vs = re.search(r"#pragma\s+vertex\s+(\w+)", body).group(1)
     fs = re.search(r"#pragma\s+fragment\s+(\w+)", body).group(1)
@@ -69,6 +78,8 @@ def compile_pass(name, inc, body, defines, tmp, out=None):
             errors.append("[%s %s] spirv-cross: %s" % (name, stage, log[:600]))
             continue
         glsl[stage] = log
+        for s in orphan_samplers(log):
+            errors.append("[%s %s] bộ lọc %s mà không đọc ảnh cùng tên: Unity sẽ báo Unrecognized sampler" % (name, stage, s))
     if out and len(glsl) == 2:
         for stage, text in glsl.items():
             open(out + "." + stage, "w", encoding="utf-8").write(text)
