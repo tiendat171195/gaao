@@ -1355,5 +1355,5 @@
   - **Giỏ quả:** `BasketPile` xếp quả từ đáy lên, quả to 1,5–1,7 lần, tối đa 24 quả.
   - **Bãi cát:** `SandBed` + `SandView` (lưới độ cao, vân `Ground_Sand` dựng bằng `garden_textures.py sand`), model `Garden_SandCorner` chỉ còn đá + cào (`Rake`). Bỏ nảy cả bãi khi chạm. Bé cào từng nhát, lấp hố lại (`GardenHabits.Sand.cs`); bẩn thì cào tre kéo qua cào sạch.
   - **Bong bóng:** model `Toy_BubbleMachine` (`garden_build.py`), shader `PawAI/Bubble` trong suốt loang màu, bong bóng nối nhau bay ra từ miệng loa.
-  - **Bảng chỉ đường:** "SÂN TẬP" ở cánh trái, "ĐẤU TRƯỜNG" ở cánh phải, biển to 1,4 lần.
+  - **Bảng chỉ đường:** đã bỏ hẳn (Dat, chiều 24/12: "bỏ cái bảng ngay đấu trường đi"). Chạm cổng hoặc hình nộm vẫn mở sảnh.
   - Test: 1505 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck 0 lỗi. Chưa chạy trong Unity thật; shader `PawAIBubble` chưa biên dịch thử (không có trình biên dịch shader ở máy làm việc), lỗi thì game tự dùng quả cầu xanh như cũ.

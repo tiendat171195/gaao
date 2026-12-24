@@ -81,7 +81,7 @@ nên đã dùng lại model thật cùng kiểu khi có, phần còn lại cần
 | Ghế băng dưới đèn lồng | `Decor_Bench` | hộp gỗ trơn | **model thật**: mượn `Walk_Bench` (mặt ngồi 0,47 m đúng chỗ bé ngồi) |
 | Dây đèn lồng | `Decor_Lanterns` | 2 trụ + dây + 3 cầu màu | 2 cột = **model thật** `Walk_Lantern`; dây + 3 lồng treo vẫn code (cần gen) |
 | Gốc cây có sổ nhật ký | `NotebookStump` | trụ nâu + hộp | gốc = **model thật** mượn `Walk_MossStump`; sổ mở vẫn code đặt lên mặt gốc |
-| Biển "Sân tập & Đấu trường" | (không có ô riêng) | 2 trụ + tấm hộp | **model thật** `Walk_Signpost`, chữ viết lên tấm biển ngang |
+| Biển "Sân tập & Đấu trường" | (không có ô riêng) | 2 trụ + tấm hộp | **đã bỏ** 24/12 (`Walk_Signpost` chỉ còn dùng ở đường dạo) |
 | Cổng sân tập (khung xám + băng rôn đỏ) | `ArenaGate` | khối code | **chưa có GLB — cần gen** |
 | 3 hình nộm tập | `Dummy_0` (+ `Dummy_1/2` tùy) | trụ + nhộng màu + cầu trắng | **chưa có GLB — cần gen** (1 model, game tô 3 màu qua phần `Tint`) |
 | Luống rau | `FarmBed` | sống luống lưới code, màu đất trơn | **chưa có GLB** (luống cong theo `FarmView.RowLocal`; ô `FarmBed` chưa nối, gen xong cần nối) |
