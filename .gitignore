@@ -113,6 +113,11 @@ __pycache__/
 /Tools/TowerPreview/bin/
 /Tools/TowerPreview/obj/
 
+# ---- Ảnh xem trước thú: DNA + ngầu / dễ thương (Tools/PetPreview) ----
+!/Tools/PetPreview/PetPreview.csproj
+/Tools/PetPreview/bin/
+/Tools/PetPreview/obj/
+
 # ---- Ảnh xem trước vườn (Tools/GardenShot) ----
 !/Tools/GardenShot/GardenShot.csproj
 /Tools/GardenShot/bin/

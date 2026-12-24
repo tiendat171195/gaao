@@ -118,13 +118,19 @@ Shader "PawAI/ModelLid"
 
                 // màu lông như ModelSkin: vùng kem nhạt đổi sang lông DNA, giữ sáng tối
                 half3 tex = i.color;
-                half mx = max(tex.r, max(tex.g, tex.b)), mn = min(tex.r, min(tex.g, tex.b));
+                // dò vùng kem trên giá trị sRGB như ModelSkin (màu đỉnh đã đổi sang tuyến tính ở Vert)
+            #if defined(UNITY_COLORSPACE_GAMMA)
+                half3 st = tex;
+            #else
+                half3 st = pow(max(tex, half3(0.0, 0.0, 0.0)), half3(0.4545, 0.4545, 0.4545));
+            #endif
+                half mx = max(st.r, max(st.g, st.b)), mn = min(st.r, min(st.g, st.b));
                 half sat = (mx - mn) / max(mx, 1e-3h);
-                half lum = dot(tex, half3(0.299h, 0.587h, 0.114h));
-                half warm = smoothstep(0.05h, 0.09h, (tex.r - tex.b) / max(mx, 1e-3h));
-                half yel = smoothstep(-0.03h, 0.03h, (tex.g - tex.b) - (tex.r - tex.g) * 0.5h);
+                half lum = dot(st, half3(0.299h, 0.587h, 0.114h));
+                half warm = smoothstep(0.05h, 0.09h, (st.r - st.b) / max(mx, 1e-3h));
+                half yel = smoothstep(-0.03h, 0.03h, (st.g - st.b) - (st.r - st.g) * 0.5h);
                 half furMask = saturate(1.0h - max(sat - 0.2h, 0.0h) * 5.0h) * smoothstep(0.12h, 0.3h, lum) * warm * yel;
-                half3 fur = _FurColor.rgb * saturate(lum / max(_FurRef, 0.05h));
+                half3 fur = _FurColor.rgb * saturate(lum / max(_FurRef, 0.05h)) * saturate(lum / max(_FurRef, 0.05h));
                 half3 albedo = lerp(tex, fur, furMask * _TintAmount) * _BaseColor.rgb;
 
                 // viền mi tối sát mép (mảnh dần ở 2 khoé mắt), hơi mềm

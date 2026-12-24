@@ -43,6 +43,10 @@ namespace PawAI.Pet.View
         private bool _growthSet;
         private float _scaleShown = -1f;
         private BodyLook _bodyLook = BodyLook.Default;
+
+        /// <summary>Phong cách ngầu / dễ thương của lần dựng gần nhất; lệch quá mức này thì dựng lại (đổi dần theo cách nuôi).</summary>
+        private PetStyle _style;
+        private const float StyleStep = 0.08f;
         private System.Random _rnd = new System.Random(1);
 
         // ---- xương (null = model không có xương đó: phần chuyển động đó bỏ qua) ----
@@ -170,7 +174,8 @@ namespace PawAI.Pet.View
             _rigUpA = null;
             _neckI = _headI = _jawI = -1;
             _lidShown = -1f;
-            _built = UseStageModels ? ModelDress.Load(_dna, _bp, stage, form, _bodyLook, _visual) : null;   // Phase 22: model 3D theo tiến hóa
+            _pupilShown = 1f;
+            _built = UseStageModels ? ModelDress.Load(_dna, _bp, stage, form, _bodyLook, _visual, _style) : null;   // Phase 22: model 3D theo tiến hóa
             if (_built != null)
             {
                 SculptSpec rig = ModelDress.Rig(_built, _visual, out Transform[] bones, out Quaternion[] rest);
@@ -497,10 +502,17 @@ namespace PawAI.Pet.View
             if (st < EvolutionStage.Adult) f = AdultForm.None;
             BodyLook body = look.Body;
             bool bodyChanged = Mathf.Abs(body.Fat - _bodyLook.Fat) > 0.08f || Mathf.Abs(body.Fit - _bodyLook.Fit) > 0.08f;
-            _bodyLook = body;
+            bool styleChanged = Mathf.Abs(look.Style.Cute - _style.Cute) > StyleStep || Mathf.Abs(look.Style.Cool - _style.Cool) > StyleStep;
+            // giữ số của lần dựng gần nhất để so: gán lại mỗi frame thì thay đổi chậm (mập lên vài ngày) không bao giờ đủ ngưỡng để dựng lại
+            if (st != _stage || f != _form || bodyChanged || styleChanged || !_growthSet)
+            {
+                _style = look.Style;
+                _bodyLook = body;
+            }
+            _bodyLook.Size = body.Size;
             if (_dna == null) return;
             if (_built != null && _built.External && _rigA != null) _bp.Scale = _def.Size * body.Size;   // lớn dần theo cách nuôi (phóng to mượt)
-            if (st != _stage || f != _form || (bodyChanged && _rigA != null))
+            if (st != _stage || f != _form || ((bodyChanged || styleChanged) && _rigA != null))
             {
                 if (!_growthSet) _scaleShown = -1f;   // lần đầu: hiện đúng cỡ ngay (không "lớn dần" lúc mở game)
                 Rebuild(st, f);
@@ -1075,10 +1087,29 @@ namespace PawAI.Pet.View
                 _glowShown = glow;
                 for (int i = 0; i < _built.Eyes.Count; i++)
                     if (_built.Eyes[i] != null) _built.Eyes[i].SetColor("_IrisColor", _built.EyeBase[i] * (1f + 2.6f * glow));
+                foreach (Material m in _built.PaintedEyes)
+                    if (m != null) m.SetFloat("_EyeGlow", _built.EyeGlow + 2.2f * glow);
             }
+            ApplyPupils();
             ApplyTint();
             ApplyWet();
         }
+
+        /// <summary>Đồng tử theo tâm trạng (mắt vẽ bằng shader): được vuốt ve thì giãn tròn long lanh, thủ thế / ra đòn thì co thành khe.</summary>
+        private void ApplyPupils()
+        {
+            if (_built == null || _built.PaintedEyes.Count == 0) return;
+            float fight = Mathf.Max(_guard, _atkT >= 0f ? 1f : 0f), love = _petted * (1f - fight);
+            _pupilK = Mathf.MoveTowards(_pupilK, 1f + 0.45f * love - 0.45f * fight, Time.deltaTime * 2.2f);
+            if (Mathf.Abs(_pupilK - _pupilShown) < 0.01f) return;
+            _pupilShown = _pupilK;
+            Vector4 v = _built.EyeLook;
+            v.x = Mathf.Clamp(v.x * _pupilK, 0.1f, 0.84f);
+            foreach (Material m in _built.PaintedEyes)
+                if (m != null) m.SetVector("_EyeLook", v);
+        }
+
+        private float _pupilK = 1f, _pupilShown = 1f;
 
         /// <summary>
         /// Lông ướt (Phase 21.5): da liền (shader CreatureSkin có _Wet + _WetLine) ướt tới đúng mực nước theo độ cao thế giới;

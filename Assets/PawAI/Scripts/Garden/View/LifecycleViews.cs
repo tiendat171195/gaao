@@ -268,13 +268,20 @@ namespace PawAI.Garden.View
             return v;
         }
 
+        /// <summary>Đốm trứng = màu lông thật của bé sắp nở (cùng bảng màu với model).</summary>
+        private static Color EggFur(PetDna dna)
+        {
+            PetColor c = CoatLook.For(dna, EvolutionStage.Baby, AdultForm.None, default).Signature;
+            return new Color(c.R, c.G, c.B);
+        }
+
         private void Build(EggData egg)
         {
             _body = Prim.Group(transform, "Shell");
             // ổ rơm (model ngoài Resources/Garden/Props/Prop_EggNest, không có thì trứng đứng trên cỏ như cũ): trứng ngồi lọt vào lòng ổ
             if (PropModels.Mount("Prop_EggNest", Prim.Group(transform, "Nest")) != null)
                 _body.localPosition = Vector3.up * 0.07f;
-            Color fur = egg != null ? DnaVisuals.Fur(egg.Dna) : Prim.Hex("#F2D1A8");
+            Color fur = egg != null ? EggFur(egg.Dna) : Prim.Hex("#F2D1A8");
             Color shell = Color.Lerp(Color.white, fur, 0.25f);
             _sparkles = new Transform[4];
             for (int i = 0; i < _sparkles.Length; i++)

@@ -6,7 +6,8 @@ namespace PawAI.Pet.View
 {
     /// <summary>
     /// Model 3D theo tiến hóa (Phase 22): nạp đúng file của (loài, giai đoạn, hệ) theo <see cref="ModelCatalog"/>, rồi "mặc" DNA + cách nuôi lên:
-    ///  * màu lông DNA qua shader PawAI/ModelSkin (đổi vùng lông của texture, giữ sợi lông / sáng tối; model đã có hệ thì đổi nhẹ để giữ màu hệ);
+    ///  * bộ lông + mắt + dáng mặt / tai / đuôi theo DNA và phong cách ngầu / dễ thương (<see cref="CoatDress"/>: hoa văn, bụng sáng, chân / tai sẫm,
+    ///    tam thể, Xiêm...); model chưa nướng ảnh vùng lông thì chỉ tô 1 màu lông như trước;
     ///  * cỡ đầu, độ dài chân theo DNA (cố định cả đời); độ mập / săn chắc theo cách nuôi — bằng xương, lưới co giãn theo;
     ///  * bộ xương đọc ra <see cref="SculptSpec"/> để CreatureMotion (đi, chạy, nhảy, cào...) chạy như thân da liền.
     /// Model cần xương đúng tên chuẩn (SpeciesBones, như bộ xương thân da liền của loài); xương có xoay lúc nghỉ cũng được.
@@ -18,26 +19,27 @@ namespace PawAI.Pet.View
 
         private static Shader _skin;
 
-        /// <summary>Tìm prefab model cho (loài, giai đoạn, hệ); null = cả loài lẫn Mèo đều chưa có model nào.</summary>
-        public static GameObject Find(Species species, EvolutionStage stage, AdultForm form, out string file)
+        /// <summary>Tìm prefab model cho (loài, giai đoạn, hệ, phong cách); null = cả loài lẫn Mèo đều chưa có model nào.</summary>
+        public static GameObject Find(Species species, EvolutionStage stage, AdultForm form, out string file, PetStyle style = default)
         {
-            foreach (string n in ModelCatalog.Candidates(species, stage, form))
+            foreach (string n in ModelCatalog.Candidates(species, stage, form, style))
             {
                 GameObject go = Resources.Load<GameObject>(SpeciesModel.ExternalFolder + n);
                 if (go == null) continue;
                 file = n;
                 return go;
             }
-            if (BorrowCatWhenMissing && species != Species.Cat) return Find(Species.Cat, stage, form, out file);
+            if (BorrowCatWhenMissing && species != Species.Cat) return Find(Species.Cat, stage, form, out file, style);
             file = null;
             return null;
         }
 
         /// <summary>Nạp + mặc DNA. null = chưa có model (hoặc model thiếu xương đầu).</summary>
-        public static SpeciesModel.Built Load(PetDna dna, SpeciesBlueprint bp, EvolutionStage stage, AdultForm form, BodyLook body, Transform parent)
+        public static SpeciesModel.Built Load(PetDna dna, SpeciesBlueprint bp, EvolutionStage stage, AdultForm form, BodyLook body, Transform parent,
+                                              PetStyle style = default)
         {
             if (dna == null) return null;
-            GameObject prefab = Find((Species)dna.Species, stage, form, out string file);
+            GameObject prefab = Find((Species)dna.Species, stage, form, out string file, style);
             if (prefab == null) return null;
             GameObject go = Object.Instantiate(prefab, parent);
             go.name = "Model_" + file;
@@ -52,22 +54,23 @@ namespace PawAI.Pet.View
                 Object.Destroy(go);
                 return null;
             }
-            bool formModel = file.EndsWith("_" + form, System.StringComparison.Ordinal) && form != AdultForm.None;
+            bool formModel = form != AdultForm.None && ModelCatalog.FormOf(file) == form;
             // lông gốc luôn từ DNA: bản vẽ Adult+ đã pha 88% màu dạng vào ô Main, dùng nó thì mọi bé cùng hệ trùng màu,
             // rồi còn bị ngả thêm 30%/40% về màu hệ. Lấy màu lông lúc chưa có hệ (Teen) rồi mới ngả (Dat: DNA + 30%/40% màu hệ).
             string dnaFur = stage >= EvolutionStage.Adult ? BlueprintBuilder.For(dna, EvolutionStage.Teen, AdultForm.None).Color(ColorSlot.Main)
                                                          : bp?.Color(ColorSlot.Main);
-            Color fur = Paint(go, file, dnaFur, formModel, stage, form, b);
-            ModelLids.Attach(b, file, fur);   // mí mắt (chớp, lim dim, ngủ nhắm): gắn lúc xương còn dáng gốc, DNA co giãn đầu thì mí theo
+            CoatDress coat = CoatDress.Prepare(go, file, dna, stage, form, style, b);   // lúc xương còn dáng gốc, trước khi DNA co giãn xương
+            Color fur = Paint(go, file, dnaFur, formModel, stage, form, b, coat);
+            if (coat == null) ModelLids.Attach(b, file, fur);   // không có bộ lông DNA: mắt vẽ sẵn trong ảnh, chớp bằng tấm mí rời
             b.FaceRest = HeadAim.FaceRest(ModelLids.DataFor(file));   // Dat 17/12: model Teen+ gen sẵn đầu ngoái trái — đo từ 2 mắt để bù
-            Shape(b, dna, body, parent, ModelCatalog.ExtraGirth(stage, fileStage));
+            Shape(b, body, parent, ModelCatalog.ExtraGirth(stage, fileStage), coat?.Morph ?? MorphLook.For(dna, stage, form, style));
             Head(b, parent);
             return b;
         }
 
         // ------------------------------------------------------------------ màu
 
-        private static Color Paint(GameObject go, string file, string furHex, bool formModel, EvolutionStage stage, AdultForm form, SpeciesModel.Built b)
+        private static Color Paint(GameObject go, string file, string furHex, bool formModel, EvolutionStage stage, AdultForm form, SpeciesModel.Built b, CoatDress coat)
         {
             if (_skin == null) _skin = Shader.Find("PawAI/ModelSkin");
             Color fur = !string.IsNullOrEmpty(furHex) && PetColorUtil.TryHex(furHex, out Color c) ? c : Color.white;
@@ -92,6 +95,7 @@ namespace PawAI.Pet.View
                     m.SetColor("_FurColor", fur);
                     m.SetFloat("_TintAmount", 1f);   // model gốc lông nhạt: tô hết phần lông, phần có màu hệ (bão hoà) tự giữ
                     m.SetFloat("_GlowFromTex", formModel && form != AdultForm.Steel ? 1.6f : 0f);   // vệt lửa, trăng nước, vân vàng, trăng tím phát sáng; thép thì không
+                    coat?.Paint(m, b);
                     mats[i] = m;
                     b.Owned.Add(m);
                     b.Tint.Add(m);
@@ -108,14 +112,14 @@ namespace PawAI.Pet.View
         private static readonly string[] Girth = { SpeciesBones.Body, "waist", SpeciesBones.Chest };
         private static readonly string[] Legs = { SpeciesBones.LegFL, SpeciesBones.LegFR, SpeciesBones.LegBL, SpeciesBones.LegBR };
 
-        private static void Shape(SpeciesModel.Built b, PetDna dna, BodyLook body, Transform space, float extraGirth)
+        private static void Shape(SpeciesModel.Built b, BodyLook body, Transform space, float extraGirth, MorphLook morph)
         {
-            // đầu to / nhỏ (DNA)
+            // đầu to / nhỏ (DNA; dễ thương to thêm)
             Transform head = b.Bone(SpeciesBones.Head);
-            if (head != null) head.localScale *= 0.92f + dna.HeadSize / 15f * 0.16f;
+            if (head != null) head.localScale *= morph.Head;
 
-            // chân dài / ngắn (DNA): kéo dài các đốt chân, rồi nâng thân để bàn chân vẫn chạm đất
-            float legK = 0.9f + dna.LegLength / 15f * 0.2f;
+            // chân dài / ngắn (DNA; dễ thương lùn hơn, ngầu cao hơn): kéo dài các đốt chân, rồi nâng thân để bàn chân vẫn chạm đất
+            float legK = morph.Leg;
             float footBefore = LowestFoot(b, space);
             foreach (string leg in Legs)
             {
@@ -130,8 +134,8 @@ namespace PawAI.Pet.View
                 lift.position += space.TransformVector(new Vector3(0f, footBefore - footAfter, 0f));
 
             // mập (DNA + ăn nhiều, ít vận động) / săn chắc (tập nhiều): nở ngang thân, ngực nở hơn khi săn chắc; cổ, đầu, đuôi giữ nguyên
-            float girth = (0.95f + dna.Chubby / 15f * 0.1f) * (1f + 0.22f * body.Fat - 0.05f * body.Fit + extraGirth);
-            float chest = girth * (1f + 0.08f * body.Fit);
+            float girth = morph.Girth * (1f + 0.22f * body.Fat - 0.05f * body.Fit + extraGirth);
+            float chest = girth * (1f + 0.08f * body.Fit) * morph.Chest;
             Vector3 parentAbs = Vector3.one;
             foreach (string g in Girth)
             {

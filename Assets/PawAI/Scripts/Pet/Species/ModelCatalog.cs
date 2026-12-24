@@ -50,6 +50,37 @@ namespace PawAI.Pet
             return fallback;
         }
 
+        /// <summary>Hệ đọc từ tên file ("Cat_Adult_Fire_Cool" → Fire); không có thì None.</summary>
+        public static AdultForm FormOf(string file)
+        {
+            if (!string.IsNullOrEmpty(file))
+                foreach (string part in file.Split('_'))
+                    foreach (AdultForm f in Forms)
+                        if (part == f.ToString()) return f;
+            return AdultForm.None;
+        }
+
+        /// <summary>Đuôi tên của model làm riêng cho 1 hướng hình ảnh (không bắt buộc có): Cat_Teen_Cute, Cat_Adult_Fire_Cool...</summary>
+        public const string CuteSuffix = "_Cute", CoolSuffix = "_Cool";
+
+        public static bool IsStyled(string file) =>
+            file != null && (file.EndsWith(CuteSuffix, System.StringComparison.Ordinal) || file.EndsWith(CoolSuffix, System.StringComparison.Ordinal));
+
+        /// <summary>
+        /// Như <see cref="Candidates(Species, EvolutionStage, AdultForm)"/> nhưng xét phong cách trước: bé nghiêng hẳn về 1 hướng (từ 0,5) thì thử
+        /// model riêng của hướng đó ở đúng giai đoạn + hệ; chưa có file thì dùng model chung (được nắn + tô theo phong cách).
+        /// </summary>
+        public static List<string> Candidates(Species species, EvolutionStage stage, AdultForm form, PetStyle style)
+        {
+            List<string> list = Candidates(species, stage, form);
+            const float lean = 0.5f;
+            string exact = list[0];
+            bool cool = style.Cool >= lean, cute = style.Cute >= lean;
+            if (cute) list.Insert(0, exact + CuteSuffix);
+            if (cool) list.Insert(style.Cool >= style.Cute ? 0 : cute ? 1 : 0, exact + CoolSuffix);
+            return list;
+        }
+
         /// <summary>12 tên file của 1 loài (đủ bộ).</summary>
         public static List<string> FullSet(Species species)
         {

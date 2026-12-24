@@ -75,9 +75,9 @@ async function imageTex(url) {   // giải mã giữ nguyên RGB dưới alpha t
   if (texs[url]) return texs[url];
   const r = await fetch(url); if (!r.ok) throw new Error('thiếu ' + url);
   const i = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'flipY' });
-  const t = texture(i.width, i.height, null, { srgb: !/Detail|Noise|Caustic/.test(url), clamp: /Atlas/.test(url) });
+  const t = texture(i.width, i.height, null, { srgb: !/Detail|Noise|Caustic|_Coat|_Mark/.test(url), clamp: /Atlas/.test(url) });
   gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-  gl.texImage2D(gl.TEXTURE_2D, 0, /Detail|Noise|Caustic/.test(url) ? gl.RGBA8 : gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, i); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texImage2D(gl.TEXTURE_2D, 0, /Detail|Noise|Caustic|_Coat|_Mark/.test(url) ? gl.RGBA8 : gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, i); gl.generateMipmap(gl.TEXTURE_2D);
   if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
   return texs[url] = t;
 }
@@ -99,7 +99,7 @@ function ortho(r, n, f) { return [1 / r, 0, 0, 0, 0, 1 / r, 0, 0, 0, 0, -2 / (f 
 function invert(m) { const M = new THREE.Matrix4().set(...m).invert().elements; const o = []; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) o.push(M[c * 4 + r]); return o; }
 
 // ---------------------------------------------------------------- lưới
-const ATTR = { positionOS: [3, 0], normalOS: [3, 3], color: [4, 6], uv0: [2, 10], uv: [2, 10], uv1: [4, 12], uv3: [2, 12], opacity: [2, 12] };
+const ATTR = { positionOS: [3, 0], normalOS: [3, 3], color: [4, 6], uv0: [2, 10], uv: [2, 10], uv1: [4, 12], uv3: [2, 12], opacity: [2, 12], rest: [4, 12] };
 function bind(sh, m) {
   gl.bindBuffer(gl.ARRAY_BUFFER, m.vb);
   for (let i = 0; i < 12; i++) gl.disableVertexAttribArray(i);

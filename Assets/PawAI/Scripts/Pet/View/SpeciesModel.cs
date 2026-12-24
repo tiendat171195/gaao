@@ -44,6 +44,13 @@ namespace PawAI.Pet.View
             public readonly List<Renderer> Lids = new List<Renderer>();
             public readonly List<Material> LidMats = new List<Material>();
 
+            /// <summary>Model 3D có bộ lông DNA: vật liệu ModelSkin tự vẽ mắt (<see cref="CoatDress"/>) — chớp mắt bằng _Close, đồng tử bằng _EyeLook.x.</summary>
+            public readonly List<Material> PaintedEyes = new List<Material>();
+
+            /// <summary>Đồng tử, mống mắt, kẻ mắt, đốm sáng lúc bình thường + độ tự sáng của mống mắt.</summary>
+            public Vector4 EyeLook;
+            public float EyeGlow;
+
             /// <summary>Model 3D: hướng mặt lúc nghỉ đo từ 2 mắt (<see cref="HeadAim"/>) — chuyển động xoay bù cho bé nhìn thẳng.</summary>
             public System.Numerics.Quaternion FaceRest = System.Numerics.Quaternion.Identity;
 

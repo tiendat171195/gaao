@@ -195,3 +195,14 @@ blender -b --factory-startup --python Tools/Blender/eye_lids.py -- Cat_Teen --pr
 - `LIDS_WARN` báo chỗ nên xem ảnh (2 mắt dò ra lệch cỡ, vùng mắt không ăn xương đầu). Không thấy cặp mắt thì script in các cụm màu mắt tìm được; đặt `DEBUG = True` để in hết.
 - Mắt phía đầu quay đi hay bị dò hụt mép ngoài: script tự nới cho bằng mắt kia. Model có pháp tuyến lật vào trong (Cat_Ultimate_Water) vẫn chạy.
 - `BlinkTests.Lid_ShippedFiles_AllCatModelsHaveGoodLids` kiểm tra cả 12 file đi kèm.
+
+## Ảnh vùng lông cho model Hunyuan (DNA hiện trên lông)
+
+Model gen chỉ có 1 ảnh màu kem trơn. `coat_masks.py` nướng thêm 2 ảnh số liệu cùng UV, `Resources/ModelTextures/<model>_Coat.png` và `<model>_Mark.png`: đâu là lông được đổi màu, bụng, bàn chân, chóp tai, vằn, đốm, mặt nạ, vệt trắng (nghĩa từng kênh ghi ở đầu script). Chạy **sau** `eye_lids.py` vì cần khung mắt, và chạy lại mỗi khi model đổi:
+
+```bash
+blender -b --factory-startup --python Tools/Blender/coat_masks.py -- Cat_Teen
+blender -b --factory-startup --python Tools/Blender/coat_masks.py -- --all
+```
+
+Thiếu 1 trong 2 ảnh hoặc thiếu file mí thì game tự quay về cách cũ: nhuộm 1 màu, không có hoa văn. Xem kết quả ngoài Unity bằng `Tools/PetPreview`.

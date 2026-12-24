@@ -1,0 +1,18 @@
+{ "name": "ngau_nhien_cu", "cols": 8, "gap": 0.95, "row": 1.1, "pets": [
+  {"seed": 1, "old": true},
+  {"seed": 2, "old": true},
+  {"seed": 3, "old": true},
+  {"seed": 4, "old": true},
+  {"seed": 5, "old": true},
+  {"seed": 6, "old": true},
+  {"seed": 7, "old": true},
+  {"seed": 8, "old": true},
+  {"seed": 9, "old": true},
+  {"seed": 10, "old": true},
+  {"seed": 11, "old": true},
+  {"seed": 12, "old": true},
+  {"seed": 13, "old": true},
+  {"seed": 14, "old": true},
+  {"seed": 15, "old": true},
+  {"seed": 16, "old": true}
+] }

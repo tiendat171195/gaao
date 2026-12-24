@@ -345,6 +345,13 @@ namespace PawAI.App
                 GUILayout.Label("tập " + Row(eb.Training) + " · tập tính " + Row(eb.Habit) + " · bé muốn " + Row(eb.Desire), _small);
             }
             GUILayout.Label("Điểm tập: " + evo.Training, _small);
+            GUILayout.Label("Phong cách: " + evo.Look.Style + (PetStyleRules.Force.HasValue ? " (ép)" : ""), _small);
+            GUILayout.BeginHorizontal();   // xem 2 hướng hình ảnh ngay, không phải nuôi vài ngày
+            if (GUILayout.Button("Theo cách nuôi", _button)) PetStyleRules.Force = null;
+            if (GUILayout.Button("Dễ thương", _button)) PetStyleRules.Force = new PetStyle(1f, 0f);
+            if (GUILayout.Button("Ngầu", _button)) PetStyleRules.Force = new PetStyle(0f, 1f);
+            if (GUILayout.Button("Cả 2", _button)) PetStyleRules.Force = new PetStyle(1f, 1f);
+            GUILayout.EndHorizontal();
             GUILayout.Label(evo.Stats.ToString(), _small);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("+10 Sức", _button)) evo.Training.Add(TrainingAxis.Strength, 10f);
@@ -371,6 +378,7 @@ namespace PawAI.App
         private int _idleTry, _attackTry;
         private bool _guardTry;
         private static int _habitTry;
+        private static PetDna _realDna;
 
         /// <summary>Thử động tác của bé (Mèo ở Phase 1) + tập tính vườn. Đổi loài / biến thể chỉ hiện khi bật đủ 12 loài (Phase 2+).</summary>
         private void DrawMoves()
@@ -389,6 +397,25 @@ namespace PawAI.App
                 if (GUILayout.Button("Biến thể ▶", _button)) SetSpecies(p, (int)def.Id, (p.Dna.Variant + 1) % def.Variants.Length);
                 GUILayout.EndHorizontal();
             }
+            GUILayout.BeginHorizontal();   // xem bộ lông / mắt / dáng của DNA khác ngay trên bé (nhớ DNA thật để trả lại)
+            if (GUILayout.Button("DNA ngẫu nhiên", _button))
+            {
+                _realDna = _realDna ?? p.Dna;
+                p.Dna = DnaGenerator.Random(new SeededRandom((ulong)DateTime.UtcNow.Ticks), _realDna.Gen, (Species)_realDna.Species);
+                ApplyDna(p);
+            }
+            if (GUILayout.Button("Giống ▶", _button))
+            {
+                _realDna = _realDna ?? p.Dna.Clone();
+                SetSpecies(p, p.Dna.Species, (p.Dna.Variant + 1) % def.Variants.Length);
+            }
+            if (_realDna != null && GUILayout.Button("Trả DNA thật", _button))
+            {
+                p.Dna = _realDna;
+                _realDna = null;
+                ApplyDna(p);
+            }
+            GUILayout.EndHorizontal();
             GUILayout.Label(PawAI.Battle.SpeciesSkills.StyleLine(BattleSession.KitOf(S.Get<EvolutionService>())), _small);
             PetController pc = SceneFlow.Garden != null ? SceneFlow.Garden.Pet : null;
             var sa = pc != null ? pc.Avatar as SpeciesAvatar : null;

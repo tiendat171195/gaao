@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G66)
+## 2. Số liệu & giả định (G1–G67)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -1090,25 +1090,37 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Đêm:** sao, ngân hà, trăng; đèn đường rọi sáng thật; xóm nhà dưới thung lũng lên đèn, in vệt vàng xuống hồ. **Mưa:** mây xám kéo kín, đường và gỗ ướt, bé ngậm 1 lá sen che đầu, giọt mưa nảy trên lá.
   - **Mặt nước soi cảnh thật** (`WaterMirror`): ghi 1 ảnh vòng bờ lúc dựng cảnh rồi shader dò tia phản chiếu trong ảnh đó, không cần camera phụ. Dùng cho ao sen và hồ thung lũng.
   - **Nhẹ máy:** cỏ dựng dần quanh bé ở luồng nền, đi qua thì huỷ (`WalkGrassView`); rời chuyến đi hay trận đấu thì trả bộ nhớ (`MemorySweep`). Đếm ngoài Unity: khúc nặng nhất (hầm anh đào) ~314.000 tam giác / 171 lượt vẽ, đa số khúc khác dưới 250.000 / 140. Máy yếu: 1 đèn đường thay vì 2, cỏ hoa tắt gần hơn, mưa thưa hơn, độ nét cảnh tự hạ (G64).
+- **G67 · DNA hiện rõ trên model mèo + 2 hướng Dễ thương / Ngầu (24/12/2026, `Pet/Look/`, `Pet/View/CoatDress.cs`, shader `PawAI/ModelSkin`, `Tools/Blender/coat_masks.py`).** Dat: "Hiện tôi chỉ thấy mỗi thú trắng, chưa thấy dna… Có 2 hướng xây dựng hình ảnh là hướng ngầu (theo hướng chiến đấu) và dễ thương (theo hướng chăm sóc). Tất nhiên vẫn có thể có cả 2."
+  - **Mỗi gene đều thấy được** trên cả 12 model (bảng gene ở mục 3): màu lông 3 gene, vằn / đốm, bụng sáng, chân và tai sẫm, mặt nạ / vệt trắng / má đốm, màu và dáng mắt, kiểu tai, kiểu đuôi, cỡ đầu, dài chân, độ mập, màu mũi. DNA không đổi, mã cũ vẫn đọc được. Gene sừng và cánh chưa hiện trên model mèo: sừng, cánh là của hệ.
+  - **6 giống mèo khác hẳn nhau:** Mướp (đủ dải màu), Tam Thể (mảng cam + đen, mỗi bé 1 kiểu mảng), Xiêm (chóp sẫm, mắt lam), Mun (đen nhung, mắt vàng, có bé "tuxedo"), Tuyết (trắng có ánh màu, có bé 2 mắt 2 màu), Linh Miêu (lốm đốm, bờm má, túm lông tai).
+  - **Phong cách theo cách nuôi** (`PetStyleRules`), 2 thang 0..1 độc lập, chỉ đổi hình, không đổi chỉ số:
+    - Dễ thương = điểm Chăm sóc × mức chăm 7 ngày. Bé con sẵn 0,6, lớn dần còn 0,45 / 0,25 / 0,1. Mắt to, đồng tử + đốm sáng to, má hồng phúng phính, mõm ngắn, đầu to, chân ngắn, lông tơ.
+    - Ngầu = điểm Sức mạnh + Tốc độ. Bé con tối đa 0,35, Child 0,6, Teen 0,85, Adult 1. Mày cau, đồng tử khe, kẻ mắt, vệt chiến binh màu hệ, ngực nở, chân dài, tai cao, hoa văn đậm.
+    - Tập khoảng 80 điểm 1 hướng (chừng 3 ngày) là đi được 63% quãng đường. Nuôi cả 2 thì có cả 2: mắt to nhưng mày sắc, má tròn có vệt chiến binh.
+    - Đối thủ trong đấu trường: hơi ngả về ngầu.
+  - **Mắt và mũi vẽ bằng shader** đè lên mắt vẽ sẵn: đổi được màu, dáng, chớp mắt; đồng tử to nhỏ theo tâm trạng.
+  - **Model riêng cho từng hướng** (`Cat_Teen_Cute`, `Cat_Adult_Fire_Cool`…) không bắt buộc: có file thì game tự dùng khi bé nghiêng từ 0,5. Prompt ở `Docs/MODELS_TODO.md` mục 6.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 
-| Gene | Khoảng | Bit | Ghi chú |
-|---|---|---|---|
-| Gen | 1..15 | 4 | 1 = Gen 1, 2 = Gen 2 |
-| EyeShape | 0..5 | 3 | Round, Almond, Cat, Sleepy, Puppy, Sharp |
-| EyeColor | 0..11 | 4 | bảng 12 màu |
-| FurHue / FurSat / FurVal | 0..63 / 0..7 / 0..7 | 6+3+3 | màu lông HSV |
-| BellyTone | 0..3 | 2 | vùng bụng / mõm sáng |
-| Pattern + PatternHue | 0..2 / 0..7 | 2+3 | Solid, Stripes, Spots |
-| Ear | 0..3 | 2 | Pointed, Round, Folded, Fin |
-| HornCount + Horn | 0..3 / 0..2 | 2+2 | Straight, Long, Curved |
-| Tail | 0..4 | 3 | Fox, Tuft, Puff, Fin, Curl |
-| HeadSize / Chubby / LegLength | 0..15 | 4+4+4 | → blendshape head_big / body_chubby / legs_long |
-| PawsDark / EarTipDark | 0..3 | 2+2 | chân / chóp tai sẫm |
-| Species / Variant | 0..31 / 0..7 | 5+3 | Phase 19: loài (12 loài) + biến thể (6 / loài) |
-| Mouth / Accent / Face | 0..3 / 0..7 / 0..3 | 2+3+2 | Phase 19: nanh / lưỡi / kiểu mỏ · màu nhấn · hoa văn mặt |
-| Wing / Size | 0..3 / 0..3 | 2+2 | Phase 19: sải cánh · cỡ người (mã DNA 4 nhóm, xem `Docs/SPECIES_SPEC.md`) |
+Cột "Trên model mèo" là thứ người chơi thấy từ 24/12/2026 (G67).
+
+| Gene | Khoảng | Bit | Ghi chú | Trên model mèo |
+|---|---|---|---|---|
+| Gen | 1..15 | 4 | 1 = Gen 1, 2 = Gen 2 | — |
+| EyeShape | 0..5 | 3 | Round, Almond, Cat, Sleepy, Puppy, Sharp | 6 dáng mắt: độ mở, độ xếch, đồng tử |
+| EyeColor | 0..11 | 4 | bảng 12 màu | 12 màu mống mắt (Xiêm: 4 sắc lam, Mun: 4 sắc vàng) |
+| FurHue / FurSat / FurVal | 0..63 / 0..7 / 0..7 | 6+3+3 | màu lông HSV | 12 màu mốc pha mượt thành vòng · nhạt → rực · than → sáng |
+| BellyTone | 0..3 | 2 | vùng bụng / mõm sáng | 0 không có → 3 cằm, ngực, bụng, tất chân trắng |
+| Pattern + PatternHue | 0..2 / 0..7 | 2+3 | Solid, Stripes, Spots | vằn mờ / vằn rõ / đốm · hoa văn ngả ấm → lạnh |
+| Ear | 0..3 | 2 | Pointed, Round, Folded, Fin | nhọn dài · tròn · cụp · loe có túm lông |
+| HornCount + Horn | 0..3 / 0..2 | 2+2 | Straight, Long, Curved | chưa hiện (sừng theo hệ) |
+| Tail | 0..4 | 3 | Fox, Tuft, Puff, Fin, Curl | cáo · chùm ở chóp · xù · thon nhọn · đều |
+| HeadSize / Chubby / LegLength | 0..15 | 4+4+4 | → blendshape head_big / body_chubby / legs_long | đầu ±11% · thân −8…+9% + má · chân ±14% |
+| PawsDark / EarTipDark | 0..3 | 2+2 | chân / chóp tai sẫm | tất chân sẫm · chóp tai + chóp đuôi sẫm |
+| Species / Variant | 0..31 / 0..7 | 5+3 | Phase 19: loài (12 loài) + biến thể (6 / loài) | 6 giống mèo (G67) |
+| Mouth / Accent / Face | 0..3 / 0..7 / 0..3 | 2+3+2 | Phase 19: nanh / lưỡi / kiểu mỏ · màu nhấn · hoa văn mặt | màu mũi + độ dài mõm · màu vệt chiến binh khi chưa có hệ · mặt nạ / vệt trắng / má đốm |
+| Wing / Size | 0..3 / 0..3 | 2+2 | Phase 19: sải cánh · cỡ người (mã DNA 4 nhóm, xem `Docs/SPECIES_SPEC.md`) | cánh chưa hiện · cỡ người |
 
 ## 4. Bộ thú Gen 1 — 5 dạng Adult
 

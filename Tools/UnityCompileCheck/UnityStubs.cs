@@ -387,9 +387,12 @@ namespace UnityEngine
         public void GetVertices(List<Vector3> vertices) { }
         public void SetNormals(List<Vector3> inNormals) { }
         public Rendering.IndexFormat indexFormat { get; set; }
+        public int[] GetTriangles(int submesh) => new int[0];
+        public void SetTriangles(int[] triangles, int submesh) { }
         public void RecalculateBounds() { }
         public void RecalculateNormals() { }
         public Vector3[] vertices { get; set; }
+        public Vector3[] normals { get; set; }
         public Vector2[] uv { get; set; }
         public int[] triangles { get; set; }
         public void SetColors(List<Color> inColors) { }
@@ -555,7 +558,7 @@ namespace UnityEngine
         public Vector2 size => default;
     }
 
-    public struct Matrix4x4 { public static Matrix4x4 Scale(Vector3 vector) => default; public static Matrix4x4 Translate(Vector3 vector) => default; public static Matrix4x4 TRS(Vector3 pos, Quaternion q, Vector3 s) => default; public Vector3 MultiplyPoint3x4(Vector3 point) => point; public Matrix4x4 inverse => this; public static Matrix4x4 operator *(Matrix4x4 a, Matrix4x4 b) => a; }
+    public struct Matrix4x4 { public static Matrix4x4 Scale(Vector3 vector) => default; public static Matrix4x4 Translate(Vector3 vector) => default; public static Matrix4x4 TRS(Vector3 pos, Quaternion q, Vector3 s) => default; public Vector3 MultiplyPoint3x4(Vector3 point) => point; public Vector3 MultiplyVector(Vector3 vector) => vector; public Matrix4x4 inverse => this; public static Matrix4x4 operator *(Matrix4x4 a, Matrix4x4 b) => a; }
 
     public enum FontStyle { Normal, Bold, Italic, BoldAndItalic }
 
@@ -739,6 +742,7 @@ namespace UnityEngine
         public Vector3 size { get; set; }
         public Vector3 extents { get; set; }
         public void Expand(float amount) { }
+        public void Expand(Vector3 amount) { }
         public void Encapsulate(Bounds bounds) { }
         public Vector3 min => default;
         public Vector3 max => default;

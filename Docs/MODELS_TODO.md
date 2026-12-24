@@ -8,7 +8,7 @@ Soát ngày **23/12/2026** trên `claude/element-habits`, sau khi làm lại vư
 
 | Nhóm | Tổng ô | Đã có model | Còn dựng bằng code |
 |---|---|---|---|
-| Mèo (`Pets/Species`) | 12 | 12 | 0 |
+| Mèo (`Pets/Species`) | 12 | 12 | 0. Có thể gen thêm bản riêng Dễ thương / Ngầu, không bắt buộc (mục 6) |
 | Đồ vật (`Garden/Props`) | 85 | 66 | 19: 8 món vườn rau (bản code có lá thật, mục 4), 3 dùng chung model khác (mục 2), 8 đang ẩn (mục 3) |
 | Cảnh vật (`Garden/Models`) | 34 | 2 (`House_FoodHut`, `Plant_Mushroom`) | 32: bản code làm lại 23/12, đẹp hơn model gen đợt trước (mục 4) |
 | Quái (`Battle/Monsters`) | 10 | 7 | 3 (chỉ gặp ở Leo tháp; 22/12 đã dựng lại thành lưới da liền, không bắt buộc gen) |
@@ -91,3 +91,52 @@ front three-quarter view, plain white background, soft even lighting, no baked l
 - Đặt tên GLB đúng cột "Tên file", đẩy lên `raw-glb` (`Art/RawGlb/`) hoặc gửi qua chat.
 - Gắn đồ vật: `blender -b --factory-startup -P Tools/Blender/garden_slots.py -- fit <glb> <Tên> <ra.fbx> Tools/Blender/garden_templates/prop_slots.json`
   (tách phần thêm `--split`, ví dụ ở `Docs/RAW_GLB.md`).
+
+## 6. Mèo bản riêng cho 2 hướng Dễ thương / Ngầu (24/12, không bắt buộc)
+
+12 model đang có đã mặc được DNA và nắn được theo 2 hướng (GDD G67, ảnh `Docs/art/20_phong_cach_ngau_de_thuong.jpg`). Nắn lưới chỉ đổi được mắt, má, tai, ngực, chân;
+muốn khác hẳn về dáng (mèo bông tròn xoe, mèo chiến binh cơ bắp) thì gen thêm bản riêng. **Code đã có chỗ nạp:** bé nghiêng về hướng nào từ 0,5 trở lên thì game tìm file có đuôi
+`_Cute` / `_Cool` trước, chưa có thì dùng model chung. Gen được con nào thả con đó, không cần đủ bộ.
+
+Thứ tự nên gen (làm 2 con đầu, xem trong game có đáng không rồi mới gen tiếp):
+
+| # | Tên file | Phần riêng (`{PHẦN RIÊNG}`) |
+|---|---|---|
+| 1 | `Cat_Teen_Cute` | `teen kitten, chubby round cheeks, tiny short muzzle, short stubby legs with big round paws, fluffy round chest, thick fluffy tail, sweet gentle face` |
+| 2 | `Cat_Teen_Cool` | `teen cat, lean athletic body, long strong legs, broad chest with a short pointed fur ruff, tall sharp ears, angular cheekbones, confident fierce look, sleek tail` |
+| 3 | `Cat_Baby_Cute` | `baby kitten, extra big round head, tiny round body like a mochi, very short stubby legs, extra fluffy cheeks, small rounded ears` |
+| 4 | `Cat_Adult_<Hệ>_Cute` | câu của hệ ở bảng dưới + `, round chubby body, short legs, big fluffy cheeks, small rounded element parts` |
+| 5 | `Cat_Adult_<Hệ>_Cool` | câu của hệ ở bảng dưới + `, muscular athletic body, broad chest, long legs, sharp angular element parts, heroic battle-ready look` |
+| 6 | `Cat_Ultimate_<Hệ>_Cute`, `Cat_Ultimate_<Hệ>_Cool` | câu Ultimate ở `Docs/MODEL_GEN_PLAN.md` mục 4 + đuôi như dòng 4 / 5 |
+
+`<Hệ>` là `Fire`, `Water`, `Light`, `Steel`, `Shadow`. Bé Baby nào cũng dễ thương từ 0,6 nên `Cat_Baby_Cute` có mặt là thay luôn `Cat_Baby`
+(Child dùng chung khi được chăm). Không cần `Cat_Baby_Cool`: bé Baby không bao giờ tới mức ngầu 0,5, Child thì phải tập chiến đấu rất nhiều.
+
+| Hệ | Câu của hệ |
+|---|---|
+| Fire | `FIRE element adult cat, two curved black horns with glowing orange tips, flame-shaped tail tip attached to the tail` |
+| Water | `WATER element adult cat, small fin behind each ear, fish-fin tail tip attached to the tail, a small crescent-moon gem on the forehead` |
+| Light | `LIGHT element adult cat, a golden crest on the forehead, small feathered golden wings folded against the back` |
+| Steel | `STEEL element adult cat, silver armor plates fitted tightly on the back, shoulders and forehead, metal rings around the tail` |
+| Shadow | `SHADOW element adult cat, dark purple ear tips and tail tip, glowing purple crescent marks on the legs` |
+
+Prompt khung (Gemini ra ảnh nền trắng trước, rồi Hunyuan 3D web Image to 3D như các đợt trước):
+
+```text
+Stylized chibi fantasy cat for a 3D mobile pet game, quadruped, {PHẦN RIÊNG},
+smooth short plush fur, the whole coat is one plain pale cream color with no stripes, no spots, no darker paws, no darker ears,
+only the element parts are colored, two large round open eyes looking straight at the viewer, small pink nose, closed mouth, no whiskers,
+full body, single character, standing neutral pose on all four legs, legs clearly separated, head facing straight forward,
+tail raised and not touching the body, front three-quarter view, plain white background, soft even lighting,
+no shadow, 3D render style, no floating objects, no particles, no ground, no text
+```
+
+Khác prompt cũ ở 4 chỗ, đều rút ra từ lỗi của bộ hiện tại:
+
+- **Lông kem trơn cả con**, kể cả chân và tai: hoa văn, chân sẫm, chóp tai do DNA tô. Vẽ sẵn thì bé nào cũng dính.
+- **Mắt tròn, mở to, nhìn thẳng:** game vẽ lại mắt đè lên (màu, dáng, đồng tử, chớp mắt), nên cần đúng vị trí chứ không cần đẹp. Đừng gen mắt nheo hay mắt giận, bản Ngầu cũng vậy.
+- **Đầu nhìn thẳng trước mặt:** các bản Teen trở lên đang quay đầu sẵn nên phải bù bằng code.
+- **Không ria mép:** ria gen ra thành que dày, dính cả màu má hồng và vệt chiến binh.
+
+Hunyuan: có texture, khoảng 50k mặt, xuất GLB, xoay xem 4 phía như mục 5. Đặt đúng tên file, đẩy lên `raw-glb` hoặc gửi qua chat. Phần còn lại mình làm:
+`meshy_rig.py` (xương) → tách `_Albedo.jpg` → `eye_lids.py` (khung mắt) → `coat_masks.py` (vùng lông) → xem bằng `Tools/PetPreview`.

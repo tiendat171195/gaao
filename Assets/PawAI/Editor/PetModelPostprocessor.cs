@@ -14,7 +14,8 @@ namespace PawAI.EditorTools
     {
         // 2 (Dat 17/12): dọn trọng số đuôi loang vào mông (PawAI.Pet.TailSkin) — đổi số để Unity nhập lại các model mèo
         // 3 (Dat 22/12): bật Read/Write — bóng mờ lúc lướt né / đỡ đòn trên tháp chụp lưới bé bằng BakeMesh, bản build đọc được lưới
-        public override uint GetVersion() => 3;
+        // 4 (24/12): lật lại mảng lưới quay mặt vào trong (Cat_Ultimate_Water: thân thủng, nhìn xuyên vào ruột)
+        public override uint GetVersion() => 4;
 
         private void OnPreprocessModel()
         {
@@ -34,6 +35,8 @@ namespace PawAI.EditorTools
                 if (f.sharedMesh != null) parts.Add((f.sharedMesh, toRootInv * f.transform.localToWorldMatrix));
             if (parts.Count == 0) return;
             foreach (var r in root.GetComponentsInChildren<SkinnedMeshRenderer>(true)) TidyTail(r, root.transform);
+
+            foreach (var (mesh, _) in parts) FixInsideOut(mesh);
 
             // khung chung cho mọi mảnh lưới của con thú (mắt, thân... cùng một hệ tọa độ)
             var verts = new List<Vector3>();
@@ -67,6 +70,35 @@ namespace PawAI.EditorTools
                 }
                 mesh.SetUVs(3, rest);
             }
+        }
+
+        /// <summary>Lưới có mảng quay mặt vào trong: lật lại (PawAI.Pet.MeshWinding). Đơn vị đo theo cỡ lưới nên mét hay xen-ti-mét đều được.</summary>
+        private static void FixInsideOut(Mesh mesh)
+        {
+            Vector3[] v = mesh.vertices, n = mesh.normals;
+            Vector3 size = mesh.bounds.size;
+            float unit = 1f / Mathf.Max(1e-6f, Mathf.Max(size.x, Mathf.Max(size.y, size.z)));
+            var pos = new System.Numerics.Vector3[v.Length];
+            for (int i = 0; i < pos.Length; i++) pos[i] = N(v[i] * unit);
+            int[] all = mesh.triangles;   // mọi mảnh vật liệu nối tiếp nhau, đúng thứ tự subMesh
+            int flipped = PawAI.Pet.MeshWinding.Repair(pos, all);
+            if (flipped == 0) return;
+            for (int s = 0, at = 0; s < mesh.subMeshCount; s++)
+            {
+                var t = new int[mesh.GetTriangles(s).Length];
+                System.Array.Copy(all, at, t, 0, t.Length);
+                at += t.Length;
+                mesh.SetTriangles(t, s);
+            }
+            if (n != null && n.Length == v.Length)
+            {
+                var nn = new System.Numerics.Vector3[n.Length];
+                for (int i = 0; i < nn.Length; i++) nn[i] = N(n[i]);
+                PawAI.Pet.MeshWinding.FixNormals(pos, all, nn);
+                for (int i = 0; i < nn.Length; i++) n[i] = new Vector3(nn[i].X, nn[i].Y, nn[i].Z);
+                mesh.normals = n;
+            }
+            Debug.Log("[PawAI] " + mesh.name + ": lật lại " + flipped + " mặt quay vào trong");
         }
 
         /// <summary>

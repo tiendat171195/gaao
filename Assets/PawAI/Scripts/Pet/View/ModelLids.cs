@@ -91,11 +91,13 @@ namespace PawAI.Pet.View
         /// <summary>Đặt độ nhắm (0 = mở, 1 = nhắm) cho mọi mí; mở thì tắt renderer.</summary>
         public static void Apply(SpeciesModel.Built b, float close, ref float shown)
         {
-            if (b == null || b.Lids.Count == 0) return;
+            if (b == null || b.Lids.Count + b.PaintedEyes.Count == 0) return;
             close = Mathf.Clamp01(close);
             if (Mathf.Abs(close - shown) < 0.004f) return;
             shown = close;
             bool on = close > EyeLidData.MinClose;
+            foreach (Material m in b.PaintedEyes)   // mắt vẽ bằng shader (bộ lông DNA): mí khép ngay trong shader
+                if (m != null) m.SetFloat(CloseId, on ? close : 0f);
             for (int i = 0; i < b.Lids.Count; i++)
             {
                 if (b.Lids[i] == null) continue;

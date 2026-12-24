@@ -143,6 +143,9 @@ namespace PawAI.Pet
         /// </summary>
         public int StageHint;
 
+        /// <summary>Phong cách hình ảnh theo cách nuôi: dễ thương (chăm sóc) / ngầu (chiến đấu), 0..1 mỗi hướng (24/12/2026).</summary>
+        public PetStyle Style;
+
         public BodyLook Body => new BodyLook { Fat = Fat, Fit = Fit, Size = Size > 0f ? Size : 1f };
 
         public void SetBody(BodyLook b)
@@ -411,7 +414,7 @@ namespace PawAI.Pet
         /// </summary>
         public static GrowthLook LookOf(EvolutionStage stage, AdultForm form, EvolutionConfig c)
         {
-            var look = new GrowthLook { StageHint = (int)stage + 1 };
+            var look = new GrowthLook { StageHint = (int)stage + 1, Style = PetStyleRules.OfStage(stage) };
             switch (stage)
             {
                 case EvolutionStage.Child:
@@ -440,6 +443,7 @@ namespace PawAI.Pet
             PetGrowth g = pet.Growth;
             look.StageHint = (int)g.Stage + 1;
             look.SetBody(LifestyleRules.Body(g.Life));
+            look.Style = PetStyleRules.Of(g);
             double age = GrowthDays(g);
             if (g.Stage >= EvolutionStage.Adult && g.Form != AdultForm.None)
             {

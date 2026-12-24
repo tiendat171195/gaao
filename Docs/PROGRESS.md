@@ -826,6 +826,13 @@
 
 ## Tiếp theo
 
+- **Dat thử mèo có DNA trong Unity (24/12, nhánh claude/awesome-brown-sb8zd0):**
+  1. Pull, mở Unity: lần đầu nhập lại 12 model mèo + 24 ảnh vùng lông + biên dịch shader `ModelSkin`, hơi lâu. Mèo hồng tím thì gửi dòng lỗi shader trong Console.
+  2. **Bé đang nuôi sẽ đổi màu** vì DNA giờ mới hiện ra (mã DNA và chỉ số không đổi).
+  3. DEV ▸ **DNA ngẫu nhiên** bấm 10–20 lần, **Giống ▶** xem đủ 6 giống, **Trả DNA thật** để về bé cũ. Bé nào nhìn vẫn trắng trơn hoặc loang lổ thì chụp kèm mã DNA.
+  4. DEV ▸ Phong cách: Dễ thương / Ngầu / Cả 2 / Theo cách nuôi. Xem ở Baby, Teen và 1–2 hệ Adult.
+  5. Xem mắt lúc chớp, ngủ, vui, sợ: mắt vẽ đè có khớp chỗ, có hở viền mắt cũ không. Xem tai cụp và đuôi xù lúc bé chạy, nằm.
+  6. Ghi fps ở vườn và trong trận tháp (2 mèo) trên máy tầm trung.
 - **Dat thử Đi dạo mới trong Unity (23/12, nhánh claude/element-habits):**
   1. Pull, mở Unity, chạy **PawAI ▸ Setup Project** nếu chưa chạy từ lần làm vườn. Lần đầu nhập thêm ảnh lá `FoliageWild` + 3 model mới + 11 tiếng nên hơi lâu. Cảnh hồng tím thì gửi dòng lỗi shader trong Console.
   2. **Đi hết 1 chuyến ban ngày:** biển gỗ ▸ Đi dạo. Xem camera sau lưng bé, cỏ có hiện ra trễ hay nhấp nháy không, 2 nút ngã rẽ có tên lối.
@@ -1315,3 +1322,13 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **24/12/2026 — Hết "thú trắng", DNA hiện rõ trên cả 12 model mèo, 2 hướng Dễ thương / Ngầu** (Dat: "Hiện tôi chỉ thấy mỗi thú trắng, chưa thấy dna… làm nét phần model cho thú. Có 2 hướng… ngầu… và dễ thương… vẫn có thể có cả 2"; GDD G67, ảnh `Docs/art/19`–`22`):
+  - **Vì sao trắng:** (1) shader nhận ra vùng lông bằng ngưỡng đo trên ảnh sRGB nhưng game đọc ảnh ở không gian Linear, nên phần lớn lông không được nhuộm; (2) 4 trong 6 màu lông của mèo gần như trắng; (3) model gen không có hoa văn, đa số gene không nối vào đâu.
+  - **Bộ lông:** `coat_masks.py` nướng cho mỗi model 2 ảnh vùng (lông, bụng, chóp, vằn, đốm, mặt nạ, vệt trắng) theo xương nên hoa văn không đứt ở đường nối ảnh. `CoatLook` đổi DNA thành màu, shader `ModelSkin` tô, vẽ lại mắt + mũi, má hồng, vệt chiến binh.
+  - **Dáng:** `ModelMorph` nắn bản sao lưới của từng bé: 4 kiểu tai, 5 kiểu đuôi, má, mõm, cỡ mắt, gờ mày, bờm cổ.
+  - **2 hướng:** `PetStyleRules` tính từ điểm Chăm sóc và Sức mạnh + Tốc độ. Bảng DEV ép được để xem.
+  - **Trứng** lốm đốm theo màu lông thật của bé.
+  - **Sửa kèm:** `Cat_Ultimate_Water` có 10.026 / 13.999 mặt lưới quay vào trong (Steel 83, Shadow 10), giờ tự lật lại lúc nhập (`MeshWinding`); bé mập lên / săn lại từ từ thì trước đây không bao giờ dựng lại dáng vì mốc so sánh bị ghi đè mỗi khung hình.
+  - **Dung lượng:** 24 ảnh PNG thêm ~20 MB vào repo; trong game nén ASTC khoảng 1,5 MB mỗi model, chỉ nạp model đang dùng.
+  - **Công cụ:** `Tools/PetPreview` vẽ mèo ngoài Unity bằng luật + shader của game.
+  - Test: 1509 logic + 10 server qua; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình là vẽ thử bằng WebGL ở dáng đứng nghỉ, chưa xem lúc bé cử động, chưa đo fps.
