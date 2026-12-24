@@ -1336,7 +1336,7 @@
   - **Vật cứng:** vườn hỏi collider quanh bé; đi dạo (gốc cây, đá, biển, cột đèn), săn, tháp thì cảnh tự đăng ký vật cản (`MotionSolids`). Chỗ đứng của bé vẫn do luật cũ quyết định, phần này chỉ giữ đầu, đuôi, chân khỏi thò qua. Đang ngồi xích đu thì tạm bỏ qua.
   - **Đo bằng số trên 12 model** (`Tools/PetPreview`, khoá `log` và `pops`): vào tường 0 mm ở gần hết các dáng (nhiều nhất 8 mm); đi, chạy, nhảy lún đất dưới 1 cm; nằm lún 1–5 cm vào thảm cỏ. Khớp bật trong 1 khung từ tối đa 210 mm còn dưới 30 mm lúc nằm / xoay / đi; lúc tiếp đất ở `Cat_Ultimate_Steel` và `Cat_Ultimate_Water` vẫn còn chỗ 40–90 mm.
   - **Muốn hơn nữa phải có model mới:** lưới hiện là 1 khối liền nên cánh của Ultimate Ánh Sáng chưa vỗ được, ngón chân và vuốt chưa xoè riêng, hàm chỉ há 1/3.
-  - Test: 1540 logic (31 test mới trong `BodyMotionTests`) + 10 server qua; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt.
+  - Test: 1552 logic (31 test mới trong `BodyMotionTests`; đã gộp bản vườn rau, bãi cát cùng ngày) + 10 server qua; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt.
   - Chưa chạy trong Unity thật, chưa đo fps. Phim và ảnh là vẽ thử bằng WebGL với đúng mã chuyển động + shader của game.
 - **24/12/2026 — Hết "thú trắng", DNA hiện rõ trên cả 12 model mèo, 2 hướng Dễ thương / Ngầu** (Dat: "Hiện tôi chỉ thấy mỗi thú trắng, chưa thấy dna… làm nét phần model cho thú. Có 2 hướng… ngầu… và dễ thương… vẫn có thể có cả 2"; GDD G67, ảnh `Docs/art/19`–`22`):
   - **Vì sao trắng:** (1) shader nhận ra vùng lông bằng ngưỡng đo trên ảnh sRGB nhưng game đọc ảnh ở không gian Linear, nên phần lớn lông không được nhuộm; (2) 4 trong 6 màu lông của mèo gần như trắng; (3) model gen không có hoa văn, đa số gene không nối vào đâu.
@@ -1348,3 +1348,12 @@
   - **Dung lượng:** 24 ảnh PNG thêm ~20 MB vào repo; trong game nén ASTC khoảng 1,5 MB mỗi model, chỉ nạp model đang dùng.
   - **Công cụ:** `Tools/PetPreview` vẽ mèo ngoài Unity bằng luật + shader của game.
   - Test: 1509 logic + 10 server qua; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình là vẽ thử bằng WebGL ở dáng đứng nghỉ, chưa xem lúc bé cử động, chưa đo fps.
+- **24/12/2026 — Vườn rau, bãi cát, bong bóng, bảng chỉ đường** (Dat: "vườn rau khó click… thời gian thu hoạch sớm quá… bắt sâu (bằng bé thú)… giỏ đựng trái… trái nhỏ quá… bãi cát chưa giống thật, click vào vẫn có hiệu ứng giả, làm hiệu ứng bé cào cát lắp lại đi… đồ chơi bong bóng xấu… bảng chỉ đường ở đấu trường hiện text sai layout"; GDD G24, G54):
+  - **Khó click:** khối chạm cao 0,8 m của luống trước che luống sau khi nhìn từ camera. Bỏ khối, lấy luống gần điểm chạm trên mặt đất nhất; luống giãn từ 0,8 m lên 1,25 m. Chạm luống thì cây rung, không còn cả luống nảy.
+  - **Trồng lâu hơn:** dâu 8, cà rốt 14, việt quất 24, bí ngô 36 giờ (tưới đều thì một nửa), đất ẩm 1,5 giờ, sâu tới 1 / 2 / 3 / 4 lần mỗi vụ kể cả lúc tắt app. Số quả giữ nguyên nên Coin không đổi. File cũ giữ phần trăm đã lớn (`FarmData.GrowRules`).
+  - **Bé bắt sâu:** chạm luống có sâu là bé ra rình, vồ, có lúc hụt phải rình lại. Sâu vẽ to 1,6 lần.
+  - **Giỏ quả:** `BasketPile` xếp quả từ đáy lên, quả to 1,5–1,7 lần, tối đa 24 quả.
+  - **Bãi cát:** `SandBed` + `SandView` (lưới độ cao, vân `Ground_Sand` dựng bằng `garden_textures.py sand`), model `Garden_SandCorner` chỉ còn đá + cào (`Rake`). Bỏ nảy cả bãi khi chạm. Bé cào từng nhát, lấp hố lại (`GardenHabits.Sand.cs`); bẩn thì cào tre kéo qua cào sạch.
+  - **Bong bóng:** model `Toy_BubbleMachine` (`garden_build.py`), shader `PawAI/Bubble` trong suốt loang màu, bong bóng nối nhau bay ra từ miệng loa.
+  - **Bảng chỉ đường:** "SÂN TẬP" ở cánh trái, "ĐẤU TRƯỜNG" ở cánh phải, biển to 1,4 lần.
+  - Test: 1505 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck 0 lỗi. Chưa chạy trong Unity thật; shader `PawAIBubble` chưa biên dịch thử (không có trình biên dịch shader ở máy làm việc), lỗi thì game tự dùng quả cầu xanh như cũ.

@@ -481,7 +481,7 @@ namespace PawAI.Garden.View
                 case PointerTarget.Farm:   // chạm luống / giỏ quả; kéo = kéo camera
                     if (e.Kind == GestureKind.Tap && _downFarm != null)
                     {
-                        TapBounce.Play(_downFarm);
+                        if (_downFarm.Plot < 0) TapBounce.Play(_downFarm);   // giỏ quả nảy; luống đất thì cây tự rung (FarmView)
                         FarmTapped?.Invoke(_downFarm.Plot);
                     }
                     else HandleGround(e, screen, onGround, g);
@@ -489,7 +489,7 @@ namespace PawAI.Garden.View
                 case PointerTarget.Handle:   // sổ tay của bé, hộp quà bé tặng... (Phase 12); kéo = kéo camera
                     if (e.Kind == GestureKind.Tap && _downHandle != null)
                     {
-                        TapBounce.Play(_downHandle);
+                        if (!_downHandle.Still) TapBounce.Play(_downHandle);
                         _downHandle.Tapped?.Invoke();
                     }
                     else HandleGround(e, screen, onGround, g);

@@ -440,7 +440,7 @@ namespace UnityEngine
         }
     }
 
-    public sealed class MeshRenderer : Renderer { }
+    public sealed class MeshRenderer : Renderer { public int sortingOrder { get; set; } }
 
     public sealed class SkinnedMeshRenderer : Renderer
     {
@@ -482,6 +482,7 @@ namespace UnityEngine
         public Font font { get; set; }
         public int fontSize { get; set; }
         public float characterSize { get; set; } = 1f;
+        public float lineSpacing { get; set; } = 1f;
         public TextAnchor anchor { get; set; }
         public TextAlignment alignment { get; set; }
         public FontStyle fontStyle { get; set; }

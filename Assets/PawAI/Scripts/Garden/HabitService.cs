@@ -36,6 +36,7 @@ namespace PawAI.Garden
         ShowPeekTree = 24,    // hơi sợ: chạy ra núp sau gốc cây, ló đầu ra nhìn, nổ to thì rụt lại
         ShowHideBush = 25,    // sợ: lao vào bụi cây gần nhất nằm im, bụi run theo từng tiếng nổ
         ShowHideCorner = 26,  // sợ lắm: chạy vào góc ổ ngủ / góc vườn co rúm, tai cụp, chờ hết nổ mới dám ra
+        SandPlay = 27,        // bạn chạm góc cát (Dat 24/12): bé chạy ra cào cát, rồi lấp lại, 2 chỗ liền; không tự chọn
     }
 
     /// <summary>Việc bé vừa tự làm trong vườn (16/12) — bộ não ghi nhớ thành nếp (giờ nào hay làm việc gì) + nhật ký.</summary>
@@ -378,8 +379,9 @@ namespace PawAI.Garden
                 case HabitKind.PawWater: return 15f;
                 case HabitKind.HideBush: return 24f;
                 case HabitKind.WaterCrops: return 40f;
-                case HabitKind.CatchBug: return 14f;
-                case HabitKind.Toilet: return 16f;
+                case HabitKind.CatchBug: return 26f;   // đủ chạy từ đầu vườn tới, vồ hụt 1 lần rồi vồ lại
+                case HabitKind.Toilet: return 36f;   // tỏ ý 8 giây + chạy ra + đào, ngồi, lấp (16 giây cũ hay bị cắt giữa chừng)
+                case HabitKind.SandPlay: return 34f;
                 case HabitKind.Drink: return 16f;
                 case HabitKind.BushDry: return BathMood.BushDrySeconds;
                 case HabitKind.ShowWatch:
@@ -404,6 +406,7 @@ namespace PawAI.Garden
                 case HabitKind.CoilShade:
                 case HabitKind.RollGrass: return VoiceMood.Content;
                 case HabitKind.BellyUp: return VoiceMood.Ask;
+                case HabitKind.SandPlay:
                 case HabitKind.HideBush: return VoiceMood.Happy;
                 case HabitKind.WaterCrops: return VoiceMood.Content;
                 case HabitKind.CatchBug: return VoiceMood.Surprise;

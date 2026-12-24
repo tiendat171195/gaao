@@ -315,6 +315,7 @@ namespace PawAI.Garden.View
             {
                 _habits.Farm = () => _farm;
                 _farm.AskPetWater = i => _habits != null && _habits.WaterPlot(i);
+                _farm.AskPetBug = i => _habits != null ? _habits.CatchPest(i) : PetHelp.Nobody;
                 if (_scenery != null) _farm.Wind = () => _scenery.Wind;
             }
             GardenInstinct.Create(transform, s, () => Pet);   // Phase 22: dáng khi bé tự tới chỗ quen (ngồi chờ ăn, liếm lông...)

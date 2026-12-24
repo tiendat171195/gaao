@@ -278,7 +278,7 @@ namespace PawAI.Core.Unity
         private Vector3 _scale;
 
         public static PropFly Launch(string slot, Transform parent, Vector3 from, Func<Vector3> to, float duration = 0.55f, float delay = 0f,
-                                     float arc = 0.6f, Action<GameObject> tint = null)
+                                     float arc = 0.6f, Action<GameObject> tint = null, float size = 1f)
         {
             if (to == null || !PropModels.Has(slot)) return null;
             var root = new GameObject("Fly_" + slot);
@@ -291,7 +291,8 @@ namespace PawAI.Core.Unity
             f._dur = Mathf.Max(0.05f, duration);
             f._delay = delay;
             f._arc = arc;
-            f._scale = Vector3.one;
+            f._scale = Vector3.one * size;
+            root.transform.localScale = f._scale;
             if (delay > 0f) root.transform.localScale = Vector3.zero;   // chờ tới lượt bay thì mới hiện
             return f;
         }

@@ -23,6 +23,10 @@ namespace PawAI.Core
 
         /// <summary>Có sâu đang gặm lá (16/12): cây lớn chậm một nửa tới khi bé / bạn bắt sâu.</summary>
         public bool Pest;
+
+        /// <summary>Vụ này sâu đã bò tới mấy lần (24/12: mỗi loại cây có số lần định sẵn, rải dọc lúc cây lớn) + hạt giống để mỗi vụ sâu tới 1 lúc khác.</summary>
+        public int PestsCome;
+        public int PestSeed;
     }
 
     /// <summary>Tên tiếng Việt của loại cây (dùng chung: vườn rau, thẻ kết quả săn quái, HUD).</summary>
@@ -103,6 +107,9 @@ namespace PawAI.Core
 
         /// <summary>Đã tặng gói hạt khởi đầu chưa (mở vườn rau lần đầu được tặng ít hạt để gieo thử).</summary>
         public bool StarterGiven;
+
+        /// <summary>Luật lớn của các luống đang lưu: 0 = trước 24/12 (cây lớn 1,5–10 giờ), 1 = 24/12 (8–36 giờ). FarmService đổi 1 lần khi nạp file cũ.</summary>
+        public int GrowRules;
 
         /// <summary>Hộp món đã nấu (Phase 13.4, chỉ số = DishKind) + số lần đã nấu từng món (&gt; 0 = có trong sổ công thức).</summary>
         public List<int> Dishes = new List<int>();

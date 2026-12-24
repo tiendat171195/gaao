@@ -265,7 +265,6 @@ namespace PawAI.App
                 {
                     Learned = k => _instinct?.HabitPull(k) ?? 0f,
                     Raining = () => weather.Now.Raining,
-                    InGarden = () => SceneFlow.AtGarden,
                     NeedsToilet = () => SceneFlow.AtGarden && toilet.Urgent,
                     NeedsDrink = () => SceneFlow.AtGarden && meals.Thirsty,   // khát: ra bờ hồ uống nước
                 },

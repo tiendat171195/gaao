@@ -448,7 +448,7 @@ def lantern_string():
 
 
 # -------------------------------------------------------------------------------------- góc cát cào
-ZEN, RAKE_GAP = (-0.44, 0.40), 0.085      # tâm cụm đá trong bãi (vân cào chạy vòng quanh), khoảng cách 2 đường cào
+ZEN = (-0.44, 0.40)      # tâm cụm đá đứng trong bãi (khớp SandBed.Stones: rãnh cào chạy vòng quanh)
 
 
 def _sand_rim(a):
@@ -456,49 +456,10 @@ def _sand_rim(a):
     return 1.02 + 0.045 * math.sin(2 * a + 0.6) + 0.03 * math.sin(3 * a + 2.1) + 0.018 * math.sin(5 * a + 4.0)
 
 
-def _sand(t):
-    """Cát mịn: hạt li ti, chỗ ẩm sẫm hơn, vài sạn nhỏ."""
-    P = t.P
-    g, low = noise(P * 270, 131), fbm(P * [2.6, 1, 2.6] + 3, 3, 132)
-    c = mix(hexc('#C6AE7C'), hexc('#EADBB4'), np.clip(0.42 + (g - 0.5) * 0.75 + (low - 0.5) * 0.9, 0, 1))
-    grit = step(0.80, 0.86, noise(P * 120, 133))
-    return mix(c, mix(hexc('#8F8470'), hexc('#F4ECD8'), noise(P * 47, 134)), grit * 0.55)
-
-
-def _raked(t):
-    """Cát đã cào: đường cào ngang lượn nhẹ, chạy vòng quanh cụm đá như vườn cát Nhật."""
-    P = t.P
-    x, z = P[:, 0], P[:, 2]
-    wob = fbm(P * [2.2, 1, 2.2] + 5, 2, 121) - 0.5
-    ring = np.hypot(x - ZEN[0], (z - ZEN[1]) * 1.08) + wob * 0.02
-    line = z + 0.045 * np.sin(x * 2.7 + 0.7) + wob * 0.05
-    w = np.where(ring < RAKE_GAP * 5.5, ring, line) / RAKE_GAP
-    w = w - np.floor(w)
-    fade = step(0.0, 0.35, fbm(P * [3.1, 1, 3.1] + 11, 2, 122) - 0.2) * step(1.0, 0.9, np.hypot(x, z / 0.92))
-    groove, crest = np.exp(-((w - 0.5) / 0.17) ** 2), np.exp(-(np.minimum(w, 1 - w) / 0.15) ** 2)
-    side = np.exp(-((w - 0.29) / 0.1) ** 2) - np.exp(-((w - 0.71) / 0.1) ** 2)
-    return _sand(t) * (1 + fade * (-0.36 * groove + 0.13 * crest + 0.07 * side))[:, None]
-
-
 def sand_corner():
-    """Góc cát đi vệ sinh dựng như vườn cát cào: thảm cát có đường cào, đá rêu ôm phía sau, cụm đá đứng trong bãi, cái cào tre gác lên đá.
-    Phần "Lump0".."Lump5" = ụ cát bé vừa vùi (hiện theo số lần bẩn). Phía trước (-Z) để trống cho bé bước vào."""
+    """Góc cát đi vệ sinh: đá rêu ôm phía sau, cụm đá đứng trong bãi, cái cào tre gác lên đá (phần "Rake", gốc ở đầu cào: game cầm cào kéo qua bãi).
+    24/12: mặt cát + ụ cát bé vùi là lưới sống trong game (SandBed.cs), không còn là tấm phẳng trong model. Phía trước (-Z) để trống cho bé bước vào."""
     k = Kit(91)
-    n, rings = 30, (0.0, 0.3, 0.6, 0.82, 0.94, 1.0, 1.05)   # vòng cuối = chân thảm cắm xuống đất (chỗ đất trũng vẫn thấy mép cát, không thấy kẽ hở)
-    V, N, F = [], [], []
-    for i, u in enumerate(rings):
-        for j in range(n):
-            a = 2 * math.pi * j / n
-            r = _sand_rim(a) * u
-            y = 0.026 + 0.008 * math.sin(r * 5 + a * 2) * u - 0.04 * max(0.0, (min(u, 1.0) - 0.8) / 0.2) ** 1.6 - (0.075 if u > 1 else 0.0)
-            V.append((math.cos(a) * r, y, math.sin(a) * r * 0.92))
-            out = max(0.0, (min(u, 1.0) - 0.8) / 0.2) * 0.35
-            N.append((math.cos(a) * out, 1, math.sin(a) * out))
-            if i and u:
-                p, q = (i - 1) * n + j, (i - 1) * n + (j + 1) % n
-                f = [p, q, i * n + (j + 1) % n, i * n + j]
-                F.append(f if i > 1 else [p, i * n + (j + 1) % n, i * n + j])
-    k.add(V, norm(np.array(N)), F, 'raked', [(p[0], p[2], 0) for p in V])
     # đá viền: to nhỏ xen nhau, ôm hai bên + phía sau, lún trong cát
     for i, (deg, s, h) in enumerate(((-8, 0.17, 0.6), (9, 0.27, 0.75), (28, 0.2, 0.65), (46, 0.33, 0.8), (66, 0.19, 0.6), (83, 0.28, 0.7), (103, 0.21, 0.8), (121, 0.35, 0.75), (141, 0.2, 0.6),
                                      (158, 0.29, 0.8), (177, 0.18, 0.6), (192, 0.23, 0.7))):
@@ -509,7 +470,9 @@ def sand_corner():
     for (w, h, d), (x, z), turn in (((0.2, 0.36, 0.17), (0.0, 0.03), 20), ((0.17, 0.19, 0.15), (0.14, -0.05), 70), ((0.2, 0.1, 0.14), (-0.08, -0.13), 130)):
         k.rock((w, h, d), 'zen', (ZEN[0] + x, h * 0.36, ZEN[1] + z), rot('y', turn) @ rot('z', 6), 9)
     # cào tre: đầu cào nằm trên cát bên phải, cán gác lên hòn đá viền
-    head, grip = np.array([0.60, 0.052, -0.34]), np.array([0.985, 0.225, 0.36])
+    k.part = 'Rake'
+    head, grip = np.array([0.60, 0.075, -0.34]), np.array([0.985, 0.225, 0.36])
+    k.pivot['Rake'] = head
     d = norm(grip - head)
     s = norm(np.cross([0, 1, 0], d))
     k.tube([head, head + (grip - head) * 0.5, grip], [0.0165, 0.0155, 0.014], 7, 'bamboo')
@@ -517,17 +480,77 @@ def sand_corner():
     for i in range(6):
         p = head + s * (i - 2.5) * 0.062
         k.beam(p + (0, 0.004, 0), p - d * 0.03 + (0, -0.05, 0), 0.015, 0.013, 'bamboo', bevel=0.002, taper=0.6)
-    for i in range(6):
-        a, r = i * 2.3 + 0.4, 0.2 + 0.12 * (i % 3)
-        c = np.array([math.cos(a) * r, 0.027, math.sin(a) * r * 0.85])
-        k.part = 'Lump%d' % i
-        k.pivot[k.part] = c
-        k.lathe([(0.2, -0.012), (0.155, 0.006), (0.115, 0.012), (0.082, 0.032), (0.045, 0.05), (0.0, 0.056)], 14, 'used', c, rot('y', i * 40), cap=(False, False),
-                shape=lambda q, j, i=i: 1 + (0.16 * math.sin(2 * q + i) + 0.09 * math.sin(5 * q + i * 2)) * (1 if j < 4 else 0.5))
     k.part = ''
     k.finish_args = dict(dirt=0.0, reach=0.35, ground=-0.12)
-    return k, dict(raked=_raked, used=lambda t: _sand(t) * (0.86 + 0.16 * fbm(t.P * 24, 2, 135))[:, None], bamboo=lambda t: mk.wood(t, '#8A6A3C', '#BE9A5E', '#E3C78E', rings=40, gray=0.08, vary=0.08),
+    return k, dict(bamboo=lambda t: mk.wood(t, '#8A6A3C', '#BE9A5E', '#E3C78E', rings=40, gray=0.08, vary=0.08),
                    stone=lambda t: mk.stone(t, moss=0.42), zen=lambda t: mk.stone(t, '#8C8B84', '#55564F', '#B9B8AC', moss=0.55, vary=0.05, lichen=0.7))
+
+
+# -------------------------------------------------------------------------------------- máy thổi bong bóng
+def _brass(t):
+    """Đồng thau đã dùng lâu: vàng ấm, chỗ khuất ngả nâu, lốm đốm xỉn."""
+    g = noise(t.P * [90, 90, 90], 171)
+    c = mix(hexc('#A8742C'), hexc('#F0C767'), np.clip(0.55 + 0.35 * t.N[:, 1] + (g - 0.5) * 0.25, 0, 1))
+    return mix(c, hexc('#6B4A26'), step(0.6, 0.85, fbm(t.P * 17, 3, 172)) * 0.45)
+
+
+def bubble_machine():
+    """Máy thổi bong bóng kiểu đồ chơi cổ: thùng gỗ sơn bạc hà đai đồng đứng trên 3 chân, loa kèn đồng cong lên thổi ra phía trước, tay quay gỗ bên phải.
+    Cao 0,9 m; phần "Crank" quay quanh trục X; miệng loa ở (0, 0,82, -0,17)."""
+    k = Kit(113)
+    n, y0, y1 = 14, 0.12, 0.47
+    r = lambda y: 0.185 + 0.034 * math.sin(math.pi * np.clip((y - y0) / (y1 - y0), 0, 1))
+    ys = np.linspace(y0, y1, 5)
+    for i in range(n):                                       # ván thùng, khe hở nhỏ giữa 2 ván
+        a0, a1 = 2 * math.pi * (i + 0.035) / n, 2 * math.pi * (i + 0.965) / n
+        d0, d1 = np.array([math.cos(a0), 0, math.sin(a0)]), np.array([math.cos(a1), 0, math.sin(a1)])
+        m = norm(d0 + d1)
+        V, N, L = [], [], []
+        for y in ys:
+            for j, d in enumerate((d0, d1)):
+                V.append(d * r(y) + (0, y, 0)); N.append(norm(d * 0.7 + m * 0.3)); L.append((y, j * 0.085, 0.02))
+        k.add(V, N, [[2 * j, 2 * j + 1, 2 * j + 3, 2 * j + 2] for j in range(4)], 'mint', L)
+    k.lathe([(r(y) - 0.01, y) for y in np.linspace(y0, y1, 4)], n, 'dark', cap=(True, False))
+    for y in (y0 + 0.035, y1 - 0.04):                        # đai đồng
+        k.lathe([(r(y - 0.016) + 0.002, y - 0.016), (r(y) + 0.008, y - 0.010), (r(y) + 0.008, y + 0.010), (r(y + 0.016) + 0.002, y + 0.016)], 22, 'brass', cap=(False, False))
+    k.lathe([(0.2, y1 - 0.006), (0.215, y1 + 0.004), (0.215, y1 + 0.024), (0.2, y1 + 0.034), (0.10, y1 + 0.05), (0.075, y1 + 0.052)], 24, 'lid', cap=(False, True))   # nắp gỗ
+    for i in range(3):                                       # 3 chân tiện choãi ra
+        a = math.radians(-90 + 120 * i + 60)
+        d = np.array([math.cos(a), 0, math.sin(a)])
+        k.tube([d * 0.135 + (0, 0.15, 0), d * 0.18 + (0, 0.07, 0), d * 0.215 + (0, 0.018, 0)], [0.027, 0.021, 0.026], 8, 'lid')
+        k.rock((0.062, 0.04, 0.062), 'brass', d * 0.217 + (0, 0.016, 0), None, 0)
+    # loa kèn: cổ đồng từ giữa nắp vươn lên rồi cong ra trước, miệng loe
+    path, rad = [], []
+    for u in np.linspace(0, 1, 13):
+        a = u * math.radians(62)                              # nghiêng dần về phía trước
+        path.append((0, y1 + 0.045 + 0.30 * math.sin(a) / math.sin(math.radians(62)), 0.045 - 0.21 * (1 - math.cos(a)) / (1 - math.cos(math.radians(62)))))
+        rad.append(0.030 + 0.012 * u + 0.082 * max(0.0, (u - 0.45) / 0.55) ** 2.3)
+    path, rad = np.array(path), np.array(rad)
+    k.tube(path, rad, 18, 'brass', cap=False)
+    inner = Kit(5)                                           # lòng loa: cùng ống, nhỏ hơn 5 mm, mặt quay vào trong
+    inner.tube(path[5:], rad[5:] - 0.005, 18, 'horn', cap=False)
+    k.add(inner.V[0], -inner.N[0], inner.F, 'horn', inner.L[0])
+    k.lathe([(0.0, 0.0), (rad[5] - 0.004, 0.0)], 12, 'dark', path[5], cap=(False, False))
+    out = norm(path[-1] - path[-2])
+    Rm = np.stack([np.array([1.0, 0, 0]), out, np.cross([1.0, 0, 0], out)], 1)
+    k.lathe([(rad[-1] - 0.008, -0.004), (rad[-1] + 0.004, -0.008), (rad[-1] + 0.012, 0.0), (rad[-1] + 0.004, 0.009), (rad[-1] - 0.008, 0.004)], 22, 'brass', path[-1], Rm, cap=(False, False))  # viền miệng
+    k.lathe([(0.052, 0), (0.052, 0.016), (0.04, 0.024)], 16, 'brass', (0, y1 + 0.046, 0.045), cap=(False, False))
+    # khung đỡ trục + tay quay bên phải: đĩa đồng 5 nan, núm gỗ đỏ
+    k.lathe([(0.045, 0), (0.045, 0.014), (0.026, 0.03), (0.0, 0.03)], 14, 'brass', (r(0.31) - 0.004, 0.31, 0), rot('z', -90), cap=(False, False))
+    k.part = 'Crank'
+    c = np.array([r(0.31) + 0.045, 0.31, 0.0])
+    k.pivot['Crank'] = c
+    k.tube([c + (-0.03, 0, 0), c + (0.018, 0, 0)], 0.013, 8, 'brass')
+    ring = [c + (0, 0.092 * math.cos(q), 0.092 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 21)]
+    k.tube(ring, 0.0085, 6, 'brass', cap=False)
+    for i in range(5):
+        q = 2 * math.pi * i / 5
+        k.tube([c, c + (0, 0.09 * math.cos(q), 0.09 * math.sin(q))], [0.008, 0.0062], 5, 'brass', cap=False)
+    k.lathe([(0.0, 0.0), (0.016, 0.004), (0.02, 0.03), (0.024, 0.052), (0.016, 0.066), (0.0, 0.07)], 10, 'knob', c + (0.006, 0.092, 0), rot('z', -90), cap=(False, False))
+    k.part = ''
+    k.finish_args = dict(dirt=0.18, reach=0.3)
+    return k, dict(mint=lambda t: mk.paint(t, '#7CC9B4', '#A67B52', peel=0.16), dark=lambda t: mk.wood(t, '#2C2219', '#463626', '#5E4A35', gray=0.1), lid=lambda t: mk.wood(t, '#6A4527', '#A06C3E', '#CE9A62', gray=0.04, vary=0.08),
+                   brass=_brass, horn=lambda t: mix(hexc('#C9566E'), hexc('#F3A9B0'), step(0.68, 0.84, t.P[:, 1] - 0.4 * t.P[:, 2])), knob=lambda t: mk.paint(t, '#D2453A', '#8A3A28', peel=0.08))
 
 
 # -------------------------------------------------------------------------------------- gốc cây đặt sổ tay của bé
@@ -931,7 +954,7 @@ def pergola():
 
 MODELS = {'Decor_Lanterns': lantern_string, 'Decor_Windmill': windmill, 'Decor_FlowerArch': flower_arch, 'Garden_Bridge': bridge, 'Garden_StoneLantern': stone_lantern, 'Garden_NightLamp': night_lamp, 'Garden_HutLamp': hut_lamp,
           'Garden_Barrel': barrel, 'Garden_WoodPile': wood_pile, 'Garden_Pots': pots, 'Garden_BirdHouse': bird_house, 'Garden_SandCorner': sand_corner,
-          'NotebookStump': notebook_stump, 'Toy_Ball': rubber_ball, 'Prop_TreasureChest': treasure_chest, 'Prop_Porridge': porridge, 'Prop_Pate': pate,
+          'NotebookStump': notebook_stump, 'Toy_Ball': rubber_ball, 'Toy_BubbleMachine': bubble_machine, 'Prop_TreasureChest': treasure_chest, 'Prop_Porridge': porridge, 'Prop_Pate': pate,
           'Walk_CatShrine': cat_shrine, 'Walk_HollowTree': hollow_tree, 'Walk_Pergola': pergola}
 
 

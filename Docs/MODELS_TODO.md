@@ -55,7 +55,7 @@ Tính năng của các món này đang tắt, gen bây giờ cũng không ai th�
 | Tên file | Món | Ẩn vì |
 |---|---|---|
 | `Acc_Bow`, `Acc_Beanie`, `Acc_Scarf`, `Acc_Crown` | nơ, mũ len, khăn quàng, vương miện | quầy không bán phụ kiện (`Features.DurableGoods`) |
-| `Toy_FeatherWand`, `Toy_BubbleMachine` | cần lông vũ, máy thổi bong bóng | quầy không bán đồ chơi vườn (`Features.DurableGoods`) |
+| `Toy_FeatherWand` | cần lông vũ (máy thổi bong bóng đã dựng bằng code 24/12, `garden_build.py`) | quầy không bán đồ chơi vườn (`Features.DurableGoods`) |
 | `Prop_CookPot`, `Prop_DishBowl` | nồi nấu, bát món nấu | bếp nhỏ (`Features.Kitchen`) |
 | (chưa có ô) | bia đá khu tưởng niệm | `Features.Memorial` |
 | 11 loài khác × 12 model | Chó, Thỏ, Cáo... | Phase 1 chỉ có Mèo (`Features.AllSpecies`); đối thủ trong tháp cũng dùng model Mèo |

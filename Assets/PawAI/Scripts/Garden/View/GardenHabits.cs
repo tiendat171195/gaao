@@ -164,6 +164,7 @@ namespace PawAI.Garden.View
         private int _plot = -1, _wantPlot = -1;
         private Transform _lotus, _lotusWater;
         private bool _lotusHeld;
+        private bool _dodged;   // con sâu này đã né 1 lần
         private float _lotusTilt, _lotusDrop = -1f;
         private Vector3 _lotusVel;
 
@@ -215,6 +216,28 @@ namespace PawAI.Garden.View
             }
             _wantPlot = -1;
             return false;
+        }
+
+        /// <summary>
+        /// Bạn chỉ con sâu ở luống `plot` (24/12, Dat: "bắt sâu (bằng bé thú)"): bé chạy tới rình rồi vồ. Bé ngủ / đang bận thì hẹn; không có bé hoặc bé ốm
+        /// thì bạn tự nhặt.
+        /// </summary>
+        public PetHelp CatchPest(int plot)
+        {
+            PetController pc = _pet?.Invoke();
+            if (pc == null || _farmSvc == null || _pets == null || !_pets.HasPet || HealthRules.IsIll(_pets.Current.Health.Stage)) return PetHelp.Nobody;
+            if (pc.IsSleeping) return PetHelp.Asleep;
+            HabitPlan now = pc.Habit;
+            if (now != null && now.Kind == HabitKind.CatchBug) return PetHelp.Going;
+            _wantPlot = plot;
+            if (pc.IsFree && Force(HabitKind.CatchBug))
+            {
+                _habits?.Chores?.Did(HabitKind.CatchBug);
+                return PetHelp.Going;
+            }
+            _wantPlot = -1;
+            _habits?.Chores?.AskBug();
+            return PetHelp.Later;
         }
 
         /// <summary>Bảng DEV: bắt bé làm tập tính / khoe kỹ năng ngay.</summary>
@@ -413,7 +436,9 @@ namespace PawAI.Garden.View
                 case HabitKind.CatchBug:
                 {
                     FarmView fv = Farm?.Invoke();
-                    _plot = _farmSvc != null ? _farmSvc.PestPlot : -1;
+                    _plot = _wantPlot >= 0 && _farmSvc != null && _farmSvc.HasPest(_wantPlot) ? _wantPlot : _farmSvc != null ? _farmSvc.PestPlot : -1;
+                    _wantPlot = -1;
+                    _dodged = false;
                     if (_plot < 0 || fv == null || !fv.PestAt(_plot).HasValue)
                     {
                         plan.Kind = HabitKind.Explore;
@@ -436,6 +461,9 @@ namespace PawAI.Garden.View
                     if (_toilet == null) { plan.Kind = HabitKind.Explore; _goal = PointNear(pos, 2f, 4f); break; }
                     _toSand = false;
                     _goal = pos;
+                    break;
+                case HabitKind.SandPlay:   // GardenHabits.Sand.cs
+                    BeginSand();
                     break;
                 case HabitKind.SkillShow:
                     _goal = pos + Flat(pc.transform.forward) * 1.1f;
@@ -512,6 +540,7 @@ namespace PawAI.Garden.View
                 case HabitKind.CatchBug: CatchBug(pc, sa, pos, dt); break;
                 case HabitKind.Toilet: Toilet(pc, sa, pos, dt); break;
                 case HabitKind.Drink: Drink(pc, pos, dt); break;
+                case HabitKind.SandPlay: SandPlay(pc, pos, dt); break;
                 case HabitKind.ShowWatch:
                 case HabitKind.ShowPeekTree:
                 case HabitKind.ShowHideBush:
@@ -1343,6 +1372,13 @@ namespace PawAI.Garden.View
                     if (_phaseT > PetEmotes.Seconds(PetEmote.PawBat) * PetEmotes.PawBatContact && !_impactDone)
                     {
                         _impactDone = true;
+                        if (!_dodged && Random.value < 0.4f)   // vồ hụt: sâu búng mình sang chỗ khác trên luống, bé rình lại
+                        {
+                            _dodged = true;
+                            fv.PestDodge(_plot);
+                            Sfx.PlayVaried(SoundId.Swish, 0.3f);
+                            break;
+                        }
                         fv.PestCaughtFx(_plot);
                         if (_farmSvc.CatchPest(_plot) == FarmResult.Ok) _bus?.Publish(new PetDeed(DeedKind.CatchBug));
                         fv.RefreshNow();
@@ -1351,6 +1387,15 @@ namespace PawAI.Garden.View
                     }
                     if (_phaseT > 0.9f)
                     {
+                        _impactDone = false;
+                        int more = _farmSvc.HasPest(_plot) ? _plot : _farmSvc.PestPlot;   // còn sâu (vồ hụt / luống khác): rình tiếp
+                        if (more >= 0 && fv.PestAt(more).HasValue && _t < _plan.Seconds - 8f)
+                        {
+                            if (more != _plot) _dodged = false;
+                            _plot = more;
+                            Phase(0);
+                            break;
+                        }
                         Phase(3);
                         Idle(pc, IdleAct.TailFlick, 1.6f);
                     }
@@ -1363,13 +1408,14 @@ namespace PawAI.Garden.View
         }
 
         /// <summary>
-        /// Bé đi vệ sinh: ngửi đất, đi vòng tỏ ý muốn đi (bạn chạm góc cát thì bé ra góc cát; bé quen rồi thì tự ra) → tới chỗ → ngồi khom →
-        /// mèo / hổ / cáo cào cát lấp lại (ra cỏ thì cào vài cái cho có) → ghi lại (bãi trên cỏ chờ bạn dọn).
+        /// Bé đi vệ sinh: ngửi đất, đi vòng tỏ ý muốn đi (bạn chạm góc cát thì bé ra góc cát; bé quen rồi thì tự ra) → tới chỗ → đào 1 cái hố, ngồi khom →
+        /// mèo / hổ / cáo quay lại cào cát lấp (ra cỏ thì cào vài cái cho có) → ghi lại (bãi trên cỏ chờ bạn dọn).
         /// </summary>
         private void Toilet(PetController pc, SpeciesAvatar sa, Vector3 pos, float dt)
         {
             if (_toilet == null) { Done(pc); return; }
             Vector3 sand = new Vector3(GardenSpots.LitterBox.X, 0f, GardenSpots.LitterBox.Y);
+            bool covers = ToiletService.Covers(SpeciesCatalog.Of(_pets.Current.Dna).Id);   // mèo / hổ / cáo: đào hố trước, xong thì lấp lại
             switch (_phase)
             {
                 case 0:   // tỏ ý muốn đi: ngửi đất, đi vòng nhỏ
@@ -1382,18 +1428,40 @@ namespace PawAI.Garden.View
                     {
                         _toSand = _toilet.ChooseSand(Random.value);
                         Phase(1);
-                        if (_toSand) _goal = sand + new Vector3(Random.Range(-0.25f, 0.25f), 0f, Random.Range(-0.25f, 0.25f));
+                        if (_toSand)
+                        {
+                            SandView bed = Sand?.Invoke();   // ra đúng chỗ ụ cát sẽ mọc lên lần này
+                            AimHole(bed != null ? bed.World(PawAI.Garden.Scenery.SandBed.LumpSpot(Mathf.Min(_toilet.Data?.Dirt ?? 0, PawAI.Garden.Scenery.SandBed.MaxLumps - 1))) : sand);
+                            if (!covers) _goal = Flat(_hole);
+                        }
                         else _goal = AwayFromHome(pos);
                     }
                     break;
                 case 1:   // tới chỗ
                     pc.HabitMove(_goal, _toSand, 0.9f);
-                    if (pc.GroundDistance(_goal) < 0.3f || _phaseT > 14f)
+                    if (pc.GroundDistance(_goal) < 0.2f || _phaseT > 14f)
                     {
+                        if (_toSand && covers)
+                        {
+                            Phase(5);   // cào sẵn 1 cái hố
+                            StartStrokes();
+                            break;
+                        }
                         Phase(2);
                         pc.HabitHold();
                         Idle(pc, IdleAct.Sit, 3f);
                     }
+                    break;
+                case 5:   // đào hố trước khi ngồi (góc cát)
+                    if (!Strokes(pc, pos, dt, 4, false, 0f)) break;
+                    Phase(6);
+                    break;
+                case 6:   // bước lên hố, quay lưng ngồi
+                    pc.HabitMove(new Vector3(_hole.x, 0f, _hole.z + 0.06f), false, 0.7f);
+                    if (pc.GroundDistance(_hole) > 0.14f && _phaseT < 1.5f) break;
+                    Phase(2);
+                    pc.HabitHold();
+                    Idle(pc, IdleAct.Sit, 3f);
                     break;
                 case 2:   // ngồi khom
                     pc.HabitHold();
@@ -1401,40 +1469,47 @@ namespace PawAI.Garden.View
                     if (_phaseT > 2.8f)
                     {
                         sa?.SetProwl(0f);
-                        Phase(3);
-                        bool covers = ToiletService.Covers(SpeciesCatalog.Of(_pets.Current.Dna).Id);
-                        if (covers)
+                        Phase(_toSand && covers ? 7 : 3);
+                        if (covers && !_toSand)
                         {
-                            pc.HabitHold(pos - Flat(pc.transform.forward));   // quay lưng lại, cào cát về phía sau
-                            Idle(pc, IdleAct.Dig, _toSand ? 2.4f : 1.2f);
+                            pc.HabitHold(pos - Flat(pc.transform.forward));   // trên cỏ: quay lưng lại, cào vài cái cho có
+                            Idle(pc, IdleAct.Dig, 1.2f);
                         }
                     }
                     break;
+                case 7:   // bước lùi ra sau hố, quay lại nhìn
+                    pc.HabitMove(_goal, false, 0.7f);
+                    if (pc.GroundDistance(_goal) > 0.14f && _phaseT < 1.6f) break;
+                    Phase(3);
+                    StartStrokes();
+                    break;
                 case 3:   // cào cát lấp
-                    pc.HabitHold();
-                    bool scratch = ToiletService.Covers(SpeciesCatalog.Of(_pets.Current.Dna).Id);
-                    float dig = scratch ? (_toSand ? 2.4f : 1.2f) : 0.2f;
-                    if (scratch && Rate(ref _acc, 2.2f, dt) > 0)
+                    if (_toSand && covers)
                     {
-                        Sfx.PlayVaried(SoundId.Rake, _toSand ? 0.35f : 0.2f);
-                        Color c = _toSand ? new Color(0.93f, 0.84f, 0.62f, 0.9f) : new Color(0.45f, 0.62f, 0.3f, 0.9f);
-                        for (int i = 0; i < 4; i++)
-                            _g.Emit(new Glow
-                            {
-                                Pos = pos - Flat(pc.transform.forward) * 0.25f + Vector3.up * 0.05f,
-                                Vel = -Flat(pc.transform.forward) * Random.Range(0.4f, 0.9f) + new Vector3(Random.Range(-0.3f, 0.3f), Random.Range(0.8f, 1.4f), Random.Range(-0.3f, 0.3f)),
-                                Color = c, EndColor = c, Size = 0.03f, EndSize = 0.02f, Life = 0.5f, Gravity = 7f, Drag = 0.2f,
-                                Shape = GlowShape.Dot, Facing = GlowFacing.Camera, Opacity = 0.7f,
-                            });
+                        if (!Strokes(pc, pos, dt, CoverStrokes + 2, true, 0.035f)) break;
                     }
-                    if (_phaseT > dig)
+                    else
                     {
-                        ToiletMess m = _toilet.Went(_toSand, new System.Numerics.Vector2(pos.x, pos.z));
-                        if (m != null) MessMade?.Invoke(m);
-                        Phase(4);
-                        Voice(_toSand ? VoiceMood.Content : VoiceMood.Talk);
-                        if (_toSand) _g.Burst(new Vector3(pos.x, pos.y + 0.4f, pos.z), new Color(1.6f, 1.5f, 1.2f), 5, 1f, 0.04f, 0.3f, null, 0f, 1.5f);
+                        pc.HabitHold();
+                        if (covers && Rate(ref _acc, 2.2f, dt) > 0)
+                        {
+                            Sfx.PlayVaried(SoundId.Rake, 0.2f);
+                            var c = new Color(0.45f, 0.62f, 0.3f, 0.9f);
+                            for (int i = 0; i < 4; i++)
+                                _g.Emit(new Glow
+                                {
+                                    Pos = pos - Flat(pc.transform.forward) * 0.25f + Vector3.up * 0.05f,
+                                    Vel = -Flat(pc.transform.forward) * Random.Range(0.4f, 0.9f) + new Vector3(Random.Range(-0.3f, 0.3f), Random.Range(0.8f, 1.4f), Random.Range(-0.3f, 0.3f)),
+                                    Color = c, EndColor = c, Size = 0.03f, EndSize = 0.02f, Life = 0.5f, Gravity = 7f, Drag = 0.2f,
+                                    Shape = GlowShape.Dot, Facing = GlowFacing.Camera, Opacity = 0.7f,
+                                });
+                        }
+                        if (_phaseT <= (covers ? 1.2f : 0.2f)) break;
                     }
+                    ToiletMess m = _toilet.Went(_toSand, new System.Numerics.Vector2(pos.x, pos.z));
+                    if (m != null) MessMade?.Invoke(m);
+                    Phase(4);
+                    Voice(_toSand ? VoiceMood.Content : VoiceMood.Talk);
                     break;
                 default:   // nhẹ người, chạy đi
                     pc.HabitMove(pos + Flat(pc.transform.forward) * 1.2f, true, 1.1f);

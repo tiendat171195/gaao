@@ -522,15 +522,15 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Hòm thư ▸ "Ngày / đêm theo giờ máy": tắt = vườn luôn sáng như trưa, bé không có giờ đi ngủ. Bảng DEV ép giờ 6h / 12h / 17:45 / 19h / 22h.
   - Mẹo "Trời tối rồi!" hiện 1 lần vào ban đêm.
 - **G24 · Vườn rau (Phase 10.2, `FarmService` + `FarmConfig`, hình ở `FarmView`):**
-  - 3 luống đất trước chòi ăn (góc trái phía trước). Chạm luống trống = chọn hạt để gieo; đang lớn mà đất khô = tưới; chín (có ngôi sao lấp lánh) = hái. Bé đang thức thì chạy ra đứng sau luống cúi chăm cây; bé ngủ thì để bé ngủ, việc vẫn xong.
-  - Cây lớn theo giờ thật, cả lúc tắt app. Đất ẩm thì lớn nhanh gấp đôi; mỗi lần tưới đất ẩm 2 giờ; gieo xong là tưới luôn. Không có héo / chết cây: chín rồi thì chờ bạn hái. Giờ máy lùi thì cây đứng yên, không tụt.
+  - 3 luống đất trước chòi ăn (góc trái phía trước). Chạm luống trống = chọn hạt để gieo; có sâu = gọi bé ra bắt; đang lớn mà đất khô = tưới; chín (có ánh lấp lánh) = hái. Luống cách nhau 1,25 m, chạm lấy luống gần điểm chạm nhất (`GardenLayout.FarmRowAt`, 24/12). Bé đang thức thì chạy ra đứng sau luống cúi chăm cây; bé ngủ thì để bé ngủ, việc vẫn xong.
+  - Cây lớn theo giờ thật, cả lúc tắt app. Đất ẩm thì lớn nhanh gấp đôi; mỗi lần tưới đất ẩm 1,5 giờ; gieo xong là tưới luôn. Sâu bò tới theo mốc định sẵn của từng vụ (rải từ 20% tới 88% đời cây, tính cả lúc tắt app), có sâu thì lớn chậm một nửa. Số mới từ 24/12 (Dat: thu hoạch sớm quá); luống đang lớn trong file cũ giữ nguyên phần trăm đã lớn. Không có héo / chết cây: chín rồi thì chờ bạn hái. Giờ máy lùi thì cây đứng yên, không tụt.
 
-    | Cây | Chín sau (tưới đều) | Quả mỗi hạt | Gói hạt | Bé ăn 1 quả |
-    |---|---|---|---|---|
-    | Dâu tây | 1,5 giờ (45 phút) | 3 | 3 hạt · 15 Coin | +15 no, +12 vui |
-    | Cà rốt | 3 giờ (1,5 giờ) | 3 | 3 hạt · 20 Coin | +25 no, +12 năng lượng, +3 vui |
-    | Việt quất | 6 giờ (3 giờ) | 4 | 3 hạt · 30 Coin | +12 no, +6 vui, +2 điểm Tốc độ |
-    | Bí ngô | 10 giờ (5 giờ) | 2 | 2 hạt · 40 Coin | +40 no, +5 vui, +3 điểm Sức mạnh |
+    | Cây | Chín sau (tưới đều) | Số lần sâu | Quả mỗi hạt | Gói hạt | Bé ăn 1 quả |
+    |---|---|---|---|---|---|
+    | Dâu tây | 8 giờ (4 giờ) | 1 | 3 | 3 hạt · 15 Coin | +15 no, +12 vui |
+    | Cà rốt | 14 giờ (7 giờ) | 2 | 3 | 3 hạt · 20 Coin | +25 no, +12 năng lượng, +3 vui |
+    | Việt quất | 24 giờ (12 giờ) | 3 | 4 | 3 hạt · 30 Coin | +12 no, +6 vui, +2 điểm Tốc độ |
+    | Bí ngô | 36 giờ (18 giờ) | 4 | 2 | 2 hạt · 40 Coin | +40 no, +5 vui, +3 điểm Sức mạnh |
 
   - Mở vườn rau lần đầu được tặng 3 hạt dâu tây + 2 hạt cà rốt.
   - Quả hái vào giỏ cạnh khay táo (tối đa 20 quả mỗi loại; giỏ đầy thì quả chờ ở luống). Chạm giỏ = chọn quả, bé chạy ra giỏ ăn.
@@ -973,9 +973,9 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **G54 · Vườn làm lại: bố trí, gió, bụi cỏ, luống rau, bé đi vệ sinh (16/12/2026, `Garden/GardenSpots.cs`, `Garden/View/GardenBushes.cs`, `Garden/GardenChores.cs`, `Garden/View/FarmView.cs`, `Garden/ToiletService.cs`, `Garden/View/GardenToilet.cs`).** Dat chốt sơ đồ: nhà ăn + chòi ngủ ghép bên trái, ao sen giữa bên phải với ghế quay ra ao, cổng Đi dạo / Săn quái góc phải dưới, sân tập + đấu trường gộp phía trên (sảnh Tập luyện, 1vs1, Leo tháp; `Features.TrainingGround` bật), vườn rau phía trước bên trái, góc cát góc trái phía sau. "Tưới nước bằng lá sen", đi vệ sinh theo đề xuất.
   - **Gió:** cơn gió (`WindGusts`) làm cây cong + lá xào xạc (tiếng `LoopId.Leaves` to theo gió, lá bay khi gió mạnh). Shader `PawAIBend` / `PawAIBushShake`.
   - **Bụi cỏ:** 6 bụi, bé tự chui vào trốn (tập tính `HideBush`), bụi rung + lá bay khi bé chui qua; bạn chạm bụi đang có bé thì bé nhảy ra (việc "tìm thấy").
-  - **Vườn rau:** 3 luống đất cong (không còn 3 ô vuông), 6 cây mỗi luống (bí 3), cây đung đưa theo gió và nghiêng khi bé đi qua, hiệu ứng gieo hạt + mầm nhú. Sâu: 0,35 con / giờ / luống khi bạn đang ở vườn, chỉ ở cây mầm / đang lớn, có sâu thì cây lớn chậm một nửa. Bé tự bắt sâu (rình, vồ) hoặc bạn chạm sâu để bắt.
+  - **Vườn rau:** 3 luống đất cong (không còn 3 ô vuông), 6 cây mỗi luống (bí 3), cây đung đưa theo gió và nghiêng khi bé đi qua, hiệu ứng gieo hạt + mầm nhú. Sâu: 1–4 lần mỗi vụ tùy cây (bảng G24), có sâu thì cây lớn chậm một nửa. Bạn chạm luống có sâu thì bé chạy ra rình rồi vồ (40% vồ hụt lần đầu, sâu búng mình chạy, bé rình lại), còn sâu ở luống khác thì bé bắt luôn; để lâu bé cũng tự để ý. Bé đang bận thì xong việc sẽ ra, đang ngủ thì dậy mới bắt, bé ốm / chưa có bé thì bạn tự nhặt.
   - **Tưới bằng lá sen:** luống khô quá 150 giây thì bé chạy ra ao, ngậm lá sen múc nước, chạy về nghiêng lá tưới từng luống khô; chạm luống khô cũng gọi bé tưới. Mưa thì không tưới. Bé càng quen việc vườn thì càng sớm làm (`GardenChores`).
-  - **Đi vệ sinh (`ToiletService`):** mức buồn tăng theo giờ thức (~5 giờ một lần, ngủ chậm hơn). Bé báo bằng cách hít đất + đi vòng. Lúc đầu bé đi trên cỏ; bạn chạm góc cát lúc bé đang báo thì bé ra góc cát. Sau 7 ngày có đi góc cát, bé tự ra góc cát. Mèo / hổ / cáo cào cát lấp. Góc cát bẩn dần, 5 lần không cào thì bé chê, đi ra cỏ. Bãi trên cỏ để lâu có ruồi, giảm sạch sẽ + vui, không xuống dưới 35, **không bao giờ ốm**. Chạm bãi để dọn, chạm góc cát để cào.
+  - **Đi vệ sinh (`ToiletService`):** mức buồn tăng theo giờ thức (~5 giờ một lần, ngủ chậm hơn). Bé báo bằng cách hít đất + đi vòng. Lúc đầu bé đi trên cỏ; bạn chạm góc cát lúc bé đang báo thì bé ra góc cát. Sau 7 ngày có đi góc cát, bé tự ra góc cát. Mèo / hổ / cáo đào 1 cái hố, ngồi, rồi quay lại cào cát lấp thành ụ. Mặt cát là lưới sống (`SandBed`, 24/12): lõm theo từng nhát cào, in dấu chân, tự phẳng dần. Góc cát sạch thì chạm = bé ra cào chơi rồi lấp lại (`SandPlay`). Góc cát bẩn dần, 5 lần không cào thì bé chê, đi ra cỏ. Bãi trên cỏ để lâu có ruồi, giảm sạch sẽ + vui, không xuống dưới 35, **không bao giờ ốm**. Chạm bãi để dọn, chạm góc cát để cào.
   - **Não bé:** trốn bụi, được tìm thấy, tưới rau, bắt sâu, đi cỏ, đi góc cát đều thành việc bé làm (`PetDeed`) → nhớ theo giờ / thời tiết, ghi nhật ký, góp vào hệ (bóng tối, nước, lửa, thép).
   - **DEV:** Trốn bụi, Tưới rau, Thả sâu, Buồn đi ngay, Đã quen góc cát, Chưa quen.
 - **G55 · Mèo chớp mắt (16/12/2026, `Pet/Motion/BlinkRhythm.cs`, `Pet/Motion/EyeLidData.cs`, `Pet/View/ModelLids.cs`, shader `PawAI/ModelLid`, `Tools/Blender/eye_lids.py`).** Dat: "làm cho mèo nháy, chớp mắt được ko".
