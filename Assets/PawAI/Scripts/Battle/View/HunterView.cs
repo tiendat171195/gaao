@@ -111,12 +111,29 @@ namespace PawAI.Battle.View
         /// Đòn đánh thường bắt đầu (trúng sau 0,1 s). Phase 25: loài cào (mèo...) vung chân trước lên rồi cào chéo xuống thật,
         /// đổi chân mỗi nhát; loài khác vẫn lao người tới.
         /// </summary>
-        public void OnBite(HuntLook look = HuntLook.Bite)
+        /// <param name="beat">1vs1 / Leo tháp (G69): nhịp thứ mấy của chuỗi 3 nhát (2 = nhát kết: chồm mạnh hơn, cào dài hơn); -1 = đòn thường của Săn quái.</param>
+        public void OnBite(HuntLook look = HuntLook.Bite, int beat = -1)
         {
             _lunge = 0.14f;
+            _lungeK = beat == 2 ? 1.7f : 1f;
             if (look != HuntLook.Swipe || _avatar == null) return;
             PawLeft = !PawLeft;
-            _avatar.PlayEmote(PawLeft ? PetEmote.SwipeLeft : PetEmote.SwipeRight);
+            PetEmote swipe = PawLeft ? PetEmote.SwipeLeft : PetEmote.SwipeRight;
+            if (beat < 0) _avatar.PlayEmote(swipe);
+            else _avatar.PlayEmote(swipe, beat == 2 ? 0.36f : 0.27f);   // chuỗi nhanh: nhát sau nối liền nhát trước
+        }
+
+        private float _lungeK = 1f, _step = -1f, _stepSide, _charge;
+        private bool _hop;
+
+        /// <summary>1vs1 / Leo tháp (G69): bước chân giữa 2 chuỗi cào (bật lùi / lượn quanh) + đang gồng chiêu, để vẽ dáng tương ứng.</summary>
+        public void Read(DuelFighter f, DuelConfig cfg)
+        {
+            _hop = f.Foot == DuelFoot.Hop;
+            float life = _hop ? cfg.HopBackSeconds : cfg.CircleSeconds;
+            _step = f.Foot != DuelFoot.None && f.FootLeft > 0f ? 1f - Mathf.Clamp01(f.FootLeft / Mathf.Max(0.01f, life)) : -1f;
+            _stepSide = f.FootSide;
+            _charge = f.CastLeft > 0f ? 1f : 0f;
         }
 
         /// <summary>Bấm Vồ (Phase 24): kêu 1 tiếng, thân vồng lên theo đường bay (Tick đọc Hunter.Pounce*).</summary>
@@ -197,7 +214,7 @@ namespace PawAI.Battle.View
             _lunge = Mathf.Max(0f, _lunge - dt);
             _hurt = Mathf.Max(0f, _hurt - dt);
             _cast = Mathf.Max(0f, _cast - dt);
-            float lunge = _lunge > 0f ? Mathf.Sin(_lunge / 0.14f * Mathf.PI) * 0.25f : 0f;
+            float lunge = _lunge > 0f ? Mathf.Sin(_lunge / 0.14f * Mathf.PI) * 0.25f * _lungeK : 0f;
             float knock = _hurt > 0f ? -Mathf.Sin(_hurt / 0.25f * Mathf.PI) * 0.22f : 0f;
             Vector3 fwd = Forward;
             float hop = _cast > 0f ? Mathf.Sin(Mathf.Clamp01(_cast / 0.35f) * Mathf.PI) * 0.12f : 0f;
@@ -240,6 +257,15 @@ namespace PawAI.Battle.View
                 _body.localScale = new Vector3(1f + 0.1f * Brace, 1f - 0.14f * Brace, 1f + 0.05f * Brace);
                 _avatar.SetMoveSpeed(0f);
                 _avatar.SetPose(AvatarPose.Idle);
+                return;
+            }
+            if (_step >= 0f || _charge > 0f)   // G69: bật lùi vồng lên ngửa người / lượn nghiêng vào trong; gồng: thu mình, run lên
+            {
+                float up = _step >= 0f && _hop ? Mathf.Sin(_step * Mathf.PI) : 0f, lean = _step >= 0f && !_hop ? Mathf.Sin(_step * Mathf.PI) * 13f * _stepSide : 0f, crouch = _step < 0f ? _charge : 0f;
+                _body.localPosition = fwd * (lunge + knock) + Vector3.up * (0.34f * up) + side * (Mathf.Sin(_t * 80f) * 0.012f * crouch);
+                _body.localRotation = Quaternion.AngleAxis(-16f * up - 9f * crouch, side) * Quaternion.AngleAxis(lean, fwd);
+                _body.localScale = new Vector3(1f + 0.07f * crouch, 1f - 0.1f * crouch + 0.05f * up, 1f + 0.03f * crouch);
+                Stride(v);
                 return;
             }
             _body.localPosition = fwd * (lunge + knock) + Vector3.up * (hop + arc);

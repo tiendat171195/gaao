@@ -119,9 +119,17 @@ namespace PawAI.Battle.View
             DrawStrikes(dt);
             DrawShots(dt);
             for (int i = 0; i < 2; i++) DrawFighter(i, dt);
+            CombatTick(dt);
         }
 
         private static MoveStyle StyleOf(HuntSkillDef def) => def != null ? def.Style : MoveStyle.None;
+
+        /// <summary>Vùng này là của Tuyệt chiêu (so theo loại đòn: bản đang bay đã nhân lực nét vẽ + liên chiêu nên không còn là cùng 1 đối tượng).</summary>
+        private bool IsUltimate(DuelStrike s)
+        {
+            HuntSkillDef u = Sim.Fighters[s.Owner].UltimateDef;
+            return s.Skill != null && u != null && s.Skill.Look == u.Look;
+        }
 
         private MoveZone ZoneOf(DuelStrike s)
         {
@@ -131,7 +139,7 @@ namespace PawAI.Battle.View
             {
                 Ground = Ground(z.X, z.Y), Dir = new Vector3(z.DirX, 0f, z.DirY), Radius = z.Radius, Length = z.Length, Width = z.Width, HalfAngle = z.HalfAngle,
                 Index = s.Index, Count = s.Skill != null ? s.Skill.Count : 1, Caster = CenterOf(caster), CasterFeet = FeetOf(caster), Mouth = MouthOf(caster),
-                Big = Sim.Fighters[s.Owner].Kit.UltimateLevel >= 2 && s.Skill == Sim.Fighters[s.Owner].UltimateDef,
+                Big = Sim.Fighters[s.Owner].Kit.UltimateLevel >= 2 && IsUltimate(s),
             };
         }
 
@@ -286,6 +294,7 @@ namespace PawAI.Battle.View
 
         public void OnEvent(DuelEvent e)
         {
+            CombatEvent(e);   // vệt vuốt, nhát kết, liên chiêu (DuelFxCombat.cs)
             if (_arena != null) ArenaEvent(e);   // Leo tháp: lớp hiệu ứng thêm (DuelFxArena.cs)
             if (e.Side < 0)   // luật bãi (cả 2 bên)
             {
@@ -345,11 +354,6 @@ namespace PawAI.Battle.View
                 case HuntEventKind.PerfectDodge:   // G60: vòng xanh lạnh lan rộng + bụi sáng (thời gian như chậm lại)
                     _g.Ring(FeetOf(s), new Color(1.2f, 2.4f, 3f), 0.6f, 3.2f, 0.5f, true);
                     _g.Burst(CenterOf(s), new Color(1.6f, 2.6f, 3f), 14, 3.5f, 0.05f, 0.4f, null, 0f, 2f, true);
-                    break;
-                case HuntEventKind.Parry:   // G60: tia vàng tóe ra chỗ 2 bên chạm nhau
-                    _g.Flash(CenterOf(s), ParryGold, 1.4f, 0.12f);
-                    _g.Ring(CenterOf(s), ParryGold, 0.5f, 2.2f, 0.3f);
-                    _g.Burst(CenterOf(s), ParryGold, 16, 5f, 0.05f, 0.35f, new Color(1f, 0.8f, 0.3f), 6f, 1.5f, true);
                     break;
                 case HuntEventKind.Roll:
                     _g.Burst(FeetOf(s), new Color(1.6f, 1.6f, 1.7f), 5, 1.5f, 0.06f, 0.3f, null, 0f, 1f, true);

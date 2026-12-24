@@ -7,19 +7,80 @@ namespace PawAI.Battle
     /// <summary>Số liệu riêng của trận 1vs1. Luật đòn (tầm cào, Vồ, Nộ, chuỗi đòn, phản đòn...) đọc từ <see cref="Hunt"/> như Săn quái.</summary>
     public sealed class DuelConfig
     {
-        /// <summary>Luật đòn chung với Săn quái (tầm cào, hồi đòn, Vồ, Nộ...).</summary>
-        public HuntConfig Hunt = new HuntConfig();
+        /// <summary>Luật đòn chung với Săn quái (tầm cào, Vồ, Nộ...), chỉnh nhanh hơn cho 1vs1 + Leo tháp. Săn quái giữ số của nó.</summary>
+        public HuntConfig Hunt = Fast();
+
+        private static HuntConfig Fast() => new HuntConfig
+        {
+            BiteHitTime = 0.09f, LungeSpeed = 10f,
+            RollDistance = 2.5f, RollSeconds = 0.28f, RollRecharge = 1.15f, PerfectWindow = 0.24f,   // vuốt hồi nhanh; lướt đè đúng lúc đòn ra = né chuẩn
+            PounceRange = 14f, PounceSpeed = 13f, PounceRecover = 0.1f,   // vẽ Vồ lúc nào cũng tới được đối thủ
+            ComboWindow = 3f, RageOnHit = 2.6f, RageOnPerfect = 16f, RageOnDodge = 6f,
+        };
+
+        // ---------------------------------------------------------------- G69: đánh nhanh, bé tự di chuyển
+
+        /// <summary>Chuỗi cào 3 nhịp: mỗi nhịp nghỉ bấy nhiêu giây, sức × bấy nhiêu; lơi tay quá BeatWindow giây thì về nhịp đầu. Nhát kết hất lùi FinisherPush mét.</summary>
+        public const int Beats = 3;
+        public float[] BeatSeconds = { 0.2f, 0.2f, 0.3f };
+        public float[] BeatPower = { 0.65f, 0.65f, 1.2f };
+        public float BeatWindow = 1.2f, FinisherPush = 0.2f;
+
+        /// <summary>Hiệu ứng hệ của đòn cào chỉ nằm ở nhát kết, mạnh / dễ dính gấp bấy nhiêu (3 nhát đều mang thì Nước làm chậm mãi, Thép choáng liên tục, còn cháy
+        /// của Lửa không cộng dồn nên thiệt: đo 24/12 Lửa thắng 6–30%).</summary>
+        public float FinisherEffect = 2.2f;
+
+        /// <summary>Chiêu nhiều nhát (mưa sao băng, cột sáng, phân thân): từ nhát thứ 2 mỗi nhát còn bấy nhiêu sức, nhưng trúng DỒN được (miễn thương sau đòn nặng
+        /// chỉ tính từ nhát cuối).</summary>
+        public float BarrageShare = 0.4f;
+
+        /// <summary>Tự chạy tới đối thủ (m/s), lượn chờ khi phía trước là vùng đỏ nổ trong WaitFor giây tới.</summary>
+        public float RunSpeed = 5.6f, ProwlSpeed = 2f, WaitFor = 0.9f;
+
+        /// <summary>Sau nhát kết: HopShare phần lần bật lùi HopBack mét, còn lại lượn sang bên quanh đối thủ.</summary>
+        public float HopShare = 0.42f, HopBack = 1.5f, HopBackSeconds = 0.2f, CircleSpeed = 4.4f, CircleSeconds = 0.3f;
+
+        /// <summary>Gồng trước khi chiêu / Tuyệt chiêu ra (giây): đủ để người bên kia thấy vùng báo mà vuốt. Bé đứng yên tối đa CastHold giây.</summary>
+        public float SkillTell = 0.5f, UltimateTell = 0.8f, CastHold = 0.35f;
+
+        /// <summary>Cú Vồ bay tối thiểu / tối đa bấy nhiêu giây (kịp thấy mà vuốt).</summary>
+        public float PounceMinTime = 0.3f, PounceMaxTime = 0.42f;
+
+        /// <summary>Hồi Vồ / chiêu hệ × bấy nhiêu so với Săn quái, sức Vồ × bấy nhiêu.</summary>
+        public float PounceCooldownMul = 0.7f, SkillCooldownMul = 0.72f, PounceMul = 0.7f;
+
+        /// <summary>Liên chiêu: vẽ tiếp 1 hình KHÁC trong ChainWindow giây thì mỗi bậc mạnh thêm ChainPower (tối đa ChainMax bậc) + Nộ.</summary>
+        public float ChainWindow = 2.2f, ChainPower = 0.12f, RageOnChain = 4f;
+        public int ChainMax = 5;
+
+        /// <summary>Nét Hoàn hảo: các hình khác hồi nhanh thêm bấy nhiêu giây.</summary>
+        public float PerfectRefund = 0.5f;
+
+        /// <summary>Đòn trượt trong bấy nhiêu giây sau khi lướt mới tính là "né đẹp".</summary>
+        public float DodgeCredit = 0.7f;
+
+        /// <summary>Quái hồi đòn, nghỉ sau đòn nhanh hơn × bấy nhiêu.</summary>
+        public float MonsterPace = 1.6f;
+
+        /// <summary>Quái thường vừa bị cắt đòn / choáng xong thì lì bấy nhiêu giây: đòn kế chắc chắn ra được (G69).</summary>
+        public float MonsterGrit = 2.4f;
+
+        public static float Beat(float[] a, int beat) => a[Math.Max(0, Math.Min(a.Length - 1, beat))];
 
         public float TickSeconds => Hunt.TickSeconds;
 
         /// <summary>Thời lượng trận (giây). Hết giờ: bên còn nhiều % máu hơn thắng (trừ khi có <see cref="TimeoutLoser"/>).</summary>
-        public float DurationSeconds = 90f;
+        public float DurationSeconds = 75f;
 
         /// <summary>Hết giờ thì bên này thua dù còn nhiều máu hơn; -1 = so % máu như 1vs1. Leo tháp đặt 0: chạy vòng câu giờ không qua tầng được.</summary>
         public int TimeoutLoser = -1;
 
         /// <summary>Máu trong trận = HP chỉ số × bấy nhiêu (trận 1-1 cần dài vừa đủ để thấy chiêu, né, phản đòn).</summary>
-        public float HpScale = 4f;
+        public float HpScale = 5f;
+
+        /// <summary>Máu CẢ 2 bên × thêm theo tuổi bé lớn hơn (Baby..Ultimate): Baby ít chiêu nên đánh lâu, từ Adult có Tuyệt chiêu nên gục nhanh — kéo mọi tuổi về
+        /// cùng tầm 30 giây. Nhân đều 2 bên nên không đổi ai thắng ai.</summary>
+        public float[] StageHp = { 0.78f, 0.88f, 0.88f, 1.1f, 1.1f };
 
         /// <summary>Bãi tròn trơn (chương 4: không vật cản, không nước) + bán kính.</summary>
         public int ArenaRegion = 3;
@@ -32,7 +93,7 @@ namespace PawAI.Battle
         public float HeavyPower = 1.8f;
         public float HeavyHurtTime = 0.32f;
         public float InvulnAfterHeavy = 0.35f;
-        public float HurtTime = 0.14f;
+        public float HurtTime = 0.05f;
 
         /// <summary>Choáng tối đa 1 lần (đòn nhiều nhịp không khóa chết đối thủ).</summary>
         public float MaxStun = 1.0f;
@@ -41,7 +102,7 @@ namespace PawAI.Battle
         public float RageOnHurt = 3.5f;
 
         /// <summary>
-        /// Khắc hệ giữa 2 bé (vòng 5 hệ: Nước › Lửa › Thép › Ánh Sáng › Bóng Tối › Nước). Nhẹ hơn khắc quái: cặp khắc thắng ~62–77%
+        /// Khắc hệ giữa 2 bé (vòng 5 hệ: Nước › Lửa › Thép › Ánh Sáng › Bóng Tối › Nước). Nhẹ hơn khắc quái: cặp khắc thắng ~53–66%
         /// (×1,15 / ×0,87 cũ ra 92–100%: ghép trúng hệ khắc là thua chắc).
         /// </summary>
         public float WeakMultiplier = 1.08f;
@@ -63,29 +124,28 @@ namespace PawAI.Battle
         /// Chỉnh cân bằng riêng cho 1vs1 theo hệ (chỉ số mảng = BattleElement: None, Lửa, Nước, Sáng, Thép, Bóng). Bộ đòn vẫn là của PvE,
         /// nhưng có đòn mạnh khi đánh đám quái lại quá mạnh / yếu khi 2 bé đánh nhau (khiên nước hồi máu, xuyên giáp...). Số PvE không đổi.
         /// <para>MeleeMul / SkillMul / GuardCooldownMul: Child + Teen. Bé người chơi chỉ có hệ từ Adult (G58) nên mấy số này giờ chỉ còn bé nhiễm bóng
-        /// trong tháp (tầng 6–45) dùng tới; đo 15/12/2026, bot ngang tay: 44–56% mỗi hệ.</para>
-        /// <para>AdultMeleeMul / UltimateStageMeleeMul / BigSkillMul / UltimateMul / AdultGuardCooldownMul / StunMul: từ Adult. Cân lại 22/12/2026 theo
-        /// CHỈ SỐ THẬT (bonus theo dạng) và theo NGƯỜI chơi, không chỉ bot: trước đó đo với 5 hệ cùng chỉ số nên ra 45–55%, còn trận thật thì hai bên cùng
-        /// đánh rát Nước thắng 88%, Bóng 12–15%. Giờ mỗi hệ 43–63% khi hai người cùng dí (né 30 / 60 / 90%), kể cả người quên khiên; hệ khắc thắng ~74%.
-        /// Người không bao giờ lướt né: Lửa / Sáng ~70%, Nước ~20% (chiêu diện rộng của Lửa / Sáng né được bằng lướt). Đo bằng Tools/DuelBalance.</para>
+        /// trong tháp (tầng 6–45) dùng tới; bot ngang tay: 39–61% mỗi hệ.</para>
+        /// <para>AdultMeleeMul / UltimateStageMeleeMul / BigSkillMul / UltimateMul / AdultGuardCooldownMul / StunMul: từ Adult, theo CHỈ SỐ THẬT (bonus theo dạng) và
+        /// theo NGƯỜI chơi. Dò lại hết 24/12/2026 cho luật G69 (bé tự chạy + tự cào 3 nhịp, chỉ vuốt và vẽ) bằng `Tools/DuelBalance -- tune`:
+        /// hai người ngang tay (vuốt né 30 / 60 / 90 %, hoặc không bao giờ vuốt) mỗi hệ thắng 41–58 %, hệ khắc thắng 53–66 %; người quên hình khiên 35–59 %
+        /// (thấp nhất là Bóng Tối, sống nhờ ẩn mình). Hai bot hay né đánh nhau: Nước còn ~31 %.</para>
         /// </summary>
-        /// <remarks>Sáng: 16/12/2026 tia sáng cấp 1 khi săn 2,3 → 3,2 và Cào Chớp ×1,25 → ×1,4 (Mèo Sáng yếu ở trùm 1-6 / 2-6);
-        /// hệ số 1vs1 chia ngược lại đúng tỉ lệ đó nên trận 1vs1 / Leo tháp không đổi.</remarks>
-        public float[] MeleeMul = { 1f, 1f, 1.35f, 1.15f * 1.25f / 1.4f, 0.8f, 1f };
-        public float[] SkillMul = { 1f, 1.37f, 1.85f, 1.5f * 2.3f / 3.2f, 0.93f, 0.88f };
+        /// <remarks>Đo thẳng trên sức chiêu hiện tại của Săn quái: đổi sức chiêu bên đó thì phải dò lại (hoặc chia ngược ở đây).</remarks>
+        public float[] MeleeMul = { 1f, 1.15f, 1.35f, 0.86f, 0.99f, 0.85f };
+        public float[] SkillMul = { 1f, 2.51f, 2.39f, 1.2f, 2.03f, 0.9f };
 
         /// <summary>Tự cào từ Adult chỉnh riêng: từ Adult bé được cộng chỉ số theo dạng (Lửa ATK, Nước SPD, Sáng HP, Thép DEF, Bóng chí mạng) nên hệ số khác
         /// Child / Teen; lên Ultimate thì giáp Thép + hồi máu của Nước / Sáng mạnh thêm nên lại khác Adult.</summary>
-        public float[] AdultMeleeMul = { 1f, 1.28f, 1.01f, 1.18f, 0.91f, 1.22f };
-        public float[] UltimateStageMeleeMul = { 1f, 1.34f, 0.93f, 1.09f, 0.83f, 1.25f };
+        public float[] AdultMeleeMul = { 1f, 1.54f, 0.6f, 1.09f, 0.81f, 2.04f };
+        public float[] UltimateStageMeleeMul = { 1f, 1.91f, 0.57f, 0.81f, 0.69f, 2.34f };
 
         /// <summary>Chiêu hệ cấp 2 (từ Adult: đòn khác hẳn cấp 1 — vd Lửa phun lửa thay cầu lửa) chỉnh riêng.</summary>
-        public float[] BigSkillMul = { 1f, 1.18f, 0.88f, 0.85f, 0.69f, 1.47f };
+        public float[] BigSkillMul = { 1f, 1.31f, 3.15f, 1.15f, 0.82f, 1.06f };
         /// <remarks>Đo thẳng trên sức chiêu hiện tại của Săn quái: đổi sức chiêu bên đó thì phải đo lại (hoặc chia ngược ở đây).</remarks>
-        public float[] UltimateMul = { 1f, 0.92f, 3.5f, 1.43f, 0.87f, 2.8f };
+        public float[] UltimateMul = { 1f, 1.1f, 5.33f, 1.34f, 1.72f, 2.47f };
 
         /// <summary>Máu chiêu hồi (sóng thần hồi % máu) × bấy nhiêu, làm chậm của chiêu × bấy nhiêu.</summary>
-        public float SkillHealMul = 0.6f;
+        public float SkillHealMul = 0.4f;
         public float SkillSlowMul = 1f;
 
         /// <summary>Choáng của chiêu hệ + Tuyệt chiêu × bấy nhiêu (1vs1 không có đám quái chia bớt: Sáng choáng trọn 1 giây mỗi chiêu là ăn trọn mấy nhát cào).</summary>
@@ -93,11 +153,11 @@ namespace PawAI.Battle
 
         /// <summary>Khiên hệ: phần máu khiên nước + máu hồi × bấy nhiêu; hồi chiêu khiên × bấy nhiêu; giảm đòn còn (1 - (1 - DamageTaken) × GuardCut).</summary>
         public float[] ShieldMul = { 1f, 1f, 0.28f, 1f, 1f, 1f };
-        public float[] GuardCooldownMul = { 1.5f, 1.8f, 1.5f, 1.5f, 1.5f, 0.85f };
+        public float[] GuardCooldownMul = { 1.5f, 1.6f, 1.4f, 1.5f, 1.3f, 1.7f };
 
         /// <summary>Hồi khiên từ Adult chỉnh riêng (Adult có Tuyệt chiêu + chiêu cấp 2: khiên mạnh ở Teen có thể quá mạnh ở Adult, vd ẩn mình của Bóng).</summary>
-        public float[] AdultGuardCooldownMul = { 1.5f, 2.35f, 1.5f, 1.65f, 1.43f, 1.6f };
-        public float[] GuardCut = { 1f, 0.98f, 1f, 0.61f, 0.75f, 1f };
+        public float[] AdultGuardCooldownMul = { 1.5f, 2.1f, 1.6f, 1.6f, 1.43f, 2.1f };
+        public float[] GuardCut = { 1f, 0.98f, 1f, 0.61f, 0.55f, 1f };
 
         /// <summary>Xuyên giáp của đòn hệ × bấy nhiêu (xuyên giáp đánh bé có DEF ngang ATK quá đau).</summary>
         public float ArmorPierceMul = 0.5f;
@@ -163,9 +223,6 @@ namespace PawAI.Battle
         /// </summary>
         public float ChaseAfter = 2f, ChaseEvery = 4.5f, ChaseRange = 6.5f, ChaseWindup = 0.7f, ChasePower = 2.6f, ChaseLead = 0.75f;
 
-        /// <summary>Đỡ đòn quái: chạm sớm bị khóa (Hunt.ParryLock) mà cứ bấm tiếp thì mỗi lần bấm khóa thêm tới bấy nhiêu giây.</summary>
-        public float ParryMash = 0.3f;
-
         /// <summary>Quái lao húc / quái bắn bị ôm sát: HopChance phần lần tới lượt đánh thì nhảy lùi HopSeconds giây (tốc độ HopSpeed) lấy đà rồi ra đòn xa.</summary>
         public float HopChance = 0.5f, HopSeconds = 0.34f, HopSpeed = 6.5f, HopEvery = 4.5f;
 
@@ -201,12 +258,12 @@ namespace PawAI.Battle
         Lightning = 10,
     }
 
-    /// <summary>Lệnh 1 bên gửi trong 1 bước: chạy theo hướng (giữ tới lệnh sau) + 1 thao tác (Vồ / chiêu hệ / khiên / Tuyệt chiêu).</summary>
+    /// <summary>Thao tác 1 bên gửi trong 1 bước: 4 hình vẽ (Vồ / chiêu hệ / khiên / Tuyệt chiêu) hoặc vuốt = lướt né.</summary>
     public enum DuelAction : byte { None = 0, Pounce = 1, Skill = 2, Defend = 3, Ultimate = 4, Dodge = 5 }
 
     /// <summary>
-    /// Lệnh điều khiển 1 bé trong trận 1vs1 (gọn để gửi qua mạng): hướng chạy lượng tử hóa -100..100 (0, 0 = đứng yên tự đánh)
-    /// + thao tác. Cùng chuỗi lệnh ở cùng bước => mọi máy ra cùng 1 trận.
+    /// Lệnh điều khiển 1 bé trong trận 1vs1 (gọn để gửi qua mạng): thao tác + hạng nét vẽ; lướt né kèm hướng lượng tử hóa -100..100.
+    /// Bé tự di chuyển (G69) nên không còn hướng chạy. Cùng chuỗi lệnh ở cùng bước => mọi máy ra cùng 1 trận.
     /// </summary>
     public struct DuelCommand : IEquatable<DuelCommand>
     {
@@ -215,25 +272,15 @@ namespace PawAI.Battle
         public sbyte MoveX, MoveY;
         public DuelAction Action;
 
-        /// <summary>G60: hạng nét vẽ ấn chiêu (<see cref="HandPlay.GradeByte"/>: 0 = không vẽ, 1 Tạm, 2 thường, 3 Hoàn hảo).
-        /// Lướt né (<see cref="DuelAction.Dodge"/>): MoveX / MoveY là hướng lướt, bé không chạy theo.</summary>
+        /// <summary>Hạng nét vẽ (<see cref="HandPlay.GradeByte"/>: 0 = không vẽ, 1 Tạm, 2 thường, 3 Hoàn hảo). MoveX / MoveY chỉ dùng cho hướng lướt né.</summary>
         public byte Grade;
 
-        /// <summary>Lệnh vẽ ấn: chiêu hệ / Tuyệt chiêu kèm hạng nét vẽ (0 Tạm, 1 thường, 2 Hoàn hảo).</summary>
-        public static DuelCommand Drawn(DuelAction action, int grade, float x = 0f, float y = 0f)
-        {
-            DuelCommand c = Move(x, y, action);
-            c.Grade = (byte)HandPlay.GradeByte(Math.Max(0, Math.Min(2, grade)));
-            return c;
-        }
+        /// <summary>Lệnh vẽ hình ra đòn kèm hạng nét vẽ (0 Tạm, 1 thường, 2 Hoàn hảo).</summary>
+        public static DuelCommand Drawn(DuelAction action, int grade) =>
+            new DuelCommand { Action = action, Grade = (byte)HandPlay.GradeByte(Math.Max(0, Math.Min(2, grade))) };
 
         /// <summary>Lệnh lướt né theo hướng (x, y) trên bãi.</summary>
-        public static DuelCommand Roll(float x, float y) => Move(x, y, DuelAction.Dodge);
-
-        /// <summary>Hạng nét vẽ (0 Tạm, 1 thường, 2 Hoàn hảo); -1 = không vẽ (nút / bot).</summary>
-        public int RuneGrade => Grade == 0 ? -1 : HandPlay.GradeOf(Grade);
-
-        public static DuelCommand Move(float x, float y, DuelAction action = DuelAction.None)
+        public static DuelCommand Roll(float x, float y)
         {
             float m = (float)Math.Sqrt(x * x + y * y);
             if (m > 1f)
@@ -241,10 +288,14 @@ namespace PawAI.Battle
                 x /= m;
                 y /= m;
             }
-            return new DuelCommand { MoveX = Q(x), MoveY = Q(y), Action = action };
+            return new DuelCommand { MoveX = Q(x), MoveY = Q(y), Action = DuelAction.Dodge };
         }
 
-        public static DuelCommand Do(DuelAction action, float x = 0f, float y = 0f) => Move(x, y, action);
+        /// <summary>Hạng nét vẽ (0 Tạm, 1 thường, 2 Hoàn hảo); -1 = không vẽ.</summary>
+        public int RuneGrade => Grade == 0 ? -1 : HandPlay.GradeOf(Grade);
+
+        /// <summary>Lệnh ra đòn không kèm nét vẽ (test, công cụ): sức như nét thường.</summary>
+        public static DuelCommand Do(DuelAction action) => new DuelCommand { Action = action };
 
         public float X => MoveX / (float)Scale;
         public float Y => MoveY / (float)Scale;
@@ -257,21 +308,20 @@ namespace PawAI.Battle
         {
             int x = (v & 0xFF) - 128, y = ((v >> 8) & 0xFF) - 128, a = (v >> 16) & 0xFF, g = (v >> 24) & 0x7F;
             DuelAction act = a <= (int)DuelAction.Dodge ? (DuelAction)a : DuelAction.None;
+            if (act != DuelAction.Dodge) x = y = 0;
             return new DuelCommand
             {
                 MoveX = (sbyte)Math.Max(-Scale, Math.Min(Scale, x)),
                 MoveY = (sbyte)Math.Max(-Scale, Math.Min(Scale, y)),
                 Action = act,
-                Grade = (byte)(act == DuelAction.Skill || act == DuelAction.Ultimate ? Math.Min(3, g) : 0),
+                Grade = (byte)(act != DuelAction.None && act != DuelAction.Dodge ? Math.Min(3, g) : 0),
             };
         }
-
-        public bool SameMove(DuelCommand o) => MoveX == o.MoveX && MoveY == o.MoveY;
 
         public bool Equals(DuelCommand o) => MoveX == o.MoveX && MoveY == o.MoveY && Action == o.Action && Grade == o.Grade;
         public override bool Equals(object obj) => obj is DuelCommand o && Equals(o);
         public override int GetHashCode() => Pack();
-        public override string ToString() => "(" + MoveX + "," + MoveY + ")" + (Action != DuelAction.None ? " " + Action : "");
+        public override string ToString() => Action + (Action == DuelAction.Dodge ? " (" + MoveX + "," + MoveY + ")" : "");
 
         private static sbyte Q(float v) => (sbyte)Math.Max(-Scale, Math.Min(Scale, (int)Math.Round(v * Scale)));
     }
@@ -364,7 +414,13 @@ namespace PawAI.Battle
         public HuntSkillDef Skill;
         public HuntLook Look;
         public int Index;
+
+        /// <summary>Số chung của mọi nhát trong cùng 1 lần tung chiêu (người chơi thấy 1 mối nguy, không phải 6).</summary>
+        public int Cast => Id - Index;
         public bool Done;
+
+        /// <summary>Cả đoạn báo trước dài bao giây (vòng canh né khép dần theo Delay / Total).</summary>
+        public float Total;
     }
 
     /// <summary>Đối thủ là quái (Leo tháp): loại quái + chỉ số trong trận (máu = Hp × HpScale như bé) + đầu đàn.</summary>
@@ -448,12 +504,40 @@ namespace PawAI.Battle
         public float SlowLeft, StunLeft;
         public float PullLeft, PullX, PullY, PullSpeed;
 
+        /// <summary>G69: nhịp cào kế tiếp trong chuỗi 0..2 (2 = nhát kết).</summary>
+        public int Beat;
+        internal float BeatLeft;
+
+        /// <summary>G69: bước chân tự động đang đi (lượn / bật lùi), còn bao giây.</summary>
+        public DuelFoot Foot;
+        public float FootLeft;
+        internal float FootX, FootY;
+
+        /// <summary>Lượn về bên nào (-1 / 1): HunterView nghiêng người theo.</summary>
+        public float FootSide;
+
+        /// <summary>G69: đang gồng chiêu còn bao giây; đạn / cú lướt chém đợi gồng xong mới ra.</summary>
+        public float CastLeft;
+        internal HuntSkillDef Pending;
+        internal DuelStrike PendingWarn;
+
+        /// <summary>G69 liên chiêu: đang nối mấy hình, còn bao giây để nối tiếp, hình vừa vẽ, chuỗi dài nhất trận.</summary>
+        public int Chain, BestChain;
+        public float ChainLeft;
+        public DuelAction ChainLast;
+
+        /// <summary>Lần lướt gần nhất cách đây bao giây; sức cú Vồ đang bay (nét vẽ × liên chiêu).</summary>
+        internal float PouncePower = 1f, RollFromX, RollFromY;
+
+        /// <summary>Lần vuốt né gần nhất cách đây mấy giây.</summary>
+        public float RollAgo = 99f;
+
         /// <summary>Thống kê (thẻ kết quả, đo cân bằng, bot).</summary>
         public float Dealt;
         public int Hits, Hurts, Dodges, Counters, Casts;
 
-        /// <summary>G60: né chuẩn / đỡ đòn được bao lần; bị né chuẩn / bị đỡ xong đang hở bao giây (ăn đòn ×OpenBonus khi bị Vồ).</summary>
-        public int Perfects, Parries;
+        /// <summary>G60: né chuẩn được bao lần; bị né chuẩn xong đang hở bao giây (ăn đòn ×OpenBonus khi bị Vồ).</summary>
+        public int Perfects;
         public float ExposedLeft;
 
         public bool Alive => Body.Action != HunterAction.Dead;

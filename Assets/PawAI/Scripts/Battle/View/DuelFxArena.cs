@@ -23,7 +23,6 @@ namespace PawAI.Battle.View
         private TowerArena _arena;
         private TowerGhosts _ghosts;
         private readonly float[] _ghostT = new float[2], _dashAcc = new float[2], _bigT = new float[2];
-        private bool _wasParry;
 
         /// <summary>Bên nào đang giấu (ra trận: chưa hiện hình) thì không vẽ mắt đỏ, khói, vòng chân.</summary>
         public readonly bool[] Hidden = new bool[2];
@@ -70,27 +69,6 @@ namespace PawAI.Battle.View
                 }
             }
             FoeTick(dt);
-            bool parry = Sim.Parryable(_me);
-            if (parry && !_wasParry) ParryGlint();
-            _wasParry = parry;
-        }
-
-        /// <summary>Đòn đối thủ vừa loé vàng: sao vàng trên đầu + vòng vàng khép lại quanh nó — đúng lúc phải chạm.</summary>
-        private void ParryGlint()
-        {
-            Side foe = _sides[1 - _me];
-            Vector3 c = CenterOf(foe);
-            float h = foe.Mon != null ? foe.Mon.Height * 0.6f : 0.6f, r = ReticleOf(foe);
-            MoveFx.CamAxes(out Vector3 u, out Vector3 v, out Vector3 fwd);
-            for (int i = 0; i < 3; i++)
-                _g.Arc(new ArcGlow
-                {
-                    Center = c - fwd * (r + 0.25f), U = u, V = v, Radius = r * 1.9f, Grow = -r * 0.85f, From = i * 120f - 62f, To = i * 120f + 62f, Width = 0.1f, Sweep = 0.02f, Life = 0.22f,
-                    Color = GlowFx.Hdr(ParryGold, 1.7f), EndColor = GlowFx.Hdr(ParryGold, 0.8f), Opacity = 0.5f, Shape = GlowShape.Streak,
-                });
-            _g.Emit(new Glow { Pos = c + Vector3.up * h, Color = GlowFx.Hdr(ParryGold, 1.5f), EndColor = ParryGold, Size = 0.4f, EndSize = 2f, Life = 0.24f, Shape = GlowShape.Star, Spin = 200f });
-            _arena.Light(c, ParryGold, 5f, 0.35f, 1.2f);
-            _arena.Runes(ParryGold, 0.8f, 0.7f, 0.4f);
         }
 
         // ================================================================== sự kiện
@@ -199,10 +177,6 @@ namespace PawAI.Battle.View
                 case HuntEventKind.Dodged:
                     _ghosts?.Stamp(BodyOf(s), GlowFx.Hdr(Azure, 0.5f), 0.4f, default, -toOther * 1.2f);
                     break;
-                case HuntEventKind.Parry:
-                    ParryFx(s, c, feet, toOther);
-                    _arena.Cheer();
-                    break;
                 case HuntEventKind.Staggered:   // phá thế
                     _arena.Wave(feet, Gold, 7f, 0.7f, 1.4f, 0.7f);
                     _arena.Light(c, Gold, 7f, 0.6f, 2f);
@@ -285,7 +259,7 @@ namespace PawAI.Battle.View
         {
             HuntZone z = s.Zone;
             Color tone = GlowOf(_sides[s.Owner]);
-            bool ult = s.Skill != null && s.Skill == Sim.Fighters[s.Owner].UltimateDef;
+            bool ult = IsUltimate(s);
             var dir = new Vector3(z.DirX, 0f, z.DirY);
             Vector3 at = Ground(z.X, z.Y) + (z.Shape == ZoneShape.Line ? dir * (z.Length * 0.5f) : Vector3.zero);
             float r = z.Shape == ZoneShape.Line ? z.Length * 0.6f : Mathf.Max(1f, z.Radius);
@@ -372,26 +346,6 @@ namespace PawAI.Battle.View
             _g.Flash(at, GlowFx.Hdr(tone, 0.8f), 0.6f, 0.1f);
             for (int i = 0; i < 9; i++)
                 _g.Emit(new Glow { Pos = at + MoveFx.Jitter(0.3f), Vel = (dir * 0.7f + MoveFx.Jitter(1f)).normalized * Random.Range(2.5f, 6f), Color = tone, EndColor = GlowFx.Hdr(tone, 0.4f), Size = 0.06f, EndSize = 0.01f, Life = 0.32f, Drag = 3.5f, Gravity = 5f, Shape = GlowShape.Spark, Facing = GlowFacing.Velocity, Stretch = 5f });
-        }
-
-        /// <summary>Đỡ trúng lúc loé vàng: khiên cung, tia bắn 2 phía, sóng vàng chạy hết sân.</summary>
-        private void ParryFx(Side s, Vector3 c, Vector3 feet, Vector3 dir)
-        {
-            ShieldArc(c, dir, ParryGold, 1.15f, 0.42f);
-            Vector3 mid = c + dir * 1f;
-            _g.Emit(new Glow { Pos = mid, Color = GlowFx.Hdr(Color.white, 2.2f), EndColor = GlowFx.Hdr(ParryGold, 0.7f), Size = 0.6f, EndSize = 2.7f, Life = 0.18f, Shape = GlowShape.Star, Angle = 20f, Spin = 90f });
-            for (int i = 0; i < 26; i++)
-            {
-                Vector3 across = new Vector3(-dir.z, 0f, dir.x) * (i % 2 == 0 ? 1f : -1f);
-                Vector3 v = (across * Random.Range(0.5f, 1.4f) + Vector3.up * Random.Range(0f, 1f) + dir * Random.Range(-0.3f, 0.7f)).normalized * Random.Range(4f, 11f);
-                _g.Emit(new Glow { Pos = mid, Vel = v, Color = ParryGold, EndColor = new Color(1.6f, 0.6f, 0.1f), Size = 0.085f, EndSize = 0.01f, Life = Random.Range(0.25f, 0.55f), Drag = 3.2f, Gravity = 6f, Shape = GlowShape.Spark, Facing = GlowFacing.Velocity, Stretch = 6f });
-            }
-            _arena.Wave(feet, ParryGold, 9f, 0.75f, 1.8f, 0.8f);
-            _arena.Light(mid, ParryGold, 7.5f, 0.55f, 2.6f);
-            _arena.Runes(ParryGold, 0.95f, 1.5f, 0.9f);
-            _arena.Dust(feet, 1.8f, 12);
-            _ghosts?.Stamp(BodyOf(s), GlowFx.Hdr(ParryGold, 0.75f), 0.4f, default, default, 0.22f);
-            Kick?.Invoke(-3.5f);
         }
 
         /// <summary>Né chuẩn: thời gian như chậm lại — sân ngả xanh, vòng đồng hồ dưới chân, 3 bóng tách ra 3 phía.</summary>

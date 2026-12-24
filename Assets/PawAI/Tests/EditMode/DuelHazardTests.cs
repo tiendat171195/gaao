@@ -67,8 +67,14 @@ namespace PawAI.Tests
             Assert.IsTrue(cloud.Active);
             Put(sim, 0, cloud.X, cloud.Y);
             Put(sim, 1, cloud.X + 0.3f, cloud.Y);
-            List<DuelEvent> ev = Run(sim, 1.2f);
-            Assert.Greater(sim.Fighters[0].SlowLeft + sim.Fighters[1].SlowLeft, 0f, "trong đám bào tử bị chậm");
+            float slow = 0f;
+            var ev = new List<DuelEvent>();
+            for (int i = 0; i < 36; i++)   // bé biết tự bước ra khỏi đám bào tử nên xem từng bước
+            {
+                ev.AddRange(Run(sim, sim.Config.TickSeconds));
+                slow = Math.Max(slow, Math.Min(sim.Fighters[0].SlowLeft, sim.Fighters[1].SlowLeft));
+            }
+            Assert.Greater(slow, 0f, "trong đám bào tử bị chậm");
             int hurt0 = ev.FindAll(e => e.Kind == HuntEventKind.PetHurt && e.Side == 0 && e.Target == -1).Count;
             int hurt1 = ev.FindAll(e => e.Kind == HuntEventKind.PetHurt && e.Side == 1 && e.Target == -1).Count;
             Assert.Greater(hurt0, 0, "bào tử trúng độc cả bé mình");
@@ -109,9 +115,12 @@ namespace PawAI.Tests
             ArenaObstacle p = sim.Pillars[0];
             Put(sim, 0, p.X - 1.5f, p.Y);
             Put(sim, 1, -p.X, -p.Y - 2f);
-            Run(sim, 1.5f, s => DuelCommand.Move(1f, 0f));
-            float d = (float)Math.Sqrt((sim.Fighters[0].X - p.X) * (sim.Fighters[0].X - p.X) + (sim.Fighters[0].Y - p.Y) * (sim.Fighters[0].Y - p.Y));
-            Assert.GreaterOrEqual(d, p.Radius + sim.Fighters[0].Size * 0.8f - 1e-3f, "không chạy xuyên cột");
+            for (int i = 0; i < 60; i++)   // vuốt thẳng vào cột rồi để bé tự chạy tới đối thủ ở phía bên kia
+            {
+                Run(sim, sim.Config.TickSeconds, s => s.RollReady(0) ? DuelCommand.Roll(1f, 0f) : default);
+                float d = (float)Math.Sqrt((sim.Fighters[0].X - p.X) * (sim.Fighters[0].X - p.X) + (sim.Fighters[0].Y - p.Y) * (sim.Fighters[0].Y - p.Y));
+                Assert.GreaterOrEqual(d, p.Radius + sim.Fighters[0].Size * 0.8f - 1e-3f, "không chạy xuyên cột");
+            }
         }
 
         [Test]
@@ -148,26 +157,29 @@ namespace PawAI.Tests
                 float x0 = bog ? b.X - 0.4f : 3.5f, y0 = bog ? b.Y : -3.5f;
                 Put(sim, 0, x0, y0);
                 Put(sim, 1, 3.5f, 3.5f);
-                Run(sim, 0.4f, s => DuelCommand.Move(0f, 1f));
-                return Math.Abs(sim.Fighters[0].Y - y0);
+                Run(sim, 0.4f);   // bé tự chạy tới đối thủ
+                float dx = sim.Fighters[0].X - x0, dy = sim.Fighters[0].Y - y0;
+                return (float)Math.Sqrt(dx * dx + dy * dy);
             }
             Assert.Less(Ran(true), Ran(false) * 0.8f, "trong bùn chạy chậm hẳn");
         }
 
         [Test]
-        public void Ice_KeepsSlidingAfterLetGo()
+        public void Ice_KeepsSlidingAfterASwipe()
         {
             float Slide(DuelHazard hz)
             {
                 DuelSimulation sim = Sim(hz);
                 Put(sim, 0, -2.5f, -2f);
                 Put(sim, 1, -2.5f, 2.5f);
-                Run(sim, 1f, s => DuelCommand.Move(1f, 0f));
+                Run(sim, sim.Config.TickSeconds, s => DuelCommand.Roll(1f, 0f));
+                for (int i = 0; i < 30 && sim.Fighters[0].Body.Rolling; i++) Run(sim, sim.Config.TickSeconds);
+                sim.Fighters[0].Body.HurtLeft = 0.4f;   // khựng tại chỗ: chỉ còn đà trượt
                 float x = sim.Fighters[0].X;
                 Run(sim, 0.3f);
                 return sim.Fighters[0].X - x;
             }
-            Assert.Greater(Slide(DuelHazard.Ice), 0.25f, "trên băng buông tay vẫn trượt");
+            Assert.Greater(Slide(DuelHazard.Ice), 0.25f, "trên băng lướt xong còn trượt");
             Assert.Less(Slide(DuelHazard.None), 0.05f);
         }
 
@@ -186,7 +198,7 @@ namespace PawAI.Tests
             Put(sim, 0, pit.X + 0.8f, pit.Y);
             Put(sim, 1, pit.X + 4f, pit.Y + 4f);
             sim.Fighters[0].Body.MoveX = 0f;
-            Run(sim, 0.5f, s => DuelCommand.Move(0f, 0.01f));
+            Run(sim, 0.5f);
             float d = (float)Math.Sqrt((sim.Fighters[0].X - pit.X) * (sim.Fighters[0].X - pit.X) + (sim.Fighters[0].Y - pit.Y) * (sim.Fighters[0].Y - pit.Y));
             Assert.Less(d, 0.7f, "cát lún hút vào tâm");
         }

@@ -153,16 +153,16 @@ namespace PawAI.Tests
             }
         }
 
-        /// <summary>Tăng chiêu Sáng khi săn không đổi trận 1vs1: hệ số 1vs1 chia ngược lại đúng tỉ lệ.</summary>
+        /// <summary>Hệ số 1vs1 dò trên sức chiêu hiện tại của Săn quái: đổi chiêu Sáng khi săn mà quên chia ngược / dò lại (Tools/DuelBalance -- tune) thì test này báo.</summary>
         [Test]
-        public void LightBuff_IsCancelledIn1v1()
+        public void LightPower_In1v1_IsWhatWasTuned()
         {
             var d = new DuelConfig();
             HuntSkillDef ray = HuntSkills.Special(Cat(BattleElement.Light, EvolutionStage.Child));
-            Assert.AreEqual(2.3f * 1.5f, ray.Power * DuelConfig.At(d.SkillMul, BattleElement.Light), 1e-4f);
+            Assert.AreEqual(3.84f, ray.Power * DuelConfig.At(d.SkillMul, BattleElement.Light), 0.02f);
             HuntMeleeDef claw = HuntSpecies.Melee(Cat(BattleElement.Light, EvolutionStage.Child));
             HuntMeleeDef baby = HuntSpecies.Melee(Cat(BattleElement.None, EvolutionStage.Child));
-            Assert.AreEqual(baby.PowerMul * 1.25f * 1.15f, claw.PowerMul * DuelConfig.At(d.MeleeMul, BattleElement.Light), 1e-4f);
+            Assert.AreEqual(baby.PowerMul * 1.2f, claw.PowerMul * DuelConfig.At(d.MeleeMul, BattleElement.Light), 0.02f);
         }
     }
 }

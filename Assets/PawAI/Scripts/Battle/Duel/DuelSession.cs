@@ -5,13 +5,11 @@ namespace PawAI.Battle
 {
     /// <summary>
     /// Điều khiển 1 bên bằng lệnh đã chốt từ máy chủ (PvP qua mạng): máy chủ áp lệnh nào ở bước nào thì máy này áp đúng lệnh đó
-    /// ở đúng bước đó. Hướng chạy giữ tới lệnh sau (như máy chủ), thao tác chỉ ra 1 lần ở bước của nó.
-    /// Máy chủ chốt tối đa 1 lệnh / bên / bước nên mỗi bước lấy nhiều nhất 1 lệnh.
+    /// ở đúng bước đó (vuốt né / hình vẽ, ra đúng 1 lần). Máy chủ chốt tối đa 1 lệnh / bên / bước nên mỗi bước lấy nhiều nhất 1 lệnh.
     /// </summary>
     public sealed class RemoteController : IDuelController
     {
         private readonly Queue<DuelInput> _queue = new Queue<DuelInput>();
-        private DuelCommand _held;
 
         /// <summary>Lệnh đã chốt chưa tới bước.</summary>
         public int Pending => _queue.Count;
@@ -19,21 +17,8 @@ namespace PawAI.Battle
         /// <summary>Lệnh máy chủ chốt cho bên này ở bước `tick`.</summary>
         public void Push(int tick, DuelCommand command) => _queue.Enqueue(new DuelInput { Tick = tick, Command = command });
 
-        public DuelCommand Think(DuelSimulation sim, int side)
-        {
-            if (_queue.Count > 0 && _queue.Peek().Tick <= sim.Ticks)
-            {
-                DuelCommand c = _queue.Dequeue().Command;
-                if (c.Action == DuelAction.Dodge)   // lướt né: hướng là hướng lướt, nhấc tay rồi nên đứng yên
-                {
-                    _held = default;
-                    return c;
-                }
-                _held = DuelCommand.Move(c.X, c.Y);
-                return c;
-            }
-            return DuelCommand.Move(_held.X, _held.Y);
-        }
+        public DuelCommand Think(DuelSimulation sim, int side) =>
+            _queue.Count > 0 && _queue.Peek().Tick <= sim.Ticks ? _queue.Dequeue().Command : default;
     }
 
     /// <summary>
@@ -56,7 +41,6 @@ namespace PawAI.Battle
         private readonly RemoteController[] _remote;
         private readonly IDuelFeed _feed;
         private readonly LocalController _local;
-        private DuelCommand _sent;
         private bool _readySent;
         private float _accum;
 
@@ -183,14 +167,12 @@ namespace PawAI.Battle
                 Finish(MySide == 0 ? BattleOutcome.Win1 : BattleOutcome.Win0, "left");
         }
 
-        /// <summary>Lệnh của mình (từ gesture) → máy chủ: chỉ gửi khi đổi hướng chạy hoặc có thao tác.</summary>
+        /// <summary>Lệnh của mình (từ gesture) → máy chủ: chỉ gửi khi có thao tác.</summary>
         private void SendLocal()
         {
             if (_feed.Ended || _feed.Lost) return;
             DuelCommand c = _local.Think(Sim, MySide);
-            if (c.Action == DuelAction.None && c.SameMove(_sent)) return;
-            _sent = c;
-            _feed.SendCommand(c);
+            if (c.Action != DuelAction.None) _feed.SendCommand(c);
         }
 
         /// <summary>1 bước: chuyển lệnh máy chủ đã chốt ở bước này cho 2 bên, chạy bước, so máu với máy chủ.</summary>

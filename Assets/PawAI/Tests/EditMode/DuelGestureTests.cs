@@ -4,7 +4,7 @@ using PawAI.Battle;
 
 namespace PawAI.Tests
 {
-    /// <summary>Gesture trận (G60): kéo = chạy, chạm = Vồ / đỡ, vuốt = lướt né, giữ yên = khiên, vẽ ấn = chiêu.</summary>
+    /// <summary>Gesture Săn quái (G60: kéo = chạy, chạm = Vồ / đỡ, vuốt = lướt né, giữ yên = khiên, vẽ ấn = chiêu) và trận 1vs1 / Leo tháp (G69: chỉ vuốt né + vẽ 4 ấn).</summary>
     public class DuelGestureTests
     {
         // camera 45°: "lên" trên màn = hướng chéo (+X, +Y) trên bãi
@@ -133,6 +133,102 @@ namespace PawAI.Tests
             g.Cancel();
             Assert.IsFalse(g.Down);
             Assert.AreEqual(0f, g.MoveX, 1e-5f);
+        }
+
+        // ------------------------------------------------------------------ G69: 1vs1 / Leo tháp
+
+        private static readonly BattleElement[] Kits = { BattleElement.None, BattleElement.Fire, BattleElement.Water, BattleElement.Light, BattleElement.Steel, BattleElement.Shadow };
+
+        private static DuelGestures Duel(BattleElement e)
+        {
+            DuelGestures g = DuelGestures.ForDuel();
+            g.SetView(D, D);
+            g.SetRunes(e);
+            return g;
+        }
+
+        [Test]
+        public void Duel_TapHoldAndDrag_DoNothing()
+        {
+            DuelGestures g = Duel(BattleElement.Fire);
+            g.Begin(0.5f, 0.5f, 0f);
+            Assert.AreEqual(DuelAction.None, g.ActionOf(g.End(0.505f, 0.5f, 0.1f)), "chạm: bé tự đánh rồi, không ra gì");
+
+            g.Begin(0.5f, 0.5f, 0f);
+            Assert.AreEqual(DuelGesture.None, g.Poll(0.8f), "giữ yên không bật khiên");
+            Assert.AreEqual(0f, g.Hold01, 1e-5f, "không vẽ vòng giữ tay");
+            Assert.AreEqual(DuelAction.None, g.ActionOf(g.End(0.5f, 0.5f, 1.2f)));
+
+            g.Begin(0.5f, 0.3f, 0f);
+            g.Move(0.5f, 0.45f, 0.5f);
+            Assert.AreEqual(0f, Math.Abs(g.MoveX) + Math.Abs(g.MoveY), 1e-5f, "kéo không điều khiển bé chạy");
+            Assert.AreEqual(DuelAction.None, g.ActionOf(g.End(0.5f, 0.6f, 1.4f)), "kéo chậm không ra gì");
+        }
+
+        [Test]
+        public void Duel_SwipeAnyDirection_IsADodge_NeverARune()
+        {
+            foreach (BattleElement e in Kits)
+                for (int k = 0; k < 16; k++)
+                {
+                    DuelGestures g = Duel(e);
+                    double a = k * Math.PI / 8.0;
+                    float x = (float)Math.Cos(a) * 0.18f, y = (float)Math.Sin(a) * 0.18f;
+                    Assert.AreEqual(DuelGesture.Flick, Line(g, 0.5f, 0.5f, 0.5f + x, 0.5f + y, 0.14f), e + " hướng " + k * 22.5f);
+                    Assert.AreEqual(DuelAction.Dodge, g.ActionOf(DuelGesture.Flick));
+                    Assert.AreEqual(1f, (float)Math.Sqrt(g.FlickX * g.FlickX + g.FlickY * g.FlickY), 1e-3f);
+                }
+        }
+
+        [Test]
+        public void Duel_FourShapes_AreDistinct_AndReadEvenWhenDrawnFastAndShaky()
+        {
+            foreach (BattleElement e in Kits)
+            {
+                DuelGestures g = Duel(e);
+                Shape[] shapes = { g.PounceRune, g.SkillRune, g.GuardRune, g.UltimateRune };
+                DuelAction[] acts = { DuelAction.Pounce, DuelAction.Skill, DuelAction.Defend, DuelAction.Ultimate };
+                for (int i = 0; i < 4; i++)
+                {
+                    for (int j = i + 1; j < 4; j++) Assert.AreNotEqual(shapes[i], shapes[j], e + ": 4 ấn phải khác nhau");
+                    foreach (float seconds in new[] { 0.3f, 0.6f, 1.1f })
+                        foreach (float wobble in new[] { 0f, 0.02f })
+                        {
+                            Assert.AreEqual(DuelGesture.Rune, Draw(g, shapes[i], 0.5f, 0.45f, 0.25f, seconds, wobble), e + " " + shapes[i] + " vẽ " + seconds + "s");
+                            Assert.AreEqual(acts[i], g.ActionOf(DuelGesture.Rune), e + " " + shapes[i] + " rung " + wobble);
+                        }
+                }
+            }
+        }
+
+        [Test]
+        public void Duel_LockedMove_IsNotRecognised()
+        {
+            DuelGestures g = Duel(BattleElement.Fire);
+            Shape skill = g.SkillRune;
+            g.Lock(true, true, true);   // Baby: chỉ có Vồ
+            Draw(g, skill, 0.5f, 0.5f, 0.25f, 0.5f);
+            Assert.AreNotEqual(DuelAction.Skill, g.ActionOf(skill), "chưa mở thì vẽ không ra chiêu");
+            Assert.AreEqual(DuelGesture.Rune, Draw(g, g.PounceRune, 0.5f, 0.5f, 0.25f, 0.5f));
+            Assert.AreEqual(DuelAction.Pounce, g.ActionOf(DuelGesture.Rune));
+        }
+
+        [Test]
+        public void DuelCoach_ShowsEachShapeOnce_InOrder_AndHidesWhenLearnt()
+        {
+            var c = new RuneCoach();
+            var runes = new[] { Shape.Z, Shape.V, Shape.Circle, Shape.Star };
+            var ready = new[] { true, true, false, false };
+            Assert.AreEqual(0, c.Want(runes, ready, 0.1f));
+            c.Learn(Shape.Z);
+            Assert.AreEqual(1, c.Want(runes, ready, 0.1f), "thuộc hình đầu thì tới hình kế");
+            for (int i = 0; i < 40; i++) c.Want(runes, ready, 0.1f);
+            Assert.AreEqual(-1, c.Want(runes, ready, 0.1f), "mỗi hình chỉ tự hiện 1 lần mỗi trận, không che màn mãi");
+
+            var known = new RuneCoach();
+            known.Know(Shape.Z);
+            known.Know(Shape.V);
+            Assert.AreEqual(-1, known.Want(runes, ready, 0.1f), "đã thuộc từ trận trước thì không hiện");
         }
 
         [Test]

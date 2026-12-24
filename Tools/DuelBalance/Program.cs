@@ -9,7 +9,15 @@ using PawAI.Tests;
 // 22/12/2026: chỉ số lấy đúng như trận thật (StatsRules + bonus dạng từ Adult; trước đây cho 5 hệ chỉ số y nhau nên ra 45–55% mà trận thật lệch hẳn),
 // đo thêm mấy kiểu NGƯỜI chơi: hai bên cùng dí (né 60% / né giỏi / vụng), người quên khiên, người không bao giờ lướt.
 // Cách chạy: dotnet run -c Release --project Tools/DuelBalance -- [số trận / cặp] [matrix]
-int n = args.Length > 0 ? int.Parse(args[0]) : 60;
+if (args.Length > 0 && args[0] == "nhip")   // nhịp trận: dài bao lâu, dày đòn cỡ nào, có đoạn chết không (Rhythm.cs)
+{
+    Rhythm.Run(args[1..]);
+    return;
+}
+bool tune = args.Length > 0 && args[0] == "tune";   // tune [trận/cặp = 40] [vòng = 12]: tự dò lực cào + chiêu từng hệ cho mọi hệ gần 50% ở mọi kiểu chơi, in sẵn mảng C#
+if (tune) args = args[1..];
+int n = args.Length > 0 && args[0] != "nguon" ? int.Parse(args[0]) : tune ? 40 : 60;
+DuelConfig tuned = null;   // số đang dò
 bool matrix = args.Length > 1 && args[1] == "matrix";
 var stats = new StatsConfig();
 // thử số mới không cần sửa code: DUEL_MELEE / DUEL_SKILL / DUEL_SHIELD / DUEL_GUARDCD / DUEL_GUARDCUT = "6 số theo BattleElement", DUEL_PIERCE = 1 số
@@ -22,6 +30,16 @@ float[] Env(string name, float[] def)
 DuelConfig NewConfig()
 {
     var c = new DuelConfig();
+    if (tuned != null)
+    {
+        c.MeleeMul = tuned.MeleeMul;
+        c.SkillMul = tuned.SkillMul;
+        c.AdultMeleeMul = tuned.AdultMeleeMul;
+        c.UltimateStageMeleeMul = tuned.UltimateStageMeleeMul;
+        c.BigSkillMul = tuned.BigSkillMul;
+        c.UltimateMul = tuned.UltimateMul;
+        return c;
+    }
     c.MeleeMul = Env("DUEL_MELEE", c.MeleeMul);
     c.AdultMeleeMul = Env("DUEL_MELEE3", c.AdultMeleeMul);
     c.UltimateStageMeleeMul = Env("DUEL_MELEE4", c.UltimateStageMeleeMul);
@@ -40,6 +58,12 @@ DuelConfig NewConfig()
     c.GuardCut = Env("DUEL_GUARDCUT", c.GuardCut);
     c.ArmorPierceMul = Env("DUEL_PIERCE", new[] { c.ArmorPierceMul })[0];
     return c;
+}
+// nguon [trận/cặp]: máu lấy được đến từ đòn nào (Sources.cs)
+if (args.Length > 0 && args[0] == "nguon")
+{
+    Sources.Run(args.Length > 1 ? int.Parse(args[1]) : 20, NewConfig, StatsAt);
+    return;
 }
 var elements = new[] { BattleElement.Fire, BattleElement.Water, BattleElement.Light, BattleElement.Steel, BattleElement.Shadow };
 string[] stageNames = { "Baby", "Child", "Teen", "Adult", "Ultimate" };
@@ -72,6 +96,89 @@ var styles = new (string Name, bool Human, Func<ulong, IDuelController> Make)[]
     ("quên khiên", true, x => new PressingPlayer(x, 0.6f) { NoGuard = true }),
     ("không lướt", true, x => new PressingPlayer(x, 0.6f) { NoRoll = true }),
 };
+
+if (tune)
+{
+    int rounds = args.Length > 1 ? int.Parse(args[1]) : 12;
+    var c = NewConfig();
+    tuned = c;
+    float[] Wins(int stage, Func<ulong, IDuelController> make, ulong salt)
+    {
+        var win = new float[5];
+        System.Threading.Tasks.Parallel.For(0, 20 * n, k =>
+        {
+            int a = k / n / 4, b = k / n % 4;
+            if (b >= a) b++;
+            BattleOutcome o = Play(stage, elements[a], elements[b], salt + (ulong)k, make, make).outcome;
+            float w = o == BattleOutcome.Win0 ? 1f : o == BattleOutcome.Draw ? 0.5f : 0f;
+            lock (win)
+            {
+                win[a] += w / (8f * n);
+                win[b] += (1f - w) / (8f * n);
+            }
+        });
+        return win;
+    }
+    void Push(float[] mul, float[] by)   // nhân e^by rồi giữ nguyên trung bình nhân (trận không dài / ngắn đi)
+    {
+        float before = 0f, after = 0f;
+        for (int e = 0; e < 5; e++)
+        {
+            before += MathF.Log(mul[e + 1]);
+            mul[e + 1] *= MathF.Exp(Math.Clamp(by[e], -0.25f, 0.25f));
+            after += MathF.Log(mul[e + 1]);
+        }
+        float fix = MathF.Exp((before - after) / 5f);
+        for (int e = 1; e < 6; e++) mul[e] *= fix;
+    }
+    string Show(float[] m) => string.Join(", ", Array.ConvertAll(m, x => x.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "f"));
+    for (int r = 0; r < rounds; r++)
+    {
+        float gain = 0.9f * MathF.Pow(0.88f, r);
+        var err = new float[5][];
+        var lean = new float[5][];
+        for (int stage = 1; stage <= 4; stage++)
+        {
+            err[stage] = new float[5];
+            lean[stage] = new float[5];
+            string line = $"{r,2} {stageNames[stage],-8}";
+            int count = 0;
+            float[] low = new float[5], high = new float[5];
+            Array.Fill(low, 1f);
+            for (int k = 0; k < styles.Length; k++)
+            {
+                if (styles[k].Human && stage < 3) continue;
+                float[] w = Wins(stage, styles[k].Make, 1000003UL * (ulong)(r * 40 + stage * 8 + k + 1));
+                count++;
+                for (int e = 0; e < 5; e++)
+                {
+                    err[stage][e] += w[e] - 0.5f;
+                    low[e] = MathF.Min(low[e], w[e]);
+                    high[e] = MathF.Max(high[e], w[e]);
+                    if (k == 4) lean[stage][e] += w[e];   // né giỏi: hệ sống bằng tự cào / hồi máu lên
+                    if (k == 6) lean[stage][e] -= w[e];   // không né: hệ sống bằng chiêu lên
+                }
+            }
+            for (int e = 0; e < 5; e++)
+            {
+                err[stage][e] /= count;
+                line += $"  {elements[e]} {(err[stage][e] + 0.5f) * 100f:0} ({low[e] * 100f:0}–{high[e] * 100f:0})";
+            }
+            Console.WriteLine(line);
+        }
+        float[] By(Func<int, float> f) => new[] { f(0), f(1), f(2), f(3), f(4) };
+        Push(c.MeleeMul, By(e => -gain * (err[1][e] + err[2][e]) / 2f));
+        Push(c.SkillMul, By(e => -gain * (err[1][e] + err[2][e]) / 2f));
+        Push(c.AdultMeleeMul, By(e => -gain * (err[3][e] + 0.5f * lean[3][e])));
+        Push(c.UltimateStageMeleeMul, By(e => -gain * (err[4][e] + 0.5f * lean[4][e])));
+        Push(c.BigSkillMul, By(e => -gain * ((err[3][e] + err[4][e]) / 2f - 0.4f * (lean[3][e] + lean[4][e]) / 2f)));
+        Push(c.UltimateMul, By(e => -gain * ((err[3][e] + err[4][e]) / 2f - 0.4f * (lean[3][e] + lean[4][e]) / 2f)));
+    }
+    Console.WriteLine($"        public float[] MeleeMul = {{ {Show(c.MeleeMul)} }};\n        public float[] SkillMul = {{ {Show(c.SkillMul)} }};");
+    Console.WriteLine($"        public float[] AdultMeleeMul = {{ {Show(c.AdultMeleeMul)} }};\n        public float[] UltimateStageMeleeMul = {{ {Show(c.UltimateStageMeleeMul)} }};");
+    Console.WriteLine($"        public float[] BigSkillMul = {{ {Show(c.BigSkillMul)} }};\n        public float[] UltimateMul = {{ {Show(c.UltimateMul)} }};");
+    return;
+}
 
 string only = Environment.GetEnvironmentVariable("DUEL_STAGES");   // vd "1,3,4": chỉ đo các giai đoạn này
 for (int stage = 0; stage <= 4; stage++)

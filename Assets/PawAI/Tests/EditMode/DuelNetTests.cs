@@ -76,9 +76,9 @@ namespace PawAI.Tests
         [Test]
         public void Command_PackUnpack_RoundTrip_AndSanitized()
         {
-            foreach (DuelAction a in new[] { DuelAction.None, DuelAction.Pounce, DuelAction.Skill, DuelAction.Defend, DuelAction.Ultimate })
+            foreach (DuelAction a in new[] { DuelAction.Pounce, DuelAction.Skill, DuelAction.Defend, DuelAction.Ultimate, DuelAction.Dodge })
             {
-                DuelCommand c = DuelCommand.Move(-0.37f, 0.81f, a);
+                DuelCommand c = a == DuelAction.Dodge ? DuelCommand.Roll(-0.37f, 0.81f) : DuelCommand.Drawn(a, 2);
                 Assert.AreEqual(c, DuelCommand.Unpack(c.Pack()));
                 CmdMsg wire = NetProto.Read<CmdMsg>(NetProto.Write(CmdMsg.From(c)));
                 Assert.AreEqual(MsgType.Cmd, wire.T);
@@ -86,7 +86,7 @@ namespace PawAI.Tests
             }
             DuelCommand junk = DuelCommand.Unpack(unchecked((int)0xFFFFFFFF));
             Assert.AreEqual(DuelAction.None, junk.Action, "thao tác lạ: bỏ");
-            Assert.LessOrEqual(Math.Abs(junk.X), 1f, "hướng chạy kẹp trong -1..1");
+            Assert.LessOrEqual(Math.Abs(junk.X), 1f, "hướng vuốt kẹp trong -1..1");
             Assert.LessOrEqual(Math.Abs(junk.Y), 1f);
             Assert.AreEqual(DuelAction.None, DuelCommand.Unpack(99 << 16).Action);
         }
@@ -94,23 +94,21 @@ namespace PawAI.Tests
         [Test]
         public void Protocol_Version_IsDuel()
         {
-            Assert.GreaterOrEqual(NetProto.Version, 6, "đổi luật trận sang 1vs1: bản game cũ phải bị máy chủ từ chối");
+            Assert.GreaterOrEqual(NetProto.Version, 8, "đổi luật trận (G69: bé tự di chuyển): bản game cũ phải bị máy chủ từ chối");
         }
 
         // ------------------------------------------------------------------ máy chủ
 
         [Test]
-        public void Match_TakesLatestMove_OneActionPerTick_AndCapsQueue()
+        public void Match_OneActionPerTick_KeepsDodgeDirection_AndCapsQueue()
         {
             HunterStats st = DuelSimulationTests.Pet;
             var m = new DuelMatch(st, st, DuelSimulationTests.Cat(BattleElement.Fire, 4), DuelSimulationTests.Cat(BattleElement.Water, 4), 3UL);
-            Assert.IsTrue(m.Submit(0, DuelCommand.Move(1f, 0f)));
-            Assert.IsTrue(m.Submit(0, DuelCommand.Move(0f, -1f)));   // hướng mới đè hướng cũ
-            Assert.IsTrue(m.Submit(0, DuelCommand.Do(DuelAction.Skill, 0f, -1f)));
-            Assert.IsTrue(m.Submit(0, DuelCommand.Do(DuelAction.Defend, 0f, -1f)));
-            Assert.IsTrue(m.Submit(0, DuelCommand.Do(DuelAction.Pounce, 0f, -1f)));
-            Assert.IsFalse(m.Submit(0, DuelCommand.Do(DuelAction.Ultimate, 0f, -1f)), "hàng thao tác đầy: bỏ bớt");
-            Assert.IsFalse(m.Submit(2, DuelCommand.Move(1f, 0f)), "bên lạ");
+            Assert.IsTrue(m.Submit(0, DuelCommand.Drawn(DuelAction.Skill, 2)));
+            Assert.IsTrue(m.Submit(0, DuelCommand.Drawn(DuelAction.Defend, 1)));
+            Assert.IsTrue(m.Submit(0, DuelCommand.Roll(0f, -1f)));
+            Assert.IsFalse(m.Submit(0, DuelCommand.Do(DuelAction.Ultimate)), "hàng thao tác đầy: bỏ bớt");
+            Assert.IsFalse(m.Submit(2, DuelCommand.Do(DuelAction.Skill)), "bên lạ");
             m.Step();
             int[] rec = m.TakeInputs();
             Assert.NotNull(rec);
@@ -119,16 +117,18 @@ namespace PawAI.Tests
             Assert.AreEqual(0, rec[1]);
             DuelCommand first = DuelCommand.Unpack(rec[2]);
             Assert.AreEqual(DuelAction.Skill, first.Action, "thao tác đầu tiên ra trước");
-            Assert.AreEqual(-1f, first.Y, 1e-6f, "hướng chạy mới nhất");
+            Assert.AreEqual(2, first.RuneGrade, "kèm hạng nét vẽ");
             m.Step();
             Assert.AreEqual(DuelAction.Defend, DuelCommand.Unpack(m.TakeInputs()[2]).Action, "thao tác kế ra ở bước sau");
             m.Step();
-            m.Step();
             int[] after = m.TakeInputs();
-            Assert.NotNull(after, "Vồ ở bước 3");
+            Assert.NotNull(after, "vuốt né ở bước 3");
             Assert.AreEqual(3, after.Length);
+            DuelCommand roll = DuelCommand.Unpack(after[2]);
+            Assert.AreEqual(DuelAction.Dodge, roll.Action);
+            Assert.AreEqual(-1f, roll.Y, 1e-6f, "giữ hướng vuốt");
             m.Step();
-            Assert.IsNull(m.TakeInputs(), "giữ nguyên hướng, không thao tác: không ghi gì");
+            Assert.IsNull(m.TakeInputs(), "không thao tác: không ghi gì");
         }
 
         [Test]
@@ -180,12 +180,10 @@ namespace PawAI.Tests
             Deliver(fb, server.Frame());
             for (int i = 0; i < 2400 && !server.IsOver; i++)
             {
-                // 2 người chơi: chạy vòng, đứng cào, Vồ / chiêu / khiên / Tuyệt chiêu theo nhịp khác nhau (có lúc cùng bước)
+                // 2 người chơi: vuốt né, vẽ Vồ / chiêu / khiên / Tuyệt chiêu theo nhịp khác nhau (có lúc cùng bước)
                 float ang = i * 0.05f;
-                if (i % 90 < 40) la.SetMove((float)Math.Cos(ang), (float)Math.Sin(ang));
-                else la.SetMove(0f, 0f);
-                if (i % 150 < 60) lb.SetMove(-(float)Math.Sin(ang * 0.7f), 0.4f);
-                else lb.SetMove(0f, 0f);
+                if (i % 80 == 25) la.Press(DuelAction.Dodge, sa.Sim.Time, -1, (float)Math.Cos(ang), (float)Math.Sin(ang));
+                if (i % 95 == 50) lb.Press(DuelAction.Dodge, sb.Sim.Time, -1, -(float)Math.Sin(ang), 0.4f);
                 if (i % 45 == 10) la.Press(DuelAction.Skill, sa.Sim.Time);
                 if (i % 70 == 30) la.Press(DuelAction.Pounce, sa.Sim.Time);
                 if (i % 120 == 60) lb.Press(DuelAction.Defend, sb.Sim.Time);

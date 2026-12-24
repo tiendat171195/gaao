@@ -14,55 +14,59 @@ namespace PawAI.Battle
     }
 
     /// <summary>
-    /// Người chơi trên máy này: View đẩy hướng chạy + thao tác (từ gesture) vào đây. Thao tác bấm lúc bé đang bận / đang hồi được giữ
-    /// <see cref="BufferSeconds"/> giây rồi tự ra khi rảnh (như bộ đệm vuốt G9d); chiêu chưa mở thì gửi ngay để trận báo "khóa".
+    /// Người chơi trên máy này: View đẩy thao tác vào đây — hình vừa vẽ (Vồ / chiêu / khiên / Tuyệt chiêu + hạng nét) hoặc cú vuốt (lướt né).
+    /// Vẽ lúc bé đang bận / sắp hồi xong thì giữ <see cref="BufferSeconds"/> giây rồi tự ra khi rảnh; chiêu chưa mở thì gửi ngay để trận báo "khóa".
+    /// Vuốt né và hình vẽ có 2 bộ đệm riêng: né xong là hình vừa vẽ ra luôn.
     /// </summary>
     public sealed class LocalController : IDuelController
     {
-        public float BufferSeconds = 0.25f;
+        public float BufferSeconds = 0.6f, DodgeBufferSeconds = 0.25f;
 
-        private float _mx, _my;
         private DuelAction _pending;
-        private float _pendingAt = -1f;
-
-        /// <summary>Hướng chạy hiện tại (0, 0 = đứng yên tự đánh).</summary>
-        public void SetMove(float x, float y)
-        {
-            _mx = x;
-            _my = y;
-        }
-
+        private float _pendingAt = -1f, _rollAt = -1f;
         private int _pendingGrade = -1;
         private float _px, _py;
+        private bool _roll;
 
-        /// <summary>Thao tác vừa nhận từ gesture (thay thao tác cũ chưa ra). `grade` = hạng nét vẽ ấn (-1 = không vẽ);
-        /// lướt né: (x, y) = hướng lướt trên bãi.</summary>
+        /// <summary>Thao tác vừa nhận từ gesture (thay thao tác cùng loại chưa ra). `grade` = hạng nét vẽ (-1 = không vẽ); lướt né: (x, y) = hướng lướt trên bãi.</summary>
         public void Press(DuelAction action, float now, int grade = -1, float x = 0f, float y = 0f)
         {
+            if (action == DuelAction.Dodge)
+            {
+                _roll = true;
+                _rollAt = now;
+                _px = x;
+                _py = y;
+                return;
+            }
             _pending = action;
             _pendingAt = now;
             _pendingGrade = grade;
-            _px = x;
-            _py = y;
         }
 
+        /// <summary>Hình đã vẽ, đang chờ bé rảnh để ra (None = không có).</summary>
         public DuelAction Pending => _pending;
 
         public DuelCommand Think(DuelSimulation sim, int side)
         {
-            DuelAction act = DuelAction.None;
-            if (_pending != DuelAction.None)
+            if (_roll)
             {
-                if (sim.Time - _pendingAt > BufferSeconds + 1e-4f) _pending = DuelAction.None;   // quá hạn: bỏ
-                else if (Usable(sim, side, _pending))
+                if (sim.Time - _rollAt > DodgeBufferSeconds + 1e-4f) _roll = false;
+                else if (Usable(sim, side, DuelAction.Dodge))
                 {
-                    act = _pending;
-                    _pending = DuelAction.None;
+                    _roll = false;
+                    return DuelCommand.Roll(_px, _py);
                 }
             }
-            if (act == DuelAction.Dodge) return DuelCommand.Roll(_px, _py);
-            if ((act == DuelAction.Skill || act == DuelAction.Ultimate) && _pendingGrade >= 0) return DuelCommand.Drawn(act, _pendingGrade, _mx, _my);
-            return DuelCommand.Move(_mx, _my, act);
+            if (_pending == DuelAction.None) return default;
+            if (sim.Time - _pendingAt > BufferSeconds + 1e-4f) _pending = DuelAction.None;   // quá hạn: bỏ
+            else if (Usable(sim, side, _pending))
+            {
+                DuelAction act = _pending;
+                _pending = DuelAction.None;
+                return _pendingGrade >= 0 ? DuelCommand.Drawn(act, _pendingGrade) : DuelCommand.Do(act);
+            }
+            return default;
         }
 
         /// <summary>Ra được ngay (hoặc chưa mở: gửi để trận báo khóa).</summary>
@@ -71,7 +75,7 @@ namespace PawAI.Battle
             DuelFighter f = sim.Fighters[side];
             switch (a)
             {
-                case DuelAction.Pounce: return sim.PounceReady(side) || sim.Parryable(side);
+                case DuelAction.Pounce: return sim.PounceReady(side);
                 case DuelAction.Dodge: return sim.RollReady(side);
                 case DuelAction.Skill: return f.SkillDef == null || sim.SkillReady(side);
                 case DuelAction.Defend: return f.DefenseDef == null || sim.DefendReady(side);
@@ -82,25 +86,19 @@ namespace PawAI.Battle
     }
 
     /// <summary>
-    /// Bot 1vs1 (đấu với máy, người chơi ảo ở máy chủ). Đọc trận như người chơi thấy trên màn hình, ra lệnh qua đúng cổng lệnh
-    /// (không ăn gian). Cách đánh theo:
-    ///  * <b>hệ</b> của bé: Lửa dồn ép + bật vòng lửa khi áp sát; Nước giữ khoảng, khiên nước khi máu thấp; Ánh Sáng canh né rồi phản đòn,
-    ///    lá chắn khi đối thủ bắn / lao vào; Thép đứng đỡ đòn bằng giáp rồi búa; Bóng Tối lướt ẩn mình, đánh lén;
-    ///  * <b>chỉ số</b>: SPD hơn đối thủ thì hay áp sát + vồ, ATK hơn thì tham đánh, DEF / máu kém thì lùi sớm hơn;
-    ///  * <b>lối đánh</b> của người chơi ảo (Hăng / Thủ / Kỹ thuật / Cân bằng) + <b>tay nghề</b> 0..1: thấy vùng chiêu có né không, phản xạ
-    ///    nhanh hay chậm, biết bật khiên đúng lúc, dùng chiêu đúng tầm.
-    /// Bé nhiễm bóng ở Leo tháp dùng nhịp đánh riêng: <see cref="VillainBot"/> (dùng lại phần đọc trận ở đây).
+    /// Bot 1vs1 (đấu với máy, người chơi ảo ở máy chủ, bé nhiễm bóng ở tháp). Làm đúng 2 việc như người chơi (G69): vuốt né vùng đỏ sắp nổ
+    /// và vẽ hình ra đòn, qua đúng cổng lệnh (không ăn gian); bước chân + cào là bé tự làm. Cách đánh theo:
+    ///  * <b>tay nghề</b> 0..1: thấy vùng chiêu hay không, vuốt sát giờ (né chuẩn) hay vuốt bừa, vẽ 1 hình mất bao lâu, nét đẹp hay xấu;
+    ///  * <b>hệ</b> của bé: Lửa bật vòng lửa khi áp sát; Nước khiên khi máu thấp; Ánh Sáng / Thép canh lúc đối thủ ra đòn; Bóng Tối ẩn mình né chiêu;
+    ///  * <b>chỉ số</b> + <b>lối đánh</b> của người chơi ảo (Hăng / Thủ / Kỹ thuật / Cân bằng): hay Vồ hay để dành.
     /// </summary>
     public class BotController : IDuelController
     {
         protected readonly float _skill;
         protected readonly BotStyle _style;
         protected readonly IRandom _rng;
-        private float _nextThink, _reactAt = -1f;
+        private float _nextAct = -1f;
         private int _threatId = -1;
-        private int _strafe = 1;
-        private float _strafeT;
-        private float _mx, _my;
         private float _rollAt = -1f;
 
         public BotController(float skill, ulong seed, BotStyle style = BotStyle.Balanced)
@@ -116,135 +114,65 @@ namespace PawAI.Battle
         /// <summary>Bot giỏi hay dở theo mức hình nộm cũ (Dễ / Thường / Khó).</summary>
         public static float SkillFor(BotLevel level) => level == BotLevel.Easy ? 0.2f : level == BotLevel.Hard ? 0.85f : 0.5f;
 
-        public virtual DuelCommand Think(DuelSimulation sim, int side)
+        public DuelCommand Think(DuelSimulation sim, int side)
         {
             DuelFighter me = sim.Fighters[side], them = sim.Opponent(side);
             if (sim.IsOver || !me.Alive) return default;
             float now = sim.Time;
-            float dx = them.X - me.X, dy = them.Y - me.Y, dist = (float)Math.Sqrt(dx * dx + dy * dy);
-            float ux = dist > 1e-4f ? dx / dist : me.Body.FaceX, uy = dist > 1e-4f ? dy / dist : me.Body.FaceY;
-            float edge = sim.Gap;
-
-            // 1) đang đứng trong vùng chiêu sắp nổ / đạn bay tới: chạy ra (tay nghề: có thấy không, phản xạ nhanh hay chậm)
             if (Threat(sim, side, out float fx, out float fy, out int id, out float timeLeft))
             {
-                if (id != _threatId)
+                if (id != _threatId)   // vùng mới: có thấy không, định vuốt lúc đòn còn bao giây (giỏi = sát giờ, vụng = vuốt sớm)
                 {
                     _threatId = id;
-                    bool notice = _rng.NextDouble() < 0.35 + 0.6 * _skill;
-                    _reactAt = notice ? now + 0.05f + (float)_rng.NextDouble() * 0.45f * (1f - _skill) : float.MaxValue;
-                    // G60: có lướt né không, lướt lúc đòn còn bao giây (bot giỏi lướt sát giờ = né chuẩn)
-                    _rollAt = notice && _rng.NextDouble() < 0.15 + 0.7 * _skill ? 0.04f + (float)_rng.NextDouble() * 0.4f * (1f - _skill) : -1f;
+                    _rollAt = _rng.NextDouble() < 0.12 + 0.72 * _skill ? 0.08f + (float)_rng.NextDouble() * (0.1f + 0.7f * (1f - _skill)) : -1f;
                 }
-                if (now >= _reactAt)
+                if (_rollAt > 0f && timeLeft <= _rollAt)
                 {
-                    if (_rollAt > 0f && timeLeft <= _rollAt && sim.RollReady(side))
+                    if (sim.RollReady(side))
                     {
                         _rollAt = -1f;
                         return DuelCommand.Roll(fx, fy);
                     }
-                    // không kịp chạy ra: bật khiên (bot giỏi), không thì cứ chạy
-                    if (timeLeft < 0.18f && sim.DefendReady(side) && _rng.NextDouble() < _skill * GuardLove(me))
-                        return DuelCommand.Do(DuelAction.Defend, fx, fy);
-                    return DuelCommand.Move(fx, fy);
+                    if (timeLeft < 0.25f && sim.DefendReady(side))   // hết lượt lướt: bot giỏi kịp bật khiên
+                    {
+                        _rollAt = -1f;
+                        if (_rng.NextDouble() < _skill * GuardLove(me)) return Draw(DuelAction.Defend, now);
+                    }
                 }
             }
             else _threatId = -1;
 
-            // G60 đỡ đòn: đối thủ Vồ tới / quái lóe vàng — bot giỏi hay đỡ được
-            if (sim.Parryable(side) && _rng.NextDouble() < 0.08 * _skill)
-                return Act(DuelAction.Pounce);
-
-            if (now < _nextThink) return DuelCommand.Move(_mx, _my);
-            _nextThink = now + 0.08f + (float)_rng.NextDouble() * (0.28f - 0.2f * _skill);
-
-            // sương mù: mất dấu đối thủ — lần mò về giữa bãi, không ra chiêu bừa (Leo tháp, Hồ Sương Mù)
-            if (sim.FogHides(side))
-            {
-                double a = _rng.NextDouble() * Math.PI * 2.0;
-                Set(-me.X * 0.3f + (float)Math.Cos(a) * 0.5f, -me.Y * 0.3f + (float)Math.Sin(a) * 0.5f);
-                _nextThink = now + 0.35f;
-                return DuelCommand.Move(_mx, _my);
-            }
-
-            // 2) khiên hệ: theo hệ + tình hình
-            if (sim.DefendReady(side) && WantsGuard(sim, me, them, edge))
-                return Act(DuelAction.Defend);
-
-            // máu thấp, chưa có khiên: chỉ lo chạy (trừ khi đối thủ đang hở)
-            bool fleeing = Fleeing(sim, me, them);
-            if (fleeing && !sim.IsOpen(them))
-            {
-                Position(sim, me, them, ux, uy, edge);
-                return DuelCommand.Move(_mx, _my);
-            }
-
-            // bot vụng: lơ đãng, chạy lung tung 1 lúc
-            if (_rng.NextDouble() < (1f - _skill) * 0.3f)
-            {
-                double a = _rng.NextDouble() * Math.PI * 2.0;
-                Set((float)Math.Cos(a) * 0.7f, (float)Math.Sin(a) * 0.7f);
-                _nextThink = now + 0.3f + (float)_rng.NextDouble() * 0.4f;
-                return DuelCommand.Move(_mx, _my);
-            }
-
-            // vừa né đẹp: bot giỏi tranh thủ phản đòn bằng Vồ
-            if (me.Body.CounterReady && sim.PounceReady(side) && _rng.NextDouble() < _skill)
-                return Act(DuelAction.Pounce);
-
-            // 3) Tuyệt chiêu: đầy Nộ + đối thủ trong tầm (bot giỏi chờ đối thủ không đang ẩn / đang lướt)
-            if (sim.UltimateReady(side) && InRange(me.UltimateDef, edge + sim.Config.Hunt.HunterSize * 2f) && !them.Body.Invulnerable)
-                return Act(DuelAction.Ultimate);
-
-            // 4) chiêu hệ đúng tầm (Kỹ thuật hay dùng hơn)
-            if (sim.SkillReady(side) && InRange(me.SkillDef, edge + sim.Config.Hunt.HunterSize * 2f) && !them.Body.Invisible &&
-                _rng.NextDouble() < (_style == BotStyle.Technical ? 0.85 : 0.55) * (0.5 + 0.5 * _skill))
-                return Act(DuelAction.Skill);
-
-            // 5) Vồ: đối thủ đang hở thì vồ ngay; không thì theo độ hăng
-            if (sim.PounceReady(side) && (sim.IsOpen(them) || _rng.NextDouble() < 0.12 + 0.35 * Aggression(me, them)))
-                return Act(DuelAction.Pounce);
-
-            Position(sim, me, them, ux, uy, edge);
-            return DuelCommand.Move(_mx, _my);
+            if (_nextAct < 0f) _nextAct = now + 0.25f + (float)_rng.NextDouble() * (0.9f - 0.5f * _skill);
+            if (now < _nextAct) return default;
+            DuelAction a = Choose(sim, me, them, side);
+            if (a != DuelAction.None) return Draw(a, now);
+            _nextAct = now + 0.1f + (float)_rng.NextDouble() * 0.12f;
+            return default;
         }
 
-        /// <summary>Đứng chỗ nào: lùi khi máu thấp mà khiên chưa có; không thì áp sát cho bé tự cào (lượn ngang cho khó đoán).</summary>
-        private void Position(DuelSimulation sim, DuelFighter me, DuelFighter them, float ux, float uy, float edge)
+        /// <summary>Vẽ hình nào bây giờ (None = chưa cần / chưa hồi).</summary>
+        private DuelAction Choose(DuelSimulation sim, DuelFighter me, DuelFighter them, int side)
         {
-            _strafeT -= 0.15f;
-            if (_strafeT <= 0f)
-            {
-                _strafe = _rng.NextDouble() < 0.5 ? -1 : 1;
-                _strafeT = 1f + (float)_rng.NextDouble() * 2f;
-            }
-            float sx = -uy * _strafe, sy = ux * _strafe;
-            float want = WantedGap(sim, me, them);
-            if (edge > want + 0.25f)   // tới gần
-            {
-                Set(ux * 0.9f + sx * 0.25f, uy * 0.9f + sy * 0.25f);
-            }
-            else if (edge < want - 0.6f)   // lùi ra (vừa lùi vừa lượn)
-            {
-                Set(-ux * 0.8f + sx * 0.5f, -uy * 0.8f + sy * 0.5f);
-            }
-            else Set(0f, 0f);   // trong tầm: đứng yên tự đánh
+            float edge = sim.Gap, reach = edge + sim.Config.Hunt.HunterSize * 2f;
+            if (me.Body.CounterReady && sim.PounceReady(side) && _rng.NextDouble() < 0.3 + 0.7 * _skill) return DuelAction.Pounce;   // vừa né đẹp: Vồ trả đòn
+            if (sim.UltimateReady(side) && InRange(me.UltimateDef, reach) && !them.Body.Invulnerable) return DuelAction.Ultimate;
+            if (sim.DefendReady(side) && WantsGuard(sim, me, them, edge)) return DuelAction.Defend;
+            if (sim.SkillReady(side) && InRange(me.SkillDef, reach) && !them.Body.Invisible &&
+                _rng.NextDouble() < (_style == BotStyle.Technical ? 0.95 : 0.75) * (0.55 + 0.45 * _skill)) return DuelAction.Skill;
+            if (sim.PounceReady(side) && (sim.IsOpen(them) || _rng.NextDouble() < 0.3 + 0.5 * Aggression(me, them))) return DuelAction.Pounce;
+            return DuelAction.None;
         }
 
-        private bool Fleeing(DuelSimulation sim, DuelFighter me, DuelFighter them)
+        /// <summary>Vẽ xong 1 hình: nét đẹp hay xấu theo tay nghề, rồi mất 1 lúc mới vẽ được hình kế.</summary>
+        private DuelCommand Draw(DuelAction a, float now)
         {
-            float risk = them.Body.Atk / Math.Max(1f, me.Body.Def + 1f);   // đối thủ đánh đau cỡ nào so với mình
-            float retreatBelow = 0.22f + 0.12f * Math.Min(2f, risk) + (_style == BotStyle.Defensive ? 0.08f : 0f);
-            return me.Hp01 < retreatBelow && me.Hp01 < them.Hp01 && me.Body.BuffLeft <= 0f && !sim.DefendReady(me.Side);
+            _nextAct = now + (0.5f + 0.55f * (1f - _skill) + (float)_rng.NextDouble() * 0.45f) * Tempo;
+            double r = _rng.NextDouble();
+            return DuelCommand.Drawn(a, r < 0.1 + 0.6 * _skill ? 2 : r > 0.75 + 0.25 * _skill ? 0 : 1);
         }
 
-        private DuelCommand Act(DuelAction a) => DuelCommand.Do(a, _mx, _my);
-
-        private void Set(float x, float y)
-        {
-            _mx = x;
-            _my = y;
-        }
+        /// <summary>Thời gian nghỉ giữa 2 hình × bấy nhiêu.</summary>
+        protected virtual float Tempo => 1f;
 
         /// <summary>Độ hăng 0..1: lối đánh + hệ + SPD / ATK so với đối thủ.</summary>
         protected float Aggression(DuelFighter me, DuelFighter them)
@@ -255,14 +183,6 @@ namespace PawAI.Battle
             a += (me.Body.Spd / Math.Max(1f, them.Body.Spd) - 1f) * 0.8f;
             a += (me.Body.Atk / Math.Max(1f, them.Body.Def + 1f) - 1f) * 0.25f;
             return Math.Max(0f, Math.Min(1f, a));
-        }
-
-        /// <summary>Muốn đứng cách đối thủ bao xa (mép tới mép).</summary>
-        private float WantedGap(DuelSimulation sim, DuelFighter me, DuelFighter them)
-        {
-            HuntConfig h = sim.Config.Hunt;
-            if (Fleeing(sim, me, them)) return 3.2f;   // máu thấp, chưa có khiên: chạy lòng vòng chờ hồi chiêu
-            return h.BiteReach * 0.8f + (1f - Aggression(me, them)) * 0.9f;
         }
 
         /// <summary>Hệ này thích bật khiên cỡ nào (khi bị dồn, khi chiêu sắp trúng).</summary>
@@ -310,29 +230,22 @@ namespace PawAI.Battle
             }
         }
 
-        /// <summary>Vùng chiêu / đạn của đối thủ sắp trúng mình: hướng chạy ra + id + còn bao lâu.</summary>
+        /// <summary>Vùng chiêu / đạn của đối thủ sắp trúng mình: hướng vuốt ra + id + còn bao lâu.</summary>
         protected static bool Threat(DuelSimulation sim, int side, out float fx, out float fy, out int id, out float timeLeft)
         {
             fx = fy = 0f;
             id = -1;
             timeLeft = float.MaxValue;
             DuelFighter me = sim.Fighters[side];
-            float pad = sim.Config.Hunt.HunterSize + 0.25f;
+            float pad = me.Size;
             for (int i = 0; i < sim.Strikes.Count; i++)
             {
                 DuelStrike s = sim.Strikes[i];
                 if (s.Owner == side || s.Done || s.Delay >= timeLeft) continue;
                 if (s.Zone.Distance(me.X, me.Y) > pad) continue;
                 timeLeft = s.Delay;
-                id = s.Id;
+                id = s.Cast;
                 Away(s.Zone, me.X, me.Y, out fx, out fy);
-            }
-            foreach (DuelPatch z in sim.Patches)   // luật bãi: bào tử / dung nham / cát lún đang hoặc sắp có tác dụng dưới chân
-            {
-                if (!z.Harmful || z.Warn >= timeLeft || z.Warn > 1.2f || !z.Contains(me.X, me.Y, pad)) continue;
-                timeLeft = Math.Max(0f, z.Warn);
-                id = z.Id;
-                Away(HuntZone.Circle(z.X, z.Y, z.Radius), me.X, me.Y, out fx, out fy);
             }
             foreach (DuelShot p in sim.Shots)
             {

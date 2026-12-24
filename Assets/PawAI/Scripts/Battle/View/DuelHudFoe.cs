@@ -120,7 +120,7 @@ namespace PawAI.Battle.View
                     Mood("GỒNG PHÁ VÂY", new Color(0.88f, 0.08f, 0.14f, 0.96f));
                     break;
                 case FoeMood.Dazed:
-                    Mood("CHOÁNG — VỒ ĐI!", new Color(0.72f, 0.5f, 0.08f, 0.96f));
+                    Mood("CHOÁNG — RA ĐÒN!", new Color(0.72f, 0.5f, 0.08f, 0.96f));
                     break;
             }
         }

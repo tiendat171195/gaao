@@ -7,11 +7,11 @@ namespace PawAI.Battle
 {
     /// <summary>
     /// Mô phỏng 1 trận đấu 1vs1 (C# thuần, máy chủ biên dịch chung). Dùng đúng bộ đòn của Săn quái (Dat: "đòn đánh, thủ, skill khi pve
-    /// sẽ dùng cho pvp luôn, góc nhìn thể hiện khác thôi"):
-    ///  * đứng yên = bé tự áp sát + cào đối thủ (<see cref="HuntSpecies.Melee"/>: hiệu ứng + cách áp sát theo hệ);
+    /// sẽ dùng cho pvp luôn, góc nhìn thể hiện khác thôi"), nhịp riêng nhanh hơn (G69):
+    ///  * bé tự chạy tới + cào theo chuỗi (<see cref="HuntSpecies.Melee"/>: hiệu ứng + cách áp sát theo hệ), người chơi không điều khiển bước chân;
     ///  * Vồ (đòn mạnh của loài), chiêu hệ (cấp 1 từ Child, cấp 2 từ Adult), khiên hệ (Teen), Tuyệt chiêu (Adult, cần đầy Nộ)
     ///    — đúng <see cref="HuntSkills"/>, mở theo giai đoạn y PvE;
-    ///  * chiêu đánh xa / rơi xuống có vùng báo trước: đối thủ chạy ra khỏi vùng là né được, né sát thì đòn kế là phản đòn.
+    ///  * chiêu đánh xa / rơi xuống có vùng báo trước: đối thủ vuốt lướt né được, vuốt đúng lúc thì đòn kế là phản đòn.
     /// Bước cố định + seed: cùng chuỗi lệnh (<see cref="DuelCommand"/>) thì cùng kết quả tới từng bit => chạy lockstep qua máy chủ.
     /// Ai điều khiển bên nào (người trên máy, bot, người ở máy khác) là việc của <see cref="IDuelController"/>, không phải của trận.
     /// </summary>
@@ -60,6 +60,8 @@ namespace PawAI.Battle
             float half = _cfg.StartGap * 0.5f * 0.70710678f;   // đứng chéo nhau (camera 45°: bé mình góc trái dưới, đối thủ góc phải trên)
             Place(_f[0], -half, -half);
             Place(_f[1], half, half);
+            float long01 = _cfg.StageHp[Math.Max(0, Math.Min(_cfg.StageHp.Length - 1, Math.Max(_f[0].Kit.Stage, _f[1].Kit.Stage)))];
+            foreach (DuelFighter f in _f) f.Body.Hp = f.Body.MaxHp *= long01;
             for (int side = 0; side < 2; side++)
             {
                 DuelFighter me = _f[side], them = _f[1 - side];
@@ -111,6 +113,23 @@ namespace PawAI.Battle
                    Edge(f, o) <= _h.PounceRange + f.PounceDef.ExtraRange;
         }
 
+        /// <summary>Hình `a` vẽ bây giờ thì mấy giây nữa ra được (0 = ngay; vô cùng = chưa mở / chưa đầy Nộ / mất dấu đối thủ).</summary>
+        public float ReadyIn(int side, DuelAction a)
+        {
+            DuelFighter f = _f[Side(side)], o = _f[1 - Side(side)];
+            Hunter h = f.Body;
+            if (!f.Alive || IsOver) return float.MaxValue;
+            float busy = Math.Max(f.StunLeft, Math.Max(f.CastLeft, h.Action == HunterAction.Roll ? h.RollLeft : 0f));
+            switch (a)
+            {
+                case DuelAction.Pounce: return o.Body.Invisible ? float.MaxValue : Math.Max(busy, h.PounceCd);
+                case DuelAction.Skill: return f.SkillDef == null ? float.MaxValue : Math.Max(busy, h.SkillCd);
+                case DuelAction.Defend: return f.DefenseDef == null ? float.MaxValue : Math.Max(f.StunLeft, Math.Max(h.DefendCd, h.BuffLeft));
+                case DuelAction.Ultimate: return f.UltimateDef == null || !RageFull(f.Side) ? float.MaxValue : busy;
+                default: return RollReady(f.Side) ? 0f : float.MaxValue;
+            }
+        }
+
         public float SkillCooldown01(int side) => Cd01(_f[Side(side)].Body.SkillCd, _f[Side(side)].SkillDef?.Cooldown ?? 0f);
         public float DefendCooldown01(int side) => Cd01(_f[Side(side)].Body.DefendCd, _f[Side(side)].DefenseDef?.Cooldown ?? 0f);
         public float PounceCooldown01(int side) => Cd01(_f[Side(side)].Body.PounceCd, _f[Side(side)].PounceDef.Cooldown);
@@ -122,29 +141,28 @@ namespace PawAI.Battle
         // ------------------------------------------------------------------ lệnh
 
         /// <summary>
-        /// Áp lệnh của bên `side`: hướng chạy (giữ tới lệnh sau) + thao tác. Trả false nếu thao tác không làm được
-        /// (chưa mở = báo Locked, đang hồi, đang bận, chưa đầy Nộ). Hướng chạy luôn được nhận.
+        /// Áp lệnh của bên `side` (G69: chỉ còn vuốt = lướt né theo hướng X / Y, và 4 hình vẽ = Vồ / chiêu hệ / khiên / Tuyệt chiêu kèm hạng nét vẽ).
+        /// Trả false nếu thao tác không làm được (chưa mở = báo Locked, đang hồi, đang bận, chưa đầy Nộ).
         /// </summary>
         public bool Apply(int side, DuelCommand cmd)
         {
             if (IsOver || side < 0 || side > 1) return false;
             DuelFighter f = _f[side];
             if (f.IsMonster) return true;   // quái tự ra đòn
-            if (cmd.Action == DuelAction.Dodge)   // G60 lướt né: X / Y là hướng lướt, bé không chạy theo
-            {
-                f.Body.MoveX = f.Body.MoveY = 0f;
-                return Roll(f, cmd.X, cmd.Y);
-            }
-            f.Body.MoveX = cmd.X;
-            f.Body.MoveY = cmd.Y;
+            if (cmd.Action == DuelAction.None) return true;
+            if (cmd.Action == DuelAction.Dodge) return Roll(f, cmd.X, cmd.Y);
+            float chain = ChainPower(f, cmd.Action);
+            bool done;
             switch (cmd.Action)
             {
-                case DuelAction.Pounce: return TryParry(f) || Pounce(f);   // G60: chạm đúng lúc = đỡ đòn, không thì Vồ
-                case DuelAction.Skill: return Skill(f, cmd.RuneGrade);
-                case DuelAction.Defend: return Defend(f);
-                case DuelAction.Ultimate: return Ultimate(f, cmd.RuneGrade);
+                case DuelAction.Pounce: done = Pounce(f, cmd.RuneGrade, chain); break;
+                case DuelAction.Skill: done = Skill(f, cmd.RuneGrade, chain); break;
+                case DuelAction.Defend: done = Defend(f, cmd.RuneGrade, chain); break;
+                case DuelAction.Ultimate: done = Ultimate(f, cmd.RuneGrade, chain); break;
                 default: return true;
             }
+            if (done) Link(f, cmd.Action, cmd.RuneGrade);
+            return done;
         }
 
         /// <summary>Bỏ cuộc / mất kết nối: bên `side` thua ngay.</summary>
@@ -154,33 +172,33 @@ namespace PawAI.Battle
             Finish(side == 0 ? BattleOutcome.Win1 : BattleOutcome.Win0, "left");
         }
 
-        private bool Skill(DuelFighter f, int rune = -1)
+        private bool Skill(DuelFighter f, int rune, float chain)
         {
             if (f.SkillDef == null) return Locked(f, 0);
             if (!SkillReady(f.Side)) return false;
             f.Body.SkillCd = f.SkillDef.Cooldown * BossCooldown(f);
-            Cast(f, Rune(f, f.SkillDef, rune), HuntEventKind.Skill);
+            Cast(f, HandPlay.Scaled(f.SkillDef, Rune(f, rune) * chain), HuntEventKind.Skill);
             return true;
         }
 
-        private bool Ultimate(DuelFighter f, int rune = -1)
+        private bool Ultimate(DuelFighter f, int rune, float chain)
         {
             if (f.UltimateDef == null) return Locked(f, 2);
             if (!UltimateReady(f.Side)) return false;
             f.Body.Rage = 0f;
-            Cast(f, Rune(f, f.UltimateDef, rune), HuntEventKind.Ultimate);
+            Cast(f, HandPlay.Scaled(f.UltimateDef, Rune(f, rune) * chain), HuntEventKind.Ultimate);
             return true;
         }
 
-        /// <summary>G60 vẽ ấn: nét đẹp chiêu mạnh hơn, nét tạm yếu hơn (-1 = không vẽ: giữ nguyên).</summary>
-        private HuntSkillDef Rune(DuelFighter f, HuntSkillDef s, int rune)
+        /// <summary>G60 vẽ ấn: nét đẹp đòn mạnh hơn, nét tạm yếu hơn (-1 = không vẽ: giữ nguyên).</summary>
+        private float Rune(DuelFighter f, int rune)
         {
-            if (rune < 0) return s;
+            if (rune < 0) return 1f;
             Emit(HuntEventKind.Rune, f.Side, -1, 0f, false, f.X, f.Y, rune);
-            return HandPlay.Scaled(s, HandPlay.RunePower(rune, _h));
+            return HandPlay.RunePower(rune, _h);
         }
 
-        // ------------------------------------------------------------------ G60: lướt né, né chuẩn, đỡ đòn
+        // ------------------------------------------------------------------ G60: lướt né, né chuẩn
 
         public int RollsLeft(int side) => HandPlay.RollsLeft(_f[Side(side)].Body, _h);
         public float RollRecharge01(int side) => HandPlay.Recharge01(_f[Side(side)].Body, _h);
@@ -191,40 +209,17 @@ namespace PawAI.Battle
             if (!RollReady(f.Side) || f.RoarLeft > 0f || f.BurstLeft > 0f) return false;
             float fx = f.X, fy = f.Y;
             if (!HandPlay.StartRoll(f.Body, x, y, _h)) return false;
+            f.FootLeft = 0f;
+            f.RollAgo = 0f;
+            f.RollFromX = fx;
+            f.RollFromY = fy;
+            if (f.PendingWarn != null)   // lướt giữa lúc gồng: chiêu vẫn ra, nhưng ngắm lại từ chỗ mới
+            {
+                f.PendingWarn.Cancelled = f.PendingWarn.Done = true;
+                f.PendingWarn = null;
+            }
             Emit(HuntEventKind.Roll, f.Side, -1, 0f, false, fx, fy, RollsLeft(f.Side));
             return true;
-        }
-
-        /// <summary>Đối thủ của `side` đang lóe vàng: chạm lúc này là đỡ được (quái sắp ra đòn / bé kia đang Vồ tới) và đứng trong tầm.</summary>
-        public bool Parryable(int side) => Incoming(side, out float left, out _) && left <= _h.ParryWindow;
-
-        /// <summary>
-        /// Đối thủ đang lấy đà 1 đòn mà bên `side` đỡ được (đúng tầm): còn mấy giây thì đòn ra, cả đoạn lấy đà dài bao nhiêu. Còn ≤ ParryWindow giây = đang lóe vàng.
-        /// Màn hình vẽ vòng canh đỡ thu dần theo số này.
-        /// </summary>
-        public bool Incoming(int side, out float left, out float total)
-        {
-            left = total = 0f;
-            DuelFighter f = _f[Side(side)], o = _f[1 - Side(side)];
-            if (!o.Alive || IsOver) return false;
-            if (o.IsMonster)
-            {
-                left = HandPlay.WindupLeftSeconds(o.Monster);
-                if (left < 0f) return false;
-                total = o.Monster.Attack.Windup;
-                return Edge(f, o) <= _h.ParryReach;
-            }
-            if (o.BurstLeft > 0f)
-            {
-                left = o.BurstLeft;
-                total = _cfg.BurstWindup;
-                return Edge(f, o) <= _h.ParryReach;
-            }
-            Hunter b = o.Body;
-            if (b.Action != HunterAction.Pounce || b.PounceLanded || b.PounceTarget != f.Side) return false;
-            left = b.PounceDur - b.PounceT;
-            total = b.PounceDur;
-            return Edge(f, o) <= _h.ParryReach + _h.PounceRange;
         }
 
         /// <summary>Quái có thế đứng (trùm, đầu đàn): đã bị đánh dồn bao nhiêu 0..1 (đầy = phá thế). −1 = bên này không có thế đứng.</summary>
@@ -241,60 +236,6 @@ namespace PawAI.Battle
             return m == null || m.StaggerLeft <= 0f ? 0f : Math.Min(1f, m.StaggerLeft / _cfg.MonsterStagger);
         }
 
-        /// <summary>Đối thủ đang lấy đà / đang Vồ tới (chạm hụt lúc này thì khóa đỡ chút).</summary>
-        private bool Threatening(DuelFighter o)
-        {
-            if (!o.Alive) return false;
-            if (o.IsMonster) return o.Monster.Phase == MonsterPhase.Windup;
-            if (o.BurstLeft > 0f) return true;
-            return o.Body.Action == HunterAction.Pounce && !o.Body.PounceLanded;
-        }
-
-        private bool TryParry(DuelFighter f)
-        {
-            Hunter h = f.Body;
-            DuelFighter o = _f[1 - f.Side];
-            if (f.IsMonster || f.Stunned || !f.Alive) return false;
-            if (h.ParryLock > 0f)
-            {
-                // đang bị khóa mà vẫn bấm tiếp lúc quái lấy đà: khóa kéo dài — bấm liên tục không thành đỡ đòn hoàn hảo (1vs1 giữ luật cũ)
-                if ((o.IsMonster || o.BurstLeft > 0f) && Threatening(o)) h.ParryLock = Math.Max(h.ParryLock, _cfg.ParryMash);
-                return false;
-            }
-            if (!Parryable(f.Side))
-            {
-                if (Threatening(o)) h.ParryLock = _h.ParryLock;
-                return false;
-            }
-            if (o.IsMonster)
-            {
-                CancelAttack(o, o.Monster.Attack == o.JabDef ? 0.35f : 1f);   // đỡ cái tát thì đòn lớn vẫn tới đúng hẹn
-                Stun(o, _h.ParryStun, true);
-            }
-            else   // bé kia đang Vồ tới: bị gạt văng, khựng + hở
-            {
-                Hunter b = o.Body;
-                CancelBurst(o);
-                b.PounceLanded = true;
-                b.PounceT = _h.PounceRecover;
-                b.HurtLeft = Math.Max(b.HurtLeft, _cfg.HeavyHurtTime);
-                SetAction(b, HunterAction.Hurt);
-                Push(o, o.X - h.X, o.Y - h.Y, 0.6f);
-                Stun(o, _h.ParryStun * 0.5f);
-            }
-            o.ExposedLeft = Math.Max(o.ExposedLeft, _h.ExposeSeconds);
-            h.InvulnLeft = Math.Max(h.InvulnLeft, 0.3f);
-            h.BiteT = -1f;
-            h.LungeLeft = 0f;
-            HuntMath.Face(h, o.X - h.X, o.Y - h.Y);
-            HandPlay.ArmCounter(h, _h, _h.ParryCounter);
-            f.Parries++;
-            f.Dodges++;
-            AddRage(f, _h.RageOnParry);
-            Emit(HuntEventKind.Parry, f.Side, o.Side, 0f, false, h.X, h.Y, 0);
-            return true;
-        }
-
         /// <summary>Đòn tới lúc `o` đang lướt: vừa lướt = né chuẩn (đối thủ hở, quái chậm lại), lướt lâu rồi = né thường.</summary>
         private void RollEvade(DuelFighter o, DuelFighter from)
         {
@@ -307,6 +248,7 @@ namespace PawAI.Battle
                 from.ExposedLeft = Math.Max(from.ExposedLeft, _h.ExposeSeconds);
                 if (from.IsMonster) from.SlowLeft = Math.Max(from.SlowLeft, _h.WitchSeconds);
                 HandPlay.ArmCounter(h, _h, _h.PerfectCounter);
+                h.PounceCd = 0f;   // né chuẩn xong là vẽ Vồ trả đòn được ngay
                 AddRage(o, _h.RageOnPerfect);
                 Emit(HuntEventKind.PerfectDodge, o.Side, from.Side, 0f, false, h.X, h.Y, -1);
                 return;
@@ -314,14 +256,14 @@ namespace PawAI.Battle
             if (!h.RollPerfect) Dodged(o, from);
         }
 
-        private bool Defend(DuelFighter f)
+        private bool Defend(DuelFighter f, int rune, float chain)
         {
             if (f.DefenseDef == null) return Locked(f, 1);
             if (!DefendReady(f.Side)) return false;
             Hunter h = f.Body;
             HuntDefenseDef d = f.DefenseDef;
             h.Buff = d;
-            h.BuffLeft = d.Seconds;
+            h.BuffLeft = d.Seconds * Rune(f, rune) * chain;   // vẽ đẹp / nối liên chiêu: khiên lâu hơn
             h.DefendCd = d.Cooldown * BossCooldown(f);
             h.Shield = d.ShieldFrac * h.MaxHp;
             h.AuraT = 0f;
@@ -332,7 +274,7 @@ namespace PawAI.Battle
             return true;
         }
 
-        private bool Pounce(DuelFighter f)
+        private bool Pounce(DuelFighter f, int rune, float chain)
         {
             if (!PounceReady(f.Side)) return false;
             DuelFighter o = _f[1 - f.Side];
@@ -341,13 +283,15 @@ namespace PawAI.Battle
             float ux = d > 1e-4f ? dx / d : h.FaceX, uy = d > 1e-4f ? dy / d : h.FaceY;
             float stop = Math.Max(0f, d - Pair(f, o) * 1.8f);
             h.PounceCd = f.PounceDef.Cooldown;
+            f.PouncePower = Rune(f, rune) * chain;
+            f.FootLeft = 0f;
             h.PounceTarget = o.Side;
             h.PounceFromX = h.X;
             h.PounceFromY = h.Y;
             h.PounceToX = h.X + ux * stop;
             h.PounceToY = h.Y + uy * stop;
             Arena.Clamp(ref h.PounceToX, ref h.PounceToY, _h.HunterSize);
-            h.PounceDur = HuntMath.Clamp(stop / _h.PounceSpeed, 0.12f, 0.34f);
+            h.PounceDur = HuntMath.Clamp(stop / _h.PounceSpeed, _cfg.PounceMinTime, _cfg.PounceMaxTime);
             h.PounceT = 0f;
             h.PounceLanded = false;
             h.BiteT = -1f;
@@ -396,6 +340,7 @@ namespace PawAI.Battle
             UpdateStrikes(dt);
             UpdateShots(dt);
             Separate();
+            if (_pillars.Count > 0) foreach (DuelFighter f in _f) PushOutOfPillars(f);   // tách nhau xong đừng lấn vào cột
             SyncMonsters();
             _strikes.RemoveAll(s => s.Done);
             _shots.RemoveAll(p => !p.Alive);
@@ -426,6 +371,7 @@ namespace PawAI.Battle
             Outcome = outcome;
             Reason = reason;
             ClearMinions();
+            Separate(true);   // gục giữa lúc đối thủ đang lướt / vồ ngang qua: đừng nằm chồng lên nhau ở cảnh kết
             int winner = outcome == BattleOutcome.Win0 ? 0 : outcome == BattleOutcome.Win1 ? 1 : -1;
             Emit(outcome == BattleOutcome.Draw ? HuntEventKind.Lost : HuntEventKind.Won, winner, -1, 0f, false, 0f, 0f, (int)outcome);
         }
@@ -441,6 +387,7 @@ namespace PawAI.Battle
             h.HurtLeft -= dt;
             h.InvulnLeft -= dt;
             h.PounceCd -= dt;
+            f.RollAgo += dt;
             if (h.CounterLeft > 0f) h.CounterLeft -= dt;
             if (h.ComboLeft > 0f && (h.ComboLeft -= dt) <= 0f) h.Combo = 0;
             if (h.ArmorLeft > 0f && (h.ArmorLeft -= dt) <= 0f) h.ArmorFactor = 1f;
@@ -498,7 +445,9 @@ namespace PawAI.Battle
             if (UpdateBurst(f, o, dt)) return;   // trùm / tinh anh bị dồn góc: gồng phá vây
             if (h.Action == HunterAction.Roll)   // G60 lướt né
             {
+                float rx = h.X, ry = h.Y;
                 HandPlay.StepRoll(h, dt, _h);
+                if (_cfg.Hazard == DuelHazard.Ice) Skid(f, (h.X - rx) / dt, (h.Y - ry) / dt);
                 Arena.Clamp(ref h.X, ref h.Y, _h.HunterSize);
                 PushOutOfPillars(f);
                 return;
@@ -526,99 +475,7 @@ namespace PawAI.Battle
                 return;
             }
 
-            float mx = h.MoveX, my = h.MoveY;
-            float stick = (float)Math.Sqrt(mx * mx + my * my);
-            if (stick >= _h.StillBelow)   // chạy theo hướng kéo (thôi lao tới / cào dở)
-            {
-                float speed = _h.MoveSpeed * f.Speed * (h.Buff != null ? h.Buff.MoveBoost : 1f) * Math.Min(1f, stick) * (f.SlowLeft > 0f ? _h.SlowFactor : 1f) *
-                              HazardSpeed(f) * (f.Enraged ? _cfg.BossEnrageSpeed : 1f);
-                if (!Glide(f, mx / stick * speed, my / stick * speed, dt))
-                {
-                    h.X += mx / stick * speed * dt;
-                    h.Y += my / stick * speed * dt;
-                }
-                Arena.Clamp(ref h.X, ref h.Y, _h.HunterSize);
-                PushOutOfPillars(f);
-                h.FaceX = mx / stick;
-                h.FaceY = my / stick;
-                if (h.Action != HunterAction.Cast || h.ActionT > 0.2f) SetAction(h, HunterAction.Move);
-                h.BiteT = -1f;
-                h.LungeLeft = 0f;
-                return;
-            }
-            if (h.Action == HunterAction.Move || (h.Action == HunterAction.Cast && h.ActionT > 0.25f) || (h.Action == HunterAction.Hurt && h.HurtLeft <= 0f))
-                SetAction(h, HunterAction.Idle);
-            if (Glide(f, 0f, 0f, dt)) PushOutOfPillars(f);   // trên băng: buông tay vẫn trượt theo đà
-            if ((h.HurtLeft > 0f && h.BiteT < 0f) || h.Action == HunterAction.Cast) return;
-
-            // đứng yên: tự áp sát + cào đối thủ (đối thủ đang ẩn mình thì mất dấu)
-            bool seen = o.Alive && !o.Body.Invisible;
-            h.Target = seen ? o.Side : -1;
-            float edge = Edge(f, o);
-            if (h.BiteT >= 0f)
-            {
-                h.BiteT += dt;
-                if (h.BiteT >= _h.BiteHitTime)
-                {
-                    h.BiteHitsLeft--;
-                    if (seen && edge <= _h.BiteReach + 0.3f) MeleeHit(f, o);
-                    HitMinionsNear(f, h.X + h.FaceX * (f.Size + _h.BiteReach * 0.5f), h.Y + h.FaceY * (f.Size + _h.BiteReach * 0.5f), _h.BiteReach);
-                    if (h.BiteHitsLeft > 0) h.BiteT = _h.BiteHitTime - 0.1f;
-                    else
-                    {
-                        h.BiteT = -1f;
-                        SetAction(h, HunterAction.Idle);
-                    }
-                }
-                return;
-            }
-            if (!seen) return;
-            HuntMath.Face(h, o.X - h.X, o.Y - h.Y);
-            float slow = f.SlowLeft > 0f ? _cfg.SlowAttackMul : 1f;
-            if (h.LungeLeft > 0f)
-            {
-                h.LungeLeft -= dt;
-                float step = Math.Min(Math.Max(0f, edge - _h.BiteReach * 0.6f), DashSpeed(f) * dt);
-                h.X += h.FaceX * step;
-                h.Y += h.FaceY * step;
-                Arena.Clamp(ref h.X, ref h.Y, _h.HunterSize);
-                edge = Edge(f, o);
-                if (edge > _h.BiteReach && h.LungeLeft > 0f) return;
-                h.LungeLeft = 0f;
-            }
-            if (h.AttackCd > 0f) return;
-            if (edge <= _h.BiteReach)
-            {
-                h.AttackCd = _h.BiteCooldown * f.Cadence * f.Melee.CooldownMul * slow + (f.Melee.Hits - 1) * 0.1f;
-                h.BiteT = 0f;
-                h.BiteHitsLeft = Math.Max(1, f.Melee.Hits);
-                SetAction(h, HunterAction.Bite);
-                Emit(HuntEventKind.Bite, f.Side, o.Side, 0f, false, h.X, h.Y, (int)f.Melee.Look);
-                return;
-            }
-            if (edge > DashRange(f)) return;   // xa quá: đứng chờ (người chơi tự kéo lại gần)
-            float fromX = h.X, fromY = h.Y;
-            if (f.Melee.Dash == HuntDash.Blink && edge > _h.BlinkMin)   // Bóng tối: tan vào bóng, hiện sau lưng đối thủ
-            {
-                float reach = Pair(f, o) * 2f + _h.BiteReach * 0.5f;
-                float nx = o.X + h.FaceX * reach, ny = o.Y + h.FaceY * reach;
-                Arena.Clamp(ref nx, ref ny, _h.HunterSize);
-                if (HuntMath.Dist(nx, ny, o.X, o.Y) - Pair(f, o) * 2f > _h.BiteReach)
-                {
-                    nx = o.X - h.FaceX * reach;
-                    ny = o.Y - h.FaceY * reach;
-                    Arena.Clamp(ref nx, ref ny, _h.HunterSize);
-                }
-                h.X = nx;
-                h.Y = ny;
-                HuntMath.Face(h, o.X - h.X, o.Y - h.Y);
-                h.AttackCd = 0.16f;
-                Emit(HuntEventKind.Lunge, f.Side, o.Side, 0f, false, fromX, fromY, (int)f.Melee.Dash);
-                return;
-            }
-            h.LungeLeft = Math.Max(_h.LungeMaxTime, (DashRange(f) + 0.5f) / DashSpeed(f));
-            SetAction(h, HunterAction.Lunge);
-            Emit(HuntEventKind.Lunge, f.Side, o.Side, 0f, false, fromX, fromY, (int)f.Melee.Dash);
+            Fight(f, o, dt);   // còn lại bé tự đánh (DuelSimulation.Auto.cs)
         }
 
         private float DashRange(DuelFighter f) => f.Melee.DashRange > 0f ? f.Melee.DashRange : _h.LungeRange;
@@ -639,21 +496,28 @@ namespace PawAI.Battle
         }
 
         /// <summary>1 nhát đòn thường trúng: sức chia theo số nhát + hiệu ứng hệ (đốt / chậm / tóe / xuyên giáp / choáng / hút máu).</summary>
-        private void MeleeHit(DuelFighter f, DuelFighter o)
+        /// <remarks>`beat` = sức theo nhịp trong chuỗi cào; `finisher` = nhát kết: hất lùi chút.</remarks>
+        private bool _finisher, _barrage;   // nhát đang tính là nhát kết của chuỗi 3 / là 1 nhát giữa loạt đòn
+
+        private void MeleeHit(DuelFighter f, DuelFighter o, float beat, bool finisher)
         {
             HuntMeleeDef md = f.Melee;
             var bite = new HuntSkillDef
             {
-                Look = md.Look, Element = md.Element, Power = _h.BitePower * md.PowerMul, BurnSeconds = md.BurnSeconds, BurnPower = md.BurnPower,
-                SlowSeconds = md.SlowSeconds, ArmorPierce = md.ArmorPierce,
+                Look = md.Look, Element = md.Element, Power = _h.BitePower * md.PowerMul, BurnSeconds = finisher ? md.BurnSeconds : 0f, BurnPower = md.BurnPower * _cfg.FinisherEffect,
+                SlowSeconds = finisher ? md.SlowSeconds : 0f, ArmorPierce = md.ArmorPierce,
             };
             float share = 1f / Math.Max(1, md.Hits);
-            float dealt = Strike(f, o, bite, bite.Power * share, md.CritBonus, true, share, DuelHit.Melee);
+            _finisher = finisher;
+            float dealt = Strike(f, o, bite, bite.Power * share * beat, md.CritBonus, true, share, DuelHit.Melee);
+            _finisher = false;
             if (dealt <= 0f) return;
-            if (o.Alive && md.DotChance > 0f && _rng.NextDouble() < md.DotChance)
-                ApplyDot(o, md.Dot, HuntMath.Damage(_h.BitePower * md.PowerMul, f.Body.Atk, o.Body.Def) * md.DotPerSecond, md.DotSeconds);
-            if (o.Alive && md.StunChance > 0f && _rng.NextDouble() < md.StunChance) Stun(o, md.StunSeconds);
             if (md.LifeSteal > 0f) Heal(f, dealt * md.LifeSteal);
+            if (!finisher || !o.Alive) return;   // hiệu ứng hệ (cháy / chậm / độc / choáng) chỉ ở nhát kết, nhưng dễ dính hơn
+            if (!o.IsMonster) Push(o, o.X - f.X, o.Y - f.Y, _cfg.FinisherPush);
+            if (md.DotChance > 0f && _rng.NextDouble() < md.DotChance * _cfg.FinisherEffect)
+                ApplyDot(o, md.Dot, HuntMath.Damage(_h.BitePower * md.PowerMul, f.Body.Atk, o.Body.Def) * md.DotPerSecond, md.DotSeconds);
+            if (md.StunChance > 0f && _rng.NextDouble() < md.StunChance * _cfg.FinisherEffect) Stun(o, md.StunSeconds);
         }
 
         private void UpdatePounce(DuelFighter f, DuelFighter o, float dt)
@@ -678,7 +542,7 @@ namespace PawAI.Battle
         {
             Hunter h = f.Body;
             HuntPounceDef d = f.PounceDef;
-            var s = new HuntSkillDef { Look = d.Look, Power = d.Power, CritBonus = d.CritBonus };
+            var s = new HuntSkillDef { Look = d.Look, Power = d.Power * f.PouncePower, CritBonus = d.CritBonus };
             bool hit;
             if (d.Radius > 0f)
             {
@@ -692,7 +556,11 @@ namespace PawAI.Battle
                 hit = o.Alive && Edge(f, o) <= _h.BiteReach + 0.5f;
                 HitMinionsNear(f, h.X, h.Y, _h.BiteReach + 0.6f);
             }
-            if (!hit) return;
+            if (!hit)
+            {
+                if (o.Alive && HandPlay.JustRolled(o.Body, _h) && HuntMath.Dist(o.RollFromX, o.RollFromY, h.X, h.Y) <= Pair(f, o) * 2f + _h.BiteReach + 0.5f) RollEvade(o, f);
+                return;
+            }
             bool open = IsOpen(o);
             float dealt = Strike(f, o, s, s.Power * (open ? _cfg.OpenBonus : 1f), s.CritBonus, true, 1f, DuelHit.Pounce, open);
             if (dealt <= 0f || !o.Alive) return;
@@ -708,7 +576,7 @@ namespace PawAI.Battle
             if (!o.Alive) return false;
             if (o.ExposedLeft > 0f) return true;   // G60: vừa bị né chuẩn / bị đỡ
             if (o.IsMonster) return o.Stunned || o.Monster.StaggerLeft > 0f || o.Monster.Phase == MonsterPhase.Stunned || o.Monster.Dizzy;
-            return o.Stunned || (o.Body.Action == HunterAction.Cast && o.Body.ActionT < 0.3f);
+            return o.Stunned || o.CastLeft > 0f;
         }
 
         // ------------------------------------------------------------------ chiêu
@@ -723,24 +591,23 @@ namespace PawAI.Battle
             HuntMath.Face(h, tx - h.X, ty - h.Y);
             h.BiteT = -1f;
             h.LungeLeft = 0f;
+            f.FootLeft = 0f;
             f.Casts++;
-            Emit(kind, f.Side, o.Side, 0f, false, h.X, h.Y, (int)s.Look);
+            float tell = kind == HuntEventKind.Ultimate ? _cfg.UltimateTell : _cfg.SkillTell;
+            float wait = Math.Max(0f, tell - s.Delay);   // vùng báo trước hiện ngay, nhát đầu rơi sau ít nhất `tell` giây
+            Emit(kind, f.Side, o.Side, tell, false, h.X, h.Y, (int)s.Look);
+            f.CastLeft = Math.Min(tell, _cfg.CastHold);
             switch (s.Form)
             {
-                case HuntSkillForm.Projectile:
-                    for (int i = 0; i < Math.Max(1, s.Count); i++)
-                    {
-                        float off = s.Count > 1 ? (i - (s.Count - 1) * 0.5f) * s.Spread * (float)Math.PI / 180f : 0f;
-                        float c = (float)Math.Cos(off), sn = (float)Math.Sin(off);
-                        Fire(f, s, h.FaceX * c - h.FaceY * sn, h.FaceX * sn + h.FaceY * c, s.Radius > 0.5f, tx, ty);
-                    }
+                case HuntSkillForm.Projectile:   // gồng xong mới bắn
+                    Charge(f, s, Math.Min(6f, HuntMath.Dist(tx, ty, h.X, h.Y) + 1.2f), Math.Max(0.7f, s.Radius), tell);
                     break;
                 case HuntSkillForm.Line:
-                    AddStrike(f, s, HuntZone.Line(h.X, h.Y, h.FaceX, h.FaceY, s.Length, s.Width), s.Delay, 0);
+                    AddStrike(f, s, HuntZone.Line(h.X, h.Y, h.FaceX, h.FaceY, s.Length, s.Width), s.Delay + wait, 0);
                     break;
                 case HuntSkillForm.Cone:
                     for (int i = 0; i < Math.Max(1, s.Count); i++)
-                        AddStrike(f, s, HuntZone.Cone(h.X, h.Y, h.FaceX, h.FaceY, s.Radius, s.HalfAngle), s.Delay + i * s.Gap, i);
+                        AddStrike(f, s, HuntZone.Cone(h.X, h.Y, h.FaceX, h.FaceY, s.Radius, s.HalfAngle), s.Delay + wait + i * s.Gap, i);
                     break;
                 case HuntSkillForm.AtTargets:   // rơi xuống chỗ đối thủ đang đứng, các nhát sau rơi quanh đó (chạy là né được)
                 {
@@ -750,17 +617,17 @@ namespace PawAI.Battle
                         float x = tx, y = ty;
                         if (i > 0)
                         {
-                            float a = (float)(_rng.NextDouble() * Math.PI * 2.0), r = 0.9f + (float)_rng.NextDouble() * 1.4f;
+                            float a = (float)(_rng.NextDouble() * Math.PI * 2.0), r = s.Radius * (0.4f + (float)_rng.NextDouble() * 0.65f);   // loạt đòn rơi chụm: đứng yên là ăn trọn, vuốt ra là thoát
                             x += (float)Math.Cos(a) * r;
                             y += (float)Math.Sin(a) * r;
                             Arena.Clamp(ref x, ref y, 0.3f, false);
                         }
-                        AddStrike(f, s, HuntZone.Circle(x, y, s.Radius), s.Delay + i * s.Gap, i);
+                        AddStrike(f, s, HuntZone.Circle(x, y, s.Radius), s.Delay + wait + i * s.Gap, i);
                     }
                     break;
                 }
                 case HuntSkillForm.AroundSelf:
-                    AddStrike(f, s, HuntZone.Circle(h.X, h.Y, s.Radius), s.Delay, 0);
+                    AddStrike(f, s, HuntZone.Circle(h.X, h.Y, s.Radius), s.Delay + wait, 0);
                     if (s.ArmorSeconds > 0f)
                     {
                         h.ArmorLeft = Math.Max(h.ArmorLeft, s.ArmorSeconds);
@@ -768,13 +635,8 @@ namespace PawAI.Battle
                     }
                     break;
                 case HuntSkillForm.Dash:
-                    h.DashSkill = s;
-                    h.DashLeft = s.Length;
-                    h.DashDirX = h.FaceX;
-                    h.DashDirY = h.FaceY;
-                    _dashHit[f.Side] = false;
-                    SetAction(h, HunterAction.Dash);
-                    return;
+                    Charge(f, s, s.Length, s.Width + _h.HunterSize * 2f, tell);
+                    break;
                 case HuntSkillForm.Vortex:   // hố đen dưới chân đối thủ: hút vào rồi nổ
                 {
                     if (seen && HuntMath.Dist(o.X, o.Y, tx, ty) <= s.Length && !o.Body.Invulnerable)
@@ -792,7 +654,7 @@ namespace PawAI.Battle
         }
 
         private void AddStrike(DuelFighter f, HuntSkillDef s, HuntZone z, float delay, int index) =>
-            _strikes.Add(new DuelStrike { Id = _nextId++, Owner = f.Side, Zone = z, Delay = Math.Max(0f, delay), Skill = s, Look = s.Look, Index = index });
+            _strikes.Add(new DuelStrike { Id = _nextId++, Owner = f.Side, Zone = z, Delay = Math.Max(0f, delay), Total = Math.Max(0f, delay), Skill = s, Look = s.Look, Index = index });
 
         private void Fire(DuelFighter f, HuntSkillDef s, float dx, float dy, bool explodes, float tx, float ty)
         {
@@ -841,21 +703,25 @@ namespace PawAI.Battle
             float cx = z.Shape == ZoneShape.Circle ? z.X : z.X + z.DirX * (z.Shape == ZoneShape.Line ? z.Length : z.Radius) * 0.5f;
             float cy = z.Shape == ZoneShape.Circle ? z.Y : z.Y + z.DirY * (z.Shape == ZoneShape.Line ? z.Length : z.Radius) * 0.5f;
             Emit(HuntEventKind.Strike, f.Side, -1, z.Shape == ZoneShape.Line ? z.Length : z.Radius, false, cx, cy, (int)s.Look);
-            float share = s.Form == HuntSkillForm.Cone && s.Count > 1 ? 1f / s.Count : 1f;
+            int blows = s.Form == HuntSkillForm.Cone ? Math.Max(1, s.Count) : s.Form == HuntSkillForm.AtTargets ? Math.Min(Math.Max(1, s.Count), 6) : 1;
+            float share = s.Form == HuntSkillForm.Cone ? 1f / blows : index > 0 ? _cfg.BarrageShare : 1f;   // phần Nộ + khựng của nhát này
+            float power = s.Power * (s.Form == HuntSkillForm.Cone ? 1f : share);   // sức ghi trong sách chiêu của phun lửa đã là sức 1 nhát
             float dealt = 0f;
             if (o.Alive)
             {
                 float d = z.Distance(o.X, o.Y) - o.Size;
                 if (d <= 0f)
                 {
-                    dealt = Strike(f, o, s, s.Power * share, s.CritBonus, true, share, DuelHit.Zone);
+                    _barrage = index < blows - 1;
+                    dealt = Strike(f, o, s, power, s.CritBonus, true, share, DuelHit.Zone);
+                    _barrage = false;
                     if (dealt > 0f && s.Knockback > 0f && o.Alive)
                     {
                         float kx = z.Shape == ZoneShape.Line ? z.DirX : o.X - z.X, ky = z.Shape == ZoneShape.Line ? z.DirY : o.Y - z.Y;
                         Push(o, kx, ky, s.Knockback);
                     }
                 }
-                else if (d <= _h.DodgeNear && index == 0 && !o.Body.Invulnerable) Dodged(o, f);
+                else if (index == 0 && Escaped(o, z, d)) Dodged(o, f);
             }
             HitMinions(f, z);
             if (s.Heal > 0f && index == 0) Heal(f, s.Heal * f.Body.MaxHp);
@@ -911,7 +777,8 @@ namespace PawAI.Battle
                             }
                         }
                     }
-                    else if (!p.NearMiss && d <= _h.DodgeNear && (o.X - p.X) * p.VX + (o.Y - p.Y) * p.VY < 0f && !o.Body.Invulnerable)
+                    else if (!p.NearMiss && ((d <= _h.DodgeNear && (o.X - p.X) * p.VX + (o.Y - p.Y) * p.VY < 0f && (!o.Body.Invulnerable || o.Body.Rolling)) ||
+                                             (HandPlay.JustRolled(o.Body, _h) && HuntMath.Dist(p.X, p.Y, o.RollFromX, o.RollFromY) <= p.Radius + o.Size)))
                     {
                         p.NearMiss = true;
                         Dodged(o, f);
@@ -947,7 +814,7 @@ namespace PawAI.Battle
             if (!o.Alive || IsOver) return 0f;
             if (t.Invulnerable)
             {
-                if (t.Rolling) RollEvade(o, f);
+                if (t.Rolling && (kind != DuelHit.Melee || f.IsMonster)) RollEvade(o, f);   // nhát tự cào không tính: vuốt bừa giữa lúc cào nhau không thành né chuẩn
                 return 0f;
             }
             HuntHitTag tag = HuntHitTag.None;
@@ -964,6 +831,7 @@ namespace PawAI.Battle
             if (open) tag |= HuntHitTag.Open;
             bool staggered = o.IsMonster && o.Monster.StaggerLeft > 0f;
             if (staggered) tag |= HuntHitTag.Stagger;
+            if (_finisher) tag |= HuntHitTag.Finisher;
             bool crit = counter || (canCrit && (a.NextCrit || _rng.NextDouble() * 100.0 < a.Crit + critBonus));
             if (crit) a.NextCrit = false;
             float def = t.Def * (1f - HuntMath.Clamp(s.ArmorPierce, 0f, 1f));
@@ -1005,13 +873,6 @@ namespace PawAI.Battle
             f.Dealt += dmg;
             o.Hurts++;
             t.CounterLeft = 0f;
-            if (t.Combo > 0)
-            {
-                int was = t.Combo;
-                t.Combo = 0;
-                t.ComboLeft = 0f;
-                if (was >= 5) Emit(HuntEventKind.Combo, o.Side, -1, was, false, t.X, t.Y, 0);
-            }
             t.Hp -= dmg;
             AddRage(o, _cfg.RageOnHurt * Math.Max(0.4f, share));
             if (o.IsMonster)   // quái: không khựng như bé — bị cắt đòn / phá thế / sang giai đoạn trùm
@@ -1032,10 +893,17 @@ namespace PawAI.Battle
             // nhát tự cào của bé luôn là đòn nhẹ: không thì nhích MeleeMul 1% qua ngưỡng HeavyPower là mỗi nhát đều làm khựng + cắt đòn (khóa chết đối thủ)
             bool scratch = kind == DuelHit.Melee && !f.IsMonster;
             bool heavy = (power >= _cfg.HeavyPower && !scratch) || kind == DuelHit.Pounce || counter;
+            if (heavy && t.Combo > 0)   // cào qua cào lại không làm mất chuỗi, chỉ đòn nặng mới cắt
+            {
+                int was = t.Combo;
+                t.Combo = 0;
+                t.ComboLeft = 0f;
+                if (was >= 5) Emit(HuntEventKind.Combo, o.Side, -1, was, false, t.X, t.Y, 0);
+            }
             t.HurtLeft = Math.Max(t.HurtLeft, heavy ? _cfg.HeavyHurtTime : _cfg.HurtTime);
             if (heavy)   // đòn nặng: mất nhát cào đang vung + miễn thương ngắn; đòn nhẹ chỉ khựng chút (2 bé cào nhau thì cả 2 cùng trúng)
             {
-                t.InvulnLeft = _cfg.InvulnAfterHeavy;
+                if (!_barrage) t.InvulnLeft = _cfg.InvulnAfterHeavy;   // giữa loạt đòn thì chưa: không thì mưa sao băng 6 viên chỉ viên đầu ăn máu
                 t.BiteT = -1f;
                 t.LungeLeft = 0f;
             }
@@ -1079,6 +947,11 @@ namespace PawAI.Battle
                     seconds *= 0.5f;   // trùm / đầu đàn choáng nửa thời gian (như Săn quái)
                     o.StunGuard = seconds + _cfg.StunGuard;
                 }
+                else
+                {
+                    if (!parried && o.StunGuard > 0f) return;   // vừa bị cắt đòn / choáng xong thì lì: bé vẽ chiêu dồn dập mà quái cứ choáng nối choáng thì chẳng đánh được phát nào
+                    o.StunGuard = Math.Min(_cfg.MaxStun, seconds) + _cfg.MonsterGrit;
+                }
             }
             bool fresh = o.StunLeft <= 0f;
             CancelBurst(o);
@@ -1094,7 +967,16 @@ namespace PawAI.Battle
             o.Body.X += dx / d * distance;
             o.Body.Y += dy / d * distance;
             Arena.Clamp(ref o.Body.X, ref o.Body.Y, o.Size);
-            if (o.IsMonster && o.Monster.Phase == MonsterPhase.Windup) CancelAttack(o, 0.5f);   // bị hất văng: mất đòn đang lấy đà
+            if (o.IsMonster && o.Monster.Phase == MonsterPhase.Windup && o.StunGuard <= 0f) CancelAttack(o, 0.5f);   // bị hất văng: mất đòn đang lấy đà
+        }
+
+        /// <summary>
+        /// Thoát vùng `z` lúc nó nổ có đáng công không: đứng sát mép, hoặc vừa vuốt từ trong vùng ra (lướt xa mấy cũng tính — vuốt đúng lúc mà không được gì thì hụt hẫng).
+        /// </summary>
+        private bool Escaped(DuelFighter o, HuntZone z, float distance)
+        {
+            if (!o.Alive || (o.Body.Invulnerable && !o.Body.Rolling)) return false;
+            return distance <= _h.DodgeNear || (HandPlay.JustRolled(o.Body, _h) && z.Touches(o.RollFromX, o.RollFromY, o.Size * 0.6f));
         }
 
         private void Dodged(DuelFighter o, DuelFighter from)
@@ -1105,6 +987,7 @@ namespace PawAI.Battle
                 RollEvade(o, from);
                 return;
             }
+            if (o.RollAgo > _cfg.DodgeCredit) return;   // bé tự lượn ra khỏi vùng: không phải người chơi né
             o.Dodges++;
             AddRage(o, _h.RageOnDodge);
             Emit(HuntEventKind.Dodged, o.Side, from.Side, 0f, false, o.X, o.Y, -1);
@@ -1154,11 +1037,14 @@ namespace PawAI.Battle
             Emit(HuntEventKind.Kill, 1 - f.Side, f.Side, 0f, false, f.X, f.Y, 0);
         }
 
-        /// <summary>2 bé không đứng chồng lên nhau (trừ lúc đang lướt / vồ trên không, quái đang lao húc / nhảy đè). Quái to bị đẩy ít hơn.</summary>
-        private void Separate()
+        /// <summary>
+        /// 2 bé không đứng chồng lên nhau (trừ lúc chém lướt qua / vồ trên không, quái đang lao húc / nhảy đè). Quái to bị đẩy ít hơn; bé đang lướt né thì tự vòng qua
+        /// thân bên kia chứ không xuyên và cũng không húc bên kia văng đi.
+        /// </summary>
+        private void Separate(bool end = false)
         {
             Hunter a = _f[0].Body, b = _f[1].Body;
-            if (!_f[0].Alive || !_f[1].Alive || Airborne(a) || Airborne(b) || MonsterAirborne(_f[0]) || MonsterAirborne(_f[1])) return;
+            if (!end && (!_f[0].Alive || !_f[1].Alive || (Airborne(a) && !a.Rolling) || (Airborne(b) && !b.Rolling) || MonsterAirborne(_f[0]) || MonsterAirborne(_f[1]))) return;
             float dx = b.X - a.X, dy = b.Y - a.Y, d = (float)Math.Sqrt(dx * dx + dy * dy), min = Pair(_f[0], _f[1]) * 2f;
             if (d >= min) return;
             if (d < 1e-4f)
@@ -1166,8 +1052,14 @@ namespace PawAI.Battle
                 dx = 1f;
                 dy = 1f;
                 d = 1.41421356f;
+                min += d;   // trùng khít: vẫn phải tách đủ 1 thân
             }
             float wa = Heft(_f[0]), wb = Heft(_f[1]);
+            if (a.Rolling != b.Rolling)
+            {
+                wa = a.Rolling ? 1e-3f : 1f;
+                wb = b.Rolling ? 1e-3f : 1f;
+            }
             float push = (min - d) * 0.5f;
             if (wa != wb)   // quái to (trùm) đứng vững hơn: bé bị đẩy ra nhiều hơn
             {
@@ -1186,9 +1078,27 @@ namespace PawAI.Battle
             }
             Arena.Clamp(ref a.X, ref a.Y, _f[0].Size);
             Arena.Clamp(ref b.X, ref b.Y, _f[1].Size);
+            dx = b.X - a.X;
+            dy = b.Y - a.Y;
+            d = (float)Math.Sqrt(dx * dx + dy * dy);
+            if (d >= min - 0.02f) return;
+            // 1 bên kẹt sát mép bãi: bên đứng gần tâm hơn nhường nốt chỗ còn thiếu
+            bool inner = a.X * a.X + a.Y * a.Y <= b.X * b.X + b.Y * b.Y;
+            Hunter m = inner ? a : b, q = inner ? b : a;
+            float ux = m.X - q.X, uy = m.Y - q.Y;
+            if (d < 1e-3f)
+            {
+                ux = -q.X;
+                uy = -q.Y;
+            }
+            float l = Math.Max(1e-3f, (float)Math.Sqrt(ux * ux + uy * uy));
+            min = Pair(_f[0], _f[1]) * 2f;
+            m.X = q.X + ux / l * min;
+            m.Y = q.Y + uy / l * min;
+            Arena.Clamp(ref m.X, ref m.Y, _f[inner ? 0 : 1].Size);
         }
 
-        private static bool Airborne(Hunter h) => h.Action == HunterAction.Dash || (h.Action == HunterAction.Pounce && !h.PounceLanded);
+        private static bool Airborne(Hunter h) => h.Action == HunterAction.Dash || h.Rolling || (h.Action == HunterAction.Pounce && !h.PounceLanded);
 
         // ------------------------------------------------------------------ tiện ích
 
@@ -1223,8 +1133,11 @@ namespace PawAI.Battle
             bool grown = f.Kit.Stage >= (int)EvolutionStage.Adult;
             f.Melee.PowerMul *= DuelConfig.At(f.Kit.Stage >= (int)EvolutionStage.Ultimate ? _cfg.UltimateStageMeleeMul : grown ? _cfg.AdultMeleeMul : _cfg.MeleeMul, e);
             f.Melee.ArmorPierce *= _cfg.ArmorPierceMul;
+            f.PounceDef.Power *= _cfg.PounceMul;
+            f.PounceDef.Cooldown *= _cfg.PounceCooldownMul;
             if (f.SkillDef != null)
             {
+                f.SkillDef.Cooldown *= _cfg.SkillCooldownMul;
                 f.SkillDef.Power *= DuelConfig.At(f.Kit.SpecialLevel >= 2 ? _cfg.BigSkillMul : _cfg.SkillMul, e);
                 f.SkillDef.ArmorPierce *= _cfg.ArmorPierceMul;
             }
@@ -1261,7 +1174,8 @@ namespace PawAI.Battle
         private bool Free(DuelFighter f)
         {
             Hunter h = f.Body;
-            return f.Alive && !f.Stunned && f.RoarLeft <= 0f && f.BurstLeft <= 0f && h.Action != HunterAction.Dash && !(h.Action == HunterAction.Pounce && !h.PounceLanded) && !IsOver;
+            return f.Alive && !f.Stunned && f.RoarLeft <= 0f && f.BurstLeft <= 0f && h.Action != HunterAction.Dash && h.Action != HunterAction.Roll && f.Pending == null &&
+                   !(h.Action == HunterAction.Pounce && !h.PounceLanded) && !IsOver;
         }
 
         private float Edge(DuelFighter a, DuelFighter b) => HuntMath.Dist(a.X, a.Y, b.X, b.Y) - Pair(a, b) * 2f;

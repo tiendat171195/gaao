@@ -5,88 +5,67 @@ using PawAI.Core;
 
 namespace PawAI.Tests
 {
-    /// <summary>Kiểu đánh của người chơi giả: dí sát / đứng yên mặc bé tự cào / thả diều (giữ cách xa, ra chiêu rồi chạy).</summary>
-    public enum PressStyle { Press = 0, StandStill = 1, Kite = 2 }
+    /// <summary>Kiểu đánh của người chơi giả: chơi đủ (vuốt né + vẽ hình) / buông tay mặc bé tự cào / vẽ liên tục mà không né.</summary>
+    public enum PressStyle { Press = 0, HandsOff = 1, Mash = 2 }
 
     /// <summary>
-    /// Người chơi giả kiểu "dí" (22/12/2026, Dat: "lúc tôi chơi thỉnh thoảng boss cứ chạy mà k đánh trả ... nhất là khi tôi dí boss tới gần viền"):
-    /// luôn kéo tới sát đối thủ rồi buông tay cho bé tự cào, Vồ / ra chiêu khi hồi xong (chậm hơn bot: phải vẽ ấn), né vùng đỏ theo `dodge`,
-    /// không bao giờ bỏ chạy vì máu thấp như BotController. Dùng chung cho test và Tools (TowerBalance, DuelBalance, UiPreview).
+    /// Người chơi giả (G69: chỉ có vuốt và vẽ hình): vẽ hình nào hồi xong thì vẽ, chậm hơn bot (vẽ 1 hình mất 0,5–0,9 giây), vuốt né vùng đỏ
+    /// dưới chân theo tỉ lệ `dodge`. Dùng chung cho test và Tools (TowerBalance, DuelBalance, UiPreview).
     /// </summary>
     public sealed class PressingPlayer : IDuelController
     {
         private readonly SeededRandom _r;
         private readonly float _dodge;
-        private readonly bool _pin;
         private readonly Dictionary<int, float> _seen = new Dictionary<int, float>();
-        private float _nextAct;
+        private float _nextAct = 0.5f;
 
         public PressStyle Style;
 
-        /// <summary>Thói quen người mới: quên nút khiên / không bao giờ lướt (chỉ đi bộ ra khỏi vùng đỏ).</summary>
+        /// <summary>Thói quen người mới: quên hình khiên / không bao giờ vuốt.</summary>
         public bool NoGuard, NoRoll;
 
-        /// <param name="dodge">Tỉ lệ nhận ra vùng đỏ dưới chân mà né (0..1).</param>
-        /// <param name="pin">Cố đứng phía tâm sân để đẩy đối thủ ra viền.</param>
-        public PressingPlayer(ulong seed, float dodge = 0.6f, bool pin = false)
+        /// <param name="dodge">Tỉ lệ nhận ra vùng đỏ dưới chân mà vuốt né (0..1).</param>
+        public PressingPlayer(ulong seed, float dodge = 0.6f)
         {
             _r = new SeededRandom(seed, 7UL);
             _dodge = dodge;
-            _pin = pin;
         }
 
         public DuelCommand Think(DuelSimulation sim, int side)
         {
             DuelFighter me = sim.Fighters[side], foe = sim.Opponent(side);
-            if (sim.IsOver || !me.Alive) return default;
-            float now = sim.Time, dx = foe.X - me.X, dy = foe.Y - me.Y, d = Math.Max(1e-3f, Len(dx, dy)), gap = sim.Gap;
-            foreach (DuelStrike s in sim.Strikes)   // vùng đỏ dưới chân: thấy hay không, phản xạ 0,25–0,5 giây rồi chạy ra / lướt
-            {
-                if (s.Owner == side || s.Done || s.Zone.Distance(me.X, me.Y) > 0.5f) continue;
-                if (!_seen.TryGetValue(s.Id, out float at)) _seen[s.Id] = at = _r.NextDouble() < _dodge ? now + 0.25f + 0.25f * (float)_r.NextDouble() : float.MaxValue;
-                if (now < at) continue;
-                float ax = me.X - s.Zone.X, ay = me.Y - s.Zone.Y;
-                if (s.Zone.Shape == ZoneShape.Line)
+            if (sim.IsOver || !me.Alive || Style == PressStyle.HandsOff) return default;
+            float now = sim.Time;
+            if (!NoRoll && Style != PressStyle.Mash)
+                foreach (DuelStrike s in sim.Strikes)   // vùng đỏ dưới chân: thấy hay không, vuốt lúc đòn còn 0,1–0,45 giây
                 {
-                    float turn = -ax * s.Zone.DirY + ay * s.Zone.DirX >= 0f ? 1f : -1f;
-                    ax = -s.Zone.DirY * turn;
-                    ay = s.Zone.DirX * turn;
+                    if (s.Owner == side || s.Done || !s.Zone.Touches(me.X, me.Y, me.Size)) continue;
+                    if (!_seen.TryGetValue(s.Cast, out float at)) _seen[s.Cast] = at = _r.NextDouble() < _dodge ? 0.1f + 0.35f * (float)_r.NextDouble() : -1f;
+                    if (s.Delay > at || !sim.RollReady(side)) continue;
+                    float ax = me.X - s.Zone.X, ay = me.Y - s.Zone.Y;
+                    if (s.Zone.Shape != ZoneShape.Circle)
+                    {
+                        float turn = -ax * s.Zone.DirY + ay * s.Zone.DirX >= 0f ? 1f : -1f;
+                        ax = -s.Zone.DirY * turn;
+                        ay = s.Zone.DirX * turn;
+                    }
+                    if (Math.Abs(ax) + Math.Abs(ay) < 1e-3f) ax = 1f;
+                    return DuelCommand.Roll(ax, ay);
                 }
-                if (Math.Abs(ax) + Math.Abs(ay) < 1e-3f) ax = 1f;
-                return !NoRoll && s.Delay < 0.3f && sim.RollReady(side) ? DuelCommand.Roll(ax, ay) : DuelCommand.Move(ax, ay);
-            }
-            if (now >= _nextAct)
-            {
-                _nextAct = now + 0.2f + 0.3f * (float)_r.NextDouble();
-                if (sim.UltimateReady(side) && gap < 2.5f) return DuelCommand.Drawn(DuelAction.Ultimate, 1);
-                if (sim.SkillReady(side) && gap < 3f && _r.NextDouble() < 0.4) return DuelCommand.Drawn(DuelAction.Skill, 1);
-                if (!NoGuard && sim.DefendReady(side) && me.Hp01 < 0.7f && _r.NextDouble() < 0.5) return DuelCommand.Do(DuelAction.Defend);
-                if (sim.PounceReady(side) && _r.NextDouble() < 0.6) return DuelCommand.Do(DuelAction.Pounce);
-            }
-            if (Style == PressStyle.StandStill) return default;
-            if (Style == PressStyle.Kite)
-            {
-                if (gap >= 2.6f) return default;
-                float r = Len(me.X, me.Y), ax = -dx / d, ay = -dy / d;
-                if (r > sim.Config.ArenaRadius - 1.3f)   // chạy xa ra, sát viền thì vòng theo viền
-                {
-                    float turn = -ax * me.Y + ay * me.X >= 0f ? 1f : -1f;
-                    ax = -me.Y / r * turn - me.X / r * 0.3f;
-                    ay = me.X / r * turn - me.Y / r * 0.3f;
-                }
-                return DuelCommand.Move(ax, ay);
-            }
-            if (gap <= (_pin ? 0.35f : 1.2f) && !foe.Body.Invisible) return DuelCommand.Move(0f, 0f);
-            float tx = foe.X, ty = foe.Y;
-            if (_pin)   // đứng giữa đối thủ và tâm sân
-            {
-                float r = Math.Max(0.1f, Len(foe.X, foe.Y));
-                tx -= foe.X / r * 0.7f;
-                ty -= foe.Y / r * 0.7f;
-            }
-            return DuelCommand.Move(tx - me.X, ty - me.Y);
+            if (now < _nextAct) return default;
+            _nextAct = now + 0.5f + 0.4f * (float)_r.NextDouble();
+            if (sim.UltimateReady(side)) return Draw(DuelAction.Ultimate);
+            if (!NoGuard && sim.DefendReady(side) && me.Hp01 < 0.75f) return Draw(DuelAction.Defend);
+            if (sim.SkillReady(side) && !foe.Body.Invisible) return Draw(DuelAction.Skill);
+            if (sim.PounceReady(side)) return Draw(DuelAction.Pounce);
+            _nextAct = now + 0.15f;
+            return default;
         }
 
-        private static float Len(float x, float y) => (float)Math.Sqrt(x * x + y * y);
+        private DuelCommand Draw(DuelAction a)
+        {
+            double r = _r.NextDouble();
+            return DuelCommand.Drawn(a, r < 0.4 ? 2 : r > 0.85 ? 0 : 1);
+        }
     }
 }

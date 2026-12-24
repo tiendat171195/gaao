@@ -25,6 +25,7 @@ namespace UiPreview
             Bout("dauvao1", CourtLight.Dusk, BattleElement.Light, BattleElement.Shadow, 4, 5f, 90f, false, true, intro);
             Bout("dauvao2", CourtLight.Night, BattleElement.Steel, BattleElement.Light, 5, 5f, 90f, false, false, intro);
             Bout("dautran0", CourtLight.Day, BattleElement.Fire, BattleElement.Water, 11, 60f, 90f, false, false, Hits());
+            Bout("quayD", CourtLight.Dusk, BattleElement.Fire, BattleElement.Shadow, 11, 60f, 90f, false, false, Film(FilmFrom, FilmFrames, FilmFps));
             Bout("dautran1", CourtLight.Dusk, BattleElement.Water, BattleElement.Steel, 5, 60f, 90f, false, false, Hits());
             Bout("dautran2", CourtLight.Night, BattleElement.Shadow, BattleElement.Fire, 7, 60f, 90f, false, false, Hits());
             Bout("dauthang0", CourtLight.Day, BattleElement.Light, BattleElement.Fire, 6, 95f, 90f, false, false, End(true));
@@ -80,7 +81,7 @@ namespace UiPreview
                 t += dt;
                 foreach (DuelEvent e in Field<List<DuelEvent>>(scene, "_events"))
                 {
-                    if (e.Side == 0 && (e.Kind == HuntEventKind.Skill || e.Kind == HuntEventKind.Ultimate)) Draw(scene, sim.Fighters[0], e.Kind == HuntEventKind.Ultimate);
+                    if (e.Side == 0 && IsDrawn(e.Kind)) Draw(scene, sim.Fighters[0], e.Kind);
                     foreach (Shot x in shots)
                         if (!x.Done && x.Due < 0f && x.On == e.Kind && (x.Mine == null || x.Mine == (e.Side == 0)) && (x.If == null || x.If(e))) x.Due = t + x.After;
                 }

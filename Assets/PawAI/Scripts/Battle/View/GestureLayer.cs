@@ -40,7 +40,7 @@ namespace PawAI.Battle.View
         private RuneGlyph _guide;
         private Text _guideLabel, _guideHow;
         private Image _guideBack;
-        private float _guideT, _guideA;
+        private float _guideT, _guideA, _guideScale = 1f;
         private readonly List<Flash> _flashes = new List<Flash>();
 
         public static GestureLayer Create(Transform parent, int order = 39)
@@ -162,6 +162,14 @@ namespace PawAI.Battle.View
 
         public bool GuideShown => _guideT > 0f;
 
+        /// <summary>1vs1 / Leo tháp: bảng ấn nhỏ hơn, nằm thấp ngay trên hàng thẻ để không che 2 bé.</summary>
+        public void GuideLow()
+        {
+            _guideScale = 0.62f;
+            _guideRoot.anchorMin = _guideRoot.anchorMax = new Vector2(0.5f, 0f);
+            _guideRoot.anchoredPosition = new Vector2(0f, 690f);
+        }
+
         // ------------------------------------------------------------------ vẽ trúng / vuốt
 
         /// <summary>Vẽ trúng ấn: ấn mẫu bừng sáng ở chỗ vừa vẽ (tâm + cỡ nét, pixel màn hình) rồi thu lại; chữ hạng nét.</summary>
@@ -263,7 +271,7 @@ namespace PawAI.Battle.View
                 _guideLabel.color = new Color(Gold.r, Gold.g, Gold.b, _guideA);
                 _guideHow.color = new Color(1f, 1f, 1f, 0.9f * _guideA);
                 _guideBack.color = new Color(0.05f, 0.03f, 0.12f, 0.55f * _guideA);
-                _guideRoot.localScale = Vector3.one * (0.96f + 0.04f * _guideA);
+                _guideRoot.localScale = Vector3.one * (_guideScale * (0.96f + 0.04f * _guideA));
             }
 
             for (int i = _flashes.Count - 1; i >= 0; i--)

@@ -20,7 +20,7 @@ namespace PawAI.Battle.View
                     {
                         Sfx.Play(SoundId.UltCharge, 0.5f, 0.72f);
                         Say(at + Vector3.up * (f.IsMonster && _mon != null ? _mon.Height * 0.45f + 1.05f : 0.75f), "PHÁ VÂY!", new Color(1f, 0.35f, 0.38f), 0.24f);   // quái: trên dấu !
-                        if (_burstHints++ < 2) _hud.Hint("Dồn sát viền lâu quá, " + (_opt.FoeName ?? "đối thủ") + " sắp phá vây — lùi ra, hoặc chạm lúc lóe vàng!", 2.4f);
+                        if (_burstHints++ < 2) _hud.Hint("Dồn sát viền lâu quá, " + (_opt.FoeName ?? "đối thủ") + " sắp phá vây — vuốt lúc lóe vàng để né chuẩn!", 2.4f);
                         return true;
                     }
                     if (f.IsMonster && (f.Boss != DuelBossKind.None || f.Monster.Elite)) Sfx.Play(SoundId.WhooshHeavy, 0.35f, 0.7f);   // trùm lấy đà: gầm trầm
@@ -46,7 +46,7 @@ namespace PawAI.Battle.View
                     return true;
                 case HuntEventKind.Staggered:
                     _hud.Big("PHÁ THẾ!", 1.1f);
-                    if (!mine) _hud.Hint((_opt.FoeName ?? "Quái") + " choáng váng — chạm để Vồ ngay!", 2f);
+                    if (!mine) _hud.Hint((_opt.FoeName ?? "Quái") + " choáng váng — vẽ hình ra đòn ngay!", 2f);
                     Sfx.Play(SoundId.Anvil, 0.5f, 0.8f);
                     _freeze = Mathf.Max(_freeze, 0.1f);
                     Shake(0.1f);
@@ -120,7 +120,7 @@ namespace PawAI.Battle.View
                 _hud.Big("CÒN 10 GIÂY!", 1.2f);
                 float mine = Sim.Fighters[Me].Hp01, his = Sim.Fighters[Foe].Hp01;
                 _hud.Hint(_opt.Tower == null ? DuelHud.Percent(mine) > DuelHud.Percent(his) ? "Bé đang hơn máu — giữ chắc nhé!" : DuelHud.Percent(mine) < DuelHud.Percent(his) ? "Bé đang kém máu — đánh dồn đi!" : "Đang ngang máu — ai trúng đòn trước là thua!"
-                          : his < 0.25f ? "Sắp hạ được rồi — hết giờ là thua đó!" : "Hết giờ là thua — đánh dồn đi!", 3.5f, true);
+                          : his < 0.25f ? "Sắp hạ được rồi — hết giờ là thua đó!" : "Hết giờ là thua — vẽ dồn đòn đi!", 3.5f, true);
             }
             _tick = s;
             if (s <= 3) Sfx.Play(Court ? SoundId.Drum : SoundId.Chime, Court ? 0.45f : 0.35f, s == 1 ? 1.25f : 1f);
@@ -135,7 +135,7 @@ namespace PawAI.Battle.View
             if (_views[Foe] != null) _views[Foe].Brace = _fx.Bracing(f);
             if (_mon == null) return;
             _mon.Hop = f.HopLeft > 0f ? 1f - f.HopLeft / Sim.Config.HopSeconds : -1f;
-            _mon.Golden = Sim.Parryable(Me);
+            _mon.Golden = Sim.SwipeNow(Me);   // dấu ! hóa vàng: vuốt lúc này là né chuẩn
         }
 
         /// <summary>Nhãn trạng thái của đối thủ trên HUD.</summary>

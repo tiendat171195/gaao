@@ -47,9 +47,9 @@ namespace PawAI.Tests
             Assert.IsTrue(g.IsMonster);
             Assert.IsTrue(sim.HasMonster);
             Assert.AreEqual(MonsterBook.Get(MonsterKind.Golem).Size, g.Size, 1e-4f);
-            Assert.AreEqual(100f * sim.Config.HpScale, g.Body.MaxHp, 1e-3f, "máu quái theo cùng HpScale với bé");
+            Assert.AreEqual(100f * sim.Config.HpScale * sim.Config.StageHp[0], g.Body.MaxHp, 1e-3f, "máu quái theo cùng HpScale với bé");
             float x = g.X;
-            Assert.IsTrue(sim.Apply(1, DuelCommand.Move(-1f, 0f, DuelAction.Skill)), "lệnh cho quái bị bỏ qua");
+            Assert.IsTrue(sim.Apply(1, DuelCommand.Do(DuelAction.Skill)), "lệnh cho quái bị bỏ qua");
             sim.Step();
             Assert.AreNotEqual(DuelAction.Skill, sim.Fighters[1].Body.Action == HunterAction.Cast ? DuelAction.Skill : DuelAction.None);
             Assert.Greater(sim.Fighters[1].X, x - 0.5f, "quái không chạy theo lệnh");
@@ -90,18 +90,18 @@ namespace PawAI.Tests
                 foreach (DuelStrike w in s.Strikes)
                 {
                     if (w.Owner != 1 || w.Done) continue;
-                    if (w.Zone.Distance(me.X, me.Y) < me.Size + 0.25f)   // trong / sát vùng đỏ: chạy ra theo hướng ra xa tâm
+                    if (w.Zone.Distance(me.X, me.Y) < me.Size + 0.25f && w.Delay < 0.25f && s.RollReady(0))   // trong vùng đỏ, đòn sắp ra: vuốt ra xa tâm
                     {
                         float dx = me.X - w.Zone.X, dy = me.Y - w.Zone.Y;
-                        return DuelCommand.Move(dx, dy);
+                        return DuelCommand.Roll(dx, dy + 0.01f);
                     }
                     return default;   // ra khỏi vùng rồi: đứng sát mép chờ
                 }
                 return default;
             });
             Assert.Greater(Count(ev, HuntEventKind.Telegraph, 1), 3, "quái đánh nhiều lần");
-            Assert.Greater(Count(ev, HuntEventKind.Dodged, 0), 0, "né sát vùng đỏ");
-            Assert.Greater(Count(ev, HuntEventKind.CounterReady, 0), 0, "né đẹp: đòn kế là phản đòn");
+            Assert.Greater(Count(ev, HuntEventKind.Dodged, 0) + Count(ev, HuntEventKind.PerfectDodge, 0), 0, "né sát vùng đỏ");
+            Assert.IsTrue(ev.Exists(e => e.Kind == HuntEventKind.Hit && e.Side == 0 && (e.Tag & HuntHitTag.Counter) != 0), "né đẹp: đòn kế là phản đòn");
             int hurt = 0;
             foreach (DuelEvent e in ev)
                 if (e.Kind == HuntEventKind.PetHurt && e.Side == 0 && e.Amount > 0f) hurt++;
@@ -206,7 +206,7 @@ namespace PawAI.Tests
         public void RangedMonster_FiresShots_ThatCanHitThePet()
         {
             DuelSimulation sim = Vs(MonsterKind.Mushroom, Stats(300, 5, 10, 20), Stats(300, 20, 10, 20), Baby, 4);
-            var ev = Run(sim, 30f, s => DuelCommand.Move(-0.2f, -0.2f));   // lùi dần: nấm giữ khoảng rồi bắn
+            var ev = Run(sim, 30f, s => s.RollReady(0) && s.Gap < 1.5f ? DuelCommand.Roll(s.Fighters[0].X - s.Fighters[1].X, s.Fighters[0].Y - s.Fighters[1].Y) : default);   // vuốt ra xa: nấm giữ khoảng rồi bắn
             int shots = 0;
             foreach (DuelEvent e in ev)
                 if (e.Kind == HuntEventKind.Shot && e.Side == 1) shots++;

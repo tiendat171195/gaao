@@ -36,7 +36,7 @@ namespace UiPreview
 
         private static Shot Once(string tag, float after, Func<DuelSimulation, bool> state) => new Shot { Tag = tag, State = state, After = after };
 
-        /// <summary>Người chơi giả: bot giỏi, thêm đỡ đòn lúc loé vàng / lướt né sát giờ (xen kẽ) để có đủ thứ mà chụp. `Lose` = đứng yên chịu đòn.</summary>
+        /// <summary>Người chơi giả: bot giỏi vẽ hình, thêm vuốt né đúng lúc (xen kẽ) để có đủ thứ mà chụp. `Lose` = buông tay.</summary>
         private sealed class Player : IDuelController
         {
             private readonly BotController _bot;
@@ -48,16 +48,15 @@ namespace UiPreview
 
             public DuelCommand Think(DuelSimulation sim, int side)
             {
+                if (Lose) return default;   // không vuốt, không vẽ: bé vẫn tự cào
                 DuelCommand c = _bot.Think(sim, side);
-                if (Lose) return DuelCommand.Move(0f, 0f);
-                bool now = sim.Parryable(side);
+                bool now = sim.SwipeNow(side);
                 if (now && !_was) _n++;
                 _was = now;
-                if (!now) return c;
-                if (_n % 2 == 1) return DuelCommand.Move(0f, 0f, DuelAction.Pounce);
+                if (!now || _n % 2 == 1) return c;   // xen kẽ: lần này né chuẩn, lần sau để bot tự xử
                 DuelFighter me = sim.Fighters[side], foe = sim.Fighters[1 - side];
                 float x = me.X - foe.X, y = me.Y - foe.Y, m = MathF.Max(0.1f, MathF.Sqrt(x * x + y * y));
-                return sim.RollReady(side) ? DuelCommand.Roll(-y / m, x / m) : c;
+                return DuelCommand.Roll(-y / m, x / m);
             }
         }
 
@@ -66,16 +65,26 @@ namespace UiPreview
         private static T Field<T>(object o, string name) => (T)o.GetType().GetField(name, Inside).GetValue(o);
 
         /// <summary>Bé vừa ra chiêu: hiện nét ấn như người chơi vừa vẽ xong (bot ra lệnh thẳng nên không có nét).</summary>
-        private static void Draw(DuelScene scene, DuelFighter me, bool ult)
+        private static void Draw(DuelScene scene, DuelFighter me, HuntEventKind kind)
         {
             var g = Field<DuelGestures>(scene, "_gestures");
-            Shape rune = ult ? g.UltimateRune : g.SkillRune;
-            Field<GestureLayer>(scene, "_layer").RuneHit(new Vector2(Screen.width * 0.5f, Screen.height * 0.42f), Screen.height * 0.17f, rune, 2, (ult ? me.UltimateDef : me.SkillDef)?.Name ?? "", true);
-            Field<RuneCoach>(scene, "_coach").Cast(rune);
+            Shape rune = kind == HuntEventKind.Ultimate ? g.UltimateRune : kind == HuntEventKind.Skill ? g.SkillRune : kind == HuntEventKind.Defend ? g.GuardRune : g.PounceRune;
+            string name = kind == HuntEventKind.Ultimate ? me.UltimateDef?.Name : kind == HuntEventKind.Skill ? me.SkillDef?.Name : kind == HuntEventKind.Defend ? me.DefenseDef?.Name : me.PounceDef.Name;
+            Field<GestureLayer>(scene, "_layer").RuneHit(new Vector2(Screen.width * 0.5f, Screen.height * 0.36f), Screen.height * 0.14f, rune, 2, name ?? "", true);
+            Field<RuneCoach>(scene, "_coach").Learn(rune);
         }
+
+        private static bool IsDrawn(HuntEventKind k) => k == HuntEventKind.Skill || k == HuntEventKind.Ultimate || k == HuntEventKind.Pounce || k == HuntEventKind.Defend;
 
         /// <summary>FX_PLAIN=1: tắt lớp hiệu ứng riêng của sân tháp khi đánh (xem lớp nào che bé).</summary>
         private static readonly bool _plain = Environment.GetEnvironmentVariable("FX_PLAIN") == "1";
+
+        private static float Env(string key, float otherwise) => float.TryParse(Environment.GetEnvironmentVariable(key), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v) ? v : otherwise;
+
+        /// <summary>Quay phim 1 đoạn trận: FILM_FROM (giây từ lúc vào trận), FILM_FRAMES, FILM_FPS.</summary>
+        private static float FilmFrom => Env("FILM_FROM", 5f);
+        private static int FilmFrames => (int)Env("FILM_FRAMES", 40f);
+        private static float FilmFps => Env("FILM_FPS", 20f);
 
         private static void Fights()
         {
@@ -84,6 +93,7 @@ namespace UiPreview
             Fight("tranA", 58, BattleElement.Fire, 11, 60f, Hits());
             Fight("tranB", 63, BattleElement.Water, 5, 60f, Hits());
             Fight("tranC", 34, BattleElement.Light, 7, 60f, Hits());
+            Fight("quayT", 63, BattleElement.Fire, 11, 40f, Film(FilmFrom, FilmFrames, FilmFps));
             Fight("introC", 90, BattleElement.Light, 4, 5f, At("b_dap", 0.5f), At("d_hien", 1.06f), At("e_vs", 1.75f), At("g_dem1", 3.95f), At("h_danh", 4.62f));
             Fight("trumA", 50, BattleElement.Water, 9, 90f, Boss());
             Fight("trumB", 90, BattleElement.Light, 4, 90f, Boss());
@@ -144,7 +154,7 @@ namespace UiPreview
         private static Shot[] Chase() => new[]
         {
             On("chom1", HuntEventKind.Telegraph, 0.3f, false, e => e.Value == (int)MonsterMove.Leap), On("chom2", HuntEventKind.Attack, 0.2f, false, e => e.Value == (int)MonsterMove.Leap), On("chom3", HuntEventKind.Slam, 0.06f, false, e => e.Value == (int)MonsterMove.Leap),
-            Once("lui1", 0.12f, s => s.Fighters[1].HopLeft > 0f), Once("vong1", 0f, s => s.Incoming(0, out float l, out float t) && l < t * 0.8f), Once("vong2", 0f, s => s.Parryable(0)),
+            Once("lui1", 0.12f, s => s.Fighters[1].HopLeft > 0f), Once("vong1", 0f, s => s.Incoming(0, out float l, out float t) && l < t * 0.8f), Once("vong2", 0f, s => s.SwipeNow(0)),
         };
 
         private static Shot[] Boss() => new[]
@@ -154,10 +164,14 @@ namespace UiPreview
             On("nechuan", HuntEventKind.PerfectDodge, 0.18f), On("phathe", HuntEventKind.Staggered, 0.15f, null), On("doihe", HuntEventKind.Shift, 0.3f, null), On("danhgian", HuntEventKind.Hit, 0.5f, true, e => e.Crit),
         };
 
+        /// <summary>Phim: 1 khung mỗi 1/20 giây từ giây `from` kể từ lúc vào trận.</summary>
+        private static Shot[] Film(float from, int frames, float fps = 20f) => Enumerable.Range(0, frames).Select(i => At("f" + i.ToString("000"), from + i / fps)).ToArray();
+
         private static Shot[] Hits() => new[]
         {
+            On("cao1", HuntEventKind.Bite, 0.1f, true, e => e.Amount < 0.5f), On("cao3", HuntEventKind.Bite, 0.12f, true, e => e.Amount > 1.5f), On("gong", HuntEventKind.Skill, 0.35f), On("dichtuyet", HuntEventKind.Ultimate, 0.3f, false),
             On("trung", HuntEventKind.Hit, 0.06f, true, e => !e.Crit), On("chimang", HuntEventKind.Hit, 0.1f, true, e => e.Crit), On("bidanh", HuntEventKind.PetHurt, 0.08f, true, e => e.Value == 1),
-            On("luot", HuntEventKind.Roll, 0.16f), On("nechuan", HuntEventKind.PerfectDodge, 0.18f), On("do", HuntEventKind.Parry, 0.12f), On("chieu", HuntEventKind.Skill, 0.2f), On("chieu2", HuntEventKind.Skill, 0.75f),
+            On("luot", HuntEventKind.Roll, 0.16f), On("nechuan", HuntEventKind.PerfectDodge, 0.18f), On("lien", HuntEventKind.Chain, 0.14f, true, e => e.Value >= 3), On("ket", HuntEventKind.Hit, 0.06f, true, e => (e.Tag & HuntHitTag.Finisher) != 0), On("vo", HuntEventKind.Pounce, 0.2f), Once("vuot", 0.05f, s => s.SwipeNow(0)), Once("sap", 0f, s => s.Incoming(0, out float l, out float n) && l < n * 0.75f && !s.SwipeNow(0)), On("chieu", HuntEventKind.Skill, 0.2f), On("chieu2", HuntEventKind.Skill, 0.75f),
             On("khien", HuntEventKind.Defend, 0.35f), On("tuyet1", HuntEventKind.Ultimate, 0.25f), On("tuyet2", HuntEventKind.Ultimate, 0.9f), On("tuyet3", HuntEventKind.Ultimate, 1.4f), On("hagu", HuntEventKind.Kill, 0.2f, null),
         };
 
@@ -187,7 +201,7 @@ namespace UiPreview
             s.Register(evo);
             s.Register<ILog>(new NullLog());
             var local = new LocalController();
-            IDuelController player = pin || kite || hug ? new PressingPlayer(seed + 1, kite ? 0.9f : 0.3f, true) { Style = kite ? PressStyle.Kite : PressStyle.Press } : new Player(seed + 1) { Lose = lose };
+            IDuelController player = pin || kite || hug ? new PressingPlayer(seed + 1, kite ? 0.9f : 0.3f) : new Player(seed + 1) { Lose = lose };
             var session = new DuelSession(fight.Sim, player, fight.Foe);
             var opt = new DuelOptions
             {
@@ -241,7 +255,7 @@ namespace UiPreview
                 if (_plain && t > 4.5f) typeof(DuelFx).GetField("_arena", Inside).SetValue(Field<DuelFx>(scene, "_fx"), fight.Sim.Fighters[1].Hp01 > 0.25f ? null : Field<TowerArena>(scene, "_arena"));   // so với bộ hiệu ứng cũ
                 foreach (DuelEvent e in Field<List<DuelEvent>>(scene, "_events"))
                 {
-                    if (e.Side == session.MySide && (e.Kind == HuntEventKind.Skill || e.Kind == HuntEventKind.Ultimate)) Draw(scene, fight.Sim.Fighters[session.MySide], e.Kind == HuntEventKind.Ultimate);
+                    if (e.Side == session.MySide && IsDrawn(e.Kind)) Draw(scene, fight.Sim.Fighters[session.MySide], e.Kind);
                     string key = e.Side + ":" + e.Kind;
                     seen[key] = seen.TryGetValue(key, out int n) ? n + 1 : 1;
                     foreach (Shot x in shots)

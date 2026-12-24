@@ -7,8 +7,8 @@ using PawAI.Pet;
 namespace PawAI.Tests
 {
     /// <summary>
-    /// Các số mà màn trận tháp đọc ra để vẽ: vòng canh đỡ khép dần (Incoming / Parryable), thanh THẾ của trùm quái (Poise01) và thời gian choáng (Dazed01).
-    /// Vẽ sai là người chơi canh sai nhịp, nên phải khớp đúng luật đỡ đòn của trận.
+    /// Các số mà màn trận tháp đọc ra để vẽ: vòng canh né khép dần (Incoming / SwipeNow), thanh THẾ của trùm quái (Poise01) và thời gian choáng (Dazed01).
+    /// Vẽ sai là người chơi canh sai nhịp, nên phải khớp đúng luật né chuẩn của trận.
     /// </summary>
     public class DuelReadTests
     {
@@ -32,7 +32,7 @@ namespace PawAI.Tests
             {
                 DuelSimulation s = Monster(kind);
                 float dt = s.Config.TickSeconds, last = -1f;
-                int windups = 0, golden = 0;
+                int windups = 0, golden = 0, steps = 0, even = 0;
                 for (int k = 0; k < 30 * 25 && !s.IsOver; k++)
                 {
                     Hug(s);
@@ -41,26 +41,33 @@ namespace PawAI.Tests
                     bool on = s.Incoming(0, out float left, out float total);
                     if (!on)
                     {
-                        Assert.IsFalse(s.Parryable(0), "không có đòn nào tới thì không lóe vàng");
+                        Assert.IsFalse(s.SwipeNow(0), "không có đòn nào tới thì không lóe vàng");
                         last = -1f;
                         continue;
                     }
                     Assert.That(left, Is.InRange(0f, total + 1e-3f), kind.ToString());
-                    Assert.AreEqual(left <= s.Config.Hunt.ParryWindow, s.Parryable(0), "vòng chạm nhau = đúng lúc đỡ được");
+                    if (left > s.Config.Hunt.PerfectWindow + dt) Assert.IsFalse(s.SwipeNow(0), "còn sớm thì chưa lóe");
+                    if (left < s.Config.Hunt.PerfectWindow - dt && s.RollReady(0)) Assert.IsTrue(s.SwipeNow(0), "vòng chạm nhau = đúng lúc vuốt né chuẩn");
                     if (last < 0f) windups++;
-                    else if (left < last) Assert.AreEqual(dt, last - left, dt * 0.6f, "vòng khép đều theo giờ thật của đòn");
-                    if (s.Parryable(0)) golden++;
+                    else if (left > 0f && left < last)
+                    {
+                        steps++;
+                        if (Math.Abs(last - left - dt) < dt * 0.6f) even++;
+                    }
+                    if (s.SwipeNow(0)) golden++;
                     last = left;
                 }
+                Assert.Greater(even, steps * 0.93f, kind + ": vòng khép đều theo giờ thật của đòn (trừ lúc nhảy sang đòn khác tới sớm hơn)");
                 Assert.Greater(windups, 3, kind + ": ôm sát thì phải thấy nhiều đòn tới");
                 Assert.Greater(golden, windups, kind + ": đòn nào cũng có đoạn lóe vàng");
             }
         }
 
         [Test]
-        public void Incoming_OnlyWhenTheHitCanBeParried()
+        public void Incoming_OnlyWhenTheHitCanReachThePet()
         {
             DuelSimulation s = Monster(MonsterKind.StoneGolem);
+            int quiet = 0;
             for (int k = 0; k < 30 * 12; k++)
             {
                 DuelFighter a = s.Fighters[0], b = s.Fighters[1];
@@ -68,8 +75,13 @@ namespace PawAI.Tests
                 a.Body.Y = 0f;
                 s.Apply(0, default);
                 s.Step();
-                Assert.IsFalse(s.Incoming(0, out _, out _), "ngoài tầm đỡ thì không vẽ vòng");
+                bool reach = s.Shots.Count > 0;
+                foreach (DuelStrike w in s.Strikes) reach |= w.Owner != 0 && w.Zone.Touches(a.X, a.Y, a.Size);
+                if (reach) continue;
+                quiet++;
+                Assert.IsFalse(s.Incoming(0, out _, out _), "đòn không chạm tới bé thì không vẽ vòng");
             }
+            Assert.Greater(quiet, 60);
         }
 
         [Test]

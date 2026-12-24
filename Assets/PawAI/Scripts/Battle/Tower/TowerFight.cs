@@ -57,7 +57,11 @@ namespace PawAI.Battle
                                        DuelConfig cfg = null, TowerConfig tc = null, bool allSpecies = false)
         {
             tc = tc ?? TowerBook.Config;
-            cfg = cfg ?? new DuelConfig { DurationSeconds = tc.TimeLimit };
+            if (cfg == null)
+            {
+                cfg = new DuelConfig { DurationSeconds = tc.TimeLimit };
+                cfg.HpScale *= f.Boss ? tc.BossLong : f.Elite ? tc.EliteLong : 1f;   // trận trùm dài hơn cho cả 2 bên
+            }
             cfg.TimeoutLoser = 0;
             cfg.Hazard = f.Theme != null ? f.Theme.Hazard : DuelHazard.None;
             HunterStats fs = HunterStats.From(foe);

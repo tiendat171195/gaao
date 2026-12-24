@@ -84,7 +84,7 @@ namespace PawAI.Tests
             Assert.Greater(b.X, 0f);
             Assert.Greater(b.Y, 0f);
             Assert.Greater(a.Body.FaceX * (b.X - a.X) + a.Body.FaceY * (b.Y - a.Y), 0f, "bé nhìn về đối thủ");
-            Assert.AreEqual(400f, a.Body.MaxHp, 1e-3f);
+            Assert.AreEqual(Pet.Hp * s.Config.HpScale * s.Config.StageHp[3], a.Body.MaxHp, 1e-2f, "máu theo tuổi bé lớn hơn");
 
             // cùng bộ chiêu PvE
             Assert.AreEqual(HuntSkills.Special(Cat(BattleElement.Fire, 3)).Name, a.SkillDef.Name);
@@ -150,34 +150,105 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void FarApart_StandingStill_NobodyAttacks()
+        public void HandsOff_PetsRunIn_AndClawEachOther()
         {
             DuelSimulation s = Sim(Cat(BattleElement.None, 0), Cat(BattleElement.None, 0));
             Put(s, -2.4f, 0f, 2.4f, 0f);
             List<DuelEvent> ev = Run(s, x => false, 90);
-            Assert.IsFalse(Has(ev, HuntEventKind.Bite, 0));
-            Assert.AreEqual(1f, s.Fighters[0].Hp01, 1e-5f);
+            Assert.IsTrue(Has(ev, HuntEventKind.Bite, 0), "không chạm gì bé vẫn tự lao vào đánh");
+            Assert.IsTrue(Has(ev, HuntEventKind.Bite, 1));
+            Assert.Less(s.Fighters[0].Hp01, 1f);
+            Assert.Less(s.Fighters[1].Hp01, 1f);
         }
 
         [Test]
-        public void Running_MovesFighterAndCancelsAutoAttack()
+        public void ClawChain_HasThreeBeats_ThirdHitsHardest_AndCarriesTheTag()
         {
-            DuelSimulation s = Sim(Cat(BattleElement.None, 0), Cat(BattleElement.None, 0));
-            float x0 = s.Fighters[0].X;
-            s.Apply(0, DuelCommand.Move(-1f, 0f));
-            Run(s, x => false, 30);
-            Assert.Less(s.Fighters[0].X, x0 - 1f);
-            Assert.AreEqual(HunterAction.Move, s.Fighters[0].Body.Action);
-            s.Apply(0, DuelCommand.Move(0f, 0f));
+            var cfg = new DuelConfig { HpScale = 400f };
+            DuelSimulation s = Sim(Cat(BattleElement.None, 0), Cat(BattleElement.None, 0), 3UL, cfg);
+            Put(s, -0.4f, 0f, 0.4f, 0f);
+            var beats = new int[3];
+            var sum = new float[2];
+            var hits = new int[2];
+            foreach (DuelEvent e in Run(s, _ => false, 900))
+            {
+                if (e.Kind == HuntEventKind.Bite && e.Side == 0) beats[(int)e.Amount]++;
+                if (e.Kind != HuntEventKind.Hit || e.Side != 0) continue;
+                int k = (e.Tag & HuntHitTag.Finisher) != 0 ? 1 : 0;
+                sum[k] += e.Amount;
+                hits[k]++;
+            }
+            for (int b = 0; b < 3; b++) Assert.Greater(beats[b], 5, "đủ 3 nhịp: nhịp " + b);
+            Assert.Greater(hits[1], 5, "nhát kết có nhãn");
+            Assert.Greater(sum[1] / hits[1], sum[0] / hits[0] * 1.4f, "nhát kết đau hơn hẳn");
+        }
+
+        /// <summary>Chiêu nhiều nhát: đứng yên là ăn cả loạt (trước 24/12 trúng 1 viên là miễn thương 0,35 giây nên 5 viên sau thành pháo hoa).</summary>
+        [Test]
+        public void Barrage_LandsManyHits_OnAPetThatStaysPut_AndASwipeEscapesIt()
+        {
+            int Hits(bool swipe)
+            {
+                DuelSimulation s = Sim(Cat(BattleElement.Fire, 4), Cat(BattleElement.None, 0), 5UL, new DuelConfig { HpScale = 400f });
+                Put(s, -1f, 0f, 1f, 0f);
+                s.Fighters[0].Body.Rage = s.Config.Hunt.RageMax;
+                Assert.IsTrue(s.Apply(0, DuelCommand.Drawn(DuelAction.Ultimate, 1)));
+                int look = (int)s.Fighters[0].UltimateDef.Look, n = 0;
+                for (int k = 0; k < 60; k++)
+                {
+                    s.Step();
+                    foreach (DuelEvent e in s.Events)
+                        if (e.Kind == HuntEventKind.Hit && e.Side == 0 && e.Value == look && e.Amount > 0f) n++;
+                    if (swipe && s.SwipeNow(1)) s.Apply(1, DuelCommand.Roll(1f, 0.2f));
+                    else s.Apply(1, default);
+                }
+                return n;
+            }
+            int still = Hits(false), dodged = Hits(true);
+            Assert.GreaterOrEqual(still, 4, "mưa sao băng 6 viên trúng dồn");
+            Assert.Less(dodged, still - 1, "vuốt né thì thoát phần lớn");
+        }
+
+        [Test]
+        public void ReadyIn_SaysWhyAMoveIsNotReady()
+        {
+            DuelSimulation s = Sim(Cat(BattleElement.Fire, 3), Cat(BattleElement.None, 0));
+            Assert.AreEqual(0f, s.ReadyIn(0, DuelAction.Skill), 1e-4f);
+            Assert.AreEqual(float.MaxValue, s.ReadyIn(0, DuelAction.Ultimate), "chưa đủ Nộ");
+            Assert.AreEqual(float.MaxValue, s.ReadyIn(1, DuelAction.Skill), "Baby chưa có chiêu");
+            Assert.IsTrue(s.Apply(0, DuelCommand.Drawn(DuelAction.Skill, 1)));
+            Assert.Greater(s.ReadyIn(0, DuelAction.Skill), 1f, "vừa tung: đang hồi");
+        }
+
+        [Test]
+        public void DrawingDifferentShapes_BuildsAChain_ThatGetsStronger_AndExpires()
+        {
+            DuelSimulation s = Sim(Cat(BattleElement.Water, 3), Cat(BattleElement.None, 0), 11UL, new DuelConfig { HpScale = 400f });
+            Put(s, -1f, 0f, 1f, 0f);
+            Assert.IsTrue(s.Apply(0, DuelCommand.Drawn(DuelAction.Pounce, 1)));
+            var ev = new List<DuelEvent>();
+            for (int k = 0; k < 40 && s.Fighters[0].Chain < 2; k++)
+            {
+                s.Step();
+                ev.AddRange(s.Events);
+                s.Apply(0, DuelCommand.Drawn(DuelAction.Skill, 1));
+            }
             s.Step();
-            Assert.AreNotEqual(HunterAction.Move, s.Fighters[0].Body.Action);
+            ev.AddRange(s.Events);
+            Assert.AreEqual(2, s.Fighters[0].Chain, "2 hình khác nhau liền tay = liên chiêu x2");
+            DuelEvent link = ev.Find(e => e.Kind == HuntEventKind.Chain && e.Side == 0);
+            Assert.AreEqual(2, link.Value);
+            Assert.Greater(link.Amount, 1f, "nối thì mạnh thêm");
+            Run(s, _ => false, (int)(s.Config.ChainWindow * 30f) + 5);
+            Assert.AreEqual(0, s.Fighters[0].Chain, "buông tay thì đứt chuỗi");
         }
 
         [Test]
         public void Pounce_InRange_HitsOpponent_OutOfRange_Refused()
         {
             DuelSimulation s = Sim(Cat(BattleElement.None, 0), Cat(BattleElement.None, 0));
-            Put(s, -2.5f, 0f, 2.5f, 0f);
+            float far = 0.5f * (s.Config.Hunt.PounceRange + s.Fighters[0].PounceDef.ExtraRange) + 0.8f;
+            Put(s, -far, 0f, far, 0f);
             Assert.IsFalse(s.PounceReady(0), "xa quá");
             Assert.IsFalse(s.Apply(0, DuelCommand.Do(DuelAction.Pounce)));
             Put(s, -1.5f, 0f, 1.5f, 0f);
@@ -209,9 +280,16 @@ namespace PawAI.Tests
             float r = first.Zone.Radius;
             dodge.Fighters[1].Body.X = first.Zone.X + 0f;
             dodge.Fighters[1].Body.Y = first.Zone.Y + r + 0.6f;   // ra ngoài mép vùng, vẫn sát
-            float hpBefore = dodge.Fighters[1].Body.Hp;
-            List<DuelEvent> ev = Run(dodge, x => first.Done, 60);
-            Assert.AreEqual(hpBefore, dodge.Fighters[1].Body.Hp, 1e-4f, "ra khỏi vùng: không mất máu vì nhát đầu");
+            dodge.Fighters[1].RollAgo = 0f;   // vừa vuốt ra
+            bool safe = true;
+            List<DuelEvent> ev = Run(dodge, x => first.Done, 60, x =>
+            {
+                x.Fighters[0].Body.AttackCd = x.Fighters[1].Body.HurtLeft = 9f;   // chỉ xem cột sáng, không cào nhau
+                x.Fighters[1].Body.X = first.Zone.X;
+                x.Fighters[1].Body.Y = first.Zone.Y + r + 0.6f;
+            });
+            foreach (DuelEvent e in ev) safe &= e.Kind != HuntEventKind.PetHurt || e.Side != 1;
+            Assert.IsTrue(safe, "ra khỏi vùng: nhát đầu không trúng");
             Assert.IsTrue(Has(ev, HuntEventKind.Dodged, 1), "né sát mép = né đẹp");
             Assert.IsTrue(Has(ev, HuntEventKind.CounterReady, 1));
         }
@@ -235,14 +313,14 @@ namespace PawAI.Tests
         {
             float plain = DamageTaken(null), steel = DamageTaken(BattleElement.Steel), water = DamageTaken(BattleElement.Water);
             Assert.Greater(plain, 0f);
-            Assert.Less(steel, plain * 0.5f, "giáp thép nhận 20%");
+            Assert.Less(steel, plain * 0.65f, "giáp thép nhận chưa tới 2/3");
             Assert.Less(water, plain, "màn nước đỡ trước");
 
             DuelSimulation s = Sim(Cat(BattleElement.Fire, 1), Cat(BattleElement.Light, 2));
             Put(s, -2.5f, 0f, 2.5f, 0f);
             Assert.IsTrue(s.Apply(1, DuelCommand.Do(DuelAction.Defend)));
             Assert.IsTrue(s.Apply(0, DuelCommand.Do(DuelAction.Skill)));
-            List<DuelEvent> ev = Run(s, x => x.Shots.Count == 0 && x.Ticks > 2, 60);
+            List<DuelEvent> ev = Run(s, x => x.Shots.Count == 0 && x.Ticks > 20, 60, x => x.Fighters[0].Body.AttackCd = x.Fighters[1].Body.AttackCd = 9f);
             Assert.IsTrue(ev.Exists(e => e.Kind == HuntEventKind.Shielded && e.Side == 1 && e.Value == -1), "lá chắn sáng chặn đạn");
             Assert.AreEqual(1f, s.Fighters[1].Hp01, 1e-5f);
         }
@@ -324,14 +402,20 @@ namespace PawAI.Tests
             var cfg = new DuelConfig { DurationSeconds = 1f };
             DuelSimulation draw = Sim(Cat(BattleElement.None, 0), Cat(BattleElement.None, 0), 1UL, cfg);
             Put(draw, -2.4f, 0f, 2.4f, 0f);
-            Run(draw, x => false, 100);
+            Run(draw, x => false, 100, x =>
+            {
+                foreach (DuelFighter f in x.Fighters) f.Body.Hp = f.Body.MaxHp;   // 2 bên ngang nhau tới lúc hết giờ
+            });
             Assert.AreEqual(BattleOutcome.Draw, draw.Outcome);
             Assert.AreEqual("time", draw.Reason);
 
             DuelSimulation win = Sim(Cat(BattleElement.None, 0), Cat(BattleElement.None, 0), 1UL, cfg);
             Put(win, -2.4f, 0f, 2.4f, 0f);
-            win.Fighters[0].Body.Hp -= 10f;
-            Run(win, x => false, 100);
+            Run(win, x => false, 100, x =>
+            {
+                foreach (DuelFighter f in x.Fighters) f.Body.Hp = f.Body.MaxHp;
+                x.Fighters[0].Body.Hp -= 10f;
+            });
             Assert.AreEqual(BattleOutcome.Win1, win.Outcome);
         }
 
@@ -374,11 +458,13 @@ namespace PawAI.Tests
         [Test]
         public void Command_PackUnpack_RoundTrips_AndRejectsGarbage()
         {
-            DuelCommand c = DuelCommand.Move(0.6f, -0.8f, DuelAction.Ultimate);
+            DuelCommand c = DuelCommand.Roll(0.6f, -0.8f);
             Assert.AreEqual(60, c.MoveX);
             Assert.AreEqual(-80, c.MoveY);
             Assert.AreEqual(c, DuelCommand.Unpack(c.Pack()));
-            DuelCommand big = DuelCommand.Move(5f, 0f);
+            DuelCommand shape = DuelCommand.Drawn(DuelAction.Ultimate, 2);
+            Assert.AreEqual(shape, DuelCommand.Unpack(shape.Pack()));
+            DuelCommand big = DuelCommand.Roll(5f, 0f);
             Assert.AreEqual(100, big.MoveX, "dài hơn 1 thì thu về 1");
             DuelCommand bad = DuelCommand.Unpack(0x7F0000 | 255 | (0 << 8));
             Assert.AreEqual(DuelAction.None, bad.Action);

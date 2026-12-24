@@ -53,7 +53,6 @@ namespace PawAI.Battle.View
         /// <summary>1 điểm ảnh màn hình = bao nhiêu đơn vị canvas.</summary>
         public float CanvasScale => _canvas.scaleFactor > 0f ? 1f / _canvas.scaleFactor : 1f;
 
-        private float _chipAlpha = 1f;
         private CanvasGroup _fight, _intro, _introBack, _sheetGroup;
         private float _fightTo = 1f, _introT = -1f, _sheetT = -1f, _hurt, _comboT, _comboPunch;
         private RectTransform _vsLeft, _vsRight, _sheet;
@@ -72,7 +71,6 @@ namespace PawAI.Battle.View
         {
             bool boss = f != null && f.Boss;
             _tower = true;
-            _chipAlpha = 0.76f;
             Numbers = new DuelNumbers(_canvas);
             _big.rectTransform.anchoredPosition = new Vector2(0f, 500f);   // cao hơn đầu 2 bé: khỏi đè số sát thương + nhãn
             var parts = new List<Transform>();
@@ -89,27 +87,6 @@ namespace PawAI.Battle.View
             _fight.alpha = 0f;
             _fightTo = 0f;
 
-            var glass = new Color(0.1f, 0.07f, 0.17f, _chipAlpha);
-            for (int i = 0; i < _chips.Length; i++)
-            {
-                Chip c = _chips[i];
-                c.Rim = Ui.Rounded(c.Root, RimColor, 37f, "Rim");
-                Ui.Stretch(c.Rim.rectTransform, -3f, -3f, -3f, -3f);
-                c.Rim.transform.SetSiblingIndex(c.Back.transform.GetSiblingIndex());
-                c.Back.color = glass;
-                c.How.color = c.HowColor = UiTheme.InkSoft;
-                c.Lock.color = UiTheme.InkSoft;
-                Image track = Ui.Rounded(c.Back.rectTransform, new Color(1f, 1f, 1f, 0.13f), 4f, "Track");
-                Ui.Place(track.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(132f, 7f));
-                c.Line = Ui.Rounded(track.rectTransform, UiTheme.Accent, 4f, "Fill");
-                Ui.Stretch(c.Line.rectTransform);
-                c.Line.type = Image.Type.Filled;
-                c.Line.fillMethod = Image.FillMethod.Horizontal;
-                c.Line.raycastTarget = false;
-                c.Name.rectTransform.anchoredPosition += new Vector2(0f, 5f);
-                c.Lock.rectTransform.anchoredPosition += new Vector2(0f, 5f);
-                c.Cooldown.color = new Color(0.03f, 0.02f, 0.07f, 0.5f);
-            }
             if (_tagPill != null && f == null)
             {
                 _tagPill.color = BattleUi.PillColor;
@@ -313,7 +290,7 @@ namespace PawAI.Battle.View
         public void EndFight()
         {
             _fightTo = 0f;
-            _parry = false;
+            EndMoves();
             _hintT = 0f;
             _hintBox.gameObject.SetActive(false);
             ClearInputLook();
@@ -576,13 +553,6 @@ namespace PawAI.Battle.View
             KeepClear();
             _fight.alpha = Mathf.MoveTowards(_fight.alpha, _fightTo, dt * 5f);
             _hurt = Mathf.MoveTowards(_hurt, 0f, dt * 2.8f);
-            foreach (Chip c in _chips)
-            {
-                if (c.Line == null) continue;
-                c.Line.fillAmount = c.Locked ? 0f : 1f - c.Cooldown.fillAmount;
-                c.Line.color = c.Ready ? UiTheme.Accent : new Color(1f, 1f, 1f, 0.5f);
-                c.Icon.color = new Color(1f, 1f, 1f, c.Locked ? 0.5f : 1f);
-            }
             if (_combo != null)
             {
                 _comboT -= dt;

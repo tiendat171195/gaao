@@ -31,7 +31,6 @@ namespace PawAI.Battle.View
             DuelFighter f = Sim.Fighters[i];
             if (f.Alive && !Hidden[i])
             {
-                ParryRing(_sides[i]);
                 float k = Bracing(f);
                 if (k >= 0f) BraceFx(_sides[i], k, dt);
                 if (f.IsMonster)
@@ -51,33 +50,6 @@ namespace PawAI.Battle.View
             if (s.Thorns == null) return;
             s.Thorns.Raise = f.BurstLeft > 0f || f.RoarLeft > 0f || _thornT > 0f ? 1f : f.Enraged ? 0.4f : 0f;
             s.Thorns.Draw(_g, s.Boss ? 1.25f : 1f);
-        }
-
-        /// <summary>Bán kính vòng canh đỡ ôm vừa thân đối thủ.</summary>
-        private static float ReticleOf(Side s) => s.Mon != null ? 0.42f * s.Mon.Height + 0.32f : s.Boss ? 0.95f : 0.78f;
-
-        /// <summary>
-        /// Vòng canh đỡ, quay về máy quay và nổi trước thân: vòng vàng mảnh đứng yên, 3 móc đỏ xoay khép dần vào nó. Móc chạm vòng = lóe vàng
-        /// = chạm lúc này là đỡ được (vòng liền, sáng rực).
-        /// </summary>
-        private void ParryRing(Side s)
-        {
-            if (!Sim.Incoming(_me, out float left, out float total)) return;
-            float window = Sim.Config.Hunt.ParryWindow, r = ReticleOf(s);
-            MoveFx.CamAxes(out Vector3 u, out Vector3 v, out Vector3 fwd);
-            Vector3 c = CenterOf(s) - fwd * (r + 0.25f);
-            if (left <= window)
-            {
-                float t = 1f - Mathf.Clamp01(left / window), beat = 0.85f + 0.15f * Mathf.Sin(_clock * 60f);
-                Arcs(c, u, v, r * (1f - 0.12f * t), 0.13f, GlowFx.Hdr(ParryGold, 1.5f * beat), 2, 90f, 1.12f, 0.6f);
-                Arcs(c, u, v, r * (1.16f + 0.1f * t), 0.05f, GlowFx.Hdr(ParryGold, 0.9f), 3, -_clock * 240f, 0.7f, 0.3f);
-                _g.Draw(new Glow { Pos = c, Size = r * 2.5f, Color = GlowFx.Hdr(ParryGold, 0.16f) });
-                return;
-            }
-            float k = Mathf.Clamp01((left - window) / Mathf.Max(0.05f, total - window));
-            Arcs(c, u, v, r, 0.045f, GlowFx.Hdr(ParryGold, 0.75f), 2, 90f, 1.12f, 0.45f);
-            Color hook = Color.Lerp(GlowFx.Hdr(ParryGold, 1.2f), new Color(3f, 0.42f, 0.32f), Mathf.Clamp01(k * 2.5f));
-            Arcs(c, u, v, r * (1.04f + 0.85f * k), 0.12f - 0.03f * k, hook, 3, 90f + 150f * k, 0.62f, 0.55f);
         }
 
         /// <summary>Vòng tròn mảnh nét, chia `parts` cung cách đều (mỗi cung phủ `fill` phần của mình), chỉ khung hình này.</summary>

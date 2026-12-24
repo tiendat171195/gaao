@@ -184,8 +184,9 @@ namespace PawAI.Server.Tests
                     p.Pump();
                     if (frame % (9 + i * 4) == 0)
                     {
-                        p.Local.SetMove((frame / 9 + i) % 3 == 0 ? 0f : 0.7f, (frame / 9 + i) % 2 == 0 ? 0.5f : -0.5f);
-                        p.Local.Press((frame / 9 + i) % 2 == 0 ? DuelAction.Pounce : DuelAction.Skill, p.Session.Sim.Time);
+                        int beat = frame / 9 + i;
+                        if (beat % 5 == 0) p.Local.Press(DuelAction.Dodge, p.Session.Sim.Time, -1, 0.7f, beat % 2 == 0 ? 0.5f : -0.5f);
+                        else p.Local.Press(beat % 2 == 0 ? DuelAction.Pounce : DuelAction.Skill, p.Session.Sim.Time, beat % 3);
                     }
                     p.Session.Advance(dt);
                 }

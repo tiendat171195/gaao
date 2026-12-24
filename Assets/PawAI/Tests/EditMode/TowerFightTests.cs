@@ -189,7 +189,7 @@ namespace PawAI.Tests
                 {
                     me.Hp = me.MaxHp;   // không ai gục được: chỉ còn hết giờ
                     foe.Hp = foe.MaxHp * 0.5f;
-                    s.Apply(0, DuelCommand.Move(-foe.X + 0.1f, -foe.Y));
+                    s.Apply(0, default);
                     s.Apply(1, t.Foe.Think(s, 1));
                     s.Step();
                 }
@@ -211,7 +211,7 @@ namespace PawAI.Tests
             var evo = new EvolutionService(pets, health, time, bus, cfg);
             var tower = new TowerService(pets, evo, health, null, time, bus, u => u);
             TowerFight t = tower.BuildFight(1, 3);
-            Assert.AreEqual(evo.Stats.Hp * t.Sim.Config.HpScale, t.Sim.Fighters[0].Body.MaxHp, 1e-3f);
+            Assert.AreEqual(evo.Stats.Hp * t.Sim.Config.HpScale * t.Sim.Config.StageHp[System.Math.Max(t.Sim.Fighters[0].Kit.Stage, t.Sim.Fighters[1].Kit.Stage)], t.Sim.Fighters[0].Body.MaxHp, 1e-3f);
             Assert.AreEqual(TowerBook.Get(1).Theme.Hazard, t.Sim.Config.Hazard);
         }
     }

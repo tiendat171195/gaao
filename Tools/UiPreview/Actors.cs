@@ -174,6 +174,7 @@ namespace PawAI.Pet.View
         public void SetPose(AvatarPose pose) { if (pose == AvatarPose.Sleep) _model.transform.localRotation = Quaternion.Euler(0f, 0f, 78f); }
         public void SetMoveSpeed(float metersPerSecond) { }
         public void PlayHop() { }
+        public void PlayLeap(float seconds) { }
         public void PlayEat() { }
         public void PlayBathe() { }
         public void PlayRefuse() { }

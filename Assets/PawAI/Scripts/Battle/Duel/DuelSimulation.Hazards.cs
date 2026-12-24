@@ -27,6 +27,9 @@ namespace PawAI.Battle
         /// <summary>Đồng Tuyết: mặt băng trơn — đổi hướng / dừng mất đà (độ bám mỗi giây).</summary>
         public float IceGrip = 3f;
 
+        /// <summary>Băng: hết cú lao / lướt còn giữ bấy nhiêu phần trớn.</summary>
+        public float IceSkid = 0.45f;
+
         /// <summary>Sa Mạc Cát: hố cát lún (báo trước) hút vào tâm + chậm.</summary>
         public float SandEvery = 8f, SandWarn = 1f, SandLife = 4.5f, SandRadius = 1.1f, SandPull = 0.8f, SandSpeed = 0.65f;
 
@@ -194,7 +197,7 @@ namespace PawAI.Battle
         {
             Arena.Clamp(ref x, ref y, radius * 0.4f, false);
             HuntZone z = HuntZone.Circle(x, y, radius);
-            _strikes.Add(new DuelStrike { Id = _nextId++, Owner = -1, Kind = DuelStrikeKind.Hazard, Hazard = kind, Zone = z, Delay = warn, Index = 0 });
+            _strikes.Add(new DuelStrike { Id = _nextId++, Owner = -1, Kind = DuelStrikeKind.Hazard, Hazard = kind, Zone = z, Delay = warn, Total = warn, Index = 0 });
             Emit(HuntEventKind.Telegraph, -1, -1, radius, false, x, y, (int)kind);
         }
 
@@ -347,7 +350,7 @@ namespace PawAI.Battle
 
         private void PushOutOfPillars(DuelFighter f)
         {
-            if (_pillars.Count == 0 || Lifted(f)) return;
+            if (_pillars.Count == 0 || (Lifted(f) && !f.Body.Rolling)) return;   // lướt sát đất: vẫn bị cột chặn
             Hunter h = f.Body;
             foreach (ArenaObstacle p in _pillars)
             {

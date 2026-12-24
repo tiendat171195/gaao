@@ -155,6 +155,15 @@ namespace PawAI.Battle
         public static Shape Drawn(BattleElement e, int slot) =>
             e == BattleElement.None ? (slot == 0 ? Shape.V : slot == 3 ? Shape.Z : Shape.None) : Of(e, slot);
 
+        /// <summary>1vs1 / Leo tháp (G69): ấn của đòn Vồ — chữ Z (3 nhát cào), hệ nào cũng vậy để nhớ 1 lần dùng mãi.</summary>
+        public static Shape PounceRune(BattleElement e) => Shape.Z;
+
+        /// <summary>1vs1 / Leo tháp (G69): ấn Tuyệt chiêu — như sổ chiêu; bé chưa có hệ thì ngôi sao (chữ Z đã là Vồ).</summary>
+        public static Shape UltimateRune(BattleElement e) => e == BattleElement.None ? Shape.Star : Drawn(e, 3);
+
+        /// <summary>1vs1 / Leo tháp (G69): ấn khiên hệ — vòng tròn ôm lấy bé; Bóng Tối đã dùng vòng tròn cho Hố đen nên vẽ tam giác.</summary>
+        public static Shape GuardRune(BattleElement e) => Drawn(e, 3) == Shape.Circle || Drawn(e, 0) == Shape.Circle ? Shape.Triangle : Shape.Circle;
+
         /// <summary>Hình mà 1 thao tác đã nhận ra (vẽ hình theo hệ / V / Z đời cũ); None = không phải hình vẽ.</summary>
         public static Shape ShapeOf(SwipeResult r, BattleElement e)
         {

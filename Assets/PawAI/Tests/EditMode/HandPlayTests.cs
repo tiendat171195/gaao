@@ -133,7 +133,7 @@ namespace PawAI.Tests
 
             for (int g = 0; g <= 2; g++)
             {
-                DuelCommand d = DuelCommand.Unpack(DuelCommand.Drawn(DuelAction.Ultimate, g, 0.3f, 0f).Pack());
+                DuelCommand d = DuelCommand.Unpack(DuelCommand.Drawn(DuelAction.Ultimate, g).Pack());
                 Assert.AreEqual(DuelAction.Ultimate, d.Action);
                 Assert.AreEqual(g, d.RuneGrade);
             }

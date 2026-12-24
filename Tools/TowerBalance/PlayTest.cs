@@ -87,18 +87,18 @@ sealed class PassiveMeter
 
 static class PlayTest
 {
-    /// <summary>play [n] [from] [to] [né 0..1] [ép viền 0/1] [1 = từng tầng, 2 = từng đoạn > 2,5 giây không ra đòn] [kiểu 0 dí / 1 đứng yên / 2 thả diều]</summary>
+    /// <summary>play [n] [from] [to] [né 0..1] [1 = từng tầng, 2 = từng đoạn > 2,5 giây không ra đòn] [kiểu 0 chơi đủ / 1 buông tay / 2 vẽ hoài không né]</summary>
     public static void Run(string[] args)
     {
         int n = args.Length > 0 ? int.Parse(args[0]) : 10, from = args.Length > 1 ? int.Parse(args[1]) : 1, to = args.Length > 2 ? int.Parse(args[2]) : 100;
         float dodge = args.Length > 3 ? float.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture) : 0.6f;
-        bool pin = args.Length > 4 && args[4] == "1", detail = args.Length > 5 && args[5] == "1";
+        bool detail = args.Length > 4 && args[4] == "1";
         var rows = new (string Name, int Floors, float Win, float Sec, PassiveMeter M, int Fights)[4];
         string[] groups = { "bé nhiễm bóng", "trùm bé nhiễm bóng", "quái", "trùm quái" };
         for (int g = 0; g < 4; g++) rows[g] = (groups[g], 0, 0f, 0f, new PassiveMeter(), 0);
         var lines = new string[to + 1];
-        int style = args.Length > 6 ? int.Parse(args[6]) : 0;   // kiểu người chơi (PressStyle)
-        bool gaps = args.Length > 5 && args[5] == "2";   // 2 = in từng đoạn > 2,5 giây đối thủ không ra đòn
+        int style = args.Length > 5 ? int.Parse(args[5]) : 0;   // kiểu người chơi (PressStyle)
+        bool gaps = args.Length > 4 && args[4] == "2";   // 2 = in từng đoạn > 2,5 giây đối thủ không ra đòn
         var gapLines = new List<string>[to + 1];
         var got = new (int G, float Win, float Sec, PassiveMeter M)[to + 1];
         var byElement = new float[to + 1, 5];   // thắng theo hệ bé mình (tầng có hệ)
@@ -113,7 +113,7 @@ static class PlayTest
             {
                 ulong seed = TowerReference.Seed(floor, i);
                 TowerFight t = TowerReference.Build(f, i, seed);
-                var player = new PressingPlayer(seed * 11 + 5, dodge, pin) { Style = (PressStyle)style };
+                var player = new PressingPlayer(seed * 11 + 5, dodge) { Style = (PressStyle)style };
                 var m = new PassiveMeter { Gaps = gaps ? new List<string>() : null };
                 DuelSimulation s = t.Sim;
                 while (!s.IsOver)
@@ -158,7 +158,7 @@ static class PlayTest
             Add(row.M, x.M);
             rows[x.G] = row;
         }
-        Console.WriteLine($"Người chơi {new[] { "dí", "đứng yên", "thả diều" }[style]} (né {dodge:0.0}{(pin ? ", ép ra viền" : "")}), {n} trận / tầng, tầng {from}–{to}");
+        Console.WriteLine($"Người chơi {new[] { "chơi đủ", "buông tay", "vẽ hoài không né" }[style]} (né {dodge:0.0}), {n} trận / tầng, tầng {from}–{to}");
         foreach (var r in rows)
         {
             if (r.Floors == 0) continue;
@@ -168,16 +168,15 @@ static class PlayTest
         Elements(n, from, to, byElement, byFoe);
     }
 
-    /// <summary>trace [tầng] [trận] [né] [ép viền]: in diễn biến 1 trận (đòn của đối thủ, khoảng cách, mép bãi) để xem vì sao nó đứng / chạy.</summary>
+    /// <summary>trace [tầng] [trận] [né]: in diễn biến 1 trận (đòn của đối thủ, khoảng cách, mép bãi) để xem vì sao nó đứng / chạy.</summary>
     public static void Trace(string[] args)
     {
         int floor = args.Length > 0 ? int.Parse(args[0]) : 10, i = args.Length > 1 ? int.Parse(args[1]) : 0;
         float dodge = args.Length > 2 ? float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) : 0.6f;
-        bool pin = args.Length > 3 && args[3] == "1";
         TowerFloor f = TowerBook.Get(floor);
         ulong seed = TowerReference.Seed(floor, i);
         TowerFight t = TowerReference.Build(f, i, seed);
-        var player = new PressingPlayer(seed * 11 + 5, dodge, pin);
+        var player = new PressingPlayer(seed * 11 + 5, dodge);
         DuelSimulation s = t.Sim;
         float shown = 0f;
         while (!s.IsOver)
@@ -192,7 +191,7 @@ static class PlayTest
             if (ev == "" && s.Time - shown < 0.5f) continue;
             shown = s.Time;
             float r = MathF.Sqrt(o.X * o.X + o.Y * o.Y);
-            string st = o.IsMonster ? $"{o.Monster.Phase} cd {o.Monster.Cooldown:0.0}" : t.Foe is VillainBot v ? v.Now.ToString() + " " + o.Body.Action : o.Body.Action.ToString();
+            string st = o.IsMonster ? $"{o.Monster.Phase} cd {o.Monster.Cooldown:0.0}" : o.Body.Action.ToString();
             Console.WriteLine($"{s.Time,5:0.0}s  máu {o.Hp01 * 100f,3:0}% / {s.Fighters[0].Hp01 * 100f,3:0}%  cách {s.Gap,4:0.0}  còn {s.Arena.EdgeAt(o.X, o.Y) - o.Size - r,3:0.0} m tới viền  {st,-20}{ev}");
         }
         Console.WriteLine(s.Outcome);
@@ -206,6 +205,43 @@ static class PlayTest
         var rate = new int[TowerConfig.Floors];
         System.Threading.Tasks.Parallel.For(0, TowerConfig.Floors, k => rate[k] = (int)MathF.Round(TowerReference.Fight(k + 1, n) * 100f / n));
         for (int b = 0; b < 10; b++) Console.WriteLine("            " + string.Join(", ", rate.Skip(b * 10).Take(10)) + ",");
+    }
+
+    /// <summary>chinh [n = 120] [vòng = 7]: chia đôi khoảng (theo log) sức đánh đối thủ ở từng tầng tới khi bé chuẩn thắng đúng TowerConfig.TargetWin.</summary>
+    public static void Fit(string[] args)
+    {
+        int n = args.Length > 0 ? int.Parse(args[0]) : 120, rounds = args.Length > 1 ? int.Parse(args[1]) : 7;
+        var cfg = new TowerConfig();
+        for (int i = 0; i < cfg.FloorAtk.Length; i++) cfg.FloorAtk[i] = 1f;
+        TowerBook.Rebuild(cfg);
+        var best = new float[TowerConfig.Floors];
+        var got = new float[TowerConfig.Floors];
+        System.Threading.Tasks.Parallel.For(0, TowerConfig.Floors, k =>
+        {
+            TowerFloor f = TowerBook.Get(k + 1);
+            float lo = MathF.Log(0.4f), hi = MathF.Log(3.2f), was = f.AtkFactor, want = cfg.TargetWin(f), miss = 9f;
+            for (int r = 0; r < rounds; r++)
+            {
+                float mid = (lo + hi) * 0.5f;
+                f.AtkFactor = was * MathF.Exp(mid);
+                int w = 0;
+                for (int i = 0; i < n; i++)
+                    if (TowerReference.Play(k + 1, i + 40).Outcome == BattleOutcome.Win0) w++;
+                float rate = (float)w / n;
+                if (MathF.Abs(rate - want) < miss)
+                {
+                    miss = MathF.Abs(rate - want);
+                    best[k] = MathF.Exp(mid);
+                    got[k] = rate;
+                }
+                if (rate > want) lo = mid;
+                else hi = mid;
+            }
+            f.AtkFactor = was;
+        });
+        for (int b = 0; b < 10; b++) Console.WriteLine("            " + string.Join(", ", best.Skip(b * 10).Take(10).Select(x => x.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "f")) + ",");
+        for (int k = 0; k < TowerConfig.Floors; k++)
+            if (MathF.Abs(got[k] - cfg.TargetWin(TowerBook.Get(k + 1))) > 0.06f) Console.WriteLine($"  tầng {k + 1}: muốn {cfg.TargetWin(TowerBook.Get(k + 1)) * 100f:0}%, được {got[k] * 100f:0}%");
     }
 
     /// <summary>pvp [n] [né]: 2 người chơi "dí" cùng chỉ số đấu nhau, thắng theo hệ — xem số 1vs1 còn cân khi 2 bên cùng lao vào đánh không.</summary>

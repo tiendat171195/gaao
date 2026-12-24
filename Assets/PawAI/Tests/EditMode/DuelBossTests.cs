@@ -80,7 +80,7 @@ namespace PawAI.Tests
 
             // chiêu hồi nhanh hơn khi nổi giận
             b.Body.SkillCd = 0f;
-            Assert.IsTrue(sim.Apply(1, DuelCommand.Move(0f, 0f, DuelAction.Skill)));
+            Assert.IsTrue(sim.Apply(1, DuelCommand.Do(DuelAction.Skill)));
             Assert.AreEqual(b.SkillDef.Cooldown * sim.Config.BossEnrageCooldown, b.Body.SkillCd, 1e-3f);
         }
 

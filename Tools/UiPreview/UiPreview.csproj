@@ -44,6 +44,7 @@
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/SkillFx*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/GestureLayer.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/HunterView.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/ArenaSolids.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/MonsterView.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/Villain*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/BattleFighters.cs" />

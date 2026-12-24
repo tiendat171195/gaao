@@ -9,7 +9,7 @@ namespace PawAI.Tests
 {
     /// <summary>
     /// Leo tháp: đối thủ luôn đánh trả (22/12/2026, Dat: "thỉnh thoảng boss cứ chạy mà k đánh trả khiến qua màn khá dễ ... nhất là khi tôi dí
-    /// boss tới gần viền"). Người chơi giả ở đây chỉ biết dí: đứng phía giữa sân, bám sát, hồi chiêu là đánh, không bao giờ lùi.
+    /// boss tới gần viền"). Người chơi giả ở đây chỉ biết dí: đứng phía giữa sân, bám sát (từ G69 bé tự làm việc đó), hồi chiêu là vẽ, không bao giờ lùi.
     /// </summary>
     public class TowerFightBackTests
     {
@@ -18,7 +18,7 @@ namespace PawAI.Tests
         [SetUp]
         public void SetUp() => TowerBook.Rebuild();
 
-        /// <summary>Dí sát + đẩy ra viền; né vùng đỏ nửa số lần.</summary>
+        /// <summary>Hồi chiêu nào vẽ chiêu đó; vuốt né vùng đỏ nửa số lần. `acts` = false: buông tay, bé tự áp sát rồi cào.</summary>
         private sealed class Chaser : IDuelController
         {
             private readonly SeededRandom _r;
@@ -34,13 +34,13 @@ namespace PawAI.Tests
 
             public DuelCommand Think(DuelSimulation sim, int side)
             {
-                DuelFighter me = sim.Fighters[side], foe = sim.Opponent(side);
+                DuelFighter me = sim.Fighters[side];
                 if (sim.IsOver || !me.Alive) return default;
                 foreach (DuelStrike s in sim.Strikes)
                 {
-                    if (s.Owner == side || s.Done || s.Delay > 0.45f || s.Zone.Distance(me.X, me.Y) > 0.4f) continue;
-                    if (!_dodge.TryGetValue(s.Id, out bool d)) _dodge[s.Id] = d = _r.NextDouble() < 0.5;
-                    if (d && _acts) return DuelCommand.Move(me.X - s.Zone.X + 0.01f, me.Y - s.Zone.Y);
+                    if (s.Owner == side || s.Done || s.Delay > 0.3f || s.Zone.Distance(me.X, me.Y) > 0.4f) continue;
+                    if (!_dodge.TryGetValue(s.Cast, out bool d)) _dodge[s.Cast] = d = _r.NextDouble() < 0.5;
+                    if (d && _acts && sim.RollReady(side)) return DuelCommand.Roll(me.X - s.Zone.X + 0.01f, me.Y - s.Zone.Y);
                 }
                 if (_acts && sim.Time >= _next)
                 {
@@ -48,9 +48,7 @@ namespace PawAI.Tests
                     if (sim.SkillReady(side) && sim.Gap < 2.5f) return DuelCommand.Do(DuelAction.Skill);
                     if (sim.PounceReady(side)) return DuelCommand.Do(DuelAction.Pounce);
                 }
-                if (sim.Gap < 0.35f) return default;
-                float r = Math.Max(0.1f, (float)Math.Sqrt(foe.X * foe.X + foe.Y * foe.Y));
-                return DuelCommand.Move(foe.X - foe.X / r * 0.7f - me.X, foe.Y - foe.Y / r * 0.7f - me.Y);
+                return default;
             }
         }
 
@@ -253,29 +251,25 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void Burst_ParriedInTheGoldenFlash_IsCancelled_AndFoeIsStunned()
+        public void Burst_SwipedInTheGoldenFlash_IsAPerfectDodge_AndExposesTheFoe()
         {
             foreach (DuelSimulation s in new[] { MonsterFight(MonsterKind.StoneGolem), VillainFight(true) })
             {
                 Assert.IsTrue(RunToBurst(s, 12f));
-                bool parried = false, boom = false;
+                bool swiped = false, perfect = false;
                 float hp = s.Fighters[0].Body.Hp;
-                for (int k = 0; k < 45; k++)
+                for (int k = 0; k < 45 && !perfect; k++)
                 {
-                    bool now = s.Parryable(0) && !parried;
-                    s.Apply(0, now ? DuelCommand.Do(DuelAction.Pounce) : default);
+                    bool now = !swiped && s.Fighters[1].BurstLeft < 0.4f && s.SwipeNow(0);
+                    swiped |= now;
+                    s.Apply(0, now ? DuelCommand.Roll(-1f, 0f) : default);
                     s.Step();
-                    if (now && Has(s, HuntEventKind.Parry, 0))
-                    {
-                        parried = true;
-                        Assert.Less(hp - s.Fighters[0].Body.Hp, 5f, "đỡ được: không ăn đòn");
-                        Assert.Greater(s.Fighters[1].StunLeft, 0f, "đối thủ choáng");
-                        Assert.LessOrEqual(s.Fighters[1].BurstLeft, 0f, "mất đòn phá vây");
-                    }
-                    boom |= Has(s, HuntEventKind.Slam, 1, (int)MonsterMove.Burst);
+                    perfect = Has(s, HuntEventKind.PerfectDodge, 0);
                 }
-                Assert.IsTrue(parried, "đỡ đúng lúc lóe vàng");
-                Assert.IsFalse(boom, "đỡ được thì sóng không nổ");
+                Assert.IsTrue(swiped, "gồng phá vây có đoạn loé vàng để vuốt");
+                Assert.IsTrue(perfect, "vuốt đúng lúc loé vàng = né chuẩn");
+                Assert.Less(hp - s.Fighters[0].Body.Hp, 5f, "né chuẩn: không ăn đòn");
+                Assert.IsTrue(s.IsOpen(s.Fighters[1]), "đối thủ hở ra để phản công");
             }
         }
 
@@ -288,12 +282,12 @@ namespace PawAI.Tests
             bool boom = false;
             for (int k = 0; k < 45 && !boom; k++)
             {
-                s.Apply(0, s.Fighters[1].BurstLeft < 0.5f && s.RollReady(0) ? DuelCommand.Roll(-1f, 0f) : DuelCommand.Move(-1f, 0f));
+                s.Apply(0, s.Fighters[1].BurstLeft < 0.5f && s.RollReady(0) ? DuelCommand.Roll(-1f, 0f) : default);
                 s.Step();
                 boom = Has(s, HuntEventKind.Slam, 1, (int)MonsterMove.Burst);
             }
             Assert.IsTrue(boom);
-            Assert.Less(hp - s.Fighters[0].Body.Hp, 5f, "chạy / lướt ra khỏi vòng đỏ thì không sao");
+            Assert.Less(hp - s.Fighters[0].Body.Hp, 5f, "vuốt né khỏi vòng đỏ thì không sao");
         }
 
         [Test]
@@ -424,23 +418,24 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void MashingPounce_DoesNotParryEverything()
+        public void SmallMonster_ThatWasInterrupted_GetsItsNextAttackOut()
         {
-            // bấm Vồ mỗi bước: chạm sớm là hụt luôn đòn đó, không khóa cứng được trùm
-            DuelSimulation s = MonsterFight(MonsterKind.StoneGolem);
-            int attacks = 0, parries = 0, slams = 0;
-            for (int k = 0; k < 30 * 30 && !s.IsOver; k++)
+            // G69: bé vẽ chiêu dồn dập mà quái cứ bị cắt đòn rồi choáng nối choáng thì chẳng đánh được phát nào (thắng 100 % mọi tầng quái)
+            foreach (MonsterKind kind in new[] { MonsterKind.Boar, MonsterKind.Golem, MonsterKind.Slime })
             {
-                s.Fighters[1].Body.Hp = s.Fighters[1].Body.MaxHp;
-                s.Apply(0, DuelCommand.Do(DuelAction.Pounce));
-                s.Step();
-                if (Has(s, HuntEventKind.Telegraph, 1)) attacks++;
-                if (Has(s, HuntEventKind.Parry, 0)) parries++;
-                if (Has(s, HuntEventKind.Slam, 1)) slams++;
+                DuelSimulation s = MonsterFight(kind);
+                var p = new Chaser(8UL);
+                int hits = 0;
+                for (int k = 0; k < 30 * 30; k++)
+                {
+                    s.Fighters[1].Body.Hp = s.Fighters[1].Body.MaxHp;
+                    s.Fighters[0].Body.Hp = s.Fighters[0].Body.MaxHp;
+                    s.Apply(0, p.Think(s, 0));
+                    s.Step();
+                    if (Has(s, HuntEventKind.Attack, 1)) hits++;
+                }
+                Assert.Greater(hits, 7, kind + ": bị đánh dồn vẫn phải ra được đòn, khoảng 3–4 giây 1 lần");
             }
-            Assert.Greater(attacks, 6);
-            Assert.Less(parries, attacks * 0.3f, "bấm bừa không được đỡ hết");
-            Assert.Greater(slams, 3, "trùm vẫn ra được đòn lớn");
         }
 
         [Test]

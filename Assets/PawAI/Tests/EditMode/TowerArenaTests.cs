@@ -262,7 +262,7 @@ namespace PawAI.Tests
                     TowerFight t = TowerReference.Build(TowerBook.Get(floor), k, TowerReference.Seed(floor, k));
                     DuelSimulation sim = t.Sim;
                     float facing = TowerDuelCam.GateAngle(sim, 0);
-                    var me = new PressingPlayer((ulong)(floor * 31 + k), 0.3f) { Style = k % 3 == 0 ? PressStyle.Kite : PressStyle.Press };
+                    var me = new PressingPlayer((ulong)(floor * 31 + k), 0.3f) { Style = k % 3 == 0 ? PressStyle.HandsOff : PressStyle.Press };
                     while (!sim.IsOver)
                     {
                         sim.Apply(0, me.Think(sim, 0));

@@ -5,10 +5,10 @@ namespace PawAI.Online
 {
     /// <summary>
     /// 1 trận 1vs1 chạy ở máy chủ (C# thuần; máy chủ chỉ bọc thêm phần mạng). Máy chủ là trọng tài:
-    ///  * Lệnh người thật gửi lên được giữ lại: hướng chạy lấy cái mới nhất, thao tác xếp hàng (tối đa <see cref="MaxPendingActions"/>);
+    ///  * Lệnh người thật gửi lên (vuốt né kèm hướng, hình vẽ kèm hạng nét) xếp hàng, tối đa <see cref="MaxPendingActions"/>;
     ///    mỗi bước mỗi bên áp tối đa 1 lệnh (bên 0 trước, bên 1 sau) rồi chạy bước.
     ///  * Bên là người chơi ảo thì <see cref="IDuelController"/> (BotController) nghĩ ngay trên máy chủ, qua đúng cổng lệnh như người.
-    ///  * Lệnh nào đổi hướng chạy hoặc có thao tác thì ghi lại kèm số bước => gửi cho 2 máy chạy lại y hệt (<see cref="IDuelFeed"/>).
+    ///  * Lệnh nào có thao tác thì ghi lại kèm số bước => gửi cho 2 máy chạy lại y hệt (<see cref="IDuelFeed"/>).
     ///  * Bỏ cuộc / mất kết nối = thua ngay.
     /// </summary>
     public sealed class DuelMatch
@@ -17,9 +17,7 @@ namespace PawAI.Online
         public const int MaxPendingActions = 3;
 
         private readonly IDuelController[] _bots = new IDuelController[2];
-        private readonly DuelCommand[] _move = new DuelCommand[2];
-        private readonly DuelCommand[] _last = new DuelCommand[2];
-        private readonly Queue<DuelAction>[] _actions = { new Queue<DuelAction>(), new Queue<DuelAction>() };
+        private readonly Queue<DuelCommand>[] _actions = { new Queue<DuelCommand>(), new Queue<DuelCommand>() };
         private readonly List<int> _record = new List<int>();
 
         /// <param name="botA">Người chơi ảo điều khiển bên 0 (null = người thật).</param>
@@ -51,10 +49,9 @@ namespace PawAI.Online
         public bool Submit(int side, DuelCommand cmd)
         {
             if (IsOver || side < 0 || side > 1 || _bots[side] != null) return false;
-            _move[side] = DuelCommand.Move(cmd.X, cmd.Y);
             if (cmd.Action == DuelAction.None) return true;
             if (_actions[side].Count >= MaxPendingActions) return false;
-            _actions[side].Enqueue(cmd.Action);
+            _actions[side].Enqueue(cmd);
             return true;
         }
 
@@ -67,19 +64,12 @@ namespace PawAI.Online
             if (IsOver) return;
             for (int side = 0; side < 2; side++)
             {
-                DuelCommand cmd;
-                if (_bots[side] != null) cmd = _bots[side].Think(Sim, side);
-                else
-                {
-                    DuelAction act = _actions[side].Count > 0 ? _actions[side].Dequeue() : DuelAction.None;
-                    cmd = DuelCommand.Move(_move[side].X, _move[side].Y, act);
-                }
-                if (cmd.Action != DuelAction.None || !cmd.SameMove(_last[side]))
+                DuelCommand cmd = _bots[side] != null ? _bots[side].Think(Sim, side) : _actions[side].Count > 0 ? _actions[side].Dequeue() : default;
+                if (cmd.Action != DuelAction.None)
                 {
                     _record.Add(Sim.Ticks);
                     _record.Add(side);
                     _record.Add(cmd.Pack());
-                    _last[side] = cmd;
                 }
                 Sim.Apply(side, cmd);
             }

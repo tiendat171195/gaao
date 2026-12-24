@@ -12,7 +12,7 @@ namespace PawAI.Battle
 
     /// <summary>Đòn của bé trúng kiểu gì (View hiện chữ / màu riêng): khắc hệ, bị kháng, phản đòn sau né đẹp, vồ trúng quái đang hở, trùm đang bị phá thế.</summary>
     [Flags]
-    public enum HuntHitTag { None = 0, Weak = 1, Resist = 2, Counter = 4, Open = 8, Stagger = 16 }
+    public enum HuntHitTag { None = 0, Weak = 1, Resist = 2, Counter = 4, Open = 8, Stagger = 16, Finisher = 32 }
 
     /// <summary>Quái đang làm gì: đi tới / lấy đà (vùng đỏ dưới đất) / ra đòn / nghỉ sau đòn (lao húc xong thì choáng) / bị choáng / đang chết / đã biến mất.</summary>
     public enum MonsterPhase { Approach = 0, Windup = 1, Act = 2, Recover = 3, Stunned = 4, Dying = 5, Gone = 6 }
@@ -107,6 +107,9 @@ namespace PawAI.Battle
 
         /// <summary>Vẽ ấn chiêu: Value = 2 Hoàn hảo, 1 thường, 0 Tạm (đi cùng Skill / Ultimate cùng bước).</summary>
         Rune,
+
+        /// <summary>G69 (1vs1 + Leo tháp) liên chiêu: vẽ tiếp 1 hình khác; Value = nối được mấy hình (2..), Amount = đòn này mạnh gấp mấy.</summary>
+        Chain,
     }
 
     /// <summary>1 việc vừa xảy ra trong bước mô phỏng (View chạy hoạt cảnh + tiếng theo).</summary>

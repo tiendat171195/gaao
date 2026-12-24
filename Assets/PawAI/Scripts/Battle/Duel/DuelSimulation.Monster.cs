@@ -95,7 +95,7 @@ namespace PawAI.Battle
             float slow = f.SlowLeft > 0f ? _h.SlowFactor : 1f;
             float mdt = dt * slow;
             bool hugged = o.Alive && !o.Body.Invisible && Edge(f, o) <= 1f;
-            m.Cooldown -= hugged ? mdt * _cfg.MonsterHugPace : mdt;
+            m.Cooldown -= mdt * _cfg.MonsterPace * (hugged ? _cfg.MonsterHugPace : 1f);
             if (m.Def.Boss && m.Def.SummonEvery > 0f && o.Alive)
             {
                 m.SummonLeft -= dt;
@@ -151,7 +151,7 @@ namespace PawAI.Battle
                     m.PhaseT += mdt;
                     m.WindupLeft01 = Math.Max(0f, 1f - m.PhaseT / wu);
                     float left = Math.Max(0f, wu - m.PhaseT) / slow;
-                    foreach (DuelStrike w in f.Warns) w.Delay = left + f.WarnExtra;
+                    foreach (DuelStrike w in f.Warns) w.Delay = left + f.WarnExtra + 2f * dt;   // hết lấy đà thì bước sau mới ra đòn; cuối bước này đồng hồ vùng đỏ còn trừ 1 nhịp
                     if (m.PhaseT < wu) break;
                     m.WindupLeft01 = -1f;
                     m.Phase = MonsterPhase.Act;
@@ -165,7 +165,7 @@ namespace PawAI.Battle
                     Act(f, o, mdt);
                     break;
                 case MonsterPhase.Recover:
-                    m.PhaseT += mdt;
+                    m.PhaseT += mdt * _cfg.MonsterPace;
                     if (m.PhaseT >= m.Attack.Recover)
                     {
                         m.Phase = MonsterPhase.Approach;
@@ -268,7 +268,7 @@ namespace PawAI.Battle
             HuntMath.Face(b, ux, uy);
             ClearWarns(f);
             f.WarnExtra = extra;
-            float delay = a.Windup * (m.Enraged ? _h.EnrageWindup : 1f) / slow + extra;
+            float delay = a.Windup * (m.Enraged ? _h.EnrageWindup : 1f) / slow + extra + 2f * _cfg.TickSeconds;
             Warn(f, m.Telegraph, delay);
             foreach (HuntZone z in m.ExtraZones) Warn(f, z, delay);
             Emit(HuntEventKind.Telegraph, f.Side, o.Side, 0f, false, b.X, b.Y, (int)a.Move);
@@ -276,7 +276,7 @@ namespace PawAI.Battle
 
         private void Warn(DuelFighter f, HuntZone z, float delay)
         {
-            var s = new DuelStrike { Id = _nextId++, Owner = f.Side, Kind = DuelStrikeKind.Monster, WarnOnly = true, Zone = z, Delay = delay };
+            var s = new DuelStrike { Id = _nextId++, Owner = f.Side, Kind = DuelStrikeKind.Monster, WarnOnly = true, Zone = z, Delay = delay, Total = delay };
             _strikes.Add(s);
             f.Warns.Add(s);
         }
@@ -337,18 +337,17 @@ namespace PawAI.Battle
                 case MonsterMove.Rain:   // mọi vòng rơi cùng lúc: trúng bé 1 lần nếu bé đứng trong vòng nào
                 {
                     m.HasTelegraph = false;
-                    bool hit = o.Alive && m.Telegraph.Touches(o.X, o.Y, o.Size * 0.6f);
-                    float near = m.Telegraph.Distance(o.X, o.Y);
+                    bool hit = o.Alive && m.Telegraph.Touches(o.X, o.Y, o.Size * 0.6f), slip = Escaped(o, m.Telegraph, m.Telegraph.Distance(o.X, o.Y));
                     Emit(HuntEventKind.Slam, f.Side, -1, m.Telegraph.Radius, false, m.Telegraph.X, m.Telegraph.Y, (int)a.Move);
                     foreach (HuntZone z in m.ExtraZones)
                     {
                         hit |= o.Alive && z.Touches(o.X, o.Y, o.Size * 0.6f);
-                        near = Math.Min(near, z.Distance(o.X, o.Y));
+                        slip |= Escaped(o, z, z.Distance(o.X, o.Y));
                         Emit(HuntEventKind.Slam, f.Side, -1, z.Radius, false, z.X, z.Y, (int)a.Move);
                     }
                     m.ExtraZones.Clear();
                     if (hit) Strike(f, o, SkillOf(a), a.Power, 0f, false, 1f, DuelHit.Zone);
-                    else if (near <= _h.DodgeNear && o.Alive && (!o.Body.Invulnerable || o.Body.Rolling)) Dodged(o, f);
+                    else if (slip) Dodged(o, f);
                     ToRecover(f);
                     break;
                 }
@@ -367,7 +366,7 @@ namespace PawAI.Battle
         {
             if (!o.Alive) return;
             if (z.Touches(o.X, o.Y, o.Size * 0.6f)) Strike(f, o, SkillOf(a), a.Power, 0f, false, 1f, kind);
-            else if (z.Distance(o.X, o.Y) <= _h.DodgeNear && (!o.Body.Invulnerable || o.Body.Rolling)) Dodged(o, f);
+            else if (Escaped(o, z, z.Distance(o.X, o.Y))) Dodged(o, f);
         }
 
         private void ToRecover(DuelFighter f)
@@ -434,7 +433,7 @@ namespace PawAI.Battle
                     if (m.ChargeLeft <= 1e-3f || outside)
                     {
                         Arena.Clamp(ref b.X, ref b.Y, f.Size, false);
-                        if (!m.HitThisAttack && o.Alive && m.Telegraph.Distance(o.X, o.Y) <= _h.DodgeNear && (!o.Body.Invulnerable || o.Body.Rolling)) Dodged(o, f);
+                        if (!m.HitThisAttack && Escaped(o, m.Telegraph, m.Telegraph.Distance(o.X, o.Y))) Dodged(o, f);
                         ToRecover(f);   // lao xong: choáng (dễ đánh)
                         if (outside) m.PhaseT = -0.5f;   // húc vào mép / cột pha lê: choáng lâu hơn
                     }
@@ -567,12 +566,13 @@ namespace PawAI.Battle
         {
             HuntMonster m = o.Monster;
             m.SinceHit = 0f;
-            if (m.Phase == MonsterPhase.Windup && m.Def.Interruptible && !m.Elite &&
+            if (m.Phase == MonsterPhase.Windup && m.Def.Interruptible && !m.Elite && o.StunGuard <= 0f &&
                 ((melee && !o.Braced && m.WindupLeft01 > _h.InterruptBefore) || power * share >= 1.8f || pounce || counter))
             {
                 // bị cào cắt 1 lần thì lần lấy đà sau gồng lên: cào thường không cắt nữa (đứng yên tự cào không khóa chết quái)
                 o.Braced = melee && !pounce && !counter && power * share < 1.8f;
                 CancelAttack(o, _h.InterruptCooldown);
+                o.StunGuard = _cfg.MonsterGrit;
                 Emit(HuntEventKind.Interrupted, o.Side, f.Side, 0f, false, o.X, o.Y, 0);
             }
             if (m.HasPoise && m.StaggerLeft <= 0f && m.RoarLeft <= 0f)
@@ -657,7 +657,7 @@ namespace PawAI.Battle
                     Emit(HuntEventKind.Slam, boss.Side, -1, m.Telegraph.Radius, false, m.X, m.Y, (int)MonsterMove.Smash);
                     if (m.Telegraph.Touches(o.X, o.Y, o.Size * 0.6f))
                         Strike(boss, o, MinionSkill, _cfg.MinionPower, 0f, false, 0.5f, DuelHit.Zone);
-                    else if (m.Telegraph.Distance(o.X, o.Y) <= _h.DodgeNear && (!o.Body.Invulnerable || o.Body.Rolling)) Dodged(o, boss);
+                    else if (Escaped(o, m.Telegraph, m.Telegraph.Distance(o.X, o.Y))) Dodged(o, boss);
                     RemoveMinion(i);
                     continue;
                 }
@@ -675,7 +675,7 @@ namespace PawAI.Battle
                     m.HasTelegraph = true;
                     _strikes.Add(new DuelStrike
                     {
-                        Id = _nextId++, Owner = boss.Side, Kind = DuelStrikeKind.Monster, WarnOnly = true, Zone = m.Telegraph, Delay = _cfg.MinionWindup,
+                        Id = _nextId++, Owner = boss.Side, Kind = DuelStrikeKind.Monster, WarnOnly = true, Zone = m.Telegraph, Delay = _cfg.MinionWindup, Total = _cfg.MinionWindup,
                     });
                     Emit(HuntEventKind.Telegraph, boss.Side, o.Side, 0f, false, m.X, m.Y, (int)MonsterMove.Smash);
                     continue;

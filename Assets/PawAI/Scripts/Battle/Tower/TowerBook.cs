@@ -156,20 +156,55 @@ namespace PawAI.Battle
         public float[] MonsterAtkMul = { 2.1f, 2.6f, 2.65f, 3.4f, 3.7f };
         public float MonsterHp = 1f, MonsterAtk = 1f;
 
+        /// <summary>
+        /// Sức đánh của đối thủ từng tầng × bấy nhiêu nữa (tầng 1..100, mỗi dòng 1 khối), nhân sau mọi hệ số trên. Bảng do `Tools/TowerBalance chinh` tự dò để bé chuẩn
+        /// thắng đúng <see cref="TargetWin"/>: đổi luật trận hay số chiêu thì chạy lại rồi dán vào đây, không chỉnh tay.
+        /// </summary>
+        public float[] FloorAtk =
+        {
+            1.09f, 1.33f, 1.04f, 1.32f, 1.74f, 1.15f, 1.15f, 0.97f, 1.13f, 1.68f,
+            1.30f, 0.97f, 1.25f, 0.71f, 1.25f, 1.23f, 1.23f, 0.97f, 1.20f, 1.43f,
+            1.16f, 0.87f, 1.15f, 0.83f, 1.03f, 1.12f, 1.14f, 0.80f, 1.13f, 1.30f,
+            1.20f, 0.95f, 1.21f, 0.90f, 1.17f, 1.17f, 1.18f, 0.95f, 1.10f, 1.42f,
+            1.25f, 1.12f, 1.21f, 0.93f, 1.64f, 0.96f, 1.19f, 1.25f, 0.96f, 1.89f,
+            0.99f, 0.99f, 1.08f, 0.96f, 1.05f, 0.99f, 0.93f, 1.01f, 0.99f, 1.13f,
+            1.20f, 1.33f, 1.15f, 1.35f, 1.83f, 1.05f, 1.15f, 1.34f, 1.02f, 1.04f,
+            1.19f, 1.44f, 1.26f, 1.53f, 1.25f, 1.08f, 1.20f, 1.34f, 1.03f, 1.12f,
+            1.06f, 1.22f, 1.04f, 1.37f, 2.03f, 1.01f, 1.02f, 1.36f, 0.98f, 1.15f,
+            0.97f, 1.62f, 1.25f, 1.25f, 1.25f, 1.02f, 1.16f, 1.66f, 1.00f, 1.10f,
+        };
+
+        /// <summary>Cửa thắng mong muốn của bé chuẩn (bot tay nghề 0,6) ở đầu / cuối từng giai đoạn; quái thường dễ thở hơn, tinh anh / trùm là bậc nhảy.</summary>
+        public float[] WinFrom = { 0.97f, 0.92f, 0.9f, 0.88f, 0.86f }, WinTo = { 0.88f, 0.66f, 0.58f, 0.56f, 0.52f };
+        public float MonsterEase = 0.1f, EliteStep = 0.06f, BossStep = 0.12f, LastBossWin = 0.3f;
+
+        /// <summary>Trận tinh anh / trùm: máu CẢ 2 bên × bấy nhiêu (đánh lâu hơn cho ra trận lớn, không đổi cửa thắng).</summary>
+        public float EliteLong = 1.1f, BossLong = 1.3f;
+
+        public float TargetWin(TowerFloor f)
+        {
+            if (f.Number == Floors) return LastBossWin;
+            int s = (int)f.Stage;
+            float w = WinFrom[s] + (WinTo[s] - WinFrom[s]) * StageProgress(f.Number);
+            if (f.Boss) return w - BossStep;
+            if (f.Elite) return w - EliteStep;
+            return f.Monster ? Math.Min(0.97f, w + MonsterEase) : w;
+        }
+
         /// <summary>Tay nghề bot theo giai đoạn chuẩn của tầng: đầu giai đoạn SkillLow → cuối giai đoạn SkillHigh; tinh anh / boss cộng thêm.</summary>
         public float[] SkillLow = { 0.15f, 0.2f, 0.25f, 0.3f, 0.35f };
         public float[] SkillHigh = { 0.35f, 0.45f, 0.5f, 0.55f, 0.62f };
         public float EliteSkill = 0.04f, BossSkill = 0.05f;
 
         /// <summary>Phải hạ đối thủ trong bấy nhiêu giây; hết giờ là thua dù bé còn nhiều máu hơn (22/12/2026, Dat chốt: trước đó chạy vòng câu giờ vẫn qua tầng).</summary>
-        public float TimeLimit = 90f;
+        public float TimeLimit = 80f;
 
         /// <summary>Sao thứ 2: thắng còn ≥ bấy nhiêu máu. Sao thứ 3: thắng trong TimeTarget giây (thường / tinh anh / boss).</summary>
         public float TwoStarHp = 0.5f;
-        public float NormalTime = 45f, EliteTime = 55f, BossTime = 75f;
+        public float NormalTime = 38f, EliteTime = 46f, BossTime = 55f;
 
         /// <summary>Thử thách: thắng trong bấy nhiêu giây / còn ≥ bấy nhiêu máu.</summary>
-        public float TrialFastSeconds = 40f;
+        public float TrialFastSeconds = 32f;
         public float TrialKeepHp = 0.6f;
 
         /// <summary>Coin thắng lần đầu = CoinsBase + CoinsPerFloor × tầng; tinh anh / boss × hệ số.</summary>
@@ -321,6 +356,7 @@ namespace PawAI.Battle
                                       : VillainName(f.Species, rng) + (kind == TowerFloorKind.Elite ? " Tinh Anh" : "");
                 f.FoeTitle = kind == TowerFloorKind.Elite ? "Tinh anh " + t.Name : kind == TowerFloorKind.Trial ? "Thử thách" : t.Name;
             }
+            if (n <= c.FloorAtk.Length) f.AtkFactor *= c.FloorAtk[n - 1];
             if (f.Stage < EvolutionStage.Child && !f.Monster) f.Element = BattleElement.None;   // Baby chưa có hệ
             if (f.Monster)
             {
@@ -372,7 +408,7 @@ namespace PawAI.Battle
                 {
                     Index = 0, Name = "Rừng Nấm", Arena = 1, Hazard = DuelHazard.Spores, HazardName = "Nấm độc",
                     Blurb = "Chân tháp chìm trong rừng nấm phát sáng. Bóng Đêm bắt đầu từ đây.",
-                    HazardHint = "Nấm độc mọc lên rồi nổ bào tử: tránh xa vòng tím!",
+                    HazardHint = "Nấm độc sắp nổ bào tử: vuốt ra khỏi vòng tím!",
                     Monsters = new[] { MonsterKind.Mushroom, MonsterKind.Slime }, Villains = new[] { Species.Rabbit, Species.Cat, Species.Chicken },
                     Elements = new[] { Fire, Shadow, Light },
                     Boss = new TowerBossDef { Name = "Chúa Nấm Bóng Đêm", Title = "Boss Rừng Nấm", Monster = true, Kind = MonsterKind.MushroomKing, AtkMul = 0.78f },
@@ -381,7 +417,7 @@ namespace PawAI.Battle
                 {
                     Index = 1, Name = "Hồ Sương Mù", Arena = 2, Hazard = DuelHazard.Fog, HazardName = "Sương mù",
                     Blurb = "Mặt hồ phủ sương dày. Đối thủ khuất trong sương — đứng gần mới thấy nhau.",
-                    HazardHint = "Sương dày: đối thủ ở xa bị che khuất — áp sát mà đánh!",
+                    HazardHint = "Sương dày: đối thủ ở xa bị che khuất — vẽ hình Vồ để lao tới!",
                     Monsters = new[] { MonsterKind.Slime, MonsterKind.Bat }, Villains = new[] { Species.Turtle, Species.Fox, Species.Sparrow },
                     Elements = new[] { Water, Shadow, Light },
                     Boss = new TowerBossDef { Name = "Vua Nhờn Sương", Title = "Boss Hồ Sương Mù", Monster = true, Kind = MonsterKind.KingSlime, AtkMul = 0.92f },
@@ -390,7 +426,7 @@ namespace PawAI.Battle
                 {
                     Index = 2, Name = "Đồi Cỏ Gió", Arena = 0, Hazard = DuelHazard.Wind, HazardName = "Gió lốc",
                     Blurb = "Đồi cỏ lộng gió giữa tháp. Gió thổi lệch cả 2 bé — tận dụng để né.",
-                    HazardHint = "Thấy mũi tên gió thì giữ chân: gió sắp đẩy lệch!",
+                    HazardHint = "Thấy mũi tên gió là gió sắp đẩy lệch: vuốt ngược chiều gió!",
                     Monsters = new[] { MonsterKind.Boar, MonsterKind.Bat }, Villains = new[] { Species.Dog, Species.Rabbit, Species.Eagle },
                     Elements = new[] { Light, Fire, Steel },
                     Boss = new TowerBossDef { Name = "Thủ Lĩnh Heo Rừng", Title = "Boss Đồi Cỏ Gió", Monster = true, Kind = MonsterKind.BoarChief, AtkMul = 0.72f },
@@ -399,7 +435,7 @@ namespace PawAI.Battle
                 {
                     Index = 3, Name = "Hang Pha Lê", Arena = 4, Hazard = DuelHazard.Crystals, HazardName = "Cột pha lê",
                     Blurb = "Hang sâu lấp lánh pha lê. Cột pha lê chặn đường và bật đạn lại.",
-                    HazardHint = "Nấp sau cột pha lê để tránh đạn — đạn chạm cột sẽ bật lại!",
+                    HazardHint = "Vuốt ra sau cột pha lê để tránh đạn — đạn chạm cột sẽ bật lại!",
                     Monsters = new[] { MonsterKind.Golem, MonsterKind.Bat }, Villains = new[] { Species.Fox, Species.Snake, Species.Cat },
                     Elements = new[] { Light, Steel, Shadow },
                     Boss = new TowerBossDef { Name = "Người Đá Pha Lê", Title = "Boss Hang Pha Lê", Monster = true, Kind = MonsterKind.CrystalGolem, AtkMul = 0.67f },
@@ -408,7 +444,7 @@ namespace PawAI.Battle
                 {
                     Index = 4, Name = "Núi Lửa", Arena = 3, Hazard = DuelHazard.Lava, HazardName = "Dung nham",
                     Blurb = "Miệng núi lửa sôi sùng sục. Dung nham trào lên thành vũng nóng.",
-                    HazardHint = "Dung nham trào lên chỗ vòng cam: đứng trong vũng là bị đốt!",
+                    HazardHint = "Dung nham sắp trào chỗ vòng cam: vuốt ra ngay!",
                     Monsters = new[] { MonsterKind.Golem, MonsterKind.Boar }, Villains = new[] { Species.Tiger, Species.Dragon, Species.Dog },
                     Elements = new[] { Fire, Steel },
                     Boss = new TowerBossDef { Name = "Người Đá Dung Nham", Title = "Boss Núi Lửa", Monster = true, Kind = MonsterKind.StoneGolem, AtkMul = 1.05f, Weak = Water, Resist = Fire },
@@ -417,7 +453,7 @@ namespace PawAI.Battle
                 {
                     Index = 5, Name = "Đầm Lầy Độc", Arena = 5, Hazard = DuelHazard.Swamp, HazardName = "Vũng lầy",
                     Blurb = "Đầm lầy sủi bọt độc. Lội qua vũng lầy là chạy chậm hẳn.",
-                    HazardHint = "Vũng lầy làm chậm: dụ đối thủ vào lầy rồi đánh!",
+                    HazardHint = "Vũng lầy làm chậm: vuốt ra chỗ khô cho bé đánh nhanh!",
                     Monsters = new[] { MonsterKind.Mushroom, MonsterKind.Slime }, Villains = new[] { Species.Snake, Species.Turtle, Species.Chicken },
                     Elements = new[] { Water, Shadow },
                     Boss = new TowerBossDef { Name = "Rắn Độc Nhiễm Bóng", Title = "Boss Đầm Lầy Độc", Species = Species.Snake, Element = Shadow, AtkMul = 0.86f },
@@ -426,7 +462,7 @@ namespace PawAI.Battle
                 {
                     Index = 6, Name = "Đồng Tuyết", Arena = 6, Hazard = DuelHazard.Ice, HazardName = "Mặt băng",
                     Blurb = "Cánh đồng băng giá. Chạy trên băng trơn: có đà, khó dừng.",
-                    HazardHint = "Băng trơn: buông tay sớm để dừng đúng chỗ!",
+                    HazardHint = "Băng trơn: vuốt xong bé còn trượt thêm một đoạn!",
                     Monsters = new[] { MonsterKind.Golem, MonsterKind.Boar }, Villains = new[] { Species.Bear, Species.Fox, Species.Rabbit },
                     Elements = new[] { Water, Light, Steel },
                     Boss = new TowerBossDef { Name = "Gấu Băng Nhiễm Bóng", Title = "Boss Đồng Tuyết", Species = Species.Bear, Element = Water, AtkMul = 0.87f },
@@ -435,7 +471,7 @@ namespace PawAI.Battle
                 {
                     Index = 7, Name = "Sa Mạc Cát", Arena = 7, Hazard = DuelHazard.Quicksand, HazardName = "Cát lún",
                     Blurb = "Sa mạc nắng cháy giữa tháp. Hố cát lún mở ra hút mọi thứ vào giữa.",
-                    HazardHint = "Hố cát lún sắp mở chỗ vòng vàng: chạy ra trước khi bị hút!",
+                    HazardHint = "Hố cát lún sắp mở chỗ vòng vàng: vuốt ra trước khi bị hút!",
                     Monsters = new[] { MonsterKind.Boar, MonsterKind.Golem }, Villains = new[] { Species.Eagle, Species.Snake, Species.Dog },
                     Elements = new[] { Fire, Light, Steel },
                     Boss = new TowerBossDef { Name = "Đại Bàng Bão Cát", Title = "Boss Sa Mạc Cát", Species = Species.Eagle, Element = Fire },
@@ -444,7 +480,7 @@ namespace PawAI.Battle
                 {
                     Index = 8, Name = "Thành Cổ Bóng Tối", Arena = 8, Hazard = DuelHazard.Darkness, HazardName = "Bóng tối",
                     Blurb = "Thành cổ chìm trong bóng tối, chỉ còn vài ngọn đèn. Đứng trong ánh đèn để đánh mạnh hơn.",
-                    HazardHint = "Đứng trong vầng đèn vàng: đòn mạnh hơn!",
+                    HazardHint = "Vuốt vào vầng đèn vàng: đòn mạnh hơn!",
                     Monsters = new[] { MonsterKind.Bat, MonsterKind.Golem }, Villains = new[] { Species.Cat, Species.Tiger, Species.Fox },
                     Elements = new[] { Shadow, Steel },
                     Boss = new TowerBossDef { Name = "Hiệp Sĩ Bóng", Title = "Boss Thành Cổ", Species = Species.Dragon, Element = Shadow, AtkMul = 0.86f },
@@ -453,7 +489,7 @@ namespace PawAI.Battle
                 {
                     Index = 9, Name = "Đỉnh Tháp Sấm", Arena = 9, Hazard = DuelHazard.Lightning, HazardName = "Sét",
                     Blurb = "Đỉnh tháp giữa mây giông. Chúa Tể Bóng Đêm chờ ở tầng 100.",
-                    HazardHint = "Sét đánh xuống chỗ đang đứng: thấy vòng trắng là chạy!",
+                    HazardHint = "Sét đánh xuống chỗ bé đứng: thấy vòng trắng là vuốt!",
                     Monsters = new[] { MonsterKind.Golem, MonsterKind.Bat, MonsterKind.Boar }, Villains = new[] { Species.Dragon, Species.Tiger, Species.Eagle, Species.Bear },
                     Elements = new[] { Fire, Water, Light, Steel, Shadow },
                     Boss = new TowerBossDef { Name = "Chúa Tể Bóng Đêm", Title = "Boss cuối tháp", Species = Species.Dragon, Element = Shadow, Shifter = true, AtkMul = 0.92f },
