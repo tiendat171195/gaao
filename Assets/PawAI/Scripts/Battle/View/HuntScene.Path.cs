@@ -14,11 +14,11 @@ namespace PawAI.Battle.View
     public sealed partial class HuntScene
     {
         // nhìn từ cao hơn kiểu cũ: nét vẽ trên đất ít bị dẹt, quái đứng sau không bị che
-        private const float PathPitch = 44f, PathDistance = 17.5f;
+        private const float PathPitch = 44f, PathDistance = 19.5f;
         private static readonly Color CutColor = new Color(1f, 0.89f, 0.48f), RopeColor = new Color(0.7f, 0.95f, 1f), UltColor = new Color(1f, 0.66f, 0.3f),
                                       KittenColor = new Color(1f, 0.62f, 0.82f), FruitColor = new Color(1f, 0.8f, 0.55f);
 
-        private bool _path, _drawing, _wasLoop;
+        private bool _path, _drawing, _wasLoop, _wasSeal;
         private readonly HuntStroke _stroke = new HuntStroke();
         private float _drawAt, _plotAt, _idleT, _finishShown = -1f, _pathHurtT, _wordAt = -9f;
         private int _plotPoints, _plotHits;
@@ -44,6 +44,7 @@ namespace PawAI.Battle.View
                 StopDrawing();
                 return;
             }
+            if (ReadStorm(p)) return;
             switch (p.Phase)
             {
                 case PointerPhase.Began:
@@ -58,7 +59,7 @@ namespace PawAI.Battle.View
                     }
                     _drawing = true;
                     _drawAt = now;
-                    _wasLoop = false;
+                    _wasLoop = _wasSeal = false;
                     _plotHits = _plotPoints = 0;
                     _stroke.Clear();
                     _session.Draw(true);
@@ -127,7 +128,13 @@ namespace PawAI.Battle.View
             if (loop && !_wasLoop) Sfx.Play(SoundId.Counter, 0.35f, 1.3f);
             _wasLoop = loop;
             int move = sim.LoopMove;
-            if (loop) _hud.DrawTag(_finger, "GOM " + roped + (move == 2 ? "!!" : move == 1 ? "!" : ""), move == 2 ? UltColor : RopeColor);
+            Shape shape = _fx.Plot != null ? _fx.Plot.Shape : Shape.None;
+            int seals = shape != Shape.None ? sim.Waiting(shape) : 0;
+            if (seals > 0 && !_wasSeal) Sfx.Play(SoundId.Counter, 0.35f, 1.5f);
+            _wasSeal = seals > 0;
+            if (seals > 0) _hud.DrawTag(_finger, "PHÁ " + seals + " ẤN!", ShapeLook.Of(shape));   // nhấc tay lúc này là ấn vỡ
+            else if (shape != Shape.None && !loop) _hud.DrawTag(_finger, ShapeLook.Word(shape) + (cut > 0 ? " x" + cut : ""), ShapeLook.Of(shape));
+            else if (loop) _hud.DrawTag(_finger, "GOM " + roped + (move == 2 ? "!!" : move == 1 ? "!" : ""), move == 2 ? UltColor : RopeColor);
             else _hud.DrawTag(_finger, cut > 0 && fruits > 0 ? "x" + cut + " · " + fruits + " quả" : fruits > 0 ? fruits + " quả" : cut > 0 ? "x" + cut : null, fruits > cut ? FruitColor : CutColor);
         }
 
@@ -149,6 +156,7 @@ namespace PawAI.Battle.View
         private Vector3 PathFocus()
         {
             HuntSimulation sim = _session.Sim;
+            if (sim.Storming) return _camFollow;   // Bão nét: máy đứng yên cho ngón tay lia
             Hunter h = sim.Hunter;
             float x = h.X, y = h.Y;
             HuntRoute r = sim.Route;
@@ -163,12 +171,13 @@ namespace PawAI.Battle.View
             foreach (HuntMonster m in sim.Monsters)
             {
                 if (!m.IsAlive || !m.Entered) continue;
-                mx += m.X;
-                my += m.Y;
-                n++;
+                int w = m.Seals.Count > 0 ? 3 : 1;   // con mang ấn đáng nhìn hơn
+                mx += m.X * w;
+                my += m.Y * w;
+                n += w;
             }
             if (n == 0) return new Vector3(x, 0f, y);
-            float k = Mathf.Min(0.5f, 0.2f + 0.1f * n);
+            float k = Mathf.Min(0.6f, 0.2f + 0.1f * n);
             return new Vector3(Mathf.Lerp(x, mx / n, k), 0f, Mathf.Lerp(y, my / n, k));
         }
 
@@ -185,7 +194,7 @@ namespace PawAI.Battle.View
             }
             if ((_idleT += Time.deltaTime) < 4.5f) return;
             _idleT = -5f;
-            _hud.Hint("Vẽ một đường xuyên qua đàn quái để bé lao chém!", 2.4f);
+            _hud.Hint("Vẽ xuyên qua đàn quái, hoặc vẽ hình trên đầu chúng!", 2.4f);
         }
 
         private void PathHurt()
@@ -204,19 +213,19 @@ namespace PawAI.Battle.View
             _hud.SetInk(Mathf.Clamp01(left / Mathf.Max(0.1f, sim.Config.Path.InkMax)), sim.Ink < sim.Config.Path.InkMinCost || _stroke.Dry && _drawing);
             int move = sim.LoopMove;
             float fill = move > 0 ? 1f : sim.UltimateDef != null ? h.Rage / Mathf.Max(1f, sim.Config.RageMax) : sim.SkillDef != null ? 1f - sim.SkillCooldown01 : 1f;
-            _hud.SetLoop("gom + " + LoopName(move).ToLowerInvariant(), fill, move > 0, move == 2);
+            _hud.SetLoop(fill, move > 0, move == 2);
+            SyncSeals();
         }
 
         // ------------------------------------------------------------------ sự kiện
 
-        private void OnPathEvent(HuntEvent e, Vector3 at)
+        private void OnPathEvent(HuntEvent e, Vector3 at, MonsterView mv)
         {
             HuntSimulation sim = _session.Sim;
             switch (e.Kind)
             {
                 case HuntEventKind.PathRun:
                     Sfx.PlayVaried(e.Value == 1 ? SoundId.WhooshQuick : SoundId.WhooshHeavy, 0.42f, 0.08f);
-                    if (e.Value == 1) _hud.PathDone(2);
                     break;
                 case HuntEventKind.Slash:   // mỗi con 1 nhịp khựng rất ngắn: nghe / thấy từng nhát
                     Sfx.Play(SoundId.HitLight, 0.42f, 0.95f + 0.07f * Mathf.Min(9, e.Value));
@@ -226,7 +235,6 @@ namespace PawAI.Battle.View
                 case HuntEventKind.Sweep:
                 {
                     int n = e.Value;
-                    _hud.PathDone(0);
                     if (n >= 3) _hud.Big((n >= 6 ? "QUÉT SẠCH x" : "QUÉT x") + n + "!", 0.8f);
                     Sfx.Play(n >= 6 ? SoundId.Combo5 : n >= 5 ? SoundId.Combo4 : n >= 3 ? SoundId.Combo3 : SoundId.Combo2, 0.45f);
                     if (n >= 3)
@@ -239,7 +247,7 @@ namespace PawAI.Battle.View
                 case HuntEventKind.Loop:
                 {
                     int n = sim.LastRoped;
-                    _hud.PathDone(1);
+                    _hud.ShapeDone(Shape.Circle);
                     if (e.Value < 2 && n >= 2) _hud.Big("GOM x" + n + "!", 0.8f);
                     Sfx.PlayVaried(SoundId.DarkWhoosh, 0.45f, 0.06f);
                     break;
@@ -255,6 +263,9 @@ namespace PawAI.Battle.View
                     _hud.Big("TRỌN DÃY! Đầy mực", 1f);
                     Sfx.Play(SoundId.Treasure, 0.45f);
                     break;
+                default:
+                    OnShapeEvent(e, at, mv);
+                    break;
             }
         }
 
@@ -269,6 +280,8 @@ namespace PawAI.Battle.View
         /// <summary>Số của đòn thường: đang lao thì cất số của quái nhỏ (nhát kết hiện số to liền sau đó). true = đã lo xong.</summary>
         private bool PathNumber(HuntEvent e, Vector3 at, MonsterView mv, Color color, float size)
         {
+            if (SealedHit(e, at)) return true;
+            if ((e.Tag & HuntHitTag.Storm) != 0 && _session.Sim.StormCuts % 3 != 0) return true;   // trong bão: 3 nhát 1 số cho đỡ rối
             bool counter = (e.Tag & HuntHitTag.Counter) != 0;
             if (counter && PathWord()) FxBurst.Popup(transform, at + Vector3.up * 0.95f, "PHẢN ĐÒN!", new Color(0.65f, 0.95f, 1f), 0.26f);
             if (_session.Sim.Route != null && !counter && mv != null && !mv.Monster.HasPoise) return true;
@@ -296,7 +309,8 @@ namespace PawAI.Battle.View
         {
             HuntSimulation sim = _session.Sim;
             if (sim.BestSweep >= 2) lines.Add("Nét đẹp nhất: quét " + sim.BestSweep + " con" + (sim.BigSweeps > 1 ? " · " + sim.BigSweeps + " lần quét từ " + sim.Config.Path.SweepFrom + " con" : ""));
-            if (sim.Loops > 0) lines.Add("Khoanh trúng " + sim.Loops + " lần");
+            if (sim.SealsBroken > 0) lines.Add("Phá " + sim.SealsBroken + " ấn" + (sim.BestBreak > 1 ? ", nhiều nhất " + sim.BestBreak + " con 1 nét" : ""));
+            if (sim.BestFlow >= 3 || sim.Storms > 0) lines.Add("Nhịp cao nhất x" + sim.BestFlow + (sim.Storms > 0 ? " · " + sim.Storms + " lần Bão nét" : ""));
         }
     }
 }

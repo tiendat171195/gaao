@@ -40,7 +40,7 @@ static class PathTable
             foreach (float sk in new[] { -1f, 0.1f, 0.5f, 0.9f })
             {
                 int wins = 0;
-                double hp = 0, time = 0, strokes = 0, sweeps = 0, swept = 0, loops = 0, hurts = 0, perfect = 0, hits = 0, quiet = 0, one = 0, slash = 0, monsters = 0, ults = 0, skills = 0;
+                double shapes = 0, seals = 0, flow = 0, storms = 0, cuts = 0, hp = 0, time = 0, strokes = 0, sweeps = 0, swept = 0, loops = 0, hurts = 0, perfect = 0, hits = 0, quiet = 0, one = 0, slash = 0, monsters = 0, ults = 0, skills = 0;
                 for (int i = 0; i < runs; i++)
                 {
                     var sim = new HuntSimulation(plan, HunterStats.From(pet), (ulong)(1000 + i * 7919 + n * 31), Make(), kit);
@@ -62,13 +62,14 @@ static class PathTable
                                 case HuntEventKind.Slash: slash++; break;
                                 case HuntEventKind.Sweep: sweeps++; swept += e.Value; break;
                                 case HuntEventKind.Skill: skills++; break;
+                                case HuntEventKind.StormEnd: cuts += e.Value; break;
                                 case HuntEventKind.Ultimate: ults++; break;
                             }
                     }
-                    time += sim.Time; strokes += sim.Strokes; loops += sim.Loops; hurts += sim.Hurts; perfect += sim.PerfectDodges; one += sim.BestSweep;
+                    time += sim.Time; strokes += sim.Strokes; loops += sim.Loops; hurts += sim.Hurts; perfect += sim.PerfectDodges; one += sim.BestSweep; shapes += sim.ShapesDrawn; seals += sim.SealsBroken; flow += sim.BestFlow; storms += sim.Storms;
                     if (sim.Outcome == HuntOutcome.Won) { wins++; hp += sim.ScoreHp01; }
                 }
-                Console.WriteLine($"  {(sk < 0 ? "bỏ tay" : "tay " + sk.ToString("0.0"))}: thắng {100 * wins / runs,3}% máu {(wins > 0 ? hp / wins * 100 : 0),3:0}% {time / runs,4:0}s | nét/10s {strokes / time * 10:0.0} · quét {(sweeps > 0 ? swept / sweeps : 0):0.0} con/nét, dài nhất {one / runs:0.0} · khoanh {loops / runs:0.0} (chiêu {skills / runs:0.0}, tuyệt {ults / runs:0.0}) · đòn/s {hits / time:0.0} · trống {quiet / time * 100:0}% · trúng đòn {hurts / runs:0.0} · né chuẩn {perfect / runs:0.0} · quái trên bãi {monsters / time:0.0}");
+                Console.WriteLine($"  {(sk < 0 ? "bỏ tay" : "tay " + sk.ToString("0.0"))}: thắng {100 * wins / runs,3}% máu {(wins > 0 ? hp / wins * 100 : 0),3:0}% {time / runs,4:0}s | nét/10s {strokes / time * 10:0.0} · quét {(sweeps > 0 ? swept / sweeps : 0):0.0} con/nét, dài nhất {one / runs:0.0} · khoanh {loops / runs:0.0} (chiêu {skills / runs:0.0}, tuyệt {ults / runs:0.0}) · đòn/s {hits / time:0.0} · trống {quiet / time * 100:0}% · trúng đòn {hurts / runs:0.0} · né chuẩn {perfect / runs:0.0} · quái trên bãi {monsters / time:0.0} · hình {shapes / runs:0.0} · ấn {seals / runs:0.0} · nhịp {flow / runs:0.0} · bão {storms / runs:0.0} ({cuts / runs:0} nhát)");
             }
         }
     }

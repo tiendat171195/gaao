@@ -192,6 +192,14 @@ namespace PawAI.Battle
         /// <summary>G70 vẽ đường: nhấc tay, bé lao theo nét. seconds = vẽ mất bao lâu. false = nét quá ngắn / gần hết mực.</summary>
         public bool Stroke(HuntStroke s, float seconds) => !Finished && Sim.Stroke(s, seconds);
 
+        /// <summary>G71 Bão nét: chạm lúc đầy thanh thì bung; rồi ngón tay tới đâu bé chém tới đó.</summary>
+        public bool StartStorm() => !Finished && Sim.StartStorm();
+
+        public void StormMove(float x, float y)
+        {
+            if (!Finished) Sim.StormMove(x, y);
+        }
+
         /// <summary>Nút chiêu hệ / thủ hệ / Tuyệt chiêu. false = chưa mở (Sim báo Locked) hoặc chưa dùng được. Bấm lúc Auto = lấy lại tay.</summary>
         /// <summary>grade = hạng nét vẽ ấn (0 Tạm, 1 thường, 2 Hoàn hảo; -1 = bấm nút, như thường), G60.</summary>
         public bool Skill(int grade = -1) => Press(0, () => Sim.Skill(grade));

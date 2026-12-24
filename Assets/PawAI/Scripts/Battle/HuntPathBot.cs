@@ -35,6 +35,16 @@ namespace PawAI.Battle
         {
             Hunter h = sim.Hunter;
             if (sim.Outcome != HuntOutcome.None || h.Action == HunterAction.Dead) return;
+            if (sim.StormReady)
+            {
+                _drawing = false;
+                sim.StartStorm();
+            }
+            if (sim.Storming)
+            {
+                if (StormFinger(sim, dt, out float fx, out float fy)) sim.StormMove(fx, fy);
+                return;
+            }
             if (_drawing)
             {
                 if ((_drawLeft -= dt) > 0f) return;
@@ -54,6 +64,43 @@ namespace PawAI.Battle
         /// <summary>Nét vừa nghĩ ra (toạ độ bãi). Công cụ xem trước cho ngón tay giả đi theo nét này.</summary>
         public IReadOnlyList<PathPoint> Plan => _plan;
 
+        private int _stormAim = -1;
+        private float _fx, _fy;
+        private bool _stormOn;
+
+        /// <summary>Bão nét: ngón tay lia từ con này sang con khác. true = có chỗ mới.</summary>
+        public bool StormFinger(HuntSimulation sim, float dt, out float x, out float y)
+        {
+            if (!_stormOn || sim.StormCuts == 0 && _stormAim < 0)
+            {
+                _fx = sim.Hunter.X;
+                _fy = sim.Hunter.Y;
+                _stormOn = true;
+            }
+            HuntMonster aim = null, far = null;
+            float best = -1f;
+            foreach (HuntMonster m in sim.Monsters)
+            {
+                if (!m.IsAlive || !m.Entered) continue;
+                if (m.Id == _stormAim) aim = m;
+                float d = Rnd * 3f + 2f - Math.Abs(HuntMath.Dist(m.X, m.Y, _fx, _fy) - 2f);   // con cách 1 quãng tay lia
+                if (d <= best && far != null) continue;
+                best = d;
+                far = m;
+            }
+            if (aim == null || HuntMath.Dist(aim.X, aim.Y, _fx, _fy) < 0.3f) aim = far;
+            x = _fx;
+            y = _fy;
+            if (sim.StormLeft <= dt * 1.5f) _stormOn = false;
+            if (aim == null) return false;
+            _stormAim = aim.Id;
+            float step = (7f + 9f * _skill) * dt, dx = aim.X - _fx, dy = aim.Y - _fy, l = Math.Max(1e-3f, (float)Math.Sqrt(dx * dx + dy * dy));
+            float over = Math.Min(step, l + 0.4f);
+            _fx = x = _fx + dx / l * over;
+            _fy = y = _fy + dy / l * over;
+            return true;
+        }
+
         /// <summary>Vẽ xong 1 nét: nghỉ tay, tay yếu nghỉ lâu hơn.</summary>
         public void Rest() => _think = 0.25f + (1.5f - 1.25f * _skill) * (0.4f + Rnd * 0.9f);
 
@@ -70,7 +117,7 @@ namespace PawAI.Battle
                 seconds = 0.1f + 0.1f * (1f - _skill);
                 return true;
             }
-            if (_think > 0f || h.OnPath || sim.Ink < 2.5f + 2f * _skill) return false;
+            if (_think > 0f || h.OnPath && _skill < 0.6f || sim.QueuedStrokes > 0 || sim.Ink < 2.5f + 2f * _skill) return false;
             if (!Choose(sim)) return false;
             float len = 0f;
             for (int i = 1; i < _plan.Count; i++) len += HuntMath.Dist(_plan[i - 1].X, _plan[i - 1].Y, _plan[i].X, _plan[i].Y);
@@ -143,6 +190,8 @@ namespace PawAI.Battle
             var alive = new List<HuntMonster>();
             foreach (HuntMonster m in sim.Monsters)
                 if (m.IsAlive && m.Entered) alive.Add(m);
+
+            if (Seals(sim, alive, jitter)) return true;
 
             // khoanh: chỗ đông nhất (tay giỏi hay thấy hơn); có trùm thì khoanh trùm khi sẵn chiêu
             float hx = 0f, hy = 0f, hub = -1f;   // hub = bán kính con ở tâm (-1 = chưa có chỗ đáng khoanh)
@@ -241,6 +290,69 @@ namespace PawAI.Battle
             if (single != null && single.HasPoise && Rnd < 0.3f + 0.7f * _skill)
                 _plan.Add(new PathPoint(p1.X - ex / el * over + ey / el * 0.5f, p1.Y - ey / el * over - ex / el * 0.5f));
             return true;
+        }
+
+        /// <summary>
+        /// Có con mang ấn: vẽ đúng hình của nhóm đông nhất, đặt hình ngay chỗ nhóm đó đứng. Tay yếu hay bỏ qua, có lúc vẽ hỏng.
+        /// Không có ấn thì lâu lâu đổi hình cho lên nhịp.
+        /// </summary>
+        private bool Seals(HuntSimulation sim, List<HuntMonster> alive, float jitter)
+        {
+            HuntMonster lead = null;
+            int most = 0;
+            foreach (HuntMonster m in alive)
+            {
+                if (m.Seal == Shape.None) continue;
+                int n = sim.Waiting(m.Seal) + (m.Raider ? 2 : 0) + (m.HasPoise ? 2 : 0);
+                if (n <= most) continue;
+                most = n;
+                lead = m;
+            }
+            Shape s;
+            if (lead != null && Rnd < 0.55f + 0.4f * _skill) s = lead.Seal;
+            else if (lead == null && alive.Count >= 4 && Rnd < 0.15f + 0.3f * _skill)
+            {
+                lead = alive[(int)(Rnd * 0.999f * alive.Count)];
+                s = Rnd < 0.4f ? Shape.V : Rnd < 0.6f ? Shape.Caret : Rnd < 0.8f ? Shape.Z : Shape.Spiral;
+            }
+            else return false;
+            float cx = 0f, cy = 0f;
+            int c = 0;
+            foreach (HuntMonster m in alive)
+                if (HuntMath.Dist(m.X, m.Y, lead.X, lead.Y) <= 1.8f)
+                {
+                    cx += m.X;
+                    cy += m.Y;
+                    c++;
+                }
+            Draw(s, cx / c, cy / c, (s == Shape.Spiral ? 1.05f : 1.15f) + 0.35f * Rnd, sim.Config.Path.ViewSquash, jitter * 0.55f);
+            return true;
+        }
+
+        /// <summary>Hình `s` cỡ `r` (nửa bề ngang, m) quanh (cx, cy): kéo giãn bề dọc cho đúng dáng khi nhìn từ máy.</summary>
+        private void Draw(Shape s, float cx, float cy, float r, float squash, float jitter)
+        {
+            _plan.Clear();
+            float dx = 0f, dy = 0f;
+            foreach (GPoint p in Dense(ShapeBook.Template(s)))
+            {
+                dx += (Rnd - 0.5f) * jitter * 0.7f - dx * 0.25f;   // tay run: lệch dần chứ không giật từng điểm
+                dy += (Rnd - 0.5f) * jitter * 0.7f - dy * 0.25f;
+                _plan.Add(new PathPoint(cx + (p.X - 0.5f) * 2f * r + dx, cy + (p.Y - 0.5f) * 2f * r / squash * 0.8f + dy));
+            }
+        }
+
+        /// <summary>Thêm điểm vào giữa các đỉnh (chữ V chỉ có 3 đỉnh).</summary>
+        private static List<GPoint> Dense(List<GPoint> t)
+        {
+            var d = new List<GPoint> { t[0] };
+            for (int i = 1; i < t.Count; i++)
+            {
+                float x = t[i].X - t[i - 1].X, y = t[i].Y - t[i - 1].Y;
+                int n = Math.Max(1, (int)(Math.Sqrt(x * x + y * y) / 0.12));
+                for (int k = 1; k <= n; k++) d.Add(new GPoint(t[i - 1].X + x * k / n, t[i - 1].Y + y * k / n));
+            }
+            return d;
         }
 
         /// <summary>Đánh trọn 1 màn.</summary>

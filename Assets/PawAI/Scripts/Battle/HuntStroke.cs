@@ -37,11 +37,11 @@ namespace PawAI.Battle
 
         /// <summary>
         /// Đang khoanh dở: đã quay quá nửa vòng theo 1 chiều. Lúc này được vẽ nốt cho kín vòng dù mực đã cạn (đứt nét giữa vòng rất ức);
-        /// quay quá 1 vòng rưỡi hoặc vẽ ngoằn ngoèo qua lại thì không tính.
+        /// quay quá 2 vòng (hết xoắn ốc) hoặc vẽ ngoằn ngoèo qua lại thì không tính.
         /// </summary>
         public bool Rounding => Math.Abs(_turn) >= HalfTurn && Math.Abs(_turn) <= FullTurn;
 
-        private const float HalfTurn = 2.5f, FullTurn = 7.6f, TurnStep = 0.35f;
+        private const float HalfTurn = 2.5f, FullTurn = 14f, TurnStep = 0.35f;
         private float _turn, _ax, _ay, _dx, _dy;
         private bool _dir;
 
@@ -114,6 +114,62 @@ namespace PawAI.Battle
             return true;
         }
 
+        private static readonly Shape[] Angular = { Shape.V, Shape.Caret, Shape.Z };
+
+        /// <summary>
+        /// G71: nét này là hình gì (theo mắt người chơi nhìn màn hình): ○ khoanh, @ xoắn ốc, V, ∧, Z (Z ngược và chữ N cũng tính).
+        /// None = đường bình thường.
+        /// </summary>
+        public Shape Read(HuntPathConfig c)
+        {
+            if (_p.Count < 8 || Length < c.ShapeMinLength) return Shape.None;
+            if (Math.Abs(_turn) >= c.SpiralTurn) return Shape.Spiral;
+            if (FindLoop(c, out _, out _)) return Shape.Circle;
+            if (Straight01 >= 0.93f) return Shape.None;
+            // máy nhìn xiên nên trên màn hình bề dọc của bãi ngắn lại: đo theo hình người chơi thấy
+            var seen = new List<GPoint>(_p.Count);
+            foreach (PathPoint p in _p) seen.Add(new GPoint(p.X, p.Y * c.ViewSquash));
+            Shape best = GestureMatcher.Best(seen, Angular, out float score);
+            for (int turn = 0; turn < 3; turn++)   // chữ Z viết ngược, chữ N xuôi / ngược: vẫn là tia sét
+            {
+                var other = new List<GPoint>(seen.Count);
+                foreach (GPoint p in seen) other.Add(turn == 0 ? new GPoint(-p.X, p.Y) : new GPoint(p.Y, turn == 1 ? p.X : -p.X));
+                GestureMatcher.Best(other, new[] { Shape.Z }, out float z);
+                if (z <= score) continue;
+                score = z;
+                best = Shape.Z;
+            }
+            return score >= c.ShapeScore ? best : Shape.None;
+        }
+
+        /// <summary>Mũi nhọn của chữ V / ∧: điểm cách xa đường nối 2 đầu nét nhất.</summary>
+        public PathPoint Tip()
+        {
+            PathPoint a = _p[0], b = _p[_p.Count - 1], tip = b;
+            float dx = b.X - a.X, dy = b.Y - a.Y, best = -1f;
+            foreach (PathPoint p in _p)
+            {
+                float d = Math.Abs((p.X - a.X) * dy - (p.Y - a.Y) * dx);
+                if (d <= best) continue;
+                best = d;
+                tip = p;
+            }
+            return tip;
+        }
+
+        /// <summary>Giữa nét (trung bình mọi điểm).</summary>
+        public PathPoint Middle()
+        {
+            float x = 0f, y = 0f;
+            foreach (PathPoint p in _p)
+            {
+                x += p.X;
+                y += p.Y;
+            }
+            int n = Math.Max(1, _p.Count);
+            return new PathPoint(x / n, y / n);
+        }
+
         /// <summary>1 = thẳng tắp, 0 = vòng về chỗ cũ.</summary>
         public float Straight01 =>
             _p.Count < 2 || Length < 1e-4f ? 0f : HuntMath.Dist(_p[0].X, _p[0].Y, _p[_p.Count - 1].X, _p[_p.Count - 1].Y) / Length;
@@ -169,6 +225,11 @@ namespace PawAI.Battle
         /// <summary>Vuốt nhanh vào chỗ trống = lướt né theo hướng vuốt từ chỗ bé đứng.</summary>
         public bool Flick { get; private set; }
 
+        /// <summary>G71: nét này là hình gì (None = đường thường) + mũi nhọn của V / ∧ + giữa nét.</summary>
+        public Shape Shape { get; private set; }
+        public PathPoint Tip { get; private set; }
+        public PathPoint Middle { get; private set; }
+
         /// <summary>Nét khoanh kín: tâm + bán kính vòng.</summary>
         public bool Loop { get; private set; }
         public float CenterX { get; private set; }
@@ -195,6 +256,9 @@ namespace PawAI.Battle
                     if (i == 0 || i == s.Count - 1) raw.Add(s[i]);
                     else raw.Add(new PathPoint((s[i - 1].X + s[i].X * 2f + s[i + 1].X) * 0.25f, (s[i - 1].Y + s[i].Y * 2f + s[i + 1].Y) * 0.25f));
                 }
+                r.Shape = s.Read(c);
+                r.Middle = s.Middle();
+                r.Tip = r.Shape == Shape.V || r.Shape == Shape.Caret ? s.Tip() : r.Middle;
                 if (s.FindLoop(c, out int a, out int b)) r.SetLoop(s, a, b);
             }
             r._p.Add(raw[0]);

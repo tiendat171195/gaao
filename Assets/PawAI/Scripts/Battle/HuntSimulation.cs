@@ -12,7 +12,7 @@ namespace PawAI.Battle
 
     /// <summary>Đòn của bé trúng kiểu gì (View hiện chữ / màu riêng): khắc hệ, bị kháng, phản đòn sau né đẹp, vồ trúng quái đang hở, trùm đang bị phá thế.</summary>
     [Flags]
-    public enum HuntHitTag { None = 0, Weak = 1, Resist = 2, Counter = 4, Open = 8, Stagger = 16, Finisher = 32 }
+    public enum HuntHitTag { None = 0, Weak = 1, Resist = 2, Counter = 4, Open = 8, Stagger = 16, Finisher = 32, Sealed = 64, SealBurst = 128, Storm = 256 }
 
     /// <summary>Quái đang làm gì: đi tới / lấy đà (vùng đỏ dưới đất) / ra đòn / nghỉ sau đòn (lao húc xong thì choáng) / bị choáng / đang chết / đã biến mất.</summary>
     public enum MonsterPhase { Approach = 0, Windup = 1, Act = 2, Recover = 3, Stunned = 4, Dying = 5, Gone = 6 }
@@ -127,6 +127,29 @@ namespace PawAI.Battle
 
         /// <summary>Hái trọn dãy quả trong 1 nét: đầy mực.</summary>
         Trail,
+
+        // ---------------------------------------------------------------- G71 vẽ hình phá ấn, nhịp vẽ, Bão nét
+
+        /// <summary>Ấn vừa hiện trên đầu quái (Value = Shape lớp ngoài, Amount = số lớp).</summary>
+        SealOn,
+
+        /// <summary>Vẽ đúng hình, 1 lớp ấn vỡ: Value = Shape vừa vỡ, Amount = còn mấy lớp, Crit = lớp cuối.</summary>
+        SealBreak,
+
+        /// <summary>Nét vừa vẽ là 1 hình: Value = Shape, Amount = vỡ mấy ấn, (X, Y) = giữa nét.</summary>
+        Drawn,
+
+        /// <summary>Đòn của hình (V nện, ∧ hất, Z sét, @ lốc) nổ ở (X, Y): Value = Shape, Amount = bán kính.</summary>
+        ShapeHit,
+
+        /// <summary>Sét nhảy tới quái Monster: Value = thứ mấy.</summary>
+        Zap,
+
+        /// <summary>Nhịp vẽ đổi: Value = nhịp mới (0 = mất nhịp), Amount &lt; 0 = tụt vì trúng đòn.</summary>
+        Flow,
+
+        /// <summary>Bão nét: đầy thanh / bắt đầu / 1 nhát trong bão (Monster, Value = nhát thứ mấy) / hết bão nổ cả đám (Value = tổng nhát).</summary>
+        StormReady, StormStart, StormCut, StormEnd,
     }
 
     /// <summary>1 việc vừa xảy ra trong bước mô phỏng (View chạy hoạt cảnh + tiếng theo).</summary>
@@ -202,6 +225,16 @@ namespace PawAI.Battle
         public float CutLeft { get; internal set; }
         public bool Extra;
         internal float FledAt = -1f;
+
+        /// <summary>G71: các lớp ấn còn lại (lớp ngoài trước), lúc đầu có mấy lớp. Còn ấn thì đòn thường gần như không xi nhê.</summary>
+        public readonly List<Shape> Seals = new List<Shape>();
+        public int SealMax { get; internal set; }
+
+        /// <summary>Ấn hiện lên khi quái đã vào hẳn trong bãi (vẽ sớm hơn thì chưa ăn): người chơi luôn thấy cả đàn nổ ấn chứ không nổ ngoài mép màn.</summary>
+        public bool SealShown => Seals.Count > 0 && SealIn <= 0f;
+        public Shape Seal => SealShown ? Seals[0] : Shape.None;
+        internal int SealStage, StormHits;
+        internal float StormCd, SealIn;
 
         public bool HasPoise => Def.Boss || Elite;
 
@@ -857,6 +890,7 @@ namespace PawAI.Battle
                     _spawnTimer -= dt;
                     while (_spawnIdx < spawns.Count && _spawnTimer <= 0f)
                     {
+                        if (_path != null && AliveCount >= _path.MaxAlive) return;   // bãi đang chật: con kế đợi ngoài mép
                         HuntSpawn s = spawns[_spawnIdx++];
                         HuntMonster nm = Spawn(s.Kind, s.Side, -1, null, s.Elite);
                         nm.Raider = s.Raider && HasWard;
@@ -1146,7 +1180,7 @@ namespace PawAI.Battle
             HuntMeleeDef md = Melee;
             var bite = new HuntSkillDef
             {
-                Look = md.Look, Element = md.Element, Power = _cfg.BitePower * md.PowerMul, BurnSeconds = md.BurnSeconds, BurnPower = md.BurnPower,
+                Look = md.Look, Element = md.Element, Power = _cfg.BitePower * md.PowerMul * (_path != null ? _path.AutoPower : 1f), BurnSeconds = md.BurnSeconds, BurnPower = md.BurnPower,
                 SlowSeconds = md.SlowSeconds, ArmorPierce = md.ArmorPierce,
             };
             float share = 1f / Math.Max(1, md.Hits);
@@ -1489,7 +1523,9 @@ namespace PawAI.Battle
         {
             Hunter h = Hunter;
             if (m.RoarLeft > 0f) return 0f;   // trùm đang gầm sang giai đoạn 2: không ăn đòn
-            HuntHitTag tag = HuntHitTag.None;
+            HuntHitTag tag = _pathTag;
+            bool sealed_ = m.Seals.Count > 0 && (_pathTag & HuntHitTag.SealBurst) == 0;
+            if (sealed_) tag |= HuntHitTag.Sealed;
             bool counterHit = counter && h.CounterLeft > 0f;
             if (counterHit)
             {
@@ -1509,6 +1545,7 @@ namespace PawAI.Battle
             float mul = (crit ? _cfg.CritMultiplier : 1f) * HuntElements.Factor(s.Element, m.Def, _cfg) * (counterHit ? HandPlay.CounterMul(h, _cfg) : 1f) *
                         (m.StaggerLeft > 0f ? _cfg.StaggerBonus : 1f) * (1f + Math.Min(_cfg.ComboMax, h.Combo * _cfg.ComboStep));
             float dmg = Damage(power, h.Atk, def) * mul * Vary();
+            if (sealed_) dmg *= _path.SealArmor;
             m.Hp -= dmg;
             m.SinceHit = 0f;
             AddRage(_cfg.RageOnHit * share);
@@ -1531,7 +1568,7 @@ namespace PawAI.Battle
             }
             if (m.HasPoise && m.StaggerLeft <= 0f)   // thế đứng: đầy thì bị phá thế
             {
-                float gain = power * share * _cfg.PoisePerPower * (match > 0 ? 1.5f : 1f) * (counterHit ? 2f : 1f) * (pounce ? 2f : 1f);
+                float gain = (sealed_ ? 0.25f : 1f) * power * share * _cfg.PoisePerPower * (match > 0 ? 1.5f : 1f) * (counterHit ? 2f : 1f) * (pounce ? 2f : 1f);
                 m.Poise += gain;
                 if (m.Poise >= _cfg.PoiseMax)
                 {
@@ -1560,6 +1597,7 @@ namespace PawAI.Battle
                 Emit(HuntEventKind.BossPhase, m.Id, 0f, false, m.X, m.Y, 1);
                 if (m.Def.SummonEvery > 0f) m.SummonLeft = Math.Min(m.SummonLeft, _cfg.BossRoarSeconds);
             }
+            if (_path != null && m.Def.Boss) BossSeal(m);
             if (m.Def.Boss && !m.Enraged && m.Hp01 <= _cfg.EnrageBelow)
             {
                 m.Enraged = true;
@@ -1592,7 +1630,12 @@ namespace PawAI.Battle
             Kills++;
             if (m.Extra) ExtraKills++;
             else KillsByKind[(int)m.Kind]++;
-            if (_path != null) Ink = Math.Min(_path.InkMax, Ink + _path.InkOnKill);
+            m.Seals.Clear();
+            if (_path != null)
+            {
+                Ink = Math.Min(_path.InkMax, Ink + _path.InkOnKill);
+                FillStorm(_path.StormOnKill);
+            }
             AddRage(_cfg.RageOnKill);
             Emit(HuntEventKind.Kill, m.Id, 0f, false, m.X, m.Y, 0);
         }
@@ -1684,6 +1727,7 @@ namespace PawAI.Battle
             h.LungeLeft = 0f;
             AddRage(_cfg.RageOnHurt);
             Emit(HuntEventKind.PetHurt, id, dmg, false, h.X, h.Y, 0);
+            FlowBreak();
             if (h.Action != HunterAction.Cast) SetAction(HunterAction.Hurt);
             if (h.Hp <= 0f) Lose();
         }
@@ -1692,7 +1736,8 @@ namespace PawAI.Battle
         private void HurtWard(float power, float atk, HuntMonster attacker)
         {
             if (!WardAlive || Outcome != HuntOutcome.None) return;
-            float dmg = Damage(power, atk, _plan.RefDef * _cfg.WardDef) * Vary();
+            // tổ chim không lớn theo bé: quái mạnh lên theo bé (G71 MatchHp / MatchAtk) thì tổ vẫn chịu như ở mức chuẩn của màn
+            float dmg = Damage(power, atk / _matchAtk, _plan.RefDef * _cfg.WardDef) * Vary() / _matchHp;
             WardHp -= dmg;
             Emit(HuntEventKind.WardHurt, attacker != null ? attacker.Id : -1, dmg, false, WardX, WardY, 0);
             if (WardHp > 0f) return;

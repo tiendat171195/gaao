@@ -560,7 +560,7 @@ namespace PawAI.Battle.View
             switch (e.Kind)
             {
                 case HuntEventKind.Hit:
-                    if ((e.Tag & HuntHitTag.Finisher) != 0) FinisherFx(at, e.Crit);
+                    if ((e.Tag & HuntHitTag.Finisher) != 0) FinisherFx(at, e.Crit, (e.Tag & HuntHitTag.Storm) != 0);
                     else HitFx(at, (HuntLook)e.Value, e.Crit);
                     break;
                 case HuntEventKind.Kill when Sim.PathMode:   // cả đám nổ cùng lúc: khói mỏng + sao, không che nhát kết

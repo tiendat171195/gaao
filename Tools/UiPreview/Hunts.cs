@@ -49,13 +49,22 @@ namespace UiPreview
             public PointerSample Read()
             {
                 float dt = Time.unscaledDeltaTime;
+                if (Sim.StormReady && _t < 0f || Sim.Storming)   // Bão nét: chạm rồi lia khắp đàn
+                {
+                    bool began = !Sim.Storming;
+                    _t = -1f;
+                    _wait = 0.25f;
+                    if (_bot.StormFinger(Sim, dt * 0.8f, out float bx, out float by) || began)
+                        _last = Camera.main.WorldToScreenPoint(Ground.position + new Vector3(bx, 0f, by));
+                    return new PointerSample { Phase = began ? PointerPhase.Began : PointerPhase.Moved, Position = _last, Count = 1, Time = Time.unscaledTime };
+                }
                 if (_t < 0f)
                 {
                     if ((_wait -= dt) > 0f || Sim.Outcome != HuntOutcome.None || !_bot.Think(Sim, dt, out float s)) return default;
                     _path.Clear();
                     _path.AddRange(_bot.Plan);
                     _time = s < 0.21f ? s : Mathf.Max(0.3f, s * Slower);
-                    if (s >= 0.21f && ++_n % 3 == 0) Circle();
+                    if (s >= 0.21f && ++_n % 4 == 0 && !Sim.Monsters.Any(m => m.IsAlive && m.Entered && m.Seal != Shape.None)) Circle();
                     _t = 0f;
                     return new PointerSample { Phase = PointerPhase.Began, Position = _last = Screen(0f), Count = 1, Time = Time.unscaledTime };
                 }
@@ -66,7 +75,7 @@ namespace UiPreview
                 return new PointerSample { Phase = PointerPhase.Ended, Position = Screen(1f), Count = 1, Time = Time.unscaledTime };
             }
 
-            /// <summary>Cứ 3 nét lại khoanh 1 lần quanh chỗ đông nhất, cho phim có đủ cả 2 kiểu.</summary>
+            /// <summary>Cứ 4 nét (lúc không có ấn) lại khoanh 1 lần quanh chỗ đông nhất, cho phim có đủ cả 2 kiểu.</summary>
             private void Circle()
             {
                 const float R = 1.6f;
@@ -126,6 +135,14 @@ namespace UiPreview
             HOn("gom2", HuntEventKind.Loop, 0.55f, (e, s) => s.LastRoped >= 2),
             HOn("luot", HuntEventKind.PathRun, 0.1f, (e, s) => e.Value == 1),
             HOn("daudan", HuntEventKind.PetHurt, 0.1f),
+            HWhen("an", 0f, (s, f) => f.Part > 0.85f && Field<HuntFx>(s, "_fx").Plot is HuntRoute r && r.Shape != Shape.None && f.Sim.Waiting(r.Shape) >= 2),
+            HOn("phaan", HuntEventKind.Drawn, 0.1f, (e, s) => e.Amount >= 2),
+            HOn("nen", HuntEventKind.ShapeHit, 0.08f, (e, s) => e.Value == (int)Shape.V),
+            HOn("hat", HuntEventKind.ShapeHit, 0.25f, (e, s) => e.Value == (int)Shape.Caret),
+            HOn("set", HuntEventKind.Zap, 0.08f, (e, s) => e.Value >= 1),
+            HOn("loc", HuntEventKind.ShapeHit, 0.9f, (e, s) => e.Value == (int)Shape.Spiral),
+            HOn("bao", HuntEventKind.StormCut, 0.05f, (e, s) => e.Value >= 14),
+            HOn("hetbao", HuntEventKind.StormEnd, 0.1f),
         };
 
         private static void HuntsPath()

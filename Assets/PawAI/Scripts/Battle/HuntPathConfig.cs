@@ -14,7 +14,10 @@ namespace PawAI.Battle
 
         /// <summary>Mực đầy (m) / mỗi giây đầy lại bao nhiêu (lúc không vẽ, không chạy) / 1 nét tốn ít nhất bao nhiêu / quái gục trả lại bao nhiêu.</summary>
         public float InkMax = 12f;
-        public float InkRegen = 5.5f;
+        public float InkRegen = 6.5f;
+
+        /// <summary>Lúc bé đang chạy theo nét thì mực đầy lại bằng bấy nhiêu phần (vẽ nối liền tay được).</summary>
+        public float InkRunShare = 0.6f;
         public float InkMinCost = 1.4f;
 
         /// <summary>
@@ -104,20 +107,92 @@ namespace PawAI.Battle
         public float WhirlMax = 1.7f;
         public float WhirlStun = 0.7f;
 
-        // ---- đàn quái (đông, mỏng, ập tới nhanh)
+        // ---- G71 đọc hình
 
-        public float SwarmHp = 1.1f;
-        public float SwarmAtk = 0.9f;
-        public float BossHp = 1.6f;
+        /// <summary>Nét dài từ bấy nhiêu mét, giống mẫu từ ShapeScore mới tính là hình; quay từ SpiralTurn rad là xoắn ốc. ViewSquash = bề dọc bãi nhìn trên màn hình.</summary>
+        public float ShapeMinLength = 1.8f;
+        public float ShapeScore = 0.8f;
+        public float SpiralTurn = 9.2f;
+        public float ViewSquash = 0.7f;
+
+        /// <summary>Vẽ nối: tối đa mấy nét chờ bé chạy.</summary>
+        public int QueueMax = 3;
+
+        // ---- G71 ấn
+
+        /// <summary>Còn ấn: đòn thường chỉ ăn bấy nhiêu phần. Vỡ lớp cuối: nổ SealBurst (mỗi lớp thêm SealLayer), lây SealSplashPower trong SealSplash mét, choáng SealStun giây.</summary>
+        public float SealArmor = 0.12f;
+
+        /// <summary>Quái vào bãi bấy nhiêu giây thì ấn mới hiện (lúc đó mới phá được).</summary>
+        public float SealShowSeconds = 1f;
+        public float SealBurst = 3f;
+        public float SealLayer = 0.35f;
+        public float SealSplash = 1.5f;
+        public float SealSplashPower = 1f;
+        public float SealStun = 1.1f;
+        public float InkPerSeal = 1.2f;
+
+        /// <summary>Trùm còn BossSealAt phần máu thì bật ấn hộ thể; phá hết thì sụp BossBreak giây.</summary>
+        public float[] BossSealAt = { 0.8f, 0.52f, 0.25f };
+        public Shape[][] BossSeals =
+        {
+            new[] { Shape.V, Shape.Circle, Shape.Caret },
+            new[] { Shape.Z, Shape.Caret, Shape.Spiral },
+            new[] { Shape.V, Shape.Z, Shape.Circle, Shape.Spiral },
+        };
+        public float BossBreak = 3f;
+
+        // ---- G71 đòn của hình
+
+        public float SlamRadius = 1.6f, SlamPower = 1.5f, SlamStun = 0.4f;
+        public float TossRadius = 2f, TossPower = 0.7f, TossStun = 1.5f;
+        public int ZapCount = 6;
+        public float ZapFirst = 5.5f, ZapRange = 3.4f, ZapPower = 1.1f, ZapStun = 0.3f;
+        public float TwisterSeconds = 2.8f, TwisterRadius = 2.3f, TwisterEvery = 0.4f, TwisterPower = 0.45f, TwisterPull = 3.2f;
+
+        // ---- G71 nhịp vẽ
+
+        public int FlowMax = 12;
+        public float FlowStep = 0.045f;
+
+        /// <summary>Bé trúng đòn thì tụt bấy nhiêu nhịp.</summary>
+        public int FlowHurt = 4;
+        public float FlowSeconds = 2.2f;
+        public float FlowFade = 0.5f;
+
+        // ---- G71 Bão nét
+
+        public float StormMax = 100f, StormOnKill = 2.2f, StormOnSeal = 4f, StormOnCut = 0.8f;
+        public float StormSeconds = 4.5f, StormScale = 0.3f, StormReach = 0.25f, StormGap = 0.16f, StormPower = 0.8f, StormBlast = 1.8f;
+        public int StormSealHits = 3;
+
+        // ---- đàn quái (đông, ập tới dồn dập)
+
+        /// <summary>Bé tự cào nhẹ tay hơn kiểu cũ: đánh chính là bằng nét vẽ.</summary>
+        public float AutoPower = 0.6f;
+
+        /// <summary>Trên bãi cùng lúc tối đa bấy nhiêu con (đủ đông, máy yếu vẫn chạy nổi).</summary>
+        public int MaxAlive = 14;
+
+        /// <summary>
+        /// Bé khoẻ hơn mức chuẩn của màn bao nhiêu thì đàn quái trâu / cắn đau theo bấy nhiêu phần (0 = không, 1 = theo kịp hẳn): bé Adult
+        /// quay lại chương 1 vẫn phải vẽ, mà nuôi bé khoẻ vẫn lợi. Bé yếu hơn mức chuẩn thì quái không yếu đi.
+        /// </summary>
+        public float MatchHp = 0.8f;
+        public float MatchAtk = 0.7f;
+
+        public float SwarmHp = 2.2f;
+        public float SwarmAtk = 1.6f;
+        public float BossHp = 1.4f;
         public float EliteHp = 1.5f;
-        public float BossAtk = 1.05f;
+        public float BossAtk = 1.1f;
         public float MonsterSpeed = 1.7f;
 
         /// <summary>Cùng lúc tối đa mấy con lấy đà (đông mà không loạn; trùm không tính).</summary>
-        public int MaxWindups = 3;
+        public int MaxWindups = 6;
 
         /// <summary>Còn ≤ bấy nhiêu con thì đợt sau kéo tới luôn, nghỉ WaveBreak giây.</summary>
-        public int NextWaveAt = 4;
+        public int NextWaveAt = 5;
         public float WaveBreak = 0.2f;
         public float StartDelay = 0.3f;
 
@@ -132,8 +207,8 @@ namespace PawAI.Battle
         // ---- điểm tập (vẫn trong trần mỗi lần săn của HuntConfig)
 
         /// <summary>Quét ≥ SweepFrom con trong 1 nét: thêm bấy nhiêu điểm Sức mạnh mỗi nét.</summary>
-        public int SweepFrom = 4;
-        public float SweepStrength = 0.3f;
+        public int SweepFrom = 5;
+        public float SweepStrength = 0.2f;
 
         // ---- đòn với xa của quái đàn (chỉ kiểu vẽ đường): bé lướt đi nhanh nên quái cắn sát người thì không bao giờ trúng
 
@@ -202,43 +277,69 @@ namespace PawAI.Battle
         private static void Build(HuntPlan p)
         {
             const MonsterKind Slime = MonsterKind.Slime, Bat = MonsterKind.Bat;
+            const Shape V = Shape.V, Hat = Shape.Caret, Bolt = Shape.Z, Round = Shape.Circle, Curl = Shape.Spiral;
             switch (p.Number)
             {
-                case 1:   // dạy vẽ thẳng: hàng dọc → cánh cung → 2 hàng 2 bên
-                    p.Waves.Add(Wave(Column(Slime, 4, Right, 0f)));
-                    p.Waves.Add(Wave(Bow(Slime, 5, Left, 1.5f, 0f)));
-                    p.Waves.Add(Wave(Column(Slime, 4, Right + 0.35f, 0f), Column(Slime, 4, Left - 0.35f, 0.8f)));
-                    p.Waves.Add(Wave(Bow(Slime, 4, Right, 1.2f, 0f), Bow(Slime, 4, Left, 1.2f, 0.5f)));
+                case 1:   // hàng dọc, cánh cung để kéo nét dài; làm quen ấn V rồi ∧
+                    p.PathAtk = 0.78f;   // màn đầu tiên: cho tay mới dễ thở
+                    p.Waves.Add(Wave(Column(Slime, 6, Right, 0f), Column(Slime, 5, Left, 0.6f)));
+                    p.Waves.Add(Wave(Seal(Bow(Slime, 4, Right, 0.8f, 0f), V), Bow(Slime, 8, Left, 1.7f, 0.8f)));
+                    p.Waves.Add(Wave(Column(Slime, 6, Right + 0.35f, 0f), Seal(Bow(Slime, 4, Left, 0.9f, 0.5f), Hat), Column(Slime, 4, Left - 0.4f, 0.8f)));
+                    p.Waves.Add(Wave(Ring(Slime, Slime, 12, 0f), Seal(Bow(Slime, 3, Right, 0.7f, 1f), V)));
+                    p.Waves.Add(Wave(Seal(Bow(Slime, 4, Left, 0.8f, 0f), V), Seal(Bow(Slime, 4, Right, 0.8f, 0.2f), Hat), Bow(Slime, 8, Right, 1.8f, 1.2f)));
+                    p.Waves.Add(Wave(Seal(Bow(Slime, 3, Left, 0.6f, 0f), V, Hat), Seal(Bow(Slime, 3, Right, 0.6f, 0.2f), Hat, V), Column(Slime, 6, Left + 0.5f, 1f), Column(Slime, 6, Right - 0.5f, 0.6f)));
                     break;
-                case 2:   // dơi lượn nhanh: đường cong; đợt cuối bị vây = khoanh tròn
-                    p.Waves.Add(Wave(Bow(Bat, 5, Right, 1.4f, 0f)));
-                    p.Waves.Add(Wave(Column(Slime, 4, Left, 0f), Bow(Bat, 4, Right + 0.5f, 1f, 1f)));
-                    p.Waves.Add(Wave(Ring(Slime, Bat, 9, 0f)));
-                    p.Waves.Add(Wave(Column(Bat, 5, Left + 0.4f, 0f), Bow(Slime, 4, Right, 1.2f, 0.6f)));
+                case 2:   // dơi lượn nhanh, vòng vây; ấn tròn + ấn V
+                    p.PathAtk = 0.84f;
+                    p.Waves.Add(Wave(Bow(Bat, 8, Right, 1.6f, 0f), Column(Slime, 5, Left, 0.6f)));
+                    p.Waves.Add(Wave(Seal(Ring(Slime, Slime, 5, 0f), Round), Column(Bat, 5, Left + 0.4f, 0.8f), Column(Bat, 5, Right - 0.4f, 0.8f)));
+                    p.Waves.Add(Wave(Ring(Slime, Bat, 11, 0f), Seal(Bow(Bat, 4, Left, 0.9f, 1.2f), V)));
+                    p.Waves.Add(Wave(Seal(Bow(Slime, 4, Right, 0.7f, 0f), Round), Seal(Bow(Bat, 4, Left, 0.8f, 0.4f), V), Column(Slime, 6, Left - 0.5f, 1f)));
+                    p.Waves.Add(Wave(Bow(Bat, 9, Left, 1.8f, 0f), Seal(Column(Slime, 4, Right, 0.6f), Hat)));
+                    p.Waves.Add(Wave(Seal(Ring(Bat, Slime, 6, 0f), Round, V), Column(Bat, 6, Right + 0.5f, 1.2f), Column(Slime, 5, Left - 0.5f, 0.8f)));
                     break;
-                case 3:   // hái quả: từng tốp nhỏ kéo tới mãi
-                    p.GoalCount = 24;
-                    p.Waves.Add(Wave(Column(Slime, 4, Right, 0f)));
-                    p.Waves.Add(Wave(Bow(Bat, 4, Left, 1.2f, 0f)));
-                    p.Waves.Add(Wave(Bow(Slime, 5, Right - 0.4f, 1.3f, 0f)));
+                case 3:   // hái quả giữa đàn: từng tốp kéo tới mãi; ấn Z
+                    p.GoalCount = 20;
+                    p.Waves.Add(Wave(Column(Slime, 7, Right, 0f), Seal(Bow(Bat, 3, Left, 0.7f, 0.8f), Bolt)));
+                    p.Waves.Add(Wave(Bow(Bat, 7, Left, 1.6f, 0f), Seal(Bow(Slime, 3, Right, 0.6f, 0.6f), Bolt)));
+                    p.Waves.Add(Wave(Bow(Slime, 8, Right - 0.4f, 1.7f, 0f), Seal(Bow(Slime, 3, Left, 0.6f, 0.6f), V)));
+                    p.Waves.Add(Wave(Column(Bat, 6, Right + 0.4f, 0f), Seal(Bow(Slime, 3, Left, 0.7f, 0.4f), Round, Bolt)));
                     break;
-                case 4:   // đầu đàn + vệ sĩ vây quanh
-                    p.Waves.Add(Wave(Column(Slime, 4, Right, 0f), Column(Bat, 4, Left, 0.7f)));
-                    p.Waves.Add(Wave(Ring(Bat, Slime, 9, 0f)));
-                    p.Waves.Add(Wave(Column(Bat, 4, Right - 0.5f, 0f), Column(Slime, 5, Left + 0.3f, 0.6f)));
-                    p.Waves.Add(Wave(Elite(Slime, Right), Bow(Slime, 5, Right, 1.1f, 0.4f), Bow(Bat, 4, Left, 1.2f, 3f)));
+                case 4:   // (bé Child: đàn cắn nhẹ hơn 1 chút vì có nhiều con mang ấn cùng lúc) đầu đàn đeo 3 lớp ấn + vệ sĩ
+                    p.PathAtk = 0.72f;
+                    p.Waves.Add(Wave(Column(Slime, 6, Right, 0f), Seal(Bow(Bat, 4, Left, 0.8f, 0.5f), Hat), Column(Bat, 5, Left + 0.6f, 0.6f)));
+                    p.Waves.Add(Wave(Ring(Bat, Slime, 11, 0f), Seal(Bow(Slime, 4, Right, 0.8f, 1f), Bolt)));
+                    p.Waves.Add(Wave(Seal(Column(Bat, 4, Right - 0.5f, 0f), Round), Seal(Column(Slime, 4, Left + 0.3f, 0.3f), Hat), Bow(Slime, 8, Left, 1.7f, 1f)));
+                    p.Waves.Add(Wave(Seal(Bow(Slime, 4, Right, 0.8f, 0f), Bolt, Hat), Bow(Bat, 9, Left, 1.8f, 0.6f)));
+                    p.Waves.Add(Wave(Seal(Elite(Slime, Right), Hat, Bolt, Round), Bow(Slime, 7, Right, 1.4f, 0.4f), Seal(Bow(Bat, 4, Left, 0.9f, 1.5f), Bolt), Bow(Bat, 6, Left, 1.7f, 1.5f)));
                     break;
-                case 5:   // giữ tổ: quái cướp tổ đi thẳng hàng tới tổ
-                    p.Waves.Add(Wave(Raid(Column(Slime, 4, Right, 0f), 1)));
-                    p.Waves.Add(Wave(Raid(Column(Slime, 4, Left, 0f), 1), Raid(Bow(Bat, 4, Right, 1.2f, 1f), 2)));
-                    p.Waves.Add(Wave(Raid(Ring(Slime, Bat, 9, 0f), 2)));
-                    p.Waves.Add(Wave(Raid(Column(Slime, 5, Right - 0.4f, 0f), 1), Bow(Bat, 5, Left, 1.3f, 0.6f)));
+                case 5:   // giữ tổ: quái cướp tổ mang ấn, không phá kịp thì tổ bị cắn; thêm ấn xoắn
+                    p.PathAtk = 0.75f;
+                    p.Waves.Add(Wave(Raid(Column(Slime, 6, Right, 0f), 2), Seal(Raid(Bow(Bat, 4, Left, 0.8f, 0.8f), 2), Hat)));
+                    p.Waves.Add(Wave(Seal(Raid(Bow(Slime, 4, Left, 0.8f, 0f), 2), Curl), Bow(Bat, 8, Right, 1.6f, 0.8f)));
+                    p.Waves.Add(Wave(Raid(Ring(Slime, Bat, 11, 0f), 3), Seal(Bow(Bat, 4, Right, 0.8f, 1.2f), V)));
+                    p.Waves.Add(Wave(Seal(Raid(Column(Bat, 4, Right, 0f), 2), Bolt), Raid(Column(Slime, 6, Left - 0.3f, 0.5f), 3), Bow(Bat, 5, Right, 1.6f, 1f)));
+                    p.Waves.Add(Wave(Seal(Raid(Column(Slime, 4, Right - 0.4f, 0f), 2), Curl, Bolt), Seal(Raid(Column(Bat, 4, Left, 0.5f), 2), Hat), Bow(Bat, 8, Left, 1.8f, 1.2f)));
                     break;
-                default:   // trùm: đàn trước, trùm + 2 cánh sau
-                    p.Waves.Add(Wave(Bow(Slime, 4, Right, 1.3f, 0f), Bow(Bat, 4, Left, 1.3f, 0.8f)));
-                    p.Waves.Add(Wave(One(MonsterKind.KingSlime, Right, 0f), Bow(Slime, 4, Left, 1.2f, 1.2f), Column(Bat, 3, Left + 0.9f, 1.5f)));
+                default:   // trùm: 2 đàn trước, rồi trùm + 2 cánh; trùm tự bật ấn hộ thể 3 lần
+                    p.PathAtk = 0.56f;
+                    p.Waves.Add(Wave(Bow(Slime, 7, Right, 1.6f, 0f), Seal(Bow(Bat, 4, Left, 0.8f, 0.6f), V)));
+                    p.Waves.Add(Wave(Column(Bat, 6, Left, 0f), Seal(Bow(Slime, 4, Right, 0.8f, 0.5f), Bolt), Column(Slime, 5, Right + 0.6f, 0.6f)));
+                    p.Waves.Add(Wave(One(MonsterKind.KingSlime, Right, 0f), Bow(Slime, 6, Left, 1.5f, 1.2f), Seal(Bow(Bat, 4, Left + 0.7f, 0.7f, 1.5f), Hat)));
                     break;
             }
+        }
+
+        /// <summary>Cả nhóm mang ấn (nhiều hình = nhiều lớp, vẽ lần lượt).</summary>
+        private static List<HuntSpawn> Seal(List<HuntSpawn> g, params Shape[] seals)
+        {
+            for (int i = 0; i < g.Count; i++)
+            {
+                HuntSpawn s = g[i];
+                s.Seals = seals;
+                g[i] = s;
+            }
+            return g;
         }
 
         private static HuntWave Wave(params List<HuntSpawn>[] groups)

@@ -394,6 +394,9 @@ namespace PawAI.Battle
 
         /// <summary>G70: con thêm cho đông, không tính sổ tay / hạt giống / nhiệm vụ.</summary>
         public bool Extra;
+
+        /// <summary>G71: ấn trên đầu (từ lớp ngoài vào), phải vẽ đúng hình mới vỡ. null = không mang ấn.</summary>
+        public Shape[] Seals;
     }
 
     /// <summary>
@@ -413,6 +416,9 @@ namespace PawAI.Battle
     /// </summary>
     public sealed class HuntPlan
     {
+        /// <summary>G71: quái cắn mạnh gấp mấy ở kiểu vẽ đường (chỉnh riêng từng màn).</summary>
+        public float PathAtk = 1f;
+
         private static readonly MonsterKind[][] Pools =
         {
             new[] { MonsterKind.Slime, MonsterKind.Bat },                                                // Đồi Cỏ Gió

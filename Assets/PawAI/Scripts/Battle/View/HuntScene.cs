@@ -145,7 +145,7 @@ namespace PawAI.Battle.View
             if (_tut != null || _path) _introT = 0f;   // nhắc nút Vồ / chiêu đã nằm trong các bước Mẹo
             if (_tut == null || (_session.Plan.Goal != HuntGoal.Clear && _session.Plan.Goal != HuntGoal.Boss))
                 _hud.Hint(_session.Plan.Goal == HuntGoal.Clear || _session.Plan.Goal == HuntGoal.Boss
-                    ? _path ? "Vẽ xuyên qua đàn quái để lao chém · khoanh tròn để gom" : "Kéo để chạy · vuốt nhanh = lướt né · vẽ ấn ở chỗ quái = chiêu"
+                    ? _path ? "Vẽ xuyên qua đàn để chém · vẽ hình trên đầu quái để phá ấn" : "Kéo để chạy · vuốt nhanh = lướt né · vẽ ấn ở chỗ quái = chiêu"
                     : "Mục tiêu: " + _session.Plan.GoalText, 5f);
             UpdateHud();
             Sfx.Music(MusicId.Battle, 0.36f);
@@ -625,7 +625,7 @@ namespace PawAI.Battle.View
                     Sfx.Play(SoundId.Lose, 0.7f);
                     break;
                 default:
-                    if (_path) OnPathEvent(e, at);
+                    if (_path) OnPathEvent(e, at, mv);
                     break;
             }
         }
@@ -683,6 +683,7 @@ namespace PawAI.Battle.View
                 _alive.Add(m.Id);
                 EnsureView(m);
             }
+            TickTossed(dt);
             _drop.Clear();
             foreach (KeyValuePair<int, MonsterView> kv in _monsters)
             {

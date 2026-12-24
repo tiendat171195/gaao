@@ -457,9 +457,10 @@ namespace PawAI.Tests
 
         // ------------------------------------------------------------------ độ khó
 
-        [TestCase(1, 0.1f, 0.9f)]
-        [TestCase(2, 0.1f, 0.9f)]
-        [TestCase(3, 0.1f, 0.9f)]
+        [TestCase(1, 0.1f, 0.5f)]   // G71 khó hơn (góp ý "hơi dễ"): tay mới thua được, tay vừa vẫn thắng
+        [TestCase(1, 0.5f, 0.9f)]
+        [TestCase(2, 0.5f, 0.9f)]
+        [TestCase(3, 0.5f, 0.9f)]
         [TestCase(4, 0.5f, 0.9f)]
         [TestCase(5, 0.5f, 0.9f)]
         [TestCase(6, 0.5f, 0.75f)]
@@ -495,10 +496,10 @@ namespace PawAI.Tests
         // ------------------------------------------------------------------ mẹo lần đầu
 
         [Test]
-        public void Tutorial_ForPath_TeachesDrawEscapeCircle()
+        public void Tutorial_ForPath_TeachesDrawSealEscapeCircle()
         {
             HuntTutorial t = HuntTutorial.ForPath("xoáy cào");
-            var order = new[] { (HuntTutorial.Step.Cut, HuntEventKind.Sweep), (HuntTutorial.Step.Escape, HuntEventKind.PerfectDodge), (HuntTutorial.Step.Rope, HuntEventKind.Loop) };
+            var order = new[] { (HuntTutorial.Step.Cut, HuntEventKind.Sweep), (HuntTutorial.Step.Seal, HuntEventKind.SealBreak), (HuntTutorial.Step.Escape, HuntEventKind.PerfectDodge), (HuntTutorial.Step.Rope, HuntEventKind.Loop) };
             foreach ((HuntTutorial.Step step, HuntEventKind done) in order)
             {
                 Assert.AreEqual(step, t.Current);

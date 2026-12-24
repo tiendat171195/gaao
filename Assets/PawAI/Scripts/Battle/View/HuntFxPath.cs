@@ -44,11 +44,18 @@ namespace PawAI.Battle.View
         private void DrawPath(float dt)
         {
             if (!Sim.PathMode) return;
-            bool sketch = Sketch != null && Sketch.Count > 0;
+            bool sketch = Sketch != null && Sketch.Count > 0 || Sim.Storming;
             _dim = Mathf.MoveTowards(_dim, sketch ? 1f : 0f, Time.unscaledDeltaTime * 7f);
-            if (_dim > 0.01f) _g.Veil(0.26f * _dim, new Color(0.02f, 0.02f, 0.09f));
-            if (sketch) DrawSketch(MovePal);
+            foreach (HuntMonster m in Sim.Monsters)   // quầng ấm dưới chân: quái nổi lên nền cỏ dù bãi đang tối
+            {
+                if (!m.IsAlive || !m.Entered || m.Def.Boss) continue;
+                Color c = m.SealShown ? ShapeLook.Of(m.Seal) : new Color(1f, 0.36f, 0.26f);
+                _g.Draw(new Glow { Pos = Ground(m.X, m.Y), Size = (m.Size + 0.3f) * 2.7f, Color = GlowFx.Hdr(c, m.SealShown ? 0.55f : 0.36f), Shape = GlowShape.Dot, Facing = GlowFacing.Ground, Opacity = 0.5f });
+            }
+            if (_dim > 0.01f) _g.Veil((Sim.Storming ? 0.42f : 0.26f) * _dim, Sim.Storming ? new Color(0.07f, 0.01f, 0.12f) : new Color(0.02f, 0.02f, 0.09f));
+            if (sketch && !Sim.Storming) DrawSketch(MovePal);
             DrawRun(MovePal, dt);
+            DrawTwisters(dt);
             foreach (HuntMonster m in Sim.Monsters)   // vừa bị chém, đang chờ nhát kết: vết cào còn cháy trên người
             {
                 if (!m.IsAlive || m.CutLeft <= 0f) continue;
@@ -136,7 +143,7 @@ namespace PawAI.Battle.View
             _g.Draw(new Glow { Pos = at, Size = size, Color = GlowFx.Hdr(c, 0.95f), Shape = GlowShape.Ring, Facing = GlowFacing.Ground, Angle = _clock * 90f, Opacity = 0.2f });
             _g.Draw(new Glow { Pos = at, Size = size * 0.8f, Color = GlowFx.Hdr(c, 0.3f), Shape = GlowShape.Dot, Facing = GlowFacing.Ground, Opacity = 0.2f });
             MonsterView v = _view(m.Id);
-            if (roped || v == null) return;
+            if (roped || v == null || m.SealShown) return;   // còn ấn: huy hiệu đã ở trên đầu
             Vector3 head = v.transform.position + Vector3.up * (v.Height + 0.42f + m.Def.Flying + 0.05f * Mathf.Sin(_clock * 9f));
             _g.Draw(new Glow { Pos = head, Axis = new Vector3(0.18f, 0.24f, 0f), Size = 0.1f, Color = c, Shape = GlowShape.Streak, Facing = GlowFacing.Axis });
             _g.Draw(new Glow { Pos = head, Axis = new Vector3(-0.18f, 0.24f, 0f), Size = 0.1f, Color = c, Shape = GlowShape.Streak, Facing = GlowFacing.Axis });
@@ -146,6 +153,7 @@ namespace PawAI.Battle.View
         private void DrawRun(ElementPalette pal, float dt)
         {
             HuntRoute r = Sim.Route;
+            bool on = r != null || Sim.Storming;
             Vector3 now = W(Sim.Hunter.X, Sim.Hunter.Y, 0.3f);
             if (r != null)
             {
@@ -162,7 +170,7 @@ namespace PawAI.Battle.View
             }
             if (!_running)
             {
-                if (r == null) return;
+                if (!on) return;
                 _running = true;
                 _runFrom = now;
                 return;
@@ -173,7 +181,7 @@ namespace PawAI.Battle.View
                 Ribbon(_runFrom, now, pal);
                 _runFrom = now;
             }
-            if (r == null) _running = false;
+            if (!on) _running = false;
             for (int n = Rate(ref _accInk, 80f, dt); n > 0; n--)
                 _g.Emit(new Glow
                 {
@@ -274,13 +282,23 @@ namespace PawAI.Battle.View
                     _g.Burst(pet, Berry.Core, 22, 4f, 0.08f, 0.7f, Berry.Main, 5f, 1.2f);
                     for (int i = 0; i < 8; i++) _g.Twinkle(pet + Jitter(0.9f), Gold, Random.Range(0.3f, 0.6f), Random.Range(0.3f, 0.6f));
                     break;
+                default:
+                    OnShapeEvent(e, at);
+                    break;
             }
         }
 
         /// <summary>Nhát kết nổ trên 1 con: 2 nhát chéo thành X, vòng nổ màu hệ, tia văng.</summary>
-        private void FinisherFx(Vector3 at, bool crit)
+        private void FinisherFx(Vector3 at, bool crit, bool storm)
         {
             ElementPalette pal = MovePal;
+            if (storm)   // hết Bão nét: cả bãi đã có vệt xẻ chéo, mỗi con chỉ nổ gọn
+            {
+                _g.Ring(at, StormGlow, 0.3f, 1.8f, 0.26f);
+                _g.Burst(at, StormHot, 10, 6f, 0.07f, 0.45f, StormGlow, 6f, 1.2f, true);
+                _g.Twinkle(at + Vector3.up * 0.2f, Gold, 0.9f, 0.35f);
+                return;
+            }
             Vector3 right = CamRight, up = Vector3.up;
             Color hot = crit ? Gold : pal.Core;
             float k = Mathf.Clamp01((Sim.LastSweep - 1) / 6f), big = 1.35f + 0.55f * k;
