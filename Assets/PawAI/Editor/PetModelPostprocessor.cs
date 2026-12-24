@@ -16,7 +16,7 @@ namespace PawAI.EditorTools
         // 3 (Dat 22/12): bật Read/Write — bóng mờ lúc lướt né / đỡ đòn trên tháp chụp lưới bé bằng BakeMesh, bản build đọc được lưới
         // 4 (24/12): lật lại mảng lưới quay mặt vào trong (Cat_Ultimate_Water: thân thủng, nhìn xuyên vào ruột)
         // 5 (24/12): đặt lại khuỷu / gối / cổ chân đúng chỗ (PawAI.Pet.LegRig), làm mượt trọng số da (SkinSmooth), thêm xương thịt mềm (SoftFlesh)
-        public override uint GetVersion() => 5;
+        public override uint GetVersion() => 6;
 
         private void OnPreprocessModel()
         {
@@ -147,7 +147,7 @@ namespace PawAI.EditorTools
             var idx = new int[bw.Length * 4];
             var w = new float[bw.Length * 4];
             Read(bw, idx, w);
-            int changed = PawAI.Pet.TailSkin.Tidy(pos, idx, w, tail.ToArray(), chain, body);
+            int changed = PawAI.Pet.TailSkin.Tidy(pos, idx, w, tail.ToArray(), chain, body) + PawAI.Pet.TailSkin.Fins(pos, mesh.triangles, idx, w, tail.ToArray(), chain);
             if (changed == 0) return;
             mesh.boneWeights = Write(idx, w);
             Debug.Log("[PawAI] " + mesh.name + ": dọn trọng số đuôi loang vào mông (" + changed + " đỉnh)");

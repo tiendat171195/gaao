@@ -151,7 +151,7 @@ namespace PawAI.Pet
             float jump = c.Arc(jumpFrom, 1.3f);
             float reach = Smooth(jumpFrom - 0.02f, jumpFrom + 0.12f, tau) * (1f - Smooth(0.98f, 1.2f, tau));
             p.Crouch += crouch * (stalk ? 1f : 0.9f) + 0.45f * land;
-            if (!stalk && !_tiger) p.Wiggle += MathF.Sin(c.T * 62f) * 8f * Smooth(0.25f, 0.45f, tau) * (1f - Smooth(0.6f, jumpFrom, tau));   // lắc mông
+            if (!stalk && !_tiger) p.Wiggle += MathF.Sin(c.T * 38f) * 11f * Smooth(0.12f, 0.35f, tau) * (1f - Smooth(0.6f, jumpFrom, tau));   // lắc mông
             if (stalk)   // bò sát đất: 2 chân trước nhích từng bước nhỏ
             {
                 float creep = crouch * (1f - Smooth(0.6f, jumpFrom, tau));
@@ -166,7 +166,7 @@ namespace PawAI.Pet
             p.TailWag += 0.8f * crouch;
             p.Leap += (stalk ? 0.55f : 0.48f) * LegH * jump * (_tiger ? 0.85f : 1f);
             p.Reach = Math.Max(p.Reach, reach);
-            p.BodyPitch += -6f * Smooth(jumpFrom, 0.85f, tau) * (1f - reach) + 12f * reach * Smooth(0.85f, 1f, tau);
+            p.BodyPitch += -6f * Smooth(jumpFrom, 0.85f, tau) * (1f - reach) * (1f - Smooth(1.02f, 1.5f, tau)) + 12f * reach * Smooth(0.85f, 1f, tau);
             p.Jaw += 26f * c.Arc(0.85f, 1.25f);
             p.Squash += -0.05f * crouch + 0.04f * jump;
         }

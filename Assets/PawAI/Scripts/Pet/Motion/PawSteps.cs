@@ -19,6 +19,9 @@ namespace PawAI.Pet
             public float Yaw, FromYaw; // hướng bàn chân (độ, thế giới)
             public float W, W0;        // −1 đang đặt; 0..1 đang nhấc; W0 = nhịp lúc bắt đầu nhấc
             public bool Ready;
+            public Vector3 Fix, Shown; // độ lệch còn lại sau khi đổi trạng thái (tan dần, bàn chân không nhảy cóc) / chỗ đã hiện khung trước
+            public float FixYaw, ShownYaw;
+            public int State;
         }
 
         /// <summary>Kết quả 1 chân: chỗ bàn chân (thế giới, y = độ cao nhấc), hướng, độ nhấc 0..1.</summary>
@@ -29,6 +32,7 @@ namespace PawAI.Pet
         }
 
         private readonly Paw[] _p = new Paw[4];
+        private readonly bool[] _was = new bool[4];
         public readonly Out[] Result = new Out[4];
 
         /// <summary>Số chân đang nhấc.</summary>
@@ -51,12 +55,13 @@ namespace PawAI.Pet
         /// <summary>
         /// 1 khung hình. `home(i)` = chỗ đặt chân lúc đứng thẳng nếu thân ở `pos` hướng `yaw`; `go` = đang theo nhịp bước (chân i ở pha phase[i],
         /// `duty` = phần thời gian chạm đất, `hz` nhịp mỗi giây); `reach` = lệch tối đa khỏi chỗ đứng (m); `lift` = cao nhấc (m); `free` = chân không bám đất
-        /// (đang nhảy, bay, nằm): đi theo thân, đặt lại từ đầu khi chạm đất.
+        /// (đang nhảy, bay, nằm): đi theo thân, đặt lại từ đầu khi chạm đất; `settle` = tốc độ trôi êm khi đổi trạng thái (mỗi giây).
         /// </summary>
         public void Step(float dt, Vector3 pos, float yaw, Vector3 vel, float yawRate, Vector3[] home, float[] phase, bool go, float duty, float hz,
-                         float reach, float lift, bool free, List<Solid> solids, float pawRadius)
+                         float reach, float lift, bool free, List<Solid> solids, float pawRadius, float settle = 26f)
         {
             hz = Math.Max(0.4f, hz);
+            for (int i = 0; i < 4; i++) _was[i] = _p[i].Ready;
             float stance = duty / hz, swing = (1f - duty) / hz;
             for (int i = 0; i < 4; i++)
             {
@@ -64,7 +69,7 @@ namespace PawAI.Pet
                 Vector3 now = Place(home[i], pos, yaw);
                 if (!p.Ready || free)
                 {
-                    p = new Paw { At = now, From = now, Yaw = yaw, FromYaw = yaw, W = -1f, Ready = true };
+                    p = new Paw { At = now, From = now, Yaw = yaw, FromYaw = yaw, W = -1f, Ready = true, Fix = p.Fix, Shown = p.Shown, FixYaw = p.FixYaw, ShownYaw = p.ShownYaw, State = p.State };
                     Result[i] = new Out { At = now, Yaw = yaw };
                     continue;
                 }
@@ -109,6 +114,31 @@ namespace PawAI.Pet
                 Vector3 at = Vector3.Lerp(p.From, to, s);
                 at.Y = pos.Y + lift * MathF.Sin(Pi * MathF.Pow(u, 0.85f)) * (go ? 1f : 0.75f);
                 Result[i] = new Out { At = at, Yaw = p.FromYaw + BodyTrack.Wrap(yaw + yawRate * left - p.FromYaw) * s, Swing = Bell(u) };
+            }
+            // vừa đổi trạng thái (nhấc, đặt, dừng bước, rời đất): giữ chỗ đang hiện rồi trôi êm về chỗ mới trong ~0,1 giây
+            float fade = MathF.Exp(-settle * dt);
+            for (int i = 0; i < 4; i++)
+            {
+                ref Paw p = ref _p[i];
+                int state = (free ? 4 : 0) + (go ? 2 : 0) + (p.W >= 0f ? 1 : 0);
+                if (!_was[i])
+                {
+                    p.Fix = Vector3.Zero;
+                    p.FixYaw = 0f;
+                }
+                else if (state != p.State)
+                {
+                    p.Fix = p.Shown + vel * (free ? dt : 0f) - Result[i].At;
+                    p.FixYaw = BodyTrack.Wrap(p.ShownYaw - Result[i].Yaw);
+                    if (p.Fix.LengthSquared() > 0.25f) p.Fix = Vector3.Zero;
+                }
+                p.State = state;
+                p.Fix *= fade;
+                p.FixYaw *= fade;
+                Result[i].At += p.Fix;
+                Result[i].Yaw += p.FixYaw;
+                p.Shown = Result[i].At;
+                p.ShownYaw = Result[i].Yaw;
             }
         }
 

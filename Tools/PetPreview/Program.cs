@@ -111,6 +111,7 @@ namespace PetPreview
             // dọn trọng số đuôi như lúc Unity nhập model (Editor/PetModelPostprocessor)
             int At(string b) => Array.IndexOf(m.Order, b);
             TailSkin.Tidy(m.Pos, m.Bone, m.Weight, Enumerable.Range(0, 6).Select(i => At("tail_" + i)).ToArray(), m.Anchors.Tail, At("body"));
+            TailSkin.Fins(m.Pos, m.Tris, m.Bone, m.Weight, Enumerable.Range(0, 6).Select(i => At("tail_" + i)).ToArray(), m.Anchors.Tail);
             if (!OldRig)
             {
                 var legs = new List<LegRig.Leg>();

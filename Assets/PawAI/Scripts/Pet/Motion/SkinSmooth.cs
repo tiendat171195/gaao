@@ -89,8 +89,10 @@ namespace PawAI.Pet
                 for (int k = 0; k < nbr[i].Length; k++) rate[i][k] /= Math.Max(1e-6f, sum);
             }
             var next = new float[w.Length];
-            for (int r = 0; r < rounds; r++)
+            int[] pair = Pairs(names, out int chest, out int body);
+            for (int r = 0; r < rounds + 8; r++)
             {
+                if (r == rounds) Crotch(w, c, nb, pair, chest, body, nbr, i => pos[first[i]], 1.75f * radius);   // rồi loang thêm vài lượt cho chỗ nối hết gờ
                 for (int i = 0; i < c; i++)
                 {
                     int row = i * nb;
@@ -124,6 +126,71 @@ namespace PawAI.Pet
                 if (top != bones[4 * v] || Math.Abs(was - weights[4 * v]) > 1e-3f) changed++;
             }
             return changed;
+        }
+
+        /// <summary>Mỗi xương thuộc chân nào: 1 / 2 = trước trái / phải, 3 / 4 = sau trái / phải, 0 = không phải chân.</summary>
+        private static int[] Pairs(IReadOnlyList<string> names, out int chest, out int body)
+        {
+            var p = new int[names.Count];
+            chest = body = -1;
+            for (int b = 0; b < p.Length; b++)
+            {
+                string s = names[b] ?? "";
+                if (s == SpeciesBones.Chest) chest = b;
+                else if (s == SpeciesBones.Body) body = b;
+                p[b] = s.StartsWith("leg_fl", StringComparison.Ordinal) ? 1 : s.StartsWith("leg_fr", StringComparison.Ordinal) ? 2
+                     : s.StartsWith("leg_bl", StringComparison.Ordinal) ? 3 : s.StartsWith("leg_br", StringComparison.Ordinal) ? 4 : 0;
+            }
+            return p;
+        }
+
+        /// <summary>
+        /// Da ức / háng nằm giữa 2 chân mà ăn theo CẢ 2 chân thì mỗi bước đi bị kéo toạc: chỗ đó trả hẳn về ngực / hông, rồi trọng số chân
+        /// lớn dần theo quãng đường trên mặt da (`reach` m) nên không có cạnh lưới nào phải gánh hết độ lệch.
+        /// </summary>
+        private static void Crotch(float[] w, int c, int nb, int[] pair, int chest, int body, int[][] nbr, Func<int, Vector3> at, float reach)
+        {
+            var sum = new float[5];
+            var far = new float[c];
+            for (int side = 1; side <= 3; side += 2)
+            {
+                int to = side == 1 ? chest : body;
+                if (to < 0) continue;
+                var open = new SortedSet<(float d, int i)>();
+                for (int i = 0; i < c; i++)
+                {
+                    Array.Clear(sum, 0, 5);
+                    for (int b = 0; b < nb; b++) sum[pair[b]] += w[i * nb + b];
+                    far[i] = Math.Min(sum[side], sum[side + 1]) > 0.1f ? 0f : float.MaxValue;
+                    if (far[i] == 0f) open.Add((0f, i));
+                }
+                while (open.Count > 0)
+                {
+                    (float d, int i) = open.Min;
+                    open.Remove((d, i));
+                    foreach (int j in nbr[i])
+                    {
+                        float x = d + (at(j) - at(i)).Length();
+                        if (x >= far[j] || x >= reach) continue;
+                        if (far[j] < float.MaxValue) open.Remove((far[j], j));
+                        far[j] = x;
+                        open.Add((x, j));
+                    }
+                }
+                for (int i = 0; i < c; i++)
+                {
+                    if (far[i] >= reach) continue;
+                    float k = Math.Min(1f, 1.05f * far[i] / reach), moved = 0f;
+                    int row = i * nb;
+                    for (int b = 0; b < nb; b++)
+                    {
+                        if (pair[b] != side && pair[b] != side + 1) continue;
+                        moved += w[row + b] * (1f - k);
+                        w[row + b] *= k;
+                    }
+                    w[row + to] += moved;
+                }
+            }
         }
 
         private static bool IsHead(string b) => b == SpeciesBones.Head || b == "jaw" || b.StartsWith("ear_", StringComparison.Ordinal) || b.StartsWith("socket_", StringComparison.Ordinal);

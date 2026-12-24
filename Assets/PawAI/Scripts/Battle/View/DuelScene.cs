@@ -154,6 +154,7 @@ namespace PawAI.Battle.View
                                      : ArenaBuilder.BuildClearing(transform, Sim.Config.ArenaRegion, Sim.Config.ArenaRadius);
                 if (tw != null) DuelTowerProps.Build(transform, Sim);
             }
+            ArenaSolids.Set(transform.position, Sim.Pillars);
             _views[Me] = HunterView.Create(transform, _pets, s.Get<EvolutionService>());
             DuelFighter foeF = Sim.Fighters[Foe];
             if (foeF.IsMonster) _mon = MonsterView.Create(transform, foeF.Monster, Mathf.Clamp(tw != null ? tw.Theme.Arena : 0, 0, 4));
@@ -759,7 +760,11 @@ namespace PawAI.Battle.View
             if (_cam != null) _cam.backgroundColor = _camBg0;
         }
 
-        private void OnDestroy() => RestoreFog();
+        private void OnDestroy()
+        {
+            RestoreFog();
+            PawAI.Pet.MotionSolids.Clear();
+        }
 
         // ------------------------------------------------------------------ hết trận
 

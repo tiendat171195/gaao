@@ -101,6 +101,7 @@ namespace PawAI.Battle.View
             transform.position = ArenaPos;
             foreach (MonsterKind k in _session.Plan.Kinds) MonsterSculpt.Warm(k, _session.Plan.Region);
             _scenic = ArenaBuilder.BuildClearing(transform, _session.Plan.Region, _session.Sim.Config.ArenaRadius);
+            ArenaSolids.Set(ArenaPos, _session.Sim.Arena.Obstacles);   // hình bé không đâm đầu / đuôi xuyên cây, đá
             _hunter = HunterView.Create(transform, _pets, s.Get<EvolutionService>());
             _hunter.Snap(_session.Sim.Hunter);
             _glow = GlowFx.Create(transform);
@@ -801,7 +802,11 @@ namespace PawAI.Battle.View
             if (_cam != null) _cam.backgroundColor = _camBg0;
         }
 
-        private void OnDestroy() => RestoreFog();
+        private void OnDestroy()
+        {
+            RestoreFog();
+            PawAI.Pet.MotionSolids.Clear();
+        }
 
         /// <summary>Camera nghiêng thấp đi theo bé (giữ phần lớn bãi trong khung), rung khi đòn mạnh.</summary>
         private void LateUpdate()

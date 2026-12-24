@@ -22,6 +22,9 @@ namespace PawAI.Pet
         /// <summary>Ngoài ống, trọng số đuôi giảm dần về 0 trong quãng bấy nhiêu phần bán kính.</summary>
         public const float Fade = 0.6f;
 
+        /// <summary>Da mông chỉ có thể nằm cạnh mấy đốt đầu; qua khỏi đây mà nằm ngoài ống thì là vây, lửa, nơ của đuôi.</summary>
+        public const float ButtEnd = 1.6f;
+
         /// <summary>Cần ít nhất bấy nhiêu đỉnh ở các đốt giữa mới đo được ống đuôi (ít hơn: không đụng tới).</summary>
         public const int MinTubeVerts = 20;
 
@@ -48,7 +51,7 @@ namespace PawAI.Pet
                 if (tw <= 1e-4f) continue;
                 float d = Distance(pos[v], chain, out float along);
                 float allow = radius * (1f + RootFlare * Clamp01(1f - along / FlareSegments));
-                float f = Smooth(Clamp01((d - allow) / (Fade * radius)));
+                float f = Smooth(Clamp01((d - allow) / (Fade * radius))) * (1f - Smooth(Clamp01((along - ButtEnd) / 0.7f)));   // xa mông: đó là vây / lửa ở đuôi, vẫn của đuôi
                 if (f <= 1e-4f) continue;
 
                 acc.Clear();
@@ -65,6 +68,99 @@ namespace PawAI.Pet
                 changed++;
             }
             return changed;
+        }
+
+        /// <summary>
+        /// Vây đuôi, chóp lửa (mảng da nhô hẳn ra ngoài ống đuôi) đi cứng theo đúng đốt nó mọc ra: bộ gắn xương tự động chia mỗi góc vây cho 1 đốt khác nhau,
+        /// đuôi cuộn là vây bị vặn thành sợi mảnh. `tris` = tam giác của lưới. Trả về số đỉnh đã đổi.
+        /// </summary>
+        public static int Fins(IReadOnlyList<Vector3> pos, IReadOnlyList<int> tris, int[] bones, float[] weights, int[] tail, IReadOnlyList<Vector3> chain)
+        {
+            int n = pos?.Count ?? 0;
+            if (n == 0 || tris == null || tail == null || tail.Length < 3 || chain == null || chain.Count < tail.Length + 1) return 0;
+            float radius = Core(pos, bones, weights, tail, chain);
+            if (radius <= 0f) return 0;
+            // đỉnh trùng chỗ (đường may UV) coi như 1
+            var seat = new Dictionary<(int, int, int), int>();
+            var up = new int[n];
+            for (int v = 0; v < n; v++)
+            {
+                var key = ((int)MathF.Round(pos[v].X * 5000f), (int)MathF.Round(pos[v].Y * 5000f), (int)MathF.Round(pos[v].Z * 5000f));
+                if (seat.TryGetValue(key, out int s)) up[v] = s;
+                else seat[key] = up[v] = v;
+            }
+            var far = new float[n];   // 0 = trong ống, 1 = hẳn ngoài vây
+            for (int v = 0; v < n; v++)
+            {
+                float tw = 0f;
+                for (int k = 0; k < 4; k++)
+                    if (IsTail(bones[4 * v + k], tail)) tw += weights[4 * v + k];
+                if (tw < 0.5f) continue;
+                float d = Distance(pos[v], chain, out float along);
+                if (along > ButtEnd) far[v] = Smooth(Clamp01((d - 1.35f * radius) / (0.6f * radius)));
+            }
+            var root = new int[n];
+            for (int v = 0; v < n; v++) root[v] = up[v];
+            int Find(int a)
+            {
+                while (root[a] != a) a = root[a] = root[root[a]];
+                return a;
+            }
+            for (int t = 0; t + 2 < tris.Count; t += 3)
+                for (int e = 0; e < 3; e++)
+                {
+                    int a = tris[t + e], b = tris[t + (e + 1) % 3];
+                    if (far[a] > 0f && far[b] > 0f) root[Find(a)] = Find(b);
+                }
+            // chỗ vây nối vào ống: đỉnh vừa ra khỏi ống bỏ phiếu xem vây mọc từ đốt nào
+            var votes = new Dictionary<int, float[]>();
+            for (int v = 0; v < n; v++)
+            {
+                if (far[v] <= 0f) continue;
+                int c = Find(v);
+                if (!votes.TryGetValue(c, out float[] vote)) votes[c] = vote = new float[tail.Length];
+                float near = 1.02f - far[v];
+                for (int k = 0; k < 4; k++)
+                {
+                    int s = Array.IndexOf(tail, bones[4 * v + k]);
+                    if (s >= 0) vote[s] += weights[4 * v + k] * near * near;
+                }
+            }
+            int changed = 0;
+            var acc = new Dictionary<int, float>(8);
+            for (int v = 0; v < n; v++)
+            {
+                if (far[v] <= 0f) continue;
+                float[] vote = votes[Find(v)];
+                int best = 0;
+                for (int s = 1; s < vote.Length; s++)
+                    if (vote[s] > vote[best]) best = s;
+                acc.Clear();
+                for (int k = 0; k < 4; k++)
+                {
+                    float w = weights[4 * v + k] * (1f - far[v]);
+                    if (w > 0f) acc[bones[4 * v + k]] = (acc.TryGetValue(bones[4 * v + k], out float o) ? o : 0f) + w;
+                }
+                acc[tail[best]] = (acc.TryGetValue(tail[best], out float t0) ? t0 : 0f) + far[v];
+                Write(acc, bones, weights, v);
+                changed++;
+            }
+            return changed;
+        }
+
+        /// <summary>Bán kính lõi đuôi (trung vị, không để vây kéo lên).</summary>
+        private static float Core(IReadOnlyList<Vector3> pos, int[] bones, float[] weights, int[] tail, IReadOnlyList<Vector3> chain)
+        {
+            var d = new List<float>();
+            for (int v = 0; v < pos.Count; v++)
+            {
+                if (weights[4 * v] < 0.5f || !IsTail(bones[4 * v], tail)) continue;
+                float x = Distance(pos[v], chain, out float along);
+                if (along > ButtEnd && along < tail.Length - 1) d.Add(x);
+            }
+            if (d.Count < MinTubeVerts) return 0f;
+            d.Sort();
+            return d[d.Count / 2];
         }
 
         /// <summary>Bán kính ống đuôi đo từ đỉnh có xương chính là các đốt giữa (bỏ đốt gốc — chỗ loang — và đốt chóp); 0 = không đo được.</summary>

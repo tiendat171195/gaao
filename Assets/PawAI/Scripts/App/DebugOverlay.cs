@@ -375,7 +375,7 @@ namespace PawAI.App
             GUILayout.EndHorizontal();
         }
 
-        private int _idleTry, _attackTry;
+        private int _idleTry, _attackTry, _jumpTry;
         private bool _guardTry;
         private static int _habitTry;
         private static PetDna _realDna;
@@ -432,6 +432,22 @@ namespace PawAI.App
                 {
                     _guardTry = !_guardTry;
                     sa.SetGuard(_guardTry ? 1f : 0f);
+                }
+                GUILayout.EndHorizontal();
+            }
+
+            if (sa?.Motion is FelineMotion cat)   // 24/12: xem từng kiểu nằm / nhảy / cào, lông và gió
+            {
+                GUILayout.Label($"Nằm: {(cat.RestWish < 0 ? "tự chọn" : ((FelineMotion.RestStyle)cat.RestWish).ToString())} · lông {sa.FurLayers} lớp" + (FurShell.Force >= 0 ? " (ép)" : "") +
+                                $" · da rung {cat.FleshOffset * 1000f:0} mm · né vật {cat.Pushed * 100f:0} cm", _small);
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Kiểu nằm ▶", _button)) cat.RestWish = cat.RestWish >= 4 ? -1 : cat.RestWish + 1;
+                if (GUILayout.Button("Kiểu nhảy ▶", _button)) cat.PlayHop((CreatureMotion.JumpKind)(_jumpTry++ % 5));
+                if (GUILayout.Button("Cào", _button)) sa.PlayAttack(AttackMotion.ClawSwipe, 0.31f);
+                if (GUILayout.Button("Lớp lông ▶", _button))
+                {
+                    int[] n = { -1, 0, 5, 8, 12 };   // −1 = tự chọn theo khoảng cách + máy
+                    FurShell.Force = n[(Array.IndexOf(n, FurShell.Force) + 1) % n.Length];
                 }
                 GUILayout.EndHorizontal();
             }

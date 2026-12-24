@@ -62,6 +62,11 @@ namespace PetPreview
                 }
             }
             if ((bool?)f["log"] ?? false) Depths(a, shots);
+            if ((bool?)f["pops"] ?? false)   // chỉ đo, không xuất cảnh
+            {
+                Pops(name, a, shots);
+                return;
+            }
             if (fps > 0f) Movie(outDir, name, scene, a, shots);
             else Strip(outDir, name, scene, a, shots);
         }
@@ -116,6 +121,7 @@ namespace PetPreview
             for (int i = 0; i < 6; i++) { Vector3 p = a.Cm.ToWorld(a.Cm.Rig.WorldPos[a.Cm.Rig["tail_" + i]]); o += "  (" + p.X.ToString("0.00") + " " + p.Y.ToString("0.00") + " " + p.Z.ToString("0.00") + ")"; }
             Console.WriteLine(o);
             o = "    chân";
+            Console.WriteLine("    đầu r " + a.Cm.Fit.HeadRadius.ToString("0.000") + "  nửa thân " + a.Cm.Fit.HalfWidth.ToString("0.000") + "  bụng " + a.Cm.Fit.BellyY.ToString("0.000"));
             foreach (string b in new[] { "leg_bl_lower", "leg_bl_hock", "leg_bl_foot", "leg_br_lower", "leg_br_hock", "leg_br_foot", "leg_fl_lower", "leg_fl_foot" }) o += "  " + b.Substring(4) + " " + a.Cm.ToWorld(a.Cm.Rig.WorldPos[a.Cm.Rig[b]]).Y.ToString("0.000") + "/" + a.Cm.Rig.Rest[a.Cm.Rig[b]].Y.ToString("0.000");
             Console.WriteLine(o);
         }
@@ -206,6 +212,62 @@ namespace PetPreview
                 }
                 Console.WriteLine("  t " + s.T.ToString("0.00") + "  vật cứng " + (worst * 1000f).ToString("0") + " mm (" + at + ")   đất " + (low * 1000f).ToString("0") + " mm (" + lowAt + ")");
             }
+        }
+
+        /// <summary>
+        /// "pops": true (kèm "fps": 60) = soi lỗi cử động: giật (1 khung đi xa gấp 3 khung trước lẫn khung sau) và da kéo giãn (cạnh lưới dài gấp mấy lần lúc nghỉ).
+        /// </summary>
+        private static void Pops(string name, Actor a, List<Shot> shots)
+        {
+            var world = shots.Select(s =>
+            {
+                Quaternion q = MotionMath.Euler(0f, s.Yaw, 0f);
+                return s.P.Select(p => s.Pos + MotionMath.Rotate(q, p)).ToArray();
+            }).ToList();
+            float worst = 0f, when = 0f, stretch = 1f, stretchAt = 0f;
+            string bone = "-", skin = "-";
+            for (int k = 3; k < world.Count; k++)
+                for (int v = 0; v < world[k].Length; v += 3)
+                {
+                    float d0 = Vector3.Distance(world[k - 2][v], world[k - 3][v]), d1 = Vector3.Distance(world[k - 1][v], world[k - 2][v]), d2 = Vector3.Distance(world[k][v], world[k - 1][v]);
+                    float jump = d1 - 3f * MathF.Max(d0, d2);
+                    if (jump <= worst) continue;
+                    worst = jump;
+                    when = shots[k - 1].T;
+                    bone = a.M.Order[a.M.Bone[4 * v]];
+                }
+            for (int k = 0; k < shots.Count; k += 4)
+                for (int t = 0; t + 2 < a.M.Tris.Length; t += 3)
+                    for (int e = 0; e < 3; e++)
+                    {
+                        int i = a.M.Tris[t + e], j = a.M.Tris[t + (e + 1) % 3];
+                        float rest = MathF.Max(0.012f, Vector3.Distance(a.D.Pos[i], a.D.Pos[j])), now = Vector3.Distance(shots[k].P[i], shots[k].P[j]) / rest;
+                        if (now <= stretch) continue;
+                        stretch = now;
+                        stretchAt = shots[k].T;
+                        skin = a.M.Order[a.M.Bone[4 * i]];
+                    }
+            if (Environment.GetEnvironmentVariable("TRACE") is string tr && tr.Length > 0)   // quãng đi mỗi khung của 1 điểm da thuộc xương `tr` quanh lúc bật
+            {
+                int v = Enumerable.Range(0, world[0].Length).First(i => a.M.Order[a.M.Bone[4 * i]] == tr && a.M.Weight[4 * i] > 0.8f);
+                Console.WriteLine("  " + name + " " + tr + ": " + string.Join(" ", Enumerable.Range(1, world.Count - 1).Where(k => MathF.Abs(shots[k].T - when) < 0.1f)
+                    .Select(k => shots[k].T.ToString("0.00") + "=" + ((world[k][v] - world[k - 1][v]) * 1000f).ToString("0"))));
+            }
+            if (Environment.GetEnvironmentVariable("EDGES") == "1")
+            {
+                string Skin(int v) => string.Join("+", Enumerable.Range(0, 4).Where(k => a.M.Weight[4 * v + k] > 0.02f).Select(k => a.M.Order[a.M.Bone[4 * v + k]] + a.M.Weight[4 * v + k].ToString("0.00")));
+                Shot s = shots.OrderBy(x => MathF.Abs(x.T - stretchAt)).First();
+                var bad = new List<(float r, int i, int j)>();
+                for (int t = 0; t + 2 < a.M.Tris.Length; t += 3)
+                    for (int e = 0; e < 3; e++)
+                    {
+                        int i = a.M.Tris[t + e], j = a.M.Tris[t + (e + 1) % 3];
+                        if (i < j) bad.Add((Vector3.Distance(s.P[i], s.P[j]) / MathF.Max(0.012f, Vector3.Distance(a.D.Pos[i], a.D.Pos[j])), i, j));
+                    }
+                Console.WriteLine("  cạnh giãn > 2,5 lần: " + bad.Count(b => b.r > 2.5f) + " / " + bad.Count);
+                foreach ((float r, int i, int j) in bad.OrderByDescending(b => b.r).Take(8)) Console.WriteLine($"  x{r:0.0}  {a.D.Pos[i]:0.000} {Skin(i)}  |  {a.D.Pos[j]:0.000} {Skin(j)}");
+            }
+            Console.WriteLine("POP " + name + "|" + (worst * 1000f).ToString("0") + "|" + when.ToString("0.00") + "|" + bone + "|" + stretch.ToString("0.0") + "|" + stretchAt.ToString("0.00") + "|" + skin);
         }
 
         // ---------------------------------------------------------------- xuất cảnh

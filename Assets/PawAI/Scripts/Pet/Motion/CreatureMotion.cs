@@ -518,6 +518,9 @@ namespace PawAI.Pet
             Rig.Fk();
             if (HasWeight)
             {
+                _ease ??= new PoseEase(Rig.Names);
+                if (Track.Jumped) _ease.Reset();
+                if (_ease.Step(Rig, dt, !Attacking && !Jump.Flying && MoveBlend < 0.05f && (p.Lie > 0.01f || p.Sit > 0.01f || p.Belly > 0.01f || MathF.Abs(p.RollSide) > 2f))) Rig.Fk();
                 Avoid(dt);
                 Flesh(dt, ref p);
             }
@@ -599,6 +602,11 @@ namespace PawAI.Pet
 
         // ---------------------------------------------------------------- thịt mềm
 
+        private PoseEase _ease;
+
+        /// <summary>Số lần khớp bị đỡ cho khỏi giật (test / bảng DEV đọc).</summary>
+        public int PopsCaught => _ease?.Caught ?? 0;
+
         private FleshSprings _flesh;
         protected Func<Vector3, Vector3> World, Model;
 
@@ -621,7 +629,7 @@ namespace PawAI.Pet
         protected FleshSprings Springs => _flesh;
 
         /// <summary>Nằm ngửa: lăn thân bấy nhiêu độ (gần ngửa hẳn, hơi nghiêng cho camera thấy mặt).</summary>
-        protected virtual float BellyRoll => HardBack ? 98f : 165f;
+        protected virtual float BellyRoll => HardBack ? 98f : Fit != null && Fit.HeadRadius > 1.5f * Fit.BellyY ? 122f : 165f;   // bé con chân ngắn, đầu to: ngửa hẳn thì đầu lún, nên nằm nghiêng ngửa
 
         /// <summary>Lưng / đầu có vây, vương miện: không lăn ngửa hẳn (ModelCatalog.HardBack).</summary>
         public bool HardBack;
