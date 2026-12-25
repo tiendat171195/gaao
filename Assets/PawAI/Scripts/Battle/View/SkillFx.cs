@@ -107,13 +107,13 @@ namespace PawAI.Battle.View
                 case SkillLook.Tsunami:
                 case SkillLook.Deluge:
                 case SkillLook.WaterVortex:
-                    return SoundId.Splash;
+                    return SoundId.WaterHit;
                 case SkillLook.Ray:
                 case SkillLook.Pillar:
                 case SkillLook.Judgement:
                 case SkillLook.Heaven:
                 case SkillLook.Prism:
-                    return SoundId.Zap;
+                    return SoundId.LightHit;
                 case SkillLook.Claw:
                 case SkillLook.Clones:
                 case SkillLook.BlackHole:
@@ -122,7 +122,7 @@ namespace PawAI.Battle.View
                     return SoundId.DarkWhoosh;
                 case SkillLook.ClawSlash:   // Phase 20: chiêu theo loài
                 case SkillLook.FeatherVolley:
-                    return SoundId.Swish;
+                    return SoundId.Claw;
                 case SkillLook.PounceImpact:
                     return SoundId.Pounce;
                 case SkillLook.Roar:
@@ -158,18 +158,18 @@ namespace PawAI.Battle.View
                 case SkillLook.DiveStrike:
                     return SoundId.Boom;
                 case SkillLook.WaterVortex:
-                    return SoundId.Splash;
+                    return SoundId.WaterHit;
                 case SkillLook.Prism:
-                    return SoundId.Chime;
+                    return SoundId.LightHit;
                 case SkillLook.SpinShield:
                     return SoundId.Anvil;
                 case SkillLook.Bubble:
-                    return SoundId.Pop;
+                    return SoundId.SplashBig;
                 case SkillLook.WaterJet:
-                    return SoundId.Splash;
+                    return SoundId.WaterHit;
                 case SkillLook.Ray:
                 case SkillLook.Pillar:
-                    return SoundId.Chime;
+                    return SoundId.LightHit;
                 case SkillLook.Spikes:
                     return SoundId.Block;
                 case SkillLook.Hammer:
@@ -186,9 +186,9 @@ namespace PawAI.Battle.View
                     return SoundId.Block;
                 case SkillLook.VenomFang:
                 case SkillLook.FeatherVolley:
-                    return SoundId.Pop;
+                    return SoundId.HitLight;
                 case SkillLook.Gaze:
-                    return SoundId.Chime;
+                    return SoundId.LightHit;
                 default:
                     return null;
             }

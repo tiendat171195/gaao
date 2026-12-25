@@ -4,6 +4,7 @@ using PawAI.Core.Unity;
 using PawAI.Garden;
 using PawAI.Garden.Scenery;
 using PawAI.Pet;
+using PawAI.Pet.View;
 using UnityEngine;
 using NVec2 = System.Numerics.Vector2;
 using NVec3 = System.Numerics.Vector3;
@@ -687,7 +688,7 @@ namespace PawAI.Walk.View
             _told = true;
             _echoes = 0;
             _echo = 0.75f;
-            Sfx.Play(SoundId.CatMeow, 0.6f);
+            PetVoicePlayer.Play(VoiceMood.Talk, 0.6f);
             Vector3 p = H.PetFeet() + Vector3.up * 0.5f + Fwd * 0.4f;
             H.Fx.Ring(p, new Color(1f, 0.97f, 0.88f, 0.4f), 0.2f, 1.6f, 1f);
             return true;
@@ -697,7 +698,7 @@ namespace PawAI.Walk.View
         private void Echo()
         {
             _echoes++;
-            Sfx.Again(SoundId.CatMeow, 0.3f / _echoes, 1f, _echoes % 2 == 0 ? 0.5f : -0.5f);
+            PetVoicePlayer.Echo(0.3f / _echoes, _echoes % 2 == 0 ? 0.5f : -0.5f);
             Vector3 p = H.PetFeet() + Vector3.up * (0.8f + 0.5f * _echoes) + Fwd * (3f + 5f * _echoes) + Side * (_echoes % 2 == 0 ? 2f : -2f);
             H.Fx.Ring(p, new Color(1f, 0.97f, 0.88f, 0.3f), 0.5f, 2.6f + _echoes, 1.4f);
             if (_echoes == 1) H.Birds();

@@ -592,7 +592,7 @@ namespace PawAI.Garden.View
                 FlyingFruit.Launch(transform, at, at + new Vector3(0f, 0.5f, 0f), Prim.Hex("#8BCF3F"), 0f);
             }
             LeafPuff(plot, 3, Leaf);
-            Sfx.Play(SoundId.Pop, 0.45f, 1.3f);
+            Sfx.Play(SoundId.PlantPop, 0.45f, 1.15f);
         }
 
         /// <summary>Bé vồ hụt: sâu búng mình bò vội sang chỗ khác trên luống, lá rung.</summary>
@@ -627,7 +627,7 @@ namespace PawAI.Garden.View
                     if (grew)
                     {
                         pv.Crop.gameObject.AddComponent<PopIn>();   // vừa lớn thêm 1 bậc: cây bật lên
-                        if (stage != PlotStage.Seeded) Sfx.PlayVaried(stage == PlotStage.Ripe ? SoundId.Pop : SoundId.Sprout, 0.35f);
+                        if (stage != PlotStage.Seeded) Sfx.PlayVaried(stage == PlotStage.Ripe ? SoundId.PlantPop : SoundId.Sprout, 0.35f);
                         if (stage == PlotStage.Sprout) LeafPuff(i, 6, LeafLight);   // mầm nhú: lá non lấp lánh
                     }
                 }
@@ -716,7 +716,7 @@ namespace PawAI.Garden.View
             }
             if (_farm.Water(plot) != FarmResult.Ok) return;
             Tend(plot);
-            Sfx.Play(SoundId.Splash, 0.25f, 1.25f);
+            Sfx.Play(SoundId.WaterPour, 0.45f);
             Refresh(false);
             GardenUi.Toast("Đã tưới luống " + (plot + 1) + ": " + def.Name + " lớn nhanh gấp đôi trong " + Hours(_farm.Config.WaterHours) +
                            " tới · chín sau " + Span(_farm.TimeToRipe(plot)), 3f);
@@ -795,8 +795,8 @@ namespace PawAI.Garden.View
             for (int i = 0; i < count; i++)
                 if (PropFly.Launch(PropCatalog.CropSlot(def.Kind), transform, from, () => into, 0.8f, i * 0.12f, 1.6f, size: BasketPile.Scale(def.Kind)) == null)   // model quả ngoài bay vào giỏ
                     FlyingFruit.Launch(transform, from, into, FruitColors[(int)def.Kind], i * 0.12f);
-            Sfx.Play(SoundId.Pop, 0.45f);
-            Sfx.Play(SoundId.Treasure, 0.35f, 1.1f);
+            Sfx.Play(SoundId.PlantPop, 0.5f);
+            Sfx.Play(SoundId.Success, 0.45f);
             Refresh(false);
             PetController pet = _pet();
             if (pet != null && pet.IsFree && Vector3.Distance(pet.transform.position, _plots[plot].Root.position) < 10f) pet.Cheer(1);
@@ -919,8 +919,8 @@ namespace PawAI.Garden.View
                 return;
             }
             Refresh(false);
-            Sfx.Play(SoundId.Pop, 0.4f);
-            Sfx.Play(SoundId.Chime, 0.45f, 1.1f);
+            Sfx.Play(SoundId.Bubble, 0.5f, 0.8f);
+            Sfx.Play(SoundId.Success, 0.5f);
             Vector3 top = (_pot != null && _pot.gameObject.activeSelf ? _pot.position : _basket.position) + Vector3.up * 0.3f;
             for (int i = 0; i < 4; i++) SteamPuff.Launch(transform, top, i * 0.18f);
             DishDef def = _kitchen.Def(dish);

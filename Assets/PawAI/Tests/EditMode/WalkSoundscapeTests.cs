@@ -1,7 +1,5 @@
-using System;
 using System.Numerics;
 using NUnit.Framework;
-using PawAI.Core.Audio;
 using PawAI.Garden;
 
 namespace PawAI.Tests
@@ -71,62 +69,6 @@ namespace PawAI.Tests
             Assert.Greater(pine.Pecker, 0.3f);
             Assert.AreEqual(0f, On(3, 40f, night: 1f).Dove);
             Assert.AreEqual(0f, On(3, 40f, rain: 1f).Pecker);
-        }
-
-        [Test]
-        public void Dove_And_Woodpecker_Sound_Like_Notes_And_Knocks()
-        {
-            float[] dove = SoundSynth.Sound(SoundId.Dove), peck = SoundSynth.Sound(SoundId.Pecker);
-            // cu gáy: 4 tiếng tách nhau bằng khoảng lặng; gõ kiến: tràng nhiều nhát dồn dập rồi tắt
-            Assert.AreEqual(4, Bursts(dove, 0.05f, 0.05f), "số tiếng cu gáy");
-            Assert.Greater(Peaks(peck, 0.12f, 0.03f), 9, "số nhát gõ kiến");
-            float head = Energy(peck, 0f, 0.5f), tail = Energy(peck, 0.8f, 0.5f);
-            Assert.Greater(head, tail * 6f, "tràng gõ phải nhỏ dần");
-        }
-
-        private static float Energy(float[] b, float from, float len)
-        {
-            float e = 0f;
-            for (int i = (int)(from * SoundSynth.Rate); i < Math.Min(b.Length, (int)((from + len) * SoundSynth.Rate)); i++) e += b[i] * b[i];
-            return e;
-        }
-
-        /// <summary>Số cụm tiếng: đường bao vượt `level`, cách nhau ít nhất `gap` giây im.</summary>
-        private static int Bursts(float[] b, float level, float gap)
-        {
-            int n = 0;
-            float quiet = 99f, dt = 1f / SoundSynth.Rate;
-            foreach (float v in b)
-            {
-                if (Math.Abs(v) > level)
-                {
-                    if (quiet > gap) n++;
-                    quiet = 0f;
-                }
-                else quiet += dt;
-            }
-            return n;
-        }
-
-        /// <summary>Số đỉnh năng lượng (cửa sổ 6 ms) cao hơn `level` × đỉnh lớn nhất và cách nhau ≥ `gap` giây.</summary>
-        private static int Peaks(float[] b, float level, float gap)
-        {
-            int w = (int)(0.006f * SoundSynth.Rate), count = b.Length / w, n = 0;
-            var e = new float[count];
-            float top = 0f, last = -9f;
-            for (int i = 0; i < count; i++)
-            {
-                for (int k = 0; k < w; k++) e[i] += b[i * w + k] * b[i * w + k];
-                top = Math.Max(top, e[i]);
-            }
-            for (int i = 1; i + 1 < count; i++)
-            {
-                float t = i * 0.006f;
-                if (e[i] < top * level * level || e[i] < e[i - 1] || e[i] <= e[i + 1] || t - last < gap) continue;
-                last = t;
-                n++;
-            }
-            return n;
         }
     }
 }

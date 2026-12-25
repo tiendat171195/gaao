@@ -176,6 +176,7 @@ namespace PawAI.Pet.View
         private AvatarPose _pose;
         private Vector3? _lookAt;
         internal PetPreview.Film.Actor Live { get; private set; }
+        public System.Collections.Generic.List<BodyTouch> Touches => Live?.Cm?.Touches;
 
         private static System.Numerics.Vector3 N(Vector3 v) => new System.Numerics.Vector3(v.x, v.y, v.z);
         private Vector3 BoneAt(string name, Vector3 otherwise)

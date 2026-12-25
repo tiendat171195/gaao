@@ -846,6 +846,9 @@ namespace PawAI.Core.Unity
         public static void Again(Audio.SoundId id, float volume, float pitch = 1f, float pan = 0f) { }
         public static void Music(Audio.MusicId id, float volume = 1f) { }
         public static void Loop(Audio.LoopId id, bool on, float volume = 1f) { }
+        public static void Loop(Audio.LoopId id, bool on, float volume, float pitch) { }
+        public static void Note(Audio.SoundId id, int step, float volume, float pan = 0f) { }
+        public static void Duck(float amount, float seconds) { }
         public static void Night(float night, float birds) { }
     }
 }

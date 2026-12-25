@@ -432,13 +432,13 @@ namespace PawAI.Battle.View
                     return SoundId.Boom;
                 case HuntLook.Pillar:
                 case HuntLook.Ray:
-                    return SoundId.Zap;
+                    return SoundId.LightHit;
                 case HuntLook.Hammer:
                 case HuntLook.Fortress:
                     return SoundId.Anvil;
                 case HuntLook.WaterJet:
                 case HuntLook.Bubble:
-                    return SoundId.Splash;
+                    return SoundId.WaterHit;
                 default:
                     return null;
             }
@@ -581,13 +581,13 @@ namespace PawAI.Battle.View
                 {
                     Vector3 c = W(e.X, e.Y, 0.5f);
                     if (_moves.ShotBurst(ShotStyle((HuntLook)e.Value), c, e.Amount))
-                        Sfx.PlayVaried((HuntLook)e.Value == HuntLook.Bubble ? SoundId.Splash : SoundId.Boom, 0.45f, 0.1f);
+                        Sfx.PlayVaried((HuntLook)e.Value == HuntLook.Bubble ? SoundId.SplashBig : SoundId.Boom, 0.45f, 0.1f);
                     else if ((HuntLook)e.Value == HuntLook.Bubble)
                     {
                         _g.Ring(c, _pal.Core, 0.5f, e.Amount * 2f, 0.2f);
                         _g.Emit(new Glow { Pos = c, Size = 0.8f, EndSize = e.Amount * 2.4f, Life = 0.4f, Color = _pal.Core, EndColor = GlowFx.Hdr(_pal.Main, 0.4f), Shape = GlowShape.Splash, Angle = Random.Range(0f, 360f), Opacity = 0.3f });
                         _g.Burst(c, _pal.Core, 20, 3f, 0.09f, 0.6f, _pal.Main, 9f, 0.6f, opacity: 0.35f);
-                        Sfx.PlayVaried(SoundId.Pop, 0.5f, 0.1f);
+                        Sfx.Play(SoundId.Bubble, 0.6f, 0.8f);
                     }
                     else
                     {

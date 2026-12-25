@@ -356,7 +356,7 @@ namespace PawAI.Garden.View
             ToiletData d = _toilet.Data;
             int i = d != null ? d.Mess.IndexOf(mv.Data) : -1;
             if (i < 0 || !_toilet.Clean(i)) return;
-            Sfx.Play(SoundId.Pop, 0.4f, 1.2f);
+            Sfx.Play(SoundId.Rake, 0.35f, 1.15f); Sfx.Play(SoundId.Sparkle, 0.3f);
             Vector3 p = mv.Root.position;
             FlyingFruit.Launch(transform, p + Vector3.up * 0.1f, p + Vector3.up * 0.7f, new Color(1f, 0.97f, 0.8f), 0f);
             Destroy(mv.Root.gameObject);

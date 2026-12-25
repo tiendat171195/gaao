@@ -80,7 +80,7 @@ namespace PawAI.Garden.View
             Towel().Rub(transform, back, hand, _towelScale);
             if (passes <= 0 || wet <= 0f) return;
             bool dried = _bath.TowelRub(TowelPerPass * passes, back);
-            if (UnityEngine.Random.value < 0.5f) Sfx.PlayVaried(SoundId.BushRustle, 0.12f, 0.15f);   // khăn bông sột soạt trên lông
+            if (UnityEngine.Random.value < 0.5f) Sfx.Play(SoundId.StrokeFur, 0.4f, 0.9f);   // khăn bông sột soạt trên lông
             if (!dried) return;
             // khô hẳn: lông xù bông, bé sướng
             _fx.Hearts(3);

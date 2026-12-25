@@ -97,7 +97,7 @@ namespace PawAI.Battle.View
             if (_stroke.Dry && !dry)
             {
                 _hud.InkDry();
-                Sfx.Play(SoundId.Pop, 0.25f, 0.8f);
+                Sfx.Play(SoundId.UiTap, 0.4f, 0.85f);
             }
         }
 
@@ -123,14 +123,14 @@ namespace PawAI.Battle.View
             int cut = _fx.PlotCut.Count, roped = _fx.PlotRoped.Count;
             int fruits = _fx.Plot != null && sim.Pickups.Count > 0 ? sim.Fruits(_fx.Plot) : 0;
             bool loop = _fx.Plot != null && _fx.Plot.Loop && roped > 0;
-            if (cut + fruits > _plotHits) Sfx.Play(SoundId.Chime, 0.22f, 1f + 0.12f * Mathf.Min(8, cut + fruits));
+            if (cut + fruits > _plotHits) Sfx.Note(SoundId.Note, cut + fruits - 1, 0.4f);
             _plotHits = cut + fruits;
-            if (loop && !_wasLoop) Sfx.Play(SoundId.Counter, 0.35f, 1.3f);
+            if (loop && !_wasLoop) Sfx.Play(SoundId.DrawOk, 0.45f);
             _wasLoop = loop;
             int move = sim.LoopMove;
             Shape shape = _fx.Plot != null ? _fx.Plot.Shape : Shape.None;
             int seals = shape != Shape.None ? sim.Waiting(shape) : 0;
-            if (seals > 0 && !_wasSeal) Sfx.Play(SoundId.Counter, 0.35f, 1.5f);
+            if (seals > 0 && !_wasSeal) Sfx.Play(SoundId.Sparkle, 0.45f);
             _wasSeal = seals > 0;
             if (seals > 0) _hud.DrawTag(_finger, "PHÁ " + seals + " ẤN!", ShapeLook.Of(shape));   // nhấc tay lúc này là ấn vỡ
             else if (shape != Shape.None && !loop) _hud.DrawTag(_finger, ShapeLook.Word(shape) + (cut > 0 ? " x" + cut : ""), ShapeLook.Of(shape));
@@ -225,10 +225,10 @@ namespace PawAI.Battle.View
             switch (e.Kind)
             {
                 case HuntEventKind.PathRun:
-                    Sfx.PlayVaried(e.Value == 1 ? SoundId.WhooshQuick : SoundId.WhooshHeavy, 0.42f, 0.08f);
+                    Sfx.Play(e.Value == 1 ? SoundId.Dash : SoundId.WhooshHeavy, 0.48f);
                     break;
                 case HuntEventKind.Slash:   // mỗi con 1 nhịp khựng rất ngắn: nghe / thấy từng nhát
-                    Sfx.Play(SoundId.HitLight, 0.42f, 0.95f + 0.07f * Mathf.Min(9, e.Value));
+                    Sfx.Play(SoundId.Claw, 0.46f, 0.95f + 0.025f * Mathf.Min(9, e.Value)); Sfx.Note(SoundId.Note, e.Value - 1, 0.24f);
                     _freeze = Mathf.Max(_freeze, 0.022f);
                     Shake(0.02f);
                     break;
@@ -262,7 +262,7 @@ namespace PawAI.Battle.View
                     break;
                 case HuntEventKind.Trail:
                     _hud.Big("TRỌN DÃY! Đầy mực", 1f);
-                    Sfx.Play(SoundId.Treasure, 0.45f);
+                    Sfx.Play(SoundId.Success, 0.5f);
                     break;
                 default:
                     OnShapeEvent(e, at, mv);

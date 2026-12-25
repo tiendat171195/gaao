@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using static PawAI.Pet.MotionMath;
 
@@ -177,6 +178,11 @@ namespace PawAI.Pet
 
         /// <summary>Tư thế frame vừa rồi (bảng DEV / test đọc được).</summary>
         public MotionPose Last;
+
+        /// <summary>Thân chạm / rời đất trong khung hình vừa rồi (bước, bật nhảy, đáp, nằm xuống, đứng dậy).</summary>
+        public readonly List<BodyTouch> Touches = new List<BodyTouch>(6);
+
+        protected void Touch(BodyTouchKind kind, float force, int paw = -1) => Touches.Add(new BodyTouch(kind, force, paw));
 
         // ================================================================ trạng thái
 
@@ -422,7 +428,11 @@ namespace PawAI.Pet
                 _perch = Vector3.Lerp(_perch, _perchGoal, 1f - MathF.Exp(-dt * 6f));   // chỗ đậu nhích nhẹ (ghế, đu quay): đi theo
                 return 0f;
             }
+            float was = _jump.T, land = _jump.Ant + _jump.Air, mid = _jump.Ant + 0.5f * _jump.Air;
             _jump.T += dt;
+            if (was < _jump.Ant && _jump.T >= _jump.Ant) Touch(BodyTouchKind.Jump, Clamp01(0.35f + 1.2f * _jump.Height));
+            if (_jump.Kind == JumpKind.Bounce && was < mid && _jump.T >= mid) Touch(BodyTouchKind.Land, 0.3f);
+            if (was < land && _jump.T >= land) Touch(BodyTouchKind.Land, Clamp01(_jump.Fall / 4f));
             float s = _jump.S, lift;
             if (_jump.Kind == JumpKind.Bounce)   // giữa 2 nhịp chân chạm đất: thân lượn qua đáy, không gãy góc
             {
@@ -454,7 +464,11 @@ namespace PawAI.Pet
             Track.Update(dt, Speed, HasWeight ? TurnSpeed : 1e5f);
             // nằm xuống từ từ (hạ mông, rồi hạ ngực), đứng dậy nhanh hơn; đang nhảy vào ổ thì đáp xong mới nằm
             float lieRate = !HasWeight ? 1.4f : Sleep ? (Leaping ? 0f : 0.8f) : Speed > 0.3f ? 2.6f : 1.3f;
+            float slept = SleepBlend;
             SleepBlend = Toward(SleepBlend, Sleep ? 1f : 0f, dt * lieRate);
+            Touches.Clear();
+            if (HasWeight && slept < 0.55f && SleepBlend >= 0.55f) Touch(BodyTouchKind.Lie, 0.6f);        // ngực, hông chạm nệm
+            else if (HasWeight && slept > 0.9f && SleepBlend <= 0.9f) Touch(BodyTouchKind.Rise, 0.4f);    // chống chân dậy
             MoveBlend = Toward(MoveBlend, Clamp01(Speed / MoveRef), dt * 4f);
             Petted = Toward(Petted, Clamp01(PettedGoal), dt * 3f);
             SwimBlend = Toward(SwimBlend, Bathing ? Clamp01(Swim) : 0f, dt * 2.5f);

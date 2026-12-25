@@ -506,12 +506,20 @@ namespace PawAI.Garden
             return false;
         }
 
-        public bool OnCrossing(Vector2 q)
+        public bool OnCrossing(Vector2 q) => OnPlank(q, out _);
+
+        /// <summary>Đang ở trên chỗ qua nước: `wood` = ván gỗ (cầu, sàn gỗ), không thì là đá bước.</summary>
+        public bool OnPlank(Vector2 q, out bool wood)
         {
-            foreach (WalkCrossing c in Crossings)
-                if (SegmentDistance(q, c.A, c.B, out _) < c.Width * 0.5f + 0.2f) return true;
+            wood = true;
             foreach (WalkDeck d in Decks)
                 if (SegmentDistance(q, d.A, d.B, out _) < d.Width * 0.5f + 0.1f) return true;
+            foreach (WalkCrossing c in Crossings)
+                if (SegmentDistance(q, c.A, c.B, out _) < c.Width * 0.5f + 0.2f)
+                {
+                    wood = c.Bridge;
+                    return true;
+                }
             return false;
         }
 

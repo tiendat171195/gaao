@@ -175,7 +175,7 @@ namespace PawAI.Garden.View
                             trail[i].img.color = tint;
                             trail[i] = (trail[i].img, Mathf.Max(trail[i].t, 0.6f));
                         }
-                        Sfx.Play(v.Ok ? SoundId.Chime : SoundId.Wrong, v.Ok ? 0.35f : 0.25f, v.Ok ? 1.2f : 1f);
+                        Sfx.Play(v.Ok ? SoundId.DrawOk : SoundId.UiDeny, v.Ok ? 0.45f : 0.35f);
                         break;
                 }
             };

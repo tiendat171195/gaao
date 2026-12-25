@@ -73,6 +73,7 @@ Game nuôi thú ảo 3D (cảm hứng Tamagotchi): 1 người = 1 thú, chết v
 | Tháp | Leo tháp: 100 tầng đấu 1vs1 với bot (bé nhiễm bóng + quái rừng), 10 chủ đề × luật bãi riêng, trùm mỗi 10 tầng (2 giai đoạn, trùm cuối đổi hệ), sao / thử thách / rương / danh hiệu, bản đồ tháp (GDD G53) | ✅ Logic + test + đo độ khó; chờ bạn thử trong Unity (bật `Features.Tower` hoặc DEV ▸ Săn ▸ Bản đồ tháp) |
 | Trận nhanh | 1vs1 + Leo tháp chỉ còn vuốt né + vẽ 4 hình; bé tự chạy, tự cào chuỗi 3 nhịp; liên chiêu; hiệu ứng mới; cân lại 5 hệ + 100 tầng (GDD G69) | ✅ Logic + test + phim vẽ thử; chờ bạn thử trong Unity + đo fps |
 | Vẽ đường săn | Săn quái kiểu mới, bản thử chương 1: vẽ đường = lao chém cả đàn, 5 hình = 5 đòn, phá ấn trên đầu quái, Bão nét, đàn đông gấp đôi; hoạt cảnh cận mặt khi tung Tuyệt chiêu / Bão nét; kiểu cũ giữ nguyên (GDD G70–G72) | 🔶 Dat chơi thử, thích kiểu vẽ; đã làm khó + dồn dập hơn, chờ thử lại rồi quyết chương 2, 3 |
+| Âm thanh mới | Làm lại toàn bộ: tiếng mèo thật, chạm / vuốt, bước chân theo mặt đất, 6 bài nhạc nền, tiếng phản hồi + trận (GDD G73, thay phần 8.1) | 🔶 Chờ Dat nghe thử trên điện thoại |
 
 ## Kiến trúc thư mục
 
@@ -84,7 +85,7 @@ gaao/                            ← gốc repo = gốc project Unity
 │   │   ├── Pet/    [PawAI.Pet,  C# thuần]   Dna/, Needs/, Health/, Lifecycle/, Evolution/, PetService
 │   │   │   └── View/ [Unity]                 IPetAvatar, Gen1PetAvatar, PlaceholderPetAvatar (thú tạm), PetMoodFx, DnaVisuals,
 │   │   │                                     AccessoryView (phụ kiện)
-│   │   ├── Core/Audio/ [C# thuần]            SoundSynth (tạo nhạc + tiếng bằng code)
+│   │   ├── Core/Audio/ [C# thuần]            SoundBank (danh sách tiếng + nhạc; file ở Resources/Audio)
 │   │   ├── Core/Unity/ [Unity]               MaterialFactory, Prim, VecExt, Sfx (phát âm thanh) — dùng chung cho View
 │   │   ├── Garden/ [PawAI.Garden, C# thuần] GardenLayout, PetBrain, PetExpressionService, CareActionService, PointerGestures,
 │   │   │                                     StrokeTracker (vuốt ve hay dắt), PlayService (trò chơi), DailyService (việc mỗi ngày),

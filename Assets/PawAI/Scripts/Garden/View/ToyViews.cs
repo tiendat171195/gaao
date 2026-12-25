@@ -213,7 +213,7 @@ namespace PawAI.Garden.View
             if (!_wet)
             {
                 _wet = true;
-                Sfx.PlayVaried(SoundId.Splash, 0.45f, 0.1f);
+                Sfx.Play(SoundId.SplashSmall, 0.5f, 0.85f);
             }
             _rb.AddForce(Vector3.up * (9.81f * 2.3f * sub), ForceMode.Acceleration);
             _rb.linearVelocity *= 1f - 0.05f * sub;
@@ -485,7 +485,7 @@ namespace PawAI.Garden.View
             _popT = 0f;
             if (_col != null) _col.enabled = false;
             if (_wait > 0f) return;   // chưa kịp ra khỏi loa
-            Sfx.PlayVaried(SoundId.Pop, 0.45f, 0.15f);
+            Sfx.Play(SoundId.Bubble, 0.6f, UnityEngine.Random.Range(0.85f, 1.25f));
             if (_fx == null) _fx = GlowFx.Create(transform.parent, 80);
             Vector3 c = transform.position;
             var film = new Color(0.8f, 0.95f, 1f);
@@ -656,7 +656,7 @@ namespace PawAI.Garden.View
         {
             if (_machine == null || !_machine.Ready) return;
             _machine.Puff();
-            Sfx.Play(SoundId.Swish, 0.35f, 0.8f);
+            Sfx.Play(SoundId.Bubble, 0.5f, 0.8f);
             for (int i = 0; i < 8; i++)
             {
                 Vector3 vel = BubbleMachineView.Blow * UnityEngine.Random.Range(0.55f, 0.95f) + new Vector3(UnityEngine.Random.Range(-0.5f, 0.5f), UnityEngine.Random.Range(0f, 0.25f), UnityEngine.Random.Range(-0.15f, 0.25f));

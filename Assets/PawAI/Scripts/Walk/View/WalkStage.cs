@@ -176,7 +176,8 @@ namespace PawAI.Walk.View
             SetupCamera();
             // trời đúng giờ + đúng thời tiết của vườn (mốc 4)
             _sky = WalkSkyView.Create(transform, scene, _cam, _services.TryGet(out DayCycle cycle) ? cycle : null,
-                                      _services.TryGet(out WeatherService weather) ? weather : null, () => _pet.Feet, () => _runner.Speed);
+                                      _services.TryGet(out WeatherService weather) ? weather : null, () => _pet.Feet);
+            _pet.Steps.Ground = _ => StepGrounds.Walk(scene.Map, _runner.Pos);
             BuildNooks(scene);
             _rig = new WalkCamera((x, z) => scene.Map.Height(x, z), p => scene.Blocked(new NVec2(p.x, p.y), 0.12f));
             _rig.Snap(_pet.transform.localPosition, ToU(_runner.Facing));
@@ -281,6 +282,7 @@ namespace PawAI.Walk.View
                 seat = new Vector3(st.X, st.Y, st.Z);
             UpdateNooks(dt);
             _pet.Tick(_runner, seat, dt);
+            _pet.Steps.Wet = _sky.Wetness;
             if (_rainLeaf == null && _sky.Rain > 0.25f)   // mưa thì bé ngậm lá sen che đầu
                 _rainLeaf = WalkRainLeaf.Create(transform, _pet.Avatar.HeadAnchor, _pet.Avatar.HeadRadius, () => _pet.Avatar.MouthPosition, _glow);
             if (_rainLeaf != null) _rainLeaf.Tick(_sky.Rain, dt);

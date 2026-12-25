@@ -106,7 +106,7 @@ namespace PawAI.Battle.View
                     _hud.ShapeDone(s);
                     if (n >= 2) _hud.Big("PHÁ x" + n + " ẤN!", 0.8f);
                     FxBurst.Popup(transform, at + Vector3.up * 0.8f, ShapeLook.Word(s) + "!", ShapeLook.Of(s), 0.3f);
-                    Sfx.Play(SoundId.Chime, 0.35f, 1.1f + 0.08f * n);
+                    Sfx.Note(SoundId.DrawOk, n - 1, 0.42f);
                     break;
                 }
                 case HuntEventKind.SealBreak:
@@ -114,7 +114,7 @@ namespace PawAI.Battle.View
                     if (mv != null && Camera.main != null) _hud.SealPop((Shape)e.Value, Camera.main.WorldToScreenPoint(SealPos(mv)), mv.Monster.Def.Boss ? 130f : 92f);
                     if (Time.unscaledTime == _sealSoundAt) break;   // cả nhóm vỡ cùng lúc: 1 tiếng, 1 nhịp khựng
                     _sealSoundAt = Time.unscaledTime;
-                    Sfx.PlayVaried(SoundId.Counter, 0.5f, 0.08f);
+                    Sfx.Play(SoundId.SealBreak, 0.55f);
                     Sfx.PlayVaried(e.Crit ? SoundId.HitCrit : SoundId.HitHeavy, 0.5f, 0.06f);
                     _freeze = Mathf.Max(_freeze, e.Crit ? 0.07f : 0.04f);
                     if (e.Crit && mv != null && mv.Monster.Def.Boss) Punch(0.9f);
@@ -145,22 +145,22 @@ namespace PawAI.Battle.View
                     }
                     break;
                 case HuntEventKind.Zap:
-                    if (e.Value % 2 == 1) Sfx.Play(SoundId.Zap, 0.28f, 1.15f + 0.06f * e.Value);
+                    if (e.Value % 2 == 1) Sfx.Play(SoundId.Zap, 0.3f, 1.05f + 0.04f * e.Value);
                     break;
                 case HuntEventKind.Flow:
-                    if (e.Amount >= 0f && e.Value >= 3) Sfx.Play(SoundId.Chime, 0.22f, 0.9f + 0.09f * e.Value);
+                    if (e.Amount >= 0f && e.Value >= 3) Sfx.Note(SoundId.Note, e.Value - 3, 0.35f);
                     break;
                 case HuntEventKind.StormReady:
                     _hud.Big("BÃO NÉT SẴN SÀNG!", 1.3f);
                     _hud.Hint("Chạm màn rồi quẹt loạn xạ khắp đàn quái!", 3f);
-                    Sfx.Play(SoundId.RageFull, 0.5f, 1.2f);
+                    Sfx.Play(SoundId.RageFull, 0.55f);
                     break;
                 case HuntEventKind.StormStart:
                     Sfx.Play(SoundId.WhooshSpecial, 0.6f);   // chữ "BÃO NÉT!" + tiếng tụ lực nằm trong hoạt cảnh cận mặt (G72)
                     Shake(0.12f);
                     break;
                 case HuntEventKind.StormCut:
-                    Sfx.Play(SoundId.HitLight, 0.34f, 1f + 0.03f * Mathf.Min(24, e.Value));
+                    Sfx.Play(SoundId.Claw, 0.4f, 1f + 0.012f * Mathf.Min(24, e.Value)); Sfx.Note(SoundId.Note, e.Value / 3, 0.2f);
                     Shake(0.025f);
                     break;
                 case HuntEventKind.StormEnd:

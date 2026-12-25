@@ -23,7 +23,7 @@ namespace PawAI.Battle.View
                         if (_burstHints++ < 2) _hud.Hint("Dồn sát viền lâu quá, " + (_opt.FoeName ?? "đối thủ") + " sắp phá vây — vuốt lúc lóe vàng để né chuẩn!", 2.4f);
                         return true;
                     }
-                    if (f.IsMonster && (f.Boss != DuelBossKind.None || f.Monster.Elite)) Sfx.Play(SoundId.WhooshHeavy, 0.35f, 0.7f);   // trùm lấy đà: gầm trầm
+                    if (f.IsMonster && (f.Boss != DuelBossKind.None || f.Monster.Elite)) Sfx.Play(SoundId.MonsterRoar, 0.35f, 1.1f);   // trùm lấy đà: gầm trầm
                     return true;
                 case HuntEventKind.Attack:
                     if (e.Value == (int)MonsterMove.Smash) Sfx.PlayVaried(SoundId.HitHeavy, 0.45f, 0.08f);
@@ -56,7 +56,7 @@ namespace PawAI.Battle.View
                     return true;
                 case HuntEventKind.Summon:
                     _hud.Hint((_opt.FoeName ?? "Trùm") + " gọi thêm quái con!", 1.6f);
-                    Sfx.Play(SoundId.Boing, 0.4f, 0.8f);
+                    Sfx.Play(SoundId.Boing, 0.45f, 0.9f);
                     return true;
                 case HuntEventKind.Spawn:
                 case HuntEventKind.MinionGone:
@@ -65,13 +65,13 @@ namespace PawAI.Battle.View
                     _hud.Big("GIAI ĐOẠN 2!", 1.4f);
                     _hud.Hint((_opt.FoeName ?? "Trùm") + " mạnh lên — cẩn thận đòn mới!", 2.2f);
                     Speak(VillainCue.PhaseTwo, 2.4f, 0.15f);
-                    Sfx.Play(SoundId.RageFull, 0.5f, 0.6f);
+                    Sfx.Play(SoundId.MonsterRoar, 0.65f, 0.85f); Sfx.Play(SoundId.BossIn, 0.5f);
                     _slow = Mathf.Max(_slow, 0.5f);
                     return true;
                 case HuntEventKind.Enrage:
                     _hud.Big((_opt.FoeName ?? "Trùm").ToUpperInvariant() + " NỔI GIẬN!", 1.4f);
                     Speak(VillainCue.Enraged, 2.4f, 0.15f);
-                    Sfx.Play(SoundId.RageFull, 0.45f, 0.75f);
+                    Sfx.Play(SoundId.MonsterRoar, 0.6f, 0.95f);
                     return true;
                 case HuntEventKind.Shift:   // Chúa Tể Bóng Đêm đổi hệ
                 {
@@ -80,7 +80,7 @@ namespace PawAI.Battle.View
                     _hud.Big("ĐỔI HỆ: " + ElementSkills.ElementName(el).ToUpperInvariant(), 1.2f);
                     _hud.SetElements(me.Kit.Element, el);
                     _hud.SetMatchup(DuelElements.Match(me.Kit.Element, el));
-                    Sfx.Play(SoundId.Chime, 0.4f, 0.7f);
+                    Sfx.Play(SoundId.WhooshSpecial, 0.45f);
                     return true;
                 }
             }
@@ -123,9 +123,10 @@ namespace PawAI.Battle.View
                           : his < 0.25f ? "Sắp hạ được rồi — hết giờ là thua đó!" : "Hết giờ là thua — vẽ dồn đòn đi!", 3.5f, true);
             }
             _tick = s;
-            if (s <= 3) Sfx.Play(Court ? SoundId.Drum : SoundId.Chime, Court ? 0.45f : 0.35f, s == 1 ? 1.25f : 1f);
+            if (s <= 3 && Court) Sfx.Play(SoundId.Drum, 0.45f, s == 1 ? 1.25f : 1f);
+            else if (s <= 3) Sfx.Note(SoundId.CountBeat, s == 1 ? 2 : 0, 0.45f);
             if (s <= 3) _arena?.Drum();
-            if (s > 3) Sfx.Play(SoundId.UiTap, 0.45f, s % 2 == 0 ? 0.9f : 0.75f);
+            if (s > 3) Sfx.Play(SoundId.Tick, 0.5f, s % 2 == 0 ? 1f : 0.85f);
         }
 
         /// <summary>Dáng riêng của đối thủ tháp mà hình tự nó không biết (gồng phá vây, nhảy lùi, dấu ! vàng lúc đỡ được).</summary>
@@ -159,19 +160,19 @@ namespace PawAI.Battle.View
             switch (kind)
             {
                 case DuelHazard.Lightning:
-                    Sfx.PlayVaried(SoundId.Zap, 0.55f, 0.08f);
+                    Sfx.Play(SoundId.Thunder, 0.55f);
                     break;
                 case DuelHazard.Lava:
                     Sfx.PlayVaried(SoundId.FireRoar, 0.4f, 0.08f);
                     break;
                 case DuelHazard.Spores:
-                    Sfx.PlayVaried(SoundId.Splash, 0.25f, 0.1f);
+                    Sfx.Play(SoundId.Bubble, 0.4f, 0.75f);
                     break;
                 case DuelHazard.Wind:
                     Sfx.PlayVaried(SoundId.WhooshHeavy, 0.35f, 0.06f);
                     break;
                 case DuelHazard.Crystals:
-                    Sfx.PlayVaried(SoundId.Chime, 0.25f, 0.15f);
+                    Sfx.Play(SoundId.LightHit, 0.35f);
                     break;
                 case DuelHazard.Quicksand:
                     Sfx.PlayVaried(SoundId.Swish, 0.3f, 0.1f);

@@ -26,6 +26,14 @@ namespace PawAI.Pet
         Surprise = 7,
         /// <summary>Khó chịu, cằn nhằn (gừ trầm).</summary>
         Grumble = 8,
+        /// <summary>Không chịu ("ưm": lắc đầu chê đồ ăn, chưa hiểu, đang mệt).</summary>
+        Refuse = 9,
+        /// <summary>Trong trận: gầm gừ ra đòn (ngắn, gắt).</summary>
+        Attack = 10,
+        /// <summary>Trong trận: kêu đau khi trúng đòn.</summary>
+        Hurt = 11,
+        /// <summary>Trong trận: gào dài lúc tung Tuyệt chiêu.</summary>
+        Yowl = 12,
     }
 
     /// <summary>1 lần bé "nói": có chữ (câu bộ não LLM viết) hoặc chỉ kêu. Quiet = kêu mà không hiện dấu trên đầu.</summary>
@@ -63,10 +71,11 @@ namespace PawAI.Pet
         private static readonly SoundId[] Cat =
         {
             SoundId.CatMeow, SoundId.CatTrill, SoundId.CatChirp, SoundId.CatMeowAsk, SoundId.CatMewSad,
-            SoundId.CatYawn, SoundId.CatMrr, SoundId.CatMew, SoundId.CatGrumble,
+            SoundId.CatYawn, SoundId.CatMrr, SoundId.CatMew, SoundId.CatGrumble, SoundId.CatRefuse,
+            SoundId.CatAttack, SoundId.CatHurt, SoundId.CatYowl,
         };
 
-        private static readonly string[] Glyphs = { "♪", "♪♪", "♥", "?", "…", "z z", "~", "!", "…!" };
+        private static readonly string[] Glyphs = { "♪", "♪♪", "♥", "?", "…", "z z", "~", "!", "…!", "…", "!", "!", "!!" };
 
         /// <summary>Tiếng của loài cho cảm xúc này. Loài chưa có bộ riêng thì dùng bộ của <see cref="SpeciesMind.Voice"/>.</summary>
         public static SoundId Sound(Species species, VoiceMood mood)

@@ -630,7 +630,7 @@ namespace PawAI.Garden.View
                         _leaf.Vel = new Vector3(Random.Range(-0.5f, 0.5f), 2.2f, Random.Range(-0.5f, 0.5f));
                         _leaf.Life = 1.6f;
                         _g.Burst(_leaf.Pos + Vector3.up * 0.1f, new Color(1.6f, 1.3f, 0.6f), 10, 2.2f, 0.06f, 0.4f, null, 2f, 3f);
-                        Sfx.PlayVaried(SoundId.Pounce, 0.45f);
+                        Sfx.Play(SoundId.Pounce, 0.45f); Sfx.Play(SoundId.BushRustle, 0.2f, 1.2f);
                         Voice(VoiceMood.Happy);
                     }
                     if (_phaseT > 1.4f)
@@ -668,7 +668,7 @@ namespace PawAI.Garden.View
                     Pos = bark, Vel = Flat(pos - _tree).normalized * Random.Range(0.4f, 0.9f) + Vector3.up * Random.Range(0.3f, 0.9f), Color = new Color(0.55f, 0.36f, 0.2f),
                     EndColor = new Color(0.45f, 0.3f, 0.18f), Size = 0.05f, EndSize = 0.03f, Life = 0.6f, Gravity = 4f, Opacity = 0.9f,
                 });
-                if (Random.value < 0.3f) Sfx.PlayVaried(SoundId.Dig, 0.18f, 0.15f);
+                if (Random.value < 0.3f) Sfx.Play(SoundId.Scratch, 0.4f);
             }
             if (_phaseT > 3.8f)
             {
@@ -1147,7 +1147,7 @@ namespace PawAI.Garden.View
                     if (pc.GroundDistance(Ground(_spot.WadeIn)) < 0.25f || _phaseT > 6f)
                     {
                         Phase(11);
-                        if (StreamSurface(pos, out Vector3 at)) { WaterSplash?.Invoke(at, 0.8f); Sfx.Play(SoundId.Splash, 0.22f, Random.Range(1.3f, 1.55f)); }
+                        if (StreamSurface(pos, out Vector3 at)) { WaterSplash?.Invoke(at, 0.8f); Sfx.Play(SoundId.SplashSmall, 0.35f); }
                     }
                     break;
                 case 11:   // lội chầm chậm dọc suối, mỗi bước nước gợn + lách tách
@@ -1801,7 +1801,7 @@ namespace PawAI.Garden.View
                     Shape = GlowShape.Dot, Facing = GlowFacing.Camera, Opacity = 0.5f,
                 });
             }
-            Sfx.Play(SoundId.Splash, 0.28f, Random.Range(1.15f, 1.45f));
+            Sfx.Play(SoundId.SplashSmall, 0.4f);
         }
 
         private int _wadeHits;
@@ -1849,7 +1849,7 @@ namespace PawAI.Garden.View
                     Shape = GlowShape.Dot, Facing = GlowFacing.Camera, Opacity = 0.45f,
                 });
             }
-            Sfx.Play(SoundId.Splash, 0.08f, Random.Range(1.6f, 1.95f));
+            Sfx.Play(SoundId.WaterDrop, 0.25f);
         }
 
         /// <summary>Lên bờ rũ mình: nước văng tỏa ra quanh thân.</summary>
@@ -1867,7 +1867,7 @@ namespace PawAI.Garden.View
                     Shape = GlowShape.Dot, Facing = GlowFacing.Camera, Opacity = 0.45f,
                 });
             }
-            Sfx.Play(SoundId.Splash, 0.14f, Random.Range(1.7f, 2f));
+            Sfx.Play(SoundId.SplashSmall, 0.22f, 1.25f);
         }
 
         // ================================================================== khoe kỹ năng
@@ -1886,7 +1886,7 @@ namespace PawAI.Garden.View
                         float hold = Mathf.Max(0f, (p.Hits - 1) * 0.12f);
                         if (sa != null) sa.PlayAttack(p.Motion, p.Windup, hold);
                         else pc.Avatar.PlayCry();
-                        Sfx.PlayVaried(SoundId.UltCharge, 0.3f, 0.08f);
+                        Sfx.Play(SoundId.WhooshSpecial, 0.3f);
                         Phase(1);
                     }
                     break;
@@ -1984,7 +1984,7 @@ namespace PawAI.Garden.View
                     break;
             }
             if (_leaf != null) HitLeaf(p, pal);
-            Sfx.PlayVaried(p.Element == BattleElement.Fire ? SoundId.FireRoar : p.Element == BattleElement.Water ? SoundId.Splash : p.Element == BattleElement.Light ? SoundId.Zap
+            Sfx.PlayVaried(p.Element == BattleElement.Fire ? SoundId.FireRoar : p.Element == BattleElement.Water ? SoundId.WaterHit : p.Element == BattleElement.Light ? SoundId.LightHit
                            : p.Element == BattleElement.Steel ? SoundId.Anvil : SoundId.DarkWhoosh, 0.35f, 0.08f);
         }
 

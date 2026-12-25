@@ -59,6 +59,9 @@ namespace PawAI.Battle.View
         /// <summary>Miệng (đạn hệ bay ra từ đây).</summary>
         public Vector3 Mouth => _avatar != null ? _avatar.MouthPosition : Center + Forward * 0.3f;
 
+        /// <summary>Tiếng bước, bật nhảy, đáp đất của bé (màn trận tự đặt to nhỏ + mặt đất).</summary>
+        public PetBodyAudio Steps { get; private set; }
+
         public static HunterView Create(Transform parent, PetService pets, EvolutionService evo)
         {
             var go = new GameObject("Hunter");
@@ -73,6 +76,7 @@ namespace PawAI.Battle.View
             AccessoryView.Attach(v._avatar, pets.Cosmetics?.Equipped ?? AccessoryKind.None);   // đi săn vẫn đeo phụ kiện
             v._fx = host.AddComponent<PetMoodFx>();
             v._fx.Init(v._avatar);
+            v.Steps = PetBodyAudio.Attach(host, v._avatar, null, 0f);   // im cho tới khi màn trận bật (bản đồ tháp bày nhiều bé tí hon)
             return v;
         }
 
@@ -91,6 +95,7 @@ namespace PawAI.Battle.View
             AccessoryView.Attach(v._avatar, accessory);
             v._fx = host.AddComponent<PetMoodFx>();
             v._fx.Init(v._avatar);
+            v.Steps = PetBodyAudio.Attach(host, v._avatar, null, 0f);   // im cho tới khi màn trận bật (bản đồ tháp bày nhiều bé tí hon)
             return v;
         }
 

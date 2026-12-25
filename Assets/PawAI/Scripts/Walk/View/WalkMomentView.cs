@@ -98,7 +98,7 @@ namespace PawAI.Walk.View
             _fwd = f.sqrMagnitude > 1e-4f ? f.normalized : Vector3.forward;
             _side = Vector3.Cross(Vector3.up, _fwd);
             _hasWater = FindWater(out _water);
-            if (WalkCatalog.Moment(m).Big) Sfx.Play(SoundId.Chime, 0.3f, 1f);
+            if (WalkCatalog.Moment(m).Big) Sfx.Play(SoundId.Discover, 0.4f);
             try
             {
                 Setup((WalkMoment)m);
@@ -334,7 +334,7 @@ namespace PawAI.Walk.View
                     if (At(3.3f))
                     {
                         Av.PlayEmote(PetEmote.ShakeOff);   // hắt xì vì phấn hoa
-                        Sfx.Play(SoundId.Pop, 0.15f, 1.8f);
+                        PetVoicePlayer.Play(VoiceMood.Refuse, 0.3f);
                     }
                     if (At(5.5f)) Av.PlayEmote(PetEmote.Content);
                     if (Random.value < dt * 2.5f) Pollen(1);
@@ -372,7 +372,7 @@ namespace PawAI.Walk.View
                         if (At(0.8f + i * 2.2f))
                         {
                             Ripple(w, 0.35f);
-                            Sfx.Play(SoundId.Gulp, 0.18f, 1.1f);
+                            Sfx.Play(SoundId.LapOne, 0.4f);
                         }
                     }
                     if (At(7.2f)) Av.PlayEmote(PetEmote.LickLips);
@@ -393,7 +393,7 @@ namespace PawAI.Walk.View
                         if (At(0.5f + i * 0.7f))
                         {
                             Av.PlayEmote(i % 2 == 0 ? PetEmote.SwipeLeft : PetEmote.SwipeRight);
-                            Sfx.PlayVaried(SoundId.Swish, 0.18f);
+                            Sfx.Play(SoundId.Scratch, 0.35f);
                             Bits(_look + Vector3.up * 0.45f - _fwd * 0.1f, new Color(0.55f, 0.38f, 0.22f, 1f), 6, 3f);
                         }
                     if (At(4.6f)) Av.PlayEmote(PetEmote.ShakeOff);
@@ -548,7 +548,7 @@ namespace PawAI.Walk.View
                 a.T.localRotation = Quaternion.LookRotation(Flat(a.B - a.A));
                 Waddle(a, i, a.Swim ? 0.3f : 1f);
                 if (i == 0) _pet.LookOverride = a.T.position + Vector3.up * 0.2f;
-                if (i > 0 && Random.value < dt * 0.25f) Sfx.Play(SoundId.Pop, 0.07f, 2.1f);   // vịt con kêu chiêm chiếp
+                if (i > 0 && Random.value < dt * 0.25f) Sfx.Play(SoundId.BirdC, 0.12f, 1.35f);   // vịt con kêu chiêm chiếp
             }
         }
 
@@ -617,7 +617,7 @@ namespace PawAI.Walk.View
                 cone.T.localPosition = sq.B + Vector3.up * 0.12f + _fwd * 0.08f;
                 Vector3 toLand = cone.B - cone.T.localPosition;
                 cone.Vel = new Vector3(toLand.x, 0f, toLand.z) / 0.62f;   // rơi khoảng 0,6 giây
-                Sfx.Play(SoundId.Pop, 0.15f, 1.4f);
+                Sfx.Play(SoundId.PlantPop, 0.25f, 1.1f);
             }
             if (cone.T.gameObject.activeSelf && !cone.Landed)
             {
@@ -632,7 +632,7 @@ namespace PawAI.Walk.View
                     cone.T.localPosition = p;
                     if (cone.Vel.y < -2.5f) cone.Vel = new Vector3(cone.Vel.x * 0.3f, -cone.Vel.y * 0.3f, cone.Vel.z * 0.3f);   // nảy 1 cái
                     else cone.Landed = true;
-                    Sfx.Play(SoundId.Boing, 0.15f, 1.3f);
+                    Sfx.Play(SoundId.Place, 0.25f, 1.25f);
                 }
             }
             if (At(3.15f)) Pounce();
@@ -747,7 +747,7 @@ namespace PawAI.Walk.View
         private void Puff(int n)
         {
             Vector3 wind = (_side * 0.85f + _fwd * 0.3f).normalized;
-            if (n > 3) Sfx.Play(SoundId.Swish, 0.12f, 1.5f);
+            if (n > 3) Sfx.Play(SoundId.Breeze, 0.25f, 1.3f);
             for (int i = 0; i < n; i++)
                 _glow.Emit(new Glow
                 {
@@ -770,7 +770,7 @@ namespace PawAI.Walk.View
         {
             Ripple(local, size);
             _glow.Burst(W(local + Vector3.up * 0.03f), new Color(0.8f, 0.92f, 1f, 0.7f), 12, 1.8f * size, 0.05f, 0.7f, null, 6f, 0.8f, false, GlowShape.Dot, 0.35f);
-            Sfx.Play(SoundId.Splash, 0.3f, 1.2f);
+            Sfx.Play(SoundId.SplashSmall, 0.4f);
         }
 
         private void Bits(Vector3 local, Color c, int n, float gravity = 1.5f)
@@ -889,7 +889,7 @@ namespace PawAI.Walk.View
         private void Pounce()
         {
             Av.PlayHop();
-            Sfx.Play(SoundId.Pounce, 0.22f);
+            Sfx.Play(SoundId.Pounce, 0.3f);
         }
 
         private void TickLeaving(float dt)
@@ -934,7 +934,7 @@ namespace PawAI.Walk.View
             Vector3 at = _pet.Avatar.MouthPosition;
             _carry.position = at;
             _glow.Twinkle(at + Vector3.up * 0.08f, GlowFx.Hdr(new Color(1f, 0.95f, 0.7f, 1f), 1.8f), 0.35f, 0.7f);
-            Sfx.Play(SoundId.Treasure, 0.22f, 1.15f);
+            Sfx.Play(SoundId.Treasure, 0.35f);
             Picked?.Invoke(k);
         }
 

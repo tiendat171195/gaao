@@ -4,7 +4,6 @@ using System.Numerics;
 using NUnit.Framework;
 using PawAI.Battle;
 using PawAI.Core;
-using PawAI.Core.Audio;
 using PawAI.Garden.Scenery;
 using PawAI.Pet;
 
@@ -215,26 +214,6 @@ namespace PawAI.Tests
                 TowerDuelCam.Place(TowerDuelCam.Lose(TowerDuelCam.MoveSeconds(turn), TowerDuelCam.Fight(2f, aspect), aspect, turn), Vector2.Zero, new Vector2(me.X, me.Y), gate, facing, out Vector3 eye, out _);
                 Assert.IsNull(Blocking(s, eye, new Vector3(me.X, 0.35f, me.Y), 0.1f), "bé ở " + me.X + " ; " + me.Y + ", màn " + aspect + ": có vật che bé");
             }
-        }
-
-        // ------------------------------------------------------------------ trống
-
-        /// <summary>Loa điện thoại gần như câm dưới 150 Hz: tiếng trống phải còn nghe được khi bỏ hết phần trầm đó.</summary>
-        [Test]
-        public void Drum_IsStillHeardOnPhoneSpeakers()
-        {
-            float[] s = SoundSynth.Sound(SoundId.Drum);
-            double low = 0.0, all = 0.0, kept = 0.0;
-            double k = 1.0 - Math.Exp(-2.0 * Math.PI * 150.0 / SoundSynth.Rate);
-            foreach (float v in s)
-            {
-                low += (v - low) * k;
-                all += v * v;
-                kept += (v - low) * (v - low);
-            }
-            Assert.Greater(kept / all, 0.25, "phần còn nghe được trên loa điện thoại");
-            float tail = s.Skip(s.Length - 200).Max(v => Math.Abs(v));
-            Assert.Less(tail, 0.02f, "cuối tiếng tắt êm, không bị cụt");
         }
     }
 }

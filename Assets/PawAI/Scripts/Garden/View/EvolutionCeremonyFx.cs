@@ -42,7 +42,7 @@ namespace PawAI.Garden.View
             _soft = new Color(1.4f, 1.3f, 0.95f);
             _lastPhase = CeremonyPhase.Idle;
             _chimeT = _sparkT = 0f;
-            Sfx.Play(SoundId.Chime, 0.55f, 0.8f);
+            Sfx.Play(SoundId.Discover, 0.5f);
             _fx.Ring(transform.position + Vector3.up * 0.02f, _gold, 0.2f * Unit, 2.4f * Unit, 0.8f, ground: true);
         }
 
@@ -203,17 +203,19 @@ namespace PawAI.Garden.View
             for (int i = 0; i < _flashMats.Count; i++) _flashMats[i].SetFloat(FlashId, amount);
         }
 
+        private int _notes;
+
         private void Sounds(EvolutionCeremony c, CeremonyPhase phase, float dt)
         {
             if (phase == CeremonyPhase.Spin && _lastPhase != CeremonyPhase.Spin) Sfx.Play(SoundId.UltCharge, 0.45f, _ultimate ? 0.9f : 1.05f);
-            if (phase == CeremonyPhase.Flash && _lastPhase != CeremonyPhase.Flash) Sfx.Play(SoundId.Boom, 0.35f, 1.4f);
-            if (phase == CeremonyPhase.Reveal && _lastPhase != CeremonyPhase.Reveal) Sfx.Play(SoundId.Treasure, 0.55f);
+            if (phase == CeremonyPhase.Flash && _lastPhase != CeremonyPhase.Flash) Sfx.Play(SoundId.Evolve, 0.75f);
+            if (phase == CeremonyPhase.Reveal && _lastPhase != CeremonyPhase.Reveal) Sfx.Play(SoundId.Sparkle, 0.4f);
             if (phase != CeremonyPhase.Gather && phase != CeremonyPhase.Spin) return;
             _chimeT -= dt;
             if (_chimeT > 0f) return;
             // chuông lanh canh cao dần, dày dần theo lễ
             float k = Mathf.Clamp01(c.T / EvolutionCeremony.FlashAt);
-            Sfx.Play(SoundId.Chime, 0.18f + 0.15f * k, 0.9f + 0.8f * k);
+            Sfx.Note(SoundId.Note, _notes++, 0.25f + 0.2f * k);
             _chimeT = Mathf.Lerp(0.9f, 0.18f, k);
         }
 

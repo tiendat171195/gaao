@@ -6,6 +6,7 @@ using PawAI.Core.Unity;
 using PawAI.Garden.Scenery;
 using PawAI.Garden.View;
 using PawAI.Pet;
+using PawAI.Pet.View;
 using UnityEngine;
 
 namespace PawAI.Battle.View
@@ -111,6 +112,8 @@ namespace PawAI.Battle.View
             ArenaSolids.Set(ArenaPos, _session.Sim.Arena.Obstacles);   // hình bé không đâm đầu / đuôi xuyên cây, đá
             _hunter = HunterView.Create(transform, _pets, s.Get<EvolutionService>());
             _hunter.Snap(_session.Sim.Hunter);
+            _hunter.Steps.Volume = 0.65f;
+            _hunter.Steps.Ground = _ => _session.Sim.Arena.WaterAt(_session.Sim.Hunter.X, _session.Sim.Hunter.Y) > 0.5f ? StepGround.Water : StepGround.Grass;
             _glow = GlowFx.Create(transform);
             if (_scenic != null && _scenic.Shallow) _water = ArenaWaterFx.Create(transform, ArenaPos.y + _scenic.WaterY);
             _fx = HuntFx.Create(transform, _glow, _session, _hunter, id => _monsters.TryGetValue(id, out MonsterView v) ? v : null);
@@ -148,7 +151,7 @@ namespace PawAI.Battle.View
                     ? _path ? "Vẽ xuyên qua đàn để chém · vẽ hình trên đầu quái để phá ấn" : "Kéo để chạy · vuốt nhanh = lướt né · vẽ ấn ở chỗ quái = chiêu"
                     : "Mục tiêu: " + _session.Plan.GoalText, 5f);
             UpdateHud();
-            Sfx.Music(MusicId.Battle, 0.36f);
+            Sfx.Music(MusicId.Hunt, 0.36f);
             _log.Info("[PawAI] Đi săn: " + o.Code + " " + o.Title + " · " + _session.Plan.TotalMonsters + " quái · " +
                       HuntSkills.Describe(_session.Sim.Kit));
         }
@@ -258,7 +261,7 @@ namespace PawAI.Battle.View
             if (beat > 0)
             {
                 _hud.Count(beat, _count.BeatSeconds * 0.95f);
-                Sfx.Play(SoundId.Chime, 0.35f, beat == 1 ? 1.25f : 1f);
+                Sfx.Note(SoundId.CountBeat, beat == 1 ? 2 : 0, 0.5f);
             }
             else if (beat == 0)
             {
@@ -420,13 +423,14 @@ namespace PawAI.Battle.View
                 case HuntEventKind.WaveStart:
                     bool bossWave = _session.Plan.Boss && e.Value == sim.WaveCount - 1;
                     _hud.Big(bossWave ? "TRÙM XUẤT HIỆN!" : "Đợt " + (e.Value + 1) + "/" + sim.WaveCount, 1.4f);
-                    Sfx.Play(bossWave ? SoundId.RageFull : SoundId.Chime, bossWave ? 0.45f : 0.3f, bossWave ? 0.8f : 1f);
+                    Sfx.Play(bossWave ? SoundId.BossIn : SoundId.WaveIn, bossWave ? 0.65f : 0.5f);
+                    if (bossWave) Sfx.Music(MusicId.Boss, 0.38f);
                     break;
                 case HuntEventKind.Spawn:
                     EnsureView(sim.Find(e.Monster));
                     break;
                 case HuntEventKind.Telegraph:
-                    if (mv != null && mv.Monster.Def.Boss) Sfx.Play(SoundId.WhooshHeavy, 0.35f, 0.7f);   // trùm lấy đà: tiếng gầm trầm
+                    if (mv != null && mv.Monster.Def.Boss) Sfx.Play(SoundId.MonsterRoar, 0.4f, 1.05f);   // trùm lấy đà: tiếng gầm trầm
                     break;
                 case HuntEventKind.Attack:
                     if (e.Value == (int)MonsterMove.Smash) Sfx.PlayVaried(SoundId.HitHeavy, 0.45f, 0.08f);
@@ -437,6 +441,7 @@ namespace PawAI.Battle.View
                 case HuntEventKind.Hit:
                 {
                     mv?.Hit();
+                    if (mv != null && UnityEngine.Random.value < (mv.Monster.Def.Boss ? 0.3f : 0.12f)) Sfx.Play(SoundId.MonsterHurt, 0.3f, mv.Monster.Def.Boss ? 0.8f : 1.1f);
                     if (_water != null && (mv == null || mv.Monster.Def.Flying <= 0f) && _session.Sim.Arena.WaterAt(e.X, e.Y) > 0.5f) _water.Splash(at, e.Crit ? 0.35f : 0.22f);
                     var look = (HuntLook)e.Value;
                     bool light = look == HuntLook.Bite || look == HuntLook.Swipe || look == HuntLook.Peck;
@@ -470,16 +475,17 @@ namespace PawAI.Battle.View
                 case HuntEventKind.Pounce:
                     _hunter.OnPounce();
                     Sfx.PlayVaried(SoundId.Pounce, 0.55f, 0.08f);
+                    if (UnityEngine.Random.value < 0.4f) PetVoicePlayer.Play(VoiceMood.Attack, 0.45f);
                     _pounceTaught = true;
                     break;
                 case HuntEventKind.Roll:
-                    Sfx.PlayVaried(SoundId.WhooshQuick, 0.4f, 0.1f);
+                    Sfx.Play(SoundId.Dash, 0.45f);
                     break;
                 case HuntEventKind.PerfectDodge:   // G60: né chuẩn — quái chậm hẳn lại (Witch Time), đòn kế phản đòn mạnh
                     _slow = Mathf.Max(_slow, 0.35f);
                     _slowScale = 0.3f;
                     _hud.Big("NÉ CHUẨN!", 0.8f);
-                    Sfx.Play(SoundId.Counter, 0.45f, 1.25f);
+                    Sfx.Play(SoundId.Counter, 0.5f);
                     Shake(0.03f);
                     break;
                 case HuntEventKind.Parry:   // G60: chạm đúng lúc lóe vàng — đòn bị hủy, quái choáng
@@ -490,20 +496,20 @@ namespace PawAI.Battle.View
                     Shake(0.06f);
                     break;
                 case HuntEventKind.Rune:
-                    if (e.Value >= 2) Sfx.Play(SoundId.Chime, 0.4f, 1.5f);
+                    if (e.Value >= 2) Sfx.Play(SoundId.DrawOk, 0.45f);
                     break;
                 case HuntEventKind.CounterReady:   // né đẹp: chậm lại 1 nhịp cho bé phản đòn
                     _slow = Mathf.Max(_slow, 0.28f);
                     _slowScale = 0.35f;
                     FxBurst.Popup(transform, _hunter.Center + Vector3.up * 0.9f, "Né đẹp! Phản đòn!", new Color(0.65f, 0.95f, 1f), 0.2f);
-                    Sfx.Play(SoundId.Chime, 0.35f, 1.4f);
+                    Sfx.Play(SoundId.Sparkle, 0.45f);
                     break;
                 case HuntEventKind.Combo:
                     if (_path) break;   // chữ "QUÉT x5!" đã đủ to, số chuỗi vẫn hiện bên phải
                     if (e.Value > 0)
                     {
                         _hud.Big("Chuỗi " + e.Value + "!", 0.8f);
-                        Sfx.Play(SoundId.Chime, 0.35f, 1f + Mathf.Min(0.6f, e.Value * 0.02f));
+                        Sfx.Note(SoundId.Star, e.Value / 5, 0.45f);
                     }
                     else _hud.Hint("Bị trúng đòn: mất chuỗi " + Mathf.RoundToInt(e.Amount) + " nhát", 1.4f);
                     break;
@@ -523,7 +529,7 @@ namespace PawAI.Battle.View
                     _hud.Big((bp != null ? bp.Def.Name : "Trùm") + " gầm lên!", 1.5f);
                     if (bp != null && bp.Def.Special != null)
                         _hud.Hint(bp.Def.Special.Move == MonsterMove.Leap ? "Coi chừng cú nhảy đè — chạy khỏi vòng đỏ!" : "Coi chừng mưa đòn — nhiều vòng đỏ cùng lúc!", 2.4f);
-                    Sfx.Play(SoundId.RageFull, 0.55f, 0.6f);
+                    Sfx.Play(SoundId.MonsterRoar, 0.7f, 0.85f);
                     Shake(0.14f);
                     break;
                 }
@@ -532,11 +538,11 @@ namespace PawAI.Battle.View
                     Shake(e.Value == (int)MonsterMove.Leap ? 0.12f : 0.05f);
                     break;
                 case HuntEventKind.Collected:
-                    Sfx.Play(SoundId.CoinGain, 0.4f, 1.3f);
+                    Sfx.Note(SoundId.Star, e.Value - 1, 0.45f);
                     FxBurst.Popup(transform, ArenaPos + new Vector3(e.X, 0.9f, e.Y), "+1 quả (" + e.Value + "/" + Mathf.RoundToInt(e.Amount) + ")", new Color(1f, 0.9f, 0.4f), 0.18f);
                     break;
                 case HuntEventKind.PickupSpawn:
-                    Sfx.Play(SoundId.Pop, 0.25f, 1.5f);
+                    Sfx.Play(SoundId.PlantPop, 0.3f);
                     break;
                 case HuntEventKind.WardHurt:
                     Sfx.PlayVaried(SoundId.HitLight, 0.35f, 0.1f);
@@ -546,7 +552,7 @@ namespace PawAI.Battle.View
                     _hud.Big("Tổ chim bị phá...", 1.5f);
                     break;
                 case HuntEventKind.Kill:
-                    Sfx.PlayVaried(SoundId.Pop, 0.5f, 0.1f);
+                    Sfx.Play(SoundId.MonsterPop, 0.5f);
                     if (mv != null && (mv.Monster.Def.Boss || mv.Monster.Elite))
                     {
                         Punch(mv.Monster.Def.Boss ? 1f : 0.6f);
@@ -563,11 +569,12 @@ namespace PawAI.Battle.View
                     SeedPickup.Spawn(transform, seedAt, () => _hunter.Center);
                     FxBurst.Popup(transform, seedAt + Vector3.up * 0.55f, "+" + Mathf.RoundToInt(e.Amount) + " hạt " + CropNames.Of((CropKind)e.Value),
                                   new Color(0.75f, 1f, 0.55f), 0.18f);
-                    Sfx.Play(SoundId.CoinGain, 0.35f, 1.2f);
+                    Sfx.Play(SoundId.Sparkle, 0.4f);
                     break;
                 }
                 case HuntEventKind.PetHurt:
                     _hunter.OnHurt();
+                    if (UnityEngine.Random.value < 0.45f) PetVoicePlayer.Play(VoiceMood.Hurt, 0.42f);
                     if (_session.Sim.Arena.WaterAt(_session.Sim.Hunter.X, _session.Sim.Hunter.Y) > 0.5f) _water?.Splash(_hunter.transform.position, 0.3f);
                     Sfx.PlayVaried(SoundId.HitHeavy, 0.6f, 0.05f);
                     FxBurst.Popup(transform, _hunter.Center + Vector3.up * 0.5f, "-" + Mathf.RoundToInt(e.Amount), new Color(1f, 0.4f, 0.35f), 0.2f);
@@ -576,13 +583,14 @@ namespace PawAI.Battle.View
                     else if (!_movedOnce) _hud.Hint("Thấy vùng đỏ dưới chân thì kéo để chạy ra!", 2.5f);
                     break;
                 case HuntEventKind.Dodged:
-                    Sfx.PlayVaried(SoundId.Swish, 0.35f, 0.1f);
+                    Sfx.Play(SoundId.Dash, 0.42f);
                     FxBurst.Popup(transform, _hunter.Center + Vector3.up * 0.5f, "NÉ!", new Color(0.6f, 0.95f, 1f), 0.18f);
                     break;
                 case HuntEventKind.Shielded:
                     Sfx.PlayVaried(SoundId.Block, 0.45f, 0.08f);
                     break;
                 case HuntEventKind.Healed:
+                    if (e.Amount >= 1.5f) Sfx.Play(SoundId.Heal, 0.35f);
                     FxBurst.Popup(transform, _hunter.Center + Vector3.up * 0.6f, "+" + Mathf.Max(1, Mathf.RoundToInt(e.Amount)), new Color(0.45f, 1f, 0.55f), 0.18f);
                     break;
                 case HuntEventKind.Bite:
@@ -618,12 +626,12 @@ namespace PawAI.Battle.View
                 case HuntEventKind.Summon:
                     HuntMonster boss = sim.Find(e.Monster);
                     if (boss != null) _hud.Hint(boss.Def.Name + " gọi thêm quái!", 1.6f);
-                    Sfx.Play(SoundId.Boing, 0.4f, 0.8f);
+                    Sfx.Play(SoundId.Boing, 0.45f, 0.9f);
                     break;
                 case HuntEventKind.Enrage:
                     HuntMonster angry = sim.Find(e.Monster);
                     if (angry != null) _hud.Big(angry.Def.Name + " nổi giận!", 1.4f);
-                    Sfx.Play(SoundId.RageFull, 0.45f, 0.75f);
+                    Sfx.Play(SoundId.MonsterRoar, 0.6f, 0.95f);
                     break;
                 case HuntEventKind.RageFull:
                     if (sim.UltimateDef != null && _path) _hud.Hint("Đầy Nộ! Khoanh tròn quanh đàn quái để tung " + sim.UltimateDef.Name, 2.2f);
@@ -665,12 +673,12 @@ namespace PawAI.Battle.View
                 case HuntLook.Bubble:
                 case HuntLook.WaterJet:
                 case HuntLook.Tsunami:
-                    id = SoundId.Splash;
+                    id = SoundId.WaterHit;
                     break;
                 case HuntLook.Ray:
                 case HuntLook.Pillar:
                 case HuntLook.Judgement:
-                    id = SoundId.Zap;
+                    id = SoundId.LightHit;
                     break;
                 case HuntLook.Claw:
                 case HuntLook.Clones:

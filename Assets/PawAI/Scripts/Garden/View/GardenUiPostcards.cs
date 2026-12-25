@@ -108,12 +108,12 @@ namespace PawAI.Garden.View
 
             prev.onClick.AddListener(() =>
             {
-                Sfx.Play(SoundId.UiTap, 0.35f, 0.95f);
+                Sfx.Play(SoundId.PageTurn, 0.45f);
                 Show(index - 1);
             });
             next.onClick.AddListener(() =>
             {
-                Sfx.Play(SoundId.UiTap, 0.35f, 1.05f);
+                Sfx.Play(SoundId.PageTurn, 0.45f);
                 Show(index + 1);
             });
             Show(index);

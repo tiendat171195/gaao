@@ -12,11 +12,26 @@ namespace PawAI.Pet.View
 
         public static EvolutionStage Stage { get; set; } = EvolutionStage.Baby;
 
-        /// <summary>Bé kêu theo cảm xúc (cao độ lệch ngẫu nhiên ±`jitter` cho đỡ nhàm).</summary>
-        public static void Play(VoiceMood mood, float volume = 0.5f, float jitter = 0.06f)
+        private static VoiceMood _said;
+        private static float _saidPitch = 1f;
+
+        /// <summary>
+        /// Bé kêu theo cảm xúc. Mỗi cảm xúc có nhiều bản thu nên cao độ chỉ lệch rất ít (`jitter` tối đa 3%): giọng thật mà kéo cao / trầm
+        /// nhiều thì nghe ra ngay là băng tua.
+        /// </summary>
+        public static void Play(VoiceMood mood, float volume = 0.5f, float jitter = 0.03f)
         {
-            float pitch = PetVoices.Pitch(Stage) * (1f + UnityEngine.Random.Range(-jitter, jitter));
-            Sfx.Play(PetVoices.Sound(Species, mood), volume, pitch);
+            float j = UnityEngine.Mathf.Min(0.03f, jitter);
+            _said = mood;
+            _saidPitch = PetVoices.Pitch(Stage) * (1f + UnityEngine.Random.Range(-j, j));
+            Sfx.Play(PetVoices.Sound(Species, mood), volume, _saidPitch);
         }
+
+        /// <summary>Tiếng vọng: đúng tiếng vừa kêu, nhỏ hơn, dội từ 1 bên.</summary>
+        public static void Echo(float volume, float pan) => Sfx.Again(PetVoices.Sound(Species, _said), volume, _saidPitch, pan);
+
+        /// <summary>Bé khác kêu (đối thủ trong trận): giọng theo tuổi của bé đó, lệch về phía bé đó.</summary>
+        public static void PlayFor(EvolutionStage stage, VoiceMood mood, float volume, float pan) =>
+            Sfx.Play(PetVoices.Sound(Species, mood), volume, PetVoices.Pitch(stage) * UnityEngine.Random.Range(0.93f, 0.99f), pan);
     }
 }

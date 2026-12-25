@@ -35,6 +35,9 @@ namespace PawAI.Pet
         private readonly bool[] _was = new bool[4];
         public readonly Out[] Result = new Out[4];
 
+        /// <summary>Chân nào vừa đặt xuống đất trong khung hình này (bit i = chân i).</summary>
+        public int Planted { get; private set; }
+
         /// <summary>Số chân đang nhấc.</summary>
         public int Swinging
         {
@@ -61,6 +64,7 @@ namespace PawAI.Pet
                          float reach, float lift, bool free, List<Solid> solids, float pawRadius, float settle = 26f)
         {
             hz = Math.Max(0.4f, hz);
+            Planted = 0;
             for (int i = 0; i < 4; i++) _was[i] = _p[i].Ready;
             float stance = duty / hz, swing = (1f - duty) / hz;
             for (int i = 0; i < 4; i++)
@@ -78,7 +82,11 @@ namespace PawAI.Pet
                     float f = phase[i];
                     if (f < duty)
                     {
-                        if (p.W >= 0f) Land(ref p, home[i], pos, yaw, vel, yawRate, 0f, stance * (1f - f / duty) * 0.5f, solids, pawRadius);
+                        if (p.W >= 0f)
+                        {
+                            Planted |= 1 << i;
+                            Land(ref p, home[i], pos, yaw, vel, yawRate, 0f, stance * (1f - f / duty) * 0.5f, solids, pawRadius);
+                        }
                     }
                     else
                     {
@@ -90,7 +98,11 @@ namespace PawAI.Pet
                 else if (p.W >= 0f)
                 {
                     p.W += dt / StepSeconds;
-                    if (p.W >= 1f) Land(ref p, home[i], pos, yaw, vel, yawRate, 0f, 0f, solids, pawRadius);
+                    if (p.W >= 1f)
+                    {
+                        Planted |= 1 << i;
+                        Land(ref p, home[i], pos, yaw, vel, yawRate, 0f, 0f, solids, pawRadius);
+                    }
                 }
                 // không để chân bị kéo xa quá tầm với (bị đẩy / lướt đi): chân trượt theo
                 Vector3 off = p.At - now;

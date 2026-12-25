@@ -132,7 +132,7 @@ namespace PawAI.Battle.View
                 Bolt(a + new Vector3(Random.Range(-1.5f, 1.5f), 7f, Random.Range(-1.5f, 1.5f)), a, new Color(1.6f, 2.3f, 3.2f), 0.22f, 0.22f);
                 Bolt(a, b, new Color(1.1f, 1.8f, 3f), 0.12f, 0.3f);
                 Flash(0.45f);
-                Sfx.Play(SoundId.Rumble, 0.2f, Random.Range(0.8f, 1.1f));
+                Sfx.Play(SoundId.Thunder, 0.3f, Random.Range(0.8f, 1.1f));
             }
         }
 
@@ -294,7 +294,7 @@ namespace PawAI.Battle.View
                 _g.Burst(at, GlowFx.Hdr(c, 2.6f), _low ? 14 : 30, 5f, 0.1f, 1.05f, GlowFx.Hdr(c, 0.7f), 2.2f, 2.5f, true);
                 _g.Burst(at, GlowFx.Hdr(Color.white, 2f), 10, 2.6f, 0.14f, 0.9f, GlowFx.Hdr(c, 1.2f), 1.2f, 2f, false, GlowShape.Star);
                 Light(new Vector3(at.x, Center.y + 1.6f, at.z), GlowFx.Hdr(c, 1.6f), 5.5f, 0.5f);
-                Sfx.Play(SoundId.Pop, 0.3f, Random.Range(1.1f, 1.5f));
+                Sfx.Play(SoundId.Firework, 0.35f, Random.Range(0.9f, 1.2f));
             });
         }
 

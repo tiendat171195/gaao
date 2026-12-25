@@ -136,7 +136,7 @@ namespace PawAI.App
                 for (int i = 1; i < _careCards.Count && i < 2; i++) bodies.Add(_careCards[i].Key + "\n" + _careCards[i].Value);
                 for (int i = 2; i < _careCards.Count; i++) _careToasts.Add(_careCards[i].Key);
                 _careCards.Clear();
-                Sfx.Play(SoundId.Win, 0.35f);
+                Sfx.Play(SoundId.LevelUp, 0.45f);
                 GardenUi.ShowCard(title, string.Join("\n\n", bodies));
                 return;
             }
@@ -169,7 +169,7 @@ namespace PawAI.App
             if (unread.Count == 0) unread.Add(pages[pages.Count - 1]);
             diary.MarkRead();
             DiaryEntry last = unread[unread.Count - 1];
-            Sfx.Play(SoundId.Chime, 0.3f, 1.2f);
+            Sfx.Play(SoundId.PageTurn, 0.5f);
             if (!last.Written)   // mốc 6: bé chưa có bộ não LLM nên chưa biết viết: trang tranh vẽ
             {
                 GardenUi.ShowPicturePage("Nhật ký của " + pets.Current.Name, DiaryService.DayTitle(last.Day), last.Stamps, last.Mood);
@@ -556,10 +556,10 @@ namespace PawAI.App
                 if (step == LessonStep.Wrong)
                 {
                     view.SetStatus("Sai mũi tên rồi, làm lại từ đầu nhé");
-                    Sfx.PlayVaried(SoundId.Wrong, 0.25f);
+                    Sfx.Play(SoundId.UiDeny, 0.4f);
                     return;
                 }
-                Sfx.Play(SoundId.UiTap, 0.35f, 1f + 0.12f * lesson.Index);
+                Sfx.Note(SoundId.Note, lesson.Index, 0.45f);
                 if (step != LessonStep.Complete) return;
                 lesson.Reset();
                 TrickAttempt r = tricks.Teach(kind);
@@ -576,7 +576,7 @@ namespace PawAI.App
                 {
                     bool enough = tricks.EnoughForUltimate;
                     view.SetStatus(name + " thuộc trò " + def.Name + " rồi! Giỏi quá!" + (enough ? " Đủ trò để lên Ultimate rồi đó" : ""));
-                    Sfx.Play(SoundId.Win, 0.45f);
+                    Sfx.Play(SoundId.LevelUp, 0.55f);
                 }
                 else if (r.Success) view.SetStatus("Giỏi quá! " + name + " làm được rồi — thưởng bé 1 miếng bánh");
                 else view.SetStatus(name + " ngơ ngác chưa hiểu... ra hiệu lại nhé (bé vui / no thì học nhanh hơn)");

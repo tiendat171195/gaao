@@ -408,7 +408,7 @@ Tác dụng tính cả lúc tắt app. Quầy hàng ghi tác dụng ngay cạnh 
 
   - Mua xong camera lia tới, món đó bật lên từ mặt đất, rồi camera quay về thú.
   - Thú đi vòng qua đồ trang trí, không đi xuyên.
-- **Âm thanh (Phase 8.1, GDD G17):** nhạc nền vườn + trận, gió + lá + chim, nước hồ, bước chân nhẹ (Phase 9.1), tắm, ăn, ngủ, gừ gừ khi vuốt, tiếng trận, "ting-ting" khi nhận Coin, "cạch-ting" khi tiêu. Tất cả tạo bằng code, không có file âm thanh. Hòm thư bật / tắt âm thanh và nhạc nền riêng. Quầy hàng và hình nộm nảy nhẹ khi chạm.
+- **Âm thanh (GDD G73, làm lại 25/12/2026):** tiếng mèo cắt từ bản thu mèo thật, tiếng chân theo 7 loại mặt đất, tiếng chạm / vuốt lông / gừ gừ, 6 bài nhạc nền tự soạn, tiếng nút + Coin + đòn đánh cùng một thang nốt. File ở `Assets/PawAI/Resources/Audio`, nguồn + giấy phép ở `Docs/AUDIO_CREDITS.md`, dựng lại bằng `Tools/AudioForge`. Hòm thư bật / tắt âm thanh và nhạc nền riêng. Quầy hàng và hình nộm nảy nhẹ khi chạm.
 - Giá nằm ở `EconomyConfig.AccessoryPrices` / `DecorPrices`.
 
 ## Công cụ test (chỉ Editor / bản Development)
@@ -446,7 +446,9 @@ dotnet build Tools/UnityCompileCheck
 | Thư mục | Nội dung |
 |---|---|
 | `Assets/PawAI/Scripts/Core` | Service nền, C# thuần: ServiceLocator, EventBus, thời gian, random có seed, lưu JSON, config |
-| `Assets/PawAI/Scripts/Core/Audio` | `SoundSynth` (C# thuần): tạo nhạc nền + mọi tiếng bằng code |
+| `Assets/PawAI/Scripts/Core/Audio` | `SoundBank` (C# thuần): danh sách mọi tiếng + nhạc, số bản, nhóm âm lượng, lúc nào nhạc nhường tiếng |
+| `Assets/PawAI/Resources/Audio` | File âm thanh: `Sfx`, `Stinger`, `Loop`, `Music` (GDD G73) |
+| `Tools/AudioForge` | Dựng nhạc + tiếng động, xuất vào game, đo kiểm từng file |
 | `Assets/PawAI/Scripts/Core/Unity` | Tiện ích Unity dùng chung cho View: tạo vật liệu, khối cơ bản, đổi tọa độ, phát âm thanh `Sfx` |
 | `Assets/PawAI/Scripts/Pet` | DNA, nhu cầu + tác dụng của đồ đã mua `CarePerks`, PetService, sức khỏe `Health/`, trứng + bia mộ `Lifecycle/`, tiến hóa + chỉ số `Evolution/` (C# thuần) · `View/`: `IPetAvatar`, thú Gen 1 `Gen1PetAvatar`, thú tạm `PlaceholderPetAvatar`, hiệu ứng `PetMoodFx`, phụ kiện `AccessoryView` |
 | `Assets/PawAI/Scripts/Garden` | Bố cục vườn, bộ não thú `PetBrain`, biểu cảm `PetExpressionService`, luật chăm sóc, phân loại chạm/kéo, vuốt ve hay dắt `StrokeTracker`, trò chơi `PlayService`, việc mỗi ngày `DailyService`, góc camera `CameraOrbit`, ngày / đêm `DayCycle`, vườn rau `FarmService` (C# thuần) · `View/`: dựng vườn (có quầy hàng), đồ trang trí `DecorBuilder` + thú dùng đồ trang trí `DecorLife`, đồ chơi `ToyViews`, ngày / đêm `DayNightView`, vườn rau `FarmView`, camera, input, NavMesh, bia mộ, trứng, thẻ / bảng UI `GardenUi` |

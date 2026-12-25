@@ -139,7 +139,7 @@ namespace PawAI.Pet.View
             if (_glow == null)
                 _glow = Prim.Make(PrimitiveType.Sphere, _root, Vector3.zero, Vector3.zero, Prim.Hex("#FFFBEA"), smoothness: 0.95f).transform;
             _evolveT = 0f;
-            Sfx.Play(SoundId.Chime, 0.6f);
+            Sfx.Play(SoundId.LevelUp, 0.55f);
         }
 
         /// <summary>

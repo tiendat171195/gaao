@@ -435,12 +435,12 @@ namespace PawAI.Battle.View
                 case HuntLook.Bubble:
                 case HuntLook.WaterJet:
                 case HuntLook.Tsunami:
-                    id = SoundId.Splash;
+                    id = SoundId.WaterHit;
                     break;
                 case HuntLook.Ray:
                 case HuntLook.Pillar:
                 case HuntLook.Judgement:
-                    id = SoundId.Zap;
+                    id = SoundId.LightHit;
                     break;
                 case HuntLook.Claw:
                 case HuntLook.Clones:

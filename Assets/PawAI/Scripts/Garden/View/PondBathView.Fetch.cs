@@ -154,7 +154,7 @@ namespace PawAI.Garden.View
                     if (_fStageT < dt * 1.5f)
                     {
                         avatar.PlayBathe();
-                        Sfx.PlayVaried(SoundId.Splash, 0.35f, 0.1f);
+                        Sfx.Play(SoundId.ShakeWater, 0.5f);
                         ShakeDroplets(24);
                         _wet.Shake();
                     }
@@ -197,7 +197,7 @@ namespace PawAI.Garden.View
             {
                 _beat = Random.Range(0.3f, 0.42f);
                 Spray(Surface(pos + fwd * (0.15f + 0.2f * body)), 3, 0.7f, 0.35f, 0.03f, 0.4f);
-                if (_beats++ % 3 == 0) Sfx.Play(SoundId.Splash, 0.12f, Random.Range(0.85f, 1.05f));
+                if (_beats++ % 3 == 0) Sfx.Play(SoundId.WaterStir, 0.35f);
             }
         }
 

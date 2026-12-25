@@ -600,7 +600,7 @@ namespace PawAI.Battle.View
                 s.z -= dt;
                 _starAt[i] = s;
                 if (s.z > 0f) continue;
-                Sfx.Play(SoundId.Chime, 0.4f, 1f + 0.18f * _starNo++);
+                Sfx.Note(SoundId.Star, 2 * _starNo++, 0.55f);
                 for (int n = 0; n < 11; n++)
                 {
                     float a = (n + Random.value * 0.6f) / 11f * 2f * Mathf.PI, size = Random.Range(18f, 40f);

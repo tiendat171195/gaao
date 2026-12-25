@@ -85,6 +85,9 @@ namespace PawAI.Garden.View
         /// <summary>Ướt mưa 0..1 (ướt từ trên xuống) cho AvatarLook.RainWet.</summary>
         public float RainWet => _wet.Rain;
 
+        /// <summary>Mưa đang rơi chỗ bé 0..1 (bước chân nghe lép nhép nước).</summary>
+        public float RainOnGround { get; private set; }
+
         /// <summary>Ướt nhiều nhất (tắm hay mưa) — bộ não đọc để biết bé đã ướt sũng chưa.</summary>
         public float WetAny => _wet.Any;
 
@@ -367,7 +370,7 @@ namespace PawAI.Garden.View
             {
                 Ring(pos, 0.06f, 0.45f, 0.7f);
                 Spray(Surface(pos), 5, 0.9f, 0.5f, 0.035f, 0.5f);
-                Sfx.Play(SoundId.Splash, 0.18f, Random.Range(1.2f, 1.4f));
+                Sfx.Play(SoundId.SplashSmall, 0.3f);
             }
             float want = _inWater ? Mathf.Clamp01(0.35f + _speed * 1.1f) : 0f;
             _ripple = Mathf.MoveTowards(_ripple, want, dt * 2f);
@@ -411,7 +414,7 @@ namespace PawAI.Garden.View
             else if (s == BathStage.Shake)   // lên bờ: lắc mình văng nước tứ phía
             {
                 avatar.PlayBathe();
-                Sfx.PlayVaried(SoundId.Splash, 0.4f, 0.1f);
+                Sfx.Play(SoundId.ShakeWater, 0.55f);
                 ShakeDroplets(26);
                 _shakeBursts = 1;
                 _wet.Shake();
@@ -440,7 +443,7 @@ namespace PawAI.Garden.View
                 {
                     _shiverT = Random.Range(1.8f, 2.8f);
                     ShakeDroplets(5);
-                    Sfx.Play(SoundId.Splash, 0.08f, Random.Range(1.6f, 1.9f));
+                    Sfx.Play(SoundId.ShakeFur, 0.25f);
                 }
                 return;
             }
@@ -459,7 +462,7 @@ namespace PawAI.Garden.View
                             avatar.PlayEmote(PetEmote.PawBat, 0.75f);
                             Ring(paw, 0.05f, 0.42f, 0.8f);
                             Spray(paw, 7, 1.2f, 0.6f, 0.032f, 0.5f);
-                            Sfx.Play(SoundId.Splash, 0.14f, Random.Range(1.35f, 1.6f));
+                            Sfx.Play(SoundId.SplashSmall, 0.28f, 1.1f);
                             _wet.Splash(0.16f, 0.7f);
                             if (_beats++ == 2 && Random.value < 0.6f) Voice?.Invoke(PetLine.Sound(VoiceMood.Surprise));
                             break;
@@ -475,14 +478,14 @@ namespace PawAI.Garden.View
                             avatar.PlayHop();
                             Ring(paw, 0.06f, 0.5f, 0.8f);
                             Spray(paw, 8, 1.4f, 0.8f, 0.035f, 0.55f);
-                            Sfx.Play(SoundId.Splash, 0.2f, Random.Range(1.25f, 1.45f));
+                            Sfx.Play(SoundId.SplashSmall, 0.38f);
                             _wet.Splash(0.25f * body + 0.1f, 0.8f);
                             break;
                         default:   // lạnh: rụt rè chạm chân, nước bắn lách tách
                             _beat = Random.Range(0.7f, 1f);
                             Ring(paw, 0.04f, 0.28f, 0.6f);
                             Spray(paw, 4, 0.9f, 0.45f, 0.03f, 0.45f);
-                            Sfx.Play(SoundId.Splash, 0.1f, Random.Range(1.5f, 1.7f));
+                            Sfx.Play(SoundId.WaterStir, 0.32f, 1.1f);
                             _wet.Splash(0.12f, 0.6f);
                             break;
                     }
@@ -496,7 +499,7 @@ namespace PawAI.Garden.View
                         Vector3 at = Surface(pos);
                         Ring(at, 0.08f, 0.55f, 0.8f);
                         Spray(at + Vector3.up * 0.04f, 14, 1.7f, 1.1f, 0.04f, 0.7f);
-                        Sfx.Play(SoundId.Splash, 0.3f, Random.Range(1.2f, 1.45f));
+                        Sfx.Play(SoundId.SplashSmall, 0.45f, 0.9f);
                         _wet.Splash(body * 0.85f, 0.95f);
                     }
                     break;
@@ -511,14 +514,14 @@ namespace PawAI.Garden.View
                             avatar.PlayHop();
                             Ring(at, 0.1f, 0.9f, 1f);
                             Spray(at, 18, 2.4f, 1.4f, 0.05f, 0.85f);
-                            Sfx.PlayVaried(SoundId.Splash, 0.5f, 0.1f);
+                            Sfx.Play(SoundId.SplashBig, 0.5f);
                         }
                         else
                         {
                             avatar.PlayBathe();
                             Ring(at, 0.08f, 0.6f, 0.8f);
                             Spray(at, 10, 1.6f, 1.6f, 0.04f, 0.7f);
-                            Sfx.Play(SoundId.Splash, 0.3f, Random.Range(1f, 1.2f));
+                            Sfx.Play(SoundId.SplashSmall, 0.45f, 0.85f);
                         }
                         _wet.Splash(body, 1f);
                     }
@@ -537,7 +540,7 @@ namespace PawAI.Garden.View
                     {
                         _beat = Random.Range(0.3f, 0.42f);
                         Spray(Surface(pos + fwd * (0.15f + 0.2f * body)), 3, 0.7f, 0.35f, 0.03f, 0.4f);
-                        if (_beats++ % 3 == 0) Sfx.Play(SoundId.Splash, 0.12f, Random.Range(0.85f, 1.05f));
+                        if (_beats++ % 3 == 0) Sfx.Play(SoundId.WaterStir, 0.35f);
                     }
                     break;
 
@@ -546,7 +549,7 @@ namespace PawAI.Garden.View
                     {
                         _spoutT = 0f;
                         avatar.PlayCry();
-                        Sfx.Play(SoundId.Splash, 0.5f, 0.7f);
+                        Sfx.Play(SoundId.WaterPour, 0.55f);
                     }
                     if (_spoutT >= 0f && _spoutT < 1.6f)
                     {
@@ -577,7 +580,7 @@ namespace PawAI.Garden.View
                 _dunkState = 1;
                 Ring(Surface(pos), 0.12f, 1.1f, 1.2f);
                 Spray(Surface(pos), 10, 1.3f, 0.9f, 0.04f, 0.55f);
-                Sfx.Play(SoundId.Splash, 0.42f, Random.Range(0.75f, 0.85f));
+                Sfx.Play(SoundId.SplashBig, 0.4f, 0.85f); Sfx.Play(SoundId.Bubble, 0.35f, 0.8f);
             }
             else if (_dunkState == 1 && d > 0.6f && Random.value < 0.5f)   // bong bóng sủi lên chỗ bé ngụp
                 Ring(Surface(pos + Random.insideUnitSphere * 0.12f * body), 0.01f, 0.12f, 0.5f);
@@ -588,7 +591,7 @@ namespace PawAI.Garden.View
                 Ring(Surface(pos), 0.1f, 0.9f, 1.1f);
                 ShakeDroplets(18, body);
                 Spray(new Vector3(head.x, _terrain.WaterLevel + 0.05f, head.z), 12, 1.8f, 1.2f, 0.04f, 0.6f);
-                Sfx.PlayVaried(SoundId.Splash, 0.45f, 0.1f);
+                Sfx.Play(SoundId.SplashBig, 0.42f);
                 avatar.PlayEmote(PetEmote.ShakeOff, 0.8f);
                 if (_plan.Feel != BathFeel.Cold) Voice?.Invoke(PetLine.Sound(VoiceMood.Happy));
                 _wet.Splash(body * 1.2f, 1f);
@@ -607,7 +610,7 @@ namespace PawAI.Garden.View
             Vector3 at = Surface(transform.position + transform.forward * 0.1f);
             Ring(at, 0.05f, 0.35f, 0.6f);
             Spray(at, 3, 0.7f, 0.5f, 0.03f, 0.4f);
-            Sfx.Play(SoundId.Splash, 0.08f, Random.Range(1.1f, 1.5f));
+            Sfx.Play(SoundId.WaterStir, 0.28f);
         }
 
         // ------------------------------------------------------------------ lúc không cầm thân
@@ -619,6 +622,7 @@ namespace PawAI.Garden.View
         private BathWeather Weathered(float dt)
         {
             BathWeather w = Weather != null ? Weather(transform.position) : BathWeather.Calm;
+            RainOnGround = w.Rain;
             if (w.Raining) _wet.InRain(dt, w.Rain, w.Cover);
             _wet.Dry(dt, PetWetness.DryRate(w.SunHeat, w.Raining, w.Cover));
             return w;
@@ -678,7 +682,7 @@ namespace PawAI.Garden.View
             if (!sheltered || !free || rain < 0.35f || _rainShakeT > 0f) return;
             _rainShakeT = Random.Range(9f, 16f);
             avatar.PlayEmote(PetEmote.ShakeOff);
-            Sfx.PlayVaried(SoundId.Splash, 0.25f, 0.12f);
+            Sfx.Play(SoundId.ShakeWater, 0.38f);
             ShakeDroplets(14 + (int)(rain * 14f), body);
             _wet.Shake();
         }

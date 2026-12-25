@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G72)
+## 2. Số liệu & giả định (G1–G73)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -325,17 +325,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Cờ đỏ hòm thư** dựng lên + dấu "!" nhấp nhô khi có quà / thưởng chờ nhận; nhận hết thì hạ cờ.
   - Cộng lại 1 ngày chơi đủ ≈ 20–80 (quà) + 45–55 (nhiệm vụ) + 40 (thưởng thêm) + 20–50 (kho báu) ≈ 125–225 Coin, đủ mua 1 món ở quầy sau 1–2 ngày.
   - Mẹo hướng dẫn: kho báu (sau 100 giây chơi), hòm thư có nhiệm vụ (sau 220 giây).
-- **G17 · Âm thanh (Phase 8.1; bạn góp ý "chưa nghe âm thanh, lâu lâu mới nghe 1 lần"):**
-  - Mọi âm thanh tạo bằng code (`SoundSynth`, C# thuần, 22.050 Hz), không cần file âm thanh. Tạo sẵn ở luồng nền lúc mở game nên không giật.
-  - Nhạc nền: vườn (90 nhịp / phút, nhẹ nhàng) và trận đấu (128 nhịp / phút). Lặp liền mạch, đổi màn thì nhạc hòa dần sang bài kia.
-  - Vườn: gió + lá xào xạc lặp liên tục, chim hót ngẫu nhiên 4–12 giây / lần. Tiếng nước hồ to dần khi bé tới gần hồ.
-  - Bé:
-    - bước chân trên cỏ: tiếng "bộp" mềm, nhỏ, thưa, đi lững thững thì không nghe (Phase 9.1 làm nhẹ lại theo góp ý "hơi ồn");
-    - tắm: nước sủi liên tục; ăn: nhai liên tục + nuốt; ngủ: tiếng thở;
-    - ngáp, kêu đói, khóc, kêu vui, cười khúc khích khi bị cù, gừ gừ khi được vuốt.
-  - Trận: tiếng vung đòn theo loại chiêu, trúng nhẹ / mạnh / chí mạng, đỡ, phản đòn, combo 2–5, Nộ đầy, hạ gục, thắng / thua, gong bắt đầu.
-  - Giao diện: mở thẻ, bấm nút, nhận / tiêu Coin.
-  - Hòm thư: bật / tắt **âm thanh** và **nhạc nền** riêng (lưu ở file cài đặt của máy).
+- **G17 · Âm thanh (Phase 8.1; bạn góp ý "chưa nghe âm thanh, lâu lâu mới nghe 1 lần"):** đã làm lại từ đầu ở **G73**. Phần còn giữ: gió + lá lặp liên tục, chim hót ngẫu nhiên, tiếng hồ to dần khi bé tới gần, đổi màn thì nhạc hòa dần sang bài kia, hòm thư bật / tắt **âm thanh** và **nhạc nền** riêng.
 - **G18 · Vuốt ve + chạm vào bé (Phase 8.2; bạn góp ý "vuốt giống di chuyển hơn, bấm vào pet không giống đang chăm sóc"; `StrokeTracker`):**
   - Kéo bắt đầu trên người bé được phân loại theo bán kính bé trên màn hình (r):
     - xoa qua lại (đổi hướng ≥ 1 lần, đi ≥ 0,5 r) hoặc xoa vòng (≥ 1,6 r) = **vuốt ve**;
@@ -1175,6 +1165,18 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Không ngắt nhịp:** mỗi trận chỉ lần đầu quay trọn, từ lần sau quay bản ngắn (1,1 giây; Bão nét 0,6 giây). Gõ nhẹ 1 cái là bỏ qua; tay đang vẽ dở thì không bị tính là bỏ qua.
   - **Đẩy máy** ngắn cho đòn đẹp (quét từ 5 con, vỡ ấn trùm, hạ đầu đàn / trùm), và máy tiến lại gần bé lúc thắng.
   - **Xem thử:** bảng DEV ▸ Săn, đang trong trận thì có hàng "Xem hoạt cảnh cận mặt" với 5 hệ + Bão nét. Chương 1 bé còn nhỏ nên tự nhiên chỉ gặp cảnh Bão nét.
+
+- **G73 · Làm lại toàn bộ âm thanh (25/12/2026, `Core/Audio/SoundBank.cs`, `Core/Unity/Sfx.cs`, `Pet/View/{PetBodyAudio,PetVoicePlayer}.cs`, `Pet/Motion/BodyTouch.cs`, `Garden/Terrain/StepGrounds.cs`, file ở `Resources/Audio`, công cụ `Tools/AudioForge`, nguồn ở `Docs/AUDIO_CREDITS.md`).** Dat: "làm lại phần âm thanh. Tiếng kêu của bé, tiếng lúc chạm vào, tiếng di chuyển… Bé mèo thì âm thanh về mèo. Nhạc nền cũng cần làm lại. Các tiếng phản hồi cũng nên làm lại cho hay".
+  - **Bỏ hẳn tiếng tạo bằng code.** Giờ là file thu / dựng sẵn: mỗi tiếng hay gặp có 3–8 bản, phát luân phiên, không lặp lại bản vừa phát, lệch cao độ nhẹ.
+  - **Tiếng mèo thật**, cắt từ bản thu mèo thật, 13 kiểu theo tâm trạng: meo vui, gù "prrr" lúc mừng, chíp nhỏ lúc thương, meo hỏi, meo buồn, ngáp, ừ hử, mew ngắn, gầm gừ, từ chối, gắt + phì khi đánh, đau, gào trước Tuyệt chiêu. Baby kêu cao hơn 12%, Ultimate trầm hơn 10%. Gừ gừ là vòng lặp từ bản thu thật.
+  - **Chạm:** vỗ nhẹ 1 cái = "bụp" mềm; chạm liền tay = chạm mũi + xù lông; vuốt = tiếng tay lướt trên lông theo đúng quãng tay đi, gừ gừ to dần khi vuốt lâu và nhỏ dần khi buông.
+  - **Di chuyển:** tiếng chân phát đúng lúc **bàn chân chạm đất** (đọc từ bộ xương), 7 loại mặt đất: cỏ, đất, đá, gỗ, cát, lá, nước; trời mưa thì có thêm tiếng lép nhép. Đi rón rén gần như không nghe, chạy thì rõ. Có thêm tiếng bật nhảy, tiếp đất nhẹ / nặng, nằm xuống, lắc lông.
+  - **Nhạc nền 6 bài** tự soạn, chơi bằng nhạc cụ thu mẫu, nối vòng liền mạch: Vườn ban ngày (2 phút 40), Vườn đêm (tự đổi khi vườn tối), Đi dạo, Trận đấu, Săn quái, Trùm (săn quái có trùm + tầng trùm ở tháp). Thêm đoạn ngắn riêng cho vào trận, trùm xuất hiện, tiến hóa, thắng, thua.
+  - **Phản hồi:** nút, Coin, thưởng, liên chiêu, vẽ đúng hình đều lên cùng một thang nốt (Rê–Mi–Sol–La) hợp với mọi bài nhạc, nên bấm nhanh vẫn êm tai. Liên chiêu càng dài nốt càng cao.
+  - **Trộn:** khoảnh khắc lớn (thắng, tiến hóa, hạ gục, trùm) thì nhạc tự nhỏ lại rồi to dần lên. Đối thủ trong trận nghe nhỏ hơn và lệch sang bên của nó.
+  - **Dung lượng:** khoảng 16 MB. Tiếng ngắn nạp sẵn, nhạc đọc dần từ máy nên không tốn bộ nhớ.
+  - **Giấy phép:** chỉ dùng mẫu CC0, phạm vi công cộng và MIT; bán game được, không phải ghi công trong game.
+  - **Thêm loài sau này:** chó, thỏ… chưa có bộ tiếng riêng thì tạm dùng bộ tiếng gần nhất; muốn thêm thì thu / tìm bản thu rồi viết một công thức như `Tools/AudioForge/sfx/r_cat.py`.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

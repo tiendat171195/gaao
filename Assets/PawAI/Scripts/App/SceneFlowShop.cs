@@ -261,7 +261,7 @@ namespace PawAI.App
             PetController pet = Garden != null ? Garden.Pet : null;
             if (pet != null && pet.Avatar != null) pet.Avatar.PlayEat();
             FlyFromStall(g, pet);
-            Sfx.PlayVaried(SoundId.Gulp, 0.5f);
+            Sfx.Play(SoundId.Gulp, 0.5f);
             EconomyConfig e = _services.Get<EconomyService>().Config;
             string what;
             switch (g)

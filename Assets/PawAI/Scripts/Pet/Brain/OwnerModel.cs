@@ -127,7 +127,7 @@ namespace PawAI.Pet
         /// <summary>Số trận chủ phải tự đánh để bé học đủ cách đánh (mở Auto).</summary>
         public int FightsToLearn;
 
-        /// <summary>Bộ tiếng kêu (chưa có LLM thì bé chỉ kêu): khóa trong SoundSynth.</summary>
+        /// <summary>Bộ tiếng kêu (chưa có LLM thì bé chỉ kêu): khóa trong SoundBank.</summary>
         public string Voice;
 
         /// <summary>Mốc 5: nghe 1 lệnh / tên mình bao nhiêu lần thì bé hiểu.</summary>

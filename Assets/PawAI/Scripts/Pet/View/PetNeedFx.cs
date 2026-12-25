@@ -112,8 +112,7 @@ namespace PawAI.Pet.View
                 Spawn(PrimitiveType.Sphere, Prim.Hex(i % 2 == 0 ? "#A58B6C" : "#7E6A52"), c + dir * 0.2f, dir * Random.Range(0.6f, 1.1f),
                       Random.Range(0.06f, 0.1f), 0.9f, delay: Random.Range(0f, 0.25f));
             }
-            Sfx.PlayVaried(SoundId.Scratch, 0.3f, 0.05f);
-            Sfx.PlayVaried(SoundId.Swish, 0.25f, 0.1f);
+            Sfx.Play(SoundId.ShakeFur, 0.45f);
         }
 
         /// <summary>Nhai: vụn đồ ăn văng ra từ miệng.</summary>

@@ -486,7 +486,7 @@ namespace PawAI.Battle.View
             }
             Shake?.Invoke(boss ? 0.22f : 0.06f);
             Sfx.Play(boss ? SoundId.Boom : SoundId.DarkWhoosh, boss ? 0.6f : 0.45f, boss ? 0.7f : 1f);
-            if (boss) Sfx.Play(SoundId.Rumble, 0.6f);
+            if (boss) Sfx.Play(SoundId.MonsterRoar, 0.65f, 0.85f);
         }
 
         /// <summary>Ấn giữa sân thức dậy: màu của chủ đề chạy từ tâm ra, mảnh chủ đề bốc lên ở 8 nút.</summary>
@@ -497,7 +497,7 @@ namespace PawAI.Battle.View
             _arena.Wave(c, _arena.Glow, 9f, 1f, 1.3f, 1f);
             _arena.Runes(_arena.Glow, 0.4f, 1.2f, 1f);
             for (int k = 0; k < 8; k++) _arena.Bits(_arena.Node(k), Vector3.zero, 3, 0.8f);
-            Sfx.Play(SoundId.Chime, 0.25f, 0.7f);
+            Sfx.Play(SoundId.LampLight, 0.5f, 0.8f);
         }
 
         /// <summary>1 nhịp đếm 3 · 2 · 1: ấn sáng dần từ giữa ra, sóng vàng mạnh dần, cột sáng ở nút.</summary>
@@ -590,7 +590,7 @@ namespace PawAI.Battle.View
                 _arena.After(0.72f + 0.23f * i, () =>
                 {
                     _arena.Drum(1f + 0.2f * n);
-                    Sfx.Play(SoundId.Drum, 0.5f, 1f + 0.07f * n);
+                    Sfx.Play(SoundId.Drum, 0.55f, 1f + 0.05f * n);
                 });
             }
             _arena.After(1.4f, () =>

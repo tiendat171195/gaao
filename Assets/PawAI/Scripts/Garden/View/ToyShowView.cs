@@ -75,7 +75,7 @@ namespace PawAI.Garden.View
                 BuildLantern();
                 Seconds = LanternLife;
                 _drift = new Vector3(Random.Range(-0.25f, 0.25f), 0f, Random.Range(-0.15f, 0.1f));
-                Sfx.PlayVaried(SoundId.Chime, 0.4f);
+                Sfx.Play(SoundId.Sparkle, 0.45f);
                 return;
             }
             _big = good == ShopGood.FireworksBig;
@@ -83,7 +83,7 @@ namespace PawAI.Garden.View
             _interval = _big ? 0.72f : 1.1f;
             Seconds = Fuse + (rockets - 1) * _interval + 1.2f + Tail;
             BuildBox();
-            Sfx.PlayVaried(SoundId.Scratch, 0.35f);   // quẹt diêm châm ngòi
+            Sfx.Play(SoundId.Fuse, 0.55f);   // quẹt diêm châm ngòi
         }
 
         // ------------------------------------------------------------------ dựng hình
@@ -200,7 +200,7 @@ namespace PawAI.Garden.View
                 Color = Palette[Random.Range(0, Palette.Length)],
             };
             _fx.Flash(from, new Color(3f, 2.2f, 1f), 0.35f, 0.12f);
-            Sfx.PlayVaried(SoundId.WhooshQuick, 0.32f);   // vút
+            Sfx.Play(SoundId.Throw, 0.4f, 1.2f);   // vút
         }
 
         private void Explode(ref Rocket r)
@@ -216,8 +216,7 @@ namespace PawAI.Garden.View
             _fx.Ring(r.Pos, c * 0.8f, 0.3f, _big ? 5.5f : 4f, 0.45f);
             LastBang = _big ? 1f : 0.7f;
             Bangs++;
-            Sfx.Play(SoundId.Boom, _big ? 0.5f : 0.38f, Random.Range(0.85f, 1.15f));
-            Sfx.PlayVaried(SoundId.Pop, 0.22f, 0.2f);   // lách tách
+            Sfx.Play(SoundId.Firework, _big ? 0.6f : 0.45f, Random.Range(0.88f, 1.12f));
         }
 
         private void TickLantern(float dt)
@@ -233,7 +232,7 @@ namespace PawAI.Garden.View
                 {
                     Bangs = 1;
                     LastBang = 0f;
-                    Sfx.PlayVaried(SoundId.Chime, 0.3f);
+                    Sfx.Play(SoundId.Sparkle, 0.35f);
                 }
                 float up = Mathf.Min(0.75f, (_t - inflate) * 0.5f);
                 float sway = Mathf.Sin(_t * 1.3f) * 0.25f;

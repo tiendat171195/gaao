@@ -336,7 +336,7 @@ namespace PawAI.Battle.View
             _enterT = 0f;
             _goal = float.NaN;
             _dragging = false;
-            Sfx.Play(TowerSpireMath.IsBoss(floor) ? SoundId.Rumble : SoundId.WhooshHeavy, 0.6f);
+            Sfx.Play(TowerSpireMath.IsBoss(floor) ? SoundId.MonsterRoar : SoundId.WhooshHeavy, 0.6f);
         }
 
         /// <summary>Phóng vào cửa tầng, hạt sáng hút theo, chớp vàng rồi vào trận.</summary>

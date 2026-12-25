@@ -349,7 +349,7 @@ namespace PawAI.Battle.View
             float k = Mathf.Clamp01((float)((held - c.HoldMinSeconds) / Math.Max(0.05, c.HoldFullSeconds - c.HoldMinSeconds)));
             float q = c.HoldQualityMin + (c.HoldQualityMax - c.HoldQualityMin) * k;
             bool full = q >= _session.Sim.Config.CrushQuality - 1e-3f;   // đủ lực Bổ núi (phá thế đỡ)
-            if (full && !_chargeFull) Sfx.Play(SoundId.Chime, 0.35f, 1.3f);
+            if (full && !_chargeFull) Sfx.Play(SoundId.Sparkle, 0.45f);
             _chargeFull = full;
             _hud.SetCharge(true, at, k, full);
             _player.SetCharge(k);
@@ -537,7 +537,7 @@ namespace PawAI.Battle.View
                     if (_session.Sim.Fighters[e.Side].SlowLeft > 0f) windup *= BattleSimulation.SlowFactor;   // bị làm chậm: lấy đà lâu hơn
                     _skillFx.Started(e.Side, e.Move, windup, out AttackStyle style, out float hold, out float release);
                     self.Attack(e.Move, windup, style, hold, release, _session.Sim.SpecOf(e.Side, e.Move)?.Motion);   // Phase 20: dáng ra chiêu riêng của dạng
-                    Sfx.PlayVaried(e.Move == MoveKind.Quick ? SoundId.WhooshQuick : e.Move == MoveKind.Heavy || e.Move == MoveKind.Dive ? SoundId.WhooshHeavy
+                    Sfx.PlayVaried(e.Move == MoveKind.Quick ? SoundId.Claw : e.Move == MoveKind.Heavy || e.Move == MoveKind.Dive ? SoundId.WhooshHeavy
                                  : IsSpecial(e.Move) ? SoundId.WhooshSpecial : SoundId.UltCharge, mine ? 0.55f : 0.4f, 0.06f);
                     if ((e.Move == MoveKind.Heavy || e.Move == MoveKind.Dive) && _session.Sim.KitOf(e.Side).HasSpecies && spec != null)   // Phase 19.5: tên đòn theo loài
                         FxBurst.Popup(transform, self.Center + Vector3.up * 0.75f, spec.Name + "!", new Color(1f, 0.92f, 0.75f), 0.16f);
@@ -648,6 +648,7 @@ namespace PawAI.Battle.View
                     break;
                 case BattleEventKind.Healed:
                     _skillFx.Healed(e.Side);
+                    Sfx.Play(SoundId.Heal, 0.4f);
                     FxBurst.Popup(transform, self.Center + Vector3.up * 0.85f, "+" + Mathf.Max(1, Mathf.RoundToInt(e.Damage)), HealGreen, 0.16f);
                     break;
                 case BattleEventKind.Stunned:
@@ -714,7 +715,7 @@ namespace PawAI.Battle.View
                     break;
                 case BattleEventKind.PerfectDodge:
                     _skillFx.PerfectDodge(e.Side);
-                    Sfx.Play(SoundId.Counter, 0.55f, 1.25f);
+                    Sfx.Play(SoundId.Counter, 0.55f);
                     SlowMo(0.22f);
                     FxBurst.Popup(transform, self.Center + Vector3.up * 0.95f, "Né đẹp!", Gold, 0.24f);
                     if (mine) _hud.Hint("Né đẹp! Đánh trả ngay = Phản công (chắc chí mạng)", 1.4f);
@@ -740,7 +741,7 @@ namespace PawAI.Battle.View
                 case BattleEventKind.Named:
                     _skillFx.Named(e.Side);
                     _hud.Banner((mine ? "" : "Đối thủ: ") + ElementSkills.SignatureName(e.Signature).ToUpperInvariant() + "!", mine ? Gold : FoeRed);
-                    Sfx.Play(SoundId.Combo5, 0.5f, 1.1f);
+                    Sfx.Play(SoundId.Combo5, 0.5f);
                     _punch = 1f;
                     HitStop(0.08f);
                     break;

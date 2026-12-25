@@ -165,7 +165,7 @@ namespace PawAI.Garden.View
                     break;
                 case DecorKind.Lanterns:
                     _twinkleT = 0f;
-                    Sfx.Play(SoundId.Chime, 0.45f, 1.15f);
+                    Sfx.Play(SoundId.LampLight, 0.6f);
                     if (pet != null && _admireCd <= 0f && Vector3.Distance(pet.transform.position, _lanternPoint) < 12f)
                     {
                         _admireCd = 2.5f;

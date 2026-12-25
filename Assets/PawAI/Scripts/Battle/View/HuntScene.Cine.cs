@@ -3,6 +3,7 @@ using PawAI.Core.Audio;
 using PawAI.Core.Unity;
 using PawAI.Garden.View;
 using PawAI.Pet;
+using PawAI.Pet.View;
 using UnityEngine;
 
 namespace PawAI.Battle.View
@@ -111,8 +112,8 @@ namespace PawAI.Battle.View
                     Sfx.Play(SoundId.WhooshSpecial, 0.4f, 0.8f);
                     break;
                 case CueKind.Glint:
-                    Sfx.Play(SoundId.Counter, 0.5f, 1.6f);
-                    Sfx.Play(SoundId.Chime, 0.35f, 1.8f);
+                    PetVoicePlayer.Play(VoiceMood.Yowl, 0.6f);
+                    Sfx.Play(SoundId.Sparkle, 0.45f);
                     _stage.Cue(c);
                     break;
                 case CueKind.Act:

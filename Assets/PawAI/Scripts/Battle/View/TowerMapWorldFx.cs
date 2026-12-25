@@ -277,7 +277,7 @@ namespace PawAI.Battle.View
                     if (i != _hopAt)
                     {
                         _hopAt = i;
-                        Sfx.Play(SoundId.Pop, 0.35f, 0.9f + 0.09f * i);
+                        Sfx.Note(SoundId.Note, i, 0.45f);
                         _glow.Ring(_hops[i] + Vector3.up * 0.04f, Warm, 0.15f, 0.9f, 0.35f, true);
                         _glow.Burst(_hops[i] + Vector3.up * 0.08f, Gold, 6, 1.3f, 0.06f, 0.45f, null, 2f, 1.5f);
                     }
@@ -321,7 +321,7 @@ namespace PawAI.Battle.View
                 _me.Root.SetPositionAndRotation(at, Quaternion.LookRotation(Out(_won)));
                 _me.Pet?.OnWin();
             }
-            Sfx.Play(TowerSpireMath.IsBoss(_won) ? SoundId.Win : SoundId.Chime, 0.6f);
+            Sfx.Play(TowerSpireMath.IsBoss(_won) ? SoundId.Win : SoundId.Success, 0.6f);
             _shake = TowerSpireMath.IsBoss(_won) ? 0.1f : 0.04f;
             _glow.Flash(at + Vector3.up * 0.7f, GlowFx.Hdr(Gold, 0.8f), 2.4f, 0.3f);
             _glow.Ring(at + Vector3.up * 0.06f, Gold, 0.4f, 4.2f, 0.7f, true);
@@ -361,7 +361,7 @@ namespace PawAI.Battle.View
                 _glow.Flash(at, GlowFx.Hdr(c, 1.6f), 1.5f, 0.2f);
                 _glow.Burst(at, GlowFx.Hdr(c, 2.4f), 26, 4.6f, 0.09f, 0.95f, GlowFx.Hdr(c, 0.7f), 2.2f, 2.6f, true);
                 _glow.Burst(at, GlowFx.Hdr(Color.white, 1.8f), 10, 2.4f, 0.12f, 0.8f, GlowFx.Hdr(c, 1.2f), 1.2f, 2f, false, GlowShape.Star);
-                Sfx.Play(SoundId.Pop, 0.3f, Random.Range(1.2f, 1.5f));
+                Sfx.Play(SoundId.Firework, 0.4f, Random.Range(0.9f, 1.2f));
             }
         }
 
@@ -375,7 +375,7 @@ namespace PawAI.Battle.View
             _glow.Burst(at + Vector3.up * 0.7f, Gold, 22, 3.2f, 0.08f, 0.8f, Warm, 1.6f, 2f, true);
             if (TowerSpireMath.IsBoss(floor))
             {
-                Sfx.Play(SoundId.Rumble, 0.6f);
+                Sfx.Play(SoundId.MonsterRoar, 0.55f, 0.9f);
                 _shake = 0.14f;
             }
         }
@@ -497,7 +497,7 @@ namespace PawAI.Battle.View
                           + new Vector3(_view.Forward.X, 0f, _view.Forward.Z) * 3f;
             Zap(mid + Vector3.up * 11f, mid - Vector3.up * 6f, new Color(1.6f, 2.4f, 3.4f), 0.22f, 0.24f, 0.75f);
             _flash = 1f;
-            Sfx.Play(SoundId.Rumble, 0.35f, 1.15f);
+            Sfx.Play(SoundId.Thunder, 0.45f);
         }
     }
 }

@@ -555,6 +555,13 @@ namespace PawAI.Garden.View
         /// <summary>Đóng bong bóng CHỜ đang mở (bong bóng báo vẫn chạy tới hết giờ; xóa hết bằng <see cref="ClearNotices"/>).</summary>
         public static void Close()
         {
+            if (_open != null) Sfx.Play(SoundId.UiClose, 0.28f);
+            Drop();
+        }
+
+        /// <summary>Bỏ lớp đang mở, không kêu (lớp khác mở ngay sau đó).</summary>
+        private static void Drop()
+        {
             if (_open != null) UnityEngine.Object.Destroy(_open);
             _open = null;
             _sticky = _capture = _openTop = false;
@@ -665,7 +672,7 @@ namespace PawAI.Garden.View
 
         private static void ShowNotice(NoticeReq r)
         {
-            Sfx.Play(SoundId.UiOpen, 0.18f, 1.15f);
+            Sfx.Play(SoundId.Sparkle, 0.22f);
             bool photos = r.Photos != null && r.Photos.Count > 0;
             const float w = 940f;
             float bodyH = string.IsNullOrEmpty(r.Body) ? 0f : Mathf.Clamp(Lines(r.Body, 34, 860f) * 34f * 1.25f + 16f, 56f, r.MaxBody);
@@ -840,7 +847,7 @@ namespace PawAI.Garden.View
 
         private static RectTransform Layer(string name, float dim = 0f)
         {
-            Close();
+            Drop();
             Sfx.Play(SoundId.UiOpen, 0.3f);
             RectTransform layer = Ui.Node(Root, name);
             Ui.Stretch(layer);

@@ -444,6 +444,7 @@ namespace UnityEngine
     public static class Resources
     {
         public static T Load<T>(string path) where T : Object => null;
+        public static ResourceRequest LoadAsync<T>(string path) where T : Object => null;
         public static T GetBuiltinResource<T>(string path) where T : Object => null;
         public static AsyncOperation UnloadUnusedAssets() => null;
     }
@@ -530,9 +531,15 @@ namespace UnityEngine
 
     public sealed class AudioClip : Object
     {
+        public float length => 0f;
+        public int channels => 1;
         public static AudioClip Create(string name, int lengthSamples, int channels, int frequency, bool stream) => new AudioClip();
         public bool SetData(float[] data, int offsetSamples) => true;
     }
+
+    public enum AudioClipLoadType { DecompressOnLoad, CompressedInMemory, Streaming }
+
+    public enum AudioCompressionFormat { PCM, Vorbis, ADPCM, MP3, VAG, HEVAG, XMA, AAC, GCADPCM, ATRAC9 }
 
     public sealed class AudioSource : Behaviour
     {
@@ -543,6 +550,8 @@ namespace UnityEngine
         public float panStereo { get; set; }
         public bool loop { get; set; }
         public AudioClip clip { get; set; }
+        public float time { get; set; }
+        public int priority { get; set; }
         public bool isPlaying => false;
         public void Play() { }
         public void Stop() { }
@@ -699,6 +708,8 @@ namespace UnityEngine
         public static event LogCallback logMessageReceivedThreaded { add { } remove { } }
         public static void Quit() { }
     }
+
+    public class ResourceRequest : AsyncOperation { public Object asset => null; }
 
     public class AsyncOperation
     {
@@ -1399,6 +1410,21 @@ namespace UnityEditor
         public string assetPath => "";
         public AssetImporter assetImporter => null;
         public virtual uint GetVersion() => 0;
+    }
+
+    public struct AudioImporterSampleSettings
+    {
+        public UnityEngine.AudioClipLoadType loadType;
+        public UnityEngine.AudioCompressionFormat compressionFormat;
+        public float quality;
+        public bool preloadAudioData;
+    }
+
+    public sealed class AudioImporter : AssetImporter
+    {
+        public bool forceToMono { get; set; }
+        public bool loadInBackground { get; set; }
+        public AudioImporterSampleSettings defaultSampleSettings { get; set; }
     }
 
     public enum ModelImporterMeshCompression { Off, Low, Medium, High }

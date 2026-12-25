@@ -42,8 +42,9 @@ namespace PawAI.Garden.View
         private bool _dead;
 
         // ---- tiếng (Phase 8.1): bước chân theo tốc độ, nhai lúc ăn, té nước + sủi bọt lúc tắm, thở lúc ngủ ----
-        private float _stepT, _activityT;
-        private int _step;
+        private float _activityT, _purrT, _strokePath, _strokeAt;
+        private Vector3 _strokeLast;
+        private PetBodyAudio _steps;
 
         // ---- vuốt ve + chạm (Phase 8.2) ----
         private bool _stroking;
@@ -196,6 +197,8 @@ namespace PawAI.Garden.View
             _fx.Init(_avatar);
             _needFx?.Init(_avatar);
             AccessoryView.Attach(_avatar, _accessory);
+            _steps = PetBodyAudio.Attach(gameObject, _avatar, GroundUnder);
+            _steps.Muted = () => !enabled || _dead || (_bathHeld && _bath != null && _bath.InWater);   // dưới nước: tiếng bì bõm do PondBathView phát
             _lastActivity = (PetActivity)(-1);
         }
 
@@ -335,7 +338,7 @@ namespace PawAI.Garden.View
                 else if (_brain.Activity == PetActivity.Bathing && !held)   // vườn phẳng cũ / chưa tới bãi tắm: rũ nước tại chỗ
                 {
                     _avatar.PlayBathe();
-                    Sfx.Play(SoundId.Splash, 0.6f);
+                    Sfx.Play(SoundId.ShakeWater, 0.55f);
                 }
                 else if (_brain.Activity == PetActivity.Training) _avatar.PlayTrain(_cfg.WorkoutSeconds);
                 else if (_brain.Activity == PetActivity.Resting)   // lên ghế ngồi: thở phào, tim bay
@@ -357,7 +360,7 @@ namespace PawAI.Garden.View
                 _fx.SetAura(look.Ultimate);
             }
             float v = held ? _bath.Speed : _agent.velocity.magnitude;
-            Footsteps(dt, held ? 0f : v);   // dưới nước: tiếng bì bõm do PondBathView phát
+            if (_steps != null) _steps.Wet = _bath != null ? _bath.RainOnGround : 0f;   // mưa: bước nào cũng lép nhép chút nước
             NeedDust(held ? 0f : v);
             _avatar.SetMoveSpeed(v);
             bool kneading = UpdateBedKnead(dt, v);
@@ -494,22 +497,18 @@ namespace PawAI.Garden.View
             UpdateNeeds(dt, cue != ExpressionCue.None);
         }
 
-        /// <summary>Bước chân trên cỏ: đi nhanh thì bước dồn hơn + to hơn; 3 tiếng bước xoay vòng cho khỏi nhàm.</summary>
-        private void Footsteps(float dt, float speed)
+        /// <summary>Bé đang giẫm lên gì trong vườn (chọn tiếng bước): phiến đá lát, cầu gỗ, cát, đất, vũng nước, cỏ.</summary>
+        private static StepGround GroundUnder(Vector3 p)
         {
-            if (speed < 0.4f || _brain.Activity == PetActivity.Sleeping || _perched)   // lững thững / đứng / ngồi ghế: không nghe bước
+            bool stone = false;
+            foreach (Vector4 s in GardenGround.Stones)
             {
-                _stepT = 0.08f;
-                return;
+                float dx = s.x - p.x, dz = s.y - p.z;
+                if (dx * dx + dz * dz >= s.z * s.z) continue;
+                stone = true;
+                break;
             }
-            _stepT -= dt;
-            if (_stepT > 0f) return;
-            // Phase 9.1: nhẹ hơn (0,05–0,11 thay vì 0,14–0,3), thưa hơn, mỗi bước to nhỏ + cao thấp hơi khác, không lặp 2 tiếng giống nhau liền
-            _stepT = Mathf.Clamp(0.62f / speed, 0.2f, 0.5f) * UnityEngine.Random.Range(0.92f, 1.08f);
-            _step = (_step + UnityEngine.Random.Range(1, 3)) % 3;
-            SoundId s = _step == 0 ? SoundId.Step0 : _step == 1 ? SoundId.Step1 : SoundId.Step2;
-            float run = Mathf.Clamp01((speed - 0.5f) / 3.5f);
-            Sfx.Play(s, Mathf.Lerp(0.05f, 0.11f, run) * UnityEngine.Random.Range(0.8f, 1.05f), UnityEngine.Random.Range(0.92f, 1.08f));
+            return StepGrounds.Garden(GardenGround.Terrain, p.ToGround(), stone);
         }
 
         /// <summary>Tiếng trong lúc làm việc: nhai tiếp khi đang ăn, sủi nước khi tắm, thở khi ngủ, đấm hình nộm khi tập.</summary>
@@ -539,7 +538,10 @@ namespace PawAI.Garden.View
             _tapGlow = Mathf.Max(0f, _tapGlow - dt);
             bool asleep = _brain.Activity == PetActivity.Sleeping;
             _avatar.SetPetted(_stroking ? (asleep ? 0.45f : 1f) : (_tapGlow > 0f ? 0.7f : (IsResting ? 0.3f : 0f)));   // ngồi ghế: lim dim thư thái
-            Sfx.Loop(LoopId.Purr, _stroking, asleep ? 0.3f : 0.5f);
+            // gừ gừ: vuốt một lúc mới gừ rõ dần, thả tay còn gừ thêm vài giây rồi mới tắt; bé nhỏ gừ cao hơn
+            _purrT = _stroking ? Mathf.Min(3.2f, _purrT + dt) : Mathf.Max(0f, _purrT - dt);
+            bool purr = _purrT > 0.25f && _brain.Activity != PetActivity.Eating;
+            Sfx.Loop(LoopId.Purr, purr, (asleep ? 0.3f : 0.55f) * Mathf.Clamp01(0.35f + _purrT / 2.2f), PetVoices.Pitch(PetVoicePlayer.Stage));
             if (!_stroking) return;
             _heartT -= dt;
             if (_heartT > 0f) return;
@@ -580,6 +582,7 @@ namespace PawAI.Garden.View
                 _tapGlow = 1f;
                 return;
             }
+            Sfx.Play(SoundId.PatSoft, 0.5f);   // ngón tay chạm vào lông: bộp thật khẽ
             PetTapResult tap = _brain.OnTapped();
             if (tap == PetTapResult.Nudged)   // đang ngủ: chỉ cựa mình, ư ử (chạm nhầm không làm bé thức)
             {
@@ -597,6 +600,8 @@ namespace PawAI.Garden.View
             {
                 _tapCount = 0;
                 _avatar.PlayBathe();   // lắc mình cười
+                Sfx.Play(SoundId.ShakeFur, 0.45f);
+                Sfx.Play(SoundId.Boop, 0.4f);
                 _fx.Hearts(3);
                 PetVoicePlayer.Play(VoiceMood.Hello, 0.55f, 0.08f);
                 Tapped?.Invoke(true);
@@ -625,6 +630,8 @@ namespace PawAI.Garden.View
             if (_stroking || InCeremony) return;
             _stroking = true;
             _heartT = 0.2f;
+            _strokePath = 0.1f;
+            _strokeLast = Vector3.zero;
             _brain.BeginPetting();
         }
 
@@ -633,8 +640,22 @@ namespace PawAI.Garden.View
         {
             if (!_stroking) return;
             _hand = handWorld;
+            StrokeSound(handWorld);
             for (int i = 0; i < passes; i++) _brain.Stroke();
             TowelStroke(handWorld, passes);   // bé còn ướt: xoa = lau khăn cho khô
+        }
+
+        /// <summary>Tay lướt trên lông: mỗi quãng vuốt 1 tiếng sột soạt êm, vuốt nhanh thì to và gấp hơn; đứng tay thì im.</summary>
+        private void StrokeSound(Vector3 hand)
+        {
+            if (_strokeLast != Vector3.zero) _strokePath += Mathf.Min(0.2f, Vector3.Distance(hand, _strokeLast));
+            _strokeLast = hand;
+            float now = Time.unscaledTime, since = now - _strokeAt;
+            if (_strokePath < 0.13f || since < 0.24f) return;
+            float speed = Mathf.Clamp01(_strokePath / Mathf.Max(0.05f, Mathf.Min(1f, since)) / 1.2f);
+            _strokePath = 0f;
+            _strokeAt = now;
+            Sfx.Play(SoundId.StrokeFur, Mathf.Lerp(0.3f, 0.6f, speed), Mathf.Lerp(0.9f, 1.12f, speed));
         }
 
         /// <summary>Thả tay sau khi vuốt: bé nhảy lên vui, tim bay, kêu "mi!".</summary>
@@ -672,7 +693,7 @@ namespace PawAI.Garden.View
             NoteMeal();
             if (_care.Feed() != CareResult.Ok)
             {
-                Sfx.PlayVaried(SoundId.Wrong, 0.25f);   // lắc đầu "hông ăn đâu"
+                PetVoicePlayer.Play(VoiceMood.Refuse, 0.45f);   // lắc đầu "hông ăn đâu"
                 return false;
             }
             _brain.OnFed();
@@ -727,7 +748,11 @@ namespace PawAI.Garden.View
         }
 
         /// <summary>Không chịu (mệt / ốm...): lắc đầu.</summary>
-        public void Refuse() => _avatar.PlayRefuse();
+        public void Refuse()
+        {
+            _avatar.PlayRefuse();
+            PetVoicePlayer.Play(VoiceMood.Refuse, 0.4f);
+        }
 
         /// <summary>Bé đứng lại nhìn bạn chờ lệnh trò (Phase 15.2) trong `seconds` giây. false = bé đang ngủ / ốm / đã mất.</summary>
         public bool Attend(float seconds) => !_dead && _avatar != null && !IsIll && _brain.Perform(seconds);
@@ -761,7 +786,7 @@ namespace PawAI.Garden.View
             else
             {
                 _avatar.PlayRefuse();   // làm hỏng: lắc đầu ngơ ngác
-                Sfx.PlayVaried(SoundId.Wrong, 0.25f);
+                PetVoicePlayer.Play(VoiceMood.Refuse, 0.4f);
             }
         }
 
@@ -770,7 +795,7 @@ namespace PawAI.Garden.View
         {
             if (_dead || _avatar == null || !_brain.Perform(1.2f)) return false;
             _avatar.PlayRefuse();
-            Sfx.PlayVaried(SoundId.Wrong, 0.25f);
+            PetVoicePlayer.Play(VoiceMood.Refuse, 0.4f);
             return true;
         }
 

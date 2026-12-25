@@ -97,6 +97,9 @@ namespace PawAI.Pet.View
         /// <summary>Bộ chuyển động riêng của loài đang chạy (null = model ghép khối / model ngoài dùng hoạt cảnh Phase 19). Bảng DEV đọc được.</summary>
         public CreatureMotion Motion => _cm;
 
+        /// <summary>Chân chạm đất, bật, đáp, nằm trong khung hình vừa rồi (<see cref="PetBodyAudio"/> đọc rồi xoá); null = thân không có bộ chuyển động.</summary>
+        public System.Collections.Generic.List<BodyTouch> Touches => _cm?.Touches;
+
         // ---- Phase 20.4: bị hóa đá / đóng băng trong trận: thân xám đá / xanh băng và đứng im ----
         private float _stone, _frost, _stoneGoal, _frostGoal;
 

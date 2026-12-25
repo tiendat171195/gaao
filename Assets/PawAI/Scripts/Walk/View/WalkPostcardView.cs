@@ -125,7 +125,7 @@ namespace PawAI.Walk.View
             Ui.Place(stamp.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 46f), new Vector2(440f, 34f));
 
             _card.anchoredPosition = new Vector2(-280f + 640f, 40f);   // trượt vào từ mép phải
-            Sfx.Play(SoundId.UiOpen, 0.35f, 1.1f);
+            Sfx.Play(SoundId.PageTurn, 0.45f);
         }
 
         private static string Quote(string s) => "“" + s + "”";
@@ -139,7 +139,7 @@ namespace PawAI.Walk.View
             _paws.gameObject.SetActive(false);
             _writing.text = "";
             if (!_leaving) _hideAt = Mathf.Max(_hideAt, Time.unscaledTime + 7f);
-            Sfx.Play(SoundId.UiTap, 0.3f, 1.2f);
+            Sfx.Play(SoundId.Sparkle, 0.3f);
         }
 
         private void Tapped()

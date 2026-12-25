@@ -57,7 +57,7 @@ namespace PawAI.Garden.View
             CareResult r = Meals != null ? Meals.FeedTray(kind, out served) : _care.Feed();
             if (r != CareResult.Ok)
             {
-                Sfx.PlayVaried(SoundId.Wrong, 0.25f);   // lắc đầu "hông ăn đâu"
+                PetVoicePlayer.Play(VoiceMood.Refuse, 0.45f);   // lắc đầu "hông ăn đâu"
                 return false;
             }
             ServeMeal(served, dishAt, null, false);
@@ -81,7 +81,7 @@ namespace PawAI.Garden.View
             _stepIdx = -1;
             _resumes = 0;
             _mealCut = false;
-            Sfx.PlayVaried(SoundId.Pop, 0.3f);   // cạch: đặt tô xuống
+            Sfx.Play(SoundId.Place, 0.45f);   // cạch: đặt tô xuống
             Approach();
         }
 

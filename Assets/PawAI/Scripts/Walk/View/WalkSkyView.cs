@@ -41,7 +41,6 @@ namespace PawAI.Walk.View
         private DayCycle _cycle;
         private WeatherService _weather;
         private Func<Vector3> _petFeet;
-        private Func<float> _petSpeed;
 
         private Light _sun;
         private bool _saved;
@@ -53,15 +52,17 @@ namespace PawAI.Walk.View
         private AtmosphereLook _look;
         private float _sampleIn, _mistGoal;
         private float _rainScale = 1f;   // máy yếu: nửa số hạt mưa (đặt lúc tạo: Unity cấm gọi API trong hàm dựng MonoBehaviour)
+        /// <summary>Mặt đất ướt 0..1 (tiếng bước chân).</summary>
+        public float Wetness => _wet;
+
         private float _rain, _wet, _cloud, _gust, _wind, _shadow, _mist, _shafts, _fogEnd = FogEnd, _fogStart = FogStart, _motes, _cloudSpeed;
         private readonly List<int> _drawn = new List<int>();   // các ngôi sao người chơi vừa chạm, nối nhau thành 1 chòm
         private float _drawnT;
         private float _puff, _puffGoal, _puffHold;   // đợt gió do người chơi gọi (chạm cỏ, chạm giữa chốn nhỏ)
         private Vector2 _cloudOffset;
         private Vector3 _windDir = new Vector3(0.8f, 0f, 0.6f);
-        private float _emit, _splash, _moteEmit, _stepT, _rainVol = -1f, _streamVol = -1f, _pondVol = -1f, _leafVol = -1f, _callIn = 12f;
+        private float _emit, _splash, _moteEmit, _rainVol = -1f, _streamVol = -1f, _pondVol = -1f, _leafVol = -1f, _callIn = 12f;
         private WalkTones _tones;
-        private int _step;
 
         private readonly Vector3[] _stars = new Vector3[StarCount];
         private readonly float[] _starSize = new float[StarCount], _starPhase = new float[StarCount];
@@ -100,7 +101,7 @@ namespace PawAI.Walk.View
         public float Hour { get; private set; } = 12f;
 
         public static WalkSkyView Create(Transform stage, WalkScene scene, Camera cam, DayCycle cycle, WeatherService weather,
-                                         Func<Vector3> petFeet, Func<float> petSpeed)
+                                         Func<Vector3> petFeet)
         {
             var go = new GameObject("WalkSky");
             go.transform.SetParent(stage, false);
@@ -111,7 +112,6 @@ namespace PawAI.Walk.View
             v._cycle = cycle;
             v._weather = weather;
             v._petFeet = petFeet;
-            v._petSpeed = petSpeed;
             v._rainScale = WalkWorld.LowEnd ? 0.5f : 1f;
             v._fx = GlowFx.Create(go.transform, 900);   // riêng: mưa + sao không giành chỗ của khoảnh khắc
             foreach (NVec3 l in scene.Lamps) v._lamps.Add(new Vector3(l.X, l.Y, l.Z));
@@ -606,20 +606,6 @@ namespace PawAI.Walk.View
                 if (roll < to.Dove) Sfx.Play(SoundId.Dove, Random.Range(0.09f, 0.16f), Random.Range(0.94f, 1.05f), pan);
                 else if (roll < to.Dove + to.Pecker) Sfx.Play(SoundId.Pecker, Random.Range(0.08f, 0.14f), Random.Range(0.92f, 1.08f), pan);
             }
-            // bước chân: nhẹ trên cỏ, rõ hơn khi qua cầu gỗ / đá bước
-            float speed = _petSpeed != null ? _petSpeed() : 0f;
-            if (speed < 0.4f)
-            {
-                _stepT = 0.08f;
-                return;
-            }
-            if ((_stepT -= dt) > 0f) return;
-            _stepT = Mathf.Clamp(0.62f / speed, 0.2f, 0.5f) * Random.Range(0.92f, 1.08f);
-            _step = (_step + Random.Range(1, 3)) % 3;
-            SoundId s = _step == 0 ? SoundId.Step0 : _step == 1 ? SoundId.Step1 : SoundId.Step2;
-            bool hard = _map.OnCrossing(new NVec2(pet.x, pet.z));
-            float vol = (hard ? 0.13f : 0.06f) * (1f + 0.4f * _wet) * Random.Range(0.8f, 1.05f);
-            Sfx.Play(s, vol, hard ? Random.Range(0.75f, 0.85f) : Random.Range(0.92f, 1.08f));
         }
 
         /// <summary>Đổi độ to tiếng lặp khi khác hẳn lần trước (khỏi ghi mỗi khung hình).</summary>

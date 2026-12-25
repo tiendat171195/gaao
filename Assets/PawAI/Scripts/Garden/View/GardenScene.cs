@@ -856,7 +856,7 @@ namespace PawAI.Garden.View
             if (_openingTap != null && !_openingTap())
             {
                 _opening.Nudge(_openingTaps);
-                Sfx.Play(SoundId.Pop, 0.6f);
+                Sfx.Play(SoundId.Place, 0.6f, 1.2f);
                 return;
             }
             Action done = _openingHatched;
@@ -864,7 +864,7 @@ namespace PawAI.Garden.View
             {
                 EndOpeningHatch();
                 Pet?.Avatar.PlayHop();
-                Sfx.Play(SoundId.Chime, 0.7f);
+                Sfx.Play(SoundId.LevelUp, 0.6f);
                 done?.Invoke();
             });
         }

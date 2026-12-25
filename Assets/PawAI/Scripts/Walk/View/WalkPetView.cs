@@ -58,6 +58,9 @@ namespace PawAI.Walk.View
             _rideFacing = facing;
         }
 
+        /// <summary>Tiếng bước chân của bé (cảnh báo mặt đất đang giẫm + trời mưa).</summary>
+        public PetBodyAudio Steps { get; private set; }
+
         public static WalkPetView Create(Transform parent, PetService pets, EvolutionService evo)
         {
             var go = new GameObject("WalkPet");
@@ -71,6 +74,8 @@ namespace PawAI.Walk.View
             AccessoryView.Attach(v._avatar, pets.Cosmetics?.Equipped ?? AccessoryKind.None);
             v._fx = host.AddComponent<PetMoodFx>();
             v._fx.Init(v._avatar);
+            v.Steps = PetBodyAudio.Attach(host, v._avatar, null, 1.1f);
+            v.Steps.Muted = () => v._rideK > 0.02f;   // đang đu xích đu: chân không chạm đất
             return v;
         }
 

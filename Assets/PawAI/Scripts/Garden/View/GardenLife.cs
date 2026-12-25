@@ -201,7 +201,7 @@ namespace PawAI.Garden.View
             if (inside && moving && !_inPuddle)
             {
                 _weatherView.Splash(p);
-                Sfx.PlayVaried(SoundId.Splash, 0.22f, 0.15f);
+                Sfx.Play(SoundId.SplashSmall, 0.4f);
             }
             _inPuddle = inside;
         }
@@ -241,7 +241,7 @@ namespace PawAI.Garden.View
             if (e.Wish != null)
             {
                 _talk.ShowWish(e.Wish);
-                Sfx.Play(SoundId.Pop, 0.35f, 1.25f);
+                Sfx.Play(SoundId.Bubble, 0.45f, 1.1f);
                 Say(ChatterCue.WishMade, 1f, 0.5f, true);
                 return;
             }
@@ -253,7 +253,7 @@ namespace PawAI.Garden.View
         {
             _talk.ClearWish(true);
             if (_bound != null) StartCoroutine(CelebrateWhenFree(_bound));
-            Sfx.Play(SoundId.CoinGain, 0.5f);
+            Sfx.Play(SoundId.Success, 0.55f);
             string name = _pets.Current != null ? _pets.Current.Name : "bé";
             GardenUi.Toast("Bạn hiểu ý " + name + "! +" + e.Coins + " Coin" + (e.Count == 1 ? " · lần đầu tiên hiểu ý bé ♥" : ""), 3f);
             Say(ChatterCue.WishDone, 1f, 1.4f, true);

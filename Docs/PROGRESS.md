@@ -1329,6 +1329,14 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **25/12/2026 — Làm lại toàn bộ âm thanh** (Dat: "làm lại phần âm thanh. Tiếng kêu của bé, tiếng lúc chạm vào, tiếng di chuyển… Bé mèo thì âm thanh về mèo. Nhạc nền cũng cần làm lại. Các tiếng phản hồi cũng nên làm lại cho hay"; GDD G73):
+  - **Bỏ `SoundSynth`** (tạo tiếng bằng code). Thay bằng 395 file OGG (~16 MB) trong `Resources/Audio`: 133 tiếng ngắn, 9 tiếng lặp, 6 bài nhạc. Danh sách ở `SoundBank` (C# thuần), phát bằng `Sfx` viết lại, nhập vào Unity theo `AudioImportPostprocessor`.
+  - **Tiếng mèo** cắt từ bản thu mèo thật (Wikimedia Commons, CC0 / phạm vi công cộng), 13 kiểu theo tâm trạng, 2–5 bản mỗi kiểu; thêm 4 tâm trạng Từ chối, Ra đòn, Đau, Gào.
+  - **Chạm + di chuyển:** `BodyTouch` báo bàn chân chạm đất, bật nhảy, tiếp đất, nằm; `PetBodyAudio` đổi thành tiếng theo mặt đất (`StepGrounds`). Bỏ kiểu đếm giờ cũ.
+  - **Nhạc:** Garden, GardenNight, Walk, Battle, Hunt, Boss tự soạn; nhạc nhường tiếng ở khoảnh khắc lớn.
+  - **Công cụ:** `Tools/AudioForge` (dựng, xuất, đo kiểm), nguồn + giấy phép ở `Docs/AUDIO_CREDITS.md`.
+  - **Yếu nhất:** tiếng gõ kiến, thở ngủ, lắc lông, gãi, hít ngửi chưa có bản thu thật, đang dựng từ mẫu khác. Kho Freesound / OpenGameArt không cho công cụ tự động tải nên không dùng.
+  - Test: 1661 logic + 10 server qua; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; `check.py` đạt cả 395 file. Chưa chạy trong Unity thật; tiếng được chọn bằng số đo và máy nhận dạng âm, chưa có người nghe.
 - **24/12/2026 — Mắt mèo thật hơn, "Vẽ đường săn" dồn dập hơn, hoạt cảnh cận mặt** (Dat: "Mắt hơi to, nhìn hơi giả… cách chơi mới hơi dễ… làm nhiều quái hơn đánh cho sướng, vẽ hình nhiều hơn" và "Làm thêm các hoạt cảnh zoom cận mặt khi ra skill ultimate ở săn quái… điện ảnh lên… Hiệu ứng đẹp nhiều vào"; GDD G67, G71, G72, ảnh `Docs/art/32`, `34`, phim `33`):
   - **Mắt:** shader `ModelSkin` vẽ lại khe mắt, thớ mống mắt, con ngươi thoi, bóng mí, giác mạc ướt; cỡ mắt tính lại cho 12 model.
   - **Vẽ đường săn:** `HuntSimulation.Shapes.cs` (ấn, 5 đòn, vẽ nối, nhịp, Bão nét), kịch bản 6 màn viết lại trong `HuntPathPlans`. `HuntHudSeals` + `ShapeLook` vẽ hình trên đầu quái.

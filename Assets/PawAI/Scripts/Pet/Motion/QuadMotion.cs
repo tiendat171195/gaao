@@ -730,6 +730,8 @@ namespace PawAI.Pet
             _steps.Step(dt, stand, Track.Yaw, Track.GroundVelocity, Track.YawRate, _home, _phase, go, _duty, _hz,
                         (0.75f + 0.35f * Run) * len, (0.2f + 0.24f * Run) * len * Lerp(0.8f, 1f, m), free, AvoidsSolids ? Solids : null, PawThick * 0.5f * Scale, lie > 0.01f ? 12f : 26f);
             _standAt = stand;
+            for (int i = 0; i < 4; i++)
+                if ((_steps.Planted & (1 << i)) != 0) Touch(BodyTouchKind.Step, Clamp01(Math.Max(0.12f, Speed / 3.6f)), i);
         }
 
         private Vector3 _standAt;

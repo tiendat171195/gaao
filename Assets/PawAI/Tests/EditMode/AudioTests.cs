@@ -1,188 +1,145 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using PawAI.Core.Audio;
 
 namespace PawAI.Tests
 {
-    /// <summary>Âm thanh tạo bằng code (Phase 8.1): đủ to, không vỡ tiếng, nhạc + tiếng lặp nối vòng liền mạch.</summary>
+    /// <summary>
+    /// Âm thanh thu thật (G73): bảng tiếng khớp đúng file trong Resources/Audio, độ dài hợp lý, nốt thưởng leo thang, nhạc đêm không nhấp nháy.
+    /// (To nhỏ, vỡ tiếng, chỗ nối vòng: Tools/AudioForge/check.py đo trên sóng âm.)
+    /// </summary>
     public class AudioTests
     {
-        private static void AssertClean(float[] s, string name, float minPeak = 0.05f)
-        {
-            Assert.IsNotNull(s, name);
-            Assert.Greater(s.Length, 100, name + " quá ngắn");
-            float peak = 0f;
-            foreach (float v in s)
-            {
-                Assert.IsFalse(float.IsNaN(v) || float.IsInfinity(v), name + " có NaN");
-                Assert.LessOrEqual(Math.Abs(v), 1f, name + " vượt -1..1 (vỡ tiếng)");
-                peak = Math.Max(peak, Math.Abs(v));
-            }
-            Assert.GreaterOrEqual(peak, minPeak, name + " gần như câm");
-        }
+        private static T[] All<T>() => (T[])Enum.GetValues(typeof(T));
 
-        /// <summary>Chỗ nối cuối → đầu không "bụp": bước nhảy ở chỗ nối không lớn hơn bước nhảy lớn nhất bên trong mảng.</summary>
-        private static void AssertSeamless(float[] s, string name)
+        /// <summary>Thư mục Resources của repo (test chạy trong Unity hay dòng lệnh đều tìm được).</summary>
+        internal static string ResourcesFolder()
         {
-            float maxStep = 0f;
-            for (int i = 1; i < s.Length; i++) maxStep = Math.Max(maxStep, Math.Abs(s[i] - s[i - 1]));
-            float seam = Math.Abs(s[0] - s[s.Length - 1]);
-            Assert.LessOrEqual(seam, maxStep * 1.05f + 1e-4f, name + " nối vòng bị gãy");
-        }
-
-        [Test]
-        public void EverySound_IsAudible_AndClipFree()
-        {
-            foreach (SoundId id in (SoundId[])Enum.GetValues(typeof(SoundId)))
-            {
-                float[] s = SoundSynth.Sound(id);
-                AssertClean(s, id.ToString());
-                Assert.Less(s.Length, SoundSynth.Rate * 2, id + ": tiếng ngắn phải dưới 2 giây");
-            }
-        }
-
-        [Test]
-        public void Loops_AreSeamless()
-        {
-            foreach (LoopId id in (LoopId[])Enum.GetValues(typeof(LoopId)))
-            {
-                float[] s = SoundSynth.Loop(id);
-                AssertClean(s, id.ToString());
-                AssertSeamless(s, id.ToString());
-            }
-        }
-
-        [Test]
-        public void Music_LengthMatchesTempo_AndLoopsSeamlessly()
-        {
-            foreach (MusicId id in new[] { MusicId.Garden, MusicId.Battle, MusicId.Walk })
-            {
-                float[] s = SoundSynth.Music(id);
-                AssertClean(s, id.ToString(), 0.3f);
-                AssertSeamless(s, id.ToString());
-                Assert.AreEqual(SoundSynth.MusicSeconds(id) * SoundSynth.Rate, s.Length, SoundSynth.Rate * 0.01, id + ": 8 ô nhịp");
-            }
-            Assert.AreEqual(32f * 60f / 90f, SoundSynth.MusicSeconds(MusicId.Garden), 1e-3f, "nhạc vườn 90 nhịp / phút");
-            Assert.Less(SoundSynth.MusicSeconds(MusicId.Battle), SoundSynth.MusicSeconds(MusicId.Garden), "nhạc trận nhanh hơn");
-            Assert.Greater(SoundSynth.MusicSeconds(MusicId.Walk), SoundSynth.MusicSeconds(MusicId.Garden), "nhạc đi dạo chậm hơn nhạc vườn");
-        }
-
-        [Test]
-        public void SameName_SameSamples()
-        {
-            CollectionAssert.AreEqual(SoundSynth.Sound(SoundId.Splash), SoundSynth.Sound(SoundId.Splash));
-            CollectionAssert.AreEqual(SoundSynth.Loop(LoopId.Wind), SoundSynth.Loop(LoopId.Wind));
-            CollectionAssert.AreNotEqual(SoundSynth.Sound(SoundId.Step0), SoundSynth.Sound(SoundId.Step1), "3 tiếng bước chân khác nhau");
-            Assert.AreEqual(440f, SoundSynth.Midi(69), 1e-3f);
-        }
-
-        // ------------------------------------------------------------------ 17/12: tiếng ăn + tiếng kêu khi chạm tự nhiên hơn
-
-        [Test]
-        public void PetSounds_HaveSeveralTakes_AllClean_AllDifferent()
-        {
-            // Dat: "thay đổi các âm thanh khi bé ăn hoặc touch vào bé, nghe không tự nhiên" — mỗi tiếng vài bản, lúc phát bốc xen kẽ
-            foreach (SoundId id in new[] { SoundId.ChewDry, SoundId.BiteDry, SoundId.ChewSoft, SoundId.BiteCrisp, SoundId.TearSoft, SoundId.LapOne,
-                                           SoundId.Swallow, SoundId.CatChirp, SoundId.CatTrill, SoundId.CatMrr, SoundId.CatMeow, SoundId.Munch, SoundId.Gulp })
-            {
-                int count = SoundSynth.Variants(id);
-                Assert.That(count, Is.InRange(3, 8), id + ": vài bản để xen kẽ");
-                CollectionAssert.AreEqual(SoundSynth.Sound(id), SoundSynth.Sound(id, 0), id + ": bản 0 = tiếng gốc");
-                var sigs = new HashSet<string>();
-                for (int v = 0; v < count; v++)
+            foreach (string start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
+                for (var dir = new DirectoryInfo(start); dir != null; dir = dir.Parent)
                 {
-                    float[] s = SoundSynth.Sound(id, v);
-                    AssertClean(s, id + "#" + v);
-                    Assert.Less(s.Length, SoundSynth.Rate * 2, id + "#" + v);
-                    double sum = 0;
-                    foreach (float x in s) sum += Math.Abs(x);
-                    sigs.Add(s.Length + ":" + Math.Round(sum, 2));
+                    string p = Path.Combine(dir.FullName, "Assets", "PawAI", "Resources");
+                    if (Directory.Exists(Path.Combine(p, "Audio"))) return p;
                 }
-                Assert.AreEqual(count, sigs.Count, id + ": các bản khác nhau thật");
+            Assert.Fail("không thấy Resources/Audio");
+            return null;
+        }
+
+        /// <summary>Đọc đầu file OGG Vorbis: số kênh, tần số mẫu, số giây (vị trí mẫu của trang cuối).</summary>
+        internal static (int channels, int rate, float seconds) Ogg(string path)
+        {
+            byte[] b = File.ReadAllBytes(path);
+            Assert.Greater(b.Length, 200, path);
+            Assert.AreEqual("OggS", System.Text.Encoding.ASCII.GetString(b, 0, 4), path + " không phải OGG");
+            int id = 27 + b[26];
+            Assert.AreEqual("vorbis", System.Text.Encoding.ASCII.GetString(b, id + 1, 6), path + " không phải Vorbis");
+            int rate = BitConverter.ToInt32(b, id + 12), last = -1;
+            for (int i = b.Length - 27; i >= 0 && last < 0; i--)
+                if (b[i] == 'O' && b[i + 1] == 'g' && b[i + 2] == 'g' && b[i + 3] == 'S') last = i;
+            return (b[id + 11], rate, BitConverter.ToInt64(b, last + 6) / (float)rate);
+        }
+
+        private static string File_(string resource) => Path.Combine(ResourcesFolder(), resource.Replace('/', Path.DirectorySeparatorChar) + ".ogg");
+
+        [Test]
+        public void EverySound_HasExactlyItsTakes_AndSaneLength()
+        {
+            foreach (SoundId id in All<SoundId>())
+            {
+                SoundInfo info = SoundBank.Info(id);
+                Assert.Greater(info.Variants, 0, id + " chưa có trong bảng");
+                Assert.Greater(info.Voices, 0, id.ToString());
+                for (int v = 0; v < info.Variants; v++)
+                {
+                    string path = File_(SoundBank.Path(id, v));
+                    Assert.IsTrue(File.Exists(path), "thiếu " + SoundBank.Path(id, v));
+                    (int channels, int rate, float seconds) = Ogg(path);
+                    bool sting = info.Bus == SoundBus.Stinger;
+                    Assert.AreEqual(sting ? 2 : 1, channels, path);
+                    Assert.AreEqual(44100, rate, path);
+                    Assert.That(seconds, Is.InRange(0.03f, sting ? 7.5f : 3.6f), id + "#" + v);
+                    if (info.Bus == SoundBus.Ui) Assert.Less(seconds, 2.8f, id + ": tiếng phản hồi phải gọn");
+                }
+                Assert.IsFalse(File.Exists(File_(SoundBank.Path(id, info.Variants))), id + ": có bản thu thừa, bảng chưa cập nhật");
             }
-            Assert.AreEqual(1, SoundSynth.Variants(SoundId.UiTap), "tiếng giao diện giữ 1 bản");
-            CollectionAssert.AreEqual(SoundSynth.Sound(SoundId.UiTap), SoundSynth.Sound(SoundId.UiTap, 3), "1 bản: bỏ qua số bản");
         }
 
         [Test]
-        public void Chewing_IsMuffled_CatVoice_IsCatSized_Purr_IsLow()
+        public void NoOrphanFile_InAudioFolders()
         {
-            for (int v = 0; v < SoundSynth.Variants(SoundId.ChewDry); v++)
-            {
-                Assert.Less(Above(SoundSynth.Sound(SoundId.ChewDry, v), 5000f), 0.03f, "nhai ngậm miệng: gần như không có tiếng xì trên 5 kHz");
-                Assert.Greater(Above(SoundSynth.Sound(SoundId.ChewDry, v), 1500f), 0.15f, "nhưng vẫn nghe rõ tiếng hạt vỡ giòn");
-                Assert.Less(Above(SoundSynth.Sound(SoundId.ChewSoft, v), 5000f), 0.03f);
-            }
-            Assert.Greater(Centroid(SoundSynth.Sound(SoundId.CatMeow)), 1000f, "khoang miệng mèo nhỏ: tiếng sáng, không đục như người giả tiếng mèo");
-            Assert.Greater(Centroid(SoundSynth.Sound(SoundId.CatChirp)), 900f);
-            Assert.Less(Above(SoundSynth.Loop(LoopId.Purr), 1500f), 0.01f, "gừ gừ trầm, nghe qua lồng ngực");
+            var known = new HashSet<string>();
+            foreach (SoundId id in All<SoundId>())
+                for (int v = 0; v < SoundBank.Variants(id); v++) known.Add(Path.GetFullPath(File_(SoundBank.Path(id, v))));
+            foreach (LoopId id in All<LoopId>()) known.Add(Path.GetFullPath(File_(SoundBank.Path(id))));
+            foreach (MusicId id in All<MusicId>())
+                if (id != MusicId.None) known.Add(Path.GetFullPath(File_(SoundBank.Path(id))));
+            foreach (string f in Directory.GetFiles(Path.Combine(ResourcesFolder(), "Audio"), "*.ogg", SearchOption.AllDirectories))
+                Assert.IsTrue(known.Contains(Path.GetFullPath(f)), "file không tiếng nào dùng: " + f);
         }
 
-        /// <summary>Tỉ lệ năng lượng trên `hz`.</summary>
-        private static double Above(float[] s, float hz)
+        [Test]
+        public void SoundsHeardOften_HaveSeveralTakes()
         {
-            double[] p = Power(s, out double binHz);
-            double all = 0, hi = 0;
-            for (int k = 0; k < p.Length; k++)
-            {
-                all += p[k];
-                if (k * binHz > hz) hi += p[k];
-            }
-            return hi / Math.Max(1e-12, all);
+            foreach (SoundId id in new[] { SoundId.StepGrass, SoundId.StepDirt, SoundId.StepStone, SoundId.StepWood, SoundId.StepSand, SoundId.StepLeaves, SoundId.StepWater,
+                                           SoundId.StrokeFur, SoundId.PatSoft, SoundId.ChewDry, SoundId.ChewSoft, SoundId.LapOne, SoundId.CatMeow, SoundId.CatMew,
+                                           SoundId.CatChirp, SoundId.CatTrill, SoundId.Claw, SoundId.HitLight, SoundId.HitHeavy, SoundId.MonsterPop })
+                Assert.GreaterOrEqual(SoundBank.Variants(id), 3, id + ": nghe liên tục, 1–2 bản thì nhàm");
         }
 
-        /// <summary>Trọng tâm phổ (Hz).</summary>
-        private static double Centroid(float[] s)
+        [Test]
+        public void Loops_AndMusic_Exist_LongEnough()
         {
-            double[] p = Power(s, out double binHz);
-            double all = 0, w = 0;
-            for (int k = 0; k < p.Length; k++)
+            foreach (LoopId id in All<LoopId>())
+                Assert.Greater(Ogg(File_(SoundBank.Path(id))).seconds, id == LoopId.Purr ? 2f : 6f, id + ": vòng quá ngắn, tai nhận ra chỗ lặp");
+            foreach (MusicId id in All<MusicId>())
             {
-                all += p[k];
-                w += p[k] * k * binHz;
+                if (id == MusicId.None) continue;
+                (int channels, int _, float seconds) = Ogg(File_(SoundBank.Path(id)));
+                Assert.AreEqual(2, channels, id.ToString());
+                Assert.Greater(seconds, 60f, id + ": nhạc nền dưới 1 phút nghe rất mau chán");
             }
-            return w / Math.Max(1e-12, all);
+            Assert.IsNull(SoundBank.Path(MusicId.None));
         }
 
-        /// <summary>Phổ công suất cả tiếng (FFT cơ số 2, đệm 0).</summary>
-        private static double[] Power(float[] s, out double binHz)
+        [Test]
+        public void Step_ClimbsLadder_ThenHolds()
         {
-            int n = 1;
-            while (n < s.Length) n <<= 1;
-            var re = new double[n];
-            var im = new double[n];
-            for (int i = 0; i < s.Length; i++) re[i] = s[i];
-            for (int i = 1, j = 0; i < n; i++)
+            Assert.AreEqual(1f, SoundBank.Step(0), 1e-4f);
+            Assert.AreEqual(1f, SoundBank.Step(-3), 1e-4f, "bước âm = nốt gốc");
+            for (int i = 0; i < 8; i++) Assert.Greater(SoundBank.Step(i + 1), SoundBank.Step(i), "nốt sau cao hơn nốt trước");
+            Assert.AreEqual(2f, SoundBank.Step(4), 1e-4f, "đủ 4 nốt thì lên 1 quãng tám");
+            Assert.AreEqual(SoundBank.Step(8), SoundBank.Step(50), 1e-4f, "cao nhất 2 quãng tám, không chói");
+        }
+
+        [Test]
+        public void NightMusic_SwitchesOnce_NoFlicker()
+        {
+            MusicId playing = MusicId.Garden;
+            int changes = 0;
+            foreach (float n in new[] { 0f, 0.3f, 0.5f, 0.62f, 0.55f, 0.66f, 0.6f, 0.5f, 0.45f, 0.7f, 1f, 0.6f, 0.41f, 0.39f, 0.5f, 0.6f, 0f })
             {
-                int bit = n >> 1;
-                for (; (j & bit) != 0; bit >>= 1) j ^= bit;
-                j ^= bit;
-                if (i < j)
-                {
-                    (re[i], re[j]) = (re[j], re[i]);
-                    (im[i], im[j]) = (im[j], im[i]);
-                }
+                MusicId now = SoundBank.ForNight(MusicId.Garden, playing, n);
+                if (now != playing) changes++;
+                playing = now;
             }
-            for (int len = 2; len <= n; len <<= 1)
+            Assert.AreEqual(2, changes, "ngày → đêm → ngày: đổi đúng 2 lần dù ánh sáng dập dềnh");
+            Assert.AreEqual(MusicId.Battle, SoundBank.ForNight(MusicId.Battle, MusicId.GardenNight, 1f), "đang đánh thì đêm cũng nhạc trận");
+            Assert.AreEqual(MusicId.None, SoundBank.ForNight(MusicId.None, MusicId.Garden, 1f));
+        }
+
+        [Test]
+        public void Stingers_AndUltimate_MakeMusicStepBack()
+        {
+            foreach (SoundId id in new[] { SoundId.Win, SoundId.Lose, SoundId.Evolve, SoundId.BossIn, SoundId.KO, SoundId.UltCharge })
             {
-                double a = -2 * Math.PI / len;
-                for (int i = 0; i < n; i += len)
-                    for (int k = 0; k < len / 2; k++)
-                    {
-                        double c = Math.Cos(a * k), sn = Math.Sin(a * k);
-                        int u = i + k, v = i + k + len / 2;
-                        double xr = re[v] * c - im[v] * sn, xi = re[v] * sn + im[v] * c;
-                        re[v] = re[u] - xr;
-                        im[v] = im[u] - xi;
-                        re[u] += xr;
-                        im[u] += xi;
-                    }
+                Assert.Greater(SoundBank.Info(id).Duck, 0.2f, id + ": nhạc nền phải nhường");
+                Assert.Greater(SoundBank.Info(id).DuckSeconds, 0.5f, id.ToString());
             }
-            var p = new double[n / 2];
-            for (int k = 0; k < p.Length; k++) p[k] = re[k] * re[k] + im[k] * im[k];
-            binHz = SoundSynth.Rate / (double)n;
-            return p;
+            Assert.AreEqual(0f, SoundBank.Info(SoundId.HitLight).Duck, "đòn thường không bóp nhạc liên tục");
+            Assert.AreEqual(0f, SoundBank.Info(SoundId.StepGrass).Duck);
         }
     }
 }
