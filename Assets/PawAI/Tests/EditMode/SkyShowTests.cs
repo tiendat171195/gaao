@@ -49,6 +49,9 @@ namespace PawAI.Tests
             Assert.AreEqual(1, FireworkShow.Plan(false, 0, new Random(1)).Count);
         }
 
+        // hình không lấp kín khung [-1, 1]: đỉnh thật của trái tim / dấu chân
+        private static readonly float HeartTop = FireworkShow.HeartPoints().Max(v => v.Y), PawTop = FireworkShow.PawPoints().Max(v => v.Y);
+
         /// <summary>Lý do làm lại: pháo cũ nổ ngoài mép trên màn hình. Mọi quả phải nổ gọn trong khung, cả máy 9:16, 9:20 lẫn máy tính bảng.</summary>
         [Test]
         public void EveryBurst_IsInsideTheFrame([Values(9f / 16f, 9f / 20f, 9f / 21f, 3f / 4f)] float aspect)
@@ -62,9 +65,9 @@ namespace PawAI.Tests
                         Assert.Less(Math.Abs(c.X), 0.62f, p.Kind + " tâm nổ lệch");
                         Assert.That(c.Y, Is.InRange(-0.05f, 0.75f), p.Kind + " tâm nổ cao thấp");
                         bool whole = p.Kind != ShellKind.Willow && p.Kind != ShellKind.Palm;   // liễu, cọ là quả phụ ở 2 bên: được tràn mép
-                        float r = p.Radius * (p.Kind == ShellKind.Saturn ? 0.9f : 1f);
+                        float r = p.Radius * (p.Kind == ShellKind.Saturn ? 0.9f : p.Kind == ShellKind.Heart ? HeartTop : p.Kind == ShellKind.Paw ? PawTop : 1f);
                         Vector2 top = OnScreen(cam, p.Burst + new Vector3(0f, r, 0f), aspect);
-                        if (whole) Assert.Less(top.Y, 1f, p.Kind + " bị cắt mép trên");
+                        if (whole) Assert.Less(top.Y, p.Kind == ShellKind.Paw || p.Kind == ShellKind.Heart ? 0.84f : 1f, p.Kind + " bị cắt mép trên (hình trái tim, dấu chân phải nằm dưới bảng tên bé)");
                         if (whole && p.Kind == ShellKind.Paw) Assert.Less(Math.Abs(OnScreen(cam, p.Burst + new Vector3(r * 0.9f, 0f, 0f), aspect).X), 1.02f, "dấu chân bị cắt 2 bên");
                     }
         }

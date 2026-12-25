@@ -31,7 +31,7 @@ namespace PawAI.Garden
         public const float Yaw = 38f;
 
         /// <summary>Máy quay: lùi sau hộp, cao so với đất, ngước lên, ống kính dọc.</summary>
-        public const float Back = 5.8f, Height = 1.2f, Pitch = -12f, Fov = 56f;
+        public const float Back = 5.8f, Height = 1.2f, Pitch = -13.5f, Fov = 56f;
 
         /// <summary>Pháo nổ cách hộp chừng này mét về phía xa (nổ ngay trên đầu thì máy không ngước tới).</summary>
         public const float BurstAway = 8f;

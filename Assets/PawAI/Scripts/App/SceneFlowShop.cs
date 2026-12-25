@@ -189,7 +189,7 @@ namespace PawAI.App
                 GardenUi.ShowChoice(d.Name, lantern ? "Ghi điều ước rồi thả đèn ngay bây giờ?" : d.Shelf == ShopShelf.Toy ? "Đốt ngay trong vườn cho bé xem?" : "Cho bé dùng ngay bây giờ?",
                                     new[] { lantern ? "Ghi điều ước" : d.Shelf == ShopShelf.Toy ? "Đốt ngay" : "Dùng ngay", "Cất vào túi" },
                                     i => { if (i == 0) UseGood(g, false); else OpenShelf(d.Shelf); },
-                                    null, new[] { IconOf(g), UiIcon.Bag });
+                                    null, new[] { d.Shelf == ShopShelf.Toy ? UiIcon.Flame : UiIcon.Check, UiIcon.Bag });   // nút chỉ có nét 1 màu, hình món hàng không có nét nên thành chấm trắng
                 return;
             }
             OpenShelf(d.Shelf);

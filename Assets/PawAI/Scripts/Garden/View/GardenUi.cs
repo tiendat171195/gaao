@@ -85,7 +85,7 @@ namespace PawAI.Garden.View
             }
             Count("");
             input.onValueChanged.AddListener(Count);
-            Btn(card, "Thả đèn", UiStyle.Mint, new Vector2(0f, -184f), new Vector2(460f, 124f), 52, UiIcon.Lantern).onClick.AddListener(() =>
+            Btn(card, "Thả đèn", UiStyle.Mint, new Vector2(0f, -184f), new Vector2(460f, 124f), 52, UiIcon.Flame).onClick.AddListener(() =>
             {
                 string wish = input.text;
                 Close();
