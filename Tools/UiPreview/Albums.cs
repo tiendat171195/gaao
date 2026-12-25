@@ -7,6 +7,7 @@ using PawAI.Garden;
 using PawAI.Garden.View;
 using PawAI.Pet;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace UiPreview
 {
@@ -79,6 +80,9 @@ namespace UiPreview
                 GardenUi.ShowAlbumBook(a, UiDump.LoadFile, a.Photos().First(p => p.Note != null).Id);
                 UiDump.Run(0.6f);
                 UiTap.TapText("Sửa ghi chú");
+                // Unity tự ẩn dòng gợi ý khi ô đã có chữ, bản giả lập thì không
+                foreach (InputField f in UnityEngine.Object.FindObjectsByType<InputField>(FindObjectsSortMode.None))
+                    if (!string.IsNullOrEmpty(f.text)) f.placeholder.gameObject.SetActive(false);
             });
             Album("album_trong", 0, false, (a, h) => GardenUi.ShowAlbumBook(a, UiDump.LoadFile));
             Album("album_hoi", 1, false, (a, h) => GardenUi.AskKeepShot(1, k => { }));

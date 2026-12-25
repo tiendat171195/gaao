@@ -25,7 +25,9 @@ namespace PawAI.Core.Unity
     /// </summary>
     public static class ScreenshotSignal
     {
-        private static volatile int _signal;
+#if !UNITY_IOS || UNITY_EDITOR
+        private static volatile int _signal;   // Java ghi từ luồng UI của Android, Take() đọc ở luồng game
+#endif
 #if UNITY_ANDROID && !UNITY_EDITOR
         private static AndroidJavaRunnable _sure, _maybe;   // giữ tham chiếu để không bị dọn khi Java còn gọi
 #endif
@@ -69,7 +71,7 @@ namespace PawAI.Core.Unity
                 Debug.LogWarning("[PawAI] Thôi nghe chụp màn hình lỗi: " + e.Message);
             }
 #endif
-            _signal = (int)ShotSignal.None;
+            Take();   // bỏ tín hiệu còn treo
         }
 
         /// <summary>Hỏi mỗi khung hình: từ lần hỏi trước có chụp màn hình không.</summary>
