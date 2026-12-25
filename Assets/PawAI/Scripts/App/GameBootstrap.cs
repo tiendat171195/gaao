@@ -141,6 +141,12 @@ namespace PawAI.App
             Services.Register(new PhotoMoments(_pets, bus));   // lúc đáng chụp ảnh bé (Phase 15.4): bia mộ + album có ảnh của bé
             var walks = new WalkService(_pets, evo, health, time, bus, null, null, log);   // dạo cùng bé (làm lại từ đầu): không Coin, không thua
             Services.Register(walks);
+            // Album ảnh nuôi bé (GDD G83): ảnh chụp màn hình, nút chụp lúc đi dạo, bưu thiếp, mốc lớn. File riêng nên bé mất vẫn còn ảnh
+            var album = new AlbumService(Application.persistentDataPath, save, _pets, time, log);
+            int old = album.ImportOld(walks.Data?.Postcards, PawAI.Walk.View.WalkPhotoStore.Folder(_pets.Current?.Id), PhotoStore.Folder);
+            if (old > 0) Debug.Log("[PawAI] Đã gom " + old + " ảnh có từ trước vào album");
+            Services.Register(album);
+            AlbumCamera.Create(gameObject, album, () => SceneFlow.AtGarden || SceneFlow.Walking);
             var daily = new DailyService(_pets, time, bus, economy, layout,   // quà ngày + nhiệm vụ + kho báu (Phase 7.3)
                                          starsLeft: () => adventure.TotalStars < adventure.MaxStars, log: log,
                                          hasToys: () => _pets.Cosmetics != null && _pets.Cosmetics.Toys.Count > 0,

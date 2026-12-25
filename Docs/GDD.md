@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G84)
+## 2. Số liệu & giả định (G1–G85)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -47,12 +47,12 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Ốm / Nguy kịch: dùng thuốc (60 / 150 Coin), hoặc chăm kỹ (cháo + chăn + lau người, ít nhất 1 lượt mỗi 12h). Cả 2 cách khỏi sau 24h / 48h.
   - Đang hồi phục mà quá 24h không chăm thì tái phát. Thú ốm không chịu xuống hồ tắm.
 - **G4b · Cách cài cụ thể (Phase 2.1):**
-  - 1 lượt chăm kỹ = cháo (cho ăn lúc ốm) + chăn (nằm nghỉ lúc ốm, ở đâu trong vườn cũng tính, G84) + lau người (chạm vào thú lúc ốm), cả 3 trong vòng 12h.
+  - 1 lượt chăm kỹ = cháo (cho ăn lúc ốm) + chăn (nằm nghỉ lúc ốm, ở đâu trong vườn cũng tính, G85) + lau người (chạm vào thú lúc ốm), cả 3 trong vòng 12h.
   - Lượt đầu (hoặc thuốc) bắt đầu hồi phục. Mỗi lượt sau giữ hồi phục thêm 12h. Đã uống thuốc thì chăm thường (cho ăn, lau...) cũng giữ được 12h.
   - Hồi phục chỉ tiến triển trong khoảng còn được giữ. Đang hồi phục thì bệnh không nặng thêm.
   - Ốm mà chưa chữa thì chăm đủ chỉ làm bệnh dừng nặng thêm, không tự khỏi.
   - Khỏi bệnh: đồng hồ bỏ bê về 0.
-  - Thú ốm đi chậm (mệt ×0.85, ốm ×0.65, nguy kịch ×0.45), không chạy, mệt chút là nằm nghỉ (trong vườn, G84).
+  - Thú ốm đi chậm (mệt ×0.85, ốm ×0.65, nguy kịch ×0.45), không chạy, mệt chút là nằm nghỉ (trong vườn, G85).
 - **G5 · Chết & trứng:** bia mộ ghi tên, tuổi, rank cao nhất, mã DNA. Sau 24h có trứng thừa hưởng 1 gene hình dạng; chạm trứng để nở và đặt tên.
   - **Bé mất thì chơi lại từ đầu** (Dat, 13/12: "Bé chết thì reset toàn bộ (kể cả rank), reset brain cho bé mới. Chỉ giữ lại coin và thức ăn hoặc vật phẩm đã mua"; `PetService.ResetProgressOnDeath`):
     - Về 0: bản đồ săn quái (sao, mở màn, số trận) + sổ tay quái (lại có Coin mốc), rank (Elo khởi đầu, 0 trận, cả trên máy chủ: `POST /v1/me/rank/reset`, bé mất lúc offline thì báo ở lần nối sau), chuỗi quà ngày (mai bắt đầu lại ngày 1), vườn rau (luống trống, số lần thu hoạch, sổ công thức), đi dạo (sổ hoa, sương mù, mốc). Bộ não, tình thân, kỷ niệm, trí nhớ trận đấu theo từng bé nên bé mới có bộ mới.
@@ -497,7 +497,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 
   - Nắng / trăng luôn chiếu từ sau lưng camera để mặt bé không bị tối. Đêm bớt rực màu (độ bão hòa 8 → −4).
   - Buổi: sáng sớm 4:30–7:30, ngày 7:30–17:00, chiều tối 17:00–20:00, đêm 20:00–4:30.
-  - **Giờ đi ngủ 21:30–6:00:** năng lượng dưới 55 là bé tự tìm chỗ ngủ trong vườn (ban ngày dưới 20; chỗ nào xem G84). Đã ngủ thì ngủ một mạch tới 6:00, không tự dậy khi đủ năng lượng. Bạn đánh thức (chạm 2 lần / kéo bé) thì bé thức thêm 3 phút rồi mới buồn ngủ lại.
+  - **Giờ đi ngủ 21:30–6:00:** năng lượng dưới 55 là bé tự tìm chỗ ngủ trong vườn (ban ngày dưới 20; chỗ nào xem G85). Đã ngủ thì ngủ một mạch tới 6:00, không tự dậy khi đủ năng lượng. Bạn đánh thức (chạm 2 lần / kéo bé) thì bé thức thêm 3 phút rồi mới buồn ngủ lại.
   - **Giữ giấc ngủ của bé** (cả ngày lẫn đêm, sửa lỗi bạn báo "cho bé ngủ, tắt game, mở lại thấy bé không ngủ"):
     - Chạm đất / khay đồ ăn / ghế / cối xay gió lúc bé ngủ không gọi bé dậy, chỉ hiện dòng nhắc.
     - Chạm vào bé 1 lần: bé chỉ cựa mình. Chạm thêm trong 3 giây mới dậy. Kéo bé đi thì bé dậy luôn.
@@ -784,7 +784,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Mũi tên giống lúc dạy (dài từ 45 điểm ảnh, không chéo quá). Bong bóng trên đầu bé hiện mũi tên bạn vừa vuốt. Đủ chuỗi 1 trò đã thuộc → bé làm trò (như bấm Làm trong sổ tay). Chuỗi không trò nào bắt đầu như vậy → bé lắc đầu. Đúng chuỗi của trò chưa thuộc → "Mình chưa thuộc trò ...". 3,5 giây không vuốt / chạm 2 ngón → thôi chờ.
   - Không trò nào là đầu chuỗi của trò khác (có test) nên khớp đủ chuỗi là làm ngay.
 - **G41 · Ảnh của bé + bia mộ có ảnh (Phase 15.4, `PhotoMoments` + `PetPhotoBooth` + `PhotoStore`).** Bạn góp ý: mộ nên có avatar, vài hình ảnh của thú cũ.
-  - Game tự chụp ảnh bé (320 × 320, lưu file trên máy: persistentDataPath/photos/<mã bé>/) lúc: ngày chào đời, lên giai đoạn, sinh nhật, thân hơn 1 cấp; bé có từ trước bản này thì chụp 1 ảnh đầu tiên. Chụp khi bé thức + rảnh + bạn đang ở vườn: bé đứng lại nhìn bạn, 1 camera phụ chụp (không đụng màn hình). Hàng chờ tối đa 3 ảnh; mỗi bé giữ tối đa 12 ảnh (giữ ảnh đầu tiên + ảnh mới nhất).
+  - Game tự chụp ảnh bé (320 × 320, lưu file trên máy: persistentDataPath/photos/<mã bé>/) lúc: ngày chào đời, lên giai đoạn, sinh nhật, thân hơn 1 cấp; bé có từ trước bản này thì chụp 1 ảnh đầu tiên. Chụp khi bé thức + rảnh + bạn đang ở vườn: bé đứng lại nhìn bạn, 1 camera phụ chụp (không đụng màn hình). Hàng chờ tối đa 3 ảnh; ~~mỗi bé giữ tối đa 12 ảnh~~ từ G84 giữ hết, ảnh 640 × 640 và vào album chung.
   - Bia mộ: ảnh mới nhất của bé trong khung gỗ ở phần trên mặt bia, chữ khắc xuống dưới. Bé mất từ trước (chưa có ảnh): game dựng hình bé theo DNA + dáng lúc mất ở chỗ khuất rồi chụp 1 ảnh chân dung.
   - Chạm bia: thẻ album tối đa 4 ảnh (ảnh đầu tiên + 3 ảnh gần nhất) kèm chú thích ("Ngày chào đời", "Lên Adult", "Sinh nhật 30 ngày"...), rồi chữ khắc như cũ.
 - **Trận đấu (Phase 15.3):** bỏ hàng ô chiêu (Cắn / Húc / V / Z / Đỡ) ở góc dưới — bạn thấy không cần. Tên chiêu vẫn hiện trên đầu bé khi ra chiêu, Nộ đầy thì bé rực sáng + nhắc vuốt Z. Màn đấu PvP mới (màn dọc) làm ở Phase 16.
@@ -878,7 +878,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Chưa làm:** phụ kiện riêng ngày 7 điểm danh (cần model).
   - File lưu phiên bản 12: save cũ đổi tuổi ra giờ lớn, không tặng thuốc miễn phí.
 - **G49 · Bộ não 2 lớp giống thú thật: phản xạ + trí nhớ tạm thời, cảm giác thích / ghét, thói quen riêng, LLM chọn tâm trạng, nhật ký kể cảm xúc (Phase 24, `Pet/Brain/Recall.cs` + `Garden/InstinctService.cs` + `PetBrain.Instinct`).** Bạn góp ý: "Bé có bộ não suy nghĩ LLM và bộ phản ứng bằng trí nhớ tạm thời... Làm như thú thật. Ghi nhớ và có thói quen riêng"; "giữ phần nhật ký suy nghĩ hàng ngày của bé... dễ thương hơn, do LLM ghi tùy vào tính cách của bé... hiểu được bé cảm nhận thế nào". Nền là G36–G39 (giữ nguyên).
-  - **Nét riêng mỗi bé** (gieo 1 lần từ DNA + tính cách, máy nào cũng ra như nhau): giờ sinh học (cú đêm / dậy sớm), thích gần người, dè dặt, hay liếm lông, thích nếp quen, hiếu động, thích nước, mê ngủ, chỗ ngủ ưa (bãi cỏ hoặc ghế gỗ, G84). Bé nhút nhát dè dặt hơn, bé nóng tính / ham chơi hiếu động hơn. Khẩu vị từng món cũng theo DNA: có bé mê cà rốt, có bé chê.
+  - **Nét riêng mỗi bé** (gieo 1 lần từ DNA + tính cách, máy nào cũng ra như nhau): giờ sinh học (cú đêm / dậy sớm), thích gần người, dè dặt, hay liếm lông, thích nếp quen, hiếu động, thích nước, mê ngủ, chỗ ngủ ưa (bãi cỏ hoặc ghế gỗ, G85). Bé nhút nhát dè dặt hơn, bé nóng tính / ham chơi hiếu động hơn. Khẩu vị từng món cũng theo DNA: có bé mê cà rốt, có bé chê.
   - **Trí nhớ tạm thời** (tối đa 24 việc, giữ 6 giờ): mỗi việc phai theo chu kỳ bán rã riêng: bị gọi / chạm lúc ngủ 2 phút, vuốt ve / bế 4 phút, chơi / bạn tới 8 phút, bị đánh thức / bị bỏ mặc 10 phút, mưa 12 phút, ăn / tắm 15 phút, thắng thua 20 phút. Vuốt dồn trong 20 giây gộp làm 1. Gộp lại thành "bé đang vui / khó chịu cỡ nào".
   - **Phản xạ (không bao giờ chờ LLM)**, theo thứ tự: vừa bị đánh thức (90 giây) → dỗi, bỏ ra xa liếm lông, "Đang ngủ ngon mà..."; vuốt quá tay (bé ít bám người chịu ~4 lượt, bé bám người chịu ~12) → bỏ đi; trời mưa mà bé ghét nước → chạy về trú gần ổ; **bạn vừa vào vườn (90 giây)** → bé tin bạn thì chạy ra đón trước mặt bạn rồi đứng nhìn, bé dè dặt thì đứng xa nhìn; bạn bỏ mặc 5 phút → lại gần ngồi nhìn (bé thích gần người).
   - **Rảnh thì tự chọn việc** theo điểm: ngủ (mệt), ra chòi ăn ngóng (đói), ra hồ (thích nước, trời không mưa), ra vườn rau, liếm lông, ngồi nhìn bạn, dỗi; × tâm trạng hiện tại × thói quen. Mỗi việc có hồi chiêu nên bé không lặp mãi 1 việc. Không chọn gì thì về luật cũ G36–G39 (đói về chòi ăn, mệt về ổ, thói quen bạn, lang thang).
@@ -1269,7 +1269,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Hết rung:** bước càng dày thì thân nhấp nhô càng ít; mèo giữ đầu trôi thẳng, cổ co duỗi bù; chân ngắn chuyển sang chạy nảy sớm hơn thay vì guồng chân; lông không ăn theo nhún của từng bước; cảnh đi dạo dời từ 3000 m về 720 m so với gốc toạ độ (số thực 32 bit ở 3000 m chỉ mịn 0,24 mm trong khi các lớp lông cách nhau ~0,8 mm).
   - **Máy quay** (`WalkOrbit` + `WalkCamera`): kéo 1 ngón để xoay quanh bé, chụm / xoè 2 ngón để xa gần (0,8–6,5 m), nút "Góc máy" có 6 góc sẵn: Sau lưng, Bên hông, Trước mặt, Trên cao, Sát đất, Cận mặt. Góc bạn chọn được giữ, lần sau vào vẫn nhớ. Bé nhỏ thì máy tự lại gần; đổi góc mà phải vòng qua hông bé thì máy lùi ra cho thấy trọn thân rồi mới lại gần. Máy tự né thân cây, đá và rẽ cỏ cao chắn trước ống kính. Ngã rẽ, lối nhỏ, chốn nhỏ thì máy tạm quay theo cảnh rồi trả lại góc của bạn.
   - **Tấm ảnh lúc về:** đóng bằng nút X, vuốt sang bên, chạm ra ngoài hoặc nút Back; không làm gì thì khoảng 7 giây tự trượt đi (đang chờ câu bé viết thì thêm vài giây). Đóng sớm thì câu bé viết vẫn vào album.
-  - **Nút Chụp ảnh:** ảnh nét (cạnh ngắn 1440 px, không dính nút bấm) lưu vào thư viện ảnh, album **PawAI**. Android 10 trở lên không hỏi quyền; Android 9 trở xuống hỏi 1 lần. iOS chưa làm.
+  - **Nút Chụp ảnh:** ảnh nét (cạnh ngắn 1440 px, không dính nút bấm) lưu vào thư viện ảnh, album **PawAI**. Android 10 trở lên không hỏi quyền; Android 9 trở xuống hỏi 1 lần. iOS xin quyền chỉ thêm ảnh (G84). Tắt được trong Cài đặt.
 - **G80 — Ánh sáng khi ra chiêu** (25/12/2026, `Battle/View/{LightCanvas,RuneGlyph,FingerLight,Sparks,GestureLayer}.cs`, `GlowFx.DrawBand`; Dat: "Làm đẹp phần hiệu ứng hướng dẫn ra chiêu và phần ánh sáng vuốt ra chiêu"). Chung cho Săn quái, 1vs1, tháp; chỉ là hình, luật nhận nét và thời gian giữ nguyên.
   - **Nét hướng dẫn:** nét cọ màu của chiêu có lõi sáng + viền mực, tự viết ra trong 0,32 giây; chỗ bắt đầu là đồng giấy in dấu chân mèo, cuối nét hất thành mũi tên, đốm sao chạy đúng chiều vẽ, vòng phép mờ xoay sau nét. Ngón tay lần tới đâu nét hóa vàng tới đó.
   - **Ngón tay:** 1 dải sáng liền màu chiêu, lõi trắng, sao ở đầu ngón tay, tàn sao rơi dọc đường; nhấc tay thì cháy dần từ đuôi. Săn quái chỉ kéo đuôi ngắn vì nét chính nằm trên đất (nét trên đất cũng thành dải liền). Đọc ra hình nào thì đuôi ngả màu hình đó.
@@ -1292,14 +1292,33 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Đèn trời:** chạm Ghi điều ước → thẻ ở nửa trên màn hình (bàn phím che nửa dưới), tối đa **50 chữ**, để trống vẫn thả được, đóng thẻ thì đèn còn trong túi. Chữ viết bằng Grandstander lên mặt đèn, tự chia tối đa 5 dòng, luôn quay về người xem. Đèn lơ lửng ~3 giây cho đọc rồi bay lên, sau 17 giây hóa thành ngôi sao.
   - **Điều ước không lưu, không gửi máy chủ, không đưa cho LLM.** Emoji bị bỏ vì font không có.
   - **Chi phí:** 1 lưới hạt chung (`GlowFx`, đông nhất ~3.000 đỉnh ở màn lớn), 1 đèn điểm, không shader mới. Máy dưới 3,5 GB RAM bắn nửa số tia.
-- **G84 — Bé tự ngủ ở đâu cũng được trong vườn** (25/12/2026, `Garden/SleepSpots.cs`, `PetBrain`, `InstinctService`; Dat: "bé có thể tự ngủ bất kì đâu ngoài vườn, trên bãi cỏ, trên ghế gỗ. Chứ ko cần phải vào chòi ngủ. Nếu người chơi gõ 2 lần vào chòi ngủ thì mới ép vào chòi ngủ"; thay luật "chòi là chỗ ngủ duy nhất").
+- **G84 — Album ảnh nuôi bé** (26/12/2026, `Garden/Album/{AlbumService,PixelShrink}.cs`, `Garden/View/{AlbumCamera,GardenUiAlbum}.cs`, `Core/Unity/{ScreenshotSignal,PhotoGallery}.cs`; Dat: "Bắt thao tác chụp màn hình trong app, và cả bấm nút chụp hình khi đi dạo. Lưu thành album trong quá trình nuôi bé"). Ảnh `Docs/art/43_album_anh.jpg`.
+  - **1 album duy nhất**, gom 3 chỗ ảnh trước đây rời nhau: ảnh bấm nút lúc đi dạo, bưu thiếp cuối chuyến, ảnh các mốc lớn lên (G41). Lần đầu mở bản này, bưu thiếp và ảnh mốc cũ được ghi vào album, file giữ nguyên chỗ. Màn album bưu thiếp cũ (`GardenUiPostcards`) bỏ. Bia mộ vẫn như G41.
+  - **Nguồn ảnh mới:** chụp màn hình (tấm có cả giao diện đang hiện) và nút Chụp ảnh lúc đi dạo (không dính nút bấm). Chuyến đi có bấm nút thì kỷ vật + câu bé viết gắn vào tấm chụp cuối, không sinh tấm thứ 2.
+  - **Bắt chụp màn hình:** hệ máy chỉ báo, không đưa tấm ảnh, nên game tự chụp khung hình ngay sau đó.
+
+    | Máy | Cách biết | Kết quả |
+    |---|---|---|
+    | Android 14 trở lên | `Activity.ScreenCaptureCallback`, quyền `DETECT_SCREEN_CAPTURE` (tự có lúc cài, không hỏi) | Tự vào album. Tài liệu Android: chỉ báo khi chụp bằng tổ hợp phím cứng; máy tự hiện dòng báo app đã phát hiện ảnh chụp màn hình |
+    | Android 7.1 đến 13 | Không có API. Nghe MediaStore có ảnh mới, không xin quyền đọc ảnh nên không biết chắc đó là ảnh gì | Hiện dải nhỏ "Vừa chụp màn hình?" + nút Cất vào album trong 7 giây, không bấm thì bỏ |
+    | iOS 15 trở lên | `userDidTakeScreenshotNotification`, không cần quyền | Tự vào album |
+
+    Đang đánh nhau trên Android 13 trở xuống thì giữ lại, hết trận mới hỏi (tối đa 5 tấm).
+  - **Màn album:** trang giấy đóng gáy, 4 tấm / trang, mỗi tấm ghi ngày giờ + tuổi bé. Mở từ nút **Album** trong menu chân mèo (mục thứ 8), hoặc từ trang Đi dạo trong sổ tay. Có từ 2 bé trở lên thì hiện hàng lọc theo bé.
+  - **Ghi chú** tối đa 160 chữ, chỉ lưu trên máy, không gửi máy chủ, không đưa cho LLM.
+  - **Xóa ảnh** không có hộp thoại: bấm Xóa ảnh → 2 nút Xóa thật / Giữ lại hiện tại chỗ (Giữ lại nằm đúng chỗ vừa bấm nên lỡ chạm 2 lần vẫn giữ ảnh) → còn 10 giây Hoàn tác, sau đó file mới bị xóa. Không xóa bản đã lưu ra thư viện máy.
+  - **Lưu ra máy:** Cài đặt ▸ **Lưu ảnh đi dạo ra máy**, mặc định **bật** để giữ hành vi của G79. Tắt, hoặc người chơi từ chối quyền, thì ảnh vẫn vào album. Chỉ áp dụng cho nút chụp; ảnh chụp màn hình vốn đã có trong thư viện.
+  - **Dung lượng:** JPG cạnh ngắn tối đa 1080 px, khoảng 0,3–0,8 MB / tấm, kèm ảnh nhỏ cho trang album. Không giới hạn số tấm và **không bao giờ tự xóa**; chân album ghi số tấm + số MB. Mức 12 ảnh / bé của G41 đã bỏ.
+  - **Bé mất, nuôi bé mới:** album giữ nguyên (ngoại lệ của luật chết là xóa hết).
+  - **Giới hạn:** ảnh nằm trên máy, mã chuyển máy không mang theo, gỡ game là mất.
+- **G85 — Bé tự ngủ ở đâu cũng được trong vườn** (25/12/2026, `Garden/SleepSpots.cs`, `PetBrain`, `InstinctService`; Dat: "bé có thể tự ngủ bất kì đâu ngoài vườn, trên bãi cỏ, trên ghế gỗ. Chứ ko cần phải vào chòi ngủ. Nếu người chơi gõ 2 lần vào chòi ngủ thì mới ép vào chòi ngủ"; thay luật "chòi là chỗ ngủ duy nhất").
   - **Bé tự chọn:** bãi cỏ, dưới bóng cây hoặc ghế gỗ. Bé không bao giờ tự vào chòi. Bộ não chấm điểm từng chỗ rồi bốc theo điểm: nét riêng (mê ghế / mê cỏ), chỗ yêu thích, nắng gắt thì tìm bóng râm, mưa thì tìm tán cây hoặc nép trước cửa chòi, và chỗ từng ngủ ngon. Khoẻ thì đi xa nhất chừng 7 m, mệt lả hay ốm thì nằm trong vòng 2 m. Đo ngoài Unity lúc trời đẹp: bé mê cỏ nằm cỏ 58%, cây 23%, ghế 18%; bé mê ghế 45 / 21 / 33%.
   - **Thói quen:** ngủ đủ giấc ở đâu thì thích chỗ đó thêm (+0,5 trí nhớ), bị mưa ướt thì ngại chỗ đó hơn (−0,4). Điểm chỗ quen tăng tối đa 3,2 lần.
   - **Chỗ nằm được:** cả thân trên cỏ, khô, mặt đất dưới thân lệch không quá 3,5 cm (`MaxBump`), không đè lối đi, luống rau, đồ chơi, gốc cây, hoa. Trên cỏ bé xoay một vòng 2,4 giây rồi mới nằm, 5 kiểu nằm; trên ghế và trong chòi thì nằm gọn. Đang ngồi ghế mà buồn ngủ thì ngủ luôn tại đó.
   - **Mưa giữa giấc:** ướt lông thì bé dậy, sang chỗ khô ngủ tiếp giấc đó (mỗi 5 phút tối đa 1 lần, không tính điểm 2 lần).
   - **Chạm 2 lần vào chòi:** bé vào chòi ngủ, kể cả đang ngủ ngoài vườn (ngủ tiếp giấc đó) hay đang tỉnh (năng lượng ≥ 95: nằm 60 giây rồi tự dậy, không có điểm). Vùng chạm phủ cả chòi, chòi đứng trước bé thì tính chòi. Chạm 1 lần: bé thức thì ra trước chòi, bé ngủ thì để yên. Chạm vào bé để đánh thức giữ như cũ.
   - **Cân bằng giữ nguyên:** hồi năng lượng +15/h, 1 điểm Chăm sóc mỗi giấc, giờ đi ngủ, giờ dậy như nhau ở mọi chỗ. Bé ốm nằm ngoài vườn vẫn tính "đắp chăn".
-  - **Lưu:** `PetData.SleepPlace / SleepX / SleepZ`, mở lại game bé nằm đúng chỗ cũ; bản lưu cũ đang ngủ thì coi là trong chòi. Phim xem thử `Docs/art/43_ngu_ngoai_vuon.mp4`.
+  - **Lưu:** `PetData.SleepPlace / SleepX / SleepZ`, mở lại game bé nằm đúng chỗ cũ; bản lưu cũ đang ngủ thì coi là trong chòi. Phim xem thử `Docs/art/44_ngu_ngoai_vuon.mp4`.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

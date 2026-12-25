@@ -2,24 +2,25 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
-using System.Threading.Tasks;
+using PawAI.Garden.View;
 using UnityEngine;
-using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering.Universal;
 
 namespace PawAI.Walk.View
 {
     /// <summary>
-    /// Ảnh đi dạo (mốc 6) lưu trên máy: persistentDataPath/walks/&lt;mã bé&gt;/&lt;thời gian&gt;.jpg, 640 × 480 (khung bưu thiếp nằm ngang).
-    /// Mỗi chuyến giữ 1 ảnh (ảnh lên bưu thiếp). Album giữ 60 bưu thiếp: ảnh của bưu thiếp đã rơi khỏi album thì xoá (<see cref="Prune"/>).
+    /// Ảnh nhỏ cho bưu thiếp đi dạo (mốc 6) lưu trên máy: persistentDataPath/walks/&lt;mã bé&gt;/&lt;thời gian&gt;.jpg, 640 × 480 (khung bưu thiếp nằm ngang).
+    /// Mỗi chuyến giữ 1 ảnh. Tấm game tự chụp thì album ảnh (AlbumService) trỏ thẳng tới file này; dọn (<see cref="Prune"/>) chỉ xoá ảnh không còn bưu thiếp
+    /// lẫn album nào dùng.
     /// </summary>
     public static class WalkPhotoStore
     {
         public const int Width = 640, Height = 480;
 
-        public static string Root => Path.Combine(Application.persistentDataPath, "walks");
+        /// <summary>Thư mục ảnh của 1 bé, tính từ thư mục dữ liệu của game (album ghi đường dẫn kiểu này).</summary>
+        public static string Folder(string petId) => "walks/" + Safe(petId);
 
-        public static string Dir(string petId) => Path.Combine(Root, Safe(petId));
+        public static string Dir(string petId) => Path.Combine(Application.persistentDataPath, Folder(petId));
 
         /// <summary>Lưu ảnh, trả tên file (chỉ tên, không đường dẫn) để ghi vào bưu thiếp. null nếu lỗi.</summary>
         public static string Save(string petId, byte[] jpg)
@@ -111,19 +112,19 @@ namespace PawAI.Walk.View
 
     /// <summary>
     /// Chụp cảnh đi dạo đúng như camera đang thấy (không có chữ, nút): 1 camera phụ chép thông số camera chính (cả hậu kỳ: ánh loé, tông màu),
-    /// vẽ vào ảnh riêng, đọc ra JPG. Không đụng màn hình. 2 cỡ: ảnh nhỏ 640 × 480 cho bưu thiếp, ảnh nét đứng / ngang theo màn cho thư viện ảnh.
+    /// vẽ vào ảnh riêng, đọc ra. Không đụng màn hình. 2 cỡ: ảnh nhỏ 640 × 480 cho bưu thiếp, ảnh nét đứng / ngang theo màn cho album + thư viện ảnh.
     /// </summary>
     public static class WalkPhoto
     {
         /// <summary>Ảnh lưu vào thư viện: cạnh ngắn, và cạnh dài tối đa (điểm ảnh).</summary>
         public const int ShortSide = 1440, LongSide = 3200;
 
-        /// <summary>Cỡ ảnh nét theo khung màn đang chơi (cùng tỉ lệ nên chụp đúng những gì đang thấy).</summary>
-        public static void FullSize(int screenW, int screenH, out int w, out int h)
+        /// <summary>Cỡ ảnh nét theo khung màn đang chơi (cùng tỉ lệ nên chụp đúng những gì đang thấy). gallery = false: chỉ cần cỡ của album.</summary>
+        public static void FullSize(int screenW, int screenH, bool gallery, out int w, out int h)
         {
             screenW = Mathf.Max(1, screenW);
             screenH = Mathf.Max(1, screenH);
-            float k = Mathf.Min((float)ShortSide / Mathf.Min(screenW, screenH), (float)LongSide / Mathf.Max(screenW, screenH));
+            float k = Mathf.Min((float)(gallery ? ShortSide : AlbumCamera.ShortSide) / Mathf.Min(screenW, screenH), (float)(gallery ? LongSide : AlbumCamera.LongSide) / Mathf.Max(screenW, screenH));
             w = Mathf.Max(2, Mathf.RoundToInt(screenW * k * 0.5f) * 2);
             h = Mathf.Max(2, Mathf.RoundToInt(screenH * k * 0.5f) * 2);
         }
@@ -150,24 +151,15 @@ namespace PawAI.Walk.View
             done(jpg, tex);
         }
 
-        /// <summary>Ảnh nét cho thư viện: nén JPG ở luồng phụ (ảnh 4 triệu điểm, nén ở luồng chính thì khựng). null nếu lỗi.</summary>
-        public static IEnumerator CaptureFull(Camera source, Action<byte[]> done)
+        /// <summary>Ảnh nét: đưa điểm ảnh RGB24 thô + cỡ (album và thư viện nén ở luồng phụ, xem AlbumCamera). null nếu lỗi.</summary>
+        public static IEnumerator CaptureFull(Camera source, bool gallery, Action<byte[], int, int> done)
         {
-            FullSize(Screen.width, Screen.height, out int w, out int h);
+            FullSize(Screen.width, Screen.height, gallery, out int w, out int h);
             Texture2D tex = null;
             yield return Render(source, w, h, false, t => tex = t);
-            if (tex == null)
-            {
-                done(null);
-                yield break;
-            }
-            byte[] raw = tex.GetRawTextureData();
-            GraphicsFormat format = tex.graphicsFormat;
-            UnityEngine.Object.Destroy(tex);
-            Task<byte[]> job = Task.Run(() => ImageConversion.EncodeArrayToJPG(raw, format, (uint)w, (uint)h, 0u, 92));
-            while (!job.IsCompleted) yield return null;
-            if (job.IsFaulted) Debug.LogWarning("[PawAI] Nén ảnh nét lỗi: " + job.Exception?.GetBaseException().Message);
-            done(job.IsFaulted ? null : job.Result);
+            byte[] raw = tex != null ? tex.GetRawTextureData() : null;
+            if (tex != null) UnityEngine.Object.Destroy(tex);
+            done(raw, w, h);
         }
 
         private static IEnumerator Render(Camera source, int w, int h, bool shown, Action<Texture2D> done)

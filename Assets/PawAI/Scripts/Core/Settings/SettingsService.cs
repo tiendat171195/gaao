@@ -44,6 +44,12 @@ namespace PawAI.Core
 
         /// <summary>Cho tải bộ não AI bằng 4G / 5G (Phase 18; mặc định chỉ tự tải khi có Wi-Fi).</summary>
         public bool MindOnCellular;
+
+        /// <summary>
+        /// Nút chụp lúc đi dạo lưu thêm 1 bản ra thư viện ảnh của máy (Dat 25/12). Mặc định bật: đúng cách nút này đang chạy ("Nút chụp ảnh lưu thẳng về gallery máy đi"),
+        /// file lưu cũ chưa có dòng này cũng ra bật. Tắt thì ảnh chỉ nằm trong album của game.
+        /// </summary>
+        public bool WalkPhotosToGallery = true;
     }
 
     /// <summary>Cài đặt vừa đổi (App bật / tắt âm thanh theo).</summary>
@@ -209,6 +215,17 @@ namespace PawAI.Core
             if (_data.SeenHowTo.Contains(id)) return;
             _data.SeenHowTo.Add(id);
             _save.Save(SaveKey, _data);
+        }
+
+        public bool WalkPhotosToGallery => _data.WalkPhotosToGallery;
+
+        /// <summary>Cài đặt ▸ Lưu ảnh đi dạo ra máy.</summary>
+        public void SetWalkPhotosToGallery(bool on)
+        {
+            if (_data.WalkPhotosToGallery == on) return;
+            _data.WalkPhotosToGallery = on;
+            _save.Save(SaveKey, _data);
+            _bus.Publish(new SettingsChanged(_data));
         }
 
         public bool MindOnCellular => _data.MindOnCellular;

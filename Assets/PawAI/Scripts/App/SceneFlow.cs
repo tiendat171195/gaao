@@ -1122,6 +1122,11 @@ namespace PawAI.App
                         else EnableNotifications(notify);
                     },
                 });
+            rows.Add(new GardenUi.Setting   // Dat 25/12: người chơi chọn nút chụp lúc đi dạo có lưu ra ngoài hay không; album trong game thì luôn có
+            {
+                Label = "Lưu ảnh đi dạo ra máy", Icon = UiIcon.Camera, On = () => settings.WalkPhotosToGallery, Act = () => settings.SetWalkPhotosToGallery(!settings.WalkPhotosToGallery),
+                Sub = () => settings.WalkPhotosToGallery ? "Vào album game và thư viện ảnh" : "Chỉ cất trong album game",
+            });
             bool camDefault = Garden.CameraIsDefault;   // góc camera (Phase 9.1): chụm / xoay / kéo 2 ngón để chỉnh
             rows.Add(new GardenUi.Setting
             {
