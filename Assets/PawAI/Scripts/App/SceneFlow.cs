@@ -302,12 +302,16 @@ namespace PawAI.App
                 OpenHuntMap();
                 return;
             }
-            GardenUi.ShowChoice("Ra ngoài chơi", "Dạo cùng bé một vòng đồi cỏ và suối (không quái, không vội), hay đi săn quái rừng?",
-                                new[] { "Đi dạo", "Săn quái (Thám hiểm)", "Thôi" }, i =>
-                                {
-                                    if (i == 0) EnterWalk();
-                                    else if (i == 1) OpenHuntMap();
-                                });
+            string stars = _services.TryGet(out AdventureService adv) ? "★ " + adv.TotalStars + "/" + adv.MaxStars : "Gom sao, nhận Coin";
+            GardenUi.ShowGrid("Ra ngoài chơi", null, new[]
+            {
+                new GardenUi.GridTile { Name = "Đi dạo", Sub = "Thong thả cùng bé", Picture = "walk" },
+                new GardenUi.GridTile { Name = "Săn quái", Sub = stars, Picture = "hunt" },
+            }, GardenUi.GridKind.Picture, i =>
+            {
+                if (i == 0) EnterWalk();
+                else if (i == 1) OpenHuntMap();
+            }, UiIcon.Outing);
         }
 
         /// <summary>Bản đồ Săn quái: tổng sao, nút "Đánh tiếp" màn kế, 3 chương của Phase 1 (chương chưa mở xám).</summary>
@@ -344,7 +348,11 @@ namespace PawAI.App
             string body = "Săn quái rừng theo từng đợt · tổng ★ " + adv.TotalStars + "/" + adv.MaxStars + " · năng lượng bé " + energy.ToString("0") + "/100" +
                           " (mỗi lần săn tốn " + new BattleSessionConfig().FightEnergyCost.ToString("0") + ")\n" +
                           "Thắng = 1 sao · còn ≥ 40% máu = 2 sao · ≥ 70% = 3 sao. Hạ trùm để mở chương sau.";
-            GardenUi.ShowChoice("Thám hiểm", body, labels.ToArray(), i => actions[i]?.Invoke(), enabled.ToArray());
+            var icons = new UiIcon[labels.Count];
+            for (int i = 0; i < icons.Length; i++) icons[i] = UiIcon.Pin;   // chương: ghim trên bản đồ
+            if (next >= 0) icons[0] = UiIcon.Sword;
+            icons[icons.Length - 2] = UiIcon.Book;
+            GardenUi.ShowChoice("Thám hiểm", body, labels.ToArray(), i => actions[i]?.Invoke(), enabled.ToArray(), icons);
         }
 
         /// <summary>1 vùng: 5 màn với sao + độ khó so với bé (màn chưa mở xám), Quay lại.</summary>

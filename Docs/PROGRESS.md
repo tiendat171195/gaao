@@ -1329,6 +1329,7 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **25/12/2026 — Lựa chọn ngang hàng cùng màu, Ra ngoài 2 ô vuông to, quầy hàng dạng ô** (Dat; GDD G82). `UiTapTests` thêm test: chạm ô nào ra ô đó, mọi ô cùng màu mặt.
 - **25/12/2026 — Bỏ mode đánh với hình nộm (Tập luyện)** (Dat: mode này không còn). GDD G81. Sảnh còn 1vs1 · Leo tháp, mục trong menu đổi tên thành Đấu trường.
 - **25/12/2026 — Sửa thẻ 1vs1 / Leo tháp bấm không ăn** (Dat báo từ bản build)
   - Nguyên nhân: lúc đổi sang thẻ giấy, 1 vòng lặp tắt luôn chỗ nhận chạm của cả 3 thẻ ở sảnh. Ảnh xem trước vẫn đúng nên không ai thấy.

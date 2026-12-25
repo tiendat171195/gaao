@@ -1276,6 +1276,11 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Sức mạnh** vẫn có từ săn quái (tối đa 6 mỗi lần) và lúc bé tự đấm hình nộm (6 mỗi buổi, chạm 2 lần vào sân). Trần 30 điểm / ngày giữ nguyên.
   - **Thuộc chiêu:** chỉ mode cũ mới tính "chưa thuộc thì yếu 80%"; săn quái, 1vs1, tháp không dùng, lên Ultimate cũng không đòi. Mất theo: +45 phút lớn mỗi chiêu thuộc lần đầu (tối đa 7 chiêu) và Coin thắng hình nộm (2 / 4 / 6).
   - Code cũ (`BattleScene`, `BattleSession`, `SkillBook`) còn trong repo nhưng không có lối vào.
+- **G82 — Lựa chọn ngang hàng thì cùng màu; Ra ngoài và quầy hàng thành ô vuông** (25/12/2026, `GardenUiTiles.cs`; Dat: "Phần menu có vài chỗ tô màu khác options còn lại gây khó hiểu… Nên làm lại UI chỗ này thành 2 ô vuông to. Cửa hàng cũng có vài chỗ bị vậy").
+  - **Luật màu cho mọi thẻ chọn:** các lựa chọn ngang hàng cùng 1 màu giấy. Màu khác chỉ dùng cho trạng thái (mật ong = đang chọn / đang bật, xám = khóa) hoặc cho nút đồng ý duy nhất (lá xanh; vào trận = mật ong). Cần nhắc gì thì gắn nhãn nhỏ lên ô ("Đang đói"), không tô cả ô.
+  - **Ra ngoài chơi:** 2 ô vuông có hình, Đi dạo và Săn quái. Hình ở `Resources/UI/Tiles` (đi dạo cắt từ ảnh `Docs/art/41`, săn quái dựng bằng `Tools/Icons/render_tiles.py`).
+  - **Quầy hàng:** 4 ô vuông Thức ăn · Pháo hoa, đèn trời · Thuốc, vitamin · Túi đồ. Kệ hàng: mỗi món 1 ô có icon, gói, tác dụng, viên giá; thiếu Coin / túi đầy thì viên giá xám ghi lý do, chạm vào vẫn báo. Túi đồ cũng là ô vuông.
+  - **Sửa kèm:** menu chân mèo bỏ nút Cho ăn xanh; danh sách ít dòng bỏ dòng đầu xanh; trang 1vs1 hai nút vào trận cùng màu, bỏ nút Leo tháp lặp lại; nút X của tấm ảnh đi dạo về cùng màu các nút X khác.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

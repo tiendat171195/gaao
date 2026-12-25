@@ -79,6 +79,26 @@ namespace UiPreview.Tests
             Assert.That(log.Last(), Is.EqualTo("tháp"));
         }
 
+        /// <summary>Ô vuông (Ra ngoài, quầy hàng): chạm giữa ô nào ra đúng ô đó, ô chưa mua được vẫn nhận chạm để báo lý do, và mọi ô cùng 1 màu mặt (Dat 25/12: tô màu lệch gây khó hiểu).</summary>
+        [TestCase(GardenUi.GridKind.Picture, 2)]
+        [TestCase(GardenUi.GridKind.Icon, 4)]
+        [TestCase(GardenUi.GridKind.Goods, 6)]
+        public void Grid_tiles_take_the_tap_and_look_equal(GardenUi.GridKind kind, int n)
+        {
+            for (int k = 0; k < n; k++)
+            {
+                int got = -9;
+                GardenUi.ShowGrid("Chọn", "Dòng giải thích", Enumerable.Range(0, n).Select(i => new GardenUi.GridTile { Name = "Ô " + i, Sub = "phụ", Icon = UiIcon.Gift, Picture = "walk", Price = "40", Locked = i == 1 && kind == GardenUi.GridKind.Goods ? "Thiếu 5 Coin" : null }).ToList(), kind, i => got = i);
+                UiDump.Run(0.6f);
+                List<Color> faces = UnityEngine.Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Where(g => g.name == "Face" && g.transform.parent.name == "Tile").Select(g => g.color).ToList();
+                Assert.That(faces.Count, Is.EqualTo(n));
+                Assert.That(faces.Distinct().Count(), Is.EqualTo(1), "mọi ô cùng màu");
+                Assert.That(UiTap.TapText("Ô " + k));
+                Assert.That(got, Is.EqualTo(k));
+                UiDump.Run(0.3f);
+            }
+        }
+
         /// <summary>Bản đồ tháp: chạm nút Vào trận là vào đúng tầng.</summary>
         [Test]
         public void Tower_map_fight_button_takes_the_tap()
