@@ -29,6 +29,7 @@ namespace GardenShot
             ["pond"] = (5.6f, 0.4f, 0f, 50f, 12.5f),
             ["house"] = (-6.4f, -4.2f, 0f, 50f, 12.5f),
             ["farm"] = (-4.6f, 5.2f, 0f, 50f, 12.5f),
+            ["grow"] = (-3.55f, 4.35f, 0f, 46f, 5.6f),      // 3 luống nhìn gần (dùng với -crop= -grow=)
             ["rows"] = (-4.0f, 4.0f, 0f, 46f, 4.6f),         // soi luống rau
             ["rowclose"] = (-4.4f, 3.45f, 0f, 38f, 1.9f),    // sát cây rau luống trước
             ["dummy"] = (0.2f, 11.4f, 0f, 32f, 6.5f),        // soi hình nộm

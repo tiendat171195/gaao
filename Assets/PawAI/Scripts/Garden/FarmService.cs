@@ -56,7 +56,7 @@ namespace PawAI.Garden
         public int[] StarterSeeds = { 3, 2, 1, 1 };
 
         /// <summary>Giỏ quả chứa tối đa bấy nhiêu quả mỗi loại (đầy thì hái tiếp không vào giỏ được).</summary>
-        public int BasketMaxPerKind = 20;
+        public int BasketMaxPerKind = 30;
 
         /// <summary>Có sâu thì cây lớn chậm còn bấy nhiêu, tới khi bé bắt. Sâu tới lần đầu / lần cuối trong khoảng này của đời cây (0..1).</summary>
         public float PestSlow = 0.5f;
@@ -74,22 +74,22 @@ namespace PawAI.Garden
         {
             new CropDef
             {
-                Kind = CropKind.Strawberry, Name = CropNames.Of(CropKind.Strawberry), GrowHours = 24f, Pests = 1, Yield = 4, PackPrice = 25, PackSeeds = 3,
+                Kind = CropKind.Strawberry, Name = CropNames.Of(CropKind.Strawberry), GrowHours = 24f, Pests = 1, Yield = 4, PackPrice = 30, PackSeeds = 3,
                 Satiety = 15f, Mood = 12f, Effect = "ngọt lịm: bé vui hẳn",
             },
             new CropDef
             {
-                Kind = CropKind.Carrot, Name = CropNames.Of(CropKind.Carrot), GrowHours = 72f, Pests = 3, Yield = 6, PackPrice = 35, PackSeeds = 3,
+                Kind = CropKind.Carrot, Name = CropNames.Of(CropKind.Carrot), GrowHours = 72f, Pests = 3, Yield = 8, PackPrice = 60, PackSeeds = 3,
                 Satiety = 25f, Energy = 12f, Mood = 3f, Effect = "giòn rụm: bé khỏe khoắn (+năng lượng)",
             },
             new CropDef
             {
-                Kind = CropKind.Blueberry, Name = CropNames.Of(CropKind.Blueberry), GrowHours = 120f, Pests = 5, Yield = 8, PackPrice = 45, PackSeeds = 3,
+                Kind = CropKind.Blueberry, Name = CropNames.Of(CropKind.Blueberry), GrowHours = 120f, Pests = 5, Yield = 10, PackPrice = 75, PackSeeds = 3,
                 Satiety = 12f, Mood = 6f, Train = TrainingAxis.Speed, TrainPoints = 2f, Effect = "bé nhanh nhẹn (tập Tốc độ)",
             },
             new CropDef
             {
-                Kind = CropKind.Pumpkin, Name = CropNames.Of(CropKind.Pumpkin), GrowHours = 168f, Pests = 7, Yield = 3, PackPrice = 60, PackSeeds = 2,
+                Kind = CropKind.Pumpkin, Name = CropNames.Of(CropKind.Pumpkin), GrowHours = 168f, Pests = 7, Yield = 3, PackPrice = 85, PackSeeds = 2,
                 Satiety = 40f, Mood = 5f, Train = TrainingAxis.Strength, TrainPoints = 3f, Tonic = true, Effect = "no lâu, tăng hẳn 1% Máu và Công",
             },
         };
@@ -133,10 +133,10 @@ namespace PawAI.Garden
             float t = Within(s, k);
             switch (s)
             {
-                case PlotStage.Sprout: return 0.7f + 0.5f * t;   // mầm 2 lá là model riêng, tự nó đã nhỏ
-                case PlotStage.Young: return 0.42f + 0.2f * t;
-                case PlotStage.Growing: return 0.62f + 0.24f * t;
-                case PlotStage.Bloom: return 0.86f + 0.14f * t;
+                case PlotStage.Sprout: return 0.6f + 0.35f * t;   // mầm 2 lá là model riêng, tự nó đã nhỏ
+                case PlotStage.Young: return 0.58f + 0.12f * t;
+                case PlotStage.Growing: return 0.7f + 0.17f * t;
+                case PlotStage.Bloom: return 0.87f + 0.13f * t;
                 default: return 1f;
             }
         }

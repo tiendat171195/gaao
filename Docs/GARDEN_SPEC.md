@@ -162,7 +162,7 @@ suối nhỏ đổ thác ~0,7 m xuống hồ, lối mòn, thảm cỏ, mặt nư
 
 Thêm từ 23/12 (cũng do code dựng, không có ô):
 - **Ngoài hàng rào**: đồng cỏ, 10 lùm cây, 2 đường mòn dẫn vào rừng, núi xa 4 lớp. Phía trước vườn (z < −9 m, giữa) để trống cho camera.
-- **Luống rau + cây trồng** (`CropGen`): luống đất tơi, ụ gieo hạt, dâu, cà rốt, việt quất. Bí ngô và mầm vẫn dùng model `Crop_Pumpkin*`, `Crop_Sprout`.
+- **Luống rau + cây trồng** (`CropGen`): luống đất tơi, ụ gieo hạt, dâu, cà rốt, việt quất. Mầm dùng model `Crop_Sprout`, bí ngô dùng `Crop_Pumpkin*`; 2 dáng `Crop_Pumpkin_Young` (cây con) và `Crop_Pumpkin_Fruit` (quả non xanh) cắt ra từ model cũ bằng `Tools/Blender/pumpkin_stages.py` (25/12).
 - **Món nhỏ** (`TrinketGen`): dép, gậy, chậu cỏ mèo, tranh khung gỗ, chăn, chuông gió, lá sen tưới rau, cát văng, vũng nước mưa.
 - **Thú hoang**: cá koi, vịt, thỏ, nai, chim sẻ / oanh / bạc má, bướm, chuồn chuồn, đom đóm. Vịt, thỏ, nai lấy model `Critter_*`.
 

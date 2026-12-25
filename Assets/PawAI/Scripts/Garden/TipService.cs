@@ -255,7 +255,7 @@ namespace PawAI.Garden
                 case TipId.Camera: return "Chụm / mở 2 ngón để phóng to thu nhỏ, xoay 2 ngón để xoay vườn, kéo 2 ngón lên xuống để đổi góc nhìn.";
                 case TipId.Pet: return "Xoa qua lại trên người bé để vuốt ve: bé lim dim, gừ gừ, vui lắm. Chạm nhẹ thì bé nhảy lên mừng.";
                 case TipId.Lead: return "Chạm 2 lần vào 1 chỗ để gọi bé tới: hồ = tắm, ổ = đi ngủ, chòi ăn = ra ăn.";
-                case TipId.Feed: return "Bé đói rồi! Kéo quả táo ở khay chòi ăn (bên trái) thả lên bé.";
+                case TipId.Feed: return "Bé đói rồi! Chạm khay ăn trước nhà gỗ rồi chọn món.";
                 case TipId.Bathe: return "Bé bẩn rồi! Chạm 2 lần vào hồ (bên phải) để bé ra tắm.";
                 case TipId.Sleep: return "Bé buồn ngủ! Chạm 2 lần vào chòi ngủ cạnh nhà gỗ để bé vào ngủ.";
                 case TipId.Sick:

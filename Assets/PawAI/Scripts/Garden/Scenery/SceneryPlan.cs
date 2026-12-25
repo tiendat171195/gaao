@@ -887,7 +887,7 @@ namespace PawAI.Garden.Scenery
         {
             GardenTerrain t = Terrain;
             if (!t.Layout.Contains(q, 0.6f) || t.WaterSurface(q, out _) || t.InStream(q, out _) || t.Pond.Contains(q)) return false;
-            if (GardenTerrain.OnBridge(q, 0.3f) || t.SlopeDeg(q) > 20f || Covered(q)) return false;
+            if (GardenTerrain.OnBridge(q, 0.3f) || t.SlopeDeg(q) > 20f || Covered(q) || t.Layout.UnderFeeding(q, 0.15f)) return false;
             foreach (GardenZone z in t.Layout.Zones)
                 if (z.Type != ZoneType.Pond && Vector2.Distance(q, z.Center) < z.Radius * (z.Type == ZoneType.TrainingGround ? 0.95f : 1.05f)) return false;
             for (Core.DecorKind d = Core.DecorKind.Lanterns; d <= Core.DecorKind.FlowerArch; d++)

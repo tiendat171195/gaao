@@ -119,6 +119,9 @@ namespace PawAI.Tests
                 for (int i = 1; i <= CropStages.Count; i++) Assert.IsNotEmpty(CropStages.Name(kind, (PlotStage)i));
         }
 
+        /// <summary>Cho luống chín ngay (thử phần ăn quả, khỏi để bé nhịn đói cả tuần).</summary>
+        private void Ripen(int i) => _f.Pets.Farm.Plots[i].GrownHours = _farm.Def(_f.Pets.Farm.Plots[i].Crop).GrowHours;
+
         /// <summary>Chăm 1 vụ: cứ `every` giờ ghé 1 lần, đất khô thì tưới, có sâu thì bắt. Trả (số giờ tới lúc chín, số lần tưới, số sâu).</summary>
         private (double hours, int waters, int pests) Tended(CropKind kind, double every)
         {
@@ -248,7 +251,7 @@ namespace PawAI.Tests
         public void Pumpkin_RipeTimePredicted_ForNotification()
         {
             Assert.AreEqual(FarmResult.Ok, _farm.BuySeeds(CropKind.Pumpkin));
-            Assert.AreEqual(40, _wallet.Coins);
+            Assert.AreEqual(15, _wallet.Coins);
             Assert.AreEqual(3, _farm.Seeds(CropKind.Pumpkin));
             _farm.Plant(0, CropKind.Pumpkin);   // 168 giờ
             DateTime t0 = _f.Time.UtcNow;
@@ -297,7 +300,7 @@ namespace PawAI.Tests
             Assert.AreEqual(FarmResult.NotRipe, _farm.Harvest(2, out _));
             var got = new List<CropHarvested>();
             _f.Bus.Subscribe<CropHarvested>(e => got.Add(e));
-            Advance(120);
+            Advance(200);
             Assert.AreEqual(FarmResult.Ok, _farm.Harvest(2, out int n));
             Assert.AreEqual(4, n);
             Assert.AreEqual(4, _farm.InBasket(CropKind.Strawberry));
@@ -315,7 +318,7 @@ namespace PawAI.Tests
             farm.Plant(0, CropKind.Strawberry);
             farm.Plant(1, CropKind.Strawberry);
             farm.Plant(2, CropKind.Strawberry);
-            Advance(120);
+            Advance(200);
             Assert.AreEqual(FarmResult.Ok, farm.Harvest(0, out int a));
             Assert.AreEqual(FarmResult.Ok, farm.Harvest(1, out int b));
             Assert.AreEqual(4, a);
@@ -328,7 +331,7 @@ namespace PawAI.Tests
         public void EatFruit_AppliesEffects_CountsAsFeeding_RefusedKeepsFruit()
         {
             _farm.Plant(0, CropKind.Carrot);
-            Advance(600);
+            Ripen(0);
             _farm.Harvest(0, out _);
             _f.Pets.SetNeedForDebug(NeedType.Satiety, 40f);
             _f.Pets.SetNeedForDebug(NeedType.Energy, 50f);
@@ -341,13 +344,13 @@ namespace PawAI.Tests
             Assert.AreEqual(CareResult.Ok, _farm.Eat(CropKind.Carrot));
             Assert.AreEqual(65f, _f.Pets.Current.Needs.Satiety, 0.01f, "cà rốt +25 no");
             Assert.AreEqual(62f, _f.Pets.Current.Needs.Energy, 0.01f, "cà rốt +12 năng lượng");
-            Assert.AreEqual(5, _farm.InBasket(CropKind.Carrot));
+            Assert.AreEqual(7, _farm.InBasket(CropKind.Carrot));
             Assert.AreEqual(1, feeds, "ăn quả = 1 lần cho ăn (nhiệm vụ ngày, mẹo)");
             _f.Pets.SetNeedForDebug(NeedType.Satiety, 95f);
             Assert.IsFalse(_farm.CanEat(CropKind.Carrot, out string why));
             StringAssert.Contains("no", why);
             Assert.AreEqual(CareResult.Refused, _farm.Eat(CropKind.Carrot));
-            Assert.AreEqual(5, _farm.InBasket(CropKind.Carrot), "bé không ăn thì quả vẫn còn trong giỏ");
+            Assert.AreEqual(7, _farm.InBasket(CropKind.Carrot), "bé không ăn thì quả vẫn còn trong giỏ");
             Assert.IsFalse(_farm.CanEat(CropKind.Pumpkin, out why), "giỏ không có bí ngô");
         }
 
@@ -357,10 +360,11 @@ namespace PawAI.Tests
             _farm.AddSeeds(CropKind.Blueberry, 2);
             _farm.Plant(0, CropKind.Blueberry);
             _farm.Plant(1, CropKind.Blueberry);
-            Advance(900);
+            Ripen(0);
+            Ripen(1);
             _farm.Harvest(0, out _);
             _farm.Harvest(1, out _);
-            Assert.AreEqual(16, _farm.InBasket(CropKind.Blueberry));
+            Assert.AreEqual(20, _farm.InBasket(CropKind.Blueberry));
             _f.Pets.SetNeedForDebug(NeedType.Satiety, 30f);
             float speed = _f.Evo.Training.Get(TrainingAxis.Speed);
             Assert.AreEqual(CareResult.Ok, _farm.Eat(CropKind.Blueberry));

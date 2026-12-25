@@ -218,7 +218,7 @@ namespace PawAI.Garden.View
 
         /// <summary>
         /// Thẻ chọn dạng ô vuông 2 cột (17/12, khay đồ ăn: Dat "bấm vào chọn fill món gì, chứ không kéo thả nữa, khó chọn"):
-        /// mỗi ô = icon to trong đĩa + tên đậm + 2 dòng mô tả. Ô `highlight` có viền vàng + nhãn nhỏ `highlightTag` (vd "Bé đang khát").
+        /// mỗi ô = icon to trong đĩa + tên đậm + 2 dòng mô tả. Mọi ô cùng 1 màu giấy; ô `highlight` chỉ có thêm nhãn nhỏ `highlightTag` (vd "Bé đang khát").
         /// Đầu thẻ giống <see cref="ShowChoice"/> (đĩa icon + tiêu đề + nút X). Chọn ô thì thẻ đóng rồi `chosen` nhận chỉ số; bấm X: -1.
         /// </summary>
         public static void ShowTiles(string title, string body, string[] names, string[] subs, UiIcon[] icons, Action<int> chosen,
@@ -268,21 +268,21 @@ namespace PawAI.Garden.View
                 float cy = top - head - TileH * 0.5f - (rowI + (low ? upper : 0)) * (TileH + Gap) - (low ? SplitH : 0f);
                 RectTransform root = Ui.Node(card, "Tile");
                 Ui.Place(root, new Vector2(0.5f, 0.5f), new Vector2(cx, cy), new Vector2(tileW, TileH));
-                Image edge = Ui.Rounded(root, hot ? UiTheme.AccentDeep : UiTheme.Side(UiStyle.Light), 38f, "Edge");
+                Image edge = Ui.Rounded(root, Prim.Hex("#CDA36C"), 38f, "Edge");   // món gợi ý chỉ gắn nhãn, không tô khác màu (Dat 25/12)
                 Ui.Stretch(edge.rectTransform);
                 edge.raycastTarget = true;
-                Image face = Ui.Rounded(root, hot ? Prim.Hex("#FFE3A3") : UiTheme.Card, 34f, "Face");
+                Image face = Ui.Rounded(root, UiTheme.Card, 34f, "Face");
                 face.sprite = UiSprites.Bevel();
                 Ui.Stretch(face.rectTransform, 4f, 9f, 4f, 4f);
-                Ui.Disc(face.rectTransform, icons != null && i < icons.Length ? icons[i] : UiIcon.Paw, tall ? 84f : 100f, new Vector2(tall ? 0.5f : 0f, 1f), new Vector2(tall ? 0f : 26f + 56f, tall ? -62f : -22f - 52f), hot);
+                Ui.Disc(face.rectTransform, icons != null && i < icons.Length ? icons[i] : UiIcon.Paw, tall ? 84f : 100f, new Vector2(tall ? 0.5f : 0f, 1f), new Vector2(tall ? 0f : 26f + 56f, tall ? -62f : -22f - 52f));
                 Text name = Ui.Fit(Ui.Label(face.rectTransform, names[i], tall ? 36 : 42, UiTheme.Ink, tall ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft, true), 22);
                 bool tagged = hot && !string.IsNullOrEmpty(highlightTag);
                 if (tall) Ui.Place(name.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -142f), new Vector2(tileW - 28f, 46f));
                 else Ui.Place(name.rectTransform, new Vector2(0f, 1f), new Vector2(26f + 112f + 22f + (tileW - 190f) * 0.5f, tagged ? -62f : -82f), new Vector2(tileW - 190f, 70f));
                 if (tagged)
                 {
-                    Image tagBack = Ui.Pill(face.rectTransform, new Vector2(Mathf.Clamp(highlightTag.Length * 15f + 36f, 120f, tileW - 180f), 40f), UiTheme.Leaf, "Tag");
-                    if (tall) Ui.Place(tagBack.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -4f), tagBack.rectTransform.sizeDelta);   // ô dọc: nhãn gắn ở mép trên
+                    Image tagBack = Ui.Pill(face.rectTransform, new Vector2(Mathf.Clamp(highlightTag.Length * 15f + 36f, 120f, tileW - (tall ? 24f : 180f)), 40f), UiTheme.Leaf, "Tag");
+                    if (tall) Ui.Place(tagBack.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, 2f), tagBack.rectTransform.sizeDelta);   // ô dọc: nhãn gắn ở mép trên
                     else Ui.Place(tagBack.rectTransform, new Vector2(0f, 1f), new Vector2(26f + 112f + 22f + tagBack.rectTransform.sizeDelta.x * 0.5f, -26f - 112f + 18f), tagBack.rectTransform.sizeDelta);
                     Text tag = Ui.Fit(Ui.Label(tagBack.rectTransform, highlightTag, 24, UiTheme.TextOn(UiStyle.Mint), TextAnchor.MiddleCenter, true), 16);
                     Ui.Stretch(tag.rectTransform, 12f, 0f, 12f, 0f);
