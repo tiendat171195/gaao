@@ -423,6 +423,9 @@ namespace UnityEngine
         public static float Dot(Vector2 a, Vector2 b) => a.x * b.x + a.y * b.y;
         public static Vector2 zero => default;
         public static Vector2 one => new Vector2(1f, 1f);
+        public static Vector2 right => new Vector2(1f, 0f);
+        public static Vector2 operator *(float d, Vector2 a) => a * d;
+        public static implicit operator Vector4(Vector2 v) => new Vector4(v.x, v.y, 0f, 0f);
         public static Vector2 operator -(Vector2 a, Vector2 b) => new Vector2(a.x - b.x, a.y - b.y);
         public static Vector2 operator -(Vector2 a) => new Vector2(-a.x, -a.y);
         public static Vector2 operator +(Vector2 a, Vector2 b) => new Vector2(a.x + b.x, a.y + b.y);
@@ -758,11 +761,33 @@ namespace UnityEngine.UI
 {
     using UnityEngine.Events;
 
+    /// <summary>Lưới UI tự dựng (nét sáng, vệt ngón tay).</summary>
+    public struct UIVertex
+    {
+        public Vector3 position;
+        public Color32 color;
+        public Vector4 uv0;
+    }
+
+    public sealed class VertexHelper
+    {
+        internal readonly List<UIVertex> V = new List<UIVertex>();
+        internal readonly List<int> I = new List<int>();
+        public int currentVertCount => V.Count;
+        public void Clear() { V.Clear(); I.Clear(); }
+        public void AddVert(Vector3 position, Color32 color, Vector4 uv0) => V.Add(new UIVertex { position = position, color = color, uv0 = uv0 });
+        public void AddTriangle(int a, int b, int c) { I.Add(a); I.Add(b); I.Add(c); }
+    }
+
     public class Graphic : Behaviour
     {
         public Color color { get; set; } = Color.white;
         public bool raycastTarget { get; set; } = true;
         public RectTransform rectTransform => (RectTransform)transform;
+        public virtual Texture mainTexture => null;
+        public void SetVerticesDirty() { }
+        protected virtual void OnPopulateMesh(VertexHelper vh) { }
+        internal VertexHelper Populate() { var vh = new VertexHelper(); OnPopulateMesh(vh); return vh; }
     }
 
     public class MaskableGraphic : Graphic { }

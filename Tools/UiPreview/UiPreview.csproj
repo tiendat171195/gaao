@@ -41,6 +41,9 @@
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelBubble.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelReward.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/RuneGlyph.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/LightCanvas.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/FingerLight.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/Sparks.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/ShapeLook.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/SkillFace.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/CardMotion.cs" />

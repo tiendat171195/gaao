@@ -10,17 +10,22 @@ import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
 
+import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONTS = os.path.join(HERE, "../../Assets/PawAI/Resources/Fonts")
 
 
+def lin(c):
+    return np.where(c <= .04045, c / 12.92, np.power((np.maximum(c, 0) + .055) / 1.055, 2.4))
+
+
 class Painter:
     def __init__(self, folder, scale, title, body):
         self.folder, self.scale = folder, scale
         self.files = {"Title": title, "Body": body}
-        self.fonts, self.sprites = {}, {}
+        self.fonts, self.sprites, self.sheets = {}, {}, {}
 
     def font(self, name, px):
         key = (name, round(px * 4) / 4)
@@ -156,6 +161,61 @@ class Painter:
             return
         dst.alpha_composite(img.crop((l - X, t - Y, r - X, bo - Y)), (l, t))
 
+    # ------------------------------------------------------------ lưới tam giác (nét sáng UI, hạt sáng GlowFx)
+
+    def mesh(self, dst, o, H):
+        """Tô lưới có texture + màu đỉnh, trộn trong không gian linear như Unity (project để Linear). glow = premultiplied, màu HDR, không có Bloom."""
+        glow, S = o["t"] == "glow", self.scale
+        if o["s"] not in self.sheets:
+            self.sheets[o["s"]] = np.asarray(self.sprite(o["s"]), np.float32) / 255
+        tex, tri = self.sheets[o["s"]], np.array(o["i"], np.int32).reshape(-1, 3)
+        th, tw = tex.shape[:2]
+        v = np.array(o["v"], np.float32).reshape(-1, 9 if glow else 8)
+        v[:, 0] *= S
+        v[:, 1] = (H - v[:, 1]) * S
+        if not glow:
+            v[:, 4:7] = lin(v[:, 4:7])
+        buf = lin(np.asarray(dst.convert("RGB"), np.float32) / 255)
+        W, Hp = dst.width, dst.height
+        for t in tri:
+            p = v[t]
+            x0, y0 = max(0, int(math.floor(p[:, 0].min() - .5))), max(0, int(math.floor(p[:, 1].min() - .5)))
+            x1, y1 = min(W, int(math.ceil(p[:, 0].max() + .5))), min(Hp, int(math.ceil(p[:, 1].max() + .5)))
+            if x1 <= x0 or y1 <= y0:
+                continue
+            (ax, ay), (bx, by), (cx, cy) = p[0, :2], p[1, :2], p[2, :2]
+            det = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay)
+            if abs(det) < 1e-6:
+                continue
+            X, Y = np.meshgrid(np.arange(x0, x1) + .5, np.arange(y0, y1) + .5)
+            w1 = ((X - ax) * (cy - ay) - (cx - ax) * (Y - ay)) / det
+            w2 = ((bx - ax) * (Y - ay) - (X - ax) * (by - ay)) / det
+            w0 = 1 - w1 - w2
+            # cạnh chung của 2 tam giác chỉ tô 1 lần: điểm nằm đúng cạnh thì tính theo chiều tam giác
+            e = 1e-6
+            M = (w0 >= -e) & (w1 >= -e) & (w2 > e)
+            if not M.any():
+                continue
+            w = np.stack((w0[M], w1[M], w2[M]), 1)
+            q = w @ p[:, 2:]
+            u, vv = np.clip(q[:, 0] * tw - .5, 0, tw - 1.001), np.clip((1 - q[:, 1]) * th - .5, 0, th - 1.001)
+            iu, iv = u.astype(int), vv.astype(int)
+            fu, fv = (u - iu)[:, None], (vv - iv)[:, None]
+            iu1, iv1 = np.minimum(iu + 1, tw - 1), np.minimum(iv + 1, th - 1)
+            s = (tex[iv, iu] * (1 - fu) + tex[iv, iu1] * fu) * (1 - fv) + (tex[iv1, iu] * (1 - fu) + tex[iv1, iu1] * fu) * fv
+            c, d = q[:, 2:5], buf[y0:y1, x0:x1]
+            if glow:
+                m = (s[:, 3] * np.clip(q[:, 5], 0, 1))[:, None]
+                hot = s[:, :1]
+                c = c + (c.max(1, keepdims=True) * 1.1 - c) * hot
+                d[M] = c * m + d[M] * (1 - m * np.clip(q[:, 6:7], 0, 1))
+            else:
+                a = (s[:, 3] * q[:, 5])[:, None]
+                d[M] = c * lin(s[:, :3]) * a + d[M] * (1 - a)
+        out = np.clip(buf, 0, 1)
+        out = np.where(out <= .0031308, out * 12.92, 1.055 * np.power(out, 1 / 2.4) - .055)
+        dst.paste(Image.fromarray((out * 255 + .5).astype(np.uint8), "RGB"))
+
     # ------------------------------------------------------------ chữ
 
     def layout(self, o, size, w):
@@ -215,7 +275,7 @@ class Painter:
         else:
             dst = Image.new("RGBA", size, "#5b6a86")
         for o in s["items"]:
-            (self.image if o["t"] == "img" else self.text)(dst, o, s["h"])
+            {"img": self.image, "txt": self.text}.get(o["t"], self.mesh)(dst, o, s["h"])
         out = os.path.join(self.folder, name + ".png")
         dst.convert("RGB").save(out)
         return out

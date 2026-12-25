@@ -51,6 +51,14 @@ namespace UiPreview
                 return c + new Vector2(p.X - 0.5f, p.Y - 0.5f) * size;
             }
             var a = new List<Act> { new Act { Seconds = 0.5f, At = k => free } };
+            if (kind == "ne")   // vuốt né: 2 cú, chéo lên phải rồi sang trái
+            {
+                a.Add(new Act { Seconds = 0.13f, Down = true, At = k => free + new Vector2(260f, 170f) * k });
+                a.Add(new Act { Seconds = 0.8f, At = k => free + new Vector2(260f, 170f) });
+                a.Add(new Act { Seconds = 0.13f, Down = true, At = k => free + new Vector2(-300f, 20f) * k });
+                a.Add(new Act { Seconds = 0.6f, At = k => free + new Vector2(-300f, 20f) });
+                return a;
+            }
             if (kind == "tuve")
             {
                 a.Add(new Act { Seconds = 0.75f, Down = true, At = k => On(free, 330f, k) });
@@ -96,6 +104,7 @@ namespace UiPreview
 
         private static void Casts()
         {
+            UiDump.Glows = true;
             foreach (string kind in new[] { "cham", "keo", "tuve", "hoi" })
             {
                 string k = kind;
@@ -113,7 +122,8 @@ namespace UiPreview
                     PlayCast("raquai_" + k, hand, CastScript(k, () => hud.ChipCenter(s), s, () => GuideOf(scene), new Vector2(540f, 1000f)), () => "ra chiêu " + (sim.ShapesDrawn - before));
                 });
             }
-            foreach (string kind in new[] { "cham", "keo", "tuve", "hoi" }) CastDuel(kind);
+            foreach (string kind in new[] { "cham", "keo", "tuve", "hoi", "ne" }) CastDuel(kind);
+            UiDump.Glows = false;
         }
 
         /// <summary>1vs1 với tay người thật (LocalController), đối thủ máy đánh lỏng tay; chờ tới lúc lá bùa cần dùng đã sẵn sàng.</summary>

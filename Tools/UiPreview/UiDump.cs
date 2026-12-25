@@ -61,6 +61,7 @@ namespace UiPreview
             var items = new JArray();
             var canvases = new List<Canvas>();
             foreach (GameObject g in GameObject.Roots) Collect(g, canvases);
+            if (Glows) foreach (MeshRenderer g in UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)) Glow3D(g, items);
             foreach (TextMesh t in UnityEngine.Object.FindObjectsByType<TextMesh>(FindObjectsSortMode.None))
                 if (Camera.main == null || (Camera.main.cullingMask >> t.gameObject.layer & 1) != 0) Text3D(t, items);
             foreach (Canvas c in canvases.OrderBy(x => x.sortingOrder))
@@ -171,7 +172,19 @@ namespace UiPreview
                         }
                     if (fx.Count > 0) o["fx"] = fx;
                 }
-                else continue;
+                else
+                {
+                    VertexHelper vh = gr.Populate();
+                    if (vh.I.Count == 0 || !(gr.mainTexture is Texture2D tex)) continue;
+                    o["t"] = "mesh";
+                    o["s"] = Sheet(tex);
+                    var v = new JArray();
+                    foreach (UIVertex p in vh.V)
+                        foreach (float f in new[] { m.A * p.position.x + m.C * p.position.y + m.E, m.B * p.position.x + m.D * p.position.y + m.F, p.uv0.x, p.uv0.y, p.color.r / 255f, p.color.g / 255f, p.color.b / 255f, p.color.a / 255f * alpha })
+                            v.Add(Math.Round(f, 4));
+                    o["v"] = v;
+                    o["i"] = new JArray(vh.I);
+                }
                 items.Add(o);
             }
             if (!(g.GetComponent<RectMask2D>() is null))
@@ -200,6 +213,35 @@ namespace UiPreview
         }
 
         private static readonly Dictionary<Texture2D, string> Ready = new Dictionary<Texture2D, string>();
+
+        /// <summary>Vẽ luôn hạt sáng 3D (GlowFx) vào ảnh ghép, khỏi cần tô cảnh 3D: chỉ bật ở cảnh nền dựng sẵn (Casts). Không có Bloom.</summary>
+        public static bool Glows;
+
+        /// <summary>Lưới GlowFx chiếu qua máy quay: x, y, u, v, màu HDR, độ đục.</summary>
+        private static void Glow3D(MeshRenderer r, JArray items)
+        {
+            Mesh mesh = r.gameObject.name == "GlowFx" ? r.gameObject.GetComponent<MeshFilter>()?.sharedMesh : null;
+            Camera cam = Camera.main;
+            if (mesh is null || cam is null || mesh.Verts.Count == 0 || !r.sharedMaterial.Textures.TryGetValue("_MainTex", out Texture t)) return;
+            var v = new JArray();
+            float k = Screen.CanvasW / Screen.width;
+            for (int i = 0; i < mesh.Verts.Count; i++)
+            {
+                Vector3 s = cam.WorldToScreenPoint(mesh.Verts[i]);
+                Color c = mesh.Cols[i];
+                foreach (float f in new[] { s.x * k, s.y * k, mesh.Uv0[i].x, mesh.Uv0[i].y, c.r, c.g, c.b, c.a, mesh.Uv1[i].x }) v.Add(Math.Round(f, 4));
+            }
+            items.Add(new JObject { ["t"] = "glow", ["s"] = Sheet((Texture2D)t), ["v"] = v, ["i"] = new JArray(mesh.Subs[0]) });
+        }
+
+        private static string Sheet(Texture2D t)
+        {
+            if (Files.TryGetValue(t, out string f)) return f;
+            f = "sprites/s" + Files.Count + ".png";
+            Files[t] = f;
+            WritePng(Path.Combine(_dir, f), t.width, t.height, t.Pixels);
+            return f;
+        }
 
         private static string Sprite(Sprite s)
         {

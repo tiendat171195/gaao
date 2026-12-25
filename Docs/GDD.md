@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G79)
+## 2. Số liệu & giả định (G1–G80)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -1266,6 +1266,11 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Máy quay** (`WalkOrbit` + `WalkCamera`): kéo 1 ngón để xoay quanh bé, chụm / xoè 2 ngón để xa gần (0,8–6,5 m), nút "Góc máy" có 6 góc sẵn: Sau lưng, Bên hông, Trước mặt, Trên cao, Sát đất, Cận mặt. Góc bạn chọn được giữ, lần sau vào vẫn nhớ. Bé nhỏ thì máy tự lại gần; đổi góc mà phải vòng qua hông bé thì máy lùi ra cho thấy trọn thân rồi mới lại gần. Máy tự né thân cây, đá và rẽ cỏ cao chắn trước ống kính. Ngã rẽ, lối nhỏ, chốn nhỏ thì máy tạm quay theo cảnh rồi trả lại góc của bạn.
   - **Tấm ảnh lúc về:** đóng bằng nút X, vuốt sang bên, chạm ra ngoài hoặc nút Back; không làm gì thì khoảng 7 giây tự trượt đi (đang chờ câu bé viết thì thêm vài giây). Đóng sớm thì câu bé viết vẫn vào album.
   - **Nút Chụp ảnh:** ảnh nét (cạnh ngắn 1440 px, không dính nút bấm) lưu vào thư viện ảnh, album **PawAI**. Android 10 trở lên không hỏi quyền; Android 9 trở xuống hỏi 1 lần. iOS chưa làm.
+- **G80 — Ánh sáng khi ra chiêu** (25/12/2026, `Battle/View/{LightCanvas,RuneGlyph,FingerLight,Sparks,GestureLayer}.cs`, `GlowFx.DrawBand`; Dat: "Làm đẹp phần hiệu ứng hướng dẫn ra chiêu và phần ánh sáng vuốt ra chiêu"). Chung cho Săn quái, 1vs1, tháp; chỉ là hình, luật nhận nét và thời gian giữ nguyên.
+  - **Nét hướng dẫn:** nét cọ màu của chiêu có lõi sáng + viền mực, tự viết ra trong 0,32 giây; chỗ bắt đầu là đồng giấy in dấu chân mèo, cuối nét hất thành mũi tên, đốm sao chạy đúng chiều vẽ, vòng phép mờ xoay sau nét. Ngón tay lần tới đâu nét hóa vàng tới đó.
+  - **Ngón tay:** 1 dải sáng liền màu chiêu, lõi trắng, sao ở đầu ngón tay, tàn sao rơi dọc đường; nhấc tay thì cháy dần từ đuôi. Săn quái chỉ kéo đuôi ngắn vì nét chính nằm trên đất (nét trên đất cũng thành dải liền). Đọc ra hình nào thì đuôi ngả màu hình đó.
+  - **Vẽ trúng:** ấn mẫu bừng vàng, vòng phép bung, sao văng. **Vuốt né:** 3 làn gió cong.
+  - **Chi phí:** mỗi lớp 1 lưới + 1 tấm ảnh 512 × 256 vẽ bằng code, vật liệu UI sẵn có (không shader mới). Ảnh: `Docs/art/39_net_sang_ra_chieu.jpg`.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 
