@@ -186,7 +186,7 @@ namespace PawAI.Garden
         {
             new DressingSpot("Garden_StoneLantern", new Vector2(5.36f, 3.24f), 12f, new Vector2(0.26f, 0.26f), 0.9f),    // bờ bắc hồ, giữa ghế gỗ và cửa suối: tối soi xuống mặt nước
             new DressingSpot("Garden_Barrel", new Vector2(-6.92f, -0.14f), 0f, new Vector2(0.32f, 0.32f), 0.78f),        // góc nhà hứng nước mưa (không che khay đồ ăn)
-            new DressingSpot("Garden_Pots", new Vector2(-6.2f, 2.5f), 0f, new Vector2(0.3f, 0.3f), 0.34f),               // cạnh cửa nhà
+            new DressingSpot("Garden_Pots", new Vector2(-6.02f, -0.12f), 0f, new Vector2(0.3f, 0.3f), 0.34f),            // cạnh thùng hứng nước, góc nhà (25/12: nhường chỗ cạnh khay cho giỏ quả)
             new DressingSpot("Garden_WoodPile", new Vector2(-9.4f, -3.5f), -90f, new Vector2(0.72f, 0.3f), 1.15f),       // sát rào trái, quay mặt ra vườn
             new DressingSpot("Garden_BirdHouse", new Vector2(5.7f, -4.7f), 24f, new Vector2(0.1f, 0.1f), 1.9f),          // giữa bãi cỏ phía Nam hồ, xa chỗ bé đào
         };

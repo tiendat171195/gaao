@@ -74,8 +74,9 @@ namespace PawAI.Garden.View
             if (record) Meals?.Ate(kind);
             if (_mealPhase != MealPhase.None) EndMeal(0f);   // còn tô cũ (bỏ dở): dọn
             if (record) NoteMeal();
-            dishAt = Ground(dishAt);
-            _dish = MealView.Create(transform.parent, kind, dishAt, tint, fruit);
+            bool tray = OnTray(dishAt);
+            _dish = MealView.Create(transform.parent, kind, tray ? dishAt : Ground(dishAt), tint, fruit);
+            if (tray) _dish.PlaceInTray(transform.position);
             _plan = Meals != null ? Meals.PlanFor(kind, _mealRng) : MealRules.Plan(FoodBook.Of(kind), EatManner.Steady, _mealRng, new MealConfig());
             _mealT = 0f;
             _stepIdx = -1;
@@ -294,16 +295,13 @@ namespace PawAI.Garden.View
         /// <summary>Bé vừa thôi ăn vì bị gọi đi giữa bữa (không ngồi no nê / liếm mép, cũng không giành lại lệnh của bạn).</summary>
         private bool MealCutShort => _mealCut && _mealPhase == MealPhase.Left;
 
+        /// <summary>Món bày vào khay trước nhà gỗ (không thả xuống đất).</summary>
+        private static bool OnTray(Vector3 p) =>
+            GardenBuilder.TrayFloor is Vector3 t && new Vector2(p.x - t.x, p.z - t.z).sqrMagnitude < 0.09f;
+
         /// <summary>Mặt đất dưới điểm này (NavMesh; không có thì giữ độ cao bé đang đứng).</summary>
         private Vector3 Ground(Vector3 p)
         {
-            Vector3? tray = GardenBuilder.TrayFloor;   // món đặt vào khay trước nhà gỗ: giữ trong lòng khay, không thả xuống đất
-            if (tray.HasValue && (new Vector2(p.x - tray.Value.x, p.z - tray.Value.z)).sqrMagnitude < 0.09f)
-            {
-                Vector3 side = transform.position - tray.Value;   // tô nằm lệch về phía bé trong khay: bé đứng ngoài vành vẫn cúi tới
-                side.y = 0f;
-                return side.sqrMagnitude > 1e-4f ? tray.Value + side.normalized * GardenBuilder.TrayDishInset : tray.Value;
-            }
             if (NavMesh.SamplePosition(p, out NavMeshHit hit, 2f, NavMesh.AllAreas)) return hit.position;
             p.y = transform.position.y;
             return p;

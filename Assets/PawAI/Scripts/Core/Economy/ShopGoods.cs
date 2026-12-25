@@ -90,7 +90,7 @@ namespace PawAI.Core
             new ShopGoodDef { Good = ShopGood.FireworksBig, Shelf = ShopShelf.Toy, Name = "Pháo hoa lớn", Unit = "hộp", Pack = 1, Price = 90, MaxStock = 5,
                               Note = "8 quả nổ to rực trời. Bé nhát dễ sợ trốn hơn", Slot = "Shop_FireworksBig" },
             new ShopGoodDef { Good = ShopGood.SkyLantern, Shelf = ShopShelf.Toy, Name = "Đèn trời", Unit = "chiếc", Pack = 1, Price = 30, MaxStock = 5,
-                              Note = "Thả đèn bay lên chậm rãi, bé ngồi ngắm (vui)", Slot = "Shop_SkyLantern" },
+                              Note = "Ghi điều ước rồi thả bay lên trời (vui)", Slot = "Shop_SkyLantern" },
 
             // ---- thuốc, vitamin
             new ShopGoodDef { Good = ShopGood.Medicine, Shelf = ShopShelf.Care, Name = "Thuốc cảm", Unit = "lọ", Pack = 1, Price = 50, MaxStock = 5,

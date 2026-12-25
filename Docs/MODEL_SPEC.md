@@ -231,7 +231,7 @@ Tọa độ (X, Z) tính bằng mét; Y theo địa hình (mục 3.1, game tự 
 | Khay đồ ăn | `FoodTray` | cạnh chòi | — | khay tròn ~1 m có táo; người chơi kéo táo từ đây (cần collider) |
 | Hồ tắm | `Zone_Pond` | (6,55; 0,6) | 2,6 | hồ sâu + mặt nước do code dựng (thú lội xuống tắm từ bãi cát (3,87; −1,01)); đá, lau, lá súng quanh bờ = ô model (GARDEN_SPEC) |
 | Sân tập | `Zone_Training` | (0, 9,5) | 3,4 | nền đất nện; thú đứng tập ở (0; 6,8) |
-| Hình nộm Dễ / Thường / Khó | `Dummy_0`, `Dummy_1`, `Dummy_2` | sân tập + (−2; 1,3), (0; 2), (2; 1,3) | — | cao ~2 m, có collider, 3 màu / kiểu dễ phân biệt (đang dùng xanh lá / vàng / đỏ) |
+| Hình nộm (1 con, bé cào móng / khoe chiêu) | `Dummy_0` | sân sau + (−1,45; −0,95) | — | cao ~1,35 m |
 | Cổng đấu trường | `ArenaGate` | (0; 12,9) | — | cổng 2 cột cao ~2,4 m, có collider |
 | Hòm thư | `Mailbox` | (−2,4; 12,5) | — | cao ~1,2 m, có collider |
 | Quầy hàng | `Zone_Shop` | (4,5; −6,5) | 1,5 | sạp nhỏ có mái che; chỗ đứng mua ở (3,85; −8,3) |

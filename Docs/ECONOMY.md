@@ -39,7 +39,7 @@ thiếu tiền trầm trọng, hoặc dư tiền quá nhiều." Đi cùng việc
 | Kho báu (mỗi ụ) | 10–25 (quà phụ 5) | 5–10 (quà phụ 3) | như 18/12 |
 | Quà tình thân | 8–16 | 4–8 | như 18/12 |
 | Điều ước | 5 | 4 | như 18/12 |
-| Thắng hình nộm Dễ / Thường / Khó | 5 / 10 / 15 | 2 / 4 / 6 | **bỏ 25/12** (mode đã bỏ; người chơi thường bớt ~8 Coin / ngày) |
+| Thắng hình nộm Dễ / Thường / Khó | 5 / 10 / 15 | 2 / 4 / 6 | **bỏ 25/12** (mode đã xóa hẳn; người chơi thường bớt ~8 Coin / ngày) |
 | Thắng 1vs1 | 30 | 20 | như 18/12 |
 | Thám hiểm thắng lần đầu | 10 + 4 × màn | 6 + 2 × màn | **4 + 1 × màn** (đánh lại ×0,15) |
 | Leo tháp, tầng thường | — | 8 + 1,2 × tầng | **3 + 0,2 × tầng** (boss ×2,5) |
@@ -74,8 +74,11 @@ suất ốm; ví càng dày thì mua thêm pháo hoa / đèn trời (mỗi ngày
 | Hồ sơ | Thu đều / ngày | Thưởng 1 lần / ngày | Chi cần thiết / ngày (ăn · thuốc+vitamin · pháo) | Chi kể cả mua thêm | Ví thấp nhất | Ví ngày 30 | Ví ngày 30 nếu không mua thêm |
 |---|---|---|---|---|---|---|---|
 | Chơi ít (1 lần / ngày) | 38 | 38 | 15 (15 · 0 · 0) | 57 | 286 | 897 | 2.031 |
-| Người chơi thường (3 lần / ngày) | 84 | 69 | 46 (9 · 14 · 24) | 122 | 279 | 1.335 | 3.371 |
-| Cày (6 lần / ngày) | 155 | 118 | 110 (20 · 37 · 53) | 228 | 307 | 1.761 | 4.947 |
+| Người chơi thường (3 lần / ngày) | 76 | 69 | 47 (9 · 14 · 24) | 115 | 271 | 1.266 | 3.131 |
+| Cày (6 lần / ngày) | 135 | 118 | 117 (27 · 37 · 53) | 214 | 284 | 1.530 | 4.155 |
+
+Bảng tính lại 25/12: bỏ mode hình nộm nên thu đều giảm, cây 1 / 3 / 5 / 7 ngày nên 3 luống chỉ gieo hết ~0,27 gói hạt mỗi ngày
+(`EconomyForecast.PacksTheBedsTake`). Số quả mỗi vụ tăng theo để tiền ăn không đội lên.
 
 "Thu đều" = quà ngày, kho báu, tình thân, điều ước, trận thắng lặp lại. "Thưởng 1 lần" = chỉ nhận 1 lần rồi hết. Tổng 30 ngày
 (chơi ít / thường / cày): tháp 83 / 436 / 1.786, màn thám hiểm mới 138 / 540 / 540, sổ quái 164 / 384 / 504, lớn lên + tình thân + sinh
@@ -84,7 +87,7 @@ nhật 770 mỗi hồ sơ.
 Đọc bảng:
 
 - **Không thiếu tiền**: chơi ít vẫn thu gấp đôi tiền ăn; ví thấp nhất luôn > 270 Coin.
-- **Hơi dư, và sẽ dư dần**: chỗ tiêu còn lại toàn là đồ dùng 1 lần. Người chơi thường không thích pháo hoa thì ngày 30 có ~3.400 Coin
+- **Hơi dư, và sẽ dư dần**: chỗ tiêu còn lại toàn là đồ dùng 1 lần. Người chơi thường không thích pháo hoa thì ngày 30 có ~3.100 Coin
   mà không có gì để mua. Cắt thưởng thêm nữa thì thắng trận gần như không có quà, nên dừng ở mức này.
 - **Việc cần quyết sau**: thêm 1 chỗ tiêu lâu dài mới (món mới cho quầy hoặc sự kiện), nếu không Coin mất ý nghĩa sau khoảng 1 tháng.
 

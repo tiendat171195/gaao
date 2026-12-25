@@ -51,13 +51,13 @@
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelFx*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/TowerArena*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/TowerGhosts.cs" />
-    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/SkillFx*.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/FxBurst.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/GestureLayer.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/Arena*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/Hunt*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/MonsterView.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/Villain*.cs" />
-    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/BattleFighters.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/ArmorPlates.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Pet/View/PetAvatar.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Pet/View/TrickMotion.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Pet/View/SculptModel.cs" />

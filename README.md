@@ -40,12 +40,12 @@ Game nuôi thú ảo 3D cho Android / iOS (Unity 6.3 LTS, URP, C#). Plan: `Docs/
 | Chạm **ghế gỗ** · **đèn lồng** · **cối xay gió** · **vòm hoa** | Thú ra ghế ngồi · đèn lấp lánh, thú ngước nhìn · thú ra ăn túi bánh (mỗi ngày 1 túi) · bướm bay tới rủ thú đuổi |
 | Kéo quả táo từ **khay ở chòi ăn** (bên trái) thả lên thú | Cho ăn. No rồi thì thú lắc đầu |
 | Chạm **luống đất** ở vườn rau (trước chòi ăn) | Luống trống: chọn hạt để gieo · có sâu: gọi bé ra bắt · đang lớn + đất khô: tưới · có ánh lấp lánh: hái quả vào giỏ |
-| Chạm **giỏ quả** (cạnh khay táo) | Chọn quả cho thú ăn: thú chạy ra giỏ ăn, mỗi loại quả 1 tác dụng · **Nấu món** (2 quả → 1 món) · **Hộp món** (cho bé ăn món đã nấu) (Phase 13) |
+| Chạm **khay ăn** hoặc **giỏ quả** cạnh khay | Thẻ "Cho bé ăn": món trong túi + quả trong giỏ, chọn món nào cũng bày vào khay · **Nấu món** (2 quả → 1 món) · **Hộp món** (cho bé ăn món đã nấu) (Phase 13) |
 | Chạm vào khay đồ ăn | Thú chạy tới chòi ăn |
 | Chạm vào **quầy hàng** (góc trái phía trước vườn) | Mở quầy: thức ăn, pháo hoa / đèn trời, thuốc / vitamin / nước tăng lực, túi đồ |
-| Chạm vào **hình nộm** ở sân sau | Mở sảnh Đấu trường (1vs1 · Leo tháp) |
-| Chạm vào **hòm thư** (cạnh cổng đấu trường, sau sân tập) | Cài đặt: bật / tắt âm thanh, bật / tắt thông báo nhắc chăm bé (trên điện thoại), tài khoản (biệt danh, mã chuyển máy) khi có máy chủ, xem lại hướng dẫn, copy mã DNA, phiên bản game |
-| Chạm vào **cổng đấu trường** (sau sân tập) | Thẻ rank (bậc, Elo, thắng / thua, mùa còn mấy ngày) + nút **Tìm trận** PvP |
+| Chạm vào **hình nộm** ở sân sau | Bé ra cào móng; Adult trở lên hay khoe chiêu của mình. +6 Sức mạnh mỗi lần, tối đa 30 / ngày |
+| Chạm vào **hòm thư** (cạnh cổng thi đấu) | Cài đặt: bật / tắt âm thanh, bật / tắt thông báo nhắc chăm bé (trên điện thoại), tài khoản (biệt danh, mã chuyển máy) khi có máy chủ, xem lại hướng dẫn, copy mã DNA, phiên bản game |
+| Chạm vào **cổng thi đấu** (huy hiệu 2 kiếm, thảm đỏ, 2 chậu lửa ở sân sau) | 2 ô chọn: **1vs1** (bậc, Elo, Tìm trận, Đấu tập) · **Leo tháp** |
 | Chạm **cuốn sổ trên gốc cây** (bên trái ổ ngủ) | Sổ tay của bé: Tình thân / Sở thích / Trò / Kỷ niệm / Đi dạo / Nhật ký. Trái tim trên sổ đập là có quà / kỷ niệm / trang nhật ký mới (Phase 12–13) |
 | Chạm **hộp quà** trước ổ ngủ | Mở quà bé tặng hôm nay (từ tình thân Thân thiết) |
 | Chạm **biển gỗ** góc sau bên trái vườn | Chọn **Đi dạo cùng bé** (không có quái) hoặc **Săn quái** (Thám hiểm) |
@@ -56,7 +56,7 @@ Thú tự làm khi rảnh: đi lang thang; đói thì tới chòi ăn đứng ch
 - Khung "Mẹo" nền vàng hiện ở dưới màn hình đúng lúc cần. Mỗi mẹo hiện 1 lần, tự làm trước thì mẹo đó bỏ qua. Các mẹo cách nhau tối thiểu 25 giây.
   - Mở đầu: chạm đất → vuốt ve → dắt thú.
   - Khi đói / bẩn / buồn ngủ / ốm.
-  - Sau một lúc chơi: camera → kho báu → vườn rau → sổ tay của bé → quầy hàng → đi dạo → hòm thư → sân tập → Thám hiểm → đấu trường. Trời tối lần đầu: mẹo ban đêm.
+  - Sau một lúc chơi: camera → kho báu → vườn rau → sổ tay của bé → quầy hàng → đi dạo → hòm thư → hình nộm → Thám hiểm → cổng thi đấu. Trời tối lần đầu: mẹo ban đêm.
   - Lần đầu bé có mong muốn: mẹo bong bóng mong muốn. Giỏ quả lần đầu đủ quả để nấu: mẹo nấu món (Phase 13).
 - Vào game sau ≥ 1 giờ vắng có dòng "Bạn vắng 6 giờ. Kem đang đói, bẩn."
 - Hòm thư ▸ **Xem lại hướng dẫn** để hiện lại từ đầu.
@@ -110,7 +110,7 @@ Số ngưỡng nằm ở `ExpressionConfig` (C# thuần), chỉnh được khôn
 
 | Hướng | Có được khi |
 |---|---|
-| Sức mạnh | Dắt thú thả vào **sân tập**: thú đấm hình nộm 4 giây, tốn năng lượng + no bụng. Ốm hoặc quá mệt thì thú lắc đầu |
+| Sức mạnh | Săn quái; hoặc chạm **hình nộm** cho bé ra cào móng / khoe chiêu, tốn năng lượng + no bụng. Ốm hoặc quá mệt thì thú lắc đầu |
 | Tốc độ | Dắt thú chạy theo ngón tay |
 | Chăm sóc | Cho ăn, tắm, vuốt ve, lau người, cho ngủ trong ổ |
 | Bóng tối | Tự tăng khi thú bị bỏ bê hoặc đang ốm |
@@ -131,11 +131,11 @@ Số ngưỡng nằm ở `ExpressionConfig` (C# thuần), chỉnh được khôn
 - **Ultimate** cần: CareScore ≥ 80, thuộc đủ 4 chiêu (Phase 3.2) **hoặc 4 trò** (Phase 12, không cần đánh nhau), 7 ngày không bệnh. Ultimate to hơn chút và có 3 đốm vàng bay quanh.
 - **Chỉ số + lực chiến** theo GDD G8, giảm khi mệt / ốm. Vườn không hiện số; chỉ xem được trong bảng DEV. Khi đấu, thú dùng đúng chỉ số này.
 
-## Sân sau: hình nộm và đấu trường
+## Sân sau: hình nộm và cổng thi đấu
 
-- Mode đánh với hình nộm (Huấn luyện, Đấu thử, Sổ chiêu) **đã bỏ** 25/12/2026. Đánh nhau giờ có Săn quái, 1vs1 và Leo tháp.
-- **Chạm hình nộm hoặc cổng:** mở sảnh **Đấu trường** (1vs1 · Leo tháp). Cũng mở được từ nút chân mèo ▸ **Đấu trường**.
-- **Chạm 2 lần vào nền sân:** bé ra đấm hình nộm, được điểm Sức mạnh.
+- Mode đánh với hình nộm (Huấn luyện, Đấu thử, Sổ chiêu) **đã bỏ**. Đánh nhau giờ có Săn quái, 1vs1 và Leo tháp.
+- **Hình nộm (1 con):** đồ chơi của bé. Chạm vào thì bé ra cào móng, Adult trở lên hay khoe chiêu. Bé rảnh cũng tự ra.
+- **Cổng thi đấu:** chạm vào đâu trên cổng cũng mở 2 ô **1vs1** và **Leo tháp**. Cũng mở được từ nút chân mèo ▸ **Đấu trường**.
 
 ## Ngày / đêm (Phase 10.1)
 
@@ -148,17 +148,19 @@ Số ngưỡng nằm ở `ExpressionConfig` (C# thuần), chỉnh được khôn
 ## Vườn rau (Phase 10.2)
 
 - **3 luống đất** cạnh góc cát, cách nhau 1,25 m. Chạm luống trống để gieo hạt, đất khô thì chạm để tưới, có sâu thì chạm để bé ra bắt, có ánh lấp lánh là chín: chạm để hái.
-- Cây lớn theo giờ thật, kể cả lúc tắt app. Đất ẩm (sẫm màu) thì lớn nhanh gấp đôi trong 1,5 giờ. Gieo xong là tưới luôn. Giữa chừng sâu bò tới vài lần, có sâu thì cây lớn chậm một nửa tới khi bé bắt. Cây không héo: chín rồi thì chờ bạn hái.
+- Cây lớn theo giờ thật, kể cả lúc tắt app, chừng **1 / 3 / 5 / 7 ngày** tùy cây. Mỗi lần tưới đất ẩm 8 giờ (sẫm màu); **đất khô thì cây gần như đứng lại** (chậm còn 1/4), lá rũ xuống và có giọt nước lơ lửng trên luống để nhắc. Tưới sáng, chiều, tối là đúng hẹn; mỗi ngày tưới 1 lần thì lâu gấp đôi. Cây không chết: chín rồi thì chờ bạn hái.
+- Nhìn cây biết ngay tới đâu: hạt → mầm → cây con → cây lớn → ra hoa → quả non → chín. Chạm luống đang ẩm thì mở thẻ có thanh lớn, ngày thứ mấy, còn bao lâu và nước trong đất.
+- Chừng mỗi ngày có 1 con sâu, có sâu thì cây lớn chậm một nửa tới khi bé bắt.
 
-  | Cây | Chín sau (tưới đều) | Số lần sâu tới | Bé ăn 1 quả |
-  |---|---|---|---|
-  | Dâu tây | 8 giờ (4 giờ) | 1 | no + vui hẳn |
-  | Cà rốt | 14 giờ (7 giờ) | 2 | no + năng lượng |
-  | Việt quất | 24 giờ (12 giờ) | 3 | no + vui + tập Tốc độ |
-  | Bí ngô | 36 giờ (18 giờ) | 4 | rất no + tập Sức mạnh |
+  | Cây | Chín sau (tưới đều) | Số lần sâu tới | Quả | Bé ăn 1 quả |
+  |---|---|---|---|---|
+  | Dâu tây | 1 ngày | 1 | 4 | no + vui hẳn |
+  | Cà rốt | 3 ngày | 3 | 8 | no + năng lượng |
+  | Việt quất | 5 ngày | 5 | 10 | no + vui + tập Tốc độ |
+  | Bí ngô | 7 ngày | 7 | 3 | rất no + **tăng hẳn 1% Máu và Công** (tối đa +10% mỗi bé) |
 
-- Quả hái được vào **giỏ quả** cạnh khay táo. Chạm giỏ, chọn quả: bé chạy ra ăn. Ăn quả tính là 1 lần cho ăn.
-- Hạt giống: nhặt khi săn quái, quà tình thân, quà lên Teen (quầy không bán, 22/12). Lần đầu được tặng 3 hạt dâu tây + 2 hạt cà rốt.
+- Quả hái được vào **giỏ quả** ngay cạnh khay ăn trước nhà gỗ. Cả hai là **1 chỗ cho ăn**: chạm khay hay chạm giỏ đều mở thẻ "Cho bé ăn" có món trong túi và quả trong giỏ, chọn món nào cũng bày ra đĩa trong khay.
+- Hạt giống: nhặt khi săn quái, quà tình thân, quà lên Teen (quầy không bán, 22/12). Lần đầu được tặng 3 hạt dâu tây, 2 cà rốt, 1 việt quất, 1 bí ngô.
 - Bật thông báo thì có tin "Vườn rau có quả chín rồi!". Số liệu: GDD G24.
 
 ## Chăm bé không cần đánh nhau (Phase 12)
@@ -274,7 +276,7 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
   | Kệ | Món (gói · giá) | Dùng |
   |---|---|---|
   | Thức ăn | Hạt 5 bát · 40 · Táo 4 quả · 24 · Sữa 4 chén · 28 · Cá 3 con · 33 · Pate 3 hộp · 42 · Cháo 3 bát · 27 | **Mọi món ở khay chòi ăn đều lấy từ túi**: thẻ chọn món ghi "còn 3" / "hết", hết thì nút "Ra quầy mua". Túi hết + không đủ tiền + bé đói: khay vẫn cho 1 **bát cứu đói** (2 bát / ngày). Bắt đầu chơi có sẵn 6 bát hạt, 2 chén sữa, 2 quả táo, 1 viên vitamin |
-  | Đồ chơi 1 lần | Pháo hoa nhỏ (3 quả) · 40 · Pháo hoa lớn (8 quả) · 90 · Đèn trời · 30 | Đốt trong vườn trước mặt bé: pháo bắn vút lên nổ bung nhiều màu. Bé gan thì ngồi ngắm reo (+vui); bé nhát thì núp sau gốc cây, chui bụi hoặc trốn vào góc (xem nhiều lần quen dần) |
+  | Đồ chơi 1 lần | Pháo hoa nhỏ (3 quả) · 40 · Pháo hoa lớn (8 quả) · 90 · Đèn trời · 30 | Máy quay ngước lên trời, mỗi quả một kiểu nổ, quả cuối là dấu chân mèo; đèn trời ghi được điều ước (tối đa 50 chữ) hiện trên mặt đèn. Kéo màn hình là về góc cũ. Bé gan thì ngồi ngắm reo (+vui); bé nhát thì núp sau gốc cây, chui bụi hoặc trốn vào góc (xem nhiều lần quen dần) |
   | Thuốc & vitamin | Thuốc cảm · 50 · Thuốc đặc trị · 120 · Vitamin 3 viên · 36 · Nước tăng lực · 25 | Thuốc cảm chữa Ốm, thuốc đặc trị chữa cả Nguy kịch (lần ốm đầu được tặng 1 lọ). Vitamin +15 sức +10 vui (1 viên / ngày). Nước +35 sức |
 
   Mua thuốc / pháo xong hỏi "Dùng ngay?" hoặc cất vào túi. Quầy ▸ **Túi đồ**: chạm món để dùng. 

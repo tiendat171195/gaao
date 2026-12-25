@@ -64,6 +64,23 @@ namespace PawAI.Garden.Scenery
             return m;
         }
 
+        /// <summary>Giọt nước cao `height` m, gốc ở giữa bụng giọt, tự sáng nhẹ: báo luống rau đang khát (25/12).</summary>
+        public static MeshData WaterDrop(float height)
+        {
+            var m = new MeshData("WaterDrop");
+            var profile = new Vector2[13];
+            float r = height * 0.31f;
+            for (int i = 0; i < profile.Length; i++)
+            {
+                float t = i / (float)(profile.Length - 1), a = t * Pi;   // t = 0 đáy tròn .. 1 đỉnh nhọn
+                float wide = (float)Math.Sin(a) * (t < 0.42f ? 1f : (float)Math.Pow(Math.Max(0.0, (1f - t) / 0.58f), 0.75));
+                profile[i] = new Vector2(Math.Max(0.0005f, r * wide * 1.03f), height * (t < 0.42f ? 0.31f * (1f - (float)Math.Cos(a)) / (1f - (float)Math.Cos(0.42f * Pi)) : 0.31f + 0.69f * (t - 0.42f) / 0.58f) - height * 0.35f);
+            }
+            Vector4 deep = Pal.Hex("#2F8FD0"), light = Pal.Hex("#A9E2FA");
+            Shapes.Lathe(m, SceneryMat.Solid, Matrix4x4.Identity, profile, 16, (p, n) => Pal.WithA(Pal.Lerp(deep, light, Clamp01(0.35f + 0.55f * n.Y + 0.25f * n.X)), 0f), new Vector4(0.85f, 0.35f, 0f, 0f));
+            return m;
+        }
+
         /// <summary>
         /// Chỗ nước mưa đọng lại: lòng lối mòn (đất trống, trũng, phẳng), gần giữa vườn trước, cách nhau ≥ 2,4 m; tránh ụ kho báu, đồ chơi, khu chức năng, sân đá.
         /// Vector4 = x, z, hướng lối đi (độ, để vũng nằm dọc lối), cỡ (m).

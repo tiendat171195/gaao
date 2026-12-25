@@ -10,6 +10,8 @@ import numpy as np
 
 here = os.path.dirname(os.path.abspath(__file__))
 code = open(os.path.join(here, "garden_render.py"), encoding="utf-8").read()
+sys.path.insert(0, here)
+from coat_bake import bake_coat, lin, read_pet
 exec(compile(code[:code.rindex("\nmain()")], "garden_render", "exec"))
 
 argv = sys.argv[sys.argv.index("--") + 1:]
@@ -86,85 +88,6 @@ fps = float(opt.get("--fps", ["12.5"])[0])
 lean, speed, clock, done = 0.0, 0.0, 0.0, 0
 
 
-def lin(c):
-    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
-
-
-def step(a, b, x):
-    t = np.clip((x - a) / (b - a), 0, 1)
-    return t * t * (3 - 2 * t)
-
-
-def bake_coat(albedo, uv, rest, tri, pr, size=1024):
-    """Màu lông + mắt + mũi theo DNA, nướng ra ảnh: chép gọn PawAIModelCoat.hlsl (màu nền, bụng sáng, vằn, chóp chân / tai / đuôi) và mắt của ModelSkin.
-    Không có lớp lông bay, bóng giác mạc."""
-    def load(path):
-        im = bpy.data.images.load(os.path.abspath(path))
-        im.colorspace_settings.name = 'Non-Color'
-        w, h = im.size
-        a = np.array(im.pixels[:], np.float32).reshape(h, w, 4)
-        g = (np.arange(size) + 0.5) / size
-        return a[(g * h).astype(int)][:, (g * w).astype(int)]
-    tex = lin(load(albedo)[:, :, :3])
-    coat, mark = load(albedo.replace("_Albedo.jpg", "_Coat.png")), load(albedo.replace("_Albedo.jpg", "_Mark.png"))
-    R = np.zeros((size, size, 4), np.float32)
-    for t in tri:
-        a, b, c = uv[t] * size
-        x0, x1 = int(max(0, min(a[0], b[0], c[0]) - 1)), int(min(size - 1, max(a[0], b[0], c[0]) + 1))
-        y0, y1 = int(max(0, min(a[1], b[1], c[1]) - 1)), int(min(size - 1, max(a[1], b[1], c[1]) + 1))
-        den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
-        if abs(den) < 1e-9 or x1 < x0 or y1 < y0:
-            continue
-        gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
-        w0 = ((b[1] - c[1]) * (gx - c[0]) + (c[0] - b[0]) * (gy - c[1])) / den
-        w1 = ((c[1] - a[1]) * (gx - c[0]) + (a[0] - c[0]) * (gy - c[1])) / den
-        w2 = 1 - w0 - w1
-        ok = (w0 > -0.2) & (w1 > -0.2) & (w2 > -0.2)
-        val = w0[..., None] * rest[t[0]] + w1[..., None] * rest[t[1]] + w2[..., None] * rest[t[2]]
-        R[y0:y1 + 1, x0:x1 + 1][ok] = val[ok]
-    ca, pa = pr["_CoatAmt"], pr["_PointAmt"]
-    col = lambda k: np.array(pr[k][:3], np.float32)
-    cut = lambda v, t, s: step(t - s, t + s, v)
-    mix = lambda a, b, k: a + (b - a) * k[..., None]
-    h = R[..., 3]
-    light = cut(coat[..., 2], 1.02 - ca[0], 0.13) * min(1, ca[0] * 8) * step(0.03, 0.2, coat[..., 2])
-    c = col("_FurColor") * (1 + (coat[..., 2:3] - 0.35) * 0.16)
-    marks = np.maximum(cut(mark[..., 0], 0.62 - ca[1] * 0.2, 0.075) * min(1, ca[1] * 1.6), cut(mark[..., 1], 0.66 - ca[2] * 0.16, 0.06) * min(1, ca[2] * 1.6))
-    c = mix(c, col("_MarkColor"), marks * (1 - 0.8 * light))
-    c = mix(c, col("_LightColor"), light)
-    paw = 1 - step(0.3, 0.42, h)
-    rear = (1 - step(-0.32, -0.2, R[..., 2])) * (1 - paw)
-    amt = paw * pa[0] + rear * pa[2] + np.clip(1 - paw - rear, 0, 1) * pa[1]
-    c = mix(c, col("_PointColor"), step(0, 0.45, coat[..., 3] - 1 + amt) * np.clip(amt * 4, 0, 1) * 0.94)
-    shade = np.maximum(1 + (coat[..., 1:2] * 2 - 1) * pr["_Depth"][0], 0.05)
-    c = mix(tex, c * shade + np.clip(shade - 1, 0, 1) * 0.035, coat[..., 0])
-    for e in "01":   # mắt: khe hạnh nhân, mống, con ngươi dọc, đốm sáng
-        pos, up, nrm = (np.array(pr["_Eye%s%s" % (k, e)], np.float32) for k in ("Pos", "Up", "Nrm"))
-        d = R[..., :3] - pos[:3]
-        x = d @ np.cross(up[:3], nrm[:3]) * pos[3] * up[3]
-        s, z = d @ up[:3] * pos[3], d @ nrm[:3] * pos[3]
-        near = (np.abs(z) < 1.9) & (h > 0)
-        u = np.clip(x, -1, 1)
-        b1 = 1 - u * u
-        top, bot = 0.03 * u - 0.05 + nrm[3] * b1 ** 0.58, 0.03 * u - 0.05 - nrm[3] * 0.88 * b1 ** 0.64
-        inside = np.minimum(top - s, s - bot) - np.maximum(np.abs(x) - 1, 0)
-        rim = step(-0.17, -0.08, inside) * near
-        c = mix(c, np.array([0.02, 0.013, 0.012]), rim)
-        rad = np.hypot(x, s) / 0.92
-        iris = col("_Iris" + e) * (1.15 - 0.75 * step(0.55, 1, rad))[..., None]
-        iris = mix(iris, np.array([0.006, 0.005, 0.006]), 1 - step(0.26, 0.34, np.hypot(x / 0.8, s / 1.7)))
-        iris = mix(iris, np.array([1.0, 1.0, 1.0]), 1 - step(0.13, 0.2, np.hypot(x + 0.25, s - 0.34)))
-        c = mix(c, iris, step(-0.02, 0.05, inside) * near)
-    np_ = pr["_NosePos"]
-    nose = 1 - step(0.8, 1.05, np.linalg.norm((R[..., :3] - np.array(np_[:3])) * np_[3] * np.array([1.0, 1.35, 0.7]), axis=2))
-    c = mix(c, col("_NoseColor") * 3, nose * (h > 0))
-    im = bpy.data.images.new("coat", size, size, float_buffer=True)
-    im.colorspace_settings.name = 'Linear Rec.709' if 'Linear Rec.709' in [i.name for i in bpy.types.Image.bl_rna.properties['colorspace_settings'].fixed_type.properties['name'].enum_items] else 'Linear'
-    im.pixels.foreach_set(np.concatenate([np.clip(c, 0, 1), np.ones((size, size, 1))], 2).astype(np.float32).ravel())
-    im.update()
-    return im
-
-
 only = [int(x) for x in opt["--only"][0].split(",")] if "--only" in opt else None
 for f in range(frames):
     if only is not None and f not in only:
@@ -183,11 +106,7 @@ for f in range(frames):
     scarf.matrix_world = loc @ turn @ loc.inverted()
     if "--pet" in opt:
         part = os.path.join(pet_dir, "%s_%04d" % (name, f))
-        mesh = json.load(open(part + ".json"))["meshes"][0]
-        raw = open(part + ".bin", "rb").read()
-        v = np.frombuffer(raw, np.float32, mesh["verts"] * 16, mesh["at"]).reshape(-1, 16)
-        tri = np.frombuffer(raw, np.int32, mesh["subs"][0]["count"], mesh["subs"][0]["at"]).reshape(-1, 3)
-        m = np.array(mesh["model"], np.float32).reshape(3, 4) if len(mesh["model"]) == 12 else np.array(mesh["model"], np.float32).reshape(4, 4)[:3]
+        v, tri, m, props = read_pet(part)
         p = v[:, :3] @ m[:, :3].T + m[:, 3]
         p = p + np.array(dummy["pos"], np.float32)
         co = np.stack([-p[:, 0], -p[:, 2], p[:, 1]], 1)   # u2b
@@ -200,7 +119,7 @@ for f in range(frames):
             uv.data.foreach_set("uv", v[idx][:, 10:12].ravel())
             me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
             me.materials.append(mat)
-            t.image = bake_coat(albedo, v[:, 10:12], v[:, 12:16], tri, mesh["props"])
+            t.image = bake_coat(albedo, v[:, 10:12], v[:, 12:16], tri, props)
             pet = bpy.data.objects.new("cat", me)
             scn.collection.objects.link(pet)
         else:

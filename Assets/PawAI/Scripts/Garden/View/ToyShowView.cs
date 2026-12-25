@@ -1,42 +1,43 @@
+using System.Collections.Generic;
 using PawAI.Core;
 using PawAI.Core.Audio;
 using PawAI.Core.Unity;
 using UnityEngine;
+using NVec3 = System.Numerics.Vector3;
 
 namespace PawAI.Garden.View
 {
     /// <summary>
-    /// Đồ chơi 1 lần ở quầy hàng (Dat 18/12): hộp pháo hoa đặt trên cỏ, châm ngòi xèo xèo rồi bắn từng quả (vệt sáng vút lên, nổ bung
-    /// thành chùm sao nhiều màu, tàn lửa rơi lấp lánh, tiếng nổ đùng), hoặc đèn trời phồng lên rồi bay chầm chậm lên trời lắc lư.
-    /// Model: <c>Resources/Garden/Props/Shop_FireworksSmall|Shop_FireworksBig|Shop_SkyLantern</c> (.glb / .fbx). Chưa có file thì dựng
-    /// hộp / đèn bằng khối đơn giản. Mỗi tiếng nổ tăng <see cref="Bangs"/> để tập tính của bé (GardenHabits.Show) giật mình / reo theo.
+    /// Đồ chơi 1 lần ở quầy hàng (Dat 18/12; pháo hoa làm lại + điều ước 26/12). Luật + hình học ở <see cref="FireworkShow"/> / <see cref="SkyStage"/>.
+    ///  * Pháo hoa: hộp đặt trên vòng lát đá, ngòi xèo xèo, từng quả vút lên có đuôi lửa rồi nổ, mỗi quả một kiểu (cúc, liễu, cọ, sao Thổ, lách tách,
+    ///    trái tim), quả chốt là dấu chân mèo. Mỗi tia là 1 dải có đuôi thật (<see cref="GlowFx.DrawComet"/>), khói vương lại, 1 đèn điểm hắt màu
+    ///    pháo xuống cỏ, cây, bé.
+    ///  * Đèn trời (ToyShowView.Lantern): phồng lên, lơ lửng cho đọc điều ước, bay lên rồi hóa thành ngôi sao.
+    /// Model: <c>Resources/Garden/Props/Shop_FireworksSmall|Shop_FireworksBig|Shop_SkyLantern</c>. Chưa có file thì dựng bằng khối đơn giản.
+    /// Mỗi tiếng nổ tăng <see cref="Bangs"/> để tập tính của bé (GardenHabits.Show) giật mình / reo theo.
     /// </summary>
-    public sealed class ToyShowView : MonoBehaviour
+    public sealed partial class ToyShowView : MonoBehaviour
     {
-        private const float Fuse = 1.6f, Tail = 2.6f, LanternLife = 15f;
-
-        private static readonly Color[] Palette =
+        private sealed class Shell
         {
-            new Color(3.2f, 0.9f, 0.6f), new Color(3.0f, 2.4f, 0.6f), new Color(0.7f, 2.6f, 1.2f),
-            new Color(0.8f, 1.6f, 3.4f), new Color(2.6f, 0.9f, 3.0f), new Color(3.0f, 3.0f, 3.0f),
-        };
-
-        private struct Rocket
-        {
-            public Vector3 Pos, Vel;
-            public float Age;
-            public bool Live;
-            public Color Color;
+            public ShellPlan Plan;
+            public Vector3 From, Burst;
+            public readonly List<ShellStar> Stars = new List<ShellStar>();
+            public bool Launched, Exploded;
+            public float Trail, Wobble;
+            public int Popped;
         }
 
         private GlowFx _fx;
         private ShopGood _good;
-        private Transform _box, _fuse, _lantern, _flame;
-        private Rocket[] _rockets;
-        private int _launched;
-        private float _t, _interval, _trailAcc, _endAt = -1f;
-        private bool _big, _lanternShow;
-        private Vector3 _drift;
+        private Transform _box, _fuse;
+        private readonly List<Shell> _shells = new List<Shell>();
+        private System.Random _rng;
+        private Light _glow;
+        private Color _glowColor;
+        private float _glowPower, _t, _fuseAcc, _smokeAcc, _endAt = -1f;
+        private bool _big, _lanternShow, _low;
+        private Vector3 _right, _away;
 
         /// <summary>Chỗ đặt hộp pháo hoa / đèn trời (trên mặt đất).</summary>
         public Vector3 At { get; private set; }
@@ -44,7 +45,7 @@ namespace PawAI.Garden.View
         /// <summary>Số tiếng nổ đã có (bé nghe từng tiếng).</summary>
         public int Bangs { get; private set; }
 
-        /// <summary>Tiếng nổ vừa rồi to cỡ nào (0..1): pháo lớn to hơn.</summary>
+        /// <summary>Tiếng nổ vừa rồi to cỡ nào (0..1): pháo lớn to hơn. Đèn trời: 0.</summary>
         public float LastBang { get; private set; }
 
         /// <summary>Màn diễn dài bao lâu (giây, tính cả lúc châm ngòi và tàn lửa rơi).</summary>
@@ -53,44 +54,63 @@ namespace PawAI.Garden.View
         /// <summary>Đã bắn hết / đèn đã bay khuất.</summary>
         public bool Finished => _t >= Seconds;
 
-        /// <summary>Đặt hộp pháo / đèn trời ở `at` rồi diễn. rockets = số quả bắn lên (đèn trời: 1).</summary>
-        public static ToyShowView Play(Transform parent, ShopGood good, Vector3 at, int rockets)
+        /// <summary>Đây là thả đèn trời (không có tiếng nổ).</summary>
+        public bool IsLantern => _lanternShow;
+
+        /// <summary>Bé nên ngước nhìn chỗ nào lúc này: quả đang bay / đang nổ, hoặc chiếc đèn.</summary>
+        public Vector3 LookAt { get; private set; }
+
+        /// <summary>Đặt hộp pháo / đèn trời ở `at` rồi diễn. rockets = số quả bắn lên (đèn trời: 1); wish = điều ước ghi trên đèn (rỗng = đèn trơn).</summary>
+        public static ToyShowView Play(Transform parent, ShopGood good, Vector3 at, int rockets, string wish = "")
         {
             var go = new GameObject("ToyShow_" + good);
             go.transform.SetParent(parent, false);
             go.transform.position = at;
             ToyShowView v = go.AddComponent<ToyShowView>();
-            v.Setup(good, at, Mathf.Max(1, rockets));
+            v.Setup(good, at, Mathf.Max(1, rockets), wish);
             return v;
         }
 
-        private void Setup(ShopGood good, Vector3 at, int rockets)
+        private void Setup(ShopGood good, Vector3 at, int rockets, string wish)
         {
             _good = good;
             At = at;
+            LookAt = at + Vector3.up;
+            _right = new Vector3(SkyStage.Right.X, 0f, SkyStage.Right.Y);
+            _away = new Vector3(SkyStage.Away.X, 0f, SkyStage.Away.Y);
+            _low = SystemInfo.systemMemorySize > 0 && SystemInfo.systemMemorySize < 3500;   // máy yếu: bớt nửa số tia
+            _rng = new System.Random(Random.Range(0, int.MaxValue));
             _fx = GlowFx.Create(transform, 1600);
+            _glow = new GameObject("ShowLight").AddComponent<Light>();
+            _glow.transform.SetParent(transform, false);
+            _glow.type = LightType.Point;
+            _glow.shadows = LightShadows.None;
+            _glow.intensity = 0f;
+            _glow.enabled = false;
             _lanternShow = good == ShopGood.SkyLantern;
             if (_lanternShow)
             {
-                BuildLantern();
-                Seconds = LanternLife;
-                _drift = new Vector3(Random.Range(-0.25f, 0.25f), 0f, Random.Range(-0.15f, 0.1f));
+                Seconds = SkyStage.LanternSeconds;
+                BuildLantern(wish);
                 Sfx.Play(SoundId.Sparkle, 0.45f);
                 return;
             }
             _big = good == ShopGood.FireworksBig;
-            _rockets = new Rocket[rockets];
-            _interval = _big ? 0.72f : 1.1f;
-            Seconds = Fuse + (rockets - 1) * _interval + 1.2f + Tail;
+            List<ShellPlan> plan = FireworkShow.Plan(_big, rockets, _rng);
+            foreach (ShellPlan p in plan) _shells.Add(new Shell { Plan = p, Burst = Stage(p.Burst), Wobble = Random.Range(0f, 6.28f) });
+            Seconds = FireworkShow.SecondsOf(plan);
+            _glow.range = 34f;
             BuildBox();
             Sfx.Play(SoundId.Fuse, 0.55f);   // quẹt diêm châm ngòi
         }
 
-        // ------------------------------------------------------------------ dựng hình
+        /// <summary>Tọa độ sân khấu (sang phải, lên cao, ra xa) → thế giới.</summary>
+        private Vector3 Stage(NVec3 p) => At + _right * p.X + Vector3.up * p.Y + _away * p.Z;
 
         private void BuildBox()
         {
             _box = Prim.Group(transform, "Box");
+            _box.localRotation = Quaternion.Euler(0f, SkyStage.Yaw, 0f);
             string slot = ShopCatalog.Of(_good).Slot;
             if (PropModels.Mount(slot, _box) is PropMount m)
             {
@@ -118,29 +138,6 @@ namespace PawAI.Garden.View
             Prim.Make(PrimitiveType.Cylinder, _fuse, new Vector3(0f, -0.03f, 0f), new Vector3(0.018f, 0.06f, 0.018f), Prim.Hex("#5B4636"));
         }
 
-        private void BuildLantern()
-        {
-            _lantern = Prim.Group(transform, "Lantern", new Vector3(0f, 0.25f, 0f));
-            _lantern.localScale = new Vector3(1f, 0.25f, 1f);   // giấy còn xẹp, phồng dần lên
-            if (PropModels.Mount(ShopCatalog.Of(_good).Slot, _lantern) is PropMount m)
-            {
-                _flame = m.Part("Flame");
-                if (_flame == null)
-                {
-                    _flame = Prim.Group(_lantern, "Flame");
-                    _flame.localPosition = new Vector3(0f, m.Min.y + m.Height * 0.15f, 0f);
-                }
-                return;
-            }
-            // chưa có model: lồng giấy cam (thân trụ, đỉnh tròn), vành tre dưới đáy, ngọn lửa sáng bên trong
-            Prim.Make(PrimitiveType.Cylinder, _lantern, new Vector3(0f, 0.02f, 0f), new Vector3(0.34f, 0.2f, 0.34f), Prim.Hex("#F4A04A"), smoothness: 0.1f);
-            Prim.Make(PrimitiveType.Sphere, _lantern, new Vector3(0f, 0.2f, 0f), new Vector3(0.34f, 0.2f, 0.34f), Prim.Hex("#F6B160"), smoothness: 0.1f);
-            Prim.Make(PrimitiveType.Cylinder, _lantern, new Vector3(0f, -0.18f, 0f), new Vector3(0.3f, 0.008f, 0.3f), Prim.Hex("#8A6A3E"));
-            _flame = Prim.Group(_lantern, "Flame", new Vector3(0f, -0.12f, 0f));
-            GameObject core = Prim.Make(PrimitiveType.Sphere, _flame, Vector3.zero, Vector3.one * 0.07f, Color.white);
-            core.GetComponent<Renderer>().sharedMaterial = MaterialFactory.Glow(new Color(3.2f, 1.8f, 0.6f));
-        }
-
         // ------------------------------------------------------------------ mỗi frame
 
         private void Update()
@@ -149,103 +146,176 @@ namespace PawAI.Garden.View
             _t += dt;
             if (_lanternShow) TickLantern(dt);
             else TickFireworks(dt);
+            TickGlow(dt);
             if (_endAt < 0f && Finished) _endAt = _t;
-            if (_endAt >= 0f && _t - _endAt > 2.5f) Destroy(gameObject);   // đợi tàn lửa / hạt sáng tắt hết rồi mới dọn
+            if (_endAt >= 0f && _t - _endAt > 2.5f) Destroy(gameObject);   // đợi khói / hạt sáng tắt hết rồi mới dọn
         }
 
         private void TickFireworks(float dt)
         {
-            if (_fuse != null && _launched < _rockets.Length && Rate(ref _trailAcc, 26f, dt) > 0)   // ngòi xèo xèo tóe lửa
-                _fx.Burst(_fuse.position, new Color(3f, 2f, 0.7f), 2, 1.1f, 0.035f, 0.28f, new Color(1.2f, 0.4f, 0.1f), 2f, 1f, true);
-            float first = Fuse;
-            while (_launched < _rockets.Length && _t >= first + _launched * _interval) Launch(_launched++);
-            for (int i = 0; i < _rockets.Length; i++)
+            Vector3 mouth = _fuse != null ? _fuse.position : At + Vector3.up * 0.3f;
+            bool more = false;
+            foreach (Shell s in _shells)
             {
-                if (!_rockets[i].Live) continue;
-                ref Rocket r = ref _rockets[i];
-                r.Age += dt;
-                r.Vel += Vector3.down * 7.5f * dt;
-                r.Pos += r.Vel * dt;
-                _fx.Emit(new Glow   // vệt đuôi vút lên
+                if (!s.Launched)
                 {
-                    Pos = r.Pos, Vel = -r.Vel * 0.06f + Random.insideUnitSphere * 0.15f,
-                    Color = new Color(3f, 2.2f, 1f), EndColor = new Color(1f, 0.35f, 0.1f),
-                    Size = 0.06f, EndSize = 0f, Life = 0.4f, Gravity = 0.6f, Drag = 1f, Shape = GlowShape.Dot,
-                });
-                if (r.Vel.y < 1.2f || r.Age > 1.25f) Explode(ref r);
+                    more = true;
+                    if (_t < s.Plan.LaunchAt) continue;
+                    Launch(s, mouth);
+                }
+                float u = (_t - s.Plan.LaunchAt) / s.Plan.Flight;
+                if (u < 1f) Climb(s, u, dt);
+                else
+                {
+                    if (!s.Exploded) Explode(s);
+                    DrawStars(s, _t - s.Plan.BurstAt);
+                }
             }
-            if (_box != null && Finished)   // bắn xong: hộp xì khói rồi thu nhỏ dần
+            if (more && Rate(ref _fuseAcc, _t < FireworkShow.Fuse ? 34f : 12f, dt) is int n && n > 0)   // ngòi xèo xèo tóe lửa
             {
-                float k = Mathf.Clamp01(1f - (_t - Seconds) / 1.2f);
-                _box.localScale = Vector3.one * k;
+                _fx.Burst(mouth, new Color(3f, 2f, 0.7f), n * 2, 1.3f, 0.035f, 0.32f, new Color(1.2f, 0.4f, 0.1f), 2.2f, 1f, true);
+                _fx.Flash(mouth, new Color(2.6f, 1.5f, 0.5f) * Random.Range(0.4f, 0.9f), 0.32f, 0.08f);
+                if (_t < FireworkShow.Fuse) Shine(mouth + Vector3.up * 0.3f, new Color(1f, 0.62f, 0.25f), 0.7f);
             }
-            else if (_box != null && _launched >= _rockets.Length && Rate(ref _trailAcc, 3f, dt) > 0)
-                _fx.Emit(new Glow
-                {
-                    Pos = _box.position + Vector3.up * 0.35f, Vel = new Vector3(0f, 0.5f, 0f) + Random.insideUnitSphere * 0.1f,
-                    Color = new Color(0.55f, 0.55f, 0.58f, 1f), EndColor = new Color(0.4f, 0.4f, 0.42f, 0f),
-                    Size = 0.18f, EndSize = 0.55f, Life = 1.6f, Shape = GlowShape.Smoke, Opacity = 0.5f, Drag = 0.6f,
-                });
+            if (_box != null && Finished) _box.localScale = Vector3.one * Mathf.Clamp01(1f - (_t - Seconds) / 1.2f);   // bắn xong: hộp rỗng thu nhỏ dần
+            else if (_box != null && !more && Rate(ref _smokeAcc, 3f, dt) > 0) Smoke(mouth, 0.16f, 0.5f, 1.6f, new Vector3(0f, 0.5f, 0f), new Color(0.3f, 0.3f, 0.34f), 0.35f);
         }
 
-        private void Launch(int i)
+        private void Launch(Shell s, Vector3 mouth)
         {
-            Vector3 from = _fuse != null ? _fuse.position : At + Vector3.up * 0.3f;
-            float spread = _big ? 1.3f : 0.8f;
-            _rockets[i] = new Rocket
-            {
-                Pos = from,
-                Vel = new Vector3(Random.Range(-spread, spread), Random.Range(8.8f, 10.4f), Random.Range(-spread * 0.6f, spread * 0.3f)),
-                Live = true,
-                Color = Palette[Random.Range(0, Palette.Length)],
-            };
-            _fx.Flash(from, new Color(3f, 2.2f, 1f), 0.35f, 0.12f);
+            s.Launched = true;
+            s.From = mouth;
+            _fx.Flash(mouth + Vector3.up * 0.2f - _away * 0.4f, new Color(3f, 2.2f, 1f), 0.8f, 0.14f);
+            for (int i = 0; i < 4; i++) Smoke(mouth, 0.14f, 0.6f, 0.9f, new Vector3(Random.Range(-0.7f, 0.7f), Random.Range(0.1f, 0.6f), Random.Range(-0.7f, 0.7f)), new Color(0.42f, 0.38f, 0.36f), 0.4f);
+            Shine(mouth + Vector3.up * 0.5f, new Color(1f, 0.7f, 0.35f), 2.5f);
             Sfx.Play(SoundId.Throw, 0.4f, 1.2f);   // vút
         }
 
-        private void Explode(ref Rocket r)
+        private Vector3 PathAt(Shell s, float u)
         {
-            r.Live = false;
-            Color c = r.Color, second = Palette[Random.Range(0, Palette.Length)];
-            int n = _big ? 110 : 70;
-            float speed = _big ? 5.2f : 4.2f;
-            _fx.Flash(r.Pos, c * 1.3f, _big ? 2.4f : 1.7f, 0.18f);
-            _fx.Burst(r.Pos, c, n, speed, 0.11f, 1.5f, c * 0.25f, 1.4f, 1.1f, true);   // chùm tia bung tròn
-            _fx.Burst(r.Pos, second, n / 3, speed * 0.55f, 0.08f, 1.1f, second * 0.3f, 1f, 1.4f);   // lõi màu khác
-            _fx.Burst(r.Pos, new Color(3f, 2.8f, 2f), n / 4, speed * 0.8f, 0.04f, 2.2f, new Color(0.9f, 0.4f, 0.1f), 2.4f, 0.9f, false, GlowShape.Spark);   // tàn lửa rơi lấp lánh
-            _fx.Ring(r.Pos, c * 0.8f, 0.3f, _big ? 5.5f : 4f, 0.45f);
+            float k = FireworkShow.Climb(u);
+            Vector3 p = Vector3.LerpUnclamped(s.From, s.Burst, k);
+            p.y = Mathf.Lerp(s.From.y, s.Burst.y, Mathf.Pow(Mathf.Clamp01(k), 0.85f));   // lên dốc trước, ngả ra xa sau
+            return p + _right * (Mathf.Sin(u * 9f + s.Wobble) * 0.09f * u);
+        }
+
+        /// <summary>Quả đang bay: đầu trắng nóng, đuôi vàng dài, tàn đuôi rơi lả tả.</summary>
+        private void Climb(Shell s, float u, float dt)
+        {
+            Vector3 head = PathAt(s, u);
+            LookAt = head;
+            float fade = 1f - 0.55f * u;
+            _fx.DrawComet(head, PathAt(s, Mathf.Max(0f, u - 0.1f)), PathAt(s, Mathf.Max(0f, u - 0.26f)), 0.2f, new Color(3f, 2.3f, 1.2f, fade), new Color(2f, 0.7f, 0.15f, fade * 0.5f));
+            _fx.Draw(new Glow { Pos = head, Size = 0.3f, Color = new Color(3f, 2.7f, 2f, fade), Shape = GlowShape.Dot });
+            for (int n = Rate(ref s.Trail, 42f, dt); n > 0; n--)
+                _fx.Emit(new Glow
+                {
+                    Pos = head + Random.insideUnitSphere * 0.05f, Vel = Random.insideUnitSphere * 0.35f, Color = new Color(2.8f, 1.7f, 0.6f), EndColor = new Color(1f, 0.3f, 0.06f),
+                    Size = 0.055f, EndSize = 0.01f, Life = Random.Range(0.35f, 0.75f), Gravity = 1.1f, Drag = 1.5f, Shape = GlowShape.Dot,
+                });
+        }
+
+        private void Explode(Shell s)
+        {
+            s.Exploded = true;
+            ShellPlan p = s.Plan;
+            Camera cam = Camera.main;
+            Vector3 r = cam != null ? cam.transform.right : _right, up = cam != null ? cam.transform.up : Vector3.up;
+            FireworkShow.Stars(p, new NVec3(r.x, r.y, r.z), new NVec3(up.x, up.y, up.z), _rng, s.Stars);
+            Color c = C(p.Main);
+            LookAt = s.Burst;
+            _fx.Flash(s.Burst, new Color(3.2f, 3f, 2.7f), p.Radius * 0.9f, 0.1f);                                                   // chớp trắng
+            _fx.Emit(new Glow { Pos = s.Burst, Color = c * 0.3f, EndColor = c * 0.05f, Size = p.Radius * 1.4f, EndSize = p.Radius * 2.7f, Life = 0.75f, Shape = GlowShape.Dot });   // quầng màu loang trong không khí
+            for (int i = 0; i < (_low ? 2 : 5); i++)   // khói vương lại, ngả nhẹ màu pháo
+                Smoke(s.Burst + Random.insideUnitSphere * (p.Radius * 0.35f), p.Radius * 0.5f, p.Radius * 1.25f, 3.2f, new Vector3(0.35f, 0.08f, 0f) + Random.insideUnitSphere * 0.2f,
+                      Color.Lerp(new Color(0.16f, 0.17f, 0.22f), c * 0.12f, 0.5f), 0.26f);
+            Shine(s.Burst - Vector3.up * 2f - _away * 3f, Color.Lerp(c, new Color(3f, 3f, 3f), 0.22f), _big ? 50f : 42f);
             LastBang = _big ? 1f : 0.7f;
             Bangs++;
             Sfx.Play(SoundId.Firework, _big ? 0.6f : 0.45f, Random.Range(0.88f, 1.12f));
         }
 
-        private void TickLantern(float dt)
+        /// <summary>Vẽ mọi tia của quả đang nở (vị trí tính thẳng từ công thức, không phải mô phỏng từng hạt).</summary>
+        private void DrawStars(Shell s, float age)
         {
-            if (_lantern == null) return;
-            const float inflate = 1.8f;
-            float k = Mathf.Clamp01(_t / inflate);
-            float fade = Mathf.Clamp01((Seconds - _t) / 2.2f);
-            _lantern.localScale = new Vector3(1f, Mathf.Lerp(0.25f, 1f, Mathf.SmoothStep(0f, 1f, k)), 1f) * fade;
-            if (_t > inflate)
+            ShellPlan p = s.Plan;
+            if (age > FireworkShow.LifeOf(p.Kind)) return;
+            bool shape = p.Kind == ShellKind.Heart || p.Kind == ShellKind.Paw;
+            int step = _low && !shape ? 2 : 1, flick = (int)(_t * 16f), popped = 0;
+            for (int i = 0; i < s.Stars.Count; i += step)
             {
-                if (Bangs == 0)   // rời tay bay lên: bé ngước nhìn theo
+                ShellStar q = s.Stars[i];
+                float k = age / q.Life, g = FireworkShow.Glow(k);
+                if (g > 0.01f)
                 {
-                    Bangs = 1;
-                    LastBang = 0f;
-                    Sfx.Play(SoundId.Sparkle, 0.35f);
+                    Vector3 head = s.Burst + V(FireworkShow.At(q, p.Radius, age));
+                    Color c = C(FireworkShow.Tint(q, k)), cold = c * 0.45f;
+                    c.a = g;
+                    cold.a = g * 0.8f;
+                    float tail = Mathf.Min(age, q.Tail);
+                    Vector3 mid = s.Burst + V(FireworkShow.At(q, p.Radius, age - tail * 0.45f)), end = s.Burst + V(FireworkShow.At(q, p.Radius, age - tail));
+                    _fx.DrawComet(head, mid, end, q.Width, c, cold);
+                    _fx.Draw(new Glow { Pos = head, Size = q.Head, Color = c, Shape = GlowShape.Dot });
+                    if (q.Glitter && k > 0.18f && Hash(i, flick) > 0.72f)   // lấp lánh dọc đuôi
+                    {
+                        Vector3 at = Vector3.Lerp(mid, end, Hash(i, flick + 7));
+                        _fx.Draw(new Glow { Pos = at, Size = 0.34f, Color = new Color(3f, 2.5f, 1.5f, Mathf.Min(1f, g * 1.4f)), Shape = GlowShape.Star, Angle = Hash(i, flick + 3) * 90f });
+                    }
                 }
-                float up = Mathf.Min(0.75f, (_t - inflate) * 0.5f);
-                float sway = Mathf.Sin(_t * 1.3f) * 0.25f;
-                _lantern.position += (Vector3.up * up + _drift + new Vector3(sway, 0f, 0f) * 0.3f) * dt;
-                _lantern.localRotation = Quaternion.Euler(Mathf.Sin(_t * 1.7f) * 6f, 0f, Mathf.Cos(_t * 1.4f) * 6f);
+                if (q.Pop <= 0f || age < q.Pop) continue;
+                popped++;
+                float since = age - q.Pop;
+                if (since > 0.16f) continue;   // lách tách: chớp sao trắng tại chỗ tia vừa tắt
+                Vector3 pop = s.Burst + V(FireworkShow.At(q, p.Radius, q.Pop));
+                _fx.Draw(new Glow { Pos = pop, Size = 0.75f * (1f - since * 3f), Color = new Color(3.2f, 3f, 2.6f), Shape = GlowShape.Star, Angle = Hash(i, 5) * 90f });
             }
-            if (_flame != null && Rate(ref _trailAcc, 9f, dt) > 0)   // ánh lửa ấm hắt ra lớp giấy
-                _fx.Emit(new Glow
-                {
-                    Pos = _flame.position + Random.insideUnitSphere * 0.06f, Vel = Vector3.up * 0.1f,
-                    Color = new Color(2.6f, 1.3f, 0.4f) * fade, EndColor = new Color(1.2f, 0.4f, 0.1f, 0f),
-                    Size = 0.5f, EndSize = 0.7f, Life = 0.5f, Shape = GlowShape.Dot,
-                });
+            if (popped / 14 > s.Popped)
+            {
+                s.Popped = popped / 14;
+                Sfx.Play(SoundId.Sparkle, 0.22f, Random.Range(1.3f, 1.7f));
+            }
+        }
+
+        // ------------------------------------------------------------------ đồ dùng chung
+
+        /// <summary>Đèn điểm hắt màu xuống cỏ, cây, bé: 1 đèn cho cả màn, quả nào nổ sau thì đèn nhảy tới đó rồi tắt dần.</summary>
+        private void Shine(Vector3 at, Color color, float power)
+        {
+            if (power < _glowPower * 0.8f) return;
+            _glow.transform.position = at;
+            _glowColor = GlowFx.Hdr(color, 1f / Mathf.Max(0.01f, Mathf.Max(color.r, Mathf.Max(color.g, color.b))));
+            _glowPower = power;
+        }
+
+        private void TickGlow(float dt)
+        {
+            if (!_lanternShow) _glowPower *= Mathf.Exp(-2.6f * dt);
+            bool on = _glowPower > 0.04f;
+            if (_glow.enabled != on) _glow.enabled = on;
+            if (!on) return;
+            _glow.color = _glowColor;
+            _glow.intensity = _glowPower;
+        }
+
+        private void Smoke(Vector3 at, float from, float to, float life, Vector3 vel, Color color, float opacity)
+        {
+            Color end = color;
+            end.a = 0f;
+            _fx.Emit(new Glow { Pos = at, Vel = vel, Color = color, EndColor = end, Size = from, EndSize = to, Life = life, FadeIn = 0.12f, Shape = GlowShape.Smoke, Opacity = opacity, Drag = 0.6f, Angle = Random.Range(0f, 360f), Spin = Random.Range(-8f, 8f) });
+        }
+
+        private static Vector3 V(NVec3 v) => new Vector3(v.X, v.Y, v.Z);
+
+        private static Color C(Rgb c) => new Color(c.R, c.G, c.B);
+
+        private static float Hash(int a, int b)
+        {
+            unchecked
+            {
+                uint h = (uint)(a * 374761393 + b * 668265263);
+                h = (h ^ (h >> 13)) * 1274126177u;
+                return ((h ^ (h >> 16)) & 0xFFFF) / 65535f;
+            }
         }
 
         private static int Rate(ref float acc, float perSecond, float dt)

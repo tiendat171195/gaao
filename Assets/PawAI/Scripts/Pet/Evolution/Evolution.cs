@@ -126,6 +126,9 @@ namespace PawAI.Pet
 
         /// <summary>Số sao Ultimate đã có (0..5, chỉ là hình).</summary>
         public int UltimateStars;
+
+        /// <summary>Số quả bổ (bí ngô, cây 7 ngày) bé đã ăn: mỗi quả tăng hẳn Máu + Công 1 bậc, tối đa StatsConfig.TonicMax quả (25/12).</summary>
+        public int Tonic;
     }
 
     /// <summary>Hình dáng theo giai đoạn: trọng số blendshape 5 dạng Adult (tổng = mức lớn) + Ultimate.</summary>
@@ -375,7 +378,7 @@ namespace PawAI.Pet
             PetGrowth g = pet?.Growth;
             if (g == null) return need;
             if (!KnowsEnough(pet, c))
-                need.Add("học đủ " + c.UltimateSkillsNeeded + " chiêu ở sân tập (" + Math.Min(g.LearnedSkills, c.UltimateSkillsNeeded) + "/" +
+                need.Add("học đủ " + c.UltimateSkillsNeeded + " chiêu (" + Math.Min(g.LearnedSkills, c.UltimateSkillsNeeded) + "/" +
                          c.UltimateSkillsNeeded + ")");
             float care = CareScore(g);
             if (care < c.UltimateMinCareScore) need.Add("chăm đều tay 7 ngày (điểm chăm " + (int)care + "/" + (int)c.UltimateMinCareScore + ")");
@@ -622,7 +625,8 @@ namespace PawAI.Pet
     /// <summary>Tính chỉ số + lực chiến (C# thuần) — G8.</summary>
     public static class StatsRules
     {
-        public static PetStats Compute(EvolutionStage stage, AdultForm form, float healthFactor, StatsConfig c)
+        /// <param name="tonic">Số quả bổ bé đã ăn (PetGrowth.Tonic): mỗi quả +TonicStep Máu và Công, có trần.</param>
+        public static PetStats Compute(EvolutionStage stage, AdultForm form, float healthFactor, StatsConfig c, int tonic = 0)
         {
             int si = Math.Max(0, Math.Min(c.StageMultiplier.Length - 1, (int)stage));
             float k = c.StageMultiplier[si];
@@ -638,6 +642,9 @@ namespace PawAI.Pet
                     case AdultForm.Shadow: s.Crit += c.ShadowCritBonus; break;
                 }
             }
+            float boost = TonicBoost(tonic, c);
+            s.Hp *= boost;
+            s.Atk *= boost;
             // bệnh: -30 / -40 / -60% (HealthService.StatFactor)
             s.Hp *= healthFactor;
             s.Atk *= healthFactor;
@@ -646,6 +653,8 @@ namespace PawAI.Pet
             s.Power = Power(s, c);
             return s;
         }
+
+        public static float TonicBoost(int tonic, StatsConfig c) => 1f + c.TonicStep * Math.Max(0, Math.Min(c.TonicMax, tonic));
 
         /// <summary>Lực chiến = 0.25·HP + 2·ATK + 1.5·DEF + 1.5·SPD + 10·Crit%.</summary>
         public static float Power(PetStats s, StatsConfig c) =>

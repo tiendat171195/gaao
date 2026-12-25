@@ -405,13 +405,26 @@ namespace PawAI.Garden.View
         /// <summary>Lòng khay đồ ăn trước nhà gỗ (thế giới): tô / đĩa món vừa chọn đặt ở đây. null = chưa dựng vườn.</summary>
         public static Vector3? TrayFloor { get; private set; }
 
-        private const float TrayRadius = 0.46f, TrayFloorY = 0.045f;
+        private const float TrayRadius = 0.53f, TrayFloorY = 0.045f;
 
         /// <summary>Đáy lòng khay của model FoodTray rỗng: 0,033 / 0,156 bề cao model (đo trong Blender 18/12).</summary>
         private const float TrayModelFloor = 0.37f;   // lòng khay gỗ (model 18/12, đo bằng Blender)
 
-        /// <summary>Tô / đĩa đặt lệch khỏi tâm khay về phía bé (m): vẫn nằm trong vành (tô rộng ~0,21 m).</summary>
-        public const float TrayDishInset = 0.22f;
+        /// <summary>Bán kính lòng khay (m, tới chân vành): model FoodTray phẳng tới 0,9 bán kính (đo bằng tia), khay rộng 1,1 m.</summary>
+        public static float TrayInner { get; private set; } = TrayRadius * 0.9f;
+
+        /// <summary>
+        /// Chỗ đặt đồ đựng bán kính `radius` trong lòng khay: lệch về phía bé (`from`) để bé đứng ngoài vành vẫn cúi tới, nhưng luôn nằm lọt trong vành.
+        /// 25/12 (Dat: "lỗi phần dĩa trên khay"): trước đây món nào cũng lệch cứng 0,22 m vì nhầm bề ngang tô (0,42 m) là 0,21 m,
+        /// nên đĩa rộng 0,5 m đâm xuyên vành khay 4 cm.
+        /// </summary>
+        public static Vector3 TraySpot(Vector3 from, float radius)
+        {
+            Vector3 c = TrayFloor ?? from, side = from - c;
+            side.y = 0f;
+            float room = Mathf.Max(0f, TrayInner - radius - 0.015f);
+            return side.sqrMagnitude > 1e-4f ? c + side.normalized * Mathf.Min(0.24f, room) : c;
+        }
 
         /// <summary>Lớp cho vùng chạm không phải vật cản (khay đồ ăn): nướng NavMesh bỏ lớp này, tia chạm (lớp mặc định) vẫn trúng.</summary>
         public const int TapOnlyLayer = 30;
@@ -458,11 +471,19 @@ namespace PawAI.Garden.View
             tap.transform.SetParent(tray.transform, false);
             var col = tap.AddComponent<BoxCollider>();
             col.isTrigger = true;
-            col.size = new Vector3(1.1f, 0.6f, 1.1f);
-            col.center = new Vector3(0f, 0.3f, 0f);
+            col.size = new Vector3(1.35f, 0.4f, 1.35f);
+            col.center = new Vector3(0f, 0.2f, 0f);
             float floorY = TrayFloorY;
-            if (PropModels.Mount("FoodTray", tray.transform) is PropMount tm) floorY = tm.Height * TrayModelFloor;
-            else BuildTray(tray.transform);
+            if (PropModels.Mount("FoodTray", tray.transform) is PropMount tm)
+            {
+                floorY = tm.Height * TrayModelFloor;
+                TrayInner = Mathf.Min(tm.Size.x, tm.Size.z) * 0.5f * 0.9f;
+            }
+            else
+            {
+                BuildTray(tray.transform);
+                TrayInner = TrayRadius * 0.9f;
+            }
             TrayFloor = tray.transform.position + Vector3.up * floorY;
             return tray.AddComponent<FoodSourceView>();
         }

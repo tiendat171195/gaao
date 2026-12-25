@@ -325,10 +325,10 @@ namespace PawAI.Garden
                     return Try(step, "Sổ tay của " + pet, "Chạm tên bé để mở sổ tay: tình thân, món khoái, dạy bé làm trò, nhật ký và kỷ niệm.",
                                TutorialTarget.HudPet, TutorialGesture.Tap, TutorialSignal.BookOpened);
                 case TutorialStep.Plant:
-                    return Try(step, "Gieo hạt dâu", "Chạm luống đất trống rồi chọn hạt dâu. Khoảng 45 phút là dâu chín, hái cho " + pet + " ăn: bé thích lắm, lại lớn nhanh hơn.",
+                    return Try(step, "Gieo hạt dâu", "Chạm luống đất trống rồi chọn hạt dâu. Nhớ tưới khi đất khô, khoảng 1 ngày là dâu chín, hái cho " + pet + " ăn: bé thích lắm, lại lớn nhanh hơn.",
                                TutorialTarget.Farm, TutorialGesture.Tap, TutorialSignal.Planted);
                 case TutorialStep.Farm:
-                    return Info(step, "Vườn rau", "Chạm luống đất để gieo hạt, tưới cho cây lớn, chín thì hái. Quả hái được để trong giỏ cạnh chòi ăn — " +
+                    return Info(step, "Vườn rau", "Chạm luống đất để gieo hạt, tưới cho cây lớn, chín thì hái. Quả hái được để trong giỏ cạnh khay ăn — " +
                                 "bé thích lắm, còn nấu thành món ngon được.", TutorialTarget.Farm, "Tiếp");
                 case TutorialStep.Training:
                     return Info(step, "Sân sau", "Chạm hình nộm để bé ra cào móng, khoe chiêu" + (Features.Pvp || Features.Tower ? ". Chạm cổng có 2 thanh kiếm để đấu 1vs1 hoặc leo tháp" : "") + ".",

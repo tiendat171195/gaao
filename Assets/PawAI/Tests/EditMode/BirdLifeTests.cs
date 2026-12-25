@@ -102,7 +102,7 @@ namespace PawAI.Tests
             for (int round = 0; round < 25; round++)
             {
                 GardenBird target = null;
-                for (int i = 0; i < 30 * 20 && target == null; i++)
+                for (int i = 0; i < 30 * 45 && target == null; i++)   // có lúc cả 4 con cùng đậu cành ~25 giây
                 {
                     f.Step(Dt, null, 4);
                     foreach (GardenBird b in f.Birds) if (b.State == GardenBird.Mode.Ground) target = b;

@@ -11,7 +11,7 @@ namespace PawAI.Garden.View
     /// Bé xem pháo hoa / đèn trời mua ở quầy (Dat 18/12: "bé chiêm ngưỡng pháo hoa hoặc sợ núp sau cây hoặc chui vào góc, bụi cây").
     /// Luật chọn phản ứng (gan dạ, tính cách, đã xem mấy lần) ở <c>ShowRules</c> (Economy); ở đây chỉ diễn:
     /// <list type="bullet">
-    /// <item>ShowWatch: tới chỗ cách hộp pháo ~3 m, ngồi ngẩng nhìn, mỗi tiếng nổ nhún lên reo, hết thì vẫy đuôi.</item>
+    /// <item>ShowWatch: tới chỗ ngồi cạnh hộp pháo (SkyStage.PetSpot, 26/12), ngồi ngẩng nhìn, mỗi tiếng nổ nhún lên reo, hết thì vẫy đuôi.</item>
     /// <item>ShowPeekTree: chạy ra núp sau gốc cây gần nhất (phía khuất hộp pháo), khom thấp ló nhìn; nổ to thì rụt lại, giật tai.</item>
     /// <item>ShowHideBush: lao vào bụi cây gần nhất nằm im, bụi run theo từng tiếng nổ; hết nổ mới rón rén chui ra.</item>
     /// <item>ShowHideCorner: chạy vào góc ổ ngủ (mái hiên chòi), quay lưng lại, co rúm; hết nổ đứng dậy liếm lông cho bình tĩnh.</item>
@@ -31,23 +31,16 @@ namespace PawAI.Garden.View
         }
 
         /// <summary>
-        /// Đặt hộp pháo hoa / đèn trời trước mặt bé rồi cho bé phản ứng `reaction`. Trả màn diễn (null = không có bé trong vườn).
-        /// Bé đang ngủ / bận thì pháo vẫn bắn, chỉ là bé không phản ứng.
+        /// Đặt hộp pháo hoa / đèn trời ở sân khấu giữa vườn (<see cref="SkyStage"/>) rồi cho bé phản ứng `reaction`. wish = điều ước ghi trên đèn.
+        /// Trả màn diễn (null = không có bé trong vườn). Bé đang ngủ / bận thì pháo vẫn bắn, chỉ là bé không phản ứng.
         /// </summary>
-        public ToyShowView PlayShow(ShopGood good, int rockets, HabitKind reaction)
+        public ToyShowView PlayShow(ShopGood good, int rockets, HabitKind reaction, string wish = "")
         {
             PetController pc = _pet?.Invoke();
             if (pc == null) return null;
-            Vector3 pos = pc.transform.position;
-            Vector3 toCenter = Flat(Center() - pos);
-            Vector3 dir = toCenter.sqrMagnitude > 1f ? toCenter.normalized : Flat(pc.transform.forward).normalized;
-            Vector3 at = pos + dir * 3.4f;
-            if (_layout != null)
-            {
-                System.Numerics.Vector2 c = _layout.Clamp(new System.Numerics.Vector2(at.x, at.z), 1.2f);
-                at = new Vector3(c.X, 0f, c.Y);
-            }
-            ToyShowView show = ToyShowView.Play(transform, good, at, rockets);
+            StopShow();
+            Vector3 at = SkyStage.Spot.ToGarden();
+            ToyShowView show = ToyShowView.Play(transform, good, at, rockets, wish);
             _show = show;
             _bangSeen = 0;
             if (HabitService.IsShowReaction(reaction) && _pets != null && _pets.HasPet)
@@ -56,6 +49,16 @@ namespace PawAI.Garden.View
                 pc.BeginHabit(new HabitPlan { Kind = reaction, Seconds = secs, Voice = HabitService.VoiceOf(reaction) });
             }
             return show;
+        }
+
+        /// <summary>Đang có màn pháo hoa / đèn trời (null = không).</summary>
+        public ToyShowView Show => _show != null && !_show.Finished ? _show : null;
+
+        /// <summary>Dẹp màn đang diễn (bắn hộp mới, vào trận, đi dạo).</summary>
+        public void StopShow()
+        {
+            if (_show != null) Destroy(_show.gameObject);
+            _show = null;
         }
 
         private Vector3 ShowAt(Vector3 pos) => _show != null ? _show.At : pos + Vector3.forward * 3f;
@@ -94,13 +97,8 @@ namespace PawAI.Garden.View
                     _goal = new Vector3(GardenSpots.BedShelter.X, 0f, GardenSpots.BedShelter.Y);
                     if (Vector3.Distance(_goal, at) < 3f) _goal = PointNear(pos + away * 5f, 0f, 1.5f);   // ổ ngủ ngay cạnh hộp pháo: chạy xa ra
                     break;
-                default:   // ShowWatch: ra chỗ đẹp, cách hộp pháo ~3 m
-                    _goal = at + away * 3f;
-                    if (_layout != null)
-                    {
-                        System.Numerics.Vector2 c = _layout.Clamp(new System.Numerics.Vector2(_goal.x, _goal.z), 0.8f);
-                        _goal = new Vector3(c.X, 0f, c.Y);
-                    }
+                default:   // ShowWatch: ngồi cạnh hộp pháo, quay lưng về máy quay
+                    _goal = (_show != null && _show.IsLantern ? SkyStage.LanternPetSpot : SkyStage.PetSpot).ToWorld();
                     break;
             }
         }
@@ -108,7 +106,7 @@ namespace PawAI.Garden.View
         private void ShowReact(PetController pc, SpeciesAvatar sa, Vector3 pos, float dt)
         {
             Vector3 at = ShowAt(pos);
-            Vector3 sky = at + Vector3.up * 5f;
+            Vector3 sky = _show != null ? _show.LookAt : at + Vector3.up * 5f;   // dõi theo quả đang bay / chiếc đèn
             bool bang = _show != null && _show.Bangs > _bangSeen;
             float loud = bang ? _show.LastBang : 0f;
             if (bang) _bangSeen = _show.Bangs;
@@ -116,9 +114,9 @@ namespace PawAI.Garden.View
             if (_phase == 0)   // tới chỗ xem / chỗ núp: sợ thì chạy thục mạng
             {
                 if (scared) sa?.SetProwl(0.35f);
-                pc.HabitMove(_goal, scared, scared ? 1.25f : 1f);
+                pc.HabitMove(_goal, scared || pc.GroundDistance(_goal) > 3f, scared ? 1.25f : 1.15f);   // ở xa thì chạy lại cho kịp quả đầu
                 if (bang && scared) Voice(VoiceMood.Surprise);
-                if (pc.GroundDistance(_goal) < 0.3f || _phaseT > 8f)
+                if (pc.GroundDistance(_goal) < 0.3f || _phaseT > (scared ? 8f : 11f))
                 {
                     Phase(1);
                     _count = 0;

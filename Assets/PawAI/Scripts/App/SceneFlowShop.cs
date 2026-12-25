@@ -18,7 +18,7 @@ namespace PawAI.App
     /// vườn, phụ kiện, trang trí, quảng cáo) đang gác, chỉ hiện khi bật Features.SeedShop / DurableGoods / ShopAds.</item>
     /// <item>Kệ: từng món (gói mấy phần, giá, tác dụng, đang có mấy). Mua đồ chơi / thuốc xong hỏi "Dùng ngay?".</item>
     /// <item>Túi đồ: các món đang có; thức ăn cho ăn ở khay chòi ăn, còn lại chạm để cho bé dùng.</item>
-    /// <item>Pháo hoa / đèn trời: ShopService chọn phản ứng theo tính cách → vườn diễn (ToyShowView + GardenHabits.Show).</item>
+    /// <item>Pháo hoa / đèn trời: ShopService chọn phản ứng theo tính cách → vườn diễn (GardenScene.PlaySkyShow). Đèn trời: ghi điều ước trước khi thả.</item>
     /// </list>
     /// </summary>
     public static partial class SceneFlow
@@ -185,10 +185,11 @@ namespace PawAI.App
             GardenUi.Toast("+" + (price > 0 ? d.Pack : 1) + " " + d.Unit + " " + d.Name.ToLowerInvariant() + " vào túi" + paid, 2.6f);
             if (d.Shelf != ShopShelf.Food && shop.CheckUse(g) == UseRefusal.None)   // thuốc / vitamin / pháo: hỏi dùng luôn
             {
-                GardenUi.ShowChoice(d.Name, d.Shelf == ShopShelf.Toy ? "Đốt ngay trong vườn cho bé xem?" : "Cho bé dùng ngay bây giờ?",
-                                    new[] { d.Shelf == ShopShelf.Toy ? "Đốt ngay" : "Dùng ngay", "Cất vào túi" },
+                bool lantern = g == ShopGood.SkyLantern;
+                GardenUi.ShowChoice(d.Name, lantern ? "Ghi điều ước rồi thả đèn ngay bây giờ?" : d.Shelf == ShopShelf.Toy ? "Đốt ngay trong vườn cho bé xem?" : "Cho bé dùng ngay bây giờ?",
+                                    new[] { lantern ? "Ghi điều ước" : d.Shelf == ShopShelf.Toy ? "Đốt ngay" : "Dùng ngay", "Cất vào túi" },
                                     i => { if (i == 0) UseGood(g, false); else OpenShelf(d.Shelf); },
-                                    null, new[] { IconOf(g), UiIcon.Bag });
+                                    null, new[] { d.Shelf == ShopShelf.Toy ? UiIcon.Flame : UiIcon.Check, UiIcon.Bag });   // nút chỉ có nét 1 màu, hình món hàng không có nét nên thành chấm trắng
                 return;
             }
             OpenShelf(d.Shelf);
@@ -244,10 +245,23 @@ namespace PawAI.App
             }
         }
 
+        private static string _wish = "";
+
         private static void UseGood(ShopGood g, bool backToBag)
         {
             var shop = _services.Get<ShopService>();
             ShopGoodDef d = ShopCatalog.Of(g);
+            if (g == ShopGood.SkyLantern && shop.CheckUse(g) == UseRefusal.None)   // 26/12 (Dat): ghi điều ước rồi mới thả; đóng thẻ thì đèn còn nguyên
+            {
+                GardenUi.AskWish(wish =>
+                {
+                    _wish = wish;   // chỉ đi thẳng lên chiếc đèn: không lưu, không gửi đi đâu
+                    UseRefusal no = shop.Use(g);
+                    _wish = "";
+                    if (no != UseRefusal.None) GardenUi.Toast("Chưa thả được: " + WhyNotUse(no));   // bé vừa ngủ / vừa ốm trong lúc viết
+                });
+                return;
+            }
             UseRefusal r = shop.Use(g);
             if (r != UseRefusal.None)
             {
@@ -290,7 +304,7 @@ namespace PawAI.App
         {
             if (Garden == null || Garden.Habits == null) return;
             GardenUi.Close();
-            Garden.Habits.PlayShow(e.Good, e.Rockets, HabitOf(e.Reaction));
+            Garden.PlaySkyShow(e.Good, e.Rockets, HabitOf(e.Reaction), _wish);
             string name = PetName;
             string text;
             switch (e.Reaction)

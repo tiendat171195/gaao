@@ -145,7 +145,7 @@ namespace PawAI.Pet
                 case 4: return "chỗ cạnh ổ ngủ";
                 case 8: return "chỗ ghế đá";
                 case 9: return "góc vườn rau";
-                case 3: return "góc sân tập";
+                case 3: return "góc hình nộm";
             }
             return underTree ? "gốc cây quen" : "một góc bãi cỏ";
         }

@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G80)
+## 2. Số liệu & giả định (G1–G85)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -513,17 +513,21 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Mẹo "Trời tối rồi!" hiện 1 lần vào ban đêm.
 - **G24 · Vườn rau (Phase 10.2, `FarmService` + `FarmConfig`, hình ở `FarmView`):**
   - 3 luống đất trước chòi ăn (góc trái phía trước). Chạm luống trống = chọn hạt để gieo; có sâu = gọi bé ra bắt; đang lớn mà đất khô = tưới; chín (có ánh lấp lánh) = hái. Luống cách nhau 1,25 m, chạm lấy luống gần điểm chạm nhất (`GardenLayout.FarmRowAt`, 24/12). Bé đang thức thì chạy ra đứng sau luống cúi chăm cây; bé ngủ thì để bé ngủ, việc vẫn xong.
-  - Cây lớn theo giờ thật, cả lúc tắt app. Đất ẩm thì lớn nhanh gấp đôi; mỗi lần tưới đất ẩm 1,5 giờ; gieo xong là tưới luôn. Sâu bò tới theo mốc định sẵn của từng vụ (rải từ 20% tới 88% đời cây, tính cả lúc tắt app), có sâu thì lớn chậm một nửa. Số mới từ 24/12 (Dat: thu hoạch sớm quá); luống đang lớn trong file cũ giữ nguyên phần trăm đã lớn. Không có héo / chết cây: chín rồi thì chờ bạn hái. Giờ máy lùi thì cây đứng yên, không tụt.
+  - **Số mới từ 25/12** (Dat: "trồng cây lâu hơn, tùy cây, từ 1 3 5 7 ngày, cây 7 ngày cho tác dụng về chỉ số… cho thấy rõ quá trình lớn lên… phải chăm tưới nước hơn"). Cây lớn theo giờ thật, cả lúc tắt app. Đất ẩm = lớn đúng tốc độ, đất khô = 1/4 tốc độ (`DrySpeed`), nên không cây nào chín sớm hơn số ngày của nó. Mỗi lần tưới ẩm 8 giờ, vơi quá nửa là tưới thêm được; gieo xong là tưới luôn; mưa thì ẩm tới 8 giờ sau khi tạnh. Bí ngô: tưới 3 lần mỗi ngày ~7–8 ngày, 1 lần mỗi ngày ~14 ngày. Khô thì lá rũ dần trong 6 giờ + giọt nước lơ lửng trên luống, không chết. Giờ máy lùi thì cây đứng yên, không tụt.
+  - **7 dáng** (`CropStages`, mốc 0 / 8 / 22 / 40 / 58 / 78 / 100%): hạt, mầm, cây con, cây lớn, ra hoa, quả non, chín; trong mỗi dáng cây vẫn to dần. Chạm luống đang ẩm = thẻ tình trạng (`GardenUi.ShowCrop`).
+  - Sâu bò tới theo mốc định sẵn của từng vụ (rải từ 20% tới 88% đời cây, tính cả lúc tắt app), chừng mỗi ngày 1 con; có sâu thì lớn chậm một nửa.
+  - Luống đang lớn trong file cũ giữ nguyên phần trăm đã lớn, được tưới sẵn 1 lượt (`FarmData.GrowRules` = 2).
 
-    | Cây | Chín sau (tưới đều) | Số lần sâu | Quả mỗi hạt | Gói hạt | Bé ăn 1 quả |
+    | Cây | Chín sau (tưới đều) | Số lần sâu | Quả mỗi hạt | Gói hạt (đang ẩn) | Bé ăn 1 quả |
     |---|---|---|---|---|---|
-    | Dâu tây | 8 giờ (4 giờ) | 1 | 3 | 3 hạt · 15 Coin | +15 no, +12 vui |
-    | Cà rốt | 14 giờ (7 giờ) | 2 | 3 | 3 hạt · 20 Coin | +25 no, +12 năng lượng, +3 vui |
-    | Việt quất | 24 giờ (12 giờ) | 3 | 4 | 3 hạt · 30 Coin | +12 no, +6 vui, +2 điểm Tốc độ |
-    | Bí ngô | 36 giờ (18 giờ) | 4 | 2 | 2 hạt · 40 Coin | +40 no, +5 vui, +3 điểm Sức mạnh |
+    | Dâu tây | 1 ngày | 1 | 4 | 3 hạt · 30 Coin | +15 no, +12 vui |
+    | Cà rốt | 3 ngày | 3 | 8 | 3 hạt · 60 Coin | +25 no, +12 năng lượng, +3 vui |
+    | Việt quất | 5 ngày | 5 | 10 | 3 hạt · 75 Coin | +12 no, +6 vui, +2 điểm Tốc độ |
+    | Bí ngô | 7 ngày | 7 | 3 | 2 hạt · 85 Coin | +40 no, +5 vui, +3 điểm Sức mạnh, **+1% Máu và Công vĩnh viễn** |
 
-  - Mở vườn rau lần đầu được tặng 3 hạt dâu tây + 2 hạt cà rốt.
-  - Quả hái vào giỏ cạnh khay táo (tối đa 20 quả mỗi loại; giỏ đầy thì quả chờ ở luống). Chạm giỏ = chọn quả, bé chạy ra giỏ ăn.
+  - **Bí ngô tăng chỉ số** (`PetGrowth.Tonic`, `StatsConfig.TonicStep / TonicMax`): mỗi quả +1% Máu và Công ở mọi trận, tối đa 10 quả (+10%) mỗi bé, bé mới tính lại từ đầu. Không dùng điểm Sức mạnh vì điểm tập chỉ đổi hệ và dáng, không vào chỉ số đấu.
+  - Mở vườn rau lần đầu được tặng 3 hạt dâu tây, 2 cà rốt, 1 việt quất, 1 bí ngô; vườn cũ hết hạt việt quất / bí ngô được tặng mỗi loại 1.
+  - Quả hái vào giỏ (tối đa 30 quả mỗi loại; giỏ đầy thì quả chờ ở luống). **1 chỗ cho ăn (25/12):** giỏ đứng ngay cạnh khay trước nhà gỗ, chạm khay hay giỏ đều mở thẻ "Cho bé ăn" (món trong túi ở trên, quả trong giỏ ở dưới, mọi ô cùng màu, món nên cho chỉ có nhãn nhỏ), chọn gì cũng bày vào khay.
   - Ăn quả = 1 lần cho ăn (nhiệm vụ ngày, điểm Chăm sóc). Bé ốm ăn quả tính là ăn uống cẩn thận (như bát cháo) nhưng không được điểm tập. No (≥ 92) hoặc đang ngủ thì bé không ăn, quả vẫn còn.
   - Hạt mua ở quầy hàng ▸ Hạt giống, hoặc nhặt khi săn quái (G25).
   - Thông báo "Vườn rau có quả chín rồi!" lúc luống chín sớm nhất (loại ít gấp nhất, gộp được với thông báo khác).
@@ -963,7 +967,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **G54 · Vườn làm lại: bố trí, gió, bụi cỏ, luống rau, bé đi vệ sinh (16/12/2026, `Garden/GardenSpots.cs`, `Garden/View/GardenBushes.cs`, `Garden/GardenChores.cs`, `Garden/View/FarmView.cs`, `Garden/ToiletService.cs`, `Garden/View/GardenToilet.cs`).** Dat chốt sơ đồ: nhà ăn + chòi ngủ ghép bên trái, ao sen giữa bên phải với ghế quay ra ao, cổng Đi dạo / Săn quái góc phải dưới, sân tập + đấu trường gộp phía trên (sảnh Tập luyện, 1vs1, Leo tháp; `Features.TrainingGround` bật), vườn rau phía trước bên trái, góc cát góc trái phía sau. "Tưới nước bằng lá sen", đi vệ sinh theo đề xuất.
   - **Gió:** cơn gió (`WindGusts`) làm cây cong + lá xào xạc (tiếng `LoopId.Leaves` to theo gió, lá bay khi gió mạnh). Shader `PawAIBend` / `PawAIBushShake`.
   - **Bụi cỏ:** 6 bụi, bé tự chui vào trốn (tập tính `HideBush`), bụi rung + lá bay khi bé chui qua; bạn chạm bụi đang có bé thì bé nhảy ra (việc "tìm thấy").
-  - **Vườn rau:** 3 luống đất cong (không còn 3 ô vuông), 6 cây mỗi luống (bí 3), cây đung đưa theo gió và nghiêng khi bé đi qua, hiệu ứng gieo hạt + mầm nhú. Sâu: 1–4 lần mỗi vụ tùy cây (bảng G24), có sâu thì cây lớn chậm một nửa. Bạn chạm luống có sâu thì bé chạy ra rình rồi vồ (40% vồ hụt lần đầu, sâu búng mình chạy, bé rình lại), còn sâu ở luống khác thì bé bắt luôn; để lâu bé cũng tự để ý. Bé đang bận thì xong việc sẽ ra, đang ngủ thì dậy mới bắt, bé ốm / chưa có bé thì bạn tự nhặt.
+  - **Vườn rau:** 3 luống đất cong (không còn 3 ô vuông), 6 cây mỗi luống (bí 3), cây đung đưa theo gió và nghiêng khi bé đi qua, hiệu ứng gieo hạt + mầm nhú. Sâu: 1–7 lần mỗi vụ tùy cây (bảng G24), có sâu thì cây lớn chậm một nửa. Bạn chạm luống có sâu thì bé chạy ra rình rồi vồ (40% vồ hụt lần đầu, sâu búng mình chạy, bé rình lại), còn sâu ở luống khác thì bé bắt luôn; để lâu bé cũng tự để ý. Bé đang bận thì xong việc sẽ ra, đang ngủ thì dậy mới bắt, bé ốm / chưa có bé thì bạn tự nhặt.
   - **Tưới bằng lá sen:** luống khô quá 150 giây thì bé chạy ra ao, ngậm lá sen múc nước, chạy về nghiêng lá tưới từng luống khô; chạm luống khô cũng gọi bé tưới. Mưa thì không tưới. Bé càng quen việc vườn thì càng sớm làm (`GardenChores`).
   - **Đi vệ sinh (`ToiletService`):** mức buồn tăng theo giờ thức (~5 giờ một lần, ngủ chậm hơn). Bé báo bằng cách hít đất + đi vòng. Lúc đầu bé đi trên cỏ; bạn chạm góc cát lúc bé đang báo thì bé ra góc cát. Sau 7 ngày có đi góc cát, bé tự ra góc cát. Mèo / hổ / cáo đào 1 cái hố, ngồi, rồi quay lại cào cát lấp thành ụ. Mặt cát là lưới sống (`SandBed`, 24/12): lõm theo từng nhát cào, in dấu chân, tự phẳng dần. Góc cát sạch thì chạm = bé ra cào chơi rồi lấp lại (`SandPlay`). Góc cát bẩn dần, 5 lần không cào thì bé chê, đi ra cỏ. Bãi trên cỏ để lâu có ruồi, giảm sạch sẽ + vui, không xuống dưới 35, **không bao giờ ốm**. Chạm bãi để dọn, chạm góc cát để cào.
   - **Não bé:** trốn bụi, được tìm thấy, tưới rau, bắt sâu, đi cỏ, đi góc cát đều thành việc bé làm (`PetDeed`) → nhớ theo giờ / thời tiết, ghi nhật ký, góp vào hệ (bóng tối, nước, lửa, thép).
@@ -1022,7 +1026,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Thức ăn** (1 phần = 1 bữa ở khay): Hạt 5 bát / 40 · Táo 4 / 24 · Sữa 4 / 28 · Cá 3 / 33 · **Pate** 3 hộp / 42 (món mới: no 40, vui 14, chén nông, bé liếm) · Cháo 3 / 27 (bé ốm chỉ ăn cháo). Khay chòi ăn lấy từ túi, thẻ chọn món ghi "còn N" / "hết"; hết thì "Ra quầy mua".
   - **Lưới đỡ**: túi mở đầu 6 hạt + 2 sữa + 2 táo + 1 vitamin; **bát cứu đói** khi túi hết món ăn được + ví không đủ mua gói rẻ nhất + bé đói (no < 35), tối đa 2 bát / ngày; lần ốm đầu thuốc là quà.
   - **Thuốc & vitamin**: Thuốc cảm 50 (chữa Ốm, không chữa Nguy kịch), Thuốc đặc trị 120 (chữa cả Nguy kịch), Vitamin 3 viên / 36 (+15 năng lượng +10 vui, 1 viên / ngày có tác dụng), Nước tăng lực 25 (+35 năng lượng). Không cho dùng khi không cần (đang khỏe, đầy sức ≥ 92, đã uống thuốc đợt này).
-  - **Đồ chơi 1 lần**: Pháo hoa nhỏ 40 (3 quả), Pháo hoa lớn 90 (8 quả), Đèn trời 30. Hộp pháo đặt trên cỏ cách bé ~3,4 m, ngòi tóe lửa 1,6 s rồi bắn từng quả: vệt sáng vút lên, nổ bung chùm tia nhiều màu + lõi màu khác + tàn lửa rơi + vòng sáng, tiếng nổ. Đèn trời phồng lên rồi bay chầm chậm lắc lư, tắt dần sau 15 s.
+  - **Đồ chơi 1 lần**: Pháo hoa nhỏ 40 (3 quả), Pháo hoa lớn 90 (8 quả), Đèn trời 30. Màn bắn pháo và thả đèn làm lại ngày 26/12: xem G83.
   - **Bé phản ứng theo tính cách** (`ShowRules.Fear` = nhát (1 − gan dạ) + tính cách (Nhút nhát, Thất thường sợ hơn; Tò mò, Nóng nảy, Kiêu hãnh ít sợ) + pháo lớn ồn hơn − quen dần sau mỗi lần xem + chút ngẫu nhiên): sợ < 0,4 **ngồi ngắm** (mỗi tiếng nổ nhún lên reo, +22 vui); < 0,62 **núp sau gốc cây** ló đầu nhìn, nổ to thì rụt lại (+10 vui); cao hơn: **chui bụi** nằm im, bụi run theo tiếng nổ, hoặc (≥ 0,82 / không có bụi gần) **trốn vào góc ổ ngủ** quay lưng co rúm (−4 vui). Hết pháo thì chui ra liếm lông / vẫy đuôi. Đèn trời: luôn ngồi ngắm. Bé ngủ / ốm thì không đốt được.
   - **Thu nhập giảm, đồ lâu dài ×1,5** (bảng đủ ở `Docs/ECONOMY.md`): quà chuỗi ngày 10…60, nhiệm vụ 6–12 + xong cả 3 là 15, kho báu 5–10, quà tình thân 4–8, điều ước 4, quảng cáo 10, hình nộm 2 / 4 / 6, PvP 20, Thám hiểm 6 + 2 × màn (22/12: 4 + màn); phụ kiện 120–380, trang trí 180–450, đồ chơi vườn 90–200, gói hạt 25–60.
   - **Mô phỏng 30 ngày, tính lại 22/12** (`EconomyForecast`, `Tools/EconomyBalance`): bản 18/12 bỏ sót Coin của Leo tháp, sổ quái, 1vs1 và sinh nhật. Tính đủ, quầy không còn đồ lâu dài, thưởng tháp / thám hiểm / sổ quái đã giảm: ví ngày 30 là 897 (chơi ít) / 1.335 (thường) / 1.761 (cày), ví thấp nhất > 270. Coin sẽ dư dần sau tháng đầu nếu không có chỗ tiêu lâu dài mới. Bảng đủ ở `Docs/ECONOMY.md`.
@@ -1272,15 +1276,29 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Vẽ trúng:** ấn mẫu bừng vàng, vòng phép bung, sao văng. **Vuốt né:** 3 làn gió cong.
   - **Chi phí:** mỗi lớp 1 lưới + 1 tấm ảnh 512 × 256 vẽ bằng code, vật liệu UI sẵn có (không shader mới). Ảnh: `Docs/art/39_net_sang_ra_chieu.jpg`.
 - **G81 — Bỏ mode đánh với hình nộm** (25/12/2026; Dat: "Phần tập luyện cũng bị outdate rồi, hiện ko còn mode đánh đó nữa"; thay G9c và phần sân tập của G26, G42, G53).
-  - Bỏ thẻ Tập luyện (Huấn luyện, Đấu thử, Sổ chiêu) khỏi sảnh, menu, mẹo, hướng dẫn, bảng DEV. Sảnh **Đấu trường** còn 1vs1 và Leo tháp; chạm hình nộm hoặc cổng đều mở sảnh này.
+  - Bỏ thẻ Tập luyện (Huấn luyện, Đấu thử, Sổ chiêu) khỏi sảnh, menu, mẹo, hướng dẫn, bảng DEV. Sảnh **Đấu trường** còn 1vs1 và Leo tháp; chạm hình nộm hoặc cổng đều mở sảnh này (26/12: chỉ còn cổng, xem G85).
   - **Sức mạnh** vẫn có từ săn quái (tối đa 6 mỗi lần) và lúc bé tự đấm hình nộm (6 mỗi buổi, chạm 2 lần vào sân). Trần 30 điểm / ngày giữ nguyên.
   - **Thuộc chiêu:** chỉ mode cũ mới tính "chưa thuộc thì yếu 80%"; săn quái, 1vs1, tháp không dùng, lên Ultimate cũng không đòi. Mất theo: +45 phút lớn mỗi chiêu thuộc lần đầu (tối đa 7 chiêu) và Coin thắng hình nộm (2 / 4 / 6).
-  - Code cũ (`BattleScene`, `BattleSession`, `SkillBook`) còn trong repo nhưng không có lối vào.
+  - Code màn đấu cũ đã xóa ở G85.
 - **G82 — Lựa chọn ngang hàng thì cùng màu; Ra ngoài và quầy hàng thành ô vuông** (25/12/2026, `GardenUiTiles.cs`; Dat: "Phần menu có vài chỗ tô màu khác options còn lại gây khó hiểu… Nên làm lại UI chỗ này thành 2 ô vuông to. Cửa hàng cũng có vài chỗ bị vậy").
   - **Luật màu cho mọi thẻ chọn:** các lựa chọn ngang hàng cùng 1 màu giấy. Màu khác chỉ dùng cho trạng thái (mật ong = đang chọn / đang bật, xám = khóa) hoặc cho nút đồng ý duy nhất (lá xanh; vào trận = mật ong). Cần nhắc gì thì gắn nhãn nhỏ lên ô ("Đang đói"), không tô cả ô.
   - **Ra ngoài chơi:** 2 ô vuông có hình, Đi dạo và Săn quái. Hình ở `Resources/UI/Tiles` (đi dạo cắt từ ảnh `Docs/art/41`, săn quái dựng bằng `Tools/Icons/render_tiles.py`).
   - **Quầy hàng:** 4 ô vuông Thức ăn · Pháo hoa, đèn trời · Thuốc, vitamin · Túi đồ. Kệ hàng: mỗi món 1 ô có icon, gói, tác dụng, viên giá; thiếu Coin / túi đầy thì viên giá xám ghi lý do, chạm vào vẫn báo. Túi đồ cũng là ô vuông.
   - **Sửa kèm:** menu chân mèo bỏ nút Cho ăn xanh; danh sách ít dòng bỏ dòng đầu xanh; trang 1vs1 hai nút vào trận cùng màu, bỏ nút Leo tháp lặp lại; nút X của tấm ảnh đi dạo về cùng màu các nút X khác.
+- **G83 — Pháo hoa làm lại, đèn trời ghi điều ước** (26/12/2026, `Garden/{FireworkShow,SkyStage,WishRules}.cs`, `Garden/View/ToyShowView*.cs`, `GardenCamera.PlayShot`, `DayNightView.Dusk`; Dat: "làm lại hiệu ứng pháo hoa luôn nhé. Thả đèn trời thì cho ghi điều ước"). Ảnh `Docs/art/42_phao_hoa_den_troi.jpg`.
+  - **Vì sao pháo cũ dở:** máy quay của vườn cúi 50 độ nên không bao giờ thấy trời. Pháo nổ ở độ cao ~6,5 m, lọt ra ngoài mép trên màn hình, chỉ còn vài tia rơi trên nền cỏ.
+  - **Sân khấu:** hộp pháo / đèn luôn đặt ở vòng lát đá giữa vườn. Máy hạ xuống sau lưng bé rồi ngước lên trời, hết màn thì tự về góc cũ; kéo, chụm hoặc lăn là về ngay. Ban ngày trời tạm sẩm như 20:30 rồi sáng lại, giờ trong vườn không đổi.
+  - **8 kiểu quả:** mẫu đơn, hoa cúc, liễu, cọ, sao Thổ, lách tách, trái tim, dấu chân mèo. Hộp nhỏ 3 quả (~9 giây), hộp lớn 8 quả (~14 giây); quả chốt luôn là dấu chân mèo. Tia có đuôi, đổi màu, rơi theo trọng lực, để lại khói; mỗi quả nổ hắt màu lên vườn.
+  - **Đèn trời:** chạm Ghi điều ước → thẻ ở nửa trên màn hình (bàn phím che nửa dưới), tối đa **50 chữ**, để trống vẫn thả được, đóng thẻ thì đèn còn trong túi. Chữ viết bằng Grandstander lên mặt đèn, tự chia tối đa 5 dòng, luôn quay về người xem. Đèn lơ lửng ~3 giây cho đọc rồi bay lên, sau 17 giây hóa thành ngôi sao.
+  - **Điều ước không lưu, không gửi máy chủ, không đưa cho LLM.** Emoji bị bỏ vì font không có.
+  - **Chi phí:** 1 lưới hạt chung (`GlowFx`, đông nhất ~3.000 đỉnh ở màn lớn), 1 đèn điểm, không shader mới. Máy dưới 3,5 GB RAM bắn nửa số tia.
+- **G85 — 1 hình nộm cho bé chơi, cổng thi đấu nổi bật** (26/12/2026, `GardenHabits.Dummy.cs`, `HabitService.DummyPlay`, `GateGen.cs`, `ArenaGateFx.cs`; Dat: "Bỏ mode đấu hình nộm luôn đi. Xem hình nộm là vật trang trí vườn cho bé tương tác. Bé ra đó thể hiện skill hoặc cào móng. Giữ lại 1 hình nộm thôi. Cổng thi đấu thể hiện rõ ra để dễ click vào chọn leo tháp hoặc 1v1 hơn"; thay phần hình nộm của G81).
+  - **Hình nộm:** còn 1 con, lệch trái phía trước cổng. Chạm vào (hoặc chạm 2 lần trong 1,1 m quanh nó) thì bé ra chơi; bé rảnh cũng tự ra. Không còn mở sảnh.
+  - **Bé làm gì:** Baby / Child / Teen chồm lên cào móng khoảng 4 giây. Adult / Ultimate 65% là khoe 1 chiêu của mình (chiêu gần thì đứng sát, chiêu xa thì lùi lại), còn lại vẫn cào. Hình nộm nghiêng rồi bật lại theo từng nhát, văng rơm.
+  - **Điểm:** bạn gọi bé ra thì +6 Sức mạnh, trần 30 / ngày, tốn sức như cũ. Đủ trần bé vẫn chơi, chỉ thôi cộng điểm và thôi tốn sức. Bé tự ra thì không có điểm. Ốm / quá mệt vẫn từ chối.
+  - **Cổng thi đấu:** to hơn 1,3 lần, thêm huy hiệu 2 kiếm trên nóc, thảm đỏ dẫn vào, 2 chậu lửa, màn sáng vàng trong lòng cổng và vòng sáng trên đất. Không có bảng chữ. Cả khung cổng, màn sáng và chậu lửa đều nhận chạm; nền sân trước cổng vẫn là đi tới đó.
+  - **2 ô chọn:** cổng và mục Đấu trường trong menu mở 2 ô vuông có hình, 1vs1 (bậc, Elo) và Leo tháp (tầng, sao), cùng kiểu với Ra ngoài. Đóng bản đồ tháp hoặc bấm mũi tên ở sảnh 1vs1 thì về lại 2 ô này.
+  - **Code xóa:** `BattleScene`, `BattleHud`, `BattleFighters`, `SkillFx*`, `SkillBook`, `SceneFlowSkills`, bảng luyện vẽ. Giữ `BattleSimulation` / `BattleSession` (chỉ còn luật tính, dùng cho test, cân bằng và vài hàm chung).
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 
