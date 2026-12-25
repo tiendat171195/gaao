@@ -312,7 +312,7 @@ namespace PawAI.Garden
                 case WishKind.Cuddle: return "xoa qua lại trên người bé";
                 case WishKind.Walk: return "cổng vườn góc phải phía trước ▸ Đi dạo";
                 case WishKind.Trick: return "sổ tay ▸ Trò ▸ Làm";
-                case WishKind.Nap: return "chạm 2 lần vào ổ";
+                case WishKind.Nap: return "chạm 2 lần vào chòi ngủ";
                 case WishKind.Treasure: return "chạm ụ đất có dấu X";
                 default: return "giỏ quả ▸ nấu món / cho bé ăn món đã nấu";
             }

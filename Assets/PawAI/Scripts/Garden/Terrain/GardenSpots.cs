@@ -129,7 +129,7 @@ namespace PawAI.Garden
         }
 
         /// <summary>Chỗ bé đứng trước cửa chòi ngủ (UsePoint của ổ ngủ): tới đây rồi nhảy qua vách thấp vào nằm trên đệm có sẵn trong chòi.
-        /// 15/12 (Dat: "vừa có chòi ngủ vừa có ổ ngủ, gom lại thành 1"): bỏ đệm riêng ngoài trời, chòi là chỗ ngủ duy nhất.</summary>
+        /// 15/12 (Dat: "vừa có chòi ngủ vừa có ổ ngủ, gom lại thành 1"): bỏ đệm riêng ngoài trời. 25/12: bé tự ngủ khắp vườn (SleepSpots), chỉ vào chòi khi bạn chạm 2 lần vào chòi.</summary>
         public static readonly Vector2 BedCushion = BedCenter + new Vector2(1.3f, -0.09f);   // ngay trước cửa chòi (+X), thẳng đệm (đệm lệch 3,8% bề ngang chòi)
 
         /// <summary>Chỗ trú mưa dưới mái hiên trước chòi ngủ.</summary>

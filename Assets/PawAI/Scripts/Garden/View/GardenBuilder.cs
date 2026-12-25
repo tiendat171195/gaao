@@ -332,7 +332,7 @@ namespace PawAI.Garden.View
         private static readonly Vector3 NestInBox = new Vector3(0.038f, 0.20f, 0.093f);
 
         /// <summary>
-        /// Chòi ngủ = chỗ ngủ duy nhất (15/12, Dat: "gom lại thành 1"): bé ngủ trên đệm có sẵn trong chòi, không còn đệm riêng ngoài trời.
+        /// Chòi ngủ (15/12, Dat: "gom lại thành 1"; 25/12: chỉ vào khi bạn chạm 2 lần vào chòi, bình thường bé ngủ ngoài vườn): bé ngủ trên đệm có sẵn trong chòi, không còn đệm riêng ngoài trời.
         /// Chòi có khối chặn NavMesh (Dat 13/12: bé "đi xuyên qua" chòi): bé đi vòng quanh chòi, đi ngủ thì đứng trước cửa rồi nhảy vào đệm.
         /// </summary>
         private static void BuildBed(GardenZone z, Transform decor, Transform obstacles)
@@ -344,20 +344,38 @@ namespace PawAI.Garden.View
             block.transform.position = b.position;
             block.transform.rotation = b.rotation;
             var col = block.AddComponent<BoxCollider>();
+            block.AddComponent<HutTapView>();   // nóc khối chặn trùng khít nóc vùng chạm: ngón tay trúng khối nào trước cũng là chòi
             if (PropModels.Mount("Zone_Bed", b) is PropMount m)   // model ngoài Resources/Garden/Props/Zone_Bed
             {
                 Vector3 c = (m.Min + m.Max) * 0.5f;
                 col.center = new Vector3(c.x, m.Height * 0.5f, c.z);
                 col.size = new Vector3(Mathf.Max(0.5f, m.Size.x - 0.3f), m.Height, Mathf.Max(0.5f, m.Size.z - 0.45f));   // khung bao tính cả mái hiên: chặn đúng thân chòi, bé vẫn đứng trú dưới hiên
+                BuildHutTap(b, c, m.Height, m.Size.x, m.Size.z);
                 BedNest = b.TransformPoint(new Vector3(c.x + NestInBox.x * m.Size.x, m.Min.y + NestInBox.y * m.Height, c.z + NestInBox.z * m.Size.z));
                 return;
             }
             BedNest = b.TransformPoint(new Vector3(0f, 0.16f, 0f));   // chòi khối cũ: nằm giữa nệm hồng
+            BuildHutTap(b, Vector3.zero, 0.7f, 2.5f, 2.5f);
             col.center = new Vector3(0f, 0.3f, 0f);
             col.size = new Vector3(2.3f, 0.6f, 2.3f);
             Prim.Make(PrimitiveType.Cylinder, b, new Vector3(0f, 0.06f, 0f), new Vector3(2.5f, 0.06f, 2.5f), Prim.Hex("#E8D9C4"));
             Prim.Make(PrimitiveType.Cylinder, b, new Vector3(0f, 0.13f, 0f), new Vector3(1.9f, 0.05f, 1.9f), Prim.Hex("#F2B8B0"), smoothness: 0.1f);
             Prim.Make(PrimitiveType.Sphere, b, new Vector3(0f, 0.22f, 0.75f), new Vector3(0.9f, 0.26f, 0.5f), Prim.Hex("#FFF4E6"));
+        }
+
+        /// <summary>
+        /// Vùng chạm phủ trọn chòi như mắt thấy, cả mái và diềm mái (25/12: chạm 2 lần vào chòi = bé vào ngủ). Khối chặn NavMesh ở trên nhỏ hơn
+        /// chòi (chừa diềm mái cho bé đứng trú) nên trước đây chạm trúng mép mái là lọt qua, tính thành chạm nhà gỗ phía sau.
+        /// </summary>
+        private static void BuildHutTap(Transform hut, Vector3 center, float height, float width, float depth)
+        {
+            var tap = new GameObject("HutTap") { layer = TapOnlyLayer };   // lớp riêng: NavMesh bỏ qua, tia chạm vẫn trúng
+            tap.transform.SetParent(hut, false);
+            var col = tap.AddComponent<BoxCollider>();
+            col.isTrigger = true;
+            col.center = new Vector3(center.x, height * 0.5f, center.z);
+            col.size = new Vector3(width, height, depth);
+            tap.AddComponent<HutTapView>();
         }
 
         /// <summary>Lòng khay đồ ăn trước nhà gỗ (thế giới): tô / đĩa món vừa chọn đặt ở đây. null = chưa dựng vườn.</summary>

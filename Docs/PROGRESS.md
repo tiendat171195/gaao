@@ -1329,6 +1329,10 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **25/12/2026 — Bé tự ngủ ở đâu cũng được trong vườn; gõ 2 lần vào chòi mới vào chòi** (Dat; GDD G82, phim `Docs/art/43_ngu_ngoai_vuon.gif`)
+  - Bộ não chọn chỗ ngủ (cỏ, bóng cây, ghế gỗ) theo nét riêng, thời tiết, độ mệt, chỗ quen. Mưa thì dậy sang chỗ khô ngủ tiếp. Điểm và tốc độ hồi năng lượng giữ nguyên.
+  - Thêm `Tools/GardenTapTests`: 9 test chạm thật (vườn, máy quay, chỗ đọc ngón tay, bộ não thật; thân bé rút gọn), gõ hơn 980 điểm trên hình chòi ở 5 góc máy với bé nằm khắp vườn. Test bắt được nóc khối chặn của chòi trùng khít nóc vùng chạm, đã sửa.
+  - 14 test mới ở `SleepAnywhereTests` chạy trên địa hình thật. **Chưa chạy trong Unity thật:** cần xem bé nằm sát cỏ, lên xuống ghế, và 2 lần chạm vào chòi trên máy.
 - **25/12/2026 — Bỏ mode đánh với hình nộm (Tập luyện)** (Dat: mode này không còn). GDD G81. Sảnh còn 1vs1 · Leo tháp, mục trong menu đổi tên thành Đấu trường.
 - **25/12/2026 — Sửa thẻ 1vs1 / Leo tháp bấm không ăn** (Dat báo từ bản build)
   - Nguyên nhân: lúc đổi sang thẻ giấy, 1 vòng lặp tắt luôn chỗ nhận chạm của cả 3 thẻ ở sảnh. Ảnh xem trước vẫn đúng nên không ai thấy.

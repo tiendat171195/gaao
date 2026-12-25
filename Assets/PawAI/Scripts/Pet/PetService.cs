@@ -19,6 +19,13 @@ namespace PawAI.Pet
         public PetNeeds Needs;
         public bool IsSleeping;
 
+        /// <summary>
+        /// Đang ngủ ở đâu (<see cref="PawAI.Pet.SleepPlace"/>, 25/12) + điểm bé nằm trên mặt đất: tắt game mở lại bé vẫn nằm đúng chỗ đó.
+        /// Thức = None. File cũ đang ngủ mà không có số này: hồi đó bé chỉ ngủ trong chòi (PetService.LoadOrCreate điền Hut).
+        /// </summary>
+        public SleepPlace SleepPlace;
+        public float SleepX, SleepZ;
+
         /// <summary>Sức khỏe: đồng hồ bỏ bê, giai đoạn bệnh, hồi phục (Phase 2.1).</summary>
         public PetHealth Health = new PetHealth();
 
@@ -403,6 +410,7 @@ namespace PawAI.Pet
                     return;
                 }
                 PetData pet = Current;
+                if (pet.IsSleeping && pet.SleepPlace == SleepPlace.None) pet.SleepPlace = SleepPlace.Hut;   // file trước 25/12: ngủ = trong chòi
                 double hoursAway = Math.Max(0.0, (_time.UtcNow - pet.LastSimulatedUtc).TotalHours);
                 LastAwayHours = hoursAway;
                 TickAway();
@@ -651,12 +659,15 @@ namespace PawAI.Pet
         /// Cho thú ngủ / thức. Khi ngủ, năng lượng hồi thay vì giảm. Lưu file ngay: app bị tắt đột ngột (không kịp báo ẩn app)
         /// thì lần mở sau bé vẫn đang ngủ như lúc bạn rời đi.
         /// </summary>
-        public void SetSleeping(bool sleeping)
+        public void SetSleeping(bool sleeping, SleepPlace place = SleepPlace.None, float x = 0f, float z = 0f)
         {
             RequirePet();
             Tick();
             if (!HasPet || Current.IsSleeping == sleeping) return;
             Current.IsSleeping = sleeping;
+            Current.SleepPlace = sleeping ? place : SleepPlace.None;
+            Current.SleepX = x;
+            Current.SleepZ = z;
             Save();
             _bus.Publish(new PetNeedsChanged(Current));
         }

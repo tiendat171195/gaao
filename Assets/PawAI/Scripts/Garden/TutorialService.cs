@@ -297,7 +297,7 @@ namespace PawAI.Garden
                         Target = TutorialTarget.Pet, WaitFor = TutorialSignal.Named, Dim = true,
                     };
                 case TutorialStep.Move:
-                    return Try(step, "Đi lại trong vườn", "Chạm xuống bãi cỏ, " + pet + " sẽ chạy tới chỗ đó. Chạm 2 lần vào hồ, ổ hay chòi ăn là bé tới đó tắm, ngủ, ăn. Kéo 1 ngón trên mặt đất để nhìn chỗ khác.",
+                    return Try(step, "Đi lại trong vườn", "Chạm xuống bãi cỏ, " + pet + " sẽ chạy tới chỗ đó. Chạm 2 lần vào hồ, chòi ngủ hay chòi ăn là bé tới đó tắm, ngủ, ăn. Kéo 1 ngón trên mặt đất để nhìn chỗ khác.",
                                TutorialTarget.Ground, TutorialGesture.Tap, TutorialSignal.Moved);
                 case TutorialStep.Pet:
                     return Try(step, "Vuốt ve " + pet, "Xoa qua xoa lại trên người " + pet + ": bé lim dim, gừ gừ, vui hẳn lên.",
@@ -309,7 +309,7 @@ namespace PawAI.Garden
                     return Try(step, "Tắm cho bé", "Chạm 2 lần vào hồ nước, " + pet + " sẽ chạy ra hồ tắm. Bé lấm lem, có ruồi bay quanh là cần tắm rồi.",
                                TutorialTarget.Pond, TutorialGesture.DoubleTap, TutorialSignal.Bathed);
                 case TutorialStep.Sleep:
-                    return Info(step, "Giờ đi ngủ", "Bé ngáp, mắt lờ đờ là buồn ngủ: chạm 2 lần vào ổ, bé sẽ vào ổ ngủ. Ban đêm bé tự đi ngủ sớm hơn. " +
+                    return Info(step, "Giờ đi ngủ", "Bé ngáp, mắt lờ đờ là buồn ngủ: bé tự nằm ngủ trên cỏ, dưới bóng cây hay trên ghế gỗ. Muốn bé vào chòi thì chạm 2 lần vào chòi ngủ. Ban đêm bé ngủ sớm hơn. " +
                                 "Chạm vào bé đang ngủ là bé dậy chơi tiếp.", TutorialTarget.Bed, "Tiếp");
                 case TutorialStep.Coins:
                     return Info(step, "Coin của bạn", "Coin có được từ quà mỗi ngày, kho báu, quà của bé, săn quái và các trận đấu. Chạm vào đây cũng mở được quầy hàng.",

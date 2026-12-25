@@ -104,7 +104,7 @@ namespace PawAI.Pet
         public float Restless;     // hiếu động
         public float WaterLove;    // thích nước
         public float Napper;       // mê ngủ trưa
-        public int NapSpot;        // 0 ổ, 1 ghế gỗ
+        public int NapSpot;        // chỗ ngủ ưa bẩm sinh: 0 bãi cỏ, 1 ghế gỗ (trước 25/12: 0 là ổ trong chòi)
     }
 
     /// <summary>Tâm trạng lúc này + câu bé nói về nó.</summary>

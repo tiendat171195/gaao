@@ -1,11 +1,13 @@
 using System;
+using System.Numerics;
 using PawAI.Core;
 using PawAI.Pet;
 
 namespace PawAI.Garden
 {
-    /// <summary>Wipe = chạm vào thú đang ốm (lau người). Workout = tập sức mạnh ở sân tập. Towel = tắm xong bạn lấy khăn lau khô lông (17/12).</summary>
-    public enum CareKind { Feed, Bathe, Pet, Sleep, Wake, Wipe, Workout, Rest, Towel }
+    /// <summary>Wipe = chạm vào thú đang ốm (lau người). Workout = tập sức mạnh ở sân tập. Towel = tắm xong bạn lấy khăn lau khô lông (17/12).
+    /// LieDown = bé còn tỉnh mà bạn bắt vào chòi nằm (25/12): vẫn vào, nhưng không tính là 1 giấc ngủ (không điểm chăm, giờ lớn, tình thân).</summary>
+    public enum CareKind { Feed, Bathe, Pet, Sleep, Wake, Wipe, Workout, Rest, Towel, LieDown }
 
     public enum CareResult { Ok, Refused }
 
@@ -207,18 +209,29 @@ namespace PawAI.Garden
         }
 
         /// <summary>
-        /// Thú vào ổ ngủ. Còn tỉnh táo (năng lượng cao) thì không chịu ngủ. Thú ốm thì nằm nghỉ lúc nào cũng được
-        /// và được đắp chăn (1 việc chăm kỹ).
+        /// Bé nằm xuống ngủ ở `place` (25/12: chỗ nào cũng được, mọi chỗ hồi sức và tính điểm như nhau). Còn tỉnh táo (năng lượng cao) thì
+        /// không chịu ngủ, trừ khi `forced` = người chơi chạm 2 lần vào chòi: vẫn vào nằm, nhưng không được tính là 1 giấc (LieDown).
+        /// Thú ốm nằm nghỉ lúc nào cũng được và được đắp chăn (1 việc chăm kỹ). `resume` = ngủ tiếp giấc đang dở sau khi đổi chỗ
+        /// (<see cref="Stir"/>): không tính thêm lần nào.
         /// </summary>
-        public CareResult Sleep()
+        public CareResult Sleep(SleepPlace place = SleepPlace.None, Vector2 at = default, bool forced = false, bool resume = false)
         {
             if (!_pets.HasPet) return Done(CareKind.Sleep, CareResult.Refused, "không có thú");
             bool ill = _health.IsIll;
-            if (!ill && Needs.Energy >= _cfg.NotSleepyAboveEnergy) return Done(CareKind.Sleep, CareResult.Refused, "chưa buồn ngủ");
-            _pets.SetSleeping(true);
+            bool sleepy = ill || resume || Needs.Energy < _cfg.NotSleepyAboveEnergy;
+            if (!sleepy && !forced) return Done(CareKind.Sleep, CareResult.Refused, "chưa buồn ngủ");
+            _pets.SetSleeping(true, place, at.X, at.Y);
             if (ill) _health.MarkCarefulCare(CarefulCareKind.Blanket);
+            if (resume) return CareResult.Ok;
+            if (!sleepy) return Done(CareKind.LieDown, CareResult.Ok, "chưa buồn ngủ, bạn bảo vào nằm");
             _evo.AddTraining(TrainingAxis.Care, _pets.Config.Evolution.CareSleep);
             return Done(CareKind.Sleep, CareResult.Ok, ill ? "đắp chăn" : null);
+        }
+
+        /// <summary>Đang ngủ thì lồm cồm dậy đi chỗ khác ngủ tiếp (mưa ướt, bạn bảo vào chòi): không phải thức giấc nên không báo Wake.</summary>
+        public void Stir()
+        {
+            if (_pets.HasPet && _pets.Current.IsSleeping) _pets.SetSleeping(false);
         }
 
         /// <summary>Thả thú vào sân tập: đấm hình nộm (Sức mạnh). Ốm / quá mệt / hết lượt hôm nay thì từ chối.</summary>

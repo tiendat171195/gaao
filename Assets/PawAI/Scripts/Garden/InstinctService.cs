@@ -76,6 +76,9 @@ namespace PawAI.Garden
         public Vector2? Target;
         public ZoneType Zone;
         public bool Run;
+
+        /// <summary>Đi ngủ (ngủ trưa): PetBrain hỏi <see cref="InstinctService.ChooseSleep"/> nằm đâu.</summary>
+        public bool Sleep;
         public float Linger;
         public bool LookAtPlayer;
         public IdleAct? Pose;
@@ -797,6 +800,75 @@ namespace PawAI.Garden
             return null;
         }
 
+        // ------------------------------------------------------------------ ngủ ở đâu (Dat 25/12)
+
+        /// <summary>Cỏ phẳng / cây / đồ đạc thật của vườn (GardenScene đặt khi dựng xong). null = chỉ biết bố cục khu.</summary>
+        public SleepGround Ground { get; set; }
+
+        private SleepGround _plainGround;
+        private SleepGround Lawn => Ground ?? (_plainGround ?? (_plainGround = new SleepGround(_layout)));
+
+        /// <summary>Chỗ đứng trước ghế gỗ. null = chưa có ghế.</summary>
+        public Func<Vector2?> BenchStand { get; set; }
+
+        private DateTime _rainedOutUtc = DateTime.MinValue;
+
+        /// <summary>
+        /// Bé buồn ngủ thì nằm đâu: trời (mưa tìm chỗ che, nắng gắt tìm bóng râm), độ mệt (mệt lả thì nằm gần), nét riêng (mê ghế / mê cỏ),
+        /// chỗ yêu thích, và chỗ quen ngủ ngon ("nap:*" trong trí nhớ dài hạn). Không bao giờ trả về chòi.
+        /// </summary>
+        public SleepSpot ChooseSleep(Vector2 petPos)
+        {
+            SleepSpot s = PickSleep(petPos);
+            if (s.Place != SleepPlace.None && Chance(0.5)) Jot("Mình nằm ngủ một giấc " + SleepSpots.Where(s.Place));
+            return s;
+        }
+
+        private SleepSpot PickSleep(Vector2 petPos)
+        {
+            RecallData r = Recall;
+            PetData p = _pets.Current;
+            if (p == null) return default;
+            HealthStage h = p.Health != null ? p.Health.Stage : HealthStage.Healthy;
+            PlaceMemory fav = FavoriteRules.Favorite(r);
+            var m = new SleepMind
+            {
+                PetPos = petPos, Energy = p.Needs.Energy,
+                Raining = Raining?.Invoke() ?? false, SunHeat = SunHeat?.Invoke() ?? 0f,
+                Ill = HealthRules.IsIll(h),
+                BenchLover = r?.Quirks != null && r.Quirks.NapSpot == 1,
+                Bench = BenchStand?.Invoke(),
+                Favorite = fav != null ? new Vector2(fav.X, fav.Y) : (Vector2?)null,
+                Liking = place => RecallRules.Affinity(r, NapKey(place)),
+            };
+            return SleepSpots.Choose(m, Lawn, _rng);
+        }
+
+        public static string NapKey(SleepPlace place) => "nap:" + (int)place;
+
+        /// <summary>Đang ngủ ngoài trời: mưa ướt thì trả chỗ khô để ngủ tiếp (mỗi cơn mưa tối đa 1 lần / 5 phút, không chạy đi chạy lại). null = cứ ngủ.</summary>
+        public SleepSpot? SleepDisturbed(SleepSpot now)
+        {
+            if (!SleepSpots.RainedOut(now.Place, now.At, Raining?.Invoke() ?? false, Lawn)) return null;
+            DateTime t = _time.UtcNow;
+            if ((t - _rainedOutUtc).TotalMinutes < 5) return null;
+            SleepSpot dry = PickSleep(now.At);
+            if (dry.Place == SleepPlace.None) return null;
+            _rainedOutUtc = t;
+            RecallData r = Recall;
+            if (r != null) NoteBond(RecallRules.Learn(r, NapKey(now.Place), -0.4f, Today));   // bị ướt: lần sau ngại chỗ này hơn chút
+            Jot("Đang ngủ thì mưa rơi ướt lông, mình chạy vào chỗ khô ngủ tiếp");
+            return dry;
+        }
+
+        /// <summary>Ngủ đủ giấc rồi tự dậy: chỗ này ngủ ngon, lần sau thích hơn (lâu dần thành chỗ ngủ quen của riêng bé).</summary>
+        public void SleptWell(SleepPlace place)
+        {
+            RecallData r = Recall;
+            if (r == null || place == SleepPlace.None || place == SleepPlace.Hut) return;   // chòi do bạn bảo vào, không phải bé chọn
+            NoteBond(RecallRules.Learn(r, NapKey(place), 0.5f, Today));
+        }
+
         // ------------------------------------------------------------------ tắm (17/12)
 
         /// <summary>
@@ -1011,10 +1083,9 @@ namespace PawAI.Garden
             switch (d)
             {
                 case PetDrive.Nap:
-                    bool bench = q.NapSpot == 1 && (HasBench?.Invoke() ?? false);
                     return new InstinctChoice
                     {
-                        Drive = d, Zone = bench ? ZoneType.Bench : ZoneType.Bed,
+                        Drive = d, Sleep = true,   // 25/12: nằm đâu do ChooseSleep (cỏ, bóng cây, ghế gỗ), không tự vào chòi
                         Voice = usual && Chance(0.4) ? VoiceMood.Sleepy : (VoiceMood?)null,
                     };
                 case PetDrive.WaitFood:
@@ -1494,6 +1565,9 @@ namespace PawAI.Garden
             if (k.StartsWith("food:", StringComparison.Ordinal) && int.TryParse(k.Substring(5), out int f))
                 return (like ? "Mình mê " : "Mình không thích ") + CropNames.Of((CropKind)f).ToLowerInvariant();
             if (k == "spot:" + (int)PetSpot.Pond) return like ? "Mình thích ra hồ nước" : null;
+            if (k == NapKey(SleepPlace.Grass)) return like ? "Mình thích nằm ngủ ngoài bãi cỏ" : "Ngủ ngoài bãi cỏ hay bị mưa ướt, mình ngại lắm";
+            if (k == NapKey(SleepPlace.Tree)) return like ? "Mình thích ngủ dưới bóng cây" : null;
+            if (k == NapKey(SleepPlace.Bench)) return like ? "Mình thích cuộn tròn ngủ trên ghế gỗ" : null;
             return null;
         }
 

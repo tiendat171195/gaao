@@ -302,14 +302,15 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void Sleepy_GoesToBed_AndSleeps()
+        public void Sleepy_LiesDownInTheGarden_NotInTheHut()
         {
             var f = new GardenFixture();
             f.Pets.Current.Needs.Energy = 10f;
             f.Simulate(20f);
             Assert.AreEqual(PetActivity.Sleeping, f.Brain.Activity);
             Assert.IsTrue(f.Pets.Current.IsSleeping);
-            Assert.Less(Vector2.Distance(f.Pos, f.Layout.Get(ZoneType.Bed).UsePoint), 0.5f);
+            Assert.AreEqual(SleepPlace.Grass, f.Brain.SleepingAt, "25/12 (Dat): tự ngủ ngoài vườn, không cần vào chòi");
+            Assert.Greater(Vector2.Distance(f.Pos, f.Layout.Get(ZoneType.Bed).UsePoint), 2f);
         }
 
         [Test]
@@ -445,17 +446,19 @@ namespace PawAI.Tests
             a.Pets.SetNeedForDebug(NeedType.Energy, 15f);
             a.Pets.SetNeedForDebug(NeedType.Satiety, 90f);
             a.Simulate(30f);
-            Assert.IsTrue(a.Pets.Current.IsSleeping, "buồn ngủ thì tự về ổ ngủ");
+            Assert.IsTrue(a.Pets.Current.IsSleeping, "buồn ngủ thì tự nằm ngủ");
             a.Time.Advance(TimeSpan.FromMinutes(30));
             var b = new GardenFixture(2, a.Save, a.Time);   // mở lại game: nạp từ file
             Assert.IsTrue(b.Pets.Current.IsSleeping, "trạng thái ngủ đã được lưu ngay lúc bé ngủ");
-            b.Pos = b.Layout.Get(ZoneType.Bed).UsePoint;
+            Assert.AreEqual(a.Pets.Current.SleepPlace, b.Brain.SleepingAt, "mở lại: vẫn ngủ đúng chỗ đó");
+            b.Pos = new Vector2(b.Pets.Current.SleepX, b.Pets.Current.SleepZ);
+            Assert.Less(Vector2.Distance(a.Pos, b.Pos), 0.01f);
             b.Simulate(10f);
             Assert.IsTrue(b.Pets.Current.IsSleeping, "mở lại sau 30 phút: bé vẫn đang ngủ");
             Assert.Greater(b.Pets.Current.Needs.Energy, 15f, "lúc tắt game bé vẫn ngủ: năng lượng hồi lên");
             b.Time.Advance(TimeSpan.FromHours(8));
             var c = new GardenFixture(3, a.Save, a.Time);   // mở lại sau 1 giấc dài (8 giờ sau, ban ngày)
-            c.Pos = c.Layout.Get(ZoneType.Bed).UsePoint;
+            c.Pos = b.Pos;
             c.Simulate(1f);
             Assert.IsTrue(c.Pets.Current.IsSleeping, "vừa mở: vẫn thấy bé ngủ");
             c.Simulate(c.Cfg.WakeGraceSeconds + 0.5f);
@@ -529,7 +532,7 @@ namespace PawAI.Tests
             f.Pets.Current.Needs.Energy = 30f;
             f.Pets.Current.Needs.Satiety = 90f;
             f.Simulate(25f);
-            Assert.AreEqual(PetActivity.Sleeping, f.Brain.Activity, "mệt là về ổ nằm nghỉ");
+            Assert.AreEqual(PetActivity.Sleeping, f.Brain.Activity, "mệt là tìm chỗ nằm nghỉ");
             GardenFixture c = SickFixture(130);
             Assert.AreEqual(f.Cfg.CriticalSpeedFactor, c.Brain.SpeedFactor);
         }

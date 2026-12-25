@@ -243,6 +243,7 @@ namespace UnityEngine
 
     public struct Quaternion
     {
+        public Vector3 eulerAngles { get => default; set { } }
         public float x, y, z, w;
         public Quaternion(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; }   // UnityCsReference: Runtime/Export/Math/Quaternion.cs
         public static Quaternion identity => default;
@@ -754,7 +755,7 @@ namespace UnityEngine
         public bool Raycast(Ray ray, out float enter) { enter = 0f; return false; }
     }
 
-    public struct RaycastHit { public Collider collider => null; public Vector3 point { get; set; } }
+    public struct RaycastHit { public float distance { get; set; } public Collider collider => null; public Vector3 point { get; set; } }
 
     public static class Physics
     {

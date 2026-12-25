@@ -49,5 +49,5 @@ namespace UnityEngine
 
     public static class StaticBatchingUtility { public static void Combine(GameObject root) { } public static void Combine(GameObject[] all, GameObject root) { } }
 
-    public static class Physics { public static void SyncTransforms() { } }
+    public static partial class Physics { public static void SyncTransforms() { } }
 }
