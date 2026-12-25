@@ -80,9 +80,8 @@ namespace PawAI.Core
         public static bool Memorial;
 
         /// <summary>
-        /// Sân tập sau vườn (Phase 3): 3 hình nộm (học chiêu, đấu thử 90 giây với hình nộm), nền đất nện, bé tự ra đấm hình nộm / cào
-        /// cọc. Dat 13/12 gác; Dat 16/12 bật lại: sân tập gộp với đấu trường ở sân sau, chạm hình nộm / cổng / biển mở sảnh
-        /// Tập luyện · 1vs1 · Leo tháp. Không còn tính là "gác lại". Lên Ultimate vẫn KHÔNG đòi 4 chiêu học ở sân tập như bản 13/12
+        /// Sân tập sau vườn: 3 hình nộm, nền đất nện, bé ra đấm hình nộm (Sức mạnh) / cào cọc. Dat 13/12 gác; Dat 16/12 bật lại, gộp với
+        /// đấu trường ở sân sau. Dat 25/12: mode đánh với hình nộm (Huấn luyện, Đấu thử, Sổ chiêu) đã bỏ; chạm hình nộm / cổng mở sảnh 1vs1 · Leo tháp. Không còn tính là "gác lại". Lên Ultimate vẫn KHÔNG đòi 4 chiêu học ở sân tập như bản 13/12
         /// (GameBootstrap giữ <c>EvolutionConfig.UltimateNeedsSkills</c> = false để luật tiến hóa không đổi giữa chừng).
         /// </summary>
         public static bool TrainingGround;

@@ -25,7 +25,7 @@ namespace UiPreview
             ActionMenu.Open(button, new List<ActionMenu.Item>
             {
                 new ActionMenu.Item("Cho ăn", UiIcon.Feed, null, true), new ActionMenu.Item("Trò chuyện", UiIcon.Chat, null),
-                new ActionMenu.Item("Ra ngoài", UiIcon.Outing, null), new ActionMenu.Item("Tập & đấu", UiIcon.Train, null), new ActionMenu.Item("Nhật ký", UiIcon.Book, null),
+                new ActionMenu.Item("Ra ngoài", UiIcon.Outing, null), new ActionMenu.Item("Đấu trường", UiIcon.Sword, null), new ActionMenu.Item("Nhật ký", UiIcon.Book, null),
                 new ActionMenu.Item("Hòm thư", UiIcon.Mail, null, false, true), new ActionMenu.Item("Cài đặt", UiIcon.Gear, null),
             });
         }

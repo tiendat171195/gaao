@@ -28,10 +28,10 @@ namespace UiPreview.Tests
         private static ArenaLobbyInfo Info() => new ArenaLobbyInfo
         {
             Season = "Mùa 1", Tier = "Bạc", NextTier = "Vàng", TierIndex = 1, Elo = 1142, TierFrom = 1000, TierTo = 1200, PetName = "Mochi", PetLine = "Mèo · Lửa", Power = 1286,
-            CanFight = true, TowerLine = "Tầng 13 · ★ 30", DummyLines = new[] { "a", "b", "c" }, SkillLine = "thuộc 2/4 chiêu",
+            CanFight = true, TowerLine = "Tầng 13 · ★ 30",
         };
 
-        /// <summary>Chạm nút chân mèo → Tập &amp; đấu → từng thẻ của sảnh → vào trận, toàn bằng cú chạm đúng chỗ trên màn. App (SceneFlow) không chạy ngoài Unity nên chỗ nối menu → sảnh chép theo SceneFlowHud.</summary>
+        /// <summary>Chạm nút chân mèo → Đấu trường → từng thẻ của sảnh → vào trận, toàn bằng cú chạm đúng chỗ trên màn. App (SceneFlow) không chạy ngoài Unity nên chỗ nối menu → sảnh chép theo SceneFlowHud.</summary>
         [TestCase(1080, 1920, 0, 0)]
         [TestCase(1080, 2400, 90, 40)]
         [TestCase(1536, 2048, 0, 0)]
@@ -40,12 +40,12 @@ namespace UiPreview.Tests
             Screen.Set(w, h, top, bottom);
             var log = new List<string>();
             ArenaLobby lobby = null;
-            void OpenLobby() => lobby = ArenaLobby.Open(Info(), () => log.Add("tìm trận"), () => log.Add("đấu tập"), () => log.Add("đóng"), () => log.Add("tháp"), (i, learn) => { }, () => { }, LobbyPage.Hub);
+            void OpenLobby() => lobby = ArenaLobby.Open(Info(), () => log.Add("tìm trận"), () => log.Add("đấu tập"), () => log.Add("đóng"), () => log.Add("tháp"), LobbyPage.Hub);
             GardenHud hud = GardenHud.Create();
             hud.MailPressed += () => ActionMenu.Toggle(hud.MailButton, new List<ActionMenu.Item>
             {
                 new ActionMenu.Item("Cho ăn", UiIcon.Feed, () => log.Add("ăn")), new ActionMenu.Item("Trò chuyện", UiIcon.Chat, () => log.Add("chat")), new ActionMenu.Item("Ra ngoài", UiIcon.Outing, () => log.Add("ra ngoài")),
-                new ActionMenu.Item("Tập & đấu", UiIcon.Train, OpenLobby), new ActionMenu.Item("Nhật ký", UiIcon.Book, () => log.Add("sổ")), new ActionMenu.Item("Hòm thư", UiIcon.Mail, () => log.Add("thư")),
+                new ActionMenu.Item("Đấu trường", UiIcon.Sword, OpenLobby), new ActionMenu.Item("Nhật ký", UiIcon.Book, () => log.Add("sổ")), new ActionMenu.Item("Hòm thư", UiIcon.Mail, () => log.Add("thư")),
                 new ActionMenu.Item("Cài đặt", UiIcon.Gear, () => log.Add("cài đặt")),
             });
             UiDump.Run(0.5f);
@@ -62,9 +62,10 @@ namespace UiPreview.Tests
             log.Clear();
             Assert.That(UiTap.Tap(paw));
             UiDump.Run(0.8f);
-            Assert.That(UiTap.TapText("Tập & đấu"), "menu → sảnh");
+            Assert.That(UiTap.TapText("Đấu trường"), "menu → sảnh");
             UiDump.Run(0.8f);
 
+            Assert.That(UiTap.Sees("Tập luyện"), Is.False, "mode đánh hình nộm đã bỏ (Dat 25/12)");
             Assert.That(UiTap.TapText("1vs1"), "thẻ 1vs1");
             UiDump.Run(0.8f);
             Assert.That(UiTap.Sees("ĐẤU TRƯỜNG 1VS1"));

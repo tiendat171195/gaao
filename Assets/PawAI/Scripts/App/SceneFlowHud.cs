@@ -71,7 +71,7 @@ namespace PawAI.App
                 items.Add(new ActionMenu.Item("Cho ăn", UiIcon.Feed, () => Garden?.OpenFoodMenu(), hungry));
                 if (_services.TryGet(out BrainService _)) items.Add(new ActionMenu.Item("Trò chuyện", UiIcon.Chat, OpenChat));
                 items.Add(new ActionMenu.Item("Ra ngoài", UiIcon.Outing, OpenAdventure));
-                if (Garden.ArenaTapped != null) items.Add(new ActionMenu.Item("Tập & đấu", UiIcon.Train, () => Garden?.ArenaTapped?.Invoke()));
+                if (Garden.ArenaTapped != null) items.Add(new ActionMenu.Item("Đấu trường", UiIcon.Sword, () => Garden?.ArenaTapped?.Invoke()));
                 items.Add(new ActionMenu.Item(PawAI.Core.Features.Book ? "Sổ tay" : "Nhật ký", UiIcon.Book, () => OpenPetBook()));
             }
             bool gift = _services.TryGet(out DailyService daily) && (daily.HasSomethingToClaim || daily.GiftReady);

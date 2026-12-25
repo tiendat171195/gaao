@@ -365,13 +365,11 @@ namespace PawAI.App
             GUILayout.Label(ElementSkills.ElementName(kit.Element) + (BattleSession.DebugElement.HasValue ? " (ép)" : "") +
                             ": V " + FormSkills.SpecialLabel(kit) + " · đỡ " + FormSkills.GuardLabel(kit) + " · Z " + FormSkills.UltimateLabel(kit), _small);
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Thuộc 1 chiêu", _button)) evo.LearnSkill();
             if (GUILayout.Button("Đổi hệ chiêu", _button))   // thử hiệu ứng từng hệ: theo dáng thật → Lửa → Nước → Ánh Sáng → Thép → Bóng Tối
             {
                 BattleElement? d = BattleSession.DebugElement;
                 BattleSession.DebugElement = d == null ? BattleElement.Fire : d == BattleElement.Shadow ? (BattleElement?)null : d.Value + 1;
             }
-            if (GUILayout.Button("Sổ chiêu", _button)) SceneFlow.OpenSkillBook();
             GUILayout.EndHorizontal();
         }
 
@@ -659,7 +657,7 @@ namespace PawAI.App
 
         // ------------------------------------------------------------------ tab Săn
 
-        /// <summary>Săn quái (Thám hiểm, Phase 7.2) + sân tập hình nộm. Đấu Bot chỉ hiện khi PvP bật lại.</summary>
+        /// <summary>Săn quái (Thám hiểm, Phase 7.2). Đấu Bot chỉ hiện khi PvP bật lại.</summary>
         private void DrawHunt()
         {
             Section("Săn quái");
@@ -689,9 +687,7 @@ namespace PawAI.App
                     GUILayout.EndHorizontal();
                 }
             }
-            GUILayout.BeginHorizontal();   // vào sân tập nhanh (giống chạm hình nộm)
-            if (S.Get<PetService>().HasPet && GUILayout.Button("Sân tập", _button))
-                SceneFlow.EnterBattle(PawAI.Battle.BattleMode.Training, PawAI.Battle.BotLevel.Easy);
+            GUILayout.BeginHorizontal();
             if (Features.Pvp && S.Get<PetService>().HasPet && GUILayout.Button("Đấu tập 1vs1", _button))
                 SceneFlow.EnterDuelPractice();
             GUILayout.EndHorizontal();

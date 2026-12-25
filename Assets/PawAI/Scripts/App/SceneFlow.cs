@@ -84,8 +84,8 @@ namespace PawAI.App
             // Phase 1 (Features): quầy hàng + cổng đấu trường không dựng trong vườn; gác lại thì cũng không nối lối vào
             Garden.ShopTapped = Features.Shop ? OpenShop : (Action)null;
             Garden.MailboxTapped = OpenMail;
-            // 16/12: sân tập + đấu trường gộp ở sân sau: chạm cổng / biển / hình nộm đều mở sảnh chung (Tập luyện · 1vs1 · Leo tháp)
-            Garden.ArenaTapped = Features.Pvp || Features.TrainingGround ? () => OpenArena(LobbyPage.Hub)
+            // 16/12: sân tập + đấu trường gộp ở sân sau: chạm cổng / hình nộm đều mở sảnh chung (1vs1 · Leo tháp)
+            Garden.ArenaTapped = Features.Pvp ? () => OpenArena(LobbyPage.Hub)
                                : Features.Tower ? () => OpenTower() : (Action)null;   // chỉ bật tháp: cổng mở thẳng bản đồ tháp
             Garden.AdventureTapped = OpenAdventure;
             if (Garden.Life != null && services.TryGet(out InstinctService instinct))   // bé ra cổng chờ đi dạo: chạm bé là đi
@@ -122,27 +122,14 @@ namespace PawAI.App
             }
         }
 
-        /// <summary>Chạm hình nộm ở sân tập (16/12): mở sảnh sân tập &amp; đấu trường ở trang Tập luyện.</summary>
+        /// <summary>Chạm hình nộm ở sân sau: mở sảnh đấu trường (như chạm cổng). Bé tự đấm hình nộm = chạm 2 lần vào sân.</summary>
         private static void OnDummyTapped(int level)
         {
             TipDone(TipId.Training);
-            OpenArena(LobbyPage.Training);
+            Garden?.ArenaTapped?.Invoke();
         }
 
-        /// <summary>Sảnh trang Tập luyện: Huấn luyện (học chiêu) hoặc Đấu thử 90 giây với hình nộm cấp đó.</summary>
-        private static void StartDummy(int level, bool learn)
-        {
-            TipDone(TipId.Training);
-            if (!BattleSession.CanStart(_services.Get<PetService>(), _services.Get<HealthService>(), out string reason))
-            {
-                GardenUi.Toast("Thú " + reason + ".", 2.5f);
-                return;
-            }
-            CloseLobby();
-            EnterBattle(learn ? BattleMode.Training : BattleMode.BotFight, (BotLevel)level);
-        }
-
-        /// <summary>Vào màn đấu (vườn tạm dừng), xong thì quay về vườn.</summary>
+        /// <summary>Màn đấu hình nộm kiểu cũ (<see cref="BattleScene"/>). Từ 25/12 không còn lối vào trong game (Dat: mode này đã bỏ); code giữ lại cho tới lúc dọn hẳn.</summary>
         public static void EnterBattle(BattleMode mode, BotLevel level)
         {
             if (InFight || Garden == null) return;
@@ -530,19 +517,18 @@ namespace PawAI.App
 
         private static ArenaLobby _lobby;
 
-        /// <summary>Mở sảnh sân tập &amp; đấu trường (16/12): trang chung 3 thẻ Tập luyện · 1vs1 · Leo tháp, hoặc thẳng trang 1vs1
+        /// <summary>Mở sảnh đấu trường: trang chung 2 thẻ 1vs1 · Leo tháp, hoặc thẳng trang 1vs1
         /// (huy hiệu bậc, Elo, thắng / thua, mùa, thẻ bé + nút Tìm trận / Đấu tập) như trước.</summary>
         public static void OpenArena() => OpenArena(LobbyPage.Hub);
 
         public static void OpenArena(LobbyPage page)
         {
             if (Garden == null || InFight) return;
-            if (page != LobbyPage.Training) TipDone(TipId.Arena);
+            TipDone(TipId.Arena);
             GardenUi.Close();
             if (_lobby != null) _lobby.Close();
-            _lobby = ArenaLobby.Open(LobbyInfo(), StartSearch, EnterDuelPractice, CloseLobby, Features.Tower ? () => OpenTower(-1, true) : (Action)null,
-                                     Features.TrainingGround ? StartDummy : (Action<int, bool>)null, () => { CloseLobby(); OpenSkillBook(0); }, page);
-            if (page != LobbyPage.Training) TowerArena.PrepareCourt();   // dựng sẵn sới 1vs1 ở luồng nền: bấm đấu là vào liền
+            _lobby = ArenaLobby.Open(LobbyInfo(), StartSearch, EnterDuelPractice, CloseLobby, Features.Tower ? () => OpenTower(-1, true) : (Action)null, page);
+            TowerArena.PrepareCourt();   // dựng sẵn sới 1vs1 ở luồng nền: bấm đấu là vào liền
         }
 
         private static void CloseLobby()
@@ -566,7 +552,7 @@ namespace PawAI.App
                 server = online.State == OnlineState.Online ? "Máy chủ: đã nối · " + online.Name
                        : online.State == OnlineState.Connecting ? "Máy chủ: đang nối..." : "Máy chủ: chưa nối được";
             bool can = RankService.CanPlayRanked(pets, _services.Get<HealthService>(), out string reason);
-            bool trainable = BattleSession.CanStart(pets, _services.Get<HealthService>(), out string trainWhy);
+            bool fit = BattleSession.CanStart(pets, _services.Get<HealthService>(), out string unfit);
             BattleKit kit = BattleSession.KitOf(evo);
             return new ArenaLobbyInfo
             {
@@ -588,31 +574,10 @@ namespace PawAI.App
                 CanFight = can,
                 Cant = reason,
                 TowerLine = Features.Tower && _services.TryGet(out TowerService tower) ? "Tầng " + tower.NextFloor + " · ★ " + tower.TotalStars : null,
-                Training = Features.TrainingGround,
                 Pvp = Features.Pvp,
-                DummyLines = DummyLines(cfg),
-                SkillLine = SkillLine(evo),
-                CanTrain = trainable,
-                CantTrain = trainWhy,
+                Fit = fit,
+                Unfit = unfit,
             };
-        }
-
-        private static string[] DummyLines(GameConfig cfg)
-        {
-            int[] wins = cfg.Economy.BotWinCoins;
-            var lines = new string[3];
-            for (int i = 0; i < 3; i++)
-                lines[i] = "Đấu thử thắng +" + (wins.Length > 0 ? wins[Mathf.Clamp(i, 0, wins.Length - 1)] : 0) + " Coin";
-            return lines;
-        }
-
-        private static string SkillLine(EvolutionService evo)
-        {
-            bool[] m = evo.LearnedMask();
-            if (m == null || m.Length == 0) return null;
-            int n = 0;
-            foreach (bool b in m) if (b) n++;
-            return "thuộc " + n + "/" + m.Length + " chiêu";
         }
 
         private static int TierStart(RankTier t, RankConfig c) =>
