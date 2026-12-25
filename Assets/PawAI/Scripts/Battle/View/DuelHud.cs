@@ -453,7 +453,8 @@ namespace PawAI.Battle.View
         {
             new BattleUi.HowToRow(UiIcon.Paw, "Bé tự đánh", "tự áp sát, tự cào liên tục · bạn chỉ lo né và ra đòn"),
             new BattleUi.HowToRow(UiIcon.Bolt, "Vuốt", "LƯỚT NÉ theo hướng vuốt · vuốt đúng lúc hiện chữ VUỐT! = NÉ CHUẨN, đối thủ hở"),
-            new BattleUi.HowToRow(UiIcon.Up, "Vẽ hình trên thẻ", "ra đúng đòn đó · vẽ ở đâu trên màn cũng được, vẽ càng đẹp càng mạnh"),
+            new BattleUi.HowToRow(UiIcon.Up, "Vẽ hình trên lá bùa", "ra đúng đòn đó · vẽ ở đâu trên màn cũng được, vẽ càng đẹp càng mạnh"),
+            new BattleUi.HowToRow(UiIcon.Sparkle, "Chưa nhớ nét?", "chạm lá bùa hoặc kéo nó lên, rồi vẽ theo nét sáng"),
             new BattleUi.HowToRow(UiIcon.Sword, "Liên chiêu", "vẽ tiếp hình KHÁC khi thẻ còn viền vàng: mỗi lần nối đòn sau mạnh thêm"),
             new BattleUi.HowToRow(UiIcon.Star, "Tuyệt chiêu", "đầy Nộ thì vẽ (cào trúng, né chuẩn, liên chiêu đều tích Nộ)"),
         };

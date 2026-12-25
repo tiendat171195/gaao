@@ -32,6 +32,10 @@ namespace PawAI.Battle
 
         /// <summary>Vẽ chưa đủ giống mà vẫn trên mức này (và có ngoặt rõ) thì chỉ lại ấn gần giống nhất.</summary>
         public float NearScore = 0.5f;
+
+        /// <summary>Đã chọn 1 lá bùa: vẽ hình đó thì dễ tính hơn và được vẽ chậm hơn (đang lần theo nét sáng).</summary>
+        public float PickedMinScore = 0.6f;
+        public float PickedSeconds = 6f;
         public float StartDrawDegrees = 60f;
 
         /// <summary>Lấy mẫu điểm cách nhau ít nhất bấy nhiêu (đếm góc ngoặt không bị rung tay làm sai).</summary>
@@ -64,11 +68,17 @@ namespace PawAI.Battle
 
         public DuelGestureConfig Config => _c;
 
+        /// <summary>Ấn đang chọn (chạm / kéo lá bùa, None = vẽ tự do). Traced = đã lần theo trọn nét sáng: nhấc tay là ra ấn này.</summary>
+        public Shape Picked { get; set; } = Shape.None;
+        public bool Traced { get; set; }
+
+        private float DrawSeconds => Picked != Shape.None ? _c.PickedSeconds : _c.RuneSeconds;
+
         /// <summary>Đang giữ tay.</summary>
         public bool Down => _down;
 
         /// <summary>Đang vẽ ấn.</summary>
-        public bool Drawing => _down && _bend >= _c.StartDrawDegrees && _lt - _t0 <= _c.RuneSeconds;
+        public bool Drawing => _down && _bend >= _c.StartDrawDegrees && _lt - _t0 <= DrawSeconds;
 
         /// <summary>Chỗ đặt tay + chỗ ngón đang ở (màn, để vẽ vệt sáng).</summary>
         public float StartX => _x0;
@@ -203,6 +213,18 @@ namespace PawAI.Battle
             float size = Math.Max(_maxX - _minX, _maxY - _minY);
             float straight = _path > 1e-5f ? dist / _path : 1f;
             if (dt <= _c.TapSeconds && Math.Max(dist, size) <= _c.TapDistance) return DuelGesture.Tap;   // không ra đòn (ActionOf)
+            if (Picked != Shape.None && _stroke.Count >= 4)
+            {
+                GestureMatcher.Best(_stroke, new[] { Picked }, out float sure);
+                bool other = !Traced && GestureMatcher.Best(_stroke, Candidates(), out float rival) != Picked && rival >= _c.RuneMinScore;   // rõ ràng vẽ hình khác
+                if (Traced || !other && dt <= DrawSeconds && size >= _c.RuneSize && straight < _c.RuneStraight && sure >= _c.PickedMinScore)
+                {
+                    LastRune = Picked;
+                    LastScore = Math.Max(sure, _c.RuneMinScore);
+                    LastSlot = Picked == _ultRune && Picked != _skillRune ? 3 : 0;
+                    return DuelGesture.Rune;
+                }
+            }
             if (dt <= _c.RuneSeconds && size >= _c.RuneSize && straight < _c.RuneStraight && _stroke.Count >= 4)
             {
                 Shape best = GestureMatcher.Best(_stroke, Candidates(), out float score);

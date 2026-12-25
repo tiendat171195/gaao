@@ -105,6 +105,7 @@ namespace PawAI.Battle.View
                     int n = Mathf.RoundToInt(e.Amount);
                     Taught.Add(s);
                     _hud.ShapeDone(s);
+                    ClosePick();
                     if (n >= 2) _hud.Big("PHÁ " + n + " ẤN!", 0.8f);
                     FxBurst.Popup(transform, at + Vector3.up * 0.8f, ShapeLook.Word(s) + "!", ShapeLook.Of(s), 0.3f);
                     Sfx.Note(SoundId.DrawOk, n - 1, 0.42f);

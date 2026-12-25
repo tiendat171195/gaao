@@ -38,6 +38,15 @@ namespace PawAI.Battle.View
         private Text _guideLabel, _guideHow;
         private Image _guideBack;
         private float _guideT, _guideA, _guideScale = 1f;
+        // nét sáng của lá bùa vừa chọn (Dat 25/12)
+        private const float TraceSize = 400f;
+        private RectTransform _traceRoot;
+        private RuneGlyph _trace;
+        private Image _traceBack;
+        private Text _traceHow;
+        private Vector2 _traceFrom, _traceAt;
+        private float _tracePx, _traceA, _traceFly;
+        private bool _traceOn;
         private readonly List<Flash> _flashes = new List<Flash>();
         private float _runeUntil;
 
@@ -78,6 +87,18 @@ namespace PawAI.Battle.View
             _guideLabel = Ui.Fit(BattleUi.Outlined(_guideRoot, "", 40, Gold, TextAnchor.MiddleCenter, 2.5f), 22);
             Ui.Place(_guideLabel.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(520f, 56f));
             _guideRoot.gameObject.SetActive(false);
+
+            _traceRoot = Ui.Node(full, "RuneTrace");
+            _traceRoot.anchorMin = _traceRoot.anchorMax = Vector2.zero;
+            _traceRoot.sizeDelta = new Vector2(TraceSize, TraceSize);
+            _traceBack = Ui.Img(_traceRoot, UiSprites.SoftGlow(), Color.clear, "Back");
+            Ui.Stretch(_traceBack.rectTransform, -190f, -190f, -190f, -190f);
+            _trace = new RuneGlyph(_traceRoot, TraceSize, 19f, true, "Trace");
+            _trace.Lit(0f);
+            Ui.Place(_trace.Root, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(TraceSize, TraceSize));
+            _traceHow = Ui.Fit(BattleUi.Outlined(_traceRoot, "", 38, Gold, TextAnchor.MiddleCenter, 2.5f), 20);
+            Ui.Place(_traceHow.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, -66f), new Vector2(640f, 56f));
+            _traceRoot.gameObject.SetActive(false);
         }
 
         private static Image Dot(Transform parent, Sprite sprite, string name)
@@ -152,6 +173,47 @@ namespace PawAI.Battle.View
             _guideScale = 0.62f;
             _guideRoot.anchorMin = _guideRoot.anchorMax = new Vector2(0.5f, 0f);
             _guideRoot.anchoredPosition = new Vector2(0f, 690f);
+        }
+
+        // ------------------------------------------------------------------ nét sáng để vẽ theo
+
+        /// <summary>Mở nét sáng của lá bùa vừa chọn: bay ra từ lá bùa (`from`, điểm ảnh) tới chỗ vẽ.</summary>
+        public void OpenTrace(Shape s, Color tone, Vector2 from, string how)
+        {
+            _trace.Set(s, tone);
+            _trace.Lit(0f);
+            _traceHow.text = how ?? "";
+            _traceFrom = from;
+            _traceFly = 0f;
+            _traceOn = true;
+        }
+
+        /// <summary>Mỗi khung hình khi nét đang mở: tâm + cạnh khung (điểm ảnh), đã lần theo tới đâu.</summary>
+        public void SetTrace(Vector2 center, float sizePx, float progress, bool back)
+        {
+            _traceAt = center;
+            _tracePx = sizePx;
+            _trace.Lit(progress, back);
+        }
+
+        public void CloseTrace() => _traceOn = false;
+
+        public bool TraceOpen => _traceOn;
+
+        private void TickTrace(float dt, float k, float now)
+        {
+            _traceA = Mathf.MoveTowards(_traceA, _traceOn ? 1f : 0f, dt * (_traceOn ? 6f : 5f));
+            bool shown = _traceA > 0.01f;
+            if (_traceRoot.gameObject.activeSelf != shown) _traceRoot.gameObject.SetActive(shown);
+            if (!shown) return;
+            _traceFly = Mathf.Min(1f, _traceFly + dt / 0.26f);
+            float f = 1f - (1f - _traceFly) * (1f - _traceFly) * (1f - _traceFly);
+            _traceRoot.anchoredPosition = Vector2.Lerp(_traceFrom, _traceAt, f) * k;
+            _traceRoot.localScale = Vector3.one * (Mathf.Lerp(0.35f, 1f, f) * _tracePx * k / TraceSize);
+            _trace.Alpha = _traceA;
+            if (!_down) _trace.Tick(dt);   // đang vẽ thì thôi chạy mẫu, chỉ còn phần vàng theo ngón tay
+            _traceBack.color = new Color(0.12f, 0.07f, 0.03f, (0.5f + 0.05f * Mathf.Sin(now * 3f)) * _traceA);
+            _traceHow.color = new Color(Gold.r, Gold.g, Gold.b, (_down ? 0.3f : 1f) * _traceA);
         }
 
         // ------------------------------------------------------------------ vẽ trúng / vuốt
@@ -259,6 +321,7 @@ namespace PawAI.Battle.View
                 _guideRoot.localScale = Vector3.one * (_guideScale * (0.96f + 0.04f * _guideA));
             }
 
+            TickTrace(dt, k, now);
             for (int i = _flashes.Count - 1; i >= 0; i--)
             {
                 Flash f = _flashes[i];

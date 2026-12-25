@@ -46,8 +46,19 @@ namespace PawAI.Battle
         public int InkCount => Dry ? _inkCount : _p.Count;
         public float InkLength => Dry ? _inkLength : Length;
 
+        /// <summary>Hình người chơi đã chọn (chạm / kéo lá bùa): đọc nét thì dễ tính với hình này. Traced = đã lần theo trọn nét sáng, chắc chắn là nó.</summary>
+        public Shape Picked { get; private set; }
+        public bool Traced { get; private set; }
+
+        public void Aim(Shape picked, bool traced)
+        {
+            Picked = picked;
+            Traced = traced && picked != Shape.None;
+        }
+
         public void Clear()
         {
+            Aim(Shape.None, false);
             _p.Clear();
             _seen.Clear();
             Length = 0f;
@@ -61,6 +72,7 @@ namespace PawAI.Battle
             for (int i = 0; i < o._seen.Count; i++) _seen.Add(o._seen[i]);
             Length = o.Length;
             Dry = o.Dry;
+            Aim(o.Picked, o.Traced);
             _inkCount = o._inkCount;
             _inkLength = o._inkLength;
         }
@@ -150,6 +162,8 @@ namespace PawAI.Battle
         /// </summary>
         public Shape Read(HuntPathConfig c, int want = 0)
         {
+            if (Traced) return Picked;
+            if (Picked != Shape.None) want = HuntGlyph.Bit(Picked);
             if (_seen.Count >= 3) return HuntGlyph.Read(_seen, c.GlyphMin, want);
             if (_p.Count < 8) return Shape.None;
             // máy nhìn xiên nên trên màn hình bề dọc của bãi ngắn lại: đo theo hình người chơi thấy

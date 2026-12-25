@@ -23,7 +23,9 @@ namespace PawAI.Battle.View
         private Image _start, _startRing;
         private List<GPoint> _path;
         private Color _color = Color.white;
-        private float _t, _alpha = 1f;
+        private float _t, _alpha = 1f, _lit = -1f;
+        private bool _litBack;
+        private readonly List<float> _at = new List<float>();   // cuối mỗi khúc nằm ở đâu dọc nét (0..1)
         private Shape _shape = Shape.None;
 
         /// <param name="size">cạnh khung (đơn vị UI)</param>
@@ -65,6 +67,15 @@ namespace PawAI.Battle.View
                 _alpha = value;
                 Paint();
             }
+        }
+
+        /// <summary>Phần nét ngón tay đã lần qua sáng vàng (0..1; back = lần từ cuối nét về). Chưa gọi lần nào = nét thường.</summary>
+        public void Lit(float to, bool back = false)
+        {
+            if (Mathf.Approximately(_lit, to) && _litBack == back) return;
+            _lit = to;
+            _litBack = back;
+            Paint();
         }
 
         /// <summary>Đổi ấn / màu (dựng lại nét khi đổi ấn).</summary>
@@ -120,11 +131,14 @@ namespace PawAI.Battle.View
             _glow.Clear();
             _core.Clear();
             _marks.Clear();
+            _at.Clear();
             _start = _startRing = null;
             _path = _shape == Shape.None ? null : RunePath.Fitted(_shape);
             if (_path == null || _path.Count < 2) return;
             // hình cong (U, ∞, vòng): lấy đều 26 điểm; hình gãy (V, Z, ∧...): giữ đúng các đỉnh cho góc sắc
             IList<GPoint> pts = _path.Count > 7 ? (IList<GPoint>)RunePath.Even(_path, 26) : _path;
+            if (_lit >= 0f) pts = RunePath.Even(_path, 41);   // nét để lần theo: chia đều cho phần sáng chạy mượt
+            for (int i = 1; i < pts.Count; i++) _at.Add((i - 0.5f) / (pts.Count - 1));
             for (int i = 1; i < pts.Count; i++) Segment(pts[i - 1], pts[i], _thick * 2.8f, _glow, "Glow");
             for (int i = 1; i < pts.Count; i++) Segment(pts[i - 1], pts[i], _thick, _core, "Core");
             if (!_decor) return;
@@ -185,8 +199,12 @@ namespace PawAI.Battle.View
 
         private void Paint()
         {
-            foreach (Image i in _glow) i.color = new Color(_color.r, _color.g, _color.b, 0.32f * _alpha);
-            foreach (Image i in _core) i.color = new Color(1f, 1f, 1f, 0.92f * _alpha);
+            for (int i = 0; i < _core.Count; i++)
+            {
+                bool lit = _lit > 0f && (_litBack ? 1f - _at[i] : _at[i]) <= _lit;
+                _glow[i].color = lit ? new Color(1f, 0.76f, 0.2f, 0.5f * _alpha) : new Color(_color.r, _color.g, _color.b, 0.32f * _alpha);
+                _core[i].color = lit ? new Color(1f, 0.9f, 0.45f, _alpha) : new Color(1f, 1f, 1f, 0.92f * _alpha);
+            }
             foreach (Image i in _marks)
                 if (i != _startRing)
                     i.color = i == _start ? new Color(0.45f, 1f, 0.6f, _alpha) : new Color(1f, 0.95f, 0.75f, 0.95f * _alpha);

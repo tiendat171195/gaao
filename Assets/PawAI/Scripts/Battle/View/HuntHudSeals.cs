@@ -33,10 +33,10 @@ namespace PawAI.Battle.View
             public RectTransform Root, Badge;
             public SkillFace Face;
             public Image Glow, Cooldown;
-            public float Tilt;
+            public CardMotion Move;
             public Text Name, Count, Left;
             public UiBar Bar;
-            public float Flash, Shake;
+            public float Flash;
             public int Waiting = -1, Seconds, State = -9;
         }
 
@@ -66,7 +66,6 @@ namespace PawAI.Battle.View
                 Color tone = ShapeLook.Of(s);
                 var c = new Chip { Root = Ui.Node(_safe, "Shape" + s) };
                 Ui.Place(c.Root, new Vector2(0.5f, 0f), new Vector2((i - 2f) * (Wide + Gap), 218f - (i - 2) * (i - 2) * (3.5f)), new Vector2(Wide, High));
-                c.Tilt = (2f - i) * 2.4f;   // xòe nhẹ như xấp bùa cầm tay
                 c.Face = new SkillFace(c.Root, new Vector2(Wide, High), tone, 29);
                 c.Face.SetShape(s);
                 c.Glow = c.Face.Glow;
@@ -85,6 +84,7 @@ namespace PawAI.Battle.View
                     c.Bar = Ui.Bar(c.Root, new Vector2(Wide - 44f, 8f), tone, new Color(0f, 0f, 0f, 0.4f), false, "LoopBar");
                     Ui.Place((RectTransform)c.Bar.transform, new Vector2(0.5f, 0f), new Vector2(0f, 11f), new Vector2(Wide - 44f, 8f));
                 }
+                c.Move = new CardMotion(c.Root, (2f - i) * 2.4f, tone);   // xòe nhẹ như xấp bùa cầm tay
                 _chips[s] = c;
             }
 
@@ -217,11 +217,33 @@ namespace PawAI.Battle.View
             if (n > 0) c.Count.text = "x" + n;
         }
 
-        /// <summary>Vừa vẽ đúng hình: thẻ nảy.</summary>
+        /// <summary>Vừa vẽ đúng hình: lá bùa phóng to để biết vừa ra chiêu nào.</summary>
         public void ShapeDone(Shape s)
         {
-            if (_chips.TryGetValue(s, out Chip c)) c.Flash = 0.4f;
+            if (!_chips.TryGetValue(s, out Chip c)) return;
+            c.Flash = 0.4f;
+            c.Move.Cheer();
         }
+
+        /// <summary>Lá bùa đang được chọn (None = không có).</summary>
+        public void Pick(Shape s)
+        {
+            foreach (KeyValuePair<Shape, Chip> kv in _chips) kv.Value.Move.Picked = kv.Key == s;
+        }
+
+        /// <summary>Kéo lá bùa theo ngón tay, `by` tính bằng điểm ảnh.</summary>
+        public void DragChip(Shape s, Vector2 by)
+        {
+            if (_chips.TryGetValue(s, out Chip c)) c.Move.Drag(by * (_canvas.scaleFactor > 0f ? 1f / _canvas.scaleFactor : 1f));
+        }
+
+        public void DropChip()
+        {
+            foreach (KeyValuePair<Shape, Chip> kv in _chips) kv.Value.Move.Drop();
+        }
+
+        /// <summary>Giữa lá bùa (điểm ảnh): nét sáng bay ra từ đây.</summary>
+        public Vector2 ChipCenter(Shape s) => _chips.TryGetValue(s, out Chip c) ? RectTransformUtility.WorldToScreenPoint(null, c.Move.Slot.position) : Vector2.zero;
 
         /// <summary>Hình này còn hồi mấy giây (0 = sẵn sàng) + phần còn lại 0..1.</summary>
         public void SetCooldown(Shape s, float left, float left01)
@@ -238,14 +260,14 @@ namespace PawAI.Battle.View
         /// <summary>Vẽ ra hình đang hồi: thẻ lắc.</summary>
         public void ShapeWait(Shape s)
         {
-            if (_chips.TryGetValue(s, out Chip c)) c.Shake = 0.35f;
+            if (_chips.TryGetValue(s, out Chip c)) c.Move.Shake();
         }
 
         /// <summary>Thẻ hình dưới ngón tay (None = không trúng thẻ nào).</summary>
         public Shape ChipAt(Vector2 screen)
         {
             foreach (KeyValuePair<Shape, Chip> kv in _chips)
-                if (RectTransformUtility.RectangleContainsScreenPoint(kv.Value.Root, screen, null)) return kv.Key;
+                if (RectTransformUtility.RectangleContainsScreenPoint(kv.Value.Move.Slot, screen, null)) return kv.Key;
             return Shape.None;
         }
 
@@ -285,12 +307,13 @@ namespace PawAI.Battle.View
                 Chip c = kv.Value;
                 c.Flash = Mathf.Max(0f, c.Flash - dt);
                 float hot = kv.Key == Shape.Circle && _loopUlt ? 1f : c.Waiting > 0 ? 0.75f : 0f;
-                c.Shake = Mathf.Max(0f, c.Shake - dt);
-                c.Root.localRotation = Quaternion.Euler(0f, 0f, c.Tilt + Mathf.Sin(c.Shake * 60f) * 9f * c.Shake / 0.35f);
-                c.Root.localScale = Vector3.one * (1f + 0.4f * c.Flash + 0.05f * hot * beat);
+                c.Move.Tick(dt, 1f + 0.05f * hot * beat + (c.Move.Cheer01 > 0f ? 0f : 0.4f * c.Flash));
+                if (c.Move.Picked) hot = 1f;
+                float cheer = c.Move.Cheer01;
+                c.Face.Flash.color = new Color(1f, 0.97f, 0.8f, 0.75f * Mathf.Clamp01((cheer - 0.72f) / 0.28f));
                 Color g = kv.Key == Shape.Circle && _loopUlt ? RageColor : ShapeLook.Of(kv.Key);
-                c.Glow.color = new Color(g.r, g.g, g.b, Mathf.Clamp01(c.Flash * 2.2f + hot * (0.45f + 0.4f * beat)));
-                float on = _storming ? 0.4f : hot > 0f || c.Flash > 0f ? 1f : 0.9f;   // không con nào chờ hình này: nét nhạt bớt
+                c.Glow.color = new Color(g.r, g.g, g.b, Mathf.Clamp01(c.Flash * 2.2f + cheer + hot * (0.45f + 0.4f * beat)));
+                float on = _storming ? 0.4f : hot > 0f || c.Flash > 0f || cheer > 0f ? 1f : 0.9f;   // không con nào chờ hình này: nét nhạt bớt
                 c.Face.Light(on, hot > 0f ? 0.6f + 0.4f * beat : 0.25f);
             }
             foreach (SealTag t in _tags) t.Pop = Mathf.Max(0f, t.Pop - dt * 5f);

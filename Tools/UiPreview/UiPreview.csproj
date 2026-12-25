@@ -42,6 +42,7 @@
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/RuneGlyph.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/ShapeLook.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/SkillFace.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/View/CardMotion.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelScene*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/DuelFx*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Battle/View/TowerArena*.cs" />

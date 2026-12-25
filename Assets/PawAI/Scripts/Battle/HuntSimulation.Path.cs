@@ -178,7 +178,7 @@ namespace PawAI.Battle
 
         private bool Quick(HuntStroke s, float seconds) => seconds <= _path.FlickSeconds && s.Straight01 >= _path.FlickStraight;
 
-        private Shape ShapeOf(HuntStroke s, float seconds) => Quick(s, seconds) ? Shape.None : s.Read(_path, Wanted);
+        private Shape ShapeOf(HuntStroke s, float seconds) => !s.Traced && Quick(s, seconds) ? Shape.None : s.Read(_path, Wanted);
 
         /// <summary>Bé đang đứng trong vùng đỏ của con nào đó sắp ra đòn.</summary>
         private bool Threatened()

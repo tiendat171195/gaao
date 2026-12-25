@@ -29,6 +29,7 @@ namespace PawAI.Battle.View
             public Color Tone;
             public bool Locked = true, Ready;
             public float Pop, Hit;
+            public CardMotion Move;
         }
 
         public const int Chips = 4;
@@ -139,7 +140,6 @@ namespace PawAI.Battle.View
         {
             var c = new Chip { Tone = tone, Root = Ui.Node(_safe, "Chip" + i) };
             Ui.Place(c.Root, new Vector2(0.5f, 0f), new Vector2((i - 1.5f) * (CardW + CardGap), CardY), new Vector2(CardW, CardH));
-            c.Root.localRotation = Quaternion.Euler(0f, 0f, (1.5f - i) * 2.2f);
             c.Face = new SkillFace(c.Root, new Vector2(CardW - 26f, CardH), tone, 28);
             c.Glow = c.Face.Glow;
             c.Rim = c.Face.Rim;
@@ -150,6 +150,7 @@ namespace PawAI.Battle.View
             Ui.Place(c.Icon.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 24f), new Vector2(62f, 62f));
             c.Lock = Ui.Fit(Ui.Label(c.Root, "", 24, UiTheme.OnWood, TextAnchor.MiddleCenter, true), 11);
             Ui.Place(c.Lock.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 42f), new Vector2(CardW - 40f, 34f));
+            c.Move = new CardMotion(c.Root, (1.5f - i) * 2.2f, tone);
             foreach (Graphic g in c.Root.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
             return c;
         }
@@ -160,7 +161,7 @@ namespace PawAI.Battle.View
         public void SetChipRune(int slot, Shape s, Color tone)
         {
             Chip c = _chips[slot];
-            c.Tone = tone;
+            c.Tone = c.Move.Tone = tone;
             c.Face.SetTone(tone);
             c.Face.SetShape(s);
         }
@@ -186,6 +187,51 @@ namespace PawAI.Battle.View
             _chips[slot].Hit = 1f;
             _chips[slot].Pop = 1f;
         }
+
+        /// <summary>Nét vừa vẽ đúng chiêu này: lá bùa phóng to để biết vừa ra chiêu nào.</summary>
+        public void MatchChip(int slot)
+        {
+            if (slot >= 0 && slot < Chips) _chips[slot].Move.Cheer();
+        }
+
+        /// <summary>Chọn / vẽ trúng chiêu còn đang hồi: lá bùa lắc.</summary>
+        public void ShakeChip(int slot)
+        {
+            if (slot >= 0 && slot < Chips) _chips[slot].Move.Shake();
+        }
+
+        /// <summary>Lá bùa đang được chọn (-1 = không có).</summary>
+        public void PickChip(int slot)
+        {
+            for (int i = 0; i < Chips; i++) _chips[i].Move.Picked = i == slot;
+        }
+
+        /// <summary>Kéo lá bùa theo ngón tay, `by` tính bằng điểm ảnh.</summary>
+        public void DragChip(int slot, Vector2 by)
+        {
+            if (slot >= 0 && slot < Chips) _chips[slot].Move.Drag(by * CanvasScale);
+        }
+
+        public void DropChip()
+        {
+            foreach (Chip c in _chips) c.Move.Drop();
+        }
+
+        /// <summary>Lá bùa dưới ngón tay (-1 = không có).</summary>
+        public int ChipAt(Vector2 screen)
+        {
+            for (int i = 0; i < Chips; i++)
+                if (RectTransformUtility.RectangleContainsScreenPoint(_chips[i].Move.Slot, screen, null)) return i;
+            return -1;
+        }
+
+        public bool ChipLocked(int slot) => _chips[slot].Locked;
+
+        /// <summary>Khi nào mở ("Mở lúc Trưởng thành").</summary>
+        public string ChipUnlock(int slot) => _chips[slot].Lock.text;
+
+        /// <summary>Giữa lá bùa (điểm ảnh): nét sáng bay ra từ đây.</summary>
+        public Vector2 ChipCenter(int slot) => RectTransformUtility.WorldToScreenPoint(null, _chips[slot].Move.Slot.position);
 
         /// <summary>Lượt vuốt né: còn mấy lượt, lượt kế hồi tới đâu.</summary>
         public void SetRolls(int left, int max, float recharge01)
@@ -266,13 +312,16 @@ namespace PawAI.Battle.View
                 c.Hit = Mathf.MoveTowards(c.Hit, 0f, dt * 3.2f);
                 bool ult = i == 3 && _rageFull && !c.Locked, link = chaining && c.Ready && !c.Locked && i != _chainLast, live = c.Ready && !c.Locked;
                 float hot = ult ? 1f : link ? 0.75f : live ? 0.35f : 0f;
-                c.Root.localScale = Vector3.one * (1f + 0.14f * c.Pop * c.Pop + (ult ? 0.045f * glow : 0f));
-                Color rim = ult || link ? SwipeGold : c.Tone;
-                c.Rim.color = hot > 0f ? new Color(rim.r, rim.g, rim.b, ult || link ? 0.35f + 0.65f * glow : 0f) : Color.clear;
-                c.Glow.color = new Color(rim.r, rim.g, rim.b, ult ? 0.6f * glow : link ? 0.34f * glow : 0.55f * c.Pop);
+                float cheer = c.Move.Cheer01;
+                bool picked = c.Move.Picked;
+                c.Move.Tick(dt, 1f + (cheer > 0f ? 0f : 0.14f * c.Pop * c.Pop) + (ult ? 0.045f * glow : 0f));
+                if (picked) hot = 1f;
+                Color rim = ult || link || picked ? SwipeGold : c.Tone;
+                c.Rim.color = hot > 0f ? new Color(rim.r, rim.g, rim.b, ult || link || picked ? 0.35f + 0.65f * glow : 0f) : Color.clear;
+                c.Glow.color = new Color(rim.r, rim.g, rim.b, Mathf.Clamp01(cheer + (ult || picked ? 0.6f * glow : link ? 0.34f * glow : 0.55f * c.Pop)));
                 c.Face.Light(live ? 1f : 0.5f, c.Locked ? 0f : live ? 0.8f : 0.1f);
                 c.Name.color = new Color(1f, 1f, 1f, live ? 1f : 0.75f);
-                c.Flash.color = new Color(1f, 1f, 1f, 0.75f * c.Hit * c.Hit);
+                c.Flash.color = new Color(1f, 1f, 1f, 0.75f * Mathf.Max(c.Hit * c.Hit * (cheer > 0f ? 0.4f : 1f), Mathf.Clamp01((cheer - 0.72f) / 0.28f)));
             }
 
             _dodgePunch = Mathf.MoveTowards(_dodgePunch, _swipeOn ? 1f : 0f, dt * 7f);
