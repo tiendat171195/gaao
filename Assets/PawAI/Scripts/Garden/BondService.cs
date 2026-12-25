@@ -359,7 +359,7 @@ namespace PawAI.Garden
                 case CareKind.Wipe: Add(BondSource.Wipe, "lau người"); break;
                 case CareKind.Towel: Add(BondSource.Wipe, "lau khô sau tắm"); break;
                 case CareKind.Rest: Add(BondSource.Rest, "ngồi ghế"); break;
-                case CareKind.Workout: Add(BondSource.Workout, "sân tập"); break;
+                case CareKind.Workout: Add(BondSource.Workout, "chơi với hình nộm"); break;
                 case CareKind.Pet:   // vuốt ve liên tục: cộng nhiều nhất mỗi PetGapSeconds
                     DateTime now = _time.UtcNow;
                     if ((now - _lastPetUtc).TotalSeconds < Config.PetGapSeconds) return;

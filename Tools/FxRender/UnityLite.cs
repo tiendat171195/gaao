@@ -238,12 +238,16 @@ namespace UnityEngine
         public readonly Dictionary<string, Texture> Textures = new Dictionary<string, Texture>();
         public Material(Shader s) { }
         public void SetTexture(string n, Texture t) => Textures[n] = t;
+        public void SetFloat(string n, float v) { }
     }
+
+    public static class Screen { public static int width = 1080, height = 1920; }
 
     public sealed class Camera : Component
     {
         public static Camera main;
         public float fieldOfView = 40f;
+        public Vector3 WorldToScreenPoint(Vector3 p) => new Vector3(0f, 0f, 1f);
     }
 }
 

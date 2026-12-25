@@ -287,7 +287,7 @@ namespace PawAI.Garden
             if (Activity == PetActivity.Led) Target = _layout.Clamp(point, 0.6f);
         }
 
-        /// <summary>Thả tay khi đang kéo: thả vào hồ = đi tắm, vào ổ = đi ngủ, vào sân tập = tập, chỗ khác = đứng đó.</summary>
+        /// <summary>Thả tay khi đang kéo: thả vào hồ = đi tắm, vào ổ = đi ngủ, cạnh hình nộm = ra chơi với nó, chỗ khác = đứng đó.</summary>
         public void EndLead(Vector2 dropPoint, Vector2 petPos)
         {
             if (Activity != PetActivity.Led) return;
@@ -295,7 +295,7 @@ namespace PawAI.Garden
             ZoneType zone = _layout.ZoneAt(dropPoint);
             if (zone == ZoneType.None && BenchCenter.HasValue && Vector2.Distance(dropPoint, BenchCenter.Value) < _cfg.BenchDropRadius)
                 zone = ZoneType.Bench;   // thả lên ghế gỗ: bé ngồi nghỉ (Phase 8.4)
-            if (zone == ZoneType.TrainingGround && !Features.TrainingGround) zone = ZoneType.None;   // Phase 1 ẩn sân tập
+            if (zone == ZoneType.TrainingGround && !NearDummy(dropPoint)) zone = ZoneType.None;   // sân sau: chỉ quanh hình nộm mới là chơi với nó
             if (zone == ZoneType.Pond || zone == ZoneType.Bed || zone == ZoneType.TrainingGround || zone == ZoneType.Bench) GoUse(zone, petPos, true);
             else StartMove(PetActivity.MoveTo, _layout.Clamp(dropPoint, 0.6f), false, petPos);
             _playerHold = _cfg.PlayerHoldSeconds;
@@ -303,7 +303,7 @@ namespace PawAI.Garden
 
         /// <summary>
         /// Chạm 2 lần vào 1 chỗ (Dat, bản chạy thử 12/12, thay cho kéo bé): bé tới đó; chỗ đó là khu thì làm việc của khu
-        /// (hồ: tắm, ổ: ngủ, sân tập: tập, chòi ăn: ra ăn, ghế gỗ: ngồi nghỉ). Bé đang ngủ thì không nghe (false), như chạm đất.
+        /// (hồ: tắm, ổ: ngủ, hình nộm: cào móng / khoe chiêu, chòi ăn: ra ăn, ghế gỗ: ngồi nghỉ). Bé đang ngủ thì không nghe (false), như chạm đất.
         /// Trả khu bé sẽ dùng qua `zone` (None = chỉ đi tới đó).
         /// </summary>
         public bool CommandGoTo(Vector2 point, Vector2 petPos, out ZoneType zone)
@@ -318,15 +318,21 @@ namespace PawAI.Garden
             return true;
         }
 
-        /// <summary>Khu bé dùng được ở chỗ chạm (None = bãi cỏ): hồ, ổ, sân tập, chòi ăn, ghế gỗ.</summary>
+        /// <summary>Khu bé dùng được ở chỗ chạm (None = bãi cỏ): hồ, ổ, hình nộm, chòi ăn, ghế gỗ.</summary>
         public ZoneType ZoneAtTap(Vector2 point)
         {
             ZoneType zone = _layout.ZoneAt(point);
             GardenZone bed = _layout.Get(ZoneType.Bed);
             if (zone == ZoneType.None && bed != null && Vector2.Distance(point, bed.UsePoint) < 0.75f) return ZoneType.Bed;   // chạm đệm ngủ trước chòi
             if (zone == ZoneType.None && BenchCenter.HasValue && Vector2.Distance(point, BenchCenter.Value) < _cfg.BenchDropRadius) return ZoneType.Bench;
-            if (zone == ZoneType.TrainingGround && !Features.TrainingGround) return ZoneType.None;   // Phase 1 ẩn sân tập: chỉ đi tới đó
+            if (zone == ZoneType.TrainingGround && !NearDummy(point)) return ZoneType.None;   // sân sau: xa hình nộm (trước cổng) thì chỉ đi tới đó
             return zone == ZoneType.Pond || zone == ZoneType.Bed || zone == ZoneType.TrainingGround || zone == ZoneType.FoodHut ? zone : ZoneType.None;
+        }
+
+        private bool NearDummy(Vector2 p)
+        {
+            GardenZone yard = _layout.Get(ZoneType.TrainingGround);
+            return Features.TrainingGround && yard != null && Vector2.Distance(p, GardenSpots.Dummy(yard)) <= GardenSpots.DummyReach;
         }
 
         /// <summary>Đi tới 1 khu và dùng nó (hồ: tắm, ổ: ngủ, chòi ăn: đứng chờ). Bé đang ngủ thì không nghe (false), như chạm đất.</summary>
@@ -509,7 +515,11 @@ namespace PawAI.Garden
                     _moveTimeout -= dt;
                     if (Arrived(petPos) || _moveTimeout <= 0f)
                     {
-                        if (_followed != null && !_lingering && Activity == PetActivity.MoveTo) Linger(_followed);   // tới nơi bé tự chọn: đứng lại
+                        if (_followed != null && !_lingering && Activity == PetActivity.MoveTo)   // tới nơi bé tự chọn: đứng lại
+                        {
+                            if (_followed.Dummy && PlayDummy()) _followed = null;   // tự ra hình nộm chơi: không tính điểm tập
+                            else Linger(_followed);
+                        }
                         else SetIdle(RandomIdle());
                     }
                     break;
@@ -595,6 +605,17 @@ namespace PawAI.Garden
             StartMove(PetActivity.Wander, RandomWanderPoint(petPos), _rng.NextDouble() < 0.15, petPos);
         }
 
+        /// <summary>
+        /// Bé ra tới hình nộm thì làm gì (GardenHabits chọn: cào móng, hoặc khoe chiêu của mình khi đã có hệ). null / trả null = cào tại chỗ kiểu cũ (test).
+        /// </summary>
+        public Func<HabitPlan> DummyPlay { get; set; }
+
+        private bool PlayDummy()
+        {
+            HabitPlan plan = DummyPlay?.Invoke();
+            return plan != null && BeginHabit(plan, Target);
+        }
+
         private void UseZone(ZoneType zone)
         {
             switch (zone)
@@ -622,9 +643,10 @@ namespace PawAI.Garden
                     }
                     else SetIdle(RandomIdle());
                     break;
-                case ZoneType.TrainingGround:   // đấm hình nộm: Sức mạnh
+                case ZoneType.TrainingGround:   // chơi với hình nộm: Sức mạnh
                     if (_care.Workout() == CareResult.Ok)
                     {
+                        if (PlayDummy()) break;
                         Activity = PetActivity.Training;
                         _timer = _cfg.WorkoutSeconds;
                     }
@@ -654,7 +676,8 @@ namespace PawAI.Garden
         private void GoUse(ZoneType zone, Vector2 petPos, bool byPlayer = false)
         {
             _zoneByPlayer = byPlayer;   // bạn bảo bé đi (tắm: bạn đang ở đây, bé có thể ngồi chờ bạn lau khăn)
-            Vector2? use = zone == ZoneType.Bench ? BenchStand : _layout.Get(zone)?.UsePoint;
+            GardenZone at = _layout.Get(zone);
+            Vector2? use = zone == ZoneType.Bench ? BenchStand : zone == ZoneType.TrainingGround && at != null ? GardenSpots.DummyStand(at) : at?.UsePoint;
             if (!use.HasValue)
             {
                 SetIdle(RandomIdle());

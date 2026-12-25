@@ -142,9 +142,28 @@ namespace PawAI.Garden
         public static readonly Vector2 GardenGate = new Vector2(8.3f, -10.4f);
         public static readonly Vector2 Mailbox = new Vector2(6.6f, -11.7f);
 
-        /// <summary>Cổng đấu trường, 3 hình nộm (so với tâm sân tập).</summary>
-        public static readonly Vector2 ArenaGateOffset = new Vector2(0f, 3.4f);
-        public static readonly Vector2[] DummyOffsets = { new Vector2(-2f, 1.3f), new Vector2(0f, 2f), new Vector2(2f, 1.3f) };
+        /// <summary>Cổng thi đấu, giữa sân sau (so với tâm sân). 26/12 (Dat: "cổng thi đấu thể hiện rõ ra để dễ click"): to hơn, kéo gần lại, trước cổng để trống.</summary>
+        public static readonly Vector2 ArenaGateOffset = new Vector2(0f, 2.6f);
+
+        /// <summary>Cổng to hơn cỡ model bấy nhiêu lần (2,6 m → 3,4 m).</summary>
+        public const float ArenaGateScale = 1.3f;
+
+        /// <summary>Hình nộm (Dat 26/12: "giữ lại 1 hình nộm thôi", vật trang trí cho bé cào / khoe chiêu): lệch hẳn sang trái, không che cổng.</summary>
+        public static readonly Vector2 DummyOffset = new Vector2(-1.45f, -0.95f);
+
+        /// <summary>Hình nộm cao 1,35 m: bé chồm lên với tới bụng bao rơm.</summary>
+        public const float DummyScale = 0.66f;
+
+        /// <summary>Chạm 2 lần xuống đất cách hình nộm chừng này (m) cũng là bảo bé ra chơi với nó.</summary>
+        public const float DummyReach = 1.1f;
+
+        public static Vector2 Dummy(GardenZone yard) => yard.Center + DummyOffset;
+
+        /// <summary>Chỗ bé đứng cào hình nộm: bên phải nó, hơi ra phía trước (người chơi thấy bé nghiêng người).</summary>
+        public static Vector2 DummyStand(GardenZone yard) => Dummy(yard) + new Vector2(0.6f, -0.2f);
+
+        /// <summary>Chỗ bé đứng khoe chiêu tầm xa vào hình nộm: lùi ra cho thấy trọn chiêu (chiêu cận chiến thì đứng ở DummyStand).</summary>
+        public static Vector2 DummyShow(GardenZone yard) => Dummy(yard) + new Vector2(1.5f, -0.5f);
 
         /// <summary>Đèn nấm cạnh ổ ngủ (so với tâm ổ): góc chòi phía camera, ngoài lối vào cửa chòi.</summary>
         public static readonly Vector2 NightLampOffset = new Vector2(0.3f, -1.55f);

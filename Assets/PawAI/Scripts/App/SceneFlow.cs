@@ -58,7 +58,6 @@ namespace PawAI.App
         private static ServiceLocator _services;
 
         public static GardenScene Garden { get; private set; }
-        public static BattleScene Battle { get; private set; }
 
         /// <summary>Màn Săn quái đang mở (Thám hiểm, Phase 9.3).</summary>
         public static HuntScene Hunt { get; private set; }
@@ -70,7 +69,7 @@ namespace PawAI.App
         public static DuelScene Duel { get; private set; }
 
         /// <summary>Đang ở màn đấu / Săn quái / Đi dạo (vườn tạm dừng, các thẻ trong vườn không mở).</summary>
-        public static bool InFight => Battle != null || Hunt != null || Walking || Duel != null;
+        public static bool InFight => Hunt != null || Walking || Duel != null;
 
         /// <summary>Người chơi đang nhìn vườn: không ở màn đấu, không ở bản đồ tháp 3D (bản đồ mượn máy quay + đèn của vườn, vườn tạm dừng).</summary>
         public static bool AtGarden => Garden != null && !InFight && _towerMap == null;
@@ -80,7 +79,7 @@ namespace PawAI.App
             if (Garden != null) return;
             _services = services;
             Garden = GardenScene.Enter(services);
-            Garden.DummyTapped = OnDummyTapped;
+            Garden.DummyTapped = () => TipDone(TipId.Training);   // hình nộm: bé tự chạy ra cào móng / khoe chiêu (GardenInputRouter)
             // Phase 1 (Features): quầy hàng + cổng đấu trường không dựng trong vườn; gác lại thì cũng không nối lối vào
             Garden.ShopTapped = Features.Shop ? OpenShop : (Action)null;
             Garden.MailboxTapped = OpenMail;
@@ -122,35 +121,9 @@ namespace PawAI.App
             }
         }
 
-        /// <summary>Chạm hình nộm ở sân sau: mở sảnh đấu trường (như chạm cổng). Bé tự đấm hình nộm = chạm 2 lần vào sân.</summary>
-        private static void OnDummyTapped(int level)
-        {
-            TipDone(TipId.Training);
-            Garden?.ArenaTapped?.Invoke();
-        }
-
-        /// <summary>Màn đấu hình nộm kiểu cũ (<see cref="BattleScene"/>). Từ 25/12 không còn lối vào trong game (Dat: mode này đã bỏ); code giữ lại cho tới lúc dọn hẳn.</summary>
-        public static void EnterBattle(BattleMode mode, BotLevel level)
-        {
-            if (InFight || Garden == null) return;
-            CancelSearch();   // đang tìm trận PvP mà vào sân tập thì thôi tìm
-            var pets = _services.Get<PetService>();
-            if (!BattleSession.CanStart(pets, _services.Get<HealthService>(), out string reason))
-            {
-                GardenUi.ShowCard("Chưa vào sân tập được", "Thú " + reason + ".");
-                return;
-            }
-            GardenUi.Close();
-            GardenUi.ClearNotices();
-            PawAI.Walk.View.WalkPostcardView.HideNow();
-            Garden.SetPaused(true);
-            Battle = BattleScene.Enter(_services, mode, level, BattleClosed);
-        }
-
         /// <summary>Rời màn đấu (mọi kiểu trận): mở lại vườn, báo nhiệm vụ ngày vừa xong trong trận.</summary>
         private static void BattleClosed()
         {
-            Battle = null;
             Hunt = null;
             Walking = false;
             Duel = null;

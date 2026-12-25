@@ -571,7 +571,7 @@ namespace PawAI.Pet.View
 
         /// <summary>
         /// Ra đòn bằng tay chân theo kiểu đòn của loài: lấy đà trong `windup` giây (chạm đối thủ đúng lúc hết), giữ dáng `hold` giây
-        /// (đòn nhiều nhát / phun) rồi thu về. FighterRig vẫn lo lao tới / lùi về cả thân.
+        /// (đòn nhiều nhát / phun) rồi thu về. Màn đấu vẫn lo lao tới / lùi về cả thân.
         /// </summary>
         public void PlayAttack(AttackMotion motion, float windup, float hold = 0f)
         {

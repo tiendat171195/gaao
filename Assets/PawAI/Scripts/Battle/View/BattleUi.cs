@@ -138,26 +138,6 @@ namespace PawAI.Battle.View
             return layer.gameObject;
         }
 
-        /// <summary>Cách đánh (đấu tập / thám hiểm): 6 thao tác.</summary>
-        public static HowToRow[] FightRows() => new[]
-        {
-            new HowToRow(UiIcon.Paw, "Chạm", "cắn nhanh — chạm liên tục thành combo"),
-            new HowToRow(UiIcon.Bolt, "Giữ rồi thả", "gồng lực húc mạnh, phá được thế đỡ"),
-            new HowToRow(UiIcon.Up, "Vuốt lên", "nhảy lên rồi bổ từ trên xuống"),
-            new HowToRow(UiIcon.Shield, "Vuốt xuống", "đỡ đòn — đỡ đúng lúc là phản công"),
-            new HowToRow(UiIcon.Next, "Vuốt ngang", "né sang bên — né đẹp rồi đánh trả là chí mạng"),
-            new HowToRow(UiIcon.Sparkle, "Vẽ hình", "ra chiêu hệ; đầy Nộ thì vẽ Tuyệt chiêu"),
-        };
-
-        /// <summary>Sân tập: học chiêu theo bóng mờ.</summary>
-        public static HowToRow[] TrainingRows() => new[]
-        {
-            new HowToRow(UiIcon.Eye, "Làm theo bóng mờ", "bóng mờ giữa màn chỉ cách ra chiêu đang học"),
-            new HowToRow(UiIcon.Star, "10 chấm vàng", "làm đúng 10 lần là bé thuộc chiêu đó"),
-            new HowToRow(UiIcon.Shield, "Hình nộm vung tay", "vuốt XUỐNG để đỡ đòn"),
-            new HowToRow(UiIcon.Check, "Xong", "bấm Xong ở góc trên để về vườn"),
-        };
-
         // ------------------------------------------------------------------ thẻ kết quả
 
         /// <summary>Kiểu màu + icon huy chương theo tiêu đề: thắng = xanh lá + cúp vàng, thua = hồng + tim, hòa = xanh trời, còn lại = tím + sao.</summary>

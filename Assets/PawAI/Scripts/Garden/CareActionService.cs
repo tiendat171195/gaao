@@ -221,16 +221,17 @@ namespace PawAI.Garden
             return Done(CareKind.Sleep, CareResult.Ok, ill ? "đắp chăn" : null);
         }
 
-        /// <summary>Thả thú vào sân tập: đấm hình nộm (Sức mạnh). Ốm / quá mệt / hết lượt hôm nay thì từ chối.</summary>
+        /// <summary>Bé chơi với hình nộm ở sân sau (cào móng / khoe chiêu): cộng Sức mạnh. Ốm / quá mệt thì từ chối. Đủ điểm hôm nay rồi thì
+        /// vẫn chơi cho vui, không thêm điểm, không tốn sức, không tính tình thân / nhiệm vụ (26/12: hình nộm là đồ trang trí, chạm lúc nào bé cũng ra).</summary>
         public CareResult Workout()
         {
             WorkoutResult r = _evo.TryWorkout();
             switch (r)
             {
                 case WorkoutResult.Ok: return Done(CareKind.Workout, CareResult.Ok, null);
-                case WorkoutResult.Sick: return Done(CareKind.Workout, CareResult.Refused, "đang ốm, không tập được");
+                case WorkoutResult.Sick: return Done(CareKind.Workout, CareResult.Refused, "đang ốm, không chơi được");
                 case WorkoutResult.TooTired: return Done(CareKind.Workout, CareResult.Refused, "mệt quá");
-                case WorkoutResult.DailyLimit: return Done(CareKind.Workout, CareResult.Refused, "hôm nay tập đủ rồi");
+                case WorkoutResult.DailyLimit: return CareResult.Ok;
                 default: return Done(CareKind.Workout, CareResult.Refused, "không có thú");
             }
         }

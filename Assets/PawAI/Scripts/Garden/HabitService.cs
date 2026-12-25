@@ -80,6 +80,9 @@ namespace PawAI.Garden
         /// <summary>Choáng kiểu gì nếu chiêu có choáng (hóa đá chiếc lá, đóng băng giọt sương...).</summary>
         public StunLook StunAs;
         public bool Stuns;
+
+        /// <summary>Làm với hình nộm ở sân sau: cào vào hình nộm thay gốc cây, chiêu nhắm vào hình nộm thay chiếc lá.</summary>
+        public bool Dummy;
     }
 
     public sealed class HabitConfig
@@ -327,6 +330,25 @@ namespace PawAI.Garden
                 Stuns = spec.StunSeconds > 0f, StunAs = spec.StunAs, Voice = VoiceMood.Happy,
             };
         }
+
+        /// <summary>
+        /// Bé chơi với hình nộm (Dat 26/12: "bé ra đó thể hiện skill hoặc cào móng"): Baby / Child / Teen chưa có hệ thì cào móng;
+        /// Adult / Ultimate thì phần nhiều khoe 1 chiêu của mình vào hình nộm, thỉnh thoảng vẫn cào.
+        /// </summary>
+        public static HabitPlan DummyPlay(BattleKit kit, double rollShow, double rollSkill)
+        {
+            HabitPlan show = kit.Element != BattleElement.None && rollShow < DummyShowChance ? SkillShow(kit, rollSkill) : null;
+            if (show != null)
+            {
+                show.Dummy = true;
+                show.Upward = false;
+                show.Seconds += 3f;   // đi ra chỗ đứng khoe
+                return show;
+            }
+            return new HabitPlan { Kind = HabitKind.ClawTree, Seconds = SecondsOf(HabitKind.ClawTree), Voice = VoiceOf(HabitKind.ClawTree), Dummy = true };
+        }
+
+        public const double DummyShowChance = 0.65;
 
         /// <summary>Kiểu chiêu đánh gần (nhắm vào mục tiêu trước mặt) hay chiêu tung lên / ra xa.</summary>
         public static bool Melee(SkillLook look)

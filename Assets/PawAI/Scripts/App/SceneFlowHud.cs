@@ -105,7 +105,7 @@ namespace PawAI.App
             {
                 var evo = _services.Get<EvolutionService>();
                 // Phase 23: dòng phụ cho biết bé lớn tiếp khi nào (hoặc "chạm bé để lớn!"), thanh mảnh là vòng lớn
-                _hud.SetPet(pets.Current.Name, GrowthText.Chip(evo, SkillBook.StageName((int)evo.Stage)));
+                _hud.SetPet(pets.Current.Name, GrowthText.Chip(evo, ElementSkills.StageName((int)evo.Stage)));
                 _hud.SetGrowth(evo.NextStage == null ? -1f : (evo.IsEvolutionPending ? 1f : evo.ProgressToNext));
             }
             else

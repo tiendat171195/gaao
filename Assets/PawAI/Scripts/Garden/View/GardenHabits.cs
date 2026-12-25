@@ -146,6 +146,11 @@ namespace PawAI.Garden.View
         private PawAI.Garden.Scenery.WaterSpot _spot;
         private bool _paused, _impactDone;
 
+        /// <summary>Hình nộm ở sân sau (null = tắt): bé cào móng / khoe chiêu vào đó.</summary>
+        public Func<TrainingDummyView> Dummy { get; set; }
+
+        private TrainingDummyView _dummy;   // hình nộm của tập tính đang làm (null = gốc cây / chiếc lá như thường)
+
         /// <summary>16/12: bụi cây bé trốn được (null = vườn không có, bé đi khám phá thay).</summary>
         public Func<GardenBushes> Bushes { get; set; }
 
@@ -273,6 +278,7 @@ namespace PawAI.Garden.View
                 Abort();
                 _bound = pc;
                 if (pc != null && _habits != null) pc.SetWantsHabit(roll => _habits.Pick(roll, Random.value, Random.value));
+                if (pc != null) pc.SetDummyPlay(() => HabitService.DummyPlay(_habits?.Kit?.Invoke() ?? BattleKit.For(0, 0), Random.value, Random.value));
             }
             GardenBushes gb = Bushes?.Invoke();
             if (gb != _boundBushes)
@@ -324,7 +330,13 @@ namespace PawAI.Garden.View
             _swept = 0f;
             Phase(0);
             Vector3 pos = pc.transform.position;
+            _dummy = plan.Dummy ? Dummy?.Invoke() : null;
             Voice(plan.Voice);
+            if (_dummy != null)
+            {
+                BeginDummy(plan, pos);
+                return;
+            }
             switch (plan.Kind)
             {
                 case HabitKind.ChaseButterfly:
@@ -650,17 +662,24 @@ namespace PawAI.Garden.View
         {
             if (_phase == 0)
             {
-                pc.HabitMove(_goal, false);
-                if (pc.GroundDistance(_goal) < 0.35f || _phaseT > 6f)
+                pc.HabitMove(_goal, _dummy != null);
+                if (pc.GroundDistance(_goal) < (_dummy != null ? 0.18f : 0.35f) || _phaseT > (_dummy != null ? 2.5f : 6f))
                 {
                     Phase(1);
-                    if (sa != null) sa.PlayIdle(IdleAct.ClawTree, 3.6f);
-                    else pc.Avatar.PlayTrain(3f);
+                    _count = 0;
                 }
                 return;
             }
             pc.HabitHold(_tree);
-            if (Rate(ref _acc, 7f, dt) > 0 && _phaseT < 3.4f)   // vụn gỗ bay
+            if (_count == 0)   // 26/12: chờ bé đứng yên hẳn rồi mới chồm lên (đang bước mà bắt đầu thì động tác bị hủy, bé chỉ đứng nhìn)
+            {
+                if (_phaseT < ClawSettle) return;
+                _count = 1;
+                if (sa != null) sa.PlayIdle(IdleAct.ClawTree, ClawSeconds);
+                else pc.Avatar.PlayTrain(3f);
+            }
+            if (_dummy != null) ClawDummy(pos);
+            else if (Rate(ref _acc, 7f, dt) > 0 && _phaseT < 3.4f)   // vụn gỗ bay
             {
                 Vector3 bark = _tree + Flat(pos - _tree).normalized * 0.3f * _treeScale + Vector3.up * Random.Range(0.4f, 0.8f);
                 _g.Emit(new Glow
@@ -670,7 +689,7 @@ namespace PawAI.Garden.View
                 });
                 if (Random.value < 0.3f) Sfx.Play(SoundId.Scratch, 0.4f);
             }
-            if (_phaseT > 3.8f)
+            if (_phaseT > ClawSettle + ClawSeconds + 0.2f)
             {
                 Voice(VoiceMood.Content);
                 Done(pc);
@@ -1876,6 +1895,13 @@ namespace PawAI.Garden.View
         {
             HabitPlan p = _plan;
             Pal pal = PalOf(p.Element);
+            if (_dummy != null && !_atSpot)   // khoe vào hình nộm: lùi ra chỗ đứng khoe trước
+            {
+                pc.HabitMove(_anchor, true);
+                if (pc.GroundDistance(_anchor) >= 0.25f && _phaseT < 3f) return;
+                _atSpot = true;
+                Phase(0);
+            }
             Vector3 face = p.Upward ? pos + Flat(pc.transform.forward) * 3f : _goal;
             pc.HabitHold(face);
             switch (_phase)
@@ -1923,7 +1949,7 @@ namespace PawAI.Garden.View
         private void Impact(PetController pc, HabitPlan p, Pal pal, Vector3 pos)
         {
             Vector3 fwd = Flat(pc.transform.forward);
-            Vector3 target = p.Upward ? pc.MouthPosition + (fwd * 1.2f + Vector3.up * 1.6f) : _goal + Vector3.up * 0.15f;
+            Vector3 target = _dummy != null ? _dummy.Belly : p.Upward ? pc.MouthPosition + (fwd * 1.2f + Vector3.up * 1.6f) : _goal + Vector3.up * 0.15f;
             Vector3 right = Vector3.Cross(Vector3.up, fwd);
             switch (KindOf(p.Look))
             {
@@ -1984,6 +2010,7 @@ namespace PawAI.Garden.View
                     break;
             }
             if (_leaf != null) HitLeaf(p, pal);
+            if (_dummy != null) HitDummy(p, pal, fwd);
             Sfx.PlayVaried(p.Element == BattleElement.Fire ? SoundId.FireRoar : p.Element == BattleElement.Water ? SoundId.WaterHit : p.Element == BattleElement.Light ? SoundId.LightHit
                            : p.Element == BattleElement.Steel ? SoundId.Anvil : SoundId.DarkWhoosh, 0.35f, 0.08f);
         }
@@ -1991,6 +2018,7 @@ namespace PawAI.Garden.View
         /// <summary>Đang giữ dáng: luồng phun liên tục (hơi thở), hạt bay quanh.</summary>
         private void Sustain(PetController pc, HabitPlan p, Pal pal, Vector3 pos, float dt)
         {
+            if (_dummy != null) MoreHits(p, pal, Flat(pc.transform.forward));
             if (KindOf(p.Look) != FxKind.Stream || _phaseT > 0.9f) return;
             Vector3 fwd = Flat(pc.transform.forward);
             Vector3 dir = (p.Upward ? fwd * 0.7f + Vector3.up * 0.7f : fwd).normalized;

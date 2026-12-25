@@ -34,7 +34,7 @@ namespace PawAI.Garden
         /// <summary>Brain thêm 3: ra chỗ yêu thích cách nhau bấy nhiêu phút, nằm lại đó bấy nhiêu giây.</summary>
         public float FavSpotCooldown = 10f, FavSpotLinger = 16f;
 
-        /// <summary>Phase 26: việc theo hệ bé muốn (rình đêm, phơi nắng, vờn ở sân tập, đi một vòng canh vườn): cách nhau + đứng lại.</summary>
+        /// <summary>Phase 26: việc theo hệ bé muốn (rình đêm, phơi nắng, cào hình nộm, đi một vòng canh vườn): cách nhau + đứng lại.</summary>
         public float ProwlCooldown = 10f, SunbatheCooldown = 15f, SparCooldown = 10f, PatrolCooldown = 10f;
         public float ProwlLinger = 8f, SunbatheLinger = 14f, SparLinger = 6f, PatrolLinger = 6f;
 
@@ -91,6 +91,9 @@ namespace PawAI.Garden
 
         /// <summary>Do trời mưa / nắng mà chọn (điểm tập tính tính thưa hơn).</summary>
         public bool Weather;
+
+        /// <summary>Tới nơi thì chơi với hình nộm ở sân sau (PetBrain.DummyPlay): cào móng, có hệ thì có lúc khoe chiêu.</summary>
+        public bool Dummy;
     }
 
     /// <summary>Bé hỏi LLM tâm trạng lúc này (BrainService gửi đi): các lựa chọn + chuyện vừa xảy ra.</summary>
@@ -1062,7 +1065,7 @@ namespace PawAI.Garden
                         Drive = d, Target = Near(petPos, 1.5f), Linger = _cfg.SunbatheLinger, Pose = IdleAct.Sunbathe,
                         Voice = usual && Chance(0.3) ? VoiceMood.Content : (VoiceMood?)null,
                     };
-                case PetDrive.Spar:   // Lửa: ra sân tập cào cọc, vờn (không tính điểm tập như khi bạn dắt ra tập)
+                case PetDrive.Spar:   // Lửa: tự ra chơi với hình nộm ở sân sau (không tính điểm Sức mạnh như khi bạn bảo ra)
                 {
                     GardenZone train = _layout.Get(ZoneType.TrainingGround);
                     if (train == null || !Features.TrainingGround)   // Phase 1 ẩn sân tập: chạy tới gốc cây gần nhất cào móng
@@ -1080,10 +1083,10 @@ namespace PawAI.Garden
                             Pose = IdleAct.ClawTree, Voice = usual && Chance(0.3) ? VoiceMood.Happy : (VoiceMood?)null,
                         };
                     }
-                    if (Chance(0.5)) Jot("Mình ra sân tập cào cọc cho móng thêm sắc");
+                    if (Chance(0.5)) Jot("Mình ra cào hình nộm cho móng thêm sắc");
                     return new InstinctChoice
                     {
-                        Drive = d, Target = Near(train.UsePoint, 0.8f), Run = true, Linger = _cfg.SparLinger, Pose = IdleAct.ClawTree,
+                        Drive = d, Target = GardenSpots.DummyStand(train), Run = true, Linger = _cfg.SparLinger, Pose = IdleAct.ClawTree, Dummy = true,
                         Voice = usual && Chance(0.3) ? VoiceMood.Happy : (VoiceMood?)null,
                     };
                 }
@@ -1536,7 +1539,7 @@ namespace PawAI.Garden
                 case PetDrive.Groom: return "Mình hay liếm lông lúc " + when;
                 case PetDrive.Prowl: return "Mình hay đi rình trong vườn lúc " + when;
                 case PetDrive.Sunbathe: return "Mình hay nằm phơi nắng lúc " + when;
-                case PetDrive.Spar: return (Features.TrainingGround ? "Mình hay ra sân tập cào cọc lúc " : "Mình hay cào gốc cây mài móng lúc ") + when;
+                case PetDrive.Spar: return (Features.TrainingGround ? "Mình hay ra cào hình nộm lúc " : "Mình hay cào gốc cây mài móng lúc ") + when;
                 case PetDrive.Patrol: return "Mình hay đi một vòng canh vườn lúc " + when;
                 case PetDrive.RainPlay: return "Cứ " + when + " là mình chạy ra chơi";
                 case PetDrive.Shelter: return "Cứ " + when + " là mình chạy vào trú";

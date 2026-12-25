@@ -435,6 +435,8 @@ def main():
     }
     for name, mat in mats.items():
         import_ply(folder, name, mat, smooth=(name != "solid" or True))
+    if os.path.exists(os.path.join(folder, "scarf.ply")):
+        import_ply(folder, "scarf", mats["solid"])
     lawn = import_ply(folder, "lawn", mats["foliage"])
     if lawn is not None:
         lawn.visible_shadow = False   # game tắt đổ bóng cho thảm cỏ
