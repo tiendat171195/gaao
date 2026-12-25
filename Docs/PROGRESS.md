@@ -1329,7 +1329,7 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
-- **25/12/2026 — "Vẽ đường săn": chạm để chạy, nhận hình chuẩn hơn, hoạt cảnh nhanh gấp đôi, hồi chiêu chậm lại** (Dat: "mode pve đang k di chuyển được cũng hơi dở. Tap vào để di chuyển thì sao… detect sai… ultimate đang hơi lâu… hồi skill nhanh quá"; GDD G74, phim `Docs/art/35`):
+- **25/12/2026 — "Vẽ đường săn": chạm để chạy, nhận hình chuẩn hơn, hoạt cảnh nhanh gấp đôi, hồi chiêu chậm lại** (Dat: "mode pve đang k di chuyển được cũng hơi dở. Tap vào để di chuyển thì sao… detect sai… ultimate đang hơi lâu… hồi skill nhanh quá"; GDD G74, phim `Docs/art/35_cham_de_chay.mp4`):
   - **Chạm:** `PathTouch` (chạm hay nét), `HuntSimulation.Walk.cs` (chạy tới chỗ chạm, đuổi con được chạm, giữ chỗ). `HuntScene.Path` đọc tay, `HuntFxPath` vẽ dấu chân mèo. Bão nét mở bằng nút riêng.
   - **Nhận hình:** `HuntGlyph` thay bộ đọc cũ, làm việc trên điểm màn hình. `HandDrawn` (test) sinh nét tay nguệch ngoạc để đo.
   - **Hồi chiêu:** mỗi hình một mức hồi, thẻ hiện giây; Nộ, Bão nét, mực đầy chậm lại.
