@@ -226,7 +226,7 @@ namespace PawAI.Garden.View
                                      int highlight = -1, string highlightTag = null)
         {
             int n = names.Length;
-            const float W = 960f, Pad = 44f, TileH = 236f, Gap = 22f;
+            const float W = 960f, Pad = 44f, TileH = 244f, Gap = 22f;
             float bodyW = W - Pad * 2f;
             float bodyH = string.IsNullOrEmpty(body) ? 0f : Mathf.Clamp(Lines(body, 32, bodyW) * 32f * 1.36f + 10f, 44f, 300f);
             float head = HeadH + (bodyH > 0f ? bodyH + 18f : 0f);
@@ -264,7 +264,7 @@ namespace PawAI.Garden.View
                 Image face = Ui.Rounded(root, hot ? Prim.Hex("#FFE3A3") : UiTheme.Card, 34f, "Face");
                 face.sprite = UiSprites.Bevel();
                 Ui.Stretch(face.rectTransform, 4f, 9f, 4f, 4f);
-                Ui.Disc(face.rectTransform, icons != null && i < icons.Length ? icons[i] : UiIcon.Paw, 112f, new Vector2(0f, 1f), new Vector2(26f + 56f, -26f - 56f), hot);
+                Ui.Disc(face.rectTransform, icons != null && i < icons.Length ? icons[i] : UiIcon.Paw, 100f, new Vector2(0f, 1f), new Vector2(26f + 56f, -22f - 52f), hot);
                 Text name = Ui.Fit(Ui.Label(face.rectTransform, names[i], 42, UiTheme.Ink, TextAnchor.MiddleLeft, true), 24);
                 bool tagged = hot && !string.IsNullOrEmpty(highlightTag);
                 Ui.Place(name.rectTransform, new Vector2(0f, 1f), new Vector2(26f + 112f + 22f + (tileW - 190f) * 0.5f, tagged ? -62f : -82f), new Vector2(tileW - 190f, 70f));
@@ -278,8 +278,8 @@ namespace PawAI.Garden.View
                 if (subs != null && i < subs.Length && !string.IsNullOrEmpty(subs[i]))
                 {
                     Text sub = Ui.Fit(Ui.Label(face.rectTransform, subs[i], 28, UiTheme.InkSoft, TextAnchor.UpperLeft), 18);
-                    sub.lineSpacing = 1.02f;
-                    Ui.Stretch(sub.rectTransform, 28f, 18f, 24f, 26f + 112f + 12f);
+                    sub.lineSpacing = 1f;
+                    Ui.Stretch(sub.rectTransform, 30f, 12f, 20f, 26f + 112f + 4f);
                 }
                 var btn = root.gameObject.AddComponent<Button>();
                 btn.targetGraphic = face;

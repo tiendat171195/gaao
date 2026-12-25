@@ -54,11 +54,14 @@ namespace PawAI.Walk.View
             Ui.Stretch(_chrome);
             _chromeGroup = _chrome.gameObject.AddComponent<CanvasGroup>();
 
-            // trên cùng: tên tuyến (viên kính nhỏ, không che trời)
-            Image pill = BattleUi.Pill(_chrome, new Vector2(0.5f, 1f), new Vector2(-90f, -70f), new Vector2(640f, 84f), "Title");
-            Image leaf = Ui.Icon(pill.rectTransform, UiIcon.Leaf, Prim.Hex("#9BE07A"), 40f);
-            Ui.Place(leaf.rectTransform, new Vector2(0f, 0.5f), new Vector2(46f, 0f), new Vector2(40f, 40f));
-            _title = Ui.Fit(BattleUi.Outlined(pill.rectTransform, title, 32, UiTheme.OnWood, TextAnchor.MiddleLeft, 2f), 18);
+            // trên cùng: tên tuyến (tấm biển gỗ nhỏ, không che trời)
+            RectTransform pill = Ui.Node(_chrome, "Title");
+            Ui.Place(pill, new Vector2(0.5f, 1f), new Vector2(-90f, -70f), new Vector2(640f, 90f));
+            Ui.ShadowFor(pill, 34f, 0.3f, 6f);
+            Ui.Board(pill, 26f, "Back");
+            Image leaf = Ui.Art(pill, UiIcon.Leaf, Prim.Hex("#9BE07A"), 46f);
+            Ui.Place(leaf.rectTransform, new Vector2(0f, 0.5f), new Vector2(48f, 0f), leaf.rectTransform.sizeDelta);
+            _title = Ui.Fit(BattleUi.Outlined(pill, title, 32, UiTheme.OnWood, TextAnchor.MiddleLeft, 2f), 18);
             Ui.Stretch(_title.rectTransform, 84f, 4f, 24f, 4f);
             _titleGroup = _title.gameObject.AddComponent<CanvasGroup>();
 
@@ -140,7 +143,7 @@ namespace PawAI.Walk.View
                 Ui.Place(fresh, new Vector2(0.5f, 0f), new Vector2(i == 0 ? 43f : -43f, 34f), new Vector2(190f, 34f));
                 Image spark = Ui.Icon(fresh, UiIcon.Sparkle, UiTheme.Gold, 28f);
                 Ui.Place(spark.rectTransform, new Vector2(0f, 0.5f), new Vector2(16f, 0f), new Vector2(28f, 28f));
-                Text note = Ui.Fit(Ui.Label(fresh, "còn chốn lạ", 26, UiTheme.Gold, TextAnchor.MiddleLeft, true), 18);
+                Text note = Ui.Fit(Ui.Label(fresh, "còn chốn lạ", 26, UiTheme.LeafDeep, TextAnchor.MiddleLeft, true), 18);
                 Ui.Stretch(note.rectTransform, 40f, 0f, 0f, 0f);
                 _forkFresh[i] = fresh.gameObject;
             }

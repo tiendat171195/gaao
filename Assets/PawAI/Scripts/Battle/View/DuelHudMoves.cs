@@ -326,6 +326,10 @@ namespace PawAI.Battle.View
                 c.Flash.color = new Color(1f, 1f, 1f, 0.75f * Mathf.Max(c.Hit * c.Hit * (cheer > 0f ? 0.4f : 1f), Mathf.Clamp01((cheer - 0.72f) / 0.28f)));
             }
 
+            bool cheering = false;
+            foreach (Chip c in _chips) cheering |= c.Move.Cheer01 > 0f;
+            if (_hintT > 0f && _hintBox.gameObject.activeSelf == cheering) _hintBox.gameObject.SetActive(!cheering);   // lá bùa đang phóng to: dòng nhắc nhường chỗ
+
             _dodgePunch = Mathf.MoveTowards(_dodgePunch, _swipeOn ? 1f : 0f, dt * 7f);
             _dodge.localScale = Vector3.one * (1f + 0.12f * _dodgePunch);
             _dodgeBack.color = Color.Lerp(CardDark, new Color(0.72f, 0.5f, 0.08f, 0.95f), _dodgePunch * glow);

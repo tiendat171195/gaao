@@ -178,7 +178,7 @@ namespace PawAI.Battle.View
             Image halo = Ui.Img(vs, UiSprites.SoftGlow(), new Color(main.r, main.g, main.b, 0.7f), "Halo");
             Ui.Stretch(halo.rectTransform, -60f, -60f, -60f, -60f);
             Ui.Stretch(Ui.Img(vs, UiSprites.Dot(), main, "Rim").rectTransform, 12f, 12f, 12f, 12f);
-            Ui.Stretch(Ui.Img(vs, UiSprites.Dot(), Prim.Hex("#1C1428"), "Disc").rectTransform, 19f, 19f, 19f, 19f);
+            Ui.Stretch(Ui.Img(vs, UiSprites.Dot(), UiTheme.WoodDark, "Disc").rectTransform, 19f, 19f, 19f, 19f);
             Text vt = BattleUi.Outlined(vs, "VS", 58, main, TextAnchor.MiddleCenter, 2.5f);
             Ui.Stretch(vt.rectTransform);
             PopIn(vs.gameObject, 1.12f, 0.3f, 2.6f);
