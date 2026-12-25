@@ -133,6 +133,7 @@ namespace PawAI.Garden.View
             if (_farm != null) _farm.Paused = paused;
             if (_life != null) _life.Paused = paused;   // mưa / cầu vồng / bong bóng không theo vào màn đấu
             if (_habits != null) _habits.Paused = paused;   // vào màn đấu: thôi tập tính đang dở
+            if (paused) EndSkyShow();
             if (_bushes != null) _bushes.Paused = paused;
             if (_toiletView != null) _toiletView.Paused = paused;
             if (_photos != null) _photos.Paused = paused;
@@ -148,6 +149,29 @@ namespace PawAI.Garden.View
             if (_camCtl != null) _camCtl.enabled = !paused;
             if (Pet != null) Pet.SetPaused(paused);
             if (!paused && _camCtl != null) _camCtl.ResumeFollow();
+        }
+
+        // ------------------------------------------------------------------ pháo hoa, đèn trời (26/12)
+
+        /// <summary>
+        /// Đốt pháo hoa / thả đèn trời: hộp ở vòng lát đá giữa vườn, bé phản ứng, trời ban ngày tạm sẩm xuống, máy quay hạ xuống sau lưng bé rồi ngước
+        /// lên trời. Xong thì mọi thứ tự về như cũ; kéo / chụm màn hình giữa chừng là máy quay về ngay (pháo vẫn bắn). wish = điều ước ghi trên đèn.
+        /// </summary>
+        public void PlaySkyShow(ShopGood good, int rockets, HabitKind reaction, string wish = "")
+        {
+            ToyShowView show = _habits != null ? _habits.PlayShow(good, rockets, reaction, wish) : null;
+            if (show == null) return;
+            _dayNight.Dusk = true;
+            NVec2 foot = SkyStage.Spot - SkyStage.Away * SkyStage.Back;
+            float ground = GardenGround.Height(foot.X, foot.Y);
+            if (good == ShopGood.SkyLantern) _camCtl.PlayShot(t => SkyStage.LanternShot(t, ground, Camera.aspect), show.Seconds + 1.2f);
+            else _camCtl.PlayShot(_ => SkyStage.Fireworks(ground, Camera.aspect), show.Seconds);
+        }
+
+        private void EndSkyShow()
+        {
+            if (_habits != null) _habits.StopShow();
+            if (_dayNight != null) _dayNight.Dusk = false;
         }
 
         public static GardenScene Enter(ServiceLocator services)
@@ -450,6 +474,7 @@ namespace PawAI.Garden.View
         private void Update()
         {
             UpdatePondSound();
+            if (_dayNight.Dusk && _habits.Show == null) _dayNight.Dusk = false;   // hết pháo / đèn bay khuất: trời sáng lại
             UpdateBond(Time.deltaTime);
             if (_daily == null) return;
             if ((_dayCheck -= Time.deltaTime) <= 0f)   // để qua đêm: sang ngày mới thì đổi chỗ kho báu

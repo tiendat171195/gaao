@@ -49,5 +49,27 @@ namespace UnityEngine
 
     public static class StaticBatchingUtility { public static void Combine(GameObject root) { } public static void Combine(GameObject[] all, GameObject root) { } }
 
+    public readonly struct Plane
+    {
+        private readonly Vector3 _n, _p;
+        public Plane(Vector3 n, Vector3 p) { _n = n; _p = p; }
+        public bool Raycast(Ray r, out float d)
+        {
+            float k = Vector3.Dot(_n, r.direction);
+            d = System.MathF.Abs(k) < 1e-6f ? 0f : Vector3.Dot(_n, _p - r.origin) / k;
+            return d > 0f;
+        }
+    }
+
     public static class Physics { public static void SyncTransforms() { } }
+}
+
+namespace UnityEngine.Rendering
+{
+    public static class GraphicsSettings { public static object currentRenderPipeline => null; }
+}
+
+namespace UnityEngine.Rendering.Universal
+{
+    public sealed class UniversalRenderPipelineAsset { public float shadowDistance { get; set; } }
 }

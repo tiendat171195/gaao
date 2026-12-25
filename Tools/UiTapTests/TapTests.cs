@@ -86,6 +86,43 @@ namespace UiPreview.Tests
             Assert.That(entered, Is.EqualTo(13));
         }
 
+        /// <summary>Thẻ ghi điều ước (đèn trời): gõ rồi chạm Thả đèn thì nhận đúng chữ; để trống vẫn thả; nút X thì không thả. Cả thẻ nằm trên bàn phím.</summary>
+        [TestCase(1080, 1920, 0, 0)]
+        [TestCase(1080, 2400, 90, 40)]
+        [TestCase(1536, 2048, 0, 0)]
+        public void Wish_card_takes_the_tap_above_the_keyboard(int w, int h, int top, int bottom)
+        {
+            Screen.Set(w, h, top, bottom);
+            var got = new List<string>();
+            InputField Open()
+            {
+                GardenUi.AskWish(got.Add);
+                UiDump.Run(0.6f);
+                return UnityEngine.Object.FindObjectsByType<InputField>(FindObjectsSortMode.None).Single();
+            }
+            InputField f = Open();
+            Graphic field = UiTap.Top(UiTap.Centre((RectTransform)f.transform));
+            Assert.That(field, Is.Not.Null.And.SameAs(f.targetGraphic), "chạm ô chữ phải tới ô chữ (mở bàn phím)");
+            f.text = "Mong bé luôn khỏe";
+            UiDump.Run(0.1f);
+            Assert.That(UiTap.Sees("Còn " + (PawAI.Garden.WishRules.MaxChars - 17) + " chữ"));
+            Text go = UnityEngine.Object.FindObjectsByType<Text>(FindObjectsSortMode.None).Single(t => t.text == "Thả đèn");
+            Assert.That(UiTap.Centre(go.rectTransform).y / h, Is.GreaterThan(0.45f), "nút nằm trên vùng bàn phím");
+            Assert.That(UiTap.TapText("Thả đèn"));
+            Assert.That(got, Is.EqualTo(new[] { "Mong bé luôn khỏe" }));
+            Assert.That(GardenUi.IsOpen, Is.False);
+
+            Open();
+            Assert.That(UiTap.TapText("Thả đèn"), "để trống vẫn thả được");
+            Assert.That(got.Last(), Is.Empty);
+
+            Open();
+            Button x = UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Single(b => b.gameObject.name == "Close");
+            Assert.That(UiTap.Tap(UiTap.Centre((RectTransform)x.transform)), "nút X");
+            Assert.That(GardenUi.IsOpen, Is.False);
+            Assert.That(got.Count, Is.EqualTo(2), "đóng thẻ thì không thả");
+        }
+
         /// <summary>Chạm nhanh 2 lần vào nút chân mèo: lần 2 không được trúng nhầm mục còn đang bung ra.</summary>
         [Test]
         public void Quick_second_tap_does_not_hit_an_item()

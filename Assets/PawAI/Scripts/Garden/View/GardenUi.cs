@@ -61,6 +61,40 @@ namespace PawAI.Garden.View
         }
 
         /// <summary>
+        /// Ghi điều ước trước khi thả đèn trời (26/12, Dat). Thẻ nằm trên vì bàn phím che nửa dưới, không chặn vườn. Để trống cũng thả được (đèn trơn);
+        /// nút X = thôi, đèn còn nguyên trong túi. `release` nhận chữ người chơi gõ (WishRules.Clean làm sạch lúc viết lên đèn).
+        /// </summary>
+        public static void AskWish(Action<string> release)
+        {
+            RectTransform area = Bubble("WishPrompt", top: true);
+            if (area == null) return;
+            RectTransform card = BubbleCard(area, new Vector2(900f, 640f), top: true);
+            Head(card, "Điều ước của bạn", Close, UiIcon.Lantern);
+            InputField input = Input(card, "Mong bé luôn khỏe mạnh...", new Vector2(0f, 62f), new Vector2(780f, 176f));
+            input.characterLimit = WishRules.MaxChars;
+            input.lineType = InputField.LineType.MultiLineSubmit;   // câu dài tự xuống dòng thứ hai, Enter chỉ đóng bàn phím
+            input.textComponent.fontSize = 44;
+            if (input.placeholder is Text hint) hint.fontSize = 40;
+            Text left = Ui.Label(card, "", 28, UiTheme.InkSoft, TextAnchor.MiddleCenter);
+            Box(left, new Vector2(0f, -62f), new Vector2(780f, 44f));
+            void Count(string t)
+            {
+                int n = WishRules.Left(t);
+                left.text = string.IsNullOrEmpty(t) ? "Chữ sẽ hiện trên đèn, để trống cũng thả được" : "Còn " + n + " chữ";
+                left.color = n <= 8 ? UiTheme.HeartPink : UiTheme.InkSoft;
+            }
+            Count("");
+            input.onValueChanged.AddListener(Count);
+            Btn(card, "Thả đèn", UiStyle.Mint, new Vector2(0f, -184f), new Vector2(460f, 124f), 52, UiIcon.Lantern).onClick.AddListener(() =>
+            {
+                string wish = input.text;
+                Close();
+                release?.Invoke(wish);
+            });
+            input.ActivateInputField();
+        }
+
+        /// <summary>
         /// Mốc 5: ô trò chuyện với bé. Bong bóng nằm trên (bàn phím che nửa dưới), vườn vẫn chạm được, không chặn bé. Gõ rồi Gửi
         /// (hoặc Enter): bé kêu ngay, có LLM thì vài giây sau trả lời. 4 dòng chat gần nhất tự cập nhật; `thinking` = bé đang nghĩ.
         /// </summary>

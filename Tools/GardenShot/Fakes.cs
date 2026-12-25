@@ -67,7 +67,7 @@ namespace PawAI.Garden.View
         public bool PlaySand() => false;
     }
 
-    /// <summary>Chữ 3D trên biển: không vẽ (engine.js không có phông), chỉ giữ chỗ.</summary>
+    /// <summary>Chữ 3D: engine.js không vẽ (không có phông); Raster vẽ dòng nào có ảnh chữ viết sẵn.</summary>
     public static class MemorialView
     {
         public static TextMesh Text3D(Transform parent, Vector3 localPos, string text, float height, Color color, FontStyle style)
@@ -78,6 +78,7 @@ namespace PawAI.Garden.View
             var tm = go.AddComponent<TextMesh>();
             tm.text = text;
             tm.color = color;
+            tm.characterSize = height;   // ở đây = cỡ chữ (m), Raster đọc
             return tm;
         }
     }

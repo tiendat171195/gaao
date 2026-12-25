@@ -69,13 +69,23 @@ namespace UiPreview
             Garden("vuon_ke", h => GardenUi.ShowChoice("Thức ăn", "Bạn có 40 Coin · món nào cũng mua theo gói, cất trong túi đồ, cho ăn ở khay chòi ăn\nTúi hết đồ ăn mà hết tiền: khay vẫn có bát cứu đói (2 bát còn lại hôm nay)",
                 new[] { "Hạt · 5 bát · 20 Coin · no vừa, rẻ nhất · có 4", "Cá · 3 con · 30 Coin · no lâu, bé thích · có 0", "Táo · 4 quả · 24 Coin · ngọt, vui thêm · có 1", "Sữa · 3 chén · 27 Coin · đỡ khát · có 2", "Pate · 2 hộp · 60 Coin · no và khỏe · có 0 (thiếu Coin)", "Cháo · 2 tô · 45 Coin · dễ ăn lúc ốm · có 0 (thiếu Coin)", "Quay lại" },
                 i => { }, new[] { true, true, true, true, false, false, true }, new[] { UiIcon.Kibble, UiIcon.Fish, UiIcon.Apple, UiIcon.Milk, UiIcon.Pate, UiIcon.Porridge, UiIcon.Back }));
-            Garden("vuon_hoi", h => GardenUi.ShowChoice("Đèn trời", "Đốt ngay trong vườn cho bé xem?", new[] { "Đốt ngay", "Cất vào túi" }, i => { }, null, new[] { UiIcon.Flame, UiIcon.Bag }));
+            Garden("vuon_hoi", h => GardenUi.ShowChoice("Đèn trời", "Ghi điều ước rồi thả đèn ngay bây giờ?", new[] { "Ghi điều ước", "Cất vào túi" }, i => { }, null, new[] { UiIcon.Lantern, UiIcon.Bag }));
             Garden("vuon_3chon", h => GardenUi.ShowChoice("Ra ngoài với Mochi", "Trời đang nắng nhẹ, bé khỏe và vui.",
                 new[] { "Đi dạo · Đồi Cỏ và Suối", "Săn quái · chương 2, màn 3", "Thôi" }, i => { }));
             Garden("vuon_khay", h => GardenUi.ShowTiles("Khay đồ ăn", "Chọn món đổ vào khay cho Mochi", new[] { "Hạt", "Cá", "Táo", "Sữa" },
                 new[] { "Còn 4 bát\nNo vừa", "Hết rồi\nMua ở quầy", "Còn 1 quả\nNgọt, vui thêm", "Còn 2 chén\nĐỡ khát" }, new[] { UiIcon.Bowl, UiIcon.Fish, UiIcon.Apple, UiIcon.Milk }, i => { }, 3, "Bé đang khát"));
             Garden("vuon_chat", h => GardenUi.OpenChat("Mochi", () => new[] { "Bạn: Hôm nay con thích gì?", "Mochi: Con thích nằm cạnh hồ sen nghe nước chảy.", "Bạn: Lát nữa mình đi dạo nhé", "Mochi: Đi luôn được không ạ?" }, () => true, t => { }, new[] { "Mochi ơi", "Lại đây", "Ngồi xuống", "Meo meo", "Ngoan quá", "Chơi nhé" }));
             Garden("vuon_ten", h => GardenUi.AskName("Đặt tên cho bé nhé", t => { }));
+            Garden("vuon_uoc", h =>
+            {
+                GardenUi.AskWish(t => { });
+                foreach (InputField f in UnityEngine.Object.FindObjectsByType<InputField>(FindObjectsSortMode.None))
+                {
+                    f.placeholder.gameObject.SetActive(false);
+                    f.text = "Mong bé Mochi luôn khỏe mạnh và cả nhà bình an";
+                }
+            });
+            Garden("vuon_uoctrong", h => GardenUi.AskWish(t => { }));
             Garden("vuon_bao", h =>
             {
                 GardenUi.ShowPage("Trang nhật ký của Mochi", "Thứ Sáu 25/12 · trời nắng", "Sáng nay bạn tới sớm hơn mọi hôm. Mình được ăn cá rồi ra bãi cát cào một cái hố thật to, xong lấp lại cho đẹp. Chiều gió mát, mình nằm cạnh hồ sen ngủ quên lúc nào không biết.");

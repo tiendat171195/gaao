@@ -89,6 +89,7 @@ namespace GardenShot
             while (root != null && !Directory.Exists(Path.Combine(root, "Assets/PawAI"))) root = Path.GetDirectoryName(root);
             Models.Use(args[0], Path.Combine(root, "Assets/PawAI/Resources"));
             if (args.Contains("-walk")) return WalkPreview.Run(args);
+            if (args.Contains("-show")) return ShowPreview.Run(args);
             if (args.Contains("-arena")) return ArenaPreview.Run(args);
 
             var layout = GardenLayout.CreateDefault();

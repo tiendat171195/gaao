@@ -167,7 +167,36 @@ namespace PawAI.Garden.View
         // ------------------------------------------------------------------ ánh sáng
 
         /// <summary>Ánh sáng theo giờ, phủ mây / mưa lên nếu có thời tiết.</summary>
-        private DayLight Goal() => _weather != null ? WeatherService.Shade(_cycle.Light, _weather()) : _cycle.Light;
+        private DayLight Goal()
+        {
+            DayLight l = _cycle.Light;
+            if (_dusk && l.Night < 0.8f)   // giữ nguyên giờ (sen, chim không đổi nếp), chỉ mượn ánh sáng chập tối
+            {
+                l = l.Clone();
+                l.MoveToward(DayCycle.Sample(DuskHour, _cycle.Config), 0.96f);
+            }
+            return _weather != null ? WeatherService.Shade(l, _weather()) : l;
+        }
+
+        /// <summary>Giờ mượn ánh sáng khi trời tạm sẩm: tối đủ thấy sao, còn xanh chứ chưa đen.</summary>
+        private const float DuskHour = 20.5f;
+
+        private bool _dusk;
+
+        /// <summary>
+        /// Trời tạm sẩm xuống như chập tối (26/12: đốt pháo hoa / thả đèn ban ngày thì pháo chìm trong nền trời sáng), tắt thì sáng lại.
+        /// Chuyển mượt ~2 giây. Trời vốn đã tối thì không đổi gì.
+        /// </summary>
+        public bool Dusk
+        {
+            get => _dusk;
+            set
+            {
+                if (_dusk == value) return;
+                _dusk = value;
+                _sampleIn = 0f;
+            }
+        }
 
         private static bool Changed(DayLight a, DayLight b) =>
             Mathf.Abs(a.SunIntensity - b.SunIntensity) > 0.002f || Mathf.Abs(a.SunYaw - b.SunYaw) > 0.05f ||
