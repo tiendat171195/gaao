@@ -91,6 +91,9 @@ namespace PawAI.Garden.Scenery
 
         private readonly List<KeyValuePair<Vector2, float>> _blocked = new List<KeyValuePair<Vector2, float>>();
 
+        /// <summary>Chân các món chiếm chỗ trên mặt đất (tâm, bán kính): bụi, đá, cây, rào — bé tìm chỗ nằm ngủ thì tránh ra.</summary>
+        public IReadOnlyList<KeyValuePair<Vector2, float>> Footprints => _blocked;
+
         public SceneryPlan(GardenTerrain terrain)
         {
             Terrain = terrain;

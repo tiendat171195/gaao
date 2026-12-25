@@ -169,7 +169,7 @@ namespace PawAI.Tests
             GardenFixture night = Rested(3, 45f, () => true);
             Assert.AreEqual(night.Cfg.NightSleepyBelowEnergy, night.Brain.SleepyThreshold);
             night.Simulate(30f);
-            Assert.IsTrue(night.Pets.Current.IsSleeping, "đêm: tự về ổ ngủ");
+            Assert.IsTrue(night.Pets.Current.IsSleeping, "đêm: tự nằm ngủ");
             GardenFixture fresh = Rested(3, 80f, () => true);
             fresh.Simulate(30f);
             Assert.IsFalse(fresh.Pets.Current.IsSleeping, "đêm mà còn tỉnh táo thì chưa ngủ");
@@ -203,7 +203,7 @@ namespace PawAI.Tests
             f.Simulate(60f);
             Assert.IsFalse(f.Pets.Current.IsSleeping, "thức chơi thêm 1 lúc");
             f.Simulate(f.Cfg.NightWakeSnoozeSeconds + 20f);
-            Assert.IsTrue(f.Pets.Current.IsSleeping, "rồi lại buồn ngủ, tự về ổ");
+            Assert.IsTrue(f.Pets.Current.IsSleeping, "rồi lại buồn ngủ, tự nằm ngủ");
         }
 
         [Test]

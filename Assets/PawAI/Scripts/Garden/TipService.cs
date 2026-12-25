@@ -230,10 +230,10 @@ namespace PawAI.Garden
             bool critical = _health.Stage == HealthStage.Critical;
             if (_health.IsRecovering && done == 0)
                 return pet + " đang khỏi dần (" + (int)Math.Round(_health.RecoveryProgress01 * 100f) + "%). Mỗi nửa ngày nhớ chăm đủ 3 việc: " +
-                       "cho ăn (thành cháo), chạm 2 lần vào ổ để bé vào đắp chăn, chạm lau người, để bé khỏi hẳn.";
+                       "cho ăn (thành cháo), chạm 2 lần vào chòi ngủ để bé vào đắp chăn, chạm lau người, để bé khỏi hẳn.";
             var left = new List<string>();
             if (!_health.CarefulDone(CarefulCareKind.Porridge)) left.Add("chạm khay đồ ăn ở chòi ăn cho bé ăn cháo");
-            if (!_health.CarefulDone(CarefulCareKind.Blanket)) left.Add("chạm 2 lần vào ổ để bé vào đắp chăn");
+            if (!_health.CarefulDone(CarefulCareKind.Blanket)) left.Add("chạm 2 lần vào chòi ngủ để bé vào đắp chăn");
             if (!_health.CarefulDone(CarefulCareKind.Wipe)) left.Add("chạm hoặc xoa bé để lau người");
             string head = done == 0
                 ? pet + (critical ? " ốm nặng rồi! " : " ốm rồi! ") + "Chữa bằng 3 việc: "
@@ -254,12 +254,12 @@ namespace PawAI.Garden
                 case TipId.Night: return "Trời tối rồi! Đom đóm bay quanh vườn, ban đêm bé buồn ngủ sớm hơn và ngủ một mạch tới sáng. Chạm bé là bé dậy chơi tiếp.";
                 case TipId.Camera: return "Chụm / mở 2 ngón để phóng to thu nhỏ, xoay 2 ngón để xoay vườn, kéo 2 ngón lên xuống để đổi góc nhìn.";
                 case TipId.Pet: return "Xoa qua lại trên người bé để vuốt ve: bé lim dim, gừ gừ, vui lắm. Chạm nhẹ thì bé nhảy lên mừng.";
-                case TipId.Lead: return "Chạm 2 lần vào 1 chỗ để gọi bé tới: hồ = tắm, ổ = đi ngủ, chòi ăn = ra ăn.";
+                case TipId.Lead: return "Chạm 2 lần vào 1 chỗ để gọi bé tới: hồ = tắm, chòi ngủ = vào ngủ, chòi ăn = ra ăn.";
                 case TipId.Feed: return "Bé đói rồi! Chạm khay ăn trước nhà gỗ rồi chọn món.";
                 case TipId.Bathe: return "Bé bẩn rồi! Chạm 2 lần vào hồ (bên phải) để bé ra tắm.";
-                case TipId.Sleep: return "Bé buồn ngủ! Chạm 2 lần vào chòi ngủ cạnh nhà gỗ để bé vào ngủ.";
+                case TipId.Sleep: return "Bé buồn ngủ! Bé sẽ tự nằm ngủ ngoài vườn: trên cỏ, dưới bóng cây, trên ghế gỗ. Muốn bé vào chòi thì chạm 2 lần vào chòi ngủ cạnh nhà gỗ.";
                 case TipId.Sick:
-                    return "Bé ốm rồi! Cho ăn cháo, chạm 2 lần vào ổ để bé đắp chăn, chạm để lau người." +
+                    return "Bé ốm rồi! Cho ăn cháo, chạm 2 lần vào chòi ngủ để bé đắp chăn, chạm để lau người." +
                            (Features.Shop ? " Hoặc mua thuốc ở quầy hàng." : "");
                 case TipId.Shop: return "Quầy hàng ở góc trái phía trước vườn: đồ ăn cho khay, thuốc, vitamin, nước tăng lực, pháo hoa và đèn trời.";
                 case TipId.Training: return "Sân sau có 3 hình nộm: chạm 2 lần vào nền đất ở đó để bé ra đấm, tập Sức mạnh.";
@@ -296,7 +296,7 @@ namespace PawAI.Garden
             string away = hoursAway >= 48 ? ((int)(hoursAway / 24)) + " ngày" : ((int)Math.Round(hoursAway)) + " giờ";
             string pet = _pets.Current.Name;
             if (asleep)   // bé ngủ từ lúc bạn rời đi: nói rõ để bạn không tưởng bé chưa ngủ
-                return "Bạn vắng " + away + ". " + pet + " vẫn đang ngủ say trong ổ" +
+                return "Bạn vắng " + away + ". " + pet + " vẫn đang ngủ say " + SleepSpots.Where(_pets.Current.SleepPlace) +
                        (states.Count > 0 ? " (" + string.Join(", ", states) + ")" : "") + ". Chạm 2 lần vào bé để gọi bé dậy.";
             return states.Count == 0
                 ? "Bạn vắng " + away + ". " + pet + (_pets.Config.Needs.AwaySleeps && hoursAway >= 3

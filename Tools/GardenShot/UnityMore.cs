@@ -61,7 +61,7 @@ namespace UnityEngine
         }
     }
 
-    public static class Physics { public static void SyncTransforms() { } }
+    public static partial class Physics { public static void SyncTransforms() { } }
 }
 
 namespace UnityEngine.Rendering

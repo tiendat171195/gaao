@@ -268,6 +268,15 @@ namespace PawAI.Garden
         /// </summary>
         public float WakeGraceSeconds = 5f;
 
+        /// <summary>Bé còn tỉnh (năng lượng ≥ NotSleepyAboveEnergy) mà bạn bắt vào chòi: nằm ít nhất bấy nhiêu giây rồi mới tự dậy (25/12).</summary>
+        public float ForcedRestSeconds = 60f;
+
+        /// <summary>Tới chỗ ngủ thì đi sát điểm đã chọn chừng này (m) rồi mới nằm (đi chơi thì ArriveDistance là đủ).</summary>
+        public float LieDistance = 0.2f;
+
+        /// <summary>Ngủ ngoài trời: cứ bấy nhiêu giây bé cảm thấy trời 1 lần (mưa ướt thì dậy đi chỗ khô ngủ tiếp).</summary>
+        public float SleepFeelSeconds = 3f;
+
         /// <summary>
         /// Bé đang ngủ: chạm vào bé 1 lần chỉ làm bé cựa mình; chạm thêm trong bấy nhiêu giây mới gọi bé dậy.
         /// Chạm nhầm (vd chạm tắt dòng chữ lúc mới mở game, camera đang canh giữa bé) không làm bé thức.

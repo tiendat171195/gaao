@@ -18,7 +18,7 @@ namespace PawAI.Garden.View
 
     /// <summary>
     /// Đổi chạm / kéo thành lệnh (không có nút nào):
-    ///   chạm đất = thú chạy tới · chạm 2 lần = thú tới đó và làm việc ở đó (hồ = tắm, ổ = ngủ...) · kéo đất = kéo camera · chạm thú = bé mừng
+    ///   chạm đất = thú chạy tới · chạm 2 lần = thú tới đó và làm việc ở đó (hồ = tắm, chòi = vào ngủ...) · kéo đất = kéo camera · chạm thú = bé mừng
     ///   kéo / xoa trên người thú = vuốt ve (Phase 8.2; 12/12 thôi dắt bằng kéo)
     ///   chạm khay đồ ăn / giỏ quả cạnh khay = chọn món, bé ra ăn (17/12: bỏ kéo thả; 25/12: gộp 1 chỗ)
     ///   chạm hình nộm = vào sân tập · chạm quầy hàng = mở quầy · chạm hòm thư (cạnh cổng đấu trường) = cài đặt
@@ -347,15 +347,24 @@ namespace PawAI.Garden.View
         /// <summary>
         /// Ngón tay có chạm trúng bé không (Dat 17/12: "đánh thức cũng khó vì toàn chạm vào chòi chứ không chạm vào bé").
         /// Tia xuyên qua mọi vật (vách chòi, khối chặn NavMesh...), trúng vùng chạm của bé ở bất kỳ lớp nào là tính bé.
-        /// Bé đang ngủ trong chòi thì nới thêm: chạm gần hình bé trên màn hình (~5% chiều cao màn) cũng tính.
+        /// Bé đang ngủ thì nới thêm: chạm gần hình bé trên màn hình (~5% chiều cao màn) cũng tính.
+        /// Riêng chòi ngủ khi bé KHÔNG ở trong đó (25/12): chòi đứng chắn trước bé, hoặc chạm trúng chòi mà chỉ gần bé, thì là chạm chòi.
         /// </summary>
         private bool PetUnderFinger(Vector2 screen)
         {
             if (_pet == null || _cam == null) return false;
             int n = Physics.RaycastNonAlloc(_cam.ScreenPointToRay(screen), _hits, 200f);
+            float pet = float.MaxValue, hut = float.MaxValue;
             for (int i = 0; i < n; i++)
-                if (_hits[i].collider != null && _hits[i].collider.GetComponentInParent<PetController>() == _pet) return true;
-            if (!_pet.IsSleeping) return false;
+            {
+                Collider c = _hits[i].collider;
+                if (c == null) continue;
+                if (c.GetComponentInParent<PetController>() == _pet) pet = Mathf.Min(pet, _hits[i].distance);
+                else if (c.GetComponent<HutTapView>() != null) hut = Mathf.Min(hut, _hits[i].distance);
+            }
+            bool inHut = _pet.SleepingAt == SleepPlace.Hut;
+            if (pet < float.MaxValue) return inHut || pet < hut;
+            if (!_pet.IsSleeping || (!inHut && hut < float.MaxValue)) return false;
             Vector3 sp = _cam.WorldToScreenPoint(_pet.BodyCenter - Vector3.up * 0.25f);
             if (sp.z <= 0f) return false;
             float r = Mathf.Max(60f, Screen.height * 0.05f);
@@ -381,6 +390,11 @@ namespace PawAI.Garden.View
             if (Physics.Raycast(_cam.ScreenPointToRay(screen), out RaycastHit hit, 200f))
             {
                 _downPoint = hit.point;
+                if (hit.collider.GetComponent<HutTapView>() != null)   // chòi ngủ: góc mái nằm ngoài vòng tròn khu ngủ vẫn tính là chòi
+                {
+                    _downPoint = GardenSpots.BedCenter.ToGarden();
+                    return PointerTarget.Ground;
+                }
                 if (_pet != null && hit.collider.GetComponentInParent<PetController>() != null) return PointerTarget.Pet;
                 if (hit.collider.GetComponentInParent<FoodSourceView>() != null) return PointerTarget.FoodSource;
                 _downEgg = hit.collider.GetComponentInParent<EggView>();
@@ -509,11 +523,13 @@ namespace PawAI.Garden.View
         private float _sleepHintAt = -99f;
 
         /// <summary>Chạm đất / khay đồ ăn lúc bé ngủ: bé không dậy (chạm nhầm không phá giấc ngủ), chỉ nhắc cách gọi bé dậy.</summary>
-        private void SleepHint()
+        private void SleepHint(ZoneType zone = ZoneType.None)
         {
             if (Time.unscaledTime - _sleepHintAt < 6f) return;
             _sleepHintAt = Time.unscaledTime;
-            GardenUi.Toast("Bé đang ngủ · chạm 2 lần vào bé để gọi bé dậy", 2.5f);
+            GardenUi.Toast(zone == ZoneType.Bed && _pet.SleepingAt != SleepPlace.Hut
+                ? "Bé đang ngủ ngoài vườn · chạm 2 lần vào chòi để bé vào trong ngủ"
+                : "Bé đang ngủ · chạm 2 lần vào bé để gọi bé dậy", 2.5f);
         }
 
         private static string ZoneVerb(ZoneType zone)
@@ -521,7 +537,7 @@ namespace PawAI.Garden.View
             switch (zone)
             {
                 case ZoneType.Pond: return "Bé ra hồ tắm";
-                case ZoneType.Bed: return "Bé vào ổ ngủ";
+                case ZoneType.Bed: return "Bé vào chòi ngủ";
                 case ZoneType.FoodHut: return "Bé ra chòi ăn";
                 case ZoneType.TrainingGround: return "Bé ra sân tập";
                 case ZoneType.Bench: return "Bé ra ghế ngồi nghỉ";
@@ -529,12 +545,12 @@ namespace PawAI.Garden.View
             }
         }
 
-        /// <summary>Chạm 1 lần vào hồ / ổ / chòi ăn: nhắc chạm 2 lần để bé làm việc ở đó (thưa thôi, không lặp mỗi lần chạm).</summary>
+        /// <summary>Chạm 1 lần vào hồ / chòi ngủ / chòi ăn: nhắc chạm 2 lần để bé làm việc ở đó (thưa thôi, không lặp mỗi lần chạm).</summary>
         private void ZoneHint(ZoneType zone)
         {
             if (zone == ZoneType.None || Time.unscaledTime - _zoneHintAt < 20f) return;
             _zoneHintAt = Time.unscaledTime;
-            string verb = zone == ZoneType.Pond ? "tắm" : zone == ZoneType.Bed ? "ngủ" : zone == ZoneType.FoodHut ? "ăn" : zone == ZoneType.TrainingGround ? "tập" : "ngồi nghỉ";
+            string verb = zone == ZoneType.Pond ? "tắm" : zone == ZoneType.Bed ? "vào chòi ngủ" : zone == ZoneType.FoodHut ? "ăn" : zone == ZoneType.TrainingGround ? "tập" : "ngồi nghỉ";
             GardenUi.Toast("Chạm 2 lần vào đây để bé " + verb, 2f);
         }
 
@@ -568,7 +584,7 @@ namespace PawAI.Garden.View
                         Tips?.Done(TipId.Move);
                         ZoneHint(_pet.ZoneAt(g));
                     }
-                    else SleepHint();   // bé đang ngủ: chạm đất không gọi bé dậy
+                    else SleepHint(_pet.ZoneAt(g));   // bé đang ngủ: chạm đất không gọi bé dậy
                     _camCtl.ResumeFollow();
                     break;
                 case GestureKind.DragStart:

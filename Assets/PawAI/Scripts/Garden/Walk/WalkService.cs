@@ -82,6 +82,9 @@ namespace PawAI.Garden
         public string Caption;
         public string Photo;
 
+        /// <summary>Tấm cuối cùng bạn tự bấm chụp trong chuyến (mã trong album ảnh); null = không bấm chụp.</summary>
+        public string AlbumPhoto;
+
         /// <summary>Bạn có cho bé ngồi nghỉ ngắm cảnh trong chuyến không (bưu thiếp kể lại).</summary>
         public bool Rested;
 

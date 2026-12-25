@@ -393,3 +393,38 @@ Plugin để bé **tự nghĩ bằng 1 LLM nhỏ chạy ngay trên điện tho�
 - Model cảnh vật đẹp (tool AI): làm theo `Docs/GARDEN_SPEC.md`. FBX đúng tên ô đặt vào `Assets/PawAI/Resources/Garden/Models/` (tự tạo thư mục), Inspector ▸ tab Model:
   Scale Factor `1`, Convert Units ✓, **Bake Axis Conversion ✓**, **Read/Write ✓** ▸ Apply. Lệnh đưa model về chuẩn cần Blender 4.x; trên Mac gọi
   `/Applications/Blender.app/Contents/MacOS/Blender` thay cho `blender`. FBX khuôn ở `Tools/Blender/garden_templates/` không vào bản build.
+
+## 20. Album ảnh + quyền chụp / lưu ảnh (GDD G84)
+
+Không cần cài gì thêm. Bước build tự thêm quyền (`Editor/GalleryManifest.cs`, `Editor/GalleryPlist.cs`):
+
+| Quyền | Máy | Hỏi người chơi? | Để làm gì |
+|---|---|---|---|
+| `DETECT_SCREEN_CAPTURE` | Android 14 trở lên | Không, tự có lúc cài | Biết vừa chụp màn hình |
+| `WRITE_EXTERNAL_STORAGE` (`maxSdkVersion=28`) | Android 9 trở xuống | Hỏi 1 lần khi lưu tấm đầu | Lưu ảnh đi dạo ra máy |
+| `NSPhotoLibraryAddUsageDescription` | iOS | Hỏi 1 lần, chỉ quyền thêm ảnh | Lưu ảnh đi dạo ra máy |
+
+Game không xin quyền đọc thư viện ảnh trên cả 2 hệ máy. Từ chối quyền thì album trong game vẫn chạy.
+
+**Thử trong Editor:** F12 = vừa chụp màn hình; Shift + F12 = giả lập Android 13 trở xuống (hiện dải hỏi).
+
+**Thử trên điện thoại Android:**
+
+- [ ] `"$ADB" shell dumpsys package com.tiedee.pawai | grep DETECT_SCREEN_CAPTURE` ra dòng có `granted=true` (Android 14 trở lên).
+- [ ] Android 14 trở lên: chụp bằng nút nguồn + giảm âm → có dòng "Đã cất ảnh vào album". Thử cả vuốt 3 ngón / vuốt cạnh tay của hãng: tài liệu Android chỉ bảo đảm tổ hợp phím cứng.
+- [ ] Android 13 trở xuống: chụp màn hình → hiện dải hỏi. Tấm trong album là khung hình lúc máy báo, có thể trễ 1–2 giây.
+- [ ] Đi dạo ▸ Chụp ảnh khi **Lưu ảnh đi dạo ra máy** bật rồi tắt: bật thì có trong thư viện (album PawAI), tắt thì chỉ có trong album game.
+- [ ] Ghi chú tiếng Việt có dấu: bàn phím không che thẻ, lưu xong mở lại game vẫn còn.
+- [ ] Xóa ảnh ▸ Hoàn tác, và xóa rồi đợi quá 10 giây.
+- [ ] Chụp màn hình lúc đang đánh: xem có khựng khung hình không.
+
+## 21. Bé ngủ ngoài vườn (GDD G85)
+
+Bảng DEV có 4 nút cho bé ngủ ngay ở **Cỏ / Cây / Ghế / Chòi**.
+
+- [ ] Trên cỏ: bé xoay một vòng rồi nằm, thân sát đất, không lún, không hở, không nằm đè lên hoa hay đá.
+- [ ] Trên ghế gỗ: nhảy lên, nằm gọn trên mặt ghế, dậy thì nhảy xuống đất, không kẹt.
+- [ ] Chạm 2 lần vào mái / vách chòi lúc bé đang ngủ ngoài vườn: bé dậy, vào chòi ngủ tiếp. Xoay máy vài hướng rồi thử lại.
+- [ ] Chạm 1 lần vào chòi lúc bé ngủ: bé vẫn ngủ. Chạm vào bé 2 lượt: bé dậy.
+- [ ] Trời mưa lúc bé ngủ trên cỏ: bé dậy sang gốc cây hoặc trước cửa chòi.
+- [ ] Tắt game lúc bé ngủ ngoài vườn, mở lại: bé vẫn nằm đúng chỗ đó.

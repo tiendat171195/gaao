@@ -58,6 +58,7 @@ namespace PawAI.Garden.View
         private float _benchSide = 1f;   // ngồi ghế: quay dọc theo ghế về bên trái (+1) / phải (-1), chọn ngẫu nhiên mỗi lần lên ghế
         private float _kneadT;           // lên đệm ngủ: nhồi đệm vài giây rồi mới cuộn tròn ngủ
         private bool _kneaded;
+        private float _settleFrom, _settleTurn;   // ngủ trên cỏ: xoay một vòng giẫm cỏ rồi mới nằm (25/12)
         private Vector3 _perchWorld;
         private CapsuleCollider _col;
         private static readonly Vector3 ColCenter = new Vector3(0f, 0.5f, 0.1f);
@@ -324,9 +325,10 @@ namespace PawAI.Garden.View
                     PetVoicePlayer.Play(VoiceMood.Sleepy, 0.4f, 0.06f);
                     if (_brain.LastWake == WakeReason.Rested) GardenUi.Toast("Bé ngủ đủ giấc, dậy rồi! Năng lượng đầy ắp", 2.5f);
                 }
-                if (_brain.Activity == PetActivity.Sleeping && !held && GardenBuilder.BedNest.HasValue && BedDistance > BedReach && _agent.isOnNavMesh)
+                if (_brain.Activity == PetActivity.Sleeping && _lastActivity == (PetActivity)(-1) && !InHut) _kneaded = true;   // vừa mở game: bé đã ngủ sẵn ngoài vườn, không xoay vòng lại
+                if (_brain.Activity == PetActivity.Sleeping && InHut && !held && GardenBuilder.BedNest.HasValue && BedDistance > BedReach && _agent.isOnNavMesh)
                 {
-                    // ngủ mà đang ở xa chòi (vd vừa mở game, file lưu bé đang ngủ): về nằm đúng đệm trong chòi, không ngủ giữa bãi cỏ
+                    // ngủ trong chòi mà đang ở xa chòi (vd vừa mở game): về nằm đúng đệm. Ngủ ngoài vườn (25/12) thì nằm đâu yên đó.
                     _agent.Warp(GardenSpots.BedCushion.ToGarden());
                     _sentTarget = NoTarget;
                 }
@@ -364,8 +366,9 @@ namespace PawAI.Garden.View
             if (_steps != null) _steps.Wet = _bath != null ? _bath.RainOnGround : 0f;   // mưa: bước nào cũng lép nhép chút nước
             NeedDust(held ? 0f : v);
             _avatar.SetMoveSpeed(v);
-            bool kneading = UpdateBedKnead(dt, v);
-            _avatar.SetPose(_brain.Activity == PetActivity.Sleeping && !kneading ? AvatarPose.Sleep
+            bool settling = UpdateSettle(dt, v);
+            bool kneading = settling && InHut;
+            _avatar.SetPose(_brain.Activity == PetActivity.Sleeping && !settling ? AvatarPose.Sleep
                             : v > 2.4f ? AvatarPose.Run : v > 0.15f ? AvatarPose.Walk : AvatarPose.Idle);
             bool habit = _brain.Activity == PetActivity.Habit && !_dead;
             if (_avatar is SpeciesAvatar held3d)   // dáng giữ lâu chỉ thân có bộ chuyển động riêng mới có
@@ -375,14 +378,15 @@ namespace PawAI.Garden.View
         }
 
         /// <summary>
-        /// Ngồi ghế gỗ (Phase 8.4): hình bé nhảy lên mặt ghế (bé vẫn đứng ở chỗ trước ghế trên NavMesh), quay mặt ra trước;
+        /// Ngồi / ngủ trên ghế gỗ (Phase 8.4, 25/12): hình bé nhảy lên mặt ghế (bé vẫn đứng ở chỗ trước ghế trên NavMesh), quay dọc theo ghế;
         /// vùng chạm của bé theo lên ghế để vẫn vuốt ve được.
         /// </summary>
         private void UpdatePerch()
         {
             if (_avatar == null) return;
             PetActivity a = _brain.Activity;
-            if (a == PetActivity.Resting && _benchSeat.HasValue && !_dead)
+            bool onBench = a == PetActivity.Resting || a == PetActivity.Sleeping && _brain.SleepingAt == SleepPlace.Bench;
+            if (onBench && _benchSeat.HasValue && !_dead)
             {
                 if (!_perched) _benchSide = UnityEngine.Random.value < 0.5f ? 1f : -1f;
                 _perched = true;
@@ -400,12 +404,12 @@ namespace PawAI.Garden.View
             {
                 // 13/12: ngồi dọc theo chiều dài ghế (mặt ghế chỉ sâu ~0,45 m, ngồi quay ra trước thì thân thò ra ngoài),
                 // mặt ngoái nhìn ra trước / camera
-                if (a == PetActivity.Resting) FaceTowards(transform.position + Vector3.Cross(Vector3.up, _benchFront) * _benchSide);
+                if (onBench) FaceTowards(transform.position + Vector3.Cross(Vector3.up, _benchFront) * _benchSide);
                 local = transform.InverseTransformPoint(_benchSeat.Value);
                 if (local.magnitude > 1.5f) local = local.normalized * 1.5f;   // an toàn: bé bị đẩy xa ghế thì không bay theo
                 else _perchWorld = _benchSeat.Value - transform.position;
             }
-            else if (!_dead && !_bathHeld && a == PetActivity.Sleeping && GardenBuilder.BedNest.HasValue && BedDistance < BedReach)
+            else if (!_dead && !_bathHeld && a == PetActivity.Sleeping && InHut && GardenBuilder.BedNest.HasValue && BedDistance < BedReach)
             {
                 // ngủ (15/12): từ trước cửa chòi nhảy qua vách thấp vào nằm giữa lòng đệm trong chòi (bé vẫn đứng trước cửa trên NavMesh).
                 // 17/12 (Dat: "bé ngủ chưa nằm lên đệm trong chòi"): bé dừng cách chỗ đứng vài chục cm thì trước đây tia nhảy bị cắt ở 1,8 m
@@ -429,13 +433,41 @@ namespace PawAI.Garden.View
         /// <summary>Bé ngủ trong khoảng này quanh chỗ đứng trước cửa chòi = ngủ trong chòi (nhảy vào đệm); xa hơn thì được đưa về chòi.</summary>
         private const float BedReach = 1.4f;
 
+        /// <summary>Bé đang ngủ trong chòi (bạn chạm 2 lần vào chòi), khác với tự nằm ngủ ngoài vườn.</summary>
+        private bool InHut => _brain.SleepingAt == SleepPlace.Hut;
+
         /// <summary>
-        /// Vào đệm trong chòi đi ngủ (13/12, 15/12): như mèo thật, đứng trên đệm nhồi 2 chân trước vài giây, xoay người một chút rồi mới cuộn tròn.
-        /// Trả về true khi đang nhồi (chưa nằm ngủ).
+        /// Trước khi nằm ngủ (13/12, 15/12, 25/12), như mèo thật: trong chòi thì đứng trên đệm nhồi 2 chân trước vài giây, xoay người một chút
+        /// rồi mới cuộn tròn; trên cỏ thì xoay một vòng giẫm cỏ rồi nằm nghiêng mình về phía bạn; trên ghế nhảy lên là nằm.
+        /// Trả về true khi đang nhồi / xoay (chưa nằm ngủ).
         /// </summary>
-        private bool UpdateBedKnead(float dt, float speed)
+        private bool UpdateSettle(float dt, float speed)
         {
             if (_brain.Activity != PetActivity.Sleeping || _dead) { _kneaded = false; _kneadT = 0f; return false; }
+            Vector3 cam = _cam != null ? _cam.transform.position : transform.position + Vector3.back;
+            Vector3 toCam = cam - transform.position;
+            toCam.y = 0f;
+            if (!InHut)
+            {
+                if (!_kneaded && speed < 0.15f)
+                {
+                    _kneaded = true;
+                    if (_brain.SleepingAt == SleepPlace.Bench) return false;
+                    _kneadT = SettleSeconds;
+                    float side = UnityEngine.Random.value < 0.5f ? 1f : -1f;
+                    float lie = _brain.SleepingAt == SleepPlace.Porch || toCam.sqrMagnitude < 0.01f
+                        ? 180f   // trước cửa chòi: nằm dọc vách
+                        : Quaternion.LookRotation(toCam).eulerAngles.y + side * UnityEngine.Random.Range(50f, 85f);   // nằm chếch, thấy cả mặt lẫn lưng
+                    _settleFrom = transform.eulerAngles.y;
+                    _settleTurn = Mathf.DeltaAngle(_settleFrom, lie);
+                    if (Mathf.Abs(_settleTurn) < 150f) _settleTurn -= 360f * (_settleTurn >= 0f ? 1f : -1f);   // xoay đường dài: đủ hơn nửa vòng
+                    PetVoicePlayer.Play(VoiceMood.Sleepy, 0.2f, 0.06f);
+                }
+                if (_kneadT <= 0f) return false;
+                _kneadT -= dt;
+                transform.rotation = Quaternion.Euler(0f, _settleFrom + _settleTurn * Mathf.SmoothStep(0f, 1f, 1f - _kneadT / SettleSeconds), 0f);
+                return _kneadT > 0f;
+            }
             if (!_kneaded && speed < 0.15f && BedDistance < BedReach)
             {
                 _kneaded = true;
@@ -444,14 +476,14 @@ namespace PawAI.Garden.View
             }
             if (_kneadT <= 0f) return false;
             _kneadT -= dt;
-            Vector3 cam = _cam != null ? _cam.transform.position : transform.position + Vector3.back;
-            Vector3 toCam = cam - transform.position;
-            toCam.y = 0f;
             // nhồi xong xoay dần về phía camera rồi nằm cuộn, để thấy rõ mặt bé ngủ
             if (toCam.sqrMagnitude > 0.01f)
                 FaceTowards(transform.position + Quaternion.Euler(0f, 70f * Mathf.Clamp01(_kneadT / 2.6f), 0f) * toCam);
             return _kneadT > 0f;
         }
+
+        /// <summary>Ngủ trên cỏ: xoay vòng giẫm cỏ bấy nhiêu giây trước khi nằm.</summary>
+        private const float SettleSeconds = 2.4f;
 
         /// <summary>Giữa thân bé đang thấy trên màn hình (ngồi ghế thì ở trên mặt ghế) — để nhận vuốt ve cho đúng chỗ.</summary>
         public Vector3 BodyCenter => transform.position + _perchWorld + Vector3.up * 0.5f;
@@ -679,7 +711,8 @@ namespace PawAI.Garden.View
         public void EndLead(Vector3 ground) => _brain.EndLead(ground.ToGround(), transform.position.ToGround());
         /// <summary>Bảo bé ra 1 khu (chòi ăn, ghế...). false = bé đang ngủ.</summary>
         public bool GoToZone(ZoneType zone) => !InCeremony && _brain.CommandUseZone(zone, transform.position.ToGround());
-        /// <summary>Chạm 2 lần vào 1 chỗ: bé tới đó, chỗ đó là hồ / ổ / sân tập / chòi ăn / ghế thì làm việc ở đó. false = bé đang ngủ.</summary>
+        /// <summary>Chạm 2 lần vào 1 chỗ: bé tới đó, chỗ đó là hồ / chòi ngủ / sân tập / chòi ăn / ghế thì làm việc ở đó. false = bé đang ngủ
+        /// (trừ chòi ngủ: bé đang ngủ ngoài vườn vẫn dậy đi vào chòi ngủ tiếp).</summary>
         public bool GoTo(Vector3 ground, out ZoneType zone)
         {
             zone = ZoneType.None;
@@ -814,6 +847,9 @@ namespace PawAI.Garden.View
         // ---- đồ trang trí (Phase 8.4): DecorLife điều khiển ----
 
         public bool IsResting => _brain.Activity == PetActivity.Resting;
+
+        /// <summary>Đang ngủ ở đâu (None = đang thức).</summary>
+        public SleepPlace SleepingAt => _brain.SleepingAt;
 
         /// <summary>Đang ngủ (sai khiến bé đi đâu là đánh thức bé: việc vặt như tưới cây thì đừng gọi bé dậy).</summary>
         public bool IsSleeping => _brain.Activity == PetActivity.Sleeping;

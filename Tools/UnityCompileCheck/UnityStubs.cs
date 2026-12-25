@@ -80,6 +80,7 @@ namespace UnityEngine
         public static byte[] EncodeToJPG(this Texture2D tex, int quality) => new byte[0];
         public static byte[] EncodeArrayToJPG(Array array, UnityEngine.Experimental.Rendering.GraphicsFormat format, uint width, uint height, uint rowBytes = 0, int quality = 75) => new byte[0];
         public static bool LoadImage(this Texture2D tex, byte[] data) => true;
+        public static bool LoadImage(this Texture2D tex, byte[] data, bool markNonReadable) => true;
     }
 
     public enum TextureFormat { Alpha8 = 1, ARGB4444 = 2, RGB24 = 3, RGBA32 = 4, ARGB32 = 5 }
@@ -243,6 +244,7 @@ namespace UnityEngine
 
     public struct Quaternion
     {
+        public Vector3 eulerAngles { get => default; set { } }
         public float x, y, z, w;
         public Quaternion(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; }   // UnityCsReference: Runtime/Export/Math/Quaternion.cs
         public static Quaternion identity => default;
@@ -670,7 +672,7 @@ namespace UnityEngine
 
     public struct Touch { public Vector2 position { get; set; } public TouchPhase phase { get; set; } }
 
-    public enum KeyCode { None, Escape, Alpha1, Alpha2, Alpha3, N, F1, Return, KeypadEnter }
+    public enum KeyCode { None, Escape, Alpha1, Alpha2, Alpha3, N, F1, F12, LeftShift, Return, KeypadEnter }
 
     public sealed class TouchScreenKeyboard
     {
@@ -689,6 +691,7 @@ namespace UnityEngine
         public static bool GetMouseButtonDown(int button) => false;
         public static bool GetMouseButtonUp(int button) => false;
         public static bool GetKeyDown(KeyCode key) => false;
+        public static bool GetKey(KeyCode key) => false;
     }
 
     public enum ScreenOrientation { Portrait, PortraitUpsideDown, LandscapeLeft, LandscapeRight, AutoRotation }
@@ -754,7 +757,7 @@ namespace UnityEngine
         public bool Raycast(Ray ray, out float enter) { enter = 0f; return false; }
     }
 
-    public struct RaycastHit { public Collider collider => null; public Vector3 point { get; set; } }
+    public struct RaycastHit { public float distance { get; set; } public Collider collider => null; public Vector3 point { get; set; } }
 
     public static class Physics
     {
@@ -1040,7 +1043,7 @@ namespace UnityEngine.UI
     }
     public class Outline : Shadow { }
 
-    public sealed class RawImage : MaskableGraphic { public UnityEngine.Texture texture { get; set; } }
+    public sealed class RawImage : MaskableGraphic { public UnityEngine.Texture texture { get; set; } public UnityEngine.Rect uvRect { get; set; } }
 
     public class Mask : Behaviour { public bool showMaskGraphic { get; set; } }
 
@@ -1632,6 +1635,8 @@ namespace UnityEngine
         public void Dispose() { }
     }
 
+    public delegate void AndroidJavaRunnable();
+
     public sealed class AndroidJavaClass : AndroidJavaObject { public AndroidJavaClass(string className) : base(className) { } }
 }
 
@@ -1654,4 +1659,37 @@ namespace UnityEngine.Android
 namespace UnityEditor.Android
 {
     public interface IPostGenerateGradleAndroidProject { int callbackOrder { get; } void OnPostGenerateGradleAndroidProject(string path); }
+}
+
+namespace AOT
+{
+    [AttributeUsage(AttributeTargets.Method)]
+    public sealed class MonoPInvokeCallbackAttribute : Attribute { public MonoPInvokeCallbackAttribute(Type type) { } }
+}
+
+namespace UnityEditor.Callbacks
+{
+    [AttributeUsage(AttributeTargets.Method)]
+    public sealed class PostProcessBuildAttribute : Attribute { public PostProcessBuildAttribute(int callbackOrder) { } }
+}
+
+namespace UnityEditor.iOS.Xcode
+{
+    public class PlistElementDict { public void SetString(string key, string val) { } }
+
+    public class PlistDocument
+    {
+        public PlistElementDict root = new PlistElementDict();
+        public void ReadFromFile(string path) { }
+        public void WriteToFile(string path) { }
+    }
+
+    public class PBXProject
+    {
+        public static string GetPBXProjectPath(string buildPath) => buildPath;
+        public void ReadFromFile(string path) { }
+        public void WriteToFile(string path) { }
+        public string GetUnityFrameworkTargetGuid() => null;
+        public void AddFrameworkToProject(string targetGuid, string framework, bool weak) { }
+    }
 }

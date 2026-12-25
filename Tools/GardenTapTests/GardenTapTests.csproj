@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    CHẠM THẬT vào vườn NGOÀI Unity (25/12/2026): dựng vườn bằng đúng GardenBuilder / DecorBuilder, đọc ngón tay bằng đúng GardenInputRouter + GardenCamera,
+    bắn tia từ máy quay qua điểm chạm rồi dò trúng khối chạm nào (Physics.cs), lệnh đi tới đúng PetBrain. Chỉ thân bé (PetController) là bản rút gọn.
+        dotnet test Tools/GardenTapTests
+    Bắt được lỗi "nhìn đúng chỗ nhưng chạm không ăn". KHÔNG thay được máy thật.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9</LangVersion>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>CS0028;CS0436;CS0649;CS0414;CS0067;CS0660;CS0661;CS0169;CS0108</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="../UiPreview/UnityUi.cs" />
+    <Compile Include="../UiPreview/Unity3D.cs" />
+    <Compile Include="../GardenShot/UnityMore.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Core/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Core/Unity/**" />
+    <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/UnityHelpers.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/GlowFx.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/ModelMount.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/ModelTextures.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/PropModels.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/SoftModel.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Pet/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Pet/View/**" />
+    <Compile Include="../../Assets/PawAI/Scripts/Battle/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Battle/View/**" />
+    <Compile Include="../../Assets/PawAI/Scripts/Economy/**/*.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Garden/View/**" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/View/Scenery*.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenScenery*.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenGround.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenBuilder.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/View/DecorBuilder.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenDressing.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/View/HutTapView.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenCamera.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenInputRouter.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Garden/View/PointerInput.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="points.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+</Project>

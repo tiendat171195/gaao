@@ -128,3 +128,9 @@ __pycache__/
 /Tools/UiTapTests/bin/
 /Tools/UiTapTests/obj/
 /Tools/UiTapTests/TestResults/
+
+# ---- Chạm thử vào vườn (Tools/GardenTapTests) ----
+!/Tools/GardenTapTests/GardenTapTests.csproj
+/Tools/GardenTapTests/bin/
+/Tools/GardenTapTests/obj/
+/Tools/GardenTapTests/TestResults/

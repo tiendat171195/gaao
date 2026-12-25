@@ -1061,6 +1061,7 @@ namespace PawAI.Garden.View
             if (Has(s, "hạt", "gieo", "cây", "quả")) return UiIcon.Leaf;
             if (Has(s, "thắng", "trận", "hạng")) return UiIcon.Trophy;
             if (Has(s, "lỗi", "chưa", "không", "hết", "mạng")) return UiIcon.Info;
+            if (Has(s, "album", "ảnh")) return UiIcon.Camera;
             return UiIcon.Paw;
         }
 

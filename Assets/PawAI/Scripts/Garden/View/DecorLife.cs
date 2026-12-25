@@ -4,6 +4,7 @@ using PawAI.Core;
 using PawAI.Core.Audio;
 using PawAI.Core.Unity;
 using PawAI.Garden.Scenery;
+using PawAI.Pet;
 using UnityEngine;
 
 namespace PawAI.Garden.View
@@ -216,8 +217,8 @@ namespace PawAI.Garden.View
                 pet.SetBench(_seat, _benchFront);
                 _benchPet = pet;
             }
-            // bé đang ngồi ghế: tắt vùng chạm ghế để chạm trúng bé (vuốt ve bé trên ghế)
-            if (_touch.TryGetValue(DecorKind.Bench, out Collider c)) c.enabled = pet == null || !pet.IsResting;
+            // bé đang ngồi / ngủ trên ghế: tắt vùng chạm ghế để chạm trúng bé (vuốt ve bé trên ghế)
+            if (_touch.TryGetValue(DecorKind.Bench, out Collider c)) c.enabled = pet == null || !pet.IsResting && pet.SleepingAt != SleepPlace.Bench;
         }
 
         /// <summary>Tối thì đèn sáng ấm (đèn điểm + lồng sáng màu); vừa chạm thì từng lồng lóe sáng lần lượt.</summary>

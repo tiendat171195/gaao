@@ -697,6 +697,13 @@ namespace UnityEngine
     {
         public bool enabled { get; set; } = true;
         public bool isTrigger { get; set; }
+
+        public T GetComponentInParent<T>() where T : class
+        {
+            for (Transform t = transform; !(t is null); t = t.parent)
+                if (t.gameObject.GetComponent<T>() is T found) return found;
+            return null;
+        }
     }
 
     // ---- canvas
@@ -802,10 +809,25 @@ namespace UnityEngine.UI
 
     public class MaskableGraphic : Graphic { }
 
-    /// <summary>Ảnh thô (chưa có texture thì không vẽ gì).</summary>
+    /// <summary>Ảnh thô (chưa có texture thì không vẽ gì), cắt theo uvRect.</summary>
     public class RawImage : Graphic
     {
         public Texture texture { get; set; }
+        public Rect uvRect { get; set; } = new Rect(0f, 0f, 1f, 1f);
+        public override Texture mainTexture => texture;
+
+        protected override void OnPopulateMesh(VertexHelper vh)
+        {
+            if (texture is null) return;
+            Rect r = rectTransform.rect, u = uvRect;
+            Color32 c = color;
+            vh.AddVert(new Vector3(r.x, r.y, 0f), c, new Vector2(u.x, u.y));
+            vh.AddVert(new Vector3(r.x, r.y + r.height, 0f), c, new Vector2(u.x, u.y + u.height));
+            vh.AddVert(new Vector3(r.x + r.width, r.y + r.height, 0f), c, new Vector2(u.x + u.width, u.y + u.height));
+            vh.AddVert(new Vector3(r.x + r.width, r.y, 0f), c, new Vector2(u.x + u.width, u.y));
+            vh.AddTriangle(0, 1, 2);
+            vh.AddTriangle(2, 3, 0);
+        }
     }
 
     public sealed class Image : MaskableGraphic
