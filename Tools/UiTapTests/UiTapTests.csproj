@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Bấm thử giao diện NGOÀI Unity: dựng đúng code UI của game trên bản Unity thu gọn ở Tools/UiPreview rồi dò chạm như GraphicRaycaster.
+        dotnet test Tools/UiTapTests
+    Có từ 25/12/2026: thẻ 1vs1 / Leo tháp nhìn đúng nhưng bấm không ăn, ảnh chụp và test logic đều không thấy.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>CS0436</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../UiPreview/UiPreview.csproj" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+</Project>

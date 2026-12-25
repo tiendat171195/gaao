@@ -122,3 +122,9 @@ __pycache__/
 !/Tools/GardenShot/GardenShot.csproj
 /Tools/GardenShot/bin/
 /Tools/GardenShot/obj/
+
+# ---- Bấm thử giao diện (Tools/UiTapTests) ----
+!/Tools/UiTapTests/UiTapTests.csproj
+/Tools/UiTapTests/bin/
+/Tools/UiTapTests/obj/
+/Tools/UiTapTests/TestResults/
