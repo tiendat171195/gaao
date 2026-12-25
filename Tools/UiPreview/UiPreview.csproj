@@ -74,6 +74,7 @@
     <Compile Include="../../Assets/PawAI/Scripts/Garden/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Garden/View/**" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="UiTapTests" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
 </Project>

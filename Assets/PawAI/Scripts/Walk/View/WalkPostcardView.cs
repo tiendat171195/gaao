@@ -73,6 +73,7 @@ namespace PawAI.Walk.View
             Ui.ShadowFor(_card, 22f, 0.28f, 10f);
             Image paper = Ui.Rounded(_card, UiTheme.Paper, 22f, "Paper");
             Ui.Stretch(paper.rectTransform);
+            paper.raycastTarget = true;   // cả tấm nhận chạm + vuốt (hình của UiKit mặc định không nhận)
             var tap = _card.gameObject.AddComponent<Button>();
             tap.targetGraphic = paper;
             tap.onClick.AddListener(Tapped);

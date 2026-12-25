@@ -1329,6 +1329,10 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **25/12/2026 — Sửa thẻ 1vs1 / Leo tháp bấm không ăn** (Dat báo từ bản build)
+  - Nguyên nhân: lúc đổi sang thẻ giấy, 1 vòng lặp tắt luôn chỗ nhận chạm của cả 3 thẻ ở sảnh. Ảnh xem trước vẫn đúng nên không ai thấy.
+  - Cùng lỗi ở tấm ảnh lúc đi dạo về (chạm / vuốt cả tấm không ăn): đã sửa. Menu chân mèo: chạm nhanh 2 lần không còn trúng nhầm mục đang bung ra.
+  - Thêm `Tools/UiTapTests`: 13 test bấm thật theo toạ độ (menu → sảnh → 1vs1 → tháp ở 3 cỡ màn, và mọi nút đang hiện của các cảnh trong UiPreview).
 - **25/12/2026 — Làm đẹp nét hướng dẫn và ánh sáng ngón tay khi ra chiêu** (Dat: "Làm đẹp phần hiệu ứng hướng dẫn ra chiêu và phần ánh sáng vuốt ra chiêu"; GDD G80, ảnh `Docs/art/39_net_sang_ra_chieu.jpg`)
   - Thay nét trắng + chuỗi chấm bằng dải cọ ánh sáng liền (`LightCanvas`, `RuneGlyph`, `FingerLight`); nét trên đất ở Săn quái hết răng cưa (`GlowFx.DrawBand`). Dòng nhắc 1vs1 / tháp không còn che viên "Vuốt để né".
   - `Tools/UiPreview` vẽ được lưới UI tự dựng và hạt `GlowFx` (không Bloom). 1718 test logic qua, compile Editor / Android / iOS 0 lỗi. **Chưa chạy trong Unity thật:** cần xem độ sáng ngoài trời và số khung hình trên máy yếu.

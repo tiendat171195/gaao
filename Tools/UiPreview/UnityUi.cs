@@ -356,7 +356,17 @@ namespace UnityEngine
                 }
                 return new Vector3(at.x * Screen.width / Screen.CanvasW, at.y * Screen.height / Screen.CanvasH, 0f);
             }
-            set => base.position = value;
+            set
+            {
+                Vector3 now = position;
+                float kx = Screen.width / Screen.CanvasW, ky = Screen.height / Screen.CanvasH;
+                for (Transform t = parent; t is RectTransform && t.parent is RectTransform; t = t.parent)
+                {
+                    kx *= t.localScale.x;
+                    ky *= t.localScale.y;
+                }
+                anchoredPosition += new Vector2((value.x - now.x) / kx, (value.y - now.y) / ky);
+            }
         }
 
         public Vector2 anchorMin { get; set; } = new Vector2(0.5f, 0.5f);

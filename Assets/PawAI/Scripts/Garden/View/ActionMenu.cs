@@ -39,6 +39,8 @@ namespace PawAI.Garden.View
         private RectTransform _root, _anchor;
         private Canvas _canvas;
         private bool _armed;
+        private CanvasGroup _group;
+        private float _opened;
 
         public static bool IsOpen => _instance != null && _instance._root != null;
 
@@ -78,6 +80,9 @@ namespace PawAI.Garden.View
             _root = Ui.Node(_canvas.transform, "Menu");
             _root.anchorMin = _root.anchorMax = new Vector2(0.5f, 0.5f);
             _root.sizeDelta = Vector2.zero;
+            _group = _root.gameObject.AddComponent<CanvasGroup>();
+            _group.blocksRaycasts = false;   // các nút còn chồng lên nhau ở nút chân mèo: chạm nhanh lần 2 không được trúng nhầm mục nào
+            _opened = Time.unscaledTime;
             BuildFan(items);
             Follow();
         }
@@ -164,6 +169,7 @@ namespace PawAI.Garden.View
                 return;
             }
             Follow();
+            if (!_group.blocksRaycasts && Time.unscaledTime - _opened > 0.22f) _group.blocksRaycasts = true;
             // chạm chỗ khác (không phải nút của menu / HUD) = đóng; bỏ qua lần nhấc tay đã mở menu
             if (!_armed)
             {

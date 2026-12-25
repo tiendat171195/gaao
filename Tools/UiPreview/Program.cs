@@ -65,8 +65,9 @@ namespace UiPreview
             WalkHuds();
             GardenHuds();
             Lobbies();
-            Console.WriteLine("UI_OK " + _out);
-            return 0;
+            foreach (string f in UiDump.Faults) Console.WriteLine("NÚT KHÔNG ĂN: " + f);
+            Console.WriteLine((UiDump.Faults.Count == 0 ? "UI_OK " : "UI_LỖI ") + _out);
+            return UiDump.Faults.Count == 0 ? 0 : 1;
         }
 
         private static bool Want(string name) => _only.Length == 0 || _only.Any(o => name.StartsWith(o)) || name.StartsWith("*");   // * = cảnh dựng làm nền cho cảnh khác
@@ -115,7 +116,7 @@ namespace UiPreview
             new GameObject("Sun").AddComponent<Light>();
         }
 
-        private static TowerMap Open(int floors, int focus, out TowerService tower)
+        private static TowerMap Open(int floors, int focus, out TowerService tower, Action<int> fight = null)
         {
             foreach (GameObject g in GameObject.Roots.ToArray())
                 if (g.name != "Main Camera" && g.name != "Sun") UnityEngine.Object.Destroy(g);
@@ -128,7 +129,21 @@ namespace UiPreview
                 Mine = t => HunterView.Create(t, MyDna, look, AccessoryKind.None),
                 Foe = (t, f) => HunterView.Create(t, FoeDna(f), Look(f.Stage, f.Stage >= EvolutionStage.Adult ? (AdultForm)(int)f.Element : AdultForm.None), AccessoryKind.None),
             };
-            return TowerMap.Open(tower, evo.Power, mine, true, focus > 0 ? focus : -1, _ => { }, () => { }, cast);
+            return TowerMap.Open(tower, evo.Power, mine, true, focus > 0 ? focus : -1, fight ?? (_ => { }), () => { }, cast);
+        }
+
+        /// <summary>Cho Tools/UiTapTests: mở bản đồ tháp đã qua `floors` tầng, chạm giữa nút Vào trận; trả về tầng được gọi (0 = chạm không ăn).</summary>
+        internal static int TapTower(int floors)
+        {
+            Resources.Loader = UiDump.LoadImage;
+            Stage();
+            int got = 0;
+            TowerMap map = Open(floors, 0, out _, n => got = n);
+            RunReady(1.9f);
+            UiTap.TapText("Vào trận");
+            for (int i = 0; i < 90 && got == 0; i++) UiDump.Run(1f / 30f);
+            if (map != null) map.Close();
+            return got;
         }
 
         private static readonly PetDna MyDna = DnaGenerator.Random(new SeededRandom(6UL, 23UL), 1, Species.Cat, 0);

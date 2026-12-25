@@ -1,0 +1,128 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using PawAI.Battle.View;
+using PawAI.Core.Unity;
+using PawAI.Garden.View;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace UiPreview.Tests
+{
+    [NonParallelizable]
+    public sealed class TapTests
+    {
+        [SetUp]
+        public void Clean()
+        {
+            GardenUi.Close();
+            ActionMenu.Close();
+            foreach (GameObject g in GameObject.Roots.ToArray()) UnityEngine.Object.Destroy(g);
+            Screen.Set(1080, 1920);
+            UiDump.DryRun = true;
+            UiDump.Faults.Clear();
+        }
+
+        private static ArenaLobbyInfo Info() => new ArenaLobbyInfo
+        {
+            Season = "Mùa 1", Tier = "Bạc", NextTier = "Vàng", TierIndex = 1, Elo = 1142, TierFrom = 1000, TierTo = 1200, PetName = "Mochi", PetLine = "Mèo · Lửa", Power = 1286,
+            CanFight = true, TowerLine = "Tầng 13 · ★ 30", DummyLines = new[] { "a", "b", "c" }, SkillLine = "thuộc 2/4 chiêu",
+        };
+
+        /// <summary>Chạm nút chân mèo → Tập &amp; đấu → từng thẻ của sảnh → vào trận, toàn bằng cú chạm đúng chỗ trên màn. App (SceneFlow) không chạy ngoài Unity nên chỗ nối menu → sảnh chép theo SceneFlowHud.</summary>
+        [TestCase(1080, 1920, 0, 0)]
+        [TestCase(1080, 2400, 90, 40)]
+        [TestCase(1536, 2048, 0, 0)]
+        public void Menu_to_lobby_to_duel_and_tower(int w, int h, int top, int bottom)
+        {
+            Screen.Set(w, h, top, bottom);
+            var log = new List<string>();
+            ArenaLobby lobby = null;
+            void OpenLobby() => lobby = ArenaLobby.Open(Info(), () => log.Add("tìm trận"), () => log.Add("đấu tập"), () => log.Add("đóng"), () => log.Add("tháp"), (i, learn) => { }, () => { }, LobbyPage.Hub);
+            GardenHud hud = GardenHud.Create();
+            hud.MailPressed += () => ActionMenu.Toggle(hud.MailButton, new List<ActionMenu.Item>
+            {
+                new ActionMenu.Item("Cho ăn", UiIcon.Feed, () => log.Add("ăn")), new ActionMenu.Item("Trò chuyện", UiIcon.Chat, () => log.Add("chat")), new ActionMenu.Item("Ra ngoài", UiIcon.Outing, () => log.Add("ra ngoài")),
+                new ActionMenu.Item("Tập & đấu", UiIcon.Train, OpenLobby), new ActionMenu.Item("Nhật ký", UiIcon.Book, () => log.Add("sổ")), new ActionMenu.Item("Hòm thư", UiIcon.Mail, () => log.Add("thư")),
+                new ActionMenu.Item("Cài đặt", UiIcon.Gear, () => log.Add("cài đặt")),
+            });
+            UiDump.Run(0.5f);
+            Vector2 paw = UiTap.Centre(hud.MailButton);
+            foreach (string item in new[] { "Cho ăn", "Trò chuyện", "Ra ngoài", "Nhật ký", "Hòm thư", "Cài đặt" })
+            {
+                Assert.That(UiTap.Tap(paw), "nút chân mèo");
+                UiDump.Run(0.8f);
+                int was = log.Count;
+                Assert.That(UiTap.TapText(item), item);
+                Assert.That(log.Count, Is.EqualTo(was + 1), item);
+                UiDump.Run(0.2f);
+            }
+            log.Clear();
+            Assert.That(UiTap.Tap(paw));
+            UiDump.Run(0.8f);
+            Assert.That(UiTap.TapText("Tập & đấu"), "menu → sảnh");
+            UiDump.Run(0.8f);
+
+            Assert.That(UiTap.TapText("1vs1"), "thẻ 1vs1");
+            UiDump.Run(0.8f);
+            Assert.That(UiTap.Sees("ĐẤU TRƯỜNG 1VS1"));
+            Assert.That(UiTap.TapText("Tìm trận"), "Tìm trận");
+            Assert.That(UiTap.TapText("Đấu tập với bot"), "Đấu tập");
+            Assert.That(log, Is.EqualTo(new[] { "tìm trận", "đấu tập" }));
+
+            lobby.ShowHub(null);
+            UiDump.Run(0.8f);
+            Assert.That(UiTap.TapText("Leo tháp"), "thẻ Leo tháp");
+            Assert.That(log.Last(), Is.EqualTo("tháp"));
+        }
+
+        /// <summary>Bản đồ tháp: chạm nút Vào trận là vào đúng tầng.</summary>
+        [Test]
+        public void Tower_map_fight_button_takes_the_tap()
+        {
+            int entered = Program.TapTower(12);
+            Assert.That(entered, Is.EqualTo(13));
+        }
+
+        /// <summary>Chạm nhanh 2 lần vào nút chân mèo: lần 2 không được trúng nhầm mục còn đang bung ra.</summary>
+        [Test]
+        public void Quick_second_tap_does_not_hit_an_item()
+        {
+            int hits = 0;
+            GardenHud hud = GardenHud.Create();
+            hud.MailPressed += () => ActionMenu.Toggle(hud.MailButton, Enumerable.Range(0, 7).Select(i => new ActionMenu.Item("Mục " + i, UiIcon.Gear, () => hits++)).ToList());
+            UiDump.Run(0.5f);
+            Vector2 paw = UiTap.Centre(hud.MailButton);
+            UiTap.Tap(paw);
+            UiDump.Run(0.1f);
+            UiTap.Tap(paw);
+            Assert.That(hits, Is.Zero);
+            Assert.That(ActionMenu.IsOpen, Is.False);
+        }
+
+        /// <summary>Mọi cảnh giao diện của UiPreview: nút nào đang hiện và bấm được thì chạm giữa nút phải tới nó.</summary>
+        [TestCase("vuon")]
+        [TestCase("sanh")]
+        [TestCase("walk")]
+        [TestCase("map_")]
+        [TestCase("thangA")]
+        [TestCase("thuaB")]
+        [TestCase("tranA")]
+        [TestCase("raquai_cham")]
+        public void Every_visible_button_takes_the_tap(string scenes)
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "uitap_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Program.Main(new[] { dir, scenes });
+            }
+            finally
+            {
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
+            Assert.That(UiDump.Faults, Is.Empty, string.Join("\n", UiDump.Faults));
+        }
+    }
+}

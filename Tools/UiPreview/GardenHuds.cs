@@ -17,7 +17,7 @@ namespace UiPreview
     {
         private const string GardenBack = "3d/vuon.png";
 
-        /// <summary>Menu bám nút theo toạ độ màn (canvas Overlay), công cụ này không giả lập được: đặt tay đúng chỗ nút chân mèo.</summary>
+        /// <summary>Menu 7 mục như SceneFlowHud.</summary>
         private static void OpenMenu(RectTransform button)
         {
             foreach (Text t in UnityEngine.Object.FindObjectsByType<Text>(FindObjectsSortMode.None))   // gợi ý mấy lần đầu tắt khi menu mở (SceneFlow lo)
@@ -28,9 +28,6 @@ namespace UiPreview
                 new ActionMenu.Item("Ra ngoài", UiIcon.Outing, null), new ActionMenu.Item("Tập & đấu", UiIcon.Train, null), new ActionMenu.Item("Nhật ký", UiIcon.Book, null),
                 new ActionMenu.Item("Hòm thư", UiIcon.Mail, null, false, true), new ActionMenu.Item("Cài đặt", UiIcon.Gear, null),
             });
-            ActionMenu menu = UnityEngine.Object.FindObjectsByType<ActionMenu>(FindObjectsSortMode.None)[0];
-            Field<RectTransform>(menu, "_root").anchoredPosition = new Vector2(Screen.CanvasW * 0.5f - 104f, 124f - Screen.CanvasH * 0.5f);
-            menu.enabled = false;
         }
 
         private static void GardenHuds()

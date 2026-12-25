@@ -436,6 +436,12 @@ Tác dụng tính cả lúc tắt app. Quầy hàng ghi tác dụng ngay cạnh 
 dotnet test Tools/LogicTests
 ```
 
+- Bấm thử giao diện (dựng đúng code UI rồi dò chạm như máy thật: menu → sảnh → 1vs1 / tháp, và mọi nút của các màn). Chạy mỗi khi sửa giao diện:
+
+```bash
+dotnet test Tools/UiTapTests
+```
+
 - Lệnh sau compile thử code Unity bằng stub API. Lệnh này chỉ bắt lỗi gõ sai / sai kiểu, không thay được việc mở project trong Unity:
 
 ```bash

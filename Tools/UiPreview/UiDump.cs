@@ -54,9 +54,15 @@ namespace UiPreview
             foreach (Transform t in g.transform.Kids.ToArray()) Tick(t.gameObject, method);
         }
 
+        /// <summary>Nút bấm không ăn tìm thấy ở các cảnh đã qua. DryRun = chỉ dò, không ghi ảnh (Tools/UiTapTests).</summary>
+        public static readonly List<string> Faults = new List<string>();
+        public static bool DryRun;
+
         public static void Write(string dir, string name, string backdrop = null)
         {
+            foreach (string f in UiTap.Faults()) Faults.Add(name + " · " + f);
             _dir = dir;
+            if (DryRun) return;
             Directory.CreateDirectory(Path.Combine(dir, "sprites"));
             var items = new JArray();
             var canvases = new List<Canvas>();

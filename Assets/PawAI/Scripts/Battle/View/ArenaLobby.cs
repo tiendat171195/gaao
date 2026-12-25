@@ -184,7 +184,7 @@ namespace PawAI.Battle.View
             }
         }
 
-        /// <summary>Thẻ giấy ngang to: hình tròn trái, tên lớn, dòng phụ, mũi tên phải. Cả thẻ là 1 nút.</summary>
+        /// <summary>Thẻ giấy ngang to: hình tròn trái, tên lớn, dòng phụ, mũi tên phải. Cả thẻ là 1 nút; chỗ nhận chạm là mặt bên của nút (đừng tắt raycastTarget của nó).</summary>
         private void HubCard(Vector2 pos, string title, string line, UiIcon icon, Action onClick)
         {
             Button b = Ui.Button(_page, "", UiStyle.Light, new Vector2(920f, 250f), null, 10);
@@ -197,8 +197,6 @@ namespace PawAI.Battle.View
             Ui.Place(l.rectTransform, new Vector2(0f, 0.5f), new Vector2(250f + 285f, -50f), new Vector2(570f, 84f));
             Image arrow = Ui.Icon(card, UiIcon.Next, UiTheme.InkAccent, 58f);
             Ui.Place(arrow.rectTransform, new Vector2(1f, 0.5f), new Vector2(-62f, 0f), new Vector2(58f, 58f));
-            foreach (Graphic g in card.GetComponentsInChildren<Graphic>())
-                if (g != b.targetGraphic && g.gameObject != card.gameObject) g.raycastTarget = false;
             b.onClick.AddListener(() => onClick?.Invoke());
             card.gameObject.AddComponent<UiPop>().From = 0.85f;
         }
