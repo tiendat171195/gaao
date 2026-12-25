@@ -291,7 +291,7 @@ namespace PawAI.Pet
         public GrowthLook Look => _pets.HasPet ? EvolutionRules.Look(_pets.Current, _time.UtcNow, _cfg.Evolution) : new GrowthLook();
 
         /// <summary>Chỉ số hiện tại (đã nhân hệ số bệnh).</summary>
-        public PetStats Stats => StatsRules.Compute(Stage, Form, _pets.HasPet ? _health.StatFactor : 0f, _cfg.Stats);
+        public PetStats Stats => StatsRules.Compute(Stage, Form, _pets.HasPet ? _health.StatFactor : 0f, _cfg.Stats, Growth?.Tonic ?? 0);
 
         public float Power => Stats.Power;
 

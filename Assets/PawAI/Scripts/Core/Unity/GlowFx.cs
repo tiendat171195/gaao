@@ -467,6 +467,63 @@ namespace PawAI.Core.Unity
             }
         }
 
+        private struct Comet
+        {
+            public Vector3 Head, Mid, Tail;
+            public float Width;
+            public Color Hot, Cold;
+        }
+
+        private readonly List<Comet> _comets = new List<Comet>();
+
+        /// <summary>
+        /// 1 tia có đuôi (pháo hoa, sao băng), chỉ frame này: dải liền đầu → giữa → đuôi quay về camera, đầu to và sáng, đuôi thon và tắt dần.
+        /// 6 đỉnh mỗi tia: rẻ hơn hẳn so với rải hạt dọc đường bay. Cộng sáng thuần.
+        /// </summary>
+        public void DrawComet(Vector3 head, Vector3 mid, Vector3 tail, float width, Color hot, Color cold)
+        {
+            if (!Ready || width <= 0.002f || _comets.Count >= 1200 || !Finite(head) || !Finite(mid) || !Finite(tail)) return;
+            _comets.Add(new Comet { Head = head, Mid = mid, Tail = tail, Width = width, Hot = hot, Cold = cold });
+        }
+
+        private void AddComet(in Comet c, Vector3 camFwd)
+        {
+            Vector3 a = OnScreen(c.Head - c.Mid, camFwd, out float la), b = OnScreen(c.Mid - c.Tail, camFwd, out float lb);
+            if (la + lb < 1e-4f) return;
+            if (la < 1e-4f) a = b;
+            if (lb < 1e-4f) b = a;
+            CellUv(GlowShape.Streak, out float u0, out float u1, out float v0, out float v1);
+            float mid = (u0 + u1) * 0.5f;
+            Color half = Color.Lerp(c.Cold, c.Hot, 0.42f), end = c.Cold;
+            end.a = 0f;
+            int i = _verts.Count;
+            Pair(c.Head, Normalized(Cross(camFwd, a)) * (c.Width * 0.5f), c.Hot);
+            Pair(c.Mid, Normalized(Cross(camFwd, a + b)) * (c.Width * 0.36f), half);
+            Pair(c.Tail, Normalized(Cross(camFwd, b)) * (c.Width * 0.1f), end);
+            for (int k = 0; k < 2; k++, i += 2)
+            {
+                _tris.Add(i);
+                _tris.Add(i + 1);
+                _tris.Add(i + 3);
+                _tris.Add(i);
+                _tris.Add(i + 3);
+                _tris.Add(i + 2);
+            }
+
+            void Pair(Vector3 at, Vector3 side, Color col)
+            {
+                _verts.Add(at + side);
+                _verts.Add(at - side);
+                _uvs.Add(new Vector2(mid, v1));
+                _uvs.Add(new Vector2(mid, v0));
+                for (int k = 0; k < 2; k++)
+                {
+                    _cols.Add(col);
+                    _opacity.Add(Vector2.zero);
+                }
+            }
+        }
+
         /// <summary>Xóa hết hạt (vd lúc rời màn đấu).</summary>
         public void Clear()
         {
@@ -479,6 +536,7 @@ namespace PawAI.Core.Unity
             _patches.Clear();
             _patchPts.Clear();
             _rims.Clear();
+            _comets.Clear();
         }
 
         // ------------------------------------------------------------------ hiệu ứng hay dùng
@@ -624,6 +682,8 @@ namespace PawAI.Core.Unity
             foreach (Band d in _bands) { int f = _verts.Count; AddBand(d, camFwd); Guard(f); }
             _bands.Clear();
             _bandPts.Clear();
+            foreach (Comet c in _comets) { int f = _verts.Count; AddComet(c, camFwd); Guard(f); }
+            _comets.Clear();
             foreach (Glow g in _now) { int f = _verts.Count; AddQuad(new Particle { G = g }, camRight, camUp, camFwd); Guard(f); }
             _now.Clear();
             _bodyCount = 0;

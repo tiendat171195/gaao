@@ -65,7 +65,7 @@ namespace PawAI.Garden
         public ZoneType ZoneGoal => _zoneGoal;
 
         /// <summary>Hệ số tốc độ: bé càng nhỏ càng chậm × sức khỏe (mệt / ốm / nguy kịch đi chậm hơn).</summary>
-        public float SpeedFactor => AgeFactor * HealthFactor;
+        public float SpeedFactor => Math.Max(_cfg.SlowestSpeed, AgeFactor * HealthFactor);
 
         private float AgeFactor
         {

@@ -36,12 +36,6 @@ namespace PawAI.Garden.View
         public void ServeMeal(FoodKind k, Vector3 at, Color? tint = null, bool record = true, string fruit = null) { }
     }
 
-    public static class ShadowRange
-    {
-        public static void Fit(Camera cam, float groundY) { }
-        public static void Reset() { }
-    }
-
     public sealed class WeatherView : MonoBehaviour
     {
         public WeatherNow Now;
@@ -59,6 +53,15 @@ namespace PawAI.Garden.View
     {
         public static void Toast(string text, float seconds = 2f) { }
         public static void ShowChoice(string title, string body, string[] labels, Action<int> pick, bool[] enabled = null) { }
+        public static void ShowCrop(string title, PawAI.Core.Unity.UiIcon icon, float grown, float[] marks, string[] names, string now, string left, float moisture, string soil, string note) { }
+    }
+
+    /// <summary>Món thêm trên thẻ cho ăn (thật ở GardenInputRouter.cs, không biên dịch ở đây).</summary>
+    public sealed class FeedOption
+    {
+        public string Name, Sub;
+        public PawAI.Core.Unity.UiIcon Icon;
+        public Action Pick;
     }
 
     public static class PetTalkView { public static string DishColor(int i) => "#FFFFFF"; }
@@ -73,7 +76,7 @@ namespace PawAI.Garden.View
         public bool PlaySand() => false;
     }
 
-    /// <summary>Chữ 3D trên biển: không vẽ (engine.js không có phông), chỉ giữ chỗ.</summary>
+    /// <summary>Chữ 3D: engine.js không vẽ (không có phông); Raster vẽ dòng nào có ảnh chữ viết sẵn.</summary>
     public static class MemorialView
     {
         public static TextMesh Text3D(Transform parent, Vector3 localPos, string text, float height, Color color, FontStyle style)
@@ -84,6 +87,7 @@ namespace PawAI.Garden.View
             var tm = go.AddComponent<TextMesh>();
             tm.text = text;
             tm.color = color;
+            tm.characterSize = height;   // ở đây = cỡ chữ (m), Raster đọc
             return tm;
         }
     }
@@ -92,18 +96,12 @@ namespace PawAI.Garden.View
 namespace UnityEngine
 {
     public sealed class ParticleSystemRenderer : Renderer { }
+}
 
-    public readonly struct Plane
-    {
-        private readonly Vector3 _n, _p;
-        public Plane(Vector3 normal, Vector3 point) { _n = normal; _p = point; }
-        public bool Raycast(Ray ray, out float d)
-        {
-            float k = Vector3.Dot(ray.direction, _n);
-            d = Math.Abs(k) < 1e-6f ? 0f : Vector3.Dot(_p - ray.origin, _n) / k;
-            return d > 0f;
-        }
-    }
+namespace PawAI.Core.Unity
+{
+    /// <summary>Tên icon mà mã vườn nhắc tới (ảnh vườn không vẽ giao diện).</summary>
+    public enum UiIcon { Flame, Bowl, Strawberry, Carrot, Blueberry, Pumpkin }
 }
 
 namespace UnityEngine.Rendering.Universal

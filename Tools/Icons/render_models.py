@@ -12,7 +12,8 @@ part,parts=int(ARG[1]),int(ARG[2])
 J=[('feed','Prop_FoodBowl+Prop_Kibble',25,32),('ball','Toy_Ball',25,20),('out','Walk_Signpost',20,10,.42),('train','Dummy_0',20,8,.3),('diary','NotebookStump',12,52,.45),('mail','Mailbox',38,14,.45),
 ('kibble','Shop_Kibble',25,12),('fish','Shop_Fish',25,30),('apple','Prop_Apple',25,20),('milk','Shop_Milk',25,12),('pate','Shop_Pate',25,25),('porridge','Shop_Porridge',25,30),
 ('fire','Shop_FireworksBig',25,15),('lantern','Shop_SkyLantern',25,8),('med','Shop_Medicine',25,12),('vita','Shop_Vitamin',25,12),('energy','Shop_EnergyDrink',25,12),('bag','Prop_FruitBasket',25,25),('chest','Prop_TreasureChest',30,20),
-('chat',None,-14,6),('coin',None,24,8),('paw',None,-12,14),('gift','GiftBox',30,20)]
+('chat',None,-14,6),('coin',None,24,8),('paw',None,-12,14),('gift','GiftBox',30,20),
+('strawberry','Prop_Strawberry',25,12),('carrot','Prop_Carrot',25,12),('blueberry','Prop_Blueberry',25,22),('pumpkin','Prop_Pumpkin',25,24)]
 def mat(c,rough=.5):
     m=bpy.data.materials.new('m'); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(*[((int(c[i:i+2],16)/255)**2.2) for i in (1,3,5)],1); b.inputs['Roughness'].default_value=rough; return m
 def blob(loc,sc,m,seg=48):

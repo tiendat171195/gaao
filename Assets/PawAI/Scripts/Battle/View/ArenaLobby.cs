@@ -289,13 +289,13 @@ namespace PawAI.Battle.View
                 Text why = Ui.Fit(Ui.Label(_page, "Thú " + (d.Cant ?? "chưa đấu được lúc này"), 30, Prim.Hex("#FFC2A8"), TextAnchor.MiddleCenter, true), 18);
                 Ui.Place(why.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -395f), new Vector2(900f, 44f));
             }
-            Button practice = Ui.Button(_page, "Đấu tập với bot", UiStyle.Sky, new Vector2(760f, 112f), UiIcon.Paw, 40);
+            Button practice = Ui.Button(_page, "Đấu tập với bot", UiStyle.Gold, new Vector2(760f, 112f), UiIcon.Paw, 40);
             Ui.Place((RectTransform)practice.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -650f), new Vector2(760f, 112f));
-            Ui.Restyle(practice, UiStyle.Sky, d.CanFight);
+            Ui.Restyle(practice, UiStyle.Gold, d.CanFight);
             if (d.CanFight) practice.onClick.AddListener(() => _onPractice?.Invoke());
             Text sub = Ui.Fit(Ui.Label(_page, "Đấu tập: đối thủ ngẫu nhiên mọi hệ, không tính Elo", 26, Soft, TextAnchor.MiddleCenter), 16);
             Ui.Place(sub.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -735f), new Vector2(900f, 36f));
-            if (_onTower != null && d.TowerLine != null)   // Leo tháp (G53): đấu bot leo 100 tầng
+            if (!HasHub && _onTower != null && d.TowerLine != null)   // Leo tháp (G53): đấu bot leo 100 tầng
             {
                 Button tower = Ui.Button(_page, "Leo tháp · " + d.TowerLine, UiStyle.Grape, new Vector2(760f, 100f), UiIcon.Tower, 36);
                 Ui.Place((RectTransform)tower.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -835f), new Vector2(760f, 100f));
@@ -354,7 +354,7 @@ namespace PawAI.Battle.View
             Button cancel = Ui.Button(_page, "Hủy tìm", UiStyle.Light, new Vector2(520f, 112f), UiIcon.Close, 40);
             Ui.Place((RectTransform)cancel.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -490f), new Vector2(520f, 112f));
             cancel.onClick.AddListener(() => _onCancel?.Invoke());
-            Button practice = Ui.Button(_page, "Đấu tập trong lúc chờ", UiStyle.Sky, new Vector2(720f, 104f), UiIcon.Paw, 36);
+            Button practice = Ui.Button(_page, "Đấu tập trong lúc chờ", UiStyle.Gold, new Vector2(720f, 104f), UiIcon.Paw, 36);
             Ui.Place((RectTransform)practice.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -640f), new Vector2(720f, 104f));
             practice.onClick.AddListener(() => _onPractice?.Invoke());
             _practiceBtn = practice.gameObject;
@@ -418,7 +418,7 @@ namespace PawAI.Battle.View
             b.resizeTextMaxSize = 38;
             if (!string.IsNullOrEmpty(action))
             {
-                Button a = Ui.Button(_page, action, UiStyle.Sky, new Vector2(720f, 120f), UiIcon.Paw, 42);
+                Button a = Ui.Button(_page, action, UiStyle.Gold, new Vector2(720f, 120f), UiIcon.Paw, 42);
                 Ui.Place((RectTransform)a.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -260f), new Vector2(720f, 120f));
                 a.onClick.AddListener(() => onAction?.Invoke());
             }

@@ -18,15 +18,17 @@ namespace PawAI.Garden.View
         {
             public readonly string Label;
             public readonly UiIcon Icon;
-            public readonly bool Highlight, Badge;
+            /// <summary>Lý do nên làm việc này lúc này ("Đang đói"), hiện thành nhãn nhỏ; null = không có.</summary>
+            public readonly string Note;
+            public readonly bool Badge;
             public readonly Action Act;
 
-            public Item(string label, UiIcon icon, Action act, bool highlight = false, bool badge = false)
+            public Item(string label, UiIcon icon, Action act, string note = null, bool badge = false)
             {
                 Label = label;
                 Icon = icon;
                 Act = act;
-                Highlight = highlight;
+                Note = note;
                 Badge = badge;
             }
         }
@@ -103,12 +105,13 @@ namespace PawAI.Garden.View
                 Ui.Place(cell, new Vector2(0.5f, 0.5f), new Vector2(Mathf.Cos(a) * r, Mathf.Sin(a) * r), new Vector2(180f, 178f));
                 Image rim = Ui.Img(cell, UiSprites.SoftGlow(), new Color(0.12f, 0.06f, 0.02f, 0.7f), "Shadow");
                 Ui.Place(rim.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -DiscSize * 0.5f - 14f), new Vector2(DiscSize * 1.36f, DiscSize * 1.36f));
-                Image face = Ui.Img(cell, UiSprites.Dot(), items[i].Highlight ? Prim.Hex("#D9EDB4") : UiTheme.Paper, "Face");
+                Image face = Ui.Img(cell, UiSprites.Dot(), UiTheme.Paper, "Face");
                 Ui.Place(face.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -DiscSize * 0.5f - 6f), new Vector2(DiscSize, DiscSize));
                 Image hoop = Ui.Img(face.rectTransform, UiSprites.Hoop(), Color.white, "Hoop");
                 Ui.Stretch(hoop.rectTransform, -6f, -6f, -6f, -6f);
                 Ui.Disc(face.rectTransform, items[i].Icon, DiscSize * 0.52f, new Vector2(0.5f, 0.5f), new Vector2(0f, 3f));
                 Tag(cell, items[i], new Vector2(0f, 23f), Mathf.Clamp(items[i].Label.Length * 17f + 40f, 112f, 200f));
+                if (items[i].Note != null) Note(cell, items[i].Note);
                 if (items[i].Badge) Ui.Badge(cell, "!", new Vector2(1f, 1f), new Vector2(-40f, -22f), 42f);
                 Press(cell, face, items[i]);
                 var fly = cell.gameObject.AddComponent<UiSlide>();
@@ -119,19 +122,24 @@ namespace PawAI.Garden.View
             }
         }
 
-        /// <summary>Bảng tên nhỏ: ván gỗ, việc nên làm lúc này thì màu lá.</summary>
+        /// <summary>Nhãn nhỏ trên góc nút: vì sao nên làm việc này lúc này ("Đang đói"). Nút vẫn cùng màu với các nút khác.</summary>
+        private static void Note(RectTransform cell, string text)
+        {
+            float w = Mathf.Clamp(text.Length * 14f + 34f, 90f, 190f);
+            Image back = Ui.Rounded(cell, Prim.Hex("#FFF6E2"), 22f, "NoteEdge");
+            Ui.Place(back.rectTransform, new Vector2(0.5f, 1f), new Vector2(30f, -6f), new Vector2(w, 44f));
+            Image pill = Ui.Rounded(back.rectTransform, UiTheme.Main(UiStyle.Rose), 19f, "Note");
+            Ui.Stretch(pill.rectTransform, 3f, 3f, 3f, 3f);
+            Text t = Ui.Fit(Ui.Label(pill.rectTransform, text, 24, Color.white, TextAnchor.MiddleCenter, true), 16);
+            Ui.Stretch(t.rectTransform, 10f, 0f, 10f, 0f);
+        }
+
+        /// <summary>Bảng tên nhỏ: ván gỗ.</summary>
         private static void Tag(RectTransform cell, Item it, Vector2 pos, float w)
         {
             RectTransform tag = Ui.Node(cell, "Tag");
             Ui.Place(tag, new Vector2(0.5f, 0f), pos, new Vector2(w, 46f));
-            if (it.Highlight)
-            {
-                Ui.Stretch(Ui.Rounded(tag, UiTheme.LeafDeep, 20f, "Edge").rectTransform);
-                Image f = Ui.Rounded(tag, UiTheme.Leaf, 18f, "Leaf");
-                f.sprite = UiSprites.Bevel();
-                Ui.Stretch(f.rectTransform, 3f, 6f, 3f, 3f);
-            }
-            else Ui.Board(tag, 15f);
+            Ui.Board(tag, 15f);
             Text t = Ui.Shadowed(Ui.Fit(Ui.Label(tag, it.Label, 29, UiTheme.OnWood, TextAnchor.MiddleCenter, true), 18), new Color(0.2f, 0.12f, 0.03f, 0.8f), -2.5f);
             Ui.Stretch(t.rectTransform, 10f, 3f, 10f, 0f);
         }

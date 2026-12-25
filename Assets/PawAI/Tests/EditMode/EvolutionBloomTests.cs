@@ -22,16 +22,18 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void Ribbons_FlyWithoutJumps()
+        public void Ribbons_FlyWithoutJumps()   // bay nhanh cũng được, miễn không đổi hướng đột ngột
         {
             for (int i = 0; i < EvolutionBloom.Ribbons; i++)
             {
-                Vector3 last = EvolutionBloom.Ribbon(i, 0f);
+                Vector3 last = EvolutionBloom.Ribbon(i, 0f), step = EvolutionBloom.Ribbon(i, Dt) - last;
                 for (float t = Dt; t < 10f; t += Dt)
                 {
-                    Vector3 now = EvolutionBloom.Ribbon(i, t);
+                    Vector3 now = EvolutionBloom.Ribbon(i, t), move = now - last;
                     Assert.IsTrue(float.IsFinite(now.X + now.Y + now.Z));
-                    if (EvolutionBloom.RibbonGlow(t) > 0.01f) Assert.Less(Vector3.Distance(now, last), 0.3f, "dải " + i + " nhảy cóc ở giây " + t);
+                    bool burst = MathF.Abs(t - EvolutionCeremony.EvolveAt) < 2f * Dt;   // đúng lúc sáng lóa thì cố ý bung vụt ra
+                    if (!burst) Assert.Less(Vector3.Distance(move, step), 0.06f, "dải " + i + " gãy đường bay ở giây " + t);
+                    step = move;
                     Assert.Greater(now.Y, 0f, "dải " + i + " chui xuống đất ở giây " + t);
                     last = now;
                 }

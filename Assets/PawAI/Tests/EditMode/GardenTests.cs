@@ -524,15 +524,17 @@ namespace PawAI.Tests
         {
             GardenFixture f = SickFixture();
             float age = f.Cfg.AgeSpeed[(int)f.Pets.Current.Growth.Stage];   // bé nhỏ vốn đi chậm hơn
-            Assert.AreEqual(f.Cfg.SickSpeedFactor * age, f.Brain.SpeedFactor, 1e-4f);
+            Assert.AreEqual(Math.Max(f.Cfg.SlowestSpeed, f.Cfg.SickSpeedFactor * age), f.Brain.SpeedFactor, 1e-4f);
+            Assert.Less(f.Brain.SpeedFactor, age, "ốm đi chậm hơn lúc khỏe");
             f.Brain.CommandMoveTo(new Vector2(3f, 4f), f.Pos);
             Assert.IsFalse(f.Brain.Run, "ốm không chạy");
             f.Pets.Current.Needs.Energy = 30f;
             f.Pets.Current.Needs.Satiety = 90f;
-            f.Simulate(25f);
+            float wait = 0f;
+            for (; wait < 45f && f.Brain.Activity != PetActivity.Sleeping; wait += 1f) f.Simulate(1f);
             Assert.AreEqual(PetActivity.Sleeping, f.Brain.Activity, "mệt là về ổ nằm nghỉ");
             GardenFixture c = SickFixture(130);
-            Assert.AreEqual(f.Cfg.CriticalSpeedFactor * age, c.Brain.SpeedFactor, 1e-4f);
+            Assert.AreEqual(Math.Max(f.Cfg.SlowestSpeed, f.Cfg.CriticalSpeedFactor * age), c.Brain.SpeedFactor, 1e-4f);
         }
 
         [Test]

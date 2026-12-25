@@ -259,13 +259,14 @@ namespace PawAI.Tests
         [Test]
         public void Crops_FitTheirSlots()
         {
-            foreach (bool ripe in new[] { false, true })
+            for (PlotStage stage = PlotStage.Young; stage <= PlotStage.Ripe; stage++)
                 for (int seed = 0; seed < 4; seed++)
                 {
-                    Fits(CropGen.Blueberry(seed, ripe), 0.3f, 0.5f, 0.6f, 2500);
-                    Fits(CropGen.Strawberry(seed, ripe), 0.2f, 0.34f, 0.52f, 2000);
-                    Fits(CropGen.Carrot(seed, ripe), 0.22f, 0.42f, 0.72f, 500);
+                    Fits(CropGen.Blueberry(seed, stage), 0.28f, 0.5f, 0.6f, 2500);
+                    Fits(CropGen.Strawberry(seed, stage), 0.14f, 0.34f, 0.52f, 2000);
+                    Fits(CropGen.Carrot(seed, stage), 0.16f, 0.42f, 0.72f, 500);
                 }
+            Fits(TrinketGen.WaterDrop(0.2f), 0.1f, 0.2f, 0.2f, 500);   // giọt nước báo luống khát
 
             void Fits(MeshData m, float low, float high, float wide, int tris)
             {
