@@ -58,8 +58,10 @@ Shader "PawAI/Foliage"
         {
             // cây dựng bằng code: tán ngả nhẹ theo độ cao (thân dùng shader khác nên ngả ít cho khỏi lệch tán / thân) + bụi rung khi bé chui vào
             float height = positionWS.y - unity_ObjectToWorld._m13 - rootY;
+            // hoa, lá chỉ rẽ nhẹ trước ống kính (25/12): đẩy mạnh như cỏ thì từng đỉnh của 1 bông lệch khác nhau, cánh hoa bị kéo dài thành vệt.
+            // Khóm nào che đúng bé thì đã có PawAISeeThrough làm mờ
             return PawAIWindEx(positionWS, weight, _WindScale, 0.0, _Flutter) + PawAIBend(positionWS, height, _WindScale * 0.35, 0.0) * weight +
-                   PawAIPetPush(positionWS, weight) + PawAINearPush(positionWS, weight) + PawAIBushShake(positionWS, weight);
+                   PawAIPetPush(positionWS, weight) + 0.25 * PawAINearPush(positionWS, weight) + PawAIBushShake(positionWS, weight);
         }
         ENDHLSL
 

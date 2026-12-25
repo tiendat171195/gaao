@@ -193,6 +193,18 @@ namespace PawAI.Garden
         public int DecideFork(WalkMap map, WalkFork fork, WalkConditions c, bool tired, Func<int, int> planned, Random rng) =>
             WalkMind.DecideFork(map, fork, Trait, Data, c, tired, planned, rng, Mind);
 
+        /// <summary>Trong người bé lúc này, để chọn nhịp đi (`rain` = đang mưa ngoài đường).</summary>
+        public PaceMood PaceNow(bool rain)
+        {
+            PetData p = _pets.Current;
+            if (p == null) return PaceMood.Fine;
+            return new PaceMood { Energy = p.Needs.Energy / 100f, Satiety = p.Needs.Satiety / 100f, Mood = p.Needs.Mood / 100f, Rain = rain };
+        }
+
+        /// <summary>Bé muốn đi nhanh chậm ra sao lúc này (Brain).</summary>
+        public PaceWish ChoosePace(WalkAhead ahead, WalkConditions c, bool rain, Random rng) =>
+            WalkPace.Decide(ahead, PaceNow(rain), Trait, s => Interest(s, c), Favourite, k => IsFriend((WalkCritter)k), rng);
+
         public float LingerScale(WalkSpot spot) => WalkMind.LingerScale(spot, Data, Mind);
 
         /// <summary>Chỗ bé thích nhất trên tuyến (-1 = chưa có).</summary>

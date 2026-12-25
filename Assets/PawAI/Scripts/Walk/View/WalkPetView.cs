@@ -37,6 +37,12 @@ namespace PawAI.Walk.View
         /// <summary>Giữa thân (chạm vào bé, camera nhìn vào đây).</summary>
         public Vector3 Center => transform.position + Vector3.up * 0.45f;
 
+        /// <summary>Bé đang đi nhanh bao nhiêu (m/s), đã làm êm: camera nhả xa ra khi bé chạy.</summary>
+        public float Speed { get; private set; }
+
+        /// <summary>Bé cao bao nhiêu (m, từ chân tới đỉnh đầu, đã làm êm): camera lại gần hơn với bé nhỏ.</summary>
+        public float Height { get; private set; } = WalkCamera.RefHeight;
+
         /// <summary>Hướng thân bé (thế giới): kỷ vật ngậm ở miệng quay theo.</summary>
         public Quaternion Facing => _host != null ? _host.rotation : transform.rotation;
 
@@ -86,6 +92,8 @@ namespace PawAI.Walk.View
             _yaw = Yaw(r.Facing);
             transform.localPosition = _pos;
             _host.localRotation = Quaternion.Euler(0f, _yaw, 0f);
+            float tall = _avatar.HeadTop.y - transform.position.y;
+            if (tall > 0.12f && tall < 2f) Height = tall;
         }
 
         /// <summary>
@@ -116,6 +124,9 @@ namespace PawAI.Walk.View
 
             bool moving = r.Phase == WalkPhase.Walking || r.Phase == WalkPhase.Approach || r.Phase == WalkPhase.Return || r.Phase == WalkPhase.TrailIn || r.Phase == WalkPhase.TrailOut;
             float speed = moving && !r.Held ? Mathf.Max(v, r.Speed * 0.9f) : 0f;
+            Speed = Mathf.Lerp(Speed, speed, 1f - Mathf.Exp(-dt * 6f));
+            float tall = _avatar.HeadTop.y - transform.position.y;
+            if (_rideK <= 0f && !_perched && tall > 0.12f && tall < 2f) Height = Mathf.Lerp(Height, tall, 1f - Mathf.Exp(-dt * 0.8f));
             _avatar.SetMoveSpeed(speed);
             _avatar.SetPose(speed > 2.4f ? AvatarPose.Run : speed > 0.12f ? AvatarPose.Walk : AvatarPose.Idle);
 

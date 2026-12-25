@@ -11,9 +11,12 @@ namespace PawAI.Pet
     {
         public const float Most = 1.2f;
 
-        private const float Stiff = 95f, Damp = 9.5f;   // ~1,5 nhịp / giây, dội 1 - 2 lần rồi đứng
+        private const float Stiff = 95f, Damp = 13f;   // ~1,5 nhịp / giây, dội 1 lần rồi đứng
 
-        private Vector3 _at, _v, _last;
+        /// <summary>Lên xuống chậm hơn chừng này (m/s) là nhún theo bước chân, không phải nhảy: lông đứng yên.</summary>
+        private const float Bob = 0.45f;
+
+        private Vector3 _at, _v, _last, _speed;
         private bool _started;
 
         /// <summary>Độ ngả hiện tại.</summary>
@@ -30,10 +33,13 @@ namespace PawAI.Pet
             if (!_started || d.LengthSquared() > 0.25f)   // mới dựng / dịch chuyển tức thời: không giật lông
             {
                 _started = true;
-                _at = _v = Vector3.Zero;
+                _at = _v = _speed = Vector3.Zero;
                 return _at;
             }
-            Vector3 speed = d / Math.Max(dt, 1e-3f), goal = speed * -0.42f;
+            // 25/12: đi đều thì lông phải nằm yên một dáng. Lọc vận tốc (khung hình dài ngắn không đều) và bỏ phần nhấp nhô theo bước chân
+            _speed += (d / Math.Max(dt, 1e-3f) - _speed) * (1f - MathF.Exp(-16f * dt));
+            float up = _speed.Y;
+            Vector3 speed = new Vector3(_speed.X, Math.Sign(up) * Math.Max(0f, Math.Abs(up) - Bob), _speed.Z), goal = speed * -0.42f;
             goal = Clamp(goal, Most);
             for (float left = Math.Min(dt, 0.1f); left > 1e-5f; left -= 1f / 90f)
             {

@@ -165,9 +165,19 @@ namespace PawAI.Garden
             return n;
         }
 
+        /// <summary>Còn bao xa tới lối vào 1 chốn nhỏ chưa biết mà bé sẽ dừng lại rủ (∞ = không có).</summary>
+        private float FreshNookIn()
+        {
+            float near = float.MaxValue;
+            if (NookVisits == null || Calls >= Config.NookCalls || Nooks.Count > 0 || _sinceNook < Config.NookGap - 8f) return near;
+            foreach (WalkNook k in Map.Nooks)
+                if (k.Edge == Edge && k.S > S && VisitsOf(k.Id) == 0) near = Math.Min(near, k.S - S);
+            return near;
+        }
+
         private void TickSniff(float dt)
         {
-            Speed = 0f;
+            Speed = _v = 0f;
             _timer += dt;
             if (_timer < Config.NookWait) return;
             float eager = Eager != null ? Clamp01(Eager(Nook)) : 0f;
@@ -199,7 +209,7 @@ namespace PawAI.Garden
         {
             Vector2 mouth = inward ? _trailFrom : PathPos(Nook.S, out _), was = Pos;
             Nook.Point(_trailS, out Vector2 along);
-            float v = Config.Speed * _speedJitter * (inward ? 0.82f : 0.95f) * SlopeFactor(Pos, inward ? along : -along);
+            float v = Ease(Config.Speed * _speedJitter * (inward ? 0.82f : 0.95f) * SlopeFactor(Pos, inward ? along : -along), dt, inward ? Nook.Length - _trailS : float.MaxValue);
             _trailS = Clamp(_trailS + (inward ? v : -v) * dt, 0f, Nook.Length);
             Pos = TrailPos(_trailS, mouth, out Vector2 dir);
             Speed = v;

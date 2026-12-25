@@ -229,11 +229,12 @@ const MAT = {   // vật liệu → shader, số mặc định trong file .shade
 };
 
 window.shot = async function (name, camName, o = {}) {
-  const S = JSON.parse(await text('/scene/' + name + '.json')), bin = await bytes('/scene/' + name + '.bin'), L = S.look;
+  const S = JSON.parse(await text('/scene/' + name + '.json')), bin = await bytes('/scene/' + (S.main || name) + '.bin'), L = S.look;
   const W = o.w || 1080, H = o.h || 1920, T = o.time ?? S.time ?? 3.2;
   canvas.width = W; canvas.height = H;
-  const shared = {}, share = (kind, at, len) => shared[at] || (shared[at] = buffer(kind, new Uint8Array(bin, at, len)));   // lưới dùng lại nhiều chỗ: 1 bộ đệm
-  const meshes = S.meshes.map(m => ({ ...m, vb: share(gl.ARRAY_BUFFER, m.at, m.verts * 64), ib: share(gl.ELEMENT_ARRAY_BUFFER, m.subs[0].at, m.subs.reduce((n, q) => n + q.count, 0) * 4), subs: m.subs.map(q => ({ ...q, at: q.at - m.subs[0].at })) }));
+  const bins = { '': bin }; for (const m of S.meshes) if (m.bin && !bins[m.bin]) bins[m.bin] = await bytes('/scene/' + m.bin + '.bin');   // phim: cảnh chung 1 file, mỗi khung 1 file con vật
+  const shared = {}, share = (kind, at, len, f = '') => shared[f + at] || (shared[f + at] = buffer(kind, new Uint8Array(bins[f], at, len)));   // lưới dùng lại nhiều chỗ: 1 bộ đệm
+  const meshes = S.meshes.map(m => ({ ...m, vb: share(gl.ARRAY_BUFFER, m.at, m.verts * 64, m.bin), ib: share(gl.ELEMENT_ARRAY_BUFFER, m.subs[0].at, m.subs.reduce((n, q) => n + q.count, 0) * 4, m.bin), subs: m.subs.map(q => ({ ...q, at: q.at - m.subs[0].at })) }));
   if (o.actors !== false) for (const a of S.actors || []) meshes.push(await actor(a));
   const cam = typeof camName === 'string' ? S.cams[camName] : camName;
   const V = view(cam.eye, cam.look, cam.up), P = persp(cam.fov, W / H, 0.3, S.far || 120), VP = mul(P, V);

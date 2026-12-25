@@ -88,3 +88,13 @@ namespace UnityEngine.Rendering.Universal
     public sealed class FloatParameter { public float value { get; set; } }
     public sealed class ColorAdjustments { public FloatParameter saturation { get; } = new FloatParameter { value = 8f }; }
 }
+
+namespace PawAI.Pet.View
+{
+    /// <summary>Không có tiếng ở đây.</summary>
+    public static class PetVoicePlayer
+    {
+        public static void Play(PawAI.Pet.VoiceMood mood, float volume = 1f) { }
+        public static void Echo(float volume, float pan) { }
+    }
+}

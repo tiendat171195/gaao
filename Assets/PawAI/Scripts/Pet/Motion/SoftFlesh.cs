@@ -217,7 +217,7 @@ namespace PawAI.Pet
         {
             public int Bone, Host;
             public float Hz, Damp, Limit;
-            public Vector3 Off, Vel, Last, LastVel;
+            public Vector3 Off, Vel, Last, LastVel, Acc;
             public bool Ready;
         }
 
@@ -265,12 +265,13 @@ namespace PawAI.Pet
                 {
                     q.Ready = true;
                     q.Last = at;
-                    q.LastVel = q.Vel = q.Off = Vector3.Zero;
+                    q.LastVel = q.Vel = q.Off = q.Acc = Vector3.Zero;
                 }
                 Vector3 vel = (at - q.Last) / dt;
                 Vector3 acc = (vel - q.LastVel) / dt;
                 float al = acc.Length();
                 if (al > 60f) acc *= 60f / al;
+                q.Acc = acc = Damp(q.Acc, acc, 40f, dt);   // khung hình dài ngắn không đều + số lẻ làm tròn ở xa gốc toạ độ: đừng để thịt giật theo
                 q.Last = at;
                 q.LastVel = vel;
                 float w = Tau * q.Hz * (1f - 0.25f * Clamp01(flab)), c = 2f * q.Damp * w, lim = q.Limit * scale * (0.55f + 0.75f * Clamp01(flab));
@@ -288,7 +289,7 @@ namespace PawAI.Pet
                     q.Vel *= 0.6f;
                     l = lim;
                 }
-                if (!Finite(q.Off) || !Finite(q.Vel)) q.Off = q.Vel = Vector3.Zero;
+                if (!Finite(q.Off) || !Finite(q.Vel)) q.Off = q.Vel = q.Acc = Vector3.Zero;
                 Largest = Math.Max(Largest, l);
                 _rig.Offset[q.Bone] = Rotate(Inv(_rig.WorldRot[q.Host]), toModelDir(q.Off));
                 _rig.FkBone(q.Bone);

@@ -212,10 +212,11 @@ Cho người thích chăm sóc bé hơn đánh nhau. Số liệu đầy đủ: `
 - **Món khoái** (sổ tay ▸ Sở thích): mỗi bé mê 1 loại quả + 1 đồ chơi theo tính cách. Chưa biết thì sổ tay chỉ có gợi ý — cho bé ăn / chơi thử từng món để khám phá. Đúng món: bé vui gấp bội + thêm tình thân.
 - **Dạy trò** (sổ tay ▸ Trò ▸ **Dạy**): màn hiện chuỗi mũi tên (vd Ngồi ↓↓↓, Xoay vòng ←↑→). Vuốt đúng thứ tự ở đâu cũng được; đủ chuỗi thì bé thử làm theo — bé vui / no thì dễ làm được. Đúng 5 lần là thuộc. Mỗi ngày 12 lượt dạy. Trò đã thuộc: **Làm** để bảo bé làm bất cứ lúc nào. **Thuộc 4 trò = đủ điều kiện lên Ultimate thay cho 4 chiêu đấu.**
 - **Sổ kỷ niệm** (sổ tay ▸ Kỷ niệm): tự ghi ngày bé chào đời, những lần đầu tiên, lên cấp tình thân, lớn lên, món khoái, trò mới, khỏi ốm, bạn mới, hoa mới... Sinh nhật tròn 1 tuần / 2 tuần / 1 tháng / 50 / 100 / 200 ngày / 1 năm có quà Coin. Bé mất thì sổ kỷ niệm theo bé lên bia mộ.
-- **Đi dạo** (biển gỗ ▸ Đi dạo cùng bé, hoặc sổ tay ▸ Đi dạo): màn dọc, kéo để dắt bé đi quanh bãi cỏ 75 giây, **không có quái**.
-  - Đi qua hoa / Coin / quả mọng / hạt giống là nhặt. Đứng yên cạnh **ụ đất lấp lánh** thì bé tự đánh hơi rồi đào lên quà. Chạm bướm = bé vờn bướm.
-  - Đôi khi có bạn nhỏ ghé chơi (Thỏ Bông, Sóc Nâu, Vịt Con, Khỉ Tuyết, Đom Đóm Pha Lê): dắt bé lại gần để chào.
-  - Về nhà: Coin vào ví, hạt vào vườn rau, hoa ép vào sổ hoa (10 loài, loài mới +5 Coin), bé vui + tập Tốc độ + thân bạn hơn. Mỗi ngày 3 lượt, tốn 6 năng lượng / lượt.
+- **Đi dạo** (biển gỗ ▸ Đi dạo cùng bé, hoặc sổ tay ▸ Đi dạo): bé tự đi theo đường mòn qua đồi cỏ, rừng, suối; **không có quái**, không thua. Bạn chọn lối ở ngã rẽ, theo bé vào các chốn nhỏ.
+  - **Nhịp đi theo ý bé:** hứng lên thì chạy, tò mò thì rảo bước, buồn ngủ hay mỏi chân thì đi chậm. Muốn nhanh hơn thì bấm **Giục bé** (bé mệt thì bé chịu).
+  - **Góc máy:** kéo 1 ngón để xoay, chụm / xoè 2 ngón để xa gần, hoặc bấm **Góc máy** chọn 1 trong 6 góc sẵn.
+  - **Chụp ảnh:** ảnh lưu thẳng vào thư viện ảnh của máy, album **PawAI**.
+  - Về nhà có tấm ảnh chuyến đi: bấm **X**, vuốt sang bên hoặc chạm ra ngoài để đóng; chạm vào tấm để mở album.
 - **Nhiệm vụ ngày:** có thêm "dạy / bảo bé làm trò", "dẫn bé đi dạo". Mỗi ngày đổi được 1 nhiệm vụ đấu sang 1 việc chăm (hòm thư ▸ Nhiệm vụ hôm nay ▸ Đổi nhiệm vụ).
 
 ## Đời sống của bé (Phase 13)

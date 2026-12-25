@@ -302,6 +302,7 @@ blender -b --factory-startup -P Tools/Blender/garden_fit_test.py -- Tools/Blende
 
 **Không cần Unity** (vẽ bằng đúng lưới + shader của game qua WebGL, ra ảnh PNG): `Tools/GardenShot` xuất cảnh vườn (`-walk`: đi dạo, `-arena`: bãi săn),
 `Tools/TowerPreview/engine.js` vẽ. Tên góc nhìn (`spawn`, `pond`, `house`, `rows`, `overview`…) và tùy chọn giờ / mưa ghi ở đầu `Tools/GardenShot/Program.cs`.
+Đi dạo: `-walk w0_40@15 -view=behind|side|front|high|low|close` (6 góc máy), `-tall=0.64` (bé nhỏ), `-camera` (đo máy quay cả vòng đường), `-film=side:1:3,front:2.25:3` (góc : nhịp : giây).
 
 **Trong game:**
 

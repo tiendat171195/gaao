@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G79)
+## 2. Số liệu & giả định (G1–G80)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -897,7 +897,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     | Bóng Tối | Vuốt Bóng Đêm | Cửu Ảnh Miêu | Vĩnh Dạ |
   - **4 loài kia:** khung `MoveStyle` có sẵn, chiêu riêng làm sau khi duyệt bản mèo (tạm dùng hiệu ứng chung theo dáng đòn).
 
-- **G51 · Dạo cùng bé, làm lại từ đầu (15/12/2026, `Garden/Walk/`, `Core/Walk/WalkData.cs`; thay G30 + G43).** *(23/12/2026: cảnh làm lại, thêm chốn nhỏ để khám phá, xem **G66**.)* Dat: "làm tính năng này chill và chữa lành nhất có thể... không quá nặng nề như là game... core feature cho người không thích đánh nhau"; "làm mới hoàn toàn, xoá phần code đi dạo đã có"; chốt cả 4 đề xuất: camera sau lưng bé, bé tự đi (bạn chạm để xem + chọn ngã rẽ), không Coin, 1 tuyến "Đồi Cỏ và Suối" trước. Plan đầy đủ: Claude Doc "PawAI · Plan Đi dạo chill".
+- **G51 · Dạo cùng bé, làm lại từ đầu (15/12/2026, `Garden/Walk/`, `Core/Walk/WalkData.cs`; thay G30 + G43).** *(23/12/2026: cảnh làm lại, thêm chốn nhỏ để khám phá, xem **G66**. 25/12: nhịp đi, máy quay, ảnh, xem **G79**.)* Dat: "làm tính năng này chill và chữa lành nhất có thể... không quá nặng nề như là game... core feature cho người không thích đánh nhau"; "làm mới hoàn toàn, xoá phần code đi dạo đã có"; chốt cả 4 đề xuất: camera sau lưng bé, bé tự đi (bạn chạm để xem + chọn ngã rẽ), không Coin, 1 tuyến "Đồi Cỏ và Suối" trước. Plan đầy đủ: Claude Doc "PawAI · Plan Đi dạo chill".
   - Mỗi chuyến 4–8 phút, bé dẫn đường, không thua, không đếm giờ, không bản đồ nhỏ / %; cuối chuyến bé gửi 1 bưu thiếp (ảnh khoảnh khắc đẹp nhất + câu LLM + kỷ vật).
   - 17 khoảnh khắc (3 hiếm: sao băng, cầu vồng, nai), 8 bạn thú (bé nhớ từng con), 12 kỷ vật chỉ để ngắm. Album giữ 60 bưu thiếp.
   - Không giới hạn số chuyến. Chuyến đầu mỗi ngày đi từ 2 phút: bé vui +25, tình thân, giờ lớn, nhiệm vụ ngày "Dẫn bé đi dạo". Chuyến sau +8 vui. Thêm +2 vui mỗi khoảnh khắc (tối đa +8). Không Coin, không đồ bán. Tốn ít sức (1,2 năng lượng / phút, tối đa 10).
@@ -1258,7 +1258,15 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Lá đang hồi:** còn tối đa 1,2 giây thì vẫn mở (vẽ xong là vừa kịp); lâu hơn thì lá bùa lắc và ghi còn mấy giây; chưa mở / chưa đủ Nộ thì nói rõ.
   - **Phân biệt kéo bùa với vẽ, vuốt né** (ngón tay đặt đúng trên lá bùa): đi lên gần thẳng = kéo; đi ngang, đi xuống hoặc bẻ hướng = vẽ / vuốt như mọi chỗ khác, tính từ chỗ đặt tay. Kéo lên rồi đưa về chỗ cũ = thôi. Ảnh: `Docs/art/38_ra_chieu_la_bua.jpg`.
   - **Vẽ tự do** như cũ. Đúng chiêu nào thì lá bùa đó phóng to 1,7 lần lên trước cả hàng, vòng sáng lan ra, 0,85 giây rồi về chỗ.
-- **G79 — Ánh sáng khi ra chiêu** (25/12/2026, `Battle/View/{LightCanvas,RuneGlyph,FingerLight,Sparks,GestureLayer}.cs`, `GlowFx.DrawBand`; Dat: "Làm đẹp phần hiệu ứng hướng dẫn ra chiêu và phần ánh sáng vuốt ra chiêu"). Chung cho Săn quái, 1vs1, tháp; chỉ là hình, luật nhận nét và thời gian giữ nguyên.
+- **G79 — Dạo cùng bé: nhịp theo ý bé, máy quay tự chỉnh, ảnh vào thư viện máy** (Dat 25/12: "Tùy vào brain bé đang muốn gì mà có thể đi nhanh hơn, phần lông của bé cũng đang rung rung khá nhiều… Thêm nhiều cách chỉnh góc camera… hiện hình chụp nhưng không dismiss được. Nút chụp ảnh lưu thẳng về gallery máy đi"; bổ sung G51, G66):
+  - **Nhịp đi** (`WalkPace`): thong thả ×0,78 · thường ×1 · lon ton ×1,5 · chạy ×2,25. Tốc độ thường theo tuổi: Baby 0,95 · Child 1,05 · Teen 1,2 · Adult 1,28 · Ultimate 1,35 m/s. Đổi nhịp có đà (+1,9 / −2,4 m/s²), trên cầu và đá bước thì tự đi cẩn thận.
+  - **Vì sao nhanh:** ham chơi, hiếu thắng, vui; tò mò góc nhỏ phía trước; sắp tới chỗ thích nhất; thấy bạn thú quen; đánh hơi chốn lạ; mưa; đói mà gần nhà; thấy cổng vườn. **Vì sao chậm:** buồn ngủ, mỏi chân, buồn, lười, quấn bạn. Mỗi lý do có điểm theo tính nết + nhu cầu, chọn có chút ngẫu nhiên. Có 1 câu nhỏ nói bé đang muốn gì (cách nhau ít nhất 14 giây).
+  - **Nút "Giục bé":** còn sức thì bé chạy hoặc lon ton 10–14 giây, mệt thì bé chịu, có câu báo.
+  - **Hết rung:** bước càng dày thì thân nhấp nhô càng ít; mèo giữ đầu trôi thẳng, cổ co duỗi bù; chân ngắn chuyển sang chạy nảy sớm hơn thay vì guồng chân; lông không ăn theo nhún của từng bước; cảnh đi dạo dời từ 3000 m về 720 m so với gốc toạ độ (số thực 32 bit ở 3000 m chỉ mịn 0,24 mm trong khi các lớp lông cách nhau ~0,8 mm).
+  - **Máy quay** (`WalkOrbit` + `WalkCamera`): kéo 1 ngón để xoay quanh bé, chụm / xoè 2 ngón để xa gần (0,8–6,5 m), nút "Góc máy" có 6 góc sẵn: Sau lưng, Bên hông, Trước mặt, Trên cao, Sát đất, Cận mặt. Góc bạn chọn được giữ, lần sau vào vẫn nhớ. Bé nhỏ thì máy tự lại gần. Máy tự né thân cây, đá và rẽ cỏ cao chắn trước ống kính. Ngã rẽ, lối nhỏ, chốn nhỏ thì máy tạm quay theo cảnh rồi trả lại góc của bạn.
+  - **Tấm ảnh lúc về:** đóng bằng nút X, vuốt sang bên, chạm ra ngoài hoặc nút Back; không làm gì thì khoảng 7 giây tự trượt đi (đang chờ câu bé viết thì thêm vài giây). Đóng sớm thì câu bé viết vẫn vào album.
+  - **Nút Chụp ảnh:** ảnh nét (cạnh ngắn 1440 px, không dính nút bấm) lưu vào thư viện ảnh, album **PawAI**. Android 10 trở lên không hỏi quyền; Android 9 trở xuống hỏi 1 lần. iOS chưa làm.
+- **G80 — Ánh sáng khi ra chiêu** (25/12/2026, `Battle/View/{LightCanvas,RuneGlyph,FingerLight,Sparks,GestureLayer}.cs`, `GlowFx.DrawBand`; Dat: "Làm đẹp phần hiệu ứng hướng dẫn ra chiêu và phần ánh sáng vuốt ra chiêu"). Chung cho Săn quái, 1vs1, tháp; chỉ là hình, luật nhận nét và thời gian giữ nguyên.
   - **Nét hướng dẫn:** nét cọ màu của chiêu có lõi sáng + viền mực, tự viết ra trong 0,32 giây; chỗ bắt đầu là đồng giấy in dấu chân mèo, cuối nét hất thành mũi tên, đốm sao chạy đúng chiều vẽ, vòng phép mờ xoay sau nét. Ngón tay lần tới đâu nét hóa vàng tới đó.
   - **Ngón tay:** 1 dải sáng liền màu chiêu, lõi trắng, sao ở đầu ngón tay, tàn sao rơi dọc đường; nhấc tay thì cháy dần từ đuôi. Săn quái chỉ kéo đuôi ngắn vì nét chính nằm trên đất (nét trên đất cũng thành dải liền). Đọc ra hình nào thì đuôi ngả màu hình đó.
   - **Vẽ trúng:** ấn mẫu bừng vàng, vòng phép bung, sao văng. **Vuốt né:** 3 làn gió cong.
