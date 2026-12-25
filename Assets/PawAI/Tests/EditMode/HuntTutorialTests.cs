@@ -10,41 +10,31 @@ namespace PawAI.Tests
     public class HuntTutorialTests
     {
         [Test]
-        public void Tutorial_WalksStepsInOrder_WhenPlayerDoesEachThing()
+        public void Tutorial_WaitsForTheRightThing_AndKeepsEachTipLongEnough()
         {
-            var t = new HuntTutorial("Vồ", "Cầu lửa");
-            Assert.AreEqual(HuntTutorial.Step.Move, t.Current);
+            var t = new HuntTutorial("Cầu lửa");
+            Assert.AreEqual(HuntTutorial.Step.Go, t.Current);
             Assert.IsTrue(t.Changed);
-            StringAssert.Contains("kéo", t.Text);
-            t.OnMoved();
+            StringAssert.Contains("Chạm", t.Text);
+            t.OnEvent(HuntEventKind.Sweep);   // sai bước: chưa tính
+            t.Tick(HuntTutorial.MinSeconds);
+            Assert.AreEqual(HuntTutorial.Step.Go, t.Current);
+            t.Tick(0.1f);
+            t.OnEvent(HuntEventKind.MoveTo);
+            t.Tick(0.1f);
+            Assert.AreEqual(HuntTutorial.Step.Cut, t.Current);
+            t.OnEvent(HuntEventKind.Sweep);
             t.Tick(HuntTutorial.MinSeconds - 0.1f);
-            Assert.AreEqual(HuntTutorial.Step.Move, t.Current, "giữ đủ lâu để kịp đọc");
-            t.Tick(0.2f);
-            Assert.AreEqual(HuntTutorial.Step.Release, t.Current);
-            t.OnEvent(HuntEventKind.Bite);
-            t.Tick(HuntTutorial.MinSeconds);
-            Assert.AreEqual(HuntTutorial.Step.Dodge, t.Current);
-            t.OnEvent(HuntEventKind.Pounce);   // sai bước: chưa tính
-            t.Tick(HuntTutorial.MinSeconds);
-            Assert.AreEqual(HuntTutorial.Step.Dodge, t.Current);
-            t.OnEvent(HuntEventKind.Dodged);
-            t.Tick(HuntTutorial.MinSeconds);
-            Assert.AreEqual(HuntTutorial.Step.Pounce, t.Current);
-            StringAssert.Contains("Vồ", t.Text);
-            t.OnEvent(HuntEventKind.Pounce);
-            t.Tick(HuntTutorial.MinSeconds);
-            Assert.AreEqual(HuntTutorial.Step.Skill, t.Current);
-            StringAssert.Contains("Cầu lửa", t.Text);
-            t.OnEvent(HuntEventKind.Skill);
-            t.Tick(HuntTutorial.MinSeconds);
+            Assert.AreEqual(HuntTutorial.Step.Cut, t.Current, "giữ đủ lâu để kịp đọc");
+            t.Skip();
             Assert.IsTrue(t.Done);
             Assert.IsNull(t.Text);
         }
 
         [Test]
-        public void Tutorial_NeverGetsStuck_AndSkipsSkillStepForBaby()
+        public void Tutorial_NeverGetsStuck()
         {
-            var t = new HuntTutorial("Vồ", null);
+            var t = new HuntTutorial(null);
             int changes = 0;
             for (int i = 0; i < 2000 && !t.Done; i++)
             {
@@ -52,13 +42,13 @@ namespace PawAI.Tests
                 t.Tick(0.05f);
             }
             Assert.IsTrue(t.Done, "không làm gì vẫn tự qua hết");
-            Assert.AreEqual(4, changes, "Baby: 4 bước, không có bước chiêu hệ");
+            Assert.AreEqual(5, changes, "5 mẹo, mỗi mẹo hiện 1 lần");
         }
 
         [Test]
         public void Tutorial_TextsAreShort()
         {
-            var t = new HuntTutorial("Vồ Chớp", "Phun Lửa Rồng");
+            var t = new HuntTutorial("Phun Lửa Rồng");
             while (!t.Done)
             {
                 Assert.LessOrEqual(t.Text.Length, 60, t.Text);
@@ -105,7 +95,7 @@ namespace PawAI.Tests
                 for (int i = 0; i < runs; i++)
                 {
                     var sim = new HuntSimulation(plan, HunterStats.From(pet), (ulong)(1000 + i * 7919 + num * 31 + r * 101), null, kit);
-                    if (HuntBot.Play(sim, new HuntBot(0.5f, (ulong)(77 + i)), out _) == HuntOutcome.Won) sum += sim.ScoreHp01;
+                    if (HuntPathBot.Play(sim, new HuntPathBot(0.5f, (ulong)(77 + i)), out _) == HuntOutcome.Won) sum += sim.ScoreHp01;
                     n++;
                 }
             }

@@ -43,7 +43,6 @@ namespace PawAI.Battle.View
 
         private void DrawPath(float dt)
         {
-            if (!Sim.PathMode) return;
             bool sketch = Sketch != null && Sketch.Count > 0 || Sim.Storming;
             _dim = Mathf.MoveTowards(_dim, sketch ? 1f : 0f, Time.unscaledDeltaTime * 7f);
             foreach (HuntMonster m in Sim.Monsters)   // quầng ấm dưới chân: quái nổi lên nền cỏ dù bãi đang tối

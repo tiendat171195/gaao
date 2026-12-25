@@ -18,7 +18,7 @@ namespace PawAI.Tests
             var w = new HuntWave();
             for (int i = 0; i < n; i++) w.Spawns.Add(new HuntSpawn { Kind = MonsterKind.Slime, Side = 1, Delay = 0.02f, Seals = i == 0 && seals.Length > 0 ? seals : null });
             p.Waves.Add(w);
-            var s = new HuntSimulation(p, Pet, 3, cfg ?? HuntPathConfig.Create(), new BattleKit(e, stage, (int)Species.Cat, 0));
+            var s = new HuntSimulation(p, Pet, 3, cfg, new BattleKit(e, stage, (int)Species.Cat, 0));
             for (int i = 0; i < 600 && s.Monsters.Count < n; i++) s.Step();
             m = s.Monsters.ToList();
             foreach (HuntMonster x in m)
@@ -128,8 +128,8 @@ namespace PawAI.Tests
         private static HuntConfig GameConfigPlan(int region, out HuntPlan p)
         {
             PetStats m = StatsRules.Compute(EvolutionStage.Child, AdultForm.None, 1f, PawAI.Core.GameConfig.CreateDefault().Stats);
-            p = HuntPathPlans.Create(0, 1 + region, false, m);
-            return HuntPathConfig.Create();
+            p = HuntPlan.Create(region, 1, false, m);
+            return new HuntConfig();
         }
 
         [Test]
@@ -204,14 +204,6 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void OldStyle_IgnoresTaps()
-        {
-            HuntSimulation s = Field(1, out _, new HuntConfig());
-            Assert.IsFalse(s.MoveTo(1f, 1f));
-            Assert.IsFalse(s.Walking);
-        }
-
-        [Test]
         public void SwipeInsideTheRedZone_IsAlwaysADodge_EvenAcrossAMonster()
         {
             HuntSimulation s = Field(1, out List<HuntMonster> m);
@@ -270,7 +262,7 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void ElementSkill_TakesLongerToRecharge_ThanInTheOldStyle()
+        public void ElementSkill_TakesLongerToRecharge_ThanItsBookValue()
         {
             HuntSimulation s = Field(3, out List<HuntMonster> m, null, 1, BattleElement.Fire);
             for (int i = 0; i < 3; i++)

@@ -8,11 +8,11 @@ namespace PawAI.Battle.View
 {
     /// <summary>
     /// Hiệu ứng Phase 24 của màn Săn quái (cùng lớp HuntFx, chỉ là hình):
-    ///  * đòn cận chiến + nút Vồ theo LOÀI: cào 3 vệt móng, mổ chớp nhọn, vồ đè chữ X + vòng bụi, húc sóng xung kích, quét đuôi vệt cung,
+    ///  * đòn cận chiến theo LOÀI: cào 3 vệt móng, mổ chớp nhọn, vồ đè chữ X + vòng bụi, húc sóng xung kích, quét đuôi vệt cung,
     ///    giậm đất nứt vòng + đá văng, lao móng từ trên xuống, quạt cánh lông vũ, siết vòng xoắn;
     ///  * mỗi đòn nhuộm màu HỆ của bé (Baby chưa có hệ: trắng kem) + hạt riêng của hệ (lửa tàn bay lên, giọt nước rơi, sao sáng, tia thép, khói tím);
     ///  * độc (xanh, bọt nổi) / chảy máu (đỏ, nhỏ giọt) / cháy theo loài; mưa đòn nhiều vòng đỏ; bóng trùm nhảy đè;
-    ///  * quả sáng (màn hái quả), tổ chim + vòng máu (màn giữ tổ), dấu vàng dưới quái đang hở, dấu đỏ trên quái phá tổ,
+    ///  * quả sáng (màn hái quả), tổ chim + vòng máu (màn giữ tổ), dấu vàng dưới quái bị phá thế, dấu đỏ trên quái phá tổ,
     ///    vầng phản đòn sau né đẹp, lửa chuỗi đòn dưới chân.
     /// Tất cả vẽ bằng GlowFx (1 lưới, không tạo vật thể mỗi đòn) cho nhẹ trên điện thoại; tổ chim là vật thể duy nhất, dựng 1 lần.
     /// </summary>
@@ -27,10 +27,10 @@ namespace PawAI.Battle.View
         private static readonly Color CounterCol = new Color(1.6f, 2.6f, 3f);
 
         private GameObject _nest;
-        private float _accP, _accQ, _accR, _nestHurt;
+        private float _accQ, _accR, _nestHurt;
 
-        /// <summary>Màu đòn của bé: theo hệ, Baby (chưa có hệ) trắng kem như lông.</summary>
-        private ElementPalette MovePal => _el != BattleElement.None ? _pal : Sim.PathMode ? ElementPalette.Kitten : Fur;
+        /// <summary>Màu đòn của bé: theo hệ, Baby (chưa có hệ) hồng kẹo.</summary>
+        private ElementPalette MovePal => _el != BattleElement.None ? _pal : ElementPalette.Kitten;
 
         private static ElementPalette DotPalette(DotKind k)
         {
@@ -52,14 +52,12 @@ namespace PawAI.Battle.View
             DrawPickups(dt);
             DrawWard(dt);
             DrawMarkers();
-            DrawPounce(dt);
             DrawHunterAura(dt);
         }
 
         /// <summary>1 vòng đỏ báo đòn tròn (dùng cho cả vòng chính lẫn các vòng mưa đòn).</summary>
-        private void DangerCircle(HuntZone z, float p, float pulse, bool parry = false)
+        private void DangerCircle(HuntZone z, float p, float pulse)
         {
-            Color Danger = parry ? ParryGold : HuntFx.Danger, DangerEdge = parry ? ParryGold : HuntFx.DangerEdge;
             Vector3 c = Ground(z.X, z.Y);
             _g.Draw(new Glow { Pos = c, Size = z.Radius * 2f, Color = GlowFx.Hdr(Danger, 0.35f), Shape = GlowShape.Dot, Facing = GlowFacing.Ground, Opacity = 0.35f });
             _g.Draw(new Glow { Pos = c, Size = z.Radius * 2f * Mathf.Max(0.05f, p), Color = GlowFx.Hdr(Danger, 0.55f * pulse), Shape = GlowShape.Dot, Facing = GlowFacing.Ground, Opacity = 0.4f });
@@ -138,16 +136,15 @@ namespace PawAI.Battle.View
             return go;
         }
 
-        /// <summary>Dấu trên quái: vòng vàng xoay dưới quái đang hở (vồ vào đau gấp đôi), mũi đỏ trên đầu quái đang đi phá tổ.</summary>
+        /// <summary>Dấu trên quái: vòng vàng xoay dưới quái bị phá thế (chém vào đau hơn hẳn), mũi đỏ trên đầu quái đang đi phá tổ.</summary>
         private void DrawMarkers()
         {
-            bool pounce = Sim.PounceReady;
             foreach (HuntMonster m in Sim.Monsters)
             {
                 if (!m.IsAlive || !m.Entered) continue;
                 MonsterView v = _view(m.Id);
                 if (v == null) continue;
-                if (pounce && Sim.IsOpen(m))
+                if (m.StaggerLeft > 0f)
                 {
                     float pulse = 1f + 0.08f * Mathf.Sin(_clock * 10f);
                     _g.Draw(new Glow { Pos = Ground(m.X, m.Y), Size = (m.Size + 0.35f) * 2.3f * pulse, Color = GlowFx.Hdr(Gold, 0.8f), Shape = GlowShape.Ring, Facing = GlowFacing.Ground, Angle = _clock * 120f, Opacity = 0.2f });
@@ -165,18 +162,6 @@ namespace PawAI.Battle.View
                         Size = 0.3f, EndSize = 0.05f, Life = 0.5f, Gravity = -0.5f, Opacity = 0.4f,
                     });
             }
-        }
-
-        /// <summary>Đang bay vồ: vệt màu hệ kéo theo người + bóng dưới đất chạy tới chỗ đáp.</summary>
-        private void DrawPounce(float dt)
-        {
-            Hunter h = Sim.Hunter;
-            if (h.Action != HunterAction.Pounce || h.PounceLanded) return;
-            ElementPalette pal = MovePal;
-            Vector3 c = _hunter.Body != null ? _hunter.Body.position + Vector3.up * 0.4f : _hunter.Center;
-            for (int n = Rate(ref _accP, 90f, dt); n > 0; n--)
-                _g.Emit(new Glow { Pos = c + Jitter(0.18f), Color = GlowFx.Hdr(pal.Main, 0.7f), EndColor = GlowFx.Hdr(pal.Edge, 0.2f), Size = 0.32f, EndSize = 0f, Life = 0.22f, Opacity = pal.Body * 0.8f });
-            _g.Draw(new Glow { Pos = Ground(h.PounceToX, h.PounceToY), Size = 0.9f, Color = GlowFx.Hdr(pal.Main, 0.5f), Shape = GlowShape.Ring, Facing = GlowFacing.Ground, Opacity = 0.25f, Angle = _clock * 200f });
         }
 
         /// <summary>Vầng phản đòn (né đẹp xong, đòn kế chí mạng) + lửa chuỗi đòn dưới chân từ 10 nhát.</summary>
@@ -396,12 +381,8 @@ namespace PawAI.Battle.View
             switch (e.Kind)
             {
                 case HuntEventKind.Strike when IsMoveLook((HuntLook)e.Value):
-                    if (Sim.PathMode) WhirlFx(Ground(e.X, e.Y), e.Amount);
+                    WhirlFx(Ground(e.X, e.Y), e.Amount);
                     PounceLandFx(Ground(e.X, e.Y), (HuntLook)e.Value, e.Amount);
-                    break;
-                case HuntEventKind.Pounce:   // bật nhảy: chớp + bụi dưới chân
-                    _g.Burst(Ground(Sim.Hunter.X, Sim.Hunter.Y) + Vector3.up * 0.1f, Dust, 6, 1.8f, 0.22f, 0.35f, Dust * 0.5f, -0.2f, 3f, opacity: 0.4f);
-                    _g.Flash(_hunter.Center, GlowFx.Hdr(MovePal.Core, 0.5f), 0.6f, 0.1f);
                     break;
                 case HuntEventKind.CounterReady:
                     _g.Ring(_hunter.Center, CounterCol, 0.4f, 2.2f, 0.3f);

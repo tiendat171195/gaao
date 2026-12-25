@@ -1,59 +1,83 @@
-// Đo cân bằng Săn quái (Phase 11.3, bản đồ 3 chương × 6 màn từ Phase 24): bot chơi từng màn ở 3 mức tay nghề (vụng 0,3 / khá 0,5 / giỏi 0,8).
-// Bé dùng bộ chiêu đúng giai đoạn (Baby: chỉ tự cắn; Child: + đạn hệ + chiêu hệ; Teen: + thủ; Adult: + Tuyệt chiêu), hệ Lửa.
-// Mỗi ô: % thắng / % máu còn lại khi thắng / số giây trung bình 1 lần săn.
-// Kiểu vẽ đường (G70, chương 1): thêm chữ "ve" ở đầu → bảng riêng (thắng / máu / giây / số nét mỗi 10 giây / con mỗi nét quét / giây trống dài nhất...).
-//   cd Tools/HuntBalance && dotnet run -c Release -- [số lần mỗi màn, mặc định 40] [bé lớn hơn / nhỏ hơn giai đoạn vùng: 1 / -1] [hệ: Fire/Water/Light/Steel/Shadow]
+// Đo cân bằng Săn quái (vẽ đường săn, 3 chương × 6 màn): máy chơi từng màn ở mấy mức tay nghề, in thắng / máu / giây / số nét / khoanh / chiêu...
+//   cd Tools/HuntBalance && dotnet run -c Release -- [số lần mỗi màn, 60] [hệ từ Child trở lên, Fire] [bé lệch giai đoạn màn: 1 / -1] [Số=giá trị ...]
+// `Số=giá trị` thử số của HuntPathConfig khỏi sửa code; `Chương=2` chỉ đo 1 chương. "bỏ tay" = không làm gì, "chỉ chạm" = chạm để chạy mà không vẽ.
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using PawAI.Battle;
 using PawAI.Core;
 using PawAI.Pet;
 
 static class Program
 {
-    static void Main(string[] args)
+    static void Main(string[] a)
     {
-        if (args.Length > 0 && args[0] == "ve")
+        int runs = a.Length > 0 ? int.Parse(a[0]) : 60;
+        BattleElement element = a.Length > 1 ? Enum.Parse<BattleElement>(a[1]) : BattleElement.Fire;
+        int shift = a.Length > 2 ? int.Parse(a[2]) : 0;
+        HuntConfig Make()
         {
-            PathTable.Run(args);
-            return;
+            var c = new HuntConfig();
+            foreach (string kv in a.Skip(3))
+            {
+                string[] p = kv.Split('=');
+                if (p[0] == "Chương") continue;
+                System.Reflection.FieldInfo fi = typeof(HuntPathConfig).GetField(p[0]);
+                fi.SetValue(c.Path, fi.FieldType == typeof(int) ? (object)int.Parse(p[1]) : float.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture));
+            }
+            return c;
         }
         var cfg = GameConfig.CreateDefault();
         var adv = new AdventureConfig();
-        float[] skills = { 0.3f, 0.5f, 0.8f };
-        int runs = args.Length > 0 ? int.Parse(args[0]) : 40;
-        int petShift = args.Length > 1 ? int.Parse(args[1]) : 0;   // bé lớn hơn / nhỏ hơn giai đoạn vùng
-        BattleElement element = args.Length > 2 ? Enum.Parse<BattleElement>(args[2]) : BattleElement.Fire;
-        for (int r = 0; r < adv.ChapterStages.Length; r++)
+        string only = a.Skip(3).FirstOrDefault(x => x.StartsWith("Chương="));
+        for (int k = 0; k < 18; k++)
         {
-            Console.Write("chương " + (r + 1) + ":");
-            for (int n = 1; n <= 6; n++)
+            int r = k / 6, n = k % 6 + 1;
+            if (only != null && only != "Chương=" + (r + 1)) continue;
+            EvolutionStage stage = adv.ChapterStages[r][n - 1];
+            int ps = Math.Max(0, Math.Min(4, (int)stage + shift));
+            PetStats pet = StatsRules.Compute((EvolutionStage)ps, ps >= 3 ? (AdultForm)(int)element : AdultForm.None, 1f, cfg.Stats);
+            var kit = new BattleKit(ps == 0 ? BattleElement.None : element, ps, (int)Species.Cat, 0);
+            PetStats m = StatsRules.Compute(stage, AdultForm.None, 1f, cfg.Stats);
+            float f = adv.StageFactors[n - 1];
+            m.Hp *= f; m.Atk *= f; m.Def *= f; m.Spd *= f;
+            HuntPlan plan = HuntPlan.Create(r, n, n == 6, m);
+            Console.WriteLine($"{r + 1}-{n} {plan.Goal} [{(EvolutionStage)ps}] {plan.TotalMonsters} con");
+            foreach (float sk in new[] { -1f, -2f, 0.1f, 0.5f, 0.9f })
             {
-                EvolutionStage stage = adv.ChapterStages[r][n - 1];
-                int ps = Math.Max(0, Math.Min(4, (int)stage + petShift));
-                AdultForm form = ps >= 3 ? (AdultForm)(int)element : AdultForm.None;
-                PetStats pet = StatsRules.Compute((EvolutionStage)ps, form, 1f, cfg.Stats);
-                var kit = new BattleKit(ps == 0 ? BattleElement.None : element, ps, (int)Species.Cat, 0);
-                PetStats m = StatsRules.Compute(stage, AdultForm.None, 1f, cfg.Stats);
-                float f = adv.StageFactors[n - 1];
-                m.Hp *= f; m.Atk *= f; m.Def *= f; m.Spd *= f;
-                HuntPlan plan = HuntPlan.Create(r, n, n == 6, m);
-                if (n == 1 || n == 4) Console.Write("\n  [bé " + (EvolutionStage)ps + "]");
-                Console.Write("  " + (r + 1) + "-" + n + " " + plan.Goal + ":");
-                foreach (float sk in skills)
+                int wins = 0;
+                double strikes = 0, moves = 0, shapes = 0, seals = 0, flow = 0, storms = 0, cuts = 0, hp = 0, time = 0, strokes = 0, sweeps = 0, swept = 0, loops = 0, hurts = 0, perfect = 0, hits = 0, quiet = 0, one = 0, slash = 0, monsters = 0, ults = 0, skills = 0;
+                for (int i = 0; i < runs; i++)
                 {
-                    int wins = 0; float hp = 0f, time = 0f;
-                    for (int i = 0; i < runs; i++)
+                    var sim = new HuntSimulation(plan, HunterStats.From(pet), (ulong)(1000 + i * 7919 + n * 31 + r * 101), Make(), kit);
+                    var bot = sk == -1f ? null : new HuntPathBot(sk < 0 ? 0.6f : sk, (ulong)(77 + i)) { TapOnly = sk < 0 };
+                    float lastHit = 0f;
+                    while (sim.Outcome == HuntOutcome.None)
                     {
-                        var sim = new HuntSimulation(plan, HunterStats.From(pet), (ulong)(1000 + i * 7919 + n * 31 + r * 101), null, kit);
-                        var bot = new HuntBot(sk, (ulong)(77 + i));
-                        HuntOutcome o = HuntBot.Play(sim, bot, out float left);
-                        time += sim.Time;
-                        if (o == HuntOutcome.Won) { wins++; hp += sim.ScoreHp01; }
+                        bot?.Act(sim, sim.Config.TickSeconds);
+                        sim.Step();
+                        monsters += sim.AliveCount * sim.Config.TickSeconds;
+                        foreach (HuntEvent e in sim.Events)
+                            switch (e.Kind)
+                            {
+                                case HuntEventKind.Hit:
+                                    hits++;
+                                    if (sim.Time - lastHit > 1.5f) quiet += sim.Time - lastHit;
+                                    lastHit = sim.Time;
+                                    break;
+                                case HuntEventKind.Slash: slash++; break;
+                                case HuntEventKind.Sweep: sweeps++; swept += e.Value; break;
+                                case HuntEventKind.Skill: skills++; break;
+                                case HuntEventKind.StormEnd: cuts += e.Value; break;
+                                case HuntEventKind.Ultimate: ults++; break;
+                                case HuntEventKind.ShapeHit: strikes++; break;
+                            }
                     }
-                    Console.Write(" " + (100 * wins / runs).ToString().PadLeft(3) + "%/" + (wins > 0 ? (hp / wins * 100).ToString("0") : "-").PadLeft(2) + "hp/" + (time / runs).ToString("0") + "s");
+                    moves += sim.Moves; time += sim.Time; strokes += sim.Strokes; loops += sim.Loops; hurts += sim.Hurts; perfect += sim.PerfectDodges; one += sim.BestSweep; shapes += sim.ShapesDrawn; seals += sim.SealsBroken; flow += sim.BestFlow; storms += sim.Storms;
+                    if (sim.Outcome == HuntOutcome.Won) { wins++; hp += sim.ScoreHp01; }
                 }
+                Console.WriteLine($"  {(sk == -1f ? "bỏ tay" : sk < 0 ? "chỉ chạm" : "tay " + sk.ToString("0.0"))}: thắng {100 * wins / runs,3}% máu {(wins > 0 ? hp / wins * 100 : 0),3:0}% {time / runs,4:0}s | nét/10s {strokes / time * 10:0.0} · quét {(sweeps > 0 ? swept / sweeps : 0):0.0} con/nét, dài nhất {one / runs:0.0} · khoanh {loops / runs:0.0} (chiêu {skills / runs:0.0}, tuyệt {ults / runs:0.0}) · đòn/s {hits / time:0.0} · trống {quiet / time * 100:0}% · trúng đòn {hurts / runs:0.0} · né chuẩn {perfect / runs:0.0} · quái trên bãi {monsters / time:0.0} · hình {shapes / runs:0.0} · ấn {seals / runs:0.0} · nhịp {flow / runs:0.0} · bão {storms / runs:0.0} ({cuts / runs:0} nhát) · đòn hình {strikes / runs:0.0} · chạm {moves / runs:0.0}");
             }
-            Console.WriteLine();
         }
     }
 }

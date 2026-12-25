@@ -4,10 +4,9 @@ namespace PawAI.Battle
 {
     /// <summary>
     /// G60 — đánh theo tay (Dat: "người nào thao tác tốt thì đánh tốt hơn, lực chiến thấp vẫn có thể thắng lực chiến cao").
-    /// Luật dùng chung cho Săn quái, 1vs1, Leo tháp (C# thuần, máy chủ biên dịch chung):
+    /// Luật của 1vs1 + Leo tháp (C# thuần, máy chủ biên dịch chung); Săn quái mượn phần né chuẩn (cách chơi riêng ở HuntSimulation.Path, G70–G75):
     ///  * <b>lướt né</b>: vuốt nhanh 1 hướng, lao đi + không bị trúng đòn lúc lướt (2 lần, hồi dần);
     ///  * <b>né chuẩn</b>: đòn tới đúng lúc vừa lướt (kiểu Witch Time / Perfect Dodge) — thưởng to;
-    ///  * <b>đỡ đòn</b>: chạm đúng lúc vùng đỏ lóe vàng (kiểu Parry của Sekiro / Assassin's Creed) — hủy đòn, quái choáng;
     ///  * <b>vẽ ấn chiêu</b>: vẽ đẹp thì chiêu mạnh hơn (kiểu Okami).
     /// Đòn cào thường vẫn tự đánh khi đứng yên (Dat: "Giữ tự cào").
     /// </summary>
@@ -72,7 +71,6 @@ namespace PawAI.Battle
         /// <summary>Hồi lần lướt (gọi mỗi bước).</summary>
         public static void Recharge(Hunter h, float dt, HuntConfig c)
         {
-            if (h.ParryLock > 0f) h.ParryLock -= dt;
             if (h.RollSpent <= 0) return;
             h.RollRecharge -= dt;
             if (h.RollRecharge > 0f) return;
@@ -115,13 +113,6 @@ namespace PawAI.Battle
         {
             if (m == null || m.Phase != MonsterPhase.Windup || m.Attack == null || m.WindupLeft01 < 0f) return -1f;
             return m.WindupLeft01 * m.Attack.Windup;
-        }
-
-        /// <summary>Vùng đỏ đang lóe vàng: còn ≤ ParryWindow giây là đòn ra.</summary>
-        public static bool ParryFlash(HuntMonster m, HuntConfig c)
-        {
-            float left = WindupLeftSeconds(m);
-            return left >= 0f && left <= c.ParryWindow;
         }
 
         /// <summary>Bản sao chiêu với sức × k (vẽ ấn đẹp / tạm).</summary>

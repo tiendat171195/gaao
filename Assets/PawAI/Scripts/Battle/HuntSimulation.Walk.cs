@@ -27,7 +27,7 @@ namespace PawAI.Battle
         /// <summary>Chạm bãi ở (x, y): bé chạy tới. monster ≥ 0 = chạm vào con quái đó.</summary>
         public bool MoveTo(float x, float y, int monster = -1)
         {
-            if (_path == null || Outcome != HuntOutcome.None || Storming || Hunter.Action == HunterAction.Dead) return false;
+            if (Outcome != HuntOutcome.None || Storming || Hunter.Action == HunterAction.Dead) return false;
             HuntMonster m = monster >= 0 ? Find(monster) : null;
             _chase = m != null && m.IsAlive ? m.Id : -1;
             if (_chase >= 0)
@@ -137,11 +137,11 @@ namespace PawAI.Battle
         // ------------------------------------------------------------------ hồi chiêu của hình
 
         /// <summary>Hình này còn hồi bao nhiêu giây (0 = vẽ là ra đòn). Đang hồi vẫn vẽ để phá ấn được.</summary>
-        public float ShapeCooldown(Shape s) => _path == null ? 0f : Math.Max(0f, _shapeCd[(int)s]);
+        public float ShapeCooldown(Shape s) => Math.Max(0f, _shapeCd[(int)s]);
 
         public float ShapeCooldown01(Shape s)
         {
-            float full = _path != null ? _path.CooldownOf(s) : 0f;
+            float full = _path.CooldownOf(s);
             return full > 0f ? Math.Min(1f, ShapeCooldown(s) / full) : 0f;
         }
 

@@ -396,8 +396,7 @@ namespace PawAI.App
             string reward = stars == 0 ? "Thắng lần đầu: +" + s.Coins + " Coin" + (s.Boss && s.Region + 1 < adv.Regions.Count ? " + mở chương sau" : "")
                           : stars < 3 ? "Mỗi sao mới: +" + Mathf.RoundToInt(s.Coins * c.NewStarCoinFactor) + " Coin"
                           : "Đủ 3 sao · thắng lại: +" + Mathf.Max(1, Mathf.RoundToInt(s.Coins * c.RepeatCoinFactor)) + " Coin";
-            bool path = adv.HasPath(stage);   // G70 bản thử: chương 1 có thêm kiểu "Vẽ đường săn"
-            HuntPlan plan = adv.PlanFor(stage, path);
+            HuntPlan plan = adv.PlanFor(stage);
             var names = new List<string>();
             foreach (MonsterKind k in plan.Kinds) names.Add(MonsterBook.Get(k).Name);
             var seeds = new List<string>();
@@ -409,19 +408,9 @@ namespace PawAI.App
             string body = "Mục tiêu: " + plan.GoalText + "\n" + (s.Boss ? "TRÙM vùng · " : "") + "Độ khó với bé: " + DifficultyNames[(int)adv.DifficultyOf(stage)] +
                           " · " + StarText(stars) + "\n" + reward + "\nGặp: " + string.Join(", ", names) + " · " + plan.Waves.Count + " đợt" +
                           (plan.Goal == HuntGoal.Collect ? " (quái ra liên tục)" : ", " + plan.TotalMonsters + " con") + drops +
-                          (path ? "\nVẽ đường săn: vẽ xuyên qua đàn để lao chém, khoanh tròn để gom rồi tung chiêu, vuốt nhanh để né"
-                                : "\nKéo để chạy né vùng đỏ · thả tay bé tự đánh · " + HuntSkills.Describe(BattleSession.KitOf(_services.Get<EvolutionService>())));
+                          "\nVẽ xuyên qua đàn để chém, vẽ đúng hình trên đầu quái để phá ấn, khoanh tròn để gom, vuốt nhanh để né, chạm để chạy";
             bool ok = adv.CanStart(stage, out string reason);
             if (!ok) body += "\nChưa đi được: " + reason + ".";
-            if (path)
-            {
-                GardenUi.ShowChoice(s.Code + " · " + s.Creature, body, new[] { "Vẽ đường săn (thử)", "Săn kiểu cũ: kéo để chạy", "Quay lại" }, i =>
-                {
-                    if (i == 2) OpenRegion(s.Region);
-                    else EnterAdventure(stage, i == 0);
-                }, new[] { ok, ok, true });
-                return;
-            }
             GardenUi.ShowChoice(s.Code + " · " + s.Creature, body, new[] { "Đi săn!", "Quay lại" }, i =>
             {
                 if (i == 0) EnterAdventure(stage);
@@ -433,8 +422,7 @@ namespace PawAI.App
         /// Đi Săn quái 1 màn Thám hiểm (Phase 9.3, vườn tạm dừng). Hết trận: sao + Coin ở thẻ kết quả, nút Đánh lại,
         /// thắng mà có màn sau đã mở + bé đủ sức thì thêm nút Đánh tiếp.
         /// </summary>
-        /// <param name="path">true = kiểu "Vẽ đường săn" (G70, bản thử chương 1); Đánh lại / Đánh tiếp giữ đúng kiểu đang chơi.</param>
-        public static void EnterAdventure(int stage, bool path = false)
+        public static void EnterAdventure(int stage)
         {
             if (InFight || Garden == null || !_services.TryGet(out AdventureService adv)) return;
             if (!adv.CanStart(stage, out string reason))
@@ -448,17 +436,16 @@ namespace PawAI.App
             var opt = new HuntOptions
             {
                 Stage = stage,
-                Path = path,
                 Code = s.Code,
                 Title = s.Creature + (s.Boss ? " · TRÙM" : ""),
                 RegionName = r.Name,
                 Lines = h => AdventureLines(adv, h),
-                Again = () => EnterAdventure(stage, path),
+                Again = () => EnterAdventure(stage),
                 Next = h =>
                 {
                     int next = h.Won ? adv.NextAfter(stage) : -1;
                     if (next < 0 || !adv.CanStart(next, out _)) return default;   // chưa mở / bé mệt: không có nút (thẻ có ghi lý do)
-                    return new KeyValuePair<string, Action>("Đánh tiếp " + adv.Stages[next].Code, () => EnterAdventure(next, path && adv.HasPath(next)));
+                    return new KeyValuePair<string, Action>("Đánh tiếp " + adv.Stages[next].Code, () => EnterAdventure(next));
                 },
             };
             GardenUi.Close();
@@ -478,8 +465,7 @@ namespace PawAI.App
             if (!r.Won)
             {
                 lines.Insert(0, "Chưa qua được " + s.Creature);
-                lines.Add(h.Sim.PathMode ? "Mẹo: vẽ một đường qua càng nhiều quái càng đau, thấy vùng đỏ dưới chân thì vẽ ra ngoài hoặc vuốt nhanh"
-                        : "Thấy vùng đỏ dưới chân thì kéo để chạy ra (vòng = chạy xa tâm, vệt = bước ngang), đứng yên ngoài vùng đỏ để bé tự đánh");
+                lines.Add("Mẹo: vẽ một đường qua càng nhiều quái càng đau, thấy vùng đỏ dưới chân thì vuốt nhanh hoặc chạm chỗ khác");
                 return lines;
             }
             lines.Add(StarText(r.Stars) + (r.NewStars > 0 ? "  (+" + r.NewStars + " sao mới)" : ""));

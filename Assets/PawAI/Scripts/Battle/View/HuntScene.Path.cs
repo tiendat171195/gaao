@@ -8,25 +8,24 @@ using UnityEngine;
 namespace PawAI.Battle.View
 {
     /// <summary>
-    /// Kiểu "Vẽ đường săn" (G70, bản thử chương 1) của màn Săn quái: đọc ngón tay thành nét trên bãi, cho xem trước con nào sắp trúng,
-    /// nhấc tay thì giao nét cho trận; chữ / tiếng / rung cho quét, nhát kết, khoanh, trọn dãy quả. Luật ở HuntSimulation.Path.
+    /// Màn Săn quái, phần ngón tay (G70): đọc ngón tay thành nét trên bãi, cho xem trước con nào sắp trúng, nhấc tay thì giao nét cho trận;
+    /// chữ / tiếng / rung cho quét, nhát kết, khoanh, trọn dãy quả. Luật ở HuntSimulation.Path.
     /// G74: chạm tại chỗ thì bé chạy tới đó (chạm quái = tới cào nó); phân biệt chạm với vẽ ở <see cref="PathTouch"/>.
+    /// G75: lúc bé Tự đánh thì nét bé đang vẽ cũng hiện ra y như ngón tay bạn; chạm vào bãi là lấy lại tay.
     /// </summary>
     public sealed partial class HuntScene
     {
-        // nhìn từ cao hơn kiểu cũ: nét vẽ trên đất ít bị dẹt, quái đứng sau không bị che
-        private const float PathPitch = 44f, PathDistance = 19.5f;
         private static readonly Color CutColor = new Color(1f, 0.89f, 0.48f), RopeColor = new Color(0.7f, 0.95f, 1f), UltColor = new Color(1f, 0.66f, 0.3f),
                                       CoolColor = new Color(0.74f, 0.76f, 0.84f), KittenColor = new Color(1f, 0.62f, 0.82f), FruitColor = new Color(1f, 0.8f, 0.55f);
 
-        private bool _path, _drawing, _wasLoop, _wasSeal;
+        private bool _drawing, _wasLoop, _wasSeal;
         private readonly HuntStroke _stroke = new HuntStroke();
         private readonly PathTouch _touch = new PathTouch();
         private float _plotAt, _idleT, _finishShown = -1f, _pathHurtT, _wordAt = -9f;
         private int _plotPoints, _plotHits;
         private Vector2 _finger;
 
-        private string HowToKey => _path ? "hunt_path2" : "hunt";   // 2: G74 thêm chạm để chạy, ai xem mẹo cũ rồi vẫn xem lại 1 lần
+        private const string HowToKey = "hunt_path2";   // 2: G74 thêm chạm để chạy, ai xem mẹo cũ rồi vẫn xem lại 1 lần
 
         /// <summary>Tên việc sẽ xảy ra khi khoanh: 0 xoáy cào, 1 chiêu hệ, 2 Tuyệt chiêu (chưa có thì về xoáy cào).</summary>
         private string LoopName(int move)
@@ -46,6 +45,17 @@ namespace PawAI.Battle.View
                 _touch.Cancel();
                 StopDrawing();
                 return;
+            }
+            if (_session.Auto)
+            {
+                bool taken = p.Phase == PointerPhase.Began && p.Position.y <= Screen.height * 0.9f && (!_hud.IsOverButton(p.Position) || _hud.IsOverStorm(p.Position));
+                if (!taken)
+                {
+                    ShowPilot(now);
+                    return;
+                }
+                _session.TakeBack();   // chạm vào bãi = lấy lại tay, nét của bạn bắt đầu luôn từ cú chạm này
+                StopDrawing();
             }
             if (ReadStorm(p)) return;
             float hgt = Mathf.Max(1f, Screen.height);
@@ -77,8 +87,41 @@ namespace PawAI.Battle.View
                     StopDrawing();
                     break;
             }
-            if (_drawing) Preview(now);
+            if (_drawing) Preview(now, _touch.Seconds(now));
             else if (sim.Route == null) IdleHint();
+        }
+
+        /// <summary>Bé đang tự vẽ: nét chạy ra dần trên bãi, có dấu dưới con sắp trúng như lúc bạn vẽ.</summary>
+        private void ShowPilot(float now)
+        {
+            HuntPilot p = _session.Pilot;
+            HuntSimulation sim = _session.Sim;
+            if (p == null || !p.Drawing || p.Plan.Count < 2 || sim.Storming)
+            {
+                StopDrawing();
+                return;
+            }
+            float total = 0f;
+            for (int i = 1; i < p.Plan.Count; i++) total += HuntMath.Dist(p.Plan[i - 1].X, p.Plan[i - 1].Y, p.Plan[i].X, p.Plan[i].Y);
+            float left = total * p.Drawn01;
+            if (_fx.Sketch == null)   // nét mới
+            {
+                _wasLoop = _wasSeal = false;
+                _plotHits = _plotPoints = 0;
+            }
+            _stroke.Clear();
+            PathPoint tip = p.Plan[0];
+            _stroke.Add(tip.X, tip.Y, sim.InkReach, sim.Config.Path.StrokeMax);
+            for (int i = 1; i < p.Plan.Count && left > 0f; i++)
+            {
+                PathPoint a = p.Plan[i - 1], b = p.Plan[i];
+                float d = HuntMath.Dist(a.X, a.Y, b.X, b.Y), k = d > left ? left / d : 1f;
+                tip = new PathPoint(a.X + (b.X - a.X) * k, a.Y + (b.Y - a.Y) * k);
+                _stroke.Add(tip.X, tip.Y, sim.InkReach, sim.Config.Path.StrokeMax);
+                left -= d;
+            }
+            if (_cam != null) _finger = _cam.WorldToScreenPoint(ArenaPos + new Vector3(tip.X, 0f, tip.Y));
+            Preview(now, 1f);
         }
 
         /// <summary>Ngón tay đi tiếp: chưa rời chỗ chạm thì đợi, rời rồi thì thành nét vẽ (gồm cả đoạn vừa đi).</summary>
@@ -166,7 +209,7 @@ namespace PawAI.Battle.View
         }
 
         /// <summary>Con nào trên đường, vòng đã kín chưa: sáng dấu dưới chân + số cạnh ngón tay + tiếng "tinh" cao dần.</summary>
-        private void Preview(float now)
+        private void Preview(float now, float seconds)
         {
             HuntSimulation sim = _session.Sim;
             if (_fx.Plot == null || (_stroke.Count != _plotPoints && now - _plotAt > 0.03f) || now - _plotAt > 0.12f)
@@ -174,7 +217,7 @@ namespace PawAI.Battle.View
                 _plotAt = now;
                 _plotPoints = _stroke.Count;
                 _fx.Sketch = _stroke;
-                HuntRoute r = _stroke.Count >= 2 ? sim.Plot(_stroke, _touch.Seconds(now)) : null;
+                HuntRoute r = _stroke.Count >= 2 ? sim.Plot(_stroke, seconds) : null;
                 _fx.Plot = r;
                 _fx.PlotCut.Clear();
                 _fx.PlotRoped.Clear();
@@ -359,18 +402,17 @@ namespace PawAI.Battle.View
             return true;
         }
 
-        /// <summary>Số của đòn thường: đang lao thì cất số của quái nhỏ (nhát kết hiện số to liền sau đó). true = đã lo xong.</summary>
-        private bool PathNumber(HuntEvent e, Vector3 at, MonsterView mv, Color color, float size)
+        /// <summary>Số của đòn thường: đang lao thì cất số của quái nhỏ (nhát kết hiện số to liền sau đó).</summary>
+        private void PathNumber(HuntEvent e, Vector3 at, MonsterView mv, Color color, float size)
         {
-            if (SealedHit(e, at)) return true;
-            if ((e.Tag & HuntHitTag.Storm) != 0 && _session.Sim.StormCuts % 3 != 0) return true;   // trong bão: 3 nhát 1 số cho đỡ rối
+            if (SealedHit(e, at)) return;
+            if ((e.Tag & HuntHitTag.Storm) != 0 && _session.Sim.StormCuts % 3 != 0) return;   // trong bão: 3 nhát 1 số cho đỡ rối
             bool counter = (e.Tag & HuntHitTag.Counter) != 0;
             if (counter && PathWord()) FxBurst.Popup(transform, at + Vector3.up * 0.95f, "PHẢN ĐÒN!", new Color(0.65f, 0.95f, 1f), 0.26f);
-            if (_session.Sim.Route != null && !counter && mv != null && !mv.Monster.HasPoise) return true;
+            if (_session.Sim.Route != null && !counter && mv != null && !mv.Monster.HasPoise) return;
             FxBurst.Popup(transform, at + Vector3.up * 0.4f, Mathf.Max(1, Mathf.RoundToInt(e.Amount)).ToString(), color, Mathf.Max(0.21f, size));
             if (e.Crit) Shake(0.04f);
             if (counter) _freeze = Mathf.Max(_freeze, 0.05f);
-            return true;
         }
 
         /// <summary>Nhát kết: số to, cả đám nổ cùng lúc nên tiếng / khựng / rung chỉ 1 lần.</summary>

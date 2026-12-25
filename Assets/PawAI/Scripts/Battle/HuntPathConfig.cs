@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace PawAI.Battle
 {
     /// <summary>
-    /// G70 "Vẽ đường săn" (bản thử, chương 1): số liệu riêng của kiểu săn vẽ đường. <see cref="HuntConfig.Path"/> = null là kiểu cũ (kéo chạy).
+    /// "Vẽ đường săn" (G70, từ G75 là cách chơi duy nhất của Săn quái): số liệu của nét vẽ, mực, hình, ấn, đàn quái.
     /// Vẽ 1 đường = bé lao theo, chém mọi con trên đường, xong đường thì nhát kết nổ cùng lúc; khoanh kín = gom đàn rồi tung chiêu;
     /// vuốt nhanh vào chỗ trống = lướt né. Không vẽ thì bé tự cào con gần nhất.
     /// </summary>
@@ -137,14 +137,39 @@ namespace PawAI.Battle
         public float SealStun = 1.1f;
         public float InkPerSeal = 0.8f;
 
-        /// <summary>Trùm còn BossSealAt phần máu thì bật ấn hộ thể; phá hết thì sụp BossBreak giây.</summary>
+        /// <summary>Trùm còn BossSealAt phần máu thì bật ấn hộ thể; phá hết thì sụp BossBreak giây. Mỗi trùm 1 bộ hình riêng (<see cref="BossSealsOf"/>).</summary>
         public float[] BossSealAt = { 0.8f, 0.52f, 0.25f };
-        public Shape[][] BossSeals =
+
+        private static readonly Shape[][] SlimeKingSeals =
         {
             new[] { Shape.V, Shape.Circle, Shape.Caret },
             new[] { Shape.Z, Shape.Caret, Shape.Spiral },
             new[] { Shape.V, Shape.Z, Shape.Circle, Shape.Spiral },
         };
+        private static readonly Shape[][] MushroomKingSeals =   // hay gom, hay xoáy: bào tử bay vòng
+        {
+            new[] { Shape.Circle, Shape.Z, Shape.Spiral },
+            new[] { Shape.Spiral, Shape.V, Shape.Circle, Shape.Caret },
+            new[] { Shape.Z, Shape.Spiral, Shape.V, Shape.Circle },
+        };
+        private static readonly Shape[][] StoneSeals =   // đá thì phải nện: mỗi lần bật đều có V
+        {
+            new[] { Shape.V, Shape.Z, Shape.V },
+            new[] { Shape.Caret, Shape.V, Shape.Spiral, Shape.Z },
+            new[] { Shape.V, Shape.Circle, Shape.Caret, Shape.Z, Shape.V },
+        };
+
+        public static Shape[][] BossSealsOf(MonsterKind boss)
+        {
+            switch (boss)
+            {
+                case MonsterKind.MushroomKing: return MushroomKingSeals;
+                case MonsterKind.StoneGolem:
+                case MonsterKind.CrystalGolem: return StoneSeals;
+                default: return SlimeKingSeals;
+            }
+        }
+
         public float BossBreak = 3f;
 
         // ---- G71 đòn của hình
@@ -250,7 +275,7 @@ namespace PawAI.Battle
         public int SweepFrom = 5;
         public float SweepStrength = 0.2f;
 
-        // ---- đòn với xa của quái đàn (chỉ kiểu vẽ đường): bé lướt đi nhanh nên quái cắn sát người thì không bao giờ trúng
+        // ---- đòn với xa của quái đàn : bé lướt đi nhanh nên quái cắn sát người thì không bao giờ trúng
 
         /// <summary>Chất nhờn: nhảy đè vào chỗ bé đang đứng. Dơi: bổ nhào theo đường thẳng. Sát quá thì vẫn cắn như thường.</summary>
         public MonsterAttackDef SlimeLeap = new MonsterAttackDef
@@ -258,16 +283,28 @@ namespace PawAI.Battle
         public MonsterAttackDef BatDive = new MonsterAttackDef
             { Move = MonsterMove.Charge, Range = 3.8f, Windup = 0.6f, Recover = 0.55f, Cooldown = 1.9f, Power = 2.4f, ChargeSpeed = 9f };
 
+        /// <summary>Đá Rêu: cuộn tròn lăn tới theo đường thẳng (đứng gần thì đập đất như thường). Máu bớt lại vì giờ đi cả bầy.</summary>
+        public MonsterAttackDef GolemRoll = new MonsterAttackDef
+            { Move = MonsterMove.Charge, Range = 4.2f, Windup = 0.9f, Recover = 1f, Cooldown = 2.8f, Power = 3.4f, ChargeSpeed = 6.5f };
+        public float GolemHp = 0.5f;
+
+        /// <summary>Người Đá Sương thủ dày sẵn rồi: bớt máu cho trận trùm khỏi lê thê.</summary>
+        public float StoneHp = 0.82f;
+
         private readonly Dictionary<MonsterKind, MonsterDef> _defs = new Dictionary<MonsterKind, MonsterDef>();
 
         /// <summary>Thông số loài khi săn kiểu này (sách quái gốc giữ nguyên).</summary>
         public MonsterDef DefOf(MonsterDef d)
         {
-            MonsterAttackDef reach = d.Kind == MonsterKind.Slime ? SlimeLeap : d.Kind == MonsterKind.Bat ? BatDive : null;
+            MonsterAttackDef reach = d.Kind == MonsterKind.Slime ? SlimeLeap : d.Kind == MonsterKind.Bat ? BatDive : d.Kind == MonsterKind.Golem ? GolemRoll : null;
             if (reach == null) return d;
             if (!_defs.TryGetValue(d.Kind, out MonsterDef mine)) _defs[d.Kind] = mine = d.WithReach(reach);
             return mine;
         }
+
+        /// <summary>Máu 1 con khi đi cả đàn (so với sách quái).</summary>
+        public float HpOf(HuntMonster m) =>
+            (m.Def.Boss ? BossHp : m.Elite ? EliteHp : SwarmHp) * (m.Kind == MonsterKind.Golem && !m.Elite ? GolemHp : m.Kind == MonsterKind.StoneGolem ? StoneHp : 1f);
 
         /// <summary>Nét dài `length` mét tốn bao nhiêu mực.</summary>
         public float InkCost(float length) => length <= InkFull ? length : InkFull + (length - InkFull) * InkCheap;
@@ -275,178 +312,5 @@ namespace PawAI.Battle
         /// <summary>`ink` mực vẽ được nét dài nhất bao nhiêu mét (ngược của <see cref="InkCost"/>, tối đa StrokeMax).</summary>
         public float InkReach(float ink) =>
             Math.Min(StrokeMax, ink <= InkFull || InkCheap <= 0f ? ink : InkFull + (ink - InkFull) / InkCheap);
-
-        /// <summary>Bộ số cho 1 lần săn vẽ đường.</summary>
-        public static HuntConfig Create() => new HuntConfig { Path = new HuntPathConfig() };
-
-        /// <summary>Chương nào có kiểu vẽ đường (bản thử: chỉ chương 1).</summary>
-        public static bool Has(int region) => region == 0;
-    }
-
-    /// <summary>
-    /// Kịch bản quái cho kiểu vẽ đường: cùng màn, cùng mục tiêu, cùng loài với <see cref="HuntPlan.Create"/> nhưng quái kéo tới theo ĐỘI HÌNH
-    /// (hàng dọc, cánh cung, vòng vây) để có hình mà vẽ. Con nào dư ra so với bản cũ là quái phụ (<see cref="HuntSpawn.Extra"/>):
-    /// không tính sổ tay, hạt giống, nhiệm vụ, nên phần thưởng 2 kiểu bằng nhau.
-    /// </summary>
-    public static class HuntPathPlans
-    {
-        private const float Right = 0f, Left = (float)Math.PI;
-
-        public static HuntPlan Create(int region, int number, bool boss, PawAI.Pet.PetStats reference)
-        {
-            HuntPlan old = HuntPlan.Create(region, number, boss, reference);
-            if (!HuntPathConfig.Has(region)) return old;
-            var budget = new Dictionary<MonsterKind, int>();
-            foreach (HuntWave w in old.Waves)
-                foreach (HuntSpawn s in w.Spawns)
-                    budget[s.Kind] = (budget.TryGetValue(s.Kind, out int n) ? n : 0) + 1;
-            old.Waves.Clear();
-            Build(old);
-            foreach (HuntWave w in old.Waves)
-                for (int i = 0; i < w.Spawns.Count; i++)
-                {
-                    HuntSpawn s = w.Spawns[i];
-                    int left = budget.TryGetValue(s.Kind, out int b) ? b : 0;
-                    s.Extra = left <= 0;
-                    budget[s.Kind] = left - 1;
-                    w.Spawns[i] = s;
-                }
-            return old;
-        }
-
-        private static void Build(HuntPlan p)
-        {
-            const MonsterKind Slime = MonsterKind.Slime, Bat = MonsterKind.Bat;
-            const Shape V = Shape.V, Hat = Shape.Caret, Bolt = Shape.Z, Round = Shape.Circle, Curl = Shape.Spiral;
-            switch (p.Number)
-            {
-                case 1:   // hàng dọc, cánh cung để kéo nét dài; làm quen ấn V rồi ∧
-                    p.PathAtk = 0.78f;   // màn đầu tiên: cho tay mới dễ thở
-                    p.Waves.Add(Wave(Column(Slime, 6, Right, 0f), Column(Slime, 5, Left, 0.6f)));
-                    p.Waves.Add(Wave(Seal(Bow(Slime, 4, Right, 0.8f, 0f), V), Bow(Slime, 8, Left, 1.7f, 0.8f)));
-                    p.Waves.Add(Wave(Column(Slime, 6, Right + 0.35f, 0f), Seal(Bow(Slime, 4, Left, 0.9f, 0.5f), Hat), Column(Slime, 4, Left - 0.4f, 0.8f)));
-                    p.Waves.Add(Wave(Ring(Slime, Slime, 12, 0f), Seal(Bow(Slime, 3, Right, 0.7f, 1f), V)));
-                    p.Waves.Add(Wave(Seal(Bow(Slime, 4, Left, 0.8f, 0f), V), Seal(Bow(Slime, 4, Right, 0.8f, 0.2f), Hat), Bow(Slime, 8, Right, 1.8f, 1.2f)));
-                    p.Waves.Add(Wave(Seal(Bow(Slime, 3, Left, 0.6f, 0f), V, Hat), Seal(Bow(Slime, 3, Right, 0.6f, 0.2f), Hat, V), Column(Slime, 6, Left + 0.5f, 1f), Column(Slime, 6, Right - 0.5f, 0.6f)));
-                    break;
-                case 2:   // dơi lượn nhanh, vòng vây; ấn tròn + ấn V
-                    p.PathAtk = 0.84f;
-                    p.Waves.Add(Wave(Bow(Bat, 8, Right, 1.6f, 0f), Column(Slime, 5, Left, 0.6f)));
-                    p.Waves.Add(Wave(Seal(Ring(Slime, Slime, 5, 0f), Round), Column(Bat, 5, Left + 0.4f, 0.8f), Column(Bat, 5, Right - 0.4f, 0.8f)));
-                    p.Waves.Add(Wave(Ring(Slime, Bat, 11, 0f), Seal(Bow(Bat, 4, Left, 0.9f, 1.2f), V)));
-                    p.Waves.Add(Wave(Seal(Bow(Slime, 4, Right, 0.7f, 0f), Round), Seal(Bow(Bat, 4, Left, 0.8f, 0.4f), V), Column(Slime, 6, Left - 0.5f, 1f)));
-                    p.Waves.Add(Wave(Bow(Bat, 9, Left, 1.8f, 0f), Seal(Column(Slime, 4, Right, 0.6f), Hat)));
-                    p.Waves.Add(Wave(Seal(Ring(Bat, Slime, 6, 0f), Round, V), Column(Bat, 6, Right + 0.5f, 1.2f), Column(Slime, 5, Left - 0.5f, 0.8f)));
-                    break;
-                case 3:   // hái quả giữa đàn: từng tốp kéo tới mãi; ấn Z
-                    p.GoalCount = 20;
-                    p.Waves.Add(Wave(Column(Slime, 7, Right, 0f), Seal(Bow(Bat, 3, Left, 0.7f, 0.8f), Bolt)));
-                    p.Waves.Add(Wave(Bow(Bat, 7, Left, 1.6f, 0f), Seal(Bow(Slime, 3, Right, 0.6f, 0.6f), Bolt)));
-                    p.Waves.Add(Wave(Bow(Slime, 8, Right - 0.4f, 1.7f, 0f), Seal(Bow(Slime, 3, Left, 0.6f, 0.6f), V)));
-                    p.Waves.Add(Wave(Column(Bat, 6, Right + 0.4f, 0f), Seal(Bow(Slime, 3, Left, 0.7f, 0.4f), Round, Bolt)));
-                    break;
-                case 4:   // (bé Child: đàn cắn nhẹ hơn 1 chút vì có nhiều con mang ấn cùng lúc) đầu đàn đeo 3 lớp ấn + vệ sĩ
-                    p.PathAtk = 0.72f;
-                    p.Waves.Add(Wave(Column(Slime, 6, Right, 0f), Seal(Bow(Bat, 4, Left, 0.8f, 0.5f), Hat), Column(Bat, 5, Left + 0.6f, 0.6f)));
-                    p.Waves.Add(Wave(Ring(Bat, Slime, 11, 0f), Seal(Bow(Slime, 4, Right, 0.8f, 1f), Bolt)));
-                    p.Waves.Add(Wave(Seal(Column(Bat, 4, Right - 0.5f, 0f), Round), Seal(Column(Slime, 4, Left + 0.3f, 0.3f), Hat), Bow(Slime, 8, Left, 1.7f, 1f)));
-                    p.Waves.Add(Wave(Seal(Bow(Slime, 4, Right, 0.8f, 0f), Bolt, Hat), Bow(Bat, 9, Left, 1.8f, 0.6f)));
-                    p.Waves.Add(Wave(Seal(Elite(Slime, Right), Hat, Bolt, Round), Bow(Slime, 7, Right, 1.4f, 0.4f), Seal(Bow(Bat, 4, Left, 0.9f, 1.5f), Bolt), Bow(Bat, 6, Left, 1.7f, 1.5f)));
-                    break;
-                case 5:   // giữ tổ: quái cướp tổ mang ấn, không phá kịp thì tổ bị cắn; thêm ấn xoắn
-                    p.PathAtk = 0.75f;
-                    p.Waves.Add(Wave(Raid(Column(Slime, 6, Right, 0f), 2), Seal(Raid(Bow(Bat, 4, Left, 0.8f, 0.8f), 2), Hat)));
-                    p.Waves.Add(Wave(Seal(Raid(Bow(Slime, 4, Left, 0.8f, 0f), 2), Curl), Bow(Bat, 8, Right, 1.6f, 0.8f)));
-                    p.Waves.Add(Wave(Raid(Ring(Slime, Bat, 11, 0f), 3), Seal(Bow(Bat, 4, Right, 0.8f, 1.2f), V)));
-                    p.Waves.Add(Wave(Seal(Raid(Column(Bat, 4, Right, 0f), 2), Bolt), Raid(Column(Slime, 6, Left - 0.3f, 0.5f), 3), Bow(Bat, 5, Right, 1.6f, 1f)));
-                    p.Waves.Add(Wave(Seal(Raid(Column(Slime, 4, Right - 0.4f, 0f), 2), Curl, Bolt), Seal(Raid(Column(Bat, 4, Left, 0.5f), 2), Hat), Bow(Bat, 8, Left, 1.8f, 1.2f)));
-                    break;
-                default:   // trùm: 2 đàn trước, rồi trùm + 2 cánh; trùm tự bật ấn hộ thể 3 lần
-                    p.PathAtk = 0.56f;
-                    p.Waves.Add(Wave(Bow(Slime, 7, Right, 1.6f, 0f), Seal(Bow(Bat, 4, Left, 0.8f, 0.6f), V)));
-                    p.Waves.Add(Wave(Column(Bat, 6, Left, 0f), Seal(Bow(Slime, 4, Right, 0.8f, 0.5f), Bolt), Column(Slime, 5, Right + 0.6f, 0.6f)));
-                    p.Waves.Add(Wave(One(MonsterKind.KingSlime, Right, 0f), Bow(Slime, 6, Left, 1.5f, 1.2f), Seal(Bow(Bat, 4, Left + 0.7f, 0.7f, 1.5f), Hat)));
-                    break;
-            }
-        }
-
-        /// <summary>Cả nhóm mang ấn (nhiều hình = nhiều lớp, vẽ lần lượt).</summary>
-        private static List<HuntSpawn> Seal(List<HuntSpawn> g, params Shape[] seals)
-        {
-            for (int i = 0; i < g.Count; i++)
-            {
-                HuntSpawn s = g[i];
-                s.Seals = seals;
-                g[i] = s;
-            }
-            return g;
-        }
-
-        private static HuntWave Wave(params List<HuntSpawn>[] groups)
-        {
-            var w = new HuntWave();
-            foreach (List<HuntSpawn> g in groups) w.Spawns.AddRange(g);
-            return w;
-        }
-
-        private static List<HuntSpawn> One(MonsterKind kind, float angle, float delay) =>
-            new List<HuntSpawn> { new HuntSpawn { Kind = kind, Placed = true, Angle = angle, Side = Math.Cos(angle) >= 0 ? 1 : -1, Delay = delay } };
-
-        private static List<HuntSpawn> Elite(MonsterKind kind, float angle)
-        {
-            List<HuntSpawn> one = One(kind, angle, 0f);
-            HuntSpawn s = one[0];
-            s.Elite = true;
-            one[0] = s;
-            return one;
-        }
-
-        /// <summary>Hàng dọc: con sau nối đuôi con trước.</summary>
-        private static List<HuntSpawn> Column(MonsterKind kind, int n, float angle, float delay)
-        {
-            var g = new List<HuntSpawn>();
-            for (int i = 0; i < n; i++)
-                g.Add(new HuntSpawn { Kind = kind, Placed = true, Angle = angle, Back = i * 0.85f, Side = Math.Cos(angle) >= 0 ? 1 : -1, Delay = i == 0 ? delay : 0f });
-            return g;
-        }
-
-        /// <summary>Cánh cung: dàn ngang trong góc `spread` (rad) quanh hướng `angle`.</summary>
-        private static List<HuntSpawn> Bow(MonsterKind kind, int n, float angle, float spread, float delay)
-        {
-            var g = new List<HuntSpawn>();
-            for (int i = 0; i < n; i++)
-            {
-                float a = angle + (n > 1 ? (i / (float)(n - 1) - 0.5f) * spread : 0f);
-                g.Add(new HuntSpawn { Kind = kind, Placed = true, Angle = a, Side = Math.Cos(angle) >= 0 ? 1 : -1, Delay = i == 0 ? delay : 0f });
-            }
-            return g;
-        }
-
-        /// <summary>Vòng vây: 2 loài xen kẽ khắp vòng (chừa phía trước mặt camera và lưng đồi).</summary>
-        private static List<HuntSpawn> Ring(MonsterKind a, MonsterKind b, int n, float delay)
-        {
-            var g = new List<HuntSpawn>();
-            int right = (n + 1) / 2;
-            for (int i = 0; i < n; i++)
-            {
-                bool r = i < right;
-                int k = r ? i : i - right, m = r ? right : n - right;
-                float t = m > 1 ? k / (float)(m - 1) * 2f - 1f : 0f;
-                g.Add(new HuntSpawn { Kind = i % 2 == 0 ? a : b, Placed = true, Angle = (r ? Right : Left) + t * 1.2f, Side = r ? 1 : -1, Delay = i == 0 ? delay : 0f });
-            }
-            return g;
-        }
-
-        /// <summary>Mỗi `every` con thì 1 con là quái cướp tổ.</summary>
-        private static List<HuntSpawn> Raid(List<HuntSpawn> g, int every)
-        {
-            for (int i = 0; i < g.Count; i += every)
-            {
-                HuntSpawn s = g[i];
-                s.Raider = true;
-                g[i] = s;
-            }
-            return g;
-        }
     }
 }

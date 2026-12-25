@@ -9,8 +9,8 @@ using PawAI.Pet;
 namespace PawAI.Tests
 {
     /// <summary>
-    /// G70 "Vẽ đường săn" (bản thử chương 1): nét vẽ + mực, lao chém theo đường, nhát kết, vuốt né, khoanh gom đàn, hái quả bằng 1 nét,
-    /// kịch bản 6 màn, phần thưởng bằng kiểu cũ, độ khó đo bằng người chơi máy; kiểu cũ không đổi.
+    /// G70 "Vẽ đường săn" (từ G75 là cách chơi duy nhất, đủ 3 chương): nét vẽ + mực, lao chém theo đường, nhát kết, vuốt né, khoanh gom đàn, hái quả bằng 1 nét,
+    /// kịch bản 18 màn, phần thưởng theo số quái được tính, độ khó đo bằng người chơi máy.
     /// </summary>
     public class HuntPathTests
     {
@@ -25,7 +25,7 @@ namespace PawAI.Tests
             var w = new HuntWave();
             for (int i = 0; i < n; i++) w.Spawns.Add(new HuntSpawn { Kind = MonsterKind.Slime, Side = 1, Delay = 0.02f });
             p.Waves.Add(w);
-            var s = new HuntSimulation(p, Pet, 3, cfg ?? HuntPathConfig.Create(), kit);
+            var s = new HuntSimulation(p, Pet, 3, cfg, kit);
             for (int i = 0; i < 600 && s.Monsters.Count < n; i++) s.Step();
             m = s.Monsters.ToList();
             foreach (HuntMonster x in m)
@@ -365,8 +365,8 @@ namespace PawAI.Tests
         [Test]
         public void OneStrokeThroughTheWholeRow_PicksAll_AndRefillsInk()
         {
-            HuntPlan plan = Plans(3, out HunterStats pet);
-            var s = new HuntSimulation(plan, pet, 5, HuntPathConfig.Create(), Cat(0));
+            HuntPlan plan = HuntRig.Stage(2, BattleElement.None, out HunterStats pet, out _);
+            var s = new HuntSimulation(plan, pet, 5, null, Cat(0));
             for (int i = 0; i < 400 && s.Pickups.Count < 3; i++) s.Step();
             Assert.GreaterOrEqual(s.Pickups.Count, 3, "quả mọc theo dãy");
             foreach (HuntMonster m in s.Monsters) m.StunLeft = 9f;
@@ -383,52 +383,22 @@ namespace PawAI.Tests
 
         // ------------------------------------------------------------------ kịch bản + phần thưởng
 
-        private static HuntPlan Plans(int number, out HunterStats pet, bool old = false)
-        {
-            GameConfig cfg = GameConfig.CreateDefault();
-            var adv = new AdventureConfig();
-            EvolutionStage stage = adv.ChapterStages[0][number - 1];
-            pet = HunterStats.From(StatsRules.Compute(stage, AdultForm.None, 1f, cfg.Stats));
-            PetStats m = StatsRules.Compute(stage, AdultForm.None, 1f, cfg.Stats);
-            float f = adv.StageFactors[number - 1];
-            m.Hp *= f;
-            m.Atk *= f;
-            m.Def *= f;
-            m.Spd *= f;
-            return old ? HuntPlan.Create(0, number, number == 6, m) : HuntPathPlans.Create(0, number, number == 6, m);
-        }
-
         [Test]
-        public void Plans_KeepGoalAndCountedMonsters_OfTheOldStyle()
+        public void Plans_AreCrowded_ButOnlyAFewMonstersCountForRewards()
         {
-            for (int n = 1; n <= 6; n++)
+            for (int k = 0; k < 18; k++)
             {
-                HuntPlan old = Plans(n, out _, true), now = Plans(n, out _);
-                Assert.AreEqual(old.Goal, now.Goal, "1-" + n);
-                Dictionary<MonsterKind, int> Kinds(HuntPlan p, bool extra) =>
-                    p.Waves.SelectMany(w => w.Spawns).Where(x => x.Extra == extra).GroupBy(x => x.Kind).ToDictionary(g => g.Key, g => g.Count());
-                Dictionary<MonsterKind, int> a = Kinds(old, false), b = Kinds(now, false);
-                foreach (KeyValuePair<MonsterKind, int> kv in b) Assert.LessOrEqual(kv.Value, a.TryGetValue(kv.Key, out int k) ? k : 0, "1-" + n + " " + kv.Key + ": thưởng không nhiều hơn kiểu cũ");
-                Assert.AreEqual(0, Kinds(old, true).Count, "kiểu cũ không có quái phụ");
-                Assert.Greater(now.TotalMonsters, old.TotalMonsters, "đông hơn mới có đàn mà vẽ");
+                HuntPlan p = HuntRig.Stage(k, BattleElement.Fire, out _, out _);
+                Assert.AreEqual(HuntPlan.GoalFor(k % 6 + 1, k % 6 == 5), p.Goal, HuntRig.Code(k));
+                int counted = p.Waves.SelectMany(w => w.Spawns).Count(x => !x.Extra);
+                Assert.That(counted, Is.InRange(6, 20), HuntRig.Code(k) + ": thưởng không phình theo đàn quái");
+                Assert.Greater(p.TotalMonsters, counted * 2, HuntRig.Code(k) + ": đông mới có đàn mà vẽ");
+                Assert.IsTrue(p.Waves.SelectMany(w => w.Spawns).Any(x => x.Seals != null && x.Seals.Length > 0), HuntRig.Code(k) + ": màn nào cũng có ấn phải vẽ");
             }
-            Assert.IsTrue(HuntPathConfig.Has(0));
-            Assert.IsFalse(HuntPathConfig.Has(1), "bản thử: mới có chương 1");
         }
 
         [Test]
-        public void OldStyle_IgnoresStrokes_AndHasNoInk()
-        {
-            HuntSimulation s = Field(1, Cat(0), out _, new HuntConfig());
-            Assert.IsFalse(s.PathMode);
-            Assert.AreEqual(0f, s.Ink);
-            Assert.IsFalse(s.Stroke(Line(99f, 0f, 0f, 3f, 0f), 0.5f));
-            s.SetDrawing(true);
-            Assert.IsFalse(s.Drawing);
-        }
-
-        [Test]
-        public void Session_PathStyle_RewardsLikeOldStyle_AndDoesNotTeachAuto()
+        public void Session_Rewards_CountOnlyRealMonsters_AndTeachesThePet()
         {
             var bus = new EventBus();
             GameConfig c = GameConfig.CreateDefault();
@@ -438,33 +408,15 @@ namespace PawAI.Tests
             var health = new HealthService(pets, time, c);
             var evo = new EvolutionService(pets, health, time, bus, c);
             var adv = new AdventureService(pets, evo, health, null, bus);
-            Assert.IsTrue(adv.HasPath(0));
-            Assert.IsFalse(adv.HasPath(6), "chương 2 chưa có");
             int hunted = 0;
             bus.Subscribe<MonstersHunted>(e => hunted += e.Count);
 
-            HuntSession s = adv.StartHunt(0, 7, HuntPathConfig.Create());
+            HuntSession s = adv.StartHunt(0, 7);
             s.Events = bus;
-            Assert.IsTrue(s.Sim.PathMode);
-            Assert.IsFalse(s.SetAuto(true));
-            var bot = new HuntPathBot(0.7f, 5);
-            var stroke = new HuntStroke();
-            for (int i = 0; i < 20000 && !s.Finished; i++)
-            {
-                float dt = s.Sim.Config.TickSeconds;
-                if (bot.Think(s.Sim, dt, out float seconds))
-                {
-                    s.Draw(true);
-                    stroke.Clear();
-                    foreach (PathPoint p in bot.Plan) stroke.Add(p.X, p.Y, s.Sim.InkReach, s.Sim.Config.Path.StrokeMax);
-                    s.Stroke(stroke, seconds);
-                    bot.Rest();
-                }
-                s.Update(dt);
-            }
+            SessionPlayer.Play(s, 0.7f, 5);
             Assert.IsTrue(s.Finished && s.Won);
-            Assert.IsFalse(s.TaughtThisFight);
-            Assert.AreEqual(0, pets.Brain.Hunt.OwnerFights, "bé chưa học cách vẽ đường để tự đánh");
+            Assert.IsTrue(s.TaughtThisFight);
+            Assert.AreEqual(1, pets.Brain.Hunt.OwnerFights, "1 trận chủ tự vẽ = 1 trận dạy");
             Assert.Greater(s.StrengthGained, 0f);
             Assert.Greater(s.Sim.ExtraKills, 0);
             Assert.AreEqual(s.Sim.Kills - s.Sim.ExtraKills, hunted, "quái phụ không tính nhiệm vụ");
@@ -474,36 +426,48 @@ namespace PawAI.Tests
 
         // ------------------------------------------------------------------ độ khó
 
-        [TestCase(1, 0.1f, 0.5f)]   // G71 khó hơn (góp ý "hơi dễ"): tay mới thua được, tay vừa vẫn thắng
-        [TestCase(1, 0.5f, 0.9f)]
-        [TestCase(2, 0.5f, 0.9f)]
-        [TestCase(3, 0.5f, 0.9f)]
-        [TestCase(4, 0.5f, 0.9f)]
-        [TestCase(5, 0.5f, 0.9f)]
-        [TestCase(6, 0.5f, 0.75f)]
-        public void Balance_PlayerOfThatSkill_WinsMostly_ButDoingNothingLoses(int stage, float skill, float atLeast)
+        /// <summary>Mỗi màn 1 hệ (xoay vòng 5 hệ): tay vừa qua được, không làm gì thì thua. Bảng đầy đủ đo bằng Tools/HuntBalance.</summary>
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        [TestCase(5)]
+        [TestCase(6)]
+        [TestCase(7)]
+        [TestCase(8)]
+        [TestCase(9)]
+        [TestCase(10)]
+        [TestCase(11)]
+        [TestCase(12)]
+        [TestCase(13)]
+        [TestCase(14)]
+        [TestCase(15)]
+        [TestCase(16)]
+        [TestCase(17)]
+        public void Balance_AveragePlayerWinsMostly_ButDoingNothingLoses(int stage)
         {
-            HuntPlan plan = Plans(stage, out HunterStats pet);
-            BattleKit kit = Cat(stage <= 3 ? 0 : 1);
-            const int Runs = 12;
+            BattleElement e = ElementSkills.Elements[stage % ElementSkills.Elements.Length];
+            HuntPlan plan = HuntRig.Stage(stage, e, out HunterStats pet, out BattleKit kit);
+            const int Runs = 8;
             int wins = 0;
             for (int i = 0; i < Runs; i++)
             {
-                var s = new HuntSimulation(plan, pet, (ulong)(400 + i * 31), HuntPathConfig.Create(), kit);
-                if (HuntPathBot.Play(s, new HuntPathBot(skill, (ulong)(9 + i)), out _) == HuntOutcome.Won) wins++;
-                Assert.Less(s.Time, 100f, "trận không lê thê");
+                var s = new HuntSimulation(plan, pet, (ulong)(400 + i * 31), null, kit);
+                if (HuntPathBot.Play(s, new HuntPathBot(0.5f, (ulong)(9 + i)), out _) == HuntOutcome.Won) wins++;
+                Assert.Less(s.Time, 130f, "trận không lê thê");
             }
-            Assert.GreaterOrEqual(wins, (int)Math.Floor(Runs * atLeast), "1-" + stage);
-            Assert.AreEqual(HuntOutcome.Lost, HuntPathBot.Play(new HuntSimulation(plan, pet, 400, HuntPathConfig.Create(), kit), null, out _), "không vẽ gì thì không qua được");
+            Assert.GreaterOrEqual(wins, stage % 6 == 5 ? 5 : 6, HuntRig.Code(stage) + " " + e);
+            Assert.AreEqual(HuntOutcome.Lost, HuntPathBot.Play(new HuntSimulation(plan, pet, 400, null, kit), null, out _), "không vẽ gì thì không qua được");
         }
 
         [Test]
         public void SameSeed_SameFight()
         {
-            HuntPlan plan = Plans(4, out HunterStats pet);
+            HuntPlan plan = HuntRig.Stage(3, BattleElement.None, out HunterStats pet, out _);
             string Play()
             {
-                var s = new HuntSimulation(plan, pet, 77, HuntPathConfig.Create(), Cat(1));
+                var s = new HuntSimulation(plan, pet, 77, null, Cat(1));
                 HuntPathBot.Play(s, new HuntPathBot(0.5f, 3), out float hp);
                 return s.Outcome + " " + s.Time + " " + hp + " " + s.Kills + " " + s.Strokes + " " + s.Loops;
             }
@@ -513,9 +477,9 @@ namespace PawAI.Tests
         // ------------------------------------------------------------------ mẹo lần đầu
 
         [Test]
-        public void Tutorial_ForPath_TeachesTapDrawSealEscapeCircle()
+        public void Tutorial_TeachesTapDrawSealEscapeCircle()
         {
-            HuntTutorial t = HuntTutorial.ForPath("xoáy cào");
+            HuntTutorial t = new HuntTutorial("xoáy cào");
             var order = new[] { (HuntTutorial.Step.Go, HuntEventKind.MoveTo), (HuntTutorial.Step.Cut, HuntEventKind.Sweep), (HuntTutorial.Step.Seal, HuntEventKind.SealBreak), (HuntTutorial.Step.Escape, HuntEventKind.PerfectDodge), (HuntTutorial.Step.Rope, HuntEventKind.Loop) };
             foreach ((HuntTutorial.Step step, HuntEventKind done) in order)
             {

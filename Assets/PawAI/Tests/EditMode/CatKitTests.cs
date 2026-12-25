@@ -146,7 +146,7 @@ namespace PawAI.Tests
                 for (int i = 0; i < runs; i++)
                 {
                     var sim = new HuntSimulation(plan, HunterStats.From(pet), (ulong)(1000 + i * 7919 + 6 * 31 + r * 101), null, Cat(BattleElement.Light, stage));
-                    if (HuntBot.Play(sim, new HuntBot(0.5f, (ulong)(77 + i)), out _) == HuntOutcome.Won) wins++;
+                    if (HuntPathBot.Play(sim, new HuntPathBot(0.5f, (ulong)(77 + i)), out _) == HuntOutcome.Won) wins++;
                 }
                 TestContext.WriteLine("Mèo Sáng trùm " + (r + 1) + "-6: thắng " + wins + "/" + runs);
                 Assert.GreaterOrEqual(wins, runs * 3 / 4, "trùm " + (r + 1) + "-6");

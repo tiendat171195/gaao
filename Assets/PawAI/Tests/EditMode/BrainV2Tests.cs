@@ -33,7 +33,7 @@ namespace PawAI.Tests
             foreach (float v in cat.Owner.Bins) Assert.AreEqual(0f, v, "sơ sinh: chưa biết gì về lịch của chủ");
             Assert.AreEqual(0, cat.Days.Count);
             Assert.AreEqual(0, cat.Hunt.OwnerFights);
-            Assert.AreEqual(HuntStyle.Situations * HuntStyle.Actions, cat.Hunt.Counts.Count);
+            Assert.AreEqual(HuntStyle.Kinds, cat.Hunt.Strokes.Count);
             Assert.AreEqual(0, cat.Memories.Count);
 
             BrainData dog = BrainRules.NewBrain(h, Species.Dog);
@@ -157,7 +157,7 @@ namespace PawAI.Tests
             for (int i = 0; i < BrainRules.MaxThoughts; i++) b.Thoughts.Add(new BrainThought { Cue = i % 10, Text = new string('b', BrainRules.MaxThoughtChars) });
             for (int d = 0; d < OwnerRules.MaxDays; d++) OwnerRules.Today(b.Days, BrainRules.DayKey(T0.AddDays(d)));
             for (int i = 0; i < b.Owner.Bins.Count; i++) b.Owner.Bins[i] = 1.2345678f;
-            for (int i = 0; i < b.Hunt.Counts.Count; i++) b.Hunt.Counts[i] = 3.2345678f;
+            for (int i = 0; i < b.Hunt.Strokes.Count; i++) b.Hunt.Strokes[i] = 3.2345678f;
             b.SelfSummary = new string('c', BrainRules.MaxSummaryChars);
             Assert.Less(Bytes(b), BrainRules.MaxBytes, "não đầy đủ mọi khối vẫn dưới 64 KB");
             Assert.AreEqual(Bytes(b), BrainRules.Trim(b, Bytes), "dưới trần thì không cắt gì");

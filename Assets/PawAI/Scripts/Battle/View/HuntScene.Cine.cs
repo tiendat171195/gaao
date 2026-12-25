@@ -9,7 +9,7 @@ using UnityEngine;
 namespace PawAI.Battle.View
 {
     /// <summary>
-    /// G72 — hoạt cảnh cận mặt khi tung Tuyệt chiêu / Bão nét ở Săn quái (cả kiểu cũ lẫn "Vẽ đường săn"): trận đứng yên, máy nhảy vào sát mặt bé, mắt lóe,
+    /// G72 — hoạt cảnh cận mặt khi tung Tuyệt chiêu / Bão nét ở Săn quái: trận đứng yên, máy nhảy vào sát mặt bé, mắt lóe,
     /// cắt sang góc thấp bé gầm / cào, tên chiêu đập vào màn, rồi về bãi đúng lúc chiêu nổ. Mọi sự kiện của khung hình đó được GIỮ lại và phát lúc về, nên
     /// luật, sát thương, hiệu ứng trên bãi không lệch nhau. Kịch bản: <see cref="HuntCine"/>; sân khấu: <see cref="HuntCineStage"/>; chữ: <see cref="HuntCineLook"/>.
     /// Kèm "đẩy máy" ngắn cho đòn đẹp và cận cảnh lúc thắng.
@@ -36,16 +36,11 @@ namespace PawAI.Battle.View
             if (_stage == null) _stage = new HuntCineStage(transform);
             if (_cineLook == null) _cineLook = new HuntCineLook(transform);
             StopDrawing();
-            if (_touching)
-            {
-                _gestures.Cancel();
-                _layer.End();
-                _touching = false;
-            }
+            _touch.Cancel();
             _cine = new HuntCine(kind, brief);
             _tapT = 9f;
             _cineEl = el;
-            ElementPalette pal = el != BattleElement.None ? ElementPalette.Of(el) : _path ? ElementPalette.Kitten : ElementPalette.Plain;
+            ElementPalette pal = el != BattleElement.None ? ElementPalette.Of(el) : ElementPalette.Kitten;
             _hunter.OnStage(true);
             _stage.Show(_cine, _hunter, el, pal, _cam);
             string pet = _pets.Current.Name;

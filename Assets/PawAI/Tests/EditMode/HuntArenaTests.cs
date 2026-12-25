@@ -137,13 +137,13 @@ namespace PawAI.Tests
                 sim = new HuntSimulation(plan, new HunterStats { Hp = 1000f, Atk = 10f, Def = 10f, Spd = 10f }, 3);
                 sim.Hunter.X = x;
                 sim.Hunter.Y = y;
-                sim.SetMove(mx, my);
+                sim.MoveTo(x + mx * 4f, y + my * 4f);
                 int steps = (int)(seconds / sim.Config.TickSeconds);
                 for (int i = 0; i < steps; i++) sim.Step();
                 return (float)Math.Sqrt((sim.Hunter.X - x) * (sim.Hunter.X - x) + (sim.Hunter.Y - y) * (sim.Hunter.Y - y));
             }
-            float dry = Moved(0, -2f, 3.6f, 1f, 0f, 0.8f, out _);
-            float wet = Moved(2, -1.5f, 3.6f, 1f, 0f, 0.8f, out _);
+            float dry = Moved(0, -2f, 3.6f, 1f, 0f, 0.4f, out _);
+            float wet = Moved(2, -1.5f, 3.6f, 1f, 0f, 0.4f, out _);
             Assert.Less(wet, dry * 0.9f, "lội nước chậm hơn");
             Assert.Greater(wet, dry * 0.7f, "nhưng chỉ chậm một chút");
 
@@ -174,7 +174,7 @@ namespace PawAI.Tests
                 {
                     HuntPlan p1 = HuntPlan.Create(region, number, false, reference);
                     var sim = new HuntSimulation(p1, hs, (ulong)(300 + i), null, kit);
-                    var bot = new HuntBot(0.5f, (ulong)i);
+                    var bot = new HuntPathBot(0.5f, (ulong)i);
                     float dt = sim.Config.TickSeconds;
                     while (sim.Outcome == HuntOutcome.None)
                     {
@@ -182,15 +182,15 @@ namespace PawAI.Tests
                         sim.Step();
                         foreach (HuntMonster m in sim.Monsters)
                             if (m.IsAlive && m.Entered && !m.Flying && m.Phase != MonsterPhase.Act)
-                                Assert.IsFalse(sim.Arena.HitsObstacle(m.X, m.Y, m.Size * 0.75f), $"{m.Kind} kẹt trong vật cản (chương {region + 1})");
-                        if (sim.Hunter.Action != HunterAction.Pounce)
+                                Assert.IsFalse(sim.Arena.HitsObstacle(m.X, m.Y, m.Size * 0.75f), $"{m.Kind} kẹt trong vật cản (chương {region + 1}, {m.Phase} {m.PhaseT:0.00}, {m.X:0.00}, {m.Y:0.00})");
+                        if (!sim.Hunter.OnPath && !sim.Hunter.Dashing)
                             Assert.IsFalse(sim.Arena.HitsObstacle(sim.Hunter.X, sim.Hunter.Y, sim.Config.HunterSize * 0.75f), $"bé kẹt trong vật cản (chương {region + 1}, {sim.Hunter.Action}, {sim.Hunter.X:0.00}, {sim.Hunter.Y:0.00})");
                     }
                     if (sim.Outcome == HuntOutcome.Won) shaped++;
 
                     HuntPlan p2 = HuntPlan.Create(region, number, false, reference);
                     p2.Region = 7;   // cùng quái, bãi tròn trơn
-                    if (HuntBot.Play(new HuntSimulation(p2, hs, (ulong)(300 + i), null, kit), new HuntBot(0.5f, (ulong)i), out _) == HuntOutcome.Won) round++;
+                    if (HuntPathBot.Play(new HuntSimulation(p2, hs, (ulong)(300 + i), null, kit), new HuntPathBot(0.5f, (ulong)i), out _) == HuntOutcome.Won) round++;
                 }
                 TestContext.WriteLine($"chương {region + 1}: thắng {shaped}/8 trên bãi mới, {round}/8 trên bãi tròn");
                 Assert.GreaterOrEqual(shaped, round - 2, $"chương {region + 1}: bãi mới không khó hẳn lên");

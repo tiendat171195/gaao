@@ -8,7 +8,7 @@ namespace PawAI.Battle.View
 {
     /// <summary>
     /// Phần giao diện dùng chung cho màn đấu, săn quái, đi dạo (Phase 18): thẻ kính mờ chạy ngang màn, huy hiệu hệ (icon + màu),
-    /// cần điều khiển hiện ở chỗ ngón tay, viên thuốc gợi ý, chữ to có viền, thẻ kết quả có dải màu + huy chương + tới 3 nút.
+    /// viên thuốc gợi ý, chữ to có viền, thẻ kết quả có dải màu + huy chương + tới 3 nút.
     /// Chỉ dựng hình — không có luật.
     /// </summary>
     public static class BattleUi
@@ -79,55 +79,6 @@ namespace PawAI.Battle.View
             if (disc == null) return;
             disc.color = UiTheme.Main(StyleOf(e));
             if (icon != null) icon.sprite = UiIcons.Get(IconOf(e));
-        }
-
-        // ------------------------------------------------------------------ cần điều khiển
-
-        /// <summary>Cần điều khiển ảo: vòng mờ ở chỗ đặt ngón tay + núm tròn theo ngón tay (pixel màn hình).</summary>
-        public sealed class Stick
-        {
-            private readonly Canvas _canvas;
-            private readonly RectTransform _base, _knob;
-
-            public Stick(Canvas canvas)
-            {
-                _canvas = canvas;
-                Transform full = canvas.transform;
-                _base = Ui.Node(full, "StickBase");
-                _base.anchorMin = _base.anchorMax = Vector2.zero;
-                _base.sizeDelta = new Vector2(300f, 300f);
-                Image glow = Ui.Img(_base, UiSprites.SoftGlow(), new Color(0f, 0f, 0f, 0.22f), "Glow");
-                Ui.Stretch(glow.rectTransform, -40f, -40f, -40f, -40f);
-                Image fill = Ui.Img(_base, UiSprites.Dot(), new Color(1f, 1f, 1f, 0.12f), "Fill");
-                Ui.Stretch(fill.rectTransform);
-                Image ring = Ui.Img(_base, UiSprites.Ring(6), new Color(1f, 1f, 1f, 0.55f), "Ring");
-                Ui.Stretch(ring.rectTransform);
-                _knob = Ui.Node(full, "StickKnob");
-                _knob.anchorMin = _knob.anchorMax = Vector2.zero;
-                _knob.sizeDelta = new Vector2(150f, 150f);
-                Image ks = Ui.Img(_knob, UiSprites.SoftGlow(), new Color(0f, 0f, 0f, 0.25f), "Shadow");
-                Ui.Stretch(ks.rectTransform, -22f, -30f, -22f, -14f);
-                Image kd = Ui.Img(_knob, UiSprites.Dot(), new Color(1f, 1f, 1f, 0.88f), "Disc");
-                Ui.Stretch(kd.rectTransform);
-                Image kg = Ui.Img(_knob, UiSprites.Dot(), new Color(1f, 1f, 1f, 0.55f), "Gloss");
-                Ui.Stretch(kg.rectTransform, 30f, 70f, 30f, 14f);
-                Show(false);
-            }
-
-            public void Set(bool active, Vector2 basePos, Vector2 knobPos)
-            {
-                Show(active);
-                if (!active) return;
-                float k = _canvas.scaleFactor > 0f ? 1f / _canvas.scaleFactor : 1f;
-                _base.anchoredPosition = basePos * k;
-                _knob.anchoredPosition = knobPos * k;
-            }
-
-            private void Show(bool on)
-            {
-                if (_base.gameObject.activeSelf != on) _base.gameObject.SetActive(on);
-                if (_knob.gameObject.activeSelf != on) _knob.gameObject.SetActive(on);
-            }
         }
 
         // ------------------------------------------------------------------ thẻ "cách chơi" (lần đầu vào 1 màn)
@@ -204,17 +155,6 @@ namespace PawAI.Battle.View
             new HowToRow(UiIcon.Star, "10 chấm vàng", "làm đúng 10 lần là bé thuộc chiêu đó"),
             new HowToRow(UiIcon.Shield, "Hình nộm vung tay", "vuốt XUỐNG để đỡ đòn"),
             new HowToRow(UiIcon.Check, "Xong", "bấm Xong ở góc trên để về vườn"),
-        };
-
-        /// <summary>Săn quái: chạy né + bé tự đánh + 3 nút chiêu.</summary>
-        public static HowToRow[] HuntRows() => new[]
-        {
-            new HowToRow(UiIcon.Paw, "Kéo ngón tay", "bé chạy theo hướng kéo — né vùng đỏ dưới chân"),
-            new HowToRow(UiIcon.Sword, "Thả tay ra", "bé tự đánh con quái gần nhất"),
-            new HowToRow(UiIcon.Paw, "Nút Vồ", "đòn nặng riêng của loài — nút sáng vàng là có quái đang hở, vồ đau gần gấp đôi"),
-            new HowToRow(UiIcon.Bolt, "Né sát vùng đỏ", "đòn kế tiếp là PHẢN ĐÒN chí mạng · đánh liên tục để lên chuỗi"),
-            new HowToRow(UiIcon.Flame, "3 nút chiêu", "chiêu hệ (khắc hệ quái thì đau hơn), thủ hệ, Tuyệt chiêu khi đầy Nộ"),
-            new HowToRow(UiIcon.Trophy, "Xem mục tiêu màn", "hạ quái, hái quả, giữ tổ chim... còn nhiều máu thì nhiều sao"),
         };
 
         // ------------------------------------------------------------------ thẻ kết quả

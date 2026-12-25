@@ -25,7 +25,7 @@ namespace PawAI.Tests
             var w = new HuntWave();
             foreach (Shape[] s in seals) w.Spawns.Add(new HuntSpawn { Kind = kind, Side = 1, Delay = 0.02f, Seals = s });
             p.Waves.Add(w);
-            var sim = new HuntSimulation(p, Pet, 3, HuntPathConfig.Create(), new BattleKit(BattleElement.None, 0, (int)Species.Cat, 0));
+            var sim = new HuntSimulation(p, Pet, 3, null, new BattleKit(BattleElement.None, 0, (int)Species.Cat, 0));
             for (int i = 0; i < 600 && sim.Monsters.Count < seals.Length; i++) sim.Step();
             m = sim.Monsters.ToList();
             for (int i = 0; i < m.Count; i++)
@@ -190,7 +190,7 @@ namespace PawAI.Tests
             HuntSimulation s = Field(MonsterKind.KingSlime, 60f, out List<HuntMonster> m, new Shape[][] { null });
             HuntMonster boss = m[0];
             boss.Hp = boss.MaxHp * 0.81f;
-            Shape[] want = s.Config.Path.BossSeals[0];
+            Shape[] want = HuntPathConfig.BossSealsOf(boss.Kind)[0];
             for (int i = 0; i < 12 && boss.Seals.Count == 0; i++)
             {
                 boss.StunLeft = 99f;
@@ -383,42 +383,52 @@ namespace PawAI.Tests
         [Test]
         public void Stages_AreCrowded_NeverPastTheCap_AndEveryShapeIsUsed()
         {
-            var cfg = GameConfig.CreateDefault();
-            PetStats m = StatsRules.Compute(EvolutionStage.Child, AdultForm.None, 1f, cfg.Stats);
-            var used = new HashSet<Shape>();
-            for (int n = 1; n <= 6; n++)
+            for (int region = 0; region < 3; region++)
             {
-                HuntPlan p = HuntPathPlans.Create(0, n, n == 6, m);
-                foreach (HuntSpawn s in p.Waves.SelectMany(w => w.Spawns))
-                    if (s.Seals != null) used.UnionWith(s.Seals);
-                Assert.GreaterOrEqual(p.TotalMonsters, 35, "1-" + n);
-                var sim = new HuntSimulation(p, HunterStats.From(m), 7, HuntPathConfig.Create(), new BattleKit(BattleElement.Fire, 1, (int)Species.Cat, 0));
-                var bot = new HuntPathBot(0.5f, 3);
-                int most = 0;
-                for (int i = 0; i < 3600 && sim.Outcome == HuntOutcome.None; i++)
+                var used = new HashSet<Shape>();
+                for (int n = 0; n < 6; n++)
                 {
-                    bot.Act(sim, sim.Config.TickSeconds);
-                    sim.Step();
-                    most = Math.Max(most, sim.Monsters.Count(x => x.IsAlive && !x.Def.Boss));
+                    int k = region * 6 + n;
+                    HuntPlan p = HuntRig.Stage(k, BattleElement.Fire, out HunterStats pet, out BattleKit kit);
+                    foreach (HuntSpawn s in p.Waves.SelectMany(w => w.Spawns))
+                        if (s.Seals != null) used.UnionWith(s.Seals);
+                    Assert.GreaterOrEqual(p.TotalMonsters, 35, HuntRig.Code(k));
+                    var sim = new HuntSimulation(p, pet, 7, null, kit);
+                    var bot = new HuntPathBot(0.5f, 3);
+                    int most = 0;
+                    for (int i = 0; i < 3600 && sim.Outcome == HuntOutcome.None; i++)
+                    {
+                        bot.Act(sim, sim.Config.TickSeconds);
+                        sim.Step();
+                        most = Math.Max(most, sim.Monsters.Count(x => x.IsAlive && !x.Def.Boss));
+                    }
+                    Assert.GreaterOrEqual(most, 10, HuntRig.Code(k) + " phải đông");
+                    Assert.LessOrEqual(most, sim.Config.Path.MaxAlive + 3, HuntRig.Code(k) + " (+3 = trùm gọi thêm)");
                 }
-                Assert.GreaterOrEqual(most, 10, "1-" + n + " phải đông");
-                Assert.LessOrEqual(most, sim.Config.Path.MaxAlive + 3, "1-" + n + " (+3 = trùm gọi thêm)");
+                CollectionAssert.AreEquivalent(new[] { Shape.V, Shape.Caret, Shape.Z, Shape.Circle, Shape.Spiral }, used, "chương " + (region + 1));
             }
-            CollectionAssert.AreEquivalent(new[] { Shape.V, Shape.Caret, Shape.Z, Shape.Circle, Shape.Spiral }, used);
         }
 
+        /// <summary>G75: càng về sau ấn càng nhiều lớp; trùm nào cũng tự bật ấn hộ thể.</summary>
         [Test]
-        public void OldStyle_HasNoSealsNoFlowNoStorm()
+        public void LaterChapters_StackMoreSealLayers()
         {
-            var p = new HuntPlan { RefHp = 100f, RefAtk = 10f, RefDef = 10f, RefSpd = 10f, Title = "test" };
-            p.Waves.Add(new HuntWave { Spawns = { new HuntSpawn { Kind = MonsterKind.Slime, Side = 1 } } });
-            var s = new HuntSimulation(p, Pet, 3, new HuntConfig(), new BattleKit(BattleElement.None, 0, (int)Species.Cat, 0));
-            Steps(s, 2f);
-            Assert.IsFalse(s.StartStorm());
-            s.StormMove(1f, 1f);
-            Assert.AreEqual(0f, s.Storm01);
-            Assert.AreEqual(0, s.Flow);
-            Assert.AreEqual(0, s.Monsters.Sum(x => x.Seals.Count));
+            float Layers(int region)
+            {
+                int seals = 0, layers = 0;
+                for (int n = 0; n < 6; n++)
+                    foreach (HuntSpawn s in HuntRig.Stage(region * 6 + n, BattleElement.Fire, out _, out _).Waves.SelectMany(w => w.Spawns))
+                        if (s.Seals != null)
+                        {
+                            seals++;
+                            layers += s.Seals.Length;
+                        }
+                return layers / (float)seals;
+            }
+            Assert.Greater(Layers(1), Layers(0));
+            Assert.Greater(Layers(2), Layers(1));
+            foreach (MonsterKind boss in new[] { MonsterKind.KingSlime, MonsterKind.MushroomKing, MonsterKind.StoneGolem })
+                Assert.GreaterOrEqual(HuntPathConfig.BossSealsOf(boss).Length, 3, boss.ToString());
         }
     }
 }

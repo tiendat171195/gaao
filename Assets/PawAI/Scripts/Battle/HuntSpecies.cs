@@ -44,7 +44,7 @@ namespace PawAI.Battle
     public enum HuntDash { Run = 0, Ember = 1, Glide = 2, Streak = 3, Charge = 4, Blink = 5 }
 
     /// <summary>
-    /// Vồ (nút đòn riêng của loài khi săn, mở từ Baby — Phase 24): nhảy tới quái gần, đòn mạnh của loài.
+    /// Vồ (đòn riêng của loài ở trận 1vs1 / Leo tháp, có từ Baby — Phase 24): nhảy tới quái gần, đòn mạnh của loài.
     /// Mèo vồ ghim quái xuống, chó húc văng, rồng / rùa quất đuôi xoay tròn quét quanh, đại bàng bổ móng chí mạng, rắn quấn siết choáng lâu...
     /// </summary>
     public sealed class HuntPounceDef
@@ -70,7 +70,7 @@ namespace PawAI.Battle
 
     /// <summary>
     /// Chiêu săn theo LOÀI (Phase 24), đọc từ dữ liệu loài (SpeciesDef: Quick / Heavy + CombatTraits) nên thêm loài mới
-    /// không phải sửa code săn: đòn tự đánh sát bên = đòn nhanh của loài, nút Vồ = đòn mạnh của loài.
+    /// không phải sửa code săn: đòn tự đánh sát bên = đòn nhanh của loài, Vồ (1vs1 / Leo tháp) = đòn mạnh của loài.
     /// Không theo loài (thú đời cũ / test) thì cắn + vồ chung.
     /// </summary>
     public static class HuntSpecies
@@ -193,7 +193,7 @@ namespace PawAI.Battle
             }
         }
 
-        /// <summary>Đòn Vồ của loài (nút riêng, mở từ Baby).</summary>
+        /// <summary>Đòn Vồ của loài (1vs1 / Leo tháp).</summary>
         public static HuntPounceDef Pounce(BattleKit kit)
         {
             SpeciesDef sp = kit.SpeciesDef;

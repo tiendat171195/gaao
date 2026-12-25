@@ -6,9 +6,8 @@ using UnityEngine.UI;
 namespace PawAI.Battle.View
 {
     /// <summary>
-    /// Lớp hình của thao tác tay trong trận (G60), dùng chung Săn quái / 1vs1 / Leo tháp. Chỉ hiển thị, không nhận chạm.
+    /// Lớp hình của thao tác tay trong trận 1vs1 / Leo tháp (G60); Săn quái chỉ mượn chữ nhỏ cạnh ngón tay. Chỉ hiển thị, không nhận chạm.
     ///  * <b>Vệt ngón tay</b> 2 lớp (quầng màu hệ + lõi trắng) như nét cọ; đang vẽ ấn thì vệt sáng vàng lấp lánh.
-    ///  * <b>Vòng giữ yên</b> quanh ngón tay đầy dần tới khiên.
     ///  * <b>Bảng ấn</b> to, mờ, giữa màn: nét ấn có sao chổi chạy đúng chiều vẽ, chấm xanh chỗ bắt đầu, mũi tên chỗ kết thúc,
     ///    tên chiêu bên dưới (kiểu Okami / Magic Touch). Hiện lúc chiêu vừa sẵn sàng mà người chơi chưa vẽ trúng lần nào, hoặc vừa vẽ gần giống.
     ///  * <b>Vẽ trúng</b>: ấn mẫu bừng sáng đúng chỗ vừa vẽ rồi thu lại, chữ "Hoàn hảo!" / "Tạm".
@@ -34,8 +33,6 @@ namespace PawAI.Battle.View
         private readonly List<Vector2> _trail = new List<Vector2>(64);
         private Color _color = Color.white;
         private bool _down, _drawing;
-        private RectTransform _holdRoot;
-        private Image _holdFill, _holdIcon;
         private RectTransform _guideRoot;
         private RuneGlyph _guide;
         private Text _guideLabel, _guideHow;
@@ -68,21 +65,6 @@ namespace PawAI.Battle.View
                 _glow[i] = Dot(full, UiSprites.SoftGlow(), "TrailGlow");
                 _core[i] = Dot(full, UiSprites.Dot(), "TrailCore");
             }
-
-            _holdRoot = Ui.Node(full, "Hold");
-            _holdRoot.anchorMin = _holdRoot.anchorMax = Vector2.zero;
-            _holdRoot.sizeDelta = new Vector2(220f, 220f);
-            Image track = Ui.Img(_holdRoot, UiSprites.Ring(10), new Color(1f, 1f, 1f, 0.22f), "Track");
-            Ui.Stretch(track.rectTransform);
-            _holdFill = Ui.Img(_holdRoot, UiSprites.Ring(10), Color.white, "Fill");
-            Ui.Stretch(_holdFill.rectTransform);
-            _holdFill.type = Image.Type.Filled;
-            _holdFill.fillMethod = Image.FillMethod.Radial360;
-            _holdFill.fillOrigin = 2;
-            _holdFill.fillClockwise = true;
-            _holdIcon = Ui.Icon(_holdRoot, UiIcon.Shield, Color.white, 70f);
-            Ui.Place(_holdIcon.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(70f, 70f));
-            _holdRoot.gameObject.SetActive(false);
 
             // bảng ấn: thấp hơn giữa màn một chút (chỗ ngón cái hay vẽ), có quầng tối mềm phía sau cho nổi trên cảnh
             _guideRoot = Ui.Node(safe, "RuneGuide");
@@ -144,21 +126,6 @@ namespace PawAI.Battle.View
         {
             _down = false;
             _drawing = false;
-        }
-
-        /// <summary>Vòng giữ yên quanh chỗ đặt tay (0 = tắt; 1 = đủ, khiên bật).</summary>
-        public void Hold(Vector2 screen, float hold01, bool ready)
-        {
-            bool on = hold01 > 0.12f;
-            if (_holdRoot.gameObject.activeSelf != on) _holdRoot.gameObject.SetActive(on);
-            if (!on) return;
-            _holdRoot.anchoredPosition = screen * K;
-            float k = Mathf.Clamp01((hold01 - 0.12f) / 0.88f);
-            _holdFill.fillAmount = k;
-            Color c = ready ? new Color(0.6f, 0.9f, 1f) : new Color(0.7f, 0.7f, 0.75f);
-            _holdFill.color = new Color(c.r, c.g, c.b, 0.9f);
-            _holdIcon.color = new Color(c.r, c.g, c.b, 0.3f + 0.7f * k);
-            _holdRoot.localScale = Vector3.one * (0.8f + 0.2f * k);
         }
 
         // ------------------------------------------------------------------ bảng ấn

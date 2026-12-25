@@ -155,7 +155,7 @@ namespace PawAI.Battle
                         : "Bé học được chiêu " + WithGesture(kit, 0, Special(kit, 0)) + "!";
                 case 2:
                     return set == null ? null
-                        : "Chiêu mới: " + WithGesture(kit, 1, Special(kit, 1)) + " + thế thủ " + set.GuardName + " (vuốt xuống đỡ đòn, " +
+                        : "Chiêu mới: " + WithGesture(kit, 1, Special(kit, 1)) + " + thế thủ " + set.GuardName + " (" +
                           ElementSkills.Describe(set.Guard) + ").";
                 case 3:
                     return set == null

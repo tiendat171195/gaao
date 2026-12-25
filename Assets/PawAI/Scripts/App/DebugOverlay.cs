@@ -671,11 +671,13 @@ namespace PawAI.App
                 if (GUILayout.Button("Mở hết (1 sao)", _button)) adv.SetAllForDebug(1);
                 if (GUILayout.Button("Xóa tiến độ", _button)) adv.SetAllForDebug(0);
                 GUILayout.EndHorizontal();
-                GUILayout.Label("Vẽ đường săn (thử), vào thẳng màn:", _small);
-                GUILayout.BeginHorizontal();
-                for (int i = 0; adv.HasPath(i); i++)
-                    if (GUILayout.Button(adv.Stages[i].Code, _button)) SceneFlow.EnterAdventure(i, true);
-                GUILayout.EndHorizontal();
+                GUILayout.Label("Vào thẳng màn:", _small);
+                for (int i = 0; i < adv.Stages.Count; i++)
+                {
+                    if (i % 6 == 0) GUILayout.BeginHorizontal();   // mỗi chương 1 hàng
+                    if (GUILayout.Button(adv.Stages[i].Code, _button)) SceneFlow.EnterAdventure(i);
+                    if (i % 6 == 5 || i == adv.Stages.Count - 1) GUILayout.EndHorizontal();
+                }
                 var hunt = FindAnyObjectByType<PawAI.Battle.View.HuntScene>();
                 if (hunt != null)   // G72: xem hoạt cảnh cận mặt của từng hệ ngay, khỏi nuôi tới Adult
                 {

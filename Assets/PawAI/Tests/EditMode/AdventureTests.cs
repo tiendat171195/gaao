@@ -184,21 +184,21 @@ namespace PawAI.Tests
         {
             HuntPlan p = _adv.PlanFor(0);
             Assert.AreEqual(_adv.CreatureStats(0).Atk, p.RefAtk, 1e-4f, "quái theo chỉ số chuẩn của màn");
-            Assert.AreEqual(3, p.Waves.Count, "màn thường: 3 đợt quái");
+            Assert.GreaterOrEqual(p.Waves.Count, 4, "màn thường: nhiều đợt nối nhau");
             foreach (MonsterKind k in p.Kinds)
                 Assert.IsTrue(k == MonsterKind.Slime || k == MonsterKind.Bat, "Đồi Cỏ Gió chỉ có chất nhờn + dơi: " + k);
-            Assert.Less(p.Waves[0].Spawns.Count, p.Waves[2].Spawns.Count, "đông dần");
+            Assert.Less(p.Waves[0].Spawns.Count, p.Waves[p.Waves.Count - 1].Spawns.Count, "đông dần");
             HuntPlan again = _adv.PlanFor(0);
             for (int w = 0; w < p.Waves.Count; w++)
                 for (int i = 0; i < p.Waves[w].Spawns.Count; i++)
                 {
                     Assert.AreEqual(p.Waves[w].Spawns[i].Kind, again.Waves[w].Spawns[i].Kind, "cùng màn = cùng đợt quái");
-                    Assert.AreEqual(p.Waves[w].Spawns[i].Side, again.Waves[w].Spawns[i].Side);
+                    Assert.AreEqual(p.Waves[w].Spawns[i].Angle, again.Waves[w].Spawns[i].Angle, 1e-6f);
                 }
             HuntPlan boss = _adv.PlanFor(11);   // trùm chương 2
             Assert.IsTrue(boss.Boss);
-            Assert.AreEqual(2, boss.Waves.Count, "màn trùm: 1 đợt quái + đợt trùm");
-            Assert.AreEqual(MonsterKind.MushroomKing, boss.Waves[1].Spawns[0].Kind);
+            Assert.IsFalse(boss.Waves[0].Spawns.Exists(x => x.Kind == MonsterKind.MushroomKing), "đàn tới trước");
+            Assert.IsTrue(boss.Waves[boss.Waves.Count - 1].Spawns.Exists(x => x.Kind == MonsterKind.MushroomKing), "trùm ở đợt cuối");
             Assert.Greater(_adv.PlanFor(17).RefHp, _adv.PlanFor(0).RefHp, "chương cuối quái trâu hơn hẳn");
         }
 
@@ -212,13 +212,7 @@ namespace PawAI.Tests
             float energy = _pets.Current.Needs.Energy;
             HuntSession s = _adv.StartHunt(0, 12345);
             s.Events = _bus;
-            var bot = new HuntBot(0.6f, 9);
-            float dt = s.Sim.Config.TickSeconds;
-            for (int i = 0; i < 20000 && !s.Finished; i++)
-            {
-                bot.Act(s.Sim, dt);
-                s.Update(dt);
-            }
+            SessionPlayer.Play(s, 0.6f, 9);
             Assert.IsTrue(s.Finished);
             Assert.IsTrue(s.Won, "bé mới nở đánh khá thắng màn 1-1");
             AdventureResult r = s.Result;

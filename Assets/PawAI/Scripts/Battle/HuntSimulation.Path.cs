@@ -4,10 +4,10 @@ using System.Collections.Generic;
 namespace PawAI.Battle
 {
     /// <summary>
-    /// G70 "Vẽ đường săn" (bản thử, bật bằng <see cref="HuntConfig.Path"/>): vẽ 1 đường trên bãi, bé lao theo và chém mọi con trên đường;
+    /// "Vẽ đường săn" (G70, từ G75 là cách chơi duy nhất của Săn quái): vẽ 1 đường trên bãi, bé lao theo và chém mọi con trên đường;
     /// chạy xong thì nhát kết nổ cùng lúc trên cả đám vừa chém. Khoanh kín = gom đàn vào giữa rồi tung chiêu (đầy Nộ: Tuyệt chiêu,
     /// chưa có / đang hồi chiêu: xoáy cào). Vuốt nhanh vào chỗ trống = lướt né. Đang vẽ thì quái chậm lại. Vẽ tốn mực, mực tự đầy.
-    /// Không vẽ: bé tự cào con gần nhất như kiểu cũ. Kiểu cũ (Path = null) không chạy dòng nào ở đây.
+    /// Không vẽ: bé tự cào con gần nhất.
     /// </summary>
     public sealed partial class HuntSimulation
     {
@@ -47,20 +47,15 @@ namespace PawAI.Battle
         private float _trailWait;
 
         /// <summary>Màn hái quả: hạ thêm mấy con nữa thì dãy quả kế mới mọc (0 = đang có quả).</summary>
-        public int TrailNeeds => _path != null && _plan.Goal == HuntGoal.Collect && _pickups.Count == 0 ? Math.Max(0, _trailKills - Kills) : 0;
-
-        private float WaveBreak => _path != null ? _path.WaveBreak : _cfg.WaveBreak;
-
-        /// <summary>Đang săn kiểu vẽ đường.</summary>
-        public bool PathMode => _path != null;
+        public int TrailNeeds => _plan.Goal == HuntGoal.Collect && _pickups.Count == 0 ? Math.Max(0, _trailKills - Kills) : 0;
 
         /// <summary>Mực còn (m vẽ được).</summary>
         public float Ink { get; private set; }
 
         /// <summary>Mực đang có vẽ được nét dài bao nhiêu mét.</summary>
-        public float InkReach => _path?.InkReach(Ink) ?? 0f;
+        public float InkReach => _path.InkReach(Ink);
 
-        public float Ink01 => _path != null && _path.InkMax > 0f ? Ink / _path.InkMax : 0f;
+        public float Ink01 => _path.InkMax > 0f ? Ink / _path.InkMax : 0f;
 
         /// <summary>Ngón tay đang vẽ (quái chậm lại, bé thủ thế chờ).</summary>
         public bool Drawing { get; private set; }
@@ -94,8 +89,7 @@ namespace PawAI.Battle
 
         private void StartPath()
         {
-            _path = _cfg.Path;
-            if (_path == null) return;
+            _path = _cfg.Path ?? new HuntPathConfig();
             float hit = Hunter.Atk / Math.Max(1f, _plan.RefAtk), tank = Hunter.MaxHp / Math.Max(1f, _plan.RefHp * _cfg.HunterHpScale) * (float)Math.Sqrt(Math.Max(1f, Hunter.Def) / Math.Max(1f, _plan.RefDef));
             _matchHp = 1f + _path.MatchHp * Math.Max(0f, hit - 1f);
             _matchAtk = 1f + _path.MatchAtk * Math.Max(0f, tank - 1f);
@@ -109,7 +103,7 @@ namespace PawAI.Battle
         /// <summary>Ngón tay chạm bãi bắt đầu vẽ / nhấc lên (hoặc bỏ nét).</summary>
         public void SetDrawing(bool on)
         {
-            if (_path == null || Outcome != HuntOutcome.None) on = false;
+            if (Outcome != HuntOutcome.None) on = false;
             if (on && !Drawing) _drawT = 0f;
             Drawing = on;
         }
@@ -125,11 +119,9 @@ namespace PawAI.Battle
         public bool Stroke(HuntStroke s, float seconds)
         {
             Drawing = false;
-            if (_path == null || Outcome != HuntOutcome.None || s == null || s.Count < 2 || s.Length < 0.35f || Hunter.Action == HunterAction.Dead) return false;
-            if (Storming) return false;
+            if (!CanStroke(s, seconds)) return false;
             Shape shape = ShapeOf(s, seconds);
             bool strike = ShapeReady(shape), whole = strike || Waiting(shape) > 0;
-            if (!whole && Ink < _path.InkMinCost - 1e-3f) return false;
             int broke = BreakSeals(shape);   // ấn vỡ ngay lúc nhấc tay, không phải đợi bé chạy hết nét
             if (broke > 0) Ink = Math.Min(_path.InkMax, Ink + _path.InkPerSeal * broke);   // trúng ấn: nét này không tốn mực, còn được thêm
             else Ink = Math.Max(0f, Ink - (whole ? _path.ShapeInk : Math.Max(_path.InkMinCost, _path.InkCost(s.InkLength))));
@@ -150,6 +142,15 @@ namespace PawAI.Battle
             _queue.Add(q);
             Strokes++;
             return true;
+        }
+
+        /// <summary>Nhấc tay lúc này thì nét có chạy được không.</summary>
+        public bool CanStroke(HuntStroke s, float seconds)
+        {
+            if (Outcome != HuntOutcome.None || Storming || s == null || s.Count < 2 || s.Length < 0.35f || Hunter.Action == HunterAction.Dead) return false;
+            if (Ink >= _path.InkMinCost - 1e-3f) return true;
+            Shape shape = ShapeOf(s, seconds);
+            return ShapeReady(shape) || Waiting(shape) > 0;
         }
 
         /// <summary>Đường bé sẽ chạy nếu nhấc tay ngay lúc này (View vẽ thử; máy chơi dùng để chọn nét).</summary>
@@ -286,7 +287,7 @@ namespace PawAI.Battle
                 StepRun(dt);
                 return true;
             }
-            if (h.Action == HunterAction.Dash || h.Action == HunterAction.Pounce || h.Action == HunterAction.Roll) return false;   // chiêu lướt bóng đang chạy: nét chờ
+            if (h.Action == HunterAction.Dash) return false;   // chiêu lướt bóng đang chạy: nét chờ
             if (_queue.Count > 0)
             {
                 Queued q = _queue[0];
@@ -378,7 +379,7 @@ namespace PawAI.Battle
             Emit(HuntEventKind.Slash, m.Id, 0f, false, m.X, m.Y, _chain);
             float k = Math.Min(_path.ChainMax, 1f + _path.ChainStep * (_chain - 1));
             HuntSkillDef s = PathCut(_path.SlashPower * Melee.PowerMul * k);
-            DamageMonster(m, s, s.Power, Melee.CritBonus, true, 1f, pounce: true, open: false);
+            DamageMonster(m, s, s.Power, Melee.CritBonus, true, 1f, heavy: true);
             if (m.IsAlive && !m.Def.Boss && m.RoarLeft <= 0f) m.CutLeft = Math.Max(m.CutLeft, _path.CutFreeze * (m.Elite ? 0.35f : 1f));
         }
 
@@ -443,7 +444,7 @@ namespace PawAI.Battle
                 HuntMonster m = Find(id);
                 if (m == null || !m.IsAlive) continue;
                 m.CutLeft = 0f;
-                DamageMonster(m, s, s.Power, 0f, true, 1f, pounce: true);
+                DamageMonster(m, s, s.Power, 0f, true, 1f, heavy: true);
             }
             _finishing = false;
         }
@@ -482,8 +483,8 @@ namespace PawAI.Battle
             _pullRoute = null;
             Hunter h = Hunter;
             int move = LoopMove;
-            if (move == 2 && Ultimate(-1, r.CenterX, r.CenterY)) return;
-            if (move >= 1 && Skill(-1, r.CenterX, r.CenterY)) return;
+            if (move == 2 && Ultimate(r.CenterX, r.CenterY)) return;
+            if (move >= 1 && Skill(r.CenterX, r.CenterY)) return;
             // xoáy cào: bé cuộn vào giữa, cào cả đàn vừa gom
             float k = Math.Min(_path.WhirlMax, 1f + _path.WhirlStep * (_pulled.Count - 1));
             HuntSkillDef s = PathCut(_path.WhirlPower * Melee.PowerMul * k);
@@ -492,7 +493,7 @@ namespace PawAI.Battle
             {
                 HuntMonster m = Find(id);
                 if (m == null || !m.IsAlive) continue;
-                DamageMonster(m, s, s.Power, 0f, true, 1f, pounce: true);
+                DamageMonster(m, s, s.Power, 0f, true, 1f, heavy: true);
                 if (m.IsAlive && m.StaggerLeft <= 0f) Stun(m, _path.WhirlStun * (m.HasPoise ? 0.4f : 1f));
             }
             Face(h, r.CenterX - h.X, r.CenterY - h.Y);
@@ -552,15 +553,14 @@ namespace PawAI.Battle
         private void Thin(HuntMonster m)
         {
             m.Def = _path.DefOf(m.Def);
-            float hp = m.Def.Boss ? _path.BossHp : m.Elite ? _path.EliteHp : _path.SwarmHp;
-            m.Hp = m.MaxHp = Math.Max(1f, m.MaxHp * hp * _matchHp);
+            m.Hp = m.MaxHp = Math.Max(1f, m.MaxHp * _path.HpOf(m) * _matchHp);
             m.Atk = Math.Max(1f, m.Atk * (m.Def.Boss ? _path.BossAtk : _path.SwarmAtk) * _plan.PathAtk * _matchAtk);
         }
 
         /// <summary>Đông quái nhưng cùng lúc chỉ MaxWindups con lấy đà (trùm, quái cướp tổ không phải chờ).</summary>
         private bool WindupRoom(HuntMonster me)
         {
-            if (_path == null || me.Def.Boss) return true;
+            if (me.Def.Boss) return true;
             int n = 0;
             foreach (HuntMonster m in _monsters)
                 if (m != me && m.IsAlive && !m.Def.Boss && m.Raider == me.Raider && m.Phase == MonsterPhase.Windup) n++;

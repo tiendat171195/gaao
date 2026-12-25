@@ -42,6 +42,7 @@ namespace UiPreview
             public HuntHud Hud;
             public bool Taps = true;    // cứ vài nét lại chạm 1 cái cho bé chạy (G74)
             public Transform Ground;
+            public bool Rest;           // bé đang tự đánh: ngón tay nghỉ
             public float Slower = 1f;   // phim xem thử: tay đi chậm hơn bot để thấy nét
             public bool Down => _t >= 0f;
             public float Part => _t < 0f ? 0f : Mathf.Clamp01(_t / _time);
@@ -51,6 +52,7 @@ namespace UiPreview
 
             public PointerSample Read()
             {
+                if (Rest) return default;
                 float dt = Time.unscaledDeltaTime;
                 _ready = Sim.StormReady ? _ready + dt : 0f;
                 if (_tap >= 0f && (_tap += dt) > 0f)   // đang chạm 1 cái: đặt tay rồi nhấc ngay
@@ -189,7 +191,7 @@ namespace UiPreview
         private static void HuntsPath()
         {
             BattleElement el = Enum.TryParse(Environment.GetEnvironmentVariable("HUNT_EL") ?? "Fire", out BattleElement e) ? e : BattleElement.Fire;
-            for (int n = 1; n <= 6; n++)
+            for (int n = 1; n <= 18; n++)   // 1-6 = chương 1, 7-12 = chương 2, 13-18 = chương 3
             {
                 HuntPath("duong" + n, n - 1, el, Hunting(), 80f, 1.3f);
                 HuntPath("soiduong" + n, n - 1, el, Enumerable.Range(0, 10).Select(i => HOn("q" + i, HuntEventKind.Sweep, i * 0.06f, (x, m) => x.Value >= 4))
@@ -248,7 +250,7 @@ namespace UiPreview
                 if (g.name != "Main Camera" && g.name != "Sun") UnityEngine.Object.Destroy(g);
             Tower(1, out EvolutionService evo);
             PetService pets = _pets;
-            EvolutionStage age = older ?? (stage < 3 ? EvolutionStage.Baby : EvolutionStage.Child);
+            EvolutionStage age = older ?? (stage < 3 ? EvolutionStage.Baby : stage < 6 ? EvolutionStage.Child : stage < 12 ? EvolutionStage.Teen : EvolutionStage.Adult);
             pets.Current.Growth.Stage = age;
             pets.Current.Growth.Form = stage < 3 ? AdultForm.None : (AdultForm)(int)mine;
             Shader.SetGlobalFloat("_PawAINight", 0f);
@@ -264,10 +266,20 @@ namespace UiPreview
             if (name.StartsWith("meoduong")) s.Register(new SettingsService(new InMemorySaveService(new NewtonsoftSerializer()), bus));   // lần đầu chơi: có bong bóng Mẹo
             SpeciesLook(pets, age, pets.Current.Growth.Form);
             AdventureStage st = adv.Stages[stage];
+            bool auto = Environment.GetEnvironmentVariable("HUNT_AUTO") == "1";   // HUNT_AUTO=1: bé đã học xong, tự đánh từ giây thứ 3
+            if (auto && pets.Brain?.Hunt != null)
+            {
+                HuntStyle h = pets.Brain.Hunt;
+                h.OwnerFights = 20;
+                h.OwnerWins = 18;
+                h.RedSeen = h.SealSeen = 60;
+                h.RedDodged = 50;
+                h.SealBroke = 58;
+            }
             var opt = new HuntOptions
             {
-                Stage = stage, Path = true, Code = st.Code, Title = st.Creature, RegionName = adv.Regions[st.Region].Name, Seed = 11UL,
-                Lines = h => new List<string> { "+12 Coin", "Mở màn 1-" + (stage + 2) }, Again = () => { },
+                Stage = stage, Code = st.Code, Title = st.Creature, RegionName = adv.Regions[st.Region].Name, Seed = 11UL,
+                Lines = h => new List<string> { "+12 Coin", "Mở màn kế" }, Again = () => { },
                 Next = h => new KeyValuePair<string, Action>("Đánh tiếp", () => { }),
             };
             UnityEngine.Random.InitState(5);
@@ -285,8 +297,11 @@ namespace UiPreview
                 if (older != null && !fired && session.Sim.Time > 2.2f && session.Sim.UltimateDef != null)   // đầy Nộ sẵn, tung ngay giữa đàn
                 {
                     session.Sim.Hunter.Rage = session.Sim.Config.RageMax;
-                    if (session.Sim.Monsters.Count(m => m.IsAlive && m.Entered) >= 4) fired = session.Ultimate();
+                    HuntMonster hub = session.Sim.Monsters.Where(m => m.IsAlive && m.Entered)
+                        .OrderByDescending(m => session.Sim.Monsters.Count(o => o.IsAlive && o.Entered && HuntMath.Dist(m.X, m.Y, o.X, o.Y) < 2f)).FirstOrDefault();
+                    if (hub != null && session.Sim.Monsters.Count(m => m.IsAlive && m.Entered) >= 4) fired = session.Sim.Ultimate(hub.X, hub.Y);
                 }
+                if (auto && t > 3f && !session.Auto && !session.Finished && session.SetAuto(true)) finger.Rest = true;
                 UiDump.Run(dt, dt);
                 t += dt;
                 HuntCine cine = Field<HuntCine>(scene, "_cine");   // thử dáng khác cho cú máy "bung": CINE_ACT=BodySlam

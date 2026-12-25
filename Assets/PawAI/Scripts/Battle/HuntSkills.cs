@@ -91,7 +91,7 @@ namespace PawAI.Battle
         Claw = 14, Clones = 15, BlackHole = 16,
         Shockwave = 17,
 
-        // Phase 24: đòn theo loài (tự đánh sát bên + nút Vồ) — xem HuntSpecies
+        // Phase 24: đòn theo loài (tự đánh sát bên + Vồ) — xem HuntSpecies
         Swipe = 18, Peck = 19, PounceSlam = 20, Tackle = 21, TailSweep = 22, Stomp = 23, TalonDive = 24, WingGust = 25, Coil = 26,
     }
 

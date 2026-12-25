@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace PawAI.Pet
 {
     /// <summary>
-    /// Luật bé học cách chủ đi săn (Phase 27 mốc 3, C# thuần, không ngẫu nhiên): đếm việc chủ làm theo tình huống, phai dần theo trận,
-    /// tỉ lệ bắt chước có mức nền (bé mới học thì còn theo bản năng), đủ số trận thì mở Auto. Trận tự đánh (Auto) không dạy thêm.
+    /// Luật bé học cách chủ đi săn (Phase 27 mốc 3, C# thuần, không ngẫu nhiên): đếm nét chủ vẽ, phai dần theo trận,
+    /// tỉ lệ bắt chước có mức nền (bé mới học thì còn theo bản năng), đủ số trận thì mở Tự đánh. Trận bé tự đánh không dạy thêm.
     /// </summary>
     public static class HuntLearn
     {
@@ -15,42 +15,35 @@ namespace PawAI.Pet
         /// <summary>Mức nền đè lên dữ liệu (như thêm bấy nhiêu lần chọn theo bản năng).</summary>
         public const float PriorWeight = 4f;
 
-        /// <summary>Bản năng lúc chưa học: đứng cho bé tự cào / xông tới / lùi / chạy ngang.</summary>
-        private static readonly float[] MovePrior = { 0.45f, 0.35f, 0.1f, 0.1f };
-
-        /// <summary>Bản năng bấm nút mỗi nhịp sẵn sàng: chiêu hệ / thủ hệ / Tuyệt chiêu / Vồ.</summary>
-        private static readonly float[] ButtonPrior = { 0.06f, 0.02f, 0.15f, 0.05f };
+        /// <summary>Bản năng lúc chưa học: chủ yếu quẹt chém, lâu lâu khoanh, gần như chưa biết đổi hình (thứ tự HuntStyle.Kinds).</summary>
+        private static readonly float[] StrokePrior = { 0.66f, 0.03f, 0.02f, 0.02f, 0.02f, 0.1f, 0.05f, 0.1f };
 
         /// <summary>Bé chưa học thì né vùng đỏ khoảng bấy nhiêu phần (mèo con lóng ngóng).</summary>
         public const float RedPrior = 0.3f;
 
+        /// <summary>Bé chưa học thì phá được khoảng bấy nhiêu phần số ấn nhìn thấy.</summary>
+        public const float SealPrior = 0.5f;
+
         /// <summary>Trận chủ tự đánh dưới bấy nhiêu giây thì không tính là đã dạy (vào rồi bỏ ngay).</summary>
         public const float MinTeachSeconds = 15f;
-
-        public static int Index(int situation, int action) => situation * HuntStyle.Actions + action;
 
         /// <summary>Đầu trận chủ tự đánh: phai số cũ.</summary>
         public static void NewFight(HuntStyle h)
         {
             if (h == null) return;
             OwnerRules.Fix(h);
-            for (int i = 0; i < h.Counts.Count; i++) h.Counts[i] *= DecayPerFight;
-            for (int i = 0; i < h.Ready.Count; i++) h.Ready[i] *= DecayPerFight;
+            for (int i = 0; i < h.Strokes.Count; i++) h.Strokes[i] *= DecayPerFight;
             for (int i = 0; i < h.Target.Count; i++) h.Target[i] *= DecayPerFight;
+            h.SealSeen *= DecayPerFight;
+            h.SealBroke *= DecayPerFight;
             h.RedSeen *= DecayPerFight;
             h.RedDodged *= DecayPerFight;
         }
 
-        public static void Count(HuntStyle h, int situation, int action, float w = 1f)
+        public static void Count(HuntStyle h, int kind)
         {
-            if (h == null || situation < 0 || situation >= HuntStyle.Situations || action < 0 || action >= HuntStyle.Actions) return;
-            h.Counts[Index(situation, action)] += w;
-        }
-
-        public static void CountReady(HuntStyle h, int situation, int button, float w = 1f)
-        {
-            if (h == null || situation < 0 || situation >= HuntStyle.Situations || button < 0 || button >= HuntStyle.Buttons) return;
-            h.Ready[situation * HuntStyle.Buttons + button] += w;
+            if (h == null || kind < 0 || kind >= HuntStyle.Kinds) return;
+            h.Strokes[kind] += 1f;
         }
 
         public static void CountTarget(HuntStyle h, int target)
@@ -59,31 +52,29 @@ namespace PawAI.Pet
             h.Target[target] += 1f;
         }
 
-        /// <summary>Chủ đứng cho bé tự cào: nhớ khoảng cách tới quái gần nhất (trung bình trượt).</summary>
-        public static void NoteDistance(HuntStyle h, float edge)
+        /// <summary>1 đường chém xuyên `monsters` con.</summary>
+        public static void NoteChain(HuntStyle h, int monsters)
         {
-            if (h == null || edge < 0f || edge > 20f) return;
-            h.Distance = h.Distance < 0f ? edge : h.Distance * 0.97f + edge * 0.03f;
+            if (h == null || monsters <= 0) return;
+            h.Chain = h.Chain < 0f ? monsters : h.Chain * 0.93f + monsters * 0.07f;
         }
 
-        /// <summary>Phần (0..1) chủ chọn việc chạy `move` (0..3) ở tình huống `s`, có mức nền.</summary>
-        public static float MoveShare(HuntStyle h, int s, int move)
+        /// <summary>Chủ nghỉ tay `seconds` giây giữa 2 nét.</summary>
+        public static void NoteRest(HuntStyle h, float seconds)
         {
-            float prior = MovePrior[Math.Max(0, Math.Min(3, move))];
-            if (h?.Counts == null || h.Counts.Count < HuntStyle.Situations * HuntStyle.Actions) return prior;
+            if (h == null || seconds < 0f) return;
+            float s = Math.Min(6f, seconds);
+            h.Rest = h.Rest < 0f ? s : h.Rest * 0.95f + s * 0.05f;
+        }
+
+        /// <summary>Phần (0..1) chủ chọn loại nét `kind`, có mức nền.</summary>
+        public static float StrokeShare(HuntStyle h, int kind)
+        {
+            float prior = StrokePrior[Math.Max(0, Math.Min(HuntStyle.Kinds - 1, kind))];
+            if (h?.Strokes == null || h.Strokes.Count < HuntStyle.Kinds) return prior;
             float total = 0f;
-            for (int a = 0; a < HuntStyle.FirstButton; a++) total += h.Counts[Index(s, a)];
-            return (h.Counts[Index(s, move)] + prior * PriorWeight) / (total + PriorWeight);
-        }
-
-        /// <summary>Xác suất bấm nút `button` (0..3) mỗi nhịp nó sẵn sàng ở tình huống `s`, theo thói quen của chủ.</summary>
-        public static float ButtonRate(HuntStyle h, int s, int button)
-        {
-            float prior = ButtonPrior[Math.Max(0, Math.Min(3, button))];
-            if (h?.Ready == null || h.Ready.Count < HuntStyle.Situations * HuntStyle.Buttons) return prior;
-            float ready = h.Ready[s * HuntStyle.Buttons + button];
-            float pressed = h.Counts[Index(s, HuntStyle.FirstButton + button)];
-            return Math.Min(1f, (pressed + prior * PriorWeight) / (ready + PriorWeight));
+            foreach (float c in h.Strokes) total += c;
+            return (h.Strokes[kind] + prior * PriorWeight) / (total + PriorWeight);
         }
 
         /// <summary>Phần (0..1) chủ nhắm loại quái `target`, có mức nền (bản năng: nhắm con gần nhất).</summary>
@@ -101,6 +92,13 @@ namespace PawAI.Pet
         {
             if (h == null) return RedPrior;
             return (h.RedDodged + RedPrior * PriorWeight) / (h.RedSeen + PriorWeight);
+        }
+
+        /// <summary>Phần (0..1) ấn chủ vẽ đúng hình phá được, có mức nền.</summary>
+        public static float SealShare(HuntStyle h)
+        {
+            if (h == null) return SealPrior;
+            return Math.Min(1f, (h.SealBroke + SealPrior * PriorWeight) / (h.SealSeen + PriorWeight));
         }
 
         public static int FightsToLearn(Species s) => Math.Max(1, SpeciesMind.For(s).FightsToLearn);
@@ -131,20 +129,25 @@ namespace PawAI.Pet
         public static string StyleLine(HuntStyle h, Species s)
         {
             if (h == null || h.OwnerFights <= 0) return null;
+            OwnerRules.Fix(h);
             int need = FightsToLearn(s);
             var parts = new List<string>();
-            float stand = 0f, rush = 0f, back = 0f;
-            for (int sit = 0; sit < HuntStyle.Situations; sit++)
+            float shapes = 0f, all = 0f;
+            for (int k = 0; k < HuntStyle.Kinds; k++)
             {
-                stand += h.Counts[Index(sit, 0)];
-                rush += h.Counts[Index(sit, 1)];
-                back += h.Counts[Index(sit, 2)] + h.Counts[Index(sit, 3)];
+                all += h.Strokes[k];
+                if (k >= 1 && k <= 4) shapes += h.Strokes[k];
             }
-            if (back > rush && (h.Distance < 0f || h.Distance > 1.5f)) parts.Add("hay lùi ra giữ khoảng cách");
-            else if (rush > back && h.Distance >= 0f && h.Distance < 1.2f) parts.Add("hay xông sát vào quái");
-            else if (stand > 0f) parts.Add("hay đứng yên cho bé tự cào");
-            int red = (int)Math.Round(RedShare(h) * 100f);
-            if (h.RedSeen >= 3f) parts.Add("né vùng đỏ khoảng " + red + "%");
+            if (all >= 5f)
+            {
+                if (h.Strokes[5] / all >= 0.2f) parts.Add("hay khoanh gom cả đàn");
+                else if (shapes / all >= 0.25f) parts.Add("hay đổi hình vẽ liên tục");
+                else if (h.Strokes[0] / all >= 0.5f) parts.Add("hay quẹt đường chém");
+                if (h.Strokes[7] / all >= 0.35f) parts.Add("hay chạm cho bé chạy vòng quanh");
+            }
+            if (h.Chain >= 3f) parts.Add("mỗi nét nối khoảng " + (int)Math.Round(h.Chain) + " con");
+            if (h.SealSeen >= 3f) parts.Add("phá ấn khoảng " + (int)Math.Round(SealShare(h) * 100f) + "%");
+            if (h.RedSeen >= 3f) parts.Add("né vùng đỏ khoảng " + (int)Math.Round(RedShare(h) * 100f) + "%");
             if (TargetShare(h, 1) >= 0.35f) parts.Add("hay nhắm quái yếu máu");
             else if (TargetShare(h, 2) >= 0.35f) parts.Add("hay nhắm con mạnh nhất");
             string head = h.OwnerFights >= need

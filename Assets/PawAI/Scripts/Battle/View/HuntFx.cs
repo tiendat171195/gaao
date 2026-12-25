@@ -15,7 +15,7 @@ namespace PawAI.Battle.View
     ///  * đạn hệ của bé + đạn của quái, nổ / tóe nước / tóe lửa kim loại khi chạm;
     ///  * thế thủ hệ quanh bé (vòng lửa, màn nước, lá chắn sáng, giáp thép trên thân, khói ẩn mình), vầng Nộ;
     ///  * trạng thái trên quái: đang cháy, bị chậm, bị choáng, bị hố đen hút.
-    /// Phase 24 (HuntFxMoves.cs): đòn cận chiến + Vồ theo LOÀI (cào, mổ, húc, quét đuôi, giậm, lao móng, quạt cánh, siết) nhuộm màu HỆ,
+    /// Phase 24 (HuntFxMoves.cs): đòn cận chiến theo LOÀI (cào, mổ, húc, quét đuôi, giậm, lao móng, quạt cánh, siết) nhuộm màu HỆ,
     /// độc / chảy máu theo loài, nhiều vòng đỏ cùng lúc (mưa đòn), trùm nhảy đè, quả sáng, tổ chim, dấu quái hở / quái phá tổ.
     /// Chỉ là hình: không đổi luật.
     /// </summary>
@@ -23,7 +23,6 @@ namespace PawAI.Battle.View
     {
         private static readonly Color Danger = new Color(2.2f, 0.22f, 0.12f);
         private static readonly Color DangerEdge = new Color(2.8f, 0.6f, 0.3f);
-        private static readonly Color ParryGold = new Color(2.8f, 2.1f, 0.5f);
         private static readonly Color Gold = new Color(3f, 2.3f, 0.7f);
         private static readonly Color SteelPlate = new Color(0.72f, 0.78f, 0.86f);
 
@@ -120,11 +119,8 @@ namespace PawAI.Battle.View
                 float p = m.Phase == MonsterPhase.Windup ? 1f - Mathf.Clamp01(m.WindupLeft01) : 1f;
                 HuntZone z = m.Telegraph;
                 float pulse = 0.85f + 0.15f * Mathf.Sin(_clock * 18f);
-                bool parry = Sim.Parryable(m);   // G60: lóe vàng = chạm lúc này là đỡ được
-                Color Danger = parry ? ParryGold : HuntFx.Danger, DangerEdge = parry ? ParryGold : HuntFx.DangerEdge;
-                if (parry) pulse = 1.2f + 0.3f * Mathf.Sin(_clock * 40f);
-                foreach (HuntZone extra in m.ExtraZones) DangerCircle(extra, p, pulse, parry);   // mưa đòn: nhiều vòng cùng lúc
-                if (z.Shape == ZoneShape.Circle) DangerCircle(z, p, pulse, parry);
+                foreach (HuntZone extra in m.ExtraZones) DangerCircle(extra, p, pulse);   // mưa đòn: nhiều vòng cùng lúc
+                if (z.Shape == ZoneShape.Circle) DangerCircle(z, p, pulse);
                 else
                 {
                     Vector3 dir = new Vector3(z.DirX, 0f, z.DirY);
@@ -567,15 +563,10 @@ namespace PawAI.Battle.View
                     if ((e.Tag & HuntHitTag.Finisher) != 0) FinisherFx(at, e.Crit, (e.Tag & HuntHitTag.Storm) != 0);
                     else HitFx(at, (HuntLook)e.Value, e.Crit);
                     break;
-                case HuntEventKind.Kill when Sim.PathMode:   // cả đám nổ cùng lúc: khói mỏng + sao, không che nhát kết
+                case HuntEventKind.Kill:   // cả đám nổ cùng lúc: khói mỏng + sao, không che nhát kết
                     _g.Burst(at, MovePal.Core, 8, 3.2f, 0.09f, 0.5f, GlowFx.Hdr(MovePal.Main, 0.6f), 3f, 2f, opacity: 0.2f);
                     Smoke(at, new ElementPalette(new Color(1.5f, 1.4f, 1.45f), new Color(1.1f, 1f, 1.05f), new Color(1.3f, 1.2f, 1.25f), 0.22f), 3, 0.7f);
                     _g.Twinkle(at + Vector3.up * 0.3f, Gold, 1f, 0.45f);
-                    break;
-                case HuntEventKind.Kill:
-                    _g.Burst(at, new Color(1.6f, 1.6f, 1.5f), 10, 2.5f, 0.25f, 0.5f, new Color(0.6f, 0.6f, 0.6f), -0.5f, 3f, opacity: 0.4f);
-                    Smoke(at, new ElementPalette(new Color(1.5f, 1.5f, 1.4f), new Color(1.1f, 1.1f, 1f), new Color(1.3f, 1.25f, 1.15f), 0.4f), 6, 0.9f);
-                    _g.Twinkle(at + Vector3.up * 0.3f, Gold, 0.7f, 0.4f);
                     break;
                 case HuntEventKind.Strike when (HuntLook)e.Value == HuntLook.Fireball || (HuntLook)e.Value == HuntLook.Bubble:   // đạn nổ (không có vùng chờ)
                 {
@@ -628,21 +619,10 @@ namespace PawAI.Battle.View
                     if (h.Buff != null && h.BuffLeft > 0f) _moves.GuardImpact(_hunter.Center);
                     else if (e.Value != -1) _g.Ring(_hunter.Center, _pal.Main, 0.8f, 1.6f, 0.22f);
                     break;
-                case HuntEventKind.Roll:   // G60: bụi tung chỗ bé lướt đi
-                    _g.Burst(W(e.X, e.Y, 0.1f), new Color(1.6f, 1.6f, 1.7f), 5, 1.5f, 0.06f, 0.3f, null, 0f, 1f, true);
-                    break;
                 case HuntEventKind.PerfectDodge:   // né chuẩn: vòng xanh lạnh lan rộng (thời gian chậm lại)
                     _g.Ring(_hunter.transform.position, new Color(1.2f, 2.4f, 3f), 0.6f, 4f, 0.6f, true);
                     _g.Burst(_hunter.Center, new Color(1.6f, 2.6f, 3f), 14, 3.5f, 0.05f, 0.4f, null, 0f, 2f, true);
                     break;
-                case HuntEventKind.Parry:   // đỡ đòn: tia vàng tóe giữa bé và quái
-                {
-                    Vector3 mid = (_hunter.Center + at) * 0.5f;
-                    _g.Flash(mid, ParryGold, 1.4f, 0.12f);
-                    _g.Ring(mid, ParryGold, 0.5f, 2.2f, 0.3f);
-                    _g.Burst(mid, ParryGold, 16, 5f, 0.05f, 0.35f, new Color(1f, 0.8f, 0.3f), 6f, 1.5f, true);
-                    break;
-                }
                 case HuntEventKind.Dodged:   // né sát: vòng trắng "vụt"
                     _g.Ring(_hunter.Center, new Color(2.2f, 2.4f, 2.6f), 0.6f, 1.5f, 0.25f);
                     _g.Burst(_hunter.Center, new Color(2.4f, 2.6f, 2.8f), 6, 2.5f, 0.04f, 0.25f, null, 0f, 3f, true);

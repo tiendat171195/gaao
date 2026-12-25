@@ -5,14 +5,14 @@ using UnityEngine.UI;
 namespace PawAI.Battle.View
 {
     /// <summary>
-    /// HUD của kiểu "Vẽ đường săn" (G70): không có nút chiêu. Đáy màn là 5 thẻ hình (HuntHudSeals), thanh Bão nét và thanh mực;
+    /// Đáy màn Săn quái (G70): không có nút chiêu, chỉ có 5 thẻ hình (HuntHudSeals), thanh Bão nét và thanh mực;
     /// cạnh ngón tay là số quái sắp trúng. Chỉ hiển thị.
     /// </summary>
     public sealed partial class HuntHud
     {
         private static readonly Color InkEmpty = Prim.Hex("#FF6B6B");
 
-        private bool _pathOn, _loopReady, _loopUlt;
+        private bool _loopReady, _loopUlt;
         private UiBar _ink;
         private RectTransform _inkRoot;
         private Color _inkColor;
@@ -22,13 +22,9 @@ namespace PawAI.Battle.View
         private string _drawWas = "";
         private float _drawPop;
 
-        /// <summary>Chuyển sang HUD vẽ đường: cất nút chiêu, vạch lướt, cần điều khiển.</summary>
-        public void UsePath(BattleElement e, Color line)
+        /// <summary>Thẻ hình, thanh mực, chữ cạnh ngón tay.</summary>
+        private void BuildPath(Color line)
         {
-            _pathOn = true;
-            foreach (SkillButton b in _buttons) b.Root.gameObject.SetActive(false);
-            foreach (Image p in _rollPips) p.gameObject.SetActive(false);
-            _rollTag.gameObject.SetActive(false);
             Color tone = Color.Lerp(line, Color.white, 0.25f);
             BuildShapes();
 
@@ -46,10 +42,6 @@ namespace PawAI.Battle.View
             _drawText = BattleUi.Outlined(_drawTag, "", 76, Prim.Hex("#FFE27A"), TextAnchor.MiddleCenter, 3.5f);
             Ui.Stretch(_drawText.rectTransform);
             _drawTag.gameObject.SetActive(false);
-
-            // dòng nhắc / Mẹo hạ xuống sát thẻ: chừa bãi cho ngón tay vẽ
-            Ui.Place(_hintBox.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 352f), new Vector2(980f, 92f));
-            Ui.Place(_tipRoot, new Vector2(0.5f, 0f), new Vector2(0f, 480f), new Vector2(940f, 132f));
         }
 
         /// <summary>Mực còn sau nét đang vẽ (0..1); low = không đủ vẽ nét kế.</summary>
@@ -106,7 +98,6 @@ namespace PawAI.Battle.View
 
         private void TickPath(float dt)
         {
-            if (!_pathOn) return;
             _drawPop = Mathf.Max(0f, _drawPop - dt * 6f);
             _drawTag.localScale = Vector3.one * (1f + 0.45f * _drawPop * _drawPop);
             _inkShake = Mathf.Max(0f, _inkShake - dt);

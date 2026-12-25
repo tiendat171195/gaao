@@ -1329,6 +1329,13 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **25/12/2026 — Săn quái chỉ còn "Vẽ đường săn", đủ 3 chương; bỏ kiểu cũ** (Dat: "Convert pve sang mode mới hết đi. Bỏ mode cũ"; GDD G75, phim `Docs/art/36_san_quai_3_chuong.mp4`):
+  - **18 màn** soạn trong `HuntScripts.cs`; trùm Chúa Nấm và Người Đá Sương có bộ ấn riêng; Đá Rêu cuộn tròn khi lăn.
+  - **Gỡ kiểu cũ:** kéo để chạy, nút chiêu, đỡ đòn, Vồ ở Săn quái, `HuntStick`, `HuntBot`, bảng chọn kiểu săn. `DuelGestures` giờ chỉ của 1vs1 + tháp, số giữ nguyên.
+  - **Bé học cách vẽ:** `HuntRecorder` + `HuntPilot` viết lại theo nét vẽ; nút Tự đánh nhỏ góc phải trên.
+  - **Sửa lỗi:** quái bị đẩy lọt vào đá lúc bé lao theo nét; 3 chữ né chồng lên nhau; dơi / chất nhờn chương 2 chìm vào nền.
+  - **Công cụ:** `Tools/UiPreview` cảnh `duong1`…`duong18`, `HUNT_AUTO=1` quay bé tự đánh; `Tools/HuntBalance` đo theo chương + hệ.
+  - Test: 1704 logic + 10 server qua; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; không sửa shader nào. Chưa chạy trong Unity thật, chưa đo fps; độ khó đo bằng máy chơi, chưa phải người thật.
 - **25/12/2026 — "Vẽ đường săn": chạm để chạy, nhận hình chuẩn hơn, hoạt cảnh nhanh gấp đôi, hồi chiêu chậm lại** (Dat: "mode pve đang k di chuyển được cũng hơi dở. Tap vào để di chuyển thì sao… detect sai… ultimate đang hơi lâu… hồi skill nhanh quá"; GDD G74, phim `Docs/art/35_cham_de_chay.mp4`):
   - **Chạm:** `PathTouch` (chạm hay nét), `HuntSimulation.Walk.cs` (chạy tới chỗ chạm, đuổi con được chạm, giữ chỗ). `HuntScene.Path` đọc tay, `HuntFxPath` vẽ dấu chân mèo. Bão nét mở bằng nút riêng.
   - **Nhận hình:** `HuntGlyph` thay bộ đọc cũ, làm việc trên điểm màn hình. `HandDrawn` (test) sinh nét tay nguệch ngoạc để đo.

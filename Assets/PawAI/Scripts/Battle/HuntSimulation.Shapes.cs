@@ -51,7 +51,8 @@ namespace PawAI.Battle
         private void BossSeal(HuntMonster m)
         {
             if (m.SealStage >= _path.BossSealAt.Length || m.Seals.Count > 0 || m.Hp01 > _path.BossSealAt[m.SealStage] || m.StaggerLeft > 0f) return;
-            GiveSeals(m, _path.BossSeals[m.SealStage % _path.BossSeals.Length]);
+            Shape[][] sets = HuntPathConfig.BossSealsOf(m.Kind);
+            GiveSeals(m, sets[m.SealStage % sets.Length]);
             m.SealStage++;
         }
 
@@ -88,10 +89,10 @@ namespace PawAI.Battle
             float x = m.X, y = m.Y, k = 1f + _path.SealLayer * (m.SealMax - 1);
             _pathTag = HuntHitTag.SealBurst;
             HuntSkillDef burst = PathCut(_path.SealBurst * Melee.PowerMul * k), splash = PathCut(_path.SealSplashPower * Melee.PowerMul);
-            DamageMonster(m, burst, burst.Power, 0f, true, 1f, pounce: true);
+            DamageMonster(m, burst, burst.Power, 0f, true, 1f, heavy: true);
             foreach (HuntMonster o in _monsters)
                 if (o != m && o.IsAlive && o.Entered && o.Seals.Count == 0 && Dist(o.X, o.Y, x, y) <= _path.SealSplash + o.Size)
-                    DamageMonster(o, splash, splash.Power, 0f, false, 0.5f, counter: false, pounce: true);
+                    DamageMonster(o, splash, splash.Power, 0f, false, 0.5f, counter: false, heavy: true);
             _pathTag = HuntHitTag.None;
             if (!m.IsAlive) return;
             if (m.HasPoise)
@@ -151,7 +152,7 @@ namespace PawAI.Battle
             foreach (HuntMonster m in _monsters)
             {
                 if (!m.IsAlive || !m.Entered || Dist(m.X, m.Y, at.X, at.Y) > radius + m.Size) continue;
-                DamageMonster(m, s, s.Power, 0f, true, 0.7f, counter: false, pounce: true);
+                DamageMonster(m, s, s.Power, 0f, true, 0.7f, counter: false, heavy: true);
                 if (m.IsAlive && m.StaggerLeft <= 0f && m.Seals.Count == 0) Stun(m, stun * (m.HasPoise ? 0.35f : 1f));
             }
         }
@@ -180,7 +181,7 @@ namespace PawAI.Battle
                 x = next.X;
                 y = next.Y;
                 Emit(HuntEventKind.Zap, next.Id, 0f, false, x, y, i);
-                DamageMonster(next, s, s.Power, 0f, true, 0.6f, counter: false, pounce: true);
+                DamageMonster(next, s, s.Power, 0f, true, 0.6f, counter: false, heavy: true);
                 if (next.IsAlive && next.StaggerLeft <= 0f && next.Seals.Count == 0) Stun(next, _path.ZapStun * (next.HasPoise ? 0.35f : 1f));
             }
         }
@@ -204,7 +205,7 @@ namespace PawAI.Battle
                         m.X += (nx + ny * 0.9f) * step;
                         m.Y += (ny - nx * 0.9f) * step;
                     }
-                    if (bite) DamageMonster(m, s, s.Power, 0f, false, 0.25f, counter: false, pounce: !m.HasPoise);
+                    if (bite) DamageMonster(m, s, s.Power, 0f, false, 0.25f, counter: false, heavy: !m.HasPoise);
                 }
                 if ((t.Left -= dt) <= 0f) _twisters.RemoveAt(i);
             }
@@ -231,7 +232,7 @@ namespace PawAI.Battle
 
         private void FlowBreak()
         {
-            if (_path == null || Flow <= 0) return;
+            if (Flow <= 0) return;
             Flow = Math.Max(0, Flow - _path.FlowHurt);
             Emit(HuntEventKind.Flow, -1, -1f, false, Hunter.X, Hunter.Y, Flow);
         }
@@ -251,8 +252,8 @@ namespace PawAI.Battle
         private readonly HashSet<int> _stormed = new HashSet<int>();
 
         /// <summary>Thanh Bão nét (0..1): hạ quái, phá ấn thì đầy dần. Đầy rồi thì chạm ngón tay là bung.</summary>
-        public float Storm01 => _path != null ? Math.Min(1f, _storm / _path.StormMax) : 0f;
-        public bool StormReady => _path != null && !Storming && _storm >= _path.StormMax && Outcome == HuntOutcome.None;
+        public float Storm01 => Math.Min(1f, _storm / _path.StormMax);
+        public bool StormReady => !Storming && _storm >= _path.StormMax && Outcome == HuntOutcome.None;
         public bool Storming => StormLeft > 0f;
         public float StormLeft { get; private set; }
         public int StormCuts { get; private set; }
@@ -260,7 +261,7 @@ namespace PawAI.Battle
 
         private void FillStorm(float v)
         {
-            if (_path == null || Storming || _storm >= _path.StormMax) return;
+            if (Storming || _storm >= _path.StormMax) return;
             _storm += v;
             if (_storm < _path.StormMax) return;
             _storm = _path.StormMax;
@@ -324,7 +325,7 @@ namespace PawAI.Battle
             Emit(HuntEventKind.StormCut, m.Id, 0f, false, m.X, m.Y, StormCuts);
             HuntSkillDef s = PathCut(_path.StormPower * Melee.PowerMul);
             _pathTag = HuntHitTag.Storm;
-            DamageMonster(m, s, s.Power, 0f, true, 0.3f, counter: false, pounce: true);
+            DamageMonster(m, s, s.Power, 0f, true, 0.3f, counter: false, heavy: true);
             _pathTag = HuntHitTag.None;
         }
 
@@ -337,7 +338,7 @@ namespace PawAI.Battle
             HuntSkillDef s = PathCut(_path.StormBlast * Melee.PowerMul);
             _pathTag = HuntHitTag.Storm | HuntHitTag.Finisher;
             foreach (HuntMonster m in _monsters)
-                if (m.IsAlive && _stormed.Contains(m.Id)) DamageMonster(m, s, s.Power, 0f, true, 0.5f, counter: false, pounce: true);
+                if (m.IsAlive && _stormed.Contains(m.Id)) DamageMonster(m, s, s.Power, 0f, true, 0.5f, counter: false, heavy: true);
             _pathTag = HuntHitTag.None;
             Hunter.InvulnLeft = Math.Max(Hunter.InvulnLeft, 0.4f);
             SetAction(HunterAction.Idle);

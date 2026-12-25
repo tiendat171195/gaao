@@ -13,7 +13,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Camera vườn: 2 ngón chụm / xoay / kéo dọc = zoom / xoay / đổi góc (G22).
   - Ngày / đêm theo giờ máy (G23): đêm có đom đóm, sao trên hồ, đèn tự sáng, dế kêu; bé buồn ngủ sớm hơn.
   - Vườn rau 3 luống cạnh chòi ăn (G24): gieo, tưới, hái, cho bé ăn quả (mỗi loại quả 1 tác dụng).
-- **Thám hiểm = Săn quái rừng** (G15, G21): chạm để đánh, vuốt để đập đất / đỡ / lướt; khác hẳn trận 1-1 PvP. Quái rơi hạt giống, có sổ tay quái rừng (G25).
+- **Thám hiểm = Săn quái rừng** (G15, G75): vẽ một đường xuyên qua đàn để bé lao theo chém, vẽ 5 hình để ra 5 đòn, chạm để chạy; khác hẳn trận 1-1 PvP. Quái rơi hạt giống, có sổ tay quái rừng (G25).
 - **Thú:** 1 base mesh + DNA, sinh lúc chạy bằng blendshape + material (+ shader lông ở Gen 2). Style ngầu + cute, không cartoon phẳng.
 - **Tiến hóa:** Baby (ngày 0) → Child (3) → Teen (7) → Adult (14) → Ultimate (30, nếu đủ điều kiện).
   - Đầu vào: CareScore 7 ngày + TrainingVector (Sức mạnh / Tốc độ / Chăm sóc / Bóng tối) + seed và tính cách ẩn (10–20%).
@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G74)
+## 2. Số liệu & giả định (G1–G75)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -374,7 +374,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Nhiều món cộng dồn, mỗi nhu cầu cắt tối đa 40%. Ví dụ ghế + mũ len: năng lượng hao 4 → 3/giờ.
   - Quầy hàng ghi tác dụng từng món. Vừa mua có dòng chỉ cách dùng. Bảng DEV có dòng "Đồ đã mua: hao chậm ...".
   - Túi bánh lưu ngày đã ăn ở `GameSave.Daily.WindmillDay` (trường mới có mặc định, file cũ vẫn đọc được).
-- **G21 · Săn quái — Thám hiểm kiểu mới (Phase 9.2–9.3, `HuntSimulation` + `HuntSession` + `HuntConfig` + `MonsterBook`; bạn góp ý "thám hiểm nên đánh kiểu khác PvP, không đánh với pet, có thể là quái rừng"):**
+- **G21 · (cách chơi đã bỏ, xem G75) Săn quái — Thám hiểm kiểu mới (Phase 9.2–9.3, `HuntSimulation` + `HuntSession` + `HuntConfig` + `MonsterBook`; bạn góp ý "thám hiểm nên đánh kiểu khác PvP, không đánh với pet, có thể là quái rừng"):**
   - Khác hẳn trận 1-1: màn ngang, bé đứng giữa 1 dải đường của vùng, **quái rừng** (không phải thú) kéo tới từ 2 bên theo từng đợt.
   - Điều khiển (nhận ngay khi ngón tay vuốt đủ dài, không đợi nhấc tay):
 
@@ -416,7 +416,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     - trùm: thắng 60–90% (vụng) / 86–100% (khá), còn 25–60% máu.
     - Bé nhỏ hơn 1 giai đoạn: thắng trùm 0–15%. Bé lớn hơn 1 giai đoạn: gần như chắc thắng, còn ≥ 65% máu (để gom 3 sao).
   - Thẻ kết quả: sao + Coin + mở màn / vùng + điểm tập + số quái đã hạ. Các nút: **Về vườn** / **Đánh lại** / **Đánh tiếp** (khi thắng + màn sau đã mở + bé đủ sức; bé mệt thì thẻ ghi lý do).
-- **G21b · Săn quái làm lại (Phase 11.3–11.4, `HuntSimulation` + `HuntSkills` + `HuntBot` + `HuntStick`, hình ở `HuntScene` / `HuntFx`).** Bạn góp ý: "cách đấu quái không hay, làm lại đi". Mục G21 bên trên là kiểu cũ (Phase 9), giữ lại để so.
+- **G21b · (điều khiển, nút chiêu, Vồ, máy chơi đã bỏ ở G75; bãi, quái, chiêu hệ vẫn dùng) Săn quái làm lại (Phase 11.3–11.4, `HuntSimulation` + `HuntSkills` + `HuntBot` + `HuntStick`, hình ở `HuntScene` / `HuntFx`).** Bạn góp ý: "cách đấu quái không hay, làm lại đi". Mục G21 bên trên là kiểu cũ (Phase 9), giữ lại để so.
   - Màn dọc như vườn. Bãi rừng tròn bán kính 6 m nhìn chéo từ trên xuống, quái đi vào từ mép bãi theo đợt (kịch bản đợt, quái, trùm giữ như cũ).
   - Điều khiển:
     - **kéo ngón tay bất kỳ đâu** = cần điều khiển nổi (gốc ở chỗ chạm, kéo xa thì gốc trượt theo), bé chạy 3,4 m/s;
@@ -445,7 +445,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     - nhỏ hơn 1 giai đoạn: trùm gần như không qua;
     - lớn hơn 1 giai đoạn: mọi màn thắng gần 100%.
     - Mỗi lần săn khoảng 25–100 giây.
-- **G21c · Săn quái vui hơn (Phase 24, `HuntSpecies` + `HuntSimulation` + `HuntBot`, hình ở `HuntScene` / `HuntFx` + `HuntFxMoves` / `HuntHud`).** Bạn góp ý: "Phần pve làm gameplay thú vị lên, hiệu ứng skill theo từng loại và hệ luôn". Bản phát hành đầu chỉ có Mèo nhưng mọi đòn đọc từ dữ liệu loài, loài khác tự có đòn riêng.
+- **G21c · (kịch bản đợt + nút đã thay ở G75; mục tiêu màn, thưởng, đòn theo loài vẫn dùng) Săn quái vui hơn (Phase 24, `HuntSpecies` + `HuntSimulation` + `HuntBot`, hình ở `HuntScene` / `HuntFx` + `HuntFxMoves` / `HuntHud`).** Bạn góp ý: "Phần pve làm gameplay thú vị lên, hiệu ứng skill theo từng loại và hệ luôn". Bản phát hành đầu chỉ có Mèo nhưng mọi đòn đọc từ dữ liệu loài, loài khác tự có đòn riêng.
   - Bản đồ 3 chương × 6 màn (chương 1 bé Baby → Child, chương 2 Teen, chương 3 Adult). Mỗi màn 1 mục tiêu để không lặp lại:
 
     | Màn | Mục tiêu | Thua khi |
@@ -832,7 +832,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Bộ giao diện chung** (`Core/Unity/UiKit.cs`, `UiSprites.cs`, `UiIcons.cs`): 2 font tròn đủ dấu tiếng Việt (Nunito cho chữ, Baloo 2 cho tiêu đề, giấy phép OFL — `Docs/FONT_LICENSES.md`), thẻ giấy bo góc có bóng đổ + nảy khi hiện, nút kẹo (mặt bên đậm, lún khi bấm, tiếng "tách"), chip, thanh có vệt hụt chạy chậm, 39 icon vẽ bằng hàm khoảng cách (không cần file ảnh), vùng an toàn (tai thỏ / thanh vuốt), khung 1080 × 1920 giữ đủ chiều ngang trên điện thoại dài. Màu: giấy kem `#FFF7EA`, chữ mận `#3B2F3A`, 8 màu kẹo (san hô, trời, bạc hà, nắng, nho, ngọc, hồng, đá). Mọi thẻ / HUD dựng bằng code từ bộ này: đổi màu / font 1 chỗ là đổi cả game, sau này chỉ cần thay model thú.
   - **Vườn:** thanh nhỏ trên cùng — chip tên bé + giai đoạn + tình thân (chạm = sổ tay), Coin đếm chạy (chạm = quầy hàng), hòm thư có chấm đỏ khi có quà / nhiệm vụ xong, chip tiến độ tải bộ não AI. Không có thanh chỉ số: bé tự cho biết bằng hình (giữ nguyên ý tưởng gốc).
   - **Màn đấu (PvP / sân tập / đấu tập / thám hiểm):** thẻ kính trên (đối thủ) / dưới (bé) có huy hiệu hệ — Lửa = ngọn lửa cam, Nước = giọt xanh, Ánh Sáng = mặt trời vàng, Thép = khiên ngọc, Bóng Tối = trăng tím, không hệ = dấu chân xanh lá; máu có vệt hụt; Nộ + chữ "NỘ ĐẦY"; đồng hồ tròn (đỏ + nảy dưới 10 giây); vạch hồi chiêu. Vào trận: màn VS 2,3 giây (2 thẻ trượt vào + chữ VS vàng). Vòng gồng lực liền quanh ngón tay. Thẻ kết quả: dải màu + huy chương (thắng = xanh lá + cúp vàng, thua = hồng + tim, hòa = xanh trời, buổi tập = tím + sao), tới 3 nút. Tìm thấy đối thủ PvP: thẻ 1,4 giây (bậc, Elo, lực chiến) rồi vào màn VS.
-  - **Săn quái:** 3 nút chiêu tròn theo màu hệ, vòng tối quét dần = đang hồi chiêu, chưa mở = xám + ổ khóa + "mở khi lên …", vòng Nộ quanh nút Tuyệt chiêu (đầy thì tỏa sáng nhấp nháy). **Đi dạo:** la bàn kính, chip đồ nhặt + chip khám phá, bản đồ nhỏ bo góc (chạm = bản đồ to), thanh sức bé.
+  - **Săn quái** (từ G75): 5 thẻ hình ở đáy (số giây hồi, số ấn đang chờ), thanh Mực, thanh Bão nét + nút BÃO NÉT!, nút Tự đánh nhỏ dưới nút Bỏ cuộc. **Đi dạo:** la bàn kính, chip đồ nhặt + chip khám phá, bản đồ nhỏ bo góc (chạm = bản đồ to), thanh sức bé.
   - **Hướng dẫn người mới** (`TutorialService`, 15 bước, lần đầu vào vườn): Chào → Đặt tên bé → Chạm đất cho bé chạy tới → Vuốt ve → Cho ăn (kéo táo ở khay thả lên bé) → Tắm (kéo bé thả xuống hồ) → Ổ ngủ → Coin → Quầy hàng → Hòm thư → Sổ tay → Vườn rau → Sân tập → Ra ngoài (đi dạo / săn quái / đấu trường) → Quà.
     - Bước giới thiệu: tối màn + lỗ sáng tròn ở chỗ đang nói + nút Tiếp. Bước làm thử: màn chỉ hơi tối, không chặn chạm, bàn tay diễn cử chỉ (chạm / xoa qua lại / kéo thả), bạn làm thật thì tự qua; 25 giây chưa làm được thì hiện nút Tiếp (không kẹt, vd bé ốm không chịu tắm). Camera lia tới chỗ đang nói. Việc của bước sau làm trước rồi thì tới bước đó tự qua.
     - Lưu bước đang làm (tắt game mở lại làm tiếp). Bỏ qua được (hỏi lại 1 lần). Hòm thư ▸ Xem lại hướng dẫn = học lại từ đầu. Quà đi hết: **+60 Coin, 1 lần**. Người chơi cũ (đã từng thấy mẹo lẻ) không bị hướng dẫn. Trong lúc hướng dẫn, mẹo lẻ tạm nghỉ; xong thì mẹo cùng nội dung (đi lại, vuốt ve, dắt, ăn, tắm, ngủ, quầy hàng, hòm thư, sổ tay, vườn rau, sân tập, thám hiểm, đi dạo, đấu trường) coi như đã xem.
@@ -1001,7 +1001,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Lên Adult (tiến hóa vào hệ, chốt dạng): mở cùng lúc 3 chiêu hệ + khiên / thủ hệ + Tuyệt chiêu hệ. Ultimate: Tuyệt chiêu cấp 2.
   - Đối thủ Tháp + boss dựng thẳng bộ chiêu có hệ nên vẫn theo luật cũ (Child chiêu hệ 1, Teen chiêu hệ 2 + thủ hệ).
 - **G59 · Đếm ngược 3 · 2 · 1 · "ĐÁNH!" đầu trận (16/12/2026, `Battle/FightCountdown.cs`, `Battle/View/DuelScene.cs`, `Battle/View/HuntScene.cs`).** Dat: "leo tháp trước khi bắt đầu nên đếm ngược 3 2 1. Hiện tại chưa xong giới thiệu đã lao vào đánh". Giới thiệu (VS / tên ải) chạy hết → 3 · 2 · 1 → "ĐÁNH!"; trước đó trận đứng yên, không nhận lệnh. Áp cho Leo tháp, 1vs1, ải săn quái.
-- **G60 · Đánh theo tay: lướt né, né chuẩn, đỡ đòn, vẽ ấn (17/12/2026, `Battle/HandPlay.cs`, `Battle/Duel/DuelGestures.cs`, `Battle/RunePath.cs`, `Battle/RuneCoach.cs`, `Battle/View/GestureLayer.cs`, `Battle/View/RuneGlyph.cs`).** Dat: "phụ thuộc vào thao tác tay ... lực chiến thấp vẫn có thể thắng lực chiến cao nếu thao tác tốt", hệ skill giữ nguyên, cách ra chiêu khác theo mode, tham khảo Genshin / Final Fantasy / Assassin's Creed; "Giữ tự cào". 1 ngón làm hết: *(24/12/2026: từ G69 mấy thao tác này chỉ còn dùng ở Săn quái; 1vs1 / Leo tháp chỉ vuốt né + vẽ hình.)*
+- **G60 · (1vs1 + tháp: thay bằng G69; Săn quái: thay bằng G75; không còn đỡ đòn, kéo để chạy) Đánh theo tay: lướt né, né chuẩn, đỡ đòn, vẽ ấn (17/12/2026, `Battle/HandPlay.cs`, `Battle/Duel/DuelGestures.cs`, `Battle/RunePath.cs`, `Battle/RuneCoach.cs`, `Battle/View/GestureLayer.cs`, `Battle/View/RuneGlyph.cs`).** Dat: "phụ thuộc vào thao tác tay ... lực chiến thấp vẫn có thể thắng lực chiến cao nếu thao tác tốt", hệ skill giữ nguyên, cách ra chiêu khác theo mode, tham khảo Genshin / Final Fantasy / Assassin's Creed; "Giữ tự cào". 1 ngón làm hết: *(24/12/2026: từ G69 mấy thao tác này chỉ còn dùng ở Săn quái; 1vs1 / Leo tháp chỉ vuốt né + vẽ hình.)*
   - **Kéo** = chạy; **thả** = bé tự áp sát + cào (giữ như cũ).
   - **Vuốt nhanh** 1 hướng = **lướt né** (0,26 s, không bị trúng đòn, 2 lượt, mỗi lượt hồi 1,5 s). Đòn tới trong 0,2 s đầu cú lướt = **NÉ CHUẨN**: Săn quái thì quái chậm ×0,3 trong 1,6 s (Witch Time); 1vs1 / Leo tháp thì đối thủ hở. Đòn kế là phản đòn ×1,6, +10 Nộ.
   - **Chạm** = Vồ; chạm lúc vùng đỏ **lóe vàng** (0,32 s cuối trước khi đòn ra, quái trong tầm 1,3 m) = **ĐỠ**: hủy đòn, quái choáng 1,2 s (trùm / đầu đàn nửa), đòn kế ×2, +12 Nộ. Chạm sớm lúc có quái lấy đà = khóa đỡ 0,5 s (không spam được). 1vs1: đỡ cú Vồ của đối thủ.
@@ -1119,7 +1119,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Cân bằng** (`-- 60 matrix`, 1200 trận mỗi kiểu chơi): Adult / Ultimate mỗi hệ thắng 41–58%, hệ khắc thắng 53–66%; người quên hình khiên 35–59%. Hai bot né giỏi đánh nhau thì Nước còn ~31–33%.
   - **Leo tháp:** sức đánh từng tầng dò lại (`Tools/TowerBalance chinh`), cửa thắng của bé đúng chuẩn giảm dần từ ~96% (tầng 1) xuống ~29% (tầng 100). Mốc sao "trong … giây": thường 38, tinh anh 46, trùm 55.
   - **Mạng v8:** luật đổi nên game và máy chủ phải lên cùng lúc; bản cũ được báo cập nhật.
-- **G70 · Săn quái "Vẽ đường săn" — bản thử, chỉ chương 1 (24/12/2026, `Battle/{HuntStroke,HuntPathConfig,HuntPathBot,HuntSimulation.Path}.cs`, `Battle/View/{HuntScene.Path,HuntHudPath,HuntFxPath}.cs`).** Dat hỏi "có nên đổi luôn Săn quái theo cách đánh mới ko? Hay tạo 1 mode riêng cho mới lạ" → chốt "làm thử Vẽ đường săn cho chương 1 đi". Ý: PvP + tháp là đấu tay đôi canh nhịp, còn Săn quái là quét cả đàn bằng một nét vẽ. Kiểu cũ (G60) **giữ nguyên**: chạm màn 1-1…1-6 thì chọn "Vẽ đường săn (thử)" hoặc "Săn kiểu cũ". Trong code, `HuntConfig.Path == null` là kiểu cũ.
+- **G70 · (thành cách chơi duy nhất của Săn quái từ G75) Săn quái "Vẽ đường săn" — bản thử, chỉ chương 1 (24/12/2026, `Battle/{HuntStroke,HuntPathConfig,HuntPathBot,HuntSimulation.Path}.cs`, `Battle/View/{HuntScene.Path,HuntHudPath,HuntFxPath}.cs`).** Dat hỏi "có nên đổi luôn Săn quái theo cách đánh mới ko? Hay tạo 1 mode riêng cho mới lạ" → chốt "làm thử Vẽ đường săn cho chương 1 đi". Ý: PvP + tháp là đấu tay đôi canh nhịp, còn Săn quái là quét cả đàn bằng một nét vẽ. Kiểu cũ (G60) **giữ nguyên**: chạm màn 1-1…1-6 thì chọn "Vẽ đường săn (thử)" hoặc "Săn kiểu cũ". Trong code, `HuntConfig.Path == null` là kiểu cũ.
   - **Vẽ một đường:** nhấc tay là bé lao theo đúng đường (17 m/s, không trúng đòn), chém từng con trên đường; chạy xong thì nhát kết nổ cùng lúc trên mọi con vừa chém (từ 2 con). Càng nhiều con trong một nét thì nhát kết càng mạnh (+18% mỗi con, tối đa 2,2 lần).
   - **Vuốt nhanh** (dưới 0,26 giây, gần thẳng, không trúng con nào) = lướt né theo hướng vuốt, tính từ chỗ bé đứng. Vẽ ra khỏi vùng đỏ cũng là né; ra lúc đòn còn dưới 0,55 giây là né chuẩn.
   - **Khoanh tròn quanh đàn:** gom cả đàn vào giữa rồi Baby xoáy cào, Child trở lên tung chiêu, đủ Nộ thì Tuyệt chiêu. Khoanh vào chỗ trống không mất chiêu.
@@ -1199,6 +1199,36 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     | 1-6 trùm | 65–87% theo hệ |
 
     Bóng Tối là hệ khó nhất với tay mới. Số đo ở G71, G72 về mực, Bão nét và độ dài cảnh đã được thay bằng số ở đây.
+- **G75 · Săn quái chỉ còn "Vẽ đường săn", đủ 3 chương; bỏ kiểu cũ (25/12/2026, `Battle/{HuntScripts,HuntPathConfig,HuntSimulation*,HuntLearning,HuntPathBot,HuntTutorial}.cs`, `Battle/View/{HuntScene*,HuntHud*,HuntFx*}.cs`).** Dat: "Convert pve sang mode mới hết đi. Bỏ mode cũ". PvP + Leo tháp là đấu tay đôi (G69), không đổi.
+  - **Đã bỏ hẳn:** kéo để chạy, nút Vồ / chiêu / Tuyệt chiêu, chạm để đỡ, giữ để bật khiên, bảng chọn kiểu săn. Chạm một màn trên bản đồ là vào thẳng.
+  - **18 màn đều soạn đợt riêng** (`HuntScripts`). Mục tiêu, sao, quà, hạt rơi của từng màn giữ như cũ.
+
+    | | Chương 1 | Chương 2 | Chương 3 |
+    |---|---|---|---|
+    | Bé | Baby → Child | Teen | Adult |
+    | Quái đi đầu | Chất nhờn, Dơi | thêm Nấm đứng xa bắn | thêm Đá Rêu rất trâu, cuộn tròn lăn vào bé |
+    | Ấn trên đầu quái | 1–2 lớp | 1–2 lớp, đủ 5 hình | 1–2 lớp, dày hơn |
+    | Đầu đàn (màn 4) | 3 lớp ấn | 4 lớp | 5 lớp |
+    | Trùm (màn 6) | Vua Chất Nhờn | Chúa Nấm | Người Đá Sương |
+
+  - **Trùm tự bật ấn hộ thể** khi máu xuống từng mốc; mỗi trùm một bộ hình (`BossSealsOf`). Vẽ hết ấn thì trùm choáng, chém thỏa thích.
+  - **Chiêu hệ + Tuyệt chiêu** ra khi khoanh tròn quanh đàn. **Khiên hệ** tự bật khi sắp dính đòn nặng.
+  - **Bé học cách bạn vẽ** (`HuntRecorder` ghi, `HuntPilot` đánh lại): tỉ lệ từng kiểu nét (chém, V, ∧, Z, tròn, xoắn, vuốt né, chạm chạy), hay phá ấn không, hay né vùng đỏ không, nối mấy con mỗi nét, nghỉ tay bao lâu, hay nhắm con yếu hay con mạnh trước. Dạy đủ số trận như cũ thì mở nút **Tự đánh**; đang tự đánh mà chạm bãi hoặc vẽ là lấy lại tay. Số trận đã dạy giữ nguyên, riêng thói quen vẽ học lại từ đầu vì kiểu cũ không có nét nào.
+  - **Mẹo lần đầu chơi** (`HuntTutorial`) còn 5 bước: chạm để chạy, vẽ xuyên đàn, vẽ hình phá ấn, vuốt né, khoanh tròn.
+  - **Đo bằng người chơi máy** (bé đúng tuổi của màn, 5 hệ, 24 trận mỗi ô):
+
+    | | Tay mới | Tay vừa | Tay giỏi | Dài (vừa / giỏi) |
+    |---|---|---|---|---|
+    | Chương 1 | 41–100% | 100% | 100% | 40–67 s / 27–55 s |
+    | Chương 2 | 29–100% | 95–100% | 100% | 48–80 s / 34–58 s |
+    | Chương 3 | 29–100% | 100% | 100% | 52–79 s / 42–61 s |
+
+    Khó nhất với tay mới: 2-2 và 2-6 hệ Bóng Tối, 3-5 hệ Lửa (cùng 29%).
+
+    Không vẽ gì, hoặc chỉ chạm: thua cả 18 màn. Bé nhỏ hơn màn 1 giai đoạn: tay mới gần như thua hết từ 1-4, tay vừa 20–100%, tay giỏi 60–100%. Bé lớn hơn 1 giai đoạn: dễ hẳn.
+  - **Bé tự đánh** (10 trận dạy, 20 trận mỗi màn): thắng 95–100% cả 18 màn, nhưng chậm hơn tự tay chơi (31–86 s) và mất nhiều máu hơn nếu chủ dạy ẩu.
+  - **Hình:** dơi và chất nhờn chương 2 đổi sang màu sáng (tím, xanh chanh) vì màu cũ chìm vào nền rừng; mỗi cú né chỉ hiện 1 chữ.
+  - **Sửa lỗi:** quái bị đẩy lọt vào đá trong lúc bé đang lao theo nét.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

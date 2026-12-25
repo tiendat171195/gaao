@@ -64,42 +64,39 @@ namespace PawAI.Pet
     }
 
     /// <summary>
-    /// Cách chủ đi săn mà bé học được (Phase 27 mốc 3): ở mỗi tình huống chủ hay làm gì, hay nhắm quái nào, đứng cách quái bao xa,
-    /// có né vùng đỏ không, hay bấm chiêu lúc nào. Đủ số trận chủ tự đánh thì mở nút Auto: bé đánh y như cách chủ đã dạy.
+    /// Cách chủ đi săn mà bé học được (Phase 27 mốc 3; từ G75 học theo nét vẽ): chủ hay vẽ nét gì, nối mấy con vào 1 nét, có phá ấn không,
+    /// có né vùng đỏ không, hay nhắm con nào, nghỉ tay bao lâu. Đủ số trận chủ tự đánh thì mở nút Tự đánh: bé vẽ y như cách chủ đã dạy.
+    /// Bản lưu cũ (kiểu kéo để chạy) vẫn đọc được: số trận đã dạy, tài né và kiểu nhắm giữ nguyên, thói quen vẽ học lại từ đầu.
     /// </summary>
     public sealed class HuntStyle
     {
-        /// <summary>Tình huống: 0 yên, 1 quái gần, 2 vùng đỏ dưới chân, 3 đạn bay tới, 4 máu thấp, 5 đông quái / có trùm.</summary>
-        public const int Situations = 6;
-
-        /// <summary>Việc: 0 đứng cho bé tự cào, 1 xông tới, 2 lùi ra, 3 chạy ngang, 4 chiêu hệ, 5 thủ hệ, 6 Tuyệt chiêu, 7 Vồ.</summary>
-        public const int Actions = 8;
-
-        /// <summary>4 việc cuối là nút bấm (đếm theo lần có thể bấm).</summary>
-        public const int FirstButton = 4;
-
-        public const int Buttons = Actions - FirstButton;
+        /// <summary>Loại nét: 0 đường chém, 1 V nện, 2 ∧ hất, 3 Z sét, 4 xoắn ốc, 5 khoanh, 6 vuốt né, 7 chạm để chạy.</summary>
+        public const int Kinds = 8;
 
         /// <summary>Nhắm quái: 0 gần nhất, 1 yếu máu nhất, 2 mạnh nhất (trùm / đầu đàn).</summary>
         public const int Targets = 3;
 
-        /// <summary>[tình huống × việc] chủ đã chọn (có phai). Việc 0..3 đếm theo nhịp 0,25 giây; nút bấm đếm theo lần bấm.</summary>
-        public List<float> Counts = new List<float>();
+        /// <summary>Chủ tự chọn vẽ nét gì (đếm, có phai). Hình vẽ để phá ấn đếm riêng ở SealBroke, vì đó là đề bài chứ không phải thói quen.</summary>
+        public List<float> Strokes = new List<float>();
 
-        /// <summary>[tình huống × nút] số nhịp nút đó sẵn sàng (để biết chủ hay bấm ngay hay để dành).</summary>
-        public List<float> Ready = new List<float>();
-
-        /// <summary>Chủ hay nhắm quái nào: gần nhất / yếu máu nhất / mạnh nhất (đếm, có phai).</summary>
+        /// <summary>Đường chém của chủ hay bắt đầu từ con nào: gần nhất / yếu máu nhất / mạnh nhất (đếm, có phai).</summary>
         public List<float> Target = new List<float>();
 
-        /// <summary>Khoảng cách chủ hay giữ với quái lúc đứng cho bé tự cào (trung bình trượt, đơn vị sân). -1 = chưa biết.</summary>
-        public float Distance = -1f;
+        /// <summary>1 đường chém của chủ xuyên trung bình mấy con (trung bình trượt). -1 = chưa biết.</summary>
+        public float Chain = -1f;
+
+        /// <summary>Xong 1 nét, chủ nghỉ tay trung bình mấy giây rồi mới vẽ tiếp (trung bình trượt). -1 = chưa biết.</summary>
+        public float Rest = -1f;
+
+        /// <summary>Quái mang ấn: số lớp ấn đã thấy / chủ vẽ đúng hình phá được (có phai).</summary>
+        public float SealSeen;
+        public float SealBroke;
 
         /// <summary>Chủ né vùng đỏ (đòn báo trước) bao nhiêu lần / thấy bao nhiêu lần (có phai).</summary>
         public float RedSeen;
         public float RedDodged;
 
-        /// <summary>Số trận chủ tự đánh (đủ ngưỡng của loài mới mở Auto).</summary>
+        /// <summary>Số trận chủ tự đánh (đủ ngưỡng của loài mới mở Tự đánh).</summary>
         public int OwnerFights;
         public int OwnerWins;
         public int AutoFights;
@@ -198,10 +195,12 @@ namespace PawAI.Pet
         public static void Fix(HuntStyle h)
         {
             if (h == null) return;
-            h.Counts = Exact(h.Counts, HuntStyle.Situations * HuntStyle.Actions);   // đổi bố cục thì đếm lại từ đầu
-            h.Ready = Exact(h.Ready, HuntStyle.Situations * HuntStyle.Buttons);
+            h.Strokes = Exact(h.Strokes, HuntStyle.Kinds);   // đổi bố cục thì đếm lại từ đầu
             h.Target = Exact(h.Target, HuntStyle.Targets);
-            if (float.IsNaN(h.Distance) || h.Distance > 50f) h.Distance = -1f;
+            if (float.IsNaN(h.Chain) || h.Chain > 20f) h.Chain = -1f;
+            if (float.IsNaN(h.Rest) || h.Rest > 20f) h.Rest = -1f;
+            h.SealSeen = Math.Max(0f, h.SealSeen);
+            h.SealBroke = Math.Max(0f, Math.Min(h.SealSeen, h.SealBroke));
             h.RedSeen = Math.Max(0f, h.RedSeen);
             h.RedDodged = Math.Max(0f, Math.Min(h.RedSeen, h.RedDodged));
             h.OwnerFights = Math.Max(0, h.OwnerFights);

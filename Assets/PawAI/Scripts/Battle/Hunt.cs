@@ -182,8 +182,8 @@ namespace PawAI.Battle
     }
 
     /// <summary>
-    /// Số liệu Săn quái kiểu mới (Phase 11.3, GDD G21b) — chỉnh ở đây, không phải sửa code.
-    /// Bãi rừng tròn nhìn từ trên xuống: kéo để chạy, đứng yên thì bé tự đánh; quái báo trước vùng đỏ rồi mới đánh.
+    /// Số liệu chung của trận săn (Phase 11.3): thân, tốc độ, đòn cào, Nộ, phản đòn, trùm; trận 1vs1 / Leo tháp cũng dùng chung bảng này.
+    /// Bãi rừng tròn nhìn chéo từ trên xuống; quái báo trước vùng đỏ rồi mới đánh. Riêng nét vẽ, mực, hình, ấn, đàn quái: <see cref="HuntPathConfig"/>.
     /// </summary>
     public sealed class HuntConfig
     {
@@ -196,9 +196,8 @@ namespace PawAI.Battle
         /// <summary>Máu bé khi săn = HP chỉ số × bấy nhiêu (đánh nhiều quái nên dày máu hơn trận 1-1).</summary>
         public float HunterHpScale = 1.4f;
 
-        /// <summary>Tốc độ chạy (m/s) khi kéo hết cỡ. Kéo nhẹ dưới StillBelow = đứng yên (tự đánh).</summary>
+        /// <summary>Tốc độ chạy thường (m/s).</summary>
         public float MoveSpeed = 3.4f;
-        public float StillBelow = 0.15f;
 
         /// <summary>Tự cắn khi quái sát bên (mép tới mép ≤ BiteReach). Quái trong LungeRange thì tự lao tới cào (Baby / chưa có hệ; có hệ thì tầm + tốc độ lao theo HuntMeleeDef).</summary>
         public float BiteReach = 0.55f;
@@ -246,10 +245,6 @@ namespace PawAI.Battle
         public float EnrageCooldown = 0.75f;
         public float EnrageSpeed = 1.2f;
 
-        /// <summary>Nghỉ giữa 2 đợt quái; đợt đầu bắt đầu sau StartDelay giây.</summary>
-        public float StartDelay = 1f;
-        public float WaveBreak = 1.6f;
-
         /// <summary>An toàn: quá bấy nhiêu giây mà chưa xong thì tính thua.</summary>
         public float MaxSeconds = 300f;
 
@@ -277,7 +272,7 @@ namespace PawAI.Battle
         public float CounterBonus = 1.3f;
         public float CounterSpeed = 0.25f;
 
-        // ---------------------------------------------------------------- G60: đánh theo tay (né, né chuẩn, đỡ đòn, vẽ ấn)
+        // ---------------------------------------------------------------- G60: đánh theo tay (né, né chuẩn, vẽ ấn)
 
         /// <summary>Lướt né (vuốt nhanh 1 hướng): lao RollDistance m trong RollSeconds giây, không bị trúng đòn suốt lúc lướt.
         /// Có RollCharges lần, mỗi lần hồi lại sau RollRecharge giây.</summary>
@@ -295,29 +290,16 @@ namespace PawAI.Battle
         public float PerfectCounter = 1.6f;
         public float RageOnPerfect = 10f;
 
-        /// <summary>Đỡ đòn: chạm đúng lúc vùng đỏ lóe vàng (ParryWindow giây cuối trước khi đòn ra) và quái trong tầm (mép ≤ ParryReach):
-        /// đòn bị hủy, quái choáng ParryStun giây (trùm / đầu đàn nửa thời gian), đòn kế phản đòn ×ParryCounter.
-        /// Chạm hụt: ParryLock giây sau không đỡ được (không spam được).</summary>
-        public float ParryWindow = 0.32f;
-        public float ParryReach = 1.3f;
-        public float ParryStun = 1.2f;
-        public float ParryCounter = 2f;
-        public float ParryLock = 0.5f;
-        public float RageOnParry = 12f;
-
         /// <summary>Vẽ ấn chiêu: giống mẫu ≥ RunePerfect = "Hoàn hảo" ×RunePerfectPower; ≥ RuneGood = thường; dưới đó (vẫn nhận) = "Tạm" ×RuneRoughPower.</summary>
         public float RunePerfect = 0.9f;
         public float RuneGood = 0.82f;
         public float RunePerfectPower = 1.25f;
         public float RuneRoughPower = 0.85f;
 
-        /// <summary>Vồ (nút đòn riêng của loài, mở từ Baby): nhảy tới quái trong PounceRange, không bị trúng đòn lúc bay.
-        /// Quái đang "hở" (choáng, vừa lao húc xong, trùm bị phá thế, quái nhỏ còn ≤ OpenBelow máu) ăn ×OpenBonus.</summary>
+        /// <summary>Vồ (1vs1 / Leo tháp): nhảy tới đối thủ trong PounceRange, không bị trúng đòn lúc bay.</summary>
         public float PounceRange = 3.6f;
         public float PounceSpeed = 13f;
         public float PounceRecover = 0.18f;
-        public float OpenBonus = 1.8f;
-        public float OpenBelow = 0.35f;
 
         /// <summary>Khắc hệ: đòn hệ trúng quái sợ hệ đó ×WeakMultiplier, quái kháng hệ đó ×ResistMultiplier (cắn / vồ không theo hệ).</summary>
         public float WeakMultiplier = 1.35f;
@@ -361,21 +343,17 @@ namespace PawAI.Battle
         public float EliteAtk = 1.25f;
         public float EliteSize = 1.3f;
 
-        /// <summary>Màn hái quả sáng: cùng lúc có tối đa PickupsAtOnce quả, quả mới hiện sau PickupEvery giây; chạm cách ≤ PickupReach thì hái,
-        /// mỗi quả hồi PickupHeal máu. Quái còn ≤ CollectRefill con thì đợt mới kéo tới (quái kéo tới mãi cho tới khi hái đủ).</summary>
-        public int PickupsAtOnce = 1;
-        public float PickupEvery = 1.2f;
+        /// <summary>Quả sáng: chạy ngang cách ≤ PickupReach thì hái, mỗi quả hồi PickupHeal máu.</summary>
         public float PickupReach = 0.75f;
         public float PickupHeal = 0.05f;
-        public int CollectRefill = 1;
 
         /// <summary>Màn giữ tổ: tổ chim ở giữa bãi, máu = máu quái chuẩn × WardHp, thủ = thủ quái chuẩn × WardDef. Quái "cướp tổ" nhắm vào tổ.</summary>
         public float WardHp = 3.2f;
         public float WardDef = 0.6f;
         public float WardSize = 0.5f;
 
-        /// <summary>G70 "Vẽ đường săn": khác null = săn kiểu vẽ đường (bản thử); null = kiểu cũ (kéo chạy).</summary>
-        public HuntPathConfig Path;
+        /// <summary>Cách chơi "Vẽ đường săn" (G70, từ G75 là cách duy nhất của Săn quái).</summary>
+        public HuntPathConfig Path = new HuntPathConfig();
     }
 
     /// <summary>1 con quái xuất hiện: loại, phía nào của bãi (+1 bên phải, -1 bên trái), chờ bao giây sau con trước.</summary>
@@ -416,7 +394,7 @@ namespace PawAI.Battle
     /// </summary>
     public sealed class HuntPlan
     {
-        /// <summary>G71: quái cắn mạnh gấp mấy ở kiểu vẽ đường (chỉnh riêng từng màn).</summary>
+        /// <summary>Quái cắn mạnh gấp mấy (chỉnh riêng từng màn).</summary>
         public float PathAtk = 1f;
 
         private static readonly MonsterKind[][] Pools =
@@ -514,64 +492,62 @@ namespace PawAI.Battle
             boss ? MonsterBook.Get(Bosses[Math.Max(0, Math.Min(Bosses.Length - 1, region))]).Name
                  : Titles[Math.Max(0, Math.Min(Titles.Length - 1, region))][Math.Max(0, Math.Min(4, number - 1))];
 
-        /// <summary>Dựng kịch bản cho 1 màn (region 0..4, number 1..6, boss = màn trùm) với chỉ số chuẩn cho trước.</summary>
+        /// <summary>
+        /// Dựng kịch bản cho 1 màn (region 0..4, number 1..6, boss = màn trùm) với chỉ số chuẩn cho trước. Quái đi cả đàn nên con nào vượt
+        /// <see cref="Counted"/> là quái phụ (<see cref="HuntSpawn.Extra"/>): không tính sổ tay, hạt giống, nhiệm vụ.
+        /// </summary>
         public static HuntPlan Create(int region, int number, bool boss, PetStats reference)
         {
             int r = Math.Max(0, Math.Min(Pools.Length - 1, region));
-            MonsterKind[] pool = Pools[r];
-            var rng = new SeededRandom(0x4A57_0000UL + (ulong)(r * 16 + number), 3UL);
             var plan = new HuntPlan
             {
                 Region = r, Number = number, Boss = boss, Title = TitleFor(r, number, boss), BossKind = Bosses[r], Goal = GoalFor(number, boss),
                 RefHp = reference.Hp, RefAtk = reference.Atk, RefDef = reference.Def, RefSpd = reference.Spd,
             };
-            switch (plan.Goal)
+            HuntScripts.Build(plan, Pools[r]);
+            Dictionary<MonsterKind, int> left = Counted(r, number, plan.Goal);
+            foreach (HuntWave w in plan.Waves)
+                for (int i = 0; i < w.Spawns.Count; i++)
+                {
+                    HuntSpawn s = w.Spawns[i];
+                    int n = left.TryGetValue(s.Kind, out int have) ? have : 0;
+                    s.Extra = n <= 0;
+                    left[s.Kind] = n - 1;
+                    w.Spawns[i] = s;
+                }
+            return plan;
+        }
+
+        /// <summary>Mỗi màn được tính sổ tay / hạt giống / nhiệm vụ bao nhiêu con mỗi loài (phần thưởng không phình theo đàn quái).</summary>
+        private static Dictionary<MonsterKind, int> Counted(int r, int number, HuntGoal goal)
+        {
+            MonsterKind[] pool = Pools[r];
+            var n = new Dictionary<MonsterKind, int>();
+            void Add(MonsterKind k) => n[k] = (n.TryGetValue(k, out int have) ? have : 0) + 1;
+            switch (goal)
             {
                 case HuntGoal.Boss:
-                {
-                    var adds = new HuntWave();
-                    for (int i = 0; i < 4; i++)
-                        adds.Spawns.Add(new HuntSpawn { Kind = pool[i % pool.Length], Side = i % 2 == 0 ? 1 : -1, Delay = i == 0 ? 0f : 0.9f });
-                    plan.Waves.Add(adds);
-                    var bossWave = new HuntWave();
-                    bossWave.Spawns.Add(new HuntSpawn { Kind = Bosses[r], Side = 1, Delay = 0f });
-                    bossWave.Spawns.Add(new HuntSpawn { Kind = pool[0], Side = -1, Delay = 1.5f });
-                    bossWave.Spawns.Add(new HuntSpawn { Kind = pool[1 % pool.Length], Side = -1, Delay = 1.2f });
-                    plan.Waves.Add(bossWave);
+                    for (int i = 0; i < 4; i++) Add(pool[i % pool.Length]);
+                    Add(Bosses[r]);
+                    Add(pool[0]);
+                    Add(pool[1 % pool.Length]);
                     break;
-                }
-                case HuntGoal.Collect:   // quái kéo tới từng tốp nhỏ, lặp lại tới khi hái đủ quả
-                    plan.GoalCount = 5 + r;
+                case HuntGoal.Collect:
                     for (int w = 0; w < 3; w++)
-                    {
-                        var wave = new HuntWave();
-                        for (int i = 0; i < 3; i++)
-                            wave.Spawns.Add(new HuntSpawn { Kind = pool[(i + w) % pool.Length], Side = (i + w) % 2 == 0 ? 1 : -1, Delay = i == 0 ? 0f : 1f + (float)rng.NextDouble() * 0.6f });
-                        plan.Waves.Add(wave);
-                    }
+                        for (int i = 0; i < 3; i++) Add(pool[(i + w) % pool.Length]);
                     break;
                 default:
                     for (int w = 0; w < 3; w++)
                     {
-                        var wave = new HuntWave();
                         int count = 3 + Math.Min(4, number) / 2 + w;
-                        bool elite = plan.Goal == HuntGoal.Elite && w == 2;
-                        if (elite) wave.Spawns.Add(new HuntSpawn { Kind = pool[0], Side = 1, Delay = 0f, Elite = true });   // đầu đàn ra trước, bầy theo sau
+                        bool elite = goal == HuntGoal.Elite && w == 2;
+                        if (elite) Add(pool[0]);
                         for (int i = 0; i < (elite ? count - 2 : count); i++)
-                        {
-                            // đợt đầu: quái đặc trưng của vùng (dạy cách đánh), đợt sau trộn dần cả bầy
-                            MonsterKind kind = w == 0 ? pool[i % Math.Min(pool.Length, number >= 2 ? 2 : 1)]
-                                                      : pool[(i + w + number) % pool.Length];
-                            int side = w == 0 ? 1 : w == 1 ? (i % 2 == 0 ? 1 : -1) : (rng.NextDouble() < 0.5 ? 1 : -1);
-                            bool raider = plan.Goal == HuntGoal.Protect && i % 2 == 1;
-                            float delay = i == 0 && !elite ? 0f : 0.7f + (float)rng.NextDouble() * 0.7f;
-                            wave.Spawns.Add(new HuntSpawn { Kind = kind, Side = side, Delay = delay, Raider = raider });
-                        }
-                        plan.Waves.Add(wave);
+                            Add(w == 0 ? pool[i % Math.Min(pool.Length, number >= 2 ? 2 : 1)] : pool[(i + w + number) % pool.Length]);
                     }
                     break;
             }
-            return plan;
+            return n;
         }
     }
 

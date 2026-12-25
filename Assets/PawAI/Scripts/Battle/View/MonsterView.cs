@@ -29,7 +29,7 @@ namespace PawAI.Battle.View
         private readonly List<Material> _mats = new List<Material>();
         private readonly List<Color> _base = new List<Color>();
         private Vector2 _pos;
-        private float _t, _flash, _deathT = -1f, _scale, _hpShow, _yaw;
+        private float _t, _flash, _deathT = -1f, _scale, _hpShow, _yaw, _roll;
 
         public HuntMonster Monster => _m;
         public Vector3 Center => transform.position + Vector3.up * (Height * 0.55f);
@@ -89,8 +89,8 @@ namespace PawAI.Battle.View
         {
             switch (k)
             {
-                case MonsterKind.Slime: return C(new[] { "#7DDB6B", "#9CC24D", "#6EC6FF", "#FF8C2E", "#C08CF2" }[region]);
-                case MonsterKind.Bat: return C(new[] { "#7B5EA7", "#5B4636", "#8796B0", "#B8432E", "#E3A6F5" }[region]);
+                case MonsterKind.Slime: return C(new[] { "#7DDB6B", "#C6EC62", "#6EC6FF", "#FF8C2E", "#C08CF2" }[region]);
+                case MonsterKind.Bat: return C(new[] { "#7B5EA7", "#B98BF0", "#A9BEE6", "#B8432E", "#E3A6F5" }[region]);
                 case MonsterKind.Mushroom: return C(new[] { "#D9443B", "#D9443B", "#4FB3A9", "#E36A2E", "#7FE3F0" }[region]);
                 case MonsterKind.Boar: return C(new[] { "#8A5A3C", "#7A5236", "#6F6A7E", "#8A4B3A", "#5A4E7D" }[region]);
                 case MonsterKind.Golem: return C(new[] { "#9AA0A6", "#8C9A86", "#8C9A86", "#5C4A45", "#8E7BC0" }[region]);
@@ -527,6 +527,7 @@ namespace PawAI.Battle.View
                     if (_skin != null) GolemLife(dt, speed, raise);
                     pos.y = Mathf.Abs(Mathf.Sin(_t * 5f)) * (speed > 0.1f ? 0.05f : 0f);
                     if (windup) _body.localRotation *= Quaternion.Euler(0f, 0f, 8f * w01);
+                    Rolling(dt, phase == MonsterPhase.Act && m.Attack != null && m.Attack.Move == MonsterMove.Charge, speed, ref pos);
                     break;
                 }
             }
@@ -621,6 +622,23 @@ namespace PawAI.Battle.View
             _earL.localRotation = Quaternion.Euler(0f, 0f, ear);
             _earR.localRotation = Quaternion.Euler(0f, 0f, ear * 0.8f);
             _tail.localRotation = Quaternion.Euler(0f, Mathf.Sin(_t * (speed > 0.1f ? 16f : 6f)) * 28f, charging ? -20f : 0f);
+        }
+
+        /// <summary>Người đá lăn (G75, chương 2 - 3): lao vệt đỏ thì gập người lăn tròn tới trước như tảng đá, dừng thì lăn nốt vòng cho đứng thẳng lại.</summary>
+        private void Rolling(float dt, bool on, float speed, ref Vector3 pos)
+        {
+            float half = Height * 0.5f;
+            if (on) _roll += dt * Mathf.Max(420f, speed / Mathf.Max(0.2f, half) * Mathf.Rad2Deg);
+            else if (_roll > 0f)
+            {
+                _roll = Mathf.Repeat(_roll, 360f) + dt * 700f;
+                if (_roll >= 360f) _roll = 0f;
+            }
+            if (_roll <= 0f) return;
+            Quaternion turn = Quaternion.Euler(0f, 0f, -_roll);
+            var mid = new Vector3(0f, half, 0f);   // lăn quanh giữa thân chứ không quanh bàn chân
+            pos += mid - turn * mid;
+            _body.localRotation = turn;
         }
 
         /// <summary>Người đá pha lê: 2 tay lơ lửng giơ qua đầu rồi đập xuống, mảnh vụn bay vòng (lấy đà thì quay nhanh), chân bước nhấc cao.</summary>

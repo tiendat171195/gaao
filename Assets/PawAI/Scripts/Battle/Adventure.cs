@@ -288,15 +288,11 @@ namespace PawAI.Battle
         }
 
         /// <summary>Kịch bản Săn quái của màn: các đợt quái rừng + chỉ số quái chuẩn (cố định theo màn).</summary>
-        public HuntPlan PlanFor(int stage, bool path = false)
+        public HuntPlan PlanFor(int stage)
         {
             AdventureStage s = _stages[stage];
-            return path ? HuntPathPlans.Create(s.Region, s.Number, s.Boss, CreatureStats(stage))
-                        : HuntPlan.Create(s.Region, s.Number, s.Boss, CreatureStats(stage));
+            return HuntPlan.Create(s.Region, s.Number, s.Boss, CreatureStats(stage));
         }
-
-        /// <summary>Màn này có kiểu săn vẽ đường không (G70, bản thử: chương 1).</summary>
-        public bool HasPath(int stage) => stage >= 0 && stage < _stages.Count && HuntPathConfig.Has(_stages[stage].Region);
 
         /// <summary>Đi săn màn này. Gọi <see cref="CanStart"/> trước.</summary>
         public HuntSession StartHunt(int stage, ulong seed, HuntConfig cfg = null) =>

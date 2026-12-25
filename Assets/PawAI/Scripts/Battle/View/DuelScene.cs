@@ -216,7 +216,7 @@ namespace PawAI.Battle.View
             }
             else if (_arena == null) _hud.Hint(ControlsHint, 3.5f);   // sân 3D: nhắc lúc đếm 3 · 2 · 1, khỏi che màn giới thiệu
             _input = new LegacyPointerInput();
-            _gestures = DuelGestures.ForDuel();
+            _gestures = new DuelGestures();
             _gestures.SetRunes(me.Kit.Element);
             _gestures.Lock(me.SkillDef == null, me.DefenseDef == null, me.UltimateDef == null);
             _layer = GestureLayer.Create(transform);

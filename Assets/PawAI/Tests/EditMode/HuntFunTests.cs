@@ -8,8 +8,8 @@ using PawAI.Pet;
 namespace PawAI.Tests
 {
     /// <summary>
-    /// Săn quái thú vị hơn (Phase 24): đòn riêng theo loài (cận chiến + nút Vồ), khắc hệ, chuỗi đòn, né đẹp → phản đòn,
-    /// quái hở, thế đứng + phá thế, trùm 2 giai đoạn + đòn đặc biệt, 5 kiểu mục tiêu màn, quái đầu đàn.
+    /// Săn quái thú vị hơn (Phase 24): đòn riêng theo loài, khắc hệ, chuỗi đòn, né đẹp → phản đòn,
+    /// thế đứng + phá thế, trùm 2 giai đoạn + đòn đặc biệt, 5 kiểu mục tiêu màn, quái đầu đàn.
     /// </summary>
     public class HuntFunTests
     {
@@ -170,35 +170,6 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void Pounce_FliesInvulnerable_HitsOpenMonsterHarder()
-        {
-            var sim = new HuntSimulation(Plan(2000f, MonsterKind.Golem), Pet, 5, null, CatBaby);
-            HuntMonster m = PlaceFirst(sim, 2.6f, 0f);
-            sim.Hunter.AttackCd = 99f;
-            Assert.IsTrue(sim.PounceReady, "Baby cũng có nút Vồ");
-            Assert.IsTrue(sim.Pounce());
-            Assert.AreEqual(HunterAction.Pounce, sim.Hunter.Action);
-            Assert.IsTrue(sim.Hunter.Invulnerable, "đang bay vồ: không bị trúng đòn");
-            List<HuntEvent> ev = Run(sim, z => z.Hunter.Action != HunterAction.Pounce, 120);
-            HuntEvent? normal = FirstHit(ev, e => e.Value == (int)HuntLook.PounceSlam);
-            Assert.IsTrue(normal.HasValue, "vồ trúng");
-            Assert.IsFalse(sim.PounceReady, "vồ xong phải chờ hồi");
-
-            var sim2 = new HuntSimulation(Plan(2000f, MonsterKind.Golem), Pet, 5, null, CatBaby);
-            HuntMonster m2 = PlaceFirst(sim2, 2.6f, 0f);
-            sim2.Hunter.AttackCd = 99f;
-            m2.Phase = MonsterPhase.Stunned;
-            m2.StunLeft = 3f;
-            Assert.IsTrue(sim2.IsOpen(m2), "quái choáng = đang hở");
-            sim2.Pounce();
-            HuntEvent? open = FirstHit(Run(sim2, z => z.Hunter.Action != HunterAction.Pounce, 120), e => e.Value == (int)HuntLook.PounceSlam);
-            Assert.IsTrue(open.HasValue);
-            Assert.IsTrue((open.Value.Tag & HuntHitTag.Open) != 0);
-            if (!normal.Value.Crit && !open.Value.Crit) Assert.Greater(open.Value.Amount, normal.Value.Amount * 1.4f, "vồ quái hở đau hơn hẳn");
-            Assert.Less(m2.Hp, m.Hp);
-        }
-
-        [Test]
         public void BossPoise_Full_Staggers_AndOpens()
         {
             var sim = new HuntSimulation(Plan(3000f, MonsterKind.StoneGolem), Pet, 5, null, CatBaby);
@@ -208,7 +179,7 @@ namespace PawAI.Tests
             List<HuntEvent> ev = Run(sim, z => boss.StaggerLeft > 0f, 300);
             Assert.IsTrue(ev.Exists(e => e.Kind == HuntEventKind.Staggered), "đầy thế đứng: trùm bị phá thế");
             Assert.AreEqual(MonsterPhase.Stunned, boss.Phase);
-            Assert.IsTrue(sim.IsOpen(boss), "trùm bị phá thế = đang hở, vồ vào");
+            Assert.Greater(boss.StaggerLeft, 0f, "đang khuỵu: chém vào đau hơn");
         }
 
         [Test]
@@ -300,7 +271,7 @@ namespace PawAI.Tests
             PetStats st = StatsRules.Compute(EvolutionStage.Baby, AdultForm.None, 1f, new StatsConfig());
             HuntPlan plan = HuntPlan.Create(0, 3, false, st);
             var sim = new HuntSimulation(plan, HunterStats.From(st), 21, null, CatBaby);
-            HuntOutcome o = HuntBot.Play(sim, new HuntBot(0.8f, 4), out _);
+            HuntOutcome o = HuntPathBot.Play(sim, new HuntPathBot(0.8f, 4), out _);
             Assert.AreEqual(HuntOutcome.Won, o);
             Assert.GreaterOrEqual(sim.Collected, plan.GoalCount, "thắng = hái đủ quả");
         }
@@ -323,7 +294,7 @@ namespace PawAI.Tests
             List<HuntEvent> ev = new List<HuntEvent>();
             for (int i = 0; i < 20000 && sim.Outcome == HuntOutcome.None; i++)
             {
-                sim.SetMove(0f, -1f);   // chạy xa khỏi tổ
+                sim.MoveTo(0f, -5f);   // chạy xa khỏi tổ
                 sim.Step();
                 ev.AddRange(sim.Events);
                 sim.Hunter.Hp = sim.Hunter.MaxHp;
@@ -347,25 +318,9 @@ namespace PawAI.Tests
             Assert.IsFalse(a.Elite);
             Assert.IsTrue(b.Elite);
             Assert.Greater(b.Size, a.Size);
-            Assert.Greater(b.MaxHp, a.MaxHp * 2f);
+            Assert.Greater(b.MaxHp, a.MaxHp * 1.5f);
             Assert.IsTrue(b.HasPoise && !a.HasPoise, "đầu đàn có thế đứng, phá được");
         }
 
-        [Test]
-        public void SameSeed_WithBotPouncing_SameResult()
-        {
-            PetStats st = StatsRules.Compute(EvolutionStage.Child, AdultForm.None, 1f, new StatsConfig());
-            HuntPlan plan = HuntPlan.Create(0, 6, true, st);
-            var kit = new BattleKit(BattleElement.Fire, 1, (int)Species.Cat, 0);
-            var a = new HuntSimulation(plan, HunterStats.From(st), 77, null, kit);
-            var b = new HuntSimulation(plan, HunterStats.From(st), 77, null, kit);
-            HuntOutcome oa = HuntBot.Play(a, new HuntBot(0.6f, 5), out float ha);
-            HuntOutcome ob = HuntBot.Play(b, new HuntBot(0.6f, 5), out float hb);
-            Assert.AreEqual(oa, ob);
-            Assert.AreEqual(ha, hb);
-            Assert.AreEqual(a.Time, b.Time);
-            Assert.AreEqual(a.Hunter.MaxCombo, b.Hunter.MaxCombo);
-            Assert.AreEqual(a.Counters, b.Counters);
-        }
     }
 }

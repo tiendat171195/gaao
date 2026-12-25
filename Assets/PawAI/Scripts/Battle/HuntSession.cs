@@ -6,8 +6,8 @@ using PawAI.Pet;
 namespace PawAI.Battle
 {
     /// <summary>
-    /// 1 lần đi Săn quái (Thám hiểm, C# thuần; kiểu đánh mới từ Phase 11.3): chạy HuntSimulation theo bước cố định, nhận lệnh từ View
-    /// (cần điều khiển + 3 nút chiêu theo hệ của bé), hết trận thì: cộng điểm tập (hạ quái = Sức mạnh, né sát vùng đỏ = Tốc độ),
+    /// 1 lần đi Săn quái (Thám hiểm, C# thuần): chạy HuntSimulation theo bước cố định, nhận nét vẽ / cú chạm của người chơi, cho bé học cách chủ vẽ
+    /// (đủ trận thì bé tự đánh được), hết trận thì: cộng điểm tập (hạ quái = Sức mạnh, né sát vùng đỏ = Tốc độ),
     /// trừ năng lượng + no như 1 trận đấu, tính sao + Coin qua AdventureService, báo BattleEnded (nhiệm vụ ngày).
     /// Phase 10.3: quái bị hạ có thể rơi hạt giống (trùm luôn rơi hạt quý) — thua / bỏ cuộc vẫn giữ hạt đã nhặt;
     /// ghi sổ tay quái rừng (đủ mốc số con hạ thì thưởng Coin), báo MonstersHunted (nhiệm vụ "hạ N quái").
@@ -32,7 +32,7 @@ namespace PawAI.Battle
         private readonly Species _species;
         private readonly HuntRecorder _recorder;
         private readonly HuntPilot _pilot;
-        private float _mx, _my, _ownerSeconds, _autoSeconds;
+        private float _ownerSeconds, _autoSeconds;
 
         public HuntSession(PetService pets, EvolutionService evo, AdventureService adv, int stage, ulong seed,
                            HuntConfig cfg = null, BattleSessionConfig costs = null, ISeedBag seeds = null, HuntLootConfig loot = null)
@@ -42,12 +42,12 @@ namespace PawAI.Battle
             _adv = adv ?? throw new ArgumentNullException(nameof(adv));
             _costs = costs ?? new BattleSessionConfig();
             Stage = stage;
-            Plan = adv.PlanFor(stage, cfg?.Path != null);
+            Plan = adv.PlanFor(stage);
             Sim = new HuntSimulation(Plan, HunterStats.From(evo.Stats), seed, cfg, BattleSession.KitOf(evo));   // chiêu theo hệ + giai đoạn của bé
             _seeds = seeds;
             _loot = loot ?? new HuntLootConfig();
             _lootRng = new SeededRandom(seed ^ 0x5EED5EEDUL, 23UL);   // quay số rơi hạt riêng: không đổi diễn biến trận
-            if (pets.HasPet && !Sim.PathMode)   // kiểu vẽ đường (G70, bản thử): bé chưa học để tự đánh
+            if (pets.HasPet)
             {
                 _style = pets.Brain?.Hunt;
                 _species = PetService.SpeciesOf(pets.Current);
@@ -71,14 +71,14 @@ namespace PawAI.Battle
         public int FightsToLearn => HuntLearn.FightsToLearn(_species);
 
         /// <summary>Trận này tính là chủ dạy (chủ tự đánh lâu hơn bé tự đánh).</summary>
-        public bool TaughtThisFight => !Sim.PathMode && !(_autoSeconds > _ownerSeconds) && (_ownerSeconds >= HuntLearn.MinTeachSeconds || Won);
+        public bool TaughtThisFight => !(_autoSeconds > _ownerSeconds) && (_ownerSeconds >= HuntLearn.MinTeachSeconds || Won);
 
         /// <summary>Bé tự đánh / chủ lấy lại tay. false = chưa dạy đủ (hoặc trận đã xong).</summary>
         public bool SetAuto(bool on)
         {
             if (Finished || (on && !CanAuto)) return false;
             Auto = on;
-            if (!on) Sim.SetMove(0f, 0f);
+            if (!on) _pilot.Drop(Sim);
             return true;
         }
 
@@ -126,13 +126,16 @@ namespace PawAI.Battle
                 }
                 else
                 {
-                    _recorder?.Observe(Sim, _mx, _my, tick);
+                    _recorder?.Observe(Sim, tick);
                     _ownerSeconds += tick;
                 }
                 Sim.Step();
                 _out.AddRange(Sim.Events);
                 foreach (HuntEvent e in Sim.Events)
+                {
                     if (e.Kind == HuntEventKind.Kill) RollDrop(e);
+                    if (!Auto) _recorder?.Saw(e);
+                }
                 if (Sim.Outcome != HuntOutcome.None)
                 {
                     Finish();
@@ -164,87 +167,47 @@ namespace PawAI.Battle
             _out.Clear();
         }
 
-        /// <summary>Cần điều khiển (-1..1, mỗi frame): (0, 0) = đứng yên cho bé tự đánh.</summary>
-        /// <summary>Đang Auto mà chủ kéo cần = chủ lấy lại tay.</summary>
-        public void Move(float x, float y)
-        {
-            if (Finished) return;
-            if (Auto)
-            {
-                if (x * x + y * y < 0.04f) return;   // thả tay: bé vẫn tự đánh
-                Auto = false;
-                TookBack = true;
-            }
-            _mx = x;
-            _my = y;
-            Sim.SetMove(x, y);
-        }
-
         /// <summary>Chủ vừa lấy lại tay giữa lúc bé tự đánh (View đọc rồi xóa để hiện gợi ý).</summary>
         public bool TookBack { get; set; }
 
-        /// <summary>G70 vẽ đường: ngón tay bắt đầu vẽ / bỏ nét (quái chậm lại lúc đang vẽ).</summary>
-        public void Draw(bool on)
+        /// <summary>Ngón tay của chủ vừa chạm bãi: đang Tự đánh thì trả tay lại cho chủ. true = vừa lấy lại (cú chạm này chưa phải lệnh).</summary>
+        public bool TakeBack()
         {
-            if (!Finished) Sim.SetDrawing(on);
+            if (Finished || !Auto) return false;
+            SetAuto(false);
+            TookBack = true;
+            return true;
         }
 
-        /// <summary>G70 vẽ đường: nhấc tay, bé lao theo nét. seconds = vẽ mất bao lâu. false = nét quá ngắn / gần hết mực.</summary>
-        public bool Stroke(HuntStroke s, float seconds) => !Finished && Sim.Stroke(s, seconds);
+        /// <summary>Ngón tay bắt đầu vẽ / bỏ nét (quái chậm lại lúc đang vẽ).</summary>
+        public void Draw(bool on)
+        {
+            if (!Finished && !Auto) Sim.SetDrawing(on);
+        }
+
+        /// <summary>Nhấc tay: bé lao theo nét. seconds = vẽ mất bao lâu. false = nét quá ngắn / gần hết mực / bé đang tự đánh.</summary>
+        public bool Stroke(HuntStroke s, float seconds)
+        {
+            if (Finished || Auto) return false;
+            HuntRoute r = _recorder != null && s != null && s.Count >= 2 && Sim.CanStroke(s, seconds) ? Sim.Plot(s, seconds) : null;
+            _recorder?.Stroked(Sim, r);
+            return Sim.Stroke(s, seconds);
+        }
 
         /// <summary>G74: chạm bãi, bé chạy tới (x, y); monster ≥ 0 = chạm vào con quái đó, chạy tới đánh nó.</summary>
-        public bool MoveTo(float x, float y, int monster = -1) => !Finished && Sim.MoveTo(x, y, monster);
+        public bool MoveTo(float x, float y, int monster = -1)
+        {
+            if (Finished || Auto || !Sim.MoveTo(x, y, monster)) return false;
+            _recorder?.Tapped();
+            return true;
+        }
 
-        /// <summary>G71 Bão nét: chạm lúc đầy thanh thì bung; rồi ngón tay tới đâu bé chém tới đó.</summary>
-        public bool StartStorm() => !Finished && Sim.StartStorm();
+        /// <summary>G71 Bão nét: bấm nút lúc đầy thanh thì bung; rồi ngón tay tới đâu bé chém tới đó.</summary>
+        public bool StartStorm() => !Finished && !Auto && Sim.StartStorm();
 
         public void StormMove(float x, float y)
         {
-            if (!Finished) Sim.StormMove(x, y);
-        }
-
-        /// <summary>Nút chiêu hệ / thủ hệ / Tuyệt chiêu. false = chưa mở (Sim báo Locked) hoặc chưa dùng được. Bấm lúc Auto = lấy lại tay.</summary>
-        /// <summary>grade = hạng nét vẽ ấn (0 Tạm, 1 thường, 2 Hoàn hảo; -1 = bấm nút, như thường), G60.</summary>
-        public bool Skill(int grade = -1) => Press(0, () => Sim.Skill(grade));
-
-        /// <summary>Vẽ ấn chiêu hệ ở chỗ (aimX, aimY) trên bãi: nhắm quái gần chỗ vẽ.</summary>
-        public bool Skill(int grade, float aimX, float aimY) => Press(0, () => Sim.Skill(grade, aimX, aimY));
-
-        public bool Ultimate(int grade, float aimX, float aimY) => Press(2, () => Sim.Ultimate(grade, aimX, aimY));
-
-        public bool Defend() => Press(1, () => Sim.Defend());
-
-        public bool Ultimate(int grade = -1) => Press(2, () => Sim.Ultimate(grade));
-
-        /// <summary>Nút Vồ (đòn mạnh của loài, Phase 24). false = đang hồi / không có quái trong tầm.</summary>
-        public bool Pounce() => Press(3, () => Sim.Pounce());
-
-        /// <summary>Chạm (G60): đúng lúc vùng đỏ lóe vàng = đỡ đòn, không thì Vồ.</summary>
-        public bool Tap() => Press(3, () => Sim.Tap());
-
-        /// <summary>Vuốt nhanh (G60): lướt né theo hướng (x, y) trên bãi. false = hết lần lướt / đang bận.</summary>
-        public bool Roll(float x, float y)
-        {
-            if (Finished) return false;
-            if (Auto)
-            {
-                Auto = false;
-                TookBack = true;
-            }
-            return Sim.Roll(x, y);
-        }
-
-        private bool Press(int button, Func<bool> act)
-        {
-            if (Finished) return false;
-            if (Auto)
-            {
-                Auto = false;
-                TookBack = true;
-            }
-            bool ok = act();
-            if (ok) _recorder?.Pressed(button);
-            return ok;
+            if (!Finished && !Auto) Sim.StormMove(x, y);
         }
 
         /// <summary>Bỏ cuộc = thua (vẫn tốn sức như đã đi săn).</summary>
@@ -262,7 +225,7 @@ namespace PawAI.Battle
             bool won = Won;
             HuntConfig c = Sim.Config;
             // Phase 24: chuỗi đòn dài thêm Sức mạnh, phản đòn sau né đẹp thêm Tốc độ (vẫn trong trần mỗi lần săn)
-            float strength = Sim.CountedKills * c.KillStrength + (c.Path != null ? Sim.BigSweeps * c.Path.SweepStrength : 0f) + (Sim.Hunter.MaxCombo >= c.ComboStrengthAt ? c.ComboStrength : 0f);
+            float strength = Sim.CountedKills * c.KillStrength + Sim.BigSweeps * c.Path.SweepStrength + (Sim.Hunter.MaxCombo >= c.ComboStrengthAt ? c.ComboStrength : 0f);
             float speed = Sim.Dodges * c.DodgeSpeed + Sim.Counters * c.CounterSpeed;
             StrengthGained = _evo.AddTraining(TrainingAxis.Strength, Math.Min(c.MaxStrengthPoints, strength));
             SpeedGained = _evo.AddTraining(TrainingAxis.Speed, Math.Min(c.MaxSpeedPoints, speed));

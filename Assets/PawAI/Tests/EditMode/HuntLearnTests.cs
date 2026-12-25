@@ -9,61 +9,36 @@ using PawAI.Pet;
 namespace PawAI.Tests
 {
     /// <summary>
-    /// Phase 27 mốc 3: bé học cách chủ đi săn (xông / lùi / né vùng đỏ / nhắm quái), đủ trận thì mở nút Tự đánh,
-    /// bé tự đánh theo đúng cách được dạy (dạy dở thì đánh dở), chủ kéo cần là lấy lại tay.
+    /// Bé học cách chủ đi săn (Phase 27 mốc 3, G75 học theo nét vẽ): hay quẹt / khoanh / đổi hình, phá ấn, né vùng đỏ, nối mấy con;
+    /// đủ trận thì mở nút Tự đánh, bé tự vẽ theo đúng cách được dạy (dạy dở thì đánh dở), chủ chạm bãi là lấy lại tay.
     /// </summary>
     public class HuntLearnTests
     {
-        private static readonly HunterStats Stats = new HunterStats { Hp = 100f, Atk = 10f, Def = 10f, Spd = 10f, Crit = 0f };
-        private static readonly BattleKit Kit = new BattleKit(BattleElement.None, 0);
-
-        private static HuntSimulation NewSim(ulong seed, int number = 1)
+        private static HuntSimulation NewSim(ulong seed, int stage = 3)
         {
-            HuntPlan plan = HuntPlan.Create(0, number, false, StatsRules.Compute(EvolutionStage.Child, AdultForm.None, 1f, new StatsConfig()));
-            return new HuntSimulation(plan, Stats, seed, null, Kit);
+            HuntPlan plan = HuntRig.Stage(stage, BattleElement.Fire, out HunterStats pet, out BattleKit kit);
+            return new HuntSimulation(plan, pet, seed, null, kit);
         }
 
-        /// <summary>Chủ kiểu "xông thẳng": luôn chạy vào con gần nhất, không né gì.</summary>
-        private static void Rusher(HuntSimulation sim)
+        private static HuntHand Hand(float skill, Action<HuntHand> with = null)
         {
-            HuntMonster m = HuntSituations.Nearest(sim, out float edge);
-            if (m == null || edge < 0.3f)
-            {
-                sim.SetMove(0f, 0f);
-                return;
-            }
-            sim.SetMove(m.X - sim.Hunter.X, m.Y - sim.Hunter.Y);
+            HuntHand h = HuntHand.Of(skill);
+            with?.Invoke(h);
+            return h;
         }
 
-        /// <summary>Chủ kiểu "thả diều": quái tới gần thì lùi ra.</summary>
-        private static void Kiter(HuntSimulation sim)
-        {
-            HuntMonster m = HuntSituations.Nearest(sim, out float edge);
-            if (m == null || edge > 2.5f)
-            {
-                sim.SetMove(0f, 0f);
-                return;
-            }
-            sim.SetMove(sim.Hunter.X - m.X, sim.Hunter.Y - m.Y);
-        }
+        /// <summary>Chủ chỉ quẹt đường chém dài / chủ hay khoanh / chủ thích vẽ hình.</summary>
+        private static HuntHand Slasher() => Hand(0.8f, h => { h.Loop = 0f; h.Free = 0f; h.Dodge = 0.3f; h.Chain = 7; });
+        private static HuntHand Circler() => Hand(0.8f, h => { h.Loop = 1f; h.Free = 0f; h.Dodge = 0.3f; });
+        private static HuntHand Artist() => Hand(0.8f, h => { h.Loop = 0f; h.Free = 1f; h.Dodge = 0.3f; h.Shapes = new[] { 0f, 0f, 1f, 0f }; });
 
-        /// <summary>Chủ đứng yên cả trận (để bé tự cào, không bao giờ né).</summary>
-        private static void Stander(HuntSimulation sim) => sim.SetMove(0f, 0f);
-
-        /// <summary>Chủ đánh `fights` trận theo kiểu `policy`, bé ngồi xem ghi vào `style`.</summary>
-        private static void Teach(HuntStyle style, Action<HuntSimulation> policy, int fights, ulong seed0 = 100)
+        /// <summary>Chủ đánh `fights` trận bằng bàn tay `hand`, bé ngồi xem ghi vào `style`.</summary>
+        private static void Teach(HuntStyle style, HuntHand hand, int fights, ulong seed0 = 100)
         {
             for (int f = 0; f < fights; f++)
             {
                 HuntSimulation sim = NewSim(seed0 + (ulong)f);
-                var rec = new HuntRecorder(style);
-                float dt = sim.Config.TickSeconds;
-                for (int i = 0; i < 20000 && sim.Outcome == HuntOutcome.None; i++)
-                {
-                    policy(sim);
-                    rec.Observe(sim, sim.Hunter.MoveX, sim.Hunter.MoveY, dt);
-                    sim.Step();
-                }
+                SessionPlayer.Teach(sim, new HuntRecorder(style), hand, seed0 + (ulong)f);
                 HuntLearn.Credit(style, false, sim.Outcome == HuntOutcome.Won);
             }
         }
@@ -75,155 +50,127 @@ namespace PawAI.Tests
             return h;
         }
 
-        /// <summary>Phần việc chạy `move` chủ chọn, gộp mọi tình huống.</summary>
-        private static float Share(HuntStyle h, HuntMove move)
+        private static HuntStyle Taught(HuntHand hand, int fights, ulong seed0 = 100)
         {
-            float all = 0f, one = 0f;
-            for (int s = 0; s < HuntStyle.Situations; s++)
-            for (int a = 0; a < HuntStyle.FirstButton; a++)
-            {
-                float c = h.Counts[HuntLearn.Index(s, a)];
-                all += c;
-                if (a == (int)move) one += c;
-            }
-            return all > 0f ? one / all : 0f;
+            HuntStyle h = Fresh();
+            Teach(h, hand, fights, seed0);
+            return h;
         }
 
-        /// <summary>Bé tự đánh `fights` trận: số lần né sát vùng đỏ, khoảng cách trung bình tới quái gần nhất, số trận thắng.</summary>
-        private static (int dodges, float edge, int wins) Auto(HuntStyle style, int fights, ulong seed0 = 500)
+        /// <summary>Bé tự đánh `fights` trận: thắng mấy trận, trung bình mỗi trận khoanh / né / phá ấn bao nhiêu.</summary>
+        private static (int wins, float loops, float hurts, float seals) Auto(HuntStyle style, int fights, int stage = 3)
         {
-            int hurts = 0, wins = 0, n = 0;
-            float edgeSum = 0f;
+            int wins = 0, loops = 0, hurts = 0, seals = 0;
             for (int f = 0; f < fights; f++)
             {
-                HuntSimulation sim = NewSim(seed0 + (ulong)f);
-                var pilot = new HuntPilot(style, seed0 + (ulong)f);
-                float dt = sim.Config.TickSeconds;
-                for (int i = 0; i < 20000 && sim.Outcome == HuntOutcome.None; i++)
-                {
-                    pilot.Act(sim, dt);
-                    if (HuntSituations.Nearest(sim, out float e) != null && e < 20f)
-                    {
-                        edgeSum += e;
-                        n++;
-                    }
-                    sim.Step();
-                }
-                hurts += sim.Dodges;
-                if (sim.Outcome == HuntOutcome.Won) wins++;
+                HuntSimulation sim = NewSim(500 + (ulong)f, stage);
+                if (HuntPilot.Play(sim, new HuntPilot(style, 500 + (ulong)f)) == HuntOutcome.Won) wins++;
+                loops += sim.Loops;
+                hurts += sim.Hurts;
+                seals += sim.SealsBroken;
             }
-            return (hurts, n > 0 ? edgeSum / n : 0f, wins);
+            return (wins, loops / (float)fights, hurts / (float)fights, seals / (float)fights);
         }
 
         [Test]
         public void Newborn_HuntInstinct_NoTeachingYet()
         {
             HuntStyle h = Fresh();
-            Assert.AreEqual(HuntStyle.Situations * HuntStyle.Actions, h.Counts.Count);
-            Assert.AreEqual(HuntStyle.Situations * HuntStyle.Buttons, h.Ready.Count);
+            Assert.AreEqual(HuntStyle.Kinds, h.Strokes.Count);
+            Assert.AreEqual(HuntStyle.Targets, h.Target.Count);
             Assert.IsFalse(HuntLearn.CanAuto(h, Species.Cat));
             Assert.AreEqual(10, HuntLearn.FightsLeft(h, Species.Cat), "mèo cần 10 trận chủ tự đánh");
             Assert.AreEqual(HuntLearn.RedPrior, HuntLearn.RedShare(h), 1e-6f, "chưa học thì né theo bản năng mèo con");
+            Assert.AreEqual(HuntLearn.SealPrior, HuntLearn.SealShare(h), 1e-6f);
+            float sum = 0f;
+            for (int k = 0; k < HuntStyle.Kinds; k++) sum += HuntLearn.StrokeShare(h, k);
+            Assert.AreEqual(1f, sum, 1e-4f, "các loại nét cộng lại đủ 1");
             Assert.IsNull(HuntLearn.StyleLine(h, Species.Cat), "chưa dạy trận nào thì não chưa có gì để nói về đi săn");
         }
 
+        /// <summary>Bản lưu thời kéo để chạy (trước G75): số trận đã dạy và tài né còn nguyên nên nút Tự đánh không bị khóa lại, thói quen vẽ học lại từ đầu.</summary>
         [Test]
-        public void OldLayout_IsResetNotScrambled()
+        public void OldSave_KeepsFightsTaught_AndLearnsStrokesFromScratch()
         {
-            var h = new HuntStyle { Counts = new List<float>(new float[42]), Target = new List<float> { 1f, 2f } };
-            h.Counts[5] = 3f;
+            var json = new NewtonsoftSerializer();
+            HuntStyle h = json.Deserialize<HuntStyle>("{\"Counts\":[1.0,2.0,3.0],\"Ready\":[1.0],\"Target\":[4.0,5.0,6.0],\"Distance\":1.4,\"RedSeen\":20.0,\"RedDodged\":18.0,\"OwnerFights\":12,\"OwnerWins\":9,\"AutoFights\":3,\"AutoWins\":2}");
             OwnerRules.Fix(h);
-            Assert.AreEqual(HuntStyle.Situations * HuntStyle.Actions, h.Counts.Count);
-            Assert.AreEqual(0f, h.Counts[5], "bố cục cũ thì đếm lại từ đầu, không lệch cột");
-            Assert.AreEqual(HuntStyle.Targets, h.Target.Count);
+            Assert.AreEqual(12, h.OwnerFights);
+            Assert.AreEqual(3, h.AutoFights);
+            Assert.IsTrue(HuntLearn.CanAuto(h, Species.Cat), "đã mở Tự đánh thì vẫn mở");
+            Assert.Greater(HuntLearn.RedShare(h), 0.7f);
+            Assert.AreEqual(HuntStyle.Kinds, h.Strokes.Count);
+            Assert.AreEqual(0f, h.Strokes[0]);
+            Assert.DoesNotThrow(() => HuntPilot.HandOf(h));
         }
 
         [Test]
-        public void Rusher_TeachesRushing_Kiter_TeachesKeepingAway()
+        public void EachWayOfDrawing_IsRemembered()
         {
-            HuntStyle rush = Fresh(), kite = Fresh();
-            Teach(rush, Rusher, 3);
-            Teach(kite, Kiter, 3);
-            Assert.Greater(Share(rush, HuntMove.Approach), Share(kite, HuntMove.Approach) + 0.05f, "chủ xông thì bé xông nhiều hơn");
-            Assert.Greater(Share(kite, HuntMove.Retreat), Share(rush, HuntMove.Retreat) + 0.2f, "chủ thả diều thì bé lùi nhiều hơn");
-            Assert.Less(rush.Distance + 0.5f, kite.Distance, "khoảng cách quen: chủ xông đứng sát, chủ thả diều đứng xa");
-            StringAssert.Contains("xông", HuntLearn.StyleLine(rush, Species.Cat));
-            StringAssert.Contains("3/10", HuntLearn.StyleLine(rush, Species.Cat));
+            HuntStyle slash = Taught(Slasher(), 3), ring = Taught(Circler(), 3), art = Taught(Artist(), 3);
+            float Of(HuntStyle h, HuntGesture g) => HuntLearn.StrokeShare(h, (int)g);
+            Assert.Greater(Of(slash, HuntGesture.Slash), Of(art, HuntGesture.Slash) + 0.04f, "chủ quẹt thì bé quẹt nhiều hơn");
+            Assert.Greater(Of(ring, HuntGesture.Circle), Of(slash, HuntGesture.Circle) + 0.15f, "chủ khoanh thì bé khoanh nhiều hơn");
+            Assert.Greater(Of(art, HuntGesture.Z), Of(slash, HuntGesture.Z) + 0.08f, "chủ mê vẽ sét thì bé cũng mê");
+            Assert.Greater(slash.Chain, 1.5f, "quen nối nhiều con vào 1 nét");
+            Assert.GreaterOrEqual(slash.Rest, 0f);
+            StringAssert.Contains("quẹt", HuntLearn.StyleLine(slash, Species.Cat));
+            StringAssert.Contains("khoanh", HuntLearn.StyleLine(ring, Species.Cat));
+            StringAssert.Contains("3/10", HuntLearn.StyleLine(ring, Species.Cat));
         }
 
         [Test]
-        public void GoodDodger_TeachesDodging_StanderTeachesTakingHits()
+        public void SealsAndRedZones_TheOwnerIgnores_AreLearntAsIgnored()
         {
-            HuntStyle dodge = Fresh(), stand = Fresh();
-            Teach(dodge, s => _dodgeBot.Act(s, s.Config.TickSeconds), 3);
-            Teach(stand, Stander, 3);
-            Assert.Greater(dodge.RedSeen, 2f);
-            Assert.Greater(stand.RedSeen, 2f);
-            Assert.Greater(HuntLearn.RedShare(dodge), 0.55f, "chủ né giỏi");
-            Assert.Less(HuntLearn.RedShare(stand), 0.15f, "chủ đứng chịu đòn");
+            HuntStyle care = Taught(Hand(0.9f, h => { h.Seal = 1f; h.Dodge = 1f; }), 3);
+            HuntStyle sloppy = Taught(Hand(0.9f, h => { h.Seal = 0f; h.Dodge = 0f; h.Free = 0f; h.Loop = 0f; }), 3);
+            Assert.Greater(care.SealSeen, 3f);
+            Assert.Greater(sloppy.SealSeen, 3f);
+            Assert.Greater(HuntLearn.SealShare(care), 0.6f, "chủ chịu phá ấn");
+            Assert.Less(HuntLearn.SealShare(sloppy), HuntLearn.SealShare(care) - 0.1f, "chủ mặc kệ ấn");
+            Assert.Greater(sloppy.RedSeen, 2f);
+            Assert.Greater(HuntLearn.RedShare(care), HuntLearn.RedShare(sloppy) + 0.05f, "chủ né vùng đỏ / chủ đứng chịu");
         }
-
-        private readonly HuntBot _dodgeBot = new HuntBot(1f, 9);
 
         [Test]
         public void Pilot_FightsTheWayItWasTaught()
         {
-            HuntStyle rush = Fresh(), kite = Fresh();
-            Teach(rush, Rusher, 10);
-            Teach(kite, Kiter, 10);
-            (int _, float rushEdge, int _) = Auto(rush, 6);
-            (int _, float kiteEdge, int _) = Auto(kite, 6);
-            Assert.Less(rushEdge + 0.3f, kiteEdge, "dạy xông thì bé áp sát, dạy thả diều thì bé giữ xa");
+            HuntStyle slash = Taught(Slasher(), 10), ring = Taught(Circler(), 10);
+            Assert.Less(HuntPilot.HandOf(slash).Loop + 0.3f, HuntPilot.HandOf(ring).Loop);
+            Assert.Less(Auto(slash, 6).loops + 1f, Auto(ring, 6).loops, "dạy khoanh thì bé khoanh nhiều");
 
-            // cùng lối chạy, chỉ khác chuyện né vùng đỏ
-            HuntStyle dodge = Fresh(), stand = Fresh();
-            Teach(dodge, Rusher, 10);
-            Teach(stand, Rusher, 10);
+            // cùng lối vẽ, chỉ khác chuyện né vùng đỏ
+            HuntStyle dodge = Taught(Slasher(), 10), stand = Taught(Slasher(), 10);
             dodge.RedSeen = stand.RedSeen = 30f;
             dodge.RedDodged = 29f;
             stand.RedDodged = 0f;
-            (int dodged, float _, int _) = Auto(dodge, 8);
-            (int stood, float _, int _) = Auto(stand, 8);
-            Assert.Greater(dodged, stood * 3, "dạy né thì bé né, dạy đứng chịu thì bé cũng đứng chịu đòn");
+            Assert.Less(Auto(dodge, 12, 17).hurts + 0.5f, Auto(stand, 12, 17).hurts, "dạy né thì bé né, dạy đứng chịu thì bé cũng đứng chịu đòn");
         }
 
         [Test]
         public void GoodTeacher_GoodAuto_PoorTeacher_PoorAuto()
         {
-            HuntStyle good = Fresh(), poor = Fresh();
-            var gb = new HuntBot(0.9f, 9);
-            var pb = new HuntBot(0.3f, 9);
-            Teach(good, s => gb.Act(s, s.Config.TickSeconds), 10);
-            Teach(poor, s => pb.Act(s, s.Config.TickSeconds), 10);
-            (int _, float _, int goodWins) = Auto(good, 8);
-            (int _, float _, int poorWins) = Auto(poor, 8);
-            (int _, float _, int newbornWins) = Auto(Fresh(), 8);
-            Assert.Greater(goodWins, poorWins + 1, "auto mạnh hay yếu là do chủ dạy, không phải game tự đánh hộ");
-            Assert.GreaterOrEqual(poorWins, newbornWins);
-            Assert.GreaterOrEqual(goodWins, 4, "dạy giỏi thì bé tự săn thắng được phần lớn");
+            HuntStyle good = Taught(Hand(0.95f), 12);
+            HuntStyle poor = Taught(Hand(0.1f, h => { h.Seal = 0.1f; h.Dodge = 0f; }), 12);
+            (int goodWins, _, float goodHurts, _) = Auto(good, 10, 9);
+            (int poorWins, _, float poorHurts, _) = Auto(poor, 10, 9);
+            TestContext.WriteLine("dạy giỏi thắng " + goodWins + "/10, dạy dở " + poorWins + "/10; trúng đòn " + goodHurts + " / " + poorHurts);
+            Assert.Greater(goodWins, poorWins + 3, "auto mạnh hay yếu là do chủ dạy, không phải game tự đánh hộ");
+            Assert.GreaterOrEqual(goodWins, 8, "dạy giỏi thì bé tự săn thắng được phần lớn");
         }
 
         [Test]
         public void Auto_UnderstandsLevelGoal_PicksFruit()
         {
-            HuntStyle good = Fresh();
-            var gb = new HuntBot(0.9f, 9);
-            Teach(good, s => gb.Act(s, s.Config.TickSeconds), 10);
-            int wins = 0;
-            for (int f = 0; f < 8; f++)
-            {
-                HuntSimulation sim = NewSim(500 + (ulong)f, 3);
-                Assert.AreEqual(HuntGoal.Collect, sim.Plan.Goal);
-                if (HuntPilot.Play(sim, new HuntPilot(good, (ulong)f)) == HuntOutcome.Won) wins++;
-            }
-            Assert.GreaterOrEqual(wins, 4, "màn hái quả: bé tự đi hái");
+            HuntStyle good = Taught(Hand(0.9f), 10);
+            Assert.AreEqual(HuntGoal.Collect, NewSim(1, 2).Plan.Goal);
+            Assert.GreaterOrEqual(Auto(good, 8, 2).wins, 5, "màn hái quả: bé tự đi hái");
         }
 
         [Test]
         public void Pilot_SameSeed_SameFight()
         {
-            HuntStyle h = Fresh();
-            Teach(h, Rusher, 2);
+            HuntStyle h = Taught(Circler(), 2);
             HuntSimulation a = NewSim(77), b = NewSim(77);
             HuntPilot.Play(a, new HuntPilot(h, 5));
             HuntPilot.Play(b, new HuntPilot(h, 5));
@@ -233,29 +180,12 @@ namespace PawAI.Tests
         }
 
         [Test]
-        public void Pilot_UsesButtons_AsOftenAsOwner()
-        {
-            HuntStyle eager = Fresh(), saver = Fresh();
-            int s = (int)HuntSituation.Near;
-            for (int i = 0; i < 40; i++)
-            {
-                HuntLearn.CountReady(eager, s, 0);
-                HuntLearn.Count(eager, s, HuntStyle.FirstButton + 0);   // chủ có chiêu là bấm ngay
-                HuntLearn.CountReady(saver, s, 0);   // chủ để dành, không bấm
-            }
-            Assert.Greater(HuntLearn.ButtonRate(eager, s, 0), 0.85f);
-            Assert.Less(HuntLearn.ButtonRate(saver, s, 0), 0.02f);
-        }
-
-        [Test]
         public void ChangedStyle_PetFollowsAfterAFewFights()
         {
-            HuntStyle h = Fresh();
-            Teach(h, Kiter, 6);
-            float before = Share(h, HuntMove.Approach);
-            Teach(h, Rusher, 4, 300);
-            Assert.Greater(Share(h, HuntMove.Approach), before, "đổi cách đánh vài trận thì bé đổi theo");
-            Assert.Less(h.Distance, 1f, "khoảng cách quen cũng đổi theo");
+            HuntStyle h = Taught(Slasher(), 6);
+            float before = HuntLearn.StrokeShare(h, (int)HuntGesture.Circle);
+            Teach(h, Circler(), 4, 300);
+            Assert.Greater(HuntLearn.StrokeShare(h, (int)HuntGesture.Circle), before + 0.1f, "đổi cách đánh vài trận thì bé đổi theo");
         }
 
         // ------------------------------------------------------------------ qua HuntSession (như trong game)
@@ -286,17 +216,8 @@ namespace PawAI.Tests
                 return s;
             }
 
-            /// <summary>Chủ tự đánh kiểu xông tới hết trận.</summary>
-            public void OwnerPlays(HuntSession s)
-            {
-                for (int i = 0; i < 20000 && !s.Finished; i++)
-                {
-                    HuntMonster m = HuntSituations.Nearest(s.Sim, out float edge);
-                    if (m == null || edge < 0.3f) s.Move(0f, 0f);
-                    else s.Move(m.X - s.Sim.Hunter.X, m.Y - s.Sim.Hunter.Y);
-                    s.Update(s.Sim.Config.TickSeconds);
-                }
-            }
+            /// <summary>Chủ tự đánh tới hết trận.</summary>
+            public void OwnerPlays(HuntSession s) => SessionPlayer.Play(s, 0.7f, 5);
         }
 
         [Test]
@@ -332,47 +253,45 @@ namespace PawAI.Tests
             Assert.IsFalse(w.Finished[0].Taught);
         }
 
+        private static HuntStroke Across()
+        {
+            var line = new HuntStroke();
+            line.Add(-1f, 0f);
+            line.Add(2f, 0f);
+            return line;
+        }
+
         [Test]
-        public void Session_Auto_PetFights_OwnerTouchTakesBack_AutoFightDoesNotTeach()
+        public void Session_Auto_PetDraws_OwnerTouchTakesBack_AutoFightDoesNotTeach()
         {
             var w = new World();
             w.Pets.Brain.Hunt.OwnerFights = 10;
             HuntSession s = w.Start(4);
             Assert.IsTrue(s.SetAuto(true));
-            float x0 = s.Sim.Hunter.X, y0 = s.Sim.Hunter.Y;
+            bool drew = false;
             for (int i = 0; i < 300; i++)
             {
-                s.Move(0f, 0f);   // View gửi cần điều khiển rỗng mỗi khung hình: bé vẫn tự đánh
                 s.Update(s.Sim.Config.TickSeconds);
+                drew |= s.Pilot.Drawing && s.Pilot.Plan.Count >= 2;   // View vẽ lại nét này cho chủ xem
             }
             Assert.IsTrue(s.Auto);
-            Assert.Greater(Math.Abs(s.Sim.Hunter.X - x0) + Math.Abs(s.Sim.Hunter.Y - y0), 0.3f, "bé tự chạy tới đánh");
-            s.Move(1f, 0f);
-            Assert.IsFalse(s.Auto, "chủ kéo cần là lấy lại tay");
+            Assert.IsTrue(drew);
+            Assert.Greater(s.Sim.Strokes, 0, "bé tự vẽ mà lao");
+            Assert.IsFalse(s.Stroke(Across(), 0.3f), "đang tự đánh thì nét của chủ chưa tính, phải lấy lại tay trước");
+            Assert.IsFalse(s.MoveTo(1f, 1f));
+            Assert.IsTrue(s.TakeBack());
+            Assert.IsFalse(s.Auto, "chủ chạm bãi là lấy lại tay");
             Assert.IsTrue(s.TookBack);
+            Assert.IsFalse(s.TakeBack(), "chỉ báo 1 lần");
+            Assert.IsFalse(s.Sim.Drawing, "bỏ nét bé đang vẽ dở");
+            Assert.IsTrue(s.MoveTo(1f, 1f));
             Assert.IsTrue(s.SetAuto(true));
-            for (int i = 0; i < 20000 && !s.Finished; i++)
-            {
-                s.Move(0f, 0f);
-                s.Update(s.Sim.Config.TickSeconds);
-            }
+            for (int i = 0; i < 20000 && !s.Finished; i++) s.Update(s.Sim.Config.TickSeconds);
             Assert.IsTrue(s.Finished);
             HuntStyle h = w.Pets.Brain.Hunt;
             Assert.AreEqual(10, h.OwnerFights, "trận bé tự đánh không tính là chủ dạy");
             Assert.AreEqual(1, h.AutoFights);
             Assert.IsTrue(w.Finished[0].Auto);
-        }
-
-        [Test]
-        public void Session_SkillPressDuringAuto_TakesBack()
-        {
-            var w = new World();
-            w.Pets.Brain.Hunt.OwnerFights = 10;
-            HuntSession s = w.Start(5);
-            s.SetAuto(true);
-            s.Pounce();
-            Assert.IsFalse(s.Auto);
-            Assert.IsTrue(s.TookBack);
         }
 
         [Test]

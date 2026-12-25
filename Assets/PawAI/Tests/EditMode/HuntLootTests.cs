@@ -63,14 +63,7 @@ namespace PawAI.Tests
         /// <summary>Bot chơi tới khi hết trận (hoặc tới khi `stop` đúng).</summary>
         private static void Play(HuntSession s, Func<bool> stop = null)
         {
-            var bot = new HuntBot(0.6f, 9);
-            float dt = s.Sim.Config.TickSeconds;
-            for (int i = 0; i < 20000 && !s.Finished; i++)
-            {
-                if (stop != null && stop()) return;
-                bot.Act(s.Sim, dt);
-                s.Update(dt);
-            }
+            SessionPlayer.Play(s, 0.6f, 9, stop);
         }
 
         [Test]
@@ -114,17 +107,13 @@ namespace PawAI.Tests
             s.Events = _bus;
             var dropEvents = 0;
             var events = new List<HuntEvent>();
-            var bot = new HuntBot(0.6f, 9);
-            float dt = s.Sim.Config.TickSeconds;
-            for (int i = 0; i < 20000 && !s.Finished; i++)
+            SessionPlayer.Play(s, 0.6f, 9, null, () =>
             {
-                bot.Act(s.Sim, dt);
-                s.Update(dt);
                 events.Clear();
                 s.TakeEvents(events);
                 foreach (HuntEvent e in events)
                     if (e.Kind == HuntEventKind.Drop) dropEvents++;
-            }
+            });
             Assert.IsTrue(s.Won);
             Assert.Greater(s.Drops.Count, 0, "12 quái thường: có rơi hạt");
             Assert.AreEqual(s.Drops.Count, dropEvents, "mỗi lần rơi có 1 việc Drop cho View");
@@ -132,7 +121,7 @@ namespace PawAI.Tests
             Assert.AreEqual(s.Drops.Count, bag.Total, "hết trận: hạt vào vườn rau");
             foreach (SeedDrop d in s.Drops) CollectionAssert.Contains(HuntLoot.SeedsOf(0), d.Kind);
             Assert.AreEqual(1, hunted.Count);
-            Assert.AreEqual(s.Sim.Kills, hunted[0].Count, "báo số quái hạ (nhiệm vụ ngày)");
+            Assert.AreEqual(s.Sim.CountedKills, hunted[0].Count, "báo số quái hạ (nhiệm vụ ngày), không kể quái phụ");
             Assert.AreEqual(s.Sim.KillsByKind[(int)MonsterKind.Slime], _adv.KillsOf(MonsterKind.Slime));
             Assert.IsTrue(_adv.HasMet(MonsterKind.Slime));
             int book = 0;
