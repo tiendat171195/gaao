@@ -123,7 +123,7 @@ namespace PawAI.Core
         {
             // ---- khu chơi trong vườn
             new PropSlot("Zone_Bed", "Ổ ngủ", PropGroup.Zone, PropFit.Width, PropPivot.Bottom, V(2.5f, 0.35f, 2.5f), 3000),
-            new PropSlot("FoodTray", "Khay đồ ăn (rỗng, món chọn đặt vào lòng khay)", PropGroup.Zone, PropFit.Width, PropPivot.Bottom, V(0.95f, 0.15f, 0.95f), 1500),
+            new PropSlot("FoodTray", "Khay đồ ăn (rỗng, món chọn đặt vào lòng khay)", PropGroup.Zone, PropFit.Width, PropPivot.Bottom, V(1.1f, 0.17f, 1.1f), 1500),
             new PropSlot("Zone_Shop", "Quầy hàng", PropGroup.Zone, PropFit.Height, PropPivot.Bottom, V(2.2f, 2.6f, 1.25f), 6000, 'X'),
             new PropSlot("Mailbox", "Hòm thư", PropGroup.Zone, PropFit.Height, PropPivot.Bottom, V(0.5f, 1.3f, 0.75f), 1500, null, "Flag"),
             new PropSlot("Dummy_0", "Hình nộm (Dễ; Thường / Khó dùng chung nếu thiếu Dummy_1 / Dummy_2)", PropGroup.Zone, PropFit.Height,
@@ -157,6 +157,8 @@ namespace PawAI.Core
             new PropSlot("Crop_Blueberry", "Bụi việt quất đang lớn", PropGroup.Care, PropFit.Width, PropPivot.Bottom, V(0.42f, 0.42f, 0.42f), 1500),
             new PropSlot("Crop_Blueberry_Ripe", "Bụi việt quất chín", PropGroup.Care, PropFit.Width, PropPivot.Bottom, V(0.44f, 0.44f, 0.44f), 1500),
             new PropSlot("Crop_Pumpkin", "Dây bí đang lớn (có hoa)", PropGroup.Care, PropFit.Width, PropPivot.Bottom, V(0.75f, 0.42f, 0.75f), 2000),
+            new PropSlot("Crop_Pumpkin_Young", "Dây bí chưa có hoa", PropGroup.Care, PropFit.Width, PropPivot.Bottom, V(0.75f, 0.42f, 0.75f), 2000),
+            new PropSlot("Crop_Pumpkin_Fruit", "Dây bí có quả non còn xanh", PropGroup.Care, PropFit.Width, PropPivot.Bottom, V(0.8f, 0.45f, 0.8f), 2000),
             new PropSlot("Crop_Pumpkin_Ripe", "Dây bí có quả", PropGroup.Care, PropFit.Width, PropPivot.Bottom, V(0.8f, 0.45f, 0.8f), 2000),
             new PropSlot("Prop_EggNest", "Ổ rơm đặt trứng (cảnh nở bé lần đầu + trứng sau khi bé mất)", PropGroup.Care, PropFit.Width, PropPivot.Bottom,
                          V(0.95f, 0.3f, 0.95f), 3000),

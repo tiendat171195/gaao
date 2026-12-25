@@ -317,7 +317,7 @@ namespace PawAI.App
                 BookRow.Head("Quả khoái"),
                 bond.FruitKnown
                     ? BookRow.Line(CropNames.Of(bond.FavoriteFruit) + " — " + p.Name + " mê lắm! (đã được ăn " + b.FavoriteFruitTimes + " lần)")
-                    : BookRow.Line("??? — gợi ý: " + bond.FruitHint + ". Hái quả ở vườn rau rồi cho bé ăn ở giỏ quả cạnh chòi ăn để thử."),
+                    : BookRow.Line("??? — gợi ý: " + bond.FruitHint + ". Hái quả ở vườn rau rồi cho bé ăn ở khay trước nhà gỗ để thử."),
             };
             if (bond.ToyKnown || Features.DurableGoods)   // Phase 1: chỉ có trái bóng (quầy không bán đồ chơi vườn) → món khoái có thể là món chưa có, chỉ hiện khi đã biết
             {
@@ -333,7 +333,7 @@ namespace PawAI.App
                 rows.Add(bond.DishKnown
                     ? BookRow.Line(DishBook.Name(bond.FavoriteDish) + " (" + DishBook.Recipe(bond.FavoriteDish) + ") — " + p.Name +
                                    " mê nhất! (đã được ăn " + b.FavoriteDishTimes + " lần)")
-                    : BookRow.Line("??? — gợi ý: " + bond.DishHint + ". Nấu món ở giỏ quả cạnh chòi ăn rồi cho bé ăn để thử."));
+                    : BookRow.Line("??? — gợi ý: " + bond.DishHint + ". Nấu món ở khay ăn trước nhà gỗ rồi cho bé ăn để thử."));
                 rows.Add(BookRow.Head("Sổ công thức · " + kitchen.KnownCount + "/" + DishBook.Count + " món"));
                 foreach (DishKind d in KitchenService.Kinds)
                 {

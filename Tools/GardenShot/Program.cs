@@ -50,7 +50,10 @@ namespace GardenShot
             ["dig"] = (2.5f, -10.5f, 0f, 46f, 3.2f),         // ụ đất kho báu
             ["sand"] = (-6.5f, 6.4f, 0f, 46f, 5f),           // góc cát
             ["bubble"] = (GardenSpots.Toy(ToyKind.Bubbles).X, GardenSpots.Toy(ToyKind.Bubbles).Y, 0f, 40f, 3.4f),   // máy thổi bong bóng
-            ["basket"] = (-1.8f, 3.2f, 0f, 46f, 2.2f),       // giỏ quả
+            ["basket"] = (-6.1f, 2.3f, 0f, 46f, 2.2f),       // giỏ quả cạnh khay ăn
+            ["feed"] = (-5.95f, 1.75f, 0f, 48f, 4.2f),       // chỗ cho ăn: khay + giỏ (thêm -tray=Fish: món trong khay)
+            ["feedgame"] = (-5.3f, 0.8f, 0f, 50f, 12.5f),    // như người chơi thấy lúc bé ra ăn
+            ["tray"] = (-5.85f, 1.4f, 0f, 50f, 2.0f),
             ["ball"] = (1.2f, 0.75f, 0f, 44f, 2.6f),
             ["meal"] = (0.2f, -3.15f, 0f, 52f, 3.1f),
             ["puddle"] = (-1.9f, -2.0f, 0f, 46f, 4.2f),      // vũng nước mưa trên lối đất (cần -wet=1)
@@ -117,7 +120,7 @@ namespace GardenShot
             if (!Has("-windmill")) decor.Add(DecorKind.Windmill);
             if (!Has("-arch")) decor.Add(DecorKind.FlowerArch);
             foreach (DecorKind d in decor) DecorBuilder.Build(d, built.Obstacles);
-            FarmView.Build(parent.transform, built.Obstacles, layout, Farm(args.FirstOrDefault(a => a.StartsWith("-crop="))?.Substring(6) ?? (args.Contains("-berry") ? "Blueberry" : null)), () => pet);
+            FarmView farmView = FarmView.Build(parent.transform, built.Obstacles, layout, Farm(args.FirstOrDefault(a => a.StartsWith("-crop="))?.Substring(6) ?? (args.Contains("-berry") ? "Blueberry" : null), args.FirstOrDefault(a => a.StartsWith("-grow="))?.Substring(6), args.Contains("-dry")), () => pet);
             var weather = new GameObject("Weather").AddComponent<WeatherView>();
             weather.Now = new WeatherNow { Day = WeatherKind.Sunny, Cloud01 = 0.2f };
             if (args.Contains("-rain")) weather.Now = new WeatherNow { Day = WeatherKind.Showers, Raining = true, Rain01 = 0.8f, Cloud01 = 0.9f };
@@ -136,6 +139,8 @@ namespace GardenShot
             cat.transform.position = (xz != null ? new NVec2(xz[0], xz[1]) : new NVec2(0.35f, -2.6f)).ToGarden();
             cat.transform.rotation = Quaternion.Euler(0f, 158f, 0f);
             built.Scenery.PetFeet = () => cat.transform.position;
+
+            if (Has("-tap")) return TapCheck.Run(cam, layout, farmView) == 0 ? 0 : 1;
 
             foreach (string a in args.Skip(2))
             {
@@ -234,6 +239,14 @@ namespace GardenShot
             {
                 MealView dish = MealView.Create(parent, (FoodKind)Enum.Parse(typeof(FoodKind), meal.Substring(6)), new NVec2(0.2f, -3.1f).ToGarden());
                 dish.SetPortion(args.Contains("-half") ? 0.5f : 1f);
+            }
+            string tray = args.FirstOrDefault(a => a.StartsWith("-tray="));   // món bày trong khay như PetController.ServeMeal (bé đứng ở UsePoint)
+            if (tray != null)
+            {
+                string[] q = tray.Substring(6).Split(',');
+                MealView dish = MealView.Create(parent, (FoodKind)Enum.Parse(typeof(FoodKind), q[0]), GardenBuilder.TrayFloor.Value, null, q.Length > 1 ? q[1] : null);
+                dish.PlaceInTray(layout.Get(ZoneType.FoodHut).UsePoint.ToGarden());
+                Console.WriteLine("khay: tâm " + GardenBuilder.TrayFloor.Value + " lòng " + GardenBuilder.TrayInner + " m · " + q[0] + " bán kính " + dish.Radius + " lệch " + (dish.transform.position - GardenBuilder.TrayFloor.Value).magnitude);
             }
             if (args.Contains("-foods"))   // đủ món xếp hàng (so cỡ, màu)
             {
@@ -363,8 +376,9 @@ namespace GardenShot
             cam.transform.position = focus + Vector3.up * 0.5f - r * Vector3.forward * dist;
         }
 
-        /// <summary>Vườn rau đang có cây: luống 1 chín, luống 2 đang lớn, luống 3 mầm. `crop` (-crop=Pumpkin) = cả 3 luống loại đó: chín / đang lớn / vừa gieo.</summary>
-        private static FarmService Farm(string crop)
+        // Vườn rau đang có cây: luống 1 chín, luống 2 đang lớn, luống 3 mầm. `crop` (-crop=Pumpkin) = cả 3 luống loại đó: chín / đang lớn / vừa gieo.
+        /// <summary>`grow` (-grow=0.1,0.5,1) = 3 luống lớn tới bấy nhiêu phần; `dry` = đất khô 8 giờ rồi, cây rũ.</summary>
+        private static FarmService Farm(string crop, string grow = null, bool dry = false)
         {
             var t0 = new DateTime(2026, 12, 22, 8, 0, 0, DateTimeKind.Utc);
             var time = new ManualTimeProvider(t0);
@@ -382,20 +396,20 @@ namespace GardenShot
                 farm.Stage(0);   // tạo dữ liệu vườn rau
                 while (pets.Farm.Seeds.Count <= (int)kind) pets.Farm.Seeds.Add(0);
                 pets.Farm.Seeds[(int)kind] = 3;
-                double grow = farm.Def(kind).GrowHours;
+                double need = farm.Def(kind).GrowHours;
+                double[] at = grow != null ? grow.Split(',').Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray() : new[] { 1.0, 0.75, 0.05 };
                 for (int i = 0; i < 3; i++) farm.Plant(i, kind);
-                pets.Farm.Plots[0].GrownHours = grow;
-                pets.Farm.Plots[1].GrownHours = grow * 0.75;
-                pets.Farm.Plots[2].GrownHours = grow * 0.05;
+                for (int i = 0; i < 3; i++) pets.Farm.Plots[i].GrownHours = need * at[i];
+                if (dry) for (int i = 0; i < 3; i++) pets.Farm.Plots[i].WetUntilUtc = t0.AddHours(-8);
                 Console.WriteLine(crop + ": " + farm.Stage(0) + " / " + farm.Stage(1) + " / " + farm.Stage(2));
                 return farm;
             }
             farm.Plant(0, CropKind.Strawberry);
-            time.Advance(TimeSpan.FromHours(1));
             farm.Plant(1, CropKind.Carrot);
-            time.Advance(TimeSpan.FromHours(9));
             farm.Plant(2, CropKind.Strawberry);
-            time.Advance(TimeSpan.FromHours(0.8));
+            pets.Farm.Plots[0].GrownHours = 24;
+            pets.Farm.Plots[1].GrownHours = 50;
+            pets.Farm.Plots[2].GrownHours = 3;
             pets.Farm.Basket[0] = 5;
             pets.Farm.Basket[1] = 6;
             pets.Farm.Basket[2] = 4;

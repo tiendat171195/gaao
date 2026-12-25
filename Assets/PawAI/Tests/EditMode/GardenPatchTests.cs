@@ -66,6 +66,41 @@ namespace PawAI.Tests
             for (int i = 0; i < a.Count; i++) Assert.AreEqual(a[i].At, b[i].At, "mở lại vườn vẫn xếp y như cũ");
         }
 
+        // ------------------------------------------------------------------ 1 chỗ cho ăn (25/12)
+
+        [Test]
+        public void Basket_StandsByTheTray_ClearOfHouseAndBeds()
+        {
+            GardenLayout l = GardenLayout.CreateDefault();
+            GardenZone hut = l.Get(ZoneType.FoodHut);
+            Vector2 tray = GardenSpots.FoodTray(hut);
+            float gap = Vector2.Distance(l.FarmBasket, tray) - 0.55f - 0.3f;
+            Assert.That(gap, Is.InRange(0.02f, 0.25f), "giỏ quả đứng sát khay ăn, không đè lên khay");
+            Assert.Greater(l.FarmBasket.X - 0.3f, hut.Center.X + 1.68f - 0.08f, "không lún vào vách nhà");
+            float dx = Math.Max(0f, l.FarmPlots[0].X - GardenLayout.FarmHalfRow - 0.12f - l.FarmBasket.X), dz = Math.Max(0f, l.FarmPlots[0].Y - 0.4f - l.FarmBasket.Y);
+            Assert.Greater(Math.Sqrt(dx * dx + dz * dz), 0.3, "không đè lên luống rau");
+            Assert.AreEqual(-1, l.FarmRowAt(l.FarmBasket), "chạm đất cạnh giỏ không thành chạm luống");
+            foreach (DressingSpot d in GardenSpots.Dressing)
+            {
+                Assert.IsFalse(d.Contains(l.FarmBasket, 0.3f), d.Slot + " đè lên giỏ quả");
+                Assert.IsFalse(d.Contains(tray, 0.55f), d.Slot + " đè lên khay ăn");
+            }
+            Assert.IsTrue(l.UnderFeeding(tray) && l.UnderFeeding(l.FarmBasket));
+            Assert.IsFalse(l.UnderFeeding(hut.UsePoint), "chỗ bé đứng ăn vẫn có cỏ");
+        }
+
+        [Test]
+        public void EveryDish_FitsInsideTheTrayRim()
+        {
+            // Dat 25/12: "cho ăn có thể bị lỗi UI phần dĩa trên khay" — đĩa rộng 0,5 m đặt lệch cứng 0,22 m thì thò qua vành
+            float inner = PropCatalog.Get("FoodTray").Size.X * 0.5f * 0.9f;
+            foreach (string dish in new[] { "Prop_FoodBowl", "Prop_FoodPlate", "Prop_MilkSaucer" })
+            {
+                float r = PropCatalog.Get(dish).Size.X * 0.5f;
+                Assert.Greater(inner - r - 0.015f, 0.2f, dish + ": còn chỗ xê về phía bé mà vẫn lọt trong vành");
+            }
+        }
+
         // ------------------------------------------------------------------ mặt cát
 
         private static readonly Vector2 Spot = new Vector2(0.26f, -0.38f);

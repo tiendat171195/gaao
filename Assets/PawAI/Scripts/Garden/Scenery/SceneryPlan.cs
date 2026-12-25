@@ -724,6 +724,7 @@ namespace PawAI.Garden.Scenery
             if (!Terrain.Layout.Contains(q, 0.25f) || Terrain.WaterSurface(q, out _) || GardenTerrain.OnBridge(q, 0.1f) || PathDistance(q) < 0.42f) return;
             foreach (DressingSpot d in GardenSpots.Dressing)
                 if (d.Contains(q, 0.04f)) return;
+            if (Terrain.Layout.UnderFeeding(q, 0.22f)) return;
             if (Terrain.SlopeDeg(q.X, q.Y) > 30f) return;
             Add(new SceneryItem
             {
@@ -933,6 +934,7 @@ namespace PawAI.Garden.Scenery
             if (GardenTerrain.OnBridge(q, 0.06f)) return true;
             foreach (DressingSpot d in GardenSpots.Dressing)
                 if (d.Contains(q, 0.02f)) return true;
+            if (Terrain.Layout.UnderFeeding(q)) return true;
             return HousePos != default && q.X - HousePos.X > -1.5f && q.X - HousePos.X < 1.75f && Math.Abs(q.Y - HousePos.Z) < 1.42f;   // nhà HouseYaw 0: cửa nhìn +X
         }
 

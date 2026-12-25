@@ -124,5 +124,42 @@ namespace UiPreview.Tests
             }
             Assert.That(UiDump.Faults, Is.Empty, string.Join("\n", UiDump.Faults));
         }
+
+        /// <summary>Thẻ cho ăn gộp (25/12): 5 món trong túi + 4 loại quả + 2 ô bếp, ô nào chạm cũng ra đúng món đó, thẻ không tràn màn.</summary>
+        [TestCase(1080, 1920, 0, 0, 5, 4)]
+        [TestCase(1080, 2400, 90, 40, 5, 4)]
+        [TestCase(1536, 2048, 0, 0, 5, 6)]
+        [TestCase(1080, 1920, 0, 0, 5, 1)]
+        [TestCase(1080, 1920, 0, 0, 5, 0)]
+        public void Feeding_card_every_tile(int w, int h, int top, int bottom, int food, int fruit)
+        {
+            Screen.Set(w, h, top, bottom);
+            var names = Enumerable.Range(0, food + fruit).Select(i => "Món số " + (char)('A' + i)).ToArray();
+            for (int i = 0; i < names.Length; i++)
+            {
+                int got = -2;
+                GardenUi.ShowTiles("Cho bé ăn", "Bé ăn từ tốn, ngẩng lên nhìn bạn giữa các miếng. Bé đang khát: cho uống sữa, hoặc để bé tự ra hồ uống nước.", names,
+                                   names.Select(x => "No lâu, tăng hẳn 1% Máu và Công (đã +3%)").ToArray(), names.Select(x => UiIcon.Pumpkin).ToArray(), k => got = k, 3, "Bé đang khát",
+                                   fruit > 0 ? food : -1, "Trong giỏ quả");
+                UiDump.Run(0.8f);
+                Assert.That(UiTap.TapText(names[i]), names[i]);
+                Assert.That(got, Is.EqualTo(i), names[i]);
+                UiDump.Run(0.3f);
+            }
+            Assert.That(UiDump.Faults, Is.Empty);
+        }
+
+        [Test]
+        public void Crop_card_opens_and_closes()
+        {
+            GardenUi.ShowCrop("Bí ngô · luống 1", UiIcon.Pumpkin, 0.6f, new[] { 0f, 0.08f, 0.22f, 0.4f, 0.58f, 0.78f, 1f }, new[] { "Hạt", "Mầm", "Cây con", "Cây lớn", "Hoa", "Quả non", "Chín" },
+                              "Đang ra hoa · ngày 5/7", "Chăm đều thì chín sau 2 ngày 19 giờ", 0.7f, "Đất còn ẩm 5 giờ nữa", "Đất khô thì cây gần như ngừng lớn.");
+            UiDump.Run(0.8f);
+            Assert.That(UiTap.Sees("Đang ra hoa · ngày 5/7"));
+            Assert.That(GardenUi.IsOpen);
+            GardenUi.Close();
+            UiDump.Run(0.3f);
+            Assert.That(GardenUi.IsOpen, Is.False);
+        }
     }
 }

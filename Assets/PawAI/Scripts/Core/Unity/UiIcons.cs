@@ -12,6 +12,7 @@ namespace PawAI.Core.Unity
         Skull, Crown, Chest, Tower,   // 22/12: bản đồ tháp (trùm, danh hiệu, rương, tầng cao nhất)
         Feed, Outing, Train, Kibble, Pate, Porridge, Lantern, Firework, Medicine, Vitamin, Energy,   // 25/12: chỉ có hình màu (UiArt)
         Sound, Music, Bell, Phone, Tag,   // 25/12: thẻ Cài đặt
+        Strawberry, Carrot, Blueberry, Pumpkin,   // 25/12: quả vườn ở chỗ cho ăn + thẻ luống rau (chỉ có hình màu)
     }
 
     /// <summary>
