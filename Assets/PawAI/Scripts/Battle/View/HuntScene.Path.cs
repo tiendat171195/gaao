@@ -165,6 +165,7 @@ namespace PawAI.Battle.View
                 _stroke.Clear();
                 _session.Draw(true);
                 _trace.Begin(_touch.StartX, _touch.StartY);
+                _layer.Begin(new Vector2(_touch.StartX, _touch.StartY) * hgt);
                 foreach (GPoint g in _touch.Held) Extend(new Vector2(g.X, g.Y) * hgt);
             }
             else if (_drawing) Extend(at);
@@ -230,6 +231,7 @@ namespace PawAI.Battle.View
         private void Extend(Vector2 screen)
         {
             _finger = screen;
+            _layer.Move(screen);
             float hgt = Mathf.Max(1f, Screen.height);
             _stroke.See(screen.x / hgt, screen.y / hgt);
             _trace.Move(screen.x / hgt, screen.y / hgt);
@@ -269,6 +271,7 @@ namespace PawAI.Battle.View
             int move = sim.LoopMove;
             Shape shape = _fx.Plot != null ? _fx.Plot.Seen : Shape.None;
             bool strike = _fx.Plot != null && _fx.Plot.Strike;
+            _layer.Tone(shape != Shape.None ? ShapeLook.Of(shape) : (Color?)null);   // đuôi sáng ngả màu hình vừa đọc ra
             int seals = shape != Shape.None ? sim.Waiting(shape) : 0;
             if (seals > 0 && !_wasSeal) Sfx.Play(SoundId.Sparkle, 0.45f);
             _wasSeal = seals > 0;
@@ -382,6 +385,7 @@ namespace PawAI.Battle.View
         {
             if (!_drawing && _fx.Sketch == null) return;
             _drawing = false;
+            _layer.End();
             _session.Draw(false);
             _fx.Sketch = null;
             _fx.Plot = null;

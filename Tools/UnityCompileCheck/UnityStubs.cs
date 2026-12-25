@@ -182,6 +182,8 @@ namespace UnityEngine
         public static Vector2 operator -(Vector2 a) => a;
         public static Vector2 operator +(Vector2 a, Vector2 b) => a;
         public static Vector2 operator *(Vector2 a, float d) => a;
+        public static Vector2 operator *(float d, Vector2 a) => a;
+        public static Vector2 right => default;
         public static Vector2 operator /(Vector2 a, float d) => a;
         public static float Dot(Vector2 a, Vector2 b) => 0f;
         public static float Distance(Vector2 a, Vector2 b) => 0f;
@@ -191,6 +193,7 @@ namespace UnityEngine
         public void Normalize() { }
         public static implicit operator Vector2(Vector3 v) => new Vector2(v.x, v.y);
         public static implicit operator Vector3(Vector2 v) => new Vector3(v.x, v.y, 0f);
+        public static implicit operator Vector4(Vector2 v) => new Vector4(v.x, v.y, 0f, 0f);
     }
 
     public struct Vector3
@@ -978,11 +981,30 @@ namespace UnityEngine.UI
 {
     using UnityEngine.Events;
 
+    public struct UIVertex
+    {
+        public Vector3 position;
+        public Color32 color;
+        public Vector4 uv0;
+    }
+
+    public class VertexHelper : System.IDisposable
+    {
+        public int currentVertCount => 0;
+        public void Clear() { }
+        public void AddVert(Vector3 position, Color32 color, Vector4 uv0) { }
+        public void AddTriangle(int idx0, int idx1, int idx2) { }
+        public void Dispose() { }
+    }
+
     public class Graphic : Behaviour
     {
         public Color color { get; set; }
         public bool raycastTarget { get; set; }
         public RectTransform rectTransform => null;
+        public virtual Texture mainTexture => null;
+        public virtual void SetVerticesDirty() { }
+        protected virtual void OnPopulateMesh(VertexHelper vh) { }
     }
 
     public class MaskableGraphic : Graphic { }

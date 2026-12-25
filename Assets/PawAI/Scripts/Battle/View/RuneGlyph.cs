@@ -1,49 +1,45 @@
 using System.Collections.Generic;
 using PawAI.Core.Unity;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace PawAI.Battle.View
 {
     /// <summary>
-    /// Vẽ 1 ấn (G60) bằng UI: nét sáng 2 lớp (quầng màu hệ + lõi trắng), chấm xanh nhấp nháy ở chỗ bắt đầu, mũi tên ở cuối nét,
-    /// chấm nhỏ ở các góc gãy, và "sao chổi" chạy dọc nét đúng chiều vẽ (kiểu Okami / Magic Touch: nhìn là biết vẽ từ đâu, đi đường nào).
-    /// Dùng cho bảng hướng dẫn to giữa màn và biểu tượng nhỏ trên thẻ chiêu. Chỉ hiển thị, không nhận chạm.
+    /// 1 ấn vẽ bằng ánh sáng (G60, làm lại 25/12 cho hợp lá bùa): nét cọ màu của chiêu, lõi sáng, viền mực sẫm cho nổi trên cỏ; chỗ bắt đầu là đồng giấy in dấu chân mèo,
+    /// cuối nét hất thành mũi tên, có đốm sáng chạy đúng chiều vẽ. Phần ngón tay đã lần qua hóa vàng, tia bắn ra ở chỗ ngón tay.
+    /// Mở ra thì nét tự viết ra từ đầu tới cuối. Dùng cho bảng hướng dẫn, nét sáng của lá bùa và ấn bừng lên khi vẽ trúng. Chỉ hiển thị, không nhận chạm.
     /// </summary>
     public sealed class RuneGlyph
     {
-        private const int CometDots = 9;
-        private const float CometSeconds = 1.05f, CometRest = 0.45f;
+        private const int N = 64;
+        private const float RunSeconds = 1.05f, RunRest = 0.35f, WriteSeconds = 0.32f;
+        private static readonly Color Ink = new Color(0.16f, 0.07f, 0.03f), Cream = new Color(1f, 0.97f, 0.87f), Gold = new Color(1f, 0.76f, 0.2f), GoldHot = new Color(1f, 0.93f, 0.6f);
 
         public readonly RectTransform Root;
+        private readonly LightCanvas _on;
+        private readonly Sparks _sparks = new Sparks(40);
         private readonly float _size, _thick;
         private readonly bool _decor;
-        private readonly List<Image> _glow = new List<Image>(), _core = new List<Image>(), _marks = new List<Image>();
-        private readonly Image[] _comet = new Image[CometDots];
-        private Image _start, _startRing;
-        private List<GPoint> _path;
-        private Color _color = Color.white;
-        private float _t, _alpha = 1f, _lit = -1f;
-        private bool _litBack;
-        private readonly List<float> _at = new List<float>();   // cuối mỗi khúc nằm ở đâu dọc nét (0..1)
+        private readonly Vector2[] _p = new Vector2[N];
+        private readonly float[] _at = new float[N], _w = new float[N], _bodyW = new float[N], _coreW = new float[N];
+        private readonly Color[] _bodyC = new Color[N], _coreC = new Color[N];
+        private Vector2 _out = Vector2.right;
+        private Color _color = Color.white, _deep = Color.white;
+        private float _t, _written, _alpha = 1f, _lit = -1f, _shown, _turn;
+        private bool _litBack, _held;
         private Shape _shape = Shape.None;
 
         /// <param name="size">cạnh khung (đơn vị UI)</param>
-        /// <param name="thickness">độ dày lõi nét</param>
-        /// <param name="decor">có chấm bắt đầu, mũi tên, chấm góc, sao chổi (bảng hướng dẫn) hay chỉ nét (thẻ chiêu nhỏ)</param>
+        /// <param name="thickness">độ dày nét</param>
+        /// <param name="decor">có chỗ bắt đầu, mũi tên, vòng phép, đốm chạy (hướng dẫn) hay chỉ nét (ấn bừng sáng)</param>
         public RuneGlyph(Transform parent, float size, float thickness, bool decor, string name = "Rune")
         {
             _size = size;
             _thick = thickness;
             _decor = decor;
-            Root = Ui.Node(parent, name);
+            _on = LightCanvas.Create(parent, name);
+            Root = _on.rectTransform;
             Root.sizeDelta = new Vector2(size, size);
-            if (!decor) return;
-            for (int i = 0; i < CometDots; i++)
-            {
-                _comet[i] = Ui.Img(Root, i == 0 ? UiSprites.SoftGlow() : UiSprites.Dot(), Color.clear, "Comet");
-                _comet[i].rectTransform.anchorMin = _comet[i].rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            }
         }
 
         public Shape Shape => _shape;
@@ -57,170 +53,191 @@ namespace PawAI.Battle.View
             }
         }
 
-        /// <summary>Độ đậm chung (0..1).</summary>
+        /// <summary>Độ đậm chung (0..1), hiện ra ở lần Tick sau.</summary>
         public float Alpha
         {
             get => _alpha;
-            set
-            {
-                if (Mathf.Approximately(_alpha, value)) return;
-                _alpha = value;
-                Paint();
-            }
+            set => _alpha = value;
         }
 
-        /// <summary>Phần nét ngón tay đã lần qua sáng vàng (0..1; back = lần từ cuối nét về). Chưa gọi lần nào = nét thường.</summary>
+        /// <summary>Ngón tay đang đặt lên màn: cất đốm chạy mẫu, tia bắn ở chỗ đang lần tới.</summary>
+        public bool Held { set => _held = value; }
+
+        /// <summary>Phần nét ngón tay đã lần qua hóa vàng (0..1; back = lần từ cuối nét về). Chưa gọi lần nào = nét thường.</summary>
         public void Lit(float to, bool back = false)
         {
-            if (Mathf.Approximately(_lit, to) && _litBack == back) return;
             _lit = to;
             _litBack = back;
-            Paint();
         }
 
-        /// <summary>Đổi ấn / màu (dựng lại nét khi đổi ấn).</summary>
+        /// <summary>Viết lại nét từ đầu (mỗi lần mở).</summary>
+        public void Write()
+        {
+            _written = _shown = _t = 0f;
+            _sparks.Clear();
+        }
+
         public void Set(Shape s, Color color)
         {
-            _color = color;
+            _color = _decor ? Vivid(color) : Color.Lerp(Vivid(color), Color.white, 0.22f);
+            _deep = Color.Lerp(_color, new Color(_color.r * 0.45f, _color.g * 0.3f, _color.b * 0.4f), 0.35f);
             if (s != _shape)
             {
                 _shape = s;
                 Build();
+                Write();
+            }
+            if (!_decor) _written = 1f;
+            Paint();
+        }
+
+        /// <summary>Màu dùng cho ánh sáng: rực hơn, đủ sáng để nổi trên cỏ mà vẫn ra màu hệ.</summary>
+        public static Color Vivid(Color c)
+        {
+            float hi = Mathf.Max(c.r, Mathf.Max(c.g, c.b)), lo = Mathf.Min(c.r, Mathf.Min(c.g, c.b));
+            if (hi < 1e-3f) return Color.white;
+            float k = 1f / hi, pull = lo * k * 0.55f;   // bớt phần trắng lẫn trong màu
+            float F(float v) => Mathf.Clamp01((v * k - pull) / (1f - pull));
+            return new Color(F(c.r), F(c.g), F(c.b), 1f);
+        }
+
+        /// <summary>Gọi mỗi khung hình.</summary>
+        public void Tick(float dt)
+        {
+            if (_shape == Shape.None || !Visible) return;
+            _t += dt;
+            _turn += dt * 14f;
+            _written = Mathf.Min(1f, _written + dt / WriteSeconds);
+            _shown = Mathf.MoveTowards(_shown, Mathf.Max(0f, _lit), dt * 5f);   // phần vàng đuổi theo ngón tay cho mượt
+            if (_shown > _lit) _shown = Mathf.Max(0f, _lit);
+            _sparks.Tick(dt);
+            if (_decor)
+            {
+                if (_written < 1f && _t > 0.02f) _sparks.Emit(On(Ease(_written)), 1, Vector2.zero, 90f, _thick * 1.1f, 0.4f, Cream, LightCanvas.Cell.Star, _thick * 0.4f);
+                else if (_held && _lit > 0.01f && _lit < 0.995f && Random.value < dt * 46f)
+                    _sparks.Emit(On(_litBack ? 1f - _shown : _shown), 1, Vector2.zero, 210f, _thick * 0.95f, 0.45f, GoldHot, Random.value < 0.4f ? LightCanvas.Cell.Star : LightCanvas.Cell.Spark, 4f);
             }
             Paint();
         }
 
-        /// <summary>Gọi mỗi frame: sao chổi chạy dọc nét, chấm bắt đầu nhấp nháy.</summary>
-        public void Tick(float dt)
+        // ------------------------------------------------------------------ dựng nét
+
+        private static float Ease(float k) => 1f - (1f - k) * (1f - k);
+
+        private Vector2 On(float t)
         {
-            if (!_decor || _path == null || _path.Count < 2 || !Visible) return;
-            _t += dt;
-            float cycle = CometSeconds + CometRest, k = Mathf.Repeat(_t, cycle) / CometSeconds;
-            for (int i = 0; i < CometDots; i++)
-            {
-                float t = k - i * 0.035f;
-                bool on = t >= 0f && t <= 1f && k <= 1f + CometDots * 0.035f;
-                Image d = _comet[i];
-                if (!on)
-                {
-                    d.color = Color.clear;
-                    continue;
-                }
-                GPoint p = RunePath.At(_path, Mathf.Clamp01(t));
-                d.rectTransform.anchoredPosition = Local(p);
-                float head = 1f - i / (float)CometDots;
-                float sz = i == 0 ? _thick * 4.2f : _thick * (0.5f + 1.1f * head);
-                d.rectTransform.sizeDelta = new Vector2(sz, sz);
-                d.color = i == 0 ? new Color(_color.r, _color.g, _color.b, 0.9f * _alpha) : new Color(1f, 1f, 1f, 0.95f * head * _alpha);
-            }
-            if (_startRing != null)
-            {
-                float pulse = Mathf.Repeat(_t, 0.9f) / 0.9f;
-                _startRing.rectTransform.localScale = Vector3.one * (1f + 0.9f * pulse);
-                _startRing.color = new Color(0.45f, 1f, 0.6f, (1f - pulse) * 0.85f * _alpha);
-            }
+            float f = Mathf.Clamp01(t) * (N - 1);
+            int i = Mathf.Min(N - 2, (int)f);
+            return Vector2.Lerp(_p[i], _p[i + 1], f - i);
         }
 
-        private Vector2 Local(GPoint p) => new Vector2((p.X - 0.5f) * _size, (p.Y - 0.5f) * _size);
-
+        /// <summary>Đường nét đều điểm, góc gập bo nhẹ như tay cầm cọ xoay ngòi; bề rộng theo kiểu bút lông (nét xiên đậm hơn, 2 đầu thon).</summary>
         private void Build()
         {
-            foreach (Image i in _glow) Object.Destroy(i.gameObject);
-            foreach (Image i in _core) Object.Destroy(i.gameObject);
-            foreach (Image i in _marks) Object.Destroy(i.gameObject);
-            _glow.Clear();
-            _core.Clear();
-            _marks.Clear();
-            _at.Clear();
-            _start = _startRing = null;
-            _path = _shape == Shape.None ? null : RunePath.Fitted(_shape);
-            if (_path == null || _path.Count < 2) return;
-            // hình cong (U, ∞, vòng): lấy đều 26 điểm; hình gãy (V, Z, ∧...): giữ đúng các đỉnh cho góc sắc
-            IList<GPoint> pts = _path.Count > 7 ? (IList<GPoint>)RunePath.Even(_path, 26) : _path;
-            if (_lit >= 0f) pts = RunePath.Even(_path, 41);   // nét để lần theo: chia đều cho phần sáng chạy mượt
-            for (int i = 1; i < pts.Count; i++) _at.Add((i - 0.5f) / (pts.Count - 1));
-            for (int i = 1; i < pts.Count; i++) Segment(pts, i, _thick * 2.8f, _glow, "Glow", _lit >= 0f);
-            for (int i = 1; i < pts.Count; i++) Segment(pts, i, _thick, _core, "Core", _lit >= 0f);
-            if (!_decor) return;
-            foreach (float c in RunePath.Corners(_path))   // góc gãy: chấm sáng nhỏ = chỗ đổi hướng
+            if (_shape == Shape.None) return;
+            List<GPoint> path = RunePath.Fitted(_shape);
+            if (path.Count < 2) return;
+            GPoint[] e = RunePath.Even(path, N);
+            for (int i = 0; i < N; i++)
             {
-                Image m = Ui.Img(Root, UiSprites.Dot(), Color.white, "Corner");
-                Place(m, Local(RunePath.At(_path, c)), _thick * 1.9f);
-                _marks.Add(m);
+                _p[i] = new Vector2((e[i].X - 0.5f) * _size, (e[i].Y - 0.5f) * _size);
+                _at[i] = i / (float)(N - 1);
             }
-            RunePath.Heading(_path, 1f, out float hx, out float hy);   // mũi tên ở cuối nét
-            Vector2 end = Local(_path[_path.Count - 1]);
-            float ang = Mathf.Atan2(hy, hx) * Mathf.Rad2Deg;
-            for (int s = -1; s <= 1; s += 2)
+            for (int pass = 0; pass < 2; pass++)
             {
-                float a = (ang + 180f + 38f * s) * Mathf.Deg2Rad;
-                Vector2 tip = end + new Vector2(hx, hy) * _thick * 1.2f;
-                Vector2 tail = tip + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * _thick * 3.6f;
-                Image arm = Ui.Rounded(Root, Color.white, _thick * 0.5f, "Arrow");
-                Line(arm, tip, tail, _thick);
-                _marks.Add(arm);
+                Vector2 was = _p[0];
+                for (int i = 1; i < N - 1; i++)
+                {
+                    Vector2 now = _p[i];
+                    _p[i] = (was + now * 2f + _p[i + 1]) * 0.25f;
+                    was = now;
+                }
             }
-            _startRing = Ui.Img(Root, UiSprites.Ring(8), Color.white, "StartRing");
-            Place(_startRing, Local(_path[0]), _thick * 4.4f);
-            _start = Ui.Img(Root, UiSprites.Dot(), Color.white, "Start");
-            Place(_start, Local(_path[0]), _thick * 2.6f);
-            _marks.Add(_startRing);
-            _marks.Add(_start);
-            foreach (Image c in _comet) c.transform.SetAsLastSibling();
+            for (int i = 0; i < N; i++)
+            {
+                Vector2 d = _p[Mathf.Min(N - 1, i + 1)] - _p[Mathf.Max(0, i - 1)];
+                float slant = Mathf.Abs(Mathf.Sin(Mathf.Atan2(d.y, d.x) - 0.7f)), t = _at[i];
+                _w[i] = (0.82f + 0.3f * slant) * Mathf.Lerp(0.55f, 1f, Mathf.Clamp01(t / 0.07f)) * Mathf.Lerp(0.5f, 1f, Mathf.Clamp01((1f - t) / 0.12f));
+            }
+            RunePath.Heading(path, 1f, out float hx, out float hy);
+            _out = new Vector2(hx, hy);
         }
 
-        private void Segment(IList<GPoint> p, int n, float thick, List<Image> into, string name, bool dense)
-        {
-            Image img = dense ? Ui.Img(Root, null, Color.white, name) : Ui.Rounded(Root, Color.white, thick * 0.5f, name);   // khúc nhỏ sát nhau: đầu vuông, gần như không chồng, khỏi thành chuỗi hạt
-            Vector2 a = Local(p[n - 1]), b = Local(p[n]);
-            Line(img, a, b, thick);
-            if (dense)   // chỗ nét quay thì khúc dài thêm vừa đủ che khe ở mép ngoài
-                img.rectTransform.sizeDelta = new Vector2((b - a).magnitude + 1.5f + thick * 0.5f * (Bend(p, n - 1) + Bend(p, n)), thick);
-            into.Add(img);
-        }
-
-        /// <summary>tan(nửa góc quay) tại đỉnh i, không quá 1.</summary>
-        private static float Bend(IList<GPoint> p, int i)
-        {
-            if (i <= 0 || i >= p.Count - 1) return 0f;
-            var u = new Vector2(p[i].X - p[i - 1].X, p[i].Y - p[i - 1].Y);
-            var v = new Vector2(p[i + 1].X - p[i].X, p[i + 1].Y - p[i].Y);
-            float turn = Mathf.Abs(Mathf.Atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y));
-            return Mathf.Min(1f, Mathf.Tan(Mathf.Min(1.5f, turn * 0.5f)));
-        }
-
-        private static void Line(Image img, Vector2 a, Vector2 b, float thick)
-        {
-            RectTransform rt = img.rectTransform;
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            Vector2 d = b - a;
-            rt.anchoredPosition = (a + b) * 0.5f;
-            rt.sizeDelta = new Vector2(d.magnitude + thick, thick);
-            rt.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
-            img.raycastTarget = false;
-        }
-
-        private static void Place(Image img, Vector2 at, float size)
-        {
-            RectTransform rt = img.rectTransform;
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = at;
-            rt.sizeDelta = new Vector2(size, size);
-            img.raycastTarget = false;
-        }
+        private static Color A(Color c, float a) => new Color(c.r, c.g, c.b, a);
 
         private void Paint()
         {
-            for (int i = 0; i < _core.Count; i++)
+            _on.Begin();
+            if (_shape != Shape.None && _alpha > 0.01f)
             {
-                bool lit = _lit > 0f && (_litBack ? 1f - _at[i] : _at[i]) <= _lit;
-                _glow[i].color = lit ? new Color(1f, 0.76f, 0.2f, 0.5f * _alpha) : new Color(_color.r, _color.g, _color.b, 0.32f * _alpha);
-                _core[i].color = lit ? new Color(1f, 0.9f, 0.45f, _alpha) : new Color(1f, 1f, 1f, 0.92f * _alpha);
+                float a = _alpha, wrote = Ease(_written);
+                int last = Mathf.Clamp(Mathf.CeilToInt(wrote * (N - 1)), 1, N - 1);
+                bool gold = !_decor;   // ấn bừng sáng: cả nét rực màu của nó
+                float cycle = RunSeconds + RunRest, run = _held || _written < 1f ? -1f : Mathf.Repeat(_t - WriteSeconds, cycle) / RunSeconds;
+                if (_decor) _on.Dab(Vector2.zero, _size * 1.5f * (0.9f + 0.1f * wrote), A(_color, 0.3f * a * wrote), LightCanvas.Cell.Seal, _turn);   // vòng phép xoay chậm sau nét
+                _on.Halo(_p, 0, last, _thick * 4.4f, A(Ink, 0.2f * a), _thick * 1.1f);
+                _on.Halo(_p, 0, last, _thick * 5.6f, A(_color, (gold ? 0.2f : 0.11f) * a), _thick * 1.3f);
+                for (int i = 0; i <= last; i++)
+                {
+                    float t = _at[i], done = _lit > 0f ? Mathf.Clamp01((_shown - (_litBack ? 1f - t : t)) / 0.025f + 0.5f) * (_shown > 0f ? 1f : 0f) : 0f;
+                    float wave = run >= 0f ? Mathf.Exp(-Sq((t - run) / (t < run ? 0.13f : 0.03f))) : 0f, ripple = 0.5f + 0.5f * Mathf.Sin((t * 5f - _t * 1.5f) * Mathf.PI * 2f);
+                    _bodyW[i] = _thick * 2.5f * _w[i] * (1f + 0.22f * done + 0.2f * wave);
+                    _bodyC[i] = A(Color.Lerp(Color.Lerp(_deep, _color, gold ? 1f : 0.4f + 0.35f * ripple + 0.25f * wave), Gold, done), (gold ? 1f : Mathf.Lerp(0.88f, 1f, done)) * a);
+                    _coreW[i] = _thick * _w[i] * (0.72f + 0.55f * done + 0.85f * wave);
+                    _coreC[i] = A(Color.Lerp(Cream, GoldHot, done * 0.5f), (gold ? 1f : Mathf.Max(done, 0.42f + 0.22f * ripple + wave)) * a);
+                }
+                if (_shown > 0.01f)
+                {
+                    int cut = Mathf.Clamp(Mathf.RoundToInt((_litBack ? 1f - _shown : _shown) * (N - 1)), 0, last);
+                    _on.Halo(_p, _litBack ? cut : 0, _litBack ? last : cut, _thick * 6.4f, A(Gold, 0.17f * a), _thick * 1.3f);
+                }
+                if (_decor && wrote > 0.97f) Arrow(a, _litBack ? _shown > 0.03f : _shown > 0.97f);
+                _on.Stroke(_p, 0, last, _bodyW, _bodyC, true, _at);
+                _on.Stroke(_p, 0, last, _coreW, _coreC, false);
+                if (_decor)
+                {
+                    Start(a);
+                    if (run >= 0f && run <= 1.12f)   // đốm sáng dẫn đường
+                    {
+                        Vector2 h = On(run);
+                        float f = Mathf.Clamp01((1.12f - run) / 0.12f) * a;
+                        _on.Dab(h, _thick * 6f, A(_color, 0.55f * f));
+                        _on.Dab(h, _thick * 3.2f, A(Color.white, 0.9f * f));
+                        _on.Dab(h, _thick * 6.4f, A(Color.white, f), LightCanvas.Cell.Star, _t * 90f);
+                    }
+                    if (_written < 1f) _on.Dab(On(wrote), _thick * 5.5f, A(Color.white, a), LightCanvas.Cell.Star, _t * 200f);
+                    if (_held && _shown > 0.01f)
+                    {
+                        Vector2 h = On(_litBack ? 1f - _shown : _shown);
+                        _on.Dab(h, _thick * 8f, A(Gold, 0.55f * a));
+                        _on.Dab(h, _thick * 7f, A(Color.white, a), LightCanvas.Cell.Star, _t * 130f);
+                    }
+                }
+                _sparks.Draw(_on, a);
             }
-            foreach (Image i in _marks)
-                if (i != _startRing)
-                    i.color = i == _start ? new Color(0.45f, 1f, 0.6f, _alpha) : new Color(1f, 0.95f, 0.75f, 0.95f * _alpha);
+            _on.Commit();
         }
+
+        private void Arrow(float a, bool lit)
+        {
+            Vector2 tip = _p[N - 1] + _out * _thick * 2.5f;
+            _on.Dart(tip + _out * _thick * 0.5f, _out, _thick * 4.7f, _thick * 5.1f, A(Ink, 0.55f * a));
+            _on.Dart(tip, _out, _thick * 4f, _thick * 4.3f, A(lit ? Gold : _color, a));
+            _on.Dart(tip - _out * _thick * 0.75f, _out, _thick * 2.5f, _thick * 2.4f, A(Cream, 0.95f * a));
+        }
+
+        /// <summary>Chỗ đặt ngón tay: đồng giấy viền gỗ in dấu chân mèo, vòng sáng lan ra mời chạm; lần từ cuối nét về thì đồng giấy mờ đi.</summary>
+        private void Start(float a)
+        {
+            bool begun = _shown > 0.02f && !_litBack;
+            float beat = Mathf.Repeat(_t, 1.1f) / 1.1f, d = _thick * 3.3f, fade = _shown > 0.02f ? (begun ? 0.8f : 0.5f) : 1f;
+            if (!begun && !_held) _on.Dab(_p[0], d * (1.2f + 1.1f * beat), A(Cream, (1f - beat) * 0.9f * a), LightCanvas.Cell.Ring);
+            _on.Dab(_p[0], d * 1.9f, A(Ink, 0.4f * a * fade));
+            _on.Dab(_p[0], d * 1.2f, A(new Color(0.45f, 0.25f, 0.12f), a * fade), LightCanvas.Cell.Disc);
+            _on.Dab(_p[0], d * 1.02f, A(begun ? GoldHot : new Color(1f, 0.95f, 0.82f), a * fade), LightCanvas.Cell.Disc);
+            _on.Dab(_p[0] - new Vector2(0f, d * 0.03f), d * 0.66f, A(_deep, a * fade), LightCanvas.Cell.Paw);
+        }
+
+        private static float Sq(float v) => v * v;
     }
 }

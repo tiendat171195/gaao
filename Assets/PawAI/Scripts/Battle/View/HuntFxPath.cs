@@ -7,7 +7,7 @@ namespace PawAI.Battle.View
 {
     /// <summary>
     /// G70 "Vẽ đường săn": phần hình của nét vẽ trên bãi (cùng lớp HuntFx, chỉ là hình):
-    ///  * đang vẽ: nét sáng 3 lớp nằm trên đất, chấm chạy từ bé tới đầu nét, mũi tên ở ngón tay, vòng vàng dưới con sắp bị chém,
+    ///  * đang vẽ: dải sáng liền 3 lớp nằm trên đất (đốm sao chảy về phía ngón tay), chấm chạy từ bé tới đầu nét, mũi tên ở ngón tay, vòng vàng dưới con sắp bị chém,
     ///    khoanh kín thì vòng phép hiện lên trong vòng; cả bãi tối nhẹ cho nét nổi lên;
     ///  * đang lao: phần đường còn lại cháy dần, dải sáng kéo theo bé, vết cào đọng trên đất;
     ///  * chém / nhát kết / gom đàn / xoáy cào / trọn dãy quả.
@@ -25,20 +25,35 @@ namespace PawAI.Battle.View
         private bool _running;
         private float _dim, _accInk;
 
-        /// <summary>Đường gấp khúc nằm trên đất: các đoạn vệt sáng gối đầu nhau.</summary>
-        private void Line(List<Vector3> p, float width, Color c, float opacity)
+        private readonly List<Vector3> _soft = new List<Vector3>(128);
+
+        /// <summary>Đường ngón tay vừa đi thành đường trơn: bỏ điểm sát nhau, chia đều, xoa góc run tay.</summary>
+        private List<Vector3> Smooth(List<Vector3> p)
         {
-            if (p.Count < 2) return;
-            Vector3 a = p[0];
+            _soft.Clear();
+            if (p.Count == 0) return _soft;
+            const float Step = 0.13f;
+            _soft.Add(p[0]);
+            float left = Step;
             for (int i = 1; i < p.Count; i++)
             {
-                Vector3 d = p[i] - a;
+                Vector3 a = p[i - 1], d = p[i] - a;
                 float len = d.magnitude;
-                if (len < 0.01f || (len < 0.3f && i < p.Count - 1)) continue;
-                Vector3 dir = d / len;
-                GroundLine(a - dir * (len * 0.17f), dir, len * 1.34f, width, c, opacity);
-                a = p[i];
+                for (; left <= len && _soft.Count < 400; left += Step) _soft.Add(a + d * (left / len));
+                left -= len;
             }
+            if ((p[p.Count - 1] - _soft[_soft.Count - 1]).sqrMagnitude > 1e-4f) _soft.Add(p[p.Count - 1]);
+            for (int pass = 0; pass < 2; pass++)
+            {
+                Vector3 was = _soft[0];
+                for (int i = 1; i < _soft.Count - 1; i++)
+                {
+                    Vector3 now = _soft[i];
+                    _soft[i] = (was + now * 2f + _soft[i + 1]) * 0.25f;
+                    was = now;
+                }
+            }
+            return _soft;
         }
 
         private void DrawPath(float dt)
@@ -80,13 +95,16 @@ namespace PawAI.Battle.View
             float pulse = 0.9f + 0.1f * Mathf.Sin(_clock * 14f);
             _line.Clear();
             for (int i = ink - 1; i < Sketch.Count; i++) _line.Add(Ground(Sketch[i].X, Sketch[i].Y));
-            if (ink < Sketch.Count) Line(_line, 0.16f, GlowFx.Hdr(Danger, 0.55f), 0.3f);   // quá mực: đoạn này bé không chạy tới
+            if (ink < Sketch.Count) _g.DrawBand(Smooth(_line), 0.24f, GlowFx.Hdr(Danger, 0.6f), 0.3f);   // quá mực: đoạn này bé không chạy tới
             Vector3 tip = _line[_line.Count - 1];
             _line.Clear();
             for (int i = 0; i < ink; i++) _line.Add(Ground(Sketch[i].X, Sketch[i].Y));
-            Line(_line, 0.85f, GlowFx.Hdr(main, 0.34f * pulse), 0.22f);
-            Line(_line, 0.36f, GlowFx.Hdr(main, 0.95f * pulse), 0.35f);
-            Line(_line, 0.14f, core, 0f);
+            List<Vector3> way = Smooth(_line);
+            _g.DrawBand(way, 1.25f, GlowFx.Hdr(main, 0.3f * pulse), 0.24f);
+            _g.DrawBand(way, 0.52f, GlowFx.Hdr(main, 1.05f * pulse), 0.5f);
+            _g.DrawBand(way, 0.2f, core, 0.25f);
+            for (float k = Mathf.Repeat(_clock * 9f, 11f); k < way.Count - 1; k += 11f)   // đốm sáng chảy dọc nét về phía ngón tay
+                _g.Draw(new Glow { Pos = way[(int)k] + Vector3.up * 0.02f, Size = 0.34f, Color = GlowFx.Hdr(core, 0.8f), Shape = GlowShape.Star, Facing = GlowFacing.Ground, Angle = _clock * 90f + k * 20f });
 
             // chấm chạy từ bé tới đầu nét
             Vector3 pet = Ground(Sim.Hunter.X, Sim.Hunter.Y), first = _line[0], to = first - pet;
@@ -113,11 +131,13 @@ namespace PawAI.Battle.View
             if (dir.sqrMagnitude > 1e-4f)
             {
                 dir.Normalize();
-                Vector3 side = new Vector3(dir.z, 0f, -dir.x);
-                for (int s = -1; s <= 1; s += 2)
+                Vector3 side = new Vector3(dir.z, 0f, -dir.x), nose = tip + dir * 0.34f;
+                for (int s = -1; s <= 1; s += 2)   // 2 cánh hất ra sau, cong nhẹ như đuôi nét cọ
                 {
-                    Vector3 back = (-dir * 0.8f + side * (s * 0.6f)).normalized;
-                    GroundLine(tip + dir * 0.18f, back, 0.62f, 0.2f, core, 0.25f);
+                    _line.Clear();
+                    for (int i = 0; i <= 6; i++) _line.Add(nose - dir * (0.1f * i) + side * (s * 0.012f * i * i));
+                    _g.DrawBand(_line, 0.3f, GlowFx.Hdr(main, 1.1f), 0.45f);
+                    _g.DrawBand(_line, 0.13f, core, 0.2f);
                 }
             }
             _g.Draw(new Glow { Pos = tip + Vector3.up * 0.05f, Size = 0.75f * pulse, Color = GlowFx.Hdr(core, 0.8f), Shape = GlowShape.Star, Angle = _clock * 120f });
@@ -202,8 +222,9 @@ namespace PawAI.Battle.View
                     len += Vector2.Distance(new Vector2(r.Points[i - 1].X, r.Points[i - 1].Y), new Vector2(r.Points[i].X, r.Points[i].Y));
                     if (len > Sim.RouteDone) _line.Add(Ground(r.Points[i].X, r.Points[i].Y));
                 }
-                Line(_line, 0.3f, GlowFx.Hdr(pal.Main, 0.6f), 0.25f);
-                Line(_line, 0.1f, GlowFx.Hdr(pal.Core, 0.8f), 0f);
+                List<Vector3> ahead = Smooth(_line);
+                _g.DrawBand(ahead, 0.46f, GlowFx.Hdr(pal.Main, 0.6f), 0.3f);
+                _g.DrawBand(ahead, 0.15f, GlowFx.Hdr(pal.Core, 0.8f), 0.1f);
             }
             if (!_running)
             {

@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G78)
+## 2. Số liệu & giả định (G1–G79)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -1258,6 +1258,11 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Lá đang hồi:** còn tối đa 1,2 giây thì vẫn mở (vẽ xong là vừa kịp); lâu hơn thì lá bùa lắc và ghi còn mấy giây; chưa mở / chưa đủ Nộ thì nói rõ.
   - **Phân biệt kéo bùa với vẽ, vuốt né** (ngón tay đặt đúng trên lá bùa): đi lên gần thẳng = kéo; đi ngang, đi xuống hoặc bẻ hướng = vẽ / vuốt như mọi chỗ khác, tính từ chỗ đặt tay. Kéo lên rồi đưa về chỗ cũ = thôi. Ảnh: `Docs/art/38_ra_chieu_la_bua.jpg`.
   - **Vẽ tự do** như cũ. Đúng chiêu nào thì lá bùa đó phóng to 1,7 lần lên trước cả hàng, vòng sáng lan ra, 0,85 giây rồi về chỗ.
+- **G79 — Ánh sáng khi ra chiêu** (25/12/2026, `Battle/View/{LightCanvas,RuneGlyph,FingerLight,Sparks,GestureLayer}.cs`, `GlowFx.DrawBand`; Dat: "Làm đẹp phần hiệu ứng hướng dẫn ra chiêu và phần ánh sáng vuốt ra chiêu"). Chung cho Săn quái, 1vs1, tháp; chỉ là hình, luật nhận nét và thời gian giữ nguyên.
+  - **Nét hướng dẫn:** nét cọ màu của chiêu có lõi sáng + viền mực, tự viết ra trong 0,32 giây; chỗ bắt đầu là đồng giấy in dấu chân mèo, cuối nét hất thành mũi tên, đốm sao chạy đúng chiều vẽ, vòng phép mờ xoay sau nét. Ngón tay lần tới đâu nét hóa vàng tới đó.
+  - **Ngón tay:** 1 dải sáng liền màu chiêu, lõi trắng, sao ở đầu ngón tay, tàn sao rơi dọc đường; nhấc tay thì cháy dần từ đuôi. Săn quái chỉ kéo đuôi ngắn vì nét chính nằm trên đất (nét trên đất cũng thành dải liền). Đọc ra hình nào thì đuôi ngả màu hình đó.
+  - **Vẽ trúng:** ấn mẫu bừng vàng, vòng phép bung, sao văng. **Vuốt né:** 3 làn gió cong.
+  - **Chi phí:** mỗi lớp 1 lưới + 1 tấm ảnh 512 × 256 vẽ bằng code, vật liệu UI sẵn có (không shader mới). Ảnh: `Docs/art/39_net_sang_ra_chieu.jpg`.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

@@ -126,6 +126,7 @@ namespace PawAI.Battle.View
             _input = new LegacyPointerInput();
             _layer = GestureLayer.Create(transform);
             _layer.SetColor(line);
+            _layer.ShortTail();
             _hud.Big(o.Code + " · " + o.Title, TitleSeconds);
             _count = new FightCountdown(TitleSeconds);
             if (_tut == null || (_session.Plan.Goal != HuntGoal.Clear && _session.Plan.Goal != HuntGoal.Boss))

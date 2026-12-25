@@ -242,6 +242,62 @@ namespace PawAI.Core.Unity
             _nowArcs.Add(a);
         }
 
+        private struct Band
+        {
+            public int From, Count;
+            public float Width, Opacity;
+            public Color Color;
+        }
+
+        private readonly List<Band> _bands = new List<Band>();
+        private readonly List<Vector3> _bandPts = new List<Vector3>();
+
+        /// <summary>
+        /// 1 dải sáng LIỀN nằm trên mặt đất theo đường gấp khúc, chỉ frame này: mép mềm, 2 đầu thon, góc quay không hở và không chồng thành hạt
+        /// (khác vẽ từng đoạn vệt gối đầu nhau). Các điểm nên cách nhau đều đều.
+        /// </summary>
+        public void DrawBand(List<Vector3> p, float width, Color color, float opacity)
+        {
+            if (!Ready || p.Count < 2 || width <= 0.005f || _bands.Count >= 16 || _bandPts.Count + p.Count > 2000) return;
+            foreach (Vector3 v in p)
+                if (!Finite(v)) return;
+            _bands.Add(new Band { From = _bandPts.Count, Count = p.Count, Width = width, Opacity = opacity, Color = color });
+            _bandPts.AddRange(p);
+        }
+
+        private void AddBand(in Band d)
+        {
+            CellUv(GlowShape.Streak, out float u0, out float u1, out float v0, out float v1);
+            float mid = (u0 + u1) * 0.5f;
+            var op = new Vector2(Mathf.Clamp01(d.Opacity), 0f);
+            int b = _verts.Count, last = d.Count - 1;
+            for (int i = 0; i <= last; i++)
+            {
+                Vector3 at = _bandPts[d.From + i], t = _bandPts[d.From + Mathf.Min(last, i + 1)] - _bandPts[d.From + Mathf.Max(0, i - 1)];
+                Vector3 side = Normalized(new Vector3(-t.z, 0f, t.x));
+                float k = last > 0 ? i / (float)last : 0f, thin = Mathf.Lerp(0.35f, 1f, Mathf.Clamp01(k / 0.16f)) * Mathf.Lerp(0.6f, 1f, Mathf.Clamp01((1f - k) / 0.08f));
+                side *= d.Width * 0.5f * thin;
+                _verts.Add(at + side);
+                _verts.Add(at - side);
+                _uvs.Add(new Vector2(mid, v1));
+                _uvs.Add(new Vector2(mid, v0));
+                Color c = d.Color;
+                c.a *= Mathf.Clamp01(0.25f + k / 0.12f) * Mathf.Clamp01(0.25f + (1f - k) / 0.05f);
+                _cols.Add(c);
+                _cols.Add(c);
+                _opacity.Add(op);
+                _opacity.Add(op);
+                if (i == 0) continue;
+                int q = b + (i - 1) * 2;
+                _tris.Add(q);
+                _tris.Add(q + 1);
+                _tris.Add(q + 3);
+                _tris.Add(q);
+                _tris.Add(q + 3);
+                _tris.Add(q + 2);
+            }
+        }
+
         /// <summary>Xóa hết hạt (vd lúc rời màn đấu).</summary>
         public void Clear()
         {
@@ -249,6 +305,8 @@ namespace PawAI.Core.Unity
             _arcCount = 0;
             _nowArcs.Clear();
             _now.Clear();
+            _bands.Clear();
+            _bandPts.Clear();
         }
 
         // ------------------------------------------------------------------ hiệu ứng hay dùng
@@ -386,6 +444,9 @@ namespace PawAI.Core.Unity
                 { int f = _verts.Count; AddRibbon(new Ribbon { A = full, Age = 2e-3f }, camFwd); Guard(f); }
             }
             _nowArcs.Clear();
+            foreach (Band d in _bands) { int f = _verts.Count; AddBand(d); Guard(f); }
+            _bands.Clear();
+            _bandPts.Clear();
             foreach (Glow g in _now) { int f = _verts.Count; AddQuad(new Particle { G = g }, camRight, camUp, camFwd); Guard(f); }
             _now.Clear();
             _bodyCount = 0;

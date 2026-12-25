@@ -476,7 +476,7 @@ namespace PawAI.Battle.View
             _trace.Move(x, y);
             _gestures.Traced = _trace.Done;
             _gestures.Move(x, y, now);
-            _layer.Move(new Vector2(x, y) * h, _gestures.Drawing || _trace.Progress > 0.1f);
+            _layer.Move(new Vector2(x, y) * h);
         }
 
         /// <summary>Ngón tay đang ở trên lá bùa: kéo lên thì lá bùa đi theo; hóa ra đang vẽ / vuốt thì buông lá bùa, nét tính từ chỗ đặt tay.</summary>
