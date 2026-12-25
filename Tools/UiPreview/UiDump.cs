@@ -187,11 +187,30 @@ namespace UiPreview
         private static JArray Col(Color c) => new JArray(R(c.r), R(c.g), R(c.b), R(c.a));
         private static double R(float v) => Math.Round(Math.Clamp(v, 0f, 1f), 4);
 
+        /// <summary>Ảnh có sẵn trong Resources (icon màu): chép nguyên file, khỏi giải nén.</summary>
+        public static UnityEngine.Object LoadImage(string path, Type type)
+        {
+            string file = Path.Combine(AppContext.BaseDirectory, "../../../../../Assets/PawAI/Resources", path + ".png");
+            if (type != typeof(Texture2D) || !File.Exists(file)) return null;
+            byte[] b = File.ReadAllBytes(file);
+            int Int(int at) => b[at] << 24 | b[at + 1] << 16 | b[at + 2] << 8 | b[at + 3];
+            var t = new Texture2D(Int(16), Int(20), TextureFormat.RGBA32, false);
+            Ready[t] = file;
+            return t;
+        }
+
+        private static readonly Dictionary<Texture2D, string> Ready = new Dictionary<Texture2D, string>();
+
         private static string Sprite(Sprite s)
         {
             if (Files.TryGetValue(s.Tex, out string f)) return f;
             f = "sprites/s" + Files.Count + ".png";
             Files[s.Tex] = f;
+            if (Ready.TryGetValue(s.Tex, out string image))
+            {
+                File.Copy(image, Path.Combine(_dir, f), true);
+                return f;
+            }
             WritePng(Path.Combine(_dir, f), s.Tex.width, s.Tex.height, s.Tex.Pixels);
             return f;
         }

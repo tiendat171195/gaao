@@ -152,7 +152,7 @@ namespace PawAI.Battle.View
             _big = BattleUi.Outlined(_safe, "", 74, Prim.Hex("#FFE27A"), TextAnchor.MiddleCenter, 3.5f);
             Ui.Fit(_big, 32);
             Ui.Place(_big.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 360f), new Vector2(1040f, 130f));
-            _hintBox = BattleUi.Pill(_safe, new Vector2(0.5f, 0f), new Vector2(0f, 352f), new Vector2(980f, 92f), "Hint");
+            _hintBox = BattleUi.Pill(_safe, new Vector2(0.5f, 0f), new Vector2(0f, 432f), new Vector2(980f, 92f), "Hint");
             _hint = Ui.Fit(Ui.Label(_hintBox.rectTransform, "", 34, UiTheme.OnWood), 20);
             Ui.Stretch(_hint.rectTransform, 30f, 8f, 30f, 8f);
             _hintBox.gameObject.SetActive(false);

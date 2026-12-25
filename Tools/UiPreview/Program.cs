@@ -20,6 +20,8 @@ namespace UiPreview
         {
             _out = args.Length > 0 ? args[0] : "ui-out";
             _only = args.Skip(1).ToArray();
+            Resources.Loader = UiDump.LoadImage;
+            if (Environment.GetEnvironmentVariable("SKILL") == "B") PawAI.Battle.View.SkillFace.Look = PawAI.Battle.View.SkillFaceLook.Medal;   // xem thử kiểu ô chiêu kia
             Directory.CreateDirectory(_out);
             foreach (string f in Directory.GetFiles(_out, "*.json")) File.Delete(f);
             if (Directory.Exists(Path.Combine(_out, "3d")))

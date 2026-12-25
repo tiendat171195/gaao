@@ -194,6 +194,38 @@ namespace PawAI.Core.Unity
         }
     }
 
+    /// <summary>Bay từ chỗ `From` (lệch so với chỗ đứng) về đúng chỗ, vừa bay vừa lớn lên: nút menu bung ra, kệ trượt lên.</summary>
+    public sealed class UiSlide : MonoBehaviour
+    {
+        public Vector2 From;
+        public float Delay, Duration = 0.3f, Small = 1f;
+        private Vector2 _home;
+        private float _t;
+
+        /// <summary>Gọi sau khi đã đặt chỗ đứng + các số ở trên.</summary>
+        public void Begin()
+        {
+            _home = ((RectTransform)transform).anchoredPosition;
+            _t = 0f;
+            Apply(0f);
+        }
+
+        private void Update()
+        {
+            _t += Time.unscaledDeltaTime;
+            float k = Mathf.Clamp01((_t - Delay) / Mathf.Max(0.01f, Duration));
+            Apply(k);
+            if (k >= 1f) enabled = false;
+        }
+
+        private void Apply(float k)
+        {
+            float e = UiPop.EaseOutBack(k);
+            ((RectTransform)transform).anchoredPosition = _home + From * (1f - e);
+            transform.localScale = Vector3.one * (k <= 0f && Small < 1f ? 0f : Small + (1f - Small) * e);
+        }
+    }
+
     /// <summary>Hiện nảy: phóng từ `From` lên 1 (vượt nhẹ rồi về) + hiện dần. Dùng cho thẻ, nút, chữ thưởng.</summary>
     public sealed class UiPop : MonoBehaviour
     {
@@ -738,13 +770,23 @@ namespace PawAI.Core.Unity
                               new Color(0.24f, 0.13f, 0.06f, 0.85f), -3f);
             Stretch(t.rectTransform, left, 8f, Mathf.Max(right, 46f), 6f);
             Image sprig = Img(sign, UiSprites.Sprig(), Color.white, "Sprig");
-            Place(sprig.rectTransform, new Vector2(0f, 1f), new Vector2(34f, -6f), new Vector2(125f, 100f));
+            Place(sprig.rectTransform, new Vector2(0f, 1f), new Vector2(12f, 2f), new Vector2(112f, 90f));
             return t;
         }
+
+        /// <summary>Hình màu to hơn đĩa cùng chỗ bao nhiêu lần.</summary>
+        public const float ArtScale = 1.32f;
 
         /// <summary>Đĩa icon: strong = mật ong đậm có viền (đầu đề, chip gỗ), không thì mật ong nhạt (hàng trong thẻ giấy). Icon nâu.</summary>
         public static Image Disc(Transform parent, UiIcon icon, float size, Vector2 anchor, Vector2 pos, bool strong = false, bool on = true)
         {
+            Sprite art = UiArt.Get(icon);
+            if (art != null)   // có hình màu: miếng dán to, không cần đĩa
+            {
+                Image pic = Img(parent, art, on ? Color.white : new Color(1f, 1f, 1f, 0.45f), "Art");
+                Place(pic.rectTransform, anchor, pos, new Vector2(size * ArtScale, size * ArtScale));
+                return pic;
+            }
             Image rim = Img(parent, UiSprites.Dot(), !on ? UiTheme.PaperDeep : strong ? UiTheme.AccentDeep : Prim.Hex("#E8B867"), "Disc");
             Place(rim.rectTransform, anchor, pos, new Vector2(size, size));
             Image face = Img(rim.rectTransform, UiSprites.Dot(), !on ? UiTheme.PaperOff : strong ? UiTheme.Accent : UiTheme.Honey, "Face");

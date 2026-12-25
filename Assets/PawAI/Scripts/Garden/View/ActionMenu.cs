@@ -33,7 +33,10 @@ namespace PawAI.Garden.View
             }
         }
 
-        private const float PanelW = 500f, RowH = 104f, RowGap = 10f, Pad = 28f, Lift = 20f;
+        /// <summary>Cách menu hiện ra: nút tròn bung quanh nút chân mèo, hoặc kệ gỗ trượt lên từ đáy màn.</summary>
+        public enum MenuLook { Fan, Shelf }
+
+        public static MenuLook Look = MenuLook.Shelf;
 
         private static ActionMenu _instance;
         private RectTransform _root, _panel, _anchor;
@@ -79,75 +82,140 @@ namespace PawAI.Garden.View
             _root = Ui.Node(_canvas.transform, "Menu");
             _root.anchorMin = _root.anchorMax = new Vector2(0.5f, 0.5f);
             _root.sizeDelta = Vector2.zero;
-            float h = Pad * 2f + items.Count * RowH + (items.Count - 1) * RowGap;
-            _panel = Ui.Node(_root, "Panel");
-            _panel.anchorMin = _panel.anchorMax = new Vector2(0.5f, 0.5f);
-            _panel.pivot = new Vector2(1f, 0f);
-            _panel.sizeDelta = new Vector2(PanelW, h);
-            Ui.Sheet(_panel, 44f);   // nhận chạm: khe giữa các hàng không lọt xuống vườn
+            if (Look == MenuLook.Fan) BuildFan(items);
+            else BuildShelf(items);
+            Follow();
+        }
+
+        /// <summary>Nút tròn vành gỗ bung ra 2 vòng cung quanh nút chân mèo: 3 việc hay làm ở vòng trong, còn lại vòng ngoài.</summary>
+        private void BuildFan(IList<Item> items)
+        {
+            Image shade = Ui.Img(_root, UiSprites.SoftGlow(), new Color(0.12f, 0.07f, 0.03f, 0.62f), "Shade");   // cảnh sau tối nhẹ quanh góc cho dễ đọc
+            Ui.Place(shade.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-120f, 160f), new Vector2(2100f, 2100f));
+            shade.gameObject.AddComponent<UiFade>().Speed = 6f;
+            int inner = Mathf.Min(3, items.Count), outer = items.Count - inner;
             for (int i = 0; i < items.Count; i++)
             {
-                Item it = items[i];
-                int fromBottom = items.Count - 1 - i;   // việc đầu danh sách nằm trên cùng (xa ngón cái nhất là việc ít dùng: hòm thư cuối, sát nút)
-                RectTransform row = Ui.Node(_panel, "Item" + i);
-                row.anchorMin = row.anchorMax = new Vector2(0.5f, 0f);
-                row.pivot = new Vector2(0.5f, 0f);
-                row.sizeDelta = new Vector2(PanelW - Pad * 2f, RowH);
-                row.anchoredPosition = new Vector2(0f, Pad + fromBottom * (RowH + RowGap));
-                Ui.ShadowFor(row, 30f, 0.2f, 5f);
-                Image edge = Ui.Rounded(row, it.Highlight ? UiTheme.LeafDeep : Prim.Hex("#CDA36C"), 30f, "Edge");
-                Ui.Stretch(edge.rectTransform);
-                edge.raycastTarget = true;
-                Image face = Ui.Rounded(row, it.Highlight ? UiTheme.Leaf : UiTheme.Card, 27f, "Face");
-                face.sprite = UiSprites.Bevel();
-                Ui.Stretch(face.rectTransform, 3f, 8f, 3f, 3f);
-                Color ink = it.Highlight ? UiTheme.TextOn(UiStyle.Mint) : UiTheme.Ink;
-                float d = RowH - 28f;
-                Ui.Disc(face.rectTransform, it.Icon, d, new Vector2(0f, 0.5f), new Vector2(12f + d * 0.5f, 0f));
-                Text label = Ui.Fit(Ui.Label(face.rectTransform, it.Label, 36, ink, TextAnchor.MiddleLeft, true), 22);
-                Ui.Stretch(label.rectTransform, 12f + d + 22f, 0f, 56f, 0f);
-                if (it.Badge) Ui.Badge(face.rectTransform, "!", new Vector2(1f, 0.5f), new Vector2(-38f, 0f), 40f);
+                bool near = i < inner;
+                int n = near ? inner : outer, at = near ? new[] { 1, 0, 2 }[i] : i - inner;
+                float a = Mathf.Lerp(174f, 94f, n > 1 ? at / (n - 1f) : 0.5f) * Mathf.Deg2Rad, r = near ? 330f : 615f;
+                RectTransform cell = Ui.Node(_root, "Item" + i);
+                Ui.Place(cell, new Vector2(0.5f, 0.5f), new Vector2(Mathf.Cos(a) * r, Mathf.Sin(a) * r), new Vector2(200f, 220f));
+                Image rim = Ui.Img(cell, UiSprites.SoftGlow(), new Color(0.12f, 0.06f, 0.02f, 0.7f), "Shadow");
+                Ui.Place(rim.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -96f), new Vector2(210f, 210f));
+                Image face = Ui.Img(cell, UiSprites.Dot(), items[i].Highlight ? Prim.Hex("#D9EDB4") : UiTheme.Paper, "Face");
+                Ui.Place(face.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -86f), new Vector2(156f, 156f));
+                Image hoop = Ui.Img(face.rectTransform, UiSprites.Hoop(), Color.white, "Hoop");
+                Ui.Stretch(hoop.rectTransform, -8f, -8f, -8f, -8f);
+                Ui.Disc(face.rectTransform, items[i].Icon, 104f, new Vector2(0.5f, 0.5f), new Vector2(0f, 8f));
+                Tag(cell, items[i], new Vector2(0f, 26f), Mathf.Clamp(items[i].Label.Length * 19f + 44f, 120f, 210f));
+                if (items[i].Badge) Ui.Badge(cell, "!", new Vector2(1f, 1f), new Vector2(-34f, -30f), 46f);
+                Press(cell, face, items[i]);
+                var fly = cell.gameObject.AddComponent<UiSlide>();
+                fly.From = -cell.anchoredPosition;
+                fly.Delay = 0.03f * i;
+                fly.Small = 0.3f;
+                fly.Begin();
+            }
+        }
+
+        /// <summary>Kệ gỗ 2 tầng trượt lên từ đáy: đồ vật đứng trên ván, tên khắc ở mặt ván. Ô cuối là nút chân mèo để cất kệ.</summary>
+        private void BuildShelf(IList<Item> items)
+        {
+            const int Cols = 4;
+            const float W = 1052f, Row = 268f, Side = 34f, Plank = 66f;
+            int rows = (items.Count + Cols) / Cols;   // thêm 1 ô cất kệ
+            float h = rows * Row + 62f;
+            _root.anchorMin = _root.anchorMax = new Vector2(0.5f, 0f);
+            _root.anchoredPosition = Vector2.zero;
+            _panel = Ui.Node(_root, "Panel");
+            _panel.anchorMin = _panel.anchorMax = new Vector2(0.5f, 0f);
+            _panel.pivot = new Vector2(0.5f, 0f);
+            _panel.anchoredPosition = new Vector2(0f, 16f);
+            _panel.sizeDelta = new Vector2(W, h);
+            Ui.Sheet(_panel, 48f, UiTheme.PaperDeep);
+            Image sprig = Ui.Img(_panel, UiSprites.Sprig(), Color.white, "Sprig");
+            Ui.Place(sprig.rectTransform, new Vector2(0f, 1f), new Vector2(44f, -14f), new Vector2(150f, 120f));
+            for (int r = 0; r < rows; r++)
+            {
+                RectTransform plank = Ui.Node(_panel, "Plank" + r);
+                Ui.Place(plank, new Vector2(0.5f, 0f), new Vector2(0f, 26f + Plank * 0.5f + (rows - 1 - r) * Row), new Vector2(W - 12f, Plank));
+                Ui.ShadowFor(plank, 16f, 0.4f, 12f);
+                Ui.Board(plank, 16f);
+            }
+            float cell = (W - Side * 2f) / Cols;
+            for (int i = 0; i <= items.Count; i++)
+            {
+                bool back = i == items.Count;
+                Item it = back ? new Item("Cất kệ", UiIcon.Paw, null) : items[i];
+                int r = i / Cols, c = back ? Cols - 1 : i % Cols;
+                RectTransform box = Ui.Node(_panel, "Item" + i);
+                Ui.Place(box, new Vector2(0f, 0f), new Vector2(Side + cell * (c + 0.5f), 26f + (rows - 1 - r) * Row + Row * 0.5f - 8f), new Vector2(cell - 8f, Row - 10f));
+                Image foot = Ui.Img(box, UiSprites.SoftGlow(), new Color(0.24f, 0.12f, 0.04f, 0.6f), "Foot");
+                Ui.Place(foot.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 72f), new Vector2(210f, 50f));
+                Image pic;
+                if (back) pic = Ui.Disc(box, it.Icon, 124f, new Vector2(0.5f, 0f), new Vector2(0f, 132f), true);
+                else pic = Ui.Disc(box, it.Icon, 138f, new Vector2(0.5f, 0f), new Vector2(0f, 158f));
+                if (it.Highlight || back) Tag(box, it, new Vector2(0f, 29f), cell - 26f);
                 else
                 {
-                    Image chev = Ui.Icon(face.rectTransform, UiIcon.Chevron, it.Highlight ? ink : Prim.Hex("#B98A54"), 28f);
-                    Ui.Place(chev.rectTransform, new Vector2(1f, 0.5f), new Vector2(-34f, 0f), new Vector2(28f, 28f));
+                    Text t = Ui.Shadowed(Ui.Fit(Ui.Label(box, it.Label, 35, UiTheme.OnWood, TextAnchor.MiddleCenter, true), 20), new Color(0.22f, 0.11f, 0.04f, 0.9f), -3f);
+                    Ui.Place(t.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 31f), new Vector2(cell - 14f, 50f));
                 }
-                var b = row.gameObject.AddComponent<Button>();
-                b.targetGraphic = face;
-                b.transition = Selectable.Transition.None;
-                var press = row.gameObject.AddComponent<UiPress>();
-                press.Face = face.rectTransform;
-                press.Depth = 5f;
-                press.Inset = 3f;
-                Action act = it.Act;
-                b.onClick.AddListener(() =>
-                {
-                    PawAI.Core.Unity.Sfx.Play(PawAI.Core.Audio.SoundId.UiTap, 0.3f);
-                    Close();
-                    act?.Invoke();
-                });
+                if (it.Badge) Ui.Badge(box, "!", new Vector2(1f, 1f), new Vector2(-48f, -34f), 48f);
+                Press(box, pic, it);
+                if (back) continue;
+                var hop = pic.gameObject.AddComponent<UiSlide>();   // đồ vật rơi xuống ván sau khi kệ lên
+                hop.From = new Vector2(0f, 70f);
+                hop.Delay = 0.12f + 0.03f * i;
+                hop.Small = 0.7f;
+                hop.Begin();
             }
-            var pop = _panel.gameObject.AddComponent<UiPop>();
-            pop.From = 0.9f;
-            Follow();
+            var up = _panel.gameObject.AddComponent<UiSlide>();
+            up.From = new Vector2(0f, -h - 40f);
+            up.Duration = 0.34f;
+            up.Begin();
+        }
+
+        /// <summary>Bảng tên nhỏ: ván gỗ, việc nên làm lúc này thì màu lá.</summary>
+        private static void Tag(RectTransform cell, Item it, Vector2 pos, float w)
+        {
+            RectTransform tag = Ui.Node(cell, "Tag");
+            Ui.Place(tag, new Vector2(0.5f, 0f), pos, new Vector2(w, 52f));
+            if (it.Highlight)
+            {
+                Ui.Stretch(Ui.Rounded(tag, UiTheme.LeafDeep, 20f, "Edge").rectTransform);
+                Image f = Ui.Rounded(tag, UiTheme.Leaf, 18f, "Leaf");
+                f.sprite = UiSprites.Bevel();
+                Ui.Stretch(f.rectTransform, 3f, 6f, 3f, 3f);
+            }
+            else Ui.Board(tag, 15f);
+            Text t = Ui.Shadowed(Ui.Fit(Ui.Label(tag, it.Label, 32, UiTheme.OnWood, TextAnchor.MiddleCenter, true), 18), new Color(0.2f, 0.12f, 0.03f, 0.8f), -2.5f);
+            Ui.Stretch(t.rectTransform, 10f, 3f, 10f, 0f);
+        }
+
+        private void Press(RectTransform cell, Image face, Item it)
+        {
+            Image hit = Ui.Img(cell, null, Color.clear, "Hit");
+            Ui.Stretch(hit.rectTransform);
+            hit.raycastTarget = true;
+            var b = cell.gameObject.AddComponent<Button>();
+            b.targetGraphic = face;
+            b.transition = Selectable.Transition.None;
+            Action act = it.Act;
+            b.onClick.AddListener(() =>
+            {
+                PawAI.Core.Unity.Sfx.Play(PawAI.Core.Audio.SoundId.UiTap, 0.3f);
+                Close();
+                act?.Invoke();
+            });
         }
 
         /// <summary>Đặt gốc menu đúng tâm nút chân mèo; dịch tấm menu cho nằm gọn trong màn (chừa lề an toàn).</summary>
         private void Follow()
         {
-            if (_root == null || _anchor == null) return;
+            if (_root == null || _anchor == null || Look == MenuLook.Shelf) return;
             _root.position = _anchor.position;   // canvas phủ màn (Overlay): tọa độ thế giới = điểm ảnh màn hình, cùng tỉ lệ với HUD
-            float half = _anchor.rect.height * 0.5f;
-            float right = _anchor.rect.width * 0.5f;
-            Vector2 pos = new Vector2(right, half + Lift);
-            // giữ trong màn: mép trái tấm menu không lọt ra ngoài (tính theo đơn vị canvas)
-            float scale = _canvas.scaleFactor > 0f ? _canvas.scaleFactor : 1f;
-            float screenW = Screen.width / scale;
-            float leftEdge = _root.position.x / scale + pos.x - PanelW;
-            if (leftEdge < 24f) pos.x += 24f - leftEdge;
-            float rightEdge = _root.position.x / scale + pos.x;
-            if (rightEdge > screenW - 16f) pos.x -= rightEdge - (screenW - 16f);
-            _panel.anchoredPosition = pos;
         }
 
         private void LateUpdate()

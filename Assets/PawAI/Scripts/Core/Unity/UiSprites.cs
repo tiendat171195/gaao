@@ -176,6 +176,48 @@ namespace PawAI.Core.Unity
             return _bevel;
         }
 
+        /// <summary>Vành gỗ tròn (khoanh gỗ còn vỏ): ruột rỗng, bóng đổ nhẹ vào trong. Nút tròn của menu, ấn chiêu.</summary>
+        public static Sprite Hoop()
+        {
+            if (_hoop != null) return _hoop;
+            const int n = 256;
+            const float R = 125f, Band = 21f;
+            _hoop = Paint(n, n, (x, y) =>
+            {
+                float r = Mathf.Sqrt(x * x + y * y), a = Mathf.Atan2(y, x), edge = R + (Noise(a * 3.2f + 9f, 2f) - 0.5f) * 3f, d = edge - r;
+                if (d > Band) return new Color(0.3f, 0.16f, 0.06f, 0.34f * Mathf.Pow(Mathf.Clamp01(1f - (d - Band) / 16f), 2f));
+                float light = Mathf.Clamp(y / R, -1f, 1f), grain = Noise(a * 5f, d * 0.55f);
+                Color c = Color.Lerp(WoodMid, WoodPale, 0.4f + 0.32f * light + 0.4f * (grain - 0.5f));
+                c = Color.Lerp(c, new Color(0.97f, 0.82f, 0.6f), 0.5f * Mathf.Clamp01(1.2f - Mathf.Abs(d - 8f) * 0.45f) * Mathf.Clamp01(0.3f + light));
+                c = Color.Lerp(c, WoodDark, Mathf.Clamp01(1.9f - Mathf.Abs(d - 1.6f) * 0.6f));
+                c = Color.Lerp(c, WoodDark, 0.8f * Mathf.Clamp01(1.4f - Mathf.Abs(d - Band + 0.8f) * 0.7f));
+                c.a = Mathf.Clamp01(d + 0.5f);
+                return c;
+            }, Vector4.zero);
+            return _hoop;
+        }
+
+        /// <summary>Lá bùa giấy: mép xé tay, sậm dần ra mép, 1 nét khung mảnh bên trong. Thẻ chiêu.</summary>
+        public static Sprite Talisman()
+        {
+            if (_talisman != null) return _talisman;
+            const int w = 220, h = 256;
+            _talisman = Paint(w, h, (x, y) =>
+            {
+                float torn = (Noise(x * 0.055f + 3f, y * 0.055f + 8f) - 0.5f) * 7f + (Noise(x * 0.2f, y * 0.2f) - 0.5f) * 1.6f;
+                float d = -RoundBox(x, y, w * 0.5f - 5f, h * 0.5f - 5f, 16f) + torn, fold = Noise(x * 0.02f + 5f, y * 0.05f);
+                Color c = Color.Lerp(new Color(1f, 0.965f, 0.875f), new Color(0.93f, 0.82f, 0.62f), Mathf.Clamp01(1f - d / 34f) * 0.75f + (fold - 0.5f) * 0.25f);
+                c = Color.Lerp(c, new Color(0.62f, 0.42f, 0.22f), Mathf.Clamp01(1.5f - Mathf.Abs(d - 1.4f) * 0.6f));
+                float line = -RoundBox(x, y, w * 0.5f - 18f, h * 0.5f - 18f, 8f);
+                c = Color.Lerp(c, new Color(0.72f, 0.5f, 0.28f), 0.5f * Mathf.Clamp01(1.3f - Mathf.Abs(line) * 0.8f));
+                c.a = Mathf.Clamp01(d + 0.5f);
+                return c;
+            }, Vector4.zero);
+            return _talisman;
+        }
+
+        private static Sprite _hoop, _talisman;
+
         /// <summary>Tấm biển gỗ có vân chạy ngang (9 mảnh, lề <see cref="BoardBorder"/>): đầu đề thẻ, chip trên HUD, dòng báo nhanh.</summary>
         public static Sprite Board()
         {
@@ -245,7 +287,7 @@ namespace PawAI.Core.Unity
         }
 
         /// <summary>Nhiễu mượt 0..1 (không dùng Mathf.PerlinNoise để máy nào cũng ra đúng 1 hình).</summary>
-        private static float Noise(float x, float y)
+        public static float Noise(float x, float y)
         {
             int ix = Mathf.FloorToInt(x), iy = Mathf.FloorToInt(y);
             float fx = x - ix, fy = y - iy;

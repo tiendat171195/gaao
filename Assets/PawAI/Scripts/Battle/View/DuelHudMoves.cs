@@ -14,7 +14,7 @@ namespace PawAI.Battle.View
     /// </summary>
     public sealed partial class DuelHud
     {
-        private const float CardW = 250f, CardH = 178f, CardGap = 11f, CardY = 16f + 150f + 20f + CardH * 0.5f;
+        private const float CardW = 246f, CardH = 224f, CardGap = 12f, CardY = 16f + 150f + 20f + CardH * 0.5f;
         private const int Lines = 30;
         private static readonly Color SwipeGold = Prim.Hex("#FFE27A"), DodgeBlue = Prim.Hex("#9BE7FF"), CardDark = new Color(0.179f, 0.104f, 0.059f, 0.82f);
         private static readonly Color[] ChainTone = { Color.white, Prim.Hex("#9BE7FF"), Prim.Hex("#7DE8A6"), Prim.Hex("#FFE27A"), Prim.Hex("#FF9F43"), Prim.Hex("#FF6BD6") };
@@ -23,9 +23,9 @@ namespace PawAI.Battle.View
         private sealed class Chip
         {
             public RectTransform Root;
-            public Image Back, Tint, Icon, Cooldown, Glow, Rim, Line, Flash;
+            public SkillFace Face;
+            public Image Icon, Cooldown, Glow, Rim, Flash;
             public Text Name, Lock;
-            public RuneGlyph Rune;
             public Color Tone;
             public bool Locked = true, Ready;
             public float Pop, Hit;
@@ -139,36 +139,17 @@ namespace PawAI.Battle.View
         {
             var c = new Chip { Tone = tone, Root = Ui.Node(_safe, "Chip" + i) };
             Ui.Place(c.Root, new Vector2(0.5f, 0f), new Vector2((i - 1.5f) * (CardW + CardGap), CardY), new Vector2(CardW, CardH));
-            c.Glow = Ui.Img(c.Root, UiSprites.SoftGlow(), Color.clear, "Glow");
-            Ui.Stretch(c.Glow.rectTransform, -60f, -60f, -60f, -60f);
-            c.Rim = Ui.Rounded(c.Root, RimColor, 39f, "Rim");
-            Ui.Stretch(c.Rim.rectTransform, -4f, -4f, -4f, -4f);
-            c.Back = Ui.Rounded(c.Root, CardDark, 35f, "Back");
-            Ui.Stretch(c.Back.rectTransform);
-            c.Tint = Ui.Img(c.Back.rectTransform, UiSprites.SoftGlow(), new Color(tone.r, tone.g, tone.b, 0.5f), "Tint");
-            Ui.Place(c.Tint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 24f), new Vector2(210f, 150f));
-            c.Rune = new RuneGlyph(c.Back.rectTransform, 88f, 10f, false, "Rune");
-            Ui.Place(c.Rune.Root, new Vector2(0.5f, 0.5f), new Vector2(0f, 26f), new Vector2(88f, 88f));
-            c.Icon = Ui.Icon(c.Back.rectTransform, UiIcon.Lock, new Color(1f, 1f, 1f, 0.5f), 58f);
-            Ui.Place(c.Icon.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 24f), new Vector2(58f, 58f));
-            c.Name = Ui.Outlined(Ui.Fit(Ui.Label(c.Back.rectTransform, "", 27, UiTheme.OnWood, TextAnchor.MiddleCenter, true), 13), new Color(0f, 0f, 0f, 0.5f), 1.8f);
-            Ui.Place(c.Name.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 37f), new Vector2(CardW - 20f, 38f));
-            c.Lock = Ui.Fit(Ui.Label(c.Back.rectTransform, "", 22, UiTheme.OnWoodSoft, TextAnchor.MiddleCenter, true), 11);
-            Ui.Place(c.Lock.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 37f), new Vector2(CardW - 20f, 34f));
-            c.Cooldown = Ui.Rounded(c.Root, new Color(0.074f, 0.043f, 0.024f, 0.62f), 35f, "Cooldown");
-            Ui.Stretch(c.Cooldown.rectTransform);
-            c.Cooldown.type = Image.Type.Filled;
-            c.Cooldown.fillMethod = Image.FillMethod.Vertical;
-            c.Cooldown.fillOrigin = 1;   // tối từ trên, rút dần lên
-            c.Cooldown.fillAmount = 0f;
-            Image track = Ui.Rounded(c.Root, new Color(1f, 1f, 1f, 0.14f), 4f, "Track");
-            Ui.Place(track.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(CardW - 70f, 8f));
-            c.Line = Ui.Rounded(track.rectTransform, tone, 4f, "Fill");
-            Ui.Stretch(c.Line.rectTransform);
-            c.Line.type = Image.Type.Filled;
-            c.Line.fillMethod = Image.FillMethod.Horizontal;
-            c.Flash = Ui.Rounded(c.Root, Color.clear, 35f, "Flash");
-            Ui.Stretch(c.Flash.rectTransform);
+            c.Root.localRotation = Quaternion.Euler(0f, 0f, SkillFace.Paper ? (1.5f - i) * 2.2f : 0f);
+            c.Face = new SkillFace(c.Root, SkillFace.Paper ? new Vector2(CardW - 26f, CardH) : new Vector2(CardW - 8f, CardH), tone, 28);
+            c.Glow = c.Face.Glow;
+            c.Rim = c.Face.Rim;
+            c.Cooldown = c.Face.Cooldown;
+            c.Flash = c.Face.Flash;
+            c.Name = c.Face.Name;
+            c.Icon = Ui.Icon(c.Root, UiIcon.Lock, new Color(1f, 1f, 1f, 0.75f), 62f);
+            Ui.Place(c.Icon.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 24f), new Vector2(62f, 62f));
+            c.Lock = Ui.Fit(Ui.Label(c.Root, "", 24, UiTheme.OnWood, TextAnchor.MiddleCenter, true), 11);
+            Ui.Place(c.Lock.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, SkillFace.Paper ? 42f : 25f), new Vector2(CardW - 40f, 34f));
             foreach (Graphic g in c.Root.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
             return c;
         }
@@ -180,8 +161,8 @@ namespace PawAI.Battle.View
         {
             Chip c = _chips[slot];
             c.Tone = tone;
-            c.Rune.Set(s, tone);
-            c.Line.color = tone;
+            c.Face.SetTone(tone);
+            c.Face.SetShape(s);
         }
 
         /// <summary>Thẻ `slot`: tên đòn, chưa mở (+ mở khi nào), phần hồi còn lại, ra được ngay.</summary>
@@ -194,9 +175,8 @@ namespace PawAI.Battle.View
             c.Name.text = locked ? "" : name;
             c.Lock.text = locked ? unlock : "";
             c.Icon.enabled = locked;
-            c.Rune.Visible = !locked;
+            c.Face.Glyph.gameObject.SetActive(!locked);
             c.Cooldown.fillAmount = locked ? 1f : Mathf.Clamp01(cooldown01);
-            c.Line.fillAmount = locked ? 0f : 1f - Mathf.Clamp01(cooldown01);
         }
 
         /// <summary>Vừa vẽ ra đòn này: thẻ chớp trắng, nảy lên.</summary>
@@ -288,11 +268,10 @@ namespace PawAI.Battle.View
                 float hot = ult ? 1f : link ? 0.75f : live ? 0.35f : 0f;
                 c.Root.localScale = Vector3.one * (1f + 0.14f * c.Pop * c.Pop + (ult ? 0.045f * glow : 0f));
                 Color rim = ult || link ? SwipeGold : c.Tone;
-                c.Rim.color = hot > 0f ? new Color(rim.r, rim.g, rim.b, ult || link ? 0.35f + 0.65f * glow : 0.6f) : RimColor;
+                c.Rim.color = hot > 0f ? new Color(rim.r, rim.g, rim.b, ult || link ? 0.35f + 0.65f * glow : SkillFace.Paper ? 0f : 0.7f) : Color.clear;
                 c.Glow.color = new Color(rim.r, rim.g, rim.b, ult ? 0.6f * glow : link ? 0.34f * glow : 0.55f * c.Pop);
-                c.Tint.color = new Color(c.Tone.r, c.Tone.g, c.Tone.b, c.Locked ? 0f : live ? 0.55f : 0.16f);
-                c.Rune.Alpha = live ? 1f : 0.42f;
-                c.Name.color = new Color(1f, 1f, 1f, live ? 1f : 0.6f);
+                c.Face.Light(live ? 1f : 0.5f, c.Locked ? 0f : live ? 0.8f : 0.1f);
+                c.Name.color = new Color(1f, 1f, 1f, live ? 1f : 0.75f);
                 c.Flash.color = new Color(1f, 1f, 1f, 0.75f * c.Hit * c.Hit);
             }
 

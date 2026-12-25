@@ -10,6 +10,56 @@ namespace PawAI.Core.Unity
         Moon, Sun, Play, Pause, Sparkle, Trophy, Sword, Shield, Flame, Plus, Info, Gift, Chat, Compass, Apple, Ball, Map, Up, Down, Camera,
         Fish, Bowl, Milk, Chevron,   // 17/12: khay đồ ăn chọn món (cá, tô hạt / cháo, sữa) + mũi tên hàng lựa chọn
         Skull, Crown, Chest, Tower,   // 22/12: bản đồ tháp (trùm, danh hiệu, rương, tầng cao nhất)
+        Feed, Outing, Train, Kibble, Pate, Porridge, Lantern, Firework, Medicine, Vitamin, Energy,   // 25/12: chỉ có hình màu (UiArt)
+    }
+
+    /// <summary>
+    /// Icon màu (25/12): chụp từ chính model đồ vật trong game rồi viền giấy như miếng dán (Tools/Blender/ui_icons.py), nằm ở Resources/UI/Icons.
+    /// Icon nào không có hình màu thì dùng nét 1 màu của <see cref="UiIcons"/>.
+    /// </summary>
+    public static class UiArt
+    {
+        private static readonly Dictionary<UiIcon, Sprite> Cache = new Dictionary<UiIcon, Sprite>();
+
+        private static string File(UiIcon i)
+        {
+            switch (i)
+            {
+                case UiIcon.Feed: case UiIcon.Bowl: return "feed";
+                case UiIcon.Ball: return "ball";
+                case UiIcon.Chat: return "chat";
+                case UiIcon.Outing: case UiIcon.Compass: return "out";
+                case UiIcon.Train: return "train";
+                case UiIcon.Book: return "diary";
+                case UiIcon.Mail: return "mail";
+                case UiIcon.Kibble: return "kibble";
+                case UiIcon.Fish: return "fish";
+                case UiIcon.Apple: return "apple";
+                case UiIcon.Milk: return "milk";
+                case UiIcon.Pate: return "pate";
+                case UiIcon.Porridge: return "porridge";
+                case UiIcon.Lantern: return "lantern";
+                case UiIcon.Firework: return "fire";
+                case UiIcon.Medicine: return "med";
+                case UiIcon.Vitamin: return "vita";
+                case UiIcon.Energy: return "energy";
+                case UiIcon.Bag: return "bag";
+                case UiIcon.Coin: return "coin";
+                case UiIcon.Gift: return "gift";
+                case UiIcon.Chest: return "chest";
+                default: return null;
+            }
+        }
+
+        /// <summary>Hình màu của icon, null nếu chưa có.</summary>
+        public static Sprite Get(UiIcon icon)
+        {
+            if (Cache.TryGetValue(icon, out Sprite s)) return s;
+            string f = File(icon);
+            Texture2D t = f == null ? null : Resources.Load<Texture2D>("UI/Icons/" + f);
+            s = t == null ? null : Sprite.Create(t, new Rect(0f, 0f, t.width, t.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, Vector4.zero);
+            return Cache[icon] = s;
+        }
     }
 
     /// <summary>

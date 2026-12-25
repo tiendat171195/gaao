@@ -4,6 +4,7 @@ using System.Linq;
 using PawAI.Core.Unity;
 using PawAI.Garden.View;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace UiPreview
 {
@@ -16,30 +17,46 @@ namespace UiPreview
         private const string GardenBack = "3d/vuon.png";
 
         /// <summary>Menu bám nút theo toạ độ màn (canvas Overlay), công cụ này không giả lập được: đặt tay đúng chỗ nút chân mèo.</summary>
-        private static void OpenMenu(RectTransform button, List<ActionMenu.Item> items)
+        private static void OpenMenu(RectTransform button)
         {
-            ActionMenu.Open(button, items);
+            foreach (Text t in UnityEngine.Object.FindObjectsByType<Text>(FindObjectsSortMode.None))   // gợi ý mấy lần đầu tắt khi menu mở (SceneFlow lo)
+                if (t.text.StartsWith("Chạm để chọn")) t.transform.parent.gameObject.SetActive(false);
+            ActionMenu.Open(button, new List<ActionMenu.Item>
+            {
+                new ActionMenu.Item("Cho ăn", UiIcon.Feed, null, true), new ActionMenu.Item("Chơi bóng", UiIcon.Ball, null), new ActionMenu.Item("Trò chuyện", UiIcon.Chat, null),
+                new ActionMenu.Item("Ra ngoài", UiIcon.Outing, null), new ActionMenu.Item("Tập & đấu", UiIcon.Train, null), new ActionMenu.Item("Nhật ký", UiIcon.Book, null),
+                new ActionMenu.Item("Hòm thư", UiIcon.Mail, null, false, true),
+            });
             ActionMenu menu = UnityEngine.Object.FindObjectsByType<ActionMenu>(FindObjectsSortMode.None)[0];
-            Field<RectTransform>(menu, "_root").anchoredPosition = new Vector2(Screen.CanvasW * 0.5f - 104f, 124f - Screen.CanvasH * 0.5f);
-            Field<RectTransform>(menu, "_panel").anchoredPosition = new Vector2(66f, 69f + 18f);
+            if (ActionMenu.Look == ActionMenu.MenuLook.Fan) Field<RectTransform>(menu, "_root").anchoredPosition = new Vector2(Screen.CanvasW * 0.5f - 104f, 124f - Screen.CanvasH * 0.5f);
             menu.enabled = false;
         }
 
         private static void GardenHuds()
         {
             Garden("vuon_hud", h => { });
-            Garden("vuon_menu", h => OpenMenu(h.MailButton, new List<ActionMenu.Item>
+            foreach (ActionMenu.MenuLook look in new[] { ActionMenu.MenuLook.Fan, ActionMenu.MenuLook.Shelf })
             {
-                new ActionMenu.Item("Cho ăn", UiIcon.Apple, null, true), new ActionMenu.Item("Chơi bóng", UiIcon.Ball, null), new ActionMenu.Item("Trò chuyện", UiIcon.Chat, null),
-                new ActionMenu.Item("Ra ngoài", UiIcon.Compass, null), new ActionMenu.Item("Tập & đấu", UiIcon.Sword, null), new ActionMenu.Item("Nhật ký", UiIcon.Book, null),
-                new ActionMenu.Item("Hòm thư", UiIcon.Mail, null, false, true),
-            }));
+                ActionMenu.Look = look;
+                string tag = look == ActionMenu.MenuLook.Fan ? "vuon_menuA" : "vuon_menuB";
+                Garden(tag, h => OpenMenu(h.MailButton));
+                Garden(tag + "phim", h =>   // phim lúc menu bung ra: 15 hình / giây
+                {
+                    UiDump.Write(_out, tag + "_f00", GardenBack);
+                    OpenMenu(h.MailButton);
+                    for (int i = 1; i < 14; i++)
+                    {
+                        UiDump.Write(_out, tag + "_f" + i.ToString("00"), GardenBack);
+                        UiDump.Run(1f / 20f, 1f / 20f);
+                    }
+                });
+            }
             Garden("vuon_quay", h => GardenUi.ShowChoice("Quầy hàng", "Bạn có 1250 Coin\nĐồ ăn trong túi: 4 bát hạt, 2 chén sữa",
                 new[] { "Thức ăn · hạt, cá, táo, sữa, pate, cháo", "Pháo hoa & đèn trời · đốt 1 lần cho bé xem", "Thuốc & vitamin · chữa bệnh, thêm sức", "Túi đồ · 3 loại món", "Thôi" },
-                i => { }, null, new[] { UiIcon.Bowl, UiIcon.Sparkle, UiIcon.Plus, UiIcon.Bag, UiIcon.Close }));
+                i => { }, null, new[] { UiIcon.Kibble, UiIcon.Lantern, UiIcon.Medicine, UiIcon.Bag, UiIcon.Close }));
             Garden("vuon_ke", h => GardenUi.ShowChoice("Thức ăn", "Bạn có 40 Coin · món nào cũng mua theo gói, cất trong túi đồ, cho ăn ở khay chòi ăn\nTúi hết đồ ăn mà hết tiền: khay vẫn có bát cứu đói (2 bát còn lại hôm nay)",
                 new[] { "Hạt · 5 bát · 20 Coin · no vừa, rẻ nhất · có 4", "Cá · 3 con · 30 Coin · no lâu, bé thích · có 0", "Táo · 4 quả · 24 Coin · ngọt, vui thêm · có 1", "Sữa · 3 chén · 27 Coin · đỡ khát · có 2", "Pate · 2 hộp · 60 Coin · no và khỏe · có 0 (thiếu Coin)", "Cháo · 2 tô · 45 Coin · dễ ăn lúc ốm · có 0 (thiếu Coin)", "Quay lại" },
-                i => { }, new[] { true, true, true, true, false, false, true }, new[] { UiIcon.Bowl, UiIcon.Fish, UiIcon.Apple, UiIcon.Milk, UiIcon.Fish, UiIcon.Bowl, UiIcon.Back }));
+                i => { }, new[] { true, true, true, true, false, false, true }, new[] { UiIcon.Kibble, UiIcon.Fish, UiIcon.Apple, UiIcon.Milk, UiIcon.Pate, UiIcon.Porridge, UiIcon.Back }));
             Garden("vuon_hoi", h => GardenUi.ShowChoice("Đèn trời", "Đốt ngay trong vườn cho bé xem?", new[] { "Đốt ngay", "Cất vào túi" }, i => { }, null, new[] { UiIcon.Flame, UiIcon.Bag }));
             Garden("vuon_3chon", h => GardenUi.ShowChoice("Ra ngoài với Mochi", "Trời đang nắng nhẹ, bé khỏe và vui.",
                 new[] { "Đi dạo · Đồi Cỏ và Suối", "Săn quái · chương 2, màn 3", "Thôi" }, i => { }));
