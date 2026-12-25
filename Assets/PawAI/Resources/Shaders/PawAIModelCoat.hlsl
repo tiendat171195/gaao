@@ -40,6 +40,8 @@ CBUFFER_START(UnityPerMaterial)
     half4 _EyeShape;
     half4 _EyeLook;
     float4 _EyeTurn;     // hướng đầu lúc này: quaternion toạ độ nghỉ → thế giới (SpeciesAvatar đặt mỗi khung)
+    float4 _EyeGaze;     // tâm mống mắt lệch trong khe mắt: mắt 0 (x, y), mắt 1 (x, y) — EyeGaze.cs
+    half4 _EyeLids;      // mí trên hạ, mí dưới đẩy lên (phần của nửa mắt), 0, 0
     half _EyeGlow;
     half _Close;
     float4 _NosePos;
@@ -57,6 +59,19 @@ CBUFFER_END
 half4 _PawAICineKey;    // rgb đèn chính, a = mức 0..1
 half4 _PawAICineRim;    // rgb viền sáng
 float4 _PawAICineDir;   // hướng tới đèn chính (thế giới)
+
+half4 _PawAIEvolve;    // lễ tiến hóa: rgb = màu ánh sáng của bé, a = mạnh bao nhiêu (0 = chưa đặt)
+
+// Bé sáng lên khi tiến hóa (_Flash 0..1): viền lông bắt sáng trước, ánh sáng dâng từ bàn chân lên tai rồi mới đầy. Đầy rồi vẫn còn khối
+// (trên sáng dưới dịu, viền rực) nên luôn nhận ra bé, không thành mảng trắng phẳng.
+half3 EvolveLight(half3 color, half height, float3 N, float3 V)
+{
+    if (_Flash < 0.002h) return color;
+    half3 tint = _PawAIEvolve.a > 0.01h ? _PawAIEvolve.rgb * _PawAIEvolve.a : half3(1.0h, 0.94h, 0.84h);
+    half rim = pow(1.0h - saturate((half)dot(N, V)), 2.0h), fill = saturate(_Flash * 1.55h - 0.55h * saturate(height));
+    half3 body = tint * (0.42h + 0.3h * (half)N.y) + color * (0.5h + tint * 0.5h);   // còn giữ mặt mũi, hoa văn dưới lớp sáng
+    return lerp(color, body, fill * fill) + tint * (rim * 1.5h * smoothstep(0.0h, 0.45h, _Flash));
+}
 
 half3 CineLight(half3 color, half3 albedo, float3 N, float3 V)
 {
@@ -191,6 +206,8 @@ half3 EyeFur(half3 albedo, float3 ck, float open, half fine, half furMask)
 {
     half band = (half)(smoothstep(-0.62, -0.16, open + (fine - 0.5) * 0.12) * step(abs(ck.z), 1.9)) * furMask;
     albedo = lerp(albedo, albedo * 1.22h + 0.03h, band * 0.75h);
+    // hốc mắt: lông sát mí chìm trong bóng, đậm hơn ở khoé trong — mắt nằm TRONG mặt chứ không dán lên
+    albedo *= 1.0h - (half)(smoothstep(-0.3, 0.0, open) * step(abs(ck.z), 1.9) * (0.34 - 0.16 * clamp(ck.x, -1.0, 1.0)));
     float2 d = ck.xy - float2(1.0, 0.04 + _EyeShape.z), dir = float2(0.96, -0.28);
     float along = clamp(dot(d, dir), 0.0, 1.05);
     half line1 = (half)(smoothstep(0.1, 0.0, length(d - dir * along) - 0.1 * (1.0 - along / 1.05) + (fine - 0.5) * 0.08) * step(abs(ck.z), 1.9));

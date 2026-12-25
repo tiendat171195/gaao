@@ -160,6 +160,12 @@ namespace PawAI.Garden
         public float WalkSpeed = 1.6f;
         public float RunSpeed = 3.4f;
         public float LeadSpeed = 4.2f;
+
+        /// <summary>
+        /// Bé càng nhỏ đi càng chậm (26/12, Dat: "di chuyển chân hơi nhanh, nhất là khi bé còn nhỏ"): mọi tốc độ trên nhân với số này.
+        /// Theo thứ tự Baby, Child, Teen, Adult, Ultimate.
+        /// </summary>
+        public float[] AgeSpeed = { 0.45f, 0.6f, 0.76f, 0.84f, 0.92f };
         public float ArriveDistance = 0.4f;
         public float WanderRadius = 5f;
         public float IdleMinSeconds = 2.5f;

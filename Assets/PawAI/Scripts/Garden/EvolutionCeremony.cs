@@ -16,8 +16,8 @@ namespace PawAI.Garden
 
     /// <summary>
     /// Đồng hồ lễ tiến hóa (C# thuần, có test). Dat: "làm thêm hiệu ứng tiến hóa khoảng 10s, xong sau đó mới thông báo".
-    /// 0–3s đốm sáng tụ về bé · 3–7,5s xoáy sáng quanh bé, bé nhấp nháy trắng nhanh dần · 7,5–8,6s chớp trắng (bé đổi hình ở giây 8,
-    /// lúc quả cầu sáng che kín) · 8,6–10s hiện hình mới, tia sáng bung ra. Hết 10s mới báo (Done), thẻ chúc mừng hiện sau đó.
+    /// 0–3s lụa sáng tụ về bé · 3–7,5s lụa cuốn quanh bé, cánh sen sáng mọc rồi dựng lên quanh bé, bé sáng dần theo nhịp thở · 7,5–8,6s sáng rực nhất (bé đổi hình
+    /// ở giây 8) · 8,6–10s hoa nở, hiện hình mới. Hết 10s mới báo (Done), thẻ chúc mừng hiện sau đó. Hình: <see cref="EvolutionBloom"/>.
     /// </summary>
     public sealed class EvolutionCeremony
     {
@@ -58,7 +58,8 @@ namespace PawAI.Garden
         }
 
         /// <summary>
-        /// Độ sáng trắng phủ lên bé (0..1): nhấp nháy chậm rồi nhanh dần trong đoạn xoáy, trắng hẳn lúc chớp, tắt dần lúc hiện hình mới.
+        /// Bé đang sáng bao nhiêu (0..1): thở sáng nhanh dần trong đoạn xoáy, sáng hẳn quanh giây 8, tắt dần lúc hiện hình mới.
+        /// Nhịp nhanh nhất dưới 3 lần / giây (26/12: trước tới 16 lần / giây, chớp gắt nhức mắt và không an toàn cho người nhạy với ánh chớp).
         /// </summary>
         public float WhiteAmount
         {
@@ -69,9 +70,9 @@ namespace PawAI.Garden
                     case CeremonyPhase.Gather: return 0.15f * PhaseProgress;
                     case CeremonyPhase.Spin:
                         float p = PhaseProgress;
-                        double cycles = 1.5 * (T - SpinAt) + 1.6 * (T - SpinAt) * (T - SpinAt);   // tần số tăng dần: 1,5 → ~16 nhịp/giây
+                        double cycles = 0.5 * (T - SpinAt) + 0.21 * (T - SpinAt) * (T - SpinAt);   // 0,5 → 2,4 nhịp/giây
                         float wave = 0.5f + 0.5f * (float)Math.Sin(cycles * Math.PI * 2.0);
-                        return Clamp01(0.2f + p * 0.5f + wave * (0.25f + 0.35f * p));
+                        return Clamp01(0.15f + p * 0.62f + wave * (0.12f + 0.14f * p));
                     case CeremonyPhase.Flash: return 1f;
                     case CeremonyPhase.Reveal: return 1f - PhaseProgress;
                     default: return 0f;

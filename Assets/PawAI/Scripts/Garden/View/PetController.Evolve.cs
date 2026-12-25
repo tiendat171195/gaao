@@ -8,8 +8,8 @@ namespace PawAI.Garden.View
 {
     /// <summary>
     /// Lễ tiến hóa ~10 giây (Dat: "hiện tại khi tiến hóa chỉ bấm vào xong hiện dialog, làm thêm hiệu ứng tiến hóa khoảng 10s, xong sau đó mới thông báo").
-    /// Chạm bé trong kén → bé đứng yên giữa vòng sáng, đốm sáng xoáy tụ, nhấp nháy trắng nhanh dần, chớp trắng che kín (bé lớn ở giây 8),
-    /// hiện hình mới + tia sáng bung ra; hết 10 giây mới báo EvolutionCeremonyDone để hiện thẻ "bé đã thành ...".
+    /// Chạm bé đang có vòng sáng chờ → bé đứng yên giữa vòng phép, lụa sáng cuốn quanh, hoa ánh sáng khép kín (bé lớn ở giây 8), hoa nở, hiện hình mới;
+    /// hết 10 giây mới báo EvolutionCeremonyDone để hiện thẻ "bé đã thành ...".
     /// </summary>
     public sealed partial class PetController
     {
@@ -21,14 +21,30 @@ namespace PawAI.Garden.View
         /// <summary>Đang làm lễ tiến hóa (chạm / kéo / gọi bé đều không làm gì).</summary>
         public bool InCeremony => _ceremony.Running;
 
+        private EvolutionReadyFx _ready;
+
+        /// <summary>Vòng sáng "đủ lớn rồi, chạm bé" bật / tắt; màu theo hệ bé sắp thành.</summary>
+        private void ShowReady(bool on)
+        {
+            _ready = EvolutionReadyFx.Attach(gameObject);
+            _ready.Set(on && !InCeremony, NextForm);
+        }
+
+        /// <summary>Hệ của bé sau lần lớn tới: lên Adult thì theo hướng đang nghiêng, lên Ultimate thì hệ đang có, còn nhỏ thì chưa có hệ.</summary>
+        private AdultForm NextForm =>
+            _evo == null ? AdultForm.None
+            : _evo.NextStage == EvolutionStage.Adult ? _evo.LeaningForm
+            : _evo.NextStage == EvolutionStage.Ultimate ? _evo.Form
+            : AdultForm.None;
+
         private bool TryStartCeremony()
         {
             if (_evo == null || !_evo.IsEvolutionPending || IsIll || _dead || !_ceremony.Start()) return false;
             if (_stroking) EndStroke();
             _ceremonyRevealed = false;
             _ceremonyFx = EvolutionCeremonyFx.Attach(gameObject);
-            _ceremonyFx.Begin(_evo.NextStage == EvolutionStage.Ultimate);
-            _fx.SetCocoon(false);   // kén tan ra thành vòng sáng của lễ
+            ShowReady(false);   // vòng chờ nhường chỗ cho vòng phép của lễ
+            _ceremonyFx.Begin(_evo.NextStage == EvolutionStage.Ultimate, NextForm);
             _brain.BeginPetting();   // đứng yên tận hưởng
             _bus?.Publish(new EvolutionCeremonyStarted());
             return true;
@@ -42,9 +58,8 @@ namespace PawAI.Garden.View
             _ceremonyFx?.Step(_ceremony, dt);
             if (step == CeremonyStep.Evolve)
             {
-                // quả cầu trắng đang che kín bé: đổi hình lúc này (PetEvolved → quầng sáng + dáng mới)
-                if (!(_evo != null && _evo.IsEvolutionPending && !IsIll && _evo.Evolve()))
-                    _fx.SetCocoon(_evo != null && _evo.IsEvolutionPending);   // không lớn được (vừa ốm...): kén hiện lại
+                // sáng lóa đang che bé: đổi hình lúc này (PetEvolved → dáng mới). Không lớn được (vừa ốm...): hết lễ vòng sáng chờ hiện lại
+                if (_evo != null && _evo.IsEvolutionPending && !IsIll) _evo.Evolve();
             }
             if (!_ceremonyRevealed && _ceremony.Phase == CeremonyPhase.Reveal)
             {
@@ -59,17 +74,16 @@ namespace PawAI.Garden.View
         private void FinishCeremony()
         {
             _ceremonyFx?.End();
+            ShowReady(!_dead && _evo != null && _evo.IsEvolutionPending);
             if (!_dead && _brain != null) _brain.EndPetting();
             _bus?.Publish(new EvolutionCeremonyDone());
         }
 
-        /// <summary>Thôi lễ giữa chừng (vào trận, thú mất, rời vườn). Chưa tới giây 8 thì bé vẫn ở trong kén, chạm lại để làm lễ.</summary>
+        /// <summary>Thôi lễ giữa chừng (vào trận, thú mất, rời vườn). Chưa tới giây 8 thì vòng sáng chờ hiện lại, chạm bé để làm lễ lại.</summary>
         private void CancelCeremony()
         {
             if (!_ceremony.Running) return;
-            bool evolved = _ceremony.Evolved;
             _ceremony.Cancel();
-            if (!evolved && _evo != null && _evo.IsEvolutionPending && _fx != null) _fx.SetCocoon(true);
             FinishCeremony();
         }
     }

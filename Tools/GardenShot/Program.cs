@@ -189,6 +189,12 @@ namespace GardenShot
                                 r.sharedMaterial = m;
                             }
                 Saturation = color.saturation.value;
+                string evolve = args.FirstOrDefault(q => q.StartsWith("-evolve="));   // lễ tiến hóa giữa vườn: xem EvolvePreview
+                if (evolve != null)
+                {
+                    EvolvePreview.Run(args[1], a, evolve.Substring(8), parent, cam, layout, cat);
+                    continue;
+                }
                 GardenDump.Write(args[1], a, focus, p[0] == "overview" ? 24f : 17f, 0.35f);
             }
             return 0;

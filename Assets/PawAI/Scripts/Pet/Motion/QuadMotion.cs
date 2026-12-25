@@ -388,11 +388,13 @@ namespace PawAI.Pet
             float legLen = Math.Max(0.05f, 0.5f * (FrontLen + BackLen));
             float runGoal = m > 0.05f ? Smooth(RunFrom, RunTo, _v * Clamp(LegRef / legLen, 0.85f, 1.9f)) : 0f;
             Run = Damp(Run, runGoal, 3f, dt);
-            _trot = Damp(_trot, m > 0.05f ? Smooth(1.3f, 1.75f, _v * Clamp(LegRef / legLen, 0.85f, 1.5f)) : 0f, 3f, dt);   // lon ton: 2 chân chéo nhau cùng bước, giữa đi và chạy
-            _hz = Lerp(WalkHz, RunHz, Run) * (0.6f + 0.4f * m) * (1f - 0.3f * Clamp01(Prowl));
-            // chân ngắn mà đi nhanh: chạm đất ngắn hơn + nhịp dày hơn, để sải chân vừa tầm mà bàn chân vẫn không trượt
-            _duty = Lerp(Lerp(0.64f, 0.5f, Smooth(2.5f, 6f, _v / legLen)) + 0.09f * _trot, 0.38f, Run);   // lon ton: chân bám đất lâu hơn chút, không lướt
-            _hz = Math.Max(_hz, _v * _duty / (Lerp(1.15f, 1.55f, Run) * legLen));
+// lon ton (2 chân chéo nhau cùng bước, giữa đi và chạy): đổi dáng theo tốc độ so với căn của chiều dài chân, như thú thật
+            _trot = Damp(_trot, m > 0.05f ? Smooth(0.6f, 0.95f, _v * MathF.Sqrt(Clamp(LegRef / legLen, 0.7f, 2.2f))) : 0f, 3f, dt);
+            // 26/12 (Dat: "di chuyển chân hơi nhanh, nhất là khi bé còn nhỏ"): sải dài ra chứ không guồng. Lon ton và chạy có lúc cả 4 chân rời đất nên 1 bước
+            // đi được xa hơn tầm với của chân; bé con chân 10 cm trước đây 3,7 bước / giây lúc đi, gần 8 lúc chạy
+            _duty = Lerp(Lerp(Lerp(0.64f, 0.56f, Smooth(2.5f, 6f, _v / legLen)), 0.48f, _trot), 0.32f, Run);
+            float natural = Lerp(WalkHz, RunHz, Run) * (0.6f + 0.4f * m) * (1f - 0.3f * Clamp01(Prowl));
+            _hz = Math.Max(natural, _v * _duty / (Lerp(Lerp(1.2f, 1.36f, _trot), 1.6f, Run) * legLen));   // bàn chân không trượt: quãng chạm đất vừa đúng tầm với
             if (m > 0.01f) Gait += dt * _hz;
             float ph = Gait * Tau;
             float walk = m * (1f - Run), run = m * Run, jog = walk * _trot;
@@ -401,7 +403,8 @@ namespace PawAI.Pet
             float easy = 1f / (1f + MathF.Pow(_hz / 2.1f, 2f)), glide = 1.6f * easy;   // 1,3 bước / giây ≈ như cũ; 2,3 ≈ còn 0,7; 4 ≈ 0,35
             // chạy cũng vậy: 3 nhịp / giây nảy đủ, bé con chân ngắn guồng 5 nhịp / giây thì nảy còn một nửa
             float bound = run * Math.Min(1f, 1.35f / (1f + MathF.Pow(_hz / 4.2f, 3f)));
-            GBob = -0.022f * LegH * walk * glide * (1f + 0.7f * jog) * (0.5f + 0.5f * MathF.Cos(2f * ph)) - 0.05f * LegH * bound * (0.5f + 0.5f * MathF.Cos(ph));
+            GBob = -0.022f * LegH * walk * glide * (1f + 0.7f * jog) * (0.5f + 0.5f * MathF.Cos(2f * ph)) - 0.05f * LegH * bound * (0.5f + 0.5f * MathF.Cos(ph))
+                   - LegH * (0.045f * jog + 0.05f * run);   // sải dài thì thân hạ thấp chút cho chân với tới đất
             GLeap = 0.12f * LegH * bound * Math.Max(0f, MathF.Sin(ph - 0.5f));
             GFlex = 16f * bound * MathF.Sin(ph);
             GPitch = 0.9f * walk * glide * MathF.Sin(2f * ph) + 5f * bound * MathF.Sin(ph + 1.2f);

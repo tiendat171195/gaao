@@ -36,6 +36,12 @@ namespace PawAI.Garden.View
         public void ServeMeal(FoodKind k, Vector3 at, Color? tint = null, bool record = true, string fruit = null) { }
     }
 
+    public static class ShadowRange
+    {
+        public static void Fit(Camera cam, float groundY) { }
+        public static void Reset() { }
+    }
+
     public sealed class WeatherView : MonoBehaviour
     {
         public WeatherNow Now;
@@ -79,6 +85,23 @@ namespace PawAI.Garden.View
             tm.text = text;
             tm.color = color;
             return tm;
+        }
+    }
+}
+
+namespace UnityEngine
+{
+    public sealed class ParticleSystemRenderer : Renderer { }
+
+    public readonly struct Plane
+    {
+        private readonly Vector3 _n, _p;
+        public Plane(Vector3 normal, Vector3 point) { _n = normal; _p = point; }
+        public bool Raycast(Ray ray, out float d)
+        {
+            float k = Vector3.Dot(ray.direction, _n);
+            d = Math.Abs(k) < 1e-6f ? 0f : Vector3.Dot(_p - ray.origin, _n) / k;
+            return d > 0f;
         }
     }
 }

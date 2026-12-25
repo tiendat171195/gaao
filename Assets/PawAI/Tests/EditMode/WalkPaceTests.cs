@@ -189,6 +189,22 @@ namespace PawAI.Tests
         }
 
         [Test]
+        public void LittleLegsWalkSlower_ButEveryAgeGetsHomeInTime()
+        {
+            float was = 0f;
+            foreach (EvolutionStage s in new[] { EvolutionStage.Baby, EvolutionStage.Child, EvolutionStage.Teen, EvolutionStage.Adult, EvolutionStage.Ultimate })
+            {
+                float v = WalkPace.Speed(s);
+                Assert.That(v, Is.GreaterThan(was), s + ": lớn hơn thì đi nhanh hơn");
+                was = v;
+                List<Trip> trips = Enumerable.Range(1, 25).Select(i => Go(i, PaceMood.Fine, _ => 0.5f, v)).ToList();
+                TestContext.Out.WriteLine($"{s}: {v:F2} m/s, {trips.Min(x => x.Minutes):F1}–{trips.Max(x => x.Minutes):F1} phút (tb {trips.Average(x => x.Minutes):F1})");
+                Assert.That(trips.All(x => x.Done), Is.True);
+                Assert.That(trips.Max(x => x.Minutes), Is.LessThan(11f), s.ToString());
+            }
+        }
+
+        [Test]
         public void TheGardenStaysOutOfSightOfTheWalk()
         {
             // cảnh đi dạo đặt cách vườn 720 m (WalkStage.WorldPos), máy nhìn xa 420 m: mép bản đồ phía vườn phải còn cách vườn hơn thế

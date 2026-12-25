@@ -186,7 +186,7 @@ namespace PawAI.Garden.View
             }
             float dt = Time.deltaTime;
             Vector3 head = avatar.HeadTop;
-            bool sleeping = _pet != null && _pet.IsSleeping;
+            bool sleeping = _pet != null && (_pet.IsSleeping || _pet.InCeremony);   // lễ tiến hóa: không che bé bằng bong bóng
             Vector3 right = _cam != null ? _cam.transform.right : Vector3.right;
             float zoom = _cam != null ? Mathf.Clamp(Vector3.Distance(_cam.transform.position, head) / RefDistance, 0.75f, 1.6f) : 1f;
 

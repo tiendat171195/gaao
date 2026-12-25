@@ -3,7 +3,7 @@
 // tạo bằng code (GlowFx: chấm mềm / vòng / vệt / sao 4 cánh trong 1 tấm). Trộn kiểu premultiplied (One, OneMinusSrcAlpha):
 // TEXCOORD1.x = độ đục của hạt — 0 = cộng sáng thuần (tia lửa, lõi), > 0 = che bớt nền phía sau (thân lửa cam,
 // nước xanh, khói tím tối) nên vẫn rõ màu trên nền trời sáng ban ngày. Cả màn chỉ 1 lần vẽ cho mọi hạt.
-// Phase 25: tấm texture 8×2 ô; kênh R = vùng "nóng" (lõi lưỡi lửa, mép vệt chém, lằn móng) → màu đẩy về trắng sáng
+// Phase 25: tấm texture 8×3 ô; kênh R = vùng "nóng" (lõi lưỡi lửa, mép vệt chém, lằn móng) → màu đẩy về trắng sáng
 // theo _Hot, nên vệt chém cam vẫn có lõi trắng chói như thật.
 // 22/12: TEXCOORD1.y = số mét mờ dần khi hạt chạm mặt sân cao _FloorY (0 = không): quầng nổ to khỏi bị mặt sân cắt thành đường thẳng.
 // Không nhận ánh sáng, không đổ bóng, không ghi chiều sâu.
