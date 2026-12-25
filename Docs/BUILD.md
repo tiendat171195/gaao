@@ -131,7 +131,7 @@ Muốn làm bằng tay (không dùng menu): **File ▸ Build Profiles** ▸ ch�
 - [ ] Chạm đất thú chạy tới; kéo đất để kéo camera; kéo thú để dắt; kéo táo từ khay ở chòi ăn để cho ăn.
 - [ ] Nút **DEV** bấm được. Dòng "Hình: ... fps" ở mục cuối bảng DEV: ghi lại số fps gửi tôi (mục tiêu 60, thấp hơn 30 là phải tối ưu).
 - [ ] Quầy hàng: mua bánh, xem quảng cáo giả 3 giây, mua phụ kiện / trang trí. Có tiếng "ting".
-- [ ] Chạm hình nộm ▸ Huấn luyện: màn hình xoay ngang, vuốt ra chiêu. Bấm Xong thì xoay lại dọc.
+- [ ] Nút chân mèo ▸ **Đấu trường**: sảnh có 2 thẻ 1vs1 và Leo tháp, bấm thẻ nào vào đúng thẻ đó.
 - [ ] Vuốt tắt hẳn app (đóng khỏi đa nhiệm) rồi mở lại: thú, Coin, đồ đã mua vẫn còn.
 
 ## 9. Lần sau lấy code mới
@@ -357,7 +357,6 @@ Plugin để bé **tự nghĩ bằng 1 LLM nhỏ chạy ngay trên điện tho�
 
 - Bảng DEV ▸ Đời sống ▸ **Viết nhật ký**, rồi DEV ▸ Bộ não ▸ **Ngẫm lại**. Chờ (lần đầu nạp model mất vài giây, ngẫm lại 1–3 phút trên máy tầm trung) → sổ tay ▸ Nhật ký có trang viết lại.
 - DEV ▸ **Nghĩ câu nói** rồi chạm bé vài lần: câu bé nói là câu AI nghĩ sẵn.
-- Sân tập ▸ Đấu hình nộm ▸ **Bé tự đánh**: giữa trận bé hô 1 câu + dòng "Bé tính: ..." đổi khi AI nghĩ xong chiến thuật.
 - Log cần gửi tôi: các dòng `[PawAI] Bộ não`, `Bé ngẫm lại`, `Tải model`, `Bộ não AI trên máy lỗi`.
 
 **4. Trước khi phát hành (bắt buộc):**

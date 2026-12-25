@@ -262,8 +262,8 @@ namespace PawAI.Garden
                     return "Bé ốm rồi! Cho ăn cháo, chạm 2 lần vào ổ để bé đắp chăn, chạm để lau người." +
                            (Features.Shop ? " Hoặc mua thuốc ở quầy hàng." : "");
                 case TipId.Shop: return "Quầy hàng ở góc trái phía trước vườn: đồ ăn cho khay, thuốc, vitamin, nước tăng lực, pháo hoa và đèn trời.";
-                case TipId.Training: return "Sân tập & đấu trường ở sân sau: chạm hình nộm, cổng hoặc biển gỗ để mở sảnh ▸ Tập luyện (học chiêu, đấu thử, Sổ chiêu)" + (Features.Pvp ? ", 1vs1" : "") + (Features.Tower ? ", Leo tháp" : "") + ".";
-                case TipId.Arena: return "Cổng đấu trường ở sân sau, sau sân tập: " + (Features.Pvp ? "đấu 1vs1 90 giây, thắng được Elo và Coin" : "") +
+                case TipId.Training: return "Sân sau có 3 hình nộm: chạm 2 lần vào nền đất ở đó để bé ra đấm, tập Sức mạnh.";
+                case TipId.Arena: return "Cổng đấu trường ở sân sau, sau 3 hình nộm: " + (Features.Pvp ? "đấu 1vs1 90 giây, thắng được Elo và Coin" : "") +
                                          (Features.Pvp && Features.Tower ? ", hoặc " : "") + (Features.Tower ? "leo tháp 100 tầng" : "") + ".";
                 case TipId.Dig: return "Ụ đất có dấu X lấp lánh là kho báu! Chạm vào để bé chạy tới đào. Mỗi ngày có kho báu mới.";
                 case TipId.Daily: return "Hòm thư cạnh cổng vườn (góc phải phía trước) có quà mỗi ngày" +

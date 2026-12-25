@@ -383,8 +383,7 @@ namespace PawAI.App
             CombatMemory m = b.Combat;
             rows.Add(BookRow.Head("Cách đánh " + name + " học từ bạn"));
             rows.Add(BookRow.Line(BrainRules.StyleLine(m)));
-            rows.Add(BookRow.Line("Đã xem bạn đánh " + m.Fights + " trận · tự đánh " + m.AutoFights + " trận (thắng " + m.AutoWins + "). " +
-                                  "Đấu hình nộm có nút \"Bé tự đánh\": bé đánh theo cách đã học, Coin thắng còn một nửa.", true));
+            rows.Add(BookRow.Line("Đã xem bạn đánh " + m.Fights + " trận · tự đánh " + m.AutoFights + " trận (thắng " + m.AutoWins + ").", true));
             for (int i = m.Recent.Count - 1; i >= 0; i--) rows.Add(BookRow.Line(BrainRules.FightLine(m.Recent[i])));
             if (_services.TryGet(out MindHost mind))
             {

@@ -134,7 +134,7 @@ namespace PawAI.Walk.View
             Ui.Place(stamp.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 46f), new Vector2(440f, 34f));
 
             // nút X to, nằm hẳn trên góc tấm (dựng sau cùng để không bị ảnh che)
-            Button close = Ui.IconButton(_card, UiIcon.Close, UiStyle.Sun, 92f, "Close");
+            Button close = Ui.IconButton(_card, UiIcon.Close, UiStyle.Light, 92f, "Close");
             Ui.Place((RectTransform)close.transform, new Vector2(1f, 1f), new Vector2(-26f, -20f), new Vector2(92f, 98f));
             close.onClick.AddListener(Dismiss);
 

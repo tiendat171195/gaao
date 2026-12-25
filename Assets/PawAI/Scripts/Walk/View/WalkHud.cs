@@ -92,7 +92,7 @@ namespace PawAI.Walk.View
             Tag(_urge, "Giục bé");
 
             // ngồi nghỉ: chỉ hiện khi gần ghế / chỗ ngắm cảnh (không bao giờ cùng lúc với ngã rẽ nên dùng chung khoảng dưới chân bé, không che bé)
-            _rest = Ui.Button(_chrome, "Ngồi nghỉ", UiStyle.Sun, new Vector2(430f, 124f), UiIcon.Pause, 34, -1f, "Rest");
+            _rest = Ui.Button(_chrome, "Ngồi nghỉ", UiStyle.Mint, new Vector2(430f, 124f), UiIcon.Pause, 34, -1f, "Rest");
             Ui.Place((RectTransform)_rest.transform, new Vector2(0.5f, 0f), new Vector2(0f, 425f), new Vector2(430f, 124f));
             _restGroup = _rest.gameObject.AddComponent<CanvasGroup>();
             _restGroup.alpha = 0f;

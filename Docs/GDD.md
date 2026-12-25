@@ -1249,7 +1249,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Chất liệu (`UiTheme`, `UiSprites`, `Ui` trong `Core/Unity`):** thẻ = giấy kem trong khung gỗ, tiêu đề = tấm biển gỗ có cành lá; thứ nằm trên cảnh 3D (tên bé, Coin, thanh máu, đầu bản đồ tháp) = ván gỗ; dòng nhắc = gỗ sẫm hơi trong. Nút chính màu lá, việc cần chú ý + vào trận màu mật ong, nút phụ gỗ nhạt, đóng / hủy giấy trắng. Đỏ gạch chỉ cho cảnh báo.
   - **Chữ:** Grandstander 600 / 800 (OFL, `Docs/FONT_LICENSES.md`), đủ dấu tiếng Việt, khung dòng 1,34 em. Chữ trên giấy màu mực nâu, chữ trên gỗ màu kem.
   - **Icon màu (`UiArt`, `Resources/UI/Icons/*.png`):** phần lớn chụp từ chính model trong vườn (tô hạt, hòm thư, biển chỉ đường, hình nộm…), còn lại thổi phồng từ icon nét. `Ui.Disc` / `Ui.Art` tự dùng hình màu nếu có, không có thì về icon nét. Dựng lại: `Tools/Icons`.
-  - **Menu chân mèo (`ActionMenu`):** các nút tròn bung thành 2 vòng cung quanh nút góc phải dưới, vòng trong là việc hay dùng: Cho ăn, Trò chuyện, Ra ngoài; vòng ngoài: Tập & đấu, Nhật ký / Sổ tay, Hòm thư, Cài đặt. Bỏ "Chơi bóng" (Dat: "Bỏ đi"): quả bóng trong vườn vẫn chạm để đá, vuốt để ném.
+  - **Menu chân mèo (`ActionMenu`):** các nút tròn bung thành 2 vòng cung quanh nút góc phải dưới, vòng trong là việc hay dùng: Cho ăn, Trò chuyện, Ra ngoài; vòng ngoài: Đấu trường, Nhật ký / Sổ tay, Hòm thư, Cài đặt. Bỏ "Chơi bóng" (Dat: "Bỏ đi"): quả bóng trong vườn vẫn chạm để đá, vuốt để ném.
   - **Cài đặt** tách khỏi hòm thư (`SceneFlow.OpenSettings`): bật / tắt âm thanh, nhạc nền, ngày đêm theo giờ máy, nhắc chăm bé (máy có thông báo); đưa camera về mặc định, bộ não AI, biệt danh, mã chuyển máy (có máy chủ), xem lại hướng dẫn, chép mã DNA; dòng tài khoản + phiên bản. **Hòm thư** (`OpenMail`) chỉ còn quà ngày + nhiệm vụ.
 - **G78 — Ra chiêu bằng lá bùa** (25/12/2026, `Battle/{CardTouch,RuneTrace}.cs`, `Battle/View/{SkillFace,CardMotion,GestureLayer,RuneGlyph}.cs`; Dat: "Nếu bấm vào lá bùa hoặc kéo thả lá bùa lên trên thì hiện nét vẽ ánh sáng hướng dẫn vẽ theo để tung chiêu đó. Còn nếu tự vẽ khớp với chiêu nào thì animation phóng to lá bùa đó"). Dùng chung cho săn quái, 1vs1, tháp; sát thương, hồi chiêu, mực, Nộ giữ nguyên.
   - **Chọn chiêu:** chạm lá bùa, hoặc kéo nó lên rồi thả. Nét sáng bay từ lá bùa ra: săn quái thì nằm ngay trên đám quái đáng đánh nhất (ưu tiên con đang đội hình đó), 1vs1 / tháp thì nằm dưới giữa màn. Có chấm xanh chỗ bắt đầu, mũi tên chỗ kết thúc; ngón tay lần tới đâu nét hóa vàng tới đó.
@@ -1271,6 +1271,16 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Ngón tay:** 1 dải sáng liền màu chiêu, lõi trắng, sao ở đầu ngón tay, tàn sao rơi dọc đường; nhấc tay thì cháy dần từ đuôi. Săn quái chỉ kéo đuôi ngắn vì nét chính nằm trên đất (nét trên đất cũng thành dải liền). Đọc ra hình nào thì đuôi ngả màu hình đó.
   - **Vẽ trúng:** ấn mẫu bừng vàng, vòng phép bung, sao văng. **Vuốt né:** 3 làn gió cong.
   - **Chi phí:** mỗi lớp 1 lưới + 1 tấm ảnh 512 × 256 vẽ bằng code, vật liệu UI sẵn có (không shader mới). Ảnh: `Docs/art/39_net_sang_ra_chieu.jpg`.
+- **G81 — Bỏ mode đánh với hình nộm** (25/12/2026; Dat: "Phần tập luyện cũng bị outdate rồi, hiện ko còn mode đánh đó nữa"; thay G9c và phần sân tập của G26, G42, G53).
+  - Bỏ thẻ Tập luyện (Huấn luyện, Đấu thử, Sổ chiêu) khỏi sảnh, menu, mẹo, hướng dẫn, bảng DEV. Sảnh **Đấu trường** còn 1vs1 và Leo tháp; chạm hình nộm hoặc cổng đều mở sảnh này.
+  - **Sức mạnh** vẫn có từ săn quái (tối đa 6 mỗi lần) và lúc bé tự đấm hình nộm (6 mỗi buổi, chạm 2 lần vào sân). Trần 30 điểm / ngày giữ nguyên.
+  - **Thuộc chiêu:** chỉ mode cũ mới tính "chưa thuộc thì yếu 80%"; săn quái, 1vs1, tháp không dùng, lên Ultimate cũng không đòi. Mất theo: +45 phút lớn mỗi chiêu thuộc lần đầu (tối đa 7 chiêu) và Coin thắng hình nộm (2 / 4 / 6).
+  - Code cũ (`BattleScene`, `BattleSession`, `SkillBook`) còn trong repo nhưng không có lối vào.
+- **G82 — Lựa chọn ngang hàng thì cùng màu; Ra ngoài và quầy hàng thành ô vuông** (25/12/2026, `GardenUiTiles.cs`; Dat: "Phần menu có vài chỗ tô màu khác options còn lại gây khó hiểu… Nên làm lại UI chỗ này thành 2 ô vuông to. Cửa hàng cũng có vài chỗ bị vậy").
+  - **Luật màu cho mọi thẻ chọn:** các lựa chọn ngang hàng cùng 1 màu giấy. Màu khác chỉ dùng cho trạng thái (mật ong = đang chọn / đang bật, xám = khóa) hoặc cho nút đồng ý duy nhất (lá xanh; vào trận = mật ong). Cần nhắc gì thì gắn nhãn nhỏ lên ô ("Đang đói"), không tô cả ô.
+  - **Ra ngoài chơi:** 2 ô vuông có hình, Đi dạo và Săn quái. Hình ở `Resources/UI/Tiles` (đi dạo cắt từ ảnh `Docs/art/41`, săn quái dựng bằng `Tools/Icons/render_tiles.py`).
+  - **Quầy hàng:** 4 ô vuông Thức ăn · Pháo hoa, đèn trời · Thuốc, vitamin · Túi đồ. Kệ hàng: mỗi món 1 ô có icon, gói, tác dụng, viên giá; thiếu Coin / túi đầy thì viên giá xám ghi lý do, chạm vào vẫn báo. Túi đồ cũng là ô vuông.
+  - **Sửa kèm:** menu chân mèo bỏ nút Cho ăn xanh; danh sách ít dòng bỏ dòng đầu xanh; trang 1vs1 hai nút vào trận cùng màu, bỏ nút Leo tháp lặp lại; nút X của tấm ảnh đi dạo về cùng màu các nút X khác.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

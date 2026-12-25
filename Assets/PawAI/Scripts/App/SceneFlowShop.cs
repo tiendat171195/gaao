@@ -65,44 +65,42 @@ namespace PawAI.App
             var shop = _services.Get<ShopService>();
             var eco = _services.Get<EconomyService>();
             EconomyConfig e = eco.Config;
-            var labels = new List<string>();
-            var icons = new List<UiIcon>();
-            var enabled = new List<bool>();
+            var tiles = new List<GardenUi.GridTile>();
             var actions = new List<Action>();
-            void Add(string label, UiIcon icon, Action act, bool on = true)
+            void Add(string label, UiIcon icon, Action act, string locked = null)
             {
-                labels.Add(label);
-                icons.Add(icon);
-                enabled.Add(on);
+                int dot = label.IndexOf(" · ", StringComparison.Ordinal);
+                tiles.Add(new GardenUi.GridTile { Name = dot > 0 ? label.Substring(0, dot) : label, Sub = dot > 0 ? label.Substring(dot + 3) : "", Icon = icon, Locked = locked });
                 actions.Add(act);
             }
             int kinds = shop.InBag().Count;
             foreach (ShopEntry entry in ShopMenu.Entries(_services.TryGet(out FarmService _)))
                 switch (entry)
                 {
-                    case ShopEntry.Food: Add("Thức ăn · hạt, cá, táo, sữa, pate, cháo", UiIcon.Kibble, () => OpenShelf(ShopShelf.Food)); break;
-                    case ShopEntry.OneTimeToys: Add("Pháo hoa & đèn trời · đốt 1 lần cho bé xem", UiIcon.Lantern, () => OpenShelf(ShopShelf.Toy)); break;
-                    case ShopEntry.Care: Add("Thuốc & vitamin · chữa bệnh, thêm sức", UiIcon.Medicine, () => OpenShelf(ShopShelf.Care)); break;
-                    case ShopEntry.Bag: Add("Túi đồ" + (kinds > 0 ? " · " + kinds + " loại món" : " · trống"), UiIcon.Bag, OpenBag); break;
+                    case ShopEntry.Food: Add("Thức ăn · Hạt, cá, táo, sữa, pate, cháo", UiIcon.Kibble, () => OpenShelf(ShopShelf.Food)); break;
+                    case ShopEntry.OneTimeToys: Add("Pháo hoa, đèn trời · Đốt 1 lần cho bé xem", UiIcon.Lantern, () => OpenShelf(ShopShelf.Toy)); break;
+                    case ShopEntry.Care: Add("Thuốc, vitamin · Chữa bệnh, thêm sức", UiIcon.Medicine, () => OpenShelf(ShopShelf.Care)); break;
+                    case ShopEntry.Bag: Add("Túi đồ" + (kinds > 0 ? " · Đang có " + kinds + " loại món" : " · Đang trống"), UiIcon.Bag, OpenBag); break;
                     case ShopEntry.Seeds: Add("Hạt giống cho vườn rau...", UiIcon.Leaf, OpenSeeds); break;
                     case ShopEntry.GardenToys: Add("Đồ chơi trong vườn (mua 1 lần, có mãi)...", UiIcon.Ball, OpenToys); break;
                     case ShopEntry.Accessories: Add("Phụ kiện cho bé...", UiIcon.Gift, OpenAccessories); break;
                     case ShopEntry.Decor: Add("Trang trí vườn...", UiIcon.Home, OpenDecor); break;
                     case ShopEntry.AdCoins:
                         AdRefusal coinAd = eco.CanWatchAd(AdReward.Coins);
-                        Add("Xem quảng cáo: +" + e.AdCoins + " Coin" + AdNote(coinAd), UiIcon.Play, () => WatchAd(AdReward.Coins), coinAd == AdRefusal.None);
+                        Add("Xem quảng cáo · +" + e.AdCoins + " Coin", UiIcon.Play, () => WatchAd(AdReward.Coins), coinAd == AdRefusal.None ? null : AdNote(coinAd));
                         break;
                     case ShopEntry.AdEnergy:
                         AdRefusal energyAd = eco.CanWatchAd(AdReward.Energy);
-                        Add("Xem quảng cáo: +" + e.AdEnergy.ToString("0") + " năng lượng" + AdNote(energyAd), UiIcon.Play, () => WatchAd(AdReward.Energy),
-                            energyAd == AdRefusal.None);
+                        Add("Xem quảng cáo · +" + e.AdEnergy.ToString("0") + " năng lượng", UiIcon.Play, () => WatchAd(AdReward.Energy), energyAd == AdRefusal.None ? null : AdNote(energyAd));
                         break;
                 }
-            Add("Thôi", UiIcon.Close, null);
             string food = FoodSummary(shop);
             string body = "Bạn có " + eco.Coins + " Coin" + (Features.ShopAds ? " · quảng cáo còn " + eco.AdsLeftToday + "/" + eco.MaxAdsPerDay + " lượt hôm nay" : "") + "\n" +
                           (food.Length > 0 ? "Đồ ăn trong túi: " + food : "Túi hết đồ ăn: mua ở kệ Thức ăn để cho bé ăn ở khay chòi ăn");
-            GardenUi.ShowChoice("Quầy hàng", body, labels.ToArray(), i => actions[i]?.Invoke(), enabled.ToArray(), icons.ToArray());
+            GardenUi.ShowGrid("Quầy hàng", body, tiles, GardenUi.GridKind.Icon, i =>
+            {
+                if (i >= 0) actions[i]?.Invoke();
+            });
         }
 
         /// <summary>"4 bát hạt, 2 chén sữa" (thức ăn đang có trong túi), rỗng = hết.</summary>
@@ -118,8 +116,8 @@ namespace PawAI.App
             switch (shelf)
             {
                 case ShopShelf.Food:
-                    return "Bạn có " + coins + " Coin · món nào cũng mua theo gói, cất trong túi đồ, cho ăn ở khay chòi ăn\n" +
-                           "Túi hết đồ ăn mà hết tiền: khay vẫn có bát cứu đói (" + shop.RationsLeftToday + " bát còn lại hôm nay)";
+                    return "Bạn có " + coins + " Coin · mua về cất trong túi, cho ăn ở khay chòi ăn" +
+                           (coins < ShopCatalog.CheapestFoodPrice ? "\nHết tiền mà hết đồ ăn: khay vẫn có bát cứu đói (còn " + shop.RationsLeftToday + " bát hôm nay)" : "");
                 case ShopShelf.Toy:
                     return "Bạn có " + coins + " Coin · đốt 1 lần là hết\n" +
                            "Bé gan thì ngồi ngắm, bé nhát có khi núp sau cây, chui bụi hay trốn vào góc. Xem nhiều lần bé quen dần";
@@ -135,27 +133,28 @@ namespace PawAI.App
             if (Garden == null || InFight) return;
             var shop = _services.Get<ShopService>();
             var eco = _services.Get<EconomyService>();
-            var labels = new List<string>();
-            var icons = new List<UiIcon>();
-            var enabled = new List<bool>();
-            var actions = new List<Action>();
+            var tiles = new List<GardenUi.GridTile>();
+            var goods = new List<ShopGood>();
             foreach (ShopGoodDef d in ShopCatalog.OnShelf(shelf))
             {
-                ShopGood g = d.Good;
-                ShopRefusal r = shop.CheckBuy(g);
-                int price = shop.PriceOf(g);
-                string pack = shop.FreeMedicineNow(g) ? "1 " + d.Unit + " · TẶNG lần ốm đầu" : d.Pack + " " + d.Unit + " · " + price + " Coin";
-                labels.Add(d.Name + " · " + pack + " · " + d.Note + " · có " + shop.Count(g) + (r == ShopRefusal.None ? "" : " (" + WhyNotBuy(r) + ")"));
-                icons.Add(IconOf(g));
-                enabled.Add(r == ShopRefusal.None);
-                actions.Add(() => BuyGood(g));
+                ShopRefusal r = shop.CheckBuy(d.Good);
+                bool gift = shop.FreeMedicineNow(d.Good);
+                int have = shop.Count(d.Good), price = shop.PriceOf(d.Good);
+                tiles.Add(new GardenUi.GridTile
+                {
+                    Name = d.Name,
+                    Sub = (gift ? 1 : d.Pack) + " " + d.Unit + (have > 0 ? " · có " + have : "") + "\n" + d.Note,
+                    Icon = IconOf(d.Good),
+                    Price = gift ? "Tặng lần ốm đầu" : price.ToString(),
+                    Locked = r == ShopRefusal.None ? null : r == ShopRefusal.NotEnoughCoins ? price + " Coin · thiếu " + Math.Max(1, price - eco.Coins) : r == ShopRefusal.BagFull ? "Túi đầy" : "Hết hàng",
+                });
+                goods.Add(d.Good);
             }
-            labels.Add("Quay lại");
-            icons.Add(UiIcon.Back);
-            enabled.Add(true);
-            actions.Add(OpenShop);
-            GardenUi.ShowChoice(ShopCatalog.ShelfName(shelf), ShelfBody(shelf, shop, eco.Coins), labels.ToArray(), i => actions[i]?.Invoke(),
-                                enabled.ToArray(), icons.ToArray());
+            GardenUi.ShowGrid(ShopCatalog.ShelfName(shelf), ShelfBody(shelf, shop, eco.Coins), tiles, GardenUi.GridKind.Goods, i =>
+            {
+                if (i < 0) OpenShop();
+                else BuyGood(goods[i]);
+            }, shelf == ShopShelf.Food ? UiIcon.Kibble : shelf == ShopShelf.Toy ? UiIcon.Lantern : UiIcon.Medicine);
         }
 
         private static string WhyNotBuy(ShopRefusal r)
@@ -178,6 +177,7 @@ namespace PawAI.App
             if (r != ShopRefusal.None)
             {
                 GardenUi.Toast("Chưa mua được: " + WhyNotBuy(r));
+                OpenShelf(d.Shelf);
                 return;
             }
             FlyFromStall(g, null);   // món bay ra khỏi quầy (có model thì thấy)
@@ -201,33 +201,30 @@ namespace PawAI.App
             if (Garden == null || InFight) return;
             HookShop();
             var shop = _services.Get<ShopService>();
-            var labels = new List<string>();
-            var icons = new List<UiIcon>();
-            var enabled = new List<bool>();
+            var tiles = new List<GardenUi.GridTile>();
             var actions = new List<Action>();
             foreach (ShopGoodDef d in shop.InBag())
             {
                 if (d.Shelf == ShopShelf.Food) continue;
                 ShopGood g = d.Good;
                 UseRefusal r = shop.CheckUse(g);
-                labels.Add((g == ShopGood.SkyLantern ? "Thả " : d.Shelf == ShopShelf.Toy ? "Đốt " : "Dùng ") + d.Name.ToLowerInvariant() + " · còn " + shop.Count(g) + " " + d.Unit +
-                           (r == UseRefusal.None ? "" : " (" + WhyNotUse(r) + ")"));
-                icons.Add(IconOf(g));
-                enabled.Add(r == UseRefusal.None);
+                string left = "Còn " + shop.Count(g) + " " + d.Unit;
+                tiles.Add(new GardenUi.GridTile
+                {
+                    Name = d.Name, Icon = IconOf(g), Locked = r == UseRefusal.None ? null : left + " · " + WhyNotUse(r),
+                    Sub = left + "\n" + (g == ShopGood.SkyLantern ? "Chạm để thả" : d.Shelf == ShopShelf.Toy ? "Chạm để đốt" : "Chạm để cho bé dùng"),
+                });
                 actions.Add(() => UseGood(g, true));
             }
-            labels.Add("Mua thêm ở quầy");
-            icons.Add(UiIcon.Coin);
-            enabled.Add(true);
+            bool empty = tiles.Count == 0;
+            tiles.Add(new GardenUi.GridTile { Name = "Mua thêm", Sub = "Ra quầy hàng", Icon = UiIcon.Coin });
             actions.Add(OpenShop);
-            labels.Add("Thôi");
-            icons.Add(UiIcon.Close);
-            enabled.Add(true);
-            actions.Add(null);
             string food = FoodSummary(shop);
-            string body = (food.Length > 0 ? "Đồ ăn: " + food + " (cho ăn ở khay chòi ăn)" : "Hết đồ ăn: mua ở quầy, kệ Thức ăn") +
-                          (labels.Count == 2 ? "\nChưa có thuốc, vitamin hay pháo hoa" : "");
-            GardenUi.ShowChoice("Túi đồ", body, labels.ToArray(), i => actions[i]?.Invoke(), enabled.ToArray(), icons.ToArray());
+            string body = (food.Length > 0 ? "Đồ ăn: " + food + " (cho ăn ở khay chòi ăn)" : "Hết đồ ăn: mua ở quầy, kệ Thức ăn") + (empty ? "\nChưa có thuốc, vitamin hay pháo hoa" : "");
+            GardenUi.ShowGrid("Túi đồ", body, tiles, GardenUi.GridKind.Icon, i =>
+            {
+                if (i >= 0) actions[i]?.Invoke();
+            }, UiIcon.Bag);
         }
 
         private static string WhyNotUse(UseRefusal r)
@@ -269,6 +266,7 @@ namespace PawAI.App
             if (r != UseRefusal.None)
             {
                 GardenUi.Toast("Chưa dùng được: " + WhyNotUse(r));
+                if (backToBag) OpenBag();
                 return;
             }
             if (d.Shelf == ShopShelf.Toy) return;   // OnToyShow diễn + báo

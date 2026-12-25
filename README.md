@@ -43,7 +43,7 @@ Game nuôi thú ảo 3D cho Android / iOS (Unity 6.3 LTS, URP, C#). Plan: `Docs/
 | Chạm **giỏ quả** (cạnh khay táo) | Chọn quả cho thú ăn: thú chạy ra giỏ ăn, mỗi loại quả 1 tác dụng · **Nấu món** (2 quả → 1 món) · **Hộp món** (cho bé ăn món đã nấu) (Phase 13) |
 | Chạm vào khay đồ ăn | Thú chạy tới chòi ăn |
 | Chạm vào **quầy hàng** (góc trái phía trước vườn) | Mở quầy: thức ăn, pháo hoa / đèn trời, thuốc / vitamin / nước tăng lực, túi đồ |
-| Chạm vào **hình nộm** ở sân tập | Vào sân tập: Huấn luyện hoặc Đấu Bot |
+| Chạm vào **hình nộm** ở sân sau | Mở sảnh Đấu trường (1vs1 · Leo tháp) |
 | Chạm vào **hòm thư** (cạnh cổng đấu trường, sau sân tập) | Cài đặt: bật / tắt âm thanh, bật / tắt thông báo nhắc chăm bé (trên điện thoại), tài khoản (biệt danh, mã chuyển máy) khi có máy chủ, xem lại hướng dẫn, copy mã DNA, phiên bản game |
 | Chạm vào **cổng đấu trường** (sau sân tập) | Thẻ rank (bậc, Elo, thắng / thua, mùa còn mấy ngày) + nút **Tìm trận** PvP |
 | Chạm **cuốn sổ trên gốc cây** (bên trái ổ ngủ) | Sổ tay của bé: Tình thân / Sở thích / Trò / Kỷ niệm / Đi dạo / Nhật ký. Trái tim trên sổ đập là có quà / kỷ niệm / trang nhật ký mới (Phase 12–13) |
@@ -131,43 +131,11 @@ Số ngưỡng nằm ở `ExpressionConfig` (C# thuần), chỉnh được khôn
 - **Ultimate** cần: CareScore ≥ 80, thuộc đủ 4 chiêu (Phase 3.2) **hoặc 4 trò** (Phase 12, không cần đánh nhau), 7 ngày không bệnh. Ultimate to hơn chút và có 3 đốm vàng bay quanh.
 - **Chỉ số + lực chiến** theo GDD G8, giảm khi mệt / ốm. Vườn không hiện số; chỉ xem được trong bảng DEV. Khi đấu, thú dùng đúng chỉ số này.
 
-## Sân tập: Huấn luyện + đấu Bot (Phase 3.1–3.2)
+## Sân sau: hình nộm và đấu trường
 
-- **Vào sân tập:** chạm 1 trong 3 **hình nộm** ở sân tập (xanh = Dễ, vàng = Thường, đỏ = Khó), chọn **Huấn luyện** hoặc **Đấu**.
-  - Màn hình xoay ngang. Xong bấm **Về vườn** để quay lại màn dọc.
-  - Thú ốm hoặc đang ngủ thì không vào được.
-- **Cách vuốt:**
-
-  | Vuốt | Chiêu | Mở khi |
-  |---|---|---|
-  | Ngang | Cắn (nhanh) | Baby |
-  | Lên | Húc (mạnh): hất tung, cắt đòn đang vung của đối thủ | Baby |
-  | V | Chiêu hệ: Child có cấp 1 (cầu lửa, bóng nước, tia sáng, đinh thép, vuốt bóng); Adult đổi sang chiêu riêng cấp 2 (phun lửa, vòi rồng, cột sáng, búa thép, phân thân) | Child |
-  | Z | Tuyệt chiêu theo hệ (thiên thạch, sóng thần, phán quyết ánh sáng, pháo đài thép, hố đen): cần **đầy Nộ**, không bị cắt ngang. Ultimate có cấp 2 | Adult |
-  | Xuống | Đỡ. Đỡ sát lúc đòn tới thì phản đòn. Từ Teen thành thế thủ hệ (vòng lửa, màn nước, lá chắn sáng, giáp thép trên thân, ẩn mình) | Baby (thủ hệ: Teen) |
-
-  - Hệ của bé = dạng Adult. Trước Adult là dạng bé đang nghiêng về theo cách tập. Bảng đầy đủ: `Docs/GDD.md` mục G26.
-  - Vuốt chiêu chưa mở thì không ra đòn, không bị phạt, có dòng nhắc. Góc dưới trái có 5 ô chiêu: chiêu chưa mở thì mờ + "mở khi lên …".
-
-  - Vuốt xong là thú ra đòn ngay. Vuốt sớm lúc thú còn đang hồi chiêu (0,6 giây) cũng được: nét được giữ lại, rảnh ra là đánh.
-  - Đánh trúng liên tục thì thành **combo** (mỗi bậc +10% damage, tối đa +40%). Bị trúng đòn / bị đỡ thì mất combo.
-  - **Nộ** tăng khi đánh trúng, bị đánh, đỡ được, phản đòn. Đầy thì vạch Nộ nhấp nháy + vầng cam dưới chân thú: vuốt Z.
-  - Vết ngón tay đổi màu lúc nhấc tay: vàng = nhận chiêu, đỏ = vuốt sai, xám = không tính.
-  - Chỉ nét nguệch ngoạc mới là vuốt sai (bị hở 0,5 giây). Nét cong, nét hơi ngắn / hơi chậm không bị phạt. Vuốt càng nhanh, càng đúng hình thì đòn càng đau.
-- **Huấn luyện:**
-  - Có bóng mờ chỉ cách vuốt chiêu đang học. Vuốt đúng 10 lần thì thuộc chiêu (thuộc rồi đánh mạnh hơn). Cần thuộc đủ 4 chiêu (hoặc 4 trò dạy ở sổ tay) mới lên được Ultimate.
-  - Huấn luyện không có Nộ: vuốt Z là ra Tuyệt chiêu luôn, để tập.
-  - Vuốt sai không bị phạt, cứ vuốt lại.
-  - Hình nộm sắp đánh thì trận chậm lại và hiện cách vuốt xuống để đỡ.
-  - Không ai bị hạ gục. Bấm **Xong** để kết thúc.
-- **Đấu:**
-  - Trận thật 90 giây với Bot mức đó, chỉ số Bot theo chỉ số thú (Dễ ×0,7, Thường ×1, Khó ×1,25).
-  - Màn hình có 2 vạch HP mờ + vạch Nộ + vạch thời gian mảnh. Trận ngang sức thường hết trong khoảng 25–30 giây; hết 90 giây thì bên còn nhiều %HP hơn thắng.
-  - **Bỏ cuộc** tính là thua.
-- **Điểm tập:**
-  - Mỗi đòn trúng: ngang → Tốc độ; lên → Sức mạnh; V, Z → cả hai. Phản đòn → Tốc độ.
-  - Thắng Bot được thêm điểm + Coin (Dễ +2, Thường +4, Khó +6).
-  - Mỗi buổi tốn năng lượng + no bụng.
+- Mode đánh với hình nộm (Huấn luyện, Đấu thử, Sổ chiêu) **đã bỏ** 25/12/2026. Đánh nhau giờ có Săn quái, 1vs1 và Leo tháp.
+- **Chạm hình nộm hoặc cổng:** mở sảnh **Đấu trường** (1vs1 · Leo tháp). Cũng mở được từ nút chân mèo ▸ **Đấu trường**.
+- **Chạm 2 lần vào nền sân:** bé ra đấm hình nộm, được điểm Sức mạnh.
 
 ## Ngày / đêm (Phase 10.1)
 
@@ -259,10 +227,6 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
   - Bé đòi điều đó trước tiên và hay đòi hơn; mong chơi bóng thì bé hay tự đẩy bóng chơi.
   - Chiều bé (qua bong bóng mong muốn hoặc làm luôn): bé mừng, vui thêm, bám bạn hơn chút và nhớ ngày đó.
 - **Sổ tay ▸ Bộ não** (thẻ thứ 7): điều bé mong nhất hôm nay, tính nết bằng lời, bé tự giới thiệu, thói quen của bạn bé nhận ra, điều bé nhớ, cách đánh bé học từ bạn + các trận gần đây.
-- **Bé tự đánh** (đấu hình nộm ở sân tập): nút **Bé tự đánh** trên nút Bỏ cuộc.
-  - Bé xem bạn đánh mọi trận (trừ Huấn luyện) để học: tình huống nào bạn hay làm gì, phản xạ, hay đỡ sát không... Bé tự đánh theo đúng cách đó, phản xạ tốt dần nhưng không nhanh hơn bạn.
-  - Dòng **"Bé tính: ..."** dưới tên bé là chiến thuật bé đang theo. Vuốt bất kỳ là bạn giành lại quyền điều khiển.
-  - Thắng trận bé tự đánh: chỉ được **một nửa Coin**. Không có ở PvP (công bằng với người thật) và Huấn luyện.
 - **Bộ não AI chạy ngay trên máy** (không bắt buộc): **hòm thư ▸ Bộ não AI của bé ▸ Tải model** (khoảng 550 MB, nên dùng Wi-Fi, máy từ 3,5 GB RAM).
   - Có model thì bé tự nghĩ bằng 1 LLM nhỏ chạy trên điện thoại (không cần mạng, không gửi gì đi): viết lại nhật ký bằng lời của mình, nghĩ sẵn câu nói cho từng lúc, nghĩ chiến thuật giữa trận tự đánh (nghĩ xong thì bé hô 1 câu + đổi cách đánh).
   - Tải dở thì lần sau tải tiếp. Bật / tắt / xóa / đổi model nhẹ hơn ở cùng chỗ. Chưa có model: bé vẫn có đủ tính nết, thói quen, kỷ niệm, tự đánh như trên.
@@ -304,7 +268,7 @@ Mỗi bé có 1 bộ não riêng: tính nết, thói quen của bạn, kỷ ni�
 ## Coin, quầy hàng (làm lại 18/12, gọn lại 22/12, GDD G62, cân bằng ở `Docs/ECONOMY.md`)
 
 - **Ví Coin:** khởi đầu 200 Coin. Ví là của người chơi nên thú mất vẫn còn. Không có nạp tiền.
-- **Kiếm Coin:** quà mở game theo chuỗi ngày (10–60), kho báu (5–10), quà tình thân (4–8), điều ước (4), thắng hình nộm (+2 / +4 / +6), Thám hiểm (4 + số màn, lần đầu), Leo tháp (3 + 0,2 × tầng, boss ×2,5, có rương), sổ tay quái, thắng 1vs1 (+20). Người chơi thường ≈ 85 Coin / ngày, thêm ≈ 70 / ngày thưởng 1 lần trong tháng đầu.
+- **Kiếm Coin:** quà mở game theo chuỗi ngày (10–60), kho báu (5–10), quà tình thân (4–8), điều ước (4), Thám hiểm (4 + số màn, lần đầu), Leo tháp (3 + 0,2 × tầng, boss ×2,5, có rương), sổ tay quái, thắng 1vs1 (+20). Người chơi thường ≈ 85 Coin / ngày, thêm ≈ 70 / ngày thưởng 1 lần trong tháng đầu.
 - **Quầy hàng** (chạm quầy ở góc trái phía trước vườn, hoặc chạm Coin trên HUD): mua theo gói, cất vào **túi đồ**. Món chưa mua được thì xám, lý do ghi trong ngoặc.
 
   | Kệ | Món (gói · giá) | Dùng |
@@ -343,7 +307,7 @@ Có 2 chế độ, tự chọn theo file `Assets/PawAI/Resources/PawAIServer.txt
 - **Tìm trận:**
   - Chạm cổng đấu trường ▸ **Tìm trận**. Màn tìm hiện số giây đã chờ và khoảng đang tìm.
   - Lúc đầu tìm đối thủ chênh Elo ±100, lực chiến ±10%. Chờ 30 giây thì nới ra ±200 / ±20%.
-  - Chờ 60 giây thì có thêm nút **Đấu hình nộm**, vẫn tìm tiếp. Bấm **Hủy tìm** để thôi.
+  - Chờ 60 giây thì có thêm nút **Đấu tập** (với bot), vẫn tìm tiếp. Bấm **Hủy tìm** để thôi.
 - **Người chơi ảo** (chế độ offline, hoặc máy chủ vắng người):
   - Mỗi người chơi ảo có biệt danh, có thú riêng (DNA, tên, cùng giai đoạn tiến hóa với thú bạn, dạng Adult, có người đeo phụ kiện).
   - Mỗi người có lối đánh riêng: Hăng / Thủ / Kỹ thuật / Cân bằng. Elo càng cao đánh càng giỏi.
@@ -419,7 +383,7 @@ Tác dụng tính cả lúc tắt app. Quầy hàng ghi tác dụng ngay cạnh 
   - **Bé**: thú, DNA, việc đang làm, biểu cảm; 4 nhu cầu ±25; **Đói** / **Bẩn** / **Buồn ngủ** / **Khỏe hết** / **Cho ngủ** / **Lưu**; sức khỏe **Mệt** / **Ốm** / **Nguy kịch** / **Chết** / **Uống thuốc** / **Khỏi bệnh**; tình thân **+30 thân** / **Lên cấp thân** / **Ngày mới**; mong muốn + nhật ký **Bé muốn...** / **Bé nói** / **Viết nhật ký** / **Mở Nhật ký của bé**. Bé đã mất thì hiện trứng + **Trứng nở được ngay**.
   - **Lớn**: giai đoạn, giờ lớn, dạng, CareScore; **+1 ngày tuổi** / **+24 giờ lớn** / **Lên giai đoạn**; thang hệ (tổng / tập / tập tính / bé muốn), điểm tập, chỉ số, **+10** từng hướng tập; chiêu **Thuộc 1 chiêu** / **Đổi hệ chiêu** / **Sổ chiêu**; thử **Tập tính** / **Đòn** / **Thế thủ**, tập tính vườn **Làm tập tính** / **Khoe kỹ năng** / **Bỏ chờ**.
   - **Vườn**: ép giờ ngày / đêm, ép thời tiết, vườn rau **Chín hết** / **+5 hạt** / **+3 mỗi quả**, hồ tắm **Ra hồ tắm** / **Ướt sũng** / **Lau khô**, bộ não AI (tính nết, trạng thái AI trên máy, câu nghĩ, điều mong hôm nay) **Việc hôm nay** / **Ngẫm lại** / **Nghĩ câu nói** / **Tính nết mới** / **Bộ não AI**.
-  - **Săn**: sao + màn kế, **Bản đồ** / **Mở hết (1 sao)** / **Xóa tiến độ** / **Sân tập**; Coin **+100** / **-100**; quà mỗi ngày + **Sang ngày mới**.
+  - **Săn**: sao + màn kế, **Bản đồ** / **Mở hết (1 sao)** / **Xóa tiến độ**; Coin **+100** / **-100**; quà mỗi ngày + **Sang ngày mới**.
   - **Máy**: máy chủ (địa chỉ, trạng thái, nối lại), thông báo (lịch sẽ hẹn, **Thử sau 10 giây**), soát model 3D, fps, **Thú mới**.
 - Nút của tính năng đang gác (đi dạo, PvP / đấu bot / đấu trường / rank, dạy trò, bếp, phụ kiện / trang trí / đồ chơi vườn, hạt giống trong quầy, quảng cáo, sổ tay đầy đủ / ảnh, nhiệm vụ ngày, đổi loài) tự hiện lại khi bật cờ ở `Core/Features.cs`. Công tắc cũ (vườn khối, thú tạm, thân da liền, tắt model ngoài, "tính năng gác lại") đã bỏ; giá trị cũ còn lưu trong máy bị xóa lúc mở app.
 - **Ô báo lỗi** (`App/ErrorConsole.cs`, thay ô console nhỏ của Unity trên bản Development): có lỗi thì góc trên phải hiện nút đỏ **LỖI (n)**, lần lỗi đầu trên điện thoại tự mở. Bảng nền tối chữ to, dòng đầu ghi bản game / máy / giờ; lỗi giống nhau gom 1 dòng (×số lần), mới nhất ở trên, kèm 5 dòng stack đã rút gọn. Nút **Sao chép** (chép cả báo cáo dạng chữ, dán vào chat được), **Xóa**, **Cả cảnh báo**, **Đóng**.

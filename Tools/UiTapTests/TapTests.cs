@@ -28,10 +28,10 @@ namespace UiPreview.Tests
         private static ArenaLobbyInfo Info() => new ArenaLobbyInfo
         {
             Season = "Mùa 1", Tier = "Bạc", NextTier = "Vàng", TierIndex = 1, Elo = 1142, TierFrom = 1000, TierTo = 1200, PetName = "Mochi", PetLine = "Mèo · Lửa", Power = 1286,
-            CanFight = true, TowerLine = "Tầng 13 · ★ 30", DummyLines = new[] { "a", "b", "c" }, SkillLine = "thuộc 2/4 chiêu",
+            CanFight = true, TowerLine = "Tầng 13 · ★ 30",
         };
 
-        /// <summary>Chạm nút chân mèo → Tập &amp; đấu → từng thẻ của sảnh → vào trận, toàn bằng cú chạm đúng chỗ trên màn. App (SceneFlow) không chạy ngoài Unity nên chỗ nối menu → sảnh chép theo SceneFlowHud.</summary>
+        /// <summary>Chạm nút chân mèo → Đấu trường → từng thẻ của sảnh → vào trận, toàn bằng cú chạm đúng chỗ trên màn. App (SceneFlow) không chạy ngoài Unity nên chỗ nối menu → sảnh chép theo SceneFlowHud.</summary>
         [TestCase(1080, 1920, 0, 0)]
         [TestCase(1080, 2400, 90, 40)]
         [TestCase(1536, 2048, 0, 0)]
@@ -40,12 +40,12 @@ namespace UiPreview.Tests
             Screen.Set(w, h, top, bottom);
             var log = new List<string>();
             ArenaLobby lobby = null;
-            void OpenLobby() => lobby = ArenaLobby.Open(Info(), () => log.Add("tìm trận"), () => log.Add("đấu tập"), () => log.Add("đóng"), () => log.Add("tháp"), (i, learn) => { }, () => { }, LobbyPage.Hub);
+            void OpenLobby() => lobby = ArenaLobby.Open(Info(), () => log.Add("tìm trận"), () => log.Add("đấu tập"), () => log.Add("đóng"), () => log.Add("tháp"), LobbyPage.Hub);
             GardenHud hud = GardenHud.Create();
             hud.MailPressed += () => ActionMenu.Toggle(hud.MailButton, new List<ActionMenu.Item>
             {
                 new ActionMenu.Item("Cho ăn", UiIcon.Feed, () => log.Add("ăn")), new ActionMenu.Item("Trò chuyện", UiIcon.Chat, () => log.Add("chat")), new ActionMenu.Item("Ra ngoài", UiIcon.Outing, () => log.Add("ra ngoài")),
-                new ActionMenu.Item("Tập & đấu", UiIcon.Train, OpenLobby), new ActionMenu.Item("Nhật ký", UiIcon.Book, () => log.Add("sổ")), new ActionMenu.Item("Hòm thư", UiIcon.Mail, () => log.Add("thư")),
+                new ActionMenu.Item("Đấu trường", UiIcon.Sword, OpenLobby), new ActionMenu.Item("Nhật ký", UiIcon.Book, () => log.Add("sổ")), new ActionMenu.Item("Hòm thư", UiIcon.Mail, () => log.Add("thư")),
                 new ActionMenu.Item("Cài đặt", UiIcon.Gear, () => log.Add("cài đặt")),
             });
             UiDump.Run(0.5f);
@@ -62,9 +62,10 @@ namespace UiPreview.Tests
             log.Clear();
             Assert.That(UiTap.Tap(paw));
             UiDump.Run(0.8f);
-            Assert.That(UiTap.TapText("Tập & đấu"), "menu → sảnh");
+            Assert.That(UiTap.TapText("Đấu trường"), "menu → sảnh");
             UiDump.Run(0.8f);
 
+            Assert.That(UiTap.Sees("Tập luyện"), Is.False, "mode đánh hình nộm đã bỏ (Dat 25/12)");
             Assert.That(UiTap.TapText("1vs1"), "thẻ 1vs1");
             UiDump.Run(0.8f);
             Assert.That(UiTap.Sees("ĐẤU TRƯỜNG 1VS1"));
@@ -76,6 +77,26 @@ namespace UiPreview.Tests
             UiDump.Run(0.8f);
             Assert.That(UiTap.TapText("Leo tháp"), "thẻ Leo tháp");
             Assert.That(log.Last(), Is.EqualTo("tháp"));
+        }
+
+        /// <summary>Ô vuông (Ra ngoài, quầy hàng): chạm giữa ô nào ra đúng ô đó, ô chưa mua được vẫn nhận chạm để báo lý do, và mọi ô cùng 1 màu mặt (Dat 25/12: tô màu lệch gây khó hiểu).</summary>
+        [TestCase(GardenUi.GridKind.Picture, 2)]
+        [TestCase(GardenUi.GridKind.Icon, 4)]
+        [TestCase(GardenUi.GridKind.Goods, 6)]
+        public void Grid_tiles_take_the_tap_and_look_equal(GardenUi.GridKind kind, int n)
+        {
+            for (int k = 0; k < n; k++)
+            {
+                int got = -9;
+                GardenUi.ShowGrid("Chọn", "Dòng giải thích", Enumerable.Range(0, n).Select(i => new GardenUi.GridTile { Name = "Ô " + i, Sub = "phụ", Icon = UiIcon.Gift, Picture = "walk", Price = "40", Locked = i == 1 && kind == GardenUi.GridKind.Goods ? "Thiếu 5 Coin" : null }).ToList(), kind, i => got = i);
+                UiDump.Run(0.6f);
+                List<Color> faces = UnityEngine.Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Where(g => g.name == "Face" && g.transform.parent.name == "Tile").Select(g => g.color).ToList();
+                Assert.That(faces.Count, Is.EqualTo(n));
+                Assert.That(faces.Distinct().Count(), Is.EqualTo(1), "mọi ô cùng màu");
+                Assert.That(UiTap.TapText("Ô " + k));
+                Assert.That(got, Is.EqualTo(k));
+                UiDump.Run(0.3f);
+            }
         }
 
         /// <summary>Bản đồ tháp: chạm nút Vào trận là vào đúng tầng.</summary>
