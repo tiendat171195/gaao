@@ -56,7 +56,7 @@ namespace PawAI.App
 
         /// <summary>
         /// Nút chân mèo góc dưới phải bung vòng việc với bé (chạm bé vẫn là vuốt ve / chọc bé).
-        /// Đói thì Cho ăn sáng màu lá; Hòm thư (quà, nhiệm vụ) có chấm đỏ khi có quà; Cài đặt có mục riêng, Chơi bóng bỏ khỏi menu vì quả bóng có sẵn ngoài vườn (Dat 25/12).
+        /// Mọi nút cùng màu; bé đói thì Cho ăn có nhãn nhỏ "Đang đói"; Hòm thư (quà, nhiệm vụ) có chấm đỏ khi có quà; Cài đặt có mục riêng, Chơi bóng bỏ khỏi menu vì quả bóng có sẵn ngoài vườn (Dat 25/12).
         /// Mỗi nút gọi đúng lối vào cũ (khay đồ ăn, biển Ra ngoài, cổng sân sau, sổ tay, hòm thư), không thêm luật mới.
         /// </summary>
         private static void OpenActionMenu()
@@ -68,14 +68,14 @@ namespace PawAI.App
             if (pets.HasPet && Garden.Pet != null)
             {
                 bool hungry = pets.Current.Needs != null && pets.Current.Needs.Satiety < 35f;
-                items.Add(new ActionMenu.Item("Cho ăn", UiIcon.Feed, () => Garden?.OpenFoodMenu(), hungry));
+                items.Add(new ActionMenu.Item("Cho ăn", UiIcon.Feed, () => Garden?.OpenFoodMenu(), hungry ? "Đang đói" : null));
                 if (_services.TryGet(out BrainService _)) items.Add(new ActionMenu.Item("Trò chuyện", UiIcon.Chat, OpenChat));
                 items.Add(new ActionMenu.Item("Ra ngoài", UiIcon.Outing, OpenAdventure));
                 if (Garden.ArenaTapped != null) items.Add(new ActionMenu.Item("Đấu trường", UiIcon.Sword, () => Garden?.ArenaTapped?.Invoke()));
                 items.Add(new ActionMenu.Item(PawAI.Core.Features.Book ? "Sổ tay" : "Nhật ký", UiIcon.Book, () => OpenPetBook()));
             }
             bool gift = _services.TryGet(out DailyService daily) && (daily.HasSomethingToClaim || daily.GiftReady);
-            items.Add(new ActionMenu.Item("Hòm thư", UiIcon.Mail, OpenMail, false, gift));
+            items.Add(new ActionMenu.Item("Hòm thư", UiIcon.Mail, OpenMail, null, gift));
             items.Add(new ActionMenu.Item("Cài đặt", UiIcon.Gear, OpenSettings));
             ActionMenu.Toggle(_hud.MailButton, items);
         }

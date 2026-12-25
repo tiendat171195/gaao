@@ -24,9 +24,9 @@ namespace UiPreview
                 if (t.text.StartsWith("Chạm để chọn")) t.transform.parent.gameObject.SetActive(false);
             ActionMenu.Open(button, new List<ActionMenu.Item>
             {
-                new ActionMenu.Item("Cho ăn", UiIcon.Feed, null, true), new ActionMenu.Item("Trò chuyện", UiIcon.Chat, null),
+                new ActionMenu.Item("Cho ăn", UiIcon.Feed, null, "Đang đói"), new ActionMenu.Item("Trò chuyện", UiIcon.Chat, null),
                 new ActionMenu.Item("Ra ngoài", UiIcon.Outing, null), new ActionMenu.Item("Đấu trường", UiIcon.Sword, null), new ActionMenu.Item("Nhật ký", UiIcon.Book, null),
-                new ActionMenu.Item("Hòm thư", UiIcon.Mail, null, false, true), new ActionMenu.Item("Cài đặt", UiIcon.Gear, null),
+                new ActionMenu.Item("Hòm thư", UiIcon.Mail, null, null, true), new ActionMenu.Item("Cài đặt", UiIcon.Gear, null),
             });
         }
 
@@ -63,15 +63,19 @@ namespace UiPreview
                 }, "Tài khoản: Minh Khang · đã nối máy chủ\nPawAI 0.9.0");
             });
             Garden("vuon_thu", h => GardenUi.ShowChoice("Hòm thư", "Có quà ngày 3/7 cho bạn!\nBạn đã mở game 3 ngày liên tiếp, ngày 7 quà to nhất.", new[] { "Nhận +20 Coin", "Để sau" }, i => { }, null, new[] { UiIcon.Gift, UiIcon.Close }));
-            Garden("vuon_quay", h => GardenUi.ShowChoice("Quầy hàng", "Bạn có 1250 Coin\nĐồ ăn trong túi: 4 bát hạt, 2 chén sữa",
-                new[] { "Thức ăn · hạt, cá, táo, sữa, pate, cháo", "Pháo hoa & đèn trời · đốt 1 lần cho bé xem", "Thuốc & vitamin · chữa bệnh, thêm sức", "Túi đồ · 3 loại món", "Thôi" },
-                i => { }, null, new[] { UiIcon.Kibble, UiIcon.Lantern, UiIcon.Medicine, UiIcon.Bag, UiIcon.Close }));
-            Garden("vuon_ke", h => GardenUi.ShowChoice("Thức ăn", "Bạn có 40 Coin · món nào cũng mua theo gói, cất trong túi đồ, cho ăn ở khay chòi ăn\nTúi hết đồ ăn mà hết tiền: khay vẫn có bát cứu đói (2 bát còn lại hôm nay)",
-                new[] { "Hạt · 5 bát · 20 Coin · no vừa, rẻ nhất · có 4", "Cá · 3 con · 30 Coin · no lâu, bé thích · có 0", "Táo · 4 quả · 24 Coin · ngọt, vui thêm · có 1", "Sữa · 3 chén · 27 Coin · đỡ khát · có 2", "Pate · 2 hộp · 60 Coin · no và khỏe · có 0 (thiếu Coin)", "Cháo · 2 tô · 45 Coin · dễ ăn lúc ốm · có 0 (thiếu Coin)", "Quay lại" },
-                i => { }, new[] { true, true, true, true, false, false, true }, new[] { UiIcon.Kibble, UiIcon.Fish, UiIcon.Apple, UiIcon.Milk, UiIcon.Pate, UiIcon.Porridge, UiIcon.Back }));
+            GardenUi.GridTile T(string name, string sub, UiIcon icon, string price = null, string locked = null, string pic = null) => new GardenUi.GridTile { Name = name, Sub = sub, Icon = icon, Price = price, Locked = locked, Picture = pic };
+            Garden("vuon_ra", h => GardenUi.ShowGrid("Ra ngoài chơi", null, new[] { T("Đi dạo", "Thong thả cùng bé", UiIcon.Outing, pic: "walk"), T("Săn quái", "★ 12/54", UiIcon.Sword, pic: "hunt") }, GardenUi.GridKind.Picture, i => { }, UiIcon.Outing));
+            Garden("vuon_quay", h => GardenUi.ShowGrid("Quầy hàng", "Bạn có 1250 Coin\nĐồ ăn trong túi: 4 bát hạt, 2 chén sữa", new[] { T("Thức ăn", "Hạt, cá, táo, sữa, pate, cháo", UiIcon.Kibble), T("Pháo hoa, đèn trời", "Đốt 1 lần cho bé xem", UiIcon.Lantern),
+                T("Thuốc, vitamin", "Chữa bệnh, thêm sức", UiIcon.Medicine), T("Túi đồ", "Đang có 3 loại món", UiIcon.Bag) }, GardenUi.GridKind.Icon, i => { }));
+            Garden("vuon_ke", h => GardenUi.ShowGrid("Thức ăn", "Bạn có 35 Coin · mua về cất trong túi, cho ăn ở khay chòi ăn", new[] { T("Hạt", "5 bát · có 4\nBữa chính rẻ, no lâu, ăn xong hay khát", UiIcon.Kibble, "40", "40 Coin · thiếu 5"), T("Táo", "4 quả · có 1\nNhẹ bụng, thêm sức, đỡ khát", UiIcon.Apple, "24"),
+                T("Sữa", "4 chén · có 2\nHết khát, vui, lưng lửng bụng", UiIcon.Milk, "28"), T("Cá", "3 con\nBé mê, vui nhiều, hơi khát", UiIcon.Fish, "33"), T("Pate", "3 hộp\nBữa sang: no nhất, vui nhất", UiIcon.Pate, "42", "42 Coin · thiếu 7"),
+                T("Cháo", "3 bát\nBé ốm chỉ ăn được cháo (1 việc chăm kỹ)", UiIcon.Porridge, "27") }, GardenUi.GridKind.Goods, i => { }, UiIcon.Kibble));
+            Garden("vuon_phao", h => GardenUi.ShowGrid("Đồ chơi 1 lần", "Bạn có 1250 Coin · đốt 1 lần là hết\nBé gan thì ngồi ngắm, bé nhát có khi núp sau cây, chui bụi hay trốn vào góc. Xem nhiều lần bé quen dần", new[] { T("Pháo hoa nhỏ", "1 hộp\n3 quả pháo hoa. Bé ngắm say mê, hoặc sợ núp đi", UiIcon.Firework, "40"),
+                T("Pháo hoa lớn", "1 hộp · có 1\n8 quả nổ to rực trời. Bé nhát dễ sợ trốn hơn", UiIcon.Firework, "90"), T("Đèn trời", "1 chiếc\nThả đèn bay lên chậm rãi, bé ngồi ngắm (vui)", UiIcon.Lantern, "30") }, GardenUi.GridKind.Goods, i => { }, UiIcon.Lantern));
+            Garden("vuon_tui", h => GardenUi.ShowGrid("Túi đồ", "Đồ ăn: 4 bát hạt, 2 chén sữa (cho ăn ở khay chòi ăn)", new[] { T("Pháo hoa lớn", "Còn 1 hộp\nChạm để đốt", UiIcon.Firework), T("Vitamin", "", UiIcon.Vitamin, null, "Còn 2 viên · hôm nay uống rồi"), T("Mua thêm", "Ra quầy hàng", UiIcon.Coin) }, GardenUi.GridKind.Icon, i => { }, UiIcon.Bag));
             Garden("vuon_hoi", h => GardenUi.ShowChoice("Đèn trời", "Đốt ngay trong vườn cho bé xem?", new[] { "Đốt ngay", "Cất vào túi" }, i => { }, null, new[] { UiIcon.Flame, UiIcon.Bag }));
-            Garden("vuon_3chon", h => GardenUi.ShowChoice("Ra ngoài với Mochi", "Trời đang nắng nhẹ, bé khỏe và vui.",
-                new[] { "Đi dạo · Đồi Cỏ và Suối", "Săn quái · chương 2, màn 3", "Thôi" }, i => { }));
+            Garden("vuon_san", h => GardenUi.ShowChoice("Thám hiểm", "Săn quái rừng theo từng đợt · tổng ★ 12/54 · năng lượng bé 80/100 (mỗi lần săn tốn 10)\nThắng = 1 sao · còn ≥ 40% máu = 2 sao · ≥ 70% = 3 sao. Hạ trùm để mở chương sau.",
+                new[] { "Đánh tiếp: 1-3 Nấm Con · vừa sức", "1. Rừng Nấm · ★ 12/18", "2. Hồ Sương · ★ 0/18 (khóa)", "3. Đồi Đá Cổ · ★ 0/18 (khóa)", "Sổ tay quái rừng · đã gặp 4 loài", "Thôi" }, i => { }, new[] { true, true, false, false, true, true }, new[] { UiIcon.Sword, UiIcon.Pin, UiIcon.Pin, UiIcon.Pin, UiIcon.Book, UiIcon.Close }));
             Garden("vuon_khay", h => GardenUi.ShowTiles("Khay đồ ăn", "Chọn món đổ vào khay cho Mochi", new[] { "Hạt", "Cá", "Táo", "Sữa" },
                 new[] { "Còn 4 bát\nNo vừa", "Hết rồi\nMua ở quầy", "Còn 1 quả\nNgọt, vui thêm", "Còn 2 chén\nĐỡ khát" }, new[] { UiIcon.Bowl, UiIcon.Fish, UiIcon.Apple, UiIcon.Milk }, i => { }, 3, "Bé đang khát"));
             Garden("vuon_chat", h => GardenUi.OpenChat("Mochi", () => new[] { "Bạn: Hôm nay con thích gì?", "Mochi: Con thích nằm cạnh hồ sen nghe nước chảy.", "Bạn: Lát nữa mình đi dạo nhé", "Mochi: Đi luôn được không ạ?" }, () => true, t => { }, new[] { "Mochi ơi", "Lại đây", "Ngồi xuống", "Meo meo", "Ngoan quá", "Chơi nhé" }));

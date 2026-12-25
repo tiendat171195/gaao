@@ -88,7 +88,7 @@ namespace PawAI.Battle.View
             _autoState = state;
             _autoTaught = taught;
             UiButtonLook look = _auto.GetComponent<UiButtonLook>();
-            Ui.Restyle(_auto, state == 0 ? UiStyle.Stone : state == 1 ? UiStyle.Mint : UiStyle.Gold);
+            Ui.Restyle(_auto, state == 0 ? UiStyle.Stone : state == 1 ? UiStyle.Light : UiStyle.Gold);
             if (look != null && look.Icon != null) look.Icon.sprite = UiIcons.Get(state == 0 ? UiIcon.Lock : state == 1 ? UiIcon.Play : UiIcon.Pause);
             Ui.SetLabel(_auto, state == 0 ? "Tự đánh " + Mathf.Min(taught, need) + "/" + need : state == 1 ? "Tự đánh" : "Bé tự đánh");
             _autoBar.gameObject.SetActive(state == 0);
