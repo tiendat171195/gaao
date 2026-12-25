@@ -1330,12 +1330,18 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
-- **26/12/2026 — 1 hình nộm cho bé chơi, cổng thi đấu nổi bật, 2 ô 1vs1 · Leo tháp** (Dat; GDD G87, ảnh `Docs/art/45_cong_thi_dau.jpg`)
+- **26/12/2026 — 1 hình nộm cho bé chơi, cổng thi đấu nổi bật, 2 ô 1vs1 · Leo tháp** (Dat; GDD G87, ảnh `Docs/art/47_cong_thi_dau.jpg`)
   - Xóa hẳn màn đấu hình nộm, sổ chiêu, bảng luyện vẽ. Chạm hình nộm thì bé ra cào móng / khoe chiêu, vẫn 6 Sức mạnh mỗi lần, trần 30 / ngày.
   - Sửa kèm: bé cào cây / hình nộm giờ đứng yên hẳn rồi mới chồm lên; trước đó động tác có thể bị hủy vì bé còn đang bước.
   - Công cụ: `Tools/Blender/yard_film.py` + `Tools/FxRender` mode `yard` quay phim sân sau; `coat_bake.py` nướng gần đúng màu lông DNA cho Blender; `Tools/Icons/render_{duel,tower}_tile.py` dựng hình 2 ô.
   - Test: `GardenTapTests` chạm thật vào khắp cổng ở 5 góc máy, hình nộm và nền sân; `GardenTests` (cào / khoe chiêu theo giai đoạn, đủ trần vẫn chơi, chỗ đặt hình nộm và cổng), `UiTapTests` bấm menu → 2 ô → 1vs1 → quay lại → tháp ở 3 cỡ màn.
   - Chưa chạy trong Unity thật: chưa thấy lửa + màn sáng của cổng với Bloom, chưa thử chạm cổng 3D trên máy.
+- **26/12/2026 — Mắt có hồn, bước chân chậm lại theo tuổi, lễ tiến hóa thành đóa sen** (Dat: "phần mắt vẫn còn hơi vô hồn… di chuyển chân hơi nhanh, nhất là khi bé còn nhỏ… tiến hóa làm đẹp hơn. K hiện 1 cục bong bóng nữa"; GDD G86):
+  - **Mắt:** `EyeGaze` (C# thuần) lái hướng nhìn, mí và con ngươi; shader vẽ lại mống mắt, bóng hốc mắt, đốm sáng. Ảnh `Docs/art/46_mat_co_hon.jpg`.
+  - **Bước chân:** `GardenConfig.AgeSpeed` + `WalkPace` + sải bước dài hơn trong `QuadMotion` / `FelineMotion`. Test vườn tính theo tốc độ tuổi; bài "dắt bé 8 mét" cần 8 giây thay vì 4.
+  - **Lễ tiến hóa:** `EvolutionBloom` (C# thuần) + `EvolutionCeremonyFx` + `EvolutionReadyFx`. Gỡ quả cầu, kén, đĩa vàng khỏi `PetMoodFx`. `GlowFx` thêm mặt cong (`DrawPatch`), dải lụa (`DrawRibbon`), vành ôm đất (`DrawRim`); ảnh hạt sáng thêm 1 hàng 8 ô. Bản nháp đầu khép cánh thành nụ, nhìn lại ra quả bóng nên bỏ; `EvolutionBloomTests` chặn chuyện đó quay lại. Phim `Docs/art/45_tien_hoa_doa_sen.mp4`.
+  - **Công cụ:** `Tools/GardenShot -evolve=<cao trước>:<cao sau>:<hệ>:<giây chờ>:<mốc giây>` chạy mã lễ thật giữa vườn, mỗi khung 1 file hạt sáng + `*_frames.json` để ghép mèo của `Tools/PetPreview`.
+  - Chưa chạy trong Unity thật, chưa đo fps.
 - **25/12/2026 — Bé tự ngủ ở đâu cũng được trong vườn; gõ 2 lần vào chòi mới vào chòi** (Dat; GDD G85, phim `Docs/art/44_ngu_ngoai_vuon.mp4`)
   - Bộ não chọn chỗ ngủ (cỏ, bóng cây, ghế gỗ) theo nét riêng, thời tiết, độ mệt, chỗ quen. Mưa thì dậy sang chỗ khô ngủ tiếp. Điểm và tốc độ hồi năng lượng giữ nguyên.
   - Thêm `Tools/GardenTapTests`: 9 test chạm thật (vườn, máy quay, chỗ đọc ngón tay, bộ não thật; thân bé rút gọn), gõ hơn 980 điểm trên hình chòi ở 5 góc máy với bé nằm khắp vườn. Test bắt được nóc khối chặn của chòi trùng khít nóc vùng chạm, đã sửa.

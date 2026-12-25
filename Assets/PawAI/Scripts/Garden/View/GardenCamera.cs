@@ -163,7 +163,9 @@ namespace PawAI.Garden.View
                 UpdateIntro();
                 return;
             }
-            if (!_panning && Time.time >= _resumeAt && _follow != null)
+            ApplyCine();
+            if (_cineOn) _panning = false;
+            if (!_panning && (_cineOn || Time.time >= _resumeAt) && _follow != null)
                 _focus = Vector3.Lerp(_focus, _follow.position, 1f - Mathf.Exp(-FollowSharpness * Time.deltaTime));
             float k = 1f - Mathf.Exp(-ViewSharpness * Time.deltaTime);
             _yaw = Mathf.LerpAngle(_yaw, _orbit.Yaw, k);
@@ -172,6 +174,30 @@ namespace PawAI.Garden.View
             UpdateShot();
             Apply();
         }
+
+        // ---- lễ tiến hóa (26/12): máy lướt lại gần bé, hạ thấp cho thấy hoa nở, xong thì về góc quen
+        private float _cine, _cineHalf = 1f, _cineUp;
+        private bool _cineOn;
+
+        /// <summary>Gọi mỗi khung trong lễ: khung hình ngang vừa đủ thấy `half` mét mỗi bên quanh bé, nhìn vào điểm cao `up` mét trên chân bé.</summary>
+        public void Cine(float half, float up)
+        {
+            EndShot();   // đang ngắm trời thì thôi, lễ tiến hóa quan trọng hơn
+            _cineOn = true;
+            _cineHalf = half;
+            _cineUp = up;
+        }
+
+        public void EndCine() => _cineOn = false;
+
+        private void ApplyCine()
+        {
+            _cine = Mathf.MoveTowards(_cine, _cineOn ? 1f : 0f, Time.deltaTime / 1.6f);
+            float wide = Mathf.Tan(_baseFov * 0.5f * Mathf.Deg2Rad) * Mathf.Max(0.2f, _cam.aspect);
+            _cineDistance = Mathf.Min(_distance, Mathf.Max(2.4f, _cineHalf / Mathf.Max(0.05f, wide)));
+        }
+
+        private float _cineDistance;
 
         public void BeginPan(Vector2 screen)
         {
@@ -331,8 +357,10 @@ namespace PawAI.Garden.View
 
         private void Apply()
         {
-            Quaternion rot = Quaternion.Euler(_pitch, _yaw, 0f);
-            Vector3 eye = _focus + Vector3.up * 0.5f + rot * new Vector3(0f, 0f, -_distance);
+            float cine = _cine * _cine * (3f - 2f * _cine);
+            Quaternion rot = Quaternion.Euler(Mathf.Lerp(_pitch, Mathf.Min(_pitch, 21f), cine), _yaw, 0f);
+            Vector3 eye = _focus + Vector3.up * Mathf.Lerp(0.5f, _cineUp, cine) + rot * new Vector3(0f, 0f, -Mathf.Lerp(_distance, _cineDistance, cine));
+            if (cine > 0f) eye.y = Mathf.Max(eye.y, GardenGround.Height(eye.x, eye.z) + 0.5f);   // hạ thấp thì đừng chui vào đồi
             float fov = _baseFov;
             if (_shot != null && _shotK > 0f)
             {

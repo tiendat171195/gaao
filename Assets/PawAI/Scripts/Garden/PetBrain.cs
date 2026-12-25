@@ -87,8 +87,20 @@ namespace PawAI.Garden
 
         public ZoneType ZoneGoal => _zoneGoal;
 
-        /// <summary>Hệ số tốc độ theo sức khỏe (mệt / ốm / nguy kịch đi chậm hơn).</summary>
-        public float SpeedFactor
+        /// <summary>Hệ số tốc độ: bé càng nhỏ càng chậm × sức khỏe (mệt / ốm / nguy kịch đi chậm hơn).</summary>
+        public float SpeedFactor => Math.Max(_cfg.SlowestSpeed, AgeFactor * HealthFactor);
+
+        private float AgeFactor
+        {
+            get
+            {
+                float[] by = _cfg.AgeSpeed;
+                if (by == null || by.Length == 0 || !_pets.HasPet) return 1f;
+                return by[Math.Min((int)_pets.Current.Growth.Stage, by.Length - 1)];
+            }
+        }
+
+        private float HealthFactor
         {
             get
             {
@@ -820,7 +832,7 @@ namespace PawAI.Garden
             Activity = activity;
             Target = target;
             Run = run && !Ill;   // ốm thì không chạy
-            float speed = run ? _cfg.RunSpeed : _cfg.WalkSpeed;
+            float speed = (run ? _cfg.RunSpeed : _cfg.WalkSpeed) * SpeedFactor;
             _moveTimeout = Vector2.Distance(petPos, target) / speed * 2f + _cfg.MoveTimeoutExtraSeconds;
         }
 

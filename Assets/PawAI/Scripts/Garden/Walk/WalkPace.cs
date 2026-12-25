@@ -101,7 +101,7 @@ namespace PawAI.Garden
     {
         /// <summary>Tốc độ đi thường theo tuổi (m/s): chân ngắn thì chậm hơn chút, vẫn đủ nhanh để đường không dài lê thê.</summary>
         public static float Speed(EvolutionStage s) =>
-            s == EvolutionStage.Baby ? 0.95f : s == EvolutionStage.Child ? 1.05f : s == EvolutionStage.Teen ? 1.2f : s == EvolutionStage.Ultimate ? 1.35f : 1.28f;
+            s == EvolutionStage.Baby ? 0.72f : s == EvolutionStage.Child ? 0.92f : s == EvolutionStage.Teen ? 1.1f : s == EvolutionStage.Ultimate ? 1.28f : 1.2f;
 
         /// <summary>Nhanh gấp mấy lần đi thường.</summary>
         public static float Factor(WalkGait g) => g == WalkGait.Stroll ? 0.78f : g == WalkGait.Trot ? 1.5f : g == WalkGait.Dash ? 2.25f : 1f;

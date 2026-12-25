@@ -868,7 +868,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **G48 · Nhịp lớn mấy ngày đầu (Phase 23, `Docs/PACING_PROPOSAL.md` mục 10, `EvolutionService` + `Garden/GrowthService` + `EvolutionConfig`).** Bạn chốt: "Child: trong 3 ngày / Teen: từ D3 / Adult: từ D7 / Ultimate: từ D15 ... có thể tăng tốc dựa vào việc chăm sóc, cho ăn, đi đánh quái", rồi "Giữ 1/3, sửa code".
   - **Giờ lớn:** mỗi giờ thật cộng giờ lớn theo sức khỏe (khỏe ×1, mệt ×0,5, ốm / nguy kịch ×0). Ngưỡng: Child 24 · Teen 72 · Adult 168 · Ultimate 360 giờ lớn (D1 / D3 / D7 / D15 nếu bé khỏe).
   - **Tăng tốc:** cho ăn, trái cây, món nấu, tắm, ngủ ổ, vuốt ve (cách nhau), đồ chơi, điều ước, đi dạo, thắng săn quái (lần đầu thêm), tập, học chiêu, nhiệm vụ ngày, xong hướng dẫn: mỗi việc cộng vài phút. Tối đa **8 giờ lớn thưởng / ngày** (= nhanh nhất 1/3): Child sớm nhất ~18 giờ, Teen ~2,3 ngày, Adult ~5,3 ngày, Ultimate ~11,3 ngày. Ốm không được thưởng. PvP không cộng.
-  - **Lễ tiến hóa:** đủ giờ lớn thì bé vào **kén sáng** (vòng sáng + đốm bay dưới chân), báo "Kem đủ lớn rồi! Chạm vào bé…"; chạm bé mới lớn (`EvolveOnTap`). Ultimate: 1 sao mỗi 96 giờ lớn, tối đa 5 (chỉ là hình).
+  - **Lễ tiến hóa:** đủ giờ lớn thì vòng phép sáng nhẹ hiện dưới chân bé (từ 26/12 không còn kén / quả cầu, xem G86), báo "Kem đủ lớn rồi! Chạm vào bé…"; chạm bé mới lớn (`EvolveOnTap`). Ultimate: 1 sao mỗi 96 giờ lớn, tối đa 5 (chỉ là hình).
   - **Quà mỗi giai đoạn:** Child 30 Coin · Teen 60 Coin + 3 hạt việt quất · Adult 100 Coin + 1 đồ trang trí theo hệ (Nước, Thép cối xay gió, còn lại dây đèn lồng; ghế gỗ và vòm hồng vườn nào cũng có sẵn nên không tặng) · Ultimate 200 Coin + vương miện (đã có thì đổi ra Coin; 22/12 phụ kiện đang ẩn: +120 Coin thay vương miện). Thẻ mừng báo giai đoạn sau còn bao lâu.
   - **Lưới an toàn người mới:** 72 giờ đầu nhu cầu hao ×0,75; thuốc đầu tiên miễn phí; bé mất khi vắng nhà thì trứng nở ngay khi quay lại; chuỗi điểm danh lỡ ngày chỉ lùi 1 bậc mỗi ngày (không về 0); ngày 7 chuỗi = 150 Coin.
   - **Mở đầu bằng trứng nở:** người chơi mới vào game thấy quả trứng trên ổ, chạm 3 lần cho trứng nở (ô model `Prop_Egg`, chưa có thì trứng dựng bằng code). Hướng dẫn còn 8 bước: Nở trứng → Chào → Đặt tên → Đi lại → Vuốt ve → Cho ăn → Tắm → Trồng cây → Xong (+Coin và 1 giờ lớn).
@@ -1319,6 +1319,20 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Chạm 2 lần vào chòi:** bé vào chòi ngủ, kể cả đang ngủ ngoài vườn (ngủ tiếp giấc đó) hay đang tỉnh (năng lượng ≥ 95: nằm 60 giây rồi tự dậy, không có điểm). Vùng chạm phủ cả chòi, chòi đứng trước bé thì tính chòi. Chạm 1 lần: bé thức thì ra trước chòi, bé ngủ thì để yên. Chạm vào bé để đánh thức giữ như cũ.
   - **Cân bằng giữ nguyên:** hồi năng lượng +15/h, 1 điểm Chăm sóc mỗi giấc, giờ đi ngủ, giờ dậy như nhau ở mọi chỗ. Bé ốm nằm ngoài vườn vẫn tính "đắp chăn".
   - **Lưu:** `PetData.SleepPlace / SleepX / SleepZ`, mở lại game bé nằm đúng chỗ cũ; bản lưu cũ đang ngủ thì coi là trong chòi. Phim xem thử `Docs/art/44_ngu_ngoai_vuon.mp4`.
+- **G86 — Mắt có hồn, bước chân theo tuổi, lễ tiến hóa đóa sen** (26/12/2026; `Docs/art/45`, `46`; Dat: "phần mắt vẫn còn hơi vô hồn… di chuyển chân hơi nhanh, nhất là khi bé còn nhỏ… tiến hóa làm đẹp hơn. K hiện 1 cục bong bóng nữa. Hiệu ứng thì tương tự"):
+  - **Mắt** (`Pet/Motion/EyeGaze.cs`, `ModelLids.Look`, `ModelSkin.shader` ▸ `PaintEye`): mắt liếc trước rồi đầu mới xoay theo, lâu lâu nhìn thẳng vào bạn, giật nhẹ như mắt thật chứ không đứng im; mí khép hờ khi buồn ngủ, cong lên khi vui; con ngươi nở lúc tối hoặc hào hứng, khép thành khe ngoài nắng. Mống mắt có chiều sâu, có bóng hốc mắt và một đốm sáng rõ. Cỡ mắt gần như giữ nguyên (Baby mở cao hơn 10%).
+  - **Bước chân:** vừa đi chậm lại vừa bước dài hơn. Ngoài vườn mọi tốc độ nhân `GardenConfig.AgeSpeed` = 0,45 / 0,6 / 0,76 / 0,84 / 0,92 (Baby → Ultimate). Vừa nhỏ vừa ốm cũng không chậm hơn 0,58 m/giây (`SlowestSpeed`). Đi dạo: 0,72 / 0,92 / 1,1 / 1,2 / 1,28 m mỗi giây (`WalkPace`).
+
+    | Số bước mỗi giây | Trước | Giờ |
+    |---|---|---|
+    | Baby đi dạo | 3,7 | 2,4 |
+    | Baby chạy trong vườn | 7,8 | 3,0 |
+    | Teen đi dạo | 2,1 | 1,5 |
+    | Adult đi dạo | 2,2 | 1,7 |
+    | Ultimate đi dạo | 2,9 | 2,3 |
+
+  - **Lễ tiến hóa** (`Garden/EvolutionBloom.cs`, `Garden/View/{EvolutionCeremonyFx,EvolutionReadyFx}.cs`): vẫn 10 giây, bé đổi hình ở giây 8, xong mới báo. Không còn quả cầu, đĩa phẳng hay kén. Vòng phép dấu chân mèo tự vẽ ra và ôm theo mặt đất · 5 dải lụa sáng từ xa lượn về cuốn quanh bé · rèm sáng dâng lên · đóa sen 2 tầng cánh mọc rồi dựng quanh bé, **không bao giờ khép kín trên đầu** · hoa nở bung, tia nắng, cánh hoa rơi. Màu nhấn theo hệ của dáng mới (Baby, Child, Teen màu hồng). Bé sáng dần từ viền lông, vẫn thấy mặt mũi và hoa văn; nhịp thở sáng nhiều nhất 2,4 lần mỗi giây (trước tới 16, dễ chói).
+  - **Lúc chờ chạm:** vòng phép nhỏ ôm mặt đất + vài đốm sáng. Trong lễ, bong bóng suy nghĩ của bé ẩn đi, máy quay tự lại gần và hạ thấp.
 - **G87 — 1 hình nộm cho bé chơi, cổng thi đấu nổi bật** (26/12/2026, `GardenHabits.Dummy.cs`, `HabitService.DummyPlay`, `GateGen.cs`, `ArenaGateFx.cs`; Dat: "Bỏ mode đấu hình nộm luôn đi. Xem hình nộm là vật trang trí vườn cho bé tương tác. Bé ra đó thể hiện skill hoặc cào móng. Giữ lại 1 hình nộm thôi. Cổng thi đấu thể hiện rõ ra để dễ click vào chọn leo tháp hoặc 1v1 hơn"; thay phần hình nộm của G81).
   - **Hình nộm:** còn 1 con, lệch trái phía trước cổng. Chạm vào (hoặc chạm 2 lần trong 1,1 m quanh nó) thì bé ra chơi; bé rảnh cũng tự ra. Không còn mở sảnh.
   - **Bé làm gì:** Baby / Child / Teen chồm lên cào móng khoảng 4 giây. Adult / Ultimate 65% là khoe 1 chiêu của mình (chiêu gần thì đứng sát, chiêu xa thì lùi lại), còn lại vẫn cào. Hình nộm nghiêng rồi bật lại theo từng nhát, văng rơm.

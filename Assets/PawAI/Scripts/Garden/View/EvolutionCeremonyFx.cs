@@ -1,49 +1,76 @@
 using System.Collections.Generic;
 using PawAI.Core.Audio;
 using PawAI.Core.Unity;
+using PawAI.Pet;
 using UnityEngine;
 
 namespace PawAI.Garden.View
 {
     /// <summary>
-    /// Hình + tiếng của lễ tiến hóa ~10 giây (đồng hồ ở EvolutionCeremony, C# thuần). Toàn bộ là hạt sáng mềm (GlowFx, Bloom tỏa sáng)
-    /// + shader của bé (_Flash) — không cần model 3D gen:
-    /// vòng phép dưới chân xoay + nở ra, đốm sáng kéo vệt xoáy tụ về bé, tia sáng dựng đứng quay quanh, hạt lấp lánh bay lên,
-    /// bé nhấp nháy trắng nhanh dần, chớp trắng cả màn hình lúc đổi hình (giây 8), sóng sáng loang ra + sao bung lúc hiện hình mới.
+    /// Hình + tiếng của lễ tiến hóa ~10 giây (đồng hồ: <see cref="EvolutionCeremony"/>, hình: <see cref="EvolutionBloom"/>, C# thuần).
+    /// 26/12 làm lại (Dat: "làm đẹp hơn, không hiện 1 cục bong bóng nữa, hiệu ứng thì tương tự"): vòng phép dấu chân mèo tự vẽ ra dưới chân và ôm theo
+    /// mặt đất, dải lụa sáng từ xa lượn về cuốn quanh bé, rèm sáng dâng lên, cánh sen ánh sáng mọc rồi dựng lên quanh bé (mặt bé luôn lộ ra); bé lớn lên giữa đóa sen,
+    /// hoa nở bung, tia nắng tỏa sau lưng, cánh hoa + dấu chân sáng rơi lả tả. Bé sáng dần từ viền lông vào trong (_Flash) nên lúc nào cũng còn ra hình bé.
+    /// Toàn bộ là hạt sáng (GlowFx, 1 lần vẽ), không có khối cầu / đĩa nào.
     /// </summary>
     public sealed class EvolutionCeremonyFx : MonoBehaviour
     {
-        private const int MoteCount = 18;
-        private const int BeamCount = 6;
-        private static readonly int FlashId = Shader.PropertyToID("_Flash");
+        internal static readonly int FlashId = Shader.PropertyToID("_Flash");
+        private static readonly int TintId = Shader.PropertyToID("_PawAIEvolve");
+        private const int RibbonPoints = 22;
 
         private GlowFx _fx;
-        private float _bodyR = 0.45f, _bodyH = 0.8f;
+        private GardenCamera _cam;
+        private float _unit = 0.45f, _unitGoal = 0.45f;
         private bool _ultimate;
         private CeremonyPhase _lastPhase;
-        private float _chimeT, _sparkT;
-        private bool _trailFrame;
+        private float _chimeT, _sparkT, _petalT;
         private readonly List<Material> _flashMats = new List<Material>();
-        private Color _gold, _white, _soft;
+        private readonly List<Vector3> _pts = new List<Vector3>(64);
+        private Color _gold, _white, _accent, _deep;
+
+        /// <summary>Bé đang sáng bao nhiêu (0..1) — đặt vào _Flash của shader bé.</summary>
+        public float Light { get; private set; }
 
         public static EvolutionCeremonyFx Attach(GameObject pet) =>
             pet.GetComponent<EvolutionCeremonyFx>() ?? pet.AddComponent<EvolutionCeremonyFx>();
 
+        /// <summary>Màu nhấn của hoa + lụa: theo hệ bé sắp thành (Adult / Ultimate); còn nhỏ thì hồng đào.</summary>
+        public static Color Accent(AdultForm form)
+        {
+            switch (form)
+            {
+                case AdultForm.Fire: return new Color(1f, 0.26f, 0.08f);
+                case AdultForm.Water: return new Color(0.1f, 0.55f, 1f);
+                case AdultForm.Light: return new Color(1f, 0.7f, 0.16f);
+                case AdultForm.Steel: return new Color(0.4f, 0.62f, 0.95f);
+                case AdultForm.Shadow: return new Color(0.5f, 0.2f, 1f);
+                default: return new Color(1f, 0.28f, 0.5f);
+            }
+        }
+
         /// <summary>Dựng hiệu ứng (kích cỡ theo thân bé hiện tại) + tiếng chuông mở màn.</summary>
-        public void Begin(bool ultimate)
+        public void Begin(bool ultimate, AdultForm form = AdultForm.None)
         {
             End();
             _ultimate = ultimate;
-            MeasureBody();
+            _unit = _unitGoal = Measure(gameObject);
             // hạt tính bằng tọa độ thế giới: GlowFx gắn vào vườn, không gắn vào bé
-            _fx = GlowFx.Create(transform.parent != null ? transform.parent : transform, 900);
-            _gold = ultimate ? new Color(2.6f, 1.7f, 0.45f) : new Color(2.2f, 1.9f, 1.0f);
-            _white = new Color(2.6f, 2.55f, 2.4f);
-            _soft = new Color(1.4f, 1.3f, 0.95f);
+            _fx = GlowFx.Create(transform.parent != null ? transform.parent : transform, 700);
+            _fx.GroundHeight = GardenGround.Height;
+            float gain = Mathf.Lerp(1f, 0.72f, Mathf.Clamp01(Shader.GetGlobalFloat("_PawAINight")));   // đêm nền tối sẵn: dịu lại cho khỏi chói
+            Color a = Accent(form);
+            _accent = GlowFx.Hdr(a, 1.5f * gain);
+            _deep = GlowFx.Hdr(Color.Lerp(a, new Color(0.35f, 0.3f, 1f), 0.4f), 1.3f * gain);
+            _gold = GlowFx.Hdr(ultimate ? new Color(1f, 0.6f, 0.14f) : new Color(1f, 0.7f, 0.28f), 1.8f * gain);
+            _white = GlowFx.Hdr(new Color(1f, 0.97f, 0.9f), 2.1f * gain);
+            Color tint = Color.Lerp(new Color(1f, 0.88f, 0.68f), a, 0.22f);
+            Shader.SetGlobalVector(TintId, new Vector4(tint.r, tint.g, tint.b, gain));
             _lastPhase = CeremonyPhase.Idle;
-            _chimeT = _sparkT = 0f;
+            _chimeT = _sparkT = _petalT = 0f;
+            Camera cam = Camera.main;
+            _cam = cam != null ? cam.GetComponent<GardenCamera>() : null;
             Sfx.Play(SoundId.Discover, 0.5f);
-            _fx.Ring(transform.position + Vector3.up * 0.02f, _gold, 0.2f * Unit, 2.4f * Unit, 0.8f, ground: true);
         }
 
         /// <summary>Vẽ 1 khung hình theo đồng hồ lễ.</summary>
@@ -51,156 +78,261 @@ namespace PawAI.Garden.View
         {
             if (_fx == null || c == null || !c.Running) return;
             CeremonyPhase phase = c.Phase;
-            float p = c.PhaseProgress;
-            float t = c.T;
-            float u = Unit;   // mọi kích cỡ theo thân bé (mèo con nhỏ xíu, Ultimate to)
-            Vector3 o = transform.position;
             bool entered = phase != _lastPhase;
+            float t = c.T;
+            if (c.Evolved && entered) _unitGoal = Measure(gameObject);   // bé vừa lớn: hoa, vòng phép nới theo thân mới
+            _unit = Mathf.Lerp(_unit, _unitGoal, 1f - Mathf.Exp(-6f * dt));
+            float u = _unit;
+            Vector3 o = transform.position, heart = o + Vector3.up * u;
+            _cam?.Cine(2.75f * u, u);
             Sounds(c, phase, dt);
-            _trailFrame = !_trailFrame;
 
-            // ---- vòng phép dưới chân: nở ra lúc tụ, phập phồng + xoay lúc xoáy, bung rộng rồi tắt lúc hiện hình
-            float ringR = phase == CeremonyPhase.Gather ? Mathf.Lerp(0.5f, 1.8f, Smooth(p))
-                        : phase == CeremonyPhase.Spin ? 1.8f + 0.12f * Mathf.Sin(t * 9f)
-                        : phase == CeremonyPhase.Flash ? Mathf.Lerp(1.8f, 2.6f, p)
-                        : Mathf.Lerp(2.6f, 0f, Smooth(p));
-            Vector3 ground = o + Vector3.up * 0.03f;
-            if (ringR > 0.02f)
-            {
-                _fx.Draw(new Glow { Pos = ground, Size = ringR * 2f * u, Color = _gold, Shape = GlowShape.Ring, Facing = GlowFacing.Ground, Opacity = 0.08f });
-                _fx.Draw(new Glow { Pos = ground, Size = ringR * 1.7f * u, Color = GlowFx.Hdr(_gold, 0.8f), Shape = GlowShape.Rune, Facing = GlowFacing.Ground,
-                                    Angle = t * (25f + 60f * c.Progress) });
-                _fx.Draw(new Glow { Pos = ground, Size = ringR * 1.1f * u, Color = GlowFx.Hdr(_soft, 0.5f), Shape = GlowShape.Dot, Facing = GlowFacing.Ground });
-            }
+            _fx.Veil(0.5f * EvolutionBloom.Dusk(t), new Color(0.006f, 0.008f, 0.035f));
+            Circle(o, u, t);
+            Curtains(o, u, t);
+            Ribbons(o, u, t, dt);
+            Flower(o, u, t);
+            Drift(c, o, u, t, dt);
+            if (t > EvolutionCeremony.FlashAt) Dawn(heart, u, t);
 
-            // ---- tia sáng dựng đứng quanh bé: mọc lên lúc xoáy, quay nhanh dần, cao nhất lúc chớp, thu lại lúc hiện hình
-            float beamH = phase == CeremonyPhase.Gather ? 0f
-                        : phase == CeremonyPhase.Spin ? Mathf.Lerp(0f, 4f, Smooth(p))
-                        : phase == CeremonyPhase.Flash ? 5f
-                        : Mathf.Lerp(5f, 0f, Smooth(p));
-            float beamR = phase == CeremonyPhase.Flash ? Mathf.Lerp(1.3f, 0.4f, p) : phase == CeremonyPhase.Reveal ? Mathf.Lerp(0.4f, 2.5f, p) : 1.3f;
-            float beamSpin = t * (1.2f + 2.5f * c.Progress);
-            if (beamH > 0.02f)
-                for (int i = 0; i < BeamCount; i++)
-                {
-                    float a = beamSpin + i * Mathf.PI * 2f / BeamCount;
-                    float h = beamH * u * (0.75f + 0.25f * Mathf.Sin(t * 5f + i * 2.1f));
-                    Vector3 foot = o + new Vector3(Mathf.Cos(a) * beamR * u, 0f, Mathf.Sin(a) * beamR * u);
-                    _fx.Draw(new Glow { Pos = foot + Vector3.up * (h * 0.5f), Axis = Vector3.up * h, Size = 0.22f * u, Color = _soft,
-                                        Shape = GlowShape.Streak, Facing = GlowFacing.Axis });
-                }
+            // ---- bé sáng dần từ viền lông vào trong
+            Light = c.WhiteAmount;
+            SetFlash(Light);
 
-            // ---- đốm sáng kéo vệt: từ xa xoáy vào quanh bé, quay nhanh dần; lúc chớp hút vào tim bé; lúc hiện hình bắn tung ra
-            if (phase != CeremonyPhase.Reveal)
-                for (int i = 0; i < MoteCount; i++)
-                {
-                    float k = i / (float)MoteCount;
-                    float a = k * Mathf.PI * 2f;
-                    float r, y, sz;
-                    switch (phase)
-                    {
-                        case CeremonyPhase.Gather:
-                            float g = Smooth(Mathf.Clamp01(p * 1.25f - k * 0.25f));
-                            r = Mathf.Lerp(4f + k, 1.2f, g);
-                            y = Mathf.Lerp(0.2f + 2.5f * k, 0.3f + 1.6f * k, g);
-                            a += g * 3f;
-                            sz = 0.18f + 0.12f * g;
-                            break;
-                        case CeremonyPhase.Spin:
-                            r = Mathf.Lerp(1.2f, 0.9f, p) + 0.08f * Mathf.Sin(t * 7f + i);
-                            y = 0.3f + 1.6f * k + Mathf.Sin(t * 3f + i * 1.7f) * 0.2f + p * 0.8f * k;
-                            a += 3f + (t - EvolutionCeremony.SpinAt) * (2.5f + 6f * p);
-                            sz = 0.3f;
-                            break;
-                        default:
-                            r = Mathf.Lerp(0.9f, 0.05f, p);
-                            y = Mathf.Lerp(0.3f + 1.6f * k, 1.1f, p);
-                            a += t * 9f;
-                            sz = Mathf.Lerp(0.3f, 0.08f, p);
-                            break;
-                    }
-                    Vector3 pos = o + new Vector3(Mathf.Cos(a) * r * u, y * u, Mathf.Sin(a) * r * u);
-                    Color col = i % 3 == 0 ? _white : _gold;
-                    _fx.Draw(new Glow { Pos = pos, Size = sz * u, Color = col, Shape = GlowShape.Dot });
-                    if (_trailFrame)   // vệt sáng mờ dần sau đốm (cách 1 khung phát 1 hạt cho nhẹ máy)
-                        _fx.Emit(new Glow { Pos = pos, Size = sz * 0.7f * u, EndSize = 0f, Color = GlowFx.Hdr(col, 0.7f), EndColor = GlowFx.Hdr(col, 0.2f),
-                                            Life = 0.45f, Shape = GlowShape.Dot });
-                }
-
-            // ---- hạt lấp lánh bay lên từ vòng phép (dày dần), sao lấp lánh quanh bé
-            if (phase == CeremonyPhase.Spin || phase == CeremonyPhase.Gather)
-            {
-                _sparkT -= dt;
-                float rate = phase == CeremonyPhase.Gather ? 10f : 18f + 40f * p;
-                while (_sparkT <= 0f)
-                {
-                    _sparkT += 1f / rate;
-                    float a = Random.Range(0f, Mathf.PI * 2f);
-                    float r = Random.Range(0.3f, Mathf.Max(0.35f, ringR)) * u;
-                    _fx.Emit(new Glow
-                    {
-                        Pos = o + new Vector3(Mathf.Cos(a) * r, 0.05f, Mathf.Sin(a) * r),
-                        Vel = new Vector3(0f, Random.Range(0.8f, 2f) * u, 0f),
-                        Size = Random.Range(0.06f, 0.14f) * u, EndSize = 0f,
-                        Color = Random.value < 0.3f ? _white : _gold, EndColor = GlowFx.Hdr(_gold, 0.4f),
-                        Life = Random.Range(0.8f, 1.5f), FadeIn = 0.15f, Drag = 0.4f,
-                        Shape = Random.value < 0.25f ? GlowShape.Star : GlowShape.Dot, Spin = 120f,
-                    });
-                }
-                if (Random.value < dt * (2f + 6f * p))
-                    _fx.Twinkle(o + Random.insideUnitSphere * (0.9f * u) + Vector3.up * (u * 1.1f), _white, 0.35f * u, 0.45f);
-            }
-
-            // ---- bé trắng sáng: shader của bé (_Flash) + quầng sáng mềm quanh bé
-            float w = c.WhiteAmount;
-            SetFlash(phase == CeremonyPhase.Gather ? w : Mathf.Clamp01(w * w * 1.1f));
-            float halo = phase == CeremonyPhase.Flash ? 1.3f : phase == CeremonyPhase.Reveal ? Mathf.Lerp(1.2f, 0f, Smooth(p)) : 0.4f + 0.8f * w;
-            Vector3 heart = o + Vector3.up * (_bodyH * 0.5f);
-            _fx.Draw(new Glow { Pos = heart, Size = Mathf.Max(_bodyR, _bodyH * 0.5f) * 3.2f * halo, Color = GlowFx.Hdr(_white, 0.35f + 0.5f * w),
-                                Shape = GlowShape.Dot, Opacity = phase == CeremonyPhase.Flash ? 0.55f : 0.15f * w });
-
-            // ---- chớp trắng cả màn hình lúc đổi hình (che đúng lúc thay model), sóng sáng loang ra
+            // ---- đúng lúc bé đổi hình (giây 8, giữa đóa sen): sáng lóa rất ngắn che khung thay model, sóng sáng loang trên đất
             if (phase == CeremonyPhase.Flash)
             {
-                float veil = Mathf.Clamp01(1f - Mathf.Abs(t - EvolutionCeremony.EvolveAt) / 0.5f);
-                _fx.Veil(0.92f * Smooth(veil), new Color(1f, 0.98f, 0.92f));
+                float veil = Mathf.Clamp01(1f - Mathf.Abs(t - EvolutionCeremony.EvolveAt - 0.03f) / 0.3f);
+                _fx.Veil(0.8f * EvolutionBloom.Smooth(veil), new Color(1.7f, 1.55f, 1.3f));
                 if (entered)
                 {
-                    _fx.Flash(heart, _white, 3.5f * u, 0.5f);
-                    _fx.Ring(ground, _white, 0.5f * u, 7f * u, 1.1f, ground: true);
+                    _fx.Emit(new Glow { Pos = heart, Size = 1.5f * u, EndSize = 7f * u, Color = _white, EndColor = _gold, Life = 1.1f, FadeIn = 0.4f, Shape = GlowShape.Flare, Spin = 14f });
                 }
             }
-            if (phase == CeremonyPhase.Reveal && entered)
-            {
-                _fx.Burst(heart, _gold, 40, 3.2f * u, 0.16f * u, 1.3f, GlowFx.Hdr(_gold, 0.3f), gravity: 1.2f * u, drag: 1.6f, shape: GlowShape.Star);
-                _fx.Burst(heart, _white, 24, 4f * u, 0.12f * u, 0.7f, null, drag: 3f, streaks: true);
-                _fx.Ring(heart, _gold, 0.4f * u, 4.5f * u, 0.7f);
-            }
-            if (phase == CeremonyPhase.Reveal && Random.value < dt * 8f)
-                _fx.Twinkle(heart + Random.insideUnitSphere * (1.1f * u), _white, 0.3f * u, 0.5f);
-
+            if (phase == CeremonyPhase.Reveal && entered) Shower(o, heart, u);
             _lastPhase = phase;
         }
+
+        // ------------------------------------------------------------------ từng lớp
+
+        /// <summary>Vòng phép ôm mặt đất: viền dấu chân mèo tự vẽ ra, sao 8 cánh và vành trong quay ngược chiều nhau.</summary>
+        private void Circle(Vector3 o, float u, float t)
+        {
+            float glow = EvolutionBloom.CircleGlow(t);
+            if (glow <= 0.01f) return;
+            float r = EvolutionBloom.CircleRadius(t) * u, sweep = EvolutionBloom.CircleSweep(t), beat = 0.86f + 0.14f * Mathf.Sin(t * 2.4f);
+            Vector3 at = o + Vector3.up * 0.05f;
+            _fx.Draw(new Glow { Pos = at, Size = r * 3f, Color = Fade(GlowFx.Hdr(_accent, 0.34f), glow * sweep), Shape = GlowShape.Dot, Facing = GlowFacing.Ground, Opacity = 0.1f });
+            _fx.DrawRim(at, r * 0.79f, r, t * 11f, 16, GlowShape.Rim, Fade(_gold, glow * beat), 0.22f, sweep);
+            _fx.DrawRim(at, r * 0.55f, r * 0.6f, 0f, 0, GlowShape.Streak, Fade(_accent, glow), 0.15f, sweep);
+            float star = EvolutionBloom.Smooth((t - 0.9f) / 1.2f);   // sao 8 cánh: 8 nét nối các điểm trên vành
+            if (star <= 0.01f) return;
+            Color line = Fade(GlowFx.Hdr(_gold, 0.85f), glow * star);
+            for (int k = 0; k < 8; k++)
+            {
+                float a = (k * 45f - t * 16f) * Mathf.Deg2Rad, b = a + 135f * Mathf.Deg2Rad;
+                var p = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (r * 0.77f);
+                var q = new Vector3(Mathf.Cos(b), 0f, Mathf.Sin(b)) * (r * 0.77f);
+                _pts.Clear();
+                for (int i = 0; i <= 7; i++)
+                {
+                    Vector3 v = o + Vector3.Lerp(p, q, i / 7f * star);
+                    v.y = GardenGround.Height(v.x, v.z) + 0.05f;
+                    _pts.Add(v);
+                }
+                _fx.DrawBand(_pts, 0.05f * u, line, 0.1f);
+            }
+        }
+
+        /// <summary>Rèm sáng dâng lên quanh bé, nhiều sợi dày mỏng như cực quang, quay rất chậm.</summary>
+        private void Curtains(Vector3 o, float u, float t)
+        {
+            float rise = EvolutionBloom.Smooth((t - 2.6f) / 3f), glow = rise * (1f - EvolutionBloom.Smooth((t - 8.3f) / 1f));
+            if (glow <= 0.01f) return;
+            for (int k = 0; k < 4; k++)
+            {
+                float a0 = k * 90f + t * 13f, r = (1.75f + 0.1f * Mathf.Sin(t * 1.3f + k)) * u;
+                float h = (2.2f + 1.5f * rise + 0.5f * Mathf.Sin(t * 0.9f + k * 1.7f)) * u;
+                _pts.Clear();
+                for (int y = 0; y < 3; y++)
+                    for (int x = 0; x < 8; x++)
+                    {
+                        float a = (a0 + x / 7f * 128f) * Mathf.Deg2Rad, wave = 1f + 0.05f * Mathf.Sin(t * 1.8f + x * 1.1f + y);
+                        Vector3 v = o + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (r * wave * (1f + 0.08f * y));
+                        v.y = (y == 0 ? GardenGround.Height(v.x, v.z) : o.y) + h * y * 0.5f;
+                        _pts.Add(v);
+                    }
+                _fx.DrawPatch(_pts, 8, 3, GlowShape.Curtain, Fade(k % 2 == 0 ? GlowFx.Hdr(_gold, 0.6f) : GlowFx.Hdr(_accent, 0.85f), glow), 0.04f, true);
+            }
+        }
+
+        /// <summary>5 dải lụa sáng + ngôi sao dẫn đầu mỗi dải, rắc bụi lấp lánh phía sau.</summary>
+        private void Ribbons(Vector3 o, float u, float t, float dt)
+        {
+            float glow = EvolutionBloom.RibbonGlow(t);
+            if (glow <= 0.01f) return;
+            for (int i = 0; i < EvolutionBloom.Ribbons; i++)
+            {
+                _pts.Clear();
+                for (int k = 0; k < RibbonPoints; k++)
+                {
+                    float at = t - EvolutionBloom.RibbonTail * (1f - k / (RibbonPoints - 1f));
+                    if (at < 0f) continue;
+                    _pts.Add(Place(o, u, EvolutionBloom.Ribbon(i, at)));
+                }
+                if (_pts.Count < 2) continue;
+                Color c = i % 2 == 0 ? _gold : _accent;
+                _fx.DrawRibbon(_pts, 0.3f * u, Fade(GlowFx.Hdr(c, 0.55f), glow), 0.1f);
+                _fx.DrawRibbon(_pts, 0.085f * u, Fade(_white, glow), 0f);
+                Vector3 head = _pts[_pts.Count - 1];
+                _fx.Draw(new Glow { Pos = head, Size = 0.62f * u, Color = Fade(_white, glow), Shape = GlowShape.Flare, Angle = t * 60f + i * 30f });
+                if (Random.value < dt * 26f)
+                    _fx.Emit(new Glow { Pos = head + Random.insideUnitSphere * (0.08f * u), Vel = new Vector3(0f, -0.25f * u, 0f), Size = Random.Range(0.06f, 0.13f) * u, EndSize = 0f, Color = c,
+                                        EndColor = _white, Life = Random.Range(0.5f, 1f), Shape = Random.value < 0.4f ? GlowShape.Star : GlowShape.Dot, Spin = 100f });
+            }
+        }
+
+        /// <summary>Bông hoa ánh sáng: 2 tầng cánh mọc xòe, dựng lên quanh bé, rồi nở bung.</summary>
+        private void Flower(Vector3 o, float u, float t)
+        {
+            BloomPose p = EvolutionBloom.At(t);
+            if (p.Glow <= 0.01f || p.Grow <= 0.02f) return;
+            const int Cols = 5, Rows = 9;
+            for (int ring = 0; ring < 2; ring++)
+            {
+                int n = ring == 0 ? EvolutionBloom.OuterPetals : EvolutionBloom.InnerPetals;
+                for (int i = 0; i < n; i++)
+                {
+                    _pts.Clear();
+                    for (int y = 0; y < Rows; y++)
+                        for (int x = 0; x < Cols; x++)
+                        {
+                            Vector3 v = Place(o, u, EvolutionBloom.Petal(p, ring, i, x / (Cols - 1f) * 2f - 1f, y / (Rows - 1f)));
+                            v.y = Mathf.Max(v.y, GardenGround.Height(v.x, v.z) + 0.04f);
+                            _pts.Add(v);
+                        }
+                    float shimmer = 0.88f + 0.12f * Mathf.Sin(t * 3.1f + i * 1.9f + ring);
+                    Color c = ring == 0 ? Color.Lerp(_accent, _deep, 0.5f + 0.5f * Mathf.Sin(i * 2.4f)) : Color.Lerp(_gold, _accent, 0.35f);
+                    _fx.DrawPatch(_pts, Cols, Rows, GlowShape.Petal, Fade(GlowFx.Hdr(c, ring == 0 ? 0.8f : 0.6f), p.Glow * shimmer), ring == 0 ? 0.42f : 0.25f);
+                }
+            }
+        }
+
+        /// <summary>Bụi sáng bay lên từ vòng phép (dày dần), thỉnh thoảng có cánh hoa xoáy lên theo.</summary>
+        private void Drift(EvolutionCeremony c, Vector3 o, float u, float t, float dt)
+        {
+            if (t > EvolutionCeremony.EvolveAt) return;
+            float k = t / EvolutionCeremony.EvolveAt, ring = EvolutionBloom.CircleRadius(t);
+            _sparkT -= dt;
+            while (_sparkT <= 0f)
+            {
+                _sparkT += 1f / Mathf.Lerp(9f, 44f, k);
+                float a = Random.Range(0f, Mathf.PI * 2f), r = Mathf.Sqrt(Random.Range(0.15f, 1f)) * ring * u;
+                Vector3 at = o + new Vector3(Mathf.Cos(a) * r, 0.06f, Mathf.Sin(a) * r);
+                _fx.Emit(new Glow
+                {
+                    Pos = at, Vel = new Vector3(-Mathf.Sin(a) * 0.5f, Random.Range(0.7f, 1.9f), Mathf.Cos(a) * 0.5f) * u, Gravity = -0.25f * u, Drag = 0.5f,
+                    Size = Random.Range(0.05f, 0.13f) * u, EndSize = 0f, Color = Random.value < 0.35f ? _white : Random.value < 0.5f ? _gold : _accent, EndColor = _gold,
+                    Life = Random.Range(0.9f, 1.7f), FadeIn = 0.15f, Shape = Random.value < 0.3f ? GlowShape.Star : GlowShape.Dot, Spin = 90f, Angle = Random.Range(0f, 90f),
+                });
+            }
+            _petalT -= dt;
+            if (_petalT > 0f || t < 2f) return;
+            _petalT = Mathf.Lerp(0.3f, 0.09f, k);
+            float b = Random.Range(0f, Mathf.PI * 2f), far = Random.Range(1.3f, 2.3f) * u;
+            LoosePetal(o + new Vector3(Mathf.Cos(b) * far, Random.Range(0.1f, 0.7f) * u, Mathf.Sin(b) * far),
+                       new Vector3(-Mathf.Sin(b) * 1.4f, Random.Range(0.7f, 1.5f), Mathf.Cos(b) * 1.4f) * u, -0.2f * u, Random.Range(1f, 1.7f), u);
+        }
+
+        /// <summary>Tia nắng tỏa sau lưng bé lúc hoa nở, xoay chậm.</summary>
+        private void Dawn(Vector3 heart, float u, float t)
+        {
+            Camera cam = Camera.main;
+            float glow = EvolutionBloom.Smooth((t - 7.7f) / 0.6f) * (1f - EvolutionBloom.Smooth((t - 8.9f) / 1.05f));
+            if (cam == null || glow <= 0.01f) return;
+            Transform ct = cam.transform;
+            Vector3 back = heart + ct.forward * (0.9f * u);
+            for (int i = 0; i < 12; i++)
+            {
+                float a = (i * 30f + t * 9f) * Mathf.Deg2Rad, len = (3.1f + 0.9f * Mathf.Sin(i * 2.7f + t * 1.6f)) * u;
+                Vector3 dir = ct.right * Mathf.Cos(a) + ct.up * Mathf.Sin(a);
+                _fx.Draw(new Glow { Pos = back + dir * (len * 0.5f), Axis = dir * len, Size = (i % 2 == 0 ? 1.15f : 0.7f) * u,
+                                    Color = Fade(GlowFx.Hdr(i % 3 == 0 ? _accent : _gold, 0.42f), glow), Shape = GlowShape.Ray, Facing = GlowFacing.Axis });
+            }
+            _fx.Draw(new Glow { Pos = back, Size = 4.2f * u, Color = Fade(GlowFx.Hdr(_gold, 0.4f), glow), Shape = GlowShape.Dot });
+        }
+
+        /// <summary>Hoa nở: 2 sóng sáng loang trên đất, cánh hoa tung lên rồi rơi lả tả, dấu chân + sao + vài trái tim.</summary>
+        private void Shower(Vector3 o, Vector3 heart, float u)
+        {
+            Vector3 ground = o + Vector3.up * 0.05f;
+            _fx.Emit(new Glow { Pos = ground, Size = 1.2f * u, EndSize = 8.5f * u, Color = _gold, EndColor = _accent, Life = 1.3f, Shape = GlowShape.Halo, Facing = GlowFacing.Ground, Opacity = 0.12f });
+            _fx.Emit(new Glow { Pos = ground, Size = 0.6f * u, EndSize = 6f * u, Color = _white, EndColor = _gold, Life = 0.9f, Shape = GlowShape.Shock, Facing = GlowFacing.Ground });
+            for (int i = 0; i < 30; i++)
+            {
+                float a = i / 30f * Mathf.PI * 2f + Random.Range(-0.1f, 0.1f), up = Random.Range(1.6f, 3.6f), side = Random.Range(0.8f, 2.6f);
+                LoosePetal(heart + new Vector3(Mathf.Cos(a), 0.3f, Mathf.Sin(a)) * (0.5f * u), new Vector3(Mathf.Cos(a) * side, up, Mathf.Sin(a) * side) * u, 1.5f * u, Random.Range(1.6f, 2.8f), u);
+            }
+            _fx.Burst(heart, _gold, 46, 4.2f * u, 0.2f * u, 1.5f, _accent, gravity: 1.3f * u, drag: 1.7f, shape: GlowShape.Star);
+            _fx.Burst(heart, _white, 26, 5.5f * u, 0.075f * u, 0.7f, null, drag: 2.6f, streaks: true);
+            for (int i = 0; i < 9; i++)
+            {
+                float a = i / 9f * Mathf.PI * 2f + 0.3f;
+                bool paw = i % 3 != 0;
+                _fx.Emit(new Glow { Pos = heart, Vel = new Vector3(Mathf.Cos(a) * 1.9f, Random.Range(1.2f, 2.6f), Mathf.Sin(a) * 1.9f) * u, Gravity = 0.7f * u, Drag = 1.3f,
+                                    Size = 0.3f * u, EndSize = 0.2f * u, Color = paw ? _gold : _accent, EndColor = _accent, Life = Random.Range(1.3f, 2f), FadeIn = 0.1f,
+                                    Shape = paw ? GlowShape.Paw : GlowShape.Heart, Angle = Random.Range(-25f, 25f), Spin = Random.Range(-30f, 30f), Opacity = 0.35f });
+            }
+        }
+
+        private void LoosePetal(Vector3 at, Vector3 vel, float gravity, float life, float u)
+        {
+            _fx.Emit(new Glow
+            {
+                Pos = at, Vel = vel, Gravity = gravity, Drag = 1.1f, Size = Random.Range(0.16f, 0.3f) * u, EndSize = 0.1f * u, Life = life, FadeIn = 0.12f,
+                Color = Random.value < 0.6f ? _accent : _gold, EndColor = _accent, Shape = GlowShape.Petal, Angle = Random.Range(0f, 360f), Spin = Random.Range(-160f, 160f), Opacity = 0.35f,
+            });
+        }
+
+        private static Vector3 Place(Vector3 o, float u, System.Numerics.Vector3 p) => new Vector3(o.x + p.X * u, o.y + p.Y * u, o.z + p.Z * u);
+
+        private static Color Fade(Color c, float a)
+        {
+            c.a *= Mathf.Clamp01(a);
+            return c;
+        }
+
+        // ------------------------------------------------------------------ dọn, vật liệu, tiếng
 
         /// <summary>Gỡ hiệu ứng, bé về màu thường. Hạt còn bay thì để GlowFx tự tắt rồi mới hủy.</summary>
         public void End()
         {
+            Light = 0f;
             SetFlash(0f);
             _flashMats.Clear();
-            if (_fx != null) Destroy(_fx.gameObject, 1.6f);
+            _cam?.EndCine();
+            _cam = null;
+            if (_fx != null) Destroy(_fx.gameObject, 3f);
             _fx = null;
         }
 
         private void OnDestroy() => End();
 
-        /// <summary>Đặt độ trắng lên mọi vật liệu của bé có _Flash (tìm lại mỗi khung: lúc đổi giai đoạn bé dựng model mới).</summary>
-        private void SetFlash(float amount)
+        /// <summary>Đặt độ sáng lên mọi vật liệu của bé có _Flash (tìm lại mỗi khung: lúc đổi giai đoạn bé dựng model mới).</summary>
+        private void SetFlash(float amount) => SetFlash(gameObject, amount, _flashMats);
+
+        internal static void SetFlash(GameObject pet, float amount, List<Material> found)
         {
-            _flashMats.Clear();
-            foreach (Renderer r in GetComponentsInChildren<Renderer>(true))   // cả phần đang ẩn: tắt lễ mà sót thì bé trắng sáng mãi
+            FindFlash(pet, found);
+            for (int i = 0; i < found.Count; i++) found[i].SetFloat(FlashId, amount);
+        }
+
+        internal static void FindFlash(GameObject pet, List<Material> found)
+        {
+            found.Clear();
+            foreach (Renderer r in pet.GetComponentsInChildren<Renderer>(true))   // cả phần đang ẩn: tắt lễ mà sót thì bé trắng sáng mãi
                 foreach (Material m in r.sharedMaterials)
-                    if (m != null && m.HasProperty(FlashId)) _flashMats.Add(m);
-            for (int i = 0; i < _flashMats.Count; i++) _flashMats[i].SetFloat(FlashId, amount);
+                    if (m != null && m.HasProperty(FlashId)) found.Add(m);
         }
 
         private int _notes;
@@ -219,34 +351,27 @@ namespace PawAI.Garden.View
             _chimeT = Mathf.Lerp(0.9f, 0.18f, k);
         }
 
-        /// <summary>Đơn vị kích cỡ = nửa thân bé (mét).</summary>
-        private float Unit => Mathf.Max(_bodyR, _bodyH * 0.5f);
-
-        private void MeasureBody()
+        /// <summary>Nửa thân bé (mét): cỡ của mọi hiệu ứng quanh bé.</summary>
+        internal static float Measure(GameObject pet)
         {
-            var b = new Bounds(transform.position + Vector3.up * 0.4f, Vector3.one * 0.6f);
+            Vector3 foot = pet.transform.position;
+            var b = new Bounds(foot + Vector3.up * 0.4f, Vector3.one * 0.6f);
             bool any = false;
-            // model thật (Hunyuan) là SkinnedMeshRenderer; không có thì lấy mọi hình (thú tạm), bỏ hiệu ứng (kén, bóng, hạt)
-            foreach (SkinnedMeshRenderer r in GetComponentsInChildren<SkinnedMeshRenderer>())
+            // model thật (Hunyuan) là SkinnedMeshRenderer; không có thì lấy mọi hình (thú tạm), bỏ hiệu ứng (bóng, hạt)
+            foreach (SkinnedMeshRenderer r in pet.GetComponentsInChildren<SkinnedMeshRenderer>(false))
             {
                 if (!any) { b = r.bounds; any = true; }
                 else b.Encapsulate(r.bounds);
             }
             if (!any)
-                foreach (Renderer r in GetComponentsInChildren<Renderer>())
+                foreach (Renderer r in pet.GetComponentsInChildren<Renderer>(false))
                 {
                     if (r is ParticleSystemRenderer || r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.Off) continue;
                     if (!any) { b = r.bounds; any = true; }
                     else b.Encapsulate(r.bounds);
                 }
-            _bodyH = Mathf.Clamp(b.max.y - transform.position.y, 0.35f, 2.2f);
-            _bodyR = Mathf.Clamp(Mathf.Max(b.extents.x, b.extents.z), 0.25f, 1.4f);
-        }
-
-        private static float Smooth(float x)
-        {
-            x = Mathf.Clamp01(x);
-            return x * x * (3f - 2f * x);
+            float high = Mathf.Clamp(b.max.y - foot.y, 0.35f, 2.2f), wide = Mathf.Clamp(Mathf.Max(b.extents.x, b.extents.z), 0.2f, 1.4f);
+            return Mathf.Max(wide * 0.85f, high * 0.5f);
         }
     }
 }

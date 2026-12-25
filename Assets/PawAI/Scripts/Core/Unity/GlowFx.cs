@@ -13,6 +13,8 @@ namespace PawAI.Core.Unity
     {
         Dot = 0, Ring = 1, Streak = 2, Star = 3,
         Flame = 4, Smoke = 5, Shock = 6, Spark = 7, Slash = 8, Claw = 9, Crack = 10, Splash = 11, Bolt = 12, Feather = 13, Rune = 14, Shard = 15,
+        /// <summary>Lễ tiến hóa (26/12): cánh hoa sáng, viền vòng phép dấu chân mèo (DrawRim), tia nắng loe, dấu chân, chớp ống kính, vành mảnh, tim, rèm sáng.</summary>
+        Petal = 16, Rim = 17, Ray = 18, Paw = 19, Flare = 20, Halo = 21, Heart = 22, Curtain = 23,
     }
 
     /// <summary>Mặt hạt quay về đâu: về camera / nằm phẳng trên đất / kéo dài theo hướng bay / kéo dài theo 1 đoạn cố định (tia).</summary>
@@ -242,8 +244,161 @@ namespace PawAI.Core.Unity
             _nowArcs.Add(a);
         }
 
+        /// <summary>
+        /// Mặt đất cao bao nhiêu ở (x, z). Có thì vòng sáng / vòng phép nằm trên đất uốn theo gò đất (26/12: vòng tiến hóa bị mô đất cắt cụt);
+        /// không có thì nằm phẳng như cũ (sân đấu).
+        /// </summary>
+        public System.Func<float, float, float> GroundHeight { get; set; }
+
+        private struct Patch
+        {
+            public int From, Cols, Rows;
+            public GlowShape Shape;
+            public Color Color;
+            public float Opacity;
+            public bool Soft;
+        }
+
+        private readonly List<Patch> _patches = new List<Patch>();
+        private readonly List<Vector3> _patchPts = new List<Vector3>();
+
+        /// <summary>
+        /// 1 mặt cong (cánh hoa, rèm sáng) CHỈ trong frame này: `p` gồm rows hàng × cols điểm, hàng đầu = đáy ô (v = -1), cột đầu = mép trái ô.
+        /// `soft`: chỗ mặt cong quay cạnh về phía máy thì mờ đi (rèm sáng tròn không còn 2 vạch đứng ở 2 bên).
+        /// </summary>
+        public void DrawPatch(List<Vector3> p, int cols, int rows, GlowShape shape, Color color, float opacity, bool soft = false)
+        {
+            if (!Ready || cols < 2 || rows < 2 || p.Count != cols * rows || color.a <= 0.002f || _patches.Count >= 48 || _patchPts.Count + p.Count > 4000) return;
+            foreach (Vector3 v in p)
+                if (!Finite(v)) return;
+            _patches.Add(new Patch { From = _patchPts.Count, Cols = cols, Rows = rows, Shape = shape, Color = color, Opacity = opacity, Soft = soft });
+            _patchPts.AddRange(p);
+        }
+
+        private void AddPatch(in Patch d, Vector3 eye)
+        {
+            CellUv(d.Shape, out float u0, out float u1, out float v0, out float v1);
+            var op = new Vector2(Mathf.Clamp01(d.Opacity), 0f);
+            int b = _verts.Count;
+            for (int y = 0; y < d.Rows; y++)
+                for (int x = 0; x < d.Cols; x++)
+                {
+                    Vector3 at = _patchPts[d.From + y * d.Cols + x];
+                    _verts.Add(at);
+                    _uvs.Add(new Vector2(Mathf.Lerp(u0, u1, x / (d.Cols - 1f)), Mathf.Lerp(v0, v1, y / (d.Rows - 1f))));
+                    Color c = d.Color;
+                    if (d.Soft)
+                    {
+                        Vector3 side = _patchPts[d.From + y * d.Cols + Mathf.Min(x + 1, d.Cols - 1)] - _patchPts[d.From + y * d.Cols + Mathf.Max(x - 1, 0)];
+                        Vector3 rise = _patchPts[d.From + Mathf.Min(y + 1, d.Rows - 1) * d.Cols + x] - _patchPts[d.From + Mathf.Max(y - 1, 0) * d.Cols + x];
+                        float face = Mathf.Abs(Vector3.Dot(Vector3.Cross(side, rise).normalized, (eye - at).normalized));
+                        c.a *= Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(face * 1.5f - 0.12f));
+                    }
+                    _cols.Add(c);
+                    _opacity.Add(op);
+                }
+            GridTris(b, d.Cols, d.Rows);
+        }
+
+        private void GridTris(int b, int cols, int rows)
+        {
+            for (int y = 0; y + 1 < rows; y++)
+                for (int x = 0; x + 1 < cols; x++)
+                {
+                    int q = b + y * cols + x;
+                    _tris.Add(q);
+                    _tris.Add(q + cols);
+                    _tris.Add(q + cols + 1);
+                    _tris.Add(q);
+                    _tris.Add(q + cols + 1);
+                    _tris.Add(q + 1);
+                }
+        }
+
+        /// <summary>Tấm nằm đất chia lưới, từng đỉnh đặt theo mặt đất: vòng phép to không bị gò đất cắt.</summary>
+        private void AddDraped(Vector3 center, Vector3 ax, Vector3 ay, float reach, GlowShape shape, Color c, float opacity)
+        {
+            int n = Mathf.Clamp(Mathf.CeilToInt(reach / 0.3f), 2, 9) + 1;
+            CellUv(shape, out float u0, out float u1, out float v0, out float v1);
+            var op = new Vector2(Mathf.Clamp01(opacity), 0f);
+            float lift = Mathf.Clamp(center.y - GroundHeight(center.x, center.z), 0.03f, 0.3f);
+            int b = _verts.Count;
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float s = x / (n - 1f), t = y / (n - 1f);
+                    Vector3 at = center + ax * (s * 2f - 1f) + ay * (t * 2f - 1f);
+                    at.y = GroundHeight(at.x, at.z) + lift;
+                    _verts.Add(at);
+                    _uvs.Add(new Vector2(Mathf.Lerp(u0, u1, s), Mathf.Lerp(v0, v1, t)));
+                    _cols.Add(c);
+                    _opacity.Add(op);
+                }
+            GridTris(b, n, n);
+        }
+
+        /// <summary>
+        /// Vành tròn nằm trên đất (uốn theo mặt đất) CHỈ trong frame này, từ bán kính `inner` tới `outer`: ô `shape` lặp `beats` nhịp quanh vòng nên nét căng dù
+        /// vòng to. beats = 0: vành trơn (đường tròn mảnh, mép mềm). `sweep` 0..1: mới vẽ được bao nhiêu vòng (vòng phép tự vẽ ra).
+        /// </summary>
+        public void DrawRim(Vector3 center, float inner, float outer, float angle, int beats, GlowShape shape, Color color, float opacity, float sweep = 1f)
+        {
+            if (!Ready || _rims.Count >= 16 || outer <= 0.01f || outer <= inner || color.a <= 0.002f || sweep <= 0.001f || !Finite(center)) return;
+            _rims.Add(new Rim { Center = center, Inner = Mathf.Max(0f, inner), Outer = outer, Angle = angle, Beats = Mathf.Max(0, beats), Shape = shape, Color = color, Opacity = opacity,
+                                Sweep = Mathf.Clamp01(sweep) });
+        }
+
+        private struct Rim
+        {
+            public Vector3 Center;
+            public float Inner, Outer, Angle, Opacity, Sweep;
+            public int Beats;
+            public GlowShape Shape;
+            public Color Color;
+        }
+
+        private readonly List<Rim> _rims = new List<Rim>();
+
+        private void AddRim(in Rim r)
+        {
+            CellUv(r.Beats > 0 ? r.Shape : GlowShape.Streak, out float u0, out float u1, out float v0, out float v1);
+            float mid = (u0 + u1) * 0.5f;
+            int per = r.Beats > 0 ? Mathf.Max(2, Mathf.CeilToInt(48f / r.Beats)) : 1, n = r.Beats > 0 ? r.Beats * per : 48;
+            var op = new Vector2(Mathf.Clamp01(r.Opacity), 0f);
+            float ground = GroundHeight != null ? GroundHeight(r.Center.x, r.Center.z) : r.Center.y, lift = Mathf.Clamp(r.Center.y - ground, 0.02f, 0.3f);
+            int b = _verts.Count;
+            for (int i = 0; i <= n; i++)
+            {
+                float k = i / (float)n, a = (r.Angle + 360f * k * r.Sweep) * Mathf.Deg2Rad, cos = Mathf.Cos(a), sin = Mathf.Sin(a);
+                float beat = i / (float)per, f = beat - Mathf.Floor(beat);
+                if (((int)Mathf.Floor(beat) & 1) == 1) f = 1f - f;   // soi gương từng nhịp: 2 nhịp cạnh nhau liền nét
+                float u = r.Beats > 0 ? Mathf.Lerp(u0, u1, f) : mid;
+                Color c = r.Color;
+                if (r.Sweep < 0.999f) c.a *= Mathf.Clamp01((1f - k) * 6f) * 0.7f + 0.3f;
+                for (int e = 0; e < 2; e++)
+                {
+                    float rad = e == 0 ? r.Inner : r.Outer;
+                    var at = new Vector3(r.Center.x + cos * rad, r.Center.y, r.Center.z + sin * rad);
+                    if (GroundHeight != null) at.y = GroundHeight(at.x, at.z) + lift;
+                    _verts.Add(at);
+                    _uvs.Add(new Vector2(u, e == 0 ? v0 : v1));
+                    _cols.Add(c);
+                    _opacity.Add(op);
+                }
+                if (i == 0) continue;
+                int q = b + (i - 1) * 2;
+                _tris.Add(q);
+                _tris.Add(q + 1);
+                _tris.Add(q + 3);
+                _tris.Add(q);
+                _tris.Add(q + 3);
+                _tris.Add(q + 2);
+            }
+        }
+
         private struct Band
         {
+            public bool Air;   // dải lụa bay trong không khí (mặt quay về máy quay), không nằm trên đất
             public int From, Count;
             public float Width, Opacity;
             public Color Color;
@@ -265,7 +420,20 @@ namespace PawAI.Core.Unity
             _bandPts.AddRange(p);
         }
 
-        private void AddBand(in Band d)
+        /// <summary>
+        /// Dải lụa sáng bay trong không khí, chỉ frame này: điểm đầu danh sách = đuôi (mờ, thon), điểm cuối = đầu dải (sáng, đầy). Mặt dải luôn quay về máy quay.
+        /// </summary>
+        public void DrawRibbon(List<Vector3> p, float width, Color color, float opacity)
+        {
+            int had = _bands.Count;
+            DrawBand(p, width, color, opacity);
+            if (_bands.Count == had) return;
+            Band d = _bands[had];
+            d.Air = true;
+            _bands[had] = d;
+        }
+
+        private void AddBand(in Band d, Vector3 camFwd)
         {
             CellUv(GlowShape.Streak, out float u0, out float u1, out float v0, out float v1);
             float mid = (u0 + u1) * 0.5f;
@@ -274,15 +442,16 @@ namespace PawAI.Core.Unity
             for (int i = 0; i <= last; i++)
             {
                 Vector3 at = _bandPts[d.From + i], t = _bandPts[d.From + Mathf.Min(last, i + 1)] - _bandPts[d.From + Mathf.Max(0, i - 1)];
-                Vector3 side = Normalized(new Vector3(-t.z, 0f, t.x));
+                Vector3 side = Normalized(d.Air ? Cross(camFwd, t) : new Vector3(-t.z, 0f, t.x));
                 float k = last > 0 ? i / (float)last : 0f, thin = Mathf.Lerp(0.35f, 1f, Mathf.Clamp01(k / 0.16f)) * Mathf.Lerp(0.6f, 1f, Mathf.Clamp01((1f - k) / 0.08f));
+                if (d.Air) thin = Mathf.Lerp(0.12f, 1f, k * k);
                 side *= d.Width * 0.5f * thin;
                 _verts.Add(at + side);
                 _verts.Add(at - side);
                 _uvs.Add(new Vector2(mid, v1));
                 _uvs.Add(new Vector2(mid, v0));
                 Color c = d.Color;
-                c.a *= Mathf.Clamp01(0.25f + k / 0.12f) * Mathf.Clamp01(0.25f + (1f - k) / 0.05f);
+                c.a *= d.Air ? k * Mathf.Clamp01(0.3f + k) : Mathf.Clamp01(0.25f + k / 0.12f) * Mathf.Clamp01(0.25f + (1f - k) / 0.05f);
                 _cols.Add(c);
                 _cols.Add(c);
                 _opacity.Add(op);
@@ -364,6 +533,9 @@ namespace PawAI.Core.Unity
             _now.Clear();
             _bands.Clear();
             _bandPts.Clear();
+            _patches.Clear();
+            _patchPts.Clear();
+            _rims.Clear();
             _comets.Clear();
         }
 
@@ -502,7 +674,12 @@ namespace PawAI.Core.Unity
                 { int f = _verts.Count; AddRibbon(new Ribbon { A = full, Age = 2e-3f }, camFwd); Guard(f); }
             }
             _nowArcs.Clear();
-            foreach (Band d in _bands) { int f = _verts.Count; AddBand(d); Guard(f); }
+            foreach (Rim d in _rims) { int f = _verts.Count; AddRim(d); Guard(f); }
+            _rims.Clear();
+            foreach (Patch d in _patches) { int f = _verts.Count; AddPatch(d, cam.transform.position); Guard(f); }
+            _patches.Clear();
+            _patchPts.Clear();
+            foreach (Band d in _bands) { int f = _verts.Count; AddBand(d, camFwd); Guard(f); }
             _bands.Clear();
             _bandPts.Clear();
             foreach (Comet c in _comets) { int f = _verts.Count; AddComet(c, camFwd); Guard(f); }
@@ -643,6 +820,11 @@ namespace PawAI.Core.Unity
                     Rotate(Vector3.right, Vector3.forward, g.Angle, out ax, out ay);
                     ax *= size * 0.5f * g.Stretch;
                     ay *= size * 0.5f;
+                    if (GroundHeight != null)
+                    {
+                        AddDraped(center, ax, ay, size * g.Stretch, g.Shape, c, g.Opacity);
+                        return;
+                    }
                     break;
                 case GlowFacing.Velocity:
                 {

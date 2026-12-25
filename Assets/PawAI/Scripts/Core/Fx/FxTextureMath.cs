@@ -10,10 +10,11 @@ namespace PawAI.Core.Fx
     /// </summary>
     public static class FxTextureMath
     {
-        public const int Columns = 8, Rows = 2, Count = Columns * Rows;
+        public const int Columns = 8, Rows = 3, Count = Columns * Rows;
 
         public const int Dot = 0, Ring = 1, Streak = 2, Star = 3, Flame = 4, Smoke = 5, Shock = 6, Spark = 7,
-                         Slash = 8, Claw = 9, Crack = 10, Splash = 11, Bolt = 12, Feather = 13, Rune = 14, Shard = 15;
+                         Slash = 8, Claw = 9, Crack = 10, Splash = 11, Bolt = 12, Feather = 13, Rune = 14, Shard = 15,
+                         Petal = 16, Rim = 17, Ray = 18, Paw = 19, Flare = 20, Halo = 21, Heart = 22, Curtain = 23;
 
         /// <summary>Độ đậm 0..1 tại (u, v) của ô `cell`; `hot` = 0..1 phần lõi nóng (shader đẩy về trắng).</summary>
         public static float Mask(int cell, float u, float v, out float hot)
@@ -55,6 +56,14 @@ namespace PawAI.Core.Fx
                 case Feather: return FeatherMask(u, v) * box;
                 case Rune: return RuneMask(u, v, r, out hot) * edge;
                 case Shard: return ShardMask(u, v, out hot) * box;
+                case Petal: return PetalMask(u, v, out hot) * box;
+                case Rim: return RimMask(u, v, out hot);
+                case Ray: return RayMask(u, v) * box;
+                case Paw: return PawMask(u, v, out hot) * box;
+                case Flare: return FlareMask(u, v, r, out hot) * edge;
+                case Halo: return HaloMask(u, v, r, out hot) * edge;
+                case Heart: return HeartMask(u, v, out hot) * box;
+                case Curtain: return CurtainMask(u, v) * box;
                 default: return 0f;
             }
         }
@@ -244,6 +253,105 @@ namespace PawAI.Core.Fx
             float rim = Clamp01((1f - d) * 12f) * Clamp01((d - 0.78f) * 10f);
             hot = rim + Clamp01((0.05f - MathF.Abs(u)) * 20f) * a * 0.6f;
             return Clamp01(a * facet * 0.85f + rim * 0.4f);
+        }
+
+        // ------------------------------------------------------------------ lễ tiến hóa (26/12)
+
+        /// <summary>Cánh hoa sáng: đáy (v = -1) hẹp, phình ở 60%, đầu nhọn mềm; mép viền sáng, trong mỏng như lụa có gân, đáy đậm hơn.</summary>
+        private static float PetalMask(float u, float v, out float hot)
+        {
+            float y = (v + 1f) * 0.5f;
+            float w = 0.86f * MathF.Pow(MathF.Max(0f, MathF.Sin(MathF.PI * MathF.Pow(Clamp01(y * 0.97f + 0.02f), 1.25f))), 0.72f);
+            float d = MathF.Abs(u) / MathF.Max(0.02f, w);
+            float body = Clamp01((1f - d) * 9f);
+            float rim = MathF.Exp(-MathF.Pow((d - 0.9f) / 0.075f, 2f)) * Clamp01(y * 5f) * Clamp01((1f - d) * 14f);
+            float vein = MathF.Pow(MathF.Abs(MathF.Cos(d * 5.2f + (1f - y) * 0.6f)), 14f) * (1f - d) * Clamp01(1.05f - y);
+            float silk = 0.2f + 0.34f * (1f - y) + 0.22f * d * d;
+            hot = rim * 0.5f + MathF.Exp(-u * u * 60f) * Clamp01(1f - y * 1.3f) * 0.35f;
+            return Clamp01(body * (silk + vein * 0.3f) + rim * 0.75f);
+        }
+
+        /// <summary>
+        /// 1 nhịp của viền vòng phép (GlowFx.DrawRim lặp quanh vòng, soi gương từng nhịp nên 2 mép u phải liền nhau): 2 đường viền, dấu chân mèo ở giữa,
+        /// thoi sáng ở chỗ nối. v = -1 là mép trong, +1 mép ngoài.
+        /// </summary>
+        private static float RimMask(float u, float v, out float hot)
+        {
+            float Line(float at, float w) => MathF.Exp(-MathF.Pow((v - at) / w, 2f));
+            float lines = Line(0.84f, 0.045f) + Line(-0.84f, 0.045f) + Line(-0.66f, 0.028f) * 0.55f;
+            float paw = PawMask(u / 0.4f, (v - 0.08f) / 0.66f, out _);
+            float x = 1f - MathF.Abs(u), gem = x / 0.16f + MathF.Abs(v - 0.08f) / 0.42f;
+            float gems = Clamp01((1f - gem) * 5f) * 0.35f + MathF.Exp(-MathF.Pow((gem - 0.92f) / 0.12f, 2f)) * 0.8f;
+            float dots = Clamp01((0.13f - MathF.Sqrt(MathF.Pow((MathF.Abs(u) - 0.62f) * 1.77f, 2f) + (v - 0.08f) * (v - 0.08f))) * 14f) * 0.9f;
+            float fill = 0.07f * Clamp01((0.84f - MathF.Abs(v)) * 8f);
+            hot = Clamp01(lines) * 0.35f + paw * 0.2f;
+            return Clamp01(lines + paw * 0.9f + gems + dots + fill) * Clamp01((1f - MathF.Abs(v)) * 9f);
+        }
+
+        /// <summary>Tia nắng loe: gốc ở u = -1 hẹp và sáng, xa dần thì loe rộng và tan hẳn.</summary>
+        private static float RayMask(float u, float v)
+        {
+            float x = (u + 1f) * 0.5f, w = 0.1f + 0.62f * x;
+            float across = MathF.Exp(-MathF.Pow(v / w, 2f) * 2.6f);
+            float grain = 0.75f + 0.25f * Fbm(v / w * 2.4f + 3f, 1.7f);
+            return across * grain * MathF.Pow(Clamp01(1f - x), 1.35f) * Clamp01(x * 9f);
+        }
+
+        /// <summary>Dấu chân mèo: 1 đệm to 3 múi + 4 ngón, mép mềm.</summary>
+        private static float PawMask(float u, float v, out float hot)
+        {
+            float Pad(float cx, float cy, float rx, float ry, float turn)
+            {
+                float c = MathF.Cos(turn), s = MathF.Sin(turn), x = ((u - cx) * c + (v - cy) * s) / rx, y = (-(u - cx) * s + (v - cy) * c) / ry;
+                return 1f - MathF.Sqrt(x * x + y * y);
+            }
+            float heel = MathF.Max(Pad(0f, -0.26f, 0.36f, 0.3f, 0f), MathF.Max(Pad(-0.24f, -0.42f, 0.24f, 0.2f, 0.3f), Pad(0.24f, -0.42f, 0.24f, 0.2f, -0.3f)));
+            float toes = MathF.Max(MathF.Max(Pad(-0.62f, 0.12f, 0.17f, 0.24f, 0.45f), Pad(0.62f, 0.12f, 0.17f, 0.24f, -0.45f)),
+                                   MathF.Max(Pad(-0.24f, 0.46f, 0.18f, 0.26f, 0.12f), Pad(0.24f, 0.46f, 0.18f, 0.26f, -0.12f)));
+            float d = MathF.Max(heel, toes);
+            hot = Clamp01(d * 1.6f - 0.35f);
+            return Clamp01(d * 6f);
+        }
+
+        /// <summary>Chớp ống kính: lõi tròn mềm, 4 tia dài mảnh + 4 tia ngắn chéo.</summary>
+        private static float FlareMask(float u, float v, float r, out float hot)
+        {
+            float ax = MathF.Abs(u), ay = MathF.Abs(v), dx = MathF.Abs(u + v) * 0.7071f, dy = MathF.Abs(u - v) * 0.7071f;
+            float Arm(float across, float along, float thin, float reach) => MathF.Exp(-across * thin) * MathF.Pow(Clamp01(1f - along / reach), 1.8f);
+            float arms = Arm(ay, ax, 42f, 1f) + Arm(ax, ay, 42f, 0.86f) + 0.55f * (Arm(dy, dx, 34f, 0.5f) + Arm(dx, dy, 34f, 0.5f));
+            float core = MathF.Exp(-r * r * 60f) + MathF.Exp(-r * r * 9f) * 0.3f;
+            hot = Clamp01(MathF.Exp(-r * r * 90f) + arms * 0.4f);
+            return Clamp01(arms + core);
+        }
+
+        /// <summary>Vành sáng mảnh: mép ngoài sắc, bên trong tỏa mờ vào.</summary>
+        private static float HaloMask(float u, float v, float r, out float hot)
+        {
+            float line = MathF.Exp(-MathF.Pow((r - 0.86f) / 0.018f, 2f));
+            float glow = r < 0.86f ? MathF.Exp(-(0.86f - r) * 9f) * 0.42f : MathF.Exp(-(r - 0.86f) * 40f) * 0.42f;
+            float ang = MathF.Atan2(v, u);
+            float shimmer = 0.7f + 0.3f * Fbm(MathF.Cos(ang) * 3f + 5f, MathF.Sin(ang) * 3f + 2f);
+            hot = line * 0.6f;
+            return Clamp01((line + glow) * shimmer);
+        }
+
+        private static float HeartMask(float u, float v, out float hot)
+        {
+            float x = MathF.Abs(u) * 1.2f, y = v * 1.15f + 0.12f;
+            float k = x * x + (y - 0.62f * MathF.Sqrt(x)) * (y - 0.62f * MathF.Sqrt(x));   // tim: x² + (y - 0,62√|x|)² = r²
+            float d = 0.72f - MathF.Sqrt(k);
+            hot = MathF.Exp(-((u + 0.3f) * (u + 0.3f) + (v - 0.3f) * (v - 0.3f)) * 14f) * 0.8f;
+            return Clamp01(d * 7f);
+        }
+
+        /// <summary>Rèm sáng: nhiều sợi dọc dày mỏng khác nhau, chân đậm, lên cao tan dần không đều (như cực quang).</summary>
+        private static float CurtainMask(float u, float v)
+        {
+            float y = (v + 1f) * 0.5f;
+            float strands = MathF.Pow(Fbm(u * 5.5f + 2f, 4.3f), 1.6f) * 1.5f + MathF.Pow(Fbm(u * 17f + 7f, 1.1f), 3f) * 1.4f;
+            float top = 0.55f + 0.45f * Fbm(u * 3f + 9f, 6.7f);
+            float fade = MathF.Pow(Clamp01(1f - y / top), 1.3f) * Clamp01(y * 14f);
+            return Clamp01(strands * fade) * MathF.Pow(Clamp01((1f - MathF.Abs(u)) * 1.8f), 1.2f);
         }
 
         // ------------------------------------------------------------------ dụng cụ

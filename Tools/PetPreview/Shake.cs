@@ -38,6 +38,7 @@ namespace PetPreview
             int[] pick = Enumerable.Range(0, n / step).Select(i => i * step).ToArray();
             var time = new List<float>();
             var skin = new List<Vector3[]>();
+            List<float> hang = new List<float>(), slip = new List<float>();
             var fur = new List<Vector3[]>();
             float want = 0f, shown = 0f, was = 0f, t = -2f;
             const float seconds = 5f;
@@ -57,6 +58,7 @@ namespace PetPreview
                 a.Cm.Update(dt);
                 Vector3 lean = a.Sway.Step(a.Pos + a.Cm.RootPos, dt);
                 if (t < 0f) continue;
+                Planted(a, hang, slip);
                 Film.Shot shot = Film.Take(a, t);
                 time.Add(t);
                 skin.Add(pick.Select(i => shot.P[i]).ToArray());
@@ -105,8 +107,35 @@ namespace PetPreview
             }
             var hz = (float)typeof(QuadMotion).GetField("_hz", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(a.Cm);
             var run = (float)typeof(QuadMotion).GetField("Run", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(a.Cm);
-            Console.Write("[bước " + hz.ToString("0.0") + " lần/s, chạy " + run.ToString("0.0") + ", chân dài " + (a.Cm.Fit.BellyY).ToString("0.00") + "] ");
+            var trot = (float)typeof(QuadMotion).GetField("_trot", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(a.Cm);
+            Console.Write("[bước " + hz.ToString("0.0") + " lần/s, chạy " + run.ToString("0.0") + ", lon ton " + trot.ToString("0.0") + ", chân dài " + (a.Cm.Fit.BellyY).ToString("0.00") + ", bàn chân lúc bám đất: hở " + Worst(hang) + " trượt " + Worst(slip) + " mm] ");
             Console.WriteLine(((string)scene["name"]).PadRight(26) + " tâm x/y/z " + Axes("thân") + " " + Axes("đầu") + "  DA " + Table(skin) + (fur.Count > 0 ? "   | NGỌN LÔNG so với da " + Table(fur) : ""));
+        }
+
+        private const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance;
+
+        /// <summary>Chân đang bám đất mà xương bàn chân không tới được chỗ đã đặt: hở khỏi đất / lệch ngang bao nhiêu mét.</summary>
+        private static void Planted(Film.Actor a, List<float> hang, List<float> slip)
+        {
+            var steps = (PawSteps)typeof(QuadMotion).GetField("_steps", Hidden).GetValue(a.Cm);
+            var legs = (Array)typeof(QuadMotion).GetField("Legs", Hidden).GetValue(a.Cm);
+            for (int i = 0; i < 4; i++)
+            {
+                if (steps.Result[i].Swing > 0f) continue;
+                object leg = legs.GetValue(i);
+                T Of<T>(string name) => (T)leg.GetType().GetField(name, Hidden).GetValue(leg);
+                int foot = Of<int>("Foot"), bone = foot >= 0 ? foot : Of<int>("End");
+                Vector3 d = a.Cm.ToWorld(a.Cm.Rig.WorldPos[bone]) - steps.Result[i].At;
+                hang.Add(d.Y - Of<Vector3>("Home").Y * a.Cm.Scale);
+                slip.Add(new Vector2(d.X, d.Z).Length());
+            }
+        }
+
+        private static string Worst(List<float> x)
+        {
+            if (x.Count == 0) return "-";
+            x.Sort();
+            return (1000 * x[x.Count / 2]).ToString("0.0") + "/" + (1000 * x[(int)(x.Count * 0.95f)]).ToString("0.0");
         }
 
         /// <summary>Ngọn sợi lông lệch khỏi da (m): chép đúng phép tính của Vert trong ModelFur.shader ở lớp ngoài cùng.</summary>

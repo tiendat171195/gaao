@@ -60,6 +60,8 @@ Shader "PawAI/ModelSkin"
         _EyeShape ("top, bottom, tilt, brow", Vector) = (1, 1, 0, 0)
         _EyeLook ("pupil, iris, liner, catchlight", Vector) = (0.5, 0.8, 0.12, 1)
         _EyeTurn ("head turn", Vector) = (0, 0, 0, 1)
+        _EyeGaze ("iris offset eye 0 xy, eye 1 xy", Vector) = (0, 0, 0, 0)
+        _EyeLids ("upper lid drop, lower lid raise", Vector) = (0.13, 0, 0, 0)
         _EyeGlow ("Iris glow", Range(0, 3)) = 0
         _NosePos ("Nose rest pos, 1/size", Vector) = (0, 0, 0, 0)
         _NoseColor ("Nose", Color) = (0.86, 0.5, 0.48, 1)
@@ -128,17 +130,19 @@ Shader "PawAI/ModelSkin"
                 half cover;      // độ phủ
                 half3 gloss;     // bóng giác mạc: trời phản chiếu, đốm sáng, nắng gắt
                 half iris;       // phần mống mắt (để phát sáng)
+                half3 lit;       // sáng gom qua giác mạc hắt lên nửa dưới mống mắt
                 float open;      // khoảng cách tới mép mí (đơn vị nửa bề ngang mắt; > 0 = trong mắt)
                 float3 cheek;    // toạ độ quanh mắt (má hồng, vệt chiến binh)
             };
 
             // Mắt mèo như thật, vẽ trong toạ độ nghỉ (đơn vị = nửa bề ngang mắt; x > 0 = phía thái dương, y lên):
-            //  * khe mắt hình hạnh nhân: khoé trong thấp + rãnh lệ, khoé ngoài cao hơn, mí chỉ là 1 viền da mảnh;
-            //  * mống mắt gần kín khe mắt, có thớ, sáng quanh con ngươi, viền ngoài sẫm mềm; nằm SAU giác mạc nên trượt theo góc nhìn;
-            //  * con ngươi hình thoi dọc, mở to thì tròn dần; bóng mí trên đổ xuống;
-            //  * giác mạc là mặt cầu ướt: phản chiếu trời + đốm sáng chạy theo góc nhìn và hướng nắng chứ không vẽ chết 1 chỗ.
+            //  * khe mắt hình hạnh nhân: khoé trong thấp + rãnh lệ, khoé ngoài cao hơn; mí trên che nhẹ mép mống mắt, lên xuống theo ánh nhìn;
+            //  * 2 mống mắt trượt theo chỗ bé đang nhìn (gz, EyeGaze.cs), nằm SAU giác mạc nên còn trượt thêm theo góc nhìn;
+            //  * mống mắt lõm như cái phễu: thớ, vành sáng quanh con ngươi, viền ngoài sẫm mềm, đáy hứng sáng rực lên, đỉnh nằm trong bóng mí;
+            //  * con ngươi hình thoi dọc, mở to thì tròn dần, sâu chứ không phải chấm đen phẳng;
+            //  * giác mạc là mặt cầu ướt: trời phản chiếu + 2 đốm sáng luôn còn trong khe mắt dù nhìn từ trên xuống hay ngang mặt.
             // dRx, dRy = đạo hàm màn hình của toạ độ nghỉ (khử răng cưa); _EyeTurn = hướng đầu lúc này.
-            EyeHit PaintEye(float3 R, float3 dRx, float3 dRy, float3 V, float3 L, half3 sun, float4 pos, float4 up, float4 nrm, half3 iris)
+            EyeHit PaintEye(float3 R, float3 dRx, float3 dRy, float3 V, float3 L, half3 sun, float4 pos, float4 up, float4 nrm, half3 iris, float2 gz)
             {
                 EyeHit o = (EyeHit)0;
                 float4 fr = EyeFrame(R, pos, up, nrm);
@@ -149,10 +153,14 @@ Shader "PawAI/ModelSkin"
 
                 // ---- khe mắt
                 float u = clamp(x, -1.0, 1.0), b1 = 1.0 - u * u;
-                float mid = (0.03 + _EyeShape.z) * u - 0.05;
+                // máy nhìn từ trên xuống (máy vườn) thì khoé ngoài nằm lùi ra sau trông như xếch lên, mắt bẹt lại: bù bớt để bé không hoá cau có
+                float above = saturate(dot(V, TurnBy(_EyeTurn, up.xyz)));
+                float mid = (0.03 + _EyeShape.z - above * (0.12 + 0.45 * abs(nrm.x))) * u - 0.05;
                 float ut = u - 0.07 * b1, ub = u + 0.06 * b1;                            // mí trên cao nhất lệch ra ngoài, mí dưới sâu nhất lệch vào trong
                 float bt = saturate(1.0 - ut * ut), bb = saturate(1.0 - ub * ub);
                 float ht = ar * _EyeShape.x * (1.0 - _EyeShape.w * saturate(0.55 - 0.62 * x)), hb = ar * _EyeShape.y * 0.88;
+                ht *= 1.0 - _EyeLids.x + 0.6 * gz.y + 0.32 * above;                      // mí trên theo mắt: ngước lên thì mở, nhìn xuống thì cụp
+                hb *= 1.0 - _EyeLids.y * (1.0 + 0.35 * u) + 0.25 * min(-gz.y, 0.0);      // vui: mí dưới đẩy lên
                 float top = mid + ht * pow(bt, 0.58), bot = mid - hb * pow(bb, 0.64);
                 float meet = lerp(bot, top, 0.16), shut = saturate(_Close);             // nhắm: mí trên hạ xuống gặp mí dưới
                 top = lerp(top, meet, shut);
@@ -167,13 +175,17 @@ Shader "PawAI/ModelSkin"
                 float2 qx = float2(dot(dRx, side), dot(dRx, up.xyz)) * pos.w, qy = float2(dot(dRy, side), dot(dRy, up.xyz)) * pos.w;
                 float aa = max(0.75 * max(length(qx), length(qy)), 1e-4);
                 half inside = (half)(smoothstep(-aa, aa, open) * step(0.001, top - bot));
-                float w = _EyeLook.z * lerp(0.62, 1.15, smoothstep(-0.25, 0.3, s - mid)) * lerp(0.85, 1.2, saturate(x * 0.5 + 0.5));
-                half rim = (half)smoothstep(-w - 0.045 - aa, -w + aa, open);
+                // viền mí: trên dày như hàng mi và dày dần ra khoé ngoài, dưới chỉ là 1 đường da mảnh
+                float upper = smoothstep(-0.2, 0.32, (s - mid) / max(ar, 0.3));
+                float w = _EyeLook.z * lerp(0.4, 1.1, upper) * lerp(0.75, 1.3, saturate(x * 0.5 + 0.5));
+                half rim = (half)(smoothstep(-w - 0.05 - aa, -w + aa, open) * lerp(0.72, 1.0, upper));
+                rim *= (half)smoothstep(0.24 + w, 0.1 + w, max(s - top, bot - s));                                 // 2 khoé rất dốc: không để viền kéo thành gai dọc
+                rim *= (half)lerp(1.0, smoothstep(w + 0.07, w - 0.02, length(float2(max(abs(x) - 0.98, 0.0), max(max(s - top, bot - s), 0.0)))), smoothstep(0.86, 0.96, abs(x)));
                 // rãnh lệ: khoé trong kéo dài xuống phía mũi, thon dần
                 float2 c0 = float2(x + 0.96, s + 0.16 + _EyeShape.z), dir = float2(-0.7, -0.714);
-                float along = clamp(dot(c0, dir), 0.0, 0.34);
-                half duct = (half)smoothstep(0.03 + aa, -aa, length(c0 - dir * along) - lerp(0.075, 0.012, along / 0.34));
-                o.cover = max(max(inside, rim), duct * 0.9h);
+                float along = clamp(dot(c0, dir), 0.0, 0.2);
+                half duct = (half)smoothstep(0.04 + aa, -aa, length(c0 - dir * along) - lerp(0.075, 0.012, along / 0.2));
+                o.cover = max(max(inside, rim), duct * 0.75h);
                 if (o.cover < 0.003h) return o;
 
                 // ---- hướng ngang / dọc của mắt ngoài đời
@@ -182,46 +194,65 @@ Shader "PawAI/ModelSkin"
                 Vt *= min(1.0, 1.1 / max(length(Vt), 1e-3));
 
                 // ---- mống mắt (nằm sau giác mạc)
-                float ir = lerp(ar, 1.0, 0.5) * _EyeLook.y * 0.94;
-                float2 q = (float2(x, s - mid * 0.4 + 0.03) - Vt * 0.13) / ir;
+                float ir = lerp(ar, 1.0, 0.58) * _EyeLook.y;
+                float2 eye = float2(x, s - mid * 0.4 + 0.03) - gz, q = (eye - Vt * 0.1) / ir;
                 float rad = length(q);
                 float2 a = q / max(rad, 1e-3);
-                float thread = (PawNoise3(float3(a * 8.0, rad * 1.4)) - 0.5) * 0.42 + (PawNoise3(float3(a * 23.0, rad * 2.6 + 4.0)) - 0.5) * 0.4;
-                half3 base = lerp(dot(iris, half3(0.3h, 0.59h, 0.11h)).xxx, iris, 0.86h);
-                half3 c = lerp(base * 1.06h + half3(0.06h, 0.042h, 0.006h), base * 0.8h, (half)smoothstep(0.28, 0.72, rad));
-                c = lerp(c, base * 0.42h, (half)smoothstep(0.66, 0.97, rad) * 0.8h);
-                c *= 1.0h + (half)(thread * smoothstep(0.12, 0.4, rad));
-                float2 Lt = float2(dot(L, T), dot(L, B));
-                float2 far = -Lt / max(length(Lt), 0.2);
-                c += base * (half)(0.6 * saturate(dot(q, far) * 0.9) * smoothstep(1.0, 0.5, rad)) * sun;          // nắng xuyên giác mạc hắt sáng phía đối diện
-                c = lerp(c, half3(0.055h, 0.04h, 0.032h) + base * 0.05h, (half)smoothstep(0.93, 1.05, rad));       // lòng trắng mèo gần như khuất, tối
-                float pw = max(_EyeLook.x, 0.05), wide = smoothstep(0.4, 0.8, pw), ph = lerp(0.74, pw, wide);
+                float thread = (PawNoise3(float3(a * 9.0, rad * 1.4)) - 0.5) * 0.7 + (PawNoise3(float3(a * 26.0, rad * 2.6 + 4.0)) - 0.5) * 0.7;
+                float fleck = PawNoise3(float3(a * 3.0, rad * 2.2 + 9.0)) - 0.5;
+                float pw = max(_EyeLook.x, 0.05), wide = smoothstep(0.4, 0.8, pw), ph = lerp(0.76, pw, wide);
                 float2 pq = q / float2(pw, ph);
                 float fp = lerp(abs(pq.x), pq.x * pq.x, wide) + pq.y * pq.y - 1.0;                                 // hẹp = hình thoi cong nhọn 2 đầu, giãn = bầu dục
                 float gp = length(float2(lerp(1.0, 2.0 * abs(pq.x), wide) / pw, 2.0 * pq.y / ph));
-                float ps = 0.035 + aa / ir;
-                half pupil = (half)smoothstep(ps, -ps, fp / max(gp, 0.8));
+                float dp = fp / max(gp, 0.8);                                                                      // cách mép con ngươi bao xa
+                half3 base = lerp(dot(iris, half3(0.3h, 0.59h, 0.11h)).xxx, iris, 1.08h);
+                half3 c = base * (0.74h + 0.4h * (half)fleck);
+                c = lerp(c, base * half3(0.84h, 1.12h, 0.95h) * 1.15h + 0.035h, (half)smoothstep(0.24, 0.02, dp) * 0.7h);   // vành sáng ngả xanh quanh con ngươi
+                c *= 1.0h + (half)(thread * smoothstep(0.02, 0.2, dp) * smoothstep(1.02, 0.8, rad));
+                c = lerp(c, base * base * 0.34h, (half)smoothstep(0.66, 0.98, rad) * 0.88h);                        // viền ngoài sẫm, đậm màu hơn chứ không xám
+                float2 Lt = float2(dot(L, T), dot(L, B));
+                half3 amb = SampleSH(float3(0.0, 1.0, 0.0));
+                // nắng / trời đi qua giác mạc cong, gom lại ở phía đối diện: nửa dưới mống mắt rực lên
+                float2 far = -normalize(Lt + float2(0.0, 0.55));
+                half caustic = (half)(smoothstep(0.05, 0.95, dot(q, far)) * smoothstep(1.04, 0.72, rad));
+                o.lit = base * caustic * (sun * 0.36h + amb * 0.6h);
+                c = lerp(c, half3(0.05h, 0.036h, 0.03h) + base * 0.04h, (half)smoothstep(0.96, 1.05, rad));         // lòng trắng mèo gần như khuất, tối
+                float ps = 0.05 + aa / ir;
+                half pupil = (half)smoothstep(ps, -ps, dp);
                 o.iris = inside * (1.0h - pupil) * (half)smoothstep(1.0, 0.7, rad);
-                c = lerp(c, half3(0.008h, 0.007h, 0.009h), pupil);
-                c *= lerp(0.3h, 1.0h, (half)smoothstep(-0.02, 0.4 * ar, dt)) * lerp(0.62h, 1.0h, (half)smoothstep(0.0, 0.16, db));   // bóng mí
-                half3 skin = half3(0.02h, 0.014h, 0.013h);
+                o.lit *= inside * (1.0h - pupil);
+                c = lerp(c, half3(0.006h, 0.0055h, 0.008h) + base * 0.012h * (half)saturate(0.5 - pq.y), pupil);
+                half shade = (half)(smoothstep(-0.03, 0.4 * ar, dt)), low = (half)smoothstep(-0.02, 0.12, db);     // bóng mí
+                c *= lerp(0.24h, 1.0h, shade) * lerp(0.6h, 1.0h, low);
+                o.lit *= shade;
+                half3 skin = half3(0.03h, 0.021h, 0.019h);
                 o.color = lerp(skin, c, inside);
 
                 // ---- giác mạc ướt
-                float3 Nc = normalize(lerp(F, V, 0.35) + T * (x * 0.52) + B * ((s - mid) * 0.52));
+                float2 dome = float2(x, s - mid);
+                float3 Nc = normalize(lerp(F, V, 0.35) + T * (dome.x * 0.52) + B * (dome.y * 0.52));
                 float3 back = reflect(-V, Nc);
                 half nv = (half)saturate(dot(Nc, V));
                 half sky = (half)smoothstep(0.3, 0.95, back.y + 0.2 * (PawNoise3(back * 5.0) - 0.5));            // trời ở trên, viền cây lởm chởm
+                half lid = (half)smoothstep(0.0, 0.1, dt);
+                // đốm sáng: chỗ mặt cầu hắt nguồn sáng về máy, nhưng kẹp lại trong khe mắt nên góc nào cũng còn. Cả 2 mắt cùng 1 phía như đời thật
                 float3 right = SafeNormalize(cross(V, float3(0.0, 1.0, 0.0)));
                 float3 key = SafeNormalize(V * 2.0 + SafeNormalize(V + float3(0.0, 0.42, 0.0) - right * 0.3));
-                float size = 0.0095 * _EyeLook.w * _EyeLook.w;
-                float d1 = 2.0 - 2.0 * dot(Nc, key);
-                half spot = (half)smoothstep(size * 1.15, size * 0.25, d1);
-                half3 amb = SampleSH(float3(0.0, 1.0, 0.0));
+                float3 lean = key / max(dot(key, F), 0.35) - F;
+                float roomy = max(top - bot, 0.0);
+                float2 hot = float2(clamp(dot(lean, T) * 0.75, -0.36, 0.36), clamp(dot(lean, B) * 0.75, -0.1, 0.3) * ar);
+                hot = lerp(hot, gz + float2(dot(right, T) < 0.0 ? 0.2 : -0.2, 0.26 * ar), 0.5);                  // nằm vắt qua mép trên con ngươi
+                hot.y = min(hot.y, ht * 0.62);
+                float big = 0.15 * _EyeLook.w * ar * saturate(roomy / (0.7 * ar));
+                float2 h1 = (dome - hot) * float2(1.0, 0.86), h2 = dome - (gz * 1.4 - hot * float2(0.95, 1.0) - float2(0.0, 0.1 * ar));
+                half spot = (half)smoothstep(big * 1.12 + aa, big * 0.72 - aa * 0.5, length(h1));
+                half dot2 = (half)smoothstep(big * 0.5 + aa, big * 0.12, length(h2));
+                half window = (half)(smoothstep(0.62, 0.05, length((dome - float2(hot.x * 0.6, 0.62 * ht)) / float2(0.85, 0.62 * ar)))); // khoảng trời mờ trên nửa trên mắt
                 half glint = (half)pow(saturate(dot(Nc, normalize(L + V))), 420.0);
                 half tear = (half)(smoothstep(0.0, 0.03, db) * smoothstep(0.1, 0.04, db) * saturate(1.0 - x * x));   // mép nước mắt trên mí dưới
-                half lid = (half)smoothstep(0.0, 0.1, dt);
-                o.gloss = inside * (amb * (sky * (0.1h + 0.5h * pow(1.0h - nv, 3.0h)) * lid + 0.1h * tear) + (amb * 0.45h + sun * 0.55h) * spot * 0.85h * lid + sun * glint * 1.6h);
+                half3 key3 = max(amb * 0.7h + sun * 0.55h, half3(0.42h, 0.44h, 0.5h));                           // đêm vẫn còn tia sáng trong mắt
+                o.gloss = inside * (amb * (sky * (0.08h + 0.5h * pow(1.0h - nv, 3.0h)) * lid + 0.16h * tear + 0.13h * window * lid)
+                                    + key3 * (spot * 1.7h + dot2 * 0.4h) * lid + sun * glint * lid * 1.4h);
                 return o;
             }
 
@@ -269,15 +300,15 @@ Shader "PawAI/ModelSkin"
                 if (_EyeOn > 0.5h)
                 {
                     half3 sun = light.color * atten;
-                    EyeHit e0 = PaintEye(R, dRx, dRy, V, light.direction, sun, _EyePos0, _EyeUp0, _EyeNrm0, _Iris0.rgb);
-                    EyeHit e1 = PaintEye(R, dRx, dRy, V, light.direction, sun, _EyePos1, _EyeUp1, _EyeNrm1, _Iris1.rgb);
+                    EyeHit e0 = PaintEye(R, dRx, dRy, V, light.direction, sun, _EyePos0, _EyeUp0, _EyeNrm0, _Iris0.rgb, _EyeGaze.xy);
+                    EyeHit e1 = PaintEye(R, dRx, dRy, V, light.direction, sun, _EyePos1, _EyeUp1, _EyeNrm1, _Iris1.rgb, _EyeGaze.zw);
                     if (dot(e1.cheek, e1.cheek) < dot(e0.cheek, e0.cheek)) e0 = e1;
                     albedo = FaceMarks(albedo, e0.cheek, fine, furMask);
                     albedo = EyeFur(albedo, e0.cheek, e0.open, fine, furMask);
                     albedo = lerp(albedo, e0.color, e0.cover);
                     eyeCover = e0.cover;
                     eyeIris = e0.iris;
-                    eyeGloss = e0.gloss;
+                    eyeGloss = e0.gloss + e0.lit;
 
                     // mũi: tam giác bo góc úp ngược, sống giữa + đốm ướt
                     if (_NosePos.w > 0.0)
@@ -331,7 +362,7 @@ Shader "PawAI/ModelSkin"
                 glow += eyeGloss + eyeIris * albedo * (0.1h + _EyeGlow) + noseShine * lamp * 0.85h + noseWet * pow(nh, 40.0) * atten * light.color * 0.12h;
 
                 half3 color = CineLight(diffuse + ambient + fuzz + spec * light.color + dropGlint, albedo, N, V) + glow;
-                color = lerp(color, half3(2.4h, 2.35h, 2.2h), _Flash);   // lễ tiến hóa: bé trắng sáng rực
+                color = EvolveLight(color, height, N, V);   // lễ tiến hóa
                 color = MixFog(color, i.fogFactor);
                 return half4(color, 1.0);
             }

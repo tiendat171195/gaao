@@ -36,8 +36,8 @@ namespace PawAI.Pet
             }
             else
             {
-                WalkHz = 1.75f;
-                RunHz = 3.3f;
+                WalkHz = 1.3f;
+                RunHz = 2.5f;
                 RunFrom = 1.3f;
                 RunTo = 3f;
                 Stab = 0.8f;
