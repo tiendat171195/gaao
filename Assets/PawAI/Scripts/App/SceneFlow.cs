@@ -1479,7 +1479,7 @@ namespace PawAI.App
             {
                 CropDef d = farm.Def(k);
                 bool afford = eco.Coins >= d.PackPrice;
-                labels.Add(d.PackSeeds + " hạt " + d.Name + " · " + d.PackPrice + " Coin · chín sau " + FarmView.GrowText(d, farm.Config) + ", " + d.Yield +
+                labels.Add(d.PackSeeds + " hạt " + d.Name + " · " + d.PackPrice + " Coin · " + FarmView.GrowText(d) + ", " + d.Yield +
                            " quả / hạt · " + d.Effect + " · đang có " + farm.Seeds(k) + (afford ? "" : " (thiếu Coin)"));
                 enabled.Add(afford);
                 actions.Add(() => BuySeeds(k));
@@ -1487,8 +1487,8 @@ namespace PawAI.App
             labels.Add(Features.Shop ? "Quay lại" : "Thôi");   // Phase 1: thẻ hạt giống mở thẳng từ vườn rau / Coin, không qua quầy
             enabled.Add(true);
             actions.Add(Features.Shop ? OpenShop : (Action)null);
-            string body = "Bạn có " + eco.Coins + " Coin · gieo ở vườn rau trước chòi ăn, tưới đều thì cây lớn nhanh gấp đôi\n" +
-                          "Quả hái được để trong giỏ cạnh chòi ăn · săn quái rừng cũng nhặt được hạt";
+            string body = "Bạn có " + eco.Coins + " Coin · gieo ở vườn rau, nhớ tưới sáng, chiều, tối\n" +
+                          "Quả hái được để trong giỏ cạnh khay ăn · săn quái rừng cũng nhặt được hạt";
             GardenUi.ShowChoice("Hạt giống", body, labels.ToArray(), i => actions[i]?.Invoke(), enabled.ToArray());
         }
 

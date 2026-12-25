@@ -130,9 +130,9 @@ namespace PawAI.Tests
             var farm = new FarmService(_f.Pets, _f.Care, _f.Time, _f.Bus, new TestWallet());
             WeatherService w = RainyToday(out WeatherDay day);
             w.Farm = farm;
-            At(day.RainFrom - 2.5);
+            At(day.RainFrom - 8.5);
             farm.AddSeedsForDebug(2);
-            Assert.AreEqual(FarmResult.Ok, farm.Plant(0, CropKind.Pumpkin));   // bí ngô lớn 10 giờ: chưa chín trong lúc test
+            Assert.AreEqual(FarmResult.Ok, farm.Plant(0, CropKind.Pumpkin));   // bí ngô lớn 7 ngày: chưa chín trong lúc test
             At(day.RainFrom - 0.1);
             Assert.IsFalse(farm.IsWet(0), "tưới lúc gieo đã khô");
             At(day.RainFrom + 0.05);
@@ -155,9 +155,9 @@ namespace PawAI.Tests
             var farm = new FarmService(_f.Pets, _f.Care, _f.Time, _f.Bus, new TestWallet());
             WeatherService w = RainyToday(out WeatherDay day);
             w.Farm = farm;
-            At(day.RainFrom - 2.5);
+            At(day.RainFrom - 8.5);
             farm.AddSeedsForDebug(2);
-            Assert.AreEqual(FarmResult.Ok, farm.Plant(0, CropKind.Pumpkin));   // bí ngô lớn 10 giờ: chưa chín trong lúc test
+            Assert.AreEqual(FarmResult.Ok, farm.Plant(0, CropKind.Pumpkin));   // bí ngô lớn 7 ngày: chưa chín trong lúc test
             At(day.RainTo + 0.5);   // mở game lại sau khi mưa đã tạnh
             Assert.IsFalse(farm.IsWet(0), "tưới lúc gieo đã khô");
             w.Update();

@@ -46,10 +46,17 @@ namespace PawAI.Garden
         public readonly List<Vector2> DigSpots = new List<Vector2>();
 
         /// <summary>Vườn rau (Phase 10.2): tâm từng luống đất, chỗ bé đứng chăm luống (phía sau luống, mặt nhìn về camera),
-        /// giỏ quả cạnh khay táo ở chòi ăn + chỗ bé đứng ăn quả.</summary>
+        /// giỏ quả đứng sát khay ăn trước nhà gỗ (25/12: gộp thành 1 chỗ cho ăn).</summary>
         public readonly List<Vector2> FarmPlots = new List<Vector2>();
         public readonly List<Vector2> FarmStands = new List<Vector2>();
         public Vector2 FarmBasket;
+
+        /// <summary>`p` nằm dưới khay ăn hoặc giỏ quả (nới `margin` m): cỏ, hoa không mọc xuyên qua đó.</summary>
+        public bool UnderFeeding(Vector2 p, float margin = 0f)
+        {
+            GardenZone hut = Get(ZoneType.FoodHut);
+            return hut != null && (Vector2.Distance(p, GardenSpots.FoodTray(hut)) < 0.55f + margin || Vector2.Distance(p, FarmBasket) < 0.3f + margin);
+        }
 
         /// <summary>Khoảng cách giữa 2 luống rau (m) và nửa bề dài luống (khớp FarmView.RowLength).</summary>
         public const float FarmPitch = 1.25f, FarmHalfRow = 1.55f;
@@ -72,7 +79,6 @@ namespace PawAI.Garden
             }
             return best;
         }
-        public Vector2 FarmBasketStand;
 
         /// <summary>Vườn mặc định (bố cục 16/12, Dat duyệt): góc nhà bên trái (nhà gỗ chỗ ăn + chòi ngủ ghép sát, chung hiên),
         /// ao sen bên phải giữa vườn (suối từ đồi tưởng niệm đổ vào), sân tập + đấu trường ở sân sau, vườn rau 3 luống đất cong sau
@@ -108,8 +114,8 @@ namespace PawAI.Garden
                 l.FarmPlots.Add(new Vector2(-4.0f, z));
                 l.FarmStands.Add(new Vector2(-4.0f + (i - 1) * 0.6f, z + 0.57f));
             }
-            l.FarmBasket = new Vector2(-1.8f, 3.2f);        // giỏ quả đầu luống phía lối lên sân tập
-            l.FarmBasketStand = new Vector2(-1.45f, 2.65f);
+            // 25/12 (Dat: "thay vị trí giỏ trái cây gần chỗ cho ăn luôn, để gộp thành 1 chỗ cho ăn thôi"): giỏ đứng ngay sau khay ăn, phía đầu luống rau
+            l.FarmBasket = GardenSpots.FoodTray(l.Get(ZoneType.FoodHut)) + new Vector2(-0.24f, 0.93f);
             // góc cát đi vệ sinh: góc trái phía sau, xa chỗ ăn (16/12)
             l.Zones.Add(new GardenZone(ZoneType.Litter, GardenSpots.LitterBox, 0.95f, GardenSpots.LitterBox + new Vector2(0.3f, -1.0f)));
             l.DigSpots.AddRange(new[]

@@ -226,7 +226,7 @@ namespace PawAI.Economy
                 float hours = 24f;
                 float decay = cfg.Needs.SatietyDecayPerHour * (day < 3 ? cfg.Needs.NewbieDecayFactor : 1f);
                 float need = decay * (p.PresentHours + (hours - p.PresentHours) * cfg.Needs.AwayDecayFactor) + p.Fights * 6f;
-                float seeds = p.SeedPacksPerDay * AvgSeedPack(farm);   // giá trị hạt gieo (mua, hoặc nhặt khi săn)
+                float seeds = Math.Min(p.SeedPacksPerDay, PacksTheBedsTake(farm)) * AvgSeedPack(farm);   // giá trị hạt gieo (mua, hoặc nhặt khi săn)
                 need = Math.Max(0f, need - seeds * fruitSat);   // quả vườn ăn thay bớt bữa khay
                 (float satPerMeal, float pricePerMeal) = MealMix(p.FoodMix);
                 d.Food = (need / satPerMeal + p.ExtraMeals) * pricePerMeal;
@@ -335,6 +335,14 @@ namespace PawAI.Economy
                 coin += c.PackPrice;
             }
             return coin <= 0f ? 0f : sat / coin;
+        }
+
+        /// <summary>Gói hạt gieo được mỗi ngày: 3 luống, cây 1 / 3 / 5 / 7 ngày thì có nhiều hạt cũng phải chờ luống trống (25/12).</summary>
+        public static float PacksTheBedsTake(FarmConfig f)
+        {
+            float bedDays = 0f;   // số ngày-luống để trồng hết 1 gói (trung bình các loại)
+            foreach (CropDef c in f.Crops) bedDays += c.PackSeeds * c.GrowHours / 24f;
+            return bedDays <= 0f ? 0f : f.PlotCount * f.Crops.Length / bedDays;
         }
 
         public static float AvgSeedPack(FarmConfig f)

@@ -146,7 +146,7 @@ namespace PawAI.Tests
             FarmService farm = Farm(f);
             farm.Plant(0, CropKind.Carrot);
             Assert.IsFalse(farm.CanGetPest(0), "vừa gieo: sâu chưa bò tới");
-            f.Time.Advance(TimeSpan.FromHours(1.5));   // ẩm: 3 giờ lớn / 14 giờ = mầm
+            f.Time.Advance(TimeSpan.FromHours(6.5));   // 6,5 / 72 giờ = mầm
             Assert.AreEqual(PlotStage.Sprout, farm.Stage(0));
             Assert.IsFalse(farm.HasPest(0), "mầm vừa nhú: chưa tới lượt sâu");
             Assert.IsTrue(farm.AddPest(0));
@@ -158,7 +158,7 @@ namespace PawAI.Tests
             var clean = new GardenFixture();
             FarmService other = Farm(clean);
             other.Plant(0, CropKind.Carrot);
-            clean.Time.Advance(TimeSpan.FromHours(1.5));
+            clean.Time.Advance(TimeSpan.FromHours(6.5));
             f.Time.Advance(TimeSpan.FromHours(1));
             clean.Time.Advance(TimeSpan.FromHours(1));
             Assert.Less(farm.Progress01(0), other.Progress01(0), "sâu gặm lá: cây lớn chậm hơn");
@@ -179,7 +179,7 @@ namespace PawAI.Tests
             farm.AddSeeds(CropKind.Pumpkin, 1);
             farm.Plant(1, CropKind.Pumpkin);
             Assert.AreEqual(-1, farm.DryPlot(), "gieo xong là ẩm");
-            f.Time.Advance(TimeSpan.FromHours(2.1));
+            f.Time.Advance(TimeSpan.FromHours(8.1));
             Assert.AreEqual(1, farm.DryPlot());
             Assert.AreEqual(1, farm.DryPlot(2), "tìm vòng từ luống sau");
             farm.Water(1);
@@ -202,7 +202,7 @@ namespace PawAI.Tests
             var (f, farm, c) = Chores();
             farm.AddSeeds(CropKind.Pumpkin, 1);
             farm.Plant(0, CropKind.Pumpkin);
-            f.Time.Advance(TimeSpan.FromHours(2.1));   // đất khô
+            f.Time.Advance(TimeSpan.FromHours(8.1));   // đất khô
             c.Tick(10f);
             Assert.AreEqual(HabitKind.None, c.Next(), "luống mới khô: bé chưa để ý");
             float learned = 1f;
@@ -214,7 +214,7 @@ namespace PawAI.Tests
             var (f2, farm2, c2) = Chores();
             farm2.AddSeeds(CropKind.Pumpkin, 1);
             farm2.Plant(0, CropKind.Pumpkin);
-            f2.Time.Advance(TimeSpan.FromHours(2.1));
+            f2.Time.Advance(TimeSpan.FromHours(8.1));
             bool rain = true;
             c2.Raining = () => rain;
             c2.Tick(c2.Config.DryNoticeSeconds + 1f);
@@ -228,7 +228,7 @@ namespace PawAI.Tests
         {
             var (f, farm, c) = Chores();
             farm.Plant(0, CropKind.Carrot);
-            f.Time.Advance(TimeSpan.FromHours(1.5));
+            f.Time.Advance(TimeSpan.FromHours(6.5));
             farm.AddPest(0);
             Assert.IsTrue(farm.HasPest(0));
             c.Tick(c.Config.BugNoticeSeconds + 1f);
@@ -247,7 +247,7 @@ namespace PawAI.Tests
         {
             var (f, farm, c) = Chores();
             farm.Plant(0, CropKind.Carrot);
-            f.Time.Advance(TimeSpan.FromHours(1.5));
+            f.Time.Advance(TimeSpan.FromHours(6.5));
             farm.AddPest(0);
             c.Tick(1f);
             Assert.AreEqual(HabitKind.None, c.Next(), "sâu vừa tới: bé chưa để ý");

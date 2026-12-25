@@ -36,6 +36,16 @@ namespace PawAI.Garden.View
         private float _introYaw0, _introPitch0, _introDist0;
         private bool _introHurried;
 
+        // máy quay ngắm trời (26/12): pháo hoa, đèn trời. Góc thường vẫn chạy ngầm, ở đây chỉ pha từ góc thường sang góc ngắm rồi pha về.
+        private Func<float, SkyPose> _shot;
+        private float _shotT, _shotSeconds, _shotK, _shotOut, _baseFov = 40f;
+
+        /// <summary>Lướt từ góc quen sang góc ngắm trời và lướt về (giây). Bạn kéo / chụm giữa chừng: về nhanh.</summary>
+        public const float ShotIn = 1.7f, ShotBack = 1.9f, ShotHurry = 0.7f;
+
+        /// <summary>Đang ở góc ngắm trời (kể cả lúc đang lướt sang / lướt về).</summary>
+        public bool InShot => _shot != null;
+
         /// <summary>Góc camera vừa đổi xong (thả tay / thôi lăn chuột): GardenScene lưu vào cài đặt của máy.</summary>
         public Action<CameraOrbit> ViewChanged { get; set; }
 
@@ -52,6 +62,7 @@ namespace PawAI.Garden.View
             _cam = cam;
             _follow = follow;
             _layout = layout;
+            if (cam != null) _baseFov = cam.fieldOfView;
             if (orbit != null) _orbit = orbit;
             _focus = follow != null ? follow.position : Vector3.zero;
             SnapView();
@@ -94,6 +105,37 @@ namespace PawAI.Garden.View
             _introT = 0f;
         }
 
+        /// <summary>
+        /// Lướt sang góc ngắm trời: `pose(t)` = khung hình ở giây thứ t, giữ `seconds` giây rồi lướt về chỗ đang theo. Kéo / chụm / lăn chuột
+        /// giữa chừng thì trả máy quay ngay cho bạn.
+        /// </summary>
+        public void PlayShot(Func<float, SkyPose> pose, float seconds)
+        {
+            if (_cam == null || pose == null) return;
+            HurryIntro();
+            _shot = pose;
+            _shotT = 0f;
+            _shotSeconds = seconds;
+            _shotOut = ShotBack;
+        }
+
+        /// <summary>Thôi ngắm trời, lướt nhanh về góc quen.</summary>
+        public void EndShot()
+        {
+            if (_shot == null) return;
+            _shotSeconds = Mathf.Min(_shotSeconds, _shotT);
+            _shotOut = ShotHurry;
+        }
+
+        private void UpdateShot()
+        {
+            if (_shot == null) return;
+            _shotT += Time.deltaTime;
+            bool leaving = _shotT >= _shotSeconds;
+            _shotK = Mathf.MoveTowards(_shotK, leaving ? 0f : 1f, Time.deltaTime / (leaving ? _shotOut : ShotIn));
+            if (leaving && _shotK <= 0f) _shot = null;
+        }
+
         private void UpdateIntro()
         {
             if (Input.touchCount > 0 || Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1) || Mathf.Abs(Input.mouseScrollDelta.y) > 0.01f)
@@ -127,6 +169,7 @@ namespace PawAI.Garden.View
             _yaw = Mathf.LerpAngle(_yaw, _orbit.Yaw, k);
             _pitch = Mathf.Lerp(_pitch, _orbit.Pitch, k);
             _distance = Mathf.Lerp(_distance, _orbit.Distance, k);
+            UpdateShot();
             Apply();
         }
 
@@ -136,6 +179,12 @@ namespace PawAI.Garden.View
             {
                 _panning = false;
                 HurryIntro();
+                return;
+            }
+            if (InShot)   // đang ngắm trời: kéo = trả máy quay về, chưa nắm đất
+            {
+                _panning = false;
+                EndShot();
                 return;
             }
             _panning = GroundPoint(screen, out _grab);
@@ -173,6 +222,7 @@ namespace PawAI.Garden.View
         {
             if (Mathf.Abs(notches) < 0.01f) return;
             HurryIntro();   // cảnh mở đầu lướt về góc mới luôn
+            EndShot();
             _orbit.Wheel(notches);
             _orbitDirty = true;
         }
@@ -182,6 +232,7 @@ namespace PawAI.Garden.View
         {
             if (deltaPx.sqrMagnitude < 0.01f) return;
             HurryIntro();
+            EndShot();
             _orbit.OrbitDrag(new NVec2(deltaPx.x, deltaPx.y), new NVec2(Screen.width, Screen.height));
             _orbitDirty = true;
         }
@@ -190,6 +241,7 @@ namespace PawAI.Garden.View
         {
             if (_panning) EndPan();
             HurryIntro();
+            EndShot();
             _orbit.BeginTwoFinger(a.ToNumerics(), b.ToNumerics());
         }
 
@@ -280,11 +332,31 @@ namespace PawAI.Garden.View
         private void Apply()
         {
             Quaternion rot = Quaternion.Euler(_pitch, _yaw, 0f);
-            _cam.transform.SetPositionAndRotation(_focus + Vector3.up * 0.5f + rot * new Vector3(0f, 0f, -_distance), rot);
+            Vector3 eye = _focus + Vector3.up * 0.5f + rot * new Vector3(0f, 0f, -_distance);
+            float fov = _baseFov;
+            if (_shot != null && _shotK > 0f)
+            {
+                SkyPose p = _shot(_shotT);
+                float k = CameraIntro.Ease(_shotK);
+                eye = Vector3.Lerp(eye, new Vector3(p.Eye.X, p.Eye.Y, p.Eye.Z), k);
+                rot = Quaternion.Slerp(rot, Quaternion.Euler(p.Pitch, p.Yaw, 0f), k);
+                fov = Mathf.Lerp(fov, p.Fov, k);
+            }
+            _cam.fieldOfView = fov;
+            _cam.transform.SetPositionAndRotation(eye, rot);
             ShadowRange.Fit(_cam, _focus.y);   // bóng đổ vừa khít khung nhìn: bóng lá trên cỏ nét
         }
 
         /// <summary>Sang màn khác (đấu, đi dạo) hoặc rời vườn: trả tầm bóng về mặc định.</summary>
-        private void OnDisable() => ShadowRange.Reset();
+        private void OnDisable()
+        {
+            if (_shot != null)   // vào trận / đi dạo giữa lúc ngắm trời: trả ống kính + góc quen ngay (màn sau nhớ lại góc này)
+            {
+                _shot = null;
+                _shotK = 0f;
+                if (_cam != null) Apply();
+            }
+            ShadowRange.Reset();
+        }
     }
 }
