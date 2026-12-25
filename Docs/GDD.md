@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G86)
+## 2. Số liệu & giả định (G1–G87)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -1276,10 +1276,10 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Vẽ trúng:** ấn mẫu bừng vàng, vòng phép bung, sao văng. **Vuốt né:** 3 làn gió cong.
   - **Chi phí:** mỗi lớp 1 lưới + 1 tấm ảnh 512 × 256 vẽ bằng code, vật liệu UI sẵn có (không shader mới). Ảnh: `Docs/art/39_net_sang_ra_chieu.jpg`.
 - **G81 — Bỏ mode đánh với hình nộm** (25/12/2026; Dat: "Phần tập luyện cũng bị outdate rồi, hiện ko còn mode đánh đó nữa"; thay G9c và phần sân tập của G26, G42, G53).
-  - Bỏ thẻ Tập luyện (Huấn luyện, Đấu thử, Sổ chiêu) khỏi sảnh, menu, mẹo, hướng dẫn, bảng DEV. Sảnh **Đấu trường** còn 1vs1 và Leo tháp; chạm hình nộm hoặc cổng đều mở sảnh này (26/12: chỉ còn cổng, xem G86).
+  - Bỏ thẻ Tập luyện (Huấn luyện, Đấu thử, Sổ chiêu) khỏi sảnh, menu, mẹo, hướng dẫn, bảng DEV. Sảnh **Đấu trường** còn 1vs1 và Leo tháp; chạm hình nộm hoặc cổng đều mở sảnh này (26/12: chỉ còn cổng, xem G87).
   - **Sức mạnh** vẫn có từ săn quái (tối đa 6 mỗi lần) và lúc bé tự đấm hình nộm (6 mỗi buổi, chạm 2 lần vào sân). Trần 30 điểm / ngày giữ nguyên.
   - **Thuộc chiêu:** chỉ mode cũ mới tính "chưa thuộc thì yếu 80%"; săn quái, 1vs1, tháp không dùng, lên Ultimate cũng không đòi. Mất theo: +45 phút lớn mỗi chiêu thuộc lần đầu (tối đa 7 chiêu) và Coin thắng hình nộm (2 / 4 / 6).
-  - Code màn đấu cũ đã xóa ở G86.
+  - Code màn đấu cũ đã xóa ở G87.
 - **G82 — Lựa chọn ngang hàng thì cùng màu; Ra ngoài và quầy hàng thành ô vuông** (25/12/2026, `GardenUiTiles.cs`; Dat: "Phần menu có vài chỗ tô màu khác options còn lại gây khó hiểu… Nên làm lại UI chỗ này thành 2 ô vuông to. Cửa hàng cũng có vài chỗ bị vậy").
   - **Luật màu cho mọi thẻ chọn:** các lựa chọn ngang hàng cùng 1 màu giấy. Màu khác chỉ dùng cho trạng thái (mật ong = đang chọn / đang bật, xám = khóa) hoặc cho nút đồng ý duy nhất (lá xanh; vào trận = mật ong). Cần nhắc gì thì gắn nhãn nhỏ lên ô ("Đang đói"), không tô cả ô.
   - **Ra ngoài chơi:** 2 ô vuông có hình, Đi dạo và Săn quái. Hình ở `Resources/UI/Tiles` (đi dạo cắt từ ảnh `Docs/art/41`, săn quái dựng bằng `Tools/Icons/render_tiles.py`).
@@ -1319,7 +1319,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Chạm 2 lần vào chòi:** bé vào chòi ngủ, kể cả đang ngủ ngoài vườn (ngủ tiếp giấc đó) hay đang tỉnh (năng lượng ≥ 95: nằm 60 giây rồi tự dậy, không có điểm). Vùng chạm phủ cả chòi, chòi đứng trước bé thì tính chòi. Chạm 1 lần: bé thức thì ra trước chòi, bé ngủ thì để yên. Chạm vào bé để đánh thức giữ như cũ.
   - **Cân bằng giữ nguyên:** hồi năng lượng +15/h, 1 điểm Chăm sóc mỗi giấc, giờ đi ngủ, giờ dậy như nhau ở mọi chỗ. Bé ốm nằm ngoài vườn vẫn tính "đắp chăn".
   - **Lưu:** `PetData.SleepPlace / SleepX / SleepZ`, mở lại game bé nằm đúng chỗ cũ; bản lưu cũ đang ngủ thì coi là trong chòi. Phim xem thử `Docs/art/44_ngu_ngoai_vuon.mp4`.
-- **G86 — 1 hình nộm cho bé chơi, cổng thi đấu nổi bật** (26/12/2026, `GardenHabits.Dummy.cs`, `HabitService.DummyPlay`, `GateGen.cs`, `ArenaGateFx.cs`; Dat: "Bỏ mode đấu hình nộm luôn đi. Xem hình nộm là vật trang trí vườn cho bé tương tác. Bé ra đó thể hiện skill hoặc cào móng. Giữ lại 1 hình nộm thôi. Cổng thi đấu thể hiện rõ ra để dễ click vào chọn leo tháp hoặc 1v1 hơn"; thay phần hình nộm của G81).
+- **G87 — 1 hình nộm cho bé chơi, cổng thi đấu nổi bật** (26/12/2026, `GardenHabits.Dummy.cs`, `HabitService.DummyPlay`, `GateGen.cs`, `ArenaGateFx.cs`; Dat: "Bỏ mode đấu hình nộm luôn đi. Xem hình nộm là vật trang trí vườn cho bé tương tác. Bé ra đó thể hiện skill hoặc cào móng. Giữ lại 1 hình nộm thôi. Cổng thi đấu thể hiện rõ ra để dễ click vào chọn leo tháp hoặc 1v1 hơn"; thay phần hình nộm của G81).
   - **Hình nộm:** còn 1 con, lệch trái phía trước cổng. Chạm vào (hoặc chạm 2 lần trong 1,1 m quanh nó) thì bé ra chơi; bé rảnh cũng tự ra. Không còn mở sảnh.
   - **Bé làm gì:** Baby / Child / Teen chồm lên cào móng khoảng 4 giây. Adult / Ultimate 65% là khoe 1 chiêu của mình (chiêu gần thì đứng sát, chiêu xa thì lùi lại), còn lại vẫn cào. Hình nộm nghiêng rồi bật lại theo từng nhát, văng rơm.
   - **Điểm:** bạn gọi bé ra thì +6 Sức mạnh, trần 30 / ngày, tốn sức như cũ. Đủ trần bé vẫn chơi, chỉ thôi cộng điểm và thôi tốn sức. Bé tự ra thì không có điểm. Ốm / quá mệt vẫn từ chối.
