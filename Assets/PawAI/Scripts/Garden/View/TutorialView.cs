@@ -15,7 +15,7 @@ namespace PawAI.Garden.View
     public sealed class TutorialView : MonoBehaviour
     {
         private const float HoleSize = 400f;
-        private static readonly Color DimColor = new Color(0.06f, 0.04f, 0.1f, 1f);
+        private static readonly Color DimColor = new Color(0.105f, 0.061f, 0.035f, 1f);
 
         private TutorialService _tut;
         private GardenScene _garden;
@@ -83,7 +83,7 @@ namespace PawAI.Garden.View
             Corner(_hand);
             _hand.pivot = new Vector2(0.5f, 0.5f);
             _hand.sizeDelta = new Vector2(116f, 116f);
-            Image hs = Ui.Img(_hand, UiSprites.SoftGlow(), new Color(0.1f, 0.05f, 0.12f, 0.45f), "Shadow");
+            Image hs = Ui.Img(_hand, UiSprites.SoftGlow(), new Color(0.126f, 0.073f, 0.042f, 0.45f), "Shadow");
             Ui.Stretch(hs.rectTransform, -26f, -40f, -26f, -12f);
             Image disc = Ui.Img(_hand, UiSprites.Dot(), Color.white, "Disc");
             Ui.Stretch(disc.rectTransform);
@@ -107,9 +107,9 @@ namespace PawAI.Garden.View
             var bob = badge.gameObject.AddComponent<UiBob>();
             bob.Move = new Vector2(0f, 5f);
             bob.Speed = 2.6f;
-            Image pill = Ui.Pill(_card, new Vector2(196f, 54f), UiTheme.GlassButton, "Step");
+            Image pill = Ui.Pill(_card, new Vector2(196f, 54f), UiTheme.PaperDeep, "Step");
             Ui.Place(pill.rectTransform, new Vector2(1f, 1f), new Vector2(-130f, -60f), new Vector2(196f, 54f));
-            _stepText = Ui.Label(pill.rectTransform, "", 26, Color.white, TextAnchor.MiddleCenter, true);
+            _stepText = Ui.Label(pill.rectTransform, "", 26, UiTheme.OnWood, TextAnchor.MiddleCenter, true);
             Ui.Stretch(_stepText.rectTransform);
             _title = Ui.Fit(Ui.Label(_card, "", 46, UiTheme.Ink, TextAnchor.MiddleLeft, true), 28);
             Ui.Place(_title.rectTransform, new Vector2(0f, 1f), new Vector2(170f + 300f, -62f), new Vector2(600f, 64f));

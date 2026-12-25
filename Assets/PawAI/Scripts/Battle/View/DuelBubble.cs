@@ -26,12 +26,12 @@ namespace PawAI.Battle.View
             _group = _root.gameObject.AddComponent<CanvasGroup>();
             _group.blocksRaycasts = false;
             _group.interactable = false;
-            var dark = new Color(UiTheme.Paper.r * 0.8f, UiTheme.Paper.g * 0.8f, UiTheme.Paper.b * 0.85f, 1f);
+            var dark = new Color(UiTheme.Wood.r * 0.8f, UiTheme.Wood.g * 0.8f, UiTheme.Wood.b * 0.85f, 1f);
             _tailRim = Diamond(rim, Tail + 7f);
             Ui.Stretch(Ui.Rounded(_root, rim, 28f, "Rim").rectTransform);
             _tail = Diamond(dark, Tail);
             Ui.Stretch(Ui.Rounded(_root, dark, 25f, "Back").rectTransform, 3f, 3f, 3f, 3f);
-            _text = Ui.Label(_root, "", 33, Color.white, TextAnchor.MiddleCenter, true);
+            _text = Ui.Label(_root, "", 33, UiTheme.OnWood, TextAnchor.MiddleCenter, true);
             Ui.Stretch(_text.rectTransform, PadX - 10f, PadY - 12f, PadX - 10f, PadY - 12f);
             foreach (Graphic g in _root.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
             _root.gameObject.SetActive(false);

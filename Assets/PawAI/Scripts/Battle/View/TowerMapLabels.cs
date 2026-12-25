@@ -53,8 +53,8 @@ namespace PawAI.Battle.View
             float w = Mathf.Clamp(34f + petName.Length * 17f, 84f, 220f);
             Ui.Place(_petTag, Vector2.zero, Vector2.zero, new Vector2(w, 44f));
             _petGroup = _petTag.gameObject.AddComponent<CanvasGroup>();
-            Ui.Stretch(Ui.Rounded(_petTag, Alpha(UiTheme.Paper, 0.78f), 22f, "Back").rectTransform);
-            Text t = Ui.Fit(Ui.Label(_petTag, petName, 27, Color.white, TextAnchor.MiddleCenter, true), 15);
+            Ui.Stretch(Ui.Rounded(_petTag, Alpha(UiTheme.Wood, 0.78f), 22f, "Back").rectTransform);
+            Text t = Ui.Fit(Ui.Label(_petTag, petName, 27, UiTheme.OnWood, TextAnchor.MiddleCenter, true), 15);
             Ui.Stretch(t.rectTransform, 12f, 1f, 12f, 1f);
         }
 
@@ -65,9 +65,9 @@ namespace PawAI.Battle.View
             l.Group = l.Root.gameObject.AddComponent<CanvasGroup>();
             l.Rim = Ui.Rounded(l.Root, UiTheme.Accent, 28f, "Rim");
             Ui.Stretch(l.Rim.rectTransform, -3f, -3f, -3f, -3f);
-            l.Back = Ui.Rounded(l.Root, UiTheme.Paper, 26f, "Back");
+            l.Back = Ui.Rounded(l.Root, UiTheme.Wood, 26f, "Back");
             Ui.Stretch(l.Back.rectTransform);
-            l.Number = Ui.Fit(Ui.Label(l.Root, "", 30, Color.white, TextAnchor.MiddleCenter, true), 16);
+            l.Number = Ui.Fit(Ui.Label(l.Root, "", 30, UiTheme.OnWood, TextAnchor.MiddleCenter, true), 16);
             for (int i = 0; i < 3; i++) l.Stars[i] = Ui.Icon(l.Root, UiIcon.Star, UiTheme.Accent, 36f, "Star" + i);
             l.Lock = Ui.Icon(l.Root, UiIcon.Lock, new Color(1f, 1f, 1f, 0.75f), 28f, "Lock");
             l.Skull = Ui.Icon(l.Root, UiIcon.Skull, Color.white, 38f, "Skull");
@@ -80,7 +80,7 @@ namespace PawAI.Battle.View
             Ui.Place(l.MatchIcon.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(15f, 15f));
             l.Bolt = Ui.Icon(l.Root, UiIcon.Bolt, TrialColor, 30f, "Trial");
             l.Coin = Ui.Icon(l.Root, UiIcon.Coin, UiTheme.Accent, 32f, "Coin");
-            l.Coins = Ui.Fit(Ui.Label(l.Root, "", 28, Color.white, TextAnchor.MiddleLeft, true), 15);
+            l.Coins = Ui.Fit(Ui.Label(l.Root, "", 28, UiTheme.OnWood, TextAnchor.MiddleLeft, true), 15);
             _pool.Add(l);
             return l;
         }
@@ -134,7 +134,7 @@ namespace PawAI.Battle.View
             l.Root.sizeDelta = new Vector2(x + 14f, n.Cleared ? 46f : 52f);
             l.Rim.gameObject.SetActive(gold || boss && !n.Cleared);
             l.Rim.color = gold ? new Color(1f, 0.95f, 0.8f, 0.9f) : Danger;
-            l.Back.color = gold ? UiTheme.Accent : boss && !n.Cleared ? Prim.Hex("#7A1F38") : Alpha(UiTheme.Paper, n.Cleared ? 0.62f : 0.8f);
+            l.Back.color = gold ? UiTheme.Accent : boss && !n.Cleared ? Prim.Hex("#7A1F38") : Alpha(UiTheme.Wood, n.Cleared ? 0.62f : 0.8f);
         }
 
         private FloorLabel LabelFor(int floor)
@@ -213,7 +213,7 @@ namespace PawAI.Battle.View
             Ui.Stretch(glow.rectTransform, -110f, -80f, -110f, -80f);
             Ui.ShadowFor(box, 44f, 0.35f, 10f);
             Ui.Stretch(Ui.Rounded(box, UiTheme.Accent, 46f, "Rim").rectTransform, -3f, -3f, -3f, -3f);
-            Ui.Stretch(Ui.Rounded(box, Alpha(UiTheme.Paper, 1f), 43f, "Back").rectTransform);
+            Ui.Stretch(Ui.Rounded(box, Alpha(UiTheme.Wood, 1f), 43f, "Back").rectTransform);
             string text = top ? "LÊN ĐỈNH THÁP!" : boss ? "HẠ TRÙM TẦNG " + floor + "!" : "QUA TẦNG " + floor + "!";
             Text t = Ui.Fit(Ui.Label(box, text, 60, UiTheme.Accent, TextAnchor.MiddleCenter, true), 30);
             Ui.Place(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -52f), new Vector2(560f, 78f));

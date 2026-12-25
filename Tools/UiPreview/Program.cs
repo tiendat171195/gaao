@@ -52,6 +52,7 @@ namespace UiPreview
             HuntsCine();
             Bouts();
             WalkHuds();
+            GardenHuds();
             Console.WriteLine("UI_OK " + _out);
             return 0;
         }

@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace PawAI.Garden.View
 {
     /// <summary>
-    /// HUD vườn kiểu B (Dat 16/12, thay Phase 18): màn gần như trống, kính tối chữ trắng, chỉ 1 màu nhấn vàng.
+    /// HUD vườn: màn gần như trống (Dat 16/12). 25/12: chip là tấm ván gỗ nhỏ như biển trong vườn, chữ kem, đĩa icon mật ong.
     /// Góc trên trái: chip tên bé + thanh lớn (chạm = sổ tay). Góc trên phải: chip Coin (chạm = quầy / hạt giống).
     /// Góc dưới phải: nút chân mèo bung menu việc với bé + hòm thư (<see cref="ActionMenu"/>), chấm đỏ khi hòm thư có quà;
     /// 3 lần đầu có gợi ý "Chạm để chọn việc" cạnh nút. Chạm bé vẫn là vuốt ve / chọc bé. Chip "Bộ não AI" khi đang tự tải model.
@@ -44,27 +44,26 @@ namespace PawAI.Garden.View
         {
             _group = safe.gameObject.AddComponent<CanvasGroup>();
 
-            // chip tên bé (trên trái): kính tối, đĩa vàng có dấu chân, thanh lớn vàng mảnh
-            PetChip = Ui.Chip(safe, UiIcon.Paw, UiTheme.InkDark, "", new Vector2(420f, 112f), out _name, UiStyle.Glass, "PetChip");
-            Ui.Place(PetChip, new Vector2(0f, 1f), new Vector2(246f, -100f), new Vector2(420f, 112f));
-            Accent(PetChip);
-            Ui.Stretch(_name.rectTransform, 118f, 44f, 24f, 8f);
-            _name.fontSize = 38;
+            // chip tên bé (trên trái): ván gỗ, đĩa mật ong có dấu chân, thanh lớn mảnh
+            PetChip = Ui.Chip(safe, UiIcon.Paw, "", new Vector2(430f, 120f), out _name, UiStyle.Glass, "PetChip");
+            Ui.Place(PetChip, new Vector2(0f, 1f), new Vector2(239f, -100f), new Vector2(430f, 120f));
+            Ui.Stretch(_name.rectTransform, 128f, 53f, 26f, 8f);
+            _name.fontSize = 36;
             _name.alignment = TextAnchor.LowerLeft;
-            _sub = Ui.Fit(Ui.Label(PetChip, "", 25, UiTheme.InkSoft, TextAnchor.UpperLeft), 18);
-            Ui.Stretch(_sub.rectTransform, 118f, 22f, 24f, 58f);
-            _growBar = Ui.Bar(PetChip, new Vector2(270f, 8f), UiTheme.Accent, new Color(1f, 1f, 1f, 0.14f), name: "GrowBar");
+            _sub = Ui.Fit(Ui.Label(PetChip, "", 25, UiTheme.OnWoodSoft, TextAnchor.UpperLeft), 18);
+            Ui.Shadowed(_sub, new Color(0.22f, 0.12f, 0.05f, 0.7f), -2f);
+            Ui.Stretch(_sub.rectTransform, 128f, 26f, 26f, 66f);
+            _growBar = Ui.Bar(PetChip, new Vector2(272f, 12f), UiTheme.Accent, new Color(0.2f, 0.11f, 0.05f, 0.6f), name: "GrowBar");
             var gr = (RectTransform)_growBar.transform;
             gr.anchorMin = gr.anchorMax = new Vector2(0f, 0f);
             gr.pivot = new Vector2(0f, 0f);
-            gr.anchoredPosition = new Vector2(118f, 12f);
+            gr.anchoredPosition = new Vector2(128f, 17f);
             _growBar.gameObject.SetActive(false);
             Press(PetChip, () => PetPressed?.Invoke());
 
             // chip Coin (trên phải)
-            CoinChip = Ui.Chip(safe, UiIcon.Coin, UiTheme.InkDark, "0", new Vector2(260f, 92f), out _coins, UiStyle.Glass, "CoinChip");
-            Ui.Place(CoinChip, new Vector2(1f, 1f), new Vector2(-166f, -100f), new Vector2(260f, 92f));
-            Accent(CoinChip);
+            CoinChip = Ui.Chip(safe, UiIcon.Coin, "0", new Vector2(270f, 100f), out _coins, UiStyle.Glass, "CoinChip");
+            Ui.Place(CoinChip, new Vector2(1f, 1f), new Vector2(-159f, -100f), new Vector2(270f, 100f));
             _coins.fontSize = 40;
             _count = _coins.gameObject.AddComponent<UiCount>();
             _count.Label = _coins;
@@ -79,12 +78,12 @@ namespace PawAI.Garden.View
             _badge.gameObject.SetActive(false);
 
             // gợi ý mấy lần đầu, cạnh nút chân mèo
-            Image pill = Ui.Pill(safe, new Vector2(400f, 68f), UiTheme.GlassBack, "MenuHint");
-            _hint = pill.rectTransform;
+            _hint = Ui.Node(safe, "MenuHint");
+            Ui.ShadowFor(_hint, 22f, 0.3f, 5f);
+            Ui.Board(_hint, 20f);
             Ui.Place(_hint, new Vector2(1f, 0f), new Vector2(-386f, 124f), new Vector2(400f, 68f));
-            Text ht = Ui.Label(_hint, "Chạm để chọn việc ›", 30, Color.white, TextAnchor.MiddleCenter, true);
+            Text ht = Ui.Label(_hint, "Chạm để chọn việc ›", 30, UiTheme.OnWood, TextAnchor.MiddleCenter, true);
             Ui.Stretch(ht.rectTransform, 18f, 0f, 18f, 0f);
-            pill.raycastTarget = false;
             ht.raycastTarget = false;
             var bob = _hint.gameObject.AddComponent<UiBob>();
             bob.Move = new Vector2(8f, 0f);
@@ -92,24 +91,17 @@ namespace PawAI.Garden.View
             _hint.gameObject.SetActive(false);
 
             // chip tải bộ não AI (dưới chip tên, chỉ hiện khi đang tải)
-            _aiChip = Ui.Chip(safe, UiIcon.Sparkle, Color.white, "", new Vector2(420f, 84f), out _ai, UiStyle.Glass, "AiChip");
-            Ui.Place(_aiChip, new Vector2(0f, 1f), new Vector2(246f, -214f), new Vector2(420f, 84f));
+            _aiChip = Ui.Chip(safe, UiIcon.Sparkle, "", new Vector2(430f, 92f), out _ai, UiStyle.Glass, "AiChip");
+            Ui.Place(_aiChip, new Vector2(0f, 1f), new Vector2(239f, -222f), new Vector2(430f, 92f));
             _ai.fontSize = 28;
-            Ui.Stretch(_ai.rectTransform, 92f, 26f, 22f, 4f);
-            _aiBar = Ui.Bar(_aiChip, new Vector2(290f, 10f), UiTheme.Accent, new Color(1f, 1f, 1f, 0.14f));
+            Ui.Stretch(_ai.rectTransform, 98f, 34f, 24f, 6f);
+            _aiBar = Ui.Bar(_aiChip, new Vector2(302f, 12f), UiTheme.Accent, new Color(0.2f, 0.11f, 0.05f, 0.6f));
             var br = (RectTransform)_aiBar.transform;
             br.anchorMin = br.anchorMax = new Vector2(0f, 0f);
             br.pivot = new Vector2(0f, 0f);
-            br.anchoredPosition = new Vector2(92f, 12f);
+            br.anchoredPosition = new Vector2(98f, 17f);
             Press(_aiChip, () => AiPressed?.Invoke());
             _aiChip.gameObject.SetActive(false);
-        }
-
-        /// <summary>Đĩa icon của chip thành màu nhấn vàng (icon tối).</summary>
-        private static void Accent(RectTransform chip)
-        {
-            Image disc = chip.Find("Disc")?.GetComponent<Image>();
-            if (disc != null) disc.color = UiTheme.Accent;
         }
 
         /// <summary>Đã mở menu chân mèo: bớt 1 lần hiện gợi ý.</summary>

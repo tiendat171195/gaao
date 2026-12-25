@@ -58,7 +58,7 @@ namespace PawAI.Walk.View
             Image pill = BattleUi.Pill(_chrome, new Vector2(0.5f, 1f), new Vector2(-90f, -70f), new Vector2(640f, 84f), "Title");
             Image leaf = Ui.Icon(pill.rectTransform, UiIcon.Leaf, Prim.Hex("#9BE07A"), 40f);
             Ui.Place(leaf.rectTransform, new Vector2(0f, 0.5f), new Vector2(46f, 0f), new Vector2(40f, 40f));
-            _title = Ui.Fit(BattleUi.Outlined(pill.rectTransform, title, 32, Color.white, TextAnchor.MiddleLeft, 2f), 18);
+            _title = Ui.Fit(BattleUi.Outlined(pill.rectTransform, title, 32, UiTheme.OnWood, TextAnchor.MiddleLeft, 2f), 18);
             Ui.Stretch(_title.rectTransform, 84f, 4f, 24f, 4f);
             _titleGroup = _title.gameObject.AddComponent<CanvasGroup>();
 
@@ -110,7 +110,7 @@ namespace PawAI.Walk.View
             _hintGroup = hintBox.gameObject.AddComponent<CanvasGroup>();
             _hintGroup.blocksRaycasts = false;
             _hintGroup.alpha = 0f;
-            _hint = Ui.Fit(Ui.Label(hintBox.rectTransform, "", 32, Color.white), 20);
+            _hint = Ui.Fit(Ui.Label(hintBox.rectTransform, "", 32, UiTheme.OnWood), 20);
             Ui.Stretch(_hint.rectTransform, 30f, 8f, 30f, 8f);
 
             // ngã rẽ: 2 nút trái / phải
@@ -184,10 +184,10 @@ namespace PawAI.Walk.View
             _placeGroup.alpha = 0f;
             _placeGroup.blocksRaycasts = false;
             _placeGroup.interactable = false;
-            Image shade = Ui.Img(_place, UiSprites.SoftGlow(), new Color(0.05f, 0.03f, 0.09f, 0.62f), "Shade");
+            Image shade = Ui.Img(_place, UiSprites.SoftGlow(), new Color(0.095f, 0.055f, 0.031f, 0.62f), "Shade");
             Ui.Place(shade.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1320f, 430f));
             shade.raycastTarget = false;
-            _placeName = Ui.Fit(BattleUi.Outlined(_place, "", 66, Color.white, TextAnchor.MiddleCenter, 2.5f), 36);
+            _placeName = Ui.Fit(BattleUi.Outlined(_place, "", 66, UiTheme.OnWood, TextAnchor.MiddleCenter, 2.5f), 36);
             Ui.Place(_placeName.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(920f, 96f));
             Image line = Ui.Rounded(_place, UiTheme.Gold, 2f, "Line");
             _placeLine = line.rectTransform;

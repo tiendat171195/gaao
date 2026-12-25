@@ -235,19 +235,19 @@ namespace PawAI.Garden.View
             if (safe == null) return view;
             RectTransform layer = (RectTransform)safe.parent;
 
-            RectTransform top = Ui.Card(safe, new Vector2(1020f, 270f), new Color(0.13f, 0.1f, 0.2f, 0.82f), 44f, true, "Top");
+            RectTransform top = Ui.Card(safe, new Vector2(1020f, 270f), new Color(0.21f, 0.122f, 0.069f, 0.82f), 44f, true, "Top");
             top.anchorMin = top.anchorMax = top.pivot = new Vector2(0.5f, 1f);
             top.anchoredPosition = new Vector2(0f, -24f);
             Image badge = Ui.Rounded(top, UiTheme.Accent, 40f, "Badge");
             Ui.Place(badge.rectTransform, new Vector2(0f, 0.5f), new Vector2(84f, 0f), new Vector2(112f, 112f));
             Image star = Ui.Icon(badge.rectTransform, UiIcon.Star, Color.white, 70f);
             Ui.Place(star.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(70f, 70f));
-            Text tt = Ui.Fit(Ui.Label(top, title, 50, Color.white, TextAnchor.MiddleLeft, true), 28);
+            Text tt = Ui.Fit(Ui.Label(top, title, 50, UiTheme.OnWood, TextAnchor.MiddleLeft, true), 28);
             Ui.Stretch(tt.rectTransform, 168f, 140f, 30f, 24f);
             Text th = Ui.Fit(Ui.Label(top, help, 31, new Color(0.9f, 0.88f, 0.96f), TextAnchor.UpperLeft), 20);
             Ui.Stretch(th.rectTransform, 168f, 20f, 30f, 128f);
 
-            RectTransform bottom = Ui.Card(safe, new Vector2(1020f, 600f), new Color(0.13f, 0.1f, 0.2f, 0.82f), 44f, true, "Bottom");
+            RectTransform bottom = Ui.Card(safe, new Vector2(1020f, 600f), new Color(0.21f, 0.122f, 0.069f, 0.82f), 44f, true, "Bottom");
             bottom.anchorMin = bottom.anchorMax = bottom.pivot = new Vector2(0.5f, 0f);
             bottom.anchoredPosition = new Vector2(0f, 24f);
             view.ArrowRow = Ui.Node(bottom, "Arrows");
@@ -257,7 +257,7 @@ namespace PawAI.Garden.View
             {
                 Image tile = Ui.Rounded(view.ArrowRow, UiTheme.Main(UiStyle.Glass), 34f, "Tile");
                 Ui.Place(tile.rectTransform, new Vector2(0.5f, 0.5f), new Vector2((i - (arrows.Length - 1) * 0.5f) * step, 0f), new Vector2(step - 18f, step - 18f));
-                Text a = Ui.Label(tile.rectTransform, arrows[i], Mathf.RoundToInt(step * 0.62f), Color.white, TextAnchor.MiddleCenter, true);
+                Text a = Ui.Label(tile.rectTransform, arrows[i], Mathf.RoundToInt(step * 0.62f), UiTheme.OnWood, TextAnchor.MiddleCenter, true);
                 Ui.Stretch(a.rectTransform);
                 view.Tiles.Add(tile);
                 view.Arrows.Add(a);

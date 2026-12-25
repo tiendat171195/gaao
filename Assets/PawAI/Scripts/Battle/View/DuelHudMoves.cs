@@ -16,7 +16,7 @@ namespace PawAI.Battle.View
     {
         private const float CardW = 250f, CardH = 178f, CardGap = 11f, CardY = 16f + 150f + 20f + CardH * 0.5f;
         private const int Lines = 30;
-        private static readonly Color SwipeGold = Prim.Hex("#FFE27A"), DodgeBlue = Prim.Hex("#9BE7FF"), CardDark = new Color(0.1f, 0.07f, 0.17f, 0.82f);
+        private static readonly Color SwipeGold = Prim.Hex("#FFE27A"), DodgeBlue = Prim.Hex("#9BE7FF"), CardDark = new Color(0.179f, 0.104f, 0.059f, 0.82f);
         private static readonly Color[] ChainTone = { Color.white, Prim.Hex("#9BE7FF"), Prim.Hex("#7DE8A6"), Prim.Hex("#FFE27A"), Prim.Hex("#FF9F43"), Prim.Hex("#FF6BD6") };
 
         /// <summary>1 thẻ ấn: 0 Vồ, 1 chiêu hệ, 2 khiên hệ, 3 Tuyệt chiêu.</summary>
@@ -67,7 +67,7 @@ namespace PawAI.Battle.View
             Ui.Place(_dodge, new Vector2(0.5f, 0f), new Vector2(0f, CardY + CardH * 0.5f + 44f), new Vector2(330f, 58f));
             _dodgeBack = Ui.Rounded(_dodge, CardDark, 29f, "Back");
             Ui.Stretch(_dodgeBack.rectTransform);
-            _dodgeText = Ui.Fit(BattleUi.Outlined(_dodge, "Vuốt để né", 28, Color.white, TextAnchor.MiddleLeft, 1.5f), 16);
+            _dodgeText = Ui.Fit(BattleUi.Outlined(_dodge, "Vuốt để né", 28, UiTheme.OnWood, TextAnchor.MiddleLeft, 1.5f), 16);
             Ui.Place(_dodgeText.rectTransform, new Vector2(0f, 0.5f), new Vector2(26f + 90f, 0f), new Vector2(180f, 44f));
             for (int i = 0; i < _pips.Length; i++)
             {
@@ -82,9 +82,9 @@ namespace PawAI.Battle.View
 
             _chainRoot = Ui.Node(_safe, "Chain");
             Ui.Place(_chainRoot, new Vector2(0f, 0.5f), new Vector2(170f, 96f), new Vector2(300f, 190f));
-            _chainWord = Ui.Fit(BattleUi.Outlined(_chainRoot, "LIÊN CHIÊU", 30, Color.white, TextAnchor.MiddleCenter, 2f), 16);
+            _chainWord = Ui.Fit(BattleUi.Outlined(_chainRoot, "LIÊN CHIÊU", 30, UiTheme.OnWood, TextAnchor.MiddleCenter, 2f), 16);
             Ui.Place(_chainWord.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -22f), new Vector2(300f, 40f));
-            _chainNo = Ui.Fit(BattleUi.Outlined(_chainRoot, "x2", 104, Color.white, TextAnchor.MiddleCenter, 4.5f), 40);
+            _chainNo = Ui.Fit(BattleUi.Outlined(_chainRoot, "x2", 104, UiTheme.OnWood, TextAnchor.MiddleCenter, 4.5f), 40);
             Ui.Place(_chainNo.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -8f), new Vector2(300f, 116f));
             Image track = Ui.Rounded(_chainRoot, new Color(0f, 0f, 0f, 0.5f), 6f, "Track");
             Ui.Place(track.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(220f, 12f));
@@ -108,7 +108,7 @@ namespace PawAI.Battle.View
             _cut.anchoredPosition = new Vector2(0f, 420f);
             _cut.sizeDelta = new Vector2(300f, 210f);
             _cut.localRotation = Quaternion.Euler(0f, 0f, 5f);
-            _cutBand = Ui.Img(_cut, null, new Color(0.05f, 0.03f, 0.1f, 0.84f), "Band");
+            _cutBand = Ui.Img(_cut, null, new Color(0.105f, 0.061f, 0.035f, 0.84f), "Band");
             Ui.Stretch(_cutBand.rectTransform);
             for (int i = 0; i < _cutStreak.Length; i++)
             {
@@ -125,9 +125,9 @@ namespace PawAI.Battle.View
                 rt.anchoredPosition = Vector2.zero;
                 rt.sizeDelta = new Vector2(0f, 9f);
             }
-            _cutWho = Ui.Fit(BattleUi.Outlined(_cut, "", 32, Color.white, TextAnchor.MiddleCenter, 2f), 18);
+            _cutWho = Ui.Fit(BattleUi.Outlined(_cut, "", 32, UiTheme.OnWood, TextAnchor.MiddleCenter, 2f), 18);
             Ui.Place(_cutWho.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(900f, 44f));
-            _cutName = Ui.Fit(BattleUi.Outlined(_cut, "", 92, Color.white, TextAnchor.MiddleCenter, 5f), 44);
+            _cutName = Ui.Fit(BattleUi.Outlined(_cut, "", 92, UiTheme.OnWood, TextAnchor.MiddleCenter, 5f), 44);
             Ui.Place(_cutName.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -20f), new Vector2(1020f, 120f));
             foreach (Graphic g in _cut.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
             foreach (Graphic g in _chainRoot.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
@@ -151,11 +151,11 @@ namespace PawAI.Battle.View
             Ui.Place(c.Rune.Root, new Vector2(0.5f, 0.5f), new Vector2(0f, 26f), new Vector2(88f, 88f));
             c.Icon = Ui.Icon(c.Back.rectTransform, UiIcon.Lock, new Color(1f, 1f, 1f, 0.5f), 58f);
             Ui.Place(c.Icon.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 24f), new Vector2(58f, 58f));
-            c.Name = Ui.Outlined(Ui.Fit(Ui.Label(c.Back.rectTransform, "", 27, Color.white, TextAnchor.MiddleCenter, true), 13), new Color(0f, 0f, 0f, 0.5f), 1.8f);
+            c.Name = Ui.Outlined(Ui.Fit(Ui.Label(c.Back.rectTransform, "", 27, UiTheme.OnWood, TextAnchor.MiddleCenter, true), 13), new Color(0f, 0f, 0f, 0.5f), 1.8f);
             Ui.Place(c.Name.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 37f), new Vector2(CardW - 20f, 38f));
-            c.Lock = Ui.Fit(Ui.Label(c.Back.rectTransform, "", 22, UiTheme.InkSoft, TextAnchor.MiddleCenter, true), 11);
+            c.Lock = Ui.Fit(Ui.Label(c.Back.rectTransform, "", 22, UiTheme.OnWoodSoft, TextAnchor.MiddleCenter, true), 11);
             Ui.Place(c.Lock.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 37f), new Vector2(CardW - 20f, 34f));
-            c.Cooldown = Ui.Rounded(c.Root, new Color(0.03f, 0.02f, 0.07f, 0.62f), 35f, "Cooldown");
+            c.Cooldown = Ui.Rounded(c.Root, new Color(0.074f, 0.043f, 0.024f, 0.62f), 35f, "Cooldown");
             Ui.Stretch(c.Cooldown.rectTransform);
             c.Cooldown.type = Image.Type.Filled;
             c.Cooldown.fillMethod = Image.FillMethod.Vertical;

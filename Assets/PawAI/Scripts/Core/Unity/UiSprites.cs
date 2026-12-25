@@ -6,6 +6,8 @@ namespace PawAI.Core.Unity
     /// <summary>
     /// Hình cho UI dựng bằng code (không cần file ảnh, Phase 18): chấm tròn mềm, khung bo góc 9 mảnh (co giãn không méo góc),
     /// bóng đổ mềm, vòng tròn, vạch kẻ. Tất cả màu trắng — tô màu bằng Image.color. Dựng 1 lần rồi dùng chung.
+    /// 25/12 (bộ giao diện "giấy + gỗ"): thêm hình có màu sẵn, để Image.color = trắng: khung gỗ, tấm biển gỗ có vân, nhánh lá; và 2 hình xám để nhân
+    /// màu: mặt giấy (mép sậm dần), mặt nút (gờ sáng trên, sậm dưới).
     /// </summary>
     public static class UiSprites
     {
@@ -15,7 +17,13 @@ namespace PawAI.Core.Unity
         /// <summary>Bán kính góc + độ nhòe gốc của bóng đổ.</summary>
         public const int ShadowRadius = 48, ShadowBlur = 28;
 
-        private static Sprite _dot, _round, _shadow, _hole, _softGlow;
+        /// <summary>Khung gỗ dày bao nhiêu điểm ảnh (gốc, ở bán kính RoundBase) — phần giấy bắt đầu từ đây.</summary>
+        public const float FrameWidth = 16f;
+
+        /// <summary>Lề 9 mảnh của tấm biển gỗ (điểm ảnh gốc).</summary>
+        public const int BoardBorder = 36;
+
+        private static Sprite _dot, _round, _shadow, _hole, _softGlow, _frame, _outline, _paper, _bevel, _board, _sprig;
         private static readonly Dictionary<int, Sprite> Rings = new Dictionary<int, Sprite>();
 
         /// <summary>Chấm tròn trắng 64 × 64, mép mịn 1 điểm ảnh (tô màu bằng Image.color).</summary>
@@ -93,6 +101,183 @@ namespace PawAI.Core.Unity
                 return k * k * (3f - 2f * k);
             }, Vector4.zero);
             return _hole;
+        }
+
+        // ------------------------------------------------------------------ giấy + gỗ (25/12)
+
+        private static readonly Color WoodDark = new Color(0.31f, 0.19f, 0.11f), WoodMid = new Color(0.63f, 0.42f, 0.25f), WoodPale = new Color(0.78f, 0.56f, 0.35f);
+
+        /// <summary>Khung gỗ rỗng ruột (9 mảnh, cùng cỡ góc với <see cref="Round"/>): viền sẫm, thân gỗ sáng dần phía trên, bóng đổ nhẹ vào mặt giấy.</summary>
+        public static Sprite Frame()
+        {
+            if (_frame != null) return _frame;
+            const int r = RoundBase, n = r * 2 + 4;
+            float half = n * 0.5f - 1f;
+            _frame = Paint(n, n, (x, y) =>
+            {
+                float d = -RoundBox(x, y, half, half, r);   // sâu vào trong bao nhiêu điểm ảnh
+                float outer = Mathf.Clamp01(d + 0.5f);
+                if (d > FrameWidth) return new Color(0.35f, 0.2f, 0.08f, 0.26f * Mathf.Pow(Mathf.Clamp01(1f - (d - FrameWidth) / 15f), 2f));   // giấy nằm lõm dưới khung
+                float light = Mathf.Clamp(y / half, -1f, 1f);
+                float grain = Noise(x * 0.09f, y * 0.09f) * 0.6f + Noise(d * 0.75f, (x + y) * 0.03f) * 0.4f;
+                Color c = Color.Lerp(WoodMid, WoodPale, 0.34f + 0.3f * light + 0.42f * (grain - 0.5f));
+                c = Color.Lerp(c, WoodDark, Mathf.Clamp01(1.4f - Mathf.Abs(d - 1.2f) * 0.6f));                                   // nét viền ngoài
+                c = Color.Lerp(c, WoodDark, 0.8f * Mathf.Clamp01(1.3f - Mathf.Abs(d - FrameWidth + 0.6f) * 0.75f));              // nét viền trong
+                c = Color.Lerp(c, new Color(0.96f, 0.8f, 0.58f), 0.42f * Mathf.Clamp01(1f - Mathf.Abs(d - 5.6f) * 0.7f) * Mathf.Clamp01(0.45f + light));
+                c.a = outer;
+                return c;
+            }, new Vector4(r + 2, r + 2, r + 2, r + 2));
+            return _frame;
+        }
+
+        /// <summary>Viền mảnh rỗng ruột (9 mảnh, trắng): nét gỗ sáng quanh nền gỗ sẫm trong suốt.</summary>
+        public static Sprite Outline()
+        {
+            if (_outline != null) return _outline;
+            const int r = RoundBase, n = r * 2 + 4;
+            float half = n * 0.5f - 1f;
+            _outline = Make(n, n, (x, y) =>
+            {
+                float d = -RoundBox(x, y, half, half, r);
+                return Mathf.Clamp01(Mathf.Min(d, 5.5f - d) + 0.5f);
+            }, new Vector4(r + 2, r + 2, r + 2, r + 2));
+            return _outline;
+        }
+
+        /// <summary>Mặt giấy (9 mảnh, xám để nhân màu): trắng ở giữa, sậm dần ra mép như giấy cũ.</summary>
+        public static Sprite Paper()
+        {
+            if (_paper != null) return _paper;
+            const int r = RoundBase, n = r * 2 + 4;
+            float half = n * 0.5f - 1f;
+            _paper = Paint(n, n, (x, y) =>
+            {
+                float d = -RoundBox(x, y, half, half, r), k = Mathf.Clamp01(1f - d / 60f);
+                k *= k;
+                return new Color(1f - 0.035f * k, 1f - 0.07f * k, 1f - 0.15f * k, Mathf.Clamp01(d + 0.5f));
+            }, new Vector4(r + 2, r + 2, r + 2, r + 2));
+            return _paper;
+        }
+
+        /// <summary>Mặt nút (9 mảnh, xám để nhân màu): gờ sáng sát mép trên, thân sậm nhẹ dần xuống dưới.</summary>
+        public static Sprite Bevel()
+        {
+            if (_bevel != null) return _bevel;
+            const int r = RoundBase, n = r * 2 + 4;
+            float half = n * 0.5f - 1f;
+            _bevel = Paint(n, n, (x, y) =>
+            {
+                float d = -RoundBox(x, y, half, half, r), up = Mathf.Clamp(y / half, -1f, 1f);
+                float g = 0.965f + 0.025f * up;
+                g = Mathf.Lerp(g, 1f, Mathf.Clamp01(1.5f - Mathf.Abs(d - 6f) * 0.42f) * Mathf.Clamp01(up * 1.6f));
+                g *= 1f - 0.13f * Mathf.Clamp01(1f - d / 9f) * Mathf.Clamp01(-up * 1.5f);
+                return new Color(g, Mathf.Lerp(1f, g, 1.12f), Mathf.Lerp(1f, g, 1.35f), Mathf.Clamp01(d + 0.5f));   // tối đi thì ngả ấm, không xám
+            }, new Vector4(r + 2, r + 2, r + 2, r + 2));
+            return _bevel;
+        }
+
+        /// <summary>Tấm biển gỗ có vân chạy ngang (9 mảnh, lề <see cref="BoardBorder"/>): đầu đề thẻ, chip trên HUD, dòng báo nhanh.</summary>
+        public static Sprite Board()
+        {
+            if (_board != null) return _board;
+            const int w = 512, h = 128, r = 24;
+            _board = Paint(w, h, (x, y) =>
+            {
+                float wave = (Noise(x * 0.028f + 7f, y > 0f ? 3f : 9f) - 0.5f) * 3.2f;   // mép ván đẽo tay, không thẳng băng
+                float d = -RoundBox(x, y, w * 0.5f - 2f, h * 0.5f - 2.6f + wave, r), up = y / (h * 0.5f);
+                float bend = (Noise(x * 0.011f, y * 0.03f) - 0.5f) * 26f;
+                float line = Mathf.Sin((y + bend) * 0.42f + Noise(x * 0.02f, y * 0.06f) * 2.4f), fine = Noise(x * 0.035f, (y + bend) * 0.9f);
+                Color c = Color.Lerp(WoodMid, WoodPale, 0.3f + 0.13f * up + 0.15f * line + 0.3f * (fine - 0.5f));
+                c = Color.Lerp(c, WoodDark, 0.3f * Mathf.Clamp01(line * -6f - 4.7f));                                             // vài thớ sẫm
+                c = Color.Lerp(c, new Color(0.97f, 0.82f, 0.6f), 0.5f * Mathf.Clamp01(1.2f - Mathf.Abs(d - 6.4f) * 0.5f) * Mathf.Clamp01(up * 1.7f));
+                c = Color.Lerp(c, WoodDark, 0.5f * Mathf.Clamp01(1f - d / 12f) * Mathf.Clamp01(-up * 1.7f));                      // bề dày tấm ván
+                c = Color.Lerp(c, WoodDark, Mathf.Clamp01(1.9f - Mathf.Abs(d - 1.5f) * 0.65f));
+                c.a = Mathf.Clamp01(d + 0.5f);
+                return c;
+            }, new Vector4(BoardBorder, BoardBorder, BoardBorder, BoardBorder));
+            return _board;
+        }
+
+        /// <summary>Nhánh 3 lá + 1 bông hoa nhỏ cài ở góc biển gỗ (có màu sẵn, 160 × 128).</summary>
+        public static Sprite Sprig()
+        {
+            if (_sprig != null) return _sprig;
+            _sprig = Paint(160, 128, (x, y) =>
+            {
+                Color c = new Color(0.2f, 0.32f, 0.12f, 0f);
+                Leaf(ref c, x, y, 2f, -14f, 158f, 74f, new Color(0.45f, 0.66f, 0.26f));
+                Leaf(ref c, x, y, 6f, -10f, 28f, 66f, new Color(0.55f, 0.74f, 0.3f));
+                Leaf(ref c, x, y, 2f, -8f, 98f, 60f, new Color(0.38f, 0.58f, 0.24f));
+                for (int i = 0; i < 5; i++)
+                {
+                    float a = (i * 72f + 18f) * Mathf.Deg2Rad;
+                    Blob(ref c, x, y, 4f + Mathf.Cos(a) * 12f, -16f + Mathf.Sin(a) * 12f, 9.5f, new Color(1f, 0.95f, 0.9f), new Color(0.72f, 0.5f, 0.42f));
+                }
+                Blob(ref c, x, y, 4f, -16f, 7f, new Color(1f, 0.77f, 0.28f), new Color(0.78f, 0.48f, 0.14f));
+                return c;
+            }, Vector4.zero);
+            return _sprig;
+        }
+
+        private static void Leaf(ref Color c, float x, float y, float x0, float y0, float angle, float len, Color body)
+        {
+            float a = angle * Mathf.Deg2Rad, cs = Mathf.Cos(a), sn = Mathf.Sin(a);
+            float u = ((x - x0) * cs + (y - y0) * sn) / len, v = (-(x - x0) * sn + (y - y0) * cs) / len;
+            if (u < -0.05f || u > 1.08f) return;
+            float wide = 0.29f * Mathf.Sin(Mathf.Clamp01(u) * Mathf.PI * (1.12f - 0.12f * u)) + 0.004f, d = (wide - Mathf.Abs(v)) * len;
+            Color t = Color.Lerp(body, Color.white, v > 0f ? 0.12f : 0f);
+            t = Color.Lerp(t, body * 0.62f, Mathf.Clamp01(1.3f - Mathf.Abs(v) * len * 0.8f) * (u < 0.86f ? 0.8f : 0f));
+            t = Color.Lerp(t, new Color(0.17f, 0.28f, 0.1f), Mathf.Clamp01(2.6f - d) * 0.85f);
+            Over(ref c, t, Mathf.Clamp01(d + 0.5f));
+        }
+
+        private static void Blob(ref Color c, float x, float y, float cx, float cy, float r, Color body, Color rim)
+        {
+            float d = r - Mathf.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+            Over(ref c, Color.Lerp(body, rim, Mathf.Clamp01(1.8f - d) * 0.75f), Mathf.Clamp01(d + 0.5f));
+        }
+
+        private static void Over(ref Color c, Color top, float a)
+        {
+            if (a <= 0f) return;
+            float under = c.a * (1f - a), sum = a + under;
+            c = new Color((top.r * a + c.r * under) / sum, (top.g * a + c.g * under) / sum, (top.b * a + c.b * under) / sum, sum);
+        }
+
+        /// <summary>Nhiễu mượt 0..1 (không dùng Mathf.PerlinNoise để máy nào cũng ra đúng 1 hình).</summary>
+        private static float Noise(float x, float y)
+        {
+            int ix = Mathf.FloorToInt(x), iy = Mathf.FloorToInt(y);
+            float fx = x - ix, fy = y - iy;
+            fx = fx * fx * (3f - 2f * fx);
+            fy = fy * fy * (3f - 2f * fy);
+            return Mathf.Lerp(Mathf.Lerp(Hash(ix, iy), Hash(ix + 1, iy), fx), Mathf.Lerp(Hash(ix, iy + 1), Hash(ix + 1, iy + 1), fx), fy);
+        }
+
+        private static float Hash(int x, int y)
+        {
+            unchecked
+            {
+                uint h = (uint)(x * 374761393 + y * 668265263);
+                h = (h ^ (h >> 13)) * 1274126177u;
+                return ((h ^ (h >> 16)) & 0xFFFF) / 65535f;
+            }
+        }
+
+        /// <summary>Như <see cref="Make"/> nhưng hình có màu sẵn.</summary>
+        public static Sprite Paint(int w, int h, System.Func<float, float, Color> color, Vector4 border)
+        {
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    Color c = color(x + 0.5f - w * 0.5f, y + 0.5f - h * 0.5f);
+                    px[y * w + x] = new Color32((byte)(Mathf.Clamp01(c.r) * 255f), (byte)(Mathf.Clamp01(c.g) * 255f), (byte)(Mathf.Clamp01(c.b) * 255f), (byte)(Mathf.Clamp01(c.a) * 255f));
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0f, 0f, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, border);
         }
 
         /// <summary>Khoảng cách có dấu tới khung bo góc (tâm 0, nửa rộng hx, nửa cao hy, bán kính góc r).</summary>

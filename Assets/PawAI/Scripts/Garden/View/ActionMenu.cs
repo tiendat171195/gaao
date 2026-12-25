@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace PawAI.Garden.View
 {
     /// <summary>
-    /// Menu việc với bé (HUD kiểu B, Dat 16/12): chạm nút chân mèo góc dưới phải thì 1 tấm kính tối bung lên ngay trên nút, canh mép phải
+    /// Menu việc với bé (HUD kiểu B, Dat 16/12): chạm nút chân mèo góc dưới phải thì 1 tấm giấy khung gỗ bung lên ngay trên nút, canh mép phải
     /// với nút: mỗi việc 1 hàng (icon tròn + chữ): Cho ăn, Chơi bóng, Trò chuyện, Ra ngoài, Tập &amp; đấu, Nhật ký, Hòm thư.
     /// Chạm bé vẫn là vuốt ve / chọc bé như cũ. Bấm 1 hàng, chạm lại nút chân mèo, hoặc chạm chỗ khác thì menu đóng.
     /// 17/12 (Dat: "menu chân mèo đang bị lỗi và hơi xấu"): bản cũ tính chỗ đặt theo tỉ lệ canvas lúc mở (lần đầu tỉ lệ chưa cập nhật)
@@ -33,7 +33,7 @@ namespace PawAI.Garden.View
             }
         }
 
-        private const float PanelW = 480f, RowH = 104f, RowGap = 8f, Pad = 18f, Lift = 22f;
+        private const float PanelW = 500f, RowH = 104f, RowGap = 10f, Pad = 28f, Lift = 20f;
 
         private static ActionMenu _instance;
         private RectTransform _root, _panel, _anchor;
@@ -84,18 +84,7 @@ namespace PawAI.Garden.View
             _panel.anchorMin = _panel.anchorMax = new Vector2(0.5f, 0.5f);
             _panel.pivot = new Vector2(1f, 0f);
             _panel.sizeDelta = new Vector2(PanelW, h);
-            Ui.ShadowFor(_panel, 40f, 0.3f, 14f);
-            Image back = Ui.Rounded(_panel, UiTheme.Paper, 40f, "Back");
-            Ui.Stretch(back.rectTransform);
-            back.raycastTarget = true;   // chạm vào khe giữa các hàng không lọt xuống vườn
-            Image rim = Ui.Rounded(_panel, new Color(1f, 1f, 1f, 0.06f), 38f, "Rim");
-            Ui.Stretch(rim.rectTransform, 2f, 2f, 2f, 2f);
-            // đuôi nhọn nhỏ chỉ xuống nút chân mèo
-            Image tail = Ui.Rounded(_panel, UiTheme.Paper, 8f, "Tail");
-            tail.raycastTarget = false;
-            Ui.Place(tail.rectTransform, new Vector2(1f, 0f), new Vector2(-66f, 0f), new Vector2(40f, 40f));
-            tail.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-            tail.transform.SetSiblingIndex(1);
+            Ui.Sheet(_panel, 44f);   // nhận chạm: khe giữa các hàng không lọt xuống vườn
             for (int i = 0; i < items.Count; i++)
             {
                 Item it = items[i];
@@ -105,21 +94,22 @@ namespace PawAI.Garden.View
                 row.pivot = new Vector2(0.5f, 0f);
                 row.sizeDelta = new Vector2(PanelW - Pad * 2f, RowH);
                 row.anchoredPosition = new Vector2(0f, Pad + fromBottom * (RowH + RowGap));
-                Image face = Ui.Rounded(row, it.Highlight ? UiTheme.Accent : new Color(1f, 1f, 1f, 0.07f), 30f, "Face");
-                Ui.Stretch(face.rectTransform);
-                face.raycastTarget = true;
-                float d = RowH - 24f;
-                Image chip = Ui.Rounded(face.rectTransform, it.Highlight ? new Color(0.16f, 0.13f, 0.2f, 0.16f)
-                                                                         : new Color(UiTheme.Accent.r, UiTheme.Accent.g, UiTheme.Accent.b, 0.17f), d * 0.5f, "Chip");
-                Ui.Place(chip.rectTransform, new Vector2(0f, 0.5f), new Vector2(12f + d * 0.5f, 0f), new Vector2(d, d));
-                Image ic = Ui.Icon(chip.rectTransform, it.Icon, it.Highlight ? UiTheme.InkDark : UiTheme.Accent, d * 0.56f);
-                Ui.Place(ic.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(d * 0.56f, d * 0.56f));
-                Text label = Ui.Fit(Ui.Label(face.rectTransform, it.Label, 36, it.Highlight ? UiTheme.InkDark : UiTheme.Ink, TextAnchor.MiddleLeft, true), 22);
+                Ui.ShadowFor(row, 30f, 0.2f, 5f);
+                Image edge = Ui.Rounded(row, it.Highlight ? UiTheme.LeafDeep : Prim.Hex("#CDA36C"), 30f, "Edge");
+                Ui.Stretch(edge.rectTransform);
+                edge.raycastTarget = true;
+                Image face = Ui.Rounded(row, it.Highlight ? UiTheme.Leaf : UiTheme.Card, 27f, "Face");
+                face.sprite = UiSprites.Bevel();
+                Ui.Stretch(face.rectTransform, 3f, 8f, 3f, 3f);
+                Color ink = it.Highlight ? UiTheme.TextOn(UiStyle.Mint) : UiTheme.Ink;
+                float d = RowH - 28f;
+                Ui.Disc(face.rectTransform, it.Icon, d, new Vector2(0f, 0.5f), new Vector2(12f + d * 0.5f, 0f));
+                Text label = Ui.Fit(Ui.Label(face.rectTransform, it.Label, 36, ink, TextAnchor.MiddleLeft, true), 22);
                 Ui.Stretch(label.rectTransform, 12f + d + 22f, 0f, 56f, 0f);
                 if (it.Badge) Ui.Badge(face.rectTransform, "!", new Vector2(1f, 0.5f), new Vector2(-38f, 0f), 40f);
                 else
                 {
-                    Image chev = Ui.Icon(face.rectTransform, UiIcon.Chevron, it.Highlight ? UiTheme.InkDark : new Color(1f, 1f, 1f, 0.45f), 28f);
+                    Image chev = Ui.Icon(face.rectTransform, UiIcon.Chevron, it.Highlight ? ink : Prim.Hex("#B98A54"), 28f);
                     Ui.Place(chev.rectTransform, new Vector2(1f, 0.5f), new Vector2(-34f, 0f), new Vector2(28f, 28f));
                 }
                 var b = row.gameObject.AddComponent<Button>();
@@ -127,7 +117,8 @@ namespace PawAI.Garden.View
                 b.transition = Selectable.Transition.None;
                 var press = row.gameObject.AddComponent<UiPress>();
                 press.Face = face.rectTransform;
-                press.Depth = 2f;
+                press.Depth = 5f;
+                press.Inset = 3f;
                 Action act = it.Act;
                 b.onClick.AddListener(() =>
                 {

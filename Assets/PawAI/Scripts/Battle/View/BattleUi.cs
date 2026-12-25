@@ -7,16 +7,16 @@ using UnityEngine.UI;
 namespace PawAI.Battle.View
 {
     /// <summary>
-    /// Phần giao diện dùng chung cho màn đấu, săn quái, đi dạo (Phase 18): thẻ kính mờ chạy ngang màn, huy hiệu hệ (icon + màu),
+    /// Phần giao diện dùng chung cho màn đấu, săn quái, đi dạo (Phase 18; 25/12 đổi kính tím → gỗ sẫm): thẻ gỗ chạy ngang màn, huy hiệu hệ (icon + màu),
     /// viên thuốc gợi ý, chữ to có viền, thẻ kết quả có dải màu + huy chương + tới 3 nút.
     /// Chỉ dựng hình — không có luật.
     /// </summary>
     public static class BattleUi
     {
-        public static readonly Color GlassColor = new Color(0.1f, 0.07f, 0.17f, 0.6f);
-        public static readonly Color PillColor = new Color(0.1f, 0.07f, 0.16f, 0.68f);
+        /// <summary>Nền viên chữ / thẻ nhỏ trên cảnh.</summary>
+        public static readonly Color PillColor = new Color(0.235f, 0.145f, 0.085f, 0.8f);
 
-        /// <summary>Thẻ kính mờ bo góc chạy ngang màn (trên: a0 = (0, 1), a1 = (1, 1); dưới: a0 = (0, 0), a1 = (1, 0)), cách 2 mép 16.</summary>
+        /// <summary>Thẻ gỗ sẫm bo góc chạy ngang màn (trên: a0 = (0, 1), a1 = (1, 1); dưới: a0 = (0, 0), a1 = (1, 0)), cách 2 mép 16.</summary>
         public static RectTransform Glass(Transform parent, string name, Vector2 a0, Vector2 a1, Vector2 pos, float height)
         {
             RectTransform rt = Ui.Node(parent, name);
@@ -25,18 +25,18 @@ namespace PawAI.Battle.View
             rt.pivot = new Vector2(0.5f, a0.y);
             rt.anchoredPosition = pos;
             rt.sizeDelta = new Vector2(-32f, height);
-            Image back = Ui.Rounded(rt, GlassColor, 44f, "Back");
-            Ui.Stretch(back.rectTransform);
-            Image line = Ui.Rounded(back.rectTransform, new Color(1f, 1f, 1f, 0.08f), 40f, "Shine");   // nửa trên sáng hơn chút = mặt kính
-            Ui.Stretch(line.rectTransform, 6f, height * 0.5f, 6f, 6f);
+            Ui.ShadowFor(rt, 40f, 0.3f, 6f);
+            Ui.Board(rt, 34f, "Back");
             return rt;
         }
 
-        /// <summary>Viên thuốc kính mờ (gợi ý, đợt quái, la bàn...).</summary>
+        /// <summary>Viên gỗ sẫm viền sáng (gợi ý, đợt quái, la bàn...). Đổi color = đổi nền, viền giữ nguyên.</summary>
         public static Image Pill(Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, string name = "Pill")
         {
-            Image img = Ui.Rounded(parent, PillColor, Mathf.Min(size.y * 0.5f, 44f), name);
+            float r = Mathf.Min(size.y * 0.5f, 34f);
+            Image img = Ui.Rounded(parent, PillColor, r, name);
             Ui.Place(img.rectTransform, anchor, pos, size);
+            Ui.Edge(img.rectTransform, r);
             return img;
         }
 
@@ -44,7 +44,7 @@ namespace PawAI.Battle.View
         public static Text Outlined(Transform parent, string text, int size, Color color, TextAnchor align = TextAnchor.MiddleCenter, float px = 2.5f)
         {
             Text t = Ui.Label(parent, text, size, color, align, true);
-            return Ui.Outlined(t, new Color(0.12f, 0.05f, 0.08f, 0.62f), px);
+            return Ui.Outlined(t, new Color(0.17f, 0.08f, 0.03f, 0.7f), px);
         }
 
         public static UiIcon IconOf(BattleElement e) =>
@@ -55,12 +55,13 @@ namespace PawAI.Battle.View
             e == BattleElement.Fire ? UiStyle.Coral : e == BattleElement.Water ? UiStyle.Sky : e == BattleElement.Light ? UiStyle.Sun
           : e == BattleElement.Steel ? UiStyle.Teal : e == BattleElement.Shadow ? UiStyle.Grape : UiStyle.Mint;
 
-        /// <summary>Huy hiệu tròn (vòng trắng + đĩa màu + icon). Trả đĩa màu (đổi màu sau bằng Paint).</summary>
+        /// <summary>Huy hiệu tròn (vòng kem + đĩa màu + icon). Trả đĩa màu (đổi màu sau bằng Paint).</summary>
         public static Image Badge(RectTransform parent, out Image icon, Vector2 anchor, Vector2 pos, float size, UiIcon ic, UiStyle style)
         {
             RectTransform b = Ui.Node(parent, "Badge");
             Ui.Place(b, anchor, pos, new Vector2(size, size));
-            Image ring = Ui.Rounded(b, Color.white, size * 0.5f, "Ring");
+            Ui.ShadowFor(b, size * 0.5f, 0.35f, 4f);
+            Image ring = Ui.Rounded(b, UiTheme.OnWood, size * 0.5f, "Ring");
             Ui.Stretch(ring.rectTransform);
             float inset = Mathf.Round(size * 0.07f);
             Image disc = Ui.Rounded(b, UiTheme.Main(style), size * 0.5f - inset, "Disc");
@@ -98,14 +99,14 @@ namespace PawAI.Battle.View
         }
 
         /// <summary>
-        /// Thẻ "cách chơi" giữa màn (lần đầu vào sân tập / đấu / săn quái / đi dạo; màn tạm dừng tới khi bấm): dải tiêu đề tím,
+        /// Thẻ "cách chơi" giữa màn (lần đầu vào sân tập / đấu / săn quái / đi dạo; màn tạm dừng tới khi bấm): biển gỗ,
         /// mỗi dòng 1 đĩa màu có icon + thao tác + tác dụng, nút "Vào thôi!". Trả lớp phủ (tự hủy khi bấm).
         /// </summary>
         public static GameObject HowTo(Transform canvas, string title, IList<HowToRow> rows, Action onClose)
         {
             RectTransform layer = Ui.Node(canvas, "HowTo");
             Ui.Stretch(layer);
-            Ui.Dim(layer, new Color(0.06f, 0.04f, 0.1f, 0.62f));
+            Ui.Dim(layer, new Color(0.105f, 0.061f, 0.035f, 0.62f));
             int n = rows != null ? rows.Count : 0;
             const float rowH = 124f;
             float h = 190f + n * rowH + 170f;
@@ -207,7 +208,7 @@ namespace PawAI.Battle.View
         {
             RectTransform layer = Ui.Node(canvas, "Result");
             Ui.Stretch(layer);
-            Ui.Dim(layer, new Color(0.06f, 0.04f, 0.1f, 0.6f));
+            Ui.Dim(layer, new Color(0.105f, 0.061f, 0.035f, 0.6f));
             ResultLook(title, out UiStyle style, out UiIcon icon, out UiStyle medalStyle);
             int n = Mathf.Clamp(buttons != null ? buttons.Count : 0, 0, 3);
             int lines = string.IsNullOrEmpty(body) ? 1 : body.Split('\n').Length;

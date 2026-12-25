@@ -66,25 +66,25 @@ namespace PawAI.Battle.View
                 Ui.Place(c.Root, new Vector2(0.5f, 0f), new Vector2((i - 2f) * (Wide + Gap), 178f), new Vector2(Wide, 144f));
                 c.Glow = Ui.Img(c.Root, UiSprites.SoftGlow(), new Color(tone.r, tone.g, tone.b, 0f), "Glow");
                 Ui.Stretch(c.Glow.rectTransform, -56f, -56f, -56f, -56f);
-                Ui.Stretch(Ui.Rounded(c.Root, BattleUi.PillColor, 36f, "Back").rectTransform);
+                Ui.Panel(c.Root, 32f, BattleUi.PillColor);
                 c.Icon = Ui.Img(c.Root, ShapeLook.Badge(s), Color.white, "Glyph");
                 Ui.Place(c.Icon.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(92f, 92f));
                 // đang hồi: màn tối quét dần trên huy hiệu + số giây còn lại
-                c.Cooldown = Ui.Img(c.Root, UiSprites.Dot(), new Color(0.04f, 0.03f, 0.1f, 0.72f), "Cooldown");
+                c.Cooldown = Ui.Img(c.Root, UiSprites.Dot(), new Color(0.105f, 0.061f, 0.035f, 0.72f), "Cooldown");
                 Ui.Place(c.Cooldown.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(94f, 94f));
                 c.Cooldown.type = Image.Type.Filled;
                 c.Cooldown.fillMethod = Image.FillMethod.Radial360;
                 c.Cooldown.fillOrigin = 2;
                 c.Cooldown.fillClockwise = false;
                 c.Cooldown.fillAmount = 0f;
-                c.Left = BattleUi.Outlined(c.Root, "", 50, Color.white, TextAnchor.MiddleCenter, 3f);
+                c.Left = BattleUi.Outlined(c.Root, "", 50, UiTheme.OnWood, TextAnchor.MiddleCenter, 3f);
                 Ui.Place(c.Left.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(110f, 70f));
-                c.Name = Ui.Fit(Ui.Label(c.Root, ShapeLook.Word(s), 28, Color.white, TextAnchor.MiddleCenter, true), 18);
+                c.Name = Ui.Fit(Ui.Label(c.Root, ShapeLook.Word(s), 28, UiTheme.OnWood, TextAnchor.MiddleCenter, true), 18);
                 Ui.Place(c.Name.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(Wide - 16f, 36f));
                 c.Badge = Ui.Node(c.Root, "Count");
                 Ui.Place(c.Badge, new Vector2(1f, 1f), new Vector2(-26f, -24f), new Vector2(60f, 46f));
                 Ui.Stretch(Ui.Rounded(c.Badge, tone, 23f, "Dot").rectTransform);
-                c.Count = Ui.Label(c.Badge, "", 28, new Color(0.12f, 0.08f, 0.2f), TextAnchor.MiddleCenter, true);
+                c.Count = Ui.Label(c.Badge, "", 28, new Color(0.21f, 0.122f, 0.069f), TextAnchor.MiddleCenter, true);
                 Ui.Stretch(c.Count.rectTransform);
                 c.Badge.gameObject.SetActive(false);
                 if (s == Shape.Circle)   // khoanh thì ra chiêu: thanh hồi chiêu / Nộ
@@ -97,7 +97,7 @@ namespace PawAI.Battle.View
 
             _stormRoot = Ui.Node(_safe, "Storm");
             Ui.Place(_stormRoot, new Vector2(0.5f, 0f), new Vector2(0f, 284f), new Vector2(980f, 46f));
-            _stormText = BattleUi.Outlined(_stormRoot, "BÃO NÉT", 28, Color.white, TextAnchor.MiddleLeft, 2f);
+            _stormText = BattleUi.Outlined(_stormRoot, "BÃO NÉT", 28, UiTheme.OnWood, TextAnchor.MiddleLeft, 2f);
             Ui.Place(_stormText.rectTransform, new Vector2(0f, 0.5f), new Vector2(85f, 0f), new Vector2(160f, 44f));
             _stormBar = Ui.Bar(_stormRoot, new Vector2(600f, 30f), UiTheme.Gold, new Color(0f, 0f, 0f, 0.45f), true, "StormBar");
             Ui.Place((RectTransform)_stormBar.transform, new Vector2(0f, 0.5f), new Vector2(170f + 300f, 0f), new Vector2(600f, 30f));
@@ -108,7 +108,7 @@ namespace PawAI.Battle.View
             _stormGlow = Ui.Img(_stormButton, UiSprites.SoftGlow(), new Color(1f, 0.75f, 0.25f, 0.8f), "Glow");
             Ui.Stretch(_stormGlow.rectTransform, -90f, -60f, -90f, -60f);
             Ui.Stretch(Ui.Rounded(_stormButton, UiTheme.Gold, 50f, "Rim").rectTransform);
-            Ui.Stretch(Ui.Rounded(_stormButton, Prim.Hex("#5B2A8C"), 45f, "Face").rectTransform, 6f, 6f, 6f, 6f);
+            Ui.Stretch(Ui.Rounded(_stormButton, Prim.Hex("#A8432B"), 45f, "Face").rectTransform, 6f, 6f, 6f, 6f);
             Text big = BattleUi.Outlined(_stormButton, "BÃO NÉT!", 54, Prim.Hex("#FFE27A"), TextAnchor.MiddleCenter, 3.5f);
             Ui.Stretch(big.rectTransform);
             _stormButton.gameObject.SetActive(false);

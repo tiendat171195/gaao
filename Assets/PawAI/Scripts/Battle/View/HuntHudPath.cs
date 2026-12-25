@@ -31,7 +31,7 @@ namespace PawAI.Battle.View
             _inkColor = tone;
             _inkRoot = Ui.Node(_safe, "Ink");
             Ui.Place(_inkRoot, new Vector2(0.5f, 0f), new Vector2(0f, 74f), new Vector2(980f, 52f));
-            Text label = BattleUi.Outlined(_inkRoot, "MỰC", 28, Color.white, TextAnchor.MiddleLeft, 2f);
+            Text label = BattleUi.Outlined(_inkRoot, "MỰC", 28, UiTheme.OnWood, TextAnchor.MiddleLeft, 2f);
             Ui.Place(label.rectTransform, new Vector2(0f, 0.5f), new Vector2(60f, 0f), new Vector2(100f, 44f));
             _ink = Ui.Bar(_inkRoot, new Vector2(860f, 38f), tone, new Color(0f, 0f, 0f, 0.45f), true, "InkBar");
             Ui.Place((RectTransform)_ink.transform, new Vector2(0f, 0.5f), new Vector2(120f + 430f, 0f), new Vector2(860f, 38f));
