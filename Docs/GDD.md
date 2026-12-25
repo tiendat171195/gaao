@@ -47,12 +47,12 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Ốm / Nguy kịch: dùng thuốc (60 / 150 Coin), hoặc chăm kỹ (cháo + chăn + lau người, ít nhất 1 lượt mỗi 12h). Cả 2 cách khỏi sau 24h / 48h.
   - Đang hồi phục mà quá 24h không chăm thì tái phát. Thú ốm không chịu xuống hồ tắm.
 - **G4b · Cách cài cụ thể (Phase 2.1):**
-  - 1 lượt chăm kỹ = cháo (cho ăn lúc ốm) + chăn (ngủ trong ổ lúc ốm) + lau người (chạm vào thú lúc ốm), cả 3 trong vòng 12h.
+  - 1 lượt chăm kỹ = cháo (cho ăn lúc ốm) + chăn (nằm nghỉ lúc ốm, ở đâu trong vườn cũng tính, G85) + lau người (chạm vào thú lúc ốm), cả 3 trong vòng 12h.
   - Lượt đầu (hoặc thuốc) bắt đầu hồi phục. Mỗi lượt sau giữ hồi phục thêm 12h. Đã uống thuốc thì chăm thường (cho ăn, lau...) cũng giữ được 12h.
   - Hồi phục chỉ tiến triển trong khoảng còn được giữ. Đang hồi phục thì bệnh không nặng thêm.
   - Ốm mà chưa chữa thì chăm đủ chỉ làm bệnh dừng nặng thêm, không tự khỏi.
   - Khỏi bệnh: đồng hồ bỏ bê về 0.
-  - Thú ốm đi chậm (mệt ×0.85, ốm ×0.65, nguy kịch ×0.45), không chạy, mệt chút là về ổ nằm.
+  - Thú ốm đi chậm (mệt ×0.85, ốm ×0.65, nguy kịch ×0.45), không chạy, mệt chút là nằm nghỉ (trong vườn, G85).
 - **G5 · Chết & trứng:** bia mộ ghi tên, tuổi, rank cao nhất, mã DNA. Sau 24h có trứng thừa hưởng 1 gene hình dạng; chạm trứng để nở và đặt tên.
   - **Bé mất thì chơi lại từ đầu** (Dat, 13/12: "Bé chết thì reset toàn bộ (kể cả rank), reset brain cho bé mới. Chỉ giữ lại coin và thức ăn hoặc vật phẩm đã mua"; `PetService.ResetProgressOnDeath`):
     - Về 0: bản đồ săn quái (sao, mở màn, số trận) + sổ tay quái (lại có Coin mốc), rank (Elo khởi đầu, 0 trận, cả trên máy chủ: `POST /v1/me/rank/reset`, bé mất lúc offline thì báo ở lần nối sau), chuỗi quà ngày (mai bắt đầu lại ngày 1), vườn rau (luống trống, số lần thu hoạch, sổ công thức), đi dạo (sổ hoa, sương mù, mốc). Bộ não, tình thân, kỷ niệm, trí nhớ trận đấu theo từng bé nên bé mới có bộ mới.
@@ -75,7 +75,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Cộng nhiễu 10–20%. Từ Teen, DNA trượt dần về dạng đang nghiêng. Ultimate cần CareScore ≥ 80 + thuộc đủ 4 chiêu (hoặc 4 trò, Phase 12 — G28) + 7 ngày không bệnh.
   - Đã cài ở Phase 2.2 (`EvolutionRules`, `EvolutionConfig`):
     - CareScore = trung bình (4 nhu cầu / 4) từng giờ của 168 giờ gần nhất; giờ đang ốm ×0.5.
-    - Nguồn điểm: Chăm sóc (cho ăn 2, tắm 3, vuốt ve 0.5, lau 1, ngủ ổ 1); Sức mạnh (sân tập 6 / buổi); Tốc độ (0.08 / mét dắt chạy); Bóng tối (0.4 / giờ bị bỏ bê, +1 / giờ đang ốm). Mỗi hướng chủ động tối đa 30 / ngày tuổi.
+    - Nguồn điểm: Chăm sóc (cho ăn 2, tắm 3, vuốt ve 0.5, lau 1, ngủ đủ giấc 1, ở đâu cũng vậy); Sức mạnh (sân tập 6 / buổi); Tốc độ (0.08 / mét dắt chạy); Bóng tối (0.4 / giờ bị bỏ bê, +1 / giờ đang ốm). Mỗi hướng chủ động tối đa 30 / ngày tuổi.
     - Nhiễu: seed ×(1 ± 0.1) mỗi hướng; tính cách hợp hướng +15% (Fiery → Sức mạnh, Playful → Tốc độ, Calm → Chăm sóc, Moody → Bóng tối, các tính cách khác chia đôi).
     - Cân bằng = hướng cao nhất ≤ 32% tổng. Chăm sóc trội mà CareScore < 70 thì theo hướng mạnh thứ 2.
     - DNA trượt (từ Teen, mỗi ngày): màu lông +3 nấc về màu của dạng, độ đậm / sáng / bụng / chân ±1, luân phiên 1 trong 3 gene tỉ lệ ±1. Không đổi kiểu tai / đuôi / sừng.
@@ -497,12 +497,12 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 
   - Nắng / trăng luôn chiếu từ sau lưng camera để mặt bé không bị tối. Đêm bớt rực màu (độ bão hòa 8 → −4).
   - Buổi: sáng sớm 4:30–7:30, ngày 7:30–17:00, chiều tối 17:00–20:00, đêm 20:00–4:30.
-  - **Giờ đi ngủ 21:30–6:00:** năng lượng dưới 55 là bé tự về ổ (ban ngày dưới 20). Đã ngủ thì ngủ một mạch tới 6:00, không tự dậy khi đủ năng lượng. Bạn đánh thức (chạm 2 lần / kéo bé) thì bé thức thêm 3 phút rồi mới buồn ngủ lại.
+  - **Giờ đi ngủ 21:30–6:00:** năng lượng dưới 55 là bé tự tìm chỗ ngủ trong vườn (ban ngày dưới 20; chỗ nào xem G85). Đã ngủ thì ngủ một mạch tới 6:00, không tự dậy khi đủ năng lượng. Bạn đánh thức (chạm 2 lần / kéo bé) thì bé thức thêm 3 phút rồi mới buồn ngủ lại.
   - **Giữ giấc ngủ của bé** (cả ngày lẫn đêm, sửa lỗi bạn báo "cho bé ngủ, tắt game, mở lại thấy bé không ngủ"):
     - Chạm đất / khay đồ ăn / ghế / cối xay gió lúc bé ngủ không gọi bé dậy, chỉ hiện dòng nhắc.
     - Chạm vào bé 1 lần: bé chỉ cựa mình. Chạm thêm trong 3 giây mới dậy. Kéo bé đi thì bé dậy luôn.
     - Trạng thái ngủ được lưu ngay lúc bé ngủ / dậy (app bị tắt đột ngột vẫn giữ).
-    - Mở lại game mà bé đã ngủ đủ giấc: bé ngủ thêm 5 giây cho bạn thấy, rồi vươn vai, ngáp, báo "ngủ đủ giấc, dậy rồi". Dòng chào khi quay lại ghi "vẫn đang ngủ say trong ổ".
+    - Mở lại game mà bé đã ngủ đủ giấc: bé ngủ thêm 5 giây cho bạn thấy, rồi vươn vai, ngáp, báo "ngủ đủ giấc, dậy rồi". Dòng chào khi quay lại ghi "vẫn đang ngủ say trên bãi cỏ / dưới bóng cây / trên ghế gỗ / trong chòi" theo đúng chỗ bé nằm.
   - Đêm trong vườn:
     - 16 con đom đóm lập lòe quanh hồ / gốc cây / ổ ngủ. Cứ 20–40 giây 1 con bay tới lượn quanh đầu bé ~8 giây; bé rảnh thì nửa số lần ngước nhìn.
     - 14 ngôi sao + bóng trăng lấp lánh trên mặt hồ.
@@ -878,7 +878,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Chưa làm:** phụ kiện riêng ngày 7 điểm danh (cần model).
   - File lưu phiên bản 12: save cũ đổi tuổi ra giờ lớn, không tặng thuốc miễn phí.
 - **G49 · Bộ não 2 lớp giống thú thật: phản xạ + trí nhớ tạm thời, cảm giác thích / ghét, thói quen riêng, LLM chọn tâm trạng, nhật ký kể cảm xúc (Phase 24, `Pet/Brain/Recall.cs` + `Garden/InstinctService.cs` + `PetBrain.Instinct`).** Bạn góp ý: "Bé có bộ não suy nghĩ LLM và bộ phản ứng bằng trí nhớ tạm thời... Làm như thú thật. Ghi nhớ và có thói quen riêng"; "giữ phần nhật ký suy nghĩ hàng ngày của bé... dễ thương hơn, do LLM ghi tùy vào tính cách của bé... hiểu được bé cảm nhận thế nào". Nền là G36–G39 (giữ nguyên).
-  - **Nét riêng mỗi bé** (gieo 1 lần từ DNA + tính cách, máy nào cũng ra như nhau): giờ sinh học (cú đêm / dậy sớm), thích gần người, dè dặt, hay liếm lông, thích nếp quen, hiếu động, thích nước, mê ngủ, chỗ ngủ ưa (ổ hoặc ghế). Bé nhút nhát dè dặt hơn, bé nóng tính / ham chơi hiếu động hơn. Khẩu vị từng món cũng theo DNA: có bé mê cà rốt, có bé chê.
+  - **Nét riêng mỗi bé** (gieo 1 lần từ DNA + tính cách, máy nào cũng ra như nhau): giờ sinh học (cú đêm / dậy sớm), thích gần người, dè dặt, hay liếm lông, thích nếp quen, hiếu động, thích nước, mê ngủ, chỗ ngủ ưa (bãi cỏ hoặc ghế gỗ, G85). Bé nhút nhát dè dặt hơn, bé nóng tính / ham chơi hiếu động hơn. Khẩu vị từng món cũng theo DNA: có bé mê cà rốt, có bé chê.
   - **Trí nhớ tạm thời** (tối đa 24 việc, giữ 6 giờ): mỗi việc phai theo chu kỳ bán rã riêng: bị gọi / chạm lúc ngủ 2 phút, vuốt ve / bế 4 phút, chơi / bạn tới 8 phút, bị đánh thức / bị bỏ mặc 10 phút, mưa 12 phút, ăn / tắm 15 phút, thắng thua 20 phút. Vuốt dồn trong 20 giây gộp làm 1. Gộp lại thành "bé đang vui / khó chịu cỡ nào".
   - **Phản xạ (không bao giờ chờ LLM)**, theo thứ tự: vừa bị đánh thức (90 giây) → dỗi, bỏ ra xa liếm lông, "Đang ngủ ngon mà..."; vuốt quá tay (bé ít bám người chịu ~4 lượt, bé bám người chịu ~12) → bỏ đi; trời mưa mà bé ghét nước → chạy về trú gần ổ; **bạn vừa vào vườn (90 giây)** → bé tin bạn thì chạy ra đón trước mặt bạn rồi đứng nhìn, bé dè dặt thì đứng xa nhìn; bạn bỏ mặc 5 phút → lại gần ngồi nhìn (bé thích gần người).
   - **Rảnh thì tự chọn việc** theo điểm: ngủ (mệt), ra chòi ăn ngóng (đói), ra hồ (thích nước, trời không mưa), ra vườn rau, liếm lông, ngồi nhìn bạn, dỗi; × tâm trạng hiện tại × thói quen. Mỗi việc có hồi chiêu nên bé không lặp mãi 1 việc. Không chọn gì thì về luật cũ G36–G39 (đói về chòi ăn, mệt về ổ, thói quen bạn, lang thang).
@@ -1311,6 +1311,14 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Dung lượng:** JPG cạnh ngắn tối đa 1080 px, khoảng 0,3–0,8 MB / tấm, kèm ảnh nhỏ cho trang album. Không giới hạn số tấm và **không bao giờ tự xóa**; chân album ghi số tấm + số MB. Mức 12 ảnh / bé của G41 đã bỏ.
   - **Bé mất, nuôi bé mới:** album giữ nguyên (ngoại lệ của luật chết là xóa hết).
   - **Giới hạn:** ảnh nằm trên máy, mã chuyển máy không mang theo, gỡ game là mất.
+- **G85 — Bé tự ngủ ở đâu cũng được trong vườn** (25/12/2026, `Garden/SleepSpots.cs`, `PetBrain`, `InstinctService`; Dat: "bé có thể tự ngủ bất kì đâu ngoài vườn, trên bãi cỏ, trên ghế gỗ. Chứ ko cần phải vào chòi ngủ. Nếu người chơi gõ 2 lần vào chòi ngủ thì mới ép vào chòi ngủ"; thay luật "chòi là chỗ ngủ duy nhất").
+  - **Bé tự chọn:** bãi cỏ, dưới bóng cây hoặc ghế gỗ. Bé không bao giờ tự vào chòi. Bộ não chấm điểm từng chỗ rồi bốc theo điểm: nét riêng (mê ghế / mê cỏ), chỗ yêu thích, nắng gắt thì tìm bóng râm, mưa thì tìm tán cây hoặc nép trước cửa chòi, và chỗ từng ngủ ngon. Khoẻ thì đi xa nhất chừng 7 m, mệt lả hay ốm thì nằm trong vòng 2 m. Đo ngoài Unity lúc trời đẹp: bé mê cỏ nằm cỏ 58%, cây 23%, ghế 18%; bé mê ghế 45 / 21 / 33%.
+  - **Thói quen:** ngủ đủ giấc ở đâu thì thích chỗ đó thêm (+0,5 trí nhớ), bị mưa ướt thì ngại chỗ đó hơn (−0,4). Điểm chỗ quen tăng tối đa 3,2 lần.
+  - **Chỗ nằm được:** cả thân trên cỏ, khô, mặt đất dưới thân lệch không quá 3,5 cm (`MaxBump`), không đè lối đi, luống rau, đồ chơi, gốc cây, hoa. Trên cỏ bé xoay một vòng 2,4 giây rồi mới nằm, 5 kiểu nằm; trên ghế và trong chòi thì nằm gọn. Đang ngồi ghế mà buồn ngủ thì ngủ luôn tại đó.
+  - **Mưa giữa giấc:** ướt lông thì bé dậy, sang chỗ khô ngủ tiếp giấc đó (mỗi 5 phút tối đa 1 lần, không tính điểm 2 lần).
+  - **Chạm 2 lần vào chòi:** bé vào chòi ngủ, kể cả đang ngủ ngoài vườn (ngủ tiếp giấc đó) hay đang tỉnh (năng lượng ≥ 95: nằm 60 giây rồi tự dậy, không có điểm). Vùng chạm phủ cả chòi, chòi đứng trước bé thì tính chòi. Chạm 1 lần: bé thức thì ra trước chòi, bé ngủ thì để yên. Chạm vào bé để đánh thức giữ như cũ.
+  - **Cân bằng giữ nguyên:** hồi năng lượng +15/h, 1 điểm Chăm sóc mỗi giấc, giờ đi ngủ, giờ dậy như nhau ở mọi chỗ. Bé ốm nằm ngoài vườn vẫn tính "đắp chăn".
+  - **Lưu:** `PetData.SleepPlace / SleepX / SleepZ`, mở lại game bé nằm đúng chỗ cũ; bản lưu cũ đang ngủ thì coi là trong chòi. Phim xem thử `Docs/art/44_ngu_ngoai_vuon.mp4`.
 - **G86 — 1 hình nộm cho bé chơi, cổng thi đấu nổi bật** (26/12/2026, `GardenHabits.Dummy.cs`, `HabitService.DummyPlay`, `GateGen.cs`, `ArenaGateFx.cs`; Dat: "Bỏ mode đấu hình nộm luôn đi. Xem hình nộm là vật trang trí vườn cho bé tương tác. Bé ra đó thể hiện skill hoặc cào móng. Giữ lại 1 hình nộm thôi. Cổng thi đấu thể hiện rõ ra để dễ click vào chọn leo tháp hoặc 1v1 hơn"; thay phần hình nộm của G81).
   - **Hình nộm:** còn 1 con, lệch trái phía trước cổng. Chạm vào (hoặc chạm 2 lần trong 1,1 m quanh nó) thì bé ra chơi; bé rảnh cũng tự ra. Không còn mở sảnh.
   - **Bé làm gì:** Baby / Child / Teen chồm lên cào móng khoảng 4 giây. Adult / Ultimate 65% là khoe 1 chiêu của mình (chiêu gần thì đứng sát, chiêu xa thì lùi lại), còn lại vẫn cào. Hình nộm nghiêng rồi bật lại theo từng nhát, văng rơm.

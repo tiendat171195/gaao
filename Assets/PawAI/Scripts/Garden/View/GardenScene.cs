@@ -249,7 +249,10 @@ namespace PawAI.Garden.View
 
             if (_pets.HasPet)
             {
-                NVec2 spawn = _pets.Current.IsSleeping ? _layout.Get(ZoneType.Bed).UsePoint : _layout.PetSpawn;
+                PetData cur = _pets.Current;   // đang ngủ: bé nằm đúng chỗ lúc bạn rời đi (25/12: có thể là bãi cỏ, ghế gỗ), trong chòi thì ở cửa chòi
+                NVec2 spawn = !cur.IsSleeping ? _layout.PetSpawn
+                            : cur.SleepPlace == SleepPlace.Hut || cur.SleepPlace == SleepPlace.None ? _layout.Get(ZoneType.Bed).UsePoint
+                            : _layout.Clamp(new NVec2(cur.SleepX, cur.SleepZ), 0.6f);
                 SpawnPet(spawn.ToGarden());
             }
             else if (_pets.Egg != null) ShowEgg();
@@ -343,6 +346,8 @@ namespace PawAI.Garden.View
             {
                 // mưa tìm chỗ trú (nhà ngủ / tán cây) hay ra chơi mưa, nắng tìm bóng râm hay nằm phơi: cần cây thật + bé ướt tới đâu
                 instinct.Trees = () => _scenery != null ? _scenery.Trees : null;
+                instinct.Ground = _scenery != null && _scenery.Plan != null   // buồn ngủ: tìm cỏ phẳng, trống, khô để nằm (25/12)
+                    ? new SleepGround(_layout, _scenery.Terrain, _scenery.Plan.Trees, _scenery.Plan.Footprints) : null;
                 instinct.FurWet = () => Pet != null && Pet.Bath != null ? Pet.Bath.WetAny : 0f;
             }
 
@@ -362,7 +367,7 @@ namespace PawAI.Garden.View
             _subs.Add(bus.Subscribe<FavoriteFound>(e => Pet?.Celebrate(3)));
             _subs.Add(bus.Subscribe<PetBirthday>(e => Pet?.Celebrate(5)));
 
-            _log.Info("[PawAI] Vườn sẵn sàng · chạm đất = thú chạy tới · chạm 2 lần = thú tới đó làm việc (hồ = tắm, ổ = ngủ) · kéo đất = kéo camera · chạm thú = bé mừng · " +
+            _log.Info("[PawAI] Vườn sẵn sàng · chạm đất = thú chạy tới · chạm 2 lần = thú tới đó làm việc (hồ = tắm, chòi = vào ngủ) · kéo đất = kéo camera · chạm thú = bé mừng · " +
                       "kéo trên người thú = vuốt ve · chạm khay trước nhà gỗ = chọn món (hạt / cá / táo / sữa), bé ra ăn · " +
                       "chạm quầy hàng (trước bên trái) = mua đồ ăn, thuốc, pháo hoa · chạm hòm thư (cạnh cổng vườn) = quà mỗi ngày · " +
                       "vuốt bóng = ném cho bé nhặt · kéo cần lông vũ = bé vồ · chạm máy bong bóng = thổi · " +
@@ -625,7 +630,7 @@ namespace PawAI.Garden.View
         /// <summary>
         /// Cảnh mở đầu khi vừa mở game (17/12, Dat: "hiện tổng quan khu vườn với layout và bé đúng thực tế, sau đó zoom từ từ về bé để trở lại
         /// góc camera quen thuộc"): camera đặt cao trên giữa vườn, lùi vừa đủ thấy cả vườn trên màn hình đang dùng — vườn, đồ đạc, bé đều là
-        /// cảnh thật đang chạy (bé ở đúng chỗ, ngủ thì nằm ổ) — rồi lướt chậm về bé, dừng đúng góc bạn đã chỉnh. Chạm màn hình: lướt nốt nhanh.
+        /// cảnh thật đang chạy (bé ở đúng chỗ, ngủ thì nằm đúng chỗ bé ngủ) — rồi lướt chậm về bé, dừng đúng góc bạn đã chỉnh. Chạm màn hình: lướt nốt nhanh.
         /// </summary>
         private void PlayOpeningView(Camera cam, CameraOrbit orbit)
         {

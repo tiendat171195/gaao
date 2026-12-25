@@ -229,6 +229,22 @@ namespace PawAI.App
                 pets.SetSleeping(!pets.Current.IsSleeping);
             if (GUILayout.Button("Lưu", _button)) pets.Save();
             GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();   // 25/12: xem bé ngủ ở từng chỗ (đi tới đó rồi nằm như thật)
+            GUILayout.Label(S.Get<PetBrain>().SleepingAt == SleepPlace.None ? "Ngủ ở:" : "Đang ngủ " + SleepSpots.Where(S.Get<PetBrain>().SleepingAt), _label);
+            foreach (SleepPlace place in new[] { SleepPlace.Grass, SleepPlace.Tree, SleepPlace.Bench, SleepPlace.Hut })
+                if (GUILayout.Button(place == SleepPlace.Grass ? "Cỏ" : place == SleepPlace.Tree ? "Cây" : place == SleepPlace.Bench ? "Ghế" : "Chòi", _button)) SleepAt(place);
+            GUILayout.EndHorizontal();
+        }
+
+        private void SleepAt(SleepPlace place)
+        {
+            PetController pet = SceneFlow.Garden != null ? SceneFlow.Garden.Pet : null;
+            var brain = S.Get<PetBrain>();
+            if (pet == null) return;
+            var pos = new System.Numerics.Vector2(pet.transform.position.x, pet.transform.position.z);
+            S.Get<PetService>().SetNeedForDebug(NeedType.Energy, 30f);
+            if (place == SleepPlace.Hut) brain.CommandUseZone(ZoneType.Bed, pos);
+            else brain.SleepForDebug(place, pos);
         }
 
         private void DrawHealth()

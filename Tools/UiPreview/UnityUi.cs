@@ -697,6 +697,13 @@ namespace UnityEngine
     {
         public bool enabled { get; set; } = true;
         public bool isTrigger { get; set; }
+
+        public T GetComponentInParent<T>() where T : class
+        {
+            for (Transform t = transform; !(t is null); t = t.parent)
+                if (t.gameObject.GetComponent<T>() is T found) return found;
+            return null;
+        }
     }
 
     // ---- canvas

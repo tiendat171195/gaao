@@ -31,9 +31,10 @@ Game nuôi thú ảo 3D cho Android / iOS (Unity 6.3 LTS, URP, C#). Plan: `Docs/
 | Chạm xuống đất | Thú chạy tới đó (bé đang ngủ thì không dậy, chỉ hiện dòng nhắc cách gọi bé dậy) |
 | Kéo trên mặt đất | Kéo camera. Thả tay khoảng 2,5 giây thì camera quay lại theo thú |
 | 2 ngón chụm / mở · xoay 2 ngón · 2 ngón kéo lên xuống | Phóng to thu nhỏ · xoay vườn · đổi góc nhìn (máy tính: lăn chuột, giữ chuột phải kéo). Hòm thư có nút về góc mặc định |
+| Chạm 2 lần vào **chòi ngủ** | Bé vào chòi ngủ, kể cả đang ngủ ngoài vườn hay chưa buồn ngủ. Không chạm thì bé tự ngủ ngoài vườn |
 | Chạm vào thú | Thú quay lại nhìn, nhảy mừng, mắt híp, tim bay. Chạm 3 lần liền = cù (cười khúc khích). Đang ngủ: chạm 1 lần bé chỉ cựa mình, chạm thêm lần nữa ngay sau đó bé mới dậy |
 | Xoa qua lại trên người thú | Vuốt ve: thú đứng yên lim dim, dụi đầu theo tay, vẫy đuôi, tim bay, gừ gừ (+ vui). Đang ngủ vẫn vuốt được |
-| Kéo thú ra xa | Thú chạy theo ngón tay (dắt). Thả vào **hồ** thì tắm, thả vào **ổ** thì ngủ (nếu đã buồn ngủ), thả lên **ghế gỗ** thì ngồi nghỉ |
+| Kéo thú ra xa | Thú chạy theo ngón tay (dắt). Thả vào **hồ** thì tắm, thả vào **chòi ngủ** thì vào chòi ngủ, thả lên **ghế gỗ** thì ngồi nghỉ |
 | Vuốt **quả bóng** (đồ chơi) | Ném bóng: thú chạy nhặt, ngậm mang về chỗ bạn ném. Chạm bóng = đá nhẹ |
 | Giữ + kéo **cần lông vũ** | Chùm lông bay theo ngón tay, thú đuổi theo vồ |
 | Chạm **máy bong bóng** / chạm bong bóng | Thổi 8 bong bóng, thú nhảy đớp / bong bóng vỡ |
@@ -50,7 +51,7 @@ Game nuôi thú ảo 3D cho Android / iOS (Unity 6.3 LTS, URP, C#). Plan: `Docs/
 | Chạm **hộp quà** trước ổ ngủ | Mở quà bé tặng hôm nay (từ tình thân Thân thiết) |
 | Chạm **biển gỗ** góc sau bên trái vườn | Chọn **Đi dạo cùng bé** (không có quái) hoặc **Săn quái** (Thám hiểm) |
 
-Thú tự làm khi rảnh: đi lang thang; đói thì tới chòi ăn đứng chờ; buồn ngủ thì về ổ ngủ (ban đêm buồn ngủ sớm hơn, ngủ một mạch tới sáng); hơi mệt thì ra ghế gỗ ngồi (nếu có); chán thì tự đẩy bóng chơi (nếu có bóng); bướm ở vòm hoa bay tới thì đuổi theo. Thân với bạn rồi thì mỗi ngày chạy ra chào bạn, tặng quà, và lúc vui tự làm trò cho bạn xem (Phase 12). Bé còn nói chuyện bằng bong bóng trên đầu, thỉnh thoảng nghĩ ra 1 điều muốn bạn làm, và phản ứng với mưa / cầu vồng (Phase 13).
+Thú tự làm khi rảnh: đi lang thang; đói thì tới chòi ăn đứng chờ; buồn ngủ thì nằm ngủ ngay trong vườn: bãi cỏ, bóng cây, ghế gỗ, tùy bé thích (ban đêm buồn ngủ sớm hơn, ngủ một mạch tới sáng); hơi mệt thì ra ghế gỗ ngồi (nếu có); chán thì tự đẩy bóng chơi (nếu có bóng); bướm ở vòm hoa bay tới thì đuổi theo. Thân với bạn rồi thì mỗi ngày chạy ra chào bạn, tặng quà, và lúc vui tự làm trò cho bạn xem (Phase 12). Bé còn nói chuyện bằng bong bóng trên đầu, thỉnh thoảng nghĩ ra 1 điều muốn bạn làm, và phản ứng với mưa / cầu vồng (Phase 13).
 
 **Mẹo hướng dẫn:**
 - Khung "Mẹo" nền vàng hiện ở dưới màn hình đúng lúc cần. Mỗi mẹo hiện 1 lần, tự làm trước thì mẹo đó bỏ qua. Các mẹo cách nhau tối thiểu 25 giây.
@@ -87,7 +88,7 @@ Số ngưỡng nằm ở `ExpressionConfig` (C# thuần), chỉnh được khôn
 **Chữa Ốm / Nguy kịch:** chăm đủ không tự khỏi, phải chăm kỹ.
 - **Bước 1 — 1 lượt chăm kỹ:** làm đủ 3 việc trong vòng 12 giờ:
   - **Cháo:** kéo đồ ăn từ khay, lúc thú ốm khay đưa ra bát cháo.
-  - **Đắp chăn:** dắt thú vào ổ ngủ. Thú ốm nằm được lúc nào cũng được.
+  - **Đắp chăn:** để thú ốm nằm nghỉ (bé tự nằm trong vườn), hoặc chạm 2 lần vào chòi ngủ cho bé vào chòi.
   - **Lau người:** chạm vào thú, khăn ấm sẽ lau qua. Thú đang ngủ cũng không bị đánh thức.
 - **Bước 2 — giữ hồi phục:** xong lượt đầu thì thú bắt đầu hồi phục, có dấu + xanh bay lên. Mỗi lượt chỉ giữ hồi phục thêm 12 giờ, nên cứ 12 giờ làm thêm 1 lượt.
 - **Khỏi:** Ốm khỏi sau 24 giờ hồi phục, Nguy kịch sau 48 giờ.
@@ -112,7 +113,7 @@ Số ngưỡng nằm ở `ExpressionConfig` (C# thuần), chỉnh được khôn
 |---|---|
 | Sức mạnh | Săn quái; hoặc chạm **hình nộm** cho bé ra cào móng / khoe chiêu, tốn năng lượng + no bụng. Ốm hoặc quá mệt thì thú lắc đầu |
 | Tốc độ | Dắt thú chạy theo ngón tay |
-| Chăm sóc | Cho ăn, tắm, vuốt ve, lau người, cho ngủ trong ổ |
+| Chăm sóc | Cho ăn, tắm, vuốt ve, lau người, ngủ đủ giấc (ở đâu cũng được) |
 | Bóng tối | Tự tăng khi thú bị bỏ bê hoặc đang ốm |
 
 **Dạng Adult** (chốt lúc lên Adult; tính cách ẩn + seed cộng nhiễu 10–20%):
@@ -407,6 +408,12 @@ dotnet test Tools/LogicTests
 
 ```bash
 dotnet test Tools/UiTapTests
+```
+
+- Chạm thử vào vườn (dựng đúng vườn, máy quay, chỗ đọc ngón tay của game rồi gõ lên hình chòi, lên bé). Chạy mỗi khi thêm vật chạm được trong vườn:
+
+```bash
+dotnet test Tools/GardenTapTests
 ```
 
 - Lệnh sau compile thử code Unity bằng stub API. Lệnh này chỉ bắt lỗi gõ sai / sai kiểu, không thay được việc mở project trong Unity:

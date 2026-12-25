@@ -18,7 +18,8 @@ namespace PawAI.Garden
 
     /// <summary>
     /// "Bộ não" của thú trong vườn (C# thuần): nhận lệnh người chơi + tự quyết khi rảnh
-    /// (đi lang thang, đói thì tới chòi ăn chờ, buồn ngủ thì về ổ; ốm thì đi chậm, không chạy, hay về ổ nằm nghỉ).
+    /// (đi lang thang, đói thì tới chòi ăn chờ, buồn ngủ thì tự tìm chỗ nằm ngủ trong vườn; ốm thì đi chậm, không chạy, hay nằm nghỉ).
+    /// Vào chòi ngủ chỉ khi người chơi chạm 2 lần vào chòi (Dat 25/12).
     /// View chỉ đọc Activity / Target / Run / SpeedFactor để điều khiển NavMeshAgent và chạy hiệu ứng.
     /// </summary>
     public sealed class PetBrain
@@ -38,6 +39,10 @@ namespace PawAI.Garden
         private float _bedtimeSnooze;
         private float _asleepFor;
         private float _nudgeLeft;
+        private SleepSpot _sleepGoal;   // đang đi tới chỗ này để ngủ (None = không)
+        private bool _resumeSleep;      // đang đổi chỗ giữa giấc: tới nơi ngủ tiếp, không tính là giấc mới
+        private bool _liesAwake;        // còn tỉnh, bị bạn bắt vào chòi nằm
+        private float _feelT;
 
         public PetBrain(GardenLayout layout, GardenConfig cfg, IRandom rng, PetService pets, CareActionService care)
         {
@@ -56,6 +61,24 @@ namespace PawAI.Garden
         public WakeReason LastWake { get; private set; }
 
         private bool Asleep => _pets.HasPet && _pets.Current.IsSleeping;
+
+        /// <summary>Bé đang ngủ ở đâu (None = đang thức).</summary>
+        public SleepPlace SleepingAt => Asleep ? _pets.Current.SleepPlace : SleepPlace.None;
+
+        /// <summary>Bé đang trên đường tới chỗ ngủ nào (None = không phải đi ngủ).</summary>
+        public SleepPlace SleepGoal => Activity == PetActivity.GoingToZone ? (_zoneGoal == ZoneType.Bed ? SleepPlace.Hut : _sleepGoal.Place) : SleepPlace.None;
+
+        /// <summary>
+        /// Bộ não chọn chỗ ngủ (InstinctService.ChooseSleep: trời, độ mệt, nét riêng, thói quen). null / None = nằm ngay tại chỗ.
+        /// Không bao giờ trả Hut: vào chòi chỉ do người chơi.
+        /// </summary>
+        public Func<Vector2, SleepSpot> ChooseSleep { get; set; }
+
+        /// <summary>Đang ngủ ngoài trời, hỏi có phải đổi chỗ không (mưa ướt): trả chỗ mới, null = cứ ngủ.</summary>
+        public Func<SleepSpot, SleepSpot?> SleepDisturbed { get; set; }
+
+        /// <summary>Ngủ đủ giấc ở chỗ này rồi tự dậy (bộ não nhớ chỗ ngủ ngon).</summary>
+        public Action<SleepPlace> SleptWell { get; set; }
 
         /// <summary>Đích đang đi tới (tọa độ mặt đất).</summary>
         public Vector2 Target { get; private set; }
@@ -93,6 +116,9 @@ namespace PawAI.Garden
             _bedtimeSnooze = 0f;
             _asleepFor = 0f;
             _nudgeLeft = 0f;
+            _sleepGoal = default;
+            _resumeSleep = false;
+            _liesAwake = false;
             LastWake = WakeReason.None;
             Run = false;
             _followed = null;
@@ -179,7 +205,8 @@ namespace PawAI.Garden
         private bool Follow(InstinctChoice c, Vector2 petPos)
         {
             if (c == null) return false;
-            if (c.Zone != ZoneType.None)
+            if (c.Sleep) GoSleep(petPos);   // ngủ trưa: nằm đâu do ChooseSleep
+            else if (c.Zone != ZoneType.None)
             {
                 GoUse(c.Zone, petPos);
                 if (Activity != PetActivity.GoingToZone) return false;
@@ -249,7 +276,7 @@ namespace PawAI.Garden
 
         private bool IsBedtime => Bedtime != null && Bedtime();
 
-        /// <summary>Năng lượng dưới mức này thì bé tự về ổ ngủ (đêm cao hơn ngày).</summary>
+        /// <summary>Năng lượng dưới mức này thì bé tự tìm chỗ nằm ngủ (đêm cao hơn ngày).</summary>
         public float SleepyThreshold =>
             IsBedtime && _bedtimeSnooze <= 0f ? Math.Max(_cfg.SleepyBelowEnergy, _cfg.NightSleepyBelowEnergy) : _cfg.SleepyBelowEnergy;
 
@@ -303,13 +330,14 @@ namespace PawAI.Garden
 
         /// <summary>
         /// Chạm 2 lần vào 1 chỗ (Dat, bản chạy thử 12/12, thay cho kéo bé): bé tới đó; chỗ đó là khu thì làm việc của khu
-        /// (hồ: tắm, ổ: ngủ, hình nộm: cào móng / khoe chiêu, chòi ăn: ra ăn, ghế gỗ: ngồi nghỉ). Bé đang ngủ thì không nghe (false), như chạm đất.
+        /// (hồ: tắm, chòi ngủ: vào ngủ, hình nộm: cào móng / khoe chiêu, chòi ăn: ra ăn, ghế gỗ: ngồi nghỉ). Bé đang ngủ thì không nghe (false), như chạm đất;
+        /// trừ chòi ngủ: bé đang ngủ ngoài vườn thì lồm cồm dậy vào chòi ngủ tiếp (Dat 25/12: "gõ 2 lần vào chòi ngủ thì mới ép vào chòi ngủ").
         /// Trả khu bé sẽ dùng qua `zone` (None = chỉ đi tới đó).
         /// </summary>
         public bool CommandGoTo(Vector2 point, Vector2 petPos, out ZoneType zone)
         {
             zone = ZoneAtTap(point);
-            if (Asleep) return false;
+            if (Asleep) return zone == ZoneType.Bed && MoveIntoHut(petPos);
             if (Activity == PetActivity.Led) FlushRun();
             if (zone != ZoneType.None) GoUse(zone, petPos, true);
             else StartMove(PetActivity.MoveTo, _layout.Clamp(point, 0.6f), true, petPos);
@@ -338,8 +366,21 @@ namespace PawAI.Garden
         /// <summary>Đi tới 1 khu và dùng nó (hồ: tắm, ổ: ngủ, chòi ăn: đứng chờ). Bé đang ngủ thì không nghe (false), như chạm đất.</summary>
         public bool CommandUseZone(ZoneType zone, Vector2 petPos)
         {
-            if (Asleep) return false;
+            if (Asleep) return zone == ZoneType.Bed && MoveIntoHut(petPos);
             GoUse(zone, petPos, true);
+            _playerHold = _cfg.PlayerHoldSeconds;
+            return true;
+        }
+
+        /// <summary>Đang ngủ ngoài vườn, bạn bảo vào chòi: dậy đi vào rồi ngủ tiếp giấc đó. Đang ở trong chòi rồi: false (cứ ngủ).</summary>
+        private bool MoveIntoHut(Vector2 petPos)
+        {
+            if (SleepingAt == SleepPlace.Hut) return false;
+            _care.Stir();
+            LastWake = WakeReason.None;   // không phải bị đánh thức: không dỗi, không báo "ngủ đủ giấc"
+            Sense?.Invoke(Stimulus.Nudged);
+            GoUse(ZoneType.Bed, petPos, true);
+            _resumeSleep = true;
             _playerHold = _cfg.PlayerHoldSeconds;
             return true;
         }
@@ -480,7 +521,11 @@ namespace PawAI.Garden
                 _lingering = false;
             }
             PetData pet = _pets.Current;
-            if (pet.IsSleeping && Activity != PetActivity.Sleeping) EnterSleep();   // vd vừa mở game: bé đang ngủ trong file lưu
+            if (pet.IsSleeping && Activity != PetActivity.Sleeping)   // vd vừa mở game: bé đang ngủ trong file lưu
+            {
+                if (pet.SleepPlace == SleepPlace.None) pet.SleepPlace = SleepPlace.Grass;   // bảng DEV "Cho ngủ": ngủ ngay tại chỗ
+                EnterSleep();
+            }
 
             switch (Activity)
             {
@@ -488,11 +533,24 @@ namespace PawAI.Garden
                     _asleepFor += dt;
                     if (!pet.IsSleeping) SetIdle(1f);
                     else if (pet.Needs.Energy >= _cfg.WakeAboveEnergy && !IsBedtime   // đêm: ngủ một mạch tới sáng
-                             && _asleepFor >= _cfg.WakeGraceSeconds)                  // vừa mở game: ngủ thêm chút cho bạn thấy rồi mới dậy
+                             && _asleepFor >= (_liesAwake ? _cfg.ForcedRestSeconds : _cfg.WakeGraceSeconds))   // vừa mở game: ngủ thêm chút cho bạn thấy rồi mới dậy
                     {
+                        SleepPlace slept = pet.SleepPlace;
                         _care.Wake();
-                        LastWake = WakeReason.Rested;
+                        LastWake = _liesAwake ? WakeReason.None : WakeReason.Rested;
+                        if (!_liesAwake) SleptWell?.Invoke(slept);
                         SetIdle(1f);
+                    }
+                    else if (pet.SleepPlace != SleepPlace.Hut && SleepDisturbed != null && (_feelT += dt) >= _cfg.SleepFeelSeconds)
+                    {
+                        _feelT = 0f;
+                        SleepSpot? dry = SleepDisturbed(new SleepSpot(pet.SleepPlace, petPos));
+                        if (dry.HasValue && Vector2.Distance(dry.Value.At, petPos) > _cfg.ArriveDistance)   // mưa ướt: dậy chạy vào chỗ khô, ngủ tiếp giấc này
+                        {
+                            _care.Stir();
+                            LastWake = WakeReason.None;
+                            GoLie(dry.Value, petPos, true, true);
+                        }
                     }
                     break;
 
@@ -505,9 +563,16 @@ namespace PawAI.Garden
                 case PetActivity.Reacting:
                 case PetActivity.Training:
                 case PetActivity.Petted:
-                case PetActivity.Resting:
                     _timer -= dt;
                     if (_timer <= 0f) SetIdle(RandomIdle());
+                    break;
+
+                case PetActivity.Resting:
+                    _timer -= dt;
+                    if (_timer > 0f) break;
+                    var bench = new SleepSpot(SleepPlace.Bench, petPos);
+                    if (pet.Needs.Energy < SleepyThreshold && SleepDisturbed?.Invoke(bench) == null) Lie(bench, false);   // ngồi ghế mà buồn ngủ: ngủ gật luôn trên ghế
+                    else SetIdle(RandomIdle());
                     break;
 
                 case PetActivity.MoveTo:
@@ -526,7 +591,11 @@ namespace PawAI.Garden
 
                 case PetActivity.GoingToZone:
                     _moveTimeout -= dt;
-                    if (Arrived(petPos) || _moveTimeout <= 0f) UseZone(_zoneGoal);
+                    if (_sleepGoal.Place != SleepPlace.None)
+                    {
+                        if (Vector2.Distance(petPos, Target) <= _cfg.LieDistance || _moveTimeout <= 0f) ArriveToSleep(petPos);
+                    }
+                    else if (Arrived(petPos) || _moveTimeout <= 0f) UseZone(_zoneGoal, petPos);
                     break;
 
                 case PetActivity.Playing:   // View cập nhật Target theo đồ chơi; thôi cập nhật thì tự thôi chơi
@@ -565,7 +634,7 @@ namespace PawAI.Garden
             PetNeeds n = _pets.Current.Needs;
             if (n.Energy < SleepyThreshold)   // đêm buồn ngủ sớm hơn (Phase 10.1)
             {
-                GoUse(ZoneType.Bed, petPos);
+                GoSleep(petPos);
                 return;
             }
             if (n.Satiety < _cfg.HungryBelowSatiety)
@@ -575,10 +644,10 @@ namespace PawAI.Garden
                 else SetIdle(RandomIdle() * 1.5f);   // đói: đứng chờ ở chòi ăn (nhìn chòi + kêu)
                 return;
             }
-            if (Ill)   // ốm: không lang thang, mệt chút là về ổ nằm nghỉ
+            if (Ill)   // ốm: không lang thang, mệt chút là tìm chỗ gần nằm nghỉ
             {
                 float rest = Stage == HealthStage.Critical ? _cfg.CriticalRestBelowEnergy : _cfg.SickRestBelowEnergy;
-                if (n.Energy < rest) GoUse(ZoneType.Bed, petPos);
+                if (n.Energy < rest) GoSleep(petPos);
                 else SetIdle(RandomIdle() * 2f);
                 return;
             }
@@ -605,6 +674,62 @@ namespace PawAI.Garden
             StartMove(PetActivity.Wander, RandomWanderPoint(petPos), _rng.NextDouble() < 0.15, petPos);
         }
 
+        // ---- ngủ ở đâu cũng được (Dat 25/12) ----
+
+        /// <summary>Bé tự buồn ngủ: hỏi bộ não chỗ nào, không có thì nằm ngay đây.</summary>
+        private void GoSleep(Vector2 petPos)
+        {
+            SleepSpot s = ChooseSleep != null ? ChooseSleep(petPos) : default;
+            if (s.Place == SleepPlace.None || s.Place == SleepPlace.Hut) s = new SleepSpot(SleepPlace.Grass, petPos);
+            GoLie(s, petPos, false, false);
+        }
+
+        /// <summary>Bảng DEV: cho bé đi ngủ ở đúng loại chỗ này (hỏi bộ não tới khi ra chỗ đó, tối đa 200 lần). false = vườn lúc này không có chỗ như vậy.</summary>
+        public bool SleepForDebug(SleepPlace place, Vector2 petPos)
+        {
+            for (int i = 0; i < 200 && _pets.HasPet; i++)
+            {
+                SleepSpot s = place == SleepPlace.Bench && BenchStand.HasValue ? new SleepSpot(place, BenchStand.Value) : ChooseSleep != null ? ChooseSleep(petPos) : default;
+                if (s.Place != place) continue;
+                _care.Stir();
+                LastWake = WakeReason.None;
+                GoLie(s, petPos, false, false);
+                return true;
+            }
+            return false;
+        }
+
+        private void GoLie(SleepSpot s, Vector2 petPos, bool resume, bool run)
+        {
+            _zoneGoal = ZoneType.None;
+            _zoneByPlayer = false;
+            StartMove(PetActivity.GoingToZone, _layout.Clamp(s.At, 0.6f), run, petPos);   // thường thì đi thong thả
+            _sleepGoal = s;
+            _resumeSleep = resume;
+            if (Vector2.Distance(petPos, Target) <= _cfg.LieDistance) ArriveToSleep(petPos);
+        }
+
+        /// <summary>Tới chỗ ngủ. Kẹt đường không tới được ghế / gốc cây: nằm luôn chỗ đang đứng.</summary>
+        private void ArriveToSleep(Vector2 petPos)
+        {
+            SleepPlace place = Vector2.Distance(petPos, _sleepGoal.At) <= 1f ? _sleepGoal.Place : SleepPlace.Grass;
+            Lie(new SleepSpot(place, petPos), false);
+        }
+
+        private void Lie(SleepSpot s, bool forced)
+        {
+            float energy = _pets.Current.Needs.Energy;
+            bool resume = _resumeSleep;
+            _sleepGoal = default;
+            _resumeSleep = false;
+            if (_care.Sleep(s.Place, s.At, forced, resume) == CareResult.Ok)
+            {
+                EnterSleep();
+                _liesAwake = forced && !resume && !Ill && energy >= _cfg.NotSleepyAboveEnergy;
+            }
+            else SetIdle(RandomIdle());
+        }
+
         /// <summary>
         /// Bé ra tới hình nộm thì làm gì (GardenHabits chọn: cào móng, hoặc khoe chiêu của mình khi đã có hệ). null / trả null = cào tại chỗ kiểu cũ (test).
         /// </summary>
@@ -616,7 +741,7 @@ namespace PawAI.Garden
             return plan != null && BeginHabit(plan, Target);
         }
 
-        private void UseZone(ZoneType zone)
+        private void UseZone(ZoneType zone, Vector2 petPos)
         {
             switch (zone)
             {
@@ -632,8 +757,7 @@ namespace PawAI.Garden
                     else SetIdle(RandomIdle());   // ốm: lắc đầu không chịu xuống nước
                     break;
                 case ZoneType.Bed:
-                    if (_care.Sleep() == CareResult.Ok) EnterSleep();
-                    else SetIdle(RandomIdle());
+                    Lie(new SleepSpot(SleepPlace.Hut, petPos), _zoneByPlayer);
                     break;
                 case ZoneType.Bench:   // ghế gỗ: nhảy lên ngồi nghỉ (Phase 8.4)
                     if (_care.RestOnBench() == CareResult.Ok)
@@ -691,6 +815,8 @@ namespace PawAI.Garden
         {
             _followed = null;   // Follow đặt lại sau khi gọi
             _lingering = false;
+            _sleepGoal = default;   // GoLie / MoveIntoHut đặt lại sau khi gọi
+            _resumeSleep = false;
             Activity = activity;
             Target = target;
             Run = run && !Ill;   // ốm thì không chạy
@@ -723,6 +849,8 @@ namespace PawAI.Garden
         private void EnterSleep()
         {
             Activity = PetActivity.Sleeping;
+            _liesAwake = false;
+            _feelT = 0f;
             _asleepFor = 0f;
             _nudgeLeft = 0f;
             Run = false;

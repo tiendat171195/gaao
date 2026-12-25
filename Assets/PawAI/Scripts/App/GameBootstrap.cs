@@ -315,6 +315,7 @@ namespace PawAI.App
                 RainAmount = () => weather.Now.Rain01,
                 SunHeat = () => weather.SunHeatNow,   // nắng gắt: bé tìm râm / nằm phơi / chạy chơi tùy bộ não
                 HasBench = () => brain.BenchStand.HasValue,
+                BenchStand = () => brain.BenchStand,
                 InGarden = () => SceneFlow.AtGarden,
                 MindAvailable = () => _brain.MindReady,
                 Expecting = () => _brain.Expecting,   // Phase 27: sắp tới giờ quen của bạn, bé ra chờ sẵn
@@ -326,6 +327,9 @@ namespace PawAI.App
             Services.Register(_instinct);
             brain.Instinct = _instinct.Choose;
             brain.Sense = _instinct.Sense;
+            brain.ChooseSleep = _instinct.ChooseSleep;   // 25/12 (Dat): bé buồn ngủ thì nằm đâu trong vườn cũng được, bộ não chọn chỗ
+            brain.SleepDisturbed = _instinct.SleepDisturbed;
+            brain.SleptWell = _instinct.SleptWell;
             _brain.PonderSource = _instinct.PonderRequest;
             _brain.PonderDone = _instinct.PonderDone;
             diary.FeelingsOf = _instinct.FeelingsOf;   // nhật ký kể bé thấy thế nào (LLM viết lại cho dễ thương theo tính cách)

@@ -1336,6 +1336,10 @@
   - Công cụ: `Tools/Blender/yard_film.py` + `Tools/FxRender` mode `yard` quay phim sân sau; `coat_bake.py` nướng gần đúng màu lông DNA cho Blender; `Tools/Icons/render_{duel,tower}_tile.py` dựng hình 2 ô.
   - Test: `GardenTests` (cào / khoe chiêu theo giai đoạn, đủ trần vẫn chơi, chỗ đặt hình nộm và cổng), `UiTapTests` bấm menu → 2 ô → 1vs1 → quay lại → tháp ở 3 cỡ màn.
   - Chưa chạy trong Unity thật: chưa thấy lửa + màn sáng của cổng với Bloom, chưa thử chạm cổng 3D trên máy.
+- **25/12/2026 — Bé tự ngủ ở đâu cũng được trong vườn; gõ 2 lần vào chòi mới vào chòi** (Dat; GDD G85, phim `Docs/art/44_ngu_ngoai_vuon.mp4`)
+  - Bộ não chọn chỗ ngủ (cỏ, bóng cây, ghế gỗ) theo nét riêng, thời tiết, độ mệt, chỗ quen. Mưa thì dậy sang chỗ khô ngủ tiếp. Điểm và tốc độ hồi năng lượng giữ nguyên.
+  - Thêm `Tools/GardenTapTests`: 9 test chạm thật (vườn, máy quay, chỗ đọc ngón tay, bộ não thật; thân bé rút gọn), gõ hơn 980 điểm trên hình chòi ở 5 góc máy với bé nằm khắp vườn. Test bắt được nóc khối chặn của chòi trùng khít nóc vùng chạm, đã sửa.
+  - 1787 test logic + 31 + 9 test chạm qua; UnityCompileCheck, NetStandardCheck, AsmdefCheck 0 lỗi. 14 test mới ở `SleepAnywhereTests` chạy trên địa hình thật. **Chưa chạy trong Unity thật:** cần xem bé nằm sát cỏ, lên xuống ghế, và 2 lần chạm vào chòi trên máy.
 - **26/12/2026 — Album ảnh nuôi bé** (Dat: "Bắt thao tác chụp màn hình trong app, và cả bấm nút chụp hình khi đi dạo. Lưu thành album…"; GDD G84, ảnh `Docs/art/43_album_anh.jpg`)
   - `AlbumService` + `PixelShrink` là C# thuần, có test; `AlbumCamera` chụp khung hình, nén JPG ở luồng phụ; `GardenUi.ShowAlbumBook` là màn album. Plugin mới: `Plugins/Android/PawScreenshots.java`, `Plugins/iOS/PawPhotos.mm`, `Editor/GalleryPlist.cs`.
   - Bỏ `GardenUiPostcards.cs`, bỏ mức 12 ảnh / bé (trước đây tự xóa ảnh cũ mà không báo).
