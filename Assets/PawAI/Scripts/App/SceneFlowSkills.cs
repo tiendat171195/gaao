@@ -8,7 +8,7 @@ using UnityEngine;
 namespace PawAI.App
 {
     /// <summary>
-    /// Phase 16.3 — sổ chiêu (chạm hình nộm ở sân tập ▸ Sổ chiêu, hoặc bảng DEV): mọi đòn của bé theo thứ tự dạy, cách ra đòn (hình vẽ theo hệ),
+    /// Phase 16.3 — sổ chiêu (của màn đấu hình nộm kiểu cũ; từ 25/12 không còn lối vào): mọi đòn của bé theo thứ tự dạy, cách ra đòn (hình vẽ theo hệ),
     /// tác dụng, đã thuộc / sao thuần thục, 4 đòn có tên, cách thủ + khắc chế; mỗi chiêu vẽ hình có nút Luyện vẽ (bảng vẽ chấm từng lần,
     /// có chế độ ẩn mẫu để tự nhớ). Chỉ nối UI với SkillBook / GesturePractice / EvolutionService.
     /// </summary>

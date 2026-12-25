@@ -241,7 +241,7 @@ namespace PawAI.Battle.View
             {
                 Btn(card, buttons[2], UiStyle.Coral, new Vector2(0f, bottom + 228f), new Vector2(840f, 118f));
                 Btn(card, buttons[0], UiStyle.Light, new Vector2(-218f, bottom + 92f), new Vector2(404f, 112f));
-                Btn(card, buttons[1], UiStyle.Sky, new Vector2(218f, bottom + 92f), new Vector2(404f, 112f));
+                Btn(card, buttons[1], UiStyle.Light, new Vector2(218f, bottom + 92f), new Vector2(404f, 112f));
             }
             return layer.gameObject;
         }

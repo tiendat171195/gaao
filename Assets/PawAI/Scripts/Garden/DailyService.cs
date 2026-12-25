@@ -413,7 +413,7 @@ namespace PawAI.Garden
                 case QuestKind.Workout: return "Cho bé tập ở sân tập " + t + " lần";
                 case QuestKind.WinAdventure: return "Thắng " + t + " trận Thám hiểm";
                 case QuestKind.AdventureStar: return "Kiếm " + t + " sao mới ở Thám hiểm";
-                case QuestKind.WinBattle: return "Thắng " + t + " trận bất kỳ (" + (Features.Pvp ? "hình nộm, PvP, Thám hiểm)" : "hình nộm, Thám hiểm)");
+                case QuestKind.WinBattle: return "Thắng " + t + " trận bất kỳ (" + (Features.Pvp ? "1vs1, Thám hiểm)" : "Thám hiểm)");
                 case QuestKind.PlayPvp: return "Đấu " + t + " trận PvP ở đấu trường";
                 case QuestKind.Play: return "Chơi với bé " + t + " lần (bóng, lông vũ, bong bóng)";
                 case QuestKind.Hunt: return "Hạ " + t + " quái rừng khi đi Thám hiểm";

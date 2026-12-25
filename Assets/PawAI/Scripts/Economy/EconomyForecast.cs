@@ -18,7 +18,7 @@ namespace PawAI.Economy
         /// <summary>Phần nhiệm vụ ngày làm xong (0..1 của 3 việc) + xác suất xong cả 3 (thưởng thêm).</summary>
         public float QuestRate, AllDoneRate;
 
-        public int DigSpots, Ads, BotWins, HuntRepeats, Fights;
+        public int DigSpots, Ads, HuntRepeats, Fights;
         public float Wishes;
 
         /// <summary>Màn thám hiểm mới qua mỗi ngày (thưởng lần đầu), tới khi hết 18 màn.</summary>
@@ -47,14 +47,14 @@ namespace PawAI.Economy
 
         public static PlayerProfile Casual => new PlayerProfile
         {
-            Name = "Chơi ít (1 lần/ngày)", PresentHours = 0.15f, QuestRate = 0.5f, AllDoneRate = 0.1f, DigSpots = 1, Ads = 0, BotWins = 0,
+            Name = "Chơi ít (1 lần/ngày)", PresentHours = 0.15f, QuestRate = 0.5f, AllDoneRate = 0.1f, DigSpots = 1, Ads = 0,
             HuntRepeats = 1, Fights = 1, Wishes = 0.3f, NewStagesPerDay = 0.25f, FoodMix = new[] { 0.8f, 0f, 0.1f, 0.1f, 0f },
             SeedPacksPerDay = 0f, ExtraMeals = 0.2f, TowerFloorsPerDay = 0.4f, TowerStars = 1.7f, EvolveDays = new[] { 1, 3, 7, 15 },
         };
 
         public static PlayerProfile Normal => new PlayerProfile
         {
-            Name = "Người chơi thường (3 lần/ngày)", PresentHours = 0.4f, QuestRate = 0.9f, AllDoneRate = 0.7f, DigSpots = 2, Ads = 2, BotWins = 2,
+            Name = "Người chơi thường (3 lần/ngày)", PresentHours = 0.4f, QuestRate = 0.9f, AllDoneRate = 0.7f, DigSpots = 2, Ads = 2,
             HuntRepeats = 3, Fights = 5, Wishes = 2f, NewStagesPerDay = 0.6f, FoodMix = new[] { 0.5f, 0.15f, 0.1f, 0.15f, 0.1f },
             SeedPacksPerDay = 0.5f, ExtraMeals = 1f, TowerFloorsPerDay = 1.2f, PvpWins = 1f, VitaminsPerDay = 0.5f, DrinksPerDay = 0.3f, SmallFireworksPerDay = 0.3f, LanternsPerDay = 0.25f,
             BigFireworksPerDay = 0.05f, EvolveDays = new[] { 1, 2, 5, 12 },
@@ -62,7 +62,7 @@ namespace PawAI.Economy
 
         public static PlayerProfile Hardcore => new PlayerProfile
         {
-            Name = "Cày (6 lần/ngày)", PresentHours = 1.2f, QuestRate = 1f, AllDoneRate = 1f, DigSpots = 2, Ads = 5, BotWins = 5,
+            Name = "Cày (6 lần/ngày)", PresentHours = 1.2f, QuestRate = 1f, AllDoneRate = 1f, DigSpots = 2, Ads = 5,
             HuntRepeats = 8, Fights = 12, Wishes = 3f, NewStagesPerDay = 1.2f, FoodMix = new[] { 0.3f, 0.2f, 0.1f, 0.1f, 0.3f },
             SeedPacksPerDay = 1f, ExtraMeals = 2f, TowerFloorsPerDay = 2.5f, TowerStars = 2.5f, PvpWins = 3f, VitaminsPerDay = 1f, DrinksPerDay = 1f, SmallFireworksPerDay = 0.5f, LanternsPerDay = 0.5f,
             BigFireworksPerDay = 0.2f, EvolveDays = new[] { 1, 2, 5, 11 }, Reserve = 150,
@@ -175,7 +175,6 @@ namespace PawAI.Economy
             float questDay = DailyService.ExpectedQuestCoins(true);
             float digSpot = DigCoins(daily);
             float giftDay = (cfg.Bond.GiftCoinsMin + cfg.Bond.GiftCoinsMax) * 0.5f;
-            float botWin = e.BotWinCoins.Length > 1 ? e.BotWinCoins[1] : 0f;
             float fruitSat = FruitSatietyPerCoin(farm);
             var birthdays = new MemoryConfig();
             for (int day = 0; day < days; day++)
@@ -188,7 +187,6 @@ namespace PawAI.Economy
                 if (day >= 1) inc += giftDay;   // quà bé tặng từ cấp Thân thiết (~D1)
                 inc += p.Wishes * new WishConfig().Coins;
                 if (Features.Shop && Features.ShopAds) inc += Math.Min(p.Ads, e.MaxAdsPerDay) * e.AdCoins;
-                if (Features.TrainingGround) inc += p.BotWins * botWin;
                 EvolutionStage stage = StageAt(p, day);
                 if (Features.Pvp && stage >= EvolutionStage.Teen) inc += p.PvpWins * e.PvpWinCoins;
                 inc += p.HuntRepeats * RepeatCoins(adv, stageDone);

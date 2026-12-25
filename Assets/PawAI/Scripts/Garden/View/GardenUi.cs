@@ -130,8 +130,8 @@ namespace PawAI.Garden.View
         ///
         /// 17/12 (Dat: "làm lại HUD style của các menu chọn, đẹp hơn"): bố cục kiểu bảng dưới (bottom sheet) của game nuôi thú gần đây —
         /// đầu thẻ = đĩa icon vàng + tiêu đề canh trái + nút X (thay hàng "Thôi / Đóng / Quay lại" ở cuối); mỗi lựa chọn là 1 hàng kính
-        /// rộng hết thẻ: icon tròn, tên đậm, dòng phụ mờ (phần sau dấu " · "), mũi tên › bên phải. Thẻ ít lựa chọn (quyết định nhanh):
-        /// hàng đầu là hàng vàng nổi bật. Đúng 2 lựa chọn: 2 nút nằm ngang (chính vàng + phụ kính).
+        /// rộng hết thẻ: icon tròn, tên đậm, dòng phụ mờ (phần sau dấu " · "), mũi tên › bên phải. Các hàng cùng 1 màu giấy
+        /// (Dat 25/12: tô màu lệch gây khó hiểu), chỉ hàng khóa mới xám. Đúng 2 lựa chọn (đồng ý / thôi): 2 nút nằm ngang, nút đồng ý màu lá.
         /// </summary>
         public static void ShowChoice(string title, string body, string[] options, Action<int> chosen, bool[] enabled = null, UiIcon[] icons = null)
         {
@@ -203,14 +203,13 @@ namespace PawAI.Garden.View
                 list = content;
                 y0 = -rowH * 0.5f;
             }
-            bool decide = rows <= 3 && n > 1;   // thẻ quyết định nhanh: hàng đầu màu lá nổi bật
             int row = 0;
             for (int i = 0; i < n; i++)
             {
                 if (i == cancel) continue;
                 int index = i;
                 UiIcon? icon = icons != null && i < icons.Length ? icons[i] : RowIcon(options[i]);
-                Button btn = ChoiceRow(list, options[i], icon, decide && row == 0 && On(i), On(i), new Vector2(0f, y0 - row * step), new Vector2(bodyW, rowH));
+                Button btn = ChoiceRow(list, options[i], icon, rows == 1 && n > 1 && On(i), On(i), new Vector2(0f, y0 - row * step), new Vector2(bodyW, rowH));
                 if (scroll) Anchor(btn.transform, new Vector2(0.5f, 1f));
                 row++;
                 if (On(i)) btn.onClick.AddListener(() => Pick(index));
@@ -592,7 +591,7 @@ namespace PawAI.Garden.View
             for (int i = 0; i < n; i++)
             {
                 int index = i;
-                UiStyle style = i == n - 1 && n > 1 ? UiStyle.Light : i == 0 ? UiStyle.Mint : UiStyle.Sky;
+                UiStyle style = i == n - 1 && n > 1 ? UiStyle.Light : n <= 2 ? UiStyle.Mint : UiStyle.Sky;   // nhiều việc ngang hàng: cùng gỗ nhạt
                 Button b = Btn(card, buttons[i], style, new Vector2(0f, -top + 90f + (n - 1 - i) * 136f), new Vector2(720f, 116f), 40);
                 b.onClick.AddListener(() => pressed?.Invoke(index));
             }
