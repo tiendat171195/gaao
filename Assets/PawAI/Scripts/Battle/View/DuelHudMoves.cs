@@ -15,6 +15,8 @@ namespace PawAI.Battle.View
     public sealed partial class DuelHud
     {
         private const float CardW = 246f, CardH = 224f, CardGap = 12f, CardY = 16f + 150f + 20f + CardH * 0.5f;
+        private const float DodgeH = 58f, DodgeY = CardY + CardH * 0.5f + 44f, HintH = 60f;
+        private const float HintY = DodgeY + DodgeH * 0.5f * 1.12f + 8f + HintH * 0.5f;   // dòng nhắc nằm trên viên né (kể cả lúc viên né nảy to 1,12 lần)
         private const int Lines = 30;
         private static readonly Color SwipeGold = Prim.Hex("#FFE27A"), DodgeBlue = Prim.Hex("#9BE7FF"), CardDark = new Color(0.179f, 0.104f, 0.059f, 0.82f);
         private static readonly Color[] ChainTone = { Color.white, Prim.Hex("#9BE7FF"), Prim.Hex("#7DE8A6"), Prim.Hex("#FFE27A"), Prim.Hex("#FF9F43"), Prim.Hex("#FF6BD6") };
@@ -65,7 +67,7 @@ namespace PawAI.Battle.View
             _chips[3] = MakeChip(3, UiIcon.Star, UiTheme.Main(UiStyle.Gold));
 
             _dodge = Ui.Node(_safe, "Dodge");
-            Ui.Place(_dodge, new Vector2(0.5f, 0f), new Vector2(0f, CardY + CardH * 0.5f + 44f), new Vector2(330f, 58f));
+            Ui.Place(_dodge, new Vector2(0.5f, 0f), new Vector2(0f, DodgeY), new Vector2(330f, DodgeH));
             _dodgeBack = Ui.Rounded(_dodge, CardDark, 29f, "Back");
             Ui.Stretch(_dodgeBack.rectTransform);
             _dodgeText = Ui.Fit(BattleUi.Outlined(_dodge, "Vuốt để né", 28, UiTheme.OnWood, TextAnchor.MiddleLeft, 1.5f), 16);

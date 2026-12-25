@@ -34,6 +34,7 @@ namespace PawAI.Battle.View
         private Color _color = Color.white;
         private bool _down, _drawing;
         private RectTransform _guideRoot;
+        private float _labelFloor;
         private RuneGlyph _guide;
         private Text _guideLabel, _guideHow;
         private Image _guideBack;
@@ -168,11 +169,12 @@ namespace PawAI.Battle.View
         public bool GuideShown => _guideT > 0f;
 
         /// <summary>1vs1 / Leo tháp: bảng ấn nhỏ hơn, nằm thấp ngay trên hàng thẻ để không che 2 bé.</summary>
-        public void GuideLow()
+        public void GuideLow()   // 726 / 590: chữ của bảng và chữ hạng nét nằm trên dòng nhắc của DuelHud (mép trên 555)
         {
             _guideScale = 0.62f;
             _guideRoot.anchorMin = _guideRoot.anchorMax = new Vector2(0.5f, 0f);
-            _guideRoot.anchoredPosition = new Vector2(0f, 690f);
+            _guideRoot.anchoredPosition = new Vector2(0f, 726f);
+            _labelFloor = 590f;
         }
 
         // ------------------------------------------------------------------ nét sáng để vẽ theo
@@ -234,7 +236,7 @@ namespace PawAI.Battle.View
             f.Glyph.Set(s, c);
             string text = !ok ? name : grade >= 2 ? "Hoàn hảo! " + name : grade == 0 ? name + " · Tạm" : name;
             f.Label = Ui.Fit(BattleUi.Outlined(f.Root, text, 38, c, TextAnchor.MiddleCenter, 2.5f), 20);
-            Ui.Place(f.Label.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, -30f), new Vector2(560f, 56f));
+            Ui.Place(f.Label.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, Mathf.Max(-30f, _labelFloor - (center.y * k - size * 0.5f))), new Vector2(560f, 56f));
             f.Drift = new Vector2(0f, 90f);
             _flashes.Add(f);
             _runeUntil = Time.unscaledTime + f.Life;
