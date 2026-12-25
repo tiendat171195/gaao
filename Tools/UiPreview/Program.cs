@@ -60,14 +60,16 @@ namespace UiPreview
             Courts();
             HuntsPath();
             HuntsCine();
+            Casts();
             Bouts();
             WalkHuds();
             GardenHuds();
+            Lobbies();
             Console.WriteLine("UI_OK " + _out);
             return 0;
         }
 
-        private static bool Want(string name) => _only.Length == 0 || _only.Any(o => name.StartsWith(o));
+        private static bool Want(string name) => _only.Length == 0 || _only.Any(o => name.StartsWith(o)) || name.StartsWith("*");   // * = cảnh dựng làm nền cho cảnh khác
 
         private sealed class Wallet : ICoinWallet
         {

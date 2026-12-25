@@ -311,7 +311,7 @@ namespace PawAI.Battle.View
             if (!RuneTrace.CanOpen(wait) && s != _trace.Shape)
             {
                 _hud.ShapeWait(s);
-                _layer.Say(_hud.ChipCenter(s) + new Vector2(0f, 0.045f * Screen.height), "Còn hồi " + Mathf.CeilToInt(wait) + " giây", CoolColor);
+                _hud.Hint(ShapeLook.Word(s) + " còn hồi " + Mathf.CeilToInt(wait) + " giây", 1.6f);
                 Sfx.Play(SoundId.Wrong, 0.25f, 1.3f);
                 return;
             }
@@ -322,6 +322,7 @@ namespace PawAI.Battle.View
                 return;
             }
             _hud.Pick(s);
+            _hud.Hint(null, 0f);
             _layer.OpenTrace(s, ShapeLook.Of(s), _hud.ChipCenter(s), "Vẽ theo nét sáng: " + ShapeLook.Word(s));
             _idleT = 0f;
             _traceFresh = true;
@@ -431,7 +432,7 @@ namespace PawAI.Battle.View
             int near = 0;
             foreach (HuntMonster m in _session.Sim.Monsters)
                 if (m.IsAlive && m.Entered) near++;
-            if (near < 2 || _tut != null)
+            if (near < 2 || _tut != null || _trace.On)
             {
                 _idleT = 0f;
                 return;

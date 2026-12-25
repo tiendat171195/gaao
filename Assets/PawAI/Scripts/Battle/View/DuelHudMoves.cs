@@ -319,6 +319,8 @@ namespace PawAI.Battle.View
                 Color rim = ult || link || picked ? SwipeGold : c.Tone;
                 c.Rim.color = hot > 0f ? new Color(rim.r, rim.g, rim.b, ult || link || picked ? 0.35f + 0.65f * glow : 0f) : Color.clear;
                 c.Glow.color = new Color(rim.r, rim.g, rim.b, Mathf.Clamp01(cheer + (ult || picked ? 0.6f * glow : link ? 0.34f * glow : 0.55f * c.Pop)));
+                c.Face.Show(cheer > 0f);
+                live |= cheer > 0f;
                 c.Face.Light(live ? 1f : 0.5f, c.Locked ? 0f : live ? 0.8f : 0.1f);
                 c.Name.color = new Color(1f, 1f, 1f, live ? 1f : 0.75f);
                 c.Flash.color = new Color(1f, 1f, 1f, 0.75f * Mathf.Max(c.Hit * c.Hit * (cheer > 0f ? 0.4f : 1f), Mathf.Clamp01((cheer - 0.72f) / 0.28f)));

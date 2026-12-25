@@ -139,8 +139,8 @@ namespace PawAI.Battle.View
             IList<GPoint> pts = _path.Count > 7 ? (IList<GPoint>)RunePath.Even(_path, 26) : _path;
             if (_lit >= 0f) pts = RunePath.Even(_path, 41);   // nét để lần theo: chia đều cho phần sáng chạy mượt
             for (int i = 1; i < pts.Count; i++) _at.Add((i - 0.5f) / (pts.Count - 1));
-            for (int i = 1; i < pts.Count; i++) Segment(pts[i - 1], pts[i], _thick * 2.8f, _glow, "Glow");
-            for (int i = 1; i < pts.Count; i++) Segment(pts[i - 1], pts[i], _thick, _core, "Core");
+            for (int i = 1; i < pts.Count; i++) Segment(pts, i, _thick * 2.8f, _glow, "Glow", _lit >= 0f);
+            for (int i = 1; i < pts.Count; i++) Segment(pts, i, _thick, _core, "Core", _lit >= 0f);
             if (!_decor) return;
             foreach (float c in RunePath.Corners(_path))   // góc gãy: chấm sáng nhỏ = chỗ đổi hướng
             {
@@ -169,11 +169,24 @@ namespace PawAI.Battle.View
             foreach (Image c in _comet) c.transform.SetAsLastSibling();
         }
 
-        private void Segment(GPoint a, GPoint b, float thick, List<Image> into, string name)
+        private void Segment(IList<GPoint> p, int n, float thick, List<Image> into, string name, bool dense)
         {
-            Image img = Ui.Rounded(Root, Color.white, thick * 0.5f, name);
-            Line(img, Local(a), Local(b), thick);
+            Image img = dense ? Ui.Img(Root, null, Color.white, name) : Ui.Rounded(Root, Color.white, thick * 0.5f, name);   // khúc nhỏ sát nhau: đầu vuông, gần như không chồng, khỏi thành chuỗi hạt
+            Vector2 a = Local(p[n - 1]), b = Local(p[n]);
+            Line(img, a, b, thick);
+            if (dense)   // chỗ nét quay thì khúc dài thêm vừa đủ che khe ở mép ngoài
+                img.rectTransform.sizeDelta = new Vector2((b - a).magnitude + 1.5f + thick * 0.5f * (Bend(p, n - 1) + Bend(p, n)), thick);
             into.Add(img);
+        }
+
+        /// <summary>tan(nửa góc quay) tại đỉnh i, không quá 1.</summary>
+        private static float Bend(IList<GPoint> p, int i)
+        {
+            if (i <= 0 || i >= p.Count - 1) return 0f;
+            var u = new Vector2(p[i].X - p[i - 1].X, p[i].Y - p[i - 1].Y);
+            var v = new Vector2(p[i + 1].X - p[i].X, p[i + 1].Y - p[i].Y);
+            float turn = Mathf.Abs(Mathf.Atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y));
+            return Mathf.Min(1f, Mathf.Tan(Mathf.Min(1.5f, turn * 0.5f)));
         }
 
         private static void Line(Image img, Vector2 a, Vector2 b, float thick)

@@ -310,10 +310,11 @@ namespace PawAI.Battle.View
                 c.Move.Tick(dt, 1f + 0.05f * hot * beat + (c.Move.Cheer01 > 0f ? 0f : 0.4f * c.Flash));
                 if (c.Move.Picked) hot = 1f;
                 float cheer = c.Move.Cheer01;
+                c.Face.Show(cheer > 0f);
                 c.Face.Flash.color = new Color(1f, 0.97f, 0.8f, 0.75f * Mathf.Clamp01((cheer - 0.72f) / 0.28f));
                 Color g = kv.Key == Shape.Circle && _loopUlt ? RageColor : ShapeLook.Of(kv.Key);
                 c.Glow.color = new Color(g.r, g.g, g.b, Mathf.Clamp01(c.Flash * 2.2f + cheer + hot * (0.45f + 0.4f * beat)));
-                float on = _storming ? 0.4f : hot > 0f || c.Flash > 0f || cheer > 0f ? 1f : 0.9f;   // không con nào chờ hình này: nét nhạt bớt
+                float on = cheer > 0f ? 1f : _storming ? 0.4f : hot > 0f || c.Flash > 0f || cheer > 0f ? 1f : 0.9f;   // không con nào chờ hình này: nét nhạt bớt
                 c.Face.Light(on, hot > 0f ? 0.6f + 0.4f * beat : 0.25f);
             }
             foreach (SealTag t in _tags) t.Pop = Mathf.Max(0f, t.Pop - dt * 5f);

@@ -324,7 +324,7 @@ namespace UiPreview
                 {
                     if (x.Done || !(x.At >= 0f && t >= x.At || x.Due >= 0f && t >= x.Due)) continue;
                     x.Done = true;
-                    Snap(name + "_" + x.Tag);
+                    if (!name.StartsWith("*")) Snap(name + "_" + x.Tag);
                 }
             }
             Console.WriteLine(name + ": " + t.ToString("0.0") + " s, trận " + session.Sim.Time.ToString("0.0") + " s, " + session.Sim.Outcome + ", máu " + session.Sim.Hunter.Hp01.ToString("0%")

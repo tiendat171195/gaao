@@ -212,17 +212,16 @@ namespace PawAI.Battle.View
             Image glow = Ui.Img(box, UiSprites.SoftGlow(), Alpha(UiTheme.Accent, 0.42f), "Glow");
             Ui.Stretch(glow.rectTransform, -110f, -80f, -110f, -80f);
             Ui.ShadowFor(box, 44f, 0.35f, 10f);
-            Ui.Stretch(Ui.Rounded(box, UiTheme.Accent, 46f, "Rim").rectTransform, -3f, -3f, -3f, -3f);
-            Ui.Stretch(Ui.Rounded(box, Alpha(UiTheme.Wood, 1f), 43f, "Back").rectTransform);
+            Ui.Board(box, 34f, "Back");
             string text = top ? "LÊN ĐỈNH THÁP!" : boss ? "HẠ TRÙM TẦNG " + floor + "!" : "QUA TẦNG " + floor + "!";
-            Text t = Ui.Fit(Ui.Label(box, text, 60, UiTheme.Accent, TextAnchor.MiddleCenter, true), 30);
-            Ui.Place(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -52f), new Vector2(560f, 78f));
+            Text t = Ui.Fit(BattleUi.Outlined(box, text, 60, Prim.Hex("#FFE27A"), TextAnchor.MiddleCenter, 3f), 30);
+            Ui.Place(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -56f), new Vector2(560f, 78f));
             int stars = _tower.StarsOf(floor);
             for (int i = 0; i < 3; i++)
             {
                 RectTransform s = Ui.Node(box, "Star" + i);
                 Ui.Place(s, new Vector2(0.5f, 0f), new Vector2((i - 1) * 68f, 46f), new Vector2(62f, 62f));
-                Ui.Stretch(Ui.Icon(s, UiIcon.Star, i < stars ? UiTheme.Accent : new Color(1f, 1f, 1f, 0.16f), 62f).rectTransform);
+                Ui.Stretch(Ui.Icon(s, UiIcon.Star, i < stars ? UiTheme.Gold : new Color(0.2f, 0.1f, 0.04f, 0.5f), 62f).rectTransform);
                 var pop = s.gameObject.AddComponent<UiPop>();
                 pop.Delay = 0.35f + 0.16f * i;
                 pop.From = i < stars ? 2.2f : 1f;

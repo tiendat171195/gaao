@@ -60,6 +60,9 @@ namespace PawAI.Battle.View
             Glyph.enabled = s != Shape.None;
         }
 
+        /// <summary>Lá bùa đang phóng to báo "đúng chiêu này": tạm cất lớp tối và số giây hồi để thấy rõ hình.</summary>
+        public void Show(bool on) => Cooldown.enabled = Left.enabled = !on;
+
         /// <summary>on = độ sáng của nét (1 = ra đòn được), warm = quầng màu sau nét.</summary>
         public void Light(float on, float warm)
         {

@@ -48,6 +48,12 @@ namespace PawAI.Core.Unity
         /// <summary>Tấm gỗ sẫm đặc (bảng tháp, thẻ kết quả tháp) và ô chìm sáng hơn 1 chút trong đó.</summary>
         public static readonly Color Wood = Prim.Hex("#3E2617");
         public static readonly Color WoodCell = new Color(1f, 0.87f, 0.68f, 0.12f);
+        /// <summary>Ô chìm nhẹ trên giấy (số liệu, mục tiêu, phần thưởng).</summary>
+        public static readonly Color PaperCell = new Color(0.6f, 0.4f, 0.2f, 0.13f);
+
+        /// <summary>Đỏ gạch cho chữ cảnh báo trên giấy.</summary>
+        public static readonly Color InkBad = Prim.Hex("#B8412C");
+
         public static readonly Color WoodRim = Prim.Hex("#B5804E");
         public static readonly Color Line = new Color(0.55f, 0.37f, 0.2f, 0.28f);
         /// <summary>Màu nhấn: mật ong (vòng lớn, icon Coin, mục đang chọn).</summary>
@@ -666,6 +672,15 @@ namespace PawAI.Core.Unity
             Image img = Img(parent, UiIcons.Get(icon), color, name);
             img.preserveAspect = true;
             img.rectTransform.sizeDelta = new Vector2(size, size);
+            return img;
+        }
+
+        /// <summary>Hình màu của biểu tượng (UiArt) to hơn khung một chút; biểu tượng chưa có hình màu thì nét 1 màu `flat`. alpha &lt; 1 = mờ (đã nhận, chưa mở).</summary>
+        public static Image Art(Transform parent, UiIcon icon, Color flat, float size, float alpha = 1f, string name = "Icon")
+        {
+            Sprite art = UiArt.Get(icon);
+            Image img = Icon(parent, icon, art != null ? new Color(1f, 1f, 1f, alpha) : new Color(flat.r, flat.g, flat.b, flat.a * alpha), art != null ? size * 1.24f : size, name);
+            if (art != null) img.sprite = art;
             return img;
         }
 

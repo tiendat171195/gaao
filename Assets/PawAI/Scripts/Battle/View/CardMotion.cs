@@ -42,7 +42,7 @@ namespace PawAI.Battle.View
             Slot.anchoredPosition = _home;
             Slot.sizeDelta = root.sizeDelta;
             _edge = 532f - root.sizeDelta.x * 0.5f * (1f + Grow);
-            _ring = Ui.Img(root, UiSprites.Ring(9), Color.clear, "Cheer");
+            _ring = Ui.Img(root, UiSprites.Ring(4), Color.clear, "Cheer");
             Ui.Place(_ring.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(root.sizeDelta.x * 1.3f, root.sizeDelta.x * 1.3f));
             _ring.raycastTarget = false;
             Tone = tone;
@@ -80,7 +80,11 @@ namespace PawAI.Battle.View
             {
                 _cheer += dt / CheerSeconds;
                 if (_cheer >= 1f) _cheer = -1f;
-                else k = _cheer < 0.16f ? Out(_cheer / 0.16f) * 1.08f : _cheer < 0.28f ? Mathf.Lerp(1.08f, 1f, (_cheer - 0.16f) / 0.12f) : _cheer < 0.62f ? 1f : 1f - Smooth((_cheer - 0.62f) / 0.38f);
+                else
+                {
+                    if (_root.GetSiblingIndex() < _root.parent.childCount - 1) _root.SetAsLastSibling();   // dòng nhắc vừa hiện cũng không che
+                    k = _cheer < 0.16f ? Out(_cheer / 0.16f) * 1.08f : _cheer < 0.28f ? Mathf.Lerp(1.08f, 1f, (_cheer - 0.16f) / 0.12f) : _cheer < 0.62f ? 1f : 1f - Smooth((_cheer - 0.62f) / 0.38f);
+                }
             }
             float up = Mathf.Max(k, 0f), hold = _held ? 1f : 0f;
             float x = Mathf.Lerp(_home.x, Mathf.Clamp(_home.x, -_edge, _edge), up);
@@ -89,7 +93,7 @@ namespace PawAI.Battle.View
             _root.localRotation = Quaternion.Euler(0f, 0f, _tilt * (1f - Mathf.Max(up, Mathf.Max(_pick, hold))) + Mathf.Sin(_shake * 60f) * 9f * _shake / 0.35f);
             float r = _cheer >= 0f ? Mathf.Clamp01(_cheer / 0.5f) : 1f;
             _ring.rectTransform.localScale = Vector3.one * (0.7f + 1.1f * Out(r));
-            _ring.color = new Color(Tone.r, Tone.g, Tone.b, r < 1f ? 0.9f * (1f - r) : 0f);
+            _ring.color = new Color(Tone.r, Tone.g, Tone.b, r < 1f ? 0.7f * (1f - r) : 0f);
         }
 
         private static float Out(float t) => 1f - (1f - t) * (1f - t) * (1f - t);

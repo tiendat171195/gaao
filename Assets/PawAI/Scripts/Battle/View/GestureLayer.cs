@@ -239,6 +239,8 @@ namespace PawAI.Battle.View
             _flashes.Add(f);
             _runeUntil = Time.unscaledTime + f.Life;
             if (!ok) return;
+            _traceOn = false;
+            _traceA = 0f;
             _guideT = _guideA = 0f;   // ấn vừa vẽ bừng sáng thay chỗ bảng mẫu: 2 dòng chữ khỏi đè nhau
         }
 

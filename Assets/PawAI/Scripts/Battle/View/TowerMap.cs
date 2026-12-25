@@ -27,8 +27,8 @@ namespace PawAI.Battle.View
 
         private const float EnterTime = 0.55f;
 
-        private static readonly Color Soft = UiTheme.OnWoodSoft;
-        private static readonly Color Danger = Prim.Hex("#FF6B7D"), Good = Prim.Hex("#7CE39A"), EliteColor = Prim.Hex("#B79BFF"), TrialColor = Prim.Hex("#6FE0D2");
+        private static readonly Color Soft = UiTheme.OnWoodSoft, HeadCellBack = new Color(0.2f, 0.1f, 0.04f, 0.42f);
+        private static readonly Color Danger = Prim.Hex("#FF6B7D"), Good = Prim.Hex("#7CE39A"), EliteColor = Prim.Hex("#B79BFF"), TrialColor = Prim.Hex("#6FE0D2"), TrialInk = Prim.Hex("#1F7F75");
 
         private Canvas _canvas;
         private RectTransform _safe;
@@ -365,16 +365,11 @@ namespace PawAI.Battle.View
         private Image _starChest, _bossChest;
         private UiBar _headBar;
 
-        /// <summary>Kính tối bo góc của mọi thẻ trong bản đồ (HUD kiểu B): gần đặc để chữ trên tháp phía sau không lộ qua, mép trên có vạch sáng.</summary>
-        private static Image Glass(RectTransform parent, string name)
+        /// <summary>Tấm ván gỗ của thanh đầu bản đồ, chặn chạm xuống tháp.</summary>
+        private static void Plank(RectTransform parent)
         {
             Ui.ShadowFor(parent, 40f, 0.4f, 8f);
-            Ui.Stretch(Ui.Rounded(parent, new Color(1f, 1f, 1f, 0.13f), 40f, "Rim").rectTransform);
-            Color c = UiTheme.Wood;
-            Image back = Ui.Rounded(parent, new Color(c.r * 0.92f, c.g * 0.92f, c.b * 0.95f, 0.985f), 38f, name);
-            Ui.Stretch(back.rectTransform, 2f, 2f, 2f, 2f);
-            back.raycastTarget = true;
-            return back;
+            Ui.Board(parent, 30f, "Back").raycastTarget = true;
         }
 
         private CanvasGroup _headGroup, _railGroup;
@@ -384,7 +379,7 @@ namespace PawAI.Battle.View
             RectTransform head = Ui.Node(_safe, "Head");
             Ui.Place(head, new Vector2(0.5f, 1f), new Vector2(0f, -Edge - HeadH * 0.5f), new Vector2(PanelW, HeadH));
             _headGroup = head.gameObject.AddComponent<CanvasGroup>();
-            Glass(head, "Back");
+            Plank(head);
             var tl = new Vector2(0f, 1f);
             Text title = Ui.Fit(Ui.Label(head, "THÁP BÓNG ĐÊM", 42, UiTheme.OnWood, TextAnchor.MiddleLeft, true), 24);
             Ui.Place(title.rectTransform, tl, new Vector2(34f + 280f, -42f), new Vector2(560f, 54f));
@@ -426,10 +421,10 @@ namespace PawAI.Battle.View
 
         private static RectTransform HeadCell(RectTransform head, float x, float w, UiIcon mark, out Image chest, out Text coins)
         {
-            Image cell = Ui.Rounded(head, UiTheme.WoodCell, 24f, "Chest" + mark);
+            Image cell = Ui.Rounded(head, HeadCellBack, 24f, "Chest" + mark);
             Ui.Place(cell.rectTransform, Vector2.one, new Vector2(x, -178f), new Vector2(w, 86f));
-            chest = Ui.Icon(cell.rectTransform, UiIcon.Chest, UiTheme.Accent, 50f, "Chest");
-            Ui.Place(chest.rectTransform, new Vector2(0f, 0.5f), new Vector2(40f, -8f), new Vector2(50f, 50f));
+            chest = Ui.Art(cell.rectTransform, UiIcon.Chest, UiTheme.Accent, 52f, 1f, "Chest");
+            Ui.Place(chest.rectTransform, new Vector2(0f, 0.5f), new Vector2(40f, -6f), chest.rectTransform.sizeDelta);
             Image m = Ui.Icon(cell.rectTransform, mark, Color.white, 24f, "Mark");
             Ui.Place(m.rectTransform, new Vector2(0f, 1f), new Vector2(40f, -17f), new Vector2(24f, 24f));
             coins = Ui.Fit(Ui.Label(cell.rectTransform, "", 27, UiTheme.OnWood, TextAnchor.MiddleRight, true), 15);
@@ -438,10 +433,10 @@ namespace PawAI.Battle.View
 
         private static void HeadChip(RectTransform head, UiIcon icon, string text, float w, ref float x)
         {
-            Image back = Ui.Rounded(head, UiTheme.WoodCell, 24f, "Chip");
+            Image back = Ui.Rounded(head, HeadCellBack, 24f, "Chip");
             Ui.Place(back.rectTransform, new Vector2(0f, 1f), new Vector2(x + w * 0.5f, -99f), new Vector2(w, 48f));
-            Image ic = Ui.Icon(back.rectTransform, icon, UiTheme.Accent, 32f);
-            Ui.Place(ic.rectTransform, new Vector2(0f, 0.5f), new Vector2(30f, 0f), new Vector2(32f, 32f));
+            Image ic = Ui.Art(back.rectTransform, icon, UiTheme.Accent, 36f);
+            Ui.Place(ic.rectTransform, new Vector2(0f, 0.5f), new Vector2(30f, 0f), ic.rectTransform.sizeDelta);
             Text t = Ui.Fit(Ui.Label(back.rectTransform, text, 25, UiTheme.OnWood, TextAnchor.MiddleLeft, true), 15);
             Ui.Stretch(t.rectTransform, 54f, 1f, 12f, 1f);
             x += w + 12f;
@@ -474,7 +469,7 @@ namespace PawAI.Battle.View
 
         private static void Chest(Image icon, Text text, bool taken, int coins)
         {
-            icon.color = taken ? new Color(1f, 1f, 1f, 0.3f) : UiTheme.Accent;
+            icon.color = taken ? new Color(1f, 1f, 1f, 0.4f) : UiArt.Get(UiIcon.Chest) != null ? Color.white : UiTheme.Accent;
             text.text = taken ? "đã mở" : "+" + coins;
             text.color = taken ? new Color(1f, 1f, 1f, 0.5f) : Color.white;
         }

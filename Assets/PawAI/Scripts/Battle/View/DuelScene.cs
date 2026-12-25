@@ -512,7 +512,7 @@ namespace PawAI.Battle.View
             {
                 string why = _hud.ChipLocked(slot) ? _hud.ChipUnlock(slot) : act == DuelAction.Ultimate && wait > 999f ? "Chưa đủ Nộ" : wait > 999f ? "Chưa dùng được lúc này" : "Còn hồi " + Mathf.CeilToInt(wait) + " giây";
                 _hud.ShakeChip(slot);
-                _layer.Say(_hud.ChipCenter(slot) + new Vector2(0f, 0.045f * Screen.height), why, new Color(1f, 0.93f, 0.8f));
+                _hud.Hint(why, 1.6f);
                 Sfx.Play(SoundId.Wrong, 0.25f, 1.3f);
                 return;
             }
@@ -523,6 +523,7 @@ namespace PawAI.Battle.View
                 return;
             }
             _hud.PickChip(slot);
+            _hud.Hint(null, 0f);
             _layer.OpenTrace(s, slot == 1 ? _trailColor : slot == 0 ? new Color(1f, 0.6f, 0.5f) : slot == 2 ? new Color(0.5f, 0.95f, 1f) : new Color(1f, 0.72f, 0.26f), _hud.ChipCenter(slot), "Vẽ theo nét sáng: " + MoveName(act));
         }
 
