@@ -124,6 +124,58 @@ internal static class WalkPreview
         return bad;
     }
 
+    /// <summary>
+    /// -swing: đổi từ mỗi góc sang mỗi góc khác lúc bé đang đi, đo lúc máy đang vòng: thân bé (mũi tới đuôi) tràn ra ngoài mép màn bao nhiêu
+    /// (1 = chạm mép, màn 9:19,5) và trong bao lâu, so với lúc máy đã yên ở 2 đầu.
+    /// </summary>
+    private static int Swings(WalkScene scene)
+    {
+        WalkMap map = scene.Map;
+        const float dt = 1f / 60f;
+        float half = Mathf.Tan(WalkCamera.Fov * 0.5f * Mathf.Deg2Rad) * 9f / 19.5f;
+        int bad = 0;
+        foreach (float tall in new[] { WalkCamera.RefHeight, 0.5f })
+            foreach (WalkView from in Enum.GetValues(typeof(WalkView)))
+            {
+                string line = "";
+                foreach (WalkView to in Enum.GetValues(typeof(WalkView)))
+                {
+                    if (to == from) continue;
+                    float worst = 0f, ends = 0f, over = 0f, fast = 0f;
+                    foreach (float v in new[] { 1.25f, 2.8f })
+                    {
+                        // đường tập phẳng, thẳng, không cây: chỉ đo cú vòng máy
+                        var rig = new WalkCamera((x, z) => 0f) { PetHeight = tall, PetSpeed = v };
+                        rig.Orbit.Pick(from);
+                        Vector3 feet = Vector3.zero, rel0 = Vector3.zero;
+                        rig.Snap(feet, new Vector2(0f, 1f));
+                        for (int i = 0; i < 480; i++)
+                        {
+                            if (i == 180) rig.Orbit.Pick(to);
+                            feet.z += v * dt;
+                            rig.Tick(feet, new Vector2(0f, 1f), WalkShot.Follow, feet, dt);
+                            Vector3 fwd = (rig.LookPoint - rig.Position).normalized, right = Vector3.Cross(Vector3.up, fwd).normalized;
+                            float most = 0f;
+                            foreach (float along in new[] { 0.62f, -0.62f })
+                                foreach (float up in new[] { 0.1f, 0.85f })
+                                {
+                                    Vector3 d = feet + new Vector3(0f, up, along) * (tall / WalkCamera.RefHeight) - rig.Position;
+                                    most = Mathf.Max(most, Mathf.Abs(Vector3.Dot(d, right)) / (Mathf.Max(0.05f, Vector3.Dot(d, fwd)) * half));
+                                }
+                            if (i == 179 || i == 479) ends = Mathf.Max(ends, most);
+                            if (i >= 180) { worst = Mathf.Max(worst, most); if (most > 1.05f) over += dt * 0.5f; fast = Mathf.Max(fast, (rig.Position - feet - rel0).magnitude / dt); }
+                            rel0 = rig.Position - feet;
+                        }
+                    }
+                    if (worst > Mathf.Max(1.05f, ends + 0.03f)) bad++;
+                    line += $" {to} {worst:0.00} ({ends:0.00}; {over:0.0}s; {fast:0.0} m/s)";
+                }
+                Console.WriteLine($"cao {tall:0.00} {from,-7}→{line}");
+            }
+        Console.WriteLine("tràn mép: " + bad + " / 60 cú đổi góc");
+        return bad;
+    }
+
     public static int Run(string[] args)
     {
         var stage = new GameObject("WalkStage");
@@ -143,6 +195,7 @@ internal static class WalkPreview
         WalkMap map = prep.Scene.Map;
         if (args.Contains("-grass")) return Grass(prep.Scene, stage.transform);
         if (args.Contains("-camera")) return Cameras(prep.Scene);
+        if (args.Contains("-swing")) return Swings(prep.Scene);
         float seconds = Opt(args, "-sec=", 5f);
         int visits = (int)Opt(args, "-visits=", 3f);
         bool act = args.Contains("-act");

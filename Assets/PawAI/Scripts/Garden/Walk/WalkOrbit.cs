@@ -55,7 +55,7 @@ namespace PawAI.Garden
             new WalkFrame(82f, 12f, 2.75f, 0.42f, 0.02f),
             new WalkFrame(154f, 9f, 2.1f, 0.42f, 0.12f),
             new WalkFrame(18f, 50f, 3.3f, 0.35f, 0.5f),
-            new WalkFrame(42f, 2f, 2.2f, 0.46f, 0.16f),
+            new WalkFrame(42f, 2f, 2.3f, 0.46f, 0.05f),
             new WalkFrame(150f, 5f, 1.75f, 0.6f, 0.34f),
         };
 

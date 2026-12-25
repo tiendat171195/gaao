@@ -41,15 +41,18 @@ namespace PawAI.Walk.View
 
         private const float Lag = 0.62f;         // giây "trễ" theo hướng bé (càng lớn càng êm)
         private const float DodgeEvery = 0.2f;   // bao lâu dò chỗ vướng 1 lần
+        private const float Grip = 11f;          // tâm quay bám bé chặt cỡ nào (1 / giây)
+        private const float SwingDist = 2.75f;   // đứng cách bấy nhiêu mét thì nhìn ngang hông thấy trọn mèo Teen trên màn 9:19,5
 
         private readonly Func<float, float, float> _ground;
         private readonly Func<Vector2, bool> _blocked;
         private float _heading, _yaw, _dist = 2.4f, _height = 1.2f, _ahead = 0.4f, _lookUp = 0.6f, _size = 1f, _run;
         private float _lookYaw, _lookPitch, _lookZoom = 1f;   // kéo tay lúc máy đang tự lia: chỉ nhìn quanh tạm
         private float _dodge, _dodgeWant, _dodgeIn, _room = 99f, _quick, _lift, _settle, _clearFor;
-        private float _vHeading, _vYaw, _vDist, _vHeight, _vUp, _vAhead, _vDodge;
+        private float _vHeading, _vYaw, _vDist, _vHeight, _vUp, _vAhead, _vDodge, _swing, _vSwing;
         private bool _story;
         private Vector3 _pivot, _rel, _pos, _look;
+        private Vector2 _late;
 
         /// <summary>Góc máy bạn chọn.</summary>
         public WalkOrbit Orbit { get; } = new WalkOrbit();
@@ -64,7 +67,7 @@ namespace PawAI.Walk.View
         public float PetSpeed { get; set; }
 
         /// <summary>Cỏ, hoa cách ống kính bấy nhiêu mét thì rẽ ra lúc này: máy càng lùi xa thì rẽ càng rộng, cỏ cao không che bé.</summary>
-        public float PartNow => Mathf.Max(Part, 0.58f * _dist);
+        public float PartNow => Mathf.Max(Part, 0.58f * (_dist + _swing));
 
         /// <summary>Máy đang tự quay theo cảnh (ngã rẽ, lối nhỏ, chốn nhỏ): góc bạn chọn chờ tới lúc bé đi tiếp.</summary>
         public bool Telling => _story;
@@ -244,13 +247,24 @@ namespace PawAI.Walk.View
             _lookUp = Spring(_lookUp, up, ref _vUp, ease, dt);
             _ahead = Spring(_ahead, ahead, ref _vAhead, ease, dt);
 
-            // tâm quay bám sát bé (đất nhấp nhô thì êm hơn): bé luôn ở đúng 1 chỗ trên màn, đi nhanh hay chậm
-            float px = K(11f), py = K(5f);
-            _pivot = new Vector3(Mathf.Lerp(_pivot.x, pet.x, px), Mathf.Lerp(_pivot.y, pet.y, py), Mathf.Lerp(_pivot.z, pet.z, px));
+            // đang vòng ngang hông bé ở cự ly gần: lùi ra đủ thấy trọn thân, qua hông rồi mới lại gần (bạn tự kéo tay thì giữ đúng cự ly bạn chọn)
+            float flank = Mathf.Abs(Mathf.Sin(_yaw * Mathf.Deg2Rad)), wide = 0f;
+            if (!story && _quick <= 0f && turn > 6f)
+            {
+                float roomy = SwingDist * _size * (1f + 0.16f * _run);
+                wide = Mathf.Max(0f, Mathf.Min(roomy, Room(pet, _heading + _yaw + _dodge, roomy)) - _dist) * Mathf.Clamp01(turn / 30f) * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.3f, 0.85f, flank));
+            }
+            _swing = Spring(_swing, wide, ref _vSwing, 0.16f, dt);
+            float far = _dist + _swing;
+
+            // tâm quay bám sát bé (đất nhấp nhô thì êm hơn): bé luôn ở đúng 1 chỗ trên màn, đi nhanh hay chậm (bù quãng trễ: chạy 2,8 m/s là trễ 25 cm)
+            float px = K(Grip), py = K(5f);
+            _late = now ? Vector2.zero : Vector2.Lerp(_late, facing * (PetSpeed / Grip), K(5f));   // êm: bé rẽ góc thì máy không khựng
+            _pivot = new Vector3(Mathf.Lerp(_pivot.x, pet.x + _late.x, px), Mathf.Lerp(_pivot.y, pet.y, py), Mathf.Lerp(_pivot.z, pet.z + _late.y, px));
             float a = (_heading + _yaw + _dodge) * Mathf.Deg2Rad;
-            Vector3 at = _pivot + new Vector3(-Mathf.Sin(a) * _dist, _height, -Mathf.Cos(a) * _dist);
+            Vector3 at = _pivot + new Vector3(-Mathf.Sin(a) * far, _height, -Mathf.Cos(a) * far);
             // không chui xuống đất, đất nhô giữa đường không che bé
-            float clear = story ? 0.55f : Mathf.Min(0.4f, 0.22f + 0.1f * _dist), lift = 0f;
+            float clear = story ? 0.55f : Mathf.Min(0.4f, 0.22f + 0.1f * far), lift = 0f;
             lift = Mathf.Max(lift, _ground(at.x, at.z) + clear - at.y);
             for (int i = 1; i <= 2; i++)
             {
@@ -262,12 +276,12 @@ namespace PawAI.Walk.View
             at.y = Mathf.Max(at.y + _lift, _ground(at.x, at.z) + 0.18f);
 
             float h = (_heading + (story ? _lookYaw * 0.35f : 0f)) * Mathf.Deg2Rad;
-            // đang nhìn từ hông / trước mặt thì "đón trước" xa sẽ đẩy bé ra khỏi màn: chỉ cho đón xa khi máy ở sau lưng
-            float lead = Mathf.Min(_ahead, Mathf.Lerp(0.36f, 6f, Mathf.Clamp01(1.4f * Mathf.Cos(_yaw * Mathf.Deg2Rad) - 0.3f)));
+            // "đón trước" đẩy bé lệch ngang trên màn: chỉ cho lệch cỡ 20 cm, đúng ngang hông thì không đón chút nào
+            float lead = story ? _ahead : Mathf.Min(_ahead, 0.2f * _size * (1f - flank * flank * flank * flank) / Mathf.Max(0.05f, flank));
             Vector3 rel = Vector3.up * _lookUp + new Vector3(Mathf.Sin(h), 0f, Mathf.Cos(h)) * lead;
             if (story && shot == WalkShot.Spot) rel = Vector3.Lerp(Vector3.up * 0.45f, focus + Vector3.up * 0.3f - _pivot, 0.34f);
             else if (shot == WalkShot.Nook) rel = Vector3.Lerp(Vector3.up * 0.6f, focus + Vector3.up * Nook.Up - _pivot, Nook.Blend);
-            _rel = Vector3.Lerp(_rel, rel, K(_quick > 0f ? 14f : 5f));
+            _rel = Vector3.Lerp(_rel, rel, K(_quick > 0f || (!story && _settle <= 0f && turn > 6f) ? 14f : 5f));
             _pos = at;
             _look = _pivot + _rel;
         }
