@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G80)
+## 2. Số liệu & giả định (G1–G83)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -1026,7 +1026,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Thức ăn** (1 phần = 1 bữa ở khay): Hạt 5 bát / 40 · Táo 4 / 24 · Sữa 4 / 28 · Cá 3 / 33 · **Pate** 3 hộp / 42 (món mới: no 40, vui 14, chén nông, bé liếm) · Cháo 3 / 27 (bé ốm chỉ ăn cháo). Khay chòi ăn lấy từ túi, thẻ chọn món ghi "còn N" / "hết"; hết thì "Ra quầy mua".
   - **Lưới đỡ**: túi mở đầu 6 hạt + 2 sữa + 2 táo + 1 vitamin; **bát cứu đói** khi túi hết món ăn được + ví không đủ mua gói rẻ nhất + bé đói (no < 35), tối đa 2 bát / ngày; lần ốm đầu thuốc là quà.
   - **Thuốc & vitamin**: Thuốc cảm 50 (chữa Ốm, không chữa Nguy kịch), Thuốc đặc trị 120 (chữa cả Nguy kịch), Vitamin 3 viên / 36 (+15 năng lượng +10 vui, 1 viên / ngày có tác dụng), Nước tăng lực 25 (+35 năng lượng). Không cho dùng khi không cần (đang khỏe, đầy sức ≥ 92, đã uống thuốc đợt này).
-  - **Đồ chơi 1 lần**: Pháo hoa nhỏ 40 (3 quả), Pháo hoa lớn 90 (8 quả), Đèn trời 30. Hộp pháo đặt trên cỏ cách bé ~3,4 m, ngòi tóe lửa 1,6 s rồi bắn từng quả: vệt sáng vút lên, nổ bung chùm tia nhiều màu + lõi màu khác + tàn lửa rơi + vòng sáng, tiếng nổ. Đèn trời phồng lên rồi bay chầm chậm lắc lư, tắt dần sau 15 s.
+  - **Đồ chơi 1 lần**: Pháo hoa nhỏ 40 (3 quả), Pháo hoa lớn 90 (8 quả), Đèn trời 30. Màn bắn pháo và thả đèn làm lại ngày 26/12: xem G83.
   - **Bé phản ứng theo tính cách** (`ShowRules.Fear` = nhát (1 − gan dạ) + tính cách (Nhút nhát, Thất thường sợ hơn; Tò mò, Nóng nảy, Kiêu hãnh ít sợ) + pháo lớn ồn hơn − quen dần sau mỗi lần xem + chút ngẫu nhiên): sợ < 0,4 **ngồi ngắm** (mỗi tiếng nổ nhún lên reo, +22 vui); < 0,62 **núp sau gốc cây** ló đầu nhìn, nổ to thì rụt lại (+10 vui); cao hơn: **chui bụi** nằm im, bụi run theo tiếng nổ, hoặc (≥ 0,82 / không có bụi gần) **trốn vào góc ổ ngủ** quay lưng co rúm (−4 vui). Hết pháo thì chui ra liếm lông / vẫy đuôi. Đèn trời: luôn ngồi ngắm. Bé ngủ / ốm thì không đốt được.
   - **Thu nhập giảm, đồ lâu dài ×1,5** (bảng đủ ở `Docs/ECONOMY.md`): quà chuỗi ngày 10…60, nhiệm vụ 6–12 + xong cả 3 là 15, kho báu 5–10, quà tình thân 4–8, điều ước 4, quảng cáo 10, hình nộm 2 / 4 / 6, PvP 20, Thám hiểm 6 + 2 × màn (22/12: 4 + màn); phụ kiện 120–380, trang trí 180–450, đồ chơi vườn 90–200, gói hạt 25–60.
   - **Mô phỏng 30 ngày, tính lại 22/12** (`EconomyForecast`, `Tools/EconomyBalance`): bản 18/12 bỏ sót Coin của Leo tháp, sổ quái, 1vs1 và sinh nhật. Tính đủ, quầy không còn đồ lâu dài, thưởng tháp / thám hiểm / sổ quái đã giảm: ví ngày 30 là 897 (chơi ít) / 1.335 (thường) / 1.761 (cày), ví thấp nhất > 270. Coin sẽ dư dần sau tháng đầu nếu không có chỗ tiêu lâu dài mới. Bảng đủ ở `Docs/ECONOMY.md`.
@@ -1285,6 +1285,13 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Ra ngoài chơi:** 2 ô vuông có hình, Đi dạo và Săn quái. Hình ở `Resources/UI/Tiles` (đi dạo cắt từ ảnh `Docs/art/41`, săn quái dựng bằng `Tools/Icons/render_tiles.py`).
   - **Quầy hàng:** 4 ô vuông Thức ăn · Pháo hoa, đèn trời · Thuốc, vitamin · Túi đồ. Kệ hàng: mỗi món 1 ô có icon, gói, tác dụng, viên giá; thiếu Coin / túi đầy thì viên giá xám ghi lý do, chạm vào vẫn báo. Túi đồ cũng là ô vuông.
   - **Sửa kèm:** menu chân mèo bỏ nút Cho ăn xanh; danh sách ít dòng bỏ dòng đầu xanh; trang 1vs1 hai nút vào trận cùng màu, bỏ nút Leo tháp lặp lại; nút X của tấm ảnh đi dạo về cùng màu các nút X khác.
+- **G83 — Pháo hoa làm lại, đèn trời ghi điều ước** (26/12/2026, `Garden/{FireworkShow,SkyStage,WishRules}.cs`, `Garden/View/ToyShowView*.cs`, `GardenCamera.PlayShot`, `DayNightView.Dusk`; Dat: "làm lại hiệu ứng pháo hoa luôn nhé. Thả đèn trời thì cho ghi điều ước"). Ảnh `Docs/art/42_phao_hoa_den_troi.jpg`.
+  - **Vì sao pháo cũ dở:** máy quay của vườn cúi 50 độ nên không bao giờ thấy trời. Pháo nổ ở độ cao ~6,5 m, lọt ra ngoài mép trên màn hình, chỉ còn vài tia rơi trên nền cỏ.
+  - **Sân khấu:** hộp pháo / đèn luôn đặt ở vòng lát đá giữa vườn. Máy hạ xuống sau lưng bé rồi ngước lên trời, hết màn thì tự về góc cũ; kéo, chụm hoặc lăn là về ngay. Ban ngày trời tạm sẩm như 20:30 rồi sáng lại, giờ trong vườn không đổi.
+  - **8 kiểu quả:** mẫu đơn, hoa cúc, liễu, cọ, sao Thổ, lách tách, trái tim, dấu chân mèo. Hộp nhỏ 3 quả (~9 giây), hộp lớn 8 quả (~14 giây); quả chốt luôn là dấu chân mèo. Tia có đuôi, đổi màu, rơi theo trọng lực, để lại khói; mỗi quả nổ hắt màu lên vườn.
+  - **Đèn trời:** chạm Ghi điều ước → thẻ ở nửa trên màn hình (bàn phím che nửa dưới), tối đa **50 chữ**, để trống vẫn thả được, đóng thẻ thì đèn còn trong túi. Chữ viết bằng Grandstander lên mặt đèn, tự chia tối đa 5 dòng, luôn quay về người xem. Đèn lơ lửng ~3 giây cho đọc rồi bay lên, sau 17 giây hóa thành ngôi sao.
+  - **Điều ước không lưu, không gửi máy chủ, không đưa cho LLM.** Emoji bị bỏ vì font không có.
+  - **Chi phí:** 1 lưới hạt chung (`GlowFx`, đông nhất ~3.000 đỉnh ở màn lớn), 1 đèn điểm, không shader mới. Máy dưới 3,5 GB RAM bắn nửa số tia.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

@@ -890,7 +890,8 @@
 - **Dat cần quyết:** quầy có bán lại hạt giống không (đang ẩn cùng đồ cũ); chỗ tiêu Coin lâu dài mới sau tháng đầu.
 - **Gen model đợt sau:** không còn món nào gấp (5 món đồ vườn đã dựng xong 23/12). Món có thì tốt: `Docs/MODELS_TODO.md` mục 2.
 
-- **Thử quầy hàng làm lại (18/12):** file lưu cũ lên bản 16 được túi mở đầu (6 hạt, 2 sữa, 2 táo, 1 vitamin). Chạm khay chòi ăn xem "còn N"; bảng DEV ▸ Coin ▸ **Hết đồ ăn** rồi cho ăn để thấy nút "Ra quầy mua"; −100 Coin vài lần + để bé đói xem bát cứu đói. Quầy ▸ Đồ chơi 1 lần ▸ Pháo hoa lớn ▸ Đốt ngay (DEV ▸ **Đổi phản ứng** để xem lần lượt ngắm / núp cây / chui bụi / trốn góc). Gửi ảnh / video pháo hoa (nổ có lọt khung camera không) + thẻ quầy.
+- **Thử quầy hàng làm lại (18/12):** file lưu cũ lên bản 16 được túi mở đầu (6 hạt, 2 sữa, 2 táo, 1 vitamin). Chạm khay chòi ăn xem "còn N"; bảng DEV ▸ Coin ▸ **Hết đồ ăn** rồi cho ăn để thấy nút "Ra quầy mua"; −100 Coin vài lần + để bé đói xem bát cứu đói. Quầy ▸ Đồ chơi 1 lần ▸ Pháo hoa lớn ▸ Đốt ngay (DEV ▸ **Đổi phản ứng** để xem lần lượt ngắm / núp cây / chui bụi / trốn góc). Gửi ảnh / video thẻ quầy.
+- **Thử pháo hoa mới + đèn trời có điều ước (26/12):** Quầy ▸ Pháo hoa, đèn trời. (1) Pháo hoa lớn ban đêm rồi giữa trưa: Bloom có chói quá không, trời sẩm rồi sáng lại có mượt không. (2) Kéo màn hình giữa chừng: máy phải về góc cũ. (3) Đèn trời: gõ tiếng Việt có dấu bằng bàn phím máy, thẻ có bị bàn phím che không, chữ trên đèn đủ dấu không. (4) Khung hình / giây trên máy yếu lúc quả chốt nổ.
 
 - **Thử Phase 1 gộp (nhánh claude/phase1-merged):** pull nhánh, mở Unity, **PawAI ▸ Setup Project**, build Dev, cài lại app (gói `com.tiedee.pawai`). Chơi bằng file lưu mới: trứng nở → hướng dẫn 8 bước; bỏ đói / không chơi / không tắm để xem bé tự báo nhu cầu; ném bóng tặng sẵn xem bé khều; ngồi xem vườn (gió, mây, bướm, mưa ở DEV ▸ thời tiết), thả bé xuống hồ xem sóng bơi; mấy ngày liền giờ ăn xem bé tự ra chòi đợi; biển gỗ ▸ Săn quái chương 1 (mục tiêu, nút Vồ, trùm 2 giai đoạn). Gửi tôi lỗi Console + ảnh / video.
 
@@ -1329,6 +1330,11 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **26/12/2026 — Pháo hoa làm lại, đèn trời ghi điều ước** (Dat: "làm lại hiệu ứng pháo hoa luôn nhé. Thả đèn trời thì cho ghi điều ước"; GDD G83, ảnh `Docs/art/42_phao_hoa_den_troi.jpg`)
+  - `FireworkShow` (8 kiểu quả), `SkyStage` (chỗ đặt, góc máy), `WishRules` (lọc chữ, chia dòng) là C# thuần, có test. `ToyShowView` viết lại; `GlowFx.DrawComet`, `GardenCamera.PlayShot`, `DayNightView.Dusk`, `GardenUi.AskWish` là mới.
+  - **Công cụ:** `GardenShot -show` quay phim pháo hoa / đèn trời bằng mã thật, tô bằng CPU, không cần Chromium: `fbx_blender.py` đổi model, `raster_tex.py` chuẩn bị ảnh, rồi `-film=FireworksBig,21,0,15,12`. `UiPreview` cảnh `vuon_uoc`, `vuon_uoctrong`.
+  - Test: `SkyShowTests` (mọi quả nổ gọn trong khung ở 9:16, 9:20, 9:21, 3:4; chữ vừa mặt đèn), `UiTapTests` bấm thật nút Thả đèn ở 3 cỡ màn.
+  - Chưa chạy trong Unity thật: chưa thấy Bloom thật, tiếng nổ, động tác thật của bé, bàn phím điện thoại; chưa đo fps.
 - **25/12/2026 — Lựa chọn ngang hàng cùng màu, Ra ngoài 2 ô vuông to, quầy hàng dạng ô** (Dat; GDD G82). `UiTapTests` thêm test: chạm ô nào ra ô đó, mọi ô cùng màu mặt.
 - **25/12/2026 — Bỏ mode đánh với hình nộm (Tập luyện)** (Dat: mode này không còn). GDD G81. Sảnh còn 1vs1 · Leo tháp, mục trong menu đổi tên thành Đấu trường.
 - **25/12/2026 — Sửa thẻ 1vs1 / Leo tháp bấm không ăn** (Dat báo từ bản build)
