@@ -485,14 +485,10 @@ namespace PawAI.App
                 if (walks.Met((WalkCritter)c) > 0) friends.Add(WalkCatalog.CritterName(c) + " ×" + walks.Met((WalkCritter)c));
             rows.Add(BookRow.Line("Bạn thú đã gặp: " + (friends.Count > 0 ? string.Join(", ", friends) : "chưa có"), friends.Count == 0));
             rows.Add(new BookRow { Text = "Đi dạo một vòng " + WalkCatalog.RouteName(0), Button = "Đi dạo", Pressed = EnterWalk, Enabled = walks.CanStart(out _) });
-            int cards = w.Postcards?.Count ?? 0;
-            rows.Add(new BookRow
-            {
-                Text = cards > 0 ? "Bưu thiếp bé gửi bạn: " + cards + " tấm" : "Bưu thiếp: đi dạo về bé sẽ gửi bạn 1 tấm",
-                Dim = cards == 0, Button = cards > 0 ? "Xem" : null, Pressed = () => OpenPostcards(0),
-            });
+            AlbumService book = _services.TryGet(out AlbumService a) ? a : null;
+            string petId = _services.Get<PetService>().Current?.Id;
+            rows.Add(new BookRow { Text = "Ảnh và bưu thiếp của những chuyến đi nằm trong album", Button = "Album", Pressed = () => OpenAlbum(), Enabled = book != null });
             rows.Add(BookRow.Head("Chốn nhỏ hai đứa tìm ra · " + walks.NooksFound + "/" + NookBook.Count));
-            List<WalkPostcard> album = walks.Album();
             foreach (WalkNook k in WalkMap.For(WalkRoute.HillsAndStream).Nooks)   // chưa tìm ra: ??? + 1 câu gợi ý nhẹ
             {
                 int n = walks.NookVisits(k.Id);
@@ -501,10 +497,10 @@ namespace PawAI.App
                     rows.Add(BookRow.Line("???\n" + NookBook.Clue(k.Act), true));
                     continue;
                 }
-                int card = album.FindIndex(c => c.Nook == k.Id);   // có bưu thiếp chụp ở đó thì mở ra xem lại được
+                string shot = petId != null ? book?.AtNook(petId, k.Id)?.Id : null;   // có tấm chụp ở đó thì mở ra xem lại được
                 rows.Add(new BookRow
                 {
-                    Text = k.Name + (n > 1 ? "  ·  ghé " + n + " lần" : "") + "\n" + NookBook.Story(k.Act), Button = card >= 0 ? "Xem ảnh" : null, Pressed = () => OpenPostcards(card),
+                    Text = k.Name + (n > 1 ? "  ·  ghé " + n + " lần" : "") + "\n" + NookBook.Story(k.Act), Button = shot != null ? "Xem ảnh" : null, Pressed = () => OpenAlbum(shot),
                 });
             }
             rows.Add(BookRow.Head("Kỷ vật bé ngậm về · " + walks.KeepsakeKinds + "/" + WalkCatalog.KeepsakeCount));
@@ -629,18 +625,24 @@ namespace PawAI.App
                     catch (Exception e) { Debug.LogError("[PawAI] Ghi chuyến đi dạo lỗi: " + e); }
                 }
                 BattleClosed();
-                if (r != null) WalkHome(walks, r);
+                if (r != null) WalkHome(walks, r, trip.AlbumPhoto);
             });
         }
 
         /// <summary>
-        /// Về vườn (mốc 6): dọn ảnh không còn bưu thiếp nào dùng, rồi bé gửi bạn 1 tấm bưu thiếp ở góc màn (chạm mở album).
+        /// Về vườn (mốc 6): bưu thiếp vào album ảnh (bạn có bấm chụp thì ghi lên tấm cuối bạn chụp = `shot`), dọn ảnh nhỏ không còn bưu thiếp lẫn album nào dùng,
+        /// rồi bé gửi bạn 1 tấm bưu thiếp ở góc màn (chạm mở đúng tấm đó trong album).
         /// Có bộ não AI thì bé viết 1 câu lên bưu thiếp (tới sau vài giây).
         /// </summary>
-        private static void WalkHome(WalkService walks, WalkResult r)
+        private static void WalkHome(WalkService walks, WalkResult r, string shot)
         {
             string petId = _services.Get<PetService>().Current?.Id;
-            try { PawAI.Walk.View.WalkPhotoStore.Prune(petId, walks.PhotosInUse()); }
+            AlbumService album = _services.TryGet(out AlbumService a) ? a : null;
+            string folder = PawAI.Walk.View.WalkPhotoStore.Folder(petId);
+            AlbumPhoto page = album?.AddPostcard(r.Postcard, folder, shot);
+            HashSet<string> keep = walks.PhotosInUse();
+            album?.KeepIn(folder, keep);
+            try { PawAI.Walk.View.WalkPhotoStore.Prune(petId, keep); }
             catch (Exception e) { Debug.LogWarning("[PawAI] Dọn ảnh đi dạo lỗi: " + e.Message); }
             WalkPostcard card = r.Postcard;
             if (card == null)
@@ -661,19 +663,20 @@ namespace PawAI.App
                 string facts = walks.PostcardFacts(r);
                 ask = () => brain.AskWrite(facts, text =>
                 {
-                    if (walks.SetCaption(card, text) && view != null) view.SetCaption(card.Caption);
+                    if (!walks.SetCaption(card, text)) return;
+                    album?.SetPetWords(page, card.Caption);
+                    if (view != null) view.SetCaption(card.Caption);
                 });
             }
-            view = PawAI.Walk.View.WalkPostcardView.Show(card, PetName, photo, ask, () => OpenPostcards(0));   // tấm thiếp đã kể bé mang gì về
+            view = PawAI.Walk.View.WalkPostcardView.Show(card, PetName, photo, ask, () => OpenAlbum(page?.Id));   // tấm thiếp đã kể bé mang gì về
         }
 
-        /// <summary>Album bưu thiếp đi dạo (mới nhất trước).</summary>
-        private static void OpenPostcards(int start)
+        /// <summary>Album ảnh nuôi bé (menu chân mèo ▸ Album, sổ Đi dạo, chạm bưu thiếp). photo = mở thẳng tấm này.</summary>
+        private static void OpenAlbum(string photo = null)
         {
-            if (!_services.TryGet(out WalkService walks)) return;
-            string petId = _services.Get<PetService>().Current?.Id;
+            if (Garden == null || InFight || !_services.TryGet(out AlbumService album)) return;
             PawAI.Walk.View.WalkPostcardView.HideNow();
-            GardenUi.ShowPostcards(PetName, walks.Album(), start, name => PawAI.Walk.View.WalkPhotoStore.Load(petId, name));
+            GardenUi.ShowAlbumBook(album, AlbumCamera.Load, photo);
         }
 
         /// <summary>Dòng báo khi về vườn (bưu thiếp đầy đủ ở mốc sau).</summary>

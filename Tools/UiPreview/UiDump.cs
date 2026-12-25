@@ -209,8 +209,13 @@ namespace UiPreview
         /// <summary>Ảnh có sẵn trong Resources (icon màu): chép nguyên file, khỏi giải nén.</summary>
         public static UnityEngine.Object LoadImage(string path, Type type)
         {
-            string file = Path.Combine(AppContext.BaseDirectory, "../../../../../Assets/PawAI/Resources", path + ".png");
-            if (type != typeof(Texture2D) || !File.Exists(file)) return null;
+            return type != typeof(Texture2D) ? null : LoadFile(Path.Combine(AppContext.BaseDirectory, "../../../../../Assets/PawAI/Resources", path + ".png"));
+        }
+
+        /// <summary>1 file PNG bất kỳ (ảnh mẫu cho album).</summary>
+        public static Texture2D LoadFile(string file)
+        {
+            if (!File.Exists(file)) return null;
             byte[] b = File.ReadAllBytes(file);
             int Int(int at) => b[at] << 24 | b[at + 1] << 16 | b[at + 2] << 8 | b[at + 3];
             var t = new Texture2D(Int(16), Int(20), TextureFormat.RGBA32, false);
@@ -245,7 +250,8 @@ namespace UiPreview
             if (Files.TryGetValue(t, out string f)) return f;
             f = "sprites/s" + Files.Count + ".png";
             Files[t] = f;
-            WritePng(Path.Combine(_dir, f), t.width, t.height, t.Pixels);
+            if (Ready.TryGetValue(t, out string image)) File.Copy(image, Path.Combine(_dir, f), true);
+            else WritePng(Path.Combine(_dir, f), t.width, t.height, t.Pixels);
             return f;
         }
 

@@ -5,6 +5,7 @@ using System.Linq;
 using NUnit.Framework;
 using PawAI.Battle.View;
 using PawAI.Core.Unity;
+using PawAI.Garden;
 using PawAI.Garden.View;
 using UnityEngine;
 using UnityEngine.UI;
@@ -45,12 +46,12 @@ namespace UiPreview.Tests
             hud.MailPressed += () => ActionMenu.Toggle(hud.MailButton, new List<ActionMenu.Item>
             {
                 new ActionMenu.Item("Cho ăn", UiIcon.Feed, () => log.Add("ăn")), new ActionMenu.Item("Trò chuyện", UiIcon.Chat, () => log.Add("chat")), new ActionMenu.Item("Ra ngoài", UiIcon.Outing, () => log.Add("ra ngoài")),
-                new ActionMenu.Item("Đấu trường", UiIcon.Sword, OpenLobby), new ActionMenu.Item("Nhật ký", UiIcon.Book, () => log.Add("sổ")), new ActionMenu.Item("Hòm thư", UiIcon.Mail, () => log.Add("thư")),
+                new ActionMenu.Item("Đấu trường", UiIcon.Sword, OpenLobby), new ActionMenu.Item("Nhật ký", UiIcon.Book, () => log.Add("sổ")), new ActionMenu.Item("Album", UiIcon.Camera, () => log.Add("album")), new ActionMenu.Item("Hòm thư", UiIcon.Mail, () => log.Add("thư")),
                 new ActionMenu.Item("Cài đặt", UiIcon.Gear, () => log.Add("cài đặt")),
             });
             UiDump.Run(0.5f);
             Vector2 paw = UiTap.Centre(hud.MailButton);
-            foreach (string item in new[] { "Cho ăn", "Trò chuyện", "Ra ngoài", "Nhật ký", "Hòm thư", "Cài đặt" })
+            foreach (string item in new[] { "Cho ăn", "Trò chuyện", "Ra ngoài", "Nhật ký", "Album", "Hòm thư", "Cài đặt" })
             {
                 Assert.That(UiTap.Tap(paw), "nút chân mèo");
                 UiDump.Run(0.8f);
@@ -113,7 +114,7 @@ namespace UiPreview.Tests
         {
             int hits = 0;
             GardenHud hud = GardenHud.Create();
-            hud.MailPressed += () => ActionMenu.Toggle(hud.MailButton, Enumerable.Range(0, 7).Select(i => new ActionMenu.Item("Mục " + i, UiIcon.Gear, () => hits++)).ToList());
+            hud.MailPressed += () => ActionMenu.Toggle(hud.MailButton, Enumerable.Range(0, 8).Select(i => new ActionMenu.Item("Mục " + i, UiIcon.Gear, () => hits++)).ToList());
             UiDump.Run(0.5f);
             Vector2 paw = UiTap.Centre(hud.MailButton);
             UiTap.Tap(paw);
@@ -123,8 +124,102 @@ namespace UiPreview.Tests
             Assert.That(ActionMenu.IsOpen, Is.False);
         }
 
+        /// <summary>Album ảnh: lật trang, lọc theo bé, mở tấm, ghi chú, xoá (chạm nhanh 2 cái không mất ảnh), hoàn tác, hết giờ thì file mất hẳn. Toàn bằng cú chạm đúng chỗ.</summary>
+        [TestCase(1080, 1920, 0, 0)]
+        [TestCase(1080, 2400, 90, 40)]
+        [TestCase(1536, 2048, 0, 0)]
+        [TestCase(1920, 1080, 0, 0)]
+        public void Album_flip_note_delete_undo(int w, int h, int top, int bottom)
+        {
+            Screen.Set(w, h, top, bottom);
+            string root = Path.Combine(Path.GetTempPath(), "albumtap_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                AlbumService album = Program.SampleAlbum(root, 6, true, out _);
+                Assert.That(album.Photos().Count, Is.EqualTo(8));
+                GardenUi.ShowAlbumBook(album, f => null);
+                UiDump.Run(0.5f);
+                Assert.That(UiTap.Sees("Trang 1 / 2"));
+                Assert.That(UiTap.Tap(UiTap.Centre(Named("Next"))), "trang sau");
+                Assert.That(UiTap.Sees("Trang 2 / 2"));
+                Assert.That(UiTap.Tap(UiTap.Centre(Named("Next"))), Is.False, "trang cuối: mũi tên khóa");
+                Assert.That(UiTap.Tap(UiTap.Centre(Named("Prev"))), "trang trước");
+                Assert.That(UiTap.TapText("Bơ"), "lọc theo bé đã mất");
+                UiDump.Run(0.5f);
+                Assert.That(UiTap.Sees("Trang 1 / 1"));
+                Assert.That(Prints().Count, Is.EqualTo(2));
+                Assert.That(UiTap.TapText("Tất cả"));
+                UiDump.Run(0.5f);
+
+                AlbumPhoto third = album.Photos()[2];
+                Assert.That(UiTap.Tap(UiTap.Centre(Prints()[2])), "mở tấm thứ 3");
+                UiDump.Run(0.5f);
+                Assert.That(UiTap.Sees(AlbumText.Day(third.AtUtc) + " · " + AlbumText.Clock(third.AtUtc)), "đúng tấm vừa chạm");
+
+                Assert.That(UiTap.TapText(third.Note != null ? "Sửa ghi chú" : "Ghi chú"));
+                UiDump.Run(0.5f);
+                UnityEngine.Object.FindObjectsByType<InputField>(FindObjectsSortMode.None).Single().text = "Hôm nay vui <b>quá</b>";
+                Assert.That(UiTap.TapText("Lưu"));
+                UiDump.Run(0.5f);
+                Assert.That(third.Note, Is.EqualTo("Hôm nay vui <b>quá</b>"));
+                Assert.That(UiTap.Sees("Hôm nay vui <b>quá</b>"), "ghi chú hiện ngay dưới ảnh");
+
+                Vector2 delete = UiTap.Centre(ButtonOf("Xóa ảnh"));
+                Assert.That(UiTap.Tap(delete));
+                Assert.That(UiTap.Tap(delete), "chạm nhanh lần 2 rơi vào Giữ lại");
+                Assert.That(album.Photos().Count, Is.EqualTo(8), "chạm nhanh 2 cái không mất ảnh");
+                Assert.That(UiTap.TapText("Xóa ảnh"));
+                Assert.That(UiTap.TapText("Xóa thật"));
+                UiDump.Run(0.5f);
+                Assert.That(album.Photos().Count, Is.EqualTo(7));
+                Assert.That(UiTap.TapText("Hoàn tác"));
+                Assert.That(album.Photos().Count, Is.EqualTo(8));
+                UiDump.Run(0.2f);
+                Assert.That(Prints().Count, Is.EqualTo(4), "tấm vừa cứu hiện lại ngay");
+
+                Assert.That(UiTap.Tap(UiTap.Centre(Prints()[2])));
+                UiDump.Run(0.5f);
+                Assert.That(UiTap.TapText("Xóa ảnh"));
+                Assert.That(UiTap.TapText("Xóa thật"));
+                string file = album.PathOf(third);
+                UiDump.Run(9f);
+                Assert.That(File.Exists(file), "còn giờ hoàn tác: file còn");
+                UiDump.Run(2f);
+                Assert.That(File.Exists(file), Is.False, "hết giờ: xoá hẳn");
+                Assert.That(UiTap.Tap(UiTap.Centre(Named("Close"))));
+                Assert.That(GardenUi.IsOpen, Is.False);
+            }
+            finally
+            {
+                GardenUi.Close();
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+
+        private static RectTransform Named(string name) => (RectTransform)UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Single(b => b.gameObject.name == name).transform;
+        private static RectTransform ButtonOf(string text) => (RectTransform)UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Single(b => b.GetComponentsInChildren<Text>(false).Any(t => t.text == text)).transform;
+        private static List<RectTransform> Prints() => UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Where(b => b.gameObject.name == "Print").Select(b => (RectTransform)b.transform).ToList();
+
+        /// <summary>Android 13 trở xuống: dải hỏi cất ảnh. Bấm Cất, bấm X, hoặc để tự đi: mỗi kiểu trả lời đúng 1 lần.</summary>
+        [Test]
+        public void Keep_shot_strip_answers_once()
+        {
+            var got = new List<bool>();
+            GardenUi.AskKeepShot(1, got.Add);
+            UiDump.Run(0.5f);
+            Assert.That(UiTap.TapText("Cất vào album"));
+            GardenUi.AskKeepShot(3, got.Add);
+            UiDump.Run(0.5f);
+            Assert.That(UiTap.Sees("Vừa chụp 3 tấm màn hình?"));
+            Assert.That(UiTap.Tap(UiTap.Centre(Named("Skip"))));
+            GardenUi.AskKeepShot(1, got.Add);
+            UiDump.Run(9f);
+            Assert.That(got, Is.EqualTo(new[] { true, false, false }));
+        }
+
         /// <summary>Mọi cảnh giao diện của UiPreview: nút nào đang hiện và bấm được thì chạm giữa nút phải tới nó.</summary>
         [TestCase("vuon")]
+        [TestCase("album")]
         [TestCase("sanh")]
         [TestCase("walk")]
         [TestCase("map_")]

@@ -17,7 +17,7 @@ namespace UiPreview
     {
         private const string GardenBack = "3d/vuon.png";
 
-        /// <summary>Menu 7 mục như SceneFlowHud.</summary>
+        /// <summary>Menu 8 mục như SceneFlowHud.</summary>
         private static void OpenMenu(RectTransform button)
         {
             foreach (Text t in UnityEngine.Object.FindObjectsByType<Text>(FindObjectsSortMode.None))   // gợi ý mấy lần đầu tắt khi menu mở (SceneFlow lo)
@@ -25,7 +25,7 @@ namespace UiPreview
             ActionMenu.Open(button, new List<ActionMenu.Item>
             {
                 new ActionMenu.Item("Cho ăn", UiIcon.Feed, null, "Đang đói"), new ActionMenu.Item("Trò chuyện", UiIcon.Chat, null),
-                new ActionMenu.Item("Ra ngoài", UiIcon.Outing, null), new ActionMenu.Item("Đấu trường", UiIcon.Sword, null), new ActionMenu.Item("Nhật ký", UiIcon.Book, null),
+                new ActionMenu.Item("Ra ngoài", UiIcon.Outing, null), new ActionMenu.Item("Đấu trường", UiIcon.Sword, null), new ActionMenu.Item("Nhật ký", UiIcon.Book, null), new ActionMenu.Item("Album", UiIcon.Camera, null),
                 new ActionMenu.Item("Hòm thư", UiIcon.Mail, null, null, true), new ActionMenu.Item("Cài đặt", UiIcon.Gear, null),
             });
         }
@@ -53,6 +53,7 @@ namespace UiPreview
                     new GardenUi.Setting { Label = "Nhạc nền", Icon = UiIcon.Music, Sub = () => "Đang bật", On = () => true },
                     new GardenUi.Setting { Label = "Ngày đêm theo giờ máy", Icon = UiIcon.Moon, Sub = () => "Vườn luôn sáng như buổi trưa", On = () => day },
                     new GardenUi.Setting { Label = "Nhắc chăm bé", Icon = UiIcon.Bell, Sub = () => "Báo khi bé đói, buồn ngủ, ốm", On = () => true },
+                    new GardenUi.Setting { Label = "Lưu ảnh đi dạo ra máy", Icon = UiIcon.Camera, Sub = () => "Vào album game và thư viện ảnh", On = () => true },
                     new GardenUi.Setting { Label = "Góc camera", Icon = UiIcon.Camera, Enabled = false, Sub = () => "Đang ở góc mặc định, dùng 2 ngón để chỉnh" },
                     new GardenUi.Setting { Label = "Bộ não AI của bé", Icon = UiIcon.Sparkle, Sub = () => "Đang bật" },
                     new GardenUi.Setting { Label = "Đổi biệt danh", Icon = UiIcon.Tag, Sub = () => "Minh Khang" },
@@ -95,10 +96,10 @@ namespace UiPreview
             Garden("vuon_so", h => GardenUi.ShowBook("Sổ tay của Mochi", "Mèo hệ Lửa · Thiếu niên · 5 ngày tuổi", 0.55f, tabs, 0, new List<BookRow>
             {
                 BookRow.Head("Bé thích gì"), BookRow.Line("Món khoái: cá · đồ chơi khoái: quả bóng"),
-                new BookRow { Text = "Thân cấp 4 · còn 60 tim nữa lên cấp 5", Fill = 0.55f }, new BookRow { Text = "Bưu thiếp đi dạo · 3 tấm", Button = "Xem", Pressed = () => { } },
+                new BookRow { Text = "Thân cấp 4 · còn 60 tim nữa lên cấp 5", Fill = 0.55f }, new BookRow { Text = "Ảnh và bưu thiếp nằm trong album", Button = "Album", Pressed = () => { } },
                 BookRow.Head("Kỷ niệm"), BookRow.Picture(sun, 1), BookRow.Line("Cấp 6 · bé tự ra đón bạn ở cổng vườn", true), BookRow.Line("Cấp 7 · bé ngậm quà về cho bạn", true),
             }, i => { }));
-            Garden("vuon_buuthiep", h => GardenUi.ShowPostcards("Mochi", new List<PawAI.Core.WalkPostcard> { new PawAI.Core.WalkPostcard { Day = "2026-12-25", Hour = 16, Moment = 0, Keepsake = 0, Caption = "Suối hôm nay hát nhỏ xíu, mình nghe hết luôn." }, new PawAI.Core.WalkPostcard { Day = "2026-12-24" } }, 0, f => null));
+            AlbumHuds();
             Garden("vuon_ve", h => GardenUi.ShowDrawPad("Luyện ấn: Vồ", "Vẽ một nét chữ Z, từ trái sang phải rồi kéo chéo xuống.", new List<Vector2> { new Vector2(0.2f, 0.8f), new Vector2(0.8f, 0.8f), new Vector2(0.2f, 0.2f), new Vector2(0.8f, 0.2f) }, d => default, new[] { "Chiêu khác", "Xong" }, i => { }));
             Garden("vuon_hoc", h => GardenUi.ShowLesson("Dạy trò: Ngồi", "Vuốt theo mũi tên, đúng 3 lần là bé nhớ.", new[] { "↑", "→", "↓" }, new[] { "Nghỉ" }, i => { }).SetStatus("Vuốt lên nào!"));
             Garden("vuon_hd", h =>

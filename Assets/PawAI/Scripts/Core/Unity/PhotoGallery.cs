@@ -4,6 +4,9 @@ using UnityEngine;
 #if UNITY_ANDROID && !UNITY_EDITOR
 using UnityEngine.Android;
 #endif
+#if UNITY_IOS && !UNITY_EDITOR
+using System.Runtime.InteropServices;
+#endif
 
 namespace PawAI.Core.Unity
 {
@@ -11,7 +14,7 @@ namespace PawAI.Core.Unity
     public enum GalleryResult
     {
         Saved,
-        /// <summary>Máy Android đời cũ (9 trở xuống) hỏi quyền mà bạn không cho.</summary>
+        /// <summary>Máy hỏi quyền (Android 9 trở xuống, iPhone) mà bạn không cho.</summary>
         Denied,
         Failed,
         /// <summary>Hệ máy này chưa làm phần lưu.</summary>
@@ -21,7 +24,7 @@ namespace PawAI.Core.Unity
     /// <summary>
     /// Lưu 1 ảnh JPG vào thư viện ảnh của máy (25/12, Dat: "Nút chụp ảnh lưu thẳng về gallery máy đi"), album "PawAI".
     /// Android 10 trở lên: ghi qua MediaStore, KHÔNG cần xin quyền. Android 9 trở xuống: xin quyền ghi bộ nhớ (chỉ hỏi 1 lần lúc chụp tấm đầu)
-    /// rồi ghi vào Pictures/PawAI và báo máy quét. Trong Editor: thư mục Pictures/PawAI của máy tính. Gọi từ luồng chính.
+    /// rồi ghi vào Pictures/PawAI và báo máy quét. iPhone (iOS 14 trở lên): xin quyền chỉ THÊM ảnh lúc chụp tấm đầu, lưu vào Ảnh (Plugins/iOS/PawPhotos.mm). Trong Editor: thư mục Pictures/PawAI của máy tính. Gọi từ luồng chính.
     /// </summary>
     public static class PhotoGallery
     {
@@ -61,6 +64,9 @@ namespace PawAI.Core.Unity
                 Directory.CreateDirectory(dir);
                 File.WriteAllBytes(Path.Combine(dir, fileName), jpg);
             }));
+#elif UNITY_IOS
+            _iosDone = done;
+            PawPhotos_Save(jpg, jpg.Length, IosSaved);
 #else
             done?.Invoke(GalleryResult.Unsupported);
 #endif
@@ -79,6 +85,22 @@ namespace PawAI.Core.Unity
                 return GalleryResult.Failed;
             }
         }
+
+#if UNITY_IOS && !UNITY_EDITOR
+        private static Action<GalleryResult> _iosDone;
+
+        private delegate void IosCallback(int result);
+
+        [DllImport("__Internal")] private static extern void PawPhotos_Save(byte[] jpg, int length, IosCallback done);
+
+        [AOT.MonoPInvokeCallback(typeof(IosCallback))]
+        private static void IosSaved(int result)
+        {
+            Action<GalleryResult> done = _iosDone;
+            _iosDone = null;
+            done?.Invoke(result == 0 ? GalleryResult.Saved : result == 1 ? GalleryResult.Denied : GalleryResult.Failed);
+        }
+#endif
 
 #if UNITY_ANDROID && !UNITY_EDITOR
         private static AndroidJavaObject Activity()

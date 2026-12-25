@@ -219,7 +219,7 @@ namespace PawAI.Garden.View
             BakeNavMesh(built, _layout);
             _memorial = MemorialView.Create(transform, _layout, _pets.Memorials);
             if (s.TryGet(out PhotoMoments photoMoments))   // thợ chụp ảnh bé ở các mốc lớn (Phase 15.4)
-                _photos = PetPhotoBooth.Create(transform, _pets, photoMoments, () => Pet, _memorial, _pets.Config.Evolution);
+                _photos = PetPhotoBooth.Create(transform, _pets, photoMoments, () => Pet, _memorial, _pets.Config.Evolution, s.TryGet(out AlbumService album) ? album : null);
             _focus = new GameObject("CameraFocus").transform;
             _focus.SetParent(transform, false);
 
