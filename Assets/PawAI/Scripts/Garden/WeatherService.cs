@@ -53,8 +53,11 @@ namespace PawAI.Garden
         public float RainHaterMood = 3f;
         public float RainbowMood = 5f;
 
-        /// <summary>Mưa thì đất vườn rau ẩm bấy nhiêu giờ (như tưới).</summary>
+        /// <summary>Tạnh mưa bấy nhiêu giờ thì mặt vườn, vũng nước khô hẳn.</summary>
         public float RainWaterHours = 2f;
+
+        /// <summary>Mưa ngấm luống rau như 1 lần tưới: tạnh rồi đất luống còn ẩm bấy nhiêu giờ (khớp FarmConfig.WaterHours).</summary>
+        public float RainSoilHours = 8f;
 
         /// <summary>Nắng gắt nhất lúc HeatPeak giờ, gắt dần / dịu dần trong ± HeatHalfWidth giờ (bé tìm râm / phơi nắng).</summary>
         public float HeatPeak = 12.5f;
@@ -330,13 +333,13 @@ namespace PawAI.Garden
             DateTime utcNow = _time.UtcNow;
             if (now.Raining)
             {
-                Farm.WaterAllUntil(utcNow.AddHours(_cfg.RainWaterHours), "mưa tưới vườn rau");
+                Farm.WaterAllUntil(utcNow.AddHours(_cfg.RainSoilHours), "mưa tưới vườn rau");
                 return;
             }
             float h = (float)local.TimeOfDay.TotalHours;
             if (h < d.RainTo || _wateredDay == day) return;
             _wateredDay = day;
-            DateTime until = utcNow.AddHours(d.RainTo + _cfg.RainWaterHours - h);
+            DateTime until = utcNow.AddHours(d.RainTo + _cfg.RainSoilHours - h);
             if (until > utcNow) Farm.WaterAllUntil(until, "đất còn ướt sau mưa");
         }
 

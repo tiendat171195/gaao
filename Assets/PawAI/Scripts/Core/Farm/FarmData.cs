@@ -6,13 +6,13 @@ namespace PawAI.Core
     /// <summary>Loại cây trồng ở vườn rau (Phase 10.2). Số = chỉ số trong Seeds / Basket của FarmData (không đổi số cũ).</summary>
     public enum CropKind { Strawberry = 0, Carrot = 1, Blueberry = 2, Pumpkin = 3 }
 
-    /// <summary>1 luống đất. Cây lớn theo giờ thật (kể cả lúc tắt app); đất ướt thì lớn nhanh hơn.</summary>
+    /// <summary>1 luống đất. Cây lớn theo giờ thật (kể cả lúc tắt app); đất khô thì gần như đứng lại.</summary>
     public sealed class PlotState
     {
         public bool Planted;
         public CropKind Crop;
 
-        /// <summary>Cây đã lớn được bấy nhiêu "giờ lớn" (giờ đất ướt tính nhân hệ số tưới). Đủ thời gian của loại cây = chín.</summary>
+        /// <summary>Cây đã lớn được bấy nhiêu "giờ lớn" (giờ đất khô chỉ tính một phần). Đủ thời gian của loại cây = chín.</summary>
         public double GrownHours;
 
         /// <summary>Lần cuối tính lớn (UTC). Tính lại từ mốc này nên không cần lưu mỗi giây.</summary>
@@ -108,7 +108,7 @@ namespace PawAI.Core
         /// <summary>Đã tặng gói hạt khởi đầu chưa (mở vườn rau lần đầu được tặng ít hạt để gieo thử).</summary>
         public bool StarterGiven;
 
-        /// <summary>Luật lớn của các luống đang lưu: 0 = trước 24/12 (cây lớn 1,5–10 giờ), 1 = 24/12 (8–36 giờ). FarmService đổi 1 lần khi nạp file cũ.</summary>
+        /// <summary>Luật lớn của các luống đang lưu: 0 = trước 24/12 (cây lớn 1,5–10 giờ), 1 = 24/12 (8–36 giờ), 2 = 25/12 (1 / 3 / 5 / 7 ngày). FarmService đổi 1 lần khi nạp file cũ.</summary>
         public int GrowRules;
 
         /// <summary>Hộp món đã nấu (Phase 13.4, chỉ số = DishKind) + số lần đã nấu từng món (&gt; 0 = có trong sổ công thức).</summary>

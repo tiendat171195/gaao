@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace PawAI.Garden.View
 {
-    /// <summary>Vùng chạm của vườn rau (router đọc Plot): số luống 0.., -1 = giỏ quả cạnh chòi ăn.</summary>
+    /// <summary>Vùng chạm của vườn rau (router đọc Plot): số luống 0...</summary>
     public sealed class FarmHandle : MonoBehaviour
     {
         public int Plot;
@@ -19,21 +19,24 @@ namespace PawAI.Garden.View
     ///  * 16/12: 3 luống đất cong trên nền đất xới (không còn 3 ô gỗ): chạm luống trống = chọn hạt để gieo (hạt rơi dọc luống);
     ///    đang lớn + đất khô = nhờ bé ngậm lá sen ra ao múc nước về tưới (bé ngủ / bận thì bạn tự tưới); có sâu = bé ra rình rồi vồ (24/12);
     ///    cây rau lắc lư theo gió, bé đi giữa các luống thì cây ngả ra;
-    ///    chín (có ngôi sao lấp lánh) = hái, quả bay vào giỏ cạnh khay táo;
-    ///  * cây lớn dần theo giờ thật: ụ hạt → mầm 2 lá → cây lá xum xuê → ra quả (dâu tây đỏ, cà rốt cam, việt quất xanh, bí ngô to);
-    ///  * giỏ quả: chạm để chọn quả cho bé ăn — bé chạy ra giỏ ăn (mỗi loại quả 1 tác dụng);
+    ///    chín (có ngôi sao lấp lánh) = hái, quả bay vào giỏ cạnh khay ăn;
+    ///  * 25/12: cây lớn 1 / 3 / 5 / 7 ngày qua 7 dáng: ụ hạt → mầm → cây con → cây lớn → ra hoa → quả non xanh → chín, trong mỗi dáng còn to dần;
+    ///    đất khô dần thì nhạt màu dần, khô hẳn thì lá rũ và có giọt nước nhấp nháy trên luống; chạm luống còn ẩm = thẻ xem cây lớn tới đâu;
+    ///  * giỏ quả đứng cạnh khay ăn, chạm giỏ hay khay đều mở 1 thẻ cho ăn, quả nào chọn cũng bày vào khay;
     ///  * bé đang thức thì chạy ra luống cúi xuống tưới / gieo; bé đang ngủ thì để bé ngủ, việc vẫn xong.
     /// Giỏ có collider trong nhóm vật cản (dựng trước khi nướng NavMesh); luống chỉ có vùng chạm nên bé đi giữa các luống được.
     /// </summary>
     public sealed class FarmView : MonoBehaviour
     {
-        private enum Trip { None, Tend, Eat, Dish }
+        private enum Trip { None, Tend }
 
         private sealed class PlotView
         {
-            public Transform Root, Crop, Pest;
+            public Transform Root, Crop, Pest, Drop;
+            public float Wilt, Scale = 1f;   // lá rũ (0..1), cỡ cây hiện tại
+            public readonly List<float> Yaw = new List<float>();
             public Material Soak;    // đất của luống này: _Soak 0 khô .. 1 vừa tưới đẫm
-            public float SoakNow;
+            public float SoakNow, Moist;
             public GameObject Bed;   // model luống (FarmBed) nếu có: ướt / khô tô màu thay vì đổi vật liệu
             public readonly List<Transform> Plants = new List<Transform>();
             public readonly List<float> Phase = new List<float>();
@@ -68,8 +71,6 @@ namespace PawAI.Garden.View
         private float _refreshIn;
         private Trip _trip;
         private Vector3 _tripStand;
-        private CropKind _tripCrop;
-        private DishKind _tripDish;
         private float _tripLeft;
         private KitchenService _kitchen;
         private Transform _pot;
@@ -160,6 +161,9 @@ namespace PawAI.Garden.View
             pv.Crop = Prim.Group(root, "Crop", new Vector3(0f, CropY, 0f));
             pv.Pest = BuildPest(root);
             pv.Pest.gameObject.SetActive(false);
+            pv.Drop = Prim.Group(root, "NeedsWater", new Vector3(0f, 0.62f, 0f));
+            SceneryUnity.Spawn(TrinketGen.WaterDrop(0.2f), pv.Drop, "Drop");
+            pv.Drop.gameObject.SetActive(false);
             return pv;
         }
 
@@ -251,7 +255,7 @@ namespace PawAI.Garden.View
             var col = _basket.gameObject.AddComponent<BoxCollider>();
             col.size = new Vector3(0.7f, 0.6f, 0.7f);
             col.center = new Vector3(0f, 0.3f, 0f);
-            _basket.gameObject.AddComponent<FarmHandle>().Plot = -1;
+            _basket.gameObject.AddComponent<FoodSourceView>();   // 25/12: chạm giỏ = chạm khay, cùng 1 thẻ cho ăn
             float fruitY = 0f;   // model giỏ rỗng ruột: quả chất từ đáy giỏ
             if (PropModels.Mount("Prop_FruitBasket", _basket) == null)
             {
@@ -291,6 +295,7 @@ namespace PawAI.Garden.View
             for (int i = crop.childCount - 1; i >= 0; i--) Destroy(crop.GetChild(i).gameObject);
             pv.Plants.Clear();
             pv.Phase.Clear();
+            pv.Yaw.Clear();
             if (stage == PlotStage.Empty) return;
             bool pumpkin = kind == CropKind.Pumpkin;
             int n = pumpkin ? 3 : 6;   // cây trồng dọc sống luống
@@ -301,6 +306,7 @@ namespace PawAI.Garden.View
                 p.localRotation = Quaternion.Euler(0f, j * 67f, 0f);
                 pv.Plants.Add(p);
                 pv.Phase.Add(j * 1.37f + u * 2f);
+                pv.Yaw.Add(j * 67f);
                 string slot = CropModel(kind, stage);   // 18/12: model cây theo giai đoạn, không có file thì dựng bằng code như cũ
                 if (slot != null && PropModels.Mount(slot, p, j) != null)
                 {
@@ -334,25 +340,26 @@ namespace PawAI.Garden.View
         private static MeshData Grown(CropKind kind, PlotStage stage, int j)
         {
             if (stage == PlotStage.Seeded) return SoilGen.SeedHole(j);
-            if (stage != PlotStage.Growing && stage != PlotStage.Ripe) return null;
-            bool ripe = stage == PlotStage.Ripe;
+            if (stage < PlotStage.Young) return null;
             switch (kind)
             {
-                case CropKind.Strawberry: return CropGen.Strawberry(j % 3, ripe);
-                case CropKind.Carrot: return CropGen.Carrot(j % 3, ripe);
-                case CropKind.Blueberry: return CropGen.Blueberry(j % 3, ripe);
+                case CropKind.Strawberry: return CropGen.Strawberry(j % 3, stage);
+                case CropKind.Carrot: return CropGen.Carrot(j % 3, stage);
+                case CropKind.Blueberry: return CropGen.Blueberry(j % 3, stage);
                 default: return null;
             }
         }
 
-        /// <summary>Ô model cây theo loại + giai đoạn: hạt vừa gieo / mầm dùng chung, đang lớn / chín theo loại.</summary>
+        /// <summary>Ô model cây theo loại + giai đoạn: hạt vừa gieo / mầm dùng chung; dâu, cà rốt, việt quất dựng bằng code (null), bí ngô 4 model.</summary>
         public static string CropModel(CropKind kind, PlotStage stage)
         {
             switch (stage)
             {
                 case PlotStage.Seeded: return "Crop_Seeds";
                 case PlotStage.Sprout: return "Crop_Sprout";
-                case PlotStage.Growing: return "Crop_" + kind;
+                case PlotStage.Young: case PlotStage.Growing: return kind == CropKind.Pumpkin ? "Crop_Pumpkin_Young" : null;
+                case PlotStage.Bloom: return kind == CropKind.Pumpkin ? "Crop_Pumpkin" : null;
+                case PlotStage.Fruiting: return kind == CropKind.Pumpkin ? "Crop_Pumpkin_Fruit" : null;
                 case PlotStage.Ripe: return "Crop_" + kind + "_Ripe";
                 default: return null;
             }
@@ -456,9 +463,11 @@ namespace PawAI.Garden.View
             Sway(t, dt);
             foreach (PlotView pv in _plots)
             {
-                float soak = Mathf.MoveTowards(pv.SoakNow, pv.Wet ? 1f : 0f, dt / (pv.Wet ? 1.6f : 6f));   // ngấm nhanh, khô chậm
+                float want = pv.Wet ? 0.35f + 0.65f * pv.Moist : 0f;   // vơi ẩm thì đất nhạt dần, khô hẳn thì bạc màu
+                float soak = Mathf.MoveTowards(pv.SoakNow, want, dt / (want > pv.SoakNow ? 1.6f : 6f));   // ngấm nhanh, khô chậm
                 if (soak != pv.SoakNow) SetSoak(pv, soak);
                 if (pv.HasPest) Crawl(pv, t, dt);
+                if (pv.Drop.gameObject.activeSelf) pv.Drop.localPosition = new Vector3(0f, 0.62f + 0.05f * Mathf.Sin(t * 2.4f + pv.Root.position.z), 0f);
                 if (pv.Stage == PlotStage.Ripe && !Paused) Glint(pv, dt);
             }
             UpdateTrip(dt);
@@ -507,7 +516,8 @@ namespace PawAI.Garden.View
                     float ph = pv.Phase[j];
                     float a = amp * stage * (Mathf.Sin(t * (1.3f + 0.9f * wind) + ph) * 0.7f + Mathf.Sin(t * 3.1f + ph * 1.7f) * 0.3f);
                     a += pv.Rustle * 9f * stage * Mathf.Sin(t * 26f + ph);   // bạn vừa chạm luống: cây rung
-                    float bx = 0f, bz = a + 4f * wind * stage;   // gió thổi theo trục X: cây ngả quanh trục Z
+                    float droop = pv.Wilt * (j % 2 == 0 ? 17f : -14f);   // khát nước: cây ngả nghiêng, xẹp xuống
+                    float bx = pv.Wilt * 9f, bz = a * (1f - 0.6f * pv.Wilt) + 4f * wind * stage + droop;   // gió thổi theo trục X: cây ngả quanh trục Z
                     if (near)
                     {
                         Vector3 d = Flat(p.position - petPos);
@@ -519,7 +529,7 @@ namespace PawAI.Garden.View
                             bx += d.z / m * push;
                         }
                     }
-                    Quaternion want = Quaternion.Euler(bx, p.localEulerAngles.y, bz);
+                    Quaternion want = Quaternion.Euler(bx, 0f, bz) * Quaternion.Euler(0f, pv.Yaw[j], 0f);
                     p.localRotation = Quaternion.Slerp(p.localRotation, want, 1f - Mathf.Exp(-dt * 8f));
                 }
             }
@@ -632,11 +642,20 @@ namespace PawAI.Garden.View
                     }
                 }
                 if (pv.Crop.GetComponent<PopIn>() == null) pv.Crop.localScale = Vector3.one;
-                if (stage == PlotStage.Growing)   // đang lớn: từng cây to dần tại chỗ (trước co cả hàng nên cây dồn về giữa luống)
+                // cây to dần liền mạch trong từng giai đoạn, từng cây tại chỗ; khát nước thì xẹp xuống
+                pv.Wilt = _farm.Wilt01(i);
+                pv.Moist = _farm.Moisture01(i);
+                if (stage > PlotStage.Seeded)
                 {
-                    float s = Mathf.Lerp(0.55f, 1f, Mathf.InverseLerp(0.5f, 1f, _farm.Progress01(i)));
-                    foreach (Transform p in pv.Plants) p.localScale = Vector3.one * s;
+                    pv.Scale = CropStages.Size(stage, _farm.Progress01(i));
+                    for (int j = 0; j < pv.Plants.Count; j++)
+                    {
+                        float own = pv.Scale * (1f + 0.07f * Mathf.Sin(pv.Phase[j] * 2.3f));   // mỗi cây to nhỏ hơi khác nhau
+                        pv.Plants[j].localScale = new Vector3(own * (1f + 0.06f * pv.Wilt), own * (1f - 0.3f * pv.Wilt), own * (1f + 0.06f * pv.Wilt));
+                    }
                 }
+                bool thirsty = stage != PlotStage.Empty && stage != PlotStage.Ripe && !_farm.IsWet(i);
+                if (pv.Drop.gameObject.activeSelf != thirsty) pv.Drop.gameObject.SetActive(thirsty);
                 bool pest = _farm.HasPest(i);
                 if (pest != pv.HasPest)
                 {
@@ -648,7 +667,7 @@ namespace PawAI.Garden.View
                 if (wet != pv.Wet || first)
                 {
                     pv.Wet = wet;
-                    if (first) SetSoak(pv, wet ? 1f : 0f);   // đang chơi thì đất ngấm nước dần (Update)
+                    if (first) SetSoak(pv, wet ? 0.35f + 0.65f * pv.Moist : 0f);   // đang chơi thì đất ngấm nước dần (Update)
                     if (pv.Bed != null) PropModels.Tint(pv.Bed, WetTint, whole: wet ? 1f : 0f);   // model luống: đất ướt sẫm lại
                 }
             }
@@ -663,16 +682,10 @@ namespace PawAI.Garden.View
 
         // ------------------------------------------------------------------ chạm
 
-        /// <summary>Chạm luống `plot` (0..) hoặc giỏ quả (-1).</summary>
+        /// <summary>Chạm luống `plot` (0..).</summary>
         public void Tap(int plot)
         {
-            if (Paused) return;
-            if (plot < 0)
-            {
-                TapBasket();
-                return;
-            }
-            if (plot >= _plots.Count) return;
+            if (Paused || plot < 0 || plot >= _plots.Count) return;
             _plots[plot].Rustle = 1f;
             Sfx.Play(SoundId.UiTap, 0.35f);
             PlotState p = _farm.Plot(plot);
@@ -704,9 +717,9 @@ namespace PawAI.Garden.View
                 Harvest(plot, def);
                 return;
             }
-            if (_farm.IsWet(plot))
+            if (!_farm.CanWater(plot))   // đất còn ẩm nhiều: xem cây lớn tới đâu
             {
-                GardenUi.Toast(def.Name + " đang lớn · chín sau " + Span(_farm.TimeToRipe(plot)) + " · đất còn ẩm, khô rồi tưới tiếp nhé", 3f);
+                ShowStatus(plot, def);
                 return;
             }
             if (AskPetWater != null && AskPetWater(plot))   // bé ngậm lá sen ra ao múc nước về tưới
@@ -718,8 +731,22 @@ namespace PawAI.Garden.View
             Tend(plot);
             Sfx.Play(SoundId.WaterPour, 0.45f);
             Refresh(false);
-            GardenUi.Toast("Đã tưới luống " + (plot + 1) + ": " + def.Name + " lớn nhanh gấp đôi trong " + Hours(_farm.Config.WaterHours) +
-                           " tới · chín sau " + Span(_farm.TimeToRipe(plot)), 3f);
+            GardenUi.Toast("Đã tưới luống " + (plot + 1) + " · đất ẩm " + Hours(_farm.Config.WaterHours) + " · " + def.Name + " chăm đều thì còn " + Span(_farm.TendedLeft(plot)), 3f);
+        }
+
+        private static readonly string[] MarkNames = { "Hạt", "Mầm", "Cây con", "Cây lớn", "Hoa", "Quả non", "Chín" }, CarrotMarks = { "Hạt", "Mầm", "Cây con", "Cây lớn", "Lá rậm", "Củ non", "Chín" };
+
+        /// <summary>Thẻ xem luống: cây tới giai đoạn nào, ngày thứ mấy, còn bao lâu, đất còn ẩm bao lâu.</summary>
+        private void ShowStatus(int plot, CropDef def)
+        {
+            float k = _farm.Progress01(plot), wet = _farm.Moisture01(plot);
+            var marks = new float[CropStages.Count];
+            for (int i = 0; i < marks.Length; i++) marks[i] = CropStages.Start((PlotStage)(i + 1));
+            string stage = CropStages.Name(def.Kind, _farm.Stage(plot));
+            GardenUi.ShowCrop(def.Name + " · luống " + (plot + 1), CropIcon(def.Kind), k, marks, def.Kind == CropKind.Carrot ? CarrotMarks : MarkNames,
+                              char.ToUpper(stage[0]) + stage.Substring(1) + (def.Days > 1 ? " · ngày " + Mathf.Min(def.Days, 1 + Mathf.FloorToInt(k * def.Days)) + "/" + def.Days : ""),
+                              "Chăm đều thì chín sau " + Span(_farm.TendedLeft(plot)), wet, "Đất còn ẩm " + Hours(wet * _farm.Config.WaterHours) + " nữa",
+                              "Đất khô thì cây gần như ngừng lớn. Chín được " + def.Yield + " quả: " + def.Effect + ".");
         }
 
         private void AskPlant(int plot)
@@ -744,7 +771,7 @@ namespace PawAI.Garden.View
             {
                 CropDef d = _farm.Def(k);
                 int n = _farm.Seeds(k);
-                labels.Add(n > 0 ? "Gieo " + d.Name + " · còn " + n + " hạt · chín sau " + GrowText(d, _farm.Config) + " · " + d.Effect
+                labels.Add(n > 0 ? "Gieo " + d.Name + " · còn " + n + " hạt · " + GrowText(d) + " · " + d.Effect
                                  : d.Name + " · hết hạt");
                 enabled.Add(n > 0);
                 kinds.Add(k);
@@ -758,7 +785,7 @@ namespace PawAI.Garden.View
             labels.Add("Thôi");
             enabled.Add(true);
             GardenUi.ShowChoice("Luống " + (plot + 1) + " đang trống",
-                                "Chọn hạt để gieo (gieo xong là tưới luôn). Tưới đều thì cây lớn nhanh gấp đôi.",
+                                "Chọn hạt để gieo, gieo xong là tưới luôn. Nhớ tưới sáng, chiều, tối: đất khô thì cây gần như ngừng lớn.",
                                 labels.ToArray(), i =>
                                 {
                                     if (i < kinds.Count) Plant(plot, kinds[i]);
@@ -778,7 +805,7 @@ namespace PawAI.Garden.View
             Sfx.Play(SoundId.Dig, 0.45f);
             Refresh(false);
             CropDef d = _farm.Def(kind);
-            GardenUi.Toast("Đã gieo " + d.Name + " ở luống " + (plot + 1) + " · chín sau " + Span(_farm.TimeToRipe(plot)) + " · đất khô thì chạm để tưới", 3.5f);
+            GardenUi.Toast("Đã gieo " + d.Name + " ở luống " + (plot + 1) + " · chăm đều thì chín sau " + Span(_farm.TendedLeft(plot)) + " · thấy giọt nước là chạm để tưới", 3.5f);
         }
 
         private void Harvest(int plot, CropDef def)
@@ -786,7 +813,7 @@ namespace PawAI.Garden.View
             FarmResult r = _farm.Harvest(plot, out int count);
             if (r == FarmResult.BasketFull)
             {
-                GardenUi.Toast("Giỏ đầy " + def.Name + " rồi, cho bé ăn bớt nhé (chạm giỏ cạnh chòi ăn)");
+                GardenUi.Toast("Giỏ đầy " + def.Name + " rồi, cho bé ăn bớt nhé (chạm giỏ cạnh khay ăn)");
                 return;
             }
             if (r != FarmResult.Ok) return;
@@ -800,7 +827,7 @@ namespace PawAI.Garden.View
             Refresh(false);
             PetController pet = _pet();
             if (pet != null && pet.IsFree && Vector3.Distance(pet.transform.position, _plots[plot].Root.position) < 10f) pet.Cheer(1);
-            GardenUi.Toast("+" + count + " " + def.Name + " vào giỏ quả cạnh chòi ăn · chạm giỏ để cho bé ăn", 3f);
+            GardenUi.Toast("+" + count + " " + def.Name + " vào giỏ cạnh khay ăn · chạm khay hoặc giỏ để cho bé ăn", 3f);
         }
 
         /// <summary>Bé đang thức thì chạy ra đứng sau luống (mặt nhìn về camera) cúi xuống chăm cây; đang ngủ thì để bé ngủ.</summary>
@@ -814,48 +841,38 @@ namespace PawAI.Garden.View
             pet.MoveTo(_tripStand);
         }
 
-        private void TapBasket()
+        /// <summary>Icon màu của quả.</summary>
+        public static UiIcon CropIcon(CropKind k) =>
+            k == CropKind.Carrot ? UiIcon.Carrot : k == CropKind.Blueberry ? UiIcon.Blueberry : k == CropKind.Pumpkin ? UiIcon.Pumpkin : UiIcon.Strawberry;
+
+        /// <summary>
+        /// Phần "trong giỏ quả" của thẻ cho ăn (router ghép dưới các món trong túi): mỗi loại quả đang có 1 ô, có bếp thì thêm ô nấu món / món đã nấu.
+        /// </summary>
+        public List<FeedOption> FeedOptions()
         {
-            Sfx.Play(SoundId.UiTap, 0.35f);
-            int dishes = _kitchen != null ? _kitchen.BoxTotal : 0;
-            if (_farm.BasketTotal <= 0 && dishes <= 0)
-            {
-                GardenUi.Toast("Giỏ quả trống · hái quả ở vườn rau trước chòi ăn (chạm luống có ánh lấp lánh)", 3f);
-                return;
-            }
-            var labels = new List<string>();
-            var enabled = new List<bool>();
-            var actions = new List<Action>();
+            var o = new List<FeedOption>();
             foreach (CropKind k in FarmService.Kinds)
             {
                 int n = _farm.InBasket(k);
                 if (n <= 0) continue;
-                CropDef d = _farm.Def(k);
-                bool ok = _farm.CanEat(k, out string why);
-                labels.Add(d.Name + " ×" + n + " · " + d.Effect + (ok ? "" : " (" + why + ")"));
-                enabled.Add(ok);
                 CropKind kind = k;
-                actions.Add(() => StartEat(kind));
+                o.Add(new FeedOption { Name = _farm.Def(k).Name + " · còn " + n, Sub = FruitEffect(k), Icon = CropIcon(k), Pick = () => ServeFruit(kind) });
             }
-            if (_kitchen != null)   // bếp nhỏ (Phase 13.4)
-            {
-                bool can = _kitchen.CanCookAny;
-                labels.Add("Nấu món (2 quả → 1 món) · sổ công thức " + _kitchen.KnownCount + "/" + DishBook.Count + (can ? "" : " (cần 2 quả)"));
-                enabled.Add(can);
-                actions.Add(AskCookFirst);
-                if (dishes > 0)
-                {
-                    labels.Add("Hộp món · " + dishes + " phần đã nấu");
-                    enabled.Add(true);
-                    actions.Add(ShowDishes);
-                }
-            }
-            labels.Add("Thôi");
-            enabled.Add(true);
-            actions.Add(null);
-            string body = _kitchen != null ? "Chọn quả cho bé ăn ngay, hoặc nấu 2 quả thành 1 món (no + vui hơn, mỗi bé có 1 món khoái)."
-                                           : "Chọn quả cho bé ăn: bé sẽ chạy ra giỏ ăn ngay.";
-            GardenUi.ShowChoice("Giỏ quả", body, labels.ToArray(), i => actions[i]?.Invoke(), enabled.ToArray());
+            if (_kitchen == null) return o;
+            if (_kitchen.CanCookAny)
+                o.Add(new FeedOption { Name = "Nấu món", Sub = "2 quả thành 1 món · đã biết " + _kitchen.KnownCount + "/" + DishBook.Count, Icon = UiIcon.Flame, Pick = AskCookFirst });
+            if (_kitchen.BoxTotal > 0)
+                o.Add(new FeedOption { Name = "Hộp món · còn " + _kitchen.BoxTotal, Sub = "Món đã nấu, no và vui hơn quả", Icon = UiIcon.Bowl, Pick = ShowDishes });
+            return o;
+        }
+
+        /// <summary>Tác dụng của quả; quả bổ thì kèm đã tăng được bao nhiêu.</summary>
+        private string FruitEffect(CropKind k)
+        {
+            CropDef d = _farm.Def(k);
+            string s = char.ToUpper(d.Effect[0]) + d.Effect.Substring(1);
+            if (!d.Tonic) return s;
+            return _farm.TonicFull ? "No lâu · Máu và Công đã tăng tối đa" : s + " (đã +" + _farm.TonicPercent + "%)";
         }
 
         // ------------------------------------------------------------------ bếp (Phase 13.4)
@@ -954,45 +971,59 @@ namespace PawAI.Garden.View
             }
             labels.Add("Thôi");
             enabled.Add(true);
-            GardenUi.ShowChoice("Hộp món", "Chọn món cho bé ăn: bé chạy ra giỏ ăn ngay.", labels.ToArray(), i =>
+            GardenUi.ShowChoice("Hộp món", "Chọn món cho bé ăn: món bày vào khay, bé ra ăn ngay.", labels.ToArray(), i =>
             {
                 if (i < kinds.Count) StartDish(kinds[i]);
             }, enabled.ToArray());
         }
 
+        /// <summary>Bày món vào khay ăn trước nhà gỗ (25/12: quả, món nấu và đồ ăn mua ở quầy đều ăn ở 1 chỗ này).</summary>
+        private static Vector3 Tray(PetController pet) => GardenBuilder.TrayFloor ?? pet.transform.position + pet.transform.forward * 0.7f;
+
+        private bool Busy(PetController pet, string why)
+        {
+            if (pet != null && pet.InMeal) GardenUi.Toast("Bé đang ăn dở, chờ bé ăn xong nhé", 2f);
+            else if (pet == null || why != null) GardenUi.Toast(why == "bé no rồi" ? "Bé no căng bụng rồi, lát nữa hẵng ăn nhé" : "Bé chưa ăn được: " + (pet == null ? "chưa có bé" : why), 2.4f);
+            else return false;
+            return true;
+        }
+
         private void StartDish(DishKind dish)
         {
             PetController pet = _pet();
-            bool can = _kitchen.CanServe(dish, out string why);
-            if (pet == null || !can)
+            _kitchen.CanServe(dish, out string why);
+            if (Busy(pet, why)) return;
+            if (_kitchen.Serve(dish) != CareResult.Ok)
             {
-                GardenUi.Toast("Bé chưa ăn được: " + (pet == null ? "chưa có bé" : why));
+                pet.Refuse();
                 return;
             }
-            _trip = Trip.Dish;
-            _tripDish = dish;
-            _tripStand = _layout.FarmBasketStand.ToGarden();
-            _tripLeft = 15f;
-            pet.MoveTo(_tripStand);
+            pet.ServeMeal(FoodKind.Dish, Tray(pet), Prim.Hex(PetTalkView.DishColor((int)dish)));   // món múc ra tô, bé ăn từ từ
+            DishDef def = _kitchen.Def(dish);
+            GardenUi.Toast("Bé ăn " + def.Name + ": " + def.Effect + "!", 2.6f);
         }
 
-        private void StartEat(CropKind kind)
+        private void ServeFruit(CropKind kind)
         {
             PetController pet = _pet();
-            bool can = _farm.CanEat(kind, out string why);
-            if (pet == null || !can)
+            _farm.CanEat(kind, out string why);
+            if (Busy(pet, why)) return;
+            int had = _farm.TonicPercent;
+            if (_farm.Eat(kind) != CareResult.Ok)
             {
-                GardenUi.Toast("Bé chưa ăn được: " + (pet == null ? "chưa có bé" : why));
+                pet.Refuse();
                 return;
             }
-            _trip = Trip.Eat;
-            _tripCrop = kind;
-            _tripStand = _layout.FarmBasketStand.ToGarden();
-            _tripLeft = 15f;
-            pet.MoveTo(_tripStand);
+            pet.ServeMeal(FoodKind.Fruit, Tray(pet), FruitColors[(int)kind], fruit: PropCatalog.CropSlot(kind));   // quả bày ra đĩa trong khay, bé cắn từng miếng
+            Refresh(false);
+            CropDef def = _farm.Def(kind);
+            int now = _farm.TonicPercent;
+            GardenUi.Toast(def.Tonic && now > had ? "Bé ăn " + def.Name + ": Máu và Công tăng hẳn, tổng cộng +" + now + "%" + (_farm.TonicFull ? " (tối đa)" : "")
+                         : def.Tonic ? "Bé ăn " + def.Name + ": no lâu lắm · Máu và Công đã tăng tối đa"
+                         : "Bé ăn " + def.Name + ": " + def.Effect + "!", 3f);
         }
 
-        /// <summary>Bé chạy tới chỗ đứng: tới nơi thì cúi chăm cây / ăn quả; bạn bảo bé đi chỗ khác thì thôi.</summary>
+        /// <summary>Bé chạy tới chỗ đứng: tới nơi thì cúi chăm cây; bạn bảo bé đi chỗ khác thì thôi.</summary>
         private void UpdateTrip(float dt)
         {
             if (_trip == Trip.None) return;
@@ -1005,81 +1036,19 @@ namespace PawAI.Garden.View
             }
             float d = Vector3.Distance(Flat(pet.transform.position), Flat(_tripStand));
             if (d > 0.9f && pet.IsGoingTo(_tripStand, 0.5f)) return;   // còn đang chạy tới
-            Trip trip = _trip;
             _trip = Trip.None;
-            if (d > 1.6f) return;   // bé được bảo đi chỗ khác
-            if (trip == Trip.Tend)
-            {
-                pet.Avatar?.PlayEat();   // cúi xuống luống
-                return;
-            }
-            if (trip == Trip.Dish)
-            {
-                ServeDish(pet);
-                return;
-            }
-            if (pet.InMeal)
-            {
-                GardenUi.Toast("Bé đang ăn dở, chờ bé ăn xong nhé", 2f);
-                return;
-            }
-            CareResult r = _farm.Eat(_tripCrop);
-            CropDef def = _farm.Def(_tripCrop);
-            if (r == CareResult.Ok)
-            {
-                // Dat 16/12: quả cắt miếng bày ra đĩa dưới đất, bé cắn từng miếng (bữa ăn từ từ)
-                pet.ServeMeal(FoodKind.Fruit, MealSpot(pet), FruitColors[(int)_tripCrop], fruit: PropCatalog.CropSlot(_tripCrop));
-                Refresh(false);
-                GardenUi.Toast("Bé ăn " + def.Name + ": " + def.Effect + "!", 2.5f);
-            }
-            else
-            {
-                pet.Refuse();
-                _farm.CanEat(_tripCrop, out string why);
-                GardenUi.Toast("Bé chưa ăn được: " + (why ?? "bé không muốn ăn"));
-            }
-        }
-
-        private void ServeDish(PetController pet)
-        {
-            DishDef def = _kitchen.Def(_tripDish);
-            if (pet.InMeal)
-            {
-                GardenUi.Toast("Bé đang ăn dở, chờ bé ăn xong nhé", 2f);
-                return;
-            }
-            if (_kitchen.Serve(_tripDish) == CareResult.Ok)
-            {
-                Color dish = Prim.Hex(PetTalkView.DishColor((int)_tripDish));
-                pet.ServeMeal(FoodKind.Dish, MealSpot(pet), dish);   // Dat 16/12: món múc ra tô dưới đất, bé ăn từ từ
-                GardenUi.Toast("Bé ăn " + def.Name + ": " + def.Effect + "!", 2.6f);
-                return;
-            }
-            pet.Refuse();
-            _kitchen.CanServe(_tripDish, out string why);
-            GardenUi.Toast("Bé chưa ăn được: " + (why ?? "bé không muốn ăn"));
+            if (d <= 1.6f) pet.Avatar?.PlayEat();   // tới nơi: cúi xuống luống (xa hơn = bạn đã bảo bé đi chỗ khác)
         }
 
         private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
 
-        /// <summary>Chỗ đặt đĩa / tô trên đất giữa bé và giỏ quả.</summary>
-        private Vector3 MealSpot(PetController pet)
-        {
-            Vector3 p = pet.transform.position, b = _basket.position;
-            Vector3 d = Flat(b - p);
-            Vector3 at = p + (d.sqrMagnitude > 1e-4f ? d.normalized : pet.transform.forward) * 0.65f;
-            at.y = p.y;
-            return at;
-        }
-
-        /// <summary>"45 phút", "1 giờ 20 phút", "chưa tới 1 phút" (thời gian còn lại).</summary>
+        /// <summary>"45 phút", "1 giờ 20 phút", "4 ngày 6 giờ", "chưa tới 1 phút" (thời gian còn lại).</summary>
         private static string Span(TimeSpan? left) => left.HasValue ? Minutes(left.Value.TotalMinutes) : "?";
 
         public static string Hours(float hours) => Minutes(hours * 60.0);
 
-        /// <summary>"3 giờ (tưới đều: 1 giờ 30 phút)".</summary>
-        public static string GrowText(CropDef d, FarmConfig c) =>
-            Hours(d.GrowHours) + " (tưới đều: " + Hours(d.GrowHours / Mathf.Max(1f, c.WaterSpeed)) + ")";
+        /// <summary>"chín sau 7 ngày".</summary>
+        public static string GrowText(CropDef d) => "chín sau " + d.Days + " ngày";
 
         private static string Minutes(double minutes)
         {
@@ -1087,7 +1056,9 @@ namespace PawAI.Garden.View
             int m = (int)Math.Round(minutes);
             if (m < 60) return m + " phút";
             int h = m / 60, rest = m % 60;
-            return h + " giờ" + (rest > 0 ? " " + rest + " phút" : "");
+            if (h < 24) return h + " giờ" + (rest > 0 && h < 6 ? " " + rest + " phút" : "");
+            int d = h / 24, more = h % 24;
+            return d + " ngày" + (more > 0 ? " " + more + " giờ" : "");
         }
     }
 

@@ -308,6 +308,7 @@ namespace PawAI.Garden.View
             {
                 _router.FarmTapped = i => _farm.Tap(i);
                 _router.FarmAt = _farm.PlotAt;
+                _router.MoreFood = _farm.FeedOptions;   // 25/12: khay + giỏ quả là 1 chỗ cho ăn
             }
             _router.Tips = s.TryGet(out TipService tips) ? tips : null;
             _router.Tricks = Features.Tricks && s.TryGet(out TrickService trickSvc) ? trickSvc : null;   // chạm giữ bé + vuốt mũi tên = bảo bé làm trò (Phase 15.2)
@@ -365,7 +366,7 @@ namespace PawAI.Garden.View
                       "chạm quầy hàng (trước bên trái) = mua đồ ăn, thuốc, pháo hoa · chạm hòm thư (cạnh cổng vườn) = quà mỗi ngày · " +
                       "vuốt bóng = ném cho bé nhặt · kéo cần lông vũ = bé vồ · chạm máy bong bóng = thổi · " +
                       "chạm ghế = bé ra ngồi · chạm đèn lồng = lấp lánh · chạm cối xay gió = bé ăn bánh · chạm vòm hoa = gọi bướm · " +
-                      "chạm luống rau = gieo / tưới / hái · chạm giỏ quả (cạnh chòi ăn) = cho bé ăn quả · " +
+                      "chạm luống rau = gieo / tưới / hái · chạm khay ăn hoặc giỏ quả cạnh khay = cho bé ăn · " +
                       "trời sáng / tối theo giờ máy (" + cycle.Phase + ", " + cycle.Hour.ToString("0.0") + " giờ)");
         }
 

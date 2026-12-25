@@ -53,6 +53,15 @@ namespace PawAI.Garden.View
     {
         public static void Toast(string text, float seconds = 2f) { }
         public static void ShowChoice(string title, string body, string[] labels, Action<int> pick, bool[] enabled = null) { }
+        public static void ShowCrop(string title, PawAI.Core.Unity.UiIcon icon, float grown, float[] marks, string[] names, string now, string left, float moisture, string soil, string note) { }
+    }
+
+    /// <summary>Món thêm trên thẻ cho ăn (thật ở GardenInputRouter.cs, không biên dịch ở đây).</summary>
+    public sealed class FeedOption
+    {
+        public string Name, Sub;
+        public PawAI.Core.Unity.UiIcon Icon;
+        public Action Pick;
     }
 
     public static class PetTalkView { public static string DishColor(int i) => "#FFFFFF"; }
@@ -82,6 +91,12 @@ namespace PawAI.Garden.View
             return tm;
         }
     }
+}
+
+namespace PawAI.Core.Unity
+{
+    /// <summary>Tên icon mà mã vườn nhắc tới (ảnh vườn không vẽ giao diện).</summary>
+    public enum UiIcon { Flame, Bowl, Strawberry, Carrot, Blueberry, Pumpkin }
 }
 
 namespace UnityEngine.Rendering.Universal

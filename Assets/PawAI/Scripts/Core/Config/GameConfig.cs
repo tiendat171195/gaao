@@ -354,6 +354,11 @@ namespace PawAI.Core
         public float FormBonus = 0.25f;
         public float ShadowCritBonus = 10f;
 
+        /// <summary>25/12 (Dat: "cây 7 ngày cho tác dụng về chỉ số"): mỗi quả bí ngô bé ăn tăng hẳn Máu + Công 1%, cộng tối đa 10 quả (+10%, chưa bằng nửa
+        /// thưởng dạng Adult) nên người chăm vườn được lợi mà trận đấu vẫn do tay chơi quyết định.</summary>
+        public float TonicStep = 0.01f;
+        public int TonicMax = 10;
+
         // Lực chiến = 0.25·HP + 2·ATK + 1.5·DEF + 1.5·SPD + 10·Crit%
         public float PowerHp = 0.25f;
         public float PowerAtk = 2f;

@@ -78,6 +78,12 @@ namespace UiPreview
                 new[] { "Đánh tiếp: 1-3 Nấm Con · vừa sức", "1. Rừng Nấm · ★ 12/18", "2. Hồ Sương · ★ 0/18 (khóa)", "3. Đồi Đá Cổ · ★ 0/18 (khóa)", "Sổ tay quái rừng · đã gặp 4 loài", "Thôi" }, i => { }, new[] { true, true, false, false, true, true }, new[] { UiIcon.Sword, UiIcon.Pin, UiIcon.Pin, UiIcon.Pin, UiIcon.Book, UiIcon.Close }));
             Garden("vuon_khay", h => GardenUi.ShowTiles("Khay đồ ăn", "Chọn món đổ vào khay cho Mochi", new[] { "Hạt", "Cá", "Táo", "Sữa" },
                 new[] { "Còn 4 bát\nNo vừa", "Hết rồi\nMua ở quầy", "Còn 1 quả\nNgọt, vui thêm", "Còn 2 chén\nĐỡ khát" }, new[] { UiIcon.Bowl, UiIcon.Fish, UiIcon.Apple, UiIcon.Milk }, i => { }, 3, "Bé đang khát"));
+            Garden("vuon_choan", h => GardenUi.ShowTiles("Cho bé ăn", "Bé ăn từ tốn, vừa ăn vừa ngó bạn. Bé đang khát: cho uống sữa, hoặc để bé tự ra hồ uống nước.",
+                new[] { "Hạt · còn 4", "Cá · hết", "Táo · còn 1", "Sữa · còn 2", "Pate · còn 1", "Dâu tây · còn 4", "Cà rốt · còn 6", "Việt quất · còn 8", "Bí ngô · còn 3" },
+                new[] { "No vừa", "No lâu, bé thích", "Ngọt, vui thêm", "Đỡ khát", "No và khỏe", "Ngọt lịm: bé vui hẳn", "Giòn rụm: bé khỏe khoắn (+năng lượng)", "Bé nhanh nhẹn (tập Tốc độ)", "No lâu, tăng hẳn 1% Máu và Công (đã +3%)" },
+                new[] { UiIcon.Kibble, UiIcon.Fish, UiIcon.Apple, UiIcon.Milk, UiIcon.Pate, UiIcon.Strawberry, UiIcon.Carrot, UiIcon.Blueberry, UiIcon.Pumpkin }, i => { }, 3, "Bé đang khát", 5, "Trong giỏ quả"));
+            Garden("vuon_luong", h => GardenUi.ShowCrop("Bí ngô · luống 1", UiIcon.Pumpkin, 0.62f, new[] { 0f, 0.08f, 0.22f, 0.4f, 0.58f, 0.78f, 1f }, new[] { "Hạt", "Mầm", "Cây con", "Cây lớn", "Hoa", "Quả non", "Chín" },
+                "Đang ra hoa · ngày 5/7", "Chăm đều thì chín sau 2 ngày 16 giờ", 0.7f, "Đất còn ẩm 5 giờ 36 phút nữa", "Đất khô thì cây gần như ngừng lớn. Chín được 3 quả: no lâu, tăng hẳn 1% Máu và Công."));
             Garden("vuon_chat", h => GardenUi.OpenChat("Mochi", () => new[] { "Bạn: Hôm nay con thích gì?", "Mochi: Con thích nằm cạnh hồ sen nghe nước chảy.", "Bạn: Lát nữa mình đi dạo nhé", "Mochi: Đi luôn được không ạ?" }, () => true, t => { }, new[] { "Mochi ơi", "Lại đây", "Ngồi xuống", "Meo meo", "Ngoan quá", "Chơi nhé" }));
             Garden("vuon_ten", h => GardenUi.AskName("Đặt tên cho bé nhé", t => { }));
             Garden("vuon_uoc", h =>
@@ -93,7 +99,7 @@ namespace UiPreview
             Garden("vuon_bao", h =>
             {
                 GardenUi.ShowPage("Trang nhật ký của Mochi", "Thứ Sáu 25/12 · trời nắng", "Sáng nay bạn tới sớm hơn mọi hôm. Mình được ăn cá rồi ra bãi cát cào một cái hố thật to, xong lấp lại cho đẹp. Chiều gió mát, mình nằm cạnh hồ sen ngủ quên lúc nào không biết.");
-                GardenUi.Tip("Chạm luống có sâu thì bé chạy ra vồ. Tưới đều cây lớn nhanh gấp đôi.");
+                GardenUi.Tip("Chạm luống có sâu thì bé chạy ra vồ. Thấy giọt nước là luống đang khát.");
             });
             Garden("vuon_toast", h => { GardenUi.Toast("+5 bát hạt vào túi · -20 Coin · còn 1230 Coin", 9f); h.SetAi("Đang tải bộ não AI 42%", 0.42f); });
             string[] tabs = { "Tình thân", "Chỉ số", "Nhật ký", "Thói quen" };

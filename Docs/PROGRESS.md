@@ -1437,3 +1437,11 @@
   - **Bong bóng:** model `Toy_BubbleMachine` (`garden_build.py`), shader `PawAI/Bubble` trong suốt loang màu, bong bóng nối nhau bay ra từ miệng loa.
   - **Bảng chỉ đường:** đã bỏ hẳn (Dat, chiều 24/12: "bỏ cái bảng ngay đấu trường đi"). Chạm cổng hoặc hình nộm vẫn mở sảnh.
   - Test: 1505 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck 0 lỗi. Chưa chạy trong Unity thật; shader `PawAIBubble` chưa biên dịch thử (không có trình biên dịch shader ở máy làm việc), lỗi thì game tự dùng quả cầu xanh như cũ.
+- **25/12/2026 — Cây 1 / 3 / 5 / 7 ngày, thấy rõ cây lớn, 1 chỗ cho ăn** (Dat: "trồng cây lâu hơn, tùy cây, từ 1 3 5 7 ngày, cây 7 ngày cho tác dụng về chỉ số… cho thấy rõ quá trình lớn lên… phải chăm tưới nước hơn… lỗi UI phần dĩa trên khay… gộp thành 1 chỗ cho ăn thôi"; GDD G24):
+  - **Thời gian:** dâu 1, cà rốt 3, việt quất 5, bí ngô 7 ngày. Ẩm = đúng tốc độ, khô = 1/4. Tưới 1 lần ẩm 8 giờ. Sâu 1 / 3 / 5 / 7 lần mỗi vụ.
+  - **Bí ngô:** mỗi quả +1% Máu và Công vĩnh viễn, tối đa +10% mỗi bé.
+  - **Dáng cây:** 7 giai đoạn, khát thì rũ lá + giọt nước báo, thẻ tình trạng luống.
+  - **Lỗi đĩa trên khay:** `TrayDishInset` cộng cứng 0,22 m trong khi đĩa rộng 0,5 m, mép đĩa ra tới 0,47 m còn lòng khay chỉ 0,43 m nên đâm xuyên vành; lúc bé ăn vội còn đẩy đĩa thêm 12 cm. Giờ `TraySpot` tính theo cỡ đĩa thật và cú đẩy bị giữ trong lòng khay; khay rộng 1,1 m.
+  - **1 chỗ cho ăn:** giỏ quả về sát khay, chạm giỏ hay khay ra cùng 1 thẻ. Chậu hoa dời xuống, hoa cỏ không mọc trong khay / giỏ.
+  - **Kinh tế:** 3 luống gieo được ít hơn nên tăng số quả mỗi vụ; `ShopTests.Forecast` vẫn trong khoảng.
+  - Thử chạm: `Tools/GardenShot -tap` bắn tia thật từ camera vào mọi collider, khay và giỏ trúng hết, 6 / 1152 điểm trượt ở ngọn cây đầu luống lúc máy quay thấp. `UiTapTests` có thẻ cho ăn và thẻ luống. Chưa chạy trong Unity thật.

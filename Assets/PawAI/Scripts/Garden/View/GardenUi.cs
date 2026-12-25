@@ -252,19 +252,24 @@ namespace PawAI.Garden.View
 
         /// <summary>
         /// Thẻ chọn dạng ô vuông 2 cột (17/12, khay đồ ăn: Dat "bấm vào chọn fill món gì, chứ không kéo thả nữa, khó chọn"):
-        /// mỗi ô = icon to trong đĩa + tên đậm + 2 dòng mô tả. Ô `highlight` có viền vàng + nhãn nhỏ `highlightTag` (vd "Bé đang khát").
+        /// mỗi ô = icon to trong đĩa + tên đậm + 2 dòng mô tả. Mọi ô cùng 1 màu giấy; ô `highlight` chỉ có thêm nhãn nhỏ `highlightTag` (vd "Bé đang khát").
         /// Đầu thẻ giống <see cref="ShowChoice"/> (đĩa icon + tiêu đề + nút X). Chọn ô thì thẻ đóng rồi `chosen` nhận chỉ số; bấm X: -1.
         /// </summary>
         public static void ShowTiles(string title, string body, string[] names, string[] subs, UiIcon[] icons, Action<int> chosen,
-                                     int highlight = -1, string highlightTag = null)
+                                     int highlight = -1, string highlightTag = null, int split = -1, string splitTitle = null)
         {
             int n = names.Length;
-            const float W = 960f, Pad = 44f, TileH = 244f, Gap = 22f;
+            int cols = n > 6 ? 3 : 2;   // nhiều món: 3 cột, icon nằm trên chữ
+            bool tall = cols == 3;
+            const float W = 960f, Pad = 44f, Gap = 22f, SplitH = 62f;
+            float TileH = tall ? 256f : 244f;
+            bool cut = split > 0 && split < n;   // nhóm thứ 2 (từ ô `split`) nằm dưới 1 dòng tên nhóm
+            int first = cut ? split : n;
             float bodyW = W - Pad * 2f;
             float bodyH = string.IsNullOrEmpty(body) ? 0f : Mathf.Clamp(Lines(body, 32, bodyW) * 32f * 1.36f + 10f, 44f, 300f);
             float head = HeadH + (bodyH > 0f ? bodyH + 18f : 0f);
-            int lines = (n + 1) / 2;
-            float gridH = lines * TileH + (lines - 1) * Gap;
+            int upper = (first + cols - 1) / cols, lines = upper + (n - first + cols - 1) / cols;
+            float gridH = lines * TileH + (lines - 1) * Gap + (cut ? SplitH : 0f);
             float h = head + gridH + Pad, top = h * 0.5f;
             RectTransform area = Bubble("Tiles");
             if (area == null) return;
@@ -281,38 +286,47 @@ namespace PawAI.Garden.View
                 b.lineSpacing = 1f;
                 Box(b, new Vector2(0f, top - HeadH - bodyH * 0.5f), new Vector2(bodyW, bodyH));
             }
-            float tileW = (bodyW - Gap) * 0.5f;
+            float tileW = (bodyW - Gap * (cols - 1)) / cols;
+            if (cut)
+            {
+                Text s = Ui.Label(card, splitTitle ?? "", 34, UiTheme.InkAccent, TextAnchor.MiddleLeft, true);
+                Box(s, new Vector2(0f, top - head - upper * (TileH + Gap) + Gap * 0.5f - SplitH * 0.5f), new Vector2(bodyW - 12f, SplitH));
+            }
             for (int i = 0; i < n; i++)
             {
-                int index = i, col = i % 2, rowI = i / 2;
+                bool low = i >= first;
+                int index = i, at = low ? i - first : i, count = low ? n - first : first, col = at % cols, rowI = at / cols;
                 bool hot = i == highlight;
-                float cx = (col == 0 ? -1f : 1f) * (tileW + Gap) * 0.5f;
-                if (n % 2 == 1 && i == n - 1) cx = 0f;   // ô lẻ cuối nằm giữa
-                float cy = top - head - TileH * 0.5f - rowI * (TileH + Gap);
+                int inRow = Mathf.Min(cols, count - rowI * cols);   // hàng cuối thiếu ô: canh giữa
+                float cx = (col - (inRow - 1) * 0.5f) * (tileW + Gap);
+                float cy = top - head - TileH * 0.5f - (rowI + (low ? upper : 0)) * (TileH + Gap) - (low ? SplitH : 0f);
                 RectTransform root = Ui.Node(card, "Tile");
                 Ui.Place(root, new Vector2(0.5f, 0.5f), new Vector2(cx, cy), new Vector2(tileW, TileH));
-                Image edge = Ui.Rounded(root, hot ? UiTheme.AccentDeep : UiTheme.Side(UiStyle.Light), 38f, "Edge");
+                Image edge = Ui.Rounded(root, Prim.Hex("#CDA36C"), 38f, "Edge");   // món gợi ý chỉ gắn nhãn, không tô khác màu (Dat 25/12)
                 Ui.Stretch(edge.rectTransform);
                 edge.raycastTarget = true;
-                Image face = Ui.Rounded(root, hot ? Prim.Hex("#FFE3A3") : UiTheme.Card, 34f, "Face");
+                Image face = Ui.Rounded(root, UiTheme.Card, 34f, "Face");
                 face.sprite = UiSprites.Bevel();
                 Ui.Stretch(face.rectTransform, 4f, 9f, 4f, 4f);
-                Ui.Disc(face.rectTransform, icons != null && i < icons.Length ? icons[i] : UiIcon.Paw, 100f, new Vector2(0f, 1f), new Vector2(26f + 56f, -22f - 52f), hot);
-                Text name = Ui.Fit(Ui.Label(face.rectTransform, names[i], 42, UiTheme.Ink, TextAnchor.MiddleLeft, true), 24);
+                Ui.Disc(face.rectTransform, icons != null && i < icons.Length ? icons[i] : UiIcon.Paw, tall ? 84f : 100f, new Vector2(tall ? 0.5f : 0f, 1f), new Vector2(tall ? 0f : 26f + 56f, tall ? -62f : -22f - 52f));
+                Text name = Ui.Fit(Ui.Label(face.rectTransform, names[i], tall ? 36 : 42, UiTheme.Ink, tall ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft, true), 22);
                 bool tagged = hot && !string.IsNullOrEmpty(highlightTag);
-                Ui.Place(name.rectTransform, new Vector2(0f, 1f), new Vector2(26f + 112f + 22f + (tileW - 190f) * 0.5f, tagged ? -62f : -82f), new Vector2(tileW - 190f, 70f));
+                if (tall) Ui.Place(name.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -142f), new Vector2(tileW - 28f, 46f));
+                else Ui.Place(name.rectTransform, new Vector2(0f, 1f), new Vector2(26f + 112f + 22f + (tileW - 190f) * 0.5f, tagged ? -62f : -82f), new Vector2(tileW - 190f, 70f));
                 if (tagged)
                 {
-                    Image tagBack = Ui.Pill(face.rectTransform, new Vector2(Mathf.Clamp(highlightTag.Length * 15f + 36f, 120f, tileW - 180f), 40f), UiTheme.Leaf, "Tag");
-                    Ui.Place(tagBack.rectTransform, new Vector2(0f, 1f), new Vector2(26f + 112f + 22f + tagBack.rectTransform.sizeDelta.x * 0.5f, -26f - 112f + 18f), tagBack.rectTransform.sizeDelta);
+                    Image tagBack = Ui.Pill(face.rectTransform, new Vector2(Mathf.Clamp(highlightTag.Length * 15f + 36f, 120f, tileW - (tall ? 24f : 180f)), 40f), UiTheme.Leaf, "Tag");
+                    if (tall) Ui.Place(tagBack.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, 2f), tagBack.rectTransform.sizeDelta);   // ô dọc: nhãn gắn ở mép trên
+                    else Ui.Place(tagBack.rectTransform, new Vector2(0f, 1f), new Vector2(26f + 112f + 22f + tagBack.rectTransform.sizeDelta.x * 0.5f, -26f - 112f + 18f), tagBack.rectTransform.sizeDelta);
                     Text tag = Ui.Fit(Ui.Label(tagBack.rectTransform, highlightTag, 24, UiTheme.TextOn(UiStyle.Mint), TextAnchor.MiddleCenter, true), 16);
                     Ui.Stretch(tag.rectTransform, 12f, 0f, 12f, 0f);
                 }
                 if (subs != null && i < subs.Length && !string.IsNullOrEmpty(subs[i]))
                 {
-                    Text sub = Ui.Fit(Ui.Label(face.rectTransform, subs[i], 28, UiTheme.InkSoft, TextAnchor.UpperLeft), 18);
+                    Text sub = Ui.Fit(Ui.Label(face.rectTransform, subs[i], tall ? 25 : 28, UiTheme.InkSoft, tall ? TextAnchor.UpperCenter : TextAnchor.UpperLeft), 18);
                     sub.lineSpacing = 1f;
-                    Ui.Stretch(sub.rectTransform, 30f, 12f, 20f, 26f + 112f + 4f);
+                    if (tall) Ui.Stretch(sub.rectTransform, 14f, 8f, 14f, 166f);
+                    else Ui.Stretch(sub.rectTransform, 30f, 12f, 20f, 26f + 112f + 4f);
                 }
                 var btn = root.gameObject.AddComponent<Button>();
                 btn.targetGraphic = face;
@@ -324,6 +338,49 @@ namespace PawAI.Garden.View
                 press.Depth = 5f;
                 press.Inset = 4f;
             }
+        }
+
+        /// <summary>
+        /// Thẻ tình trạng 1 luống rau (25/12, Dat: "cho thấy rõ quá trình lớn lên của cây"): thanh lớn có 7 mốc (hạt → chín), ngày thứ mấy, còn bao lâu,
+        /// thanh nước trong đất. Không chặn vườn, chạm luống khác thì đổi thẻ.
+        /// </summary>
+        public static void ShowCrop(string title, UiIcon icon, float grown, float[] marks, string[] markNames, string now, string left, float moisture, string soil, string note)
+        {
+            const float W = 900f, H = 640f, BarW = 780f;
+            RectTransform area = Bubble("Crop");
+            if (area == null) return;
+            RectTransform card = BubbleCard(area, new Vector2(W, H));
+            Head(card, title, Close, icon);
+            Text big = Ui.Fit(Ui.Label(card, now, 44, UiTheme.Ink, TextAnchor.MiddleLeft, true), 28);
+            Box(big, new Vector2(0f, 148f), new Vector2(BarW, 58f));
+            Text sub = Ui.Fit(Ui.Label(card, left, 32, UiTheme.InkSoft, TextAnchor.MiddleLeft), 22);
+            Box(sub, new Vector2(0f, 100f), new Vector2(BarW, 44f));
+            UiBar grow = Ui.Bar(card, new Vector2(BarW, 34f), UiTheme.Leaf);
+            Ui.Place((RectTransform)grow.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, 44f), new Vector2(BarW, 34f));
+            grow.Set(Mathf.Max(0.03f, grown), true);
+            for (int i = 0; i < marks.Length; i++)
+            {
+                bool done = grown >= marks[i] - 1e-4f;
+                float x = Mathf.Lerp(-BarW * 0.5f + 17f, BarW * 0.5f - 17f, marks[i]);
+                Image dot = Ui.Img(card, UiSprites.Dot(), done ? UiTheme.LeafDeep : UiTheme.WoodRim, "Mark");
+                Ui.Place(dot.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, 44f), new Vector2(42f, 42f));
+                Image face = Ui.Img(card, UiSprites.Dot(), done ? UiTheme.Leaf : UiTheme.PaperOff, "MarkFace");
+                Ui.Place(face.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, 44f), new Vector2(31f, 31f));
+                float w = i == 0 || i == marks.Length - 1 ? 96f : 126f;
+                Text name = Ui.Fit(Ui.Label(card, markNames[i], 24, done ? UiTheme.Ink : UiTheme.InkOff, i == 0 ? TextAnchor.UpperLeft : i == marks.Length - 1 ? TextAnchor.UpperRight : TextAnchor.UpperCenter, done), 16);
+                float nx = i == 0 ? x + w * 0.5f - 21f : i == marks.Length - 1 ? x - w * 0.5f + 21f : x;
+                Box(name, new Vector2(nx, i % 2 == 1 ? -32f : 2f), new Vector2(w, 34f));   // so le 2 hàng: tên mốc gần nhau không đè nhau
+            }
+            Image drop = Ui.Art(card, UiIcon.Drop, UiTheme.InkSoft, 62f);
+            Ui.Place(drop.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-BarW * 0.5f + 30f, -104f), new Vector2(66f, 66f));
+            UiBar wet = Ui.Bar(card, new Vector2(BarW - 82f, 28f), Prim.Hex("#5AB4E0"));
+            Ui.Place((RectTransform)wet.transform, new Vector2(0.5f, 0.5f), new Vector2(41f, -88f), new Vector2(BarW - 82f, 28f));
+            wet.Set(moisture, true);
+            Text dirt = Ui.Fit(Ui.Label(card, soil, 28, UiTheme.InkSoft, TextAnchor.MiddleLeft), 20);
+            Box(dirt, new Vector2(41f, -126f), new Vector2(BarW - 82f, 40f));
+            Text foot = Ui.Fit(Ui.Label(card, note, 28, UiTheme.InkAccent, TextAnchor.UpperLeft), 20);
+            foot.lineSpacing = 1f;
+            Box(foot, new Vector2(0f, -218f), new Vector2(BarW, 96f));
         }
 
         /// <summary>Từ mép trên thẻ tới dòng nội dung đầu tiên (chỗ của biển gỗ đầu đề).</summary>
@@ -1000,7 +1057,8 @@ namespace PawAI.Garden.View
             if (Has(s, "kỷ niệm", "nhật ký", "sổ")) return UiIcon.Book;
             if (Has(s, "♥", "thân", "vui", "thương")) return UiIcon.Heart;
             if (Has(s, "bộ não", " ai ")) return UiIcon.Sparkle;
-            if (Has(s, "hạt", "gieo", "tưới", "cây", "quả")) return UiIcon.Leaf;
+            if (Has(s, "tưới", "khát nước")) return UiIcon.Drop;
+            if (Has(s, "hạt", "gieo", "cây", "quả")) return UiIcon.Leaf;
             if (Has(s, "thắng", "trận", "hạng")) return UiIcon.Trophy;
             if (Has(s, "lỗi", "chưa", "không", "hết", "mạng")) return UiIcon.Info;
             return UiIcon.Paw;
