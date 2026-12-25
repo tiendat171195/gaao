@@ -10,6 +10,21 @@ namespace PawAI.Tests
     public class GardenLayoutTests
     {
         [Test]
+        public void SleepHut_PetLiesHeadToDoor_AndSlantedToCamera()
+        {
+            // 26/12: quay thẳng về camera thì chỉ thấy đầu bé, thân khuất sau đầu
+            for (int deg = 0; deg < 360; deg += 10)
+            {
+                double cam = deg * Math.PI / 180.0;
+                float lie = GardenSpots.BedLieYaw(new Vector2((float)Math.Sin(cam), (float)Math.Cos(cam)));
+                Assert.That(lie, Is.InRange(65f, 115f), "đầu hướng ra cửa (+X), không chĩa vào vách, camera " + deg);
+                double off = Math.Abs(deg - lie) % 360.0;
+                Assert.Greater(Math.Min(off, 360.0 - off), 24.0, "không quay thẳng mặt vào camera, camera " + deg);
+            }
+            Assert.AreEqual(115f, GardenSpots.BedLieYaw(new Vector2(0f, -1f)), 0.1f, "góc máy mặc định: thấy cả mặt lẫn thân");
+        }
+
+        [Test]
         public void SleepHut_DoorFacesGardenLikeHouseDoor_AfterPropFitTurn()
         {
             // Dat 17/12 tối: "Chòi ngủ cũng bị ngược" — BedYaw -90 quên 180° bộ khớp đồ vật xoay thêm, cửa chòi quay vào hàng rào trái.

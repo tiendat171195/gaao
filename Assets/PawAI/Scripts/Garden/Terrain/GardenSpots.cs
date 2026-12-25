@@ -117,6 +117,29 @@ namespace PawAI.Garden
         /// <summary>Hướng cửa chòi ngủ trong vườn (x, z): cửa file -Z, bộ khớp xoay 180°, rồi xoay <see cref="BedYaw"/>.</summary>
         public static Vector2 BedDoor => YawDir(BedYaw + BedFitYaw, new Vector2(0f, -1f));
 
+        /// <summary>
+        /// Bé nằm trong chòi quay về đâu (độ, kiểu Unity): đầu hướng ra cửa (lệch tối đa 25°, hai bên là vách), chọn phía mà camera thấy bé
+        /// chếch chừng 55°: rõ cả mặt lẫn thân. Quay thẳng về camera như trước (26/12) thì chỉ thấy đầu, và đầu bé lớn chạm vách bên.
+        /// </summary>
+        public static float BedLieYaw(Vector2 toCam)
+        {
+            const double cone = 25.0, slant = 55.0;
+            double door = Math.Atan2(BedDoor.X, BedDoor.Y) * 180.0 / Math.PI;
+            if (toCam.LengthSquared() < 1e-4f) return (float)door;
+            double cam = Turn(Math.Atan2(toCam.X, toCam.Y) * 180.0 / Math.PI - door);
+            double best = 0.0, miss = double.MaxValue;
+            foreach (double side in new[] { -slant, slant })
+            {
+                double lie = Math.Max(-cone, Math.Min(cone, cam + side)), off = Math.Abs(Math.Abs(Turn(cam - lie)) - slant);
+                if (off >= miss) continue;
+                miss = off;
+                best = lie;
+            }
+            return (float)(door + best);
+        }
+
+        private static double Turn(double deg) => deg - 360.0 * Math.Round(deg / 360.0);
+
         /// <summary>Góc bộ khớp đồ vật xoay thêm cho Zone_Bed (FaceCamera, không xoay 90°).</summary>
         public const float BedFitYaw = 180f;
 

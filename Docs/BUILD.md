@@ -425,6 +425,7 @@ Bảng DEV có 4 nút cho bé ngủ ngay ở **Cỏ / Cây / Ghế / Chòi**.
 - [ ] Trên cỏ: bé xoay một vòng rồi nằm, thân sát đất, không lún, không hở, không nằm đè lên hoa hay đá.
 - [ ] Trên ghế gỗ: nhảy lên, nằm gọn trên mặt ghế, dậy thì nhảy xuống đất, không kẹt.
 - [ ] Chạm 2 lần vào mái / vách chòi lúc bé đang ngủ ngoài vườn: bé dậy, vào chòi ngủ tiếp. Xoay máy vài hướng rồi thử lại.
+- [ ] Trong chòi: thấy trọn thân bé nằm trên nệm, không lún, không lơ lửng; lúc nhảy vào đầu không xuyên xà cửa.
 - [ ] Chạm 1 lần vào chòi lúc bé ngủ: bé vẫn ngủ. Chạm vào bé 2 lượt: bé dậy.
 - [ ] Trời mưa lúc bé ngủ trên cỏ: bé dậy sang gốc cây hoặc trước cửa chòi.
 - [ ] Tắt game lúc bé ngủ ngoài vườn, mở lại: bé vẫn nằm đúng chỗ đó.

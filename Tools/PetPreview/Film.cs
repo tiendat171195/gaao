@@ -135,6 +135,8 @@ namespace PetPreview
             if (s["turn"] != null) a.Turn = (float)s["turn"];
             if (s["face"] != null) a.Yaw = (float)s["face"];   // như PetController.FaceTowards / NavMeshAgent: hướng đích đổi ngay
             if (s["sleep"] != null) a.Cm.Sleep = (bool)s["sleep"];
+            if (s["rest"] != null && a.Cm is FelineMotion c) c.RestWish = (int)Enum.Parse<FelineMotion.RestStyle>((string)s["rest"]);
+            if (s["knead"] != null) a.Cm.KneadGoal = (float)s["knead"];
             if (s["sit"] != null) a.Cm.SitGoal = (float)s["sit"];
             if (s["belly"] != null) a.Cm.BellyGoal = (float)s["belly"];
             if (s["guard"] != null) a.Cm.SetGuard((float)s["guard"]);

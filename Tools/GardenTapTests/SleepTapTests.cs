@@ -266,6 +266,20 @@ namespace GardenTapTests
                 }
         }
 
+        /// <summary>Bé nằm TRÊN nệm chòi: thân dài hơn chỗ trũng giữa nệm nên phải kê ngang vành nệm, không theo đáy trũng (26/12: từng lún 13-18 cm).</summary>
+        [Test]
+        public void HutNest_HoldsTheBodyOnTopOfThePillow()
+        {
+            Vector3 nest = GardenBuilder.BedNest.Value;
+            List<float> rim = _hut.Where(p => p.y > 0.4f && p.y < 0.75f)
+                .Where(p => { float r = new Vector2(p.x - nest.x, p.z - nest.z).magnitude; return r > 0.25f && r < 0.45f; }).Select(p => p.y).OrderByDescending(y => y).ToList();
+            Assert.Greater(rim.Count, 5, "phải lấy được điểm trên vành nệm");
+            float top = rim[0];
+            TestContext.WriteLine($"vành nệm {top:0.000} m, bé kê ở {nest.y:0.000} m ({rim.Count} điểm)");
+            Assert.Less(top - nest.y, 0.06f, "lún vào nệm quá 6 cm là mất thân bé");
+            Assert.Greater(top - nest.y, 0.01f, "bé phải ấn nhẹ vào nệm, không lơ lửng");
+        }
+
         [Test]
         public void SingleTapHut_LeavesASleepingPetAlone()
         {

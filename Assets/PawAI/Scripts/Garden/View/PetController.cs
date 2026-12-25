@@ -58,7 +58,7 @@ namespace PawAI.Garden.View
         private float _benchSide = 1f;   // ngồi ghế: quay dọc theo ghế về bên trái (+1) / phải (-1), chọn ngẫu nhiên mỗi lần lên ghế
         private float _kneadT;           // lên đệm ngủ: nhồi đệm vài giây rồi mới cuộn tròn ngủ
         private bool _kneaded;
-        private float _settleFrom, _settleTurn;   // ngủ trên cỏ: xoay một vòng giẫm cỏ rồi mới nằm (25/12)
+        private float _settleFrom, _settleTurn, _bedYaw;   // ngủ trên cỏ: xoay một vòng giẫm cỏ rồi mới nằm (25/12)
         private Vector3 _perchWorld;
         private CapsuleCollider _col;
         private static readonly Vector3 ColCenter = new Vector3(0f, 0.5f, 0.1f);
@@ -471,13 +471,13 @@ namespace PawAI.Garden.View
             {
                 _kneaded = true;
                 _kneadT = 2.6f;
+                _bedYaw = GardenSpots.BedLieYaw(toCam.ToGround());
                 PetVoicePlayer.Play(VoiceMood.Content, 0.2f, 0.1f);   // gừ gừ khe khẽ
             }
             if (_kneadT <= 0f) return false;
             _kneadT -= dt;
-            // nhồi xong xoay dần về phía camera rồi nằm cuộn, để thấy rõ mặt bé ngủ
-            if (toCam.sqrMagnitude > 0.01f)
-                FaceTowards(transform.position + Quaternion.Euler(0f, 70f * Mathf.Clamp01(_kneadT / 2.6f), 0f) * toCam);
+            // nhồi xong xoay dần cho đầu hướng ra cửa, chếch với camera, rồi nằm: thấy trọn thân bé trên nệm
+            FaceTowards(transform.position + Quaternion.Euler(0f, _bedYaw + 70f * Mathf.Clamp01(_kneadT / 2.6f), 0f) * Vector3.forward);
             return _kneadT > 0f;
         }
 

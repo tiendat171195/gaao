@@ -43,7 +43,7 @@ THREE_DIR=<nơi cài three> NODE_PATH=$(npm root -g) node Tools/TowerPreview/sho
 | `model`, `seed`, `dna`, `cute`, `cool`, `fat`, `fit` | bé nào |
 | `at` / `from`, `to`, `n` | các thời điểm (giây) xếp cạnh nhau trong 1 ảnh |
 | `fps` + `to` | xuất từng khung `tên_0000` để ghép phim; `cam: [quanh, cao]`, `tall`, `follow` đặt ở ngoài `film` |
-| `steps` | lệnh theo giờ: `speed`, `face` (đổi hướng đích ngay), `turn` (độ/giây), `sleep`, `sit`, `belly`, `guard`, `attack` + `windup` + `hold`, `jump`, `leap`, `perch` |
+| `steps` | lệnh theo giờ: `speed`, `face` (đổi hướng đích ngay), `turn` (độ/giây), `sleep`, `sit`, `belly`, `guard`, `attack` + `windup` + `hold`, `jump`, `leap`, `perch`, `rest` (đổi kiểu nằm; trên nệm / ghế game chỉ dùng `Sphinx`, `Loaf`, `Curl`), `knead` |
 | `rest` | ép kiểu nằm: `Sphinx`, `Loaf`, `Curl`, `Side`, `Belly` |
 | `wind` | gió `[x, 0, z, sức]` |
 | `solids` | vật cứng: `at`, `size`, `yaw` |
