@@ -43,6 +43,7 @@ namespace FxRender
 
             string only = args.Length > 1 ? args[1] : "all";
             File.Delete(Path.Combine(_out, "labels.txt"));
+            if (only == "yard") return Yard.Run(args, _g, _mesh, _atlas, _cam, Step);
             if (only == "all" || only == "claw") ClawSheet();
             if (only == "all" || only == "claw" || only == "dash") DashSheet();
             if (only == "all" || only == "guard") GuardSheet();

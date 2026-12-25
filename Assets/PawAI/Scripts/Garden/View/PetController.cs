@@ -127,7 +127,7 @@ namespace PawAI.Garden.View
             // điểm nhìn khi đòi ăn = khay đồ ăn (cùng chỗ GardenBuilder đặt khay)
             pc._foodPoint = hut != null ? GardenSpots.FoodTray(hut).ToGarden(0.5f) : position;
             GardenZone train = layout.Get(ZoneType.TrainingGround);
-            pc._trainPoint = train != null ? train.Center.ToGarden(0.6f) : position;   // nhìn về phía hình nộm khi tập
+            pc._trainPoint = train != null ? GardenSpots.Dummy(train).ToGarden(0.5f) : position;   // nhìn về phía hình nộm
             pc._fx = go.AddComponent<PetMoodFx>();
             pc.InitNeeds(go);   // Phase 24: dấu hiệu nhu cầu (PetController.Needs.cs)
             pc._bath = PondBathView.Attach(go, agent, cfg.BatheSeconds);
@@ -904,6 +904,9 @@ namespace PawAI.Garden.View
 
         /// <summary>Luật tập tính (HabitService) — bé rảnh tự quyết việc thì hỏi.</summary>
         public void SetWantsHabit(Func<double, HabitPlan> wants) => _brain.WantsHabit = wants;
+
+        /// <summary>Bé ra tới hình nộm thì làm gì (GardenHabits: cào móng / khoe chiêu).</summary>
+        public void SetDummyPlay(Func<HabitPlan> play) => _brain.DummyPlay = play;
 
         /// <summary>Tập tính đang làm (null = không).</summary>
         public HabitPlan Habit => _brain.Activity == PetActivity.Habit ? _brain.Habit : null;

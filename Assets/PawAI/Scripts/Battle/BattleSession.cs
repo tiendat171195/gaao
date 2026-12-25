@@ -6,7 +6,8 @@ using PawAI.Pet;
 namespace PawAI.Battle
 {
     /// <summary>
-    /// Huấn luyện = học chiêu với hình nộm (không thua, vuốt sai không bị phạt); Đấu Bot = trận thật 90 giây với hình nộm;
+    /// Training, BotFight = mode đánh với hình nộm, đã bỏ khỏi game (Dat 26/12). Luật còn giữ cho test + Tools/BattleBalance, BotFight còn là mã
+    /// của trận 1vs1 tập / leo tháp trong BattleEnded;
     /// Ranked = mã trận đấu 1vs1 (DuelSession / DuelScene, không chạy ở đây — chỉ dùng làm mã cho BattleEnded);
     /// Adventure = mã trận Thám hiểm (Săn quái, HuntSession).
     /// </summary>

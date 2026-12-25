@@ -13,7 +13,6 @@ namespace PawAI.Garden.View
     /// <summary>Hình nộm tập đánh: bản xem thử không nạp model nên dùng khối dự phòng.</summary>
     public static class GardenBuilder
     {
-        public static GameObject DummyModel(Transform body, int level) => null;
     }
 
     public static class SceneryUnity

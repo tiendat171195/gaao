@@ -20,8 +20,8 @@ namespace PawAI.Garden.View
     /// Đổi chạm / kéo thành lệnh (không có nút nào):
     ///   chạm đất = thú chạy tới · chạm 2 lần = thú tới đó và làm việc ở đó (hồ = tắm, chòi = vào ngủ...) · kéo đất = kéo camera · chạm thú = bé mừng
     ///   kéo / xoa trên người thú = vuốt ve (Phase 8.2; 12/12 thôi dắt bằng kéo)
+    ///   chạm hình nộm = bé ra cào móng / khoe chiêu · chạm quầy hàng = mở quầy · chạm hòm thư (cạnh cổng đấu trường) = cài đặt
     ///   chạm khay đồ ăn / giỏ quả cạnh khay = chọn món, bé ra ăn (17/12: bỏ kéo thả; 25/12: gộp 1 chỗ)
-    ///   chạm hình nộm = vào sân tập · chạm quầy hàng = mở quầy · chạm hòm thư (cạnh cổng đấu trường) = cài đặt
     ///   chạm biển Thám hiểm (góc sau bên trái) = bản đồ Thám hiểm · chạm ụ đất kho báu = bé chạy tới đào
     ///   đồ chơi (Phase 8.3): vuốt bóng = ném (chạm = đá nhẹ) · kéo cần lông vũ = bé đuổi · chạm máy bong bóng = thổi, chạm bong bóng = vỡ
     ///   đồ trang trí (Phase 8.4): chạm ghế = bé ra ngồi · chạm đèn lồng = lấp lánh · chạm cối xay gió = bé ra ăn bánh · chạm vòm hoa = gọi bướm
@@ -41,8 +41,8 @@ namespace PawAI.Garden.View
         public Action<EggView> EggTapped { get; set; }
         public Action<MemorialStone> StoneTapped { get; set; }
 
-        /// <summary>Chạm trúng hình nộm ở sân tập (mức 0..2).</summary>
-        public Action<int> DummyTapped { get; set; }
+        /// <summary>Chạm hình nộm: bé chạy ra cào móng / khoe chiêu (bộ này tự bảo bé đi); App chỉ cần biết để tắt mẹo.</summary>
+        public Action DummyTapped { get; set; }
 
         /// <summary>Chạm trúng quầy hàng.</summary>
         public Action ShopTapped { get; set; }
@@ -456,8 +456,14 @@ namespace PawAI.Garden.View
                 case PointerTarget.Dummy:
                     if (e.Kind == GestureKind.Tap && _downDummy != null)
                     {
-                        TapBounce.Play(_downDummy);
-                        DummyTapped?.Invoke(_downDummy.Level);
+                        _downDummy.Hit(_cam.transform.forward, 0.35f);
+                        DummyTapped?.Invoke();
+                        if (_pet != null)
+                        {
+                            if (_pet.GoToZone(ZoneType.TrainingGround)) GardenUi.Toast(ZoneVerb(ZoneType.TrainingGround), 1.6f);
+                            else SleepHint();
+                            _camCtl.ResumeFollow();
+                        }
                     }
                     else HandleGround(e, screen, onGround, g);
                     break;
@@ -539,7 +545,7 @@ namespace PawAI.Garden.View
                 case ZoneType.Pond: return "Bé ra hồ tắm";
                 case ZoneType.Bed: return "Bé vào chòi ngủ";
                 case ZoneType.FoodHut: return "Bé ra chòi ăn";
-                case ZoneType.TrainingGround: return "Bé ra sân tập";
+                case ZoneType.TrainingGround: return "Bé ra chơi với hình nộm";
                 case ZoneType.Bench: return "Bé ra ghế ngồi nghỉ";
                 default: return null;
             }
@@ -550,7 +556,7 @@ namespace PawAI.Garden.View
         {
             if (zone == ZoneType.None || Time.unscaledTime - _zoneHintAt < 20f) return;
             _zoneHintAt = Time.unscaledTime;
-            string verb = zone == ZoneType.Pond ? "tắm" : zone == ZoneType.Bed ? "vào chòi ngủ" : zone == ZoneType.FoodHut ? "ăn" : zone == ZoneType.TrainingGround ? "tập" : "ngồi nghỉ";
+            string verb = zone == ZoneType.Pond ? "tắm" : zone == ZoneType.Bed ? "vào chòi ngủ" : zone == ZoneType.FoodHut ? "ăn" : zone == ZoneType.TrainingGround ? "chơi với hình nộm" : "ngồi nghỉ";
             GardenUi.Toast("Chạm 2 lần vào đây để bé " + verb, 2f);
         }
 

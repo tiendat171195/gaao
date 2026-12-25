@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using NUnit.Framework;
+using PawAI.Battle;
 using PawAI.Core;
 using PawAI.Garden;
 using PawAI.Pet;
@@ -626,7 +627,7 @@ namespace PawAI.Tests
             Features.Reset();
             Features.TrainingGround = false;   // 16/12 sân tập bật mặc định; test giữ hành vi khi tắt (DEV)
             var f = new GardenFixture();
-            Vector2 ground = f.Layout.Get(ZoneType.TrainingGround).Center;
+            Vector2 ground = GardenSpots.Dummy(f.Layout.Get(ZoneType.TrainingGround));
             Assert.AreEqual(ZoneType.None, f.Brain.ZoneAtTap(ground), "chạm 2 lần lên sân sau: chỉ đi tới đó");
             f.Brain.BeginLead(f.Pos);
             f.Brain.Lead(ground);
@@ -645,7 +646,7 @@ namespace PawAI.Tests
         {
             var f = new GardenFixture();
             float energy = f.Pets.Current.Needs.Energy;
-            Vector2 ground = f.Layout.Get(ZoneType.TrainingGround).Center;
+            Vector2 ground = GardenSpots.Dummy(f.Layout.Get(ZoneType.TrainingGround));
             f.Brain.BeginLead(f.Pos);
             f.Brain.Lead(ground);
             f.Simulate(1f);
@@ -662,6 +663,67 @@ namespace PawAI.Tests
             Assert.Less(f.Pets.Current.Needs.Energy, energy);
             f.Simulate(f.Cfg.WorkoutSeconds + 0.5f);
             Assert.AreNotEqual(PetActivity.Training, f.Brain.Activity);
+        }
+
+        /// <summary>26/12: hình nộm là chỗ bé chơi, không phải mode đấu. Đủ 30 điểm / ngày thì bé vẫn ra chơi, chỉ thôi cộng Sức mạnh.</summary>
+        [Test]
+        public void Dummy_PetPlays_StillPlaysPastTheDailyCap()
+        {
+            Features.Reset();
+            var f = new GardenFixture();
+            var plays = 0;
+            f.Brain.DummyPlay = () =>
+            {
+                plays++;
+                return HabitService.DummyPlay(new BattleKit(BattleElement.None, (int)EvolutionStage.Teen, 0, 0), 0.0, 0.0);
+            };
+            GardenZone yard = f.Layout.Get(ZoneType.TrainingGround);
+            int rounds = (int)Math.Round(f.Pets.Config.Evolution.DailyTrainingCap / f.Pets.Config.Evolution.WorkoutStrength) + 2;
+            for (int k = 0; k < rounds; k++)
+            {
+                f.Pets.SetNeedForDebug(NeedType.Energy, 90f);
+                f.Pets.SetNeedForDebug(NeedType.Satiety, 90f);
+                Assert.IsTrue(f.Brain.CommandUseZone(ZoneType.TrainingGround, f.Pos), "lượt " + k);
+                for (int i = 0; i < 400 && plays == k; i++) f.Simulate(0.1f);
+                Assert.AreEqual(k + 1, plays, "lượt " + k + ": bé ra tới hình nộm và chơi");
+                Assert.Less(Vector2.Distance(f.Pos, GardenSpots.Dummy(yard)), GardenSpots.DummyReach, "đứng sát hình nộm");
+                f.Simulate(12f);
+            }
+            Assert.AreEqual(f.Pets.Config.Evolution.DailyTrainingCap, f.Evo.Training.Strength, 1e-3f, "vẫn đúng mức tối đa 1 ngày");
+        }
+
+        [Test]
+        public void Dummy_YoungPetClaws_AdultMayShowItsSkill()
+        {
+            for (double r = 0.0; r < 1.0; r += 0.1)
+            {
+                HabitPlan young = HabitService.DummyPlay(new BattleKit(BattleElement.None, (int)EvolutionStage.Teen, 0, 0), r, r);
+                Assert.AreEqual(HabitKind.ClawTree, young.Kind, "chưa có hệ thì chỉ cào móng");
+                Assert.IsTrue(young.Dummy);
+            }
+            foreach (BattleElement el in new[] { BattleElement.Fire, BattleElement.Water, BattleElement.Light, BattleElement.Steel, BattleElement.Shadow })
+            {
+                var kit = new BattleKit(el, (int)EvolutionStage.Adult, 0, 0);
+                HabitPlan show = HabitService.DummyPlay(kit, 0.1, 0.5);
+                Assert.AreEqual(HabitKind.SkillShow, show.Kind, el + " khoe chiêu");
+                Assert.IsTrue(show.Dummy);
+                Assert.IsFalse(show.Upward, "nhắm vào hình nộm chứ không tung lên trời");
+                Assert.AreEqual(HabitKind.ClawTree, HabitService.DummyPlay(kit, 0.95, 0.5).Kind, "thỉnh thoảng vẫn cào");
+            }
+        }
+
+        /// <summary>Cổng và hình nộm cách nhau đủ xa để chạm không lẫn, hình nộm không đứng chắn trước lối vào cổng; xa hình nộm thì chạm 2 lần chỉ là đi tới đó.</summary>
+        [Test]
+        public void Yard_GateAndDummyDoNotGetInEachOthersWay()
+        {
+            Features.Reset();
+            var f = new GardenFixture();
+            GardenZone yard = f.Layout.Get(ZoneType.TrainingGround);
+            Vector2 dummy = GardenSpots.Dummy(yard), gate = yard.Center + GardenSpots.ArenaGateOffset;
+            Assert.Greater(Vector2.Distance(dummy, gate), 3f);
+            Assert.Greater(Math.Abs(dummy.X - gate.X), 1.2f, "lối thẳng vào cổng để trống");
+            Assert.AreEqual(ZoneType.TrainingGround, f.Brain.ZoneAtTap(dummy));
+            Assert.AreEqual(ZoneType.None, f.Brain.ZoneAtTap(yard.Center + new Vector2(0.9f, 0.6f)), "sân trống trước cổng");
         }
 
         [Test]

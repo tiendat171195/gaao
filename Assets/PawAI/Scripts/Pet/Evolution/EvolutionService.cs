@@ -339,7 +339,7 @@ namespace PawAI.Pet
         }
 
         /// <summary>
-        /// Tập sức mạnh ở sân tập (đấm hình nộm): ốm thì không tập (G3), quá mệt thì từ chối, hết giới hạn ngày thì từ chối.
+        /// Bé chơi với hình nộm (cào móng, khoe chiêu) = tập sức mạnh: ốm thì không tập (G3), quá mệt thì từ chối, hết giới hạn ngày thì từ chối.
         /// Tập tốn năng lượng + no bụng.
         /// </summary>
         public WorkoutResult TryWorkout()

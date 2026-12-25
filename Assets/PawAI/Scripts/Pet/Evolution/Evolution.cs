@@ -378,7 +378,7 @@ namespace PawAI.Pet
             PetGrowth g = pet?.Growth;
             if (g == null) return need;
             if (!KnowsEnough(pet, c))
-                need.Add("học đủ " + c.UltimateSkillsNeeded + " chiêu ở sân tập (" + Math.Min(g.LearnedSkills, c.UltimateSkillsNeeded) + "/" +
+                need.Add("học đủ " + c.UltimateSkillsNeeded + " chiêu (" + Math.Min(g.LearnedSkills, c.UltimateSkillsNeeded) + "/" +
                          c.UltimateSkillsNeeded + ")");
             float care = CareScore(g);
             if (care < c.UltimateMinCareScore) need.Add("chăm đều tay 7 ngày (điểm chăm " + (int)care + "/" + (int)c.UltimateMinCareScore + ")");

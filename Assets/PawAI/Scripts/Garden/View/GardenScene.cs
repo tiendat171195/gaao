@@ -86,8 +86,8 @@ namespace PawAI.Garden.View
         /// <summary>Tập tính vườn theo loài + bé tự khoe kỹ năng (Phase 20.5) — bảng DEV gọi thử được.</summary>
         public GardenHabits Habits => _habits;
 
-        /// <summary>Chạm hình nộm ở sân tập (App mở màn đấu). Tham số = mức 0..2.</summary>
-        public Action<int> DummyTapped { get; set; }
+        /// <summary>Vừa chạm hình nộm ở sân sau (bé đã tự chạy ra): App tắt mẹo giới thiệu.</summary>
+        public Action DummyTapped { get; set; }
 
         /// <summary>Chạm quầy hàng (App mở thẻ quầy hàng, Phase 5.1).</summary>
         public Action ShopTapped { get; set; }
@@ -270,7 +270,7 @@ namespace PawAI.Garden.View
             _router.Init(cam, new LegacyPointerInput(), _camCtl, Pet, cfg, _log);
             _router.EggTapped = OnEggTapped;
             _router.StoneTapped = stone => ShowMemorial(stone.Entry);   // bia mộ: thẻ + album ảnh của bé (Phase 15.4)
-            _router.DummyTapped = level => DummyTapped?.Invoke(level);
+            _router.DummyTapped = () => DummyTapped?.Invoke();
             _router.ShopTapped = () => ShopTapped?.Invoke();
             _router.MailboxTapped = () => MailboxTapped?.Invoke();
             _router.ArenaTapped = () => ArenaTapped?.Invoke();
@@ -325,6 +325,7 @@ namespace PawAI.Garden.View
             if (_scenery != null) _bushes = GardenBushes.Create(transform, _scenery, () => Pet, () => atmo != null ? atmo.Leaves : null);   // 16/12: bụi bé trốn được
             // tập tính vườn theo loài + bé tự khoe kỹ năng (Phase 20.5): mèo đuổi bướm, chim bay quanh cây, rắn phơi nắng, rồng bay lượn...
             _habits = GardenHabits.Create(transform, s, () => Pet, () => _life != null ? _life.Talk : null, _layout);
+            _habits.Dummy = () => _built?.Dummy;   // 26/12: bé cào móng / khoe chiêu vào hình nộm ở sân sau
             if (_scenery != null) _habits.TreeSpots = () => _scenery.Trees;   // Phase 21: cây thật (chim đậu đúng cành)
             if (_scenery != null)
             {
@@ -591,7 +592,7 @@ namespace PawAI.Garden.View
                 case TutorialTarget.Bed: return ZonePoint(ZoneType.Bed, 0.3f);
                 case TutorialTarget.Shop: return ZonePoint(ZoneType.Shop, 1.1f);
                 case TutorialTarget.Farm: return _layout.FarmPlots.Count > 0 ? _layout.FarmPlots[_layout.FarmPlots.Count / 2].ToGarden() + Vector3.up * 0.2f : ZonePoint(ZoneType.Farm, 0.2f);
-                case TutorialTarget.Dummy: return ZonePoint(ZoneType.TrainingGround, 0.9f);
+                case TutorialTarget.Dummy: return _built?.Dummy != null ? _built.Dummy.Belly : (Vector3?)null;
                 case TutorialTarget.Signpost: return ZonePoint(ZoneType.Adventure, 1.1f);
                 case TutorialTarget.BookStand: return _book != null ? _book.transform.position + Vector3.up * 0.6f : ZonePoint(ZoneType.Bed, 0.5f);
                 case TutorialTarget.Mailbox:

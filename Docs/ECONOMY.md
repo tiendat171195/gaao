@@ -39,7 +39,7 @@ thiếu tiền trầm trọng, hoặc dư tiền quá nhiều." Đi cùng việc
 | Kho báu (mỗi ụ) | 10–25 (quà phụ 5) | 5–10 (quà phụ 3) | như 18/12 |
 | Quà tình thân | 8–16 | 4–8 | như 18/12 |
 | Điều ước | 5 | 4 | như 18/12 |
-| Thắng hình nộm Dễ / Thường / Khó | 5 / 10 / 15 | 2 / 4 / 6 | **bỏ 25/12** (mode đã bỏ; người chơi thường bớt ~8 Coin / ngày) |
+| Thắng hình nộm Dễ / Thường / Khó | 5 / 10 / 15 | 2 / 4 / 6 | **bỏ 25/12** (mode đã xóa hẳn; người chơi thường bớt ~8 Coin / ngày) |
 | Thắng 1vs1 | 30 | 20 | như 18/12 |
 | Thám hiểm thắng lần đầu | 10 + 4 × màn | 6 + 2 × màn | **4 + 1 × màn** (đánh lại ×0,15) |
 | Leo tháp, tầng thường | — | 8 + 1,2 × tầng | **3 + 0,2 × tầng** (boss ×2,5) |

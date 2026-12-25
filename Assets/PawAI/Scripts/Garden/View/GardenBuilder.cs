@@ -10,10 +10,51 @@ namespace PawAI.Garden.View
     {
     }
 
-    /// <summary>Hình nộm ở sân tập: chạm vào = vào sân tập (Huấn luyện / Đấu Bot). Level 0 = Dễ, 1 = Thường, 2 = Khó.</summary>
+    /// <summary>
+    /// Hình nộm ở sân sau (Dat 26/12): vật trang trí cho bé cào móng / khoe chiêu. Chạm vào = bé chạy ra chơi với nó.
+    /// Trúng đòn thì nghiêng theo hướng đòn rồi lắc lư về thẳng.
+    /// </summary>
     public sealed class TrainingDummyView : MonoBehaviour
     {
-        public int Level;
+        private const float Stiff = 95f, Damp = 5.5f, MaxLean = 24f;
+        private Quaternion _rest;
+        private Vector2 _lean, _speed;   // độ nghiêng (x theo trục thế giới X, y theo Z)
+        private bool _live, _known;
+
+        /// <summary>Bụng hình nộm (chỗ móng / chiêu trúng).</summary>
+        public Vector3 Belly => transform.position + Vector3.up * 0.55f;
+
+        /// <summary>Trúng 1 đòn từ hướng `dir` (thế giới), mạnh `power` 0..1.</summary>
+        public void Hit(Vector3 dir, float power)
+        {
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 1e-4f) dir = Vector3.forward;
+            dir.Normalize();
+            _speed += new Vector2(dir.x, dir.z) * (190f * Mathf.Clamp01(power));
+            if (!_known) _rest = transform.localRotation;
+            _known = _live = true;
+        }
+
+        private void Update() => Step(Time.deltaTime);
+
+        public void Step(float dt)
+        {
+            if (!_live || dt <= 0f) return;
+            for (float left = Mathf.Min(dt, 0.1f); left > 1e-5f; left -= 1f / 60f)   // bước nhỏ: máy chậm khung vẫn không văng
+            {
+                float h = Mathf.Min(left, 1f / 60f);
+                _speed += (-_lean * Stiff - _speed * Damp) * h;
+                _lean += _speed * h;
+            }
+            float tilt = _lean.magnitude;
+            if (tilt > MaxLean) _lean *= MaxLean / tilt;
+            if (_lean.sqrMagnitude < 0.01f && _speed.sqrMagnitude < 0.5f)
+            {
+                _lean = _speed = Vector2.zero;
+                _live = false;
+            }
+            transform.localRotation = Quaternion.Euler(_lean.y, 0f, -_lean.x) * _rest;
+        }
     }
 
     /// <summary>Quầy hàng (Phase 5.1): chạm vào = mở quầy (mua thuốc / bánh / nước, xem quảng cáo lấy thưởng).</summary>
@@ -21,7 +62,7 @@ namespace PawAI.Garden.View
     {
     }
 
-    /// <summary>Cổng đấu trường phía sau sân tập (PvP, GDD): chạm vào = thẻ rank / tìm trận.</summary>
+    /// <summary>Cổng thi đấu ở sân sau: chạm vào = chọn 1vs1 / Leo tháp.</summary>
     public sealed class ArenaGateView : MonoBehaviour
     {
     }
@@ -86,6 +127,7 @@ namespace PawAI.Garden.View
         public Transform Walkable;    // mặt đất (đi được)
         public Transform Obstacles;   // vật cản (NavMesh đánh dấu không đi được)
         public FoodSourceView FoodSource;
+        public TrainingDummyView Dummy;   // hình nộm ở sân sau (null = tắt sân sau)
 
         /// <summary>Cảnh vật 3D Phase 21 (địa hình, nước, cây, nhà...). null = vườn khối cũ (thiếu shader / bảng DEV chọn).</summary>
         public GardenScenery Scenery;
@@ -135,7 +177,7 @@ namespace PawAI.Garden.View
             }
             BuildBed(layout.Get(ZoneType.Bed), decor, r.Obstacles);
             r.FoodSource = BuildFoodHut(layout.Get(ZoneType.FoodHut), r.Obstacles, decor, flat);
-            BuildTraining(layout.Get(ZoneType.TrainingGround), r.Obstacles, decor);   // Phase 1 ẩn sân tập: chỉ còn hòm thư
+            r.Dummy = BuildYard(layout.Get(ZoneType.TrainingGround), r.Obstacles, decor);   // sân sau: cổng thi đấu + 1 hình nộm (+ hòm thư)
             if (PawAI.Core.Features.Memorial) BuildMemorial(layout.Get(ZoneType.Memorial), r.Obstacles, decor);   // Phase 1 gác khu tưởng niệm
             if (PawAI.Core.Features.Shop) BuildShop(layout.Get(ZoneType.Shop), r.Obstacles);   // Phase 1 gác quầy hàng
             BuildAdventure(layout, r.Obstacles, decor, flat);
@@ -484,42 +526,70 @@ namespace PawAI.Garden.View
                 Prim.Make(PrimitiveType.Cylinder, p, lp, new Vector3(0.45f, 0.01f, 0.45f), Prim.Hex("#4E9A3F"), smoothness: 0.4f);
         }
 
-        private static void BuildTraining(GardenZone z, Transform obstacles, Transform decor)
+        private static TrainingDummyView BuildYard(GardenZone z, Transform obstacles, Transform decor)
         {
             BuildMailbox(obstacles, GardenSpots.Mailbox);   // 16/12: hòm thư dời ra cạnh cổng vườn
-            if (!PawAI.Core.Features.TrainingGround)   // tắt sân tập (DEV): không hình nộm, không nền đất; cổng đấu trường vẫn ở đó
+            TrainingDummyView view = null;
+            if (PawAI.Core.Features.TrainingGround)   // tắt (DEV): không hình nộm, không nền đất; cổng thi đấu vẫn ở đó
             {
-                BuildArenaGate(z, obstacles);
-                return;
+                if (_flat)   // vườn 3D: nền đất nện đã tô trên mặt đất (sân sau)
+                    Prim.Make(PrimitiveType.Cylinder, Prim.Group(decor, "Yard", W(z.Center)), new Vector3(0f, 0.01f, 0f), new Vector3(z.Radius * 2f, 0.01f, z.Radius * 2f), Prim.Hex("#E3C88F"), smoothness: 0.05f);
+                view = BuildDummy(GardenSpots.Dummy(z), obstacles);
             }
-            Transform t = Prim.Group(decor, "Training", W(z.Center));
-            if (_flat)   // vườn 3D: nền đất nện đã tô trên mặt đất (sân sau)
-                Prim.Make(PrimitiveType.Cylinder, t, new Vector3(0f, 0.01f, 0f), new Vector3(z.Radius * 2f, 0.01f, z.Radius * 2f), Prim.Hex("#E3C88F"), smoothness: 0.05f);
-            // 3 hình nộm: Easy / Normal / Hard (Phase 3 dùng để chọn cấp Bot)
-            string[] colors = { "#7BC67B", "#F2C84B", "#E06A5A" };
-            NVec2[] spots = GardenSpots.DummyOffsets;
-            for (int i = 0; i < 3; i++)
-            {
-                Transform dummy = Prim.Group(obstacles, "Dummy" + i, W(z.Center + spots[i]));
-                dummy.gameObject.AddComponent<TrainingDummyView>().Level = i;
-                if (MountDummy(dummy, i)) continue;
-                Prim.Make(PrimitiveType.Cylinder, dummy, new Vector3(0f, 0.6f, 0f), new Vector3(0.14f, 0.6f, 0.14f), Wood, keepCollider: true);
-                Prim.Make(PrimitiveType.Capsule, dummy, new Vector3(0f, 1.25f, 0f), new Vector3(0.55f, 0.42f, 0.55f), Prim.Hex(colors[i]),
-                          keepCollider: true);   // giữ collider để chạm trúng hình nộm
-                Prim.Make(PrimitiveType.Sphere, dummy, new Vector3(0f, 1.85f, 0f), Vector3.one * 0.38f, Prim.Hex("#E8D9C4"));
-            }
-            BuildArenaGate(z, obstacles);   // 24/12 (Dat): bỏ biển gỗ đầu sân, chạm cổng / hình nộm là vào sảnh
+            BuildArenaGate(z, obstacles, decor);   // 24/12 (Dat): bỏ biển gỗ đầu sân, đừng dựng lại
+            return view;
         }
 
         /// <summary>
-        /// Cổng đấu trường ở sân sau, cạnh hòm thư (PvP 1vs1 G52 + Leo tháp G53; Dat 16/12 bật cả 2). Dựng cả khi sân tập đang gác.
+        /// 1 hình nộm (Dat 26/12: "giữ lại 1 hình nộm thôi"), quàng khăn đỏ, nghiêng mặt về chỗ bé đứng. Vật cản nhỏ sát cọc cho bé tới gần;
+        /// vùng chạm to hơn người nó (lớp chỉ để bắt chạm).
+        /// </summary>
+        private static TrainingDummyView BuildDummy(NVec2 at, Transform obstacles)
+        {
+            Transform dummy = Prim.Group(obstacles, "Dummy", W(at));
+            dummy.localScale = Vector3.one * GardenSpots.DummyScale;
+            dummy.localRotation = Quaternion.Euler(0f, -28f, 0f);
+            var view = dummy.gameObject.AddComponent<TrainingDummyView>();
+            if (PropModels.Mount("Dummy_0", dummy) is PropMount m) SceneryUnity.Spawn(DressingGen.Scarf(2, m.Height), dummy, "Scarf");
+            else
+            {
+                Prim.Make(PrimitiveType.Cylinder, dummy, new Vector3(0f, 0.6f, 0f), new Vector3(0.14f, 0.6f, 0.14f), Wood);
+                Prim.Make(PrimitiveType.Capsule, dummy, new Vector3(0f, 1.25f, 0f), new Vector3(0.55f, 0.42f, 0.55f), Prim.Hex("#D8C39A"));
+                Prim.Make(PrimitiveType.Sphere, dummy, new Vector3(0f, 1.85f, 0f), Vector3.one * 0.38f, Prim.Hex("#E8D9C4"));
+            }
+            float k = 1f / GardenSpots.DummyScale;
+            Transform post = Prim.Group(obstacles, "DummyPost", W(at));   // cọc đứng yên lúc hình nộm lắc
+            var block = post.gameObject.AddComponent<BoxCollider>();
+            block.center = new Vector3(0f, 0.5f, 0f);
+            block.size = new Vector3(0.26f, 1f, 0.26f);
+            TapBox(dummy, new Vector3(0f, 0.75f, 0f) * k, new Vector3(1.15f, 1.6f, 0.9f) * k);
+            return view;
+        }
+
+        /// <summary>Vùng chạm rộng hơn hình thật: lớp <see cref="TapOnlyLayer"/> nên bé vẫn đi xuyên được, tia chạm vẫn trúng.</summary>
+        private static void TapBox(Transform owner, Vector3 center, Vector3 size)
+        {
+            var go = new GameObject("Tap") { layer = TapOnlyLayer };
+            go.transform.SetParent(owner, false);
+            var col = go.AddComponent<BoxCollider>();
+            col.isTrigger = true;
+            col.center = center;
+            col.size = size;
+        }
+
+        /// <summary>
+        /// Cổng thi đấu ở sân sau (1vs1 G52 + Leo tháp G53). 26/12 (Dat: "thể hiện rõ ra để dễ click"): cổng to hơn 1,3 lần, huy hiệu 2 kiếm trên xà,
+        /// thảm đỏ + 2 chậu lửa dẫn vào, lòng cổng có màn sáng vàng (<see cref="ArenaGateFx"/>). Chạm chỗ nào trong khung cổng cũng ăn.
         /// Tắt cả 2 cờ (Features.Pvp / Features.Tower) thì không dựng cổng.
         /// </summary>
-        private static void BuildArenaGate(GardenZone z, Transform obstacles)
+        private static void BuildArenaGate(GardenZone z, Transform obstacles, Transform decor)
         {
             if (!PawAI.Core.Features.Pvp && !PawAI.Core.Features.Tower) return;
-            Transform gate = Prim.Group(obstacles, "ArenaGate", W(z.Center + GardenSpots.ArenaGateOffset));
-            gate.gameObject.AddComponent<ArenaGateView>();   // 2 cột có collider => chạm trúng cổng
+            NVec2 at = z.Center + GardenSpots.ArenaGateOffset;
+            Transform gate = Prim.Group(obstacles, "ArenaGate", W(at));
+            gate.localScale = Vector3.one * GardenSpots.ArenaGateScale;
+            gate.gameObject.AddComponent<ArenaGateView>();
+            float half = 1.42f, height = 2.6f;
             if (PropModels.Mount("ArenaGate", gate) is PropMount gm)   // model ngoài: 2 cột vật cản ở 2 mép cổng, giữa vẫn đi qua được
             {
                 foreach (float x in new[] { gm.Min.x + 0.2f, gm.Max.x - 0.2f })
@@ -528,8 +598,26 @@ namespace PawAI.Garden.View
                     pc.center = new Vector3(x, gm.Height * 0.5f, 0f);
                     pc.size = new Vector3(0.4f, gm.Height, Mathf.Max(0.4f, gm.Size.z));
                 }
+                half = gm.Size.x * 0.5f;
+                height = gm.Height;
             }
             else BuildGateCode(gate);
+            // cả khung cổng (lòng cổng, huy hiệu trên xà, 2 chậu lửa) là 1 vùng chạm mỏng đứng thẳng: hình nộm, bé, mặt đất phía trước ở gần máy hơn nên không bị cướp chạm
+            TapBox(gate, new Vector3(0f, (height + 0.6f) * 0.5f, 0f), new Vector3(half * 2f + 0.5f, height + 0.6f, 0.5f));
+            SceneryUnity.Spawn(GateGen.Emblem(), Prim.Group(gate, "Emblem", new Vector3(GateGen.EmblemAt.X, GateGen.EmblemAt.Y, GateGen.EmblemAt.Z)), "Emblem");
+            Transform front = Prim.Group(decor, "ArenaFront", W(at));
+            foreach (float s in new[] { -1f, 1f })
+            {
+                NVec2 bowl = at + new NVec2(s * GateGen.BowlX, GateGen.BowlZ);
+                Transform b = Prim.Group(obstacles, "FireBowl", W(bowl));
+                SceneryUnity.Spawn(GateGen.FireBowl(s > 0f ? 1 : 0), b, "FireBowl");
+                b.gameObject.AddComponent<ArenaGateView>();   // chạm chậu lửa cũng là chạm cổng
+                var bc = b.gameObject.AddComponent<BoxCollider>();
+                bc.center = new Vector3(0f, 0.5f, 0f);
+                bc.size = new Vector3(0.45f, 1f, 0.45f);
+            }
+            SceneryUnity.Spawn(GateGen.Carpet((x, zz) => GardenGround.Height(front.position.x + x, front.position.z + zz) - front.position.y), front, "Carpet");
+            ArenaGateFx.Create(front, GardenSpots.ArenaGateScale);
         }
 
         private static void BuildGateCode(Transform gate)
@@ -538,28 +626,6 @@ namespace PawAI.Garden.View
                 Prim.Make(PrimitiveType.Cylinder, gate, new Vector3(s, 1.2f, 0f), new Vector3(0.3f, 1.2f, 0.3f), Prim.Hex("#9AA0A6"), keepCollider: true);
             Prim.Make(PrimitiveType.Cube, gate, new Vector3(0f, 2.45f, 0f), new Vector3(3.2f, 0.3f, 0.4f), Prim.Hex("#7E8389"));
             Prim.Make(PrimitiveType.Cube, gate, new Vector3(0f, 1.95f, 0f), new Vector3(1.6f, 0.5f, 0.05f), Prim.Hex("#C0392B"));
-        }
-
-        /// <summary>
-        /// Hình nộm model ngoài: Dummy_1 / Dummy_2 riêng nếu có (và đủ cả 2), không thì cả 3 dùng chung Dummy_0, quàng khăn 3 màu Dễ / Thường / Khó
-        /// (23/12: trước phủ màu cả người nên vải bố nhìn như đất sét hồng). false = không có model, dựng bằng code.
-        /// </summary>
-        private static bool MountDummy(Transform dummy, int level)
-        {
-            PropMount m = DummyModel(dummy, level);
-            if (m == null) return false;
-            var col = dummy.gameObject.AddComponent<BoxCollider>();   // chạm trúng + vật cản NavMesh
-            FitBox(col, m, 0.6f, 0.6f);
-            return true;
-        }
-
-        /// <summary>Model hình nộm + khăn theo mức (sân tập và trận tập dùng chung). null = không có file model.</summary>
-        public static PropMount DummyModel(Transform dummy, int level)
-        {
-            bool own = PropModels.Has("Dummy_1") && PropModels.Has("Dummy_2");
-            PropMount m = PropModels.Mount(own ? "Dummy_" + level : "Dummy_0", dummy);
-            if (m != null && !own) SceneryUnity.Spawn(DressingGen.Scarf(level, m.Height), dummy, "Scarf");
-            return m;
         }
 
         /// <summary>Collider hộp ôm model đã khớp (đáy ở 0), bề ngang / sâu không nhỏ hơn mức tối thiểu cho dễ chạm.</summary>

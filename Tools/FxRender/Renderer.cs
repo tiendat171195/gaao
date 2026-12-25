@@ -38,6 +38,20 @@ namespace FxRender
 
         // ------------------------------------------------------------------ nền
 
+        /// <summary>Nền dựng sẵn (Blender): float32 RGB tuyến tính + độ sâu theo trục nhìn, w × h, dòng trên cùng trước.</summary>
+        public void LoadBackdrop(string path)
+        {
+            int w = W / _ss, h = H / _ss;
+            var f = new float[w * h * 4];
+            Buffer.BlockCopy(System.IO.File.ReadAllBytes(path), 0, f, 0, f.Length * 4);
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
+                {
+                    int s = (y / _ss * w + x / _ss) * 4, i = y * W + x;
+                    R[i] = f[s]; G[i] = f[s + 1]; B[i] = f[s + 2]; Depth[i] = f[s + 3];
+                }
+        }
+
         public void DrawBackdrop()
         {
             var sun = new Vector3(-0.4f, 0.85f, -0.35f).normalized;
@@ -148,7 +162,7 @@ namespace FxRender
         // ------------------------------------------------------------------ hậu kỳ
 
         /// <summary>Bloom giả (ngưỡng 1,05, cường độ 0,6 như màn Săn, 3 tầng mờ) + tone map Neutral (Png.Write đổi gamma), thu nhỏ siêu mẫu → ảnh cuối.</summary>
-        public (float r, float g, float b)[] Finish(float bloom = 0.6f)
+        public (float r, float g, float b)[] Finish(float bloom = 0.6f, bool tone = true)
         {
             int w = W / _ss, h = H / _ss;
             var r = new float[w * h]; var g = new float[w * h]; var b = new float[w * h];
@@ -181,7 +195,7 @@ namespace FxRender
             }
             var px = new (float, float, float)[w * h];
             for (int i = 0; i < px.Length; i++)
-                px[i] = (Tone(r[i] + acc[0][i] * bloom / 3f), Tone(g[i] + acc[1][i] * bloom / 3f), Tone(b[i] + acc[2][i] * bloom / 3f));   // Png.Write tự đổi gamma
+                px[i] = !tone ? (MathF.Min(1f, r[i] + acc[0][i] * bloom / 3f), MathF.Min(1f, g[i] + acc[1][i] * bloom / 3f), MathF.Min(1f, b[i] + acc[2][i] * bloom / 3f)) : (Tone(r[i] + acc[0][i] * bloom / 3f), Tone(g[i] + acc[1][i] * bloom / 3f), Tone(b[i] + acc[2][i] * bloom / 3f));   // Png.Write tự đổi gamma
             return px;
         }
 

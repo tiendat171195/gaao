@@ -29,7 +29,7 @@ namespace UiPreview.Tests
         private static ArenaLobbyInfo Info() => new ArenaLobbyInfo
         {
             Season = "Mùa 1", Tier = "Bạc", NextTier = "Vàng", TierIndex = 1, Elo = 1142, TierFrom = 1000, TierTo = 1200, PetName = "Mochi", PetLine = "Mèo · Lửa", Power = 1286,
-            CanFight = true, TowerLine = "Tầng 13 · ★ 30",
+            CanFight = true,
         };
 
         /// <summary>Chạm nút chân mèo → Đấu trường → từng thẻ của sảnh → vào trận, toàn bằng cú chạm đúng chỗ trên màn. App (SceneFlow) không chạy ngoài Unity nên chỗ nối menu → sảnh chép theo SceneFlowHud.</summary>
@@ -41,12 +41,23 @@ namespace UiPreview.Tests
             Screen.Set(w, h, top, bottom);
             var log = new List<string>();
             ArenaLobby lobby = null;
-            void OpenLobby() => lobby = ArenaLobby.Open(Info(), () => log.Add("tìm trận"), () => log.Add("đấu tập"), () => log.Add("đóng"), () => log.Add("tháp"), LobbyPage.Hub);
+            void OpenGate()   // như SceneFlow.OpenArena
+            {
+                lobby?.Close();
+                GardenUi.ShowGrid("Đấu trường", null, new[]
+                {
+                    new GardenUi.GridTile { Name = "1vs1", Sub = "Bạc · 1142 Elo", Picture = "duel" }, new GardenUi.GridTile { Name = "Leo tháp", Sub = "Tầng 13 · ★ 30", Picture = "tower" },
+                }, GardenUi.GridKind.Picture, i =>
+                {
+                    if (i == 0) lobby = ArenaLobby.Open(Info(), () => log.Add("tìm trận"), () => log.Add("đấu tập"), () => log.Add("đóng"), OpenGate);
+                    else if (i == 1) log.Add("tháp");
+                }, UiIcon.Sword);
+            }
             GardenHud hud = GardenHud.Create();
             hud.MailPressed += () => ActionMenu.Toggle(hud.MailButton, new List<ActionMenu.Item>
             {
                 new ActionMenu.Item("Cho ăn", UiIcon.Feed, () => log.Add("ăn")), new ActionMenu.Item("Trò chuyện", UiIcon.Chat, () => log.Add("chat")), new ActionMenu.Item("Ra ngoài", UiIcon.Outing, () => log.Add("ra ngoài")),
-                new ActionMenu.Item("Đấu trường", UiIcon.Sword, OpenLobby), new ActionMenu.Item("Nhật ký", UiIcon.Book, () => log.Add("sổ")), new ActionMenu.Item("Album", UiIcon.Camera, () => log.Add("album")), new ActionMenu.Item("Hòm thư", UiIcon.Mail, () => log.Add("thư")),
+                new ActionMenu.Item("Đấu trường", UiIcon.Sword, OpenGate), new ActionMenu.Item("Nhật ký", UiIcon.Book, () => log.Add("sổ")), new ActionMenu.Item("Album", UiIcon.Camera, () => log.Add("album")), new ActionMenu.Item("Hòm thư", UiIcon.Mail, () => log.Add("thư")),
                 new ActionMenu.Item("Cài đặt", UiIcon.Gear, () => log.Add("cài đặt")),
             });
             UiDump.Run(0.5f);
@@ -63,20 +74,21 @@ namespace UiPreview.Tests
             log.Clear();
             Assert.That(UiTap.Tap(paw));
             UiDump.Run(0.8f);
-            Assert.That(UiTap.TapText("Đấu trường"), "menu → sảnh");
+            Assert.That(UiTap.TapText("Đấu trường"), "menu → 2 ô");
             UiDump.Run(0.8f);
 
             Assert.That(UiTap.Sees("Tập luyện"), Is.False, "mode đánh hình nộm đã bỏ (Dat 25/12)");
-            Assert.That(UiTap.TapText("1vs1"), "thẻ 1vs1");
+            Assert.That(UiTap.TapText("1vs1"), "ô 1vs1");
             UiDump.Run(0.8f);
             Assert.That(UiTap.Sees("ĐẤU TRƯỜNG 1VS1"));
             Assert.That(UiTap.TapText("Tìm trận"), "Tìm trận");
             Assert.That(UiTap.TapText("Đấu tập với bot"), "Đấu tập");
             Assert.That(log, Is.EqualTo(new[] { "tìm trận", "đấu tập" }));
 
-            lobby.ShowHub(null);
+            Button back = UnityEngine.Object.FindObjectsByType<Button>(FindObjectsSortMode.None).First(b => b.name == "Back");
+            Assert.That(UiTap.Tap(UiTap.Centre((RectTransform)back.transform)), "mũi tên về 2 ô");
             UiDump.Run(0.8f);
-            Assert.That(UiTap.TapText("Leo tháp"), "thẻ Leo tháp");
+            Assert.That(UiTap.TapText("Leo tháp"), "ô Leo tháp");
             Assert.That(log.Last(), Is.EqualTo("tháp"));
         }
 

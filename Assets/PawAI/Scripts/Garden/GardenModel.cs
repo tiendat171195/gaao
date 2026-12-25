@@ -97,7 +97,7 @@ namespace PawAI.Garden
             l.Zones.Add(new GardenZone(ZoneType.FoodHut, new Vector2(-8.15f, 1.6f), 1.8f, new Vector2(-5.3f, 0.8f)));   // tâm = nhà gỗ sát hàng rào trái (17/12); bé đứng ăn trước khay ngoài cửa
             // hồ tắm (Phase 21: hồ sâu thật, GardenTerrain.Pond): UsePoint = bãi cát phía giữa vườn, bé đứng đây rồi lội xuống nước
             l.Zones.Add(new GardenZone(ZoneType.Pond, new Vector2(6.55f, 0.6f), 2.6f, new Vector2(3.87f, -1.01f)));
-            // sân tập + đấu trường (16/12): chạm hình nộm / cổng đấu trường = mở sảnh Tập luyện · 1vs1 · Leo tháp
+            // sân sau: cổng thi đấu (chạm = chọn 1vs1 / Leo tháp) + 1 hình nộm cho bé cào móng, khoe chiêu (26/12)
             l.Zones.Add(new GardenZone(ZoneType.TrainingGround, new Vector2(0f, 9.5f), 3.4f, new Vector2(0f, 6.8f)));
             l.Zones.Add(new GardenZone(ZoneType.Memorial, new Vector2(8f, 12f), 1.5f, new Vector2(6.9f, 10.9f)));
             // quầy hàng (18/12, Dat: "đặt ở góc trái bên dưới của vườn, khu để dành cho sân chơi"): góc trước bên trái

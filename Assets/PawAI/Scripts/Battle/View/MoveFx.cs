@@ -9,7 +9,7 @@ namespace PawAI.Battle.View
 {
     /// <summary>
     /// Phase 25: bộ hiệu ứng đòn DÙNG CHUNG cho Săn quái (PvE) và Đấu (PvP) — cùng 1 chiêu thì cùng 1 hình, chỉ khác góc camera.
-    /// Không biết gì về luật trận: chủ (HuntFx / SkillFx) đưa vị trí (tâm thân, chân, điểm trúng, vùng đòn) rồi gọi:
+    /// Không biết gì về luật trận: chủ (HuntFx / DuelFx) đưa vị trí (tâm thân, chân, điểm trúng, vùng đòn) rồi gọi:
     ///  * <see cref="ClawSlash"/>: vết cào thật (đòn thường cào, vồ, vuốt);
     ///  * khiên đỡ riêng theo LOÀI × HỆ (MoveFxGuard.cs);
     ///  * 3 chiêu riêng theo LOÀI × HỆ (2 kỹ năng + 1 tuyệt kỹ, MoveFxCat.cs cho mèo) theo <see cref="MoveStyle"/>.

@@ -44,9 +44,9 @@ Game nuôi thú ảo 3D cho Android / iOS (Unity 6.3 LTS, URP, C#). Plan: `Docs/
 | Chạm **khay ăn** hoặc **giỏ quả** cạnh khay | Thẻ "Cho bé ăn": món trong túi + quả trong giỏ, chọn món nào cũng bày vào khay · **Nấu món** (2 quả → 1 món) · **Hộp món** (cho bé ăn món đã nấu) (Phase 13) |
 | Chạm vào khay đồ ăn | Thú chạy tới chòi ăn |
 | Chạm vào **quầy hàng** (góc trái phía trước vườn) | Mở quầy: thức ăn, pháo hoa / đèn trời, thuốc / vitamin / nước tăng lực, túi đồ |
-| Chạm vào **hình nộm** ở sân sau | Mở sảnh Đấu trường (1vs1 · Leo tháp) |
-| Chạm vào **hòm thư** (cạnh cổng đấu trường, sau sân tập) | Cài đặt: bật / tắt âm thanh, bật / tắt thông báo nhắc chăm bé (trên điện thoại), tài khoản (biệt danh, mã chuyển máy) khi có máy chủ, xem lại hướng dẫn, copy mã DNA, phiên bản game |
-| Chạm vào **cổng đấu trường** (sau sân tập) | Thẻ rank (bậc, Elo, thắng / thua, mùa còn mấy ngày) + nút **Tìm trận** PvP |
+| Chạm vào **hình nộm** ở sân sau | Bé ra cào móng; Adult trở lên hay khoe chiêu của mình. +6 Sức mạnh mỗi lần, tối đa 30 / ngày |
+| Chạm vào **hòm thư** (cạnh cổng thi đấu) | Cài đặt: bật / tắt âm thanh, bật / tắt thông báo nhắc chăm bé (trên điện thoại), tài khoản (biệt danh, mã chuyển máy) khi có máy chủ, xem lại hướng dẫn, copy mã DNA, phiên bản game |
+| Chạm vào **cổng thi đấu** (huy hiệu 2 kiếm, thảm đỏ, 2 chậu lửa ở sân sau) | 2 ô chọn: **1vs1** (bậc, Elo, Tìm trận, Đấu tập) · **Leo tháp** |
 | Chạm **cuốn sổ trên gốc cây** (bên trái ổ ngủ) | Sổ tay của bé: Tình thân / Sở thích / Trò / Kỷ niệm / Đi dạo / Nhật ký. Trái tim trên sổ đập là có quà / kỷ niệm / trang nhật ký mới (Phase 12–13) |
 | Chạm **hộp quà** trước ổ ngủ | Mở quà bé tặng hôm nay (từ tình thân Thân thiết) |
 | Chạm **biển gỗ** góc sau bên trái vườn | Chọn **Đi dạo cùng bé** (không có quái) hoặc **Săn quái** (Thám hiểm) |
@@ -57,7 +57,7 @@ Thú tự làm khi rảnh: đi lang thang; đói thì tới chòi ăn đứng ch
 - Khung "Mẹo" nền vàng hiện ở dưới màn hình đúng lúc cần. Mỗi mẹo hiện 1 lần, tự làm trước thì mẹo đó bỏ qua. Các mẹo cách nhau tối thiểu 25 giây.
   - Mở đầu: chạm đất → vuốt ve → dắt thú.
   - Khi đói / bẩn / buồn ngủ / ốm.
-  - Sau một lúc chơi: camera → kho báu → vườn rau → sổ tay của bé → quầy hàng → đi dạo → hòm thư → sân tập → Thám hiểm → đấu trường. Trời tối lần đầu: mẹo ban đêm.
+  - Sau một lúc chơi: camera → kho báu → vườn rau → sổ tay của bé → quầy hàng → đi dạo → hòm thư → hình nộm → Thám hiểm → cổng thi đấu. Trời tối lần đầu: mẹo ban đêm.
   - Lần đầu bé có mong muốn: mẹo bong bóng mong muốn. Giỏ quả lần đầu đủ quả để nấu: mẹo nấu món (Phase 13).
 - Vào game sau ≥ 1 giờ vắng có dòng "Bạn vắng 6 giờ. Kem đang đói, bẩn."
 - Hòm thư ▸ **Xem lại hướng dẫn** để hiện lại từ đầu.
@@ -111,7 +111,7 @@ Số ngưỡng nằm ở `ExpressionConfig` (C# thuần), chỉnh được khôn
 
 | Hướng | Có được khi |
 |---|---|
-| Sức mạnh | Dắt thú thả vào **sân tập**: thú đấm hình nộm 4 giây, tốn năng lượng + no bụng. Ốm hoặc quá mệt thì thú lắc đầu |
+| Sức mạnh | Săn quái; hoặc chạm **hình nộm** cho bé ra cào móng / khoe chiêu, tốn năng lượng + no bụng. Ốm hoặc quá mệt thì thú lắc đầu |
 | Tốc độ | Dắt thú chạy theo ngón tay |
 | Chăm sóc | Cho ăn, tắm, vuốt ve, lau người, ngủ đủ giấc (ở đâu cũng được) |
 | Bóng tối | Tự tăng khi thú bị bỏ bê hoặc đang ốm |
@@ -132,11 +132,11 @@ Số ngưỡng nằm ở `ExpressionConfig` (C# thuần), chỉnh được khôn
 - **Ultimate** cần: CareScore ≥ 80, thuộc đủ 4 chiêu (Phase 3.2) **hoặc 4 trò** (Phase 12, không cần đánh nhau), 7 ngày không bệnh. Ultimate to hơn chút và có 3 đốm vàng bay quanh.
 - **Chỉ số + lực chiến** theo GDD G8, giảm khi mệt / ốm. Vườn không hiện số; chỉ xem được trong bảng DEV. Khi đấu, thú dùng đúng chỉ số này.
 
-## Sân sau: hình nộm và đấu trường
+## Sân sau: hình nộm và cổng thi đấu
 
-- Mode đánh với hình nộm (Huấn luyện, Đấu thử, Sổ chiêu) **đã bỏ** 25/12/2026. Đánh nhau giờ có Săn quái, 1vs1 và Leo tháp.
-- **Chạm hình nộm hoặc cổng:** mở sảnh **Đấu trường** (1vs1 · Leo tháp). Cũng mở được từ nút chân mèo ▸ **Đấu trường**.
-- **Chạm 2 lần vào nền sân:** bé ra đấm hình nộm, được điểm Sức mạnh.
+- Mode đánh với hình nộm (Huấn luyện, Đấu thử, Sổ chiêu) **đã bỏ**. Đánh nhau giờ có Săn quái, 1vs1 và Leo tháp.
+- **Hình nộm (1 con):** đồ chơi của bé. Chạm vào thì bé ra cào móng, Adult trở lên hay khoe chiêu. Bé rảnh cũng tự ra.
+- **Cổng thi đấu:** chạm vào đâu trên cổng cũng mở 2 ô **1vs1** và **Leo tháp**. Cũng mở được từ nút chân mèo ▸ **Đấu trường**.
 
 ## Ngày / đêm (Phase 10.1)
 

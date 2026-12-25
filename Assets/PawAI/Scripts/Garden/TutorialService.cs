@@ -331,7 +331,7 @@ namespace PawAI.Garden
                     return Info(step, "Vườn rau", "Chạm luống đất để gieo hạt, tưới cho cây lớn, chín thì hái. Quả hái được để trong giỏ cạnh khay ăn — " +
                                 "bé thích lắm, còn nấu thành món ngon được.", TutorialTarget.Farm, "Tiếp");
                 case TutorialStep.Training:
-                    return Info(step, "Sân sau", "Chạm 2 lần vào sân có hình nộm để bé ra đấm, tập Sức mạnh" + (Features.Pvp || Features.Tower ? ". Cổng phía sau mở 1vs1 và leo tháp" : "") + ".",
+                    return Info(step, "Sân sau", "Chạm hình nộm để bé ra cào móng, khoe chiêu" + (Features.Pvp || Features.Tower ? ". Chạm cổng có 2 thanh kiếm để đấu 1vs1 hoặc leo tháp" : "") + ".",
                                 TutorialTarget.Dummy, "Tiếp");
                 case TutorialStep.Outside:
                     return Info(step, "Ra ngoài chơi", "Cổng vườn ở góc phải phía trước dẫn ra ngoài: đi dạo khám phá cùng bé, hoặc săn quái rừng. Hòm thư đứng ngay cạnh cổng.", TutorialTarget.Signpost, "Tiếp");   // Dat 16/12 bật lại PvP + Leo tháp

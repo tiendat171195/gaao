@@ -58,7 +58,6 @@ namespace PawAI.App
         private static ServiceLocator _services;
 
         public static GardenScene Garden { get; private set; }
-        public static BattleScene Battle { get; private set; }
 
         /// <summary>Màn Săn quái đang mở (Thám hiểm, Phase 9.3).</summary>
         public static HuntScene Hunt { get; private set; }
@@ -70,7 +69,7 @@ namespace PawAI.App
         public static DuelScene Duel { get; private set; }
 
         /// <summary>Đang ở màn đấu / Săn quái / Đi dạo (vườn tạm dừng, các thẻ trong vườn không mở).</summary>
-        public static bool InFight => Battle != null || Hunt != null || Walking || Duel != null;
+        public static bool InFight => Hunt != null || Walking || Duel != null;
 
         /// <summary>Người chơi đang nhìn vườn: không ở màn đấu, không ở bản đồ tháp 3D (bản đồ mượn máy quay + đèn của vườn, vườn tạm dừng).</summary>
         public static bool AtGarden => Garden != null && !InFight && _towerMap == null;
@@ -80,12 +79,12 @@ namespace PawAI.App
             if (Garden != null) return;
             _services = services;
             Garden = GardenScene.Enter(services);
-            Garden.DummyTapped = OnDummyTapped;
+            Garden.DummyTapped = () => TipDone(TipId.Training);   // hình nộm: bé tự chạy ra cào móng / khoe chiêu (GardenInputRouter)
             // Phase 1 (Features): quầy hàng + cổng đấu trường không dựng trong vườn; gác lại thì cũng không nối lối vào
             Garden.ShopTapped = Features.Shop ? OpenShop : (Action)null;
             Garden.MailboxTapped = OpenMail;
-            // 16/12: sân tập + đấu trường gộp ở sân sau: chạm cổng / hình nộm đều mở sảnh chung (1vs1 · Leo tháp)
-            Garden.ArenaTapped = Features.Pvp ? () => OpenArena(LobbyPage.Hub)
+            // 26/12: cổng thi đấu là lối vào duy nhất trong vườn (hình nộm giờ là chỗ bé chơi): mở 2 ô 1vs1 · Leo tháp
+            Garden.ArenaTapped = Features.Pvp ? () => OpenArena()
                                : Features.Tower ? () => OpenTower() : (Action)null;   // chỉ bật tháp: cổng mở thẳng bản đồ tháp
             Garden.AdventureTapped = OpenAdventure;
             if (Garden.Life != null && services.TryGet(out InstinctService instinct))   // bé ra cổng chờ đi dạo: chạm bé là đi
@@ -122,35 +121,9 @@ namespace PawAI.App
             }
         }
 
-        /// <summary>Chạm hình nộm ở sân sau: mở sảnh đấu trường (như chạm cổng). Bé tự đấm hình nộm = chạm 2 lần vào sân.</summary>
-        private static void OnDummyTapped(int level)
-        {
-            TipDone(TipId.Training);
-            Garden?.ArenaTapped?.Invoke();
-        }
-
-        /// <summary>Màn đấu hình nộm kiểu cũ (<see cref="BattleScene"/>). Từ 25/12 không còn lối vào trong game (Dat: mode này đã bỏ); code giữ lại cho tới lúc dọn hẳn.</summary>
-        public static void EnterBattle(BattleMode mode, BotLevel level)
-        {
-            if (InFight || Garden == null) return;
-            CancelSearch();   // đang tìm trận PvP mà vào sân tập thì thôi tìm
-            var pets = _services.Get<PetService>();
-            if (!BattleSession.CanStart(pets, _services.Get<HealthService>(), out string reason))
-            {
-                GardenUi.ShowCard("Chưa vào sân tập được", "Thú " + reason + ".");
-                return;
-            }
-            GardenUi.Close();
-            GardenUi.ClearNotices();
-            PawAI.Walk.View.WalkPostcardView.HideNow();
-            Garden.SetPaused(true);
-            Battle = BattleScene.Enter(_services, mode, level, BattleClosed);
-        }
-
         /// <summary>Rời màn đấu (mọi kiểu trận): mở lại vườn, báo nhiệm vụ ngày vừa xong trong trận.</summary>
         private static void BattleClosed()
         {
-            Battle = null;
             Hunt = null;
             Walking = false;
             Duel = null;
@@ -525,17 +498,38 @@ namespace PawAI.App
 
         private static ArenaLobby _lobby;
 
-        /// <summary>Mở sảnh đấu trường: trang chung 2 thẻ 1vs1 · Leo tháp, hoặc thẳng trang 1vs1
-        /// (huy hiệu bậc, Elo, thắng / thua, mùa, thẻ bé + nút Tìm trận / Đấu tập) như trước.</summary>
-        public static void OpenArena() => OpenArena(LobbyPage.Hub);
+        /// <summary>Cổng thi đấu / mục Đấu trường: 2 ô vuông to có hình 1vs1 · Leo tháp (Dat 26/12). Chưa bật tháp thì vào thẳng sảnh 1vs1.</summary>
+        public static void OpenArena()
+        {
+            if (Garden == null || InFight) return;
+            TipDone(TipId.Arena);
+            CloseLobby();
+            if (!Features.Tower || !_services.TryGet(out TowerService tower))
+            {
+                OpenDuelLobby();
+                return;
+            }
+            bool fit = BattleSession.CanStart(_services.Get<PetService>(), _services.Get<HealthService>(), out string unfit);
+            var rank = _services.Get<RankService>();
+            GardenUi.ShowGrid("Đấu trường", fit ? null : "Thú " + unfit, new[]
+            {
+                new GardenUi.GridTile { Name = "1vs1", Sub = TierName(rank.Tier) + " · " + rank.Elo + " Elo", Picture = "duel" },
+                new GardenUi.GridTile { Name = "Leo tháp", Sub = "Tầng " + tower.NextFloor + " · ★ " + tower.TotalStars, Picture = "tower" },
+            }, GardenUi.GridKind.Picture, i =>
+            {
+                if (i == 0) OpenDuelLobby();
+                else if (i == 1) OpenTower(-1, true);
+            }, UiIcon.Sword);
+        }
 
-        public static void OpenArena(LobbyPage page)
+        /// <summary>Sảnh 1vs1: huy hiệu bậc, Elo, thắng / thua, mùa, thẻ bé + nút Tìm trận / Đấu tập.</summary>
+        private static void OpenDuelLobby()
         {
             if (Garden == null || InFight) return;
             TipDone(TipId.Arena);
             GardenUi.Close();
             if (_lobby != null) _lobby.Close();
-            _lobby = ArenaLobby.Open(LobbyInfo(), StartSearch, EnterDuelPractice, CloseLobby, Features.Tower ? () => OpenTower(-1, true) : (Action)null, page);
+            _lobby = ArenaLobby.Open(LobbyInfo(), StartSearch, EnterDuelPractice, CloseLobby, Features.Tower ? OpenArena : (Action)null);
             TowerArena.PrepareCourt();   // dựng sẵn sới 1vs1 ở luồng nền: bấm đấu là vào liền
         }
 
@@ -560,7 +554,6 @@ namespace PawAI.App
                 server = online.State == OnlineState.Online ? "Máy chủ: đã nối · " + online.Name
                        : online.State == OnlineState.Connecting ? "Máy chủ: đang nối..." : "Máy chủ: chưa nối được";
             bool can = RankService.CanPlayRanked(pets, _services.Get<HealthService>(), out string reason);
-            bool fit = BattleSession.CanStart(pets, _services.Get<HealthService>(), out string unfit);
             BattleKit kit = BattleSession.KitOf(evo);
             return new ArenaLobbyInfo
             {
@@ -581,10 +574,6 @@ namespace PawAI.App
                 Power = Mathf.RoundToInt(evo.Power),
                 CanFight = can,
                 Cant = reason,
-                TowerLine = Features.Tower && _services.TryGet(out TowerService tower) ? "Tầng " + tower.NextFloor + " · ★ " + tower.TotalStars : null,
-                Pvp = Features.Pvp,
-                Fit = fit,
-                Unfit = unfit,
             };
         }
 
@@ -844,7 +833,7 @@ namespace PawAI.App
                 },
                 Again = practice ? (Action)EnterDuelPractice : () =>
                 {
-                    OpenArena();
+                    OpenDuelLobby();
                     if (_lobby != null && RankService.CanPlayRanked(_services.Get<PetService>(), _services.Get<HealthService>(), out _)) StartSearch();
                 },
             };
@@ -866,7 +855,7 @@ namespace PawAI.App
         private static TowerMap _towerMap;
         private static bool _towerFromLobby;
 
-        /// <summary>Mở bản đồ tháp, cuộn tới tầng `focus` (-1 = tầng kế). fromLobby = đóng bản đồ thì về sảnh đấu trường.</summary>
+        /// <summary>Mở bản đồ tháp, cuộn tới tầng `focus` (-1 = tầng kế). fromLobby = đóng bản đồ thì về 2 ô chọn của cổng thi đấu.</summary>
         public static void OpenTower(int focus = -1, bool fromLobby = false)
         {
             if (Garden == null || InFight || !_services.TryGet(out TowerService tower)) return;

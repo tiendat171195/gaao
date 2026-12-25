@@ -1331,6 +1331,12 @@
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
 - **26/12/2026 — Bé nằm trọn trên nệm chòi**: nệm kê theo đáy trũng làm thân lún 13–18 cm, nay kê ngang vành nệm và nằm chếch với camera (GDD G85). Test `HutNest_HoldsTheBodyOnTopOfThePillow` (lưới nệm thật), `SleepHut_PetLiesHeadToDoor_AndSlantedToCamera`. Chưa chạy trong Unity thật.
+- **26/12/2026 — 1 hình nộm cho bé chơi, cổng thi đấu nổi bật, 2 ô 1vs1 · Leo tháp** (Dat; GDD G87, ảnh `Docs/art/47_cong_thi_dau.jpg`)
+  - Xóa hẳn màn đấu hình nộm, sổ chiêu, bảng luyện vẽ. Chạm hình nộm thì bé ra cào móng / khoe chiêu, vẫn 6 Sức mạnh mỗi lần, trần 30 / ngày.
+  - Sửa kèm: bé cào cây / hình nộm giờ đứng yên hẳn rồi mới chồm lên; trước đó động tác có thể bị hủy vì bé còn đang bước.
+  - Công cụ: `Tools/Blender/yard_film.py` + `Tools/FxRender` mode `yard` quay phim sân sau; `coat_bake.py` nướng gần đúng màu lông DNA cho Blender; `Tools/Icons/render_{duel,tower}_tile.py` dựng hình 2 ô.
+  - Test: `GardenTapTests` chạm thật vào khắp cổng ở 5 góc máy, hình nộm và nền sân; `GardenTests` (cào / khoe chiêu theo giai đoạn, đủ trần vẫn chơi, chỗ đặt hình nộm và cổng), `UiTapTests` bấm menu → 2 ô → 1vs1 → quay lại → tháp ở 3 cỡ màn.
+  - Chưa chạy trong Unity thật: chưa thấy lửa + màn sáng của cổng với Bloom, chưa thử chạm cổng 3D trên máy.
 - **26/12/2026 — Mắt có hồn, bước chân chậm lại theo tuổi, lễ tiến hóa thành đóa sen** (Dat: "phần mắt vẫn còn hơi vô hồn… di chuyển chân hơi nhanh, nhất là khi bé còn nhỏ… tiến hóa làm đẹp hơn. K hiện 1 cục bong bóng nữa"; GDD G86):
   - **Mắt:** `EyeGaze` (C# thuần) lái hướng nhìn, mí và con ngươi; shader vẽ lại mống mắt, bóng hốc mắt, đốm sáng. Ảnh `Docs/art/46_mat_co_hon.jpg`.
   - **Bước chân:** `GardenConfig.AgeSpeed` + `WalkPace` + sải bước dài hơn trong `QuadMotion` / `FelineMotion`. Test vườn tính theo tốc độ tuổi; bài "dắt bé 8 mét" cần 8 giây thay vì 4.

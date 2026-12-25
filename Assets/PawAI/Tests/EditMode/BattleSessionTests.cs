@@ -156,9 +156,7 @@ namespace PawAI.Tests
             Assert.IsTrue(c.PlayerSwipe(S(SwipeKind.V)), "Child vuốt V ra Chiêu riêng");
             Assert.AreEqual("Chiêu riêng", c.Sim.SpecOf(0, MoveKind.Special).Name, "chiêu không hệ");
             Assert.IsNull(HuntSkills.Defense(child), "săn: chưa có thủ hệ");
-            SkillBookEntry v = SkillBook.Moves(child, null, null, 3).Find(e => e.Move == MoveKind.Special);
-            Assert.IsTrue(v.Unlocked, "sổ chiêu: Chiêu riêng đã mở ở Child");
-            Assert.IsFalse(SkillBook.Moves(child, null, null, 3).Exists(e => e.Move == MoveKind.Special2), "sổ chiêu: chưa có ô chiêu hệ 2");
+            Assert.IsFalse(child.HasSpecial2, "Child: chưa có chiêu hệ 2");
             Assert.AreEqual(BattleElement.None, HuntSpecies.Melee(child).Element, "săn: đòn cào chưa mang hệ");
 
             GrowTo(_cfg.Evolution.TeenAtDays + 0.5);

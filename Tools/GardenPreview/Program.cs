@@ -46,6 +46,8 @@ namespace PawAI.Tools.GardenPreview
             foreach (SceneryItem it in plan.Items)
                 if (HasModel(it))
                     external.Add(new { slot = it.Slot, file = Path.GetFullPath(Path.Combine(modelDir, it.Slot + ".fbx")), pos = V(it.Pos), yaw = it.Yaw, scale = SceneryCatalog.ModelScale(it) });
+            MeshData scarf = null, yard = modelDir != null ? Yard(layout, terrain, Path.Combine(modelDir, "..", "Props"), external, out scarf) : null;   // sân sau: cổng thi đấu + hình nộm
+            if (scarf != null) WritePly(Path.Combine(outDir, "scarf.ply"), scarf);
             List<MeshData> props = SceneryMeshes.Batch(plan.Items, 8f, it => !HasModel(it), "Props");
             long tProps = sw.ElapsedMilliseconds;
 
@@ -66,6 +68,7 @@ namespace PawAI.Tools.GardenPreview
             Take(tm.StreamWater);
             Take(SkyGen.Mountains(41));
             foreach (MeshData p in props) Take(p);
+            Take(yard);
             var lawn = new MeshData("lawn");   // thảm cỏ riêng 1 tệp: game tắt đổ bóng cho cỏ (nhẹ máy) → Blender cũng tắt
             foreach (GrassField.Chunk g in grass)
             {
@@ -123,6 +126,8 @@ namespace PawAI.Tools.GardenPreview
                 GameCam("game_pond", terrain, terrain.Pond.BeachPoint(0.2f) + new Vector2(0.6f, 0.4f), 0f, 50f, 11f),
                 GameCam("game_house", terrain, new Vector2(-5.6f, -0.6f), 0f, 50f, 12.5f),
                 GameCam("game_terrace", terrain, new Vector2(0.5f, 5.2f), 0f, 48f, 12.5f),
+                GameCam("game_gate", terrain, new Vector2(0f, 9.0f), 0f, 50f, 12.5f),    // kéo máy ra sân sau: cổng thi đấu
+                GameCam("game_yard", terrain, new Vector2(-0.6f, 10.2f), 0f, 36f, 7.5f),
                 GameCam("game_memorial", terrain, new Vector2(7.2f, 9.6f), -15f, 46f, 11.5f),
                 GameCam("game_low", terrain, new Vector2(0f, 2f), 0f, 30f, 20f),
                 GameCam("game_side", terrain, new Vector2(5.5f, 2f), -70f, 40f, 13f),
@@ -146,6 +151,41 @@ namespace PawAI.Tools.GardenPreview
             File.WriteAllText(Path.Combine(outDir, "scene.json"), JsonConvert.SerializeObject(scene, Formatting.Indented));
             Console.WriteLine(JsonConvert.SerializeObject(new { scene.stats, grassTris, scene.items, scene.trees, scene.ms }, Formatting.Indented));
             return 0;
+        }
+
+        /// <summary>Cổng thi đấu + hình nộm như GardenBuilder.BuildYard đặt (26/12): 2 model FBX ghi vào scene.json, phần dựng bằng code trả về 1 lưới.</summary>
+        private static MeshData Yard(GardenLayout layout, GardenTerrain terrain, string propDir, List<object> external, out MeshData scarf)
+        {
+            GardenZone z = layout.Get(ZoneType.TrainingGround);
+            Vector2 g = z.Center + GardenSpots.ArenaGateOffset, d = GardenSpots.Dummy(z);
+            float gy = terrain.HeightAt(g);
+            void Model(string slot, Vector2 at, float yaw, float height) =>
+                external.Add(new { slot, file = Path.GetFullPath(Path.Combine(propDir, slot + ".fbx")), pos = V(new Vector3(at.X, terrain.HeightAt(at), at.Y)), yaw, scale = 1f, height });
+            Model("ArenaGate", g, 0f, 2.6f * GardenSpots.ArenaGateScale);
+            Model("Dummy_0", d, -28f, 2.05f * GardenSpots.DummyScale);
+            var m = new MeshData("yard");
+            void Put(MeshData part, Matrix4x4 xf)
+            {
+                int at = m.VertexCount;
+                Matrix4x4 nm = MeshData.NormalMatrix(xf);
+                for (int i = 0; i < part.VertexCount; i++)
+                    m.AddVertex(Vector3.Transform(part.Pos[i], xf), Vector3.Normalize(Vector3.TransformNormal(part.Nrm[i], nm)), part.Col[i], part.Uv[i], part.Extra[i]);
+                foreach (SceneryMat mat in Enum.GetValues(typeof(SceneryMat)))
+                    for (int i = 0; part.Has(mat) && i < part.Tris[(int)mat].Count; i += 3)
+                        m.AddTri(mat, at + part.Tris[(int)mat][i], at + part.Tris[(int)mat][i + 1], at + part.Tris[(int)mat][i + 2]);
+            }
+            var foot = new Vector3(g.X, gy, g.Y);
+            Put(GateGen.Emblem(), Matrix4x4.CreateTranslation(GateGen.EmblemAt) * Matrix4x4.CreateScale(GardenSpots.ArenaGateScale) * Matrix4x4.CreateTranslation(foot));
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var b = new Vector2(g.X + s * GateGen.BowlX, g.Y + GateGen.BowlZ);
+                Put(GateGen.FireBowl(s > 0 ? 1 : 0), Matrix4x4.CreateTranslation(b.X, terrain.HeightAt(b), b.Y));
+            }
+            Put(GateGen.Carpet((x, zz) => terrain.HeightAt(new Vector2(g.X + x, g.Y + zz)) - gy), Matrix4x4.CreateTranslation(foot));
+            MeshData all = m;
+            m = scarf = new MeshData("scarf");   // khăn hình nộm: tệp riêng để yard_film.py cho lắc theo
+            Put(DressingGen.Scarf(2), Matrix4x4.CreateScale(GardenSpots.DummyScale) * Matrix4x4.CreateRotationY(-28f * MathF.PI / 180f) * Matrix4x4.CreateTranslation(d.X, terrain.HeightAt(d), d.Y));
+            return all;
         }
 
         /// <summary>

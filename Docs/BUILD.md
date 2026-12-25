@@ -429,3 +429,10 @@ Bảng DEV có 4 nút cho bé ngủ ngay ở **Cỏ / Cây / Ghế / Chòi**.
 - [ ] Chạm 1 lần vào chòi lúc bé ngủ: bé vẫn ngủ. Chạm vào bé 2 lượt: bé dậy.
 - [ ] Trời mưa lúc bé ngủ trên cỏ: bé dậy sang gốc cây hoặc trước cửa chòi.
 - [ ] Tắt game lúc bé ngủ ngoài vườn, mở lại: bé vẫn nằm đúng chỗ đó.
+
+## 22. Cổng thi đấu và hình nộm (GDD G87)
+
+- [ ] Chạm vào cột, xà, huy hiệu 2 kiếm, lòng cổng, chậu lửa: đều mở 2 ô 1vs1 và Leo tháp. Bấm từng ô vào được, đóng bản đồ tháp thì về lại 2 ô.
+- [ ] Lửa và màn sáng của cổng không quá chói khi có Bloom, buổi tối cũng vậy.
+- [ ] Chạm hình nộm: bé chạy ra, đứng yên rồi mới chồm lên cào, móng chạm vào hình nộm. Không mở đấu trường.
+- [ ] Bé Adult: chạm vài lần phải thấy bé khoe chiêu của hệ mình vào hình nộm.

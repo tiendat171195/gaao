@@ -20,7 +20,7 @@ namespace GardenTapTests
     /// Dat 25/12: "Nếu người chơi gõ 2 lần vào chòi ngủ thì mới ép vào chòi ngủ". Gõ lên đúng hình chòi (điểm lấy từ lưới model Zone_Bed thật)
     /// ở nhiều góc máy, bé nằm ngủ ở nhiều chỗ, rồi xem bé có vào chòi thật không.
     /// </summary>
-    public class SleepTapTests
+    public partial class SleepTapTests
     {
         private static readonly NVec2 BenchStand = new NVec2(4.6f, 3.45f);
         private static readonly Dictionary<string, List<Vector3>> Points = new Dictionary<string, List<Vector3>>();
@@ -74,6 +74,7 @@ namespace GardenTapTests
             public readonly PetService Pets;
             public readonly GardenCamera Ctl;
             public readonly Camera Cam;
+            public GardenInputRouter Router => _router;
             private readonly GardenConfig _cfg = new GardenConfig();
             private readonly GardenInputRouter _router;
             private readonly ManualTimeProvider _time = new ManualTimeProvider(new DateTime(2026, 11, 26, 8, 0, 0, DateTimeKind.Utc));

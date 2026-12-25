@@ -116,7 +116,6 @@ namespace UiPreview
                 BookRow.Head("Kỷ niệm"), BookRow.Picture(sun, 1), BookRow.Line("Cấp 6 · bé tự ra đón bạn ở cổng vườn", true), BookRow.Line("Cấp 7 · bé ngậm quà về cho bạn", true),
             }, i => { }));
             AlbumHuds();
-            Garden("vuon_ve", h => GardenUi.ShowDrawPad("Luyện ấn: Vồ", "Vẽ một nét chữ Z, từ trái sang phải rồi kéo chéo xuống.", new List<Vector2> { new Vector2(0.2f, 0.8f), new Vector2(0.8f, 0.8f), new Vector2(0.2f, 0.2f), new Vector2(0.8f, 0.2f) }, d => default, new[] { "Chiêu khác", "Xong" }, i => { }));
             Garden("vuon_hoc", h => GardenUi.ShowLesson("Dạy trò: Ngồi", "Vuốt theo mũi tên, đúng 3 lần là bé nhớ.", new[] { "↑", "→", "↓" }, new[] { "Nghỉ" }, i => { }).SetStatus("Vuốt lên nào!"));
             Garden("vuon_hd", h =>
             {
