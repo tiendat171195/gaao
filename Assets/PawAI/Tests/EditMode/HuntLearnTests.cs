@@ -39,7 +39,7 @@ namespace PawAI.Tests
             {
                 HuntSimulation sim = NewSim(seed0 + (ulong)f);
                 SessionPlayer.Teach(sim, new HuntRecorder(style), hand, seed0 + (ulong)f);
-                HuntLearn.Credit(style, false, sim.Outcome == HuntOutcome.Won);
+                HuntLearn.Credit(style, false, sim.Outcome == HuntOutcome.Won, sim.ScoreHp01);
             }
         }
 
@@ -139,8 +139,9 @@ namespace PawAI.Tests
             Assert.Less(HuntPilot.HandOf(slash).Loop + 0.3f, HuntPilot.HandOf(ring).Loop);
             Assert.Less(Auto(slash, 6).loops + 1f, Auto(ring, 6).loops, "dạy khoanh thì bé khoanh nhiều");
 
-            // cùng lối vẽ, chỉ khác chuyện né vùng đỏ
-            HuntStyle dodge = Taught(Slasher(), 10), stand = Taught(Slasher(), 10);
+            // cùng lối vẽ, chỉ khác chuyện né vùng đỏ (tay vừa: tay giỏi lao suốt nên không né cũng ít khi trúng)
+            HuntHand Plain() => Hand(0.3f, h => { h.Loop = 0f; h.Free = 0f; });
+            HuntStyle dodge = Taught(Plain(), 10), stand = Taught(Plain(), 10);
             dodge.RedSeen = stand.RedSeen = 30f;
             dodge.RedDodged = 29f;
             stand.RedDodged = 0f;
@@ -157,6 +158,58 @@ namespace PawAI.Tests
             TestContext.WriteLine("dạy giỏi thắng " + goodWins + "/10, dạy dở " + poorWins + "/10; trúng đòn " + goodHurts + " / " + poorHurts);
             Assert.Greater(goodWins, poorWins + 3, "auto mạnh hay yếu là do chủ dạy, không phải game tự đánh hộ");
             Assert.GreaterOrEqual(goodWins, 8, "dạy giỏi thì bé tự săn thắng được phần lớn");
+        }
+
+        /// <summary>Dat 25/12: "Giảm tự đánh xuống ngang người dạy": chủ còn vụng thì bé tự thắng cỡ như chủ, không hơn hẳn.</summary>
+        [Test]
+        public void Auto_IsAboutAsGoodAsItsTeacher()
+        {
+            const int fights = 16;
+            foreach (bool sloppy in new[] { false, true })
+            {
+                HuntHand Teacher() => Hand(0.1f, h =>
+                {
+                    if (!sloppy) return;
+                    h.Seal *= 0.4f;
+                    h.Dodge *= 0.3f;
+                });
+                int owner = 0, pet = 0;
+                HuntStyle style = Fresh();
+                for (int f = 0; f < 12; f++) Teach(style, Teacher(), 1, 900 + (ulong)f);
+                foreach (int stage in new[] { 1, 3, 5 })
+                {
+                    for (int f = 0; f < fights; f++)
+                        if (HuntPathBot.Play(NewSim(500 + (ulong)f, stage), new HuntPathBot(Teacher(), 40 + (ulong)f), out _) == HuntOutcome.Won) owner++;
+                    pet += Auto(style, fights, stage).wins;
+                }
+                TestContext.WriteLine((sloppy ? "chủ ẩu" : "chủ mới chơi") + " thắng " + owner + "/48, bé tự thắng " + pet + "/48");
+                Assert.Less(owner, 44, "bài thử phải là chủ còn hay thua");
+                Assert.LessOrEqual(pet, owner + 12, "bé không giỏi hơn hẳn người dạy");
+                Assert.GreaterOrEqual(pet, owner - 16, "mà cũng không tệ hơn hẳn");
+            }
+        }
+
+        [Test]
+        public void Skill_FollowsHandSpeed_ButNeverAboveRecentForm()
+        {
+            HuntStyle Of(float speed, float form) { HuntStyle h = Fresh(); h.OwnerFights = 12; h.OwnerWins = (int)(12 * form); h.Speed = speed; h.FormFights = 6f; h.FormScore = 6f * form; return h; }
+            Assert.AreEqual(0.5f, HuntPilot.SkillOf(Of(9f, 0.95f)), 0.05f, "vẽ 9 m/giây, trận nào cũng thắng đẹp: khéo vừa như chủ");
+            Assert.Greater(HuntPilot.SkillOf(Of(11.4f, 0.98f)), HuntPilot.SkillOf(Of(7f, 0.98f)) + 0.4f);
+            Assert.Less(HuntPilot.SkillOf(Of(16f, 0.4f)), 0.12f, "tay nhanh mà hay thua: bé cũng chỉ tới đó");
+            Assert.LessOrEqual(HuntPilot.SkillOf(Of(-1f, 0.95f)), 0.3f, "bản lưu cũ chưa đo tốc độ tay");
+            Assert.AreEqual(HuntPilot.SkillOf(null), HuntPilot.SkillOf(Fresh()), 0.1f, "chưa dạy trận nào thì còn vụng");
+        }
+
+        [Test]
+        public void HandSpeed_IsMeasuredFromTheStroke()
+        {
+            foreach (float k in new[] { 0.1f, 0.5f, 0.9f })
+                Assert.AreEqual(6f + 6f * k, Taught(Hand(k), 2).Speed, 0.8f, "tay nghề " + k);
+            HuntStyle h = Fresh();
+            HuntLearn.NoteSpeed(h, 0.5f, 0.2f);
+            HuntLearn.NoteSpeed(h, float.NaN, 1f);
+            HuntLearn.NoteSpeed(h, 5f, 0f);
+            Assert.AreEqual(-1f, h.Speed, "nét quá ngắn / số hỏng thì không tính");
         }
 
         [Test]

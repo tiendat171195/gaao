@@ -82,7 +82,7 @@ namespace PawAI.Pet
                 bool idle = MathF.Abs(_fix[b].W) > 0.99999f && _fixAt[b].LengthSquared() < 1e-8f;
                 if (!idle)
                 {
-                    float fade = 1f - Left(_age[b] + dt) / Left(_age[b]);
+                    float left = Left(_age[b]), fade = left > 1e-12f ? 1f - Left(_age[b] + dt) / left : 1f;   // đỡ lâu quá: phần còn lại về 0, đừng chia 0/0
                     _age[b] += dt;
                     _fix[b] = Slerp(_fix[b], Quaternion.Identity, fade);
                     _fixAt[b] *= 1f - fade;

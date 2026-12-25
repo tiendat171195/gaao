@@ -26,6 +26,9 @@ namespace PawAI.Pet
             return q;
         }
 
+        /// <summary>Xương cha dài gấp `length` lần theo 1 trục → độ dời phải nhân bấy nhiêu mới ra đúng mét; cỡ hỏng (0, NaN, vô cực) thì coi như 1.</summary>
+        public static float Shrink(float length) => length > 1e-4f && float.IsFinite(length) ? 1f / length : 1f;
+
         /// <summary>Chép cả tư thế sang 1 bộ xương khác cùng cây rồi tính thuận (để bọc da ngoài Unity).</summary>
         public static void Copy(CreatureRig from, CreatureRig to, float share = NeckShare)
         {

@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G75)
+## 2. Số liệu & giả định (G1–G76)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -1226,9 +1226,25 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
     Khó nhất với tay mới: 2-2 và 2-6 hệ Bóng Tối, 3-5 hệ Lửa (cùng 29%).
 
     Không vẽ gì, hoặc chỉ chạm: thua cả 18 màn. Bé nhỏ hơn màn 1 giai đoạn: tay mới gần như thua hết từ 1-4, tay vừa 20–100%, tay giỏi 60–100%. Bé lớn hơn 1 giai đoạn: dễ hẳn.
-  - **Bé tự đánh** (10 trận dạy, 20 trận mỗi màn): thắng 95–100% cả 18 màn, nhưng chậm hơn tự tay chơi (31–86 s) và mất nhiều máu hơn nếu chủ dạy ẩu.
+  - **Bé tự đánh:** lúc mới làm thắng 95–100% cả 18 màn dù chủ dạy dở; đã hạ xuống ngang người dạy ở G76.
   - **Hình:** dơi và chất nhờn chương 2 đổi sang màu sáng (tím, xanh chanh) vì màu cũ chìm vào nền rừng; mỗi cú né chỉ hiện 1 chữ.
   - **Sửa lỗi:** quái bị đẩy lọt vào đá trong lúc bé đang lao theo nét.
+- **G76 — Bé tự đánh chỉ giỏi ngang người dạy** (Dat 25/12: "Giảm tự đánh xuống ngang người dạy đi"):
+  - **Bé nhìn thêm 3 thứ:** chủ vẽ nhanh cỡ nào (mét bãi mỗi giây), lúc có ấn thì mấy phần số nét là vẽ ấn, và phong độ các trận gần đây (thắng, còn nhiều máu hay ít; trận cũ phai dần).
+  - **Tay nghề của bé** = tốc độ tay của chủ, nhưng không vượt phong độ gần đây (`HuntPilot.SkillOf`): vẽ nhanh mà hay thua thì bé cũng hay thua. Chủ lên tay thì bé lên theo sau vài trận.
+  - **Đo bằng người chơi máy** (dạy 12 trận mỗi chương rồi đánh 156 trận mỗi ô, 5 hệ; chủ thắng → bé tự thắng):
+
+    | Người dạy | Chương 1 | Chương 2 | Chương 3 |
+    |---|---|---|---|
+    | Rất vụng | 58 → 33% | 57 → 40% | 57 → 54% |
+    | Mới chơi | 65 → 62% | 78 → 65% | 65 → 78% |
+    | Quen tay dần | 89 → 95% | 84 → 87% | 83 → 82% |
+    | Chơi được | 98 → 98% | 97 → 97% | 96 → 96% |
+    | Mới chơi, ẩu (kệ ấn, ít né) | 20 → 8% | 25 → 24% | 33 → 15% |
+    | Chơi được, ẩu | 66 → 66% | 70 → 62% | 69 → 65% |
+
+    Máu còn lại và thời gian mỗi trận cũng sát người dạy. Tay vừa và tay giỏi thắng gần hết thì bé cũng vậy.
+  - **Bản lưu cũ** chưa có số đo tốc độ tay: bé đánh như người mới quen tay (tay nghề tối đa 0,25) cho tới khi chủ tự đánh thêm 1 trận. Nút Tự đánh đã mở thì vẫn mở.
 
 ## 3. Bảng gene DNA (đã cài trong `PetDna`)
 

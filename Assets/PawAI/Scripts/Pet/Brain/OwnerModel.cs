@@ -88,9 +88,20 @@ namespace PawAI.Pet
         /// <summary>Xong 1 nét, chủ nghỉ tay trung bình mấy giây rồi mới vẽ tiếp (trung bình trượt). -1 = chưa biết.</summary>
         public float Rest = -1f;
 
+        /// <summary>Tay chủ vẽ nhanh cỡ nào: mét bãi mỗi giây (trung bình trượt). -1 = chưa biết.</summary>
+        public float Speed = -1f;
+
+        /// <summary>Phong độ gần đây của chủ (có phai): số trận / tổng điểm (thắng = phần máu còn lại quy ra 0,5..1, thua = 0).</summary>
+        public float FormFights;
+        public float FormScore;
+
         /// <summary>Quái mang ấn: số lớp ấn đã thấy / chủ vẽ đúng hình phá được (có phai).</summary>
         public float SealSeen;
         public float SealBroke;
+
+        /// <summary>Có ấn trên bãi và còn đủ mực: số lần chủ nhấc tay / số lần nét đó đúng là hình phá ấn (có phai).</summary>
+        public float SealAsked;
+        public float SealDrawn;
 
         /// <summary>Chủ né vùng đỏ (đòn báo trước) bao nhiêu lần / thấy bao nhiêu lần (có phai).</summary>
         public float RedSeen;
@@ -199,8 +210,13 @@ namespace PawAI.Pet
             h.Target = Exact(h.Target, HuntStyle.Targets);
             if (float.IsNaN(h.Chain) || h.Chain > 20f) h.Chain = -1f;
             if (float.IsNaN(h.Rest) || h.Rest > 20f) h.Rest = -1f;
+            if (float.IsNaN(h.Speed) || h.Speed > 60f) h.Speed = -1f;
+            h.FormFights = h.FormFights > 0f && !float.IsInfinity(h.FormFights) ? h.FormFights : 0f;
+            h.FormScore = h.FormScore > 0f ? Math.Min(h.FormFights, h.FormScore) : 0f;
             h.SealSeen = Math.Max(0f, h.SealSeen);
             h.SealBroke = Math.Max(0f, Math.Min(h.SealSeen, h.SealBroke));
+            h.SealAsked = Math.Max(0f, h.SealAsked);
+            h.SealDrawn = Math.Max(0f, Math.Min(h.SealAsked, h.SealDrawn));
             h.RedSeen = Math.Max(0f, h.RedSeen);
             h.RedDodged = Math.Max(0f, Math.Min(h.RedSeen, h.RedDodged));
             h.OwnerFights = Math.Max(0, h.OwnerFights);

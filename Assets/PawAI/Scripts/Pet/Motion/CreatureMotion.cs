@@ -458,8 +458,9 @@ namespace PawAI.Pet
 
         public void Update(float dt)
         {
-            if (dt <= 0f) dt = 1e-4f;
+            if (!(dt > 0f)) dt = 1e-4f;
             if (dt > 0.1f) dt = 0.1f;
+            CleanInput();
             Clock += dt;
             Track.Update(dt, Speed, HasWeight ? TurnSpeed : 1e5f);
             // nằm xuống từ từ (hạ mông, rồi hạ ngực), đứng dậy nhanh hơn; đang nhảy vào ổ thì đáp xong mới nằm
@@ -550,6 +551,29 @@ namespace PawAI.Pet
                 Flesh(dt, ref p);
             }
             Last = p;
+            Broken = !Sound();
+        }
+
+        /// <summary>Khung vừa rồi ra số hỏng (NaN / vô cực): avatar không được đưa vào xương, phải dựng lại bộ chuyển động.</summary>
+        public bool Broken { get; private set; }
+
+        /// <summary>Số cảnh đưa vào mà hỏng (điểm nhìn, gió... đo lúc vật cha bị thu về cỡ 0) thì bỏ, đừng để ngấm vào lò xo đuôi / thịt / chân.</summary>
+        private void CleanInput()
+        {
+            if (!float.IsFinite(Speed)) Speed = 0f;
+            if (!float.IsFinite(Scale)) Scale = 1f;
+            if (!float.IsFinite(PettedGoal)) PettedGoal = 0f;
+            if (!float.IsFinite(Flab)) Flab = 0.3f;
+            if (LookAt.HasValue && !Finite(LookAt.Value)) LookAt = null;
+            if (!Finite(Wind)) Wind = Vector3.Zero;
+        }
+
+        private bool Sound()
+        {
+            if (!Finite(RootPos) || !Finite(RootRot) || !Finite(RootScale)) return false;
+            for (int i = 0; i < Rig.Count; i++)
+                if (!Finite(Rig.Local[i]) || !Finite(Rig.Offset[i])) return false;
+            return true;
         }
 
         /// <summary>Nằm nghiêng: hông đổ bấy nhiêu độ.</summary>

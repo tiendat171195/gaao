@@ -1329,6 +1329,13 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
+- **25/12/2026 — Sửa lỗi NaN ở mọi xương của mèo + bé tự đánh ngang người dạy** (báo lỗi từ máy thật bản 0.6.0; Dat: "Giảm tự đánh xuống ngang người dạy đi"; GDD G76):
+  - **Lỗi NaN:** `SpeciesAvatar.UpdateCreature` chia cỡ thế giới của xương cho cỡ thế giới của cả bé ở mỗi khung hình. Bé bị thu về cỡ 0 đúng 1 khung là 0/0, mọi xương nhận NaN. Báo lỗi chỉ có `localPosition`, không có `localRotation` hay `Visual`, chỉ 1 lần mỗi xương, nên suy ra phép chia này. Giờ tỉ lệ tính 1 lần lúc dựng từ cỡ cục bộ (`ShrinkOf`), bớt luôn mấy trăm phép đọc cỡ mỗi khung.
+  - **Chưa biết ai thu bé về cỡ 0:** đọc hết mã đổi cỡ mà chưa thấy chỗ khớp. Bản DEV giờ ghi 1 cảnh báo "Bé đang bị thu về cỡ 0: ..." kèm tên các vật cha (nút **Cả cảnh báo** trong bảng lỗi).
+  - **Chặn thêm:** `CreatureMotion` bỏ số hỏng ở đầu vào (điểm nhìn, gió, tốc độ), báo `Broken` nếu đầu ra hỏng thì avatar giữ dáng cũ rồi dựng lại; `PoseEase` hết chia 0/0 khi đỡ quá lâu.
+  - **Tự đánh:** `HuntRecorder` đo thêm tốc độ tay, tỉ lệ vẽ ấn, nghỉ tay; `HuntLearn.Credit` ghi phong độ; `HuntPilot.SkillOf` chọn tay nghề. Bảng đo ở GDD G76.
+  - **README:** phần Thám hiểm viết lại theo cách chơi mới (trước còn ghi kiểu kéo để chạy).
+  - Test: 1713 logic + 10 server qua; AsmdefCheck 3 chế độ, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; không sửa shader nào. Chưa chạy trong Unity thật nên chưa thấy tận mắt lỗi NaN biến mất; độ giỏi của bé đo bằng máy chơi, chưa phải người thật.
 - **25/12/2026 — Săn quái chỉ còn "Vẽ đường săn", đủ 3 chương; bỏ kiểu cũ** (Dat: "Convert pve sang mode mới hết đi. Bỏ mode cũ"; GDD G75, phim `Docs/art/36_san_quai_3_chuong.mp4`):
   - **18 màn** soạn trong `HuntScripts.cs`; trùm Chúa Nấm và Người Đá Sương có bộ ấn riêng; Đá Rêu cuộn tròn khi lăn.
   - **Gỡ kiểu cũ:** kéo để chạy, nút chiêu, đỡ đòn, Vồ ở Săn quái, `HuntStick`, `HuntBot`, bảng chọn kiểu săn. `DuelGestures` giờ chỉ của 1vs1 + tháp, số giữ nguyên.

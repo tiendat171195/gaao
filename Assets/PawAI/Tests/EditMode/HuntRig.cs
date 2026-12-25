@@ -100,7 +100,7 @@ namespace PawAI.Tests
                         drawing = false;
                         stroke.Clear();
                         foreach (PathPoint p in bot.Plan) stroke.Add(p.X, p.Y, sim.InkReach, sim.Config.Path.StrokeMax);
-                        rec.Stroked(sim, sim.CanStroke(stroke, took) ? sim.Plot(stroke, took) : null);
+                        rec.Stroked(sim, sim.CanStroke(stroke, took) ? sim.Plot(stroke, took) : null, stroke.Length, took);
                         sim.Stroke(stroke, took);
                         bot.Rest();
                     }

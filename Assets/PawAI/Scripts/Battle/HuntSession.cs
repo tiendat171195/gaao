@@ -190,7 +190,7 @@ namespace PawAI.Battle
         {
             if (Finished || Auto) return false;
             HuntRoute r = _recorder != null && s != null && s.Count >= 2 && Sim.CanStroke(s, seconds) ? Sim.Plot(s, seconds) : null;
-            _recorder?.Stroked(Sim, r);
+            _recorder?.Stroked(Sim, r, s?.Length ?? 0f, seconds);
             return Sim.Stroke(s, seconds);
         }
 
@@ -236,7 +236,7 @@ namespace PawAI.Battle
             if (_style != null)
             {
                 bool before = CanAuto;
-                if (auto || taught) HuntLearn.Credit(_style, auto, won);
+                if (auto || taught) HuntLearn.Credit(_style, auto, won, Sim.ScoreHp01);
                 unlocked = !before && CanAuto;
             }
             UnlockedThisFight = unlocked;

@@ -846,5 +846,48 @@ namespace PawAI.Tests
             }
             Assert.Greater(Tip(6f), Tip(-6f) + 0.01f, "gió thổi sang phải thì đuôi ngả sang phải");
         }
-    }
+    
+        // ---------------------------------------------------------------- số hỏng (máy thật 25/12: mọi xương nhận NaN trong 1 khung)
+
+        [Test]
+        public void BadInput_NeverReachesTheBones([Values(0, 1, 2, 3)] int what)
+        {
+            FelineMotion cm = Cat();
+            for (int i = 0; i < 600; i++)
+            {
+                bool bad = i % 7 == 3;
+                cm.Speed = bad && what == 0 ? float.NaN : i % 200 < 100 ? 2f : 0f;
+                cm.LookAt = bad && what == 1 ? new Vector3(float.NaN, float.PositiveInfinity, 0f) : new Vector3(1f, 0.5f, 2f);
+                cm.Wind = bad && what == 2 ? new Vector3(float.NegativeInfinity, 0f, float.NaN) : new Vector3(1f, 0f, 0.5f);
+                cm.Sleep = i > 400;
+                cm.Place(bad && what == 3 ? new Vector3(float.NaN) : new Vector3(0f, 0f, i * 0.01f), bad && what == 3 ? float.NaN : i * 0.5f);
+                if (i % 150 == 20) cm.PlayAttack(AttackMotion.ClawSwipe, 0.3f);
+                cm.Update(i % 11 == 0 ? 0f : i % 13 == 0 ? float.NaN : Dt);
+                Assert.IsFalse(cm.Broken, "khung " + i);
+                for (int b = 0; b < cm.Rig.Count; b++)
+                    Assert.IsTrue(MotionMath.Finite(cm.Rig.Local[b]) && MotionMath.Finite(cm.Rig.Offset[b]) && MotionMath.Finite(cm.Rig.WorldPos[b]), cm.Rig.Names[b] + " khung " + i);
+            }
+        }
+
+        [Test]
+        public void ParentShrunkToNothing_BoneOffsetsStayFinite()
+        {
+            Assert.AreEqual(0.5f, ModelPose.Shrink(2f), 1e-6f);
+            Assert.AreEqual(100f, ModelPose.Shrink(0.01f), 1e-3f, "xương Blender mang cỡ 0,01");
+            foreach (float bad in new[] { 0f, float.NaN, float.PositiveInfinity, 1e-9f }) Assert.AreEqual(1f, ModelPose.Shrink(bad), "cỡ " + bad);
+        }
+
+        [Test]
+        public void HeldForMinutes_EasingDoesNotDivideByZero()
+        {
+            FelineMotion cm = Cat();
+            cm.Sleep = true;
+            for (int i = 0; i < 60 * 40; i++)
+            {
+                cm.Place(Vector3.Zero, i / 300 % 2 == 0 ? 0f : 140f);
+                cm.Update(Dt);
+                Assert.IsFalse(cm.Broken, "khung " + i);
+            }
+        }
+}
 }

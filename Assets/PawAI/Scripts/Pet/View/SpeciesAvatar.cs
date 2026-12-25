@@ -84,6 +84,7 @@ namespace PawAI.Pet.View
         private Vector3[] _rigRest;
         private Quaternion[] _rigA;   // Phase 22: hướng nghỉ của xương model 3D (toạ độ model), null = xương không xoay lúc nghỉ
         private int[] _rigParent;
+        private Vector3[] _rigShrink;   // độ dời (m model) → toạ độ cục bộ của xương: nhân bấy nhiêu mỗi trục (bù cỡ các xương cha), tính 1 lần lúc dựng
         private int _neckI = -1, _headI = -1, _jawI = -1;
 
         /// <summary>
@@ -206,6 +207,7 @@ namespace PawAI.Pet.View
                     _rigA = rest;
                     _rigParent = new int[bones.Length];
                     _rigUpA = new Quaternion[bones.Length];
+                    _rigShrink = new Vector3[bones.Length];
                     Quaternion toModel = Quaternion.Inverse(_visual.rotation);
                     for (int i = 0; i < bones.Length; i++)
                     {
@@ -213,6 +215,7 @@ namespace PawAI.Pet.View
                         _rigParent[i] = _cm.Rig.Parent[i];
                         Transform up = bones[i].parent;
                         _rigUpA[i] = up != null ? toModel * up.rotation : Quaternion.identity;
+                        _rigShrink[i] = ShrinkOf(up, _visual);
                     }
                     _neckI = System.Array.IndexOf(_cm.Rig.Names, SpeciesBones.Neck);
                     _headI = System.Array.IndexOf(_cm.Rig.Names, SpeciesBones.Head);
@@ -1054,15 +1057,25 @@ namespace PawAI.Pet.View
             _cm.Swim = _swimGoal;
             _scaleShown = Mathf.MoveTowards(_scaleShown, _bp.Scale, dt * GrowthPerSecond);
             _cm.Scale = _scaleShown;
-            if (_lookAt.HasValue)
+            bool flat = Flattened();
+            if (_lookAt.HasValue && !flat)
             {
                 Vector3 l = transform.InverseTransformPoint(_lookAt.Value);
                 _cm.LookAt = new System.Numerics.Vector3(l.x, l.y, l.z);
             }
             else _cm.LookAt = null;
             _cm.OwnerGaze = LooksAtOwner();
-            Surroundings(dt);
+            if (flat) _cm.Solids = null;
+            else Surroundings(dt);
             _cm.Update(dt);
+            if (_cm.Broken)   // số hỏng (không được phép xảy ra): giữ dáng đang hiện, dựng lại bộ chuyển động từ đầu chứ không đưa số hỏng vào xương
+            {
+                if (Time.time < _mendAt) return;
+                _mendAt = Time.time + 2f;
+                Debug.LogWarning("[PawAI] Bộ chuyển động của " + (_built.File ?? name) + " ra số hỏng, dựng lại");
+                Rebuild(_stage, _form);
+                return;
+            }
 
             CreatureRig rig = _cm.Rig;
             for (int i = 0; i < _rigT.Length; i++)
@@ -1085,12 +1098,7 @@ namespace PawAI.Pet.View
                     Quaternion ap = _rigUpA != null ? _rigUpA[i] : p >= 0 ? _rigA[p] : Quaternion.identity;
                     Quaternion inv = Quaternion.Inverse(ap);
                     t.localRotation = inv * lq * _rigA[i];
-                    Vector3 off = inv * lo;
-                    Transform pt = t.parent;
-                    if (pt != null) off = new Vector3(off.x / Mathf.Max(1e-4f, pt.lossyScale.x / _visual.lossyScale.x),
-                                                      off.y / Mathf.Max(1e-4f, pt.lossyScale.y / _visual.lossyScale.y),
-                                                      off.z / Mathf.Max(1e-4f, pt.lossyScale.z / _visual.lossyScale.z));
-                    t.localPosition = _rigRest[i] + off;
+                    t.localPosition = _rigRest[i] + Vector3.Scale(inv * lo, _rigShrink[i]);
                     continue;
                 }
                 t.localRotation = lq;
@@ -1123,6 +1131,43 @@ namespace PawAI.Pet.View
                 System.Numerics.Vector3 lean = _furSway.Step(Num(mid), Time.deltaTime);   // trong thế giới: chạy, nhảy, bị hất đều làm lông bạt đi
                 _built.Fur.Tick(MainCam(), mid, _visual.lossyScale.y, Mathf.Max(_look.Wet, _look.RainWet), lean, Time.deltaTime);
             }
+        }
+
+        /// <summary>
+        /// Xương cha phóng to / thu nhỏ theo từng trục bao nhiêu so với cả hình (nhân dồn từ `bone` lên tới `top`), trả nghịch đảo.
+        /// Tính theo cỡ CỤC BỘ lúc dựng, không chia cỡ thế giới mỗi khung: cả bé bị thu về cỡ 0 trong 1 khung là 0/0 → mọi xương nhận NaN
+        /// (máy thật 25/12: "localPosition assign attempt ... NaN" ở đủ mọi xương), lại đỡ mấy trăm phép đọc cỡ thế giới mỗi khung.
+        /// </summary>
+        private static Vector3 ShrinkOf(Transform bone, Transform top)
+        {
+            Vector3 x = Vector3.right, y = Vector3.up, z = Vector3.forward;
+            for (Transform t = bone; t != null && t != top; t = t.parent)
+            {
+                Quaternion q = t.localRotation;
+                Vector3 s = t.localScale;
+                x = q * Vector3.Scale(s, x);
+                y = q * Vector3.Scale(s, y);
+                z = q * Vector3.Scale(s, z);
+            }
+            return new Vector3(ModelPose.Shrink(x.magnitude), ModelPose.Shrink(y.magnitude), ModelPose.Shrink(z.magnitude));
+        }
+
+        private static bool _flatTold;
+        private float _mendAt;
+
+        /// <summary>Có vật cha nào đang thu bé về cỡ ~0 không: lúc đó không nhìn thấy bé, cũng không đổi được toạ độ thế giới ↔ bé, nên thôi đo chung quanh.</summary>
+        private bool Flattened()
+        {
+            Vector3 k = transform.lossyScale;
+            if (Mathf.Min(Mathf.Abs(k.x), Mathf.Min(Mathf.Abs(k.y), Mathf.Abs(k.z))) > 1e-3f) return false;   // NaN cũng rơi xuống dưới
+            if (Debug.isDebugBuild && !_flatTold)   // bản DEV: ghi 1 lần ai làm việc đó (nút "Cả cảnh báo" trong bảng lỗi)
+            {
+                _flatTold = true;
+                string who = "";
+                for (Transform t = transform; t != null; t = t.parent) who += "/" + t.name + " " + t.localScale;
+                Debug.LogWarning("[PawAI] Bé đang bị thu về cỡ 0: " + who);
+            }
+            return true;
         }
 
         private readonly FurSway _furSway = new FurSway();

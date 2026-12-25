@@ -36,6 +36,8 @@ namespace PawAI.Pet
             for (int i = 0; i < h.Target.Count; i++) h.Target[i] *= DecayPerFight;
             h.SealSeen *= DecayPerFight;
             h.SealBroke *= DecayPerFight;
+            h.SealAsked *= DecayPerFight;
+            h.SealDrawn *= DecayPerFight;
             h.RedSeen *= DecayPerFight;
             h.RedDodged *= DecayPerFight;
         }
@@ -66,6 +68,17 @@ namespace PawAI.Pet
             float s = Math.Min(6f, seconds);
             h.Rest = h.Rest < 0f ? s : h.Rest * 0.95f + s * 0.05f;
         }
+
+        /// <summary>1 nét dài `meters` vẽ mất `seconds` giây (bỏ nhịp đặt tay / nhấc tay). Nét ngắn quá thì không đo được.</summary>
+        public static void NoteSpeed(HuntStyle h, float meters, float seconds)
+        {
+            if (h == null || !(meters >= 1.5f) || !(seconds > 0f)) return;
+            float v = Math.Min(20f, meters / Math.Max(0.05f, seconds - TouchSeconds));
+            h.Speed = h.Speed < 0f ? v : h.Speed * 0.95f + v * 0.05f;
+        }
+
+        /// <summary>Đặt tay + nhấc tay mất bấy nhiêu giây, không tính vào tốc độ vẽ.</summary>
+        public const float TouchSeconds = 0.12f;
 
         /// <summary>Phần (0..1) chủ chọn loại nét `kind`, có mức nền.</summary>
         public static float StrokeShare(HuntStyle h, int kind)
@@ -110,7 +123,7 @@ namespace PawAI.Pet
         public static int FightsLeft(HuntStyle h, Species s) => Math.Max(0, FightsToLearn(s) - (h?.OwnerFights ?? 0));
 
         /// <summary>Hết 1 trận: ghi công cho người dạy hay cho bé tự đánh.</summary>
-        public static void Credit(HuntStyle h, bool auto, bool won)
+        public static void Credit(HuntStyle h, bool auto, bool won, float hpLeft01 = 1f)
         {
             if (h == null) return;
             if (auto)
@@ -122,6 +135,8 @@ namespace PawAI.Pet
             {
                 h.OwnerFights++;
                 if (won) h.OwnerWins++;
+                h.FormFights = h.FormFights * DecayPerFight + 1f;
+                h.FormScore = h.FormScore * DecayPerFight + (won ? 0.5f + 0.5f * Math.Max(0f, Math.Min(1f, hpLeft01)) : 0f);
             }
         }
 

@@ -25,6 +25,9 @@ namespace PawAI.Battle
             _h = style;
         }
 
+        /// <summary>Còn từ bấy nhiêu mét mực thì chủ muốn vẽ gì cũng được: không vẽ là do chủ chọn, không phải do cạn mực.</summary>
+        private const float PlentyInk = 4.5f;
+
         /// <summary>Đã ghi mấy nét.</summary>
         public int Samples { get; private set; }
 
@@ -44,19 +47,25 @@ namespace PawAI.Battle
         {
             if (sim.Outcome != HuntOutcome.None || sim.Hunter.Action == HunterAction.Dead || !Start()) return;
             TrackRed(sim);
-            if (!sim.Drawing && !sim.Storming && !sim.Hunter.OnPath && !sim.Walking && sim.QueuedStrokes == 0 && AnyMonster(sim)) _idle += dt;
+            if (!sim.Drawing && !sim.Storming && sim.QueuedStrokes == 0 && sim.Ink >= PlentyInk && AnyMonster(sim)) _idle += dt;   // chờ mực đầy lại thì không phải nghỉ tay
         }
 
-        /// <summary>Chủ sắp nhấc tay, `r` = đường bé sẽ chạy (gọi trước Sim.Stroke, lúc ấn chưa vỡ).</summary>
-        public void Stroked(HuntSimulation sim, HuntRoute r)
+        /// <summary>Chủ sắp nhấc tay, `r` = đường bé sẽ chạy (gọi trước Sim.Stroke, lúc ấn chưa vỡ). Nét dài `meters` m, vẽ mất `seconds` giây.</summary>
+        public void Stroked(HuntSimulation sim, HuntRoute r, float meters, float seconds)
         {
             if (r == null || !Start()) return;
+            if (!r.Flick) HuntLearn.NoteSpeed(_h, meters, seconds);
             Samples++;
             if (_drawnBefore) HuntLearn.NoteRest(_h, _idle);
             _drawnBefore = true;
             _idle = 0f;
             sim.Hits(r, _hits);
             HuntGesture g = Of(r);
+            if (!r.Flick && sim.Ink >= PlentyInk && AnySeal(sim))
+            {
+                _h.SealAsked += 1f;
+                if (r.Shape != Shape.None && sim.Waiting(r.Shape) > 0) _h.SealDrawn += 1f;
+            }
             if (r.Shape == Shape.None || sim.Waiting(r.Shape) == 0) HuntLearn.Count(_h, (int)g);   // hình vẽ để phá ấn là đề bài, không phải thói quen
             if (g != HuntGesture.Slash || _hits.Count == 0) return;
             HuntLearn.NoteChain(_h, _hits.Count);
@@ -90,6 +99,13 @@ namespace PawAI.Battle
                 case Shape.Circle: return HuntGesture.Circle;
                 default: return HuntGesture.Slash;
             }
+        }
+
+        private static bool AnySeal(HuntSimulation sim)
+        {
+            foreach (HuntMonster m in sim.Monsters)
+                if (m.IsAlive && m.Entered && m.Seal != Shape.None) return true;
+            return false;
         }
 
         private static bool AnyMonster(HuntSimulation sim)
@@ -145,7 +161,7 @@ namespace PawAI.Battle
 
     /// <summary>
     /// Bé tự đánh (nút Tự đánh, Phase 27 mốc 3): vẽ theo đúng cách chủ đã dạy trong HuntStyle. Chủ hay khoanh thì bé khoanh, chủ hay phá ấn thì bé phá,
-    /// chủ né vùng đỏ thì bé né (không né thì bé cũng đứng chịu), chủ nối nhiều con thì bé nối nhiều. Dạy càng nhiều trận, chủ thắng càng nhiều thì tay bé càng khéo.
+    /// chủ né vùng đỏ thì bé né (không né thì bé cũng đứng chịu). Dạy càng nhiều trận, chủ thắng càng nhiều thì tay bé càng khéo.
     /// </summary>
     public sealed class HuntPilot
     {
@@ -160,24 +176,38 @@ namespace PawAI.Battle
         /// <summary>Bàn tay của bé theo thói quen đã học.</summary>
         public static HuntHand HandOf(HuntStyle h)
         {
-            // tay khéo tới đâu: dạy nhiều trận thì quen tay, chủ thắng nhiều thì bé học được cách thắng
-            float fights = h?.OwnerFights ?? 0, skill = 0.05f + 0.2f * Math.Min(1f, fights / 20f) + 0.35f * ((h?.OwnerWins ?? 0) + 1f) / (fights + 4f);
+            float skill = SkillOf(h);
             HuntHand hand = HuntHand.Of(skill);
             if (h == null) return hand;
-            // chủ lao theo nét vốn đã thoát chừng 1/3 vùng đỏ dù không để ý: phần hơn mới là né thật
-            hand.Dodge = Clamp((HuntLearn.RedShare(h) - 0.35f) / 0.6f, 0.04f, 0.95f);
-            // 1 ấn treo trên đầu quái qua vài nét mới phá: phá được 9/10 ấn nghĩa là mỗi lần nhấc tay để ý chừng 1/2
-            hand.Seal = Clamp(1f - (float)Math.Pow(1f - Math.Min(0.99f, HuntLearn.SealShare(h)), 1.0 / 3.0), 0.05f, 0.95f);
-            hand.Loop = Clamp(HuntLearn.StrokeShare(h, (int)HuntGesture.Circle) * 3.5f, 0.05f, 0.95f);
+            // mải lao theo nét vốn đã thoát nhiều vùng đỏ dù không để ý, tay càng nhanh càng thoát nhiều: `luck` = phần thoát may, `most` = né hết sức.
+            // Tay nhanh thì 2 mức gần sát nhau, số đo mờ nên dựa thêm vào tay nghề (cách đo: máy chơi 5 tay nghề × né 0 / né hết, 18 màn)
+            float luck = 0.46f + 0.72f * skill - 0.27f * skill * skill, most = 0.8f + 0.14f * skill;
+            hand.Dodge = Clamp((HuntLearn.RedShare(h) - 0.02f - luck + 0.06f * hand.Dodge) / (most - luck + 0.06f), 0.03f, 0.97f);
+            // chủ định vẽ ấn mà méo thì không được tính, chủ khoanh đàn mà trúng ấn O thì được tính nhầm: bù cả hai
+            float seal = (h.SealDrawn + HuntLearn.SealPrior * HuntLearn.PriorWeight) / (h.SealAsked + HuntLearn.PriorWeight);
+            hand.Seal = Clamp((seal - 0.18f) / 0.62f, 0.05f, 0.95f);
+            hand.Loop = Clamp(HuntLearn.StrokeShare(h, (int)HuntGesture.Circle) * (2.3f + 1.6f * skill), 0.05f, 0.95f);
             float free = 0f;
             for (int k = 0; k < hand.Shapes.Length; k++) free += hand.Shapes[k] = HuntLearn.StrokeShare(h, (int)HuntGesture.V + k);
-            hand.Free = Clamp(free * 1.8f, 0.02f, 0.9f);
+            hand.Free = Clamp(free * 2.1f, 0.02f, 0.9f);
             hand.Roam = Clamp(HuntLearn.StrokeShare(h, (int)HuntGesture.Tap) * 1.2f - 0.12f, 0f, 0.7f);
             hand.Weak = HuntLearn.TargetShare(h, 1);
             hand.Strong = HuntLearn.TargetShare(h, 2);
-            if (h.Chain > 0f) hand.Chain = Math.Max(2, Math.Min(8, (int)Math.Round(h.Chain) + 1));
-            if (h.Rest >= 0f) hand.Rest = Clamp(h.Rest, 0.15f, 2.5f);
+            if (h.Speed >= 0f && h.Rest >= 0f) hand.Rest = Clamp(h.Rest + 0.1f, 0.05f, 3f);
             return hand;
+        }
+
+        /// <summary>
+        /// Bé khéo tay tới đâu: vẽ nhanh ngang tay chủ, nhưng không vượt phong độ gần đây của chủ (tay nhanh mà hay thua thì bé cũng chỉ tới đó).
+        /// Dat 25/12: "Giảm tự đánh xuống ngang người dạy" — trước đó bé dạy bởi người hay thua vẫn tự thắng 95–100%.
+        /// </summary>
+        public static float SkillOf(HuntStyle h)
+        {
+            if (h == null) return 0.05f;
+            float ever = (h.OwnerWins + 1f) / (h.OwnerFights + 4f), form = (h.FormScore + ever) / (h.FormFights + 1f);   // mới đo 1–2 trận thì còn dựa vào cả quãng dạy
+            float cap = form <= 0.55f ? form * 0.18f : form <= 0.8f ? 0.1f + (form - 0.55f) * 0.8f : 0.3f + (form - 0.8f) * 7f;
+            float hand = h.Speed >= 0f ? (h.Speed - 6f) / 6f : 0.25f;   // bản lưu cũ chưa đo tốc độ tay: coi như tay mới quen
+            return Clamp(Math.Min(hand, cap), 0f, 1f);
         }
 
         private static float Clamp(float v, float lo, float hi) => Math.Max(lo, Math.Min(hi, v));
