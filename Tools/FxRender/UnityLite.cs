@@ -117,6 +117,7 @@ namespace UnityEngine
         public static float Clamp01(float v) => Clamp(v, 0f, 1f);
         public static float Lerp(float a, float b, float t) => a + (b - a) * Clamp01(t);
         public static float MoveTowards(float c, float t, float d) => MathF.Abs(t - c) <= d ? t : c + MathF.Sign(t - c) * d;
+        public static float Floor(float v) => MathF.Floor(v);
         public static int CeilToInt(float v) => (int)System.Math.Ceiling(v);
         public static int RoundToInt(float f) => (int)MathF.Round(f);
         public static int FloorToInt(float f) => (int)MathF.Floor(f);
