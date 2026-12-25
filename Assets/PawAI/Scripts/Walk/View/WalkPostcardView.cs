@@ -3,19 +3,22 @@ using PawAI.Core;
 using PawAI.Core.Audio;
 using PawAI.Core.Unity;
 using PawAI.Garden;
+using PawAI.Garden.View;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace PawAI.Walk.View
 {
     /// <summary>
     /// Bưu thiếp khi đi dạo về (mốc 6): 1 tấm nhỏ trượt vào mép phải màn vườn, hơi nghiêng. Ảnh chuyến đi + câu bé viết (có bộ não AI)
-    /// hoặc dấu chân + khoảnh khắc (chưa có), kỷ vật, tem ngày / giờ / tuyến / trời. Không chặn gì: chạm vào tấm thì mở album,
-    /// không chạm thì vài giây sau tự trượt đi (bưu thiếp vẫn nằm trong album). Câu bé viết tới sau vài giây thì hiện thêm.
+    /// hoặc dấu chân + khoảnh khắc (chưa có), kỷ vật, tem ngày / giờ / tuyến / trời. Chạm vào tấm thì mở album.
+    /// 25/12 (Dat: "hiện hình chụp nhưng không dismiss được"): đóng được ngay bằng nút X, vuốt tấm sang bên, chạm ra vườn hoặc nút Back của máy;
+    /// không làm gì thì vài giây sau tự trượt đi, không đứng chờ câu bé viết quá lâu. Đóng sớm vẫn không mất gì: câu bé viết tới sau vẫn vào album.
     /// </summary>
     public sealed class WalkPostcardView : MonoBehaviour
     {
-        private const float ShowFor = 9f, WaitCaption = 25f, AskEvery = 2f, AnswerWait = 14f;
+        private const float ShowFor = 7f, HoldCaption = 11f, WaitCaption = 25f, AskEvery = 2f, AnswerWait = 14f, HomeX = -280f, HomeY = 40f;
 
         private RectTransform _card;
         private Text _caption, _writing;
@@ -24,7 +27,10 @@ namespace PawAI.Walk.View
         private Action _open;
         private Func<bool> _ask;
         private float _born, _x = 1f, _nextAsk, _askedAt = -1f, _hideAt;
-        private bool _captioned, _leaving;
+        private bool _captioned, _leaving, _gone, _dragged;
+        private float _drag;
+        private Canvas _canvas;
+        private IPointerInput _input;
 
         private static WalkPostcardView _current;
 
@@ -56,12 +62,13 @@ namespace PawAI.Walk.View
             _open = open;
             _ask = ask;
             _born = Time.unscaledTime;
-            _hideAt = _born + ShowFor + (photo != null ? 2f : 0f);
+            _hideAt = _born + ShowFor;
+            _input = new LegacyPointerInput();
             _captioned = !string.IsNullOrEmpty(card?.Caption);
 
-            RectTransform safe = Ui.Canvas("WalkPostcardCanvas", 48, out _, transform);
+            RectTransform safe = Ui.Canvas("WalkPostcardCanvas", 48, out _canvas, transform);
             _card = Ui.Node(safe, "Postcard");
-            Ui.Place(_card, new Vector2(1f, 0.5f), new Vector2(-280f, 40f), new Vector2(480f, 600f));
+            Ui.Place(_card, new Vector2(1f, 0.5f), new Vector2(HomeX, HomeY), new Vector2(480f, 600f));
             _card.localRotation = Quaternion.Euler(0f, 0f, 4f);
             Ui.ShadowFor(_card, 22f, 0.28f, 10f);
             Image paper = Ui.Rounded(_card, UiTheme.Paper, 22f, "Paper");
@@ -69,6 +76,7 @@ namespace PawAI.Walk.View
             var tap = _card.gameObject.AddComponent<Button>();
             tap.targetGraphic = paper;
             tap.onClick.AddListener(Tapped);
+            _card.gameObject.AddComponent<WalkPostcardSwipe>().Owner = this;
 
             // ảnh: khung trắng như ảnh in
             RectTransform frame = Ui.Node(_card, "Frame");
@@ -124,7 +132,12 @@ namespace PawAI.Walk.View
             stamp.raycastTarget = false;
             Ui.Place(stamp.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 46f), new Vector2(440f, 34f));
 
-            _card.anchoredPosition = new Vector2(-280f + 640f, 40f);   // trượt vào từ mép phải
+            // nút X to, nằm hẳn trên góc tấm (dựng sau cùng để không bị ảnh che)
+            Button close = Ui.IconButton(_card, UiIcon.Close, UiStyle.Sun, 92f, "Close");
+            Ui.Place((RectTransform)close.transform, new Vector2(1f, 1f), new Vector2(-26f, -20f), new Vector2(92f, 98f));
+            close.onClick.AddListener(Dismiss);
+
+            _card.anchoredPosition = new Vector2(HomeX + 640f, HomeY);   // trượt vào từ mép phải
             Sfx.Play(SoundId.PageTurn, 0.45f);
         }
 
@@ -135,21 +148,58 @@ namespace PawAI.Walk.View
         {
             if (this == null || _captioned || string.IsNullOrEmpty(text)) return;
             _captioned = true;
+            if (_gone) return;   // bạn đã đóng tấm: câu nằm trong album
             _caption.text = Quote(text);
             _paws.gameObject.SetActive(false);
             _writing.text = "";
-            if (!_leaving) _hideAt = Mathf.Max(_hideAt, Time.unscaledTime + 7f);
+            if (!_leaving) _hideAt = Mathf.Max(_hideAt, Time.unscaledTime + 6f);
             Sfx.Play(SoundId.Sparkle, 0.3f);
         }
 
         private void Tapped()
         {
-            if (_leaving) return;
+            if (_leaving || _dragged) return;   // vừa vuốt tấm: không tính là chạm
             Sfx.Play(SoundId.UiTap, 0.4f);
             Action open = _open;
             _open = null;
             Destroy(gameObject);
             open?.Invoke();
+        }
+
+        /// <summary>Đóng tấm ngay (nút X, vuốt, chạm ra vườn, nút Back).</summary>
+        public void Dismiss()
+        {
+            if (_leaving) return;
+            _leaving = true;
+            Sfx.Play(SoundId.PageTurn, 0.3f);
+        }
+
+        internal void Dragging(float dx)
+        {
+            _drag += dx / Mathf.Max(0.01f, _canvas != null ? _canvas.scaleFactor : 1f);
+            if (Mathf.Abs(_drag) > 26f) _dragged = true;   // rung tay vài điểm ảnh vẫn là chạm
+            _hideAt = Mathf.Max(_hideAt, Time.unscaledTime + 2f);
+        }
+
+        internal void Dropped()
+        {
+            if (Mathf.Abs(_drag) > 90f) Dismiss();
+            else _drag = 0f;
+        }
+
+        internal void Pressed() => _dragged = false;
+
+        /// <summary>Chạm ra ngoài tấm hoặc bấm Back: đóng (lần chạm vẫn tới vườn như thường).</summary>
+        private void Outside(float now)
+        {
+            if (_leaving || now - _born < 0.6f) return;
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                Dismiss();
+                return;
+            }
+            PointerSample s = _input.Read();
+            if (s.Phase == PointerPhase.Began && !RectTransformUtility.RectangleContainsScreenPoint(_card, s.Position, null)) Dismiss();
         }
 
         private void Update()
@@ -170,15 +220,24 @@ namespace PawAI.Walk.View
                         _nextAsk = now + AskEvery;
                         if (_ask()) _askedAt = now;
                     }
-                    _hideAt = Mathf.Max(_hideAt, now + 1.5f);   // đang chờ câu bé viết: chưa trượt đi
+                    if (now - _born < HoldCaption) _hideAt = Mathf.Max(_hideAt, now + 1.5f);   // đang chờ câu bé viết: nán thêm chút, không chờ mãi
                 }
             }
+            if (_gone)   // tấm đã đóng: ở lại chỉ để xin nốt câu cho album
+            {
+                if (_captioned || _ask == null) Destroy(gameObject);
+                return;
+            }
+            Outside(now);
             if (!_leaving && now >= _hideAt) _leaving = true;
             float target = _leaving ? 1f : 0f;
             _x = Mathf.MoveTowards(_x, target, Time.unscaledDeltaTime * (_leaving ? 1.6f : 2.4f));
             float e = _x * _x * (3f - 2f * _x);
-            _card.anchoredPosition = new Vector2(-280f + 640f * e, 40f);
-            if (_leaving && _x >= 1f) Destroy(gameObject);
+            float side = _drag < -90f ? -1f : 1f;   // vuốt sang trái thì trượt ra bên trái
+            _card.anchoredPosition = new Vector2(HomeX + _drag + side * (side < 0f ? 1400f : 640f) * e, HomeY);
+            if (!_leaving || _x < 1f) return;
+            _gone = true;
+            _card.gameObject.SetActive(false);
         }
 
         private void OnDestroy()
@@ -186,5 +245,15 @@ namespace PawAI.Walk.View
             if (_current == this) _current = null;
             if (_photo != null) Destroy(_photo);
         }
+    }
+
+    /// <summary>Vuốt tấm bưu thiếp sang bên để đóng.</summary>
+    public sealed class WalkPostcardSwipe : MonoBehaviour, IPointerDownHandler, IDragHandler, IEndDragHandler
+    {
+        internal WalkPostcardView Owner;
+
+        public void OnPointerDown(PointerEventData e) => Owner?.Pressed();
+        public void OnDrag(PointerEventData e) => Owner?.Dragging(e.delta.x);
+        public void OnEndDrag(PointerEventData e) => Owner?.Dropped();
     }
 }

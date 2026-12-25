@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using PawAI.Pet;
 using static PawAI.Garden.TerrainMath;
 
 namespace PawAI.Garden
@@ -10,7 +11,7 @@ namespace PawAI.Garden
     {
         public int Seed = 1;
 
-        /// <summary>Tốc độ đi bộ (m/s). Màn chơi tính theo tuổi + tính nết bé (bé con lon ton chậm hơn).</summary>
+        /// <summary>Tốc độ đi thường (m/s). Màn chơi đặt theo tuổi (WalkPace.Speed); nhanh chậm từng lúc do bé chọn (WalkRunner.Pace).</summary>
         public float Speed = 1.25f;
 
         /// <summary>Bé tự dừng ngắm khoảng từng này lần mỗi chuyến (cả lần người chơi chạm).</summary>
@@ -127,6 +128,8 @@ namespace PawAI.Garden
         Moment,
         /// <summary>Bé nhặt kỷ vật (Spot, Value = WalkKeepsake).</summary>
         Keepsake,
+        /// <summary>Bé đổi nhịp đi (Value = WalkGait, Branch = WalkWhy): xem <see cref="WalkRunner.Mood"/>.</summary>
+        Pace,
         /// <summary>Bé dừng lại đánh hơi, rủ vào chốn nhỏ (Value = Id chốn nhỏ, như mọi sự kiện Nook…).</summary>
         NookCall,
         /// <summary>Bạn không theo, bé đi tiếp.</summary>
@@ -176,6 +179,12 @@ namespace PawAI.Garden
 
         /// <summary>Bé nán lại góc nhỏ này lâu gấp mấy lần (Brain: chỗ bé thích thì ngồi lâu hơn). null = 1.</summary>
         public Func<WalkSpot, float> LingerScale;
+
+        /// <summary>Bé muốn đi nhanh chậm ra sao lúc này (Brain, WalkPace.Decide). null = đi đều.</summary>
+        public Func<WalkAhead, PaceWish> Pace;
+
+        /// <summary>Nhịp đang đi + vì sao.</summary>
+        public PaceWish Mood { get; private set; } = new PaceWish { Gait = WalkGait.Walk };
 
         public WalkPhase Phase { get; private set; }
         public WalkLinger LingerKind { get; private set; }
@@ -247,12 +256,16 @@ namespace PawAI.Garden
         private int _noticedFork = -1;
         private bool _tired, _onCrossing;
         private float _sinceStop = 999f;
+        private readonly Random _paceRng;
+        private float _v, _paceLeft = 3.5f;   // ra khỏi cổng đi thường mấy bước đã
+        private int _drawn = -1;              // góc nhỏ bé đang chạy tới: chắc chắn dừng
 
         public WalkRunner(WalkMap map, WalkRunnerConfig cfg = null)
         {
             Map = map ?? throw new ArgumentNullException(nameof(map));
             Config = cfg ?? new WalkRunnerConfig();
             _rng = new Random(Config.Seed);
+            _paceRng = new Random(Config.Seed ^ 0x2B7E);
             TargetStops = _rng.Next(Config.StopsMin, Config.StopsMax + 1);
             _weavePhase = (float)_rng.NextDouble() * 6.28f;
             Edge = Map.NextEdgeFromGate();
@@ -441,7 +454,7 @@ namespace PawAI.Garden
             }
             if (Held)
             {
-                Speed = 0f;
+                Speed = _v = 0f;
                 return;
             }
             _sinceStop += dt;
@@ -460,11 +473,12 @@ namespace PawAI.Garden
                 case WalkPhase.Linger:
                 case WalkPhase.Resting:
                     Speed = 0f;
+                    _v = 0f;
                     _timer += dt;
                     if (_timer >= _lingerFor) EndLinger();
                     break;
                 case WalkPhase.AtFork:
-                    Speed = 0f;
+                    Speed = _v = 0f;
                     _timer += dt;
                     WalkFork f = Map.ForkAt(E.To);
                     // nhìn qua lại 2 lối
@@ -479,6 +493,70 @@ namespace PawAI.Garden
             }
         }
 
+        // ------------------------------------------------------------------ nhịp đi theo ý bé
+
+        /// <summary>Phía trước có gì đáng để bé đi nhanh lên.</summary>
+        public WalkAhead LookAhead()
+        {
+            var a = new WalkAhead { SpotIn = float.MaxValue, NookIn = float.MaxValue, Critter = -1, HomeIn = Remaining, Tired = _tired, Last = Mood.Gait };
+            foreach (WalkSpot p in Map.Spots)
+            {
+                if (p.Edge != Edge || p.S <= S + 1.2f || p.S - S >= a.SpotIn || Visited.Contains(p.Id)) continue;
+                a.Spot = p;
+                a.SpotIn = p.S - S;
+            }
+            if (a.Spot != null)
+            {
+                int m = PeekMoment(a.Spot);
+                a.Lively = m >= 0;
+                if (m >= 0) a.Critter = WalkCatalog.Moment(m).Critter;
+                a.WantsStop = a.Lively || (Stops + Nooks.Count * Config.NookStops < TargetStops && _sinceStop > 14f);
+            }
+            a.NookIn = FreshNookIn();
+            return a;
+        }
+
+        private void TickPace(float dt)
+        {
+            if (Pace == null || (_paceLeft -= dt) > 0f) return;
+            PaceWish w = Pace(LookAhead());
+            Take(w, w.Gait != Mood.Gait || w.Why != Mood.Why);
+        }
+
+        private void Take(PaceWish w, bool tell)
+        {
+            Mood = w;
+            _paceLeft = Math.Max(2f, w.Seconds);
+            WalkAhead a = LookAhead();
+            _drawn = WalkPace.Heads(w.Why) && w.Why != WalkWhy.Nook && a.Spot != null ? a.Spot.Id : -1;
+            if (tell) Events.Add(new WalkEvent { Kind = WalkEventKind.Pace, Spot = _drawn, Fork = -1, Branch = (int)w.Why, Value = (int)w.Gait });
+        }
+
+        /// <summary>Bạn giục bé đi nhanh lên (nút trên màn). Trả nhịp bé chọn: còn sức thì chạy, mệt thì lắc đầu.</summary>
+        public PaceWish Urge(PaceMood m, Func<TraitKind, float> trait)
+        {
+            PaceWish w = WalkPace.Urge(m, trait, _tired, _paceRng);
+            if (Phase == WalkPhase.Resting || Phase == WalkPhase.Linger) StandUp();
+            Take(w, true);
+            return w;
+        }
+
+        /// <summary>Đuổi tới tốc độ muốn có, có đà; `left` = còn bao xa tới chỗ phải dừng.</summary>
+        private float Ease(float goal, float dt, float left = float.MaxValue)
+        {
+            if (left < 50f) goal = Math.Min(goal, (float)Math.Sqrt(2f * WalkPace.SlowDown * Math.Max(0f, left)) + 0.35f);
+            float step = (goal > _v ? WalkPace.SpeedUp : WalkPace.SlowDown) * dt;
+            _v = Math.Abs(goal - _v) <= step ? goal : _v + Math.Sign(goal - _v) * step;
+            return _v;
+        }
+
+        /// <summary>Nhanh gấp mấy lần đi thường; trên cầu, đá bước qua suối thì đi cẩn thận.</summary>
+        private float GaitFactor()
+        {
+            float f = WalkPace.Factor(Mood.Gait);
+            return f > 1f ? Lerp(1f, f, CrossingCalm(Pos)) : f;
+        }
+
         private float SlopeFactor(Vector2 p, Vector2 dir)
         {
             Vector2 q = p + dir;
@@ -490,10 +568,12 @@ namespace PawAI.Garden
         {
             Vector2 dir0;
             PathPos(S, out dir0);
-            float v = Config.Speed * _speedJitter * SlopeFactor(Pos, dir0);
+            TickPace(dt);
+            float v = Config.Speed * GaitFactor() * _speedJitter * SlopeFactor(Pos, dir0);
             // chậm lại khi tới gần ngã rẽ chưa chọn
             WalkFork ahead = Map.ForkAt(E.To);
-            if (ahead != null && PendingBranch < 0) v *= Lerp(0.6f, 1f, Smooth(0f, 6f, E.Length - S));
+            if (ahead != null && PendingBranch < 0) v = Math.Min(v, Lerp(0.6f * Config.Speed, Math.Max(v, Config.Speed), Smooth(0f, 8f, E.Length - S)));
+            v = Ease(v, dt);
             Speed = v;
             float prev = S;
             S += v * dt;
@@ -577,6 +657,7 @@ namespace PawAI.Garden
 
         private bool WantsToStop(WalkSpot p)
         {
+            if (p.Id == _drawn) return true;
             if (p.Rest && Interest == null) return false;   // ghế: chờ người chơi bấm Ngồi nghỉ (Brain có thể cho bé tự ngồi)
             float ahead = Math.Max(1f, Map.SpotsAhead(Edge, p.S - 0.01f));
             float chance = Clamp((TargetStops - Stops - Nooks.Count * Config.NookStops) / ahead, 0.08f, 1f);
@@ -605,6 +686,8 @@ namespace PawAI.Garden
             _target = target;
             LingerKind = kind;
             _lingerFor = linger;
+            _drawn = -1;
+            if (kind == WalkLinger.Spot || kind == WalkLinger.Inspect || kind == WalkLinger.Detour) _paceLeft = Math.Min(_paceLeft, 1.5f);   // xem xong thì nghĩ lại nhịp mới
             Phase = WalkPhase.Approach;
         }
 
@@ -612,13 +695,15 @@ namespace PawAI.Garden
         {
             Vector2 d = target - Pos;
             float dist = d.Length();
-            float v = Config.Speed * pace * _speedJitter * (LingerKind == WalkLinger.Inspect && Phase == WalkPhase.Approach ? 1.35f : 1f);
+            float v = pace;
+            if (Phase == WalkPhase.Approach) v = Math.Max(v, 0.9f * GaitFactor());   // đang chạy tới thì chạy luôn tới nơi
+            if (LingerKind == WalkLinger.Inspect && Phase == WalkPhase.Approach) v = Math.Max(v, 1.35f);
             Vector2 dir = dist > 1e-4f ? d / dist : Facing;
-            float sp = v * SlopeFactor(Pos, dir);
+            float sp = Ease(Config.Speed * v * _speedJitter * SlopeFactor(Pos, dir), dt, Phase == WalkPhase.Approach ? dist : float.MaxValue);
             if (dist <= sp * dt || dist < 0.05f)   // bước bằng đúng tốc độ thật: không vọt qua đích rồi lắc qua lại
             {
                 Pos = target;
-                Speed = 0f;
+                Speed = Phase == WalkPhase.Return ? sp : 0f;   // về lại đường thì đi tiếp luôn, không khựng 1 khung hình
                 arrived();
                 return;
             }

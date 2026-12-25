@@ -1,4 +1,5 @@
 using System.Linq;
+using PawAI.Core;
 using PawAI.Garden;
 using PawAI.Garden.View;
 using PawAI.Walk.View;
@@ -9,6 +10,7 @@ namespace UiPreview
     /// <summary>
     /// Giao diện màn đi dạo (23/12) đặt lên ảnh cảnh có sẵn: chép ảnh do Tools/GardenShot chụp vào &lt;ra&gt;/3d/&lt;tên&gt;_main.png rồi chạy Tools/UiPreview/shot.js.
     /// walk_book / walk_book2 = trang Đi dạo của sổ tay (lúc mở / kéo xuống phần chốn nhỏ).
+    /// walk_views (bảng góc máy), walk_card (tấm ảnh lúc về).
     /// walk_road (đi đường), walk_sniff (bé rủ), walk_known (chốn đã biết), walk_place (tới nơi), walk_play (đang chơi ở chốn nhỏ), walk_fork (ngã rẽ).
     /// </summary>
     public static partial class Program
@@ -18,7 +20,13 @@ namespace UiPreview
             const string pet = "Mochi";
             WalkBook("walk_book", 0f);
             WalkBook("walk_book2", 560f);
-            Hud("walk_road", WalkZones.Title(WalkZone.Meadow), 1.5f, h => { });
+            Hud("walk_road", WalkZones.Title(WalkZone.Meadow), 1.5f, h => h.Hint(pet + " đang hứng chí, chạy lon ton", 5f));
+            Hud("walk_views", WalkZones.Title(WalkZone.Meadow), 1.5f, h =>
+            {
+                h.Views(WalkView.Front, v => { });
+                h.OpenViews(true);
+            });
+            Postcard("walk_card", pet);
             foreach (NookAct act in new[] { NookAct.Swing, NookAct.Glow, NookAct.LeafBoat })
                 Hud("walk_sniff" + (int)act, Road(act), 1.5f, h =>
                 {
@@ -72,6 +80,18 @@ namespace UiPreview
             GardenUi.Close();
         }
 
+        /// <summary>Tấm ảnh trượt vào màn vườn lúc bé đi dạo về (nền: ảnh vườn chép sẵn vào 3d/&lt;tên&gt;_main.png; ảnh in: ô trống).</summary>
+        private static void Postcard(string name, string pet)
+        {
+            if (!Want(name)) return;
+            foreach (GameObject g in GameObject.Roots.ToArray())
+                if (g.name != "Main Camera" && g.name != "Sun") Object.Destroy(g);
+            Screen.Set(1080, 1920, 0, 0);
+            WalkPostcardView.Show(new WalkPostcard { Moment = 1, Keepsake = 2, Nook = -1, Caption = "Hôm nay con chạy nhanh hơn cả bướm!" }, pet, null, null, null);
+            UiDump.Run(1.5f);
+            UiDump.Write(_out, name, "3d/" + name + "_main.png");
+        }
+
         private static WalkMap _walkMap;
 
         /// <summary>Tên đoạn đường đang hiện lúc rẽ vào chốn nhỏ (đoạn không tên thì giữ tên đoạn ngay trước, như game).</summary>
@@ -89,7 +109,7 @@ namespace UiPreview
             foreach (GameObject g in GameObject.Roots.ToArray())
                 if (g.name != "Main Camera" && g.name != "Sun") Object.Destroy(g);
             Screen.Set(1080, 1920, 0, 0);
-            WalkHud hud = WalkHud.Create(null, title, () => { }, () => { }, () => { }, () => { });
+            WalkHud hud = WalkHud.Create(null, title, () => { }, () => { }, () => { }, () => { }, () => { });
             act(hud);
             UiDump.Run(seconds);
             UiDump.Write(_out, name, "3d/" + name + "_main.png");

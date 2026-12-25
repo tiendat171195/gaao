@@ -43,6 +43,7 @@ namespace UnityEngine
         public TextureWrapMode wrapMode { get; set; }
         public FilterMode filterMode { get; set; }
         public int anisoLevel { get; set; }
+        public UnityEngine.Experimental.Rendering.GraphicsFormat graphicsFormat => default;
         public virtual int width { get; set; }
         public virtual int height { get; set; }
     }
@@ -55,6 +56,7 @@ namespace UnityEngine
         public Texture2D(int width, int height, TextureFormat textureFormat, bool mipChain, bool linear) { }
         public void SetPixels32(Color32[] colors) { }
         public void ReadPixels(Rect source, int destX, int destY) { }
+        public byte[] GetRawTextureData() => new byte[0];
         public void Apply() { }
         public void Apply(bool updateMipmaps, bool makeNoLongerReadable) { }
     }
@@ -76,6 +78,7 @@ namespace UnityEngine
     {
         public static byte[] EncodeToPNG(this Texture2D tex) => new byte[0];
         public static byte[] EncodeToJPG(this Texture2D tex, int quality) => new byte[0];
+        public static byte[] EncodeArrayToJPG(Array array, UnityEngine.Experimental.Rendering.GraphicsFormat format, uint width, uint height, uint rowBytes = 0, int quality = 75) => new byte[0];
         public static bool LoadImage(this Texture2D tex, byte[] data) => true;
     }
 
@@ -513,6 +516,8 @@ namespace UnityEngine
 
     public static class PlayerPrefs
     {
+        public static string GetString(string key, string defaultValue) => defaultValue;
+        public static void SetString(string key, string value) { }
         public static int GetInt(string key, int defaultValue) => defaultValue;
         public static void SetInt(string key, int value) { }
         public static void DeleteKey(string key) { }
@@ -662,7 +667,7 @@ namespace UnityEngine
 
     public struct Touch { public Vector2 position { get; set; } public TouchPhase phase { get; set; } }
 
-    public enum KeyCode { None, Alpha1, Alpha2, Alpha3, N, F1, Return, KeypadEnter }
+    public enum KeyCode { None, Escape, Alpha1, Alpha2, Alpha3, N, F1, Return, KeypadEnter }
 
     public sealed class TouchScreenKeyboard
     {
@@ -861,6 +866,7 @@ namespace UnityEngine
     public enum ColorSpace { Uninitialized = -1, Gamma = 0, Linear = 1 }
 
     [AttributeUsage(AttributeTargets.Class)]
+    public sealed class DefaultExecutionOrder : Attribute { public DefaultExecutionOrder(int order) { } }
     public sealed class RequireComponent : Attribute { public RequireComponent(Type t) { } }
 
     public enum RuntimeInitializeLoadType { AfterSceneLoad = 0, BeforeSceneLoad = 1, AfterAssembliesLoaded = 2, BeforeSplashScreen = 3, SubsystemRegistration = 4 }
@@ -965,11 +971,13 @@ namespace UnityEngine.EventSystems
     public class PointerEventData : BaseEventData
     {
         public PointerEventData(EventSystem eventSystem) { }
+        public Vector2 delta { get; set; }
         public Vector2 position { get; set; }
         public int pointerId { get; set; }
     }
 
     public interface IDragHandler : IEventSystemHandler { void OnDrag(PointerEventData eventData); }
+    public interface IEndDragHandler : IEventSystemHandler { void OnEndDrag(PointerEventData eventData); }
 
     public sealed class StandaloneInputModule : Behaviour { }
 }
@@ -1582,4 +1590,46 @@ namespace Unity.Notifications
             public static bool RequestAuthorizationOnAppLaunch { get; set; }
         }
     }
+}
+
+namespace UnityEngine.Experimental.Rendering
+{
+    public enum GraphicsFormat { None = 0, R8G8B8_SRGB = 3 }
+}
+
+namespace UnityEngine
+{
+    public class AndroidJavaObject : IDisposable
+    {
+        public AndroidJavaObject(string className, params object[] args) { }
+        public void Call(string methodName, params object[] args) { }
+        public T Call<T>(string methodName, params object[] args) => default;
+        public void CallStatic(string methodName, params object[] args) { }
+        public T CallStatic<T>(string methodName, params object[] args) => default;
+        public T GetStatic<T>(string fieldName) => default;
+        public void Dispose() { }
+    }
+
+    public sealed class AndroidJavaClass : AndroidJavaObject { public AndroidJavaClass(string className) : base(className) { } }
+}
+
+namespace UnityEngine.Android
+{
+    public struct Permission
+    {
+        public const string ExternalStorageWrite = "android.permission.WRITE_EXTERNAL_STORAGE";
+        public static bool HasUserAuthorizedPermission(string permission) => true;
+        public static void RequestUserPermission(string permission, PermissionCallbacks callbacks) { }
+    }
+
+    public sealed class PermissionCallbacks
+    {
+        public event Action<string> PermissionGranted { add { } remove { } }
+        public event Action<string> PermissionDenied { add { } remove { } }
+    }
+}
+
+namespace UnityEditor.Android
+{
+    public interface IPostGenerateGradleAndroidProject { int callbackOrder { get; } void OnPostGenerateGradleAndroidProject(string path); }
 }

@@ -1,6 +1,7 @@
 using System;
 using PawAI.Battle.View;
 using PawAI.Core.Unity;
+using PawAI.Garden;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -10,6 +11,7 @@ namespace PawAI.Walk.View
     /// Giao diện đi dạo: thật ít để nhìn cảnh. Viên tên tuyến trên cùng, nút Về nhà góc phải, dòng gợi ý mờ dần ở dưới,
     /// 2 nút chọn lối khi sắp tới ngã rẽ (chữ theo biển chỉ đường), màn mờ chuyển cảnh lúc ra / về. Không thẻ chặn màn hình.
     /// 23/12: ô nút giữa màn hiện "Ngồi nghỉ" hoặc "Theo bé" (không bao giờ cả hai), tới chốn nhỏ thì tên chốn hiện lên vài giây rồi tan, còn 1 nút Đi tiếp.
+    /// 25/12: thêm nút Góc máy (bảng 6 góc sẵn) trên nút Chụp ảnh và nút Giục bé bên trái; mỗi nút tròn có 1 chữ nhỏ bên dưới.
     /// Chỉ hiển thị, không có luật.
     /// </summary>
     public sealed class WalkHud : MonoBehaviour
@@ -20,7 +22,7 @@ namespace PawAI.Walk.View
         private CanvasGroup _hintGroup, _forkGroup, _chromeGroup, _restGroup, _replyGroup, _snapGroup, _joinGroup, _onwardGroup, _placeGroup, _titleGroup;
         private Image _fade, _flash;
         private RawImage _snapPhoto;
-        private Button _home, _photo, _rest, _reply, _join, _onward;
+        private Button _home, _photo, _rest, _reply, _join, _onward, _view, _urge;
         private Action _onJoin, _onOnward;
         private string _titleNext, _joinLabel;
         private readonly Button[] _fork = new Button[2];
@@ -36,16 +38,17 @@ namespace PawAI.Walk.View
         /// <summary>Màn mờ đã tan hết.</summary>
         public bool Clear => _fadeA < 0.02f;
 
-        public static WalkHud Create(Transform parent, string title, Action onHome, Action onPhoto = null, Action onRest = null, Action onReply = null)
+        public static WalkHud Create(Transform parent, string title, Action onHome, Action onPhoto = null, Action onRest = null, Action onReply = null,
+                                     Action onUrge = null)
         {
             var go = new GameObject("WalkUI");
             go.transform.SetParent(parent, false);
             var hud = go.AddComponent<WalkHud>();
-            hud.Build(title, onHome, onPhoto, onRest, onReply);
+            hud.Build(title, onHome, onPhoto, onRest, onReply, onUrge);
             return hud;
         }
 
-        private void Build(string title, Action onHome, Action onPhoto, Action onRest, Action onReply)
+        private void Build(string title, Action onHome, Action onPhoto, Action onRest, Action onReply, Action onUrge)
         {
             _safe = Ui.Canvas("WalkCanvas", 40, out _canvas, transform);
 
@@ -70,6 +73,20 @@ namespace PawAI.Walk.View
             _photo = Ui.IconButton(_chrome, UiIcon.Camera, UiStyle.Light, 140f, "Photo");
             Ui.Place((RectTransform)_photo.transform, new Vector2(1f, 0f), new Vector2(-120f, 660f), new Vector2(140f, 146f));
             _photo.onClick.AddListener(() => onPhoto?.Invoke());
+            Tag(_photo, "Chụp ảnh");
+
+            // góc máy: ngay trên nút chụp, mở bảng 6 góc sẵn
+            _view = Ui.IconButton(_chrome, UiIcon.Eye, UiStyle.Light, 124f, "View");
+            Ui.Place((RectTransform)_view.transform, new Vector2(1f, 0f), new Vector2(-120f, 872f), new Vector2(124f, 130f));
+            _view.onClick.AddListener(() => OpenViews(!_viewsOn));
+            Tag(_view, "Góc máy");
+            BuildViews();
+
+            // giục bé: đối diện nút chụp, ngón cái trái
+            _urge = Ui.IconButton(_chrome, UiIcon.Bolt, UiStyle.Light, 124f, "Urge");
+            Ui.Place((RectTransform)_urge.transform, new Vector2(0f, 0f), new Vector2(120f, 660f), new Vector2(124f, 130f));
+            _urge.onClick.AddListener(() => onUrge?.Invoke());
+            Tag(_urge, "Giục bé");
 
             // ngồi nghỉ: chỉ hiện khi gần ghế / chỗ ngắm cảnh (không bao giờ cùng lúc với ngã rẽ nên dùng chung khoảng dưới chân bé, không che bé)
             _rest = Ui.Button(_chrome, "Ngồi nghỉ", UiStyle.Sun, new Vector2(430f, 124f), UiIcon.Pause, 34, -1f, "Rest");
@@ -175,6 +192,90 @@ namespace PawAI.Walk.View
             SetFade(0f, 0f, null);
         }
 
+        /// <summary>Chữ nhỏ có viền dưới nút tròn (icon không thì khó đoán).</summary>
+        private static void Tag(Button b, string text)
+        {
+            var at = (RectTransform)b.transform;
+            Text t = BattleUi.Outlined(at, text, 26, Color.white, TextAnchor.MiddleCenter, 2f);
+            t.raycastTarget = false;
+            Ui.Place(t.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, -20f), new Vector2(200f, 36f));
+        }
+
+        // ------------------------------------------------------------------ bảng góc máy (25/12)
+
+        private RectTransform _views;
+        private CanvasGroup _viewsGroup;
+        private readonly Button[] _viewPick = new Button[6];
+        private Action<WalkView> _onView;
+        private bool _viewsOn;
+        private float _viewsA, _viewsIdle;
+
+        private void BuildViews()
+        {
+            _views = Ui.Node(_chrome, "Views");
+            Ui.Place(_views, new Vector2(0.5f, 0f), new Vector2(0f, 196f), new Vector2(690f, 330f));   // sát đáy: vừa chọn vừa nhìn được bé, không che nút chọn lối
+            Ui.ShadowFor(_views, 36f, 0.25f, 8f);
+            Image paper = Ui.Rounded(_views, new Color(UiTheme.Paper.r, UiTheme.Paper.g, UiTheme.Paper.b, 0.96f), 36f, "Paper");
+            Ui.Stretch(paper.rectTransform);
+            paper.raycastTarget = true;
+            for (int i = 0; i < _viewPick.Length; i++)
+            {
+                var v = (WalkView)i;
+                Button b = Ui.Button(_views, WalkOrbit.Name(v), UiStyle.Light, new Vector2(206f, 106f), null, 30, -1f, "View" + i);
+                Ui.Place((RectTransform)b.transform, new Vector2(0.5f, 1f), new Vector2((i % 3 - 1) * 220f, -76f - i / 3 * 120f), new Vector2(206f, 106f));
+                b.onClick.AddListener(() =>
+                {
+                    _viewsIdle = 0f;
+                    _onView?.Invoke(v);
+                });
+                _viewPick[i] = b;
+            }
+            Text how = Ui.Fit(Ui.Label(_views, "Kéo để xoay · chụm, xoè 2 ngón để xa gần", 27, UiTheme.InkSoft), 18);
+            Ui.Place(how.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(640f, 44f));
+            _viewsGroup = _views.gameObject.AddComponent<CanvasGroup>();
+            _viewsGroup.alpha = 0f;
+            _views.gameObject.SetActive(false);
+        }
+
+        /// <summary>Góc đang dùng + việc khi chọn góc khác.</summary>
+        public void Views(WalkView current, Action<WalkView> pick)
+        {
+            _onView = pick;
+            ViewIs(current);
+        }
+
+        /// <summary>Tô nút của góc đang dùng.</summary>
+        public void ViewIs(WalkView current)
+        {
+            for (int i = 0; i < _viewPick.Length; i++) Ui.Restyle(_viewPick[i], i == (int)current ? UiStyle.Sun : UiStyle.Light);
+        }
+
+        public void OpenViews(bool on)
+        {
+            _viewsOn = on;
+            _viewsIdle = 0f;
+            if (on) _views.gameObject.SetActive(true);
+        }
+
+        /// <summary>Đóng bảng góc máy; true = đang mở nên vừa đóng (lần chạm đó không tính là chạm cảnh).</summary>
+        public bool CloseViews()
+        {
+            if (!_viewsOn) return false;
+            OpenViews(false);
+            return true;
+        }
+
+        private void TickViews(float dt)
+        {
+            _viewsIdle += dt;
+            if (_viewsOn && _viewsIdle > 9f) _viewsOn = false;
+            _viewsA = Mathf.MoveTowards(_viewsA, _viewsOn ? 1f : 0f, dt * 6f);
+            _viewsGroup.alpha = _viewsA;
+            _viewsGroup.interactable = _viewsGroup.blocksRaycasts = _viewsOn;
+            _views.localScale = Vector3.one * Mathf.Lerp(0.94f, 1f, _viewsA);
+            if (!_viewsOn && _viewsA <= 0f && _views.gameObject.activeSelf) _views.gameObject.SetActive(false);
+        }
+
         /// <summary>Tên chốn nhỏ: 1 dải tối mờ mép, tên to, nét mảnh kéo ra 2 bên, 1 dòng nhỏ bên dưới. Chỉ để đọc, không chặn chạm.</summary>
         private void BuildPlace()
         {
@@ -214,6 +315,9 @@ namespace PawAI.Walk.View
             _titleNext = text;
         }
 
+        /// <summary>Đang hiện 1 dòng gợi ý (đừng đè dòng khác lên).</summary>
+        public bool Hinting => _hintT > 0f;
+
         /// <summary>Hiện 1 dòng gợi ý (tự mờ đi sau `seconds`).</summary>
         public void Hint(string text, float seconds = 4f)
         {
@@ -251,10 +355,17 @@ namespace PawAI.Walk.View
         {
             _home.interactable = on;
             _photo.interactable = on;
+            _view.interactable = on;
+            _urge.interactable = on;
+            if (!on) _viewsOn = false;
         }
 
         /// <summary>Ngồi nghỉ: tên tuyến + mọi nút mờ đi (chỉ còn cảnh, bé, nhạc). Tắt thì hiện lại.</summary>
-        public void Calm(bool on) => _calm = on;
+        public void Calm(bool on)
+        {
+            _calm = on;
+            if (on) _viewsOn = false;
+        }
 
         /// <summary>Hiện / ẩn nút Ngồi nghỉ (khi bé đi ngang ghế, chỗ ngắm cảnh).</summary>
         public void RestButton(bool on)
@@ -326,8 +437,8 @@ namespace PawAI.Walk.View
         private void Update()
         {
             float dt = Time.unscaledDeltaTime;
-            if (_hintT > 0f) _hintT -= dt;
-            _hintA = Mathf.MoveTowards(_hintA, _hintT > 0f ? 1f : 0f, dt * 2.2f);
+            if (_hintT > 0f && !_viewsOn) _hintT -= dt;   // bảng góc máy nằm cùng chỗ: câu gợi ý nhường rồi hiện lại
+            _hintA = Mathf.MoveTowards(_hintA, _hintT > 0f && !_viewsOn ? 1f : 0f, dt * (_viewsOn ? 6f : 2.2f));
             _hintGroup.alpha = _hintA;
             _forkA = Mathf.MoveTowards(_forkA, _forkOn ? 1f : 0f, dt * 3f);
             _forkGroup.alpha = _forkA;
@@ -355,6 +466,7 @@ namespace PawAI.Walk.View
             }
             else _titleA = Mathf.MoveTowards(_titleA, 1f, dt * 1.6f);
             _titleGroup.alpha = _titleA;
+            TickViews(dt);
             if (_placeT >= 0f) TickPlace(dt);
             _replyA = Mathf.MoveTowards(_replyA, _replyOn ? 1f : 0f, dt * 2.5f);
             _replyGroup.alpha = _replyA;

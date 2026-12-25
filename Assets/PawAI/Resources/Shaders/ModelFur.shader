@@ -123,8 +123,11 @@ Shader "PawAI/ModelFur"
                 C *= length(v.comb.xyz) / max(length(C), 1e-4);
 
                 // gió: sóng chạy dọc thân theo hướng gió + lăn tăn từng chòm
-                float t = _Time.y, along = dot(P, _PawAIWind.xyz);
-                float wave = sin(along * 11.0 - t * 5.4), ripple = sin(along * 27.0 - t * 10.7 + dot(P, float3(9.0, 13.0, 7.0)));
+                // tính theo chỗ trên MÌNH BÉ, không theo chỗ trong thế giới: bé đi 1,25 m/s mà sóng đứng yên giữa trời thì mỗi sợi lông quét qua 3 - 8 sóng
+                // mỗi giây, cả bộ lông run lên và nhấp nháy sáng tối (Dat 25/12). Lăn tăn theo dáng nghỉ (rest) nên chân vung cũng không làm nó chạy nhanh lên
+                float3 windOS = mul((float3x3)unity_WorldToObject, _PawAIWind.xyz);
+                float t = _Time.y, along = dot(v.rest.xyz, windOS / max(length(windOS), 1e-4));
+                float wave = sin(along * 4.6 - t * 2.9), ripple = sin(dot(v.rest.xyz, float3(8.0, 11.0, 14.0)) - t * 4.3 + wave * 0.6);
                 float power = _PawAIWind.w * (1.0 + 0.8 * saturate(_PawAIWeather.w));
                 float3 lean = _PawAIWind.xyz * (power * (0.8 + 0.75 * wave + 0.22 * ripple));
                 lean += float3(_PawAIWind.z, 0.0, -_PawAIWind.x) * (power * 0.3 * ripple);

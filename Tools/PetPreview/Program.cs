@@ -61,7 +61,8 @@ namespace PetPreview
             foreach (string file in args.Skip(2))
             {
                 JObject scene = JObject.Parse(File.ReadAllText(file));
-                if (scene["film"] != null) Film.Shoot(meshes, outDir, scene);
+                if (scene["shake"] != null) Shake.Measure(meshes, scene);
+                else if (scene["film"] != null) Film.Shoot(meshes, outDir, scene);
                 else Scene(meshes, outDir, scene);
             }
             return 0;

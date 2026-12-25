@@ -51,10 +51,83 @@ internal static class WalkPreview
         return late > 0 ? 1 : 0;
     }
 
+    /// <summary>
+    /// -camera: cho máy quay chạy hết vòng đường ở từng góc sẵn (đúng WalkRunner + WalkCamera), đo: bé lệch giữa màn bao nhiêu độ, máy vọt nhanh nhất
+    /// so với bé, rung nhanh (gia tốc), chui vào thân cây / đá, sát đất, đứng quá gần bé.
+    /// </summary>
+    private static int Cameras(WalkScene scene)
+    {
+        WalkMap map = scene.Map;
+        const float dt = 1f / 30f;
+        int bad = 0;
+        foreach (WalkView view in Enum.GetValues(typeof(WalkView)))
+        {
+            float off = 0f, fast = 0f, jerk = 0f, low = 99f, near = 99f, total = 0f, mean = 0f;
+            int inside = 0, frames = 0, hidden = 0;
+            string where = "";
+            var stuck = new Dictionary<string, int>();
+            for (int seed = 1; seed <= 3; seed++)
+            {
+                var rng = new System.Random(seed);
+                var r = new WalkRunner(map, new WalkRunnerConfig { Seed = seed, Speed = 1.2f }) { Blocked = p => scene.Blocked(p) };
+                r.NookVisits = _ => 0;
+                r.Pace = a => WalkPace.Decide(a, PaceMood.Fine, k => k == PawAI.Pet.TraitKind.Playful ? 0.9f : 0.4f, null, -1, null, rng);
+                var rig = new WalkCamera((x, z) => map.Height(x, z), q => scene.Blocked(new NVec2(q.x, q.y), 0.12f));
+                rig.Orbit.Pick(view);
+                Vector3 pet = Foot(r.Pos), was = Vector3.zero, rel0 = Vector3.zero, v0 = Vector3.zero;
+                rig.Snap(pet, new Vector2(r.Facing.X, r.Facing.Y));
+                Vector3 Foot(NVec2 p) => new Vector3(p.X, map.FootY(p.X, p.Y), p.Y);
+                for (int i = 0; i < 30000 && !r.Done; i++)
+                {
+                    r.Tick(dt);
+                    r.Events.Clear();
+                    pet = Vector3.Lerp(pet, Foot(r.Pos), 1f - Mathf.Exp(-dt * 18f));
+                    WalkPhase ph = r.Phase;
+                    WalkShot shot = ph == WalkPhase.AtFork ? WalkShot.Fork : ph == WalkPhase.Resting ? WalkShot.Rest : ph == WalkPhase.AtNook ? WalkShot.Nook
+                        : ph == WalkPhase.TrailIn || ph == WalkPhase.TrailOut ? WalkShot.Trail
+                        : ph == WalkPhase.Sniff || (ph == WalkPhase.Linger && r.CurrentSpot != null) ? WalkShot.Spot : WalkShot.Follow;
+                    if (ph == WalkPhase.AtNook && r.Nook != null) rig.Nook = WalkNookProps.Frame(r.Nook.Act);
+                    rig.PetSpeed = r.Speed;
+                    rig.Tick(pet, new Vector2(r.Facing.X, r.Facing.Y), shot, Foot(r.LookAt), dt);
+                    if (i < 5) { was = rig.Position; rel0 = rig.Position - pet; continue; }
+                    Vector3 rel = rig.Position - pet, v = (rel - rel0) / dt;
+                    rel0 = rel;
+                    fast = Mathf.Max(fast, v.magnitude);
+                    float acc = (v - v0).magnitude / dt;
+                    if (acc > jerk) { jerk = acc; where = "đoạn " + r.Edge + " mét " + r.S.ToString("0") + " " + ph; }
+                    v0 = v;
+                    frames++;
+                    low = Mathf.Min(low, rig.Position.y - map.Height(rig.Position.x, rig.Position.z));
+                    near = Mathf.Min(near, rel.magnitude);
+                    mean += rel.magnitude;
+                    if (scene.Blocked(new NVec2(rig.Position.x, rig.Position.z), 0f)) { inside++; string key = ph + " đoạn " + r.Edge + " mét " + (int)(r.S / 4f) * 4; stuck[key] = stuck.TryGetValue(key, out int c0) ? c0 + 1 : 1; }
+                    for (float t = 0.25f; t < 0.95f; t += 0.1f)   // thân cây, đá chắn giữa máy và bé
+                    {
+                        Vector3 q = Vector3.Lerp(pet, rig.Position, t);
+                        if (!scene.Blocked(new NVec2(q.x, q.z), 0f)) continue;
+                        hidden++;
+                        break;
+                    }
+                    if (shot == WalkShot.Follow)
+                    {
+                        Vector3 look = (rig.LookPoint - rig.Position).normalized, to = (pet + Vector3.up * 0.4f - rig.Position).normalized;
+                        float yaw = Mathf.Abs(Mathf.DeltaAngle(Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg));
+                        total += yaw;
+                        off = Mathf.Max(off, yaw);
+                    }
+                }
+            }
+            Console.WriteLine($"{view,-7} lệch ngang TB {total / frames:0.0}° (nhiều nhất {off:0}°) · vọt {fast:0.0} m/s · gia tốc {jerk:0} m/s² ({where}) · cách bé TB {mean / frames:0.00}, gần nhất {near:0.00} m · cách đất {low:0.00} m · trong cây {100f * inside / frames:0.00}% · bị che {100f * hidden / frames:0.0}%");
+            if (stuck.Count > 0) Console.WriteLine("        trong cây lâu nhất: " + string.Join(", ", stuck.OrderByDescending(x => x.Value).Take(4).Select(x => x.Key + " " + (x.Value * dt).ToString("0.0") + "s")));
+            if (inside > frames / 200 || low < 0.1f) bad++;
+        }
+        return bad;
+    }
+
     public static int Run(string[] args)
     {
         var stage = new GameObject("WalkStage");
-        stage.transform.position = new Vector3(3000f, 0f, 0f);   // như game
+        stage.transform.position = new Vector3(StageX, 0f, 0f);   // như game (WalkStage.WorldPos)
         var sun = new GameObject("Sun").AddComponent<Light>();
         sun.type = LightType.Directional;
         sun.shadowStrength = 0.7f;
@@ -69,6 +142,7 @@ internal static class WalkPreview
         WalkWorld world = WalkWorld.Spawn(stage.transform, prep);
         WalkMap map = prep.Scene.Map;
         if (args.Contains("-grass")) return Grass(prep.Scene, stage.transform);
+        if (args.Contains("-camera")) return Cameras(prep.Scene);
         float seconds = Opt(args, "-sec=", 5f);
         int visits = (int)Opt(args, "-visits=", 3f);
         bool act = args.Contains("-act");
@@ -126,7 +200,7 @@ internal static class WalkPreview
             var cycle = new DayCycle(() => DateTime.Now) { DebugHour = p.Length > 1 ? float.Parse(p[1], CultureInfo.InvariantCulture) : 12f };
             var old = stage.GetComponentsInChildren<WalkSkyView>(true).FirstOrDefault();
             if (old != null) old.gameObject.SetActive(false);
-            WalkSkyView sky = WalkSkyView.Create(stage.transform, prep.Scene, cam, cycle, rain, () => cat.transform.position, () => 0.6f);
+            WalkSkyView sky = WalkSkyView.Create(stage.transform, prep.Scene, cam, cycle, rain, () => cat.transform.position);
             foreach (WalkAir v in stage.GetComponentsInChildren<WalkAir>(true)) v.gameObject.SetActive(false);
             foreach (WalkNookView v in stage.GetComponentsInChildren<WalkNookView>(true)) v.gameObject.SetActive(false);
             foreach (WalkLife v in stage.GetComponentsInChildren<WalkLife>(true)) v.gameObject.SetActive(false);
@@ -141,10 +215,14 @@ internal static class WalkPreview
             }, i => visits);
             var rig = new WalkCamera((x, z) => map.Height(x, z), q => prep.Scene.Blocked(new NVec2(q.x, q.y), 0.12f));
             if (what == 'n') rig.Nook = WalkNookProps.Frame(map.Nooks[int.Parse(es[0])].Act);
+            rig.PetHeight = Opt(args, "-tall=", WalkCamera.RefHeight);
+            rig.PetSpeed = shot == WalkShot.Follow ? 1.2f : 0f;
+            string pick = args.FirstOrDefault(v => v.StartsWith("-view="));   // góc máy sẵn: behind, side, front, high, low, close
+            if (pick != null) rig.Orbit.Pick((WalkView)Enum.Parse(typeof(WalkView), pick.Substring(6), true));
             rig.Snap(feet, new Vector2(dir.X, dir.Y));
-            if (drag != 0f || tilt != 0f) rig.Drag(drag / 0.32f, -tilt / 0.006f);
-            if (drag != 0f || tilt != 0f || shot != WalkShot.Follow)
-                for (int i = 0; i < (drag != 0f || tilt != 0f ? 80 : 300); i++) rig.Tick(feet, new Vector2(dir.X, dir.Y), shot, look, 1f / 30f);
+            if (drag != 0f || tilt != 0f) rig.Drag(drag / WalkOrbit.YawPerPx, -tilt / WalkOrbit.PitchPerPx);
+            if (drag != 0f || tilt != 0f || shot != WalkShot.Follow || pick != null)
+                for (int i = 0; i < 300; i++) rig.Tick(feet, new Vector2(dir.X, dir.Y), shot, look, 1f / 30f);
             cam.transform.position = stage.transform.TransformPoint(rig.Position);
             cam.transform.rotation = Quaternion.LookRotation(stage.transform.TransformPoint(rig.LookPoint) - cam.transform.position);
             world.Refresh(cam);
@@ -155,10 +233,10 @@ internal static class WalkPreview
             foreach (WalkRainLeaf v in stage.GetComponentsInChildren<WalkRainLeaf>(true)) v.gameObject.SetActive(false);
             WalkRainLeaf cover = WalkRainLeaf.Create(stage.transform, head.transform, HeadR, () => head.transform.TransformPoint(new Vector3(0f, -0.64f, 0.85f) * HeadR), glow);
             var touch = new WalkTouch(stage.transform, prep.Scene, cam, glow, leaves, ripples, sky, life);
-            Shader.SetGlobalVector("_PawAIPet", new Vector4(feet.x + 3000f, feet.y, feet.z, 0.55f));
-            Shader.SetGlobalVector("_PawAISee", new Vector4(feet.x + 3000f, feet.y + 0.3f, feet.z, GardenScenery.SeeRadius));
+            Shader.SetGlobalVector("_PawAIPet", new Vector4(feet.x + StageX, feet.y, feet.z, 0.55f));
+            Shader.SetGlobalVector("_PawAISee", new Vector4(feet.x + StageX, feet.y + 0.3f, feet.z, GardenScenery.SeeRadius));
             Shader.SetGlobalVector("_PawAIRipple", Vector4.zero);
-            Shader.SetGlobalVector("_PawAINear", new Vector4(cam.transform.position.x, cam.transform.position.y, cam.transform.position.z, WalkCamera.Part));
+            Shader.SetGlobalVector("_PawAINear", new Vector4(cam.transform.position.x, cam.transform.position.y, cam.transform.position.z, rig.PartNow));
             UnityEngine.Random.InitState(11);
             if (what == 'n') nooks.Enter(int.Parse(es[0]));
             int frames = Mathf.RoundToInt(30f * seconds);
@@ -185,7 +263,7 @@ internal static class WalkPreview
                 {
                     string[] spots = poke.Substring(6).Split(';'), xy = spots[(i - frames + 60) / 20 % spots.Length].Split(',');
                     Touched hit = touch.Poke(new Vector2(float.Parse(xy[0], CultureInfo.InvariantCulture) * Screen.width, float.Parse(xy[1], CultureInfo.InvariantCulture) * Screen.height), out Vector3 where);
-                    Console.WriteLine("chạm " + hit + " " + (where.x - 3000f).ToString("0.0") + "," + where.y.ToString("0.0") + "," + where.z.ToString("0.0"));
+                    Console.WriteLine("chạm " + hit + " " + (where.x - StageX).ToString("0.0") + "," + where.y.ToString("0.0") + "," + where.z.ToString("0.0"));
                 }
                 cover.Tick(sky.Rain, Time.deltaTime);
                 foreach (MonoBehaviour m in stage.GetComponentsInChildren<MonoBehaviour>(false)) if (m.enabled) m.Tick();
@@ -205,13 +283,57 @@ internal static class WalkPreview
                 Vector3 mid = cat.transform.position + Vector3.up * 0.5f;
                 cam.transform.position = mid + cat.transform.rotation * Quaternion.Euler(0f, orbit, 0f) * new Vector3(0f, 0.12f, 1.5f);
                 cam.transform.rotation = Quaternion.LookRotation(mid - cam.transform.position);
-                Shader.SetGlobalVector("_PawAINear", new Vector4(cam.transform.position.x, cam.transform.position.y, cam.transform.position.z, WalkCamera.Part));
+                Shader.SetGlobalVector("_PawAINear", new Vector4(cam.transform.position.x, cam.transform.position.y, cam.transform.position.z, rig.PartNow));
             }
+            string film = args.FirstOrDefault(v => v.StartsWith("-film="));
+            if (film != null) Film(film.Substring(6), args[1], a, map, prep.Scene, int.Parse(es[0]), float.Parse(es[1], CultureInfo.InvariantCulture));
             GardenProgram.Saturation = Mathf.Lerp(8f, -4f, sky.Night);
             GardenDump.Write(args[1], a, cat.transform.position + stage.transform.forward * 0f, 24f, 0.35f);
         }
         return 0;
     }
+
+    /// <summary>
+    /// -film=behind:0.78:3,side:1.5:3...: bé đi dọc đường từ điểm đó, mỗi đoạn "góc máy : nhịp bước : số giây". Ghi &lt;tên&gt;.film.json = từng khung
+    /// (chỗ máy, chỗ bé, hướng, vận tốc) theo đúng WalkCamera, để ghép với phim mèo của Tools/PetPreview.
+    /// </summary>
+    private static void Film(string plan, string dir, string name, WalkMap map, WalkScene scene, int edge, float s)
+    {
+        const float dt = 1f / 60f;
+        float fps = 12f, v = 0f, t = 0f;
+        var rig = new WalkCamera((x, z) => map.Height(x, z), q => scene.Blocked(new NVec2(q.x, q.y), 0.12f));
+        var rows = new List<string>();
+        bool first = true;
+        foreach (string part in plan.Split(','))
+        {
+            string[] p = part.Split(':');
+            var view = (WalkView)Enum.Parse(typeof(WalkView), p[0], true);
+            float goal = 1.25f * float.Parse(p[1], CultureInfo.InvariantCulture), len = float.Parse(p[2], CultureInfo.InvariantCulture);
+            rig.Orbit.Pick(view);
+            for (float u = 0f; u < len - 1e-4f; u += dt, t += dt)
+            {
+                if (first) v = goal;
+                v = Mathf.MoveTowards(v, goal, (goal > v ? WalkPace.SpeedUp : WalkPace.SlowDown) * dt);
+                s += v * dt;
+                NVec2 at = map.Edges[edge].Point(s, out NVec2 way);
+                var feet = new Vector3(at.X, map.FootY(at.X, at.Y), at.Y);
+                rig.PetSpeed = v;
+                if (first) rig.Snap(feet, new Vector2(way.X, way.Y));
+                first = false;
+                rig.Tick(feet, new Vector2(way.X, way.Y), WalkShot.Follow, feet, dt);
+                if (rows.Count > t * fps) continue;
+                string N(float x) => x.ToString("0.####", CultureInfo.InvariantCulture);
+                Vector3 e = rig.Position, l = rig.LookPoint;
+                rows.Add($"{{\"t\":{N(t)},\"view\":\"{WalkOrbit.Name(view)}\",\"v\":{N(v)},\"yaw\":{N(Mathf.Atan2(way.X, way.Y) * Mathf.Rad2Deg)},\"feet\":[{N(feet.x + StageX)},{N(feet.y)},{N(feet.z)}],"
+                    + $"\"eye\":[{N(e.x + StageX)},{N(e.y)},{N(e.z)}],\"look\":[{N(l.x + StageX)},{N(l.y)},{N(l.z)}],\"part\":{N(rig.PartNow)}}}");
+            }
+        }
+        System.IO.File.WriteAllText(System.IO.Path.Combine(dir, name + ".film.json"), "[" + string.Join(",\n", rows) + "]");
+        Console.WriteLine("phim: " + rows.Count + " khung");
+    }
+
+    /// <summary>Chỗ đặt cảnh đi dạo, như WalkStage.WorldPos.</summary>
+    private const float StageX = 720f;
 
     /// <summary>Bán kính đầu của mèo mẫu (Cat_Teen cao 0,62 m).</summary>
     private const float HeadR = 0.11f;

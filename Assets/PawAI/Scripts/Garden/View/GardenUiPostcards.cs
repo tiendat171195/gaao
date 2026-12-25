@@ -12,7 +12,7 @@ namespace PawAI.Garden.View
     {
         /// <summary>
         /// Album bưu thiếp đi dạo (mốc 6): 1 tấm to mỗi lần (ảnh + câu bé viết + kỷ vật + tem ngày, giờ, tuyến, trời), mũi tên lật trước / sau.
-        /// Không chặn vườn: chạm ngoài thẻ vẫn tới vườn. Ảnh nạp khi lật tới, thả khi lật đi hoặc đóng (giữ RAM thấp).
+        /// Đóng bằng nút X hoặc chạm ra ngoài album (25/12). Ảnh nạp khi lật tới, thả khi lật đi hoặc đóng (giữ RAM thấp).
         /// `cards` mới nhất trước; `loadPhoto(tên file)` trả texture (hoặc null nếu ảnh đã mất).
         /// </summary>
         public static void ShowPostcards(string petName, IList<WalkPostcard> cards, int start, Func<string, Texture2D> loadPhoto)
@@ -24,6 +24,12 @@ namespace PawAI.Garden.View
             }
             RectTransform area = Bubble("Postcards");
             if (area == null) return;
+            Image outside = Ui.Img(area, null, new Color(0f, 0f, 0f, 0f), "Outside");   // chạm ra ngoài album là đóng
+            Ui.Stretch(outside.rectTransform);
+            outside.raycastTarget = true;
+            var off = outside.gameObject.AddComponent<Button>();
+            off.transition = Selectable.Transition.None;
+            off.onClick.AddListener(Close);
             RectTransform card = BubbleCard(area, new Vector2(960f, 1260f), color: UiTheme.Paper);
             Badge(card, UiIcon.Camera, UiStyle.Sun);
             Button close = Ui.IconButton(card, UiIcon.Close, UiStyle.Light, 88f, "PostcardsClose");

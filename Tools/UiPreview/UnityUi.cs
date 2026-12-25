@@ -731,7 +731,8 @@ namespace UnityEngine.EventSystems
     public interface IPointerUpHandler : IEventSystemHandler { void OnPointerUp(PointerEventData e); }
     public interface IPointerExitHandler : IEventSystemHandler { void OnPointerExit(PointerEventData e); }
     public interface IDragHandler : IEventSystemHandler { void OnDrag(PointerEventData e); }
-    public class PointerEventData { public PointerEventData(EventSystem e) { } public Vector2 position { get; set; } public int pointerId { get; set; } }
+    public interface IEndDragHandler : IEventSystemHandler { void OnEndDrag(PointerEventData e); }
+    public class PointerEventData { public PointerEventData(EventSystem e) { } public Vector2 position { get; set; } public Vector2 delta { get; set; } public int pointerId { get; set; } }
     public sealed class StandaloneInputModule : Behaviour { }
 }
 

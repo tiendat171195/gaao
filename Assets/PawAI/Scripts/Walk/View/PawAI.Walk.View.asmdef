@@ -10,6 +10,8 @@
         "PawAI.Garden.View",
         "PawAI.Battle",
         "PawAI.Battle.View",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
         "UnityEngine.UI"
     ],
     "includePlatforms": [],

@@ -20,6 +20,7 @@
     <Compile Include="*.cs" />
     <Compile Include="../PetPreview/Program.cs" Link="PetPreview/Program.cs" />
     <Compile Include="../PetPreview/Film.cs" Link="PetPreview/Film.cs" />
+    <Compile Include="../PetPreview/Shake.cs" Link="PetPreview/Shake.cs" />
     <Compile Include="../../Assets/PawAI/Tests/EditMode/PressingPlayer.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Core/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Core/Unity/**" />
     <Compile Include="../../Assets/PawAI/Scripts/Core/Unity/UiKit.cs" />
@@ -59,6 +60,7 @@
     <Compile Include="../../Assets/PawAI/Scripts/Pet/View/PetVoicePlayer.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/PointerInput.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkHud.cs" />
+    <Compile Include="../../Assets/PawAI/Scripts/Walk/View/WalkPostcardView.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/View/GardenUi*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Economy/**/*.cs" />
     <Compile Include="../../Assets/PawAI/Scripts/Garden/**/*.cs" Exclude="../../Assets/PawAI/Scripts/Garden/View/**" />

@@ -774,6 +774,53 @@ namespace PawAI.Tests
             Assert.Less(r2, 0.003f);
         }
 
+        /// <summary>Phần rung nhanh (trên ~3,5 lần / giây) của 1 điểm: trừ đi đường trung bình trượt 0,28 giây. Trả về mm.</summary>
+        private static float FastShake(List<Vector3> p)
+        {
+            const int half = 8;
+            double sum = 0;
+            int n = 0;
+            for (int i = half; i < p.Count - half; i++)
+            {
+                Vector3 mean = Vector3.Zero;
+                for (int k = -half; k <= half; k++) mean += p[i + k];
+                sum += (p[i] - mean / (2 * half + 1)).LengthSquared();
+                n++;
+            }
+            return 1000f * (float)Math.Sqrt(sum / Math.Max(1, n));
+        }
+
+        [Test]
+        public void SteadyWalk_HeadGlides_FurDoesNotTremble([Values(0.8f, 1.25f, 1.8f)] float speed)
+        {
+            // 25/12 (Dat: "phần lông của bé cũng đang rung rung khá nhiều khi đi dạo"): đi đều thì đầu lướt, lông không giật theo từng bước
+            FelineMotion cm = Cat();
+            var sway = new FurSway();
+            var head = new List<Vector3>();
+            float lean = 0f, z = 0f;
+            Vector3 was = Vector3.Zero;
+            int n = (int)(6f / Dt);
+            for (int i = 0; i < n; i++)
+            {
+                z += speed * Dt;
+                cm.Speed = speed;
+                cm.Place(new Vector3(0f, 0f, z), 0f);
+                cm.Update(Dt);
+                Vector3 at = cm.ToWorld(cm.Rig.WorldPos[cm.Rig[SpeciesBones.Head]]);
+                sway.Step(cm.ToWorld(cm.Rig.WorldPos[cm.Rig[SpeciesBones.Body]]), Dt);
+                if (i * Dt > 2f)
+                {
+                    head.Add(at - new Vector3(0f, 0f, z));
+                    lean = Math.Max(lean, (sway.Lean - was).Length() / Dt);
+                }
+                was = sway.Lean;
+            }
+            float shake = FastShake(head);
+            TestContext.Out.WriteLine($"{speed} m/s: đầu rung {shake:F2} mm, lông đổi hướng nhanh nhất {lean:F2} /giây");
+            Assert.Less(shake, 4f, "đầu rung nhanh khi đi đều");
+            Assert.Less(lean, 0.05f, "lông giật theo bước chân");
+        }
+
         [Test]
         public void FurSway_LagsBehindMotion_ThenSettles()
         {

@@ -15,6 +15,7 @@ namespace PawAI.Pet.View
     ///  * chớp mắt, tai cụp khi buồn, vẫy đuôi khi được vuốt ve, nhìn theo điểm, run khi ốm, bẩn / nhợt màu lông.
     /// Đổi giai đoạn tiến hóa / dạng thì dựng lại bản vẽ (tỉ lệ bé - lớn khác nhau) và phóng to dần. Mặt thú nhìn về +Z.
     /// </summary>
+    [DefaultExecutionOrder(40)]   // sau mọi thứ dời chỗ bé trong khung hình (đi dạo, vườn, trận): tính trước khi dời thì bàn chân, đuôi, lông trễ 1 khung và rung theo khung hình dài ngắn
     public sealed class SpeciesAvatar : MonoBehaviour, IPetAvatar
     {
         /// <summary>DEV: tắt để luôn dùng model dựng từ bản vẽ (so với model ngoài).</summary>

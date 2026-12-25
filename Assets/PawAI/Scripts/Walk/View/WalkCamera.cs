@@ -1,4 +1,5 @@
 using System;
+using PawAI.Garden;
 using PawAI.Garden.Scenery;
 using UnityEngine;
 
@@ -7,7 +8,7 @@ namespace PawAI.Walk.View
     /// <summary>Camera đang nhìn kiểu nào (đổi mượt giữa các kiểu).</summary>
     public enum WalkShot
     {
-        /// <summary>Sau lưng bé, hơi cao, nhìn đường phía trước.</summary>
+        /// <summary>Bé đang đi: theo góc bạn chọn (<see cref="WalkOrbit"/>).</summary>
         Follow,
         /// <summary>Bé đang ngắm 1 góc nhỏ: lệch sang bên thấy cả bé lẫn món đó.</summary>
         Spot,
@@ -22,10 +23,11 @@ namespace PawAI.Walk.View
     }
 
     /// <summary>
-    /// Camera đi dạo (toạ độ trong cảnh): đi theo sau lưng bé, trễ ~0,6 giây cho êm (bé lượn nhẹ trên đường mà camera không lắc).
-    /// Người chơi kéo ngang để nhìn quanh; buông tay 3 giây thì camera tự về sau lưng bé. Không chui xuống đất.
-    /// 23/12: hạ xuống ngang tầm bé (cao 1,25 m, trước 1,9 m nhìn chúi xuống chỉ thấy đất) nên hoa cỏ 2 bên cao quá mắt, tán cây che trên đầu;
-    /// vướng thân cây, đá phía sau thì camera nhích lại gần bé.
+    /// Camera đi dạo (toạ độ trong cảnh). 25/12 (G77) làm lại: quay quanh BÉ theo góc bạn chọn và giữ nguyên góc đó suốt đường
+    /// (trước đây buông tay 3 giây là tự về sau lưng, bé lại nhỏ xíu ở xa). 1 ngón kéo = xoay, ngước; 2 ngón chụm / xoè = xa gần; 6 góc sẵn.
+    /// Để mặc định thì máy tự lia khi bé ngắm góc nhỏ, ngồi nghỉ. Ngã rẽ, lối cỏ, chốn nhỏ: máy luôn tự lùi cho thấy cảnh rồi trả lại góc của bạn
+    /// (lúc đó kéo tay chỉ nhìn quanh tạm). Bé nhỏ thì máy lại gần, bé chạy thì máy nhả ra một chút.
+    /// Vướng thân cây, đá: máy vòng sang bên gần nhất còn thoáng, hết chỗ mới nhích lại gần. Không chui xuống đất.
     /// </summary>
     public sealed class WalkCamera
     {
@@ -34,24 +36,47 @@ namespace PawAI.Walk.View
         /// <summary>Cỏ, hoa cách ống kính bấy nhiêu mét thì rẽ sang 2 bên (shader, _PawAINear.w): camera thấp mà không bị lá che mặt.</summary>
         public const float Part = 1.15f;
 
-        private const float Lag = 1.7f;      // độ "trễ" theo hướng bé (càng nhỏ càng êm)
-        private const float BackAfter = 3f;  // buông tay bao lâu thì về sau lưng
+        /// <summary>Chiều cao đỉnh đầu (không kể tai) mà các góc máy được ngắm sẵn (m): mèo Teen.</summary>
+        public const float RefHeight = 0.84f;
+
+        private const float Lag = 0.62f;         // giây "trễ" theo hướng bé (càng lớn càng êm)
+        private const float DodgeEvery = 0.2f;   // bao lâu dò chỗ vướng 1 lần
 
         private readonly Func<float, float, float> _ground;
         private readonly Func<Vector2, bool> _blocked;
-        private float _heading, _yawOffset, _pitchOffset, _idle = 99f;
-        private float _dist = 3f, _height = 1.25f, _side, _ahead = 2.2f, _lookUp = 0.7f;
-        private Vector3 _pos, _look;
-        private bool _snapped;
+        private float _heading, _yaw, _dist = 2.4f, _height = 1.2f, _ahead = 0.4f, _lookUp = 0.6f, _size = 1f, _run;
+        private float _lookYaw, _lookPitch, _lookZoom = 1f;   // kéo tay lúc máy đang tự lia: chỉ nhìn quanh tạm
+        private float _dodge, _dodgeWant, _dodgeIn, _room = 99f, _quick, _lift, _settle, _clearFor;
+        private float _vHeading, _vYaw, _vDist, _vHeight, _vUp, _vAhead, _vDodge;
+        private bool _story;
+        private Vector3 _pivot, _rel, _pos, _look;
+
+        /// <summary>Góc máy bạn chọn.</summary>
+        public WalkOrbit Orbit { get; } = new WalkOrbit();
 
         /// <summary>Góc máy của chốn nhỏ bé đang ngồi (kiểu <see cref="WalkShot.Nook"/>).</summary>
         public NookFrame Nook { get; set; } = new NookFrame(3.1f, 0.9f, 16f, 0.55f, 0.9f);
 
+        /// <summary>Bé cao bao nhiêu (m): bé nhỏ thì máy lại gần hơn.</summary>
+        public float PetHeight { get; set; } = RefHeight;
+
+        /// <summary>Bé đang đi nhanh bao nhiêu (m/s).</summary>
+        public float PetSpeed { get; set; }
+
+        /// <summary>Cỏ, hoa cách ống kính bấy nhiêu mét thì rẽ ra lúc này: máy càng lùi xa thì rẽ càng rộng, cỏ cao không che bé.</summary>
+        public float PartNow => Mathf.Max(Part, 0.58f * _dist);
+
+        /// <summary>Máy đang tự quay theo cảnh (ngã rẽ, lối nhỏ, chốn nhỏ): góc bạn chọn chờ tới lúc bé đi tiếp.</summary>
+        public bool Telling => _story;
+
         public Vector3 Position => _pos;
         public Vector3 LookPoint => _look;
 
-        /// <summary>Hướng camera đang nhìn (độ, 0 = +Z).</summary>
-        public float Heading => _heading + _yawOffset;
+        /// <summary>Hướng bé đang đi, đã làm êm (độ, 0 = +Z).</summary>
+        public float Travel => _heading;
+
+        /// <summary>Máy đang quay từ phía trước / bên hông: trái phải trên màn không còn khớp hướng đi.</summary>
+        public bool Turned => Mathf.Abs(Mathf.DeltaAngle(0f, _yaw)) > 60f;
 
         public WalkCamera(Func<float, float, float> groundHeight, Func<Vector2, bool> blocked = null)
         {
@@ -59,45 +84,117 @@ namespace PawAI.Walk.View
             _blocked = blocked;
         }
 
-        /// <summary>Người chơi kéo (pixel đã chia theo mật độ màn): ngang = xoay quanh bé, dọc = cao / thấp một chút.</summary>
+        /// <summary>1 ngón kéo (pixel đã chia theo mật độ màn): ngang = xoay quanh bé, dọc = lên cao / xuống thấp.</summary>
         public void Drag(float dx, float dy)
         {
-            _yawOffset = Mathf.Clamp(_yawOffset + dx * 0.32f, -170f, 170f);
-            _pitchOffset = Mathf.Clamp(_pitchOffset - dy * 0.006f, -0.6f, 1.4f);
-            _idle = 0f;
+            if (_story)
+            {
+                _lookYaw = Mathf.Clamp(_lookYaw + dx * WalkOrbit.YawPerPx, -170f, 170f);
+                _lookPitch = Mathf.Clamp(_lookPitch - dy * WalkOrbit.PitchPerPx, -14f, 40f);
+            }
+            else Orbit.Drag(dx, dy);
+            _quick = 0.4f;
+        }
+
+        /// <summary>2 ngón chụm / xoè (hay lăn chuột): &gt; 1 = lại gần.</summary>
+        public void Pinch(float ratio)
+        {
+            if (_story) _lookZoom = Mathf.Clamp(_lookZoom / Mathf.Max(0.01f, ratio), 0.55f, 1.8f);
+            else Orbit.Pinch(ratio);
+            _quick = 0.4f;
         }
 
         public void Snap(Vector3 pet, Vector2 facing)
         {
             _heading = Mathf.Atan2(facing.x, facing.y) * Mathf.Rad2Deg;
-            _snapped = false;
             Tick(pet, facing, WalkShot.Follow, pet, 0f);
         }
 
-        /// <summary>Lùi được bao xa sau lưng bé mà không đâm vào thân cây, đá (m).</summary>
+        /// <summary>Lùi được bao xa theo hướng này mà không đâm vào thân cây, đá (m).</summary>
         private float Room(Vector3 pet, float yawDeg, float dist)
         {
             if (_blocked == null) return dist;
-            float yaw = yawDeg * Mathf.Deg2Rad;
-            for (float d = 1.2f; d <= dist + 0.2f; d += 0.2f)
-                if (_blocked(new Vector2(pet.x - Mathf.Sin(yaw) * d, pet.z - Mathf.Cos(yaw) * d))) return Mathf.Max(1.2f, d - 0.3f);
+            float yaw = yawDeg * Mathf.Deg2Rad, sx = Mathf.Sin(yaw), sz = Mathf.Cos(yaw);
+            for (float d = 0.7f; d <= dist + 0.2f; d += 0.2f)
+                if (_blocked(new Vector2(pet.x - sx * d, pet.z - sz * d))) return Mathf.Max(0.8f, d - 0.3f);
             return dist;
         }
 
-        /// <summary>Mỗi khung hình: `pet` = chân bé, `facing` = hướng bé (mặt đất), `focus` = chỗ bé đang để ý (cho kiểu Spot / Fork).</summary>
+        /// <summary>Chỗ đứng của máy có bị cây, đá chắn không: tìm góc lệch nhỏ nhất còn thoáng (nhìn trước hơn 1 giây đường bé đi).</summary>
+        private void Dodge(Vector3 pet, Vector2 facing, float yaw, float dist, float dt)
+        {
+            _dodgeIn -= dt;
+            if (_blocked == null || (_dodgeIn > 0f && dt > 0f)) return;
+            _dodgeIn = DodgeEvery;
+            var way = new Vector3(facing.x, 0f, facing.y) * PetSpeed;
+            float Free(float off) => Mathf.Min(Room(pet, yaw + off, dist), Mathf.Min(Room(pet + way * 0.6f, yaw + off, dist), Room(pet + way * 1.3f, yaw + off, dist)));
+            float need = dist * 0.85f, best = 0f, most = Free(0f);
+            int wide = PetSpeed > 0.25f ? 5 : 11;   // bé đứng yên cạnh tảng đá to: cho vòng hẳn sang phía bên kia
+            for (int i = 1; i <= wide && most < need; i++)
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    float side = _dodgeWant < 0f ? s : -s;   // đang né bên nào thì ưu tiên bên đó, khỏi lắc qua lắc lại
+                    float off = i * 15f * side, free = Free(off);
+                    if (free <= most + 0.1f) continue;
+                    most = free;
+                    best = off;
+                    if (most >= need) break;
+                }
+            // chỗ lệch ít hơn vừa thoáng: chờ thoáng hẳn một lúc rồi mới quay về, khỏi lắc theo từng gốc cây
+            float keep = Free(_dodgeWant);
+            if (Mathf.Abs(best) < Mathf.Abs(_dodgeWant) - 1f && keep >= need && (_clearFor += DodgeEvery) < 1f)
+            {
+                _room = keep;
+                return;
+            }
+            _clearFor = 0f;
+            _dodgeWant = best;
+            _room = most;
+        }
+
+        /// <summary>Lò xo tắt dần tới hạn: khởi động êm, tới nơi êm, không vọt quá (đổi góc bằng "lerp mũ" thì khung đầu tiên máy giật mạnh).</summary>
+        private static float Spring(float cur, float goal, ref float v, float time, float dt)
+        {
+            if (dt <= 0f)
+            {
+                v = 0f;
+                return goal;
+            }
+            float w = 2f / Mathf.Max(0.02f, time), x = w * dt, e = 1f / (1f + x + 0.48f * x * x + 0.235f * x * x * x), d = cur - goal, k = (v + w * d) * dt;
+            v = (v - w * k) * e;
+            return goal + (d + k) * e;
+        }
+
+        /// <summary>Như trên cho góc, không quay nhanh quá `most` độ / giây (bé quay ngoắt lại thì máy vẫn vòng từ tốn).</summary>
+        private static float SpringAngle(float cur, float goal, ref float v, float time, float dt, float most)
+        {
+            float next = Spring(cur, cur + Mathf.DeltaAngle(cur, goal), ref v, time, dt), step = most * dt;
+            if (dt <= 0f || Mathf.Abs(next - cur) <= step) return next;
+            v = Mathf.Sign(next - cur) * most;
+            return cur + Mathf.Sign(next - cur) * step;
+        }
+
+        /// <summary>Mỗi khung hình: `pet` = chân bé, `facing` = hướng bé (mặt đất), `focus` = chỗ bé đang để ý (cho kiểu Spot / Fork / Nook).</summary>
         public void Tick(Vector3 pet, Vector2 facing, WalkShot shot, Vector3 focus, float dt)
         {
-            _idle += dt;
-            if (_idle > BackAfter)
+            bool now = dt <= 0f;
+            float K(float rate) => now ? 1f : 1f - Mathf.Exp(-dt * rate);
+            bool story = shot == WalkShot.Fork || shot == WalkShot.Trail || shot == WalkShot.Nook || (Orbit.Auto && shot != WalkShot.Follow);
+            if (story != _story)
             {
-                float k = 1f - Mathf.Exp(-dt * 1.2f);
-                _yawOffset = Mathf.Lerp(_yawOffset, 0f, k);
-                _pitchOffset = Mathf.Lerp(_pitchOffset, 0f, k);
+                _story = story;
+                _settle = 1.6f;
+                _lookYaw = _lookPitch = 0f;
+                _lookZoom = 1f;
             }
+            _quick = Mathf.Max(0f, _quick - dt);
+            _settle = Mathf.Max(0f, _settle - dt);
+            _size = Mathf.Lerp(_size, Mathf.Lerp(1f, Mathf.Clamp(PetHeight / RefHeight, 0.45f, 1.7f), 0.85f), K(0.9f));
+            _run = Mathf.Lerp(_run, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.5f, 2.8f, PetSpeed)), K(1.2f));
 
-            // hướng sau lưng: theo hướng bé, trễ cho êm; ngắm góc nhỏ thì nhìn theo hướng từ bé tới món đó
+            // hướng đi: trễ cho êm; máy tự lia thì quay theo món bé đang ngắm. Bé đứng yên ngoảnh qua lại thì góc của bạn không quay theo
             Vector2 dir = facing;
-            if (shot == WalkShot.Spot || shot == WalkShot.Fork || shot == WalkShot.Nook)
+            if (story && (shot == WalkShot.Spot || shot == WalkShot.Nook))   // ngã rẽ: bé ngó qua ngó lại 2 lối, máy thì đứng yên nhìn cả hai
             {
                 var f = new Vector2(focus.x - pet.x, focus.z - pet.z);
                 if (f.sqrMagnitude > 0.04f) dir = f.normalized;
@@ -105,53 +202,74 @@ namespace PawAI.Walk.View
             if (dir.sqrMagnitude > 1e-6f)
             {
                 float want = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
-                _heading = dt <= 0f ? want : Mathf.LerpAngle(_heading, want, 1f - Mathf.Exp(-dt * (shot == WalkShot.Follow ? Lag : 1.1f)));
+                float lag = story ? (shot == WalkShot.Trail ? Lag : 0.95f) : _settle > 0f ? 1f : PetSpeed < 0.25f ? 2.6f : Turned ? 0.95f : Lag;
+                _heading = SpringAngle(_heading, want, ref _vHeading, lag, dt, 100f);
             }
 
-            float dist, height, side, ahead, up = 0.7f;
-            switch (shot)
+            float yaw, dist, height, up, ahead;
+            if (story)
             {
-                case WalkShot.Spot: dist = 2.7f; height = 1.05f; side = 30f; ahead = 0.6f; break;
-                case WalkShot.Fork: dist = 4.4f; height = 2.2f; side = 0f; ahead = 4f; break;
-                case WalkShot.Rest: dist = 2.6f; height = 1.2f; side = 0f; ahead = 6f; break;
-                case WalkShot.Trail: dist = 2.4f; height = 0.95f; side = 0f; ahead = 2f; break;
-                case WalkShot.Nook: dist = Nook.Dist; height = Nook.Height; side = Nook.Side; ahead = 1f; break;
-                default: dist = 3f; height = 1.25f; side = 0f; ahead = 2.2f; break;
+                up = 0.7f;
+                switch (shot)
+                {
+                    case WalkShot.Fork: dist = 4.4f; height = 2.2f; yaw = 0f; ahead = 4f; break;
+                    case WalkShot.Rest: dist = 2.4f; height = 1.1f; yaw = 14f; ahead = 5f; break;
+                    case WalkShot.Trail: dist = 2.2f; height = 0.95f; yaw = 0f; ahead = 1.6f; break;
+                    case WalkShot.Nook: dist = Nook.Dist; height = Nook.Height; yaw = Nook.Side; ahead = 1f; break;
+                    default: dist = 2.3f; height = 0.95f; yaw = 34f; ahead = 0.5f; break;
+                }
+                dist *= _lookZoom * (shot == WalkShot.Nook || shot == WalkShot.Fork ? 1f : Mathf.Lerp(1f, _size, 0.6f));
+                height += dist * Mathf.Tan(_lookPitch * Mathf.Deg2Rad);
+                yaw += _lookYaw;
             }
-            float m = dt <= 0f ? 1f : 1f - Mathf.Exp(-dt * (shot == WalkShot.Nook ? 0.7f : 1.4f));   // chốn nhỏ: hé cảnh thật chậm
-            float room = Room(pet, _heading + _yawOffset + _side, dist);
-            _dist = Mathf.Lerp(_dist, room, dt <= 0f ? 1f : room < _dist ? 1f - Mathf.Exp(-dt * 5f) : m);
-            _lookUp = Mathf.Lerp(_lookUp, up, m);
-            _height = Mathf.Lerp(_height, height + _pitchOffset, m);
-            _side = Mathf.Lerp(_side, side, m);
-            _ahead = Mathf.Lerp(_ahead, ahead, m);
-
-            float yaw = (_heading + _yawOffset + _side) * Mathf.Deg2Rad;
-            var back = new Vector3(-Mathf.Sin(yaw), 0f, -Mathf.Cos(yaw));
-            Vector3 want3 = pet + back * _dist + Vector3.up * _height;
-            // không chui xuống đất (dốc sau lưng bé) — nhấc lên cả điểm giữa
-            float g = _ground(want3.x, want3.z) + 0.55f;
-            Vector3 mid = (pet + want3) * 0.5f;
-            float gm = _ground(mid.x, mid.z) + 0.4f;
-            want3.y = Mathf.Max(want3.y, g, want3.y + (gm - mid.y));
-
-            float hy = (_heading + _yawOffset * 0.35f) * Mathf.Deg2Rad;
-            var fwd = new Vector3(Mathf.Sin(hy), 0f, Mathf.Cos(hy));
-            Vector3 look = pet + Vector3.up * _lookUp + fwd * _ahead;
-            if (shot == WalkShot.Spot) look = Vector3.Lerp(pet + Vector3.up * 0.45f, focus + Vector3.up * 0.3f, 0.4f);
-            else if (shot == WalkShot.Nook) look = Vector3.Lerp(pet + Vector3.up * 0.6f, focus + Vector3.up * Nook.Up, Nook.Blend);
-
-            if (!_snapped || dt <= 0f)
+            else
             {
-                _pos = want3;
-                _look = look;
-                _snapped = true;
-                return;
+                WalkFrame f = Orbit.Now;
+                float away = f.Dist * _size * (1f + 0.16f * _run), p = f.Pitch * Mathf.Deg2Rad;
+                dist = away * Mathf.Cos(p);
+                up = f.Up * _size;
+                height = up + away * Mathf.Sin(p);
+                yaw = f.Yaw;
+                ahead = f.Lead * _size;
             }
-            float p = 1f - Mathf.Exp(-dt * 4.5f);
-            _pos = Vector3.Lerp(_pos, want3, p);
-            _pos.y = Mathf.Max(_pos.y, g);
-            _look = Vector3.Lerp(_look, look, 1f - Mathf.Exp(-dt * 6f));
+
+            // đổi góc: kéo tay thì bám ngay, chọn góc sẵn / máy tự lia thì trôi êm; vòng nửa vòng quanh bé thì từ tốn hơn
+            float turn = Mathf.Abs(Mathf.DeltaAngle(_yaw, yaw));
+            float ease = _quick > 0f ? 0.07f : (story ? (shot == WalkShot.Nook ? 1.3f : 0.85f) : _settle > 0f ? 0.95f : 0.5f) + 0.45f * Mathf.Clamp01(turn / 160f);
+            Dodge(pet, facing, _heading + yaw, dist, dt);
+            _dodge = Spring(_dodge, _dodgeWant, ref _vDodge, 0.6f, dt);
+            _dist = Spring(_dist, Mathf.Min(dist, _room), ref _vDist, ease, dt);
+            _yaw = SpringAngle(_yaw, yaw, ref _vYaw, ease, dt, _quick > 0f ? 1500f : 130f);
+            _height = Spring(_height, height, ref _vHeight, ease, dt);
+            _lookUp = Spring(_lookUp, up, ref _vUp, ease, dt);
+            _ahead = Spring(_ahead, ahead, ref _vAhead, ease, dt);
+
+            // tâm quay bám sát bé (đất nhấp nhô thì êm hơn): bé luôn ở đúng 1 chỗ trên màn, đi nhanh hay chậm
+            float px = K(11f), py = K(5f);
+            _pivot = new Vector3(Mathf.Lerp(_pivot.x, pet.x, px), Mathf.Lerp(_pivot.y, pet.y, py), Mathf.Lerp(_pivot.z, pet.z, px));
+            float a = (_heading + _yaw + _dodge) * Mathf.Deg2Rad;
+            Vector3 at = _pivot + new Vector3(-Mathf.Sin(a) * _dist, _height, -Mathf.Cos(a) * _dist);
+            // không chui xuống đất, đất nhô giữa đường không che bé
+            float clear = story ? 0.55f : Mathf.Min(0.4f, 0.22f + 0.1f * _dist), lift = 0f;
+            lift = Mathf.Max(lift, _ground(at.x, at.z) + clear - at.y);
+            for (int i = 1; i <= 2; i++)
+            {
+                float t = i / 3f;
+                Vector3 mid = Vector3.Lerp(_pivot + Vector3.up * (0.6f * _lookUp), at, t);
+                lift = Mathf.Max(lift, (_ground(mid.x, mid.z) + 0.12f - mid.y) / t);
+            }
+            _lift = lift > _lift ? Mathf.Lerp(_lift, lift, K(9f)) : Mathf.Lerp(_lift, lift, K(2f));
+            at.y = Mathf.Max(at.y + _lift, _ground(at.x, at.z) + 0.18f);
+
+            float h = (_heading + (story ? _lookYaw * 0.35f : 0f)) * Mathf.Deg2Rad;
+            // đang nhìn từ hông / trước mặt thì "đón trước" xa sẽ đẩy bé ra khỏi màn: chỉ cho đón xa khi máy ở sau lưng
+            float lead = Mathf.Min(_ahead, Mathf.Lerp(0.36f, 6f, Mathf.Clamp01(1.4f * Mathf.Cos(_yaw * Mathf.Deg2Rad) - 0.3f)));
+            Vector3 rel = Vector3.up * _lookUp + new Vector3(Mathf.Sin(h), 0f, Mathf.Cos(h)) * lead;
+            if (story && shot == WalkShot.Spot) rel = Vector3.Lerp(Vector3.up * 0.45f, focus + Vector3.up * 0.3f - _pivot, 0.34f);
+            else if (shot == WalkShot.Nook) rel = Vector3.Lerp(Vector3.up * 0.6f, focus + Vector3.up * Nook.Up - _pivot, Nook.Blend);
+            _rel = Vector3.Lerp(_rel, rel, K(_quick > 0f ? 14f : 5f));
+            _pos = at;
+            _look = _pivot + _rel;
         }
     }
 }

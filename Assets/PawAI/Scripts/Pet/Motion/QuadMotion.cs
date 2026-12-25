@@ -42,12 +42,19 @@ namespace PawAI.Pet
         // ---- nhịp bước
         protected float Gait, Run;
         protected float GBob, GPitch, GRoll, GYaw, GFlex, GLeap;
-        private float _hz = 1f, _v;
+        private float _hz = 1f, _v, _trot;
+
+        /// <summary>Số bước mỗi giây đang dùng (test / công cụ đo đọc).</summary>
+        public float StepHz => _hz;
+
+        /// <summary>Chân dài cỡ này (m, cỡ gốc) thì chuyển sang chạy đúng ở RunFrom..RunTo; ngắn hơn thì sớm hơn.</summary>
+        private const float LegRef = 0.19f;
 
         // ---- thông số theo loài (lớp con đặt)
         protected float WalkHz = 1.6f, RunHz = 3f, RunFrom = 1.4f, RunTo = 3.2f, Stab = 0.75f, HeadBase;
         protected float MaxStride = 0.75f, RearPitch = 38f, ArchDeg = 14f;
         protected float[] WalkOff = { 0.25f, 0.75f, 0f, 0.5f };   // FL, FR, BL, BR: đi bộ 4 nhịp (sau trái → trước trái → sau phải → trước phải)
+        private static readonly float[] TrotOff = { 0.5f, 1f, 0f, 0.5f };   // lon ton: chân chéo đi cùng nhau (trước phải + sau trái, trước trái + sau phải)
         protected float[] RunOff = { 0f, 0.06f, 0.5f, 0.56f };    // chạy nảy (mèo): 2 chân trước gần cùng lúc, 2 chân sau nửa nhịp sau
         protected float TailRate = 2.4f, TailAmp = 6f, TailBaseLift, TailSpread = 0.35f, TailCurlDeg = 34f, TailTipCurl;
         protected float NeckShare = 0.4f;
@@ -377,24 +384,32 @@ namespace PawAI.Pet
         protected override void Locomotion(float dt, float m, ref MotionPose p)
         {
             _v = Speed / Math.Max(0.3f, Scale);
-            float runGoal = m > 0.05f ? Smooth(RunFrom, RunTo, _v) : 0f;
+            // 25/12: chân càng ngắn càng chuyển sang chạy nảy sớm. Bé con chân 10 cm mà vẫn "đi bộ" ở 1,25 m/s thì phải guồng 5 bước / giây: cả thân run lẩy bẩy
+            float legLen = Math.Max(0.05f, 0.5f * (FrontLen + BackLen));
+            float runGoal = m > 0.05f ? Smooth(RunFrom, RunTo, _v * Clamp(LegRef / legLen, 0.85f, 1.9f)) : 0f;
             Run = Damp(Run, runGoal, 3f, dt);
+            _trot = Damp(_trot, m > 0.05f ? Smooth(1.3f, 1.75f, _v * Clamp(LegRef / legLen, 0.85f, 1.5f)) : 0f, 3f, dt);   // lon ton: 2 chân chéo nhau cùng bước, giữa đi và chạy
             _hz = Lerp(WalkHz, RunHz, Run) * (0.6f + 0.4f * m) * (1f - 0.3f * Clamp01(Prowl));
             // chân ngắn mà đi nhanh: chạm đất ngắn hơn + nhịp dày hơn, để sải chân vừa tầm mà bàn chân vẫn không trượt
-            float legLen = Math.Max(0.05f, 0.5f * (FrontLen + BackLen));
-            _duty = Lerp(Lerp(0.64f, 0.5f, Smooth(2.5f, 6f, _v / legLen)), 0.38f, Run);
+            _duty = Lerp(Lerp(0.64f, 0.5f, Smooth(2.5f, 6f, _v / legLen)) + 0.09f * _trot, 0.38f, Run);   // lon ton: chân bám đất lâu hơn chút, không lướt
             _hz = Math.Max(_hz, _v * _duty / (Lerp(1.15f, 1.55f, Run) * legLen));
             if (m > 0.01f) Gait += dt * _hz;
             float ph = Gait * Tau;
-            float walk = m * (1f - Run), run = m * Run;
-            GBob = -0.03f * LegH * walk * (0.5f + 0.5f * MathF.Cos(2f * ph)) - 0.05f * LegH * run * (0.5f + 0.5f * MathF.Cos(ph));
-            GLeap = 0.12f * LegH * run * Math.Max(0f, MathF.Sin(ph - 0.5f));
-            GFlex = 16f * run * MathF.Sin(ph);
-            GPitch = 2f * walk * MathF.Sin(2f * ph) + 5f * run * MathF.Sin(ph + 1.2f);
-            GRoll = 2.5f * walk * MathF.Sin(ph);
-            GYaw = 4f * walk * MathF.Sin(ph);
+            float walk = m * (1f - Run), run = m * Run, jog = walk * _trot;
+            // 25/12 (Dat: "rung rung khá nhiều khi đi dạo"): bước càng dày thì thân nhấp nhô càng ít, như thú thật — nhún 2 lần mỗi bước mà giữ nguyên biên độ
+            // thì ở 2,3 bước / giây là thân lắc 5 lần / giây, nhìn ra run chứ không ra nhún
+            float easy = 1f / (1f + MathF.Pow(_hz / 2.1f, 2f)), glide = 1.6f * easy;   // 1,3 bước / giây ≈ như cũ; 2,3 ≈ còn 0,7; 4 ≈ 0,35
+            // chạy cũng vậy: 3 nhịp / giây nảy đủ, bé con chân ngắn guồng 5 nhịp / giây thì nảy còn một nửa
+            float bound = run * Math.Min(1f, 1.35f / (1f + MathF.Pow(_hz / 4.2f, 3f)));
+            GBob = -0.022f * LegH * walk * glide * (1f + 0.7f * jog) * (0.5f + 0.5f * MathF.Cos(2f * ph)) - 0.05f * LegH * bound * (0.5f + 0.5f * MathF.Cos(ph));
+            GLeap = 0.12f * LegH * bound * Math.Max(0f, MathF.Sin(ph - 0.5f));
+            GFlex = 16f * bound * MathF.Sin(ph);
+            GPitch = 0.9f * walk * glide * MathF.Sin(2f * ph) + 5f * bound * MathF.Sin(ph + 1.2f);
+            GRoll = 2.3f * walk * glide * (1f - 0.5f * jog) * MathF.Sin(ph);
+            GYaw = 3.6f * walk * glide * (1f - 0.4f * jog) * MathF.Sin(ph);
             p.Leap += GLeap;
             p.TailWag += 0.25f * m;
+            p.TailLift += 14f * jog;   // lon ton thì đuôi dựng
             Momentum(dt, m, ref p);
             float prowl = Clamp01(Prowl);
             if (prowl > 0f)   // đi rình: hạ thấp người, đầu vươn thấp, tai dựng, đuôi buông duỗi
@@ -558,6 +573,7 @@ namespace PawAI.Pet
             Feet(dt, m, bend, ref p);
             for (int i = 0; i < 4; i++) SolveLeg(i, lie, sit, ref p);
             SolveHead(ref p);
+            SteadyHead(dt, m, ref p);
             if (Fit != null) RestHead(ref p);
             SolveFace(dt, ref p);
             SolveTail(m, ref p);
@@ -720,7 +736,7 @@ namespace PawAI.Pet
                 if (!front) pivot = new Vector3(0f, 0f, at.Z);
                 Vector3 r = pivot + Rotate(Euler(0f, yaw, 0f), new Vector3(h.X, 0f, h.Z) - pivot);
                 _home[i] = r * Scale;
-                _phase[i] = Frac(Gait + Lerp(WalkOff[i], RunOff[i], Run));
+                _phase[i] = Frac(Gait + Lerp(Lerp(WalkOff[i], TrotOff[i], _trot), RunOff[i], Run));
             }
             bool go = m > 0.12f && Speed > 0.05f;
             float lie = Clamp01(p.Lie);
@@ -1213,6 +1229,35 @@ namespace PawAI.Pet
                 else Rig.Local[head] = rel;
             }
             Rig.Fk();
+        }
+
+        private Vector3 _headCalm;
+        private float _headHold;
+
+        /// <summary>
+        /// Lúc đi, mèo giữ đầu gần như trôi thẳng: thân nhấp nhô bên dưới, cổ co duỗi bù lại (25/12). Đầu gắn cứng vào ngực thì mỗi bước cả mặt nảy
+        /// lên xuống gần 2 cm, nhìn cận là thấy run. Chạy nảy thì bù ít hơn (đầu có nhún theo mới ra sức chạy); đang làm việc khác thì thôi.
+        /// </summary>
+        private void SteadyHead(float dt, float m, ref MotionPose p)
+        {
+            if (Neck < 0 || Head < 0) return;
+            float lift = (RootPos.Y - FloorY) / Math.Max(1e-4f, Scale);
+            Vector3 at = Rig.WorldPos[Head] + new Vector3(0f, lift, 0f);
+            bool calm = m > 0.05f && !Busy && !Track.Jumped && !Jump.On && MathF.Abs(p.Spin) < 4f && MathF.Abs(p.RollSide) < 4f && p.Lie < 0.05f;
+            if (_headHold <= 0f && !calm) return;
+            if (_headHold <= 0f || Track.Jumped) _headCalm = at;
+            _headHold = Damp(_headHold, calm ? m * (1f - 0.45f * Run) : 0f, calm ? 6f : 12f, dt);
+            if (!calm && _headHold < 0.01f)
+            {
+                _headHold = 0f;
+                return;
+            }
+            _headCalm = Vector3.Lerp(_headCalm, at, 1f - MathF.Exp(-4.5f * dt));   // chỗ đầu "muốn" ở: theo dáng chậm, bỏ nhịp bước
+            Vector3 fix = _headCalm - at;
+            float l = fix.Length(), most = 0.09f * LegH + 0.06f * NeckLen;
+            if (l > 1e-6f) fix *= most * MathF.Tanh(l / most) / l;   // chặn mềm: cổ chỉ bù được chừng đó
+            Rig.Offset[Neck] += Rotate(Inv(Rig.ParentRot(Neck)), fix * (0.85f * _headHold));
+            Rig.FkFrom(Neck);
         }
 
         /// <summary>Hàm, tai.</summary>
