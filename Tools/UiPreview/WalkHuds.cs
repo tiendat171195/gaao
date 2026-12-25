@@ -65,7 +65,7 @@ namespace UiPreview
                 BookRow.Head("Dạo cùng bé · 6 chuyến"),
                 BookRow.Line("Bạn thú đã gặp: " + WalkCatalog.CritterName(0) + " ×2, " + WalkCatalog.CritterName(2) + " ×1"),
                 new BookRow { Text = "Đi dạo một vòng " + WalkCatalog.RouteName(0), Button = "Đi dạo", Pressed = () => { }, Enabled = true },
-                new BookRow { Text = "Bưu thiếp bé gửi bạn: 6 tấm", Button = "Xem", Pressed = () => { } },
+                new BookRow { Text = "Ảnh và bưu thiếp của những chuyến đi nằm trong album", Button = "Album", Pressed = () => { } },
                 BookRow.Head("Chốn nhỏ hai đứa tìm ra · " + visits.Count(v => v > 0) + "/" + NookBook.Count),
             };
             foreach (WalkNook k in WalkMap.For(WalkRoute.HillsAndStream).Nooks)

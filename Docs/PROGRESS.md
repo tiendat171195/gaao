@@ -1330,12 +1330,17 @@
   - **Đếm ngoài Unity** (tam giác / lượt vẽ trong khung): hầm anh đào 314.000 / 171 (nặng nhất), khúc suối 240.000 / 111, đa số khúc khác dưới 250.000 / 140. Chưa đo fps trên điện thoại.
   - **Công cụ xem thử:** `Tools/GardenShot -walk` thêm góc `w<đoạn>_<mét>`, `n<chốn>`, `t<chốn>_<mét>` và tùy chọn `-rain`, `-drizzle`, `-act`, `-visits=`, `-orbit=`; `Tools/UiPreview` đặt giao diện đi dạo lên cảnh thật.
   - Test: 1493 logic + 10 server qua; AsmdefCheck, NetStandardCheck, UnityCompileCheck (thường + Android) 0 lỗi; mọi shader biên dịch thử đạt. Chưa chạy trong Unity thật: hình đã gửi là vẽ thử từ lưới + shader của game, mèo trắng trong hình là mèo mẫu thay chỗ bé.
-- **26/12/2026 — 1 hình nộm cho bé chơi, cổng thi đấu nổi bật, 2 ô 1vs1 · Leo tháp** (Dat; GDD G85, ảnh `Docs/art/43_cong_thi_dau.jpg`)
+- **26/12/2026 — 1 hình nộm cho bé chơi, cổng thi đấu nổi bật, 2 ô 1vs1 · Leo tháp** (Dat; GDD G86, ảnh `Docs/art/45_cong_thi_dau.jpg`)
   - Xóa hẳn màn đấu hình nộm, sổ chiêu, bảng luyện vẽ. Chạm hình nộm thì bé ra cào móng / khoe chiêu, vẫn 6 Sức mạnh mỗi lần, trần 30 / ngày.
   - Sửa kèm: bé cào cây / hình nộm giờ đứng yên hẳn rồi mới chồm lên; trước đó động tác có thể bị hủy vì bé còn đang bước.
   - Công cụ: `Tools/Blender/yard_film.py` + `Tools/FxRender` mode `yard` quay phim sân sau; `coat_bake.py` nướng gần đúng màu lông DNA cho Blender; `Tools/Icons/render_{duel,tower}_tile.py` dựng hình 2 ô.
   - Test: `GardenTests` (cào / khoe chiêu theo giai đoạn, đủ trần vẫn chơi, chỗ đặt hình nộm và cổng), `UiTapTests` bấm menu → 2 ô → 1vs1 → quay lại → tháp ở 3 cỡ màn.
   - Chưa chạy trong Unity thật: chưa thấy lửa + màn sáng của cổng với Bloom, chưa thử chạm cổng 3D trên máy.
+- **26/12/2026 — Album ảnh nuôi bé** (Dat: "Bắt thao tác chụp màn hình trong app, và cả bấm nút chụp hình khi đi dạo. Lưu thành album…"; GDD G84, ảnh `Docs/art/43_album_anh.jpg`)
+  - `AlbumService` + `PixelShrink` là C# thuần, có test; `AlbumCamera` chụp khung hình, nén JPG ở luồng phụ; `GardenUi.ShowAlbumBook` là màn album. Plugin mới: `Plugins/Android/PawScreenshots.java`, `Plugins/iOS/PawPhotos.mm`, `Editor/GalleryPlist.cs`.
+  - Bỏ `GardenUiPostcards.cs`, bỏ mức 12 ảnh / bé (trước đây tự xóa ảnh cũ mà không báo).
+  - Quyền mới: `DETECT_SCREEN_CAPTURE` (Android, tự có lúc cài), `NSPhotoLibraryAddUsageDescription` (iOS, chỉ thêm ảnh). Chi tiết `Docs/BUILD.md` mục 20.
+  - Test: `AlbumTests`, `UiTapTests` lật trang / ghi chú / xóa / hoàn tác ở 4 cỡ màn, dải hỏi Cất ảnh. File Java biên dịch được với bộ thư viện Android 14 và 15; file iOS chỉ kiểm cú pháp, chưa biên dịch với SDK thật. **Chưa chạy trong Unity thật, chưa lên điện thoại.**
 - **26/12/2026 — Pháo hoa làm lại, đèn trời ghi điều ước** (Dat: "làm lại hiệu ứng pháo hoa luôn nhé. Thả đèn trời thì cho ghi điều ước"; GDD G83, ảnh `Docs/art/42_phao_hoa_den_troi.jpg`)
   - `FireworkShow` (8 kiểu quả), `SkyStage` (chỗ đặt, góc máy), `WishRules` (lọc chữ, chia dòng) là C# thuần, có test. `ToyShowView` viết lại; `GlowFx.DrawComet`, `GardenCamera.PlayShot`, `DayNightView.Dusk`, `GardenUi.AskWish` là mới.
   - **Công cụ:** `GardenShot -show` quay phim pháo hoa / đèn trời bằng mã thật, tô bằng CPU, không cần Chromium: `fbx_blender.py` đổi model, `raster_tex.py` chuẩn bị ảnh, rồi `-film=FireworksBig,21,0,15,12`. `UiPreview` cảnh `vuon_uoc`, `vuon_uoctrong`.

@@ -11,15 +11,17 @@ using UnityEngine;
 namespace PawAI.Garden.View
 {
     /// <summary>
-    /// Ảnh của bé lưu trên máy (Phase 15.4): persistentDataPath/photos/&lt;mã bé&gt;/&lt;thời gian&gt;_&lt;nhãn&gt;.png.
-    /// Mỗi bé giữ tối đa MaxPerPet ảnh (giữ ảnh đầu tiên + những ảnh mới nhất). Bé mất: ảnh còn lại cho bia mộ + album.
+    /// Ảnh mốc lớn của bé lưu trên máy (Phase 15.4): persistentDataPath/photos/&lt;mã bé&gt;/&lt;thời gian&gt;_&lt;nhãn&gt;.png.
+    /// 25/12: các ảnh này nằm trong album ảnh (<see cref="AlbumService"/>) nên không tự xoá ảnh cũ nữa. Bé mất: ảnh còn lại cho bia mộ + album.
     /// </summary>
     public static class PhotoStore
     {
-        public const int MaxPerPet = 12;
-        public const int Size = 320;
+        public const int Size = 640;
 
-        public static string Root => Path.Combine(Application.persistentDataPath, "photos");
+        /// <summary>Thư mục trong dữ liệu của game (mỗi bé 1 thư mục con).</summary>
+        public const string Folder = "photos";
+
+        public static string Root => Path.Combine(Application.persistentDataPath, Folder);
 
         public static string Dir(string petId) => Path.Combine(Root, Safe(petId));
 
@@ -43,25 +45,25 @@ namespace PawAI.Garden.View
 
         public static int Count(string petId) => Files(petId).Count;
 
-        public static void Save(string petId, string tag, byte[] png)
+        /// <summary>Bé này đã từng có ảnh chưa (kể cả người chơi đã xoá hết trong album: không tự chụp lại "ảnh đầu tiên").</summary>
+        public static bool Had(string petId) => !string.IsNullOrEmpty(petId) && Directory.Exists(Dir(petId));
+
+        /// <summary>Lưu ảnh, trả đường dẫn tính từ thư mục dữ liệu của game (để ghi vào album); null nếu lỗi.</summary>
+        public static string Save(string petId, string tag, byte[] png)
         {
-            if (string.IsNullOrEmpty(petId) || png == null || png.Length == 0) return;
+            if (string.IsNullOrEmpty(petId) || png == null || png.Length == 0) return null;
             try
             {
                 string dir = Dir(petId);
                 Directory.CreateDirectory(dir);
                 string name = DateTime.UtcNow.ToString("yyyyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture) + "_" + Safe(tag) + ".png";
                 File.WriteAllBytes(Path.Combine(dir, name), png);
-                List<string> files = Files(petId);
-                while (files.Count > MaxPerPet)   // đầy: bỏ ảnh cũ nhất (giữ ảnh đầu tiên)
-                {
-                    File.Delete(files[1]);
-                    files.RemoveAt(1);
-                }
+                return Folder + "/" + Safe(petId) + "/" + name;
             }
             catch (Exception e)
             {
                 Debug.LogWarning("[PawAI] Không lưu được ảnh của bé: " + e.Message);
+                return null;
             }
         }
 
@@ -101,7 +103,7 @@ namespace PawAI.Garden.View
 
     /// <summary>
     /// Thợ chụp ảnh trong vườn (Phase 15.4): tới lúc đáng nhớ (PhotoMoments) mà bé thức + rảnh + bạn đang ở vườn thì bé đứng lại nhìn bạn,
-    /// 1 camera phụ chụp chân dung bé vào ảnh 320×320 (không đụng màn hình). Bia mộ của bé mất từ trước (chưa có ảnh): dựng hình bé
+    /// 1 camera phụ chụp chân dung bé vào ảnh vuông (không đụng màn hình). Bia mộ của bé mất từ trước (chưa có ảnh): dựng hình bé
     /// theo DNA ở chỗ khuất rồi chụp 1 ảnh chân dung.
     /// </summary>
     public sealed class PetPhotoBooth : MonoBehaviour
@@ -114,6 +116,7 @@ namespace PawAI.Garden.View
         private Func<PetController> _pet;
         private MemorialView _memorial;
         private EvolutionConfig _evoCfg;
+        private AlbumService _album;
         private bool _busy;
         private float _checkIn = 4f;
         private readonly Queue<MemorialEntry> _portraits = new Queue<MemorialEntry>();
@@ -121,11 +124,8 @@ namespace PawAI.Garden.View
         /// <summary>Đang ở màn đấu / săn quái / đi dạo: không chụp.</summary>
         public bool Paused { get; set; }
 
-        /// <summary>Vừa lưu 1 ảnh của bé (App báo "Đã chụp ảnh kỷ niệm").</summary>
-        public Action<PhotoMoment> Saved { get; set; }
-
         public static PetPhotoBooth Create(Transform parent, PetService pets, PhotoMoments moments, Func<PetController> pet, MemorialView memorial,
-                                           EvolutionConfig evoCfg)
+                                           EvolutionConfig evoCfg, AlbumService album = null)
         {
             var go = new GameObject("PhotoBooth");
             go.transform.SetParent(parent, false);
@@ -135,7 +135,8 @@ namespace PawAI.Garden.View
             b._pet = pet;
             b._memorial = memorial;
             b._evoCfg = evoCfg;
-            if (pets.HasPet) moments?.EnsureFirst(PhotoStore.Count(pets.Current.Id));
+            b._album = album;
+            if (pets.HasPet) moments?.EnsureFirst(PhotoStore.Had(pets.Current.Id) ? 1 : 0);
             foreach (MemorialEntry e in pets.Memorials)
                 if (e != null && PhotoStore.Count(e.PetId) == 0) b._portraits.Enqueue(e);
             return b;
@@ -185,8 +186,8 @@ namespace PawAI.Garden.View
             yield return Capture(pet.transform, toCam, bytes => png = bytes);
             if (png != null)
             {
-                PhotoStore.Save(m.PetId, m.Tag, png);
-                Saved?.Invoke(m);
+                string file = PhotoStore.Save(m.PetId, m.Tag, png);
+                if (file != null) _album?.AddFile(AlbumSource.Milestone, file, m.Caption);
                 Debug.Log("[PawAI] Đã chụp ảnh bé: " + m.Caption);
             }
             _moments.Done(m);

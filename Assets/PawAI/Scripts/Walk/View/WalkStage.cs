@@ -80,7 +80,7 @@ namespace PawAI.Walk.View
         private System.Random _mindRng;
 
         // mốc 6: ngồi nghỉ (mọi nút mờ đi, nhạc nhỏ lại, bé hỏi thăm bạn), chụp ảnh (ảnh lên bưu thiếp)
-        private string _petId, _photoName;
+        private string _petId, _photoName, _albumShot;
         private bool _resting, _rested, _restAsk, _chatOpen, _photoBusy, _taughtRest, _taughtStand, _taughtPhoto;
         private float _restSince, _snapAt = -1f;
         private int _photoScore = -1, _photoMoment = -1, _snapScore = -1, _snapMoment = -1;
@@ -1031,7 +1031,7 @@ namespace PawAI.Walk.View
 
         // ------------------------------------------------------------------ chụp ảnh (mốc 6)
 
-        /// <summary>Bấm Chụp ảnh: tách, chớp trắng, ảnh nét vào thẳng thư viện ảnh của máy, ảnh nhỏ hiện ở góc. Ảnh bạn chụp sau cùng lên bưu thiếp.</summary>
+        /// <summary>Bấm Chụp ảnh: tách, chớp trắng, ảnh nét vào album trong game (và thư viện ảnh của máy nếu Cài đặt đang bật), ảnh nhỏ hiện ở góc. Ảnh bạn chụp sau cùng lên bưu thiếp.</summary>
         private void TakePhoto()
         {
             if (!_ready || _leaving || _photoBusy || _cam == null) return;
@@ -1054,20 +1054,25 @@ namespace PawAI.Walk.View
         private IEnumerator Shoot(bool manual, int score, int moment, int nook)
         {
             _photoBusy = true;
-            byte[] jpg = null, full = null;
+            byte[] jpg = null;
             Texture2D tex = null;
-            if (manual) yield return WalkPhoto.CaptureFull(_cam, b => full = b);
+            bool kept = true;
+            if (manual)
+            {
+                kept = false;
+                yield return KeepInAlbum(() => kept = true);
+            }
             yield return WalkPhoto.Capture(_cam, (b, t) =>
             {
                 jpg = b;
                 tex = t;
             });
-            _photoBusy = false;
-            if (manual) PhotoGallery.Save(full, PhotoGallery.NewName(), Saved);
             string name = jpg != null && (manual || score > _photoScore) ? WalkPhotoStore.Save(_petId, jpg) : null;
             if (name == null)
             {
                 if (tex != null) Destroy(tex);
+                while (!kept) yield return null;
+                _photoBusy = false;
                 yield break;
             }
             if (_photoName != null) WalkPhotoStore.Delete(_petId, _photoName);   // mỗi chuyến giữ 1 ảnh
@@ -1075,26 +1080,57 @@ namespace PawAI.Walk.View
             _photoScore = score;
             _photoMoment = moment;
             _photoNook = nook;
-            if (!manual)
-            {
-                Destroy(tex);
-                yield break;
-            }
-            _hud.ShowSnap(tex);
+            if (manual) _hud.ShowSnap(tex);
+            else Destroy(tex);
+            while (!kept) yield return null;   // ảnh nét còn đang nén: chưa cho chụp tiếp để khỏi giữ nhiều tấm thô trong RAM
+            _photoBusy = false;
         }
 
-        /// <summary>Thư viện ảnh báo lại: nói rõ đã lưu ở đâu, hoặc vì sao chưa.</summary>
-        private void Saved(GalleryResult r)
+        /// <summary>Ảnh nét vào album; Cài đặt bật thì thêm 1 bản ra thư viện ảnh của máy. Máy không cho lưu ra ngoài thì ảnh vẫn nằm trong album.</summary>
+        private IEnumerator KeepInAlbum(Action done)
+        {
+            if (AlbumCamera.Instance == null || !_services.TryGet(out AlbumService album))
+            {
+                done();
+                yield break;
+            }
+            bool gallery = !_services.TryGet(out SettingsService settings) || settings.WalkPhotosToGallery;
+            AlbumPhoto draft = album.Draft(AlbumSource.Walk);
+            byte[] raw = null;
+            int w = 0, h = 0;
+            yield return WalkPhoto.CaptureFull(_cam, gallery, (b, x, y) =>
+            {
+                raw = b;
+                w = x;
+                h = y;
+            });
+            if (raw == null)
+            {
+                done();
+                Saved(false, null);
+                yield break;
+            }
+            AlbumCamera.Instance.Keep(raw, w, h, draft, true, gallery, (ok, full) =>
+            {
+                if (ok) _albumShot = draft.Id;
+                done();
+                if (gallery && full != null) PhotoGallery.Save(full, PhotoGallery.NewName(), r => Saved(ok, r));
+                else Saved(ok, null);
+            });
+        }
+
+        /// <summary>Nói rõ ảnh đã cất ở đâu, hoặc vì sao chưa. gallery = null: không lưu ra ngoài (Cài đặt đang tắt).</summary>
+        private void Saved(bool album, GalleryResult? gallery)
         {
             if (this == null || _hud == null || _leaving) return;
-            if (r == GalleryResult.Saved)
-            {
-                _hud.Hint(_taughtPhoto ? "Đã lưu vào thư viện ảnh" : "Đã lưu vào thư viện ảnh, album PawAI. Tấm cuối cùng sẽ lên bưu thiếp", _taughtPhoto ? 1.8f : 4f);
-                _taughtPhoto = true;
-            }
-            else if (r == GalleryResult.Denied) _hud.Hint("Máy chưa cho PawAI lưu ảnh. Bật quyền Bộ nhớ cho PawAI trong Cài đặt nhé", 4.5f);
-            else if (r == GalleryResult.Unsupported) _hud.Hint("Máy này chưa lưu vào thư viện được, ảnh vẫn lên bưu thiếp", 3.5f);
-            else _hud.Hint("Chưa lưu được ảnh, thử lại nhé", 2.5f);
+            bool first = !_taughtPhoto;
+            if (album) _taughtPhoto = true;
+            string card = first ? ". Tấm cuối cùng sẽ lên bưu thiếp" : "";
+            if (!album) _hud.Hint(gallery == GalleryResult.Saved ? "Đã lưu vào thư viện ảnh, chưa cất được vào album" : "Chưa lưu được ảnh, máy còn chỗ trống không?", 3.5f);
+            else if (gallery == null) _hud.Hint("Đã cất vào album" + card, first ? 4f : 1.8f);
+            else if (gallery == GalleryResult.Saved) _hud.Hint("Đã cất vào album và thư viện ảnh" + card, first ? 4f : 1.8f);
+            else if (gallery == GalleryResult.Denied) _hud.Hint("Đã cất vào album. Máy chưa cho PawAI lưu ra thư viện ảnh, bật quyền trong Cài đặt của máy nếu cần", 4.5f);
+            else _hud.Hint("Đã cất vào album, chưa lưu được ra thư viện ảnh", 3f);
         }
 
         // ------------------------------------------------------------------ về nhà
@@ -1136,6 +1172,7 @@ namespace PawAI.Walk.View
                 trip.Favourite = _favouriteSeen;
                 trip.Rested = _rested;
                 trip.Photo = _photoName;
+                trip.AlbumPhoto = _albumShot;
                 if (_photoName != null && _photoMoment >= 0) trip.BestMoment = _photoMoment;   // bưu thiếp kể đúng khoảnh khắc trong ảnh
                 if (_photoName != null) trip.BestNook = _photoNook;
             }

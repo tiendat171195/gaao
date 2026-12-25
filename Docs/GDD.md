@@ -27,7 +27,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
 - **Ranking:** ghép đối thủ theo Elo ±100 và Lực chiến ±10%. Bậc Bronze → Silver → Gold → Diamond → Master. Mùa giải 30 ngày.
 - **Kinh tế:** Coin; không nạp tiền. Quảng cáo tự nguyện, tối đa 5 lần/ngày (`IAdService` + `MockAdService`).
 
-## 2. Số liệu & giả định (G1–G85)
+## 2. Số liệu & giả định (G1–G86)
 
 - **G1 · Nhu cầu ẩn:** No bụng, Sạch, Năng lượng, Vui (0–100). Đang cài đặt ở `NeedsConfig`: no −4/h, sạch −3/h, năng lượng −4/h khi thức và +15/h khi ngủ, vui −3.5/h, lúc nở = 80.
 - **G1b · Biểu cảm (Phase 1.3, `ExpressionConfig`):**
@@ -784,7 +784,7 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - Mũi tên giống lúc dạy (dài từ 45 điểm ảnh, không chéo quá). Bong bóng trên đầu bé hiện mũi tên bạn vừa vuốt. Đủ chuỗi 1 trò đã thuộc → bé làm trò (như bấm Làm trong sổ tay). Chuỗi không trò nào bắt đầu như vậy → bé lắc đầu. Đúng chuỗi của trò chưa thuộc → "Mình chưa thuộc trò ...". 3,5 giây không vuốt / chạm 2 ngón → thôi chờ.
   - Không trò nào là đầu chuỗi của trò khác (có test) nên khớp đủ chuỗi là làm ngay.
 - **G41 · Ảnh của bé + bia mộ có ảnh (Phase 15.4, `PhotoMoments` + `PetPhotoBooth` + `PhotoStore`).** Bạn góp ý: mộ nên có avatar, vài hình ảnh của thú cũ.
-  - Game tự chụp ảnh bé (320 × 320, lưu file trên máy: persistentDataPath/photos/<mã bé>/) lúc: ngày chào đời, lên giai đoạn, sinh nhật, thân hơn 1 cấp; bé có từ trước bản này thì chụp 1 ảnh đầu tiên. Chụp khi bé thức + rảnh + bạn đang ở vườn: bé đứng lại nhìn bạn, 1 camera phụ chụp (không đụng màn hình). Hàng chờ tối đa 3 ảnh; mỗi bé giữ tối đa 12 ảnh (giữ ảnh đầu tiên + ảnh mới nhất).
+  - Game tự chụp ảnh bé (320 × 320, lưu file trên máy: persistentDataPath/photos/<mã bé>/) lúc: ngày chào đời, lên giai đoạn, sinh nhật, thân hơn 1 cấp; bé có từ trước bản này thì chụp 1 ảnh đầu tiên. Chụp khi bé thức + rảnh + bạn đang ở vườn: bé đứng lại nhìn bạn, 1 camera phụ chụp (không đụng màn hình). Hàng chờ tối đa 3 ảnh; ~~mỗi bé giữ tối đa 12 ảnh~~ từ G84 giữ hết, ảnh 640 × 640 và vào album chung.
   - Bia mộ: ảnh mới nhất của bé trong khung gỗ ở phần trên mặt bia, chữ khắc xuống dưới. Bé mất từ trước (chưa có ảnh): game dựng hình bé theo DNA + dáng lúc mất ở chỗ khuất rồi chụp 1 ảnh chân dung.
   - Chạm bia: thẻ album tối đa 4 ảnh (ảnh đầu tiên + 3 ảnh gần nhất) kèm chú thích ("Ngày chào đời", "Lên Adult", "Sinh nhật 30 ngày"...), rồi chữ khắc như cũ.
 - **Trận đấu (Phase 15.3):** bỏ hàng ô chiêu (Cắn / Húc / V / Z / Đỡ) ở góc dưới — bạn thấy không cần. Tên chiêu vẫn hiện trên đầu bé khi ra chiêu, Nộ đầy thì bé rực sáng + nhắc vuốt Z. Màn đấu PvP mới (màn dọc) làm ở Phase 16.
@@ -1269,17 +1269,17 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Hết rung:** bước càng dày thì thân nhấp nhô càng ít; mèo giữ đầu trôi thẳng, cổ co duỗi bù; chân ngắn chuyển sang chạy nảy sớm hơn thay vì guồng chân; lông không ăn theo nhún của từng bước; cảnh đi dạo dời từ 3000 m về 720 m so với gốc toạ độ (số thực 32 bit ở 3000 m chỉ mịn 0,24 mm trong khi các lớp lông cách nhau ~0,8 mm).
   - **Máy quay** (`WalkOrbit` + `WalkCamera`): kéo 1 ngón để xoay quanh bé, chụm / xoè 2 ngón để xa gần (0,8–6,5 m), nút "Góc máy" có 6 góc sẵn: Sau lưng, Bên hông, Trước mặt, Trên cao, Sát đất, Cận mặt. Góc bạn chọn được giữ, lần sau vào vẫn nhớ. Bé nhỏ thì máy tự lại gần; đổi góc mà phải vòng qua hông bé thì máy lùi ra cho thấy trọn thân rồi mới lại gần. Máy tự né thân cây, đá và rẽ cỏ cao chắn trước ống kính. Ngã rẽ, lối nhỏ, chốn nhỏ thì máy tạm quay theo cảnh rồi trả lại góc của bạn.
   - **Tấm ảnh lúc về:** đóng bằng nút X, vuốt sang bên, chạm ra ngoài hoặc nút Back; không làm gì thì khoảng 7 giây tự trượt đi (đang chờ câu bé viết thì thêm vài giây). Đóng sớm thì câu bé viết vẫn vào album.
-  - **Nút Chụp ảnh:** ảnh nét (cạnh ngắn 1440 px, không dính nút bấm) lưu vào thư viện ảnh, album **PawAI**. Android 10 trở lên không hỏi quyền; Android 9 trở xuống hỏi 1 lần. iOS chưa làm.
+  - **Nút Chụp ảnh:** ảnh nét (cạnh ngắn 1440 px, không dính nút bấm) lưu vào thư viện ảnh, album **PawAI**. Android 10 trở lên không hỏi quyền; Android 9 trở xuống hỏi 1 lần. iOS xin quyền chỉ thêm ảnh (G84). Tắt được trong Cài đặt.
 - **G80 — Ánh sáng khi ra chiêu** (25/12/2026, `Battle/View/{LightCanvas,RuneGlyph,FingerLight,Sparks,GestureLayer}.cs`, `GlowFx.DrawBand`; Dat: "Làm đẹp phần hiệu ứng hướng dẫn ra chiêu và phần ánh sáng vuốt ra chiêu"). Chung cho Săn quái, 1vs1, tháp; chỉ là hình, luật nhận nét và thời gian giữ nguyên.
   - **Nét hướng dẫn:** nét cọ màu của chiêu có lõi sáng + viền mực, tự viết ra trong 0,32 giây; chỗ bắt đầu là đồng giấy in dấu chân mèo, cuối nét hất thành mũi tên, đốm sao chạy đúng chiều vẽ, vòng phép mờ xoay sau nét. Ngón tay lần tới đâu nét hóa vàng tới đó.
   - **Ngón tay:** 1 dải sáng liền màu chiêu, lõi trắng, sao ở đầu ngón tay, tàn sao rơi dọc đường; nhấc tay thì cháy dần từ đuôi. Săn quái chỉ kéo đuôi ngắn vì nét chính nằm trên đất (nét trên đất cũng thành dải liền). Đọc ra hình nào thì đuôi ngả màu hình đó.
   - **Vẽ trúng:** ấn mẫu bừng vàng, vòng phép bung, sao văng. **Vuốt né:** 3 làn gió cong.
   - **Chi phí:** mỗi lớp 1 lưới + 1 tấm ảnh 512 × 256 vẽ bằng code, vật liệu UI sẵn có (không shader mới). Ảnh: `Docs/art/39_net_sang_ra_chieu.jpg`.
 - **G81 — Bỏ mode đánh với hình nộm** (25/12/2026; Dat: "Phần tập luyện cũng bị outdate rồi, hiện ko còn mode đánh đó nữa"; thay G9c và phần sân tập của G26, G42, G53).
-  - Bỏ thẻ Tập luyện (Huấn luyện, Đấu thử, Sổ chiêu) khỏi sảnh, menu, mẹo, hướng dẫn, bảng DEV. Sảnh **Đấu trường** còn 1vs1 và Leo tháp; chạm hình nộm hoặc cổng đều mở sảnh này (26/12: chỉ còn cổng, xem G85).
+  - Bỏ thẻ Tập luyện (Huấn luyện, Đấu thử, Sổ chiêu) khỏi sảnh, menu, mẹo, hướng dẫn, bảng DEV. Sảnh **Đấu trường** còn 1vs1 và Leo tháp; chạm hình nộm hoặc cổng đều mở sảnh này (26/12: chỉ còn cổng, xem G86).
   - **Sức mạnh** vẫn có từ săn quái (tối đa 6 mỗi lần) và lúc bé tự đấm hình nộm (6 mỗi buổi, chạm 2 lần vào sân). Trần 30 điểm / ngày giữ nguyên.
   - **Thuộc chiêu:** chỉ mode cũ mới tính "chưa thuộc thì yếu 80%"; săn quái, 1vs1, tháp không dùng, lên Ultimate cũng không đòi. Mất theo: +45 phút lớn mỗi chiêu thuộc lần đầu (tối đa 7 chiêu) và Coin thắng hình nộm (2 / 4 / 6).
-  - Code màn đấu cũ đã xóa ở G85.
+  - Code màn đấu cũ đã xóa ở G86.
 - **G82 — Lựa chọn ngang hàng thì cùng màu; Ra ngoài và quầy hàng thành ô vuông** (25/12/2026, `GardenUiTiles.cs`; Dat: "Phần menu có vài chỗ tô màu khác options còn lại gây khó hiểu… Nên làm lại UI chỗ này thành 2 ô vuông to. Cửa hàng cũng có vài chỗ bị vậy").
   - **Luật màu cho mọi thẻ chọn:** các lựa chọn ngang hàng cùng 1 màu giấy. Màu khác chỉ dùng cho trạng thái (mật ong = đang chọn / đang bật, xám = khóa) hoặc cho nút đồng ý duy nhất (lá xanh; vào trận = mật ong). Cần nhắc gì thì gắn nhãn nhỏ lên ô ("Đang đói"), không tô cả ô.
   - **Ra ngoài chơi:** 2 ô vuông có hình, Đi dạo và Săn quái. Hình ở `Resources/UI/Tiles` (đi dạo cắt từ ảnh `Docs/art/41`, săn quái dựng bằng `Tools/Icons/render_tiles.py`).
@@ -1292,7 +1292,26 @@ Thiết kế gốc do bạn chốt + các con số / giả định tôi điền 
   - **Đèn trời:** chạm Ghi điều ước → thẻ ở nửa trên màn hình (bàn phím che nửa dưới), tối đa **50 chữ**, để trống vẫn thả được, đóng thẻ thì đèn còn trong túi. Chữ viết bằng Grandstander lên mặt đèn, tự chia tối đa 5 dòng, luôn quay về người xem. Đèn lơ lửng ~3 giây cho đọc rồi bay lên, sau 17 giây hóa thành ngôi sao.
   - **Điều ước không lưu, không gửi máy chủ, không đưa cho LLM.** Emoji bị bỏ vì font không có.
   - **Chi phí:** 1 lưới hạt chung (`GlowFx`, đông nhất ~3.000 đỉnh ở màn lớn), 1 đèn điểm, không shader mới. Máy dưới 3,5 GB RAM bắn nửa số tia.
-- **G85 — 1 hình nộm cho bé chơi, cổng thi đấu nổi bật** (26/12/2026, `GardenHabits.Dummy.cs`, `HabitService.DummyPlay`, `GateGen.cs`, `ArenaGateFx.cs`; Dat: "Bỏ mode đấu hình nộm luôn đi. Xem hình nộm là vật trang trí vườn cho bé tương tác. Bé ra đó thể hiện skill hoặc cào móng. Giữ lại 1 hình nộm thôi. Cổng thi đấu thể hiện rõ ra để dễ click vào chọn leo tháp hoặc 1v1 hơn"; thay phần hình nộm của G81).
+- **G84 — Album ảnh nuôi bé** (26/12/2026, `Garden/Album/{AlbumService,PixelShrink}.cs`, `Garden/View/{AlbumCamera,GardenUiAlbum}.cs`, `Core/Unity/{ScreenshotSignal,PhotoGallery}.cs`; Dat: "Bắt thao tác chụp màn hình trong app, và cả bấm nút chụp hình khi đi dạo. Lưu thành album trong quá trình nuôi bé"). Ảnh `Docs/art/43_album_anh.jpg`.
+  - **1 album duy nhất**, gom 3 chỗ ảnh trước đây rời nhau: ảnh bấm nút lúc đi dạo, bưu thiếp cuối chuyến, ảnh các mốc lớn lên (G41). Lần đầu mở bản này, bưu thiếp và ảnh mốc cũ được ghi vào album, file giữ nguyên chỗ. Màn album bưu thiếp cũ (`GardenUiPostcards`) bỏ. Bia mộ vẫn như G41.
+  - **Nguồn ảnh mới:** chụp màn hình (tấm có cả giao diện đang hiện) và nút Chụp ảnh lúc đi dạo (không dính nút bấm). Chuyến đi có bấm nút thì kỷ vật + câu bé viết gắn vào tấm chụp cuối, không sinh tấm thứ 2.
+  - **Bắt chụp màn hình:** hệ máy chỉ báo, không đưa tấm ảnh, nên game tự chụp khung hình ngay sau đó.
+
+    | Máy | Cách biết | Kết quả |
+    |---|---|---|
+    | Android 14 trở lên | `Activity.ScreenCaptureCallback`, quyền `DETECT_SCREEN_CAPTURE` (tự có lúc cài, không hỏi) | Tự vào album. Tài liệu Android: chỉ báo khi chụp bằng tổ hợp phím cứng; máy tự hiện dòng báo app đã phát hiện ảnh chụp màn hình |
+    | Android 7.1 đến 13 | Không có API. Nghe MediaStore có ảnh mới, không xin quyền đọc ảnh nên không biết chắc đó là ảnh gì | Hiện dải nhỏ "Vừa chụp màn hình?" + nút Cất vào album trong 7 giây, không bấm thì bỏ |
+    | iOS 15 trở lên | `userDidTakeScreenshotNotification`, không cần quyền | Tự vào album |
+
+    Đang đánh nhau trên Android 13 trở xuống thì giữ lại, hết trận mới hỏi (tối đa 5 tấm).
+  - **Màn album:** trang giấy đóng gáy, 4 tấm / trang, mỗi tấm ghi ngày giờ + tuổi bé. Mở từ nút **Album** trong menu chân mèo (mục thứ 8), hoặc từ trang Đi dạo trong sổ tay. Có từ 2 bé trở lên thì hiện hàng lọc theo bé.
+  - **Ghi chú** tối đa 160 chữ, chỉ lưu trên máy, không gửi máy chủ, không đưa cho LLM.
+  - **Xóa ảnh** không có hộp thoại: bấm Xóa ảnh → 2 nút Xóa thật / Giữ lại hiện tại chỗ (Giữ lại nằm đúng chỗ vừa bấm nên lỡ chạm 2 lần vẫn giữ ảnh) → còn 10 giây Hoàn tác, sau đó file mới bị xóa. Không xóa bản đã lưu ra thư viện máy.
+  - **Lưu ra máy:** Cài đặt ▸ **Lưu ảnh đi dạo ra máy**, mặc định **bật** để giữ hành vi của G79. Tắt, hoặc người chơi từ chối quyền, thì ảnh vẫn vào album. Chỉ áp dụng cho nút chụp; ảnh chụp màn hình vốn đã có trong thư viện.
+  - **Dung lượng:** JPG cạnh ngắn tối đa 1080 px, khoảng 0,3–0,8 MB / tấm, kèm ảnh nhỏ cho trang album. Không giới hạn số tấm và **không bao giờ tự xóa**; chân album ghi số tấm + số MB. Mức 12 ảnh / bé của G41 đã bỏ.
+  - **Bé mất, nuôi bé mới:** album giữ nguyên (ngoại lệ của luật chết là xóa hết).
+  - **Giới hạn:** ảnh nằm trên máy, mã chuyển máy không mang theo, gỡ game là mất.
+- **G86 — 1 hình nộm cho bé chơi, cổng thi đấu nổi bật** (26/12/2026, `GardenHabits.Dummy.cs`, `HabitService.DummyPlay`, `GateGen.cs`, `ArenaGateFx.cs`; Dat: "Bỏ mode đấu hình nộm luôn đi. Xem hình nộm là vật trang trí vườn cho bé tương tác. Bé ra đó thể hiện skill hoặc cào móng. Giữ lại 1 hình nộm thôi. Cổng thi đấu thể hiện rõ ra để dễ click vào chọn leo tháp hoặc 1v1 hơn"; thay phần hình nộm của G81).
   - **Hình nộm:** còn 1 con, lệch trái phía trước cổng. Chạm vào (hoặc chạm 2 lần trong 1,1 m quanh nó) thì bé ra chơi; bé rảnh cũng tự ra. Không còn mở sảnh.
   - **Bé làm gì:** Baby / Child / Teen chồm lên cào móng khoảng 4 giây. Adult / Ultimate 65% là khoe 1 chiêu của mình (chiêu gần thì đứng sát, chiêu xa thì lùi lại), còn lại vẫn cào. Hình nộm nghiêng rồi bật lại theo từng nhát, văng rơm.
   - **Điểm:** bạn gọi bé ra thì +6 Sức mạnh, trần 30 / ngày, tốn sức như cũ. Đủ trần bé vẫn chơi, chỉ thôi cộng điểm và thôi tốn sức. Bé tự ra thì không có điểm. Ốm / quá mệt vẫn từ chối.

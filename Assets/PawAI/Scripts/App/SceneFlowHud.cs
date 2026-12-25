@@ -74,6 +74,7 @@ namespace PawAI.App
                 if (Garden.ArenaTapped != null) items.Add(new ActionMenu.Item("Đấu trường", UiIcon.Sword, () => Garden?.ArenaTapped?.Invoke()));
                 items.Add(new ActionMenu.Item(PawAI.Core.Features.Book ? "Sổ tay" : "Nhật ký", UiIcon.Book, () => OpenPetBook()));
             }
+            if (_services.TryGet(out AlbumService _)) items.Add(new ActionMenu.Item("Album", UiIcon.Camera, () => OpenAlbum()));   // kể cả lúc ấp trứng: ảnh của bé trước vẫn còn
             bool gift = _services.TryGet(out DailyService daily) && (daily.HasSomethingToClaim || daily.GiftReady);
             items.Add(new ActionMenu.Item("Hòm thư", UiIcon.Mail, OpenMail, null, gift));
             items.Add(new ActionMenu.Item("Cài đặt", UiIcon.Gear, OpenSettings));

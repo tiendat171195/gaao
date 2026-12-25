@@ -74,7 +74,7 @@ namespace PawAI.Tests
             var f = new GardenFixture();
             var cfg = GameConfig.CreateDefault();
             var need = EvolutionRules.UltimateNeeds(f.Pets.Current, f.Time.UtcNow, cfg.Evolution);
-            Assert.IsTrue(need.Exists(s => s.Contains("sân tập")), "chưa học chiêu: phải nói học ở sân tập");
+            Assert.IsTrue(need.Exists(s => s.Contains("học đủ")), "chưa học chiêu: phải nói còn thiếu chiêu");
             Assert.IsTrue(need.Exists(s => s.Contains("khỏe")), "bé mới nở chưa đủ 7 ngày khỏe");
         }
 
